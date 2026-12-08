@@ -380,7 +380,7 @@ names are `γr` (`isServerBuilt`'s premise, which the read server's discharge ta
 `isReadServer_of_server`). (H2, 2026-11-05) `Start`'s own reader slot of `wgMu` is in `start`'s
 post, at the protocol's names. -/
 def srvStarted (s : Loc) (γr : ReadNames) (ρ : ReqNames) (RQ : w64 → w64 → (List EntryModel → IProp GF) → IProp GF)
-    (F : List EntryModel → KVState := kvStOff γr.kv) : IProp GF :=
+    (F : List EntryModel → KVState := kvModelSt γr.kv) : IProp GF :=
   iprop("%Hρrd" ∷ ⌜ρ.rd = γr⌝ ∗
     "Hrl" ∷ (∃ r : Loc, srvReadAddr s ↦□ r ∗
       isReadLoopPre r γr RQ (srvReadLR s) (idCred ρ.ids 1) F) ∗

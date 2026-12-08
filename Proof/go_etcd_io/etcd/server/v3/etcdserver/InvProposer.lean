@@ -255,7 +255,7 @@ whole state; 2026-10-19, D21 M6: its update fired at most once, its result left 
 theorem putPermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF) (γc : GName)
     (wl : Option KVWl) :
     kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.put op)⌝ ∗ putPermit γk op Q ⊢
-      reqPropOk γk (irrPut op) (fun L => kvRes γc Q (kvStateOf (kvModel γk L))) := by
+      reqPropOk γk (irrPut op) (fun L => kvRes γc Q (kvModelSt γk L)) := by
   unfold putPermit
   iintro ⟨#Hpin, %Hwl, H⟩; iapply reqPropOk_of_W; iunfold reqPropOkW; irevert H
   iintro ⟨%Hl, Hau⟩
@@ -278,7 +278,7 @@ theorem putPermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp
     simp only [irrPut, Option.some.injEq] at hop'
     subst hop'
     exact Hl
-  refine ⟨⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_,
+  refine ⟨Or.inl ⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_,
     rqShape_of_plain _ hpl (by rw [hk]; decide), rfl⟩
   unfold reqKVOp; rw [hk]; rfl
 
@@ -286,7 +286,7 @@ theorem putPermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp
 theorem deletePermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF)
     (γc : GName) (wl : Option KVWl) :
     kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.deleteRange op)⌝ ∗ deletePermit γk op Q ⊢
-      reqPropOk γk (irrDeleteRange op) (fun L => kvRes γc Q (kvStateOf (kvModel γk L))) := by
+      reqPropOk γk (irrDeleteRange op) (fun L => kvRes γc Q (kvModelSt γk L)) := by
   unfold deletePermit
   have hk : apply.dispatchKind (irrDeleteRange op) = .deleteRange := by
     simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty]
@@ -305,7 +305,7 @@ theorem deletePermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IP
     rw [hk]
     exact ⟨by simp [apply.noSideEffect, irrDeleteRange, apply.irrEmpty],
       by simp [apply.needAdminPermission, irrDeleteRange, apply.irrEmpty]⟩
-  refine ⟨⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_,
+  refine ⟨Or.inl ⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_,
     rqShape_of_plain _ hpl (by rw [hk]; decide), rfl⟩
   unfold reqKVOp; rw [hk]; rfl
 
@@ -314,7 +314,7 @@ transaction whose puts name the lease `0` under `IgnoreLease` (`hz`, kvscw P5: `
 theorem txnPermit_reqPropOk (γk : KVNames) (tw : txn.TxnModelW) (Q : KVState → IProp GF)
     (γc : GName) (wl : Option KVWl) (hz : tw.wireOk) :
     kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.txn tw.toModel)⌝ ∗ txnPermit γk tw.toModel Q ⊢
-      reqPropOk γk (irrTxn tw) (fun L => kvRes γc Q (kvStateOf (kvModel γk L))) := by
+      reqPropOk γk (irrTxn tw) (fun L => kvRes γc Q (kvModelSt γk L)) := by
   unfold txnPermit
   have hk : apply.dispatchKind (irrTxn tw) = .txn := by
     simp [apply.dispatchKind, irrTxn, apply.irrEmpty]
@@ -328,18 +328,26 @@ theorem txnPermit_reqPropOk (γk : KVNames) (tw : txn.TxnModelW) (Q : KVState �
   · iexists wl; iframe Hpin; ipureintro
     exact reqInWO_of_op (by unfold reqKVOp; rw [hk]; rfl) Hwl
   ipureintro
-  have hpl : plainCover (irrTxn tw) := by
-    unfold plainCover
-    rw [hk]
-    refine ⟨by simp [apply.noSideEffect, irrTxn, apply.irrEmpty],
-      by simp [apply.needAdminPermission, irrTxn, apply.irrEmpty], ?_, ?_⟩
-    · intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.1
-    · intro tw' h; simp only [irrTxn, Option.some.injEq] at h; subst h; exact hz
-  refine ⟨⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_,
-    rqShape_of_txn _ hpl hk ?_ ?_, rfl⟩
+  have hns : apply.noSideEffect (irrTxn tw) = false := by simp [apply.noSideEffect, irrTxn, apply.irrEmpty]
+  have hna : apply.needAdminPermission (irrTxn tw) = false := by
+    simp [apply.needAdminPermission, irrTxn, apply.irrEmpty]
+  -- a plain transaction, or (#90 step 2, ledger 2026-12-08) one with leased puts at the revocable mode
+  have hp : plainReqL γk.lm (irrTxn tw) := by
+    rcases Ht.1 with Hp | ⟨Hl, Hp⟩
+    · have hpl : plainCover (irrTxn tw) := by
+        unfold plainCover
+        rw [hk]
+        refine ⟨hns, hna, ?_, ?_⟩
+        · intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Hp
+        · intro tw' h; simp only [irrTxn, Option.some.injEq] at h; subst h; exact hz
+      exact plainReqL_of_plainReq _ _ ⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩
+    · refine Or.inr ⟨Hl, hns, hna, Or.inr ⟨hk, fun t' h => ?_⟩⟩
+      simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Hp
+  refine ⟨hp, ?_, rqShape_txnL _ _ hk ?_ ?_ ?_, rfl⟩
   · unfold reqKVOp; rw [hk]; rfl
   · intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.1
   · intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.2
+  · intro tw' h; simp only [irrTxn, Option.some.injEq] at h; subst h; exact hz
 
 end defs
 

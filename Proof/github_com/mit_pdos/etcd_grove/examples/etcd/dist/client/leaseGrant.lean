@@ -47,7 +47,7 @@ theorem leaseGrant.wp_proof
     (wp_Grant_dist : Lease_GrantLive_dist.spec (GF := GF) (hG := hG)) :
     leaseGrant.spec (GF := GF) (hG := hG) := by
   intro π cl ep V Γ mid ttl hAs hauth hlm hinj
-  wp_start as ⟨Hlt, #Hmc⟩
+  wp_start as ⟨Hlt, #Hmc, #HKR⟩
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
@@ -93,7 +93,7 @@ theorem leaseGrant.wp_proofMono
     (wp_Grant_dist : Lease_Grant_dist.spec (GF := GF) (hG := hG)) :
     leaseGrant.specMono (GF := GF) (hG := hG) := by
   intro π cl ep V Γ mid ttl hAs hauth hlm hinj
-  wp_start as ⟨Hlt, #Hmc⟩
+  wp_start as ⟨Hlt, #Hmc, #HKR⟩
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []

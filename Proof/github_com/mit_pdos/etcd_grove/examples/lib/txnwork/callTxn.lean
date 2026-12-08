@@ -150,7 +150,13 @@ theorem callTxn.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
     · ipureintro; exact fun _ => KVOp.inWO_none _
     isplitl [Hupd]
     · iunfold txnUpd at Hupd
-      iexact Hupd
+      -- (#90) `txn.Commit.spec`'s leased arm is not taken: the workload's transactions are plain
+      simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
+      icases Hupd with (Hr | Ha | Hb | Hc)
+      · ileft; iexact Hr
+      · iright; ileft; iexact Ha
+      · iright; iright; ileft; iexact Hb
+      · iright; iright; iright; ileft; iexact Hc
     ipureintro; exact hsz
   (try wp_auto)
   wp_apply Hccancel

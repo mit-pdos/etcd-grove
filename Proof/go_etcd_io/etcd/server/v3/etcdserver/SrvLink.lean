@@ -92,10 +92,12 @@ instance idNames_countable : Pos.Countable IdNames :=
 instance kvNames_countable : Pos.Countable KVNames :=
   countableOfLeftInverse
     (fun x => (x.st, x.c0, x.ch0, x.log0, x.cok, x.hi, x.ids, x.hist, x.rlog, x.cret, x.lm, x.gps, x.wlg,
-      x.au))
+      x.au, x.lp, x.rt, x.clk, x.dep))
     (fun t => ⟨t.1, t.2.1, t.2.2.1, t.2.2.2.1, t.2.2.2.2.1, t.2.2.2.2.2.1, t.2.2.2.2.2.2.1,
       t.2.2.2.2.2.2.2.1, t.2.2.2.2.2.2.2.2.1, t.2.2.2.2.2.2.2.2.2.1, t.2.2.2.2.2.2.2.2.2.2.1,
-      t.2.2.2.2.2.2.2.2.2.2.2.1, t.2.2.2.2.2.2.2.2.2.2.2.2.1, t.2.2.2.2.2.2.2.2.2.2.2.2.2⟩)
+      t.2.2.2.2.2.2.2.2.2.2.2.1, t.2.2.2.2.2.2.2.2.2.2.2.2.1, t.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
+      t.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, t.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
+      t.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, t.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩)
     (fun x => by cases x; rfl)
 
 instance kvsNames_countable : Pos.Countable srvApi.KVSNames :=

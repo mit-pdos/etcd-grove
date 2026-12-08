@@ -381,18 +381,12 @@ theorem kv_entry_grantFresh_on (γ : ServerRaftNames) (γk : KVNames)
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L (A ++ [m]) $$ Hr HL HB with ⟨HL, %Hp⟩
-  iunfold kvGrantIds at HG
-  icases HG with ⟨%U, %HU, HUs⟩
-  imod Hclose $$ [HL Hσ Hh HUs] with -
-  · inext; iexists L; iframe HL Hσ Hh Hw
-    isplitr
-    · ipureintro; exact Hok
-    iunfold kvGrantIds; iexists U; iframe HUs; ipureintro; exact HU
+  ihave ⟨%hnd, HG⟩ := kvGrantDepM_nodup γk L $$ HG
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   imodintro
   ipureintro
   intro hd gid hg
-  have hnd : (logRevGrantIds γk.lm L).Nodup := by
-    exact kvGrantIds_nodup_of HU
   exact grantId_fresh_transfer γk.lm A L m Hp.2.1 Hp.2.2 hnd hd gid hg
 
 open Iris.ProofMode in

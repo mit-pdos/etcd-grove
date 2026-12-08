@@ -635,36 +635,28 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
     (hwlau : γk.au = true → wl = none) :
     ⊢ srvRLog (GF := GF) γs (bootEntries γs.raft.boot) -∗
       ghostVar γk.st 1 (kvStateOf (kvModel γk (bootEntries γs.raft.boot))) -∗
-      monoListAuthOwn γk.hist 1 [srvAuthSt0] -∗ kvWlIs γk wl ={E}=∗
-      kvInv γs γk ∗
-        (if γk.lg = true ∧ γk.au = false then iprop(True) else
-          etcdKV γk (kvStateOf (kvModel γk (bootEntries γs.raft.boot)))) ∗
+      monoListAuthOwn γk.hist 1 [srvAuthSt0] -∗ kvWlIs γk wl -∗
+      ghostVar γk.dep 1 ([] : List w64) ={E}=∗
+      kvInv γs γk ∗ etcdKV γk (kvStateOf (kvModel γk (bootEntries γs.raft.boot))) ∗
         authHistView γk [srvAuthSt0] := by
   generalize hbl : γs.raft.boot = bootLog at hboot hcc hsm ⊢
-  iintro HL Hv Hh #Hpin
+  iintro HL Hv Hh #Hpin Hdep
   icases onGhostVarHalves γk.st _ $$ Hv with ⟨Hv1, Hv2⟩
-  -- (the no-mode plan's N3 m4, m5a) the other half: the share invariant's in a granting cluster
-  -- with auth off, else the clients'
-  ihave Hsh : iprop(|={E}=> □ (⌜γk.lg = true ∧ γk.au = false⌝ → kvShareInv γk) ∗
-      (if γk.lg = true ∧ γk.au = false then iprop(True) else
-        etcdKV γk (kvStateOf (kvModel γk (bootEntries bootLog))))) $$ [Hv2]
-  · by_cases hg : γk.lg = true ∧ γk.au = false
-    · imod inv_alloc kvShN E (iprop(∃ σ : KVState, ghostVar γk.st (1 : Qp).half σ)) $$ [Hv2] with #Hs
-      · inext; iexists _; iexact Hv2
-      imodintro
-      isplitl []
-      · iintro !> -
-        iunfold kvShareInv
-        iexact Hs
-      · simp only [hg, and_self, ↓reduceIte]
-        itrivial
-    · imodintro
-      isplitr
-      · iintro !> %h
-        exact absurd h hg
-      · simp only [hg, ↓reduceIte]
-        iunfold etcdKV; iexact Hv2
-  imod Hsh with ⟨#Hsh, Hv2⟩
+  -- the other half: the clients' (#90, ported from `lease-kvswitch`: in every lease mode and auth setting;
+  -- until then the share invariant's in a granting cluster with auth off)
+  ihave Hv2 : etcdKV γk (kvStateOf (kvModel γk (bootEntries bootLog))) $$ [Hv2]
+  · iunfold etcdKV; iexact Hv2
+  -- (#90) the deposits' invariant, with no deposit
+  icases onGhostVarHalves γk.dep _ $$ Hdep with ⟨Hd1, Hd2⟩
+  imod inv_alloc kvDepN E (iprop(∃ D : List w64, ghostVar γk.dep (1 : Qp).half D ∗
+      [∗list] i ∈ D, depositAU γk i)) $$ [Hd2] with #Hsh
+  · inext
+    iexists []
+    iframe Hd2
+    iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
+    itrivial
+  ihave #Hsh : kvDepInv γk $$ []
+  · iunfold kvDepInv; iexact Hsh
   icases authHist_split γk [srvAuthSt0] $$ Hh with ⟨Hhv, Hh⟩
   have hent : ∀ (n : Nat) (m : EntryModel), (bootEntries bootLog)[n]? = some m →
       uint.Z m.index = (n : Int) + 1 ∧ m.typ = W32 1 ∧ isConfChangeEncoding m.data ∧
@@ -741,8 +733,8 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
         uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
         (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γs.raft.log ∧ kvLogSmall γk L ∧
         cmpLogOk γk L ∧ (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
-      kvWork γs.raft γk L ∗ kvGrantIds γk L))
-    $$ [HL Hv1 Hh] with #Hinv
+      kvWork γs.raft γk L ∗ kvGrantDepM γk L))
+    $$ [HL Hv1 Hh Hd1] with #Hinv
   · inext
     iexists bootEntries bootLog
     rw [kvLeasesOn_conf γk _ hconf]
@@ -762,7 +754,16 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
           fun m hm => attrEntryOk_conf _ m (by rw [hty m hm]; decide)⟩
       · iexists wl; iframe Hpin; ipureintro
         exact ⟨fun w hw => ⟨hwl w hw, fun m hm => entryInW_conf w m (hconf m hm)⟩, hwlau⟩
-    · iapply kvGrantIds_nil γk _ (logRevGrantIds_none _ _ hconf) hpo
+    · iunfold kvGrantDepM
+      isplitr
+      · iapply kvGrantIds_nil γk _ (logRevGrantIds_none _ _ hconf) hpo
+      iunfold kvDepHalfM
+      split
+      · itrivial
+      iunfold kvDepHalf
+      have hd0 : depIds γk (kvModelSt γk (bootEntries bootLog)) = [] := by
+        unfold depIds kvModelSt; rw [kvLeasesOn_conf γk _ hconf]; split <;> rfl
+      rw [hd0]; iexact Hd1
   imodintro
   iframe Hinv Hsh Hhv Hv2
 

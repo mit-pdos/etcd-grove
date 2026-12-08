@@ -918,10 +918,10 @@ theorem readQ_of_ansM (on : Bool) (γr : ReadNames) (d : v3rpc.KVDep GF) (Q : KV
     (h : (d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q) :
     (if ser then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗
-        ⌜on = true → γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗
+        ⌜γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗
         □ v3rpc.rangeDepQM on γr.kv d L : IProp GF) ⊢
       (if ser then iprop(True) else
-        ∃ lt, ⌜on = false ∨ γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt)) := by
+        ∃ lt, ⌜γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt)) := by
   cases hs : ser
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro ⟨%L, -, %HL, %Hg, #HQ⟩
@@ -930,27 +930,16 @@ theorem readQ_of_ansM (on : Bool) (γr : ReadNames) (d : v3rpc.KVDep GF) (Q : KV
       isplitl []
       · ipureintro; intro _; rfl
       iintro !>; itrivial
-    · cases on
-      · iexists []
-        isplitl []
-        · ipureintro; intro _; rfl
-        have hst : kvStM false γr.kv L = kvStateOf (kvModel γr.kv L) [] := rfl
-        simp only [v3rpc.rangeDepQM]
-        rw [hst, HL]
-        iintro !>
-        iexact HQ
-      · iexists kvLeases γr.kv L
-        isplitl []
-        · ipureintro
-          rintro (h | h)
-          · cases h
-          · exact Hg rfl h
-        have hst : kvStM true γr.kv L =
-            kvStateOf (kvModel γr.kv L) (kvLeases γr.kv L) := rfl
-        simp only [v3rpc.rangeDepQM]
-        rw [hst, HL]
-        iintro !>
-        iexact HQ
+    · -- (#90) both modes at the model's whole state
+      iexists kvLeases γr.kv L
+      isplitl []
+      · ipureintro; exact Hg
+      have hst : kvStM on γr.kv L =
+          kvStateOf (kvModel γr.kv L) (kvLeases γr.kv L) := rfl
+      simp only [v3rpc.rangeDepQM]
+      rw [hst, HL]
+      iintro !>
+      iexact HQ
   · simp only [↓reduceIte]; iintro -; itrivial
 
 /-- **A failed range's read facts as the client's** (k8s etcd3 7c-2 part 2, S7): the server's
@@ -980,28 +969,22 @@ theorem rangeErrReply_of_errAt (on : Bool) (E : apply.AEnv GF) (γr : ReadNames)
   cases o.base.serializable
   · simp only [Bool.false_eq_true, ↓reduceIte]
     icases HQ' with ⟨%lt, %Hlt, #HQl⟩
-    iexists lt; iframe HQl; ipureintro; intro hx; apply Hlt
-    rcases hx with hx | hx
-    · rw [hE] at hx; cases hx
-    · exact Or.inr hx
+    iexists lt; iframe HQl; ipureintro; exact Hlt
   · simp only [↓reduceIte]; itrivial
 
 /-- The read's lease clause, keyed on the deployment's auth setting `on` (the server's answer), as
-the client's clause keyed on the store's mode (`E.authOn`, true at every server: its `E.authOn = false`
-disjunct is absurd). -/
+the client's clause (#90, ported from `lease-kvswitch`: keyed on the lease mode only, `kvModelSt`'s; until then on
+the store's mode `E.authOn` too, true at every server). -/
 theorem leaseClause_of_on (on ser : Bool) (E : apply.AEnv GF) (lmNone : Prop)
     (Q : KVState → IProp GF) (log : mvcc.Log) (hE : E.authOn = true) :
     (if ser then iprop(True) else
       ∃ lt, ⌜on = false ∨ lmNone → lt = []⌝ ∗ □ Q (kvStateOf log lt) : IProp GF) ⊢
       (if ser then iprop(True) else
-        ∃ lt, ⌜E.authOn = false ∨ lmNone → lt = []⌝ ∗ □ Q (kvStateOf log lt)) := by
+        ∃ lt, ⌜lmNone → lt = []⌝ ∗ □ Q (kvStateOf log lt)) := by
   cases ser
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro ⟨%lt, %Hlt, #HQ⟩
-    iexists lt; iframe HQ; ipureintro; intro hx; apply Hlt
-    rcases hx with hx | hx
-    · rw [hE] at hx; cases hx
-    · exact Or.inr hx
+    iexists lt; iframe HQ; ipureintro; intro hx; apply Hlt; exact Or.inr hx
   · simp only [↓reduceIte]; iintro -; itrivial
 
 /-- The read view's KV invariants with the server's facts (`srvKVInvsU`, in either setting of the
@@ -1433,7 +1416,7 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
         unfold rangeReplyOk
         ihave #Hsc : srvLogCert E log $$ []
         · unfold srvLogCert; iframe #; ipureintro; exact ⟨Hlog.1, Hlog.2.2.1⟩
-        ihave #HQl2 := leaseClause_of_on ρ.kv.au o.base.serializable E (γr.kv.lm = .none) Q log hEon $$ HQl'
+        ihave #HQl2 := HQl'
         iexists log
         iframe #
         isplitr
@@ -1831,23 +1814,6 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     iintro %Hnil
     exact absurd Hnil Herr.2
 
-/-- **With auth off, a client's update shows the lease mode not revocable** (the merge with `lean`,
-2026-12-08: `txnPermit_of_falseI`'s argument, `kvAu1G_lg`): the update kept. -/
-theorem kvOpAuM_lm_off (E : apply.AEnv GF) (ρ : ReqNames) (T : IProp GF) (tok : Option GoString)
-    (op : KVOp) (Q : KVState → IProp GF) :
-    ⊢ kvInv (GF := GF) ρ.raft ρ.kv -∗ v3rpc.kvOpAuM ρ.kv.au T E ρ tok op Q ={⊤}=∗
-      v3rpc.kvOpAuM ρ.kv.au T E ρ tok op Q ∗ ⌜ρ.kv.au = false → ρ.kv.lm ≠ .revocable⌝ := by
-  iintro #Hinv H
-  cases hau : ρ.kv.au
-  · iunfold v3rpc.kvOpAuM at H
-    icases H with ⟨%L₀, HL, Hau⟩
-    imod kvAu1G_lg ρ.raft ρ.kv hau _ _ _ ⊤ CoPset.subseteq_top $$ Hinv Hau with ⟨Hau, %hlg⟩
-    imodintro
-    isplitl [HL Hau]
-    · iunfold v3rpc.kvOpAuM; iexists L₀; iframe HL Hau
-    ipureintro; intro _; rw [KVNames.lm_of_lg_false hlg]; decide
-  · imodintro; iframe H; ipureintro; intro h; cases h
-
 /-- **etcd's `Txn` handler meets etcd's `Txn` spec in the server's auth mode** (`grpcHandlerOkMd`;
 from `txn_end_to_endM`, at the caller's lower bound of the published auth index): the reply with the
 transaction's result, with auth off a writing one's revision's lower bound, with auth on the
@@ -1963,12 +1929,12 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   simp only
   icases Hspec with ⟨#HΨe, %Hpl, %Q, Hnp, %c, %F, %na, #Hc0, #HF, #Hna, Hspec⟩
   have hin := Hpl
-  ihave #HkvI := isServerReqM_kvInv _ s E ρ $$ Hsrv
   ihave Hdx : iprop(|={⊤}=> ∃ d : v3rpc.KVDep GF, v3rpc.kvDepOwnM ρ.kv.au s E ρ γr (auth.mdTokenOf md) d ∗
       ⌜v3rpc.kvDepPreL (ρ.kv.au = false) (ρ.kv.lm = .revocable) d (.txn t.cmps ts es)⌝ ∗
       ⌜(txn.txnReadonly t = true ∧ ((d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q)) ∨
         (txn.txnReadonly t = false ∧ d = .op1 (.txn t) Q)⌝ ∗
-      ⌜txn.txnReadonly t = false → ρ.kv.au = false → txn.txnPlainK t⌝) $$ [Hnp]
+      ⌜txn.txnReadonly t = false → ρ.kv.au = false →
+        txn.txnPlainK t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)⌝) $$ [Hnp]
   · icases Hnp with (%Hro | ⟨%Hrs, #Hau⟩ | ⟨%Hw, Hau⟩)
     · imodintro
       iexists .none
@@ -1991,15 +1957,14 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       rw [Hmod] at ht'
       cases ht'
       left; exact ⟨Hrs.1, fun Q' _ => Hrs.2⟩
-    · imod kvOpAuM_lm_off E ρ (srvTLSId s) (auth.mdTokenOf md) (.txn t) Q $$ HkvI Hau with ⟨Hau, %Hnl⟩
-      imodintro
+    · imodintro
       iexists (.op1 (.txn t) Q)
       rw [show v3rpc.kvDepOwnM (GF := GF) ρ.kv.au s E ρ γr (auth.mdTokenOf md) (.op1 (.txn t) Q) =
         v3rpc.kvOpAuM ρ.kv.au (srvTLSId s) E ρ (auth.mdTokenOf md) (.txn t) Q from rfl]
       iframe Hau
       ipureintro
-      refine ⟨?_, Or.inr ⟨Hw.1, rfl⟩, fun _ hoff => Hw.2.1.elim (txn.txnPlainK_of_plain t)
-        (fun h => h.elim And.right (fun h => absurd h.1 (Hnl hoff)))⟩
+      refine ⟨?_, Or.inr ⟨Hw.1, rfl⟩, fun _ _ => Hw.2.1.elim (fun h => Or.inl (txn.txnPlainK_of_plain t h))
+        (fun h => h.elim (fun h => Or.inl h.2) Or.inr)⟩
       intro t' ht'
       rw [Hmod] at ht'
       cases ht'
@@ -2129,7 +2094,7 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         simp only [hro, ↓reduceIte]
         ihave #Hsc : srvLogCert E log $$ []
         · unfold srvLogCert; iframe #; ipureintro; exact ⟨Hlog.1, Hlog.2.2.1⟩
-        ihave #HQl2 := leaseClause_of_on ρ.kv.au (txn.txnSerializable t) E (γr.kv.lm = .none) Q log hEon $$ HQl'
+        ihave #HQl2 := HQl'
         iexists log
         iframe #
         isplitr
@@ -2271,10 +2236,15 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
           · iapply HΨe; ipureintro; exact Or.inr Hm
           · by_cases hon : ρ.kv.au = true
             · iapply HΨe; ipureintro; exact Or.inl hon
-            · ihave Hr := Hr $$ %(Hplain hro (by simpa using hon))
-              icases Hspec with ⟨-, Hspec⟩
-              rw [Hm]
-              iapply Hspec $$ Hr
+            · rcases Hplain hro (by simpa using hon) with hk | -
+              · ihave Hr := Hr $$ %hk
+                icases Hspec with ⟨-, Hspec⟩
+                rw [Hm]
+                iapply Hspec $$ Hr
+              · -- (#90, ported from `lease-kvswitch`) a leased transaction keeps no key's lease (`txnNoKeep`), so the
+                -- apply never refuses it at key-not-found (`txnRefusedAt` asks a flagged put); the server's error
+                -- outcome gives that evidence only for `txnPlainK` (`txnErrDesc`)
+                sorry -- KV-DEP: off leased apply (a leased transaction's key-not-found refusal evidence)
       imodintro
       iapply HΨ
       iframe Hed HSe
@@ -4265,12 +4235,12 @@ theorem etcd_leaseGrantHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w6
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (on : Bool) (hNx : E.Nx = srvApi.kvNx γr)
     (hau : ρ.kv.au = false) (S : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ⊢
+        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ∗ kvLeaseRight ρ.kv ⊢
       grpcHandlerOwnOk (lp @!! go.GoType.PointerType
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty @!! go!"LeaseGrant") S
         (etcdLeaseGrantSpecAny (EM := v3rpc.etcdModelOfServer E γr on)) := by
   rw [hau]
-  iintro ⟨#Pv, #Hat, #HL⟩
+  iintro ⟨#Pv, #Hat, #HL, #HKR⟩
   unfold grpcHandlerOwnOk
   iintro %m %Φ %ci %cd %r !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, Hid, Hspec⟩ HΨ
   rw [show (pbLeaseGrantRequest (GF := GF)).recv r m = v3rpc.leaseGrantReqIs r m from rfl]
@@ -4282,11 +4252,12 @@ theorem etcd_leaseGrantHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w6
   ihave #HtokF : iprop(□ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ci) none)) $$ []
   · iintro !> %h; cases h
   iapply (v3rpc.LeaseServer.wp_LeaseGrant lp s A cid mid false E ρ S
-      (fun _ _ => iprop(True)) (fun _ => True) ci none cd r m (fun _ _ => iprop(True)) 0) $$ [HS Hid]
+      (fun _ _ => iprop(True)) (fun _ => True) ci none cd r m (fun _ _ => iprop(□ True)) 0) $$ [HS Hid]
   · iframe; iframe #
     isplitr
     · ipureintro; trivial
-    iapply leaseGrantPermitM_false
+    iapply leaseGrantPermitM_false_of_right
+    iexact HKR
   inext
   iintro %resp %err ⟨HS, Hout, -, #HSe⟩
   iunfold v3rpc.leaseGrantOut at Hout
@@ -4331,12 +4302,12 @@ theorem etcd_leaseRevokeHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (on : Bool) (hNx : E.Nx = srvApi.kvNx γr)
     (hau : ρ.kv.au = false) (S : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ⊢
+        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ∗ kvLeaseRight ρ.kv ⊢
       grpcHandlerOk (lp @!! go.GoType.PointerType
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty @!! go!"LeaseRevoke") S
         (etcdLeaseRevokeSpec (EM := v3rpc.etcdModelOfServer E γr on)) := by
   rw [hau]
-  iintro ⟨#Pv, #Hat, #HL⟩
+  iintro ⟨#Pv, #Hat, #HL, #HKR⟩
   unfold grpcHandlerOk
   iintro %m %Φ %ci %cd %r !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   rw [show (pbLeaseRevokeRequest (GF := GF)).recv r m = v3rpc.leaseRevokeReqIs r m from rfl]
@@ -4347,10 +4318,10 @@ theorem etcd_leaseRevokeHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   ihave #HtokF : iprop(□ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ci) none)) $$ []
   · iintro !> %h; cases h
   iapply (v3rpc.LeaseServer.wp_LeaseRevoke lp s A cid mid false E ρ S ci none cd r m
-      (fun _ => iprop(True)) 0) $$ [HS]
+      (fun _ => iprop(□ True)) 0) $$ [HS]
   · iframe; iframe #
-    iunfold leaseRevokePermitM
-    itrivial
+    iapply (leaseRevokePermitM_false_of_right ρ.raft ρ.kv _ m)
+    iexact HKR
   inext
   iintro %resp %err ⟨HS, Hout, -, #HSe⟩
   iunfold v3rpc.leaseRevokeOut at Hout
@@ -4575,7 +4546,7 @@ theorem etcd_leaseMethodsOk (lp q s : Loc) (A : v3rpc.KVAns GF)
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
-        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ∗
+        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ∗ kvLeaseRight ρ.kv ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -4583,7 +4554,7 @@ theorem etcd_leaseMethodsOk (lp q s : Loc) (A : v3rpc.KVAns GF)
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ⊢
       [∗list] m ∈ etcdLeaseMethods q E γr,
         grpcMethodOkMd #m.handler m.srv [il, im, iu] (etcdLeaseSlot s S) m.spec := by
-  iintro ⟨#Pv, #Ps, #Hsrv, #HNR, #Hat, #HL, #Hq, #Hil, #Him, #Hiu⟩
+  iintro ⟨#Pv, #Ps, #Hsrv, #HNR, #Hat, #HL, #HKR, #Hq, #Hil, #Him, #Hiu⟩
   ihave #Hg := etcd_leaseGrantHandlerOk lp s A cid mid E ρ γr false hNx hau S $$ []
   · iframe #
   ihave #Hr := etcd_leaseRevokeHandlerOk lp s A cid mid E ρ γr false hNx hau S $$ []
@@ -4681,7 +4652,7 @@ theorem etcd_lease_served (addr : GoString) (lp q s : Loc)
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
-        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ∗
+        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ∗ kvLeaseRight ρ.kv ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -4692,7 +4663,7 @@ theorem etcd_lease_served (addr : GoString) (lp q s : Loc)
           (etcdLeaseGrantSpecAny (EM := v3rpc.etcdModelOfServer E γr false)) ∗
         isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseRevoke"
           (etcdLeaseRevokeSpec (EM := v3rpc.etcdModelOfServer E γr false)) := by
-  iintro ⟨#Pv, #Ps, #Hsrv, #HNR, #Hat, #HL, #Hq, #Hil, #Him, #Hiu, #Hl, #Hb, #Hrp⟩
+  iintro ⟨#Pv, #Ps, #Hsrv, #HNR, #Hat, #HL, #HKR, #Hq, #Hil, #Him, #Hiu, #Hl, #Hb, #Hrp⟩
   ihave #Hms := etcd_leaseMethodsOk lp q s A E ρ cid mid S il im iu γr hNx hau $$ []
   · iframe #
   ihave #Hks := srvRunOks_of_slot s E γr [il, im, iu] (etcdLeaseSlot s S) F h1 h2 HLv
@@ -4736,7 +4707,7 @@ theorem etcd_kv_lease_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
         v3rpc.quotaKVServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
         v3rpc.leaseServerAt lp s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none) lcid lmid ∗
-        v3rpc.raftLessorM ρ.kv.au s E ρ (etcdKVSlot s E γr) ∗
+        v3rpc.raftLessorM ρ.kv.au s E ρ (etcdKVSlot s E γr) ∗ kvLeaseRight ρ.kv ∗
         v3rpc.quotaLeaseServerAt ql
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -4753,7 +4724,7 @@ theorem etcd_kv_lease_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
           (etcdLeaseGrantSpecAny (EM := v3rpc.etcdModelOfServer E γr false)) ∗
         isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseRevoke"
           (etcdLeaseRevokeSpec (EM := v3rpc.etcdModelOfServer E γr false)) := by
-  iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Hlat, #HL, #Hql, #Hil, #Him, #Hiu,
+  iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Hlat, #HL, #HKR, #Hql, #Hil, #Him, #Hiu,
     #Hl, #Hb, #Hrp, #Hpin⟩
   ihave #Hms := etcd_leaseMethodsOk lp ql s _ E ρ lcid lmid (etcdKVSlot s E γr) il im iu γr hNx hau $$ []
   · iframe #
@@ -4799,7 +4770,7 @@ theorem client_lessor_isEtcdLease_served [ExtSemantics clockExt] [ClockSemOk] [H
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
-        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ∗
+        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ∗ kvLeaseRight ρ.kv ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -4831,7 +4802,7 @@ theorem client_new_isEtcdLeaseClient_served [ExtSemantics clockExt] [ClockSemOk]
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
-        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ∗
+        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ∗ kvLeaseRight ρ.kv ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗

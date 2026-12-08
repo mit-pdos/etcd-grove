@@ -141,9 +141,9 @@ theorem kvRegsV_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : 
       true (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_delete Γ.kv))) $$ Ha
   isplitl []
   · iapply (isGrpcRpcMd_mono (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ _
-      (client.etcdTxnSpecVW_none Γ.kv))
+      (client.etcdTxnSpecVLW_none Γ.kv))
     iapply (isGrpcRpcMd_of_addr (Req := pbTxnRequest) (Rep := pbTxnResponse) (σ := σ) a
-      go!"/etcdserverpb.KV/Txn" (etcdSvc (GF := GF) Γ mid) (client.etcdTxnSpecVW Γ.kv none) true
+      go!"/etcdserverpb.KV/Txn" (etcdSvc (GF := GF) Γ mid) (client.etcdTxnSpecVLW Γ.kv none) true
       (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_txn Γ.kv))) $$ Ha
   · iapply (isGrpcRpcMd_of_addr (Req := pbCompactionRequest) (Rep := pbCompactionResponse)
       (σ := σ) a go!"/etcdserverpb.KV/Compact" (etcdSvc (GF := GF) Γ mid) (client.etcdCompactSpecV Γ.kv)
@@ -208,6 +208,71 @@ theorem isKv_of_kvClientAt [π : NetProtoGS] (cl api : Loc) (eps : List GoString
   isplitl []
   · iapply (BigSepL.bigSepL_mono (PROP := IProp GF) (Φ := fun _ a => kvViewAt a Γ.kv)
       (Ψ := fun _ a => client.kvRegsV a Γ.kv) (l := eps) (fun _ => kvViewAt_regs _ _)) $$ Hv
+  unfold client.kvDupNR kvWriteNR
+  iright
+  iright
+  isplitl []
+  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)
+      (fun a => kvViewAt_put a Γ.kv) eps) $$ Hv
+  isplitl []
+  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)
+      (fun a => kvViewAt_del a Γ.kv) eps) $$ Hv
+  isplitl []
+  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)
+      (fun a => kvViewAt_txn a Γ.kv) eps) $$ Hv
+  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)
+      (fun a => kvViewAt_range a Γ.kv) eps) $$ Hv
+
+/-- An auth-off member's address registers `Txn` at the wide view spec (its table's entry, `etcdKvSvc_txn`). -/
+theorem txnRegL_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64) (hauth : Γ.auth = false) :
+    etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ⊢
+      isGrpcRpcMd (Req := pbTxnRequest) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
+        (client.etcdTxnSpecVLW Γ.kv none) := by
+  iintro #Ha
+  iunfold etcdAddrAt at Ha
+  icases Ha with ⟨%σ, #Ha⟩
+  iapply (isGrpcRpcMd_of_addr (Req := pbTxnRequest) (Rep := pbTxnResponse) (σ := σ) a
+    go!"/etcdserverpb.KV/Txn" (etcdSvc (GF := GF) Γ mid) (client.etcdTxnSpecVLW Γ.kv none) true
+    (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_txn Γ.kv))) $$ Ha
+
+theorem txnRegsL_of_members [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth = false) :
+    ∀ eps : List GoString, membersAt (Gg := hG.goose_globalGS) eps Γ ⊢
+      [∗list] a ∈ eps, isGrpcRpcMd (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse) a
+        go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpecVLW Γ.kv none)
+  | [] => by iintro -; iapply BigSepL.bigSepL_nil.2; itrivial
+  | a :: eps => by
+    iintro H
+    iunfold membersAt at H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨%mid, Ha⟩, Hr⟩
+    iapply BigSepL.bigSepL_cons.2
+    isplitl [Ha]
+    · iapply (txnRegL_of_addr a Γ mid hauth) $$ Ha
+    · iapply (txnRegsL_of_members Γ hauth eps)
+      iunfold membersAt
+      iexact Hr
+
+/-- **A KV client of an auth-off view's members may send a leased transaction** (#90, 2026-12-08): `kvClientAt`'s
+`*kv` over endpoints registering `Txn` at the wide view spec (`client.isKvL`, what `txn.Commit.spec`'s leased arm
+takes), its writes sent at most once (as `isKv_of_kvClientAt`). -/
+theorem isKvL_of_kvClientAt [π : NetProtoGS] (cl api : Loc) (eps : List GoString) (V : WEnv GF)
+    (Γ : DistView) (hauth : Γ.auth = false) :
+    kvClientAt cl api eps V Γ ⊢ client.isKvL api Γ.kv none false := by
+  iintro #H
+  iunfold kvClientAt at H
+  icases H with ⟨#Hcl, -, #Hkf, #Hms⟩
+  iunfold isNewClient at Hcl
+  icases Hcl with ⟨-, -, ⟨%api', #Hkf', #Hobj⟩, -⟩
+  ihave %Hag := typedPointsto_agree_wand _ _ _ _ _ $$ Hkf Hkf'
+  have hapi : api' = api := by
+    have h := ((interface_mkOk_inj _ _ _ _).1 Hag).2
+    exact (go.intoVal_inj h).symm
+  subst hapi
+  ihave #Hv := kvViewAt_of_members Γ hauth eps $$ Hms
+  unfold client.isKvL
+  iexists eps
+  iframe Hobj
+  isplitl []
+  · iapply (txnRegsL_of_members Γ hauth eps) $$ Hms
   unfold client.kvDupNR kvWriteNR
   iright
   iright

@@ -253,7 +253,6 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     with ⟨%γ, %reg₁, %reg₂, %reg₃, %ρ₁, %ρ₂, %ρ₃, %E₁, %E₂, %E₃, %Φs, %γn, ⟨#Hpin₁, #Hpin₂, #Hpin₃⟩, %Hal,
     Hmb₁, ⟨#Hnet₁, Hfr₁⟩, Hmb₂, ⟨#Hnet₂, Hfr₂⟩, Hmb₃, ⟨#Hnet₃, Hfr₃⟩, Hetcd⟩
   -- (lease-mono3) the cluster at the mode `none`: the client's `etcdKV`
-  isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
   -- (hub step 7) member 1's client address's listen right, out of its fresh bundle (to `Serve`)
   icases etcdstart.memberFreshRes_client _ _ _ _ rfl $$ Hfr₁ with ⟨Hac, Hfr₁⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog₁, -⟩ := Hal

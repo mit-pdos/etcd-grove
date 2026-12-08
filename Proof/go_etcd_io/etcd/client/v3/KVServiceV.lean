@@ -103,6 +103,267 @@ theorem pbCompactionResponse_wire :
 
 end heap
 
+/-! ## The view's `Txn` with leased writes (#90 step 2 (c), 2026-12-08; ported onto the refusal view 2026-12-08)
+
+The dist table's `Txn` entry (`etcdKvSvcW`): `etcdTxnSpecV` widened by the member's leased arm (`etcdTxnSpecW`'s: at
+the revocable lease mode, a writing transaction plain but for its puts' leases and keeping no key's lease,
+`txnPlainL`). The in-process `kvRegsV`/`isKv` keep the plain `etcdTxnSpecV` (their members are tied to the view by
+`kvSame`, which omits the lease mode); an auth-off member at `kvCongr` serves the wide one (`etcdTxnSpecVL_M`). -/
+
+section viewL
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+
+/-- **`txnUpdKV` with leased writes**: a writing transaction plain (`txn.txnPlainK`), or, at the revocable lease
+mode, plain but for its puts' leases and keeping no key's lease (`txnPlainL`, the member's `etcdTxnSpecW`'s leased
+arm). -/
+def txnUpdKVL (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
+  iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
+    (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γ Q) ∨
+    (⌜txn.txnReadonly t = false ∧ (txn.txnPlainK t ∨ (γ.lm = .revocable ∧ txnPlainL t))⌝ ∗
+      kvOpAu1 γ (.txn t) Q))
+
+/-- **etcd's `Txn` at the view, leased writes admitted**: `etcdTxnSpecV` with `txnUpdKVL` (the refusal, the
+shape premises and the error outcome `etcdTxnSpecV`'s). -/
+def etcdTxnSpecVL (γk : KVNames) :
+    GrpcMd → TxnModel → (TxnRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun _ (t : TxnModel) (Φ : TxnRespM → IProp GF) (Ψe : GoString → IProp GF) =>
+  match txnRefusal t with
+  | some e => iprop((□ ∀ d, ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗ Ψe e.desc)
+  | none =>
+    iprop((□ ∀ d, ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗
+      ⌜txnNestOk t ∧ txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t)⌝ ∗
+      ∃ Q : KVState → IProp GF, txnUpdKVL γk t Q ∗
+        ((∀ m : TxnRespM, txnStOkV γk t Q m -∗ Φ m) ∧
+         ((∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt t σ⌝) -∗ Ψe go_etcd_io.etcd.cache.v3.keyNotFoundDesc)))
+
+/-- **`etcdTxnSpecVL` within the cluster's workload `wl`** (as `etcdTxnSpecVW`). -/
+def etcdTxnSpecVLW (γk : KVNames) (wl : Option KVWl) :
+    GrpcMd → TxnModel → (TxnRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (t : TxnModel) (Φ : TxnRespM → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop(⌜txn.txnReadonly t = false → KVOp.inWO wl (.txn t)⌝ ∗ etcdTxnSpecVL γk md t Φ Ψe)
+
+/-- The plain view spec's caller meets the leased one's. -/
+theorem etcdTxnSpecV_VL (γk : KVNames) md t Φ Ψe :
+    etcdTxnSpecV (GF := GF) γk md t Φ Ψe ⊢ etcdTxnSpecVL γk md t Φ Ψe := by
+  unfold etcdTxnSpecV etcdTxnSpecVL
+  cases txnRefusal t with
+  | some e => exact .rfl
+  | none =>
+  simp only
+  unfold txnUpdKV txnUpdKVL
+  iintro ⟨#HΨe, %Hpl, %Q, Hd, Hk⟩
+  isplitr
+  · iexact HΨe
+  isplitr
+  · ipureintro; exact Hpl
+  iexists Q
+  iframe Hk
+  icases Hd with (%H | ⟨%H, #Ha⟩ | ⟨%H, Ha⟩)
+  · ileft; ipureintro; exact H
+  · iright; ileft; iframe Ha; ipureintro; exact H
+  · iright; iright; iframe Ha; ipureintro; exact ⟨H.1, Or.inl H.2⟩
+
+theorem etcdTxnSpecVW_VLW (γk : KVNames) (wl : Option KVWl) md t Φ Ψe :
+    etcdTxnSpecVW (GF := GF) γk wl md t Φ Ψe ⊢ etcdTxnSpecVLW γk wl md t Φ Ψe := by
+  unfold etcdTxnSpecVW etcdTxnSpecVLW
+  iintro ⟨%Hw, H⟩
+  isplitr
+  · ipureintro; exact Hw
+  iapply (etcdTxnSpecV_VL γk md t Φ Ψe) $$ H
+
+theorem etcdTxnSpecVLW_none (γk : KVNames) md t Φ Ψe :
+    etcdTxnSpecV (GF := GF) γk md t Φ Ψe ⊢ etcdTxnSpecVLW γk none md t Φ Ψe :=
+  (etcdTxnSpecVW_none γk md t Φ Ψe).trans (etcdTxnSpecVW_VLW γk none md t Φ Ψe)
+
+end viewL
+
+/-! ## A client registered at the wide `Txn` (#90 step 2, 2026-12-08: `txn.Commit.spec`'s leased arm)
+
+`isKvL`: `isKvW`'s `Txn` part at the wide view spec `etcdTxnSpecVLW`, which only the dist view registers (its
+`Txn` entry, `etcdKvSvcW`; `etcd_dist.isKvL_of_kvClientAt`). What `txn.Commit.spec`'s leased arm asks. -/
+
+section kvL
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+
+/-- **The `*kv` `api`'s endpoints serve `Txn` at the wide view spec** (persistent): `api` over endpoints `addrs`, each
+registering `Txn` at `etcdTxnSpecVLW γ wl` (leased writes admitted at the revocable lease mode), and the client's
+writes sent at most once unless `dup` (`kvDupNR`). -/
+def isKvL (api : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool) : IProp GF :=
+  iprop(∃ addrs : List GoString, kvObjAt api addrs ∗
+    ([∗list] a ∈ addrs, isGrpcRpcMd (Req := pbTxnRequest) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
+      (etcdTxnSpecVLW γ wl)) ∗ kvDupNR dup addrs)
+
+instance isKvL_persistent (api : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool) :
+    Persistent (isKvL (GF := GF) api γ wl dup) := by
+  have : ∀ a, Persistent (isGrpcRpcMd (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse (GF := GF)) a
+      go!"/etcdserverpb.KV/Txn" (etcdTxnSpecVLW (GF := GF) γ wl)) := fun a =>
+    isGrpcRpcMd_persistent (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse (GF := GF)) a
+      go!"/etcdserverpb.KV/Txn" (etcdTxnSpecVLW (GF := GF) γ wl)
+  unfold isKvL; infer_instance
+
+theorem isKvL_rpcTxn (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
+    ([∗list] a ∈ addrs, isGrpcRpcMd (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse) a
+      go!"/etcdserverpb.KV/Txn" (etcdTxnSpecVLW γ wl)) ⊢
+      isGrpcRpcsMd (Req := pbTxnRequest) (Rep := pbTxnResponse) addrs go!"/etcdserverpb.KV/Txn"
+        (etcdTxnSpecVLW γ wl) :=
+  isGrpcRpcsMd_of_each _ _ _ (fun _ => .rfl) addrs
+
+/-- A leased writing transaction's update at `γ` (at the revocable lease mode) is the wide view's `Txn`
+precondition at every attempt, with the error outcome `txnErrV` (as `txnPre_V`'s). -/
+theorem txnPre_VL (conn : Loc) (om : GrpcMd) (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF)
+    (hok : txnRefusal t = none →
+      txnNestOk t ∧ txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
+    (hro : txn.txnReadonly t = false) (hl : γ.lm = .revocable ∧ txnPlainL t) :
+    kvOpAu1 γ (.txn t) Q ⊢
+      attemptPre (Req := pbTxnRequest) (Rep := pbTxnResponse) conn om
+        (etcdTxnSpecVL γ) t (txnStOk γ t Q) (txnErrV t Q) := by
+  iintro Hu
+  unfold attemptPre etcdTxnSpecVL
+  iintro %md -
+  have hbox : ⊢ (□ ∀ d, ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → txnErrV (GF := GF) t Q d : IProp GF) := by
+    iintro !> %d %hd
+    unfold txnErrV
+    isplit
+    · iintro %he
+      subst he
+      exfalso; apply hd
+      unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs; simp
+    · ipureintro
+      rintro (he | he) <;> (subst he; exfalso; apply hd; unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs; simp)
+  cases hr : txnRefusal t with
+  | some e =>
+    simp only
+    isplitr
+    · iapply hbox
+    unfold txnErrV
+    isplit
+    · iintro %he
+      exact absurd he (txnRefusal_desc_ne hr)
+    · ipureintro
+      intro _
+      exact ⟨e, hr, rfl⟩
+  | none =>
+  simp only
+  isplitr
+  · iapply hbox
+  isplitr
+  · ipureintro; exact hok hr
+  iexists Q
+  isplitl [Hu]
+  · unfold txnUpdKVL
+    iright; iright
+    isplitr
+    · ipureintro; exact ⟨hro, Or.inr hl⟩
+    iexact Hu
+  isplit
+  · iintro %m Hm
+    iapply (txnStOkV_K γ t Q m hr) $$ Hm
+  · iintro H
+    unfold txnErrV
+    isplit
+    · iintro -
+      iexact H
+    · ipureintro
+      rintro (he | he)
+      · exfalso
+        revert he
+        unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc
+        decide
+      · exfalso
+        revert he
+        unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc
+        decide
+
+/-- `txnPre_VL` within the cluster's workload `wl` (as `txnPre_VW`). -/
+theorem txnPre_VLW (conn : Loc) (om : GrpcMd) (γ : KVNames) (wl : Option KVWl) (t : TxnModel)
+    (Q : KVState → IProp GF)
+    (hok : txnRefusal t = none →
+      txnNestOk t ∧ txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
+    (hro : txn.txnReadonly t = false) (hl : γ.lm = .revocable ∧ txnPlainL t)
+    (hw : KVOp.inWO wl (.txn t)) :
+    kvOpAu1 γ (.txn t) Q ⊢ attemptPre (Req := pbTxnRequest) (Rep := pbTxnResponse) conn om
+      (etcdTxnSpecVLW γ wl) t (txnStOk γ t Q) (txnErrV t Q) := by
+  iintro Hu
+  ihave H := txnPre_VL conn om γ t Q hok hro hl $$ Hu
+  unfold attemptPre etcdTxnSpecVLW
+  iintro %md Hc
+  isplitr
+  · ipureintro; exact fun _ => hw
+  ispecialize H $$ %md Hc
+  iexact H
+
+/-- **`txn.Commit.spec`'s update, split**: the refused case and the plain arms (what `txnAu_updR` takes), or the
+leased arm's facts, its registration `isKvL` and its update by the client's kind. -/
+theorem txnAuL_split (dup : Bool) (api : Loc) (γ : KVNames) (wl : Option KVWl) (t : TxnModel)
+    (Q : KVState → IProp GF) :
+    iprop(⌜txnRefusal t ≠ none⌝ ∨ □?dup (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
+      (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
+        □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
+      (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗
+        AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>) ∨
+      (⌜txn.txnReadonly t = false ∧ γ.lm = .revocable ∧ txnPlainL t⌝ ∗ isKvL api γ wl dup ∗
+        AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>))) ⊢
+    iprop((⌜txnRefusal t ≠ none⌝ ∨ □?dup (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
+      (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
+        □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
+      (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗
+        AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>))) ∨
+      (⌜txn.txnReadonly t = false ∧ γ.lm = .revocable ∧ txnPlainL t⌝ ∗
+        isKvL api γ wl dup ∗ writeUpd (!dup) (kvOpAu1 γ (.txn t) Q))) := by
+  cases dup
+  · simp only [intuitionisticallyIf, Bool.not_false]
+    unfold writeUpd kvOpAu1 kvAu1
+    iintro (%Hr | H | H | H | ⟨%h, #HK, Ha⟩)
+    · ileft; ileft; ipureintro; exact Hr
+    · ileft; iright; ileft; iexact H
+    · ileft; iright; iright; ileft; iexact H
+    · ileft; iright; iright; iright; iexact H
+    · iright
+      isplitl []
+      · ipureintro; exact h
+      isplitl []
+      · iexact HK
+      iright
+      isplitl []
+      · ipureintro; rfl
+      iexact Ha
+  · simp only [intuitionisticallyIf, Bool.not_true]
+    unfold writeUpd kvOpAu1 kvAu1
+    iintro (%Hr | #H)
+    · ileft; ileft; ipureintro; exact Hr
+    icases H with (#H | #H | #H | ⟨%h, #HK, #Ha⟩)
+    · ileft; iright; imodintro; ileft; iexact H
+    · ileft; iright; imodintro; iright; ileft; iexact H
+    · ileft; iright; imodintro; iright; iright; iexact H
+    · iright
+      isplitl []
+      · ipureintro; exact h
+      isplitl []
+      · iexact HK
+      ileft
+      imodintro
+      iexact Ha
+
+end kvL
+
+/-- Names the KV invariant cannot tell apart are of the same KV. -/
+theorem kvSame_of_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk') : kvSame γk γk' := by
+  obtain ⟨h1, h2, h3, h4, -, -, h7, h8, -⟩ := h
+  exact ⟨h1, h2, h3, h4, h7, h8⟩
+
 section members
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -228,6 +489,84 @@ theorem etcdTxnSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : R
   subst hρ
   iintro H
   imod (etcdTxnSpecV_E E ρ.rd cid mid γk hk hrb md t Φ Ψe) $$ H with H
+  iapply (etcdTxnSpecE_M T E ρ ρ.rd cid mid md t Φ Ψe) $$ H
+
+/-- **The view's leased `Txn` meets a member's auth-off spec with the caller's error outcome** (after an update): as
+`etcdTxnSpecV_E`, at names the KV invariant cannot tell apart (`kvCongr`, which keeps the lease mode the member's
+leased arm reads). -/
+theorem etcdTxnSpecVL_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (γk : KVNames)
+    (hk : kvCongr γr.kv γk) (hrb : receiptBound GF ≤ 2 ^ 62) :
+    ∀ md t Φ Ψe, etcdTxnSpecVL (GF := GF) γk md t Φ Ψe ⊢
+      |==> etcdTxnSpecE E γr γr cid mid md t Φ Ψe := by
+  intro md t Φ Ψe
+  have hs : kvSame γr.kv γk := kvSame_of_kvCongr hk
+  have hlm : γr.kv.lm = γk.lm := hk.2.2.2.2.2.2.2.2.1
+  unfold etcdTxnSpecVL etcdTxnSpecE etcdTxnSpecEW
+  cases txnRefusal t with
+  | some e =>
+    simp only
+    iintro ⟨#HΨe, He⟩
+    imodintro
+    iframe HΨe He
+  | none =>
+  simp only
+  iintro ⟨#HΨe, %Hpl, %Q, Hd, Hk⟩
+  imod (srvStart_free (GF := GF) E γr) with ⟨#Hc, #HF⟩
+  imodintro
+  isplitr
+  · iexact HΨe
+  isplitr
+  · ipureintro; exact Hpl.2.2
+  iexists Q
+  isplitl [Hd]
+  · iunfold txnUpdKVL at Hd
+    icases Hd with (%H | ⟨%H, #Ha⟩ | ⟨%H, Ha⟩)
+    · ileft; ipureintro; exact H
+    · iright; ileft
+      isplitr
+      · ipureintro; exact H
+      rw [kvReadAu_names γr.kv γk hs.1]; iexact Ha
+    · iright; iright
+      isplitr
+      · ipureintro
+        refine ⟨H.1, H.2.imp_right (fun h => ?_), Hpl.1⟩
+        have h2 := h.2
+        unfold txnPlainL at h2
+        exact ⟨hlm.trans h.1, h2.1, h2.2⟩
+      rw [kvOpAu1_names γr.kv γk hs.1]; iexact Ha
+  iexists (W64 0), []
+  isplitr
+  · iexact Hc
+  isplitr
+  · iexact HF
+  isplit
+  · iintro %m Hm Hr
+    icases Hk with ⟨Hk, -⟩
+    iapply Hk
+    iapply (txnAns_stV hrb [srvV E γr cid mid] γk (srvV_same hs E cid mid) (W64 0) [] t Q m)
+    iunfold txnAns
+    iexists srvV E γr cid mid
+    simp only [srvV]
+    isplitr
+    · ipureintro; exact List.mem_singleton_self _
+    isplitl [Hm]
+    · iexact Hm
+    iexact Hr
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
+
+/-- **The view's leased `Txn` meets a member's auth-off spec over the mode** (#90 step 2 (c); through
+`etcdTxnSpecVL_E`, `etcdTxnSpecE_M`): as `etcdTxnSpecV_M`, at names the KV invariant cannot tell apart (`kvCongr`).
+The route by which `Serve_dist.kvNR.law`'s `Txn` entry is met. -/
+theorem etcdTxnSpecVL_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (cid mid : w64) (γk : KVNames) (hρ : ρ.rd = γr) (hk : kvCongr γr.kv γk)
+    (hrb : receiptBound GF ≤ 2 ^ 62) :
+    ∀ md t Φ Ψe, etcdTxnSpecVL (GF := GF) γk md t Φ Ψe ⊢
+      |==> etcdTxnSpecM false T E ρ γr cid mid md t Φ Ψe := by
+  intro md t Φ Ψe
+  subst hρ
+  iintro H
+  imod (etcdTxnSpecVL_E E ρ.rd cid mid γk hk hrb md t Φ Ψe) $$ H with H
   iapply (etcdTxnSpecE_M T E ρ ρ.rd cid mid md t Φ Ψe) $$ H
 
 /-- **The view's `Compact` meets a member's spec in the mode `on`**, which specifies `Compact` with

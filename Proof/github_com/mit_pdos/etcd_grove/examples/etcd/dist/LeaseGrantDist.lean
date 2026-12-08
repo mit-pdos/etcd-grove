@@ -37,14 +37,14 @@ caller's continuation is the success post. -/
 theorem Lease_Grant_dist.wp_proof (wp_Grant : lessor.Grant.spec (GF := GF) (hG := hG)) :
     Lease_Grant_dist.spec (GF := GF) (hG := hG) := by
   intro π cl lp ep V Γ mid ctx cd ttl hlm hauth _
-  iintro %Φ ⟨#Pc, Hlt, #Hlc, #Hctx, #Hce⟩ HΦ
+  iintro %Φ ⟨#Pc, Hlt, #Hlc, #Hctx, #Hce, #HKR⟩ HΦ
   icases view.lessorRemote_of_leaseClientAt cl lp ep V Γ mid $$ Hlc with ⟨%conn, #Hrem⟩
   ihave #Hreg := view.leaseReg_of_leaseClientAt cl lp ep V Γ mid _ _
     (view.etcdSvc_leaseGrant_mono Γ mid hauth hlm) $$ Hlc
   icases view.outMD_of_ctxOk ctx cd $$ Hctx with ⟨%om, #Hom⟩
   wp_apply (wp_Grant lp conn [ep]
       (GrpcSpec.md (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
-        (etcdLeaseGrantSpecV (Gg := hG.goose_globalGS) (Γ.ls mid)))
+        (etcdLeaseGrantSpecV (Gg := hG.goose_globalGS) (Γ.ls mid) Γ.kv))
       (fun (m : LeaseGrantRespM) =>
         (iprop(⌜m.id ≠ W64 0⌝ ∗ ∃ i : Nat, lease.leaseGrantedAt (Γ.ls mid) i m.id) : IProp GF))
       ctx om cd ttl) $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩
@@ -56,6 +56,7 @@ theorem Lease_Grant_dist.wp_proof (wp_Grant : lessor.Grant.spec (GF := GF) (hG :
     simp only [GrpcSpec.md]
     isplitr
     · unfold etcdLeaseGrantSpecV
+      iframe HKR
       iintro %m %hm Hg
       isplitl []
       · ipureintro

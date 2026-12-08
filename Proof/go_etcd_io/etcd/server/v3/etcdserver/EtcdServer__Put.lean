@@ -206,7 +206,7 @@ theorem EtcdServer.Put.wp_proof
     have hRR := hRR s E ρ
     rw [hon] at hRR
     wp_apply hRR ctx2 _ tok «$a1_ptr» (irrPut op)
-        (fun _ L => kvRes γc Q (kvStateOf (kvModel ρ.kv L))) F rfl (apply.irrDepthOk_of_txnW_none rfl)
+        (fun _ L => kvRes γc Q (kvModelSt ρ.kv L)) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hrd Hard Hcred Header Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hperm]
@@ -246,6 +246,8 @@ theorem EtcdServer.Put.wp_proof
       wp_auto_lc 1
       -- the put's result, with its token
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
+      -- (#90) the result's table is empty at the lease mode `none`
+      imod isServerReqM_leases_none _ s E ρ Lq $$ Hsrv HLq with %Hlt
       (try wp_auto)
       wp_apply HEnd
       (try wp_auto)
@@ -262,8 +264,10 @@ theorem EtcdServer.Put.wp_proof
       · ipureintro; exact Hwf
       rw [← HLlb]
       isplitl [HQ]
-      · iexists []; iframe HQ; ipureintro
-        exact ⟨fun _ => rfl, fun h => KVState.leaseMissing_zero _ (Hl0 ▸ h)⟩
+      · iexists kvLeases ρ.kv Lq
+        rw [show kvStateOf (kvModel ρ.kv Lq) (kvLeases ρ.kv Lq) = kvModelSt ρ.kv Lq from rfl]
+        iframe HQ; ipureintro
+        exact ⟨Hlt, fun h => KVState.leaseMissing_zero _ (Hl0 ▸ h)⟩
       isplitr
       · iunfold hdrBoundM; ipureintro; trivial
       iintro !> %h; cases h
@@ -275,7 +279,7 @@ theorem EtcdServer.Put.wp_proof
         · have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
           subst Hrq
           imod putRefusedRes_intro false E ρ op hm F _ _ γc Q
-              (fun L lb skip hmo => ⟨[], by simp only [modelOutM] at hmo; subst hmo; exact .rfl⟩)
+              (fun L lb skip hmo => ⟨kvLeases ρ.kv L, by simp only [modelOutM] at hmo; subst hmo; exact .rfl⟩)
               $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
           wp_apply HEnd
           (try wp_auto)
@@ -358,9 +362,7 @@ theorem EtcdServer.Put.wp_proof
       isplitl [HQ]
       · iexists kvLeases ρ.kv Lq; iframe HQ; ipureintro
         refine ⟨?_, Hlive⟩
-        rintro (h | h)
-        · cases h
-        · exact Hlt h
+        exact Hlt
       isplitr
       · iexact Hhb
       iintro !> -

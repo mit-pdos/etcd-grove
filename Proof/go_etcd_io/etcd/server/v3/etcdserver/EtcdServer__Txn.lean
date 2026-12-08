@@ -767,7 +767,7 @@ theorem EtcdServer.Txn.wp_proof
       icases Hnp with ⟨%Htp, Hnp⟩
       ihave #HtokC3 : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx3) tok) $$ []
       · iintro !> %h; cases h
-      wp_apply hRR ctx3 _ tok «$a1_ptr» (irrTxn tw) (fun _ L => kvRes γc Q (kvStateOf (kvModel ρ.kv L)))
+      wp_apply hRR ctx3 _ tok «$a1_ptr» (irrTxn tw) (fun _ L => kvRes γc Q (kvModelSt ρ.kv L))
           F rfl (apply.irrDepthOk_irrTxn (Hdpt hro))
           $$ [Hlt Hard Hcred Header Hnp] as %resp %err ⟨Hlt, Hard, Hres⟩
       · iframe # Hlt Hard Hcred
@@ -812,6 +812,8 @@ theorem EtcdServer.Txn.wp_proof
         wp_auto_lc 1
         -- the transaction's result, with its token
         imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
+        -- (#90) the result's table is empty at the lease mode `none`
+        imod isServerReqM_leases_none _ s E ρ Lq $$ Hsrv HLq with %Hlt0
         (try wp_auto)
         wp_apply HEnd
         (try wp_auto)
@@ -838,10 +840,18 @@ theorem EtcdServer.Txn.wp_proof
             subst this
             simp [apply.withHeader, irrTxn] at Ht'
             exact Ht'.symm
-          rw [← HLlb]; iexists []; iframe HQ; ipureintro
-          refine ⟨fun _ => rfl, fun _ => ?_⟩
+          rw [← HLlb]
+          -- (#90) the result at the model's whole state, its table empty at the lease mode `none`
+          iexists kvLeases ρ.kv Lq
+          rw [show kvStateOf (kvModel ρ.kv Lq) (kvLeases ρ.kv Lq) = kvModelSt ρ.kv Lq from rfl]
+          iframe HQ; ipureintro
+          refine ⟨Hlt0, fun _ => ?_⟩
           rw [ht']
-          exact txn.pathsLeaseOk_plainK _ _ _ (txn.txnPlainK_branch _ _ Htp.1)
+          rcases Htp.1 with hp | -
+          · exact txn.pathsLeaseOk_plainK _ _ _ (txn.txnPlainK_branch _ _ hp)
+          · -- (#90 step 2, ledger 2026-12-08) a leased transaction's executed path names live leases: the off
+            -- apply's lease exactness (the auth-on arm's `txnLeaseLive_of_tie`), which the off arm lacks
+            sorry -- KV-DEP: off leased apply (off uberKVC / guarded certificate)
         ipureintro
         refine ⟨trivial, Hwire, Ht', ?_, Hstep, Hfl' log' false rfl, Hskip⟩
         have := Hwire
@@ -855,7 +865,7 @@ theorem EtcdServer.Txn.wp_proof
           icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
           · subst Hwire
             imod txnRefusedRes_intro false E ρ tw hro hm F _ _ γc Q
-                (fun L lb skip hmo => ⟨[], by simp only [modelOutM] at hmo; subst hmo; exact .rfl⟩)
+                (fun L lb skip hmo => ⟨kvLeases ρ.kv L, by simp only [modelOutM] at hmo; subst hmo; exact .rfl⟩)
                 $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
             wp_apply HEnd
             (try wp_auto)
@@ -1081,9 +1091,7 @@ theorem EtcdServer.Txn.wp_proof
             exact Ht'.symm
           iexists kvLeases ρ.kv Lq; iframe HQ; ipureintro
           refine ⟨?_, fun hne => ?_⟩
-          · rintro (h | h)
-            · simp_all
-            · exact Hlt h
+          · exact Hlt
           · rw [ht']; exact Hlive hne
         ipureintro
         refine ⟨trivial, Hwire, Ht', ?_, Hstep, Hfl' log' false rfl, Hskip⟩

@@ -1106,19 +1106,6 @@ theorem rqShape_put (lm : lease.Mode) (rq : apply.IRRModel) (hk : apply.dispatch
   rw [hk] at hs ⊢
   exact hs
 
-/-- A transaction's shape at any lease mode, from its transaction's (`txn.TxnPre_of` needs only
-`txnShape`). -/
-theorem rqShape_txnL (lm : lease.Mode) (rq : apply.IRRModel) (hk : apply.dispatchKind rq = .txn)
-    (ht : ∀ t, rq.txn = some t → txn.txnShape t) (hn : ∀ t, rq.txn = some t → txn.txnKeysNodup t)
-    (hz : ∀ tw, rq.txnW = some tw → tw.wireOk) :
-    rqShape lm rq := by
-  refine ⟨fun on => ⟨by rw [hk]; decide, by rw [hk]; intro h; cases h⟩, fun log hs => ?_⟩
-  unfold rqSmall at hs
-  unfold apply.rqOk
-  rw [hk] at hs ⊢
-  refine ⟨fun t ht' => ?_, hz⟩
-  exact ⟨txn.TxnPre_of log t (ht t ht') (hs t ht').1, (hs t ht').1.1, hn t ht', (hs t ht').2⟩
-
 /-- A grant's shape where the mode admits it. -/
 theorem rqShape_grant (lm : lease.Mode) (rq : apply.IRRModel) (hg : grantPropOk lm rq) :
     rqShape lm rq := by
@@ -1826,7 +1813,7 @@ leases, with auth off too since the `Serve_dist`-cone change 1 (a), 2026-12-07),
 (`⌜on = true⌝ → …`) the update's grant under
 the caller's binding `Gb` (`writeGrantG`) told at the log `L₀` the caller saw. Off, it is
 `txnPermit` (`txnPermitM_false`; back, `txnPermit_of_falseI`, beside the KV invariant: off, a leased
-transaction's update refutes the revocable mode, `kvAu1G_lg`); on, `txnPermitOn` (`txnPermitM_true`).
+transaction at `.revocable` too, #90 step 2); on, `txnPermitOn` (`txnPermitM_true`).
 (kvscw P5, #84, 2026-12-06) Off, a put may also keep the key's lease (`txn.txnPlainK`, coordinator-E's
 ruling (ii): keyed to the deployment's auth setting being off); on, as before. -/
 def txnPermitM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
@@ -1847,21 +1834,23 @@ theorem txnPermitM_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.Head
   imod srvReqLogLb_nil γ with #HL
   imodintro
   isplitr
-  · ipureintro; exact ⟨Or.inr (Or.inl ⟨rfl, Ht.1⟩), Ht.2⟩
+  · ipureintro
+    exact ⟨Ht.1.elim (fun h => Or.inr (Or.inl ⟨rfl, h⟩)) (fun h => Or.inr (Or.inr h)), Ht.2⟩
   iexists []
   iframe HL
   iapply kvAu1_G $$ Hau
 
-/-- Off, `txnPermitM` of a plain transaction gives `txnPermit` (the committer supplies the vacuous
-gate). -/
+/-- Off, `txnPermitM` gives `txnPermit` (the committer supplies the vacuous gate; #90 step 2, ledger
+2026-12-08: a leased transaction at the revocable mode as well, both admitting it). -/
 theorem txnPermit_of_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
-    (t : TxnModel) (Q : KVState → IProp GF) (hp : txn.txnPlainK t) :
+    (t : TxnModel) (Q : KVState → IProp GF) :
     txnPermitM (GF := GF) false γ γk Gb t Q ⊢ txnPermit γk t Q := by
   unfold txnPermit txnPermitM kvOpAu1
   iintro ⟨%Ht, %L₀, -, Hau⟩
   isplitr
   · ipureintro
-    exact ⟨hp, Ht.2⟩
+    exact ⟨Ht.1.elim (fun h => Or.inl (txn.txnPlainK_of_plain _ h))
+      (fun h => h.elim (fun h => Or.inl h.2) Or.inr), Ht.2⟩
   have hG : kvAu1G (GF := GF) γk (kvOpStep (.txn t)) (fun σ => iprop(⌜false = true⌝ →
       ∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗ writeGrantG γk Gb (irrTxn tw) L₀ σ)) Q ⊢
       kvAu1 γk (kvOpStep (.txn t)) Q := by
@@ -1870,77 +1859,18 @@ theorem txnPermit_of_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.He
       iintro - %h; cases h))))
   iapply hG $$ Hau
 
-/-- **A client's update refutes a granting cluster** (the `Serve_dist`-cone change 1 (a), 2026-12-07;
-over the one KV invariant since the no-mode N3 m5a): in a deployment that never enables auth
-(`γk.au = false`), beside the KV invariant, a client's update (`kvAu1G`) opened once and aborted shows
-`γk.lg = false` (`kvSt_client_lg`: in a granting cluster the invariant and the share invariant own the
-state's two halves). What refutes a leased transaction asked with auth off at the revocable mode
-(`txnPermit_of_falseI`). -/
-theorem kvAu1G_lg (γ : ServerRaftNames) (γk : KVNames) (hau : γk.au = false) (f : KVState → KVState)
-    (G Q : KVState → IProp GF) (E : CoPset) (hE : ⊤ \ ↑srvRaftN ⊆ E) :
-    ⊢ kvInv (GF := GF) γ γk -∗ kvAu1G γk f G Q ={E}=∗ kvAu1G γk f G Q ∗ ⌜γk.lg = false⌝ := by
-  have Hdisj := kvN_raftN
-  have HkvM := kvMainN_sub
-  have hkv : (↑kvN : CoPset) ⊆ E := fun p hp => hE p (Hdisj p hp)
-  have hsub : ((⊤ \ ↑srvRaftN) \ ↑kvN : CoPset) ⊆ E \ ↑kvN := by
-    intro p hp
-    rw [Iris.Std.LawfulSet.mem_diff] at hp ⊢
-    exact ⟨hE p hp.1, hp.2⟩
-  iintro #Hinv Hau
-  iunfold kvInv at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh0⟩
-  ihave #HinvSh : □ (⌜γk.lg = true⌝ → kvShareInv γk) $$ []
-  · iintro !> %h; iapply HinvSh0; ipureintro; exact ⟨h, hau⟩
-  iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
-  imod kvShare_open γk E hkv $$ HinvSh with ⟨Hso, Hsb⟩
-  imod (fupd_mask_subseteq hsub) with Hmask
-  iunfold kvAu1G at Hau
-  ihave Hacc := aupd_aacc $$ Hau
-  unfold atomic_acc
-  imod Hacc with Hacc
-  isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
-  icases Hacc with ⟨%σ, Hc, Hucl⟩
-  iunfold etcdKV at Hc
-  ihave %Hlg := kvSt_client_lg γk _ _ $$ Hso Hσ Hc
-  icases Hucl with ⟨Habort, -⟩
-  imod Habort $$ [Hc] with Hau
-  · iunfold etcdKV; iexact Hc
-  imod Hmask with -
-  imod Hsb $$ Hso with -
-  imod Hclose $$ [HL Hσ Hh HG] with -
-  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
-  imodintro
-  isplitl [Hau]
-  · iunfold kvAu1G
-    isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down]
-    iexact Hau
-  ipureintro; exact Hlg
-
 /-- **Off, `txnPermitM` gives `txnPermit`, beside the KV invariant** (the `Serve_dist`-cone change 1
-(a), 2026-12-07): a plain transaction's by `txnPermit_of_false`; a leased one (at `γk.lm = .revocable`)
-is refuted, its client's update showing `γk.lg = false` (`kvAu1G_lg`), so `γk.lm = .none`. -/
-theorem txnPermit_of_falseI (γ : ServerRaftNames) (γk : KVNames) (on : Bool) (hau : γk.au = on) (hoff : on = false)
+(a), 2026-12-07): `txnPermit_of_false` (#90 step 2, ledger 2026-12-08, ported from `lease-kvswitch`: the
+auth-off log admits a leased transaction at the revocable mode, so `txnPermit` does too; until then a leased one
+was refuted by the share invariant, `kvAu1G_lg`). The invariant is no longer read. -/
+theorem txnPermit_of_falseI (γ : ServerRaftNames) (γk : KVNames) (on : Bool) (_hau : γk.au = on) (hoff : on = false)
     (Gb : apply.HeaderModel → IProp GF)
-    (t : TxnModel) (Q : KVState → IProp GF) (E : CoPset) (hE : ⊤ \ ↑srvRaftN ⊆ E) :
+    (t : TxnModel) (Q : KVState → IProp GF) (E : CoPset) (_hE : ⊤ \ ↑srvRaftN ⊆ E) :
     ⊢ kvInv (GF := GF) γ γk -∗ txnPermitM on γ γk Gb t Q ={E}=∗ txnPermit γk t Q := by
   subst hoff
-  iintro #Hinv H
-  ihave %Ht : iprop(⌜txn.txnPlain t ∨ (false = false ∧ txn.txnPlainK t) ∨
-      (γk.lm = .revocable ∧ txnPlainL t)⌝) $$ [H]
-  · iunfold txnPermitM at H
-    icases H with ⟨%Ht, -⟩
-    ipureintro; exact Ht.1
-  rcases Ht with hp | ⟨-, hp⟩ | ⟨hlm, -⟩
-  · imodintro
-    iapply txnPermit_of_false γ γk Gb t Q (txn.txnPlainK_of_plain _ hp) $$ H
-  · imodintro
-    iapply txnPermit_of_false γ γk Gb t Q hp $$ H
-  · iunfold txnPermitM at H
-    icases H with ⟨-, %L₀, -, Hau⟩
-    imod kvAu1G_lg γ γk hau _ _ _ E hE $$ Hinv Hau with ⟨-, %hlg⟩
-    rw [KVNames.lm_of_lg_false hlg] at hlm
-    cases hlm
+  iintro - H
+  imodintro
+  iapply txnPermit_of_false γ γk Gb t Q $$ H
 
 /-- The KV invariant, from a server seen as a proposer. -/
 theorem isServerReqM_kvInv (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
@@ -1951,6 +1881,45 @@ theorem isServerReqM_kvInv (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNa
   iunfold srvReqFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hkv, -⟩
   iexact Hkv
+
+/-- **At the lease mode `none`, a requested log's lease table is empty, from a server seen as a proposer
+with auth off** (#90, 2026-12-07: the guard `lm = .none → lt = []` of the auth-off write results, now at
+the model's whole state; `kv_log_plain`, `kvLeases_plain_none`). -/
+theorem isServerReq_leases_none (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (L : List EntryModel) :
+    ⊢ isServerReq (GF := GF) s E ρ -∗ srvRLogLb ρ.raft L ={⊤}=∗
+      ⌜ρ.kv.lm = .none → kvLeases ρ.kv L = []⌝ := by
+  iintro #H #HL
+  ihave ⟨%v, #Hf⟩ := isServerReq_fields s E ρ $$ H
+  iunfold srvReqFieldsAt at Hf
+  icases Hf with ⟨-, -, -, -, #Hrn, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hkv, -⟩
+  iunfold srvRaftNode at Hrn
+  icases Hrn with ⟨%n, -, #Hrp⟩
+  iunfold raftPropose at Hrp
+  icases Hrp with ⟨%ni, -, #HrI, -⟩
+  imod kv_log_plain ρ.raft ρ.kv L $$ Hkv HrI HL with %Hpc
+  imodintro; ipureintro
+  intro hlm
+  exact kvLeases_plain_none _ _ (hlm ▸ Hpc.1)
+
+/-- **At the lease mode `none`, a requested log's lease table is empty, from a server seen as a proposer**
+(`isServerReq_leases_none`'s over the one `kvInv`, either auth mode; #90, ported from `lease-kvswitch`:
+`kv_log_plain_on`, `kvLeasesOn_none`). -/
+theorem isServerReqM_leases_none (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (L : List EntryModel) :
+    ⊢ isServerReqM (GF := GF) au s E ρ -∗ srvRLogLb ρ.raft L ={⊤}=∗
+      ⌜ρ.kv.lm = .none → kvLeases ρ.kv L = []⌝ := by
+  iintro #H #HL
+  iunfold isServerReqM at H
+  icases H with ⟨⟨%v, #Hf⟩, -, -⟩
+  iunfold srvReqFieldsAtM at Hf
+  icases Hf with ⟨-, -, -, -, #Hrn, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hkv, -⟩
+  iunfold srvRaftNode at Hrn
+  icases Hrn with ⟨%n, -, #Hrp⟩
+  iunfold raftPropose at Hrp
+  icases Hrp with ⟨%ni, -, #HrI, -⟩
+  imod kv_log_plain_on ρ.raft ρ.kv L $$ Hkv HrI HL with %Hpc
+  imodintro; ipureintro
+  intro hlm
+  exact kvLeasesOn_none _ _ (hlm ▸ Hpc.1)
 
 /-- On, `txnPermitM` is `txnPermitOn`. -/
 theorem txnPermitM_true (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)

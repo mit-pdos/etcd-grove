@@ -200,18 +200,12 @@ theorem kv_grantLog_nodup_on (γ : ServerRaftNames) (γk : KVNames)
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L A $$ Hr HL HB with ⟨HL, %Hp⟩
-  iunfold kvGrantIds at HG
-  icases HG with ⟨%U, %HU, HUs⟩
-  imod Hclose $$ [HL Hσ Hh HUs] with -
-  · inext; iexists L; iframe HL Hσ Hh Hw
-    isplitr
-    · ipureintro; exact Hok
-    iunfold kvGrantIds; iexists U; iframe HUs; ipureintro; exact HU
+  ihave ⟨%hnd, HG⟩ := kvGrantDepM_nodup γk L $$ HG
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   imodintro
   ipureintro
   intro hlm
-  have hnd : (logRevGrantIds γk.lm L).Nodup := by
-    exact kvGrantIds_nodup_of HU
   have h1 := Hp.2.2.filterMap (leRevGrantId γk.lm)
   rw [filterMap_leRevGrantId_opsOf, ← logRevGrantIds_noFill γk.lm L Hp.2.1] at h1
   have hn := hnd.sublist h1.sublist

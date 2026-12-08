@@ -49,7 +49,9 @@ abbrev leaseGrant.spec : Prop :=
   -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (the lessor axioms' premise)
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-      levelTok 0 ∗ memberCli cl ep V Γ mid }}
+      levelTok 0 ∗ memberCli cl ep V Γ mid ∗
+      -- (#90, ledger 2026-12-08) the client's lease right at the view's KV names (the auth-off grant's)
+      kvLeaseRight Γ.kv }}
     (App (App (Val (@! client.leaseGrant)) (Val #cl)) (Val #ttl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ m : LeaseGrantRespM,
@@ -70,7 +72,9 @@ abbrev leaseGrant.specMono : Prop :=
   -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (the lessor axioms' premise)
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-      levelTok 0 ∗ memberCli cl ep V Γ mid }}
+      levelTok 0 ∗ memberCli cl ep V Γ mid ∗
+      -- (#90, ledger 2026-12-08) the client's lease right at the view's KV names (the auth-off grant's)
+      kvLeaseRight Γ.kv }}
     (App (App (Val (@! client.leaseGrant)) (Val #cl)) (Val #ttl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ m : LeaseGrantRespM,

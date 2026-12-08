@@ -1,12 +1,12 @@
 # etc/mode-check.py's baseline: KIND PACKAGE COUNT (the auth component's stage 2, D2).
 # Counts may only go down; rewrite with `etc/mode-check.py --check --update`.
-match-mode go_etcd_io/etcd/server/v3/etcdserver 57  # 83 -> 57 (no-mode N3 m5a, 2026-12-06; coordinator-E #84 7466450375): the auth-off stack's literals gone, every server at `.on γa`
+match-mode go_etcd_io/etcd/server/v3/etcdserver 55
 match-mode go_etcd_io/etcd/server/v3/etcdserver/apply 4
-twin github_com/mit_pdos/etcd_grove/examples/etcd/dist 1  # 0 -> 1 (#84 part 2, AO3, 2026-12-05; the raise awaits coordinator-E's approval with AO3's land re-request): `Serve_dist.specOn`, the split of Serve_dist by auth mode, classified `pair` in etc/mode-allow.txt
+twin github_com/mit_pdos/etcd_grove/examples/etcd/dist 1
 twin go_etcd_io/etcd/client/v3 5
-twin go_etcd_io/etcd/server/v3/etcdserver 2  # 4 -> 2 (no-mode N3 m5a, 2026-12-06; coordinator-E #84 7466450375): the auth-off stack's literals gone, every server at `.on γa`
-lit-mode github_com/mit_pdos/etcd_grove/examples/etcd/dist 3  # 14 -> 3 (no-mode N3 m5a, 2026-12-06; coordinator-E #84 7466450375): the auth-off stack's literals gone, every server at `.on γa`
-lit-mode github_com/mit_pdos/etcd_grove/examples/lib/etcdstart 1  # 15 -> 1 (no-mode N3 m5a, 2026-12-06; coordinator-E #84 7466450375): the auth-off stack's literals gone, every server at `.on γa`
-lit-mode go_etcd_io/etcd/client/v3 26  # 32 -> 26 (no-mode N3 m5a, 2026-12-06; coordinator-E #84 7466450375): the auth-off stack's literals gone, every server at `.on γa`
-lit-mode go_etcd_io/etcd/server/v3/etcdserver 87  # 288 -> 87 (no-mode N3 m5a, 2026-12-06; coordinator-E #84 7466450375): the auth-off stack's literals gone, every server at `.on γa`
-lit-mode go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc 24  # 30 -> 24 (no-mode N3 m5a, 2026-12-06; coordinator-E #84 7466450375): the auth-off stack's literals gone, every server at `.on γa`
+twin go_etcd_io/etcd/server/v3/etcdserver 2
+lit-mode github_com/mit_pdos/etcd_grove/examples/etcd/dist 3
+lit-mode github_com/mit_pdos/etcd_grove/examples/lib/etcdstart 1
+lit-mode go_etcd_io/etcd/client/v3 25
+lit-mode go_etcd_io/etcd/server/v3/etcdserver 85
+lit-mode go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc 24

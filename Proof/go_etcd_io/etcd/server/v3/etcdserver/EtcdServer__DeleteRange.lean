@@ -171,7 +171,7 @@ theorem EtcdServer.DeleteRange.wp_proof
     have hRR := hRR s E ρ
     rw [hon] at hRR
     wp_apply hRR ctx1 _ tok «$a1_ptr» (irrDeleteRange op)
-        (fun _ L => kvRes γc Q (kvStateOf (kvModel ρ.kv L))) F rfl (apply.irrDepthOk_of_txnW_none rfl)
+        (fun _ L => kvRes γc Q (kvModelSt ρ.kv L)) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hrd Hard Hcred Header Hnp] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hnp]
@@ -204,6 +204,8 @@ theorem EtcdServer.DeleteRange.wp_proof
       wp_auto_lc 1
       -- the delete's result, with its token
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
+      -- (#90) the result's table is empty at the lease mode `none`
+      imod isServerReqM_leases_none _ s E ρ Lq $$ Hsrv HLq with %Hlt
       (try wp_auto)
       wp_apply HEnd
       (try wp_auto)
@@ -220,7 +222,9 @@ theorem EtcdServer.DeleteRange.wp_proof
         · ipureintro; exact Hwf
         rw [← HLlb]
         isplitl [HQ]
-        · iexists []; iframe HQ; ipureintro; intro _; rfl
+        · iexists kvLeases ρ.kv Lq
+          rw [show kvStateOf (kvModel ρ.kv Lq) (kvLeases ρ.kv Lq) = kvModelSt ρ.kv Lq from rfl]
+          iframe HQ; ipureintro; exact Hlt
         isplitr
         · iunfold hdrBoundM; ipureintro; trivial
         iintro !> %h; cases h
@@ -310,9 +314,7 @@ theorem EtcdServer.DeleteRange.wp_proof
         · ipureintro; exact Hwf
         isplitl [HQ]
         · iexists kvLeases ρ.kv Lq; iframe HQ; ipureintro
-          rintro (h | h)
-          · cases h
-          · exact Hlt h
+          exact Hlt
         isplitr
         · iexact Hhb
         iintro !> -

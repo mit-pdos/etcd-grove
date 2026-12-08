@@ -229,7 +229,7 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
       iintro ⟨Hlt, Hrd⟩
       iframe
     ihave #Hlms := client.etcd_leaseGrantMethodsOk pl ql s C.A lcid lmid E ρ γr il im iu
-        (by rw [HCA]; rfl) hau hNx $$ []
+        (by rw [HCA]; rfl) hau hNx (congrArg ReadNames.kv hρ) $$ []
     · iframe #
     ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
         (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
@@ -310,7 +310,7 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
       iintro ⟨Hlt, Hrd⟩
       iframe
     ihave #Hlms := client.etcd_leaseGrantLiveMethodsOk pl ql s C.A lcid lmid E ρ γr il im iu
-        (by rw [HCA]; rfl) hau hNx $$ []
+        (by rw [HCA]; rfl) hau hNx (congrArg ReadNames.kv hρ) $$ []
     · iframe #
     ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
         (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL

@@ -760,8 +760,9 @@ theorem kv_prop_au_cmp_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       (entryPutsOk_of_data e d rq hed hdec hk) (attrEntryOk_of _ e d rq hed hdec ha)
       (Or.inr fun w => entryInW_of_data w e d rq hed hdec (fun op hop => by
         unfold reqKVOp at hop; rw [hform.1.1.1] at hop; cases hop)) $$ Hw Hecl
-    ihave HG := kvGrantIds_snoc_keep γk L e (entryRevGrantId_nonGrant _ e (fun _ rq' h' => by
-      rw [hdec'] at h'; cases h'; rw [hform.1.1.1]; decide)) $$ HG
+    ihave HG := kvGrantDepM_snoc_keep γk L e (entryRevGrantId_nonGrant _ e (fun _ rq' h' => by
+      rw [hdec'] at h'; cases h'; rw [hform.1.1.1]; decide))
+      (by unfold kvModelSt; rw [hent, hentL]) $$ HG
     imod Hclose $$ [HL Hσ Hh HG] with -
     · inext
       iexists L ++ [e]
@@ -846,7 +847,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           (plainP_noAdmin (apply.withHeader rq₀ hm) hplain) hnw
       ihave #Hw' := kvWorkOn_snoc γ.raft γk L e (hsh e het hed (rqShape_mono _ _ hshape))
         (fun h => absurd het h) (entryPutsOk_of_data e d _ hed hdec hk) (attrEntryOk_of _ e d _ hed hdec ha) (Or.inl hau) $$ Hw (Hecl $$ %e %hed)
-      ihave HG := kvGrantIds_snoc_keep γk L e (hng e hed (by first
+      ihave HG := kvGrantDepM_snoc_keep_on γk hau L e (hng e hed (by first
         | exact plainP_nonGrant γk.lm _ hplain
         | exact adminKindOk_nonGrant _ hadm.1)) $$ HG
       imod Hclose $$ [HL Hσ Hh HG] with -
@@ -927,8 +928,8 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         ihave #Hrl := (show srvRLog (GF := GF) γ (L ++ [e]) ⊢ monoListLbOwn γ.raft.log (L ++ [e]) from
           monoListLbOwn_get _ _ _) $$ HL
         -- (auth-lease S4, the thaw) a grant's id is fresh in the history: the log's grant ids distinct
-        ihave HG := kvGrantIds_snoc γk L e d (apply.withHeader rq₀ hm) het hed hdec $$ HG Hgo
-        ihave ⟨%Hnd, HG⟩ := kvGrantIds_nodup γk (L ++ [e]) $$ HG
+        ihave HG := kvGrantDepM_snoc_on γk hau L e d (apply.withHeader rq₀ hm) het hed hdec $$ HG Hgo
+        ihave ⟨%Hnd, HG⟩ := kvGrantDepM_nodup γk (L ++ [e]) $$ HG
         have hfr : ∀ g, rqRevGrantId γk.lm rq₀ = some g →
             ∀ r ≤ σ.rev, ∀ kv ∈ (σ.at r).kvs, kv.lease ≠ W64 0 → kv.lease ≠ g := by
           intro g hgid
@@ -1007,7 +1008,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         have hentL : kvLeases γk (L ++ [e]) = kvLeases γk L :=
           kvLeasesOn_snoc_refused γk L e (apply.withHeader rq₀ hm) het hdata (by rw [hed]; exact hdec) hna
             hkv hg
-        ihave HG := kvGrantIds_snoc γk L e d (apply.withHeader rq₀ hm) het hed hdec $$ HG Hgo
+        ihave HG := kvGrantDepM_snoc_on γk hau L e d (apply.withHeader rq₀ hm) het hed hdec $$ HG Hgo
         imod Hmb with -
         imod Hclose $$ [HL Hσ Hh HG] with -
         · inext
@@ -1080,7 +1081,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         ihave #Hw' := kvWorkOn_snoc γ.raft γk L e hshe (fun h => absurd het h)
           (entryPutsOk_of_data e d _ hed hdec hk) (attrEntryOk_of _ e d _ hed hdec ha) (Or.inl hau) $$ Hw (Hecl $$ %e %hed)
         have hc := commitOkOn_admin γk.lm γk.c0 γk.ch0 γk.log0 L e d (apply.withHeader rq₀ hm) hed hdec hadm
-        ihave HG := kvGrantIds_snoc_keep γk L e (hng e hed (by first
+        ihave HG := kvGrantDepM_snoc_keep_on γk hau L e (hng e hed (by first
           | exact plainReqL_nonGrant _ _ (plainReqL_of_plainReq γk.lm _ hplain)
           | exact adminKindOk_nonGrant _ hadm.1)) $$ HG
         imod Hclose $$ [HL Hσ Hh HG] with -
@@ -1199,7 +1200,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
             ipureintro
             refine ⟨hdec', rfl, hr.1, hdet, ?_⟩
             rw [hst]
-          ihave HG := kvGrantIds_snoc_keep γk L e (hng e hed (by first
+          ihave HG := kvGrantDepM_snoc_keep_on γk hau L e (hng e hed (by first
             | exact plainReqL_nonGrant _ _ (plainReqL_of_plainReq γk.lm _ hplain)
             | exact adminKindOk_nonGrant _ hadm.1)) $$ HG
           imod Hmb with -
@@ -1226,7 +1227,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           have hae : ¬ admEntry γk.c0 (kvAuth γk L) e := fun h =>
             hr ((admEntry_iff_admRec γk L e _ het hdata hdec' hidxe (adminDispatchKind_of_adminKindOk _ hadm.1 hna0)).1 h)
           ihave #HhL := monoListLbOwn_get γk.hist _ (admStates γk L) $$ Hh
-          ihave HG := kvGrantIds_snoc_keep γk L e (hng e hed (by first
+          ihave HG := kvGrantDepM_snoc_keep_on γk hau L e (hng e hed (by first
             | exact plainReqL_nonGrant _ _ (plainReqL_of_plainReq γk.lm _ hplain)
             | exact adminKindOk_nonGrant _ hadm.1)) $$ HG
           imod Hclose $$ [HL Hσ Hh HG] with -

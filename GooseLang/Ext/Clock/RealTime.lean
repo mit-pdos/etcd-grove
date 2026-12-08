@@ -41,6 +41,15 @@ open Iris Iris.BI
 /-- ρ, the clock's drift rate bound: 10% (`notes/lease-timing.md`, "ρ = 10%"). -/
 def rho : Rat := 1 / 10
 
+/-- `Rat` is countable (through its numerator and denominator), for the mono-lists of promised real times (the
+dist's `validUntil`, the KV level's `validUntilK`). Local: lean's Perennial has no such instance
+(`notes/perennial-changes.md`). (Until 2026-12-08 `etcd_dist.countableRat`, in `LeaseValidUntil.lean`; moved here
+so that the server's KV invariant and the dist share one instance.) -/
+noncomputable instance countableRat : Pos.Countable Rat :=
+  .ofInjective (fun r => Pos.Countable.encode (r.num, r.den)) (fun a b h => by
+    have h' := Pos.encode_inj h
+    exact Rat.ext (congrArg Prod.fst h') (congrArg Prod.snd h'))
+
 theorem rho_pos : 0 < rho := by unfold rho; grind
 
 /-- **The drift bound** between two readings `x` then `y` (monotonic value in nanoseconds, real time in

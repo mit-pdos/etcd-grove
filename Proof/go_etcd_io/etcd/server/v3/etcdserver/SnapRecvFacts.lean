@@ -314,9 +314,11 @@ structure SnapImageFacts [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : ba
   len : uint.Z i = A'.length
   /-- the image's state reachable, its history short (the sender's writer's facts) -/
   hst : imageStOk (kvModel γr.kv A') (crevOf γr.kv A')
-  /-- the image's history attaches no lease to a key (strict M1's, kept by R4, 2026-11-07: the
-  server's KV model's, `kvRaftOf_restorable`; the lessor's records are `hlease`'s) -/
-  nolease : mvcc.LogNoLease (kvModel γr.kv A')
+  /-- a key the image's history attaches to a lease attaches it to a live lease of the auth-off table (#90,
+  ledger 2026-12-08, "real auth-off leased transactions": `keysLeasesLive_kvRaftOfOn`; until then no key had a
+  lease, strict M1's, kept by R4, 2026-11-07; the lessor's records are `hlease`'s) -/
+  nolease : ∀ (k : GoString) (id : w64), mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
+    id ∈ (appliedTable γr A').ids
   /-- the image's stored index is `i`, its stored term some term (`specSnapM`'s `hmeta` at
   `tI := t`, D22 J7b) -/
   hmetaI : ∃ t : w64, metaIs D (i, t)

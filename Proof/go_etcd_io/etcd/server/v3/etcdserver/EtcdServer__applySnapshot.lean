@@ -146,12 +146,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
       icases Hat3 with ⟨-, -, #HkM⟩
       have hnlW : ∀ (k : GoString) (id : w64),
           mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
-          id ∈ (appliedTableM γr A').ids := by
-        intro k id h
-        have hnl' := hnl
-        rw [apply.AEnv.authOn_eq, hon] at hnl'
-        simp only [↓reduceIte] at hnl'
-        exact hnl' k id h
+          id ∈ (appliedTableM γr A').ids := hnl
       ihave Hpl0 : |={⊤}=> ⌜(E.lm = .mono → plainLogOn .mono A') ∧
           (E.lm = .revocable → (srvGrantLog A').Nodup)⌝ $$ []
       · ihave #HkO := HkM

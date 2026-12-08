@@ -126,9 +126,11 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
     -- no pending item, and its `leaseOwn (mvccLeases E.γ) L ∅` is met at `Recover`'s live set.
     -- (auth-lease S3a, Draft rev 5 §5, frozen) With auth on, a key the image's history attaches
     -- to a lease attaches it to a live one of the mode's table (`keysLeasesLive`): every pending
-    -- item's lease is in `Recover`'s live set (`store.Restore.spec`'s premise)
-    (hnl : if E.authOn then ∀ k id, mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
-      id ∈ (appliedTableM γr A').ids else mvcc.LogNoLease (kvModel γr.kv A'))
+    -- item's lease is in `Recover`'s live set (`store.Restore.spec`'s premise). (#90, ledger 2026-12-08, "real
+    -- auth-off leased transactions") In either auth mode: with auth off too, since the auth-off log admits
+    -- leased writes at the revocable mode (until then `LogNoLease` with auth off).
+    (hnl : ∀ k id, mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
+      id ∈ (appliedTableM γr A').ids)
     (hbr : mvcc.bridgeParams d.P)
     -- (the lease-revoke plan, 2026-10-31) the `Lease` bucket in the table, tracked, no hook keys
     -- (the boot backend's, `bootOk`; the new backend's parameters are the old one's)

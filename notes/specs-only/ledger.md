@@ -41,6 +41,467 @@ One entry per defect, newest first, in this format:
   `ttlKeysSmall kss := ttlKeysLen kss ≤ 2 ^ 40`, `ttlKeysLen kss := (kss.map (·.length + 16)).sum` (`TtlKeys.lean`); its error arm (`applyErrIs err`) unchanged
   (`ErrRequestTooLarge` is one). New: `leaseTTLKeyFits.spec` (`n, l ≥ 0`, `n ≤ 2 ^ 40`: `b = true ↔ n + l + 16 ≤ 2 ^ 40`).
 - **Decision.** Approved, #90 7498541199 (coordinator-E: both Go changes, one fork commit).
+## <date>: <spec> -- <one-line defect>
+
+- **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
+  `<pred>_<law>.spec`), and the real spec it corresponds to (`Spec/<pkg>/<fn>.lean`), if any.
+- **Defect.** What is wrong: unprovable (false of the Go code), too weak for a user, too strong (a
+  premise no caller can meet), not local, vacuous, ...
+- **Evidence.** What shows it: the proof step that fails (file:line, the goal), the Go path (a
+  panic, an error the post omits), the user or snippet (`examples/specreq/<alias>/`) it breaks, a
+  failing test.
+- **Proposed change.** The new statement (or its delta), and what else it moves: the snippets, the
+  callers' and callees' specs and proof sketches, the open questions it touches.
+- **Decision.** Pending / accepted (by whom, date; the commit that applied it) / rejected (why).
+```
+
+A change that needs the user's approval (a spec's statement at the client boundary, new
+client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
+
+## 2026-12-08: `txn.Commit.spec` gains a leased writing arm, for a client whose endpoints register `Txn` at the wide view spec (`client.isKvL`, dist-only): an auth-off client can commit a transaction with leased puts at the revocable lease mode (lease timing #90, step 2 of the Grant ripple track, after (c); leasetiming's law (a))
+
+- **Spec.** `Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`, `txn.Commit.spec` (and its docstring); it now imports
+  `Proof.go_etcd_io.etcd.client.v3.KVServiceV` (where the wide view spec is). `SpecPlan/Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`
+  admits any transaction, leased ones included ("with leases, `IgnoreLease`, nested"): this moves toward it.
+  - New (`client/v3/KVServiceV.lean`): `isKvL api γ wl dup := ∃ addrs, kvObjAt api addrs ∗ ([∗list] a ∈ addrs,
+    isGrpcRpcMd a "/etcdserverpb.KV/Txn" (etcdTxnSpecVLW γ wl)) ∗ kvDupNR dup addrs` (persistent): `isKvW`'s `Txn`
+    part at the wide spec. Only the dist view registers that spec (`etcdKvSvcW`'s `Txn` entry); `etcd_dist.isKvL_of_kvClientAt`
+    (`dist/KVClientDist.lean`, proved from the view entry, as `isKv_of_kvClientAt`): `Γ.auth = false →
+    kvClientAt cl api eps V Γ ⊢ client.isKvL api Γ.kv none false`.
+  - `txn.Commit.spec`'s update, before `□?dup (A ∨ B ∨ C)` (A: read-only, no update; B: read-only, linearizable, `□ AU`;
+    C: `⌜txnReadonly tw = false ∧ txn.txnPlain tw ∧ KVOp.inWO wl (.txn tw)⌝ ∗ AU … (kvOpStep (.txn tw)) … COMM Q σ`),
+    after `□?dup (A ∨ B ∨ C ∨ D)`, A, B, C unchanged, with
+    ```
+    D := ⌜txn.txnReadonly tw = false ∧ γ.lm = .revocable ∧ txn.txnLeased tw ∧ KVOp.inWO wl (.txn tw)⌝ ∗
+           client.isKvL kv γ wl dup ∗
+           AU <{ ∃∃ σ, etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+             <{ etcdKV γ (kvOpStep (.txn tw) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>
+    ```
+    (`tw = txnWireOf b.model`; C's update verbatim). The rest of the precondition (`isKvW kv γ wl dup`,
+    `TxnModel.plain b.model ∧ txnModelIn tw`, `txnSizeOk tw`) and the whole post are unchanged.
+  - Proof side: `txn.Commit.wp_proof` splits the update (`client.txnAuL_split`); C's case is the old proof; D's is
+    `txn.Commit.wp_generic` at `etcdTxnSpecVLW γ wl` over `isKvL`'s endpoints (`isKvL_rpcTxn`, `txnPre_VLW`). Callers
+    building C (`iright; iright`) add `ileft` (`CallDistLinked`, `KvCommit`, `EtcdClientDist`, `kubernetes/View`, ...).
+- **Defect.** Since (c) the dist view's `Txn` entry admits a leased transaction at `.revocable`, but no client spec could
+  send one: `txn.Commit.spec`'s writing arm asks `txn.txnPlain`, and its registration (`isKvW`) is at the plain view spec.
+  The leasetiming workload's acquisition (`Txn(If CreateRevision(k/own) = 0 Then Put(k/own, "", WithLease(L)), Get(k)) …`)
+  is such a transaction.
+- **Evidence.** `etcdTxnSpecVLW` (KVServiceV) is what `Serve_dist`'s auth-off `Txn` entry serves (ledger "third part" above);
+  the arm's proof is `wp_generic` at it, with `txnStOk`'s post (`txnStOkV`, the same as the plain spec's).
+- **Who loses what.** Nothing: a new disjunct (a weaker precondition). Its extra fact `isKvL` is one only a dist client of an
+  auth-off view has (an in-process client's members are tied by `kvSame`, which omits `lm`: the ledger's "third part"), so
+  no in-process client gains a claim. Callers' statements are unchanged; their proofs pick C by one more `ileft`.
+- **Decision.** planned by lease-timing, 2026-12-08 (the step after (c): "a client-facing leased `txn.Commit`, a
+  dist-only registration at `etcdTxnSpecVL`"); the statement is pending coordinator-E's OK (#90, 7504736862).
+
+## 2026-12-08: real auth-off leased transactions, third part (option (c)): the dist view's `Txn` entry admits a leased transaction at the revocable lease mode, and `Serve_dist.kvNR.law` ties the member's KV names to the view's by `kvCongr` (lease timing #90, step 2 of the Grant ripple track; the plan of the entry "first part" below)
+
+- **Spec.** The dist view (`Proof/.../examples/etcd/dist/S2Interim.lean`, what `Spec/.../dist/ServeDist.lean`'s
+  `Serve_dist.spec` names through `etcdSvc`), the law `Serve_dist.kvNR.law` (`dist/ServeOffLaws.lean`) and the
+  docstring of `Spec/.../dist/ServeDist.lean` (one sentence; the statement's text is unchanged).
+  - New view specs (`client/v3/KVServiceV.lean`): `txnUpdKVL γ t Q` (`txnUpdKV` whose writing arm is
+    `⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (γ.lm = .revocable ∧ txn.txnLeased t))⌝ ∗ kvOpAu1 γ (.txn t) Q`,
+    in place of `⌜txn.txnReadonly t = false ∧ txn.txnPlain t⌝ ∗ …`), `etcdTxnSpecVL γk` (`etcdTxnSpecV γk` with
+    `txnUpdKVL`), `etcdTxnSpecVLW γk wl` (`etcdTxnSpecVW` over `etcdTxnSpecVL`). The narrow ones stay (the in-process
+    `kvRegsV`/`isKv`, whose members are tied by `kvSame`, which omits `lm`): `etcdTxnSpecV_VL`, `etcdTxnSpecVW_VLW`
+    (the narrow spec's caller meets the wide one's).
+  - `etcdKvSvcW γk wl`'s `Txn` entry, before `client.etcdTxnSpecVW γk wl`, after `client.etcdTxnSpecVLW γk wl`
+    (`etcdKvSvc_txn` likewise, at `none`).
+  - `Serve_dist.kvNR.law`'s premise, before `kvSame γr.kv γk`, after `kvCongr γr.kv γk`; its `Txn` conclusion,
+    before `grpcRunNRMd … (client.etcdTxnSpecVW γk wl)`, after `grpcRunNRMd … (client.etcdTxnSpecVLW γk wl)`.
+  - Proof side: `kvEnts_served`'s `Txn` premise likewise; `servesOff_law_holds` passes its `kvCongr` (`hk`) to the
+    law; `KVClientDist.kvRegsV_of_addr` narrows the entry through `etcdTxnSpecV_VL`. New `etcdTxnSpecVL_plain`
+    and `etcdTxnSpecVL_M` (both `KVServiceV.lean`): at `kvCongr γr.kv γk`, the wide view spec's caller
+    meets the member's auth-off `etcdTxnSpecW`/`etcdTxnSpecM false` (whose leased arm is at the member's `lm`, equal
+    by `kvCongr`), the route by which the law will be proved (as `etcd_kvRunOksV` for the narrow one).
+- **Defect.** The dist `Txn` entry was the in-process view spec, plain only, so no dist client could send a leased
+  transaction to an auth-off member, though the member's spec (`etcdTxnSpecMW`, step 2 part 2) accepts one at
+  `.revocable`. The law's `kvSame` cannot carry `lm` down to the member (adding `lm` to `kvSame` would weaken the
+  exported results whose premises name it: `k8s/compactor/check.lean`, `apiserver.lean`, `NewShared.lean`, `NewOwn.lean`).
+- **Evidence.** `etcdTxnSpecVL_M` (proved): `kvCongr` gives the member's lease mode, the rest as `etcdTxnSpecV_M`.
+  The dist path already has `kvCongr ρ.rd.kv Γ.kv` (`servesOff.law`'s `hk`).
+- **Who loses what.** No exported result weakens. The law takes a stronger tie (`kvCongr` implies `kvSame`) and gives
+  a wider spec; its only caller has the tie. `Serve_dist.wp_proof` (an axiom) claims more of an auth-off member: its
+  `Txn` handler serves a leased transaction at `.revocable` (etcd's `Txn` does: `applierV3backend.Txn` attaches the
+  leases; a missing lease is an error reply, which the spec's `□ ∀ d, Ψe d` covers). Dist clients' `isKv` facts are
+  unchanged (the narrow registrations, by `etcdTxnSpecV_VL`).
+- **Left.** A client-facing leased `txn.Commit` (its `isKvL`-style registration at `etcdTxnSpecVL`, leasetiming's law
+  (a)) is the next step, not this one.
+- **Decision.** approved (plan), the coordinator, 2026-12-08 ("(c) as well"; the plan in the entry "first part").
+
+## 2026-12-08: real auth-off leased transactions, second part: the auth-off log and its proposals admit leased puts and transactions at `.revocable` (`plainReq` → `plainReqL`), `txnPermit` admits a leased transaction there, and a revocation's certificate deletes its keys (lease timing #90, step 2 of the Grant ripple track; the plan of the entry below)
+
+- **Spec.** Proof-side only (no `Spec/` file, no client-facing post changes; `txnPermit` is the client's permit
+  and widens). In `Proof/go_etcd_io/etcd/server/v3/etcdserver/`:
+  - `KVModelDefs.plainEntryM lm m`'s first disjunct, before `plainReq rq`, after `plainReqL lm rq` (moved here from
+    `KVAuthModel` with `txnPlainL` and its lemmas; new `plainReqL_of_ne : lm ≠ .revocable → plainReqL lm rq →
+    plainReq rq`).
+  - `InvRequest.reqPropOkW`'s forms 2 and 3 (a put/delete/txn with or without an id), before `plainReq rq`, after
+    `plainReqL γk.lm rq`.
+  - `InvRequest.txnPermit γ γk t Q`, before `⌜txn.txnPlain t ∧ txn.txnShape t ∧ txn.txnKeysNodup t⌝ ∗ …`, after
+    `⌜(txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)) ∧ txn.txnShape t ∧ txn.txnKeysNodup t⌝ ∗ …` (weaker
+    premise for the client: no `lm` precondition beyond `txnPermitM`'s own).
+  - `ReqOn.txnPermit_of_false`, before `(hp : txn.txnPlain t) → …`, after no `hp` (`txnPermitM`'s two arms both
+    give the permit); `txnPermit_of_falseI` loses its `sorry -- KV-DEP: server core`.
+  - `KVLemmas.kvInv_facts_snoc`, before `(hpl : plainEntry e)`, after `(hpl : plainEntryM γk.lm e) (hcm :
+    cmpEntryOk γk L e)`.
+  - `KVApply.kv_applied_step`'s post, before `⌜plainEntryM E.lm m ∧ x.chain = ch0 ∧ kvExact ∧ x.crev = crevOf A ∧
+    mvcc.LogNoLease x.log⌝ ∗ kvAppliedL … (kvEntry … m)`, after `⌜plainEntryM E.lm m ∧ x.chain = ch0 ∧ kvExact ∧
+    x.crev = crevOf A⌝ ∗ kvAppliedL … (kvEntry … (maskEntry c0 (kvClaim A) m))` (the superseded claimed revocation
+    masked, as the auth-on `kv_applied_step_on`); new `kv_applied_step_ns` (`¬ revokeSkipped`) with the unmasked
+    post.
+  - `ApplyCmpArm`: `plainOrCmpG_of_entryM`'s conclusion, before `plainOrCmpG lm rq`, after `plainOrCmpG lm rq ∨
+    (plainReqL lm rq ∧ ¬ plainReq rq)` (new `plainOrCmpG_of_entryML : … ∨ kvCover rq`); `batchStep_plainMG`,
+    `backendStep_kvEntryM`, `kv_certPre_G`, before `(hz : mvcc.LogNoLease log)`, after `(hlive : ∀ kv ∈
+    mvcc.stateAfter log, kv.lease = W64 0 ∨ kv.lease ∈ lt.ids)` (a revocation deletes its live lease's keys:
+    `chainStep_revokeL`, `applyStep_revokeL`), plus `(hpq : plainOrCmpG lm rq)` (`batchStep_plainMG` also `hcs`,
+    no claim skip).
+  - `KVModelRestore.kvEntry_growsOk`, `kvRaftSt_restorable`, `kvRaftOf_restorable`, `restoreLogOk_kvRaftOf`: new
+    premise `(hlm : lm ≠ .revocable)` (lease-free only off the revocable mode); `LessorFollows.srvKVCoreM_st`
+    already states its `LogNoLease` only at `lm = .none`.
+  - New `KVAuthModel.kvModel_liveSt` (the model's keys on its table's leases, from a lease-free start).
+- **Defect.** The auth-off log was lease-free by construction, so the off servers could not admit a leased
+  transaction (`txnPermit_of_falseI`'s sorry).
+- **Evidence.** `etcd`'s auth-off apply puts a leased key exactly as the auth-on one (`applierV3backend.Put`
+  attaches the lease, `LeaseRevoke` deletes its keys); the on arm's model (`plainReqL`, `kvFold`) already
+  describes it.
+- **Left (labelled sorries).** `EtcdServer__applyEntryNormal.wp_proofOff`, the v3 arm: a leased put/Txn
+  (`¬ plainOrCmpG`) and a claimed revocation the claim supersedes, `sorry -- KV-DEP: off leased apply (off
+  uberKVC / guarded certificate)`: the off arm applies through `Apply_specRec_win`, whose certificate
+  `certPreV` covers every chain outcome, which a lessor-dependent outcome does not meet; the on arm uses
+  `uberApplier.Apply.kvSpecL` (`uberKVC`, guarded by `¬claimSkips` and lease-exactness). Closing it needs either
+  (A) `uberApplier.Apply.spec`/`dispatch.spec` to take the guarded certificate, or (B) an off `uberKVC` built in
+  the server's kit (`srvUberBase`, `NewServer`: stage B step 4's files). The same label in
+  `EtcdServer__Txn.wp_proof`'s off arm: a committed leased transaction's executed path names live leases
+  (`txnAppliedOk`'s `PathsLeaseOk`; the on arm's `txnLeaseLive_of_tie`), which needs the off apply's lease
+  exactness. `NewServerR`'s off restart at
+  `.revocable`: `sorry -- KV-DEP: off leased restart (after s5b merge)`.
+- **Who loses what.** Nobody: every changed premise is weaker for its callers, every post the same or masked as
+  the model already is.
+- **Decision.** approved (plan), the coordinator, 2026-12-08; the (A)/(B) choice pending.
+
+## 2026-12-08: real auth-off leased transactions (option (a) in full, plus (c)); first part: `EtcdServer.applySnapshot.spec`'s premise `hnl` takes the "keys' leases live" form in both auth modes, in place of `LogNoLease` with auth off (lease timing #90, step 2 of the Grant ripple track; supersedes `lease-clockgen`'s `etcdTxnSpecW` strengthening)
+
+- **Spec.** (1, this part) `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applySnapshot.lean`, `applySnapshot`'s
+  premise `hnl`, before
+  `(hnl : if E.authOn then ∀ k id, mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
+      id ∈ (appliedTableM true γr A').ids else mvcc.LogNoLease (kvModel γr.kv A'))`,
+  after
+  `(hnl : ∀ k id, mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
+      id ∈ (appliedTableM E.authOn γr A').ids)`
+  (a key the image's history attaches to a lease attaches it to a live lease of the mode's table, in either mode).
+  Proof-side, `SnapImageFacts.nolease` (`SnapRecvFacts.lean`), before `mvcc.LogNoLease (kvModel γr.kv A')`, after the
+  same keys-live form at `appliedTable γr A'` (the auth-off table); its two providers (`snapRecv_image`,
+  `ApplyAllSnapLemmas`) prove it from `keysLeasesLive_kvRaftOfOn`, which needs only the start log lease-free.
+  (2, next parts; recorded here so that the plan is one entry, each part's before → after added when it lands)
+  the off log admits leased writes at `.revocable`: `plainEntryM lm`'s disjunct `plainReq rq` widened to
+  `plainReqL lm rq`; `reqPropOkW`'s write forms `plainReq rq` → `plainReqL γk.lm rq`; `txnPermit`'s
+  `txn.txnPlain t` → `txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)`; the off apply arm handles leased
+  puts/Txns and key-deleting revocations with the auth-on arm's lease-exact certificates; `NewServerR`'s off
+  restart keeps a labelled `sorry -- KV-DEP: off leased restart (after s5b merge)` (the coordinator finishes it
+  after `lease-s5b` merges); `txnPermit_of_falseI`'s `sorry -- KV-DEP: server core` goes. Then (c): the dist
+  `Txn` entry's own view spec, `kvNR.law` over `kvCongr`.
+- **Defect.** The auth-off KV results at a granting cluster cannot serve a leased transaction: the off log, its
+  model and the snapshot premise are lease-free by construction (`LogNoLease`), so `txnPermit_of_falseI`'s
+  leased arm is open (`sorry`, ledger 2026-12-08 "the KV invariant holds the leases' deposited revocations").
+  `hnl`'s auth-off arm is the first premise that would be false once the log has leased puts.
+- **Evidence.** `EtcdServer__applySnapshot.lean`'s proof already turns `hnl` into the keys-live form in both modes
+  (`hnlW`) and uses only that; `keysLeasesLive_kvRaftOfOn` (`KVAuthModel.lean`) holds of the fold of any log.
+- **Who loses what.** Nobody: the new premise is implied by the old one in both modes (`LogNoLease` gives no
+  leased key), so every caller still meets it; the providers prove it without the log's plainness.
+- **Supersedes.** `lease-clockgen/2026-12-07`'s strengthening of `etcdTxnSpecW`/`etcdTxnSpecEW` and
+  `v3rpc.kvDepPreL`'s auth-off guard (lemma `kvOpAuM_lm_off`, which refuted an auth-off leased Txn at
+  `.revocable` through the deleted share invariant, `kvAu1G_lg`): leased Txns take no lease-mode or auth-mode
+  premise beyond `txnPermitM`'s `γk.lm = .revocable ∧ txnPlainL t`, which this branch already has. In the merge of
+  this branch into `lease-clockgen`, take this side: drop the `ρ.kv.au = false` guard and `kvOpAuM_lm_off`.
+- **Cone.** `hnl` is a premise of `applySnapshot.spec`, used by `ApplyAllSnap` (both modes) and restated nowhere
+  else; no `Serve_dist` statement names it.
+- **Change (before → after).** As above.
+- **Decision.** approved, the coordinator, 2026-12-08 (step 2: the full (a) on this branch except `NewServerR`;
+  no interim `on = true`; (c) as well).
+
+## 2026-12-08: the cluster starts return the clients' KV half (`etcdKV`) in every lease mode; a granting workload puts it in the clients' invariant `kvClientInv`, whose updates are its lease right; the dist granting workloads and `leaseGrant`, and leasetiming's `grantPromise.law`, take `kvLeaseRight Γ.kv` (lease timing #90, the Grant ripple: step 3, the starts, and step 1's workload half; closes the six `KV-DEP: Grant ripple` checkpoints)
+
+- **New (`LeaseReqOn.lean`).** `kvClientN := nroot .@ "kv_client"` (inside `(⊤ \ ↑srvRaftN) \ ↑kvN`, `kvClientN_mask`);
+  `kvClientInv γk := inv kvClientN (∃ σ, etcdKV γk σ)` (persistent); `kvClientInv_alloc : etcdKV γk σ ={E}=∗
+  kvClientInv γk` (over `HeapGS`; `kvClientInv_allocG`, the same over `GooseGlobalGS`); `kvOpAu_of_inv : kvClientInv γk ⊢ kvOpAu γk op (fun _ => True)` (the update fires on the invariant,
+  at any state); `kvLeaseRight_of_inv : kvClientInv γk ⊢ kvLeaseRight γk`; `kvLeaseRight_st` (`γk.st = γk'.st →
+  kvLeaseRight γk = kvLeaseRight γk'`).
+- **The starts (each post's KV conjunct; nothing else changes).** Before `(if γk.lg then True else etcdKV γk σ₀)` /
+  `(if decide (lm ≠ .none) then True else etcdKV … σ₀)`, after `etcdKV … σ₀` (`σ₀` the boot state, as before):
+  - server core: `kvInv_alloc_boot` (`BuildAlloc.lean`), `srvClusterBoot_allocGW`/`allocG`/`alloc` (`NewServerAlloc.lean`,
+    the KV conjunct only);
+  - etcdstart: `alloc1W`, `alloc1` (`Alloc.lean`), `alloc3Http`, `alloc3W`, `alloc3` (`Alloc3.lean`), `clusterAllocN`'s
+    auth-off arm (`else if decide (lm ≠ .none) then True else etcdKV …` → `else etcdKV …`), `allocNW`, `allocN`
+    (`AllocN.lean`);
+  - dist: `etcdClusterStart` (`ClusterStart.lean`), `clusterStartDC`'s auth-off arm and `clusterStartDL`'s
+    (`server/ClusterStartD.lean`; `if d.cfg.auth then True else if decide (lm ≠ .none) then True else etcdKV …` →
+    `if d.cfg.auth then True else etcdKV …`), `etcd_start_stable`'s premise (`Start.lean`; `(if decide (lmOf d ≠ .none)
+    then True else etcdKV …) -∗` → `etcdKV … -∗`, a premise its two callers have);
+  - cluster3: `clusterAt`'s KV conjunct (`lib/cluster3/Defs.lean`, what `Spec/.../lib/cluster3/StartCluster.lean`'s
+    post `clusterUp` names): before `(match m with | .none => etcdKV ρ₁.rd.kv σ₀ | _ => True)`, after `etcdKV ρ₁.rd.kv σ₀`
+    (`clusterAt_none` still `rfl`).
+  The `lg = false` callers lose a no-longer-needed `if` reduction (eight `isimp … at Hetcd` lines removed, three kept under
+  `try`); the granting ones (leasegrant, leaseexpiry, leasecatchup, the dist class Ls) put the half in `kvClientInv`.
+- **The dist workloads (Spec files).**
+  - `Spec/.../dist/client/leaseGrant.lean`, `leaseGrant.spec` and `leaseGrant.specMono`: before
+    `{{ isPkgInit … ∗ levelTok 0 ∗ memberCli cl ep V Γ mid }}`, after `{{ isPkgInit … ∗ levelTok 0 ∗ memberCli cl ep V Γ mid ∗
+    kvLeaseRight Γ.kv }}` (premises and post unchanged).
+  - `…/dist/client/RunLeaseCatchup.lean`, `RunLeaseCatchup.spec`: before `{{ … ∗ eps ↦*□ addrs ∗ ([∗list] a ∈ addrs,
+    leaseMember Γ a) ∗ (∀ Ψ, … ready …) }}`, after `{{ … ∗ ([∗list] a ∈ addrs, leaseMember Γ a) ∗ kvLeaseRight Γ.kv ∗
+    (∀ Ψ, … ready …) }}`.
+  - `…/dist/client/RunLeaseExpiry.lean`, `RunLeaseExpiry.spec`: before `{{ … ∗ eps ↦*□ addrs ∗ [∗list] a ∈ addrs,
+    leaseMember Γ a }}`, after `{{ … ∗ eps ↦*□ addrs ∗ ([∗list] a ∈ addrs, leaseMember Γ a) ∗ kvLeaseRight Γ.kv }}`.
+  - The shares (`dist/client/Shares.lean`): new `leaseGrantShare P eps := ∃ Γ, ⌜Γ.auth = false ∧ P Γ⌝ ∗ kvLeaseRight
+    Γ.kv ∗ [∗list] a ∈ eps, leaseMember Γ a`; `wlShare`'s kinds 8 (leaseCatchup) and 9 (leaseExpiry), before `leaseShare
+    (fun Γ => Γ.kv.lm = .mono ∧ inj) eps` / `(… .revocable …)`, after `leaseGrantShare` at the same predicates
+    (`wlShare_leaseCatchup`/`_leaseExpiry` restated); kind 7 (leaseRead) unchanged. `Start.lean`'s `lease_arm`: before
+    `[∗list] leaseMember Γ a ⊢ wlShare w eps ns`, after `[∗list] leaseMember Γ a ∗ □ (⌜w.kind = 8 ∨ w.kind = 9⌝ →
+    kvLeaseRight Γ.kv) ⊢ wlShare w eps ns`.
+  - leasetiming's `grantPromise.law` (`Proof/.../dist/leasetiming/ClientLaws.lean`, unproved, no user yet): before
+    `{{ … ∗ ctxErrClient ctx cd ∗ realTimeLbO oτ }}`, after `{{ … ∗ ctxErrClient ctx cd ∗ realTimeLbO oτ ∗ kvLeaseRight
+    Γ.kv }}` (as `Lease_GrantLive_dist`'s, which its proof will call).
+- **Defect.** The ripple's checkpoints (ledger entries below): an auth-off grant's caller owes `kvLeaseRight`, which no
+  workload of a granting cluster could give, since the starts dropped the clients' KV half there (the user's (C),
+  2026-11-03, until the deposited-update design kept the half with the clients).
+- **Why it is sound.** In a granting cluster no workload reads the KV half otherwise ((C) still: the KV calls make no
+  claim there); the invariant's namespace is outside the masks the server opens before firing (`kvClientN_mask`), so a
+  client update opens it, gives the state and takes the stepped one back.
+- **Who loses what.** No top-level statement changes. The starts' posts are stronger (a resource for `True`); the dist
+  granting workloads and `leaseGrant` ask one more persistent fact, which their only callers (`MainReady`, the share)
+  get from the start (class Ls: `kvClientInv_alloc` on the start's `etcdKV`). leaseexpiry, leasegrant, leasecatchup:
+  the same in their `Main`/`run`. `grantPromise.law`'s pre is stronger (a law, so its users get less), as approved.
+- **Decision.** approved, the coordinator's 2026-12-08 (order: step 3, then step 1's workload half; `grantPromise.law`
+  under the approved premise threading).
+
+## 2026-12-08: the auth-off served `LeaseGrant`/`LeaseRevoke` handlers take the caller's lease right `kvLeaseRight`, from a premise (the in-process served results) or from the request's spec (the members' registrations and the dist view entries, `Serve_dist`); `Lease_Grant{,Live}_dist` take it as a precondition (lease timing #90, the Grant ripple's client half, second part: the served handlers and the dist view entries; `specCanon` change set, the deposited-update item)
+
+- **Spec files.**
+  - `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/LeaseGrantDist.lean`, `Lease_Grant_dist.spec`: before
+    `{{ isPkgInit … ∗ levelTok 0 ∗ leaseClientAt cl lp ep V Γ mid ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd }} … {{ … }}`, after
+    `{{ isPkgInit … ∗ levelTok 0 ∗ leaseClientAt cl lp ep V Γ mid ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ kvLeaseRight Γ.kv }} … {{ … }}`
+    (premises and post unchanged).
+  - `…/dist/LeaseGrantLiveDist.lean`, `Lease_GrantLive_dist.spec`: before `{{ … ∗ leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗
+    ctxErrClient ctx cd }}`, after `{{ … ∗ ctxErrClient ctx cd ∗ kvLeaseRight Γ.kv }}` (the rest unchanged).
+- **The dist view entries (`Serve_dist`'s statement, through `etcdSvc`/`etcdSvcW`; `dist/S2Interim.lean`, `ClientViewDist.lean`).**
+  - `etcdLeaseGrantSpecV (γl)`: before `fun _ Φ => ∀ m, ⌜m.id ≠ 0⌝ -∗ (∃ i, leaseGrantedAt γl i m.id) -∗ Φ m`, after
+    `etcdLeaseGrantSpecV (γl) (γk : KVNames) := fun _ Φ => kvLeaseRight γk ∗ ∀ m, …` (the same wand).
+  - `etcdLeaseGrantSpecLiveV (γl)`: before `fun req Φ => ⌜req.2 = 0⌝ ∗ ∀ m, …`, after `etcdLeaseGrantSpecLiveV γl γk :=
+    fun req Φ => kvLeaseRight γk ∗ ⌜req.2 = 0⌝ ∗ ∀ m, …`.
+  - `etcdLeaseSvc (γl) (lm)` → `etcdLeaseSvc (γl) (γk) (lm)`, its `LeaseGrant` entries at `etcdLeaseGrantSpecV γl γk` /
+    `etcdLeaseGrantSpecLiveV γl γk`; `etcdSvc`/`etcdSvcW` pass `Γ.kv` (`etcdLeaseSvc (Γ.ls mid) Γ.kv Γ.kv.lm`).
+  - `leaseGrantLiveM Γ M`: before `fun req Φ => ⌜req.2 = 0⌝ ∗ …`, after `fun req Φ => kvLeaseRight Γ.kv ∗ ⌜req.2 = 0⌝ ∗ …`.
+  - `etcdLeaseGrantSpecV_M`/`etcdLeaseGrantSpecLiveV_M`: before `V γl req Φ ⊢ etcdLeaseGrantSpec{,Live}W γl req Φ`, after
+    `(hk : kvCongr γk' γk) : V γl γk req Φ ⊢ leaseRightPre γk' (etcdLeaseGrantSpec{,Live}W γl) req Φ`.
+- **The member's side.**
+  - (new, `LeaseReqOn.lean`) `leaseRightPre γk S := fun q Φ => kvLeaseRight γk ∗ S q Φ` (a gRPC spec whose caller also
+    hands in its right) and `kvLeaseRight_kvCongr` (`kvCongr γk γk' → kvLeaseRight γk = kvLeaseRight γk'`).
+  - `client/v3/LeaseGrantServed.lean`: `etcd_leaseGrantHandlerOkGR`/`…OkG`/`…OkL`: before `grpcHandlerOwnOk … S (X)`, after
+    `grpcHandlerOwnOk … S (leaseRightPre ρ.kv X)` (`X` the old spec: `etcdLeaseGrantSpecGR G R`, `…SpecG G`, `…Spec γl`).
+    `etcdLeaseGrantMethods q E γr`/`etcdLeaseGrantLiveMethods q s E γr`: the `LeaseGrant` entry before `GrpcSpec.md X`,
+    after `GrpcSpec.md (leaseRightPre γr.kv X)`. `etcd_leaseGrantMethodsOk`/`etcd_leaseGrantLiveMethodsOk` gain
+    `(hk : ρ.kv = γr.kv)`.
+  - `etcdstart/ServedLease.lean`: `etcdLeaseGrantAt addr E γr`/`etcdLeaseGrantLiveAt addr s E γr` (what a start registers
+    in a granting mode): the `LeaseGrant` registration before `isGrpcRpc addr … X`, after `isGrpcRpc addr …
+    (leaseRightPre γr.kv X)`; `etcdLeaseGrantAt_elim` and `cluster3.memberAt_mono` (`leaseRightPre ρ.kv X`) restated.
+  - `dist/ServeOffLinked.lean`: `leaseEnts_none`/`_mono`/`_rev` take the KV names `γk` (and `γk'`, `kvCongr γk' γk`, the
+    member's), `leaseEnts_served` `(γk) (hk : kvCongr ρ.kv γk)`; the law passes `Γ.kv` and its `hk`.
+  - `client/v3/Results.lean` (the in-process served results; the server is auth-off): `etcd_leaseGrantHandlerOk`,
+    `etcd_leaseRevokeHandlerOk`, `etcd_leaseMethodsOk`, `etcd_lease_served`, `etcd_kv_lease_served`,
+    `client_lessor_isEtcdLease_served`, `client_new_isEtcdLeaseClient_served`: before `… ∗ v3rpc.raftLessorM E.authOn s E ρ S ∗
+    …`, after `… ∗ v3rpc.raftLessorM E.authOn s E ρ S ∗ kvLeaseRight ρ.kv ∗ …` (a premise; nothing else changes).
+- **Defect.** The auth-off handlers took the off permits from `leaseGrantPermitM_false_ripple`/
+  `leaseRevokePermitM_false_ripple` (`sorry -- KV-DEP: Grant ripple`, `LeaseReqOn.lean`): since the deposited-update design
+  (ledger 2026-12-07) the off permit is the client's update (and the lease's deposit), which only the client can give. Both
+  lemmas are gone; the handlers fire the right (`leaseGrantPermitM_false_of_right`, at result `□ True`).
+- **Who loses what.** A served member now answers a grant only for a caller holding the right (the view's `Serve_dist`
+  serves weaker entries; approved, #90 7474529967 §4); the client posts are unchanged. Callers now owe it, each a
+  `sorry -- KV-DEP: Grant ripple` checkpoint at the workload/start site until the starts return `etcdKV` at `lg = true`
+  (step 3) and the workloads hold the right (step 1's workload half): `leasegrant/Main.lean`, `leaseexpiry/Main.lean`,
+  `leasecatchup/run.lean` (two), `dist/client/leaseGrant.lean` (`wp_proof`, `wp_proofMono`). Still to thread there: the
+  dist client's `leaseGrant.spec`/`specMono` and leasetiming's `grantPromise.law`. The Results chain has no outside user.
+  No top-level statement changes.
+- **Decision.** approved, the coordinator's 2026-12-08 (decision 2: thread the right to the dist view entries).
+
+## 2026-12-08: authlease's `noAuth.spec` states that auth is on (`E.authOn = true →`), as `grantPut.spec`/`foreign.spec` do (lease timing #90, the Grant ripple's client half; closes `noAuth`'s `KV-DEP: Grant ripple` checkpoint)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/authlease/noAuth.lean`, `noAuth.spec`: before
+  `… who = go!"anon" ∨ who = go!"bad" → errors.AsTarget … → {{ … }} noAuth cli who id {{ … }}`, after
+  `… who = go!"anon" ∨ who = go!"bad" → E.authOn = true → errors.AsTarget … → {{ … }} noAuth cli who id {{ … }}`
+  (the triple unchanged).
+- **Defect.** `noAuth`'s attempts now owe `□ (⌜E.authOn = false⌝ → kvLeaseRight ρ.kv)` (option A, the entry below),
+  which a spec quantifying over every `E` cannot give; `noAuth` is the token-less client of an auth-on cluster.
+- **Who loses what.** Its one caller, `authlease/run.lean`, has the fact at both calls (`hon₁`, `hon₂`). No top-level
+  statement changes (`etcd_authlease`'s `MainLinked` takes `noAuth.spec` through `run.lean`). dist's own
+  `client/noAuth.spec` (`RunAuthLease`) is a different declaration, unchanged.
+- **Decision.** approved, the coordinator's 2026-12-08.
+
+## 2026-12-08: the auth-mode-generic client lease results take, with auth off, the client's lease right `kvLeaseRight` (lease timing #90, the deposited-update design's Grant ripple, client half, first part: the generic "On" results; `specCanon` change set, the deposited-update item)
+
+- **Spec.** (1, new, `LeaseReqOn.lean`) `kvLeaseRight γk := (∀ id ttl, kvOpAu γk (.leaseGrant id ttl) (fun _ => True)) ∗
+  ∀ id, kvOpAu γk (.leaseRevoke id) (fun _ => True)` (persistent: grpc may retry), with `kvOpAu_kvAu1`,
+  `kvOpAu_depositAU` (a persistent revocation update is the lease's deposit), `leaseGrantPermitM_false_of_right`,
+  `leaseRevokePermitM_false_of_right` (the off permits at no result).
+  (2, the generic results; each gains one precondition conjunct, nothing else changes)
+  - `client.client_lease_grant_on` (`client/v3/ResultsOn.lean`): before `{{ … ∗ □ (∀ id, clientOpAuOn T E ρ conn om
+    (.leaseGrant id ttl) (Q id)) }}`, after `{{ … ∗ □ (∀ id, clientOpAuOn …) ∗ □ (⌜E.authOn = false⌝ → kvLeaseRight ρ.kv) }}`.
+  - `client.client_lease_revoke_on`: before `{{ … ∗ □ clientOpAuOn T E ρ conn om (.leaseRevoke id) Q }}`, after the same
+    `∗ □ (⌜E.authOn = false⌝ → kvLeaseRight ρ.kv)`.
+  - authlease's `grant_attempt_refuted`, `revoke_attempt`, `revoke_attempt_refuted` (`authlease/LeaseAttempts.lean`): the
+    same conjunct appended to the entailment's left side.
+  With auth off the proofs choose the result `True` (`leaseGrantResT false`/`leaseRevokeResT false` are `True`), so
+  the posts are unchanged.
+- **Defect.** Their off branch took the permit from `leaseGrantPermitM_false_ripple`/`leaseRevokePermitM_false_ripple`
+  (`sorry`): the client's `clientOpAuOn` is a `kvAu1G` told the auth-on write grant, which an auth-off commit cannot give.
+- **Who loses what.** No auth-on caller: the conjunct is vacuous from `E.authOn = true` (`grantPut`, `foreign`, `run`
+  have it). An auth-off caller now owes the right, which a client holding the KV half gives. `noAuth.spec` does not
+  state `E.authOn = true` (the authlease cluster is auth-on throughout, but the spec quantifies over every `E`):
+  its proof takes the conjunct from `sorry -- KV-DEP: Grant ripple` (a checkpoint), pending the coordinator.
+- **Cone.** No definition changed but the new `kvLeaseRight`; no Spec file changed (`LeaseGrantOnDist`/
+  `LeaseRevokeOnDist` name `client_lease_grant_on` in a docstring only). Not in a `Serve_dist` statement.
+- **Decision.** approved, the coordinator's 2026-12-08 (option A).
+
+## 2026-12-08: the KV invariant holds the leases' deposited revocations (`kvDepInv`) in place of the share invariant; the server's expiry revocation hands its commit a credit and the expiry evidence; `kvCongr` reads the new names (lease timing #90, the deposited-update design's server core; `specCanon` change set, the deposited-update item)
+
+- **Spec.** (1, the invariant, `InvRequest.lean`) `kvInv γ γk`'s second conjunct, before
+  `□ (⌜γk.lg = true⌝ → kvShareInv γk)` (the clients' half of the KV state in a share invariant at `kvN .@ "share"`),
+  after `kvDepInv γk := inv kvDepN (∃ D, ghostVar γk.dep ½ D ∗ [∗list] id ∈ D, depositAU γk id)` at
+  `kvDepN := kvN .@ "dep"` (the leases' deposited revocations); and its log slot `kvGrantIds γk L`, after
+  `kvGrantDep γk L := kvGrantIds γk L ∗ ghostVar γk.dep ½ (depIds γk (kvModelSt γk L))`, where `depIds γk σ` is the live
+  lease ids of `σ` at `.revocable` and `[]` otherwise: the deposits are exactly the live revocable leases'. The clients'
+  half of the state is no longer in an invariant in a granting cluster: the start owns it (it drops it until the starts
+  stage hands it to the clients). `kvShareInv`, `kvShareOwn`, `kvShN`, `kvShare_open`, `kvSt_client_lg` and `kvAu1G_lg`
+  are deleted.
+  (2, the names) New `KVNames.dep : GName` (default `0`); `kvCongr γk γk'`, before the eleven equalities and the prefix
+  condition, after those and `γk.dep = γk'.dep ∧ γk.lp = γk'.lp ∧ γk.rt = γk'.rt ∧ γk.clk = γk'.clk` (a restarted member
+  reuses the cluster's deposits and promise names).
+  (3, the proposal) `reqPropOkL`'s expiry form, before `⌜revokePropOk ∧ claim ≠ 0 ∧ rqShape ∧ Qr = True⌝`, after the same
+  `∗ £ 1 ∗ expiryEvK γk id` for the revoked `id` (`revokeEvOwn`): what the commit needs to fire the lease's deposit (its
+  `▷`, and the update's `G`). `revokeExpiredLease` supplies the credit from its own step (`wp_auto_lc 2`) and the
+  evidence by `sorry -- KV-DEP: §10 expiry evidence` (the clock reading `Remaining() ≤ 0` against the promises is §10's).
+  (4, interim) `txnPermit_of_falseI`'s leased arm (a leased Txn with auth off at `.revocable`), until now refuted by the
+  share (`kvAu1G_lg`), is `sorry -- KV-DEP: server core` until the track's leased auth-off Txns (option (a) plus (c),
+  the coordinator's 2026-12-08) replace it; it goes before the branch lands.
+- **Defect.** The share invariant made every client update at a granting cluster unfireable, so the auth-off lease and
+  leased-Txn results were vacuous there (`kvSt_client_lg`); the deposited-update design (#90 7474529967, 7475305595)
+  keeps the clients' half with the clients and the expiry's update in the invariant.
+- **Evidence.** The spike `lease-deposit-spike/2026-12-07` (the revoke arm firing a deposit with a credit and `G`);
+  `kvOpStep`'s lease arms (a grant that succeeds adds its id, a revocation of a live id removes it, a write keeps the
+  table, `KVState.commit_leases`); a skipped revocation keeps the fold (`kvFold_snoc_mask`).
+- **The commit arms.** A client's grant fires its update and, at `.revocable` when the grant succeeds, puts its deposit
+  in `D`; a client's revocation of a live id fires its update and drops `D[id]`; the server's expiry revocation, skipped
+  or of a dead id, keeps the state; of a live id it takes `D[id]` out, strips its `▷` with the credit and fires it with
+  `G`. Every other entry keeps `D` (`depIds` unchanged).
+- **Cone.** `defcone.py kvInv`: `kvInv` is named by the member and client facts of `examples/etcd/dist` (`srvKVInvs`,
+  `kvInvM`, `srvReqFieldsAt`, `compactShare`; `ServeDistCanonical`, `NewServerDist`, `MainReady`, the dist workloads'
+  client entries) as an opaque invariant: those statements are unchanged in text, and what changes is the invariant
+  they name, as the design requires. `kvCongr` is `specCanon`'s (`ServeDistCanonical.lean`). `reqPropOk`: 3
+  definitions, none in a `Serve_dist` statement.
+- **Change (before → after).** As above.
+- **Decision.** approved, #90 7475305595/7475910208 (the deposited-update design) and the coordinator's decisions of
+  2026-12-07/08 (`kvDepInv` replacing the share clause; the leased arm's interim `sorry`).
+
+## 2026-12-07: the auth-off lease permits carry the client's update (a grant's with its lease's deposited revocation at `.revocable`), and the off successes the client's result; `reqPropOk`'s lease form split into a client's grant or revocation and the server's expiry revocation; the KV-level expiry vocabulary (lease timing #90, the deposited-update design's Grant ripple, server half; `specCanon` change set, the deposited-update item)
+
+- **Spec.** (1, the permits, `LeaseReqOn.lean`) `leaseGrantPermitM false γ γk Gb ttl Q`, before `True`, after
+  `∀ id, kvAu1 γk (kvOpStep (.leaseGrant id ttl)) (Q id) ∗ (⌜γk.lm = .revocable⌝ → depositAU γk id)`;
+  `leaseRevokePermitM false γ γk Gb id Q`, before `True`, after `kvAu1 γk (kvOpStep (.leaseRevoke id)) Q`.
+  (2, the successes) `leaseGrantResM false s E ρ tok ttl resp Q`, before `True`, after
+  `∃ id L, ID ↦□ id ∗ Q id (kvModelSt ρ.kv L)`; `leaseRevokeResM false s E ρ tok id Q`, before `True`, after
+  `∃ L, Q (kvModelSt ρ.kv L)` (the client's result at the state of the committed prefix before the entry, as
+  auth on's, without the header). `EtcdServer.LeaseGrant.spec`/`LeaseRevoke.spec` name them unchanged (their
+  docstrings change); the v3rpc wrappers' `leaseGrantResT`/`leaseRevokeResT` stay `True` off (the client stage
+  carries the result up).
+  (3, the proposal, `InvRequest.lean`) `reqPropOk`'s third disjunct, before
+  `⌜(grantPropOk ∨ revokePropOk) ∧ rqShape ∧ Qr = True⌝ ∗ grantIdOwn γk rq`, after `reqPropOkL γk rq Qr`: a
+  client's grant or claim-0 revocation, `∃ op Q γc, ⌜(grantPropOk ∨ (revokePropOk ∧ rq.leaseRevokeClaim = 0)) ∧
+  rqShape ∧ reqKVOp rq = some op ∧ Qr = fun L => kvRes γc Q (kvModelSt γk L)⌝ ∗ grantIdOwn γk rq ∗
+  grantDepOwn γk rq ∗ kvAu1 γk (kvOpStep op) Q` (`grantDepOwn`: the deposit `depositAU γk g` of a revocable-mode
+  grant of `g`, else `True`); or the server's expiry revocation (claim not 0), `⌜revokePropOk ∧
+  rq.leaseRevokeClaim ≠ 0 ∧ rqShape ∧ Qr = True⌝`.
+  (4, new vocabulary, `InvRequest.lean`) `KVNames.lp`, `KVNames.rt`, `KVNames.clk : GName` (defaults `0`; names,
+  not functions of the id, since `KVNames` must stay countable, `kvNames_countable`); `validUntilK γk id X` (the
+  ghost map `γk.lp` names lease `id`'s mono-list, `id ↪[γk.lp]□ γl`, which has a lower bound holding `X`: lease
+  `id`'s promise that it is valid until real time `X`), `revokeTokK γk id` (`id ↪[γk.rt] ()`, owned whole, exclusive),
+  `realTimeLbK γk X`
+  (the clock's `realTimeLbG` at the list `γk.clk`), `expiryEvK γk id := □ ∀ X, validUntilK γk id X -∗
+  realTimeLbK γk X` (the expiry evidence, `grantEnded`'s shape), `depositAU γk id := ∃ Q, kvAu1G γk (kvOpStep
+  (.leaseRevoke id)) (fun _ => expiryEvK γk id) Q` (the lease's deposited revocation, told the evidence when it
+  fires).
+- **Defect.** With the share invariant gone (the deposited-update design, #90 7474529967) the KV invariant holds
+  half of the state and a client the other; a grant or revocation entry changes the state (`kvOpStep`'s lease
+  arms), so its commit must fire a client's update, which the off permits (`True`) did not carry; and the server's
+  expiry revocation must fire the lease's deposit, which only the grant can hand over.
+- **Evidence.** `kv_prop_au_grant` steps both halves (`kvShare_open`); `kvOpStep`'s `.leaseGrant`/`.leaseRevoke`
+  arms; the spike `lease-deposit-spike/2026-12-07` (the revoke arm firing a deposit).
+- **Who loses what.** A caller of `LeaseGrant`/`LeaseRevoke` with auth off now owes the update (and, granting at
+  `.revocable`, the deposit); before, nothing, but its results were vacuous in a granting cluster
+  (`kvSt_client_lg`): a grant needs `srvGrantsLeases` (`lm ≠ .none`), where no client could hold `etcdKV`. The
+  posts gain the client's result. Until the client stage the callers that supplied `True` take the permit from
+  `leaseGrantPermitM_false_ripple`/`leaseRevokePermitM_false_ripple` (`sorry -- KV-DEP: Grant ripple`), which go
+  before the branch lands.
+- **`G`'s real-time half at the KV level.** `realTimeLb` needs `[HasExt clockExt]`, which the KV invariant and
+  `reqPropOk` do not have (adding it would reach every importer of `kvInv`). So the KV names carry the clock's
+  real-time list name `clk`, and `realTimeLbK γk X` is `realTimeLbG ⟨_, γk.clk⟩ X`; with `γk.clk` the clock
+  extension's `timeName` it is `realTimeLb X`. That tie, like `lp`/`rt`'s authority, is §10's.
+- **Later (not this entry).** `DistView.lp`/`rt` become views of `KVNames.lp`/`rt` at ordinal 0 (§10's job); the
+  dist workload's `ClientLaws` is unchanged for now.
+- **Cone.** `defcone.py leaseGrantPermitM leaseRevokePermitM leaseGrantResM leaseRevokeResM`: 16 definitions
+  (`lessorGrantOkGM`/`lessorGrantOkM`/`lessorRevokeOkM`/`raftLessorM` in `v3rpc/LeaseOn.lean`, `lessorGrantOkLM`,
+  the client's `etcdLeaseGrantSpecOnW`/`etcdLeaseRevokeSpecOnW`/`etcdLeaseGrantSpecOn`/`etcdLeaseMethodsOn`/
+  `etcdLeaseServedOn`, `srvdWL`), none in a `Serve_dist` statement. `defcone.py reqPropOk`: 3 definitions, none in
+  one. The auth-off dist lease entries (`etcdLeaseGrantSpecV`/`LiveV`) do not name the permit: unchanged.
+  `specCanon` change set, the deposited-update item.
+- **Change (before → after).** As above.
+- **Decision.** approved, #90 7475305595/7475910208 (the deposited-update design) and the coordinator's decisions
+  of 2026-12-07 (one track; the promise names at the KV level, keyed by lease id).
+
+## 2026-12-07: auth-off KV results at the full model state `kvModelSt` (leases included), not the lease-free `kvStOff`/`lt = []` (lease timing #90, the deposited-update design's `kvStOff` → `kvModelSt` switch; `specCanon` change set, the deposited-update item)
+
+- **Spec.** Three groups, the auth-off half of each taking auth-on's form.
+  - *The read side's state function* (`InvRequest.lean`, `read/Inv.lean`, `InvStart.lean`, `ReadOn.lean`): the
+    default `F` of `kvDep`, `regOk`, `isReadNotify`, `readInv`, `readCompose`, `isReadPre`, `isReadLoopPre` and
+    `srvStarted`, before `F := kvStOff γk` (`kvStateOf (kvModel γk L)`, no lease table), after `F := kvModelSt γk`
+    (`kvStateOf (kvModel γk L) (kvLeases γk L)`); `kvStM on γk`, before `kvStOff γk` at `false` and `kvModelSt γk`
+    at `true`, after `kvModelSt γk` at both. `kvStOff` is deleted.
+  - *The write side's result* (`reqPropOkW`, `InvRequest.lean`): a write's `Qr`, before
+    `fun L => □ Q (kvStateOf (kvModel γk L))` / `fun L => kvRes γc Q (kvStateOf (kvModel γk L))`, after the same
+    at `kvModelSt γk L`.
+  - *The lease-table guard of the success posts*: `EtcdServer.Put.spec`, `EtcdServer.DeleteRange.spec`,
+    `txnAppliedOk` (`EtcdServer.Txn.spec`'s, `InvRead.lean`), `v3rpc.putApplied`, `v3rpc.deleteApplied`,
+    `v3rpc.txnAppliedAns` (`ServerKV.lean`), and the client's `putReplied`, `deleteReplied`, `txnReplied`,
+    `rangeReplyOk`, `rangeErrReply` (`KVService.lean`): before `∃ lt, ⌜E.authOn = false ∨ lm = .none → lt = []⌝ ∗
+    Q (kvStateOf log lt)`, after `∃ lt, ⌜lm = .none → lt = []⌝ ∗ Q (kvStateOf log lt)` (auth-on's guard, which
+    `srvKVCoreM_leases_none` and `kv_read_logOn` now give in both modes).
+- **Defect.** In a cluster that grants leases (`γk.lg`, `lm ≠ .none`) the KV invariant's state is
+  `kvModelSt γk L`, whose lease table is the log's; the auth-off results were stated at the lease-free state, true
+  there only because no client could hold `etcdKV` beside the share invariant (`kvShareInv`, `kvSt_client_lg`):
+  every auth-off KV result in a granting cluster is vacuous. The deposited-update design (#90 7474529967) deletes the
+  share, so clients hold the KV half in every mode; their results must then be at the state their updates fire at,
+  which has the leases.
+- **Evidence.** `kvInv`'s `ghostVar γk.st ½ (kvModelSt γk L)` (`InvRequest.lean`); `kv_fire_reads`' and
+  `kv_prop_auW`'s off arms reach the lease-free state only through `kvModelSt_plain` at `γk.lg = false` and
+  `kvSt_client_lg` (vacuity) otherwise; auth on (`kvInvOn`, `kvStM true`) already states them at `kvModelSt`.
+- **Who loses what.** No client loses a guarantee it could use. At `lm = .none` (`γk.lg = false`) the two states
+  are equal (`kvModelSt_plain`: a plain `.none` log has the empty table) and the new guard still gives `lt = []`.
+  At `lm ≠ .none` with auth off the old posts said `lt = []`, which the new ones do not; but there the
+  preconditions asked a client update on `etcdKV`, which no client can hold (`kvSt_three_halves`), so the old posts
+  were vacuous. The text of the posts is weaker only there.
+- **Cone.** `defcone.py kvStOff kvStM` (this session's copy of the s5b script): the read side reaches `Serve_dist`
+  through `isReadNotify`'s default → `srvReadFieldsAt` → `isServerRead` → `memberUp`, `memberUpL` (`ServeDist.lean`,
+  `StartMemberDist.lean`, `GracefulStopDist.lean`, `NewServerDist.lean`, `ServeDistCanonical.lean`) and
+  `srvReadFieldsAtM` → `isServerReadM` → `memberUpOn`, `memberUpOnL`, `specCanon`, `srvBuiltG`, `specG_dist`,
+  `specGAt`, `specGAtA`, `srvPeerServeOk`, `carried` (`NewServerDist.lean`, `ServeDistR.lean`,
+  `NewPeerHandlerDist.lean`, the dist `TopLevelRobustness.lean`, `remoteWriters.lean`): the meaning of the member's
+  read notifier in `Serve_dist`'s premises changes (its deposits are read at `kvModelSt`). `defcone.py reqPropOkW
+  txnAppliedOk putApplied deleteApplied txnAppliedAns putReplied deleteReplied txnReplied rangeReplyOk
+  rangeErrReply`: no `Serve_dist` statement (the auth-on dist entries `KVPutOnDist`, `KVDeleteOnDist`,
+  `TxnCommitOnDist`, `CallDist` through `etcdPutSpecMW` and the like, whose `on = true` arm is unchanged). The view
+  specs `etcd*SpecV` already quantify the table (`∃ C lt, □ Q (kvStateOf C lt)`): unchanged. `specCanon` change set,
+  the deposited-update item.
+- **Change (before → after).** As above.
+- **Decision.** approved, #90 7475305595/7475910208 (the deposited-update design; this is its `kvStOff` →
+  `kvModelSt` switch).
 
 ## 2026-12-07: the latest-state KV triples' certificate and window premises are guarded by the claim (`¬ apply.claimSkips cl rq v3`): a skipped claimed revocation's certificate is unprovable with auth on (lease timing S5 stage B, the claim tie; closes the auth-on skip `sorry` of `EtcdServer__applyEntryNormal.lean`)
 
@@ -2116,21 +2577,6 @@ One entry per defect, newest first, in this format:
   off-mode clauses derived from the proved method specs) follow, each with its own entry.
 - **Change.** As in **Specs**; branch `i89-authclause`.
 - **Decision.** Accepted (coordinator-E, #89 7421089722; the UTF-8 fact on `UserGrantRole`'s clause, 7421225171).
-
-- **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
-  `<pred>_<law>.spec`), and the real spec it corresponds to (`Spec/<pkg>/<fn>.lean`), if any.
-- **Defect.** What is wrong: unprovable (false of the Go code), too weak for a user, too strong (a
-  premise no caller can meet), not local, vacuous, ...
-- **Evidence.** What shows it: the proof step that fails (file:line, the goal), the Go path (a
-  panic, an error the post omits), the user or snippet (`examples/specreq/<alias>/`) it breaks, a
-  failing test.
-- **Proposed change.** The new statement (or its delta), and what else it moves: the snippets, the
-  callers' and callees' specs and proof sketches, the open questions it touches.
-- **Decision.** Pending / accepted (by whom, date; the commit that applied it) / rejected (why).
-```
-
-A change that needs the user's approval (a spec's statement at the client boundary, new
-client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
 ## 2026-12-06: `lease.Lease.expired.spec` (an axiom) says nothing of the clock; proved over `Remaining.spec` with a real-time payload, its `leasesNoExpiry` part narrowed to `lease.leasesNoExpiryUntil.spec` (S5 stage A, #90, `notes/lease-timing-s5.md` §11)
 
