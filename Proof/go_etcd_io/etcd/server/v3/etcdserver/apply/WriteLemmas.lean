@@ -99,17 +99,17 @@ theorem putPend_outcome (rq : IRRModel) (o : OpFull) (log : mvcc.Log) (c : Int)
 `putPend_outcome` names is lease-exact at `L`. -/
 theorem putPend_closeOk (rq : IRRModel) (o : OpFull) (log : mvcc.Log) (c : Int) (L : List w64)
     (hput : rq.put = some o) (hk : dispatchKind rq = .put) (hl : o.leaseID = W64 0 ∨ o.leaseID ∈ L) :
-    closeOk .backend rq log true L (mvcc.commitLog log (txn.putPend o (srvApi.stAt log c))) := by
+    closeOk .backend rq log true L (fun _ => True) (mvcc.commitLog log (txn.putPend o (srvApi.stAt log c))) := by
   have hdead : ¬ (o.leaseID ≠ W64 0 ∧ o.leaseID ∉ L) := fun h => hl.elim h.1 h.2
   rcases putPend_cases o log c with ⟨hn, hf, hp⟩ | ⟨hn, hp⟩
-  · refine ⟨.rejected .backend, ?_, fun _ => ?_, ?_⟩
+  · refine ⟨.rejected .backend, ?_, trivial, fun _ => ?_, ?_⟩
     · unfold chainStep backendStep; rw [hk]; exact ⟨o, hput, Or.inr (Or.inl ⟨hn, hf, rfl⟩)⟩
     · simp only [leaseExactL, hk]
       intro op hop; rw [hput] at hop; cases hop
       exact ⟨fun h => absurd h hdead, fun _ => Or.inr ⟨hn, hf⟩⟩
     · rw [hp]; simp [Outcome.logAfter, mvcc.commitLog]
   · refine ⟨.applied (log ++ [[txn.putChangeOf o (mvcc.findKey o.key (mvcc.stateAfter log))]]) false, ?_,
-      fun _ => ?_, ?_⟩
+      trivial, fun _ => ?_, ?_⟩
     · unfold chainStep backendStep; rw [hk]; exact ⟨o, hput, Or.inr (Or.inr ⟨hn, rfl⟩)⟩
     · simp only [leaseExactL, hk]
       intro op hop; rw [hput] at hop; cases hop
@@ -119,9 +119,9 @@ theorem putPend_closeOk (rq : IRRModel) (o : OpFull) (log : mvcc.Log) (c : Int) 
 /-- **The KV writer's close at a commit** (d6 round (B) B1; B2 Finding 10): the commit's channel output with the outcome
 fact. -/
 theorem csCloseK_commit {Ch : KChan GF} {c : Chain} {rq : IRRModel} {log : mvcc.Log} {lg : Bool} {T : List w64}
-    {P Post : IProp GF} (x : Ch.X) (pend : List mvcc.Change) (h : closeOk c rq log lg T (mvcc.commitLog log pend)) :
-    (((Ch.I x ∗ ⌜closeOk c rq log lg T log⌝) ∨ ∃ pend, Ch.O pend x ∗
-        ⌜closeOk c rq log lg T (mvcc.commitLog log pend)⌝) ={⊤}=∗ P ∗ Post) ⊢
+    {X : Outcome → Prop} {P Post : IProp GF} (x : Ch.X) (pend : List mvcc.Change) (h : closeOk c rq log lg T X (mvcc.commitLog log pend)) :
+    (((Ch.I x ∗ ⌜closeOk c rq log lg T X log⌝) ∨ ∃ pend, Ch.O pend x ∗
+        ⌜closeOk c rq log lg T X (mvcc.commitLog log pend)⌝) ={⊤}=∗ P ∗ Post) ⊢
       Ch.O pend x ={⊤}=∗ P ∗ Post := by
   iintro Hcl Ho
   iapply Hcl
@@ -129,9 +129,9 @@ theorem csCloseK_commit {Ch : KChan GF} {c : Chain} {rq : IRRModel} {log : mvcc.
 
 /-- **The KV writer's close with no commit**: its own input back, with the outcome fact at the log kept. -/
 theorem csCloseK_none {Ch : KChan GF} {c : Chain} {rq : IRRModel} {log : mvcc.Log} {lg : Bool} {T : List w64}
-    {P Post : IProp GF} (x : Ch.X) (h : closeOk c rq log lg T log) :
-    (((Ch.I x ∗ ⌜closeOk c rq log lg T log⌝) ∨ ∃ pend, Ch.O pend x ∗
-        ⌜closeOk c rq log lg T (mvcc.commitLog log pend)⌝) ={⊤}=∗ P ∗ Post) ⊢
+    {X : Outcome → Prop} {P Post : IProp GF} (x : Ch.X) (h : closeOk c rq log lg T X log) :
+    (((Ch.I x ∗ ⌜closeOk c rq log lg T X log⌝) ∨ ∃ pend, Ch.O pend x ∗
+        ⌜closeOk c rq log lg T X (mvcc.commitLog log pend)⌝) ={⊤}=∗ P ∗ Post) ⊢
       Ch.I x ={⊤}=∗ P ∗ Post := by
   iintro Hcl Hx
   iapply Hcl
@@ -359,16 +359,16 @@ theorem mPre_of_rest (E : AEnv GF) (c : Chain) (a : GoInterface)
 /-- **`mPreRest` at the live set `T`** (auth-lease S3a2): `mPreAt` without the chain's resources (d6 round (B) B1,
 2026-12-08: with the KV writer's contract `csContractK Ch c rq log`, as `mPreAt`). -/
 def mPreRestAt (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (T : List w64)
-    (Pre Q Post : IProp GF) : IProp GF :=
+    (X : Outcome → Prop) (Pre Q Post : IProp GF) : IProp GF :=
   iprop((∃ cr : Int, srvApi.wStQ E.γs E.stq log cr) ∗ leasesLiveAt E (mvcc.stateAfter log) T ∗ E.RD ∗
     ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗
-      csContractK Ch c rq log true T (E.Pk B) E.f Pre Q Post)
+      csContractK Ch c rq log true T X (E.Pk B) E.f Pre Q Post)
 
 /-- `mPreAt` is `mPreRestAt` and the chain's resources. -/
 theorem mPreAt_split_chain (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (T : List w64)
-    (Pre Q Post : IProp GF) :
-    mPreAt E Ch c a info rq log T Pre Q Post ⊢ mPreRestAt E Ch c rq log T Pre Q Post ∗ chainRes c a info := by
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    mPreAt E Ch c a info rq log T X Pre Q Post ⊢ mPreRestAt E Ch c rq log T X Pre Q Post ∗ chainRes c a info := by
   iintro H
   iunfold mPreAt at H
   icases H with ⟨Hw, Hll, Hrd, Hres, Hb⟩
@@ -378,8 +378,8 @@ theorem mPreAt_split_chain (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInte
 /-- `mPreAt` from `mPreRestAt` and the chain's resources. -/
 theorem mPreAt_of_rest (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (T : List w64)
-    (Pre Q Post : IProp GF) :
-    mPreRestAt E Ch c rq log T Pre Q Post ∗ chainRes c a info ⊢ mPreAt E Ch c a info rq log T Pre Q Post := by
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    mPreRestAt E Ch c rq log T X Pre Q Post ∗ chainRes c a info ⊢ mPreAt E Ch c a info rq log T X Pre Q Post := by
   iintro ⟨H, Hres⟩
   iunfold mPreRestAt at H
   icases H with ⟨Hw, Hll, Hrd, Hb⟩
@@ -388,8 +388,8 @@ theorem mPreAt_of_rest (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterfac
 
 /-- `mPreRestAt` forgets its live set (and, for a rejection, the KV writer's close: `csContractK_to_A`). -/
 theorem mPreRest_of_at (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (T : List w64)
-    (Pre Q Post : IProp GF) (hkeep : closeOk c rq log true T log) :
-    mPreRestAt E Ch c rq log T Pre Q Post ⊢ mPreRest E log Pre Q Post := by
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) (hkeep : closeOk c rq log true T X log) :
+    mPreRestAt E Ch c rq log T X Pre Q Post ⊢ mPreRest E log Pre Q Post := by
   iintro H
   iunfold mPreRestAt at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
@@ -407,9 +407,9 @@ theorem mPreRest_of_at (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel)
 
 /-- **A layer passes `mPreRestAt` on to its inner chain** `c'` (`csContractK_mono`). -/
 theorem mPreRestAt_mono (E : AEnv GF) (Ch : KChan GF) (c c' : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (T : List w64) (Pre Q Post : IProp GF)
+    (T : List w64) {X : Outcome → Prop} (Pre Q Post : IProp GF)
     (h : ∀ oc, chainStep backendStep c' rq log oc → chainStep backendStep c rq log oc) :
-    mPreRestAt E Ch c rq log T Pre Q Post ⊢ mPreRestAt E Ch c' rq log T Pre Q Post := by
+    mPreRestAt E Ch c rq log T X Pre Q Post ⊢ mPreRestAt E Ch c' rq log T X Pre Q Post := by
   iintro H
   iunfold mPreRestAt at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
@@ -420,32 +420,33 @@ theorem mPreRestAt_mono (E : AEnv GF) (Ch : KChan GF) (c c' : Chain) (rq : IRRMo
   iapply csContractK_mono Ch c c' rq log _ _ _ _ Pre Q Post h $$ Hcs
 
 theorem mPreRestAt_auth (E : AEnv GF) (Ch : KChan GF) (on : Bool) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (T : List w64) (Pre Q Post : IProp GF) :
-    mPreRestAt E Ch (.auth on c) rq log T Pre Q Post ⊢ mPreRestAt E Ch c rq log T Pre Q Post :=
+    (T : List w64) {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    mPreRestAt E Ch (.auth on c) rq log T X Pre Q Post ⊢ mPreRestAt E Ch c rq log T X Pre Q Post :=
   mPreRestAt_mono E Ch _ c rq log T Pre Q Post (fun oc h => chainStep_auth_inner on c rq log oc h)
 
 theorem mPreRestAt_quota (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (T : List w64) (Pre Q Post : IProp GF) :
-    mPreRestAt E Ch (.quota c) rq log T Pre Q Post ⊢ mPreRestAt E Ch c rq log T Pre Q Post :=
+    (T : List w64) {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    mPreRestAt E Ch (.quota c) rq log T X Pre Q Post ⊢ mPreRestAt E Ch c rq log T X Pre Q Post :=
   mPreRestAt_mono E Ch _ c rq log T Pre Q Post (fun oc h => chainStep_quota_inner c rq log oc h)
 
 theorem mPreRestAt_capped (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (T : List w64) (Pre Q Post : IProp GF) (hk : cappedRejects (dispatchKind rq) = false) :
-    mPreRestAt E Ch (.capped c) rq log T Pre Q Post ⊢ mPreRestAt E Ch c rq log T Pre Q Post :=
+    (T : List w64) {X : Outcome → Prop} (Pre Q Post : IProp GF) (hk : cappedRejects (dispatchKind rq) = false) :
+    mPreRestAt E Ch (.capped c) rq log T X Pre Q Post ⊢ mPreRestAt E Ch c rq log T X Pre Q Post :=
   mPreRestAt_mono E Ch _ c rq log T Pre Q Post (fun oc h => chainStep_capped_inner c rq log oc hk h)
 
 /-- **`mPreK` without the chain's resources** (d6 round (B) B1, 2026-12-08: `mPreRest` with the KV writer's
 contract), for `deletePre` and `revokePre`. -/
-def mPreRestK (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (Pre Q Post : IProp GF) :
+def mPreRestK (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (X : Outcome → Prop)
+    (Pre Q Post : IProp GF) :
     IProp GF :=
   iprop((∃ cr : Int, srvApi.wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
     ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗
-      csContractK Ch c rq log false [] (E.Pk B) E.f Pre Q Post)
+      csContractK Ch c rq log false [] X (E.Pk B) E.f Pre Q Post)
 
 /-- `mPreK` is `mPreRestK` and the chain's resources. -/
 theorem mPreK_split_chain (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
-    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (Pre Q Post : IProp GF) :
-    mPreK E Ch c a info rq log Pre Q Post ⊢ mPreRestK E Ch c rq log Pre Q Post ∗ chainRes c a info := by
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    mPreK E Ch c a info rq log X Pre Q Post ⊢ mPreRestK E Ch c rq log X Pre Q Post ∗ chainRes c a info := by
   iintro H
   iunfold mPreK at H
   icases H with ⟨Hw, Hll, Hrd, Hres, Hb⟩
@@ -454,8 +455,8 @@ theorem mPreK_split_chain (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInter
 
 /-- `mPreK` from `mPreRestK` and the chain's resources. -/
 theorem mPreK_of_rest (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
-    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (Pre Q Post : IProp GF) :
-    mPreRestK E Ch c rq log Pre Q Post ∗ chainRes c a info ⊢ mPreK E Ch c a info rq log Pre Q Post := by
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    mPreRestK E Ch c rq log X Pre Q Post ∗ chainRes c a info ⊢ mPreK E Ch c a info rq log X Pre Q Post := by
   iintro ⟨H, Hres⟩
   iunfold mPreRestK at H
   icases H with ⟨Hw, Hll, Hrd, Hb⟩
@@ -464,8 +465,8 @@ theorem mPreK_of_rest (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface
 
 /-- `mPreRestK` gives `mPreRest` (for a rejection: `csContractK_to_A`). -/
 theorem mPreRestK_to_A (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (Pre Q Post : IProp GF) (hkeep : closeOk c rq log false [] log) :
-    mPreRestK E Ch c rq log Pre Q Post ⊢ mPreRest E log Pre Q Post := by
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) (hkeep : closeOk c rq log false [] X log) :
+    mPreRestK E Ch c rq log X Pre Q Post ⊢ mPreRest E log Pre Q Post := by
   iintro H
   iunfold mPreRestK at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
@@ -477,9 +478,9 @@ theorem mPreRestK_to_A (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel)
 
 /-- **A layer passes `mPreRestK` on to its inner chain** `c'`. -/
 theorem mPreRestK_mono (E : AEnv GF) (Ch : KChan GF) (c c' : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (Pre Q Post : IProp GF)
+    {X : Outcome → Prop} (Pre Q Post : IProp GF)
     (h : ∀ oc, chainStep backendStep c' rq log oc → chainStep backendStep c rq log oc) :
-    mPreRestK E Ch c rq log Pre Q Post ⊢ mPreRestK E Ch c' rq log Pre Q Post := by
+    mPreRestK E Ch c rq log X Pre Q Post ⊢ mPreRestK E Ch c' rq log X Pre Q Post := by
   iintro H
   iunfold mPreRestK at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
@@ -490,27 +491,27 @@ theorem mPreRestK_mono (E : AEnv GF) (Ch : KChan GF) (c c' : Chain) (rq : IRRMod
   iapply csContractK_mono Ch c c' rq log _ _ _ _ Pre Q Post h $$ Hcs
 
 theorem mPreRestK_auth (E : AEnv GF) (Ch : KChan GF) (on : Bool) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (Pre Q Post : IProp GF) :
-    mPreRestK E Ch (.auth on c) rq log Pre Q Post ⊢ mPreRestK E Ch c rq log Pre Q Post :=
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    mPreRestK E Ch (.auth on c) rq log X Pre Q Post ⊢ mPreRestK E Ch c rq log X Pre Q Post :=
   mPreRestK_mono E Ch _ c rq log Pre Q Post (fun oc h => chainStep_auth_inner on c rq log oc h)
 
 theorem mPreRestK_quota (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (Pre Q Post : IProp GF) :
-    mPreRestK E Ch (.quota c) rq log Pre Q Post ⊢ mPreRestK E Ch c rq log Pre Q Post :=
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    mPreRestK E Ch (.quota c) rq log X Pre Q Post ⊢ mPreRestK E Ch c rq log X Pre Q Post :=
   mPreRestK_mono E Ch _ c rq log Pre Q Post (fun oc h => chainStep_quota_inner c rq log oc h)
 
 theorem mPreRestK_capped (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (Pre Q Post : IProp GF) (hk : cappedRejects (dispatchKind rq) = false) :
-    mPreRestK E Ch (.capped c) rq log Pre Q Post ⊢ mPreRestK E Ch c rq log Pre Q Post :=
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) (hk : cappedRejects (dispatchKind rq) = false) :
+    mPreRestK E Ch (.capped c) rq log X Pre Q Post ⊢ mPreRestK E Ch c rq log X Pre Q Post :=
   mPreRestK_mono E Ch _ c rq log Pre Q Post (fun oc h => chainStep_capped_inner c rq log oc hk h)
 
 /-- The auth store's reader resource and the lease owner's resource of `mPreRestK`, lent out (`mPreRest_lend`). -/
 theorem mPreRestK_lend (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (Pre Q Post : IProp GF) :
-    mPreRestK E Ch c rq log Pre Q Post ⊢ E.RD ∗ ∃ L : List w64,
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    mPreRestK E Ch c rq log X Pre Q Post ⊢ E.RD ∗ ∃ L : List w64,
       lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) E.win ∗
       (E.RD -∗ lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) E.win -∗
-        mPreRestK E Ch c rq log Pre Q Post) := by
+        mPreRestK E Ch c rq log X Pre Q Post) := by
   iintro H
   iunfold mPreRestK at H
   icases H with ⟨Hw, Hll, Hrd, Hb⟩
@@ -528,8 +529,8 @@ theorem mPreRestK_lend (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel)
 
 /-- The auth store's reader resource of `mPreRestK`, lent out (`mPreRest_rd`). -/
 theorem mPreRestK_rd (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (Pre Q Post : IProp GF) :
-    mPreRestK E Ch c rq log Pre Q Post ⊢ E.RD ∗ (E.RD -∗ mPreRestK E Ch c rq log Pre Q Post) := by
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    mPreRestK E Ch c rq log X Pre Q Post ⊢ E.RD ∗ (E.RD -∗ mPreRestK E Ch c rq log X Pre Q Post) := by
   iintro H
   iunfold mPreRestK at H
   icases H with ⟨Hw, Hll, Hrd, Hb⟩
@@ -541,11 +542,11 @@ theorem mPreRestK_rd (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (
 /-- The auth store's reader resource and the lease owner's resource at `T` of `mPreRestAt`, lent out
 (`mPreRest_lend` at the live set: the lender gives back the same `T`). -/
 theorem mPreRestAt_lend (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (T : List w64)
-    (Pre Q Post : IProp GF) :
-    mPreRestAt E Ch c rq log T Pre Q Post ⊢ E.RD ∗
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    mPreRestAt E Ch c rq log T X Pre Q Post ⊢ E.RD ∗
       lease.lessorUserW (mvccLeases E.γ) T (mvcc.leaseItemsOf (mvcc.stateAfter log)) E.win ∗
       (E.RD -∗ lease.lessorUserW (mvccLeases E.γ) T (mvcc.leaseItemsOf (mvcc.stateAfter log)) E.win -∗
-        mPreRestAt E Ch c rq log T Pre Q Post) := by
+        mPreRestAt E Ch c rq log T X Pre Q Post) := by
   iintro H
   iunfold mPreRestAt at H
   icases H with ⟨Hw, Hll, Hrd, Hb⟩
@@ -562,9 +563,9 @@ theorem mPreRestAt_lend (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel
 `mPreAt`'s live set is the other half's. -/
 theorem mPreAt_ltHalf (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (L T : List w64)
-    (Pre Q Post : IProp GF) :
-    mPreAt E Ch c a info rq log L Pre Q Post ∗ ltHalf E T ⊢
-      ⌜E.lg = true → L = T⌝ ∗ mPreAt E Ch c a info rq log L Pre Q Post ∗ ltHalf E T := by
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    mPreAt E Ch c a info rq log L X Pre Q Post ∗ ltHalf E T ⊢
+      ⌜E.lg = true → L = T⌝ ∗ mPreAt E Ch c a info rq log L X Pre Q Post ∗ ltHalf E T := by
   unfold mPreAt leasesLiveAt ltHalf
   cases h : E.lg
   · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -582,17 +583,17 @@ theorem mPreAt_ltHalf (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface
 /-- **`mPreK` at the caller's live set** (d6 round (B) B2, Finding 10, PROVISIONAL): `mPreK`'s text with the KV writer's
 contract at `lg T` (`mPreK` is it at `false []`), what `kvOwnPre` gives a KV method that writes through the store. -/
 def mPreKL (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
-    (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64) (Pre Q Post : IProp GF) : IProp GF :=
+    (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64) (X : Outcome → Prop) (Pre Q Post : IProp GF) : IProp GF :=
   iprop((∃ cr : Int, srvApi.wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
     chainRes c a info ∗
     ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗
-      csContractK Ch c rq log lg T (E.Pk B) E.f Pre Q Post)
+      csContractK Ch c rq log lg T X (E.Pk B) E.f Pre Q Post)
 
 /-- `mPreKL` gives `mPreK` for a request whose outcomes `leaseExactL` does not read (a delete, a revocation). -/
 theorem mPreKL_mPreK (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
-    (Pre Q Post : IProp GF) (hp : dispatchKind rq ≠ .put) (ht : dispatchKind rq ≠ .txn) :
-    mPreKL E Ch c a info rq log lg T Pre Q Post ⊢ mPreK E Ch c a info rq log Pre Q Post := by
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) (hp : dispatchKind rq ≠ .put) (ht : dispatchKind rq ≠ .txn) :
+    mPreKL E Ch c a info rq log lg T X Pre Q Post ⊢ mPreK E Ch c a info rq log X Pre Q Post := by
   iintro H
   iunfold mPreKL at H
   icases H with ⟨Hw, Hll, Hrd, Hres, %B, Hb1, Hb2, Hb3, Hb4, Hcs⟩
@@ -606,9 +607,9 @@ theorem mPreKL_mPreK (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
 grants leases (the apply thread's half `ltHalf E T0`); the contract moves from `E.lg T0` to `true L`. -/
 theorem mPreKL_at_ltHalf (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (T0 : List w64)
-    (Pre Q Post : IProp GF) :
-    mPreKL E Ch c a info rq log E.lg T0 Pre Q Post ∗ ltHalf E T0 ⊢
-      ∃ L, ⌜E.lg = true → L = T0⌝ ∗ mPreAt E Ch c a info rq log L Pre Q Post ∗ ltHalf E T0 := by
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    mPreKL E Ch c a info rq log E.lg T0 X Pre Q Post ∗ ltHalf E T0 ⊢
+      ∃ L, ⌜E.lg = true → L = T0⌝ ∗ mPreAt E Ch c a info rq log L X Pre Q Post ∗ ltHalf E T0 := by
   iintro ⟨H, HT⟩
   iunfold mPreKL at H
   icases H with ⟨Hw, Hll, Hrd, Hres, %B, Hb1, Hb2, Hb3, Hb4, Hcs⟩
@@ -642,7 +643,7 @@ theorem putPre_of_mPre (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterfac
     (hw : E.lg = true → winTgt E.win rq log T0) (hn : E.lg = false → E.win = none)
     (h : rq.put = some o ∧ dispatchKind rq = .put ∧ putOk log ∧
       o.key.length ≤ etcdKeyMax ∧ o.val.length ≤ etcdKeyMax) :
-    certPre E c rq log ∗ txn.putRequestIs r o ∗ mPreKL E Ch c a info rq log E.lg T0 Pre Q Post ∗ ltHalf E T0 ⊢
+    certPre E c rq log ∗ txn.putRequestIs r o ∗ mPreKL E Ch c a info rq log E.lg T0 (fun _ => True) Pre Q Post ∗ ltHalf E T0 ⊢
       putPre E Ch c a info r rq o log Pre Q Post ∗ ltHalf E T0 := by
   iintro ⟨#Hcp, #Hr, Hm, HT⟩
   ihave ⟨%T, %HL, Hm, HT⟩ := mPreKL_at_ltHalf E Ch c a info rq log T0 Pre Q Post $$ [$Hm $HT]
@@ -666,7 +667,7 @@ theorem txnPre_of_mPre (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterfac
     (hw : E.lg = true → winTgt E.win rq log T0) (hn : E.lg = false → E.win = none) (hnd : txn.txnKeysNodup t)
     (h : rq.txn = some t ∧ dispatchKind rq = .txn ∧ txn.TxnPreA log t ∧ putOk log ∧
       t.putsLe etcdKeyMax) :
-    certPre E c rq log ∗ txn.txnRequestIs r t ∗ mPreKL E Ch c a info rq log E.lg T0 Pre Q Post ∗ ltHalf E T0 ⊢
+    certPre E c rq log ∗ txn.txnRequestIs r t ∗ mPreKL E Ch c a info rq log E.lg T0 (fun _ => True) Pre Q Post ∗ ltHalf E T0 ⊢
       txnPre E Ch c a info r rq t log Pre Q Post ∗ ltHalf E T0 := by
   iintro ⟨#Hcp, #Hr, Hm, HT⟩
   ihave ⟨%T, %HL, Hm, HT⟩ := mPreKL_at_ltHalf E Ch c a info rq log T0 Pre Q Post $$ [$Hm $HT]
@@ -845,15 +846,15 @@ theorem mPreV_of_rest (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
 
 /-- `cPreK` with `v3`. -/
 theorem cPreK_true (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
-    (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) :
-    cPreK true Ch c rq log lg T P f Pre Q Post ⊢ csContractK Ch c rq log lg T P f Pre Q Post := by
+    (P : IProp GF) (f : GoFunc) {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    cPreK true Ch c rq log lg T X P f Pre Q Post ⊢ csContractK Ch c rq log lg T X P f Pre Q Post := by
   simp only [cPreK, ↓reduceIte]; exact .rfl
 
 /-- `kvOwnPre` gives `mPreV`'s rest (the same resources, the contract `cPre`: `cPreK_to_cPre`, the request's outcome
 keeping the log). -/
 theorem kvOwnPre_rest (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (T : List w64) (Pre Q Post : IProp GF) (hkeep : v3 = true → closeOk c rq log E.lg T log) :
-    kvOwnPre v3 E Ch c rq log T Pre Q Post ⊢ mPreVRest v3 E log Pre Q Post := by
+    (T : List w64) {X : Outcome → Prop} (Pre Q Post : IProp GF) (hkeep : v3 = true → closeOk c rq log E.lg T X log) :
+    kvOwnPre v3 E Ch c rq log T X Pre Q Post ⊢ mPreVRest v3 E log Pre Q Post := by
   iintro H
   iunfold kvOwnPre at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hwt, Hrt, Hc⟩
@@ -866,8 +867,8 @@ theorem kvOwnPre_rest (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq 
 /-- **For a cluster method**: `mPreV` from `kvOwnPre` and the chain's resources. -/
 theorem kvOwnPre_mPreV (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (T : List w64)
-    (Pre Q Post : IProp GF) (hkeep : v3 = true → closeOk c rq log E.lg T log) :
-    kvOwnPre v3 E Ch c rq log T Pre Q Post ∗ chainRes c a info ⊢ mPreV v3 E c a info log Pre Q Post := by
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) (hkeep : v3 = true → closeOk c rq log E.lg T X log) :
+    kvOwnPre v3 E Ch c rq log T X Pre Q Post ∗ chainRes c a info ⊢ mPreV v3 E c a info log Pre Q Post := by
   iintro ⟨H, Hres⟩
   ihave H := kvOwnPre_rest v3 E Ch c rq log T Pre Q Post hkeep $$ H
   iapply mPreV_of_rest v3 E c a info log Pre Q Post
@@ -877,8 +878,8 @@ theorem kvOwnPre_mPreV (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a 
 the thread's KV resources, the reader token, and `Pre` (the contract unused; the write-back token
 dropped). -/
 theorem kvOwnPre_kvOwn (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (T : List w64) (Pre Q Post : IProp GF) :
-    kvOwnPre v3 E Ch c rq log T Pre Q Post ⊢ kvOwn E log ∗ bkRTOf E ∗ Pre := by
+    (T : List w64) {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    kvOwnPre v3 E Ch c rq log T X Pre Q Post ⊢ kvOwn E log ∗ bkRTOf E ∗ Pre := by
   iintro H
   iunfold kvOwnPre at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, -, Hrt, Hc⟩
@@ -898,9 +899,9 @@ theorem kvOwnPre_kvOwn (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq
 (the write-back token dropped: the store's own write takes none). -/
 theorem kvOwnPre_mPreK (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (T : List w64)
-    (Pre Q Post : IProp GF) :
-    kvOwnPre true E Ch c rq log T Pre Q Post ∗ chainRes c a info ⊢
-      mPreKL E Ch c a info rq log E.lg T Pre Q Post ∗ bkRTOf E := by
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    kvOwnPre true E Ch c rq log T X Pre Q Post ∗ chainRes c a info ⊢
+      mPreKL E Ch c a info rq log E.lg T X Pre Q Post ∗ bkRTOf E := by
   iintro ⟨H, Hres⟩
   iunfold kvOwnPre at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, -, Hrt, Hc⟩
@@ -919,8 +920,8 @@ write-back token dropped: the store's own write takes none; the KV writer's clos
 `csContractK_to_A`). -/
 theorem kvOwnPre_mPre (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (T : List w64)
-    (Pre Q Post : IProp GF) (hkeep : closeOk c rq log E.lg T log) :
-    kvOwnPre true E Ch c rq log T Pre Q Post ∗ chainRes c a info ⊢
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) (hkeep : closeOk c rq log E.lg T X log) :
+    kvOwnPre true E Ch c rq log T X Pre Q Post ∗ chainRes c a info ⊢
       mPre E c a info log Pre Q Post ∗ bkRTOf E := by
   iintro ⟨H, Hres⟩
   iunfold kvOwnPre at H
@@ -939,8 +940,8 @@ theorem kvOwnPre_mPre (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface
 lessor's grant, `grantPre`): `mPreW` from `kvOwnPre true` and the chain's resources. -/
 theorem kvOwnPre_mPreW (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (T : List w64)
-    (Pre Q Post : IProp GF) (hkeep : closeOk c rq log E.lg T log) :
-    kvOwnPre true E Ch c rq log T Pre Q Post ∗ chainRes c a info ⊢ mPreW E c a info log Pre Q Post := by
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) (hkeep : closeOk c rq log E.lg T X log) :
+    kvOwnPre true E Ch c rq log T X Pre Q Post ∗ chainRes c a info ⊢ mPreW E c a info log Pre Q Post := by
   iintro ⟨H, Hres⟩
   iunfold kvOwnPre at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hwt, Hrt, Hc⟩
@@ -953,9 +954,9 @@ theorem kvOwnPre_mPreW (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterfac
 
 /-- **`kvOwnPre` lends the auth store's reader resource** (`uberApplier.Apply`'s `rdLend`, as
 `rdLend_kvOwn`). -/
-theorem rdLend_kvOwnPre (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (X : IProp GF)
-    (log : mvcc.Log) (T : List w64) (Pre Q Post Y : IProp GF) :
-    ⊢ rdLend E iprop(X ∗ kvOwnPre v3 E Ch c rq log T Pre Q Post ∗ Y) := by
+theorem rdLend_kvOwnPre (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (W : IProp GF)
+    (log : mvcc.Log) (T : List w64) {X : Outcome → Prop} (Pre Q Post Y : IProp GF) :
+    ⊢ rdLend E iprop(W ∗ kvOwnPre v3 E Ch c rq log T X Pre Q Post ∗ Y) := by
   unfold rdLend
   iintro !> ⟨HX, Hkv, HY⟩
   iunfold kvOwnPre at Hkv
