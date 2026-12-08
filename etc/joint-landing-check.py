@@ -24,7 +24,7 @@ def listed(paths):
     hits = []
     for p in paths:
         with open(p, encoding="utf-8") as f:
-            if any(l.strip() == LINE for l in f):
+            if any(l.split()[:2] == LINE.split() for l in f):  # `axiom X FINGERPRINT`
                 hits.append(os.path.relpath(p, ROOT))
     return hits
 
@@ -39,7 +39,7 @@ def main():
         d = os.path.join(ROOT, ".lake", "joint-landing")
         os.makedirs(d, exist_ok=True)
         bad, good = os.path.join(d, "with.txt"), os.path.join(d, "without.txt")
-        open(bad, "w").write("axiom pbEntryC_reg\n" + LINE + "\n")
+        open(bad, "w").write("axiom pbEntryC_reg\n" + LINE + " 123\n")
         open(good, "w").write("axiom pbEntryC_reg\nsorry out_size\n")
         ok = bool(listed([bad])) and not listed([good])
         print(f"joint-landing selftest: {'ok' if ok else 'FAILED'} (refuses a baseline listing "

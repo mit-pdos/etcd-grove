@@ -33,6 +33,7 @@ declarations along the way contain a `sorry` themselves (`#print axioms` only sa
                       2026-11-18); `etc/proof_roots.py`'s `load` gives them back as
                       names
   {"t":"axiom", ...}  every axiom some root depends on: i, name, module, line, doc,
+                      fp (its statement's fingerprint, `meaningHash`, as a decimal string),
                       mentions (the constants its statement mentions, definitions
                       unfolded as for `opaques`, whose name ends with a
                       `--mention=NAME`, by name)
@@ -305,6 +306,20 @@ def kindOf : ConstantInfo → String
   | .axiomInfo _ => "axiom" | .defnInfo _ => "def" | .thmInfo _ => "theorem"
   | .opaqueInfo _ => "opaque" | .quotInfo _ => "quot" | .inductInfo _ => "inductive"
   | .ctorInfo _ => "ctor" | .recInfo _ => "rec"
+
+/-- A constant's meaning as a hash: its kind, universe parameters, type, and body if it is a
+definition; an inductive's constructors. Lean's structural `Expr.hash`: binder names and binder
+info are not part of it, binders' types are (a section `variable` an axiom takes, an instance
+argument). The same function as `.claude/skills/proof-perf/fingerprint.lean`'s `meaningHash`
+(the statement fingerprint of the perf runs), copied since neither script can import the other;
+`etc/tcb-report.py --selftest` checks that the two agree. An axiom's is its `fp`. -/
+def meaningHash (ci : ConstantInfo) : UInt64 :=
+  let h := mixHash (hash (kindOf ci)) (mixHash (hash ci.levelParams) ci.type.hash)
+  match ci with
+  | .defnInfo d => mixHash h d.value.hash
+  | .opaqueInfo d => mixHash h d.value.hash
+  | .inductInfo d => mixHash h (hash d.ctors)
+  | _ => h
 
 /-- The constants a constant's meaning is made of: its type, and its body if it is a
 definition (not a proof); an inductive's constructors. -/
@@ -659,7 +674,8 @@ def main (args : List String) : IO UInt32 := do
     let mens := opqT.sets[opqMemo.getD a 0]!.filterMap fun
       | .mention c => if c != a then some (jstr c.toString) else none
       | _ => none
-    out.putStrLn s!"\{\"t\":\"axiom\",\"i\":{axIdx.getD a 0},\"name\":{jstr a.toString},\"module\":{jstr (modOf mn env a).toString},\"line\":{line},\"doc\":{jstr doc},\"mentions\":[{",".intercalate mens.toList}]}"
+    let fp := match env.find? a with | some ci => toString (meaningHash ci) | none => ""
+    out.putStrLn s!"\{\"t\":\"axiom\",\"i\":{axIdx.getD a 0},\"name\":{jstr a.toString},\"module\":{jstr (modOf mn env a).toString},\"line\":{line},\"doc\":{jstr doc},\"fp\":{jstr fp},\"mentions\":[{",".intercalate mens.toList}]}"
   for o in opqList.qsort Name.quickLt do
     let line := match declRangeExt.find? env o (level := .private) with
       | some d => d.range.pos.line | none => 0

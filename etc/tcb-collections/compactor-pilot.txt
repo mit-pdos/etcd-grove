@@ -9,17 +9,17 @@
 roots ^v3compactor\.
 roots ^clockwork\.
 roots ^EtcdServer\.wp_Compact$
-axiom context.WithValue.wp_proof
-axiom go_humanize.Bytes.wp_proof
-axiom prometheus.HistogramVec.WithLabelValues.wp_proof
-axiom proto.Marshal.wp_proof
-axiom proto.MarshalIRR.wp_proof
-axiom proto.Unmarshal.wp_proof
-axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom sort.SliceIsSorted.wp_proof
-axiom strings.ToLower.wp_proof
-axiom traceutil.Tracer.Start.wp_proof
-axiom zap.Stack.wp_proof
+axiom context.WithValue.wp_proof 865170243002757492
+axiom go_humanize.Bytes.wp_proof 5174267218919380716
+axiom prometheus.HistogramVec.WithLabelValues.wp_proof 4453989894501357151
+axiom proto.Marshal.wp_proof 11943625347204492859
+axiom proto.MarshalIRR.wp_proof 6584748158189608795
+axiom proto.Unmarshal.wp_proof 12680913170551356688
+axiom reflect.DeepEqual.wp_proof_pgidSet 10492863583461222264
+axiom sort.SliceIsSorted.wp_proof 1585193538584399230
+axiom strings.ToLower.wp_proof 424835582755464723
+axiom traceutil.Tracer.Start.wp_proof 5924908082852279470
+axiom zap.Stack.wp_proof 2196566073518390809
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque prometheus.vecLabels

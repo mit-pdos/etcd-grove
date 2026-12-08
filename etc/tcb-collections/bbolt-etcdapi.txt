@@ -10,10 +10,10 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/
-axiom Perennial.runtime.GOARCH_amd64
-axiom Perennial.runtime.GOOS_linux
-axiom Perennial.runtime.initFuncsOk
-axiom os.Getpagesize.wp_proof
-axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom sort.SliceIsSorted.wp_proof
-axiom strings.ToLower.wp_proof
+axiom Perennial.runtime.GOARCH_amd64 1624057934880356984
+axiom Perennial.runtime.GOOS_linux 5763342594774475423
+axiom Perennial.runtime.initFuncsOk 5493470526647007695
+axiom os.Getpagesize.wp_proof 16023462178193296281
+axiom reflect.DeepEqual.wp_proof_pgidSet 10492863583461222264
+axiom sort.SliceIsSorted.wp_proof 1585193538584399230
+axiom strings.ToLower.wp_proof 424835582755464723

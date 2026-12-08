@@ -14,12 +14,22 @@ usage: etc/tcb-report.py [-o REPORT.md] [--defs] [--json TCB.json] [--reuse]
            root modules (etc/proof_roots.py)
   --check  compare the project's axioms, sorries and trusted opaques with
            etc/tcb-baseline.txt and exit 1 if they differ (`--check --update` rewrites
-           the baseline): a gate for CI, where the report is a viewer
+           the baseline): a gate for CI, where the report is a viewer. An axiom's line
+           is `axiom X FP`, FP its statement's fingerprint: the hash of its elaborated
+           type (section `variable`s and instance arguments it takes included; binder
+           names not), `meaningHash`, the same as the perf runs' statement fingerprint
+           (.claude/skills/proof-perf/fingerprint.lean); of a name declared in several
+           trees, each distinct one, joined by `,`. --check exits 1 on a changed FP
+           (`CHANGED statement of axiom X`) or on an `axiom X` line without one;
+           --check --update records the new one once the change is approved. A Lean
+           toolchain bump may change every FP: rerun --check --update then
   --selftest  run etc/tcb-report.lean on a small environment of its own (Lean's core
            only, compiled into `.lake/`) and check which `opaque`s it counts, and
            check `--check`'s handling of `opaque` lines, and the criterion lines (the
-           `require`d constants and `nomention`ed names it finds, the entries and `--check`);
-           exit 1 on a failure
+           `require`d constants and `nomention`ed names it finds, the entries and `--check`),
+           and the axioms' fingerprints (equal to fingerprint.lean's; changed by a changed
+           statement, section variable or instance argument, not by a renamed binder;
+           `--check`, `--update` and name-only lines); exit 1 on a failure
 
   --roots  only the roots matching one of the regular expressions, searched in the
            root's name (`T.wp_M`, without the namespace of the `Link.lean` files), its
@@ -28,7 +38,7 @@ usage: etc/tcb-report.py [-o REPORT.md] [--defs] [--json TCB.json] [--reuse]
            axioms and the `sorry`s they rest on, how many of them reach each, and the
            roots that reach a `sorry` (--per-root: every root)
   --collection  the same for the `roots PATTERN` lines of FILE (one per line, as
-           `etc/tcb-collections/*.txt`), whose `axiom X`/`sorry X`/`opaque X` lines are
+           `etc/tcb-collections/*.txt`), whose `axiom X FP`/`sorry X`/`opaque X` lines are
            its baseline: with --check, compared (exit 1 if they differ); with
            --check --update, rewritten (the other lines kept). With --check, several
            FILEs are checked in one run, each as on its own (exit 1 if any differs;
@@ -143,6 +153,17 @@ def short(n):
 def read(path):
     with open(path, encoding="utf-8") as f:
         return f.read()
+
+
+def fingerprint(axioms, n):
+    """The fingerprint of axiom `n`'s statement (etc/tcb-report.lean's `fp`): of each module
+    declaring the name (a name in several trees, a part's copy), the distinct ones, sorted,
+    joined by `,`."""
+    fps = sorted({o.get("fp") for o in axioms[n]} - {None, ""})
+    if not fps:
+        sys.exit(f"tcb: no fingerprint for axiom {short(n)}: the JSON predates them (rerun "
+                 "without --reuse)")
+    return ",".join(fps)
 
 
 def mod_path(m):
@@ -319,15 +340,28 @@ def criterion_report(coll, met, mentions):
     return "\n".join(out)
 
 
+def entry_key(x):
+    """An entry without its fingerprint: `axiom X FP` -> (`axiom X`, `FP`); the others whole,
+    with no fingerprint (an `axiom X` line without one gives `None`)."""
+    if x.startswith("axiom "):
+        f = x.split()
+        return " ".join(f[:2]), (f[2] if len(f) > 2 else None)
+    return x, None
+
+
 def check(path, current, kept, srs, sorries, update):
-    """Compare the `axiom X`/`sorry X`/`opaque X`/`missing X`/`mention A X` entries `current` with
-    those of the file `path` (exit status 1 if they differ, or if a `sorry` of `srs` is an
-    elaboration error); `update` rewrites its entries, keeping the lines `kept` (comments, `roots`
-    lines), but records no new `missing`/`mention` entry (exit status 1 if there is one)."""
+    """Compare the `axiom X FP`/`sorry X`/`opaque X`/`missing X`/`mention A X` entries `current`
+    with those of the file `path` (exit status 1 if they differ, if an axiom's fingerprint `FP`
+    differs or is not recorded, or if a `sorry` of `srs` is an elaboration error); `update`
+    rewrites its entries, keeping the lines `kept` (comments, `roots` lines), but records no new
+    `missing`/`mention` entry (exit status 1 if there is one)."""
     rel = proof_roots.shown(path)
-    base = [x.strip() for x in read(path).splitlines() if x.startswith(ENTRY_KINDS)]
-    added = sorted(set(current) - set(base))
-    removed = sorted(set(base) - set(current))
+    base = dict(entry_key(x.strip()) for x in read(path).splitlines()
+                if x.startswith(ENTRY_KINDS))
+    cur = dict(entry_key(x) for x in current)
+    added = sorted(set(cur) - set(base))
+    removed = sorted(set(base) - set(cur))
+    changed = sorted(k for k in set(cur) & set(base) if base[k] != cur[k])
     if update:
         crit_new = [x for x in added if x.startswith(CRIT_KINDS)]
         current = [x for x in current if x not in crit_new]
@@ -339,6 +373,13 @@ def check(path, current, kept, srs, sorries, update):
                   f"by hand): {a}")
         return 1 if crit_new else 0
     synth = [n for n in srs if any(o["synthetic"] for o in sorries[n])]
+    for k in changed:
+        if base[k] is None:
+            print(f"tcb: no fingerprint recorded for {k} (--check --update records it: "
+                  f"`{k} {cur[k]}`)")
+        else:
+            print(f"tcb: CHANGED statement of {k} (fingerprint {base[k]} -> {cur[k]}; "
+                  f"if the change is approved, --check --update records it)")
     for a in added:
         if a.startswith(CRIT_KINDS):
             print(f"tcb: NEW criterion failure: {a}")
@@ -351,7 +392,7 @@ def check(path, current, kept, srs, sorries, update):
             print(f"tcb: gone from the trust base (update {rel}): {a}")
     for x in synth:
         print(f"tcb: elaboration error (synthetic sorry) in {short(x)}")
-    if added or removed or synth:
+    if added or removed or changed or synth:
         return 1
     n = {k: sum(1 for x in current if x.startswith(k)) for k in ENTRY_KINDS}
     print(f"tcb: trust base matches {rel} ({n['axiom ']} axioms, {n['sorry ']} sorries, "
@@ -525,9 +566,35 @@ SELFTEST_WANT_MEN = {"axMention": {"watched"},    # through a definition's body
 SELFTEST_CRIT = ["roots x", "require reqTarget.wp_proof", "require absent.wp_proof",
                  "nomention watched", "allow-mention axDirect watched"]
 SELFTEST_CRIT_WANT = ["mention axMention watched", "missing absent.wp_proof"]
+# The axioms' fingerprints: a module in two versions (SELFTEST_FP_ARGS, the old and the new
+# text), and whether each axiom's fingerprint must change between them.
+SELFTEST_FP_SRC = """
+namespace Perennial.EtcdGrove
+axiom axStmt : {0} = {0}                          -- the statement
+section
+variable ({1} : {2})
+axiom axVar : {1} = {1}                           -- a section variable's type
+end
+section
+variable {{α : Type}} {3}
+axiom axInst : ∀ x : α, x + x = x                 -- a section instance argument's class
+end
+axiom axSame : ∀ {4} : Nat, {4} = {4}             -- a binder renamed only
+end Perennial.EtcdGrove
+"""
+SELFTEST_FP_ARGS = (("1", "n", "Nat", "[HAdd α α α]", "x"), ("2", "n", "Int", "[Add α]", "y"))
+SELFTEST_FP_LINK = """
+import Proof.Fp
+namespace Perennial.EtcdGrove
+theorem rFp : True := (fun _ _ _ _ => trivial) axStmt (@axVar) (@axInst) axSame
+end Perennial.EtcdGrove
+"""
+SELFTEST_FP_WANT = {"axStmt": True, "axVar": True, "axInst": True, "axSame": False}
 
 
 def selftest():
+    import contextlib
+    import io
     import shutil
     import tempfile
     fails = []
@@ -537,18 +604,39 @@ def selftest():
     tmp = tempfile.mkdtemp(dir=os.path.join(ROOT, ".lake"), prefix="tcb-selftest-")
     try:
         build = os.path.join(tmp, "build")
-        env["LEAN_PATH"] = build
-        for m, src in SELFTEST_MODS.items():  # in import order
-            f = os.path.join(tmp, "src", mod_path(m))
-            os.makedirs(os.path.dirname(f), exist_ok=True)
-            with open(f, "w") as g:
-                g.write(src)
-            o = os.path.join(build, m.replace(".", "/") + ".olean")
-            os.makedirs(os.path.dirname(o), exist_ok=True)
-            r = subprocess.run(["lean", "-o", o, f], cwd=ROOT, env=env, capture_output=True,
-                               text=True)
+
+        def compile_mods(mods, build):
+            env["LEAN_PATH"] = build
+            for m, src in mods.items():  # in import order
+                f = os.path.join(build, "src", mod_path(m))
+                os.makedirs(os.path.dirname(f), exist_ok=True)
+                with open(f, "w") as g:
+                    g.write(src)
+                o = os.path.join(build, m.replace(".", "/") + ".olean")
+                os.makedirs(os.path.dirname(o), exist_ok=True)
+                r = subprocess.run(["lean", "-o", o, f], cwd=ROOT, env=env,
+                                   capture_output=True, text=True)
+                if r.returncode:
+                    sys.exit(f"tcb selftest: lean {m}: {r.stdout}{r.stderr}")
+
+        def by_name(objs):
+            axs = {}
+            for o in objs:
+                if o["t"] == "axiom":
+                    axs.setdefault(o["name"], []).append(o)
+            return axs
+
+        def perf_fps(args):
+            """`.claude/skills/proof-perf/fingerprint.lean`'s `axiom` lines: name -> hash."""
+            r = subprocess.run(["lean", "--run", os.path.join(
+                ROOT, ".claude", "skills", "proof-perf", "fingerprint.lean"), *args],
+                cwd=ROOT, env=env, capture_output=True, text=True)
             if r.returncode:
-                sys.exit(f"tcb selftest: lean {m}: {r.stdout}{r.stderr}")
+                sys.exit(f"tcb selftest: fingerprint.lean: {r.stderr}")
+            return {short(x.split("\t")[1]): x.split("\t")[2]
+                    for x in r.stdout.splitlines() if x.startswith("axiom\t")}
+
+        compile_mods(SELFTEST_MODS, build)
         r = subprocess.run(["lean", "--run", os.path.join(ROOT, "etc", "tcb-report.lean"),
                             "--part=Prt", *(f"--local={x}" for x in
                                             ("Code", "TrustedCode", "Proof", "Prt")),
@@ -560,6 +648,12 @@ def selftest():
             sys.exit(f"tcb selftest: etc/tcb-report.lean: {r.stderr}")
         objs = proof_roots._names([json.loads(x) for x in r.stdout.splitlines()
                                    if x.startswith("{")])  # not Lean's messages
+        # the axioms' fingerprints are fingerprint.lean's (the perf runs')
+        perf = perf_fps(["--part=Prt", "Proof.Link", "Prt.Proof.R"])
+        axs = by_name(objs)
+        ours = {short(n): fingerprint(axs, n) for n in axs if short(n) in perf}
+        if len(ours) < 4 or any(perf[n] != ours[n] for n in ours):
+            fails.append(f"fingerprints {ours}, fingerprint.lean's {perf}")
         got = {short(o["name"]): {short(x) for x in o["opaques"]}
                for o in objs if o["t"] == "root"}
         for root, want in SELFTEST_WANT.items():
@@ -571,8 +665,6 @@ def selftest():
         current = ["axiom a", "opaque p", "opaque q"]
         with open(coll, "w") as f:
             f.write("\n".join(kept + ["axiom a", "opaque p", "opaque stale"]) + "\n")
-        import contextlib
-        import io
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             st = check(coll, current, kept, [], {}, False)
@@ -628,12 +720,59 @@ def selftest():
         if st != 1 or read(coll).splitlines() != kept + ["missing absent.wp_proof"] \
                 or "not recorded" not in out.getvalue():
             fails.append(f"--check --update on criterion lines: exit {st}, file {read(coll)!r}")
+        # an axiom's fingerprint: its statement, a section variable or an instance argument
+        # changed changes it, a binder renamed does not; `--check` names the changed ones,
+        # `--update` records them, a line without a fingerprint fails
+        ents = []
+        for i, a in enumerate(SELFTEST_FP_ARGS):
+            b = os.path.join(tmp, f"fp{i}")
+            compile_mods({"Proof.Fp": SELFTEST_FP_SRC.format(*a),
+                          "Proof.FpLink": SELFTEST_FP_LINK}, b)
+            r = subprocess.run(["lean", "--run", os.path.join(ROOT, "etc", "tcb-report.lean"),
+                                "--local=Proof", "Proof.FpLink"],
+                               cwd=ROOT, env=env, capture_output=True, text=True)
+            if r.returncode:
+                sys.exit(f"tcb selftest: etc/tcb-report.lean: {r.stderr}")
+            axs = by_name(proof_roots._names([json.loads(x) for x in r.stdout.splitlines()
+                                              if x.startswith("{")]))
+            ents.append(sorted(f"axiom {short(n)} {fingerprint(axs, n)}" for n in axs
+                               if short(n) in SELFTEST_FP_WANT))
+        old, new = ({e.split()[1]: e for e in x} for x in ents)
+        if set(old) != set(SELFTEST_FP_WANT) or set(new) != set(SELFTEST_FP_WANT):
+            fails.append(f"fingerprint entries {ents}")
+        else:
+            for n, want in SELFTEST_FP_WANT.items():
+                if (old[n] != new[n]) != want:
+                    fails.append(f"{n}: fingerprint {'unchanged' if want else 'changed'}: "
+                                 f"{old[n]} / {new[n]}")
+            kept = ["roots x"]
+            with open(coll, "w") as f:
+                f.write("\n".join(kept + ents[0]) + "\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                st = check(coll, ents[1], kept, [], {}, False)
+            text = out.getvalue()
+            named = {n for n in SELFTEST_FP_WANT if f"CHANGED statement of axiom {n} " in text}
+            if st != 1 or named != {n for n, w in SELFTEST_FP_WANT.items() if w}:
+                fails.append(f"--check on changed fingerprints: exit {st}, {text!r}")
+            with contextlib.redirect_stdout(io.StringIO()):
+                check(coll, ents[1], kept, [], {}, True)
+                st = check(coll, ents[1], kept, [], {}, False)
+            if st != 0 or read(coll).splitlines() != kept + ents[1]:
+                fails.append(f"--check --update on fingerprints: exit {st}, file {read(coll)!r}")
+            with open(coll, "w") as f:  # the name-only format: read, and refused
+                f.write("\n".join(kept + [" ".join(e.split()[:2]) for e in ents[1]]) + "\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                st = check(coll, ents[1], kept, [], {}, False)
+            if st != 1 or out.getvalue().count("no fingerprint recorded") != len(ents[1]):
+                fails.append(f"--check on name-only axiom lines: exit {st}, {out.getvalue()!r}")
     finally:
         shutil.rmtree(tmp)
     for x in fails:
         print(f"tcb selftest: FAIL {x}")
     print(f"tcb selftest: {'FAILED' if fails else 'ok'} ({len(SELFTEST_WANT)} roots, "
-          "--check's opaque lines, the criterion lines)")
+          "--check's opaque lines, the criterion lines, the axioms' fingerprints)")
     return 1 if fails else 0
 
 
@@ -750,8 +889,8 @@ def main():
     proj_op = sorted({o for r in exported for o in r["opaques"]})
 
     def entries(axs, srs, ops=()):
-        return sorted([f"axiom {short(n)}" for n in axs] + [f"sorry {short(n)}" for n in srs]
-                      + [f"opaque {short(n)}" for n in ops])
+        return sorted([f"axiom {short(n)} {fingerprint(axioms, n)}" for n in axs]
+                      + [f"sorry {short(n)}" for n in srs] + [f"opaque {short(n)}" for n in ops])
 
     # --roots/--collection: what a collection of roots rests on
     def selection(pats, coll_file, coll, ax_pats=None):

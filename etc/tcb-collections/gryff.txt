@@ -14,8 +14,8 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline (`--check --update`).
 roots ^Gryff/Proof/gryff/
-axiom Perennial.context.WithCancel.wp_proofValBg
-axiom Perennial.math.rand.Seed.wp_proof
-axiom Perennial.net.http.wp_init_first
-axiom Perennial.net.http.wp_initialize'
+axiom Perennial.context.WithCancel.wp_proofValBg 5998598965843153669
+axiom Perennial.math.rand.Seed.wp_proof 2255944842922908766
+axiom Perennial.net.http.wp_init_first 15688086088710470802
+axiom Perennial.net.http.wp_initialize' 17437947376708178477
 opaque Perennial.net.http.godebugHttpmuxgo121

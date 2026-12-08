@@ -20,49 +20,49 @@ roots ^backend\.snapshot\.wp_WriteTo$
 roots ^EtcdServer\.wp_createMergedSnapshotMessage$
 roots ^wp_newSnapshotReaderCloser$
 roots ^EtcdServer\.wp_sendMergedSnap$
-axiom DescribeConfChange.wp_proof
-axiom backend.newBoltLoggerZap.wp_proof
-axiom binary.WriteUint8.wp_proof
-axiom context.WithValue.wp_proof
-axiom go_humanize.Bytes.wp_proof
-axiom http.Flush_ok
-axiom http.NewRequest_ok
-axiom http.ReadAll_resp_ok
-axiom http.ReadFull_resp_ok
-axiom http.RespCloseAny_ok
-axiom http.RespClose_ok
-axiom http.URLStringAny_ok
-axiom http.URLString_ok
-axiom http.WithContext_ok
-axiom http.reqURL_ok
-axiom http.respReadAny_of_ok
-axiom http.respWrite_ok
-axiom httputil.GracefulClose.wp_proof
-axiom io.Pipe.wp_proof
-axiom io.PipeWriter.CloseWithError.wp_proof
-axiom prometheus.CounterVec.WithLabelValues.wp_proof
-axiom prometheus.GaugeVec.With.wp_proof
-axiom prometheus.GaugeVec.WithLabelValues.wp_proof
-axiom prometheus.HistogramVec.WithLabelValues.wp_proof
-axiom proto.CloneConfState.wp_proof
-axiom proto.CloneEntry.wp_proof
-axiom proto.CloneSnapshot.wp_proof
-axiom proto.Marshal.wp_proof
-axiom proto.Size.wp_proof
-axiom proto.SizeEntry.wp_proof
-axiom proto.Unmarshal.wp_proof
-axiom proto.UnmarshalConfChange.wp_proof
-axiom proto.UnmarshalConfChangeV2.wp_proof
-axiom rafthttp.addPeerToProber.wp_proof
-axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom semver.NewVersion.wp_proof
-axiom snap.NewMessage.wp_proof
-axiom snap.Snapshotter.DBFilePath.wp_proof
-axiom sort.SliceIsSorted.wp_proof
-axiom storage.NewBackendQuota.wp_proof
-axiom strings.ToLower.wp_proof
-axiom types.NewURLs.wp_proof
-axiom zap.Stack.wp_proof
+axiom DescribeConfChange.wp_proof 14399640314100387736
+axiom backend.newBoltLoggerZap.wp_proof 6623719510644795779
+axiom binary.WriteUint8.wp_proof 1054637582004996980
+axiom context.WithValue.wp_proof 865170243002757492
+axiom go_humanize.Bytes.wp_proof 5174267218919380716
+axiom http.Flush_ok 6552814414671728308
+axiom http.NewRequest_ok 5549663934978389786
+axiom http.ReadAll_resp_ok 4035163045738748003
+axiom http.ReadFull_resp_ok 11417602570121755842
+axiom http.RespCloseAny_ok 8215764083676754512
+axiom http.RespClose_ok 1624282179239764166
+axiom http.URLStringAny_ok 14608777807193553792
+axiom http.URLString_ok 342706199437059081
+axiom http.WithContext_ok 3362266047953061462
+axiom http.reqURL_ok 6792885723947965465
+axiom http.respReadAny_of_ok 5355659835856554192
+axiom http.respWrite_ok 18173511941443114749
+axiom httputil.GracefulClose.wp_proof 17214274478562827667
+axiom io.Pipe.wp_proof 11048443788357816537
+axiom io.PipeWriter.CloseWithError.wp_proof 15051841826531584433
+axiom prometheus.CounterVec.WithLabelValues.wp_proof 5520084598908844104
+axiom prometheus.GaugeVec.With.wp_proof 15389702148140512172
+axiom prometheus.GaugeVec.WithLabelValues.wp_proof 5665103456580477535
+axiom prometheus.HistogramVec.WithLabelValues.wp_proof 4453989894501357151
+axiom proto.CloneConfState.wp_proof 8148197254098495403
+axiom proto.CloneEntry.wp_proof 9823942324509283781
+axiom proto.CloneSnapshot.wp_proof 1258775255453229845
+axiom proto.Marshal.wp_proof 11943625347204492859
+axiom proto.Size.wp_proof 10188431579492722002
+axiom proto.SizeEntry.wp_proof 18414580658142051538
+axiom proto.Unmarshal.wp_proof 12680913170551356688
+axiom proto.UnmarshalConfChange.wp_proof 5597972571201663606
+axiom proto.UnmarshalConfChangeV2.wp_proof 15920456978068198538
+axiom rafthttp.addPeerToProber.wp_proof 12638022731431108271
+axiom reflect.DeepEqual.wp_proof_pgidSet 10492863583461222264
+axiom semver.NewVersion.wp_proof 9160147763119876328
+axiom snap.NewMessage.wp_proof 12162152450145683749
+axiom snap.Snapshotter.DBFilePath.wp_proof 18050149523676243411
+axiom sort.SliceIsSorted.wp_proof 1585193538584399230
+axiom storage.NewBackendQuota.wp_proof 5469340388807864459
+axiom strings.ToLower.wp_proof 424835582755464723
+axiom types.NewURLs.wp_proof 10849717518414640690
+axiom zap.Stack.wp_proof 2196566073518390809
 opaque apply.backendUnderQuota
 opaque auth.roleEncode
 opaque auth.userEncode
