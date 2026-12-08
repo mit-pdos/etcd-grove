@@ -119,25 +119,37 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   icases Hnx with ⟨Hnx, HnxT⟩
   -- the writer's facts: its state reachable
   imod Hfacts $$ %log %c Hw with ⟨Hw, -, -, -, %Hreach⟩
+  -- ((R-a), 2026-12-08) the contract's hook for `Revoke`; its closing wand runs inside the end update, on the hook's
+  -- `Q`, after the commit, with `Post` beside the writer's half
+  iunfold srvApi.csContractA at Hcs
+  icases Hcs with ⟨HPre, Htr, Hupd⟩
   -- the revocation's update, for a live lease only: the deleter's begin, its payload the end of
   -- the lease's deletions; otherwise the writer's half kept
   ihave Hau2 : (if decide (id ∈ L) then srvApi.auBegin E.γ (srvApi.stAt log c)
       iprop(Perennial.EtcdGrove.lease.winWit (mvcc.api.mvccLeases E.γ) E.win (mvcc.leaseItemsOf (mvcc.stateAfter
           (mvcc.commitLog (srvApi.stAt log c).log (mvcc.leaseDels (mvcc.stateAfter (srvApi.stAt log c).log) id)))) -∗
-        srvApi.auEnd E.γ (srvApi.stAt log c)
+        Q -∗ srvApi.auEnd E.γ (srvApi.stAt log c)
         (mvcc.leaseDels (mvcc.stateAfter (srvApi.stAt log c).log) id)
-        iprop(srvApi.wStQ E.γs E.stq (apply.revokeLog log id) c ∗ E.Wt E.win)) else iprop(True)) ∗
-      (if decide (id ∈ L) then iprop(True) else iprop(srvApi.wStQ E.γs E.stq log c ∗ E.Wt E.win)) $$ [Hw Hnx HnxT HWt]
+        iprop(|={⊤}=> E.Pk B ∗ ((srvApi.wStQ E.γs E.stq (apply.revokeLog log id) c ∗ E.Wt E.win) ∗ Post)))
+        else iprop(True)) ∗
+      (if decide (id ∈ L) then iprop(True) else iprop(srvApi.wStQ E.γs E.stq log c ∗ E.Wt E.win))
+      $$ [Hw Hnx HnxT HWt Hupd]
   · by_cases hid : id ∈ L
     · simp only [hid, decide_true, ↓reduceIte]
       isplitl
       · iapply HauB $$ %log %c %_ Hw
         iintro Hw
         rw [show (srvApi.stAt log c).log = log from rfl]
-        iintro #Hwit
-        iapply HauE $$ %log %c %_ %E.win Hw HWt Hnx [HnxT]
+        iintro #Hwit HQ
+        ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx [HnxT]
           %(fun _ => apply.revokeWinTgt E.win rq id log L Hwt Hrq.1 Hrq.2.1) Hwit
         · iintro -; iexact HnxT
+        iapply srvApi.auEnd_wand $$ He
+        iintro HY
+        imod Hupd $$ HQ with ⟨HP, HPost⟩
+        imodintro
+        iframe HP HPost
+        iexact HY
       itrivial
     · simp only [hid, decide_false, Bool.false_eq_true, ↓reduceIte]
       isplitr
@@ -158,7 +170,9 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   iunfold apply.rdHeld at Hrdat
   iunfold apply.applyTok at Htt
   icases Htt with Hmr
-  wp_apply HRv $$ [$Hmr $Hrdat $Hrev $Hbk $Hhk $Htie $Hcs $Hau $Hown $Hrvk $Hknown0 $HRO]
+  wp_apply HRv $$ %id %(srvApi.stAt log c) %L %rs %(1 : Qp).half %B %Pre %Q
+      %iprop((srvApi.wStQ E.γs E.stq (apply.revokeLog log id) c ∗ E.Wt E.win) ∗ Post) %E.win
+      [$Hmr $Hrdat $Hrev $Hbk $Hhk $Htie $HPre $Htr $Hau $Hown $Hrvk $Hknown0 $HRO]
     as %err ⟨Hmr, Hrdat, Hbk, Htie, #Herr, Hcase⟩
   · ipureintro
     exact ⟨⟨rfl, Hrq.2.2.2, Hreach⟩, apply.revokeWinDrops E.win rq id log L Hwt Hrq.1 Hrq.2.1⟩
@@ -166,7 +180,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   · iunfold apply.applyTok; iframe Hmr
   icases Hcase with
     (⟨⟨%Hnf, %Hnd⟩, ⟨%e, #He, %Hee⟩, HPre, Hown, Hrvk, -, HRO⟩ |
-     ⟨%Hok, Hw, HPost, Hown, Hrvk, #Hknown', HRO⟩)
+     ⟨%Hok, ⟨Hw, HPost⟩, Hown, Hrvk, #Hknown', HRO⟩)
   · -- not live: the error, nothing changed (the live set's filter the identity)
     -- the writer's half, kept: no update was taken for a lease not live
     ihave Hw2 : iprop(srvApi.wStQ E.γs E.stq log c ∗ E.Wt E.win) $$ [Hwr]
