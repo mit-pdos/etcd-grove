@@ -31,33 +31,33 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline.
 roots ^QuePaxa/Proof/raxos/
-axiom Perennial.encoding.gob.wp_initialize' 6771576617782881621
-axiom Perennial.github_com.go_redis.redis.v8.wp_initialize' 7858822696751035547
-axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk 3753303797552436735
-axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk 12395894607150307473
-axiom Perennial.gopkg_in.yaml_v2.wp_initialize' 17075665779731867440
-axiom Perennial.math.rand.Seed.wp_proof 2255944842922908766
-axiom Perennial.raxos.hyp.fmt.Println.wp_proof 13436185821279586020
-axiom Perennial.raxos.msg.pbDecideRequestT_reqReg 13060021910738606177
-axiom Perennial.raxos.msg.pbDecideResponseT_repReg 8175785966633516456
-axiom Perennial.raxos.msg.pbDecisionsT_reqReg 13788809150055179249
-axiom Perennial.raxos.msg.pbEmptyT_repReg 12980081955747513991
-axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 4717452386496092585
-axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 10755824828151077445
-axiom grpc.ClientConn.Invoke.wp_proof 2911546632050148976
-axiom grpc.Server.Serve.wp_proof 3027649005645747822
-axiom grpcCliPI_preface 12130661051676119973
-axiom grpcProtoCodec 1948882166173581643
-axiom grpcSrvAtLis 8220174180799119823
-axiom proto.EqualStatus.wp_proof 13050271545544816380
-axiom strings.ToLower.wp_proof 424835582755464723
-axiom sync.Map.Delete.wp_proof 6611068478413119155
-axiom sync.Map.Load.wp_proof 2790852342659251911
-axiom sync.Map.Store.wp_proof 8075388297599317886
-axiom syncMapHtm_ivt 4663486524337292905
-axiom syncMapHtm_tp 14456919645861852154
-axiom syncMapOwn_timeless 5585173746655369837
-axiom syncMap_own_zero 14659895854761130289
+axiom Perennial.encoding.gob.wp_initialize' 16040096397435865450
+axiom Perennial.github_com.go_redis.redis.v8.wp_initialize' 11423282763602389516
+axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk 2973637138835603936
+axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk 14912861243348576816
+axiom Perennial.gopkg_in.yaml_v2.wp_initialize' 17216378805840172447
+axiom Perennial.math.rand.Seed.wp_proof 3857692694534935532
+axiom Perennial.raxos.hyp.fmt.Println.wp_proof 9795911993253645586
+axiom Perennial.raxos.msg.pbDecideRequestT_reqReg 13454011255291578340
+axiom Perennial.raxos.msg.pbDecideResponseT_repReg 14124011593687295508
+axiom Perennial.raxos.msg.pbDecisionsT_reqReg 16948283417623889287
+axiom Perennial.raxos.msg.pbEmptyT_repReg 2612944212498905889
+axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 17773737294735530539
+axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 11667537013051041530
+axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
+axiom grpc.Server.Serve.wp_proof 2201641451753132855
+axiom grpcCliPI_preface 15721766298388072309
+axiom grpcProtoCodec 16319175714384247652
+axiom grpcSrvAtLis 1169965414712807519
+axiom proto.EqualStatus.wp_proof 7395344603139587556
+axiom strings.ToLower.wp_proof 16457426576493060671
+axiom sync.Map.Delete.wp_proof 6050241006880751778
+axiom sync.Map.Load.wp_proof 11692526281147338517
+axiom sync.Map.Store.wp_proof 8196115790480352270
+axiom syncMapHtm_ivt 9899743560141865996
+axiom syncMapHtm_tp 10042949465935099749
+axiom syncMapOwn_timeless 14248102362252457471
+axiom syncMap_own_zero 15010857082593210772
 opaque Perennial.raxos.msg.clientMI
 opaque Perennial.raxos.msg.replicaMI
 opaque grpcCliPI
