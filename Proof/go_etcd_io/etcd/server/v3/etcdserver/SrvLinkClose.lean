@@ -480,6 +480,76 @@ theorem srvLink_publish_at (γA : ApplyNames) (Rw : TRow GF) (γ : SrvRaft) (γw
   · iunfold unbumpWit; iexists nm; iframe Hp Hu
   iunfold applyThread; iframe Hst Hcu
 
+/-- (d6 round (B) B2, part 1, a restart) **Before the publication the apply thread raises the protocol's `eff`** to any `e`
+up to the stored index (`stOk` allows it, nothing is in flight): the link is still in its boot part (the slot's other half at
+`none` refutes the live part), which no state names. What lets a restart, whose boot leaves `eff = 0 < p`, publish at
+`eff = p` with no identity row. -/
+theorem srvLink_effRaise (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplyState) (e : w64)
+    (hp : s.pending = false) (he : uint.Z e ≤ uint.Z (ciEff γA s.k)) :
+    inv applyN (consInv (GF := GF) γA TRow.triv (srvLink γ γw)) ∗
+      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThread γA s ⊢
+      |={⊤}=> dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThread γA { s with eff := e } := by
+  iintro ⟨#Hinv, Hw, Hst⟩
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThread at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_open (Lk := srvLink γ γw) γA $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hwr, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  iunfold flightInv at Hrel
+  rw [hp]
+  icases Hrel with %Hok
+  -- the link: in its boot part (the published part is refuted by the slot's half at `none`)
+  ihave HL : consLk (GF := GF) γA (srvLink γ γw) { s with eff := e } ∗
+      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) $$ [HL Hw]
+  · iunfold consLk at HL
+    icases HL with (HB | ⟨-, HI⟩)
+    · iframe Hw
+      iunfold consLk
+      ileft
+      iexact HB
+    · iexfalso
+      try rw [srvLink_IL] at *
+      icases HI with ⟨%nm', Hp, -⟩
+      iunfold latePub at Hp
+      icombine Hw Hp gives %Hc
+      obtain ⟨-, h⟩ := Hc
+      exact absurd h (by simp)
+  icases HL with ⟨HL, Hw⟩
+  imod ghostVar_update_halves { s with eff := e } $$ Hst Hs with ⟨Hst, Hs⟩
+  ihave #Hir' : iprop(□ (TRow.triv (GF := GF)).IR e s.p) $$ []
+  · imodintro; itrivial
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hwr Hfzt] with -
+  · inext
+    iapply consInv_close (Lk := srvLink γ γw) γA l s ({ s with eff := e }) mi w (Int.le_refl _) e s.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir'
+    isplitl [HL]
+    · iexact HL
+    ileft
+    iunfold consInvAt
+    iframe Hfzt
+    iframe
+    iunfold flightInv
+    dsimp only
+    (try rw [hp])
+    ipureintro
+    refine ⟨Hmk, Hk0, Hw0, ?_⟩
+    unfold stOk at Hok ⊢
+    dsimp only
+    omega
+  imodintro
+  iframe Hw
+  iunfold applyThread
+  iframe Hcu
+  (try rw [hp])
+  iexact Hst
+
 end proof
 
 end EtcdGrove

@@ -26748,3 +26748,14 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `isServerBuilt` (InvStart), `isServerBuiltOn` (StartOn), `srvBuiltRC` (AuthCompRows), `srvBuilt` (InvBuild), `srvBuiltG`
   (ServerOn), reached by `start.spec` and `NewServer`'s posts, gain `"#Hlp" ∷ srvLatePub ρ.lw γr E ∗` after `"#Hci"`: `start`
   builds `isServerC` (which carries `srvLatePub`, the decided text) from them.
+- **2026-12-08, B2 layer C, part 1 at a restart (`NewServerR`): `bootstrapAtR` at the caller's link (threading of the decided
+  d6 §13.12.3 step (i)).** `bootstrapAtR` (`NewServerRAt.lean`, the restart contract's instance at the image's witnesses, reached by
+  `NewServer.specRAt`'s `#HbootR`) fixed the link at `TLink.triv`, so a restarted server could not hand `bootstrap` its own link
+  (`srvLink γ ρ.lw`) as `NewServer` now does through `bootstrapContractF`. Text change (threading only; the graceful contract
+  `bootstrapRestartContract`, which the Spec states, already quantifies `Lk`/`Ir`): both arms of `bootstrapAtR` gain the binders
+  `(Lk : TLink GF) (Ir : backend.BNames → IProp GF)` after `c`, their preconditions `Lk.B ∗ (∀ γB : backend.BNames, Ir γB)` after
+  `threadTok`, their posts `bootOkR … (Lk := Lk) (Ir := Ir)`; `bootstrapAtR_of_restart` passes them through. No Spec file changes.
+  Proof-internal (no text): `srvLink_effRaise` (SrvLinkClose): before the publication the apply thread raises the protocol's
+  `eff` from the restart's `0` to `p` (`stOk` allows any `eff ≤ ciEff k`; the link is in its boot part, which no state names), so
+  the publication at the image's log `A` (`ai0 + |A| = i = p = eff`) needs no identity row: the risk "`eff < p` needs identity
+  rows" is settled without a premise.

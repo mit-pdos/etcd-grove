@@ -49,7 +49,7 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
     (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) : IProp GF :=
   iprop((□ ∀ (Hs : WalHist) (a : WalA GF)
-      (γd γm : GName) (c : Nat),
+      (γd γm : GName) (c : Nat) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
     ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
       -- (B4) a base at index 0 has term 0 (`bootstrapRaft`'s; the crash contract's)
       (σ.b = 0 → σ.base.term' = W64 0) ∧
@@ -99,16 +99,18 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
               (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
           monoNatAuthOwn γm 1 c) ∗
         -- (B2) the boot thread's token, lent and given back
-        threadTok }}
+        threadTok ∗
+        -- (d6 round (B) B2, part 1) the caller's link (its boot part) and row, as `bootstrapRestartContract`
+        Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (Ir := Ir) ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }}) ∗
   -- the `.snap.db` recovery (R3-34; `bootstrapCrashContract.recover`'s, with the changes of the first case)
   (□ ∀ (Hs : WalHist) (j : w64) (Ls : List EntryModel) (Ds : backend.Data) (R' : IProp GF) (a : WalA GF)
-      (γd γm : GName) (c : Nat),
+      (γd γm : GName) (c : Nat) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       -- (G14) the old backend's meta keys at its stored term: `bootstrapBackend` opens it before the recovery
       metaIs D (i, metaTermOf D) ∧
@@ -152,10 +154,11 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
             snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
               (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
           monoNatAuthOwn γm 1 c) ∗
-        threadTok }}
+        threadTok ∗
+        Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R' ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Lk := Lk) (Ir := Ir) ∗ R' ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }}))
@@ -188,8 +191,8 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   iintro ⟨#H, #H2⟩
   isplitl
   · imodintro
-    iintro %Hs %a %γd %γm %c %Hp Hst Hpr
-    ihave Hc := H $$ %σ %Hs %i %L %D %M %a %γd %γm %c %TLink.triv %(fun _ => iprop(True)) [] [Hst]
+    iintro %Hs %a %γd %γm %c %Lk %Ir %Hp Hst Hpr
+    ihave Hc := H $$ %σ %Hs %i %L %D %M %a %γd %γm %c %Lk %Ir [] [Hst]
     · ipureintro; exact Hp
     · iexact Hst
     ihave Hc2 := Hc $$ Hpr
@@ -198,12 +201,11 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     icases Hc3 with #Hc3
     iintro !> Hpre HΦ
     iapply Hc3 $$ [Hpre] HΦ
-    · icases Hpre with ⟨P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11⟩
-      iframe P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11
-      first | (iintro %_; itrivial) | (isplitr; (· itrivial); iintro %_; itrivial)
+    · icases Hpre with ⟨P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13⟩
+      iframe P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13
   · imodintro
-    iintro %Hs %j %Ls %Ds %R' %a %γd %γm %c %Hp HpD Hst Hpr
-    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c %TLink.triv %(fun _ => iprop(True)) [] [HpD]
+    iintro %Hs %j %Ls %Ds %R' %a %γd %γm %c %Lk %Ir %Hp HpD Hst Hpr
+    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c %Lk %Ir [] [HpD]
       [Hst]
     · ipureintro; exact Hp
     · iexact HpD
@@ -214,9 +216,8 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     icases Hc3 with #Hc3
     iintro !> Hpre HΦ
     iapply Hc3 $$ [Hpre] HΦ
-    · icases Hpre with ⟨P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12⟩
-      iframe P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12
-      first | (iintro %_; itrivial) | (isplitr; (· itrivial); iintro %_; itrivial)
+    · icases Hpre with ⟨P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13, P14⟩
+      iframe P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14
 
 /- (bootstrap restart S5, 2026-12-03) `bootstrapAtR_of_crash` (the crash contract's instance at an image, in
 `bootstrapAtR`'s graceful form) is gone: the crash contract now takes the files as `srvFilesRTA` at a named area
