@@ -326,6 +326,20 @@ theorem reachBound_later_ge {o a : w64 × Nat} {m m' : Int} (hd : driftOk o a) (
   unfold rho at hr ⊢
   grind
 
+/-- **`Renew`'s new expiry does not wrap** (`notes/lease-stage-b.md` §2.1, O1's `m ≥ v_a + ttl·10^9`):
+`refreshKeepLater`'s new expiry `ext = mono − s + ttl·10^9` (64-bit words: the reading `mono`, `startNano` `s`,
+the TTL in seconds) is, as an integer, the reading plus the TTL less `s`, so its monotonic value `ext + s` is
+`mono + ttl·10^9`. The one hypothesis that is not a fact of the run, `hcap` (the sum stays below `2^63`), is what
+fork `lease-fix12`'s TTL cap discharges (a TTL of at most about 30 years, `≈ 9.5·10^17` ns, with the reading below
+`2^62`, `EnvFacts.lean`); fix12 is not pinned yet (it waits on the driver ruling, #90 7513643486), so the
+hypothesis stays here, in this one lemma, until it is. -/
+theorem renewNoWrap {ext mono s ttl : w64} (heq : ext = mono - s + ttl * W64 1000000000)
+    (hs : 0 ≤ sint.Z s) (hsm : sint.Z s ≤ sint.Z mono) (ht : 0 ≤ sint.Z ttl)
+    (hcap : sint.Z mono + sint.Z ttl * 1000000000 < 2 ^ 63) :
+    sint.Z ext + sint.Z s = sint.Z mono + sint.Z ttl * 1000000000 := by
+  subst heq
+  word
+
 /-! ### `Promote`'s pile-up rate term (B1 = (c), the integer form) -/
 
 /-- **The split form of the rate term** (review 7511526405, Q4: `Duration(k/target)*Second +
