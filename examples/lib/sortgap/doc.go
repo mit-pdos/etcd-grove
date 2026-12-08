@@ -1,12 +1,18 @@
-// Package sortgap is the Go evidence (not a proof) for the property of sort.Sort that
-// notes/sort-gapless.md states and plans to prove (etcd-grove#90): sort.Sort (pdqsort) with a
-// Less that reads a clock, as etcd's lease.leasesByExpiry.Less does, leaves its slice
-// near-sorted within the sort's duration. lessor.Promote's pile-up loop relies on it.
+// Package sortgap is the Go evidence for the property of sort.Sort that notes/sort-gapless.md
+// states (etcd-grove#90): sort.Sort (pdqsort) with a Less that reads a clock, as etcd's
+// lease.leasesByExpiry.Less does, leaves its slice near-sorted within the sort's duration.
+// lessor.Promote's pile-up loop relies on it.
+//
+// The property is now proved, over the translation of Go's sort.Sort, with only Lean's axioms:
+// sort.«Sort».wp_gapLess : sort.«Sort».gapLessSpec (Proof/sort/SortAnyLessLinked.lean, exported in
+// Proof/sort/Results.lean; the spec in Spec/sort/SortAnyLess.lean). These tests stay as evidence
+// that the theorem's premise models Go's comparator: Remaining()-style comparisons with real
+// pauses meet it, and the bound T1 - T0 is reached, so it cannot be lowered.
 //
 // The model. Less(i, j) reads the clock at u, then at v >= u, and answers
 // (e_i - u) < (e_j - v), that is e_i < e_j - g with g = v - u: a true answer is always
 // right, a false one wrong by at most g. An adversary picks each call's pause before u and gap g.
-// It covers the axiom's premise (true => key a < key b, false => key b <= key a + (v - u)): a
+// It covers the theorem's premise (true => key a < key b, false => key b <= key a + (v - u)): a
 // true answer is the model's at gap 0, a false one the model's at gap g. The property checked on
 // every run: the output is a permutation, and for output positions p < q,
 // e[p] <= e[q] + (T1 - T0), T0 the first call's u and T1 the last call's v.

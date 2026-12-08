@@ -1,12 +1,17 @@
-# `sort.Sort` with a clock-reading `Less`: what `Promote` needs, and the plan to prove it (#90)
+# `sort.Sort` with a clock-reading `Less`: what `Promote` needs, and its proof (#90)
 
-Written for Upamanyu (coordinator-E, #90 7507124252, 2026-12-08; no approval needed, #90 7507606374). There is
-no axiom: the property is to be proved over the translation of Go's `sort.Sort` (pdqsort), as the one generalized
-`sort.Sort` spec. Until it is, the lease proof's pile-up floor rests, on the lease branches, on a named open
-hypothesis in its `Link`, never an axiom or a `sorry`. Whether the lease results ever *land* in that conditional
-form is Upamanyu's decision, taken only once everything but the sort proof is done (#90 7507205933); until then no
-land request uses it.
-Code citations are to the etcd fork `upamanyus/etcd` at `84bbc6b` (`server/lease/`); upstream's `Promote`
+Written for**Proved (2026-12-08):** `sort.«Sort».wp_gapLess : sort.«Sort».gapLessSpec`
+(`Proof/sort/SortAnyLessLinked.lean`, exported in `Proof/sort/Results.lean`, trust base
+`etc/tcb-collections/sort-gap.txt`: Lean's three axioms only), over the translation of Go's `sort.Sort`
+(pdqsort). The spec is the one `sort.Sort` spec, generalized in place in `Spec/sort/SortAnyLess.lean` (§3's
+text; `anyLessSpec` is *defined* as its `none` instance, and `sort.«Sort».wp_anyLess` is `wp_gapLess` at
+`none`). No axiom, no `sorry`. The lease proof's pile-up floor uses it at `some g`. The proof's design (the
+accounting, the global invariant over unsorted ranges, each helper) is `notes/sort-gap-proof.md`; §5 below
+lists the files.
+
+Written for Upamanyu (coordinator-E, #90 7507124252, 2026-12-08; no approval needed, #90 7507606374), before
+the proof, as the property to prove and the plan; kept as the readable account.
+ons are to the etcd fork `upamanyus/etcd` at `84bbc6b` (`server/lease/`); upstream's `Promote`
 (`lessor.go:480-531` at `ea8b59433`) has the same code.
 
 ## 1. What `Promote`'s pile-up loop needs from the sort, and why
@@ -98,8 +103,10 @@ the property needs no drift bound between the clock and real time.
 
 ## 3. The sort property, exactly
 
-**The Lean statement**, in `Spec/sort/SortAnyLess.lean`'s vocabulary (drafted here only: `Spec/` is not
-edited until the proof lands). The key and the clock are `Int` (monotonic nanoseconds), as in the proof
+**The Lean statement**, as it is in `Spec/sort/SortAnyLess.lean` (drafted here first; it landed with its
+proof, with one change: `anyLessSpec` is defined as the `none` instance, `∀ E x R l, gapLessSpecAt E x R l
+none`, instead of keeping its text beside an `anyLessSpec_eq_none` lemma, coordinator-E #90 7506927603
+point 1). The key and the clock are `Int` (monotonic nanoseconds), as in the proof
 track's `Proof/sort/NearOrder.lean`, whose `sortGap.nearSorted f d l` is
 `∀ p q x y, p < q → l[p]? = some x → l[q]? = some y → f x ≤ f y + d`. A `Rat` version of this text, with
 the `rfl` below, compiled on the VM (2026-12-08).
@@ -159,9 +166,8 @@ theorem sort.«Sort».anyLessSpec_eq_none :
         sort.«Sort».gapLessSpecAt E x R l none := rfl
 ```
 
-`anyLessSpec`'s text stays as it is, so its callers (the lessor's `Leases`, bbolt's `Tx.write`, ...) are
-unchanged; when the proof lands, `sort.Sort.wp_gapLess : gapLessSpec` is a theorem and they can move to it at
-`G = none`.
+`anyLessSpec`'s callers (the lessor's `Leases` and `Promote`, bbolt's `Tx.write`, ...) are unchanged: it is
+the same triple, now stated as `gapLessSpecAt … none`, and `wp_anyLess` is `wp_gapLess` at `none`.
 
 **In English.** `sort.Sort` on at most `2^62` elements leaves a permutation. If moreover each `Less` call
 reads a clock twice, at `u ≤ v`, after the bound the sort holds (so the calls' intervals are disjoint and in
@@ -196,14 +202,33 @@ with a hundredth of the seeds (about 2 s).
   bad pivots; each run's gaps are replayed by call index on the real `sort.Sort` (same calls, same output).
   **31,680 runs reach `heapSort`**, 140,505 `breakPatterns`. Every pdqsort helper is exercised.
 - The upstream question (`Less` is not a strict weak ordering, against `sort.Interface`'s contract) is
-  `nonissues/etcd-lease-promote-sort-clock-less.md` (branch `lease-kvright/2026-12-08`; `blocks-proof: no`,
-  while this route is open).
+  `nonissues/etcd-lease-promote-sort-clock-less.md` (`blocks-proof: no`: the property is proved,
+  `wp_gapLess`).
+- Now that the property is proved, the test stays as evidence that the premise models Go's comparator
+  (non-vacuity-style: the premise is met by `Remaining()`-style comparisons with real pauses).
 
-## 5. The proof plan
+## 5. The proof (done; the plan as it was follows)
 
-The proof track's design note is `notes/sort-gap-proof.md` on branch `sort-gap-proof/2026-12-08`
-(`d0812f05e6`). It extends the order-free proofs `Proof/sort/*AnyLess.lean` (about 1,730 lines).
-**Estimate: 2,500-4,000 new lines.**
+The design note is `notes/sort-gap-proof.md`. About 3,600 lines, all in `Proof/sort/` but the spec:
+
+- pure: `NearOrder.lean` (the swap lemma `nearW_swapAdj`, `SwapsOn`, the global invariant `undoneW` and
+  `nearW_undone_swapAdj`, the helpers' invariants `insInv`, `gpart`, `gpeq`, `pisG`, `pdqsort`'s steps
+  `pdq_range`, `pdq_done`, `pdq_split`, `nearW_undone_peq`), `HeapNear.lean` (`heapOn`, `siftDown`, the
+  read-out);
+- the clock-reading sorter `GapSorter.lean` (`sorterGap`, `sorterGap_any`) and the helpers' specs
+  `GapSpecs.lean`;
+- proofs: `insertionSortGap`, `partitionGap`, `partitionEqualGap`, `siftDownGap`, `heapSortGap`,
+  `partialInsertionSortGap`, `pdqsortGap`, `reverseRangeRange`, `breakPatternsRange`, `SortGapLess`;
+- linked in `SortAnyLessLinked.lean`, exported in `Results.lean`.
+
+Where the plan below changed: phase 5's invariant is not a separator at `a − 1` but `pdqsort`'s global one
+(every pair outside one unsorted range within `t − T0`; any strictly inverted adjacent swap keeps it), and
+phase 6's predecessor is read off that invariant, so `partitionEqual`'s step sums three disjoint stretches of
+the clock (`notes/sort-gap-proof.md`).
+
+The plan as written before the proof: the proof track's design note is `notes/sort-gap-proof.md` (branch
+`sort-gap-proof/2026-12-08`, `d0812f05e6`). It extends the order-free proofs `Proof/sort/*AnyLess.lean`
+(about 1,730 lines). **Estimate: 2,500-4,000 new lines.**
 
 **Accounting.** One running ghost slack `S`: the gaps of all `Less` calls so far, with `S ≤ t − T0` at clock
 cursor `t` (`gapStep`), so `S ≤ T1 − T0` at the end. Every invariant is "within the current `S`"; `S` only

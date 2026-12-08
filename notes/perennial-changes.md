@@ -30,11 +30,14 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   spec `sort.Sort.gapLessSpec` with `anyLessSpec` its instance (`notes/sort-gapless.md`, the statement and
   the plan; the proof track `notes/sort-gap-proof.md`, branch `sort-gap-proof/2026-12-08`). Go evidence
   `examples/lib/sortgap` (6.1M runs on Go 1.27.3, misorder over `T1 − T0` at most 1.0000; the heapsort
-  fallback reached in 31,680). Until it is proved, the lease proof's pile-up floor is a named open hypothesis.
+  fallback reached in 31,680). **Proved** (2026-12-08): `sort.«Sort».wp_gapLess : sort.«Sort».gapLessSpec`
+  (`Proof/sort/SortAnyLessLinked.lean`, exported in `Proof/sort/Results.lean`; the spec generalized in place in
+  `Spec/sort/SortAnyLess.lean`, `anyLessSpec` its `none` instance), Lean's axioms only.
 - **Proposed.** The same spec in Perennial's `sort` model, proved over the order-free helper proofs (the
-  `anyLess` entry's proposal) extended with the near-order invariant, once the proof here is done (estimated
-  2,500-4,000 lines). It is general: any `Less` over keys read from a monotone source.
-- **Status.** The note awaits Upamanyu's approval; the proof track has the swap lemma.
+  `anyLess` entry's proposal) extended with the near-order invariant (this repository's
+  `Proof/sort/*Gap.lean`). It is general: any `Less` over keys read from a monotone source.
+- **Status.** Proved here (above, about 3,600 lines); the Perennial proposal stands, not needed by this
+  repository.
 
 ### The clock extension: per-machine monotonic clocks (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `5519c6f70`; landed on Perennial's `lean` as `20b2314b6`, 2026-12-07)
 
