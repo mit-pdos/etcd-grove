@@ -979,7 +979,7 @@ theorem NewServer.wp_proofRG
       hperm.symm)
     $$ [Hopen Hwl Hrbo Hlslot]
     as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, -, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv,
-      Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, -⟩
+      Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, -, #Hlpins⟩
   · iframe HB Hclok
     iunfold backend.rbOwn at Hrbo
     icases Hlslot with ⟨Hlhalf, Hlsl⟩
@@ -2886,6 +2886,9 @@ theorem NewServer.wp_proofRG
           iapply (h82 s) $$ [Hfs] [HΦ']
           · iframe Hpkg; iframe Hfs
           inext; iintro Hfs; iapply HΦ'; iexact Hfs
+        isplitr; rotate_left
+        · -- (lease stage B, ruling 1 (b)) `E.LE`'s lending, the server's (`srvLeLend`)
+          iunfold apply.leLend; (try simp only); iapply (srvLeLend s (mvcc.api.mvccLeases γm))
         · iunfold apply.isConsistentIndexer
           rw [Hci]
           iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩
@@ -3040,7 +3043,7 @@ theorem NewServer.wp_proofRG
           isplitl [HokO]
           · iexists 0; iunfold backend.okOwn at HokO; first | iexact HokO | (iExactEq HokO; rfl)
           -- (ruling 1) the apply thread's half of the lessor's epoch, `NewLessor`'s at `0`
-          · iapply (srvLessorEpoch_intro s lp (mvcc.api.mvccLeases γm) 0); rw [Hγl]; iframe lessor Hlinv Hleh
+          · iapply (srvLessorEpoch_intro s lp (mvcc.api.mvccLeases γm) 0); rw [Hγl]; iframe lessor Hlinv Hleh Hlpins
       iapply (srvRestM_restart _ ρ.rd A D d M bc.cl' (srvObjsOn alst astl lp bc.cl' d.be)
         (W64 0) γ.boot rfl hpre Hc0 (by rw [HρRaft]) HbkR
         (fun h => Hng h))

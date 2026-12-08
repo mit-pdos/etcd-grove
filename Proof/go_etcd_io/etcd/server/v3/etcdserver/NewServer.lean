@@ -853,7 +853,7 @@ theorem NewServer.wp_proofGAtA_keeps
       [] (fun _ => W64 0) [] γl
       (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) trivial HlP hrecs (by simp) (List.Perm.refl _))
     $$ [Hopen Hwl Hrbo Hlslot]
-    as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, -, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv, Hlrvk, Hro, HleOn, #Hlbe, Hlstop, -, -, Hleh, -⟩
+    as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, -, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv, Hlrvk, Hro, HleOn, #Hlbe, Hlstop, -, -, Hleh, -, #Hlpins⟩
   · iframe HB Hclok
     -- (2026-11-02, the backend-auth-split stage) at every bucket: `rbOwn` is `rbPart ⊤`, and the
     -- lessor gives the boot its tracked buckets idle (`rbOwnIn ⊤`)
@@ -2792,7 +2792,7 @@ theorem NewServer.wp_proofGAtA_keeps
           isplitl [HokO]
           · iexists 0; iunfold backend.okOwn at HokO; first | iexact HokO | (iExactEq HokO; rfl)
           -- (ruling 1) the apply thread's half of the lessor's epoch, `NewLessor`'s at `0`
-          · iapply (srvLessorEpoch_intro s lp (mvcc.api.mvccLeases γm) 0); rw [Hγl]; iframe lessor Hlinv Hleh
+          · iapply (srvLessorEpoch_intro s lp (mvcc.api.mvccLeases γm) 0); rw [Hγl]; iframe lessor Hlinv Hleh Hlpins
         iapply srvRestB_init _ _ hpre
         rw [restModel_nil]
         dsimp only
@@ -2992,6 +2992,9 @@ theorem NewServer.wp_proofGAtA_keeps
       iapply (h82 s) $$ [Hfs] [HΦ']
       · iframe Hpkg; iframe Hfs
       inext; iintro Hfs; iapply HΦ'; iexact Hfs
+    isplitr; rotate_left
+    · -- (lease stage B, ruling 1 (b)) `E.LE`'s lending, the server's (`srvLeLend`)
+      iunfold apply.leLend; (try simp only); iapply (srvLeLend s (mvcc.api.mvccLeases γm))
     · iunfold apply.isConsistentIndexer
       rw [Hci.1]
       iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩

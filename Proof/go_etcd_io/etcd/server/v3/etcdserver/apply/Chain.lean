@@ -2487,14 +2487,16 @@ apply thread's half of the live set `T`, the rest resource at `rs`, the common p
 the backend's tokens (`mPreW`; strict M1: in place of the store's write token and `mPre`) and the
 consistent index's split; (the lease-expiry plan's E3 (c), 2026-11-05)
 the apply thread's half of the ids the lessor ever had, `U` (`lease.leaseEver`), and the grant's id
-new to them unless the lessor is monotone (`lease.lessor.Grant.spec`'s premise). -/
+new to them unless the lessor is monotone (`lease.lessor.Grant.spec`'s premise). (Lease stage B, #90 ruling 1 (b), ledger
+2026-12-08) And the apply thread's lessor-epoch resource `E.LE`, which `dispatch` lends out of `claimHalf` (`leLend`
+turns it into the lessor's epoch half the grant takes). -/
 def grantPre (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (r : Loc) (rq : IRRModel) (g : LeaseGrantModel) (log : mvcc.Log) (T : List w64) (rs : RestM)
     (U : List w64) (Pre Q Post : IProp GF) : IProp GF :=
   iprop(⌜E.lg = true ∧ rq.leaseGrant = some g ∧ dispatchKind rq = .leaseGrant⌝ ∗ leaseGrantIs r g ∗
     lease.leaseGranted (mvccLeases E.γ) g.id ∗ ltHalf E T ∗
     E.RO rs ∗ mPreW E c a info log Pre Q Post ∗ ciSplit E Pre ∗
-    lease.leaseEver (mvccLeases E.γ) U ∗ (lease.lessorModeIs (mvccLeases E.γ) true ∨ ⌜g.id ∉ U⌝))
+    lease.leaseEver (mvccLeases E.γ) U ∗ (lease.lessorModeIs (mvccLeases E.γ) true ∨ ⌜g.id ∉ U⌝) ∗ E.LE)
 
 /-- **The grant triple's postcondition** (2.11) at the outcome `o`: the chain's step
 (`chainStep backendStep`), applied exactly without error, which is exactly when the chain lets the
@@ -2503,7 +2505,7 @@ resource after it (`grantIds`, `grantRest`, the record's TTL `t` the lessor's, a
 `grantTTLOk`: the lease-expiry plan's S2–S4, Q-S6 (A-ii); review r1 F14), the ids the lessor
 ever had after it (`grantIds` of `U`: the grant's id added exactly when applied), the answer; (strict
 M1) the backend's reader token back (`mPostW`), its `Pre` disjunct (no batch lock: T10 step 2) only
-at a rejection. -/
+at a rejection. (Lease stage B, ruling 1 (b)) And `E.LE` back. -/
 def grantPost (E : AEnv GF) (c : Chain) (a : GoInterface) (rq : IRRModel) (g : LeaseGrantModel)
     (log : mvcc.Log) (T : List w64) (rs : RestM) (U : List w64) (Pre Post : IProp GF) (resp : Loc)
     (err : GoInterface) (o : Outcome) : IProp GF :=
@@ -2515,7 +2517,7 @@ def grantPost (E : AEnv GF) (c : Chain) (a : GoInterface) (rq : IRRModel) (g : L
     ltHalf E (grantIds rq true o T) ∗
     (∃ t : w64, ⌜grantTTLOk rq t⌝ ∗ E.RO (grantRest t rq true o rs)) ∗
     lease.leaseEver (mvccLeases E.γ) (grantIds rq true o U) ∗
-    grantAnswer E rq (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseGrantResponse.ty) #resp) err)
+    grantAnswer E rq (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseGrantResponse.ty) #resp) err ∗ E.LE)
 
 /-- **The method triples of the `applierV3` value `ai` of the chain `c`** in the environment
 `E` (each persistent: `dispatch` calls one per request). Each takes the principal `info` the
@@ -2624,10 +2626,22 @@ instance applierSpec_persistent (E : AEnv GF) (c : Chain) (a : GoInterface) :
 
 /-! ## The layers' structs -/
 
+/-- (Lease stage B, #90 ruling 1 (b), ledger 2026-12-08) **The environment's lessor-epoch resource lends the lessor's epoch
+half** (persistent): `E.LE` gives the half of the store's lessor's epoch at some `ε`, the grant payload `Wg` of every id
+at `ε`, and is given back from the half at any epoch. The server's (`srvLeLend`): `E.LE` is its `srvLessorEpoch`, whose
+`Wg` is trivial. -/
+def leLend (E : AEnv GF) : IProp GF :=
+  iprop(□ (E.LE -∗ ∃ ε : Nat, lease.epochHalf (mvccLeases E.γ) ε ∗
+    (∀ id : w64, lease.lessorWg (mvccLeases E.γ) id ε) ∗
+    ∀ ε' : Nat, lease.epochHalf (mvccLeases E.γ) ε' -∗ E.LE))
+
+instance leLend_persistent (E : AEnv GF) : Persistent (leLend E) := by
+  unfold leLend; infer_instance
+
 /-- **The backend's options** `opts` in the environment `E` (strict M1, 2026-11-05): a zap logger, the
 KV (a store handle of mvcc's API, `E.kv`, with the server's builders `envAus E`), and the
 components with their contracts at the batch lock `E.Pk B` of the current backend (tied by
-`E.BkTie`) and the hook `E.f`. -/
+`E.BkTie`) and the hook `E.f`; (lease stage B, ruling 1 (b), 2026-12-08) and `E.LE`'s lending (`leLend`). -/
 def backendOptsOk (E : AEnv GF) (opts : ApplierOptions) : IProp GF :=
   iprop(zapLoggerOk opts.Logger' ∗ isApplyKV opts.KV' E.γ ∗ ⌜opts.KV' = E.kv⌝ ∗ envAus E ∗
     isApplyLessor opts.Lessor' E.γ E.Pk E.f E.BkTie E.RO E.RW ∗
@@ -2635,7 +2649,7 @@ def backendOptsOk (E : AEnv GF) (opts : ApplierOptions) : IProp GF :=
     isAlarmStore opts.AlarmStore' E.Pk E.f E.BkTie E.RW ∗
     isCluster opts.Cluster' E.Pk E.f E.BkTie E.RO E.RW ∗
     isRaftStatus opts.RaftStatus' ∗ isSnapshotServer opts.SnapshotServer' E.FS ∗
-    isConsistentIndexer opts.ConsistentIndex' E.ciC)
+    isConsistentIndexer opts.ConsistentIndex' E.ciC ∗ leLend E)
 
 instance backendOptsOk_persistent (E : AEnv GF) (opts : ApplierOptions) :
     Persistent (backendOptsOk E opts) := by

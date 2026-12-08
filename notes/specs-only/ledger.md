@@ -28988,3 +28988,35 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Axioms.** `lessorOk` is in the server's field predicates and `claimHalf` in `lpOk`/`srvRest*`: deep fingerprints
   that reach them move (M6's packet); no axiom's statement text changes.
 - **Decision.** Ruling 1 (#90 7522595641) and 7517943460 (in place, one canonical spec each).
+
+## 2026-12-08: `lessor.Grant.spec` and `isApplyLessor`'s grant clause take the apply thread's epoch half and the `Wg` payload; `grantPre`/`grantPost` carry `E.LE`; `backendOptsOk` lends it (`leLend`) (lease-timing, #90 ruling 1 (b), coordinator-E 7522595641)
+
+- **Spec.** `lease.lessor.Grant.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Grant.lean`); `apply.isApplyLessor`'s
+  grant clause (`apply/Contracts.lean`); `apply.grantPre`, `apply.grantPost`, `apply.backendOptsOk` (new conjunct
+  `apply.leLend E`, `apply/Chain.lean`); `lessorEpoch` (`InvApplier.lean`, gains the server's trivial pins).
+- **Defect.** Stage B's `Grant` appends a `.grant` entry of the lessor's current epoch (`notes/lease-stage-b.md` §1.2,
+  §5's first row), with the payload `Wg γl id ε`; it needs the apply thread's half of the epoch (to know the epoch
+  is `ε`, against `lessorTimeMu`'s half) and the payload (or `epochEnded γl ε`, the not-primary branch, which records
+  nothing). The spec took neither; the apply thread's half lives in `claimHalf`'s `E.LE` (ruling 1), which the grant
+  path did not reach.
+- **Evidence.** `notes/lease-stage-b.md` §2.1 (`Grant`'s pre/post), §5 (`refresh(0)` in `Grant`).
+- **Change (as made).**
+  - `Grant.spec`: binder `(ε : Nat)` last; pre `… ∗ (lessorModeIs γl true ∨ ⌜id ∉ U⌝)` → `… ∗ (…) ∗ epochHalf γl ε ∗
+    (epochEnded γl ε ∨ □ lessorWg γl id ε)`; post `R ∗ Ln ∗ (…)` → `R ∗ Ln ∗ epochHalf γl ε ∗ (…)`. The proof
+    threads the half (no entry yet: step 4's item 3).
+  - `isApplyLessor`'s grant clause, the same at the store's lessor name `mvccLeases γ`: binder `(ε : Nat)`, pre `+
+    epochHalf (mvccLeases γ) ε ∗ (epochEnded … ε ∨ □ lessorWg … id ε)`, post `+ epochHalf (mvccLeases γ) ε` (a binder,
+    so the post names the same `ε`; "`∃ ε` in pre and post" would lose it).
+  - `grantPre E …` gains `∗ E.LE`, `grantPost E …` gains `∗ E.LE`: `dispatch` lends `E.LE` out of `claimHalf` for the
+    grant and takes it back.
+  - `backendOptsOk E opts` gains `leLend E := □ (E.LE -∗ ∃ ε, epochHalf (mvccLeases E.γ) ε ∗ (∀ id, lessorWg
+    (mvccLeases E.γ) id ε) ∗ ∀ ε', epochHalf (mvccLeases E.γ) ε' -∗ E.LE)`: how the backend's grant turns `E.LE` into
+    the clause's half and payload. The server's (`srvLeLend`): `E.LE = srvLessorEpoch s (mvccLeases E.γ)`
+    (`srvLpFix.le`), whose `lessorEpoch` now holds `lessorTimePins γl wTriv wTriv wTriv` (`NewLessor`'s, at the
+    server's trivial `W`/`Wp`/`Wg`), so `Wg` holds of every id (ruling 1: trivial at the server until its ghost exists).
+  - mvccfull (the other caller of `Grant.spec`): its writer's lessor `lessorW` gains `lessorEpochOff (mvccLeases γk) :=
+    ∃ ε, epochHalf … ε ∗ epochEnded … ε` (`NewLessor`'s `0`, never promoted), which its grant passes (the not-primary
+    branch).
+- **Axioms.** `backendOptsOk` and `grantPre` are in the server's apply-thread predicates: deep fingerprints reaching
+  them move (M6's packet); no axiom's statement text changes.
+- **Decision.** Ruling 1 (b) (#90 7522595641): in place, the moves in M6's packet.

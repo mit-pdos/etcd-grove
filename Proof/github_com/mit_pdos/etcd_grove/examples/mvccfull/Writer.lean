@@ -200,10 +200,17 @@ def bkKeep (bk : mvcc.KBReal) (path : GoString) (k : Nat) : IProp GF :=
     backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗
     ownToks bk.γB.wb k ∗ bkCensus bk)
 
+/-- (Lease stage B, #90 ruling 1 (b), 2026-12-08) **The lessor is not primary, and the writer holds the apply side's half
+of its epoch**: what `lessor.Grant.spec` takes (its not-primary branch). mvccfull never promotes its lessor, so the
+epoch `NewLessor` starts (`0`, ended) stays. -/
+def lessorEpochOff (γl : GName) : IProp GF :=
+  iprop(∃ ε : Nat, lease.epochHalf γl ε ∗ lease.epochEnded γl ε)
+
 /-- **The writer's lessor of a member** (`lp`, the store `γk`'s, on the backend `bk`, the hook `f`),
 at the live leases `L` and the store state `σ`, the ids it ever had `U` (see the file header);
 (F1 Prove, 2026-11-10) the lessor's reader pool (`lessorRdPool`, made at `open` of `NewLessor`'s
-reader slots the member does not keep), which `checkLeases`' `Leases()` borrows from. -/
+reader slots the member does not keep), which `checkLeases`' `Leases()` borrows from; (lease stage B, 2026-12-08)
+the epoch half `Grant` takes (`lessorEpochOff`). -/
 def lessorW (γk : MvccName) (bk : mvcc.KBReal) (f : GoFunc) (lp : Loc) (L U : List w64)
     (σ : MvccState) : IProp GF :=
   iprop(∃ (rd : GoFunc) (r : GMap GoString backend.BktData),
@@ -217,7 +224,7 @@ def lessorW (γk : MvccName) (bk : mvcc.KBReal) (f : GoFunc) (lp : Loc) (L U : L
     □ ([∗list] id ∈ U, lease.leaseReqIs (mvccLeases γk) id (W64 3600)) ∗
     lease.rdOwn (mvccLeases γk) rd ∗ mvccDeleter rd γk ∗ lease.lessorBeOn lp bk.be ∗
     backend.rbPart bk.γB (· = leaseName) r ∗ ⌜leaseRecsOk r L⌝ ∗ lease.lessorStopTok lp ∗
-    lease.lessorRdPool (mvccLeases γk))
+    lease.lessorRdPool (mvccLeases γk) ∗ lessorEpochOff (mvccLeases γk))
 
 /-- **The writer's part of an incarnation** `ι` (handle `kv`) of member `i`: its handles, the
 writer's share `qw` of the retirement token (so it may open the invariant), its halves of `m.σ` (at

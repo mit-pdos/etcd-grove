@@ -89,7 +89,9 @@ theorem snap_backendOptsOk {γL : GName}
       opts'.Lessor' = lease.lessorIface lp ∧ opts'.Cluster' = cl ∧
       opts'.ConsistentIndex' = ciIface ci ∧
       opts'.RaftStatus' = interface.mkOk EtcdServer.ty.PointerType #s ∧
-      opts'.SnapshotServer' = interface.mkOk EtcdServer.ty.PointerType #s) :
+      opts'.SnapshotServer' = interface.mkOk EtcdServer.ty.PointerType #s)
+    (hfix : srvLpFix s (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl
+      d'.be γL)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr ∗ srvLgAddr s ↦□ lg ∗
       isServerCI s (snapγ γ π0 γB) ci γr.raft.raft.cl ∗
@@ -137,7 +139,10 @@ theorem snap_backendOptsOk {γL : GName}
   · iapply snap_isRaftStatus hMID hLead hTerm s γ ci TM E ρ γr $$ [$Hpkg $HS]
   isplitr
   · iapply snap_isSnapshotServer hFS s γ ci TM E ρ γr $$ [$Hpkg $HS]
+  isplitr
   · iapply snap_isConsistentIndexer hCIg s _ ci _ $$ [$Hpkg $HCI]
+  · -- (lease stage B, ruling 1 (b)) `E.LE`'s lending, the server's (`srvLpFix`)
+    iapply (srvLpFix.leLend hfix)
 
 end proof
 end EtcdGrove

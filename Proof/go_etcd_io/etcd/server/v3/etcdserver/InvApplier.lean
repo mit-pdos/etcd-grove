@@ -692,12 +692,33 @@ theorem srvGrantGuard_expired_off (lg on : Bool) (ls : GoSlice) :
   · rfl
   · exact absurd (Hg.2 h) Hnx
 
+/-- (Lease stage B, #90 ruling 1 (b), ledger 2026-12-08) **The server's lessor's saved predicates** (persistent): `W`,
+`Wp`, `Wg` all trivial, as `NewServer`/`NewServerR` pass them to `NewLessor` (ruling 1: trivial at the server until its
+ghost exists). -/
+abbrev srvWPins (γl : GName) : IProp GF :=
+  lease.lessorTimePins γl (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
+
+/-- At the server's pins, `Wg` holds of every id at every epoch. -/
+theorem srvWPins_wg (γl : GName) (id : w64) (ε : Nat) : srvWPins (GF := GF) γl ⊢ lease.lessorWg γl id ε := by
+  unfold srvWPins lease.lessorTimePins lease.lessorWg lease.lessorWv
+  iintro #Hp
+  icases Hp with ⟨%γt, #Hpin, #Hsv⟩
+  iexists γt, (lease.wvPred (GF := GF) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
+    (fun _ _ _ => iprop(True)))
+  iframe Hpin Hsv
+  isplitr
+  · ipureintro; intro _ _ _ _ _; exact .rfl
+  rw [show lease.wvPred (GF := GF) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
+    (fun _ _ _ => iprop(True)) (2, γl, [id], ε) = iprop(True) from rfl]
+  imodintro; ipureintro; trivial
+
 /-- (Lease stage B, #90 ruling 1, ledger 2026-12-08) **The apply thread's half of the lessor `l`'s epoch**, at `ε`
 (exclusive): `l` is the real lessor at `lp`, of ghost name `γl` (`lease.lessorInv`), and the half `lease.epochHalf γl ε`.
 It names its `γl` (`lessorOk`'s is existential, and nothing ties a lessor's location to one name), so `lessorOk`'s
-`Promote` triple takes it whole and moves it to `ε + 1` (`lease.lessor.Promote.spec`). -/
+`Promote` triple takes it whole and moves it to `ε + 1` (`lease.lessor.Promote.spec`). (Ruling 1 (b)) With the server's
+trivial pins (`srvWPins`), from which the grant's payload `Wg` (`srvLeLend`). -/
 def lessorEpoch (l : GoInterface) (γl : GName) (ε : Nat) : IProp GF :=
-  iprop(∃ lp : Loc, ⌜l = lease.lessorIface lp⌝ ∗ lease.lessorInv lp γl ∗ lease.epochHalf γl ε)
+  iprop(∃ lp : Loc, ⌜l = lease.lessorIface lp⌝ ∗ lease.lessorInv lp γl ∗ lease.epochHalf γl ε ∗ srvWPins γl)
 
 /-- `l` is a `lease.Lessor` whose `Promote` returns (in memory: no backend writes), on a thread
 holding its token (`threadTok`, given back; prove-ps2-promote, 2026-11-21: the real `Promote`'s sort
@@ -857,16 +878,40 @@ def srvLpFix (s : Loc) (E : apply.AEnv GF) : Prop :=
 
 /-- `srvLessorEpoch` from the lessor field, the lessor's invariant and its epoch half. -/
 theorem srvLessorEpoch_intro (s lp : Loc) (γl : GName) (ε : Nat) :
-    srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorInv (GF := GF) lp γl ∗ lease.epochHalf γl ε ⊢
-      srvLessorEpoch s γl := by
-  iintro ⟨#Hl, #Hinv, Heh⟩
+    srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorInv (GF := GF) lp γl ∗ lease.epochHalf γl ε ∗
+      srvWPins γl ⊢ srvLessorEpoch s γl := by
+  iintro ⟨#Hl, #Hinv, Heh, #Hpins⟩
   iunfold srvLessorEpoch
   iexists lease.lessorIface lp, ε
   iframe Hl
   iunfold lessorEpoch
   iexists lp
-  iframe Hinv Heh
+  iframe Hinv Heh Hpins
   ipureintro; rfl
+
+/-- (Ruling 1 (b)) **The server's lessor-epoch resource lends its half** (`apply.leLend`'s body at `srvLessorEpoch`): the
+half at its epoch, `Wg` of every id there (`srvWPins_wg`), and back from the half at any epoch. -/
+theorem srvLeLend (s : Loc) (γl : GName) :
+    ⊢ □ (srvLessorEpoch (GF := GF) s γl -∗ ∃ ε : Nat, lease.epochHalf γl ε ∗
+      (∀ id : w64, lease.lessorWg γl id ε) ∗ ∀ ε' : Nat, lease.epochHalf γl ε' -∗ srvLessorEpoch s γl) := by
+  iintro !> Hse
+  iunfold srvLessorEpoch at Hse
+  icases Hse with ⟨%l, %ε, #Hl, Hep⟩
+  iunfold lessorEpoch at Hep
+  icases Hep with ⟨%lp, %Hlp, #Hinv, Heh, #Hpins⟩
+  iexists ε
+  iframe Heh
+  isplitr
+  · iintro %id
+    iapply srvWPins_wg γl id ε $$ Hpins
+  iintro %ε' Heh'
+  iunfold srvLessorEpoch
+  iexists l, ε'
+  iframe Hl
+  iunfold lessorEpoch
+  iexists lp
+  iframe Hinv Heh' Hpins
+  ipureintro; exact Hlp
 
 theorem srvLpFix.lr {s : Loc} {E : apply.AEnv GF} (h : srvLpFix s E) : E.LR = srvLR s E.γcl E.γbe E.γlv E.lg :=
   (Prod.mk.inj h).1
@@ -874,6 +919,12 @@ theorem srvLpFix.lr {s : Loc} {E : apply.AEnv GF} (h : srvLpFix s E) : E.LR = sr
 theorem srvLpFix.le {s : Loc} {E : apply.AEnv GF} (h : srvLpFix s E) :
     E.LE = srvLessorEpoch s (mvcc.api.mvccLeases E.γ) :=
   (Prod.mk.inj h).2
+
+/-- (Ruling 1 (b)) **A server environment's `E.LE` lends its half** (`apply.leLend`, `backendOptsOk`'s). -/
+theorem srvLpFix.leLend {s : Loc} {E : apply.AEnv GF} (h : srvLpFix s E) : ⊢ apply.leLend (GF := GF) E := by
+  unfold apply.leLend
+  rw [h.le]
+  exact srvLeLend s _
 
 /-- The apply environment's threaded resources are the server's (D14i); (D22, 2026-10-23) its rest
 buckets' resource the backend's tracked buckets with the cluster `cl`'s in-memory members, its

@@ -129,7 +129,7 @@ theorem runner.open.wp_proof
       (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2]))
     $$ [Hnoh Hwb1 Hrbn]
     as %l ⟨Hnoh, Hrbn, %lp, %γl, %Hl, #Hlinv, #Hmode, #Hlcfg, -, -, #Hguard, Hlrds, HlPA, Hlown, -, Hever,
-      Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -⟩
+      Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -, Hleh, #Hlend, -⟩
   · rw [mvccfull.rcKB_P, mvccfull.rcKB_γB, mvccfull.rcKB_be]
     iframe #; iframe
     isplitr
@@ -140,6 +140,9 @@ theorem runner.open.wp_proof
       iempintro
     ipureintro; exact ThreadBoundLe.le_of (2 ^ 28) (by decide)
   subst Hl
+  -- (lease stage B, 2026-12-08) the epoch half `Grant` takes, at `NewLessor`'s ended epoch `0`
+  ihave Hoff : lessorEpochOff γl $$ [Hleh]
+  · iunfold lessorEpochOff; iexists 0; iframe Hleh Hlend
   (try wp_auto)
   -- the model's facts at `n`
   iunfold runnerKeys at Hkeys
@@ -302,7 +305,7 @@ theorem runner.open.wp_proof
         go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #wsl, n,
         mvccfull.rcKB γB bnb gx (limOf cfg), ι, recs.map (·.1), b⟩ 1 mvccReaderN
         (sint.Z cfg.Ops').toNat $$ [HhookOk Hpath Hbe Hle Hkv Hrev Hcmp Hleases Hret Hσw Hbw Hopn Hmb
-          Hrdrs Hr1 Hnbf Hnbp Hnoh HnRT Hntoks Hncen Hlrd Hlown Hrvk Hever Hrdo Hdel Hbeon Hrbp Hstop]
+          Hrdrs Hr1 Hnbf Hnbp Hnoh HnRT Hntoks Hncen Hlrd Hlown Hrvk Hever Hrdo Hdel Hbeon Hrbp Hstop Hoff]
     · iunfold memCore
       dsimp only
       try simp only [mvccfull.rcKB_be]

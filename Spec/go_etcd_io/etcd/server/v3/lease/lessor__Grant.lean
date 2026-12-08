@@ -47,18 +47,21 @@ frozen draft's `lessor.Grant.specA`, `notes/mvcc-api-clients/ServerSpecs.lean` �
 critical-section contract over mvcc's API's `hookRun`, `csContractA`, the hook a `GoFunc`; merged
 with `lean`'s on 2026-11-06.)
 (auth-lease S4 item 7b, 2026-11-17) In any window `w` of the owner (`leaseOwnW`), passed through: the snapshot
-it pushes keeps the item map. -/
+it pushes keeps the item map. (Lease stage B, #90 ruling 1 (b), ledger 2026-12-08) The apply thread's half of the
+lessor's epoch `ε` (`epochHalf`, given back), and the grant's payload `Wg γl id ε` (or the epoch ended: a grant by a
+lessor that is not primary records no entry). -/
 abbrev lease.lessor.Grant.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (id ttl : w64) (L : List w64) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
     (P : IProp GF) (f : GoFunc) (T Ln R : IProp GF) (Rb : GMap GoString backend.BktData → IProp GF)
-    (rb : GMap GoString backend.BktData) (Pre Q Post : IProp GF) (U : List w64) (w : Option lease.LWin),
+    (rb : GMap GoString backend.BktData) (Pre Q Post : IProp GF) (U : List w64) (w : Option lease.LWin) (ε : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lease.lessorInv lp γl ∗
       lease.lessorCfg lp ∗ lease.lessorBackend lp P #f T Ln R Rb ∗ lease.leaseOwnW γl L I w ∗
       lease.leaseRevokers γl L ∗ csContractA P f Pre Q Post ∗ T ∗ Ln ∗ R ∗ Rb rb ∗
-      lease.leaseGranted γl id ∗ lease.leaseEver γl U ∗ (lease.lessorModeIs γl true ∨ ⌜id ∉ U⌝) }}
+      lease.leaseGranted γl id ∗ lease.leaseEver γl U ∗ (lease.lessorModeIs γl true ∨ ⌜id ∉ U⌝) ∗
+      lease.epochHalf γl ε ∗ (lease.epochEnded γl ε ∨ □ lease.lessorWg γl id ε) }}
     (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty
       @!! go!"Grant")) (Val #id)) (Val #ttl))
-  {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); R ∗ Ln ∗
+  {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); R ∗ Ln ∗ lease.epochHalf γl ε ∗
       ((⌜err ≠ GoInterface.nil ∧ (id = W64 0 ∨ 9000000000 < sint.Z ttl ∨ id ∈ L)⌝ ∗
         lease.lessorErrIs err ∗ lease.leaseOwnW γl L I w ∗ lease.leaseRevokers γl L ∗ Pre ∗ Rb rb ∗
         lease.leaseEver γl U) ∨

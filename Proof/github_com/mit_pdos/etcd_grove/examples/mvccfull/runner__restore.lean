@@ -328,7 +328,7 @@ theorem runner.restore.wp_proof
     obtain ⟨recs, hrecs1, hrecs2, hrecs3⟩ := HrecD
     iunfold lessorW at Hles1
     icases Hles1 with ⟨%rd0, %r1, #Hlpkg, #Hlinv, #Hlcfg, #Hguard, #Hrevoc, #HapplyOk,
-      Hlrd, HlOwn, HlRevk, HlEver, #HreqU, HrdOwn, -, HbeOn, -, -, Hstop1, #Hpool⟩
+      Hlrd, HlOwn, HlRevk, HlEver, #HreqU, HrdOwn, -, HbeOn, -, -, Hstop1, #Hpool, Hoff1⟩
     iunfold bkKeep at Hbkn
     icases Hbkn with ⟨%HnP, #Hnisb, #Hnsc, Hnbf, Hnbp, Hnoh, HnRT, Hntoks, Hncen⟩
     simp only [mvccfull.rcKB_P]
@@ -615,7 +615,7 @@ theorem runner.restore.wp_proof
         ⟨vb'.path, v1.lp, v1.kv, v0.ops, mvccfull.rcKB γB bnb gx (limOf cfg), v1.ι, U', b4⟩ qw1 nw1
         (sint.Z cfg.Ops').toNat $$ [Hpath1 Hbe1 Hle1 Hkv1 Hrev1 Hcmp1 Hlf1 Hlsln Hlcapn Hret1 Hσw1
           Hbw1 Hopen1 Hback1 Hrdrs1 Hr1 Hnbf Hnbp Hnoh HnRT Hntoks Hncen Hlrd HlOwn HlRevk HEvU HrdOwn
-          HbeOn Hrbn' Hstop1]
+          HbeOn Hrbn' Hstop1 Hoff1]
     · iunfold memCore
       dsimp only
       rw [hkveq]

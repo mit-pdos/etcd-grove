@@ -767,16 +767,21 @@ theorem apply.uberApplier.dispatch.wp_proof
     ihave #HGf' := HGf $$ %hk %x %hs
     -- the grant over `kvOwnPre` (`kvOwnPre_mPreW`; `mPostW` gives the reader token back)
     ihave Hmp := apply.kvOwnPre_mPreW E c _ info log Pre Q Post $$ [$Hkv $Hres]
+    -- (lease stage B, ruling 1 (b)) the lessor-epoch resource `E.LE` lent out of `claimHalf` for the grant
+    iunfold apply.claimHalf at Hcl
+    icases Hcl with ⟨Hcl1, Hck, Hpk, Hokn, HLE⟩
     wp_apply HGrant $$ %lLG %rq %x %log %T %(apply.restAfter rq true rs) %U %Pre %Q %Post %info
-      [Htt HLt HRO Hmp HEv] as %resp %err ⟨Htt, %o, Hpost⟩
+      [Htt HLt HRO Hmp HEv HLE] as %resp %err ⟨Htt, %o, Hpost⟩
     · iframe Htt
       iunfold apply.grantPre
       isplitr
       · ipureintro; exact ⟨by simpa [apply.AEnv.lg_eq] using hok.1, hs, hk⟩
-      iframe HR HSp HGf' Hmp HLt HRO HEv
+      iframe HR HSp HGf' Hmp HLt HRO HEv HLE
       iapply Hgr $$ %x %hs
     iunfold apply.grantPost at Hpost
-    icases Hpost with ⟨Hmp, #HeI, HlE, %Hst, HLt, HRO, HEv, Hans⟩
+    icases Hpost with ⟨Hmp, #HeI, HlE, %Hst, HLt, HRO, HEv, Hans, HLE⟩
+    ihave Hcl : apply.claimHalf E cl $$ [Hcl1 Hck Hpk Hokn HLE]
+    · iunfold apply.claimHalf; iframe Hcl1 Hck Hpk Hokn HLE
     iunfold apply.mPostW at Hmp
     icases Hmp with ⟨Hmp, Hrt⟩
     iunfold apply.mPost at Hmp

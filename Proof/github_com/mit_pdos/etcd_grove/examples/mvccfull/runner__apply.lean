@@ -243,7 +243,7 @@ theorem runner.apply.wp_proof
     try rw [hlease]
     iunfold lessorW at Hles
     icases Hles with ⟨%rd, %r, #Hlpkg, #Hlinv, #Hlcfg, #Hguard, #Hrevoc, #Hlok, Hlrd, Hlo, Hrvk, Hever,
-      #Hreq, Hrdo, Hdel, Hlbe, Hrb, %Hrecs, Hstop, #Hpool⟩
+      #Hreq, Hrdo, Hdel, Hlbe, Hrb, %Hrecs, Hstop, #Hpool, Hoff⟩
     wp_apply (hTPut v.ι.kv trc true (σOf ks ops v.ops) [] ov.key' vs o.key o.val o.lease
         (leasesAfter ks ops v.ops) none) $$ [Htw Htrc Hok Hvs Hlo] as ⟨Htw, Htrc, Hlo⟩
     · iframe; iframe #
@@ -410,7 +410,7 @@ theorem runner.apply.wp_proof
     (try wp_auto)
     iunfold lessorW at Hles
     icases Hles with ⟨%rd, %r, #Hlpkg, #Hlinv, #Hlcfg, #Hguard, #Hrevoc, #Hlok, Hlrd, Hlo, Hrvk, Hever,
-      #Hreq, Hrdo, Hdel, Hlbe, Hrb, %Hrecs, Hstop, #Hpool⟩
+      #Hreq, Hrdo, Hdel, Hlbe, Hrb, %Hrecs, Hstop, #Hpool, Hoff⟩
     let sm : SubM := ⟨W64 1, o.key, o.e, o.endNil, [], W64 0, ⟨[], [], true, zeroValDef⟩⟩
     wp_apply (wp_writeSub x ks h γh mp v.ι.kv (interface.mkOk tty tv) trc true (σOf ks ops v.ops) []
         (histAt ks ops v.ops) pp _ _ sm (leasesAfter ks ops v.ops) hok0 hlenH hrevH hreachH hLok0 h63H
@@ -532,7 +532,7 @@ theorem runner.apply.wp_proof
     ihave ⟨Hles, Hlbk⟩ := lessorW_backend v.ι.kv v.bk f v.lp _ v.U _ Hfnil (by rw [HbkP.1]; exact mvccfull.rcP_lease _) $$ [$Hles $Hisb $Hhk]
     iunfold lessorW at Hles
     icases Hles with ⟨%rd, %r, #Hlpkg, #Hlinv, #Hlcfg, #Hguard, #Hrevoc, #Hlok, Hlrd, Hlo, Hrvk, Hever,
-      #Hreq, Hrdo, Hdel, Hlbe, Hrb, %Hrecs, Hstop, #Hpool⟩
+      #Hreq, Hrdo, Hdel, Hlbe, Hrb, %Hrecs, Hstop, #Hpool, Hoff⟩
     -- one write-back token
     obtain ⟨k1, rfl⟩ : ∃ k1, k = k1 + 1 := ⟨k - 1, by have := hgk hk3; omega⟩
     icases ownToks_add_1 1 k1 v.bk.γB.wb $$ Htoks with ⟨Htoks, Hwb⟩
@@ -545,15 +545,17 @@ theorem runner.apply.wp_proof
       intro h; have := hidg _ (hLsub.subset h); omega
     have hninU : o.id ∉ v.U := by
       intro h; have := hidg _ (HU _ h); omega
+    iunfold lessorEpochOff at Hoff
+    icases Hoff with ⟨%εo, Heh, #Hee⟩
     wp_apply (wp_Grant v.lp (mvccLeases v.ι.kv) o.id (W64 3600) (leasesAfter ks ops v.ops)
       (pendItems (σOf ks ops v.ops).log []) iprop(True) f (backend.wbTok v.bk.γB)
       (lease.lessorBeOn v.lp v.bk.be) (apply.bkRT v.bk) (backend.rbPart v.bk.γB (· = leaseName)) r
       (hookPre mp (W64 ((v.ops + 1 : Nat) : Int)) s0)
       iprop(True ∗ hookPost mp (W64 ((v.ops + 1 : Nat) : Int)))
-      (hookPost mp (W64 ((v.ops + 1 : Nat) : Int))) v.U none)
-      $$ [Hlbk Hlo Hrvk Hwb Hlbe HRT Hrb Happ Hsav Hever]
-      as %l %err ⟨HRT, Hlbe, Hres⟩
-    · iframe Hlinv Hlcfg Hlbk Hlo Hrvk Hwb Hlbe HRT Hrb Hgr Hever
+      (hookPost mp (W64 ((v.ops + 1 : Nat) : Int))) v.U none εo)
+      $$ [Hlbk Hlo Hrvk Hwb Hlbe HRT Hrb Happ Hsav Hever Heh]
+      as %l %err ⟨HRT, Hlbe, Heh, Hres⟩
+    · iframe Hlinv Hlcfg Hlbk Hlo Hrvk Hwb Hlbe HRT Hrb Hgr Hever Heh
       isplitl [Happ Hsav]
       · iunfold srvApi.csContractA
         isplitl
@@ -563,7 +565,11 @@ theorem runner.apply.wp_proof
         iintro HQ
         imodintro
         iexact HQ
-      iright; ipureintro; exact hninU
+      isplitr
+      · iright; ipureintro; exact hninU
+      ileft; iexact Hee
+    ihave Hoff : lessorEpochOff (mvccLeases v.ι.kv) $$ [Heh]
+    · iunfold lessorEpochOff; iexists εo; iframe Heh Hee
     icases Hres with (⟨%Hbad, -⟩ | ⟨%Hok, Hlo, Hrvk, Hpost, -, -, Hmt⟩)
     · exfalso
       rcases Hbad.2 with h | h | h
@@ -879,7 +885,7 @@ theorem runner.apply.wp_proof
     ihave Hlead := leadPre_end γh ks ops v.ops lead _ hh1 $$ Hlead
     iunfold lessorW at Hles
     icases Hles with ⟨%rd, %r, #Hlpkg, #Hlinv, #Hlcfg, #Hguard, #Hrevoc, #Hlok, Hlrd, Hlo, Hrvk, Hever,
-      #Hreq, Hrdo, Hdel, Hlbe, Hrb, %Hrecs, Hstop, #Hpool⟩
+      #Hreq, Hrdo, Hdel, Hlbe, Hrb, %Hrecs, Hstop, #Hpool, Hoff⟩
     iunfold mvccDeleter at Hdel
     icases Hdel with ⟨%Hrdnn, #Hdel⟩
     iunfold bkKeep at Hbk

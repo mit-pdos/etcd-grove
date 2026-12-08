@@ -285,19 +285,19 @@ theorem isApplyLessor_of_lessorInv
   isplitr
   · ipureintro; rfl
   isplitr
-  · iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %Φ !> ⟨Hcs, Hown, Hrvk, Hwt, Hrt, HBT, #Hgr,
-      HRO, HU, HUf⟩ HΦ
+  · iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %Φ !> ⟨Hcs, Hown, Hrvk, Hwt, Hrt, HBT, #Hgr,
+      HRO, HU, HUf, Heh, Hwg⟩ HΦ
     iunfold revokeLens at Hlens
     icases Hlens $$ %B %rs HBT HRO with ⟨HBT, Hrb, %hlp, Hbe, Hcl⟩
     icases Hbe0 $$ %B HBT with ⟨HBT, #Hbd⟩
     iapply (hGrant lp (mvccLeases γ) id ttl L I (Pk B) f (bkWT B) (lease.lessorBeOn lp B.be)
       (bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName)) rs.bk
-      Pre Q Post U w) $$ [Hcs Hown Hrvk Hwt Hrt Hbe Hrb HU HUf]
+      Pre Q Post U w ε) $$ [Hcs Hown Hrvk Hwt Hrt Hbe Hrb HU HUf Heh Hwg]
     · iframe; iframe #
-    iintro !> %l %err ⟨Hrt, Hbe, (⟨%Hne, #Herr, Hown, Hrvk, HPre, Hrb, HU⟩ |
+    iintro !> %l %err ⟨Hrt, Hbe, Heh, (⟨%Hne, #Herr, Hown, Hrvk, HPre, Hrb, HU⟩ |
       ⟨%Hok, Hown, Hrvk, HPost, #HID, #Hlive, ⟨%mt, -, #Ht, Hrb, HU, #Hreq⟩⟩)⟩
     · iapply HΦ
-      iframe Hrt HBT
+      iframe Hrt HBT Heh
       isplitr
       · iapply lessorErrIs_applyErrIs err $$ [$Hpkg $Herr]
       ileft
@@ -314,7 +314,7 @@ theorem isApplyLessor_of_lessorInv
     · obtain ⟨Herr, Hln, Hid0, Httl, Hnin⟩ := Hok
       subst Herr
       iapply HΦ
-      iframe Hrt HBT
+      iframe Hrt HBT Heh
       isplitr
       · iapply applyErrIs_nil
       iright

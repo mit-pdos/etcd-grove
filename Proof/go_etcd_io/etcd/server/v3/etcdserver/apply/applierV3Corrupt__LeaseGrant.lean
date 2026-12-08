@@ -32,7 +32,7 @@ theorem apply.applierV3Corrupt.LeaseGrant.wp_proof :
   intro E c inner p r rq g log T rs U Pre Q Post info
   wp_start as ⟨-, Htt, Hgp⟩
   iunfold apply.grantPre at Hgp
-  icases Hgp with ⟨%Hrq, -, -, HltT, HRO, Hpre, -, HU, -⟩
+  icases Hgp with ⟨%Hrq, -, -, HltT, HRO, Hpre, -, HU, -, HLE⟩
   obtain ⟨-, Hg, Hk⟩ := Hrq
   ihave Hai : (go_etcd_io.etcd.server.v3.etcdserver.apply.applyInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -66,7 +66,7 @@ theorem apply.applierV3Corrupt.LeaseGrant.wp_proof :
       · intro h; cases h
       · rintro ⟨h, -⟩; cases h
   rw [apply.grantIds_rejected, apply.grantIds_rejected]
-  iframe HltT HU
+  iframe HltT HU HLE
   isplitl [HRO]
   · iexists g.ttl
     isplitr

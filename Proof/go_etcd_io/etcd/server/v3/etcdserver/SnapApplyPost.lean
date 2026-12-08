@@ -201,11 +201,17 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hgnn
     (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk $$ []
   · iframe #
-  -- step 3: the new applier's options
+  -- step 3: the new applier's options; (lease stage B, ruling 1 (b)) the new environment's `srvLpFix`, for `leLend`
+  ihave #Hs5 := Hsrv'
+  iunfold isServerM at Hs5
+  icases Hs5 with ⟨-, -, ⟨%v5, Hf5⟩, -⟩
+  iunfold srvFieldsAtM at Hf5
+  icases Hf5 with ⟨-, -, -, -, -, %Henv5, -⟩
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix5⟩ := Henv5
   ihave #Hbo' := snap_backendOptsOk (γL := γL) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
     s γ ci TM E ρ γr π0 d'.γB d.P d' (mvcc.api.mvccW d'.gx) g opts' lg al ast lp cl rfl hgnn
     (by rw [hP']; exact hlp) (by rw [hP']; exact halb)
-    ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ $$ []
+    ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ hfix5 $$ []
   · iframe #
   -- step 4: the applier state
   -- (P6.2) the new applier at `E'`, and the auth part of the row there, by the mode (`kvAuthM_snap`)
