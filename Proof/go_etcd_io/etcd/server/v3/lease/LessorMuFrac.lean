@@ -273,6 +273,29 @@ instance xhistMu_fractional (γx : GName) (φ : List XEntry → Prop) (id : w64)
       · iapply (hf h).2; iframe
       ipureintro; exact Hφ
 
+/-- (#90 r11) `le.mu`'s share of the epochs' starts splits (the starts agree). -/
+instance epochEsMu_fractional (γt : LessorTimeNames) (b : Nat) :
+    Fractional (fun q => epochEsMu (GF := GF) γt q b) where
+  fractional q1 q2 := by
+    unfold epochEsMu
+    have hs := fun (Es : GMap Nat (Rat × Int × Int)) =>
+      (ghostMapAuth_fractional (GF := GF) γt.es Es).fractional q1.half q2.half
+    refine ⟨?_, ?_⟩
+    · iintro ⟨%Es, Ha, %HEs⟩
+      rw [Qp_half_add]
+      icases (hs Es).1 $$ Ha with ⟨Ha1, Ha2⟩
+      isplitl [Ha1]
+      · iexists Es; iframe Ha1; ipureintro; exact HEs
+      · iexists Es; iframe Ha2; ipureintro; exact HEs
+    · iintro ⟨⟨%Es, Ha1, %HEs⟩, ⟨%Es', Ha2, -⟩⟩
+      icases ghostMapAuth_agree_k γt.es q1.half q2.half Es Es' $$ [$Ha1 $Ha2] with ⟨%E, Ha1, Ha2⟩
+      subst E
+      iexists Es
+      rw [Qp_half_add]
+      isplitl [Ha1 Ha2]
+      · iapply (hs Es).2; iframe
+      ipureintro; exact HEs
+
 /-- `le.mu`'s share of the time ghost (lease timing stage B): the epoch's share and (milestone 2d) the expiry map's
 authority, at agreeing values; (milestone 2e) the histories' names' authority and the histories, likewise. -/
 instance lessorTimeMu_fractional (γl : GName) (M : GMap w64 Loc) (dc : GoChan) :
@@ -285,20 +308,23 @@ instance lessorTimeMu_fractional (γl : GName) (M : GMap w64 Loc) (dc : GoChan) 
       (ghostMapAuth_fractional (GF := GF) γ X).fractional q1 q2
     have hh := fun (γ : GName) (H : GMap w64 GName) =>
       (ghostMapAuth_fractional (GF := GF) γ H).fractional q1.half q2.half
-    have hm := fun (γx : GName) (H : GMap w64 GName) => (fractional_bigSepM (PROP := IProp GF) (m := H)
-      (Ψ := fun id γh q => xhistMu (GF := GF) γx (fun _ => True) id γh q)).fractional q1 q2
+    have hm := fun (γx : GName) (H : GMap w64 GName) (φ : w64 → List XEntry → Prop) =>
+      (fractional_bigSepM (PROP := IProp GF) (m := H)
+      (Ψ := fun id γh q => xhistMu (GF := GF) γx (φ id) id γh q)).fractional q1 q2
+    have he := fun (γt : LessorTimeNames) (b : Nat) => (epochEsMu_fractional (GF := GF) γt b).fractional q1 q2
     refine ⟨?_, ?_⟩
-    · iintro ⟨%γt, %ε, %X, %H, #Hp, Ha, HX, %HXM, Hxh, Hhs⟩
+    · iintro ⟨%γt, %ε, %X, %H, #Hp, Ha, HX, %HXM, Hxh, Hhs, Hes⟩
       rw [Qp_half_add]
       icases (hf γt.ep ε).1 $$ Ha with ⟨Ha1, Ha2⟩
       icases (hx γt.xe X).1 $$ HX with ⟨HX1, HX2⟩
       icases (hh γt.xh H).1 $$ Hxh with ⟨Hxh1, Hxh2⟩
-      icases (hm γt.xh H).1 $$ Hhs with ⟨Hhs1, Hhs2⟩
-      isplitl [Ha1 HX1 Hxh1 Hhs1]
-      · iexists γt, ε, X, H; iframe Hp Ha1 HX1 Hxh1 Hhs1; ipureintro; exact HXM
-      · iexists γt, ε, X, H; iframe Hp Ha2 HX2 Hxh2 Hhs2; ipureintro; exact HXM
-    · iintro ⟨⟨%γt, %ε, %X, %H, #Hp, Ha1, HX1, %HXM, Hxh1, Hhs1⟩,
-        ⟨%γt', %ε', %X', %H', #Hp', Ha2, HX2, -, Hxh2, Hhs2⟩⟩
+      icases (hm γt.xh H (fun _ => epochBelow (ε + 1))).1 $$ Hhs with ⟨Hhs1, Hhs2⟩
+      icases (he γt (ε + 1)).1 $$ Hes with ⟨Hes1, Hes2⟩
+      isplitl [Ha1 HX1 Hxh1 Hhs1 Hes1]
+      · iexists γt, ε, X, H; iframe Hp Ha1 HX1 Hxh1 Hhs1 Hes1; ipureintro; exact HXM
+      · iexists γt, ε, X, H; iframe Hp Ha2 HX2 Hxh2 Hhs2 Hes2; ipureintro; exact HXM
+    · iintro ⟨⟨%γt, %ε, %X, %H, #Hp, Ha1, HX1, %HXM, Hxh1, Hhs1, Hes1⟩,
+        ⟨%γt', %ε', %X', %H', #Hp', Ha2, HX2, -, Hxh2, Hhs2, Hes2⟩⟩
       ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
       subst E
       ihave %E2 := monoNatAuthOwn_agree γt.ep q1.half q2.half ε ε' $$ Ha1 Ha2
@@ -319,7 +345,9 @@ instance lessorTimeMu_fractional (γl : GName) (M : GMap w64 Loc) (dc : GoChan) 
       isplitl [Hxh1 Hxh2]
       · rw [Qp_half_add]
         iapply (hh γt.xh H).2; iframe
-      iapply (hm γt.xh H).2; iframe
+      isplitl [Hhs1 Hhs2]
+      · iapply (hm γt.xh H (fun _ => epochBelow (ε + 1))).2; iframe
+      iapply (he γt (ε + 1)).2; iframe
 
 /-- The lessor's apply-side fields. -/
 instance lessorExtra_fractional (lp : Loc) (γl : GName) (M : GMap w64 Loc) :

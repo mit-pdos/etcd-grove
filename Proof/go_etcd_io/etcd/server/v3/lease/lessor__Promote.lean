@@ -98,6 +98,9 @@ theorem lease.lessor.Promote.wp_proof
   ihave Htm := lessorTimeMu_dc (GF := GF) γl M dc chan.nil 1 $$ Htm
   -- (ruling 1 (a)) a promotion starts a fresh epoch: both halves move to `ε + 1`
   imod (lessorTimeMu_bump (GF := GF) γl M chan.nil ε ⊤) $$ [$Htm $Heh] with ⟨Htm, Heh, -⟩
+  -- (#90 r11 item 1) fresh at `ε + 1` until the first loop's first reading records the epoch's start
+  ihave Htm : iprop(lessorTimeMuFresh (GF := GF) γl M (ε + 1) ∨ lessorTimeMu γl M chan.nil 1) $$ [Htm]
+  · ileft; iexact Htm
   imod (notif_wopen lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot] with ⟨Hnp, Hnot, Hntk⟩
   (try wp_auto)
   -- (lease-fix11) the old `demotec`, if set, closed (`demote_close`), as `Demote` does: the variable
@@ -134,7 +137,7 @@ theorem lease.lessor.Promote.wp_proof
     iapply wp_map_for_range (K := w64) (V := Loc) (fun (_keys : List w64) (_p : Int) =>
         iprop(∃ x : Loc, "l" ∷ l_ptr ↦ x ∗
           "Hmeta" ∷ ([∗map] id ↦ l ∈ M, leaseMeta (GF := GF) γl id l 1) ∗
-          "Htm" ∷ lessorTimeMu (GF := GF) γl M chan.nil 1 ∗
+          "Htm" ∷ (lessorTimeMuFresh (GF := GF) γl M (ε + 1) ∨ lessorTimeMu γl M chan.nil 1) ∗
           "Hnp" ∷ lF go!"leaseExpiredNotifier" lp ↦ np ∗ "Hnot" ∷ notifierAt np 1 ∗
           "Hcp" ∷ lF go!"cp" lp ↦ func.nil ∗
           "Hh" ∷ (∃ (h' : GoSlice) (hx' : List (Loc × w64)), lF go!"leaseCheckpointHeap" lp ↦ h' ∗
@@ -155,8 +158,13 @@ theorem lease.lessor.Promote.wp_proof
       wp_apply (hRefresh o d r t (DFrac.own 1) DFrac.discard e (fun _ _ => iprop(True))) $$
         [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
       · iapply Clock.readAU_true
+      -- (#90 r11 item 1) the epoch's start, at the first reading
+      imod (lessorTimeMu_startO (GF := GF) γl M chan.nil (ε + 1) (ra.τ : Rat) (sint.Z ra.mono) (sint.Z d) ⊤
+        (fun _ _ => CoPset.mem_full)) $$ [$Hrdi $Htm] with Htm
       -- (milestone 2d) the lessor's record of the expiry follows it
       imod (lessorTimeMu_update (GF := GF) γl _ _ k (xv e) (xv e')) $$ [$Htm $Hxe] with ⟨Htm, Hxe⟩
+      ihave Htm : iprop(lessorTimeMuFresh (GF := GF) γl M (ε + 1) ∨ lessorTimeMu γl M chan.nil 1) $$ [Htm]
+      · iright; iexact Htm
       (try wp_auto)
       iStructNamed «$r0»
       ipersist id
@@ -184,6 +192,10 @@ theorem lease.lessor.Promote.wp_proof
       iexists e', (some ra); iframe Hexp Hxe; iexact Hra
     iintro HP HM
     iNamed HP
+    ihave Htm : lessorTimeMu (GF := GF) γl M chan.nil 1 $$ [Htm]
+    · icases Htm with (Htm | Htm)
+      · iapply lessorTimeMuFresh_weak; iexact Htm
+      · iexact Htm
     icases Hh with ⟨%h1, %hx1, Hh, Hhq⟩
     wp_auto
     ihave #Hcfg' := Hcfg

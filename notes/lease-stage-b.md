@@ -15,6 +15,25 @@ closes the `KV-DEP: §10` `sorry` of `EtcdServer.revokeExpiredLease.wp_proof` wi
 without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrimary.wp_proof` proves.
 
 **Revisions.**
+- r12 (2026-12-08, step 4 session "s4lease, the epoch's start and the epoch bound"; the floor and the loop invariant
+  wait on coordinator-E's ruling on r11): **`Promote` records its new epoch's start; the histories carry the epoch
+  bound.** `lessorTimeInv`'s starts' authority `Es` is halved with `le.mu` (`epochEsMu γt q b`: its half, every start
+  of an epoch `< b`); `le.mu`'s share (`lessorTimeMu`, and `lessorTimeMuT`/`lessorTimeMuF` for the swap) keeps every
+  history's entries of an epoch `≤ ε` (`epochBelow (ε + 1)`, in `xhistMu`'s property; in `lessorTimeMuT`, a second
+  conjunct of `xTieAt`) and its starts' half at `epochEsMu … (ε + 1)`. Kept by every transition (`_insert`,
+  `_delete`, `_update`, `_recover`, `_hist`, `_forever`, `_insert_forever`, `_demote`, the appends `_grant`/`_renew`
+  by `epochBelow_snoc`, an entry of the current epoch). The bump now returns `lessorTimeMuFresh γl M (ε + 1)`: the
+  same resources at the new epoch with every entry and start of an epoch `< ε + 1`; `lessorTimeMu_start` records
+  `ε + 1`'s start `(τs, ms, D)` from it (the key is fresh, `epochEsMu`; each history's new floor is vacuous,
+  `epochFloor_below`, transferred into the invariant by `xhists_start`), and gives `epochStart` and `le.mu`'s share
+  back. `Promote`'s first loop carries `lessorTimeMuFresh ∨ lessorTimeMu` and records the start at its first
+  refresh's reading (`lessorTimeMu_startO`, with the reading `ra`: `(ra.τ, sint.Z ra.mono, sint.Z d)`); with no
+  lease, the share is weakened unrecorded (`lessorTimeMuFresh_weak`). No spec changed. Not yet recorded with the
+  start: a boot-reading fact of it (the floor's drift step will need `xAnchor (ms, τs)`-like evidence beside `Es`'s
+  entry; `Promote` has `leaseAnchor (some ra)` at the record). Option (a) of r11 sized in "r11 (a): sizing" at the
+  end of this note: about 200-250 lines in 15-18 files, plus a fork change: the lessor's `minLeaseTTL` is a float
+  conversion, an arbitrary `int64` in the model, so `ttl ≤ 946080000` holds of granted and recovered leases only with
+  a clamp in `newLessor` (a1).
 - r11 (2026-12-08, step 4 session "s4lease, r9 (ii)'s check"; **a finding, for review: (ii)'s locality lemma is
   false**). The check holds: under S3 an in-class lease (`ttl ≤ 946080000`, `0 ≤ D ≤ promoteDMax = 7·10^16` ns) keeps
   its monotonic reading through the first loop's refresh (`LessorTime.lean`'s `inclass_keeps_mono`, the arithmetic;
@@ -1152,3 +1171,80 @@ The lease package itself is about 2,500; the server side about 3,200.
 5. **Gates, one axiom review of the moved fingerprints, then `tcb-report --check --update`**, STATUS.
 
 Each sub-step builds `sorry`-free on the branch; the branch lands once, after step 5.
+
+## r11 (a): sizing (2026-12-08, s4lease r12; read-only survey, no code)
+
+Option (a) of r11 (ledger "r9 (ii)'s floor class and its locality lemma"): **every lease in the lessor has `ttl ≤
+946080000`** (fix12's `MaxLeaseTTL`), kept by `Grant` and required of `Recover`'s and `NewLessor`'s recovered TTLs,
+so that no kind (2) lease (`ttl > 4.6·10^9 s`) exists and the floor class is the whole lessor. What it would take.
+
+**The blocker first: the lessor's minimum TTL is unbounded in the model.** `Grant` checks the *requested* TTL against
+`MaxLeaseTTL` and then raises the lease's to `minLeaseTTL` (`grantTTL mt ttl`, `LeaseRecord.lean:89`); `Recover`
+raises a record's TTL the same way (`recTTLs mt recs`). So the cap holds of a granted or recovered lease only if `mt
+≤ 946080000`. The server sets `MinLeaseTTL = int64(math.Ceil(minTTL.Seconds()))` (`server.go`, `NewServer`), a float
+conversion, which Perennial models as an arbitrary `int64` (`NewServerR.lean:860`, `wp_ArbitraryInt`; the same at
+`NewServer.lean:742`). Nothing in the model bounds it, and a Lean premise on it is excluded ("Assumptions are named
+axioms"). In etcd it is unreachable in practice (`minTTL = 1.5·ElectionTicks·TickMs`, and `embed`'s config
+validation keeps the election timeout under 50 s), but that validation is not on this path. Choices:
+- (a1) a fork change clamping it: one line in `newLessor` (`if cfg.MinLeaseTTL > MaxLeaseTTL { cfg.MinLeaseTTL =
+  MaxLeaseTTL }`), or `Grant`/`Recover` checking the raised TTL, with a re-translation. It changes behaviour only
+  for configurations `embed` already rejects. A decision (Upamanyu: a change to the code under test, not to the
+  protocol);
+- (a2) a named axiom on the conversion's result: no (an axiom about `math.Ceil`'s float result);
+- (a3) `lessorCfg` gaining `⌜sint.Z mt ≤ 946080000⌝` with `NewLessor.spec` taking it of `cfg.MinLeaseTTL'`: the
+  server cannot discharge it without (a1) or (a2).
+So (a) needs (a1).
+
+**The lessor side** (package `lease`; no file (B) is editing):
+- the invariant: per live lease, `⌜sint.Z t ≤ 946080000⌝` of its `l.ttl ↦□ t`, in `xTtlTie`'s `xTtlAt` (the swap's
+  `lessorTimeMuT`, `LessorTimeTie.lean`, which already reads every live lease's TTL; the floor's loop invariant reads
+  the TTLs there) rather than in `leaseMeta` (read by every method). About 20 lines (`xTtlAt`, `xTtlTie_insert`,
+  `xTtlTie_lookup`'s post);
+- `lessorCfg` gains `⌜sint.Z mt ≤ 946080000⌝` (`InvLessor.lean`, `def lessorCfg`), which `NewLessor`'s proof gets
+  from (a1)'s clamp in the translated `newLessor`. About 10 lines, plus one pattern element at each of the 8 sites
+  that unfold `lessorCfg`;
+- `Grant` (`lessor__Grant.lean`, 306 lines): `grantTTL mt ttl ≤ cap` from the success arm's `sint.Z ttl ≤ 946080000`
+  (already in `Grant.spec`'s post) and `mt ≤ cap`, into `xTtlTie_insert`. About 10 lines;
+- `Recover.spec` and `NewLessor.spec` (via `initAndRecover.spec`): a premise `∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000`
+  beside the existing `∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1`; their proofs (`lessor__Recover.lean` 179
+  lines, `lessor__initAndRecover.lean` 297) record it per lease, the raise `recTTLs mt recs` bounded by `mt ≤ cap`.
+  About 30 lines.
+
+So the lease package: about 80-100 lines in 6 files; spec changes to `Recover`, `initAndRecover`/`NewLessor`, and
+`lessorCfg`'s content (a definition the specs name), each with its ledger entry.
+
+**The server side** (package `etcdserver`). The persisted lease bucket is modelled by the records' TTL function `f` of
+`restLeasesWith f T.ids` (`apply/RestLease.lean:85`), existential wherever the bucket is stated, with only a lower
+bound, `leaseTTLsGeReq T f := ∀ p ∈ T, p.2 ≤ f p.1` (`KVModelDefs.lean:409`): the member's rest buckets
+(`srvRest`/`srvRestAt`/`srvRestB`, `InvRest.lean`), the image certificate (`bkRestAtL`, `RestLeased.lean`; `imageAt`,
+`InvImage.lean`), the image's lease bucket (`imageLeasesAt`/`imageLeasesAtT`, `ImageLeases.lean`), and their auth-on
+and mode variants (`ApplyRDefs`, `RestOn`, `ImageLeasesOn`). The cheapest change strengthens that one predicate,
+`∀ p ∈ T, p.2 ≤ f p.1 ∧ f p.1 ≤ 946080000` (renamed `leaseTTLsOk`, or kept), so that most of its 64 occurrences in
+16 files, which only pass it along, do not change. What does:
+- its lemmas (`_nil`, `_of_ids_nil`, `_sub`, `_congr`): about 20 lines;
+- the two grant steps that extend `f` (`InvRest.lean` near 1464, `RestOn.lean` near 497: `f` updated at the new id
+  to `grantTTL mt ttl`): the bound from `Grant.spec`'s post and `lessorCfg`'s `mt ≤ cap` (the server holds
+  `lessorCfg`). About 15 lines each;
+- the records' conclusions (`imageLeasesAtT_recs`/`imageLeasesAt_recs`, `ImageLeases.lean:434`;
+  `imageLeasesOn_recs`): a conjunct `∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000`, from the bucket equation
+  (`restLeasesWith`'s records are `leaseEnc id (f id) 0`). About 20 lines;
+- the call sites passing it to the lessor: `NewLessor`'s on restart (`NewServerR.lean`; `NewServer.lean`'s fresh
+  start has `recs = []`) and `Recover`'s in `applySnapshot` (`EtcdServer__applySnapshot.lean`). A few lines each,
+  **in the files (B) is editing**: to be sequenced after (B) lands, or done by its owner.
+
+So the server side: about 100-150 lines in 8-10 files, no spec text changed, but a definition change
+(`leaseTTLsGeReq`, read by `srvRest` and `imageAt`) that moves the fingerprints of every server result naming
+them; the tcb baseline moves with it.
+
+**A snapshot from another member needs a cluster-wide fact, but no new axiom or premise.** The image's records were
+written by the *sender's* `Grant`s at the sender's `minLeaseTTL` (`imageLeasesAt`'s `f`: "each member's
+`minLeaseTTL` is its own", B1). The receiver's `Recover` needs them `≤ cap` (and raises them to its own `mt ≤ cap`).
+The bound reaches it through the image certificate (`imageAt`, the cluster invariant the images are stated in): the
+sender proves it of its own rest buckets (its own `lessorCfg`, its own `Grant`s), the certificate carries it, the
+receiver reads it. So every member needs `mt ≤ cap`, which (a1) gives each from its own code.
+
+**Total: about 200-250 lines in 15-18 files**, plus (a1)'s fork change and re-translation, three ledger entries for
+the lease specs, and the server's call sites in (B)'s files after (B). Compared with (b) (an S3 lower bound on the
+wall clock, kind (1)'s wall-clock facts, the two-class key) and (c) (the floor only when every lease is monotonic
+after the first loop), (a) is the only option that makes the floor hold for every lease the lessor holds. Its cost is
+mostly mechanical; its one real dependency is (a1).
