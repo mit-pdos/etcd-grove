@@ -573,8 +573,8 @@ M1, in place of the sole writer's `applyKV_idxCert`). -/
 theorem applyKV_writer [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (E : apply.AEnv GF) (hw : envWitOk E) (ua : GoInterface) (x : apply.ApplyKV) :
-    □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ⊢ srvApplyKVW E Ch ua x ={⊤}=∗
-      srvApplyKVW E Ch ua x ∗ srvApi.kvLogLb E.γs x.log ∗ E.Nx x.log ∗ ⧖ (mvcc.logCh x.log) ∗
+    □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ⊢ srvApplyKVW E (srvApi.srvChan γA lw) ua x ={⊤}=∗
+      srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗ srvApi.kvLogLb E.γs x.log ∗ E.Nx x.log ∗ ⧖ (mvcc.logCh x.log) ∗
       ⌜∃ c, mvcc.api.MvccReachable (srvApi.stAt x.log c) ∧ x.log.length + 3 ≤ 2 ^ 63⌝ := by
   obtain ⟨h1, h2, h3, h4⟩ := hw
   iintro #Hs Hkv
@@ -607,7 +607,7 @@ theorem applyKV_writer [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumpt
 /-- The applier state at a window the server's environment allows (`srvApplyKVW`). -/
 theorem srvApplyKVW_of (E : apply.AEnv GF) (wn : Option lease.LWin) (ua : GoInterface) (x : apply.ApplyKV)
     (h : E.lg = false → wn = none) :
-    apply.applyKV { E with win := wn } Ch ua x ⊢ srvApplyKVW E Ch ua x := by
+    apply.applyKV { E with win := wn } Ch ua x ⊢ srvApplyKVW E (srvApi.srvChan γA lw) ua x := by
   iintro H
   iunfold srvApplyKVW
   iexists wn
@@ -621,7 +621,7 @@ theorem srvApplyKVW_push (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.ap
     (E : apply.AEnv GF) (Fr : Prop) (hq : E.stq = (1 : Qp).half.half) (hw : envWitOk E)
     (ua : GoInterface) (x : apply.ApplyKV) (Lt : mvcc.Log) (hlt : x.log <+: Lt) :
     □ srvApi.kvStoreInvG (GF := GF) E.kv E.γ E.Nx E.Cp E.γs ∗ srvApi.winTieRes E Fr ∗
-      (⌜E.lg = true⌝ → □ E.Nx Lt) ∗ srvApplyKVW E Ch ua x ={⊤}=∗
+      (⌜E.lg = true⌝ → □ E.Nx Lt) ∗ srvApplyKVW E (srvApi.srvChan γA lw) ua x ={⊤}=∗
       ∃ wn : Option lease.LWin, ⌜(E.lg = false → wn = none) ∧
         (E.lg = true → ∃ s, wn = some (s, srvApi.itemsOfLog Lt))⌝ ∗ apply.applyKV { E with win := wn } Ch ua x := by
   obtain ⟨h1, h2, h3, h4⟩ := hw
@@ -906,7 +906,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
     have hAuthOn : E.authOn = true := by rw [apply.AEnv.authOn_eq, hM]; rfl
     wp_apply wp_with_defer as %defer defer
     iunfold isServerM at Hsrv
-    icases Hsrv with ⟨%Hrd, #Hsci, ⟨%fv, #Hfv⟩, #Hat, #Hgen, -⟩
+    icases Hsrv with ⟨%Hrd, #Hsci, -, ⟨%fv, #Hfv⟩, #Hat, #Hgen, -⟩
     ihave #Hat' := Hat
     iunfold srvAtomicsM at Hat'
     icases Hat' with ⟨-, -, #Hkvi⟩
@@ -1129,7 +1129,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
   ihave #HcpT : srvCITriple0 γr.raft.raft.cl m.index m.term rt $$ []
   · iunfold srvCITriple0; iframe HcpM; ipureintro; exact hrt0
   iunfold isServerM at Hsrv
-  icases Hsrv with ⟨%Hrd, #Hsci, ⟨%fv, #Hfv⟩, #Hat, #Hgen, -⟩
+  icases Hsrv with ⟨%Hrd, #Hsci, -, ⟨%fv, #Hfv⟩, #Hat, #Hgen, -⟩
   ihave #Hat' := Hat
   iunfold srvAtomicsM at Hat'
   icases Hat' with ⟨#Hainv, -, #Hkvi⟩

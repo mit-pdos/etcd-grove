@@ -239,7 +239,8 @@ fields with the wait in the mode (`srvFieldsAtM`) and the atomics in the mode (`
 def isServerM (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF := fun _ => iprop(True)) :
     IProp GF :=
-  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v Pf) ∗
+  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
+    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v Pf) ∗
     srvAtomicsM s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     -- (the backend-auth-split stage, 2026-11-02) `isServer`'s thread bound
     ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
@@ -257,7 +258,7 @@ theorem isServerM_isOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
     isServerM (GF := GF) s γ ci TM E ρ γr ⊢ ⌜E.authMode.isOn = true⌝ := by
   iintro #H
   iunfold isServerM at H
-  icases H with ⟨-, -, -, -, -, -, -, %h⟩
+  icases H with ⟨-, -, -, -, -, -, -, -, %h⟩
   ipureintro; exact h
 
 /-- (no-mode N3 m5a) **No server runs with auth off**: an `isServerM` at a mode-off environment is
@@ -276,7 +277,7 @@ theorem isServerM_names (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → 
       ⌜E.BkTie = srvBkTie B ∧ γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls⌝ := by
   iintro #H
   iunfold isServerM at H
-  icases H with ⟨-, -, ⟨%v, #Hf⟩, -⟩
+  icases H with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh⟩
   iapply srvBeHooked_names $$ Hbh
@@ -288,7 +289,7 @@ theorem isServerM_termPos (hTP : srvTermPos_of_cluster.law (GF := GF)) (s : Loc)
     isServerM (GF := GF) s γ ci TM E ρ γr ⊢ srvTermPos γr.raft.raft.cl := by
   iintro #Hsrv
   iunfold isServerM at Hsrv
-  icases Hsrv with ⟨-, -, -, #Hat, -⟩
+  icases Hsrv with ⟨-, -, -, -, #Hat, -⟩
   iunfold srvAtomicsM at Hat
   icases Hat with ⟨-, -, #Hkvi⟩
   ihave #Hrl : srvRaftLogInv γr.raft $$ []
@@ -307,7 +308,7 @@ theorem isServerM_ciPair (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI →
       srvCIPair γr.raft.raft.cl m.index m.term := by
   iintro #Hsrv #HL
   iunfold isServerM at Hsrv
-  icases Hsrv with ⟨-, -, -, #Hat, -⟩
+  icases Hsrv with ⟨-, -, -, -, #Hat, -⟩
   iunfold srvAtomicsM at Hat
   icases Hat with ⟨-, -, #Hkvi⟩
   ihave #Hrl : srvRaftLogInv γr.raft $$ []
@@ -418,8 +419,8 @@ theorem authOn_false_of_off (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI 
 thread's start, `kvRun`; the auth-mode merge, 2026-10-29: `start`'s reader view's gated row). -/
 theorem authOn_false_of_run (E : apply.AEnv GF) (γr : ReadNames) (ua : GoInterface)
     (x : apply.ApplyKV) (ai₀ c₀ : w64) (A : List EntryModel) :
-    srvKVInvsOff (GF := GF) E γr ∗ srvApplyKVW E Ch ua x ∗ kvRun γr ai₀ c₀ A x ={⊤}=∗
-      ⌜E.authOn = false⌝ ∗ srvApplyKVW E Ch ua x ∗ kvRun γr ai₀ c₀ A x := by
+    srvKVInvsOff (GF := GF) E γr ∗ srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗ kvRun γr ai₀ c₀ A x ={⊤}=∗
+      ⌜E.authOn = false⌝ ∗ srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗ kvRun γr ai₀ c₀ A x := by
   iintro ⟨#Hki, Hakv, Hkr⟩
   iunfold srvKVInvsOff at Hki
   icases Hki with ⟨#Hki, -⟩

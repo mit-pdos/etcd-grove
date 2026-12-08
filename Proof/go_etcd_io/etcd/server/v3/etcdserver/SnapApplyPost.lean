@@ -182,7 +182,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   -- the store's handle (the server's store invariant's)
   ihave #Hsrv3 := Hsrv
   iunfold isServerM at Hsrv3
-  icases Hsrv3 with ⟨-, -, -, #Hat3, -⟩
+  icases Hsrv3 with ⟨-, -, -, -, #Hat3, -⟩
   iunfold srvAtomicsM at Hat3
   icases Hat3 with ⟨-, -, #Hkvi⟩
   ihave ⟨#HkS, -⟩ := srvKVInvsM_kvStoreInvW s E γr $$ Hkvi
@@ -214,7 +214,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   -- (auth-lease S4 item 7b) no lessor window, the default window token (`srvEnvOk`)
   ihave #HsrvW := Hsrv
   iunfold isServerM at HsrvW
-  icases HsrvW with ⟨-, -, ⟨%vW, HfW⟩, -⟩
+  icases HsrvW with ⟨-, -, -, ⟨%vW, HfW⟩, -⟩
   iunfold srvFieldsAtM at HfW
   icases HfW with ⟨-, -, -, -, -, %HenvW, -⟩
   ihave HKV' := snap_applyKV (γL := γL) s γ ci E ρ γr π0 d.P d' g up' opts' w0 RD0 al ast lp cl x A'

@@ -495,7 +495,7 @@ theorem isServerM_waitIs (s : Loc) (γ : ApplyNames) (ci : Loc)
     isServerM (GF := GF) s γ ci TM E ρ γr ⊢ idWaitIs ρ.ids ρ.ids.key ρ.wait := by
   iintro #H
   iunfold isServerM at H
-  icases H with ⟨-, -, ⟨%v, #Hf⟩, -⟩
+  icases H with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, #Hwi, -⟩
   iunfold waitInvM at Hwi

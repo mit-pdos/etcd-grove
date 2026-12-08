@@ -319,7 +319,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   (try wp_auto)
   ihave #HsrvCI := Hsrv
   iunfold isServerM at HsrvCI
-  icases HsrvCI with ⟨-, #HCI, -⟩
+  icases HsrvCI with ⟨-, #HCI, -, -⟩
   iunfold isServerCI at HCI
   icases HCI with ⟨#Hcif, #Hisci, #Hinv, #Hend⟩
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
@@ -492,7 +492,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- the applier state at the server's environment, which has no window (`srvEnvOk`)
   ihave #HsrvF := Hsrv
   iunfold isServerM at HsrvF
-  icases HsrvF with ⟨-, -, ⟨%vF, HfF⟩, #HatF, -⟩
+  icases HsrvF with ⟨-, -, -, ⟨%vF, HfF⟩, #HatF, -⟩
   iunfold srvFieldsAtM at HfF
   icases HfF with ⟨-, -, -, -, -, %HenvF, -⟩
   iunfold srvAtomicsM at HatF
@@ -539,7 +539,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- (auth-lease S4 item 7b) no lessor window at the server's environment (`srvEnvOk`)
   ihave #HsrvW := Hsrv
   iunfold isServerM at HsrvW
-  icases HsrvW with ⟨-, -, ⟨%vW, HfW⟩, -⟩
+  icases HsrvW with ⟨-, -, -, ⟨%vW, HfW⟩, -⟩
   iunfold srvFieldsAtM at HfW
   icases HfW with ⟨-, -, -, -, -, %HenvW, -⟩
   have hwin : E.win = none := HenvW.2.2.1.1
@@ -553,7 +553,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- the store invariant and the store's handle (`isServer`'s `srvKVInvsOff`)
   ihave #Hsrv3 := Hsrv
   iunfold isServerM at Hsrv3
-  icases Hsrv3 with ⟨-, -, -, #Hat3, -⟩
+  icases Hsrv3 with ⟨-, -, -, -, #Hat3, -⟩
   iunfold srvAtomicsM at Hat3
   icases Hat3 with ⟨-, -, #Hkvi⟩
   ihave ⟨#HkS, %Hkm⟩ := srvKVInvsM_kvStoreInvW s E γr $$ Hkvi

@@ -604,7 +604,7 @@ theorem isServerM_kvStoreInv (s : Loc) (γ : ApplyNames) (ci : Loc)
       □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗ ⌜envWitOk E⌝ := by
   iintro #H
   iunfold isServerM at H
-  icases H with ⟨-, -, -, #Hat, -⟩
+  icases H with ⟨-, -, -, -, #Hat, -⟩
   iunfold srvAtomicsM at Hat
   icases Hat with ⟨-, -, #Hk⟩
   iunfold srvKVInvsU at Hk
@@ -687,7 +687,7 @@ theorem mergedCreate_window_replay
   obtain ⟨hw1, hw2, hw3, hw4⟩ := Hwit
   -- the server's backend, its hooks and the protocol (`srvBeHooked`, `srvEnvOk`, `isServerCI`)
   iunfold isServerM at Hsrv
-  icases Hsrv with ⟨-, #HCI, ⟨%v, #Hf⟩, -, -, -, %Htb, -⟩
+  icases Hsrv with ⟨-, #HCI, -, ⟨%v, #Hf⟩, -, -, -, %Htb, -⟩
   -- (2026-11-06, `notes/begin-tok-plan.md`) `backend.Snapshot`'s instance, from the server's bound
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by unfold backend.rdPoolN at Htb; omega⟩
   iunfold srvFieldsAtM at Hf
@@ -739,7 +739,7 @@ theorem mergedCreate_window_replay
   subst hc
   ihave Hws : srvApi.wStQ (GF := GF) E.γs E.stq x.log x.crev $$ [Hws1 Hws2]
   · iunfold srvApi.wStQ; iframe Hws1 Hws2
-  iunfold srvBeOwn at Hbo lw
+  iunfold srvBeOwn at Hbo
   icases Hbo with ⟨%d, %hd, Hbe, Hg, #HbRO, HbPl, Hrt, Hlv, #Hsh, HrQ⟩
   have hdB : d = B' := srvBkTie_inj d B' (hd.symm.trans hBT)
   subst B'

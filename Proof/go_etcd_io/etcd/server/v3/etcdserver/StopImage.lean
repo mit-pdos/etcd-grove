@@ -208,7 +208,7 @@ theorem stop_imageAt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPr
   icases Hmi with ⟨%hobs, ⟨%u, #Him⟩, #Hrow⟩
   obtain ⟨hci, hterm, hrest, hre⟩ := hobs
   iunfold isServerM at Hsrv
-  icases Hsrv with ⟨-, -, -, Hat, -, -⟩
+  icases Hsrv with ⟨-, -, -, -, Hat, -, -⟩
   iunfold srvAtomicsM at Hat
   icases Hat with ⟨-, -, Hki⟩
   ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hki

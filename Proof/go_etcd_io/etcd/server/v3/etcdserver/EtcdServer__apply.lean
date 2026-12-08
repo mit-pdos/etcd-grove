@@ -295,7 +295,7 @@ theorem EtcdServer.apply.wp_proofOn
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
   iunfold isServerM at Hsrv
-  icases Hsrv with ⟨%Hrd, #Hsci, ⟨%sv, #Hfl⟩, #Hat, -, #Hrn, -⟩
+  icases Hsrv with ⟨%Hrd, #Hsci, -, ⟨%sv, #Hfl⟩, #Hat, -, #Hrn, -⟩
   ihave #Hat' := Hat
   iunfold srvAtomicsM at Hat'
   icases Hat' with ⟨#Hainv, -, #Hkvi⟩

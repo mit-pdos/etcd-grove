@@ -239,7 +239,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   -- (keepfix (c) step 1) `!raft.IsEmptySnap(apply.snapshot)`: `s.consistIndex.SetRaftTerm(apply.raftTerm)`
   ihave #HsrvG := Hsrv
   iunfold isServerM at HsrvG
-  icases HsrvG with ⟨-, #HsciG, -⟩
+  icases HsrvG with ⟨-, #HsciG, -, -⟩
   iunfold isServerCI at HsciG
   icases HsciG with ⟨#HcifG, #HisCIG, -, -⟩
   ihave #HrpkgG : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []

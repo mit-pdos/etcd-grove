@@ -121,7 +121,7 @@ theorem EtcdServer.snapshot.wp_proof
   ihave Hstor : srvSnapStor ms γs γr nk ai at' $$ [Hmsi]
   · iunfold srvSnapStor; iframe Hmsi HappliedAt Hncl Hrli; iexists Aw; iframe HAw; ipureintro; exact HAwp
   iunfold isServerM at Hsrv
-  icases Hsrv with ⟨%Hrd, #Hsci, ⟨%sv, #Hfl'⟩, #Hat0, -, #Hrn⟩
+  icases Hsrv with ⟨%Hrd, #Hsci, -, ⟨%sv, #Hfl'⟩, #Hat0, -, #Hrn⟩
   ihave #Hsci' := Hsci
   iunfold isServerCI at Hsci'
   icases Hsci' with ⟨#Hcif, #Hcii, #Hcinv, -⟩

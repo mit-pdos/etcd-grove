@@ -72,7 +72,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   icases Hmi with ⟨%hobs, ⟨%u, #Him⟩, #Hrow⟩
   obtain ⟨hci, hterm, hrest, hre⟩ := hobs
   iunfold isServerM at Hsrv
-  icases Hsrv with ⟨-, -, -, Hat, -, -⟩
+  icases Hsrv with ⟨-, -, -, -, Hat, -, -⟩
   iunfold srvAtomicsM at Hat
   icases Hat with ⟨-, -, Hki⟩
   ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hki

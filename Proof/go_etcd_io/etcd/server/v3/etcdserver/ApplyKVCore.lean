@@ -110,7 +110,7 @@ theorem srvApplyKVCore_commit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   iexists B
   iframe Hmb Hwt Htie
   iintro Hmb Htie
-  ihave Hkv : srvApplyKVW E Ch ua x $$ [Huo Hsw Hmb Htk Htie Hll Hrd Hcmp]
+  ihave Hkv : srvApplyKVW E (srvApi.srvChan γA lw) ua x $$ [Huo Hsw Hmb Htk Htie Hll Hrd Hcmp]
   · iunfold srvApplyKVW
     iexists wn
     isplitr

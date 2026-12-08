@@ -166,7 +166,7 @@ theorem isServerM_c0_le (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → 
     ⊢ isServerM s γ ci TM E ρ γr ={⊤}=∗ ⌜uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0⌝ := by
   iintro #Hsrv
   iunfold isServerM at Hsrv
-  icases Hsrv with ⟨-, -, -, #Hat, -⟩
+  icases Hsrv with ⟨-, -, -, -, #Hat, -⟩
   iunfold srvAtomicsM at Hat
   icases Hat with ⟨-, -, #Hkvi⟩
   ihave #Hkvi : srvKVInvs E γr $$ []

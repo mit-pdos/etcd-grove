@@ -127,7 +127,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
       -- and its grant ids distinct
       ihave #Hsrv3 := Hsrv
       iunfold isServerM at Hsrv3
-      icases Hsrv3 with ⟨-, -, -, #Hat3, -, -, -⟩
+      icases Hsrv3 with ⟨-, -, -, -, #Hat3, -, -, -⟩
       iunfold srvAtomicsM at Hat3
       icases Hat3 with ⟨-, -, #HkM⟩
       have hnlW : ∀ (k : GoString) (id : w64),
@@ -290,7 +290,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
     have hlm0 : γr.kv.lm = .none := by rw [← hlmk]; exact apply.AEnv.lm_of_lg_false hlgE
     ihave #Hsrv4 := Hsrv
     iunfold isServerM at Hsrv4
-    icases Hsrv4 with ⟨-, -, -, #Hat4, -, -, -⟩
+    icases Hsrv4 with ⟨-, -, -, -, #Hat4, -, -, -⟩
     iunfold srvAtomicsM at Hat4
     icases Hat4 with ⟨-, -, #HkM⟩
     ihave Hnil : |={⊤}=> ⌜(appliedTable γr A').ids = [] ∧ (appliedTableM γr A').ids = [] ∧

@@ -138,7 +138,7 @@ theorem snap_lg_nn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp
     isServerM s γ ci TM E ρ γr ∗ srvLgAddr s ↦□ lg ⊢ zapLoggerOk lg := by
   iintro ⟨#HS, #Hlg⟩
   iunfold isServerM at HS
-  icases HS with ⟨-, -, ⟨%v, #Hf⟩, -⟩
+  icases HS with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨#Hlg', #Hnn, -⟩
   icombine Hlg Hlg' gives %Heq
@@ -311,7 +311,7 @@ theorem snap_isRaftStatus
     apply.isRaftStatus (interface.mkOk EtcdServer.ty.PointerType #s) := by
   iintro ⟨#Hpkg, #HS⟩
   iunfold isServerM at HS
-  icases HS with ⟨-, -, ⟨%v, #Hf⟩, #Hat, -⟩
+  icases HS with ⟨-, -, -, ⟨%v, #Hf⟩, #Hat, -⟩
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, #Hlead, -⟩
   iunfold srvAtomicsM at Hat
@@ -346,7 +346,7 @@ theorem snap_isSnapshotServer
     apply.isSnapshotServer (interface.mkOk EtcdServer.ty.PointerType #s) E.FS := by
   iintro ⟨#Hpkg, #HS⟩
   iunfold isServerM at HS
-  icases HS with ⟨-, -, ⟨%v, #Hf⟩, -⟩
+  icases HS with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, %Henv, -⟩
   rw [Henv.1]
