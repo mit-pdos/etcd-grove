@@ -312,14 +312,23 @@ form of S2's restrictions, carrying the drift and the wall clock alike):
 ```lean
 def wallLimitSec : Int := 4891363200   -- 2125-01-01T00:00:00Z, seconds since the Unix epoch
 
-def ReadingCond (prev : Option (w64 × Nat)) (x : ClockRead) : Prop :=   -- x = (sec, nsec, mono, real)
-  (∀ p, prev = some p → driftOk p (x.2.2.1, x.2.2.2)) ∧
-  0 < sint.Z x.2.2.1 ∧ sint.Z x.2.2.1 < 2 ^ 62 ∧ time.wallMonoWindow x.1 ∧ sint.Z x.1 < wallLimitSec
+def ReadingCond (prev : Option (w64 × Nat)) : ClockRead → Prop
+  | (sec, _nsec, mono, real) =>
+    (∀ p, prev = some p → driftOk p (mono, real)) ∧
+    0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62 ∧ time.wallMonoWindow sec ∧ sint.Z sec < wallLimitSec
 
 def ReadingOk (s s' : ClockLocal) (e' : Expr) : Prop :=
   ∀ (sec : w64) (nsec : w32) (mono : w64) (real : Nat), e' = Val (PairV (PairV #sec #nsec) #mono) →
     s'.last = some (mono, real) → ReadingCond s.last (sec, nsec, mono, real)
 ```
+(Restated 2026-12-08 with named fields, no change of meaning, #90 7510106289: approved as
+`def ReadingCond (prev : Option (w64 × Nat)) (x : ClockRead) : Prop := (∀ p, prev = some p → driftOk p (x.2.2.1,
+x.2.2.2)) ∧ 0 < sint.Z x.2.2.1 ∧ sint.Z x.2.2.1 < 2 ^ 62 ∧ time.wallMonoWindow x.1 ∧ sint.Z x.1 < wallLimitSec`;
+`Clock.readingCond_eq` proves the two equivalent, by `Iff.rfl` on each reading. Upamanyu's condition with the
+approval: `clockSemStall`, `ClockStallStep` and `ClockStepSat` stay internal to the proof, named by no top-level
+statement, no `Spec/` file and no axiom; `etc/tcb-collections/lease-timing.txt`'s `nomention clockSemStall`/`ClockStallStep` lines check the axioms. `ClockStepSat`,
+Perennial's generic step condition, stays allowed (coordinator-E, #90 7510625687, option (a)): 21 axioms mention it,
+through `lease.leaseAnchor`'s `∃ S, ClockSemOk S` and Perennial's `bootReading`; ledger 2026-12-07, "Clock-generic soundness".)
 `4891363200` = 56613 days × 86400 s (155 years of 365 days, and 38 leap days: 1972 to 2124, 2100 not one).
 `ReadingOk s s' e'` is S2's `ClockReadingOk ReadingCond s e' s'` (`readingOk_iff`, by `Iff.rfl`), so a run under
 `Clock.EnvAssumption` takes only readings of `clockSemStall ReadingCond`, over which `ClockStepSat ReadingCond` holds

@@ -4,8 +4,8 @@ lessor's `refresh`, `expiry = Now().Add(extend + TTL)`, to its anchor, `notes/le
 Perennial's `time.Time.Add.spec` says only "some `Time`". Go's `Add`: when `t` carries a monotonic reading,
 `te := t.ext + int64(d)` and, unless that wraps (`d < 0 ∧ te > t.ext` or `d > 0 ∧ te < t.ext`), `t.ext = te`,
 else `stripMono`; `addSec` may also strip it (the wall seconds field); nothing sets the flag. So a result that
-carries one comes from a `t` that carries one, at `t.ext + d`. Interim: an axiom
-(`Proof/time/AddMonoInterim.lean`) until proved over Perennial's translation (`notes/perennial-changes.md`).
+carries one comes from a `t` that carries one, at `t.ext + d`. Proved over Perennial's translation
+(`Proof/time/AddMonoInterim.lean`; an interim axiom until 2026-12-08, `notes/perennial-changes.md`).
 Lean-first.
 -/
 module

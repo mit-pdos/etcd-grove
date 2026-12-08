@@ -151,7 +151,7 @@ theorem apply.applierV3backend.Txn.wp_proof
   iapply HΦ
   iunfold apply.applyTok
   iframe Hmr
-  icases Hout with (⟨%Herr, #He, HPre, ⟨%Hσ, Hw⟩, Hu, -⟩ |
+  icases Hout with (⟨%Herr, #He, Hkn, HPre, ⟨%Hσ, Hw⟩, Hu, -⟩ |
     ⟨%Hok, ⟨%te', Htrc⟩, -, #Hresp, Hhdr, #Hrrt, #Hknown', Hu, HPP⟩)
   · -- checkTxn's error
     isplitl
@@ -165,8 +165,12 @@ theorem apply.applierV3backend.Txn.wp_proof
       rw [hk]
       exact ⟨⟨t, ht, Or.inl ⟨rfl, fun hp hig => Herr.2.2.2 (txn.txnLeased_of_plainK t hp)
         ⟨hig, txn.pathsLeaseOk_plainK _ _ _ (txn.txnPlainK_branch t _ hp)⟩⟩⟩, fun _ _ h => by cases h⟩
+    -- (#90) the error with its key-not-found fact (`checkErrIsAt`)
+    ihave #Pt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn $$ []
+    · iPkgInit
+    ihave #HeA := txn.checkErrIsAt_intro _ t _ $$ Pt He Hkn
     simp only [apply.txnAnswerIs, apply.txnOutcomeIs, apply.rejErrIs, apply.Outcome.logAfter]
-    iframe Hres He
+    iframe Hres HeA
     isplitl []
     · ipureintro; exact Herr.1
     isplitl [Hw Hbk Htk Hhk Htie Hu Hard HltL]

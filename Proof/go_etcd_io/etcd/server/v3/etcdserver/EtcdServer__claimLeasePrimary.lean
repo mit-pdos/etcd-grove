@@ -91,6 +91,8 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
   ihave ⟨Hv0, %Hv0nn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$v0»
   iStructNamedSuffix Hv0 "A"
   ipersist MemberIdA
+  ipersist unknownFieldsA
+  ihave #HpuA := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.etcdserverpb.LeasePrimaryRequest _ _ rfl $$ unknownFieldsA
   ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
   iStructNamed Hirr
   ipersist ID
