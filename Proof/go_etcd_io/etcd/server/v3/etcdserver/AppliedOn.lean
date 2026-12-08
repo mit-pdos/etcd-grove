@@ -388,7 +388,7 @@ theorem authOn_false_of_off (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI 
       ⌜E.authOn = false⌝ ∗ srvApplyKV s E γw x ∗ kvApplied γr.raft γr.kv A x := by
   iintro ⟨#Hsrv, Hkv, Hka⟩
   iunfold isServer at Hsrv
-  icases Hsrv with ⟨-, -, -, Hat, -, -⟩
+  icases Hsrv with ⟨-, -, -, -, Hat, -, -⟩
   iunfold srvAtomics at Hat
   icases Hat with ⟨-, -, Hki⟩
   iunfold srvKVInvsOff at Hki
