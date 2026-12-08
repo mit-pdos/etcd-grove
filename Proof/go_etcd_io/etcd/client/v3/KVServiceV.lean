@@ -167,6 +167,125 @@ theorem etcdTxnSpecVLW_none (γk : KVNames) md t Φ Ψe :
 
 end viewL
 
+/-! ## A client registered at the wide `Txn` (#90 step 2, 2026-12-08: `txn.Commit.spec`'s leased arm)
+
+`isKvL`: `isKvW`'s `Txn` part at the wide view spec `etcdTxnSpecVLW`, which only the dist view registers (its
+`Txn` entry, `etcdKvSvcW`; `etcd_dist.isKvL_of_kvClientAt`). What `txn.Commit.spec`'s leased arm asks. -/
+
+section kvL
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+
+/-- **The `*kv` `api`'s endpoints serve `Txn` at the wide view spec** (persistent): `api` over endpoints `addrs`, each
+registering `Txn` at `etcdTxnSpecVLW γ wl` (leased writes admitted at the revocable lease mode), and the client's
+writes sent at most once unless `dup` (`kvDupNR`). -/
+def isKvL (api : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool) : IProp GF :=
+  iprop(∃ addrs : List GoString, kvObjAt api addrs ∗
+    ([∗list] a ∈ addrs, isGrpcRpcMd (Req := pbTxnRequest) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
+      (etcdTxnSpecVLW γ wl)) ∗ kvDupNR dup addrs)
+
+instance isKvL_persistent (api : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool) :
+    Persistent (isKvL (GF := GF) api γ wl dup) := by
+  have : ∀ a, Persistent (isGrpcRpcMd (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse (GF := GF)) a
+      go!"/etcdserverpb.KV/Txn" (etcdTxnSpecVLW (GF := GF) γ wl)) := fun a =>
+    isGrpcRpcMd_persistent (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse (GF := GF)) a
+      go!"/etcdserverpb.KV/Txn" (etcdTxnSpecVLW (GF := GF) γ wl)
+  unfold isKvL; infer_instance
+
+theorem isKvL_rpcTxn (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
+    ([∗list] a ∈ addrs, isGrpcRpcMd (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse) a
+      go!"/etcdserverpb.KV/Txn" (etcdTxnSpecVLW γ wl)) ⊢
+      isGrpcRpcsMd (Req := pbTxnRequest) (Rep := pbTxnResponse) addrs go!"/etcdserverpb.KV/Txn"
+        (etcdTxnSpecVLW γ wl) :=
+  isGrpcRpcsMd_of_each _ _ _ (fun _ => .rfl) addrs
+
+/-- A writing transaction's update at `γ`, plain or (at the revocable lease mode) leased, its writes within `wl`, is
+the wide view's `Txn` precondition at every attempt. -/
+theorem txnPre_VLW (conn : Loc) (om : GrpcMd) (γ : KVNames) (wl : Option KVWl) (t : TxnModel)
+    (Q : KVState → IProp GF) (hp : TxnModel.plain t) (hin : txnModelIn t) (hro : txn.txnReadonly t = false)
+    (hl : txn.txnPlain t ∨ (γ.lm = .revocable ∧ txn.txnLeased t)) (hw : KVOp.inWO wl (.txn t)) :
+    kvOpAu1 γ (.txn t) Q ⊢ attemptPre (Req := pbTxnRequest) (Rep := pbTxnResponse) conn om
+      (etcdTxnSpecVLW γ wl) t (txnStOk γ t Q) := by
+  iintro Hu
+  unfold attemptPre etcdTxnSpecVLW etcdTxnSpecVL
+  iintro %md -
+  isplitr
+  · ipureintro; exact fun _ => hw
+  isplitr
+  · imodintro; iintro %_; itrivial
+  isplitr
+  · ipureintro; exact ⟨hp, hin⟩
+  iexists Q
+  isplitl [Hu]
+  · unfold txnUpdKVL
+    iright; iright
+    isplitr
+    · ipureintro; exact ⟨hro, hl⟩
+    iexact Hu
+  iintro %m Hm
+  iapply (txnStOkV_K γ t Q m) $$ Hm
+
+/-- **`txn.Commit.spec`'s update, split**: the plain arms (the update `txnAu_W` takes), or the leased arm's facts, its
+registration `isKvL` and its update by the client's kind. -/
+theorem txnAuL_split (dup : Bool) (api : Loc) (γ : KVNames) (wl : Option KVWl) (t : TxnModel)
+    (Q : KVState → IProp GF) :
+    iprop(□?dup (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
+      (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
+        □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
+      (⌜txn.txnReadonly t = false ∧ txn.txnPlain t ∧ KVOp.inWO wl (.txn t)⌝ ∗
+        AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>) ∨
+      (⌜txn.txnReadonly t = false ∧ γ.lm = .revocable ∧ txn.txnLeased t ∧ KVOp.inWO wl (.txn t)⌝ ∗
+        isKvL api γ wl dup ∗
+        AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>))) ⊢
+    iprop(□?dup (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
+      (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
+        □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
+      (⌜txn.txnReadonly t = false ∧ txn.txnPlain t ∧ KVOp.inWO wl (.txn t)⌝ ∗
+        AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>)) ∨
+      (⌜txn.txnReadonly t = false ∧ γ.lm = .revocable ∧ txn.txnLeased t ∧ KVOp.inWO wl (.txn t)⌝ ∗
+        isKvL api γ wl dup ∗ writeUpd (!dup) (kvOpAu1 γ (.txn t) Q))) := by
+  cases dup
+  · simp only [intuitionisticallyIf, Bool.not_false]
+    unfold writeUpd kvOpAu1 kvAu1
+    iintro (H | H | H | ⟨%h, #HK, Ha⟩)
+    · ileft; ileft; iexact H
+    · ileft; iright; ileft; iexact H
+    · ileft; iright; iright; iexact H
+    · iright
+      isplitl []
+      · ipureintro; exact h
+      isplitl []
+      · iexact HK
+      iright
+      isplitl []
+      · ipureintro; rfl
+      iexact Ha
+  · simp only [intuitionisticallyIf, Bool.not_true]
+    unfold writeUpd kvOpAu1 kvAu1
+    iintro #H
+    icases H with (#H | #H | #H | ⟨%h, #HK, #Ha⟩)
+    · ileft; imodintro; ileft; iexact H
+    · ileft; imodintro; iright; ileft; iexact H
+    · ileft; imodintro; iright; iright; iexact H
+    · iright
+      isplitl []
+      · ipureintro; exact h
+      isplitl []
+      · iexact HK
+      ileft
+      imodintro
+      iexact Ha
+
+end kvL
+
 /-- Names the KV invariant cannot tell apart are of the same KV. -/
 theorem kvSame_of_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk') : kvSame γk γk' := by
   obtain ⟨h1, h2, h3, h4, -, -, h7, h8, -⟩ := h

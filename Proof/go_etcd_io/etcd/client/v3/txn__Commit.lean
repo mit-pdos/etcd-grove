@@ -176,6 +176,34 @@ theorem txn.Commit.wp_proof (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (h
     txn.Commit.spec (GF := GF) (hG := hG) := by
   intro tp addr api γ wl dup ci cd b Q
   iintro %Φ ⟨#Pc, Hlt, Hobj, #Hkt, #Hkv, %Hp, Hu, %Hsz⟩ HΦ
+  icases txnAuL_split dup api γ wl (txnWireOf b.model) Q $$ Hu with (Hu | ⟨%Hd, #HkL, Hu⟩)
+  rotate_left
+  · -- (#90) the leased arm: the wide view spec at `isKvL`'s endpoints
+    iunfold isKvL at HkL
+    icases HkL with ⟨%addrs, #Hko, #Hregs, #Hnr⟩
+    ihave Hobj := txnObjAt_conn tp api addr addrs ci cd b $$ [Hobj]
+    · iframe Hobj; iframe #
+    icases txnObjAt_kv tp addrs ci cd b $$ Hobj with ⟨%api', %conn, #Hkv', #Hkc, Hobj⟩
+    icases txnObjAt_outMD tp addrs ci cd b $$ Hobj with ⟨Hobj, %om, #Hom⟩
+    iapply (txn.Commit.wp_generic wp_retry_Txn wp_ContextError tp api' conn addrs ci om cd b
+      (etcdTxnSpecVLW γ wl) (txnStOk γ (txnWireOf b.model) Q)) $$ [Hlt Hobj Hu]
+    · iframe #
+      iframe Hlt Hobj
+      isplitl []
+      · iapply (isKvL_rpcTxn addrs γ wl) $$ Hregs
+      isplitl [Hu]; rotate_left
+      · ipureintro; exact ⟨Hsz, txnModelDepth_wire_plain_limit _ Hp.1⟩
+      iapply (txnReqPre_of_upd tp addrs dup _ _
+        (txnPre_VLW conn om γ wl (txnWireOf b.model) Q (txnWireOf_plain _ Hp.1) Hp.2 Hd.1
+          (Or.inr ⟨Hd.2.1, Hd.2.2.1⟩) Hd.2.2.2))
+      isplitl []
+      · iexact Hnr
+      · iexact Hu
+    inext
+    iintro %resp %err ⟨Hlt, Hout⟩
+    iapply HΦ
+    iframe Hlt
+    iapply (txnCallOut_st γ) $$ Hout
   ihave ⟨Hu, %Hw⟩ := txnAu_W dup γ wl (txnWireOf b.model) Q $$ Hu
   ihave Hu := txnAu_upd dup γ (txnWireOf b.model) Q $$ Hu
   iunfold isKvW at Hkv

@@ -25,6 +25,42 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-08: `txn.Commit.spec` gains a leased writing arm, for a client whose endpoints register `Txn` at the wide view spec (`client.isKvL`, dist-only): an auth-off client can commit a transaction with leased puts at the revocable lease mode (lease timing #90, step 2 of the Grant ripple track, after (c); leasetiming's law (a))
+
+- **Spec.** `Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`, `txn.Commit.spec` (and its docstring); it now imports
+  `Proof.go_etcd_io.etcd.client.v3.KVServiceV` (where the wide view spec is). `SpecPlan/Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`
+  admits any transaction, leased ones included ("with leases, `IgnoreLease`, nested"): this moves toward it.
+  - New (`client/v3/KVServiceV.lean`): `isKvL api γ wl dup := ∃ addrs, kvObjAt api addrs ∗ ([∗list] a ∈ addrs,
+    isGrpcRpcMd a "/etcdserverpb.KV/Txn" (etcdTxnSpecVLW γ wl)) ∗ kvDupNR dup addrs` (persistent): `isKvW`'s `Txn`
+    part at the wide spec. Only the dist view registers that spec (`etcdKvSvcW`'s `Txn` entry); `etcd_dist.isKvL_of_kvClientAt`
+    (`dist/KVClientDist.lean`, proved from the view entry, as `isKv_of_kvClientAt`): `Γ.auth = false →
+    kvClientAt cl api eps V Γ ⊢ client.isKvL api Γ.kv none false`.
+  - `txn.Commit.spec`'s update, before `□?dup (A ∨ B ∨ C)` (A: read-only, no update; B: read-only, linearizable, `□ AU`;
+    C: `⌜txnReadonly tw = false ∧ txn.txnPlain tw ∧ KVOp.inWO wl (.txn tw)⌝ ∗ AU … (kvOpStep (.txn tw)) … COMM Q σ`),
+    after `□?dup (A ∨ B ∨ C ∨ D)`, A, B, C unchanged, with
+    ```
+    D := ⌜txn.txnReadonly tw = false ∧ γ.lm = .revocable ∧ txn.txnLeased tw ∧ KVOp.inWO wl (.txn tw)⌝ ∗
+           client.isKvL kv γ wl dup ∗
+           AU <{ ∃∃ σ, etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+             <{ etcdKV γ (kvOpStep (.txn tw) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>
+    ```
+    (`tw = txnWireOf b.model`; C's update verbatim). The rest of the precondition (`isKvW kv γ wl dup`,
+    `TxnModel.plain b.model ∧ txnModelIn tw`, `txnSizeOk tw`) and the whole post are unchanged.
+  - Proof side: `txn.Commit.wp_proof` splits the update (`client.txnAuL_split`); C's case is the old proof; D's is
+    `txn.Commit.wp_generic` at `etcdTxnSpecVLW γ wl` over `isKvL`'s endpoints (`isKvL_rpcTxn`, `txnPre_VLW`). Callers
+    building C (`iright; iright`) add `ileft` (`CallDistLinked`, `KvCommit`, `EtcdClientDist`, `kubernetes/View`, ...).
+- **Defect.** Since (c) the dist view's `Txn` entry admits a leased transaction at `.revocable`, but no client spec could
+  send one: `txn.Commit.spec`'s writing arm asks `txn.txnPlain`, and its registration (`isKvW`) is at the plain view spec.
+  The leasetiming workload's acquisition (`Txn(If CreateRevision(k/own) = 0 Then Put(k/own, "", WithLease(L)), Get(k)) …`)
+  is such a transaction.
+- **Evidence.** `etcdTxnSpecVLW` (KVServiceV) is what `Serve_dist`'s auth-off `Txn` entry serves (ledger "third part" above);
+  the arm's proof is `wp_generic` at it, with `txnStOk`'s post (`txnStOkV`, the same as the plain spec's).
+- **Who loses what.** Nothing: a new disjunct (a weaker precondition). Its extra fact `isKvL` is one only a dist client of an
+  auth-off view has (an in-process client's members are tied by `kvSame`, which omits `lm`: the ledger's "third part"), so
+  no in-process client gains a claim. Callers' statements are unchanged; their proofs pick C by one more `ileft`.
+- **Decision.** approved (plan), the coordinator, 2026-12-08 (the step after (c): "a client-facing leased `txn.Commit`, a
+  dist-only registration at `etcdTxnSpecVL`").
+
 ## 2026-12-08: real auth-off leased transactions, third part (option (c)): the dist view's `Txn` entry admits a leased transaction at the revocable lease mode, and `Serve_dist.kvNR.law` ties the member's KV names to the view's by `kvCongr` (lease timing #90, step 2 of the Grant ripple track; the plan of the entry "first part" below)
 
 - **Spec.** The dist view (`Proof/.../examples/etcd/dist/S2Interim.lean`, what `Spec/.../dist/ServeDist.lean`'s

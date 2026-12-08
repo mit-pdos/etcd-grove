@@ -93,7 +93,7 @@ theorem txnCommitKv_of (hCommit : txn.Commit.spec (GF := GF) (hG := hG)) :
         iexact h
     · simp only [hwr, Bool.not_true] at hro
       simp only [↓reduceIte]
-      iright; iright
+      iright; iright; ileft
       isplitl []
       · ipureintro
         exact ⟨hro, ⟨(linkv.txnPlain_txnOf cs t e).1, (linkv.txnPlain_txnOf cs t e).2⟩, KVOp.inWO_none _⟩
