@@ -763,6 +763,29 @@ theorem nearOn_swap_outside {f : E → Int} {D : Int} {a c k : Nat} {L L' : List
   rw [hrest q (by omega) (by omega)] at hv
   exact h p q u v hpq hw hu hv
 
+/-! ## `Sort`: the start and the end of `pdqsort` -/
+
+/-- At the start the whole list is the one unsorted range. -/
+theorem nearW_undone_whole {f : E → Int} {d : Int} {n : Nat} {l : List E} (hn : l.length ≤ n) :
+    nearW f (undoneW [(0, n)]) d l := by
+  intro p q x y _ hw _ hy
+  have h := hw (0, n) (by simp)
+  simp only at h
+  have := lt_length_of_some hy
+  omega
+
+/-- At the end no range is left. -/
+theorem nearSorted_of_undone_nil {f : E → Int} {d : Int} {l : List E}
+    (h : nearW f (undoneW []) d l) : nearSorted f d l :=
+  nearW_mono h (fun _ _ _ _ I hI => by simp at hI) (Int.le_refl _)
+
+/-- A list of at most one element is sorted. -/
+theorem nearSorted_short {f : E → Int} {d : Int} {l : List E} (h : l.length ≤ 1) :
+    nearSorted f d l := by
+  intro p q x y hpq _ hx hy
+  have h1 := lt_length_of_some hy
+  omega
+
 /-! ## `pdqsort`'s loop: the current range apart from `U` -/
 
 /-- No range of `U` meets `[a, b)`. -/
