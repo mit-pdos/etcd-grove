@@ -1,9 +1,13 @@
 # Lease timing, stage B: the lessor ghost, the promises' authority, and the floor (design, for review)
 
-**Size: about 5,950 lines (±1,000), above the 5k mark** (§8). Revision 2 (this one) adds what the review found
-missing: the promote token and its crash invariant (H2), `remainingTTL = 0` (H4), the epoch owner in `W` (M2),
-the lessor's missing clauses (M3) and `τ0` threaded on the renew path (§6, adopted). The server side above the
-lease package is most of it.
+**Size: about 6,300 lines (±800), above the 5k mark** (§8; re-review 2 put it at 6,200-6,700; r3 drops the lease budget).
+
+**Held (re-review 2, #90 7512245450):** step 4 onward waits for the fork's combined pin with the saturating sum
+(N2, decided: B1 = (c) with saturation, Upamanyu #90 7512315263), `promoteDelay`'s own saturation (§0), the token
+home's crash invariant (N1, to settle with etcd-grove-03), and the rulings on N4's open sources (§1.2, §6 point 5).
+This is r3 (below). The server side above the lease package is most of the size: the promote token and its
+crash homes (H2, N1), `remainingTTL = 0` (H4), the epoch owner in `W` (M2), the lessor's clauses (M3), `τ0` on
+the renew path.
 
 #90, item 1, choice (A) (coordinator-E 7510851262). This note is the design, written before any code. It
 closes the `KV-DEP: §10` `sorry` of `EtcdServer.revokeExpiredLease.wp_proof` without a vacuous closure and
@@ -11,7 +15,11 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
 
 **Revisions.**
 - r1 (`d1c64b5e46`), r1.1 (`ddf38d23e8`: no `pile` kind; the `KVNames.clk`/`lp` tie).
-- r2 (this one): the spec review of r1 (`/shared/tmp/stage-b-review-2026-12-08.md`, #90 7511526405), each
+- r3: re-review 2 (`/shared/tmp/stage-b-review2-2026-12-08.md`, #90 7512245450), its findings tagged `[N1]`…`[N5]`,
+  `[M-b]`, `[M-c]`, `[L-a]`…`[L-c]`: the token's durable and volatile homes (N1); the refresh's overflow and its
+  decision, B1 = (c) with a saturating sum (N2, N3, Upamanyu #90 7512315263; the lease budget dropped); leases
+  without a monotonic reading (N4); the combined fork pin (N5).
+- r2: the spec review of r1 (`/shared/tmp/stage-b-review-2026-12-08.md`, #90 7511526405), each
   finding answered where the design changes, tagged `[H1]`…`[L3]`; the coordinator's adoptions of the review's
   §6 recommendations; B1 = (c), the integer form of the fork's `lease-fix10` (`25bfbf4`, `promoteDelay`),
   pending Upamanyu's confirmation.
@@ -25,6 +33,11 @@ as they are:
 - `expiryEvK_of_commit`;
 - `revokeEvOwn`'s `some` arm carries `£ 1 ∗ promisesPastUpTo γk L c`.
 
+**The fork pin** [N5]: `lease-fix10` (`25bfbf4`, `promoteDelay`) and `lease-fix11` (`73400ee`, `Promote` closes
+the old `demotec`, L4) are **siblings** off `84bbc6b`; neither contains the other. The pin will be a commit
+combining whichever are chosen (both, if B1 = (c) and fix11 are confirmed), and §5's `Promote` row is re-run on
+it: with fix11, `Promote`'s body begins by closing the old channel, which persists the old epoch's `ee` entry.
+
 This note adds the ghost state that proves them. Go line numbers are at the fork's `84bbc6b` (read from the
 `etcd-fix9` checkout, not `.lake/go-src/etcd`, which is at `8c28a42`), except `Promote`'s pile-up, at
 `25bfbf4`:
@@ -35,7 +48,8 @@ This note adds the ghost state that proves them. Go line numbers are at the fork
 
 ## 0. Summary for the reviewer
 
-**(B1) The pile-up's float step: (c), the integer form, assumed** (review H3, M4, M5; Upamanyu to confirm).
+**(B1) The pile-up's float step: (c), decided** (Upamanyu, #90 7512315263): upstream's float `delay` replaced by
+its exact integer truncation, plus saturation; within ±1 ns on etcd's range (review H3, M4, M5; N2 below).
 - At `84bbc6b`, `Promote`'s pile-up computes `delay` in float64 (`ls:562-566`), which Perennial leaves
   uninterpreted (`ArbitraryInt` at the conversion): the floor is unprovable as modelled.
 - The fork's `lease-fix10` (`f2c6bf9`, `25bfbf4`) computes it in integers: `promoteDelay(expires, target, gap)`
@@ -51,12 +65,49 @@ This note adds the ghost state that proves them. Go line numbers are at the fork
 - The rate is pinned in `lessorCfg` [M5; coordinator-E 7511900390]: `leaseRevokeRate = 1000`, so `target =
   750`. This is fixed by the code, not assumed: etcd's only `NewLessor` call (`srv:358`) passes a `LessorConfig`
   without the field, and `newLessor` takes `defaultLeaseRevokeRate = 1000` for 0 (`ls:227-229`).
-- `promoteDelay`'s range at `target = 750` needs `expires/750 ≤ 9.22·10^9`, i.e. fewer than about `6.9·10^12`
-  leases. `receiptBound ≤ 2^42` does not fit the adequacy's `2^48` (§6, point 7), so `Promote.spec` takes
-  `⌜L.length < 2^42⌝` on its live-id list instead (no `receiptBound`), which the apply thread **derives**: a grant
-  pays `2^6` step receipts on its proposal path, deposited with the committed grant id (coordinator-E
-  7512045487, option (ii); §6 point 7).
+- `promoteDelay`'s range at `target = 750` is `expires/750 ≤ 9.22·10^9`, fewer than about `6.9·10^12` leases;
+  past it, it must saturate too (N2 below). No lease-count premise (r2's derived `2^42` budget is dropped, §6
+  point 7).
 - The fork change goes in `etc/goose.py`'s fork list, with the pile-up row re-run (§5).
+
+**(N2, N3) The refresh's sum, decided: B1 = (c) with saturation** (Upamanyu, #90 7512315263). The fork
+replaces upstream's float `delay` by its exact integer truncation, plus saturation; within ±1 ns of upstream on
+etcd's range. The refresh's sum `delay + extend + ttl·Second` saturates within `int64`, always to a **later**
+expiry than the exact value (fork agent: `lease-fix10`, then the combined `lease-fix10-11`).
+- **The sum.** The pile-up refreshes with `l.refresh(delay + extend)` (`ls:566` at `25bfbf4`), and `refresh`
+  computes `extend' + time.Duration(l.getRemainingTTL())*time.Second` in `int64` (`lg:85`), with `extend' =
+  delay + D` and `getRemainingTTL() = ttl` (H4): `delay + D + ttl·10^9`, which must stay below `2^63 ≈ 9.223·10^18`.
+- **Which inputs wrapped** (before saturation). `ttl ≤ MaxLeaseTTL = 9·10^9` s (`ls:40`), so `ttl·10^9 ≤ 9·10^18`
+  and about `2.2·10^17` ns is left; `D = 10^9` (§6 point 3); `delay ∈ [q − gap, q − gap + 1]`
+  (`promoteDelayZ_bounds`), `q = ⌊10^9·k/750⌋`, `−gap` up to the second loop's elapsed time (below `2^62`, the
+  clock's range, `EnvFacts.lean`). With leases at `ttl ≈ MaxLeaseTTL` in one window: (a) `k > 1.65·10^11 ≈
+  2^37.3` leases (`q > 2.2·10^17`), or (b) any `k > 750` with the loop stalled about 7 years. The wrapped duration
+  is about `−9·10^18`: the expiry is centuries in the past (by the monotonic reading, or by the wall clock when
+  `addSec` strips it, go1.27.3 `time.go:192-203`), the lease is `Expired` at once and revoked, below L1's floor.
+  (`nextWindow = baseWindow + delay`, `ls:565`, can wrap too; harmless: the wrapped value is smaller, and
+  `remL ≤ wrapped` implies case 2's bound over `ℤ`.)
+- **Why saturation closes it.** The floor is a lower bound on the new expiry. A saturated sum is `≥` the exact
+  one, which is `≥` the floor (§2.2, over `ℤ`): so the floor holds whether or not the sum saturates. A saturated
+  duration (`MaxInt64`, 292 years) makes `Time.Add` drop the monotonic reading (the wall seconds pass 2157 from any
+  reading after 1885): the lease is in N4's wall-stripped class, recorded with `m ≥ 2^62`, never sealed, never
+  `Expired` in the wall window. **`Promote.spec` gets no new `receiptBound` premise**: r2's `2^42` budget is
+  dropped (§6 point 7).
+- **What still needs a bound, and why.**
+  - **`promoteDelay`'s own range** (`ls:594-596`): `q = Second·(e/t) + …` overflows once `e/t > 9.22·10^9`
+    (`e > 6.9·10^12` leases at `t = 750`), and `d = q − gap` once `q − gap ≥ 2^63`. The lessor's map is only
+    known to be below `receiptBound = 2^48 + 1 ≈ 2.8·10^14` (`preceipt_lt`), which does not exclude it. A wrapped
+    `q` is not `≥` the exact value, so the refresh's saturation does not help. **Needed: `promoteDelay` saturates
+    too** (`q` and `d` at `MaxInt64`, a later delay, hence a later expiry), or a count bound of `6.9·10^12`
+    (§6 point 7's budget, sized down). Asked of the fork agent with this revision.
+  - **The sort's existing premise** `receiptBound GF ≤ 2^62` (r1's, `lessor__Promote.lean:48`: `sort.Sort` takes at
+    most `2^62` elements) stays as it is; it is not new and the callers discharge it (`2^48 + 1 ≤ 2^62`).
+- **Upstream wraps the same way.** At `f061acd09` (etcd main), `refresh` is the same (`lease.go:84-89`), `Promote`'s
+  pile-up is `l.refresh(delay + extend)` (`lessor.go:527`) with `delay = time.Duration(float64(time.Second)·
+  (float64(expires)/750) − float64(remaining − baseWindow))` (`:521-525`), `extend = s.Cfg.ElectionTimeout()`
+  (`server.go:1960`), and `Grant` accepts `ttl ≤ MaxLeaseTTL = 9·10^9` s (`lessor.go:40`). So (a) about
+  `1.65·10^11` maximal-TTL leases in one window, or (b) a seven-year stall of the second loop, wraps upstream's
+  sum and revokes the lease at once, before its TTL. A `nonissues/` candidate (far beyond real use; no Go
+  demonstration yet), not an `issues/` one.
 
 **The size** is above (top of the note). **Specs above the lease package that change** (they need
 coordinator-E's OK before anything is built on them; §2.3):
@@ -123,8 +174,10 @@ structure XEntry where
 
 **An entry's bound** [H1]. The invariant keeps, for every entry, `entryOk x := x.E = reachBound x.a x.m` and
 `Clock.bootReading x.a` (persistent, a reading of the lessor's boot). So `E` is a lower bound of the real time at
-which the clock reaches `m`, valid against **every** reading `y` of the boot with `v_y ≥ m`
-(`reachBound_le_pair`, the pairwise drift law between two readings of one boot): `x.E ≤ τ_y`. That is the seal's
+which the clock reaches `m`, valid against every **later** reading `y` of the boot with `v_y ≥ m` [L-a] (`reachBound_le_pair`,
+`RealTime.lean:89-90`, which also needs `v_a ≤ v_y`; a pile-up entry's `m` can be below its anchor's `v`):
+`x.E ≤ τ_y`. The invariant keeps `machineClockLb x.a.1` beside the anchor, so the seal's reading, later than the
+anchor, has it. That is the seal's
 `x.E ≤ τn`. Each writer's choice of anchor:
 - a new expiry (`refresh`, `refreshKeepLater` taking the new value): the writer's own reading `a`, so `E =
   reachBound a m`; `(mono)` against the previous entry `o` of the epoch is `reachBound_later_ge` (the upper drift
@@ -161,8 +214,8 @@ primary and `ε ↪[γt.ee]□ ()` (`epochEnded γl ε`) once it ended:
 
 ```lean
 def lessorTimeInv (γl : GName) : IProp GF := iprop(∃ (H : GMap w64 (List XEntry))
-    (Sl : GMap (w64 × Nat) XEntry) (Ee : GMap Nat (DFrac × Unit)) (Es : GMap Nat (Rat × w64 × Duration)),
-  ([∗map] id ↦ h ∈ H, xhistHalf γl id h) ∗ ghost_map_auth γt.sl 1 Sl ∗ ghost_map_auth γt.ee 1 Ee ∗
+    (Sl : GMap (w64 × Nat) XEntry) (Ee : GMap Nat Unit) (Es : GMap Nat (Rat × w64 × Duration)),
+  ([∗map] id ↦ h ∈ H, xhistHalf γl id h) ∗ ghost_map_auth γt.sl 1 Sl ∗ ghost_map_auth γt.ee 1 Ee ∗ -- the fraction is in the element
   ghost_map_auth γt.es 1 Es ∗
   -- (anchor) every entry's bound is its anchor's, the anchor a reading of this boot [H1]
   ([∗map] id ↦ h ∈ H, [∗list] x ∈ h, ⌜entryOk x⌝ ∗ Clock.bootReading x.a) ∗
@@ -222,14 +275,26 @@ obligation [L3].
 fixed by the code (`srv:358` passes none, `ls:227-229` defaults it to 1000), not by an assumption. (Changed in
 step 4's one fingerprint round, not before.)
 
-**L1, leases without a monotonic reading** [review L1]. `Time.Add` strips the monotonic reading on overflow
-(`ttl` near `MaxLeaseTTL`, 9·10^18 ns, plus a monotonic value above about 2.2·10^17 ns): such a lease's
-`Remaining` falls back to the wall clock (`lg:139`). The clock model bounds the monotonic clock below `2^62`
-(`EnvFacts.lean`), which does not exclude it. The design: entries are recorded only for expiries with a
-monotonic reading; a lease whose expiry has none is in the expiry tie's third arm, and is never `Expired` in the
-model (its wall expiry is more than 146 years ahead, past the clock's wall window before 2125, `EnvFacts.lean`),
-so it is never sealed and needs no floor. The sort's key for it (§2.2) is the open point: to settle at the
-`Promote` floor step (§6, point 4).
+**Leases without a monotonic reading** [N4; r2's L1 misjudged them]. They are **client-reachable**. `Time.Add`
+strips the monotonic reading whenever the wall seconds leave Go's packed window, 1885 to 2157 (`addSec`, go1.27.3
+`time.go:192-203`), and the model's wall clock is anywhere in `[1885, 2125)` (`EnvAssumption.lean:26-37, 79`): a
+lease of `ttl ≳ 1.0·10^9` s (32 years, below `MaxLeaseTTL`) granted or renewed at a wall reading near 2125, or of
+`ttl > 2157 − now`, has none. Two other sources: the monotonic sum's overflow (`time.go:1182-1186`, `ttl > 146`
+years), and N2's wrap. Such a lease's `Remaining` falls back to the wall clock (`lg:139`).
+- **Entries:** a write that gives (or keeps) an expiry with no monotonic reading is recorded, with an unreachable
+  `m := max(2^62, v_a + ttl·10^9)` and `E = reachBound a m`. The clock stays below `2^62` (`EnvFacts.lean`), so
+  the entry is never sealed (a seal needs `machineClockLb m`); `promise_le_reach` gives `Renew`'s post
+  (`m ≥ v_a + ttl·10^9`); `(mono)` holds, since a no-mono expiry stays so (a later `now + ttl` with a reading has
+  wall seconds below 2157 and is not `After` it, `refreshKeepLater`, `lg:97-104`), and the next mono entry is a new
+  epoch's; L1 holds (`E` is huge).
+- **The expiry tie's third arm** is "no monotonic reading, and the last entry has `m ≥ 2^62`".
+- **"Never `Expired`"** holds only for the `addSec` strip: the wall expiry is past 2157 and the wall reading below
+  2125. It fails for the monotonic-overflow strip (`ttl > 146` years from a wall reading before 1979, which the
+  model allows: the wall expiry is then before 2125). N2's wrap is gone with the saturation (§0), and a saturated
+  expiry is in the `addSec` class. **The monotonic-overflow strip is still open**: such a lease's `Expired` follows
+  the wall clock, which the model does not tie to real time. It needs a wall-clock lower bound of 1979 in the clock
+  model (a trust change; real wall clocks are past 2026) or a TTL cap of 146 years: the user's ruling.
+- **The sort's key** is §6 point 5 (open, and not a corner: the class is reachable).
 
 ### 1.3 Server-level ghost (package `etcdserver`, defs tier)
 
@@ -252,11 +317,26 @@ The ghost:
 - **the token** `promoTok γk c := c ↪[γk.lt.eo] (DfracOwn 1) none`, minted by `kvInv`'s commit step for a claim
   entry (its number `c = kvClaim` of the prefix it ends, its member `m`), and given to member `m`'s durable
   invariant;
-- **the durable invariant** of member `m` (beside the consistent index's, in the restart's crash invariant):
-  `[∗ for every committed claim entry naming m at index i > ci_m] promoTok γk c`, with `ci_m` the backend's
-  **persisted** consistent index. `ForceCommit` is the step that raises the persisted `ci_m` to `≥ i`: the token
-  for `i`'s claim leaves the invariant there, to the apply thread. A crash before it leaves the token in place
-  (the entry is replayed); a crash after it loses the token (the entry is never applied again);
+- **its two homes** [N1] (r2 said `ForceCommit` is the step that persists the claim, which is false: the claim's
+  write and the consistent-index hook are in the batch transaction from `tx.Unlock()`, `lp:87`, the hook
+  `srv:2515-2521`, and any later commit persists them):
+  - **durable** (survives a crash): `[∗ committed claim entries naming m at index i > ci_m] promoTok γk c`, with
+    `ci_m` the backend's **persisted** consistent index;
+  - **volatile** (lost at a crash): `[∗ claim entries naming m at index i ≤ ci_m, applied to the backend, not yet
+    spent] promoTok γk c`;
+  - **every step that raises the persisted `ci_m` moves tokens from the durable home to the volatile one**: the
+    backend's background commit every `batchInterval` (`be:466-482`), `batchTxBuffered.Unlock` at `batchLimit`
+    or with deletes pending (`batch_tx.go:328-345`), `ForceCommit` (`lp:98`), the graceful stop's
+    `CommitAndStop`, and `applySnapshot`'s backend swap. Their specs (or the backend's crash-mode payload,
+    `bSynced`, `backend__ForceCommit.lean:30-36`) carry the move;
+  - `ForceCommit`'s post gives the persisted `ci_m ≥ i`, so the apply thread takes `i`'s token from the volatile
+    home there. A crash before the persist leaves the token durable (the entry is replayed); a crash after it
+    loses the volatile token (the entry is never applied again). A snapshot covering the member's own unapplied
+    claim drops that token, never promoted (`loadLeaseClaim` only demotes, `lp:116-126`). Another member cannot
+    promote (the token is minted for the named member; the others demote, `lp:100-101`), and a replay cannot
+    spend a token twice (it is exclusive);
+  - **where this crash invariant lives: to settle with etcd-grove-03** (the restart proof's owner;
+    `bootstrap.wp_proofRestart`, `InvRestart.lean`'s `srvDiskImage`);
 - **the spend**: `leasePromote(c)` updates the token to `c ↪[eo]□ some γl` *before* calling `Promote` [M2] and
   passes it into `Promote`'s `□ W γl L c`. The persistent entry is unique (an owned and a persisted entry of one
   key are exclusive), so `c ↦ γl` names one lessor of one boot of one member: the (S) case's "same `γl` by `eo`"
@@ -323,8 +403,9 @@ lessor's invariants change, so the fingerprints move once [M6]):
 
 `W` is monotone in `ids` (the law of §1.2).
 
-**The apply thread's epoch tie** (beside `apply.claimHalf`): `epochHalf γl ε ∗ (⌜ε = cl⌝ ∨ epochEnded γl ε)`, with
-`cl` the latest applied claim.
+**The apply thread's epoch tie** (beside `apply.claimHalf`): `epochHalf γl ε ∗ ⌜ε ≤ cl⌝ ∗ (⌜ε = cl⌝ ∨ epochEnded γl
+ε)`, with `cl` the latest applied claim [M-b: `leasePromote`'s `ε < index` needs `ε ≤ cl`; it holds at boot (0), at
+a promote (`= cl`) and across `loadLeaseClaim`, since claim numbers only grow along the log].
 - At boot: `NewLessor`'s `epochEnded γl 0` with `ε = 0` [M3.2].
 - `ApplyLeasePrimary(own)`: `ForceCommit` hands it the token (H2), `leasePromote(n)` spends it and gives
   `ε := n = cl`.
@@ -339,8 +420,13 @@ lessor's invariants change, so the fingerprints move once [M6]):
 **The lease bucket** [H4]: the backend's lease records hold `rem = 0` (`leaseEnc id t 0`), an invariant of the
 lease bucket's image (`ImageLeases.lean`), which `NewLessor`'s and `Recover`'s `initAndRecover` read (`ls:869`).
 It is kept because `Grant` persists `remainingTTL = 0` (a new lease, `lg:42-49`) and `Checkpoint`, the one other
-writer, takes `rem = 0` (§2.1): the server admits no `LeaseCheckpoint` request (`apply/Chain.lean:2255`:
-`reqFacts` needs `E.RW`, which is the server's `False`), so apply's `Checkpoint` caller is unreachable.
+writer, takes `rem = 0` (§2.1). Apply's `Checkpoint` caller is unreachable because no checkpointer is installed [L-c]:
+`NewServer.spec` turns the feature off and `lessorInv` records `cp = nil` (`InvBoot.lean:286-289`), so no member
+proposes a `LeaseCheckpoint` (`srv:408-419`), and the proposal and dispatch facts give `rq.leaseCheckpoint = none`
+(`uberApplier__dispatch.lean:1079`, `DispatchKVL.lean:1147`). (r2 said `E.RW` is the server's `False`; it is a
+real write right, `E.RW = srvRestRWH γB H`, `InvApplier.lean:864`, `InvRest.lean:758`.) The bucket's writers are
+only `Grant` (`ls:317`), `Checkpoint` (`ls:380`) and `Revoke`'s delete (`ls:362`); a snapshot's bucket is another
+member's, under the same invariant.
 
 ## 2. The spec changes
 
@@ -364,6 +450,8 @@ after:   ∀ … (τ0 : Option Nat) (c : Nat),
   `promiseUntil τ ttl ≤ x.E` by `promise_le_reach` (`τ ≤ τ_a`, the read's `ownRealTime`; `m ≥ v_a + ttl·10^9`),
   with `keepAnchor_ge_new` in the keep case.
 - `x.t = ttl`: `remainingTTL = 0` [H4], so `refreshKeepLater` extends by `ttl`, which Renew returns (`ls:489`).
+- A refresh that gives (or keeps) an expiry with no monotonic reading records an entry with `m ≥ 2^62` (§1.2,
+  N4), so the post holds for it too.
 - `c ≤ ε`: the caller's lower bound against the lock's `q/2` [M1].
 - The proof's new step: at the re-check (`ls:470`), inside `expired()`'s read update, `lessorTimeInv` holds no
   seal of `(id, ε)`. A seal would hold `machineClockLb x.m` with `x` the current entry (the expiry tie, M3.3),
@@ -375,7 +463,7 @@ fact about rounding [M4]:
 ```
 before:  ∀ lp γl d, {{ … ∗ levelTok lessorLvl ∗ ⌜threadBound⌝ ∗ ⌜receiptBound GF ≤ 2^62⌝ }} … {{ levelTok lessorLvl }}
 after:   ∀ lp γl d (ε n : Nat) (L : List w64) (PQ : Nat → w64 → IProp GF),
-         {{ … ∗ levelTok lessorLvl ∗ ⌜threadBound⌝ ∗ ⌜L.length < 2 ^ 42⌝ ∗ ⌜ε < n⌝ ∗
+         {{ … ∗ levelTok lessorLvl ∗ ⌜threadBound⌝ ∗ ⌜receiptBound GF ≤ 2^62⌝ ∗ ⌜ε < n⌝ ∗
             epochHalf γl ε ∗ leaseLiveList γl L ∗ ([∗list] id ∈ L, □ lessorWp γl id n) ∗ □ lessorW γl L n ∗
             Clock.readAU clockMinReading PQ }} …
          {{ levelTok lessorLvl ∗ epochHalf γl n ∗ leaseLiveList γl L ∗
@@ -389,8 +477,8 @@ after:   ∀ lp γl d (ε n : Nat) (L : List w64) (PQ : Nat → w64 → IProp GF
 - `PQ` runs at the first lease's `refresh` clock read (`ls:529`). The server creates `promoRecK` there.
 - `Promote` appends one `.promote` entry per lease, its final expiry, before it releases the lock (the pile-up
   loop's intermediate values are seen by nobody). L1 by §2.2's floor.
-- `L.length < 2^42`: `promoteDelay`'s range at `target = 750` (§0), derived by the caller from the grant
-  budget (§6 point 7); `receiptBound` leaves the spec.
+- `receiptBound GF ≤ 2^62` is r1's, the sort's (`sort.Sort` takes at most `2^62` elements), unchanged and
+  discharged by the callers (`2^48 + 1`); no new bound: the floor holds by saturation (§0, N2).
 
 **`lessor.Demote.spec`:**
 
@@ -477,7 +565,9 @@ That is `notes/sort-gapless.md` §2, in Lean.
 - **case 2** (`nextWindow = base + delay_p`, `ls:567`): needs the **upper** bound on `delay_p` (`hi = 1`) and
   `A_l − A_p ≥ 1` (`rate_step`: `target = 750 ≤ 10^9`, from `lessorCfg` [M5]); with `t ≥ u_p`, `T1 ≤ τ_b`, `s ≤ T0` and
   near-sortedness `e_b − e_p ≤ T1 − T0` (`b` precedes `p` in `l'`): `t + delay_l ≥ s` (`pile_floor_case2`);
-- `rem − base` does not overflow: both are of monotonic expiries below `2^62 + ttl` and `rem ≤ nextWindow`.
+- the refresh's sum `delay + D + ttl·10^9` would wrap at code limits; the fork
+  saturates to a later expiry (§0, N2), so the floor over `ℤ` bounds the saturated one too; `promoteDelay` must
+  saturate as well (or the lease count be below `6.9·10^12`); `rem − base` and `nextWindow` are harmless (§0).
 
 Both give `t + delay_l + D + TTL ≥ s + D + TTL`, in monotonic nanoseconds. The real-time form for L1 is
 `x.E = reachBound (t_mono, τ_t) (t_mono + delay + D + TTL) ≥ τs + (D + TTL)/(1+ρ)` (`reachBound_floor`): it holds
@@ -505,9 +595,6 @@ never pile-refreshed before it is read.
 | `KVNames` | one field `lt : LeaseTimeNames` |
 | `kvInv`'s grant commit arm | mints the grant stamp `id ↪[γk.lt.gs]□ τ0`, registers `(τ0, dom R)` in `promoInvK`, mints the grant promise (`grantMint`, §3) |
 | `kvInv`'s claim commit arm | mints `promoTok γk c` for the named member's durable invariant [H2] |
-| `kvGrantIds`, `reqPropOkL`'s grant arm | `⧗ 64` per granted id, carried from the proposal (`grantRcpt`); `kvGrantIds_count` (§6 point 7) |
-| `EtcdServer.processInternalRaftRequestOnce.spec` (and `raftRequest`, `LeaseGrant`, its other callers) | the proposal resource as `⧗ 64 -∗ reqPropOk …`; the proof takes 64 receipts before `Propose` (§6 point 7) |
-| `EtcdServer.ApplyLeasePrimary`/`leasePromote` | derive `L.length < 2^42` for `Promote` from `kvGrantIds_count` |
 | the lease bucket's image (`ImageLeases.lean`) | records hold `rem = 0` [H4] |
 | apply's `Checkpoint` caller | discharges `rem = 0` (unreachable: no `LeaseCheckpoint` admitted) [H4] |
 | apply's `Grant`/`Revoke`/`Recover` callers, `applySnapshot`, `updateLeadership` | pass the epoch half and `W`/`Wg` obligations; `applySnapshot` threads `epochHalf` through `leaseDemote` and `Recover` |
@@ -525,6 +612,7 @@ and `□ W γl ids ε` with `id ∈ ids`. Through the server's `W`, that is `ε 
 **`renewMint`** (a lemma, defs tier, `LeasePromise.lean`; no longer a law):
 
 ```lean
+-- [L-b] the lessor's epochs are `Nat` (`XEntry.ep`, `epochLb`); the server's claims `w64`: `ε = uint.nat εw`
 theorem renewMint (γk : KVNames) (γl : GName) (id ε claim : w64) (x : lease.XEntry) (τ0 τc : Rat) (t : w64) :
     uint.Z claim ≤ uint.Z ε → x.t = sint.Z t → promiseUntil τ0 t ≤ x.E →
     τ0 ≤ τc + (sint.Z γk.D : Rat) / (1 + rho) →
@@ -641,8 +729,7 @@ Each case ends with `realTimeLbK γk X` from `realTimeLb τn` (`γk.clk` the clo
 the old channel (`ls:525`), and the fork makes two `Promote`s without a `Demote` reachable (a
 `claimLeasePrimary` timeout after its proposal is logged, a re-proposal, both claims commit), so a `Renew`
 waiting on the old channel (`ls:429`) hangs until `Stop`. Not part of this design: handled by the fork protocol
-(a failing Go test, then lease-fix11 closing the old channel, with coordinator-E's OK; `issues/` if upstream
-reaches it). If lease-fix11 lands, `Promote`'s proof closes the old channel as `Demote` does, which persists the
+(lease-fix11, `73400ee`, closes the old channel; it enters the combined pin, N5). With it, `Promote`'s proof closes the old channel as `Demote` does, which persists the
 old epoch's `ee` entry: the design accommodates it (`Promote`'s pre then needs nothing more).
 
 ## 6. Design points
@@ -675,12 +762,30 @@ Adopted (coordinator-E, #90 7511526405, on the review's §6):
    so the client-visible guarantee is proved in this round (§2.3, §8).
 
 Open:
-5. **The sort's key for a lease without a monotonic reading** (§1.2's L1). Such a lease is never `Expired` in the
-   model and needs no floor, but `wp_gapLess`'s near-order is over every element. Options: a key from its wall
-   `Remaining` (near-order with mixed keys: to check against `sort-gapless.md`), or a clock-model bound that
-   excludes it (a trust change: the user's ruling). Decided at `Promote`'s floor step.
-6. **B1 = (c)**: Upamanyu's confirmation (the coordinator's assumption here); the fork's `25bfbf4` is the pin.
-7. **The lease budget, `|leases| < 2^42`, derived** (coordinator-E 7511900390, 7512045487: option (ii)).
+5. **The sort's key with leases that have no monotonic reading** [N4.3]. r2's "key from its wall `Remaining`" is
+   **unsafe**: a no-mono lease's `Remaining` is its wall expiry minus an arbitrary wall reading, above `(2157 −
+   2125)` years `≈ 1.0·10^18` ns; against a monotonic lease of remaining time below that, every comparison says
+   "mono first" (consistent), but against a monotonic lease of remaining time `≥ 1.0·10^18` (`ttl > 32` years from
+   an early wall reading) the answers depend on the two clocks' readings and can change between calls, so pdqsort
+   can place two large monotonic leases in either order, and case 2 fails for them (`b` before `p` with `e_b ≫ e_p`:
+   `delay_l ≈ 1 + rem_p − base`, negative by decades). The design must not rely on a key for those. Options:
+   - **a TTL cap** of about 30 years (the fork or the deployment's checked configuration; a behaviour change,
+     the user's ruling): no no-mono and no large monotonic leases (a 30-year TTL from a wall reading below 2125
+     stays below 2157); the key is `ext' + s` for all, and it also closes N4's monotonic-overflow strip.
+     Recommended;
+   - **without a cap:** generalize `wp_gapLess` to "near-sorted among the elements whose comparisons are
+     consistent" (here the monotonic leases of remaining time below `W = 1.0·10^18` ns, each before every
+     no-mono lease), and state the floor's case 2 only for a window whose base and previous lease are in that
+     class; a window that involves a large monotonic or a no-mono lease then needs its own argument, which does
+     not exist for large monotonic leases (their order is arbitrary): the floor is unprovable for them without a
+     cap, and they would need to be excluded from the closure's promises (a weaker theorem). Not recommended.
+6. **B1 = (c)**: Upamanyu's confirmation (the coordinator's assumption here), with N2's option (§0); the pin is
+   the commit combining `lease-fix10` (`25bfbf4`) and `lease-fix11` (`73400ee`), siblings off `84bbc6b` [N5].
+7. **The lease budget: dropped** (r3). With the saturating sum (§0, N2) and `promoteDelay` saturating, the floor
+   needs no lease count, and `Promote.spec` keeps only the sort's existing premise. r2's design is kept below as
+   the findings (coordinator-E 7512045487 asked for them), in case `promoteDelay` does not saturate and a count of
+   `6.9·10^12` is needed instead. r2's text, `|leases| < 2^42` derived (coordinator-E 7511900390, 7512045487:
+   option (ii)):
    - **Why:** `promoteDelay`'s range at `target = 750` is fewer than about `6.9·10^12` leases, and the step bound
      is etcd-dist's `etcdSteps = 2^48` (`examples/etcd/dist/TopLevelDefs.lean:319`, from three lifetime
      counters: `idutil`'s 48-bit suffix, mvcc's changes, auth's fuel); the server's proofs hold
@@ -748,7 +853,7 @@ Spec / Defect / Change / Who loses what / Decision.
     pre's `realTimeLbO none` is `True`.
 - **`lessor.Promote.spec`: the epoch, the first reading's update, the payload.**
   - Defect: no epoch, no floor, no record. The handover bound (iii) and L1 are unprovable.
-  - Change: §2.1, and the `wp_gapLess` sort (§2.2); `receiptBound ≤ 2^62` replaced by `L.length < 2^42` (§6 point 7).
+  - Change: §2.1, and the `wp_gapLess` sort (§2.2); no new bound (`receiptBound ≤ 2^62`, the sort's, unchanged).
   - Who loses: the caller supplies the epoch half, `n > ε`, `W`/`Wp` of its prefix and `n`'s owner
     (`leasePromote`, the apply thread).
 - **`lessor.Demote.spec`: `epochEnded`.**
@@ -771,8 +876,9 @@ Spec / Defect / Change / Who loses what / Decision.
 - **`NewLessor.spec`: the time names, the saved predicates, `epochEnded γl 0`.** Change: §2.1.
 - **`lessorCfg`: `leaseRevokeRate = 1000`** [M5]. Who loses: nobody etcd builds (`srv:358` sets no rate,
   `ls:227-229` defaults it to 1000).
-- **B1 = (c):** a fork entry, `Promote`'s `rateDelay` as `promoteDelay` in integers (lease-fix10, `25bfbf4`),
-  with the table's pile-up row re-run.
+- **B1 = (c):** a fork entry: upstream's float `delay` replaced by its exact integer truncation, plus
+  saturation; within ±1 ns on etcd's range (`promoteDelay` and the saturating refresh sum, in the combined
+  `lease-fix10-11`), with the table's pile-up row re-run.
 
 The entries above the lease package (§2.3) are drafted when coordinator-E has ruled on them.
 
@@ -822,15 +928,17 @@ New axioms: none. The 44 `pbXT_reg`-like axioms (no reach) do not move.
 | **r2:** M2/M3, `eo` in `W`, the primacy entry, the expiry tie | 250 |
 | **r2:** `τ0` threaded (`LeaseRenew`, `leasehttp`) | 300 |
 | **r2:** M5, `lessorCfg`'s rate and its producers | 50 |
-| **r2:** the lease budget (64 receipts in `processInternalRaftRequestOnce`, `grantRcpt`, `kvGrantIds`'s receipts and count, the apply thread's derivation) | 250 |
-| **Total** | **about 5,950 (±1,000)** |
+| **r3:** N1, the token's volatile home and the commit steps' moves (background commit, `Unlock`, `ForceCommit`, `CommitAndStop`, `applySnapshot`) | 200 |
+| **r3:** N2/N3, the saturating sum's and `promoteDelay`'s saturation in the floor (`promoteDelay`'s spec, the refresh spec's saturated arm) | 150 |
+| **r3:** N4, no-mono entries (`m ≥ 2^62`), the expiry tie's third arm; without a cap, the generalized `wp_gapLess` | 100-300 |
+| **Total** | **about 6,300 (±800)** |
 
 The lease package itself is about 2,500; the server side about 3,200.
 
 ## 9. Order of work (steps that build)
 
-1. **B1 = (c) applied:** the etcd project's pin to the fork's `25bfbf4` and the re-translation (with Upamanyu's
-   confirmation), `promoteDelay`'s spec and proof.
+1. **B1 = (c) and N2 decided (Upamanyu):** the etcd project's pin to the commit combining `lease-fix10` and
+   `lease-fix11` (and N2's fork change if option 2) and the re-translation, `promoteDelay`'s spec and proof.
 2. **`LessorTime.lean`:** the defs and pure lemmas, with no users. **Done** (`ddf38d23e8`; H1's anchor and H3's
    two-sided hypotheses in r2's commit).
 3. **Server defs, no users:** `LeaseTimeNames`, `promoInvK`, `promiseInvK`, `stampOkK`, the server's `W`/`Wp`/`Wg`,
@@ -838,13 +946,16 @@ The lease package itself is about 2,500; the server side about 3,200.
    fingerprint until used.
 4. **Coordinator-E's OK on §2.3**, then, in one series [M6]:
    - `KVNames.lt`, the `clk`/`lp` tie, the starts' allocation;
+   - the promote token (H2, N1): the claim arm, the durable and volatile homes, the commit steps' moves
+     (`ForceCommit`, the background commit, `Unlock` at `batchLimit`, `CommitAndStop`, `applySnapshot`), and
+     `srvLeaseClaimInv`'s `epochLb`/`eo` [M-c: `Promote`'s `W` and `Renew`'s/`Expired`'s `epochLb` need them
+     before the lessor specs' callers are reproved];
    - the lessor's invariants (`lessorMu`, `lessorRdInv`, `leaseMeta`'s `rem = 0`, `lessorCfg`), `NewLessor` with
      the server's real `W`s;
    - the lessor specs one at a time, each with its ledger entry (`Expired` + `Lease.expired`; `Renew`; `Demote`;
-     `Grant`/`Revoke`/`Recover`/`Checkpoint`; `Promote` with its floor);
-   - the promote token (H2): the claim arm, the durable invariant, `ForceCommit`, `ApplyLeasePrimary`,
-     `leasePromote`;
-   - the epoch tie on the apply thread (`loadLeaseClaim`, `applySnapshot`, `updateLeadership`);
+     `Grant`/`Revoke`/`Recover`/`Checkpoint`; `Promote` with its floor, after N2's decision), each with its callers
+     (`ApplyLeasePrimary`, `leasePromote`, the apply thread's epoch tie);
+   - the epoch tie's other users (`loadLeaseClaim`, `applySnapshot`, `updateLeadership`);
    - the read path (`leaseFreshRead`, `confirmLeaseClaim`, `waitLeaseAckWindow`);
    - the mint (`leaseRenewAsPrimary`, the grant arm in `kvInv`), `τ0` on the renew paths;
    - the revoke: `revokeEvOwn`'s `some` arm to `promisesPastUpTo`, the commit arm with `expiryEvK_of_commit`, and
