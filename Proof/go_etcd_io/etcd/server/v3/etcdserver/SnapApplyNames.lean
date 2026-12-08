@@ -60,7 +60,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The apply environment on the snapshot's backend** (`AEnv.onBe`): the backend tie at the new
 backend `d'`, the batch lock's invariant at the new names `γ'` with the meta resource `TM'`, the new

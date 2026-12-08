@@ -29,7 +29,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- The auth buckets are tracked rest buckets. -/
 theorem authBkts_rest (n : GoString) (h : auth.authBkts n) : n ∈ restBuckets := by

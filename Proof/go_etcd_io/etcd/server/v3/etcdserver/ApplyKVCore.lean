@@ -29,11 +29,11 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
-variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The applier row's part shared by both auth modes** at the uber-applier `ua` (`srvApplyKV`'s
 without the auth store's apply-side resource). -/
-def srvApplyKVCore (s : Loc) (E : apply.AEnv GF) (γw : GName) γA lw (γA : ApplyNames) (lw : GName) (x : apply.ApplyKV)
+def srvApplyKVCore (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : ApplyNames) (lw : GName) (x : apply.ApplyKV)
     (ua : GoInterface) : IProp GF :=
   iprop(srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗ srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗ srvBeOwn s E lw ∗
     revAuth E x.log ∗

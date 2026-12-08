@@ -1026,7 +1026,7 @@ def srvApplyKV (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : ApplyNames) (l
       waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD) ∗
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ))
 
-variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The id `id`, claimed for the data `d`, is not this incarnation's** (persistent; R2c,
 2026-11-02): every claim of it for `d` records another key (another member's, or an earlier

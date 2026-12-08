@@ -46,7 +46,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 theorem kvLogsOkM_insert (γr : ReadNames) (M : GMap w64 mvcc.Log) (v : w64)
     (L : mvcc.Log) :
@@ -219,7 +219,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The server's atomics in the mode `on`** (`srvAtomics` at `false`): the applied index's
 invariant over the mode's model (`srvAppliedInvM`) and the KV invariants in the mode
@@ -338,7 +338,7 @@ store's history's latest state is the model's). E3o: the latest-state triples ar
 they are used rather than carried (until E3o this row named them, for families the construction
 did not yet fix); `applyBuiltOn` holds the same parts; (2026-11-04) the range deleter, as
 `srvApplyKV`'s. -/
-def srvApplyKVOn (s : Loc) (E : apply.AEnv GF) (γw : GName) γA lw (γA : ApplyNames) (lw : GName) (x : apply.ApplyKV)
+def srvApplyKVOn (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : ApplyNames) (lw : GName) (x : apply.ApplyKV)
     (st : auth.AuthState) : IProp GF :=
   iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
     srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗ srvBeOwn s E lw ∗ revAuth E x.log ∗ srvAuthApplyResB s E st ∗
@@ -348,7 +348,7 @@ def srvApplyKVOn (s : Loc) (E : apply.AEnv GF) (γw : GName) γA lw (γA : Apply
 
 /-- **The apply thread's applier state in the mode `on`** (the auth-mode merge's step 1,
 2026-10-29): `srvApplyKV` off (the auth state `st` unused), `srvApplyKVOn` on. -/
-def srvApplyKVM (s : Loc) (E : apply.AEnv GF) (γw : GName) γA lw (γA : ApplyNames) (lw : GName) (x : apply.ApplyKV)
+def srvApplyKVM (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : ApplyNames) (lw : GName) (x : apply.ApplyKV)
     (st : auth.AuthState) : IProp GF :=
   srvApplyKVOn s E γw γA lw x st
 
@@ -377,7 +377,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 open Iris.ProofMode in
 /-- **The mode-off apply thread is in an environment with auth off** (the auth-mode merge,
