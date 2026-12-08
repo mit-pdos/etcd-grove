@@ -37,19 +37,22 @@ as `Remaining.spec`) compared with `0`. If the result is `true`:
   anchor reading `mono_a` at `τ_a`, `startNano` `s`), if it has one: the clock read that found the lease expired was at `τn`.
   (2026-12-07) The bound holds where the clock's readings satisfy S3's condition (`ClockStepSat Clock.ReadingCond`,
   the clock's step restriction; `notes/lease-timing-s5.md` §15).
+If the result is `false` (lease timing stage B, 2026-12-08: the bound form, for `Renew`'s re-check and the
+seal): for a bound `r` of the clock the caller holds (`machineClockLb r`), `notExpiredLb e r` (`r` is below the
+expiry's monotonic value `e.ext + startNano`, if it has one and `startNano ≥ 0`; or the premise `leasesNoExpiry`).
 
 Proved (`Proof/go_etcd_io/etcd/server/v3/lease/Lease__expired.lean`) over `Remaining.spec`; until
 S5 stage A an axiom, whose clock content `time.Until.atomicSpec` now gives
 (`notes/axiom-review/lease-expired-payload.md`). -/
 abbrev lease.Lease.expired.spec : Prop :=
   ∀ (γl : GName) (l : Loc) (id : w64) (q : Qp) (e : _root_.Perennial.time.Time)
-    (oa : Option Clock.ClockAnchor) (T : IProp GF), leaseSlotRight γl T →
+    (oa : Option Clock.ClockAnchor) (r : w64) (T : IProp GF), leaseSlotRight γl T →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ isLeaseObj γl l ∗
-      leaseMetaAt id l q e oa ∗ T ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
+      leaseMetaAt id l q e oa ∗ T ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ machineClockLb r }}
     (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"expired")) (Val #()))
   {{ (b : Bool), RET #b; leaseMetaAt id l q e oa ∗ T ∗
       ⌜b = true → ¬ leasesNoExpiry⌝ ∗
-      (⌜b = false⌝ ∨ ∃ τn : Nat, realTimeLb τn ∗
+      ((⌜b = false⌝ ∗ notExpiredLb e r) ∨ ∃ τn : Nat, realTimeLb τn ∗
         ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝) }}
 
 end spec

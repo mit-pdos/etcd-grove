@@ -132,7 +132,8 @@ local macro "ttl_found" : tactic => `(tactic| (
   simp only [Hnn, decide_false]
   (try wp_auto)
   -- `int64(le.Remaining().Seconds())`
-  wp_apply (hRem γl le none none _ (.inl rfl)) $$ [Htok] as %dr ⟨Htok, -, -⟩
+  imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
+  wp_apply (hRem γl le none none clockMinReading _ (.inl rfl)) $$ [Htok] as %dr ⟨Htok, -, -⟩
   · iframe #; iframe Htok
     isplitr
     · ipureintro; exact Hbound

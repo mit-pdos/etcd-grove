@@ -93,7 +93,8 @@ theorem lease.lessor.Expired.wp_proof
     all_goals (try (exfalso; exact Hnn rfl))
     all_goals (try (exfalso; apply Hnn; assumption))
     all_goals (try (exfalso; apply Hnn; symm; assumption))
-    · wp_apply (hExp γl l id _ e oa (lessorLoan γl) (.inr rfl)) $$ [$Hpkg $Hlo $Hml $Hloan]
+    · imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
+      wp_apply (hExp γl l id _ e oa clockMinReading (lessorLoan γl) (.inr rfl)) $$ [$Hmin0 $Hpkg $Hlo $Hml $Hloan]
         as %ex ⟨Hml, Hloan, %Hex, Hreal⟩
       · ipureintro; exact Hbound
       (try wp_auto)
@@ -117,7 +118,7 @@ theorem lease.lessor.Expired.wp_proof
       iframe Hrd Hloan
       isplitr
       · ipureintro; exact Hex
-      icases Hreal with (%Hf | ⟨%τn, #Hτ, %Hτn⟩)
+      icases Hreal with (⟨%Hf, -⟩ | ⟨%τn, #Hτ, %Hτn⟩)
       · ileft; ipureintro; exact Hf
       iright
       iexists l

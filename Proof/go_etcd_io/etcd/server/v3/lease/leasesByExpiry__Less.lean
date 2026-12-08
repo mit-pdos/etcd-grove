@@ -43,7 +43,8 @@ theorem lease.leasesByExpiry.Less.wp_proof
   try simp only [Hbi, _root_.and_self, ite_true]
   wp_apply wp_load_slice_index sl (sint.Z i) _ dq a hi0 $$ [Hs] as Hs
   · iframe; ipureintro; exact ha
-  wp_apply hRem γl a none none _ (.inl rfl) $$ [$Ha $Htt] as %di ⟨Htt, -, -⟩
+  imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
+  wp_apply hRem γl a none none clockMinReading _ (.inl rfl) $$ [$Hmin0 $Ha $Htt] as %di ⟨Htt, -, -⟩
   · isplitr
     · ipureintro; exact Hb
     isplitr
@@ -53,7 +54,8 @@ theorem lease.leasesByExpiry.Less.wp_proof
   try simp only [Hbj, _root_.and_self, ite_true]
   wp_apply wp_load_slice_index sl (sint.Z j) _ dq b hj0 $$ [Hs] as Hs
   · iframe; ipureintro; exact hb
-  wp_apply hRem γl b none none _ (.inl rfl) $$ [$Hb' $Htt] as %dj ⟨Htt, -, -⟩
+  imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
+  wp_apply hRem γl b none none clockMinReading _ (.inl rfl) $$ [$Hmin0 $Hb' $Htt] as %dj ⟨Htt, -, -⟩
   · isplitr
     · ipureintro; exact Hb
     isplitr

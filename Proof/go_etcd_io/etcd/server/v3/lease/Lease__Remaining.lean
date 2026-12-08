@@ -38,8 +38,8 @@ theorem lease.Lease.Remaining.wp_proof
     (hUntil : time.Until.atomicSpec (GF := GF) (hG := hG))
     (hNoExp : lease.leasesNoExpiryUntil.spec (GF := GF) (hG := hG)) :
     lease.Lease.Remaining.spec (GF := GF) (hG := hG) := by
-  intro γl l oe oa T hT
-  wp_start as ⟨#Hlo, Htt, %Hb, Hfrag, #Hanc⟩
+  intro γl l oe oa r T hT
+  wp_start as ⟨#Hlo, Htt, %Hb, Hfrag, #Hanc, #Hr0⟩
   iunfold isLeaseObj at Hlo
   icases Hlo with ⟨%Hnn, -, -, #HexG, -, #Hpe⟩
   icases Hpe $$ %Hb with ⟨%γe, %γd, #Hpe⟩
@@ -47,6 +47,7 @@ theorem lease.Lease.Remaining.wp_proof
   · iPkgInit
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
+  ihave ⟨⟨%s0, #Hs0⟩, -, -, -⟩ := _root_.Perennial.time.isInit_access $$ Htime
   iapply fupd_wp
   imod leaseExp_borrow γl γe γd (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) T hT
     $$ [$Hpe $Htt] with ⟨Hslot, Hloan⟩
@@ -73,7 +74,13 @@ theorem lease.Lease.Remaining.wp_proof
     iexists e
     isplitr
     · ipureintro; exact Htie
-    iunfold remainingOf; ileft; ipureintro; decide
+    isplitr
+    · iunfold remainingOf; ileft; ipureintro; decide
+    iunfold remainingLb; iright; iexists s0; iframe Hs0; ipureintro
+    intro _ hm
+    exfalso
+    have hw : e.wall' = W64 0 := by simp_all
+    simp [_root_.Perennial.time.Time.hasMono, hw] at hm
   · -- the expiry set: the time until it, a clock read
     by_cases hNE : leasesNoExpiry
     · -- under the premise: positive
@@ -90,10 +97,18 @@ theorem lease.Lease.Remaining.wp_proof
       iexists e
       isplitr
       · ipureintro; exact Htie
-      iunfold remainingOf; ileft; ipureintro; exact Hd
+      isplitr
+      · iunfold remainingOf; ileft; ipureintro; exact Hd
+      iunfold remainingLb; ileft; ipureintro; exact hNE
     · -- otherwise: the read, within the drift bound of the anchor
-      imod leaseAnchor_bound oa $$ Hanc with #Hlb
-      wp_apply (hUntil (anchorBound oa) e
+      imod leaseAnchor_bound oa $$ Hanc with #Hlb0
+      -- the larger of the anchor's bound and the caller's
+      ihave ⟨%rm, #Hlb, %hmx1, %hmx2⟩ : ∃ rm : w64, machineClockLb rm ∗
+          ⌜sint.Z (anchorBound oa) ≤ sint.Z rm⌝ ∗ ⌜sint.Z r ≤ sint.Z rm⌝ $$ []
+      · by_cases hc : sint.Z (anchorBound oa) ≤ sint.Z r
+        · iexists r; iframe Hr0; ipureintro; omega
+        · iexists (anchorBound oa); iframe Hlb0; ipureintro; omega
+      wp_apply (hUntil rm e
           (fun τ' mono => iprop(True ∗ Clock.bootReading (mono, τ') ∗ realTimeLb τ')))
           $$ [$Htime $Hlb] as %d ⟨%mono, %s, %τ', ⟨-, #Hb, #Hτ⟩, #Hlbm, %Hr, #Hs, %Hd⟩
       · iapply Clock.readAU_reading
@@ -117,6 +132,10 @@ theorem lease.Lease.Remaining.wp_proof
         · icases leaseAnchor_some_elim a $$ Hanc with ⟨-, -, #Ha⟩
           icombine Hs Ha gives %Heq
           ipureintro; intro a' h; cases h; exact Heq
+      ihave #Hlbd : remainingLb e r d $$ []
+      · iunfold remainingLb; iright; iexists s; iframe Hs; ipureintro
+        intro hp hm hs
+        exact until_pos_lt (Hd hm) hp hs (by omega)
       iapply wp_fupd
       wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot
       · inext; iunfold leaseExpiry; iexists e; iexact He
@@ -128,6 +147,7 @@ theorem lease.Lease.Remaining.wp_proof
       iexists e
       isplitr
       · ipureintro; exact Htie
+      iframe Hlbd
       iunfold remainingOf
       by_cases hpos : 0 < sint.Z d
       · ileft; ipureintro; exact hpos
@@ -138,7 +158,8 @@ theorem lease.Lease.Remaining.wp_proof
         iframe Hτ
         ipureintro
         intro hS
-        exact realExpiry_le (fun a h => ⟨Hp hS a h, by subst h; exact Hr, Hsa a h⟩) Hd (by omega)
+        exact realExpiry_le (fun a h => ⟨Hp hS a h, by subst h; simp only [anchorBound] at hmx1; omega,
+          Hsa a h⟩) Hd (by omega)
 
 end proof
 

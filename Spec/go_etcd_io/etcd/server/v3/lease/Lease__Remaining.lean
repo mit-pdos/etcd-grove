@@ -31,15 +31,18 @@ it borrows a reader slot of `l.expiryMu` from that pool (at most `2^30 - 1` live
 (`MaxInt64` if the expiry is unset). (S5 stage A) What it says of the clock, for an anchor `oa` the
 caller holds (`leaseAnchor`): `remainingOf e oa d`, the result is positive, or real time has passed
 `e`'s real-time expiry bound from `oa` (and `leasesNoExpiry` is false). The caller may lend its share
-of `l.expiry` (`oe`, at `e0`): then `e` is `e0`. -/
+of `l.expiry` (`oe`, at `e0`): then `e` is `e0`. (Lease timing stage B, 2026-12-08) And, for a bound `r` of the
+clock the caller holds (`machineClockLb r`), the bound form `remainingLb e r d`: a positive result means `r` is
+below the expiry's monotonic value, if it has one and `startNano ≥ 0` (or the premise `leasesNoExpiry` holds). -/
 abbrev lease.Lease.Remaining.spec : Prop :=
   ∀ (γl : GName) (l : Loc) (oe : Option (DFrac × _root_.Perennial.time.Time))
-    (oa : Option Clock.ClockAnchor) (T : IProp GF), leaseSlotRight γl T →
+    (oa : Option Clock.ClockAnchor) (r : w64) (T : IProp GF), leaseSlotRight γl T →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ isLeaseObj γl l ∗
-      T ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ expiryFrag l oe ∗ leaseAnchor oa }}
+      T ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ expiryFrag l oe ∗ leaseAnchor oa ∗ machineClockLb r }}
     (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"Remaining")) (Val #()))
   {{ (d : _root_.Perennial.time.Duration), RET #d; T ∗ expiryFrag l oe ∗
-      ∃ e : _root_.Perennial.time.Time, ⌜∀ p, oe = some p → p.2 = e⌝ ∗ remainingOf e oa d }}
+      ∃ e : _root_.Perennial.time.Time, ⌜∀ p, oe = some p → p.2 = e⌝ ∗ remainingOf e oa d ∗
+        remainingLb e r d }}
 
 end spec
 

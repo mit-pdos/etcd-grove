@@ -170,7 +170,8 @@ theorem lease.lessor.Renew.wp_proof
     wp_method_call
     wp_call
     (try wp_auto)
-    wp_apply (hRem γl l none none _ (.inl rfl)) $$ [$Hpkg $Hlo $Htt] as %d ⟨Htt, -, -⟩
+    imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
+    wp_apply (hRem γl l none none clockMinReading _ (.inl rfl)) $$ [$Hmin0 $Hpkg $Hlo $Htt] as %d ⟨Htt, -, -⟩
     · isplitr
       · ipureintro; exact Hb
       isplitr
@@ -310,7 +311,8 @@ theorem lease.lessor.Renew.wp_proof
       wp_method_call
       wp_call
       (try wp_auto)
-      wp_apply (hRem γl l' none none _ (.inl rfl)) $$ [$Hpkg $Hlo2 $Htt] as %d2 ⟨Htt, -, -⟩
+      imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
+      wp_apply (hRem γl l' none none clockMinReading _ (.inl rfl)) $$ [$Hmin0 $Hpkg $Hlo2 $Htt] as %d2 ⟨Htt, -, -⟩
       · isplitr
         · ipureintro; exact Hb
         isplitr

@@ -8,6 +8,46 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## <date>: <spec> -- <one-line defect>
+
+- **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
+  `<pred>_<law>.spec`), and the real spec it corresponds to (`Spec/<pkg>/<fn>.lean`), if any.
+- **Defect.** What is wrong: unprovable (false of the Go code), too weak for a user, too strong (a
+  premise no caller can meet), not local, vacuous, ...
+- **Evidence.** What shows it: the proof step that fails (file:line, the goal), the Go path (a
+  panic, an error the post omits), the user or snippet (`examples/specreq/<alias>/`) it breaks, a
+  failing test.
+- **Proposed change.** The new statement (or its delta), and what else it moves: the snippets, the
+  callers' and callees' specs and proof sketches, the open questions it touches.
+- **Decision.** Pending / accepted (by whom, date; the commit that applied it) / rejected (why).
+```
+
+A change that needs the user's approval (a spec's statement at the client boundary, new
+client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
+
+## 2026-12-08: `lease.Lease.expired.spec` and `lease.Lease.Remaining.spec`: the bound form of a positive result (lease timing stage B, step 4's lease half, milestone 2; branch `lease-s4lease/2026-12-08`)
+
+- **Spec.** `lease.Lease.expired.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/Lease__expired.lean`) and
+  `lease.Lease.Remaining.spec` (`…/Lease__Remaining.lean`); no `SpecPlan/` counterpart states the clock.
+- **Defect.** A `false` result (a positive `Remaining()`) says nothing of the clock. `Renew`'s re-check under the
+  write lock (`lessor.go:470`) must refute a seal of the lease's epoch: the seal holds a bound `v` of the clock at
+  or past the current entry's monotonic value, and only "the clock read now is below the expiry" contradicts it.
+- **Evidence.** `notes/lease-stage-b.md` §2.1 (`Renew`'s new step, `Lease.expired.spec`'s and
+  `Lease.Remaining.spec`'s rows); `time.Until.atomicSpec` gives the reading `mono ≥ r` and
+  `d = subMonoOf ext (nanoOf mono − startNano)`, from which `0 < d` gives `r < ext + startNano` when `startNano ≥ 0`
+  (`until_pos_lt`, `LeaseRealTime.lean`).
+- **Change (as made).** Both take a bound `(r : w64)` of the clock (`∀ …` after `oa`) and `machineClockLb r` in
+  the pre. `Remaining`'s post `+ remainingLb e r d`; `expired`'s false arm `⌜b = false⌝` becomes
+  `⌜b = false⌝ ∗ notExpiredLb e r`, where `notExpiredLb e r := ⌜leasesNoExpiry⌝ ∨ ∃ s, startNano ↦□ s ∗
+  ⌜e.hasMono → 0 ≤ s → r < e.ext + s⌝` (`remainingLb` the same under `0 < d`). `0 ≤ startNano` is a hypothesis
+  (coordinator-E, #84 7517943460: no axiom; Perennial's `time` invariant will record `startNano + 1` as a reading
+  of the clock, which discharges it after a pin bump). Under `leasesNoExpiry` `Remaining` reads no clock: the left
+  disjunct (no seal exists then: a seal needs an `Expired` reading, which refutes the premise).
+- **Who loses what.** Nobody: the callers that need no bound pass `clockMinReading` (`machineClockLb_min`) and
+  drop the new post (`findExpiredLeases`, `Expired` until its seal, `Promote`, `leasesByExpiry.Less`,
+  `leaseTimeToLiveAsPrimary`, `Renew` until milestone 2's re-check).
+- **Decision.** Coordinator-E, #84 7517943460 (item 2: "OK, ledger entry first").
+
 ## 2026-12-08: `lease.NewLessor.spec`/`specAt` (and `newLessor`'s): the lessor's time ghost, the saved predicates `W`/`Wp`/`Wg`, `epochHalf γl 0` and `epochEnded γl 0` (lease timing stage B, step 4's lease half, `notes/lease-stage-b.md` §2.1; branch `lease-s4lease/2026-12-08`)
 
 - **Spec.** `lease.NewLessor.spec`, `lease.NewLessor.specAt` (`Spec/go_etcd_io/etcd/server/v3/lease/NewLessor.lean`),
@@ -62,23 +102,6 @@ One entry per defect, newest first, in this format:
   `ttlKeysSmall kss := ttlKeysLen kss ≤ 2 ^ 40`, `ttlKeysLen kss := (kss.map (·.length + 16)).sum` (`TtlKeys.lean`); its error arm (`applyErrIs err`) unchanged
   (`ErrRequestTooLarge` is one). New: `leaseTTLKeyFits.spec` (`n, l ≥ 0`, `n ≤ 2 ^ 40`: `b = true ↔ n + l + 16 ≤ 2 ^ 40`).
 - **Decision.** Approved, #90 7498541199 (coordinator-E: both Go changes, one fork commit).
-## <date>: <spec> -- <one-line defect>
-
-- **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
-  `<pred>_<law>.spec`), and the real spec it corresponds to (`Spec/<pkg>/<fn>.lean`), if any.
-- **Defect.** What is wrong: unprovable (false of the Go code), too weak for a user, too strong (a
-  premise no caller can meet), not local, vacuous, ...
-- **Evidence.** What shows it: the proof step that fails (file:line, the goal), the Go path (a
-  panic, an error the post omits), the user or snippet (`examples/specreq/<alias>/`) it breaks, a
-  failing test.
-- **Proposed change.** The new statement (or its delta), and what else it moves: the snippets, the
-  callers' and callees' specs and proof sketches, the open questions it touches.
-- **Decision.** Pending / accepted (by whom, date; the commit that applied it) / rejected (why).
-```
-
-A change that needs the user's approval (a spec's statement at the client boundary, new
-client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
-
 ## 2026-12-08: `txn.Commit.spec` gains a leased writing arm, for a client whose endpoints register `Txn` at the wide view spec (`client.isKvL`, dist-only): an auth-off client can commit a transaction with leased puts at the revocable lease mode (lease timing #90, step 2 of the Grant ripple track, after (c); leasetiming's law (a))
 
 - **Spec.** `Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`, `txn.Commit.spec` (and its docstring); it now imports

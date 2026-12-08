@@ -32,13 +32,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 theorem lease.Lease.expired.wp_proof
     (hRem : lease.Lease.Remaining.spec (GF := GF) (hG := hG)) :
     lease.Lease.expired.spec (GF := GF) (hG := hG) := by
-  intro γl l id q e oa T hT
-  wp_start as ⟨#Hlo, Hml, Htt, %Hb⟩
+  intro γl l id q e oa r T hT
+  wp_start as ⟨#Hlo, Hml, Htt, %Hb, #Hr0⟩
   iunfold leaseMetaAt at Hml
   icases Hml with ⟨#HID, #Ht, #Hrc, Hr, ⟨He, #Hanc⟩, #Hg⟩
   wp_auto
-  wp_apply (hRem γl l (some (DFrac.own q.half, e)) oa T hT) $$ [$Hpkg $Hlo $Htt He $Hanc]
-    as %d ⟨Htt, He, %e', %Htie, Hrem⟩
+  wp_apply (hRem γl l (some (DFrac.own q.half, e)) oa r T hT) $$ [$Hpkg $Hlo $Htt He $Hanc $Hr0]
+    as %d ⟨Htt, He, %e', %Htie, Hrem, #Hlbd⟩
   · isplitr
     · ipureintro; exact Hb
     simp only [expiryFrag]; iexact He
@@ -60,7 +60,9 @@ theorem lease.Lease.expired.wp_proof
   icases Hrem with (%Hpos | ⟨%hNE, %τn, #Hτ, %HE⟩)
   · isplitr
     · ipureintro; intro hb; simp at hb; omega
-    · ileft; ipureintro; simp; omega
+    · ileft; isplitr
+      · ipureintro; simp; omega
+      iapply remainingLb_pos Hpos $$ Hlbd
   · isplitr
     · ipureintro; intro _; exact hNE
     · iright; iexists τn; iframe Hτ; ipureintro; exact HE
