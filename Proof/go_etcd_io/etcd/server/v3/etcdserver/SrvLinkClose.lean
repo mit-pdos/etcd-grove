@@ -550,6 +550,17 @@ theorem srvLink_effRaise (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (s : Ap
   (try rw [hp])
   iexact Hst
 
+/-- The consistent index's load supply reads only the state's `k`: it holds at any `eff`. -/
+theorem ciLoadSup_eff (cl : Cluster) (γ : ApplyNames) (st : ApplyState) (e : w64) :
+    ciLoadSup (GF := GF) cl γ st ⊢ ciLoadSup cl γ { st with eff := e } := by
+  iunfold ciLoadSup
+  iintro (%h | #H)
+  · ileft; ipureintro
+    unfold stLoaded at h ⊢
+    cases st
+    split at h <;> split <;> simp_all
+  · iright; iexact H
+
 end proof
 
 end EtcdGrove
