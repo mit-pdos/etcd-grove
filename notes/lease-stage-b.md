@@ -92,7 +92,7 @@ structure LessorTimeNames where
   es  : GName   -- ghost map ε ↦ (Rat × w64 × Duration), persistent: the epoch's start (first reading's τ, mono; D)
   wv  : GName   -- saved predicates fixed at NewLessor: W (live ids at an epoch), Wp (promotion), Wg (grant)
 
-inductive XKind | promote | grant | renew | pile
+inductive XKind | promote | grant | renew   -- (step 2 as coded: no `pile` kind; see §5's pile-up row)
 
 /-- One finite expiry write of a lease, in epoch `ep`: the expiry's monotonic value `m`, its real lower
 bound `E` (`realExpiry e (some a) = some E`), the anchor's real time `τa`, the TTL `t`. -/
@@ -286,7 +286,8 @@ after:   ∀ lp γl d (ε n : w64) (L : List w64) (PQ : Nat → w64 → IProp GF
   holds).
 - `PQ` runs at the first lease's `refresh` clock read (`ls:529`). The server creates `promoRecK` there.
 - The first loop appends `.promote` entries `≥ τs + (d + t)/(1+ρ)`.
-- The pile-up refreshes append `.pile` entries. They keep L1 by §4's floor and (B1).
+- The pile-up refreshes append no entry of their own: `Promote` appends one `.promote` entry per lease, its final
+  expiry, before it releases the lock (step 2 as coded). It keeps L1 by §2.2's floor and (B1).
 
 **`lessor.Demote.spec`:**
 
@@ -498,7 +499,7 @@ Each case ends with `realTimeLbK γk X` from `realTimeLb τn` (`γk.clk` the clo
 | `forever` in `Grant` (not primary) | `ls:313` | No entry. The caller's `epochEnded γl ε` agrees with `demotec = nil`. |
 | `refreshKeepLater` in `Renew` | `ls:483` | Under the write lock after `demotec` equality (`ls:454`), so the epoch is `Renew`'s first section's: no `Promote` and no `Demote` in between (lease-fix9). The re-check `ls:470` reads the clock `< x.m`, so no seal (a seal's `machineClockLb ≥ x.m`). Max ⇒ mono. L1: max. |
 | `refresh(extend)`, `Promote`'s first loop | `ls:529` | New epoch `n > ε`. The first reading creates `epochStart`/`promoRecK`. `.promote` entries `≥ τs + (D+t)/(1+ρ)`. Payload `Wp`: the apply thread's prefix ends with `n`'s entry, and the map is `kvLeases` of it (owner's list). |
-| `refresh(delay+extend)`, pile-up | `ls:568` | `.pile` entry of epoch `n`. L1 by §2.2's floor: **needs (B1)**. Mono within `n`: not needed (pile entries are made before any reader can seal: `Promote` holds the write lock throughout). `(mono)` is stated over entries *after* the lock is released: the invariant's `epochMono` is weakened to "from the last `.promote`/`.pile` entry on". |
+| `refresh(delay+extend)`, pile-up | `ls:568` | No entry of its own: `Promote`'s one `.promote` entry per lease is its final expiry, appended before the lock is released (no reader sees the intermediate value). L1 by §2.2's floor: **needs (B1)**. `epochMono` holds unweakened. |
 | `forever` in `Demote` | `ls:581` | No entry; histories stay. `epochEnded γl ε` minted at `ls:587-590`. A later `Renew` with the old `demotec` is refused (`ls:454`). A forever lease is never `Expired` (`ls:502`, `Remaining = MaxInt64`). |
 | `forever` in `Recover` | `ls:641-650`, `:861-870` | Demoted lessor (`epochEnded`), new map; histories of new ids empty. An id recovered again keeps its history (same id, a ghost map entry); its entries are of earlier epochs only. |
 | `Checkpoint` / `remainingTTL` | `ls:372-388` | No expiry write. `cp = nil` (`lessorExtra`), so `remainingTTL` stays 0 and `getRemainingTTL() = ttl` (`lg:76-81`): every entry's `t` is the lease's `ttl`. |
@@ -514,7 +515,7 @@ The one gap is a modelling gap, (B1): the floats, not Go behaviour.
 One wording change found against revision 2/3: "within an epoch the entries only grow" is false *during*
 `Promote`'s second loop (the pile-up can lower a lease's expiry below its first-loop value, by design). It holds
 from the moment `Promote` releases the lock. No reader sees the intermediate state (write lock), so `(mono)` is
-stated over each epoch's entries after its last `.pile`/`.promote` entry. The revocation and the seal never see
+kept by recording only `Promote`'s final value per lease (step 2 as coded). The revocation and the seal never see
 the gap.
 
 ## 6. Open design points (decide at review)
@@ -524,6 +525,25 @@ the gap.
    `lt : GName`, naming an agreement ghost of the tuple `(pr, rg, eo, gs)`, moves them once and never again.
    `D` and `minTTL` still need fields (or a config pin already in `bootCfgOk`). Proposed: one field `lt`, and `D`
    and `minTTL` read from `bootCfgOk`'s cluster config if it pins them.
+   **`KVNames.clk` and `KVNames.lp` must be tied before any post names `expiryEvK`/`validUntilK`** (coordinator-E,
+   review 7511145239). Today both default to name `0`, and the starts set them to a constant:
+   - `clk` is not the clock extension's `timeName`, so `realTimeLbK γk X` (`InvRequest.lean`, over
+     `realTimeLbG ⟨_, γk.clk⟩`) is not the clock's `realTimeLb X`;
+   - `lp` names no allocated authority, so `validUntilK` is unobtainable rather than meaningful.
+
+   The tie is a step of its own, before step 10, in the start (`NewServer`/the cluster's start):
+   - `clk`: `γk.clk := ` the clock extension's real-time name (`Clock.timeName`, S2's, the name
+     `realTimeLb` is over). Then `realTimeLbK γk X ⊣⊢ ∃ n, realTimeLb n ∗ ⌜X ≤ n⌝` by unfolding, the lemma
+     the revoke's last step uses (§4). Every `KVNames` producer (the starts, `SrvLink`'s projection, the
+     alloc's records at `NewServerAlloc.lean:609`, `:666`, `:676`, `NewServerAllocOn.lean:339`, `:348`) then
+     carries `γk.clk = timeName` as a fact, beside the existing `γk.lp = γk'.lp`-style equalities.
+   - `lp`: allocated with `promiseInvK` (`ghost_map_alloc` of the empty map, the authority into the
+     invariant) at the cluster's start, once for the cluster, and recorded in the start's names.
+   - The `pr`/`rg`/`eo`/`gs` names (or the one `lt`) are allocated in the same step, with `promoInvK`.
+
+   Until this step, nothing may state `expiryEvK`/`validUntilK` in a post a client relies on. Today's
+   occurrences are inside `kvDepInv`/`depositAU` (the deposit's update) and `reqPropOkL`'s expiry form, both
+   server-internal, plus the leasetiming laws (`ClientLaws`, unused abstracts). Steps 5-10 come after the tie.
 2. **The read's linearization for the registration.** `LinearizableReadNotify` serves at an applied prefix
    `⊇ committedAtLeast γr c` with a `savedPredOwn g Q` on it. Using `Q A := ∀ c ∈ S, claim c's entry ∈ A`
    requires `S`'s records' prefixes to be `committedAtLeast` the read's `c`. Each record's prefix is committed
@@ -641,7 +661,8 @@ side (registration, records, the apply-thread tie, the grant arm) is about 2,300
    Their callers get the new arguments with `none`/trivial instances, and build after each.
 5. **Server defs:** `promoInvK`, `promiseInvK`, `stampOkK`, `renewMint`, `grantMint`, `promisesPastUpTo`'s
    construction lemma, `expiryEvK_of_commit`. Pure and defs tier.
-6. **`KVNames` fields and `NewServer`/starts allocation.**
+6. **`KVNames` fields and `NewServer`/starts allocation**, including the tie of `clk` to the clock's
+   `timeName` and the allocation of `lp` with `promiseInvK` (§6, point 1).
 7. **The epoch tie on the apply thread:** `leasePromote`, `ApplyLeasePrimary`, `loadLeaseClaim`,
    `applySnapshot`.
 8. **The read path:** `leaseFreshRead`, `confirmLeaseClaim`, `waitLeaseAckWindow`.
