@@ -168,7 +168,7 @@ theorem srvKVInvsM_winTie (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 /-- **An applier's options' builders** (`apply.envAus`, `backendOptsOk`'s): what the new applier's
 options need of the store, which the old applier's give (R4, 2026-11-07). -/
 theorem applierFor_envAus (ua : GoInterface) (E : apply.AEnv GF) :
-    apply.applierFor ua E (srvApi.srvChan γA lw) ⊢ apply.envAus E Ch := by
+    apply.applierFor ua E (srvApi.srvChan γA lw) ⊢ apply.envAus E (srvApi.srvChan γA lw) := by
   iintro #H
   iunfold apply.applierFor at H
   icases H with ⟨%p, %opts, -, #H⟩
