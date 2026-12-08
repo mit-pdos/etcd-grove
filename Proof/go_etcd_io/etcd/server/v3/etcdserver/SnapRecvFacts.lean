@@ -314,9 +314,11 @@ structure SnapImageFacts [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : ba
   len : uint.Z i = A'.length
   /-- the image's state reachable, its history short (the sender's writer's facts) -/
   hst : imageStOk (kvModel γr.kv A') (crevOf γr.kv A')
-  /-- the image's history attaches no lease to a key (strict M1's, kept by R4, 2026-11-07: the
-  server's KV model's, `kvRaftOf_restorable`; the lessor's records are `hlease`'s) -/
-  nolease : mvcc.LogNoLease (kvModel γr.kv A')
+  /-- a key the image's history attaches to a lease attaches it to a live lease of the auth-off table (#90,
+  ledger 2026-12-08, "real auth-off leased transactions": `keysLeasesLive_kvRaftOfOn`; until then no key had a
+  lease, strict M1's, kept by R4, 2026-11-07; the lessor's records are `hlease`'s) -/
+  nolease : ∀ (k : GoString) (id : w64), mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
+    id ∈ (appliedTable γr A').ids
   /-- the image's stored index is `i`, its stored term some term (`specSnapM`'s `hmeta` at
   `tI := t`, D22 J7b) -/
   hmetaI : ∃ t : w64, metaIs D (i, t)
@@ -500,11 +502,16 @@ theorem snapRecv_image (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i a
   imod kv_log_verOk γr.raft γr.kv A' $$ HkI HrI HA' with %Hver
   imod kv_log_plain γr.raft γr.kv A' $$ HkI HrI HA' with %Hpl0
   have Hpl : plainLogM γr.kv.lm A' := Hpl0.1
-  have hnl : mvcc.LogNoLease (kvModel γr.kv A') := by
+  have hnl : ∀ (k : GoString) (id : w64), mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
+      id ∈ (appliedTable γr A').ids := by
     have hl0 : mvcc.LogNoLease γr.kv.log0 := by
       rw [hlog0]; intro cs hcs c hc; simp only [List.mem_cons, List.not_mem_nil, or_false] at hcs
       rcases hcs with rfl | rfl <;> simp at hc
-    rw [kvModel_offM _ A' Hpl]; exact (kvRaftOf_restorable _ _ _ _ (plainLogM_claimMask _ Hpl) hl0).1
+    intro k id h
+    have hlv := keysLeasesLive_kvRaftOfOn γr.kv.c0 γr.kv.ch0 γr.kv.log0 (claimMask γr.kv.c0 A') hl0 k id h
+    have ht : appliedTable γr A' = kvLeases γr.kv A' := by
+      rw [kvLeases_offM _ A' Hpl]; unfold appliedTable; rw [hpre0, List.nil_append]
+    rw [ht]; exact hlv
   -- the compaction revision's permit
   imod crevOf_permit γr.raft γr.kv A' $$ HkI HrI HA' with Hp
   -- the cluster's in-memory members, from the rest resource (S2–S4 Probe: in either lease mode,

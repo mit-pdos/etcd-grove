@@ -136,16 +136,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
       icases Hat3 with ⟨-, -, #HkM⟩
       have hnlW : ∀ (k : GoString) (id : w64),
           mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
-          id ∈ (appliedTableM E.authOn γr A').ids := by
-        intro k id h
-        cases hon : E.authOn
-        · rw [hon] at hnl
-          simp only [Bool.false_eq_true, ↓reduceIte] at hnl
-          rw [mvcc.leaseItemsOf_zero _ (mvcc.stateAfter_leaseZero _ hnl)] at h
-          simp at h
-        · rw [hon] at hnl
-          simp only [↓reduceIte] at hnl
-          exact hnl k id h
+          id ∈ (appliedTableM E.authOn γr A').ids := hnl
       ihave Hpl0 : |={⊤}=> ⌜(E.lm = .mono →
           if E.authOn then plainLogOn .mono A' else plainLogM .mono A') ∧
           (E.lm = .revocable → (srvGrantLog A').Nodup)⌝ $$ []
@@ -347,6 +338,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         iunfold srvKVInvs at HkO
         icases HkO with ⟨#HkI, -, #HrI, -⟩
         imod kv_log_plain γr.raft γr.kv A' $$ HkI HrI HAlb with %Hpl0
+        imod kv_log0_noLease γr.raft γr.kv $$ HkI with %Hl0
         imodintro; ipureintro
         have Hpl' : plainLogM .none A' := hlm0 ▸ Hpl0.1
         have h1 : (appliedTable γr A').ids = [] := by
@@ -354,7 +346,9 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
           rw [hpre0, List.nil_append, kvTableOf_plainM _ _ _ (plainLogM_claimMask _ Hpl')]; rfl
         have hoff : E.authOn = false := by simpa using hon
         refine ⟨h1, by rw [hoff, appliedTableM_false]; exact h1, ?_⟩
-        have := hnl; rw [hoff] at this; simpa using this
+        -- (#90, ledger 2026-12-08) at the lease mode `none` the auth-off log is plain, so lease-free
+        rw [kvModel_offM _ A' Hpl']
+        exact (kvRaftOf_restorable _ _ _ _ (plainLogM_claimMask _ Hpl') Hl0).1
     imod Hnil with %Hnil3
     obtain ⟨hTnil, hTnilM, hnl⟩ := Hnil3
     have hleaseI : imageLeasesAt γr d.P D A' := by
