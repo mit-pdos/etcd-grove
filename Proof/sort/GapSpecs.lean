@@ -84,6 +84,25 @@ abbrev sort.partition.gapSpec : Prop :=
           (∀ q z, sint.nat r < q → q < sint.nat b → l'[q]? = some z →
             key P ≤ key z + (t1 - t0))⌝ }}
 
+/-- `partitionEqual(data, a, b, pivot)` with a clock-reading `Less`: `[a, b)` permuted; with
+`P = l[pivot]`, `[a, r)` at most the slack of its calls above `P`, `[r, b)` strictly above it. -/
+abbrev sort.partitionEqual.gapSpec : Prop :=
+  ∀ (E : Type) (x : GoInterfaceOk) (R : List E → IProp GF) (clk : Int → IProp GF)
+    (key : E → Int) (l : List E) (a b pivot : w64) (t0 : Int),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sort ∗ sorterGap x R clk key ∗ R l ∗ clk t0 ∗
+      ⌜0 ≤ sint.Z a ∧ sint.Z a < sint.Z b ∧ sint.Z b ≤ l.length ∧ l.length ≤ 2 ^ 62 ∧
+        sint.Z a ≤ sint.Z pivot ∧ sint.Z pivot < sint.Z b⌝ }}
+    (App (App (App (App (Val (@! sort.partitionEqual)) (Val #(GoInterface.ok x))) (Val #a))
+      (Val #b)) (Val #pivot))
+  {{ (l' : List E) (r : w64) (t1 : Int), RET #r;
+      R l' ∗ clk t1 ∗
+      ⌜t0 ≤ t1 ∧ SwapsOn (sint.nat a) (sint.nat b) l l' ∧
+        sint.Z a < sint.Z r ∧ sint.Z r ≤ sint.Z b ∧
+        ∀ P, l[sint.nat pivot]? = some P →
+          (∀ q z, sint.nat a ≤ q → q < sint.nat r → l'[q]? = some z →
+            key z ≤ key P + (t1 - t0)) ∧
+          (∀ q z, sint.nat r ≤ q → q < sint.nat b → l'[q]? = some z → key P < key z)⌝ }}
+
 /-- `siftDown(data, lo, hi, first)` with a clock-reading `Less`: from a heap within `t0 − T` on
 `[lo, hi)` (offsets from `first`) but for the root `lo`, a heap within `t1 − T` (`T`: the caller's
 base, `≤ t0`), permuting `[first+lo, first+hi)`. -/

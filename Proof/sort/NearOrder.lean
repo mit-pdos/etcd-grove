@@ -584,6 +584,136 @@ theorem gapStep {T0 t u v S : Int} (hS : S ≤ t - T0) (htu : t ≤ u) (huv : u 
     S + (v - u) ≤ v - T0 ∧ t ≤ v := by
   omega
 
+/-! ## `partitionEqual`'s loop
+
+The pivot `P` at `a`; `[a+1, i)` at most `D` above it, `key ≤ key P + D` (`false` answers of
+`Less(a, i)`), `(j, b)` strictly above it (`true` answers of `Less(a, j)`). -/
+
+/-- `partitionEqual`'s invariant. -/
+def gpeq (key : E → Int) (P : E) (D : Int) (a b i j : Nat) (L : List E) : Prop :=
+  L[a]? = some P ∧
+  (∀ q z, a + 1 ≤ q → q < i → L[q]? = some z → key z ≤ key P + D) ∧
+  (∀ q z, j < q → q < b → L[q]? = some z → key P < key z)
+
+theorem gpeq_mono {key : E → Int} {P : E} {D D' : Int} {a b i j : Nat} {L : List E}
+    (hD : D ≤ D') (h : gpeq key P D a b i j L) : gpeq key P D' a b i j L :=
+  ⟨h.1, fun q z h1 h2 hz => by have := h.2.1 q z h1 h2 hz; omega, h.2.2⟩
+
+theorem gpeq_adv_i {key : E → Int} {P z : E} {D : Int} {a b i j : Nat} {L : List E}
+    (h : gpeq key P D a b i j L) (hz : L[i]? = some z) (hle : key z ≤ key P + D) :
+    gpeq key P D a b (i + 1) j L := by
+  refine ⟨h.1, fun q w h1 h2 hw => ?_, h.2.2⟩
+  by_cases hq : q = i
+  · subst hq; rw [hz] at hw; cases hw; exact hle
+  · exact h.2.1 q w h1 (by omega) hw
+
+theorem gpeq_adv_j {key : E → Int} {P z : E} {D : Int} {a b i j : Nat} {L : List E}
+    (h : gpeq key P D a b i (j + 1) L) (hz : L[j+1]? = some z) (hlt : key P < key z) :
+    gpeq key P D a b i j L := by
+  refine ⟨h.1, h.2.1, fun q w h1 h2 hw => ?_⟩
+  by_cases hq : q = j + 1
+  · subst hq; rw [hz] at hw; cases hw; exact hlt
+  · exact h.2.2 q w (by omega) h2 hw
+
+theorem gpeq_swap {key : E → Int} {P xi xj : E} {D : Int} {a b i j' : Nat} {L : List E}
+    (h : gpeq key P D a b i (j' + 1) L) (hai : a + 1 ≤ i) (hij : i ≤ j' + 1)
+    (hxi : L[i]? = some xi) (hxj : L[j'+1]? = some xj) (hPi : key P < key xi)
+    (hjP : key xj ≤ key P + D) : gpeq key P D a b (i + 1) j' ((L.set i xj).set (j'+1) xi) := by
+  have hj := lt_length_of_some hxj
+  refine ⟨?_, fun q w h1 h2 hw => ?_, fun q w h1 h2 hw => ?_⟩
+  · rw [List.getElem?_set_ne (by omega), List.getElem?_set_ne (by omega)]; exact h.1
+  · by_cases hq : q = j' + 1
+    · subst hq
+      rw [List.getElem?_set_self (by simp; omega)] at hw; cases hw
+      have hii : i = j' + 1 := by omega
+      subst hii
+      rw [hxi] at hxj; cases hxj; exact hjP
+    rw [List.getElem?_set_ne (Ne.symm hq)] at hw
+    by_cases hqi : q = i
+    · subst hqi
+      rw [List.getElem?_set_self (by omega)] at hw; cases hw; exact hjP
+    rw [List.getElem?_set_ne (Ne.symm hqi)] at hw
+    exact h.2.1 q w h1 (by omega) hw
+  · by_cases hq : q = j' + 1
+    · subst hq
+      rw [List.getElem?_set_self (by simp; omega)] at hw; cases hw; exact hPi
+    rw [List.getElem?_set_ne (Ne.symm hq)] at hw
+    by_cases hqi : q = i
+    · subst hqi
+      rw [List.getElem?_set_self (by omega)] at hw; cases hw
+      exact absurd (show q = j' + 1 by omega) hq
+    rw [List.getElem?_set_ne (Ne.symm hqi)] at hw
+    exact h.2.2 q w (by omega) h2 hw
+
+theorem gpeq_finish {key : E → Int} {P : E} {D : Int} {a b i j : Nat} {L : List E}
+    (h : gpeq key P D a b i j L) (hD : 0 ≤ D) (hji : j < i) :
+    (∀ q z, a ≤ q → q < i → L[q]? = some z → key z ≤ key P + D) ∧
+    (∀ q z, i ≤ q → q < b → L[q]? = some z → key P < key z) := by
+  refine ⟨fun q z h1 h2 hz => ?_, fun q z h1 h2 hz => h.2.2 q z (by omega) h2 hz⟩
+  by_cases hq : q = a
+  · subst hq; rw [h.1] at hz; cases hz; omega
+  · exact h.2.1 q z (by omega) h2 hz
+
+/-! ## Composing local helper posts into the global invariant -/
+
+theorem nearW_undone_mono {f : E → Int} {U : List (Nat × Nat)} {d d' : Int} {l : List E}
+    (h : nearW f (undoneW U) d l) (hd : d ≤ d') : nearW f (undoneW U) d' l :=
+  nearW_mono h (fun _ _ _ hw => hw) hd
+
+/-- (i) A permutation inside an unsorted range `[a, b) ∈ U` keeps the global invariant. -/
+theorem nearW_undone_swapsOn {f : E → Int} {U : List (Nat × Nat)} {d : Int} {a b : Nat}
+    {l l' : List E} (hU : UDisjoint U) (hab : (a, b) ∈ U) (hsw : SwapsOn a b l l')
+    (h : nearW f (undoneW U) d l) : nearW f (undoneW U) d l' := by
+  refine hsw.nearW_cross (fun p q _ hw hc => hw (a, b) hab hc) ?_ ?_ h
+  · intro p q q' hp hq1 hq2 hq1' hq2' _ J hJ hc
+    have := hU J hJ (a, b) hab q' (by omega) hc.2 hq1' hq2'
+    subst this
+    simp at hc; omega
+  · intro p p' q hq hp1 hp2 hp1' hp2' _ J hJ hc
+    have := hU J hJ (a, b) hab p' hc.1 (by omega) hp1' hp2'
+    subst this
+    simp at hc; omega
+
+/-- (ii) A sorted range leaves `U`. -/
+theorem nearW_undone_done {f : E → Int} {U : List (Nat × Nat)} {d : Int} {a b : Nat}
+    {l : List E} (h : nearW f (undoneW ((a, b) :: U)) d l) (hs : nearOn f d a b l) :
+    nearW f (undoneW U) d l := by
+  intro p q x y hpq hw hx hy
+  by_cases hin : a ≤ p ∧ q < b
+  · exact hs p q x y hpq hin hx hy
+  · refine h p q x y hpq ?_ hx hy
+    intro I hI
+    rcases List.mem_cons.mp hI with rfl | hI
+    · exact hin
+    · exact hw I hI
+
+/-- (ii) `partition`'s post splits `[a, b)` into `[a, mid)` and `[mid+1, b)` around the pivot. -/
+theorem nearW_undone_split {f : E → Int} {U : List (Nat × Nat)} {d : Int} {a b mid : Nat}
+    {l : List E} {P : E} (hd : 0 ≤ d) (h : nearW f (undoneW ((a, b) :: U)) d l)
+    (hm1 : a ≤ mid) (hm2 : mid < b) (hP : l[mid]? = some P)
+    (hlt : ∀ q z, a ≤ q → q < mid → l[q]? = some z → f z < f P)
+    (hge : ∀ q z, mid < q → q < b → l[q]? = some z → f P ≤ f z + d) :
+    nearW f (undoneW ((a, mid) :: (mid + 1, b) :: U)) d l := by
+  intro p q x y hpq hw hx hy
+  by_cases hin : a ≤ p ∧ q < b
+  · have hn1 := hw (a, mid) (by simp)
+    have hn2 := hw (mid + 1, b) (by simp)
+    simp only at hn1 hn2
+    by_cases hqm : q = mid
+    · subst hqm; rw [hP] at hy; cases hy
+      have := hlt p x hin.1 hpq hx; omega
+    by_cases hpm : p = mid
+    · subst hpm; rw [hP] at hx; cases hx
+      exact hge q y hpq hin.2 hy
+    · have h1 := hlt p x hin.1 (by omega) hx
+      have h2 := hge q y (by omega) hin.2 hy
+      omega
+  · refine h p q x y hpq ?_ hx hy
+    intro I hI
+    rcases List.mem_cons.mp hI with rfl | hI
+    · exact hin
+    · exact hw I (by simp [hI])
+
 end sortGap
 end EtcdGrove
 end Perennial
