@@ -1643,14 +1643,14 @@ theorem commit_freeze_au (γ : ApplyNames) (mm : MetaCI) (s : ApplyState) (Ψ : 
 
 /-- **The stored-index window closed** (D22 the stored-index window, 2026-10-23): the holder's
 `freezeY γ s` gives the apply thread its state `s` back, the protocol out of the window. -/
-theorem unfreeze (γ : ApplyNames) (s : ApplyState) :
-    inv applyN (consInv (GF := GF) γ Rw) ⊢ freezeY γ s ={⊤}=∗ applyThread γ s := by
+theorem unfreeze (γ : ApplyNames) (s : ApplyState) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ freezeY γ s ={⊤}=∗ applyThread γ s := by
   iintro #Hinv HY
   iunfold freezeY at HY
   icases HY with ⟨Hsq, Hmq, Htok, Hcu⟩
   iinv Hinv with Hi Hclose
   imod Hi with Hi
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   · iunfold consInvAt at Hi
     icases Hi with ⟨-, -, -, -, -, -, -, -, Hfzt⟩
@@ -1666,7 +1666,7 @@ theorem unfreeze (γ : ApplyNames) (s : ApplyState) :
   ihave Hmh := (ghostVar_split_half γ.mt (1 : Qp).half (ciEff γ s.k)).2 $$ [$Hmq $Hm]
   imod Hclose $$ [HL Hci Hr Hk Hs Hmh Htok Hw] with -
   · inext
-    iapply consInv_close γ l s s (ciEff γ s.k) w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
+    iapply consInv_close (Lk := Lk) γ l s s (ciEff γ s.k) w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
     iframe Hci Hr Hir HL
     ileft
     iunfold consInvAt

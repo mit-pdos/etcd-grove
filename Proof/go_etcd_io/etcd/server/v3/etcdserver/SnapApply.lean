@@ -127,7 +127,7 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
       |={⊤}=> ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeAddr s ↦ srvBeIface d.be ∗
         (∃ d2 : mvcc.KBReal, ⌜bkKey d2 = bkKey d⌝ ∗ apply.bkRT d2) ∗ apply.bkRT d ∗ srvBeRO d ∗
         backend.bkRPool d.γB d.P d.be ∗ backend.bOpen d.γB backend.rdOpen ∗
-        dghostVar E.γlv (DFrac.own 1) false ∗
+        dghostVar E.γlv (DFrac.own 1) false ∗ lendHalf lw false ∗ unbumpWit lw ∗
         (srvBeAddr s ↦ srvBeIface d'.be -∗ bemuP s E.γbe E.γlv 1 ∗
           srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
           dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d')) := by
@@ -135,7 +135,7 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
   iunfold bemuP at Hbm
   icases Hbm with ⟨%d1, Hbe1, Hg1, -, Hop1⟩
   iunfold srvBeOwnLent at Hbo
-  icases Hbo with ⟨%d, %Hd, Hbe2, Hg2, #Hro, Hpl, Hrtd, Hlv, -⟩
+  icases Hbo with ⟨%d, %Hd, Hbe2, Hg2, #Hro, Hpl, Hrtd, Hlv, -, Hlh, Hub⟩
   icombine Hg1 Hg2 gives %Hag
   obtain ⟨-, Hk1⟩ := Hag
   have hbe : d1.be = d.be := congrArg Prod.snd Hk1
@@ -182,7 +182,7 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
     ileft; iexact Hrt'
   imodintro
   iexists d
-  iframe Hbe Hro Hpl Hop1 Hlv
+  iframe Hbe Hro Hpl Hop1 Hlv Hlh Hub
   isplitr
   · ipureintro; exact Hd
   isplitl [Hrt]
