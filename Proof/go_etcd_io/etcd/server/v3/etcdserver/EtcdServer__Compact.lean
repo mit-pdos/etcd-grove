@@ -84,9 +84,9 @@ theorem irrCompaction_shape (rev : w64) : rqShape .none (irrCompaction rev) := b
 compaction in M2's scope is neither skipped nor rejected, so `Apply` dispatched it; the answer is
 the response, owned, or an error with no trace; the trace, on success, the result's. -/
 theorem compactResultIs_of (E : apply.AEnv GF) (γr : ReadNames) (rq rq' : apply.IRRModel)
-    (hm : apply.HeaderModel) (F : mvcc.Log) (res : Loc) (lb : mvcc.Log) (hc : compactPropOk rq)
+    (hm : apply.HeaderModel) (F : mvcc.Log) (res : Loc) (lb : mvcc.Log) (cl : w64) (hc : compactPropOk rq)
     (hw : rq' = apply.withHeader rq hm) :
-    apply.resTrace (GF := GF) res ∗ resultIsW E γr rq' F res lb ⊢ compactResultIs res := by
+    apply.resTrace (GF := GF) res ∗ resultIsW E γr rq' F res lb cl ⊢ compactResultIs res := by
   subst hw
   have hk : apply.dispatchKind (apply.withHeader rq hm) = .compaction := hc.1.1
   have hna : apply.needAdminPermission (apply.withHeader rq hm) = false := hc.2.2
@@ -95,7 +95,7 @@ theorem compactResultIs_of (E : apply.AEnv GF) (γr : ReadNames) (rq rq' : apply
   icases Hres with ⟨%Hnn, %y, %y', %out, %Hst, -, Hres, -⟩
   obtain ⟨hstep, -, -, hwv⟩ := Hst
   -- (ledger 2026-12-07) a compaction is no revocation: its step is `applyStep`
-  replace hstep := apply.applyStepW_kind (by rw [hk]; decide) hstep
+  replace hstep := apply.applyStep_of_Cl (apply.not_claimSkips_kind (by rw [hk]; decide)) hstep
   cases out with
   | skipped => simp [apply.ApplyOut.waived] at hwv
   | rejected =>
@@ -145,7 +145,7 @@ theorem compactResultIs_ofM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq 
   iintro ⟨Htr, Hp⟩
   iunfold resPostM at Hp
   icases Hp with ⟨%Hnn, %y, %y', %out, %Hst, %Hch, Hr1, Hr2, Hr3, Hr4, Hr5, -, -, Hr8, %Hr9, Hr6, Hr7⟩
-  iapply compactResultIs_of E ρ.rd rq rq' hm F res y.log hc hw
+  iapply compactResultIs_of E ρ.rd rq rq' hm F res y.log _ hc hw
   iframe Htr
   iunfold resultIsW
   isplitr

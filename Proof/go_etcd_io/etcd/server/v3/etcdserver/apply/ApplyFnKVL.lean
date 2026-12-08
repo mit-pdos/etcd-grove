@@ -95,7 +95,7 @@ def apply.uberKVC (ua : GoInterface) (E : apply.AEnv GF) (ci : apply.Chain)
         apply.resTrace ar ∗ apply.applyResultIs rq v3 x.log ar out ∗
         apply.applyAuthRes E.authMode x.chain rq v3 out ∗ L hs ∗
         ⌜∀ o, out = .dispatched o skip → v3 = true →
-          apply.kvOutL E.authMode hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
+          apply.kvOutLCl E.authMode cl hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
         ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝ }})
 
 instance apply.uberKVC_persistent (ua : GoInterface) (E : apply.AEnv GF) (ci : apply.Chain)
@@ -146,7 +146,7 @@ abbrev apply.Apply.kvSpecL : Prop :=
         apply.applyResultIs rq v3 x.log ar out ∗ apply.applyAuthRes E.authMode x.chain rq v3 out ∗
         L hs ∗
         ⌜∀ o b, out = .dispatched o b → v3 = true →
-          apply.kvOutL E.authMode hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
+          apply.kvOutLCl E.authMode cl hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
         ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝ ∗
         (⌜out.waived = false⌝ ∨ G ot id) }}
 
@@ -212,7 +212,7 @@ theorem apply.Apply.wp_kvL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
         apply.resTrace ar ∗ apply.applyResultIs rq v3 x.log ar out ∗
         apply.applyAuthRes E.authMode x.chain rq v3 out ∗ L hh ∗
         ⌜∀ o, out = .dispatched o sk → v3 = true →
-          apply.kvOutL E.authMode hh (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
+          apply.kvOutLCl E.authMode cl hh (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
         ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝)))
       $$ [HRD HK Hown Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr] as %ar %id' ⟨HRD, %Hid', Hout⟩
   · iframe # HRD HK Hown Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr

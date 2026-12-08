@@ -321,48 +321,22 @@ theorem applyStepCl_kind {cl : w64} {rq : IRRModel} {v3 : Bool} (h : dispatchKin
 theorem applyStepCl_v3false {cl : w64} {rq : IRRModel} : applyStepCl cl rq false = applyStep rq false :=
   applyStepCl_free (fun _ => not_claimSkips_false)
 
-/-- **The step the waiter of `rq` learns** (ledger 2026-12-07): `apply.Apply`'s at the apply thread's claim,
-which the waiter does not know (`resultIsW`, `resultIsWOn`, `resPostM`, `resultIsM`). For a request no claim
-skips (claim `0`, every client's; or no revocation) it is `applyStep` (`applyStepW_free`); a claimed
-revocation may have been skipped (`.rejected .notPrimary`, nothing changed). -/
-def applyStepW (rq : IRRModel) (v3 : Bool) (x x' : ApplyKV) (out : ApplyOut) : Prop :=
-  ∃ cl, applyStepCl cl rq v3 x x' out
-
-theorem applyStepW_of_Cl {cl : w64} {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
-    (h : applyStepCl cl rq v3 x x' out) : applyStepW rq v3 x x' out := ⟨cl, h⟩
-
-theorem applyStepW_of {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
-    (h : applyStep rq v3 x x' out) : applyStepW rq v3 x x' out :=
-  ⟨rq.leaseRevokeClaim, applyStepCl_of (fun h' => h'.2.2.2 rfl) h⟩
-
-theorem applyStepW_free {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
-    (hf : ∀ c, ¬ claimSkips c rq v3) (h : applyStepW rq v3 x x' out) : applyStep rq v3 x x' out := by
-  obtain ⟨cl, h⟩ := h
-  exact applyStep_of_Cl (hf cl) h
-
-theorem applyStepW_claim0 {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
-    (h0 : rq.leaseRevokeClaim = W64 0) (h : applyStepW rq v3 x x' out) : applyStep rq v3 x x' out :=
-  applyStepW_free (fun _ => not_claimSkips_claim0 h0) h
-
-theorem applyStepW_kind {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
-    (hk : dispatchKind rq ≠ .leaseRevoke) (h : applyStepW rq v3 x x' out) : applyStep rq v3 x x' out :=
-  applyStepW_free (fun _ => not_claimSkips_kind hk) h
-
-/-- The waiter's step: `applyStep`, or a claimed revocation skipped (`.rejected .notPrimary`, the state kept). -/
-theorem applyStepW_cases {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
-    (h : applyStepW rq v3 x x' out) :
+/-- (Ledger 2026-12-08, ruling (3)) **The step at a claim `cl`: `applyStep`, or a revocation `cl` skips**
+(`.rejected .notPrimary`, the state kept). The waiter's predicates (`resultIsW`, `resultIsWOn`, `resPostM`,
+`resultIsM`) state the step at the exact claim of the log prefix before the entry. -/
+theorem applyStepCl_cases {cl : w64} {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (h : applyStepCl cl rq v3 x x' out) :
     applyStep rq v3 x x' out ∨
-      ((∃ c, claimSkips c rq v3) ∧ (∃ sk, out = .dispatched (.rejected .notPrimary) sk) ∧ x' = x) := by
-  obtain ⟨cl, h⟩ := h
+      (claimSkips cl rq v3 ∧ (∃ sk, out = .dispatched (.rejected .notPrimary) sk) ∧ x' = x) := by
   by_cases hs : claimSkips cl rq v3
-  · exact Or.inr ⟨⟨cl, hs⟩, applyStepCl_skip hs h⟩
+  · exact Or.inr ⟨hs, applyStepCl_skip hs h⟩
   · exact Or.inl (applyStep_of_Cl hs h)
 
-/-- An outcome no skip has (anything but `.rejected .notPrimary`): the waiter's step is `applyStep`. -/
-theorem applyStepW_out {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
-    (ho : ∀ sk, out ≠ .dispatched (.rejected .notPrimary) sk) (h : applyStepW rq v3 x x' out) :
+/-- An outcome no skip has (anything but `.rejected .notPrimary`): the step is `applyStep`. -/
+theorem applyStepCl_out {cl : w64} {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (ho : ∀ sk, out ≠ .dispatched (.rejected .notPrimary) sk) (h : applyStepCl cl rq v3 x x' out) :
     applyStep rq v3 x x' out := by
-  rcases applyStepW_cases h with h | ⟨-, ⟨sk, hsk⟩, -⟩
+  rcases applyStepCl_cases h with h | ⟨-, ⟨sk, hsk⟩, -⟩
   · exact h
   · exact absurd hsk (ho sk)
 
@@ -685,7 +659,7 @@ theorem dispatchAnswer_nil_tr (rq : IRRModel) (log : mvcc.Log) (skip : Bool) (re
   · exact absurd rfl h'.2.1
 
 /-- (Lease timing S5 stage B, ledger 2026-12-07) **A revocation answered without an error was not skipped**: a
-skipped one is answered `ErrNotPrimary` (so a waiter's `applyStepW` with no error is `applyStep`). -/
+skipped one is answered `ErrNotPrimary` (so a waiter's `applyStepCl` with no error is `applyStep`). -/
 theorem dispatchAnswer_nil_notSkip (rq : IRRModel) (log : mvcc.Log) (skip : Bool) (resp : GoInterface)
     (tr : Loc) (hk : dispatchKind rq = .leaseRevoke) {P : IProp GF} :
     dispatchAnswer (GF := GF) rq log skip resp GoInterface.nil tr (.rejected .notPrimary) ⊢ P := by

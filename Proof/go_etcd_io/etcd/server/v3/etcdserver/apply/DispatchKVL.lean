@@ -64,6 +64,36 @@ def kvOutL (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM) 
       authOutLL M hs ai ci rq log [] (mvcc.leaseItemsOf (mvcc.stateAfter log)) [id] oc
   | _ => False
 
+/-- (Lease timing S5 stage B, ledger 2026-12-08, ruling (2)) **A KV request's outcome decided at the latest state, at
+the apply thread's claim `cl`**: a revocation the claim skips (`claimSkips`, `uber_applier.go`'s `ErrNotPrimary` ahead
+of the chain) is `.rejected .notPrimary`; anything else `kvOutL`'s verdict. Equal to `kvOutL` on every client's
+request (`kvOutLCl_claim0`). -/
+def kvOutLCl (M : auth.AuthMode) (cl : w64) (hs : List auth.AuthState) (ai : auth.AuthInfoM) (ci : Chain)
+    (rq : IRRModel) (log : mvcc.Log) (oc : Outcome) : Prop :=
+  if claimSkips cl rq true then oc = .rejected .notPrimary else kvOutL M hs ai ci rq log oc
+
+theorem kvOutLCl_of {M : auth.AuthMode} {cl : w64} {hs : List auth.AuthState} {ai : auth.AuthInfoM} {ci : Chain}
+    {rq : IRRModel} {log : mvcc.Log} {oc : Outcome} (hns : ¬ claimSkips cl rq true)
+    (h : kvOutL M hs ai ci rq log oc) : kvOutLCl M cl hs ai ci rq log oc := by
+  unfold kvOutLCl; rw [if_neg hns]; exact h
+
+theorem kvOutL_of_Cl {M : auth.AuthMode} {cl : w64} {hs : List auth.AuthState} {ai : auth.AuthInfoM} {ci : Chain}
+    {rq : IRRModel} {log : mvcc.Log} {oc : Outcome} (hns : ¬ claimSkips cl rq true)
+    (h : kvOutLCl M cl hs ai ci rq log oc) : kvOutL M hs ai ci rq log oc := by
+  unfold kvOutLCl at h; rw [if_neg hns] at h; exact h
+
+theorem kvOutLCl_skip {M : auth.AuthMode} {cl : w64} {hs : List auth.AuthState} {ai : auth.AuthInfoM} {ci : Chain}
+    {rq : IRRModel} {log : mvcc.Log} (hsk : claimSkips cl rq true) :
+    kvOutLCl M cl hs ai ci rq log (.rejected .notPrimary) := by
+  unfold kvOutLCl; rw [if_pos hsk]
+
+/-- **On every client's request (`LeaseRevokeClaim` `0`) the claim-aware verdict is the claim-free one**
+(ledger 2026-12-08). -/
+theorem kvOutLCl_claim0 (M : auth.AuthMode) (cl : w64) (hs : List auth.AuthState) (ai : auth.AuthInfoM) (ci : Chain)
+    (rq : IRRModel) (log : mvcc.Log) (h : rq.leaseRevokeClaim = W64 0) :
+    kvOutLCl M cl hs ai ci rq log = kvOutL M hs ai ci rq log := by
+  funext oc; unfold kvOutLCl; rw [if_neg (not_claimSkips_claim0 h)]
+
 /-- **`kvOutL` with the outcome lease-exact at the live set `T`** in a cluster that grants leases (auth-lease S3a2,
 Draft §3): the certificate the latest triples take. When `lg = false` the live set is not tied to `T` (`ltHalf` is
 `True`), so the guard lets the dispatch pass the certificate on at the method's real live set. -/
@@ -255,7 +285,7 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
           apply.kvFloorOk rq v3 F log o ∧ a' = a ∧ c' = c⌝ ∗
         (∀ _ : v3 = true, apply.chainClass E.authMode info c rq o) ∗
         apply.resTrace ar ∗ L hs ∗
-        ⌜v3 = true → apply.kvOutL E.authMode hs (auth.authInfoM info) ci rq log o⌝ ∗
+        ⌜v3 = true → apply.kvOutLCl E.authMode cl hs (auth.authInfoM info) ci rq log o⌝ ∗
         ⌜v3 = true → E.lg = true → apply.leaseExactL T rq log o⌝ ∗
         apply.dispatchResult rq v3 log skip ar o }}
 
@@ -510,7 +540,7 @@ local macro "fin_kvL" : tactic => `(tactic| (
   isplitl [HL]
   · iexact HL
   isplitr
-  · ipureintro; intro _; exact HXo
+  · ipureintro; intro _; exact apply.kvOutLCl_of (apply.not_claimSkips_kind (by simp [hk])) HXo
   isplitr
   · ipureintro; intro _; exact HXe
   simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
@@ -744,7 +774,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
             apply.kvFloorOk rq true F log o ∧ a' = GoInterface.ok ai ∧ c' = c⌝ ∗
           (∀ _ : true = true, apply.chainClass E.authMode info c rq o) ∗
           apply.resTrace «$r0_ptr» ∗ L hh ∗
-          ⌜true = true → apply.kvOutL E.authMode hh (auth.authInfoM info) ci rq log o⌝ ∗
+          ⌜true = true → apply.kvOutLCl E.authMode cl hh (auth.authInfoM info) ci rq log o⌝ ∗
           ⌜true = true → E.lg = true → apply.leaseExactL T rq log o⌝ ∗
           apply.dispatchResult rq true log skip «$r0_ptr» o))
     with [a r ar op «$r0» Hres Ha Hkv Htt HL HRO HLt Hrv Hcl Hlr]
@@ -930,7 +960,6 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
     iunfold apply.revokeOwn at Hrv
     rw [if_pos hk] at *
     icases Hrv with ⟨Hrdat, #Hrev⟩
-    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPre E c _ info log Pre Q Post $$ [$Hkv $Hres]
     -- (lease timing S5) the claim check: `LeaseClaimCurrent` asked only of a claimed revocation
     by_cases hcl : rq.leaseRevokeClaim ≠ W64 0
     case' pos =>
@@ -947,10 +976,73 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
       wp_apply HLCC $$ [$Hcl $Hlr] as %b ⟨%Hb, Hcl, Hlr⟩
       have hb := Hb hcl
       cases b
-      · -- skipped (`ErrNotPrimary`, `.rejected .notPrimary`): this spec's post states `kvOutL` of the outcome,
-        -- which no skip meets (a spec defect, `notes/specs-only/ledger.md` 2026-12-08: the post's `kvOutL`
-        -- is to be guarded by the claim, as the premises are)
-        sorry -- the apply thread's claim tie (ghost, steps 2/3/5)
+      · -- skipped: `ErrNotPrimary`, no response, nothing changed (`.rejected .notPrimary`, the claim-aware verdict
+        -- `kvOutLCl`'s, ledger 2026-12-08)
+        have hne : rq.leaseRevokeClaim ≠ cl := fun h => by simp [h] at hb
+        have hsk : apply.claimSkips cl rq true := ⟨rfl, hk, hcl, hne⟩
+        ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn true E log Pre Q Post $$ Hkv
+        icases apply.applyErrVars_notPrimary $$ Hev with ⟨%eP, #HeP, #HeI⟩
+        wp_auto
+        join_ar
+        (try ihave Hres := apply.chainResAny_of _ _ _ $$ Hres)
+        iframe Htt Hrt Hres
+        isplitl [Hrdat]
+        · iunfold apply.revokeOwn; rw [if_pos hk]; iframe Hrdat Hrev
+        isplitl []
+        · iunfold apply.revokeAnsR
+          rw [if_pos ⟨hk, hn⟩]
+          iexists _
+          iframe H0
+          iright
+          isplitr
+          · ipureintro; exact ⟨hcl, by first | rfl | trivial⟩
+          iunfold txn.errVarIs
+          iexists eP
+          iframe HeP
+          ipureintro; rfl
+        iexists (GoInterface.ok ai), c, (Outcome.rejected .notPrimary)
+        simp only [apply.Outcome.logAfter]
+        iframe Ha Hs Hkv
+        isplitl [HLt]
+        · rw [apply.revokeIds_rejected]; iexact HLt
+        isplitl [HRO]
+        · rw [apply.restAfter_other rq true rs (by first | assumption | simp_all) (by first | assumption | simp_all), apply.revokeRest_rejected]
+          iexact HRO
+        isplitl [HPre]
+        · simp only [apply.cPost, ↓reduceIte]
+          iright; iframe HPre; ipureintro
+          exact ⟨by first | rfl | trivial, by rw [apply.revokeIds_rejected],
+            by rw [apply.restAfter_other rq true rs (by first | assumption | simp_all) (by first | assumption | simp_all), apply.revokeRest_rejected]⟩
+        isplitr
+        · ipureintro
+          refine ⟨?_, Or.inl rfl, by simp [apply.kvFloorOk, apply.isFloorKind, hk], by first | rfl | trivial,
+            by first | rfl | trivial⟩
+          unfold apply.dispatchStepCl; rw [if_pos hsk]
+        isplitl []
+        · iintro %_; iapply (apply.chainClass_nonKV _ _ _ _ _ (by rw [hk]; rfl))
+        isplitl []
+        · iapply apply.resTrace_of $$ H0; iapply apply.traceRes_null
+        isplitl [HL]
+        · iexact HL
+        isplitr
+        · ipureintro; intro _; exact apply.kvOutLCl_skip hsk
+        isplitr
+        · ipureintro; intro _ _
+          exact apply.leaseExactL_other T rq log _ (by rw [hk]; decide) (by rw [hk]; decide)
+        simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
+        iframe %hn
+        iexists _
+        iframe H0
+        isplitl; rotate_left
+        · iexact HeI
+        simp only [apply.dispatchAnswer, hk]
+        ileft
+        isplitr
+        · ipureintro; exact ⟨by first | rfl | trivial, by first | rfl | trivial⟩
+        iunfold txn.errVarIs
+        iexists eP
+        iframe HeP
+        ipureintro; rfl
       -- the latest claim: the revocation goes on, as an unclaimed one
       have hns : ¬ apply.claimSkips cl rq true := fun h => h.2.2.2 (by simpa using hb)
       ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
@@ -961,6 +1053,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
       have hd : decide (rq.leaseRevokeClaim = W64 0) = true := decide_eq_true hc0
       simp only [hd, Bool.not_true]
     all_goals
+      ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPre E c _ info log Pre Q Post $$ [$Hkv $Hres]
       wp_auto
       wp_apply HRevL $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info %hh
         [Hmp HL Htt Hrdat HLt HRO] as %resp %err ⟨Htt, HL, Hpost⟩
@@ -1022,7 +1115,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
       isplitl [HL]
       · iexact HL
       isplitr
-      · ipureintro; intro _; exact HXo
+      · ipureintro; intro _; exact apply.kvOutLCl_of hns HXo
       isplitr
       · ipureintro; intro _ _
         exact apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)

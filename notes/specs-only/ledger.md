@@ -24443,3 +24443,53 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     `specCanon`/`memberUpOnL`/`srvPeerServeOk`/`srvKVInvsM` ← … ← `uberKVC` ← `claimHalf` (`ServeDist*.lean`,
     `NewServerDist.lean`, `NewPeerHandlerDist.lean`, `TopLevelRobustness.lean`): the member contract's internal
     resources, as ruled; no post of a cone spec states more of the client.
+- **The skip, before → after (2026-12-08, ruling (2); within the claim-aware fold item).** `kvSpecL`'s post is not
+  weakened; the verdict it states is computed with the claim.
+  - New `apply.kvOutLCl M cl hs ai ci rq log oc := if claimSkips cl rq true then oc = .rejected .notPrimary else
+    kvOutL M hs ai ci rq log oc` (`DispatchKVL.lean`; `kvOutL`, the claim-free verdict, unchanged: the premises'
+    `kvOutLT`/`winTgtL`, guarded by `¬ claimSkips`, and the model lemmas of `KVOutcomeOn`/`RestOn`/`ApplyEntryOn`
+    keep it). `kvOutLCl_claim0`: `rq.leaseRevokeClaim = 0 → kvOutLCl M cl … = kvOutL M …` (every client's request);
+    `kvOutLCl_of`/`kvOutL_of_Cl` at `¬ claimSkips`.
+  - Posts `⌜v3 = true → kvOutL E.authMode hs … rq log o⌝` → `⌜v3 = true → kvOutLCl E.authMode cl hs … rq log o⌝`
+    (`cl` the claim of the triple's `claimHalf E cl`): `apply.uberApplier.dispatch.kvSpecL`,
+    `apply.uberApplier.Apply.kvSpecL`, `apply.Apply.kvSpecL`, `apply.uberKVC` (in `Serve_dist`'s cone: `uberKVC ←
+    srvUberOn ← srvKVInvsM ← …`) and `applyEntryNormal`'s `kvEntryOn` triple. Weaker or equal: for a skipped claimed
+    revocation the old post (`kvOutL` of `.rejected .notPrimary`, which no revocation verdict is) was unprovable, the
+    new one is the outcome; otherwise the same (`kvOutLCl_of`). The users take `¬ claimSkips` where they used the
+    verdict (the KV kinds and unclaimed revocations; the apply thread's skip branch used it only for an unused
+    `authTie`).
+  - Cone (`defcone.py kvOutL`): `srvKVInvsM`/`isServerReadM`/`memberUpOnL`/`specCanon`/`srvBuiltG`/`srvPeerServeOk` ←
+    `srvUberOn` ← `uberKVC` ← `kvOutL`: a stored contract's post, weaker or equal (above), never stronger.
+  - **`authTie`** (found repairing the users: the apply thread's skip branch proved the waiter's `authTie` of the
+    skipped revocation from the unprovable `kvOutL`; `.rejected .notPrimary` carries no auth verdict, and
+    `kvGrantedL` of a skipped revocation does not hold in general): `authKVKind … → ∀ o skip, out = .dispatched o
+    skip → (o = .rejected .auth ↔ ¬ kvGrantedL …) ∧ (…)` → the same with `o ≠ .rejected .notPrimary →` after the
+    outcome (`ReqOn.lean`). Weaker only at the skip's outcome, which no chain step of a request the auth layer checks
+    has (a claim-0 request's step is `applyStep`, `applyStepCl_claim0`, its outcome the chain's); in the waiter's
+    `resultIsWOn`/`modelOutM` (`resultΨOn ← … ← waitInvM`, `Serve_dist`'s cone, internal) and in
+    `processInternalRaftRequestOnce.spec`'s post through `resPostM`. Users: `grantedAt_of_dispatched` + premise
+    `o ≠ .rejected .notPrimary` (`LeaseRevoke`'s proof derives it from the answer's `nil` error, as it derives `≠
+    .auth`); the puts' and transactions' ties pass their outcome's (applied, or a changed log). New
+    `authTie_notPrimary` (the skip branch's tie).
+- **Piece 3, before → after (2026-12-08, ruling (3); within the claim-aware fold item).** The waiter's step is
+  stated at the exact claim of the committed prefix before the entry, not at "some claim"; `apply.applyStepW`
+  (`∃ cl, applyStepCl cl …`) is deleted.
+  - New `reqClaim on ρ L := if on then kvClaim ρ.kv L else kvClaim ρ.kv (ρ.raft.pre ++ L)` (`InvRequest.lean`; the
+    apply thread's `srvClaimM on ρ.rd L`).
+  - `resultIsW E γr rq F ar lb`: `applyStepW rq true y y' out` → `resultIsW … lb cl`: `applyStepCl cl rq true y y'
+    out`; `entryWit ρ rq lb` → `entryWit ρ rq lb cl`, + `reqClaim false ρ (L.take m) = cl`; `resultΨ`: `∃ ar lb` →
+    `∃ ar lb cl` (the two at the same `cl`).
+  - `resultIsWOn … lt` → `resultIsWOn … lt cl` (`applyStepCl cl`); `entryWitOn M ρ rq lb st lt` → `… lt cl`, +
+    `reqClaim true ρ (L.take m) = cl`; `resultΨOn`: + `∃ cl`.
+  - `resPostM on E ρ rq F ar L`, `resultIsM on E ρ rq F ar L`: `applyStepW rq true …` → `applyStepCl (reqClaim on ρ
+    L) rq true …` (`L` the prefix they carry).
+  - `EtcdServer.processInternalRaftRequestOnce.specOff`'s post (`ModeSpecs.lean`): `∃ lb, resultIsW … lb ∗ …` → `∃
+    lb cl, resultIsW … lb cl ∗ …` (no tie of `cl` to `L` there: the same content as `applyStepW`'s).
+  - Lemmas: `applyStepW_*` → `apply.applyStepCl_cases`/`applyStepCl_out` (and the existing `applyStep_of_Cl`,
+    `applyStepCl_claim0`).
+  - Stronger: for a claimed revocation the waiter learns whether the claim skipped it (the post of
+    `processInternalRaftRequestOnce.spec` through `resPostM`, and the wait registry's `resultΨ`/`resultΨOn`); equal on
+    claim-0 requests (`applyStepCl_claim0`: `applyStep` at every claim, what `applyStepW_claim0` gave). Cone
+    (`defcone.py applyStepW`, Unicode-aware): `srvBuiltG`/`specG_dist`/`memberUp*`/`specCanon`/`isServerReq*` ← … ←
+    `reqWaitR(M)` ← `resultΨ(M)` ← `resultIsW` ← `applyStepW`: the member contract's internal wait invariant, as
+    ruled; no client-facing post of a dist spec changes.

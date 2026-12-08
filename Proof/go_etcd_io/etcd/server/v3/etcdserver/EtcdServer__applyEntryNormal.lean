@@ -266,7 +266,7 @@ local macro "trig" : tactic => `(tactic| (
   rw [hdec] at hd'
   cases hd'
   iunfold resultΨ
-  iexists ar, x.log
+  iexists ar, x.log, (kvClaim γr.kv (γr.raft.pre ++ A))
   isplitr
   · ipureintro; rfl
   isplitl [HTr]
@@ -282,8 +282,8 @@ local macro "trig" : tactic => `(tactic| (
   isplitr
   · ipureintro
     first
-      | exact ⟨apply.applyStepW_of Hstep0.1, Hstep0.2, rfl, Hwvf hpx⟩
-      | exact ⟨apply.applyStepW_of_Cl Hstep0.1, Hstep0.2, rfl, Hwvf hpx⟩
+      | exact ⟨Hstep0.1, Hstep0.2, rfl, Hwvf hpx⟩
+      | exact ⟨apply.applyStepCl_of (by assumption) Hstep0.1, Hstep0.2, rfl, Hwvf hpx⟩
   isplitr
   · ipureintro; exact HaOn
   isplitl [Hcm HLpre Hmono]
@@ -384,7 +384,7 @@ local macro "trig_on" : tactic => `(tactic| (
   cases hd'
   rw [resultΨM_true]
   iunfold resultΨOn
-  iexists ar, x.log, sa, (kvLeases γr.kv A)
+  iexists ar, x.log, sa, (kvLeases γr.kv A), (kvClaim γr.kv A)
   isplitr
   · ipureintro; rfl
   isplitl [HTr]
@@ -400,8 +400,8 @@ local macro "trig_on" : tactic => `(tactic| (
   isplitr
   · ipureintro
     first
-      | exact ⟨apply.applyStepW_of Hstep0.1, Hstep0.2, rfl, Hwvf hpx, Htie⟩
-      | exact ⟨apply.applyStepW_of_Cl Hstep0.1, Hstep0.2, rfl, Hwvf hpx, Htie⟩
+      | exact ⟨Hstep0.1, Hstep0.2, rfl, Hwvf hpx, Htie⟩
+      | exact ⟨apply.applyStepCl_of (by assumption) Hstep0.1, Hstep0.2, rfl, Hwvf hpx, Htie⟩
   isplitr
   · ipureintro; exact HaOn
   isplitr [HAu]; rotate_left
@@ -499,14 +499,14 @@ local macro "tail_on" sa':term:max lt':term:max : tactic => `(tactic| (
   -- auth state and the log the entry met
   ihave #Hcl0a : idClaimAny ρ.ids id m.data γf $$ []
   · iunfold idClaimAny; iexists k0; iexact Hcl0
-  ihave #HeW : iprop(entryWitOn E.authMode ρ rq x.log sa (kvLeases γr.kv A)) $$ []
+  ihave #HeW : iprop(entryWitOn E.authMode ρ rq x.log sa (kvLeases γr.kv A) (kvClaim γr.kv A)) $$ []
   · iunfold entryWitOn
     iexists A ++ [m], A.length, m, id, γf
     simp only [ReqNames.raft, ReqNames.kv, Hrd]
     iframe HAm Hcl0a
     isplitr
     · ipureintro
-      refine ⟨by simp, Htyp, hdec, hid, ?_⟩
+      refine ⟨by simp, Htyp, hdec, hid, ?_, by rw [List.take_left' rfl]; simp [reqClaim, ReqNames.kv, ReqNames.raft, Hrd]⟩
       rw [List.take_left' rfl, ← Hxl]
     have htk : (A ++ [m]).take (A.length + 1) = A ++ [m] := List.take_of_length_le (by simp)
     rw [htk, ← Hafter]
@@ -1414,13 +1414,13 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       -- (unit W-M3: the proposer's update fired at the state of `x.log`)
       ihave #Hcl0a : idClaimAny ρ.ids id m.data γf $$ []
       · iunfold idClaimAny; iexists k0; iexact Hcl0
-      ihave #HeW : iprop(entryWit ρ rq x.log) $$ []
+      ihave #HeW : iprop(entryWit ρ rq x.log (kvClaim γr.kv (γr.raft.pre ++ A))) $$ []
       · iunfold entryWit
         iexists A ++ [m], A.length, m, id, γf
         simp only [ReqNames.raft, ReqNames.kv, Hrd]
         iframe HAm Hcl0a
         ipureintro
-        refine ⟨by simp, Htyp, hdec, hid, ?_⟩
+        refine ⟨by simp, Htyp, hdec, hid, ?_, by rw [List.take_left' rfl]; simp [reqClaim, ReqNames.kv, ReqNames.raft, Hrd]⟩
         rw [List.take_left' rfl, Hxl]
       -- the caller's certificate of the log after (unit W-M3)
       -- not `ErrNoSpace` (D19k: `errors.Is` answered `false`): hand the result to the waiter
@@ -1513,7 +1513,7 @@ theorem Apply_kvSpecL_win (h : apply.Apply.kvSpecL (GF := GF) (hG := hG)) :
         apply.applyResultIs rq v3 x.log ar out ∗ apply.applyAuthRes E.authMode x.chain rq v3 out ∗
         L hs ∗
         ⌜∀ o b, out = .dispatched o b → v3 = true →
-          apply.kvOutL E.authMode hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
+          apply.kvOutLCl E.authMode cl hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
         ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝ ∗
         (⌜out.waived = false⌝ ∨ G ot id) }} :=
   fun lg e m ua w v3 E wn Pre Q Post x rq id RD K G ot F rs ci L hs T cl => h lg e m ua w v3 { E with win := wn } Pre Q Post x rq id RD K G ot F rs ci L hs T cl
@@ -2079,7 +2079,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [HasExt clockExt]
             _ (.quota .backend) (auth.latestResC stl (.on γa) T) hs _
             (kvClaim γr.kv A) $$ [Hclh Hlro HKV Htt HRD HFSE HSpT HRS HLt Hrv HL] as %ar %id
               ⟨Hclh, Hlro, Htt, Hrt, HRD, HFS, Hrv, #Har, HTr, %Hid, %x', %out, HKV, Hout, HLt, HRS, HVr, %Hstep0,
-                HRes, -, HL, %HXo, -, #Hdel⟩
+                HRes, -, HL, -, -, #Hdel⟩
         · simp only [↓reduceIte]
           iframe HUK Hwok' HRD He HKV Htt HcpW HFSE HSpT HRS HLt Hrv HL Hclh Hlro
           isplitr
@@ -2095,12 +2095,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [HasExt clockExt]
           exact ⟨⟨fun _ hns => absurd hsk hns, Hwn.1⟩, by rw [Hch, hAuthOn]; rfl, by rw [hk]; rfl⟩
         ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
         obtain ⟨⟨sk, hout⟩, hx'⟩ := apply.applyStepCl_skip hsk Hstep0.1
-        have HXo' : ∀ o b, out = .dispatched o b → apply.kvOutL (.on γa) hs
-            (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log o := by
-          intro o b h; have := HXo o b h rfl; rwa [hM] at this
-        have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
-          authTie_of_kvOutL γa hs sa Hhl rq x.log _ out HXo'
-            (fun o _ _ => leaseExact_revoke rq hk _ x.log o)
+        have Htie : authTie sa x.log (kvLeases γr.kv A) rq out := authTie_notPrimary sa x.log _ rq out sk hout
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
         iunfold auth.latestResC at HL
@@ -2211,14 +2206,14 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [HasExt clockExt]
         -- auth state and the log the entry met
         ihave #Hcl0a : idClaimAny ρ.ids id m.data γf $$ []
         · iunfold idClaimAny; iexists k0; iexact Hcl0
-        ihave #HeW : iprop(entryWitOn E.authMode ρ rq x.log sa (kvLeases γr.kv A)) $$ []
+        ihave #HeW : iprop(entryWitOn E.authMode ρ rq x.log sa (kvLeases γr.kv A) (kvClaim γr.kv A)) $$ []
         · iunfold entryWitOn
           iexists A ++ [m], A.length, m, id, γf
           simp only [ReqNames.raft, ReqNames.kv, Hrd]
           iframe HAm Hcl0a
           isplitr
           · ipureintro
-            refine ⟨by simp, Htyp, hdec, hid, ?_⟩
+            refine ⟨by simp, Htyp, hdec, hid, ?_, by rw [List.take_left' rfl]; simp [reqClaim, ReqNames.kv, ReqNames.raft, Hrd]⟩
             rw [List.take_left' rfl, ← Hxl]
           have htk : (A ++ [m]).take (A.length + 1) = A ++ [m] := List.take_of_length_le (by simp)
           rw [htk, ← Hafter]
@@ -2663,7 +2658,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [HasExt clockExt]
           fun h => hsk ((claimSkips_iff_revokeSkipped Htyp hdata hdec (decide_eq_true hv).symm).mpr h)
         have HXo' : ∀ o b, out = .dispatched o b → apply.kvOutL (.on γa) hs
             (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log o := by
-          intro o b h; have := HXo o b h rfl; rwa [hM] at this
+          intro o b h; have := apply.kvOutL_of_Cl HnSk (HXo o b h rfl); rwa [hM] at this
         obtain ⟨hc', o, bo, lt'', hout, hmod, hob⟩ := revokeOn_after γr.kv.c0 sa
           (kvLeases γr.kv A) x x' m rq out Htyp hdata hdec hv hr γa hs Hhl
           hlive h0 Hdet Hch Hstep0.1 HXo'
@@ -3070,9 +3065,10 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [HasExt clockExt]
           irevert HLt HRS
           rw [apply.revokeIdsA_nonRevoke _ _ _ _ hnr, apply.revokeRestA_nonRevoke _ _ _ _ _ hnr]
           iintro HLt HRS
+          have HnSk0 : ¬ apply.claimSkips (kvClaim γr.kv A) rq true := apply.not_claimSkips_kind hnr
           have HXo' : ∀ o b, out = .dispatched o b → apply.kvOutL (.on γa) hs
               (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log o := by
-            intro o b h; have := HXo o b h rfl; rwa [hM] at this
+            intro o b h; have := apply.kvOutL_of_Cl HnSk0 (HXo o b h rfl); rwa [hM] at this
           -- (S3a2) the outcome lease-exact at the model's table unless plain (`E.lg = false`: lease mode `none`)
           have HXL : ∀ o b, out = .dispatched o b → apply.kvOutL (.on γa) hs
               (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log o ∧

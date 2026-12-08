@@ -153,8 +153,8 @@ theorem EtcdServer.raftRequest.wp_proof
         rw [← hve]
         iexact HerrIs
       · -- (ledger 2026-12-07) no error: no skipped revocation (a skipped one is answered `ErrNotPrimary`), so
-        -- the step the waiter learns (`applyStepW`) is `applyStep`
-        rcases apply.applyStepW_cases Hstep.1 with Hst1 | ⟨⟨c, hc⟩, ⟨sk, hsk⟩, -⟩
+        -- the step the waiter learns (`applyStepCl`) is `applyStep`
+        rcases apply.applyStepCl_cases Hstep.1 with Hst1 | ⟨hc, ⟨sk, hsk⟩, -⟩
         rotate_left
         · cases hsk
           iapply (apply.dispatchAnswer_nil_notSkip _ _ _ _ _ hc.2.1)

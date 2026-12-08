@@ -353,7 +353,7 @@ abbrev EtcdServer.processInternalRaftRequestOnce.specOff : Prop :=
   {{ (res : Loc) (err : GoInterface), RET (PairV #res #err); srvLeadTimeReader s ∗ E.RD ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
           ⌜rq' = apply.withHeader rq hm⌝ ∗ apply.resTrace res ∗
-          ∃ lb : mvcc.Log, resultIsW E ρ.rd rq' F res lb ∗
+          ∃ (lb : mvcc.Log) (cl : w64), resultIsW E ρ.rd rq' F res lb cl ∗
             ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜kvModel ρ.kv L = lb⌝ ∗ □ Qr L) ∨
        (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq)) }}
 
@@ -465,7 +465,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.spec_off
       · ipureintro; exact Hw
       iunfold resPostM at Hp
       icases Hp with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, -, -, #Hr8, %Hr9, Hr6⟩
-      iexists y.log
+      iexists y.log, _
       iunfold resultIsW
       isplitl [Hr1 Hr2 Hr3 Hr4 Hr5 Hr6]
       · isplitr
