@@ -98,7 +98,7 @@ theorem raftLeaseRead_of_server (hTTL : EtcdServer.LeaseTimeToLive.spec (GF := G
 `isServerReqM`'s fields (`srvReqFieldsAtM`: `cluster`, `memberID`, `lead`, `srvPeersOk`'s
 `clusterCid`). -/
 theorem srvHeaderFacts_of_reqM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReqM (GF := GF) s E ρ ⊢ ∃ cs ms : w64, srvHeaderFacts s cs ms := by
+    isServerReqM (GF := GF) on s E ρ ⊢ ∃ cs ms : w64, srvHeaderFacts s cs ms := by
   iintro #H
   ihave ⟨%v, #Hf⟩ : ∃ v : ReqFields, srvReqFieldsAtM s E ρ v $$ [H]
   · cases on with

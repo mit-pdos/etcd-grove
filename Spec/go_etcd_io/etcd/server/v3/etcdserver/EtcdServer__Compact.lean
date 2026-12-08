@@ -50,7 +50,7 @@ yet) at a revision the KV has reached (`kvRevLb`: the apply's `store.Compact` ne
 round 1, S2-3; since the client's `kv.Compact`, 2026-10-31, the cluster's bound in place of the
 store's own certificate `srvRevLb`, weaker: a client's comes from another member's reply, the
 compactor's permit gives the store's, `kvRevLb_of_srvRevLb`), on any server, **in the environment's
-auth mode** (`isServerReqM`, `isServerReadM`: the `cmp` removal's Stage B,
+auth mode** (`isServerReqM E.authOn`, `isServerReadM E.authOn`: the `cmp` removal's Stage B,
 2026-12-06, so that the compactor runs with auth on; until then the mode-off views `isServerReq`,
 `isServerRead`. No token premise: `processInternalRaftRequestOnce` reads the context's token, which
 `libCtxOk` says is some token, whatever it is; with auth on the compaction is proposed under

@@ -52,7 +52,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- The readers' view, in either auth mode, holds a certificate of the store's first two revisions
 (`srvReadFieldsAtM`). -/
 theorem isServerReadM_log0 (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) s E γr ⊢
+    isServerReadM (GF := GF) on s E γr ⊢
       ∃ log₀ : mvcc.Log, srvApi.kvLogLb E.γs log₀ ∗ ⌜2 ≤ log₀.length⌝ := by
   unfold isServerReadM srvReadFieldsAtM
   iintro ⟨%v, ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%l, #H, %Hl⟩, -⟩⟩

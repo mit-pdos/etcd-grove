@@ -559,7 +559,7 @@ theorem floor0_of_read (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 /-- **The read side's first floor, at the view keyed on the deployment's auth setting `on`**
 (`floor0_of_read` at `isServerReadM`; no-mode N3 m5a). -/
 theorem floor0_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) s E γr ⊢
+    isServerReadM (GF := GF) on s E γr ⊢
       ∃ F : mvcc.Log, srvApi.kvLogLb E.γs F ∗ ⌜2 ≤ F.length ∧ mvcc.LogPutsLe etcdKeyMax F⌝ := by
   iintro #Hsrd
   iunfold isServerReadM at Hsrd
@@ -573,7 +573,7 @@ theorem floor0_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNam
 /-- **The server's KV invariants, of the read view keyed on `on`** (`srvKVInvs_of_read` at
 `isServerReadM`: the merged `srvKVInvs`, in either setting of the deployment's auth; no-mode N3 m5a). -/
 theorem srvKVInvs_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) s E γr ⊢ srvKVInvs E γr := by
+    isServerReadM (GF := GF) on s E γr ⊢ srvKVInvs E γr := by
   iintro #Hsrd
   iunfold isServerReadM at Hsrd
   icases Hsrd with ⟨%v, Hsrd⟩

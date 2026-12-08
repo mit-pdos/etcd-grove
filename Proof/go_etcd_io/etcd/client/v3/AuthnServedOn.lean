@@ -94,7 +94,7 @@ def authnAns (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthNam
 
 /-- **etcd's `Authenticate`, as the service runs it, with auth on at `γa`, at the call's metadata**
 (`grpcHandlerOwnOkMd` at `etcdAuthenticateSpecMd`; C1's A5, #84 part 2 (a3)): the `*AuthServer` `p` of the
-server `s` in the mode `on` (`isServerReqM`, `isServerReadM`, the id budget), whose auth store
+server `s` in the mode `on` (`isServerReqM true`, `isServerReadM true`, the id budget), whose auth store
 `ast` meets `authnStoreOk`: given the run's slot (`authnSlot`), the decoded request (its `Password` the
 run's own) and `etcdAuthenticateSpecMd`, its slot back; on success a reply whose token was issued to the
 user named, whose password the store checked (`passwordChecked … nil`); on an error, the entry's error

@@ -830,7 +830,7 @@ theorem authServer_isAuthServer :
   go_type_set
 
 /-- **etcd's `UserAdd`, as the service runs it** (`grpcHandlerOwnOk`; the auth plan's E3za): the
-`*AuthServer` `p` of the server `s` with auth on (`isServerReqM`, the id budget
+`*AuthServer` `p` of the server `s` with auth on (`isServerReqM true`, the id budget
 `□ |==> idCred ρ.ids 1`), whose auth store hashes at a valid cost (`bcryptCostOk`): given the run's
 slot (`authSlot`), the decoded request (its `Password` and `HashedPassword` the run's own) and
 `etcdUserAddSpec`, its slot back and on success the reply (`userAddReplied`). -/
@@ -1504,7 +1504,7 @@ theorem logSmall_of_receipt (log : mvcc.Log) (hrb : receiptBound GF ≤ 2 ^ 62) 
   ipureintro
   unfold txn.LogSmall txn.logChanges; unfold mvcc.logCh at Hm; omega
 
-/-- **A read's log, in the server's model** (no-mode N3 m5a: from the read view `isServerReadM`) (the common part of `etcdState_of_range` and
+/-- **A read's log, in the server's model** (no-mode N3 m5a: from the read view `isServerReadM on`) (the common part of `etcdState_of_range` and
 `etcdState_of_txnRead`): the witness `E.Nx log` of a read view's answer is the model's `kvNx`
 (persistent), and the log's keys are bounded (`read_keys`). -/
 theorem read_kvNx (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (log : mvcc.Log) :
@@ -1530,7 +1530,7 @@ the header's revision `r` is the witnessed log's last (reached), and etcd's stat
 prefix is the log's last state restricted to it; the response is the txn package's range at that
 log (`txn.rangeResult`; with `rangeSel_underPfx`, its selection of a range under the prefix is the
 restricted state's). (2026-10-30, `notes/keylen.md`) With the server's read view
-(`isServerReadM`, a handler's; no-mode N3 m5a: until then the off view `isServerRead`), whose KV invariant bounds the log's keys (`read_keys`), as
+(`isServerReadM on`, a handler's; no-mode N3 m5a: until then the off view `isServerRead`), whose KV invariant bounds the log's keys (`read_keys`), as
 `etcdState`'s model now requires. (Strict M1: in the model `etcdModelOfServer E γr false`; the
 log is small by its receipt, under `receiptBound GF ≤ 2 ^ 62`, in place of mvcc's `storeSmall`.) -/
 theorem etcdState_of_range (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : Log)
@@ -2104,7 +2104,7 @@ theorem lessorRevokeOkM_server [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
 /-- **The server's header fields, from its request side** (`srvHeaderFacts_of_reqM`: the discharge's
 `srvHeaderFacts` premise needs no source of its own). -/
 theorem srvHeaderFacts_server (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReqM (GF := GF) s E ρ ⊢ ∃ cs ms : w64, srvHeaderFacts s cs ms :=
+    isServerReqM (GF := GF) on s E ρ ⊢ ∃ cs ms : w64, srvHeaderFacts s cs ms :=
   srvHeaderFacts_of_reqM on s E ρ
 
 end leaseRead

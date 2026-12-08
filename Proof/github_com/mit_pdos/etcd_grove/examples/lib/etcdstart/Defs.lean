@@ -624,7 +624,7 @@ def memberBootOn (γ : SrvRaft) (ctxs : List (List w8))
 
 /-- **A member started with auth on** (the auth plan's E3zb, 2026-10-28; `memberUp`'s, from
 `NewServer.specM true` and `Start.spec` at `.on γa`): at an apply environment in the mode `.on γa`, the
-request and read views in the mode (`isServerReqM`, `isServerReadM`) and the store's range
+request and read views in the mode (`isServerReqM true`, `isServerReadM true`) and the store's range
 check at a reader's lower bound (`srvAuthLb`), what `Serve.spec` takes at `E.authOn`; otherwise as
 `memberUp` (per-type stage B2: with its raw run-pool stocks too). -/
 def memberUpOn (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)

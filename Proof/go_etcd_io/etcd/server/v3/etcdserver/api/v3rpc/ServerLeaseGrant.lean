@@ -44,7 +44,7 @@ header's answer (`leaseHdrAns`): the revision reached (`leaseGrantedResp`'s `srv
 gRPC layer can take (`srvErrIs_of_applyErrIs`). (E3, 2026-11-04) For the requests of a filter `R`
 that, in the revocable lease mode, has only `ID = 0` (`EtcdServer.LeaseGrant.spec`'s premise).
 (Auth-lease S3c, decision D6/C5′, 2026-11-15: at the environment's auth mode, the server's view
-`isServerReqM` and the contract `lessorGrantOkGM E.authOn`, the client's update passed
+`isServerReqM E.authOn` and the contract `lessorGrantOkGM E.authOn`, the client's update passed
 through and the result at the request context's token. No-mode N3 m5a, 2026-12-06: keyed on the
 deployment's auth setting `ρ.kv.au`, and the read view `isServerReadM ρ.kv.au` gives the server spec's
 disabled-store premise at `au = false`, `isServerReadM_disabledGate`.) -/
@@ -141,7 +141,7 @@ cluster that grants leases, (the lease-expiry plan's X2, 2026-11-04) in the mono
 (`lease.srvInv … .mono`), which turns the reply's mode-free fact (`lessorGrantOkLive_of_server`)
 into the grant at the history (`lease.srvInv_grantedAt`); (E3) the names' lease mode not
 revocable, so every request is covered. (Auth-lease S4, the C5′ merge, 2026-11-16: at the
-environment's auth mode, the server's view `isServerReqM`; until then `lessorGrantOkL_of_server`,
+environment's auth mode, the server's view `isServerReqM E.authOn`; until then `lessorGrantOkL_of_server`,
 with auth off. No-mode N3 m5a: at `ρ.kv.au`, with the read view, as `lessorGrantOkLive_of_server`.) -/
 theorem lessorGrantOkLM_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF) (h : srvGrantsLeases E ρ)

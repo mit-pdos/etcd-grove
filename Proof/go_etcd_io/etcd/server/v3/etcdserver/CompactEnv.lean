@@ -107,7 +107,7 @@ theorem kvLogLb_len (Hp : mvcc.api.persistent.law (GF := GF))
 
 /-- The readers' view, in either auth mode, holds the KV invariants at its names (`srvReadFieldsAtM`). -/
 theorem isServerReadM_kvInvs (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) s E γr ⊢ srvKVInvsU s E γr := by
+    isServerReadM (GF := GF) on s E γr ⊢ srvKVInvsU s E γr := by
   unfold isServerReadM srvReadFieldsAtM
   iintro ⟨%v, ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -⟩⟩
   iexact H

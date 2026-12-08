@@ -102,7 +102,7 @@ theorem isAuthStoreLeaseLb_off (st : GoInterface) (Pk : mvcc.KBReal → IProp GF
 any key `on`, no-mode N3 m5a). -/
 theorem srvAuthLeaseLb_of_server (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (hM : E.authMode = .off ∨ ∃ γa, E.authMode = .on γa) :
-    isServerReadM (GF := GF) s E γr ∗ srvAuthLb s E ⊢ srvAuthLeaseLb s E := by
+    isServerReadM (GF := GF) on s E γr ∗ srvAuthLb s E ⊢ srvAuthLeaseLb s E := by
   rcases hM with hoff | ⟨γa, hon⟩
   · unfold isServerReadM srvReadFieldsAtM srvAuthLeaseLb
     rw [hoff]

@@ -106,8 +106,8 @@ instance isServerReadM_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γr
 
 /-- **The lease-primary fields, from the reader's view** (lease timing S5 stage B: `srvReadFieldsAtM`'s
 last two conjuncts). -/
-theorem isServerReadM_leasePrimary (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) s E γr ⊢ srvLeaseClaimInv s E.γcl ∗ srvLeaseConfInv s := by
+theorem isServerReadM_leasePrimary (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    isServerReadM (GF := GF) on s E γr ⊢ srvLeaseClaimInv s E.γcl ∗ srvLeaseConfInv s := by
   iintro #H
   iunfold isServerReadM at H
   icases H with ⟨%v, #Hv⟩
@@ -116,9 +116,6 @@ theorem isServerReadM_leasePrimary (s : Loc) (E : apply.AEnv GF) (γr : ReadName
   isplitl
   · iexact Hc
   · iexact Hf
-
-theorem isServerReadM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) s E γr = isServerRead s E γr := rfl
 
 /-- **The store's range check at a reader's lower bound, as the server keeps it** (the auth plan's
 E3s, 2026-10-27; persistent): the server's `authStore` field and `authStoreLbM` of it (with auth on,
@@ -532,7 +529,7 @@ theorem srvKVInvsM_core (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 
 /-- The read view's KV core (`srvReadFieldsAtM`'s `srvKVInvsU`, `srvKVInvsM_core`). -/
 theorem srvKVCoreM_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) s E γr ⊢ srvKVCore E γr := by
+    isServerReadM (GF := GF) on s E γr ⊢ srvKVCore E γr := by
   iintro #Hsrd
   iunfold isServerReadM at Hsrd
   icases Hsrd with ⟨%v, Hsrd⟩
@@ -542,7 +539,7 @@ theorem srvKVCoreM_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Rea
 
 /-- The read view's key: the deployment's auth setting is the view's `on`. -/
 theorem isServerReadM_au (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) s E γr ⊢ ⌜γr.kv.au = on⌝ := by
+    isServerReadM (GF := GF) on s E γr ⊢ ⌜γr.kv.au = on⌝ := by
   iintro #Hsrd
   iunfold isServerReadM at Hsrd
   icases Hsrd with ⟨%v, Hsrd⟩
@@ -552,7 +549,7 @@ theorem isServerReadM_au (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNa
 
 /-- The read view's store runs: the environment's mode is `.on γa` (no-mode N3 m5a). -/
 theorem isServerReadM_authOn (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) s E γr ⊢ ⌜∃ γa : auth.AuthNames, E.authMode = .on γa⌝ := by
+    isServerReadM (GF := GF) on s E γr ⊢ ⌜∃ γa : auth.AuthNames, E.authMode = .on γa⌝ := by
   iintro #Hsrd
   iunfold isServerReadM at Hsrd
   icases Hsrd with ⟨%v, Hsrd⟩
@@ -957,7 +954,7 @@ theorem kv_read_compose_off (γ : ServerRaftNames) (γk : KVNames) (hau : γk.au
 2026-10-30): the KV invariants of the mode `on` (`srvKVInvsU`), with the raft log's invariant,
 the KV invariant and the tie, what the tie's read law `authStateAt_setup` takes. -/
 theorem isServerReadM_tie (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) s E γr ⊢
+    isServerReadM (GF := GF) true s E γr ⊢
       srvRaftLogInv γr.raft ∗ kvInv γr.raft γr.kv ∗ authHistTie E γr := by
   unfold isServerReadM srvReadFieldsAtM
   iintro ⟨%v, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hkvi, -⟩

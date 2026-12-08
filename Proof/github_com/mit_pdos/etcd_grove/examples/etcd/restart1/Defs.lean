@@ -85,7 +85,7 @@ instance premises_persistent (N : Nat) (id : w64) (ctxs : List (List w8))
 /-- A reader's view of the server holds the applied index's invariant (`AppliedIndex()`'s premise;
 `isServerRead_applied` at the view `isServerReadM`, no-mode N3 m5a). -/
 theorem isServerReadM_applied (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) s E γr ⊢ srvAppliedInvM s E γr := by
+    isServerReadM (GF := GF) on s E γr ⊢ srvAppliedInvM s E γr := by
   iintro #H
   iunfold isServerReadM at H
   icases H with ⟨%v, H⟩

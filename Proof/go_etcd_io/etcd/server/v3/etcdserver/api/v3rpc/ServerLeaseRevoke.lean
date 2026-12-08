@@ -42,7 +42,7 @@ revision reached (`leaseRevokedResp`'s `srvRevLb`), the four id fields
 from its `txn.respHdrOwn`; the error one the gRPC layer can take (`srvErrIs_of_applyErrIs`).
 Mode-gated: the ungated contract (`raftLessorM`'s conjunct, any lease mode) stays an
 undischarged premise of the client results. (Auth-lease S3c, decision D6/C5′, 2026-11-15: at the
-environment's auth mode, the server's view `isServerReqM` and the contract `lessorRevokeOkM
+environment's auth mode, the server's view `isServerReqM E.authOn` and the contract `lessorRevokeOkM
 E.authOn`, the client's update passed through and the result at the request context's token.
 No-mode N3 m5a, 2026-12-06: at `ρ.kv.au`, with the read view `isServerReadM ρ.kv.au` for the server
 spec's disabled-store premise, `isServerReadM_disabledGate`.) -/

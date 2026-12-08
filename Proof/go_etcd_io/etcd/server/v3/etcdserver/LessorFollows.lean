@@ -86,9 +86,9 @@ caller's view holds (`etcdKV`) keeps `k` on `id` at every revision from `F`'s on
 rev 2's threshold `log.length` over `readLogOk γr c log` was false: `log` may extend what the member had
 applied; the floor is member-local.)
 
-Mode-generic (over `isServerReadM`; L3). At auth off, or wherever `kvInvOff` holds the whole model
+Mode-generic (over `isServerReadM E.authOn`; L3). At auth off, or wherever `kvInvOff` holds the whole model
 state, the law's proof must show the hypothesis contradictory or the conclusion direct; if it cannot, the
-law is restated at `isServerReadM` (a literal the mode gate counts) and comes back for review (r2's S6).
+law is restated at `isServerReadM true` (a literal the mode gate counts) and comes back for review (r2's S6).
 
 The mask: any `Em` containing `lessorLawMask` (r2's S4, r3's R3-1): the conclusion for an index pushed
 after the law fired opens the invariant holding the lessor-index ↔ applied-revision tie (§5.4).
@@ -240,7 +240,7 @@ theorem srvKVInvsM_lawParts (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Rea
 
 /-- The reader's view's KV invariants (`srvReadFieldsAtM`'s). -/
 theorem srvKVInvsM_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) s E γr ⊢ srvKVInvsU s E γr := by
+    isServerReadM (GF := GF) on s E γr ⊢ srvKVInvsU s E γr := by
   iintro #Hsrd
   iunfold isServerReadM at Hsrd
   icases Hsrd with ⟨%v, Hsrd⟩
@@ -318,7 +318,7 @@ theorem leaseKeptIn_noLease (C : mvcc.Log) (lt : LeaseTable) (σ : KVState) (r�
   cases h
 
 /-- §5 **The per-member lessor law** (`lessor_keys_of_read_stmt`, the frozen statement; `notes/auth-lease-s4-frozen.lean.txt`
-§5, rev 3), proved. Mode-generic (over `isServerReadM`): at the lease mode `none` (`E.lg = false`, which auth
+§5, rev 3), proved. Mode-generic (over `isServerReadM E.authOn`): at the lease mode `none` (`E.lg = false`, which auth
 off with a client half implies) the committed model attaches no key to a lease and the hypothesis is false
 (`leaseKeptIn_noLease`); otherwise the lessor-window tie places every index from the observation's `m` in a window
 whose committed logs extend `F` (`srvApi.tie_obs`, `srvApi.tie_law`), and S5 places those logs under the view's state

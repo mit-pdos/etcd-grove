@@ -60,7 +60,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 revocation's spec names it; see that file's header): the KV names' lease mode `revocable` (the
 cluster's requests may revoke leases, `revokePropOk`). (Auth-lease S3b, 2026-11-15: until then also
 auth off; the auth-on apply thread admits revocations since S3a, and `LeaseRevoke.spec` is at
-`isServerReqM`.) -/
+`isServerReqM E.authOn`.) -/
 def srvRevokesLeases (E : apply.AEnv GF) (ρ : ReqNames) : Prop :=
   ρ.rd.kv.lm = .revocable
 
@@ -552,7 +552,7 @@ from the read view (the store at `.on γa`, `isServerReadM_authOn`; the KV invar
 `true` verdict no older than `n` is a contradiction. `checkLeaseLeases`' error answer. -/
 theorem isServerReadM_enabledFrom_true (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (n : Nat) (hau : γr.kv.au = false) :
-    isServerReadM (GF := GF) s E γr ∗ auth.enabledVerdictFrom E.authMode n true ={⊤}=∗ False := by
+    isServerReadM (GF := GF) on s E γr ∗ auth.enabledVerdictFrom E.authMode n true ={⊤}=∗ False := by
   iintro ⟨#Hr, #Hv⟩
   ihave %hon := isServerReadM_authOn on s E γr $$ Hr
   obtain ⟨γa, hγa⟩ := hon
@@ -577,7 +577,7 @@ theorem isServerReadM_enabledFrom_true (on : Bool) (s : Loc) (E : apply.AEnv GF)
 /-- **The token gate's disabled half, of the read view** (no-mode N3 m5a, 2026-12-06): at the
 deployment's auth setting `on` off, the store never answers `true` (`isServerReadM_enabledFrom_true`). -/
 theorem isServerReadM_disabledGate (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) s E γr ⊢
+    isServerReadM (GF := GF) on s E γr ⊢
       □ (⌜on = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) := by
   iintro #Hr
   ihave %hau := isServerReadM_au on s E γr $$ Hr

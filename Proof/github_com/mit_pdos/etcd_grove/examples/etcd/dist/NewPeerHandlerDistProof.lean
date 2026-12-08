@@ -201,7 +201,7 @@ theorem NewPeerHandler_dist.wp_proofG
   -- (lease timing S5 stage B) the lease handler's views at the environment's auth mode
   ihave #HrdA := srvPeerServeOk_readA s E ρ $$ Hpso
   ihave %HonE := isServerReqM_authOn on s E ρ $$ Hrq
-  ihave #HrqA : isServerReqM (GF := GF) s E ρ $$ []
+  ihave #HrqA : isServerReqM (GF := GF) E.authOn s E ρ $$ []
   · rw [HonE]; iexact Hrq
   wp_apply (hLease s E ρ ρ.rd (mvcc.api.mvccLeases E.γ)) $$ [] as %hl ⟨%Hlreg, #Hlh⟩
   · iframe #

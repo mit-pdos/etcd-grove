@@ -61,7 +61,7 @@ and the auth layer's verdict the model's grant there, the outcome lease-exact at
 from the context before it proposes; the result `Qh hm` is at that header `hm`, the one the post
 names); (E3t, 2026-10-27) with auth on, the auth state after the entry published (`pubAfterM`);
 (E3zb, 2026-10-28) with auth on, the stamped header's user bound to the context (`hdrBoundM`: the
-store's `AuthInfoFromCtx` reads the context's token, `srvAuthBound` in `isServerReqM`). At
+store's `AuthInfoFromCtx` reads the context's token, `srvAuthBound` in `isServerReqM true`). At
 `on = false` it is `spec` (`EtcdServer.processInternalRaftRequestOnce.wp_proof` is
 derived from it, a constant `Qh`). -/
 abbrev EtcdServer.processInternalRaftRequestOnce.spec : Prop :=

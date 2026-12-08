@@ -1007,7 +1007,7 @@ theorem leaseClause_of_on (on ser : Bool) (E : apply.AEnv GF) (lmNone : Prop)
 /-- The read view's KV invariants with the server's facts (`srvKVInvsU`, in either setting of the
 deployment's auth; no-mode N3 m5a: until then `srvKVInvs_of_readM_off`, with auth off). -/
 theorem srvKVInvsU_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) s E γr ⊢ srvKVInvsU s E γr := by
+    isServerReadM (GF := GF) on s E γr ⊢ srvKVInvsU s E γr := by
   iintro #Hsrd
   iunfold isServerReadM at Hsrd
   icases Hsrd with ⟨%v, Hsrd⟩
@@ -1018,7 +1018,7 @@ theorem srvKVInvsU_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Rea
 /-- The server's witness is persistent (`envWitOk`, in its read view's KV invariants, either
 mode). -/
 theorem envWitOk_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) s E γr ⊢ ⌜envWitOk E⌝ := by
+    isServerReadM (GF := GF) on s E γr ⊢ ⌜envWitOk E⌝ := by
   iintro #H
   ihave #Hc := srvKVCoreM_of_readM on s E γr $$ H
   rw [srvKVCoreM_true]

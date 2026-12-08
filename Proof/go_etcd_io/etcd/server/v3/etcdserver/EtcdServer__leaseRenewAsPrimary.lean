@@ -71,7 +71,7 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
   intro s E γr γl et tm w ctx cd id
   wp_start as ⟨#Hr, #Het, #Htm, #Hlr, #HpoolB, Htok, Hctx, Hrrd⟩
   icases lease.lessorRdPoolB_elim γl $$ HpoolB with ⟨#Hpool, %Hbound⟩
-  ihave ⟨#Hci, -⟩ := isServerReadM_leasePrimary s E γr $$ Hr
+  ihave ⟨#Hci, -⟩ := isServerReadM_leasePrimary E.authOn s E γr $$ Hr
   ihave #Hlp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
   · iPkgInit
   ihave #Hep : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []

@@ -409,7 +409,7 @@ start log's seal at the store, mvcc's `idxSealed`, gone): what firing a watch's 
 needs (`srvKVCoreM_fire`). The mode is existential: the firing holds in both, the watch reads
 nothing else of it, and a premise with the mode free is weaker than one fixing it to
 `V.R.E.authMode.isOn` (the server's read view also takes its mode apart from `E.authMode`,
-`isServerReadM`). Until then `srvKVInvs`, the auth-off KV invariants: no auth-on member had it.
+`isServerReadM on`). Until then `srvKVInvs`, the auth-off KV invariants: no auth-on member had it.
 (Strict M1, 2026-11-06) the member's watch facts are its server's at the same names: its certified
 lower bounds of the notified log the server's (`srvApi.histLb γr on`, so a watched log extends to
 one the read update fires at, `srvKVFacts_fire`) and its compaction permit the server's

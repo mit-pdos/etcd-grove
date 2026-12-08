@@ -4,7 +4,7 @@ linearizable read of `z/barrier` through a new client of the member at `addr`, a
 Lean-first (no Rocq counterpart).
 
 **The triple:** at a member `s` with auth on at `γa` (its KV methods and `Authenticate` registered at
-`addr`, its read view `isServerReadM`), given the set-up's facts at the member's names (the
+`addr`, its read view `isServerReadM true`), given the set-up's facts at the member's names (the
 auth history frozen at `hs`, the set-up's requested log `Lset` and a committed log `Lc`, each with
 the set-up's last state `setupSt r`: `SetUp`'s post, carried to the member's names by
 `etcdstart.sameCluster`), `true` only with the auth state fixed after the set-up at the member

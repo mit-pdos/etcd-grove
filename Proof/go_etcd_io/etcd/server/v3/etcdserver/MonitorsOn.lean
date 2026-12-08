@@ -74,7 +74,7 @@ that the id is a voter of raft's configuration (`isServerBuilt`'s, at `Start`; 2
 cluster-rows stage). -/
 theorem srvMonitorPermitM_of (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (lid : w64)
     (hl : lid ∈ ρ.raft.raft.cfg) :
-    isServerReqM (GF := GF) s E ρ ∗ srvLoggerOk s ∗ srvMemberIDAddr s ↦□ lid ⊢
+    isServerReqM (GF := GF) on s E ρ ∗ srvLoggerOk s ∗ srvMemberIDAddr s ↦□ lid ⊢
       srvMonitorPermitM on s E ρ := by
   iintro ⟨#H, #Hlg, #Hid⟩
   iunfold srvMonitorPermitM

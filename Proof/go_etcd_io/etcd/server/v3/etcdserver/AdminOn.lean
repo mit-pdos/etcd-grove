@@ -180,7 +180,7 @@ the response `*T` pointing to `l`; with E3x's `adminDoneM`: its step from the st
 succeeded, `adminStepOk`), the auth state after it published (`pubAfterM true`), the
 proposal's result `Qh` and (5b) the header bound to the call's token `tok` (`hdrBoundM`); else
 the error the apply thread answered with (auth-mediation M4, 2026-11-21: `appliedErrM` at the
-server's mode, on with `isServerReqM`: at the committed prefix before the entry, with the
+server's mode, on with `isServerReqM true`: at the committed prefix before the entry, with the
 outcome's admin tie, so a request refused at apply names why, its principal not admitted at the auth
 state that prefix reaches), or the request perhaps
 proposed. -/

@@ -52,7 +52,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`v3rpc.Server`'s premises from a started server, in the auth mode `on`** (the auth component's
-stage 5; `Start.spec`'s views in the mode, `isServerReqM`, `isServerReadM`, `srvAuthLb`): at any KV answers
+stage 5; `Start.spec`'s views in the mode, `isServerReqM on`, `isServerReadM on`, `srvAuthLb`): at any KV answers
 `A` the server's contract holds at (`raftKV s A`; `raftKV_serverM`'s at the mode's answers). -/
 theorem grpcCfgOk_of_startedM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (tos : List GoInterface)

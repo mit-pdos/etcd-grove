@@ -17,7 +17,7 @@ entry's (`etcdWatchSvc`, `S2Interim.lean`) with the auth-on binding.
   `tls := fun _ => False` only strengthens what it must show.
 - **Server side** (`watchUpOn_M`, `watchDnOn_M`, `watchSrvAtVOn_of_member`): the member's request content from the
   entry's, the entry's response content from the member's (`watchDn` is `watchDnT srvTLSId`: `tls := srvTLSId`),
-  and the binding from `isServerReadM` and `isWatchServer` (`watchSrvAtV_of_member`'s argument at `on = true`).
+  and the binding from `isServerReadM true` and `isWatchServer` (`watchSrvAtV_of_member`'s argument at `on = true`).
   The member's `memberWV (srvTLSId s) Γ mid` is a hypothesis, as for the unary entries (R1 waits on the N3 lead).
 - **Client side** (`watchCheckV_D`, `watchCreatedV_D`): only a created response carries the create's check
   (`ctrlWatcherT`'s `watchAuthedT`; an events response's `mvccOk` does not: the client relates it to its create

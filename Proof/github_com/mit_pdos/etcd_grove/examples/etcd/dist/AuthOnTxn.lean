@@ -72,7 +72,7 @@ abbrev authFloorV_M.law : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Γ : DistView) (mid : w64) (L₀ : List EntryModel),
     E.authMode = .on (Γ.au mid) → kvCongr γr.kv Γ.kv → γr.kv.hist = Γ.kv.hist →
     γr.raft.raft.log = Γ.kv.rlog →
-    isServerReadM (GF := GF) s E γr ∗ monoListLbOwn Γ.kv.rlog L₀ ⊢
+    isServerReadM (GF := GF) true s E γr ∗ monoListLbOwn Γ.kv.rlog L₀ ⊢
       |={⊤}=> ∃ c : w64, committedAtLeast γr c ∗
         □ (∀ m : Nat, authFloorAt (.on (Γ.au mid)) γr c m ={⊤}=∗ authFloorV Γ mid L₀ m)
 
