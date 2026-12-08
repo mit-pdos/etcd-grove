@@ -5964,9 +5964,34 @@ added (`/shared/tmp/coord-03/fp-B1-after.txt`; table in the ledger entry).
 - **Left.** E's review of the four moves (with (R-a)) and `--check --update` on approval; then (B)'s next steps: the server's
   channel `srvChan` in place of `KChan.triv` (`au_end_tie_link` through `envAus_tie`), `stq` ⅛, part 1 and gap (ii).
 
+**13.14.4 Round (B), step B2, layer C: step 1 (`srvLateFresh`) built; steps 2-7 not started (2026-12-08, branch
+`d6-r2/2026-12-08` @ `fab906436d`; ledger 2026-12-08 "d6 round (B) B2", "Layer C step 1 texts"). START HERE.**
+- **Built** (`fab906436d`, full build green, 75005 jobs). `srvLateFresh ρ := dghostVar ρ.lw (DFrac.own 1) none` (`SrvLink.lean`,
+  now imported by `InvApplier`); allocated in `srvMemberBoot_allocK` and `srvMemberBootOn_alloc` (layer B's placeholder `0`
+  gone) and at a restart (`restartReqNames ρ lw …` takes a fresh slot, `memberRestartFacts_alloc` allocates it); `"Hlw" ∷
+  srvLateFresh ρ` after `"Hrd"` in every `NewServer` triple (`specG`, `specGAt`, `specGAtA`, `specR`, `specC`, `specG_dist`, the
+  Proof-dir `specRAt` and `wp_proofGAtA_keeps`); the bundles `MemberDir.kvMember`, `memberBoot`, `memberBootOn`,
+  `memberRestartBoot` carry it; the callers frame it. `NewServer`'s proofs do not use it yet (part 1 will split it).
+- **Fingerprints**: unchanged from layers A+B (the same seven moves, all from B1 and the `ReqNames` field): no axiom reaches the
+  step-1 texts. Collections `d6-*` match; tier ok (191), gen-init ok (333), bounds ok (379), `gen-link --server` no difference.
+- **Why only step 1**: steps 2-7 are one green unit. Once `isServerCI` carries `srvLink γr.raft.raft ρ.lw` (part 1), every
+  protocol step of the apply thread needs the link's real step (the hook through `hook_set_auR` with `lendHalf`, step 4; the
+  closes, step 6; the swap's lend, step 7), and `envAus_tie_link` (steps 3 and 5) needs that invariant; none is green alone.
+- **For part 1 (read, not built).** Fresh start (`NewServer.lean`): the apply thread is at `⟨0, 0, 0, false⟩` (`thr_fresh`,
+  line ~551) and the store's state is split at the boot log `[[], []]` (line ~1708, `ghostVar E₀.γs.st ¼`), so the publication
+  is at `A = []` (`kvModel γk [] = log0`), `γp` allocated at `0`, `γb`'s token and `γlend` fresh, the eighth taken from the
+  apply side's quarter; `isServerCI` is built at line ~1285 (before `getTxPostLockInsideApplyHook`) and again at ~2416.
+  Restart (`NewServerR.lean`): the store at `kvModel ρ.rd.kv A` (line ~1822) at `ai₀ = 0`. The server's `AEnv` literal
+  (`stq := (1 : Qp).half.half`) is written out about thirty times in `NewServer.lean` alone: step 3's `stq`/`NxT` edit there is
+  textual.
+- **Left (in order, one unit):** part 1 (`srvLink γ ρ.lw` to `bootstrap`, the publication, `isServerCI … (srvLink …)` and
+  `srvLatePub` at the 25 constructions), `srvEnvOk … γr γw` with `stq` ⅛ and `srvNxT`, `srvBeOwn … γw` with `lendHalf`,
+  `srvChan` at the server, the closes (`doneBumped`/`closeId` in `hook_pre`, `skipId` in `tail_on`), gap (ii) in `SnapApplyWalk`;
+  then the full build, `--check` and the table.
+
 **13.14.3 Round (B), step B2 after E's ruling (#84 7523789479): layers A and B built; the server's wiring (layer C) not
 started (2026-12-08, branch `d6-r2/2026-12-08` @ `daeb60486f`; ledger 2026-12-08 "d6 round (B) B2", its "Decision" and "Final
-texts"). START HERE.** E ruled Finding 8 (gap (ii) in Go's order), 8b (the lend flag, named `γlend`) and `γw`'s home ((F), a
+texts"). (superseded as START HERE by 13.14.4.)** E ruled Finding 8 (gap (ii) in Go's order), 8b (the lend flag, named `γlend`) and `γw`'s home ((F), a
 `ReqNames` field). The unit was split by what is green alone; A and B are, C is the rest of the unit.
 - **Layer A** (`31fb224887`; internal, reached by no axiom). `SrvLate.γlend`; `lentAt nm s := ⌜s.pending = false⌝ ∗
   ghostVar nm.γlend ½ true`; `lendHalf γw b`; `srvLink`'s live part `∃ nm, latePub γw nm ∗ ((ixLinkAt γ nm s ∗ ghostVar

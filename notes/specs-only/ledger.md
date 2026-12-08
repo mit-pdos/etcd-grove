@@ -26427,3 +26427,7 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     layer B's placeholder `0`).
   - `etcdstart.restartReqNames ρ cursor … ipend inc` takes the new slot: `restartReqNames ρ lw cursor … ipend inc`, field
     `lw` (was `ρ.lw`: the stopped incarnation's slot is published); `memberRestartFacts_alloc` allocates it.
+- **Built (layer C step 1; 2026-12-08, `fab906436d`).** The step-1 texts above, as written. Full build green (75005 jobs);
+  `--check` (no `--update`) exits 1 with the same seven `CHANGED` lines and fingerprints as after layers A+B (table above): the
+  step-1 texts reach no axiom. No axiom, `sorry` or opaque added or removed (`/shared/tmp/coord-03/fp-B2-after.txt`). Collections
+  `d6-*` match. Steps 2-7 (one green unit) not started; no new ordering gap found.
