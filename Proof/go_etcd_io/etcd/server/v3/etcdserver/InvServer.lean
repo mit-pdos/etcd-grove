@@ -84,14 +84,15 @@ variable [sem : go.Semantics]
 /-- `s.consistIndex` is the consistent index `ci`, with the protocol's invariant
 (persistent). (bootstrap restart S4-A, 2026-12-02) The index keeps the pair predicate `srvCIP cl γ.reg
 γ.dn` (until then `srvCITriple0 cl`), and the server's boot has ended (`bootEnded`: what
-`applySnapshot`'s swap, `ci_swap_auR`, takes). -/
+`applySnapshot`'s swap, `ci_swap_auR`, takes). (d6 step a1, 2026-12-08) The protocol invariant at the caller's
+link `Lk` (`consInv γ Rw Lk`; every user at the default `TLink.triv` until step a5 passes the server's `srvLink`). -/
 def isServerCI (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
-    (Rw : TRow GF := TRow.triv) : IProp GF :=
-  iprop(srvCIAddr s ↦□ ciIface ci ∗ isCI ci γ.ci (srvCIP cl γ.reg γ.dn) ∗ inv applyN (consInv γ Rw) ∗
+    (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv) : IProp GF :=
+  iprop(srvCIAddr s ↦□ ciIface ci ∗ isCI ci γ.ci (srvCIP cl γ.reg γ.dn) ∗ inv applyN (consInv γ Rw Lk) ∗
     bootEnded γ)
 
-instance isServerCI_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (Rw : TRow GF) :
-    Persistent (isServerCI (GF := GF) s γ ci cl Rw) := by
+instance isServerCI_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (Rw : TRow GF)
+    (Lk : TLink GF) : Persistent (isServerCI (GF := GF) s γ ci cl Rw Lk) := by
   unfold isServerCI; infer_instance
 
 /- (T10 session 10) The lemmas below are generic over the protocol's image row `Rw` (`consInv γ Rw`,

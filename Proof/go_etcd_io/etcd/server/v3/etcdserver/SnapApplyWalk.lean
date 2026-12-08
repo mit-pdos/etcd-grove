@@ -519,10 +519,11 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   icases HB0 with %HB0
   subst B0
   -- (B3, d6 §13.12.1) `Restore` takes the old backend's whole share: its share invariant's half, lent for good (G2)
-  icases srvBeOwn_share s E $$ Hbo with ⟨Hbo, %dS, %hdS, #HshO⟩
+  -- (d6 step a2) with the row's quarter, taken out of the apply thread's part of `s.be`
+  icases srvBeOwn_share s E $$ Hbo with ⟨Hbo, %dS, %hdS, #HshO, HrQ⟩
   have hdS : dS = d := srvBkTie_inj dS d (hdS.symm.trans hkb)
   subst dS
-  imod srvShare_lend hj E.γ d E.γl (E.Pk d) $$ HshO HmB Htk with HmB
+  imod srvShare_lend hj E.γ d E.γl (E.Pk d) $$ HshO HmB HrQ Htk with HmB
   ihave HwSt' := HwSt
   iunfold srvApi.wStQ at HwSt'
   icases HwSt' with ⟨HwSt1, HwSt2⟩

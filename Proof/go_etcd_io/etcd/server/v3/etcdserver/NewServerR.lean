@@ -1197,7 +1197,7 @@ theorem NewServer.wp_proofRG
   -- (B3, d6 §13.12.1 G1) the backend's lend token and its share invariant: half `mvcc.New`'s whole share in it, half
   -- `kvBk`'s (the invariant stays beside the backend, in `srvBeOwn`)
   imod (token_alloc (GF := GF)) with ⟨%γlk, Hlk⟩
-  imod srvShare_alloc Hp γm ({ d with cm := true } : mvcc.KBReal) γlk _ $$ HmB with ⟨HmB, #HshS⟩
+  imod srvShare_alloc Hp γm ({ d with cm := true } : mvcc.KBReal) γlk _ $$ HmB with ⟨HmB, HrQS, #HshS⟩
   -- (R8) the store invariant at the boot (`bootStore_holds`): the store's state at `mvccStart`,
   -- the server's store names fresh, raft's committed log's empty floor
   ihave #Hrlb0 : srvRLogLb ρ.rd.raft [] $$ []
@@ -2711,8 +2711,8 @@ theorem NewServer.wp_proofRG
       iExactEq HrtX; rfl
     isplitl [Hbmr]
     · unfold srvBemuReaderAt; iexact Hbmr
-    isplitl [beA HγbA HbkP HrtA Hlv]
-    · iunfold srvBeOwn; iexists ({ d with cm := true } : mvcc.KBReal); iframe beA HγbA HshS
+    isplitl [beA HγbA HbkP HrtA Hlv HrQS]
+    · iunfold srvBeOwn; iexists ({ d with cm := true } : mvcc.KBReal); iframe beA HγbA HshS HrQS
       isplitr
       · ipureintro; rfl
       isplitr
