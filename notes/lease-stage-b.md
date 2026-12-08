@@ -90,7 +90,7 @@ expiry than the exact value (fork agent: `lease-fix10`, then the combined `lease
   delay + D` and `getRemainingTTL() = ttl` (H4): `delay + D + ttl·10^9`, which must stay below `2^63 ≈ 9.223·10^18`.
 - **Which inputs wrapped** (before saturation). `ttl ≤ MaxLeaseTTL = 9·10^9` s (`ls:40`), so `ttl·10^9 ≤ 9·10^18`
   and about `2.2·10^17` ns is left; `D = 10^9` (§6 point 3); `delay ∈ [q − gap, q − gap + 1]`
-  (`promoteDelayZ_bounds`), `q = ⌊10^9·k/750⌋`, `−gap` up to the second loop's elapsed time (below `2^62`, the
+  (`SatArith.lean`: the value `promoteDelayZ`, its pieces' bounds `pd_bounds`), `q = ⌊10^9·k/750⌋`, `−gap` up to the second loop's elapsed time (below `2^62`, the
   clock's range, `EnvFacts.lean`). With leases at `ttl ≈ MaxLeaseTTL` in one window: (a) `k > 1.65·10^11 ≈
   2^37.3` leases (`q > 2.2·10^17`), or (b) any `k > 750` with the loop stalled about 7 years. The wrapped duration
   is about `−9·10^18`: the expiry is centuries in the past (by the monotonic reading, or by the wall clock when
@@ -594,7 +594,7 @@ That is `notes/sort-gapless.md` §2, in Lean.
 `machineClockLb T1`. In the second loop, `τ_b` (the base's reading) `≥ T1`, `s := ms` (the epoch start's
 `mono`) `≤ T0`, and with B1 = (c) [H3]:
 - `delay = promoteDelay(k, target, rem − base)`, so `A − (rem − base) ≤ delay ≤ A − (rem − base) + 1` with
-  `A = ⌊1e9·k/target⌋` (`rate_split`; `promoteDelayZ_bounds`; tied to the translated `promoteDelay` with the translation);
+  `A = ⌊1e9·k/target⌋` (`rate_split`; `SatArith.lean`'s `promoteDelayZ` and `pd_bounds`; tied to the translated `promoteDelay` with the translation);
 - **case 1** (`nextWindow = base + 1s`, `k > target`): `A ≥ 1e9` (`rate_ge`), so `delay ≥ 0` and
   `t + delay ≥ s` (`pile_floor_case1`, `lo = 0`);
 - **case 2** (`nextWindow = base + delay_p`, `ls:567`): needs the **upper** bound on `delay_p` (`hi = 1`) and
