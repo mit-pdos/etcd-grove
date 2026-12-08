@@ -763,6 +763,25 @@ theorem nearOn_swap_outside {f : E → Int} {D : Int} {a c k : Nat} {L L' : List
   rw [hrest q (by omega) (by omega)] at hv
   exact h p q u v hpq hw hu hv
 
+/-- `partialInsertionSort`'s global state at clock `t`: permuted inside `[0, b)`, `pdqsort`'s
+invariant within `t − T0`. -/
+def pisG (f : E → Int) (U : List (Nat × Nat)) (a b : Nat) (l : List E) (T0 t0 t : Int)
+    (L : List E) : Prop :=
+  t0 ≤ t ∧ SwapsOn 0 b l L ∧ nearW f (undoneW ((a, b) :: U)) (t - T0) L
+
+theorem pisG_mono {f : E → Int} {U : List (Nat × Nat)} {a b : Nat} {l L : List E}
+    {T0 t0 t t' : Int} (h : pisG f U a b l T0 t0 t L) (ht : t ≤ t') : pisG f U a b l T0 t0 t' L :=
+  ⟨by have := h.1; omega, h.2.1, nearW_undone_mono h.2.2 (by omega)⟩
+
+/-- The sorter's `Swap(k+1, k)` of a strictly inverted pair keeps the global state. -/
+theorem pisG_swap {f : E → Int} {U : List (Nat × Nat)} {a b : Nat} {l L : List E}
+    {T0 t0 t : Int} {k : Nat} {x y : E} (h : pisG f U a b l T0 t0 t L)
+    (hU : UDisjoint ((a, b) :: U)) (hT : T0 ≤ t0) (hkb : k + 1 < b) (hx : L[k]? = some x)
+    (hy : L[k+1]? = some y) (hlt : f y < f x) :
+    pisG f U a b l T0 t0 t ((L.set (k + 1) x).set k y) :=
+  ⟨h.1, h.2.1.step (k + 1) k y x (Nat.zero_le _) hkb (Nat.zero_le _) (by omega) hy hx,
+   nearW_undone_swapAdj hU (isSwapAdj_set' hx hy) hlt (by have := h.1; omega) h.2.2⟩
+
 end sortGap
 end EtcdGrove
 end Perennial
