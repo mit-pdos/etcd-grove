@@ -5964,8 +5964,25 @@ added (`/shared/tmp/coord-03/fp-B1-after.txt`; table in the ledger entry).
 - **Left.** E's review of the four moves (with (R-a)) and `--check --update` on approval; then (B)'s next steps: the server's
   channel `srvChan` in place of `KChan.triv` (`au_end_tie_link` through `envAus_tie`), `stq` ⅛, part 1 and gap (ii).
 
+**13.14.5 Round (B), step B2, layer C steps 2-7: STOPPED on Finding 9 before any Lean edit (2026-12-08, branch
+`d6-r2-wip/2026-12-08` off `d6-r2/2026-12-08` @ `bc533c5237`; ledger "d6 round (B) B2", "Finding 9"). START HERE.**
+- **Finding 9: the close of an empty commit, or of an entry with no commit, cannot be proved with `srvChan` as ruled.**
+  `lkStep_srvLink_closeId`'s pure `hnb` (the link not in its pending disjunct) is false at every close (`writes_doneR`
+  runs at `pending = true`, where `ixLinkOk` admits `e = p + 1`). No resource can stand in for it: the bump
+  (`ixLinkAt_bump` in `au_end_tie_link`) takes only the link and persistent facts, and `srvChan`'s input and its `pend = []`
+  output carry nothing exclusive, so whatever the thread keeps from the hook to the close is a frame the bump preserves.
+  Proposed: two tokens that swap at the bump (`γu` from the thread into the link, `γb` out), `srvChan`'s input and
+  `pend = []` output carrying `unbumpWit γw`, `closeId` taking it in place of `hnb`; text in the ledger. It changes
+  `srvChan` (ruled) and `srvBeOwn`'s added conjunct: waits on coordinator-E.
+- **Built:** nothing (`d6-r2/2026-12-08` unchanged at `bc533c5237`). Read for steps 1-6: the hook's contract `hookSpec` (in
+  `InvServer`, no link today) must take the thread's `lendHalf γw false` (pre and post) for `lkStepR_srvLink_hook`, so it
+  gains `γw` and `InvServer` imports `SrvLink` (no cycle: `SrvLink`'s cone does not reach `InvServer`), and
+  `getTxPostLockInsideApplyHook.spec` takes `isServerCI … TRow.triv (srvLink γr γw)` (a Spec text, not in the ledger's final
+  texts yet); `srvLatePub` is not defined yet.
+- **Next:** E's ruling on Finding 9; then the unit as listed in 13.14.4, with the ruled fix in step 5.
+
 **13.14.4 Round (B), step B2, layer C: step 1 (`srvLateFresh`) built; steps 2-7 not started (2026-12-08, branch
-`d6-r2/2026-12-08` @ `fab906436d`; ledger 2026-12-08 "d6 round (B) B2", "Layer C step 1 texts"). START HERE.**
+`d6-r2/2026-12-08` @ `fab906436d`; ledger 2026-12-08 "d6 round (B) B2", "Layer C step 1 texts"). (superseded as START HERE by 13.14.5.)**
 - **Built** (`fab906436d`, full build green, 75005 jobs). `srvLateFresh ρ := dghostVar ρ.lw (DFrac.own 1) none` (`SrvLink.lean`,
   now imported by `InvApplier`); allocated in `srvMemberBoot_allocK` and `srvMemberBootOn_alloc` (layer B's placeholder `0`
   gone) and at a restart (`restartReqNames ρ lw …` takes a fresh slot, `memberRestartFacts_alloc` allocates it); `"Hlw" ∷

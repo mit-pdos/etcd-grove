@@ -26431,3 +26431,27 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `--check` (no `--update`) exits 1 with the same seven `CHANGED` lines and fingerprints as after layers A+B (table above): the
   step-1 texts reach no axiom. No axiom, `sorry` or opaque added or removed (`/shared/tmp/coord-03/fp-B2-after.txt`). Collections
   `d6-*` match. Steps 2-7 (one green unit) not started; no new ordering gap found.
+- **Finding 9 (layer C step 5, 2026-12-08; found before any step-2-7 Lean edit; STOPPED: the fix changes `srvChan`, a ruled
+  text).** `lkStep_srvLink_closeId` (the close of an empty commit, by (α)'s identity, and of a non-KV writer's entry, by the
+  identity at `hook_pre`) takes `hnb : ∀ e, ixLinkOk s e → e ≤ uint.Z s.p` at the close's state `s`, which `writes_doneR`
+  has at `s.pending = true`; `ixLinkOk s e`'s second disjunct `s.pending = true ∧ e = uint.Z s.p + 1` makes `hnb` false
+  there, so `closeId` (and `lkStep_srvLink_relink`, its base) applies at no close. And no resource can replace it: the link's
+  bump (`ixLinkAt_bump`, run by `au_end_tie_link` inside the commit) takes only the link and persistent facts, and
+  `srvChan`'s input `applyThread γA s ∗ ⌜s.pending = true⌝` and its output for `pend = []`, `applyThread γA s ∗ ⌜pend = []⌝`,
+  carry nothing exclusive; so anything the apply thread keeps from the hook to the close is a frame the bump preserves, and
+  cannot refute the link's bumped arm (prefix at `p + 1`, `token nm.γb` out). The same holds where no commit runs (the close
+  takes `Ch.I x` back). `doneBumped` (non-empty commits) is unaffected.
+  - **Proposed fix (two tokens that swap at the bump).** `SrvLate` gains `γu : GName` (the unbumped witness); new
+    `unbumpWit γw := ∃ nm, latePub γw nm ∗ token nm.γu`. `ixLinkAt`'s last conjunct `(⌜p < e⌝ ∨ token nm.γb)` →
+    `((⌜p < e⌝ ∗ token nm.γu) ∨ (⌜e ≤ p⌝ ∗ token nm.γb))` (bumped: the link holds the thread's `γu`; not bumped: it ends at
+    most at `p` and holds `γb`). `srvChan γA γw` →
+    `⟨ApplyState, fun s => applyThread γA s ∗ ⌜s.pending = true⌝ ∗ unbumpWit γw,
+      fun pend s => applyThread γA s ∗ ((⌜pend = []⌝ ∗ unbumpWit γw) ∨ bumpWit γw)⟩` (the bump takes `γu` into the link
+    and hands out `γb`; an empty commit gives `γu` back). `closeId` takes `unbumpWit γw` in `R` in place of `hnb` (it refutes
+    the bumped arm, so `e ≤ p` and the link holds `γb`) and gives it back; `doneBumped` takes `bumpWit γw` and gives
+    `unbumpWit γw` back (both as `lkStepR`-shaped steps: `R ∗ consLk s ⊢ |==> R' ∗ consLk s'`, `writes_doneR` taking that
+    shape). The thread keeps `unbumpWit γw` between entries beside `lendHalf γw false`: `srvBeOwn s E γw`'s added conjunct
+    `lendHalf γw false` → `lendHalf γw false ∗ unbumpWit γw` (and `srvBeOwnLent`), allocated with `γlend` at the publication.
+    Reach: `srvChan` goes into the server's `applierFor`/`srvApplyKVW` and `EtcdServer__applyConfChange`'s Spec text, as
+    already planned for step 4; no new axiom reach beyond B2's.
+  - **Decision.** Pending: coordinator-E (`srvChan`'s text, and `srvBeOwn`'s added conjunct).
