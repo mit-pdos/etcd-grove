@@ -259,7 +259,7 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     (∃ rd : GoFunc, lease.rdOwn (mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
     -- (R4, 2026-11-07) the store's builders, the old applier's (`applierFor_envAus`), for the new
     -- applier's options
-    apply.envAus E Ch ∗
+    apply.envAus E (srvApi.srvChan γ ρ.lw) ∗
     apply.bkRT d' ∗
     -- (2026-11-02, the backend-auth-split stage) the cluster's buckets idle, the others a part (the
     -- lease-expiry plan's S2–S4: the image's lease bucket kept; P6.2: the part by the auth mode)
@@ -285,16 +285,16 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     backend.bPath d'.γB.db bp ∗ backend.bFile d'.γB bp ∗ alarmBeOn al d'.be ∗
     -- (2026-11-01, J8a) the old KV's reader resource of the auth store (`NewUberApplier` takes none)
     E.RD ∗
-    (∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 Ch opts' -∗
-      apply.uberIs E1 Ch up' opts' ∗ apply.uberOwn E1 Ch up' (apply.alarmChain E1.authOn false false)) ∗
+    (∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 (srvApi.srvChan γ ρ.lw) opts' -∗
+      apply.uberIs E1 (srvApi.srvChan γ ρ.lw) up' opts' ∗ apply.uberOwn E1 (srvApi.srvChan γ ρ.lw) up' (apply.alarmChain E1.authOn false false)) ∗
     srvUberApplyAddr s ↦ (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) ∗
     -- what is left of the old applier's: (P6.2, 2026-11-03) the auth row by the mode
     -- (`snapAuthRowM`: on, the new backend's at the image's state; until then the old one's
     -- `srvAuthApplyRes`, and the old backend's buckets, which nothing used)
     revAuth E x.log ∗
-    snapAuthRowM E.authMode s E ua ast γr A' d'
+    snapAuthRowM E.authMode s E (srvApi.srvChan γ ρ.lw) ua ast γr A' d'
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) g ∗
-    RD0 ∗ apply.uberOwn E Ch up x.chain)
+    RD0 ∗ apply.uberOwn E (srvApi.srvChan γ ρ.lw) up x.chain)
     -- (the mvcc merge) `lean`'s post also held the watchable store's own closer's parts (`wsk`'s
     -- `stopc`, `mvcc.stopCloser`, `mvcc.wsWaiter`, from `restorePre_of_apply`): over the API the
     -- store's close right is `mvccOpen E.γ` above.

@@ -144,7 +144,7 @@ def applyBuiltNAM (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
 /-- **The built part's uber-applier row in the auth mode `on`** (E3k): `srvBuilt`'s at `false`
 (by definition), with the base applier's auth layer (`srvUberBase`) at `true`. -/
 def srvUberRowM (s : Loc) (E : apply.AEnv GF) (x₀ : apply.ApplyKV) (γA : ApplyNames) (lw : GName) : IProp GF :=
-  iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E ∗
+  iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E (srvApi.srvChan γA lw) ∗
       apply.applierFor ua E (srvApi.srvChan γA lw) ∗ srvApplyKVW E (srvApi.srvChan γA lw) ua x₀)
 
 /-- **The built part in the auth mode `on`** (`srvBuilt` with `srvReqBuiltM`, `srvKVInvsU` and
@@ -244,7 +244,7 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 /-- **`applyBuiltNAM` from the mode-`on` row** (E3c): the mode-`on` row is the mode-off one with
 the auth resource at its latest state, which the mode-off row forgets (`srvAuthApplyResAt_of_B`, `srvAuthApplyRes_of_At`). -/
 theorem srvUberRowM_of_On (s : Loc) (E : apply.AEnv GF) (x₀ : apply.ApplyKV) :
-    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
+    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E (srvApi.srvChan γA lw) ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
       srvApplyKVW E (srvApi.srvChan γA lw) ua x₀) ⊢ srvUberRowM (GF := GF) s E x₀ γA lw := by
   unfold srvUberRowM
   iintro H; iexact H

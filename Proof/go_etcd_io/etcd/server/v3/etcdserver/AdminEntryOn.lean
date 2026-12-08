@@ -47,6 +47,7 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 variable [errors_sem : _root_.Perennial.errors.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **An admin entry's application with auth on** (see the file header): the triple. (C1's A2) An
 `Authenticate` entry too (`adminKindOk`; it needs no admin permission): with `v3`, the right to
@@ -61,12 +62,12 @@ abbrev adminEntryOn.spec : Prop :=
     (hs : List auth.AuthState),
     E.authMode = .on γa → apply.noSideEffect rq = false → E.Pk = (fun _ => Pk) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        Perennial.EtcdGrove.apply.uberAdmC ua E apply.KChan.triv (adminWC stl bel γa Pk E.f T Wb)
+        Perennial.EtcdGrove.apply.uberAdmC ua E Ch (adminWC stl bel γa Pk E.f T Wb)
           (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
           (auth.latestResC stl (.on γa) T) ∗
         waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
-        apply.bkToks v3 E apply.KChan.triv x.chain rq x.log Pre Q Post ∗ Pre ∗
-        apply.applyKV E apply.KChan.triv ua x ∗ apply.applyTok E ∗
+        apply.bkToks v3 E Ch x.chain rq x.log Pre Q Post ∗ Pre ∗
+        apply.applyKV E Ch ua x ∗ apply.applyTok E ∗
         ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
           apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48⌝ ∗
         ⌜x.chain = apply.baseChain E.authOn⌝ ∗
@@ -78,7 +79,7 @@ abbrev adminEntryOn.spec : Prop :=
         (Val #lg)) (Val #e)) (Val #ua)) (Val #w)) (Val #v3))
     {{ (ar : Loc) (id' : w64), RET (PairV #ar #id'); RD ∗ apply.applyTok E ∗ apply.bkRTOf E ∗
         apply.resultErrOk ar ∗ apply.resTrace ar ∗ ⌜id' = id⌝ ∗
-        ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV E apply.KChan.triv ua x' ∗
+        ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV E Ch ua x' ∗
           ⌜apply.applyStep rq v3 x x' out ∧ x'.log = x.log ∧ x'.chain = x.chain⌝ ∗
           apply.applyResultIs rq v3 x.log ar out ∗ (⌜out.waived = false⌝ ∨ G ot id) ∗
           apply.adminRejErr ar out ∗
@@ -164,14 +165,14 @@ theorem apply_admin_entry_on
   -- the applier state with the tie's backend's tokens and the contract (`kvOwnPre`)
   iunfold apply.applyKV at Hkv
   icases Hkv with ⟨%p, %Hp, Hown, Hkv, Hco⟩
-  ihave Hkp := apply.kvOwnPre_of_toks v3 E apply.KChan.triv x.chain rq x.log Pre Q Post $$ [Hkv Htoks HPre]
+  ihave Hkp := apply.kvOwnPre_of_toks v3 E Ch x.chain rq x.log Pre Q Post $$ [Hkv Htoks HPre]
   · iframe Hkv Htoks HPre
   ihave Hkv : iprop(∃ p : Loc, ⌜ua = interface.mkOk
       (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier.ty) #p⌝ ∗
-      apply.uberOwn E apply.KChan.triv p x.chain ∗ apply.kvOwnPre v3 E apply.KChan.triv x.chain rq x.log Pre Q Post ∗ apply.cmpOwn E x.crev)
+      apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log Pre Q Post ∗ apply.cmpOwn E x.crev)
     $$ [Hown Hkp Hco]
   · iexists p; iframe Hown Hkp Hco; ipureintro; exact Hp
-  iapply (hAL lg e m ua w v3 E apply.KChan.triv Pre Q Post x rq id RD K G ot (adminWC stl bel γa Pk E.f T Wb) γa
+  iapply (hAL lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot (adminWC stl bel γa Pk E.f T Wb) γa
       hs (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
       (auth.latestResC stl (.on γa) T) (fun h => ownFuT_lendC stl bel γa Pk E.f T Wb h))
     $$ [HRD HK Hkv Htt Hfu Htie Hrc Hwb HW Hx]

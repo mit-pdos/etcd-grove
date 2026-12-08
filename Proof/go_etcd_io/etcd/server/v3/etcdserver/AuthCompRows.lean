@@ -63,7 +63,7 @@ def srvApplyKVC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : A
     (x : apply.ApplyKV) (st : auth.AuthState) : IProp GF :=
   iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
     srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗
-    srvBeOwn s E lw ∗ revAuth E x.log ∗ acRes C s E ua st ∗
+    srvBeOwn s E lw ∗ revAuth E x.log ∗ acRes C s E (srvApi.srvChan γA lw) ua st ∗
     (∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
       waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD) ∗
     -- (the lease-expiry merge) the lessor's range deleter (`srvApplyKV`'s, `srvApplyKVOn`'s)
@@ -126,7 +126,7 @@ def applyBuiltC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
     -- (keepfix (c)) the apply thread's mirror of the raft term field: 0 on a first start (`applyBuilt`'s)
     ciRaftTerm γ.ci (W64 0) ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBeOwn s E lw ∗
-    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ acRes C s E ua srvAuthSt0 ∗
+    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ acRes C s E (srvApi.srvChan γA lw) ua srvAuthSt0 ∗
       apply.applierFor ua E (srvApi.srvChan γ lw) ∗ srvApplyKVW E (srvApi.srvChan γ lw) ua x₀) ∗
     revAuth E x₀.log ∗
     -- (the lease-expiry merge) the lessor's range deleter (`applyBuilt`'s, `applyBuiltOn`'s)
@@ -174,7 +174,7 @@ def applyBuiltR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
     (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝) ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     mvcc.api.mvccReaders E.γ 1 ∗ srvBeOwn s E lw ∗
-    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ acRes C s E ua sa₀ ∗
+    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ acRes C s E (srvApi.srvChan γA lw) ua sa₀ ∗
       apply.applierFor ua E (srvApi.srvChan γ lw) ∗ srvApplyKVW E (srvApi.srvChan γ lw) ua x₀) ∗
     revAuth E x₀.log ∗
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
@@ -774,8 +774,8 @@ theorem readCompose_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
 theorem srvApplyKVC_coreA (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (st : auth.AuthState) :
     srvApplyKVC (GF := GF) C s E γw γA lw x st ⊢
-      ∃ ua, srvApplyKVCore s E γw γA lw x ua ∗ acRes C s E ua st ∗
-        (srvApplyKVCore s E γw γA lw x ua -∗ acRes C s E ua st -∗ srvApplyKVC C s E γw γA lw x st) := by
+      ∃ ua, srvApplyKVCore s E γw γA lw x ua ∗ acRes C s E (srvApi.srvChan γA lw) ua st ∗
+        (srvApplyKVCore s E γw γA lw x ua -∗ acRes C s E (srvApi.srvChan γA lw) ua st -∗ srvApplyKVC C s E γw γA lw x st) := by
   iintro H
   iunfold srvApplyKVC at H
   icases H with ⟨%ua, Hua, #Hap, Hkv, Hbo, Hra, Har, Hw, Hrd⟩

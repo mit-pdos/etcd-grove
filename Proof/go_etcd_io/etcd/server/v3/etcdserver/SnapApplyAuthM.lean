@@ -122,16 +122,16 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 /-- **The auth part of the apply thread's applier row, by the mode** (`srvApplyKVM`'s): off, the
 auth resource (`srvAuthApplyRes`); on, the base applier's auth layer (`srvUberBase`) and the auth
 resource at the state `st` (`srvAuthApplyResB`). -/
-def kvAuthM (s : Loc) (E : apply.AEnv GF) (ua : GoInterface) (st : auth.AuthState) :
+def kvAuthM (s : Loc) (E : apply.AEnv GF) (Ch : apply.KChan GF) (ua : GoInterface) (st : auth.AuthState) :
     IProp GF :=
-  iprop(srvUberBase s ua E ∗ srvAuthApplyResB s E st)
+  iprop(srvUberBase s ua E Ch ∗ srvAuthApplyResB s E st)
 
 /-- **The applier row with its auth part named** (both directions). -/
 theorem srvApplyKVM_open (s : Loc) (E : apply.AEnv GF) (γw : GName)
     (x : apply.ApplyKV) (st : auth.AuthState) :
     srvApplyKVM (GF := GF) s E γw γA lw x st ⊣⊢
       iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
-        srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗ srvBeOwn s E lw ∗ revAuth E x.log ∗ kvAuthM s E ua st ∗
+        srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗ srvBeOwn s E lw ∗ revAuth E x.log ∗ kvAuthM s E (srvApi.srvChan γA lw) ua st ∗
         (∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
           waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD) ∗
         (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ)) := by
@@ -157,11 +157,11 @@ theorem srvApplyKVM_open (s : Loc) (E : apply.AEnv GF) (γw : GName)
 /-- **The install's auth row after `Recover`, by the mode**: off, the old auth resource (it does
 not name the backend); on, the base applier's auth layer and the auth resource on the new backend
 `dn` at the image's state. -/
-def snapAuthRowM (M : auth.AuthMode) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface) (ast : Loc)
+def snapAuthRowM (M : auth.AuthMode) (s : Loc) (E : apply.AEnv GF) (Ch : apply.KChan GF) (ua : GoInterface) (ast : Loc)
     (γr : ReadNames) (A' : List EntryModel) (dn : mvcc.KBReal) (Pk : IProp GF) (f : GoFunc) :
     IProp GF :=
   match M with
-  | .on γa => iprop(srvUberBase s ua E ∗
+  | .on γa => iprop(srvUberBase s ua E Ch ∗
       authApplyResB (.on γa) ast (kvAuth γr.kv A') dn Pk f E.RD)
   | _ => srvAuthApplyRes s E
 
@@ -215,7 +215,7 @@ theorem wp_authRecoverM
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
         srvAtomicsM s E γr ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
         snapAuthResM E.authMode s ast E.RD γr A' ∗ srvRLogLb γr.raft A' ∗
-        authBeOn ast d.be ∗ kvAuthM s E ua (kvAuth γr.kv A) ∗
+        authBeOn ast d.be ∗ kvAuthM s E (srvApi.srvChan γA lw) ua (kvAuth γr.kv A) ∗
         ablOn abl dn.be lg ∗ backend.isBackend dn.γB dn.P W Pk dn.be ∗
         backend.plHookRO dn.γB f ∗
         backend.bOpen dn.γB (1 : Qp).half ∗ backend.bkRPool dn.γB dn.P dn.be ∗ threadTok ∗
@@ -226,7 +226,7 @@ theorem wp_authRecoverM
     {{ RET #(); authBeOn ast dn.be ∗ backend.bOpen dn.γB (srvOpenQ E.authMode) ∗
         backend.bkRPool dn.γB dn.P dn.be ∗ threadTok ∗
         backend.rbOwnIn dn.γB (snapKeepS E.authMode) r ∗ backend.bOpen d.γB (1 : Qp).half ∗
-        snapAuthRowM E.authMode s E ua ast γr A' dn Pk f }} := by
+        snapAuthRowM E.authMode s E (srvApi.srvChan γA lw) ua ast γr A' dn Pk f }} := by
   iintro %Φ ⟨#Hpkg, #Hat, #Hauf, HauR, #HA', Hbe, Hkv, #Habl, #HB, #Hhk, HnO, HnPl, HthT, HnRB, Hsl,
     HoO⟩ HΦ
   icases (backend.rbOwnIn_split_compl (GF := GF) dn.γB auth.authBkts r).1 $$ HnRB

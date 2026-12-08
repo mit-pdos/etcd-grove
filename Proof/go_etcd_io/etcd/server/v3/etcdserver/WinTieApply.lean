@@ -32,6 +32,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The tie, as the server's KV invariants hold it** (persistent): the tie at the environment's witness, lessor and
 store names, the free markers' fact `Fr`, the apply thread's window token `E.Wt` its `winTok`; and the lessor's reader
@@ -51,6 +52,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The store's builders at the environment, with the tie** (F4: the server's `envAus`): at the apply thread's
 quarter `E.stq = ¼`, the share-generic builders of the store invariant, and the end builder from `au_end_tie`. -/
@@ -96,7 +98,7 @@ theorem envAus_tie (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.la
 
 /-- The applier's chain resource does not read the window. -/
 theorem uberOwn_win (E : apply.AEnv GF) (w w' : Option LWin) (p : Loc) (c : apply.Chain) :
-    apply.uberOwn { E with win := w } apply.KChan.triv p c ⊣⊢ apply.uberOwn { E with win := w' } apply.KChan.triv p c := .rfl
+    apply.uberOwn { E with win := w } Ch p c ⊣⊢ apply.uberOwn { E with win := w' } Ch p c := .rfl
 
 /-- The compaction right does not read the window. -/
 theorem cmpOwn_win (E : apply.AEnv GF) (w w' : Option LWin) (c : Int) :
@@ -150,8 +152,8 @@ theorem applyKV_push (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.
     [hNxP : ∀ l, Persistent (E.Nx l)] [hNxT : ∀ l, Timeless (E.Nx l)]
     [hCpP : ∀ c, Persistent (E.Cp c)] [hCpT : ∀ c, Timeless (E.Cp c)]
     (w : Option LWin) (ua : GoInterface) (x : apply.ApplyKV) (Lt : mvcc.Log) (hlt : x.log <+: Lt) :
-    kvStoreInvG (GF := GF) E.kv E.γ E.Nx E.Cp E.γs ∗ winTieRes E Fr ∗ apply.applyKV { E with win := w } apply.KChan.triv ua x ∗
-      □ E.Nx Lt ={⊤}=∗ ∃ s : Nat, apply.applyKV { E with win := some (s, itemsOfLog Lt) } apply.KChan.triv ua x := by
+    kvStoreInvG (GF := GF) E.kv E.γ E.Nx E.Cp E.γs ∗ winTieRes E Fr ∗ apply.applyKV { E with win := w } Ch ua x ∗
+      □ E.Nx Lt ={⊤}=∗ ∃ s : Nat, apply.applyKV { E with win := some (s, itemsOfLog Lt) } Ch ua x := by
   haveI := kvStoreInvG_persistent Hp E.kv E.γ E.Nx E.Cp E.γs
   iintro ⟨#Hk, #Ht, Ha, #Hnx⟩
   iunfold apply.applyKV at Ha
@@ -208,7 +210,7 @@ theorem kvOwn_free (E : apply.AEnv GF) (Fr : Prop) (hFr : Fr)
 theorem applyKV_free (E : apply.AEnv GF) (Fr : Prop) (hFr : Fr)
     [hNxP : ∀ l, Persistent (E.Nx l)] [hNxT : ∀ l, Timeless (E.Nx l)]
     (w : Option LWin) (ua : GoInterface) (x : apply.ApplyKV) :
-    winTieRes E Fr ∗ apply.applyKV { E with win := w } apply.KChan.triv ua x ={⊤}=∗ apply.applyKV { E with win := none } apply.KChan.triv ua x := by
+    winTieRes E Fr ∗ apply.applyKV { E with win := w } Ch ua x ={⊤}=∗ apply.applyKV { E with win := none } Ch ua x := by
   iintro ⟨#Ht, Ha⟩
   iunfold apply.applyKV at Ha
   icases Ha with ⟨%p, %Hua, Huo, Hko, Hco⟩
