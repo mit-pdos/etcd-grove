@@ -432,7 +432,15 @@ def etcdModelOfServer (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) : EtcdMo
   etcdStep_compose := srvStep_compose γr on
   etcdStep_restrict := srvStep_restrict γr on
   etcdStep_delete_present := srvStep_delete_present γr on
+  -- (#90, ledger 2026-12-08, decision 1) the client's own update of the revocation, at any result; auth off only
+  -- (with auth on, a revocation is the auth path's, `leaseRevokePermitM true`, and no client holds this permit)
+  etcdRevokeOk := fun id =>
+    iprop(⌜on = false⌝ ∗ ∃ Q : KVState → IProp GF, □ kvAu1 γr.kv (kvOpStep (.leaseRevoke id)) Q)
+  etcdRevokeOk_persistent := fun _ => by infer_instance
 
+theorem etcdModelOfServer_etcdRevokeOk (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) (id : w64) :
+    (etcdModelOfServer E γr on).etcdRevokeOk id ⊣⊢
+      iprop(⌜on = false⌝ ∗ ∃ Q : KVState → IProp GF, □ kvAu1 γr.kv (kvOpStep (.leaseRevoke id)) Q) := .rfl
 theorem etcdModelOfServer_etcdState (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) :
     (etcdModelOfServer E γr on).etcdState = srvEtcdState γr on := rfl
 theorem etcdModelOfServer_etcdReachedAt (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) :

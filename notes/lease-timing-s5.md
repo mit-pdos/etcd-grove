@@ -414,6 +414,13 @@ S2 is not ready; the lease proof starts against an interim, axiomatized clock sp
 4. The expiry loop: `findExpiredLeases` carries `expired`'s `realTimeLb τn ≥ E` on `expiredC` (the revoke
    request), the apply retires the promises (`X ≤ E ≤ τn ≤ now`).
 5. `leasesNoExpiry` restated over real time (or kept) once the server's lease path consumes the promises.
+   **Owed with auth on when it is lifted** (#90 review 7503765041, ledger 2026-12-08 "the clients' KV-half invariant
+   renamed"): the auth-on grant permit (`leaseGrantPermitM true`, `reqPropOkOn`'s grant form) gains the deposit
+   (`grantDepOwn`), authlease's client-facing grant specs gain the client's deposit (`kvRevokeDep`), and `kvInvOn`
+   gains `kvDepInv`, as with auth off. Also owed here: `promiseClaim.law` (a promise of L under claim c' is made only
+   by the lessor primary under c' with L live; ledger 2026-12-08 "the expiry evidence is made in two halves", (a)),
+   an invariant of the promises' authority, and the promotion record that bounds a previous primary's late
+   acknowledgements by `Promote`'s extension.
 6. The swap to S2 (a Link change): `RealTime.lean`'s ghost definitions give way to S2's (same names), the
    three interim axioms to S2's `time.Now.spec`/`time.Until.spec` lifted to atomic reads (S2's `wp_clockNowAU`)
    plus S3's transferred step and pairwise drift; `subMonoOf`/`nanoOf`/`clockMinReading` to S2's.

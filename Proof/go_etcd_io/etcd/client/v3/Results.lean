@@ -4297,19 +4297,26 @@ theorem etcd_leaseGrantHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w6
     exact absurd Hnil Herr.2
 
 /-- **etcd's `LeaseRevoke` handler meets etcd's `LeaseRevoke` spec** (as
-`etcd_leaseGrantHandlerOk`). -/
+`etcd_leaseGrantHandlerOk`). (#90, ledger 2026-12-08, the guarded right, decision 1) The off permit is the caller's
+own update of the revocation, which `etcdLeaseRevokeSpec` carries (`etcdRevokeOk` at the server's model); the lease
+right holds none. -/
 theorem etcd_leaseRevokeHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (on : Bool) (hNx : E.Nx = srvApi.kvNx γr)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (on : Bool) (hρ : ρ.rd = γr) (hNx : E.Nx = srvApi.kvNx γr)
     (hau : ρ.kv.au = false) (S : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ∗ kvLeaseRight ρ.kv ⊢
+        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ⊢
       grpcHandlerOk (lp @!! go.GoType.PointerType
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty @!! go!"LeaseRevoke") S
         (etcdLeaseRevokeSpec (EM := v3rpc.etcdModelOfServer E γr on)) := by
+  subst hρ
   rw [hau]
-  iintro ⟨#Pv, #Hat, #HL, #HKR⟩
+  iintro ⟨#Pv, #Hat, #HL⟩
   unfold grpcHandlerOk
   iintro %m %Φ %ci %cd %r !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
+  iunfold etcdLeaseRevokeSpec, etcdLeaseRevokeSpecW at Hspec
+  icases Hspec with ⟨HRv, Hspec⟩
+  ihave HRv' := (v3rpc.etcdModelOfServer_etcdRevokeOk E ρ.rd on m).1 $$ HRv
+  icases HRv' with ⟨%_, %Q, #HQ⟩
   rw [show (pbLeaseRevokeRequest (GF := GF)).recv r m = v3rpc.leaseRevokeReqIs r m from rfl]
   iapply wp_fupd
   -- (auth-lease S3c) the handler's spec at auth off, the off permit
@@ -4318,10 +4325,10 @@ theorem etcd_leaseRevokeHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   ihave #HtokF : iprop(□ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ci) none)) $$ []
   · iintro !> %h; cases h
   iapply (v3rpc.LeaseServer.wp_LeaseRevoke lp s A cid mid false E ρ S ci none cd r m
-      (fun _ => iprop(□ True)) 0) $$ [HS]
+      Q 0) $$ [HS]
   · iframe; iframe #
-    iapply (leaseRevokePermitM_false_of_right ρ.raft ρ.kv _ m)
-    iexact HKR
+    simp only [leaseRevokePermitM]
+    iexact HQ
   inext
   iintro %resp %err ⟨HS, Hout, -, #HSe⟩
   iunfold v3rpc.leaseRevokeOut at Hout
@@ -4348,9 +4355,8 @@ theorem etcd_leaseRevokeHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
       · ipureintro; exact Hhn
       iframe Hcid Hmid Hrev Ht Hl Hhpb
       ipureintro; exact ufWire_nil _
-    · iunfold etcdLeaseRevokeSpec, etcdLeaseRevokeSpecW at Hspec
-      iapply Hspec
-      iapply v3rpc.etcdReached_of_srvRevLb E γr on rv hNx $$ Hreach
+    · iapply Hspec
+      iapply v3rpc.etcdReached_of_srvRevLb E ρ.rd on rv hNx $$ Hreach
   · imodintro
     iapply HΨ
     iframe HS HSe
@@ -4542,7 +4548,7 @@ theorem etcdGrpcSlot_eq (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 (what `etcd_lease_served` and `etcd_kv_lease_served` serve). -/
 theorem etcd_leaseMethodsOk (lp q s : Loc) (A : v3rpc.KVAns GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) (S : IProp GF) (il im iu : GoFunc)
-    (γr : ReadNames) (hNx : E.Nx = srvApi.kvNx γr) (hau : ρ.kv.au = false) :
+    (γr : ReadNames) (hρ : ρ.rd = γr) (hNx : E.Nx = srvApi.kvNx γr) (hau : ρ.kv.au = false) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
@@ -4557,7 +4563,7 @@ theorem etcd_leaseMethodsOk (lp q s : Loc) (A : v3rpc.KVAns GF)
   iintro ⟨#Pv, #Ps, #Hsrv, #HNR, #Hat, #HL, #HKR, #Hq, #Hil, #Him, #Hiu⟩
   ihave #Hg := etcd_leaseGrantHandlerOk lp s A cid mid E ρ γr false hNx hau S $$ []
   · iframe #
-  ihave #Hr := etcd_leaseRevokeHandlerOk lp s A cid mid E ρ γr false hNx hau S $$ []
+  ihave #Hr := etcd_leaseRevokeHandlerOk lp s A cid mid E ρ γr false hρ hNx hau S $$ []
   · iframe #
   ihave #Hg' := grpcHandlerOwnOk_frame _ _ (srvLgReader s)
     (etcdLeaseGrantSpecAny (EM := v3rpc.etcdModelOfServer E γr false)) $$ Hg
@@ -4646,7 +4652,7 @@ theorem etcd_lease_served (addr : GoString) (lp q s : Loc)
     (A : v3rpc.KVAns GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) (S F : IProp GF)
     (il im iu : GoFunc) (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF))
     (hregs : ∀ x ∈ etcdLeaseRegs (GF := GF) q, x ∈ regs) (γr : ReadNames)
-    (hNx : E.Nx = srvApi.kvNx γr)
+    (hρ : ρ.rd = γr) (hNx : E.Nx = srvApi.kvNx γr)
     (h1 : srvRunBundle s E γr ⊢ etcdLeaseSlot s S ∗ F) (h2 : etcdLeaseSlot s S ∗ F ⊢ srvRunBundle s E γr)
     (HLv : srvLevels (GF := GF)) (hau : ρ.kv.au = false) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -4664,7 +4670,7 @@ theorem etcd_lease_served (addr : GoString) (lp q s : Loc)
         isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseRevoke"
           (etcdLeaseRevokeSpec (EM := v3rpc.etcdModelOfServer E γr false)) := by
   iintro ⟨#Pv, #Ps, #Hsrv, #HNR, #Hat, #HL, #HKR, #Hq, #Hil, #Him, #Hiu, #Hl, #Hb, #Hrp⟩
-  ihave #Hms := etcd_leaseMethodsOk lp q s A E ρ cid mid S il im iu γr hNx hau $$ []
+  ihave #Hms := etcd_leaseMethodsOk lp q s A E ρ cid mid S il im iu γr hρ hNx hau $$ []
   · iframe #
   ihave #Hks := srvRunOks_of_slot s E γr [il, im, iu] (etcdLeaseSlot s S) F h1 h2 HLv
     (etcdLeaseMethods q E γr) $$ []
@@ -4726,7 +4732,7 @@ theorem etcd_kv_lease_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
           (etcdLeaseRevokeSpec (EM := v3rpc.etcdModelOfServer E γr false)) := by
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Hlat, #HL, #HKR, #Hql, #Hil, #Him, #Hiu,
     #Hl, #Hb, #Hrp, #Hpin⟩
-  ihave #Hms := etcd_leaseMethodsOk lp ql s _ E ρ lcid lmid (etcdKVSlot s E γr) il im iu γr hNx hau $$ []
+  ihave #Hms := etcd_leaseMethodsOk lp ql s _ E ρ lcid lmid (etcdKVSlot s E γr) il im iu γr hρ hNx hau $$ []
   · iframe #
   ihave #Hks := etcd_runOks_of_slot [il, im, iu] s E γr HLv (etcdLeaseMethods ql E γr) $$ [Hms]
   · iframe #
@@ -4762,7 +4768,7 @@ theorem client_lessor_isEtcdLease_served [ExtSemantics clockExt] [ClockSemOk] [H
     (lp q s : Loc) (A : v3rpc.KVAns GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64)
     (S F : IProp GF) (il im iu : GoFunc) (regs : List (GoString × GoFunc × GoInterface))
     (sms : List (GrpcStreamMethod GF)) (hregs : ∀ x ∈ etcdLeaseRegs (GF := GF) q, x ∈ regs) (γr : ReadNames)
-    (hNx : E.Nx = srvApi.kvNx γr)
+    (hρ : ρ.rd = γr) (hNx : E.Nx = srvApi.kvNx γr)
     (h1 : srvRunBundle s E γr ⊢ etcdLeaseSlot s S ∗ F) (h2 : etcdLeaseSlot s S ∗ F ⊢ srvRunBundle s E γr)
     (HLv : srvLevels (GF := GF)) (hau : ρ.kv.au = false) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ lessorAt l [addr] ∗
@@ -4779,7 +4785,7 @@ theorem client_lessor_isEtcdLease_served [ExtSemantics clockExt] [ClockSemOk] [H
         grpcServerAt addr [il, im, iu] regs etcdTys sms ∗ srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
       |={⊤}=> isEtcdLease (EM := v3rpc.etcdModelOfServer E γr false) (lessorIfaceOf l) := by
   iintro ⟨#Pc, Hl, #Hka, #Heof, #Hce, #Hct, Hsrv⟩
-  imod (etcd_lease_served addr lp q s A E ρ cid mid S F il im iu regs sms hregs γr hNx h1 h2 HLv hau) $$ Hsrv
+  imod (etcd_lease_served addr lp q s A E ρ cid mid S F il im iu regs sms hregs γr hρ hNx h1 h2 HLv hau) $$ Hsrv
     with ⟨#Hg, #Hr⟩
   imodintro
   iapply (client_lessor_isEtcdLease (EM := v3rpc.etcdModelOfServer E γr false) l addr)
@@ -4794,7 +4800,7 @@ theorem client_new_isEtcdLeaseClient_served [ExtSemantics clockExt] [ClockSemOk]
     (cid mid : w64) (S F : IProp GF) (il im iu : GoFunc)
     (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF))
     (hregs : ∀ x ∈ etcdLeaseRegs (GF := GF) q, x ∈ regs) (γr : ReadNames)
-    (hNx : E.Nx = srvApi.kvNx γr)
+    (hρ : ρ.rd = γr) (hNx : E.Nx = srvApi.kvNx γr)
     (h1 : srvRunBundle s E γr ⊢ etcdLeaseSlot s S ∗ F) (h2 : etcdLeaseSlot s S ∗ F ⊢ srvRunBundle s E γr)
     (HLv : srvLevels (GF := GF)) (hau : ρ.kv.au = false) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isNewClient cl [ep] V ∗
@@ -4811,7 +4817,7 @@ theorem client_new_isEtcdLeaseClient_served [ExtSemantics clockExt] [ClockSemOk]
         grpcServerAt ep [il, im, iu] regs etcdTys sms ∗ srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
       |={⊤}=> isEtcdLeaseClient (EM := v3rpc.etcdModelOfServer E γr false) cl := by
   iintro ⟨#Pc, Hn, #Hka, #Heof, #Hce, #Hct, Hsrv⟩
-  imod (etcd_lease_served ep lp q s A E ρ cid mid S F il im iu regs sms hregs γr hNx h1 h2 HLv hau) $$ Hsrv
+  imod (etcd_lease_served ep lp q s A E ρ cid mid S F il im iu regs sms hregs γr hρ hNx h1 h2 HLv hau) $$ Hsrv
     with ⟨#Hg, #Hr⟩
   imodintro
   iapply (client_new_isEtcdLeaseClient (EM := v3rpc.etcdModelOfServer E γr false) cl ep V)

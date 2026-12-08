@@ -100,7 +100,7 @@ theorem isEtcdLease_of_lessor
     iintro %ch %err Hres
     iapply HΦ
     iexact Hres
-  · iintro !> %ctx %cs %id %Φ !> ⟨Hlt, #Hctx, #HctxO⟩ HΦ
+  · iintro !> %ctx %cs %id %Φ !> ⟨Hlt, #Hctx, #HctxO, #Hrv⟩ HΦ
     ihave #Hok := ctxOk_of_isContext ctx cs $$ [$Hctx $HctxO]
     iunfold client.ctxErrClientAll at Hall
     ihave #Hce := Hall $$ %ctx %cs Hctx
@@ -109,7 +109,9 @@ theorem isEtcdLease_of_lessor
     · iframe #
       iframe Hlt
       unfold etcdLeaseRevokeSpec etcdLeaseRevokeSpecW
-      iintro !> !> %m #Hr
+      iintro !> !>
+      iframe Hrv
+      iintro %m #Hr
       iexact Hr
     inext
     iintro %resp %err ⟨Hlt, Hres⟩

@@ -58,7 +58,9 @@ etcd's state at its revision (`readTxnResult`); the STM's reads.
 **Leases** (`isEtcdLease l`, a definition): `Grant` returns an error or a lease ID other than
 `NoLease` with a header revision etcd has reached; `KeepAlive` returns an error, or a channel
 (nil or not) on which a receive yields any response or the close (`isChanAny`: no promise that
-the stream lasts; the close is the sender's, whose token the caller does not hold); `Revoke` returns an error or a response whose header revision etcd has
+the stream lasts; the close is the sender's, whose token the caller does not hold); `Revoke` of `id`, given the caller's permit to
+revoke it (`etcdRevokeOk id`, the model's: at the server's, the caller's own update of etcd's state by the
+revocation; #90, ledger 2026-12-08, decision 1), returns an error or a response whose header revision etcd has
 reached. What a lease does to keys (a put with `WithLease(id)` records `id` in the key-value;
 the lease's expiry or revocation deletes them, a step of etcd's history like any other) is not
 stated beyond the put's `lease`: nothing about liveness.
@@ -1409,7 +1411,7 @@ def isEtcdLease (l : GoInterfaceOk) : IProp GF :=
           ⌜err ≠ GoInterface.nil⌝ ∨
           (⌜err = GoInterface.nil⌝ ∗ ∃ γ : ChanNames, isChanAny γ ch) }}) ∗
     (□ ∀ (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (id : w64),
-      {{ levelTok 0 ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx }}
+      {{ levelTok 0 ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ □ etcdRevokeOk id }}
         (App (App (Val #(methods l.ty go!"Revoke" l.v)) (Val #(GoInterface.ok ctx))) (Val #id))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
           ⌜err ≠ GoInterface.nil⌝ ∨

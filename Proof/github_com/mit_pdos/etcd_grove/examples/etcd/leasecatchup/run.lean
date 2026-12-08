@@ -101,14 +101,15 @@ theorem run.wp_proof
   ihave ⟨#HG₃b, #HL₃b⟩ := cluster3.memberAt_mono _ _ _ _ _ _ _ _ _ _ _ $$ Hm₃
   -- (#90, step 3) the auth-off grants' caller hands in its lease right (`kvLeaseRight`) at members 1's and 3's
   -- KV names: the start's KV half (`etcdKV`) in the clients' invariant, whose updates give it
-  imod (kvClientInv_alloc ρ₁.rd.kv _ ⊤) $$ Hetcd with #Hci
+  imod (kvHalfInv_alloc ρ₁.rd.kv _ ⊤) $$ Hetcd with #Hci
   ihave #HKR₁ : kvLeaseRight ρ₁.kv $$ []
   · simp only [ReqNames.kv]
     iapply kvLeaseRight_of_inv; iexact Hci
   ihave #HKR₃ : kvLeaseRight ρ₃.kv $$ []
   · simp only [ReqNames.kv]
-    rw [kvLeaseRight_st Hks.2.1.1]
-    iexact HKR₁
+    iapply kvLeaseRight_of_inv
+    rw [kvHalfInv_st Hks.2.1.1]
+    iexact Hci
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
   -- `c3, err := etcdstart.NewClients([]string{cfg.Bridge3}, lg)`
   wp_apply wp_slice_literal (V := GoString) (l := [clusterCfg.Bridge3'])

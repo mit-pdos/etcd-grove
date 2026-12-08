@@ -25,10 +25,13 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
 /-- `s.Close()`: orphans the session, then revokes its lease (`Revoke`, under a timeout of the
-session's TTL): some error, and the session has ended. -/
+session's TTL), with the caller's permit to revoke it (`etcdRevokeOk id`, #90, ledger 2026-12-08, decision 1: the
+revocation deletes the keys attached to the lease, so the caller authorizes it): some error, and the session has
+ended. -/
 abbrev Session.Close.spec : Prop :=
   ∀ (s : Loc) (γ : SessionNames) (client : Loc) (id : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (isSession s γ client id) }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (isSession s γ client id) ∗
+      □ etcdRevokeOk id }}
     (App (Val (s @!! go.GoType.PointerType Session.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err; levelTok 0 ∗ (sessionDone s γ) }}
 

@@ -113,7 +113,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlgρ⟩ := Hal
   -- (#90, step 3) the client's KV half in the clients' invariant: the lease right
-  imod (kvClientInv_alloc ρ.rd.kv _ ⊤) $$ Hetcd with #Hci
+  imod (kvHalfInv_alloc ρ.rd.kv _ ⊤) $$ Hetcd with #Hci
   ihave #HKR := kvLeaseRight_of_inv ρ.rd.kv $$ Hci
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]

@@ -182,6 +182,8 @@ def wenvFalseModel : EtcdModel GF where
   etcdStep_compose := by intros; exact false_sep.1.trans false_elim
   etcdStep_restrict := by intros; exact false_elim
   etcdStep_delete_present := by intros; exact false_sep.1.trans false_elim
+  etcdRevokeOk := fun _ => iprop(False)
+  etcdRevokeOk_persistent := fun _ => by infer_instance
 
 /-- **A watch environment exists**: `etcdstart.NewClient.spec` holds at every one, and the client's
 `Put`/`Get` read none of it; the client machine's proof picks one (defaults field by field, the model
