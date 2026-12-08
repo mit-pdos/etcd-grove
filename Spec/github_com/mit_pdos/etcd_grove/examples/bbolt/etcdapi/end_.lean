@@ -2,15 +2,16 @@
 
 `end(tx, commit)`: ends the open transaction `tx` of the server's database `c.γ` (W3c). Without
 `commit`: `rollback`, `codeOK`, a read-only transaction's reader slot back (`levelTok c.γ.lvl`,
-B10, as in `rollback.spec`). With `commit`: `tx.Commit()` over the commit LP
+B10, as in `rollback.spec`; a writer's share of bbolt's writer right, unsynced, R4-A). With `commit`: `tx.Commit()` over the commit LP
 (`srvCommit.law`, the note's §B) for the operation `tok`'s transaction `t` (writable, committing, asked
 to: `askedCommit`, its commit event still to come: `lpC`), whose data `T.cur` is `t` run from the base
 (`runTxnA`): `codeOK` or `codeErr`; on `codeOK` the commit event is durable (`Commit`'s synced mark,
 `srvRaise.law`): the log, for good, ends with `tok`'s commit of `t` at a reading `τ`, on the data
 `T.base`. Either way the transaction is done and the reader's fraction of the cell comes back.
-**The proof needs more than the laws give** on `Commit`'s error arm that hands the update back: the
-cell's fraction is inside the update, and a commit update cannot be committed by its holder (the note's
-"W3b–e texts", open question 1).
+On `Commit`'s uncommitted error arm the cell comes back untouched: `Tx.Commit.spec`'s resource-to-update form
+(ledger 2026-12-06, #88 7457087572) takes the cell, `lpC tok` and `askedCommit tok t` as its `R` and
+`srvCommit.law` as the wand, applied only at the commit point, and hands `R` back when the update did not fire
+(resolving the note's "W3b–e texts", open question 1).
 -/
 module
 
@@ -50,7 +51,8 @@ abbrev «end».spec : Prop :=
       (if cm then iprop(srvCell sn q (.live c) ∗ ⌜code = cOK ∨ code = cErr⌝ ∗
           (⌜code = cOK⌝ → ∃ (es : List Ev) (τ : Clk), evDur (es ++ [Ev.commit tok t τ]) ∗ clkLb τ ∗
             ⌜stEnd es = T.base⌝))
-       else iprop(⌜code = cOK⌝ ∗ (if T.rw then emp else levelTok c.γ.lvl))) }}
+       else iprop(⌜code = cOK⌝ ∗ (if T.rw then iprop(∃ q, bbolt.txWr tx c.γ q ∗ bbolt.boltWr c.γ q false)
+         else levelTok c.γ.lvl))) }}
 
 end spec
 

@@ -48,6 +48,21 @@ theorem isFsStep_open_eintr {v : val} {st : OsState} {e' : Expr} {st' : OsState}
   · exact ⟨st.metaEnd t, .inr ⟨p, fl, t, start, hv, hn, ha, hro, hc,
       .inr ⟨EINTR, by decide, rfl, rfl⟩⟩, rfl⟩
 
+/-- Every outcome of `openat` leaves the mappings as they were. -/
+theorem isFsStep_openat_maps {v : val} {st : OsState} {e' : Expr} {st' : OsState}
+    (hs : IsFsStep "Openat" v st e' st') : st'.proc.maps = st.proc.maps := by
+  simp only [IsFsStep] at hs
+  obtain ⟨fd, b, df, -, -, -, h⟩ := hs
+  rcases h with ⟨-, j', fd', -, -, rfl, -⟩ | ⟨e, -, rfl, -⟩ <;> rfl
+
+/-- **`openat` from a state where its arguments are accepted ends with `EINTR`**, nothing changed. -/
+theorem isFsStep_openat_eintr {v : val} {st : OsState} {e' : Expr} {st' : OsState}
+    (hs : IsFsStep "Openat" v st e' st') :
+    IsFsStep "Openat" v st (osRes (#(-1 : w64)) EINTR) st := by
+  simp only [IsFsStep] at hs ⊢
+  obtain ⟨fd, b, df, hv, hn, hdf, -⟩ := hs
+  exact ⟨fd, b, df, hv, hn, hdf, .inr ⟨EINTR, by decide, by trivial, by trivial⟩⟩
+
 /-- `cellVal` does not read the mappings. -/
 theorem cellVal_setMaps (st : OsState) (M : GMap Loc OsMap) (i : Ino) (b : Nat) :
     cellVal (st.setProc { st.proc with maps := M }) i b = cellVal st i b := rfl
@@ -257,6 +272,11 @@ theorem noMapLockErr_keeps (S : IoSet) : StepKeeps (NoMapLockErr S) := by
     have h2 := isFsStep_open_maps hs''
     obtain ⟨h'', hr''⟩ := heapRendered_restamp huniq h1 h2 hr
     exact ⟨e'', h'', st'', .inl ⟨hs'', mapsFresh_same h2, hr''⟩, fun _ _ => hz⟩
+  · -- Openat (no free fd): the outcome the premise names, the heap re-rendered
+    have h1 := isFsStep_openat_maps hst
+    have h2 := isFsStep_openat_maps hs''
+    obtain ⟨h'', hr''⟩ := heapRendered_restamp huniq h1 h2 hr
+    exact ⟨e'', h'', st'', .inl ⟨hs'', mapsFresh_same h2, hr''⟩, fun _ _ => hz⟩
   · -- Madvise: the outcome the premise names (no outcome changes anything)
     have hm : ∀ {e1 st1}, IsFsStep "Madvise" v st e1 st1 → st1.proc.maps = st.proc.maps := by
       intro e1 st1 h1; simp only [IsFsStep] at h1; obtain ⟨_, _, _, _, -, -, rfl, -⟩ := h1; rfl
@@ -289,6 +309,20 @@ nothing). -/
 theorem noIoErr_noMapLockErr_keeps (S T : IoSet) :
     StepKeeps (StepAssumption.and (NoIoErr S) (NoMapLockErr T)) := by
   intro _ _ o v h st e' h' st' huniq hs
+  by_cases hOa : o = "Openat" ∧ ∀ fd, ¬ FdFree st fd
+  · obtain ⟨rfl, hnf⟩ := hOa
+    obtain ⟨hst, -, hr⟩ := fsStepV_of_ne (by decide) hs
+    by_cases hz : ∃ e'' st'', IsFsStep "Openat" v st e'' st'' ∧ ErrnoZero "Openat" e''
+    · obtain ⟨e'', st'', hs'', hz''⟩ := hz
+      obtain ⟨h'', hr''⟩ := heapRendered_restamp huniq (isFsStep_openat_maps hst)
+        (isFsStep_openat_maps hs'') hr
+      exact ⟨e'', h'', st'', .inl ⟨hs'', mapsFresh_same (isFsStep_openat_maps hs''), hr''⟩,
+        fun _ => ⟨fun _ => hz'', fun hn => absurd ⟨e'', st'', hs'', hz''⟩ hn⟩, fun _ _ => Or.inl hz''⟩
+    · have hs'' := isFsStep_openat_eintr hst
+      obtain ⟨h'', hr''⟩ := heapRendered_restamp huniq (isFsStep_openat_maps hst) rfl hr
+      -- `PathErrno` has no `openat` case
+      exact ⟨_, h'', st, .inl ⟨hs'', mapsFresh_same rfl, hr''⟩,
+        fun _ => ⟨fun hex => absurd hex hz, fun _ => trivial⟩, fun _ _ => Or.inr rfl⟩
   by_cases hO : o = "Open" ∧ ∀ fd, ¬ FdFree st fd
   · obtain ⟨rfl, hnf⟩ := hO
     obtain ⟨hst, -, hr⟩ := fsStepV_of_ne (by decide) hs
@@ -320,6 +354,7 @@ theorem noIoErr_noMapLockErr_keeps (S T : IoSet) :
       · exact absurd (Or.inr (Or.inl rfl)) ho
       · exact absurd (Or.inr (Or.inr (Or.inl rfl))) ho
       · exact absurd ⟨rfl, hc.2⟩ hO
+      · exact absurd ⟨rfl, hc.2⟩ hOa
       · exact absurd (Or.inr (Or.inr (Or.inr rfl))) ho
       · exact hc.elim
   rcases hdisj with hp | hq
@@ -331,11 +366,11 @@ theorem noIoErr_noMapLockErr_keeps (S T : IoSet) :
 /-- A semantics whose steps satisfy two premises together satisfies each. -/
 theorem fsStepSat_and_left (P Q : StepAssumption) [S : ExtSemantics fsExt] [h : FsStepSat (StepAssumption.and P Q)] :
     FsStepSat P :=
-  ⟨fun o v h0 st g e' h' st' g' hs => (h.sat o v h0 st g e' h' st' g' hs).1⟩
+  ⟨fun o v h0 st g e' h' st' g' hs => (h.sat_or_self o v h0 st g e' h' st' g' hs).imp_left And.left⟩
 
 theorem fsStepSat_and_right (P Q : StepAssumption) [S : ExtSemantics fsExt] [h : FsStepSat (StepAssumption.and P Q)] :
     FsStepSat Q :=
-  ⟨fun o v h0 st g e' h' st' g' hs => (h.sat o v h0 st g e' h' st' g' hs).2⟩
+  ⟨fun o v h0 st g e' h' st' g' hs => (h.sat_or_self o v h0 st g e' h' st' g' hs).imp_left And.right⟩
 
 end Fs
 end Perennial

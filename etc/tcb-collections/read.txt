@@ -7,5 +7,5 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/read/(Link|Results)\.lean$
-axiom context.WithValue.wp_proof
+axiom context.WithValue.wp_proof 13744561784143388721
 opaque trace.otelSpan

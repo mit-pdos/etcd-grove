@@ -47,7 +47,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.auth3.Assum
 theorem startMember.wp_proof
     (wp_FG : features.NewDefaultServerFeatureGate.spec (GF := GF) (hG := hG))
     (wp_NewServer :
-      NewServer.specM (GF := GF) (hG := hG) true)
+      NewServer.specG (GF := GF) (hG := hG))
     (wp_ListenHttp : net.Listen.specHttp (GF := GF) (hG := hG))
     (wp_RaftHandler : EtcdServer.RaftHandler.spec (GF := GF) (hG := hG))
     (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)) :
@@ -63,7 +63,7 @@ theorem startMember.wp_proof
   iunfold etcdstart.memberBootOn at Hmb
   icases Hmb with ⟨%Hρ, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
     Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, -⟩ := Hρ
+  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, -, hau⟩ := Hρ
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
   · iPkgInit
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -97,7 +97,7 @@ theorem startMember.wp_proof
       -- (2026-11-03, the final whole-`bootOk` review) the raft node's and the transport's slots: the
       -- literal's clock, the directory of the peers
       (raftNode.bootCfg_of _ rfl) (by rw [hvs]; exact Hdirps)
-      (fun _ => ⟨rfl, by word, by word⟩)
+      ⟨rfl, by word, by word⟩
       -- (2026-11-04, the lease-expiry plan's Part C) the lease slot: auth on grants no lease
       (lease.bootCfg_none _ _ (lease.runCfg_lm hslg))
       -- (2026-11-03, the whole-`bootOk` review) `bootstrap`'s configuration conditions, from the
@@ -172,17 +172,14 @@ theorem startMember.wp_proof
       iexact Hlis
     ipureintro; exact isPanic_intoVal serr
   (try wp_auto)
-  obtain ⟨hagree, -, hγa⟩ := HE
-  obtain ⟨γa, hγa⟩ := hγa trivial
+  obtain ⟨hagree, γa, hγa⟩ := HE
   -- what `Start` takes: the built part with auth on (at the boot state `x₀` and the read loop's
   -- environment `Er`, named once), the monitors off
-  obtain ⟨x₀, hx₀⟩ : ∃ x, x = bootKVOf true := ⟨_, rfl⟩
-  obtain ⟨Er, hEr⟩ : ∃ Er, Er = srvErM true ρ E₀ (W64 0) (W64 0) x₀ id (srvTrKey γn γk) (srvTrStopK γk) := ⟨_, rfl⟩
-  ihave Hsb : isServerBuiltOn srv γA ci TM E ρ ρ.rd Er γrn b (W64 0) (W64 0) (W64 0) x₀ N
+  obtain ⟨x₀, hx₀⟩ : ∃ x, x = bootKVOn := ⟨_, rfl⟩
+  obtain ⟨Er, hEr⟩ : ∃ Er, Er = srvErM ρ E₀ (W64 0) (W64 0) x₀ id (srvTrKey γn γk) (srvTrStopK γk) := ⟨_, rfl⟩
+  ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd Er γrn b (W64 0) (W64 0) (W64 0) x₀ N
       $$ [Hbuilt Hgap]
   · subst hEr hx₀
-    rw [← isServerBuiltM_true]
-    iapply isServerBuilt_of_gapM
     iframe
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
@@ -198,15 +195,13 @@ theorem startMember.wp_proof
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
   -- `s.Start()` at the auth slot's `on γa`: the built part as the slot's row
-  have hB := isServerBuiltM_C (GF := GF) (.on γa) srv γA ci TM E ρ ρ.rd Er γrn b (W64 0) (W64 0)
+  have hB := isServerBuiltM_C (GF := GF) γa srv γA ci TM E ρ ρ.rd Er γrn b (W64 0) (W64 0)
     (W64 0) x₀ N (hC := hγa)
-  dsimp only [AuthC.isOn] at hB
-  rw [isServerBuiltM_true] at hB
   ihave Hsb := hB $$ [Hsb Hkeep]
   · iframe Hsb
     iapply (srvStop.slot_intro (γk := γk) (Er := Er) (h := by rw [hEr]; rfl)) $$ Hkeep
-  have h' := wp_Start false srv γA ci TM (.on γa) E ρ ρ.rd Er γrn b (W64 0) (W64 0) (W64 0) x₀ N
-  simp only [srvStopReqK, rnWalTokLM, cond_false, AuthC.isOn] at h'
+  have h' := wp_Start false srv γA ci TM γa E ρ ρ.rd Er γrn b (W64 0) (W64 0) (W64 0) x₀ N
+  simp only [srvStopReqK, rnWalTokLM, cond_false, hau] at h'
   wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -⟩
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
@@ -227,7 +222,7 @@ theorem startMember.wp_proof
   · rw [hon]; iexact Hrd
   iclear Hreq Hrd
   ihave #Hlr : etcdstart.srvLeaseRd srv E .none $$ []
-  · iapply etcdstart.srvLeaseRd_of_srvInv srv E .none _ $$ Hlsrv
+  · iapply etcdstart.srvLeaseRd_of_srvInv srv E .none true $$ Hlsrv
   iapply etcdstart.memberUpOn_intro _ _ _ _ _ _ _ E _ γw
   -- (per-type stage B2) the raw run-pool stocks first, framed explicitly; the pure part last (the
   -- configuration is found by the framing)
@@ -244,14 +239,13 @@ theorem startMember.wp_proof
       iexists τ
       iframe Hnm Htokp
     -- the TLS fallback off: the configuration's `ClientCertAuthEnabled` is the default `false`
-    isplitr
-    · iintro !> #Ht
-      iapply srvTLSId_false srv $$ [Ht]
-      iframe Ht
-      iExactEq Hcca; rfl
-    -- (auth-lease S4) the lessor's reader side `Hlr` is framed by `iframe #` above
-    iapply HBF; ipureintro; first | rfl | trivial
-  ipureintro; exact ⟨hagree, hγa, rfl, rfl, rfl⟩
+    -- (auth-lease S4) the lessor's reader side `Hlr` and the auth store's side `HBF` are framed by
+    -- `iframe #` above
+    iintro !> #Ht
+    iapply srvTLSId_false srv $$ [Ht]
+    iframe Ht
+    iExactEq Hcca; rfl
+  ipureintro; exact ⟨hagree, hγa, rfl, rfl, rfl, rfl⟩
 
 end proof
 

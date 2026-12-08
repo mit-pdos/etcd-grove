@@ -27,7 +27,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 theorem auth.authStore.lockedReadTx.wp_proof :
     auth.authStore.lockedReadTx.spec (GF := GF) (hG := hG) := by
   intro st R M
-  wp_start as ⟨#Hinv, Hrd, HR, %HMon⟩
+  wp_start as ⟨#Hinv, Hrd, HR, #Hev⟩
+  ihave %HMon := enabledVerdict_true_isOn M $$ Hev
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iunfold authInv at Hinv
@@ -52,7 +53,7 @@ theorem auth.authStore.lockedReadTx.wp_proof :
   wp_auto
   wp_bind (App (Val #(methods ti.ty go!"RLock" ti.v)) (Val #()))
   -- (R-D2, 2026-11-04) the currency, lent through the store's invariant with the reader's ticket
-  imod (beCurM_lend M γc) $$ Hcu Htk with ⟨%q, Hc, Hback⟩
+  imod (beCurM_lend M γc) $$ Hcu Htk Hev with ⟨%q, Hc, Hback⟩
   iapply HRL $$ %q [HR Hc]
   · iframe HR Hc
   inext

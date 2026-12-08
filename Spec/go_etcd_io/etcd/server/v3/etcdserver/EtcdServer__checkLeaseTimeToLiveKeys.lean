@@ -38,11 +38,12 @@ variables (`authApplyErrIs`). The principal is the one `AuthInfoFromCtx` returns
 is: both are bound to `tok`. -/
 abbrev EtcdServer.checkLeaseTimeToLiveKeys.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
-    (tok : Option GoString) (keys : GoSlice) (kbs : List GoSlice) (n : Nat),
+    (tok : Option GoString) (au : Bool) (keys : GoSlice) (kbs : List GoSlice) (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvAuthAt s E ∗ srvAuthLeaseLb s E ∗ auth.authPubLbM E.authMode n ∗
       mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ E.RD ∗
+      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      □ (⌜au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) ∗ E.RD ∗
       keys ↦* kbs ∗ [∗list] kb ∈ kbs, ∃ k : List w8, kb ↦* k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝ }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"checkLeaseTimeToLiveKeys"))
       (Val #(GoInterface.ok ctx))) (Val #keys))

@@ -3,19 +3,23 @@
 # The cache workload's history: its vocabulary (cachelin step 5, `cacheHistory`, `RunCache`)
 
 `cacheHistory` (`examples/etcd/dist/client/watch.go`) runs perclient's `History` at `2w` clients of `nops`
-calls each: clients `id < w` the writers (a Put of txnwork's key space, `remote.Do` at the writer machine
-`nodes[id]`), clients `w ≤ id < 2w` the readers (a get of a key of it through the cache, `cacheGet`).
+calls each, over txnwork's model family `txnFam`: clients `id < w` the writers (a Put of txnwork's key and
+value spaces, `remote.Do` at the writer machine `nodes[id]`), clients `w ≤ id < 2w` the readers (a get of a
+key of the key space through the cache, `cacheGet`).
 
-* `CacheIn w id i`: what the generator (`cacheGen w`) returns for client `id`: a boxed txnwork input that
-  `Gen` may return (`GenIn`), a Put for a writer, a get for a reader. `cacheInOk` is it as lintest's `inOk`.
+* `CacheIn w id i`: the pure part of what the generator (`cacheGen w`) returns for client `id`
+  (`cacheInOk`, `CacheStore.lean`): a boxed `Input` holding (in its scalar fields) an input `Gen` may
+  return, a Put with no flags for a writer (`cacheG`), a one-key range for a reader (`cacheRangeM`).
 * The per-call resource `cacheP` (perclient's `P`): a call slot `(c, j)` of the workload (`slotTok`, the
   pending-writes invariant's, and the readers' pool's ticket `rdTicket`, `CacheRdPool.lean`), and for a
   writer a call's worth of its machine's budget (`readTries` units). `cacheCalls` hands out `nops` of them
   per client from the share's slots and budgets (`cacheCalls_intro`).
-* The per-call result `cacheQ` (perclient's `Q`): the slot used by the call's input (`slotUsed`) and the
-  pool's receipt for it (`rdDone`).
-* The count (`opsSlots`, `slotsUsed_nodup`, `slotsUsed_mem`, `slots_perm`): the history's `2w · nops` calls
-  used distinct slots of the `2w · nops` slots, so every slot, so every attempted input is one of the
+* The per-call result `cacheQ` (perclient's `Q`): the slot used by the call's model input (`slotUsed`), whose
+  scalar fields the boxed input holds, the pool's receipt for it (`rdDone`), and the call's fact
+  `cacheOkFact`: a writer's successful Put's revision is the put of its key and value (`okFactKM`,
+  `cachePuts`'s `Ok`; from `PendH`'s `putFact`, `okFact_put`).
+* The count (`opsSlots`, `slotsUsed_nodup`, `slotsUsed_mem`, `slots_perm`): the history's `2w · nops`
+  calls used distinct slots of the `2w · nops` slots, so every slot, so every attempted input is one of the
   history's (`attempted_ops`), and the pool's receipts are those of every slot.
 * `kmSrc_of_pendH_upd`: `kmSrc_of_pendH` with its premise under an update (the count opens the slots'
   invariant).
@@ -50,45 +54,11 @@ open github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 open EtcdGrove.etcd_txnlin
 open go_etcd_io.etcd.server.v3.etcdserver
 
+
 /-! ## Pure facts -/
 
 section pure
 variable [GooseExts]
-
-/-- A Put input's fields. -/
-theorem decIn_put {x : Input} {k v : GoString} (h : decIn x = some (.put k v)) :
-    x.Key' = k ∧ x.Val' = v := by
-  unfold decIn at h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  split at h
-  · cases h; exact ⟨rfl, rfl⟩
-  split at h
-  · cases h
-  split at h
-  · simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
-    obtain ⟨_, _, _, _, _, _, h⟩ := h
-    cases h
-  · cases h
-
-/-- A get's key. -/
-theorem decIn_get {x : Input} {k : GoString} (h : decIn x = some (.get k)) : x.Key' = k := by
-  unfold decIn at h
-  split at h
-  · cases h; rfl
-  split at h
-  · cases h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  split at h
-  · simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
-    obtain ⟨_, _, _, _, _, _, h⟩ := h
-    cases h
-  · cases h
 
 /-- A right element of a pointwise relation has a left one. -/
 theorem forall₂_mem_right {α β : Type} {R : α → β → Prop} :
@@ -99,7 +69,6 @@ theorem forall₂_mem_right {α β : Type} {R : α → β → Prop} :
     · exact ⟨a, List.mem_cons_self, hab⟩
     · obtain ⟨a', ha', h'⟩ := forall₂_mem_right hrest b hb
       exact ⟨a', List.mem_cons_of_mem _ ha', h'⟩
-
 /-- **The call slots, client by client.** -/
 theorem cacheSlots_succ (n m : Nat) :
     cacheSlots (n + 1) m = cacheSlots n m ++ (List.range m).map (fun j => (n, j)) := by
@@ -120,13 +89,21 @@ theorem slots_perm {α : Type} [DecidableEq α] {ks L : List α} (hk : ks.Nodup)
     (hsub : ∀ k ∈ ks, k ∈ L) (hlen : ks.length = L.length) : ks.Perm L :=
   (List.subperm_of_subset hk hsub).perm_of_length_le (by omega)
 
-/-- **txnwork's keys are under its prefix** (`listFrom`, the cache workload's prefix since it reads txnwork's key
-space), and in the prefix's range. Stated over `wks`: a larger key space reproves only this. -/
-theorem lf_keys : ∀ k ∈ wks, listFrom <+: k ∧
-    keyPredForRange listFrom (prefixRangeEnd listFrom) k = true := by
-  intro k hk
-  simp only [wks, List.mem_cons, List.not_mem_nil, _root_.or_false] at hk
-  rcases hk with rfl | rfl | rfl <;> decide
+/-- **The cache workload's prefix** (`cachePrefix`, txnwork's `KeyPrefix`: `listFrom`, `"k"`). -/
+abbrev cachePfx : GoString := go!"k"
+
+/-- **txnwork's keys are under the cache workload's prefix**, and in the prefix's range. -/
+theorem lf_keys : ∀ k ∈ wksL, cachePfx <+: k ∧
+    keyPredForRange cachePfx (prefixRangeEnd cachePfx) k = true := by
+  decide +kernel
+
+/-- A writer's model input is a workload key's Put. -/
+theorem cacheG_key {m : InM} (hg : GenIn m) (hm : cacheG m) : m.key ∈ wksL :=
+  (hg.1.2.2.2.1 hm.1).1
+
+/-- A reader's model input is a workload key's range. -/
+theorem cacheRange_key {k : GoString} (hg : GenIn (cacheRangeM k)) : k ∈ wksL :=
+  (hg.1.2.2.1 rfl).1
 
 end pure
 
@@ -136,14 +113,42 @@ section inputs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
-/-- **The cache workload's input of client `id`, of `w` writers** (see the file header). -/
+/-- **The cache workload's input of client `id`, of `w` writers, pure** (see the file header): `cacheInOk`'s
+facts, with the scalar fields `inOwn` says the boxed `Input` holds. -/
 def CacheIn (w : Nat) (id : w64) (i : GoInterface) : Prop :=
-  if sint.Z id < (w : Int) then ∃ x : Input, i = boxIn x ∧ GenIn x ∧ isPut x
-  else ∃ (x : Input) (k : GoString), i = boxIn x ∧ GenIn x ∧ decIn x = some (.get k)
+  ∃ (x : Input) (m : InM), i = boxIn x ∧ GenIn m ∧
+    (if sint.Z id < (w : Int) then cacheG m else ∃ k, m = cacheRangeM k) ∧
+    x.Kind' = m.kind ∧ x.Key' = m.key ∧ x.Val' = m.val
 
-/-- `CacheIn` as lintest's `inOk`. -/
-def cacheInOk (w : Nat) (id : w64) (i : GoInterface) : IProp GF := iprop(⌜CacheIn w id i⌝)
+/-- `cacheInOk`'s pure part. -/
+theorem cacheInOk_pure (w : Nat) (id : w64) (i : GoInterface) :
+    cacheInOk (GF := GF) w id i ⊢ ⌜CacheIn w id i⌝ := by
+  unfold cacheInOk inOwn
+  iintro ⟨%x, %m, %h, ⟨%hf, -⟩⟩
+  ipureintro
+  exact ⟨x, m, h.1, h.2.1, h.2.2, hf.1, hf.2.1, hf.2.2.1⟩
+
+/-- The generator's facts, pure. -/
+theorem bigSepL_inOk (w : Nat) : ∀ hs : List Operation,
+    ([∗list] o ∈ hs, □ cacheInOk (GF := GF) w o.ClientId' o.Input') ⊢
+      ⌜∀ o ∈ hs, CacheIn w o.ClientId' o.Input'⌝
+  | [] => by
+    iintro -
+    ipureintro
+    intro o ho
+    simp at ho
+  | o :: hs => by
+    iintro H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨#Ho, H⟩
+    icases cacheInOk_pure w _ _ $$ Ho with %Ho
+    icases bigSepL_inOk w hs $$ H with %Hs
+    ipureintro
+    intro o' ho'
+    rcases List.mem_cons.1 ho' with rfl | h
+    · exact Ho
+    · exact Hs o' h
 
 end inputs
 
@@ -153,6 +158,7 @@ section calls
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
 
 /-- **A call's resource** for client `c` (see the file header). -/
@@ -161,10 +167,17 @@ def cacheP (γ : PendHNames) (γp : RdNames) (ns : List GoString) (m : Nat) (c :
     (if c < ns.length then budUnits (Gg := hG.goose_globalGS) (ns.getD c default) readTries
       else iprop(True)))
 
-/-- **A call's result** for client `id` and input `i` (see the file header). -/
-def cacheQ (γ : PendHNames) (γp : RdNames) (id : w64) (i : GoInterface) : IProp GF :=
-  iprop(∃ (j : Nat) (x : Input), ⌜i = boxIn x⌝ ∗ slotUsed γ (sint.nat id) j x ∗
-    rdDone γp (sint.nat id, j))
+/-- **A call's fact** for client `id`, input `i` and output `o`, of `w` writers (see the file header): a
+writer's successful Put's (`cachePuts`'s `Ok`). -/
+def cacheOkFact (γkm : client.KMNames) (w : Nat) (id : w64) (i o : GoInterface) : IProp GF :=
+  iprop(∀ (x : Input) (y : Output), ⌜sint.Z id < (w : Int) ∧ i = boxIn x ∧ o = boxOut y ∧ y.Err' = false⌝ -∗
+    etcdstart.okFactKM γkm { Rev' := y.Rev', Key' := x.Key', Val' := x.Val' })
+
+/-- **A call's result** for client `id`, input `i` and output `o` (see the file header). -/
+def cacheQ (γkm : client.KMNames) (γ : PendHNames) (γp : RdNames) (w : Nat) (id : w64) (i o : GoInterface) :
+    IProp GF :=
+  iprop(∃ (j : Nat) (x : Input) (m : InM), ⌜i = boxIn x ∧ x.Kind' = m.kind ∧ x.Key' = m.key ∧ x.Val' = m.val⌝ ∗
+    slotUsed γ (sint.nat id) j m ∗ rdDone γp (sint.nat id, j) ∗ □ cacheOkFact γkm w id i o)
 
 /-- Client `c`'s budget for `n` calls (`readTries` units each, a writer's; nothing for a reader). -/
 def cacheBud (ns : List GoString) (c n : Nat) : IProp GF :=
@@ -270,34 +283,45 @@ section count
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
-/-- The calls' results, as a list of their slots and inputs. -/
-theorem opsSlots (γ : PendHNames) (γp : RdNames) : ∀ hs : List Operation,
-    ([∗list] o ∈ hs, cacheQ (GF := GF) γ γp o.ClientId' o.Input') ⊢
-      ∃ ks : List ((Nat × Nat) × Input),
-        ⌜List.Forall₂ (fun (o : Operation) (p : (Nat × Nat) × Input) =>
-          p.1.1 = sint.nat o.ClientId' ∧ o.Input' = boxIn p.2) hs ks⌝ ∗
-        [∗list] p ∈ ks, slotUsed γ p.1.1 p.1.2 p.2 ∗ rdDone γp p.1
+/-- A slot's model input and the boxed `Input` of the call that used it (its scalar fields). -/
+def SlotOp (o : Operation) (p : (Nat × Nat) × InM) : Prop :=
+  p.1.1 = sint.nat o.ClientId' ∧
+    ∃ x : Input, o.Input' = boxIn x ∧ x.Kind' = p.2.kind ∧ x.Key' = p.2.key ∧ x.Val' = p.2.val
+
+/-- The calls' results, as a list of their slots and model inputs, and their facts. -/
+theorem opsSlots (γkm : client.KMNames) (γ : PendHNames) (γp : RdNames) (w : Nat) : ∀ hs : List Operation,
+    ([∗list] o ∈ hs, cacheQ (GF := GF) γkm γ γp w o.ClientId' o.Input' o.Output') ⊢
+      ∃ ks : List ((Nat × Nat) × InM), ⌜List.Forall₂ SlotOp hs ks⌝ ∗
+        ([∗list] p ∈ ks, slotUsed γ p.1.1 p.1.2 p.2 ∗ rdDone γp p.1) ∗
+        □ [∗list] o ∈ hs, cacheOkFact γkm w o.ClientId' o.Input' o.Output'
   | [] => by
     iintro -
     iexists []
     isplitr
     · ipureintro; exact List.Forall₂.nil
+    isplitr
     · iapply BigSepL.bigSepL_nil.2; iempintro
+    · imodintro; iapply BigSepL.bigSepL_nil.2; iempintro
   | o :: hs => by
     iintro H
     icases BigSepL.bigSepL_cons.1 $$ H with ⟨Ho, H⟩
     iunfold cacheQ at Ho
-    icases Ho with ⟨%j, %x, %Hx, Hu, Hd⟩
-    icases opsSlots γ γp hs $$ H with ⟨%ks, %Hks, H⟩
-    iexists ((sint.nat o.ClientId', j), x) :: ks
+    icases Ho with ⟨%j, %x, %m, %Hx, Hu, Hd, #Hf⟩
+    icases opsSlots γkm γ γp w hs $$ H with ⟨%ks, %Hks, H, #Hfs⟩
+    iexists ((sint.nat o.ClientId', j), m) :: ks
     isplitr
-    · ipureintro; exact List.Forall₂.cons ⟨rfl, Hx⟩ Hks
-    iapply BigSepL.bigSepL_cons.2
-    iframe Hu Hd H
+    · ipureintro; exact List.Forall₂.cons ⟨rfl, x, Hx⟩ Hks
+    isplitl [Hu Hd H]
+    · iapply BigSepL.bigSepL_cons.2
+      iframe Hu Hd H
+    · imodintro
+      iapply BigSepL.bigSepL_cons.2
+      iframe Hf Hfs
 
 /-- **The used slots are distinct**, and their attempts persistent. -/
-theorem slotsUsed_nodup (γ : PendHNames) : ∀ ks : List ((Nat × Nat) × Input),
+theorem slotsUsed_nodup (γ : PendHNames) : ∀ ks : List ((Nat × Nat) × InM),
     ([∗list] p ∈ ks, slotUsed (GF := GF) γ p.1.1 p.1.2 p.2) ⊢
       ⌜(ks.map Prod.fst).Nodup⌝ ∗ □ [∗list] p ∈ ks, attemptedAt γ p.1.1 p.1.2 p.2
   | [] => by
@@ -329,7 +353,7 @@ theorem slotsUsed_nodup (γ : PendHNames) : ∀ ks : List ((Nat × Nat) × Input
 
 /-- **The used slots are slots of the workload.** -/
 theorem slotsUsed_mem (γ : PendHNames) (L : List (Nat × Nat)) (E : CoPset) (hE : ↑slotsN ⊆ E) :
-    ∀ ks : List ((Nat × Nat) × Input),
+    ∀ ks : List ((Nat × Nat) × InM),
     ⊢ slotsCtx (GF := GF) γ L -∗ (□ [∗list] p ∈ ks, attemptedAt γ p.1.1 p.1.2 p.2) ={E}=∗
       ⌜∀ p ∈ ks, p.1 ∈ L⌝
   | [] => by
@@ -352,21 +376,20 @@ theorem slotsUsed_mem (γ : PendHNames) (L : List (Nat × Nat)) (E : CoPset) (hE
 
 /-- **Every attempt is a call's**, once the calls used every slot. -/
 theorem attempted_ops (γ : PendHNames) (L : List (Nat × Nat)) (hs : List Operation)
-    (ks : List ((Nat × Nat) × Input))
-    (hF : List.Forall₂ (fun (o : Operation) (p : (Nat × Nat) × Input) =>
-      p.1.1 = sint.nat o.ClientId' ∧ o.Input' = boxIn p.2) hs ks)
+    (ks : List ((Nat × Nat) × InM)) (hF : List.Forall₂ SlotOp hs ks)
     (hperm : (ks.map Prod.fst).Perm L) :
     ⊢ slotsCtx (GF := GF) γ L -∗ (□ [∗list] p ∈ ks, attemptedAt γ p.1.1 p.1.2 p.2) -∗
-      □ ∀ (c j : Nat) (x : Input), attemptedAt γ c j x ={⊤}=∗
-        ⌜∃ o ∈ hs, sint.nat o.ClientId' = c ∧ o.Input' = boxIn x⌝ := by
+      □ ∀ (c j : Nat) (m : InM), attemptedAt γ c j m ={⊤}=∗
+        ⌜∃ o ∈ hs, sint.nat o.ClientId' = c ∧ ∃ x : Input, o.Input' = boxIn x ∧ x.Kind' = m.kind ∧
+          x.Key' = m.key ∧ x.Val' = m.val⌝ := by
   iintro #Hs #Ht
   imodintro
-  iintro %c %j %x #Hx
-  imod attemptedAt_mem γ L c j x ⊤ (fun _ _ => CoPset.mem_full) $$ Hs Hx with %hL
+  iintro %c %j %m #Hx
+  imod attemptedAt_mem γ L c j m ⊤ (fun _ _ => CoPset.mem_full) $$ Hs Hx with %hL
   obtain ⟨p, hp, hpe⟩ := List.mem_map.1 (hperm.mem_iff.2 hL)
   ihave #Hp := BigSepL.bigSepL_mem (Φ := fun p => attemptedAt (GF := GF) γ p.1.1 p.1.2 p.2) hp $$ Ht
   rw [hpe]
-  ihave %Hxy := attemptedAt_agree γ c j x p.2 $$ Hx Hp
+  ihave %Hxy := attemptedAt_agree γ c j m p.2 $$ Hx Hp
   imodintro
   ipureintro
   subst Hxy
@@ -374,7 +397,7 @@ theorem attempted_ops (γ : PendHNames) (L : List (Nat × Nat)) (hs : List Opera
   exact ⟨o, ho, by rw [← h1, hpe], h2⟩
 
 /-- The receipts of the used slots, as receipts of every slot. -/
-theorem rdDone_perm (γp : RdNames) (L : List (Nat × Nat)) (ks : List ((Nat × Nat) × Input))
+theorem rdDone_perm (γp : RdNames) (L : List (Nat × Nat)) (ks : List ((Nat × Nat) × InM))
     (hperm : (ks.map Prod.fst).Perm L) :
     ([∗list] p ∈ ks, rdDone (GF := GF) γp p.1) ⊢ [∗list] k ∈ L, rdDone γp k := by
   rw [← BigSepL.bigSepL_map (Φ := fun _ k => rdDone (GF := GF) γp k) Prod.fst]
@@ -463,7 +486,6 @@ theorem kmSrc_of_pendH_upd (γkm : client.KMNames) (γ : PendHNames) (P : List (
 
 end src
 
-
 /-! ## The calls' facts -/
 
 section facts
@@ -472,141 +494,100 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
-/-- A Put is a write. -/
-theorem put_isWrite {G : InPred} {x : VIn G} {k v : GoString} (hx : decIn x.1 = some (.put k v)) :
-    TSo.isWrite (kvMi x) = true := by
-  have h := kvMi_dec x
-  rw [hx] at h
-  rw [← Option.some.inj h]
-  rfl
-
-/-- **A Put's `ioOk`** from its fact. -/
-theorem ioOk_put (γkm : client.KMNames) (x : VIn isPut) (y : Output) :
-    putFact (GF := GF) γkm x.1 y ⊢ (cacheS (GF := GF) γkm).ioOk (boxIn x.1) (boxOut y) := by
-  iintro H
-  unfold cacheS
-  simp only
-  iexists x.1, y
-  iframe H
-  ipureintro
-  exact ⟨rfl, rfl, x.gen.1⟩
-
-/-- A failed call's fact is nothing. -/
-theorem putFact_err (γkm : client.KMNames) (x : Input) : ⊢ putFact (GF := GF) γkm x errOut := by
+/-- **A writer's Put's fact** from `PendH`'s `putFact` of its model input `m` answered `o`, the boxed `Input`
+holding `m` and the returned value holding `o`. -/
+theorem okFact_put (γkm : client.KMNames) (w : Nat) (id : w64) (x : Input) (m : InM) (hm : cacheG m)
+    (v : GoInterface) (o : OutM) :
+    inOwn (GF := GF) x m ∗ (∃ y : Output, ⌜v = boxOut y⌝ ∗ outOwn y o) ∗ putFact γkm m o ⊢
+      cacheOkFact γkm w id (boxIn x) v := by
+  iintro ⟨Hx, ⟨%y, %hv, Hy⟩, #Hf⟩
+  iunfold inOwn at Hx
+  icases Hx with ⟨%hx, -⟩
+  iunfold outOwn at Hy
+  icases Hy with ⟨%hy, -⟩
+  iunfold cacheOkFact
+  iintro %x' %y' %h
+  obtain ⟨-, h1, h2, h3⟩ := h
+  have e1 := boxIn_inj (GF := GF) x x' h1
+  have e2 := boxOut_inj (GF := GF) y y' (hv.symm.trans h2)
+  subst e1 e2
+  have he : o.err = false := by rw [← hy.1]; exact h3
   unfold putFact
-  split
-  · rw [if_neg (by simp [errOut])]
-    itrivial
-  · itrivial
+  rw [if_pos ⟨hm.1, he⟩]
+  rw [hx.2.1, hx.2.2.1, hy.2.2.1]
+  unfold etcd_partition.okFactK etcdstart.okFactKM etcd_partition.revAtK etcdstart.kmRevAt
+  iexact Hf
 
-/-- **lintest's update for the input `x`** (perclient's `applySpecId`, at the cache's model and `libState`) is
-the pending-writes invariant's `linAUH` (the same model, `linkvtxnSG`'s). -/
-theorem linAUH_of_au (γkm : client.KMNames) (γ : PendHNames) (x : Input) (K : GoInterface → IProp GF) :
-    iprop(|={⊤ \ EappH, ∅}=> ∃ s, pendLibH γkm γ s ∗ ∀ s' o,
-      (pendLibH γkm γ s' ∗ ⌜(cacheS (GF := GF) γkm).M.step s (boxIn x, o) = some s'⌝) -∗
-        |={∅, ⊤ \ EappH}=> K o) ⊢ linAUH γkm γ x K := .rfl
+/-- **lintest's update** (perclient's `decApplySpecId` at `txnFam`, `libState` `pendLibH γ`) is the
+pending-writes invariant's `linAUH` (the same model, `txnFamG`'s). -/
+theorem linAUH_of_au (γ : PendHNames) (Q : DH → IProp GF) :
+    iprop(|={⊤ \ EappH, ∅}=> ∃ s, pendLibH γ s ∗ ∀ s' d,
+      (pendLibH γ s' ∗ ⌜(txnFam (GF := GF)).M.step s d = some s'⌝) -∗ |={∅, ⊤ \ EappH}=> Q d) ⊢
+      linAUH γ Q := .rfl
 
+/-- The store's received output, unfolded. -/
+theorem cacheR_ovRcv (γkm : client.KMNames) (v : GoInterface) (o : VOut) :
+    (kvR (GF := GF) cacheG (kvSysT γkm.kv (cacheT γkm.ch)) kvEop).ovRcv v o = iprop(∃ y : Output, ⌜v = boxOut y⌝ ∗ outOwn y o.1) := rfl
 
-/-- A successful Put's fact, as the watch workload's writers' (`okFactKM`). -/
-theorem putFact_ok (γkm : client.KMNames) {x : Input} {y : Output} {k v : GoString}
-    (h : decIn x = some (.put k v)) (he : y.Err' = false) :
-    putFact (GF := GF) γkm x y ⊢ etcdstart.okFactKM γkm { Rev' := y.Rev', Key' := x.Key', Val' := x.Val' } := by
-  obtain ⟨hk, hv⟩ := decIn_put h
-  unfold putFact
-  rw [h]
-  simp only [he, ↓reduceIte]
-  rw [hk, hv]
-  exact .rfl
+/-- The store's unknown output, unfolded. -/
+theorem cacheR_unkRcv (γkm : client.KMNames) (x : VIn cacheG) (v : GoInterface) :
+    (kvR (GF := GF) cacheG (kvSysT γkm.kv (cacheT γkm.ch)) kvEop).unkRcv x v = iprop(∃ y : Output, ⌜v = boxOut y⌝ ∗ outOwn y errM) := rfl
 
-/-- The cache's model's `ioOk`, unfolded. -/
-theorem cacheS_ioOk (γkm : client.KMNames) (i o : GoInterface) :
-    (cacheS (GF := GF) γkm).ioOk i o ⊣⊢
-      iprop(∃ (x : Input) (y : Output), ⌜i = boxIn x ∧ o = boxOut y ∧ ValidIn x⌝ ∗ putFact γkm x y) := .rfl
-
-/-- The history's `ioOk` at the cache's model gives txnlin's (porcupine's check). -/
-theorem opsIoOk_lin (γkm : client.KMNames) : ∀ hs : List Operation,
-    opsIoOk (cacheS (GF := GF) γkm) hs ⊢ opsIoOk (linkvtxnS (GF := GF)) hs
-  | [] => by
-    unfold opsIoOk
-    iintro -
-    iapply BigSepL.bigSepL_nil.2; iempintro
-  | o :: hs => by
-    have ih := opsIoOk_lin γkm hs
-    unfold opsIoOk at ih ⊢
-    iintro H
-    icases BigSepL.bigSepL_cons.1 $$ H with ⟨Ho, H⟩
-    iapply BigSepL.bigSepL_cons.2
-    isplitl [Ho]
-    · icases (cacheS_ioOk γkm _ _).1 $$ Ho with ⟨%x, %y, %Hxy, -⟩
-      unfold linkvtxnS
-      simp only
-      ipureintro
-      exact ⟨x, y, Hxy⟩
-    · iapply ih
-      iexact H
+/-- A reader's call has no fact. -/
+theorem okFact_reader (γkm : client.KMNames) (w : Nat) (id : w64) (i o : GoInterface)
+    (h : ¬ sint.Z id < (w : Int)) : ⊢ cacheOkFact (GF := GF) γkm w id i o := by
+  iunfold cacheOkFact
+  iintro %x %y %hc
+  exact absurd hc.1 h
 
 /-- The history's operations' inputs and outputs are boxed. -/
-theorem opsIoOk_box (γkm : client.KMNames) : ∀ hs : List Operation,
-    opsIoOk (cacheS (GF := GF) γkm) hs ⊢
-      ⌜∀ o ∈ hs, ∃ (x : Input) (y : Output), o.Input' = boxIn x ∧ o.Output' = boxOut y ∧ ValidIn x⌝
+theorem opsIoOk_box (L : List (OpV × (InM × OutM))) : ∀ hs : List Operation,
+    opsIoOk (linkvtxnS (GF := GF) L) hs ⊢
+      ⌜∀ o ∈ hs, ∃ (x : Input) (y : Output), o.Input' = boxIn x ∧ o.Output' = boxOut y⌝
   | [] => by
     iintro -
     ipureintro
     intro o ho
     simp at ho
   | o :: hs => by
-    have ih := opsIoOk_box γkm hs
+    have ih := opsIoOk_box L hs
     unfold opsIoOk at ih ⊢
     iintro H
     icases BigSepL.bigSepL_cons.1 $$ H with ⟨Ho, H⟩
-    icases (cacheS_ioOk γkm _ _).1 $$ Ho with ⟨%x, %y, %Hxy, -⟩
     ihave %Hs := ih $$ H
+    unfold linkvtxnS
+    simp only
+    icases Ho with ⟨%x, %y, %xm, %ym, %Hxy, -⟩
     ipureintro
     intro o' ho'
     rcases List.mem_cons.1 ho' with rfl | h
-    · exact ⟨x, y, Hxy⟩
+    · exact ⟨x, y, Hxy.1, Hxy.2.1⟩
     · exact Hs o' h
 
-/-- **A successful writer's Put's fact** (`cachePuts`'s `Ok`), from the history's `ioOk` and inputs. -/
-theorem opsIoOk_okFacts (γkm : client.KMNames) (w : Nat) (W : w64) (hW : sint.Z W = (w : Int)) :
-    ∀ hs : List Operation, (∀ o ∈ hs, CacheIn w o.ClientId' o.Input') →
-    opsIoOk (cacheS (GF := GF) γkm) hs ⊢
+/-- **The successful writers' Puts' facts** (`cachePuts`'s `Ok`), from the calls' facts. -/
+theorem okFacts (γkm : client.KMNames) (w : Nat) (W : w64) (hW : sint.Z W = (w : Int)) :
+    ∀ hs : List Operation,
+    (□ [∗list] o ∈ hs, cacheOkFact (GF := GF) γkm w o.ClientId' o.Input' o.Output') ⊢
       □ [∗list] o ∈ hs, ∀ (x : Input) (y : Output), ⌜sint.Z o.ClientId' < sint.Z W ∧
         o.Input' = boxIn x ∧ o.Output' = boxOut y ∧ y.Err' = false⌝ -∗
         etcdstart.okFactKM γkm { Rev' := y.Rev', Key' := x.Key', Val' := x.Val' }
-  | [], _ => by
+  | [] => by
     iintro -
     imodintro
     iapply BigSepL.bigSepL_nil.2; iempintro
-  | o :: hs, hin => by
-    have ih := opsIoOk_okFacts γkm w W hW hs (fun o' h => hin o' (List.mem_cons_of_mem _ h))
-    unfold opsIoOk at ih ⊢
-    iintro H
-    icases BigSepL.bigSepL_cons.1 $$ H with ⟨#Ho, H⟩
-    ihave #Hs := ih $$ H
+  | o :: hs => by
+    iintro #H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨#Ho, #H⟩
+    ihave #Hs := okFacts γkm w W hW hs $$ H
     imodintro
     iapply BigSepL.bigSepL_cons.2
     isplitr
     · iintro %x %y %Hc
-      obtain ⟨hw, hx, hy, he⟩ := Hc
-      icases (cacheS_ioOk γkm _ _).1 $$ Ho with ⟨%x', %y', %Hxy', #Hf⟩
-      obtain ⟨hx', hy', -⟩ := Hxy'
-      rw [hx] at hx'
-      rw [hy] at hy'
-      have e1 := boxIn_inj (sem := sem) (package_sem := package_sem) hx'
-      have e2 := boxOut_inj (sem := sem) (package_sem := package_sem) hy'
-      subst e1 e2
-      have hc := hin o List.mem_cons_self
-      unfold CacheIn at hc
-      rw [ite_cond_eq_true _ _ (eq_true (by rw [← hW]; exact hw))] at hc
-      obtain ⟨x0, hx0, -, ⟨k, v, hkv⟩⟩ := hc
-      rw [hx] at hx0
-      have e3 := boxIn_inj (sem := sem) (package_sem := package_sem) hx0
-      subst e3
-      iapply putFact_ok γkm hkv he
-      iexact Hf
+      iunfold cacheOkFact at Ho
+      iapply Ho
+      ipureintro
+      exact ⟨by rw [← hW]; exact Hc.1, Hc.2⟩
     · iexact Hs
-
 
 include sem package_sem hG in
 /-- **The tried Puts' keys are txnwork's** (a writer's input is a Put `Gen` may return). -/
@@ -614,65 +595,40 @@ theorem tried_keys (w : Nat) (W : w64) (hW : sint.Z W = (w : Int)) (hs : List Op
     (tried : List etcdstart.wkv) (hin : ∀ o ∈ hs, CacheIn w o.ClientId' o.Input')
     (hT : ∀ p ∈ tried, ∃ o ∈ hs, sint.Z o.ClientId' < sint.Z W ∧ ∃ x : Input, o.Input' = boxIn x ∧
       p.Key' = x.Key' ∧ p.Val' = x.Val') :
-    ∀ p ∈ tried, p.Key' ∈ wks := by
+    ∀ p ∈ tried, p.Key' ∈ wksL := by
   intro p hp
   obtain ⟨o, ho, hw, x, hx, hk, -⟩ := hT p hp
-  have hc := hin o ho
-  unfold CacheIn at hc
+  obtain ⟨x0, m, hx0, hg, hc, -, hkey, -⟩ := hin o ho
   rw [ite_cond_eq_true _ _ (eq_true (by rw [← hW]; exact hw))] at hc
-  obtain ⟨x0, hx0, hgen, ⟨k, v, hkv⟩⟩ := hc
   rw [hx] at hx0
-  have e := boxIn_inj (GF := GF) (sem := sem) (package_sem := package_sem) hx0
+  have e := boxIn_inj (GF := GF) x x0 hx0
   subst e
-  obtain ⟨i, hi, hik⟩ := hgen.1
-  rw [hkv] at hi
-  cases hi
-  rw [hk, (decIn_put hkv).1]
-  exact hik
+  rw [hk, hkey]
+  exact cacheG_key hg hc
 
 include sem package_sem hG in
-/-- **An attempted Put is a tried one** (its call's: a reader's input is a get). -/
+/-- **An attempted Put is a tried one** (its call's: a reader's input is a range, not a Put). -/
 theorem attempted_tried (w : Nat) (W : w64) (hW : sint.Z W = (w : Int)) (hs : List Operation)
     (tried : List etcdstart.wkv) (hin : ∀ o ∈ hs, CacheIn w o.ClientId' o.Input')
     (hT : ∀ o ∈ hs, sint.Z o.ClientId' < sint.Z W → ∀ x : Input, o.Input' = boxIn x →
       (x.Key', x.Val') ∈ tried.map etcdstart.pairOf)
-    (x : Input) {k v : GoString} (hx : decIn x = some (.put k v)) (o : Operation) (ho : o ∈ hs)
-    (hi : o.Input' = boxIn x) : (k, v) ∈ tried.map etcdstart.pairOf := by
-  obtain ⟨hk, hv⟩ := decIn_put hx
+    (m : InM) (hm : cacheG m) (o : Operation) (ho : o ∈ hs) (x : Input) (hi : o.Input' = boxIn x)
+    (hk : x.Kind' = m.kind) (hkey : x.Key' = m.key) (hv : x.Val' = m.val) :
+    (m.key, m.val) ∈ tried.map etcdstart.pairOf := by
   by_cases hw : sint.Z o.ClientId' < sint.Z W
   · have := hT o ho hw x hi
-    rw [hk, hv] at this
+    rw [hkey, hv] at this
     exact this
-  · have hc := hin o ho
-    unfold CacheIn at hc
+  · obtain ⟨x0, m0, hx0, -, hc, hk0, -, -⟩ := hin o ho
     rw [ite_cond_eq_false _ _ (eq_false (by rw [← hW]; exact hw))] at hc
-    obtain ⟨y, k', hy, -, hget⟩ := hc
-    rw [hi] at hy
-    have e := boxIn_inj (GF := GF) (sem := sem) (package_sem := package_sem) hy
+    obtain ⟨k, rfl⟩ := hc
+    rw [hi] at hx0
+    have e := boxIn_inj (GF := GF) x x0 hx0
     subst e
-    rw [hx] at hget
-    cases hget
-
-/-- The generator's facts, pure. -/
-theorem bigSepL_inOk (w : Nat) : ∀ hs : List Operation,
-    ([∗list] o ∈ hs, □ cacheInOk (GF := GF) w o.ClientId' o.Input') ⊢
-      ⌜∀ o ∈ hs, CacheIn w o.ClientId' o.Input'⌝
-  | [] => by
-    iintro -
-    ipureintro
-    intro o ho
-    simp at ho
-  | o :: hs => by
-    iintro H
-    icases BigSepL.bigSepL_cons.1 $$ H with ⟨#Ho, H⟩
-    iunfold cacheInOk at Ho
-    icases Ho with %Ho
-    icases bigSepL_inOk w hs $$ H with %Hs
-    ipureintro
-    intro o' ho'
-    rcases List.mem_cons.1 ho' with rfl | h
-    · exact Ho
-    · exact Hs o' h
+    have h1 : m.kind = W64 1 := hm.1
+    have h0 : (cacheRangeM k).kind = W64 0 := rfl
+    rw [← hk, hk0, h0] at h1
+    exact absurd h1 (by decide)
 
 end facts
 

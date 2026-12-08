@@ -68,14 +68,17 @@ cluster request has no side-effect-free field set either (`noSideEffect`: with o
 it on a member where no one waits for it, so the rest buckets would depend on where the request
 was proposed). A workload admitting
 more (a lease-enabled one: `LeaseGrant`, `LeaseRevoke`) extends this predicate and the generic
-proofs over it. -/
+proofs over it. (kvscw P5, #84, 2026-12-06) A transaction's puts may also keep the key's lease
+(`txn.txnPlainK`: `IgnoreLease`, which the deployments that never enable auth send), with the wire's lease
+`0` under `IgnoreLease` (`txn.TxnModelW.wireOk`, `checkPutRequest`'s), so the kept lease is the
+key's, `0` in a log that attaches none. -/
 def plainCover (rq : apply.IRRModel) : Prop :=
   match apply.dispatchKind rq with
   | .put => apply.noSideEffect rq = false ∧ apply.needAdminPermission rq = false ∧
       ∀ op, rq.put = some op → op.leaseID = W64 0
   | .deleteRange => apply.noSideEffect rq = false ∧ apply.needAdminPermission rq = false
   | .txn => apply.noSideEffect rq = false ∧ apply.needAdminPermission rq = false ∧
-      ∀ t, rq.txn = some t → txn.txnPlain t
+      (∀ t, rq.txn = some t → txn.txnPlainK t) ∧ ∀ tw, rq.txnW = some tw → tw.wireOk
   | .clusterVersionSet | .clusterMemberAttrSet =>
       apply.noSideEffect rq = false ∧ apply.needAdminPermission rq = false
   | _ => False

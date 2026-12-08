@@ -94,7 +94,7 @@ theorem wp_osOpenDirGenSQ (R : Roots) (p : GoString) (j : Ino) (P : IProp GF) (k
   isplitr
   · ipureintro
     obtain ⟨hfr, hr⟩ := step_filesSame (h := h) Hwc.1 (filesSame_metaEnd st k) Hag
-    exact ⟨_, h, _, .inl ⟨p, flRO, k, s0, rfl, treePath_of_lookup hl, flRO_ok, hcall,
+    exact ⟨_, h, _, .inl ⟨p, flRO, k, s0, rfl, treePath_of_lookup hl, .inl flRO_ok, hcall,
       ⟨fun h => (Bool.false_ne_true (htr.symm.trans h)).elim,
         .inr ⟨1, by decide, fun h => absurd h (by decide), rfl, .inl rfl⟩⟩⟩, hfr, hr⟩
   inext
@@ -120,7 +120,7 @@ theorem wp_osOpenDirGenSQ (R : Roots) (p : GoString) (j : Ino) (P : IProp GF) (k
     with ⟨Hq, Hcr⟩
   imod gAuth_delete _ _ _ _ _ $$ Hacs Hk with Hacs
   obtain ⟨-, hres⟩ := hres
-  rcases hres with ⟨st1, tgt, fd, heff, hfree, hst, rfl⟩ | ⟨e, he, hnoent, rfl, hst⟩
+  rcases hres with ⟨-, -, st1, tgt, fd, heff, hfree, hst, rfl⟩ | ⟨e, he, hnoent, rfl, hst⟩
   · unfold OpenEffect at heff
     rw [hl0] at heff
     obtain ⟨-, -, -, hst1, rfl⟩ := heff
@@ -165,7 +165,7 @@ theorem wp_osOpenDirGenSQ (R : Roots) (p : GoString) (j : Ino) (P : IProp GF) (k
     iintro -
     unfold osDirFdS; iexact Hfd
   · have hst' : st' = st.metaEnd k' := by
-      rcases hst with rfl | ⟨tgt, heff⟩
+      rcases hst with rfl | ⟨-, tgt, heff⟩
       · rfl
       · unfold OpenEffect at heff; rw [hl0] at heff; exact heff.2.2.2.1
     subst hst'

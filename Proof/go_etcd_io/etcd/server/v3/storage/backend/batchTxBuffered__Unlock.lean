@@ -122,7 +122,7 @@ local macro "bu_commit" S:term:max vw:term:max L:term:max : tactic => `(tactic| 
     ihave #Hlb0 := backend.cntLb_zero (GF := GF) γ
     ihave #HaccC := rbAcc_mono (hG := hG) γ Sc (unlockOk P st) (fun n _ v => v = bktOf ($S).S n) Rr E
       (fun n o v _ h => Or.inl h) $$ Hacc
-    wp_apply (hC γ P W Pk b t rt $S $vw false 2 0 iprop(True) iprop(True) $L true Sc Rr E 0 Q hE) $$ [Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh HPk Hpc HRr HWc] as ⟨-, HRr, HPk, -, Hpost, Hcnt⟩
+    wp_apply (hC γ P W Pk b t rt $S $vw false 2 0 iprop(True) (fun _ => iprop(True)) $L true Sc Rr E 0 Q hE) $$ [Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh HPk Hpc HRr HWc] as ⟨-, HRr, HPk, -, Hpost, Hcnt⟩
     · iframe #
       unfold batchLockedW batchGhostW batchPhys
       isplitl [Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh]
@@ -162,7 +162,7 @@ local macro "bu_commit" S:term:max vw:term:max L:term:max : tactic => `(tactic| 
           rfl
         iapply monoNatLbOwn_le 1 (by omega) $$ Hlb1
       isplitr
-      · iapply commitReq_true
+      · iapply commitReqD_true
       isplitr
       · ipureintro; exact ⟨Hnd, Or.inr HcwWb⟩
       iframe HRr

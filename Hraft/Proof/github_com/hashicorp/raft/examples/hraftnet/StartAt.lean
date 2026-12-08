@@ -37,7 +37,7 @@ variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS 
 
 /-- Some local ghost state over `G` (its names arbitrary; its Go context `lctx`): the start's heap's. -/
 @[reducible] def anyLocal (lctx : GoLocalContext) (G : GooseGlobalGS .hasLC GF) : GooseLocalGS GF :=
-  ⟨((⟨G.gooseAllG, default, default⟩ : NetLocalGS GF), ((), (⟨G.gooseAllG, default, default⟩ : ClockGS GF), ⟨⟩)), lctx,
+  ⟨((⟨G.gooseAllG, default, default⟩ : NetLocalGS GF), ((), (⟨G.gooseAllG, default, default, default⟩ : ClockGS GF), ⟨⟩)), lctx,
     ⟨hPre.goose_preG_heap.na_heap_preG_inG, default⟩,
     goStateGSUpdatePre GF hPre.goose_preG_go_state G.gooseAllG default default,
     ⟨default, 2, by decide⟩, ⟨default⟩⟩
@@ -80,17 +80,35 @@ theorem drawTok_at (K : HCluster GF) : drawTok (hG := atStart lctx G) K ⊢ draw
 representation predicate, a heap's, differs between the heaps; its model does not). -/
 theorem regS_M_at : (regS (hG := atStart lctx G)).M = (regS (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩)).M := rfl
 
+omit [lctx : GoLocalContext] [sem : go.Semantics] [package_sem : github_com.hashicorp.raft.Assumptions] in
+/-- `pendCtx` at a constant family reads its model spec only through its model. -/
+theorem pendCtx_const_congr {St J I O : Type} [DecidableEq J] [Pos.Countable I] [Pos.Countable J]
+    [Pos.Countable O] (R : RBase GF St J I O) {S1 S2 : github_com.anishathalye.porcupine.ModelSpec GF (linkv.PSet St J)} (h : S1.M = S2.M)
+    (γp : PendNames) :
+    pendCtx (Gg := G) R (lintest.LinFam.const S1) γp ⊢ pendCtx (Gg := G) R (lintest.LinFam.const S2) γp := by
+  unfold pendCtx pendBody
+  dsimp only [lintest.LinFam.const]
+  rw [h]
+
+omit [lctx : GoLocalContext] [sem : go.Semantics] [package_sem : github_com.hashicorp.raft.Assumptions] in
+/-- `pendLib` at a constant family reads its model spec only through its model. -/
+theorem pendLib_const_congr {St J : Type} {S1 S2 : github_com.anishathalye.porcupine.ModelSpec GF (linkv.PSet St J)} (h : S1.M = S2.M)
+    (γp : PendNames) :
+    pendLib (Gg := G) (lintest.LinFam.const S1) γp S1.M.init ⊢
+      pendLib (Gg := G) (lintest.LinFam.const S2) γp S2.M.init := by
+  unfold pendLib
+  dsimp only [lintest.LinFam.const]
+  rw [h]
+
 theorem pendCtx_at (st : GName) (γp : PendNames) :
     pendCtx (Gg := G) (regR (Gg := G) st) (regS (hG := atStart lctx G)) γp ⊢
       pendCtx (Gg := G) (regR (Gg := G) st) (regS (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩)) γp := by
-  unfold pendCtx pendBody
-  rw [regS_M_at G Lexts Lheap Lgs Lthr Lcr]
+  exact pendCtx_const_congr G _ (regS_M_at G Lexts Lheap Lgs Lthr Lcr) γp
 
 theorem pendLib_at (γp : PendNames) :
     pendLib (Gg := G) (regS (hG := atStart lctx G)) γp (regS (hG := atStart lctx G)).M.init ⊢
       pendLib (Gg := G) (regS (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩)) γp (regS (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩)).M.init := by
-  unfold pendLib
-  rw [regS_M_at G Lexts Lheap Lgs Lthr Lcr]
+  exact pendLib_const_congr G (regS_M_at G Lexts Lheap Lgs Lthr Lcr) γp
 
 theorem orchShare_at [ρ : RemoteGS] (K : HCluster GF) (γp : PendNames) :
     orchShare (hG := atStart lctx G) K γp ⊢

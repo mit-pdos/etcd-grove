@@ -38,16 +38,16 @@ abbrev Serve.specAt : Prop :=
       zapLoggerOk cfg.Logger' ∗
       ⌜cfg.TracerOptions' = slice.nil ∧ cfg.WatchProgressNotifyInterval' = 0 ∧
         v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ E.authMode ≠ .any ∧
-        threadBound GF ≤ 2 ^ 28⌝ ∗
+        threadBound GF ≤ 2 ^ 28 ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
       addrProto (Gg := hG.goose_globalGS) addr P P' ∗
-      isServerReqM E.authOn s E ρ ∗
+      isServerReqM ρ.kv.au s E ρ ∗
       -- (FIT (A) step 2, #81) the cluster's KV workload (auth off: its pin; on: `none`)
-      kvWlIsM E.authOn ρ.kv wl ∗
-      isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
+      kvWlIsM ρ.kv.au ρ.kv wl ∗
+      isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
       srvServeFacts s E cfg ∗ srvWatchBuilt s E ∗
       srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
       (∀ (gs : Loc) (lis : GoInterface) (cid mid : w64) (R : v3rpc.WSrv GF),
-        grpcUpMAt E.authOn s E ρ γr wl gs lis addr cid mid R ={⊤}=∗
+        grpcUpMAt ρ.kv.au s E ρ γr wl gs lis addr cid mid R ={⊤}=∗
           (∃ Svc, grpcServeTok gs lis addr Svc) ∗ Q cid mid R) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve))
       (Val #s)) (Val #addr))

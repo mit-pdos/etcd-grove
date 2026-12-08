@@ -120,7 +120,7 @@ theorem leasehttp.intResp_freeze (l p : Loc) (o : EtcdPb.LeaseTTLRespC)
   ipureintro; exact ufWire_nil _
 
 set_option maxHeartbeats 4000000 in
-theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [HasExt clockExt]
+theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hRespHeader : http.RespHeader_spec (GF := GF))
     (hHeaderSet : http.HeaderSet_spec (GF := GF))
     (hError : ∀ H : http.HttpNet GF, http.Error_spec H)

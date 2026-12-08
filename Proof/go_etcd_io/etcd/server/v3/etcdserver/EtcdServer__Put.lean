@@ -32,7 +32,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -49,7 +49,16 @@ theorem EtcdServer.Put.wp_proof
     (hWV : context.WithValue.spec (GF := GF) (hG := hG)) :
     EtcdServer.Put.spec (GF := GF) (hG := hG) := by
   intro s E ρ wl ctx cd tok r op Q F
-  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hput, #Hpin, %Hwl, Hperm, #HF⟩
+  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #HputU, #Hpin, %Hwl, Hperm, #HF⟩
+  ihave #Hput := txn.putRequestIsU_base _ _ $$ HputU
+  ihave #HpU := HputU
+  iunfold txn.putRequestIsU at HpU
+  icases HpU with ⟨-, %upu, #HpU⟩
+  ihave #HpUf := apply.ufRoIs_intro _ _ _ $$ HpU
+  ihave #PkgAuth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
+  · iPkgInit
+  ihave #PkgErrors : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
   imod machineClockLb_min with #Hmclk
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -125,10 +134,10 @@ theorem EtcdServer.Put.wp_proof
       ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _
       (by context_libKeys_ne [go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty])) $$ Hdel2 Hmd2 Hlib1
   -- (E3zb) the context `raftRequest` sees carries the request's metadata
-  ihave #Htok2 : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
+  ihave #Htok2 : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
   · rw [show ctx2 = c2' from GoInterface.ok.inj Hc2e']
-    ihave #Htok1 := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
-    iapply auth.ctxToken_transfer_gate E.authOn ctx1 c2' tok $$ [$Hmd2 $Htok1]
+    ihave #Htok1 := auth.ctxToken_transfer_gate ρ.kv.au ctx ctx1 tok $$ [$Hmd1 $HtokC]
+    iapply auth.ctxToken_transfer_gate ρ.kv.au ctx1 c2' tok $$ [$Hmd2 $Htok1]
   (try wp_auto)
   ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
   iStructNamed Hirr
@@ -165,35 +174,45 @@ theorem EtcdServer.Put.wp_proof
   ipersist ClusterMemberAttrSet
   ipersist DowngradeInfoSet
   ipersist DowngradeVersionTest
+  ipersist unknownFields
+  ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrPut op) $$ []
   · iunfold irrNoHdrIs
+    isplitr
+    · simp only [irrPut, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
+      isplitr
+      · ipureintro; exact Hirrn
+      isplitr
+      · have h0 : (W64 0 : w64) = 0 := by decide
+        rw [h0]; iexact ID
+      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
+      iexists _; iframe #; try (ipureintro; simp)
+    -- every `unknownFields` (F1's fix): the request's own, then each field's
+    iunfold apply.irrUfNoHdrIs
     simp only [irrPut, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
-    · ipureintro; exact Hirrn
-    isplitr
-    · have h0 : (W64 0 : w64) = 0 := by decide
-      rw [h0]; iexact ID
-    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
+    · iexact Hpu0
+    repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
     iexists _; iframe #; try (ipureintro; simp)
   (try wp_auto)
   -- (2026-10-19, D21 M6) the token of the put's result
   imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
   -- the two modes differ from the proposal on (the permission, the result, the grant)
   iunfold putPermitM at Hperm
-  cases hon : E.authOn
+  cases hon : ρ.kv.au
   · -- auth off
     unfold putPermit
     icases Hperm with ⟨%Hl0, Hperm⟩
-    have hRR := EtcdServer.raftRequest.spec_off hRR
-    wp_apply hRR s E ρ ctx2 _ «$a1_ptr» (irrPut op)
-        (fun L => kvRes γc Q (kvStateOf (kvModel ρ.kv L))) F rfl (apply.irrDepthOk_of_txnW_none rfl)
-        (by simp [apply.dispatchKind, irrPut, apply.irrEmpty]) rfl
+    have hRR := hRR s E ρ
+    rw [hon] at hRR
+    wp_apply hRR ctx2 _ tok «$a1_ptr» (irrPut op)
+        (fun _ L => kvRes γc Q (kvStateOf (kvModel ρ.kv L))) F rfl (apply.irrDepthOk_of_txnW_none rfl) rfl
         $$ [Hrd Hard Hcred Header Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
-      isplitr
-      · rw [← isServerReqM_false]; iexact Hsrv
       isplitl [Hperm]
-      · iapply putPermit_reqPropOk ρ.kv op Q γc wl
+      · iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrPut op) _
+          (attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrPut, apply.irrEmpty]))
+        iapply putPermit_reqPropOk ρ.kv op Q γc wl
         iunfold kvWlIsM at Hpin
         iframe Hpin
         isplitr
@@ -203,13 +222,14 @@ theorem EtcdServer.Put.wp_proof
         ipureintro; exact Hl0
       iexists _; iexact Header
     (try wp_auto)
-    icases Hres with (⟨%Herr, %hm, %rq', %lb, %Hwire, Hok, %Lq, #HLq, %HLlb, #HQq⟩ | ⟨%Hre, #HaE, Hfail⟩)
+    icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, -, #HQq, -⟩ | ⟨%Hre, #HaE, Hfail⟩)
     · subst Herr
       have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
       subst Hrq
-      iunfold appliedOk at Hok
-      icases Hok with ⟨%x, %x', %o, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, Hrcpt, %Hwf⟩
-      obtain ⟨Hstep, Hfl, Hxlb, -⟩ := Hstep0
+      iunfold appliedOkM at Hok
+      icases Hok with ⟨%x, %x', %o, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, -, Hrcpt, %Hwf, -⟩
+      obtain ⟨Hstep, Hfl, -, HLlb, -⟩ := Hstep0
+      have HLlb : kvModel ρ.kv Lq = x.log := HLlb
       have Hk : apply.dispatchKind (apply.withHeader (irrPut op) hm) = .put := by
         simp [apply.dispatchKind, apply.withHeader, irrPut, apply.irrEmpty]
       have Hfl' := Hfl rfl (by unfold apply.isFloorKind; rw [Hk])
@@ -240,7 +260,7 @@ theorem EtcdServer.Put.wp_proof
       · ipureintro; exact ⟨Hstep, ⟨log', rfl⟩, Hfl' log' false rfl⟩
       isplitr
       · ipureintro; exact Hwf
-      rw [Hxlb, ← HLlb]
+      rw [← HLlb]
       isplitl [HQ]
       · iexists []; iframe HQ; ipureintro
         exact ⟨fun _ => rfl, fun h => KVState.leaseMissing_zero _ (Hl0 ▸ h)⟩
@@ -250,24 +270,35 @@ theorem EtcdServer.Put.wp_proof
     · obtain ⟨rfl, Hne⟩ := Hre
       (try wp_auto)
       rcases err with ei | _
-      · (try wp_auto)
-        wp_apply HEnd
-        (try wp_auto)
-        iapply HΦ
-        iframe Hrd Hard
-        iright
-        isplitr
-        · ipureintro; exact ⟨rfl, Hne⟩
-        isplitr
-        · iexact HaE
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | Hdep)
-        · ileft
-          iexists hm
-          have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
+      · wp_auto_lc 1
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
+        · have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
           subst Hrq
-          iframe Herr
-          iunfold hdrBoundM; ipureintro; trivial
-        · iright; iexact Hdep
+          imod putRefusedRes_intro false E ρ op hm F _ _ γc Q
+              (fun L lb skip hmo => ⟨[], by simp only [modelOutM] at hmo; subst hmo; exact .rfl⟩)
+              $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
+          wp_apply HEnd
+          (try wp_auto)
+          iapply HΦ
+          iframe Hrd Hard
+          iright
+          isplitr
+          · ipureintro; exact ⟨rfl, Hne⟩
+          isplitr
+          · iexact HaE
+          ileft
+          iexists hm
+          iframe Herr HrR Hhb
+        · wp_apply HEnd
+          (try wp_auto)
+          iapply HΦ
+          iframe Hrd Hard
+          iright
+          isplitr
+          · ipureintro; exact ⟨rfl, Hne⟩
+          isplitr
+          · iexact HaE
+          iright; iframe HpE HpF0 Hdep
       · exact absurd rfl Hne
   · -- auth on
     ihave #Htok2' : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
@@ -340,25 +371,35 @@ theorem EtcdServer.Put.wp_proof
     · obtain ⟨rfl, Hne⟩ := Hre
       (try wp_auto)
       rcases err with ei | _
-      · (try wp_auto)
-        wp_apply HEnd
-        (try wp_auto)
-        iapply HΦ
-        iframe Hrd Hard
-        iright
-        isplitr
-        · ipureintro; exact ⟨rfl, Hne⟩
-        isplitr
-        · iexact HaE
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | Hdep)
-        · ileft
-          iexists hm
-          have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
+      · wp_auto_lc 1
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
+        · have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
           subst Hrq
-          ihave Herr := appliedErr_of_M _ _ _ (apply.withHeader (irrPut op) hm) _ _ rfl $$ Herr
-          iframe Herr
-          iexact Hhb
-        · iright; iexact Hdep
+          imod putRefusedRes_intro true E ρ op hm F _ _ γc Q
+              (fun L lb skip hmo => ⟨_, putQhOn_disp ρ.kv op γc Q hm L lb (.rejected .backend) skip (fun h => by cases h) hmo⟩)
+              $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
+          wp_apply HEnd
+          (try wp_auto)
+          iapply HΦ
+          iframe Hrd Hard
+          iright
+          isplitr
+          · ipureintro; exact ⟨rfl, Hne⟩
+          isplitr
+          · iexact HaE
+          ileft
+          iexists hm
+          iframe Herr HrR Hhb
+        · wp_apply HEnd
+          (try wp_auto)
+          iapply HΦ
+          iframe Hrd Hard
+          iright
+          isplitr
+          · ipureintro; exact ⟨rfl, Hne⟩
+          isplitr
+          · iexact HaE
+          iright; iframe HpE HpF0 Hdep
       · exact absurd rfl Hne
 
 end proof

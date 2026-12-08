@@ -54,7 +54,8 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 (`etcdLeaseTTLSpecLive`'s, kept so that this text subsumes `etcdLeaseTTLSpec`/`…Live`); the check passed
 at the token (`leaseCheckFrom`: auth off at `≥ n`, or a principal bound to the token that is an admin or,
 with keys, has read on every key the lease holds from `m` on; without keys, `True`: `requireAuthInfo`'s
-authentication alone, R1). An error carries nothing. -/
+authentication alone, R1); with keys, the check passed at the token on each key the reply returns
+(`checkLeaseTimeToLiveKeys`' second check: #84 part 2 TTL, 2026-12-07). An error carries nothing. -/
 def etcdLeaseTTLSpecMdW (T R : IProp GF) (E : apply.AEnv GF) (γl : GName) :
     GrpcMd → w64 × Bool → (LeaseTTLRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (req : w64 × Bool) (Φ : LeaseTTLRespM → IProp GF) (Ψe : GoString → IProp GF) =>
@@ -66,6 +67,9 @@ def etcdLeaseTTLSpecMdW (T R : IProp GF) (E : apply.AEnv GF) (γl : GName) :
         leaseCheckFrom T E (auth.mdTokenOf md) n
           (fun info => if req.2 then leaseKeysVerdictFrom E.authMode n info γl m req.1 .read
             else iprop(True)) -∗
+        (if req.2 then leaseCheckFrom T E (auth.mdTokenOf md) n
+            (fun info => [∗list] k ∈ r.keys, auth.permVerdictFrom E.authMode n info k [] .read GoInterface.nil)
+         else iprop(True)) -∗
         Φ r)
 
 end specsMdHF
@@ -282,14 +286,21 @@ theorem etcdLeaseTTLSpecMdW_mono (T1 T2 R1 R2 : IProp GF) (E : apply.AEnv GF) (�
   iframe He
   iexists n, m
   iframe Hp Hl
-  iintro %r %h #Hrow Hc
-  iapply Hk $$ %r %h
+  iintro %r %h #Hrow Hc Hkv
+  iapply Hk $$ %r %h [] [Hc] [Hkv]
   · imodintro
     iintro Hr2
     iapply Hrow
     iapply HR $$ Hr2
-  iapply leaseCheckFrom_monoT T1 T2
-  iframe HT Hc
+  · iapply leaseCheckFrom_monoT T1 T2
+    iframe HT Hc
+  · obtain ⟨id, b⟩ := req
+    cases b
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    · simp only [↓reduceIte]
+      iapply leaseCheckFrom_monoT T1 T2
+      iframe HT Hkv
 
 open Iris.ProofMode in
 theorem etcdLeaseLeasesSpecMdW_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (γl : GName)

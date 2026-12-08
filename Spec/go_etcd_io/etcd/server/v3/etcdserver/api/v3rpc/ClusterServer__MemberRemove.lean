@@ -39,12 +39,13 @@ relative to the caller's lower bound `n` of the auth store's published index, `P
 strict check's answer `Qm e0`. -/
 abbrev v3rpc.ClusterServer.MemberRemove.spec : Prop :=
   ∀ (p s cl : Loc) (E : apply.AEnv GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
-    (tok : Option GoString) (r : Loc) (dq : DFrac) (id : w64) (Pin Pm : IProp GF)
+    (tok : Option GoString) (au : Bool) (r : Loc) (dq : DFrac) (id : w64) (Pin Pm : IProp GF)
     (Qm : GoInterface → IProp GF) (Qin : GoSlice → GoInterface → IProp GF) (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       v3rpc.clusterServerIs p s cl ∗ v3rpc.clusterHdrOk s cl ∗ srvAuthAt s E ∗
       □ auth.authPubLbM E.authMode n ∗ mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ E.RD ∗ Pin ∗ Pm ∗
+      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      □ (⌜au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) ∗ E.RD ∗ Pin ∗ Pm ∗
       structFieldRef etcdserverpb.MemberRemoveRequest go!"ID" r ↦{dq} id ∗
       mayRemoveOk s id Pm (memChkAns Qm) ∗ configureRemoveOk s E ctx id Pin (memChkAns Qm) (memCfgAns Qin) }}
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.ClusterServer.ty @!! go!"MemberRemove"))

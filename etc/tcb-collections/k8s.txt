@@ -9,51 +9,51 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/kubernetes/Link\.lean$
 roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
-axiom Client.Close.wp_proof
-axiom WithRequireLeader.wp_proof
-axiom audit.GetAuditIDTruncated.wp_proof
-axiom conversion.EnforcePtr.wp_proof
-axiom encoding.json.Marshal.wp_proof
-axiom grpc.ClientConn.Invoke.wp_proof
-axiom grpc.WithKeepaliveParams.wp_proof
-axiom klog.Errorf.wp_proof
-axiom klog.Verbose.InfoS.wp_proof
-axiom klog.Verbose.Infof.wp_proof
-axiom klog.Warningf.wp_proof
-axiom metrics.NewEtcdMetricsTracker.wp_proof
-axiom metrics.OperationLatencyTracker.Record.wp_proof
-axiom metrics.RecordEtcdBookmark.wp_proof
-axiom metrics.RecordEtcdEvent.wp_proof
-axiom metrics.RecordEtcdRequest.wp_proof
-axiom metrics.RecordListLatency.wp_proof
-axiom metrics.RecordStorageListMetrics.wp_proof
-axiom pbAuthenticateRequestT_reg
-axiom pbAuthenticateResponseT_reg
-axiom pbCompactionRequestT_reg
-axiom pbCompactionResponseT_reg
-axiom pbDeleteRangeRequestT_reg
-axiom pbDeleteRangeResponseT_reg
-axiom pbPutRequestT_reg
-axiom pbPutResponseT_reg
-axiom pbRangeRequestT_reg
-axiom pbRangeResponseT_reg
-axiom pbTxnRequestT_reg
-axiom pbTxnResponseT_reg
-axiom proto.EqualStatus.wp_proof
-axiom rand.Float64.wp_proof
-axiom reflect.New.wp_proof
-axiom reflect.Value.Addr.wp_proof
-axiom reflect.Value.Cap.wp_proof
-axiom reflect.Value.Len.wp_proof
-axiom reflect.Value.Set.wp_proof
-axiom reflect.rtype.String.wp_proof
-axiom strings.SplitN.wp_proof
-axiom strings.ToLower.wp_proof
-axiom tracing.Span.AddEvent.wp_proof
-axiom tracing.Span.End.wp_proof
-axiom tracing.Start.wp_proof
-axiom wait.Jitter.wp_proof
-axiom withVersion.wp_proof
+axiom Client.Close.wp_proof 18181775933652848737
+axiom WithRequireLeader.wp_proof 14055810508109706307
+axiom audit.GetAuditIDTruncated.wp_proof 1331520467008134565
+axiom conversion.EnforcePtr.wp_proof 14268421783568413215
+axiom encoding.json.Marshal.wp_proof 8220924598357446967
+axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
+axiom grpc.WithKeepaliveParams.wp_proof 13473557127604946288
+axiom klog.Errorf.wp_proof 8233753932634104155
+axiom klog.Verbose.InfoS.wp_proof 18358308893627051670
+axiom klog.Verbose.Infof.wp_proof 15322362208023033423
+axiom klog.Warningf.wp_proof 3713622397177963887
+axiom metrics.NewEtcdMetricsTracker.wp_proof 580607206794676305
+axiom metrics.OperationLatencyTracker.Record.wp_proof 7877545017165752498
+axiom metrics.RecordEtcdBookmark.wp_proof 12767628809933990552
+axiom metrics.RecordEtcdEvent.wp_proof 16607635340964876939
+axiom metrics.RecordEtcdRequest.wp_proof 13643792252869785989
+axiom metrics.RecordListLatency.wp_proof 7403592691541249339
+axiom metrics.RecordStorageListMetrics.wp_proof 14160669953067588380
+axiom pbAuthenticateRequestT_reg 10309182065394343800
+axiom pbAuthenticateResponseT_reg 7531197167723865743
+axiom pbCompactionRequestT_reg 10964811670578653416
+axiom pbCompactionResponseT_reg 6942151408610080060
+axiom pbDeleteRangeRequestT_reg 1971757799260546108
+axiom pbDeleteRangeResponseT_reg 14508058920520748332
+axiom pbPutRequestT_reg 11690079831687230938
+axiom pbPutResponseT_reg 13553412588752404343
+axiom pbRangeRequestT_reg 15182432202141484587
+axiom pbRangeResponseT_reg 14239445879226828924
+axiom pbTxnRequestT_reg 2726773211776280795
+axiom pbTxnResponseT_reg 12594122138648342470
+axiom proto.EqualStatus.wp_proof 7395344603139587556
+axiom rand.Float64.wp_proof 770583207606792883
+axiom reflect.New.wp_proof 1999742842505769311
+axiom reflect.Value.Addr.wp_proof 5499103833197277998
+axiom reflect.Value.Cap.wp_proof 18167947745488590015
+axiom reflect.Value.Len.wp_proof 12524753014843795941
+axiom reflect.Value.Set.wp_proof 17875868125169565778
+axiom reflect.rtype.String.wp_proof 3663425672349725784
+axiom strings.SplitN.wp_proof 4703974774178232740
+axiom strings.ToLower.wp_proof 16457426576493060671
+axiom tracing.Span.AddEvent.wp_proof 5318493879807155960
+axiom tracing.Span.End.wp_proof 859516169053592855
+axiom tracing.Start.wp_proof 15807577336281925412
+axiom wait.Jitter.wp_proof 3651215074107232939
+axiom withVersion.wp_proof 6632362133295678267
 opaque Perennial.encoding.json.tokJson
 opaque grpcCliPI
 opaque grpcRepModelOf

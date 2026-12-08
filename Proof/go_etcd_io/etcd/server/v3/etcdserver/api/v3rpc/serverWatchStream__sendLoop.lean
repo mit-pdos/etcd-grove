@@ -46,7 +46,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.api
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -1893,7 +1893,7 @@ variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 set_option linter.unusedVariables false in
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
-theorem v3rpc.serverWatchStream.sendLoop.wp_proof [HasExt clockExt]
+theorem v3rpc.serverWatchStream.sendLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hHdr : v3rpc.serverWatchStream.newResponseHeader.spec (GF := GF) (hG := hG))
     (hGPI : v3rpc.GetProgressReportInterval.spec (GF := GF) (hG := hG))
     (hICE : v3rpc.isClientCtxErr.spec (GF := GF) (hG := hG))
@@ -2124,7 +2124,7 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof [HasExt clockExt]
     simp only [↓reduceIte]
     icases Hres with ⟨HP, Hcons⟩
     iunfold v3rpc.ctrlP at HP
-    icases HP with ⟨%m, #Hmsg, %Hm, Hco⟩
+    icases HP with ⟨%m, #Hmsg, %Hm, -, Hco⟩
     iunfold v3rpc.ctrlOk at Hco
     icases Hco with ⟨%ireq, %req, #Hupat, %Hans, Hcw, Hat⟩
     wp_auto

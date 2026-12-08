@@ -114,7 +114,7 @@ local macro "ack_select" : tactic => `(tactic| (
   itrivial))
 
 set_option maxHeartbeats 4000000 in
-theorem EtcdServer.waitLeaseAckWindow.wp_proof [HasExt clockExt]
+theorem EtcdServer.waitLeaseAckWindow.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (hW : config.ServerConfig.LeaseLocalAckWindow.spec (GF := GF) (hG := hG)) :
     EtcdServer.waitLeaseAckWindow.spec (GF := GF) (hG := hG) := by

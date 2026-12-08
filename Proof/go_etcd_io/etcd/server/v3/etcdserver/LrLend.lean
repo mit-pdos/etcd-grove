@@ -68,9 +68,9 @@ theorem srvLrOwn_lend_core (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (l : 
     iframe Hwg Htt Hbm Hcf
 
 /-- `srvLrOwn_lend_core` from `isServerM`. -/
-theorem srvLrOwn_lend (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem srvLrOwn_lend (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d) :
-    isServerM on s γ ci TM E ρ γr ⊢ srvGoResLp s E -∗
+    isServerM s γ ci TM E ρ γr ⊢ srvGoResLp s E -∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗
       apply.lrOwn E ∗ (apply.lrOwn E -∗ srvGoResLp s E ∗
         dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d)) := by

@@ -2782,6 +2782,19 @@ initializers (`error.go`, `metadatafields.go`) are untranslated: the trust-bound
             'ipersist HErrGRPCCompacted', 'ipersist HerrStringToError',
             'ipersist HErrUserEmpty', 'ipersist HErrInvalidAuthToken', 'ipersist HErrAuthOldRevision',
             'ipersist HErrGRPCNotSupportedForLearner', 'ipersist HErrNoLeader', 'ipersist HErrAuthNotEnabled',
+            # (kvscw, #84, 2026-12-05) the client-side KV refusals
+            'ipersist HErrKeyNotFound', 'ipersist HErrDuplicateKey', 'ipersist HErrTooManyOps',
+            # (kvscw-tw20, #84, 2026-12-06) `ErrInvalidSortOption`, an `EtcdError` grpc's `status` accepts
+            # (its `statusErrOk` only inside `HISO`: a bare `statusErrOk` hypothesis misleads `iframe #`)
+            'ipersist HErrInvalidSortOption',
+            'ihave #HISO : iprop(∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,',
+            '    globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrInvalidSortOption ↦□',
+            '      interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗',
+            '    go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF)',
+            '      (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x)) $$ []',
+            '· iexists xErrInvalidSortOption; iframe HErrInvalidSortOption',
+            '  iapply (EtcdGrove.rpctypes_etcdError_statusErrOk EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc',
+            '    xErrInvalidSortOption)',
             'ihave #HFRS : iprop(□ ∀ e : GoInterfaceOk, globalAddr ErrFutureRev ↦□ GoInterface.ok e -∗',
             '    go_etcd_io.etcd.cache.v3.errorStringSpec e) $$ []',
             '· iintro !> %e He',
@@ -3763,6 +3776,14 @@ _V_HIST = ['watchSendLoopWatchStreamDuration', 'watchSendLoopWatchStreamDuration
            'watchSendLoopControlStreamDuration', 'watchSendLoopProgressDuration']
 _V_WERRS = ['ErrGRPCInvalidAuthToken', 'ErrGRPCAuthOldRevision', 'ErrGRPCUserEmpty',
             'ErrGRPCPermissionDenied', 'ErrGRPCWatchCanceled']
+# (kvscw, #84, 2026-12-05) the indices of `context.Canceled`/`DeadlineExceeded` among `toGRPCErrorMap`'s
+# keys (checked against the literal below, `_EMKEYS`), and the unfolding that decides their messages are
+# neither read error's description nor a KV refusal's nor `authNotEnabledDesc` (`ctxErrDescs`)
+_EMKEYS_CTX = (51, 52)
+_UNF_ALLD = ('unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc '
+             'go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc '
+             'go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc '
+             'go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide')
 SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc'] = dict(
     doc="""Its fact (`v3rpcInit`, `Base.lean`): its error map `toGRPCErrorMap` and counter vector
 `clientRequests` with its label names (the map untranslated: the trust-boundary axiom
@@ -3805,7 +3826,12 @@ specs; until 2026-11-19 the trust-boundary axioms `<X>_init`),
              'ihave Hpi : (go_etcd_io.etcd.cache.v3.etcdserverpbInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ Hd2',
              'icases Hpi with ⟨#HSO, #HST, -, #HDescs⟩',
-             'ihave ⟨#HCL, -⟩ := EtcdGrove.ContextReadErrs.errs_strong $$ Hd1', "-- (incomingof Part B) the context errors are keys of the map, so neither read error's description", 'ihave #HCD : (ctxErrDescs : IProp GF) $$ []', '· ihave #Hci : (_root_.Perennial.context.isInit : IProp GF) $$ []', '  · iapply _root_.Perennial.context.isInit_access $$ Hd1', '  iNamed Hci', '  icases HCanceledCell with ⟨%xc, #Hxc, -⟩', '  unfold ctxErrDescs', '  isplitl []', '  · iexists _; iframe Hxc', '    ihave %hs := KtoGRPCErrorMap $$ %_root_.Perennial.context.Canceled %_ %(by mem_tac) Hxc', '    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 hs', '    ihave ⟨%m1, #D1, %h1⟩ := grpcErrMapAuthOk_key $$ AtoGRPCErrorMap %hv', '    iexists m1; iframe D1; ipureintro; exact h1', '  · iexists _; iframe HDeadlineExceededTy', '    ihave %hs := KtoGRPCErrorMap $$ %_root_.Perennial.context.DeadlineExceeded %_ %(by mem_tac)', '      HDeadlineExceededTy', '    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 hs', '    ihave ⟨%m1, #D1, %h1⟩ := grpcErrMapAuthOk_key $$ AtoGRPCErrorMap %hv', '    iexists m1; iframe D1; ipureintro; exact h1',
+             'ihave ⟨#HCL, -⟩ := EtcdGrove.ContextReadErrs.errs_strong $$ Hd1', "-- (incomingof Part B) the context errors are keys of the map, so neither read error's description", 'ihave #HCD : (ctxErrDescs : IProp GF) $$ []',
+             # (kvscw, #84, 2026-12-05) the map's keys `context.Canceled`, `context.DeadlineExceeded`, with
+             # their messages as descriptions (`KV<i>`): neither read error's nor a KV refusal's
+             '· unfold ctxErrDescs', '  isplitl []',
+             f'  · iexists k{_EMKEYS_CTX[0]}; iframe KP{_EMKEYS_CTX[0]}; iexists _; iframe KD{_EMKEYS_CTX[0]}; ipureintro; {_UNF_ALLD}',
+             f'  · iexists k{_EMKEYS_CTX[1]}; iframe KP{_EMKEYS_CTX[1]}; iexists _; iframe KD{_EMKEYS_CTX[1]}; ipureintro; {_UNF_ALLD}',
              'ihave #HCP : (∃ e : GoInterfaceOk, globalAddr _root_.Perennial.context.Canceled ↦□ GoInterface.ok e ∗',
              '    ⌜_root_.Perennial.errors.IsPointerError e⌝ : IProp GF) $$ []',
              '· iunfold EtcdGrove.errVarLeaf at HCL', '  icases HCL with ⟨%e, #He, %Hl, -⟩',
@@ -3927,6 +3953,9 @@ _FR = 'go_etcd_io.etcd.cache.v3.futureRevDesc'
 _CP = 'go_etcd_io.etcd.cache.v3.compactedDesc'
 _UNFF = f'unfold {_FR}; decide'
 _UNFC = f'unfold {_CP}; decide'
+_UNFK = 'unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc; decide'
+_UNFD = 'unfold go_etcd_io.etcd.cache.v3.dupKeyDesc; decide'
+_UNFT = 'unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide'
 def _key_steps(i, g):
     """`ihave #KV<i> : errMapKeyVar g m`, from `g`'s package's fact; its message."""
     pkg, x = g.rsplit('.', 1)
@@ -3980,6 +4009,7 @@ _GA = r'\(App \(Val \(GoInstruction \(GoLoad go\.error\)\)\) \(App \(Val \(GoIns
 _EMKEYS = re.findall(r'\(Let "\$k\d+" ' + _GA, _V3C)
 _EMVALS = re.findall(r'\(Let "\$v\d+" ' + _GA, _V3C)
 assert len(_EMKEYS) == 53 and len(_EMVALS) == 53, (len(_EMKEYS), len(_EMVALS))
+assert (_EMKEYS.index('context.Canceled'), _EMKEYS.index('context.DeadlineExceeded')) == _EMKEYS_CTX, _EMKEYS
 _RT = 'go_etcd_io.etcd.api.v3.v3rpc.rpctypes.'
 _VIDX = {x: j for j, (x, _) in enumerate(_RPC_MAPVALS)}
 _VMSG = dict(_RPC_MAPVALS)
@@ -3998,7 +4028,7 @@ _st += ['-- the values, from `rpctypes`\' fact',
         'ihave Hrmv : (go_etcd_io.etcd.cache.v3.rpctypesMapVals : IProp GF) $$ []',
         '· ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []',
         '  · iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.api.v3.v3rpc.rpctypes}',
-        '  icases Hri with ⟨' + '-, ' * 45 + '#R⟩',
+        '  icases Hri with ⟨' + '-, ' * 45 + '#R, -⟩',
         '  iexact R',
         'icases Hrmv with ⟨' + ', '.join(f'⟨%v{j}, #VP{j}, #VS{j}, #VD{j}⟩' for j in range(len(_RPC_MAPVALS))) + '⟩',
         '-- the loads, then the map',
@@ -4024,6 +4054,14 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
     else:
         _hmvA = f'fun h => absurd h (by {_UNFA})'
     _xg = _g if _g.startswith('go_etcd_io') else f'_root_.Perennial.{_g}'
+    # (kvscw, #84, 2026-12-05) the KV refusals' descriptions: none is a duplicate-key or too-many-ops
+    # one, and the key-not-found one is `errors.ErrKeyNotFound`'s (its key's message and its value's)
+    _knf = 'etcdserver: key not found'
+    if _kmsg[_i] == _knf or _mv == _knf:
+        assert _g == f'{_ER}.ErrKeyNotFound' and _kmsg[_i] == _knf and _mv == _knf, (_g, _kmsg[_i], _mv)
+        _hkk = _hkv = 'fun _ => rfl'
+    else:
+        _hkk = _hkv = f'fun h => absurd h (by {_UNFK})'
     # (#84 (ii) step 2a) a value with a refusal's description only at the three auth keys
     _AK = ['go_etcd_io.etcd.server.v3.auth.ErrUserEmpty', 'go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthToken',
            'go_etcd_io.etcd.server.v3.auth.ErrAuthOldRevision']
@@ -4033,7 +4071,8 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
     else:
         _hr = '(Or.inl (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide))'
     _st += [f'wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k{_ifr} k{_icp} k{_ian} {_i} {_xg} k{_i} v{_j}',
-            f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv} (by {_UNFA}) ({_hmvA}) {_hr})',
+            f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv}',
+            f'    ⟨by {_UNFD}, by {_UNFT}⟩ ⟨by {_UNFD}, by {_UNFT}⟩ ({_hkk}) ({_hkv}) (by {_UNFA}) ({_hmvA}) {_hr})',
             f'    $$ [$HmE $KP{_i} $KD{_i} $VS{_j} $VD{_j}] as HmE',
             'try wp_auto']
 _st += ['-- the map built: the fact\'s pieces',
@@ -6941,6 +6980,11 @@ PROGRAMS['github_com.mit_pdos.etcd_grove.examples.k8s.authz'] = \
 # (#33 S4) the Antithesis harness, for its closed theorem
 PROGRAMS['github_com.mit_pdos.etcd_grove.examples.raft.antithesis'] = \
     'Proof/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/PkgTable.lean'
+
+# (2026-12-07, #88 W4) bbolt's etcd-API workload's machines (both boot programs run its initializer), for
+# bbolt_etcd_robust
+PROGRAMS['github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi'] = \
+    'Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/PkgTable.lean'
 
 # (fmt1-errno, 2026-11-24) the osfs examples' boot programs, for their closed (crash) theorems
 for _ex in ['crashlog', 'walfs', 'bboltfs']:

@@ -24,8 +24,9 @@ the boot's), under the net extension's registry `π` and the remote library's na
 
 - `wlNodeShare w c addr eps`: client machine `c` of workload `w`, at `addr`, `eps` the members' client addresses
   (not rotated; F7 S13), `eps'` those rotated by `c`: `kv` `kvNodePre kvAll c addr eps'` (M1); `cache`
-  `kvNodePre isPut c addr eps'` (its writer machines are `kvremote.Node` too, serving the store restricted to puts,
-  `kvR isPut`; #84); `watch` `writerNodePre addr eps'` (the writer machine's share: `nodeWatchPre` without its
+  `∃ γc, kvNodePreT cacheG (cacheT γc) c addr eps'` (its writer machines are `kvremote.Node` too, serving the
+  cache's store of the writers' inputs, over the cache's extension of the KV state at a change list `γc`,
+  `client/CacheStore.lean`; #84); `watch` `writerNodePre addr eps'` (the writer machine's share: `nodeWatchPre` without its
   machine-local and pure parts, `nodeWatchPre_of`); `auth` `authNodePre addr eps` (`client/AuthShares.lean`, at the endpoints unrotated, as
   `NodeMain` hands them to `principalOp`; F7 S13, linked by `wp_NodeMainAuth`); other kinds `True` (they have no client machine: `NodeMain` returns).
 - `orchShareF d j`, `nodeShareF d n`: those at the arguments the dispatch computes from the deployment (as M1's
@@ -223,7 +224,8 @@ their machines); the auth arm `authNodePre addr eps` at `eps` itself (what `Node
 def wlNodeShare (w : Workload) (c : w64) (addr : GoString) (eps : List GoString) : IProp GF :=
   if w.kind = W64 0 then kvNodePre (Gg := Gg) kvAll c addr (rotateL eps (sint.nat c))
   else if w.kind = W64 1 then writerNodePre (Gg := Gg) addr (rotateL eps (sint.nat c))
-  else if w.kind = W64 2 then kvNodePre (Gg := Gg) isPut c addr (rotateL eps (sint.nat c))
+  else if w.kind = W64 2 then
+    iprop(∃ γc : GName, kvNodePreT (Gg := Gg) cacheG (cacheT γc) c addr (rotateL eps (sint.nat c)))
   else if w.kind = W64 5 then authNodePre (Gg := Gg) addr eps
   else iprop(True)
 
@@ -294,7 +296,8 @@ theorem wlNodeShare_watch (h : w.kind = W64 1) :
   rw [if_neg (by rw [h]; decide), if_pos h]
 
 theorem wlNodeShare_cache (h : w.kind = W64 2) :
-    wlNodeShare (Gg := Gg) w c addr eps = kvNodePre (Gg := Gg) isPut c addr (rotateL eps (sint.nat c)) := by
+    wlNodeShare (Gg := Gg) w c addr eps =
+      iprop(∃ γc : GName, kvNodePreT (Gg := Gg) cacheG (cacheT γc) c addr (rotateL eps (sint.nat c))) := by
   unfold wlNodeShare
   rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 

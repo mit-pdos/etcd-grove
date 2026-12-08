@@ -841,19 +841,72 @@ theorem errVarLeaf_get [_root_.Perennial.errors.Assumptions] (g : GoString) :
   iframe He
   iapply applyErrIs_leaf e hl $$ Hm
 
+/-- **The auth package's error variables but `ErrAuthNotEnabled`** (#84 part 2 (A), 2026-12-06): the
+errors an auth check, the request side or the admin side returns (`auth.authErrMsgs`' names);
+`ErrAuthNotEnabled` only `Authenticate`/`CheckPassword` return (`auth/store.go:339,367`). -/
+def authErrVarNames : List GoString :=
+  ((go_etcd_io.etcd.server.v3.auth.authErrMsgs).map Prod.fst).filter
+    (· ≠ go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled)
+
+theorem mem_authErrVarNames {g : GoString} :
+    g ∈ authErrVarNames ↔ g ∈ (go_etcd_io.etcd.server.v3.auth.authErrMsgs).map Prod.fst ∧
+      g ≠ go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled := by
+  unfold authErrVarNames; simp [List.mem_filter]
+
+theorem authErrVarNames_sub {g : GoString} (h : g ∈ authErrVarNames) :
+    g ∈ (go_etcd_io.etcd.server.v3.auth.authErrMsgs).map Prod.fst :=
+  (mem_authErrVarNames.1 h).1
+
+/-- **An auth variable other than `ErrAuthNotEnabled` has another message** (#84 part 2 F1): what tells
+its cell from `ErrAuthNotEnabled`'s. -/
+theorem authErrMsgs_msg_ne_ANE {g m : GoString} (hmem : (g, m) ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs)
+    (hg : g ≠ go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled) : m ≠ go!"auth: authentication is not enabled" := by
+  simp only [go_etcd_io.etcd.server.v3.auth.authErrMsgs, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
+  rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+    first | exact absurd rfl hg | decide
+
+/-- `g ≠ ErrAuthNotEnabled` for one of the auth package's variable names: unfold the names (string
+literals) and decide (#84 part 2 (A)). -/
+macro "auth_name_ne" : tactic => `(tactic| (simp only [ne_eq, go_etcd_io.etcd.server.v3.auth.ErrRootUserNotExist, go_etcd_io.etcd.server.v3.auth.ErrRootRoleNotExist, go_etcd_io.etcd.server.v3.auth.ErrUserAlreadyExist, go_etcd_io.etcd.server.v3.auth.ErrUserEmpty, go_etcd_io.etcd.server.v3.auth.ErrUserNotFound, go_etcd_io.etcd.server.v3.auth.ErrRoleAlreadyExist, go_etcd_io.etcd.server.v3.auth.ErrRoleNotFound, go_etcd_io.etcd.server.v3.auth.ErrRoleEmpty, go_etcd_io.etcd.server.v3.auth.ErrPermissionNotGiven, go_etcd_io.etcd.server.v3.auth.ErrAuthFailed, go_etcd_io.etcd.server.v3.auth.ErrNoPasswordUser, go_etcd_io.etcd.server.v3.auth.ErrPermissionDenied, go_etcd_io.etcd.server.v3.auth.ErrRoleNotGranted, go_etcd_io.etcd.server.v3.auth.ErrPermissionNotGranted, go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled, go_etcd_io.etcd.server.v3.auth.ErrAuthOldRevision, go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthToken, go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthOpts, go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthMgmt]; decide))
+
 /-- **`nil` or one of the auth package's error variables** (persistent; the auth plan's E3i,
 2026-10-27): what the auth store's checks return (`auth.authErrIs`, its request side's five), stated
 over the package's message list (`auth.authErrMsgs`), a leaf error (`errLeaf`), so that an error the
 auth layer refuses with is told apart from `etcdserver/errors.ErrNoSpace` (`applyErrVars`'
-`authErrsApart`) and `errors.Is` of it and `ErrNoSpace` is false. -/
+`authErrsApart`) and `errors.Is` of it and `ErrNoSpace` is false. (#84 part 2 (A), 2026-12-06) Never
+`ErrAuthNotEnabled` (`authErrVarNames`), which only `Authenticate`/`CheckPassword` return
+(`auth/store.go:339,367`; `authnErrIs` has it as a disjunct of its own). -/
 def authErrVarIs (err : GoInterface) : IProp GF :=
   iprop(⌜err = GoInterface.nil⌝ ∨ ∃ (g : GoString) (e : GoInterfaceOk),
-    ⌜g ∈ (go_etcd_io.etcd.server.v3.auth.authErrMsgs).map Prod.fst ∧ errLeaf e⌝ ∗
+    ⌜g ∈ authErrVarNames ∧ errLeaf e⌝ ∗
     globalAddr g ↦□ GoInterface.ok e ∗ ⌜err = GoInterface.ok e⌝)
 
 instance authErrVarIs_persistent (err : GoInterface) :
     Persistent (authErrVarIs (GF := GF) err) := by
   unfold authErrVarIs; infer_instance
+
+/-- **`nil` or any of the auth package's error variables, `ErrAuthNotEnabled` included** (persistent;
+#84 part 2 (A)): `authErrVarIs` before it excluded `ErrAuthNotEnabled`; what the lemmas that tell the
+auth package's errors from others' (by their message cells) are stated over, so that they also cover
+`Authenticate`'s `ErrAuthNotEnabled`. -/
+def authErrVarAnyIs (err : GoInterface) : IProp GF :=
+  iprop(⌜err = GoInterface.nil⌝ ∨ ∃ (g : GoString) (e : GoInterfaceOk),
+    ⌜g ∈ (go_etcd_io.etcd.server.v3.auth.authErrMsgs).map Prod.fst ∧ errLeaf e⌝ ∗
+    globalAddr g ↦□ GoInterface.ok e ∗ ⌜err = GoInterface.ok e⌝)
+
+instance authErrVarAnyIs_persistent (err : GoInterface) :
+    Persistent (authErrVarAnyIs (GF := GF) err) := by
+  unfold authErrVarAnyIs; infer_instance
+
+theorem authErrVarAnyIs_of_authErrVarIs (err : GoInterface) :
+    authErrVarIs (GF := GF) err ⊢ authErrVarAnyIs err := by
+  iunfold authErrVarIs
+  iunfold authErrVarAnyIs
+  iintro #H
+  icases H with (%Hn | ⟨%g, %e, %Hg, #Hge, %He⟩)
+  · ileft; ipureintro; exact Hn
+  iright; iexists g, e; iframe Hge; ipureintro
+  exact ⟨⟨(mem_authErrVarNames.1 Hg.1).1, Hg.2⟩, He⟩
 
 /-- **An auth check's error** (persistent; E3i): one `errors.Is` can take (`applyErrIs`) and `nil` or
 one of the auth package's error variables (`authErrVarIs`). -/

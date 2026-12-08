@@ -115,6 +115,25 @@ noncomputable def fsRmdir.impl : val :=
   λ: "name",
     ExternalOp Fs.fsExt.name "Rmdir" (ExternalOp Fs.fsExt.name "CallBegin" "name", "name")
 
+/-- `fsUnlinkat(fd int, name, label string) uintptr`: `CallBegin` of `label` (a path the step does not
+read: `os.RemoveAll`'s model passes the entry's), then the extension's `Unlinkat` of `(token, (fd,
+name))`, `unlinkat(fd, name, 0)` (2026-12-06, #88). -/
+noncomputable def fsUnlinkat.impl : val :=
+  λ: "fd" "name" "label",
+    ExternalOp Fs.fsExt.name "Unlinkat" (ExternalOp Fs.fsExt.name "CallBegin" "label", ("fd", "name"))
+
+/-- `fsRmdirat(fd int, name, label string) uintptr`: `CallBegin` of `label` (not read by the step),
+then the extension's `Rmdirat` of `(token, (fd, name))`, `unlinkat(fd, name, AT_REMOVEDIR)`
+(2026-12-06, #88). -/
+noncomputable def fsRmdirat.impl : val :=
+  λ: "fd" "name" "label",
+    ExternalOp Fs.fsExt.name "Rmdirat" (ExternalOp Fs.fsExt.name "CallBegin" "label", ("fd", "name"))
+
+/-- `fsOpenDirAt(fd int, name string) (int, uintptr)`: the extension's `Openat` of `(fd, name)`,
+`openat(fd, name, O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC)`: `(fd', errno)` (2026-12-06, #88). -/
+noncomputable def fsOpenDirAt.impl : val :=
+  λ: "fd" "name", ExternalOp Fs.fsExt.name "Openat" ("fd", "name")
+
 /-- `fsDirReadNext(fd int) (string, uintptr, uintptr)`: the extension's `DirReadNext`, whose
 `(name, (done, errno))` is returned as goose returns three results, `((name, done), errno)`. -/
 noncomputable def fsDirReadNext.impl : val :=

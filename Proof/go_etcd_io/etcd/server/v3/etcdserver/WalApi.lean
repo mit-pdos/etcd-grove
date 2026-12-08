@@ -922,6 +922,19 @@ the server's history invariant) and re-proves the two laws. -/
       (∃ qp, walAreaHeld h.toWalA qp)) ∗
     ⌜walReadFacts σ⌝)
 
+/-- (wal-hdl-room, 2026-12-06) **`wal.restartOk`'s intro**: its body, exactly (as `wal.bootOk_intro`), so that a proof
+outside the package (`wal.Reopen.specSrv.law_holds`) builds the slot without unsealing it. It adds nothing to the
+definition: no ghost variable of the WAL is updated by it. -/
+theorem wal.restartOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
+    (w : Loc) (σ : StorContents) (Hs : WalHist) :
+    iprop((∃ (h : WalH GF), ⌜h.w = w⌝ ∗ storage.walOpen h 1 ∗ walHistH h (walRestartHist Hs) true ∗
+        ⌜walRead Hs = some σ⌝ ∗ walMetaIs h id cid ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗
+        (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length) ∗
+        (∃ qp, walAreaHeld h.toWalA qp)) ∗
+      ⌜walReadFacts σ⌝) ⊢
+      wal.restartOk (GF := GF) cfg id cid w σ Hs := by
+  unfold wal.restartOk; exact .rfl
+
 /-- (B4-R R4 point 1, 2026-12-05; #50 7430584424 §2) **What a crash restart's `bootstrap` gives the WAL, its rows lent**:
 `wal.restartOk` at the open WAL `h` (a parameter) without the history handle and the area's share, which stay with the
 keep slot's rows (`srvRowsT`'s `.handle` phase) and the code-held share; sealed as `wal.restartOk`. The graceful slot
@@ -932,6 +945,16 @@ keep slot's rows (`srvRowsT`'s `.handle` phase) and the code-held share; sealed 
   iprop(⌜h.w = w⌝ ∗ storage.walOpen h 1 ∗ ⌜walRead Hs = some σ⌝ ∗ walMetaIs h id cid ∗
     ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗
     (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length) ∗ ⌜walReadFacts σ⌝)
+
+/-- (wal-hdl-room, 2026-12-06) **`wal.restartOkL`'s intro**: its body, exactly, so that a proof outside the package
+(`bootstrap.walHandleStepK.law_holds`) builds it without unsealing it. It adds nothing to the definition. -/
+theorem wal.restartOkL_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
+    (w : Loc) (h : WalH GF) (σ : StorContents) (Hs : WalHist) :
+    iprop(⌜h.w = w⌝ ∗ storage.walOpen h 1 ∗ ⌜walRead Hs = some σ⌝ ∗ walMetaIs h id cid ∗
+      ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗
+      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length) ∗ ⌜walReadFacts σ⌝) ⊢
+      wal.restartOkL (GF := GF) cfg id cid w h σ Hs := by
+  unfold wal.restartOkL; exact .rfl
 
 /-- **The lent restart's WAL, its history and the share bundled, are the graceful one's** (`wal.restartOk`). -/
 theorem wal.restartOkL_bundle (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
@@ -948,6 +971,43 @@ theorem wal.restartOkL_bundle (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
     isplitr; · ipureintro; exact Hd
     iexists qp; iexact Ha
   · ipureintro; exact Hf
+
+/-- (hNS H3, 2026-12-07) **What a first start's crash-mode `bootstrap` gives the WAL, its rows lent** (`bootOkK`'s
+crash-mode `Hwal`): `wal.bootOk` at the created WAL `h` (a parameter) without its history handle `walHistH h [] true`
+(in the keep slot's `walNoSaveF`, its second arm), the area's crash token (in `srvWalKeep`) and the area's share (beside
+it in `bootOkK`); sealed as `wal.bootOk`. `wal.bootOk` is unchanged: it is these bundled (`wal.bootOkL_bundle`). -/
+@[no_expose] def wal.bootOkL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
+    (w : Loc) (h : WalH GF) : IProp GF :=
+  iprop(⌜h.w = w⌝ ∗ storage.walOpen h 1 ∗ ⌜walFoldChkFrom walFresh [] = some walFresh⌝ ∗ walMetaIs h id cid ∗
+    ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗
+    ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ IsUnder h.r h.dir ∧
+      cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝)
+
+/-- (hNS H3) **`wal.bootOkL`'s intro**: its body, exactly (as `wal.restartOkL_intro`). -/
+theorem wal.bootOkL_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
+    (w : Loc) (h : WalH GF) :
+    iprop(⌜h.w = w⌝ ∗ storage.walOpen h 1 ∗ ⌜walFoldChkFrom walFresh [] = some walFresh⌝ ∗ walMetaIs h id cid ∗
+      ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗
+      ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ IsUnder h.r h.dir ∧
+        cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝) ⊢
+      wal.bootOkL (GF := GF) cfg id cid w h := by
+  unfold wal.bootOkL; exact .rfl
+
+/-- (hNS H3) **The lent first start's WAL, its history handle, crash token and area share bundled, is
+`wal.bootOk`**. -/
+theorem wal.bootOkL_bundle (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
+    (w : Loc) (h : WalH GF) (qp : Qp) :
+    wal.bootOkL (GF := GF) cfg id cid w h ∗ walHistH h [] true ∗
+      (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) ∗
+      walAreaHeld h.toWalA qp ⊢ wal.bootOk cfg id cid w := by
+  unfold wal.bootOkL wal.bootOk walOpenedH
+  iintro ⟨⟨%Hw, Ho, %Hf, Hm, %Hd, Hp, %Hg⟩, Hr, Hc, Ha⟩
+  iexists h
+  iframe Ho Hr Hm Hp Hc
+  isplitr; · ipureintro; exact Hw
+  isplitr; · ipureintro; exact ⟨Hf, Hd⟩
+  isplitr; · ipureintro; exact Hg
+  iexists qp; iexact Ha
 
 /-- **The read's pure facts** (I1-I4; the slot kept). -/
 theorem wal.restartOk_facts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)

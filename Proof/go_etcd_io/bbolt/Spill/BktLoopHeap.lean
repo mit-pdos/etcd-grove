@@ -83,7 +83,7 @@ theorem wOwns_lens (v : View) :
     iintro H
     icases BigSepL2.bigSepL2_cons.1 $$ H with ⟨Hw, H⟩
     icases (wOwn_true' v it w).1 $$ Hw with ⟨-, #Hks, #Hvs⟩
-    ihave %Hk := srcOwn_len v it.key' w.ks w.key hw.1 $$ Hks
+    ihave %Hk := srcOwn_len v it.key' w.ks w.key hw.1.1 $$ Hks
     ihave %Hv := srcOwn_len v it.value' w.vs w.value hw.2 $$ Hvs
     ihave %Hr := IH $$ H
     ipureintro
@@ -134,11 +134,13 @@ and the page size, out of `wtxW`**, and back. -/
 theorem wtxW_bkt_root_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (c : Loc) (C : BRec)
     (n : Loc) (rn : NRec) (hc : X.t.bs !! c = some C) (hcl : c ∈ X.liveB) (hn : C.ns !! n = some rn)
     (hl : n ∈ X.live) :
-    wtxW (GF := GF) K tx r m X ⊢ ⌜0 < X.v.base.addr⌝ ∗ objOwn X.v c (DFrac.own 1) true (.bkt C) ∗
-      objOwn X.v n (DFrac.own 1) true (.node c rn) ∗ viewCells wq X.v ∗
+    wtxW (GF := GF) K tx r m X ⊢ ⌜0 < X.v.base.addr ∧ srcsAt r.n.loan rn.ws⌝ ∗
+      objOwn X.v c (DFrac.own 1) true (.bkt C) ∗
+      objOwn X.v n (DFrac.own 1) true (.node c rn) ∗ srcRes r.n.loan wq 1 X.v ∗
       tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ 1)} K.db ∗ K.db.[DB, go!"pageSize"] ↦□ W64 4096 ∗
       (objOwn X.v c (DFrac.own 1) true (.bkt C) -∗ objOwn X.v n (DFrac.own 1) true (.node c rn) -∗
-        viewCells wq X.v -∗ tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ 1)} K.db -∗ wtxW K tx r m X) := by
+        srcRes r.n.loan wq 1 X.v -∗ tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ 1)} K.db -∗
+        wtxW K tx r m X) := by
   iintro Hw
   icases (wtxW_split K tx r m X).1 $$ Hw with ⟨Hc, Hcells, ⟨%l, Hmf, %Hl⟩⟩
   ihave %Hnn := mapFields_base_nonnull _ _ _ _ $$ Hmf
@@ -148,11 +150,20 @@ theorem wtxW_bkt_root_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (c
   · unfold BC.core; iexact Hcore
   icases wtxHeap_bkt_node_acc tx (DFrac.own 1) X c C c n C rn hc hc hn hl $$ Hh
     with ⟨Ho, Hno, Hback⟩
+  icases Hst with ⟨Hstk, Hln⟩
+  iunfold loanL at Hln
+  icases Hln with ⟨%Hla, Ha⟩
   rw [decide_eq_true hcl, Hr.1]
-  iframe Ho Hno Hdbf Hps Hcells
+  iframe Ho Hno Hdbf Hps
   isplitr
-  · ipureintro; exact Hnn
+  · ipureintro; exact ⟨Hnn, loansAt_node Hla hc hn⟩
+  isplitl [Hcells Ha]
+  · iunfold srcRes; iframe
   iintro Ho Hno Hcells Hdbf
+  iunfold srcRes at Hcells
+  icases Hcells with ⟨Hcells, Ha⟩
+  ihave Hst : statsTok r m 1 ∗ loanL r.n.loan 1 X.t.bs $$ [Hstk Ha]
+  · iframe Hstk; iunfold loanL; iframe Ha; ipureintro; exact Hla
   rw [← decide_eq_true (p := c ∈ X.liveB) hcl]
   ihave Hh := Hback $$ Ho Hno
   iapply (wtxW_split K tx r m X).2

@@ -33,7 +33,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -141,7 +141,7 @@ theorem EtcdServer.ensureLeadership.wp_proof
     imod saved_pred_alloc (fun (_ : List EntryModel) => iprop(True)) DFrac.discard trivial
       with ⟨%g, #Hg⟩
     ihave #Hdep : kvDep (GF := GF) γr.kv (fun (_ : List EntryModel) => iprop(True))
-        (kvStM E.authOn γr.kv) $$ []
+        (kvStM ρ.kv.au γr.kv) $$ []
     · iunfold kvDep; iright; ipureintro; rfl
     wp_apply HisRead' $$ %cctx %_ %(W64 0) %g %(fun (_ : List EntryModel) => iprop(True)) [Hrrd]
       as %rerr ⟨Hrrd, -, -, -⟩

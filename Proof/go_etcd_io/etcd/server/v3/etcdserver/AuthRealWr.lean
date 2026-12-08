@@ -1560,10 +1560,10 @@ theorem lk_commit (hCm : backend.batchTxBuffered.Commit.spec (GF := GF) (hG := h
   iunfold unRr' at HRr'
   icases HRr' with ⟨Hx, Hlq, %hl⟩
   iapply wp_fupd
-  wp_apply (hCm d.γB d.P W Pk d.be t q0 iprop(True) iprop(True)) $$ [$Hb $Ht $Hq $Hw] as ⟨Hq, -⟩
+  wp_apply (hCm d.γB d.P W Pk d.be t q0 iprop(True) (fun _ => iprop(True))) $$ [$Hb $Ht $Hq $Hw] as ⟨Hq, -⟩
   · isplitr
     · itrivial
-    iapply commitReq_true
+    iapply commitReqD_true
   imod real_return γ d s0 q0 bs st hs w Hv hl $$ [$Hinv $Hx $Hlq $Hro $Hsw $Hq] with HT
   imodintro
   iapply HΦ
@@ -1985,10 +1985,10 @@ theorem real_forceCommit (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG 
   iintro ⟨#Hpkg, #Hb, #Hinv⟩ !> %Φ ⟨⟨HT, HHk⟩, Hw⟩ HΦ
   imod real_borrow γ d s0 q0 $$ [$Hinv $HT] with ⟨%cs, %hs, %rc, %w, %st, Hlq, Hro, Hbt, Hsw, Hq, %Hbr⟩
   iapply wp_fupd
-  wp_apply (hFC d.γB d.P W Pk d.be q0 iprop(True) iprop(True)) $$ [$Hb $Hq $Hw] as ⟨Hq, -⟩
+  wp_apply (hFC d.γB d.P W Pk d.be q0 iprop(True) (fun _ => iprop(True))) $$ [$Hb $Hq $Hw] as ⟨Hq, -⟩
   · isplitr
     · itrivial
-    iapply commitReq_true
+    iapply commitReqD_true
   imod real_unborrow γ d s0 q0 cs hs rc w st Hbr.1 Hbr.2.1 Hbr.2.2 $$ [$Hinv $Hbt $Hlq $Hro $Hsw $Hq] with HT
   imodintro
   iapply HΦ
@@ -2800,10 +2800,14 @@ lock share of the history agrees with the half (so the buckets are at its last s
 and the half; with the batch lock's `rbOwn r`, the claimed part's eighth of each auth bucket's element agrees with
 `r` there (`rbOwnInR_rbOwn_agree`), so `r`'s auth buckets are the readers' contents, which hold the last state
 (`viewAt`, revision at least 1: `lend_bucketsAt`); `RL` given back returns the borrow (`real_unborrow`). -/
-theorem real_bkLend (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) :
-    realInv (GF := GF) γ d s0 q0 ⊢ authBkLend γ.γa γ.γc d := by
+theorem real_bkLend1 (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) :
+    realInv (GF := GF) γ d s0 q0 ⊢ □ ∀ (hs : List auth.AuthState) (st : auth.AuthState), ⌜hs.getLast? = some st⌝ -∗
+    ⌜1 ≤ st.revision⌝ -∗ auth.authWTok γ.γc -∗ auth.authHistHalf γ.γa hs ={⊤}=∗
+      ∃ RL : IProp GF, RL ∗
+        □ (∀ r : GMap GoString backend.BktData, RL -∗ backend.rbOwn d.γB r -∗
+            ⌜authBucketsAt st r⌝ ∗ RL ∗ backend.rbOwn d.γB r) ∗
+        (RL ={⊤}=∗ auth.authWTok γ.γc ∗ auth.authHistHalf γ.γa hs) := by
   iintro #Hinv
-  iunfold authBkLend
   iintro !> %hs %st %hl %h1 HT Hh
   imod real_borrow γ d s0 q0 $$ [$Hinv $HT] with ⟨%cs, %hs', %rc, %w, %st', Hlq, Hro, Hbt, Hsw, Hq, %Hb⟩
   obtain ⟨hl', hv, hrc⟩ := Hb
@@ -2826,6 +2830,99 @@ theorem real_bkLend (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) :
     imod real_unborrow γ d s0 q0 cs hs rc w st hl hv hrc $$ [$Hinv $Hbt $Hlq $Hro $Hsw $Hq] with HT
     imodintro
     iframe HT Hh
+
+/-- **Retire, keeping the observation** (`authBkLend`'s second clause; no-mode N3 m5a, 2026-12-06): `real_retire`,
+where the idle buckets' claimed part (`rbOwnInR`, which the retirement drops) is kept as the observation `RL`: its
+contents are the readers' `cs`, at the history's last state (the lock's share agrees with the half shown), so with
+the batch lock's `rbOwn r` the buckets of `r` hold that state (`lend_bucketsAt`). -/
+theorem real_retireObs (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) :
+    realInv (GF := GF) γ d s0 q0 ∗ vaultInv γ.γa γ.γv ⊢ □ ∀ (hs : List auth.AuthState) (st : auth.AuthState),
+    ⌜hs.getLast? = some st⌝ -∗ ⌜1 ≤ st.revision⌝ -∗ auth.authWTok γ.γc -∗ auth.authPubTok γ.γa -∗
+    auth.authHistHalf γ.γa hs ={⊤}=∗
+      auth.authHistHalf γ.γa hs ∗ auth.authRetired γ.γc ∗
+      ∃ RL : IProp GF, RL ∗
+        □ (∀ r : GMap GoString backend.BktData, RL -∗ backend.rbOwn d.γB r -∗
+            ⌜authBucketsAt st r⌝ ∗ RL ∗ backend.rbOwn d.γB r) := by
+  iintro ⟨#Hinv, #Hvi⟩
+  iintro !> %hs0 %st %hl0 %h1 HT Hpt Hh
+  iunfold realInv at Hinv
+  iinv Hinv with Hi Hclose
+  iunfold realSt at Hi
+  icases Hi with ⟨%cs, %sa, %su, %sr, %ja, %ju, %jr, %p, Hc, Hl⟩
+  icases Hl with (⟨>Hs, >Hr, Hp, Hb⟩ | ⟨Hpt', Hp, Hq, >HT', Hbt⟩ | ⟨Hcur, Hr, Hpr, >HT', Hbt⟩)
+  · icases Hb with (Hid | Hbb)
+    · iunfold bkIdle at Hid
+      icases Hid with ⟨%hs, %rc, %w, >Hlq, >Hro, >Hbt, -, Hq, >%Hid⟩
+      ihave %Heq := auth.authHistHalf_lockQ_agree γ.γa hs0 hs $$ Hh Hlq
+      subst Heq
+      have hst : st = sa := by rw [hl0] at Hid; exact Option.some.inj Hid.1
+      subst hst
+      ihave Hbt : batchTok γ $$ [Hbt]
+      · iunfold batchTok; iexists _; iexact Hbt
+      iunfold liveP at Hs
+      icases Hs with ⟨Hpq, Hlv⟩
+      iunfold auth.authPubTok at Hpt
+      icases Hpt with ⟨%p2, Hpt⟩
+      iunfold auth.authPubQ at Hpt Hpq
+      ihave %Ha := monoNatAuthOwn_agree γ.γa.pub _ _ p p2 $$ Hpq Hpt
+      obtain ⟨-, hp⟩ := Ha
+      subst hp
+      iunfold bkCommon at Hc
+      icases Hc with ⟨Ha, Hu, Hr', #Hsa, #Hsu, #Hsr, >%Hv⟩
+      have hv : viewAt ⟨st, st, st⟩ ⟨cs go!"auth", cs go!"authUsers", cs go!"authRoles"⟩ := by
+        obtain ⟨-, hsu, hsr, -⟩ := Hid
+        have h := Hv.1
+        rw [hsu, hsr] at h
+        exact h
+      have hrc : ∀ n, n ∈ authBktL → bktOf rc n = cs n := Hid.2.2.2.2.2.2
+      imod Hclose $$ [Ha Hu Hr' Hp Hq HT Hpt Hbt]
+      · inext
+        iunfold realSt
+        iexists cs, st, su, sr, ja, ju, jr, p
+        isplitl [Ha Hu Hr']
+        · iunfold bkCommon; iframe Ha Hu Hr'; iframe #; ipureintro; exact Hv
+        iright; ileft
+        isplitl [Hpt]
+        · iunfold auth.authPubQ; iexact Hpt
+        iframe Hp Hq HT Hbt
+      iunfold vaultInv at Hvi
+      iinv Hvi with Hv' Hvclose
+      iunfold pubVault at Hv'
+      icases Hv' with (⟨-, >Hlv'⟩ | >Hsucc)
+      · iexfalso; iapply token_exclusive $$ Hlv Hlv'
+      imod Hvclose $$ [Hpq Hlv]
+      · inext
+        iunfold pubVault
+        ileft
+        iframe Hlv
+        iexists p, ja, st
+        iframe Hsa
+        isplitl [Hpq]
+        · iunfold auth.authPubQ; iexact Hpq
+        ipureintro; obtain ⟨-, h1, -, h3, -⟩ := Hv; omega
+      imodintro
+      iframe Hh Hr
+      iexists iprop(rbOwnInR d.γB (fun n => n ∈ authBktL) rc)
+      iframe Hro
+      iintro !> %r Hro Hown
+      icases rbOwnInR_rbOwn_agree d.γB (fun n => n ∈ authBktL) rc r $$ [$Hro $Hown] with ⟨Hro, Hown, %Hag⟩
+      iframe Hro Hown
+      ipureintro
+      exact lend_bucketsAt hv h1 hrc Hag
+    · iunfold bkBatch at Hbb
+      icases Hbb with ⟨>HT', -⟩
+      iexfalso; iapply wTok_excl γ.γc $$ [$HT $HT']
+  · iexfalso; iapply wTok_excl γ.γc $$ [$HT $HT']
+  · iexfalso; iapply wTok_excl γ.γc $$ [$HT $HT']
+
+/-- **The lend and the retirement keeping the observation** (`authBkLend`). -/
+theorem real_bkLend (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) :
+    realInv (GF := GF) γ d s0 q0 ∗ vaultInv γ.γa γ.γv ⊢ authBkLend γ.γa γ.γc d := by
+  iintro ⟨#Hinv, #Hvi⟩
+  iunfold authBkLend
+  isplitr
+  · iapply real_bkLend1 γ d s0 q0 $$ Hinv
+  · iapply real_retireObs γ d s0 q0 $$ [$Hinv $Hvi]
 
 end wr
 

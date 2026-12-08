@@ -45,7 +45,7 @@ and live set over strict M1's store; the deleter `lease.rdAt (mvcc.api.mvccLease
 theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (π0 : ApplyPhys) (P : backend.BParams) (d' : mvcc.KBReal) (g : GoFunc)
     (up' : Loc) (opts' : apply.ApplierOptions) (w0 : GoInterface) (RD0 : IProp GF)
-    (al ast lp cl : Loc) (x : apply.ApplyKV) (A' : List EntryModel) (L : List w64) (on : Bool)
+    (al ast lp cl : Loc) (x : apply.ApplyKV) (A' : List EntryModel) (L : List w64)
     (st : auth.AuthState) (hxl : x.log.length ≤ (kvModel γr.kv A').length)
     (hnl : ∀ (k : GoString) (id : w64),
       mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id → id ∈ L)
@@ -57,7 +57,7 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
       E.Wt none ∗
       mvcc.api.mvccOpen E.γ ∗
       mvcc.api.mvccBackend E.γ (1 : Qp).half d' (batchLockInv (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P)) ∗
-      token γL ∗ inv shareN (srvShare E.γ d' γL) ∗
+      token γL ∗ inv shareN (srvShare E.γ d' γL) ∗ srvShareQ E.γ d' ∗
       backend.plHookRO d'.γB g ∗
       lease.leaseOwn (mvcc.api.mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))) ∗
       lease.lessorRdOf (mvcc.api.mvccLeases E.γ) ∗
@@ -67,22 +67,22 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d') ∗
       srvBeRO d' ∗ backend.bkRPool d'.γB d'.P d'.be ∗ apply.bkRT d' ∗ dghostVar E.γlv (DFrac.own 1) false ∗
       revAuth E x.log ∗
-      kvAuthM on s (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL) (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) st ∗
+      kvAuthM s (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL) (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) st ∗
       srvWAddr s ↦□ w0 ∗
       waitOk w0 RD0 (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ∗
       RD0 ⊢
     |={⊤}=> ∃ x' : apply.ApplyKV,
       ⌜x'.log = kvModel γr.kv A' ∧ x'.chain = apply.alarmChain E.authOn false false ∧
         x'.crev = crevOf γr.kv A'⌝ ∗
-      srvApplyKVM on s (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL) ρ.wait x' st := by
-  iintro ⟨#Hub, Huo, Hua, HwSt, HcrO, HWtn, HmO, HmB, HtkL, #HshL, #Hhk, Hlo, Hlr, Hrv, HLt, Hrdat, HRD, Hbe, Hγbe, #Hro,
+      srvApplyKVM s (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL) ρ.wait x' st := by
+  iintro ⟨#Hub, Huo, Hua, HwSt, HcrO, HWtn, HmO, HmB, HtkL, #HshL, HrQL, #Hhk, Hlo, Hlr, Hrv, HLt, Hrdat, HRD, Hbe, Hγbe, #Hro,
     Hpl, Hrt, Hlv, Hra, Hauar, #Hw, #Hwok, HRD0⟩
   ihave #Hlk := leasesKnown_of_items (GF := GF) L _ hnl
   imodintro
   iexists ⟨kvModel γr.kv A', apply.alarmChain E.authOn false false, crevOf γr.kv A'⟩
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl⟩
-  iapply (srvApplyKVM_open _ _ _ _ _ _).2
+  iapply (srvApplyKVM_open _ _ _ _ _).2
   iexists _
   iframe Hua
   isplitr
@@ -128,11 +128,11 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
     iunfold apply.cmpOwn
     simp only [snapE_γs, snapE_γ]
     iframe HmO HcrO
-  isplitl [Hbe Hγbe Hpl Hrt Hlv]
+  isplitl [Hbe Hγbe Hpl Hrt Hlv HrQL]
   · iunfold srvBeOwn
     iexists d'
     simp only [snapE_γbe, snapE_γlv, snapE_BkTie, snapE_γ, snapE_γl]
-    iframe Hbe Hγbe Hro Hpl Hrt Hlv HshL
+    iframe Hbe Hγbe Hro Hpl Hrt Hlv HshL HrQL
   isplitl [Hra]
   · rw [revAuth_snapE]
     iunfold revAuth at Hra
@@ -159,29 +159,21 @@ auth store and lessor the server's) and the auth resource on the new backend at 
 with the new environment's lenses of the store's half (`rwLens_authBeOn`, `roLends_authBeOn`). -/
 theorem kvAuthM_snap {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (π0 : ApplyPhys)
     (P : backend.BParams) (d' : mvcc.KBReal) (g : GoFunc) (up' : Loc) (opts' : apply.ApplierOptions) (al ast lp cl : Loc)
-    (ua : GoInterface) (γr : ReadNames) (A' : List EntryModel) (hany : E.authMode ≠ .any)
+    (ua : GoInterface) (γr : ReadNames) (A' : List EntryModel) (hany : E.authMode ≠ .any) (hon : E.authMode.isOn = true)
     (hopts : opts'.AuthStore' = auth.authIface ast ∧ opts'.Lessor' = lease.lessorIface lp) :
     apply.uberIs (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL) up' opts' ∗
       srvAuthStoreAddr s ↦□ auth.authIface ast ∗ srvLessorAddr s ↦□ lease.lessorIface lp ∗
       snapAuthRowM E.authMode s E ua ast γr A' d' (batchLockInv (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P)) g ⊢
-    kvAuthM E.authOn s (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL)
+    kvAuthM s (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL)
       (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface)
       (kvAuth γr.kv A') := by
   iintro ⟨#Hub, #Hauf, #Hlef, Hrow⟩
   cases hM : E.authMode with
   | any => exact absurd hM hany
-  | offN γo =>
-    obtain rfl := E.offN_default hM
-    have hon : E.authOn = false := by simp [apply.AEnv.authOn, hM]
-    rw [hon]
-    simp only [snapAuthRowM, kvAuthM]
-    unfold srvAuthApplyRes
-    simp only [snapE_authMode]
-    try rw [hM]
-    iexact Hrow
+  | offN γo => simp [hM, auth.AuthMode.isOn] at hon
   | on γa =>
-    have hon : E.authOn = true := by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]
-    rw [hon]
+    have hon' : E.authOn = true := by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]
+    try rw [hon']
     simp only [snapAuthRowM, kvAuthM]
     icases Hrow with ⟨#Hub0, Hrow⟩
     iunfold srvUberBase at Hub0

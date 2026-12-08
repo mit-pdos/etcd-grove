@@ -31,12 +31,13 @@ theorem EtcdServer.RemoveMember.wp_proof
     (hChk : EtcdServer.checkMembershipOperationPermission.spec (GF := GF) (hG := hG))
     (hEnum : raftpb.ConfChangeType.Enum.spec (GF := GF) (hG := hG)) :
     EtcdServer.RemoveMember.spec (GF := GF) (hG := hG) := by
-  intro s E ctx cd tok id Pin Pm Qm Qin n
-  wp_start as ⟨#Hau, #Hlb, #Hctx, #Hlib, #HtokC, HRD, HPin, HPm, #Hmay, #Hconf⟩
+  intro s E ctx cd tok au id Pin Pm Qm Qin n
+  wp_start as ⟨#Hau, #Hlb, #Hctx, #Hlib, #HtokA, #Hdis, HRD, HPin, HPm, #Hmay, #Hconf⟩
+  ihave #HtokC := auth.tokGate_of_au au E.authMode (GoInterface.ok ctx) tok $$ [$HtokA $Hdis]
   iunfold mayRemoveOk at Hmay
   iunfold configureRemoveOk at Hconf
   (try wp_auto)
-  wp_apply (hChk s E ctx cd tok n) $$ [$HRD] as %err ⟨HRD, #HoutC, #Hvar⟩
+  wp_apply (hChk s E ctx cd tok au n) $$ [$HRD] as %err ⟨HRD, #HoutC, #Hvar⟩
   · iframe #
   ihave #Hout := adminOut_of_C _ _ _ _ _ $$ HoutC
   iunfold adminOut at Hout

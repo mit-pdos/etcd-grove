@@ -19,6 +19,7 @@ snapshot's window (`SnapSendBranch.mergedCreate_window`) makes the snapshot's:
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapSendBranch
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MergedImageOn
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvStop
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.TrackedLemmas
 
@@ -100,13 +101,13 @@ of the applied log (`bkRestAtM`, `mergedImgM`'s). -/
 theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : ReadNames) (ai : w64)
     (A : List EntryModel) (d : mvcc.KBReal) (f : w64 → w64) (st : ApplyState) (W : IProp GF)
     (D : backend.Data) (hcK : ciKeys d.P) (hRB : ∀ n ∈ restBuckets, d.P.RB n = true)
-    (hci : ciEff γA st.k = ai) (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM E.authOn γr A) f) (c : w64) :
+    (hci : ciEff γA st.k = ai) (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f) (c : w64) :
     freezeY γA st ∗
       backend.rbOwnIn d.γB membership.clusterBkts
-        (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+        (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
       backend.rbPart d.γB (restSet E.authMode)
-        (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+        (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
       backend.bStopView d.γB d.P W (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) D ∗
       -- (claim tie step 4, A3) the apply thread's half of the backend's claim ghost
@@ -115,7 +116,7 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
         go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta ai ∧
       (∃ t : w64, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes = encMeta t) ∧
-      bkRestAtM E.authMode (if E.lg then appliedTableM E.authOn γr A else []) γr.kv.c0
+      bkRestAtM E.authMode (if E.lg then appliedTableM γr A else []) γr.kv.c0
         γr.raft.raft.boot (γr.raft.pre ++ A) D ∧
       claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = c⌝ ∗
@@ -126,7 +127,7 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
   icases Hsv with ⟨-, HPk, -, Hhk, Hr, -, -⟩
   ihave Hnone := backend.rbPart_none (GF := GF) d.γB (∅ : GMap GoString backend.BktData)
   icases snapObsAR cl γA d.γB d.P hcK st (restSet E.authMode)
-    (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+    (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk (fun _ => False) ∅
     (backend.hkData d.P D) (backend.rbData d.P D) c $$ [HY Hrc Hrn Hnone Hck] HPk Hhk Hr
     with ⟨%h, %t, %htk, #Hpr⟩
@@ -148,66 +149,120 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
   rw [hmt, ← hci]
   iexact Hpr
 
+/-- **At the auth setting `false`, a committed log's auth state is the start's** (no-mode N3 m5a):
+the KV invariant keeps no admin entry above `c0` (`kvInv`'s `γk.au = false → noAdminAbove`), and the
+committed log `A` has the requested entries of a prefix of the invariant's (`srvReqLogLb_of_rlogLb`),
+so its fold's auth state is `srvAuthSt0` (`kvAuth_noAdmin`). -/
+theorem kvAuth_st0_of_lb (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
+    (hau : γk.au = false) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
+      ⌜kvAuth γk A = srvAuthSt0⌝ := by
+  have hT : ∀ (N : Namespace), (↑N : CoPset) ⊆ ⊤ := fun _ _ _ => CoPset.mem_full
+  iintro #Hinv #Hr #HA
+  imod srvReqLogLb_of_rlogLb γ ⊤ (hT _) A $$ Hr HA with ⟨%L₀, #HL₀, %heqv⟩
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub_of (hT kvN)
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  ihave ⟨HL, %Hp⟩ := srvReqLogLb_prefix γ L L₀ $$ [HL HL₀]
+  · iframe HL HL₀
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+  imodintro
+  ipureintro
+  obtain ⟨-, -, -, hc, -, -, -, -, -, hna⟩ := Hok
+  have hst : kvFold γk A = kvFold γk L₀ := by
+    obtain ⟨hA, hB, hops⟩ := heqv
+    unfold kvFold
+    rw [kvRaftOfOn_ops γk.c0 γk.ch0 A _ (srvIdxOkW_above _ _ A hA hc),
+      kvRaftOfOn_ops γk.c0 γk.ch0 L₀ _ (srvIdxOkW_above _ _ L₀ hB hc), hops]
+  have h0 : noAdminAbove γk.c0 L₀ := by
+    intro m hm
+    exact hna hau m (Hp.subset hm)
+  have e : kvAuth γk A = kvAuth γk L₀ := by unfold kvAuth; rw [hst]
+  rw [e]
+  exact kvAuth_noAdmin γk L₀ h0
+
 /-- **The image clause of the stopped backend's data** (the restart plan's R2b-3d stage 5a; the
 pure part of `merged_image`; R6, 2026-11-07: over `mergedImgM` and mvcc's `mvccImage`, until then
-`mergedObs` and `imageAt`): the window's image `mergedImgM` (auth off) of `D` at the applied index
-`ai` of the applied log `A`, at the server with the KV's start values, is `srvDiskImage`'s backend
-clause at the KV names: the server's parts `imageRestAt`, the state reachable and short, and mvcc's
-image of the KV model's history at its compaction revision. -/
+`mergedObs` and `imageAt`; no-mode N3 m5a, 2026-12-06: at `E.authMode = .on γa` with the
+deployment's auth setting `false`, `merged_imageOn`'s pure part, until then with auth off, over
+`isServer` and `kvApplied`): the window's image `mergedImgM` of `D` at the applied index `ai` of the
+applied log `A` (`kvAppliedOn`, at the auth state `sa`), with the auth buckets at `sa` (the auth row's
+lent part), at the server with the KV's start values, is `srvDiskImage`'s backend clause at the KV
+names: the server's parts `imageRestAt` (the auth buckets at `srvAuthSt0`: `kvAuth_st0_of_lb`), the
+state reachable and short, and mvcc's image of the KV model's history at its compaction revision. -/
 theorem stop_imageAt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ai : w64) (A : List EntryModel)
-    (x : apply.ApplyKV) (D : backend.Data) (hM : E.authMode = .off)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γa : auth.AuthNames) (ai : w64)
+    (A : List EntryModel) (x : apply.ApplyKV) (sa : auth.AuthState) (D : backend.Data)
+    (hM : E.authMode = .on γa) (hau : γr.kv.au = false)
     (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []]) :
-    mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗ isServer s γ ci TM E ρ γr ∗
-      kvApplied γr.raft γr.kv A x ⊢
-      |={⊤}=> kvApplied γr.raft γr.kv A x ∗
+    mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗ ⌜authBucketsAt sa D⌝ ∗
+      isServerM s γ ci TM E ρ γr ∗ kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ⊢
+      |={⊤}=> kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗
         ⌜imageRestAt γr.kv γr.raft.raft.boot ai (γr.raft.pre ++ A) D ∧
           imageStOk (kvModel γr.kv A) (crevOf γr.kv A)⌝ ∗
         (∃ u : Bool, mvcc.api.mvccImage D (kvModel γr.kv A) (crevOf γr.kv A) u) ∗
         -- (keepfix (c) step 1) the stored pair's row (`mergedImgM`'s)
         □ (⌜ai = W64 0⌝ ∨ srvCIPair γr.raft.raft.cl ai (metaTermOf D)) := by
-  iintro ⟨#Hmi, #Hsrv, Hka⟩
-  iunfold isServer at Hsrv
-  icases Hsrv with ⟨-, -, -, Hat, -, -⟩
-  iunfold srvAtomics at Hat
-  icases Hat with ⟨-, -, Hki⟩
-  iunfold srvKVInvs at Hki
-  icases Hki with ⟨#Hki, -, #Hrl, -, -, -, %Hlmk, -⟩
-  ihave %hraft := srvRaftLogInv_fresh γr.raft $$ Hrl
-  iunfold kvApplied at Hka
-  icases Hka with ⟨Hka, %hx⟩
-  iunfold kvAppliedL at Hka
-  icases Hka with ⟨#HA, Hhi, Hcert, %hlog⟩
-  imod kv_log_plain γr.raft γr.kv A $$ Hki Hrl HA with %Hpl0
-  imodintro
-  isplitl [Hhi Hcert]
-  · iunfold kvApplied
-    iunfold kvAppliedL
-    iframe HA Hhi Hcert
-    ipureintro; exact ⟨hlog, hx⟩
+  iintro ⟨#Hmi, %hab, #Hsrv, Hka⟩
   iunfold mergedImgM at Hmi
-  icases Hmi with ⟨%hmi, ⟨%u, #Him⟩, #Hpr⟩
-  obtain ⟨hci', hterm, hrest, hre, -⟩ := hmi
-  rw [hM] at hrest
-  simp only [auth.AuthMode.isOn, appliedTableM_false] at hrest
-  unfold appliedTable at hrest
+  icases Hmi with ⟨%hobs, ⟨%u, #Him⟩, #Hrow⟩
+  obtain ⟨hci, hterm, hrest, hre⟩ := hobs
+  iunfold isServerM at Hsrv
+  icases Hsrv with ⟨-, -, -, Hat, -, -⟩
+  iunfold srvAtomicsM at Hat
+  icases Hat with ⟨-, -, Hki⟩
+  ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hki
+  ihave #Hinvs := srvKVInvsM_true s E γr $$ Hki
+  iunfold srvKVInvs at Hinvs
+  icases Hinvs with ⟨#HkI, -, #HrI, -⟩
+  ihave %hraft := srvRaftLogInv_fresh γr.raft $$ HrI
+  iunfold kvAppliedOn at Hka
+  icases Hka with ⟨Hal, %Hch'⟩
+  iunfold kvAppliedLOn at Hal
+  icases Hal with ⟨#HA, Hhi, Hc, %Hl⟩
+  imod kv_log_plainOn γr.raft γr.kv A $$ HkI HrI HA with %Hpl
+  imod kvAuth_st0_of_lb γr.raft γr.kv A hau $$ HkI HrI HA with %hst0
+  have hlm : γr.kv.lm = E.lm := (Hrw rfl).1
+  imodintro
+  isplitl [Hhi Hc]
+  · iunfold kvAppliedOn
+    isplitl [Hhi Hc]
+    · iunfold kvAppliedLOn
+      iframe HA Hhi Hc
+      ipureintro; exact Hl
+    ipureintro; exact Hch'
+  have hxl : x.log = kvModel γr.kv A := by unfold kvModel kvFold; rw [← Hl]
+  have hsa : sa = kvAuth γr.kv A := by unfold kvAuth kvFold; rw [← Hl]
   have hpre : γr.raft.pre = [] := by rw [hraft]
-  have hn : E.lg = false →
-      (kvTableOf γr.kv.c0 γr.kv.ch0 [] (claimMask γr.kv.c0 (γr.raft.pre ++ A))).ids = [] := by
-    intro hlg
-    have hpl : plainLogM .none A := by
-      have := Hpl0.1
-      rw [Hlmk, apply.AEnv.lm_of_lg_false hlg] at this
-      exact this
-    rw [hpre, List.nil_append, kvTableOf_plainM _ _ _ (plainLogM_claimMask _ hpl)]; rfl
-  have hrestL := bkRestAtL_of_M_off E.lg hn hrest
-  rw [← hlog, ← hx.2]
+  rw [hM] at hrest
+  have hT : (if E.lg then appliedTableM γr A else []) =
+      kvLeases γr.kv (γr.raft.pre ++ A) := by
+    cases hlg : E.lg
+    · have hl0 : γr.kv.lm = .none := hlm.trans (apply.AEnv.lm_of_lg_false hlg)
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      rw [hpre, List.nil_append, kvLeasesOn_none _ A (hl0 ▸ Hpl)]
+    · simp only [↓reduceIte, auth.AuthMode.isOn, appliedTableM_true]
+  rw [hT] at hrest
+  obtain ⟨f, hf, hb⟩ := hrest
   isplitr
-  · ipureintro; exact ⟨⟨hci', hterm, hrestL⟩, hre⟩
+  · ipureintro
+    refine ⟨⟨hci, hterm, ⟨f, ?_, fun n hn hna => ?_⟩, ?_⟩, ?_⟩
+    · simpa [hpre] using hf
+    · have h := hb n hn (by
+        by_cases hc : membership.clusterBkts n
+        · exact Or.inl hc
+        · exact Or.inr ⟨hc, hna⟩)
+      simpa [hpre] using h
+    · rw [← hst0, ← hsa]; exact hab
+    · rw [← hxl, ← Hch'.2]; exact hre
   isplitr
   · iexists u
+    rw [← hxl, ← Hch'.2]
     iexact Him
-  iexact Hpr
+  iexact Hrow
 
 end proof
 

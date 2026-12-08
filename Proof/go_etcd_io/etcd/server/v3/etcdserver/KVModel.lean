@@ -67,12 +67,12 @@ theorem backendStep_plain (lt : LeaseTable) (rq : apply.IRRModel) (log : mvcc.Lo
     rfl
   case txn =>
     obtain ⟨t, hop, h⟩ := h
-    obtain ⟨-, -, hp⟩ := hp
+    obtain ⟨-, -, hp, -⟩ := hp
     simp only [hop]
     rcases h with ⟨rfl, hn⟩ | ⟨rfl, -, hig⟩
     · rw [if_neg (fun h => hn (hp t hop) h.1)]; rfl
-    · rw [if_pos ⟨hig, txn.pathsLeaseOk_plain _ _ _
-        (txn.txnPlain_branch t (txn.txnOk (mvcc.stateAfter log) t) (hp t hop))⟩]; rfl
+    · rw [if_pos ⟨hig, txn.pathsLeaseOk_plainK _ _ _
+        (txn.txnPlainK_branch t (txn.txnOk (mvcc.stateAfter log) t) (hp t hop))⟩]; rfl
   all_goals (rcases h with h | h <;> (rw [h]; rfl))
 
 /-- **The chain's relation on a plain request is the function**, unless the chain is not

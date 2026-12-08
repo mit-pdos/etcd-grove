@@ -26,7 +26,95 @@ that moved, so a reference `notes/STATUS.md, "..."` to one of them resolves ther
 record is `notes/decisions.md`; the Rocq development's notes are on branch `main`
 (`git show main:notes/STATUS.md`).
 
-## Soundness bug: `proto.MarshalIRR` and the `txn.Warn*` warnings read request fields their pre does not own (found 2026-12-06, #84, the review of the strengthened error arm; `MarshalIRR` FIXED by narrowing, R1 option (b′), branch `kvscw-r1/2026-12-06`, and again for the presence-only sub-messages' `unknownFields`, kvscw-r1d; the warnings open)
+## Theorem A's open laws (`etcdBootCOff_holds`, `Proof/.../dist/crash/EtcdBootCOff.lean`)
+
+The named laws theorem A still takes as hypotheses (none is an axiom; no top-level statement takes them), with what
+discharges each:
+- `hF0e` (`memberCrash.memberFirstCrashF0e.law`): hf0e's track (S3).
+- `hR` (`memberCrash.memberFirstCrashR.law`): B4-R.
+- `hNSF`, `hNSC` (`NewServer.arm.law` at `(gen, fresh)`, `(gen, crashed)`): hNS H6 and H8.
+- `hServe` (`Serve_dist.specCanon`): the Serve one-spec work.
+- `hBK` (`bootstrap.firstK.law`, `dist/BootFirstK.lean`; hNS H3, 2026-12-07, coordinator-E #84 7469560227 Q1): the
+  first start's crash-mode contract `bootstrapContractK` at the dist shape; discharged by **H7** (the contract proved
+  from `bootstrap`'s cores, with #85's `isMemberBootstrapped` over the network). Open points for H7 recorded in the
+  ledger entry and `FirstContractK.lean`'s header: F5 (`wal.Unsaved`'s `false`/error answers on a blank WAL), Q4 (the
+  name `db`'s claim split: `bootOkK`'s crash `Hpath` gives code `srvRowShare` while `KeepB`'s `srvDbName` holds the
+  claim whole, as for B4-R's `bootOkRK`), and F3 (the slot's witness identified with the post's from `srvOpenKey`,
+  H4).
+(`hCrashC` is proved: the server Link's `wp_bootstrapCrashContract`.)
+
+## No-mode N3 m5a: one KV invariant, the auth setting a deployment fact (2026-12-06, branch `nomode-n3-5a-req/2026-12-06`)
+
+`KVNames.au : Bool` is a deployment's auth setting. Every server is built at `E.authMode = .on γa`, and it runs its
+auth store, which stays disabled when `au = false`. The merged `kvInv` carries `γk.au = false → noAdminAbove γk.c0 L`.
+No admin entry commits at `au = false`: the off permits propose only plain requests, compactions, grants and
+revocations (`KVPropOff.lean`), and the admin permits require `γk.au = true`. The auth-off stack is gone:
+- the off views `isServer*`;
+- `srvKVInvsOff`'s users;
+- the apply and request `wp_proofOff`s;
+- `NewServer.specOff/At/AtA/M`;
+- five exported off results of the etcdserver `Results` (`request_delivered`, `range_linearizable`,
+  `range_serializable`, `txn_readonly`, `txn_applied`);
+- the off-view v3rpc results (`raftKV_server`, `put/deleteRange/range/txn_end_to_end`) and `grpcCfgOk_of_started`, each
+  with an M-view twin.
+
+The auth-off client results were restated at the M views with `hau : ρ.kv.au = false`.
+
+Decisions and texts:
+- coordinator-E's rulings on #84: 7460205833, 7460337215, 7462048013, 7462969780, 7463034136, 7462639650, 7465309142.
+- The ledger has the m5a entry with its amendments, and design (c).
+- The land packet lists every changed text.
+- Two axioms were re-keyed with the approved text: `etcd_noRefusal` (`E.authOn = false` → `ρ.kv.au = false`, the view
+  `isServerReqM ρ.kv.au`, its docstring argued from `noAdminAbove`) and `etcd_noOtherRefusal` (`isServerReqM ρ.kv.au`).
+- No axiom was added or removed, and no `TopLevel*` text changed.
+
+**The stop at `.on γa` (design (c)).** Before m5a only an auth-off stop was proved. `backend.Close` needs the backend's
+whole open token, and the auth store holds a quarter of it, which it returns only when the store is abandoned. At
+`au = false`, no auth reader can be inside:
+- every reader enters `lockedReadTx` with `enabledVerdict … true`;
+- `curInv`'s deposits carry that verdict;
+- its closed-off branch holds `authHistOff`.
+
+So `authRd_abandon_off` releases the share without reader tickets. `srvStop.scope s ρ := ⌜ρ.rd.kv.au = false⌝ ∗
+retention`. The auth-store variant of the read-after-close bug is recorded in
+`issues/etcd-read-after-backend-close-panic.md`.
+
+**The restart at `.on γa`.** It is ported with the premises `ρ.rd.kv.au = false` and `ρ.rd.kv.lm ≠ .revocable`; every
+current restart caller boots at `lm = .none`.
+
+**Pass 2:**
+- A fresh non-author text review found no false axiom, and found `noAdminAbove` preserved non-circularly.
+- A fresh `nomention` with polarity: every changed reach is pre-only or claims less, except two.
+  - `watchSrvAtV` at `.on γa` in `Serve_dist` claims more; that is true in Go, because every recorded auth state is
+    disabled.
+  - Five axioms (`Serve_dist`, `NewPeerHandler_dist`, `leaseTimeToLive`, `rangeStream`, `AuthInfoFromTLS`) unfold
+    to `curInv` through `isServerReadM`'s `authInv`. It is a precondition-only invariant, and none of them enters
+    `lockedReadTx`.
+- Reports: `/shared/tmp/zeldovich-coordinator/nomode-n3/m5/pass2-review.md`, `pass2-nomention.md`.
+
+**Open, named follow-ups:**
+- **The auth-on stop** (`au = true`). It needs an auth-ticket census (design (a): the revocation pool cancellable, the
+  gRPC loans returned). Go itself does not guarantee it: a handler still running after a self-stop or a graceful-stop
+  timeout can read the closed backend (the issue above).
+- **The auth-on restarts** (crash track, E 7460337215).
+- **The leased restore.** A restart of a `lm = .revocable` cluster must restore the lessor's items for lease-attached
+  keys, which the merged model admits. It is the gap that keeps crash-restart off for lease-using deployments. The 3d-i
+  lemmas are ready for it: `kvLeases_nodup`, `imageLeasesOn_recs`, `kvFold_keysLeasesLive` (`RestartLeasesOn.lean`).
+- **m7 (mode-free views).** `isServerM`/`isServerC`'s `⌜E.authMode.isOn = true⌝` conjuncts are an interim way to close
+  the off arms; they and `authMode` go when m7 makes the views mode-free. These go with them:
+  - `authSrvTPAt … true`, one mode-allow row;
+  - the handler-level lease clause's dead `E.authOn = false` disjunct.
+- **Not done from m5a-texts §7 D7.** `kvSame`/`kvCongr` do not gain `au`/`hist`: the service table never reads
+  `Γ.kv.au`, and the tie would make the axioms claim more for no use. A future table entry keyed on it needs it.
+- **Kept against §2.** `srvModeOk ds kv`: a restart requires `au = false ∧ lm ≠ .revocable`, a fresh start nothing.
+- **Cleanup candidates:**
+  - `authSrvTP_off` and `authSrvTPAt_of_TP` (dead);
+  - the off modules still imported (`KVApply`, `KVChainOff`, `ApplyCmpArm`, `NewServerAlloc`'s off part,
+    `srvKVInvsOff`, `SrvRaft.authOn`);
+  - the server's `kv_revLbZ_le` over `kvInvOff` (the client's `kv_revLbZ_leM` replaces it);
+  - 64 mode-allow rows that classify nothing.
+
+## Soundness bug: `proto.MarshalIRR` and the `txn.Warn*` warnings read request fields their pre does not own (found 2026-12-06, #84, the review of the strengthened error arm; `MarshalIRR` FIXED by narrowing, R1 option (b′), branch `kvscw-r1/2026-12-06`, and again for the presence-only sub-messages' `unknownFields`, kvscw-r1d; the warnings FIXED by narrowing, option (a′), kvscw-r1a, branch `kvscw-r1aprime/2026-12-06`; fresh non-author review survives, `notes/axiom-review/warn-fix-review-r1a.md`, coordinator-E OK 7460990830)
 
 **What is false.** `proto.MarshalIRR.wp_proof`'s pre `apply.internalRaftRequestIs p rq` owns every exported field
 `proto.Marshal` reads but `CompactionRequest.Physical` and `DowngradeVersionTestRequest.Ver`. A program keeps `Ver`'s
@@ -54,11 +142,16 @@ request: the same program crashes them.
   their request (the Go code passes the caller's struct); for `AuthEnable`, gRPC's decoded request gives it
   (`pbAuthEnableRequest.recv` now owns its `unknownFields` read-only; `v3rpc.authEnable_end_to_end_on`'s pre likewise); so the registration axiom `pbAuthEnableRequestT_reg` now claims, through grpc's `grpcDecOk`, that a decoded `AuthEnableRequest`'s `unknownFields` are read-only, backed by its re-proved `ReqSat`; `nomention`: no other axiom moves, ledger). Not owned still: the `unknownFields` of every message with an
   owned exported field, and the `state`/`sizeCache` cells (no spec writes them without the whole struct, by a grep).
-- **The warnings, open:** they run on the applier side, so the same fix moves the server state's uber-applier
-  contracts (`apply.uberKVC`/`uberAdmC` in `srvUberOn`), triples in the pre of four server axioms (`leaseTimeToLive`,
-  `rangeStream`, `NewPeerHandler_dist`, `Serve_dist`), which would then claim more (`notes/p2-authn.md` §7's polarity
-  note). Held for that review (option (a′); `/shared/tmp/zeldovich-coordinator/kvscw/post-r1.md`, branch
-  `kvscw-r1aprime/2026-12-06`).
+- **The warnings, fixed (option (a′), coordinator-E #84 7457326070 step 2; kvscw-r1a, branch
+  `kvscw-r1aprime/2026-12-06`; the fresh non-author review survives, `notes/axiom-review/warn-fix-review-r1a.md`; F4, the atomic `state` stores during formatting, stays the known item shared with `MarshalIRR`):** their pre takes `apply.internalRaftRequestFullIs p rq`
+  (with `irrUfIs`, every field `String()` formats, read-only): claims less. They run on the applier side, so the
+  full predicate is threaded from the proved decoder (`MustUnmarshalMessage.specIRR`'s post) through `apply.Apply`'s
+  method contract, `uberApplier.Apply`/`dispatch` (`apply.irrWrapperFullIs`) and the server state's contracts
+  `apply.uberKVC`/`uberAdmC` (`srvUberOn`); the chain's view (`irrWrapperIs`, `applierTriples`) is unchanged. So
+  the four server axioms holding `srvUberOn` in their pre (`leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`,
+  `Serve_dist`) **claim more** (a nested triple's pre, `notes/p2-authn.md` §7): an uber-applier whose `Apply` needs
+  the full wrapper. True of Go: the only call of `uberApplier.Apply` is `apply/apply.go:46`, on a request just
+  decoded into a fresh local (`notes/axiom-review/warn-fix-full-wrapper.md`); ledger 2026-12-06, the kvscw-r1a entry.
 
 ## Soundness bug: `snap.Snapshotter.SaveDBFrom` mints a time receipt for any stream (found 2026-12-06, #88 B10's review; the receipt route FIXED by narrowing, branch `i88-savedb/2026-12-06`; F1, `io.Copy` reading other than through `Read`, FIXED by `http.copyReadsOnly`, branch `i88-savedb-f1`)
 
@@ -2745,6 +2838,14 @@ bound at grpc's send side").
   client sending nested keys-only transactions (`issues/etcd-txn-keysonly-reply-alloc-panic.md`).
   `notes/reply-size.md`. The axiom review survives (`notes/axiom-review/grpc-start-replies.md`).
   Its four docstring corrections are applied (docstrings only).
+  Its retirement (#81, the FIT route, `grpcRepliesBounded` per service: KV, Lease, Watch) is narrowed for Watch
+  (coordinator-E #81 7462907276, F1 option (E)): the Watch reply bound retires `grpcRepliesFit` first only for the
+  workloads whose bound fits (k8s, the cache-only dist table, the other dist workloads, putget); the auth-off dist
+  table with the kv/txnlin/partition workloads keeps `grpcRepliesFit` until option (B) (a KV-invariant clause bounding
+  a committed entry's put values by `MaxRequestBytes`, plus a prevKV amortization lemma), since
+  `1000 · writesMax (3) · eventRecMax` at `valMax = MaxRequestBytes` is 9.44 GB > 2^32 (`grpc/s14w/WATCH-PLAN.md`
+  §2.3). The control responses' part is done: `v3rpc.ctrlP` bounds their cancel reason by `EtcdPb.cancelReasonMax`
+  (127; step W6, 2026-12-06, `WatchReasons.lean`).
 
 Details, the departures from the draft and what `txn-nested` must fold: `notes/invoke-size.md`.
 
@@ -6484,6 +6585,25 @@ lock that both `lean-check` and `etc/timed-build.py`/`lake build` respect (Lake 
 own), so that the server's rebuild waits for the build or vice versa; or have `lean-check` detect
 a running `lake build` in the worktree and refuse (or only elaborate against the `.olean`s as
 they are, reporting the stale imports instead of rebuilding them).
+
+## Build performance (2026-12-07, branch `perf/2026-12-07`)
+
+Off lean `9ceeefeb83`. Three etcdserverpb proofs that re-proved the rest of the function on every field's
+case split now join after each field (`wp_join`), as PutRequest's (12-05) and StatusResponse's/WatchResponse's:
+`DeleteRangeRequest__PbModelSize` (both triples; the `pbSz_*` steps of `PbSizeStep`), `AuthUserAddRequest__PbModelAppend`'s
+`wp_proof` (the bytes so far; lemma `authUserAddReqSubFresh_uao3`) and `AuthUserAddRequest__PbModelMergeFrom` (the merged
+content so far, `authUserAddReqMergeAt c cs k` with its four unfolding lemmas, proof-local). Each file alone on the VM
+(`lean -j4`, CPU): 39.0s -> 6.5s, 72s -> 24-36s (the rest is `wp_proofFail`, unchanged), 73-100s -> 4.5s.
+
+Cold timed builds on the VM (`etc/timed-build.py`, 64 jobs, artifact cache off, `lake clean`), base then branch, redone after
+the VM's restart (load 195-305): wall 1h00m -> 43m07s, CPU 29h03m -> 25h58m, but the modules this branch does not touch took
+10.4% less CPU in the second build (28.98h -> 25.96h: the VM's load), so those numbers measure the VM; the three modules
+277.0s -> 55.4s of CPU. (The first base, before the outage, was 39m56s / 25h18m.) Fingerprint identical (323 axioms, 138158
+definitions, 8831 roots).
+
+Tried and dropped: `storage/newBackend` (187s CPU; 96s in the IPM's typeclass search over 54 paths): clearing the 50 unused
+`ServerConfig` field hypotheses gained nothing; joining its four config `if`s is the candidate. Left: QuePaxa's
+`ProposerMessage__PbModelAppend` (220s, outside the main tree's `Proof/`), `Lease__PbModelSize` (45s).
 
 ## Build performance (2026-12-06, branch `perf/2026-12-06`)
 

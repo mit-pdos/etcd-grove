@@ -7,8 +7,8 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/k8s_io/apiserver/pkg/storage/cacher/Link\.lean$
-axiom kmetrics.HistogramVec.WithContext.wp_proof
-axiom tracing.Span.AddEvent.wp_proof
+axiom kmetrics.HistogramVec.WithContext.wp_proof 18173895744383431738
+axiom tracing.Span.AddEvent.wp_proof 5318493879807155960
 opaque k8sfeature.featureOffRaw
 opaque k8sfeature.featureOnRaw
 opaque kmetrics.vecLabels

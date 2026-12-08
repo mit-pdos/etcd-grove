@@ -971,15 +971,14 @@ def srvRestAt (E : apply.AEnv GF) (T : LeaseTable) (r : apply.RestM) : IProp GF 
   else E.RO r
 
 /-- (Lease timing S5 stage B, ledger 2026-12-07) **The apply thread's lease-primary claim after the applied
-log `A`**, in the auth mode `on`: the claim of the committed log through `A` (`kvClaim`), with auth off after
-the raft prefix `pre` (the claim `dispatch.spec` is called at). -/
-def srvClaimM [GooseExts] (on : Bool) (γr : ReadNames) (A : List EntryModel) : w64 :=
-  if on then kvClaim γr.kv A else kvClaim γr.kv (γr.raft.pre ++ A)
+log `A`**: the claim of the committed log through `A` (`kvClaim`; no-mode N3: the auth-on arm, the claim
+`dispatch.spec` is called at). -/
+def srvClaimM [GooseExts] (γr : ReadNames) (A : List EntryModel) : w64 :=
+  kvClaim γr.kv A
 
-/-- (claim tie step 4, A3) With no raft prefix, the claim of `A` in either mode. -/
-theorem srvClaimM_pre_nil [GooseExts] (on : Bool) (γr : ReadNames) (A : List EntryModel)
-    (h : γr.raft.pre = []) : srvClaimM on γr A = kvClaim γr.kv A := by
-  unfold srvClaimM; rw [h, List.nil_append]; split <;> rfl
+/-- (claim tie step 4, A3) With no raft prefix, the claim of `A`. -/
+theorem srvClaimM_pre_nil [GooseExts] (γr : ReadNames) (A : List EntryModel)
+    (_h : γr.raft.pre = []) : srvClaimM γr A = kvClaim γr.kv A := rfl
 
 /-- **The apply thread's rest buckets at the applied log `A`** (`AEnv.RO` at `restModel` of the
 log through `A`, from the start's consistent index and the boot log). (The lease-grant stage, 2.9,
@@ -1012,10 +1011,10 @@ theorem srvRestB_eq_T (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel
     srvRestB E γr A = srvRestTB E γr (appliedTable γr A) A := rfl
 
 /-- (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) **The apply thread's rest buckets at the
-applied log `A`, with its half of the claim ghost** at the claim of the log through `A` (`srvClaimM false`): the
+applied log `A`, with its half of the claim ghost** at the claim of the log through `A` (`srvClaimM`): the
 rows `srvRestB`. -/
 def srvRest (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) : IProp GF :=
-  iprop(srvRestB E γr A ∗ apply.claimHalf E (srvClaimM false γr A))
+  iprop(srvRestB E γr A ∗ apply.claimHalf E (kvClaim γr.kv (γr.raft.pre ++ A)))
 
 /-- (the claim tie's ghost) **`srvRest` at a given lease table `T` and claim `c`**: the rows `srvRestTB`, the
 apply thread's half of the claim ghost at `c`. -/
@@ -1024,7 +1023,7 @@ def srvRestT (E : apply.AEnv GF) (γr : ReadNames) (T : LeaseTable) (c : w64) (A
   iprop(srvRestTB E γr T A ∗ apply.claimHalf E c)
 
 theorem srvRest_eq_T (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
-    srvRest E γr A = srvRestT E γr (appliedTable γr A) (srvClaimM false γr A) A := rfl
+    srvRest E γr A = srvRestT E γr (appliedTable γr A) (kvClaim γr.kv (γr.raft.pre ++ A)) A := rfl
 
 /-- At `E.lg = false` the table does not matter. -/
 theorem srvRestTB_lg_false (E : apply.AEnv GF) (γr : ReadNames) (T T' : LeaseTable) (A : List EntryModel)

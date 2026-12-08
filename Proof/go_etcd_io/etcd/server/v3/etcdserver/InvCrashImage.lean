@@ -178,7 +178,11 @@ def srvCrashImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S
   iprop(nodeVacant γ.cl id ∗ raftState γ.cl id S ∗
     ⌜ρ.rd.raft.raft = γ ∧ ρ.rd.kv.c0 = W64 0⌝ ∗ srvRLogLb ρ.rd.raft A ∗
     ⌜uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
-      imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧
+      -- (D3, 2026-12-07, #84 7469099951) at index 0 the db may lack the alarm bucket (a crash between restoreAlarms'
+      -- commit and the next keeps NewAuthStore's data; Go's restart recreates it)
+      (imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∨
+        (i = W64 0 ∧ D.lookup go!"alarm" = none ∧
+          imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) (D.insert go!"alarm" ∅))) ∧
       imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧
       -- (claim tie A3 G2(a), 2026-12-08) the stored claim is its log's (beside `imageRestAt`)
       claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
@@ -194,10 +198,10 @@ def srvCrashImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S
     (∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
     (∃ (γd γm : GName) (c : Nat),
       ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗
-      snapDirKeep (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+      snapDirKeep (config.snapDirOf dd) γd (srvImageM γ)
         (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
       -- (F1 option 2, 2026-12-04) the prefix's handle: the claim's history pinned until `bootstrapSnapshot` has cleaned
-      snapDirPre (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+      snapDirPre (config.snapDirOf dd) γd (srvImageM γ)
         (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
       monoNatAuthOwn γm 1 c))
 
@@ -207,7 +211,7 @@ counter `γm`; `NewServer.specC`'s post gives it back (the server keeps only the
 generation's crash frame (`srvSnapKeepK`). -/
 def srvSnapKeep (γ : SrvRaft) (id : w64) (dd : GoString) : IProp GF :=
   iprop(∃ γd γm : GName, ⌜γ.snapLoc id = some γd⌝ ∗
-    snapDirKeep (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+    snapDirKeep (config.snapDirOf dd) γd (srvImageM γ)
       (fun j => monoNatLbOwn γm (uint.nat j + 1)))
 
 /-- **Member `id`'s data directory after a crash** (`srvCrashImageAt` at some witnesses). -/
@@ -439,7 +443,7 @@ theorem bkImgRowQ_one (R : Roots) (J i0 : Fs.Ino) (D : Data) :
 /-- **`srvCrashImageAt` in keep form**: its rows, the files row (`srvFilesCH`) replaced by `walImgRow` and
 `bkImgRow`. The snapshot row: when `snapdir-pin` (Upamanyu's worker, queued) adds `snapDirPre` beside
 `snapDirKeep` in `srvCrashImageAt`, it is added here the same way, with the same binders
-(`(config.snapDirOf dd) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1))`): it goes with the
+(`(config.snapDirOf dd) γd (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1))`): it goes with the
 image to `NewServer`, not into the keep slot (`/shared/tmp/coord-03/snaprow-ok.md`). (R4 point 1, 2026-12-05) The
 WAL row at the outer binders `cid`, `iw`, undropped, with what it no longer holds beside it: the WAL directory's place,
 the code-held part `walFilesH` and the area's share (what goes to `bootstrap`, the row to the keep slot). -/
@@ -449,7 +453,11 @@ def srvCrashImageAtK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (
   iprop(nodeVacant γ.cl id ∗ raftState γ.cl id S ∗
     ⌜ρ.rd.raft.raft = γ ∧ ρ.rd.kv.c0 = W64 0⌝ ∗ srvRLogLb ρ.rd.raft A ∗
     ⌜uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
-      imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧
+      -- (D3, 2026-12-07, #84 7469099951) at index 0 the db may lack the alarm bucket (a crash between restoreAlarms'
+      -- commit and the next keeps NewAuthStore's data; Go's restart recreates it)
+      (imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∨
+        (i = W64 0 ∧ D.lookup go!"alarm" = none ∧
+          imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) (D.insert go!"alarm" ∅))) ∧
       imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧
       -- (claim tie A3 G2(a), 2026-12-08) the stored claim is its log's (beside `imageRestAt`)
       claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
@@ -470,10 +478,10 @@ def srvCrashImageAtK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (
     -- (B4R-W8, 2026-12-06) the counter at most one past the backend's index (the slot's `srvKBC` reads it)
     (∃ (γd γm : GName) (c : Nat),
       ⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗ snapRowB2 γ dd σ i γd c ∗
-      snapDirKeep (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+      snapDirKeep (config.snapDirOf dd) γd (srvImageM γ)
         (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
       -- (B4-R (a′), 2026-12-06) the restart prefix's handle, as `srvCrashImageAt`'s
-      snapDirPre (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+      snapDirPre (config.snapDirOf dd) γd (srvImageM γ)
         (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
       monoNatAuthOwn γm 1 c))
 
@@ -527,8 +535,8 @@ crash promise, as in the closed phase (`newFileM`'s update gives the claim back 
 rest); until then whole (`bkNameF`). -/
 def bkOpenRow (R : Roots) (J i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) : IProp GF :=
   iprop(⌜∃ c, theFs GF = some c⌝ ∗
-    (∃ (IC : Data → IProp GF) (gic γt : GName) (P : BParams) (W Pk : BNames → IProp GF),
-      bkRecAt i0 D KB IC gic γt P W Pk ∗ token γt) ∗
+    (∃ (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (P : BParams) (W Pk : BNames → IProp GF),
+      bkRecAt i0 D KB IC Out gic gout γt P W Pk ∗ token γt) ∗
     £ 1 ∗ £ 1 ∗ onFs iprop(∃ r : Qp, bkNameFQ R J i0 r))
 
 open Classical in
@@ -917,13 +925,13 @@ def srvBkRowT (B : SrvRowsB GF) (KT : IProp GF) (KB : GName → Data → Data �
 the shot `is`, `Ds` (`srvSnapShot B.γs`) and `B.γt1`), renamed only the shared mode. -/
 def srvBkRowP (B : SrvRowsB GF) (KP : IProp GF) (KB : GName → Data → Data → IProp GF) : BkPh → IProp GF
   | .settled => iprop(onFs (osSharedInv B.a.R) ∗ KP)
-  | .open0 => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (IC : Data → IProp GF) (gic : GName) (P : BParams)
-      (W Pk : BNames → IProp GF), bkRecAt B.i0 B.Dn (KB B.γr) IC gic B.γt P W Pk)
-  | .stopped => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (IC : Data → IProp GF) (gic : GName) (P : BParams)
-      (W Pk : BNames → IProp GF), bkRecAt B.i0 B.Dn (KB B.γr) IC gic B.γt P W Pk)
+  | .open0 => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (P : BParams)
+      (W Pk : BNames → IProp GF), bkRecAt B.i0 B.Dn (KB B.γr) IC Out gic gout B.γt P W Pk)
+  | .stopped => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (P : BParams)
+      (W Pk : BNames → IProp GF), bkRecAt B.i0 B.Dn (KB B.γr) IC Out gic gout B.γt P W Pk)
   | .renamed _ => iprop(onFs (osSharedInv B.a.R))
-  | .open1 _ => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (is : Fs.Ino) (Ds : Data) (IC : Data → IProp GF) (gic : GName)
-      (P : BParams) (W Pk : BNames → IProp GF), srvSnapShot B.γs is Ds ∗ bkRecAt is Ds (KB B.γr1) IC gic B.γt1 P W Pk)
+  | .open1 _ => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (is : Fs.Ino) (Ds : Data) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName)
+      (P : BParams) (W Pk : BNames → IProp GF), srvSnapShot B.γs is Ds ∗ bkRecAt is Ds (KB B.γr1) IC Out gic gout B.γt1 P W Pk)
 
 /-- **The rows' timeless part at phase `o`.** -/
 def srvRowsT (id : w64) (B : SrvRowsB GF) (KT : IProp GF) (KB : GName → Data → Data → IProp GF) (o : RowPh) :
@@ -1020,7 +1028,7 @@ theorem srvBkRow_open0 (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data
     srvBkRowT B KT KB .open0 ∗ srvBkRowP B KP KB .open0 ⊢
       bkOpenRow B.a.R B.J B.i0 B.Dn (KB B.γr) ∗ srvLive B.γr ∗ srvLive B.γr1 := by
   simp only [srvBkRowT, srvBkRowP]
-  iintro ⟨⟨%hfs, Hn, Hl1, Hl2, Ht, Hv, Hv1, -⟩, Hsh, %IC, %gic, %P, %W, %Pk, #Hrec⟩
+  iintro ⟨⟨%hfs, Hn, Hl1, Hl2, Ht, Hv, Hv1, -⟩, Hsh, %IC, %Out, %gic, %gout, %P, %W, %Pk, #Hrec⟩
   iframe Hv Hv1
   obtain ⟨c, hc⟩ := hfs
   unfold bkOpenRow
@@ -1030,7 +1038,7 @@ theorem srvBkRow_open0 (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data
   isplitr
   · ipureintro; exact ⟨c, hc⟩
   isplitl [Ht]
-  · iexists IC, gic, B.γt, P, W, Pk
+  · iexists IC, Out, gic, gout, B.γt, P, W, Pk
     iframe Hrec Ht
   iexists srvRowShare
   unfold bkNameFQ
@@ -1044,7 +1052,7 @@ theorem srvBkRow_stopped (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Da
     srvBkRowT B KT KB .stopped ∗ srvBkRowP B KP KB .stopped ⊢
       bkOpenRow B.a.R B.J B.i0 B.Dn (KB B.γr) ∗ srvLive B.γr ∗ srvLive B.γr1 := by
   simp only [srvBkRowT, srvBkRowP]
-  iintro ⟨⟨%hfs, Hn, Hl1, Hl2, Ht, Hv, Hv1, -⟩, Hsh, %IC, %gic, %P, %W, %Pk, #Hrec⟩
+  iintro ⟨⟨%hfs, Hn, Hl1, Hl2, Ht, Hv, Hv1, -⟩, Hsh, %IC, %Out, %gic, %gout, %P, %W, %Pk, #Hrec⟩
   iframe Hv Hv1
   obtain ⟨c, hc⟩ := hfs
   unfold bkOpenRow
@@ -1054,7 +1062,7 @@ theorem srvBkRow_stopped (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Da
   isplitr
   · ipureintro; exact ⟨c, hc⟩
   isplitl [Ht]
-  · iexists IC, gic, B.γt, P, W, Pk
+  · iexists IC, Out, gic, gout, B.γt, P, W, Pk
     iframe Hrec Ht
   iexists srvRowShare
   unfold bkNameFQ
@@ -1093,7 +1101,7 @@ theorem srvBkRow_open1 (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data
     srvBkRowT B KT KB (.open1 j) ∗ srvBkRowP B KP KB (.open1 j) ⊢
       ∃ (is : Fs.Ino) (Ds : Data), srvSnapShot B.γs is Ds ∗ bkOpenRow B.a.R B.J is Ds (KB B.γr1) ∗ srvLive B.γr1 := by
   simp only [srvBkRowT, srvBkRowP]
-  iintro ⟨⟨%hfs, ⟨%is, %Ds, #Hs, Hn⟩, Hl1, Hl2, Ht, Hv1⟩, Hsh, %is', %Ds', %IC, %gic, %P, %W, %Pk, #Hs', #Hrec⟩
+  iintro ⟨⟨%hfs, ⟨%is, %Ds, #Hs, Hn⟩, Hl1, Hl2, Ht, Hv1⟩, Hsh, %is', %Ds', %IC, %Out, %gic, %gout, %P, %W, %Pk, #Hs', #Hrec⟩
   ihave %hag := srvSnapShot_agree B.γs is is' Ds Ds' $$ [Hs Hs']
   · iframe Hs Hs'
   obtain ⟨rfl, rfl⟩ := hag
@@ -1107,7 +1115,7 @@ theorem srvBkRow_open1 (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data
   isplitr
   · ipureintro; exact ⟨c, hc⟩
   isplitl [Ht]
-  · iexists IC, gic, B.γt1, P, W, Pk
+  · iexists IC, Out, gic, gout, B.γt1, P, W, Pk
     iframe Hrec Ht
   iexists srvRowShare
   unfold bkNameFQ
@@ -1188,7 +1196,7 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         -- (F1 option 2, 2026-12-04, #50 7422122844) the prefix's handle (`snapDirPre`, the crash image's), whose
         -- open handle `snapDirInvH` `bootstrapSnapshot`'s restart arm gives back once it has cleaned
         (⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗
-          snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
           monoNatAuthOwn γm 1 c) ∗
         -- (B2, bootstrap restart S5, 2026-12-03) the boot thread's token, lent and given back
@@ -1197,7 +1205,7 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b ∗
           monoNatAuthOwn γm 1 c ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }})
 
 /-- **The crash contract's second case, the `.snap.db` recovery** (`i < σ.b`; `bootstrapCrashContract`). (Bootstrap
@@ -1263,7 +1271,7 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
         -- to `σ.b + 1`, cannot meet), the names and the counter's value binders, the counter given back on success
         -- (F1 option 2, 2026-12-04) as the first case's: the prefix's handle, the open one back on success
         (⌜γ.snapLoc id = some γd ∧ c ≤ σ.b + 1⌝ ∗
-          snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
           monoNatAuthOwn γm 1 c) ∗
         -- (B2, bootstrap restart S5, 2026-12-03) the boot thread's token, lent and given back
@@ -1272,7 +1280,7 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R' ∗
           monoNatAuthOwn γm 1 c ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }})
 
 /-- **`bootstrap`'s contract on a data directory a crash left** (D6; a premise until #34's stage 5

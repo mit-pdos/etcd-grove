@@ -54,7 +54,7 @@ theorem wp_osMkdirS_some (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (d
     simp only [IsFsStep] at Hst
     obtain ⟨p', k', s', hv, -, -, hres⟩ := Hst
     obtain ⟨rfl, rfl⟩ := tokPath_inj hv
-    rcases hres with ⟨j', b', hl, -⟩ | ⟨e, he0, rfl, rfl⟩
+    rcases hres with ⟨-, j', b', hl, -⟩ | ⟨e, he0, rfl, rfl⟩
     · rw [pathNames_child hw hp hb hN] at hl; rw [hl] at hi; exact absurd hi (by simp)
     · exact ⟨rfl, _, rfl, e, he0, rfl⟩
   iintro #Hinv #Hsi Hp Hn Hk HΦ
@@ -90,7 +90,7 @@ theorem wp_osOpenAbsentS (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (d
       PathNames st d j N h →
       ∃ e', IsFsStep "Open" (PairV (osTokV k) (PairV (#(child d b)) (#fl))) st e'
         (st.metaEnd k) :=
-    fun st _ _ hcall hp => ⟨_, .inl ⟨child d b, fl, k, s0, rfl, .inr (treeName_child hp.1 hb), hfl,
+    fun st _ _ hcall hp => ⟨_, .inl ⟨child d b, fl, k, s0, rfl, .inr (treeName_child hp.1 hb), .inl hfl,
       hcall, fun h => absurd h (by simp [htr']), .inr ⟨1, by decide, fun h => absurd h (by decide), rfl, .inl rfl⟩⟩⟩
   have hpost : ∀ st e' st', FsTreeWf st → st.fs.roots = R → st.proc.calls !! k = some (s0, child d b) →
       PathNames st d j N h →
@@ -104,9 +104,9 @@ theorem wp_osOpenAbsentS (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (d
     replace Hst := open_inTree Hst (.inr (treeName_child hp.1 hb))
     obtain ⟨p', fl', k', s', hv, -, -, -, -, hres⟩ := Hst
     obtain ⟨rfl, rfl, rfl⟩ := tokPathFl_inj hv
-    rcases hres with ⟨st1, tgt, fd, hoe, -⟩ | ⟨e, he0, -, rfl, hst'⟩
+    rcases hres with ⟨-, -, st1, tgt, fd, hoe, -⟩ | ⟨e, he0, -, rfl, hst'⟩
     · simp only [OpenEffect, hl, hcr', Bool.false_eq_true, false_and] at hoe
-    · rcases hst' with rfl | ⟨tgt, hoe⟩
+    · rcases hst' with rfl | ⟨-, tgt, hoe⟩
       · exact ⟨rfl, _, rfl, e, he0, rfl⟩
       · simp only [OpenEffect, hl, hcr', Bool.false_eq_true, false_and] at hoe
   iintro #Hinv #Hsi Hp Hn Hk HΦ

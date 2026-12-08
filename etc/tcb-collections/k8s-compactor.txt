@@ -8,18 +8,18 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots (k8s\.wp_Compact$|k8s\.compactor\.wp_|k8s\.wp_NewCompactor$)
-axiom grpc.ClientConn.Invoke.wp_proof
-axiom klog.Errorf.wp_proof
-axiom klog.Verbose.Infof.wp_proof
-axiom pbCompactionRequestT_reg
-axiom pbCompactionResponseT_reg
-axiom pbDeleteRangeRequestT_reg
-axiom pbDeleteRangeResponseT_reg
-axiom pbPutRequestT_reg
-axiom pbPutResponseT_reg
-axiom pbRangeRequestT_reg
-axiom pbRangeResponseT_reg
-axiom proto.EqualStatus.wp_proof
+axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
+axiom klog.Errorf.wp_proof 8233753932634104155
+axiom klog.Verbose.Infof.wp_proof 15322362208023033423
+axiom pbCompactionRequestT_reg 10964811670578653416
+axiom pbCompactionResponseT_reg 6942151408610080060
+axiom pbDeleteRangeRequestT_reg 1971757799260546108
+axiom pbDeleteRangeResponseT_reg 14508058920520748332
+axiom pbPutRequestT_reg 11690079831687230938
+axiom pbPutResponseT_reg 13553412588752404343
+axiom pbRangeRequestT_reg 15182432202141484587
+axiom pbRangeResponseT_reg 14239445879226828924
+axiom proto.EqualStatus.wp_proof 7395344603139587556
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf

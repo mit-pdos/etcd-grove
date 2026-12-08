@@ -91,7 +91,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.auth3.Assum
 /-- **A member served** (`Run`'s `Serve` step): `etcdstart.Serve(s, addr)` with the ghost steps
 `ak_served_kv` and `ak_served_watch`; on success, the member's served facts at its environment and
 the thread token (from the `GoAttach` resources `grpcUpOn` holds). -/
-theorem serve_member [HasExt clockExt] [HasExt reflectExt]
+theorem serve_member [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
     (wp_BcryptCost : auth.authStore.BcryptCost.spec (GF := GF) (hG := hG))
     (hP : mvcc.api.persistent.law (GF := GF))
@@ -120,11 +120,21 @@ theorem serve_member [HasExt clockExt] [HasExt reflectExt]
   iintro %Φ ⟨#Pst, #Psrv, #Pv3, #Ppb, #Heo, #Hlgz, Haddr, Hup, #Honce⟩ HΦ
   icases etcdstart.memberUpOn_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HE, #Hreq, #Hrd0,
     #Hlb, #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, #Htls, #HBF, -⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HE
+  obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HE
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [HEo]; rfl
+  -- (no-mode N3 m5a) `Serve`'s views at the deployment's auth setting, on (the read view's key)
+  ihave %hau : ⌜ρ.rd.kv.au = true⌝ $$ []
+  · ihave #Hrdt : isServerReadM true s E ρ.rd $$ []
+    · rw [← hon]; iexact Hrd0
+    iapply isServerReadM_au true s E ρ.rd $$ Hrdt
+  have hau' : ({ ρ with wait := γw } : ReqNames).kv.au = E.authOn := by rw [hon]; exact hau
   -- (FIT (A) step 2) auth on: the workload is unrestricted
-  ihave #HpinM : kvWlIsM E.authOn ({ ρ with wait := γw } : ReqNames).kv none $$ []
-  · iapply (kvWlIsM_on_none (GF := GF) hon)
+  ihave #HpinM : kvWlIsM ({ ρ with wait := γw } : ReqNames).kv.au ({ ρ with wait := γw } : ReqNames).kv none $$ []
+  · iapply (kvWlIsM_on_none (GF := GF) (hau'.trans hon))
+  ihave #HreqA : isServerReqM ({ ρ with wait := γw } : ReqNames).kv.au s E { ρ with wait := γw } $$ []
+  · rw [hau']; iexact Hreq
+  ihave #HrdA : isServerReadM ({ ρ with wait := γw } : ReqNames).kv.au s E ρ.rd $$ []
+  · rw [hau']; iexact Hrd0
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   haveI := Hms
@@ -137,15 +147,15 @@ theorem serve_member [HasExt clockExt] [HasExt reflectExt]
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, by rw [HEo]; simp, Htb⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, by rw [HEo]; simp, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
-    rw [hon]
+    rw [hau', hon]
     ihave Hg := etcdstart.grpcUpM_true _ _ _ _ _ _ _ _ _ _ $$ Hg
     iunfold etcdstart.grpcUpOn at Hg
     icases Hg with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs,
       %HC, #Hgc, Hgsn, #Hq, #Hkvs, #Hpa, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgr,
       Hlis, Hleft, -⟩
-    obtain ⟨HCA, HCE, Hregs1, HregsA, Hregs2, hRs, hRE, hRw, hRγ, Hnd⟩ := HC
+    obtain ⟨HCA, HCE, Hregs1, HregsA, Hregs2, hRs, hRE, hRw, hRγ, Hnd, -⟩ := HC
     imod (etcdstart.kvServeStocks_pools s E ρ.rd ⊤) $$ Hstk with ⟨#Hrp, #Hrb⟩
     ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid C.n $$ Hkvs
     rw [HCA]
@@ -200,7 +210,7 @@ theorem serve_member [HasExt clockExt] [HasExt reflectExt]
 
 
 set_option maxHeartbeats 3200000 in
-theorem run.wp_proof [HasExt clockExt] [HasExt reflectExt]
+theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
     (wp_NewClient : etcdstart.NewClient.spec (GF := GF) (hG := hG))
     (wp_BcryptCost : auth.authStore.BcryptCost.spec (GF := GF) (hG := hG))

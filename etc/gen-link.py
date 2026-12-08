@@ -803,7 +803,7 @@ EXTRA_IMPORTS["--k8setcd3"] += ["Proof.k8s_io.apiserver.pkg.storage.etcd3.InProc
 EXTRA_IMPORTS["--k8setcd3"] += ["Perennial.Proof.bytes.Link"]
 # (#88 W2) the etcd-API workload's checker talks over the net extension: its wire proofs take
 # `net.Conn.Read`/`Write`'s proofs (`=`-callees) and the sections its `HasExt` and protocol names.
-EXTRA_IMPORTS["--etcdapi"] = EXTRA_IMPORTS.get("--etcdapi", []) + ["Net.Proof.net.Conn__Read", "Net.Proof.net.Conn__Write", "Net.Proof.net.Conn__SetWriteDeadline", "Net.Proof.net.Conn__SetReadDeadline", "Perennial.Proof.time.Link", "Perennial.Proof.math.rand.Link", "Net.Proof.net.DialTimeout", "Net.Proof.net.Conn__Close", "Perennial.Proof.sync.Link", "Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link", "Proof.github_com.anishathalye.porcupine.Link", "Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WitnessLaw"]
+EXTRA_IMPORTS["--etcdapi"] = EXTRA_IMPORTS.get("--etcdapi", []) + ["Net.Proof.net.Conn__Read", "Net.Proof.net.Conn__Write", "Net.Proof.net.Conn__SetWriteDeadline", "Net.Proof.net.Conn__SetReadDeadline", "Perennial.Proof.time.Link", "Perennial.Proof.math.rand.Link", "Net.Proof.net.DialTimeout", "Net.Proof.net.Conn__Close", "Perennial.Proof.sync.Link", "Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link", "Proof.github_com.anishathalye.porcupine.Link", "Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WitnessLaw", "Proof.os.RemoveAbsentS", "Proof.os.Remove", "Proof.os.RemoveDirS", "Proof.os.OpenFileExclS", "Proof.os.File__Close", "Proof.os.File__SyncS", "Proof.os.RenameS", "Proof.net.ListenProto", "Net.Proof.net.Listen", "Net.Proof.net.Listener__Accept"]
 EXTS["--etcdapi"] = "[HasExt Net.netExt]"
 PKG_ASMS["--etcdapi"] = "[π : Net.NetProtoGS] [package_sem_net : net.Assumptions] [eg : EtcdGrove.bbolt_etcdapi.EtcdapiGS] [σ : Net.NetSlotGS]"
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
@@ -843,6 +843,8 @@ EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.Link"
 # (B1 bridge, 2026-12-04) `openWALFromSnapshot`'s WAL callees at the server's model (`=srvWal*_linked`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalLinked",
                               "Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetTerm"]
+# (wal-hdl-room step 4, 2026-12-06) the reopened WAL's slot, proved (`=wal.Reopen.specSrv.law_holds`)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.etcdserver.WalReopenLawHolds"]
 # (B1, 2026-12-04) `recoverSnapshot`'s protobuf callees, proved by pb37 (`=proto.*.wp_proof_linked`)
 EXTRA_IMPORTS["--server"] += ["Proof.google_golang_org.protobuf.proto.ProtoWalSnapLinked"]
 # (pin e94f33b50, 2026-11-25) `storage.syncDir`'s callees, proofs passed as terms (`=`)

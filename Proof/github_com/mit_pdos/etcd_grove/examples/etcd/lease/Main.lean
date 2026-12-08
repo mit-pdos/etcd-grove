@@ -51,7 +51,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.lease.Assum
 
 set_option maxHeartbeats 800000 in
 /-- See the file header. -/
-theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
+theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_holdToken : holdToken.spec (GF := GF) (hG := hG))
     (wp_StartServer : etcdstart.StartServer.spec (GF := GF) (hG := hG))
@@ -131,10 +131,11 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     iapply HΦ; itrivial
   subst Herr
   wp_auto
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
+  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, HLR⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
-  ihave #HpinM := kvWlIsM_none E.authOn ρ.kv $$ Hpin
+  obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
+  have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
+  ihave #HpinM := kvWlIsM_none ρ.kv.au ρ.kv $$ Hpin
   -- `go holdToken()`: the forked goroutine never returns (its token, which the gRPC runs needed
   -- until per-type stage B3, is no longer used: the runs borrow from the server's run pools)
   ihave #Plk : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.lease $$ []
@@ -145,9 +146,6 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
   (try wp_auto)
   -- `Serve(s, clientAddr)`, with etcd's KV calls and lease reads registered at the address
   haveI := Hms
-  ihave ⟨%HsvOff, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off srv E { ρ with wait := γw } ρ.rd
-    $$ []
-  · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   wp_apply (wp_Serve srv go!"127.0.0.1:23936" E { ρ with wait := γw } ρ.rd none cfg
@@ -155,13 +153,12 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     $$ [Haddr Hlg3 Hbemu Hgo Hstk HLR] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
-    rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
     imod (etcdstart.kv_lease_served_go0 srv E { ρ with wait := γw } ρ.rd gs lis go!"127.0.0.1:23936" cid
       mid R Hrb48 (by omega) Hrf HlP rfl .none
-      (KVNames.lm_of_lg_false (by rw [KVNames.lg_eq, hlg0]; rfl)) HLv) $$ [Hg Hstk HLR]
+      (KVNames.lm_of_lg_false (by rw [KVNames.lg_eq, hlg0]; rfl)) HLv Hau) $$ [Hg Hstk HLR]
       with ⟨Htk, Hgo, #Hlr, -⟩
     · iframe; iframe #
     imodintro; iframe; iframe #

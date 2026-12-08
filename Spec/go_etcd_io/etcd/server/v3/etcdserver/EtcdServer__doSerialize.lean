@@ -41,7 +41,7 @@ of some auth info (the context's, or the empty one).
 **In the environment's auth mode** (the auth-mode merge's step 5, 2026-10-29: one spec,
 the mode `E.authOn`; the mode-off form, `specOff`, is a
 corollary in `ModeSpecs.lean`). The mode views (the auth plan's E3s, 2026-10-27): over the request and read
-views in the mode (`isServerReqM on`, `isServerReadM on`; `spec` at `on = false`, by definition).
+views in the mode (`isServerReqM`, `isServerReadM`; `spec` at `on = false`, by definition).
 `doSerialize` reads only fields both modes share. With auth on (E3zb, 2026-10-28) the auth info
 `chk` passed on is the caller's (`infoBoundM`: the empty one, or bound to the context's token),
 given `AuthInfoFromCtx`'s binding with auth on (`AuthInfoFromCtx.spec`).
@@ -68,21 +68,21 @@ abbrev EtcdServer.doSerialize.spec : Prop :=
     [∀ info, Persistent (C info)]
     (R : go_etcd_io.etcd.server.v3.auth.AuthInfo → GoInterface → IProp GF) (t : Loc) (e : Bool) (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
       □ auth.authPubLbM E.authMode n ∗ mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       traceutil.ctxTraceIs ctx (some t) ∗
       (∀ (a : Loc) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (dq : DFrac),
         {{ a ↦{dq} info ∗ E.RD ∗ G }} (App (Val #chk) (Val #a))
         {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ E.RD ∗ G ∗ authApplyErrIs err ∗
             (∀ _ : err = GoInterface.nil, C info) ∗ (∀ _ : err ≠ GoInterface.nil, R info err) }}) ∗
-      {{ G ∗ traceutil.ownTrace t e ∗ (∃ info, C info ∗ infoBoundM E.authOn s E tok info) }}
+      {{ G ∗ traceutil.ownTrace t e ∗ (∃ info, C info ∗ infoBoundM ρ.kv.au s E tok info) }}
         (App (Val #get) (Val #())) {{ RET #(); Q }} ∗ G ∗
       traceutil.ownTrace t e ∗ E.RD }}
     (App (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"doSerialize"))
       (Val #(GoInterface.ok ctx))) (Val #chk)) (Val #get))
   {{ (err : GoInterface), RET #err; E.RD ∗
-      ((⌜err = GoInterface.nil⌝ ∗ (∃ info, C info ∗ infoBoundM E.authOn s E tok info) ∗ Q) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ authApplyErrIs err ∗
+      ((⌜err = GoInterface.nil⌝ ∗ (∃ info, C info ∗ infoBoundM ρ.kv.au s E tok info) ∗ Q) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ authApplyErrIs err ∗
         serialWhy s E.authMode n tok err R ∗ ((G ∗ traceutil.ownTrace t e) ∨ Q))) }}
 
 end spec

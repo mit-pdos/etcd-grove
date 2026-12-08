@@ -22,6 +22,11 @@ import re
 
 PROPAGATED = ("reflectExt", "clockExt")
 
+# The binders a result needing an extension takes, where more than its `[HasExt X]`: the clock's
+# proofs are generic in its semantics (`etc/clock-generic-sweep.py`, #90), as the file extension's
+# are (`[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]`).
+BINDERS = {"clockExt": "[ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]"}
+
 _DECL = re.compile(r"^(?:private |protected )?(?:theorem|lemma) ([^\s:({\[]+)", re.M)
 
 
@@ -106,7 +111,8 @@ def imported_needing(text, root, perennial, ext):
 
 
 def add_ext_binders(text, root, perennial, force=()):
-    """`text` (a generated Link or initializer proof) with `[HasExt X]` (X in `PROPAGATED`) on each
+    """`text` (a generated Link or initializer proof) with `[HasExt X]` (X in `PROPAGATED`; the binders
+    `BINDERS[X]` where given) on each
     theorem that names a result taking it (Perennial's modules read from `$PERENNIAL_DIR` if set,
     else `perennial`). `force` is accepted for compatibility and ignored."""
     perennial = os.environ.get("PERENNIAL_DIR") or perennial
@@ -140,7 +146,7 @@ def add_ext_binders(text, root, perennial, force=()):
                 if ts & need or (ts | ls) & mark:
                     mark.add(n)
                     changed = True
-        binder = f" [HasExt {ext}]"
+        binder = " " + BINDERS.get(ext, f"[HasExt {ext}]")
         for n, s, e, stop in reversed(decls):
             if n in mark and binder.strip() not in text[s:text.find(":=", e)]:
                 text = text[:e] + binder + text[e:]

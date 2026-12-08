@@ -91,7 +91,8 @@ def respShape (r : WResp) (L : Log) (c0 : Int) : Prop :=
     0 < sint.Z r.compactRev ∧ sint.Z r.compactRev ≤ c0) ∧
   (r.id = W64 (-1) → r.evs = [] ∧ r.compactRev = W64 0 ∧ 1 ≤ sint.Z r.rev) ∧
   (∀ ev ∈ r.evs, 0 < sint.Z ev.kv.modRev ∧
-    (ev.del = false → 0 < sint.Z ev.kv.createRev ∧ 0 < sint.Z ev.kv.version))
+    (ev.del = false → 0 < sint.Z ev.kv.createRev ∧ 0 < sint.Z ev.kv.version)) ∧
+  List.Sublist r.evs (logEvents L 0 L.length) ∧ (evRevs r.evs).length ≤ watchBatchMax
 
 /-- **What is true of a response at its send**, `pre` the responses sent before it: its shape;
 the cumulative delivery of its watcher (while `onceUpTo L lo c0`, the watcher's events sent so
@@ -169,6 +170,13 @@ structure SentInv (σ : MvccState) (S : StreamState) (D : List w64) (F : List Se
   stamps : stampsRecorded S F
 
 /-! ## Pure lemmas -/
+
+/-- **A log's events are a sublist of a longer log's** (#81 (e1)). -/
+theorem logEvents_sub_prefix {L L' : Log} (hp : L <+: L') :
+    List.Sublist (logEvents L 0 L.length) (logEvents L' 0 L'.length) := by
+  rw [logEvents_prefix hp (Nat.le_refl _),
+    logEvents_append L' (Nat.zero_le L.length) hp.length_le]
+  exact List.sublist_append_left _ _
 
 theorem recvEvs_nil' (id : w64) : recvEvs [] id = [] := rfl
 
@@ -287,10 +295,10 @@ theorem wsRecvOk_of_sent' (σ : MvccState) (S : StreamState) (D : List w64) (F :
     intro r hr
     obtain ⟨f, hfF, rfl⟩ := List.mem_map.1 hr
     obtain ⟨j, hj⟩ := fact_of_mem hfF
-    obtain ⟨⟨h1, h2, h3, h4, h5⟩, -⟩ := hch j f hj
+    obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7⟩, -⟩ := hch j f hj
     obtain ⟨hpf, hcf⟩ := hlb f hfF
     refine ⟨fun hn => ?_, h1, fun hc => Nat.lt_of_lt_of_le (h2 hc) hpf.length_le,
-      fun hc => ?_, h4, h5⟩
+      fun hc => ?_, h4, h5, h6.trans (logEvents_sub_prefix hpf), h7⟩
     · obtain ⟨w, hw, -⟩ := (hreg.2 f hfF).1 hn
       simp [hw]
     · obtain ⟨a, b, c, d, e⟩ := h3 hc

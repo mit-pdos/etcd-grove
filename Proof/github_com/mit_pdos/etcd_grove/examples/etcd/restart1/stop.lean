@@ -43,7 +43,7 @@ theorem stop.wp_proof
   -- the wait: `for s.AppliedIndex() < NBoot { time.Sleep(time.Millisecond) }`
   wp_for s
   wp_apply (wp_AppliedIndex false s Ea ρ.rd) as %v #Hv
-  · rw [srvAppliedInvM_false]; iframe #
+  · iframe #
   (try wp_auto)
   wp_if_destruct
   · wp_apply time.wp_Sleep

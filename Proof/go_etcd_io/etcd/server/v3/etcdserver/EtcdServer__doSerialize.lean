@@ -10,6 +10,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthInfoFrom
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthWhy
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Get
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__Step
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
 
 @[expose] public section
 
@@ -87,7 +88,7 @@ theorem serialWhy_of_oldRev (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Optio
   | on γa =>
     iintro ⟨#Hb, #Hv, #He⟩
     ihave ⟨#Hpb, #Hen⟩ := Hb $$ %rfl %h0
-    unfold auth.revisionVerdictFrom
+    iunfold auth.revisionVerdictFrom at Hv
     icases Hv with ⟨%j, %st, #Hst, %Hj⟩
     unfold serialWhy oldRevWhy
     iright; iright
@@ -111,6 +112,11 @@ theorem EtcdServer.doSerialize.wp_proof
   intro s E ρ γr ctx cd tok chk get G Q C hC R t e n
   wp_start as ⟨#Hsrv, #Hrd, #HaLb, #Hpub, #Hctx, #Hlib, #HtokC, #Hct, #Hchk, #Hget, HG, Htrc, Hard⟩
   ihave ⟨⟨%v, #Hv⟩, #HsrvB⟩ := (isServerReqM_split _ _ _ _).1 $$ Hsrv
+  icases HsrvB with ⟨⟨#Hbd, %hon0⟩, -⟩
+  -- (no-mode N3 m5a) the store runs (`.on γa`); its token gate from the deployment's setting:
+  -- at `au = true` the context's token, at `au = false` the store never reads enabled
+  ihave #Hdis := isServerReadM_disabledGate ρ.kv.au s E γr $$ Hrd
+  ihave #Hgate := auth.tokGate_of_au ρ.kv.au E.authMode (GoInterface.ok ctx) tok $$ [$HtokC $Hdis]
   iunfold srvReqFieldsAtM at Hv
   icases Hv with ⟨-, -, -, -, -, -, -, -, #Hcca, -, -,
     #Has, #Hras, -, -, -, -, -, -, -, -, -, -⟩
@@ -125,8 +131,11 @@ theorem EtcdServer.doSerialize.wp_proof
   wp_auto
   wp_apply hGet ctx (some t) $$ [$Hct] as %tr ⟨%Htr, %Hteq⟩
   subst tr
-  wp_apply EtcdServer.AuthInfoFromCtx.wpMLb E.authOn hAI s E v.auth v.cca ctx cd n tok $$ [Hard]
-    as %a %err ⟨Hard, Ha, #HaE, #Hab, #Hz, #Hne, #Hnn⟩
+  ihave #Hbd2 : □ (⌜E.authOn = true⌝ → srvAuthBound s E) $$ []
+  · iintro !> -; iexact Hbd
+  ihave #Hreqb := srvAuthBound_gate s E v.auth $$ [$Has $Hbd2]
+  wp_apply (hAI s v.auth E.RD E.authMode v.cca ctx cd n tok) $$ [Hard]
+    as %a %err ⟨Hard, Ha, #HaE, #Hab, -, #Hz, #Hne, #Hnn⟩
   · iframe; iframe #
   cases err with
   | ok ei =>
@@ -138,12 +147,12 @@ theorem EtcdServer.doSerialize.wp_proof
     · ipureintro; intro h; cases h
     iframe HaE
     isplitr
-    · iapply (serialWhy_of_ctxErr s E.authMode E.authOn (fun h => h) n _ _ R (by intro h; cases h)) $$ Hne
+    · iapply (serialWhy_of_ctxErr s E.authMode E.authMode.isOn (fun h => h) n _ _ R (by intro h; cases h)) $$ Hne
     ileft; iframe HG Htrc
   | nil =>
     wp_auto
     wp_join iprop(∃ (a' : Loc) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (dq : DFrac),
-        ai_ptr ↦ a' ∗ a' ↦{dq} info ∗ infoBoundM E.authOn s E tok info ∗
+        ai_ptr ↦ a' ∗ a' ↦{dq} info ∗ infoBoundM ρ.kv.au s E tok info ∗
         □ (⌜E.authMode.isOn = true⌝ → infoWhy s E.authMode n tok info) ∗
         □ (⌜E.authMode.isOn = true⌝ → ⌜info.Revision' ≠ W64 0⌝ →
           principalBound (srvTLSId s) E.authMode tok (some info) ∗
@@ -165,8 +174,8 @@ theorem EtcdServer.doSerialize.wp_proof
       icases Ha with (%Han | ⟨%user, %rev, #Hai0⟩)
       · exact absurd Han Hif
       ihave #Hp := authInfoIs_ptsto a user rev $$ Hai0
-      ihave #Hib := infoBoundM_of_ctxBound E.authOn s E _ a user rev $$ [Hab Hai0]
-      · iframe Hai0; iintro %h; iapply Hab $$ %h
+      ihave #Hib := infoBoundM_of_ctxBound ρ.kv.au s E _ a user rev $$ [Hab Hai0]
+      · iframe Hai0; iintro -; iapply Hab $$ %hon0
       iexists a, _, DFrac.discard
       iframe ai Hp Hib
       isplitr

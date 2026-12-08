@@ -52,10 +52,13 @@ theorem EtcdServer.LeaseGrant.wp_proof
     EtcdServer.LeaseGrant.spec (GF := GF) (hG := hG) := by
   intro s E ρ ctx cd tok r ttl id0 Q n
   have hRR := hRR0 s E ρ
-  wp_start as ⟨%hg, #Hsrv, #Hau, #Hn, Hlt, Hrd, #Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, Hreq, Hperm⟩
+  wp_start as ⟨%hg, #Hsrv, #Hau, #Hn, Hlt, Hrd, #Hcred, #Hctx, #Hlib, #HtokC, #Hdis, #Hspc, #Hst, Hreq, Hperm⟩
   obtain ⟨hlg, hrev⟩ := hg
   iunfold leaseGrantReqOwn at Hreq
-  icases Hreq with ⟨%hr, #HTTL, HID⟩
+  icases Hreq with ⟨%hr, #HTTL, HID, #HLU⟩
+  ihave #HLU0 := HLU
+  icases HLU0 with ⟨%ulu, #HLU0⟩
+  ihave #HLUf := apply.ufRoIs_intro _ _ _ $$ HLU0
   ihave ⟨⟨%v, #Hf⟩, -⟩ := (isServerReqM_split _ s E ρ).1 $$ Hsrv
   iunfold srvReqFieldsAtM at Hf
   icases Hf with ⟨#Hgen, #HidG, -⟩
@@ -131,10 +134,8 @@ theorem EtcdServer.LeaseGrant.wp_proof
   subst Hsi
   (try wp_auto)
   -- `requireAuthInfo`: `nil` with auth off; with auth on, its error is returned
-  ihave #HtokE := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
-  ihave #HtokA : □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
-  · iintro !> %h; iapply HtokE; ipureintro; exact h
-  wp_apply hAuth s E ctx1 _ n tok $$ [Hrd] as %aerr ⟨Hrd, #HaeC, #Hfrom, -⟩
+  ihave #HtokE := auth.ctxToken_transfer_gate ρ.kv.au ctx ctx1 tok $$ [$Hmd1 $HtokC]
+  wp_apply hAuth s E ctx1 _ n tok ρ.kv.au $$ [Hrd] as %aerr ⟨Hrd, #HaeC, #Hfrom, -⟩
   · iframe #; iframe Hrd
   ihave #Hae := authedOutB_of_C s E.authMode n _ aerr $$ HaeC
   (try wp_auto)
@@ -212,20 +213,30 @@ theorem EtcdServer.LeaseGrant.wp_proof
         · exact h hm
       iexact Hu
     · iapply grantIdOwn_nonRev ρ.kv rq hm
+  ipersist unknownFields
+  ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» rq $$ []
   · iunfold irrNoHdrIs
+    isplitr
+    · simp only [rq, irrLeaseGrant, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leaseGrantIs]
+      isplitr
+      · ipureintro; exact Hirrn
+      isplitr
+      · have h0 : (W64 0 : w64) = 0 := by decide
+        rw [h0]; iexact ID
+      repeat (isplitr; · iexists _; iframe #; try (ipureintro; first | exact hr | simp))
+      iexists _; iframe #; try (ipureintro; first | exact hr | simp)
+    -- every `unknownFields` (F1's fix): the request's own, then each field's
+    iunfold apply.irrUfNoHdrIs
     simp only [rq, irrLeaseGrant, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leaseGrantIs]
     isplitr
-    · ipureintro; exact Hirrn
-    isplitr
-    · have h0 : (W64 0 : w64) = 0 := by decide
-      rw [h0]; iexact ID
+    · iexact Hpu0
     repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; first | exact hr | simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
     iexists _; iframe #; try (ipureintro; first | exact hr | simp)
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HF0
   ihave #HF : srvApi.kvLogLb E.γs [] $$ []
   · iunfold srvApi.kvLogLb; iexact HF0
-  cases hon : E.authOn
+  cases hon : ρ.kv.au
   · -- auth off
     rw [hon] at hRR
     ihave #HtokR : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
@@ -319,7 +330,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
   · -- auth on (auth-lease S3b)
     rw [hon] at hRR
     ihave #HtokR : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
-    · iintro !> -; iapply HtokA; ipureintro; first | rfl | exact hon
+    · iintro !> -; iapply HtokE; ipureintro; first | rfl | exact hon
     -- (auth-lease S3b) the client's update at the id the loop fixed, fired at the commit
     imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
     iunfold leaseGrantPermitM at Hperm

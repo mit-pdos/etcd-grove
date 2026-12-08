@@ -94,6 +94,21 @@ PREMISES = [
     (r"WalHsOwn P U HsO", lambda m: "WalHsOwn"),
     (r"WalDecEnvSupply(?: \(GF := GF\))?", lambda m: "WalDecEnvSupply"),
 ]
+def _inst_vars(insts):
+    """The collected instances' `variable` lines, one each, but the clock's binders, which stay on
+    one line as the proofs bind them (`etc/clock-generic-sweep.py`, `link_exts.BINDERS`)."""
+    clock = ["ExtSemantics clockExt", "ClockSemOk", "HasExt clockExt"]
+    out, i = [], 0
+    while i < len(insts):
+        if insts[i:i + 3] == clock:
+            out.append("variable " + " ".join(f"[{c}]" for c in clock) + "\n")
+            i += 3
+        else:
+            out.append(f"variable [{insts[i]}]\n")
+            i += 1
+    return "".join(out)
+
+
 # the section variables every result is stated under (the WAL's), before the collected instances
 SEC_VARS = """variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
@@ -791,20 +806,20 @@ namespace """ + lns + """
 
 """ + OPENS + """
 section links
-""" + SEC_VARS + "".join(f"variable {g}\n" for g in imps) + "".join(f"variable [{c}]\n" for c in insts))
+""" + SEC_VARS + "".join(f"variable {g}\n" for g in imps) + _inst_vars(insts))
     out.extend(emit(s) for s in order if not hyps_of[s])
     out.append("end links\n")
     out.append("""/-! The results that reach a spec with no proof or a premise on the model parameters: each takes
 them as hypotheses (`h_<name>`, explicit binders). -/
 section links_pending
-""" + SEC_VARS + "".join(f"variable {g}\n" for g in imps) + "".join(f"variable [{c}]\n" for c in insts))
+""" + SEC_VARS + "".join(f"variable {g}\n" for g in imps) + _inst_vars(insts))
     out.extend(emit(s) for s in order if hyps_of[s])
     out.append("end links_pending\n")
     if laws:
         out.append("""/-! The laws a client of these results reasons with (entailments, restated from their proofs:
 each is its proof applied to its explicit binders). -/
 section laws
-""" + SEC_VARS + "".join(f"variable {g}\n" for g in imps) + "".join(f"variable [{c}]\n" for c in insts))
+""" + SEC_VARS + "".join(f"variable {g}\n" for g in imps) + _inst_vars(insts))
         out.extend(emit_law(x) for x in laws)
         out.append("end laws\n")
     out.append("end " + lns + "\nend EtcdGrove\nend Perennial")

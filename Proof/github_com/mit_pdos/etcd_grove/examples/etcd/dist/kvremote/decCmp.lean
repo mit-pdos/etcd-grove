@@ -42,7 +42,7 @@ theorem decCmp.wp_proof (wp_Int : Dec.Int.spec (GF := GF) (hG := hG)) (wp_Str : 
   · iframe
   icases decPost_elim _ _ _ _ _ $$ Hd with ⟨%r1, %ok1, Hd, %H1⟩
   try wp_auto
-  wp_apply wp_Str d r1 ok1 $$ [Hd] as %y2 Hd
+  wp_apply wp_Int d r1 ok1 $$ [Hd] as %y2 Hd
   · iframe
   icases decPost_elim _ _ _ _ _ $$ Hd with ⟨%r2, %ok2, Hd, %H2⟩
   try wp_auto
@@ -50,19 +50,24 @@ theorem decCmp.wp_proof (wp_Int : Dec.Int.spec (GF := GF) (hG := hG)) (wp_Str : 
   · iframe
   icases decPost_elim _ _ _ _ _ $$ Hd with ⟨%r3, %ok3, Hd, %H3⟩
   try wp_auto
-  wp_apply wp_I64 d r3 ok3 $$ [Hd] as %y4 Hd
+  wp_apply wp_Str d r3 ok3 $$ [Hd] as %y4 Hd
   · iframe
   icases decPost_elim _ _ _ _ _ $$ Hd with ⟨%r4, %ok4, Hd, %H4⟩
   try wp_auto
+  wp_apply wp_I64 d r4 ok4 $$ [Hd] as %y5 Hd
+  · iframe
+  icases decPost_elim _ _ _ _ _ $$ Hd with ⟨%r5, %ok5, Hd, %H5⟩
+  try wp_auto
   iapply HΦ
-  iapply decPost_intro _ _ r4 _ ok4 _ _ ?_ $$ Hd
+  iapply decPost_intro _ _ r5 _ ok5 _ _ ?_ $$ Hd
   · intro h
-    obtain ⟨h4a, h4b⟩ := H4 h
+    obtain ⟨h5a, h5b⟩ := H5 h
+    obtain ⟨h4a, h4b⟩ := H4 h5a
     obtain ⟨h3a, h3b⟩ := H3 h4a
     obtain ⟨h2a, h2b⟩ := H2 h3a
     obtain ⟨h1a, h1b⟩ := H1 h2a
     refine ⟨h1a, ?_⟩
-    subst h1b h2b h3b h4b
+    subst h1b h2b h3b h4b h5b
     simp only [cmpBytes, List.append_assoc]
 
 end proof

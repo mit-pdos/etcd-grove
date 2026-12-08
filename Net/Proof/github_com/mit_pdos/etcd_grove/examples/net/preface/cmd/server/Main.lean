@@ -31,7 +31,7 @@ variable [go.BasicIntoValInj]
 
 /-- The server node: given preface's protocol and the plan's entry for `SrvAddr` at this node's
 host, it listens and serves (`wp_Serve`). -/
-theorem wp_main [HasExt clockExt]
+theorem wp_main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_ReadFull : wire.ReadFull.spec (GF := GF) (hG := hG))

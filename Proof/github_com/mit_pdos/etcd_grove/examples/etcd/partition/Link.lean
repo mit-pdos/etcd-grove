@@ -84,15 +84,15 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.partition.Assumptions]
 variable [NaInvG GF]
 
-theorem context.wp_WithTimeoutBackground [HasExt clockExt] :
+theorem context.wp_WithTimeoutBackground [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.context.WithTimeoutBackground.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithTimeoutBackground.wp_proof
 
-theorem wp_Apply [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_Apply [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_partition.Apply.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_partition.Apply.wp_proof etcd_txnlin.wp_Apply
 
-theorem wp_Check [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_Check [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_partition.Check.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_partition.Check.wp_proof lintest.wp_Run lintest.wp_CounterClock etcd_txnlin.wp_Model etcd_txnlin.wp_Gen wp_Apply
 
@@ -100,19 +100,19 @@ theorem wp_config :
     EtcdGrove.etcd_partition.config.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_partition.config.wp_proof
 
-theorem wp_startCluster [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_startCluster [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_partition.startCluster.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_partition.startCluster.wp_proof wp_config cluster3.wp_StartCluster cluster3.wp_NewClient
 
-theorem wp_Main [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_partition.Main.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_partition.Main.wp_proof zap.wp_NewNop wp_startCluster cluster3.wp_Partitioner wp_Check
 
-theorem wp_writer [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_writer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_partition.writer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_partition.writer.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny client_Put_km_law_holds
 
-theorem wp_MainWatch [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_MainWatch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_partition.MainWatch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_partition.MainWatch.wp_proof etcdstart.wp_GenAll zap.wp_NewNop wp_startCluster cluster3.wp_Partitioner wp_writer etcdstart.wp_MaxRev etcdstart.wp_Collect etcdstart.wp_Check context.wp_ErrAny client.v3.watcher.wp_Watch v3.wp_WithPrefix v3.wp_WithRev v3.wp_WithProgressNotify v3.wp_WithCreatedNotify
 

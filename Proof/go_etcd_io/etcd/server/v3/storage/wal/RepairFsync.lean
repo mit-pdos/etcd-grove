@@ -53,10 +53,11 @@ extension's step; see the file header). -/
 theorem os.File.Sync.wp_tailR (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
     (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
     (m : OsMeta) (bs : List ByteG) (f : Loc) (fd : w64) (name : GoString) (dqf dq : DFrac) (d : OsFd)
-    (hm : TailMetaE Mr (tailCrc Mr H md cuts) wr m bs) (hzf : ∀ z, m.zf = some z → m.size ≤ z)
+    (t : List WalRec)
+    (hm : TailMetaE Mr (tailCrc Mr H md cuts) wr t m bs) (hzf : ∀ z, m.zf = some z → m.size ≤ z)
     (hwr : wr = (tailStream Mr H md cuts).length) :
     {{ walAreaOk walCodec Mr R jr r ∗ os.ownFile f fd name dqf ∗ osFd fd dq d ∗
-        walLentTokB (W := W) dir γ k true ∗ tailVar (W := W) γ ((H, md, cuts, wr, d.ino, none) : TailG) ∗
+        walLentTokT (W := W) dir γ k true t ∗ tailVar (W := W) γ ((H, md, cuts, wr, d.ino, none) : TailG) ∗
         walCutFrag (W := W) none ∗
         osMeta d.ino (DFrac.own (1 : Qp).half) m ∗ osBytes d.ino 0 (DFrac.own (1 : Qp).half) bs }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Sync")) (Val #()))
@@ -77,7 +78,7 @@ theorem os.File.Sync.wp_tailR (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
   wp_apply wp_osFdKind fd dq d CoPset.subseteq_top $$ Hos Hosfd as Hosfd
   wp_for
   wp_stub os.fsFsync.impl
-  wp_apply wp_tailFsyncPE Mr R jr r dir γ k true H md cuts wr m bs fd dq d _ hm hzf hwr
+  wp_apply wp_tailFsyncPE Mr R jr r dir γ k true H md cuts wr m bs fd dq d _ t hm hzf hwr
     $$ Harea Hosfd Hk Hv Hcf Hm Hbs as %e Hosfd Hv Hcf Hr
   by_cases he4 : e = W64 4
   · icases Hr with (⟨%he, -⟩ | ⟨%he, -⟩)
@@ -132,7 +133,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_specRepTail (Mr : WalMar
   intro R jr r f fd name dir γ i H md cuts o0 tg k off hS
   wp_start as ⟨#Harea, Hw, Hcf⟩
   unfold walTailPO
-  icases Hw with ⟨Hf, ⟨%rd, %lo, %lk, Hfd, Hlkt⟩, Hoff, Hk, %m, %bs, Hm, Hb, %hp, Hv⟩
+  icases Hw with ⟨Hf, ⟨%rd, %lo, %lk, Hfd, Hlkt⟩, Hoff, %t, Hk, %m, %bs, Hm, Hb, %hp, Hv⟩
   obtain ⟨hmsz, hmz, hsz62, hfd⟩ := hp
   iapply Fs.wp_osMeta_zfGe _ _ rfl i _ m $$ Hm
   iintro %hzf Hm
@@ -140,7 +141,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_specRepTail (Mr : WalMar
   ihave Hv : tailVar (W := W) γ ((H, md, cuts, o0, i, none) : TailG) $$ [Hv]
   · unfold tailVar; iexact Hv
   wp_apply WalFs.os.File.Sync.wp_tailR Mr R jr r dir γ k H md cuts o0 m bs f fd name (DFrac.own 1)
-    (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ hmz.tailMetaE hzf hS $$ [Harea Hf Hfd Hk Hv Hcf Hm Hb]
+    (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ t hmz.tailMetaE hzf hS $$ [Harea Hf Hfd Hk Hv Hcf Hm Hb]
     as %err ⟨Hf, Hfd, Hv, Hcf, Hr⟩
   · iframe; iexact Harea
   iapply HΦ

@@ -391,10 +391,10 @@ theorem mvcc.store.updateCompactRev.wp_proof
       imod mvcc.kbWTSupply_take γ.kb $$ [$Hsup $Hr2] with Hwt2
       (try wp_auto)
       wp_bind (App (Val #(methods bi.ty go!"ForceCommit" bi.v)) (Val #()))
-      iapply HForce $$ %XB %YB [HRTok Hwt2 HXB] [-]
+      iapply HForce $$ %XB %(fun _ : backend.Data => YB) [HRTok Hwt2 HXB] [-]
       · iframe HRTok Hwt2 HXB HreqB
       inext
-      iintro ⟨HRTok, HYB⟩
+      iintro ⟨HRTok, %Dc, HYB, -⟩
       (try wp_auto)
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl Hrev Hclog Hbucket Htoks Hlog Hcmp Hcrev HX HrstR]
       · iframe #

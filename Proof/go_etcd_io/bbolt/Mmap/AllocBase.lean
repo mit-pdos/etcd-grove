@@ -128,7 +128,7 @@ theorem wtxW_txFields_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) :
     · show ∀ n y, X.nloc !! n = some y → (T.objs !! n).isSome; rw [ho]; exact k5
     · show ∀ bl B, T.bs !! bl = some B → _; rw [h2]; exact k6
   simp only
-  rw [ho, hbo, h1]
+  rw [ho, hbo, h1, h2]
   iframe; iframe #
   ipureintro; exact ⟨Hr, hok'⟩
 

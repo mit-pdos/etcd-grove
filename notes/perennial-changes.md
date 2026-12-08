@@ -57,18 +57,50 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   translation (`Time.Add`, `addSec`, `stripMono`).
 - **Status.** Open; to be proposed on a branch off Perennial's `lean`.
 ### The clock extension: per-machine monotonic clocks, a log of readings (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `195c7a6bd`)
+### The clock extension: per-machine monotonic clocks (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `5519c6f70`; landed on Perennial's `lean` as `20b2314b6`, 2026-12-07)
 
 - **What.** `time.now` (behind `time.Now`, `Since`, `Until` and the timers) was three `ArbitraryInt`s, so no
   spec could relate two readings and no execution assumption could constrain the clocks (etcd's leases need a
-  drift bound, #90). Perennial's branch makes it the operation `now` of an extension `clockExt` (`"time"`):
-  each machine's monotonic readings do not go back within a boot, the wall clock is any value (normalized
-  nanoseconds), a model-only real time advances at each reading and is recorded with it, every reading is
-  logged with its machine and boot in the shared state (`clockLog`), and no drift is bounded;
-  `runtimeIsBubbled` is `false`; the specs chain `machineClockLb`, and `wp_clockNowAU` gives real time.
+  drift bound, #90). Perennial's branch makes it the operation `now` of an extension `clockExt` (`"time"`)
+  with the minimal state (Upamanyu's decision, 2026-12-07): a machine keeps its boot's last reading with its
+  real time (`ClockLocal.last : Option (w64 × Nat)`), the shared state the real time (`ClockGlobal.now :
+  Nat`, nanoseconds); a reading's monotonic value does not go back within a boot, its nanoseconds are
+  normalized, the wall clock is any value, and its real time is at least `now` and the last reading's; a
+  crash empties `last`. No drift is bounded; `runtimeIsBubbled` is `false`.
+- **Specs.** `machineClockLb` chains the readings; `wp_clockNowAU`'s update gets `ownRealTime τ'`, the boot's
+  previous reading and `R prev (mono, τ')` for every restriction `R` the semantics satisfies; the specs hold
+  over any semantics with `ClockSemOk`, so a proof can run over `clockSemStall R` (restricted by a condition
+  on (previous, new) readings, a proof-only stall where `R` leaves none) and be carried to the real
+  semantics under the assumption by `RobustWithAssumption.of_filtered_ex` with `clockSemStall_of_real` and
+  `clockSemStall_real_ex` (the Fs pattern; the per-list transfer lemma is etcd-grove's). A boot's history,
+  if a proof needs one, is the proof's own ghost state. `Time.Add` keeps the monotonic reading (proved):
+  `ext' = t.ext' + d` absent overflow (`Time.addMonoOk`; Go strips the reading on an overflow); it retires
+  the lease proof's `time.Time.Add.interim_mono_wp_proof` when the pin lands.
 - **Here.** Every closed extension list gains `clockExt` (branch `lease-clock-pin/2026-12-06`, pinned at the
-  Perennial branch's head); the drift assumption over `clockLog` is S3's.
-- **Status.** Perennial branch reviewed in shape by the coordinator, not landed; the pin moves to its landed
-  commit when it lands.
+  Perennial branch's head).
+- **Status.** Not landed; the pin moves to its landed commit when it lands.
+
+### Lean v4.37: Perennial's `CollectFVars.State` literal; iris-lean's `Sigma.mapO` (2026-12-06, compat437)
+
+- **What.** The sources build on Lean v4.36.0 (the pin) and on v4.37.0-rc2 (branch `compat437/2026-12-06`;
+  the rc2 trial: branch `lean437/2026-12-06`, its notes in `/shared/tmp/zeldovich-coordinator/lean437/NOTES.md`).
+  Two dependency changes are needed for 4.37, both outside this repository:
+  - **Perennial** (`Perennial/Golang/Theory/ProofMode.lean`, `hoistClosedImpl`): `{ fvarSet := need }` as a
+    `CollectFVars.State` is refused on 4.37 (the structure gained a private field, `visited`, so its
+    constructor is private). Proposed: Perennial branch `compat437/2026-12-06`, which builds the same set
+    (`need` plus `v`'s free variables) by folding `(collectFVars {} v).fvarIds` into `need`, accepted by
+    both versions. Status: landed on Perennial `lean` as `16c13063d` (2026-12-06); the pin moves to it
+    with the 4.37 move, not before (coordinator-E, #9).
+  - **iris-lean** (not ours): 4.37 needs its OFE fix, `Sigma.mapO`'s `ne` (`OFE.lean`, about line 1650:
+    `hdist _ _` no longer unifies under the `▸` cast; `by exact hdist x.fst x.snd`). The route is
+    iris-lean's upstream PR leanprover-community/iris-lean#750 ("pre-release: upgrade to v4.37.0.rc1",
+    draft, branch `v4.37.0-rc1`, commit 086bb5c063), which carries the same fix; iris-lean's master
+    (75ee3f3d59) is still on v4.36.0. The rc2 trial used a local port of our pin (40e64184 plus the
+    toolchain and that fix, 9c25336e, patches in `/shared/tmp/zeldovich-coordinator/lean437/iris-patches/`).
+- **Workaround here.** None needed: no toolchain or manifest change until those land. The repository's own
+  rc2 breakages are fixed in forms both versions accept (`notes/STATUS.md`, 2026-12-06 compat437).
+- **When moving to 4.37:** the pin bump takes iris at a revision with #750 (or its release), batteries and Qq
+  at the 4.37 tags, and Perennial with the change above.
 
 ### The clock: a reading's drift bound from an execution assumption (2026-12-07, #90 S3)
 
@@ -5744,6 +5776,16 @@ and `History` names Perennial's join.
 is the state. Worked around locally by `foldl_insert_lookup_nmem` (inserting a list's entries leaves a key not in it
 alone) and `foldl_insert_lookup_mem` (with distinct keys, each key maps to its entry's value), stated for `GoString`
 keys. **The general fix**: both lemmas in `Perennial/Std/GMap.lean` for any key type.
+## `DFrac` scaling: `dfScale d q` and its laws (2026-12-06, i88b R6)
+
+**Needed by** bbolt's loan ledger (`Proof/go_etcd_io/bbolt/Inv/LoanDefs.lean`: `loanAuth g q` holds every lent
+slice's bytes at its lent share scaled by `q`, so that the ledger is fractional and splits with the writer's state).
+Iris's `DFrac` has composition but no scaling by a fraction. Worked around locally by `dfScale : DFrac → Qp → DFrac`
+(`.own a ↦ .own (a * q)`, `.discard ↦ .discard`, `.ownDiscard a ↦ .ownDiscard (a * q)`) with `dfScale_one`
+(`dfScale d 1 = d`) and `dfScale_add` (`dfScale d (p + q) = dfScale d p • dfScale d q`), in that file. **The general
+fix**: `DFrac.scale` with these two laws (and `Fractional (fun q => l ↦*{dfScale d q} v)` as a corollary) in
+iris-lean's/Perennial's `DFrac` module. Not proposed yet.
+
 ## `ghostMapElem_op`: a ghost map entry splits at any `DFrac` composition (2026-12-06, B4-R (P1))
 
 **Needed by** the file extension's path claims at an unknown fraction (`GooseLang/Ext/Fs/TreeSharedClaims.lean`:
@@ -5766,3 +5808,13 @@ separately (designed on its own, not shaped by this proof): `io.Writer` contract
 bound, and their bridge from `*os.File`'s `Write`; move these definitions there when it lands. Propose it in its
 final W/B form (`io.writerOkLe w L Wr B E`: a failed `Write` leaves the client's broken state `B`; coordinator-E #88
 7458132819).
+
+## `Fs`: rmdir of an empty directory takes the parent's whole call permission (2026-12-06, #88 W3e; for later, not this item)
+
+**Found by** `server.snapshot` of the etcd-API workload (directory-claim route, coordinator-E #88 7460783217, option 3):
+`wp_osRmdirS` (`GooseLang/Ext/Fs/TreeShared.lean`) needs `osCallPerm (callKey R d) 1` and `osCallS … 1`, where
+unlink and the non-empty rmdir (`wp_osRmdirS_nonemptyW`) take any share. Linux needs less: removing an empty
+directory `d/b` changes only the resolution of paths through `d/b`, which the caller's whole claim on `b`'s names
+(`osNames J (.except []) (own 1)`) already covers. **The general fix**, an `Fs` change designed and reviewed on its own
+(trusted-semantics-adjacent: the call log's `WholeG`): an empty-rmdir rule over a share of the parent's key plus the
+directory's whole names claim. Not proposed yet; this item proceeds without it.

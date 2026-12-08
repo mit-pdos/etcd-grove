@@ -1,15 +1,22 @@
 /- Lean-first (no Rocq counterpart).
 
-`callTxn(cli, in)` (etcd_txnlin.go): a transaction (`in` decoding to `.txn cs t e`, not empty)
-through `New`'s client `cli` that sends a write at most once, with the update its kind takes
-(`callUpd`): the failed call's output (`errOut`), or the reply's at the state `σ` the update
-fired at (`callRes`): the server's run of the transaction at `σ` (its verdict and results, as
-`call` builds them) and the revision after it (a read-only one's, `σ`'s).
+`callTxn(cli, in)` (txnwork.go): `in`'s top transaction, its nested ones at every depth (`opsOf`), sent
+through a KV client of `γ` (`kvCli`) as `cli.Txn(ctx).If(..).Then(..).Else(..).Commit()` in a context with
+the request timeout; the request `txW m` (`txnWireOf (txnOfIn m)`, `TxnCallDefs.lean`) within protobuf's
+depth and, if the handler's check accepts it, of the nested shape (`txn.Commit.spec`'s premise), fitting a
+gRPC message, its operations and comparisons ones `Gen` draws (`ChkOk`), with the caller's update of
+`γ`'s state (`txnUpd`: none if the handler's check refuses the request). Its output: an unknown
+outcome's (`errOutM`); `Fail 1` with the update fired at a state where etcd's apply refuses it
+(`txnRefusedAt`: a flagged put of a missing key on the taken path); `Fail 2`/`Fail 3` with the handler's
+check refusing it with that description (no update fired); or, at the state `σ` the update fired at
+(`txnResAt`), the reply's revision and verdict and the results `txnRes` reads off its responses
+(`txnResL`), the reply the server's run of `txW m` at `σ` (`txnOkAt`). Stated at the wire level: the
+comparison with the Go model (`mrunL`) is `call`'s. Written 2026-12-06 (kvscw, #84), replacing the old
+model's (`decIn`, `callUpd`).
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Calls
-public import Proof.go_etcd_io.etcd.client.v3.TimeoutCtx
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.TxnCallDefs
 
 @[expose] public section
 
@@ -19,7 +26,7 @@ namespace Perennial
 namespace EtcdGrove
 namespace etcd_txnlin
 
-open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork
+open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork client
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -30,27 +37,26 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev callTxn.spec : Prop :=
-  ∀ (cl : Loc) (ms : List (client.SrvAt GF))
-    (V : client.WEnv GF),
+  ∀ (cl api : Loc) (γ : KVNames) (x : Input) (m : InM) (Q : KVState → IProp GF),
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
-  ∀ (x : Input) (cs : List (linkv.MCmp GoString GoString)) (t e : List (linkv.MOp GoString GoString))
-    (Q : KVState → IProp GF), decIn x = some (.txn cs t e) → t ++ e ≠ [] →
-    minBytesLe inMax (.txn cs t e) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isNewClient cl (ms.map client.SrvAt.addr) V ∗
-      client.clientWriteOnce cl (ms.map client.SrvAt.addr) ∗
-      ([∗list] sv ∈ ms, client.kvRegsAt sv) ∗
-      ([∧list] sv ∈ ms, callUpd sv.γr.kv (.txn cs t e) Q)) }}
+  ChkOk m → txnDepthOk (txW m) →
+  (txnRefusal (txW m) = none →
+    txnNestOk (txW m) ∧ (txn.txnReadonly (txW m) = true → txnModelIn (txW m))) →
+  txnSizeOk (txW m) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
+      (inOwn x m ∗ kvCli cl api γ ∗ txnUpd γ (txW m) Q) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.callTxn)) (Val #cl))
       (Val #x))
-  {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOut⌝ ∨
-      ∃ σ : KVState, callRes (.txn cs t e) Q σ ∗
-        ⌜y = withResL
-            (txnBase (if (linkv.MIn.txn cs t e).isWrite then
-                (kvOpStep (opIn (.txn cs t e)) σ).rev else σ.rev)
-              (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (linkv.txnOf cs t e)).1)
-            (((txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs
-              (linkv.txnOf cs t e)).2.2.map linkv.resOf).map encRes) ∧
-          kvRevFits σ.rev⌝) }}
+  {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOutput⌝ ∨
+      (∃ σ : KVState, Q σ ∗ outOwn y (failOutM (W64 1)) ∗ ⌜txnRefusedAt (txW m) σ⌝) ∨
+      (outOwn y (failOutM (W64 2)) ∗ ⌜∃ e : v3rpc.CheckErr,
+        txnRefusal (txW m) = some e ∧ e.desc = go_etcd_io.etcd.cache.v3.dupKeyDesc⌝) ∨
+      (outOwn y (failOutM (W64 3)) ∗ ⌜∃ e : v3rpc.CheckErr,
+        txnRefusal (txW m) = some e ∧ e.desc = go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝) ∨
+      ∃ (σ : KVState) (ok : Bool) (ms : List OpRespM) (rv : w64), txnResAt (txW m) Q σ ∗
+        outOwn y { zOut with rev := rv, ok := ok, res := txnResL m (topTxL m) ok ms } ∗
+        ⌜txnOkAt (txW m) σ ok ms rv⌝) }}
 
 end spec
 

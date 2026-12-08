@@ -80,7 +80,7 @@ theorem wp_ClientStep :
     EtcdGrove.cluster3.ClientStep.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cluster3.ClientStep.wp_proof bridge.bridge.wp_Blackhole bridge.bridge.wp_Unblackhole bridge.bridge.wp_DropConnections
 
-theorem wp_NewClient [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_NewClient [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.cluster3.NewClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cluster3.NewClient.wp_proof etcdstart.wp_NewClients
 
@@ -120,11 +120,11 @@ theorem wp_holdToken :
     EtcdGrove.cluster3.holdToken.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cluster3.holdToken.wp_proof
 
-theorem wp_StartMember [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_StartMember [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.cluster3.StartMember.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cluster3.StartMember.wp_proof etcdstart.wp_NewMember EtcdServer.wp_Start net.wp_Listen grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server grpc.Server.wp_Serve wp_holdToken mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
+  EtcdGrove.cluster3.StartMember.wp_proof etcdstart.wp_NewMember EtcdServer.wp_Start net.wp_Listen grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server grpc.Server.wp_Serve wp_holdToken mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds
 
-theorem wp_StartCluster [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_StartCluster [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.cluster3.StartCluster.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cluster3.StartCluster.wp_proof wp_StartMember wp_StartBridge mvcc.api.mvccApi_names_nonempty_law_holds _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
 

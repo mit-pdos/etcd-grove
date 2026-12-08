@@ -468,6 +468,52 @@ theorem irrDecode_utf8 (bs : List w8) (rq : IRRModel) (h : irrDecode bs = some r
   have hm : authUserGrantRoleReqStrOk u := irrStrOk_authUserGrantRole hs u hu
   exact utf8ValidB_of_pbcodec _ hm.2
 
+/-- **The request's proto3 `string` fields** (kvscw, #84, 2026-12-05: what protobuf-go's `Marshal`
+checks for UTF-8 validity; `proto.MarshalIRR.spec`'s error arm). At the etcd pin, every `string` field
+an `InternalRaftRequest` reaches through a field the model records (`raft_internal.proto`,
+`rpc.proto`, `membership.proto`; the KV requests' and `authpb.Permission`'s fields are `bytes`, `V2`'s
+`etcdserver.proto` is proto2, unchecked):
+* `RequestHeader.username` (`raft_internal.proto:15`);
+* `InternalAuthenticateRequest.name`, `.password`, `.simple_token` (`raft_internal.proto:80,81,84`);
+* `AuthUserAddRequest.name`, `.password`, `.hashedPassword` (`rpc.proto:1244,1245,1247`);
+* `AuthUserDeleteRequest.name` (`rpc.proto:1259`), `AuthUserGetRequest.name` (`:1253`);
+* `AuthUserChangePasswordRequest.name`, `.password`, `.hashedPassword` (`rpc.proto:1266,1268,1270`);
+* `AuthUserGrantRoleRequest.user`, `.role` (`rpc.proto:1277,1279`);
+* `AuthUserRevokeRoleRequest.name`, `.role` (`rpc.proto:1285,1286`);
+* `AuthRoleAddRequest.name` (`rpc.proto:1293`), `AuthRoleDeleteRequest.role` (`:1313`),
+  `AuthRoleGetRequest.role` (`:1299`);
+* `AuthRoleGrantPermissionRequest.name` (`rpc.proto:1320`), `AuthRoleRevokePermissionRequest.role`
+  (`:1328`);
+* `ClusterVersionSetRequest.ver` (`membership.proto:37`);
+* `ClusterMemberAttrSetRequest`'s `Attributes.name`, `.client_urls` (`membership.proto:22,23`);
+* `DowngradeInfoSetRequest.ver` (`membership.proto:51`).
+`DowngradeVersionTestRequest.ver` (`rpc.proto:1178`) is not here: the model keeps only that request's
+presence (`downgradeVersionTest`), see `irrUtf8Ok`. -/
+def irrStrings (rq : IRRModel) : List GoString :=
+  (rq.header.map (fun h => [h.username])).getD [] ++
+  (rq.authenticate.map (fun a => [a.name, a.password, a.simpleToken])).getD [] ++
+  (rq.authUserAdd.map (fun u => [u.name, u.password, u.hashed])).getD [] ++
+  (rq.authUserDelete.map (fun n => [n])).getD [] ++
+  (rq.authUserGet.map (fun n => [n])).getD [] ++
+  (rq.authUserChangePassword.map (fun u => [u.name, u.password, u.hashed])).getD [] ++
+  (rq.authUserGrantRole.map (fun ur => [ur.1, ur.2])).getD [] ++
+  (rq.authUserRevokeRole.map (fun nr => [nr.1, nr.2])).getD [] ++
+  (rq.authRoleAdd.map (fun n => [n])).getD [] ++
+  (rq.authRoleDelete.map (fun n => [n])).getD [] ++
+  (rq.authRoleGet.map (fun n => [n])).getD [] ++
+  (rq.authRoleGrantPermission.map (fun g => [g.1])).getD [] ++
+  (rq.authRoleRevokePermission.map (fun r => [r.1])).getD [] ++
+  (rq.clusterVersionSet.map (fun v => [v])).getD [] ++
+  (rq.clusterMemberAttrSet.map (fun m => m.name :: m.clientURLs)).getD [] ++
+  (rq.downgradeInfoSet.map (fun d => [d.ver])).getD []
+
+/-- **Every `string` field of the request is valid UTF-8** (kvscw, #84, 2026-12-05), so that
+protobuf-go's `Marshal` does not refuse it (`proto.MarshalIRR.spec`'s error arm: it fails only
+otherwise): no `DowngradeVersionTest` (whose `ver`, a `string` field, the model does not keep) and
+each of `irrStrings` valid. -/
+def irrUtf8Ok (rq : IRRModel) : Prop :=
+  rq.downgradeVersionTest = false ∧ ∀ s ∈ irrStrings rq, utf8Valid s
+
 end apply
 end EtcdGrove
 end Perennial

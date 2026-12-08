@@ -117,7 +117,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.txnlinfaultsN.Assumptions]
 
 set_option maxHeartbeats 4000000 in
-theorem startCluster.wp_proof [HasExt clockExt] [HasExt reflectExt]
+theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (wp_Members : etcdstart.Members.spec (GF := GF) (hG := hG))
     (wp_StartMembers : etcdstart.StartMembers.spec (GF := GF) (hG := hG))
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
@@ -268,7 +268,7 @@ theorem startCluster.wp_proof [HasExt clockExt] [HasExt reflectExt]
       "Hobs" ∷ ([∗list] br ∈ bs, ∃ addr : GoString, bridge.ownBridge br addr false) ∗
       "#Hregs" ∷ ([∗list] sv ∈ svs, client.kvRegsAt sv) ∗
       "%Hj" ∷ ⌜uint.nat j ≤ k ∧ bs.length = uint.nat j ∧ svs.map client.SrvAt.addr = bridges (uint.nat j) ∧
-        (∀ sv ∈ svs, sv.γr.kv.st = γk.st ∧ noRefusalAt sv.addr) ∧
+        (∀ sv ∈ svs, kvSame sv.γr.kv γk ∧ noRefusalAt sv.addr) ∧
         (uint.nat j = 0 ∨ Nonempty (client.WEnv GF))⌝ : IProp GF)
       $$ [i Hbrsl Hbasl Hups Hcfree Hbfree]
   · iexists W64 0, [], []
@@ -315,14 +315,15 @@ theorem startCluster.wp_proof [HasExt clockExt] [HasExt reflectExt]
     isimp only [drop_cons_of_getElem? (members k) _ xj.1 hmj] at Hcfree
     ihave Hcfree := BigSepL.bigSepL_cons.1 $$ Hcfree
     icases Hcfree with ⟨Hcj, Hcfree⟩
-    obtain ⟨⟨r, hr⟩, hstj, -, -, -, -⟩ := hgok xj.2 (List.mem_of_getElem? hgj)
-    icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
+    obtain ⟨⟨r, hr⟩, hstj, -, -, -, hksj⟩ := hgok xj.2 (List.mem_of_getElem? hgj)
+    icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
       #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, Hctlj, -⟩
-    obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
+    obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
+    have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
     -- (FIT (A) step 2) the member's workload pin, the cluster's (`memberGOk`'s name)
     ihave #Hpinj : kvWlIs xj.2.ρ.rd.kv none $$ []
     · rw [kvWlIs_congr (hgok xj.2 (List.mem_of_getElem? hgj)).2.2.2.2.2.2]; iexact Hpin
-    ihave #HpinM := kvWlIsM_none E.authOn xj.2.ρ.rd.kv $$ Hpinj
+    ihave #HpinM := kvWlIsM_none xj.2.ρ.rd.kv.au xj.2.ρ.rd.kv $$ Hpinj
     -- `srvs[i]`, `ms[i].Client`
     have Hbs : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z ssl.len := by
       obtain ⟨h1, h2⟩ := Hssl
@@ -347,9 +348,6 @@ theorem startCluster.wp_proof [HasExt clockExt] [HasExt reflectExt]
     -- `Serve(srvs[i], ms[i].Client)`: etcd's KV calls registered at the client address, the address
     -- refusal-free
     haveI := Hms
-    ihave ⟨%HsvOff, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off sj E { xj.2.ρ with wait := γw }
-      xj.2.ρ.rd $$ []
-    · iframe #
     ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
     · rw [HElg]; iexact Hlgz
     wp_apply (wp_Serve sj xj.1.Client' E { xj.2.ρ with wait := γw } xj.2.ρ.rd none cfg
@@ -359,15 +357,14 @@ theorem startCluster.wp_proof [HasExt clockExt] [HasExt reflectExt]
       $$ [Hcj Hlg3 Hbemu Hgo Hstk] as %serr Hsv
     · iframe; iframe #
       isplitr
-      · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb⟩
+      · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
       iintro %gs' %lis %cid %mid %R Hg
-      rw [HsvOff.1]
       ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
       ihave ⟨Hg, %Hnr⟩ := etcdstart.grpcUp_noRefusal sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd none gs'
-        lis xj.1.Client' cid mid R HEo $$ [Hg]
+        lis xj.1.Client' cid mid R Hau $$ [Hg]
       · iframe; iframe #
       imod (etcdstart.kv_served_tbl0 sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd gs' lis xj.1.Client' cid mid R
-        Hrb48 Hrf rfl HLv) $$ [Hg Hstk] with ⟨Htk, #Hkv⟩
+        Hrb48 Hrf rfl HLv Hau) $$ [Hg Hstk] with ⟨Htk, #Hkv⟩
       · iframe; iframe #
       imodintro
       iframe Htk
@@ -484,7 +481,7 @@ theorem startCluster.wp_proof [HasExt clockExt] [HasExt reflectExt]
       · exact Hj.2.2.2.1 sv h
       · simp only [List.mem_singleton] at h
         subst h
-        exact ⟨hstj, Hnrb⟩
+        exact ⟨hksj.1, Hnrb⟩
   · -- every member served: the second loop, `k` clients of every bridge
     have hjk : uint.nat j = k := by
       have : ¬ (uint.nat j < k) := by rw [← hkn]; word

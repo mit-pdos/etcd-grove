@@ -31,7 +31,7 @@ namespace Clock
 open Iris
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt clockExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 
 /-- **Retired as an axiom (2026-12-07): its statement is very likely inconsistent.** A ghost-only

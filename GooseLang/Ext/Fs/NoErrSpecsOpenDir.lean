@@ -30,13 +30,13 @@ variable [GooseExts] [GoGlobalContext] [go.BasicIntoValInj]
 /-- **`open(2)` read-only of the directory `p` has a success from every free fd** (`OpenEffect`'s
 directory case: read-only, no `O_CREAT`, no `O_TRUNC`). -/
 theorem openDir_succ {st : OsState} {p : GoString} {j : Ino} {k s0 : Nat}
-    (hcall : st.proc.calls !! k = some (s0, p)) (hl : st.lookup p = some (.dir j)) :
+    (hcall : st.proc.calls !! k = some (s0, p)) (hl : st.lookup p = some (.dir j)) (hfit : PathFits p) :
     ∀ fd, FdFree st fd →
       ∃ st'', IsFsStep "Open" (PairV (osTokV k) (PairV (#p) (#flRO))) st (osRes (#fd) 0) st'' := by
   intro fd hfree
   have hl0 : (st.metaEnd k).lookup p = some (.dir j) := hl
-  refine ⟨_, .inl ⟨p, flRO, k, s0, rfl, treePath_of_lookup hl, flRO_ok, hcall,
-    fun h => absurd h (by decide), .inl ⟨st.metaEnd k, .dir j, fd, ?_, hfree, rfl, rfl⟩⟩⟩
+  refine ⟨_, .inl ⟨p, flRO, k, s0, rfl, treePath_of_lookup hl, .inl flRO_ok, hcall,
+    fun h => absurd h (by decide), .inl ⟨hfit, fun hx => absurd hx (by decide), st.metaEnd k, .dir j, fd, ?_, hfree, rfl, rfl⟩⟩⟩
   unfold OpenEffect
   rw [hl0]
   exact ⟨by decide, by decide, by decide, rfl, rfl⟩
@@ -67,7 +67,7 @@ theorem wp_osOpenDirSNE (Sio : IoSet) [FsStepSat (NoIoErr Sio)] [FsStepSat (NoMa
     (fun _ Γn _ hR hcoh => osPathS_lookup hR hcoh p dq j) hE hE' Φ (· = EINTR)
     (fun _st _e' _st' hcall hl Hst Hsem => by
       obtain ⟨hh, hh', Hsem⟩ := Hsem
-      exact open_failure_eintr hS (openDir_succ hcall hl) Hst Hsem) $$ Hinv Hsi Hp Hk
+      exact open_failure_eintr hS (openDir_succ hcall hl hS.2) Hst Hsem) $$ Hinv Hsi Hp Hk
   iintro %fd %e %hres Hq Hp Hfd
   iapply HΦ $$ %fd %e [] Hq Hp Hfd
   ipureintro

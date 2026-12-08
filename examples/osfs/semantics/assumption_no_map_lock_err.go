@@ -26,7 +26,12 @@ import (
 // state with no free fd fails with EINTR, never EMFILE or another errno:
 // every model of open retries EINTR (TrustedCode/os.lean: OpenFile.impl,
 // model.stat, model.openLoop), so the Go call does not return, as an mmap
-// with no room or an allocation with no free range. The
+// with no room or an allocation with no free range. The same of an openat of
+// a directory under an fd of a covered directory (IoSet, by inode) with no
+// free fd (2026-12-06, etcd-grove#88, coordinator-E's decision, pending
+// review): os.RemoveAll's model retries its EINTR (modelOpenDirAtLoop), and
+// takes an ENOENT from it for "the name is gone", which the premise keeps
+// true there too. The
 // semantics alone lets each of them fail with any errno (locks_flock.go; Impl.lean's
 // "Mmap" and "Munmap", where a failing munmap may or may not have unmapped);
 // NoIoErr deliberately does not name them.
@@ -51,7 +56,9 @@ import (
 // (PROT_READ, MAP_SHARED) failing with ENOMEM, EAGAIN, ENFILE, ENODEV,
 // EOVERFLOW, EPERM or any errno; munmap failing; madvise(MADV_RANDOM) of a
 // mapping failing (EAGAIN, ENOMEM, ...); on a covered path with no free fd,
-// open failing with EMFILE (or any errno but EINTR).
+// open failing with EMFILE (or any errno but EINTR); under an fd of a covered
+// directory with no free fd, openat of a directory failing with EMFILE or
+// ENOENT (or any errno but EINTR).
 //
 // Still allowed (the semantics has no success there): a blocking flock on a
 // conflict (it fails, or waits); an mmap that does not return when no room is
@@ -78,7 +85,13 @@ import (
 // steps than any execution a theorem covers (receiptBound); there the model's
 // open has no success, and the premise keeps EINTR (a step it always has),
 // which the Go models retry: the call does not return, fd exhaustion treated as
-// memory exhaustion (outside the model).
+// memory exhaustion (outside the model). openat alike: with a free fd, NoIoErr
+// and the environment's fd limits (Impl.lean's "Environment", env_config.go:
+// fewer fds than RLIMIT_NOFILE at every open and openat) already exclude
+// EMFILE; this clause adds only the model's own exhaustion, which no
+// execution reaches, so there is no measurable contrast beyond
+// TestNoIoErrEmfile's (Linux's EMFILE at RLIMIT_NOFILE, for open; openat takes
+// the fd the same way, get_unused_fd_flags in do_sys_openat2).
 // Evidence: assumed (no claim that Linux on configuration C behaves so: kernel
 // memory exhaustion, the map count vm.max_map_count, RLIMIT_AS, RLIMIT_NOFILE,
 // a sealed memfd or a file system without mmap violate it).
@@ -121,6 +134,24 @@ func NoMapLockErrPremise(dir string) {
 		}
 		fs = append(fs, g)
 	}
+	d, _ := os.Open(dir)
+	os.Mkdir(dir+"/sub", 0o700)
+	var ds []int
+	for i := 0; i < 1<<20; i++ {
+		x, err := unix.Openat(int(d.Fd()), "sub", unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+		if err != nil {
+			// Linux: EMFILE at RLIMIT_NOFILE (excluded under a covered directory's fd
+			// by NoIoErr and the fd limits while the model has a free fd); the model's
+			// own exhaustion: under the premise the call does not return (EINTR,
+			// retried by os.RemoveAll's model), never ENOENT with "sub" present
+			panic(err)
+		}
+		ds = append(ds, x)
+	}
+	for _, x := range ds {
+		unix.Close(x)
+	}
+	d.Close()
 	for _, g := range fs {
 		g.Close()
 	}

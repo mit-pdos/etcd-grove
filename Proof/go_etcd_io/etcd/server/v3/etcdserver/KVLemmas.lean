@@ -1,7 +1,7 @@
 /-
 **The KV ghost state's updates** (unit T1, 2026-10-14; unit T2, 2026-10-15: the whole state;
 `notes/decisions.md`, "Every KV operation as a persistent atomic update on the whole state"): the
-persistent updates the server hands raft are built from the KV invariant (`kvInv`,
+persistent updates the server hands raft are built from the KV invariant (`kvInvOff`,
 `InvRequest.lean`), which they keep:
 
 - `kv_prop_au`: a proposal's (`srvPropAu1`), for a request with no KV write, or a client's plain
@@ -387,13 +387,13 @@ theorem kvInv_facts_snoc (γ : ServerRaftNames) (γk : KVNames) (L : List EntryM
 theorem kvWork_snoc (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) (e : EntryModel)
     (hs : entryShape γk.lm e) (hc : e.typ ≠ W32 0 → ccPolOk cfg e.data) (hk : entryPutsOk e)
     (ha : attrEntryOk cfg.cfg e) (wl : Option KVWl) (hw : ∀ w, wl = some w → entryInW w e) :
-    ⊢ kvWork (GF := GF) cfg γk L -∗ entryClaim γk.ids e -∗ kvWlIs γk wl -∗ kvWork cfg γk (L ++ [e]) := by
+    ⊢ kvWorkOff (GF := GF) cfg γk L -∗ entryClaim γk.ids e -∗ kvWlIs γk wl -∗ kvWorkOff cfg γk (L ++ [e]) := by
   iintro Hw #He #Hpin
-  iunfold kvWork at Hw
+  iunfold kvWorkOff at Hw
   icases Hw with ⟨%Hsh, #Hcl, %wl0, #Hpin0, %Hwl0⟩
   ihave %Hag := kvWlIs_agree γk wl0 wl $$ Hpin0 Hpin
   subst Hag
-  iunfold kvWork
+  iunfold kvWorkOff
   isplitr
   · ipureintro
     obtain ⟨hs0, hc0, hk0, hl0, ha0⟩ := Hsh
@@ -416,10 +416,10 @@ put's nor a transaction's kind): the pin read off the invariant. -/
 theorem kvWork_snoc' (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) (e : EntryModel)
     (hs : entryShape γk.lm e) (hc : e.typ ≠ W32 0 → ccPolOk cfg e.data) (hk : entryPutsOk e)
     (ha : attrEntryOk cfg.cfg e) (hw : ∀ w, entryInW w e) :
-    ⊢ kvWork (GF := GF) cfg γk L -∗ entryClaim γk.ids e -∗ kvWork cfg γk (L ++ [e]) := by
+    ⊢ kvWorkOff (GF := GF) cfg γk L -∗ entryClaim γk.ids e -∗ kvWorkOff cfg γk (L ++ [e]) := by
   iintro #Hw #He
   ihave #Hpin : iprop(∃ wl, kvWlIs (GF := GF) γk wl) $$ []
-  · iunfold kvWork at Hw
+  · iunfold kvWorkOff at Hw
     icases Hw with ⟨-, -, %wl0, #Hpin0, -⟩
     iexists wl0; iexact Hpin0
   icases Hpin with ⟨%wl, #Hpin⟩
@@ -433,14 +433,14 @@ server's log of requested entries whose model has the revision (given the invari
 and the server's raft log's, never the KV invariant. -/
 theorem kvCert_reqLb (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (hE1 : ↑kvcN ⊆ E) (hE2 : ↑srvRaftN ⊆ E) (r : w64) :
-    ⊢ kvCertInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗
+    ⊢ kvCertInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗
       iprop(∃ l : mvcc.Log, kvCert γk l ∗ ⌜sint.Z r < l.length⌝) ={E}=∗
       ∃ L₀, srvReqLogLb γ L₀ ∗
         ⌜uint.Z γk.c0 ≤ uint.Z γ.ai0 → sint.Z r < (kvModel γk L₀).length⌝ := by
   iintro #Hci #Hrl #Hr
   icases Hr with ⟨%l, #Hc, %Hl⟩
   ihave #Hci' := Hci
-  iunfold kvCertInv at Hci'
+  iunfold kvCertInvOff at Hci'
   iunfold kvCert at Hc
   icases Hc with (%h | #He)
   · -- one of the start's two revisions: below the start log's (at least two revisions)
@@ -487,7 +487,7 @@ theorem kv_prop_au_cmp (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     (ha : attrIdOk γ.raft.cfg rq) (E : CoPset) (hE1 : ↑kvcN ⊆ E) (hE2 : ↑srvRaftN ⊆ E)
     (r : w64) (hr : rq.compaction = some r)
     (hform : compactPropOk rq ∧ rqShape γk.lm rq) :
-    ⊢ kvInv (GF := GF) γ γk -∗ kvCertInv γ γk -∗ srvRaftLogInv γ -∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ kvCertInvOff γ γk -∗ srvRaftLogInv γ -∗
       idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ kvRevLbZ γk (sint.Z r + γk.cret) ={E}=∗
       srvPropAu1 γ d (fun _ => iprop(True)) := by
   have Hdisj := kvN_raftN
@@ -498,7 +498,7 @@ theorem kv_prop_au_cmp (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
   unfold srvPropAu1
   iauintro
   unfold atomic_acc
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, #HinvSh⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
@@ -589,7 +589,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
     (hk : apply.irrPutsLe etcdKeyMax rq)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (ha : attrIdOk γ.raft.cfg rq) (E : CoPset) (hE : ↑kvN ⊆ E) :
-    ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ reqPropOkW γk rq Qr ={E}=∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ reqPropOkW γk rq Qr ={E}=∗
       srvPropAu1 γ d Qr := by
   have Hdisj := kvN_raftN
   iintro #Hinv #Hcl #Hreg Hok
@@ -615,7 +615,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
     unfold srvPropAu1
     iauintro
     unfold atomic_acc
-    iunfold kvInv at Hinv
+    iunfold kvInvOff at Hinv
     icases Hinv with ⟨#Hinv, #HinvSh⟩
     have HkvM := kvMainN_sub
     iinv Hinv with >Hi Hclose
@@ -667,7 +667,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
     unfold srvPropAu1
     iauintro
     unfold atomic_acc
-    iunfold kvInv at Hinv
+    iunfold kvInvOff at Hinv
     icases Hinv with ⟨#Hinv, #HinvSh⟩
     have HkvM := kvMainN_sub
     iinv Hinv with >Hi Hclose
@@ -742,7 +742,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
     unfold srvPropAu1
     iauintro
     unfold atomic_acc
-    iunfold kvInv at Hinv
+    iunfold kvInvOff at Hinv
     icases Hinv with ⟨#Hinv, #HinvSh⟩
     have HkvM := kvMainN_sub
     iinv Hinv with >Hi Hclose
@@ -868,7 +868,7 @@ theorem kv_prop_au_grant (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (E : CoPset) (hE : ↑kvN ⊆ E)
     (hform : (grantPropOk γk.lm rq ∨ revokePropOk γk.lm rq) ∧ rqShape γk.lm rq) :
-    ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ grantIdOwn γk rq ={E}=∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ grantIdOwn γk rq ={E}=∗
       srvPropAu1 γ d (fun _ => iprop(True)) := by
   have Hdisj := kvN_raftN
   have hlm : γk.lm ≠ .none := by
@@ -885,7 +885,7 @@ theorem kv_prop_au_grant (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
   unfold srvPropAu1
   iauintro
   unfold atomic_acc
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, #HinvSh⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
@@ -1064,7 +1064,7 @@ theorem kv_prop_au (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : ap
     (Qr : List EntryModel → IProp GF) (hd : d ≠ []) (hdec : apply.irrDecode d = some rq)
     (hk : apply.irrPutsLe etcdKeyMax rq) (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (ha : attrIdOk γ.raft.cfg rq) (E : CoPset) (hE : ↑kvN ⊆ E) (hE1 : ↑kvcN ⊆ E) (hE2 : ↑srvRaftN ⊆ E) :
-    ⊢ kvInv (GF := GF) γ γk -∗ kvCertInv γ γk -∗ srvRaftLogInv γ -∗ idClaim γk.ids id d γf -∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ kvCertInvOff γ γk -∗ srvRaftLogInv γ -∗ idClaim γk.ids id d γf -∗
       idRegd γk.ids id -∗ reqPropOk γk rq Qr ={E}=∗ srvPropAu1 γ d Qr := by
   iintro #Hinv #Hci #Hrl #Hcl #Hreg Hok
   iunfold reqPropOk at Hok
@@ -1086,11 +1086,11 @@ theorem kv_prop_au (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : ap
 (2026-10-27): the KV invariant keeps the start's consistent index at most the start index
 (`kvModel_eqv`). -/
 theorem kv_qinv (γ : ServerRaftNames) (γk : KVNames) (Q : mvcc.Log → IProp GF) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvQInv γ (fun L => Q (kvModel γk L)) := by
+    ⊢ kvInvOff (GF := GF) γ γk -∗ srvQInv γ (fun L => Q (kvModel γk L)) := by
   iintro #Hinv
   iunfold srvQInv
   iintro !> %A %B %Hab #HA
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, #HinvSh⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
@@ -1120,7 +1120,7 @@ theorem reqPropOk_shape (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryMo
 
 theorem reqPropOk_qinv (γ : ServerRaftNames) (γk : KVNames) (rq : apply.IRRModel)
     (Qr : List EntryModel → IProp GF) :
-    reqPropOk (GF := GF) γk rq Qr ⊢ reqPropOk γk rq Qr ∗ (kvInv γ γk -∗ srvQInv γ Qr) := by
+    reqPropOk (GF := GF) γk rq Qr ⊢ reqPropOk γk rq Qr ∗ (kvInvOff γ γk -∗ srvQInv γ Qr) := by
   refine (persistent_entails_left (reqPropOk_shape γk rq Qr)).trans ?_
   iintro ⟨Hok, %Hq⟩
   obtain ⟨Q, rfl⟩ := Hq
@@ -1132,7 +1132,8 @@ theorem reqPropOk_qinv (γ : ServerRaftNames) (γk : KVNames) (rq : apply.IRRMod
 
 /-- Firing every registered read update at the state of `L`'s model, the KV authority's half
 agreeing. -/
-theorem kv_fire_reads (γk : KVNames) (L : List EntryModel) (hpl : plainLogM γk.lm L)
+theorem kv_fire_reads (γk : KVNames) (L : List EntryModel)
+    (hpl : γk.lg = false → kvModelSt γk L = kvStOff γk L)
     (hroom : kvRoom (kvModelSt γk L)) :
     ∀ gs : List GName,
       ⊢ kvShareOwn (GF := GF) γk -∗ ghostVar γk.st (1 : Qp).half (kvModelSt γk L) -∗
@@ -1194,7 +1195,7 @@ theorem kv_fire_reads (γk : KVNames) (L : List EntryModel) (hpl : plainLogM γk
       iframe HQ
       rw [HQeq]
       iintro !> !>
-      rw [kvStOff, ← kvModelSt_plain γk L (KVNames.lm_of_lg_false Hlg ▸ hpl), Hag]
+      rw [kvStOff, ← (show kvModelSt γk L = kvStateOf (kvModel γk L) from hpl Hlg), Hag]
       iexact HQ0
     · iexact Hrest
 
@@ -1243,11 +1244,11 @@ theorem readQs_eqv (γk : KVNames) (F : List EntryModel → KVState) (A B : List
 
 /-- The clients' results are ones the server's two logs agree on (2026-10-27). -/
 theorem readQs_qinv (γ : ServerRaftNames) (γk : KVNames) (gs : List GName) :
-    ⊢ kvInv (GF := GF) γ γk -∗ ([∗list] g ∈ gs, regOk γk g) -∗ srvQInv γ (readQs gs) := by
+    ⊢ kvInvOff (GF := GF) γ γk -∗ ([∗list] g ∈ gs, regOk γk g) -∗ srvQInv γ (readQs gs) := by
   iintro #Hinv #Hgs
   iunfold srvQInv
   iintro !> %A %B %Hab #HA
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, #HinvSh⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
@@ -1264,7 +1265,7 @@ theorem readQs_qinv (γ : ServerRaftNames) (γk : KVNames) (gs : List GName) :
 /-- **One read update for the registered clients `gs`, from the KV invariant** (see the file
 header): at every firing, every client's read update is fired in turn at the current state. -/
 theorem kv_read_compose (γ : ServerRaftNames) (γk : KVNames) (gs : List GName) :
-    ⊢ kvInv (GF := GF) γ γk -∗ ([∗list] g ∈ gs, regOk γk g) -∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ ([∗list] g ∈ gs, regOk γk g) -∗
       srvReadAu γ (readQs gs) := by
   have Hdisj := kvN_raftN
   iintro #Hinv #Hgs
@@ -1275,13 +1276,13 @@ theorem kv_read_compose (γ : ServerRaftNames) (γk : KVNames) (gs : List GName)
   iintro !>
   iauintro
   unfold atomic_acc
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, #HinvSh⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   imod kvShare_open γk (⊤ \ ↑srvRaftN) Hdisj $$ HinvSh with ⟨Hso, Hsb⟩
-  imod kv_fire_reads γk L Hok.1 (kvRoom_model γk L Hok.2.2.2.2.2.2.2.2) gs $$ Hso Hσ Hgs with ⟨Hso, Hσ, #HQs⟩
+  imod kv_fire_reads γk L (fun h => kvModelSt_plain γk L (KVNames.lm_of_lg_false h ▸ Hok.1)) (kvRoom_model γk L Hok.2.2.2.2.2.2.2.2) gs $$ Hso Hσ Hgs with ⟨Hso, Hσ, #HQs⟩
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
@@ -1406,7 +1407,7 @@ theorem kv_cert_step (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : �
     (A : List EntryModel) (m : EntryModel) (l l' : mvcc.Log)
     (hl' : l' = kvModel γk (A ++ [m])) (hg : l' = l ∨ ∃ cs, l' = l ++ [cs])
     (hlen : l'.length < 2 ^ 63) :
-    ⊢ kvCertInv (GF := GF) γ γk -∗ kvAppliedL γ γk A l -∗ srvRLogLb γ (A ++ [m]) ={E}=∗
+    ⊢ kvCertInvOff (GF := GF) γ γk -∗ kvAppliedL γ γk A l -∗ srvRLogLb γ (A ++ [m]) ={E}=∗
       kvAppliedL γ γk (A ++ [m]) l' := by
   iintro #Hinv Ha #Hlb
   iunfold kvAppliedL at Ha
@@ -1416,7 +1417,7 @@ theorem kv_cert_step (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : �
     iunfold kvAppliedL
     iframe Hlb Hhi Hc
     ipureintro; exact hl'
-  · iunfold kvCertInv at Hinv
+  · iunfold kvCertInvOff at Hinv
     iinv Hinv with >Hi Hclose
     icases Hi with ⟨%C, %hi, %Lb, HC, Hhi', #HLb, %Hok⟩
     ihave %Hhe := ghostVar_agree γk.hi _ _ _ _ $$ Hhi Hhi'
@@ -1470,7 +1471,7 @@ theorem kv_cert_step (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : �
 /-- **What a linearizable read reads** (2026-10-14, unit T1): a log `l` with the mode off's raft
 witness (`kvNxOff`), extending the log `L₀` applied through `i`, is the KV model of a committed raft
 log through an index at least `i`. (Strict M1, 2026-11-06: over the store's witness `E.Nx l`, which
-`srvKVInvs` ties to `kvNxOff`, in place of mvcc's certificate `certOk`; the certificates'
+`srvKVInvsOff` ties to `kvNxOff`, in place of mvcc's certificate `certOk`; the certificates'
 invariant and the short-log case gone.) -/
 theorem kv_read_log (γr : ReadNames) (E : CoPset) (i : w64) (L₀ l : mvcc.Log) (hp : L₀ <+: l) :
     ⊢ kvLogAt (GF := GF) γr i L₀ -∗ kvNxOff γr.raft γr.kv l ={E}=∗

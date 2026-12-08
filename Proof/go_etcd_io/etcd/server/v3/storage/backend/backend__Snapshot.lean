@@ -130,7 +130,7 @@ private theorem bbolt.snapGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSe
         ipureintro; exact HQ
     ihave Hau := bbolt.readAU_of_unversioned γ.db _ $$ Hau
     have h' := h false db γ.db false (fun p => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (p.1, ⟨∅, W64 0⟩) ∗
-      ⌜obsAt P Q p.1⌝))
+      ⌜obsAt P Q p.1⌝)) 1 false
     simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
     icases rdRest_split γ.db hl0 $$ Htok with ⟨Htok, Hrr⟩
     wp_apply h' $$ [$Hdb $Htok $Hau] as %tx %err Hr
@@ -149,11 +149,11 @@ quarter is given to bbolt's read update (unversioned) and a quarter kept, whose 
 the quarter comes back, so that the record is put back whole (`_putSame`). -/
 private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
-    (IC : Data → IProp GF) (gic : GName) (γt : GName) :
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
   γ.db.ns = dbNs path → γ.db.lvl = 0 →
-  {{ isDB db γ.db ∗ threadTok ∗ cmtInvKc γ P W Pk i0 KB IC gic γt ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
+  {{ isDB db γ.db ∗ threadTok ∗ cmtInvKc γ P W Pk i0 KB IC Out gic gout γt ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
@@ -181,7 +181,7 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
       iauintro
       unfold atomic_acc
       iunfold cmtInvKc at Hinv
-      icases Hinv with ⟨-, -, -, -, #Hinv⟩
+      icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
       iinv Hinv with Hb Hclose
       try exact hE
       imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
@@ -249,7 +249,7 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
         iframe Hnc Hopen HR Hfk
         ipureintro; exact HQ
     have h' := h true db γ.db false (fun p => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (p.1, ⟨∅, W64 0⟩) ∗
-      ⌜obsAt P Q p.1⌝))
+      ⌜obsAt P Q p.1⌝)) 1 false
     simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
     icases rdRest_split γ.db hl0 $$ Htok with ⟨Htok, Hrr⟩
     wp_apply h' $$ [$Hdb $Htok Hau] as %tx %err Hr
@@ -283,7 +283,7 @@ private theorem bbolt.snapGlue_DBBeginM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
       ⌜err ≠ GoInterface.nil⌝ }} := by
   cases md with
   | plain => simp only [cmtInvM]; exact bbolt.snapGlue_DBBegin h
-  | crash i0 KB IC gic γt _ _ => simp only [cmtInvM]; exact bbolt.snapGlue_DBBeginK h i0 KB IC gic γt
+  | crash i0 KB IC Out gic gout γt _ _ => simp only [cmtInvM]; exact bbolt.snapGlue_DBBeginK h i0 KB IC Out gic gout γt
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- bbolt's `Tx.Size` of a read transaction in the backend's vocabulary, at `theFs`
@@ -305,7 +305,7 @@ private theorem bbolt.snapGlue_TxSizeRo (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
     iapply HΦ; iexact Hl
 
 /-- `b.Snapshot()`: see the file header. -/
-theorem backend.backend.Snapshot.wp_proof [HasExt clockExt]
+theorem backend.backend.Snapshot.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hCommit : backend.batchTxBuffered.Commit.specCnt (GF := GF) (hG := hG))
     (hBegin : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.DB.Begin.spec (GF := GF) (hG := hG))
@@ -354,9 +354,9 @@ theorem backend.backend.Snapshot.wp_proof [HasExt clockExt]
   wp_auto
   wp_apply wp_with_defer as %defer defer
   -- (2) `b.batchTx.Commit()`, which arms it
-  wp_apply (hCommit γ P W Pk b t qo iprop(True) iprop(True) n) $$ [$Hb $Ht $Hopen $Hwb $Hlb]
+  wp_apply (hCommit γ P W Pk b t qo iprop(True) (fun _ => iprop(True)) n) $$ [$Hb $Ht $Hopen $Hwb $Hlb]
     as ⟨Hopen, -, #Hlb'⟩
-  · iapply commitReq_true
+  · iapply commitReqD_true
   -- (3) `b.mu.RLock()`, with the slot the caller's reader token lends
   unfold rdTok
   icases Hrd with ⟨%rt2, #Hrt2, Hrmu, Hcr, Hbm⟩

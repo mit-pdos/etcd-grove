@@ -28,7 +28,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.apply go_e
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -352,9 +352,10 @@ theorem apply.uberApplier.dispatch.wp_proof
   iunfold apply.backendOptsOk at Hopts'
   icases Hopts' with ⟨#HlgN, -⟩
   ihave #Hw' := Hw
-  iunfold apply.irrWrapperIs at Hw'
+  iunfold apply.irrWrapperFullIs at Hw'
   icases Hw' with ⟨%Hrn, %ip, #Hip, #Hirr, #Hufw, #Hskip, %Hutf8⟩
-  ihave #Hirr' := Hirr
+  -- `Hirr` the full predicate (the warnings'), `Hirr'` the applier's view of it
+  ihave #Hirr' := apply.internalRaftRequestFullIs_weak _ _ $$ Hirr
   iunfold apply.internalRaftRequestIs at Hirr'
   icases Hirr' with ⟨%Hipn, #FID, ⟨%lHd, #FHd, #HHd⟩, ⟨%lRa, #FRa, #HRa⟩, ⟨%lPu, #FPu, #HPu⟩,
     ⟨%lDe, #FDe, #HDe⟩, ⟨%lTx, #FTx, #HTx⟩, ⟨%lCo, #FCo, #HCo⟩, ⟨%lLG, #FLG, #HLG⟩,
@@ -367,8 +368,7 @@ theorem apply.uberApplier.dispatch.wp_proof
   ihave %nRa := apply.optReqIs_null _ _ _ (apply.rangeIs_nn lRa) $$ HRa
   ihave %nPu := apply.optReqIs_null _ _ _ (apply.putIs_nn lPu) $$ HPu
   ihave %nDe := apply.optReqIs_null _ _ _ (apply.deleteIs_nn lDe) $$ HDe
-  ihave #HTx := apply.optReqIs_txnW lTx rq $$ HTx
-  ihave %nTx := apply.optReqIs_null _ _ _ (apply.txnIs_nn lTx) $$ HTx
+  ihave %nTx := apply.optReqIs_txnW_null lTx rq $$ HTx
   ihave %nCo := apply.optReqIs_null _ _ _ (apply.compactionIs_nn lCo) $$ HCo
   ihave %nLG := apply.optReqIs_null _ _ _ (apply.leaseGrantIs_nn lLG) $$ HLG
   ihave %nLR := apply.optReqIs_null _ _ _ (apply.leaseRevokeIs_nn lLR) $$ HLR
@@ -670,10 +670,12 @@ theorem apply.uberApplier.dispatch.wp_proof
   · -- Txn
     have hl : lTx ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nTx.2 h))
-    ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HTx
     have hk : dispatchKind rq = .txn := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, hs]
     have hok := Hok.1
     simp only [rqOk, hk] at hok
+    obtain ⟨hok, hz⟩ := hok
+    ihave #HTx := apply.optReqIs_txnW lTx rq hz $$ HTx
+    ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HTx
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPre E c _ info log Pre Q Post $$ [$Hkv $Hres]
     ihave ⟨Hmp, HLt⟩ := apply.txnPre_of_mPre E c _ info lTx rq x log Pre Q Post T Hwin.1 Hwin.2
       (hok x hs).2.2.1 ⟨hs, hk, (hok x hs).1, (hok x hs).2.1, (hok x hs).2.2.2⟩ $$ [$HR $Hcp $Hmp $HLt]

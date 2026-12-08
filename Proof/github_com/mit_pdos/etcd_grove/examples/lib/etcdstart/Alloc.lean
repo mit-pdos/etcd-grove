@@ -75,7 +75,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
       $$ Hmarsh
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %HnoSnap, #Hsrl, #Hkv, #Hpin, Hetcd, #Hcl, #H0, #Hpm, #Hrc,
       Hms, Hwns, Hpis⟩
-  obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps⟩ := Hγ
+  obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hau⟩ := Hγ
   icases BigSepL.bigSepL_cons.1 $$ Hpis with ⟨#Hpi, -⟩
   have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1 h)
   icases BigSepL.bigSepL_cons.1 $$ Hms with ⟨Hm, -⟩
@@ -98,7 +98,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
     with ⟨%ρ, %Hρ, #Hkvρ, Hnk, Hmem⟩
   · rw [hwn]; iexact Hwn
   obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, -, hkr', hklg', hwn', hfs', hinc',
-    hgen', hkcg⟩ := Hρ
+    hgen', hkcg, hau'⟩ := Hρ
   -- (R2c) the member's first key, its store's index registered, at its names
   icases idutil.idMember_elim ρ.ids γs.slog _ srvFloorFacts $$ Hmem with ⟨%-, #Hcl', #Hpi', #Hkf', #H0', Hsh, Hwt⟩
   -- the raft network; (2026-10-24, rafthttp stage 6d) one member: no other member's hosts to
@@ -107,7 +107,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
   ihave #Hnet := netHttpOk_single γn id
     (fun f hf => Hone f (by rw [Hγn.2] at hf; exact hf)) $$ HregN
   imodintro
-  iexists γ, ρ, env₀ γm γs rev (srvApi.kvNx ρ.rd false), Φs, γn
+  iexists γ, ρ, env₀ γm γs rev (srvApi.kvNx ρ.rd), Φs, γn
   iframe Hnet
   isplitr
   · simp only [ReqNames.kv]; rw [kvWlIs_congr hkcg.wlg]; iexact Hpin
@@ -128,7 +128,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
   isplitr
   · ipureintro
     exact ⟨rfl, by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog],
-      hpfx, rfl, trivial, by rw [hklg', hklg]; exact hlg⟩
+      hpfx, rfl, trivial, by rw [hklg', hklg]; exact hlg, by rw [hau', hau]⟩
   isplitr
   · ipureintro; exact HnoSnap
   iexact H0'

@@ -34,13 +34,27 @@ variable [GooseExts] [GoGlobalContext] [S : ExtSemantics fsExt] [FsSemOk]
 variable {tf : GoTypeFns}
 open Classical in
 
+/-- A step of the semantics is an `FsStep` that satisfies `SQ`, or a stall (to `stallLoop`): the
+`StallOp`s' case of `FsSemOk.step_sub` and `FsStepSat.sat`. -/
+theorem fsStepSat_or_stall {SQ : StepAssumption} [hsat : FsStepSat SQ] {o : String} {v : val}
+    {h : GMap Loc (NonAtomic val)} {st : OsState} {g : Unit} {e' : Expr}
+    {h' : GMap Loc (NonAtomic val)} {st' : OsState} {g' : Unit}
+    (hs : S.step tf o v h st g e' h' st' g') :
+    (FsStep o v h st g e' h' st' g' ∧ SQ o v st e' st') ∨ e' = stallLoop := by
+  rcases FsSemOk.step_or_self o v h st g e' h' st' g' hs with hf | ⟨-, he, -, -⟩
+  · rcases hsat.sat_or_self o v h st g e' h' st' g' hs with hq | ⟨-, he, -, -⟩
+    · exact .inl ⟨hf, hq⟩
+    · exact .inr he
+  · exact .inr he
+
 /-- **A covered call that could succeed does** (`NoIoErr`, from the semantics' step). -/
 theorem noIoErr_step {Sio : IoSet} [hsat : FsStepSat (NoIoErr Sio)] {o : String} {v : val}
     {h : GMap Loc (NonAtomic val)} {st : OsState} {g : Unit} {e' : Expr}
     {h' : GMap Loc (NonAtomic val)} {st' : OsState} {g' : Unit}
     (hs : S.step tf o v h st g e' h' st' g') (hc : IoCovers Sio o v st)
-    (hex : ∃ e'' st'', IsFsStep o v st e'' st'' ∧ ErrnoZero o e'') : ErrnoZero o e' :=
-  (hsat.sat o v h st g e' h' st' g' hs hc).1 hex
+    (hex : ∃ e'' st'', IsFsStep o v st e'' st'' ∧ ErrnoZero o e'')
+    (hn : ¬ StallOp o := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) : ErrnoZero o e' :=
+  (hsat.sat o v h st g e' h' st' g' hs hn hc).1 hex
 
 /-- **A covered `unlink`/`rmdir` that cannot succeed fails with Linux's errno** (`NoIoErr`'s
 `PathErrno`, from the semantics' step). -/
@@ -48,8 +62,9 @@ theorem noIoErr_pathErrno {Sio : IoSet} [hsat : FsStepSat (NoIoErr Sio)] {o : St
     {h : GMap Loc (NonAtomic val)} {st : OsState} {g : Unit} {e' : Expr}
     {h' : GMap Loc (NonAtomic val)} {st' : OsState} {g' : Unit}
     (hs : S.step tf o v h st g e' h' st' g') (hc : IoCovers Sio o v st)
-    (hno : ¬ ∃ e'' st'', IsFsStep o v st e'' st'' ∧ ErrnoZero o e'') : PathErrno o v st e' :=
-  (hsat.sat o v h st g e' h' st' g' hs hc).2 hno
+    (hno : ¬ ∃ e'' st'', IsFsStep o v st e'' st'' ∧ ErrnoZero o e'')
+    (hn : ¬ StallOp o := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) : PathErrno o v st e' :=
+  (hsat.sat o v h st g e' h' st' g' hs hn hc).2 hno
 
 open Classical in
 /-- Every step of `fsync(fd)` returns 0 when every inode is covered. -/
@@ -106,9 +121,13 @@ theorem pwFinish_noErr {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i, S
     (t : Nat) (c0 : OsChange) (off : Nat) (data : List w8) (hoff : off < maxBytes) :
     ∀ h st g e' h' st' g', (st.proc.inflight !! t = some c0 ∧ c0.kind = .write off data) →
       S.step tf "PWriteFinish" (osTokV t) h st g e' h' st' g' →
-      ∃ r, e' = Val r ∧ ∃ r0, r = PairV r0 (#(0 : w64)) := by
+      (∃ r, e' = Val r ∧ ∃ r0, r = PairV r0 (#(0 : w64))) ∨ e' = stallLoop := by
   intro h st g e' h' st' g' ⟨hc0, hk0⟩ hs
-  have hf := fsStepV_of_ne (by decide) (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ hs)
+  rcases fsStepSat_or_stall (SQ := NoIoErr Sio) hs with ⟨hs', hq⟩ | he
+  rotate_left
+  · exact .inr he
+  left
+  have hf := fsStepV_of_ne (by decide) hs'
   obtain ⟨hst, -, -⟩ := hf
   simp only [IsFsStep] at hst
   obtain ⟨t', c, off', data', f, k, e, hv, hc, hk, hfl, -, -, -, -, -, -⟩ := hst
@@ -117,7 +136,7 @@ theorem pwFinish_noErr {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i, S
   rw [hc0] at hc; cases hc
   rw [hk0] at hk; cases hk
   let k0 := if off + data.length ≤ maxBytes then data.length else maxBytes - off
-  have hz := noIoErr_step (Sio := Sio) hs (by simp only [IoCovers]; exact ⟨t, c0, rfl, hc0, hS _ _⟩)
+  have hz := (hq (by simp only [IoCovers]; exact ⟨t, c0, rfl, hc0, hS _ _⟩)).1
     ⟨_, _, by
       simp only [IsFsStep]
       refine ⟨t, c0, off, data, f, k0, 0, rfl, hc0, hk0, hfl, ?_, ?_, ?_, ?_, rfl, rfl⟩
@@ -193,44 +212,58 @@ theorem pwTok_inflight (t : Nat) (p : Ino) (off : Nat) (data : List w8) (m : OsM
   exact ⟨c, hct, hckind⟩
 
 /-- **`pwrite`'s end with no errno** (`wp_osPWriteFinishK` under `NoIoErr`, every inode covered,
-the write's offset below `maxBytes`): `k` bytes written, errno 0. -/
+the write's offset below `maxBytes`): `k` bytes written, errno 0. The token is in `W`, which the
+accessor opens (mask `E` to `Ei`), as `wp_osPWriteFinishK`'s; the peek (`hpeek`, persistent) opens
+it and closes it unchanged, at the step, where the state shows the write in flight (`wp_ext_postS`).
+The commit closes `W` for every outcome; the errno is 0 after it (a `W` the caller holds: `acc_self`
+for the peek). -/
 theorem wp_osPWriteFinishKNE {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i, Sio.ino st i)
     (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data : List w8)
-    (m : OsMeta) (xs : List ByteG) (n : Nat) (hoff : off < maxBytes) (hE : ↑osN ⊆ E)
-    (Φ : val → IProp GF) :
-    ⊢ osInv (L := L) -∗ pwTok (L := L) t p off data m xs n -∗
-      (∀ k : Nat, ∀ zs : List Cands,
-        ⌜k ≤ data.length ∧ (k = data.length ∨ 0 < k) ∧
+    (m : OsMeta) (xs : List ByteG) (n : Nat) (hoff : off < maxBytes) {Ei : CoPset} (hE : ↑osN ⊆ Ei)
+    (W : IProp GF) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗ W -∗
+      □ (W -∗ notCrashed (GF := GF) -∗ |={E, Ei}=> notCrashed (GF := GF) ∗
+          pwTok (L := L) t p off data m xs n ∗ (pwTok (L := L) t p off data m xs n ={Ei, E}=∗ W)) -∗
+      (W -∗ notCrashed (GF := GF) -∗ |={E, Ei}=> notCrashed (GF := GF) ∗ pwTok (L := L) t p off data m xs n ∗
+        ((pwTok (L := L) t p off data m xs n ={Ei, E}=∗ True) ∧
+      (∀ k : Nat, ∀ e : w64, ∀ zs : List Cands,
+        ⌜k ≤ data.length ∧ ((k = data.length ∨ 0 < k) ∧ e = 0 ∨ e ≠ 0) ∧
           zs.length = pwSize m.size off k - m.size ∧
           ∀ j z, m.zf = some z → z ≤ m.size + j → j < zs.length → zs[j]? = some [(0, 0)]⌝ -∗
         ⌜∀ j c, m.pc (m.size + j) = some c → j < zs.length → zs[j]? = some c⌝ -∗
         ⌜PwCut off data.length k⌝ -∗
         osMeta (L := L) p (DFrac.own 1) (pwPostK keep m off data k n) -∗
         osBytes (L := L) p off (DFrac.own 1) (pwBytes m.size off data k n xs zs) -∗
-        mcells m.maps off (off + data.length) (pwCell m.size off data k xs) -∗
-        Φ (PairV (#(W64 k)) (#(0 : w64)))) -∗
+        mcells m.maps off (off + data.length) (pwCell m.size off data k xs) ={Ei, E}=∗
+        (⌜e = 0⌝ -∗ Φ (PairV (#(W64 k)) (#e)))))) -∗
       WP (ExternalOp fsExt.name "PWriteFinish" (Val (osTokV t))) @ s; E {{ Φ }} := by
-  iintro #Hinv Ht HΦ
+  iintro #Hinv HW #Hpeek Hacc
   iapply wp_ext_postS "PWriteFinish" (osTokV t) (by simp [val.isPanic])
     (pwTok (L := L) t p off data m xs n)
     (fun (st : OsState) => ∃ c, st.proc.inflight !! t = some c ∧ c.kind = .write off data)
     (pwTok_inflight t p off data m xs n) (fun r => ∃ r0, r = PairV r0 (#(0 : w64)))
-    (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr hS t c off data hoff h st g e' h' st' g'
-      ⟨hc, hk⟩ hs) Φ $$ Ht
-  iintro Ht
-  iapply wp_osPWriteFinishK keep t p off data m xs n hE _ $$ Hinv Ht
-  iintro %k %e %zs %h %hpc %hcut Hm Hbs Hc %he
+    stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr hS t c off data hoff h st g e' h' st' g'
+      ⟨hc, hk⟩ hs) Φ (wp_stallLoop _) Ei W $$ [HW]
+  · iapply Hpeek $$ HW
+  iintro HW
+  iapply wp_osPWriteFinishK keep t p off data m xs n hE _ $$ Hinv
+  iintro Hnc
+  imod Hacc $$ HW Hnc with ⟨Hnc, Ht, HΦ⟩
+  imodintro
+  iframe Hnc Ht
+  isplit
+  · icases HΦ with ⟨Hab, -⟩
+    iexact Hab
+  icases HΦ with ⟨-, HΦ⟩
+  iintro %k %e %zs %h %hpc %hcut Hm Hbs Hc
+  imod HΦ $$ %k %e %zs %h %hpc %hcut Hm Hbs Hc with HΦ
+  imodintro
+  iintro %he
   obtain ⟨r0, hr0⟩ := he
   injection hr0 with _ he0
   have he0 : e = 0 := go.intoVal_inj he0
-  subst he0
-  obtain ⟨hk, hke, hz⟩ := h
-  have hke' : k = data.length ∨ 0 < k := by
-    rcases hke with ⟨h1, -⟩ | h1
-    · exact h1
-    · exact absurd rfl h1
-  have hall : k ≤ data.length ∧ (k = data.length ∨ 0 < k) ∧ _ := ⟨hk, hke', hz⟩
-  iapply HΦ $$ %k %zs %hall %hpc %hcut Hm Hbs Hc
+  iapply HΦ
+  ipureintro; exact he0
 
 /-- **`pwrite`'s end, its error witnessed** (`wp_osPWriteFinish`, wal-fsfix2): an errno only when the
 file system can fail on an inode or the write starts at or past `maxBytes`. -/
@@ -255,8 +288,9 @@ theorem wp_osPWriteFinishW (t : Nat) (p : Ino) (off : Nat) (data : List w8) (m :
       (pwTok (L := L) t p off data m xs n)
       (fun (st : OsState) => ∃ c, st.proc.inflight !! t = some c ∧ c.kind = .write off data)
       (pwTok_inflight t p off data m xs n) (fun r => ∃ r0, r = PairV r0 (#(0 : w64)))
-      (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr (Sio := Sio) hi t c off data hoff
-        h st g e' h' st' g' ⟨hc, hk⟩ hs) Φ $$ Ht
+      stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr (Sio := Sio) hi t c off data hoff
+        h st g e' h' st' g' ⟨hc, hk⟩ hs) Φ (wp_stallLoop _) _ _ $$ [Ht]
+    · iapply acc_self $$ Ht
     iintro Ht
     iapply wp_osPWriteFinish t p off data m xs n hE _ $$ Hinv Ht
     iintro %k %e %zs %h %hpc Hm Hbs Hc %he

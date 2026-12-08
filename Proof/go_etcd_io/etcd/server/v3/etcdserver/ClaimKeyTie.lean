@@ -3,7 +3,7 @@
 ledger 2026-12-07): the two `sorry`s of the piece, both "claim tie step 4 (backend claim key)". The claim
 `ApplyLeasePrimary` reads under the batch lock, and the claim `loadLeaseClaim` loads at boot and after a
 snapshot, are the claim the ghost names: (a) `srvClaimKey_tie`, the claim under the batch lock is the ghost's;
-(b) `srvClaimLoad_tie`, the claim a loaded backend holds is the claim of its log `A₀` (`srvClaimM on γr A₀`),
+(b) `srvClaimLoad_tie`, the claim a loaded backend holds is the claim of its log `A₀` (`srvClaimM γr A₀`),
 `A₀` pinned by the backend's stored consistent index (`metaIs D m`, `m.1 = ai0 + |A₀|`) and `srvRLogLb γr.raft A₀`
 (ledger 2026-12-07, the helper (b) decision). Step 4 of the claim tie proves it from an invariant of the backend's
 `Meta` key `leasePrimaryClaim` (the backend's claim record is the claim ghost's, and a loaded backend's that of its

@@ -31,7 +31,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions] [_root_.Perennial.time.Assumptions]
 
-theorem backend.backend.run.wp_proof [HasExt clockExt]
+theorem backend.backend.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hSP : backend.batchTx.safePending.spec (GF := GF) (hG := hG))
     (hlock : backend.batchTx.lock.spec (GF := GF) (hG := hG))
     (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
@@ -94,7 +94,7 @@ theorem backend.backend.run.wp_proof [HasExt clockExt]
       ihave Hl := batchLocked_W γ P b st $$ Hl
       ihave #Hacc0 := rbAcc_nil (hG := hG) γ (fun n _ v => v = bktOf st.S n) iprop(True) ⊤
       ihave #Hlb0 := backend.cntLb_zero (GF := GF) γ
-      wp_apply (hC γ P W Pk b t rt st false false 1 u iprop(True) iprop(True) (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
+      wp_apply (hC γ P W Pk b t rt st false false 1 u iprop(True) (fun _ => iprop(True)) (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
           CoPset.subseteq_top) $$ [$Hl $HWR Hus HWv]
         as ⟨-, -, HWR, Hpo, Hpost, Hcnt⟩
       · iframe #
@@ -113,7 +113,7 @@ theorem backend.backend.run.wp_proof [HasExt clockExt]
         rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
         iframe Hus Hlb
         isplitr
-        · iapply commitReq_true
+        · iapply commitReqD_true
         isplitr
         · ipureintro; exact ⟨List.nodup_nil, by simp⟩
         simp only [Bool.false_eq_true, ↓reduceIte]

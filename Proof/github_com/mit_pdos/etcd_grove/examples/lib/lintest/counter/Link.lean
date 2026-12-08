@@ -57,11 +57,11 @@ theorem counter.Counter.wp_Apply :
     EtcdGrove.lintest.counter.Counter.Apply.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lintest.counter.Counter.Apply.wp_proof
 
-theorem counter.wp_Check [HasExt clockExt] :
+theorem counter.wp_Check [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lintest.counter.Check.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lintest.counter.Check.wp_proof wp_Run counter.wp_Model counter.wp_New counter.Counter.wp_Apply
 
-theorem counter.wp_Main [HasExt clockExt] :
+theorem counter.wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lintest.counter.Main.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lintest.counter.Main.wp_proof wp_CounterClock counter.wp_Check
 

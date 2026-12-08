@@ -39,7 +39,7 @@ abbrev mvcc.store.compactLockfree.spec : Prop :=
       mvcc.isStore s γ ∗ mvcc.muInvLag s γ (sint.Z rev) cp ∗ mvcc.compactRightR s γ (sint.Z rev) ∗
       mvcc.crevPermAt γ (sint.Z rev) ∗
       mvcc.lockCtxM γ P hk Pre Q Post dq ∗ mvcc.storeRT γ ∗ mvcc.kbWTSupplyM γ.kb ∗ ghostVar γ.wr 1 () ∗
-      mvcc.slotFr γ ∗ X ∗ mvcc.storeReq γ X Y }}
+      mvcc.slotFr γ ∗ X ∗ mvcc.storeReq γ X (fun _ => Y) }}
     (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"compactLockfree")) (Val #rev))
   {{ (ch : GoChan) (err : GoInterface), RET (PairV #ch #err); mvcc.storeRT γ ∗ mvcc.lockBackM γ P hk dq ∗
       ghostVar γ.wr 1 () ∗ mvcc.slotFr γ ∗ ⌜err = GoInterface.nil⌝ ∗ mvcc.muInvAt s γ 1 (sint.Z rev) ∗

@@ -244,15 +244,16 @@ theorem txShape_wx0 (rl : Loc) (t : Tx) (mv : Meta) (bv : go_etcd_io.bbolt.Bucke
 
 omit hos sem in
 /-- **A writer's names**: its agreed state, `ex`, empty handle and node registries, `done`, its
-view's page tokens, and the view at its base and at the fixed key `null` (U6w, F2: `viewOf`; the
-base is not `null`). -/
+view's page tokens, the view at its base and at the fixed key `null` (U6w, F2: `viewOf`; the
+base is not `null`), and (R6) its empty loan ledger. -/
 theorem wr_names_alloc (c : TxViewC) (x : TxX) (v : View) (hb : v.base ≠ null) :
     ⊢ |==> ∃ n : TxNames, ghostVar (GF := GF) n.v 1 (c, x) ∗ ghostVar (GF := GF) n.ex 1 () ∗
       ghostMapAuth (GF := GF) n.bk 1 (∅ : GMap Loc (GoString × Nat)) ∗
       ghostMapAuth (GF := GF) n.nl 1 (∅ : GMap Loc (Loc × Nat)) ∗
       ghostVar (GF := GF) n.done 1 false ∗
       ghostMapAuth (GF := GF) n.pg 1 (v.pages.fmap (fun _ => ())) ∗ pgToks n.pg v.pages ∗
-      (v.base ↪[n.vw]□ v : IProp GF) ∗ (null ↪[n.vw]□ v : IProp GF) ∗ vwOwn (GF := GF) n.vw := by
+      (v.base ↪[n.vw]□ v : IProp GF) ∗ (null ↪[n.vw]□ v : IProp GF) ∗ vwOwn (GF := GF) n.vw ∗
+      ghostMapAuth (GF := GF) n.loan 1 (∅ : GMap Nat LoanX) := by
   imod ghostVar_alloc (GF := GF) (c, x) with ⟨%γv, Hv⟩
   imod ghostVar_alloc (GF := GF) () with ⟨%γe, He⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Loc) (V := GoString × Nat) with ⟨%γb, Hb⟩
@@ -264,8 +265,9 @@ theorem wr_names_alloc (c : TxViewC) (x : TxX) (v : View) (hb : v.base ≠ null)
   have hnb : ((∅ : GMap Loc View).insert v.base v).lookup null = none := by
     rw [GMap.lookup_insert_ne _ _ hb]; exact GMap.lookup_empty _
   imod (ghost_map_insert_persist (GF := GF) null v hnb) $$ Hw with ⟨Hw, #Hf0⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := LoanX) with ⟨%γl, Hl⟩
   imodintro
-  iexists ⟨γv, γe, γb, default, γn, γd, γp, γw, default⟩
+  iexists ⟨γv, γe, γb, default, γn, γd, γp, γw, default, γl⟩
   iframe
   iframe #
   unfold vwOwn

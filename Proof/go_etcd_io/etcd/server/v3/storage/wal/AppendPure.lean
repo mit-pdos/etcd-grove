@@ -50,7 +50,7 @@ theorem getD_append_last {α : Type} (A : List (List α)) (L : List α) (k : Nat
 theorem tailBound_snoc {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
     (o : WalOpG WalEnt) (hc : ∀ b ∈ lay.cuts, b ≤ d.H.length) (h : TailBound C Mr d lay) :
     TailBound C Mr { d with H := d.H ++ [o] } lay := by
-  obtain ⟨A, L, X, hA, h1, h2, -, -⟩ := segRecs_snoc_op C Mr d lay.cuts o hc
+  obtain ⟨A, L, X, hA, h1, h2, -, -, -⟩ := segRecs_snoc_op C Mr d lay.cuts o hc
   obtain ⟨jE, hj, hf⟩ := h
   rw [h1, getD_append_last A L _ hA] at hj hf
   refine ⟨jE, ?_, ?_⟩
@@ -110,7 +110,8 @@ theorem walsOk_append {C : WalCodec} {Mr : WalMarshal} {R : Roots} {jr : Ino}
         exact hg
       exact ⟨lay1, nm, hj, hl1, hA, hjr, hnm, hc, walAbsD_snoc o habs (fun _ => hZ) hfit hrz,
         ⟨e0, walAbsD_snoc (d := walFullD d lay1.pg lay1) o hF (fun _ => hZ) hfit hrzF⟩,
-        crashOkW_of_crashOk (crashOk_snoc (d := walFullD d lay1.pg lay1) o hok), hz⟩
+        crashOkW_of_crashOk (crashOk_snoc (d := walFullD d lay1.pg lay1) o
+          (crashTgt_snoc (d := walFullD d lay1.pg lay1) o hF (fun _ => hZ)) hok), hz⟩
     · rw [walAppS_lookup_ne s dir d o e] at hd'
       exact h1 dir' d' hd'
   · have e : dir' ≠ dir := by rintro rfl; rw [walAppS_lookup] at hn; cases hn
@@ -125,6 +126,7 @@ theorem dirKeysOk_append {C : WalCodec} {Mr : WalMarshal} {jr : Ino}
     {s : AbsDiskState} {Ls : GMap GoString WalLay} {cl : List Claim} {n : Nat}
     {K : GMap GoString (Ino × List GoString)} {c : Option GoString} {dir : GoString}
     {d : WalDur} (o : WalOpG WalEnt) (hd : s.wal !! dir = some d)
+    (hT : ∀ lay, Ls !! dir = some lay → TgtSnoc C Mr (walFullD d lay.pg lay) o (unpurge lay.pg lay))
     (h : DirKeysOk C Mr jr s Ls cl n K c) :
     DirKeysOk C Mr jr (walAppS s dir d o) Ls cl n K c := by
   obtain ⟨h1, h2, h3⟩ := h
@@ -132,7 +134,8 @@ theorem dirKeysOk_append {C : WalCodec} {Mr : WalMarshal} {jr : Ino}
   by_cases e : dir' = dir
   · subst e
     rw [walAppS_lookup] at hd'; cases hd'
-    exact crashOkA_snoc (d := walFullD d lay'.pg lay') o (h2 dir' d lay' hd hl' hc)
+    exact crashOkA_snoc (d := walFullD d lay'.pg lay') o (hT lay' hl') (fun _ h => by cases h)
+      (h2 dir' d lay' hd hl' hc)
   · rw [walAppS_lookup_ne s dir d o e] at hd'
     exact h2 dir' d' lay' hd' hl' hc
 

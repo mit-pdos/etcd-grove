@@ -185,7 +185,7 @@ theorem Client.wp_OptimisticDeleteV :
     EtcdGrove.kubernetes.Client.OptimisticDelete.specV (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.OptimisticDelete.wp_proofV v3.wp_OpDelete v3.wp_OpGet v3.wp_ModRevision v3.wp_Compare wp_kvFromTxnResponse
 
-theorem Client.wp_OptimisticDelete [HasExt clockExt] [HasExt reflectExt] :
+theorem Client.wp_OptimisticDelete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.OptimisticDelete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.OptimisticDelete.wp_proof Client.wp_OptimisticDeleteV client.v3.kv.wp_Txn client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else etcd_txnlin.txn_Commit_st_law_holds
 
@@ -193,11 +193,11 @@ theorem Client.wp_OptimisticPutV :
     EtcdGrove.kubernetes.Client.OptimisticPut.specV (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.OptimisticPut.wp_proofV v3.wp_WithLease v3.wp_OpPut v3.wp_OpGet v3.wp_ModRevision v3.wp_Compare wp_kvFromTxnResponse
 
-theorem Client.wp_OptimisticPut [HasExt clockExt] [HasExt reflectExt] :
+theorem Client.wp_OptimisticPut [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.OptimisticPut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.OptimisticPut.wp_proof Client.wp_OptimisticPutV client.v3.kv.wp_Txn client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else etcd_txnlin.txn_Commit_stW_law_holds
 
-theorem wp_New [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
+theorem wp_New [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.kubernetes.New.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.New.wp_proof client.v3.clientv3.wp_New
 

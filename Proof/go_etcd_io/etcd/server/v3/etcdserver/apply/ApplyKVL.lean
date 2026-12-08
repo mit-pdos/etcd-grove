@@ -57,7 +57,7 @@ abbrev apply.uberApplier.Apply.kvSpecL : Prop :=
     (Pre Q Post : IProp GF) (rs : apply.RestM) (ci : apply.Chain)
     (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (T : List w64) (cl : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E p opts ∗
-      apply.irrWrapperIs r rq skip ∗ apply.uberOwn E p x.chain ∗ apply.kvOwnPre v3 E x.log Pre Q Post ∗
+      apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E p x.chain ∗ apply.kvOwnPre v3 E x.log Pre Q Post ∗
       apply.certPreVW v3 E x.chain rq x.log (fun oc => And (Not (apply.claimSkips cl rq v3))
         (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T oc)) ∗
       ⌜apply.rqOk E.lm x.log rq ∧ apply.dispatchOk E.authOn rq⌝ ∗
@@ -122,6 +122,8 @@ theorem apply.uberApplier.Apply.wp_kvL
     apply.uberApplier.Apply.kvSpecL (GF := GF) (hG := hG) := by
   intro E p opts x r rq skip v3 F Pre Q Post rs ci L hs T cl
   wp_start as ⟨#Hu, #Hw, Hown, Hkv, #Hcp, %Hok, %Hwin, %Hskip, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, #Hbase, HL, %Hx, Hcl, Hlr⟩
+  -- the chain's `Apply` takes the applier's view of the request (`irrWrapperIs`); `dispatch` the full one (`Hw`)
+  ihave #Hww := apply.irrWrapperFullIs_weak _ _ _ $$ Hw
   obtain ⟨Hch, Hkk⟩ := Hx
   iunfold apply.uberOwn at Hown
   icases Hown with ⟨%a, Ha, #HsW, %HcE, #Hsh⟩
@@ -161,7 +163,7 @@ theorem apply.uberApplier.Apply.wp_kvL
         ⌜v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝ ∗
         apply.dispatchResult rq v3 x.log skip ar o))
       [Ha Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr] as %ar Hpost
-  · iframe Hw Ha Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr
+  · iframe Hww Ha Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr
     isplitr
     · iapply apply.rdLend_kvOwnPre
     imodintro

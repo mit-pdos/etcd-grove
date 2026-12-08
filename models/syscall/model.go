@@ -143,8 +143,15 @@ func FcntlFlock(fd uintptr, cmd int, lk *Flock_t) error {
 // the roots and their ancestors existing directories (a symlink to one, for an ancestor) that no step
 // of the program can remove or rename, so mkdir(2) of one fails (EEXIST, or any other errno), changing
 // nothing. (Until 2026-11-24 this was os.MkdirAll's mkdirAllAbove; os.MkdirAll is now Go's, over
-// this.) The mode matters only to a created directory's, which the extension does not model.
-// examples/osfs/semantics/model_os_mkdirall.go, model_os_mkdirall_above.go.
+// this.) The mode matters only to a created directory's, which the extension does not model, except
+// that below a root a mode lacking owner read, write or search (mode&0o700 != 0o700) is stuck: such a
+// directory, once made, denies a non-root process its listing, its entries' creation or the walk
+// into it (EACCES), so the program itself would falsify configuration C's permissions clause (the
+// process may search and write every directory of the roots' trees; env_config.go,
+// GooseLang/Ext/Fs/Assumptions.lean's NoIoErr); stuck, no theorem about it can be proved (etcd-grove#88,
+// coordinator-E 7460073313, option (a), extended to directories). Every translated mkdir passes
+// 0o700 or 0o750 (the sweep of 2026-12-06, #88).
+// examples/osfs/semantics/model_os_mkdirall.go, model_os_mkdirall_above.go, meta_perm_owner.go.
 func Mkdir(path string, mode uint32) (err error) {
 	if fsPathKind(path) != 1 {
 		e := Errno(gomodel.ChooseUint64())
@@ -152,6 +159,9 @@ func Mkdir(path string, mode uint32) (err error) {
 			e = EEXIST
 		}
 		return e
+	}
+	if mode&0o700 != 0o700 {
+		gomodel.Stuck()
 	}
 	return errnoErr(Errno(fsMkdir(path, mode)))
 }

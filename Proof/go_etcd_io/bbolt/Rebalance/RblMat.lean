@@ -256,7 +256,7 @@ def matNew (bl nl : Loc) (pg : List w8) (r : NRec) : Prop :=
   r.nv.bucket' = bl ∧ r.nv.parent' = nl ∧ r.nv.pgid' = (pageHdr pg).id' ∧
   r.nv.isLeaf' = decide (pageFlags pg = leafPageFlag) ∧ r.nv.unbalanced' = false ∧
   r.nv.spilled' = false ∧ r.cs = [] ∧ r.capOwn = true ∧ r.ws.map wDat = (pageWs pg).map wDat ∧
-  wsLive r.ws ∧ r.key = wKey r.ws 0 ∧ r.ksrc ≠ Src.stale
+  wsLive r.ws ∧ r.key = wKey r.ws 0 ∧ r.ksrc.live
 
 /-- What `nodeAdded` does not say of the new node and `node.read` makes true: one inode per
 entry, a non-nil key slice, nested buckets' values persistent or in the view. -/

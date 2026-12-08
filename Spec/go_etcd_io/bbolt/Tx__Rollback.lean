@@ -32,12 +32,13 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- `tx.Rollback()` of a live transaction (all of it): closed, nothing committed; a read
-transaction gives back the caller's `levelTok γ.lvl`. -/
+transaction gives back the caller's `levelTok γ.lvl`, a writer its share of the writer right, unsynced (`txWr`,
+`boltWr γ q false`, R4-A). -/
 abbrev Tx.Rollback.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (T : TxView),
   {{ boltTx (GF := GF) tx γ 1 T }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Rollback")) (Val #()))
-  {{ RET #GoInterface.nil; txDone tx ∗ (if T.rw then emp else levelTok γ.lvl) }}
+  {{ RET #GoInterface.nil; txDone tx ∗ (if T.rw then iprop(∃ q, txWr tx γ q ∗ boltWr γ q false) else levelTok γ.lvl) }}
 
 end spec
 

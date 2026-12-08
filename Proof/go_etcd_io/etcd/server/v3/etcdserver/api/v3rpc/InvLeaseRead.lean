@@ -8,7 +8,7 @@ of the same name (`ls.le`, the server `s`: `leaseServerAt`) and fill the respons
 unary write handlers over `raftLessorM` (`LeaseOn.lean`), they are over a contract, discharged from
 the server's proved specs (`ServerLeaseRead.lean`, `raftLeaseRead_of_server`).
 
-**The contract** (`raftLeaseRead s E γl S R`, persistent; `lessorTTLOk`, `lessorLeasesOk`): the
+**The contract** (`raftLeaseRead au s E γl S R`, persistent; `lessorTTLOk`, `lessorLeasesOk`): the
 triples of `*EtcdServer`'s `LeaseTimeToLive(ctx, r)` and `LeaseLeases(ctx, r)`, called with the
 per-call resources `S` and the KV's revision reader `R` (which `LeaseLeases`' `newHeader()` reads,
 and the handler's `fill` after it), both given back, at any context and lower bounds `n` (the auth
@@ -65,7 +65,7 @@ under the lease-TTL row (`leaseTTLRow s γl`; the lease-expiry plan's E3, 2026-1
 `GrantedTTL` is the lease's TTL at an index `≥ m`, or the lease is absent from `m` on; an error
 `errors.Is` finds to be `ErrLeaseNotFound` (`errIsTrue`) means it is absent from `m` on. (R-W D11, 2026-12-05) The
 response's and its header's unknown fields (owned, at their schemas) and its keys (owned) are kept, for the reply's
-freeze. -/
+freeze; with `Keys`, so is the server's check on each returned key (#84 part 2 TTL, 2026-12-07). -/
 def ttlAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (n m : Nat)
     (v : etcdserverpb.LeaseTimeToLiveRequest) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗
@@ -74,7 +74,10 @@ def ttlAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (
         (∃ hv : etcdserverpb.ResponseHeader, w.Header' ↦ hv ∗
           ∃ uh : List w8, hv.unknownFields' ↦* uh ∗ ⌜ufWire EtcdPb.respHeaderSchema uh⌝) ∗
         (∃ u : List w8, w.unknownFields' ↦* u ∗ ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗
-        (∃ (kbs : List GoSlice) (ks : List (List w8)), w.Keys' ↦* kbs ∗ [∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
+        (∃ (kbs : List GoSlice) (ks : List (List w8)), w.Keys' ↦* kbs ∗ ([∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
+          (if v.Keys' then leaseCheckFrom (srvTLSId s) E tok n
+              (fun info => [∗list] k ∈ ks, auth.permVerdictFrom E.authMode n info k [] .read GoInterface.nil)
+           else iprop(True))) ∗
         □ (leaseTTLRow s γl -∗
             (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseTTLAt γl i v.ID' w.GrantedTTL') ∨
             lease.leaseAbsentFrom γl m v.ID')) ∗
@@ -96,13 +99,13 @@ def ttlAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (
 `nil` and the listing of the ids `ids` of the lessor at an index `i ≥ m` (the response owned, its
 header `newHeader()`'s at the server's ids), each lease's key check's verdict; or `nil` and an
 `applyErrIs` error, never `ErrLeaseNotFound` (`EtcdServer.LeaseLeases.spec`'s; Freeze §4.4 F4). -/
-def leasesAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (n m : Nat)
+def leasesAns (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (n m : Nat)
     (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ (i : Nat) (ids : List w64) (cs ms : w64), ⌜m ≤ i⌝ ∗
       lease.leaseIdsAt γl i ids ∗ leasesRespIs E resp cs ms ids ∗
       leaseCheckFrom (srvTLSId s) E tok n (fun info => iprop([∗list] id ∈ ids,
         leaseKeysVerdictFrom E.authMode n info γl i id .read))) ∨
-    (⌜resp = null ∧ err ≠ GoInterface.nil ∧ E.authOn = true⌝ ∗ applyErrIs err ∗
+    (⌜resp = null ∧ err ≠ GoInterface.nil ∧ au = true⌝ ∗ applyErrIs err ∗
       □ (∀ e : GoInterfaceOk,
           globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□ GoInterface.ok e -∗
           errIsTrue err (GoInterface.ok e) -∗ False)))
@@ -110,41 +113,41 @@ def leasesAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString
 /-! ## The contract -/
 
 /-- **The server's `LeaseTimeToLive`** (one conjunct of `raftLeaseRead`). -/
-def lessorTTLOk (s : Loc) (E : apply.AEnv GF) (γl : GName) (S R : IProp GF) : IProp GF :=
+def lessorTTLOk (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (S R : IProp GF) : IProp GF :=
   iprop(∀ (ci : GoInterfaceOk) (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (r : Loc)
       (dq : DFrac) (v : etcdserverpb.LeaseTimeToLiveRequest) (n m : Nat),
     {{ S ∗ R ∗ context.isContext ci cd ∗ context.libCtxOk ci ∗
-        □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ http.netCtxOk ci ∗ v3rpc.ctxCauseOk ci ∗ auth.authPubLbM E.authMode n ∗
+        □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ http.netCtxOk ci ∗ v3rpc.ctxCauseOk ci ∗ auth.authPubLbM E.authMode n ∗
         lease.lessorLb γl m ∗ r ↦{dq} v }}
       (App (App (Val (srvM s go!"LeaseTimeToLive")) (Val #(GoInterface.ok ci))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); S ∗ R ∗ r ↦{dq} v ∗
         ttlAns s E γl tok n m v resp err }})
 
 /-- **The server's `LeaseLeases`** (one conjunct of `raftLeaseRead`). -/
-def lessorLeasesOk (s : Loc) (E : apply.AEnv GF) (γl : GName) (S R : IProp GF) : IProp GF :=
+def lessorLeasesOk (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (S R : IProp GF) : IProp GF :=
   iprop(∀ (ci : GoInterfaceOk) (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (r : Loc)
       (n m : Nat),
     {{ S ∗ R ∗ context.isContext ci cd ∗ context.libCtxOk ci ∗
-        □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m }}
+        □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m }}
       (App (App (Val (srvM s go!"LeaseLeases")) (Val #(GoInterface.ok ci))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); S ∗ R ∗
-        leasesAns s E γl tok n m resp err }})
+        leasesAns au s E γl tok n m resp err }})
 
-instance lessorTTLOk_persistent (s : Loc) (E : apply.AEnv GF) (γl : GName) (S R : IProp GF) :
-    Persistent (lessorTTLOk s E γl S R) := by
+instance lessorTTLOk_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (S R : IProp GF) :
+    Persistent (lessorTTLOk au s E γl S R) := by
   unfold lessorTTLOk; infer_instance
 
-instance lessorLeasesOk_persistent (s : Loc) (E : apply.AEnv GF) (γl : GName) (S R : IProp GF) :
-    Persistent (lessorLeasesOk s E γl S R) := by
+instance lessorLeasesOk_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (S R : IProp GF) :
+    Persistent (lessorLeasesOk au s E γl S R) := by
   unfold lessorLeasesOk; infer_instance
 
 /-- **The server's lease reads** (persistent; see the file header): its `LeaseTimeToLive` and
 `LeaseLeases` at the per-call resources `S` and the revision reader `R`, over the lessor `γl`. -/
-def raftLeaseRead (s : Loc) (E : apply.AEnv GF) (γl : GName) (S R : IProp GF) : IProp GF :=
-  iprop(lessorTTLOk s E γl S R ∗ lessorLeasesOk s E γl S R)
+def raftLeaseRead (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (S R : IProp GF) : IProp GF :=
+  iprop(lessorTTLOk au s E γl S R ∗ lessorLeasesOk au s E γl S R)
 
-instance raftLeaseRead_persistent (s : Loc) (E : apply.AEnv GF) (γl : GName) (S R : IProp GF) :
-    Persistent (raftLeaseRead s E γl S R) := by
+instance raftLeaseRead_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (S R : IProp GF) :
+    Persistent (raftLeaseRead au s E γl S R) := by
   unfold raftLeaseRead; infer_instance
 
 /-! ## The handlers' answers -/
@@ -181,14 +184,18 @@ the rest zero: no keys); or `nil` and a non-nil error. Under the lease-TTL row (
 the lease-expiry plan's E3, 2026-11-05): the server's response's `GrantedTTL` is the lease's TTL at an
 index `≥ m`, or the lease is absent from `m` on; the handler's own (TTL `-1`) means it is absent from
 `m` on. (R-W D11, 2026-12-05) The response's unknown fields (owned, at its schema; `nil` in the handler's own) and its
-keys (owned) are kept, for the reply's freeze. -/
+keys (owned) are kept, for the reply's freeze; with `Keys`, so is the server's check on each returned key
+(the handler's own reply has none; #84 part 2 TTL, 2026-12-07). -/
 def leaseTTLOut (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (n m : Nat)
     (v : etcdserverpb.LeaseTimeToLiveRequest) (cid mid : w64) (resp : Loc) (err : GoInterface) :
     IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ w : etcdserverpb.LeaseTimeToLiveResponse,
       resp ↦ w ∗ ⌜w.ID' = v.ID'⌝ ∗ leaseHdrDone w.Header' cid mid ∗
       (∃ u : List w8, w.unknownFields' ↦* u ∗ ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗
-      (∃ (kbs : List GoSlice) (ks : List (List w8)), w.Keys' ↦* kbs ∗ [∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
+      (∃ (kbs : List GoSlice) (ks : List (List w8)), w.Keys' ↦* kbs ∗ ([∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
+        (if v.Keys' then leaseCheckFrom (srvTLSId s) E tok n
+            (fun info => [∗list] k ∈ ks, auth.permVerdictFrom E.authMode n info k [] .read GoInterface.nil)
+         else iprop(True))) ∗
       authedOutB s E.authMode tok GoInterface.nil ∗
       leaseCheckFrom (srvTLSId s) E tok n
         (fun info => if v.Keys' then leaseKeysVerdictFrom E.authMode n info γl m v.ID' .read
@@ -207,7 +214,7 @@ lessor at an index `i ≥ m`, each lease's verdict; its header's revision certif
 non-nil error. Go's empty-listing arm, on the server's `ErrLeaseNotFound`, is unreachable:
 `LeaseLeases` never returns it (`leasesAns`; Freeze §4.4 F4). The response's unknown fields are `nil` (its literal;
 R-W D11, 2026-12-05). -/
-def leaseLeasesOut (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (n m : Nat)
+def leaseLeasesOut (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (n m : Nat)
     (cid mid : w64) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ w : etcdserverpb.LeaseLeasesResponse, resp ↦ w ∗
       ∃ (i : Nat) (ids : List w64), ⌜m ≤ i⌝ ∗ lease.leaseIdsAt γl i ids ∗
@@ -215,7 +222,7 @@ def leaseLeasesOut (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoS
         leaseCheckFrom (srvTLSId s) E tok n (fun info => iprop([∗list] id ∈ ids,
           leaseKeysVerdictFrom E.authMode n info γl i id .read)) ∗
         ⌜w.unknownFields' = slice.nil⌝) ∨
-    ⌜resp = null ∧ err ≠ GoInterface.nil ∧ E.authOn = true⌝)
+    ⌜resp = null ∧ err ≠ GoInterface.nil ∧ au = true⌝)
 
 end defs
 

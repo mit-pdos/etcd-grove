@@ -98,7 +98,7 @@ theorem expiryFrag_agree (l : Loc) (oe : Option (DFrac × _root_.Perennial.time.
 /-- **What `l.Remaining()`'s result `d` says of the clock**, for the expiry `e` it read and an
 anchor `oa` (S2's `realTimeLb`, with the clock extension): `d > 0`, or the deployment premise `leasesNoExpiry` is false and real time has
 reached some `τn` past `e`'s real-time expiry bound (`realExpiry e oa`) if it has one. -/
-def remainingOf [HasExt clockExt] (e : _root_.Perennial.time.Time) (oa : Option ClockAnchor) (d : w64) : IProp GF :=
+def remainingOf [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (e : _root_.Perennial.time.Time) (oa : Option ClockAnchor) (d : w64) : IProp GF :=
   iprop(⌜0 < sint.Z d⌝ ∨ (⌜¬ leasesNoExpiry⌝ ∗
     ∃ τn : Rat, realTimeLb τn ∗ ⌜∀ E, realExpiry e oa = some E → E ≤ τn⌝))
 

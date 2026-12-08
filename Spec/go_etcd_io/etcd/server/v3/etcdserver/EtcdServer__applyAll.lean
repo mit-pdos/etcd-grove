@@ -34,7 +34,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`s.applyAll(ep, ap)` on a batch of entries** (the auth component's stage 2, 2026-11-04: one
 statement in both auth modes, over the component `C`, the environment's): the server's view, the
 applier row and the model in the component (`isServerC`, `srvApplyKVC` at the model's auth state
-`sa`, `kvAppliedM C.isOn`), the entries' shapes in the mode (`logShapeM`) (until auth-lease S3c,
+`sa`, `kvAppliedM`), the entries' shapes in the mode (`logShapeM`) (until auth-lease S3c,
 2026-11-15, also the lessor finding no lease with auth on, `acLessor`), the rights to issue tokens at the consistent index (`acTok`) and the
 receipts' bound (strict M1, 2026-11-06: in both modes). **At a restart point** (R2d'a swap batch 3, 2026-11-06: until then
 the first-start form, now the instance at `rp = RestartPt.first`; the restart form was `RunR.lean`'s
@@ -70,7 +70,7 @@ abbrev EtcdServer.applyAll.specBatch : Prop :=
       -- `srvApplyKV_small`)
       ⌜E.authMode = C.mode ∧ receiptBound GF ≤ 2 ^ 48 ∧
         (ms = [] ∨ (entriesFrom f0 ms ∧ uint.Z f0 ≤ uint.Z ai + 1)) ∧ uint.Z ai + 1 < 2 ^ 64 ∧
-        loopOk γ st ai ∧ logShapeM C.isOn E.lm (unapplied ai ms) ∧ logPutsOk (unapplied ai ms) ∧
+        loopOk γ st ai ∧ logShapeM E.lm (unapplied ai ms) ∧ logPutsOk (unapplied ai ms) ∧
         dvOk ρ.raft γr.kv.c0 dv (ciEff γ st.k) (g + 1) (unapplied ai ms) ∧
         uint.Z ai = A.length ∧ lastTermIs A at0 ∧
         storage.diskOk ∧ uint.Z g ≤ uint.Z (ciEff γ st.k) ∧
@@ -103,7 +103,7 @@ abbrev EtcdServer.applyAll.specBatch : Prop :=
       srvSnapState s ep mst γs ai (W64 0) ∗ applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗
       srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvLeaseConfInv s ∗ srvApplyKVC C s E ρ.wait x sa ∗ srvAppliedOwn γr g ∗
       appliedLogAt γr g x.log ∗ batchCommittedIdx γr ms ∗ srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗
-      kvAppliedM C.isOn γr.raft γr.kv (ghostOf rp A) x sa ∗ srvRestRM C.isOn E γr rp A ∗
+      kvAppliedM γr.raft γr.kv (ghostOf rp A) x sa ∗ srvRestRM E γr rp A ∗
       kvBatchR γr (ciEff γ st.k) ai rp A (unapplied ai ms) ∗
       dvView ρ.raft dv (ghostOf rp A) ∗ dvRes s ρ.raft dv (A ++ unapplied ai ms) ∗
       srvApRes s γr (ghostOf rp A) ∗
@@ -143,9 +143,9 @@ abbrev EtcdServer.applyAll.specBatch : Prop :=
         srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E'.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvAppliedOwn γr g' ∗ appliedAtLeast γr g' ∗
         srvWTTaken γp.cnt (w + (unapplied ai ms).length) ∗
         (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVC C s E' ρ.wait x' sa' ∗
-          ⌜entriesStep (ciEff γ st.k) (srvClaimsM C.isOn γr A) (unapplied ai ms) x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
-          kvAppliedM C.isOn γr.raft γr.kv (ghostOf rp (A ++ unapplied ai ms)) x' sa' ∗
-          srvRestRM C.isOn E' γr rp (A ++ unapplied ai ms)) ∗
+          ⌜entriesStep (ciEff γ st.k) (srvClaimsM γr A) (unapplied ai ms) x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
+          kvAppliedM γr.raft γr.kv (ghostOf rp (A ++ unapplied ai ms)) x' sa' ∗
+          srvRestRM E' γr rp (A ++ unapplied ai ms)) ∗
         (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q ∗
         -- (D22 J1b) the snapshot resources, at the batch's end (route (C): at the ghost index `g'`)
         srvSnapOwn s ci E' γr γ' g' ∗ ciLoadSup γr.raft.raft.cl γ' st' ∗
@@ -239,7 +239,7 @@ abbrev EtcdServer.applyAll.specSnapM : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       -- (keepfix (c) step 1) the apply thread's mirror of the raft term field
       ciRaftTerm γ.ci rtm ∗
-      isServerM E.authOn s γ ci TM E ρ γr ∗ isServerApplyAll s γr ∗ srvMemberIDAddr s ↦□ nid ∗
+      isServerM s γ ci TM E ρ γr ∗ isServerApplyAll s γr ∗ srvMemberIDAddr s ↦□ nid ∗
       -- the payload (`rnApSnap`'s)
       taEntriesAddr ap ↦□ es ∗ es ↦*□ ([] : List Loc) ∗
       taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
@@ -262,8 +262,8 @@ abbrev EtcdServer.applyAll.specSnapM : Prop :=
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epConfState ep cs ∗
       srvSnapState s ep mst γs ai (W64 0) ∗ applyThread γ st ∗ applyBackend γ ci b ∗
       ciApplying ci a t ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗
-      srvApplyKVM E.authOn s E ρ.wait x sa ∗ srvAppliedOwn γr g ∗ appliedLogAt γr g x.log ∗
-      srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗ kvAppliedM E.authOn γr.raft γr.kv A x sa ∗ srvRestRpM E.authOn E γr A r0 ∗
+      srvApplyKVM s E ρ.wait x sa ∗ srvAppliedOwn γr g ∗ appliedLogAt γr g x.log ∗
+      srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗ kvAppliedM γr.raft γr.kv A x sa ∗ srvRestRpM E γr A r0 ∗
       srvApRes s γr A ∗ (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗
       rnWalTokA γn (srvRAddr s) q ∗
       -- the snapshot path's resources (`srvSnapRO`'s configuration rebuild over
@@ -290,7 +290,7 @@ abbrev EtcdServer.applyAll.specSnapM : Prop :=
         (st' : ApplyState) (A' : List EntryModel) (cs' : Loc),
         ⌜beSucc γ E γ' E'⌝ ∗
         -- (keepfix (c) step 1) the mirror after `SetRaftTerm`
-        ciRaftTerm γ'.ci (rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ isServerM E.authOn s γ' ci TM' E' ρ γr ∗ srvApRes s γr A' ∗
+        ciRaftTerm γ'.ci (rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ isServerM s γ' ci TM' E' ρ γr ∗ srvApRes s γr A' ∗
         srvRLogLb γr.raft A' ∗
         epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
         epConfState ep cs' ∗ epCsAt ρ.raft A' cs' ∗
@@ -299,9 +299,9 @@ abbrev EtcdServer.applyAll.specSnapM : Prop :=
         srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E'.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗
         srvAppliedOwn γr sv.Metadata'.Index' ∗ appliedAtLeast γr sv.Metadata'.Index' ∗
         srvWTTaken γp.cnt w ∗
-        (∃ x' : apply.ApplyKV, srvApplyKVM E.authOn s E' ρ.wait x' (kvAuth γr.kv A') ∗
+        (∃ x' : apply.ApplyKV, srvApplyKVM s E' ρ.wait x' (kvAuth γr.kv A') ∗
           appliedLogAt γr sv.Metadata'.Index' x'.log ∗
-          kvAppliedM E.authOn γr.raft γr.kv A' x' (kvAuth γr.kv A') ∗ srvRestM E.authOn E' γr A') ∗
+          kvAppliedM γr.raft γr.kv A' x' (kvAuth γr.kv A') ∗ srvRestM E' γr A') ∗
         (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q ∗
         srvSnapOwn s ci E' γr γ' sv.Metadata'.Index' ∗
         -- (AR-9, 2026-12-02) loaded (`loopOkL`: the swap's load, `snapSt`)

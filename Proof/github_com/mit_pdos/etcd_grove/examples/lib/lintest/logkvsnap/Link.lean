@@ -72,11 +72,11 @@ theorem logkvsnap.Server.wp_Apply :
     EtcdGrove.lintest.logkvsnap.Server.Apply.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lintest.logkvsnap.Server.Apply.wp_proof logkvsnap.Server.wp_Put logkvsnap.Server.wp_Get
 
-theorem logkvsnap.wp_Check [HasExt clockExt] :
+theorem logkvsnap.wp_Check [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lintest.logkvsnap.Check.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lintest.logkvsnap.Check.wp_proof wp_Run logkvsnap.wp_Model logkvsnap.wp_New logkvsnap.Server.wp_Apply
 
-theorem logkvsnap.wp_Main [HasExt clockExt] :
+theorem logkvsnap.wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lintest.logkvsnap.Main.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lintest.logkvsnap.Main.wp_proof wp_CounterClock logkvsnap.wp_Check
 

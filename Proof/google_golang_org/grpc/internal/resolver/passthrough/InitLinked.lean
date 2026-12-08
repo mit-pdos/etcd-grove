@@ -36,7 +36,7 @@ variable [package_sem : _root_.Perennial.google_golang_org.grpc.internal.resolve
 
 namespace google_golang_org.grpc.internal.resolver.passthrough
 
-theorem wp_initialize'_done [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize'_done [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.resolver.passthrough get_is_pkg_init) (σ0 : GMap GoString Bool) :
     {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
       (App (Val initialize') (Val #()))
@@ -82,7 +82,7 @@ theorem wp_initialize'_done [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_in
   iframe #
 
 /-- The `_lb` form, from `wp_initialize'_done`. -/
-theorem wp_initialize'_lb [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.resolver.passthrough get_is_pkg_init) (σ0 : GMap GoString Bool) :
     {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
       (App (Val initialize') (Val #()))
@@ -91,7 +91,7 @@ theorem wp_initialize'_lb [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init
   EtcdGrove.lb_of_done _ _ _ _ (wp_initialize'_done get_is_pkg_init Hinit) σ0
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
-theorem wp_initialize' [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.resolver.passthrough get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val initialize') (Val #()))

@@ -162,7 +162,7 @@ theorem srv_hooks_fact :
   iframe H1 H2
 
 /-- **`swift.New`, linked** (the lab's `ServersLink.lean`'s `snew` case). -/
-theorem wp_swiftNew [HasExt clockExt] : swift.New.spec (hG := hG) := by
+theorem wp_swiftNew [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : swift.New.spec (hG := hG) := by
     have hDL : swift.DescLinkH := ⟨swift.newFastAck.wp_proofP srv_pool_fact,
       swift.copyFastAck.wp_proofP (swift.newFastAck.wp_proofP srv_pool_fact)⟩
     -- the swift group's (Proof/swift/Link.lean): `swift.New`'s body is proved; its callees
@@ -365,7 +365,7 @@ theorem swNetDeps : SwNetDeps (hG := hG) :=
     net.Conn.Write.wp_proof, net.Conn.Close.wp_proof, net.io.ReadFull.wp_proofLt⟩
 
 /-- **Client machine `c`** (`Client(d, c)`), linked. -/
-theorem wp_Client [HasExt clockExt] [ρ : RemoteGS] : examples.swiftnet.Client.spec (hG := hG) :=
+theorem wp_Client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [ρ : RemoteGS] : examples.swiftnet.Client.spec (hG := hG) :=
   examples.swiftnet.Client.wp_proof wp_WellFormed
     (fun γ γk c hc => cnode.clientNode.wp_proof γ γk c hc
       (cnode.newClient.wp_proof γ c hc (awaitConf.wp_proof swNetDeps) client.claimGhost.wp_proof
@@ -388,7 +388,7 @@ theorem wp_Client [HasExt clockExt] [ρ : RemoteGS] : examples.swiftnet.Client.s
       EtcdGrove.remote.wp_ServeClient)
 
 /-- **The orchestrator** (`Orch(d)`), linked. -/
-theorem wp_Orch [HasExt clockExt] [ρ : RemoteGS] : examples.swiftnet.Orch.spec (hG := hG) :=
+theorem wp_Orch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [ρ : RemoteGS] : examples.swiftnet.Orch.spec (hG := hG) :=
   examples.swiftnet.Orch.wp_proof wp_WellFormed orch.choose.wp_proof orch.plan.wp_proof
     (fun γ => orch.configure.wp_proof γ (sendConf.wp_proof swNetDeps) net.rpc.log.Println.wp
       orch.Conf.String.wp_proof orch.Conf.encode.wp_proof orch.mine.wp_proof)
@@ -397,7 +397,7 @@ theorem wp_Orch [HasExt clockExt] [ρ : RemoteGS] : examples.swiftnet.Orch.spec 
     EtcdGrove.remote.wp_Check
 
 /-- **The master's machine** (`Master(d)`), linked. -/
-theorem wp_Master [HasExt clockExt] : examples.swiftnet.Master.spec (hG := hG) :=
+theorem wp_Master [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : examples.swiftnet.Master.spec (hG := hG) :=
   examples.swiftnet.Master.wp_proof wp_WellFormed
     (fun γ => runMaster.wp_proof γ (awaitConf.wp_proof swNetDeps) client.claimGhost.wp_proof
       (cnode.Register.wp_proof net.rpc.SetCodec.wp) examples.swiftnet.port.wp_proof master.wp_New
@@ -405,7 +405,7 @@ theorem wp_Master [HasExt clockExt] : examples.swiftnet.Master.spec (hG := hG) :
         replica.defs.wp_NewBeTheLeaderReply))
 
 /-- **Replica `i`'s machine** (`Replica(d, i)`), linked. -/
-theorem wp_Replica [HasExt clockExt] : examples.swiftnet.Replica.spec (hG := hG) :=
+theorem wp_Replica [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : examples.swiftnet.Replica.spec (hG := hG) :=
   examples.swiftnet.Replica.wp_proof wp_WellFormed
     (fun γ i hi => runReplica.wp_proof swNetDeps γ i hi (awaitConf.wp_proof swNetDeps)
       client.claimGhost.wp_proof (cnode.Register.wp_proof net.rpc.SetCodec.wp)
@@ -450,7 +450,7 @@ variable [examples.swiftnet.Assumptions]
 /-- `RpcHttpHyp` holds: `Net/`'s specs of the net/rpc-over-HTTP calls, from `Net/`'s proofs
 (`HandleHTTP` over net/http's `Handle`, and net/http's `Serve`: `Handle.wp` and `Serve.wp_rpc`,
 proved; `Serve` over the interim context axioms). -/
-theorem netRpcHttpHyp [HasExt clockExt] [HasExt reflectExt] : RpcHttpHyp netDistGF :=
+theorem netRpcHttpHyp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : RpcHttpHyp netDistGF :=
   ⟨net.rpc.DialHTTP.wp,
     net.rpc.HandleHTTP.wp_proof
       (net.rpc.Server.HandleHTTP.wp_proof net.http.Handle.wp net.rpc.Server.ServeHTTP.wp),

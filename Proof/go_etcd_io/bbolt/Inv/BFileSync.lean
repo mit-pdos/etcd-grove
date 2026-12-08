@@ -3,13 +3,13 @@ bbolt's `fdatasync` of its file over its shares (`bMeta`, `bBytes`), in either m
 `plans/bbolt-crash-plan.md` §7, step 3; Lean-first, no Rocq counterpart).
 
 * `bRanges p R`: bbolt's whole share of the ranges `R` (offset, bytes) of the file.
-* `bWShare`, `plainCov`, `syncPrem`: the vocabulary of `fdatasync`'s one spec (#88): the writer's
-  share at the crash invariant's value `a`, and the premises of a sync.
-* `wp_bFdatasync`: `syscall.Fdatasync` of the file over `bWShare` and the held ranges `R`. Outside a
-  crash invariant, `syscall.Fdatasync.spec` on one covering run, else the byte-less `specB`; inside
-  one, the local crash spec moving the value from `a` to `a'` (`syscall.Fdatasync.specCrashILAR`), its
-  mask made of the ranges `R`, which cover every byte that may not be durable. On success the ranges
-  keep their values (durable in crash mode or when covering).
+* `bWShare`, `plainCov`, `bCovOk`, `syncPrem`: the vocabulary of `fdatasync`'s one spec (#88): the
+  writer's share at the crash invariant's value `a`, and the premises of a sync.
+* `wp_bFdatasyncP`: `syscall.Fdatasync` of the file outside a crash invariant, `syscall.Fdatasync.spec`
+  with bbolt's update (the ranges `R`, `bCovOk`) turned into the syscall's (one run, or none).
+* `wp_bFdatasyncCrash`: inside one, the local crash spec moving the value from `a` to `a'`
+  (`syscall.Fdatasync.specCrashILARC`, committing the file's create entry), its mask made of the
+  ranges `R`, which cover every byte that may not be durable. On success the ranges durable.
 -/
 module
 
@@ -207,6 +207,13 @@ one run that holds every byte that may not be durable (`OsMeta.Covers`, what
 def plainCov (R : List (Nat × List ByteG)) (m : OsMeta) : Prop :=
   ∃ lo xs, R = [(lo, xs)] ∧ m.Covers lo xs.length
 
+/-- **The ranges `R` are what a sync of coverage `cv` is given**, outside a crash invariant: with
+`noBytes`, any (none is passed to the sync; `R` comes back as it was); otherwise one run that `cv` takes
+(`SyncCov.Ok`: one holding every byte that may not be durable, `run`, as `plainCov`; every byte from 0,
+`whole`). In a crash invariant the coverage is `syncPrem`'s. -/
+def bCovOk (p : BFile) (cv : SyncCov) (m : OsMeta) (R : List (Nat × List ByteG)) : Prop :=
+  p.cs = none → cv ≠ .noBytes → ∃ lo xs, R = [(lo, xs)] ∧ cv.Ok m lo xs.length
+
 /-- **The crash-mode premises of a sync**: the ranges `R` disjoint and inside the file, covering every
 byte below the size that may not be durable and is not durable in `bs`; the value's move from `a` to
 `a'` keeps durability (`BDur`) and the client resource `bR`. -/
@@ -267,144 +274,159 @@ theorem bRanges_single (p : BFile) (lo : Nat) (xs : List ByteG) :
   exact BigSepL.bigSepL_singleton
 
 variable [syscall.Assumptions] in
-/-- **`syscall.Fdatasync` of bbolt's file**, in either mode, over the writer's share at the value `a`
-and the held ranges `R` (what `fdatasync.spec` is, but for `os.File.Fd`): outside a crash invariant,
-`syscall.Fdatasync.spec` on the one covering run (`plainCov`), else the byte-less `specB`; inside one,
-the local crash spec moving the value to `a'` (`syscall.Fdatasync.specCrashILAR`), its mask made of the
-ranges `R`, the obligation from the premise (`syncPrem`) and `BDur a s` (the invariant's, under the
-share's `FsNoErr`). -/
-theorem wp_bFdatasync (hS : syscall.Fdatasync.specB (GF := GF) (hG := hG))
-    (hSP : syscall.Fdatasync.spec (GF := GF) (hG := hG))
-    (hSA : syscall.Fdatasync.specCrashILAR (GF := GF) (hG := hG))
+/-- **`syscall.Fdatasync` of bbolt's file outside a crash invariant** (`fdatasync.spec`'s plain mode,
+but for `os.File.Fd`): `syscall.Fdatasync.spec` at the coverage `cv`, bbolt's update (the ranges `R`,
+`bCovOk`) turned into the syscall's: no bytes at `noBytes` (`R` kept aside and given back unchanged),
+else the one run of `R` (`bRanges_single_none`). -/
+theorem wp_bFdatasyncP (hSync : syscall.Fdatasync.spec (GF := GF) (hG := hG))
     (fd : w64) (dq : DFrac) (d : OsFd) (p : BFile) (a a' : BAbs) (m : OsMeta) (bs : List ByteG)
-    (R : List (Nat × List ByteG)) (hd : d.ino = p.ino) (hns : bNsOk p)
+    (cv : SyncCov) (xo : Option Nat) (E : CoPset) (P : IProp GF) (Q : Bool → IProp GF)
+    (hc : p.cs = none) (hd : d.ino = p.ino) (hE : ↑osN ⊆ E) :
+    {{ osInv (GF := GF) ∗ osCreatedAtO (GF := GF) p.ino xo ∗ osFd fd dq d ∗ bWShare p a m bs ∗ P ∗
+        (P ={⊤, E}=∗ ∃ R : List (Nat × List ByteG),
+          ⌜bCovOk p cv m R ∧ syncPrem (GF := GF) p a a' m bs R⌝ ∗ bRanges p R ∗
+          ∀ ok : Bool, bRanges p (if ok = true ∧ cv ≠ .noBytes then rDur R else R) ={E, ⊤}=∗ Q ok) }}
+      (App (Val (@! syscall.Fdatasync)) (Val #fd))
+    {{ (e : w64), RET #(errnoErr e); osFd fd dq d ∗
+        ((⌜e = 0⌝ ∗ Q true ∗ osCommittedO (GF := GF) xo ∗
+            ∃ c, bWShare p a' (m.syncedBy cv c) (bs.map (fun x => durB x.1))) ∨
+         (⌜e ≠ 0 ∧ ¬ FsNoErr⌝ ∗ Q false ∗ bWShare p a m bs)) }} := by
+  simp only [bWShare, hc]
+  iintro %Φ ⟨#Hos, #Hcr, Hfd, Hm, HP, Hacc⟩ HΦ
+  rw [← hd]
+  iapply (hSync fd dq d m cv xo E (iprop(P ∗ (P ={⊤, E}=∗ ∃ R : List (Nat × List ByteG),
+          ⌜bCovOk p cv m R ∧ syncPrem (GF := GF) p a a' m bs R⌝ ∗ bRanges p R ∗
+          ∀ ok : Bool, bRanges p (if ok = true ∧ cv ≠ .noBytes then rDur R else R) ={E, ⊤}=∗ Q ok)))
+      Q hE) $$ [Hfd Hm HP Hacc]
+  · iframe; iframe #
+    iintro ⟨HP, Hacc⟩
+    imod Hacc $$ HP with ⟨%R, %hcov, HR, Hcl⟩
+    have hcov := hcov.1
+    by_cases hcv : cv = .noBytes
+    · subst hcv
+      imodintro
+      iexists 0, []
+      isplitr
+      · ipureintro; rfl
+      isplitr
+      · unfold osBytes; iapply (bytesG_nil _ _ _ _).2; iempintro
+      iintro %ok -
+      iapply Hcl $$ %ok
+      simp only [ne_eq, not_true_eq_false, and_false, ↓reduceIte]
+      iexact HR
+    · obtain ⟨lo, xs, rfl, hok⟩ := hcov hc hcv
+      ihave Hxs := (bRanges_single_none hc lo xs).1 $$ HR
+      imodintro
+      iexists lo, xs
+      rw [hd]
+      iframe Hxs
+      isplitr
+      · ipureintro; exact hok
+      iintro %ok Hxs
+      iapply Hcl $$ %ok
+      cases ok
+      · simp only [Bool.false_eq_true, false_and, ↓reduceIte]
+        iapply (bRanges_single_none hc lo xs).2 $$ Hxs
+      · simp only [ne_eq, hcv, not_false_eq_true, and_self, ↓reduceIte, rDur, List.map_cons,
+          List.map_nil]
+        iapply (bRanges_single_none hc lo _).2 $$ Hxs
+  inext
+  iintro %e ⟨Hfd, Hr⟩
+  iapply HΦ $$ %e
+  iframe Hfd
+  rw [hd]
+  icases Hr with (⟨%he, HQ, HC, %c, Hm⟩ | ⟨%he, HQ, Hm⟩)
+  · ileft
+    iframe HQ HC
+    isplitr
+    · ipureintro; exact he
+    iexists c; iexact Hm
+  · iright
+    iframe HQ Hm
+    ipureintro; exact ⟨he.1, fun h => he.2.2 h.on⟩
+
+variable [syscall.Assumptions] in
+/-- **`syscall.Fdatasync` of bbolt's file in crash mode, committing the file's create entry** (#88
+ask 2; `fdatasync.spec`'s crash mode, but for `os.File.Fd`): `syscall.Fdatasync.specCrashILARC`, the
+value moving from `a` to `a'`, its mask made of the ranges `R`, the obligation from the premise
+(`syncPrem`) and `BDur a s` (the invariant's, under the share's `FsNoErr`), with `osCreatedAtO p.ino
+xo`; on success also `osCommittedO xo`. -/
+theorem wp_bFdatasyncCrash (hSA : syscall.Fdatasync.specCrashILARC (GF := GF) (hG := hG))
+    (fd : w64) (dq : DFrac) (d : OsFd) (p : BFile) (a a' : BAbs) (m : OsMeta) (bs : List ByteG)
+    (R : List (Nat × List ByteG)) (xo : Option Nat) (c : CsN) (hc : p.cs = some c) (hd : d.ino = p.ino)
+    (hns : bNsOk p)
     (hpr : syncPrem (GF := GF) p a a' m bs R) :
-    {{ osInv (GF := GF) ∗ bCsInv p ∗ osFd fd dq d ∗ bWShare p a m bs ∗ bRanges p R }}
+    {{ osInv (GF := GF) ∗ bCsInv p ∗ osCreatedAtO (GF := GF) p.ino xo ∗ osFd fd dq d ∗ bWShare p a m bs ∗
+        bRanges p R }}
       (App (Val (@! syscall.Fdatasync)) (Val #fd))
     {{ (e : w64), RET #(errnoErr e); osFd fd dq d ∗
         ((⌜e = 0⌝ ∗ ∃ (m' : OsMeta) (R' : List (Nat × List ByteG)),
-            bWShare p a' m' (bs.map (fun x => durB x.1)) ∗ bRanges p R' ∗
+            bWShare p a' m' (bs.map (fun x => durB x.1)) ∗ bRanges p R' ∗ osCommittedO (GF := GF) xo ∗
             ⌜m'.size = m.size ∧ m'.maps = m.maps ∧ RSame R R' ∧
               (p.cs ≠ none ∨ plainCov R m → m' = m.synced ∧ R' = rDur R)⌝) ∨
          (⌜e ≠ 0 ∧ ¬ FsNoErr⌝ ∗ bWShare p a m bs ∗ bRanges p R)) }} := by
-  cases hc : p.cs with
-  | none =>
-    simp only [bWShare, hc]
-    iintro %Φ ⟨#Hos, -, Hfd, Hm, HR⟩ HΦ
-    by_cases hpc : plainCov R m
-    · obtain ⟨lo, xs, rfl, hcov⟩ := hpc
-      ihave Hxs := (bRanges_single_none hc lo xs).1 $$ HR
-      rw [← hd]
-      iapply (hSP fd dq d m lo xs hcov) $$ [Hfd Hm Hxs]
-      · iframe; iframe #
-      inext
-      iintro %e ⟨Hfd, Hr⟩
-      iapply HΦ $$ %e
-      iframe Hfd
-      icases Hr with (⟨%he, Hm, Hxs⟩ | ⟨%he, Hm, Hxs⟩)
-      · ileft
-        isplitr
-        · ipureintro; exact he
-        iexists m.synced, rDur [(lo, xs)]
-        rw [hd]
-        iframe Hm
-        isplitl [Hxs]
-        · simp only [rDur, List.map_cons, List.map_nil]
-          iapply (bRanges_single_none hc lo _).2 $$ Hxs
-        ipureintro
-        exact ⟨rfl, rfl, RSame_rDur _, fun _ => ⟨rfl, rfl⟩⟩
-      · iright
-        isplitr
-        · ipureintro; exact ⟨he.1, fun h => he.2.2 h.on⟩
-        rw [hd]
-        iframe Hm
-        iapply (bRanges_single_none hc lo xs).2 $$ Hxs
-    · rw [← hd]
-      iapply (hS fd dq d m) $$ [Hfd Hm]
-      · iframe; iframe #
-      inext
-      iintro %e ⟨Hfd, Hr⟩
-      iapply HΦ $$ %e
-      iframe Hfd
-      icases Hr with (⟨%he, %c, Hm⟩ | ⟨%he, Hm⟩)
-      · ileft
-        isplitr
-        · ipureintro; exact he
-        iexists m.bsynced c, R
-        rw [hd]
-        iframe
-        ipureintro
-        refine ⟨rfl, rfl, RSame.refl R, fun h => ?_⟩
-        rcases h with h | h
-        · exact absurd rfl h
-        · exact absurd h hpc
-      · iright
-        isplitr
-        · ipureintro; exact ⟨he.1, he.2.2⟩
-        rw [hd]
-        iframe
-  | some c =>
-    obtain ⟨hdisj, hin, hcov, hBD, hRR⟩ := hpr c hc
-    simp only [bWShare, hc]
-    iintro %Φ ⟨#Hos, #Hinv, Hfd, ⟨Hown, Ha, %hfs⟩, HR⟩ HΦ
-    ihave #Hci := bCsInv_some p c hc $$ Hinv
-    imod csOwnILR_ok (bR c.cg) c.N p.ino c.g c.ga c.gc bCsOk ⟨m, bs, 0, 0, .idle⟩ a ⊤ CoPset.subseteq_top
-      $$ Hci Hown with ⟨Hown, %Hok⟩
-    ihave %hlo := csOwnL_locOk (csTokI c.g c.ga a) p.ino ⟨m, bs, 0, 0, .idle⟩ $$ Hown
-    have hbl : bs.length = m.size := hlo.1.1
-    have hdq : p.dq (DFrac.own 1) = DFrac.own (1 : Qp).half := by unfold BFile.dq; rw [hc]; rfl
-    icases (bRanges_os p R).1 $$ HR with ⟨HR, HG⟩
-    rw [hdq]
-    imod ranges_agree c.N p.ino c.g c.ga c.gc bCsOk (bR c.cg) ⟨m, bs, 0, 0, .idle⟩ a ⊤ CoPset.subseteq_top
-      (DFrac.own (1 : Qp).half) R (fun r hr => by show _ ≤ bs.length; rw [hbl]; exact hin r hr)
-      $$ Hci Hown HR with ⟨Hown, HR, %hag⟩
-    have hruns : ∀ r ∈ R, r.1 + r.2.length ≤ bs.length ∧ r.2 = (bs.drop r.1).take r.2.length :=
-      fun r hr => ⟨by rw [hbl]; exact hin r hr, hag r hr⟩
-    ihave HR := (ranges_mask p.ino (DFrac.own (1 : Qp).half) bs R hruns hdisj).1 $$ HR
-    have hok : bCsOk a' (csSynced m [] [] bs 0 0) := fun _ => hBD (Hok.1 hfs)
-    have hcov' : ∀ b, b < m.size → m.dlo ≤ b → b < m.dhi →
-        rMask R b = true ∨ ∃ x, bs[b]? = some x ∧ x = durB x.1 := by
-      intro b hb h1 h2
-      rcases hcov b hb h1 h2 with h | h
-      · left; exact rMask_true.2 h
-      · right; exact h
-    iapply (hSA fd dq d c.N p.ino c.g c.ga c.gc bCsOk (bR c.cg) a a' m bs (rMask R) hd (hns c hc) hcov'
-      hok hRR) $$ [Hfd Hown HR]
-    · iframe; iframe #
-    inext
-    iintro %e ⟨Hfd, Hr⟩
-    iapply HΦ $$ %e
-    iframe Hfd
-    icases Hr with (⟨%he, Hown, HR⟩ | ⟨%he, -, -⟩)
-    rotate_left
-    · exact absurd hfs he.2
-    ileft
-    isplitr
-    · ipureintro; exact he
-    iexists m.synced, rDur R
-    ihave HR := (ranges_mask p.ino (DFrac.own (1 : Qp).half) (bs.map (fun x => durB x.1)) (rDur R)
-      (rDur_runs bs R hruns) (RDisj_rDur R hdisj)).2 $$ [HR]
-    · have e : rMask (rDur R) = rMask R := by
-        funext k
-        simp [rMask, rDur, List.any_map, rIn, Function.comp_def]
-      rw [e]; iexact HR
-    have hGl : ([∗list] r ∈ R, bGhost (GF := GF) p r.1 (DFrac.own 1) r.2.length) ⊢
-        [∗list] r ∈ rDur R, bGhost (GF := GF) p r.1 (DFrac.own 1) r.2.length := by
-      unfold rDur
-      rw [BigSepL.bigSepL_map]
-      simp only [List.length_map]
-      exact .rfl
-    ihave HG := hGl $$ HG
-    have hcs : csSynced m [] [] bs 0 0 = ⟨m.synced, bs.map (fun x => durB x.1), 0, 0, .idle⟩ := by
-      simp [csSynced]
-    rw [hcs, show m.synced.size = m.size from rfl]
-    iframe Hown Ha
-    isplitr
-    · ipureintro; exact hfs
-    isplitl [HR HG]
-    · iapply (bRanges_os p (rDur R)).2; rw [hdq]; iframe
-    ipureintro
-    exact ⟨rfl, rfl, RSame_rDur R, fun _ => ⟨rfl, rfl⟩⟩
+  obtain ⟨hdisj, hin, hcov, hBD, hRR⟩ := hpr c hc
+  simp only [bWShare, hc]
+  iintro %Φ ⟨#Hos, #Hinv, #Hcr, Hfd, ⟨Hown, Ha, %hfs⟩, HR⟩ HΦ
+  ihave #Hci := bCsInv_some p c hc $$ Hinv
+  imod csOwnILR_ok (bR c.cg) c.N p.ino c.g c.ga c.gc bCsOk ⟨m, bs, 0, 0, .idle⟩ a ⊤ CoPset.subseteq_top
+    $$ Hci Hown with ⟨Hown, %Hok⟩
+  ihave %hlo := csOwnL_locOk (csTokI c.g c.ga a) p.ino ⟨m, bs, 0, 0, .idle⟩ $$ Hown
+  have hbl : bs.length = m.size := hlo.1.1
+  have hdq : p.dq (DFrac.own 1) = DFrac.own (1 : Qp).half := by unfold BFile.dq; rw [hc]; rfl
+  icases (bRanges_os p R).1 $$ HR with ⟨HR, HG⟩
+  rw [hdq]
+  imod ranges_agree c.N p.ino c.g c.ga c.gc bCsOk (bR c.cg) ⟨m, bs, 0, 0, .idle⟩ a ⊤ CoPset.subseteq_top
+    (DFrac.own (1 : Qp).half) R (fun r hr => by show _ ≤ bs.length; rw [hbl]; exact hin r hr)
+    $$ Hci Hown HR with ⟨Hown, HR, %hag⟩
+  have hruns : ∀ r ∈ R, r.1 + r.2.length ≤ bs.length ∧ r.2 = (bs.drop r.1).take r.2.length :=
+    fun r hr => ⟨by rw [hbl]; exact hin r hr, hag r hr⟩
+  ihave HR := (ranges_mask p.ino (DFrac.own (1 : Qp).half) bs R hruns hdisj).1 $$ HR
+  have hok : bCsOk a' (csSynced m [] [] bs 0 0) := fun _ => hBD (Hok.1 hfs)
+  have hcov' : ∀ b, b < m.size → m.dlo ≤ b → b < m.dhi →
+      rMask R b = true ∨ ∃ x, bs[b]? = some x ∧ x = durB x.1 := by
+    intro b hb h1 h2
+    rcases hcov b hb h1 h2 with h | h
+    · left; exact rMask_true.2 h
+    · right; exact h
+  iapply (hSA fd dq d c.N p.ino c.g c.ga c.gc bCsOk (bR c.cg) a a' m bs (rMask R) xo hd (hns c hc) hcov'
+    hok hRR) $$ [Hfd Hown HR]
+  · iframe; iframe #
+  inext
+  iintro %e ⟨Hfd, Hr⟩
+  iapply HΦ $$ %e
+  iframe Hfd
+  icases Hr with (⟨%he, Hown, HR, HC⟩ | ⟨%he, -, -⟩)
+  rotate_left
+  · exact absurd hfs he.2
+  ileft
+  isplitr
+  · ipureintro; exact he
+  iexists m.synced, rDur R
+  ihave HR := (ranges_mask p.ino (DFrac.own (1 : Qp).half) (bs.map (fun x => durB x.1)) (rDur R)
+    (rDur_runs bs R hruns) (RDisj_rDur R hdisj)).2 $$ [HR]
+  · have e : rMask (rDur R) = rMask R := by
+      funext k
+      simp [rMask, rDur, List.any_map, rIn, Function.comp_def]
+    rw [e]; iexact HR
+  have hGl : ([∗list] r ∈ R, bGhost (GF := GF) p r.1 (DFrac.own 1) r.2.length) ⊢
+      [∗list] r ∈ rDur R, bGhost (GF := GF) p r.1 (DFrac.own 1) r.2.length := by
+    unfold rDur
+    rw [BigSepL.bigSepL_map]
+    simp only [List.length_map]
+    exact .rfl
+  ihave HG := hGl $$ HG
+  have hcs : csSynced m [] [] bs 0 0 = ⟨m.synced, bs.map (fun x => durB x.1), 0, 0, .idle⟩ := by
+    simp [csSynced]
+  rw [hcs, show m.synced.size = m.size from rfl]
+  iframe Hown Ha HC
+  isplitr
+  · ipureintro; exact hfs
+  isplitl [HR HG]
+  · iapply (bRanges_os p (rDur R)).2; rw [hdq]; iframe
+  ipureintro
+  exact ⟨rfl, rfl, RSame_rDur R, fun _ => ⟨rfl, rfl⟩⟩
+
 
 end res2
 

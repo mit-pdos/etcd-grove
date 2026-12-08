@@ -201,10 +201,10 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 admitted), and the start's chain the base chain
 with auth disabled. -/
 theorem kv_log_plain (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗
       ⌜plainLogM γk.lm B ∧ γk.ch0 = apply.alarmChain false false false⌝ := by
   iintro #Hinv #Hr #HB
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, #HinvSh⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
@@ -225,11 +225,11 @@ theorem kv_log_plain (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel
   · intro m _ hd _ h; exact absurd hd h
   · intro m ht _ h0; rw [ht] at h0; exact absurd h0 (by decide)
 
-/-- **The start log is lease-free** (the lease-expiry plan's X7, the user's (a): `kvInv`'s). -/
+/-- **The start log is lease-free** (the lease-expiry plan's X7, the user's (a): `kvInvOff`'s). -/
 theorem kv_log0_noLease (γ : ServerRaftNames) (γk : KVNames) :
-    ⊢ kvInv (GF := GF) γ γk ={⊤}=∗ ⌜mvcc.LogNoLease γk.log0⌝ := by
+    ⊢ kvInvOff (GF := GF) γ γk ={⊤}=∗ ⌜mvcc.LogNoLease γk.log0⌝ := by
   iintro #Hinv
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, #HinvSh⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
@@ -333,12 +333,12 @@ disabled), the log after `m` the model's, certified (`kv_cert_step`). -/
 theorem kv_applied_step (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel)
     (m : EntryModel) (x : apply.ApplyKV)
     (hlen : (kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m).length < 2 ^ 63) :
-    ⊢ srvKVInvs (GF := GF) E γr -∗ kvApplied γr.raft γr.kv A x -∗ srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
+    ⊢ srvKVInvsOff (GF := GF) E γr -∗ kvApplied γr.raft γr.kv A x -∗ srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
       ⌜plainEntryM E.lm m ∧ x.chain = γr.kv.ch0 ∧ x.chain.kvExact = true ∧
         x.crev = crevOf γr.kv A ∧ mvcc.LogNoLease x.log⌝ ∗
       kvAppliedL γr.raft γr.kv (A ++ [m]) (kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m) := by
   iintro #Hinvs Ha #Hlb
-  iunfold srvKVInvs at Hinvs
+  iunfold srvKVInvsOff at Hinvs
   icases Hinvs with ⟨#HkI, #HcI, #HrI, -, -, -, %Hlg, -⟩
   iunfold kvApplied at Ha
   icases Ha with ⟨Ha, %Hch'⟩
@@ -410,7 +410,7 @@ most `σ`'s revision and one. Any mask without the three invariants' namespaces 
 holding `etcdKV` open: `nroot.@x`). -/
 theorem kv_cert_floor (γ : ServerRaftNames) (γk : KVNames)
     (x : String) (hx1 : x ≠ "server_kv") (hx3 : x ≠ "raft_commit") (l : mvcc.Log) (σ : KVState) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ kvNxOff γ γk l -∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ kvNxOff γ γk l -∗
       etcdKV γk σ ={⊤ \ ↑(nroot.@x)}=∗ etcdKV γk σ ∗ ⌜l.length ≤ σ.rev + 1⌝ := by
   have hk : (↑kvN : CoPset) ⊆ ⊤ \ ↑(nroot.@x) := mask_ndot_ne' nroot "server_kv" x (Ne.symm hx1)
   have hr0 : (↑srvRaftN : CoPset) ⊆ (⊤ \ ↑(nroot.@x)) \ ↑kvN :=
@@ -419,7 +419,7 @@ theorem kv_cert_floor (γ : ServerRaftNames) (γk : KVNames)
     fun p hp => kvN_diff_main _ p (hr0 p hp)
   iintro #HkI #HrI #Hc Hσ
   ihave #HkI' := HkI
-  iunfold kvInv at HkI'
+  iunfold kvInvOff at HkI'
   icases HkI' with ⟨#HkI', -⟩
   have HkvM := kvMainN_sub
   iinv HkI' with >Hi Hclose

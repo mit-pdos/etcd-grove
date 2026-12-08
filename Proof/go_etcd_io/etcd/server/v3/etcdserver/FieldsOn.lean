@@ -1,0 +1,64 @@
+/-
+**The server's fields with the wait in the auth layer's mode** (`srvFieldsAtM`; no-mode N3 m5a, 2026-12-06: moved
+out of `AppliedOn`, for `EtcdServer.revokeExpiredLeases.spec`, which `AppliedOn`'s cone imports).
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
+
+section fields
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **The server's fields in the mode `on`** (`srvFieldsAt` at `false`): the wait in the mode
+(`waitInvM`, E3b: its results carry the auth layer's verdict). -/
+def srvFieldsAtM (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
+    (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) : IProp GF :=
+  iprop(srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
+      srvWAddr s ↦□ v.w ∗ waitInvM v.w ρ E ∗
+      ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s γ ci E v.cluster⌝ ∗
+      hookSpec γ ci cl TM v.hook ∗
+      srvLessorAddr s ↦□ v.lessor ∗ lessorOk E.lg ρ.kv.au v.lessor ∗
+      srvFirstCommitAddr s ↦□ v.firstCommit ∗ srvAlarmStoreAddr s ↦□ v.alarmStore ∗
+      srvClusterAddr s ↦□ v.cluster ∗ membership.isRaftCluster v.cluster ∗
+      srvQuotaAddr s ↦□ v.quota ∗
+      srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ srvLeadInv s ∗
+      cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
+      cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
+      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E ∗
+      -- (lease timing S5 stage B, 2026-12-06) the claim fields (`InvLeasePrimary.lean`)
+      srvLeaseClaimInv s E.γcl)
+
+instance srvFieldsAtM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) :
+    Persistent (srvFieldsAtM s γ ci cl TM E ρ v) := by
+  unfold srvFieldsAtM; infer_instance
+
+/-- **The server's claim fields** (lease timing S5 stage B: `srvFieldsAtM`'s last conjunct). -/
+theorem srvFieldsAtM_claim (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) :
+    srvFieldsAtM (GF := GF) s γ ci cl TM E ρ v ⊢ srvLeaseClaimInv s E.γcl := by
+  iintro #Hf
+  iunfold srvFieldsAtM at Hf
+  icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hc⟩
+  iexact Hc
+
+end fields
+
+end EtcdGrove
+end Perennial

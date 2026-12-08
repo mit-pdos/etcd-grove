@@ -43,7 +43,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.leaseN.Assu
 
 set_option maxHeartbeats 3200000 in
 /-- See the file header. -/
-theorem run.wp_proof [HasExt clockExt] [HasExt reflectExt]
+theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
     (wp_check : check.spec (GF := GF) (hG := hG)) :
     run.spec (GF := GF) (hG := hG) := by
@@ -106,19 +106,17 @@ theorem run.wp_proof [HasExt clockExt] [HasExt reflectExt]
     ihave Hcfree := BigSepL.bigSepL_cons.1 $$ Hcfree
     icases Hcfree with ⟨Hcj, Hcfree⟩
     have hxj : xj ∈ xs := List.mem_of_getElem? Hxj_lookup
-    icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
+    icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
       #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, #HLR⟩
-    obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
+    obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
+    have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
     -- (FIT (A) step 2) the member's workload pin
     ihave #Hpinj : kvWlIs xj.2.ρ.rd.kv none $$ []
     · iapply (BigSepL.bigSepL_mem (Φ := fun x => kvWlIs (GF := GF) x.2.ρ.rd.kv none) hxj)
       iexact Hpins
-    ihave #HpinM := kvWlIsM_none E.authOn xj.2.ρ.rd.kv $$ Hpinj
+    ihave #HpinM := kvWlIsM_none xj.2.ρ.rd.kv.au xj.2.ρ.rd.kv $$ Hpinj
     -- `Serve(srvs[j], m.Client)`, with etcd's lease reads registered at the address
     haveI := Hms
-    ihave ⟨%HsvOff, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off sj E { xj.2.ρ with wait := γw }
-      xj.2.ρ.rd $$ []
-    · iframe #
     ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
     · rw [HElg]; iexact Hlgz
     wp_apply (wp_Serve sj xj.1.Client' E { xj.2.ρ with wait := γw } xj.2.ρ.rd none cfg
@@ -127,12 +125,11 @@ theorem run.wp_proof [HasExt clockExt] [HasExt reflectExt]
       $$ [Hcj Hlg3 Hbemu Hgo Hstk] as %serr Hs
     · iframe; iframe #
       isplitr
-      · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb⟩
+      · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
       iintro %gs' %lis %cid %mid %R Hg
-      rw [HsvOff.1]
       ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
       imod (etcdstart.kv_lease_served_go0 sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd gs' lis
-        xj.1.Client' cid mid R Hrb48 (by omega) Hrf Hlp rfl .none (Hlm xj hxj) HLv)
+        xj.1.Client' cid mid R Hrb48 (by omega) Hrf Hlp rfl .none (Hlm xj hxj) HLv Hau)
         $$ [Hg Hstk] with ⟨Htk, Hgo', #Hlr, -⟩
       · iframe; iframe #
       imodintro

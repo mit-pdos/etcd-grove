@@ -36,8 +36,8 @@ namespace etcd_putgetk_dist
 
 open Iris Iris.BI Iris.ProgramLogic Robustness go_etcd_io.raft.v3 Net etcd_putget_dist
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
 
 /-- **The machines' boot WPs** (see the file header): at `putgetK_safe.spec`'s premises, the start
 update from the deployment's addresses unset to a share per machine from which its boot program is safe. -/
@@ -83,7 +83,7 @@ theorem system_fsInit [GoGlobalContext] [GoSemanticsFunctions] {peers clients : 
 theorem putgetK_safe_of_boot (HS : PutgetKBoot) : putgetK_safe.spec := by
   intro _ _ _ _ peers clients ps ctxs boot Hbl Hbuq Hrf Hdbo Hbgo σs σc g Hm Hc
     Hd HEnv Hbinlog Hfips
-  refine etcdNetExts_robust ?_
+  refine etcdNetExts_robust_stall ?_
   refine Net.robust_of_distBootIL (GF := putgetGF) (addrs peers clients) (system peers clients σs σc) g
     (2 ^ 28) (2 ^ 28 - 1) srvLevelK (by unfold srvLevelK srvRevokeK; omega) ?_
     (fun hlo hb => HS peers clients ps ctxs boot Hbl Hbuq Hrf Hdbo Hbgo σs σc Hm Hc Hfips

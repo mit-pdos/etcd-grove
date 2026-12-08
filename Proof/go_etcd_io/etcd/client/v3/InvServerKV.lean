@@ -13,7 +13,7 @@ share:
 * `kvIfaceOf api`: the `clientv3.KV` interface value of the `*kv` `api`; its methods are `kv`'s.
 * **The floor of a revision the caller knows etcd has reached** (unit W-M3): in the server's
   model `etcdReached lo` is a log the server witnessed (`E.Nx`, strict M1: the KV model of a
-  committed raft prefix, `kvNxOff`; mvcc's `certOk` until then) longer than `lo`, or `lo ≤ 0`
+  committed raft prefix, `kvNxOn`; mvcc's `certOk` until then) longer than `lo`, or `lo ≤ 0`
   (`nx_of_reached`). The caller's update (`kvAnyAu`, from `etcdKV` in
   its own invariant with the state's revision as a monotone counter, `kvAnyAu_of_inv`) turns it
   into a result at the state the request linearizes at, at least that log (`kv_client_floor`):
@@ -305,9 +305,86 @@ theorem kvClientInv_alloc (γ : ReadNames) (σ : KVState) (Em : CoPset) :
   iunfold kvClientInv
   iexact Hinv
 
+/-- **A certified log is below the committed KV state** (`kv_cert_floor`, at the merged KV
+invariant `kvInv`; no-mode N3 m5a: until then at the auth-off `kvInvOff`). -/
+theorem kv_cert_floorM (γ : ServerRaftNames) (γk : KVNames)
+    (x : String) (hx1 : x ≠ "server_kv") (hx3 : x ≠ "raft_commit") (l : mvcc.Log) (σ : KVState) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ kvNxOn γ γk l -∗
+      etcdKV γk σ ={⊤ \ ↑(nroot.@x)}=∗ etcdKV γk σ ∗ ⌜l.length ≤ σ.rev + 1⌝ := by
+  have hr0 : (↑srvRaftN : CoPset) ⊆ (⊤ \ ↑(nroot.@x)) \ ↑kvN :=
+    mask_ndot_ne2 "raft_commit" x "server_kv" (Ne.symm hx3) (by decide)
+  have hr : (↑srvRaftN : CoPset) ⊆ (⊤ \ ↑(nroot.@x)) \ ↑kvMainN :=
+    fun p hp => kvN_diff_main _ p (hr0 p hp)
+  have hk : (↑kvN : CoPset) ⊆ ⊤ \ ↑(nroot.@x) := mask_ndot_ne' nroot "server_kv" x (Ne.symm hx1)
+  iintro #HkI #HrI #Hc Hσ
+  ihave #HkI' := HkI
+  iunfold kvInv at HkI'
+  icases HkI' with ⟨#HkI', -⟩
+  have HkvM := kvMainN_sub
+  iinv HkI' with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ', Hh, %Hok', #Hw, HG⟩
+  iunfold etcdKV at Hσ
+  ihave %Hag := ghostVar_agree γk.st _ _ _ _ $$ Hσ' Hσ
+  ihave Hp : iprop(|={(⊤ \ ↑(nroot.@x)) \ ↑kvMainN}=> srvRLog γ L ∗
+      ⌜l.length ≤ (kvModel γk L).length⌝) $$ [HL Hc]
+  · iunfold kvNxOn at Hc
+    icases Hc with ⟨%A, #HA, %hA⟩
+    obtain ⟨hA, -⟩ := hA
+    imod srvRLog_lb γ ((⊤ \ ↑(nroot.@x)) \ ↑kvMainN) hr L A $$ HrI HL HA with ⟨HL, %Hp⟩
+    ihave %HAi := srvRLogLb_idx γ A $$ HA
+    obtain ⟨A', HA'L, HAA'⟩ := srv_eqv_prefix γ A L HAi Hp.1 Hp.2.1 Hp.2.2
+    imodintro; iframe HL; ipureintro
+    have := (kvModel_prefix γk A' L HA'L).length_le
+    have he := (kvModel_eqv γ γk A A' HAA' Hok'.2.2.2.1).1
+    rw [← hA, he]; exact this
+  imod Hp with ⟨HL, %Hle⟩
+  imod Hclose $$ [HL Hσ' Hh HG] with -
+  · inext; iexists L; iframe HL Hσ' Hh Hw HG; ipureintro; exact Hok'
+  imodintro
+  iunfold etcdKV
+  iframe Hσ
+  ipureintro
+  rw [← Hag]
+  simp only [kvModelSt, kvStateOf_rev, kvStateOf_kvs]
+  omega
+
+/-- **The read-side law: a revision reached is at most the KV's revision** (`kv_revLbZ_le`, at the
+merged KV invariant `kvInv`; no-mode N3 m5a: until then at the auth-off `kvInvOff`): a revision `n`
+the cluster's KV has reached (`kvRevLbZ`) is at most the revision of the clients' KV state. -/
+theorem kv_revLbZ_leM (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : ↑kvN ⊆ E) (n : Int)
+    (σ : KVState) :
+    ⊢ kvInv (GF := GF) γ γk -∗ kvRevLbZ γk n -∗ etcdKV γk σ ={E}=∗
+      etcdKV γk σ ∗ ⌜n ≤ (σ.rev : Int)⌝ := by
+  iintro #Hinv #Hlb Hc
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub_of hE
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  iunfold etcdKV at Hc
+  ihave %Hag := ghostVar_agree γk.st _ _ _ _ $$ Hσ Hc
+  iunfold kvRevLbZ at Hlb
+  icases Hlb with ⟨%L₀, #H0, %Hn⟩
+  have hrl := Hok.2.2.2.2.2.2.1
+  iunfold srvRLog at HL
+  ihave #H0' : monoListLbOwn γ.raft.log L₀ $$ []
+  · iExactEq H0; rw [hrl]
+  ihave %Hp := mono_list_auth_lb_valid γ.raft.log _ L L₀ $$ HL H0'
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+  imodintro
+  iunfold etcdKV
+  iframe Hc
+  ipureintro
+  have hpre : kvModel γk L₀ <+: kvModel γk L := kvModel_prefix _ _ _ Hp.2
+  have hlen := hpre.length_le
+  rw [← Hag]
+  simp only [kvStateOf_rev]
+  omega
+
 /-- **The floor of a witnessed log, in the client's counter**: the client's state (in its
 invariant) is the committed one, at least the witnessed log (`kv_cert_floor`, at the server's
-witness `E.Nx = kvNxOff`, `srvKVInvs`'s tie); its revision is a lower bound from now on. -/
+witness `E.Nx = kvNxOn`, `srvKVInvs`'s tie); its revision is a lower bound from now on. -/
 theorem kv_client_floor (E : apply.AEnv GF) (γ : ReadNames) (γm : GName) (l : mvcc.Log) :
     ⊢ srvKVInvs (GF := GF) E γ -∗ kvClientInv γ γm -∗ nxOrNil E l ={⊤}=∗
       ∃ n : Nat, monoNatLbOwn γm n ∗ ⌜l.length ≤ n + 1⌝ := by
@@ -321,13 +398,13 @@ theorem kv_client_floor (E : apply.AEnv GF) (γ : ReadNames) (γm : GName) (l : 
     iframe H0
     ipureintro; simp
   iunfold srvKVInvs at Hinvs
-  icases Hinvs with ⟨#HkI, -, #HrI, -, -, %HNx, -⟩
+  icases Hinvs with ⟨#HkI, -, #HrI, -, -, -, %HNx, -⟩
   rw [HNx]
   iunfold kvClientInv at Hinv
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%σ, Hσ, Hm⟩
   unfold kvClientN
-  imod kv_cert_floor γ.raft γ.kv "kv_client" (by decide) (by decide) l σ
+  imod kv_cert_floorM γ.raft γ.kv "kv_client" (by decide) (by decide) l σ
     $$ HkI HrI Hc Hσ with ⟨Hσ, %Hle⟩
   ihave #Hlb := monoNatLbOwn_get γm 1 σ.rev $$ Hm
   imod Hclose $$ [Hσ Hm] with -
@@ -412,13 +489,13 @@ variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 /-- **A witnessed log for a revision etcd has reached** (unit W-M3; see the file header; strict
 M1: the server's raft witness in place of mvcc's `certOk`): in the server's model (in the auth
 mode off) `etcdReached lo` is `lo ≤ 0` or a log the server witnessed (`E.Nx`: the KV model of a
-committed raft log, `srvReachedAt`'s, at `srvKVInvs`'s tie `E.Nx = kvNxOff`) longer than `lo`. -/
+committed raft log, `srvReachedAt`'s, at `srvKVInvs`'s tie `E.Nx = kvNxOn`) longer than `lo`. -/
 theorem nx_of_reached (E : apply.AEnv GF) (γr : ReadNames) (lo : w64) :
     srvKVInvs E γr ∗ etcdReached (EM := v3rpc.etcdModelOfServer E γr false) lo ⊢
       |={⊤}=> ∃ l : mvcc.Log, nxOrNil E l ∗ ⌜sint.Z lo ≤ 0 ∨ sint.Z lo < l.length⌝ := by
   iintro ⟨#Hinvs, #Hr⟩
   iunfold srvKVInvs at Hinvs
-  icases Hinvs with ⟨#HkI, -, #HrI, -, -, %HNx, -⟩
+  icases Hinvs with ⟨#HkI, -, #HrI, -, -, -, %HNx, -⟩
   unfold etcdReached
   icases Hr with (%Hle | ⟨%r', %Hle, #Hat⟩)
   · imodintro
@@ -430,25 +507,25 @@ theorem nx_of_reached (E : apply.AEnv GF) (γr : ReadNames) (lo : w64) :
     unfold v3rpc.srvReachedAt srvApi.srvRevLbA
     icases Hat with ⟨%A, #HA, %Hlt⟩
     -- (R8 round 4) the witness carries the model's key bound, from the KV invariant
-    imod (kvInv_keysA γr A) $$ HkI HrI HA with %Hk
+    imod (kvInvOn_keysA γr A) $$ HkI HrI HA with %Hk
     imodintro
     iexists (kvModel γr.kv A)
     iunfold nxOrNil
     rw [HNx]
     isplitl
-    · iright; unfold kvNxOff; iexists A; iframe HA; ipureintro; exact ⟨rfl, Hk⟩
+    · iright; unfold kvNxOn; iexists A; iframe HA; ipureintro; exact ⟨rfl, Hk⟩
     · ipureintro; right; exact Int.lt_of_le_of_lt Hle Hlt
 
 /-- **A certified log's witness is the server's** (in the auth mode off, at `srvKVInvs`'s tie
-`E.Nx = kvNxOff`): `srvApi.kvNx γr false`, what the server's model's laws take
+`E.Nx = kvNxOn`): `srvApi.kvNx γr`, what the server's model's laws take
 (`v3rpc.etcdReached_of_nx`, `v3rpc.etcdState_of_nx`). -/
 theorem srvLogCert_kvNx (E : apply.AEnv GF) (γr : ReadNames) (log : mvcc.Log)
-    (hNx : E.Nx = kvNxOff γr.raft γr.kv) :
-    srvLogCert E log ⊢ srvApi.kvNx γr false log := by
+    (hNx : E.Nx = kvNxOn γr.raft γr.kv) :
+    srvLogCert E log ⊢ srvApi.kvNx γr log := by
   iunfold srvLogCert
   iintro ⟨-, #Hnx, -, -⟩
   rw [hNx]
-  iunfold kvNxOff at Hnx
+  iunfold kvNxOn at Hnx
   icases Hnx with ⟨%A, #HA, %hA⟩
   iunfold srvApi.kvNx
   iexists A
@@ -457,10 +534,10 @@ theorem srvLogCert_kvNx (E : apply.AEnv GF) (γr : ReadNames) (log : mvcc.Log)
 
 /-- **The server's witness tie**, from its KV invariants. -/
 theorem srvKVInvs_nx (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvs E γr ⊢ ⌜E.Nx = kvNxOff γr.raft γr.kv⌝ := by
+    srvKVInvs E γr ⊢ ⌜E.Nx = kvNxOn γr.raft γr.kv⌝ := by
   iintro #Hinvs
   iunfold srvKVInvs at Hinvs
-  icases Hinvs with ⟨-, -, -, -, -, %h, -⟩
+  icases Hinvs with ⟨-, -, -, -, -, -, %h, -⟩
   ipureintro; exact h
 
 /-- **The read side's first floor** (`isServerRead`'s: a floor of the committed log of at least
@@ -478,6 +555,33 @@ theorem floor0_of_read (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
   iexists F0
   iframe HF0
   ipureintro; exact HF02
+
+/-- **The read side's first floor, at the view keyed on the deployment's auth setting `on`**
+(`floor0_of_read` at `isServerReadM`; no-mode N3 m5a). -/
+theorem floor0_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    isServerReadM (GF := GF) s E γr ⊢
+      ∃ F : mvcc.Log, srvApi.kvLogLb E.γs F ∗ ⌜2 ≤ F.length ∧ mvcc.LogPutsLe etcdKeyMax F⌝ := by
+  iintro #Hsrd
+  iunfold isServerReadM at Hsrd
+  icases Hsrd with ⟨%v, Hsrd⟩
+  iunfold srvReadFieldsAtM at Hsrd
+  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%F0, #HF0, %HF02⟩, -⟩
+  iexists F0
+  iframe HF0
+  ipureintro; exact HF02
+
+/-- **The server's KV invariants, of the read view keyed on `on`** (`srvKVInvs_of_read` at
+`isServerReadM`: the merged `srvKVInvs`, in either setting of the deployment's auth; no-mode N3 m5a). -/
+theorem srvKVInvs_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    isServerReadM (GF := GF) s E γr ⊢ srvKVInvs E γr := by
+  iintro #Hsrd
+  iunfold isServerReadM at Hsrd
+  icases Hsrd with ⟨%v, Hsrd⟩
+  iunfold srvReadFieldsAtM at Hsrd
+  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HU, -⟩
+  iunfold srvKVInvsU at HU
+  icases HU with ⟨#Hk, -⟩
+  iexact Hk
 
 end floor
 

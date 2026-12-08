@@ -310,8 +310,8 @@ theorem isServer_leasePrimary (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaC
 
 /-- The configuration's tick fields, from the proposer's view (`srvReqFieldsAtM`'s tenth and eleventh
 conjuncts). -/
-theorem isServerReqM_cfgTicks (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReqM (GF := GF) on s E ρ ⊢ ∃ et tm : w64,
+theorem isServerReqM_cfgTicks (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    isServerReqM (GF := GF) s E ρ ⊢ ∃ et tm : w64,
       srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm := by
   cases on
   · unfold isServerReqM
@@ -328,8 +328,8 @@ theorem isServerReqM_cfgTicks (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Re
     iframe Het Htm
 
 /-- The member id, from the proposer's view (`srvReqFieldsAtM`'s sixteenth conjunct). -/
-theorem isServerReqM_memberID (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReqM (GF := GF) on s E ρ ⊢ ∃ id : w64, srvMemberIDAddr s ↦□ id := by
+theorem isServerReqM_memberID (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    isServerReqM (GF := GF) s E ρ ⊢ ∃ id : w64, srvMemberIDAddr s ↦□ id := by
   cases on
   · unfold isServerReqM
     iintro ⟨⟨%v, #Hf⟩, -⟩

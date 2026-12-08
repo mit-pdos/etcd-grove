@@ -669,16 +669,15 @@ theorem srvRangeOk_rangeKvsOk (o : OpFull) (s : List EtcdKv) (kvs : List EtcdKv)
     (hset : o.base.sortSet = decide (o.sortOrder ≠ W64 0 ∨ o.sortTarget ≠ W64 0))
     (h : srvRangeOk o s kvs more) (hcut : ¬ cutEarly o) :
     ∃ kvs', rangeKvsOk o (rangeSel s o) kvs' ∧ kvs = kvs'.map (leaseZ (fastKeysOnly o)) ∧
-      (o.base.countOnly = false → sint.Z o.base.limit < 2 ^ 63 - 1 →
-        more = decide (0 < sint.Z o.base.limit ∧
-          sint.Z o.base.limit < ((rangeSel s o).length : Int))) := by
+      (sint.Z o.base.limit < 2 ^ 63 - 1 →
+        more = (!o.base.countOnly && srvMore o (rangeSel s o))) := by
   obtain ⟨l, ⟨hperm, hasc, hdesc, hnone⟩, hmore, hkvs⟩ := h
   by_cases hco : o.base.countOnly = true
   · have hpre : srvPre o s = [] := by unfold srvPre; simp [hco]
     rw [hpre] at hperm
     have hl : l = [] := List.Perm.eq_nil hperm
     subst hl
-    refine ⟨[], rangeKvsOk_countOnly o _ hco, by simp [hkvs, srvTrunc], fun h => by simp [hco] at h⟩
+    refine ⟨[], rangeKvsOk_countOnly o _ hco, by simp [hkvs, srvTrunc], fun _ => by simp [hco, hmore, srvMore]; omega⟩
   have hco' : o.base.countOnly = false := by simpa using hco
   have hfast : fastKeysOnly o = true → o.sortTarget ≠ W64 4 := by
     unfold fastKeysOnly; simp
@@ -722,8 +721,8 @@ theorem srvRangeOk_rangeKvsOk (o : OpFull) (s : List EtcdKv) (kvs : List EtcdKv)
       rw [List.pairwise_map] at this
       exact this.imp (fun h => (kvLeBy_kvRead _ _ hfast _ _).1 h)
     · rw [hkvs, srvTrunc_map, respKv_map_kvRead]
-    · intro _ _
-      rw [hmore]; unfold srvMore
+    · intro _
+      rw [hmore, hco', Bool.not_false, Bool.true_and]; unfold srvMore
       simp [hp'.length_eq]
   · -- not sorted: `l` is what mvcc read
     have hl := hnone (fun h => hsort (Or.inl h)) (fun h => hsort (Or.inr h))
@@ -761,8 +760,8 @@ theorem srvRangeOk_rangeKvsOk (o : OpFull) (s : List EtcdKv) (kvs : List EtcdKv)
           (fun h => by rw [heff] at h; cases h), rfl⟩, hclient (rangeSel s o) ?_, ?_⟩
       · rw [hkvs, srvTrunc_map, respKv_map_kvRead, srvTrunc_eq, srvTrunc_eq, hselin]
         simp only [hlim, ↓reduceIte, List.take_take, Nat.min_eq_left hLn]
-      · intro _ hmax
-        rw [hmore, hselin]
+      · intro hmax
+        rw [hmore, hselin, hco', Bool.not_false, Bool.true_and]
         unfold srvMore
         simp only [List.length_map, List.length_take, hlim, true_and]
         congr 1
@@ -778,8 +777,8 @@ theorem srvRangeOk_rangeKvsOk (o : OpFull) (s : List EtcdKv) (kvs : List EtcdKv)
       refine ⟨_, ⟨rangeSel s o, List.Perm.refl _, (fun _ => rfl), (fun h => absurd (Or.inl h) hsort),
           (fun h => absurd (Or.inr h) hsort), rfl⟩, hclient (rangeSel s o) ?_, ?_⟩
       · rw [hkvs, srvTrunc_map, respKv_map_kvRead]
-      · intro _ _
-        rw [hmore]; unfold srvMore
+      · intro _
+        rw [hmore, hco', Bool.not_false, Bool.true_and]; unfold srvMore
         simp
 
 end txn

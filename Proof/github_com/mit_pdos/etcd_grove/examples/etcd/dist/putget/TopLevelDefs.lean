@@ -33,7 +33,7 @@ namespace etcd_putget_dist
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdFsSem etcdNetExts_hasClock
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdFsSemStall etcdNetExts_hasClock
 
 /-! ## The ghost-state bundle -/
 

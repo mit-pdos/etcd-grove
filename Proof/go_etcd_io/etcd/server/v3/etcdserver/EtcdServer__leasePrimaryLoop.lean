@@ -75,7 +75,7 @@ local macro "loop_tail" : tactic => `(tactic| (
   wp_if_destruct <;> first | tail_confirm | tail_claim))
 
 set_option maxHeartbeats 4000000 in
-theorem EtcdServer.leasePrimaryLoop.wp_proof [HasExt clockExt]
+theorem EtcdServer.leasePrimaryLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hW : config.ServerConfig.LeaseLocalAckWindow.spec (GF := GF) (hG := hG))
     (hCf : EtcdServer.confirmLeaseClaim.spec (GF := GF) (hG := hG))
     (hCl : EtcdServer.claimLeasePrimary.spec (GF := GF) (hG := hG))

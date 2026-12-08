@@ -30,7 +30,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.wp_proof
   wp_start as ⟨#Hinv, Hf, Hfd, Hm, Hb⟩
   wp_auto
   wp_apply wp_Fd f fd name dqf $$ Hf as Hf
-  wp_apply wp_Fdatasync fd dq d m lo xs hcov $$ [Hfd Hm Hb] as %e ⟨Hfd, Hr⟩
+  wp_apply syscall.Fdatasync.spec_run wp_Fdatasync fd dq d m lo xs hcov $$ [Hfd Hm Hb] as %e ⟨Hfd, Hr⟩
   · iframe; iexact Hinv
   iapply HΦ
   iframe

@@ -49,7 +49,7 @@ theorem unlink_noErrAt {d b : GoString} {j : Ino} {k : Nat} (hne : FsNoErrAt (ch
   · rintro ⟨i, hi⟩
     have hz := noIoErr_step (Sio := Sio) hs hcov
       ⟨_, ((st.metaEnd k).metaDo (.remove j b (.file i)) s0), ⟨child d b, k, s0, rfl, htn, hcall,
-        .inl ⟨i, j, b, by rw [hl, hi], parent_child hd hb, .inl ⟨rfl, rfl⟩⟩⟩, rfl⟩
+        .inl ⟨hfit, i, j, b, by rw [hl, hi], parent_child hd hb, .inl ⟨rfl, rfl⟩⟩⟩, rfl⟩
     exact hz
   · rintro ⟨J, hJ⟩
     have hno : ¬ ∃ e'' st'', IsFsStep "Unlink" (PairV (osTokV k) (#(child d b))) st e'' st'' ∧
@@ -57,7 +57,7 @@ theorem unlink_noErrAt {d b : GoString} {j : Ino} {k : Nat} (hne : FsNoErrAt (ch
       rintro ⟨e'', st'', ⟨p2, k2, s2, hv2, -, -, hr⟩, hz⟩
       obtain ⟨rfl, rfl⟩ := tokPath_inj hv2
       simp only [ErrnoZero] at hz
-      rcases hr with ⟨i, -, -, hli, -⟩ | ⟨e, he, rfl, -⟩
+      rcases hr with ⟨-, i, -, -, hli, -⟩ | ⟨e, he, rfl, -⟩
       · rw [hl, hJ] at hli; cases hli
       · injection hz with hz; exact he (go.intoVal_inj hz)
     obtain ⟨k3, p3, hv3, -, hdir⟩ := noIoErr_pathErrno (Sio := Sio) hs hcov hno
@@ -84,14 +84,14 @@ theorem rmdir_noErrAt {d b : GoString} {j J : Ino} {k : Nat} (hne : FsNoErrAt (c
   · intro hemp
     exact noIoErr_step (Sio := Sio) hs hcov
       ⟨_, ((st.metaEnd k).metaDo (.remove j b (.dir J)) s0), ⟨child d b, k, s0, rfl, htn, hcall,
-        .inl ⟨J, j, b, ⟨hl, hemp⟩, parent_child hd hb, .inl ⟨rfl, rfl⟩⟩⟩, rfl⟩
+        .inl ⟨hfit, J, j, b, ⟨hl, hemp⟩, parent_child hd hb, .inl ⟨rfl, rfl⟩⟩⟩, rfl⟩
   · rintro ⟨c, n, hc⟩
     have hno : ¬ ∃ e'' st'', IsFsStep "Rmdir" (PairV (osTokV k) (#(child d b))) st e'' st'' ∧
         ErrnoZero "Rmdir" e'' := by
       rintro ⟨e'', st'', ⟨p2, k2, s2, hv2, -, -, hr⟩, hz⟩
       obtain ⟨rfl, rfl⟩ := tokPath_inj hv2
       simp only [ErrnoZero] at hz
-      rcases hr with ⟨J', -, -, ⟨hli, hemp⟩, -⟩ | ⟨e, he, rfl, -⟩
+      rcases hr with ⟨-, J', -, -, ⟨hli, hemp⟩, -⟩ | ⟨e, he, rfl, -⟩
       · rw [hl] at hli; cases hli
         rw [hemp c] at hc; cases hc
       · injection hz with hz; exact he (go.intoVal_inj hz)
@@ -122,7 +122,7 @@ theorem openDir_noErrAt {p : GoString} {J : Ino} {k : Nat} (hne : FsNoErrAt p)
     have hfl' : fl = W64 0x80000 := (go.intoVal_inj hv3).symm
     subst hk hp' hfl'
     refine ⟨_, .inl ⟨p', W64 0x80000, t, s0, rfl, htp, hfl, hcall, ⟨fun h0 => absurd h0 (by decide),
-      .inl ⟨st.metaEnd t, .dir J, fd', ?_, hfree, rfl, rfl⟩⟩⟩⟩
+      .inl ⟨hfit, fun hx => absurd hx (by decide), st.metaEnd t, .dir J, fd', ?_, hfree, rfl, rfl⟩⟩⟩⟩
     unfold OpenEffect
     have hl0 : (st.metaEnd t).lookup p' = some (.dir J) := hl
     rw [hl0]

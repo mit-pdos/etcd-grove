@@ -35,10 +35,10 @@ after the applied index above `c0`). **With `v3`** (`ApplyBoth`: the entry `i = 
 whose index and term are the applying index; the state loaded, `stLoaded γ st = st`): the entry is
 applied (through `apply.Apply`, or not at all if it has no data) and, after it, `ci` and the
 processed-through index are both `i`. **The KV**: the apply thread's applier state in the mode
-(`srvApplyKVM E.authOn`, the model's auth state `sa`), with the entry's premise in the mode
+(`srvApplyKVM`, the model's auth state `sa`), with the entry's premise in the mode
 (`entryOkM`: with auth on, an admitted admin request too), goes to `x'` by `entryStep cl m true x x'
-out` at the apply thread's lease-primary claim `cl = srvClaimM E.authOn γr A` (ledger 2026-12-07: a claimed
-revocation that claim supersedes is skipped, `apply.applyStepCl`). **The wait**: the server's wait is the registry, in the mode (`isServerM E.authOn`: with auth
+out` at the apply thread's lease-primary claim `cl = srvClaimM γr A` (ledger 2026-12-07: a claimed
+revocation that claim supersedes is skipped, `apply.applyStepCl`). **The wait**: the server's wait is the registry, in the mode (`isServerM`: with auth
 on the results carry the auth layer's verdict, `resultΨOn`), the entry normal (`m.typ = 0`) and its
 id claimed for its data (`entryWaitOk`). It spends one write-back token of the backend (`srvWT E`; strict
 M1: until then mvcc's `storeWT`). **The delivery**: to a caller that knows the entry's id registered (`entryRegd ρ.wait m (some
@@ -46,7 +46,7 @@ t)`), the entry is applied in full unless that registration is gone (`entryDeliv
 applied log**: at the applied index `v = m.index - 1` with its log the KV's and the entry committed,
 the KV log after the entry is deposited as the log applied through `m.index` before the result goes
 to the waiter (`srvAppliedPre`). **The KV model**: the apply thread at the mode's model of the
-committed raft log `A` through `v` (`kvAppliedM E.authOn`, from the server's start state
+committed raft log `A` through `v` (`kvAppliedM`, from the server's start state
 `srvAuthSt0`), at `A ++ [m]` after, the entry above the start's consistent index `c0`; the voters
 members of the rest state at `A` (`srvMemCover`: with `entryWaitOk`'s `attrEntryOk`, `dispatch`'s
 `restReqOk`; the cluster-rows stage, 2026-11-02). **With auth on** (only; auth-lease S3c: until then also
@@ -89,27 +89,27 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
       (if E.authOn then iprop(⧗ 1 ∗ apply.adminWTs E) else iprop(True)) ∗
       ⌜E.authOn = true → receiptBound GF ≤ 2 ^ 48⌝ ∗
       (if v3 then iprop(
-        isServerM E.authOn s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗
+        isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗
         entryRegd ρ.wait ρ.ids m ot ∗ entryAt e m ∗ applyThread γ st ∗ applyBackend γ ci b ∗
-        srvLgReader s ∗ srvGoResLp s E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM E.authOn s E ρ.wait x sa ∗ srvWT E ∗
+        srvLgReader s ∗ srvGoResLp s E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait x sa ∗ srvWT E ∗
         srvFS s ∗ srvAppliedOwn γr v ∗
         appliedLogAt γr v x.log ∗ committedAtLeast γr m.index ∗
-        kvAppliedM E.authOn γr.raft γr.kv A x sa ∗ srvRestM E.authOn E γr A ∗
+        kvAppliedM γr.raft γr.kv A x sa ∗ srvRestM E γr A ∗
         ⌜srvMemCover γr.raft γr.kv.c0 A⌝ ∗
         srvRLogLb γr.raft (A ++ [m]) ∗
         ⌜uint.Z v = uint.Z γr.raft.ai0 + A.length ∧ uint.Z γr.kv.c0 < uint.Z m.index⌝ ∗
         ⌜uint.Z m.index = uint.Z v + 1⌝ ∗
-        ⌜st.pending = false ∧ entryOkM E.authOn E.lm x m ∧ m.typ = W32 0⌝ ∗
+        ⌜st.pending = false ∧ entryOkM E.lm x m ∧ m.typ = W32 0⌝ ∗
         (ciApplying ci m.index m.term ∗
           ⌜m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
             uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝) ∗
         srvTokRights E (ciEff γ st.k))
       else iprop(
-        isServerM E.authOn s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThread γ st ∗
-        applyBackend γ ci b ∗ srvLgReader s ∗ srvGoResLp s E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM E.authOn s E ρ.wait x sa ∗
+        isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThread γ st ∗
+        applyBackend γ ci b ∗ srvLgReader s ∗ srvGoResLp s E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait x sa ∗
         srvWT E ∗ srvFS s ∗
-        committedAtLeast γr m.index ∗ srvRestRpM E.authOn E γr A₀ r ∗ srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝ ∗
-        ⌜st.pending = false ∧ entryOkM E.authOn E.lm x m ∧ m.typ = W32 0 ∧
+        committedAtLeast γr m.index ∗ srvRestRpM E γr A₀ r ∗ srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝ ∗
+        ⌜st.pending = false ∧ entryOkM E.lm x m ∧ m.typ = W32 0 ∧
           uint.Z m.index ≤ uint.Z (ciEff γ st.k) ∧
           (E.authOn = true → x.chain = γr.kv.ch0) ∧
           ∀ k, k ∈ γr.raft.raft.cfg → (r.mem !! k).isSome = true⌝)) }}
@@ -118,17 +118,17 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
   {{ RET #(); applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ srvLgReader s ∗ srvGoResLp s E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvFS s ∗
       (if v3 then iprop(
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (sa' : auth.AuthState),
-          srvApplyKVM E.authOn s E ρ.wait x' sa' ∗ ⌜entryStep (srvClaimM E.authOn γr A) m true x x' out⌝ ∗
+          srvApplyKVM s E ρ.wait x' sa' ∗ ⌜entryStep (srvClaimM γr A) m true x x' out⌝ ∗
           entryDelivered ρ.wait m ot out ∗ srvAppliedPre γr v m.index x'.log ∗
-          kvAppliedM E.authOn γr.raft γr.kv (A ++ [m]) x' sa' ∗
-          srvRestM E.authOn E γr (A ++ [m])) ∗
+          kvAppliedM γr.raft γr.kv (A ++ [m]) x' sa' ∗
+          srvRestM E γr (A ++ [m])) ∗
         (ciApplying ci m.index m.term ∗
           ∃ eff : w64, applyThread γ ⟨m.index, m.index, eff, false⟩) ∗
         srvTokRights E m.index)
       else iprop(
-        (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), srvApplyKVM E.authOn s E ρ.wait x' sa ∗
+        (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), srvApplyKVM s E ρ.wait x' sa ∗
           ⌜entryStep (W64 0) m false x x' out⌝) ∗
-        srvRestRpM E.authOn E γr A₀ (restEntryV2 m r) ∗ applyThread γ st)) }}
+        srvRestRpM E γr A₀ (restEntryV2 m r) ∗ applyThread γ st)) }}
 
 end spec
 

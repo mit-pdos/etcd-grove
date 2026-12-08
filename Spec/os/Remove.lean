@@ -11,6 +11,8 @@ and no effect; an `EINTR` with no effect aborts it. After the unlink took effect
 
 * `os.Remove.specFileS`: `d/b` holds the file `i`. Outcome `some (x, s)`: the unlink logged at `x`
   by a call begun at `s`, after the claim's last change; `none`: no effect, and the error non-nil.
+  When the file system does not fail on `d/b` (`FsNoErrAt`), the error is nil, so the unlink took effect
+  (`unlink_noErrAt`: an `unlink(2)` of a covered file answers 0, no `EINTR`).
 
 Proved in `Proof/os/Remove.lean`. Lean-first (no Rocq counterpart).
 -/
@@ -19,6 +21,7 @@ module
 public import Proof.os.PkgInit
 public import Proof.os.SharedAu
 public import Spec.fmt.ErrorOk
+public import GooseLang.Ext.Fs.NoErrRemoveSteps
 
 @[expose] public section
 
@@ -57,7 +60,8 @@ abbrev os.Remove.specFileS : Prop :=
       osAU (osNames j (.only [b]) (DFrac.own r) h) (rmFileOut j b i h (DFrac.own r)) Q }}
     (App (Val (@! os.Remove)) (Val #(child d b)))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ rmFileOut j b i h (DFrac.own q) o }}
+      ∃ o, ⌜(err = interface.nil → o.isSome) ∧ (FsNoErrAt (child d b) → err = interface.nil)⌝ ∗ Q o ∗
+        rmFileOut j b i h (DFrac.own q) o }}
 
 /-- `specFileS` with `osAUnc` (`Proof/os/SharedAu.lean`): its opening gets the generation's
 `notCrashed`, so a client can open an invariant with a crash branch (the WAL's `walInv`) at it; it
@@ -71,7 +75,8 @@ abbrev os.Remove.specFileSnc : Prop :=
       osAUnc (osNames j (.only [b]) (DFrac.own r) h) (rmFileOut j b i h (DFrac.own r)) Q }}
     (App (Val (@! os.Remove)) (Val #(child d b)))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ rmFileOut j b i h (DFrac.own q) o }}
+      ∃ o, ⌜(err = interface.nil → o.isSome) ∧ (FsNoErrAt (child d b) → err = interface.nil)⌝ ∗ Q o ∗
+        rmFileOut j b i h (DFrac.own q) o }}
 
 end spec
 

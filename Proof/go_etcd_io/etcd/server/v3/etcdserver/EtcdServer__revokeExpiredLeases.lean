@@ -68,18 +68,18 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
   wp_start as ⟨#Hf, #Hrf, #Hexp, #Hrvk, %Hpre, Htok⟩
   obtain ⟨hlm, hlev, hoff⟩ := Hpre
   have hlevK : srvRevokeK ≤ threadBound GF := hlev
-  -- auth off: a premise (auth-lease S3c; until then from the slice's grant guard)
+  -- the deployment's auth setting `false`: a premise (no-mode N3 m5a; until then auth off, auth-lease S3c)
   have hRL : srvRevokesLeases E ρ := hlm
   -- the bundle's laws
   ihave %Hbnd30 := srvRevokeCtx_bound s E ρ γr γg $$ Hrvk
   ihave ⟨#Hreq, #Hrd⟩ := srvRevokeCtx_views s E ρ γr γg hoff $$ Hrvk
   -- `LeaseRevoke.spec`'s `srvAuthAt s E` (framed by its call's `iframe #`)
-  ihave #Hauth := srvAuthAt_of_views s E ρ γr $$ [$Hreq $Hrd]
+  ihave #Hauth := srvAuthAt_of_viewsM false s E ρ γr $$ [$Hreq $Hrd]
   ihave #HrP := srvRevokeCtx_raftPool s E ρ γr γg $$ Hrvk
   ihave #Hcred := srvRevokeCtx_cred s E ρ γr γg $$ Hrvk
   ihave ⟨%ctx, %cd, #Hctxf, #Hctx, #Hlib, #Hspc, #Hcst⟩ := srvRevokeCtx_ctx s E ρ γr γg $$ Hrvk
   ihave ⟨%stl, #Hauf, #HEn⟩ := srvRevokeCtx_withRoot s E ρ γr γg hoff $$ Hrvk
-  iunfold srvFieldsAt at Hf
+  iunfold srvFieldsAtM at Hf
   icases Hf with ⟨#Hlgf, #Hlgnn, -, -, -, -, -, #Hlv, #Hlok, -, -, -, -, -, -, #Hmid, -, -, -, -, -, -,
     #Hlci⟩
   iunfold srvRunFieldsAt at Hrf
@@ -126,7 +126,7 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
     · iframe #; iframe Glr
     (try wp_auto)
     wp_apply hEL s E ρ γr 3 $$ [Glr Grdr G3] as %b ⟨Glr, Grdr, G3⟩
-    · rw [hoff, isServerReqM_false, isServerReadM_false]
+    · rw [hoff]
       iframe #; iframe Glr Grdr G3
       ipureintro; left; rfl
     imod raftLoanL_giveBack (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full) $$ [GloanR Glr]
@@ -227,7 +227,7 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
           iintro IRD
           (try wp_auto)
           ihave ⟨%tok, #Htk⟩ := auth.ctxToken_of_libCtxOk ctx $$ Hlib
-          ihave #HtokC : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
+          ihave #HtokC : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
           · iintro !> -; iexact Htk
           -- (lease timing S5 stage B, 2026-12-06) the fork's `revokeExpiredLease(ctx, lid)`: the lease
           -- looked up again, and a `LeaseRevoke` tagged with the lessor's claim
@@ -240,7 +240,7 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
             as %err ⟨Ilt, IRD, I0, Hres⟩
           · isplitr
             · ipureintro; exact ⟨hRL, hoff⟩
-            rw [hoff, isServerReqM_false]
+            try rw [hoff]
             iframe #; iframe Ilt IRD I0
             try (iintro !> %h; cases h)
           iapply fupd_wp

@@ -33,7 +33,7 @@ theorem EtcdServer.UserAdd.wp_proof
     (h_gen : bcrypt.GenerateFromPassword.spec (GF := GF) (hG := hG)) :
     EtcdServer.UserAdd.spec (GF := GF) (hG := hG) := by
   intro s ctx ast r name pw hpw o b P Q
-  wp_start as ⟨#Hast, #Hcost, %Hrnn, #HN, Hpw, Hhpw, #Ho, #Hopts, HP, #Hraft⟩
+  wp_start as ⟨#Hast, #Hcost, %Hrnn, #HN, #Hruf, Hpw, Hhpw, #Ho, #Hopts, HP, #Hraft⟩
   wp_auto
   ihave #Hb64 : isPkgInit (PROP := IProp GF) pkg_id.encoding.base64 $$ []
   · solve_pkg_init
@@ -118,15 +118,25 @@ theorem EtcdServer.UserAdd.wp_proof
     ipersist ClusterMemberAttrSet
     ipersist DowngradeInfoSet
     ipersist DowngradeVersionTest
+    ipersist unknownFields
+    ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
     ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrUserAdd _) $$ []
     · iunfold irrNoHdrIs
+      isplitr
+      · simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
+        isplitr
+        · ipureintro; exact Hirrn
+        isplitr
+        · have h0 : (W64 0 : w64) = 0 := by decide
+          rw [h0]; iexact ID
+        repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
+        iexists _; iframe #; try (ipureintro; simp)
+      -- every `unknownFields` (F1's fix): the request's own, then each field's
+      iunfold apply.irrUfNoHdrIs
       simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
       isplitr
-      · ipureintro; exact Hirrn
-      isplitr
-      · have h0 : (W64 0 : w64) = 0 := by decide
-        rw [h0]; iexact ID
-      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
+      · iexact Hpu0
+      repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
       iexists _; iframe #; try (ipureintro; simp)
     iunfold authRaftOk at Hr1
     ispecialize Hr1 $$ %«$a1_ptr»
@@ -230,15 +240,25 @@ theorem EtcdServer.UserAdd.wp_proof
       ipersist ClusterMemberAttrSet
       ipersist DowngradeInfoSet
       ipersist DowngradeVersionTest
+      ipersist unknownFields
+      ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
       ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrUserAdd _) $$ []
       · iunfold irrNoHdrIs
+        isplitr
+        · simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
+          isplitr
+          · ipureintro; exact Hirrn
+          isplitr
+          · have h0 : (W64 0 : w64) = 0 := by decide
+            rw [h0]; iexact ID
+          repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
+          iexists _; iframe #; try (ipureintro; simp)
+        -- every `unknownFields` (F1's fix): the request's own, then each field's
+        iunfold apply.irrUfNoHdrIs
         simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
-        · ipureintro; exact Hirrn
-        isplitr
-        · have h0 : (W64 0 : w64) = 0 := by decide
-          rw [h0]; iexact ID
-        repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
+        · iexact Hpu0
+        repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
         iexists _; iframe #; try (ipureintro; simp)
       iunfold authRaftOk at Hr1
       ispecialize Hr1 $$ %«$a1_ptr»
@@ -312,15 +332,25 @@ theorem EtcdServer.UserAdd.wp_proof
       ipersist ClusterMemberAttrSet
       ipersist DowngradeInfoSet
       ipersist DowngradeVersionTest
+      ipersist unknownFields
+      ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
       ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrUserAdd _) $$ []
       · iunfold irrNoHdrIs
+        isplitr
+        · simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
+          isplitr
+          · ipureintro; exact Hirrn
+          isplitr
+          · have h0 : (W64 0 : w64) = 0 := by decide
+            rw [h0]; iexact ID
+          repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+          iexists _; iframe #; try (ipureintro; simp)
+        -- every `unknownFields` (F1's fix): the request's own, then each field's
+        iunfold apply.irrUfNoHdrIs
         simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
-        · ipureintro; exact Hirrn
-        isplitr
-        · have h0 : (W64 0 : w64) = 0 := by decide
-          rw [h0]; iexact ID
-        repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
+        · iexact Hpu0
+        repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
         iexists _; iframe #; try (ipureintro; simp)
       iunfold authRaftOk at Hr1
       ispecialize Hr1 $$ %«$a1_ptr»

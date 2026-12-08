@@ -92,7 +92,7 @@ theorem traceutil.Trace.wp_IsEmpty :
     EtcdGrove.traceutil.Trace.IsEmpty.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Trace.IsEmpty.wp_proof
 
-theorem traceutil.wp_newTrace [HasExt clockExt] :
+theorem traceutil.wp_newTrace [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.traceutil.newTrace.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.newTrace.wp_proof
 
@@ -124,7 +124,7 @@ theorem zap.Logger.wp_Info :
     EtcdGrove.zap.Logger.Info.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Logger.Info.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
 
-theorem traceutil.Trace.wp_Step [HasExt clockExt] :
+theorem traceutil.Trace.wp_Step [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.traceutil.Trace.Step.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Trace.Step.wp_proof
 
@@ -168,15 +168,15 @@ theorem zap.wp_Int' :
     EtcdGrove.zap.Int'.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Int'.wp_proof
 
-theorem traceutil.Trace.wp_logInfo [HasExt clockExt] :
+theorem traceutil.Trace.wp_logInfo [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.traceutil.Trace.logInfo.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Trace.logInfo.wp_proof traceutil.wp_writeFields rand.wp_Int31 zap.wp_Int32 zap.wp_String zap.wp_Duration zap.wp_Time zap.wp_Strings zap.wp_Int'
 
-theorem traceutil.Trace.wp_LogWithStepThreshold [HasExt clockExt] :
+theorem traceutil.Trace.wp_LogWithStepThreshold [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.traceutil.Trace.LogWithStepThreshold.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Trace.LogWithStepThreshold.wp_proof traceutil.Trace.wp_logInfo zap.Logger.wp_Info
 
-theorem traceutil.Trace.wp_LogAllStepsIfLong [HasExt clockExt] :
+theorem traceutil.Trace.wp_LogAllStepsIfLong [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.traceutil.Trace.LogAllStepsIfLong.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Trace.LogAllStepsIfLong.wp_proof traceutil.Trace.wp_LogWithStepThreshold
 
@@ -199,7 +199,7 @@ theorem context.wp_ErrDone :
     EtcdGrove.context.ErrDone.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.ErrDone.wp_proof context.wp_ErrAny
 
-theorem context.wp_WithTimeoutBackground [HasExt clockExt] :
+theorem context.wp_WithTimeoutBackground [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.context.WithTimeoutBackground.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithTimeoutBackground.wp_proof
 
@@ -219,7 +219,7 @@ theorem wp_NewRead :
     EtcdGrove.read.NewRead.spec (GF := GF) (hG := hG) :=
   EtcdGrove.read.NewRead.wp_proof wp_newNotifier Read.wp_LinearizableReadNotify
 
-theorem traceutil.wp_EnsureTrace [HasExt clockExt] :
+theorem traceutil.wp_EnsureTrace [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.traceutil.EnsureTrace.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.EnsureTrace.wp_proof traceutil.wp_Get traceutil.Trace.wp_IsEmpty traceutil.wp_newTrace context.wp_WithValue
 
@@ -227,11 +227,11 @@ theorem wp_uint64ToBigEndianBytes :
     EtcdGrove.read.uint64ToBigEndianBytes.spec (GF := GF) (hG := hG) :=
   EtcdGrove.read.uint64ToBigEndianBytes.wp_proof
 
-theorem Read.wp_sendReadIndex [HasExt clockExt] :
+theorem Read.wp_sendReadIndex [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.read.Read.sendReadIndex.spec (GF := GF) (hG := hG) :=
   EtcdGrove.read.Read.sendReadIndex.wp_proof wp_uint64ToBigEndianBytes context.wp_WithTimeoutBackground errors.wp_Is zap.wp_Error zap.Logger.wp_Warn
 
-theorem Read.wp_requestCurrentIndex [HasExt clockExt] :
+theorem Read.wp_requestCurrentIndex [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.read.Read.requestCurrentIndex.spec (GF := GF) (hG := hG) :=
   EtcdGrove.read.Read.requestCurrentIndex.wp_proof Read.wp_sendReadIndex zap.wp_Uint64 zap.wp_Duration zap.Logger.wp_Warn zap.Logger.wp_Info
 
@@ -243,7 +243,7 @@ theorem notifier.wp_notify :
     EtcdGrove.read.notifier.notify.spec (GF := GF) (hG := hG) :=
   EtcdGrove.read.notifier.notify.wp_proof
 
-theorem Read.wp_LinearizableReadLoop [HasExt clockExt] :
+theorem Read.wp_LinearizableReadLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.read.Read.LinearizableReadLoop.spec (GF := GF) (hG := hG) :=
   EtcdGrove.read.Read.LinearizableReadLoop.wp_proof traceutil.wp_EnsureTrace wp_newNotifier Read.wp_requestCurrentIndex wp_isStopped notifier.wp_notify traceutil.Trace.wp_Step traceutil.Trace.wp_AddField strconv.wp_FormatUint traceutil.Trace.wp_LogAllStepsIfLong
 

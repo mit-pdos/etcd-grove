@@ -556,11 +556,14 @@ instance doomed_persistent (γ : WsNames) (lo : Nat) : Persistent (doomed (GF :=
 sealed and certified; persistent; `d` past the log only for an empty range), or the watcher is
 past its exactness condition (`doomed`; per watcher, 2026-11-05: until then exact under the
 create token's `watchNoDup`), its events then of revisions from `lo` on (none unless `lo < d`)
-and positive (`evPos`: a sub-list of a watched log's, `WatchPos.lean`). -/
+and positive (`evPos`: a sub-list of a watched log's, `WatchPos.lean`), a sub-list of the range's
+of `[lo, d)` of the watched log (#81 (e1): `syncWatchers`' read from the compaction revision keeps
+some of them, in order). -/
 def evsWf (γ : WsNames) (r : WatchRange) (lo : Nat) (evs : List EvM) (d : Nat) : IProp GF :=
   iprop(∃ L : Log, evLog γ.st L ∗ relLb γ L.length ∗ ⌜d ≤ L.length ∨ d ≤ lo⌝ ∗
     (⌜evs = watchEvents L r lo d⌝ ∨
-      (doomed γ lo ∗ ⌜(evs ≠ [] → lo < d) ∧ ∀ ev ∈ evs, evPos ev⌝)))
+      (doomed γ lo ∗ ⌜(evs ≠ [] → lo < d) ∧ (∀ ev ∈ evs, evPos ev) ∧
+        List.Sublist evs (watchEvents L r lo d)⌝)))
 
 instance evsWf_persistent (γ : WsNames) (r : WatchRange) (lo : Nat) (evs : List EvM) (d : Nat) :
     Persistent (evsWf (GF := GF) γ r lo evs d) := by
@@ -580,7 +583,8 @@ theorem evsWf_exact (γ : WsNames) (r : WatchRange) (lo : Nat) (evs : List EvM) 
 
 /-- A doomed `evsWf` (any events of revisions from `lo` on). -/
 theorem evsWf_doomed (γ : WsNames) (r : WatchRange) (lo : Nat) (evs : List EvM) (d : Nat) (L : Log)
-    (h : d ≤ L.length ∨ d ≤ lo) (hne : evs ≠ [] → lo < d) (hpos : ∀ ev ∈ evs, evPos ev) :
+    (h : d ≤ L.length ∨ d ≤ lo) (hne : evs ≠ [] → lo < d) (hpos : ∀ ev ∈ evs, evPos ev)
+    (hsub : List.Sublist evs (watchEvents L r lo d)) :
     evLog (GF := GF) γ.st L ∗ relLb γ L.length ∗ doomed γ lo ⊢ evsWf γ r lo evs d := by
   iintro ⟨#HL, #Hr, #Hd⟩
   unfold evsWf
@@ -588,7 +592,10 @@ theorem evsWf_doomed (γ : WsNames) (r : WatchRange) (lo : Nat) (evs : List EvM)
   iframe HL Hr
   isplitr
   · ipureintro; exact h
-  · iright; iframe Hd; ipureintro; exact ⟨hne, hpos⟩
+  · iright; iframe Hd; ipureintro; exact ⟨hne, hpos, hsub⟩
+
+/-- Equal lists are sublists. -/
+theorem sublist_of_eq {α : Type} {l l' : List α} (h : l = l') : List.Sublist l l' := h ▸ List.Sublist.refl l
 
 /-- An exactness disjunct carried along an implication. -/
 theorem exactOr_mono (γ : WsNames) (lo : Nat) {P Q : Prop} (h : P → Q) :
@@ -599,10 +606,11 @@ theorem exactOr_mono (γ : WsNames) (lo : Nat) {P Q : Prop} (h : P → Q) :
 
 /-- `evsWf`'s exactness disjunct carried along an implication (the doomed side's revisions). -/
 theorem evsExactOr_mono (γ : WsNames) (lo : Nat) {P Q : Prop} {e e' : List EvM} {d d' : Nat}
-    (h : P → Q) (hd : (e ≠ [] → lo < d) ∧ (∀ ev ∈ e, evPos ev) →
-      (e' ≠ [] → lo < d') ∧ ∀ ev ∈ e', evPos ev) :
-    (⌜P⌝ ∨ (doomed (GF := GF) γ lo ∗ ⌜(e ≠ [] → lo < d) ∧ ∀ ev ∈ e, evPos ev⌝)) ⊢
-      ⌜Q⌝ ∨ (doomed γ lo ∗ ⌜(e' ≠ [] → lo < d') ∧ ∀ ev ∈ e', evPos ev⌝) := by
+    {S S' : List EvM}
+    (h : P → Q) (hd : (e ≠ [] → lo < d) ∧ (∀ ev ∈ e, evPos ev) ∧ List.Sublist e S →
+      (e' ≠ [] → lo < d') ∧ (∀ ev ∈ e', evPos ev) ∧ List.Sublist e' S') :
+    (⌜P⌝ ∨ (doomed (GF := GF) γ lo ∗ ⌜(e ≠ [] → lo < d) ∧ (∀ ev ∈ e, evPos ev) ∧ List.Sublist e S⌝)) ⊢
+      ⌜Q⌝ ∨ (doomed γ lo ∗ ⌜(e' ≠ [] → lo < d') ∧ (∀ ev ∈ e', evPos ev) ∧ List.Sublist e' S'⌝) := by
   iintro (%hp | ⟨#Hd, %hn⟩)
   · ileft; ipureintro; exact h hp
   · iright; iframe Hd; ipureintro; exact hd hn
@@ -627,7 +635,20 @@ theorem evsWf_pos (γ : WsNames) (r : WatchRange) (lo : Nat) (evs : List EvM) (d
   iintro ⟨%L, #HL, -, -, (%he | ⟨-, %hn⟩)⟩
   · ihave %hp := evLog_pos γ.st L $$ HL
     ipureintro; rw [he]; exact hp r lo d
-  · ipureintro; exact hn.2
+  · ipureintro; exact hn.2.1
+
+/-- **An `evsWf`'s events are a sublist of the range's of a watched log** (#81 (e1); at a log at least
+`d` long: exact, equal; doomed, recorded). -/
+theorem evsWf_sub_at (γ : WsNames) (r : WatchRange) (lo : Nat) (evs : List EvM) (m : Nat) (C : Log)
+    (hm : m ≤ C.length) :
+    evsWf (GF := GF) γ r lo evs m ∗ evLog γ.st C ⊢ ⌜List.Sublist evs (watchEvents C r lo m)⌝ := by
+  unfold evsWf
+  iintro ⟨⟨%L, #HL, -, %Hb, #He⟩, #HC⟩
+  ihave %hcmp := evLog_cmp γ.st L C $$ HL HC
+  have heq : watchEvents L r lo m = watchEvents C r lo m := watchEvents_cmp hcmp r Hb (Or.inl hm)
+  icases He with (%he | ⟨-, %hn⟩)
+  · ipureintro; exact sublist_of_eq (he.trans heq)
+  · ipureintro; rw [← heq]; exact hn.2.2
 
 /-- Every prefix of the deliveries `D` ends at a revision (persistent): its events, concatenated,
 are the range's of the revisions `[lo, d')` of a log the index's history has, for some `d'` (a
@@ -1594,10 +1615,12 @@ instance watcherChan_persistent (γ : WsNames) (w : Loc) (γw : WatcherNames) (c
 /-- What the lock knows of a victim's batch `B` (the watcher's first revision `lo`, its state
 `st`): the first revision the batch left out, if any, is the watcher's `minRev` (`syncWatchers`
 sets it so), and its events are at or above `lo` and below `minRev` (the victims' loop resends
-them as of `minRev - 1`). -/
+them as of `minRev - 1`); (#81 (e1)) they span at most `watchBatchMax` revisions (`eventBatch.add`'s
+cap: the victims' loop resends the batch whole). -/
 def victimBatchOk (lo : Nat) (st : WatcherSt) (B : EventBatch) : Prop :=
   (B.moreRev ≠ W64 0 → B.moreRev = st.minRev) ∧
-  ∀ ev ∈ B.evs, (lo : Int) ≤ sint.Z ev.kv.modRev ∧ sint.Z ev.kv.modRev < sint.Z st.minRev
+  (∀ ev ∈ B.evs, (lo : Int) ≤ sint.Z ev.kv.modRev ∧ sint.Z ev.kv.modRev < sint.Z st.minRev) ∧
+  (api.evRevs B.evs).length ≤ api.watchBatchMax
 
 /-- What the lock knows of a live watcher's population: a synced one is delivered up to `d`, at
 or past its `minRev` (and the notified log: `WsOk.synced_d`), with nothing of its range between

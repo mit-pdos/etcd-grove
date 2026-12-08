@@ -1,0 +1,26 @@
+# d6 step 4a (Q in metaTMR): the axioms whose statements reach metaTMR and the boot definitions that may thread Q,
+# definitions unfolded (`nomention`; etc/tcb-report.py --help). Run at lean 6a58dcb268 and after the edit; the
+# `mention AXIOM NAME` lines must be the same set (at the default Q the reached text gains only `∗ True`).
+# `axioms ^$`: no axiom/sorry/opaque entries, only the criterion's.
+#   etc/tcb-report.py --collection etc/tcb-collections/d6-4a-metaTMR.txt
+# (srvBeHooked, bootOkRK: the paths through isServer and the restart record.)
+roots .
+axioms ^$
+nomention metaTMR
+nomention metaTMR_after_save
+nomention bootIcLaw
+nomention bootBackendNewM
+nomention bootOkK
+nomention bootstrapContractK
+nomention srvBeHooked
+nomention bootOkRK
+# The reach recorded at lean 6a58dcb268, the same before and after step 4a (an axiom newly reaching one of these
+# names fails the check):
+mention bootstrap.wp_proofOne bootOkK
+mention bootstrap.wp_proofOne metaTMR
+mention bootstrap.wp_proofRestart bootOkRK
+mention bootstrap.wp_proofRestart metaTMR
+mention bootstrap.wp_proofUnserved bootOkK
+mention bootstrap.wp_proofUnserved metaTMR
+mention bootstrap.wp_proof_dist bootOkK
+mention bootstrap.wp_proof_dist metaTMR

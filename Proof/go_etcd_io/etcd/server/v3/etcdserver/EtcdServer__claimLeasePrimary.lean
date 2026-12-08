@@ -42,7 +42,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 set_option maxHeartbeats 2000000 in
-theorem EtcdServer.claimLeasePrimary.wp_proof [HasExt clockExt]
+theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (hM : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))

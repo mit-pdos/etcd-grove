@@ -47,6 +47,14 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LogLemmas
 # (2026-12-06, #81 FIT (A) step 2) the pure key-set/value-bound predicate on a log (`LogIn`, step 1's), the
 # vocabulary of the server's workload pin (`etcdserver/KVWorkload.lean`'s `kvWlOk`); imports only LogLemmas
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LogIn
+# (2026-12-06, #81 the Watch reply bound, W3) the pure per-revision count on a log (`LogRevsLe`), the vocabulary
+# of `etcdserver/KVWorkloadRevs.lean`'s `kvModel_revsLe`; imports only LogIn; (2026-12-06, #81 option (B), B1) also the per-revision
+# value budget (`Change.putLen`, `LogValsLe`), the vocabulary of B5's `kvModel_valsLe`
+importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LogRevs
+# (2026-12-06, #81 the Watch reply bound, W4) the pure lemmas on a log's events (`logEvents_in`: within the
+# workload; `evs_length_le`: counted by revisions), what v3rpc's `WatchReplyBound.lean` bounds a watch reply with;
+# imports only LogRevs, LogIn, SyncModel (listed) and the API's ApiState
+importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchRevCount
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvIndex
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvStore
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BucketLemmas

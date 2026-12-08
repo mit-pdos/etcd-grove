@@ -62,7 +62,7 @@ variable [strconv.Assumptions] [fmt.Assumptions]
 attribute [local instance] qpBufioDeps_holds qpNetDeps_holds qpFormatIntDeps_holds
   qpPrintfDeps_holds
 
-theorem New.wp_proof [HasExt clockExt] [hyp.MapSpecs GF] [hyp.GrpcSpecs GF]
+theorem New.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [hyp.MapSpecs GF] [hyp.GrpcSpecs GF]
     [hyp.RandHyp GF] [hyp.UtcHyp GF] :
     New.spec (GF := GF) (hG := hG) :=
   wp_New NewProxy.wp_proof
@@ -73,12 +73,12 @@ theorem Server.NetworkInit.wp_proof [ThreadBoundLe GF (2 ^ 30)] [hyp.GrpcSpecs G
     Server.NetworkInit.spec (GF := GF) (hG := hG) :=
   wp_Server_NetworkInit Proxy.NetworkInit.wp_proof
 
-theorem Server.StartProposers.wp_proof [HasExt clockExt] [hyp.GrpcSpecs GF]
+theorem Server.StartProposers.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [hyp.GrpcSpecs GF]
     [hyp.RandHyp GF] :
     Server.StartProposers.spec (GF := GF) (hG := hG) :=
   wp_Server_StartProposers
 
-theorem Server.Run.wp_proof [HasExt clockExt] [hyp.GrpcSpecs GF]
+theorem Server.Run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [hyp.GrpcSpecs GF]
     [hyp.RandHyp GF] [hyp.SortHyp GF] [time.Assumptions] :
     Server.Run.spec (GF := GF) (hG := hG) :=
   wp_Server_Run Proxy.Run.wp_proof
@@ -87,7 +87,7 @@ theorem Server.Run.wp_proof [HasExt clockExt] [hyp.GrpcSpecs GF]
 trust-boundary axioms (quepaxa-plain plan §8 step 5): `Dial` over `DialContext`, `WithInsecure`,
 `NewServer`, `RegisterService`, `exitIdleMode` (proved, `ExitIdleModeLinked`), `NewClient` (proved, `NewClientLinked`, since
 2026-12-03), and the axioms `ClientConn.Invoke`, `Server.Serve`. -/
-theorem grpcSpecs_linked [HasExt clockExt] : hyp.GrpcSpecs GF :=
+theorem grpcSpecs_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : hyp.GrpcSpecs GF :=
     ⟨EtcdGrove.grpc.ClientConn.Invoke.wp_proof,
       EtcdGrove.grpc.Dial.wp_proof context.wp_Background
         (EtcdGrove.grpc.DialContext.wp_proof EtcdGrove.grpc.withDefaultScheme.wp_proof

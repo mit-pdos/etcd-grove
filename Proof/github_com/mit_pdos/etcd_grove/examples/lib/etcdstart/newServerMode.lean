@@ -45,12 +45,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 
-/-- `newServerMode`: the glue over `NewServer.specG false` (M2's item 14; periodic mode, 2026-11-02; the
+/-- `newServerMode`: the glue over `NewServer.specG` (no-mode N3 m5a: at auth on, the deployment's `au = false`; until then `specG false`) (M2's item 14; periodic mode, 2026-11-02; the
 `cmp` removal's Stage B′: no compaction mode). -/
 theorem newServerMode.wp_proof
     (wp_FG : features.NewDefaultServerFeatureGate.spec (GF := GF) (hG := hG))
     (wp_NewServer :
-      NewServer.specG (GF := GF) (hG := hG) false) :
+      NewServer.specG (GF := GF) (hG := hG)) :
     newServerMode.spec (GF := GF) (hG := hG) := by
   intro N name peerAddr client token mode retention snapCount catchUp peer cluster lg M iu Uok ps
     bootLog ctxs dir id γ ρ E₀ Φs γn lm Htb Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
@@ -61,7 +61,7 @@ theorem newServerMode.wp_proof
   iunfold memberBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
     Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg⟩ := Hρ
+  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau⟩ := Hρ
   -- the imports' package facts
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
   · iPkgInit
@@ -85,8 +85,7 @@ theorem newServerMode.wp_proof
   -- mode-indexed rows at `false` are today's (by definition)
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, from the member's fresh bundle
   icases memberFreshRes_verify _ _ _ $$ Hfresh with ⟨#Hvoff, Hfresh⟩
-  have wpNS : NewServer.specG (GF := GF) (hG := hG) false := wp_NewServer
-  simp only [NewServer.specG, kvInvM_false, srvErM_false, srvBuiltG_false, bootKVOf_false] at wpNS
+  have wpNS : NewServer.specG (GF := GF) (hG := hG) := wp_NewServer
   wp_apply (wpNS _ ⟨[httpURL peerAddr], [httpURL client], M, iu⟩
       γ id ctxs ρ E₀ N Φs γn dir γd lm hraft (by rw [hboot]; exact hrule) (fun h => absurd h Hnsn) hc0 hch hlog
       ⟨by simp, by simp [mvcc.rangeLimitMax]⟩
@@ -98,10 +97,11 @@ theorem newServerMode.wp_proof
       -- literal's clock, the directory of the peers
       (raftNode.bootCfg_of _ rfl) (by rw [hvs]; exact Hdirps)
       -- auth off: the auth mode's premise holds vacuously
-      (fun h => absurd h (by decide))
+      -- (no-mode N3 m5a) the simple token provider with its TTL, the literal's
+      ⟨rfl, by word, by word⟩
       -- (2026-11-04, the lease-expiry plan's Part C) the lease slot, at the mode of `memberBoot`'s
       -- running-server premise (`lease.runCfg`), auth off
-      (lease.bootCfg_of_run hslg (fun h => absurd h (by decide)))
+      (lease.bootCfg_of_run hslg (fun h => absurd (hau.symm.trans h) (by decide)))
       -- (2026-11-03, the whole-`bootOk` review) `bootstrap`'s configuration conditions, from the
       -- literal, and the write budget
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir name HnL⟩ HwbN)
@@ -135,7 +135,7 @@ theorem newServerMode.wp_proof
     iapply HΦ; ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
   -- what `Start` takes: the built server, the monitors off
-  ihave Hsb := isServerBuilt_of_gap srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) bootKV N
+  ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) bootKVOn N
     $$ [Hbuilt Hgap]
   · iframe
   iunfold srvMonitorCfg at Hmon
@@ -150,7 +150,7 @@ theorem newServerMode.wp_proof
     -- (wal-link L2) no WAL purge: the literal leaves `MaxWALFiles` zero
     iExactEq Hmw; rfl
   ihave #Hlr : srvLeaseRd srv E lm $$ []
-  · iapply srvLeaseRd_of_srvInv srv E lm _ $$ Hlsrv
+  · iapply srvLeaseRd_of_srvInv srv E lm true $$ Hlsrv
   -- (the lease-expiry plan's E3 (c) stage 2) the lease-TTL row's raft part, at the peers
   ihave #Httl' : leaseTTLRowR srv ps $$ []
   · rw [← hvs]; iexact Httl
@@ -162,7 +162,8 @@ theorem newServerMode.wp_proof
   isplitr; · ipureintro; rfl
   iframe Htok Httl' Hddir Hret
   iunfold memberBuilt
-  iexists γA, ci, TM, E, γrn, b, _, γk, τ
+  obtain ⟨hagree, γa, hγa⟩ := HE
+  iexists γA, ci, TM, E, γrn, b, _, γk, τ, γa
   simp only [etcdstart.memberPeerServeRes, Bool.false_eq_true, ↓reduceIte]
   -- (per-type stage B2) the raw stocks framed explicitly (`srvServeStock`)
   isplitr
@@ -172,14 +173,14 @@ theorem newServerMode.wp_proof
     iframe
     iframe #
   ipureintro
-  exact ⟨HE.1, HE.2.1, rfl, rfl, rfl⟩
+  exact ⟨hagree, hγa, hau, rfl, rfl, rfl, rfl⟩
 
 /-- `newServerMode.wp_proof` with the lessor at the caller's name (F7 step 2): over `NewServer.specAt`, the
 slot's half passed to `NewServer`, `memberBuiltL` from its post. -/
 theorem newServerMode.wp_proofAt
     (wp_FG : features.NewDefaultServerFeatureGate.spec (GF := GF) (hG := hG))
     (wp_NewServer :
-      NewServer.specAt (GF := GF) (hG := hG)) :
+      NewServer.specGAt (GF := GF) (hG := hG)) :
     newServerMode.specAt (GF := GF) (hG := hG) := by
   intro N name peerAddr client token mode retention snapCount catchUp peer cluster lg M iu Uok ps
     bootLog ctxs dir id γ ρ E₀ Φs γn lm γl Htb Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
@@ -190,7 +191,7 @@ theorem newServerMode.wp_proofAt
   iunfold memberBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
     Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg⟩ := Hρ
+  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau⟩ := Hρ
   -- the imports' package facts
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
   · iPkgInit
@@ -214,8 +215,7 @@ theorem newServerMode.wp_proofAt
   -- mode-indexed rows at `false` are today's (by definition)
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, from the member's fresh bundle
   icases memberFreshRes_verify _ _ _ $$ Hfresh with ⟨#Hvoff, Hfresh⟩
-  have wpNS : NewServer.specGAt (GF := GF) (hG := hG) false := wp_NewServer
-  simp only [NewServer.specGAt, kvInvM_false, srvErM_false, srvBuiltG_false, bootKVOf_false] at wpNS
+  have wpNS : NewServer.specGAt (GF := GF) (hG := hG) := wp_NewServer
   wp_apply (wpNS _ ⟨[httpURL peerAddr], [httpURL client], M, iu⟩
       γ id ctxs ρ E₀ N Φs γn dir γd lm γl hraft (by rw [hboot]; exact hrule) (fun h => absurd h Hnsn) hc0 hch hlog
       ⟨by simp, by simp [mvcc.rangeLimitMax]⟩
@@ -227,10 +227,11 @@ theorem newServerMode.wp_proofAt
       -- literal's clock, the directory of the peers
       (raftNode.bootCfg_of _ rfl) (by rw [hvs]; exact Hdirps)
       -- auth off: the auth mode's premise holds vacuously
-      (fun h => absurd h (by decide))
+      -- (no-mode N3 m5a) the simple token provider with its TTL, the literal's
+      ⟨rfl, by word, by word⟩
       -- (2026-11-04, the lease-expiry plan's Part C) the lease slot, at the mode of `memberBoot`'s
       -- running-server premise (`lease.runCfg`), auth off
-      (lease.bootCfg_of_run hslg (fun h => absurd h (by decide)))
+      (lease.bootCfg_of_run hslg (fun h => absurd (hau.symm.trans h) (by decide)))
       -- (2026-11-03, the whole-`bootOk` review) `bootstrap`'s configuration conditions, from the
       -- literal, and the write budget
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir name HnL⟩ HwbN)
@@ -265,7 +266,7 @@ theorem newServerMode.wp_proofAt
     iapply HΦ; ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
   -- what `Start` takes: the built server, the monitors off
-  ihave Hsb := isServerBuilt_of_gap srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) bootKV N
+  ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) bootKVOn N
     $$ [Hbuilt Hgap]
   · iframe
   iunfold srvMonitorCfg at Hmon
@@ -280,7 +281,7 @@ theorem newServerMode.wp_proofAt
     -- (wal-link L2) no WAL purge: the literal leaves `MaxWALFiles` zero
     iExactEq Hmw; rfl
   ihave #Hlr : srvLeaseRd srv E lm $$ []
-  · iapply srvLeaseRd_of_srvInv srv E lm _ $$ Hlsrv
+  · iapply srvLeaseRd_of_srvInv srv E lm true $$ Hlsrv
   -- (the lease-expiry plan's E3 (c) stage 2) the lease-TTL row's raft part, at the peers
   ihave #Httl' : leaseTTLRowR srv ps $$ []
   · rw [← hvs]; iexact Httl
@@ -295,7 +296,8 @@ theorem newServerMode.wp_proofAt
   isplitr; · ipureintro; rfl
   iframe Htok Httl' Hddir Hret
   iunfold memberBuiltL
-  iexists γA, ci, TM, E, γrn, b, _, γk, τ
+  obtain ⟨hagree, ⟨γa, hγa⟩, hγl⟩ := HE
+  iexists γA, ci, TM, E, γrn, b, _, γk, τ, γa
   simp only [etcdstart.memberPeerServeRes, Bool.false_eq_true, ↓reduceIte]
   -- (per-type stage B2) the raw stocks framed explicitly (`srvServeStock`)
   isplitr
@@ -305,7 +307,7 @@ theorem newServerMode.wp_proofAt
     iframe
     iframe #
   ipureintro
-  exact ⟨HE.1, HE.2.1, rfl, rfl, rfl, HE.2.2.2⟩
+  exact ⟨hagree, hγa, hau, rfl, rfl, rfl, hγl, rfl⟩
 
 /-- `newServerMode.wp_proof` with `bootstrap`'s contract borrowing a frame `R` (2026-11-27): over `NewServer.specAtA`,
 the lessor's slot and auth names allocated here (as `NewServer.wp_proofG`, `wp_proofGAt`), `R` passed to `NewServer`
@@ -313,7 +315,7 @@ and back. -/
 theorem newServerMode.wp_proofF
     (wp_FG : features.NewDefaultServerFeatureGate.spec (GF := GF) (hG := hG))
     (wp_NewServer :
-      NewServer.specAtA (GF := GF) (hG := hG)) :
+      NewServer.specGAtA (GF := GF) (hG := hG)) :
     newServerMode.specF (GF := GF) (hG := hG) := by
   intro N name peerAddr client token mode retention snapCount catchUp peer cluster lg M iu Uok ps
     bootLog ctxs dir id γ ρ E₀ Φs γn lm R ThB RcB RcN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
@@ -327,7 +329,7 @@ theorem newServerMode.wp_proofF
   iunfold memberBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
     Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg⟩ := Hρ
+  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau⟩ := Hρ
   -- the imports' package facts
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
   · iPkgInit
@@ -351,16 +353,14 @@ theorem newServerMode.wp_proofF
   -- mode-indexed rows at `false` are today's (by definition)
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, from the member's fresh bundle
   icases memberFreshRes_verify _ _ _ $$ Hfresh with ⟨#Hvoff, Hfresh⟩
-  have wpNS : NewServer.specGAtA (GF := GF) (hG := hG) false := wp_NewServer
-  simp only [NewServer.specGAtA, kvInvM_false, srvErM_false, srvBuiltG_false, bootKVOf_false,
-    Bool.false_eq_true, ↓reduceIte] at wpNS
+  have wpNS : NewServer.specGAtA (GF := GF) (hG := hG) := wp_NewServer
   -- the lessor's slot and the auth names (unused with auth off), allocated here
   have hAl : ⊢ |={⊤}=> ∃ γl : GName, ⌜γl ∉ ([] : List GName)⌝ ∗
       ghostMapAuth (GF := GF) γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl :=
     lease.lessorSlot_alloc (Gg := hG.goose_globalGS) ⊤ []
   imod hAl with ⟨%γl, -, Hl, Hslot⟩
   have hAa : ⊢ |==> ∃ γa : auth.AuthNames, srvAuthNamesFresh (GF := GF) γa := srvAuthNamesFresh_alloc
-  imod hAa with ⟨%γa, -⟩
+  imod hAa with ⟨%γa, Ha⟩
   wp_apply (wpNS _ ⟨[httpURL peerAddr], [httpURL client], M, iu⟩
       γ id ctxs ρ E₀ N Φs γn dir γd lm γl γa R hraft (by rw [hboot]; exact hrule) (fun h => absurd h Hnsn) hc0 hch hlog
       ⟨by simp, by simp [mvcc.rangeLimitMax]⟩
@@ -372,16 +372,17 @@ theorem newServerMode.wp_proofF
       -- literal's clock, the directory of the peers
       (raftNode.bootCfg_of _ rfl) (by rw [hvs]; exact Hdirps)
       -- auth off: the auth mode's premise holds vacuously
-      (fun h => absurd h (by decide))
+      -- (no-mode N3 m5a) the simple token provider with its TTL, the literal's
+      ⟨rfl, by word, by word⟩
       -- (2026-11-04, the lease-expiry plan's Part C) the lease slot, at the mode of `memberBoot`'s
       -- running-server premise (`lease.runCfg`), auth off
-      (lease.bootCfg_of_run hslg (fun h => absurd h (by decide)))
+      (lease.bootCfg_of_run hslg (fun h => absurd (hau.symm.trans h) (by decide)))
       -- (2026-11-03, the whole-`bootOk` review) `bootstrap`'s configuration conditions, from the
       -- literal, and the write budget
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir name HnL⟩ HwbN)
-    $$ [HR Hl Hslot Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hreg Hsdir Hfresh] as %srv %err ⟨HR, Hres⟩
-  · isplitr
-    · itrivial
+    $$ [Ha HR Hl Hslot Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hreg Hsdir Hfresh] as %srv %err ⟨HR, Hres⟩
+  · isplitl [Ha]
+    · iexact Ha
     isplitl [Hl Hslot]
     · isplitl [Hl]
       · iexact Hl
@@ -416,7 +417,7 @@ theorem newServerMode.wp_proofF
     ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
   -- what `Start` takes: the built server, the monitors off
-  ihave Hsb := isServerBuilt_of_gap srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) bootKV N
+  ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) bootKVOn N
     $$ [Hbuilt Hgap]
   · iframe
   iunfold srvMonitorCfg at Hmon
@@ -431,7 +432,7 @@ theorem newServerMode.wp_proofF
     -- (wal-link L2) no WAL purge: the literal leaves `MaxWALFiles` zero
     iExactEq Hmw; rfl
   ihave #Hlr : srvLeaseRd srv E lm $$ []
-  · iapply srvLeaseRd_of_srvInv srv E lm _ $$ Hlsrv
+  · iapply srvLeaseRd_of_srvInv srv E lm true $$ Hlsrv
   -- (the lease-expiry plan's E3 (c) stage 2) the lease-TTL row's raft part, at the peers
   ihave #Httl' : leaseTTLRowR srv ps $$ []
   · rw [← hvs]; iexact Httl
@@ -444,7 +445,7 @@ theorem newServerMode.wp_proofF
   isplitr; · ipureintro; rfl
   iframe Htok Httl' Hddir Hret
   iunfold memberBuilt
-  iexists γA, ci, TM, E, γrn, b, _, γk, τ
+  iexists γA, ci, TM, E, γrn, b, _, γk, τ, γa
   simp only [etcdstart.memberPeerServeRes, Bool.false_eq_true, ↓reduceIte]
   -- (per-type stage B2) the raw stocks framed explicitly (`srvServeStock`)
   isplitr
@@ -454,7 +455,7 @@ theorem newServerMode.wp_proofF
     iframe
     iframe #
   ipureintro
-  exact ⟨HE.1, HE.2.1, rfl, rfl, rfl⟩
+  exact ⟨HE.1, HE.2.1, hau, rfl, rfl, rfl, rfl⟩
 
 
 /-- `newServerMode` at a restart (see the file header): the glue over `NewServer.specR`. -/
@@ -478,7 +479,7 @@ theorem newServerMode.wp_proofRestart
   iunfold memberRestartBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hidx, Hcok, Hrev,
     Hnk, #Hkvinv⟩
-  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg⟩ := Hρ
+  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau⟩ := Hρ
   -- the stopped member's image, at its witnesses
   ihave Himg := memberRestartRes_boot _ _ _ _ _ $$ Hrr
   iunfold srvDiskImage at Himg
@@ -501,19 +502,28 @@ theorem newServerMode.wp_proofRestart
   imod ownSlice_persist _ _ _ $$ Hcurls with #Hcurls
   have hblen' : γ.boot.length ≤ 2 ^ 60 := by rw [hboot]; exact hblen
   have wpNS : NewServer.specR (GF := GF) (hG := hG) := wp_NewServerR
-  simp only [NewServer.specR, kvInvM_false, srvErM_false] at wpNS
+  -- (no-mode N3 m5a) the auth names, allocated here (the server is built at `.on γa`)
+  have hAa : ⊢ |==> ∃ γa : auth.AuthNames, srvAuthNamesFresh (GF := GF) γa := srvAuthNamesFresh_alloc
+  imod hAa with ⟨%γa, Ha⟩
+  have hlmr : ρ'.rd.kv.lm ≠ .revocable := by
+    have h := lease.bootCfg_lm (lease.bootCfg_of_run (on := false) hslg (fun h => absurd h (by decide)))
+    rw [h]; decide
   wp_apply (wpNS _ ⟨[httpURL peerAddr], [httpURL client], M, iu⟩
-      γ id ρ' ρ E₀ N Φs γn dir .none S σ i A D mb Mr hraft Hρ' (by rw [hboot]; exact hrule) Hnsn hc0 hch
-      hlog ⟨by simp, by simp [mvcc.rangeLimitMax]⟩
+      γ id ρ' ρ E₀ N Φs γn dir .none S σ i A D mb Mr γa hraft Hρ' (by rw [hboot]; exact hrule) Hnsn hc0 hch
+      hau hlmr hlog ⟨by simp, by simp [mvcc.rangeLimitMax]⟩
       (by simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
       v3rpc.maxTxnOpsOk_default (by simpa using Hret) hNx Htb Hrb48 HrbN
       hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdirok (peerURLsDir_httpURL dir id peerAddr Hdirok Hdir)
       (etcdURLsFit_httpURL peerAddr Hpf) (etcdURLsFit_httpURL client Hcf)
       (raftNode.bootCfg_of _ rfl) (by rw [hvs]; exact Hdirps)
+      -- (no-mode N3 m5a) the simple token provider with its TTL, the literal's
+      ⟨rfl, by word, by word⟩
       (lease.bootCfg_of_run hslg (fun h => absurd h (by decide)))
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl (srvWalDirOf_lit _) HwbN)
-    $$ [Htok Himg Hids Hwtok Hidx Hcok Hrev Hnk] as %srv %err Hres
-  · iframe
+    $$ [Ha Htok Himg Hids Hwtok Hidx Hcok Hrev Hnk] as %srv %err Hres
+  · isplitl [Ha]
+    · iexact Ha
+    iframe
     iframe #
     isplitr
     · iapply Hboot
@@ -531,7 +541,7 @@ theorem newServerMode.wp_proofRestart
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀,
-    %A', %D', %HE, Hstk, #Hwb, Hbuilt, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, Hls, -, Hkeep⟩)
+    %A', %D', %HE, Hstk, #Hwb, Hbuilt, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, Hls, -, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned
     iapply HΦ; ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
@@ -560,7 +570,7 @@ theorem newServerMode.wp_proofRestart
   iexists ρ', E₀
   isplitr; · ipureintro; exact Hρ'
   iunfold memberBuiltR
-  iexists γA, ci, TM, E, γrn, b, _, γk, τ, at₀, A'
+  iexists γA, ci, TM, E, γrn, b, _, γk, τ, at₀, A', γa
   simp only [etcdstart.memberPeerServeRes, Bool.false_eq_true, ↓reduceIte]
   isplitr
   rotate_left
@@ -569,7 +579,7 @@ theorem newServerMode.wp_proofRestart
     iframe
     iframe #
   ipureintro
-  exact ⟨HE.1, HE.2.1, rfl, rfl, rfl⟩
+  exact ⟨HE.1, HE.2.1, hau, rfl, rfl, rfl, rfl⟩
 
 end proof
 

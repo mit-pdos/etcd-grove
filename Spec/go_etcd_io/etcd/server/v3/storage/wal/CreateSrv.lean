@@ -30,10 +30,10 @@ layer 1 and the slot (found 2026-11-25, `notes/STATUS.md`, "`bootstrapNewWAL` an
 1. **a no-error `Create`**: `Create.spec`'s two error arms carry no witness that the file system failed
    (`¬ FsNoErrOn …`), as `cut.spec`'s and `sync.specNoErr`'s do, so no spec of `Create` excludes its
    error today;
-2. **the fresh room**: `Create.spec` gives the handle as `walOpenWF`, and the shared handle under
-   coverage (`walOpenWS_alloc` through `walHdl`, `walCov a.Sio`) needs `walOpenWFR … walFreshRoom`, the
-   stream's end below `2 ^ 43` (`cut.spec` states it of its new segment's headers; `Create` writes the
-   same headers);
+2. **`NoFileMax`'s step guarantee** (no longer a gap): `Create.spec` gives the handle as `walOpenWF`, and the
+   shared handle under coverage (`walOpenWS_alloc` through `walHdl`, `walCov a.Sio`) needs it with
+   `Nonempty (FsStepSat (NoFileMax a.Sio))`, which the area carries (`a.satM`); until 2026-12-06 it needed the
+   fresh room `walOpenWFR … walFreshRoom` instead (`notes/wal-hdl-room.md`);
 3. **`walAreaFresh` covering `Create`'s paths**: `Create.spec` takes `FsNoErrOn` of `dir`, `dir.tmp` and
    the area `r` (with `PathFits`), but the area covers by path only `dir` and the paths below it
    (`a.Sio.path a.dir`, `a.covP`), not `dir.tmp` (nor what `Create` makes below it) or `r`: the slot's

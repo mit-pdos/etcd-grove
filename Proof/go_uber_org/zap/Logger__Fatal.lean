@@ -28,7 +28,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_uber_org.zap.Assumptions]
 
-theorem zap.Logger.Fatal.wp_proof [HasExt clockExt]
+theorem zap.Logger.Fatal.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_Get : zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG))
     (wp_Exit : os.Exit.spec (GF := GF) (hG := hG))
     : zap.Logger.Fatal.spec (GF := GF) (hG := hG) := by

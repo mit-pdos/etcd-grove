@@ -3,7 +3,7 @@
 `key(i) ↦ value(i)` through the server's own API, in a context with the request timeout, cancelled
 after the call. Lean-first (no Rocq counterpart).
 
-**The triple:** at a started member's request view (`isServerReq`, auth off) and the revocation's
+**The triple:** at a started member's request view (`isServerReqM ρ.kv.au`, in a deployment with auth off, `ρ.kv.au = false`) and the revocation's
 built part (`srvRevokeBuilt`, from which the call borrows its `leadTimeMu` slot and `E.RD` at level 2
 of the thread token, and gives them back), under `restart1`'s KV invariant (`r1Inv`), with the
 driver's half of the put counter at `i < NPuts`: the thread token back, and `nil` with the counter's
@@ -35,11 +35,11 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.restart1.As
 abbrev put.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γc : GName) (i : Nat)
     [ReceiptBoundLe GF (2 ^ 48)],
-  i < r1NPuts → E.authOn = false → srvLevels (GF := GF) →
+  i < r1NPuts → ρ.kv.au = false → srvLevels (GF := GF) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart1 ∗
-      isServerReq s E ρ ∗
+      isServerReqM ρ.kv.au s E ρ ∗
       -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
-      kvWlIs ρ.kv none ∗
+      kvWlIsM ρ.kv.au ρ.kv none ∗
       srvRevokeBuilt s E ∗ threadTok ∗
       r1Inv ρ.kv γc ∗ monoNatAuthOwn γc (1 : Qp).half i }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restart1.put))

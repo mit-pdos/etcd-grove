@@ -4,8 +4,9 @@ Lean-first (no Rocq counterpart).
 The proof of `Check` (the partition plan's S3a, 2026-10-20; over linkvtxn's workload since
 2026-10-20): linkvtxn's (`Proof/.../linkvtxn/Check.lean`, whose clock namespace and disjointness
 lemmas it reuses) with the closure
-`func(input any) any { return Apply(clis, input) }` meeting `applySpec` from linkv3p's
-`Apply.spec` over the slice of clients.
+`func(input any) any { return Apply(clis, input) }` meeting `decApplySpec` (lintest's (A), for
+txnwork's `txnFam`) from linkv3p's `Apply.spec` over the slice of clients (2026-12-06, kvscw-tw20:
+until then `applySpec` over the old model).
 -/
 module
 
@@ -59,19 +60,23 @@ theorem Check.wp_proof
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   ihave #HA := wp_Apply γ cls clis hAs hne $$ Hpkg Plkv Pcli Hcls Hok
-  wp_apply wp_Model as %m ⟨%Hp, #Hinit, %Hsc, #Hstep, #Heh⟩
-  ihave #Hm := isModel_of_step etcd_txnlin.linkvtxnS m $$ [Hinit Hstep Heh]
-  · iframe Hinit Hstep Heh
-    ipureintro; exact ⟨Hp, Hsc⟩
+  wp_apply wp_Model as %m ⟨%Hp, #Hmod⟩
+  ihave #Hm : iprop(□ ∀ L, isModel (etcd_txnlin.txnFam (GF := GF).S L) m) $$ []
+  · iintro !> %L
+    icases Hmod $$ %L with ⟨#Hinit, #Hstep, #Heh⟩
+    ihave Hm' := isModel_of_step (etcd_txnlin.linkvtxnS L) m $$ [Hinit Hstep Heh]
+    · iframe Hinit Hstep Heh
+      ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2⟩
+    iExactEq Hm'; rfl
   wp_apply wp_CounterClock etcd_txnlin.clockN Hrb as %clock ⟨%clockVal, #Hclk, Hc0⟩
-  wp_apply wp_Run (linkv.PSet etcd_txnlin.MS etcd_txnlin.MI) etcd_txnlin.linkvtxnS m _ _ clock
-    etcd_txnlin.linkvInOk (etcd_txnlin.linkvState γ) clockVal (W64 0) etcd_txnlin.linkvE ↑etcd_txnlin.clockN
+  wp_apply wp_Run (linkv.PSet etcd_txnlin.GSt etcd_txnlin.InM) etcd_txnlin.txnFam m _ _ clock
+    etcd_txnlin.genInOk (etcd_txnlin.linkvState γ) clockVal (W64 0) etcd_txnlin.linkvE ↑etcd_txnlin.clockN
     clients ops dur etcd_txnlin.lintestN_linkvE etcd_txnlin.lintestN_clockN H0 H31 Hops Hmul
     $$ [Hst Hc0]
   · iframe Hc0 Hcc Hm Hclk
     isplitr
     · -- the closure: `Apply`'s update, passed through its return
-      unfold lintest.applySpec
+      unfold lintest.decApplySpec
       iintro %i
       imodintro
       iintro %Φ' ⟨Hin, Htt⟩ HAU
@@ -85,20 +90,22 @@ theorem Check.wp_proof
       imodintro
       iexists S
       iframe Hs
-      iintro %S' %o Hb
-      imod Hc $$ Hb with HQ
+      iintro %S' Hb
+      imod Hc $$ %S' Hb with HQ
       imodintro
-      iintro ⟨Hio, Hlt⟩
+      iintro %o %d ⟨Hio, %Hu, Hlt⟩
       ihave Htt := (threadTok_level0 (GF := GF)).2 $$ [Hlt Htt]
       · iframe
-      ihave HQ := HQ $$ %o [Hio Htt]
-      · iframe
-        ipureintro
-        exact fun _ => rfl
+      ihave HQ := HQ $$ %o %d [Hio Htt]
+      · isplitl [Hio]
+        · iExactEq Hio; rfl
+        isplitr
+        · ipureintro; exact Hu
+        iexact Htt
       wp_auto
       iexact HQ
     isplitr
-    · iapply wp_Gen
+    · iapply wp_Gen $$ Plkv
     · iExactEq Hst; rfl
   iintro %r %Hr
   wp_auto

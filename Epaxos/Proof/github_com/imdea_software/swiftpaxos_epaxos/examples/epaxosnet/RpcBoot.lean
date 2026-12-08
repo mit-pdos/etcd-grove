@@ -50,7 +50,7 @@ def rpcBootRes : IProp GF :=
     isPkgInit (PROP := IProp GF) pkg_id.net.http)
 
 /-- **net/rpc's first initialization** (see the file header). -/
-theorem wp_rpc_first [HasExt clockExt] [HasExt reflectExt] (wp_NewServer : net.rpc.NewServer.spec_owned (GF := GF) (hG := hG))
+theorem wp_rpc_first [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (wp_NewServer : net.rpc.NewServer.spec_owned (GF := GF) (hG := hG))
     (hT : threadBound GF ≤ 2 ^ 30) (g g' : GoString → IProp GF)
     (hr : g pkg_id.net.rpc ⊢ iprop(False)) (hh : g pkg_id.net.http ⊢ iprop(False))
     (Hr : GetIsPkgInitProp pkg_id.net.rpc g')
@@ -85,7 +85,7 @@ class RpcFirstInit : Prop where
     {{ RET #(); ownInitializing g' ∗ isPkgInit (PROP := IProp GF) pkg_id.net.rpc ∗ rpcBootRes }}
 
 /-- `RpcFirstInit` holds on a machine of at most `2 ^ 30` threads. -/
-theorem rpcFirstInit_of [HasExt clockExt] [HasExt reflectExt] (wp_NewServer : net.rpc.NewServer.spec_owned (GF := GF) (hG := hG))
+theorem rpcFirstInit_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (wp_NewServer : net.rpc.NewServer.spec_owned (GF := GF) (hG := hG))
     (hT : threadBound GF ≤ 2 ^ 30) : RpcFirstInit (GF := GF) :=
   ⟨fun g g' hr hh Hr hs => wp_rpc_first wp_NewServer hT g g' hr hh Hr hs⟩
 

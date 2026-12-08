@@ -34,7 +34,7 @@ variable [sem : go.Semantics]
 
 /-- **The cluster grants leases** (see the file header): the KV names' `lg` (the cluster's requests
 may grant leases: its lessor monotone). (Auth-lease S3b, 2026-11-15: until then also auth off; the
-auth-on request side is `LeaseGrant.spec`'s at `isServerReqM E.authOn`; since S3c a built auth-on
+auth-on request side is `LeaseGrant.spec`'s at `isServerReqM`; since S3c a built auth-on
 server grants too, its grant guard `srvGrantGuard` carrying `leasesNoExpiry` at auth on.) (The review's S1, 2026-11-02: until then also the
 deployment premise `lease.leasesNoExpiry`, which only the apply thread's grant needs: it is
 `NewServer`'s row `ρ.rd.kv.lg = true → lease.leasesNoExpiry ∧ srvGrantOpen`, so a result over this
@@ -47,7 +47,8 @@ def srvGrantsLeases (E : apply.AEnv GF) (ρ : ReqNames) : Prop :=
 (H), 2026-11-03: the proposal's `LeaseGrant` field needs it, `apply.leaseGrantIs`). -/
 def leaseGrantReqOwn (r : Loc) (ttl id : w64) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseGrantRequest go!"TTL" r ↦□ ttl ∗
-    structFieldRef etcdserverpb.LeaseGrantRequest go!"ID" r ↦ id)
+    structFieldRef etcdserverpb.LeaseGrantRequest go!"ID" r ↦ id ∗
+    ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.LeaseGrantRequest r u)
 
 /-- **The server's grant response** `resp` (the apply thread's `LeaseGrant`, `backend.go`), as its
 receiver (the Lease service's handler, `v3rpc.leaseHdrAns`) needs it: its lease `id` (not `0`),

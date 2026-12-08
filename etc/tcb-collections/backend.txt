@@ -7,9 +7,9 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/storage/backend/Link\.lean$
-axiom backend.newBoltLoggerZap.wp_proof
-axiom go_humanize.Bytes.wp_proof
-axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom sort.SliceIsSorted.wp_proof
-axiom strings.ToLower.wp_proof
-axiom zap.Stack.wp_proof
+axiom backend.newBoltLoggerZap.wp_proof 3605338957475861148
+axiom go_humanize.Bytes.wp_proof 14568878074299951299
+axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
+axiom sort.SliceIsSorted.wp_proof 13181045195787828696
+axiom strings.ToLower.wp_proof 16457426576493060671
+axiom zap.Stack.wp_proof 12502106071609812221

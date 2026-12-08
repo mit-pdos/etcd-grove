@@ -30,7 +30,7 @@ local notation "pkgInit" => isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.
 
 /-- `checkTxn(trace, rv, rt, lessor, txnPath)` on a read transaction at `σ`: the checks of the
 path's ranges and puts (`checkRange`, `checkPut`), the number of nested transactions, or the first
-error.
+error (of a read-only transaction, a range's: `checkRoErrIs`; kvscw, #84, 2026-12-06).
 
 (Strict M1, 2026-11-05: over mvcc's API as `notes/mvcc-api-clients/TxnSpecs.lean` drafts it.)
 (The trace kept at `te`: `Trace.StepWithFunction` keeps the flag, decided by the coordinator,
@@ -58,7 +58,8 @@ abbrev txn.checkTxn.spec : Prop :=
        (⌜err ≠ GoInterface.nil ∧ n = W64 0 ∧
           (txn.txnLeased t → ¬ (txn.PathsIgnOk (mvcc.stateAfter σ.log)
             (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t)) ∧ txn.PathsLeaseOk (mvcc.stateAfter σ.log) L
-            (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t))))⌝ ∗ txn.checkErrIs err)) }}
+            (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t))))⌝ ∗ txn.checkErrIs err ∗
+          (⌜txn.txnReadonly t = true⌝ → txn.checkRoErrIs err))) }}
 
 end spec
 

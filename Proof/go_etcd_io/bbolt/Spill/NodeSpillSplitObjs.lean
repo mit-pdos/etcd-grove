@@ -51,7 +51,8 @@ theorem splitFr_splitX (K : BC) (tx : Loc) (r : TxReg) (X : WX) (bl : Loc) (B : 
 /-- **The writer's state around its heap.** -/
 theorem wtxW_frame (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) :
     wtxW (GF := GF) K tx r m X ⊣⊢ iprop(wtxHeap tx (DFrac.own 1) X ∗ fills X.handles (DFrac.own 1) ∗
-      tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ 1)} r.db ∗ statsTok r m 1 ∗ splitFr K tx r X) := by
+      tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ 1)} r.db ∗ (statsTok r m 1 ∗ loanL r.n.loan 1 X.t.bs) ∗
+      splitFr K tx r X) := by
   unfold wtxW wtxCore splitFr
   constructor
   · iintro ⟨⟨Hp, Hc, %Hr, Hreg, Hh, Hf, Hbk, Hnl, Hdb, Hv, Hst⟩, Hcells, Hmap⟩

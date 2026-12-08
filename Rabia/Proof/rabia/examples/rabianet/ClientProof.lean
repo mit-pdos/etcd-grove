@@ -100,7 +100,7 @@ theorem command.wp_proof (i : KvInput GoString GoString) :
     iapply HΦ; itrivial
 
 /-- `op1(x, c, in)`, `Op`'s body, with the endpoint state `clientAt` (held under `x.mu`). -/
-theorem op1.wp_proof [HasExt clockExt] (γ : Names) (c : Nat) (hc : c < nC) (hbud : ρ.bud (cliAddr c) = some 24)
+theorem op1.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : Names) (c : Nat) (hc : c < nC) (hbud : ρ.bud (cliAddr c) = some 24)
     (l t : Loc) (e : ClNames) (cf : RCfg)
     (i : KvInput GoString GoString) (hi : inputOk i) (Q : OpQ GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.examples.rabianet ∗
@@ -359,7 +359,7 @@ theorem op1.wp_proof [HasExt clockExt] (γ : Names) (c : Nat) (hc : c < nC) (hbu
     itrivial
 
 /-- `Op(x, c, in)` (`Op.spec`): `x.mu.Lock()`, `op1`, `x.mu.Unlock()`. -/
-theorem Op.wp_proof [HasExt clockExt] : Op.spec (GF := GF) := by
+theorem Op.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Op.spec (GF := GF) := by
   intro γ c l i Q hc hi
   wp_start as ⟨#Hsys, HAU, Hu⟩
   unfold is_sys
@@ -551,12 +551,13 @@ theorem runClient.wp_proof (wp_Codec : Codec.spec (GF := GF) (hG := hG))
   isplit
   · -- the operation: client `c`'s request
     iapply opMaybe_svcOp
-    unfold opMaybe
+    iapply opMaybe_ofValues
+    unfold opMaybeV
     iintro %sys %i %Φo
     iintro !> %Φr ⟨⟨%Hsys, #Hs⟩, HL, Hu⟩ HΦr
     subst Hsys
     ihave HAU := slotUpd_opAU γ i Φo $$ HL
-    simp only [kvR, inV]
+    simp only [kvR.vals, inV]
     wp_auto
     rw [← kvInV_inVal]
     wp_apply wp_Op γ c l i.1 (fun _ _ o => Φo (clampO o)) hc i.2.1 $$ [$Hpkg $Hs $HAU $Hu]

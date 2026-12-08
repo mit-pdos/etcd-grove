@@ -179,36 +179,40 @@ theorem kv_certPre_cmpOn (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNam
   · iexact HcT
 
 /-- **The compaction's claim from the auth-on KV invariant** (N3 m3a-ii; `kv_entry_claim`'s
-counterpart over `kvInvOn`'s `cmpLogOk`): an entry `m` of the committed log after `A` gets its claim
+counterpart over `kvInv`'s `cmpLogOk`): an entry `m` of the committed log after `A` gets its claim
 (`cmpEntryOk`), at the invariant's compaction mode. The auto-compactor's entries (an empty principal:
 the auth layer checks no permission of a compaction) are covered as any other: the claim is the
 committer's, not the requester's. At `⊤`, as `kv_log_plain_on`. -/
 theorem kv_entry_claim_on (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (m : EntryModel) :
-    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
       ⌜cmpEntryOk γk A m⌝ := by
   iintro #Hinv #Hr #HB
-  iunfold kvInvOn at Hinv
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
-  imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+  imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L (A ++ [m]) $$ Hr HL HB with ⟨HL, %Hp⟩
   ihave %HBi := srvRLogLb_idx γ (A ++ [m]) $$ HB
   imod Hclose $$ [HL Hσ Hh HG] with -
   · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   imodintro
   ipureintro
-  obtain ⟨-, -, -, hc0, -, -, -, -, -, hcl⟩ := Hok
+  obtain ⟨-, -, -, hc0, -, -, -, -, hcl, -⟩ := Hok
   exact cmpEntryOk_transfer γ γk A L m HBi Hp.1 Hp.2.1 Hp.2.2 hc0 hcl
 
 /-- **A revision of the auth-on KV model of a committed prefix is reached** (N3 3a-ii;
-`kv_revLbZ_of_rlogLb`'s counterpart, over `kvInvOn`'s tie `γk.rlog = γ.raft.log` and `c0 ≤ ai0`). -/
+`kv_revLbZ_of_rlogLb`'s counterpart, over `kvInv`'s tie `γk.rlog = γ.raft.log` and `c0 ≤ ai0`). -/
 theorem kv_revLbZ_of_rlogLb_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) (n : Int)
     (hn : n < (kvModel γk A).length) :
-    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗ kvRevLbZ γk n := by
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗ kvRevLbZ γk n := by
   iintro #Hinv #Hr #HA
   imod (srvReqLogLb_of_rlogLb γ ⊤ (fun _ _ => CoPset.mem_full) A) $$ Hr HA with ⟨%L₀, #HL0, %Heqv⟩
-  iunfold kvInvOn at Hinv
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   imod Hclose $$ [HL Hσ Hh HG] with -
@@ -226,8 +230,8 @@ theorem kv_revLbZ_of_rlogLb_on (γ : ServerRaftNames) (γk : KVNames) (A : List 
 claim (`kv_entry_claim_on`) puts it at a positive revision at least the retention below the model before
 it, which the cluster reached (`kv_revLbZ_of_rlogLb_on`), in the compaction mode (the claim's). -/
 theorem crevOf_cpOk_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) :
-    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗ kvCpOk γk (crevOf γk A) := by
-  suffices h : ∀ L : List EntryModel, ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗ kvCpOk γk (crevOf γk A) := by
+  suffices h : ∀ L : List EntryModel, ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗
       srvRLogLb γ L.reverse ={⊤}=∗ kvCpOk γk (crevOf γk L.reverse) by
     have := h A.reverse; rw [List.reverse_reverse] at this; exact this
   intro L

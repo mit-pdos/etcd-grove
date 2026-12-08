@@ -69,7 +69,7 @@ theorem os.OpenFile.wp_snapTouch (sd : GoString) (flag : w64) (perm : w32) (γd 
     (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (J : Ino) (h : NamesH) (R : Roots) (dq : DFrac)
     (qc : Qp) (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat)
     (hcr : (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1)
-    (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 1) :
+    (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 1) (hpm : perm &&& W32 0o600 = W32 0o600) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R sd dq J ∗
         osCallPerm (callKey R sd) qc ∗ snapPin sd γd img Rm J h ∗ osLogLb h.next ∗ touchOwn h }}
       (App (App (App (Val (@! os.OpenFile)) (Val #(child sd go!".touch"))) (Val #flag)) (Val #perm))
@@ -93,6 +93,7 @@ theorem os.OpenFile.wp_snapTouch (sd : GoString) (flag : w64) (perm : w32) (γd 
     · iexact Hlb
     iexact Hto
   iclear Hlb
+  wp_create_perm (os.CreatePermOk_of_perm _ hpm)
   wp_for_bind
   iloeb as IH generalizing Hperm Hp HSt HΦ
   wp_for_step
@@ -386,7 +387,7 @@ theorem os.OpenFile.wp_snapTouch (sd : GoString) (flag : w64) (perm : w32) (γd 
       [Hp Hk HΦ «$res0» «$res1» perm flag name]
     iintro %n Hn %hnd0
     iapply wp_osOpenCreateSN_dir R sd go!".touch" J J' Nsd dq (DFrac.own 1) hc t s0 qc fl hfl hcr
-      touch_nameOk' touch_Nsd hcf osN_snapDirN osShN_snapDirN' $$ Hos Hsi Hp Hn Hk
+      touch_nameOk' touch_Nsd (.inl hcf) osN_snapDirN osShN_snapDirN' $$ Hos Hsi Hp Hn Hk
     iintro %e %he0 Hperm Hp Hn
     iexists hc
     iframe Hn
@@ -436,7 +437,8 @@ theorem os.OpenFile.wp_snapTouch (sd : GoString) (flag : w64) (perm : w32) (γd 
 /-- See the file header: `os.WriteFile(sd/.touch, "", perm)`. -/
 theorem os.WriteFile.wp_snapTouch (wp_Close : os.File.Close.spec (GF := GF) (hG := hG)) (sd : GoString)
     (sl : GoSlice) (dqs : DFrac) (perm : w32) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) (J : Ino) (h : NamesH) (R : Roots) (dq : DFrac) (qc : Qp) :
+    (Rm : w64 → IProp GF) (J : Ino) (h : NamesH) (R : Roots) (dq : DFrac) (qc : Qp)
+    (hpm : perm &&& W32 0o600 = W32 0o600) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R sd dq J ∗
         osCallPerm (callKey R sd) qc ∗ snapPin sd γd img Rm J h ∗ osLogLb h.next ∗ touchOwn h ∗
         sl ↦*{dqs} ([] : List w8) }}
@@ -447,7 +449,7 @@ theorem os.WriteFile.wp_snapTouch (wp_Close : os.File.Close.spec (GF := GF) (hG 
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm, Hpin, #Hlb, Hto, Hsl⟩
   wp_auto
   wp_apply os.OpenFile.wp_snapTouch sd (W64 1 ||| W64 64 ||| W64 512) perm γd img Rm J h R dq qc
-      (by simp only [OpenFlagsOk, O_CREAT, O_TRUNC, O_CLOEXEC]; decide) (by decide) (by decide)
+      (by simp only [OpenFlagsOk, O_CREAT, O_TRUNC, O_CLOEXEC]; decide) (by decide) (by decide) hpm
       $$ [Hp Hperm Hpin Hto] as %f %err ⟨Hp, Hperm, %hc, Hpin, #Hlbc, Hto, Hr⟩
   · iframe; (repeat' isplitl []) <;> iassumption
   icases Hr with (⟨%fd, %i, ⟨%herr, %hfd, %hci⟩, Hf, Ho, Hfd⟩ | ⟨%herr, #Hfe⟩)

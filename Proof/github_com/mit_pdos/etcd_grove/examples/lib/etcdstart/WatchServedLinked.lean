@@ -33,26 +33,30 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 
 /-- **etcd's KV calls and the watch registration at the address** (see the file header); under
 `grpcRepliesFit` (`grpc.start'`'s), the mvcc laws `srvWOk_of_up` reads, and v3rpc's method sets. -/
-theorem kvWatch_served_tbl [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
+theorem kvWatch_served_tbl [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
     (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) (Hms : v3rpc.ServerMethodSets)
-    (Htb : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders) :
+    (Htb : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders) (hau : ρ.kv.au = false) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ∗ srvServeFacts s E cfg ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ srvServeFacts s E cfg ∗
         kvServeStocks s E γr ∗ grpcUp s E ρ γr wl gs lis addr cid mid R ∗
         kvWlIs ρ.kv wl ⊢
       |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗
         tableAt addr (fun a => iprop(etcdKVAtW wl a E ρ γr cid mid ∗ watchRegAt a s E γr R)) ∗ srvGoRes s := by
-  iintro ⟨#Pv3, #Psrv, #Ppb, #Hreq, #Hrd, #Hsf, Hstk, Hup, #Hpin⟩
+  iintro ⟨#Pv3, #Psrv, #Ppb, #Hreq, #Hrd, #HaLb, #Hsf, Hstk, Hup, #Hpin⟩
+  -- (no-mode N3 m5a) the store runs (`.on γa`), kept disabled at `au = false`
+  ihave %hM := isServerReadM_authOn ρ.kv.au s E γr $$ Hrd
+  ihave #HpinM : kvWlIsM ρ.kv.au ρ.kv wl $$ []
+  · rw [hau, kvWlIsM_false]; iexact Hpin
   iunfold grpcUp at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
     #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hleft, -, #Hics⟩
-  obtain ⟨HCA, -, Hregs, Hsreg, hRs, hRE, hRw, -, Hnd⟩ := HC
+  obtain ⟨HCA, -, Hregs, Hsreg, hRs, hRE, hRw, -, Hnd, HCn⟩ := HC
   imod (kvServeStocks_pools s E γr ⊤) $$ Hstk with ⟨#Hrp, #Hb⟩
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid C.n $$ Hkvs
   rw [HCA]
@@ -72,9 +76,11 @@ theorem kvWatch_served_tbl [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.
   imod (client.etcd_kv_started addr gs q p R.s lis R.E ρ γr wl cid mid C.n il im iu ims is svcs regs
       sregs [v3rpc.watchMethod pw R (srvWOf R.E γr false)] Hregs
       (by intro m hm; simp only [List.mem_singleton] at hm; subst hm; exact Hsreg) (by simp)
-      Hrf Hnd hρ HL) $$ [Hgsn Hleft]
+      Hrf Hnd hρ HL (client.sint_etcdMaxTxnOps HCn) hau) $$ [Hgsn Hleft]
       with ⟨Hserv, -, -, -, -, -, -, #Hsat, #Htab⟩
   · iframe; iframe #
+    isplitl []
+    · ipureintro; obtain ⟨γa, h⟩ := hM; rw [h]; intro h'; cases h'
     iintro !>
     imodintro
     iunfold idCred
@@ -102,23 +108,23 @@ theorem kvWatch_served_tbl [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.
 
 /-- **etcd's KV calls and the watch registration at the address** (`kvWatch_served_tbl` at the
 address itself). -/
-theorem kvWatch_served [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
+theorem kvWatch_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
     (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) (Hms : v3rpc.ServerMethodSets)
-    (Htb : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders) :
+    (Htb : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders) (hau : ρ.kv.au = false) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ∗ srvServeFacts s E cfg ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ srvServeFacts s E cfg ∗
         kvServeStocks s E γr ∗ grpcUp s E ρ γr wl gs lis addr cid mid R ∗
         kvWlIs ρ.kv wl ⊢
       |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗ etcdKVAtW wl addr E ρ γr cid mid ∗
         watchRegAt addr s E γr R ∗ srvGoRes s := by
   iintro H
-  imod (kvWatch_served_tbl Hp Hr s E ρ γr wl cfg gs lis addr cid mid R Hrb Hrf hρ HL Hms Htb) $$ H
+  imod (kvWatch_served_tbl Hp Hr s E ρ γr wl cfg gs lis addr cid mid R Hrb Hrf hρ HL Hms Htb hau) $$ H
     with ⟨Htok, #Ht, Hgo⟩
   imod (tableAt_self addr _) $$ Ht with ⟨#Hkv, #Hw⟩
   imodintro
@@ -126,46 +132,46 @@ theorem kvWatch_served [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.pers
 
 /-- **`kvWatch_served` at no workload restriction** (FIT (A) step 2, #81): the KV calls at the unrestricted
 specs (`etcdKVAtW_none`), for the members of clusters pinned at `none`. -/
-theorem kvWatch_served0 [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
+theorem kvWatch_served0 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
     (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) (Hms : v3rpc.ServerMethodSets)
-    (Htb : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders) :
+    (Htb : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders) (hau : ρ.kv.au = false) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ∗ srvServeFacts s E cfg ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ srvServeFacts s E cfg ∗
         kvServeStocks s E γr ∗ grpcUp s E ρ γr none gs lis addr cid mid R ∗
         kvWlIs ρ.kv none ⊢
       |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗ etcdKVAt addr E ρ γr cid mid ∗
         watchRegAt addr s E γr R ∗ srvGoRes s := by
   iintro H
-  imod (kvWatch_served Hp Hr s E ρ γr none cfg gs lis addr cid mid R Hrb Hrf hρ HL Hms Htb) $$ H
+  imod (kvWatch_served Hp Hr s E ρ γr none cfg gs lis addr cid mid R Hrb Hrf hρ HL Hms Htb hau) $$ H
     with ⟨Ht, #Hkv, Hw, Hgo⟩
   ihave #Hkv' := etcdKVAtW_none addr E ρ γr cid mid $$ Hkv
   imodintro
   iframe Ht Hkv' Hw Hgo
 
 /-- **`kvWatch_served_tbl` at no workload restriction** (FIT (A) step 2, #81; `etcdKVAtW_none`). -/
-theorem kvWatch_served_tbl0 [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
+theorem kvWatch_served_tbl0 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
     (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) (Hms : v3rpc.ServerMethodSets)
-    (Htb : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders) :
+    (Htb : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders) (hau : ρ.kv.au = false) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ∗ srvServeFacts s E cfg ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ srvServeFacts s E cfg ∗
         kvServeStocks s E γr ∗ grpcUp s E ρ γr none gs lis addr cid mid R ∗
         kvWlIs ρ.kv none ⊢
       |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗
         tableAt addr (fun a => iprop(etcdKVAt a E ρ γr cid mid ∗ watchRegAt a s E γr R)) ∗ srvGoRes s := by
   iintro H
-  imod (kvWatch_served_tbl Hp Hr s E ρ γr none cfg gs lis addr cid mid R Hrb Hrf hρ HL Hms Htb) $$ H
+  imod (kvWatch_served_tbl Hp Hr s E ρ γr none cfg gs lis addr cid mid R Hrb Hrf hρ HL Hms Htb hau) $$ H
     with ⟨Htok, #Ht, Hgo⟩
   imodintro
   iframe Htok Hgo

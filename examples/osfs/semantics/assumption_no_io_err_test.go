@@ -233,7 +233,7 @@ func TestNoIoErrOpenAbsent(t *testing.T) {
 }
 
 // Configuration C's permissions (assumption_no_io_err.go, Impl.lean's "Environment", 2026-11-19): the
-// premise assumes the process may search and write the covered directories, no sticky bit, no
+// premise assumes the process may search, read and write the covered directories, no sticky bit, no
 // immutable or append-only attribute and no security module denies a path call. The contrast,
 // why it is an assumption: with the immutable or the append-only attribute on a file, its unlink
 // and its rename fail with EPERM, even as root; a process that may not search or write the
@@ -368,6 +368,17 @@ func TestNoIoErrPermHelper(t *testing.T) {
 		err = syscall.Rmdir(path)
 	case "mkdir":
 		err = syscall.Mkdir(path, 0o700)
+	case "removeall":
+		err = os.RemoveAll(path)
+		if err != nil {
+			fmt.Printf("HELPER-ERR %v\n", err)
+		}
+		var e syscall.Errno
+		if err != nil && !errors.As(err, &e) {
+			e = 255
+		}
+		fmt.Printf("HELPER-ERRNO %d\n", int(e))
+		return
 	case "create", "openrw", "open":
 		fl := syscall.O_RDWR | syscall.O_CLOEXEC
 		if op == "create" {
@@ -464,6 +475,54 @@ func TestNoIoErrPermFileWrite(t *testing.T) {
 	}
 	if e := asNobody(t, "openrw", f); e != 0 {
 		t.Fatalf("0666: open O_RDWR: %v, want success", e)
+	}
+}
+
+// The read permission on a directory (Impl.lean's "Environment": the process may search, read and
+// write every directory of the roots' trees; the read since 2026-12-06, #88 R2, F2 of
+// notes/axiom-review/fs-r2-pathfits.md): os.RemoveAll as nobody of b, holding the subdirectory s of
+// mode 0o300 (nobody's: write and search, no read) with a file in it, fails with EACCES (Go's
+// openDirAt of s, an openat(O_RDONLY|O_DIRECTORY), is refused; s's removal then fails ENOTEMPTY and
+// RemoveAll returns the openat's error), where NoIoErr, without the read, would let the covered
+// openat succeed and RemoveAll return nil. Control: with s 0o700, RemoveAll returns nil and b is gone.
+// Needs root.
+func TestNoIoErrPermDirRead(t *testing.T) {
+	if os.Getuid() != 0 {
+		t.Skip("needs root")
+	}
+	d := permDir(t, 0o777)
+	for i, c := range []struct {
+		mode os.FileMode
+		want syscall.Errno
+	}{{0o300, syscall.EACCES}, {0o700, 0}} {
+		b := fmt.Sprintf("%s/b%d", d, i)
+		s := b + "/s"
+		if err := os.Mkdir(b, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(s, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(s+"/f", []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range []string{b, s, s + "/f"} {
+			if err := os.Chown(p, 65534, 65534); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.Chmod(s, c.mode); err != nil {
+			t.Fatal(err)
+		}
+		e := asNobody(t, "removeall", b)
+		_, lerr := os.Lstat(b)
+		t.Logf("RemoveAll as nobody of b holding s (mode %#o) holding a file: errno %d (%v); b gone: %v", c.mode, int(e), e, os.IsNotExist(lerr))
+		if e != c.want {
+			t.Fatalf("mode %#o: RemoveAll: errno %v, want %v", c.mode, e, c.want)
+		}
+		if (c.want == 0) != os.IsNotExist(lerr) {
+			t.Fatalf("mode %#o: b gone %v, RemoveAll errno %v", c.mode, os.IsNotExist(lerr), e)
+		}
 	}
 }
 

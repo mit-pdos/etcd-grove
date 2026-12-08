@@ -46,7 +46,7 @@ theorem Tx.Writable.wp_proof : Tx.Writable.spec (GF := GF) (hG := hG) := by
     unfold wtxFrac wtxHeap txFields
     icases Hw with ⟨⟨%Hho, ⟨Hwr, Hf⟩, Hh⟩, Hrest⟩
     wp_auto
-    icases Hrest with ⟨Hfl, Hvc, Hst, Hha, Hnl, Hdb, Hmf, Hvw, %Hok⟩
+    icases Hrest with ⟨Hfl, Hvc, Hst, Hha, Hnl, Hdb, Hmf, Hln, Hvw, %Hok⟩
     have hw : X.t.t.writable' = T.rw := by rw [hrw]; exact Hok.1.1.1
     rw [hw]
     iapply HΦ
@@ -56,7 +56,7 @@ theorem Tx.Writable.wp_proof : Tx.Writable.spec (GF := GF) (hG := hG) := by
     · ipureintro; exact Hc
     try rw [hw]
     iframe Hfl Hvc Hst Hha Hnl Hdb Hmf Hvw Hwr Hf Hh
-    ipureintro; exact ⟨Hho, Hok⟩
+    iframe Hln; ipureintro; exact ⟨Hho, Hok⟩
   · rename_i hrw
     have hf : T.rw = false := by simpa using hrw
     icases Ht with ⟨%db', Hr, #Hb'⟩

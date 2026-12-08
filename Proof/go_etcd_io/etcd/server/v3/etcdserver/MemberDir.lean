@@ -27,6 +27,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KeepSlotRows
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootValues
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.FirstContractK
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServe
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWatchBuilt
@@ -93,21 +94,18 @@ def dsStart : DirState → List EntryModel → backend.Data → Prop
   | .fresh _, A', D' => A' = [] ∧ D' = ∅
   | .stopped w, A', D' | .crashed w, A', D' => (A', D') = (w.A, w.D) ∨ (w.A <+: A' ∧ w.A.length < A'.length)
 
-/-- The modes proved so far (scope; widening deletes a case): a stop's or a crash's image restarts with auth off,
-the compactor off (`bootContract`'s ties: retention 0; M3 decision 2: the old crash law's coverage; the `cmp` removal's
-Stage B′: until then the stop's case also `cmp = false`, which with `cfgOk`'s coupling gave the retention). -/
-def srvModeOk : DirState → Bool → Prop
+/-- The modes proved so far (scope; widening deletes a case): a stop's or a crash's image restarts in a deployment
+that never enables auth and does not revoke leases (no-mode N3 m5a, 2026-12-06: keyed on the KV names, the
+deployment's auth setting `kv.au` and lease mode `kv.lm`, the restart specs' premises; until then on the server's auth
+mode, off), the compactor off (`bootContract`'s ties: retention 0; M3 decision 2: the old crash law's coverage; the
+`cmp` removal's Stage B′: until then the stop's case also `cmp = false`, which with `cfgOk`'s coupling gave the
+retention). -/
+def srvModeOk : DirState → KVNames → Prop
   | .fresh _, _ => True
-  | .stopped _, on => on = false
-  | .crashed _, on => on = false
+  | .stopped _, kv => kv.au = false ∧ kv.lm ≠ .revocable
+  | .crashed _, kv => kv.au = false ∧ kv.lm ≠ .revocable
 
-/-- **The file system extension's instances** a run over the keep slot needs (M0 decision 2): `srvKeepInv`'s and the
-keep rows' context (`SrvKeep.lean`'s section `keepDefs`), carried by `SrvCustody.gen` so that a solo user's context
-has none (as `WalA` packs its own). -/
-structure SrvKeepCtx where
-  ext : ExtSemantics Fs.fsExt
-  semOk : Fs.FsSemOk (S := ext)
-  has : HasExt Fs.fsExt
+-- (hNS H3, 2026-12-07) `SrvKeepCtx` moved down to `SrvKeep.lean` (`bootstrapContractK` takes it), unchanged.
 
 /-- **Who holds the member's data directory during the call**: the caller (`solo`: the directory is the call's,
 nothing crashes it), or the generation's keep slot (`gen X L γph γt kr KbL KbcL`: `srvKeepInv` at the generation `L`
@@ -159,10 +157,15 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
         srvCrashImageAt γ w.ρo id dd w.S w.σ w.i w.A w.D w.mb w.M)
   | .gen X L γph γt kr KbL KbcL, .fresh ctxs =>
       letI := X.ext; letI := X.semOk; letI := X.has
-      iprop(∃ γd : GName, ⌜kr = srvKeyF ρ ∧ γ.snapLoc id = some γd⌝ ∗
+      -- (hNS H4, 2026-12-07) the key also pins raft's names, the WAL area `a` and the snapshot hook `sd`;
+      -- (hNS H4 (4b), 2026-12-08; G7 (A)) and raft's arm `x`, the vacancy's
+      iprop(∃ (γd γc γi : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames),
+        ⌜kr = srvKeyF ρ γ γc γi a sd x ∧ γ.snapLoc id = some γd⌝ ∗
+        -- (hNS H3, 2026-12-07) T3's one-shots, pending, their names the key's (allocated with the slot)
+        dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ dghostVar γi (DFrac.own 1) false ∗
         ((walAreaFreshK (srvWalDirOf dd) ∗ dataAreaLeftK dd false) ∨
          (walAreaBlankK (srvWalDirOf dd) ∗ dataAreaLeftK dd true) ∨
-         (walAreaUnnamedK (srvWalDirOf dd) ∗ dataAreaLeftK dd false)) ∗ (∃ x, nodeVacantA γ.cl id x) ∗
+         (walAreaUnnamedK (srvWalDirOf dd) ∗ dataAreaLeftK dd false)) ∗ nodeVacantA γ.cl id x ∗
         srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init (KbL L) (KbcL L)
           kr γph γt L ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗
@@ -217,7 +220,7 @@ def envOk : IProp GF :=
 modes, the deployment's ties but `bootGo`'s (which stay in `bootContract` until M2), the names' ties (§2.2), the write
 budget, and the read-only cells. -/
 def cfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
-    (dir : w64 → List GoString) (ρ : ReqNames) (on : Bool) (m : lease.Mode) (N : Nat) : IProp GF :=
+    (dir : w64 → List GoString) (ρ : ReqNames) (m : lease.Mode) (N : Nat) : IProp GF :=
   iprop(
     -- the configuration's own fields
     ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ mvcc.batchLimitOk cfg.CompactionBatchLimit' ∧
@@ -229,8 +232,8 @@ def cfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (
         (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p)⌝ ∗
     -- the modes
     ⌜v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret ∧
-      (on = true → cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32) ∧
-      lease.bootCfg (GF := GF) ρ.rd.kv.lm m on⌝ ∗
+      (cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32) ∧
+      lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au⌝ ∗
     -- the deployment's and the names' ties
     ⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧ γ.rule = srvRule (W64 0) γ.boot ∧ γ.boot.length ≤ 2 ^ 60 ∧
       peerURLsDir dir id U.peer ∧ etcdURLsFit U.peer ∧ etcdURLsFit U.client⌝ ∗
@@ -243,14 +246,20 @@ def cfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (
 /-- **`bootstrap`'s contract by the directory's state** (M0 decision 5: until M2, when the proof takes `bootstrap`'s
 specs as callees and the `bootGo` ties move into `cfgOk`): a first start's `bootstrapContractF` at the boot
 contexts and the frame `R`; a stop's image `bootstrapRestartContract`; a crash image the crash contract `bootstrapCrashContract`
-(M3 decision: a crashed directory restarts under it, not the graceful one) with the deployment's names as `bootstrap.specCrashContract` takes them. -/
-def bootContract (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
-    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ds : DirState) : IProp GF :=
+(M3 decision: a crashed directory restarts under it, not the graceful one) with the deployment's names as `bootstrap.specCrashContract` takes them.
+By the custody `κ` too (hNS H1, 2026-12-07: ledger "hNS H1"); (hNS H3, 2026-12-07: ledger "hNS H3") `(gen, fresh)` is the
+first-start crash-mode contract over the keep slot's lent rows, `bootstrapContractK` (`gen`'s directory holds a first
+start's leftovers, which `bootstrapContractF`'s fresh areas are not); the other cases have the same bodies at `solo` and
+`gen`. -/
+def bootContract (κ : SrvCustody GF) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ds : DirState) : IProp GF :=
   letI : MemStorReg GF := ⟨γ.reg⟩
-  match ds with
-  | .fresh ctxs => bootstrapContractF R cfg U γ id ctxs N dir
-  | .stopped _ => iprop(bootstrapRestartContract cfg U γ id N dir ∗ ⌜cfg.AutoCompactionRetention' = W64 0⌝)
-  | .crashed _ => iprop(bootstrapCrashContract cfg U γ id N dir ∗
+  match κ, ds with
+  | .solo, .fresh ctxs => bootstrapContractF R cfg U γ id ctxs N dir
+  -- (hNS H3, 2026-12-07) a first start over the generation's keep slot: the crash-mode contract over the slot's rows
+  | .gen X L γph γt kr KbL KbcL, .fresh ctxs => bootstrapContractK R cfg U γ id ctxs N dir X L γph γt kr KbL KbcL
+  | _, .stopped _ => iprop(bootstrapRestartContract cfg U γ id N dir ∗ ⌜cfg.AutoCompactionRetention' = W64 0⌝)
+  | _, .crashed _ => iprop(bootstrapCrashContract cfg U γ id N dir ∗
       ⌜γ.vs = bootGo.ps U cfg.InitialClusterToken' ∧ γ.vs ≠ [] ∧ γ.vs.Nodup ∧ W64 0 ∉ γ.vs ∧ id ∈ γ.vs ∧
         srvBootLogOk γ.vs γ.boot ∧ id = bootGo.id cfg U ∧ bootGo.idRaftOk cfg U ∧
         (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f)) ∧
@@ -265,18 +274,18 @@ def kvFresh (γr : ReadNames) (E₀ : apply.AEnv GF) : IProp GF :=
     ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗ srvReadNamesFreshNK γr)
 
 /-- **The KV and apply state** (§2.4). -/
-def kvMember (on : Bool) (ρ : ReqNames) (E₀ : apply.AEnv GF) : IProp GF :=
-  iprop(⌜ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain on false false ∧ ρ.rd.kv.log0 = [[], []] ∧
-      E₀.Nx = srvApi.kvNx ρ.rd on⌝ ∗
-    kvInvM on ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀)
+def kvMember (ρ : ReqNames) (E₀ : apply.AEnv GF) : IProp GF :=
+  iprop(⌜ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧ ρ.rd.kv.log0 = [[], []] ∧
+      E₀.Nx = srvApi.kvNx ρ.rd⌝ ∗
+    kvInv ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀)
 
 /-! The lessor's name (§2.5) and the auth names (§2.6) are their owners' sealed `lease.lessorFresh` and
 `auth.namesFresh` (M1, `LessorFresh.lean`, `NamesFresh.lean`). -/
 
-/-- `auth.namesFresh` with auth on is `srvAuthNamesFresh` (what today's `NewServer` arms take), until M5 deletes the
+/-- `auth.namesFresh` is `srvAuthNamesFresh` (what today's `NewServer` arms take), until M5 deletes the
 latter. -/
 theorem namesFresh_true_iff_srv (γa : auth.AuthNames) :
-    auth.namesFresh (GF := GF) true γa ⊣⊢ srvAuthNamesFresh γa := by
+    auth.namesFresh (GF := GF) γa ⊣⊢ srvAuthNamesFresh γa := by
   unfold srvAuthNamesFresh authNamesFreshTP
   exact auth.namesFresh_on_iff γa
 
@@ -285,36 +294,36 @@ theorem namesFresh_true_iff_srv (γa : auth.AuthNames) :
 
 /-! ### The post's bundles -/
 
-/-- The apply thread's KV state at the start point (§1.5.1: two cases until `restartKV kv [] = bootKVOf false` is
-checked). -/
-def startKV (on : Bool) (kv : KVNames) : List EntryModel → apply.ApplyKV
-  | [] => bootKVOf on
+/-- The apply thread's KV state at the start point (§1.5.1: two cases until `restartKV kv [] = bootKVOn` is
+checked; no-mode N3 m5a: at the auth applier's chain, every server's). -/
+def startKV (kv : KVNames) : List EntryModel → apply.ApplyKV
+  | [] => bootKVOn
   | A' => restartKV kv A'
 
 /-- A restart at an empty applied log is at the first start's KV state, under `kvMember`'s facts ("M2 decisions",
-`startKV`): what `startKV`'s `[]` case gives the image cases (auth off, `srvModeOk`). -/
+`startKV`): what `startKV`'s `[]` case gives the image cases (no-mode N3 m5a: at the auth applier's chain). -/
 theorem restartKV_nil (kv : KVNames) (hlog : kv.log0 = [[], []])
-    (hch : kv.ch0 = apply.alarmChain false false false) : restartKV kv [] = bootKVOf false := by
-  simp [restartKV, crevOf, kvCrevOf, kvModel_nil, hlog, hch, bootKVOf]
+    (hch : kv.ch0 = apply.alarmChain true false false) : restartKV kv [] = bootKVOn := by
+  simp [restartKV, crevOf, kvCrevOf, kvModel_nil, hlog, hch, bootKVOn]
 
 /-- **The built part at the start point** (§1.2's `srvBuiltS`: `isServerBuiltC`'s form, `srvBuiltRC`, at the auth
-component of `on`, the loop's WAL token `LW`). -/
-def srvBuiltS (on : Bool) (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : Loc)
+component `.on γa`, every server's since no-mode N3 m5a, the loop's WAL token `LW`). -/
+def srvBuiltS (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (E₀ : apply.AEnv GF) (id : w64)
     (γn : NetNames GF) (γk : GName) (γrn : RNNames GF) (b : GoInterface) (at₀ : w64) (A' : List EntryModel)
     (N : Nat) (LW : IProp GF) : IProp GF :=
-  srvBuiltRC (if on then .on γa else .off) srv γA ci TM E ρ ρ.rd
-    (srvErM on ρ E₀ (W64 0) (W64 0) (startKV on ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
-    γrn b (W64 0) at₀ (W64 0) (startKV on ρ.rd.kv A') N LW
+  srvBuiltRC (.on γa) srv γA ci TM E ρ ρ.rd
+    (srvErM ρ E₀ (W64 0) (W64 0) (startKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
+    γrn b (W64 0) at₀ (W64 0) (startKV ρ.rd.kv A') N LW
 
 /-- **The served rows** (§1.2's `srvServed`): the serve stock, watch, serve-built, storage version, monitors, ready
-closer, the `ClientCertAuthEnabled` cell and the auth store when on. -/
-def srvServed (srv : Loc) (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (on : Bool) :
+closer, the `ClientCertAuthEnabled` cell and the auth store (no-mode N3 m5a: every server's). -/
+def srvServed (srv : Loc) (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     IProp GF :=
   iprop(srvServeStock srv E ∗ srvWatchBuilt srv E ∗ srvServeBuilt srv E cfg ∗ srvSVRes srv E ∗
     srvMonitorCfg srv cfg ∗ srvReadyCloser srv E ∗
     srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-    □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD))
+    □ srvAuthStoreOn srv E.authMode E.RD)
 
 /-- **The network after the call** (§2.7's post; etcdserver's, since `srvNetMember` is stated over the server's own
 fields: "M1 decision"). -/
@@ -322,15 +331,15 @@ def netUp (γn : NetNames GF) (srv : Loc) (id : w64) (τ : SrvTr GF) : IProp GF 
   iprop(srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
     ([∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ))
 
-/-- **The lease subsystem after the call** (§1.2's `srvLeaseRun`: `specR`'s form at the mode `on`, its lessor's
+/-- **The lease subsystem after the call** (§1.2's `srvLeaseRun`: `specR`'s form, its lessor's
 history from the `lease` bucket of the start point's data `D'`; at a first start `D' = ∅`), and, at a first start
 only, `leaseTTLRowR` ("M2 decisions" (a): its `nodeStartedFresh` is `StartNode`'s; a restarted node is `RestartNode`'s,
 and `specR`'s post never had the row). -/
-def srvLeaseRun (on : Bool) (srv : Loc) (E : apply.AEnv GF) (m : lease.Mode) (vs : List w64)
+def srvLeaseRun (srv : Loc) (E : apply.AEnv GF) (m : lease.Mode) (vs : List w64)
     (ds : DirState) (D' : backend.Data) : IProp GF :=
   iprop((∃ (recs : List (w64 × w64 × w64)) (ls : List Loc) (mt : w64),
       ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧ ls.length = recs.length⌝ ∗
-      lease.srvInvAt on srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
+      lease.srvInvAt srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
     match ds with
     | .fresh _ => leaseTTLRowR srv vs
     | _ => True)

@@ -123,21 +123,10 @@ instance userAddRepliedV_persistent (γl : GName) (γk : KVNames) (tok : Option 
 
 /-! ### From `AuthOnKVW` -/
 
-/-- **A write's grant with C2's bound** (`writeGrantG`'s text, the requested log `γk.rlog` bounded at the
-grant's prefix `L`: option (i), coordinator-E #84 7439488860). -/
-def writeGrantGL (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
-    (rq₀ : apply.IRRModel) (L₀ : List EntryModel) (σ : KVState) : IProp GF :=
-  iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel), Gb hm ∗
-    authHistLb γk (admStates γk L) ∗ monoListLbOwn γk.rlog L ∗
-    ⌜L₀ <+: L ∧ grantedAt γk (apply.withHeader rq₀ hm) L ∧
-      kvStateOf (kvModel γk L) (kvLeases γk L) = σ ∧
-      ∀ g, rqRevGrantId γk.lm rq₀ = some g →
-        ∀ r ≤ σ.rev, ∀ kv ∈ (σ.at r).kvs, kv.lease ≠ W64 0 → kv.lease ≠ g⌝)
-
-instance writeGrantGL_persistent (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
+instance writeGrantG_persistent (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     [∀ hm, Persistent (Gb hm)] (rq₀ : apply.IRRModel) (L₀ : List EntryModel) (σ : KVState) :
-    Persistent (writeGrantGL γk Gb rq₀ L₀ σ) := by
-  unfold writeGrantGL; infer_instance
+    Persistent (writeGrantG γk Gb rq₀ L₀ σ) := by
+  unfold writeGrantG; infer_instance
 
 /-! ### From `AuthOnKVW` -/
 
@@ -163,7 +152,7 @@ def etcdPutSpecVOn (Γ : DistView) :
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : KVState → IProp GF, ⌜o.leaseID = W64 0 ∨ Γ.kv.lm = .revocable⌝ ∗
       (∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗
         kvAu1G Γ.kv (kvOpStep (.put o))
-          (writeGrantGL Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrPut o) L₀) Q) ∗
+          (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrPut o) L₀) Q) ∗
       ∀ m : PutRespM, putStOkVOn o Q m -∗
         writeGrantVOn Γ.kv.rlog Γ.kv (auth.mdTokenOf md) (irrPut o) -∗ Φ m)
 
@@ -175,7 +164,7 @@ def etcdDeleteSpecVOn (Γ : DistView) :
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : KVState → IProp GF,
       (∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗
         kvAu1G Γ.kv (kvOpStep (.deleteRange o))
-          (writeGrantGL Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrDeleteRange o) L₀) Q) ∗
+          (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrDeleteRange o) L₀) Q) ∗
       ∀ m : DelRespM, delStOkV o Q m -∗
         writeGrantVOn Γ.kv.rlog Γ.kv (auth.mdTokenOf md) (irrDeleteRange o) -∗ Φ m)
 
@@ -241,14 +230,14 @@ def txnStOkVOn (t : TxnModel) (Q : KVState → IProp GF) (m : TxnRespM) : IProp 
         kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1))⌝)
 
 /-- The told grant of a writing transaction at the view, for the header binding `Gb`. -/
-def txnGrantGL (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) (t : TxnModel) (L₀ : List EntryModel)
+def txnGrantG (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) (t : TxnModel) (L₀ : List EntryModel)
     (σ : KVState) : IProp GF :=
-  iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗ writeGrantGL γk Gb (irrTxn tw) L₀ σ)
+  iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗ writeGrantG γk Gb (irrTxn tw) L₀ σ)
 
-instance txnGrantGL_persistent (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
+instance txnGrantG_persistent (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     [∀ hm, Persistent (Gb hm)] (t : TxnModel) (L₀ : List EntryModel) (σ : KVState) :
-    Persistent (txnGrantGL γk Gb t L₀ σ) := by
-  unfold txnGrantGL; infer_instance
+    Persistent (txnGrantG γk Gb t L₀ σ) := by
+  unfold txnGrantG; infer_instance
 
 /-! ### From `AuthOnTxn` -/
 
@@ -263,7 +252,7 @@ def etcdTxnSpecVOn (Γ : DistView) (mid : w64) :
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t)) ∧
             txnNestOk t⌝ ∗
-          kvAu1G Γ.kv (kvOpStep (.txn t)) (txnGrantGL Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) t L₀) Q)) ∗
+          kvAu1G Γ.kv (kvOpStep (.txn t)) (txnGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) t L₀) Q)) ∗
       ∀ m : TxnRespM, txnStOkVOn t Q m -∗ txnAuthVOn Γ mid L₀ (auth.mdTokenOf md) t -∗ Φ m)
 
 /-! ### From `AuthOnRange` -/
@@ -335,6 +324,24 @@ def etcdLeaseLeasesSpecVOn (Γ : DistView) (mid : w64) :
               leaseKeysVerdictFrom (.on (Γ.au mid)) n info (Γ.ls mid) i id .read))) -∗
         Φ r)
 
+/-- **The auth-on `Lease/LeaseTimeToLive` entry of `Γ` at member `mid`** (`client.etcdLeaseTTLSpecMdW` at the view,
+#84 part 2 TTL, 2026-12-07): the reply's lease is the request's; the check passed at the token (with keys, read on every
+key the lease holds from `m` on); with keys, the check passed on each key the reply returns. The TTL row's fact is left
+out (`R` is not heap-free; `Lease_TimeToLiveOn_dist` claims nothing of TTL or GrantedTTL). -/
+def etcdLeaseTTLSpecVOn (Γ : DistView) (mid : w64) :
+    GrpcMd → w64 × Bool → (LeaseTTLRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (req : w64 × Bool) (Φ : LeaseTTLRespM → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop((□ ∀ d, Ψe d) ∗ ∃ n m : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗ lease.lessorLb (Γ.ls mid) m ∗
+      ∀ r : LeaseTTLRespM, ⌜r.id = req.1⌝ -∗
+        leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n
+          (fun info => if req.2 then leaseKeysVerdictFrom (.on (Γ.au mid)) n info (Γ.ls mid) m req.1 .read
+            else iprop(True)) -∗
+        (if req.2 then leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n
+            (fun info => [∗list] k ∈ r.keys,
+              auth.permVerdictFrom (.on (Γ.au mid)) n info k [] .read GoInterface.nil)
+         else iprop(True)) -∗
+        Φ r)
+
 /-! ### From `AuthOnLeaseW` -/
 
 /-- **The auth-on `Lease/LeaseGrant` entry of `Γ` at member `mid`** (`client.etcdLeaseGrantSpecOnW` at the view;
@@ -345,7 +352,7 @@ def etcdLeaseGrantSpecVOn (Γ : DistView) (mid : w64) :
     iprop((□ ∀ d, Ψe d) ∗ ⌜req.2 = W64 0⌝ ∗ ∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗
       ∃ (Q : w64 → KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
       (∀ id : w64, kvAu1G Γ.kv (kvOpStep (.leaseGrant id req.1))
-        (writeGrantGL Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrLeaseGrant id req.1) L₀) (Q id)) ∗
+        (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrLeaseGrant id req.1) L₀) (Q id)) ∗
       ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
         (∃ (i : Nat) (l : Loc), lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id req.1) -∗
         (∃ σ : KVState, Q m.id σ) -∗
@@ -360,21 +367,36 @@ def etcdLeaseRevokeSpecVOn (Γ : DistView) (mid : w64) :
     iprop((□ ∀ d, Ψe d) ∗ ∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗
       ∃ (Q : KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
       kvAu1G Γ.kv (kvOpStep (.leaseRevoke id))
-        (writeGrantGL Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrLeaseRevoke id) L₀) Q ∗
+        (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrLeaseRevoke id) L₀) Q ∗
       ∀ m : LeaseRevokeRespM, (∃ σ : KVState, Q σ) -∗
         leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
         Φ m)
 
 /-! ### From `AuthOnAuthn` -/
 
-/-- **The auth-on `Auth/Authenticate` entry of `Γ`**: a reply's token is bound by the requested log to the user
-named in the request. Not in `etcdSvcOn` (`Authenticate` is `etcdSvcRest`'s there): as a table entry, with every
-error allowed and no content, it was refuted (`notes/axiom-review/p2-AO3.md`); kept, with its lemmas, for the entry
-that also carries `CheckPassword`'s verdict once the member's spec does. -/
-def etcdAuthenticateSpecV (Γ : DistView) :
-    GoString × GoString → (GoString → IProp GF) → IProp GF :=
-  fun (m : GoString × GoString) (Φ : GoString → IProp GF) =>
-    iprop(∀ t, tokLogD Γ.kv.rlog t m.1 -∗ Φ t)
+/-- **The store's password check succeeded, heap-free** (#84 part 2 (a3)): `auth.passwordChecked M u rev nil`'s content
+at `.on γa` (`authViewSnap`'s body written out: it is declared over the heap), auth enabled at some recorded state of
+`γa` and `rev` the revision of a recorded view in which the user `u` is present
+(`passwordOkV_iff`, `AuthOnAuthn.lean`). `passwordChecked`'s error disjunct, false at `nil`, names the auth package's error
+variables (`authErrOf`, a `↦□`), which a table entry may not (`etc/heapfree-check.py`). -/
+def passwordOkV (γa : auth.AuthNames) (u : GoString) (rev : w64) : IProp GF :=
+  iprop(auth.enabledVerdict (.on γa) true ∗ ∃ v : auth.BkView,
+    (∃ ja ju jr : Nat, auth.authStateAt γa ja v.atAuth ∗ auth.authStateAt γa ju v.atUsers ∗
+      auth.authStateAt γa jr v.atRoles ∗ ⌜0 ≤ ju ∧ 0 ≤ jr ∧ ju ≤ ja ∧ jr ≤ ja⌝) ∗
+    ⌜uint.nat rev = v.atAuth.revision ∧ (v.atUsers.users.lookup u).isSome⌝)
+
+/-- **`Authenticate` at member `mid`, auth on** (#84 part 2 (a3)): `client.etcdAuthenticateSpecWMd` at the member's
+names `Γ.au mid`, the token's issue replaced by its binding in the requested log (`tokLogD`, R1) and the store's check
+by its heap-free content (`passwordOkV`). In `etcdSvcOn`.
+AO2's entry (a reply's binding, every error allowed with no content) was refuted as a table entry
+(`notes/axiom-review/p2-AO3.md`); this one adds the store's check on success (`passwordOkV`, `passwordChecked … nil`'s content) and the error
+clause at `ErrAuthNotEnabled`'s description (`authNotEnabledDesc` only under `enabledVerdict … false`). -/
+def etcdAuthenticateSpecV (Γ : DistView) (mid : w64) :
+    GrpcMd → GoString × GoString → (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun _md m Φ Ψe => iprop(
+    (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ auth.enabledVerdict (.on (Γ.au mid)) false) -∗ Ψe d) ∗
+    ∀ t, tokLogD Γ.kv.rlog t m.1 -∗
+      (∃ rev : w64, passwordOkV (Γ.au mid) m.1 rev) -∗ Φ t)
 
 /-! ### From `AuthOnAdminV` -/
 

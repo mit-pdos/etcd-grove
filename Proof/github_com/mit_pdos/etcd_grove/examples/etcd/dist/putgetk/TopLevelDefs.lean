@@ -32,7 +32,7 @@ namespace etcd_putgetk_dist
 open Iris Iris.BI Iris.ProgramLogic Iris.Std go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
   etcdstart
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdFsSem etcdNetExts_hasClock
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdFsSemStall etcdNetExts_hasClock
 
 /-! ## The programs and the system -/
 

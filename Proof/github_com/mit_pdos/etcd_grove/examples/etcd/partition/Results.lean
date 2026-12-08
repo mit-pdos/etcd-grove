@@ -75,13 +75,13 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.partition.A
 variable [NaInvG GF]
 
 /-- **`Main` does not panic, for every schedule** (`Link.lean`'s `etcd_partition.wp_Main`). -/
-theorem linkv3p_Main [HasExt clockExt] [HasExt reflectExt] :
+theorem linkv3p_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_partition.Main.spec (GF := GF) (hG := hG) :=
   etcd_partition.wp_Main
 
 /-- **`MainWatch` does not panic, for every schedule** (`Link.lean`'s `etcd_partition.wp_MainWatch`; W4
 of `notes/watch-cut-plan.md`). -/
-theorem linkv3p_MainWatch [HasExt clockExt] [HasExt reflectExt] :
+theorem linkv3p_MainWatch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_partition.MainWatch.spec (GF := GF) (hG := hG) :=
   etcd_partition.wp_MainWatch
 

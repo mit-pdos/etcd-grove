@@ -2132,6 +2132,19 @@ theorem nodeCrash_impl (γ : Cluster) (N : Namespace) (id : w64) (x : CrashNames
     exact HE p (nclose_subseteq N "raft" p hp)
   exact raft_crash E γ.raft id x HrE
 
+variable [CrashGS GF] in
+theorem nodeVacantA_crashTok_agree_impl (γ : Cluster) (N : Namespace) (id : w64) (x x' : CrashNames)
+    (E : CoPset) (HE : ↑N ⊆ E) (HNs : γ.raft.reNs = N .@ "raft") :
+    ⊢ notCrashed -∗ nodeVacantAU (GF := GF) γ id x -∗ nodeCrashTokU γ id x' ={E}=∗
+      notCrashed ∗ nodeVacantAU γ id x ∗ nodeCrashTokU γ id x' ∗ ⌜x = x'⌝ := by
+  unfold nodeVacantAU nodeCrashTokU
+  have HC : (↑(crashNs γ.raft id) : CoPset) ⊆ E := by
+    intro p hp
+    have hp' := crashNs_raftN γ.raft id p hp
+    unfold raftN at hp'; rw [HNs] at hp'
+    exact HE p (nclose_subseteq N "raft" p hp')
+  exact raftArmed_crashTok_agree E γ.raft id x x' HC
+
 
 end node
 

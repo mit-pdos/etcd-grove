@@ -2,15 +2,18 @@
 Lean-first (no Rocq counterpart).
 
 The proof of `Apply` (the partition plan's S3a, 2026-10-20): `RandomUint64` modulo the slice's
-length (non-zero: the slice is non-empty) picks an index in range; the client at it has linkvtxn's
-`Apply.spec`'s premises (`clientOk`, out of the `[∗list]`), and linkvtxn's `Apply` runs the
-operation with the caller's atomic update, as the closure in linkvtxn's `Check` passes it through.
+length (non-zero: the slice is non-empty) picks an index in range; the client at it has txnwork's
+`Apply.spec`'s premises (`clientOk`, out of the `[∗list]`, and `sortNamesOk` from the packages'
+facts, `sortNamesOk_of_init`), and txnwork's `Apply` runs the operation with the caller's atomic
+update, as the closure in txnlin's `Check` passes it through.
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.partition.Apply
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Apply
 public import Perennial.Proof.github_com.goose_lang.primitive.Link
+public import Proof.go_etcd_io.etcd.client.v3.SortNamesInit
+public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 
 @[expose] public section
 
@@ -83,9 +86,13 @@ theorem Apply.wp_proof (wp_Apply : etcd_txnlin.Apply.spec (GF := GF) (hG := hG))
   -- the client's premises, out of the list
   ihave #Hc := (BigSepL.bigSepL_lookup (Φ := fun _ c => clientOk (GF := GF) γ c) Hcl_lookup) $$ Hok
   iunfold clientOk at Hc
-  icases Hc with ⟨%ms, %V, %hms, #Hncl, #Hone, #Hregs, #Hinvs⟩
-  ihave #HA := wp_Apply γ cl ms V hAs hms $$ Plkv Pcli Hncl Hone Hregs Hinvs
-  -- `etcd_txnlin.Apply(cl, input)`, with the caller's update
+  icases Hc with ⟨%api, %γk, #Hkv, #Hinv⟩
+  -- (kvscw-tw20) the sort enumerations' names, from the packages' facts
+  ihave #Hsn : sortNamesOk (GF := GF) $$ []
+  · iapply sortNamesOk_of_init hAs
+    isplitl [] <;> iPkgInit
+  ihave #HA := wp_Apply γ cl api γk hAs $$ Plkv Pcli Hkv Hsn Hinv
+  -- `txnwork.Apply(cl, input)`, with the caller's update
   wp_bind (App (App (Val _) (Val _)) (Val _))
   iapply HA $$ %i [Hin Hlt]
   · iframe
@@ -94,11 +101,11 @@ theorem Apply.wp_proof (wp_Apply : etcd_txnlin.Apply.spec (GF := GF) (hG := hG))
   imodintro
   iexists S
   iframe Hs
-  iintro %S' %o Hb
-  imod Hc $$ Hb with HQ
+  iintro %S' Hb
+  imod Hc $$ %S' Hb with HQ
   imodintro
-  iintro Hio
-  ihave HQ := HQ $$ Hio
+  iintro %o %d Hio
+  ihave HQ := HQ $$ %o %d Hio
   wp_auto
   iexact HQ
 

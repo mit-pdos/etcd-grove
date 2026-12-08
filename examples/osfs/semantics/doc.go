@@ -86,6 +86,23 @@
 //	meta_readdir.go               readdir racing changes             OsDirRead, DirReadNext
 //	meta_enoent.go                ENOENT only for a missing path     ENOENT, Open, DirReadNext (pending review)
 //	                              or a removed directory
+//	meta_path_too_long.go         a path that does not fit fails,    PathFits, Open, OpenOutside, Rename, Mkdir,
+//	                              no effect (2026-12-06, R2 on #88;  Unlink, Rmdir; NoIoErr's IoCovers
+//	                              measured)
+//	meta_open_excl.go             O_CREAT|O_EXCL: create or fail     O_EXCL, OpenExclOk, Open (pending review)
+//	                              with no effect, atomically
+//	meta_at_calls.go              unlinkat/openat under a dir fd:    Unlinkat, Rmdirat, Openat, CallBegin,
+//	                              only the name's length checked     NoIoErr's IoCovers, PathErrno,
+//	                              (2026-12-06, #88 (a); measured;    os.modelRemoveAllFrom's chunks
+//	                              pending review); RemoveAll's       (pending review)
+//	                              passes read in chunks, a name
+//	                              created meanwhile removed before
+//	                              an old one (measured)
+//	meta_perm_owner.go            modes denying the owner: a create  os.modelCreatePerm, syscall.Mkdir's mode
+//	                              without owner rw, a mkdir without  check, os.CreatePermOk (stuck; measured as
+//	                              owner rwx, are stuck (#88); the    nobody 2026-12-06; pending review);
+//	                              umask and default ACLs (initial    env_config.go's permissions clause
+//	                              state, contrasts measured)
 //
 // link(2), which the semantics does not model (no Link step): the assumptions
 // of the trust-boundary axiom snap.Snapshotter.SaveDBFrom.wp_proof and of
@@ -138,7 +155,8 @@
 //	model_os_stat_above.go        Stat/Lstat above a root, no step   Impl.lean: PathKind, AboveRoot; os.lean: statAbove
 //	model_os_open_above.go        Open/Sync/Close above a root       Impl.lean: Open (OpenOutside), OutSync, OutClose
 //	model_os_filestat_name.go     fileStat.Name: base of the path    os.lean: fileStat, model.base; os.toml
-//	model_os_removeall.go         RemoveAll over paths, rename-free  os.lean: RemoveAll.impl, removeAllFrom
+//	model_os_removeall.go         RemoveAll over dir-fd calls        model.go: RemoveAll, modelRemoveAllFrom;
+//	                              (2026-12-06), rename-free          Unlinkat, Rmdirat, Openat
 //	model_os_writefile.go         WriteFile; an empty Write          os.lean: File.Write.impl; WriteFile
 //	model_os_write_error.go       a failed Write: the landed count,  os.lean: File.Write.impl
 //	                              the offset moved past it
@@ -205,12 +223,17 @@
 //	                              seccomp or fanotify denial
 //	                              (assumed; contrasts: TestNoIoErrPerm*,
 //	                              TestNoIoErrProtected*; user, 2026-11-19)
+//	                              + directory read (openat of a      the same; IoCovers "Openat"
+//	                              directory; held, 2026-12-06, #88
+//	                              R2 F2; contrast:
+//	                              TestNoIoErrPermDirRead)
 //	                              - non-blocking lock requests and   IoCovers "OfdLock" (blocking only),
 //	                              paths that do not fit (user,       PathFits
 //	                              2026-11-19; TestLocksProcReaderEagain,
 //	                              TestNoIoErrNameTooLong)
 //	                              + C's fd limits: no EMFILE/ENFILE  NoIoErr's docstring, Impl.lean's
-//	                              (assumed; contrast:                "Environment" (env_config.go)
+//	                              on open and openat (assumed;       "Environment" (env_config.go)
+//	                              contrast:
 //	                              TestNoIoErrEmfile; user, 2026-11-19)
 //	                              - flock (NoMapLockErr's: one       IoCovers (no "Flock")
 //	                              premise per call; user, 2026-11-20)
@@ -218,6 +241,7 @@
 //	                              on chosen files (mmap: a mapping,  (NoMapLockErr.lean: noMapLockErr_keeps,
 //	                              or no return with no room left);   isFsStep_open_eintr)
 //	                              open with no free fd does not
-//	                              return (EINTR, retried)
+//	                              return (EINTR, retried); openat
+//	                              of a directory alike (#88)
 //	                              (assumed; pending review)
 package semantics

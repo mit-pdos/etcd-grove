@@ -32,7 +32,8 @@ theorem renameFile_succ {st : OsState} {d bs d' bt : GoString} {j j' i : Ino} {k
     (hsr : st.SameRoot (child d bs) (child d' bt))
     (hd : st.lookup d = some (.dir j)) (hd' : st.lookup d' = some (.dir j')) (hbs : NameOk bs)
     (hbt : NameOk bt) (hsrc : st.tree.entry j bs = some (.file i)) (hne : child d bs ≠ child d' bt)
-    (htgt : ∀ J, st.tree.entry j' bt ≠ some (.dir J)) :
+    (htgt : ∀ J, st.tree.entry j' bt ≠ some (.dir J))
+    (hfit : PathFits (child d bs) ∧ PathFits (child d' bt)) :
     ∃ st'', IsFsStep "Rename" (PairV (osTokV k) (PairV (#(child d bs)) (#(child d' bt)))) st
       (Val (#(0 : w64))) st'' := by
   have hls : st.lookup (child d bs) = some (.file i) := by
@@ -51,7 +52,7 @@ theorem renameFile_succ {st : OsState} {d bs d' bt : GoString} {j j' i : Ino} {k
       (.rename j bs j' bt (.file i) (st.lookup (child d' bt))) :=
     ⟨j, bs, j', bt, .file i, parent_child hd hbs, parent_child hd' hbt, hls, rfl⟩
   exact ⟨_, child d bs, child d' bt, k, s0, rfl, treeName_child hd hbs, treeName_child hd' hbt,
-    hsr, hcall, hex, .inl ⟨hok, _, hop, .inl ⟨rfl, rfl⟩⟩⟩
+    hsr, hcall, hex, .inl ⟨hfit.1, hfit.2, hok, _, hop, .inl ⟨rfl, rfl⟩⟩⟩
 
 end step
 
@@ -97,7 +98,8 @@ theorem wp_logStepSQ (op : String) (v : val) (hv : v.isPanic = false) (R : Roots
       (∃ rj ∈ R, IsUnder rj.1 pc ∧ ∀ c ∈ cl, ReachFrom st.tree rj.2 c.1))
     (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF)
     (hO : op ≠ "OutClose" := by decide) (hl : ¬ LockOp op := by simp [LockOp])
-    (hM : op ≠ "Mmap" := by decide) :
+    (hM : op ≠ "Mmap" := by decide)
+    (hn : ¬ StallOp op := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ F -∗
       ([∗list] c ∈ cl, osNames (L := L) c.1 c.2.1 (DFrac.own 1) c.2.2.1) -∗
       osCallS (L := L) k s0 pc q -∗
@@ -129,7 +131,7 @@ theorem wp_logStepSQ (op : String) (v : val) (hv : v.isPanic = false) (R : Roots
     (fun st _ _ hw hR _ hP hat _ _ => by
       obtain ⟨-, -, h3⟩ := htree st hw hR hP hat
       exact h3)
-    hE hE' Φ hO hl hM $$ Hinv Hsi HF Hcl Hk
+    hE hE' Φ hO hl hM hn $$ Hinv Hsi HF Hcl Hk
   iintro %w Hq HF Hp
   iapply HΦ $$ %w Hq HF
   icases Hp with (⟨%hW, -, Hp⟩ | ⟨%hW, %n, %x, -, Hp⟩)
@@ -209,7 +211,7 @@ theorem wp_osRenameFileSNE (Sio : IoSet) [FsStepSat (NoIoErr Sio)] (R : Roots) (
     -- the premise: a success exists, so the step has errno 0
     have hz : e' = Val (#(0 : w64)) := by
       obtain ⟨st'', hst''⟩ := renameFile_succ hw hcall (sameRoot_of_R hR hsr) hp.1 hp.2 hbs hbt (hsrcE st hat)
-        (hneq st hp hat) (fun J hJ => htgt J (by rw [← htgtE st hat]; exact hJ))
+        (hneq st hp hat) (fun J hJ => htgt J (by rw [← htgtE st hat]; exact hJ)) hfit
       have := noIoErr_step (Sio := Sio) Hsem
         (by simp only [IoCovers]; exact ⟨k, child d bs, child d' bt, rfl, hS, hfit.1, hfit.2⟩)
         ⟨_, st'', hst'', rfl⟩

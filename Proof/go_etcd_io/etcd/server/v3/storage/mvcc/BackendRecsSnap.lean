@@ -44,16 +44,16 @@ theorem keyReadSnapR_false (View : Qp → Bucket → IProp GF) (RT NC NC' : IPro
 theorem isKeyBackendGR_of_G {RO : IProp GF} (bi : GoInterfaceOk) (View : Qp → Bucket → IProp GF)
     (RT WT NC NC' : IProp GF) (r : CmpRecs) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF)
-    (HF : val → IProp GF) (Req : IProp GF → IProp GF → IProp GF)
+    (HF : val → IProp GF) (Req : IProp GF → (backend.Data → IProp GF) → IProp GF) (Syn : backend.Data → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
     (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
-    isKeyBackendG (GF := GF) (GoInterface.ok bi) View RT WT NC' PutOk Del W Wi Dep Cmp P HF Req
+    isKeyBackendG (GF := GF) (GoInterface.ok bi) View RT WT NC' PutOk Del W Wi Dep Cmp P HF Req Syn
         Rb Bt SR SRh MW HN RO ∗
       □ (∀ (q : Qp) (m : Bucket),
         {{ View q m ∗ RT }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
         {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); View q m ∗
             ∃ L : IProp GF, L ∗ keyReadSnapR View RT NC r Del true rt m L }}) ⊢
-    isKeyBackendGR (GoInterface.ok bi) View RT WT NC r PutOk Del W Wi Dep Cmp P HF Req Rb Bt SR
+    isKeyBackendGR (GoInterface.ok bi) View RT WT NC r PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR
       SRh MW HN RO := by
   iintro ⟨#H, #HR⟩
   iunfold isKeyBackendG at H

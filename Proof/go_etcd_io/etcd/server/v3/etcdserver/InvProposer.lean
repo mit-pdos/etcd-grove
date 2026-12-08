@@ -23,7 +23,7 @@ fresh-data tokens; every token is of data that decode to a request claimed under
 proposer that claims a fresh id for its data mints the data's token: `srv_claim_mint`; and, since
 2026-10-16, stage R7b, the read contexts' mint `srvRdFreshInv`: the read loop's request ids mint
 raft's fresh read-context tokens and read credits, `srvRdFresh_mint`), and (2026-10-14,
-unit T1) the **KV invariant** (`kvInv ρ.raft ρ.kv`: the server's half of raft's committed log with
+unit T1) the **KV invariant** (`kvInvOff ρ.raft ρ.kv`: the server's half of raft's committed log with
 the KV ghost state; a proposal's update is built from it, `kv_prop_au`; until then the client
 log's other half, `srvCLogInv`, and a trivial update).
 
@@ -40,6 +40,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.RecvLimit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
 public import Proof.go_etcd_io.etcd.server.v3.features.Defs
 public import Spec.google_golang_org.protobuf.proto.MarshalIRR
+public import Spec.go_etcd_io.raft.v3.Api
 public import Perennial.Golang.Theory.Chan.Idioms.Broadcast
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Defs
@@ -192,9 +193,10 @@ variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 /-- **The `*pb.InternalRaftRequest` `p` holds `rq` but for its `Header`** (persistent): every
 field but `Header` read-only, as `apply.internalRaftRequestFullIs` (kvscw-r1, 2026-12-06: with the
 compaction's `Physical` and the `DowngradeVersionTest`'s `Ver`, which `proto.Marshal` reads; kvscw-r1d: with the
-presence-only sub-messages' `unknownFields`, `apply.presentUfIs`). -/
+presence-only sub-messages' `unknownFields`, `apply.presentUfIs`; F1's fix, the same day: and every other
+sub-message's and its own, `apply.irrUfNoHdrIs`). -/
 def irrNoHdrIs (p : Loc) (rq : apply.IRRModel) : IProp GF :=
-  iprop(⌜p ≠ null⌝ ∗
+  iprop((⌜p ≠ null⌝ ∗
     structFieldRef etcdserverpb.InternalRaftRequest go!"ID" p ↦□ rq.id ∗
     apply.irrField p go!"Range" (fun l => apply.optReqIs l rq.range txn.rangeRequestIs) ∗
     apply.irrField p go!"Put" (fun l => apply.optReqIs l rq.put txn.putRequestIs) ∗
@@ -234,7 +236,8 @@ def irrNoHdrIs (p : Loc) (rq : apply.IRRModel) : IProp GF :=
     apply.irrField p go!"ClusterMemberAttrSet"
       (fun l => apply.optReqIs l rq.clusterMemberAttrSet apply.memberAttrSetIs) ∗
     apply.irrField p go!"DowngradeInfoSet" (fun l => apply.optReqIs l rq.downgradeInfoSet apply.downgradeInfoSetIs) ∗
-    apply.irrField p go!"DowngradeVersionTest" (fun l => apply.downgradeVersionTestIs l rq.downgradeVersionTest))
+    apply.irrField p go!"DowngradeVersionTest" (fun l => apply.downgradeVersionTestIs l rq.downgradeVersionTest)) ∗
+    apply.irrUfNoHdrIs p rq)
 
 instance irrNoHdrIs_persistent (p : Loc) (rq : apply.IRRModel) :
     Persistent (irrNoHdrIs (GF := GF) p rq) := by
@@ -306,9 +309,10 @@ theorem deletePermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IP
     rqShape_of_plain _ hpl (by rw [hk]; decide), rfl⟩
   unfold reqKVOp; rw [hk]; rfl
 
-/-- **A writing transaction's permission is its proposal's** (2026-10-15, unit T2). -/
+/-- **A writing transaction's permission is its proposal's** (2026-10-15, unit T2), of a wire
+transaction whose puts name the lease `0` under `IgnoreLease` (`hz`, kvscw P5: `checkPutRequest`'s). -/
 theorem txnPermit_reqPropOk (γk : KVNames) (tw : txn.TxnModelW) (Q : KVState → IProp GF)
-    (γc : GName) (wl : Option KVWl) :
+    (γc : GName) (wl : Option KVWl) (hz : tw.wireOk) :
     kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.txn tw.toModel)⌝ ∗ txnPermit γk tw.toModel Q ⊢
       reqPropOk γk (irrTxn tw) (fun L => kvRes γc Q (kvStateOf (kvModel γk L))) := by
   unfold txnPermit
@@ -328,8 +332,9 @@ theorem txnPermit_reqPropOk (γk : KVNames) (tw : txn.TxnModelW) (Q : KVState �
     unfold plainCover
     rw [hk]
     refine ⟨by simp [apply.noSideEffect, irrTxn, apply.irrEmpty],
-      by simp [apply.needAdminPermission, irrTxn, apply.irrEmpty], ?_⟩
-    intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.1
+      by simp [apply.needAdminPermission, irrTxn, apply.irrEmpty], ?_, ?_⟩
+    · intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.1
+    · intro tw' h; simp only [irrTxn, Option.some.injEq] at h; subst h; exact hz
   refine ⟨⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_,
     rqShape_of_txn _ hpl hk ?_ ?_, rfl⟩
   · unfold reqKVOp; rw [hk]; rfl
@@ -483,7 +488,7 @@ def srvReqFieldsAt (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields)
       (structFieldRef raftNode go!"raftNodeConfig" (structFieldRef EtcdServer go!"r" s)) ↦□ v.tr ∗
     srvPeersOk v.cluster v.cid v.tr ∗
     srvIndexInvs s E ∗
-    srvMintInv ρ ∗ kvInv ρ.raft ρ.kv ∗ kvCertInv ρ.raft ρ.kv ∗
+    srvMintInv ρ ∗ kvInvOff ρ.raft ρ.kv ∗ kvCertInvOff ρ.raft ρ.kv ∗
     ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧ v3rpc.etcdMaxRequestBytesOk (uint.nat v.maxReq)⌝)
 
 instance srvReqFieldsAt_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
@@ -514,17 +519,17 @@ theorem isServerReq_fields (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
   iintro ⟨H, -⟩
   iexact H
 
-/-- **The cluster's workload pin, from its KV invariant** (FIT (A) step 2): `kvWork`'s, persistent. -/
+/-- **The cluster's workload pin, from its KV invariant** (FIT (A) step 2): `kvWorkOff`'s, persistent. -/
 theorem kvInv_pin (γ : ServerRaftNames) (γk : KVNames) (M : CoPset) (hM : ↑kvN ⊆ M) :
-    ⊢ kvInv (GF := GF) γ γk ={M}=∗ ∃ wl, kvWlIs γk wl := by
+    ⊢ kvInvOff (GF := GF) γ γk ={M}=∗ ∃ wl, kvWlIs γk wl := by
   iintro #Hinv
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, -⟩
   have HkvM : (↑kvMainN : CoPset) ⊆ M := fun p hp => hM p (kvMainN_sub p hp)
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   ihave #Hpin : iprop(∃ wl, kvWlIs (GF := GF) γk wl) $$ []
-  · iunfold kvWork at Hw
+  · iunfold kvWorkOff at Hw
     icases Hw with ⟨-, -, %wl0, #Hp, -⟩
     iexists wl0; iexact Hp
   imod Hclose $$ [HL Hσ HG] with -
@@ -597,10 +602,12 @@ def ctxPropErrIs (err : GoInterface) : IProp GF :=
 instance ctxPropErrIs_persistent (err : GoInterface) : Persistent (ctxPropErrIs (GF := GF) err) := by
   unfold ctxPropErrIs; infer_instance
 
-/-- **The marshal's error** (persistent; #84 (ii) S1, 2026-12-05): open, `MarshalIRR`'s failure arm (#84 (ii)
-F3): for now only what that axiom gives (`applyErrIs`), to be narrowed once its failure arm is. -/
+/-- **The marshal's error** (persistent; #84 (ii) S1, 2026-12-05; narrowed #84 part 2 (S1), 2026-12-06,
+coordinator-E #84 7455392381): what `proto.MarshalIRR.spec`'s failure arm gives, protobuf's own error
+(`proto.marshalErrIs`: not an `*errors.errorString`, so never an `errors.New` variable's value) with protobuf's
+message (`proto.marshalErrMsg`), no context error in its unwrap tree (`notCtxTree`), and `applyErrIs`. -/
 def marshalErrIs (err : GoInterface) : IProp GF :=
-  applyErrIs err
+  iprop(applyErrIs err ∗ notCtxTree err ∗ ⌜proto.marshalErrIs err⌝ ∗ v3rpc.errMsgP err proto.marshalErrMsg)
 
 instance marshalErrIs_persistent (err : GoInterface) : Persistent (marshalErrIs (GF := GF) err) := by
   unfold marshalErrIs; infer_instance
@@ -632,11 +639,11 @@ theorem propFailIs_auth (err : GoInterface) :
   iintro #H
   iright; ileft; iexact H
 
-theorem propFailIs_marshal (err : GoInterface) :
-    applyErrIs (GF := GF) err ⊢ propFailIs err := by
+theorem propFailIs_marshal (err : GoInterface) (h : proto.marshalErrIs err) :
+    applyErrIs (GF := GF) err ∗ notCtxTree err ∗ v3rpc.errMsgP err proto.marshalErrMsg ⊢ propFailIs err := by
   unfold propFailIs marshalErrIs
-  iintro #H
-  iright; iright; ileft; iexact H
+  iintro ⟨#Ha, #Hn, #Hm⟩
+  iright; iright; ileft; iframe #; ipureintro; exact h
 
 theorem propFailIs_rtl (e : GoInterfaceOk) :
     globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrRequestTooLarge ↦□ GoInterface.ok e ⊢ propFailIs (GF := GF) (GoInterface.ok e) := by
@@ -661,6 +668,173 @@ theorem propFailIs_stop (e : GoInterfaceOk) :
   unfold propFailIs txn.errVarIs
   iintro #H
   iright; iright; iright; iright; iright; iright; iexists e; iframe H; ipureintro; rfl
+
+/-! **Which proposal errors are not `ErrAuthNotEnabled`** (#84 part 2 (a6), coordinator-E #84 7447546812, conditioned
+7455392381): `processInternalRaftRequestOnce`'s failure arm says that, for an `Authenticate` request, the error is not
+auth's `ErrAuthNotEnabled` (`authNA`). Every source but the auth store's (`AuthInfoFromCtx`, called only when
+`r.Authenticate == nil`) is an `errors.New` variable of another message (etcdserver/errors', raft's (iv), context's
+`Canceled`), context's `DeadlineExceeded` (another type), or protobuf's marshal error (not an `*errorString`). -/
+
+/-- (a6)'s conjunct: for an `Authenticate` request, `err` is not `ErrAuthNotEnabled`. -/
+abbrev authNA (rq : apply.IRRModel) (err : GoInterface) : IProp GF :=
+  iprop(□ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False))
+
+/-- **`ErrAuthNotEnabled`'s value is an `*errorString` with auth's message cell** (auth's initializer). -/
+theorem authNotEnabled_cell (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      auth.authErrOf .authNotEnabled err -∗
+      ∃ x : Loc, ⌜err = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x⌝ ∗
+        EtcdGrove.errStrCell x go!"auth: authentication is not enabled" := by
+  iintro #Hpkg #Ha
+  ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HVC⟩
+  ihave #Hc := EtcdGrove.errVarCells_mem
+    (X := auth.AuthErr.authNotEnabled.var) (m := go!"auth: authentication is not enabled")
+    (by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs]) $$ HVC
+  iunfold EtcdGrove.errVarCell at Hc
+  icases Hc with ⟨%x, #Hx, #Hcell⟩
+  iunfold auth.authErrOf at Ha
+  icases Ha with ⟨%ei, #Hei, %He⟩
+  icombine Hx Hei gives %Heq
+  iexists x
+  iframe Hcell
+  ipureintro
+  rw [He]
+  first | exact Heq.symm | exact Heq
+
+/-- An `errors.New` variable whose cell holds another message is not `ErrAuthNotEnabled`. -/
+theorem errVarCell_not_authNotEnabled (X m : GoString) (err : GoInterface)
+    (hm : m ≠ go!"auth: authentication is not enabled") :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      EtcdGrove.errVarCell X m -∗ globalAddr X ↦□ err -∗ auth.authErrOf .authNotEnabled err -∗ False := by
+  iintro #Hpkg #HcX #HX #Ha
+  ihave ⟨%x, %Hx, #Hcell⟩ := authNotEnabled_cell err $$ Hpkg Ha
+  iunfold EtcdGrove.errVarCell at HcX
+  icases HcX with ⟨%y, #Hy, #Hcy⟩
+  icombine HX Hy gives %Heq
+  rw [Hx] at Heq
+  injection Heq with Heq
+  injection Heq with _ Hv
+  have hxy : x = y := go.intoVal_inj (V := Loc) Hv
+  subst hxy
+  iunfold EtcdGrove.errStrCell at Hcell Hcy
+  icombine Hcell Hcy gives %Hmm
+  exfalso; apply hm; first | exact Hmm.symm | exact Hmm
+
+/-- etcdserver/errors' messages are not auth's "not enabled". -/
+theorem errorsMsgs_ne_authNotEnabled :
+    ∀ p ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs,
+      p.2 ≠ go!"auth: authentication is not enabled" := by
+  intro p hp heq
+  have hm := List.mem_map_of_mem (f := Prod.snd) hp
+  rw [heq] at hm
+  revert hm
+  simp only [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs, List.map_cons, List.map_nil]
+  decide
+
+/-- An etcdserver/errors variable's error is not `ErrAuthNotEnabled`. -/
+theorem authNA_errVar (rq : apply.IRRModel) (X : GoString)
+    (hX : X ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs.map Prod.fst) (e : GoInterfaceOk) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      globalAddr X ↦□ GoInterface.ok e -∗ authNA rq (GoInterface.ok e) := by
+  obtain ⟨⟨X', msg⟩, hmem, rfl⟩ := List.mem_map.1 hX
+  iintro #Hpa #Hpe #HX
+  ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpe
+  icases Hei with ⟨-, -, #HEC⟩
+  ihave #Hc := EtcdGrove.errVarCells_mem hmem $$ HEC
+  unfold authNA
+  iintro !> %_ #Ha
+  iapply (errVarCell_not_authNotEnabled X' msg _ (errorsMsgs_ne_authNotEnabled _ hmem)) $$ Hpa Hc HX Ha
+
+/-- A context error is not `ErrAuthNotEnabled`: `Canceled`'s cell holds another message, `DeadlineExceeded` is
+another type. -/
+theorem isCtxErr_not_authNotEnabled (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      _root_.Perennial.context.isCtxErr err -∗ auth.authErrOf .authNotEnabled err -∗ False := by
+  iintro #Hpkg #Hc #Ha
+  ihave ⟨%x, %Hx, #Hcell⟩ := authNotEnabled_cell err $$ Hpkg Ha
+  iunfold _root_.Perennial.context.isCtxErr at Hc
+  icases Hc with (⟨-, %y, %hy, #Hs⟩ | ⟨-, %hv⟩)
+  · rw [Hx] at hy
+    injection hy with hy
+    injection hy with _ Hv
+    have hxy : x = y := go.intoVal_inj (V := Loc) Hv
+    subst hxy
+    iunfold EtcdGrove.errStrCell at Hcell
+    icombine Hcell Hs gives %Hmm
+    exact absurd Hmm (by decide)
+  · rw [Hx] at hv
+    injection hv with hv
+    injection hv with hty
+    simp [_root_.Perennial.context.deadlineExceededError.ty] at hty
+
+/-- raft's `Propose` errors are not `ErrAuthNotEnabled` (raft's cells, (iv); context errors). -/
+theorem authNA_raft (rq : apply.IRRModel) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 -∗ raftPropErrIs err -∗ authNA rq err := by
+  iintro #Hpa #Hpr #Hr
+  ihave ⟨-, -, #HcS, #HcP⟩ := raft.errVarMsgs $$ Hpr
+  unfold authNA
+  iintro !> %_ #Ha
+  iunfold raftPropErrIs at Hr
+  icases Hr with (%Hn | #Hs | #Hp | #Hc)
+  · iunfold auth.authErrOf at Ha
+    icases Ha with ⟨%ei, -, %He⟩
+    subst Hn; cases He
+  · iapply (errVarCell_not_authNotEnabled _ go!"raft: stopped" err (by decide)) $$ Hpa HcS Hs Ha
+  · iapply (errVarCell_not_authNotEnabled _ go!"raft proposal dropped" err (by decide)) $$ Hpa HcP Hp Ha
+  · iapply isCtxErr_not_authNotEnabled err $$ Hpa Hc Ha
+
+/-- `parseProposeCtxErr`'s errors (etcdserver/errors') are not `ErrAuthNotEnabled`. -/
+theorem authNA_ctxProp (rq : apply.IRRModel) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      ctxPropErrIs err -∗ authNA rq err := by
+  iintro #Hpa #Hpe #Hc
+  unfold ctxPropErrIs txn.errVarIs
+  icases Hc with (⟨%e, #H, %He⟩ | ⟨%e, #H, %He⟩ | ⟨%e, #H, %He⟩ | ⟨%e, #H, %He⟩) <;> subst He <;>
+    iapply (authNA_errVar rq _ (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) e)
+      $$ Hpa Hpe H
+
+/-- Protobuf's marshal error is not `ErrAuthNotEnabled`: it is not an `*errorString` (`proto.marshalErrIs`). -/
+theorem authNA_marshal (rq : apply.IRRModel) (err : GoInterface) (h : proto.marshalErrIs err) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢ authNA rq err := by
+  iintro #Hpa
+  unfold authNA
+  iintro !> %_ #Ha
+  ihave ⟨%x, %Hx, -⟩ := authNotEnabled_cell err $$ Hpa Ha
+  ipureintro
+  subst Hx
+  rcases h with h | ⟨t, l, h, ht⟩
+  · injection h with h
+    injection h with hty
+    first
+      | (simp [google_golang_org.protobuf.internal.impl.errInvalidUTF8.ty] at hty)
+      | cases hty
+  · injection h with h
+    injection h with hty
+    injection hty with hty
+    exact ht hty.symm
+
+/-- A request other than `Authenticate`: (a6)'s conjunct holds of any error. -/
+theorem authNA_notAuthn (rq : apply.IRRModel) (err : GoInterface) (h : rq.authenticate = none) :
+    ⊢ authNA (GF := GF) rq err := by
+  unfold authNA
+  iintro !> %hne
+  exact (hne h).elim
+
+/-- **`Authenticate`'s errors** (persistent; #84 part 2 (S2), 2026-12-06): the read index's
+(`readErrIs`), `CheckPassword`'s or the apply's (auth error variables, `ErrAuthNotEnabled` included:
+`authErrVarAnyIs`, #84 part 2 (A)), the
+proposal's (`propFailIs`). -/
+def authnErrIs (err : GoInterface) : IProp GF :=
+  iprop(readErrIs err ∨ authErrVarAnyIs err ∨ propFailIs err)
+
+instance authnErrIs_persistent (err : GoInterface) : Persistent (authnErrIs (GF := GF) err) := by
+  unfold authnErrIs; infer_instance
 
 /-- **The apply thread's answer to `rq'` was a success** with the response `resp`: it dispatched
 the request at the KV state `x` (its log `x.log`, the log the entry met), to `x'`

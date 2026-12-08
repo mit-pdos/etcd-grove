@@ -57,23 +57,23 @@ variable [MemStorReg GF]
 /-- **The kept backend's crash-mode open** (`specRestartAtM`'s `md0` at the slot's rows): the image's file `B.i0`, the
 old generation's payload `KB B.γr`, the certificate `IC0` saved at `gic0`, the crashed-side token `B.γt`. -/
 def srvBootMd0 (B : SrvRowsB GF) (KB : GName → Data → Data → IProp GF) (hKB : ∀ g Dl Dn, Timeless (KB g Dl Dn))
-    (IC0 : Data → IProp GF) (gic0 : GName) : BMode HasLC.hasLC GF :=
-  .crash B.i0 (KB B.γr) IC0 gic0 B.γt rfl (fun Dl Dn => hKB B.γr Dl Dn)
+    (IC0 : Data → Data → IProp GF) (Out0 : Data → IProp GF) (gic0 gout0 : GName) : BMode HasLC.hasLC GF :=
+  .crash B.i0 (KB B.γr) IC0 Out0 gic0 gout0 B.γt rfl (fun Dl Dn => hKB B.γr Dl Dn)
 
 /-- **The snapshot backend's crash-mode opens, over the renamed inode** (`specRestartAtM`'s `bmJ` at the slot's rows,
 as dist/crash's `srvRecMode`): the renamed file `is`, the new generation's payload `KB B.γr1`, the certificate `IC1`
 saved at `gic1`, the crashed-side token `B.γt1`. -/
 def srvBootMd1 (B : SrvRowsB GF) (KB : GName → Data → Data → IProp GF) (hKB : ∀ g Dl Dn, Timeless (KB g Dl Dn))
-    (IC1 : Data → IProp GF) (gic1 : GName) : Fs.Ino → BMode HasLC.hasLC GF :=
-  fun is => .crash is (KB B.γr1) IC1 gic1 B.γt1 rfl (fun Dl Dn => hKB B.γr1 Dl Dn)
+    (IC1 : Data → Data → IProp GF) (Out1 : Data → IProp GF) (gic1 gout1 : GName) : Fs.Ino → BMode HasLC.hasLC GF :=
+  fun is => .crash is (KB B.γr1) IC1 Out1 gic1 gout1 B.γt1 rfl (fun Dl Dn => hKB B.γr1 Dl Dn)
 
 theorem srvBootMd0_tagOf (B : SrvRowsB GF) (KB : GName → Data → Data → IProp GF)
-    (hKB : ∀ g Dl Dn, Timeless (KB g Dl Dn)) (IC0 : Data → IProp GF) (gic0 : GName) :
-    (srvBootMd0 B KB hKB IC0 gic0).tagOf = some B.i0 := rfl
+    (hKB : ∀ g Dl Dn, Timeless (KB g Dl Dn)) (IC0 : Data → Data → IProp GF) (Out0 : Data → IProp GF) (gic0 gout0 : GName) :
+    (srvBootMd0 B KB hKB IC0 Out0 gic0 gout0).tagOf = some B.i0 := rfl
 
 theorem srvBootMd1_tagOf (B : SrvRowsB GF) (KB : GName → Data → Data → IProp GF)
-    (hKB : ∀ g Dl Dn, Timeless (KB g Dl Dn)) (IC1 : Data → IProp GF) (gic1 : GName) (is : Fs.Ino) :
-    (srvBootMd1 B KB hKB IC1 gic1 is).tagOf = some is := rfl
+    (hKB : ∀ g Dl Dn, Timeless (KB g Dl Dn)) (IC1 : Data → Data → IProp GF) (Out1 : Data → IProp GF) (gic1 gout1 : GName) (is : Fs.Ino) :
+    (srvBootMd1 B KB hKB IC1 Out1 gic1 gout1 is).tagOf = some is := rfl
 
 /-- **The kept open's file input, lent from the rows** (law (L1); `specRestartAtM`'s `Fx -∗ newFileM … md0`; dist/crash:
 `srvOpen0Lent`): code's witness at `⟨w, .settled⟩` and its half of the backend path's claim give the crash-mode open's
@@ -117,8 +117,8 @@ exactly the facts that path gives for the revived pair `(j', Ds')`:
 * `uint.nat i < uint.nat j'`: the take's first premise `uint.Z m0.1 < uint.Z j` at the kept open's stored pair
   `m0 = (i, metaTermOf D)` (a pair at or below it, the torn arm's other disjunct, is not revived);
 * `metaIs Ds' (j', metaTermOf Ds')`: the take's meta keys of the revived data;
-* `srvImageM γ.authOn γ j' Ds'`: the member's snapshot directory's image at `j'` (`snapDir_take`'s, through the
-  contract's `snapDirPre … (srvImageM γ.authOn γ)` and the token `snapSaved γd j'`; it holds the pair's commit,
+* `srvImageM γ j' Ds'`: the member's snapshot directory's image at `j'` (`snapDir_take`'s, through the
+  contract's `snapDirPre … (srvImageM γ)` and the token `snapSaved γd j'`; it holds the pair's commit,
   `srvCIPair`).
 dist/crash discharges it with `srvStopLent` and `crashK.srvRecLawK` (the image as `bkImgAny`, `metaIdxOf Ds' = j'`,
 `metaIdxOf B.Dn < j'`). -/
@@ -128,7 +128,7 @@ def srvRevLaw (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaf
   iprop(srvStopLaw Wt ∗
     □ ∀ (j' : w64) (Ds' : Data),
       ⌜σ.b < uint.nat j' ∧ uint.nat i < uint.nat j' ∧ metaIs Ds' (j', metaTermOf Ds')⌝ -∗
-      srvImageM γ.authOn γ j' Ds' -∗
+      srvImageM γ j' Ds' -∗
       srvRecLaw cfg Wt B md0 md1 Kp j' Ds')
 
 /-- **The log facts law** (B4-R R15c, etcd-grove-03 #50 7458476581): every committed log the server's raft holds from
@@ -138,7 +138,7 @@ revived log `Ls'` is bound there with only that lower bound; each case keeps the
 own log (`L`, `Ls`), for which it holds no `srvRLogLb`. Its first argument is the form the revival arm binds
 (`dbImage`'s `⟨γ, [], 0⟩`), the `ServerRaftNames` `restart_clusterVerLogOk` takes (with `pre = []`, so its
 `clusterVerLogOk ([] ++ L')` is this law's `clusterVerLogOk L'`), at its mask `⊤`. dist/crash discharges it
-(`MemberCrashBoot`) from the stopped incarnation's `kvInv`, `srvRaftLogInv`: `restart_clusterVerLogOk`, and the vote
+(`MemberCrashBoot`) from the stopped incarnation's `kvInvOff`, `srvRaftLogInv`: `restart_clusterVerLogOk`, and the vote
 facts as `ApplyAllSnapLemmas`'s `hvotI`. -/
 def srvLogFactsLaw (γ : SrvRaft) : IProp GF :=
   iprop(∀ L' : List EntryModel, srvRLogLb ⟨γ, [], W64 0⟩ L' ={⊤}=∗
@@ -156,7 +156,7 @@ def bootstrapCrashContractK.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       -- (R10) the slot's rows: their namespace, code's witness, their outer binders, the payload, the open's certificate
       (Nk : Namespace) (Wt : RowPh → IProp GF) (B : SrvRowsB GF) (KT KP : IProp GF)
       (KB : GName → Data → Data → IProp GF) (hKB : ∀ g Dl Dn, Timeless (KB g Dl Dn))
-      (IC0 : Data → IProp GF) (gic0 : GName) (IC1 : Data → IProp GF) (gic1 : GName) (Kp : IProp GF),
+      (IC0 : Data → Data → IProp GF) (Out0 : Data → IProp GF) (gic0 gout0 : GName) (IC1 : Data → Data → IProp GF) (Out1 : Data → IProp GF) (gic1 gout1 : GName) (Kp : IProp GF),
     ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
       (σ.b = 0 → σ.base.term' = W64 0) ∧
       γ.cl.bootLen ≤ uint.nat i ∧
@@ -194,14 +194,14 @@ def bootstrapCrashContractK.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerC
         -- (R10, (L)) the open's certificate law at the crash mode, and the kept open's file input; (R15, (L4)) the
         -- revived snapshot's opens' certificate law, the caller's recovery resource and the torn revival's law;
         -- (R15c) the log facts law, for the revived log
-        bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (srvBootMd0 B KB hKB IC0 gic0) ∗
+        bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (srvBootMd0 B KB hKB IC0 Out0 gic0 gout0) ∗
         □ srvLogFactsLaw γ ∗
-        srvOpen0Law cfg Wt B (srvBootMd0 B KB hKB IC0 gic0) ∗
-        □ (∀ is : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (srvBootMd1 B KB hKB IC1 gic1 is)) ∗ Kp ∗
-        □ srvRevLaw cfg γ Wt B (srvBootMd0 B KB hKB IC0 gic0) (srvBootMd1 B KB hKB IC1 gic1) Kp σ i ∗
+        srvOpen0Law cfg Wt B (srvBootMd0 B KB hKB IC0 Out0 gic0 gout0) ∗
+        □ (∀ is : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (srvBootMd1 B KB hKB IC1 Out1 gic1 gout1 is)) ∗ Kp ∗
+        □ srvRevLaw cfg γ Wt B (srvBootMd0 B KB hKB IC0 Out0 gic0 gout0) (srvBootMd1 B KB hKB IC1 Out1 gic1 gout1) Kp σ i ∗
         srvRestartDirs cfg.DataDir' ∗
         (⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗
-          snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
           monoNatAuthOwn γm 1 c) ∗
         threadTok }}
@@ -219,12 +219,12 @@ def bootstrapCrashContractK.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerC
           (∃ (j' : w64) (is : Fs.Ino) (Ls' : List EntryModel) (Ds' : Data) (h : WalH GF),
             ⌜σ.b < uint.nat j' ∧ uint.nat i < uint.nat j' ∧ metaIs Ds' (j', metaTermOf Ds') ∧
               uint.nat j' = Ls'.length⌝ ∗
-            srvImageM γ.authOn γ j' Ds' ∗ srvRLogLb ⟨γ, [], W64 0⟩ Ls' ∗
+            srvImageM γ j' Ds' ∗ srvRLogLb ⟨γ, [], W64 0⟩ Ls' ∗
             bootOkRK cfg γ id N dir σ Hs j' Ls' Ds' M b (some is) (hw := some h) ∗
             srvHdlShot B.γhw h ∗ ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝ ∗
             Wt ⟨.handle, .open1 j'⟩)) ∗
           monoNatAuthOwn γm 1 c ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }})
 
 /-- **The crash contract's second case over the slot's rows, the `.snap.db` recovery** (`bootstrapCrashContract.recover`
@@ -236,7 +236,7 @@ def bootstrapCrashContractK.recover (cfg : go_etcd_io.etcd.server.v3.config.Serv
       -- (R10) as the first case's, with the snapshot backend's certificate and the caller's recovery resource `Kp`
       (Nk : Namespace) (Wt : RowPh → IProp GF) (B : SrvRowsB GF) (KT KP : IProp GF)
       (KB : GName → Data → Data → IProp GF) (hKB : ∀ g Dl Dn, Timeless (KB g Dl Dn))
-      (IC0 : Data → IProp GF) (gic0 : GName) (IC1 : Data → IProp GF) (gic1 : GName) (Kp : IProp GF),
+      (IC0 : Data → Data → IProp GF) (Out0 : Data → IProp GF) (gic0 gout0 : GName) (IC1 : Data → Data → IProp GF) (Out1 : Data → IProp GF) (gic1 gout1 : GName) (Kp : IProp GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       metaIs D (i, metaTermOf D) ∧
       walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
@@ -274,17 +274,17 @@ def bootstrapCrashContractK.recover (cfg : go_etcd_io.etcd.server.v3.config.Serv
         storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗
         -- (R10, (L)) the opens' certificate laws, the kept open's file input, the stop law, the caller's resource and
         -- the recovery law at the WAL snapshot's pair; (R15c) the log facts law, for the revived log
-        bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (srvBootMd0 B KB hKB IC0 gic0) ∗
+        bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (srvBootMd0 B KB hKB IC0 Out0 gic0 gout0) ∗
         □ srvLogFactsLaw γ ∗
-        □ (∀ is : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (srvBootMd1 B KB hKB IC1 gic1 is)) ∗
-        srvOpen0Law cfg Wt B (srvBootMd0 B KB hKB IC0 gic0) ∗
+        □ (∀ is : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (srvBootMd1 B KB hKB IC1 Out1 gic1 gout1 is)) ∗
+        srvOpen0Law cfg Wt B (srvBootMd0 B KB hKB IC0 Out0 gic0 gout0) ∗
         srvStopLaw Wt ∗ Kp ∗
-        srvRecLaw cfg Wt B (srvBootMd0 B KB hKB IC0 gic0) (srvBootMd1 B KB hKB IC1 gic1) Kp j Ds ∗
+        srvRecLaw cfg Wt B (srvBootMd0 B KB hKB IC0 Out0 gic0 gout0) (srvBootMd1 B KB hKB IC1 Out1 gic1 gout1) Kp j Ds ∗
         -- (R15, (L4)) the torn revival's law
-        □ srvRevLaw cfg γ Wt B (srvBootMd0 B KB hKB IC0 gic0) (srvBootMd1 B KB hKB IC1 gic1) Kp σ i ∗
+        □ srvRevLaw cfg γ Wt B (srvBootMd0 B KB hKB IC0 Out0 gic0 gout0) (srvBootMd1 B KB hKB IC1 Out1 gic1 gout1) Kp σ i ∗
         srvRestartDirs cfg.DataDir' ∗
         (⌜γ.snapLoc id = some γd ∧ c ≤ σ.b + 1⌝ ∗
-          snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
           monoNatAuthOwn γm 1 c) ∗
         threadTok }}
@@ -303,12 +303,12 @@ def bootstrapCrashContractK.recover (cfg : go_etcd_io.etcd.server.v3.config.Serv
           (∃ (j' : w64) (is : Fs.Ino) (Ls' : List EntryModel) (Ds' : Data) (h : WalH GF),
             ⌜σ.b < uint.nat j' ∧ uint.nat i < uint.nat j' ∧ metaIs Ds' (j', metaTermOf Ds') ∧
               uint.nat j' = Ls'.length⌝ ∗
-            srvImageM γ.authOn γ j' Ds' ∗ srvRLogLb ⟨γ, [], W64 0⟩ Ls' ∗
+            srvImageM γ j' Ds' ∗ srvRLogLb ⟨γ, [], W64 0⟩ Ls' ∗
             bootOkRK cfg γ id N dir σ Hs j' Ls' Ds' M b (some is) (hw := some h) ∗
             srvHdlShot B.γhw h ∗ ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝ ∗
             Wt ⟨.handle, .open1 j'⟩)) ∗
           monoNatAuthOwn γm 1 c ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }})
 
 /-- **`bootstrap`'s contract on a data directory a crash left, over the keep slot's lent rows** (the target that

@@ -36,6 +36,7 @@ public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WithTimeoutWeak
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.StartLaws
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
 
 @[expose] public section
 
@@ -279,7 +280,7 @@ local macro "renew_forward" : tactic => `(tactic| (
   subst Hln
   (try wp_auto)
   -- `if err := s.checkLeaseRenew(ctx, id); err != nil { return 0, err }`
-  wp_apply (hChk s E γl ctx1 _ tok id n m) $$ [HRD Htok] as %cerr ⟨HRD, Htok, #Hce, Hcok⟩
+  wp_apply (hChk s E γl ctx1 _ tok ρ.kv.au id n m) $$ [HRD Htok] as %cerr ⟨HRD, Htok, #Hce, Hcok⟩
   · iframe #; iframe HRD Htok; ipureintro; exact Hbound
   rcases cerr with cei | _
   · renew_err Hce
@@ -419,7 +420,7 @@ set_option hygiene false in
 /-- The leader's tail: `checkLeaseRenew`, then the lessor's `Renew`; on `ErrNotPrimary`, the fall
 through to the forwarding (the join's first disjunct). -/
 local macro "renew_leader_tail" : tactic => `(tactic| (
-  wp_apply (hChk s E γl ctx1 _ tok id n m) $$ [HRD Htok] as %cerr ⟨HRD, Htok, #Hce, Hcok⟩
+  wp_apply (hChk s E γl ctx1 _ tok ρ.kv.au id n m) $$ [HRD Htok] as %cerr ⟨HRD, Htok, #Hce, Hcok⟩
   · iframe #; iframe HRD Htok; ipureintro; exact Hbound
   rcases cerr with cei | _
   · renew_ret Hce
@@ -544,9 +545,8 @@ theorem EtcdServer.LeaseRenew.wp_proof
   ihave #Hlib1 := Hlibw $$ Hlib
   ihave #Hnet1 := Hnetw $$ Hnet
   ihave #Hcause1 := Hcausew $$ Hcause
-  ihave #HtokE := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
-  ihave #HtokA : □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
-  · iintro !> %h; iapply HtokE; ipureintro; exact h
+  ihave #HtokE := auth.ctxToken_transfer_gate ρ.kv.au ctx ctx1 tok $$ [$Hmd1 $HtokC]
+  ihave #Hdis := isServerReadM_disabledGate ρ.kv.au s E γr $$ Hr
   iunfold trace.isSpan at Hsp
   icases Hsp with ⟨%si, %Hsi, #HEnd, -, -⟩
   subst Hsi

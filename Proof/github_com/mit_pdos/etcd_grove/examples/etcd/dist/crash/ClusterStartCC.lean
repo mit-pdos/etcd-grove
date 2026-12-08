@@ -12,7 +12,7 @@ hence this module is listed in `etc/tier-linking.txt`, and `ClusterStartC.lean`,
 * `memberShareD_ok`, `memberShares_ok`: the start's `ClusterOk` read off a member's share (pure, the share kept): what
   P4's `Hcok`/`Hγb` take of the names (`clusterStartDC`'s post is not widened: its every member's share has it).
 * `clusterStartDCC`: over named hypotheses only, every one a linked result or a law its linking module passes
-  (P4's `hboot`, `hcrash`, `hNS`, `hServe`, `wp_MarshalBoot`, `wp_bootstrap_dist`, `hCrashC`, and P3's `hFirst`), at
+  (P4's `hboot`, `hcrash`, `hNSF`, `hNSC`, `hServe`, `wp_MarshalBoot`, `hBK`, `hCrashC`, and P3's `hFirst`), at
   T10's backend keeps `KeepB`/`KeepBc` (binders, as in P4 and P6: no instance exists yet).
 -/
 module
@@ -84,8 +84,8 @@ end share
 
 section crash
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdFsSemOk
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 set_option maxHeartbeats 1600000 in
 /-- **The cluster's start with crashing members** (proved P4-35): for a well-formed deployment `d` of the first
@@ -100,11 +100,13 @@ from a start state `σ` with `ServerStart m σ`, the machine's file start resour
 P3, from the member's share). Over named hypotheses only, which its linking module passes, quantified over the
 names `c` the start chooses and the member `i`:
 * P4's (`member_crash_boot`'s, see there): `hboot` (P3's `memberGen_boot.law`), `hcrash` (P6's
-  `memberGenS_crash_law_holds` at `etcdCQ`), `hNS` (`NewServer.arm.law` at the generation's custody, one-spec M3; until then `NewServer.crashAware_dist.law`),
-  `hServe` (`Serve_dist.specCanon`), `wp_MarshalBoot`, `wp_bootstrap_dist` (`bootstrap.wp_proof_dist`), and `hCrashC`
+  `memberGenS_crash_law_holds` at `etcdCQ`), `hNSF`/`hNSC` (`NewServer.arm.law` at the generation's custody, one-spec M3,
+  its `fresh` and `crashed` cases, hNS H1; until then `NewServer.crashAware_dist.law`),
+  `hServe` (`Serve_dist.specCanon`), `wp_MarshalBoot`, `hBK` (hNS H3: the open law `bootstrap.firstK.law`; until then
+  `wp_bootstrap_dist`, `bootstrap.wp_proof_dist`), and `hCrashC`
   (`bootstrap.specCrashContract`, proved by S5: the server Link's `wp_bootstrapCrashContract`; until M-1 the interim law C-I2);
 * `hFirst`: P3's `memberFirst_of_share.law` (the first generation from the start's share), not proved yet.
-`KeepB`/`KeepBc` (T10's open and closed backend keeps) are binders, at which `hcrash` and `hNS` are stated. -/
+`KeepB`/`KeepBc` (T10's open and closed backend keeps) are binders, at which `hcrash`, `hNSF` and `hNSC` are stated. -/
 theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -127,17 +129,22 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
           (memberCrash.memberKeepFOf (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc)
           KeepB KeepBc)
         etcdCQ)
-    (hNS : ∀ (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ds : DirState)
-      (on : Bool),
+    (hNSF : ∀ (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF)
+        (ctxs : List (List w8)),
       NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
           (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
-        ds on)
+        (.fresh ctxs))
+    (hNSC : ∀ (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (w : DirImage),
+      NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+        (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
+          (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
+        (.crashed w))
     (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
-    (wp_bootstrap_dist : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
-      _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hBK : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
+      _root_.Perennial.EtcdGrove.bootstrap.firstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hCrashC : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hFirst : ∀ (c : ClusterNames) (i : Nat), memberFirst_of_share.law c d boot i) :
@@ -174,7 +181,7 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
     simp only [memberClOk, memberClD, memberClOf]
     exact ⟨Hok.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.1,
       Hok.2.2.2.1, Hok.2.2.2.2.1, hlog, Hok.1, Hok.2.2.2.2.2.2.2.2.2.2.2.1,
-      Hok.2.2.2.2.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
+      Hok.2.2.2.2.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
   have Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot :=
     ⟨Hok.2.2.1, by rw [Hok.2.2.1]; exact Hok.2.1⟩
   imodintro
@@ -193,7 +200,7 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
   · ipureintro
     intro i m env hm hE hB
     exact member_crash_boot d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv env hE hB Hfips Hmux c i m hm Hcok KeepB KeepBc
-      (hboot c i) (hcrash c i) (hNS i) hServe wp_MarshalBoot wp_bootstrap_dist hCrashC Hγb
+      (hboot c i) (hcrash c i) (hNSF i) (hNSC i) hServe wp_MarshalBoot hBK hCrashC Hγb
   iapply (BigSepL.bigSepL_mono (fun {i m} hm => ?_)) $$ Hms
   iintro Hsh %L %σ %hL %hth %hS Hfs Hgs
   iapply (hFirst c i L m σ hL hm hS) $$ Hsh Hfs Hgs

@@ -62,7 +62,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
     (hM : E.authMode = .on γa) (hlen : uint.Z ai = A.length)
     (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []]) :
     mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗ ⌜authBucketsAt sa D⌝ ∗
-      isServerM true s γ ci TM E ρ γr ∗
+      isServerM s γ ci TM E ρ γr ∗
       kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ⊢
       |={⊤}=> kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗
         □ (srvNet (GF := GF) γr.raft.raft).img ai D := by
@@ -76,12 +76,11 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   icases Hat with ⟨-, -, Hki⟩
   ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hki
   ihave #Hinvs := srvKVInvsM_true s E γr $$ Hki
-  iunfold srvKVInvsOn at Hinvs
+  iunfold srvKVInvs at Hinvs
   icases Hinvs with ⟨#HkI, -, #HrI, -, -, -, %Hrows0, %Hrows1, -⟩
   have Hrows := And.intro Hrows0 Hrows1
   ihave %hraft := srvRaftLogInv_fresh γr.raft $$ HrI
   imod (kvInvOn_ch0 γr.raft γr.kv) $$ HkI with %hch
-  imod (kvInvOn_authOn γr.raft γr.kv) $$ HkI with %hao
   iunfold kvAppliedOn at Hka
   icases Hka with ⟨Hal, %Hch'⟩
   iunfold kvAppliedLOn at Hal
@@ -103,7 +102,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   have hsa : sa = kvAuth γr.kv A := by unfold kvAuth; rw [← Hl]
   iintro !>
   simp only [srvNet]
-  rw [hao, srvImageM_on]
+  rw [srvImageM_on]
   iunfold srvImageOn
   -- (keepfix (c) step 1, G5) the term row, the window's (`mergedImgM`)
   iframe Hrow
@@ -120,7 +119,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   have hz : uint.Z (W64 0) = 0 := rfl
   rw [hM] at hrest
   -- (auth-lease S3a §5) the window's table is the mode-`on` model's (empty in a cluster granting none)
-  have hT : (if E.lg then appliedTableM (auth.AuthMode.on γa).isOn γr A else []) =
+  have hT : (if E.lg then appliedTableM γr A else []) =
       kvLeases γr.kv (γr.raft.pre ++ A) := by
     cases hlg : E.lg
     · have hl0 : γr.kv.lm = .none := hlm.trans (apply.AEnv.lm_of_lg_false hlg)
@@ -138,7 +137,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
     simpa [hpre] using h
   · rw [← hsa]; exact hau
   · exact hre
-  · -- (claim tie step 4, A3) the window's claim, the mode on's (`srvClaimM true`)
+  · -- (claim tie step 4, A3) the window's claim, the mode on's (`srvClaimM`)
     rw [hcl, hM]; simp [auth.AuthMode.isOn, srvClaimM, hpre]
 
 end proof

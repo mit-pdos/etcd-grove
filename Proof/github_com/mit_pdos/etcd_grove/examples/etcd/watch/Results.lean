@@ -40,7 +40,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.watch.Assumptions]
 
 /-- **`Main` does not panic** (`Link.lean`'s `etcd_watch.wp_Main`). -/
-theorem watchkv_Main [HasExt clockExt] [HasExt reflectExt] :
+theorem watchkv_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_watch.Main.spec (GF := GF) (hG := hG) :=
   etcd_watch.wp_Main
 

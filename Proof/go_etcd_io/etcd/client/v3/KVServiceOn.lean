@@ -167,99 +167,11 @@ def etcdRangeSpecOn (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (cid mi
     GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse :=
   etcdRangeSpecOnW T E γr cid mid
 
-/-! ### Nested transactions' shape (`notes/txn-nested.md`, N2-N4) -/
+-- (kvscw P4, #84) The nested transactions' shape (`opPutKeys`, ..., `txnNestOk`) moved to
+-- `TxnRefusal.lean`, the view spec's vocabulary.
 
-mutual
-/-- The keys an operation puts, at any depth, both branches. -/
-def opPutKeys : TxnOp → List GoString
-  | .put k _ _ => [k]
-  | .putKeep k _ => [k]
-  | .putIgnVal k _ => [k]
-  | .txn _ ts es => opsPutKeys ts ++ opsPutKeys es
-  | _ => []
 
-/-- The keys a list of operations puts, at any depth. -/
-def opsPutKeys : List TxnOp → List GoString
-  | [] => []
-  | op :: ops => opPutKeys op ++ opsPutKeys ops
-end
-
-mutual
-/-- The deletes of an operation, at any depth, both branches. -/
-def opDelOps : TxnOp → List OpFull
-  | .delete o => [o]
-  | .txn _ ts es => opsDelOps ts ++ opsDelOps es
-  | _ => []
-
-/-- The deletes of a list of operations, at any depth. -/
-def opsDelOps : List TxnOp → List OpFull
-  | [] => []
-  | op :: ops => opDelOps op ++ opsDelOps ops
-end
-
-/-- A nested transaction `u` puts no key (at any depth) that a delete of `v` (at any depth)
-covers, in the model's sense of a range (`inRange`: the key alone, from the key on for `[0]`,
-`[key, rangeEnd)` otherwise). Constrains nothing unless `u` is a nested transaction. -/
-def sibOkT (u v : TxnOp) : Prop :=
-  match u with
-  | .txn _ _ _ => ∀ k ∈ opPutKeys u, ∀ o ∈ opDelOps v, inRange o.key o.base.rangeEnd k = false
-  | _ => True
-
-mutual
-/-- **No nested transaction puts a key a later sibling deletes**, at every level (the model's
-reading of the server's `ReqOp.siblingSafe`; `issues/etcd-txn-check-intervals-sibling.md`: the case
-`checkIntervals` does not check). -/
-def txnSibSafe : TxnOp → Prop
-  | .txn _ ts es => txnSibSafeL ts ∧ txnSibSafeL es
-  | _ => True
-
-/-- `txnSibSafe` of each operation, and `sibOkT` of each with every later sibling. -/
-def txnSibSafeL : List TxnOp → Prop
-  | [] => True
-  | u :: us => (∀ v ∈ us, sibOkT u v) ∧ txnSibSafe u ∧ txnSibSafeL us
-end
-
-/-- **A writing transaction's nested shape** (a premise; what the server's handler needs of a
-writing transaction beyond `txn.txnPlain`, inherited from its `kvDepPre`, D19c):
-no get at any depth a sort cut early by a limit (`txn.OpsNoCut`,
-`issues/etcd-range-sort-none-limit.md`), and no nested transaction putting a key a later sibling
-deletes (`txnSibSafeL`). A transaction of plain operations within the model has it
-(`txnNestOk_of_plain`). -/
-def txnNestOk (t : TxnModel) : Prop :=
-  txn.OpsNoCut t.thenOps ∧ txn.OpsNoCut t.elseOps ∧ txnSibSafeL t.thenOps ∧ txnSibSafeL t.elseOps
-
-/-- **A transaction of plain operations within the model has the nested shape** (L8). This is the
-one place a writing transaction's caller still meets `txnModelIn`: the source of `OpsNoCut` for a
-plain transaction. -/
-theorem txnNestOk_of_plain (t : TxnModel) (hp : TxnModel.plain t) (hin : txnModelIn t) :
-    txnNestOk t := by
-  have hnc : ∀ ops : List TxnOp, (∀ op ∈ ops, TxnOp.plain op) →
-      (∀ o : OpFull, TxnOp.get o ∈ ops → ¬ txn.cutEarly o) → txn.OpsNoCut ops := by
-    intro ops hp hc
-    induction ops with
-    | nil => trivial
-    | cons op ops ih =>
-      refine ⟨?_, ih (fun op' h => hp op' (List.mem_cons_of_mem _ h))
-        (fun o h => hc o (List.mem_cons_of_mem _ h))⟩
-      cases op with
-      | get o => exact hc o List.mem_cons_self
-      | txn _ _ _ => exact (hp _ List.mem_cons_self).elim
-      | _ => trivial
-  have hss : ∀ ops : List TxnOp, (∀ op ∈ ops, TxnOp.plain op) → txnSibSafeL ops := by
-    intro ops hp
-    induction ops with
-    | nil => trivial
-    | cons op ops ih =>
-      have h0 := hp op List.mem_cons_self
-      refine ⟨fun v _ => ?_, ?_, ih (fun op' h => hp op' (List.mem_cons_of_mem _ h))⟩
-      · cases op with
-        | txn _ _ _ => exact h0.elim
-        | _ => trivial
-      · cases op with
-        | txn _ _ _ => exact h0.elim
-        | _ => trivial
-  exact ⟨hnc _ hp.1 (fun o h => (hin o (List.mem_append_left _ h)).2),
-    hnc _ hp.2 (fun o h => (hin o (List.mem_append_right _ h)).2), hss _ hp.1, hss _ hp.2⟩
+-- (kvscw T3, #84) `txnNestOk_of_plain` moved to `KVService.lean` (the members' `etcdTxnSpec_E`).
 
 theorem opDelOps_nil_of_mem : ∀ (us : List TxnOp), opsDelOps us = [] → ∀ v ∈ us, opDelOps v = []
   | [], _, v, hv => by cases hv
@@ -475,16 +387,23 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **etcd's `Put` in the auth mode `on`**: the update by `v3rpc.kvOpAuM`; the reply with the
-revision's lower bound with auth off, with the put's grant with auth on. (DRAFT, k8s etcd3 7c-1b, HS-4: the caller's error outcome at every description, `□ ∀ d, Ψe d`: no information on an error) -/
+revision's lower bound with auth off, with the put's grant with auth on. The error outcome (kvscw P4,
+#84; T2's arms with auth off, T4's `□ ∀ d, Ψe d` with auth on): at every description but the KV
+refusals' (`kvRefusalDescs`); at key-not-found's only with the update fired at a state where the put
+is refused (`putRefusedAt`: a flagged put of a missing key, `ErrKeyNotFound` at the apply). The two
+outcomes, reply and refusal, are alternatives (`∧`). -/
 def etcdPutSpecMW (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
     GrpcMd → OpFull → (PutRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (o : OpFull) (Φ : PutRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ F : mvcc.Log, srvApi.kvLogLb E.γs F ∗
+    iprop((□ ∀ d, ⌜on = true ∨ d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗
+      ∃ F : mvcc.Log, srvApi.kvLogLb E.γs F ∗
       ∃ Q : KVState → IProp GF, ⌜o.leaseID = W64 0 ∨ (on = true ∧ ρ.kv.lm = .revocable)⌝ ∗
         v3rpc.kvOpAuM on T E ρ (auth.mdTokenOf md) (.put o) Q ∗
-        ∀ m : PutRespM, putReplied E ρ.rd F o Q cid mid m -∗
+        ((∀ m : PutRespM, putReplied E ρ.rd F o Q cid mid m -∗
           (⌜on = false⌝ → kvRevLb ρ.rd.kv m.hdr.revision) -∗
-          (⌜on = true⌝ → v3rpc.writeGrantOn T E ρ (auth.mdTokenOf md) (irrPut o)) -∗ Φ m)
+          (⌜on = true⌝ → v3rpc.writeGrantOn T E ρ (auth.mdTokenOf md) (irrPut o)) -∗ Φ m) ∧
+         ((∃ σ : KVState, Q σ ∗ ⌜putRefusedAt o σ⌝) -∗
+          Ψe go_etcd_io.etcd.cache.v3.keyNotFoundDesc)))
 
 end defsHF
 
@@ -614,26 +533,44 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+/-- **The handler's refusal in the auth mode `on`**: `txnRefusal` with auth off; none with auth on, where
+the error outcome stays T4's `□ ∀ d, Ψe d` and the auth-on servers' budgets are not tied to `etcdMaxTxnOps`
+(kvscw P4, #84). -/
+def txnRefusalM (on : Bool) (t : TxnModel) : Option v3rpc.CheckErr :=
+  if on then none else txnRefusal t
+
 /-- **etcd's `Txn` in the auth mode `on`**: a writing one's update by `v3rpc.kvOpAuM`, the
 transaction plain or, at the revocable lease mode, plain but for its puts' leases (`txnPlainL`; in either
 auth mode since the `Serve_dist`-cone change 1 (a), 2026-12-07); the reply with
-the revision's lower bound with auth off, with the transaction's auth facts with auth on. (DRAFT, k8s etcd3 7c-1b, HS-4: the caller's error outcome at every description, `□ ∀ d, Ψe d`: no information on an error) -/
+the revision's lower bound with auth off, with the transaction's auth facts with auth on. The error
+outcome (kvscw P4, #84; T3's arms with auth off, T4's `□ ∀ d, Ψe d` with auth on): a transaction the
+handler's check refuses (`txnRefusal`) at its error's description, with no update; otherwise at every
+description but the KV refusals' (`kvRefusalDescs`), at key-not-found's only with the update fired at a
+state where the transaction is refused (`txnRefusedAt`), the reply and that refusal alternatives
+(`∧`). -/
 def etcdTxnSpecMW (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid : w64) : GrpcMd → TxnModel → (TxnRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (t : TxnModel) (Φ : TxnRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ⌜txn.txnReadonly t = true → txnModelIn t⌝ ∗
+    match txnRefusalM on t with
+    | some e => iprop((□ ∀ d, ⌜on = true ∨ d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗
+        Ψe e.desc)
+    | none =>
+    iprop((□ ∀ d, ⌜on = true ∨ d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗
+      ⌜txn.txnReadonly t = true → txnModelIn t⌝ ∗
       ∃ Q : KVState → IProp GF,
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
-            (txn.txnPlain t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
+            (txn.txnPlain t ∨ (on = false ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
             txnNestOk t⌝ ∗
           v3rpc.kvOpAuM on T E ρ (auth.mdTokenOf md) (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log) (n : Nat), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗
-      ∀ m : TxnRespM, txnReplied E ρ.rd γr c F t Q cid mid m -∗
+      ((∀ m : TxnRespM, txnReplied E ρ.rd γr c F t Q cid mid m -∗
         (⌜on = false⌝ → txnRevLb ρ.rd.kv t m) -∗
-        (⌜on = true⌝ → txnAuthOn T E ρ γr c n (auth.mdTokenOf md) t) -∗ Φ m)
+        (⌜on = true⌝ → txnAuthOn T E ρ γr c n (auth.mdTokenOf md) t) -∗ Φ m) ∧
+       ((∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt t σ⌝) -∗
+        Ψe go_etcd_io.etcd.cache.v3.keyNotFoundDesc)))
 
 end defsHF
 
@@ -734,7 +671,8 @@ theorem etcdPutSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ 
   intro md o Φ Ψe
   unfold etcdPutSpecOn etcdPutSpecOnW etcdPutSpecM etcdPutSpecMW
   iintro ⟨#HΨe, %F, #HF, %Q, %Hl, Hau, Hk⟩
-  iframe HΨe
+  isplitr
+  · iintro !> %d -; iapply HΨe
   iexists F
   iframe HF
   iexists Q
@@ -742,10 +680,12 @@ theorem etcdPutSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ 
   · ipureintro; exact Hl.imp id (fun h => ⟨rfl, h⟩)
   isplitl [Hau]
   · iapply (kvOpAuM_of_on T E ρ _ _ Q) $$ Hau
-  iintro %m Hm - Hg
-  iapply Hk $$ Hm
-  iapply Hg
-  ipureintro; rfl
+  isplit
+  · iintro %m Hm - Hg
+    iapply Hk $$ Hm
+    iapply Hg
+    ipureintro; rfl
+  · iintro -; iapply HΨe
 
 theorem etcdDeleteSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) :
@@ -791,8 +731,11 @@ theorem etcdTxnSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
       etcdTxnSpecM true T E ρ γr cid mid md t Φ Ψe := by
   intro md t Φ Ψe
   unfold etcdTxnSpecOn etcdTxnSpecOnW etcdTxnSpecM etcdTxnSpecMW
+  rw [show txnRefusalM true t = none from rfl]
+  simp only
   iintro ⟨#HΨe, %Hpl, %Q, Hd, %c, %F, %n, #Hc, #HF, #Hn, Hk⟩
-  iframe HΨe
+  isplitr
+  · iintro !> %d -; iapply HΨe
   isplitr
   · ipureintro; exact Hpl
   iexists Q
@@ -803,14 +746,16 @@ theorem etcdTxnSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
       · ipureintro; exact H
       iexact Ha
     · iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, H.2.1, H.2.2⟩
+      · ipureintro; exact ⟨H.1, H.2.1.imp id Or.inr, H.2.2⟩
       iapply (kvOpAuM_of_on T E ρ _ _ Q) $$ Ha
   iexists c, F, n
   iframe Hc HF Hn
-  iintro %m Hm - Hg
-  iapply Hk $$ Hm
-  iapply Hg
-  ipureintro; rfl
+  isplit
+  · iintro %m Hm - Hg
+    iapply Hk $$ Hm
+    iapply Hg
+    ipureintro; trivial
+  · iintro -; iapply HΨe
 
 /-- `etcdPutSpecMWl` at no restriction is `etcdPutSpecM` (FIT (A) step 2). -/
 theorem etcdPutSpecMWl_none (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
@@ -846,7 +791,8 @@ theorem etcdPutSpecM_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   iintro ⟨⟨%F, #HF, %Q, %Hl, Hau, Hk⟩, #HΨe⟩
   imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.put o) Q) $$ Hau with Hau
   imodintro
-  iframe HΨe
+  isplitr
+  · iintro !> %d -; iapply HΨe
   iexists F
   iframe HF
   iexists Q
@@ -854,10 +800,46 @@ theorem etcdPutSpecM_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   · ipureintro; exact Or.inl Hl
   isplitl [Hau]
   · iexact Hau
-  iintro %m Hm Hr -
-  iapply Hk $$ Hm
-  iapply Hr
-  ipureintro; rfl
+  isplit
+  · iintro %m Hm Hr -
+    iapply Hk $$ Hm
+    iapply Hr
+    ipureintro; rfl
+  · iintro -; iapply HΨe
+
+/-- `etcdPutSpecE`'s caller meets the spec over the mode with auth off (T2's arms; the auth gate
+`on = true` vacuous). -/
+theorem etcdPutSpecE_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+    (ρ : ReqNames) (cid mid : w64) :
+    ∀ md o Φ Ψe, etcdPutSpecE (GF := GF) E ρ.rd cid mid md o Φ Ψe ⊢
+      |==> etcdPutSpecM false T E ρ cid mid md o Φ Ψe := by
+  intro md o Φ Ψe
+  unfold etcdPutSpecE etcdPutSpecEW etcdPutSpecM etcdPutSpecMW
+  iintro ⟨#HΨe, %F, #HF, %Q, %Hl, Hau, Hk⟩
+  imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.put o) Q) $$ Hau with Hau
+  imodintro
+  isplitr
+  · iintro !> %d %hd
+    iapply HΨe
+    ipureintro
+    rcases hd with hd | hd
+    · cases hd
+    · exact hd
+  iexists F
+  iframe HF
+  iexists Q
+  isplitr
+  · ipureintro; exact Or.inl Hl
+  isplitl [Hau]
+  · iexact Hau
+  isplit
+  · iintro %m Hm Hr -
+    icases Hk with ⟨Hk, -⟩
+    iapply Hk $$ Hm
+    iapply Hr
+    ipureintro; rfl
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 theorem etcdDeleteSpecM_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) :
@@ -947,12 +929,23 @@ theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T
       |==> etcdTxnSpecM false T E ρ γr cid mid md t Φ Ψe := by
   intro md t Φ Ψe
   unfold GrpcSpec.md etcdTxnSpec etcdTxnSpecW etcdTxnSpecM etcdTxnSpecMW
+  rw [show txnRefusalM false t = txnRefusal t from rfl]
+  cases hr : txnRefusal t with
+  | some e =>
+    simp only
+    iintro ⟨-, #HΨe⟩
+    imodintro
+    isplitr
+    · iintro !> %d -; iapply HΨe
+    iapply HΨe
+  | none =>
+  simp only
   iintro ⟨⟨%Hpl, %Q, Hd, %c, %F, #Hc, #HF, Hk⟩, #HΨe⟩
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
   ihave Hd : iprop(|==> ((⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
-            (txn.txnPlain t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
+            (txn.txnPlain t ∨ (True ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
             txnNestOk t⌝ ∗
           v3rpc.kvOpAuM false T E ρ (auth.mdTokenOf md) (.txn t) Q)))) $$ [Hd]
   · icases Hd with (%H | ⟨%H, Ha⟩ | ⟨%H, Ha⟩)
@@ -962,21 +955,88 @@ theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T
       iexact Ha
     · imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.txn t) Q) $$ Ha with Ha
       imodintro; iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, H.2, txnNestOk_of_plain t Hpl.1 Hpl.2⟩
+      · ipureintro; exact ⟨H.1, Or.inr (Or.inl ⟨trivial, H.2.1⟩), H.2.2⟩
       iexact Ha
   imod Hd with Hd
   imodintro
-  iframe HΨe
   isplitr
-  · ipureintro; exact fun _ => Hpl.2
+  · iintro !> %d -; iapply HΨe
+  isplitr
+  · ipureintro; exact Hpl
   iexists Q
   iframe Hd
   iexists c, F, 0
   iframe Hc HF Hn
-  iintro %m Hm Hr -
-  iapply Hk $$ Hm
-  iapply Hr
-  ipureintro; rfl
+  isplit
+  · iintro %m Hm Hr -
+    iapply Hk $$ Hm
+    iapply Hr
+    ipureintro; trivial
+  · iintro -; iapply HΨe
+
+/-- `etcdTxnSpecE`'s caller meets the spec over the mode with auth off (T3's arms; the auth gate
+`on = true` vacuous). -/
+theorem etcdTxnSpecE_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
+    ∀ md t Φ Ψe, etcdTxnSpecE (GF := GF) E ρ.rd γr cid mid md t Φ Ψe ⊢
+      |==> etcdTxnSpecM false T E ρ γr cid mid md t Φ Ψe := by
+  intro md t Φ Ψe
+  unfold etcdTxnSpecE etcdTxnSpecEW etcdTxnSpecM etcdTxnSpecMW
+  rw [show txnRefusalM false t = txnRefusal t from rfl]
+  cases hr : txnRefusal t with
+  | some e =>
+    simp only
+    iintro ⟨#HΨe, He⟩
+    imodintro
+    iframe He
+    iintro !> %d %hd
+    iapply HΨe
+    ipureintro
+    rcases hd with hd | hd
+    · cases hd
+    · exact hd
+  | none =>
+  simp only
+  iintro ⟨#HΨe, %Hin, %Q, Hd, %c, %F, #Hc, #HF, Hk⟩
+  imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
+  ihave Hd : iprop(|==> ((⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
+        (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
+        (⌜txn.txnReadonly t = false ∧
+            (txn.txnPlain t ∨ (True ∧ txn.txnPlainK t) ∨ (false = true ∧ ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
+            txnNestOk t⌝ ∗
+          v3rpc.kvOpAuM false T E ρ (auth.mdTokenOf md) (.txn t) Q)))) $$ [Hd]
+  · icases Hd with (%H | ⟨%H, Ha⟩ | ⟨%H, Ha⟩)
+    · imodintro; ileft; ipureintro; exact H
+    · imodintro; iright; ileft; isplitr
+      · ipureintro; exact H
+      iexact Ha
+    · imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.txn t) Q) $$ Ha with Ha
+      imodintro; iright; iright; isplitr
+      · ipureintro; exact ⟨H.1, Or.inr (Or.inl ⟨trivial, H.2.1⟩), H.2.2⟩
+      iexact Ha
+  imod Hd with Hd
+  imodintro
+  isplitr
+  · iintro !> %d %hd
+    iapply HΨe
+    ipureintro
+    rcases hd with hd | hd
+    · cases hd
+    · exact hd
+  isplitr
+  · ipureintro; exact Hin
+  iexists Q
+  iframe Hd
+  iexists c, F, 0
+  iframe Hc HF Hn
+  isplit
+  · iintro %m Hm Hr -
+    icases Hk with ⟨Hk, -⟩
+    iapply Hk $$ Hm
+    iapply Hr
+    ipureintro; trivial
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 /-- `etcdTxnSpecM_false` within the workload. -/
 theorem etcdTxnSpecMWl_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T : IProp GF) [Persistent T]
@@ -988,6 +1048,30 @@ theorem etcdTxnSpecMWl_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] 
   iintro ⟨⟨%Hw, H⟩, #HΨe⟩
   imod (etcdTxnSpecM_false T E ρ γr cid mid md t Φ Ψe) $$ [H] with H
   · unfold GrpcSpec.md; iframe H; iexact HΨe
+  imodintro; iframe H; ipureintro; exact Hw
+
+/-- `etcdPutSpecEWl`'s caller meets the spec over the mode with auth off within the workload
+(`etcdPutSpecE_M`, the bound passed on). -/
+theorem etcdPutSpecEWl_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+    (ρ : ReqNames) (wl : Option KVWl) (cid mid : w64) :
+    ∀ md o Φ Ψe, etcdPutSpecEWl (GF := GF) E ρ.rd wl cid mid md o Φ Ψe ⊢
+      |==> etcdPutSpecMWl false T E ρ wl cid mid md o Φ Ψe := by
+  intro md o Φ Ψe
+  unfold etcdPutSpecEWl etcdPutSpecMWl
+  iintro ⟨%Hw, H⟩
+  imod (etcdPutSpecE_M T E ρ cid mid md o Φ Ψe) $$ H with H
+  imodintro; iframe H; ipureintro; exact Hw
+
+/-- `etcdTxnSpecEWl`'s caller meets the spec over the mode with auth off within the workload
+(`etcdTxnSpecE_M`, the bound passed on). -/
+theorem etcdTxnSpecEWl_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid : w64) :
+    ∀ md t Φ Ψe, etcdTxnSpecEWl (GF := GF) E ρ.rd γr wl cid mid md t Φ Ψe ⊢
+      |==> etcdTxnSpecMWl false T E ρ γr wl cid mid md t Φ Ψe := by
+  intro md t Φ Ψe
+  unfold etcdTxnSpecEWl etcdTxnSpecMWl
+  iintro ⟨%Hw, H⟩
+  imod (etcdTxnSpecE_M T E ρ γr cid mid md t Φ Ψe) $$ H with H
   imodintro; iframe H; ipureintro; exact Hw
 
 theorem etcdCompactSpecM_false (E : apply.AEnv GF) (ρ : ReqNames)
@@ -1201,12 +1285,16 @@ theorem etcdPutSpecMW_mono (on : Bool) (T1 T2 : IProp GF) (E : apply.AEnv GF) (�
   isplitl [Hau]
   · iapply v3rpc.kvOpAuM_mono on T1 T2
     iframe HT Hau
-  iintro %m Hr Hl Hg
-  iapply Hk $$ Hr Hl
-  iintro %h
-  iapply v3rpc.writeGrantOn_mono T1 T2
-  iframe HT
-  iapply Hg $$ %h
+  isplit
+  · iintro %m Hr Hl Hg
+    icases Hk with ⟨Hk, -⟩
+    iapply Hk $$ Hr Hl
+    iintro %h
+    iapply v3rpc.writeGrantOn_mono T1 T2
+    iframe HT
+    iapply Hg $$ %h
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 open Iris.ProofMode in
 theorem etcdDeleteSpecMW_mono (on : Bool) (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
@@ -1252,6 +1340,13 @@ theorem etcdTxnSpecMW_mono (on : Bool) (T1 T2 : IProp GF) (E : apply.AEnv GF) (�
     iprop(□ (T1 -∗ T2)) ∗ etcdTxnSpecMW on T2 E ρ γr cid mid md t Φ Ψe ⊢
       etcdTxnSpecMW on T1 E ρ γr cid mid md t Φ Ψe := by
   unfold etcdTxnSpecMW
+  cases hr : txnRefusalM on t with
+  | some e =>
+    simp only
+    iintro ⟨#HT, He⟩
+    iexact He
+  | none =>
+  simp only
   iintro ⟨#HT, He, %hs, %Q, HQ, %c, %F, %n, Hc, HF, Hp, Hk⟩
   iframe He
   isplitr
@@ -1268,12 +1363,16 @@ theorem etcdTxnSpecMW_mono (on : Bool) (T1 T2 : IProp GF) (E : apply.AEnv GF) (�
       iframe HT Hau
   iexists c, F, n
   iframe Hc HF Hp
-  iintro %m Hr Hl Ha
-  iapply Hk $$ Hr Hl
-  iintro %h
-  iapply txnAuthOn_mono T1 T2
-  iframe HT
-  iapply Ha $$ %h
+  isplit
+  · iintro %m Hr Hl Ha
+    icases Hk with ⟨Hk, -⟩
+    iapply Hk $$ Hr Hl
+    iintro %h
+    iapply txnAuthOn_mono T1 T2
+    iframe HT
+    iapply Ha $$ %h
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 end monoT
 

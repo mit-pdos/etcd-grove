@@ -425,7 +425,9 @@ theorem rqShape_of_txn [GooseExts] (rq : apply.IRRModel) (h : plainCover rq)
   unfold rqSmall at hs
   unfold apply.rqOk
   rw [hk] at hs ⊢
-  intro t ht'
+  have hz : ∀ tw, rq.txnW = some tw → tw.wireOk := by
+    unfold plainCover at h; rw [hk] at h; exact h.2.2.2
+  refine ⟨fun t ht' => ?_, hz⟩
   exact ⟨txn.TxnPre_of log t (ht t ht') (hs t ht').1, (hs t ht').1.1, hn t ht', (hs t ht').2⟩
 
 end EtcdGrove

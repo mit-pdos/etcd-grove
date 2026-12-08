@@ -173,7 +173,7 @@ namespace Clock
 open Iris Iris.BI Iris.ProofMode
 
 section ghost
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt clockExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 
 /-! ### A read's atomic update -/

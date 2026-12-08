@@ -47,7 +47,8 @@ resource `E.RD` (`AuthInfoFromCtx`):
   key, with a message; 2026-10-12, unit 3a), and the proposal, if made, deposited (`srvMaybeDeposited`: it may
   still be applied: the request limit, the auth store's error, the marshal's error, the size
   limit come before the proposal; `Propose`'s error, the context's (`parseProposeCtxErr`) and the
-  server's stop (`ErrStopped`) after it); (#84 (ii) S1, 2026-12-05) that error identified (`propFailIs`).
+  server's stop (`ErrStopped`) after it); (#84 (ii) S1, 2026-12-05) that error identified (`propFailIs`),
+  and which error (`propErrIs`: kvscw P2, #84, 2026-12-05), never the apply's `errors.ErrKeyNotFound`.
 
 **In the environment's auth mode** (the auth-mode merge's step 5, 2026-10-29: one spec,
 the mode `E.authOn`; the mode-off form, `specOff`, is a
@@ -60,7 +61,7 @@ and the auth layer's verdict the model's grant there, the outcome lease-exact at
 from the context before it proposes; the result `Qh hm` is at that header `hm`, the one the post
 names); (E3t, 2026-10-27) with auth on, the auth state after the entry published (`pubAfterM`);
 (E3zb, 2026-10-28) with auth on, the stamped header's user bound to the context (`hdrBoundM`: the
-store's `AuthInfoFromCtx` reads the context's token, `srvAuthBound` in `isServerReqM true`). At
+store's `AuthInfoFromCtx` reads the context's token, `srvAuthBound` in `isServerReqM`). At
 `on = false` it is `spec` (`EtcdServer.processInternalRaftRequestOnce.wp_proof` is
 derived from it, a constant `Qh`). -/
 abbrev EtcdServer.processInternalRaftRequestOnce.spec : Prop :=
@@ -74,9 +75,9 @@ abbrev EtcdServer.processInternalRaftRequestOnce.spec : Prop :=
   -- `issues/etcd-txn-nested-depth-apply-panic.md`)
   apply.irrDepthOk rq →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
+      isServerReqM ρ.kv.au s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOkM E.authOn ρ.raft ρ.kv (hdrBoundM true s E tok) rq Qh ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOkM ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E tok) rq Qh ∗
       (∃ h0 : Loc, structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0) ∗
       srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"processInternalRaftRequestOnce"))
@@ -84,9 +85,10 @@ abbrev EtcdServer.processInternalRaftRequestOnce.spec : Prop :=
   {{ (res : Loc) (err : GoInterface), RET (PairV #res #err); srvLeadTimeReader s ∗ E.RD ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
           ⌜rq' = apply.withHeader rq hm⌝ ∗ apply.resTrace res ∗
-          ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ resPostM E.authOn E ρ rq' F res L ∗
-            pubAfterM E.authOn E ρ rq' L ∗ □ Qh hm L ∗ hdrBoundM E.authOn s E tok hm) ∨
-       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq)) }}
+          ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ resPostM ρ.kv.au E ρ rq' F res L ∗
+            pubAfterM ρ.kv.au E ρ rq' L ∗ □ Qh hm L ∗ hdrBoundM ρ.kv.au s E tok hm) ∨
+       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ propErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq ∗
+         □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False))) }}
 
 
 end spec

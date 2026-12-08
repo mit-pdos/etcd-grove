@@ -1,70 +1,43 @@
 /-
 `examples/etcd/dist/kvremote`'s linked results: every proved function's proof applied to its callees'
-linked proofs (`enc`'s, `EtcdGrove.enc`; txnlin's `IsWrite`, `Model` and `Gen`, from its proofs: txnlin's
-`Link` reaches the whole server; `remote`'s `Run`, `EtcdGrove.remote`).
+linked proofs (`enc`'s, `EtcdGrove.enc`; txnwork's `IsWrite`, `Model` and `Gen`, from txnwork's `Link`;
+`remote`'s `Run` and `ServeClient`, `EtcdGrove.remote`).
 Hand-written, as `enc`'s (`etc/gen-link.py` has no mode for it).
-The Node (`wp_Node`) is linked over `Call_dist_holds` (the client's linked KV specs, at the client's `isKv`
-of the auth-off view; stage B′).
+The Node (`wp_NodeT`, `wp_Node`) is linked over `Call_dist_holds` (the client's linked KV specs, at the
+client's `isKv` of the auth-off view; stage B′) and the case its proof leaves open, P5's
+`nodeKeepWrite_pending.law` (`NodeKeep.lean`), by `nodeKeepWrite_pending_law_holds`: since P5 (kvscw, #84,
+2026-12-06) the law is vacuous, a generated transaction being `txn.txnPlainK` (`etcd_txnlin.not_txnKeepW`).
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encCmp
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decCmp
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encTOp
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decTOp
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encVR
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decVR
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encCmp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decCmp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encCmps
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decCmps
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decLen
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encROpt
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decROpt
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encTOp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decTOp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encTOps
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decTOps
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encNode
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decNode
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encKVs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decKVs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encTRes
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decTRes
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encKV
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decKV
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.EncInput
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.DecInput
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.EncOutput
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.DecOutput
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Codec
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Link
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.IsWrite
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Gen
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Model
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.addConfig
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.closure
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpCmp
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpConfig
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpInput
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpInt
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpStore
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpStr
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpTOp
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpVR
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpsOf
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.configEqual
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.delKey
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.genFrom
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.holds
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.inputEqual
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.kvsOf
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.lookup
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.mstep
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.outEqual
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.pick
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.put
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.removeAt
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.resEqual
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.resOf
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.runOps
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.setKey
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.step
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.storeEqual
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.vrEqual
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.withKVs
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.withRes
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.workloadKeys
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Orch
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Link
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.isWrite
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.thenOf
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.elseOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Node
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.CallDistLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
@@ -84,133 +57,61 @@ open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 open EtcdGrove.enc
 
 section linked
-variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [go_gctx : GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
+variable [txnwork_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
+variable [NaInvG GF]
 
-theorem wp_IsWrite : EtcdGrove.etcd_txnlin.IsWrite.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.IsWrite.wp_proof (EtcdGrove.etcd_txnlin.isWrite.wp_proof
-    EtcdGrove.etcd_txnlin.thenOf.wp_proof EtcdGrove.etcd_txnlin.elseOf.wp_proof)
-theorem wp_encCmp : encCmp.spec (GF := GF) (hG := hG) := encCmp.wp_proof Enc.wp_Int Enc.wp_Str Enc.wp_I64
-theorem wp_decCmp : decCmp.spec (GF := GF) (hG := hG) := decCmp.wp_proof Dec.wp_Int Dec.wp_Str Dec.wp_I64
-theorem wp_encTOp : encTOp.spec (GF := GF) (hG := hG) := encTOp.wp_proof Enc.wp_Int Enc.wp_Str
-theorem wp_decTOp : decTOp.spec (GF := GF) (hG := hG) := decTOp.wp_proof Dec.wp_Int Dec.wp_Str
 theorem wp_encVR : encVR.spec (GF := GF) (hG := hG) := encVR.wp_proof Enc.wp_Str Enc.wp_I64
 theorem wp_decVR : decVR.spec (GF := GF) (hG := hG) := decVR.wp_proof Dec.wp_Str Dec.wp_I64
+theorem wp_encCmp : encCmp.spec (GF := GF) (hG := hG) := encCmp.wp_proof Enc.wp_Int Enc.wp_Str Enc.wp_I64
+theorem wp_decCmp : decCmp.spec (GF := GF) (hG := hG) := decCmp.wp_proof Dec.wp_Int Dec.wp_Str Dec.wp_I64
+theorem wp_encCmps : encCmps.spec (GF := GF) (hG := hG) := encCmps.wp_proof Enc.wp_Int wp_encCmp
+theorem wp_decLen : decLen.spec (GF := GF) (hG := hG) := decLen.wp_proof Dec.wp_Int
+theorem wp_decCmps : decCmps.spec (GF := GF) (hG := hG) := decCmps.wp_proof wp_decLen wp_decCmp
+theorem wp_encROpt : encROpt.spec (GF := GF) (hG := hG) := encROpt.wp_proof Enc.wp_Int Enc.wp_I64 Enc.wp_Bool
+theorem wp_decROpt : decROpt.spec (GF := GF) (hG := hG) := decROpt.wp_proof Dec.wp_Int Dec.wp_I64 Dec.wp_Bool
+theorem wp_encTOp : encTOp.spec (GF := GF) (hG := hG) := encTOp.wp_proof Enc.wp_Int Enc.wp_Str wp_encROpt
+theorem wp_decTOp : decTOp.spec (GF := GF) (hG := hG) := decTOp.wp_proof Dec.wp_Int Dec.wp_Str wp_decROpt
+theorem wp_encTOps : encTOps.spec (GF := GF) (hG := hG) := encTOps.wp_proof Enc.wp_Int wp_encTOp
+theorem wp_decTOps : decTOps.spec (GF := GF) (hG := hG) := decTOps.wp_proof wp_decLen wp_decTOp
+theorem wp_encNode : encNode.spec (GF := GF) (hG := hG) := encNode.wp_proof wp_encCmps wp_encTOps
+theorem wp_decNode : decNode.spec (GF := GF) (hG := hG) := decNode.wp_proof wp_decCmps wp_decTOps
+theorem wp_encKVs : encKVs.spec (GF := GF) (hG := hG) := encKVs.wp_proof Enc.wp_Int Enc.wp_Str wp_encVR
+theorem wp_decKVs : decKVs.spec (GF := GF) (hG := hG) := decKVs.wp_proof wp_decLen Dec.wp_Str wp_decVR
 theorem wp_encTRes : encTRes.spec (GF := GF) (hG := hG) :=
-  encTRes.wp_proof Enc.wp_Int Enc.wp_Bool wp_encVR Enc.wp_I64
+  encTRes.wp_proof Enc.wp_Int Enc.wp_I64 Enc.wp_Bool wp_encKVs
 theorem wp_decTRes : decTRes.spec (GF := GF) (hG := hG) :=
-  decTRes.wp_proof Dec.wp_Int Dec.wp_Bool wp_decVR Dec.wp_I64
-theorem wp_encKV : encKV.spec (GF := GF) (hG := hG) := encKV.wp_proof Enc.wp_Str wp_encVR
-theorem wp_decKV : decKV.spec (GF := GF) (hG := hG) := decKV.wp_proof Dec.wp_Str wp_decVR
+  decTRes.wp_proof Dec.wp_Int Dec.wp_I64 Dec.wp_Bool wp_decKVs
 theorem wp_EncInput : EncInput.spec (GF := GF) (hG := hG) :=
-  EncInput.wp_proof Enc.wp_Int Enc.wp_Str wp_encCmp wp_encTOp
+  EncInput.wp_proof Enc.wp_Int Enc.wp_Str wp_encROpt wp_encCmps wp_encTOps wp_encNode
 theorem wp_DecInput : DecInput.spec (GF := GF) (hG := hG) :=
-  DecInput.wp_proof Dec.wp_Int Dec.wp_Str wp_decCmp wp_decTOp wp_NewDec Dec.wp_Done
+  DecInput.wp_proof wp_NewDec Dec.wp_Done Dec.wp_Int Dec.wp_Str wp_decROpt wp_decCmps wp_decTOps wp_decLen
+    wp_decNode
 theorem wp_EncOutput : EncOutput.spec (GF := GF) (hG := hG) :=
-  EncOutput.wp_proof Enc.wp_Bool Enc.wp_I64 wp_encVR Enc.wp_Int wp_encTRes wp_encKV
+  EncOutput.wp_proof Enc.wp_Bool Enc.wp_Int Enc.wp_I64 wp_encTRes wp_encKVs
 theorem wp_DecOutput : DecOutput.spec (GF := GF) (hG := hG) :=
-  DecOutput.wp_proof Dec.wp_Bool Dec.wp_I64 wp_decVR Dec.wp_Int wp_decTRes wp_decKV wp_NewDec Dec.wp_Done
+  DecOutput.wp_proof wp_NewDec Dec.wp_Done Dec.wp_Int Dec.wp_I64 Dec.wp_Bool wp_decLen wp_decTRes wp_decKVs
 theorem wp_Codec : Codec.spec (GF := GF) (hG := hG) :=
-  Codec.wp_proof wp_EncInput wp_DecInput wp_EncOutput wp_DecOutput wp_IsWrite
-
-/-! txnlin's `Model` and `Gen`, from its proofs (as in txnlin's `Link`). -/
-namespace txnlinL
-
-theorem wp_thenOf : EtcdGrove.etcd_txnlin.thenOf.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.thenOf.wp_proof
-theorem wp_elseOf : EtcdGrove.etcd_txnlin.elseOf.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.elseOf.wp_proof
-theorem wp_isWrite : EtcdGrove.etcd_txnlin.isWrite.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.isWrite.wp_proof wp_thenOf wp_elseOf
-theorem wp_lookup : EtcdGrove.etcd_txnlin.lookup.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.lookup.wp_proof
-theorem wp_setKey : EtcdGrove.etcd_txnlin.setKey.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.setKey.wp_proof
-theorem wp_put : EtcdGrove.etcd_txnlin.put.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.put.wp_proof wp_lookup wp_setKey
-theorem wp_delKey : EtcdGrove.etcd_txnlin.delKey.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.delKey.wp_proof
-theorem wp_holds : EtcdGrove.etcd_txnlin.holds.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.holds.wp_proof wp_lookup
-theorem wp_runOps : EtcdGrove.etcd_txnlin.runOps.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.runOps.wp_proof wp_lookup wp_put wp_delKey
-theorem wp_cmpsOf : EtcdGrove.etcd_txnlin.cmpsOf.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.cmpsOf.wp_proof
-theorem wp_withRes : EtcdGrove.etcd_txnlin.withRes.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.withRes.wp_proof
-theorem wp_withKVs : EtcdGrove.etcd_txnlin.withKVs.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.withKVs.wp_proof
-theorem wp_mstep : EtcdGrove.etcd_txnlin.mstep.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.mstep.wp_proof wp_lookup wp_put wp_delKey wp_holds wp_runOps wp_cmpsOf wp_thenOf wp_elseOf wp_withRes wp_withKVs
-theorem wp_vrEqual : EtcdGrove.etcd_txnlin.vrEqual.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.vrEqual.wp_proof
-theorem wp_resEqual : EtcdGrove.etcd_txnlin.resEqual.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.resEqual.wp_proof wp_vrEqual
-theorem wp_kvsOf : EtcdGrove.etcd_txnlin.kvsOf.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.kvsOf.wp_proof
-theorem wp_resOf : EtcdGrove.etcd_txnlin.resOf.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.resOf.wp_proof
-theorem wp_outEqual : EtcdGrove.etcd_txnlin.outEqual.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.outEqual.wp_proof wp_vrEqual wp_resEqual wp_kvsOf wp_resOf
-theorem wp_step : EtcdGrove.etcd_txnlin.step.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.step.wp_proof wp_isWrite wp_mstep wp_outEqual
-theorem wp_cmpInt : EtcdGrove.etcd_txnlin.cmpInt.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.cmpInt.wp_proof
-theorem wp_cmpStr : EtcdGrove.etcd_txnlin.cmpStr.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.cmpStr.wp_proof
-theorem wp_cmpVR : EtcdGrove.etcd_txnlin.cmpVR.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.cmpVR.wp_proof wp_cmpStr wp_cmpInt
-theorem wp_cmpStore : EtcdGrove.etcd_txnlin.cmpStore.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.cmpStore.wp_proof wp_cmpInt wp_cmpStr wp_cmpVR
-theorem wp_cmpCmp : EtcdGrove.etcd_txnlin.cmpCmp.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.cmpCmp.wp_proof wp_cmpInt wp_cmpStr
-theorem wp_cmpTOp : EtcdGrove.etcd_txnlin.cmpTOp.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.cmpTOp.wp_proof wp_cmpInt wp_cmpStr
-theorem wp_cmpInput : EtcdGrove.etcd_txnlin.cmpInput.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.cmpInput.wp_proof wp_cmpInt wp_cmpStr wp_cmpCmp wp_cmpTOp
-theorem wp_cmpConfig : EtcdGrove.etcd_txnlin.cmpConfig.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.cmpConfig.wp_proof wp_cmpStore wp_cmpInt wp_cmpInput
-theorem wp_addConfig : EtcdGrove.etcd_txnlin.addConfig.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.addConfig.wp_proof wp_cmpConfig
-theorem wp_removeAt : EtcdGrove.etcd_txnlin.removeAt.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.removeAt.wp_proof
-theorem wp_closure : EtcdGrove.etcd_txnlin.closure.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.closure.wp_proof wp_addConfig wp_mstep wp_removeAt
-theorem wp_storeEqual : EtcdGrove.etcd_txnlin.storeEqual.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.storeEqual.wp_proof wp_vrEqual
-theorem wp_inputEqual : EtcdGrove.etcd_txnlin.inputEqual.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.inputEqual.wp_proof
-theorem wp_configEqual : EtcdGrove.etcd_txnlin.configEqual.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.configEqual.wp_proof wp_storeEqual wp_inputEqual
-theorem wp_Model : EtcdGrove.etcd_txnlin.Model.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.Model.wp_proof wp_step wp_addConfig wp_closure wp_configEqual
-theorem wp_workloadKeys : EtcdGrove.etcd_txnlin.workloadKeys.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.workloadKeys.wp_proof
-theorem wp_pick : EtcdGrove.etcd_txnlin.pick.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.pick.wp_proof
-theorem wp_genFrom : EtcdGrove.etcd_txnlin.genFrom.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.genFrom.wp_proof wp_workloadKeys wp_pick
-theorem wp_Gen : EtcdGrove.etcd_txnlin.Gen.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.Gen.wp_proof wp_genFrom
-
-end txnlinL
+  Codec.wp_proof wp_EncInput wp_DecInput wp_EncOutput wp_DecOutput EtcdGrove.etcd_txnlin.wp_IsWrite
 
 end linked
 
 
 section linkedNet
 open Net
-variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
+variable [txnwork_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 variable [π : NetProtoGS] [ρ : github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS]
 variable [NaInvG GF]
 
-theorem wp_Orch [HasExt clockExt] : Orch.spec (GF := GF) (hG := hG) :=
-  Orch.wp_proof txnlinL.wp_Model wp_Codec txnlinL.wp_Gen EtcdGrove.remote.wp_Run
+theorem wp_Orch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Orch.spec (GF := GF) (hG := hG) :=
+  Orch.wp_proof EtcdGrove.etcd_txnlin.wp_Model wp_Codec EtcdGrove.etcd_txnlin.wp_Gen EtcdGrove.remote.wp_Run
 
 end linkedNet
 
@@ -231,11 +132,25 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [π : NetProtoGS] [ρ : github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS]
 variable [NaInvG GF]
 
-/-- The kv Node, linked: `Call` across machines from `Call_dist_holds` (the client's linked KV specs). -/
-theorem wp_Node [HasExt clockExt] [HasExt reflectExt] : Node.spec (GF := GF) (hG := hG) :=
-  Node.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.wp_NewClients wp_Codec
+/-- **The keep-lease transaction write's case is empty** (kvscw P5, #84, 2026-12-06): a generated input is
+not `txnKeepW` (`etcd_txnlin.not_txnKeepW`: its transaction is `txn.txnPlainK`, which `txn.Commit.spec`'s
+update admits). -/
+theorem nodeKeepWrite_pending_law_holds : nodeKeepWrite_pending.law (GF := GF) (hG := hG) := by
+  intro G T cl api eps V Γ y x Ψ _ _ _ hK
+  exact absurd hK (EtcdGrove.etcd_txnlin.not_txnKeepW x.1 x.2.1)
+
+/-- The kv Node over an extension, linked: `Call` across machines from `Call_dist_holds` (the client's
+linked KV specs); the keep-lease transaction write's case, empty since P5 (`nodeKeepWrite_pending_law_holds`). -/
+theorem wp_NodeT [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : Node.specT (GF := GF) (hG := hG) :=
+  Node.wp_proofT zap.NewNop.wp_proof EtcdGrove.etcdstart.wp_NewClients wp_Codec
     EtcdGrove.etcd_txnlin.Call_dist_holds
     (fun _ => EtcdGrove.remote.wp_ServeClient)
+    nodeKeepWrite_pending_law_holds
+
+/-- The kv Node, linked (`wp_NodeT` with no extension). -/
+theorem wp_Node [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : Node.spec (GF := GF) (hG := hG) :=
+  fun G c addr eps epsL => wp_NodeT G (fun _ => iprop(True)) (fun _ _ => by iintro -; imodintro; itrivial)
+    c addr eps epsL
 
 end linkedNode
 

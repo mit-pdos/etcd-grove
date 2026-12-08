@@ -332,8 +332,6 @@ public import Proof.errors.IsCtxErr
 public import Proof.errors.IsStatusErr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.allowMethod
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVersion
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServer
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerR
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootFsTouchData
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootFsWalExist
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
@@ -949,6 +947,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Link
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecEnvSupply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetTerm
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalReopenLawHolds
 public import Proof.google_golang_org.protobuf.proto.ProtoWalSnapLinked
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
@@ -1112,7 +1111,7 @@ theorem traceutil.Trace.wp_IsEmpty :
     traceutil.Trace.IsEmpty.spec (GF := GF) (hG := hG) :=
   traceutil.Trace.IsEmpty.wp_proof
 
-theorem traceutil.wp_newTrace [HasExt clockExt] :
+theorem traceutil.wp_newTrace [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     traceutil.newTrace.spec (GF := GF) (hG := hG) :=
   traceutil.newTrace.wp_proof
 
@@ -1224,15 +1223,15 @@ theorem zap.wp_Strings :
     zap.Strings.spec (GF := GF) (hG := hG) :=
   zap.Strings.wp_proof
 
-theorem traceutil.Trace.wp_logInfo [HasExt clockExt] :
+theorem traceutil.Trace.wp_logInfo [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     traceutil.Trace.logInfo.spec (GF := GF) (hG := hG) :=
   traceutil.Trace.logInfo.wp_proof traceutil.wp_writeFields rand.wp_Int31 zap.wp_Int32 zap.wp_String zap.wp_Duration zap.wp_Time zap.wp_Strings zap.wp_Int'
 
-theorem traceutil.Trace.wp_LogWithStepThreshold [HasExt clockExt] :
+theorem traceutil.Trace.wp_LogWithStepThreshold [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     traceutil.Trace.LogWithStepThreshold.spec (GF := GF) (hG := hG) :=
   traceutil.Trace.LogWithStepThreshold.wp_proof traceutil.Trace.wp_logInfo zap.Logger.wp_Info
 
-theorem traceutil.Trace.wp_LogIfLong [HasExt clockExt] :
+theorem traceutil.Trace.wp_LogIfLong [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     traceutil.Trace.LogIfLong.spec (GF := GF) (hG := hG) :=
   traceutil.Trace.LogIfLong.wp_proof traceutil.Trace.wp_LogWithStepThreshold
 
@@ -1292,7 +1291,7 @@ theorem lease.lessor.wp_isPrimary :
     lease.lessor.isPrimary.spec (GF := GF) (hG := hG) :=
   lease.lessor.isPrimary.wp_proof
 
-theorem lease.Lease.wp_Remaining [HasExt clockExt] :
+theorem lease.Lease.wp_Remaining [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.Lease.Remaining.spec (GF := GF) (hG := hG) :=
   lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic _root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof _root_.Perennial.Clock.interim_readingDrift_law
 
@@ -1300,7 +1299,7 @@ theorem lease.Lease.wp_getRemainingTTL :
     lease.Lease.getRemainingTTL.spec (GF := GF) (hG := hG) :=
   lease.Lease.getRemainingTTL.wp_proof
 
-theorem lease.Lease.wp_refreshKeepLater [HasExt clockExt] :
+theorem lease.Lease.wp_refreshKeepLater [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.Lease.refreshKeepLater.spec (GF := GF) (hG := hG) :=
   lease.Lease.refreshKeepLater.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof _root_.Perennial.time.Time.wp_After
 
@@ -1372,7 +1371,7 @@ theorem lease.leasesByExpiry.wp_Len :
     lease.leasesByExpiry.Len.spec (GF := GF) (hG := hG) :=
   lease.leasesByExpiry.Len.wp_proof
 
-theorem lease.leasesByExpiry.wp_Less [HasExt clockExt] :
+theorem lease.leasesByExpiry.wp_Less [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.leasesByExpiry.Less.spec (GF := GF) (hG := hG) :=
   lease.leasesByExpiry.Less.wp_proof lease.Lease.wp_Remaining
 
@@ -1380,11 +1379,11 @@ theorem lease.leasesByExpiry.wp_Swap :
     lease.leasesByExpiry.Swap.spec (GF := GF) (hG := hG) :=
   lease.leasesByExpiry.Swap.wp_proof
 
-theorem lease.lessor.wp_Leases [HasExt clockExt] :
+theorem lease.lessor.wp_Leases [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.lessor.Leases.spec (GF := GF) (hG := hG) :=
   lease.lessor.Leases.wp_proof lease.lessor.wp_unsafeLeases EtcdGrove.sort.«Sort».wp_anyLess lease.leasesByExpiry.wp_Len lease.leasesByExpiry.wp_Less lease.leasesByExpiry.wp_Swap
 
-theorem zap.Logger.wp_Debug [HasExt clockExt] :
+theorem zap.Logger.wp_Debug [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     zap.Logger.Debug.spec (GF := GF) (hG := hG) :=
   zap.Logger.Debug.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
 
@@ -1648,27 +1647,27 @@ theorem proto.wp_modelOfLease :
     proto.modelOfLease.spec (GF := GF) (hG := hG) :=
   proto.modelOfLease.wp_proof
 
-theorem leasepb.Lease.wp_PbModelDecodeField [HasExt clockExt] :
+theorem leasepb.Lease.wp_PbModelDecodeField [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     leasepb.Lease.PbModelDecodeField.spec (GF := GF) (hG := hG) :=
   leasepb.Lease.PbModelDecodeField.wp_proof models_lab.pbcodec.wp_ConsumeVarint models_lab.pbcodec.wp_SkipField models_lab.pbcodec.wp_AppendTag
 
-theorem leasepb.Lease.wp_PbModelDecode [HasExt clockExt] :
+theorem leasepb.Lease.wp_PbModelDecode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     leasepb.Lease.PbModelDecode.spec (GF := GF) (hG := hG) :=
   leasepb.Lease.PbModelDecode.wp_proof models_lab.pbcodec.wp_ConsumeFieldTag leasepb.Lease.wp_PbModelDecodeField
 
-theorem leasepb.Lease.wp_PbModelUnmarshal [HasExt clockExt] :
+theorem leasepb.Lease.wp_PbModelUnmarshal [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     leasepb.Lease.PbModelUnmarshal.spec (GF := GF) (hG := hG) :=
   leasepb.Lease.PbModelUnmarshal.wp_proof leasepb.Lease.wp_PbModelDecode
 
-theorem proto.wp_modelUnmarshalLease [HasExt clockExt] :
+theorem proto.wp_modelUnmarshalLease [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     proto.modelUnmarshalLease.spec (GF := GF) (hG := hG) :=
   proto.modelUnmarshalLease.wp_proof proto.wp_modelOfLease leasepb.Lease.wp_PbModelUnmarshal
 
-theorem proto.wp_UnmarshalLease [HasExt clockExt] :
+theorem proto.wp_UnmarshalLease [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     proto.UnmarshalLease.spec (GF := GF) (hG := hG) :=
   proto.UnmarshalLease.wp_proof proto.wp_modelUnmarshalLease
 
-theorem schema.wp_MustUnsafeGetAllLeases [HasExt clockExt] :
+theorem schema.wp_MustUnsafeGetAllLeases [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.MustUnsafeGetAllLeases.spec (GF := GF) (hG := hG) :=
   schema.MustUnsafeGetAllLeases.wp_proof backend.batchTxBuffered.wp_UnsafeForEach proto.wp_UnmarshalLease
 
@@ -1780,7 +1779,7 @@ theorem lease.lessor.wp_SetRangeDeleter :
     lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG) :=
   lease.lessor.SetRangeDeleter.wp_proof
 
-theorem lease.Lease.wp_refresh [HasExt clockExt] :
+theorem lease.Lease.wp_refresh [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.Lease.refresh.spec (GF := GF) (hG := hG) :=
   lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
 
@@ -1792,11 +1791,11 @@ theorem schema.wp_leaseIDToBytes :
     schema.leaseIDToBytes.spec (GF := GF) (hG := hG) :=
   schema.leaseIDToBytes.wp_proof binary.bigEndian.wp_PutUint64
 
-theorem leasepb.Lease.wp_PbModelSize [HasExt clockExt] :
+theorem leasepb.Lease.wp_PbModelSize [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     leasepb.Lease.PbModelSize.spec (GF := GF) (hG := hG) :=
   leasepb.Lease.PbModelSize.wp_proof models_lab.pbcodec.wp_SizeVarint _root_.Perennial.sync.atomic.wp_LoadInt32 _root_.Perennial.sync.atomic.wp_StoreInt32
 
-theorem leasepb.Lease.wp_PbModelAppend [HasExt clockExt] :
+theorem leasepb.Lease.wp_PbModelAppend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     leasepb.Lease.PbModelAppend.spec (GF := GF) (hG := hG) :=
   leasepb.Lease.PbModelAppend.wp_proof models_lab.pbcodec.wp_AppendTag models_lab.pbcodec.wp_AppendVarint
 
@@ -1804,7 +1803,7 @@ theorem leasepb.Lease.wp_PbModelIsInit :
     leasepb.Lease.PbModelIsInit.spec (GF := GF) (hG := hG) :=
   leasepb.Lease.PbModelIsInit.wp_proof
 
-theorem proto.wp_modelMarshalLease [HasExt clockExt] :
+theorem proto.wp_modelMarshalLease [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     proto.modelMarshalLease.spec (GF := GF) (hG := hG) :=
   proto.modelMarshalLease.wp_proof proto.wp_growcap leasepb.Lease.wp_PbModelSize leasepb.Lease.wp_PbModelAppend leasepb.Lease.wp_PbModelIsInit
 
@@ -1816,15 +1815,15 @@ theorem proto.wp_modelEmptyBytesLease :
     proto.modelEmptyBytesLease.spec (GF := GF) (hG := hG) :=
   proto.modelEmptyBytesLease.wp_proof leasepb.Lease.wp_PbModelIsNil
 
-theorem proto.wp_MarshalLease [HasExt clockExt] :
+theorem proto.wp_MarshalLease [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     proto.MarshalLease.spec (GF := GF) (hG := hG) :=
   proto.MarshalLease.wp_proof proto.wp_modelOfLease proto.wp_modelMarshalLease proto.wp_modelEmptyBytesLease
 
-theorem schema.wp_MustUnsafePutLease [HasExt clockExt] :
+theorem schema.wp_MustUnsafePutLease [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.MustUnsafePutLease.spec (GF := GF) (hG := hG) :=
   schema.MustUnsafePutLease.wp_proof schema.wp_leaseIDToBytes proto.wp_MarshalLease
 
-theorem lease.lessor.wp_scheduleCheckpointIfNeeded [HasExt clockExt] :
+theorem lease.lessor.wp_scheduleCheckpointIfNeeded [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG) :=
   lease.lessor.scheduleCheckpointIfNeeded.wp_proof lease.Lease.wp_getRemainingTTL time.Duration.wp_Seconds lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push heap.wp_Push zap.Logger.wp_Debug zap.wp_Int64 zap.wp_Duration _root_.Perennial.time.wp_Now _root_.Perennial.time.Time.wp_Add
 
@@ -1852,7 +1851,7 @@ theorem auth.wp_getMergedPerms :
     auth.getMergedPerms.spec (GF := GF) (hG := hG) :=
   auth.getMergedPerms.wp_proof adt.wp_NewIntervalTree adt.wp_NewBytesAffineInterval adt.wp_NewBytesAffinePoint adt.intervalTree.wp_Insert_bytes
 
-theorem auth.authStore.wp_refreshRangePermCache [HasExt clockExt] :
+theorem auth.authStore.wp_refreshRangePermCache [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG) :=
   auth.authStore.refreshRangePermCache.wp_proof zap.Logger.wp_Debug zap.wp_String zap.Logger.wp_Error auth.wp_getMergedPerms
 
@@ -1876,15 +1875,15 @@ theorem membership.RaftCluster.wp_updateMembershipMetric :
     membership.RaftCluster.updateMembershipMetric.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.updateMembershipMetric.wp_proof types.ID.wp_String_ptr prometheus.GaugeVec.wp_WithLabelValues prometheus.gauge.wp_Set
 
-theorem membership.RaftCluster.wp_AddMember [HasExt clockExt] :
+theorem membership.RaftCluster.wp_AddMember [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     membership.RaftCluster.AddMember.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.AddMember.wp_proof membership.RaftCluster.wp_updateMembershipMetric membership.wp_setIsLearnerMetric types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings zap.wp_Bool
 
-theorem membership.RaftCluster.wp_PromoteMember [HasExt clockExt] :
+theorem membership.RaftCluster.wp_PromoteMember [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     membership.RaftCluster.PromoteMember.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.PromoteMember.wp_proof types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String
 
-theorem membership.RaftCluster.wp_RemoveMember [HasExt clockExt] :
+theorem membership.RaftCluster.wp_RemoveMember [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     membership.RaftCluster.RemoveMember.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.RemoveMember.wp_proof membership.RaftCluster.wp_updateMembershipMetric types.ID.wp_String_ptr zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Strings zap.wp_Bool
 
@@ -1924,9 +1923,13 @@ theorem os.wp_Exit :
     os.Exit.spec (GF := GF) (hG := hG) :=
   os.Exit.wp_proof syscall.wp_Exit
 
-theorem zap.Logger.wp_Fatal [HasExt clockExt] :
+theorem zap.Logger.wp_Fatal [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     zap.Logger.Fatal.spec (GF := GF) (hG := hG) :=
   zap.Logger.Fatal.wp_proof zap.internal.pool.Pool.wp_Get os.wp_Exit
+
+theorem auth.authStore.wp_Close :
+    auth.authStore.Close.spec (GF := GF) (hG := hG) :=
+  auth.authStore.Close.wp_proof
 
 theorem wp_tickToDur :
     tickToDur.spec (GF := GF) (hG := hG) :=
@@ -2028,7 +2031,7 @@ theorem version.Versions.wp_JSONModelMarshalPtr :
     version.Versions.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
   version.Versions.JSONModelMarshalPtr.wp_proof version.wp_jenc_Versions
 
-theorem auth.wp_decomposeOpts [HasExt clockExt] :
+theorem auth.wp_decomposeOpts [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.decomposeOpts.spec (GF := GF) (hG := hG) :=
   auth.decomposeOpts.wp_proof zap.Logger.wp_Error zap.wp_String
 
@@ -2060,7 +2063,7 @@ theorem auth.authStore.wp_IsAuthEnabled :
     auth.authStore.IsAuthEnabled.spec (GF := GF) (hG := hG) :=
   auth.authStore.IsAuthEnabled.wp_proof
 
-theorem zap.Logger.wp_Check [HasExt clockExt] :
+theorem zap.Logger.wp_Check [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     zap.Logger.Check.spec (GF := GF) (hG := hG) :=
   zap.Logger.Check.wp_proof zap.Logger.wp_check
 
@@ -2076,13 +2079,9 @@ theorem bcrypt.wp_CompareHashAndPassword :
     bcrypt.CompareHashAndPassword.spec (GF := GF) (hG := hG) :=
   bcrypt.CompareHashAndPassword.wp_proof
 
-theorem auth.authStore.wp_CheckPassword [HasExt clockExt] :
+theorem auth.authStore.wp_CheckPassword [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.CheckPassword.spec (GF := GF) (hG := hG) :=
   auth.authStore.CheckPassword.wp_proof auth.authStore.wp_IsAuthEnabled auth.authStore.wp_lockedReadTx bcrypt.wp_CompareHashAndPassword zap.wp_String zap.Logger.wp_Info
-
-theorem auth.authStore.wp_Close :
-    auth.authStore.Close.spec (GF := GF) (hG := hG) :=
-  auth.authStore.Close.wp_proof
 
 theorem auth.authStore.wp_GenTokenPrefix :
     auth.authStore.GenTokenPrefix.spec (GF := GF) (hG := hG) :=
@@ -2108,23 +2107,23 @@ theorem auth.wp_checkKeyPoint :
     auth.checkKeyPoint.spec (GF := GF) (hG := hG) :=
   auth.checkKeyPoint.wp_proof adt.wp_NewBytesAffinePoint adt.intervalTree.wp_Intersects_bytes
 
-theorem auth.authStore.wp_isRangeOpPermitted [HasExt clockExt] :
+theorem auth.authStore.wp_isRangeOpPermitted [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.isRangeOpPermitted.spec (GF := GF) (hG := hG) :=
   auth.authStore.isRangeOpPermitted.wp_proof zap.wp_String zap.Logger.wp_Error auth.wp_checkKeyInterval auth.wp_checkKeyPoint
 
-theorem auth.authStore.wp_isOpPermitted [HasExt clockExt] :
+theorem auth.authStore.wp_isOpPermitted [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.isOpPermitted.spec (GF := GF) (hG := hG) :=
   auth.authStore.isOpPermitted.wp_proof auth.authStore.wp_IsAuthEnabled auth.authStore.wp_Revision zap.wp_Uint64 zap.wp_ByteString zap.wp_Error zap.Logger.wp_Warn zap.wp_String zap.Logger.wp_Error auth.wp_hasRootRole auth.authStore.wp_lockedReadTx auth.authStore.wp_isRangeOpPermitted
 
-theorem auth.authStore.wp_IsDeleteRangePermitted [HasExt clockExt] :
+theorem auth.authStore.wp_IsDeleteRangePermitted [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.IsDeleteRangePermitted.spec (GF := GF) (hG := hG) :=
   auth.authStore.IsDeleteRangePermitted.wp_proof auth.authStore.wp_isOpPermitted
 
-theorem auth.authStore.wp_IsPutPermitted [HasExt clockExt] :
+theorem auth.authStore.wp_IsPutPermitted [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.IsPutPermitted.spec (GF := GF) (hG := hG) :=
   auth.authStore.IsPutPermitted.wp_proof auth.authStore.wp_isOpPermitted
 
-theorem auth.authStore.wp_IsRangePermitted [HasExt clockExt] :
+theorem auth.authStore.wp_IsRangePermitted [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.IsRangePermitted.spec (GF := GF) (hG := hG) :=
   auth.authStore.IsRangePermitted.wp_proof auth.authStore.wp_isOpPermitted
 
@@ -2216,54 +2215,6 @@ theorem config.ServerConfig.wp_hasLocalMember :
     config.ServerConfig.hasLocalMember.spec (GF := GF) (hG := hG) :=
   config.ServerConfig.hasLocalMember.wp_proof fmt.wp_Errorf
 
-theorem v2stats.wp_NewLeaderStats :
-    v2stats.NewLeaderStats.spec (GF := GF) (hG := hG) :=
-  v2stats.NewLeaderStats.wp_proof zap.wp_NewNop
-
-theorem idutil.wp_NewGenerator :
-    idutil.NewGenerator.spec (GF := GF) (hG := hG) :=
-  idutil.NewGenerator.wp_proof idutil.wp_lowbit
-
-theorem math.wp_Ceil :
-    math.Ceil.spec (GF := GF) (hG := hG) :=
-  math.Ceil.wp_proof
-
-theorem lease.wp_newLeaseExpiredNotifier :
-    lease.newLeaseExpiredNotifier.spec (GF := GF) (hG := hG) :=
-  lease.newLeaseExpiredNotifier.wp_proof
-
-theorem lease.LeaseExpiredNotifier.wp_Len :
-    lease.LeaseExpiredNotifier.Len.spec (GF := GF) (hG := hG) :=
-  lease.LeaseExpiredNotifier.Len.wp_proof
-
-theorem lease.LeaseExpiredNotifier.wp_Peek :
-    lease.LeaseExpiredNotifier.Peek.spec (GF := GF) (hG := hG) :=
-  lease.LeaseExpiredNotifier.Peek.wp_proof lease.LeaseExpiredNotifier.wp_Len
-
-theorem lease.LeaseQueue.wp_Pop :
-    lease.LeaseQueue.Pop.spec (GF := GF) (hG := hG) :=
-  lease.LeaseQueue.Pop.wp_proof
-
-theorem lease.Lease.wp_expired [HasExt clockExt] :
-    lease.Lease.expired.spec (GF := GF) (hG := hG) :=
-  lease.Lease.expired.wp_proof lease.Lease.wp_Remaining
-
-theorem lease.lessor.wp_findDueScheduledCheckpoints :
-    lease.lessor.findDueScheduledCheckpoints.spec (GF := GF) (hG := hG) :=
-  lease.lessor.findDueScheduledCheckpoints.wp_proof
-
-theorem lease.lessor.wp_checkpointScheduledLeases :
-    lease.lessor.checkpointScheduledLeases.spec (GF := GF) (hG := hG) :=
-  lease.lessor.checkpointScheduledLeases.wp_proof lease.lessor.wp_isPrimary lease.lessor.wp_findDueScheduledCheckpoints
-
-theorem lease.lessor.wp_clearScheduledLeasesCheckpoints :
-    lease.lessor.clearScheduledLeasesCheckpoints.spec (GF := GF) (hG := hG) :=
-  lease.lessor.clearScheduledLeasesCheckpoints.wp_proof
-
-theorem lease.lessor.wp_clearLeaseExpiredNotifier :
-    lease.lessor.clearLeaseExpiredNotifier.spec (GF := GF) (hG := hG) :=
-  lease.lessor.clearLeaseExpiredNotifier.wp_proof lease.wp_newLeaseExpiredNotifier
-
 theorem storage.wp_NewBackendHooks :
     storage.NewBackendHooks.spec (GF := GF) (hG := hG) :=
   storage.NewBackendHooks.wp_proof
@@ -2336,9 +2287,53 @@ theorem membership.RaftCluster.wp_MemberOwned :
     membership.RaftCluster.Member.specOwned (GF := GF) (hG := hG) :=
   membership.RaftCluster.Member.wp_proofOwned membership.Member.wp_Clone
 
+theorem idutil.wp_NewGenerator :
+    idutil.NewGenerator.spec (GF := GF) (hG := hG) :=
+  idutil.NewGenerator.wp_proof idutil.wp_lowbit
+
 theorem encoding.json.wp_UnmarshalHashKVRequestPtr [HasExt reflectExt] :
     encoding.json.UnmarshalHashKVRequestPtr.spec (GF := GF) (hG := hG) :=
   encoding.json.UnmarshalHashKVRequestPtr.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp etcdserverpb.HashKVRequest.wp_JSONModelUnmarshal _root_.Perennial.models_lab.jsoncodec.scanOk_scanF
+
+theorem lease.LeaseExpiredNotifier.wp_Len :
+    lease.LeaseExpiredNotifier.Len.spec (GF := GF) (hG := hG) :=
+  lease.LeaseExpiredNotifier.Len.wp_proof
+
+theorem lease.LeaseExpiredNotifier.wp_Peek :
+    lease.LeaseExpiredNotifier.Peek.spec (GF := GF) (hG := hG) :=
+  lease.LeaseExpiredNotifier.Peek.wp_proof lease.LeaseExpiredNotifier.wp_Len
+
+theorem lease.LeaseQueue.wp_Pop :
+    lease.LeaseQueue.Pop.spec (GF := GF) (hG := hG) :=
+  lease.LeaseQueue.Pop.wp_proof
+
+theorem lease.Lease.wp_expired [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    lease.Lease.expired.spec (GF := GF) (hG := hG) :=
+  lease.Lease.expired.wp_proof lease.Lease.wp_Remaining
+
+theorem lease.wp_newLeaseExpiredNotifier :
+    lease.newLeaseExpiredNotifier.spec (GF := GF) (hG := hG) :=
+  lease.newLeaseExpiredNotifier.wp_proof
+
+theorem lease.lessor.wp_findDueScheduledCheckpoints :
+    lease.lessor.findDueScheduledCheckpoints.spec (GF := GF) (hG := hG) :=
+  lease.lessor.findDueScheduledCheckpoints.wp_proof
+
+theorem lease.lessor.wp_checkpointScheduledLeases :
+    lease.lessor.checkpointScheduledLeases.spec (GF := GF) (hG := hG) :=
+  lease.lessor.checkpointScheduledLeases.wp_proof lease.lessor.wp_isPrimary lease.lessor.wp_findDueScheduledCheckpoints
+
+theorem lease.lessor.wp_clearScheduledLeasesCheckpoints :
+    lease.lessor.clearScheduledLeasesCheckpoints.spec (GF := GF) (hG := hG) :=
+  lease.lessor.clearScheduledLeasesCheckpoints.wp_proof
+
+theorem lease.lessor.wp_clearLeaseExpiredNotifier :
+    lease.lessor.clearLeaseExpiredNotifier.spec (GF := GF) (hG := hG) :=
+  lease.lessor.clearLeaseExpiredNotifier.wp_proof lease.wp_newLeaseExpiredNotifier
+
+theorem math.wp_Ceil :
+    math.Ceil.spec (GF := GF) (hG := hG) :=
+  math.Ceil.wp_proof
 
 theorem proto.wp_MarshalRole :
     proto.MarshalRole.spec (GF := GF) (hG := hG) :=
@@ -2500,6 +2495,10 @@ theorem schema.authReadTx.wp_UnsafeReadAuthRevision :
     schema.authReadTx.UnsafeReadAuthRevision.spec (GF := GF) (hG := hG) :=
   schema.authReadTx.UnsafeReadAuthRevision.wp_proof schema.wp_unsafeReadAuthRevision
 
+theorem v2stats.wp_NewLeaderStats :
+    v2stats.NewLeaderStats.spec (GF := GF) (hG := hG) :=
+  v2stats.NewLeaderStats.wp_proof zap.wp_NewNop
+
 end links
 
 /-! The specs stated at `HeapGS HasLC.hasLC GF`: those using channels, `sync.Once` or
@@ -2519,11 +2518,11 @@ theorem schema.alarmBackend.wp_mustUnsafePutAlarm :
     schema.alarmBackend.mustUnsafePutAlarm.spec (GF := GF) (hG := hG) :=
   schema.alarmBackend.mustUnsafePutAlarm.wp_proof proto.wp_MarshalPb pbAlarmMemC_codecOk_linked
 
-theorem schema.alarmBackend.wp_MustPutAlarm [HasExt clockExt] :
+theorem schema.alarmBackend.wp_MustPutAlarm [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.alarmBackend.MustPutAlarm.spec (GF := GF) (hG := hG) :=
   schema.alarmBackend.MustPutAlarm.wp_proof backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply schema.alarmBackend.wp_mustUnsafePutAlarm backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
-theorem v3alarm.AlarmStore.wp_Activate [HasExt clockExt] :
+theorem v3alarm.AlarmStore.wp_Activate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     v3alarm.AlarmStore.Activate.spec (GF := GF) (hG := hG) :=
   v3alarm.AlarmStore.Activate.wp_proof v3alarm.AlarmStore.wp_addToMap schema.alarmBackend.wp_MustPutAlarm
 
@@ -2531,15 +2530,15 @@ theorem schema.alarmBackend.wp_mustUnsafeDeleteAlarm :
     schema.alarmBackend.mustUnsafeDeleteAlarm.spec (GF := GF) (hG := hG) :=
   schema.alarmBackend.mustUnsafeDeleteAlarm.wp_proof proto.wp_MarshalPb pbAlarmMemC_codecOk_linked
 
-theorem schema.alarmBackend.wp_MustDeleteAlarm [HasExt clockExt] :
+theorem schema.alarmBackend.wp_MustDeleteAlarm [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.alarmBackend.MustDeleteAlarm.spec (GF := GF) (hG := hG) :=
   schema.alarmBackend.MustDeleteAlarm.wp_proof backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply schema.alarmBackend.wp_mustUnsafeDeleteAlarm backend.batchTxBuffered.wp_UnsafeDelete backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
-theorem v3alarm.AlarmStore.wp_Deactivate [HasExt clockExt] :
+theorem v3alarm.AlarmStore.wp_Deactivate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     v3alarm.AlarmStore.Deactivate.spec (GF := GF) (hG := hG) :=
   v3alarm.AlarmStore.Deactivate.wp_proof schema.alarmBackend.wp_MustDeleteAlarm
 
-theorem schema.alarmBackend.wp_CreateAlarmBucket [HasExt clockExt] :
+theorem schema.alarmBackend.wp_CreateAlarmBucket [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.alarmBackend.CreateAlarmBucket.spec (GF := GF) (hG := hG) :=
   schema.alarmBackend.CreateAlarmBucket.wp_proof backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeCreateBucket backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
@@ -2551,15 +2550,15 @@ theorem schema.alarmBackend.wp_GetAllAlarms :
     schema.alarmBackend.GetAllAlarms.spec (GF := GF) (hG := hG) :=
   schema.alarmBackend.GetAllAlarms.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock schema.alarmBackend.wp_unsafeGetAllAlarms
 
-theorem schema.alarmBackend.wp_ForceCommit [HasExt clockExt] :
+theorem schema.alarmBackend.wp_ForceCommit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.alarmBackend.ForceCommit.spec (GF := GF) (hG := hG) :=
   schema.alarmBackend.ForceCommit.wp_proof backend.backend.wp_ForceCommit
 
-theorem v3alarm.AlarmStore.wp_restore [HasExt clockExt] :
+theorem v3alarm.AlarmStore.wp_restore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     v3alarm.AlarmStore.restore.spec (GF := GF) (hG := hG) :=
   v3alarm.AlarmStore.restore.wp_proof schema.alarmBackend.wp_CreateAlarmBucket schema.alarmBackend.wp_GetAllAlarms schema.alarmBackend.wp_ForceCommit
 
-theorem v3alarm.AlarmStore.wp_Recover [HasExt clockExt] :
+theorem v3alarm.AlarmStore.wp_Recover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     v3alarm.AlarmStore.Recover.spec (GF := GF) (hG := hG) :=
   v3alarm.AlarmStore.Recover.wp_proof v3alarm.AlarmStore.wp_restore
 
@@ -2607,7 +2606,7 @@ theorem EtcdServer.wp_leaseDemote :
     EtcdServer.leaseDemote.spec (GF := GF) (hG := hG) :=
   EtcdServer.leaseDemote.wp_proof
 
-theorem EtcdServer.wp_ApplyLeasePrimary [HasExt clockExt] :
+theorem EtcdServer.wp_ApplyLeasePrimary [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) :=
   EtcdServer.ApplyLeasePrimary.wp_proof EtcdServer.wp_Backend backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply schema.wp_UnsafeReadLeasePrimaryClaim backend.batchTxBuffered.wp_UnsafeRange schema.wp_UnsafeUpdateLeasePrimaryClaim backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket EtcdServer.wp_MemberID EtcdServer.wp_leasePromote EtcdServer.wp_leaseDemote binary.bigEndian.wp_Uint64
 
@@ -2639,7 +2638,7 @@ theorem lease.lessor.wp_Stop :
     lease.lessor.Stop.spec (GF := GF) (hG := hG) :=
   lease.lessor.Stop.wp_proof
 
-theorem EtcdServer.wp_Cleanup [HasExt clockExt] :
+theorem EtcdServer.wp_Cleanup [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.Cleanup.spec (GF := GF) (hG := hG) :=
   EtcdServer.Cleanup.wp_proof lease.lessor.wp_Stop mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_shapes_law backend.backend.wp_Close
 
@@ -2667,7 +2666,7 @@ theorem context.wp_WithValue :
     context.WithValue.spec (GF := GF) (hG := hG) :=
   context.WithValue.wp_proof
 
-theorem traceutil.wp_EnsureTrace [HasExt clockExt] :
+theorem traceutil.wp_EnsureTrace [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     traceutil.EnsureTrace.spec (GF := GF) (hG := hG) :=
   traceutil.EnsureTrace.wp_proof traceutil.wp_Get traceutil.Trace.wp_IsEmpty traceutil.wp_newTrace context.wp_WithValue
 
@@ -2699,11 +2698,11 @@ theorem EtcdServer.wp_parseProposeCtxErr :
     EtcdServer.parseProposeCtxErr.spec (GF := GF) (hG := hG) :=
   EtcdServer.parseProposeCtxErr.wp_proof errors.wp_IsCtxErr time.Time.wp_After EtcdServer.wp_getLead EtcdServer.wp_MemberID membership.RaftCluster.wp_Members wp_isConnectedToQuorumSince wp_isConnectedSince
 
-theorem EtcdServer.wp_processInternalRaftRequestOnce [HasExt clockExt] :
+theorem EtcdServer.wp_processInternalRaftRequestOnce [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.processInternalRaftRequestOnce.spec (GF := GF) (hG := hG) :=
   EtcdServer.processInternalRaftRequestOnce.wp_proof EtcdServer.wp_getAppliedIndex EtcdServer.wp_getCommittedIndex EtcdServer.wp_FeatureEnabled wp_exceedsRequestLimit idutil.Generator.wp_Next EtcdServer.wp_AuthInfoFromCtx wp_getRequestType proto.wp_MarshalIRR config.ServerConfig.wp_ReqTimeout trace.wp_SpanFromContext EtcdServer.wp_parseProposeCtxErr context.wp_ErrDone strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues
 
-theorem EtcdServer.wp_Compact [HasExt clockExt] :
+theorem EtcdServer.wp_Compact [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.Compact.spec (GF := GF) (hG := hG) :=
   EtcdServer.Compact.wp_proof traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_Bool «attribute».wp_Int64 CompactionRequest.wp_GetPhysical CompactionRequest.wp_GetRevision EtcdServer.wp_Logger traceutil.wp_EnsureTrace EtcdServer.wp_processInternalRaftRequestOnce traceutil.Trace.wp_GetStartTime traceutil.Trace.wp_SetStartTime traceutil.Trace.wp_InsertStep traceutil.Trace.wp_LogIfLong mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law traceutil.Trace.wp_AddField
 
@@ -2731,11 +2730,11 @@ theorem context.wp_ValueStartTime :
     context.ValueStartTime.spec (GF := GF) (hG := hG) :=
   context.ValueStartTime.wp_proof
 
-theorem EtcdServer.wp_raftRequest [HasExt clockExt] :
+theorem EtcdServer.wp_raftRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.raftRequest.spec (GF := GF) (hG := hG) :=
   EtcdServer.raftRequest.wp_proof EtcdServer.wp_processInternalRaftRequestOnce trace.wp_SpanFromContext context.wp_ValueStartTime traceutil.Trace.wp_GetStartTime traceutil.Trace.wp_SetStartTime traceutil.Trace.wp_InsertStep traceutil.Trace.wp_LogIfLong
 
-theorem EtcdServer.wp_DeleteRange [HasExt clockExt] :
+theorem EtcdServer.wp_DeleteRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.DeleteRange.spec (GF := GF) (hG := hG) :=
   EtcdServer.DeleteRange.wp_proof EtcdServer.wp_raftRequest DeleteRangeRequest.wp_GetKey DeleteRangeRequest.wp_GetRangeEnd traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String
 
@@ -2747,11 +2746,11 @@ theorem EtcdServer.wp_DowngradeInfo :
     EtcdServer.DowngradeInfo.spec (GF := GF) (hG := hG) :=
   EtcdServer.DowngradeInfo.wp_proof membership.RaftCluster.wp_DowngradeInfo
 
-theorem downgradeEnabledHandler.wp_ServeHTTP [HasExt clockExt] :
+theorem downgradeEnabledHandler.wp_ServeHTTP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     downgradeEnabledHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
   downgradeEnabledHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok http.respWrite_ok membership.RaftCluster.wp_ID types.ID.wp_String config.ServerConfig.wp_ReqTimeout EtcdServer.wp_DowngradeInfo strconv.wp_FormatBool fmt.wp_SprintfArgs
 
-theorem EtcdServer.wp_DowngradeEnabledHandler [HasExt clockExt] :
+theorem EtcdServer.wp_DowngradeEnabledHandler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.DowngradeEnabledHandler.spec (GF := GF) (hG := hG) :=
   EtcdServer.DowngradeEnabledHandler.wp_proof EtcdServer.wp_Logger downgradeEnabledHandler.wp_ServeHTTP
 
@@ -2767,7 +2766,7 @@ theorem EtcdServer.wp_ForceSnapshot :
     EtcdServer.ForceSnapshot.spec (GF := GF) (hG := hG) :=
   EtcdServer.ForceSnapshot.wp_proof
 
-theorem EtcdServer.wp_GoAttach [HasExt clockExt] :
+theorem EtcdServer.wp_GoAttach [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.GoAttach.spec (GF := GF) (hG := hG) :=
   EtcdServer.GoAttach.wp_proof EtcdServer.wp_Logger zap.Logger.wp_Warn
 
@@ -2811,7 +2810,7 @@ theorem EtcdServer.wp_requireAuthInfoC :
     EtcdServer.requireAuthInfo.specC (GF := GF) (hG := hG) :=
   EtcdServer.requireAuthInfo.wp_proofC EtcdServer.wp_AuthInfoFromCtx
 
-theorem EtcdServer.wp_LeaseGrant [HasExt clockExt] :
+theorem EtcdServer.wp_LeaseGrant [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.LeaseGrant.spec (GF := GF) (hG := hG) :=
   EtcdServer.LeaseGrant.wp_proof idutil.Generator.wp_Next EtcdServer.wp_requireAuthInfoC EtcdServer.wp_raftRequest LeaseGrantRequest.wp_GetTTL traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_Int64
 
@@ -2819,23 +2818,23 @@ theorem leasehttp.wp_NewHandler :
     leasehttp.NewHandler.spec (GF := GF) (hG := hG) :=
   leasehttp.NewHandler.wp_proof
 
-theorem EtcdServer.wp_leaseFreshRead [HasExt clockExt] :
+theorem EtcdServer.wp_leaseFreshRead [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.leaseFreshRead.spec (GF := GF) (hG := hG) :=
   EtcdServer.leaseFreshRead.wp_proof config.ServerConfig.wp_ReqTimeout
 
-theorem EtcdServer.wp_waitLeaseAckWindow [HasExt clockExt] :
+theorem EtcdServer.wp_waitLeaseAckWindow [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.waitLeaseAckWindow.spec (GF := GF) (hG := hG) :=
   EtcdServer.waitLeaseAckWindow.wp_proof config.ServerConfig.wp_ReqTimeout config.ServerConfig.wp_LeaseLocalAckWindow
 
-theorem lease.lessor.wp_Renew [HasExt clockExt] :
+theorem lease.lessor.wp_Renew [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.lessor.Renew.spec (GF := GF) (hG := hG) :=
   lease.lessor.Renew.wp_proof lease.lessor.wp_isPrimary lease.Lease.wp_Remaining lease.Lease.wp_refreshKeepLater lease.LeaseExpiredNotifier.wp_RegisterOrUpdate
 
-theorem EtcdServer.wp_leaseRenewAsPrimary [HasExt clockExt] :
+theorem EtcdServer.wp_leaseRenewAsPrimary [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.leaseRenewAsPrimary.spec (GF := GF) (hG := hG) :=
   EtcdServer.leaseRenewAsPrimary.wp_proof EtcdServer.wp_leaseFreshRead EtcdServer.wp_waitLeaseAckWindow lease.lessor.wp_Renew errors.wp_Is
 
-theorem EtcdServer.wp_waitAppliedIndex [HasExt clockExt] :
+theorem EtcdServer.wp_waitAppliedIndex [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.waitAppliedIndex.spec (GF := GF) (hG := hG) :=
   EtcdServer.waitAppliedIndex.wp_proof EtcdServer.wp_getCommittedIndex
 
@@ -2843,7 +2842,7 @@ theorem wp_leaseTTLKeyFits :
     leaseTTLKeyFits.spec (GF := GF) (hG := hG) :=
   leaseTTLKeyFits.wp_proof
 
-theorem EtcdServer.wp_leaseTimeToLiveAsPrimary [HasExt clockExt] :
+theorem EtcdServer.wp_leaseTimeToLiveAsPrimary [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.leaseTimeToLiveAsPrimary.spec (GF := GF) (hG := hG) :=
   EtcdServer.leaseTimeToLiveAsPrimary.wp_proof EtcdServer.wp_waitAppliedIndex EtcdServer.wp_leaseFreshRead EtcdServer.wp_waitLeaseAckWindow lease.lessor.wp_Lookup lease.Lease.wp_Remaining time.Duration.wp_Seconds lease.Lease.wp_TTL lease.Lease.wp_Keys lease.Lease.wp_Demoted wp_leaseTTLKeyFits
 
@@ -2851,11 +2850,11 @@ theorem io.wp_ReadAllScratch :
     io.ReadAllScratch.spec (GF := GF) (hG := hG) :=
   io.ReadAllScratch.wp_proof
 
-theorem leasehttp.leaseHandler.wp_ServeHTTP [HasExt clockExt] :
+theorem leasehttp.leaseHandler.wp_ServeHTTP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     leasehttp.leaseHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
   leasehttp.leaseHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok http.respWrite_ok http.bodyRead_ok http.MaxBytesReader_ok http.ReqBodyClose_ok io.wp_ReadAllScratch _root_.Perennial.errors.wp_AsType errors.wp_Is proto.wp_UnmarshalPb proto.wp_MarshalPb pbLeaseKeepAliveReqC_codecOk_linked pbLeaseKeepAliveRespC_codecOk_linked pbLeaseIntReqC_codecOk_linked pbLeaseIntRespC_codecOk_linked http.ReqContext_isContext_interim
 
-theorem EtcdServer.wp_LeaseHandler [HasExt clockExt] :
+theorem EtcdServer.wp_LeaseHandler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.LeaseHandler.spec (GF := GF) (hG := hG) :=
   EtcdServer.LeaseHandler.wp_proof leasehttp.wp_NewHandler EtcdServer.wp_ApplyWaitCommit EtcdServer.wp_leaseRenewAsPrimary EtcdServer.wp_leaseTimeToLiveAsPrimary leasehttp.leaseHandler.wp_ServeHTTP
 
@@ -2871,11 +2870,11 @@ theorem EtcdServer.wp_Term :
     EtcdServer.Term.spec (GF := GF) (hG := hG) :=
   EtcdServer.Term.wp_proof EtcdServer.wp_getTerm
 
-theorem EtcdServer.wp_newHeader [HasExt clockExt] :
+theorem EtcdServer.wp_newHeader [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.newHeader.spec (GF := GF) (hG := hG) :=
   EtcdServer.newHeader.wp_proof membership.RaftCluster.wp_ID EtcdServer.wp_MemberID EtcdServer.wp_KV mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law EtcdServer.wp_Term EtcdServer.wp_Leader
 
-theorem EtcdServer.wp_LeaseLeases [HasExt clockExt] :
+theorem EtcdServer.wp_LeaseLeases [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.LeaseLeases.spec (GF := GF) (hG := hG) :=
   EtcdServer.LeaseLeases.wp_proof lease.lessor.wp_Leases EtcdServer.wp_checkLeaseLeases EtcdServer.wp_newHeader
 
@@ -2883,7 +2882,7 @@ theorem raftNode.wp_getLatestTickTs :
     raftNode.getLatestTickTs.spec (GF := GF) (hG := hG) :=
   raftNode.getLatestTickTs.wp_proof
 
-theorem EtcdServer.wp_isActive [HasExt clockExt] :
+theorem EtcdServer.wp_isActive [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.isActive.spec (GF := GF) (hG := hG) :=
   EtcdServer.isActive.wp_proof raftNode.wp_getLatestTickTs
 
@@ -2891,11 +2890,11 @@ theorem EtcdServer.wp_raftStatus :
     EtcdServer.raftStatus.spec (GF := GF) (hG := hG) :=
   EtcdServer.raftStatus.wp_proof
 
-theorem EtcdServer.wp_ensureLeadership [HasExt clockExt] :
+theorem EtcdServer.wp_ensureLeadership [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.ensureLeadership.spec (GF := GF) (hG := hG) :=
   EtcdServer.ensureLeadership.wp_proof EtcdServer.wp_Logger EtcdServer.wp_isActive raftNode.wp_getLatestTickTs zap.wp_Time zap.Logger.wp_Debug config.ServerConfig.wp_ReqTimeout EtcdServer.wp_raftStatus EtcdServer.wp_MemberID zap.wp_Error zap.wp_Uint64 zap.Logger.wp_Warn
 
-theorem EtcdServer.wp_waitLeader [HasExt clockExt] :
+theorem EtcdServer.wp_waitLeader [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.waitLeader.spec (GF := GF) (hG := hG) :=
   EtcdServer.waitLeader.wp_proof EtcdServer.wp_Leader membership.RaftCluster.wp_Member
 
@@ -2915,11 +2914,11 @@ theorem errors.wp_IsStatusErr :
     errors.IsStatusErr.spec (GF := GF) (hG := hG) :=
   errors.IsStatusErr.wp_proof _root_.Perennial.errors.wp_Is
 
-theorem EtcdServer.wp_LeaseRenew [HasExt clockExt] :
+theorem EtcdServer.wp_LeaseRenew [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.LeaseRenew.spec (GF := GF) (hG := hG) :=
   EtcdServer.LeaseRenew.wp_proof EtcdServer.wp_ensureLeadership EtcdServer.wp_waitAppliedIndex EtcdServer.wp_waitLeader EtcdServer.wp_checkLeaseRenew EtcdServer.wp_leaseRenewAsPrimary lease.lessor.wp_Lookup leasehttp.wp_RenewHTTP EtcdServer.wp_isLeader EtcdServer.wp_FeatureEnabled config.ServerConfig.wp_ReqTimeout traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_Int64 errors.wp_Is errors.wp_IsCtxErr errors.wp_IsStatusErr EtcdServer.wp_Logger zap.wp_Error zap.Logger.wp_Warn
 
-theorem EtcdServer.wp_LeaseRevoke [HasExt clockExt] :
+theorem EtcdServer.wp_LeaseRevoke [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.LeaseRevoke.spec (GF := GF) (hG := hG) :=
   EtcdServer.LeaseRevoke.wp_proof EtcdServer.wp_requireAuthInfoC EtcdServer.wp_raftRequest LeaseRevokeRequest.wp_GetID traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_Int64
 
@@ -2967,7 +2966,7 @@ theorem EtcdServer.wp_MendPeer :
     EtcdServer.MendPeer.spec (GF := GF) (hG := hG) :=
   EtcdServer.MendPeer.wp_proof rafthttp.Transport.wp_MendPeer
 
-theorem EtcdServer.wp_NewUberApplier [HasExt clockExt] :
+theorem EtcdServer.wp_NewUberApplier [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG) :=
   EtcdServer.NewUberApplier.wp_proof EtcdServer.wp_KV apply.wp_NewUberApplier EtcdServer.wp_ApplyLeasePrimary EtcdServer.wp_LeaseClaimCurrent
 
@@ -2979,11 +2978,11 @@ theorem v2stats.statsQueue.wp_Insert :
     v2stats.statsQueue.Insert.spec (GF := GF) (hG := hG) :=
   v2stats.statsQueue.Insert.wp_proof
 
-theorem v2stats.ServerStats.wp_RecvAppendReq [HasExt clockExt] :
+theorem v2stats.ServerStats.wp_RecvAppendReq [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     v2stats.ServerStats.RecvAppendReq.spec (GF := GF) (hG := hG) :=
   v2stats.ServerStats.RecvAppendReq.wp_proof _root_.Perennial.time.wp_Now v2stats.statsQueue.wp_Insert
 
-theorem EtcdServer.wp_Process [HasExt clockExt] :
+theorem EtcdServer.wp_Process [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.Process.spec (GF := GF) (hG := hG) :=
   EtcdServer.Process.wp_proof EtcdServer.wp_Logger membership.RaftCluster.wp_IsIDRemoved EtcdServer.wp_MemberID raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String proto.wp_SizeMessage v2stats.ServerStats.wp_RecvAppendReq
 
@@ -2995,11 +2994,11 @@ theorem EtcdServer.wp_promoteMember [HasExt reflectExt] :
     EtcdServer.promoteMember.spec (GF := GF) (hG := hG) :=
   EtcdServer.promoteMember.wp_proof EtcdServer.wp_checkMembershipOperationPermission raftpb.ConfChangeType.wp_Enum encoding.json.wp_MarshalConfigChangeContext
 
-theorem EtcdServer.wp_PromoteMember [HasExt clockExt] [HasExt reflectExt] :
+theorem EtcdServer.wp_PromoteMember [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.PromoteMember.spec (GF := GF) (hG := hG) :=
   EtcdServer.PromoteMember.wp_proof EtcdServer.wp_promoteMember EtcdServer.wp_waitLeader config.ServerConfig.wp_ReqTimeout prometheus.CounterVec.wp_WithLabelValues errors.wp_Is errors.wp_IsCtxErr errors.wp_IsStatusErr
 
-theorem EtcdServer.wp_Put [HasExt clockExt] :
+theorem EtcdServer.wp_Put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.Put.spec (GF := GF) (hG := hG) :=
   EtcdServer.Put.wp_proof EtcdServer.wp_raftRequest PutRequest.wp_GetKey traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String context.wp_WithValue
 
@@ -3039,7 +3038,7 @@ theorem rafthttp.wp_checkVersionCompatibility :
     rafthttp.checkVersionCompatibility.spec (GF := GF) (hG := hG) :=
   rafthttp.checkVersionCompatibility.wp_proof semver.wp_MustParse rafthttp.wp_compareMajorMinorVersion semver.Version.wp_String fmt.wp_Errorf
 
-theorem rafthttp.wp_checkClusterCompatibilityFromHeader [HasExt clockExt] :
+theorem rafthttp.wp_checkClusterCompatibilityFromHeader [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.checkClusterCompatibilityFromHeader.spec (GF := GF) (hG := hG) :=
   rafthttp.checkClusterCompatibilityFromHeader.wp_proof http.HeaderGetPtr_ok rafthttp.wp_serverVersion rafthttp.wp_minClusterVersion rafthttp.wp_checkVersionCompatibility semver.Version.wp_String types.ID.wp_String_ptr zap.Logger.wp_Warn zap.wp_String zap.wp_Error
 
@@ -3059,7 +3058,7 @@ theorem errors.wp_AsLeaf [HasExt reflectExt] :
     errors.AsLeaf.spec (GF := GF) (hG := hG) :=
   errors.AsLeaf.wp_proof errors.wp_AsLeafTy
 
-theorem rafthttp.pipelineHandler.wp_ServeHTTP [HasExt clockExt] [HasExt reflectExt] :
+theorem rafthttp.pipelineHandler.wp_ServeHTTP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.pipelineHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
   rafthttp.pipelineHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok http.respWriteHeader_ok http.Flush_ok http.bodyRead_ok http.ReadAll_ok rafthttp.wp_checkClusterCompatibilityFromHeader ioutil.wp_NewLimitedBufferReader proto.wp_UnmarshalPb errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.wp_String zap.wp_Error types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues raftpb.Message.wp_GetFrom rafthttp_writerToResponse_asTarget pbMessageC_codecOk_linked
 
@@ -3123,7 +3122,7 @@ theorem rafthttp.peer.wp_attachOutgoingConn :
     rafthttp.peer.attachOutgoingConn.spec (GF := GF) (hG := hG) :=
   rafthttp.peer.attachOutgoingConn.wp_proof rafthttp.streamWriter.wp_attach
 
-theorem rafthttp.streamHandler.wp_ServeHTTP [HasExt clockExt] :
+theorem rafthttp.streamHandler.wp_ServeHTTP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
   rafthttp.streamHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.HeaderGetPtr_ok http.Error_ok http.respWriteHeader_ok http.Flush_ok rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.streamType.wp_endpoint path.wp_Dir path.wp_Base types.wp_IDFromString types.ID.wp_String types.ID.wp_String_ptr _root_.Perennial.strings.wp_Split rafthttp.wp_newCloseNotifier rafthttp.closeNotifier.wp_Close rafthttp.closeNotifier.wp_closeNotify rafthttp.peer.wp_attachOutgoingConn zap.Logger.wp_Warn zap.Logger.wp_Debug zap.wp_String zap.wp_Error
 
@@ -3135,7 +3134,7 @@ theorem snap.Snapshotter.wp_SaveDBFrom :
     snap.Snapshotter.SaveDBFrom.spec (GF := GF) (hG := hG) :=
   snap.Snapshotter.SaveDBFrom.wp_proof
 
-theorem rafthttp.snapshotHandler.wp_ServeHTTP [HasExt clockExt] [HasExt reflectExt] :
+theorem rafthttp.snapshotHandler.wp_ServeHTTP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
   rafthttp.snapshotHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok http.respWriteHeader_ok http.bodyStreamRead_ok http.ReadFull_stream_ok rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.messageDecoder.wp_decodeLimit snap.Snapshotter.wp_SaveDBFrom proto.wp_SizeMessage fmt.wp_SprintfArgs errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_String zap.wp_Error zap.wp_Uint64 zap.wp_Int' zap.wp_Int64 types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues prometheus.GaugeVec.wp_WithLabelValues prometheus.HistogramVec.wp_WithLabelValues go_humanize.wp_Bytes raftpb.Message.wp_GetFrom raftpb.Message.wp_GetType raftpb.SnapshotMetadata.wp_GetIndex _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since time.Duration.wp_String_ptr time.Duration.wp_Seconds rafthttp_writerToResponse_asTarget
 
@@ -3171,7 +3170,7 @@ theorem strings.wp_TrimSuffix :
     strings.TrimSuffix.spec (GF := GF) (hG := hG) :=
   strings.TrimSuffix.wp_proof
 
-theorem rafthttp.wp_checkPostResponse [HasExt clockExt] :
+theorem rafthttp.wp_checkPostResponse [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.checkPostResponse.spec (GF := GF) (hG := hG) :=
   rafthttp.checkPostResponse.wp_proof strings.wp_TrimSuffix fmt.wp_ErrorfPlain zap.Logger.wp_Error zap.wp_String types.ID.wp_String_ptr http.HeaderGetPtr_ok http.HeaderGetOwnPtr_ok http.StatusText_ok http.URLStringAny_ok http.reqURL_ok
 
@@ -3183,15 +3182,15 @@ theorem context.wp_WithCancelBackground :
     context.WithCancelBackground.spec (GF := GF) (hG := hG) :=
   context.WithCancelBackground.wp_proof
 
-theorem rafthttp.pipeline.wp_post [HasExt clockExt] :
+theorem rafthttp.pipeline.wp_post [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.pipeline.post.spec (GF := GF) (hG := hG) :=
   rafthttp.pipeline.post.wp_proof rafthttp.urlPicker.wp_pick rafthttp.urlPicker.wp_unreachable rafthttp.wp_createPostRequest rafthttp.wp_checkPostResponse rafthttp.wp_waitSchedule http.NewBuffer_ok http.WithContext_ok http.ReadAll_resp_ok http.RespClose_ok context.wp_WithCancelBackground _root_.Perennial.context.wp_Background errors.wp_Is
 
-theorem rafthttp.peerStatus.wp_activate [HasExt clockExt] :
+theorem rafthttp.peerStatus.wp_activate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.peerStatus.activate.spec (GF := GF) (hG := hG) :=
   rafthttp.peerStatus.activate.wp_proof zap.Logger.wp_Info zap.wp_String types.ID.wp_String_ptr prometheus.GaugeVec.wp_WithLabelValues _root_.Perennial.time.wp_Now
 
-theorem rafthttp.peerStatus.wp_deactivate [HasExt clockExt] :
+theorem rafthttp.peerStatus.wp_deactivate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.peerStatus.deactivate.spec (GF := GF) (hG := hG) :=
   rafthttp.peerStatus.deactivate.wp_proof zap.Logger.wp_Warn zap.Logger.wp_Debug zap.wp_String zap.wp_Error types.ID.wp_String_ptr prometheus.GaugeVec.wp_WithLabelValues prometheus.CounterVec.wp_WithLabelValues fmt.wp_SprintfArgs types.ID.wp_String
 
@@ -3211,31 +3210,31 @@ theorem v2stats.FollowerStats.wp_Fail :
     v2stats.FollowerStats.Fail.spec (GF := GF) (hG := hG) :=
   v2stats.FollowerStats.Fail.wp_proof
 
-theorem rafthttp.pipeline.wp_handle [HasExt clockExt] :
+theorem rafthttp.pipeline.wp_handle [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.pipeline.handle.spec (GF := GF) (hG := hG) :=
   rafthttp.pipeline.handle.wp_proof rafthttp.pipeline.wp_post rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate rafthttp.wp_isMsgApp rafthttp.wp_isMsgSnap v2stats.FollowerStats.wp_Succ v2stats.FollowerStats.wp_Fail pbutil.wp_MustMarshalMessage proto.wp_SizePb raftpb.Message.wp_GetTo types.ID.wp_String prometheus.CounterVec.wp_WithLabelValues _root_.Perennial.time.wp_Now _root_.Perennial.time.Time.wp_Sub _root_.Perennial.sync.WaitGroup.wp_Done pbMessageC_codecOk_linked
 
-theorem rafthttp.pipeline.wp_start [HasExt clockExt] :
+theorem rafthttp.pipeline.wp_start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.pipeline.start.spec (GF := GF) (hG := hG) :=
   rafthttp.pipeline.start.wp_proof rafthttp.pipeline.wp_handle zap.Logger.wp_Info zap.wp_String types.ID.wp_String_ptr _root_.Perennial.sync.WaitGroup.wp_Add
 
-theorem rafthttp.wp_startRemote [HasExt clockExt] :
+theorem rafthttp.wp_startRemote [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.startRemote.spec (GF := GF) (hG := hG) :=
   rafthttp.startRemote.wp_proof rafthttp.wp_newPeerStatus rafthttp.wp_newURLPicker rafthttp.pipeline.wp_start
 
-theorem rafthttp.Transport.wp_Handler [HasExt clockExt] [HasExt reflectExt] :
+theorem rafthttp.Transport.wp_Handler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.Transport.Handler.spec (GF := GF) (hG := hG) :=
   rafthttp.Transport.Handler.wp_proof rafthttp.wp_newPipelineHandler rafthttp.wp_newStreamHandler rafthttp.wp_newSnapshotHandler probing.wp_NewHandler rafthttp.Transport.wp_Get rafthttp.pipelineHandler.wp_ServeHTTP rafthttp.streamHandler.wp_ServeHTTP rafthttp.snapshotHandler.wp_ServeHTTP rafthttp.wp_addRemoteFromRequest types.wp_NewURLs rafthttp.wp_startRemote types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings
 
-theorem EtcdServer.wp_RaftHandler [HasExt clockExt] [HasExt reflectExt] :
+theorem EtcdServer.wp_RaftHandler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.RaftHandler.spec (GF := GF) (hG := hG) :=
   EtcdServer.RaftHandler.wp_proof rafthttp.Transport.wp_Handler
 
-theorem EtcdServer.wp_doSerialize [HasExt clockExt] :
+theorem EtcdServer.wp_doSerialize [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.doSerialize.spec (GF := GF) (hG := hG) :=
   EtcdServer.doSerialize.wp_proof traceutil.wp_Get EtcdServer.wp_AuthInfoFromCtx traceutil.Trace.wp_Step
 
-theorem EtcdServer.wp_Range [HasExt clockExt] [HasExt reflectExt] :
+theorem EtcdServer.wp_Range [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.Range.spec (GF := GF) (hG := hG) :=
   EtcdServer.Range.wp_proof traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String «attribute».wp_Int64 «attribute».wp_Bool RangeRequest.wp_GetKey RangeRequest.wp_GetRangeEnd RangeRequest.wp_GetRevision RangeRequest.wp_GetLimit RangeRequest.wp_GetCountOnly RangeRequest.wp_GetKeysOnly EtcdServer.wp_Logger traceutil.wp_EnsureTrace txn.wp_WarnOfExpensiveReadOnlyRangeRequest traceutil.Trace.wp_AddField traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues traceutil.Trace.wp_Step EtcdServer.wp_KV txn.wp_Range mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize RangeRequest.wp_String proto.wp_Size
 
@@ -3243,7 +3242,7 @@ theorem EtcdServer.wp_rangeStream :
     EtcdServer.rangeStream.spec (GF := GF) (hG := hG) :=
   EtcdServer.rangeStream.wp_proof
 
-theorem EtcdServer.wp_RangeStream [HasExt clockExt] :
+theorem EtcdServer.wp_RangeStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.RangeStream.spec (GF := GF) (hG := hG) :=
   EtcdServer.RangeStream.wp_proof traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String «attribute».wp_Int64 «attribute».wp_Bool RangeRequest.wp_GetKey RangeRequest.wp_GetRangeEnd RangeRequest.wp_GetRevision RangeRequest.wp_GetLimit RangeRequest.wp_GetCountOnly EtcdServer.wp_Logger traceutil.wp_EnsureTrace traceutil.Trace.wp_Step EtcdServer.wp_doSerialize EtcdServer.wp_rangeStream
 
@@ -3339,7 +3338,7 @@ theorem schema.wp_MustUnsafeSaveConfStateToBackend [HasExt reflectExt] :
     schema.MustUnsafeSaveConfStateToBackend.spec (GF := GF) (hG := hG) :=
   schema.MustUnsafeSaveConfStateToBackend.wp_proof encoding.json.wp_MarshalConfStatePtr
 
-theorem storage.BackendHooks.wp_OnPreCommitUnsafe [HasExt clockExt] [HasExt reflectExt] :
+theorem storage.BackendHooks.wp_OnPreCommitUnsafe [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG) :=
   storage.BackendHooks.OnPreCommitUnsafe.wp_proof schema.wp_MustUnsafeSaveConfStateToBackend backend.batchTxBuffered.wp_UnsafePut schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
@@ -3347,15 +3346,15 @@ theorem EtcdServer.wp_loadLeaseClaim :
     EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG) :=
   EtcdServer.loadLeaseClaim.wp_proof binary.bigEndian.wp_Uint64 EtcdServer.wp_leaseDemote
 
-theorem storage.wp_newBackend [HasExt clockExt] :
+theorem storage.wp_newBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     storage.newBackend.spec (GF := GF) (hG := hG) :=
   storage.newBackend.wp_proof backend.wp_DefaultBackendConfig config.ServerConfig.wp_BackendPath zap.Logger.wp_Info zap.wp_Int' zap.wp_Duration backend.wp_New
 
-theorem storage.wp_OpenBackend [HasExt clockExt] :
+theorem storage.wp_OpenBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     storage.OpenBackend.spec (GF := GF) (hG := hG) :=
   storage.OpenBackend.wp_proof config.ServerConfig.wp_BackendPath _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since _root_.Perennial.time.wp_After zap.wp_String zap.wp_Duration zap.Logger.wp_Info storage.wp_newBackend
 
-theorem storage.wp_OpenSnapshotBackend [HasExt clockExt] :
+theorem storage.wp_OpenSnapshotBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG) :=
   storage.OpenSnapshotBackend.wp_proof raftpb.SnapshotMetadata.wp_GetIndexCC snap.Snapshotter.wp_DBFilePath fmt.wp_Errorf os.wp_Rename config.ServerConfig.wp_BackendPath filepath.wp_Dir storage.wp_syncDir storage.wp_OpenBackend
 
@@ -3367,19 +3366,19 @@ theorem lease.LeaseExpiredNotifier.wp_Init :
     lease.LeaseExpiredNotifier.Init.spec (GF := GF) (hG := hG) :=
   lease.LeaseExpiredNotifier.Init.wp_proof lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push heap.wp_Init_
 
-theorem lease.lessor.wp_initAndRecover [HasExt clockExt] :
+theorem lease.lessor.wp_initAndRecover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.lessor.initAndRecover.spec (GF := GF) (hG := hG) :=
   lease.lessor.initAndRecover.wp_proof backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeCreateBucket schema.wp_UnsafeCreateLeaseBucket schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket schema.wp_MustUnsafeGetAllLeases backend.batchTxBuffered.wp_Unlock lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push heap.wp_Init_ lease.LeaseExpiredNotifier.wp_Init backend.backend.wp_ForceCommit
 
-theorem lease.lessor.wp_Recover [HasExt clockExt] :
+theorem lease.lessor.wp_Recover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.lessor.Recover.spec (GF := GF) (hG := hG) :=
   lease.lessor.Recover.wp_proof lease.lessor.wp_initAndRecover
 
-theorem schema.membershipBackend.wp_MustCreateBackendBuckets [HasExt clockExt] :
+theorem schema.membershipBackend.wp_MustCreateBackendBuckets [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.membershipBackend.MustCreateBackendBuckets.spec (GF := GF) (hG := hG) :=
   schema.membershipBackend.MustCreateBackendBuckets.wp_proof backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeCreateBucket backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
-theorem membership.RaftCluster.wp_SetBackend [HasExt clockExt] :
+theorem membership.RaftCluster.wp_SetBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     membership.RaftCluster.SetBackend.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.SetBackend.wp_proof schema.membershipBackend.wp_MustCreateBackendBuckets
 
@@ -3435,11 +3434,11 @@ theorem version.wp_IsValidClusterVersionChange :
     version.IsValidClusterVersionChange.spec (GF := GF) (hG := hG) :=
   version.IsValidClusterVersionChange.wp_proof semver.Version.wp_Major semver.Version.wp_Minor semver.wp_New semver.Version.wp_LessThan version.wp_isValidDowngrade
 
-theorem api.wp_UpdateCapability [HasExt clockExt] :
+theorem api.wp_UpdateCapability [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     api.UpdateCapability.spec (GF := GF) (hG := hG) :=
   api.UpdateCapability.wp_proof version.wp_IsValidClusterVersionChange semver.Version.wp_String version.wp_Cluster zap.wp_String zap.Logger.wp_Info
 
-theorem membership.RaftCluster.wp_Recover [HasExt clockExt] [HasExt reflectExt] :
+theorem membership.RaftCluster.wp_Recover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     membership.RaftCluster.Recover.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.Recover.wp_proof membership.RaftCluster.wp_UnsafeLoad membership.RaftCluster.wp_buildMembershipMetric semver.wp_MustParse version.wp_MustDetectDowngrade api.wp_UpdateCapability membership.wp_setIsLearnerMetric types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings zap.wp_Bool semver.Version.wp_String version.wp_Cluster prometheus.GaugeVec.wp_With
 
@@ -3447,15 +3446,15 @@ theorem rafthttp.streamWriter.wp_stop :
     rafthttp.streamWriter.stop.spec (GF := GF) (hG := hG) :=
   rafthttp.streamWriter.stop.wp_proof
 
-theorem rafthttp.pipeline.wp_stop [HasExt clockExt] :
+theorem rafthttp.pipeline.wp_stop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.pipeline.stop.spec (GF := GF) (hG := hG) :=
   rafthttp.pipeline.stop.wp_proof zap.Logger.wp_Info zap.wp_String types.ID.wp_String_ptr _root_.Perennial.sync.WaitGroup.wp_Wait
 
-theorem rafthttp.streamReader.wp_close [HasExt clockExt] :
+theorem rafthttp.streamReader.wp_close [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamReader.close.spec (GF := GF) (hG := hG) :=
   rafthttp.streamReader.close.wp_proof http.RespCloseAny_ok zap.Logger.wp_Warn zap.wp_String zap.wp_Error types.ID.wp_String_ptr
 
-theorem rafthttp.streamReader.wp_stop [HasExt clockExt] :
+theorem rafthttp.streamReader.wp_stop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamReader.stop.spec (GF := GF) (hG := hG) :=
   rafthttp.streamReader.stop.wp_proof rafthttp.streamReader.wp_close
 
@@ -3463,11 +3462,11 @@ theorem rafthttp.snapshotSender.wp_stop :
     rafthttp.snapshotSender.stop.spec (GF := GF) (hG := hG) :=
   rafthttp.snapshotSender.stop.wp_proof
 
-theorem rafthttp.peer.wp_stop [HasExt clockExt] :
+theorem rafthttp.peer.wp_stop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.peer.stop.spec (GF := GF) (hG := hG) :=
   rafthttp.peer.stop.wp_proof rafthttp.streamWriter.wp_stop rafthttp.pipeline.wp_stop rafthttp.streamReader.wp_stop rafthttp.snapshotSender.wp_stop types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String
 
-theorem rafthttp.Transport.wp_RemoveAllPeers [HasExt clockExt] :
+theorem rafthttp.Transport.wp_RemoveAllPeers [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.Transport.RemoveAllPeers.spec (GF := GF) (hG := hG) :=
   rafthttp.Transport.RemoveAllPeers.wp_proof rafthttp.peer.wp_stop types.ID.wp_String_ptr zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String
 
@@ -3479,11 +3478,11 @@ theorem rafthttp.wp_newSnapshotSender :
     rafthttp.newSnapshotSender.spec (GF := GF) (hG := hG) :=
   rafthttp.newSnapshotSender.wp_proof
 
-theorem rafthttp.streamWriter.wp_closeUnlocked [HasExt clockExt] :
+theorem rafthttp.streamWriter.wp_closeUnlocked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamWriter.closeUnlocked.spec (GF := GF) (hG := hG) :=
   rafthttp.streamWriter.closeUnlocked.wp_proof zap.Logger.wp_Warn zap.wp_String zap.wp_Error types.ID.wp_String_ptr
 
-theorem rafthttp.streamWriter.wp_close [HasExt clockExt] :
+theorem rafthttp.streamWriter.wp_close [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamWriter.close.spec (GF := GF) (hG := hG) :=
   rafthttp.streamWriter.close.wp_proof rafthttp.streamWriter.wp_closeUnlocked
 
@@ -3491,7 +3490,7 @@ theorem rafthttp.wp_newMsgAppV2Encoder :
     rafthttp.newMsgAppV2Encoder.spec (GF := GF) (hG := hG) :=
   rafthttp.newMsgAppV2Encoder.wp_proof
 
-theorem rafthttp.messageEncoder.wp_encode [HasExt clockExt] :
+theorem rafthttp.messageEncoder.wp_encode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.messageEncoder.encode.spec (GF := GF) (hG := hG) :=
   rafthttp.messageEncoder.encode.wp_proof proto.wp_SizePb binary.wp_WriteUint64 pbutil.wp_MustMarshalMessage pbMessageC_codecOk_linked
 
@@ -3499,7 +3498,7 @@ theorem rafthttp.wp_isLinkHeartbeatMessage :
     rafthttp.isLinkHeartbeatMessage.spec (GF := GF) (hG := hG) :=
   rafthttp.isLinkHeartbeatMessage.wp_proof raftpb.Message.wp_GetType raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo
 
-theorem rafthttp.msgAppV2Encoder.wp_encode [HasExt clockExt] :
+theorem rafthttp.msgAppV2Encoder.wp_encode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.msgAppV2Encoder.encode.spec (GF := GF) (hG := hG) :=
   rafthttp.msgAppV2Encoder.encode.wp_proof _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since rafthttp.wp_isLinkHeartbeatMessage raftpb.Message.wp_GetIndex raftpb.Message.wp_GetLogTerm raftpb.Message.wp_GetTerm raftpb.Message.wp_GetCommit raftpb.Entry.wp_GetIndex proto.wp_SizePb proto.wp_MarshalAppendPb pbutil.wp_MustMarshalMessage binary.wp_WriteUint8 binary.wp_WriteUint64 v2stats.FollowerStats.wp_Succ pbEntryC_codecOk_linked pbMessageC_codecOk_linked
 
@@ -3511,11 +3510,11 @@ theorem rafthttp.streamType.wp_String_ptr :
     rafthttp.streamType.String_ptr.spec (GF := GF) (hG := hG) :=
   rafthttp.streamType.String_ptr.wp_proof rafthttp.streamType.wp_String
 
-theorem rafthttp.streamWriter.wp_run [HasExt clockExt] :
+theorem rafthttp.streamWriter.wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamWriter.run.spec (GF := GF) (hG := hG) :=
   rafthttp.streamWriter.run.wp_proof rafthttp.streamWriter.wp_close rafthttp.streamWriter.wp_closeUnlocked rafthttp.wp_newMsgAppV2Encoder rafthttp.messageEncoder.wp_encode rafthttp.msgAppV2Encoder.wp_encode http.respWrite_ok http.Flush_ok rafthttp.streamType.wp_String_ptr rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate proto.wp_SizePb proto.wp_ClonePb raftpb.Message.wp_GetTo types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop pbMessageC_codecOk_linked
 
-theorem rafthttp.wp_startStreamWriter [HasExt clockExt] :
+theorem rafthttp.wp_startStreamWriter [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.startStreamWriter.spec (GF := GF) (hG := hG) :=
   rafthttp.startStreamWriter.wp_proof rafthttp.streamWriter.wp_run
 
@@ -3527,7 +3526,7 @@ theorem httputil.wp_GracefulClose :
     httputil.GracefulClose.spec (GF := GF) (hG := hG) :=
   httputil.GracefulClose.wp_proof
 
-theorem rafthttp.streamReader.wp_dial [HasExt clockExt] :
+theorem rafthttp.streamReader.wp_dial [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamReader.dial.spec (GF := GF) (hG := hG) :=
   rafthttp.streamReader.dial.wp_proof rafthttp.urlPicker.wp_pick rafthttp.urlPicker.wp_unreachable rafthttp.streamType.wp_endpoint path.wp_Join types.ID.wp_String_ptr types.ID.wp_String http.HeaderGetPtr_ok http.URLString_ok http.NewRequest_ok http.readerHas_nil http.HeaderSetPtr_ok rafthttp.wp_setPeerURLsHeader http.WithContext_ok rafthttp.wp_serverVersion semver.wp_MustParse rafthttp.wp_compareMajorMinorVersion rafthttp.wp_checkStreamSupport httputil.wp_GracefulClose http.respReadAny_of_ok http.ReadAll_resp_ok http.RespClose_ok strings.wp_TrimSuffix fmt.wp_ErrorfPlain zap.Logger.wp_Debug zap.Logger.wp_Warn zap.wp_String zap.wp_Error
 
@@ -3539,7 +3538,7 @@ theorem rafthttp.messageDecoder.wp_decode :
     rafthttp.messageDecoder.decode.spec (GF := GF) (hG := hG) :=
   rafthttp.messageDecoder.decode.wp_proof rafthttp.messageDecoder.wp_decodeLimit
 
-theorem rafthttp.msgAppV2Decoder.wp_decode [HasExt clockExt] :
+theorem rafthttp.msgAppV2Decoder.wp_decode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.msgAppV2Decoder.decode.spec (GF := GF) (hG := hG) :=
   rafthttp.msgAppV2Decoder.decode.wp_proof raftpb.Message.wp_GetIndex raftpb.Message.wp_GetTerm raftpb.Entry.wp_GetIndex raftpb.MessageType.wp_Enum proto.wp_ClonePb pbutil.wp_MustUnmarshalMessagePb binary.wp_ReadUint64 pbEntryC_codecOk_linked pbMessageC_codecOk_linked
 
@@ -3547,7 +3546,7 @@ theorem rafthttp.peerStatus.wp_isActive :
     rafthttp.peerStatus.isActive.spec (GF := GF) (hG := hG) :=
   rafthttp.peerStatus.isActive.wp_proof
 
-theorem rafthttp.streamReader.wp_decodeLoop [HasExt clockExt] :
+theorem rafthttp.streamReader.wp_decodeLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamReader.decodeLoop.spec (GF := GF) (hG := hG) :=
   rafthttp.streamReader.decodeLoop.wp_proof rafthttp.streamReader.wp_close rafthttp.wp_newMsgAppV2Decoder rafthttp.messageDecoder.wp_decode rafthttp.msgAppV2Decoder.wp_decode http.ReadFull_resp_ok http.RespCloseAny_ok rafthttp.peerStatus.wp_isActive rafthttp.wp_isLinkHeartbeatMessage raftpb.MessageType.wp_String proto.wp_SizeMessage raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool
 
@@ -3579,27 +3578,27 @@ theorem rate.Reservation.wp_CancelAt :
     rate.Reservation.CancelAt.spec (GF := GF) (hG := hG) :=
   rate.Reservation.CancelAt.wp_proof _root_.Perennial.time.Time.wp_Before _root_.Perennial.time.Time.wp_Sub _root_.Perennial.time.Time.wp_Add _root_.Perennial.time.Time.wp_Equal rate.Limiter.wp_advance rate.Limit.wp_tokensFromDuration rate.Limit.wp_durationFromTokens
 
-theorem rate.Reservation.wp_Cancel [HasExt clockExt] :
+theorem rate.Reservation.wp_Cancel [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rate.Reservation.Cancel.spec (GF := GF) (hG := hG) :=
   rate.Reservation.Cancel.wp_proof _root_.Perennial.time.wp_Now rate.Reservation.wp_CancelAt
 
-theorem rate.Limiter.wp_wait [HasExt clockExt] :
+theorem rate.Limiter.wp_wait [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rate.Limiter.wait.spec (GF := GF) (hG := hG) :=
   rate.Limiter.wait.wp_proof _root_.Perennial.time.Time.wp_Sub rate.Limiter.wp_reserveN rate.Reservation.wp_Cancel
 
-theorem rate.Limiter.wp_WaitN [HasExt clockExt] :
+theorem rate.Limiter.wp_WaitN [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rate.Limiter.WaitN.spec (GF := GF) (hG := hG) :=
   rate.Limiter.WaitN.wp_proof _root_.Perennial.time.wp_Now rate.Limiter.wp_wait
 
-theorem rate.Limiter.wp_Wait [HasExt clockExt] :
+theorem rate.Limiter.wp_Wait [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rate.Limiter.Wait.spec (GF := GF) (hG := hG) :=
   rate.Limiter.Wait.wp_proof rate.Limiter.wp_WaitN
 
-theorem rafthttp.streamReader.wp_run [HasExt clockExt] :
+theorem rafthttp.streamReader.wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamReader.run.spec (GF := GF) (hG := hG) :=
   rafthttp.streamReader.run.wp_proof rafthttp.streamReader.wp_dial rafthttp.streamReader.wp_decodeLoop rafthttp.streamType.wp_String_ptr rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate types.ID.wp_String_ptr errors.wp_Is transport.wp_IsClosedConnError rate.Limiter.wp_Wait zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Error
 
-theorem rafthttp.streamReader.wp_start [HasExt clockExt] :
+theorem rafthttp.streamReader.wp_start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamReader.start.spec (GF := GF) (hG := hG) :=
   rafthttp.streamReader.start.wp_proof rafthttp.streamReader.wp_run context.wp_WithCancelBackground _root_.Perennial.context.wp_Background
 
@@ -3607,7 +3606,7 @@ theorem rate.wp_NewLimiter :
     rate.NewLimiter.spec (GF := GF) (hG := hG) :=
   rate.NewLimiter.wp_proof
 
-theorem rafthttp.wp_startPeer [HasExt clockExt] :
+theorem rafthttp.wp_startPeer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.startPeer.spec (GF := GF) (hG := hG) :=
   rafthttp.startPeer.wp_proof rafthttp.wp_newPeerStatus rafthttp.wp_newURLPicker rafthttp.wp_newSnapshotSender rafthttp.pipeline.wp_start rafthttp.wp_startStreamWriter rafthttp.streamReader.wp_start types.ID.wp_String_ptr rate.wp_NewLimiter zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Error context.wp_WithCancelBackground _root_.Perennial.context.wp_Background
 
@@ -3615,7 +3614,7 @@ theorem rafthttp.wp_addPeerToProber :
     rafthttp.addPeerToProber.spec (GF := GF) (hG := hG) :=
   rafthttp.addPeerToProber.wp_proof
 
-theorem rafthttp.Transport.wp_AddPeer [HasExt clockExt] :
+theorem rafthttp.Transport.wp_AddPeer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.Transport.AddPeer.spec (GF := GF) (hG := hG) :=
   rafthttp.Transport.AddPeer.wp_proof types.wp_NewURLs v2stats.LeaderStats.wp_Follower rafthttp.wp_startPeer rafthttp.wp_addPeerToProber types.ID.wp_String types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings
 
@@ -3623,27 +3622,27 @@ theorem lease.wp_NewLease :
     lease.NewLease.spec (GF := GF) (hG := hG) :=
   lease.NewLease.wp_proof
 
-theorem lease.Lease.wp_persistTo [HasExt clockExt] :
+theorem lease.Lease.wp_persistTo [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.Lease.persistTo.spec (GF := GF) (hG := hG) :=
   lease.Lease.persistTo.wp_proof schema.wp_MustUnsafePutLease
 
-theorem lease.lessor.wp_Grant [HasExt clockExt] :
+theorem lease.lessor.wp_Grant [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.lessor.Grant.spec (GF := GF) (hG := hG) :=
   lease.lessor.Grant.wp_proof lease.wp_NewLease lease.lessor.wp_isPrimary lease.Lease.wp_refresh lease.Lease.wp_forever lease.Lease.wp_persistTo lease.LeaseExpiredNotifier.wp_RegisterOrUpdate lease.lessor.wp_scheduleCheckpointIfNeeded
 
-theorem lease.lessor.wp_Checkpoint [HasExt clockExt] :
+theorem lease.lessor.wp_Checkpoint [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.lessor.Checkpoint.spec (GF := GF) (hG := hG) :=
   lease.lessor.Checkpoint.wp_proof lease.lessor.wp_shouldPersistCheckpoints lease.Lease.wp_persistTo lease.lessor.wp_isPrimary lease.lessor.wp_scheduleCheckpointIfNeeded
 
-theorem lease.lessor.wp_Revoke [HasExt clockExt] :
+theorem lease.lessor.wp_Revoke [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.lessor.Revoke.spec (GF := GF) (hG := hG) :=
   lease.lessor.Revoke.wp_proof lease.Lease.wp_Keys sort.StringSlice.wp_Sort schema.wp_UnsafeDeleteLease backend.backend.wp_BatchTx mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccBackend_isBackend_law_holds mvcc.api.mvccApi_mvccTxn_leaseDelete_law_holds
 
-theorem auth.authStore.wp_Recover [HasExt clockExt] :
+theorem auth.authStore.wp_Recover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.Recover.spec (GF := GF) (hG := hG) :=
   auth.authStore.Recover.wp_proof auth.authStore.wp_refreshRangePermCache auth.authStore.wp_setRevision
 
-theorem EtcdServer.wp_applySnapshot [HasExt clockExt] [HasExt reflectExt] :
+theorem EtcdServer.wp_applySnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.applySnapshot.spec (GF := GF) (hG := hG) :=
   EtcdServer.applySnapshot.wp_proof wp_IsEmptySnap EtcdServer.wp_Logger zap.Logger.wp_Info EtcdServer.wp_loadLeaseClaim backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange zap.wp_Uint64 raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm storage.wp_OpenSnapshotBackend storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket consistentIndex.wp_SetBackend lease.lessor.wp_Recover EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook consistentIndex.wp_ConsistentIndex schema.wp_NewAlarmBackend v3alarm.AlarmStore.wp_Recover schema.wp_NewAuthBackend schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackend backend.backend.wp_Close membership.RaftCluster.wp_Recover rafthttp.Transport.wp_RemoveAllPeers rafthttp.Transport.wp_AddPeer EtcdServer.wp_MemberID EtcdServer.wp_NewUberApplier lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Revoke EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot v3alarm.AlarmStore.wp_Get auth.authStore.wp_Recover traceutil.wp_TODO mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccW_alloc_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds
 
@@ -3651,7 +3650,7 @@ theorem notify.Notifier.wp_Notify :
     notify.Notifier.Notify.spec (GF := GF) (hG := hG) :=
   notify.Notifier.Notify.wp_proof
 
-theorem EtcdServer.wp_applyEntryNormal [HasExt clockExt] :
+theorem EtcdServer.wp_applyEntryNormal [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.applyEntryNormal.spec (GF := GF) (hG := hG) :=
   EtcdServer.applyEntryNormal.wp_proof raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex notify.Notifier.wp_Notify EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply apply.uberApplier.wp_Apply errors.wp_Is v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
 
@@ -3687,27 +3686,27 @@ theorem encoding.json.wp_MarshalMemberPtr [HasExt reflectExt] :
     encoding.json.MarshalMemberPtr.spec (GF := GF) (hG := hG) :=
   encoding.json.MarshalMemberPtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp membership.Member.wp_JSONModelMarshalPtr
 
-theorem schema.membershipBackend.wp_MustSaveMemberToBackend [HasExt clockExt] [HasExt reflectExt] :
+theorem schema.membershipBackend.wp_MustSaveMemberToBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     schema.membershipBackend.MustSaveMemberToBackend.spec (GF := GF) (hG := hG) :=
   schema.membershipBackend.MustSaveMemberToBackend.wp_proof schema.wp_BackendMemberKey encoding.json.wp_MarshalMemberPtr backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
-theorem schema.membershipBackend.wp_MustDeleteMemberFromBackend [HasExt clockExt] :
+theorem schema.membershipBackend.wp_MustDeleteMemberFromBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.membershipBackend.MustDeleteMemberFromBackend.spec (GF := GF) (hG := hG) :=
   schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof schema.wp_BackendMemberKey backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafeDelete backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
-theorem rafthttp.Transport.wp_RemovePeer [HasExt clockExt] :
+theorem rafthttp.Transport.wp_RemovePeer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.Transport.RemovePeer.spec (GF := GF) (hG := hG) :=
   rafthttp.Transport.RemovePeer.wp_proof rafthttp.peer.wp_stop types.ID.wp_String_ptr zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String
 
-theorem EtcdServer.wp_applyConfChange [HasExt clockExt] [HasExt reflectExt] :
+theorem EtcdServer.wp_applyConfChange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.applyConfChange.spec (GF := GF) (hG := hG) :=
   EtcdServer.applyConfChange.wp_proof EtcdServer.wp_Logger EtcdServer.wp_MemberID membership.RaftCluster.wp_ValidateConfigurationChange membership.RaftCluster.wp_AddMember membership.RaftCluster.wp_PromoteMember membership.RaftCluster.wp_RemoveMember schema.membershipBackend.wp_MustSaveMemberToBackend schema.membershipBackend.wp_MustDeleteMemberFromBackend schema.membershipBackend.wp_MustReadMembersFromBackend storage.BackendHooks.wp_SetConfState consistentIndex.wp_ConsistentApplyingIndex rafthttp.Transport.wp_RemovePeer raftpb.ConfChange.wp_GetType raftpb.ConfChange.wp_GetNodeId encoding.json.wp_Unmarshal zap.Logger.wp_Error zap.wp_Bool zap.wp_Error
 
-theorem EtcdServer.wp_apply [HasExt clockExt] [HasExt reflectExt] :
+theorem EtcdServer.wp_apply [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.apply.spec (GF := GF) (hG := hG) :=
   EtcdServer.apply.wp_proof zap.Logger.wp_Debug zap.wp_Int' zap.wp_Uint64 zap.wp_Stringer consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentApplyingIndex consistentIndex.wp_SetConsistentIndex raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm raftpb.Entry.wp_GetType EtcdServer.wp_applyEntryNormal EtcdServer.wp_setAppliedIndex EtcdServer.wp_setTerm pbutil.wp_MustUnmarshalMessage EtcdServer.wp_applyConfChange raftpb.ConfChange.wp_GetId membership.RaftCluster.wp_Members mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
 
-theorem EtcdServer.wp_applyEntries [HasExt clockExt] [HasExt reflectExt] :
+theorem EtcdServer.wp_applyEntries [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.applyEntries.spec (GF := GF) (hG := hG) :=
   EtcdServer.applyEntries.wp_proof raftpb.Entry.wp_GetIndex EtcdServer.wp_apply
 
@@ -3723,19 +3722,19 @@ theorem wp_verifyConsistentIndexIsLatest :
     verifyConsistentIndexIsLatest.spec (GF := GF) (hG := hG) :=
   verifyConsistentIndexIsLatest.wp_proof verify.wp_Verify raftpb.SnapshotMetadata.wp_GetIndex
 
-theorem EtcdServer.wp_snapshot [HasExt clockExt] :
+theorem EtcdServer.wp_snapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.snapshot.spec (GF := GF) (hG := hG) :=
   EtcdServer.snapshot.wp_proof EtcdServer.wp_Logger EtcdServer.wp_MemberID types.ID.wp_String EtcdServer.wp_KV mvcc.api.mvccApi_shapes_law MemoryStorage.wp_CreateSnapshot errors.wp_Is consistentIndex.wp_ConsistentIndex wp_verifyConsistentIndexIsLatest raftpb.SnapshotMetadata.wp_GetIndex zap.Logger.wp_Info zap.wp_Uint64 zap.wp_String zap.wp_Bool
 
-theorem EtcdServer.wp_compactRaftLog [HasExt clockExt] :
+theorem EtcdServer.wp_compactRaftLog [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.compactRaftLog.spec (GF := GF) (hG := hG) :=
   EtcdServer.compactRaftLog.wp_proof EtcdServer.wp_Logger MemoryStorage.wp_Compact errors.wp_Is zap.Logger.wp_Info zap.wp_Uint64 zap.Logger.wp_Debug
 
-theorem EtcdServer.wp_snapshotIfNeededAndCompactRaftLog [HasExt clockExt] :
+theorem EtcdServer.wp_snapshotIfNeededAndCompactRaftLog [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.snapshotIfNeededAndCompactRaftLog.spec (GF := GF) (hG := hG) :=
   EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proof EtcdServer.wp_shouldSnapshotToDisk EtcdServer.wp_shouldSnapshotToMemory EtcdServer.wp_snapshot EtcdServer.wp_compactRaftLog
 
-theorem wp_newSnapshotReaderCloser [HasExt clockExt] :
+theorem wp_newSnapshotReaderCloser [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     newSnapshotReaderCloser.spec (GF := GF) (hG := hG) :=
   newSnapshotReaderCloser.wp_proof io.wp_Pipe backend.snapshot.wp_WriteTo zap.wp_Int64 go_humanize.wp_Bytes zap.wp_String zap.Logger.wp_Info zap.wp_Error zap.Logger.wp_Warn io.PipeWriter.wp_CloseWithError backend.snapshot.wp_Close
 
@@ -3751,7 +3750,7 @@ theorem replayTerms.wp_termAt :
     replayTerms.termAt.spec (GF := GF) (hG := hG) :=
   replayTerms.termAt.wp_proof
 
-theorem EtcdServer.wp_createMergedSnapshotMessage [HasExt clockExt] :
+theorem EtcdServer.wp_createMergedSnapshotMessage [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.createMergedSnapshotMessage.spec (GF := GF) (hG := hG) :=
   EtcdServer.createMergedSnapshotMessage.wp_proof EtcdServer.wp_Logger EtcdServer.wp_KV wp_newSnapshotReaderCloser proto.wp_CloneConfState backend.snapshot.wp_Size snap.wp_NewMessage schema.wp_UnsafeReadConsistentIndex backend.snapshot.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket replayTerms.wp_covers replayTerms.wp_termAt
 
@@ -3759,11 +3758,11 @@ theorem snap.Message.wp_GetTo :
     snap.Message.GetTo.spec (GF := GF) (hG := hG) :=
   snap.Message.GetTo.wp_proof raftpb.Message.wp_GetTo
 
-theorem EtcdServer.wp_sendMergedSnap [HasExt clockExt] :
+theorem EtcdServer.wp_sendMergedSnap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.sendMergedSnap.spec (GF := GF) (hG := hG) :=
   EtcdServer.sendMergedSnap.wp_proof EtcdServer.wp_Logger EtcdServer.wp_MemberID types.ID.wp_String zap.wp_String snap.Message.wp_GetTo zap.wp_Int64 go_humanize.wp_Bytes zap.Logger.wp_Info EtcdServer.wp_GoAttach snap.Message.wp_CloseNotify zap.wp_Duration zap.Logger.wp_Warn
 
-theorem EtcdServer.wp_applyAll [HasExt clockExt] [HasExt reflectExt] :
+theorem EtcdServer.wp_applyAll [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.applyAll.spec (GF := GF) (hG := hG) :=
   EtcdServer.applyAll.wp_proof EtcdServer.wp_applySnapshot EtcdServer.wp_applyEntries EtcdServer.wp_Backend EtcdServer.wp_Logger backend.wp_VerifyBackendConsistency EtcdServer.wp_snapshotIfNeededAndCompactRaftLog raftpb.Message.wp_GetTerm EtcdServer.wp_createMergedSnapshotMessage EtcdServer.wp_sendMergedSnap raftpb.Message.wp_GetTo EtcdServer.wp_ReportSnapshot mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccImage_snapshot_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_mvccBackend_excl_law_holds backend.backend.wp_Snapshot storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
 
@@ -3771,11 +3770,11 @@ theorem EtcdServer.wp_setLead :
     EtcdServer.setLead.spec (GF := GF) (hG := hG) :=
   EtcdServer.setLead.wp_proof
 
-theorem v2stats.ServerStats.wp_becomeLeader [HasExt clockExt] :
+theorem v2stats.ServerStats.wp_becomeLeader [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     v2stats.ServerStats.becomeLeader.spec (GF := GF) (hG := hG) :=
   v2stats.ServerStats.becomeLeader.wp_proof _root_.Perennial.time.wp_Now
 
-theorem v2stats.ServerStats.wp_BecomeLeader [HasExt clockExt] :
+theorem v2stats.ServerStats.wp_BecomeLeader [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     v2stats.ServerStats.BecomeLeader.spec (GF := GF) (hG := hG) :=
   v2stats.ServerStats.BecomeLeader.wp_proof v2stats.ServerStats.wp_becomeLeader
 
@@ -3783,11 +3782,11 @@ theorem EtcdServer.wp_setCommittedIndex :
     EtcdServer.setCommittedIndex.spec (GF := GF) (hG := hG) :=
   EtcdServer.setCommittedIndex.wp_proof
 
-theorem raftNode.wp_tick [HasExt clockExt] :
+theorem raftNode.wp_tick [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     raftNode.tick.spec (GF := GF) (hG := hG) :=
   raftNode.tick.wp_proof
 
-theorem raftNode.wp_processMessages [HasExt clockExt] :
+theorem raftNode.wp_processMessages [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     raftNode.processMessages.spec (GF := GF) (hG := hG) :=
   raftNode.processMessages.wp_proof raftpb.Message.wp_GetTo raftpb.Message.wp_GetType zap.wp_String zap.wp_Duration zap.Logger.wp_Warn
 
@@ -3803,7 +3802,7 @@ theorem replayTerms.wp_after :
     replayTerms.after.spec (GF := GF) (hG := hG) :=
   replayTerms.after.wp_proof
 
-theorem raftNode.wp_start [HasExt clockExt] :
+theorem raftNode.wp_start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     raftNode.start.spec (GF := GF) (hG := hG) :=
   raftNode.start.wp_proof raftNode.wp_tick raftNode.wp_processMessages wp_updateCommittedIndex raftNode.wp_onStop wp_IsEmptySnap wp_IsEmptyHardState raftpb.HardState.wp_GetCommit raftpb.HardState.wp_GetTerm raftpb.Entry.wp_GetType proto.wp_CloneSnapshot zap.wp_Error zap.Logger.wp_Fatal zap.wp_Duration zap.Logger.wp_Warn MemoryStorage.wp_ApplySnapshot srvApi_wp_MemAppend raftpb.SnapshotMetadata.wp_GetIndex zap.wp_Uint64 zap.Logger.wp_Info raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm replayTerms.wp_after
 
@@ -3811,9 +3810,9 @@ theorem raftNode.wp_apply :
     raftNode.apply.spec (GF := GF) (hG := hG) :=
   raftNode.apply.wp_proof
 
-theorem EtcdServer.wp_run [HasExt clockExt] [HasExt reflectExt] :
+theorem EtcdServer.wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.run.spec (GF := GF) (hG := hG) :=
-  EtcdServer.run.wp_proof schedule.Scheduler.wp_Stop raftNode.wp_stop EtcdServer.wp_Cleanup storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket EtcdServer.wp_applyAll EtcdServer.wp_Logger raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm schedule.wp_NewFIFOScheduler EtcdServer.wp_getLead EtcdServer.wp_setLead EtcdServer.wp_isLeader notify.Notifier.wp_Notify v2stats.ServerStats.wp_BecomeLeader EtcdServer.wp_leaseDemote EtcdServer.wp_kickLeasePrimary EtcdServer.wp_getCommittedIndex EtcdServer.wp_setCommittedIndex raftNode.wp_start raftNode.wp_apply schedule.wp_NewJob schedule.Scheduler.wp_Schedule mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccImage_stop_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds srvTermPos_of_cluster_holds
+  EtcdServer.run.wp_proof schedule.Scheduler.wp_Stop raftNode.wp_stop EtcdServer.wp_Cleanup storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket EtcdServer.wp_applyAll EtcdServer.wp_Logger raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm schedule.wp_NewFIFOScheduler EtcdServer.wp_getLead EtcdServer.wp_setLead EtcdServer.wp_isLeader notify.Notifier.wp_Notify v2stats.ServerStats.wp_BecomeLeader EtcdServer.wp_leaseDemote EtcdServer.wp_kickLeasePrimary EtcdServer.wp_getCommittedIndex EtcdServer.wp_setCommittedIndex raftNode.wp_start raftNode.wp_apply schedule.wp_NewJob schedule.Scheduler.wp_Schedule mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccImage_stop_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds srvTermPos_of_cluster_holds auth.authStore.wp_Close
 
 theorem EtcdServer.wp_Stopping :
     EtcdServer.Stopping.spec (GF := GF) (hG := hG) :=
@@ -3827,19 +3826,19 @@ theorem raftNode.wp_ReadIndex :
     raftNode.ReadIndex.spec (GF := GF) (hG := hG) :=
   raftNode.ReadIndex.wp_proof
 
-theorem EtcdServer.wp_start [HasExt clockExt] [HasExt reflectExt] :
+theorem EtcdServer.wp_start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.start.spec (GF := GF) (hG := hG) :=
   EtcdServer.start.wp_proof EtcdServer.wp_Logger zap.Logger.wp_Info zap.wp_String zap.wp_Uint64 wait.wp_New wait.wp_NewTimeList wait.timeList.wp_Wait wait.timeList.wp_Trigger read.wp_NewRead notify.wp_NewNotifier EtcdServer.wp_MemberID EtcdServer.wp_Cluster membership.RaftCluster.wp_ID types.ID.wp_String semver.Version.wp_String version.wp_Cluster prometheus.GaugeVec.wp_With EtcdServer.wp_run EtcdServer.wp_ApplyWait EtcdServer.wp_Done EtcdServer.wp_Stopping EtcdServer.wp_LeaderChanged EtcdServer.wp_FirstCommitInTermNotify EtcdServer.wp_NextRequestID EtcdServer.wp_RequestTimeout EtcdServer.wp_AppliedIndex raftNode.wp_ReadState raftNode.wp_ReadIndex srvApi_wp_Status
 
-theorem raftNode.wp_advanceTicks [HasExt clockExt] :
+theorem raftNode.wp_advanceTicks [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     raftNode.advanceTicks.spec (GF := GF) (hG := hG) :=
   raftNode.advanceTicks.wp_proof raftNode.wp_tick
 
-theorem EtcdServer.wp_adjustTicks [HasExt clockExt] :
+theorem EtcdServer.wp_adjustTicks [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.adjustTicks.spec (GF := GF) (hG := hG) :=
   EtcdServer.adjustTicks.wp_proof EtcdServer.wp_Logger membership.RaftCluster.wp_Members EtcdServer.wp_MemberID types.ID.wp_String zap.wp_String zap.wp_Int' wp_tickToDur zap.Logger.wp_Info raftNode.wp_advanceTicks _root_.Perennial.time.wp_After
 
-theorem EtcdServer.wp_publishV3 [HasExt clockExt] :
+theorem EtcdServer.wp_publishV3 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.publishV3.spec (GF := GF) (hG := hG) :=
   EtcdServer.publishV3.wp_proof EtcdServer.wp_MemberID EtcdServer.wp_Logger EtcdServer.wp_raftRequest types.ID.wp_String membership.RaftCluster.wp_ID zap.wp_String zap.wp_Duration zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.strings.wp_Join
 
@@ -3847,7 +3846,7 @@ theorem EtcdServer.wp_purgeFile :
     EtcdServer.purgeFile.spec (GF := GF) (hG := hG) :=
   EtcdServer.purgeFile.wp_proof EtcdServer.wp_Logger
 
-theorem wp_monitorFileDescriptor [HasExt clockExt] :
+theorem wp_monitorFileDescriptor [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     monitorFileDescriptor.spec (GF := GF) (hG := hG) :=
   monitorFileDescriptor.wp_proof _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop runtime.wp_FDUsage runtime.wp_FDLimit zap.Logger.wp_Warn zap.wp_Error zap.wp_Uint64
 
@@ -3871,19 +3870,19 @@ theorem EtcdServer.wp_monitorDowngrade :
     EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG) :=
   EtcdServer.monitorDowngrade.wp_proof
 
-theorem EtcdServer.wp_confirmLeaseClaim [HasExt clockExt] :
+theorem EtcdServer.wp_confirmLeaseClaim [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.confirmLeaseClaim.spec (GF := GF) (hG := hG) :=
   EtcdServer.confirmLeaseClaim.wp_proof EtcdServer.wp_leaseFreshRead EtcdServer.wp_LeaseClaimCurrent
 
-theorem EtcdServer.wp_claimLeasePrimary [HasExt clockExt] :
+theorem EtcdServer.wp_claimLeasePrimary [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.claimLeasePrimary.spec (GF := GF) (hG := hG) :=
   EtcdServer.claimLeasePrimary.wp_proof config.ServerConfig.wp_ReqTimeout EtcdServer.wp_MemberID EtcdServer.wp_raftRequest EtcdServer.wp_Logger zap.wp_Error zap.Logger.wp_Warn
 
-theorem EtcdServer.wp_leasePrimaryLoop [HasExt clockExt] :
+theorem EtcdServer.wp_leasePrimaryLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG) :=
   EtcdServer.leasePrimaryLoop.wp_proof config.ServerConfig.wp_LeaseLocalAckWindow EtcdServer.wp_confirmLeaseClaim EtcdServer.wp_claimLeasePrimary EtcdServer.wp_isLeader
 
-theorem EtcdServer.wp_Start [HasExt clockExt] [HasExt reflectExt] :
+theorem EtcdServer.wp_Start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.Start.spec (GF := GF) (hG := hG) :=
   EtcdServer.Start.wp_proof EtcdServer.wp_start EtcdServer.wp_GoAttach EtcdServer.wp_Logger EtcdServer.wp_adjustTicks EtcdServer.wp_publishV3 config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion read.Read.wp_LinearizableReadLoop EtcdServer.wp_monitorKVHash EtcdServer.wp_monitorCompactHash EtcdServer.wp_monitorDowngrade EtcdServer.wp_leasePrimaryLoop
 
@@ -3907,7 +3906,7 @@ theorem wp_firstOpLease :
     firstOpLease.spec (GF := GF) (hG := hG) :=
   firstOpLease.wp_proof RequestOp.wp_GetRequest PutRequest.wp_GetLease
 
-theorem EtcdServer.wp_Txn [HasExt clockExt] [HasExt reflectExt] :
+theorem EtcdServer.wp_Txn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.Txn.spec (GF := GF) (hG := hG) :=
   EtcdServer.Txn.wp_proof txn.wp_IsTxnReadonly traceutil.Tracer.wp_Start trace.wp_WithAttributes TxnRequest.wp_GetCompare wp_firstCompareKey «attribute».wp_String TxnRequest.wp_GetSuccess wp_firstOpKey wp_firstOpType wp_firstOpLease «attribute».wp_Int64 «attribute».wp_Int TxnRequest.wp_GetFailure «attribute».wp_Bool EtcdServer.wp_Logger traceutil.wp_EnsureTrace txn.wp_IsTxnSerializable traceutil.Trace.wp_Step apply.wp_CheckTxnAuth txn.wp_WarnOfExpensiveReadOnlyTxnRequest traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues EtcdServer.wp_KV txn.wp_Txn mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize context.wp_WithValue EtcdServer.wp_raftRequest proto.wp_Size apply.CheckTxnAuth.wp_lbW_linked
 
@@ -3947,19 +3946,19 @@ theorem EtcdServer.wp_requireAuthInfo :
     EtcdServer.requireAuthInfo.spec (GF := GF) (hG := hG) :=
   EtcdServer.requireAuthInfo.wp_proof EtcdServer.wp_AuthInfoFromCtx
 
-theorem v3alarm.wp_NewAlarmStore [HasExt clockExt] :
+theorem v3alarm.wp_NewAlarmStore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     v3alarm.NewAlarmStore.spec (GF := GF) (hG := hG) :=
   v3alarm.NewAlarmStore.wp_proof v3alarm.AlarmStore.wp_restore v3alarm.AlarmStore.wp_Get v3alarm.AlarmStore.wp_Activate v3alarm.AlarmStore.wp_Deactivate
 
-theorem EtcdServer.wp_restoreAlarms [HasExt clockExt] :
+theorem EtcdServer.wp_restoreAlarms [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG) :=
   EtcdServer.restoreAlarms.wp_proof schema.wp_NewAlarmBackend v3alarm.wp_NewAlarmStore
 
-theorem EtcdServer.wp_revokeExpiredLease [HasExt clockExt] :
+theorem EtcdServer.wp_revokeExpiredLease [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.revokeExpiredLease.spec (GF := GF) (hG := hG) :=
   EtcdServer.revokeExpiredLease.wp_proof lease.lessor.wp_Lookup lease.Lease.wp_Remaining EtcdServer.wp_raftRequest
 
-theorem EtcdServer.wp_revokeExpiredLeases [HasExt clockExt] :
+theorem EtcdServer.wp_revokeExpiredLeases [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.revokeExpiredLeases.spec (GF := GF) (hG := hG) :=
   EtcdServer.revokeExpiredLeases.wp_proof EtcdServer.wp_GoAttach EtcdServer.wp_Logger EtcdServer.wp_ensureLeadership EtcdServer.wp_MemberID EtcdServer.wp_revokeExpiredLease auth.authStore.wp_WithRoot zap.wp_Uint64 zap.wp_String zap.wp_Error zap.Logger.wp_Warn
 
@@ -3979,7 +3978,7 @@ theorem auth.wp_newTokenProviderSimple :
     auth.newTokenProviderSimple.spec (GF := GF) (hG := hG) :=
   auth.newTokenProviderSimple.wp_proof zap.wp_NewNop
 
-theorem auth.wp_NewTokenProvider [HasExt clockExt] :
+theorem auth.wp_NewTokenProvider [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.NewTokenProvider.spec (GF := GF) (hG := hG) :=
   auth.NewTokenProvider.wp_proof auth.wp_decomposeOpts auth.wp_newTokenProviderSimple auth.wp_newTokenProviderJWT auth.wp_newTokenProviderNop zap.Logger.wp_Warn zap.wp_String zap.wp_Error
 
@@ -3987,7 +3986,7 @@ theorem auth.wp_newTokenProviderSimpleAt :
     auth.newTokenProviderSimple.specAt (GF := GF) (hG := hG) :=
   auth.newTokenProviderSimple.wp_proofAt zap.wp_NewNop
 
-theorem auth.wp_NewTokenProviderAt [HasExt clockExt] :
+theorem auth.wp_NewTokenProviderAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.NewTokenProvider.specAt (GF := GF) (hG := hG) :=
   auth.NewTokenProvider.wp_proofAt auth.wp_decomposeOpts auth.wp_newTokenProviderSimpleAt auth.wp_newTokenProviderJWT auth.wp_newTokenProviderNop zap.Logger.wp_Warn zap.wp_String zap.wp_Error
 
@@ -3995,11 +3994,11 @@ theorem auth.authStore.wp_commitRevision :
     auth.authStore.commitRevision.spec (GF := GF) (hG := hG) :=
   auth.authStore.commitRevision.wp_proof auth.authStore.wp_Revision
 
-theorem auth.authStore.wp_AuthDisable [HasExt clockExt] :
+theorem auth.authStore.wp_AuthDisable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.AuthDisable.spec (GF := GF) (hG := hG) :=
   auth.authStore.AuthDisable.wp_proof auth.authStore.wp_commitRevision zap.Logger.wp_Info
 
-theorem auth.authStore.wp_AuthEnable [HasExt clockExt] :
+theorem auth.authStore.wp_AuthEnable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.AuthEnable.spec (GF := GF) (hG := hG) :=
   auth.authStore.AuthEnable.wp_proof auth.authStore.wp_refreshRangePermCache auth.authStore.wp_setRevision auth.wp_hasRootRole zap.Logger.wp_Info
 
@@ -4007,7 +4006,7 @@ theorem metadata.wp_FromIncomingContext :
     metadata.FromIncomingContext.spec (GF := GF) (hG := hG) :=
   metadata.FromIncomingContext.wp_proof strings.wp_ToLower
 
-theorem auth.authStore.wp_AuthInfoFromCtx [HasExt clockExt] :
+theorem auth.authStore.wp_AuthInfoFromCtx [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.AuthInfoFromCtx.spec (GF := GF) (hG := hG) :=
   auth.authStore.AuthInfoFromCtx.wp_proof metadata.wp_FromIncomingContext auth.authStore.wp_authInfoFromToken auth.wp_redactToken zap.wp_String zap.Logger.wp_Warn
 
@@ -4015,19 +4014,19 @@ theorem auth.authStore.wp_AuthInfoFromTLS :
     auth.authStore.AuthInfoFromTLS.spec (GF := GF) (hG := hG) :=
   auth.authStore.AuthInfoFromTLS.wp_proof
 
-theorem auth.authStore.wp_Authenticate [HasExt clockExt] :
+theorem auth.authStore.wp_Authenticate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.Authenticate.spec (GF := GF) (hG := hG) :=
   auth.authStore.Authenticate.wp_proof auth.authStore.wp_IsAuthEnabled auth.authStore.wp_Revision auth.wp_redactToken zap.wp_String zap.Logger.wp_Check zapcore.CheckedEntry.wp_Write
 
-theorem auth.authStore.wp_HasRole [HasExt clockExt] :
+theorem auth.authStore.wp_HasRole [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.HasRole.spec (GF := GF) (hG := hG) :=
   auth.authStore.HasRole.wp_proof zap.wp_String zap.Logger.wp_Warn
 
-theorem auth.authStore.wp_RoleAdd [HasExt clockExt] :
+theorem auth.authStore.wp_RoleAdd [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.RoleAdd.spec (GF := GF) (hG := hG) :=
   auth.authStore.RoleAdd.wp_proof auth.authStore.wp_commitRevision zap.wp_String zap.Logger.wp_Info
 
-theorem auth.authStore.wp_RoleDelete [HasExt clockExt] :
+theorem auth.authStore.wp_RoleDelete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.RoleDelete.spec (GF := GF) (hG := hG) :=
   auth.authStore.RoleDelete.wp_proof auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache zap.wp_String zap.Logger.wp_Error zap.Logger.wp_Info
 
@@ -4035,7 +4034,7 @@ theorem auth.authStore.wp_RoleGet :
     auth.authStore.RoleGet.spec (GF := GF) (hG := hG) :=
   auth.authStore.RoleGet.wp_proof
 
-theorem auth.authStore.wp_RoleGrantPermission [HasExt clockExt] :
+theorem auth.authStore.wp_RoleGrantPermission [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.RoleGrantPermission.spec (GF := GF) (hG := hG) :=
   auth.authStore.RoleGrantPermission.wp_proof auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache auth.wp_isValidPermissionRange zap.wp_String zap.wp_ByteString zap.Logger.wp_Info
 
@@ -4043,19 +4042,19 @@ theorem auth.authStore.wp_RoleList :
     auth.authStore.RoleList.spec (GF := GF) (hG := hG) :=
   auth.authStore.RoleList.wp_proof
 
-theorem auth.authStore.wp_RoleRevokePermission [HasExt clockExt] :
+theorem auth.authStore.wp_RoleRevokePermission [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.RoleRevokePermission.spec (GF := GF) (hG := hG) :=
   auth.authStore.RoleRevokePermission.wp_proof auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache zap.wp_String zap.Logger.wp_Info
 
-theorem auth.authStore.wp_UserAdd [HasExt clockExt] :
+theorem auth.authStore.wp_UserAdd [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.UserAdd.spec (GF := GF) (hG := hG) :=
   auth.authStore.UserAdd.wp_proof auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache auth.authStore.wp_selectPassword zap.wp_String zap.Logger.wp_Info
 
-theorem auth.authStore.wp_UserChangePassword [HasExt clockExt] :
+theorem auth.authStore.wp_UserChangePassword [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.UserChangePassword.spec (GF := GF) (hG := hG) :=
   auth.authStore.UserChangePassword.wp_proof auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache auth.authStore.wp_selectPassword zap.wp_String zap.wp_Strings zap.Logger.wp_Info
 
-theorem auth.authStore.wp_UserDelete [HasExt clockExt] :
+theorem auth.authStore.wp_UserDelete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.UserDelete.spec (GF := GF) (hG := hG) :=
   auth.authStore.UserDelete.wp_proof auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache zap.wp_String zap.wp_Strings zap.Logger.wp_Error zap.Logger.wp_Info
 
@@ -4063,7 +4062,7 @@ theorem auth.authStore.wp_UserGet :
     auth.authStore.UserGet.spec (GF := GF) (hG := hG) :=
   auth.authStore.UserGet.wp_proof
 
-theorem auth.authStore.wp_UserGrantRole [HasExt clockExt] :
+theorem auth.authStore.wp_UserGrantRole [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.UserGrantRole.spec (GF := GF) (hG := hG) :=
   auth.authStore.UserGrantRole.wp_proof auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache zap.wp_String zap.wp_Strings zap.Logger.wp_Warn zap.Logger.wp_Info
 
@@ -4071,7 +4070,7 @@ theorem auth.authStore.wp_UserList :
     auth.authStore.UserList.spec (GF := GF) (hG := hG) :=
   auth.authStore.UserList.wp_proof
 
-theorem auth.authStore.wp_UserRevokeRole [HasExt clockExt] :
+theorem auth.authStore.wp_UserRevokeRole [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.UserRevokeRole.spec (GF := GF) (hG := hG) :=
   auth.authStore.UserRevokeRole.wp_proof auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache zap.wp_String zap.wp_Strings zap.Logger.wp_Error zap.Logger.wp_Info
 
@@ -4095,11 +4094,11 @@ theorem bootstrappedBackend.wp_Close :
     bootstrappedBackend.Close.spec (GF := GF) (hG := hG) :=
   bootstrappedBackend.Close.wp_proof backend.backend.wp_Close
 
-theorem schema.membershipBackend.wp_MustCreateBackendBucketsFresh [HasExt clockExt] :
+theorem schema.membershipBackend.wp_MustCreateBackendBucketsFresh [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.membershipBackend.MustCreateBackendBuckets.specFresh (GF := GF) (hG := hG) :=
   schema.membershipBackend.MustCreateBackendBuckets.wp_proofFresh backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeCreateBucket backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
-theorem membership.RaftCluster.wp_SetBackendFresh [HasExt clockExt] :
+theorem membership.RaftCluster.wp_SetBackendFresh [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     membership.RaftCluster.SetBackend.specFresh (GF := GF) (hG := hG) :=
   membership.RaftCluster.SetBackend.wp_proofFresh schema.membershipBackend.wp_MustCreateBackendBucketsFresh
 
@@ -4107,15 +4106,15 @@ theorem bootstrappedCluster.wp_databaseFileMissing :
     bootstrappedCluster.databaseFileMissing.spec (GF := GF) (hG := hG) :=
   bootstrappedCluster.databaseFileMissing.wp_proof semver.wp_New semver.Version.wp_LessThan
 
-theorem contention.wp_NewTimeoutDetector [HasExt clockExt] :
+theorem contention.wp_NewTimeoutDetector [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     contention.NewTimeoutDetector.spec (GF := GF) (hG := hG) :=
   contention.NewTimeoutDetector.wp_proof
 
-theorem wp_newRaftNode [HasExt clockExt] :
+theorem wp_newRaftNode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     newRaftNode.spec (GF := GF) (hG := hG) :=
   newRaftNode.wp_proof wp_SetLogger _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop wp_NewRaftLoggerZap contention.wp_NewTimeoutDetector
 
-theorem bootstrappedRaft.wp_newRaftNode [HasExt clockExt] :
+theorem bootstrappedRaft.wp_newRaftNode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrappedRaft.newRaftNode.spec (GF := GF) (hG := hG) :=
   bootstrappedRaft.newRaftNode.wp_proof srvApi_wp_StartNode srvApi_wp_RestartNode EtcdGrove.wp_newRaftNode (rnNewStorageOk_law_holds raftpb.SnapshotMetadata.wp_GetIndex) rnRestartAllocK_law_holds
 
@@ -4135,15 +4134,15 @@ theorem wp_buildConfStateFromV3store [HasExt reflectExt] :
     buildConfStateFromV3store.spec (GF := GF) (hG := hG) :=
   buildConfStateFromV3store.wp_proof schema.wp_NewMembershipBackend schema.membershipBackend.wp_MustReadMembersFromBackend
 
-theorem clockwork.realClock.wp_Now [HasExt clockExt] :
+theorem clockwork.realClock.wp_Now [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     clockwork.realClock.Now.spec (GF := GF) (hG := hG) :=
   clockwork.realClock.Now.wp_proof _root_.Perennial.time.wp_Now
 
-theorem clockwork.realClock.wp_After [HasExt clockExt] :
+theorem clockwork.realClock.wp_After [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     clockwork.realClock.After.spec (GF := GF) (hG := hG) :=
   clockwork.realClock.After.wp_proof _root_.Perennial.time.wp_After
 
-theorem clockwork.wp_NewRealClock [HasExt clockExt] :
+theorem clockwork.wp_NewRealClock [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     clockwork.NewRealClock.spec (GF := GF) (hG := hG) :=
   clockwork.NewRealClock.wp_proof clockwork.realClock.wp_Now clockwork.realClock.wp_After
 
@@ -4167,267 +4166,23 @@ theorem etcdhttp.wp_serveVersion [HasExt reflectExt] [go_etcd_io.etcd.server.v3.
     etcdhttp.serveVersion.spec (GF := GF) (hG := hG) :=
   etcdhttp.serveVersion.wp_proof http.RespHeader_ok http.HeaderSet_ok http.respWrite_ok etcdhttp.wp_allowMethod encoding.json.wp_MarshalVersionsPtr
 
-theorem v2stats.wp_NewServerStats [HasExt clockExt] :
-    v2stats.NewServerStats.spec (GF := GF) (hG := hG) :=
-  v2stats.NewServerStats.wp_proof _root_.Perennial.time.wp_Now
-
-theorem membership.RaftCluster.wp_String :
-    membership.RaftCluster.String.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.String.wp_proof
-
-theorem types.URLs.wp_StringSlice :
-    types.URLs.StringSlice.spec (GF := GF) (hG := hG) :=
-  types.URLs.StringSlice.wp_proof http.URLStringAny_ok
-
-theorem membership.RaftCluster.wp_SetVersionChangedNotifier :
-    membership.RaftCluster.SetVersionChangedNotifier.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.SetVersionChangedNotifier.wp_proof
-
-theorem heap.wp_Pop :
-    heap.Pop.spec (GF := GF) (hG := hG) :=
-  heap.Pop.wp_proof heap.wp_down
-
-theorem lease.LeaseExpiredNotifier.wp_Unregister :
-    lease.LeaseExpiredNotifier.Unregister.spec (GF := GF) (hG := hG) :=
-  lease.LeaseExpiredNotifier.Unregister.wp_proof lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push lease.LeaseQueue.wp_Pop heap.wp_Pop
-
-theorem lease.lessor.wp_expireExists [HasExt clockExt] :
-    lease.lessor.expireExists.spec (GF := GF) (hG := hG) :=
-  lease.lessor.expireExists.wp_proof lease.LeaseExpiredNotifier.wp_Len lease.LeaseExpiredNotifier.wp_Peek lease.LeaseExpiredNotifier.wp_Unregister lease.LeaseExpiredNotifier.wp_RegisterOrUpdate
-
-theorem lease.lessor.wp_findExpiredLeases [HasExt clockExt] :
-    lease.lessor.findExpiredLeases.spec (GF := GF) (hG := hG) :=
-  lease.lessor.findExpiredLeases.wp_proof lease.lessor.wp_expireExists lease.Lease.wp_expired
-
-theorem lease.lessor.wp_revokeExpiredLeases [HasExt clockExt] :
-    lease.lessor.revokeExpiredLeases.spec (GF := GF) (hG := hG) :=
-  lease.lessor.revokeExpiredLeases.wp_proof lease.lessor.wp_isPrimary lease.lessor.wp_findExpiredLeases
-
-theorem lease.lessor.wp_runLoop [HasExt clockExt] :
-    lease.lessor.runLoop.spec (GF := GF) (hG := hG) :=
-  lease.lessor.runLoop.wp_proof _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop lease.lessor.wp_revokeExpiredLeases lease.lessor.wp_checkpointScheduledLeases
-
-theorem lease.wp_newLessorAt [HasExt clockExt] :
-    lease.newLessor.specAt (GF := GF) (hG := hG) :=
-  lease.newLessor.wp_proofAt lease.wp_newLeaseExpiredNotifier lease.lessor.wp_initAndRecover lease.lessor.wp_runLoop backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
-
-theorem lease.wp_NewLessorAt [HasExt clockExt] :
-    lease.NewLessor.specAt (GF := GF) (hG := hG) :=
-  lease.NewLessor.wp_proofAt lease.wp_newLessorAt
-
-theorem wp_newCorruptionChecker :
-    newCorruptionChecker.spec (GF := GF) (hG := hG) :=
-  newCorruptionChecker.wp_proof
-
-theorem v3compactor.Periodic.wp_getRetryInterval :
-    v3compactor.Periodic.getRetryInterval.spec (GF := GF) (hG := hG) :=
-  v3compactor.Periodic.getRetryInterval.wp_proof
-
-theorem v3compactor.Periodic.wp_getRetentions :
-    v3compactor.Periodic.getRetentions.spec (GF := GF) (hG := hG) :=
-  v3compactor.Periodic.getRetentions.wp_proof v3compactor.Periodic.wp_getRetryInterval
-
-theorem v3compactor.wp_newPeriodic :
-    v3compactor.newPeriodic.spec (GF := GF) (hG := hG) :=
-  v3compactor.newPeriodic.wp_proof v3compactor.Periodic.wp_getRetentions
-
-theorem v3compactor.wp_newRevision :
-    v3compactor.newRevision.spec (GF := GF) (hG := hG) :=
-  v3compactor.newRevision.wp_proof
-
-theorem v3compactor.Periodic.wp_getCompactInterval :
-    v3compactor.Periodic.getCompactInterval.spec (GF := GF) (hG := hG) :=
-  v3compactor.Periodic.getCompactInterval.wp_proof
-
-theorem v3compactor.Periodic.wp_Run [HasExt clockExt] :
-    v3compactor.Periodic.Run.spec (GF := GF) (hG := hG) :=
-  v3compactor.Periodic.Run.wp_proof v3compactor.Periodic.wp_getCompactInterval v3compactor.Periodic.wp_getRetryInterval v3compactor.Periodic.wp_getRetentions zap.wp_Int64 zap.wp_Duration zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_Error errors.wp_Is
-
-theorem v3compactor.Periodic.wp_Stop :
-    v3compactor.Periodic.Stop.spec (GF := GF) (hG := hG) :=
-  v3compactor.Periodic.Stop.wp_proof
-
-theorem v3compactor.Periodic.wp_Pause :
-    v3compactor.Periodic.Pause.spec (GF := GF) (hG := hG) :=
-  v3compactor.Periodic.Pause.wp_proof
-
-theorem v3compactor.Periodic.wp_Resume :
-    v3compactor.Periodic.Resume.spec (GF := GF) (hG := hG) :=
-  v3compactor.Periodic.Resume.wp_proof
-
-theorem v3compactor.Revision.wp_Run [HasExt clockExt] :
-    v3compactor.Revision.Run.spec (GF := GF) (hG := hG) :=
-  v3compactor.Revision.Run.wp_proof zap.wp_Int64 zap.wp_Duration zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_Error errors.wp_Is
-
-theorem v3compactor.Revision.wp_Stop :
-    v3compactor.Revision.Stop.spec (GF := GF) (hG := hG) :=
-  v3compactor.Revision.Stop.wp_proof
-
-theorem v3compactor.Revision.wp_Pause :
-    v3compactor.Revision.Pause.spec (GF := GF) (hG := hG) :=
-  v3compactor.Revision.Pause.wp_proof
-
-theorem v3compactor.Revision.wp_Resume :
-    v3compactor.Revision.Resume.spec (GF := GF) (hG := hG) :=
-  v3compactor.Revision.Resume.wp_proof
-
-theorem v3compactor.wp_New [HasExt clockExt] :
-    v3compactor.New.spec (GF := GF) (hG := hG) :=
-  v3compactor.New.wp_proof zap.wp_NewNop clockwork.wp_NewRealClock v3compactor.wp_newPeriodic v3compactor.wp_newRevision fmt.wp_Errorf v3compactor.Periodic.wp_Run v3compactor.Periodic.wp_Stop v3compactor.Periodic.wp_Pause v3compactor.Periodic.wp_Resume v3compactor.Revision.wp_Run v3compactor.Revision.wp_Stop v3compactor.Revision.wp_Pause v3compactor.Revision.wp_Resume
-
-theorem transport.wp_NewTimeoutTransport :
-    transport.NewTimeoutTransport.spec (GF := GF) (hG := hG) :=
-  transport.NewTimeoutTransport.wp_proof
-
-theorem rafthttp.wp_newStreamRoundTripper :
-    rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG) :=
-  rafthttp.newStreamRoundTripper.wp_proof transport.wp_NewTimeoutTransport
-
-theorem rafthttp.wp_NewRoundTripper :
-    rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG) :=
-  rafthttp.NewRoundTripper.wp_proof transport.wp_NewTimeoutTransport
-
-theorem probing.wp_NewProber :
-    probing.NewProber.spec (GF := GF) (hG := hG) :=
-  probing.NewProber.wp_proof
-
-theorem rate.wp_Every :
-    rate.Every.spec (GF := GF) (hG := hG) :=
-  rate.Every.wp_proof time.Duration.wp_Seconds_ptr
-
-theorem rafthttp.streamWriter.wp_writec :
-    rafthttp.streamWriter.writec.spec (GF := GF) (hG := hG) :=
-  rafthttp.streamWriter.writec.wp_proof
-
-theorem rafthttp.peer.wp_pick :
-    rafthttp.peer.pick.spec (GF := GF) (hG := hG) :=
-  rafthttp.peer.pick.wp_proof rafthttp.streamWriter.wp_writec rafthttp.wp_isMsgApp rafthttp.wp_isMsgSnap
-
-theorem rafthttp.peer.wp_send [HasExt clockExt] :
-    rafthttp.peer.send.spec (GF := GF) (hG := hG) :=
-  rafthttp.peer.send.wp_proof rafthttp.peer.wp_pick rafthttp.wp_isMsgSnap rafthttp.peerStatus.wp_isActive raftpb.MessageType.wp_String raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool
-
-theorem rafthttp.remote.wp_send [HasExt clockExt] :
-    rafthttp.remote.send.spec (GF := GF) (hG := hG) :=
-  rafthttp.remote.send.wp_proof rafthttp.wp_isMsgSnap rafthttp.peerStatus.wp_isActive raftpb.MessageType.wp_String raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool
-
-theorem v2stats.ServerStats.wp_SendAppendReq [HasExt clockExt] :
-    v2stats.ServerStats.SendAppendReq.spec (GF := GF) (hG := hG) :=
-  v2stats.ServerStats.SendAppendReq.wp_proof v2stats.ServerStats.wp_becomeLeader _root_.Perennial.time.wp_Now v2stats.statsQueue.wp_Insert
-
-theorem rafthttp.Transport.wp_Send [HasExt clockExt] :
-    rafthttp.Transport.Send.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.Send.wp_proof rafthttp.peer.wp_send rafthttp.remote.wp_send rafthttp.wp_isMsgApp v2stats.ServerStats.wp_SendAppendReq proto.wp_SizeMessage raftpb.Message.wp_GetTo raftpb.Message.wp_GetType raftpb.MessageType.wp_String types.ID.wp_String types.ID.wp_String_ptr zap.Logger.wp_Debug zap.wp_String
-
-theorem rafthttp.remote.wp_stop [HasExt clockExt] :
-    rafthttp.remote.stop.spec (GF := GF) (hG := hG) :=
-  rafthttp.remote.stop.wp_proof rafthttp.pipeline.wp_stop
-
-theorem rafthttp.snapshotSender.wp_post [HasExt clockExt] :
-    rafthttp.snapshotSender.post.spec (GF := GF) (hG := hG) :=
-  rafthttp.snapshotSender.post.wp_proof rafthttp.wp_checkPostResponse http.WithContext_ok http.ReadAll_any_ok http.respReadAny_of_ok httputil.wp_GracefulClose _root_.Perennial.time.wp_AfterFunc context.wp_WithCancelBackground _root_.Perennial.context.wp_Background
-
-theorem snap.Message.wp_fields :
-    snap.Message.fields.spec (GF := GF) (hG := hG) :=
-  snap.Message.fields.wp_proof
-
-theorem io.wp_MultiReader :
-    io.MultiReader.spec (GF := GF) (hG := hG) :=
-  io.MultiReader.wp_proof
-
-theorem rafthttp.wp_createSnapBody [HasExt clockExt] :
-    rafthttp.createSnapBody.spec (GF := GF) (hG := hG) :=
-  rafthttp.createSnapBody.wp_proof snap.Message.wp_fields rafthttp.messageEncoder.wp_encode _root_.Perennial.EtcdGrove.bytes.Buffer.Write.wp_linked io.wp_MultiReader
-
-theorem snap.Message.wp_CloseWithError :
-    snap.Message.CloseWithError.spec (GF := GF) (hG := hG) :=
-  snap.Message.CloseWithError.wp_proof
-
-theorem rafthttp.snapshotSender.wp_send [HasExt clockExt] :
-    rafthttp.snapshotSender.send.spec (GF := GF) (hG := hG) :=
-  rafthttp.snapshotSender.send.wp_proof rafthttp.snapshotSender.wp_post rafthttp.wp_createSnapBody rafthttp.wp_createPostRequest rafthttp.urlPicker.wp_pick rafthttp.urlPicker.wp_unreachable rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate snap.Message.wp_fields snap.Message.wp_CloseWithError raftpb.Message.wp_GetTo raftpb.SnapshotMetadata.wp_GetIndex types.ID.wp_String go_humanize.wp_Bytes zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Uint64 zap.wp_Error prometheus.CounterVec.wp_WithLabelValues prometheus.GaugeVec.wp_WithLabelValues prometheus.HistogramVec.wp_WithLabelValues errors.wp_Is rafthttp.netErrNotRemoved_ok _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since time.Duration.wp_Seconds
-
-theorem rafthttp.peer.wp_sendSnap [HasExt clockExt] :
-    rafthttp.peer.sendSnap.spec (GF := GF) (hG := hG) :=
-  rafthttp.peer.sendSnap.wp_proof rafthttp.snapshotSender.wp_send
-
-theorem rafthttp.Transport.wp_SendSnapshot [HasExt clockExt] :
-    rafthttp.Transport.SendSnapshot.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.SendSnapshot.wp_proof rafthttp.peer.wp_sendSnap snap.Message.wp_CloseWithError snap.Message.wp_fields raftpb.Message.wp_GetTo
-
-theorem rafthttp.peerStatus.wp_activeSince :
-    rafthttp.peerStatus.activeSince.spec (GF := GF) (hG := hG) :=
-  rafthttp.peerStatus.activeSince.wp_proof
-
-theorem rafthttp.peer.wp_activeSince :
-    rafthttp.peer.activeSince.spec (GF := GF) (hG := hG) :=
-  rafthttp.peer.activeSince.wp_proof rafthttp.peerStatus.wp_activeSince
-
-theorem rafthttp.Transport.wp_ActiveSince :
-    rafthttp.Transport.ActiveSince.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.ActiveSince.wp_proof rafthttp.peer.wp_activeSince
-
-theorem rafthttp.Transport.wp_ActivePeers :
-    rafthttp.Transport.ActivePeers.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.ActivePeers.wp_proof rafthttp.peer.wp_activeSince
-
-theorem rafthttp.Transport.wp_Start [HasExt clockExt] :
-    rafthttp.Transport.Start.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.Start.wp_proof rafthttp.wp_newStreamRoundTripper rafthttp.wp_NewRoundTripper probing.wp_NewProber rate.wp_Every rafthttp.Transport.wp_Send rafthttp.peer.wp_stop rafthttp.remote.wp_stop rafthttp.Transport.wp_SendSnapshot rafthttp.Transport.wp_ActiveSince rafthttp.Transport.wp_ActivePeers
-
-theorem rafthttp.Transport.wp_AddRemote [HasExt clockExt] :
-    rafthttp.Transport.AddRemote.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.AddRemote.wp_proof types.wp_NewURLs rafthttp.wp_startRemote types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings
-
-theorem lease.lessor.wp_Promote [HasExt clockExt] :
-    lease.lessor.Promote.spec (GF := GF) (hG := hG) :=
-  lease.lessor.Promote.wp_proof lease.lessor.wp_unsafeLeases EtcdGrove.sort.«Sort».wp_anyLess lease.leasesByExpiry.wp_Len lease.leasesByExpiry.wp_Less lease.leasesByExpiry.wp_Swap lease.Lease.wp_Remaining lease.Lease.wp_refresh lease.LeaseExpiredNotifier.wp_RegisterOrUpdate lease.lessor.wp_scheduleCheckpointIfNeeded
-
-theorem lease.lessor.wp_Demote :
-    lease.lessor.Demote.spec (GF := GF) (hG := hG) :=
-  lease.lessor.Demote.wp_proof lease.Lease.wp_forever lease.lessor.wp_clearScheduledLeasesCheckpoints lease.lessor.wp_clearLeaseExpiredNotifier
-
-theorem lease.lessor.wp_ExpiredLeasesC :
-    lease.lessor.ExpiredLeasesC.spec (GF := GF) (hG := hG) :=
-  lease.lessor.ExpiredLeasesC.wp_proof
-
-theorem wp_NewServerAt [HasExt clockExt] :
-    NewServer.specAt (GF := GF) (hG := hG) :=
-  NewServer.wp_proofAt zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
-
-theorem wp_NewServerAtA [HasExt clockExt] :
-    NewServer.specAtA (GF := GF) (hG := hG) :=
-  NewServer.wp_proofAtA zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
-
-theorem wp_NewServerOff [HasExt clockExt] :
-    NewServer.specOff (GF := GF) (hG := hG) :=
-  NewServer.wp_proofOff zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
-
-theorem wp_NewServerR [HasExt clockExt] :
-    NewServer.specR (GF := GF) (hG := hG) :=
-  NewServer.wp_proofR zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close
-
-theorem wp_NewServerRAt [HasExt clockExt] :
-    NewServer.specRAt (GF := GF) (hG := hG) :=
-  NewServer.wp_proofRAt zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close
-
-theorem wp_bootFsTouchData [HasExt clockExt] :
+theorem wp_bootFsTouchData [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootFsTouchData.spec (GF := GF) (hG := hG) :=
   bootFsTouchData.wp_proof _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllExisting
 
-theorem wp_bootFsWalExist [HasExt clockExt] :
+theorem wp_bootFsWalExist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootFsWalExist.spec (GF := GF) (hG := hG) :=
   bootFsWalExist.wp_proof (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr)
 
-theorem wp_bootstrapBackendExistFree [HasExt clockExt] :
+theorem wp_bootstrapBackendExistFree [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapBackendExistFree.spec (GF := GF) (hG := hG) :=
   bootstrapBackendExistFree.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
 
-theorem schema.wp_CreateMetaBucket [HasExt clockExt] :
+theorem schema.wp_CreateMetaBucket [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.CreateMetaBucket.spec (GF := GF) (hG := hG) :=
   schema.CreateMetaBucket.wp_proof backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeCreateBucket backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
-theorem wp_bootstrapBackendExistHolds [HasExt clockExt] :
+theorem wp_bootstrapBackendExistHolds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapBackendExistHolds.spec (GF := GF) (hG := hG) :=
   bootstrapBackendExistHolds.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
 
@@ -4435,7 +4190,7 @@ theorem wp_newestSnapshotEntry :
     newestSnapshotEntry.spec (GF := GF) (hG := hG) :=
   newestSnapshotEntry.wp_proof go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof
 
-theorem storage.wp_RecoverSnapshotBackend [HasExt clockExt] :
+theorem storage.wp_RecoverSnapshotBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG) :=
   storage.RecoverSnapshotBackend.wp_proof schema.wp_ReadConsistentIndex raftpb.SnapshotMetadata.wp_GetIndexCC zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close config.ServerConfig.wp_SnapDir snap.wp_New storage.wp_OpenSnapshotBackend
 
@@ -4471,15 +4226,15 @@ theorem schema.wp_newMigrationStep :
     schema.newMigrationStep.spec (GF := GF) (hG := hG) :=
   schema.newMigrationStep.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor schema.simpleSchemaChange.wp_upgradeAction schema.simpleSchemaChange.wp_downgradeAction
 
-theorem schema.wp_newPlan [HasExt clockExt] :
+theorem schema.wp_newPlan [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.newPlan.spec (GF := GF) (hG := hG) :=
   schema.newPlan.wp_proof schema.wp_trimToMinor semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_Equal schema.wp_schemaChangesForVersion schema.wp_newMigrationStep semver.Version.wp_String zap.wp_String zap.Logger.wp_Error fmt.wp_Errorf
 
-theorem schema.wp_unsafeValidate [HasExt clockExt] :
+theorem schema.wp_unsafeValidate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.unsafeValidate.spec (GF := GF) (hG := hG) :=
   schema.unsafeValidate.wp_proof schema.wp_UnsafeDetectSchemaVersion schema.wp_localBinaryVersion schema.wp_newPlan zap.Logger.wp_Warn
 
-theorem schema.wp_Validate [HasExt clockExt] :
+theorem schema.wp_Validate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.Validate.spec (GF := GF) (hG := hG) :=
   schema.Validate.wp_proof schema.wp_unsafeValidate
 
@@ -4503,11 +4258,19 @@ theorem membership.wp_NewClusterFromURLsMap :
     membership.NewClusterFromURLsMap.spec (GF := GF) (hG := hG) :=
   membership.NewClusterFromURLsMap.wp_proof membership.wp_NewCluster membership.wp_NewMember membership.RaftCluster.wp_genID
 
-theorem wp_bootstrapClusterWithWAL [HasExt clockExt] :
+theorem wp_bootstrapClusterWithWAL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapClusterWithWAL.spec (GF := GF) (hG := hG) :=
   bootstrapClusterWithWAL.wp_proof config.ServerConfig.wp_MemberDir _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable fmt.wp_Errorf config.ServerConfig.wp_ShouldDiscover config.ServerConfig.wp_WALDir zap.wp_String zap.Logger.wp_Warn membership.wp_WithMaxLearners membership.wp_NewCluster membership.RaftCluster.wp_MembersOwned membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_SetID
 
-theorem wp_bootstrapWalDirWriteable [HasExt clockExt] :
+theorem transport.wp_NewTimeoutTransport :
+    transport.NewTimeoutTransport.spec (GF := GF) (hG := hG) :=
+  transport.NewTimeoutTransport.wp_proof
+
+theorem rafthttp.wp_NewRoundTripper :
+    rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG) :=
+  rafthttp.NewRoundTripper.wp_proof transport.wp_NewTimeoutTransport
+
+theorem wp_bootstrapWalDirWriteable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapWalDirWriteable.spec (GF := GF) (hG := hG) :=
   bootstrapWalDirWriteable.wp_proof (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteableWal walSrvMr)
 
@@ -4519,19 +4282,19 @@ theorem wp_unmarshalWALMetadata :
     unmarshalWALMetadata.spec (GF := GF) (hG := hG) :=
   unmarshalWALMetadata.wp_proof wp_walMetaReadVarint
 
-theorem wp_openWALFromSnapshot [HasExt clockExt] :
+theorem wp_openWALFromSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     openWALFromSnapshot.spec (GF := GF) (hG := hG) :=
   openWALFromSnapshot.wp_proof config.ServerConfig.wp_WALDir zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_Error raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC srvWalOpen_linked srvWalReadAll_linked srvWalClose_linked srvWalRepair_linked srvWalRepairHeld_linked srvWalDrop_linked wp_unmarshalWALMetadata
 
-theorem wp_bootstrapWALFromSnapshot [HasExt clockExt] :
+theorem wp_bootstrapWALFromSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapWALFromSnapshot.spec (GF := GF) (hG := hG) :=
   bootstrapWALFromSnapshot.wp_proof wp_openWALFromSnapshot bootstrappedWAL.wp_catchUpWithBackend types.ID.wp_String_ptr zap.wp_String zap.wp_Uint64 zap.Logger.wp_Info raftpb.HardState.wp_GetCommit raftpb.HardState.wp_GetTerm consistentIndex.wp_SetRaftTerm
 
-theorem wp_bootstrapWALFromSnapshotTorn [HasExt clockExt] :
+theorem wp_bootstrapWALFromSnapshotTorn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapWALFromSnapshot.specTorn (GF := GF) (hG := hG) :=
   bootstrapWALFromSnapshot.wp_proofTorn wp_openWALFromSnapshot
 
-theorem wp_bootstrapBackendExistNamed [HasExt clockExt] :
+theorem wp_bootstrapBackendExistNamed [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapBackendExistNamed.spec (GF := GF) (hG := hG) :=
   bootstrapBackendExistNamed.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
 
@@ -4547,17 +4310,65 @@ theorem wp_isMemberBootstrappedNet [HasExt reflectExt] :
     isMemberBootstrapped.specNet (GF := GF) (hG := hG) :=
   isMemberBootstrapped.wp_proofNet wp_getRemotePeerURLs wp_getClusterFromRemotePeers membership.RaftCluster.wp_MemberByName membership.RaftCluster.wp_MemberOwned
 
+theorem heap.wp_Pop :
+    heap.Pop.spec (GF := GF) (hG := hG) :=
+  heap.Pop.wp_proof heap.wp_down
+
+theorem io.wp_MultiReader :
+    io.MultiReader.spec (GF := GF) (hG := hG) :=
+  io.MultiReader.wp_proof
+
 theorem encoding.json.wp_MarshalHashKVResponsePtr [HasExt reflectExt] :
     encoding.json.MarshalHashKVResponsePtr.spec (GF := GF) (hG := hG) :=
   encoding.json.MarshalHashKVResponsePtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr
 
-theorem lease.wp_newLessor [HasExt clockExt] :
+theorem lease.LeaseExpiredNotifier.wp_Unregister :
+    lease.LeaseExpiredNotifier.Unregister.spec (GF := GF) (hG := hG) :=
+  lease.LeaseExpiredNotifier.Unregister.wp_proof lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push lease.LeaseQueue.wp_Pop heap.wp_Pop
+
+theorem lease.lessor.wp_expireExists [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    lease.lessor.expireExists.spec (GF := GF) (hG := hG) :=
+  lease.lessor.expireExists.wp_proof lease.LeaseExpiredNotifier.wp_Len lease.LeaseExpiredNotifier.wp_Peek lease.LeaseExpiredNotifier.wp_Unregister lease.LeaseExpiredNotifier.wp_RegisterOrUpdate
+
+theorem lease.lessor.wp_findExpiredLeases [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    lease.lessor.findExpiredLeases.spec (GF := GF) (hG := hG) :=
+  lease.lessor.findExpiredLeases.wp_proof lease.lessor.wp_expireExists lease.Lease.wp_expired
+
+theorem lease.lessor.wp_revokeExpiredLeases [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    lease.lessor.revokeExpiredLeases.spec (GF := GF) (hG := hG) :=
+  lease.lessor.revokeExpiredLeases.wp_proof lease.lessor.wp_isPrimary lease.lessor.wp_findExpiredLeases
+
+theorem lease.lessor.wp_runLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    lease.lessor.runLoop.spec (GF := GF) (hG := hG) :=
+  lease.lessor.runLoop.wp_proof _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop lease.lessor.wp_revokeExpiredLeases lease.lessor.wp_checkpointScheduledLeases
+
+theorem lease.wp_newLessor [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.newLessor.spec (GF := GF) (hG := hG) :=
   lease.newLessor.wp_proof lease.wp_newLeaseExpiredNotifier lease.lessor.wp_initAndRecover lease.lessor.wp_runLoop backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
-theorem lease.wp_NewLessor [HasExt clockExt] :
+theorem lease.wp_NewLessor [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.NewLessor.spec (GF := GF) (hG := hG) :=
   lease.NewLessor.wp_proof lease.wp_newLessor
+
+theorem lease.wp_newLessorAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    lease.newLessor.specAt (GF := GF) (hG := hG) :=
+  lease.newLessor.wp_proofAt lease.wp_newLeaseExpiredNotifier lease.lessor.wp_initAndRecover lease.lessor.wp_runLoop backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+
+theorem lease.wp_NewLessorAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    lease.NewLessor.specAt (GF := GF) (hG := hG) :=
+  lease.NewLessor.wp_proofAt lease.wp_newLessorAt
+
+theorem lease.lessor.wp_Demote :
+    lease.lessor.Demote.spec (GF := GF) (hG := hG) :=
+  lease.lessor.Demote.wp_proof lease.Lease.wp_forever lease.lessor.wp_clearScheduledLeasesCheckpoints lease.lessor.wp_clearLeaseExpiredNotifier
+
+theorem lease.lessor.wp_ExpiredLeasesC :
+    lease.lessor.ExpiredLeasesC.spec (GF := GF) (hG := hG) :=
+  lease.lessor.ExpiredLeasesC.wp_proof
+
+theorem lease.lessor.wp_Promote [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    lease.lessor.Promote.spec (GF := GF) (hG := hG) :=
+  lease.lessor.Promote.wp_proof lease.lessor.wp_unsafeLeases EtcdGrove.sort.«Sort».wp_anyLess lease.leasesByExpiry.wp_Len lease.leasesByExpiry.wp_Less lease.leasesByExpiry.wp_Swap lease.Lease.wp_Remaining lease.Lease.wp_refresh lease.LeaseExpiredNotifier.wp_RegisterOrUpdate lease.lessor.wp_scheduleCheckpointIfNeeded
 
 theorem leasehttp.wp_ClientDo :
     leasehttp.ClientDo.spec (GF := GF) (hG := hG) :=
@@ -4571,9 +4382,113 @@ theorem leasehttp.wp_TimeToLiveHTTP :
     leasehttp.TimeToLiveHTTP.spec (GF := GF) (hG := hG) :=
   leasehttp.TimeToLiveHTTP.wp_proof proto.wp_MarshalPb proto.wp_UnmarshalPb pbLeaseIntReqC_codecOk_linked pbLeaseIntRespC_codecOk_linked bytes.wp_NewReader http.NewRequest_ok http.HeaderSetPtr_ok http.WithContext_ok leasehttp.wp_ClientDo leasehttp.wp_readResponse fmt.wp_ErrorfPlain
 
+theorem membership.RaftCluster.wp_SetVersionChangedNotifier :
+    membership.RaftCluster.SetVersionChangedNotifier.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.SetVersionChangedNotifier.wp_proof
+
+theorem membership.RaftCluster.wp_String :
+    membership.RaftCluster.String.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.String.wp_proof
+
 theorem mvcc.store.wp_HashStorage :
     mvcc.store.HashStorage.spec (GF := GF) (hG := hG) :=
   mvcc.store.HashStorage.wp_proof
+
+theorem wp_newCorruptionChecker :
+    newCorruptionChecker.spec (GF := GF) (hG := hG) :=
+  newCorruptionChecker.wp_proof
+
+theorem probing.wp_NewProber :
+    probing.NewProber.spec (GF := GF) (hG := hG) :=
+  probing.NewProber.wp_proof
+
+theorem rafthttp.peerStatus.wp_activeSince :
+    rafthttp.peerStatus.activeSince.spec (GF := GF) (hG := hG) :=
+  rafthttp.peerStatus.activeSince.wp_proof
+
+theorem rafthttp.peer.wp_activeSince :
+    rafthttp.peer.activeSince.spec (GF := GF) (hG := hG) :=
+  rafthttp.peer.activeSince.wp_proof rafthttp.peerStatus.wp_activeSince
+
+theorem rafthttp.Transport.wp_ActivePeers :
+    rafthttp.Transport.ActivePeers.spec (GF := GF) (hG := hG) :=
+  rafthttp.Transport.ActivePeers.wp_proof rafthttp.peer.wp_activeSince
+
+theorem rafthttp.Transport.wp_ActiveSince :
+    rafthttp.Transport.ActiveSince.spec (GF := GF) (hG := hG) :=
+  rafthttp.Transport.ActiveSince.wp_proof rafthttp.peer.wp_activeSince
+
+theorem rafthttp.Transport.wp_AddRemote [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    rafthttp.Transport.AddRemote.spec (GF := GF) (hG := hG) :=
+  rafthttp.Transport.AddRemote.wp_proof types.wp_NewURLs rafthttp.wp_startRemote types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings
+
+theorem rafthttp.streamWriter.wp_writec :
+    rafthttp.streamWriter.writec.spec (GF := GF) (hG := hG) :=
+  rafthttp.streamWriter.writec.wp_proof
+
+theorem rafthttp.peer.wp_pick :
+    rafthttp.peer.pick.spec (GF := GF) (hG := hG) :=
+  rafthttp.peer.pick.wp_proof rafthttp.streamWriter.wp_writec rafthttp.wp_isMsgApp rafthttp.wp_isMsgSnap
+
+theorem rafthttp.peer.wp_send [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    rafthttp.peer.send.spec (GF := GF) (hG := hG) :=
+  rafthttp.peer.send.wp_proof rafthttp.peer.wp_pick rafthttp.wp_isMsgSnap rafthttp.peerStatus.wp_isActive raftpb.MessageType.wp_String raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool
+
+theorem rafthttp.remote.wp_send [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    rafthttp.remote.send.spec (GF := GF) (hG := hG) :=
+  rafthttp.remote.send.wp_proof rafthttp.wp_isMsgSnap rafthttp.peerStatus.wp_isActive raftpb.MessageType.wp_String raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool
+
+theorem v2stats.ServerStats.wp_SendAppendReq [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    v2stats.ServerStats.SendAppendReq.spec (GF := GF) (hG := hG) :=
+  v2stats.ServerStats.SendAppendReq.wp_proof v2stats.ServerStats.wp_becomeLeader _root_.Perennial.time.wp_Now v2stats.statsQueue.wp_Insert
+
+theorem rafthttp.Transport.wp_Send [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    rafthttp.Transport.Send.spec (GF := GF) (hG := hG) :=
+  rafthttp.Transport.Send.wp_proof rafthttp.peer.wp_send rafthttp.remote.wp_send rafthttp.wp_isMsgApp v2stats.ServerStats.wp_SendAppendReq proto.wp_SizeMessage raftpb.Message.wp_GetTo raftpb.Message.wp_GetType raftpb.MessageType.wp_String types.ID.wp_String types.ID.wp_String_ptr zap.Logger.wp_Debug zap.wp_String
+
+theorem rafthttp.snapshotSender.wp_post [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    rafthttp.snapshotSender.post.spec (GF := GF) (hG := hG) :=
+  rafthttp.snapshotSender.post.wp_proof rafthttp.wp_checkPostResponse http.WithContext_ok http.ReadAll_any_ok http.respReadAny_of_ok httputil.wp_GracefulClose _root_.Perennial.time.wp_AfterFunc context.wp_WithCancelBackground _root_.Perennial.context.wp_Background
+
+theorem snap.Message.wp_fields :
+    snap.Message.fields.spec (GF := GF) (hG := hG) :=
+  snap.Message.fields.wp_proof
+
+theorem rafthttp.wp_createSnapBody [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    rafthttp.createSnapBody.spec (GF := GF) (hG := hG) :=
+  rafthttp.createSnapBody.wp_proof snap.Message.wp_fields rafthttp.messageEncoder.wp_encode _root_.Perennial.EtcdGrove.bytes.Buffer.Write.wp_linked io.wp_MultiReader
+
+theorem snap.Message.wp_CloseWithError :
+    snap.Message.CloseWithError.spec (GF := GF) (hG := hG) :=
+  snap.Message.CloseWithError.wp_proof
+
+theorem rafthttp.snapshotSender.wp_send [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    rafthttp.snapshotSender.send.spec (GF := GF) (hG := hG) :=
+  rafthttp.snapshotSender.send.wp_proof rafthttp.snapshotSender.wp_post rafthttp.wp_createSnapBody rafthttp.wp_createPostRequest rafthttp.urlPicker.wp_pick rafthttp.urlPicker.wp_unreachable rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate snap.Message.wp_fields snap.Message.wp_CloseWithError raftpb.Message.wp_GetTo raftpb.SnapshotMetadata.wp_GetIndex types.ID.wp_String go_humanize.wp_Bytes zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Uint64 zap.wp_Error prometheus.CounterVec.wp_WithLabelValues prometheus.GaugeVec.wp_WithLabelValues prometheus.HistogramVec.wp_WithLabelValues errors.wp_Is rafthttp.netErrNotRemoved_ok _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since time.Duration.wp_Seconds
+
+theorem rafthttp.peer.wp_sendSnap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    rafthttp.peer.sendSnap.spec (GF := GF) (hG := hG) :=
+  rafthttp.peer.sendSnap.wp_proof rafthttp.snapshotSender.wp_send
+
+theorem rafthttp.Transport.wp_SendSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    rafthttp.Transport.SendSnapshot.spec (GF := GF) (hG := hG) :=
+  rafthttp.Transport.SendSnapshot.wp_proof rafthttp.peer.wp_sendSnap snap.Message.wp_CloseWithError snap.Message.wp_fields raftpb.Message.wp_GetTo
+
+theorem rafthttp.wp_newStreamRoundTripper :
+    rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG) :=
+  rafthttp.newStreamRoundTripper.wp_proof transport.wp_NewTimeoutTransport
+
+theorem rate.wp_Every :
+    rate.Every.spec (GF := GF) (hG := hG) :=
+  rate.Every.wp_proof time.Duration.wp_Seconds_ptr
+
+theorem rafthttp.remote.wp_stop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    rafthttp.remote.stop.spec (GF := GF) (hG := hG) :=
+  rafthttp.remote.stop.wp_proof rafthttp.pipeline.wp_stop
+
+theorem rafthttp.Transport.wp_Start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    rafthttp.Transport.Start.spec (GF := GF) (hG := hG) :=
+  rafthttp.Transport.Start.wp_proof rafthttp.wp_newStreamRoundTripper rafthttp.wp_NewRoundTripper probing.wp_NewProber rate.wp_Every rafthttp.Transport.wp_Send rafthttp.peer.wp_stop rafthttp.remote.wp_stop rafthttp.Transport.wp_SendSnapshot rafthttp.Transport.wp_ActiveSince rafthttp.Transport.wp_ActivePeers
 
 theorem rafthttp.wp_reportCriticalError :
     rafthttp.reportCriticalError.spec (GF := GF) (hG := hG) :=
@@ -4586,6 +4501,70 @@ theorem schema.wp_DetectSchemaVersion :
 theorem schema.wp_ReadLeasePrimaryClaim :
     schema.ReadLeasePrimaryClaim.spec (GF := GF) (hG := hG) :=
   schema.ReadLeasePrimaryClaim.wp_proof schema.wp_UnsafeReadLeasePrimaryClaim
+
+theorem types.URLs.wp_StringSlice :
+    types.URLs.StringSlice.spec (GF := GF) (hG := hG) :=
+  types.URLs.StringSlice.wp_proof http.URLStringAny_ok
+
+theorem v2stats.wp_NewServerStats [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    v2stats.NewServerStats.spec (GF := GF) (hG := hG) :=
+  v2stats.NewServerStats.wp_proof _root_.Perennial.time.wp_Now
+
+theorem v3compactor.Periodic.wp_getRetryInterval :
+    v3compactor.Periodic.getRetryInterval.spec (GF := GF) (hG := hG) :=
+  v3compactor.Periodic.getRetryInterval.wp_proof
+
+theorem v3compactor.Periodic.wp_getRetentions :
+    v3compactor.Periodic.getRetentions.spec (GF := GF) (hG := hG) :=
+  v3compactor.Periodic.getRetentions.wp_proof v3compactor.Periodic.wp_getRetryInterval
+
+theorem v3compactor.wp_newPeriodic :
+    v3compactor.newPeriodic.spec (GF := GF) (hG := hG) :=
+  v3compactor.newPeriodic.wp_proof v3compactor.Periodic.wp_getRetentions
+
+theorem v3compactor.wp_newRevision :
+    v3compactor.newRevision.spec (GF := GF) (hG := hG) :=
+  v3compactor.newRevision.wp_proof
+
+theorem v3compactor.Periodic.wp_getCompactInterval :
+    v3compactor.Periodic.getCompactInterval.spec (GF := GF) (hG := hG) :=
+  v3compactor.Periodic.getCompactInterval.wp_proof
+
+theorem v3compactor.Periodic.wp_Run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    v3compactor.Periodic.Run.spec (GF := GF) (hG := hG) :=
+  v3compactor.Periodic.Run.wp_proof v3compactor.Periodic.wp_getCompactInterval v3compactor.Periodic.wp_getRetryInterval v3compactor.Periodic.wp_getRetentions zap.wp_Int64 zap.wp_Duration zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_Error errors.wp_Is
+
+theorem v3compactor.Periodic.wp_Stop :
+    v3compactor.Periodic.Stop.spec (GF := GF) (hG := hG) :=
+  v3compactor.Periodic.Stop.wp_proof
+
+theorem v3compactor.Periodic.wp_Pause :
+    v3compactor.Periodic.Pause.spec (GF := GF) (hG := hG) :=
+  v3compactor.Periodic.Pause.wp_proof
+
+theorem v3compactor.Periodic.wp_Resume :
+    v3compactor.Periodic.Resume.spec (GF := GF) (hG := hG) :=
+  v3compactor.Periodic.Resume.wp_proof
+
+theorem v3compactor.Revision.wp_Run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    v3compactor.Revision.Run.spec (GF := GF) (hG := hG) :=
+  v3compactor.Revision.Run.wp_proof zap.wp_Int64 zap.wp_Duration zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_Error errors.wp_Is
+
+theorem v3compactor.Revision.wp_Stop :
+    v3compactor.Revision.Stop.spec (GF := GF) (hG := hG) :=
+  v3compactor.Revision.Stop.wp_proof
+
+theorem v3compactor.Revision.wp_Pause :
+    v3compactor.Revision.Pause.spec (GF := GF) (hG := hG) :=
+  v3compactor.Revision.Pause.wp_proof
+
+theorem v3compactor.Revision.wp_Resume :
+    v3compactor.Revision.Resume.spec (GF := GF) (hG := hG) :=
+  v3compactor.Revision.Resume.wp_proof
+
+theorem v3compactor.wp_New [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    v3compactor.New.spec (GF := GF) (hG := hG) :=
+  v3compactor.New.wp_proof zap.wp_NewNop clockwork.wp_NewRealClock v3compactor.wp_newPeriodic v3compactor.wp_newRevision fmt.wp_Errorf v3compactor.Periodic.wp_Run v3compactor.Periodic.wp_Stop v3compactor.Periodic.wp_Pause v3compactor.Periodic.wp_Resume v3compactor.Revision.wp_Run v3compactor.Revision.wp_Stop v3compactor.Revision.wp_Pause v3compactor.Revision.wp_Resume
 
 theorem wait.wp_NewWithResponse :
     wait.NewWithResponse.spec (GF := GF) (hG := hG) :=
@@ -4626,10 +4605,9 @@ variable (h_membership_RaftCluster__Recover_Folded : membership.RaftCluster.Reco
 variable (h_wal_Create_Srv : wal.Create.specSrv (GF := GF) (hG := hG))
 variable (h_zap_Logger__Named : zap.Logger.Named.spec (GF := GF) (hG := hG))
 variable (h_tornLaw : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
-variable (h_walReopenSrv : wal.Reopen.specSrv.law (GF := GF) (hG := hG))
-include h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv
+include h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw
 
-theorem wp_bootstrapNewWAL [HasExt clockExt] :
+theorem wp_bootstrapNewWAL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapNewWAL.spec (GF := GF) (hG := hG) :=
   bootstrapNewWAL.wp_proof wp_marshalWALMetadata membership.RaftCluster.wp_IDFrac config.ServerConfig.wp_WALDir h_wal_Create_Srv zap.Logger.wp_Panic zap.wp_Error
 
@@ -4637,23 +4615,23 @@ theorem wp_raftConfig :
     raftConfig.spec (GF := GF) (hG := hG) :=
   raftConfig.wp_proof h_zap_Logger__Named wp_NewRaftLoggerZap
 
-theorem wp_bootstrapRaftFromCluster [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
+theorem wp_bootstrapRaftFromCluster [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
     bootstrapRaftFromCluster.spec (GF := GF) (hG := hG) :=
-  bootstrapRaftFromCluster.wp_proof membership.RaftCluster.wp_MemberByNameMem membership.RaftCluster.wp_MemberMem encoding.json.wp_MarshalMemberPtr types.ID.wp_String_ptr types.ID.wp_String membership.RaftCluster.wp_ID zap.wp_String zap.Logger.wp_Info zap.Logger.wp_Panic zap.wp_Error bootstrappedWAL.wp_MemoryStorageFresh (wp_raftConfig h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv)
+  bootstrapRaftFromCluster.wp_proof membership.RaftCluster.wp_MemberByNameMem membership.RaftCluster.wp_MemberMem encoding.json.wp_MarshalMemberPtr types.ID.wp_String_ptr types.ID.wp_String membership.RaftCluster.wp_ID zap.wp_String zap.Logger.wp_Info zap.Logger.wp_Panic zap.wp_Error bootstrappedWAL.wp_MemoryStorageFresh (wp_raftConfig h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw)
 
 theorem wp_bootstrapRaftFromWAL :
     bootstrapRaftFromWAL.spec (GF := GF) (hG := hG) :=
-  bootstrapRaftFromWAL.wp_proof bootstrappedWAL.wp_MemoryStorage (wp_raftConfig h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv)
+  bootstrapRaftFromWAL.wp_proof bootstrappedWAL.wp_MemoryStorage (wp_raftConfig h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw)
 
-theorem wp_bootstrapRaft [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
+theorem wp_bootstrapRaft [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
     bootstrapRaft.spec (GF := GF) (hG := hG) :=
-  bootstrapRaft.wp_proof membership.RaftCluster.wp_MemberIDsMem (wp_bootstrapRaftFromCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapRaftFromWAL h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv)
+  bootstrapRaft.wp_proof membership.RaftCluster.wp_MemberIDsMem (wp_bootstrapRaftFromCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) (wp_bootstrapRaftFromWAL h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw)
 
-theorem wp_bootstrapStorage [HasExt clockExt] :
+theorem wp_bootstrapStorage [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapStorage.spec (GF := GF) (hG := hG) :=
-  bootstrapStorage.wp_proof (wp_bootstrapNewWAL h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv)
+  bootstrapStorage.wp_proof (wp_bootstrapNewWAL h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw)
 
-theorem bootstrappedCluster.wp_Finalize [HasExt clockExt] :
+theorem bootstrappedCluster.wp_Finalize [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG) :=
   bootstrappedCluster.Finalize.wp_proof membership.RaftCluster.wp_IDO membership.RaftCluster.wp_SetID schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackendFresh membership.RaftCluster.wp_Members membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_IsIDRemoved h_etcdserver_bootClusterRows h_membership_RaftCluster__Recover_Folded membership.RaftCluster.wp_Version bootstrappedCluster.wp_databaseFileMissing
 
@@ -4661,57 +4639,57 @@ theorem config.ServerConfig.wp_VerifyBootstrap :
     config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG) :=
   config.ServerConfig.VerifyBootstrap.wp_proof config.ServerConfig.wp_hasLocalMember h_config_ServerConfig__advertiseMatchesCluster config.wp_CheckDuplicateURL types.URLsMap.wp_String config.ServerConfig.wp_ShouldDiscover fmt.wp_Errorf
 
-theorem wp_recoverSnapshot [HasExt clockExt] :
+theorem wp_recoverSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     recoverSnapshot.spec (GF := GF) (hG := hG) :=
   recoverSnapshot.wp_proof config.ServerConfig.wp_WALDir srvWalVSEFilesR_linked wp_newestSnapshotEntry go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof proto.CloneWalCs.wp_proof_linked raftpb.SnapshotMetadata.wp_GetIndexCC proto.SizeSnapshot.wp_proof_linked h_ConfState__String zap.wp_Uint64 zap.wp_Int' zap.wp_String zap.Logger.wp_Info storage.wp_RecoverSnapshotBackend consistentIndex.wp_SetBackend consistentIndex.wp_ConsistentIndex
 
-theorem wp_bootstrapBackend [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_bootstrapBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     bootstrapBackend.spec (GF := GF) (hG := hG) :=
-  bootstrapBackend.wp_proof config.ServerConfig.wp_BackendPath wp_bootstrapBackendExistFree wp_NewConsistentIndex storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds h_etcdserver_bootstrapBackendMetaSnap wp_bootstrapBackendExistHolds (wp_recoverSnapshot h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) backend.backend.wp_Size backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close
+  bootstrapBackend.wp_proof config.ServerConfig.wp_BackendPath wp_bootstrapBackendExistFree wp_NewConsistentIndex storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds h_etcdserver_bootstrapBackendMetaSnap wp_bootstrapBackendExistHolds (wp_recoverSnapshot h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) backend.backend.wp_Size backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close
 
 theorem wp_bootstrapNewClusterNoWAL :
     bootstrapNewClusterNoWAL.spec (GF := GF) (hG := hG) :=
-  bootstrapNewClusterNoWAL.wp_proof (config.ServerConfig.wp_VerifyBootstrap h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) membership.wp_WithMaxLearners membership.wp_NewClusterFromURLsMap membership.RaftCluster.wp_MemberByName config.ServerConfig.wp_BootstrapTimeoutEffective h_etcdserver_isMemberBootstrapped config.ServerConfig.wp_ShouldDiscover types.ID.wp_String fmt.wp_Errorf
+  bootstrapNewClusterNoWAL.wp_proof (config.ServerConfig.wp_VerifyBootstrap h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) membership.wp_WithMaxLearners membership.wp_NewClusterFromURLsMap membership.RaftCluster.wp_MemberByName config.ServerConfig.wp_BootstrapTimeoutEffective h_etcdserver_isMemberBootstrapped config.ServerConfig.wp_ShouldDiscover types.ID.wp_String fmt.wp_Errorf
 
-theorem wp_bootstrapCluster [HasExt clockExt] :
+theorem wp_bootstrapCluster [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapCluster.spec (GF := GF) (hG := hG) :=
-  bootstrapCluster.wp_proof (wp_bootstrapNewClusterNoWAL h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_bootstrapClusterWithWAL
+  bootstrapCluster.wp_proof (wp_bootstrapNewClusterNoWAL h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) wp_bootstrapClusterWithWAL
 
-theorem wp_bootstrap [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
+theorem wp_bootstrap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
     bootstrap.spec (GF := GF) (hG := hG) :=
-  bootstrap.wp_proof h_etcdserver_bootstrapSnapshot (wp_bootstrapBackend h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) bootstrappedBackend.wp_Close wp_bootFsTouchData h_etcdserver_bootFsTouchMember wp_bootFsWalExist config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_String zap.wp_Int' fmt.wp_ErrorfWrap
+  bootstrap.wp_proof h_etcdserver_bootstrapSnapshot (wp_bootstrapBackend h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) bootstrappedBackend.wp_Close wp_bootFsTouchData h_etcdserver_bootFsTouchMember wp_bootFsWalExist config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_String zap.wp_Int' fmt.wp_ErrorfWrap
 
-theorem wp_recoverSnapshotT [HasExt clockExt] :
+theorem wp_recoverSnapshotT [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     recoverSnapshot.specT (GF := GF) (hG := hG) :=
   recoverSnapshot.wp_proofT config.ServerConfig.wp_WALDir h_tornLaw wp_newestSnapshotEntry go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof proto.CloneWalCs.wp_proof_linked raftpb.SnapshotMetadata.wp_GetIndexCC proto.SizeSnapshot.wp_proof_linked h_ConfState__String zap.wp_Uint64 zap.wp_Int' zap.wp_String zap.Logger.wp_Info storage.wp_RecoverSnapshotBackend consistentIndex.wp_SetBackend consistentIndex.wp_ConsistentIndex
 
-theorem wp_bootstrapBackendRestartT [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_bootstrapBackendRestartT [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     bootstrapBackend.specRestartT (GF := GF) (hG := hG) :=
-  bootstrapBackend.wp_proofRestartT config.ServerConfig.wp_BackendPath wp_bootstrapBackendExistFree wp_NewConsistentIndex storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds h_etcdserver_bootstrapBackendMetaSnap wp_bootstrapBackendExistHolds (wp_recoverSnapshotT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) backend.backend.wp_Size backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close
+  bootstrapBackend.wp_proofRestartT config.ServerConfig.wp_BackendPath wp_bootstrapBackendExistFree wp_NewConsistentIndex storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds h_etcdserver_bootstrapBackendMetaSnap wp_bootstrapBackendExistHolds (wp_recoverSnapshotT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) backend.backend.wp_Size backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close
 
-theorem wp_bootstrapRestartBranchT [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
+theorem wp_bootstrapRestartBranchT [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
     bootstrap.specRestartBranchT (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofRestartBranchT _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllExisting h_etcdserver_bootstrapSnapshot (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) (wp_bootstrapBackendRestartT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot wp_bootstrapWALFromSnapshotTorn (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) h_etcdserver_bootClusterImageR (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC h_ConfState__String (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) h_walReopenSrv h_etcdserver_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
+  bootstrap.wp_proofRestartBranchT _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllExisting h_etcdserver_bootstrapSnapshot (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) (wp_bootstrapBackendRestartT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot wp_bootstrapWALFromSnapshotTorn (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) h_etcdserver_bootClusterImageR (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC h_ConfState__String (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) wal.Reopen.specSrv.law_holds h_etcdserver_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
 
-theorem wp_bootstrapRestartRecoverT [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
+theorem wp_bootstrapRestartRecoverT [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
     bootstrap.specRestartRecoverT (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofRestartRecoverT _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllExisting h_etcdserver_bootstrapSnapshot (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) (wp_bootstrapBackendRestartT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot wp_bootstrapWALFromSnapshotTorn (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) h_etcdserver_bootClusterImageR (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC h_ConfState__String (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) h_walReopenSrv h_etcdserver_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
+  bootstrap.wp_proofRestartRecoverT _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllExisting h_etcdserver_bootstrapSnapshot (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) (wp_bootstrapBackendRestartT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot wp_bootstrapWALFromSnapshotTorn (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) h_etcdserver_bootClusterImageR (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC h_ConfState__String (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) wal.Reopen.specSrv.law_holds h_etcdserver_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
 
-theorem wp_bootstrapCrashContract [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
+theorem wp_bootstrapCrashContract [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
     bootstrap.specCrashContract (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofCrashContract (wp_bootstrapRestartBranchT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapRestartRecoverT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv)
+  bootstrap.wp_proofCrashContract (wp_bootstrapRestartBranchT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) (wp_bootstrapRestartRecoverT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw)
 
-theorem wp_bootstrapRestartBranch [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
+theorem wp_bootstrapRestartBranch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
     bootstrap.specRestartBranch (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofRestartBranch _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllExisting h_etcdserver_bootstrapSnapshot (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) (wp_bootstrapBackend h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) h_etcdserver_bootClusterImageR (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC h_ConfState__String (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) h_walReopenSrv h_etcdserver_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
+  bootstrap.wp_proofRestartBranch _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllExisting h_etcdserver_bootstrapSnapshot (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) (wp_bootstrapBackend h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) h_etcdserver_bootClusterImageR (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC h_ConfState__String (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) wal.Reopen.specSrv.law_holds h_etcdserver_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
 
-theorem wp_bootstrapRestartContract [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
+theorem wp_bootstrapRestartContract [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
     bootstrap.specRestartContract (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofRestartContract (wp_bootstrapRestartBranchT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapRestartRecoverT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv)
+  bootstrap.wp_proofRestartContract (wp_bootstrapRestartBranchT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) (wp_bootstrapRestartRecoverT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw)
 
-theorem wp_bootstrapRestartRecover [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
+theorem wp_bootstrapRestartRecover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
     bootstrap.specRestartRecover (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofRestartRecover _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllExisting h_etcdserver_bootstrapSnapshot (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) (wp_bootstrapBackend h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) h_etcdserver_bootClusterImageR (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC h_ConfState__String (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) h_walReopenSrv h_etcdserver_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
+  bootstrap.wp_proofRestartRecover _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllExisting h_etcdserver_bootstrapSnapshot (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) (wp_bootstrapBackend h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) h_etcdserver_bootClusterImageR (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC h_ConfState__String (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) wal.Reopen.specSrv.law_holds h_etcdserver_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
 
 end links_pending
 

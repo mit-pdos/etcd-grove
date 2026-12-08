@@ -107,7 +107,7 @@ theorem walAbsD_full_step {C : WalCodec} {Mr : WalMarshal} {d d' : WalDur} {lay 
   have hsegs0 : 0 < lay.segs.length := List.length_pos_iff.2 hne
   rw [hpg]
   refine ⟨⟨?_, ?_⟩, ⟨habs'.cuts.1, habs'.cuts.2.1, ?_⟩, ?_, ⟨rfl, ?_⟩, ?_, ?_, ?_, habs'.synced,
-    habs'.lastSynced, habs'.fit, habs'.tailStop, ?_, habs'.cutPos, ?_⟩
+    habs'.lastSynced, habs'.fit, habs'.tailStop, ?_, habs'.cutPos, ?_, habs'.tgtPre⟩
   · rw [hents0]; rfl
   · simp only [unpurge_segs, List.map_append]
     have hF2 := hF.names.2

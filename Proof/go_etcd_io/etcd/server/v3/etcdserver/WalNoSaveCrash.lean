@@ -58,7 +58,7 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
         ((⌜blank = true⌝ ∗ WalFs.walNamed (W := W') h.dir 0) ∨ ⌜blank = false⌝) ∗
         WalFs.walCleanI (W := W') h.dir 0) := by
   letI := h.ext; letI := h.semOk; letI := h.has
-  unfold walNoSaveF
+  unfold walNoSaveF walNoSaveF0 walNoSaveF1
   iintro ⟨Hcs, -, (⟨%i, %o, Hd, %ho, Hcl, Hb⟩ | ⟨Hh, #Hcl, %hb⟩)⟩
   · cases o with
     | none =>
@@ -254,11 +254,64 @@ theorem walNoSaveF_dirDurable (h : WalH GF) (blank : Bool) :
     letI := h.ext; letI := h.semOk; letI := h.has
     walNoSaveF h blank ⊢ walNoSaveF h blank ∗ WalFs.dirDurable (W := h.W) h.r := by
   letI := h.ext; letI := h.semOk; letI := h.has
-  unfold walNoSaveF
+  unfold walNoSaveF walNoSaveF0 walNoSaveF1
   iintro ⟨#Hd, Hr⟩
   isplitl [Hr]
   · iframe Hd Hr
   · iexact Hd
+
+/-- (hF0e S3b, 2026-12-07) **The WAL directory after the crash, as the slot's WAL row leaves it**
+(`memberFirst_walCrash`'s post): at the new generation's names `W'`, incarnation `0`, no WAL (only at `blank =
+false`), or a WAL `Create` wrote with nothing saved to it, named at `blank = true`, its incarnation recorded clean. -/
+def walRowLeft (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) : IProp GF :=
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iprop((WalFs.walAbsentI (W := W') h.dir 0 ∗ ⌜blank = false⌝) ∨
+    (∃ d' : WalDur, WalFs.walDiskAtI (W := W') h.dir 0 d' ∗ ⌜walNoSaveD d'⌝ ∗
+      ((⌜blank = true⌝ ∗ WalFs.walNamed (W := W') h.dir 0) ∨ ⌜blank = false⌝) ∗
+      WalFs.walCleanI (W := W') h.dir 0))
+
+/-- (hF0e S3b, 2026-12-07) **`memberWalArea_left` from the WAL directory after the crash** (`walRowLeft`) and the area
+root's durability at the new generation, in place of the slot's row and the crash view: what a row whose history is
+borrowed from an invariant (a first start's slot after `newRaftNode`, `srvFirstPend`) gives. -/
+theorem memberWalArea_leftC [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (h : WalH GF) (W' : WalFs.WalGS GF)
+    (blank : Bool)
+    (dir : GoString) (hp : h.dir = dir ∧ WalFs.InArea h.r h.dir go!"wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir)
+    (hkey : Fs.callKey h.R h.dir = Fs.callKey h.R h.r) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    iprop(WalFs.dirDurable (W := W') h.r ∗ walRowLeft h W' blank ∗
+      WalFs.walAreaOk (W := W') walCodec walSrvMr h.R h.jr h.r ∗
+      Fs.osPathS h.R h.r (DFrac.own 1) h.jr ∗ WalFs.walAreaRes (W := W') h.jr ∗
+      Fs.osCallPerm (Fs.callKey h.R h.r) 1 ∗ WalFs.walUnlockedTok (W := W') ∗ WalFs.walCrashTok (W := W')) ⊢
+    (⌜blank = false⌝ ∗ walAreaFreshA { h.toWalA with W := W' } dir) ∨
+      (⌜blank = true⌝ ∗ walAreaBlankA { h.toWalA with W := W' } dir) ∨
+      (⌜blank = false⌝ ∗ walAreaUnnamedA { h.toWalA with W := W' } dir) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  have hsplit' : Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey h.R h.r) 1 ⊢
+      Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey h.R h.r) (1 : Qp).half ∗
+        Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey h.R h.dir) (1 : Qp).half := by
+    rw [hkey]
+    have h2 := (Fs.osCallPerm_split (L := hG.goose_localGS) (Fs.callKey h.R h.r) (1 : Qp).half (1 : Qp).half).1
+    rwa [Qp.half_add_half] at h2
+  iintro ⟨#Hdur, Hrow, Hok, Hp, Hres, Hcp, Hu, Hct⟩
+  iunfold walRowLeft at Hrow
+  icases Hrow with (⟨Ha, %hb⟩ | ⟨%d', Hd, %hd, (⟨%hb, #Hn⟩ | %hb), #Ht⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact hb
+    iapply walAreaFreshA_intro { h.toWalA with W := W' } dir hp
+    iframe Hok Hdur Hp Hres Hcp Hu Hct Ha
+  · iright; ileft
+    isplitr
+    · ipureintro; exact hb
+    icases hsplit' $$ Hcp with ⟨Hcp, Hcd⟩
+    iapply walAreaBlankA_intro { h.toWalA with W := W' } dir d' hp hd
+    iframe Hok Hdur Hp Hres Hcp Hct Hd Hn Hu Hcd Ht
+  · iright; iright
+    isplitr
+    · ipureintro; exact hb
+    icases hsplit' $$ Hcp with ⟨Hcp, Hcd⟩
+    iapply walAreaUnnamedA_intro { h.toWalA with W := W' } dir d' hp hd
+    iframe Hok Hdur Hp Hres Hcp Hct Hd Hu Hcd Ht
 
 /-- (B4 S19, 2026-12-04) **The new generation's WAL area in `wal.bootResLeftD`'s three-case form**, from the crash view,
 the slot's WAL row `walNoSaveF h blank` and the area's pieces at the new generation's WAL names `W'` (what
@@ -281,35 +334,15 @@ theorem memberWalArea_left [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (h
       (⌜blank = true⌝ ∗ walAreaBlankA { h.toWalA with W := W' } dir) ∨
       (⌜blank = false⌝ ∗ walAreaUnnamedA { h.toWalA with W := W' } dir) := by
   letI := h.ext; letI := h.semOk; letI := h.has
-  have hsplit' : Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey h.R h.r) 1 ⊢
-      Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey h.R h.r) (1 : Qp).half ∗
-        Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey h.R h.dir) (1 : Qp).half := by
-    rw [hkey]
-    have h2 := (Fs.osCallPerm_split (L := hG.goose_localGS) (Fs.callKey h.R h.r) (1 : Qp).half (1 : Qp).half).1
-    rwa [Qp.half_add_half] at h2
   iintro ⟨Hcs, Hrow, Hok, Hp, Hres, Hcp, Hu, Hct⟩
   icases walNoSaveF_dirDurable h blank $$ Hrow with ⟨Hrow, #Hd0⟩
   icases WalFs.dirDurable_crash_keep h.W W' h.r $$ Hcs Hd0 with ⟨Hcs, #Hdur⟩
-  icases memberFirst_walCrash h W' blank $$ [Hcs Hrow] with
-    (⟨Ha, %hb⟩ | ⟨%d', Hd, %hd, (⟨%hb, #Hn⟩ | %hb), #Ht⟩)
+  ihave Hrow := memberFirst_walCrash h W' blank $$ [Hcs Hrow]
   · iframe Hcs Hrow
-  · ileft
-    isplitr
-    · ipureintro; exact hb
-    iapply walAreaFreshA_intro { h.toWalA with W := W' } dir hp
-    iframe Hok Hdur Hp Hres Hcp Hu Hct Ha
-  · iright; ileft
-    isplitr
-    · ipureintro; exact hb
-    icases hsplit' $$ Hcp with ⟨Hcp, Hcd⟩
-    iapply walAreaBlankA_intro { h.toWalA with W := W' } dir d' hp hd
-    iframe Hok Hdur Hp Hres Hcp Hct Hd Hn Hu Hcd Ht
-  · iright; iright
-    isplitr
-    · ipureintro; exact hb
-    icases hsplit' $$ Hcp with ⟨Hcp, Hcd⟩
-    iapply walAreaUnnamedA_intro { h.toWalA with W := W' } dir d' hp hd
-    iframe Hok Hdur Hp Hres Hcp Hct Hd Hu Hcd Ht
+  iapply memberWalArea_leftC h W' blank dir hp hkey
+  iframe Hdur Hok Hp Hres Hcp Hu Hct
+  iunfold walRowLeft
+  iexact Hrow
 
 end areaIntro
 

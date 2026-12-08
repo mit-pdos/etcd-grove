@@ -311,7 +311,7 @@ def compactorRun (s : Loc) (E : apply.AEnv GF) (c : GoInterface) : IProp GF :=
   iprop(⌜c = GoInterface.nil⌝ ∨ ∃ (T P : IProp GF),
     v3compactor.compactorOk c T P ∗ T ∗
     (∀ ρ : ReqNames, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E ρ.rd ∗ idCred ρ.ids 1 -∗ |={⊤}=> P))
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ idCred ρ.ids 1 -∗ |={⊤}=> P))
 
 /-- The run's contract is the compactor's. -/
 theorem compactorRun_ok (s : Loc) (E : apply.AEnv GF) (c : GoInterface) :

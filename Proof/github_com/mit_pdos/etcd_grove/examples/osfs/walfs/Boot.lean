@@ -293,7 +293,8 @@ def crState (j : Ino) (γ : GName) (ko : Option Ino) (h : NamesH) : Option Ino �
 /-- **`os.OpenFile(d/seg.tmp, O_RDWR|O_CREATE, perm)`**, `seg.tmp` absent: on success a new file
 `seg.tmp` names; `seg` as it was in any case. -/
 theorem wp_openTmp (R : Roots) (d : GoString) (j : Ino) (hrj : (d, j) ∈ R) (γ : GName)
-    (ko : Option Ino) (h : NamesH) (hn : h.cur !! tmpB = none) (perm : w32) :
+    (ko : Option Ino) (h : NamesH) (hn : h.cur !! tmpB = none) (perm : w32)
+    (hpm : perm &&& W32 0o600 = W32 0o600) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ bootInv (GF := GF) j γ ∗ osCallPerm (callKey R d) 1 ∗
         bHalf (GF := GF) j γ ko h }}
       (App (App (App (Val (@! os.OpenFile)) (Val #(child d tmpB))) (Val #(W64 66))) (Val #perm))
@@ -314,6 +315,7 @@ theorem wp_openTmp (R : Roots) (d : GoString) (j : Ino) (hrj : (d, j) ∈ R) (γ
   obtain ⟨o, ho⟩ : ∃ o : Option Ino, o = none := ⟨none, rfl⟩
   ihave Hh := (show bHalf (GF := GF) j γ ko h ⊢ crState j γ ko h o by rw [ho]; exact .rfl) $$ Hh
   clear ho
+  wp_create_perm (os.CreatePermOk_of_perm _ hpm)
   wp_for_bind
   iloeb as IH generalizing %o Hperm Hh HΦ
   wp_for_step
@@ -621,7 +623,7 @@ theorem wp_commit (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
   wp_start as ⟨#Hos, #Hsi, #Hinv, Hperm, Hh⟩
   try wp_auto
   rw [show d ++ go!"/seg.tmp" = child d tmpB from rfl, show (W64 2 ||| W64 64) = W64 66 from by decide]
-  wp_apply wp_openTmp R d j hrj γ ko h hn (W32 438) $$ [Hperm Hh] as %f %err ⟨Hperm, Hr⟩
+  wp_apply wp_openTmp R d j hrj γ ko h hn (W32 438) (by decide) $$ [Hperm Hh] as %f %err ⟨Hperm, Hr⟩
   · iframe; iframe #
   icases Hr with (⟨%fd, %i, %h2, %hek, Hf, Hfd, Hm, Hh⟩ | ⟨%herr, -⟩)
   rotate_left
@@ -665,7 +667,7 @@ theorem wp_commit (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
   -- `fdatasync`
   wp_apply wp_Fd f fd (child d tmpB) (DFrac.own 1) $$ Hf as Hf
   (try wp_auto)
-  wp_apply wp_Fdatasync fd (DFrac.own 1) ⟨i, true, true, none, none⟩ _ 0 ys (OsMeta.covers_whole _ hysl)
+  wp_apply syscall.Fdatasync.spec_run wp_Fdatasync fd (DFrac.own 1) ⟨i, true, true, none, none⟩ _ 0 ys (OsMeta.covers_whole _ hysl)
       $$ [Hos Hfd Hm Hys]
     as %e ⟨Hfd, Hr⟩
   · iframe; iexact Hos

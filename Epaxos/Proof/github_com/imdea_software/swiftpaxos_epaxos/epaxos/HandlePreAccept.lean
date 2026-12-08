@@ -50,7 +50,7 @@ structure PAWf (i : Nat) (σ : RState) (ord : List w32) (m : PreAccept) : Prop w
   houts : OutsWf (hPreAccept σ m).2
 
 /-- **`handlePreAccept(preAccept)`**. -/
-theorem wp_handlePreAccept [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (hP : dlog.Logger.Printf.spec (GF := GF))
+theorem wp_handlePreAccept [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (hP : dlog.Logger.Printf.spec (GF := GF))
     (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs) (Rext : IProp GF)
     (ord : List w32) (σ : RState) (l : Loc) (m : PreAccept) (hw : PAWf i σ ord m) :
     {{ hdCtx (GF := GF) γ i r rr L p Rext ord ∗ ownRep γ i r σ ∗ ownPreAccept l m (DFrac.own 1) ∗
@@ -77,7 +77,7 @@ structure RecWf (i : Nat) (σ : RState) (ord : List w32) (x : InstId) : Prop whe
 
 set_option maxHeartbeats 8000000 in
 /-- **`startRecoveryForInstance(q, k)`** (fixes R-BAL, R-VBAL, B10's guard R-OVF). -/
-theorem wp_startRecoveryForInstance [HasExt clockExt]
+theorem wp_startRecoveryForInstance [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hS : replica.Replica.SendMsg.spec (GF := GF))
     (hP : dlog.Logger.Printf.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString)
     (p : FwPtrs) (Rext : IProp GF) (ord : List w32) (σ : RState) (x : InstId)

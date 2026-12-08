@@ -123,7 +123,8 @@ theorem txn.checkTxn_strong
        (⌜err ≠ GoInterface.nil ∧ n = W64 0 ∧
           (txn.txnLeased t → ¬ (txn.PathsIgnOk (mvcc.stateAfter σ.log)
             (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t)) ∧ txn.PathsLeaseOk (mvcc.stateAfter σ.log) Lv
-            (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t))))⌝ ∗ txn.checkErrIs err)) }} := by
+            (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t))))⌝ ∗ txn.checkErrIs err ∗
+          (⌜txn.txnReadonly t = true⌝ → txn.checkRoErrIs err))) }} := by
   intro tw γ trace te σ rt t le γl pl rest Lv I lu wn
   iloeb as IH generalizing %rt %t %pl %rest
   wp_start as ⟨%Htr, Htx, Htrc, %Hreach, #Hrt, #Hle, Hu, #Hpl, %Hlu⟩
@@ -160,10 +161,12 @@ theorem txn.checkTxn_strong
       iexists ssl, sps; iframe; simp only [TxnModel.branch, ↓reduceIte]; iframe #
   have Hro : lu = false → ∀ op ∈ t.branch (txn.txnOk s0 t), txn.opIsGet op = true :=
     fun h => txn.readonly_branch t (Hlu h) _
+  have Hro' : txn.txnReadonly t = true → ∀ op ∈ t.branch (txn.txnOk s0 t), txn.opIsGet op = true :=
+    fun h => txn.readonly_branch t h _
   have Hpl0 : txn.txnLeased t → txn.opsLeased (t.branch (txn.txnOk s0 t)) :=
     fun h => txn.txnLeased_branch t _ h
   generalize hops : t.branch (txn.txnOk s0 t) = ops
-  rw [hops] at Hro Hpl0
+  rw [hops] at Hro Hro' Hpl0
   ihave %Hrl := txn.requestOpsIs_length _ _ $$ Hrps
   ihave %Hrsll := ownSlice_len _ _ _ $$ Hrsl
   ihave HI : (∃ (i : Nat) (pv : GoSlice) (x : Bool) (q : Loc),
@@ -203,7 +206,7 @@ theorem txn.checkTxn_strong
       $$ [] as -
     · iframe Hrsl; ipureintro; rw [hiZ]; exact hp
     icases txn.requestOpIs_cases p op $$ Hop with ⟨%Hpn, (⟨%w, %r, %o, %Hopk, #HR, #Hw, #Hr⟩ |
-      ⟨%w, %r, %o, %Hopk, #HR, #Hw, #Hr⟩ | ⟨%w, %_, %o, %Hopk, #HR, -, -⟩ |
+      ⟨%w, %r, %o, ⟨%Hopk, %Hoz⟩, #HR, #Hw, #Hr⟩ | ⟨%w, %_, %o, %Hopk, #HR, -, -⟩ |
       ⟨%w, %r, %cs, %ts, %es, %Hopk, #HR, #Hw, #Hr⟩)⟩
     · -- a range
       subst Hopk
@@ -237,8 +240,13 @@ theorem txn.checkTxn_strong
         isplitl []
         · ipureintro
           exact ⟨by simp, rfl, fun hpl _ => Hne.1 (txn.opsLeased_get ops i _ hop (Hpl0 hpl))⟩
-        iunfold txn.checkErrIs
-        iright; iright; ileft
+        isplitr
+        · iunfold txn.checkErrIs
+          iright; iright; ileft
+          iexists ef; iframe Hef; ipureintro; rfl
+        iintro -
+        iunfold txn.checkRoErrIs
+        ileft
         iexists ef; iframe Hef; ipureintro; rfl
       · subst He
         wp_auto
@@ -249,11 +257,23 @@ theorem txn.checkTxn_strong
         isplitl []
         · ipureintro
           exact ⟨by simp, rfl, fun hpl _ => Hne.1 (txn.opsLeased_get ops i _ hop (Hpl0 hpl))⟩
-        iunfold txn.checkErrIs
-        iright; iright; iright
+        isplitr
+        · iunfold txn.checkErrIs
+          iright; iright; iright
+          iexists ec; iframe Hec; ipureintro; rfl
+        iintro -
+        iunfold txn.checkRoErrIs
+        iright
         iexists ec; iframe Hec; ipureintro; rfl
     · -- a put
       subst Hopk
+      have hnro : txn.txnReadonly t = false := by
+        cases h : txn.txnReadonly t
+        · rfl
+        · exfalso
+          have := Hro' h _ (List.mem_of_getElem? hop)
+          simp [txn.putTxnOp] at this
+          split at this <;> (try split at this) <;> simp [txn.opIsGet] at this
       cases lu
       · exfalso
         have := Hro rfl _ (List.mem_of_getElem? hop)
@@ -304,10 +324,12 @@ theorem txn.checkTxn_strong
         · ipureintro
           refine ⟨by simp, rfl, fun hpl hig => ?_⟩
           first
-            | exact Hne.2 ((txn.putTxnOp_leaseOk s0 Lv o (txn.opsLeased_get ops i _ hop (Hpl0 hpl))
+            | exact Hne.2 ((txn.putTxnOp_leaseOk s0 Lv o Hoz
                 (txn.pathsLeaseOk_get s0 Lv ops i _ hop hig.2)).resolve_left Hne.1)
             | (have := txn.putTxnOp_ign_isSome s0 o (txn.pathsIgnOk_get s0 ops i _ hop hig.1) Hne.1
                rw [Hne.2] at this; cases this)
+        isplitr; rotate_left
+        · iintro %hro; rw [hnro] at hro; cases hro
         iunfold txn.checkErrIs
       · ileft; iexact He
       · iright; ileft; iexact He
@@ -330,6 +352,12 @@ theorem txn.checkTxn_strong
       iapply txn.leasesOk_nil
     · -- a nested transaction
       subst Hopk
+      have hnro : txn.txnReadonly t = false := by
+        cases h : txn.txnReadonly t
+        · rfl
+        · exfalso
+          have := Hro' h _ (List.mem_of_getElem? hop)
+          simp [txn.opIsGet] at this
       cases lu
       · exfalso
         have := Hro rfl _ (List.mem_of_getElem? hop)
@@ -447,7 +475,9 @@ theorem txn.checkTxn_strong
               rw [txn.pathIgnOk_txn_ct, htn] at this; exact this
             · have := txn.pathsLeaseOk_get s0 Lv ops i _ hop hig.2
               rw [txn.pathLeaseOk_txn_ct, htn] at this; exact this
-          iexact Herr
+          icases Herr with ⟨#Herr, -⟩
+          iframe Herr
+          iintro %hro; rw [hnro] at hro; cases hro
   · rw [decide_eq_false Hif]
     simp only [Bool.false_eq_true, ↓reduceIte]
     have hiL : i = ops.length := by

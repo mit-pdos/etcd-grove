@@ -43,7 +43,10 @@ lease-exact at the model's table). (Sweep repairs 1,
 B2, 2026-11-08) The context's start time is a time (`context.startTimeOk`: what the result's
 `Value(StartTimeKey{})` is type-asserted from). (Auth-mediation M4, 2026-11-21) The apply's error
 in the mode (`appliedErrM`): at the committed prefix before the entry, with the outcome and, with
-auth on, its admin tie (an admin request refused at apply names why). -/
+auth on, its admin tie (an admin request refused at apply names why); (kvscw P3, #84, 2026-12-05)
+with the proposal's result at that prefix (`□ Qh hm L`, inside `appliedErrM`), as on success.
+(kvscw P2) A failure before the apply says which error (`propErrIs`: never the apply's
+`errors.ErrKeyNotFound`). -/
 abbrev EtcdServer.raftRequest.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
@@ -55,9 +58,9 @@ abbrev EtcdServer.raftRequest.spec : Prop :=
   -- `issues/etcd-txn-nested-depth-apply-panic.md`)
   apply.irrDepthOk rq →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
+      isServerReqM ρ.kv.au s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOkM E.authOn ρ.raft ρ.kv (hdrBoundM true s E tok) rq Qh ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOkM ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E tok) rq Qh ∗
       (∃ h0 : Loc, structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0) ∗
       srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"raftRequest"))
@@ -66,13 +69,14 @@ abbrev EtcdServer.raftRequest.spec : Prop :=
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel)
           (L : List EntryModel),
           ⌜rq' = apply.withHeader rq hm⌝ ∗ srvRLogLb ρ.raft L ∗
-          appliedOkM E.authOn E ρ rq' F resp L ∗ pubAfterM E.authOn E ρ rq' L ∗ □ Qh hm L ∗
-          hdrBoundM E.authOn s E tok hm) ∨
+          appliedOkM ρ.kv.au E ρ rq' F resp L ∗ pubAfterM ρ.kv.au E ρ rq' L ∗ □ Qh hm L ∗
+          hdrBoundM ρ.kv.au s E tok hm) ∨
        (⌜resp = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
-            ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErrM E.authOn E ρ rq' F err ∗
-            hdrBoundM E.authOn s E tok hm) ∨
-          (propFailIs err ∗ srvMaybeDeposited ρ rq)))) }}
+            ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErrM ρ.kv.au E ρ rq' F err (Qh hm) ∗
+            hdrBoundM ρ.kv.au s E tok hm) ∨
+          (propErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq ∗
+            □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False))))) }}
 
 end spec
 

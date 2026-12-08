@@ -27,7 +27,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-theorem watchGRPCStream.sendCloseSubstream.wp_proof [HasExt clockExt] :
+theorem watchGRPCStream.sendCloseSubstream.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     watchGRPCStream.sendCloseSubstream.spec (GF := GF) (hG := hG) := by
   intro V P wgs resp v
   wp_start as ⟨#Hws, Hprod, Houtcf, Hresp, Hhdr, %Hv, #Hse⟩

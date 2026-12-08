@@ -68,7 +68,7 @@ theorem tc_peers_succ [GooseExts] (k : w64) (h1 : 1 ≤ sint.Z k) (h2 : sint.Z k
 
 section logger
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -121,12 +121,17 @@ theorem tcPeers_ctx [StorageModel GF] (m : Nat) : ⊢ peersCtx (GF := GF) (tcPee
   rw [tcPeers_length] at h
   exact h
 
-/-- `StartNode`'s update over the voter's durable state, fired at once (the state is `init`). -/
+/-- `StartNode`'s update over the voter's durable state, fired at once (the state is `init`); (hNS H4,
+2026-12-07) in the crash-aware form, `StartNode.au_nc`. -/
 theorem tc_startAu [StorageModel GF] (γ : Cluster) (N : Namespace) (id : w64) :
     ⊢ raftState (GF := GF) γ id RaftState.init -∗
-      AU <{ ∃∃ (S : RaftState), raftState γ id S ∗ ⌜S = RaftState.init⌝ }> @ ⊤ \ ↑N, ∅
-         <{ raftState γ id S, COMM raftState γ id RaftState.init }> := by
+      (notCrashed -∗
+        AU <{ ∃∃ (S : RaftState), ▷ raftState γ id S ∗ ⌜S = RaftState.init⌝ }> @ ⊤ \ ↑N, ∅
+           <{ raftState γ id S, COMM notCrashed ∗ raftState γ id RaftState.init }>) := by
   iintro Hrs
+  iapply StartNode.au_nc
+  ihave Hrs : ▷ raftState (GF := GF) γ id RaftState.init $$ [Hrs]
+  · imodintro; iexact Hrs
   iauintro
   unfold atomic_acc
   iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑N from Std.LawfulSet.empty_subset)
@@ -416,7 +421,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.Assumptions]
 
-theorem RunConcurrent.wp_proof [HasExt clockExt]
+theorem RunConcurrent.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_StartNode : ∀ [StorageModel GF], StartNode.tracedSpec (GF := GF))
     (wp_app : ∀ [MemStorReg GF], Cluster.app.spec (GF := GF) (hG := hG))
     (wp_TraceEvent : SyncRecorder.TraceEvent.spec (GF := GF) (hG := hG))

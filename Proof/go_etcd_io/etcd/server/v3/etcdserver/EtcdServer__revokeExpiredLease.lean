@@ -38,7 +38,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 set_option maxHeartbeats 1600000 in
-theorem EtcdServer.revokeExpiredLease.wp_proof [HasExt clockExt]
+theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
     (hRem : lease.Lease.Remaining.spec (GF := GF) (hG := hG))
     (hRR0 : EtcdServer.raftRequest.spec (GF := GF) (hG := hG)) :

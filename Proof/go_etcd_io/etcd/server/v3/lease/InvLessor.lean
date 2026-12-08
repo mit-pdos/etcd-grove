@@ -1120,7 +1120,7 @@ def anchorAt [hX : HasExt clockExt] (a : Clock.ClockAnchor) : IProp GF :=
   iprop(machineReadingAt a.n (a.mono, a.τ) ∗ machineClockLb a.mono ∗
     globalAddr _root_.Perennial.time.startNano ↦□ a.s)
 
-instance anchorAt_persistent [HasExt clockExt] (a : Clock.ClockAnchor) :
+instance anchorAt_persistent [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (a : Clock.ClockAnchor) :
     Persistent (anchorAt (GF := GF) a) := by
   unfold anchorAt; infer_instance
 
@@ -1145,7 +1145,7 @@ theorem leaseAnchor_none_intro : ⊢ leaseAnchor (GF := GF) none := by
   show ⊢ iprop(True)
   itrivial
 
-theorem leaseAnchor_some_elim [HasExt clockExt] (a : Clock.ClockAnchor) :
+theorem leaseAnchor_some_elim [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (a : Clock.ClockAnchor) :
     leaseAnchor (GF := GF) (some a) ⊢ machineReadingAt a.n (a.mono, a.τ) ∗
       machineClockLb a.mono ∗ globalAddr _root_.Perennial.time.startNano ↦□ a.s := by
   simp only [leaseAnchor, anchorAt]
@@ -1165,7 +1165,7 @@ def anchorBound : Option Clock.ClockAnchor → w64
   | none => clockMinReading
   | some a => a.mono
 
-theorem leaseAnchor_bound [HasExt clockExt] (oa : Option Clock.ClockAnchor) :
+theorem leaseAnchor_bound [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (oa : Option Clock.ClockAnchor) :
     leaseAnchor (GF := GF) oa ⊢ |==> machineClockLb (anchorBound oa) := by
   rcases oa with _ | a <;> simp only [anchorBound]
   · iintro -

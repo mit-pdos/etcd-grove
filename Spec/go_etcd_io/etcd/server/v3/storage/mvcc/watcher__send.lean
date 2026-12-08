@@ -38,7 +38,8 @@ a response without events covers its watcher `w` (so every event-less response s
 A response of id `-1` comes with the caller's `CS` (lent) and `complW`: from `CS`, every watcher
 registered on the channel is covered or cancelled for its reason (`respCompl`). Stage 2 of the
 mvcc API (2026-11-05): `wr`'s revision is one of the API's notified log (`revApi`, kept by the
-channel's invariant in `respRev`). -/
+channel's invariant in `respRev`). (#81 (e1)) `evm` spans at most `watchBatchMax` revisions
+(`eventBatch.add`'s cap; `notify`'s one revision): the stream's history records it. -/
 abbrev mvcc.watcher.send.spec : Prop :=
   ∀ (γ : mvcc.WsNames) (w : Loc) (γw : mvcc.WatcherNames) (r : mvcc.WatchRange) (fcs : GoSlice)
     (ch : GoChan) (qc ql : Qp) (evsw : List mvcc.EvM) (d : Nat) (wr : WatchResponse)
@@ -60,7 +61,8 @@ abbrev mvcc.watcher.send.spec : Prop :=
         ⌜wr.WatchID' = W64 (-1)⌝ ∗ mvcc.complW γw ql CS (cs.map mvcc.CovArg.w) wr.WatchID' wr.Revision' evm) ∗
       ⌜es.length = evm.length ∧ wr.CompactRevision' = W64 0 ∧ (evm ≠ [] → wr.WatchID' = r.id) ∧
         (∀ ev ∈ evm, sint.Z ev.kv.modRev ≤ sint.Z wr.Revision') ∧
-        (0 < sint.Z r.startRev → ∀ ev ∈ evm, sint.Z r.startRev ≤ sint.Z ev.kv.modRev)⌝ }}
+        (0 < sint.Z r.startRev → ∀ ev ∈ evm, sint.Z r.startRev ≤ sint.Z ev.kv.modRev) ∧
+        (mvcc.api.evRevs evm).length ≤ mvcc.api.watchBatchMax⌝ }}
     (App (Val (w @!! go.GoType.PointerType watcher.ty @!! go!"send")) (Val #wr))
   {{ (b : Bool), RET #b;
       typedPointsto (structFieldRef watcher go!"ch" w) ch (DFrac.own qc) ∗

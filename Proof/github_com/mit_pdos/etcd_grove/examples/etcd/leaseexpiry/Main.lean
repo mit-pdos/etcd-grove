@@ -63,7 +63,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.leaseexpiry
 set_option linter.unusedSimpArgs false in
 set_option maxHeartbeats 1600000 in
 /-- See the file header. -/
-theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
+theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_holdToken : holdToken.spec (GF := GF) (hG := hG))
     (wp_StartServer : etcdstart.StartServer.spec (GF := GF) (hG := hG))
@@ -153,16 +153,17 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     iapply HΦ; itrivial
   subst Herr
   wp_auto
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
+  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, #HLR⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
-  ihave #HpinM := kvWlIsM_none E.authOn ρ.kv $$ Hpin
+  obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
+  have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
+  ihave #HpinM := kvWlIsM_none ρ.kv.au ρ.kv $$ Hpin
   -- the lessor's facts the argument uses: its reader invariant and its empty first snapshot, and
   -- the lease-TTL row of the first start
   ihave #HLR' := HLR
   icases etcdstart.srvLeaseRd_srvInv srv E .revocable (by decide) $$ HLR' with ⟨%on, #Hsi⟩
-  ihave #Hfirst := lease.srvInv_first on srv E .revocable $$ Hsi
-  ihave #Hlrd := lease.srvInv_lessorRd on srv E .revocable $$ Hsi
+  ihave #Hfirst := lease.srvInv_first srv E .revocable $$ Hsi
+  ihave #Hlrd := lease.srvInv_lessorRd srv E .revocable $$ Hsi
   icases Hlrd with ⟨#Hslr, -⟩
   iunfold srvLessorRd at Hslr
   icases Hslr with ⟨%lpl, -, #Hlinv⟩
@@ -183,9 +184,6 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
   -- address
   haveI := Hms
   have hlgw : ({ ρ with wait := γw } : ReqNames).rd.kv.lm = .revocable := hlgρ
-  ihave ⟨%HsvOff, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off srv E { ρ with wait := γw } ρ.rd
-    $$ []
-  · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   wp_apply (wp_Serve srv go!"127.0.0.1:23976" E { ρ with wait := γw } ρ.rd none cfg
@@ -194,12 +192,11 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
-    rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
     have h := etcdstart.kv_lease_served_go0 srv E { ρ with wait := γw } ρ.rd gs lis go!"127.0.0.1:23976"
-      cid mid R Hrb48 (by omega) Hrf HlP rfl .revocable hlgw Hlev
+      cid mid R Hrb48 (by omega) Hrf HlP rfl .revocable hlgw Hlev Hau
     simp only [etcdstart.etcdLeaseServedAt] at h
     imod h $$ [Hg Hstk] with ⟨Htk, Hgo, #Hlr, #Hga⟩
     · iframe; iframe #

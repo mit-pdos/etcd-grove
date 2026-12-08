@@ -180,7 +180,7 @@ the response `*T` pointing to `l`; with E3x's `adminDoneM`: its step from the st
 succeeded, `adminStepOk`), the auth state after it published (`pubAfterM true`), the
 proposal's result `Qh` and (5b) the header bound to the call's token `tok` (`hdrBoundM`); else
 the error the apply thread answered with (auth-mediation M4, 2026-11-21: `appliedErrM` at the
-server's mode, on with `isServerReqM true`: at the committed prefix before the entry, with the
+server's mode, on with `isServerReqM`: at the committed prefix before the entry, with the
 outcome's admin tie, so a request refused at apply names why, its principal not admitted at the auth
 state that prefix reaches), or the request perhaps
 proposed. -/
@@ -196,7 +196,7 @@ def adminOutOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoStr
         pubAfterM true E ρ rq' L ∗ □ Qh hm L ∗ hdrBoundM true s E tok hm) ∨
      (⌜err ≠ GoInterface.nil⌝ ∗
        ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
-          ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErrM E.authOn E ρ rq' F err) ∨
+          ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErrM E.authOn E ρ rq' F err (Qh hm)) ∨
         (propFailIs err ∗ srvMaybeDeposited ρ rq)))))
 
 end defs
@@ -279,10 +279,11 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   iunfold adminPreOn at HP
   icases HP with ⟨#Hpkg, #Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #HF, #Hhh⟩
   ihave %hon := isServerReqM_authOn true s E ρ $$ Hsrv
+  ihave %hau := isServerReqM_au true s E ρ $$ Hsrv
   ihave #HtokR : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
   · iintro !> -; iapply HtokC; ipureintro; first | rfl | exact hon
   have hRR := hRR s E ρ
-  rw [hon] at hRR
+  rw [hau] at hRR
   ihave Hperm : reqPropOkM true ρ.raft ρ.kv (hdrBoundM true s E tok) rq
       (adminQh ρ.kv rq Qa) $$ []
   · iapply reqPropOkM_true_admin (GF := GF) ρ.raft ρ.kv _ rq Qa ha hna
@@ -335,9 +336,9 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     iright
     isplitr
     · ipureintro; exact Hne
-    icases Hfail with (⟨%hm, %rq', %Hwire, Herr, -⟩ | Hdep)
+    icases Hfail with (⟨%hm, %rq', %Hwire, Herr, -⟩ | ⟨-, HpF0, Hdep, -⟩)
     · ileft; iexists hm, rq'; rw [hon]; iframe Herr; ipureintro; exact Hwire
-    · iright; iexact Hdep
+    · iright; iframe HpF0 Hdep
 
 end lemmas
 

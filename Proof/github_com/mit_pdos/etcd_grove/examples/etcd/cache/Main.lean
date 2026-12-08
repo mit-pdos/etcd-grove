@@ -71,7 +71,7 @@ public import Proof.go_etcd_io.etcd.client.v3.ServeFromStart
 public import Proof.go_etcd_io.etcd.client.v3.InvServerKV
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NoRefusal
 public import Proof.go_etcd_io.etcd.client.v3.KMClient
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Boot
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.BootKV
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.watch.Served
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Served
@@ -135,7 +135,7 @@ theorem ckWatch_opts :
 
 set_option maxHeartbeats 1600000 in
 set_option maxRecDepth 8192 in
-theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
+theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (wp_GenAll : etcdstart.GenAll.spec (GF := GF) (hG := hG))
     (wp_Writer : etcdstart.Writer.spec (GF := GF) (hG := hG))
     (wp_MaxRev : etcdstart.MaxRev.spec (GF := GF) (hG := hG))
@@ -294,16 +294,14 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     iapply HΦ; ipureintro; right; left; rfl
   subst Herr
   wp_auto
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HE, #Hreq, #Hrd, #Hsf,
+  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HE, #Hreq, #Hrd, #Hlb, #Hsf,
     Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HE
-  ihave #HpinM := kvWlIsM_none E.authOn ρ.kv $$ Hpin
+  obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HE
+  have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
+  ihave #HpinM := kvWlIsM_none ρ.kv.au ρ.kv $$ Hpin
   -- `Serve(s, clientAddr)`, with the ghost step `wk_served_nd` (the KV specs and the watch server's
   -- facts at the address), the member refusal-free (D29) first
   haveI := Hms
-  ihave ⟨%HsvOff, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off srv E { ρ with wait := γw } ρ.rd
-    $$ []
-  · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   wp_apply (wp_Serve srv go!"127.0.0.1:23873" E { ρ with wait := γw } ρ.rd none cfg
@@ -314,20 +312,19 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
-    rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
     iunfold etcdstart.grpcUp at Hg
     icases Hg with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
       #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo2, Hleft, -, #Hics⟩
-    obtain ⟨HCA, HCE, Hregs1, Hregs2, hRs, hRE, hRw, hRγ, Hnd⟩ := HC
+    obtain ⟨HCA, HCE, Hregs1, Hregs2, hRs, hRE, hRw, hRγ, Hnd, HCn⟩ := HC
     -- the watch server's environment is the server's: `E` is `R.E` from here on
     subst hRE
     -- (per-type stage B3) the gRPC run pools, from the serving stocks
     imod (etcdstart.kvServeStocks_pools srv R.E ρ.rd ⊤) $$ Hstk with ⟨#Hrp, #Hrb⟩
     -- the watch server's facts: the members' KV facts (`srvKVFacts`, D47), `io.EOF`
-    ihave #Hinvs := srvKVInvs_of_read srv R.E ρ.rd $$ Hrd
+    ihave #Hinvs := client.srvKVInvs_of_readM ρ.kv.au srv R.E ρ.rd $$ Hrd
     ihave #Hkf : client.srvKVFacts
         (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd go!"127.0.0.1:23873" [] null null ckPfx null ρ.rd.kv) $$ []
     · iapply client.srvKVFacts_of_off _ ρ.rd (kvSame_refl _) hlog (by omega) rfl rfl
@@ -340,7 +337,7 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
         ⌜noRefusalAt go!"127.0.0.1:23873"⌝) $$ [Hgsn]
     · icases Hgsn with (⟨Hgsn, Hlis⟩ | Hb)
       · iapply (EtcdGrove.etcd_noRefusal go!"127.0.0.1:23873" gs q p srv lis R.E
-        { ρ with wait := γw } [il, im, iu] [ims, is] svcs regs sregs Hregs1 HEo)
+        { ρ with wait := γw } [il, im, iu] [ims, is] svcs regs sregs Hregs1 Hau)
         iframe Hgsn Hlis; iframe #
       · iexact Hb
     ihave Hgsn : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis go!"127.0.0.1:23873") ∨
@@ -362,9 +359,11 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     imod (etcd_watch.wk_served_nd hP (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd go!"127.0.0.1:23873" [] null null ckPfx null ρ.rd.kv) go!"127.0.0.1:23873"
         gs q p pw srv lis R.E { ρ with wait := γw } ρ.rd cid mid C.n il im iu ims is svcs regs sregs
         Hregs1 rfl rfl hRs rfl (by simp) rfl Hms.watch_impl Hregs2 rfl rfl rfl Hrf Hnd
-        (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) HLv)
+        (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) HLv
+        (EtcdGrove.client.sint_etcdMaxTxnOps HCn) Hau)
       $$ [Hgsn Hleft HWok] with ⟨Hserv, #HKV, #HWF⟩
     · iframe; iframe #
+      isplitr; · ipureintro; exact HEany
       iintro !>
       imodintro
       iunfold idCred
@@ -383,7 +382,7 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
   obtain ⟨hRE, Hnr⟩ := HRQ
   -- the watch server's environment is the server's: `E` is `R.E` from here on
   subst hRE
-  ihave #Hinvs := srvKVInvs_of_read srv R.E ρ.rd $$ Hrd
+  ihave #Hinvs := client.srvKVInvs_of_readM ρ.kv.au srv R.E ρ.rd $$ Hrd
   -- `NewClient(clientAddr, lg)` (etcd's default client configuration, its default retries)
   icases etcdstart.srvGoRes_level0 srv $$ Hgo2 with ⟨Hlt, Hgo2w⟩
   wp_apply (wp_NewClient go!"127.0.0.1:23873" lg

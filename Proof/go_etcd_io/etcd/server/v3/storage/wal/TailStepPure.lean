@@ -38,6 +38,11 @@ variable [GooseExts]
 def tailLay (lay : WalLay) (pre : List SegG) (g : SegG) (wr : Nat) : WalLay :=
   { lay with segs := pre ++ [g], wr := wr }
 
+/-- The layout with its own last segment and write position. -/
+theorem tailLay_self {lay : WalLay} {pre : List SegG} {g : SegG} (hs : lay.segs = pre ++ [g]) :
+    tailLay lay pre g lay.wr = lay := by
+  cases lay; simp only [tailLay] at hs ⊢; rw [hs]
+
 /-- A tail step of the full layout is the full layout of the tail step. -/
 theorem tailLay_unpurge (pg : List SegG) (lay : WalLay) (pre : List SegG) (g : SegG) (wr : Nat) :
     tailLay (unpurge pg lay) (pg ++ pre) g wr = unpurge pg (tailLay lay pre g wr) := by
@@ -236,7 +241,7 @@ theorem walAbsD_tail {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay
   have hg0 : lay.segs.getLast? = some g0 := by rw [hs]; simp
   obtain ⟨-, -, hl0, -, -, -, hzS, hzZ⟩ := (habs.last g0 hg0).1 hex0
   refine ⟨?_, ?_, ?_, habs.cut, ?_, ?_, ?_, habs.synced, habs.lastSynced, habs.fit, habs.tailStop,
-    by simp [tailLay], by simpa [tailLay] using habs.cutPos, seqName_tail habs.seqName hs hname⟩
+    by simp [tailLay], by simpa [tailLay] using habs.cutPos, seqName_tail habs.seqName hs hname, habs.tgtPre⟩
   · have h1 := habs.names.1; have h2 := habs.names.2
     rw [hs] at h1 h2
     simp only [tailLay, List.map_append, List.map_cons, List.map_nil] at h1 h2 ⊢
@@ -489,7 +494,7 @@ theorem crashOkW_tail {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
   obtain ⟨alt, halt, hA⟩ := hok
   have hpre : ∀ lay0, alt = some lay0 → lay0.segs <+: pre := by
     intro lay0 h
-    obtain ⟨-, -, -, -, hp, hlt⟩ := halt lay0 h
+    obtain ⟨-, -, -, -, hp, hlt, -⟩ := halt lay0 h
     rw [hs] at hp hlt
     obtain ⟨t, ht⟩ := hp
     cases t with
@@ -504,9 +509,9 @@ theorem crashOkW_tail {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     rw [hs] at hnd; simpa [tailLay, hino] using hnd
   refine ⟨alt, fun lay0 h => ?_, crashOkA_tail hC habs habs' hZ hB hnd' hs rfl hino rfl rfl rfl rfl rfl
     hlen hzf ?_ hA⟩
-  · obtain ⟨h1, h2, h3, h4, -, -⟩ := halt lay0 h
+  · obtain ⟨h1, h2, h3, h4, -, -, h5⟩ := halt lay0 h
     have hp := hpre lay0 h
-    refine ⟨h1, h2, h3, h4, hp.trans (List.prefix_append _ _), ?_⟩
+    refine ⟨h1, h2, h3, h4, hp.trans (List.prefix_append _ _), ?_, h5⟩
     have := hp.length_le; simp [tailLay]; omega
   · intro la h g' hg' he
     have hg'p : g' ∈ pre := (hpre la h).subset hg'

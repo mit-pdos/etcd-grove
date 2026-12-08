@@ -42,7 +42,7 @@ from its KV ghost state at the raft log `A` and the KV log `l`, a committed raft
 theorem kv_cert_jump (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : ↑kvcN ⊆ E)
     (A A' : List EntryModel) (l : mvcc.Log) (hA : A <+: A')
     (hlen : (kvModel γk A').length < 2 ^ 63) :
-    ⊢ kvCertInv (GF := GF) γ γk -∗ kvAppliedL γ γk A l -∗ srvRLogLb γ A' ={E}=∗
+    ⊢ kvCertInvOff (GF := GF) γ γk -∗ kvAppliedL γ γk A l -∗ srvRLogLb γ A' ={E}=∗
       kvAppliedL γ γk A' (kvModel γk A') := by
   iintro #Hinv Ha #Hlb
   iunfold kvAppliedL at Ha
@@ -58,7 +58,7 @@ theorem kv_cert_jump (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : �
     ipureintro; rfl
   · have hlt : (kvModel γk A).length < (kvModel γk A').length := by
       have := hpre.length_le; omega
-    iunfold kvCertInv at Hinv
+    iunfold kvCertInvOff at Hinv
     iinv Hinv with >Hi Hclose
     icases Hi with ⟨%C, %hi, %Lb, HC, Hhi', #HLb, %Hok⟩
     ihave %Hhe := ghostVar_agree γk.hi _ _ _ _ $$ Hhi Hhi'
@@ -121,7 +121,7 @@ thread's half of `s.be` and quarter of the ghost variable at `d'`. (2026-12-05, 
 open share swaps with them: the new backend's in (one of its pool's), the old one's out (for its `Close`), with the
 live flag that refutes the old share's closed case, given back. -/
 theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBReal) :
-    srvWTPool E γp ⊢ bemuP s E.γbe E.γlv 1 -∗ srvBeOwn s E -∗ srvBeRO d' -∗ srvWTStockInv γp.cnt d' -∗
+    srvWTPool E γp ⊢ bemuP s E.γbe E.γlv 1 -∗ srvBeOwnLent s E -∗ srvBeRO d' -∗ srvWTStockInv γp.cnt d' -∗
       apply.bkRT d' -∗ backend.bOpen d'.γB backend.rdOpen -∗ £ 1 -∗
       |={⊤}=> ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeAddr s ↦ srvBeIface d.be ∗
         (∃ d2 : mvcc.KBReal, ⌜bkKey d2 = bkKey d⌝ ∗ apply.bkRT d2) ∗ apply.bkRT d ∗ srvBeRO d ∗
@@ -133,7 +133,7 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
   iintro #Hp Hbm Hbo #Hro' #Hs' Hrt' HoN Hlc
   iunfold bemuP at Hbm
   icases Hbm with ⟨%d1, Hbe1, Hg1, -, Hop1⟩
-  iunfold srvBeOwn at Hbo
+  iunfold srvBeOwnLent at Hbo
   icases Hbo with ⟨%d, %Hd, Hbe2, Hg2, #Hro, Hpl, Hrtd, Hlv, -⟩
   icombine Hg1 Hg2 gives %Hag
   obtain ⟨-, Hk1⟩ := Hag

@@ -24,6 +24,9 @@ translation imports), read off the import graph of this repository's files.
 The JSON (`.lake/tcb.json` by default) starts with a `{"t":"meta", ...}` line naming the
 modules it was computed from and the commit; `load` refuses one that is not of the
 current modules (the result of an interrupted or failed run, or of an older layout).
+A new run keeps the previous JSON's axiom and `dh` lines (the deep fingerprints and the
+definitions' hashes they are made of) in `prev_path(json_path)` (`.lake/tcb.prev.json`), so
+that `etc/tcb-report.py --check` can name the definitions whose change changed an axiom's.
 """
 
 import concurrent.futures
@@ -512,6 +515,7 @@ def run(json_path, prog):
                     if not b:
                         break
                     f.write(b)
+        keep_prev(json_path)
         os.replace(tmp, json_path)
     finally:
         for g in files:
@@ -524,6 +528,28 @@ def run(json_path, prog):
                 pass
 
 
+def prev_path(json_path):
+    """Where `run` keeps the previous JSON's fingerprint lines (`keep_prev`)."""
+    base, ext = os.path.splitext(json_path)
+    return f"{base}.prev{ext}"
+
+
+PREV_KINDS = (b'{"t":"meta"', TCB_GROUP_LINE.rstrip(b"\n"), b'{"t":"axiom"', b'{"t":"dh"')
+
+
+def keep_prev(json_path):
+    """Copy the `meta`, `group`, `axiom` and `dh` lines of `json_path`, if it exists, to
+    `prev_path(json_path)`: what the deep fingerprints are made of, a few percent of the file."""
+    if not os.path.exists(json_path):
+        return
+    tmp = f"{prev_path(json_path)}.tmp.{os.getpid()}"
+    with open(json_path, "rb") as f, open(tmp, "wb") as g:
+        for line in f:
+            if line.startswith(PREV_KINDS):
+                g.write(line)
+    os.replace(tmp, prev_path(json_path))
+
+
 def _names(objs):
     """`objs` with each root's `axioms`, `defs` and `opaques` by name: `etc/tcb-report.lean` writes
     them as the indices (`i`) of its run's axiom, def and opaque lines (each run starting with a `group` line)."""
@@ -533,12 +559,15 @@ def _names(objs):
         ax = {o["i"]: o["name"] for o in group if o["t"] == "axiom"}
         df = {o["i"]: o["name"] for o in group if o["t"] == "def"}
         oq = {o["i"]: o["name"] for o in group if o["t"] == "opaque"}
+        dh = {o["i"]: o["name"] for o in group if o["t"] == "dh"}
         for o in group:
             if o["t"] == "root":
                 o["axioms"] = [ax[i] if isinstance(i, int) else i for i in o["axioms"]]
                 o["defs"] = [df[i] if isinstance(i, int) else i for i in o["defs"]]
                 o["opaques"] = [oq[i] if isinstance(i, int) else i for i in o.get("opaques", [])]
-            if o["t"] in ("axiom", "def", "opaque"):
+            if o["t"] == "dh":
+                o["d"] = [dh[i] for i in o["d"]]
+            if o["t"] in ("axiom", "def", "opaque", "dh"):
                 o.pop("i", None)
             out.append(o)
         group.clear()

@@ -671,6 +671,7 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
   ihave #Hrms : bc.remotes' ↦*□ ([] : List Loc) $$ []
   · rw [hrm]; iapply ownSlice_nil
   iunfold bootOk
+  iunfold bootOkK
   iexists bs, sto, bk, bw, bc, bv, cv, lok, γs, pv, bootGo.ps U cfg.InitialClusterToken', [],
     bootGo.cid U cfg.InitialClusterToken', cil, γA, d, bootGo.withMemBkts D
   iunfold bootBackendNew at Hnew

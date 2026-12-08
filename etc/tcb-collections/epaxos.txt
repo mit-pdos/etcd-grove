@@ -14,7 +14,7 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline: the axioms and `sorry`s the roots rest on.
 roots ^Epaxos/Proof/github_com/imdea_software/swiftpaxos_epaxos/
-axiom Perennial.context.WithCancel.wp_proofValBg
-axiom Perennial.net.http.wp_init_first
-axiom Perennial.net.http.wp_initialize'
+axiom Perennial.context.WithCancel.wp_proofValBg 15788235323919990298
+axiom Perennial.net.http.wp_init_first 10646174654980082828
+axiom Perennial.net.http.wp_initialize' 17400662431110350082
 opaque Perennial.net.http.godebugHttpmuxgo121

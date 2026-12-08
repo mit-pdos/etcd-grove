@@ -405,7 +405,7 @@ func deployRound(t *testing.T, round int, netns bool, crash string, sz Sizes, de
 	}
 	if s := os.Getenv("DIST_OPS"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
-			sz.KVOps, sz.WriterOps = n, n
+			sz.KVOps, sz.WriterOps, sz.CacheOps = n, n, n
 		}
 	}
 	ws := RandomWorkloads(sz)
@@ -480,7 +480,7 @@ func cacheNonVacuous(l string) error {
 // set (minutes per deployment); -short runs one small deployment, otherwise DIST_ROUNDS (default
 // 4) larger ones. The faults start once every workload's set-up is done (client.MainReady), or,
 // with DIST_FAULTS=start, from the start; DIST_WANT=kind,... keeps only random deployments with a
-// workload of those kinds; DIST_OPS=n sets the kv clients' and the writers' operations to n each.
+// workload of those kinds; DIST_OPS=n sets the kv clients', the writers' and the cache's operations to n each.
 // Network namespaces need root with CAP_NET_ADMIN: without them, the test runs again where it
 // can make them (robust.RerunTest: a container's root in a user namespace of its own, a non-root by
 // sudo -n), and in the local mode (one loopback address, no network faults) if it cannot.

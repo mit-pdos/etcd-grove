@@ -1,13 +1,14 @@
 /- Lean-first (no Rocq counterpart).
 
-`s.defrag(limit)`: etcd's blocking defragmentation (W3e; a per-function **axiom** until W5 proves it, a
-trust change reviewed before it exists, coordinator-E #88 7454673781). With `s.mu` write-locked (it takes
+`s.defrag(limit)`: etcd's blocking defragmentation (W3e; a per-function **axiom** from W3e, a
+trust change reviewed before it existed, coordinator-E #88 7454673781, until W5 proved it, 2026-12-07). With `s.mu` write-locked (it takes
 the lock itself: `srvMu`'s guard, `RWMutex.wp_Lock_guard`'s `srvMuR … 1`), it removes `dir/db.tmp`, opens
 it with etcd's options but `NoSync`, copies the database into it (`defragdb`, reading `db` at level 1),
 and then closes `db`, syncs and closes the copy, renames it over `dir/db`, syncs the directory and reopens
-`db` (`s.db` the new database, at level 1). A failure before `db` is closed answers `codeErr` and leaves
-everything as it was; after it, every failure panics, which `FsNoErr` and `srvMu`'s `PathFits` of
-`dir/db.tmp` make unreachable. No event: the log and the data are unchanged (`srvCtx`'s phase is `live`
+`db` (`s.db` the new database, at level 1). A failure before `db` is closed (among them `dir/db.tmp` not fitting:
+`bolt.Open` fails there with no effect) answers `codeErr` and leaves everything as it was; after it, every failure
+panics, which `FsNoErr` and the `PathFits` of `dir/db.tmp` that `Open`'s success gives make unreachable (#88 option
+(e): no length bound on `dir` in `srvMu`). No event: the log and the data are unchanged (`srvCtx`'s phase is `live`
 again, at a new database `c'` holding `stEnd evs`); the caller has no `lp` token to spend, and the
 checker's defragmentation is a known operation with no event. A crash in the middle finds `srvCtx` in
 `live`, `lent` or `closed` (or `opening`), each of which `srvCrash.law` covers. The caller lends
@@ -15,9 +16,13 @@ checker's defragmentation is a known operation with no event. A crash in the mid
 instance premises, as in `Server.spec` (`Open`'s).
 
 What defrag uses lies behind `srvMu`: the lock's whole resource `srvMuR … 1` (`s.db`, the cell's lock
-half at `live c`, the directory's path and call permission at `R`, `dir`), and, with the invariant's
-half of the cell, the `live` phase's `srvXcl` (`boltCloser`, the server's half of the claim on `db`, the
-claim on `db.tmp`). `srvSnap` is in the pre for `s.dir`'s points-to and `osInv`.
+half at `live c`, the key token's half `ghostVar sn.key ½ false`, the directory's path at `R`, `dir`);
+the directory's **whole** call permission, which the writer borrows from `keyInv` (`srvMu`'s
+`srvSnapAt`, at the same `R`, `dir`: its key half rules out a snapshot holding it) and gives back before
+`Unlock`; and, with the invariant's half of the cell, the `live` phase's `srvXcl` (`boltCloser`, the
+server's half of the claim on `db`, the claim on `db.tmp` and `tmpDirClaim`). `srvMu`'s `srvSnapAt` also gives `s.dir`'s
+points-to and `osInv`; `srvSnap` stays in the pre but defrag needs nothing of it (it never takes
+`s.snapMu`).
 -/
 module
 

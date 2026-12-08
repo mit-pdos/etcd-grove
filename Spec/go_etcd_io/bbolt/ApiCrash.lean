@@ -229,6 +229,40 @@ theorem boltCrashRec_close (γ : BoltName) (i0 : Ino) (Dl Dn : Data) :
   iapply (boltState_eq_V (GF := GF) γ (1 : Qp).half Dn).2
   iexists ν; iexact Hs
 
+/-- (d6 (3b), 2026-12-07) **A live writer knows its base version synced**: a write transaction's registration carries
+the synced mark of its view's version (`regX`, minted at `beginRWTx`), and its quarter of the committed state agrees with
+any share of it, so a share at its base data names that version. -/
+theorem boltTx_synced (γ : BoltName) (tx : Loc) (q q' : Qp) (T : TxView) (hrw : T.rw = true) (D : Data) (ν : Nat) :
+    boltTx (GF := GF) tx γ q T ∗ boltStateV γ q' D ν ⊢
+      boltTx tx γ q T ∗ boltStateV γ q' D ν ∗ ⌜T.base = D⌝ ∗ boltSynced γ ν := by
+  unfold boltTx boltStateV boltSynced
+  iintro ⟨Htx, Hs⟩
+  ihave Ht := (boltTxDef_wtxWQ _ _ tx q T hrw).1 $$ Htx
+  icases Ht with ⟨%K, %r, %c, %X, %HK, #Hfull, #Hvf, Hv, Hw, Hst, %Hf⟩
+  obtain ⟨hKB, hKN, hTc⟩ := HK
+  icases wtxWQ_reg_rw K tx r true q X $$ Hw with ⟨Hw, #Hreg, %hrw'⟩
+  rw [hKB]
+  unfold boltStateVDef
+  icases Hs with ⟨Hs1, Hbq, Hcp⟩
+  icombine Hst Hs1 gives %hv
+  have hb : T.base = D := (Prod.mk.inj hv.2).1
+  have hνX : X.v.txid = ν := (Prod.mk.inj hv.2).2
+  ihave #HX := reg_regX _ _ _ $$ Hreg
+  icases regX_rw _ _ hrw' $$ HX with ⟨%v, #Hvo, #Hsb⟩
+  ihave %hvv := viewOf_agree r v X.v $$ [Hvo Hvf]
+  · iframe #
+  subst hvv
+  isplitl [Hv Hw Hst]
+  · iapply (boltTxDef_wtxWQ _ _ tx q T hrw).2
+    iexists K, r, c, X
+    iframe Hv Hw Hst Hfull Hvf
+    ipureintro
+    exact ⟨⟨hKB, hKN, hTc⟩, Hf⟩
+  iframe Hs1 Hbq Hcp
+  isplitr
+  · ipureintro; exact hb
+  rw [← hνX]; iexact Hsb
+
 /-- **C-I1's `_new`**: a fresh write transaction (it holds `rwlock`: its registration carries the
 synced mark of its view's version, `regX`), the database syncing (`boltSyncs`) in a run where the
 file system does not fail, and the half of the committed data give the record at `(D, D)`, its
@@ -371,6 +405,31 @@ initializes it again, or opens it when both of its metas validate (then it is `i
       ((∀ k < 8192, (∀ x, bs[k]? = some x → x = 0) ∧
           (bs.length ≤ k → ∀ c, m.pc k = some c → ∀ q ∈ c, q.1 = 0)) ∨
         (bs.length = 16384 ∧ ∀ k, 8192 ≤ k → k < 16384 → bs[k]? = some (initByte k)))⌝)
+
+/-- (hF0e S3d, 2026-12-06) **`fileInitC`'s pure part**: the `OsMeta` `m` and the durable bytes `bs` of a partly
+initialized database file, as `fileInitC` states them (`fileInitC_iff`), so that a client keeping the file in a
+crash-aware state of its own (etcd's `db` row, `DbKeep.lean`) can say of the state what `fileInitC` says of the
+file, and get `fileInitC` back after a crash (`initImgC_crash`). -/
+@[no_expose] def initImgC (m : OsMeta) (bs : List w8) : Prop :=
+  m.maps = ∅ ∧ m.size = bs.length ∧ m.lo = bs.length ∧ m.hi = bs.length ∧ bs.length ≤ 16384 ∧
+    m.cut = none ∧ (∃ l, m.xs = some l ∧ ∀ x ∈ l, x = bs.length) ∧
+    (∀ k x, bs[k]? = some x → x = 0 ∨ x = initByte k) ∧
+    (∀ k, bs.length ≤ k → k < 16384 → ∃ c, m.pc k = some c ∧ ∀ q ∈ c, q.1 = 0 ∨ q.1 = initByte k) ∧
+    ((∀ k < 8192, (∀ x, bs[k]? = some x → x = 0) ∧
+        (bs.length ≤ k → ∀ c, m.pc k = some c → ∀ q ∈ c, q.1 = 0)) ∨
+      (bs.length = 16384 ∧ ∀ k, 8192 ≤ k → k < 16384 → bs[k]? = some (initByte k)))
+
+omit sem in
+/-- (hF0e S3d) **`fileInitC` is its file's `OsMeta` and durable bytes with `initImgC`.** -/
+theorem fileInitC_iff (i : Ino) :
+    fileInitC (GF := GF) i ⊣⊢ ∃ (m : OsMeta) (bs : List w8), osMeta i (DFrac.own 1) m ∗
+      osBytes i 0 (DFrac.own 1) (bs.map durB) ∗ ⌜initImgC m bs⌝ := by
+  unfold fileInitC initImgC; exact .rfl
+
+/-- (hF0e S3d) Under `initImgC` the file is unmapped and its size settled at the bytes' length. -/
+theorem initImgC_size {m : OsMeta} {bs : List w8} (h : initImgC m bs) :
+    m.maps = ∅ ∧ m.size = bs.length ∧ m.lo = bs.length ∧ m.hi = bs.length := by
+  unfold initImgC at h; exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
 
 /-- **What a crash leaves of a database's file** (B7): a settled durable database of `D`
 (`fileHoldsMDurC`) or, at the empty data, a partly initialized durable file (`fileInitC`). -/
@@ -644,6 +703,56 @@ theorem fileInitC_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
   iexists initMeta f, f.contents
   iframe Hm' Hb'
   ipureintro
+  exact ⟨rfl, hfs, hfs, hfs, hlen, rfl, ⟨[f.size], rfl, fun x hx => by
+    rw [List.mem_singleton] at hx; rw [hx]; exact hfs⟩, hbs,
+    fun k hk _ => initMeta_pc_init hI k (by omega), initImg_ord hI⟩
+
+/-- (hF0e S3d) **`initImgC` across a crash** (`fileInitC_crash`'s pure part, for a client keeping the file's
+state itself): a crash candidate `f` of a file whose `OsMeta` `m` was `initImgC` of `f`'s bytes, as the crash
+saw it (`CrashSeenR`), is `initImgC` again at the new generation's `OsMeta` (`initMeta f`). -/
+theorem initImgC_crash {Q : OsState → OsState → Prop} {i : Ino} {m : OsMeta}
+    {rs : List (Nat × DFrac × List ByteG)} {ts : List (Nat × TokInfo)} {f : OsFile}
+    (h : initImgC m f.contents) (hseen : CrashSeenR Q i m rs ts (some f)) :
+    initImgC (initMeta f) f.contents := by
+  unfold initImgC at h ⊢
+  obtain ⟨-, hsize, -, -, hlen, -, -, hbs, hpc, hord⟩ := h
+  have hdisk := (crashSeen_crashed hseen f rfl).1
+  have hpast := crashSeen_past hseen
+  have hfs : f.size = f.contents.length := (contents_length' f).symm
+  have hcache : ∀ b, pageIn f.size b = true → f.cache b = 0 ∨ f.cache b = initByte b := by
+    intro b hpg
+    have hb16 : b < 16384 := by simp only [pageIn, decide_eq_true_eq] at hpg; omega
+    by_cases hb : b < f.size
+    · exact hbs b _ (contents_getElem? f b hb)
+    · obtain ⟨c, hc, hq⟩ := hpc b (by omega) hb16
+      rcases hpast b c hpg (by omega) hc with ⟨q, hm⟩ | h0
+      · exact hq _ hm
+      · exact .inl h0
+  have hcd : ∀ b, f.cand b = [(f.cache b, 0)] := by
+    obtain ⟨img, hf⟩ := hdisk
+    intro b; rw [hf]; rfl
+  have hI : InitImg f := by
+    refine ⟨by omega, hcache, fun b hpg q hq => ?_, ?_⟩
+    · rw [hcd b, List.mem_singleton] at hq
+      rw [hq]; exact hcache b hpg
+    rcases hord with hl | ⟨hl16, hpg⟩
+    · left
+      intro b hb hpb
+      have h0 : f.cache b = 0 := by
+        by_cases hbs' : b < f.size
+        · exact (hl b hb).1 _ (contents_getElem? f b hbs')
+        · obtain ⟨c, hc, -⟩ := hpc b (by omega) (by omega)
+          rcases hpast b c hpb (by omega) hc with ⟨q, hm⟩ | h0
+          · exact (hl b hb).2 (by omega) c hc _ hm
+          · exact h0
+      refine ⟨h0, fun q hq => ?_⟩
+      rw [hcd b, List.mem_singleton] at hq
+      rw [hq]; exact h0
+    · right
+      refine ⟨by omega, fun b hb1 hb2 => ?_⟩
+      have e := hpg b hb1 hb2
+      rw [contents_getElem? f b (by omega)] at e
+      exact Option.some.inj e
   exact ⟨rfl, hfs, hfs, hfs, hlen, rfl, ⟨[f.size], rfl, fun x hx => by
     rw [List.mem_singleton] at hx; rw [hx]; exact hfs⟩, hbs,
     fun k hk _ => initMeta_pc_init hI k (by omega), initImg_ord hI⟩

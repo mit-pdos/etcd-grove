@@ -44,7 +44,8 @@ of `tx.db` comes out. -/
 theorem wp_removeTx (wp_Txid : internal.common.Meta.Txid.spec (GF := GF) (hG := hG))
     (wp_RemoveRO : internal.freelist.Interface.RemoveReadonlyTXID.spec (GF := GF) (hG := hG))
     (K : BC) (tx : Loc) (r : TxReg) (v : View) (mv : Meta) (k : Nat) (m : Loc) (l : Nat)
-    (fx : Option (Nat × List w8)) (hdb : r.db = K.db) (htxid : mv.txid'.toNat = v.txid) :
+    (fx : Option (Nat × List w8)) (hdb : r.db = K.db) (htxid : mv.txid'.toNat = v.txid)
+    (hrw : r.rw = false) :
     {{ K.core (GF := GF) ∗ reg tx K.B r ∗
         sync.ownRWMutexRLocked K.db.[DB, go!"mmaplock"] (Pm K.B K.db) ∗
         ghostVar K.B.map sync.rfrac.half.half (some (v.base, l) : MapSt) ∗
@@ -72,7 +73,9 @@ theorem wp_removeTx (wp_Txid : internal.common.Meta.Txid.spec (GF := GF) (hG := 
   ihave #Hpkf : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.freelist $$ []
   · iPkgInit
   -- the transaction done: the statistics persisted, the quarter of `tx.db` out
-  imod txs_close K.B K.N K.p K.sp K.t0 ⊤ CoPset.subseteq_top tx r $$ [Hti Hreg Hd]
+  ihave Hnl : (if r.rw then loanAuth (GF := GF) r.n.loan 1 else iprop(emp)) $$ []
+  · rw [hrw]; simp only [Bool.false_eq_true, ↓reduceIte]; iempintro
+  imod txs_close K.B K.N K.p K.sp K.t0 ⊤ CoPset.subseteq_top tx r $$ [Hti Hreg Hd Hnl]
     with ⟨Hdb4, ⟨%s, #Hst⟩, Hd⟩
   · iframe; iframe #
   -- the store's registry entry, then the read lock

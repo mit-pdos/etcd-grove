@@ -15,11 +15,11 @@ Lean-first; defs tier.
   at the server's message model), its history the files' with the drop record appended
   (`walPendDrop`), synced and named, the read `σr` the one `ReadAll` makes from `s`.
 
-The bridge to `wal.restartOk` (`WalApi.lean`), `bootstrap`'s restart contract's WAL half, is not here: it needs
-(1) the shared handle (`walOpenWS_alloc` needs the fresh room `walOpenWFR … walFreshRoom` under `walCov`, which
-no spec of `ReadAll` or `RecordSnapshotDrop` gives: as `Create`'s item 2, `CreateSrv.lean`) and (2) the read
-`σr` (raft's wrapped entries, at `d.cut`) as `walRead Hs` (`walReadAllOk_walRead`'s premises). See
-`notes/STATUS.md`.
+The bridge to `wal.restartOk` (`WalApi.lean`), `bootstrap`'s restart contract's WAL half, is not here: it is
+`wal.Reopen.specSrv.law` (`WalReopenLaw.lean`), proved in `WalReopenLawHolds.lean` (wal-hdl-room step 4,
+2026-12-06): the shared handle by `walOpenWS_alloc` from the reopened handle `walOpenWFI` and the area's `a.satM`
+(`walHdl`'s covered arm, no room since wal-hdl-room step 3), the history from `d'`, the read `walRead Hs = some σ`
+from the files' facts (`walFilesFactsC`). See `notes/STATUS.md`.
 -/
 module
 

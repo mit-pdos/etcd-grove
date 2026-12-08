@@ -45,7 +45,7 @@ theorem node.free.wp_proof (hTxid : internal.common.Meta.Txid.spec (GF := GF) (h
     | some B => rw [h] at hn; exact ⟨B, rfl, hn⟩
   wp_start as ⟨Hw, Hdb⟩
   unfold wtxW wtxCore
-  icases Hw with ⟨⟨#Hpkg', #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdbf, Hview, Hst⟩, Hcells, Hmap⟩
+  icases Hw with ⟨⟨#Hpkg', #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdbf, Hview, Hst, Hln⟩, Hcells, Hmap⟩
   ihave %Hok := wtxHeap_heapOK tx (DFrac.own 1) X $$ Hh
   have Ho := objs_node X.t bl B n rn Hok.2.1 hb hr
   icases wtxHeap_node_ptr_acc tx (DFrac.own 1) X bl n rn Ho $$ Hh with ⟨Hn, Hback⟩
@@ -190,6 +190,7 @@ theorem node.free.wp_proof (hTxid : internal.common.Meta.Txid.spec (GF := GF) (h
   · simp only; rw [hbl]; iexact Hno
   · iframe
   · iframe
+  ihave Hln := loanL_setNode_ws (g := r.n.loan) hb hr { rn with nv := { rn.nv with pgid' := W64 0 } } rfl $$ Hln
   iapply HΦ
   iexists X.setNode bl n { rn with nv := { rn.nv with pgid' := W64 0 } },
     w.withFl (w.fl.freePages w.wtxid rn.nv.pgid' (1 + pageOverflow pg))

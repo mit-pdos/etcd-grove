@@ -102,8 +102,8 @@ theorem srvRestT_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv G
 /-- `roVerApp` through `srvRestM`. -/
 theorem srvRestM_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
     (hE : srvEnvOk s γ ci E cl) (on : Bool) (γr : ReadNames) (A : List EntryModel) :
-    srvRestM on E γr A ⊢
-      membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestM on E γr A) := by
+    srvRestM E γr A ⊢
+      membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestM E γr A) := by
   cases on
   · exact srvRestT_verApp hE γr _ _ A
   · exact srvRestT_verApp hE γr _ _ A

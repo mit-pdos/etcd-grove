@@ -102,7 +102,7 @@ truncates again. A plain triple: no claim changes. -/
 theorem os.OpenFile.wp_truncS (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j i : Ino)
     (N : NameSet) (dq dqn : DFrac) (h : NamesH) (qc : Qp)
     (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat)
-    (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 1) (hb : NameOk b) (hN : N.Mem b)
+    (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 1) (hpc : os.CreatePermOk flag perm) (hb : NameOk b) (hN : N.Mem b)
     (hi : h.cur !! b = some (.file i)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc ∗
         trFile i False }}
@@ -118,6 +118,7 @@ theorem os.OpenFile.wp_truncS (d b : GoString) (flag : w64) (perm : w32) (R : Ro
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
+  wp_create_perm hpc
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl htr ⊢
   imod osNames_next R j _ _ h CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, #Hlb⟩
   wp_for_bind

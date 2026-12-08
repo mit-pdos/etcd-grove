@@ -50,8 +50,8 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proofFile
   (try wp_auto)
   wp_apply wp_string_to_bytes ([] : GoString) as %sl ⟨Hsl, -⟩
   (try wp_auto)
-  wp_apply wp_WriteFile dir go!".touch" sl (DFrac.own 1) _ R J i (.only [go!".touch"]) dq (DFrac.own 1)
-      hJ qc touch_nameOk (by simp [NameSet.Mem]) hfile
+  wp_apply wp_WriteFile dir go!".touch" sl (DFrac.own 1) (W32 384) R J i (.only [go!".touch"]) dq (DFrac.own 1)
+      hJ qc touch_nameOk (by simp [NameSet.Mem]) hfile (by decide)
     $$ [Hp Hperm Hn Htr Hsl] as %err ⟨#Hfe, Hp, Hperm, Hn, Htr, -⟩
   · iframe; isplitl [] <;> iassumption
   cases err with
@@ -89,7 +89,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proofFile
     · rw [hfile] at hc2
       isplitl
       · iright; iexists i; iframe; ipureintro; exact hc2
-      ipureintro; intro he; exact hc1 (hok' he)
+      ipureintro; intro he; exact hc1 (hok'.1 he)
 
 end proof
 

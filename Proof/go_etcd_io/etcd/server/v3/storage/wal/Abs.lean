@@ -90,6 +90,13 @@ structure WalLay where
   condition is stated on the layout with them back (`unpurge`), and the invariant keeps their halves
   (`segsAll` lists them). -/
   pg : List SegG := []
+  /-- (TORN) The records other than entry records the reader may accept in `old` past the torn head after
+  `z0` (`tailStop`'s target, `oldTgt`): the crash's target at its image (`CrashTo`), `[]` for a segment this
+  generation created. -/
+  tgt : List WalRec := []
+  /-- (TORN) The history whose records `tgt` holds past the history's own (`TgtPre`): the pre-crash
+  history, `[]` after `Create`. -/
+  pre : List (WalOpG WalEnt) := []
 
 /-- The history as the encoding layer has it: as written (`histN`, `WalNorm.lean`: a `Save` of
 entries with an empty state carries the state it writes, the torn-`Save` fix). -/
@@ -382,9 +389,70 @@ theorem HeadAt.of_ne {C : WalCodec} {img : List w8} {off : Nat} {c : w32}
 /-- **Every record the reader accepts from `off` at `c` is of type 0 or an encoding of its type** (design
 §15.0): past a torn `Save`'s `Type`-0 record, the reader may accept that `Save`'s other frames (their
 `Data` intact, a `Type` byte torn to the zero under it), and `validSnapshotEntries` reads on past the
-head; this says what it reads there. -/
-def RestEnc (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : w32) : Prop :=
-  ∀ y ∈ (walDecodeFrom C true img off c).recs, y.typ = 0#64 ∨ RecEnc Mr y
+head; this says what it reads there: of type 0, or an encoding in the target `T` (the records of the
+pre-crash history the tail may hold, `recAny` where it is not tracked). -/
+def RestEnc (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : w32)
+    (T : WalRec → Prop) : Prop :=
+  ∀ y ∈ (walDecodeFrom C true img off c).recs, y.typ = 0#64 ∨ (RecEnc Mr y ∧ T y)
+
+/-- **No target**: `RestEnc`'s and `PendStopW`'s target that admits every record (only `RecEnc` is kept). -/
+def recAny : WalRec → Prop := fun _ => True
+
+/-- **The target `X`**: an entry record (a pending run's, which `validSnapshotEntries` skips), or one of `X`'s
+records (TORN: the pre-crash history's records the tail may hold past the frames found). -/
+def walTgt (X : List WalRec) : WalRec → Prop := fun y => y.typ = entryType ∨ y ∈ X
+
+/-- **Nothing appended this generation** (TORN): the last segment's stream ends where the frames found at
+the generation's start end (`tailStop`'s guard). -/
+def NoAppend (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) : Prop :=
+  lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length
+
+/-- (TORN) **An operation that writes nothing**: `Save` of no entries and an empty state (`opDs` is `[]`,
+`notes/torn-wal.md`). -/
+def walZeroB : WalOpG WalEnt → Bool
+  | .save h es => es.isEmpty && decide (hsEmptyP h)
+  | _ => false
+
+/-- (TORN) **A history without the operations that write nothing.** -/
+def walNzH (H : List (WalOpG WalEnt)) : List (WalOpG WalEnt) := H.filter (fun o => !walZeroB o)
+
+/-- (TORN) **`y` is, by type and data, a record of the operation `o`**, written after a state `p` that is not
+empty if `P` is not (TORN-6: `P` is the last state of a prefix of the history `o` was written after; the state
+the record names is empty only if `p` is, `VseTorn.vseRec_of_normOp`). -/
+def RecOfOp (Mr : WalMarshal) (P : HardStateM) (y : WalRec) (o : WalOpG WalEnt) : Prop :=
+  ∃ p, (y.typ, y.data) ∈ opDs Mr (normOp p o.toM) ∧ (¬ hsEmptyP P → ¬ hsEmptyP p)
+
+/-- (TORN) **The old tail's target comes from the pre-crash history** (`WalAbsD.tgtPre`, while nothing is
+appended): if `tgt` has a record, `d.H` is, up to the operations that write nothing, a prefix of `lay.pre`,
+and each record of `tgt` is a record of one of `lay.pre`'s operations past it. -/
+def TgtPre (Mr : WalMarshal) (d : WalDur) (lay : WalLay) : Prop :=
+  ∀ y ∈ lay.tgt, walNzH d.H <+: walNzH lay.pre ∧
+    ∃ o ∈ (walNzH lay.pre).drop (walNzH d.H).length, RecOfOp Mr (walLastHS (d.H.map WalOpG.toM)) y o
+
+open Classical in
+/-- **The old tail's target** (TORN, `notes/torn-wal.md`): `lay.tgt`, or nothing if `old` is zeros past `z0`
+(F-Z, `TailZeros`: a commit that adds a record runs under it, so `CrashTo`'s target may switch to the
+history's records at a commit, `crashTo_snoc`). -/
+def oldTgt (lay : WalLay) : List WalRec := if TailZeros lay then [] else lay.tgt
+
+theorem oldTgt_zeros {lay : WalLay} (h : TailZeros lay) : oldTgt lay = [] := by
+  unfold oldTgt; rw [if_pos h]
+
+theorem walTgt_nil {X : List WalRec} {y : WalRec} (h : walTgt [] y) : walTgt X y := by
+  rcases h with h | h
+  · exact .inl h
+  · cases h
+
+theorem walTgt_sub {X Y : List WalRec} (hXY : ∀ y ∈ X, y ∈ Y) {y : WalRec} (h : walTgt X y) : walTgt Y y := by
+  rcases h with h | h
+  · exact .inl h
+  · exact .inr (hXY y h)
+
+/-- **`RestEnc` under a weaker target.** -/
+theorem RestEnc.mono {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
+    {T T' : WalRec → Prop} (hT : ∀ y, T y → T' y) (h : RestEnc C Mr img off c T) :
+    RestEnc C Mr img off c T' :=
+  fun y hy => (h y hy).imp id (fun ⟨h1, h2⟩ => ⟨h1, hT y h2⟩)
 
 /-! ## W1 type bytes, stage 5: bytes 8-9 on the reader's path (`Typ89`, `PendStopW`'s sixth conjunct) -/
 
@@ -523,13 +591,14 @@ theorem typ89At_frame {C : WalCodec} (hh : EncHead C) {bs t : List w8} {p : Nat}
 record of type 0 (`StopAt`), and every record the reader accepts from there is of type 0 or an encoding
 (`RestEnc`), bytes 8-9 on the reader's path a writer's or zero (`Typ89`). `pendStopW_nil` gives it where
 the reader accepts nothing; the crash gives it from the tail's values (`tail_decodeB`). -/
-def PendStopW (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : w32) : Prop :=
+def PendStopW (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : w32)
+    (T : WalRec → Prop) : Prop :=
   ∃ es : List EntryM, RecsFit C (chainRecs C c (pendDs Mr es)) ∧
     recFrames C (chainRecs C c (pendDs Mr es)) <+: img.drop off ∧
     StopAt C true img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
       (crcAfter C c (pendDs Mr es)) ∧
     RestEnc C Mr img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
-      (crcAfter C c (pendDs Mr es)) ∧
+      (crcAfter C c (pendDs Mr es)) T ∧
     HeadAt C img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
       (crcAfter C c (pendDs Mr es))
     ∧ Typ89 C img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
@@ -537,7 +606,8 @@ def PendStopW (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : 
 
 /-- **Where the reader accepts nothing, `RestEnc` holds vacuously.** -/
 theorem restEnc_of_ne {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
-    (h : ∀ r len c', decStep C true img off c ≠ .accept r len c') : RestEnc C Mr img off c := by
+    {T : WalRec → Prop} (h : ∀ r len c', decStep C true img off c ≠ .accept r len c') :
+    RestEnc C Mr img off c T := by
   intro y hy
   rw [walDecodeFrom_unfold] at hy
   split at hy
@@ -548,8 +618,8 @@ theorem restEnc_of_ne {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Na
 /-- **`PendStopW` with no run, where the reader accepts nothing at `off`** and bytes 8-9 there are a
 writer's or zero (`Typ89At`). -/
 theorem pendStopW_nil {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
-    (h : ∀ r len c', decStep C true img off c ≠ .accept r len c') (h0 : Typ89At img off) :
-    PendStopW C Mr img off c := by
+    {T : WalRec → Prop} (h : ∀ r len c', decStep C true img off c ≠ .accept r len c')
+    (h0 : Typ89At img off) : PendStopW C Mr img off c T := by
   refine ⟨[], fun _ h => by simp [pendDs, chainRecs] at h, by simp [pendDs, chainRecs, recFrames_nil],
     ?_, ?_, ?_, ?_⟩ <;> simp only [pendDs, chainRecs, recFrames_nil, crcAfter, List.map_nil,
       List.length_nil, Nat.add_zero, List.foldl_nil]
@@ -627,8 +697,9 @@ decreasing_by omega
 /-- **`PendStopW` depends on the image from `off` on only** (as `pendStop_congr`; `RestEnc` through
 `walDecodeFrom_congr_ge`). -/
 theorem pendStopW_congr {C : WalCodec} {Mr : WalMarshal} {img img' : List w8} {off : Nat} {c : w32}
+    {T : WalRec → Prop}
     (hd : img'.drop off = img.drop off) (hl : off ≤ img.length) (hl' : off ≤ img'.length)
-    (h : PendStopW C Mr img off c) : PendStopW C Mr img' off c := by
+    (h : PendStopW C Mr img off c T) : PendStopW C Mr img' off c T := by
   obtain ⟨es, hfit, hpre, hst, hre, hhd, h89⟩ := h
   have hlen : img'.length = img.length := by
     have h1 := congrArg List.length hd
@@ -651,6 +722,13 @@ theorem pendStopW_congr {C : WalCodec} {Mr : WalMarshal} {img img' : List w8} {o
     obtain ⟨y, h1, h2, h3, h4⟩ := hhd r len c' (e ▸ h)
     exact ⟨y, h1, h2, h3, by rw [hq _ (Nat.le_add_right _ _)]; exact h4⟩
   · exact typ89_congr_ge _ _ hlen (fun q hq' => hq q (by omega)) h89
+
+/-- **`PendStopW` under a weaker target.** -/
+theorem PendStopW.mono {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
+    {T T' : WalRec → Prop} (hT : ∀ y, T y → T' y) (h : PendStopW C Mr img off c T) :
+    PendStopW C Mr img off c T' := by
+  obtain ⟨es, hfit, hpre, hst, hre, hhd, h89⟩ := h
+  exact ⟨es, hfit, hpre, hst, hre.mono hT, hhd, h89⟩
 
 /-- **The length word at the write position is zero** (`old`'s 8 bytes from `wr`; zero past `old`;
 `TailCrashPend.lean`, `wal-tc16`). -/
@@ -807,8 +885,29 @@ theorem typ89At_zeros {bs : List w8} {off z : Nat} (hbs : bs.drop off = List.rep
 
 /-- **Zeros from `off`: `PendStopW` with no run.** -/
 theorem pendStopW_zeros {C : WalCodec} {Mr : WalMarshal} {bs : List w8} {off z : Nat} {c : w32}
-    (hbs : bs.drop off = List.replicate z (0#8)) : PendStopW C Mr bs off c :=
+    {T : WalRec → Prop} (hbs : bs.drop off = List.replicate z (0#8)) : PendStopW C Mr bs off c T :=
   pendStopW_nil (decStep_zeros_any C true hbs) (typ89At_zeros hbs)
+
+theorem drop_eq_replicate_of_zeros {old : List w8} {z : Nat}
+    (h : ∀ b, z ≤ b → b < old.length → old.getD b 0 = 0) :
+    old.drop z = List.replicate (old.length - z) (0#8) := by
+  apply List.ext_getElem
+  · simp
+  · intro i h1 h2
+    simp only [List.length_drop] at h1
+    simp only [List.getElem_drop, List.getElem_replicate]
+    have hb := h (z + i) (by omega) (by omega)
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some] at hb
+    exact hb
+
+/-- **`tailStop`'s target from the layout's own** (`oldTgt`: nothing to read in zeros). -/
+theorem pendStopW_oldTgt {C : WalCodec} {Mr : WalMarshal} {lay : WalLay} {c : w32}
+    (h : PendStopW C Mr lay.old lay.z0 c (walTgt lay.tgt)) : PendStopW C Mr lay.old lay.z0 c (walTgt (oldTgt lay)) := by
+  unfold oldTgt
+  split
+  · rename_i hz
+    exact pendStopW_zeros (drop_eq_replicate_of_zeros hz)
+  · exact h
 
 /-- **The static relation of the WAL `d` and its layout `lay`**, the WAL directory's entries being
 `ents` (plan §2.1). -/
@@ -857,7 +956,7 @@ structure WalAbsD (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (
   encoding (`PendStopW`, W1 Type bytes §15.0). -/
   tailStop : lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length →
     PendStopW C Mr lay.old lay.z0
-      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) (walTgt (oldTgt lay))
   /-- There is a segment (`Create` makes the first; a purge keeps the last). -/
   nonempty : lay.segs ≠ []
   /-- Every cut past the history's start (`walCutPos` allows 0): a cut follows a `Save` that wrote a
@@ -869,19 +968,22 @@ structure WalAbsD (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (
   prefix and raises `first` as much); so the last segment's is `|lay.cuts|` (`cuts`), at most the
   history's length (`cutPos`), which the invariant's step bound bounds (`walStepsLb`). -/
   seqName : ∀ k (g : SegG), lay.segs[k]? = some g → ∃ ix : Nat, g.name = walFileName (lay.first + k) ix
+  /-- (TORN) While nothing is appended this generation, the old tail's target comes from the pre-crash
+  history (`TgtPre`). -/
+  tgtPre : NoAppend C Mr d lay → TgtPre Mr d lay
 
 /-- `WalAbsD` does not read the removed segments (`pg`). -/
 theorem WalAbsD.setPg {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
     (h : WalAbsD C Mr d lay ents) (x : List SegG) : WalAbsD C Mr d { lay with pg := x } ents :=
   ⟨h.names, h.cuts, h.nameBound, h.cut, h.metas, h.intact, h.last, h.synced, h.lastSynced, h.fit,
-    h.tailStop, h.nonempty, h.cutPos, h.seqName⟩
+    h.tailStop, h.nonempty, h.cutPos, h.seqName, h.tgtPre⟩
 
 /-- `WalAbsD` reads the read position only through `cut`. -/
 theorem WalAbsD.setCut {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
     (h : WalAbsD C Mr d lay ents) {c : Nat} (hc : c = segStart lay.cuts lay.first)
     (hp : 0 < lay.first → c ≤ d.pur) : WalAbsD C Mr { d with cut := c } lay ents :=
   ⟨h.names, h.cuts, h.nameBound, ⟨hc, hp⟩, h.metas, h.intact, h.last, h.synced, h.lastSynced, h.fit,
-    h.tailStop, h.nonempty, h.cutPos, h.seqName⟩
+    h.tailStop, h.nonempty, h.cutPos, h.seqName, h.tgtPre⟩
 
 /-- **The last segment's facts, no resize window open on it.** -/
 theorem WalAbsD.lastEx {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
@@ -1241,6 +1343,52 @@ theorem walCrash_walFullD (d : WalDur) (pg : List SegG) (lay : WalLay) (o : Opti
 
 /-! ## The crash condition -/
 
+/-- The last segment's records. -/
+def lastSegRecs (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (cuts : List Nat) : List WalRec :=
+  (segRecs C Mr d cuts).getD cuts.length []
+
+/-- **The crash target of a tail written this generation** (TORN): past the image `I`'s frames, the records of
+the last segment's intended records `d` has past `I`'s; none if nothing was appended this generation (the
+reader then reads only type-0 records past the torn head, `crashTo_tailL`). -/
+def crashTgtL (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (I : List (WalOpG WalEnt)) :
+    List WalRec :=
+  if lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length then []
+  else (lastSegRecs C Mr d lay.cuts).drop (lastSegRecs C Mr { d with H := I } lay.cuts).length
+
+open Classical in
+/-- **The records a crash may leave past the torn head** (TORN, `CrashTo`'s target), at the image `I`: the old
+tail's (`oldTgt`) while nothing was appended this generation, else `d`'s last-segment records past `I`'s. -/
+def crashTgtR (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (I : List (WalOpG WalEnt)) :
+    List WalRec :=
+  if NoAppend C Mr d lay then oldTgt lay else crashTgtL C Mr d lay I
+
+theorem crashTgtR_noApp {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {I : List (WalOpG WalEnt)}
+    (h : NoAppend C Mr d lay) : crashTgtR C Mr d lay I = oldTgt lay := by
+  unfold crashTgtR; simp [h]
+
+theorem crashTgtR_app {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {I : List (WalOpG WalEnt)}
+    (h : ¬ NoAppend C Mr d lay) : crashTgtR C Mr d lay I = crashTgtL C Mr d lay I := by
+  unfold crashTgtR; simp [h]
+
+/-- `crashTgtR` as a target. -/
+def crashTgt (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) :
+    List (WalOpG WalEnt) → WalRec → Prop :=
+  fun I => walTgt (crashTgtR C Mr d lay I)
+
+/-- `crashTgt` reads the layout through `z0`, `old`, `tgt` and the cuts. -/
+theorem crashTgt_congr {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay lay' : WalLay}
+    (hz0 : lay'.z0 = lay.z0) (hold : lay'.old = lay.old) (htgt : lay'.tgt = lay.tgt)
+    (hcuts : lay'.cuts = lay.cuts) : crashTgt C Mr d lay' = crashTgt C Mr d lay := by
+  have e : oldTgt lay' = oldTgt lay := by unfold oldTgt TailZeros; rw [hz0, hold, htgt]
+  funext I
+  unfold crashTgt crashTgtR NoAppend crashTgtL lastSegRecs segStream
+  rw [e, hz0, hcuts]
+
+/-- **Nothing appended: the crash target is the old tail's.** -/
+theorem crashTgt_of_old {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {I : List (WalOpG WalEnt)}
+    (h : NoAppend C Mr d lay) (y : WalRec) (hy : walTgt (oldTgt lay) y) : crashTgt C Mr d lay I y := by
+  unfold crashTgt; rw [crashTgtR_noApp h]; exact hy
+
 /-- **What a crash of the WAL `d` with the layout `lay` must leave** (plan §2.2), the crashed tree
 being `m'` and the files `fo`: the WAL directory absent, only if `d` is not `named`; or present, its
 `.wal` files the named segments from the `q`-th on, and an image `I` of the history
@@ -1250,7 +1398,7 @@ last starts with `d'`'s frames of it, and the reader stops after them (at the ch
 `d'`'s records); the first kept segment starts at most at `min d.pur |I|`. (So a fresh reader from
 the first kept file reads `d'`'s records after the purged ones: `crashTo_decode`.) -/
 def CrashTo (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (m' : Tree)
-    (fo : Ino → Option Fs.OsFile) : Prop :=
+    (fo : Ino → Option Fs.OsFile) (T : List (WalOpG WalEnt) → WalRec → Prop := crashTgt C Mr d lay) : Prop :=
   (d.named = false ∧ m'.entry lay.jr lay.nm = none) ∨
   ∃ (q : Nat) (I : List (WalOpG WalEnt)),
     m'.entry lay.jr lay.nm = some (.dir lay.j) ∧ q < lay.segs.length ∧
@@ -1262,7 +1410,16 @@ def CrashTo (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (m' : T
     (∀ g, lay.segs.getLast? = some g →
       let S := segStream C Mr { d with H := I } lay.cuts lay.cuts.length
       S <+: imgOf (fo g.ino) ∧ PendStopW C Mr (imgOf (fo g.ino)) S.length
-        (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM { d with H := I }) lay.cuts))))
+        (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM { d with H := I }) lay.cuts)))
+        (T I))
+
+/-- **`CrashTo` under a weaker target.** -/
+theorem CrashTo.mono {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {m' : Tree}
+    {fo : Ino → Option Fs.OsFile} {T T' : List (WalOpG WalEnt) → WalRec → Prop}
+    (hT : ∀ I y, T I y → T' I y) (h : CrashTo C Mr d lay m' fo T) : CrashTo C Mr d lay m' fo T' := by
+  rcases h with h | ⟨q, I, h1, h2, h3, h4, h5, h6, h7, h8⟩
+  · exact .inl h
+  · exact .inr ⟨q, I, h1, h2, h3, h4, h5, h6, h7, fun g hg => ⟨(h8 g hg).1, (h8 g hg).2.mono (hT I)⟩⟩
 
 /-- **The crash condition** (plan §2.2): for every crashed tree the WAL's claims allow
 (`RegionCrashed` of the claims `cl` with the commit bound `n`) and every image of each segment its

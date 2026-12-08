@@ -34,7 +34,9 @@ theorem Keys.wp_proof (wp_workloadKeys : workloadKeys.spec (GF := GF) (hG := hG)
   wp_auto
   wp_apply wp_workloadKeys as %sl ⟨Hs, Hc⟩
   iapply HΦ
-  iframe
+  isplitl [Hs]
+  · iexact Hs
+  · iexact Hc
 
 end proof
 

@@ -188,7 +188,7 @@ variable [os.Assumptions] in
 abbrev os.OpenFile.specCrashS : Prop :=
   ∀ (d b : GoString) (perm : w32) (N : Namespace) (R : Roots) (q : Qp) (γ : GName)
     (Good : Option OsFile → Prop) (Ok : CState → Prop) (s : CState),
-  NameOk b →
+  NameOk b → perm &&& W32 0o600 = W32 0o600 →
   (s = none ∨ ∃ i m bs fa fb, s = some (i, ⟨m, bs, fa, fb, .idle⟩)) → ↑osN ⊆ (⊤ : CoPset) \ ↑N →
   ↑osShN ⊆ (⊤ : CoPset) \ ↑N → (s = none → ∀ i, Ok (csNew i)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv (GF := GF) R ∗ osCallPerm (GF := GF) (callKey R d) q ∗

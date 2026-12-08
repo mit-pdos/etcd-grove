@@ -50,7 +50,7 @@ theorem writeGrantG_grant_fresh (γk : KVNames) (Gb : apply.HeaderModel → IPro
     writeGrantG (GF := GF) γk Gb (irrLeaseGrant id ttl) L₀ σ ⊢
       ⌜∀ r ≤ σ.rev, ∀ kv ∈ (σ.at r).kvs, kv.lease ≠ W64 0 → kv.lease ≠ id⌝ := by
   unfold writeGrantG
-  iintro ⟨%hm, %L, -, -, %Hp⟩
+  iintro ⟨%hm, %L, -, -, -, %Hp⟩
   ipureintro
   refine Hp.2.2.2 id ?_
   unfold rqRevGrantId
@@ -70,7 +70,7 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- **What `LeaseGrant` of TTL `ttl` needs, in the auth mode `on`**: off nothing (the off `kvInv`
+/-- **What `LeaseGrant` of TTL `ttl` needs, in the auth mode `on`**: off nothing (the off `kvInvOff`
 holds the whole state where the cluster grants, no client); on, its client's update at whichever id
 the member fixes (`∀ id`: the generated id is not known to the caller), told its grant at the
 caller's binding `Gb` and its lower bound `L₀` of the requested log (`writeGrantG`). -/

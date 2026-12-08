@@ -95,7 +95,7 @@ theorem memberPres_of (N : Nat) (tok : GoString) (ms0 : List GMember) (ps : List
       iapply (ih gs (gs.map (·.id)) rfl (by simpa using hlen)) $$ Hbp Hnet Hb Hf
 
 set_option maxHeartbeats 2000000 in
-theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
+theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_Members : etcdstart.Members.spec (GF := GF) (hG := hG))
     (wp_StartMembers : etcdstart.StartMembers.spec (GF := GF) (hG := hG))
@@ -289,16 +289,14 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
   obtain ⟨⟨r0, hr0⟩, hst0, hc00, hch0, hlog0, hs0, hwg0⟩ := hgok g0 (by simp)
   ihave #Hpin0 : kvWlIs g0.ρ.rd.kv none $$ []
   · rw [kvWlIs_congr hwg0]; iexact Hpin
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup0 with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
+  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup0 with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
-  ihave #HpinM := kvWlIsM_none E.authOn g0.ρ.rd.kv $$ Hpin0
+  obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
+  have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
+  ihave #HpinM := kvWlIsM_none g0.ρ.rd.kv.au g0.ρ.rd.kv $$ Hpin0
   -- `Serve(srvs[0], ms[0].Client)`, with etcd's KV calls registered at the address
   iclear Hm0 Hm0' Name_m Peer_m __m Hbps Hss Hmarsh
   haveI := Hms
-  ihave ⟨%HsvOff, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off s0 E { g0.ρ with wait := γw }
-    g0.ρ.rd $$ []
-  · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   wp_apply (wp_Serve s0 m0.Client' E { g0.ρ with wait := γw } g0.ρ.rd none cfg
@@ -306,12 +304,11 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     $$ [Hac Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
     iintro %gs' %lis %cid %mid %R Hg
-    rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
     iapply (etcdstart.kv_served_go0 s0 E { g0.ρ with wait := γw } g0.ρ.rd gs' lis m0.Client' cid mid R
-      Hrb48 Hrf rfl HLv)
+      Hrb48 Hrf rfl HLv Hau)
     iframe; iframe #
   icases Hs with (%Hserr | ⟨%Hserr, %cid, %mid, %R, #Hkv, Hgo⟩)
   · cases serr with

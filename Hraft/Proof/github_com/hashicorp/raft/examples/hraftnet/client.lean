@@ -116,7 +116,8 @@ theorem client.wp_proof
   · iapply codecOk_wireOk $$ Hcd
   isplitr
   · iapply opMaybe_svcOp
-    unfold opMaybe
+    iapply opMaybe_ofValues
+    unfold opMaybeV
     iintro %sys %i %Ψ
     iintro !> %Φo ⟨Htok, Hupd, Hu⟩ HΦo
     iunfold sysTok at Htok
@@ -128,7 +129,7 @@ theorem client.wp_proof
     have hcn : uint.nat sv.c' = c := by rw [hsc]; word
     ihave #Henv : cliEnv K $$ []
     · unfold cliEnv; iframe #; ipureintro; exact Hss
-    have hiv : (regR (GF := GF) (Gg := hG.goose_globalGS) K.g.st).iv i =
+    have hiv : (regR.vals (GF := GF) (Gg := hG.goose_globalGS) K.g.st).iv i =
         interface.mkOk In.ty #(inS i) := rfl
     rw [hiv]
     wp_auto

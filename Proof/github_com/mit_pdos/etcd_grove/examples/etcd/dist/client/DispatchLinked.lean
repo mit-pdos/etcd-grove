@@ -14,7 +14,8 @@ kind, their callees' proofs linked:
   authd interim contracts, the `Lease_*On_dist` ones among them), leaseTiming `RunLeaseTiming.wp_proof` (`sorry`:
   its proof is in progress, `notes/lease-timing-scw-proof.md`).
 - `wp_NodeDeploymentFull : NodeDeployment.spec`: `NodeDeployment`, `NodeMain` (F8's proofs) with the kv arm M1's
-  (`NodeMain.wp_proofKv`, `kvremote.wp_Node`, at `kvAll` for kv and `isPut` for cache), the writer arm `wp_NodeMainWatch` (N10a, `WatchLinked`) and the auth
+  (`NodeMain.wp_proofKv`, `kvremote.wp_NodeT`, at `kvAll` with no extension for kv and at `cacheG` with the change
+  list `cacheT γc` for cache), the writer arm `wp_NodeMainWatch` (N10a, `WatchLinked`) and the auth
   arm `wp_NodeMainAuth` (F7 S13, `PrincipalsLinked`: the principal machines, over the authd interim contracts) and
   the leaseTiming arm `leasetiming.Node.wp_proof` (`sorry`, as `RunLeaseTiming`'s).
 
@@ -76,7 +77,7 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_roo
   [_root_.Perennial.crypto.sha1.Assumptions] [encoding.binary.Assumptions]
 
 /-- **Workload `j`'s orchestrator machine, of any workload** (`Orchestrator.spec`; see the file header). -/
-theorem wp_OrchestratorFull [HasExt clockExt] [HasExt reflectExt] : Orchestrator.spec (GF := GF) (hG := hG) :=
+theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : Orchestrator.spec (GF := GF) (hG := hG) :=
   Orchestrator.wp_proof
     (MainDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints
       (MainReady.wp_proof wp_NodeCount
@@ -85,16 +86,16 @@ theorem wp_OrchestratorFull [HasExt clockExt] [HasExt reflectExt] : Orchestrator
           exact MainReady.wp_proofKv _ wp_NodeCount
             (RunKV.wp_proof _ (fun nodes ns ops =>
               EtcdGrove.kvremote.wp_Orch (ρ := ρ) nodes ns ops (W64 0))))
-        wp_RunWatch wp_RunCache wp_RunCompact wp_RunPutGet wp_RunDurable RunLeaseTiming.wp_proof
+        wp_RunWatch (wp_RunCache EtcdGrove.kvremote.wp_Codec) wp_RunCompact wp_RunPutGet wp_RunDurable RunLeaseTiming.wp_proof
         wp_RunLeaseRead wp_RunLeaseCatchup wp_RunLeaseExpiry wp_MainReadyAuth wp_RunAuthLease))
 
 /-- **The `n`-th client machine, of any workload** (`NodeDeployment.spec`; see the file header). -/
-theorem wp_NodeDeploymentFull [HasExt clockExt] [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)] : NodeDeployment.spec (GF := GF) (hG := hG) :=
+theorem wp_NodeDeploymentFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)] : NodeDeployment.spec (GF := GF) (hG := hG) :=
   NodeDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints Deployment.wp_Node
     (NodeMain.wp_proof wp_NodeCount
       (by
-        intro π ρ G
-        exact NodeMain.wp_proofKv _ wp_NodeCount Rotate.wp_proof (EtcdGrove.kvremote.wp_Node (ρ := ρ) G))
+        intro π ρ G T hT
+        exact NodeMain.wp_proofKv _ wp_NodeCount Rotate.wp_proof (EtcdGrove.kvremote.wp_NodeT (ρ := ρ) G T hT))
       wp_NodeMainWatch wp_NodeMainAuth EtcdGrove.leasetiming.Node.wp_proof)
 
 end links

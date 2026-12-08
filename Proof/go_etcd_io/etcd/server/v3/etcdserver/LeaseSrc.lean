@@ -98,10 +98,11 @@ theorem isAuthStoreLeaseLb_off (st : GoInterface) (Pk : mvcc.KBReal → IProp GF
     iunfold auth.permVerdictFrom
     ipureintro; exact Hoff rfl
 
-/-- **The lease checks' auth store, in the server's mode** (see the file header). -/
-theorem srvAuthLeaseLb_of_server (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+/-- **The lease checks' auth store, in the server's mode** (see the file header; the read view at
+any key `on`, no-mode N3 m5a). -/
+theorem srvAuthLeaseLb_of_server (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (hM : E.authMode = .off ∨ ∃ γa, E.authMode = .on γa) :
-    isServerReadM (GF := GF) E.authOn s E γr ∗ srvAuthLb s E ⊢ srvAuthLeaseLb s E := by
+    isServerReadM (GF := GF) s E γr ∗ srvAuthLb s E ⊢ srvAuthLeaseLb s E := by
   rcases hM with hoff | ⟨γa, hon⟩
   · unfold isServerReadM srvReadFieldsAtM srvAuthLeaseLb
     rw [hoff]

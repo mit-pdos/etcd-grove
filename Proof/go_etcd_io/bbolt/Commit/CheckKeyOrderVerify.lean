@@ -123,8 +123,8 @@ theorem rdTxK_view2_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView
       ∃ d1 d2 : DFrac, s1 ↦*{d1} b1 ∗ s2 ↦*{d2} b2 ∗
         (s1 ↦*{d1} b1 -∗ s2 ↦*{d2} b2 -∗ rdTxK K tx src q T v) := by
   iintro Hk
-  iapply rdTxK_src2_acc K tx src q T v s1 s2 Src.view Src.view b1 b2 (by intro e; cases e)
-    (by intro e; cases e)
+  iapply rdTxK_src2_acc K tx src q T v s1 s2 Src.view Src.view b1 b2 Src.live_view
+    Src.live_view
   iframe
   unfold srcOwn
   isplitr

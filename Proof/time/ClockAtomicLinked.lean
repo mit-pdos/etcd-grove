@@ -31,21 +31,21 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : time.Assumptions]
 
-theorem time.now.wp_atomic [HasExt clockExt] : time.now.atomicSpec (GF := GF) (hG := hG) :=
+theorem time.now.wp_atomic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : time.now.atomicSpec (GF := GF) (hG := hG) :=
   time.now.atomic_wp_proof Clock.interim_readingDrift_law
 
-theorem time.runtimeNow.wp_atomic [HasExt clockExt] :
+theorem time.runtimeNow.wp_atomic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     time.runtimeNow.atomicSpec (GF := GF) (hG := hG) :=
   time.runtimeNow.atomic_wp_proof time.now.wp_atomic
 
-theorem time.runtimeNano.wp_atomic [HasExt clockExt] :
+theorem time.runtimeNano.wp_atomic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     time.runtimeNano.atomicSpec (GF := GF) (hG := hG) :=
   time.runtimeNano.atomic_wp_proof time.now.wp_atomic
 
-theorem time.Now.wp_atomic [HasExt clockExt] : time.Now.atomicSpec (GF := GF) (hG := hG) :=
+theorem time.Now.wp_atomic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : time.Now.atomicSpec (GF := GF) (hG := hG) :=
   time.Now.atomic_wp_proof time.runtimeNow.wp_atomic
 
-theorem time.Until.wp_atomic [HasExt clockExt] : time.Until.atomicSpec (GF := GF) (hG := hG) :=
+theorem time.Until.wp_atomic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : time.Until.atomicSpec (GF := GF) (hG := hG) :=
   time.Until.atomic_wp_proof _root_.Perennial.time.wp_runtimeIsBubbled time.runtimeNano.wp_atomic
     _root_.Perennial.time.wp_subMono time.Now.wp_atomic _root_.Perennial.time.Time.wp_Sub
 

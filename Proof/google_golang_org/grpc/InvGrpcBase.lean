@@ -165,9 +165,17 @@ abbrev GrpcMd : Type := Option (GoString → Option (List GoString))
 "7c-1"): grpc forwards a status the server sends unchanged and never makes one of these itself, so
 an attempt's error with one of them is the handler's own, with the handler's error outcome
 (`grpcInvokerOk`): the two read errors', mvcc's future revision and compacted revision as
-`togRPCError` maps them (k8s etcd3 7c-2 part 2, S7). -/
+`togRPCError` maps them (k8s etcd3 7c-2 part 2, S7), and (kvscw, #84, 2026-12-05; T1) the KV
+refusals' (`kvRefusalDescs`: `togRPCError`'s of the apply's `ErrKeyNotFound`, `kvServer.Txn`'s
+duplicate-key and too-many-operations checks), and (#84 part 2 (a3), F1, 2026-12-06) `ErrAuthNotEnabled`'s
+(`authNotEnabledDesc`: `togRPCError`'s of the auth store's refusal, `auth/store.go:339,367`, which read the store's
+enabled flag; `notes/axiom-review/p2-authn-a3.md`). -/
 def handlerDescs : List GoString :=
-  [go_etcd_io.etcd.cache.v3.futureRevDesc, go_etcd_io.etcd.cache.v3.compactedDesc]
+  [go_etcd_io.etcd.cache.v3.futureRevDesc, go_etcd_io.etcd.cache.v3.compactedDesc,
+    go_etcd_io.etcd.cache.v3.keyNotFoundDesc,   -- "etcdserver: key not found"
+    go_etcd_io.etcd.cache.v3.dupKeyDesc,        -- "etcdserver: duplicate key given in txn request"
+    go_etcd_io.etcd.cache.v3.tooManyOpsDesc,    -- "etcdserver: too many operations in txn request"
+    go_etcd_io.etcd.cache.v3.authNotEnabledDesc] -- "etcdserver: authentication is not enabled"
 
 /-- Go's two context messages are no handler's description (incomingof Part B, T2'). -/
 theorem ctxErrMsg_not_handler {m : GoString} (h : go_etcd_io.etcd.cache.v3.ctxErrMsg m) :

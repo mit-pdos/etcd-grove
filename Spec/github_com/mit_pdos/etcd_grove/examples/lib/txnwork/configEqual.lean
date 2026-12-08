@@ -1,7 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`configEqual(a, b)` (etcd_txnlin.go): whether the configurations `a` and `b` hold the same
-contents.
+`configEqual(a, b)` (txnwork.go): `ga = gb`.
 -/
 module
 
@@ -17,7 +16,6 @@ namespace etcd_txnlin
 
 open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 
-
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -25,6 +23,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
+open Classical in
 /-- See the file header. -/
 abbrev configEqual.spec : Prop :=
   ∀ (a b : mcfg) (ga gb : GCfg),

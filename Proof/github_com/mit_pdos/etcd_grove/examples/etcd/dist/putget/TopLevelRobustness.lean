@@ -16,8 +16,8 @@ its whole start (`DistBootWpST putgetThreads putgetSteps`: its files' and listen
 main thread's token, the logic's bounds: at most `2 ^ 48` receipts, the member's ceiling, and the thread
 bound `putgetThreads`, which also gives the served member's `srvLevels`; the bridge `robust_of_distBootIT`
 runs an execution of `n` steps at `n + 1` receipts). Over the interim cross-machine axioms
-(`notes/putget-dist-plan.md` §12; `etcd/dist/S2Interim.lean`'s table `etcdSvc` over the opaque
-`etcdSvcRest`, and the axiom `Serve_dist`), `putget_safe` discharges it:
+(`notes/putget-dist-plan.md` §12; `etcd/dist/S2Interim.lean`'s table `etcdSvc`, defined
+since #84 part 2 TTL, 2026-12-07, and the axiom `Serve_dist`), `putget_safe` discharges it:
 * the start (`putget_shares`, proved): the one-member cluster's allocation (`etcdstart.clusterAllocN`), which
   fixes the cluster's view `c.view` (O1 option B, `notes/etcd-dist-plan.md` §18.3), the client's putget
   invariant from its `etcdKV` (`putGetInvK_alloc`), the client address set at the view
@@ -53,8 +53,8 @@ namespace etcd_putget_dist
 
 open Iris Iris.BI Iris.ProgramLogic Robustness go_etcd_io.raft.v3 Net
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
 
 /-- **The addresses the start sets**: the peer address if the member's check passes (`AddrOk` of both,
 distinct), the client address if the client's does; distinct and valid by construction
@@ -107,7 +107,7 @@ over `etcdNetExts` with `Robust`'s thread bound (`Net.robust_of_distBootIT`), wi
 theorem putget_safe_of_boot (HS : PutgetBoot) : putget_safe.spec := by
   intro _ _ _ _ peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc g
     Hm Hc Hlp Hlc HEnv Hbinlog
-  refine etcdNetExts_robust ?_
+  refine etcdNetExts_robust_stall ?_
   refine Net.robust_of_distBootIT (GF := putgetGF) (startAddrs peer client) (system peer client σm σc) g
     putgetThreads putgetSteps ?_
     (fun hb => HS peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc Hm Hc
@@ -224,7 +224,7 @@ end start
 /-- **`putget_safe`** (see the file header): the start is proved (`putget_shares`), the member's boot is
 proved (`member_boot`), the client's boot is proved (`client_boot`), the bridge is proved
 (`putget_safe_of_boot`); the cross-machine steps are the interim axioms of `notes/putget-dist-plan.md` §12 and
-`notes/etcd-dist-plan.md` §18 (the table `etcd_dist.etcdSvc` over the opaque `etcdSvcRest`, and
+`notes/etcd-dist-plan.md` §18 (the table `etcd_dist.etcdSvc`, defined, and
 `Serve_dist`; the start law `etcdAddr_set` proved over grpc's `grpc_addr_set` since the S2 interface switch;
 the client's `Put`/`Get` by the client's specs since stage B′). -/
 theorem putget_safe : putget_safe.spec := by

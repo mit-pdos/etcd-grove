@@ -83,9 +83,11 @@ theorem srvKVCommitOk_of_kv [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
   isplitr
   · ipureintro; rfl
   iintro %Φ !> ⟨Hmr, Hb, HX, #Hrq, HF⟩ HΦ
-  iapply (hC γ q B Pk X Y) $$ [Hmr Hb HX]
+  -- (d6 (3b) step 3) the contract's relational request at the constant post; the synced data dropped
+  ihave Hrq' := mvcc.api.storageReqD_of_storageReq B Pk X Y $$ Hrq
+  iapply (hC γ q B Pk X (fun _ => Y)) $$ [Hmr Hb HX Hrq']
   · iframe #; iframe
-  iintro !> ⟨Hmr, Hb, HY⟩
+  iintro !> ⟨Hmr, Hb, %D, HY, -⟩
   iapply HΦ
   iframe
 
@@ -132,6 +134,72 @@ theorem commitReq_freeze
   iright
   iexists t, storage.hooksIface bh
   iframe Ht Hhk
+  iapply hooksReq_backendHooks hOn γ P W _ b t bh _ lgh hH
+  iframe Hspkg Hbpkg Hsch Hh Hb Ht
+  iapply ci_saveFreeze (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W _ b t hP hH s hps
+  iframe #
+
+/-- (d6 (3b) step 3, §1.10, 2026-12-07) **The apply thread's request, relational** (`backend.commitReqD`):
+`commitReq_freeze`'s request with its post at the data `D` the commit commits, whose meta keys hold the frozen
+index (`ciEff γA s.k`) and some term. The hooks' post is `freezeY γA s` (`commitReq_freeze`), and under the batch lock
+the lock's half of the stored index's mirror agrees with `freezeY`'s quarter, and the lock's meta-keys resource
+(`metaTMR_agree`) with the session's data. -/
+theorem commitReqD_freeze
+    (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames) (P : backend.BParams) (W : IProp GF)
+    (b bh lgh : Loc) (hP : ciKeys P) (hH : storage.hooksParams P) (s : ApplyState)
+    (hps : s.pending = false) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      storage.isBackendHooks bh
+        ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty,
+          #ci⟩ lgh ∗
+      backend.isBackendNH γ P W (batchLockInv γA (metaTMR cl γA.ph γ P)) b (storage.hooksIface bh) ∗
+      backend.isBackend γ P W (batchLockInv γA (metaTMR cl γA.ph γ P)) b ∗
+      isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw) ⊢
+      backend.commitReqD γ P (batchLockInv γA (metaTMR cl γA.ph γ P)) b (applyThread γA s)
+        (fun D => iprop(freezeY γA s ∗ ⌜∃ t : w64, metaIs D (ciEff γA s.k, t)⌝)) := by
+  iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hnh, #Hb, #Hci, #Htp, #Hinv⟩
+  iunfold backend.isBackendNH at Hnh
+  icases Hnh with ⟨%t, %rt, %tm, %db, %lg, #Ht, -, -, -, -, #Hhk, -⟩
+  unfold backend.commitReqD
+  iright
+  iexists t, storage.hooksIface bh
+  iframe Ht Hhk
+  iapply backend.hooksReqD_of_hooksReq γ P _ b t _ _ (freezeY γA s) _ (fun st => by
+    iintro ⟨Hl, Hpk, Hfz⟩
+    iunfold batchLockInv at Hpk
+    icases Hpk with ⟨%mm, Hmt, HTM, Htok, Hreg, Hterm⟩
+    iunfold freezeY at Hfz
+    icases Hfz with ⟨Hst, Hmt4, Hfzt, Hcur⟩
+    icombine Hmt Hmt4 gives %Heq
+    obtain ⟨_, hmm⟩ := Heq
+    icases metaTMR_agree cl γA.ph γ hP b st mm $$ [$Hl $HTM] with ⟨Hl, Hk, %Hm, #Hr, HIr⟩
+    imodintro
+    iframe Hl
+    isplitl [Hmt Hk HIr Htok Hreg Hterm]
+    · iunfold batchLockInv
+      iexists mm
+      iframe Hmt Htok Hreg Hterm
+      rw [metaTMR_unfold]
+      iframe HIr
+      iexists st.S
+      iframe Hk Hr
+      ipureintro; exact Hm
+    iunfold freezeY
+    iframe Hst Hmt4 Hfzt Hcur
+    ipureintro
+    refine ⟨mm.2, ?_⟩
+    rw [← hmm]
+    exact Hm)
   iapply hooksReq_backendHooks hOn γ P W _ b t bh _ lgh hH
   iframe Hspkg Hbpkg Hsch Hh Hb Ht
   iapply ci_saveFreeze (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W _ b t hP hH s hps
@@ -483,12 +551,12 @@ def mergedImgM (M : auth.AuthMode) (lg : Bool) (γr : ReadNames) (ai : w64) (A :
         go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta ai ∧
       (∃ t : w64, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes = encMeta t) ∧
-      bkRestAtM M (if lg then appliedTableM M.isOn γr A else []) γr.kv.c0
+      bkRestAtM M (if lg then appliedTableM γr A else []) γr.kv.c0
         γr.raft.raft.boot (γr.raft.pre ++ A) D ∧
       imageStOk log crev ∧
       -- (claim tie step 4, A3, ledger 2026-12-08) the claim key's number the apply thread's claim after `A`
       claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM M.isOn γr A⌝ ∗
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A⌝ ∗
     (∃ u : Bool, mvcc.api.mvccImage D log crev u) ∗
     -- (keepfix (c) step 1, G5) the stored pair a committed entry's (the sender's `metaTMR` row, S5): what
     -- the network's certificate carries (`srvImage`'s term row)
@@ -506,10 +574,10 @@ theorem bkRestAtM_of_obs (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
     (d : mvcc.KBReal) (f : w64 → w64) (D : backend.Data)
     (hRB : ∀ n ∈ restBuckets, d.P.RB n = true)
     (hrbD : ∀ n, (membership.clusterBkts n ∨ restSet E.authMode n) →
-      (backend.rbData d.P D).lookup n = (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+      (backend.rbData d.P D).lookup n = (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk.lookup n)
-    (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM E.authOn γr A) f) :
-    bkRestAtM E.authMode (if E.lg then appliedTableM E.authOn γr A else []) γr.kv.c0
+    (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f) :
+    bkRestAtM E.authMode (if E.lg then appliedTableM γr A else []) γr.kv.c0
       γr.raft.raft.boot (γr.raft.pre ++ A) D := by
   refine ⟨f, ?_, fun n hn hs => ?_⟩
   · cases hlg : E.lg
@@ -538,29 +606,23 @@ theorem bkLendW_none (E : apply.AEnv GF) :
   imodintro
   iexact Hl
 
-/-- **The store invariant of a server, in either auth mode** (`srvKVInvs`', `srvKVInvsOn`'s), with
+/-- **The store invariant of a server, in either auth mode** (`srvKVInvsOff`', `srvKVInvs`'s), with
 its witness and permit persistent and timeless (`envWitOk`). -/
-theorem isServerM_kvStoreInv (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
+theorem isServerM_kvStoreInv (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) on s γ ci TM E ρ γr ⊢
+    isServerM (GF := GF) s γ ci TM E ρ γr ⊢
       □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗ ⌜envWitOk E⌝ := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨-, -, -, #Hat, -⟩
   iunfold srvAtomicsM at Hat
   icases Hat with ⟨-, -, #Hk⟩
-  cases on
-  · iunfold srvKVInvsM at Hk
-    iunfold srvKVInvs at Hk
-    icases Hk with ⟨-, -, -, #Hk, %Hw, -⟩
-    iframe Hk
-    ipureintro; exact Hw.2.1
-  · iunfold srvKVInvsM at Hk
-    icases Hk with ⟨#Hk, -⟩
-    iunfold srvKVInvsOn at Hk
-    icases Hk with ⟨-, -, -, -, #Hk, %Hw, -⟩
-    iframe Hk
-    ipureintro; exact Hw.1
+  iunfold srvKVInvsU at Hk
+  icases Hk with ⟨#Hk, -⟩
+  iunfold srvKVInvs at Hk
+  icases Hk with ⟨-, -, -, -, #Hk, %Hw, -⟩
+  iframe Hk
+  ipureintro; exact Hw.1
 
 /-- **(S2) The merged snapshot's window** (`createMergedSnapshotMessage`'s premise): with the
 apply thread at the applied index `ai`, its consistent index (`loopOk`, `ciEff γ st.k = ai`), its
@@ -594,7 +656,7 @@ theorem mergedCreate_window_replay
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (b : GoInterface) (st : ApplyState)
     (ai a t : w64) (A : List EntryModel) (x : apply.ApplyKV) (γw : GName) (γp : WTNames)
     (ua kv : GoInterface)
@@ -608,10 +670,10 @@ theorem mergedCreate_window_replay
     (SA : GoString → Prop) (QA : GMap GoString backend.BktData → Prop) (RA : IProp GF)
     (hSA : ∀ n, SA n → n ∈ restBuckets) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM on s γ ci TM E ρ γr ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
+      isServerM s γ ci TM E ρ γr ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
       srvWTPool E γp ∗ ⧗ 1 ∗ £ 1 ∗ apply.applyTok E ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvApplyKVCore s E γw x ua ∗
-      srvRestRpM E.authOn E γr A rest ∗ bkLendW E SA QA RA ∗
+      srvRestRpM E γr A rest ∗ bkLendW E SA QA RA ∗
       □ (⌜ciEff γ st.k = W64 0⌝ ∨ srvCIPair γr.raft.raft.cl (ciEff γ st.k) tk) ⊢
     |={⊤}=> ∃ (be : GoInterface) (dq : DFrac) (RC RC' RS RS' : IProp GF)
         (Qd : backend.Data → IProp GF),
@@ -620,7 +682,7 @@ theorem mergedCreate_window_replay
         ⌜∃ term : w64, metaIs D (ciEff γ st.k, term)⌝)) ∗ (RC' -∗ RS) ∗
       (∀ D : backend.Data, RS' -∗ Qd D -∗ srvBeAddr s ↦{dq} be ={⊤}=∗ ∃ st' : ApplyState,
         apply.applyTok E ∗ applyThread γ st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗
-        srvApplyKVCore s E γw x ua ∗ srvRestRpM E.authOn E γr A rest ∗
+        srvApplyKVCore s E γw x ua ∗ srvRestRpM E γr A rest ∗
         mergedImgM E.authMode E.lg γr (ciEff γ st.k) A x.log x.crev D ∗
         RA ∗ ⌜(∃ r, QA r ∧ ∀ n, SA n → D.lookup n = r.lookup n) ∧
           loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k ∧
@@ -628,14 +690,14 @@ theorem mergedCreate_window_replay
           st' = st⌝) := by
   haveI := srvApi.kvStoreInvG_persistent hPers E.kv E.γ E.Nx E.Cp E.γs
   iintro ⟨#Hpkg, #Hsrv, #Hkva, #Hkv, #Hpool, Hr1, Hl1, Htk, Hst, Hab, Hca, HKV, HRs, HL, #Hpair⟩
-  ihave #Htp := isServerM_termPos hTP on s γ ci TM E ρ γr $$ Hsrv
+  ihave #Htp := isServerM_termPos hTP s γ ci TM E ρ γr $$ Hsrv
   iunfold apply.applyTok at Htk
   irename Htk => Hmr
-  ihave ⟨#Hks, %Hwit⟩ := isServerM_kvStoreInv on s γ ci TM E ρ γr $$ Hsrv
+  ihave ⟨#Hks, %Hwit⟩ := isServerM_kvStoreInv s γ ci TM E ρ γr $$ Hsrv
   obtain ⟨hw1, hw2, hw3, hw4⟩ := Hwit
   -- the server's backend, its hooks and the protocol (`srvBeHooked`, `srvEnvOk`, `isServerCI`)
   iunfold isServerM at Hsrv
-  icases Hsrv with ⟨-, #HCI, ⟨%v, #Hf⟩, -, -, -, %Htb⟩
+  icases Hsrv with ⟨-, #HCI, ⟨%v, #Hf⟩, -, -, -, %Htb, -⟩
   -- (2026-11-06, `notes/begin-tok-plan.md`) `backend.Snapshot`'s instance, from the server's bound
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by unfold backend.rdPoolN at Htb; omega⟩
   iunfold srvFieldsAtM at Hf
@@ -688,11 +750,12 @@ theorem mergedCreate_window_replay
   ihave Hws : srvApi.wStQ (GF := GF) E.γs E.stq x.log x.crev $$ [Hws1 Hws2]
   · iunfold srvApi.wStQ; iframe Hws1 Hws2
   iunfold srvBeOwn at Hbo
-  icases Hbo with ⟨%d, %hd, Hbe, Hg, #HbRO, HbPl, Hrt, Hlv, #Hsh⟩
+  icases Hbo with ⟨%d, %hd, Hbe, Hg, #HbRO, HbPl, Hrt, Hlv, #Hsh, HrQ⟩
   have hdB : d = B' := srvBkTie_inj d B' (hd.symm.trans hBT)
   subst B'
-  -- (B3, d6 §13.12.1) the window takes the whole share: the share invariant's half, lent for the token
-  imod srvShare_lend hj E.γ d E.γl (E.Pk d) $$ Hsh HmB Htk with HmB
+  -- (B3, d6 §13.12.1) the window takes the whole share: the share invariant's quarter, lent for the token, and
+  -- (d6 step a2) the row's quarter
+  imod srvShare_lend hj E.γ d E.γl (E.Pk d) $$ Hsh HmB HrQ Htk with HmB
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrdt, Hopn⟩
   -- the lent buckets (#7-on: the auth buckets, with auth on)
@@ -706,20 +769,20 @@ theorem mergedCreate_window_replay
   -- (claim tie step 4, A3) the apply thread's half of the backend's claim ghost, lent to the observation
   iunfold apply.claimHalf at Hclh
   icases Hclh with ⟨Hcl1, Hck, Hokf⟩
-  ihave Hck : dghostVar (GF := GF) γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM E.authOn γr A) $$ [Hck]
+  ihave Hck : dghostVar (GF := GF) γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM γr A) $$ [Hck]
   · rw [← hγck]; iexact Hck
-  ihave ⟨%f, %Hfb, HRs, HLt, #HGI, #HRq, HEv⟩ := srvRestRpMB_open E.authOn E γr A rest $$ HRs
+  ihave ⟨%f, %Hfb, HRs, HLt, #HGI, #HRq, HEv⟩ := srvRestRpMB_open E γr A rest $$ HRs
   rw [hRO]
   iunfold srvRestOwnH at HRs
   icases HRs with ⟨Hro, HH⟩
   iunfold srvRestOwn at Hro
   icases Hro with ⟨Hrc, Hrn, Hcl, %Hmi⟩
-  have hbk := restLeasesWith_bk_congr f (srvIds E (appliedTableM E.authOn γr A).ids) _ _ hbuckets
+  have hbk := restLeasesWith_bk_congr f (srvIds E (appliedTableM γr A).ids) _ _ hbuckets
   ihave Hrb : iprop(backend.rbOwnIn (GF := GF) d.γB membership.clusterBkts
-      (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+      (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
     backend.rbPart d.γB (restSet E.authMode)
-      (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+      (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
     RL) $$ [Hrc Hrn Hpa]
   · rw [← hbk]; iframe Hrc Hrn Hpa
@@ -737,21 +800,21 @@ theorem mergedCreate_window_replay
       (mvcc.api.mvccBackend E.γ 1 (mvcc.api.etcdStorage d) (E.Pk d) ∗
       backend.bOpen d.γB backend.rdOpen ∗ backend.wbTok d.γB ∗ backend.rdTok d.γB d.P d.be ∗
       (freezeY γ st ∗ iprop(backend.rbOwnIn d.γB membership.clusterBkts
-          (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+          (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
         backend.rbPart d.γB (restSet E.authMode)
-          (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+          (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
-        RL) ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM E.authOn γr A)) ∗
+        RL) ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM γr A)) ∗
       srvApi.wStQ E.γs E.stq x.log x.crev))
   iexists iprop(mvcc.api.mvccReaders E.γ 1 ∗ (backend.bOpen d.γB backend.rdOpen ∗
       backend.rdTok d.γB d.P d.be ∗ (freezeY γ st ∗ iprop(backend.rbOwnIn d.γB membership.clusterBkts
-          (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+          (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
         backend.rbPart d.γB (restSet E.authMode)
-          (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+          (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
-        RL) ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM E.authOn γr A)) ∗
+        RL) ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM γr A)) ∗
       mvcc.api.mvccBackend E.γ 1 (mvcc.api.etcdStorage d) (E.Pk d)))
   iexists (fun D : backend.Data =>
     iprop(srvApi.wStQ (GF := GF) E.γs E.stq x.log x.crev ∗
@@ -777,19 +840,19 @@ theorem mergedCreate_window_replay
     wp_apply (srvApi.snapImageG hPers hReach hImg hSnap E.Nx E.Cp E.kv E.γ E.γs x.log x.crev d (E.Pk d)
         backend.rdOpen
         iprop(freezeY γ st ∗ iprop(backend.rbOwnIn d.γB membership.clusterBkts
-            (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+            (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
               (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
           backend.rbPart d.γB (restSet E.authMode)
-            (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+            (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
               (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
-          RL) ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM E.authOn γr A))
+          RL) ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM γr A))
         (fun dd r => ciObsT (ciEff γ st.k) tk dd ∧
           (∀ n, (membership.clusterBkts n ∨ restSet E.authMode n) → r.lookup n =
-            (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+            (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
               (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk.lookup n) ∧
           (∃ ra, QA ra ∧ ∀ n, SA n → r.lookup n = ra.lookup n) ∧
           claimNum (dd.lookup (go_etcd_io.etcd.server.v3.storage.schema.metaName,
-            go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes)) = srvClaimM E.authOn γr A))
+            go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes)) = srvClaimM γr A))
       $$ [HmB Ho Hwb Htok Hrd HR Hws]
       as %sp %D ⟨Hsn, Ho, Hrd, HR, HmB, Hws, %HQD, %Hre, %u, #Him⟩
     · iframe #; iframe HmB Ho Hwb Htok Hrd HR Hws
@@ -798,9 +861,9 @@ theorem mergedCreate_window_replay
       icases Hlaw $$ %r HRL Hrb' with ⟨%Hra, -, Hrb'⟩
       ihave Hnone := backend.rbPart_none (GF := GF) d.γB ∅
       ihave %Hob := (snapObsA γr.raft.raft.cl γ d.γB d.P hcK st tk (restSet E.authMode)
-        (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+        (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk (fun _ => False) ∅
-        (srvClaimM E.authOn γr A))
+        (srvClaimM γr A))
         $$ Hpair [HY Hrc Hrn Hnone Hck] HPk Hhk Hrb'
       · iframe HY Hrc Hrn Hnone Hck
       ipureintro; exact ⟨Hob.1, Hob.2.1, Hra, Hob.2.2.2⟩
@@ -809,7 +872,7 @@ theorem mergedCreate_window_replay
     iframe Hsn Hmr Ho Hrd HR HmB Hws
     obtain ⟨⟨⟨hci1, t1, ht1⟩, htk⟩, hrbD, hraD, hclD⟩ := HQD
     have hclD' : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM E.authMode.isOn γr A := by
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A := by
       rw [← claimOfP_KB d D]; exact hclD
     rw [backend.hkData_lookup, ciKeys_hk hcK (Or.inl rfl)] at hci1
     rw [backend.hkData_lookup, ciKeys_hk hcK (Or.inr rfl)] at ht1
@@ -843,10 +906,10 @@ theorem mergedCreate_window_replay
   · iintro ⟨Hmr, HmB, HY, -⟩
     iframe Hmr HmB Hopn Ht1 Hrdt HY Hrb Hws Hck
   · iintro %D ⟨Hmr, Hopn, Hrdt, ⟨HY, Hrb, Hck⟩, HmB⟩ ⟨Hws, #Hmi, %Hra'⟩ Hbe
-    ihave Hclh : apply.claimHalf (GF := GF) E (srvClaimM E.authOn γr A) $$ [Hcl1 Hck Hokf]
+    ihave Hclh : apply.claimHalf (GF := GF) E (srvClaimM γr A) $$ [Hcl1 Hck Hokf]
     · iunfold apply.claimHalf; iframe Hcl1 Hokf; rw [hγck]; iexact Hck
     -- (B3) the half back to the share invariant, the lend token back
-    imod srvShare_return hPers hx E.γ d E.γl (E.Pk d) $$ Hsh HmB with ⟨HmB, Htk⟩
+    imod srvShare_return hPers hx E.γ d E.γl (E.Pk d) $$ Hsh HmB with ⟨HmB, HrQ, Htk⟩
     icases Hrb with ⟨Hrc, Hrn, Hpa⟩
     imod Hlb $$ Hpa with HRA
     imod unfreeze γ st $$ Hinv HY with Hst
@@ -855,7 +918,7 @@ theorem mergedCreate_window_replay
     iframe Hst Hab Hca Hmi
     isplitl [Hmr]
     · iunfold apply.applyTok; iframe Hmr
-    isplitl [Hua Hub Hop Hcr Hws Hakv HmB Htk Hrdt Hopn Hra Hw Hbe Hg HbPl Hlv]
+    isplitl [Hua Hub Hop Hcr Hws Hakv HmB Htk Hrdt Hopn Hra Hw Hbe Hg HbPl Hlv HrQ]
     · iunfold srvApplyKVCore
       isplitl [Hua]
       · iexact Hua
@@ -873,14 +936,14 @@ theorem mergedCreate_window_replay
         iframe Hop
         iunfold srvApi.crOwn
         iexact Hcr
-      isplitl [Hbe Hg HbPl Hrdt Hopn Hlv]
+      isplitl [Hbe Hg HbPl Hrdt Hopn Hlv HrQ]
       · iunfold srvBeOwn
         iexists d
         iframe Hbe Hg HbRO HbPl
         isplitr
         · ipureintro; exact hd
         iunfold apply.bkRT
-        iframe Hrdt Hopn Hlv Hsh
+        iframe Hrdt Hopn Hlv Hsh HrQ
       isplitl [Hra]
       · iexact Hra
       iexact Hw
@@ -919,7 +982,7 @@ theorem mergedCreate_window
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (b : GoInterface) (st : ApplyState)
     (ai a t : w64) (A : List EntryModel) (x : apply.ApplyKV) (γw : GName) (γp : WTNames)
     (ua kv : GoInterface)
@@ -929,10 +992,10 @@ theorem mergedCreate_window
     (SA : GoString → Prop) (QA : GMap GoString backend.BktData → Prop) (RA : IProp GF)
     (hSA : ∀ n, SA n → n ∈ restBuckets) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM on s γ ci TM E ρ γr ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
+      isServerM s γ ci TM E ρ γr ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
       srvWTPool E γp ∗ ⧗ 1 ∗ £ 1 ∗ apply.applyTok E ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvApplyKVCore s E γw x ua ∗
-      srvRestM E.authOn E γr A ∗ bkLendW E SA QA RA ∗
+      srvRestM E γr A ∗ bkLendW E SA QA RA ∗
       □ (⌜ciEff γ st.k = W64 0⌝ ∨ srvCIPair γr.raft.raft.cl (ciEff γ st.k) tk) ⊢
     |={⊤}=> ∃ (be : GoInterface) (dq : DFrac) (RC RC' RS RS' : IProp GF)
         (Qd : backend.Data → IProp GF),
@@ -941,7 +1004,7 @@ theorem mergedCreate_window
         ⌜∃ term : w64, metaIs D (ciEff γ st.k, term)⌝)) ∗ (RC' -∗ RS) ∗
       (∀ D : backend.Data, RS' -∗ Qd D -∗ srvBeAddr s ↦{dq} be ={⊤}=∗ ∃ st' : ApplyState,
         apply.applyTok E ∗ applyThread γ st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗
-        srvApplyKVCore s E γw x ua ∗ srvRestM E.authOn E γr A ∗
+        srvApplyKVCore s E γw x ua ∗ srvRestM E γr A ∗
         mergedImgM E.authMode E.lg γr (ciEff γ st.k) A x.log x.crev D ∗
         RA ∗ ⌜(∃ r, QA r ∧ ∀ n, SA n → D.lookup n = r.lookup n) ∧
           loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k ∧
@@ -949,7 +1012,7 @@ theorem mergedCreate_window
           st' = st⌝) := by
   simpa only [srvRestRpM_model] using
     mergedCreate_window_replay hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
-      on s γ ci TM E ρ γr b st ai a t A x γw γp ua kv _ rfl hok hTP tk SA QA RA hSA
+      s γ ci TM E ρ γr b st ai a t A x γw γp ua kv _ rfl hok hTP tk SA QA RA hSA
 
 /-- When the backend is at or below the apply cursor, the sender retains the
 caller's configuration, index and term. -/
@@ -1006,80 +1069,6 @@ theorem bkRestAtL_of_M_off {γk : KVNames} {bootLog : List EntryM} {L : List Ent
     exact bkRestAtL_of_nil (hn rfl) hall
   · simp only [↓reduceIte] at hall hb
     exact ⟨f, hb, hall⟩
-
-/-- **(S2) The merged snapshot's image** (the network's image certificate, `srvNet`'s `img`, which
-the bundle carries): the snapshot's image `mergedImgM` (auth off) at the applied index `ai` of the
-applied log `A`, at the apply thread's history and compaction revision, which `kvApplied` ties to
-the model's (`kvModel`, `crevOf`), of the server with the KV's start values
-(`isServerApplyAll`'s): `dbImage` at the fresh cluster's start (the raft log's invariant's names,
-`srvRaftLogInv_fresh`; the KV invariant's start chain, `kvInv_ch0_off`), so the network's
-`srvImage`; its rest buckets the leased image (`bkRestAtL_of_M_off`: in a cluster that grants no
-lease the committed log grants none, `kv_log_plain`). (Strict M1, 2026-11-06: the image is mvcc's
-`mvccImage`, in either compaction mode; until then `mergedObs`'s key image by the store's mode and
-the sole writer's receipt. R4, 2026-11-07: from `mergedImgM`, the leased rest image, as `lean`'s.)
-With the auth mode off; with auth on, `merged_imageOn` (`MergedImageOn.lean`). Reach the image only
-through these lemmas. -/
-theorem merged_image (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ai : w64) (A : List EntryModel)
-    (x : apply.ApplyKV) (D : backend.Data) (hM : E.authMode = .off) (hlen : uint.Z ai = A.length)
-    (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []]) :
-    mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗ isServer s γ ci TM E ρ γr ∗
-      kvApplied γr.raft γr.kv A x ⊢
-      |={⊤}=> kvApplied γr.raft γr.kv A x ∗ □ (srvNet (GF := GF) γr.raft.raft).img ai D := by
-  iintro ⟨#Hmi, #Hsrv, Hka⟩
-  iunfold isServer at Hsrv
-  icases Hsrv with ⟨-, -, -, Hat, -, -⟩
-  iunfold srvAtomics at Hat
-  icases Hat with ⟨-, -, Hki⟩
-  iunfold srvKVInvs at Hki
-  icases Hki with ⟨#Hki, -, #Hrl, -, -, -, %Hlmk, -⟩
-  ihave %hraft := srvRaftLogInv_fresh γr.raft $$ Hrl
-  imod (kvInv_ch0_off γr.raft γr.kv) $$ Hki with %hch
-  imod (kvInv_authOn γr.raft γr.kv) $$ Hki with %hao
-  iunfold kvApplied at Hka
-  icases Hka with ⟨Hka, %hx⟩
-  iunfold kvAppliedL at Hka
-  icases Hka with ⟨#HA, Hhi, Hcert, %hlog⟩
-  imod kv_log_plain γr.raft γr.kv A $$ Hki Hrl HA with %Hpl0
-  imodintro
-  isplitl [Hhi Hcert]
-  · iunfold kvApplied
-    iunfold kvAppliedL
-    iframe HA Hhi Hcert
-    ipureintro; exact ⟨hlog, hx⟩
-  ihave #HA' : srvRLogLb (GF := GF) ⟨γr.raft.raft, [], W64 0⟩ A $$ []
-  · rw [← hraft]; iexact HA
-  iintro !>
-  simp only [srvNet]
-  rw [hao, srvImageM_off]
-  iapply (srvImage_of_dbImage (γk := γr.kv) h0.1 hch h0.2)
-  iunfold mergedImgM at Hmi
-  icases Hmi with ⟨%hmi, ⟨%u, #Him⟩, #Hrow⟩
-  iframe Hrow
-  obtain ⟨hci', hterm, hrest, hre, hcl⟩ := hmi
-  rw [hM] at hrest hcl
-  simp only [auth.AuthMode.isOn, appliedTableM_false] at hrest
-  unfold appliedTable at hrest
-  have hpre : γr.raft.pre = [] := by rw [hraft]
-  simp only [auth.AuthMode.isOn, srvClaimM, Bool.false_eq_true, ↓reduceIte, hpre] at hcl
-  have hn : E.lg = false →
-      (kvTableOf γr.kv.c0 γr.kv.ch0 [] (claimMask γr.kv.c0 (γr.raft.pre ++ A))).ids = [] := by
-    intro hlg
-    have hpl : plainLogM .none A := by
-      have := Hpl0.1
-      rw [Hlmk, apply.AEnv.lm_of_lg_false hlg] at this
-      exact this
-    rw [hpre, List.nil_append, kvTableOf_plainM _ _ _ (plainLogM_claimMask _ hpl)]; rfl
-  have hrestL := bkRestAtL_of_M_off E.lg hn hrest
-  iunfold dbImage
-  iexists A, u
-  iframe HA'
-  rw [← hlog, ← hx.2]
-  iframe Him
-  ipureintro
-  have hz : uint.Z (W64 0) = 0 := rfl
-  refine ⟨by simp only []; omega, ⟨hci', hterm, by simpa [hpre] using hrestL⟩, hre, ?_⟩
-  simpa using hcl
 
 end proof
 

@@ -7,7 +7,7 @@ plan's E3o, 2026-10-27). Lean-first (no Rocq counterpart).
 - `kvEntryOn_below`: an entry at or below the start's consistent index (replayed, `v3` false)
   leaves the mode-`on` model's state;
 - `kvApplied_nextOn`: after the entry, the apply thread's ghost state at the next state and the
-  applied log the mode-`on` model's (`kvLogAtM true`, for `applied_predepositM`): `kvApplied_next`'s
+  applied log the mode-`on` model's (`kvLogAtM`, for `applied_predepositM`): `kvApplied_next`'s
   counterpart;
 - `srvRest_admin`: an admin entry leaves the rest buckets (`restAfter_other`);
 - `srvAuthApplyResB_open`: the apply thread's auth row with auth on, opened: the authority at a
@@ -49,17 +49,12 @@ def entryOkOn (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) : Prop :=
 /-- **An entry's premise in the mode `on`** (the auth-mode merge's step 1, 2026-10-29): `entryOk`
 off, `entryOkOn` on; off, in a cluster that grants leases or not (`lg`, the lease-grant stage's
 §2.8; auth on is a cluster that grants none). -/
-def entryOkM (on : Bool) (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) : Prop :=
-  match on with
-  | false => entryOk lm x m
-  | true => entryOkOn lm x m
+def entryOkM (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) : Prop :=
+  entryOkOn lm x m
 
-theorem entryOkM_false (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) :
-    entryOkM false lm x m = entryOk lm x m :=
-  rfl
 
 theorem entryOkM_true (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) :
-    entryOkM true lm x m = entryOkOn lm x m :=
+    entryOkM lm x m = entryOkOn lm x m :=
   rfl
 
 theorem latestOk_all (M : auth.AuthMode) (hs : List auth.AuthState) (P : auth.AuthState → Prop)
@@ -385,8 +380,8 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **The applied logs grow with the index, in the mode** (`appliedMono_of_inv`'s). -/
-theorem appliedMono_of_invM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvAppliedInvM (GF := GF) on s E γr ⊢ appliedMono γr := by
+theorem appliedMono_of_invM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    srvAppliedInvM (GF := GF) s E γr ⊢ appliedMono γr := by
   iintro #Hinv
   iunfold appliedMono
   iintro !> %i %j %L1 %L2 %hij #H1 #H2
@@ -430,13 +425,13 @@ theorem srvRest_admin (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel
 /-- **After the entry, in the mode `on`** (`kvApplied_next`'s counterpart): the apply thread's KV
 ghost state at the next state `x'` and auth state `st'` (the model's after `A ++ [m]`, the chain
 the start's), and the applied log the mode-`on` model of the committed raft log through `i`
-(`kvLogAtM true`). -/
+(`kvLogAtM`). -/
 theorem kvApplied_nextOn (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (x' : apply.ApplyKV) (st' : auth.AuthState) (lt' : LeaseTable) (i : w64)
     (hi : uint.Z i = uint.Z γr.raft.ai0 + A.length + 1) (hc : x'.chain = γr.kv.ch0)
     (hcr : x'.crev = crevOf γr.kv (A ++ [m])) :
     kvAppliedLOn (GF := GF) γr.raft γr.kv (A ++ [m]) (st', x'.log, lt') ⊢
-      kvAppliedOn γr.raft γr.kv (A ++ [m]) x' st' (kvLeases γr.kv (A ++ [m])) ∗ kvLogAtM true γr i x'.log := by
+      kvAppliedOn γr.raft γr.kv (A ++ [m]) x' st' (kvLeases γr.kv (A ++ [m])) ∗ kvLogAtM γr i x'.log := by
   iintro H
   ihave ⟨#HB, %Hl⟩ : iprop(srvRLogLb γr.raft (A ++ [m]) ∗
       ⌜(st', x'.log, lt') = kvFold γr.kv (A ++ [m])⌝) $$ [H]
@@ -460,7 +455,7 @@ theorem kvApplied_nextOn (γr : ReadNames) (A : List EntryModel) (m : EntryModel
 
 /-- **The certificates `apply.Apply` asks of a request that writes nothing** (a cluster request,
 `kv_certPre`'s): every outcome leaves the log, which has the mode's raft witness (strict M1,
-2026-11-06: `kvNxOn`, which `srvKVInvsOn` ties `E.Nx` to; until then `kvCert` and mvcc's
+2026-11-06: `kvNxOn`, which `srvKVInvs` ties `E.Nx` to; until then `kvCert` and mvcc's
 `certOk`). -/
 theorem kv_certPre_keep (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     (hNx : E.Nx = kvNxOn γ γk)
@@ -495,9 +490,9 @@ theorem kvAppliedLOn_cert (γ : ServerRaftNames) (γk : KVNames)
 
 
 /-- **No registration in the mode `on` either** (a conf change's id: `entryWaitOk`'s refutation of
-`reqWaitR`, at `reqWaitRM on`: the same claim, at the mode-off result). -/
-theorem reqWaitRM_none (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) (id : w64) :
-    (□ ∀ Ψ, reqWaitR (GF := GF) ρ E id Ψ -∗ False) ⊢ □ ∀ Ψ, reqWaitRM on ρ E id Ψ -∗ False := by
+`reqWaitR`, at `reqWaitRM`: the same claim, at the mode-off result). -/
+theorem reqWaitRM_none (ρ : ReqNames) (E : apply.AEnv GF) (id : w64) :
+    (□ ∀ Ψ, reqWaitR (GF := GF) ρ E id Ψ -∗ False) ⊢ □ ∀ Ψ, reqWaitRM ρ E id Ψ -∗ False := by
   iintro #H
   imodintro
   iintro %Ψ HR
@@ -510,9 +505,9 @@ theorem reqWaitRM_none (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) (id : w64
   ipureintro; exact ⟨Hp.1, rfl, Hp.2.2⟩
 
 /-- The member's registry, from the server's view in the mode (`isServer_waitIs`'s). -/
-theorem isServerM_waitIs (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
+theorem isServerM_waitIs (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) on s γ ci TM E ρ γr ⊢ idWaitIs ρ.ids ρ.ids.key ρ.wait := by
+    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ idWaitIs ρ.ids ρ.ids.key ρ.wait := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨-, -, ⟨%v, #Hf⟩, -⟩
@@ -635,13 +630,13 @@ theorem srvAuthApplyResB_publish (s : Loc) (ua : GoInterface) (E : apply.AEnv GF
 
 /-- **The apply thread publishes the auth state at its applied log** (E3u): from its KV row at the
 latest auth state `sa` and the model's tie of `sa` to the committed raft log `A`, the auth state at
-the log through `i` published (`appliedPubM true`, what `setAppliedIndex.spec` takes with auth on). -/
+the log through `i` published (`appliedPubM`, what `setAppliedIndex.spec` takes with auth on). -/
 theorem srvApplyKVOn_appliedPub (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (sa : auth.AuthState) (γa : auth.AuthNames) (hM : E.authMode = .on γa) (γr : ReadNames)
     (A : List EntryModel) (i : w64) (hi : uint.Z i = uint.Z γr.raft.ai0 + A.length) :
     srvApplyKVOn (GF := GF) s E γw x sa ⊢ kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ={⊤}=∗
       srvApplyKVOn s E γw x sa ∗ kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗
-      appliedPubM true E γr i := by
+      appliedPubM E γr i := by
   iintro HKV Hka
   iunfold srvApplyKVOn at HKV
   icases HKV with ⟨%ua, Hua, #Hb, Hapf, Hakv, Hbe, Hrev, HAR, Hw⟩
@@ -754,16 +749,16 @@ theorem srvApplyKVOn_authOn (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : app
     iexact Hw
   ipureintro; exact Ha
 
-/-- **The apply thread's writer facts, with auth on** (`srvApplyKV_writer`'s, at `srvKVInvsOn`). -/
+/-- **The apply thread's writer facts, with auth on** (`srvApplyKV_writer`'s, at `srvKVInvs`). -/
 theorem srvApplyKVOn_writer [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γw : GName)
     (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvKVInvsOn E γr ⊢ srvApplyKVOn s E γw x st ={⊤}=∗ srvApplyKVOn s E γw x st ∗
+    srvKVInvs E γr ⊢ srvApplyKVOn s E γw x st ={⊤}=∗ srvApplyKVOn s E γw x st ∗
       srvApi.kvLogLb E.γs x.log ∗ E.Nx x.log ∗ ⧖ (mvcc.logCh x.log) ∗
       ⌜∃ c, MvccReachable (srvApi.stAt x.log c) ∧ x.log.length + 3 ≤ 2 ^ 63⌝ := by
   iintro #Hk H
-  iunfold srvKVInvsOn at Hk
+  iunfold srvKVInvs at Hk
   icases Hk with ⟨-, -, -, -, #Hs, %Hwit, -⟩
   obtain ⟨⟨h1, h2, h3, h4⟩, -⟩ := Hwit
   iunfold srvApplyKVOn at H
@@ -859,7 +854,7 @@ theorem srvApplyKVOn_small [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (hrb : receiptBound GF ≤ 2 ^ 48)
     (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γw : GName)
     (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvKVInvsOn E γr ⊢ srvApplyKVOn s E γw x st ={⊤}=∗
+    srvKVInvs E γr ⊢ srvApplyKVOn s E γw x st ={⊤}=∗
       ⌜x.log.length ≤ mvcc.logCh x.log + 2 ∧ mvcc.logCh x.log < 2 ^ 48⌝ ∗
         srvApplyKVOn s E γw x st := by
   iintro #Hk H
@@ -1045,14 +1040,12 @@ theorem srvApplyKVOn_coreA (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : appl
   iexact Hrd
 
 /-- `srvApplyKVM`'s part shared by both modes (`srvApplyKV_core`, `srvApplyKVOn_core`). -/
-theorem srvApplyKVM_core (on : Bool) (s : Loc) (E : apply.AEnv GF) (γw : GName)
+theorem srvApplyKVM_core (s : Loc) (E : apply.AEnv GF) (γw : GName)
     (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvApplyKVM (GF := GF) on s E γw x st ⊢
+    srvApplyKVM (GF := GF) s E γw x st ⊢
       ∃ ua, srvApplyKVCore s E γw x ua ∗
-        (srvApplyKVCore s E γw x ua -∗ srvApplyKVM on s E γw x st) := by
-  cases on
-  · exact srvApplyKV_core s E γw x
-  · exact srvApplyKVOn_core s E γw x st
+        (srvApplyKVCore s E γw x ua -∗ srvApplyKVM s E γw x st) := by
+  exact srvApplyKVOn_core s E γw x st
 
 end row
 

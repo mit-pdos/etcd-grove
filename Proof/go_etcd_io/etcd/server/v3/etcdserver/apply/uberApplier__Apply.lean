@@ -33,6 +33,8 @@ theorem apply.uberApplier.Apply.wp_proof
   intro E p opts x r rq skip v3 F Pre Q Post rs T U cl
   wp_start as ⟨#Hu, #Hw, Hown, Hkv, #Hcp, %Hok, %Hwin, #Hcpr, #Hgp, HLt, HEv, #HGf, Hrv, %Hskip, #HF, Htt,
     HFS, HSp, %Hrr, HRO, Hco, Hcl, Hlr⟩
+  -- the chain's `Apply` takes the applier's view of the request (`irrWrapperIs`); `dispatch` the full one (`Hw`)
+  ihave #Hww := apply.irrWrapperFullIs_weak _ _ _ $$ Hw
   iunfold apply.uberOwn at Hown
   icases Hown with ⟨%a, Ha, #HsW, %HcE, #Hsh⟩
   ihave #Hs := apply.applierSpecW_at _ _ _ $$ HsW
@@ -65,7 +67,7 @@ theorem apply.uberApplier.Apply.wp_proof
         (∀ _ : v3 = true, apply.chainClass E.authMode (apply.principalOf rq) x.chain rq o) ∗
         apply.grantRes E rq o ar ∗ apply.revokeAnsR E rq ar ∗ apply.resTrace ar ∗ apply.dispatchResult rq v3 x.log skip ar o))
       [Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr] as %ar Hpost
-  · iframe Hw Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr
+  · iframe Hww Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr
     isplitr
     · iapply apply.rdLend_kvOwnPre
     imodintro

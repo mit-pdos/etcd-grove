@@ -139,21 +139,25 @@ variable {s : Stuckness} {E : CoPset}
 
 /-- **A step that only ends the call `k`**, from what it finds of the state (`P`, given by the
 caller's resources `F` through the claims' authority) and what it returns (`W`). -/
-theorem wp_callEndS (op : String) (v : val) (hv : v.isPanic = false) (R : Roots) (k s0 : Nat) (pc : GoString)
+theorem wp_callEndSD (op : String) (v : val) (hv : v.isPanic = false) (R : Roots) (k s0 : Nat) (pc : GoString)
     (q : Qp) (F : IProp GF) (P : OsState → Prop) (W : val → Prop)
-    (hF : ∀ st Γn, st.fs.roots = R → NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
-      ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗ F -∗ ⌜P st⌝)
+    (hF : ∀ st Γn (Γdf : GMap w64 (Ino × DirPhS)), st.fs.roots = R →
+      NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
+      (∀ fd, (Γdf !! fd).map (·.1) = (st.proc.dfds !! fd).map (·.ino)) →
+      ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗
+        gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γdfS Γdf -∗ F -∗ ⌜P st⌝)
     (hprog : ∀ st, FsTreeWf st → st.fs.roots = R → st.proc.calls !! k = some (s0, pc) → P st →
       ∃ e', IsFsStep op v st e' (st.metaEnd k))
     (hpost : ∀ st e' st', FsTreeWf st → st.fs.roots = R → st.proc.calls !! k = some (s0, pc) → P st →
       IsFsStep op v st e' st' → st' = st.metaEnd k ∧ ∃ w, e' = Val w ∧ W w)
     (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) (hO : op ≠ "OutClose" := by decide)
-    (hl : ¬ LockOp op := by simp [LockOp]) (hM : op ≠ "Mmap" := by decide) :
+    (hl : ¬ LockOp op := by simp [LockOp]) (hM : op ≠ "Mmap" := by decide)
+    (hn : ¬ StallOp op := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ F -∗ osCallS (L := L) k s0 pc q -∗
       (∀ w, ⌜W w⌝ -∗ osCallPerm (L := L) (callKey R pc) q -∗ F -∗ Φ w) -∗
       WP (ExternalOp fsExt.name op (Val v)) @ s; E {{ Φ }} := by
   iintro #Hinv #Hsi HF Hk HΦ
-  iapply wp_fs_stepM op _ Φ hv hE hO hl hM $$ Hinv
+  iapply wp_fs_stepM op _ Φ hv hE hO hl hM hn $$ Hinv
   iintro %st %Γb %Γm %Γf %Γt %h Hw Ht
   icases (treeCtx_eq _ _).1 $$ Ht with ⟨Ht, Hcm⟩
   unfold treeCtxT
@@ -166,7 +170,7 @@ theorem wp_callEndS (op : String) (v : val) (hv : v.isPanic = false) (R : Roots)
   icases gAuth_lookup _ _ _ _ _ _ $$ Has Hs with %hVs
   simp only [histMap, GMap.lookup_singleton_eq, Option.some.injEq, Prod.mk.injEq] at hVs
   obtain ⟨hR, rfl⟩ := hVs
-  icases hF st Γn hR hcoh.2 $$ HAn HF with %hP
+  icases hF st Γn Γdf hR hcoh.2 hc.fds $$ HAn Hadfs HF with %hP
   imod Hclose $$ [Hs HAn Halen HAlog] with -
   · inext; iexists _, Γn; iframe; ipureintro; exact hcoh
   unfold osCallS
@@ -215,6 +219,27 @@ theorem wp_callEndS (op : String) (v : val) (hv : v.isPanic = false) (R : Roots)
   iapply wp_value'
   iapply HΦ $$ %w %hW [Hq] HF
   unfold osCallPerm; rw [← hR]; iexact Hq
+
+/-- **A step that only ends the call `k`**, from what it finds of the state (`P`, given by the
+caller's resources `F` through the claims' authority) and what it returns (`W`). -/
+theorem wp_callEndS (op : String) (v : val) (hv : v.isPanic = false) (R : Roots) (k s0 : Nat) (pc : GoString)
+    (q : Qp) (F : IProp GF) (P : OsState → Prop) (W : val → Prop)
+    (hF : ∀ st Γn, st.fs.roots = R → NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
+      ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗ F -∗ ⌜P st⌝)
+    (hprog : ∀ st, FsTreeWf st → st.fs.roots = R → st.proc.calls !! k = some (s0, pc) → P st →
+      ∃ e', IsFsStep op v st e' (st.metaEnd k))
+    (hpost : ∀ st e' st', FsTreeWf st → st.fs.roots = R → st.proc.calls !! k = some (s0, pc) → P st →
+      IsFsStep op v st e' st' → st' = st.metaEnd k ∧ ∃ w, e' = Val w ∧ W w)
+    (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) (hO : op ≠ "OutClose" := by decide)
+    (hl : ¬ LockOp op := by simp [LockOp]) (hM : op ≠ "Mmap" := by decide)
+    (hn : ¬ StallOp op := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) :
+    ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ F -∗ osCallS (L := L) k s0 pc q -∗
+      (∀ w, ⌜W w⌝ -∗ osCallPerm (L := L) (callKey R pc) q -∗ F -∗ Φ w) -∗
+      WP (ExternalOp fsExt.name op (Val v)) @ s; E {{ Φ }} := by
+  iintro #Hinv #Hsi HF Hk HΦ
+  iapply wp_callEndSD op v hv R k s0 pc q F P W
+    (fun st Γn _ hR hcoh _ => by iintro HA _ HF; iapply hF st Γn hR hcoh $$ HA HF)
+    hprog hpost hE hE' Φ hO hl hM hn $$ Hinv Hsi HF Hk HΦ
 
 end specs
 

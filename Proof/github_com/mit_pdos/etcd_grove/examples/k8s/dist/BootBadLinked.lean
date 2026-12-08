@@ -49,8 +49,8 @@ namespace k8s_dist
 open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic go_etcd_io.raft.v3 Net
 open github_com.mit_pdos.etcd_grove.examples.k8s
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdFsSemOk GooseGlobalGS.gooseInvGS
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS
 
 /-- `dist`'s registering packages' IDs can have their rights (decided by the kernel). -/
 theorem dist_regQsOk : prometheus.regQsOk dist.regQs :=
@@ -83,7 +83,7 @@ theorem machines_split [GoGlobalContext] [GoSemanticsFunctions] {d : Deployment}
     · exact .inr ⟨n, _, rfl⟩
 
 /-- A family of shares over `a ++ b` gives the same shares over `a ++ c` on `a`, and `True` past it. -/
-theorem shares_prefix [HasExt clockExt] {PROP : Type _} [BI PROP] [BIAffine PROP] {A : Type _} (Ps : Nat → PROP)
+theorem shares_prefix [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] {PROP : Type _} [BI PROP] [BIAffine PROP] {A : Type _} (Ps : Nat → PROP)
     (a b c : List A) (n : Nat) (hn : a.length = n) :
     ([∗list] i ↦ _x ∈ a ++ b, Ps i) ⊢
       [∗list] i ↦ _x ∈ a ++ c, (if i < n then Ps i else iprop(True)) := by
@@ -116,7 +116,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 
 /-- The WP of an orchestrator machine on a malformed deployment, from no package initialized and the main
 thread's token, under any ghost state over the statement's local context. -/
-theorem orchBadWp [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
+theorem orchBadWp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] (L : GooseLocalGS etcd_dist.etcdDistGF)
     (hL : L.goose_go_local_context = lctx) (hE : Fs.fsEnv (L := L) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
     letI : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, L⟩
@@ -164,7 +164,7 @@ theorem orchBadWp [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfi
 
 /-- The WP of a client machine on a malformed deployment, from no package initialized and the main
 thread's token, under any ghost state over the statement's local context. -/
-theorem nodeBadWp [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
+theorem nodeBadWp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] (L : GooseLocalGS etcd_dist.etcdDistGF)
     (hL : L.goose_go_local_context = lctx) (hE : Fs.fsEnv (L := L) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
     letI : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, L⟩
@@ -205,7 +205,7 @@ theorem nodeBadWp [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfi
     bad_finish hne
 
 /-- **An orchestrator machine on a malformed deployment** (see the file header). -/
-theorem orchBootBad [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
+theorem orchBootBad [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
     (σ : state) (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] :
     Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (orchProg d j) σ
       (iprop(True) : IProp etcd_dist.etcdDistGF) := by
@@ -218,7 +218,7 @@ theorem orchBootBad [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (H
   iapply orchBadWp d Hd Hfips j L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
 
 /-- **A client machine on a malformed deployment** (see the file header). -/
-theorem nodeBootBad [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
+theorem nodeBootBad [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
     (σ : state) (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] :
     Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (nodeProg d n) σ
       (iprop(True) : IProp etcd_dist.etcdDistGF) := by

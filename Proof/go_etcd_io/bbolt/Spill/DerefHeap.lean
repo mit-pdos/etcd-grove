@@ -35,14 +35,17 @@ variable [sem : go.Semantics]
 instance BC.core_persistent' (K : BC) : Persistent (K.core (GF := GF)) := by
   unfold BC.core; infer_instance
 
-/-- **`wtxW`, opened**: its heap, its view's cells and its statistics' token; it closes on any heap
-`X'` of the same view, handles and node registry. -/
+/-- **`wtxW`, opened**: its heap, its view's cells, its statistics' token and its loan ledger
+(R6: with its records' buckets); it closes on any heap `X'` of the same view, handles and node
+registry, with the ledger over `X'`'s buckets (`loanL_congr`). -/
 theorem wtxW_open (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) :
     wtxW (GF := GF) K tx r m X ⊢
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ K.core ∗ reg tx K.B r ∗
-      wtxHeap tx (DFrac.own 1) X ∗ viewCells wq X.v ∗ statsTok r m 1 ∗
+      wtxHeap tx (DFrac.own 1) X ∗ viewCells wq X.v ∗
+      (statsTok r m 1 ∗ loanL r.n.loan 1 X.t.bs) ∗
       (∀ X', ⌜X'.v = X.v ∧ X'.handles = X.handles ∧ (X'.nloc, X'.t.t) = (X.nloc, X.t.t)⌝ -∗
-        wtxHeap tx (DFrac.own 1) X' -∗ viewCells wq X.v -∗ statsTok r m 1 -∗ wtxW K tx r m X') := by
+        wtxHeap tx (DFrac.own 1) X' -∗ viewCells wq X.v -∗
+        (statsTok r m 1 ∗ loanL r.n.loan 1 X'.t.bs) -∗ wtxW K tx r m X') := by
   unfold wtxW wtxCore
   iintro ⟨⟨#Hpk, #Hcore, %Hr, #Hreg, Hh, Hf, Hbk, Hnl, Hdb, Hvo, Hst⟩, Hv, Hmap⟩
   iframe Hh Hv Hst

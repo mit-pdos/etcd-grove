@@ -39,13 +39,12 @@ theorem restLeasesWith_lease_isSome' (f : w64 → w64) (ids : List w64) (r : app
 /-- **An image's data is not empty** (see the file header): its `lease` bucket is present. -/
 theorem imageRestAt_ne_empty {γk : KVNames} {bootLog : List EntryM} {i : w64} {L : List EntryModel}
     {D : backend.Data} (h : imageRestAt γk bootLog i L D) : D ≠ ∅ := by
-  unfold imageRestAt bkRestAtL at h
-  obtain ⟨-, -, f, -, hf⟩ := h
+  obtain ⟨f, -, hf⟩ := imageRestAt_rest h
   intro hD
   have hmem : mvcc.leaseName ∈ mvcc.restBuckets := by
     unfold mvcc.restBuckets; exact List.mem_cons_self ..
-  have hl := hf mvcc.leaseName hmem
-  have hs := restLeasesWith_lease_isSome' f (kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L)).ids
+  have hl := hf mvcc.leaseName hmem (by unfold auth.authBkts; decide)
+  have hs := restLeasesWith_lease_isSome' f (kvLeases γk (claimMask γk.c0 L)).ids
     (restModel γk.c0 bootLog L) (by rw [restModel_lease]; rfl)
   rw [← hl, hD] at hs
   simp at hs

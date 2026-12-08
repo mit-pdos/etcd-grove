@@ -63,7 +63,7 @@ local macro "bad_finish" : tactic => `(tactic|
     | wp_auto))
 
 /-- **The orchestrator's machine** (see the file header). -/
-theorem wp_orchProg [HasExt clockExt] [ρ : RemoteGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
+theorem wp_orchProg [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [ρ : RemoteGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
     (wp_Orch : Orch.spec (GF := GF) (hG := hG)) (K : HCluster GF) (γp : PendNames) :
     ⊢ orchShare K γp -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (hraft_dist.orchProg K.D) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -88,7 +88,7 @@ theorem wp_orchProg [HasExt clockExt] [ρ : RemoteGS] [hRB : ReceiptBoundLe GF (
   ipureintro; rfl
 
 /-- **Client `c`'s machine** (see the file header). -/
-theorem wp_clientProg [HasExt clockExt] [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG)) (K : HCluster GF)
+theorem wp_clientProg [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG)) (K : HCluster GF)
     (c : Nat) (hc : c < K.D.nc) (hrb : receiptBound GF ≤ 2 ^ 64) :
     ⊢ cliShare K c -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (hraft_dist.clientProg K.D c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -116,7 +116,7 @@ theorem wp_clientProg [HasExt clockExt] [ρ : RemoteGS] (wp_Client : Client.spec
   exact hF.elim
 
 /-- **Server `k`'s machine** (raft server `k + 1`; see the file header). -/
-theorem wp_serverProg [HasExt clockExt] (wp_Server : Server.spec (GF := GF) (hG := hG))
+theorem wp_serverProg [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_Server : Server.spec (GF := GF) (hG := hG))
     [htb : ThreadBoundLe GF (2 ^ 28)] (K : HCluster GF) (k : Nat) (hk : k < K.D.ns)
     (hb : receiptBound GF ≤ 2 ^ 64 ∧ threadBound GF ≤ 2 ^ 31) :
     ⊢ srvShare K (k + 1) -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
@@ -146,7 +146,7 @@ theorem wp_serverProg [HasExt clockExt] (wp_Server : Server.spec (GF := GF) (hG 
   ipureintro; rfl
 
 /-- **The orchestrator's machine on a malformed deployment** (see the file header). -/
-theorem wp_orchProg_bad [HasExt clockExt] (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
+theorem wp_orchProg_bad [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     (d : hraft_dist.Deployment) (hd : ¬ d.WF) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ WP (hraft_dist.orchProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs
@@ -166,7 +166,7 @@ theorem wp_orchProg_bad [HasExt clockExt] (wp_WellFormed : WellFormed.spec (GF :
   bad_finish
 
 /-- **Client `c`'s machine on a malformed deployment** (see the file header). -/
-theorem wp_clientProg_bad [HasExt clockExt] (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
+theorem wp_clientProg_bad [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     (d : hraft_dist.Deployment) (hd : ¬ d.WF) (c : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ WP (hraft_dist.clientProg d c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs
@@ -186,7 +186,7 @@ theorem wp_clientProg_bad [HasExt clockExt] (wp_WellFormed : WellFormed.spec (GF
   bad_finish
 
 /-- **Server `k`'s machine on a malformed deployment** (see the file header). -/
-theorem wp_serverProg_bad [HasExt clockExt] (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
+theorem wp_serverProg_bad [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     (d : hraft_dist.Deployment) (hd : ¬ d.WF) (k : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ WP (hraft_dist.serverProg d k) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs

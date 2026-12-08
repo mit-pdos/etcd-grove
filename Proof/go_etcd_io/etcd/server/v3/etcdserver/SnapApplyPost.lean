@@ -53,7 +53,7 @@ theorem restLeasesWith_lease_isSome (f : w64 → w64) (ids : List w64) (r : appl
 (`snapRestImgM_bk` with the image's lease bucket the records'): what `srvSnapApplied_of_walk`'s
 `hbkG` takes. -/
 theorem snap_bkG (M : auth.AuthMode) (γr : ReadNames) (P : backend.BParams) (D : backend.Data)
-    (A' : List EntryModel) (hany : M ≠ .any) (h : snapRestImgM M.isOn γr P D A')
+    (A' : List EntryModel) (hany : M ≠ .any) (hon : M.isOn = true) (h : snapRestImgM γr P D A')
     (f : w64 → w64) (ids : List w64)
     (hl : ((backend.rbData P D).lookup go!"lease").getD ∅ =
       ((apply.restLeasesWith f ids
@@ -64,7 +64,7 @@ theorem snap_bkG (M : auth.AuthMode) (γr : ReadNames) (P : backend.BParams) (D 
       (<[go!"alarm" := ∅]> (<[go!"lease" := ((backend.rbData P D).lookup go!"lease").getD ∅]>
         (backend.rbData P D))).lookup n := by
   intro n hn
-  have h0 := snapRestImgM_bk M γr P D A' hany h n hn
+  have h0 := snapRestImgM_bk M γr P D A' hany hon h n hn
   have e : mvcc.leaseName = go!"lease" := rfl
   by_cases hnl : n = go!"lease"
   · subst hnl
@@ -135,32 +135,32 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     (A' : List EntryModel)
     -- (strict M1) the KV at the applied `A`'s model, the image's committed log extending it, its
     -- history attaching a key only to a lease of the snapshot's table (`specSnapM`'s `hxA`, `hAA'`,
-    -- `hnl`; auth-lease S3a §5: the mode's table, `appliedTableM E.authOn`)
+    -- `hnl`; auth-lease S3a §5: the mode's table, `appliedTableM`)
     (hxA : x.log = kvModel γr.kv A) (hAA' : A <+: A')
     (hnl : ∀ (k : GoString) (id : w64), mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))
-      !! ⟨k⟩ = some id → id ∈ srvIds E (appliedTableM E.authOn γr A').ids)
+      !! ⟨k⟩ = some id → id ∈ srvIds E (appliedTableM γr A').ids)
     -- (P6.2, 2026-11-03, F9) the rest model's members the image's
     (hmem : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
-    (hany : E.authMode ≠ .any)
+    (hany : E.authMode ≠ .any) (hon : E.authMode.isOn = true)
     -- (claim tie step 4, A3) the image's claim key's number the claim of its log (`specSnapM`'s `hcl`)
     (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM E.authMode.isOn γr A')
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
     -- (the lease-expiry plan's S2–S4, Probe 4, 2026-11-05) the lessor at the image's records
     -- (`snapWalkPost`'s): its live set the snapshot's table's ids, the ids it ever had good for `A'`,
     -- the records' requests the table's; the image's lease bucket the table's records at `f`
     (Lr : List w64) (recs : List (w64 × w64 × w64)) (U : List w64) (reqOf : w64 → w64)
     (f : w64 → w64)
-    (hLr : Lr = srvIds E (appliedTableM E.authOn γr A').ids)
+    (hLr : Lr = srvIds E (appliedTableM γr A').ids)
     (hUok : srvEverOk E A' (U ++ recs.map (·.1)))
     (hbkG : ∀ n, membership.clusterBkts n ∨ restSet E.authMode n →
-      (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A').ids)
+      (apply.restLeasesWith f (srvIds E (appliedTableM γr A').ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))).bk.lookup n =
       (<[go!"alarm" := ∅]> (<[go!"lease" := ((backend.rbData d.P D).lookup go!"lease").getD ∅]>
         (backend.rbData d.P D))).lookup n)
-    (hf : E.lg = true → leaseTTLsGeReq (appliedTableM E.authOn γr A') f)
-    (hreqT : E.lg = true → ∀ p ∈ appliedTableM E.authOn γr A', ∃ x ∈ recs, x.1 = p.1 ∧ reqOf x.1 = p.2) :
+    (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f)
+    (hreqT : E.lg = true → ∀ p ∈ appliedTableM γr A', ∃ x ∈ recs, x.1 = p.1 ∧ reqOf x.1 = p.2) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM E.authOn s γ ci TM E ρ γr ∗
+      isServerM s γ ci TM E ρ γr ∗
       alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
       lease.lessorCfg lp ∗ (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
       lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗ srvLessorAddr s ↦□ lease.lessorIface lp ∗
@@ -171,8 +171,8 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
         quota wad Lr recs U reqOf ∗
       -- (the claim tie's ghost, ledger 2026-12-07) the apply thread's half at the image's log's claim
       -- (`loadLeaseClaim`'s, the walk's)
-      dghostVar E.γcl (DFrac.own (1 : Qp).half) (srvClaimM E.authMode.isOn γr A') ⊢
-    |={⊤}=> srvSnapAppliedG E.authOn s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl := by
+      dghostVar E.γcl (DFrac.own (1 : Qp).half) (srvClaimM γr A') ⊢
+    |={⊤}=> srvSnapAppliedG s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl := by
   iintro ⟨#Hpkg, #Hsrv, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hrcn, #Hlinv, #Hlpf, #Half,
     #HisAl, #Haustf, #Hclf, #Hirc, #Hkvf, #HWP, #HGI, Hw, Hclh⟩
   subst hLr
@@ -190,13 +190,13 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   icases Hsrv3 with ⟨-, -, -, #Hat3, -⟩
   iunfold srvAtomicsM at Hat3
   icases Hat3 with ⟨-, -, #Hkvi⟩
-  ihave ⟨#HkS, -⟩ := srvKVInvsM_kvStoreInvW E.authOn s E γr $$ Hkvi
+  ihave ⟨#HkS, -⟩ := srvKVInvsM_kvStoreInvW s E γr $$ Hkvi
   haveI := Hp.1
   ihave #HisM' : mvcc.api.isMvcc (GF := GF) E.kv E.γ $$ []
   · iunfold srvApi.kvStoreInvG at HkS; icases HkS with ⟨#H, -⟩; iexact H
   -- (B3, d6 §13.12.1 G2) the new backend's lend token, fresh, and its share invariant: half the restored whole share
   imod (token_alloc (GF := GF)) with ⟨%γL, HtkL⟩
-  imod srvShare_alloc Hp E.γ d' γL _ $$ HmB with ⟨HmB, #HshL⟩
+  imod srvShare_alloc Hp E.γ d' γL _ $$ HmB with ⟨HmB, HrQL, #HshL⟩
   -- step 2: the server's view
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hgnn
     (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk $$ []
@@ -225,7 +225,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   ihave ⟨#Hub', Huo'⟩ := Hube $$
     %(snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL)
     %(snapγ γ π0 d'.γB) %ci %γr.raft.raft.cl Hbo' Hlp'
-  ihave Hauar := kvAuthM_snap (γL := γL) s γ ci E π0 d.P d' g up' opts' al ast lp cl ua γr A' hany
+  ihave Hauar := kvAuthM_snap (γL := γL) s γ ci E π0 d.P d' g up' opts' al ast lp cl ua γr A' hany hon
     ⟨ho4, ho5⟩ $$ [Hauar]
   · iframe #; iframe Hauar
   have hxl : x.log.length ≤ (kvModel γr.kv A').length := by
@@ -237,16 +237,16 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   iunfold srvFieldsAtM at HfW
   icases HfW with ⟨-, -, -, -, -, %HenvW, -⟩
   ihave HKV' := snap_applyKV (γL := γL) s γ ci E ρ γr π0 d.P d' g up' opts' w0 RD0 al ast lp cl x A'
-      (srvIds E (appliedTableM E.authOn γr A').ids) E.authOn (kvAuth γr.kv A') hxl hnl
+      (srvIds E (appliedTableM γr A').ids) (kvAuth γr.kv A') hxl hnl
       ⟨HenvW.2.2.1.1, HenvW.2.2.1.2.1⟩ $$
-      [Huo' Hua HwSt HcrO HWtn HmO HmB HtkL Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl' Hrt HlvF Hra Hauar
+      [Huo' Hua HwSt HcrO HWtn HmO HmB HtkL HrQL Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl' Hrt HlvF Hra Hauar
         Hwok HRD0]
-  · iframe #; iframe Huo' Hua HwSt HcrO HWtn HmO HmB HtkL Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl'
+  · iframe #; iframe Huo' Hua HwSt HcrO HWtn HmO HmB HtkL HrQL Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl'
       Hrt HlvF Hra Hauar Hwok HRD0
   imod HKV' with ⟨%x', %Hx', HKV'⟩
   -- step 5: the rest buckets
   -- (S2–S4, Probe 4) the table's requests, from the records' (`hreqT`)
-  ihave #HRqT : srvReqsIf E (appliedTableM E.authOn γr A') $$ []
+  ihave #HRqT : srvReqsIf E (appliedTableM γr A') $$ []
   · unfold srvReqsIf
     cases hl : E.lg
     · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
@@ -264,16 +264,16 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     iframe HEv
     ipureintro; exact hUok
   ihave HRest := snap_srvRest (γL := γL) E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci g d'.γB d' γr al ast lp
-    cl _ memI A' rfl f E.authOn hbkG hmem hf
+    cl _ memI A' rfl f hbkG hmem hf
     $$ [Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HEv]
   · iframe Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HGI HRqT HEv
   -- (the claim tie's ghost) the rows with the apply thread's half of the claim ghost (`snapE` keeps `γcl`)
   -- (claim tie step 4) the new backend's claim ghost's apply-thread half, at the claim the walk loaded
-  have hA3 : claimOfP d.P D = srvClaimM E.authMode.isOn γr A' := by
+  have hA3 : claimOfP d.P D = srvClaimM γr A' := by
     rw [claimOfP_KB d D]; exact hcl
-  ihave HckN : dghostVar (GF := GF) π0.ck (DFrac.own (1 : Qp).half) (srvClaimM E.authMode.isOn γr A') $$ [HckN]
+  ihave HckN : dghostVar (GF := GF) π0.ck (DFrac.own (1 : Qp).half) (srvClaimM γr A') $$ [HckN]
   · rw [← hA3]; iexact HckN
-  ihave HRest : srvRestM E.authOn (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)
+  ihave HRest : srvRestM (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)
       ci d' g d'.γB al ast lp cl d'.be γL) γr A' $$ [HRest Hclh HckN HokN]
   · iunfold srvRestM
     iframe HRest

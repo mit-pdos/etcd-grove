@@ -2,8 +2,10 @@
 Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/NodeMain.lean`. Lean-first.
 - `NodeMain.wp_proofKv` (N7-kv, M1): the kv arm (kinds kv and cache), at `Node.specWith NP`.
 - `NodeMain.wp_proof` (F8): by the workload's kind, the triples of `NodeMain` itself that cover it: kv and cache
-  are `NodeMain.specKv` at `kvNodePreL kvAll` and `kvNodePreL isPut` (the level token, the thread bound and
-  `kvNodePre`; #84: the cache workload's writers are `kvremote.Node`, at the store restricted to puts); watch is
+  are `NodeMain.specKv` at `kvNodePreLT kvAll (fun _ => True)` and `kvNodePreLT cacheG (cacheT γc)` (the level
+  token, the thread bound and `kvNodePreT`; #84: the cache workload's writers are `kvremote.Node`, at the store of
+  puts extended by the cache's change list, B1), each with its extension's law (`hKv`'s premise: trivial, and
+  `cacheT_law`); watch is
   `NodeMainWatch.spec` (its share `nodeWatchPre` from `writerNodePre`, `nodeWatchPre_of`); auth is
   `NodeMainAuth.spec` (its share `nodeAuthPre` from `authNodePre`, `nodeAuthPre_of`; F7 S13); every other kind has no client machine (`NodeCount` is `0`: it returns).
 -/
@@ -90,8 +92,9 @@ variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 
 theorem NodeMain.wp_proof
     (hNC : NodeCount.spec (GF := GF) (hG := hG))
-    (hKv : ∀ [π : NetProtoGS] [ρ : RemoteGS] (G : InPred),
-      NodeMain.specKv (GF := GF) (hG := hG) (kvNodePreL (GF := GF) (ρ := ρ) G))
+    (hKv : ∀ [π : NetProtoGS] [ρ : RemoteGS] (G : etcd_txnlin.InM → Prop) (T : KVState → IProp GF),
+      (∀ (x : VIn G) (σ : KVState), T σ ∗ ⌜kvRoom σ⌝ ⊢ |==> T (srvStep x.1 σ)) →
+      NodeMain.specKv (GF := GF) (hG := hG) (kvNodePreLT (GF := GF) (ρ := ρ) G T))
     (hW : NodeMainWatch.spec (GF := GF) (hG := hG))
     (hA : NodeMainAuth.spec (GF := GF) (hG := hG))
     (hLT : EtcdGrove.leasetiming.Node.spec (GF := GF) (hG := hG)) :
@@ -106,30 +109,39 @@ theorem NodeMain.wp_proof
     unfold typed.maxMembers at hlen
     have hb := hpure.2.1
     rw [hgn] at hb
-    wp_apply (hKv kvAll w c addr eps epsL) $$ [Hlt Hsh]
+    have hT : ∀ (x : VIn kvAll) (σ : KVState),
+        iprop(True) ∗ ⌜kvRoom σ⌝ ⊢ |==> (iprop(True) : IProp GF) := fun _ _ => by
+      iintro -
+      imodintro
+      ipureintro
+      trivial
+    wp_apply (hKv kvAll (fun _ => iprop(True)) hT w c addr eps epsL) $$ [Hlt Hsh]
     · iframe #
       isplitr [Hlt Hsh]
       · ipureintro; exact ⟨Or.inl hk0, fun _ _ => by omega⟩
-      iunfold kvNodePreL
+      iunfold kvNodePreLT
       iframe Hlt
       isplitr [Hsh]
       · ipureintro; exact htb
       iexact Hsh
     iapply HΦ; ipureintro; trivial
   by_cases hk2 : w.kind = W64 2
-  · -- cache: the writers are `kvremote.Node`, at the store restricted to puts (#84)
+  · -- cache: the writers are `kvremote.Node`, at the store of puts (`cacheG`) extended by the change list
+    -- (`cacheT γc`, whose law `cacheT_law` every put's server step keeps; #84, B1)
     rw [wlNodeShare_cache hk2]
     have hgn : w.goNodeCount = w.clients := by simp [Workload.goNodeCount, hk2]
     wp_start_folded as ⟨%Hp, Hlt, #Heps, Hsh⟩
+    icases Hsh with ⟨%γc, Hsh⟩
     obtain ⟨hpure, hlen, hpl, hV, htb, hAs⟩ := Hp
     unfold typed.maxMembers at hlen
     have hb := hpure.2.1
     rw [hgn] at hb
-    wp_apply (hKv isPut w c addr eps epsL) $$ [Hlt Hsh]
+    wp_apply (hKv cacheG (cacheT γc) (fun x σ => cacheT_law γc x.1 x.2.2 σ)
+      w c addr eps epsL) $$ [Hlt Hsh]
     · iframe #
       isplitr [Hlt Hsh]
       · ipureintro; exact ⟨Or.inr hk2, fun _ _ => by omega⟩
-      iunfold kvNodePreL
+      iunfold kvNodePreLT
       iframe Hlt
       isplitr [Hsh]
       · ipureintro; exact htb

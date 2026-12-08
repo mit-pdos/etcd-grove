@@ -354,7 +354,7 @@ local macro "ttl_found" : tactic => `(tactic| (
 
 attribute [-instance] pure_wp_slice_for_range in
 set_option maxHeartbeats 3200000 in
-theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof [HasExt clockExt]
+theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hWai : EtcdServer.waitAppliedIndex.spec (GF := GF) (hG := hG))
     (hF : EtcdServer.leaseFreshRead.spec (GF := GF) (hG := hG))
     (hW : EtcdServer.waitLeaseAckWindow.spec (GF := GF) (hG := hG))
@@ -369,7 +369,7 @@ theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof [HasExt clockExt]
   intro s E ρ γr γl et tm w ctx cd r dq v
   wp_start as ⟨#Hreq, #Hr, #Het, #Htm, #Hlr, #HpoolB, Htok, Hctx, Hrrd, Hrq⟩
   icases lease.lessorRdPoolB_elim γl $$ HpoolB with ⟨#Hpool, %Hbound⟩
-  ihave ⟨#Hci, -⟩ := isServerReadM_leasePrimary E.authOn s E γr $$ Hr
+  ihave ⟨#Hci, -⟩ := isServerReadM_leasePrimary s E γr $$ Hr
   ihave #Hlp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
   · iPkgInit
   ihave #Prd : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.read $$ []

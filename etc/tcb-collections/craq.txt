@@ -18,11 +18,11 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline.
 roots ^Craq/Proof/github_com/despreston/
-axiom Perennial.context.WithCancel.wp_proofValBg
-axiom Perennial.github_com.despreston.go_craq.LogDefault.wp_proof
-axiom Perennial.github_com.despreston.go_craq.LoggerPrintf.wp_proof
-axiom Perennial.github_com.despreston.go_craq.LoggerPrintln.wp_proof
-axiom Perennial.net.http.wp_init_first
-axiom Perennial.net.http.wp_initialize'
+axiom Perennial.context.WithCancel.wp_proofValBg 15788235323919990298
+axiom Perennial.github_com.despreston.go_craq.LogDefault.wp_proof 6789587130876577109
+axiom Perennial.github_com.despreston.go_craq.LoggerPrintf.wp_proof 10364944022200350011
+axiom Perennial.github_com.despreston.go_craq.LoggerPrintln.wp_proof 16838648299533807689
+axiom Perennial.net.http.wp_init_first 10646174654980082828
+axiom Perennial.net.http.wp_initialize' 17400662431110350082
 opaque Perennial.github_com.despreston.go_craq.StdLogger
 opaque Perennial.net.http.godebugHttpmuxgo121

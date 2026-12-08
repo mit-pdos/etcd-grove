@@ -294,10 +294,9 @@ theorem memberCfg_on (c : server.Config) (lg cluster : Loc) (pu cu : GoSlice) (f
   rfl
 
 /-- **`serverConfig`'s token provider** (`NewServer_dist`'s auth premise): the simple provider, with a TTL (300 s)
-positive and below `2 ^ 32` (with auth on or off since no-mode N3's milestone 2; the auth-on premise `_h` kept for
-the callers). -/
-theorem memberCfg_tokenOk (c : server.Config) (lg cluster : Loc) (pu cu : GoSlice) (fg : GoInterface)
-    (_h : c.Auth' = true) :
+positive and below `2 ^ 32` (with auth on or off since no-mode N3's milestone 2; its auth-on premise dropped in
+m5a, where `NewServer_dist` takes it with auth off too). -/
+theorem memberCfg_tokenOk (c : server.Config) (lg cluster : Loc) (pu cu : GoSlice) (fg : GoInterface) :
     (memberCfg c lg cluster pu cu fg).AuthToken' = go!"simple" ∧
       0 < uint.Z (memberCfg c lg cluster pu cu fg).TokenTTL' ∧
       uint.Z (memberCfg c lg cluster pu cu fg).TokenTTL' < 2 ^ 32 := by
@@ -336,7 +335,7 @@ theorem memberBuilt_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
         [∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ := by
   iintro H
   iunfold etcdstart.memberBuilt at H
-  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff, Hmr,
+  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %γa, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff, Hmr,
     Hrc, #Hnm, Htokp, Hps, Hlr, Hkeep⟩
   ihave Hps := memberPeerServeRes_false γn τ $$ Hps
   iunfold srvReadyCloser at Hrc
@@ -344,7 +343,7 @@ theorem memberBuilt_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
   icases srvReadyCh_recv s $$ Hrch with ⟨Hrch, #Hrr⟩
   isplitl [Hstk Hwb Hsb Hserve Hsv Hoff Hmr Hrch Hrc Htokp Hlr Hkeep]
   · iunfold etcdstart.memberBuilt
-    iexists γA, ci, TM, E, γrn, b, cfg, γk, τ
+    iexists γA, ci, TM, E, γrn, b, cfg, γk, τ, γa
     isplitr
     · ipureintro; exact HE
     isplitl [Hstk]
@@ -405,8 +404,7 @@ theorem memberUp_req (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
     · iexact Hreq
     iexact Hrest
   · iexists E, { ρ with wait := γw }
-    rw [isServerReqM_false]
-    iexact Hreq
+    iExactEq Hreq; rw [HE.2.1]
 
 /-- **`memberBuilt_split` with the lessor at `γl`** (F7 step 3's preparation): the same split of
 `etcdstart.memberBuiltL`, which keeps its lessor name. -/
@@ -418,7 +416,7 @@ theorem memberBuiltL_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg 
         [∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ := by
   iintro H
   iunfold etcdstart.memberBuiltL at H
-  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff, Hmr,
+  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %γa, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff, Hmr,
     Hrc, #Hnm, Htokp, Hps, Hlr, Hkeep, #Hcca⟩
   ihave Hps := memberPeerServeRes_false γn τ $$ Hps
   iunfold srvReadyCloser at Hrc
@@ -426,7 +424,7 @@ theorem memberBuiltL_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg 
   icases srvReadyCh_recv s $$ Hrch with ⟨Hrch, #Hrr⟩
   isplitl [Hstk Hwb Hsb Hserve Hsv Hoff Hmr Hrch Hrc Htokp Hlr Hkeep]
   · iunfold etcdstart.memberBuiltL
-    iexists γA, ci, TM, E, γrn, b, cfg, γk, τ
+    iexists γA, ci, TM, E, γrn, b, cfg, γk, τ, γa
     isplitr
     · ipureintro; exact HE
     isplitl [Hstk]

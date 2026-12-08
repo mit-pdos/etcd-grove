@@ -38,7 +38,10 @@ first `Ready` writes.
 durable state, which must be `RaftState.init` (a node that has stored nothing), and leaves it. The
 storage is a fresh one (`restartStorage` at the empty contents: no snapshot, the hard state empty,
 the base `⟨0, 0⟩`), its `InitialState` answering the **empty** conf state: a new cluster's
-(`Bootstrap` installs the voters; a bare `MemoryStorage`'s answer). The post is `RestartNode.spec`'s,
+(`Bootstrap` installs the voters; a bare `MemoryStorage`'s answer). (hNS H4, 2026-12-07) As
+`RestartNode`'s, the update is given the generation's crash token `notCrashed` and gives it back, over
+`▷ raftState`, so that a client keeping `raftState` in a crash invariant (the server's keep slot at a
+first start) can open it inside the update; a plain update is one (`StartNode.au_nc`). The post is `RestartNode.spec`'s,
 plus (2026-11-05, the lease-expiry plan's E2 revision 5) that the node was made by `StartNode`
 (`nodeStartedFresh`, persistent: its log began as the bootstrap log), which `RestartNode` does not
 give: the node, its `Ready` loop's token from the empty log (`NodeDriverState.init` at the storage's key),
@@ -80,8 +83,13 @@ abbrev StartNode.spec : Prop :=
   ∀ (x : CrashNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ c ↦ cv ∗ isLogger lok ∗
       nodeBoot γ N vs ctxs cv.ID' ∗ nodeVacantA γ cv.ID' x ∗
-      AU <{ ∃∃ (S : RaftState), raftState γ cv.ID' S ∗ ⌜S = RaftState.init⌝ }> @ ⊤ \ ↑N, ∅
-         <{ raftState γ cv.ID' S, COMM Q }> ∗
+      -- ((hNS H4, 2026-12-07; ledger of that date) given the generation's `notCrashed`, which it gives
+      -- back, over `▷ raftState`, as `RestartNode.spec`'s: a client keeping `raftState` in a crash
+      -- invariant `inv (… ∨ crashed ∗ tok)` opens it inside the update; a plain update is one,
+      -- `StartNode.au_nc`)
+      (notCrashed -∗
+        AU <{ ∃∃ (S : RaftState), ▷ raftState γ cv.ID' S ∗ ⌜S = RaftState.init⌝ }> @ ⊤ \ ↑N, ∅
+           <{ raftState γ cv.ID' S, COMM notCrashed ∗ Q }>) ∗
       restartStorage γ (interface.ok si) ⟨hsZero, none, entryID.mk (W64 0) (W64 0), []⟩ csm 0 F SV ∗
       peers ↦*{dq} pv ∗ peersCtx pv ctxs }}
     (App (App (Val #(functions StartNode [])) (Val #c)) (Val #peers))

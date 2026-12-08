@@ -133,7 +133,7 @@ end pure
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -259,7 +259,7 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
     (rs : apply.RestM) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (ci : apply.Chain)
     (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (T : List w64) (cl : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E p opts ∗
-      apply.irrWrapperIs r rq skip ∗ apply.chainRes c a info ∗
+      apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E c a ∗
       apply.kvOwnPre v3 E log Pre Q Post ∗
       apply.certPreVW v3 E c rq log (fun oc => And (Not (apply.claimSkips cl rq v3))
@@ -578,7 +578,7 @@ local macro "join_ar" : tactic => `(tactic| (
 set_option linter.unusedVariables false in
 set_option maxHeartbeats 10000000 in
 /-- **`dispatch` on a KV request, the verdict at the latest state** (see the file header). -/
-theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
+theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hIs : errors.Is.spec (GF := GF) (hG := hG))
     (hASO : txn.ApplySecObserve.spec (GF := GF) (hG := hG))
     (hWER : txn.WarnOfExpensiveRequest.spec (GF := GF) (hG := hG))
@@ -602,9 +602,10 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
   iunfold apply.backendOptsOk at Hopts'
   icases Hopts' with ⟨#HlgN, -⟩
   ihave #Hw' := Hw
-  iunfold apply.irrWrapperIs at Hw'
+  iunfold apply.irrWrapperFullIs at Hw'
   icases Hw' with ⟨%Hrn, %ip, #Hip, #Hirr, #Hufw, #Hskip, %Hutf8⟩
-  ihave #Hirr' := Hirr
+  -- `Hirr` the full predicate (the warnings'), `Hirr'` the applier's view of it
+  ihave #Hirr' := apply.internalRaftRequestFullIs_weak _ _ $$ Hirr
   iunfold apply.internalRaftRequestIs at Hirr'
   icases Hirr' with ⟨%Hipn, #FID, ⟨%lHd, #FHd, #HHd⟩, ⟨%lRa, #FRa, #HRa⟩, ⟨%lPu, #FPu, #HPu⟩,
     ⟨%lDe, #FDe, #HDe⟩, ⟨%lTx, #FTx, #HTx⟩, ⟨%lCo, #FCo, #HCo⟩, ⟨%lLG, #FLG, #HLG⟩,
@@ -618,8 +619,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
   ihave %nPu := apply.optReqIs_null _ _ _ (apply.putIs_nn lPu) $$ HPu
   ihave %nDe := apply.optReqIs_null _ _ _ (apply.deleteIs_nn lDe) $$ HDe
   ihave #HTxW := HTx
-  ihave #HTx := apply.optReqIs_txnW lTx rq $$ HTx
-  ihave %nTx := apply.optReqIs_null _ _ _ (apply.txnIs_nn lTx) $$ HTx
+  ihave %nTx := apply.optReqIs_txnW_null lTx rq $$ HTx
   ihave %nCo := apply.optReqIs_null _ _ _ (apply.compactionIs_nn lCo) $$ HCo
   ihave %nLG := apply.optReqIs_null _ _ _ (apply.leaseGrantIs_nn lLG) $$ HLG
   ihave %nLR := apply.optReqIs_null _ _ _ (apply.leaseRevokeIs_nn lLR) $$ HLR
@@ -888,12 +888,14 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
   · -- Txn
     have hl : lTx ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nTx.2 h))
-    ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HTx
     have hk : dispatchKind rq = .txn := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, hs]
     have hns : ¬ apply.claimSkips cl rq true := apply.not_claimSkips_kind (by rw [hk]; decide)
     ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
     have hok := Hok.1
     simp only [rqOk, hk] at hok
+    obtain ⟨hok, hz⟩ := hok
+    ihave #HTx := apply.optReqIs_txnW lTx rq hz $$ HTx
+    ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HTx
     obtain ⟨tw, htw⟩ : ∃ tw, rq.txnW = some tw := by
       have h := hs; rw [← apply.IRRModel.txnW_map] at h
       cases h' : rq.txnW with

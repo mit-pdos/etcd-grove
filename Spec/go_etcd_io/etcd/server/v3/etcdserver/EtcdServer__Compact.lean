@@ -50,7 +50,7 @@ yet) at a revision the KV has reached (`kvRevLb`: the apply's `store.Compact` ne
 round 1, S2-3; since the client's `kv.Compact`, 2026-10-31, the cluster's bound in place of the
 store's own certificate `srvRevLb`, weaker: a client's comes from another member's reply, the
 compactor's permit gives the store's, `kvRevLb_of_srvRevLb`), on any server, **in the environment's
-auth mode** (`isServerReqM E.authOn`, `isServerReadM E.authOn`: the `cmp` removal's Stage B,
+auth mode** (`isServerReqM`, `isServerReadM`: the `cmp` removal's Stage B,
 2026-12-06, so that the compactor runs with auth on; until then the mode-off views `isServerReq`,
 `isServerRead`. No token premise: `processInternalRaftRequestOnce` reads the context's token, which
 `libCtxOk` says is some token, whatever it is; with auth on the compaction is proposed under
@@ -88,7 +88,7 @@ abbrev EtcdServer.Compact.spec : Prop :=
   -- item 35) a revision past `0`
   1 ≤ r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E ρ.rd ∗ srvLeadTimeReader s ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvLeadTimeReader s ∗
       srvLgReader s ∗ E.RD ∗
       mvcc.api.mvccReaders E.γ 1 ∗ idCred ρ.ids 1 ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗ traceutil.ctxTraceIs ctx none ∗

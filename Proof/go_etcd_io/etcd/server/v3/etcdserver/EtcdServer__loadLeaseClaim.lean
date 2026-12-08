@@ -89,13 +89,13 @@ theorem EtcdServer.loadLeaseClaim.wp_proof
     -- `wp_auto` allocates the claim (`«$a0_ptr»`)
     (try wp_auto)
     ipersist «$a0»
-    have Hcl' : index = srvClaimM on γr A₀ := by simpa [claimOf] using Hcl
+    have Hcl' : index = srvClaimM γr A₀ := by simpa [claimOf] using Hcl
     wp_apply (srvClaimLatest_wp_store s γcl «$a0_ptr» c index) $$ [Hch] as Hch
     · iframe #; iframe Hch; iunfold claimPtrAt; iright; iexists _; iframe «$a0»; ipureintro; rfl
     load_tail
   | false =>
     (try wp_auto)
-    have Hcl' : W64 0 = srvClaimM on γr A₀ := by simpa [claimOf] using Hcl
+    have Hcl' : W64 0 = srvClaimM γr A₀ := by simpa [claimOf] using Hcl
     wp_apply (srvClaimLatest_wp_store s γcl null c (W64 0)) $$ [Hch] as Hch
     · iframe #; iframe Hch; iunfold claimPtrAt; ileft; ipureintro; exact ⟨rfl, rfl⟩
     load_tail

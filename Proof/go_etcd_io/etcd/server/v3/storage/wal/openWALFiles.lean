@@ -130,7 +130,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proof
     cases write
     · (try wp_auto)
       wp_apply os.OpenFile.wp_fileS d b (W64 0) (W32 384) R j i N dq dqn h qc
-          (by simp only [OpenFlagsOk, O_CREAT, O_TRUNC, O_CLOEXEC]; decide) (by decide) hbok hbN hbi
+          (by simp only [OpenFlagsOk, O_CREAT, O_TRUNC, O_CLOEXEC]; decide) (by decide) (os.CreatePermOk_of_perm _ (by decide)) hbok hbN hbi
         $$ [Hp Hn Hperm] as %f %err ⟨Hp, Hn, Hperm, Hr⟩
       · isplitl []; · iexact Hinv
         isplitl []; · iexact Hsi

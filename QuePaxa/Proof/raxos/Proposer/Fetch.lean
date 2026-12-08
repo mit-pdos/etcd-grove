@@ -164,7 +164,7 @@ theorem wp_getRandomClient (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) :
     iexact Hpr
 
 /-- `handleFetchRequest(message)`: registered batches. -/
-theorem wp_handleFetchRequest [HasExt clockExt] (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (msg : FetchRequest) :
+theorem wp_handleFetchRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (msg : FetchRequest) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ proposerP γ cf k p ∗ fetchReqP msg }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"handleFetchRequest")) (Val #msg))
     {{ (r : FetchResposne), RET #r; fetchRespP γ r }} := by
@@ -416,7 +416,7 @@ theorem wp_handleFetchRequest [HasExt clockExt] (γ : QNames) (cf : QConf) (k : 
     iapply BigSepL.bigSepL_lookup (Φ := fun _ b => iprop(batchReg γ b.id b)) Hb $$ Hcreg
 
 /-- `handleDecisionRequest(decision)`. -/
-theorem wp_handleDecisionRequest [HasExt clockExt] (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (d : Decision) :
+theorem wp_handleDecisionRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (d : Decision) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ proposerP γ cf k p ∗ decisionP γ d }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"handleDecisionRequest")) (Val #d))
     {{ RET #(); True }} := by
