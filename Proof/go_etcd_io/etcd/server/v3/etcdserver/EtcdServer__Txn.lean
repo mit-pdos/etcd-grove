@@ -1261,7 +1261,7 @@ theorem EtcdServer.Txn.wp_proof
           isplitr
           · ipureintro
             exact ⟨by first | rfl | trivial, grantedAt_of_applied ρ.kv _ Lq x.log log' skip
-              (by rw [dispatchKind_withHeader, irrTxn_kind]; rfl) Hmo⟩
+              (by rw [dispatchKind_withHeader, irrTxn_kind]; rfl) (by rfl) Hmo⟩
           isplitr
           · iexact Hhb
           iexact HpAf

@@ -24462,15 +24462,17 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     `srvUberOn` ← `uberKVC` ← `kvOutL`: a stored contract's post, weaker or equal (above), never stronger.
   - **`authTie`** (found repairing the users: the apply thread's skip branch proved the waiter's `authTie` of the
     skipped revocation from the unprovable `kvOutL`; `.rejected .notPrimary` carries no auth verdict, and
-    `kvGrantedL` of a skipped revocation does not hold in general): `authKVKind … → ∀ o skip, out = .dispatched o
-    skip → (o = .rejected .auth ↔ ¬ kvGrantedL …) ∧ (…)` → the same with `o ≠ .rejected .notPrimary →` after the
-    outcome (`ReqOn.lean`). Weaker only at the skip's outcome, which no chain step of a request the auth layer checks
-    has (a claim-0 request's step is `applyStep`, `applyStepCl_claim0`, its outcome the chain's); in the waiter's
+    `kvGrantedL` of a skipped revocation does not hold in general). Decided by the coordinator (2026-12-08): guarded
+    by the request. `authKVKind … → ∀ o skip, out = .dispatched o skip → (o = .rejected .auth ↔ ¬ kvGrantedL …) ∧
+    (…)` → `authKVKind … → rq.leaseRevokeClaim = 0 → ∀ o skip, …` (`ReqOn.lean`). `authTie_claim0`: on a claim-0
+    request it is the old tie (the guard vacuous), by construction; claimed revocations come only from the lessor's
+    expiry path, never from a client, so no client-facing result loses anything. In the waiter's
     `resultIsWOn`/`modelOutM` (`resultΨOn ← … ← waitInvM`, `Serve_dist`'s cone, internal) and in
-    `processInternalRaftRequestOnce.spec`'s post through `resPostM`. Users: `grantedAt_of_dispatched` + premise
-    `o ≠ .rejected .notPrimary` (`LeaseRevoke`'s proof derives it from the answer's `nil` error, as it derives `≠
-    .auth`); the puts' and transactions' ties pass their outcome's (applied, or a changed log). New
-    `authTie_notPrimary` (the skip branch's tie).
+    `processInternalRaftRequestOnce.spec`'s post through `resPostM`. Users: `grantedAt_of_dispatched`,
+    `grantedAt_of_applied`, `grantedRes_applied` + premise `rq.leaseRevokeClaim = 0` (`rfl` at every client
+    request: `Put`, `DeleteRange`, `Txn`, `LeaseRevoke`); new `authTie_skip` (a request a claim skips: vacuous,
+    the skip branch's tie). (First version, superseded the same day: the guard `o ≠ .rejected .notPrimary` on the
+    outcome, equal on claim-0 requests only through an unproved "no chain step is `.rejected .notPrimary`".)
 - **Piece 3, before → after (2026-12-08, ruling (3); within the claim-aware fold item).** The waiter's step is
   stated at the exact claim of the committed prefix before the entry, not at "some claim"; `apply.applyStepW`
   (`∃ cl, applyStepCl cl …`) is deleted.
@@ -24483,8 +24485,9 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     `reqClaim true ρ (L.take m) = cl`; `resultΨOn`: + `∃ cl`.
   - `resPostM on E ρ rq F ar L`, `resultIsM on E ρ rq F ar L`: `applyStepW rq true …` → `applyStepCl (reqClaim on ρ
     L) rq true …` (`L` the prefix they carry).
-  - `EtcdServer.processInternalRaftRequestOnce.specOff`'s post (`ModeSpecs.lean`): `∃ lb, resultIsW … lb ∗ …` → `∃
-    lb cl, resultIsW … lb cl ∗ …` (no tie of `cl` to `L` there: the same content as `applyStepW`'s).
+  - `EtcdServer.processInternalRaftRequestOnce.specOff`'s post (`ModeSpecs.lean`): `∃ lb, resultIsW … lb ∗ ∃ L, …
+    ⌜kvModel ρ.kv L = lb⌝ ∗ …` → `∃ lb cl, resultIsW … lb cl ∗ ∃ L, … ⌜kvModel ρ.kv L = lb ∧ reqClaim false ρ L =
+    cl⌝ ∗ …` (the tie, as the mode-on form; coordinator 2026-12-08).
   - Lemmas: `applyStepW_*` → `apply.applyStepCl_cases`/`applyStepCl_out` (and the existing `applyStep_of_Cl`,
     `applyStepCl_claim0`).
   - Stronger: for a claimed revocation the waiter learns whether the claim skipped it (the post of

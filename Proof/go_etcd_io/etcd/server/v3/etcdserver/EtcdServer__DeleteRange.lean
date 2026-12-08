@@ -272,9 +272,9 @@ theorem EtcdServer.DeleteRange.wp_proof
       rw [Hrq] at Hmo
       iunfold deleteQhOn at HQq
       icases grantedRes_applied ρ.kv _ γc Q Lq x.log log' skip
-        (by rw [dispatchKind_withHeader, irrDeleteRange_kind]; rfl) Hmo $$ HQq with ⟨%Hlt, #HQr⟩
+        (by rw [dispatchKind_withHeader, irrDeleteRange_kind]; rfl) (by rfl) Hmo $$ HQq with ⟨%Hlt, #HQr⟩
       have Hga := grantedAt_of_applied ρ.kv _ Lq x.log log' skip
-        (by rw [dispatchKind_withHeader, irrDeleteRange_kind]; rfl) Hmo
+        (by rw [dispatchKind_withHeader, irrDeleteRange_kind]; rfl) (by rfl) Hmo
       rw [← Hrq] at Hga
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQr Htok Hlc1 with HQ
       (try wp_auto)

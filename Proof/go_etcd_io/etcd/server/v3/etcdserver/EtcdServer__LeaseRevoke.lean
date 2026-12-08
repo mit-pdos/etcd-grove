@@ -291,10 +291,9 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       · iunfold txn.errVarIs at Hnp
         icases Hnp with ⟨%e, -, %He⟩
         cases He
-      -- (lease timing S5 stage B, ledger 2026-12-08) nor skipped by the claim check (its error `ErrNotPrimary`)
-      ihave %Hne2 : ⌜o ≠ .rejected .auth ∧ o ≠ .rejected .notPrimary⌝ $$ [Hro]
+      ihave %Hne : ⌜o ≠ .rejected .auth⌝ $$ [Hro]
       · cases o with
-        | applied _ _ => ipureintro; exact ⟨fun h => (by cases h), fun h => (by cases h)⟩
+        | applied _ _ => ipureintro; intro h; cases h
         | rejected k =>
           cases k
           case auth =>
@@ -302,16 +301,9 @@ theorem EtcdServer.LeaseRevoke.wp_proof
             simp only [apply.rejErrIs]
             icases Hro with ⟨-, %Hn, -⟩
             exact absurd rfl Hn
-          case notPrimary =>
-            iunfold apply.revokeOutcomeIs at Hro
-            simp only [apply.rejErrIs]
-            icases Hro with ⟨-, Hnp⟩
-            iunfold txn.errVarIs at Hnp
-            icases Hnp with ⟨%e, -, %He⟩
-            cases He
-          all_goals (ipureintro; exact ⟨fun h => (by cases h), fun h => (by cases h)⟩)
-      obtain ⟨Hne, Hnp⟩ := Hne2
-      have Hga := grantedAt_of_dispatched ρ.kv _ Lq x.log o skip (by rw [Hk']; rfl) Hne Hnp Hmo
+          all_goals (ipureintro; intro h; cases h)
+      -- (ledger 2026-12-08) a client's revocation carries claim `0`
+      have Hga := grantedAt_of_dispatched ρ.kv _ Lq x.log o skip (by rw [Hk']; rfl) (by rfl) Hne Hmo
       iunfold revokeAnsM at Hans
       rw [if_pos Hk']
       have hlr' : (apply.withHeader rq hm).leaseRevoke = some id := rfl

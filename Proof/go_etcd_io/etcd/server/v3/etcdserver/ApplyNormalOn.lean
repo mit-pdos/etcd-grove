@@ -211,7 +211,7 @@ theorem authTie_of_kvOutL (γa : auth.AuthNames) (hs : List auth.AuthState) (st 
       apply.kvOutL (.on γa) hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq log o)
     (hex : ∀ o b, out = .dispatched o b → plainCover rq ∨ apply.leaseExactL lt.ids rq log o) :
     authTie st log lt rq out := by
-  intro _ o skip hout _
+  intro _ _ o skip hout
   refine ⟨?_, hex o skip hout⟩
   rcases kvGrantedL_of_kvOutL γa hs st hl _ rq log o (h o skip hout) with ⟨rfl, hr⟩ | ⟨hc, hg⟩
   · exact ⟨fun _ => hr, fun _ => rfl⟩
@@ -223,13 +223,12 @@ theorem leaseExact_revoke (rq : apply.IRRModel) (hk : apply.dispatchKind rq = .l
     (ids : List w64) (log : mvcc.Log) (o : apply.Outcome) : plainCover rq ∨ apply.leaseExactL ids rq log o := by
   right; unfold apply.leaseExactL; rw [hk]; trivial
 
-/-- (Lease timing S5 stage B, ledger 2026-12-08) A claimed revocation the claim check skipped (`.rejected
-.notPrimary`) has its verdict tied vacuously: the auth layer never saw it. -/
-theorem authTie_notPrimary (st : auth.AuthState) (lb : mvcc.Log) (lt : LeaseTable) (rq : apply.IRRModel)
-    (out : apply.ApplyOut) (sk : Bool) (hout : out = .dispatched (.rejected .notPrimary) sk) :
-    authTie st lb lt rq out := by
-  intro _ o skip h hnp
-  rw [hout] at h; cases h; exact absurd rfl hnp
+/-- (Lease timing S5 stage B, ledger 2026-12-08) A claimed revocation a claim skips has its verdict tied
+vacuously (`authTie` is of claim-0 requests). -/
+theorem authTie_skip (st : auth.AuthState) (lb : mvcc.Log) (lt : LeaseTable) (rq : apply.IRRModel)
+    (out : apply.ApplyOut) {cl : w64} {v3 : Bool} (hsk : apply.claimSkips cl rq v3) :
+    authTie st lb lt rq out :=
+  fun _ h0 => absurd h0 hsk.2.2.1
 
 /-- A request of a kind the auth layer does not check has its verdict tied vacuously. -/
 theorem authTie_nonAuthKV (st : auth.AuthState) (lb : mvcc.Log) (lt : LeaseTable) (rq : apply.IRRModel)
