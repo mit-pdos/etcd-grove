@@ -333,6 +333,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isConnectedToQuorumSinc
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isMemberBootstrappedNet
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.openWALFromSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.tickToDur
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__String
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdecMember_HashKVRequest
@@ -912,6 +913,9 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Link
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecEnvSupply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetTerm
+public import Proof.os.RemoveAbsentS
+public import Proof.os.RemoveN
+public import Proof.errors.IsPathErrnoNotExist
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalReopenLawHolds
 public import Proof.google_golang_org.protobuf.proto.ProtoWalSnapLinked
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
@@ -4170,6 +4174,10 @@ theorem wp_getClusterFromRemotePeers [HasExt reflectExt] :
 theorem wp_isMemberBootstrappedNet [HasExt reflectExt] :
     isMemberBootstrapped.specNet (GF := GF) (hG := hG) :=
   isMemberBootstrapped.wp_proofNet wp_getRemotePeerURLs wp_getClusterFromRemotePeers membership.RaftCluster.wp_MemberByName membership.RaftCluster.wp_MemberOwned
+
+theorem wp_removeBackendDurably [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    removeBackendDurably.spec (GF := GF) (hG := hG) :=
+  removeBackendDurably.wp_proof config.ServerConfig.wp_BackendPath _root_.Perennial.EtcdGrove.os.Remove.wp_proofAbsentS _root_.Perennial.EtcdGrove.os.Remove.wp_proofFileSncNFmt _root_.Perennial.EtcdGrove.errors.IsPathErrnoNotExist.wp_proof filepath.wp_Dir go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proof go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE (go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS os.File.Sync.wp_proofDirS) zap.wp_String zap.Logger.wp_Info
 
 theorem heap.wp_Pop :
     heap.Pop.spec (GF := GF) (hG := hG) :=

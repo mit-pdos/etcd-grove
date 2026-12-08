@@ -1319,6 +1319,11 @@ filepathlite_Dir: filepathlite_VolumeName filepathlite_IsPathSeparator filepathl
 filepath_Dir: filepathlite_Dir
 storage_syncDir: =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE =go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS~os.File.Sync.wp_proofDirS
 storage_OpenSnapshotBackend: SnapshotMetadata__GetIndex+CC snap_Snapshotter__DBFilePath fmt_Errorf os_Rename config_ServerConfig__BackendPath filepath_Dir storage_syncDir storage_OpenBackend
+# (hNS H7, N3, 2026-12-08) `bootstrap`'s removal of a first start's backend before an unsaved WAL's `Discard`
+# (`removeBackendDurably`, bootstrap.go:288-306): `os.Remove` (absent or a file, with the errno), its error against
+# `os.ErrNotExist`, the snapshot directory's `OpenDir`/`Fsync` (the os proofs taken as terms, their specs bind the file
+# extension's instances), `filepath.Dir` and the log line
+etcdserver_removeBackendDurably: config_ServerConfig__BackendPath =_root_.Perennial.EtcdGrove.os.Remove.wp_proofAbsentS =_root_.Perennial.EtcdGrove.os.Remove.wp_proofFileSncNFmt =_root_.Perennial.EtcdGrove.errors.IsPathErrnoNotExist.wp_proof filepath_Dir =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proof =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE =go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS~os.File.Sync.wp_proofDirS zap_String zap_Logger__Info
 # (bootstrap restart S4-A, 2026-12-02, #34) the restart's choice between the old backend and the
 # snapshot's (`RecoverSnapshotBackend`, backend.go, with its body), over the consistent index's read, the
 # backend's `Close`, the configuration's `SnapDir` (proved over `MemberDir` and `filepath.Join`), the
