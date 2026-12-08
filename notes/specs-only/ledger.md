@@ -742,6 +742,26 @@ One entry per defect, newest first, in this format:
 - **Decision.** Applied (the task of `lease-s3rev/2026-12-07` after S2's `clock-hist`, #90;
   `notes/lease-timing-s5.md` §15). The restriction as an implication in the post (not a premise of the specs, nor a
   binder of the Links) is open for the coordinator's review.
+- **Clock-generic soundness** (2026-12-08, coordinator-E's option (a), #90 7510625687). The specs and axioms over
+  the clock are generic over its semantics, and sound for every semantics satisfying S2's constraint `ClockSemOk`
+  (Perennial `GooseLang/Ext/Clock/Specs.lean:102`: every step is a `ClockStep` or a stall, and a `now` step always
+  exists); `ClockStepSat R` (`Specs.lean:126`) is Perennial's generic "every reading of the semantics in use satisfies
+  `R`" and names no modified semantics. The 21 trust-base axioms whose statements mention `ClockStepSat`
+  (`EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream`, `etcd_dist.{NewPeerHandler,Serve,Watch,RequestProgress}_dist`
+  and the 15 `etcd_dist.authd.*` `wp_proof`s), checked on the built tree (a Lean walk of each statement's
+  definitions, 2026-12-08): none binds `[ExtSemantics clockExt]` or `ClockSemOk` itself (their clock-relevant
+  binders are `[GooseSemantics]`, and `[HasExt netExt]` for the dist ones); each reaches the clock only through
+  `lease.leaseMeta` → `lease.leaseAnchor` (`Proof/go_etcd_io/etcd/server/v3/lease/InvLessor.lean:1182`), which
+  binds the semantics as `∃ (S : ExtSemantics clockExt), ∃ (_ : ClockSemOk S), ∃ hX, anchorAt a`, then Perennial's
+  `Clock.bootReading` (where `ClockStepSat` occurs, quantified over every `R`). So every one carries `ClockSemOk` with
+  its semantics; none is generic without it. The top-level statement fixes the real semantics: `etcd_robust.spec`
+  and `etcd_robust_nocrash.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TopLevelRobustness.lean:114`,
+  `etcdNetExtsReal` as a local instance) run `clock_semantics`
+  (`Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/NetExts.lean:65-66`; `ClockSemOk` by Perennial's
+  `clock_semantics_ok`, `Specs.lean:112`). They are stated today under `etcdEnvAssumption` (`:150`, `:182`); the
+  clock's environment assumption joins it as `etcdClockEnvAssumption := etcdEnvAssumption.and Clock.EnvAssumption`
+  (`Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/ClockEnv.lean:29`), which the lease-timing statement
+  takes when S5 lands; no statement names `Clock.EnvAssumption` yet.
 
 ## 2026-12-07: the clock specs and the lease's anchor name S2's per-boot reading history (`machineReadingAt`), which S2's minimal state removed; real time becomes `Nat` (S5, S2's revision, #90)
 

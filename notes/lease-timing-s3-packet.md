@@ -326,8 +326,9 @@ def ReadingOk (s s' : ClockLocal) (e' : Expr) : Prop :=
 x.2.2.2)) ∧ 0 < sint.Z x.2.2.1 ∧ sint.Z x.2.2.1 < 2 ^ 62 ∧ time.wallMonoWindow x.1 ∧ sint.Z x.1 < wallLimitSec`;
 `Clock.readingCond_eq` proves the two equivalent, by `Iff.rfl` on each reading. Upamanyu's condition with the
 approval: `clockSemStall`, `ClockStallStep` and `ClockStepSat` stay internal to the proof, named by no top-level
-statement, no `Spec/` file and no axiom; `etc/tcb-collections/lease-timing.txt`'s `nomention` lines check the axioms; on 2026-12-08 `ClockStepSat` failed it,
-mentioned by 23 axioms through the lease specs' posts `⌜ClockStepSat Clock.ReadingCond → …⌝`, open.)
+statement, no `Spec/` file and no axiom; `etc/tcb-collections/lease-timing.txt`'s `nomention clockSemStall`/`ClockStallStep` lines check the axioms. `ClockStepSat`,
+Perennial's generic step condition, stays allowed (coordinator-E, #90 7510625687, option (a)): 21 axioms mention it,
+through `lease.leaseAnchor`'s `∃ S, ClockSemOk S` and Perennial's `bootReading`; ledger 2026-12-07, "Clock-generic soundness".)
 `4891363200` = 56613 days × 86400 s (155 years of 365 days, and 38 leap days: 1972 to 2124, 2100 not one).
 `ReadingOk s s' e'` is S2's `ClockReadingOk ReadingCond s e' s'` (`readingOk_iff`, by `Iff.rfl`), so a run under
 `Clock.EnvAssumption` takes only readings of `clockSemStall ReadingCond`, over which `ClockStepSat ReadingCond` holds
