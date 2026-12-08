@@ -103,19 +103,23 @@ proof lands; `Spec/sort/` unchanged):
 
 ## Next, in order
 
-1. Lemmas (i) and (ii) above (pure).
-2. `choosePivot`/`median*`/`order2`: check their `anyLessSpec`s leave the list unchanged (they swap
-   no data); if so they are used through `sorterGap_any` as they are.
-3. `partitionEqual.gapSpec` (as `partitionGap.lean`: the same loops, `!Less(a, i)`/`Less(a, j)`).
-4. `partialInsertionSort` with the global spec (design above; post to coordinator-E before coding:
-   done in the 2026-12-08 report).
+Design approved by coordinator-E (2026-12-08). Done since: the composition lemmas
+(`NearOrder.lean`: `nearW_undone_swapsOn` (i), `nearW_undone_done` and `nearW_undone_split` (ii),
+`nearW_undone_mono`; `U`'s ranges consed at the front), `partitionEqual.gapSpec`
+(`partitionEqualGap.lean`, with `gpeq`), and the pivot helpers: `choosePivot`, `median`,
+`medianAdjacent`, `order2`'s `anyLessSpec`s return `R l` unchanged, so they are used as they are
+through `sorterGap_any` (`withClk R clk t`: the clock comes back at some `t' ≥ t`).
+
+4. `partialInsertionSort` with the global spec (design above; approved): pure lemmas first (the
+   crossing step: after `Swap(a, a-1)` with the prefix's insertion at `a`, `nearOn [a, i)` from the
+   global pairs `(a-1, q)`), then the Iris proof from `partialInsertionSortAnyLess.lean`.
 5. `pdqsort`'s loop (Löb induction as `pdqsortAnyLess.lean`, `anyHide` for the hypothesis), then
    `Sort`, then the generalized spec in `Spec/sort/SortAnyLess.lean` (`notes/sort-gapless.md` §3),
    `none` through `sorterGap_any`-free `anyLessSpec`.
 
 ## Handoff
 
-Build: `vmlake build Proof.sort.heapSortGap Proof.sort.partitionGap Proof.sort.insertionSortGap
+Build: `vmlake build Proof.sort.partitionEqualGap Proof.sort.heapSortGap Proof.sort.partitionGap Proof.sort.insertionSortGap
 Proof.sort.reverseRangeRange Proof.sort.breakPatternsRange` (green at the last commit). Pure files
 check standalone (`lean Proof/sort/NearOrder.lean`); the Iris ones with `etc/lean-check.py` after
 `vmlake --fetch build` of the `*AnyLess` modules (PATH needs `~/.elan/bin`). Notes from the proofs:
