@@ -534,6 +534,13 @@ One entry per defect, newest first, in this format:
   ∃ x e c, h' = h.log x e c ∧ h.next ≤ e.start ∧ (writes only .touch) ∧ (cur agrees off .touch) ∧ (no directory at
   .touch)`. A future multi-entry lender would need its own `Ok`, not a looser `touchOk`.
 - **Decision (defect 3):** (h), coordinator-E #84, reply to 7534329441.
+- **Defect 4 (found writing the WAL lender, open):** (h)'s `touchOk` gives `h.next ≤ e.start` but nothing on the log
+  index `x`. The WAL invariant keeps the claim coherent (`ClaimCoh`, `DirKeysOk`), and `claimCoh_log` needs
+  `h.next ≤ x` (the old entries below the new one: `ClaimCoh`'s `∀ xe ∈ ents, xe.1 < next`). The lender cannot get it
+  elsewhere: `osNames` carries no fact of its own, and `osNames_histCoh` opens `osSharedInv`, whose namespace `osShN`
+  is outside `osAuMask` (`osShN_sub_au`), so not openable inside the update. Both lent steps of `IsDirWriteable`
+  give it (`crOutN` and `rmFileOutN` carry `osLogged x (ent s)`, whose `⌜e.start ≤ x⌝` with `h.next ≤ s`).
+- **Proposed change (defect 4):** `touchOk`'s log arm adds `e.start ≤ x` (`h.next ≤ e.start ∧ e.start ≤ x`).
 
 ## 2026-12-08: hNS H7 N2 B2: the slot's `.first` row keys `jd`/`jm` split at one name while `bootstrap` runs, merged back before it returns (proposed, after coordinator-E #84 7506347044 B; awaiting etcd-grove-03)
 
