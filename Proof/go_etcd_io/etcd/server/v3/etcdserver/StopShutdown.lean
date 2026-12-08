@@ -428,7 +428,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   obtain ⟨hc0a, hpre, hai0⟩ := hEr.2.2
   have hc00 : C.c₀ = W64 0 := by rw [hai0] at hc0a; word
   -- the current backend's environment is the start's on another backend
-  obtain ⟨-, pB, PB, fB, cB, ROB, RWB, γlB, hEB⟩ := hB
+  obtain ⟨-, pB, PB, fB, cB, ROB, RWB, γlB, γkB, hEB⟩ := hB
   have hBbe : B.E.γbe = C.E.γbe := by rw [hEB]; rfl
   have hBlv : B.E.γlv = C.E.γlv := by rw [hEB]; rfl
   have hBam : B.E.authMode = .off := by rw [hEB]; exact hM
@@ -471,7 +471,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hf with ⟨-, -, -, -, -, %Henv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh, -⟩
   iunfold srvBeHooked at Hbh
   icases Hbh with ⟨%d, %bh, %lgh, %gx, %Hd, -, #Hbhk, #HhkAt, -⟩
-  obtain ⟨hBT, hcK, hhP, hPk, hbo, hbc⟩ := Hd
+  obtain ⟨hBT, hcK, hhP, hPk, hbo, hbc, -⟩ := Hd
   obtain ⟨-, -, -, γB, HH, hRO, -, d', _al, _stl, _lp, hBT', hγB, -⟩ := Henv
   have hdd' : d' = d := srvBkTie_inj d' d (hBT'.symm.trans hBT)
   subst d' γB

@@ -44,9 +44,13 @@ token and index), which `ci_swap_au` turns into the registration at `SetBackend`
 backend's close right (`γB.cls`, which the futures' deposit does not name); (J8a-4, 2026-11-01)
 the meta reads of the new backend at those names (`applySnapshot.specSnapM`'s premise at its fresh
 keys and payment rights, `snap_create`). -/
-def snapOpenK (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.BParams)
+def snapOpenK (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.BParams) (D : backend.Data)
     (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (γB : backend.BNames) : IProp GF :=
   iprop(ghostVar γB.cls 1 () ∗
+    -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim ghost, at the claim of
+    -- the opened data `D`
+    dghostVar π0.ck (DFrac.own (1 : Qp).half)
+      (claimOfP P D) ∗
     (∀ (W : IProp GF) (b : Loc),
       backend.isBackend γB P W
         (batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB))) b -∗
@@ -76,22 +80,25 @@ theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : bac
     -- (keepfix (c), S5) the image's stored pair committed, or its index 0
     (⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair cl π0.m0.1 π0.m0.2) -∗
     inv applyN (consInv (GF := GF) γA Rw Lk) -∗ token π0.pend -∗ ghostVar π0.mt (1 : Qp).half π0.m0.1 -∗
+      -- (claim tie step 4) the backend's claim ghost, fresh, at the claim of `D`
+      dghostVar π0.ck (DFrac.own 1) (claimOfP P D) -∗
       W -∗
       -- (d6 §13.10, D2) the caller's row, at the backend's names: the batch lock's resource carries it
       (∀ γB : backend.BNames, Ir γB) -∗
       ∀ γB : backend.BNames, backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ={⊤}=∗
         W ∗ batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB)) ∗
-        snapOpenK cl γA π0 P Ir γB := by
-  iintro #HmS #Hpr #Hinv Hpend Hmt HW HIr %γB ⟨Hk, Hfr⟩
+        snapOpenK cl γA π0 P D Ir γB := by
+  iintro #HmS #Hpr #Hinv Hpend Hmt Hck HW HIr %γB ⟨Hk, Hfr⟩
+  icases ck_halves π0.ck _ $$ Hck with ⟨Hck1, Hck2⟩
   ispecialize HIr $$ %γB
   have hc : ciKeys P ∧ metaIs D (futPhys π0 γB).m0 ∧ metaRaftTermOf D = (futPhys π0 γB).rk0 ∧
       (futPhys π0 γB).bwb = γB.wb ∧ (futPhys π0 γB).bopn = γB.opn := ⟨hP, hm, hr, rfl, rfl⟩
   icases HmS $$ %(futPhys π0 γB) %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, HmB⟩
   ispecialize HmB $$ %(Ir γB)
-  ihave HTM : metaTMR (GF := GF) cl (futPhys π0 γB) γB P (Ir γB) π0.m0 $$ [Hk HIr]
+  ihave HTM : metaTMR (GF := GF) cl (futPhys π0 γB) γB P (Ir γB) π0.m0 $$ [Hk HIr Hck1]
   · iunfold metaTMR
     iframe HIr
-    iexists D; iframe Hk
+    iexists D; iframe Hk Hck1
     isplitr; · ipureintro; exact hm
     isplitr; · iexact Hpr
     ileft; ipureintro; exact ⟨rfl, hr⟩
@@ -100,7 +107,7 @@ theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : bac
   imodintro
   iframe HW Hbl
   iunfold snapOpenK
-  iframe Hcls HmB
+  iframe Hcls HmB Hck2
   iexists j, γc
   iframe Htc Hidx
 
@@ -125,13 +132,15 @@ theorem boot_create (cl : Cluster) (γA : ApplyNames) (γB : backend.BNames) (P 
           go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ⊢
     (⌜γA.m0.1 = W64 0⌝ ∨ □ srvCIPair cl γA.m0.1 γA.m0.2) -∗
     token γA.pend -∗ ghostVar γA.mt (1 : Qp).half γA.m0.1 -∗ applyRegd γA -∗
+      -- (claim tie step 4) the batch lock's half of the backend's claim ghost, at the claim of `D`
+      metaCk γA.ph P D -∗
       backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
       batchLockInv (GF := GF) γA (metaTMR cl γA.ph γB P) ∗ backend.bFresh γB ∗
         ∀ (W : IProp GF) (b : Loc),
           backend.isBackend γB P W (batchLockInv γA (metaTMR cl γA.ph γB P)) b -∗ metaSlot γB P b -∗
           applyMetaAt γA γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) := by
-  iintro #HmS #Hpr Hpend Hmt #Hreg Hk Hfr
+  iintro #HmS #Hpr Hpend Hmt #Hreg Hck Hk Hfr
   have hc : ciKeys P ∧ metaIs D γA.ph.m0 ∧ metaRaftTermOf D = γA.ph.rk0 ∧ γA.ph.bwb = γB.wb ∧
       γA.ph.bopn = γB.opn := ⟨hP, hm, hr, hwb, hopn⟩
   icases HmS $$ %γA.ph %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, HmB⟩
@@ -140,12 +149,12 @@ theorem boot_create (cl : Cluster) (γA : ApplyNames) (γB : backend.BNames) (P 
   iunfold batchLockInv
   iexists γA.m0
   iframe Hmt Hpend
-  isplitl [Hk]
+  isplitl [Hk Hck]
   · iunfold metaTMR
-    isplitl [Hk]
+    isplitl [Hk Hck]
     rotate_left
     · itrivial
-    iexists D; iframe Hk
+    iexists D; iunfold metaCk at Hck; iframe Hk Hck
     isplitr; · ipureintro; exact hm
     isplitr; · iexact Hpr
     ileft; ipureintro; exact ⟨rfl, hr⟩

@@ -24517,3 +24517,36 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
       claim)` `sorry`s (A2b's).
     - Cone: `dbImage` (`srvNet ← srvImageM ← srvImage ← dbImage`, approved) and `mergedImgM` (internal to the send
       branch); `loadLeaseClaim.spec` in no dist Spec file (to confirm with `defcone.py` when coding).
+- **Step 4, A2b/A2c as coded (2026-12-08; the coordinator's ruling: a fixed `Hck` row in `bootOk`/`bootOkR` and in
+  `metaTMR` inside the `∃ S` right after `⌜metaIs S m⌝`, so (a)'s `Qc` parameter is not taken; interim A3 `sorry`s).**
+  Exact before → after, beyond the A2 list above:
+  - `ciKeys` unchanged (a first draft strengthened it with the claim key's `HK`; the cone check showed `ciKeys` in
+    `srvBuiltG` through `srvMetaSnap`, outside the approved list, so the row is stated over the hook keys instead).
+    New pure `claimOfP P S := claimNum ((hkData P S).lookup (Meta, claimKey))` (the claim number `P`'s hook keys see;
+    `claimOfP_hk`: `claimNum (dget S Meta claimKey)` when the key is a hook key of `P`, as for `KBReal.P`;
+    `claimOfP_of_hkData`, `claimOfP_congr`, `claimOfP_none`).
+  - `metaTMR`: the row is `metaCk π P S := dghostVar π.ck ½ (claimOfP P S)`, after `⌜metaIs S m⌝`.
+    `metaTMR_unfold`/`metaTMR_agree` return `metaCk π P st.S`; `metaTMR_after_save` takes it back. `hookTM`'s pure
+    fact: + `dget st.S Meta claimKey = dget st0.S Meta claimKey` (third conjunct).
+  - `snapOpenK cl γA π0 P Ir γB` → `snapOpenK cl γA π0 P D Ir γB` (+ the data `D`), + the row `dghostVar π0.ck ½
+    (claimOfP P D)` (the apply thread's half, from the open to the swap). `snap_create`: + premise
+    `dghostVar π0.ck 1 (claimOfP P D)` (split: one half into `metaTMR`, one into `snapOpenK`); `boot_create`
+    (no callers): + premise `metaCk γA.ph P D`.
+  - `recSnapPre`/`recSnapPreM` pass `D` to `snapOpenK`; `recSnapNew`/`recSnapNewM` (`recoverSnapshot`'s new backend):
+    + `∗ dghostVar γ'.ph.ck ½ (claimOfP P D)`.
+  - `bootBackendNew cl N γA d D Ir` / `bootBackendNewM … tg Ir` (`bootstrapBackend`'s posts): `newPostK(M) …` →
+    `newPostK(M) … ∗ dghostVar γA.ph.ck ½ (claimOfP P D)`.
+  - `bootOk`: + `"Hck" ∷ dghostVar γA.ph.ck ½ (W64 0)` (a new cluster: `bootBackendData`'s empty `Meta`,
+    `bootBackendData_claim0`; across `Finalize`'s buckets `bootGo.withMemBkts_dget_meta`). `bootOkRK` (so `bootOkR`
+    and the crash contract's posts): + `"Hck" ∷ dghostVar γA.ph.ck ½ (claimOfP P D)`.
+    `bootOkR_of_parts`/`bootRestart.okR`: + that premise after `bootNewPool`.
+  - `snapWalkPost`: + `dghostVar π0.ck ½ (claimOfP P D)` after the batch lock's `isBackend` row.
+  - `apply.AEnv.onBe`: + `(γck : GName)`; `beSucc`'s existential + `γk`; `snapE` passes `γ'.ph.ck`.
+  - `EtcdServer.ApplyLeasePrimary.spec`: pre + `dghostVar E.γck ½ c`, post + `dghostVar E.γck ½ (c + W64 1)`; its
+    proof takes `binary.bigEndian.Uint64.spec` (link list updated).
+  - `srvClaimKey_tie` (before: any reader, `claimRangeSpec`, `dghostVar γcl`): → `∀ r Tok P S π c, P.hk Meta claimKey → {{ schema init ∗ □
+    claimRangeSpecV r Tok (dget S Meta claimKey) ∗ Tok ∗ metaCk π P S ∗ dghostVar π.ck ½ c }}
+    UnsafeReadLeasePrimaryClaim r {{ index member ok, ⌜index = c⌝ ∗ Tok ∗ metaCk π P S ∗ dghostVar π.ck ½ c }}`,
+    proved (`dghostVar_agree`, `UnsafeReadLeasePrimaryClaim_val`).
+  - Interim `sorry -- claim tie A3 (dbImage records the claim)`: `NewServerR` (`claimOfP d.P D = srvClaimM false
+    ρ.rd A`) and `SnapApplyPost` (`claimOfP d.P D = srvClaimM E.authMode.isOn γr A'`), removed by A3.

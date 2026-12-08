@@ -476,7 +476,8 @@ instance baseAuth_persistent (E : AEnv GF) (opts : ApplierOptions) (a : GoInterf
 
 /-- (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) **The apply thread's half of the latest
 applied lease-primary claim** `c` (`E.γcl`; the other half the server's claim invariant's). -/
-def claimHalf (E : AEnv GF) (c : w64) : IProp GF := dghostVar E.γcl (DFrac.own (1 : Qp).half) c
+def claimHalf (E : AEnv GF) (c : w64) : IProp GF :=
+  iprop(dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗ dghostVar E.γck (DFrac.own (1 : Qp).half) c)
 
 instance claimHalf_timeless (E : AEnv GF) (c : w64) : Timeless (claimHalf E c) := by
   unfold claimHalf; infer_instance

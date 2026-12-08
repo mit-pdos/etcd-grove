@@ -127,6 +127,8 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
     iunfold srvRestRpM at HRS
     icases HRS with ⟨HRS, Hclh⟩
     iunfold apply.claimHalf at Hclh
+    -- (claim tie step 4) the old backend's claim-key half goes with it
+    icases Hclh with ⟨Hclh, -⟩
     -- (the lease-expiry plan's S2–S4, 2026-11-05) a cluster that grants leases restores the image's
     -- records (`Recover` at the lessor's mode, the records `imageLeasesAt_recs`)
     cases hlgE : E.lg

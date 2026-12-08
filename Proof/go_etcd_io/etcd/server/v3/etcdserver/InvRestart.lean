@@ -954,6 +954,9 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- (B4-R R4 point 3, Q4) at the open's mode tag `t` (`none` plain, `bootOkR`; `some i0` the crash-mode open's)
     "Hnew" ∷ bootNewPoolM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D t ∗
+    -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim ghost, at `D`'s claim
+    "Hck" ∷ dghostVar γA.ph.ck (DFrac.own (1 : Qp).half)
+      (claimOfP d.P D) ∗
     -- [R2c] the file is the image (`srvDiskImage`), at the consistent index `i`
     -- (2026-11-01, the user's decision, "bootOk's boot metadata") the boot data's meta keys are the
     -- protocol's initial ones: the consistent index and term stored in `D`'s `Meta` bucket are

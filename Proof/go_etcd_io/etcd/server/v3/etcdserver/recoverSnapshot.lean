@@ -524,7 +524,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       iprop(iprop(token γA.pend ∗ metaSlot γo Po bo) ∗ applyThread γA s)
       γo P0 W0 Pk0 X Y t Pn D1 W1
       (fun γB => batchLockInv (γA.withPh (futPhys π1 γB)) (metaTMR cl (futPhys π1 γB) γB Pn (Ir1 γB)))
-      (snapOpenK cl γA π1 Pn Ir1) γd1 R1
+      (snapOpenK cl γA π1 Pn D1 Ir1) γd1 R1
       iprop((ghostVar π1.mt (1 : Qp).half π1.m0.1 ∗ dghostVar π1.wr (DFrac.own 1) false ∗
           □ (bootIdx γA.reg γA.dn π1.m0.1 -∗ ⌜π1.m0.1 = W64 0⌝ ∨ □ CP π1.m0.1 π1.m0.2 rt) ∗ K1) ∗
         (if beExist then applyThread γA s else iprop(True))) Rh1 c2 s2 bm1 Qc1 Qr1 hdd rfl hc2)
@@ -683,7 +683,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
     iunfold newPostKM at Hnew
     icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
     iunfold snapOpenK at HnK
-    icases HnK with ⟨HnCls, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
+    icases HnK with ⟨HnCls, HnCk, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
     -- `ci.SetBackend(be)`: the protocol moves to the new backend's names
     have hok : stOk (γA.withPh (futPhys π1 γB)) ⟨W64 0, π1.m0.1, W64 0, false⟩ := by
       refine ⟨?_, ?_⟩ <;> simp only [ciEff, ↓reduceIte] <;> word
@@ -765,10 +765,12 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       · iunfold newPostKM
         dsimp only
         iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok Hnop1 Hnwb
-      iunfold bootMetaAt
-      isplitr
-      · ipureintro; exact Hbq
-      iexact Hmeta
+      isplitr [HnCk]
+      · iunfold bootMetaAt
+        isplitr
+        · ipureintro; exact Hbq
+        iexact Hmeta
+      iexact HnCk
     · -- `kvindex := ci.ConsistentIndex()`: the new backend's index, the snapshot's
       simp only [↓reduceIte]
       try wp_auto
@@ -854,10 +856,12 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
         · iunfold newPostKM
           dsimp only
           iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok Hnop1 Hnwb
-        iunfold bootMetaAt
-        isplitr
-        · ipureintro; exact Hbq
-        iexact Hmeta
+        isplitr [HnCk]
+        · iunfold bootMetaAt
+          isplitr
+          · ipureintro; exact Hbq
+          iexact Hmeta
+        iexact HnCk
       · obtain ⟨rfl, rfl, rfl, rfl⟩ := hnt.2.2.2
         iapply HΦ
         iframe Harea Htok
@@ -895,10 +899,12 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
         · iunfold newPostKM
           dsimp only
           iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok Hnop1 Hnwb
-        iunfold bootMetaAt
-        isplitr
-        · ipureintro; exact Hbq
-        iexact Hmeta
+        isplitr [HnCk]
+        · iunfold bootMetaAt
+          isplitr
+          · ipureintro; exact Hbq
+          iexact Hmeta
+        iexact HnCk
 
 /-- (B4-R R4 task 4) **The plain caller's recovery bundle in the mode form**: `recSnapPre`'s, at the plain modes
 (`rsbRecPre_M`). -/

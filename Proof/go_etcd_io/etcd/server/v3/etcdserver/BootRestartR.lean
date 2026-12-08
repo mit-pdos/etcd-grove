@@ -326,12 +326,15 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
       bootBackendRowsRAt cfg bk γA cil d γ.cl σ.hs.Term' Lk ∗
       bootNewPool d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D ∗
+      -- (claim tie step 4) the apply thread's half of the backend's claim ghost (`bootOkR`'s `Hck`)
+      dghostVar γA.ph.ck (DFrac.own (1 : Qp).half)
+        (claimOfP d.P D) ∗
       -- (AR-10 graceful rows, 2026-12-03) the data and member directories (`bootOkR`'s `HrDirs`)
       srvRestartDirs cfg.DataDir' ⊢
     |==> bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (Ir := Ir) := by
   obtain ⟨hne, hnd, hnz, hin, hvs, hlog⟩ := hps
   obtain ⟨hm0, hrk0⟩ := hD
-  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, #Hss, Hr, Hrauth, Hcl, #Hmembers, #Hisc, Hbe, Hnew, Hdirs⟩
+  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, #Hss, Hr, Hrauth, Hcl, #Hmembers, #Hisc, Hbe, Hnew, Hck, Hdirs⟩
   iunfold bootRaftBuiltR at Hr
   iNamed Hr
   iunfold bootClusterDoneR at Hcl
@@ -348,7 +351,7 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
   iunfold srvMembersDir at Hmembers
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hc Hlok Hreg Hrauth Hmlock Hpeers Hcl Hrc Hcid Hclg Hvcn
     Hrms Hmembers Hisc HclBe Hmem HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt
-    Hnew Hlate Hpath Hbfile Hdirs
+    Hnew Hck Hlate Hpath Hbfile Hdirs
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr
   · iexact Hprt

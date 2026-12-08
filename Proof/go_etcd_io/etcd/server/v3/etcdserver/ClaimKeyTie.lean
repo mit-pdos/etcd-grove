@@ -277,20 +277,37 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
-/-- **The backend's claim key holds the claim ghost** (claim tie step 4 (backend claim key), `sorry`):
-`schema.UnsafeReadLeasePrimaryClaim`, under the batch lock of the server's current backend (`claimRangeSpec`'s
-token `Tok`), with the apply thread's half of the claim ghost `γcl` at `c` (pinned by the server's claim
-invariant, which holds the other half), reads the number `c` (`ApplyLeasePrimary`'s `prev`). -/
-theorem srvClaimKey_tie :
-    ∀ (r : GoInterfaceOk) (Tok : IProp GF) (s : Loc) (γcl : GName) (c : w64),
+/-- **The backend's claim key holds the claim ghost** (claim tie step 4, ledger 2026-12-08, "Step 4, before →
+after": restated over the server's backend, no longer any reader): `schema.UnsafeReadLeasePrimaryClaim`, through a
+reader whose claim read returns the bytes the data `S` stores (`claimRangeSpecV`, the batch transaction's under the
+lock at `S`: `bt_claimRangeV`), with the batch lock's half of the backend's claim ghost at `S`'s claim (`metaCk π S`,
+`metaTMR`'s row) and the apply thread's half at `c`, reads the number `c` (`ApplyLeasePrimary`'s `prev`). -/
+theorem srvClaimKey_tie (hU : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG)) :
+    ∀ (r : GoInterfaceOk) (Tok : IProp GF) (P : backend.BParams) (S : backend.Data) (π : ApplyPhys) (c : w64),
+    P.hk go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-        □ claimRangeSpec r Tok ∗ Tok ∗ srvLeaseClaimInv s γcl ∗ dghostVar γcl (DFrac.own (1 : Qp).half) c }}
+        □ claimRangeSpecV r Tok (backend.dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
+          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) ∗ Tok ∗
+        metaCk π P S ∗ dghostVar π.ck (DFrac.own (1 : Qp).half) c }}
       (App (Val (@! go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadLeasePrimaryClaim))
         (Val #(GoInterface.ok r)))
     {{ (index member : w64) (ok : Bool), RET (PairV (PairV #index #member) #ok);
-        ⌜index = c⌝ ∗ Tok ∗ dghostVar γcl (DFrac.own (1 : Qp).half) c }} := by
-  sorry -- claim tie step 4 (backend claim key)
+        ⌜index = c⌝ ∗ Tok ∗ metaCk π P S ∗ dghostVar π.ck (DFrac.own (1 : Qp).half) c }} := by
+  intro r Tok P S π c hk
+  wp_start_folded as ⟨#Hcr, HT, HL, Hc⟩
+  iunfold metaCk at HL
+  ihave %Heq := dghostVar_agree _ _ _ _ _ $$ HL Hc
+  rw [claimOfP_hk hk] at Heq
+  wp_apply (UnsafeReadLeasePrimaryClaim_val hU r Tok _) $$ [HT] as %index %member %ok ⟨%Hv, HT⟩
+  · iframe HT; iframe #
+  iapply HΦ
+  iframe HT Hc
+  isplitr
+  · ipureintro; rw [Hv.1, Heq]
+  iunfold metaCk; iexact HL
 
 /-- **A loaded backend's claim key is its log's claim** (claim tie step 4 (backend claim key), `sorry`; helper (b)
 of the piece-1 ledger entry): `schema.ReadLeasePrimaryClaim`, through a meta reader `rt` of the backend whose data

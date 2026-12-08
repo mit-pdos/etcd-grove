@@ -312,6 +312,9 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     revAuth E x.log ∗
     snapAuthRowM E.authMode s E ua ast γr A' d'
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) g ∗
+    -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the new backend's claim ghost, at the image's
+    -- claim
+    dghostVar π0.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D) ∗
     RD0 ∗ apply.uberOwn E up x.chain)
     -- (the mvcc merge) `lean`'s post also held the watchable store's own closer's parts (`wsk`'s
     -- `stopc`, `mvcc.stopCloser`, `mvcc.wsWaiter`, from `restorePre_of_apply`): over the API the
@@ -358,8 +361,8 @@ theorem srvSnapAppliedG_off (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci 
       srvSnapApplied s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl := by
   unfold srvSnapAppliedG srvSnapApplied
   iintro ⟨%γ', %TM', %E', %b', %st', %d', %x', %cs', %L, %Hp, H⟩
-  obtain ⟨-, p, P, f, c', RO, RW, γl, rfl⟩ := Hp.1
-  have e : srvOpenQ (E.onBe p P f c' RO RW γl).authMode = (1 : Qp).half := by
+  obtain ⟨-, p, P, f, c', RO, RW, γl, γk, rfl⟩ := Hp.1
+  have e : srvOpenQ (E.onBe p P f c' RO RW γl γk).authMode = (1 : Qp).half := by
     show srvOpenQ E.authMode = _; rw [hoff]; rfl
   rw [e, isServerM_false, srvApplyKVM_false, srvRestM_false]
   iexists γ', TM', _, b', st', d', x', cs', L

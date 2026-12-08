@@ -884,7 +884,9 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
   iprop(∃ (B : mvcc.KBReal) (bh lgh : Loc) (gx : GName),
     ⌜E.BkTie = srvBkTie B ∧ ciKeys B.P ∧ storage.hooksParams B.P ∧
       E.Pk B = batchLockInv γ (metaTMR cl γ.ph B.γB B.P) ∧
-      γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls⌝ ∗
+      γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls ∧
+      -- (claim tie step 4, ledger 2026-12-08) the environment's claim-key ghost the backend's
+      E.γck = γ.ph.ck⌝ ∗
     structFieldRef EtcdServer go!"beHooks" s ↦□ bh ∗
     storage.isBackendHooks bh
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩
@@ -906,7 +908,7 @@ theorem srvBeHooked_names (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) 
   icases H with ⟨%B, %bh, %lgh, %gx, %Hp, -⟩
   iexists B
   ipureintro
-  exact ⟨Hp.1, Hp.2.2.2.2.1, Hp.2.2.2.2.2⟩
+  exact ⟨Hp.1, Hp.2.2.2.2.1, Hp.2.2.2.2.2.1⟩
 
 /-- (the claim tie's ghost) **What `NewUberApplier`'s wand takes to make the server the uber applier's
 `LeasePrimaryApplier`** (`apply.lpOk`; persistent): the package, the server's current backend with its hooks

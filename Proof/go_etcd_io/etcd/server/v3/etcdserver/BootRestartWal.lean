@@ -75,6 +75,7 @@ theorem bootBackendNew_metaSlot (cl : Cluster) (N : Nat) (γA : ApplyNames) (d :
       metaSlot d.γB d.P d.be ∗ (metaSlot d.γB d.P d.be -∗ bootBackendNew cl N γA d D Ir) := by
   iintro Hn
   iunfold bootBackendNew at Hn
+  icases Hn with ⟨Hn, Hck⟩
   iunfold backend.newPostK at Hn
   iunfold backend.newPostKM at Hn
   icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl⟩
@@ -104,6 +105,9 @@ theorem bootBackendNew_metaSlot (cl : Cluster) (N : Nat) (γA : ApplyNames) (d :
     · iexact HOh
     · iexact HOs
   iunfold bootBackendNew
+  isplitr [Hck]
+  rotate_left
+  · iexact Hck
   iunfold backend.newPostK
   iunfold backend.newPostKM
   iframe HB HSC HV HH HRB HRd HDl HFk HSr HCl

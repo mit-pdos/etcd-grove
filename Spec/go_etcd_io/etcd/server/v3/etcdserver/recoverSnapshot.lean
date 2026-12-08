@@ -92,7 +92,7 @@ def recSnapPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Lo
     (Ir : BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(rsbRecPre cfg bo hk md γo P0 W0 Pk0 X Y t Pn D W
       (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB Pn (Ir γB)))
-      (snapOpenK cl γA π0 Pn Ir) γd R' ∗
+      (snapOpenK cl γA π0 Pn D Ir) γd R' ∗
     ghostVar π0.mt (1 : Qp).half π0.m0.1 ∗ dghostVar π0.wr (DFrac.own 1) false ∗
     □ (bootIdx γA.reg γA.dn π0.m0.1 -∗ ⌜π0.m0.1 = W64 0⌝ ∨ □ CP π0.m0.1 π0.m0.2 rt) ∗ Kr)
 
@@ -103,7 +103,9 @@ open token and write-back tokens back from the futures, and its meta reads at th
 def recSnapNew (γ' : ApplyNames) (γB : BNames) (Pn : BParams) (W Pk : BNames → IProp GF) (b : Loc)
     (D : Data) : IProp GF :=
   iprop(newPostK γB Pn W Pk (fun γB => iprop(bOpen γB 1 ∗ ownToks γB.wb wbInit)) b D ∗
-    bootMetaAt γ' γB Pn b (rsbBe b))
+    bootMetaAt γ' γB Pn b (rsbBe b) ∗
+    -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the new backend's claim ghost, at `D`'s claim
+    dghostVar γ'.ph.ck (DFrac.own (1 : Qp).half) (claimOfP Pn D))
 
 /-- (B4-R R4 task 4, 2026-12-05, ledger "`recoverSnapshot.specAtM`") **The recovery's resources, in any mode**:
 `recSnapPre`'s, with `RecoverSnapshotBackend`'s bundle in the mode family `bm` (`rsbRecPreM`: the backend path's claim
@@ -117,7 +119,7 @@ def recSnapPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : L
     (Ir : BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t Pn D W
       (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB Pn (Ir γB)))
-      (snapOpenK cl γA π0 Pn Ir) γd R' c2 s2 bm Qc Qr ∗
+      (snapOpenK cl γA π0 Pn D Ir) γd R' c2 s2 bm Qc Qr ∗
     ghostVar π0.mt (1 : Qp).half π0.m0.1 ∗ dghostVar π0.wr (DFrac.own 1) false ∗
     □ (bootIdx γA.reg γA.dn π0.m0.1 -∗ ⌜π0.m0.1 = W64 0⌝ ∨ □ CP π0.m0.1 π0.m0.2 rt) ∗ Kr)
 
@@ -126,7 +128,9 @@ the constructor's post at `tg` (`newPostKM`; `recSnapNew` is the tag `none`, `re
 def recSnapNewM (γ' : ApplyNames) (γB : BNames) (Pn : BParams) (W Pk : BNames → IProp GF) (b : Loc)
     (D : Data) (tg : Option Fs.Ino) : IProp GF :=
   iprop(newPostKM γB Pn W Pk (fun γB => iprop(bOpen γB 1 ∗ ownToks γB.wb wbInit)) b D tg ∗
-    bootMetaAt γ' γB Pn b (rsbBe b))
+    bootMetaAt γ' γB Pn b (rsbBe b) ∗
+    -- (claim tie step 4) the apply thread's half of the new backend's claim ghost, at `D`'s claim
+    dghostVar γ'.ph.ck (DFrac.own (1 : Qp).half) (claimOfP Pn D))
 
 theorem recSnapNew_eq (γ' : ApplyNames) (γB : BNames) (Pn : BParams) (W Pk : BNames → IProp GF) (b : Loc)
     (D : Data) : recSnapNew (GF := GF) γ' γB Pn W Pk b D = recSnapNewM γ' γB Pn W Pk b D none := rfl

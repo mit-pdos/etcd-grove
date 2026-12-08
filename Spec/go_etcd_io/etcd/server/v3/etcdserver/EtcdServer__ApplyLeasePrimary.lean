@@ -49,11 +49,14 @@ abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
     (dq : DFrac) (c : w64) (Pre Q Post : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E ∗
       ⌜E.f ≠ func.nil⌝ ∗ srvLeaseFacts s E.γcl E.lg E.authMode.isOn ∗
-      dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗
+      dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗
+      -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim-key ghost
+      dghostVar E.γck (DFrac.own (1 : Qp).half) c ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗
       E.BkTie d ∗ dghostVar E.γbe dq (bkKey d) ∗ backend.plHookRO d.γB E.f ∗ apply.bkWT d ∗ apply.bkRT d ∗
       srvApi.csContractA (E.Pk d) E.f Pre Q Post }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ApplyLeasePrimary")) (Val #member))
-  {{ RET #(); Post ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half) (c + W64 1) ∗ srvBemuReaderAt s E.γbe E.γlv ∗
+  {{ RET #(); Post ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half) (c + W64 1) ∗
+      dghostVar E.γck (DFrac.own (1 : Qp).half) (c + W64 1) ∗ srvBemuReaderAt s E.γbe E.γlv ∗
       threadTok ∗ dghostVar E.γbe dq (bkKey d) ∗ apply.bkRT d }}
 
 end spec

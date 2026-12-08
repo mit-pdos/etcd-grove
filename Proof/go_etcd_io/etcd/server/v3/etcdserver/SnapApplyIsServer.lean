@@ -61,7 +61,7 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
     iexists d', hk, lgh, d'.gx
     iframe HbhF Hbh HhkAt HB
     ipureintro
-    exact ⟨rfl, hcK, hhP, rfl, rfl, rfl⟩
+    exact ⟨rfl, hcK, hhP, rfl, rfl, rfl, rfl⟩
   icombine Hcl Hclv gives %Heq
   subst Heq
   -- (the claim tie's ghost) the lease-primary resource's form, kept (`onBe` keeps `LR`, `γcl`, `γbe`, `γlv`)
