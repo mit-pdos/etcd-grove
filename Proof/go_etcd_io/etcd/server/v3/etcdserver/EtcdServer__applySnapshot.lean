@@ -112,7 +112,9 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
     (Hp : mvcc.api.persistent.law (GF := GF)) (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
     (hWA : mvcc.api.mvccW_alloc.law (GF := GF)) (hOpen : mvcc.api.etcdStorage_open.law (GF := GF))
     (hRest : mvcc.api.backendRest_open.law (GF := GF))
-    (hj : mvcc.api.mvccBackend_join.law (GF := GF)) :
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF))
+    -- (d6 round (B) B2) the new applier's builders at the new names' channel (`envAus_tie_link`)
+    (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) :
     EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) := by
   · intro s ep ap sn sv γ ci TM E ρ γr ai at0 dsi nc cfg ss hk hi hcsz d D lgh hkb hdbo hsop hP hmmap hdd tI hmeta st b hle hp al ast lp cl x A r0 hRO A' u hxA hst hnl hbr hlp γp hrbw stp γd γt img nt hnt halarm halbi hmbP hmemb memI himg hpeer hvoters γn t c rs dir ps idm hdir hdok hps hlid msi cs0 fg quota wad hbuq hAA' hiA hA' hleaseI hpre0 hlmk hany hauthI γnc γw q hns rt hrt
     iintro %Φ Hpre HΦ
@@ -272,7 +274,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         intro _ p hp
         obtain ⟨x, hx, hx1⟩ := List.mem_map.1 (hperm'.mem_iff.2 (List.mem_map.2 ⟨p, hp, rfl⟩))
         exact ⟨x, hx, hx1, by rw [hx1, tableReq_of_mem hnT' hp]⟩
-      ihave Hpost := (srvSnapApplied_of_walk hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg Hp s ep sv hcsz γ ci TM E ρ γr cfg ss hk d D ⟨hP.2.2.1, hP.2.2.2⟩ hmbP.1 halbi.1 al ast lp cl x A hlp γp γt memI γn t c rs idm quota wad A' hxA.1 hAA' (fun k id h => by rw [hsI]; exact hnlW k id h) hA'.2 hany hon (srvIds E (appliedTableM γr A').ids) recs U
+      ihave Hpost := (srvSnapApplied_of_walk hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg Hp Hr s ep sv hcsz γ ci TM E ρ γr cfg ss hk d D ⟨hP.2.2.1, hP.2.2.2⟩ hmbP.1 halbi.1 al ast lp cl x A hlp γp γt memI γn t c rs idm quota wad A' hxA.1 hAA' (fun k id h => by rw [hsI]; exact hnlW k id h) hA'.2 hany hon (srvIds E (appliedTableM γr A').ids) recs U
         (tableReq (appliedTableM γr A')) f rfl hUok' hbkG (fun _ => hfT) hreqT) $$ [Hw]
       · iframe #
         iframe Hw
@@ -359,7 +361,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
       isplitr; · iintro !> -; iapply BigSepL.bigSepL_nil; iempintro
       iintro !>; iapply BigSepL.bigSepL_nil; iempintro
     iintro !> ⟨Hw, Hrcv, Htk, Hboot, HwT, Hrtm⟩
-    ihave Hpost := (srvSnapApplied_of_walk hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg Hp s ep sv hcsz γ ci TM E ρ γr cfg ss hk d D ⟨hP.2.2.1, hP.2.2.2⟩ hmbP.1 halbi.1 al ast lp cl x A hlp γp γt memI γn t c rs idm quota wad A' hxA.1 hAA' (fun k id h => by rw [hids]; exact hnlE k id h) hA'.2 hany hon [] [] [] (fun _ => 0) (fun _ => 0) hLr hUok hbkG
+    ihave Hpost := (srvSnapApplied_of_walk hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg Hp Hr s ep sv hcsz γ ci TM E ρ γr cfg ss hk d D ⟨hP.2.2.1, hP.2.2.2⟩ hmbP.1 halbi.1 al ast lp cl x A hlp γp γt memI γn t c rs idm quota wad A' hxA.1 hAA' (fun k id h => by rw [hids]; exact hnlE k id h) hA'.2 hany hon [] [] [] (fun _ => 0) (fun _ => 0) hLr hUok hbkG
       (fun h => by rw [hlgE] at h; cases h) (fun h => by rw [hlgE] at h; cases h)) $$ [Hw]
     · iframe #
       iframe Hw
@@ -425,10 +427,11 @@ theorem EtcdServer.applySnapshot.wp_proof
     (Hp : mvcc.api.persistent.law (GF := GF)) (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
     (hWA : mvcc.api.mvccW_alloc.law (GF := GF)) (hOpen : mvcc.api.etcdStorage_open.law (GF := GF))
     (hRest : mvcc.api.backendRest_open.law (GF := GF))
-    (hj : mvcc.api.mvccBackend_join.law (GF := GF)) :
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF))
+    (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) :
     EtcdServer.applySnapshot.spec (GF := GF) (hG := hG) :=
   ⟨EtcdServer.applySnapshot.wp_proofEmpty hIES,
-    EtcdServer.applySnapshot.wp_proof_snapM hIES hLg hInfo hU64 hGI hGT hOSB hOn hSave hPut hBUR hID hName hSafe hSB hLR hGTP hSTP hCIg hNAB hAR hNAuB hNMB hCSB hClose hCRec hRAP hAP hMID hNUA hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hLead hTerm hFS hAG hRec hTODO Hp hsh hWA hOpen hRest hj⟩
+    EtcdServer.applySnapshot.wp_proof_snapM hIES hLg hInfo hU64 hGI hGT hOSB hOn hSave hPut hBUR hID hName hSafe hSB hLR hGTP hSTP hCIg hNAB hAR hNAuB hNMB hCSB hClose hCRec hRAP hAP hMID hNUA hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hLead hTerm hFS hAG hRec hTODO Hp hsh hWA hOpen hRest hj Hr⟩
 
 end proof
 

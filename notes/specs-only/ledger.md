@@ -26731,3 +26731,13 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `hAA'`. Proof-internal threading that Spec files reach (one line each): `snapWalkPost` (`SnapApplyDefs`) gains `lendHalf ρ.lw
   false ∗ unbumpWit ρ.lw` after `srvBeAddr s ↦{½} …`; `snap_applyKV`'s `hEw` at `E.stq = ⅛` (was ¼, d6 a5's `stq`);
   `applySnapshot_walk` takes `hp` and `hiA`; new walk-local lemmas `wp_ci_swapRL`, `srvBeOwnLent_lend`, `snap_relink` (no text).
+- **2026-12-08, B2 layer C, threading correction (the γ vs γ′ risk, settled): the applier's channel at the post's names.**
+  `srvChan γA lw`'s `I`/`O` hold `applyThread γA s`, whose `curOwn γA` is at `γA.ph`; after `applySnapshot`'s swap the
+  protocol's physical names are `γ'.ph` (`beSucc γ E γ' E'`), so a channel at the old `γ` can never be closed again (the
+  invariant's half of `γ.cur` is at `γ'.ph`), and `run`'s next batch needs `srvApplyKVC … ρ.wait B.γ ρ.lw …` at the current
+  names (`EtcdServer__run.lean:367`). The layer C threading put the posts at the pre-state's `γ`. Correction (no new content,
+  the threading's intent): Spec `EtcdServer__applyAll.lean`, `applyAll.spec`'s and `applyAll.specSnapM`'s posts:
+  `srvApplyKVC C s E' ρ.wait γ ρ.lw x' sa'` → `… ρ.wait γ' ρ.lw …`, `srvApplyKVM s E' ρ.wait γ ρ.lw x' …` → `… γ' …`;
+  `SnapApplyDefs.srvSnapAppliedG` (reached by `applySnapshot.specSnapM`'s post): `srvApplyKVM s E' ρ.wait γ ρ.lw x' …` →
+  `… γ' …`; `run`'s `applyResR` at `B.γ` (was `C.γ`). The snapshot walk builds the new applier at `srvChan γ' ρ.lw`
+  (`NewUberApplier.spec` is at any channel; `snap_applyKV` at any `γA`).

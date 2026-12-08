@@ -287,8 +287,10 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     backend.bPath d'.γB.db bp ∗ backend.bFile d'.γB bp ∗ alarmBeOn al d'.be ∗
     -- (2026-11-01, J8a) the old KV's reader resource of the auth store (`NewUberApplier` takes none)
     E.RD ∗
-    (∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 (srvApi.srvChan γ ρ.lw) opts' -∗
-      apply.uberIs E1 (srvApi.srvChan γ ρ.lw) up' opts' ∗ apply.uberOwn E1 (srvApi.srvChan γ ρ.lw) up' (apply.alarmChain E1.authOn false false)) ∗
+    -- (d6 round (B) B2) the new applier at the new names' channel (`srvChan` reads the current physical names)
+    (∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) opts' -∗
+      apply.uberIs E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' opts' ∗
+        apply.uberOwn E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' (apply.alarmChain E1.authOn false false)) ∗
     srvUberApplyAddr s ↦ (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) ∗
     -- what is left of the old applier's: (P6.2, 2026-11-03) the auth row by the mode
     -- (`snapAuthRowM`: on, the new backend's at the image's state; until then the old one's
@@ -324,7 +326,7 @@ def srvSnapAppliedG (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfState ep cs' ∗ csOptA cs' DFrac.discard sv.Metadata'.ConfState' ∗
     applyThread γ' st' ∗ applyBackend γ' ci b' ∗ srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
-    srvApplyKVM s E' ρ.wait γ ρ.lw x' (kvAuth γr.kv A') ∗ srvRestM E' γr A' ∗
+    srvApplyKVM s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') ∗ srvRestM E' γr A' ∗
     -- (the mvcc merge) `lean`'s `srvKVCloserW s E'` was here: over the API the close right is the
     -- apply thread's `mvccOpen` (`srvApplyKVM`'s `cmpOwn`)
     srvStopChans γr.raft.raft.cl γ' d' ∗ backend.bOpen d'.γB (srvOpenQ E'.authMode) ∗

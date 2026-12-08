@@ -122,6 +122,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     (hFS : EtcdServer.ForceSnapshot.spec (GF := GF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
     (Hp : mvcc.api.persistent.law (GF := GF))
+    (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (s ep : Loc) (sv : SnapshotM)
     (hcsz : storage.csIdCount sv.Metadata'.ConfState' ≤ storage.csIdMax) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
@@ -197,7 +198,25 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk $$ []
   · iframe #
   -- step 3: the new applier's options
-  ihave #Hbo' := snap_backendOptsOk (γL := γL) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
+  ihave #HsrvA := Hsrv
+  iunfold isServerM at HsrvA
+  icases HsrvA with ⟨%HρA, -, -, ⟨%vA, HfA⟩, -⟩
+  iunfold srvFieldsAtM at HfA
+  icases HfA with ⟨-, -, -, -, -, %HenvA, -⟩
+  -- (d6 round (B) B2) the store's builders at the new names' channel (`envAus_tie_link`): the new applier's options
+  ihave ⟨#HwTieP, %HwOkP⟩ := srvKVInvsM_winTie s E γr $$ Hkvi
+  ihave #HsrvLp := Hsrv
+  iunfold isServerM at HsrvLp
+  icases HsrvLp with ⟨-, -, #HlpS, -⟩
+  iunfold srvLatePub at HlpS
+  icases HlpS with ⟨%nmS, #HnmS, %HnmSf⟩
+  ihave #HCIi := HCI'
+  iunfold isServerCI at HCIi
+  icases HCIi with ⟨-, -, #HinvN, -⟩
+  ihave #HausN := (haveI := HwOkP.1; haveI := HwOkP.2.1; haveI := HwOkP.2.2.1; haveI := HwOkP.2.2.2;
+    srvApi.envAus_tie_link Hp Hr E _ HenvA.2.2.1.2.1 (snapγ γ π0 d'.γB) TRow.triv γr.raft.raft ρ.lw nmS HnmSf.1
+      (by rw [HenvA.2.2.1.2.2]; simp only [ReqNames.raft, HρA])) $$ [$HkS $HwTieP $HinvN $HnmS]
+  ihave #Hbo' := snap_backendOptsOk (γL := γL) (Ch := srvApi.srvChan (snapγ γ π0 d'.γB) ρ.lw) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
     s γ ci TM E ρ γr π0 d'.γB d.P d' (mvcc.api.mvccW d'.gx) g opts' lg al ast lp cl rfl hgnn
     (by rw [hP']; exact hlp) (by rw [hP']; exact halb)
     ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ $$ []

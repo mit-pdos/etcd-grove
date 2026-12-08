@@ -1352,8 +1352,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     $$ [HbeA HnAl] as %ua' ⟨HbeA, HnAl, %up', %opts', %Hua', %Hopts', Hube⟩
   · iframe #; iframe HbeA HnAl
   ihave HnAl := alarmEmpty_beOn al d'.be $$ HnAl
-  ihave Hube : iprop(∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 (srvApi.srvChan γ ρ.lw) opts' -∗
-      apply.uberIs E1 (srvApi.srvChan γ ρ.lw) up' opts' ∗ apply.uberOwn E1 (srvApi.srvChan γ ρ.lw) up' (apply.alarmChain E1.authOn false false))
+  ihave Hube : iprop(∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) opts' -∗
+      apply.uberIs E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' opts' ∗ apply.uberOwn E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' (apply.alarmChain E1.authOn false false))
       $$ [Hube]
   · iintro %E1 Hbo
     icases Hube $$ %E1 Hbo with ⟨Hu, %ns, %cr, %hz, Ho⟩
