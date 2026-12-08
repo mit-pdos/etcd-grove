@@ -8,6 +8,140 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-08: hNS H7 N1 Gap 1: `WalAbsD`'s `nameBound` records the first segment's index 0 (proposed, awaiting coordinator-E's OK)
+
+- **Spec (an invariant, not a spec).** `WalAbsD` (`Proof/go_etcd_io/etcd/server/v3/storage/wal/Abs.lean:914-973`), the
+  static relation inside `walInv`. Its name clauses now (Abs.lean:925-926, 970):
+  ```
+  nameBound : ∀ k (g : SegG), lay.segs[k]? = some g → ∃ sq ix : Nat,
+    g.name = walFileName sq ix ∧ ix < 2 ^ 64 ∧ (0 < lay.first + k → walLastIdx ((histM d).take (segStart lay.cuts (lay.first + k))) + 1 ≤ ix)
+  seqName : ∀ k (g : SegG), lay.segs[k]? = some g → ∃ ix : Nat, g.name = walFileName (lay.first + k) ix
+  ```
+  The index of segment `first + k = 0` is bounded only by `ix < 2^64`.
+- **Proposed text.** A new last field, after `tgtPre` (so no destructuring of `nameBound`, 22 sites, moves):
+  ```
+  /-- The first segment, while not purged, is `Create`'s: named with index 0 (hNS H7 N1 Gap 1). -/
+  nameZero : lay.first = 0 → ∀ g, lay.segs[0]? = some g → ∃ sq, g.name = walFileName sq 0
+  ```
+  With `seqName` it gives `walFileName 0 0`. (Equivalently `nameBound`'s last conjunct could become `(lay.first + k = 0 →
+  ix = 0) ∧ (0 < …)`, but that changes all 22 `obtain ⟨sq, ix, …⟩ := ….nameBound` patterns.)
+- **Why `Unsaved` needs it.** `unsaved.go:44-50` (the fork at `d60ae0595`; Lean `Code/go_etcd_io/etcd/server/v3/storage/wal.lean:2071`):
+  `seq, index, err := parseWALName(names[0])` … `if seq != 0 || index != 0 || !isValidSeq(lg, names) { return false, nil }`.
+  Option 1's conjunct (entry "N1 rev. 6") needs `(true, nil)` or a `¬ FsNoErrOn` witness on a fresh WAL; the `false, nil`
+  return at :49 has neither, so the proof must refute `index ≠ 0`, and nothing in the invariant does
+  (`UnsavedFresh.lean`'s header).
+- **Why it holds of the code.** Segment `first + k = 0` exists only before any purge (`lay.first = 0`) and is the one
+  `Create` makes: `wal.go:159` `p := filepath.Join(tmpdirpath, walName(0, 0))` (`createLay_abs`, `createLay`: one segment,
+  `first = 0`). Every other step keeps segment 0's name or never makes one at `first + k = 0`: `cut` (`wal.go:1241-1310`,
+  `walName(w.seq()+1, next+1)`) appends at `k = |segs| ≥ 1`; a purge (`walAbsD_purge`, `purgeLay`) drops the front and
+  raises `first` (`first ≥ 1` after, the clause vacuous); `Save`/`Sync`, the tail's writes, resizes and syncs replace
+  only the last segment by one of the same name (`seqName_tail`'s premise `hname`); a crash (`crashTo_start`,
+  `walAbsD_raise`) and the `with`-updates (`setPg`, `setCut`, `walAbsD_unl`) keep the names; the full layout
+  (`walAbsD_full_step`) gets segment 0 from the removed ones' `hF` (`pg ≠ []`) or from the new layout (`pg = []`).
+- **Proof sites to redo** (every construction of `WalAbsD`, all in `Proof/go_etcd_io/etcd/server/v3/storage/wal/`):
+  named-field `refine { … }` (add `nameZero := …`): `CreateLay.lean:75` (`createLay_abs`: from `createLay`'s name),
+  `CutLay.lean:127` (`cutLay_abs`: segment 0 old, `habs.nameZero`), `PurgePure.lean:58` (`walAbsD_purge`: vacuous,
+  `first + 1 ≠ 0`), `SaveAbs.lean:373` (`walAbsD_sync`), `TailSyncWin.lean:94` (`walAbsD_syncW`), `TailSyncLayP.lean:98`
+  (`walAbsD_syncP`); positional `⟨…⟩` (one more component): `Abs.lean:978` (`WalAbsD.setPg`), `Abs.lean:985`
+  (`WalAbsD.setCut`), `OpenUnl.lean:36` (`walAbsD_unl`), `TailSyncIdle.lean:57` (`walAbsD_syncIdle`), `CrashPure.lean:942`
+  (`walAbsD_raise`), `SaveAbs.lean:217` (`walAbsD_snoc`), `PurgeFull.lean:109` (`walAbsD_full_step`), `TailStepPure.lean:243`
+  (`walAbsD_tail`, with a `nameZero_tail` beside `seqName_tail`, :215), `RzStepPure.lean:82` (`walAbsD_win`). Structure
+  updates keep it with no edit: `PurgeCrash.lean:72`, `BrokenPure.lean:266`. 15 sites, an estimated 60-100 lines.
+- **Axioms that would move** (scan on the VM, 2026-12-08, a scratch collection `roots .` / `axioms ^$` / `nomention
+  WalAbsD` / `nomention WalAbsD.nameBound` over an up-to-date build of `bed78b9e54`; log
+  `/shared/tmp/zeldovich-coordinator/nomode-n3/logs/h7/n1/gap1-scan.log`): 5 axioms mention `WalAbsD`, so a new field
+  changes their meaning (fingerprints now, T3's three at their pending values): `bootstrap.wp_proofOne`
+  16622670992682038933, `bootstrap.wp_proofRestart` 10179259843022269713, `bootstrap.wp_proofUnserved`
+  12909296776862915334, `bootstrap.wp_proof_dist` 13915039719521139865, `etcd_dist.Serve_dist.wp_proof`
+  18092375743758645478. **The four `bootstrap` axioms are T3's, frozen** (H7 helper rules: their meaning must not
+  change): this needs coordinator-E's ruling. Any other place for the fact inside `walInv` reaches the same five.
+- **Decision.** Pending.
+
+## 2026-12-08: hNS H7 N1-b: a directory read raises no error under `FsNoErrIno` (proposed, awaiting coordinator-E's OK)
+
+- **Spec.** A new proved lemma in `GooseLang/Ext/Fs/` (a proved specs file, new: `NoErrSpecsDirRead.lean`; no change to
+  `Impl.lean`, `Assumptions.lean` or any trusted definition), the ghost coherence `PhOkS` strengthened (proved, untrusted),
+  and four specs strengthened in place: `wp_dirReadS`'s family, `os.Open.wp_dirErrS`, `os.File.Readdirnames.wp_dirS`,
+  `fileutil.ReadDir.spec`, then (N1-c) `readWALNames.spec`.
+- **The new lemma** (in the style of `openat_noErr`, `TreeSharedAt.lean:55`, a step lemma under a state fact):
+  ```
+  /-- Every step of a directory read on a covered fd whose untouched names were all seen ends with errno 0 or
+  `ENOENT`, when every inode is covered (`NoIoErr`'s `DirReadNext` clause). -/
+  theorem dirReadNext_noErr {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i, Sio.ino st i)
+      {fd : w64} {df : OsDirFd} {u s r : GoString → Bool} {h st e' h' st'}
+      (hdf : st.proc.dfds !! fd = some df) (hcur : df.rd.cur st df.ino = some (u, s, r))
+      (hus : ∀ b, u b = true → s b = true)
+      (hs : S.step tf "DirReadNext" (#fd) h st () e' h' st' ()) :
+      ∃ (b : GoString) (dn e : w64), e' = Val (PairV (#b) (PairV (#dn) (#e))) ∧ (e = 0 ∨ e = ENOENT)
+  ```
+  Proof: a successful step exists from `st` (`IsFsStep "DirReadNext"`, `Impl.lean:1200-1211`): a name `b` with `s b ∧ ¬ r b`
+  if there is one; else every `b` with `u b` (so `s b`, `hus`) has `r b`, which is the end's premise; both have errno 0
+  (`ErrnoZero`, `Assumptions.lean:135-141`). The fd is covered (`IoCovers "DirReadNext"`, `Assumptions.lean:120-121`, by
+  `hS`), so `NoIoErr` (`Assumptions.lean:273-276`, through `noIoErr_step`, `NoIoErrSpecs.lean:51`; `FsStepSat`,
+  `FilteredSem.lean:40`) makes every step `ErrnoZero`. It unfolds `OsDirRead.cur` (`Impl.lean:810`), `present`
+  (`Impl.lean:806`), `IsFsStep`, `ErrnoZero`, `IoCovers`; nothing trusted changes.
+- **Which condition.** `IoCovers` covers `DirReadNext` by inode (`S.ino st df.ino`), no path: so `FsNoErrIno`
+  (`FsNoErrOn (fun _ => False)`, `FsNoErr.lean:44`) gives it, and the witness of a failed read is `¬ FsNoErrIno`, which
+  `FsNoErrOn Ps` refutes for every `Ps` (`FsNoErrOn.mono`).
+- **Why `hus` needs a ghost change.** `u ⊆ s` holds of every reachable state (a read starts with `u = s = present`,
+  `OsDirRead.cur` at `.idle`; `OsDirFd.note`, `Impl.lean:722-729`, only shrinks `u` and grows `s`; the read step keeps
+  both), but the wp proofs see the state only through `PhOkS` (`Ghost.lean:1137-1144`), which constrains `u`, `s` only on
+  the claim's names `N` (and only while nothing wrote them), and `Unsaved`'s claim is `.except X`. Proposed: `PhOkS`'s
+  `.reading` arm gains `(∀ b, u b = true → s b = true)`; its preservation is `phOkS_note` (`TreeSharedLog.lean:215`) and
+  the read steps' obligations (`wp_dirReadS`'s `hname`/`herr`, `TreeSharedRead.lean:32`, in `wp_osDirReadNextBlind'`
+  :243, `wp_osDirReadNextGenS'` :302, `wp_osDirReadNextS'` :423), `PhOkS.congr` (`Ghost.lean:1232`), `TreeSharedOpenDir.lean`.
+- **ENOENT.** `ErrnoZero "DirReadNext"` admits `ENOENT` (a read of a removed directory is not an I/O error), so the lemma
+  gives `e = 0 ∨ e = ENOENT`. `ENOENT` cannot reach `Readdirnames`' error arm on a directory we hold a path to: the
+  semantics allows it only for an unreachable directory (`Impl.lean:1208`, `e = ENOENT → ¬ Reach st.fs.roots st.tree
+  df.ino`; Go example `examples/osfs/semantics/meta_enoent.go`, decided 2026-11-14), and a spine `osPathS R d dq j` gives
+  `st.lookup d = some (.dir j)` (`pathFdNames_of`, `TreeSharedAt.lean:400`), hence `Reach` (`reachFrom_of_lookup`,
+  `TreeSharedLog.lean:281`); `wp_osDirReadNextChildS` (`TreeShared.lean:586`) already excludes `ENOENT` this way, through
+  `wp_osDirReadNextGenS'`'s `WGone`. `Readdirnames.wp_dirS` holds no spine today, so it gains one (below).
+- **Specs before/after.**
+  - `wp_dirReadS` (and its wrappers, `TreeShared.lean:565/586/631`): the errno arm `⌜e ≠ 0 ∧ v = rdErr e ∧ (e = ENOENT →
+    WGone)⌝` → `⌜e ≠ 0 ∧ v = rdErr e ∧ (e = ENOENT → WGone) ∧ (FsNoErrIno → e = ENOENT)⌝`.
+  - `os.Open.wp_dirErrS` (`Proof/os/NsS.lean:323`), error arm `∃ e : w64, ⌜e ≠ 0 ∧ f = null⌝ ∗ os.errnoPathErr err e` →
+    `∃ e : w64, ⌜e ≠ 0 ∧ f = null⌝ ∗ os.errnoPathErr err e ∗ ⌜¬ (FsNoErrOn (· = p) ∧ PathFits p)⌝` (by cases, over the
+    existing `os.Open.wp_dirSNE`, `Proof/os/NsSNE.lean:98`, over `wp_osOpenDirSNE`; no new extension lemma).
+  - `os.File.Readdirnames.wp_dirS` (`Proof/os/NsS.lean:403`): pre and post gain `osPathS R name dqp j` (the caller's
+    spine, given back); error arm `(∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e) ∗ ∃ r0 rs, osDirFdS fd j (.reading N r0 rs)`
+    → `(∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e ∗ ⌜¬ FsNoErrIno⌝) ∗ ∃ r0 rs, osDirFdS fd j (.reading N r0 rs)`.
+  - `fileutil.ReadDir.spec` (`Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/ReadDir.lean:55`), error arm `⌜err ≠
+    interface.nil⌝ ∗ fmtErrorOkOrNil err ∗ errTreeTerm err` → `⌜err ≠ interface.nil ∧ ¬ (FsNoErrOn (· = d) ∧ PathFits d ∧
+    FsNoErrIno)⌝ ∗ fmtErrorOkOrNil err ∗ errTreeTerm err` (Go: `os.Open`'s error or `Readdirnames`' error; `Close`'s,
+    deferred, is dropped). It already holds `osPathS R d dq j`, which it lends to `Readdirnames`.
+  - N1-c, `readWALNames.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/readWALNames.lean:49`), error arm `∃ e :
+    GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ errOk e ∗ errIsTerm (GoInterface.ok e)` → the same `∗ ⌜¬ (FsNoErrOn (· = d) ∧
+    PathFits d ∧ FsNoErrIno) ∨ ∀ b, N.Mem b → (h.cur !! b).isSome → ¬ walNameParses b⌝`: its two errors are `ReadDir`'s
+    (`wal/util.go`'s `readWALNames`, its first return) and `ErrFileNotFound` when no name of the directory parses (the
+    second; `WalNamesOut`'s own vocabulary, `readWALNames.lean:33`).
+- **Axioms that would move.** `PhOkS` is reached by 35 axioms (scan as for Gap 1, `nomention PhOkS`, log
+  `/shared/tmp/zeldovich-coordinator/nomode-n3/logs/h7/n1/scan2.log`; fingerprints now, T3's three at their pending
+  values): `EtcdServer.leaseTimeToLive.wp_proof` 8860908498766295094; `EtcdServer.monitorStorageVersion.wp_proof` 4954455174459022860; `EtcdServer.rangeStream.wp_proof` 11562843668026771205; `auth.NewAuthStore.wp_proof` 13838527782884531335; `backend.newBoltLoggerZap.wp_proof` 3605338957475861148; `bootstrap.wp_proofOne` 16622670992682038933; `bootstrap.wp_proofRestart` 10179259843022269713; `bootstrap.wp_proofUnserved` 12909296776862915334; `bootstrap.wp_proof_dist` 13915039719521139865; `etcd_dist.NewPeerHandler_dist.wp_proof` 3599459752192904282; `etcd_dist.RequestProgress_dist.wp_proof` 5485240864237538849; `etcd_dist.Serve_dist.wp_proof` 18092375743758645478; `etcd_dist.Watch_dist.wp_proof` 7985778914063949099; `etcd_dist.authd.Auth_AuthEnable_dist.wp_proof` 13195432881289882621; `etcd_dist.authd.Auth_RoleAdd_dist.wp_proof` 16293645652731074012; `etcd_dist.authd.Auth_RoleGrantPermission_dist.wp_proof` 15441616093800937923; `etcd_dist.authd.Auth_UserAdd_dist.wp_proof` 13840932919427605126; `etcd_dist.authd.Auth_UserGrantRole_dist.wp_proof` 2125680496824200749; `etcd_dist.authd.KV_DeleteOn_dist.wp_proof` 2127262822870825345; `etcd_dist.authd.KV_GetOn_dist.wp_proof` 5395630621085818625; `etcd_dist.authd.KV_PutOn_dist.wp_proof` 4901984025646055796; `etcd_dist.authd.Lease_GrantOn_dist.wp_proof` 4293936845180791323; `etcd_dist.authd.Lease_LeasesOn_dist.wp_proof` 12229285931491436797; `etcd_dist.authd.Lease_RevokeOn_dist.wp_proof` 14770717763645046686; `etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof` 3115537284921700891; `etcd_dist.authd.New_user_dist.wp_proof` 5111159110464150399; `etcd_dist.authd.Txn_CommitOn_dist.wp_proof` 2141770358270483016; `etcd_dist.authd.WatchOn_dist.wp_proof` 1188625192394657575; `http.ClientGet_ok` 13601320828094871223; `http.CloseIdleConnections_ok` 13956132895075533897; `leasehttp.ClientDo.wp_proof` 13387259773877863089; `snap.Snapshotter.DBFilePath.wp_proof` 2741064716733378348; `snap.Snapshotter.ReleaseSnapDBs.wp_proof` 4407692516470843014; `snap.Snapshotter.SaveDBFrom.wp_proof` 10898940954875257931; `transport.NewTimeoutTransport.wp_proof` 15643159601675183211. Among them **T3's four `bootstrap` axioms**, frozen: this needs coordinator-E's ruling (or another
+  place for `u ⊆ s`; every ghost coherence the wp proofs read is under `osInv`, which those axioms reach). The specs
+  above (`os.Open.wp_dirErrS`, `Readdirnames.wp_dirS`, `ReadDir.spec`, `readWALNames.spec`) are proved theorems that no
+  axiom mentions by name (scan 3, `scan3.log`).
+- **Decision.** Pending.
+
+## 2026-12-08: hNS H7 N1 Unsaved bound: `wal.Unsaved.spec` takes `Fs.DirFits dir` in place of `Fs.PathFits dir` (proposed, awaiting coordinator-E's OK)
+
+- **Spec.** `wal.Unsaved.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean:47`), premise `PathFits dir` →
+  `Fs.DirFits dir` (`GooseLang/Ext/Fs/PathFitsLemmas.lean:23`: `dir.length < 3800 ∧ WinOk dir`; it implies `PathFits dir`).
+- **Why.** N1-d's witness (`openWALFiles.spec`, entry "N1-d") is `¬ (FsNoErrOn (· = child dir b) ∧ PathFits (child dir
+  b))` for a segment name `b`; option 1's conjunct refutes it only with `PathFits (child dir b)`. `PathFits dir` gives
+  `dir.length < 4096`, not room for `/` and a 37-byte `walFileName`; `DirFits dir` gives it by `pathFits_of_dirFits`
+  (`PathFitsLemmas.lean:76`, `b.length ≤ 255`).
+- **Callers.** Every caller has a `WalA` for the WAL area, whose field `fits : Fs.DirFits dir` (`Proof/go_etcd_io/etcd/
+  server/v3/storage/WalRecs.lean:156`) is the premise: `wal.Unsaved.wp_filesFw` (`Proof/go_etcd_io/etcd/server/v3/
+  etcdserver/RestartWalProbe.lean:98`, its `hpf : PathFits a.dir` :103 → `a.fits`, used at :127), so
+  `bootstrapRestartBranch.lean:343,838` (`Hpf` from `walAreaHeld_facts`, :212/:707) pass nothing new;
+  `wal.Unsaved.wp_filesLent` (`RestartWalProbeLent.lean:159`, its `a : WalA GF`, call at :186); the other
+  `wal.Unsaved.spec` hypotheses of `bootstrapRestartBranch.lean` (:172, :657, :1144, :1187, :1232, :1275) are the spec
+  itself, linked by `etcdserver/Link.lean`'s `wal.wp_Unsaved`. `walAreaFacts` (`WalAreaFresh.lean:139`) is not
+  changed (it is reached by the 5 axioms of Gap 1), and no axiom mentions `wal.Unsaved.spec` (scan 3, `nomention
+  wal.Unsaved.spec`, log `/shared/tmp/zeldovich-coordinator/nomode-n3/logs/h7/n1/scan3.log`): no axiom moves.
+- **Decision.** Pending.
+
 ## 2026-12-08: hNS H7 N1-d: `openWALFiles.spec`'s read-mode error arm names the failed open's witness (decided, coordinator-E #84 7506347044 A)
 
 - **Spec.** `go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.spec`
