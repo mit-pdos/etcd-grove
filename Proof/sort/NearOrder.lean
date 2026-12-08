@@ -714,6 +714,55 @@ theorem nearW_undone_split {f : E → Int} {U : List (Nat × Nat)} {d : Int} {a 
     · exact hin
     · exact hw I (by simp [hI])
 
+/-! ## `partialInsertionSort`'s steps (the design of `notes/sort-gap-proof.md`) -/
+
+/-- `Swap(i, i-1)` after `Less(i, i-1)` answered `true` (`i = k+1`): the smaller `s` at `k` is
+inserted into `[a, k+1]` (`insertionSort`'s inner-loop invariant). -/
+theorem pis_swap_init {f : E → Int} {D : Int} {a k : Nat} {L L' : List E} {w s : E}
+    (hD : 0 ≤ D) (hnear : nearOn f D a (k + 1) L) (hsw : IsSwapAdj L L' k w s)
+    (hlt : f s < f w) : insInv f D a (k + 1) k L' := by
+  obtain ⟨hw, hs, hs', hw', hrest⟩ := hsw
+  refine ⟨fun p q x y hap hpq hqi hpk hqk hx hy => ?_, fun q x y hkq hqi hx hy => ?_⟩
+  · rw [hrest p hpk (by omega)] at hx
+    by_cases hq1 : q = k + 1
+    · subst hq1; rw [hw'] at hy; cases hy
+      exact hnear p k x _ (by omega) ⟨hap, by omega⟩ hx hw
+    · rw [hrest q hqk hq1] at hy
+      exact hnear p q x y hpq ⟨hap, by omega⟩ hx hy
+  · have hq : q = k + 1 := by omega
+    subst hq
+    rw [hs'] at hx; cases hx; rw [hw'] at hy; cases hy
+    omega
+
+/-- The left shift crosses below `a` (`a = k+1`, `Less(a, a-1)` answered `true`): `w0` from `a-1`
+enters at `a`, within the slack below the prefix by the global pairs across the range boundary. -/
+theorem pis_cross {f : E → Int} {U : List (Nat × Nat)} {D : Int} {k i b : Nat} {L L' : List E}
+    {w0 s : E} (hU : UDisjoint ((k + 1, b) :: U)) (hib : i < b)
+    (hG : nearW f (undoneW ((k + 1, b) :: U)) D L) (hins : insInv f D (k + 1) i (k + 1) L)
+    (hsw : IsSwapAdj L L' k w0 s) : nearOn f D (k + 1) (i + 1) L' := by
+  obtain ⟨hw, hs, hs', hw', hrest⟩ := hsw
+  intro p q x y hpq ⟨hap, hqi⟩ hx hy
+  rw [hrest q (by omega) (by omega)] at hy
+  by_cases hp : p = k + 1
+  · subst hp; rw [hw'] at hx; cases hx
+    refine hG k q _ y (by omega) ?_ hw hy
+    intro I hI hc
+    have := hU I hI (k + 1, b) (by simp) q (by omega) (by omega) (by simp; omega) (by simp; omega)
+    subst this
+    simp at hc; omega
+  · rw [hrest p (by omega) hp] at hx
+    exact hins.1 p q x y hap hpq (by omega) hp (by omega) hx hy
+
+/-- A swap outside `[a, c)` keeps it near-sorted. -/
+theorem nearOn_swap_outside {f : E → Int} {D : Int} {a c k : Nat} {L L' : List E} {x y : E}
+    (h : nearOn f D a c L) (hsw : IsSwapAdj L L' k x y) (hk : k + 1 < a ∨ c ≤ k) :
+    nearOn f D a c L' := by
+  obtain ⟨_, _, _, _, hrest⟩ := hsw
+  intro p q u v hpq hw hu hv
+  rw [hrest p (by omega) (by omega)] at hu
+  rw [hrest q (by omega) (by omega)] at hv
+  exact h p q u v hpq hw hu hv
+
 end sortGap
 end EtcdGrove
 end Perennial
