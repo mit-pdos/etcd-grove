@@ -14,6 +14,9 @@ Before the H7 land request (`etc/land.sh` from the H7 worktree), in order:
 4. If `lease-s5b` (lease-timing) landed first: list the moved hashes against `lean` then, old and new; coordinator-E
    checks the set is the union of what was reviewed.
 5. `VM_CMD='TCB_CACHE= etc/gates.sh' /shared/tmp/vm-build.sh`.
+5b. N4/T4 condition (#84 7516066221): no fingerprint beyond the approved 37 moves, and `SrvKN`, `srvKeyF`,
+   `bootstrapContractK` appear in no exported result's statement (tcb-report's exported results; grep the
+   `Results`/`TopLevelRobustness` statements); record "no fingerprint moved by N4/T4" in `h7-moved-axioms.md`.
 6. The land request names #90 7504984964 and lists every moved hash (old → new) with its approval, and the removal of
    the opaque `http.urlHostOk` from `etc/tcb-baseline.txt`.
 7. STATUS: the H7 entry; `notes/n3/h7-specs.md` superseded sections; delete merged helper branches and worktrees.
