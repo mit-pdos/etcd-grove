@@ -1621,7 +1621,11 @@ store's `GetList` is still names-only.
   (2026-10-25); M0 in part: Q1-Q4 decided (D43: removal only, pre-vote and `StepDownOnRemoval =
   false` proved in the dynamic mode, the removed member's own stop). **M2 done** (2026-10-25, branch
   `membership-m2`): raft's dynamic mode with pre-vote on (M2b), `StepDownOnRemoval` off (M2c) and a
-  new cluster's boot log (M2a: `StartNode`/`Bootstrap` in either mode); D43, "M2a"-"M2c".
+  new cluster's boot log (M2a: `StartNode`/`Bootstrap` in either mode); D43, "M2a"-"M2c". A future membership change that
+  admits peers (an added member, M7's request path onward) must route the new peers' URLs through `types.NewURLs`:
+  its post gives `types.plainPeerURL`, whose host is the `http.urlHostOk` grammar the HTTP triples take, and the
+  peers' `httpProtoAt` still comes only from `addrs_start` under `Net.addrOk` (coordinator-E #84 7507725931 C; hNS H7
+  N5, `notes/n3/h7-n5-specs.md` §7).
 - `client-cut-plan.md`: cuts between clients and members in linkv3p. **Finished** (2026-10-21,
   K0-K4; K2 dropped, D26).
 - `client-timeouts-plan.md`: the examples' clients configured as etcd's clients are in practice

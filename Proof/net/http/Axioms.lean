@@ -143,12 +143,18 @@ axiom ReadAll_any_ok : ReadAll_any_spec (GF := GF)
 /-- A response body's `Close` (`RespClose_spec`). -/
 axiom RespClose_ok (H : HttpNet GF) : RespClose_spec H
 
-/-- (2026-10-23, stage 5e-3: the stream reader's `dial`) `http.NewRequest` (`NewRequest_spec`). -/
+/-- (2026-10-23, stage 5e-3: the stream reader's `dial`) `http.NewRequest` (`NewRequest_spec`). Its host premise
+`urlHostOk` is a grammar since hNS H7 N5 (2026-12-08, #84 7507725931 C; evidence `examples/premisefix/httphost`): every
+grammar host keeps `Host = host`; it claims nothing about which listener the host reaches. -/
 axiom NewRequest_ok : NewRequest_spec (GF := GF)
 
 /-- (T1 of #85, 2026-12-04; approved, narrowed, by coordinator-E for Upamanyu, #85 7404301648, 7406929024)
 `c.Get(url)` of a client built exactly as etcd's `getClusterFromRemotePeers` builds it (`ClientGet_spec`'s docstring;
-evidence `examples/axiomcx/clientget/`, review `notes/axiom-review/http-clientget.md`). -/
+evidence `examples/axiomcx/clientget/`, review `notes/axiom-review/http-clientget.md`). Its host premise `urlHostOk`
+is a grammar since hNS H7 N5 (2026-12-08, #84 7507725931 C; `examples/premisefix/httphost`). Grammar hosts can alias
+one listener (`127.0.0.1:0PORT`, `LocalHost:PORT`); what rules out an alias answering for a protocol is the premise
+`httpProtoAt a`, whose only producer `addr_set_proto` spends `addrUnset a`, given only by `addrs_start` under the
+canonical `Net.addrOk`. -/
 axiom ClientGet_ok (H : HttpNet GF) : ClientGet_spec H
 
 /-- (stage 5e-3) `url.URL.String` of a plain URL (`URLString_spec`). -/

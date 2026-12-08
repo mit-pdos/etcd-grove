@@ -9,7 +9,12 @@
 // (urlPathPlain for Get), the URL string the caller builds parses back to Host = h and Path = path:
 // NewRequest of url.URL{Scheme: "http", Host: h, Path: path}.String() (Lean urlOf h path) returns no
 // error and its URL's Host is h; Client.Get of "http://" + h + path builds its request with the same
-// Host, so it dials h (ClientGet_spec's httpProtoAt h).
+// Host, which is the Host header the server receives (TestWire). The grammar says nothing about
+// which listener h reaches: two grammar hosts can reach one listener (TestWire: "127.0.0.1:0PORT" and
+// "LocalHost:PORT" both reach the server at 127.0.0.1:PORT). What keeps such an alias from answering
+// for another address's protocol is ClientGet_spec's httpProtoAt a, whose only producer addr_set_proto
+// spends addrUnset a, given only by addrs_start under the canonical Net.addrOk (coordinator-E #84
+// 7507725931 C), not this grammar.
 //
 // Allowed: every h of the grammar, any port value (0, 65535, 65536, 99999999: url.Parse checks only
 // that the port is digits; a port the dialer refuses is a dial error, which ClientGet_spec allows).
@@ -19,14 +24,18 @@
 // "a?b:1", "a#b:1", "a%41:1").
 //
 // Evidence: measured (go test, Go 1.27.3 linux/amd64, GOTOOLCHAIN=go1.27.3 as etc/goose.py's
-// GO_TOOLCHAIN): TestGrammarExhaustive (every grammar string over a 6-letter alphabet up to length
-// 4 before the colon and 3 digits after), TestGrammarRandom (200000 random grammar strings up to
-// 40 bytes), TestEdges (the boundary hosts above, with what Go does for each).
+// GO_TOOLCHAIN): TestGrammarExhaustive (every host of 1 to 4 bytes over the alphabet "aZ0.-9", with
+// each of the ports 0, 1, 00, 80, 65535, 65536, 999, and five paths), TestGrammarRandom (200000
+// random grammar strings: a host of 1 to 30 host bytes, a port of 1 to 9 digits), TestEdges (the
+// boundary hosts above, with what Go does for each), TestWire (a real Client.Get against a local
+// httptest server, for grammar spellings of its address: the Host header and path the server sees).
 package httphost
 
 import (
 	"math/rand"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 )
@@ -178,5 +187,47 @@ func TestEdges(t *testing.T) {
 			t.Errorf("%q: Go keeps %v (%s), want %v", c.h, msg == "", msg, c.goKeeps)
 		}
 		t.Logf("%-16q grammar=%-5v go: %s", c.h, c.inGram, map[bool]string{true: "Host kept", false: msg}[msg == ""])
+	}
+}
+
+// TestWire: Client.Get of "http://" + h + path, h a grammar spelling of a local httptest server's
+// address, reaches that server, which sees Host = h and URL.Path = path. The aliases show that the
+// grammar does not pin the listener (the protection is httpProtoAt, above).
+func TestWire(t *testing.T) {
+	type seen struct{ host, path string }
+	ch := make(chan seen, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ch <- seen{r.Host, r.URL.Path}
+	}))
+	defer srv.Close()
+	_, port, err := net.SplitHostPort(srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	hosts := []string{
+		"127.0.0.1:" + port,
+		"127.0.0.1:0" + port, // a leading zero: the same port
+		"localhost:" + port,
+		"LocalHost:" + port, // case: the same name
+	}
+	cl := &http.Client{Transport: &http.Transport{}} // no proxy from the environment
+	for _, h := range hosts {
+		if !plainHostPort(h) {
+			t.Fatalf("%q not in the grammar", h)
+		}
+		for _, p := range []string{"/", "/members", "/raft/stream/msgapp/1"} {
+			resp, err := cl.Get("http://" + h + p)
+			if err != nil {
+				// localhost may resolve to ::1 only on some hosts; that is a dial error, allowed
+				t.Logf("%q %q: %v", h, p, err)
+				continue
+			}
+			resp.Body.Close()
+			got := <-ch
+			if got.host != h || got.path != p {
+				t.Errorf("%q %q: server saw Host %q path %q", h, p, got.host, got.path)
+			}
+			t.Logf("%-22q %-24q reached %s, Host %q", h, p, srv.Listener.Addr(), got.host)
+		}
 	}
 }
