@@ -54,7 +54,7 @@ theorem srvKBF_tie_dbLeft (L L' : GooseLocalGS GF) (k : SrvKN GF) (blank : Bool)
   cases blank
   rotate_left
   · iright; isplitr; · ipureintro; rfl
-    iapply bbolt.fileHoldsMDurC_dur $$ Hf
+    iapply bbolt.fileHoldsMDurC_dur (hG := ⟨G, etcd_dist.atCtx L'⟩) i D $$ Hf
   ileft; iframe Hf
   · unfold srvCreateTie
     icases Ht with (⟨-, Hc⟩ | ⟨%h, -⟩)
