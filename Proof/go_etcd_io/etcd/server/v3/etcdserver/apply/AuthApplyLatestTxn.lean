@@ -1014,7 +1014,6 @@ theorem apply.authApplierV3.Txn.wp_latest
   iunfold apply.txnPreW at Hpre
   icases Hpre with ⟨%Hk, #Hr, %Lw, %Hwn, #Hcp, Hm⟩
   icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
-  ihave Hm := apply.mPreRestAt_auth _ _ _ _ _ _ _ _ _ _ $$ Hm
   ihave ⟨Hard, Hu, Hkv⟩ := apply.mPreRestAt_lend E Ch _ _ log Lw Pre Q Post $$ Hm
   ihave ⟨Hinfo, Hres⟩ := apply.chainRes_auth_out c p inner info $$ Happ Hres
   ihave #Hin := Hinner
@@ -1040,7 +1039,8 @@ theorem apply.authApplierV3.Txn.wp_latest
     isplitl
     rotate_left
     · iapply apply.traceRes_null
-    ihave Hkv := apply.mPreRest_of_at _ _ _ _ _ _ _ _ _ $$ Hkv
+    ihave Hkv := apply.mPreRest_of_at _ _ _ _ _ _ _ _ _
+      (apply.closeOk_rejected _ _ _ _ _ .auth (by decide) (by simp only [apply.chainStep, hk, true_or, ↓reduceIte]; exact Or.inl ⟨Or.inl (by cases h : E.authOn <;> first | rfl | (cases Hoff' h; done) | (cases Hoff h; done)), trivial⟩)) $$ Hkv
     icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
     iapply apply.auth_reject_kvPostFL E E.authOn c p (.ok bi) info rq log F _ _ Pre Q Post _ hk
       (Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h))
@@ -1066,6 +1066,7 @@ theorem apply.authApplierV3.Txn.wp_latest
     (fun oc hoc => Or.inr ⟨hoc, Hvd.1 rfl⟩))) Hwn.2
   iunfold apply.chainResAny at Hres
   icases Hres with ⟨%info', Hres⟩
+  ihave Hkv := apply.mPreRestAt_auth _ _ _ _ _ _ _ _ _ _ $$ Hkv
   wp_apply HI $$ %r %skip %rq %t %log %F %Pre %Q %Post %info' [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
   · iframe Htt
     iunfold apply.txnPre

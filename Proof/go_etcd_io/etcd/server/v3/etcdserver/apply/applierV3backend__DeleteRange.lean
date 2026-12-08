@@ -106,7 +106,7 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
       ihave HY : iprop(srvApi.wStQ E.γs E.stq (mvcc.commitLog log (txn.delChanges (mvcc.stateAfter log) o)) c ∗
         E.Wt E.win) $$ [Hw HWt]
       · iframe Hw HWt
-      imod apply.csCloseK_commit x _ ⟨_, by unfold apply.chainStep; exact hstep, rfl⟩ $$ Hcl Ho
+      imod apply.csCloseK_commit (lg := false) (T := []) x _ ⟨_, by unfold apply.chainStep; exact hstep, fun h => absurd h (by decide), rfl⟩ $$ Hcl Ho
         with ⟨HP, HPost⟩
       imodintro
       isplitl [HP]

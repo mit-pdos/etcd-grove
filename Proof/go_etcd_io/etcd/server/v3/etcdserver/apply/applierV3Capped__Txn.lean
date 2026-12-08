@@ -50,7 +50,6 @@ theorem apply.applierV3Capped.Txn.wp_proof
   icases Hpre with ⟨%Hk, #Hr, %T, %Hwt, #Hcp, Hm⟩
   ihave #Hcp := apply.certPreT_capped E c rq log T (by rw [Hk.2.1]; rfl) $$ Hcp
   icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
-  ihave Hm := apply.mPreRestAt_capped _ _ _ _ _ _ _ _ _ (by rw [Hk.2.1]; rfl) $$ Hm
   wp_apply hCost
   · iunfold apply.quotaReqOk
     iright; ileft
@@ -61,7 +60,8 @@ theorem apply.applierV3Capped.Txn.wp_proof
   wp_auto
   wp_if_destruct
   · -- the request costs: `ErrNoSpace`
-    ihave Hm := apply.mPreRest_of_at _ _ _ _ _ _ _ _ _ $$ Hm
+    ihave Hm := apply.mPreRest_of_at _ _ _ _ _ _ _ _ _ (apply.closeOk_rejected _ _ _ _ _ .noSpace (by decide)
+      (by simp [apply.chainStep, Hk.2.1, apply.cappedRejects])) $$ Hm
     icases apply.mPreRest_reject _ _ _ _ _ $$ Hm with ⟨Hkv, HPre⟩
     ihave Hkv := apply.kvOwn_rejected E log rq .noSpace (by decide) $$ Hkv
     iapply HΦ
@@ -93,6 +93,7 @@ theorem apply.applierV3Capped.Txn.wp_proof
     (first | exact ⟨rfl, trivial⟩ | (simp only [apply.Outcome.logAfter]; exact ⟨rfl, trivial⟩) | simp_all [apply.Outcome.logAfter, apply.revokeIds_rejected, apply.grantRest_rejected, apply.revokeRest_rejected])
   · -- the inner applier's `Txn`
     ihave Hres := apply.chainRes_capped_out c p (.ok bi) info $$ Hc Hres
+    ihave Hm := apply.mPreRestAt_capped _ _ _ _ _ _ _ _ _ (by rw [Hk.2.1]; rfl) $$ Hm
     wp_apply HTxn $$ %r %skip %rq %t %log %F %Pre %Q %Post [Htt Hm Hres]
       as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
     · iframe Htt

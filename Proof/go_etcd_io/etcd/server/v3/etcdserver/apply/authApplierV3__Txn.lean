@@ -38,7 +38,6 @@ theorem apply.authApplierV3.Txn.wp_proof
   icases Hpre with ⟨%Hk, #Hr, %T, %Hwn, #Hcp, Hm⟩
   ihave #Hcp := apply.certPreT_auth E E.authOn c rq log T $$ Hcp
   icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
-  ihave Hm := apply.mPreRestAt_auth _ _ _ _ _ _ _ _ _ _ $$ Hm
   ihave ⟨Hard, Hu, Hkv⟩ := apply.mPreRestAt_lend E Ch _ _ log T Pre Q Post $$ Hm
   ihave Hu : apply.lessorView (mvcc.api.mvccLeases E.γ) (some (T, mvcc.leaseItemsOf (mvcc.stateAfter log))) E.win $$ [Hu]
   · rw [apply.lessorView_some]; iexact Hu
@@ -67,7 +66,8 @@ theorem apply.authApplierV3.Txn.wp_proof
     isplitl
     rotate_left
     · iapply apply.traceRes_null
-    ihave Hkv := apply.mPreRest_of_at _ _ _ _ _ _ _ _ _ $$ Hkv
+    ihave Hkv := apply.mPreRest_of_at _ _ _ _ _ _ _ _ _
+      (apply.closeOk_rejected _ _ _ _ _ .auth (by decide) (by simp only [apply.chainStep, hk, true_or, ↓reduceIte]; exact Or.inl ⟨Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h), trivial⟩)) $$ Hkv
     icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
     iapply apply.auth_reject_kvPostF E E.authOn c p (.ok bi) info rq log F _ _ Pre Q Post hk (Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h)) $$ Happ [] Hkv Hinfo
       Hres Hcs
@@ -87,6 +87,7 @@ theorem apply.authApplierV3.Txn.wp_proof
   ihave #Hrl := apply.reqLeaseClass_txn E.authMode info _ rq t Hk.1 Hk.2.1 $$ Hlk'
   iunfold apply.chainResAny at Hres
   icases Hres with ⟨%info', Hres⟩
+  ihave Hkv := apply.mPreRestAt_auth _ _ _ _ _ _ _ _ _ _ $$ Hkv
   wp_apply HI $$ %r %skip %rq %t %log %F %Pre %Q %Post %info' [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
   · iframe Htt
     iunfold apply.txnPre

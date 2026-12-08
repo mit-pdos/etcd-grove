@@ -147,7 +147,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
         · iintro -; iexact HnxT
         iapply srvApi.auEnd_wand $$ He
         iintro ⟨Hw, HWt, Ho⟩
-        imod apply.csCloseK_commit x _ ⟨_, by unfold apply.chainStep; exact hstep, rfl⟩ $$ Hcl Ho
+        imod apply.csCloseK_commit (lg := false) (T := []) x _ ⟨_, by unfold apply.chainStep; exact hstep, fun h => absurd h (by decide), rfl⟩ $$ Hcl Ho
           with ⟨HP, HPost⟩
         imodintro
         iframe HP HPost Hw HWt

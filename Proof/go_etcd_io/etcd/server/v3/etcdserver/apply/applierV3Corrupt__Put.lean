@@ -38,7 +38,8 @@ theorem apply.applierV3Corrupt.Put.wp_proof :
   iunfold apply.putPre at Hpre
   icases Hpre with ⟨%Hk, -, %T, -, -, Hm⟩
   icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
-  ihave Hm := apply.mPreRest_of_at _ _ _ _ _ _ _ _ _ $$ Hm
+  ihave Hm := apply.mPreRest_of_at _ _ _ _ _ _ _ _ _ (apply.closeOk_rejected _ _ _ _ _ .corrupt (by decide)
+    (by simp only [apply.chainStep, Hk.2.1, apply.corruptRejects, ↓reduceIte])) $$ Hm
   icases apply.mPreRest_reject _ _ _ _ _ $$ Hm with ⟨Hkv, HPre⟩
   ihave Hkv := apply.kvOwn_rejected E log rq .corrupt (by decide) $$ Hkv
   wp_auto

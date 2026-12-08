@@ -38,7 +38,8 @@ theorem apply.applierV3Corrupt.LeaseRevoke.wp_proof :
   iunfold apply.revokePre at Hpre
   icases Hpre with ⟨%Hk, -, -, Hm, Hrr, -⟩
   icases apply.mPreK_split_chain _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
-  ihave Hm := apply.mPreRestK_to_A _ _ _ _ _ _ _ _ $$ Hm
+  ihave Hm := apply.mPreRestK_to_A _ _ _ _ _ _ _ _ (apply.closeOk_rejected _ _ _ _ _ .corrupt (by decide)
+    (by simp only [apply.chainStep, Hk.2.1, apply.corruptRejects, ↓reduceIte])) $$ Hm
   icases apply.mPreRest_reject _ _ _ _ _ $$ Hm with ⟨Hkv, HPre⟩
   wp_auto
   iapply HΦ

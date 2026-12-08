@@ -137,7 +137,7 @@ theorem apply.applierV3backend.Put.wp_proof
       ihave HY : iprop(srvApi.wStQ E.γs E.stq (mvcc.commitLog log (txn.putPend o (srvApi.stAt log c))) c ∗
         E.Wt E.win) $$ [Hw HWt]
       · iframe Hw HWt
-      imod apply.csCloseK_commit x _ (apply.putPend_outcome rq o log c Hrq.1 Hrq.2.1) $$ Hcl Ho
+      imod apply.csCloseK_commit x _ (apply.putPend_closeOk rq o log c L Hrq.1 Hrq.2.1 hl) $$ Hcl Ho
         with ⟨HP, HPost⟩
       imodintro
       isplitl [HP]

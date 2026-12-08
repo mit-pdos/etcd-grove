@@ -871,50 +871,110 @@ structure KChan (GF : BundledGFunctors) where
 /-- The channel that carries nothing. -/
 abbrev KChan.triv : KChan GF := ⟨Unit, fun _ => iprop(True), fun _ _ => iprop(True)⟩
 
+/-- **The outcome fact a KV writer's close takes** (d6 round (B) B2, Finding 10, PROVISIONAL pending coordinator-E,
+#84 7527653251): some outcome of the method's chain `c` on `rq` at `log`, lease-exact at the live set `T` when `lg`,
+leaves the log `l`. Both branches of the close carry it: `l = log` with no commit (`Ch.I x` back), `l = commitLog log
+pend` after the commit of `pend`. Without the lease part a leased put or transaction meets it vacuously (the backend
+may reject it whatever the lease). -/
+def closeOk (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64) (l : mvcc.Log) : Prop :=
+  ∃ oc, chainStep backendStep c rq log oc ∧ (lg = true → leaseExactL T rq log oc) ∧ oc.logAfter log = l
+
 /-- **The KV writer's critical-section contract** (d6 Finding 4 closure (b) with (α), round (B) B1, 2026-12-08): the
 hook's contract at the batch lock's invariant `P` and the hook `f`, whose close, given the hook's `Q`, hands out the
 channel's input `Ch.I x` and takes back either that input (no commit) or the commit's output `Ch.O pend x` with the
 outcome fact of the method's chain `c` on `rq` at `log`: some outcome of `chainStep backendStep c rq log` commits
 `pend` (α). A component writer gets `csContractA` back by feeding `Ch.I x` to the close (`csContractK_to_A`). -/
-def csContractK (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (P : IProp GF) (f : GoFunc)
-    (Pre Q Post : IProp GF) : IProp GF :=
+def csContractK (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
+    (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) : IProp GF :=
   iprop(Pre ∗ mvcc.api.hookRun P f Pre Q ∗
-    (Q -∗ ∃ x : Ch.X, Ch.I x ∗ ((Ch.I x ∨ ∃ pend, Ch.O pend x ∗
-      ⌜∃ oc, chainStep backendStep c rq log oc ∧ oc.logAfter log = mvcc.commitLog log pend⌝) ={⊤}=∗ P ∗ Post)))
+    (Q -∗ ∃ x : Ch.X, Ch.I x ∗ (((Ch.I x ∗ ⌜closeOk c rq log lg T log⌝) ∨ ∃ pend, Ch.O pend x ∗
+      ⌜closeOk c rq log lg T (mvcc.commitLog log pend)⌝) ={⊤}=∗ P ∗ Post)))
 
 /-- `csContractK` with `v3`, else `Pre` alone (`cPre`'s KV form). -/
-def cPreK (v3 : Bool) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (P : IProp GF) (f : GoFunc)
-    (Pre Q Post : IProp GF) : IProp GF :=
-  if v3 then csContractK Ch c rq log P f Pre Q Post else Pre
+def cPreK (v3 : Bool) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
+    (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) : IProp GF :=
+  if v3 then csContractK Ch c rq log lg T P f Pre Q Post else Pre
+
+/-- A layer's rejection gives the outcome fact at the log kept. -/
+theorem closeOk_rejected (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64) (r : RejectKind)
+    (hr : r ≠ .backend) (h : chainStep backendStep c rq log (.rejected r)) : closeOk c rq log lg T log :=
+  ⟨.rejected r, h, fun _ => leaseExactL_rejected T rq log r hr, rfl⟩
+
+/-- **A request the backend leaves alone has the outcome fact at the log kept, through any chain**: a backend outcome
+`bo` keeping the log (lease-exact where asked) is passed on by every layer, or a layer rejects. -/
+theorem closeOk_of_backend (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64) (bo : Outcome)
+    (hb : backendStep rq log bo) (hl : bo.logAfter log = log) (he : lg = true → leaseExactL T rq log bo) :
+    ∀ c : Chain, closeOk c rq log lg T log
+  | .backend => ⟨bo, hb, he, hl⟩
+  | .corrupt c => by
+      by_cases hk : corruptRejects (dispatchKind rq) = true
+      · exact closeOk_rejected _ rq log lg T .corrupt (by decide) (by simp only [chainStep, hk, ↓reduceIte])
+      · obtain ⟨oc, h1, h2, h3⟩ := closeOk_of_backend rq log lg T bo hb hl he c
+        exact ⟨oc, by simp only [chainStep, hk, Bool.false_eq_true, ↓reduceIte]; exact h1, h2, h3⟩
+  | .capped c => by
+      by_cases hk : cappedRejects (dispatchKind rq) = true
+      · exact closeOk_rejected _ rq log lg T .noSpace (by decide) (by simp only [chainStep, hk, ↓reduceIte])
+      · obtain ⟨oc, h1, h2, h3⟩ := closeOk_of_backend rq log lg T bo hb hl he c
+        refine ⟨oc, ?_, h2, h3⟩
+        simp only [chainStep, hk, Bool.false_eq_true, ↓reduceIte]
+        split
+        · exact Or.inr h1
+        · exact h1
+  | .auth on c => by
+      obtain ⟨oc, h1, h2, h3⟩ := closeOk_of_backend rq log lg T bo hb hl he c
+      refine ⟨oc, ?_, h2, h3⟩
+      simp only [chainStep]
+      split
+      · exact Or.inr h1
+      · exact h1
+  | .quota c => closeOk_of_backend rq log lg T bo hb hl he c
+
+/-- A request neither a put, a transaction, a delete, a revocation nor an empty one: its backend outcome keeps the log
+(`backendStep`'s last arms), so the outcome fact at the log kept holds through any chain. -/
+theorem closeOk_keep (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
+    (hb : backendStep rq log (.applied log false)) (hp : dispatchKind rq ≠ .put) (ht : dispatchKind rq ≠ .txn) :
+    closeOk c rq log lg T log :=
+  closeOk_of_backend rq log lg T _ hb rfl (fun _ => leaseExactL_other T rq log _ hp ht) c
 
 open Iris.ProofMode in
-/-- A component writer's contract from the KV writer's: the close fed its own input. -/
-theorem csContractK_to_A (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (P : IProp GF) (f : GoFunc)
-    (Pre Q Post : IProp GF) :
-    csContractK Ch c rq log P f Pre Q Post ⊢ srvApi.csContractA P f Pre Q Post := by
+/-- A component writer's contract from the KV writer's: the close fed its own input, with the outcome fact at the log
+kept (`hkeep`: a rejection, or a request that leaves the KV). -/
+theorem csContractK_to_A (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
+    (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) (hkeep : closeOk c rq log lg T log) :
+    csContractK Ch c rq log lg T P f Pre Q Post ⊢ srvApi.csContractA P f Pre Q Post := by
   unfold csContractK srvApi.csContractA
   iintro ⟨HPre, Htr, Hcl⟩
   iframe HPre Htr
   iintro HQ
   icases Hcl $$ HQ with ⟨%x, Hx, Hcl⟩
   iapply Hcl
-  ileft; iexact Hx
+  ileft; iframe Hx; ipureintro; exact hkeep
 
 open Iris.ProofMode in
 /-- `cPreK` gives `cPre` (`csContractK_to_A`). -/
-theorem cPreK_to_cPre (v3 : Bool) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (P : IProp GF)
-    (f : GoFunc) (Pre Q Post : IProp GF) :
-    cPreK v3 Ch c rq log P f Pre Q Post ⊢ cPre v3 P f Pre Q Post := by
+theorem cPreK_to_cPre (v3 : Bool) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool)
+    (T : List w64) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) (hkeep : v3 = true → closeOk c rq log lg T log) :
+    cPreK v3 Ch c rq log lg T P f Pre Q Post ⊢ cPre v3 P f Pre Q Post := by
   unfold cPreK cPre
   cases v3
   · simp only [Bool.false_eq_true, ↓reduceIte]; exact .rfl
-  · simp only [↓reduceIte]; exact csContractK_to_A Ch c rq log P f Pre Q Post
+  · simp only [↓reduceIte]; exact csContractK_to_A Ch c rq log lg T P f Pre Q Post (hkeep rfl)
+
+open Iris.ProofMode in
+/-- `cPreK`'s `Pre` (the contract dropped). -/
+theorem cPreK_pre (v3 : Bool) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool)
+    (T : List w64) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) :
+    cPreK v3 Ch c rq log lg T P f Pre Q Post ⊢ Pre := by
+  unfold cPreK
+  cases v3
+  · simp only [Bool.false_eq_true, ↓reduceIte]; exact .rfl
+  · simp only [↓reduceIte]; unfold csContractK; iintro ⟨H, -⟩; iexact H
 
 open Iris.ProofMode in
 /-- At the trivial channel, the KV writer's contract is the component writer's. -/
-theorem csContractK_triv (c : Chain) (rq : IRRModel) (log : mvcc.Log) (P : IProp GF) (f : GoFunc)
-    (Pre Q Post : IProp GF) :
-    srvApi.csContractA P f Pre Q Post ⊢ csContractK KChan.triv c rq log P f Pre Q Post := by
+theorem csContractK_triv (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64) (P : IProp GF)
+    (f : GoFunc) (Pre Q Post : IProp GF) :
+    srvApi.csContractA P f Pre Q Post ⊢ csContractK KChan.triv c rq log lg T P f Pre Q Post := by
   unfold csContractK srvApi.csContractA
   iintro ⟨HPre, Htr, Hcl⟩
   iframe HPre Htr
@@ -927,21 +987,31 @@ theorem csContractK_triv (c : Chain) (rq : IRRModel) (log : mvcc.Log) (P : IProp
 
 open Iris.ProofMode in
 /-- `cPre` gives `cPreK` at the trivial channel. -/
-theorem cPreK_triv (v3 : Bool) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (P : IProp GF) (f : GoFunc)
-    (Pre Q Post : IProp GF) :
-    cPre v3 P f Pre Q Post ⊢ cPreK v3 KChan.triv c rq log P f Pre Q Post := by
+theorem cPreK_triv (v3 : Bool) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
+    (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) :
+    cPre v3 P f Pre Q Post ⊢ cPreK v3 KChan.triv c rq log lg T P f Pre Q Post := by
   unfold cPreK cPre
   cases v3
   · simp only [Bool.false_eq_true, ↓reduceIte]; exact .rfl
-  · simp only [↓reduceIte]; exact csContractK_triv c rq log P f Pre Q Post
+  · simp only [↓reduceIte]; exact csContractK_triv c rq log lg T P f Pre Q Post
+
+/-- `closeOk` at another chain and live set, every outcome fact of the second giving the first's. -/
+theorem closeOk_mono {c c' : Chain} {rq : IRRModel} {log : mvcc.Log} {lg lg' : Bool} {T T' : List w64}
+    (h : ∀ oc, chainStep backendStep c' rq log oc → (lg' = true → leaseExactL T' rq log oc) →
+      chainStep backendStep c rq log oc ∧ (lg = true → leaseExactL T rq log oc))
+    {l : mvcc.Log} : closeOk c' rq log lg' T' l → closeOk c rq log lg T l := by
+  rintro ⟨oc, h1, h2, h3⟩
+  obtain ⟨h1', h2'⟩ := h oc h1 h2
+  exact ⟨oc, h1', h2', h3⟩
 
 open Iris.ProofMode in
-/-- **A layer passes the contract on to its inner chain** `c'` (as `certPre_mono`): every outcome of the inner chain
-is one of the layer's. -/
-theorem csContractK_mono (Ch : KChan GF) (c c' : Chain) (rq : IRRModel) (log : mvcc.Log) (P : IProp GF)
-    (f : GoFunc) (Pre Q Post : IProp GF)
-    (h : ∀ oc, chainStep backendStep c' rq log oc → chainStep backendStep c rq log oc) :
-    csContractK Ch c rq log P f Pre Q Post ⊢ csContractK Ch c' rq log P f Pre Q Post := by
+/-- **A layer passes the contract on to its inner chain** `c'` (as `certPre_mono`), and the contract moves to another
+live set (`lg' T'`): every outcome fact of the inner chain at `lg' T'` is one of the layer's at `lg T`. -/
+theorem csContractK_monoL (Ch : KChan GF) (c c' : Chain) (rq : IRRModel) (log : mvcc.Log) (lg lg' : Bool)
+    (T T' : List w64) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (h : ∀ oc, chainStep backendStep c' rq log oc → (lg' = true → leaseExactL T' rq log oc) →
+      chainStep backendStep c rq log oc ∧ (lg = true → leaseExactL T rq log oc)) :
+    csContractK Ch c rq log lg T P f Pre Q Post ⊢ csContractK Ch c' rq log lg' T' P f Pre Q Post := by
   unfold csContractK
   iintro ⟨HPre, Htr, Hcl⟩
   iframe HPre Htr
@@ -951,32 +1021,46 @@ theorem csContractK_mono (Ch : KChan GF) (c c' : Chain) (rq : IRRModel) (log : m
   iframe Hx
   iintro Hr
   iapply Hcl
-  icases Hr with (Hx | ⟨%pend, Ho, %Hoc⟩)
-  · ileft; iexact Hx
-  · iright; iexists pend; iframe Ho; ipureintro
-    obtain ⟨oc, h1, h2⟩ := Hoc
-    exact ⟨oc, h oc h1, h2⟩
+  icases Hr with (⟨Hx, %Hoc⟩ | ⟨%pend, Ho, %Hoc⟩)
+  · ileft; iframe Hx; ipureintro; exact closeOk_mono h Hoc
+  · iright; iexists pend; iframe Ho; ipureintro; exact closeOk_mono h Hoc
 
-theorem csContractK_auth (Ch : KChan GF) (on : Bool) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (P : IProp GF)
-    (f : GoFunc) (Pre Q Post : IProp GF) :
-    csContractK Ch (.auth on c) rq log P f Pre Q Post ⊢ csContractK Ch c rq log P f Pre Q Post :=
-  csContractK_mono Ch _ c rq log P f Pre Q Post (fun oc h => by simp only [chainStep]; split <;> simp [h])
+/-- `csContractK_monoL` at the same live set. -/
+theorem csContractK_mono (Ch : KChan GF) (c c' : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
+    (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (h : ∀ oc, chainStep backendStep c' rq log oc → chainStep backendStep c rq log oc) :
+    csContractK Ch c rq log lg T P f Pre Q Post ⊢ csContractK Ch c' rq log lg T P f Pre Q Post :=
+  csContractK_monoL Ch c c' rq log lg lg T T P f Pre Q Post (fun oc h1 h2 => ⟨h oc h1, h2⟩)
 
-theorem csContractK_quota (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (P : IProp GF)
-    (f : GoFunc) (Pre Q Post : IProp GF) :
-    csContractK Ch (.quota c) rq log P f Pre Q Post ⊢ csContractK Ch c rq log P f Pre Q Post :=
-  csContractK_mono Ch _ c rq log P f Pre Q Post (fun oc h => by simp only [chainStep]; exact h)
+/-- **The contract at any live set, for a request whose outcomes `leaseExactL` does not read** (neither a put nor a
+transaction: `leaseExactL_other`). -/
+theorem csContractK_relive (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg lg' : Bool)
+    (T T' : List w64) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (hp : dispatchKind rq ≠ .put) (ht : dispatchKind rq ≠ .txn) :
+    csContractK Ch c rq log lg T P f Pre Q Post ⊢ csContractK Ch c rq log lg' T' P f Pre Q Post :=
+  csContractK_monoL Ch c c rq log lg lg' T T' P f Pre Q Post (fun oc h1 _ =>
+    ⟨h1, fun _ => leaseExactL_other T rq log oc hp ht⟩)
 
-theorem csContractK_capped (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (P : IProp GF)
-    (f : GoFunc) (Pre Q Post : IProp GF) (hk : cappedRejects (dispatchKind rq) = false) :
-    csContractK Ch (.capped c) rq log P f Pre Q Post ⊢ csContractK Ch c rq log P f Pre Q Post :=
-  csContractK_mono Ch _ c rq log P f Pre Q Post (fun oc h => by
+theorem csContractK_auth (Ch : KChan GF) (on : Bool) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool)
+    (T : List w64) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) :
+    csContractK Ch (.auth on c) rq log lg T P f Pre Q Post ⊢ csContractK Ch c rq log lg T P f Pre Q Post :=
+  csContractK_mono Ch _ c rq log lg T P f Pre Q Post (fun oc h => by simp only [chainStep]; split <;> simp [h])
+
+theorem csContractK_quota (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
+    (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) :
+    csContractK Ch (.quota c) rq log lg T P f Pre Q Post ⊢ csContractK Ch c rq log lg T P f Pre Q Post :=
+  csContractK_mono Ch _ c rq log lg T P f Pre Q Post (fun oc h => by simp only [chainStep]; exact h)
+
+theorem csContractK_capped (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
+    (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) (hk : cappedRejects (dispatchKind rq) = false) :
+    csContractK Ch (.capped c) rq log lg T P f Pre Q Post ⊢ csContractK Ch c rq log lg T P f Pre Q Post :=
+  csContractK_mono Ch _ c rq log lg T P f Pre Q Post (fun oc h => by
     simp only [chainStep, hk, Bool.false_eq_true, ↓reduceIte]; split <;> simp [h])
 
-theorem csContractK_corrupt (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (P : IProp GF)
-    (f : GoFunc) (Pre Q Post : IProp GF) (hk : corruptRejects (dispatchKind rq) = false) :
-    csContractK Ch (.corrupt c) rq log P f Pre Q Post ⊢ csContractK Ch c rq log P f Pre Q Post :=
-  csContractK_mono Ch _ c rq log P f Pre Q Post (fun oc h => by
+theorem csContractK_corrupt (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
+    (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) (hk : corruptRejects (dispatchKind rq) = false) :
+    csContractK Ch (.corrupt c) rq log lg T P f Pre Q Post ⊢ csContractK Ch c rq log lg T P f Pre Q Post :=
+  csContractK_mono Ch _ c rq log lg T P f Pre Q Post (fun oc h => by
     simp only [chainStep, hk, Bool.false_eq_true, ↓reduceIte]; exact h)
 
 omit package_sem in
@@ -2073,7 +2157,7 @@ def mPreAt (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLiveAt E (mvcc.stateAfter log) T ∗ E.RD ∗
     chainRes c a info ∗
     ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗
-      csContractK Ch c rq log (E.Pk B) E.f Pre Q Post)
+      csContractK Ch c rq log true T (E.Pk B) E.f Pre Q Post)
 
 /-- **`mPre` with the KV writer's contract** (d6 round (B) B1, 2026-12-08): `mPre`'s text with `csContractK` at the
 channel `Ch` and the method's `c rq log` (`deletePre`, `revokePre`; `mPre` stays `cmpTriple`'s and the admin steps'). -/
@@ -2082,21 +2166,28 @@ def mPreK (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface) (info : go
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
     chainRes c a info ∗
     ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗
-      csContractK Ch c rq log (E.Pk B) E.f Pre Q Post)
+      csContractK Ch c rq log false [] (E.Pk B) E.f Pre Q Post)
 
 open Iris.ProofMode in
-/-- **`mPreK` is `mPreAt` at some live set.** -/
+/-- **`mPreK` is `mPreAt` at some live set** (a request whose outcomes `leaseExactL` does not read: the contract's
+live set moves, `csContractK_relive`). -/
 theorem mPreK_iff_at (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
-    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (Pre Q Post : IProp GF) :
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (Pre Q Post : IProp GF)
+    (hp : dispatchKind rq ≠ .put) (ht : dispatchKind rq ≠ .txn) :
     mPreK E Ch c a info rq log Pre Q Post ⊣⊢ ∃ T, mPreAt E Ch c a info rq log T Pre Q Post := by
   constructor
   · unfold mPreK leasesLive mPreAt leasesLiveAt
-    iintro ⟨Hw, ⟨%L, Hk, Hu, Hlt⟩, Hrd, Hres, Hb⟩
-    iexists L; iframe
+    iintro ⟨Hw, ⟨%L, Hk, Hu, Hlt⟩, Hrd, Hres, %B, Hb1, Hb2, Hb3, Hb4, Hcs⟩
+    iexists L; iframe Hw Hk Hu Hlt Hrd Hres
+    iexists B; iframe Hb1 Hb2 Hb3 Hb4
+    iapply csContractK_relive Ch c rq log false true [] L _ E.f Pre Q Post hp ht $$ Hcs
   · unfold mPreK leasesLive mPreAt leasesLiveAt
-    iintro ⟨%L, Hw, ⟨Hk, Hu, Hlt⟩, Hrd, Hres, Hb⟩
-    iframe Hw Hrd Hres Hb
-    iexists L; iframe
+    iintro ⟨%L, Hw, ⟨Hk, Hu, Hlt⟩, Hrd, Hres, %B, Hb1, Hb2, Hb3, Hb4, Hcs⟩
+    iframe Hw Hrd Hres
+    isplitl [Hk Hu Hlt]
+    · iexists L; iframe
+    iexists B; iframe Hb1 Hb2 Hb3 Hb4
+    iapply csContractK_relive Ch c rq log true false L [] _ E.f Pre Q Post hp ht $$ Hcs
 
 /-- The common postcondition of a writing method that leaves the log as it is (the chain's
 resources at some principal: `UserGet` and `RoleGet` reset the auth layer's `authInfo` when
@@ -2150,10 +2241,10 @@ def mPostV (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
 (`uberApplier.Apply`'s and `dispatch`'s, strict M1, 2026-11-05: `kvOwn` with the contract at the
 batch lock of the backend `kvBk` holds, and the backend's tokens for the components' writes). -/
 def kvOwnPre (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (Pre Q Post : IProp GF) : IProp GF :=
+    (T : List w64) (Pre Q Post : IProp GF) : IProp GF :=
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
     ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
-      cPreK v3 Ch c rq log (E.Pk B) E.f Pre Q Post)
+      cPreK v3 Ch c rq log E.lg T (E.Pk B) E.f Pre Q Post)
 
 /-- The postcondition of a KV method on `rq`: an outcome of the chain, its answer `R`, the log
 it commits, and the request's class for the principal `info` (A3, `chainClass`) and its lease class

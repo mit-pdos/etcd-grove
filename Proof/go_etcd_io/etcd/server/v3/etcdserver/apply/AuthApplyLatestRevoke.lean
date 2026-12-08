@@ -130,7 +130,6 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latest
   iunfold apply.revokePreW at Hpre
   icases Hpre with ⟨%Hk, #Hcp, #Hr, Hm, Hrr, %Hwt⟩
   icases apply.mPreK_split_chain _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
-  ihave Hm := apply.mPreRestK_auth _ _ _ _ _ _ _ _ _ $$ Hm
   ihave ⟨Hard, %Lw, Hu, Hkv⟩ := apply.mPreRestK_lend E Ch _ _ log Pre Q Post $$ Hm
   ihave ⟨Hinfo, Hres⟩ := apply.chainRes_auth_out c p inner info $$ Happ Hres
   ihave #Hr' := Hr
@@ -147,7 +146,8 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latest
     wp_auto
     iapply HΦ
     iframe Htt HL
-    ihave Hkv := apply.mPreRestK_to_A _ _ _ _ _ _ _ _ $$ Hkv
+    ihave Hkv := apply.mPreRestK_to_A _ _ _ _ _ _ _ _
+      (apply.closeOk_rejected _ _ _ _ _ .auth (by decide) (by simp only [apply.chainStep, hk, true_or, ↓reduceIte]; exact Or.inl ⟨Or.inl (by cases h : E.authOn <;> first | rfl | (cases Hoff' h; done) | (cases Hoff h; done)), trivial⟩)) $$ Hkv
     icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
     iapply apply.auth_reject_kvPostFL E E.authOn c p inner info rq log [] _ _ Pre Q Post _ hk
       (Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h))
@@ -183,6 +183,7 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latest
   iunfold apply.chainResAny at Hres
   icases Hres with ⟨%info', Hres⟩
   wp_auto
+  ihave Hkv := apply.mPreRestK_auth _ _ _ _ _ _ _ _ _ $$ Hkv
   wp_apply HRevI $$ %r %rq %id %log %T %rs %Pre %Q %Post %info' [Htt Hkv Hres Hrr]
     as %resp %err ⟨Hpost, Htt⟩
   · iframe Htt

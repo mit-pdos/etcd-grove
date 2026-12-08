@@ -26563,3 +26563,7 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
        - Without the lease part (F10-b alone: `closeOk` without `lg`/`T`), the `Ch.I x` close and the `pend = []` close stay
          unprovable for leased puts and txns, so F10-b alone does not suffice.
   - **Decision.** Pending: coordinator-E (F10-b with lease-exactness, which also amends (α) as ruled for `pend = []`).
+  - **Decided (E, #84 7530884605).** F10-b with lease-exactness, as proposed: `closeOk c rq log lg T l := ∃ oc, chainStep
+    backendStep c rq log oc ∧ (lg = true → leaseExactL T rq log oc) ∧ oc.logAfter log = l` on both arms of the close;
+    `csContractK`/`cPreK` gain `lg T`; `mPreAt` passes `true T`, `mPreK` `false []`, `kvOwnPre` `E.lg T` (and `bkToks` gains `T`).
+    Supersedes (α)'s close in those definitions; (F10-a) rejected.

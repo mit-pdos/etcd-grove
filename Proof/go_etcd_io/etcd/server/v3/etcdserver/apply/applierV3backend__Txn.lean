@@ -129,7 +129,11 @@ theorem apply.applierV3backend.Txn.wp_proof
       ihave HY : iprop(srvApi.wStQ E.γs E.stq (mvcc.commitLog log (txn.txnChs log t)) c ∗ E.Wt E.win) $$ [Hw HWt]
       · iframe Hw HWt
       imod Hcl $$ [Ho] with ⟨HP, HPost⟩
-      · iright; iexists (txn.txnChs log t); iframe Ho; ipureintro; exact ⟨_, hstepT, rfl⟩
+      · iright; iexists (txn.txnChs log t); iframe Ho; ipureintro
+        refine ⟨_, hstepT, fun _ => ?_, rfl⟩
+        simp only [apply.leaseExactL, hk]
+        intro t' ht'; rw [ht] at ht'; cases ht'
+        exact ⟨fun _ => hig.2, fun _ h => by cases h⟩
       imodintro
       isplitl [HP]
       · iexact HP
