@@ -248,6 +248,124 @@ theorem insInv_stop {f : E → Int} {D g : Int} {a i j : Nat} {L : List E} (hD :
   have := h1 p q x y hap hpq (by omega) hpj hqj hx hy
   omega
 
+theorem insInv_mono {f : E → Int} {D D' : Int} {a i j : Nat} {L : List E} (hD : D ≤ D')
+    (h : insInv f D a i j L) : insInv f D' a i j L :=
+  ⟨fun p q x y h1 h2 h3 h4 h5 hx hy => by have := h.1 p q x y h1 h2 h3 h4 h5 hx hy; omega,
+   fun q x y h1 h2 hx hy => by have := h.2 q x y h1 h2 hx hy; omega⟩
+
+/-! ## Permutations inside a range
+
+`SwapsOn a b l l'`: `l'` is `l` after swaps of positions in `[a, b)`, each as the sorter's `Swap`
+leaves the list (`(l.set i l[j]).set j l[i]`). What lies outside `[a, b)` is unchanged
+(`SwapsOn.outside`), every element of the range comes from the range (`SwapsOn.mem`), so a relation
+between the range and anything outside it survives (`SwapsOn.forall`, `SwapsOn.nearW_cross`). -/
+
+inductive SwapsOn (a b : Nat) : List E → List E → Prop
+  | refl (l : List E) : SwapsOn a b l l
+  | step {l l' : List E} (i j : Nat) (x y : E) : SwapsOn a b l l' → a ≤ i → i < b → a ≤ j →
+      j < b → l'[i]? = some x → l'[j]? = some y → SwapsOn a b l ((l'.set i y).set j x)
+
+theorem SwapsOn.trans {a b : Nat} {l l' l'' : List E} (h1 : SwapsOn a b l l')
+    (h2 : SwapsOn a b l' l'') : SwapsOn a b l l'' := by
+  induction h2 with
+  | refl => exact h1
+  | step i j x y _ hi1 hi2 hj1 hj2 hx hy ih => exact .step i j x y ih hi1 hi2 hj1 hj2 hx hy
+
+theorem SwapsOn.mono {a b a' b' : Nat} {l l' : List E} (h : SwapsOn a b l l') (ha : a' ≤ a)
+    (hb : b ≤ b') : SwapsOn a' b' l l' := by
+  induction h with
+  | refl => exact .refl _
+  | step i j x y _ hi1 hi2 hj1 hj2 hx hy ih =>
+    exact .step i j x y ih (by omega) (by omega) (by omega) (by omega) hx hy
+
+theorem SwapsOn.single {a b : Nat} {l : List E} (i j : Nat) (x y : E) (hi1 : a ≤ i) (hi2 : i < b)
+    (hj1 : a ≤ j) (hj2 : j < b) (hx : l[i]? = some x) (hy : l[j]? = some y) :
+    SwapsOn a b l ((l.set i y).set j x) :=
+  .step i j x y (.refl l) hi1 hi2 hj1 hj2 hx hy
+
+theorem lt_length_of_some {l : List E} {i : Nat} {x : E} (h : l[i]? = some x) : i < l.length := by
+  rcases Nat.lt_or_ge i l.length with h' | h'
+  · exact h'
+  · rw [List.getElem?_eq_none h'] at h; cases h
+
+theorem SwapsOn.perm {a b : Nat} {l l' : List E} (h : SwapsOn a b l l') : l.Perm l' := by
+  induction h with
+  | refl => exact List.Perm.refl _
+  | @step l1 i j x y _ _ _ _ _ hx hy ih =>
+    have hi := lt_length_of_some hx
+    have hj := lt_length_of_some hy
+    have ex : l1[i] = x := by rw [List.getElem?_eq_getElem hi] at hx; exact Option.some.inj hx
+    have ey : l1[j] = y := by rw [List.getElem?_eq_getElem hj] at hy; exact Option.some.inj hy
+    have := List.set_set_perm (as := l1) hi hj
+    rw [ex, ey] at this
+    exact ih.trans this.symm
+
+theorem SwapsOn.length {a b : Nat} {l l' : List E} (h : SwapsOn a b l l') :
+    l'.length = l.length :=
+  h.perm.length_eq.symm
+
+theorem SwapsOn.outside {a b : Nat} {l l' : List E} (h : SwapsOn a b l l') {p : Nat}
+    (hp : p < a ∨ b ≤ p) : l'[p]? = l[p]? := by
+  induction h with
+  | refl => rfl
+  | step i j x y _ hi1 hi2 hj1 hj2 _ _ ih =>
+    rw [List.getElem?_set_ne (by omega), List.getElem?_set_ne (by omega), ih]
+
+theorem SwapsOn.mem {a b : Nat} {l l' : List E} (h : SwapsOn a b l l') {q : Nat} {z : E}
+    (hq1 : a ≤ q) (hq2 : q < b) (hz : l'[q]? = some z) :
+    ∃ q', a ≤ q' ∧ q' < b ∧ l[q']? = some z := by
+  induction h generalizing q z with
+  | refl => exact ⟨q, hq1, hq2, hz⟩
+  | step i j x y _ hi1 hi2 hj1 hj2 hx hy ih =>
+    have hi := lt_length_of_some hx
+    by_cases hqj : q = j
+    · subst hqj
+      rw [List.getElem?_set_self (by simp; exact lt_length_of_some hy)] at hz
+      cases hz
+      exact ih hi1 hi2 hx
+    rw [List.getElem?_set_ne (Ne.symm hqj)] at hz
+    by_cases hqi : q = i
+    · subst hqi
+      rw [List.getElem?_set_self hi] at hz
+      cases hz
+      exact ih hj1 hj2 hy
+    rw [List.getElem?_set_ne (Ne.symm hqi)] at hz
+    exact ih hq1 hq2 hz
+
+/-- A property of every element of `[a, b)` survives a permutation inside the range. -/
+theorem SwapsOn.forall {a b : Nat} {l l' : List E} (h : SwapsOn a b l l') {P : E → Prop}
+    (hP : ∀ q z, a ≤ q → q < b → l[q]? = some z → P z) :
+    ∀ q z, a ≤ q → q < b → l'[q]? = some z → P z := by
+  intro q z hq1 hq2 hz
+  obtain ⟨q', h1, h2, h3⟩ := h.mem hq1 hq2 hz
+  exact hP q' z h1 h2 h3
+
+/-- Cross relations survive a permutation inside `[a, b)`: the selected pairs never have both
+positions in the range, and the selection does not tell the range's positions apart. -/
+theorem SwapsOn.nearW_cross {f : E → Int} {d : Int} {a b : Nat} {l l' : List E}
+    (h : SwapsOn a b l l') {W : Nat → Nat → Prop}
+    (hW : ∀ p q, p < q → W p q → ¬ (a ≤ p ∧ q < b))
+    (hWl : ∀ p q q', p < a → a ≤ q → q < b → a ≤ q' → q' < b → W p q → W p q')
+    (hWr : ∀ p p' q, b ≤ q → a ≤ p → p < b → a ≤ p' → p' < b → W p q → W p' q)
+    (hl : nearW f W d l) : nearW f W d l' := by
+  intro p q x y hpq hw hx hy
+  have hnot := hW p q hpq hw
+  by_cases hpa : p < a
+  · rw [h.outside (Or.inl hpa)] at hx
+    by_cases hqr : a ≤ q ∧ q < b
+    · obtain ⟨q', h1, h2, h3⟩ := h.mem hqr.1 hqr.2 hy
+      exact hl p q' x y (by omega) (hWl p q q' hpa hqr.1 hqr.2 h1 h2 hw) hx h3
+    · rw [h.outside (by omega)] at hy
+      exact hl p q x y hpq hw hx hy
+  · by_cases hpb : b ≤ p
+    · rw [h.outside (Or.inr hpb)] at hx
+      rw [h.outside (Or.inr (by omega))] at hy
+      exact hl p q x y hpq hw hx hy
+    · have hqb : b ≤ q := by omega
+      rw [h.outside (Or.inr hqb)] at hy
+      obtain ⟨p', h1, h2, h3⟩ := h.mem (by omega) (by omega) hx
+      exact hl p' q x y (by omega) (hWr p p' q hqb (by omega) (by omega) h1 h2 hw) h3 hy
+
 /-! ## Slack accounting -/
 
 /-- Sequential calls' clock intervals `[u, v]`, in order, inside `[T0, T1]`: `T0 ≤ u₁ ≤ v₁ ≤ u₂ ≤ …

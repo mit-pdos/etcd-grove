@@ -1,0 +1,68 @@
+/-
+The specs of `sort.Sort`'s helpers for the near-order proof (#90, `notes/sort-gap-proof.md`). They
+move to `Spec/sort/` with the generalized `sort.Sort` spec when the whole proof lands; until then
+they are defs here, so `Spec/sort/` is unchanged.
+
+- **Order-free helpers, range form** (`<f>.rangeSpec`): as `<f>.anyLessSpec`
+  (`Spec/sort/<f>AnyLess.lean`), any `Less`, but the post says the list was permuted inside
+  `[a, b)` (`sortGap.SwapsOn`), the rest unchanged, so relations across the range survive.
+- **Ordered helpers** (`<f>.gapSpec`): over the clock-reading sorter `sortGap.sorterGap`, from the
+  clock at `t0`, ending at `t1 ≥ t0`, permuted inside their range, with their order fact within the
+  slack `t1 − t0` of their own calls (`notes/sort-gap-proof.md`, "The accounting scheme").
+-/
+module
+
+public import Spec.sort.SortAnyLess
+public import Proof.sort.GapSorter
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI
+open sortGap
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : _root_.Perennial.sort.Assumptions]
+
+/-- `reverseRange(data, a, b)`, any `Less`: permutes `[a, b)`. -/
+abbrev sort.reverseRange.rangeSpec : Prop :=
+  ∀ (E : Type) (x : GoInterfaceOk) (R : List E → IProp GF) (l : List E) (a b : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sort ∗ sorterAnySpec x R ∗ R l ∗
+      ⌜0 ≤ sint.Z a ∧ sint.Z a ≤ sint.Z b ∧ sint.Z b ≤ l.length ∧ l.length ≤ 2 ^ 62⌝ }}
+    (App (App (App (Val (@! sort.reverseRange)) (Val #(GoInterface.ok x))) (Val #a)) (Val #b))
+  {{ (l' : List E), RET #(); R l' ∗ ⌜SwapsOn (sint.nat a) (sint.nat b) l l'⌝ }}
+
+/-- `breakPatterns(data, a, b)`, any `Less`: permutes `[a, b)`. -/
+abbrev sort.breakPatterns.rangeSpec : Prop :=
+  ∀ (E : Type) (x : GoInterfaceOk) (R : List E → IProp GF) (l : List E) (a b : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sort ∗ sorterAnySpec x R ∗ R l ∗
+      ⌜0 ≤ sint.Z a ∧ sint.Z a < sint.Z b ∧ sint.Z b ≤ l.length ∧ l.length ≤ 2 ^ 62⌝ }}
+    (App (App (App (Val (@! sort.breakPatterns)) (Val #(GoInterface.ok x))) (Val #a)) (Val #b))
+  {{ (l' : List E), RET #(); R l' ∗ ⌜SwapsOn (sint.nat a) (sint.nat b) l l'⌝ }}
+
+/-- `insertionSort(data, a, b)` with a clock-reading `Less`: `[a, b)` permuted and near-sorted
+within the slack of its calls. -/
+abbrev sort.insertionSort.gapSpec : Prop :=
+  ∀ (E : Type) (x : GoInterfaceOk) (R : List E → IProp GF) (clk : Int → IProp GF)
+    (key : E → Int) (l : List E) (a b : w64) (t0 : Int),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sort ∗ sorterGap x R clk key ∗ R l ∗ clk t0 ∗
+      ⌜0 ≤ sint.Z a ∧ sint.Z a ≤ sint.Z b ∧ sint.Z b ≤ l.length ∧ l.length ≤ 2 ^ 62⌝ }}
+    (App (App (App (Val (@! sort.insertionSort)) (Val #(GoInterface.ok x))) (Val #a)) (Val #b))
+  {{ (l' : List E) (t1 : Int), RET #(); R l' ∗ clk t1 ∗
+      ⌜t0 ≤ t1 ∧ SwapsOn (sint.nat a) (sint.nat b) l l' ∧
+        nearOn key (t1 - t0) (sint.nat a) (sint.nat b) l'⌝ }}
+
+end spec
+
+end EtcdGrove
+end Perennial
