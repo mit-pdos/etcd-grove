@@ -396,6 +396,13 @@ A spec that breaks one of these is wrong, whatever else it does well, and is not
   variable from a definition that does not use it, so a section `variable [HasExt …]` silently
   states the triple for every semantics. Check with `#check`/`#print` that it is there.
   (`bbolt-api.md`, round 10)
+- **Bind a tuple's components by name, never by projections.** Trusted and spec text that reads the
+  components of a tuple binds them with a pattern (`| (sec, _nsec, mono, real) => …`) or takes a
+  structure with named fields; never `x.1`, `x.2.2.1`: a reader must count to know which component
+  is meant, and the reviewer of trusted text is that reader. A proof that wants the projection form
+  gets it from a lemma (`readingCond_eq`). (S3's `ReadingCond`, Upamanyu's review: "`x.2.2.1`
+  unreadable", "it would be nicer to restate with named fields"; #90 7510106289, 7510110967;
+  `reading-cond-named.md`)
 - **After a change, drop what existed only for what it changed.** (`range.md`, critique 2)
 
 ## Preferences: resources

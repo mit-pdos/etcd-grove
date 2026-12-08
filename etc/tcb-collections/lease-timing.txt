@@ -8,8 +8,11 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/lease-timing.txt --check --update
 #
 # `roots`: the lease package's and the server's linked results, raft's (S5a widens what raft
-# exports: its existing results must keep their statements), the dist example's top-level results.
-roots ^Proof/go_etcd_io/etcd/server/v3/lease/
+# exports: its existing results must keep their statements), the dist example's top-level results (the lease-timing
+# node `RunLeaseTiming` is linked in `dist/client/`, under the dist line).
+# (2026-12-08) The lease package's results are linked in the server's `Link` (no `Link` of its own under
+# `Proof/.../lease/`, which matched no root, so the collection never ran): they are selected by their spec files.
+roots ^Spec/go_etcd_io/etcd/server/v3/lease/
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/
 roots ^Proof/go_etcd_io/raft/v3/
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/
@@ -53,4 +56,11 @@ allow-mention etcd_dist.Serve_dist.wp_proof validUntil
 # consumed by Revoke's, so `Serve_dist` alone may mention it.
 nomention revokeTok
 allow-mention etcd_dist.Serve_dist.wp_proof revokeTok
+# The clock's stall semantics stays internal to the proof (Upamanyu's condition approving S3, #90 7510106289):
+# no axiom of the trust base may mention S2's restricted semantics or its step restriction.
+nomention clockSemStall
+nomention ClockStallStep
+# Not `ClockStepSat` (coordinator-E, #90 7510625687, option (a)): Perennial's generic "every step of the clock
+# semantics in use satisfies `R`", which names no modified semantics; the 21 axioms that mention it reach it through
+# `leaseAnchor`'s `∃ S, ClockSemOk S` (Perennial's `bootReading`), sound for every `ClockSemOk` semantics.
 # Baseline: written by the first `--check --update` on a built tree (no build on this branch yet).
