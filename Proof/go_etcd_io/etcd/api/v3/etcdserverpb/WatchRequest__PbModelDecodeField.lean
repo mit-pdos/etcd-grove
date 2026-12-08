@@ -103,8 +103,8 @@ theorem watchReqField_one
   wp_auto
   repeat' wp_if_destruct
   all_goals first
-    | (have hN' : N = 2 := by word
-       have hT' : T = 2 := by word
+    | (have hN' : N = 2 := by simp only [hw0, hw1, hw2, hw3, hw4] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4] at hT; omega
        subst hN' hT'
        try simp only [hw2, hw2]
        rw [watchReqStep_len d ⟨o, u⟩ 2 (by decide)]
@@ -375,8 +375,8 @@ theorem watchReqField_one
              try simp only
              iframe
       )
-    | (have hN' : N = 3 := by word
-       have hT' : T = 2 := by word
+    | (have hN' : N = 3 := by simp only [hw0, hw1, hw2, hw3, hw4] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4] at hT; omega
        subst hN' hT'
        try simp only [hw3, hw2]
        rw [watchReqStep_len d ⟨o, u⟩ 3 (by decide)]
@@ -647,8 +647,8 @@ theorem watchReqField_one
              try simp only
              iframe
       )
-    | (have hN' : N = 1 := by word
-       have hT' : T = 2 := by word
+    | (have hN' : N = 1 := by simp only [hw0, hw1, hw2, hw3, hw4] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4] at hT; omega
        subst hN' hT'
        try simp only [hw1, hw2]
        rw [watchReqStep_len d ⟨o, u⟩ 1 (by decide)]

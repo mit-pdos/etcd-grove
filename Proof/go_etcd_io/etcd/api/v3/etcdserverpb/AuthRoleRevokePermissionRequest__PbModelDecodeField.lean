@@ -59,8 +59,8 @@ theorem AuthRoleRevokePermissionRequest.PbModelDecodeField.wp_proof
   repeat' wp_if_destruct
   all_goals first
     | -- `Role`: the bytes, checked for UTF-8, copied into the string
-      (have hN' : N = 1 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 1 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw1, hw2]
        rw [authRoleRevokePermissionReqStep_len c 1 (Or.inl rfl)]
@@ -115,8 +115,8 @@ theorem AuthRoleRevokePermissionRequest.PbModelDecodeField.wp_proof
            iframe
            try (ipureintro; first | rfl | simp_all))
     | -- `Key`: the bytes, copied (nil if empty)
-      (have hN' : N = 2 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw2, hw2]
        rw [authRoleRevokePermissionReqStep_len c 2 (Or.inr (Or.inl rfl))]
@@ -156,8 +156,8 @@ theorem AuthRoleRevokePermissionRequest.PbModelDecodeField.wp_proof
          iframe
          ipureintro; exact Hs)
     | -- `RangeEnd`: the bytes, copied (nil if empty)
-      (have hN' : N = 3 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 3 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw3, hw2]
        rw [authRoleRevokePermissionReqStep_len c 3 (Or.inr (Or.inr rfl))]

@@ -89,8 +89,8 @@ theorem StatusResponse.PbModelDecodeField.wp_proof
   repeat' wp_if_destruct
   all_goals first
     | -- `Header`: the bytes decoded into the sub-message (allocated empty if nil)
-      (have hN' : N = 1 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 1 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13] at hT; omega
        subst hN' hT'
        try simp only [hw1, hw2]
        rw [statusRespStep_len c 1 (by omega)]
@@ -213,8 +213,8 @@ theorem StatusResponse.PbModelDecodeField.wp_proof
              iframe
              try (ipureintro; first | exact Hv | simp_all [statusRespVals]))
     | -- `DowngradeInfo`: the bytes decoded into the sub-message (allocated empty if nil)
-      (have hN' : N = 13 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 13 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13] at hT; omega
        subst hN' hT'
        try simp only [hw2, hw13]
        rw [statusRespStep_len c 13 (by omega)]
@@ -337,8 +337,8 @@ theorem StatusResponse.PbModelDecodeField.wp_proof
              iframe
              try (ipureintro; first | exact Hv | simp_all [statusRespVals]))
     | -- `Version`: the bytes, checked for UTF-8, copied into the string
-      (have hN' : N = 2 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13] at hT; omega
        subst hN' hT'
        try simp only [hw2, hw2]
        rw [statusRespStep_len c 2 (by omega)]
@@ -393,8 +393,8 @@ theorem StatusResponse.PbModelDecodeField.wp_proof
            iframe
            try (ipureintro; first | (simp only [statusRespVals] at Hv ⊢; simp_all) | simp_all [statusRespVals]))
     | -- `StorageVersion`: the bytes, checked for UTF-8, copied into the string
-      (have hN' : N = 11 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 11 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13] at hT; omega
        subst hN' hT'
        try simp only [hw2, hw11]
        rw [statusRespStep_len c 11 (by omega)]
@@ -449,8 +449,8 @@ theorem StatusResponse.PbModelDecodeField.wp_proof
            iframe
            try (ipureintro; first | (simp only [statusRespVals] at Hv ⊢; simp_all) | simp_all [statusRespVals]))
     | -- `Errors`: the bytes, checked for UTF-8, made a string, appended
-      (have hN' : N = 8 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 8 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13] at hT; omega
        subst hN' hT'
        try simp only [hw2, hw8]
        rw [statusRespStep_len c 8 (by omega)]
@@ -512,8 +512,8 @@ theorem StatusResponse.PbModelDecodeField.wp_proof
            iframe
            try (ipureintro; first | exact Hv | simp_all [statusRespVals]))
     | -- the scalars and `IsLearner`: the varint
-      (have hN' : N = 3 ∨ N = 4 ∨ N = 5 ∨ N = 6 ∨ N = 7 ∨ N = 9 ∨ N = 10 ∨ N = 12 := by word
-       have hT' : T = 0 := by word
+      (have hN' : N = 3 ∨ N = 4 ∨ N = 5 ∨ N = 6 ∨ N = 7 ∨ N = 9 ∨ N = 10 ∨ N = 12 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13] at hN; omega
+       have hT' : T = 0 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13] at hT; omega
        subst hT'
        try simp only [hw0]
        rw [statusRespStep_var c N hN']

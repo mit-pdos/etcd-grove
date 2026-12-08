@@ -70,8 +70,8 @@ theorem AuthUserAddRequest.PbModelDecodeField.wp_proof
   repeat' wp_if_destruct
   all_goals first
     | -- `Name`: the bytes, checked for UTF-8, copied into the string
-      (have hN' : N = 1 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 1 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw1, hw2]
        rw [authUserAddReqStep_len c 1 (by omega)]
@@ -126,8 +126,8 @@ theorem AuthUserAddRequest.PbModelDecodeField.wp_proof
            iframe
            try (ipureintro; first | exact ⟨rfl, Hd.2.1, Hd.2.2⟩ | simp_all))
     | -- `Password`: the bytes, checked for UTF-8, copied into the string
-      (have hN' : N = 2 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw2, hw2]
        rw [authUserAddReqStep_len c 2 (by omega)]
@@ -182,8 +182,8 @@ theorem AuthUserAddRequest.PbModelDecodeField.wp_proof
            iframe
            try (ipureintro; first | exact ⟨Hd.1, rfl, Hd.2.2⟩ | simp_all))
     | -- `HashedPassword`: the bytes, checked for UTF-8, copied into the string
-      (have hN' : N = 4 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 4 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw4, hw2]
        rw [authUserAddReqStep_len c 4 (by omega)]
@@ -292,8 +292,8 @@ theorem AuthUserAddRequest.PbModelDecodeField.wp_proof
          iframe
          try (ipureintro; first | exact Hd | simp_all))
     | -- `Options`: the bytes decoded into the sub-message (allocated empty if nil)
-      (have hN' : N = 3 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 3 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw3, hw2]
        rw [authUserAddReqStep_len c 3 (Or.inr (Or.inr (Or.inl rfl)))]

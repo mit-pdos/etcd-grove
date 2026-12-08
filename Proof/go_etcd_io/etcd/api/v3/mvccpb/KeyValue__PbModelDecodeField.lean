@@ -59,8 +59,8 @@ theorem mvccpb.KeyValue.PbModelDecodeField.wp_proof
   repeat' wp_if_destruct
   all_goals first
     | -- `Key` or `Value`: the bytes, copied (nil if empty)
-      (have hN' : N = 1 ∨ N = 5 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 1 ∨ N = 5 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hT'
        rw [kvStep_len c N hN']
        wp_apply wp_ConsumeBytes $$ [$Hb] as %s %n %ok Hr
@@ -102,8 +102,8 @@ theorem mvccpb.KeyValue.PbModelDecodeField.wp_proof
          iframe
          ipureintro; exact Hs)
     | -- an `int64`: the varint
-      (have hN' : N = 2 ∨ N = 3 ∨ N = 4 ∨ N = 6 := by word
-       have hT' : T = 0 := by word
+      (have hN' : N = 2 ∨ N = 3 ∨ N = 4 ∨ N = 6 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 0 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hT'
        rw [kvStep_var c N hN']
        wp_apply wp_ConsumeVarint $$ [$Hb] as %x %n %ok ⟨Hb, %Hr⟩
