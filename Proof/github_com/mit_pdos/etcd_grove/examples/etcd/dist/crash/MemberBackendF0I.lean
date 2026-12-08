@@ -41,15 +41,15 @@ variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- (hF0e S3c) **A settled file under the payload, beside the tie, is `dbLeft`'s**: at `blank = true` any data; at
+/-- (hF0e S3c) **A settled file under the payload, beside the tie, is `dbLeftK`'s** (hNS H7, N4 (d)): at `blank = true` any data; at
 `blank = false` the tie's own `γc` (`own 1`, `none`) refutes `srvKBF`'s `γc`-shot branches, leaving `bkPreImage`, the
 empty data or the meta bucket alone. -/
 theorem srvKBF_tie_dbLeft (L L' : GooseLocalGS GF) (k : SrvKN GF) (blank : Bool) (D : Data) (i : Ino) :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩; srvKBF k D D) -∗ srvCreateTie k blank -∗
-      bbolt.fileHoldsMDur (hG := ⟨G, etcd_dist.atCtx L'⟩) i D -∗ dbLeft (hG := ⟨G, etcd_dist.atCtx L'⟩) i blank := by
+      bbolt.fileHoldsMDur (hG := ⟨G, etcd_dist.atCtx L'⟩) i D -∗ dbLeftK (hG := ⟨G, etcd_dist.atCtx L'⟩) i blank := by
   iintro HK Ht Hf
-  unfold dbLeft
-  iright; iright
+  unfold dbLeftK
+  iright
   iexists D
   iframe Hf
   cases blank
@@ -81,7 +81,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' ={⊤}=∗
       ∃ i0 : Ino, ⌜V'.now.entry k.J go!"db" = some (.file i0)⌝ ∗
         crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [i0] false V' ∗
-        (bbolt.fileInitC (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 ∨ dbLeft (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 blank) := by
+        (bbolt.fileInitC (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 ∨ dbLeftK (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 blank) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk Ht #Hcr Hrest
   icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %Out, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
@@ -172,7 +172,7 @@ theorem memberBackendF0_law_bodyF :
   iframe Hr
   isplitr; · ipureintro; exact hi
   icases Hd with (Hi | Hd)
-  · unfold dbLeft; iright; ileft; iexact Hi
+  · unfold dbLeftK; ileft; iexact Hi
   · iexact Hd
 
 end f0i

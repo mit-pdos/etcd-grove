@@ -182,11 +182,11 @@ theorem memberFirstCrashFTP_law_holds (C : etcd_dist.MemberCl)
   icases HKb with ⟨-, HKB⟩
   imod hBF ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' _ Q hA1 $$ HKB Hcr Hrest
     with ⟨%i0, %D', %hdb, Hrest, Hfile, -, -⟩
-  ihave Hdbl : dbLeft (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) i0 true $$ [Hfile]
-  · iunfold dbLeft
+  ihave Hdbl : dbLeftK (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) i0 true $$ [Hfile]
+  · iunfold dbLeftK
     icases Hfile with (Hf | ⟨-, Hf⟩)
-    · iright; iright; iexists D'; iframe Hf; ipureintro; exact Or.inl rfl
-    · iright; ileft; iexact Hf
+    · iright; iexists D'; iframe Hf; ipureintro; exact Or.inl rfl
+    · ileft; iexact Hf
   have hDw : ∀ i ∈ [i0], ¬ WalFs.InAreaDir V'.now jr i := by
     intro i hi
     simp only [List.mem_singleton] at hi
@@ -209,7 +209,7 @@ theorem memberFirstCrashFTP_law_holds (C : etcd_dist.MemberCl)
   imod memberAreas_crashLeftGR (G := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩
     ⟨⟨Sf, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩ true true
     iprop(⌜(cfg.DataDir', jd) ∈ R ∧ walk V'.now (.dir jd) [go!"member", go!"snap"] = some (.dir J) ∧
-      V'.now.entry J go!"db" = some (.file i0)⌝ ∗ dbLeft (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) i0 true)
+      V'.now.entry J go!"db" = some (.file i0)⌝ ∗ dbLeftK (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) i0 true)
     _ _ cfg.DataDir' ⟨hdir, hin, hcl, hsio⟩ Q hQ V' [i0] hDw hDd hr hrb walSrvMr_encState_lt ⊤
     CoPset.subseteq_top CoPset.subseteq_top
     (fun jd' ms n Dx hjd hR => dbStep_true Q _ _ V' ⊤ R cfg.DataDir' jd' jd J i0 ms n true Dx hjd hR)

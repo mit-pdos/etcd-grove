@@ -590,6 +590,10 @@ One entry per defect, newest first, in this format:
 
 - OK provided `dbLeft` is unchanged; the fingerprint check must show `bootstrap.wp_proof_dist`'s hash does not move
   beyond T3's approved value (13915039719521139865); if it moves further, stop. Text: `notes/n3/h7-n4-specs.md` §5.
+- **Done in part (H7-n4, 2026-12-08): the narrowing.** `dbLeftK` (`BootLeftS.lean`: `dbLeft` without its first arm,
+  `dbLeftK_left`), `snapLeft0` in `memberLeft0`; `dbGoodI` without the `initLeft` arm; `dbKeepF_alloc` from `dbLeftK`,
+  `dbKeepF_crash`, `dbLeftAt`/`DbStep`, `memberBackendF0.law`, `srvKBF_tie_dbLeft` to `dbLeftK`. `dbLeft` unchanged.
+  `dbKeepF_take` to come.
 
 ## 2026-12-08: hNS H7 N6/N8 rev. 7: the rename-step updates of `wal.Create.spec` and `wal.Discard.spec` stay plain; the crash case moves to the composition (decided, coordinator-E #84 7505824086 item 3, 7505836826 item 7)
 

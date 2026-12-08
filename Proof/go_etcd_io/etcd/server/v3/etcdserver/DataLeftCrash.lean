@@ -276,10 +276,10 @@ theorem roots_fst_inj {R : List (GoString × Ino)} (h : (R.map (·.1)).Nodup) {a
     · exact ih h.2 ha' hb'
 
 /-- (hF0e S3) **The name `db` of the snapshot directory `js` at the new generation**, over the crashed tree
-(`snapLeft`'s `db` row): absent, or a file left as `dbLeft` says. -/
+(`snapLeft0`'s `db` row): absent, or a file left as `dbLeftK` says (hNS H7, N4 (d)). -/
 def dbLeftAt (L' : GooseLocalGS GF) (V' : Hist) (js : Ino) (blank : Bool) : IProp GF :=
   iprop(⌜V'.now.entry js go!"db" = none⌝ ∨
-    ∃ i, ⌜V'.now.entry js go!"db" = some (.file i)⌝ ∗ dbLeft (hG := ⟨G, L'⟩) i blank)
+    ∃ i, ⌜V'.now.entry js go!"db" = some (.file i)⌝ ∗ dbLeftK (hG := ⟨G, L'⟩) i blank)
 
 /-- (hF0e S3) **The `db` step of the data directory's crash** (`dataLeft0_crashG`'s parameter, at the slot's data row
 `ms`, committed bound `n`, backend flag `e`, over the `db` row `P`): once the crash found the snapshot directory `js`
@@ -459,7 +459,7 @@ theorem dataLeft0_crashG (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
   isplitr [Ht3 Hjs Hdbl]
   · ipureintro; exact ⟨hsnapC, namesOf_nil_settled V' hV2 js _⟩
   iframe Hjs
-  unfold snapLeft
+  unfold snapLeft0
   isplitr [Ht3 Hdbl]
   · ipureintro; exact hnC
   iframe Ht3
