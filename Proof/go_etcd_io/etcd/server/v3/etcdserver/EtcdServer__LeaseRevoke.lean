@@ -171,7 +171,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       isplitr
       · have h0 : (W64 0 : w64) = 0 := by decide
         rw [h0]; iexact ID
-      repeat (isplitr; · iexists _; iframe #; try (ipureintro; first | exact hr | simp))
+      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; first | exact hr | simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
       iexists _; iframe #; try (ipureintro; first | exact hr | simp)
     -- every `unknownFields` (F1's fix): the request's own, then each field's
     iunfold apply.irrUfNoHdrIs

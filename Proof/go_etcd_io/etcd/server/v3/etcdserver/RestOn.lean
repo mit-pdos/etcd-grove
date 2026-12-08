@@ -758,9 +758,7 @@ theorem srvClaimM_snoc_noop (γr : ReadNames) (A : List EntryModel) (m : EntryMo
     rcases h with h | h
     · exact hd h
     · exact h ht
-  cases on
-  · unfold srvClaimM; simp only [Bool.false_eq_true, ↓reduceIte]; rw [← List.append_assoc]; exact key _
-  · unfold srvClaimM; simp only [↓reduceIte]; exact key _
+  unfold srvClaimM; exact key _
 
 /-- (the claim tie's ghost) **A normal entry above the start applies its request's claim step** (`apply.claimNext`
 at `v3`). -/
@@ -770,9 +768,7 @@ theorem srvClaimM_snoc_req (γr : ReadNames) (A : List EntryModel) (m : EntryMod
     srvClaimM γr (A ++ [m]) = apply.claimNext (srvClaimM γr A) rq true := by
   have key : ∀ L, kvClaim γr.kv (L ++ [m]) = apply.claimNext (kvClaim γr.kv L) rq true := fun L => by
     rw [kvClaim_snoc]; unfold claimStep apply.claimNext; rw [if_pos ⟨ht, hd, hi⟩, hdec]; simp
-  cases on
-  · unfold srvClaimM; simp only [Bool.false_eq_true, ↓reduceIte]; rw [← List.append_assoc]; exact key _
-  · unfold srvClaimM; simp only [↓reduceIte]; exact key _
+  unfold srvClaimM; exact key _
 
 end claimM
 

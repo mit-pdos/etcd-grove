@@ -98,7 +98,7 @@ theorem EtcdServer.LeaseHandler.wp_proof
   ihave Hli : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Plz
   icases Hli with ⟨#HNF, -, -, -, -, -, -, -, -, -, #HNP, -⟩
-  ihave ⟨%et, %tm, #Het, #Htm⟩ := isServerReqM_cfgTicks E.authOn s E ρ $$ Hreq
+  ihave ⟨%et, %tm, #Het, #Htm⟩ := isServerReqM_cfgTicks ρ.kv.au s E ρ $$ Hreq
   ihave #Hlr0 := Hlr
   iunfold srvLessorRd at Hlr0
   icases Hlr0 with ⟨%lp, #Hla, -⟩
@@ -108,7 +108,7 @@ theorem EtcdServer.LeaseHandler.wp_proof
       (methods (go.GoType.PointerType EtcdServer.ty) go!"ApplyWaitCommit" #s) $$ []
   · iunfold leasehttp.waitchOk
     iintro !> %Φ' !> - HΦ'
-    wp_apply (hAwc s E.authOn E γr) as %ch ⟨%d, %Q, -, #Hb, -⟩
+    wp_apply (hAwc s ρ.kv.au E γr) as %ch ⟨%d, %Q, -, #Hb, -⟩
     · iframe #
     iapply HΦ'
     iexists Q
@@ -122,7 +122,7 @@ theorem EtcdServer.LeaseHandler.wp_proof
     icases Hc with ⟨-, %cd, #Hcx⟩
     ihave Hlc : leaseCtx (GF := GF) false ctx cd $$ []
     · rw [leaseCtx_false]; iexact Hcx
-    wp_apply (hRAP s E γr γl et tm false ctx cd id) $$ [Htk Hrd Hlc] as %ttl %err ⟨-, Hrd, Htk, Hre⟩
+    wp_apply (hRAP s E γr γl et tm false ctx cd id _) $$ [Htk Hrd Hlc] as %ttl %err ⟨-, Hrd, Htk, Hre⟩
     · iframe #; iframe Htk Hrd Hlc
     iapply HΦ'
     iframe Htk Hrd

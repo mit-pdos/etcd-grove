@@ -172,11 +172,7 @@ theorem kvAuth_st0_of_lb (γ : ServerRaftNames) (γk : KVNames) (A : List EntryM
   imodintro
   ipureintro
   obtain ⟨-, -, -, hc, -, -, -, -, -, hna⟩ := Hok
-  have hst : kvFold γk A = kvFold γk L₀ := by
-    obtain ⟨hA, hB, hops⟩ := heqv
-    unfold kvFold
-    rw [kvRaftOfOn_ops γk.c0 γk.ch0 A _ (srvIdxOkW_above _ _ A hA hc),
-      kvRaftOfOn_ops γk.c0 γk.ch0 L₀ _ (srvIdxOkW_above _ _ L₀ hB hc), hops]
+  have hst : kvFold γk A = kvFold γk L₀ := kvFold_eqv _ γk A L₀ heqv hc
   have h0 : noAdminAbove γk.c0 L₀ := by
     intro m hm
     exact hna hau m (Hp.subset hm)
@@ -234,8 +230,8 @@ theorem stop_imageAt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPr
       iframe HA Hhi Hc
       ipureintro; exact Hl
     ipureintro; exact Hch'
-  have hxl : x.log = kvModel γr.kv A := by unfold kvModel kvFold; rw [← Hl]
-  have hsa : sa = kvAuth γr.kv A := by unfold kvAuth kvFold; rw [← Hl]
+  have hxl : x.log = kvModel γr.kv A := by unfold kvModel; rw [← Hl]
+  have hsa : sa = kvAuth γr.kv A := by unfold kvAuth; rw [← Hl]
   have hpre : γr.raft.pre = [] := by rw [hraft]
   rw [hM] at hrest
   have hT : (if E.lg then appliedTableM γr A else []) =

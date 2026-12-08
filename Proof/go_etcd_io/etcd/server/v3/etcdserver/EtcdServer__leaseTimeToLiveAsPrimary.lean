@@ -109,7 +109,7 @@ local macro "ttl_tail" : tactic => `(tactic| (
     wp_if_destruct
     · ttl_ret_lc
     (try wp_auto)
-    wp_apply (hW s E γr et tm w ctx cd claim) $$ [Hctx] as %werr Hctx
+    wp_apply (hW s E γr et tm w ctx cd claim _) $$ [Hctx] as %werr Hctx
     · iframe #; iframe Hctx
     rcases werr with wei | _
     · ttl_ret_lc
@@ -369,7 +369,7 @@ theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof [ExtSemantics clockExt] [Cl
   intro s E ρ γr γl et tm w ctx cd r dq v
   wp_start as ⟨#Hreq, #Hr, #Het, #Htm, #Hlr, #HpoolB, Htok, Hctx, Hrrd, Hrq⟩
   icases lease.lessorRdPoolB_elim γl $$ HpoolB with ⟨#Hpool, %Hbound⟩
-  ihave ⟨#Hci, -⟩ := isServerReadM_leasePrimary E.authOn s E γr $$ Hr
+  ihave ⟨#Hci, -⟩ := isServerReadM_leasePrimary _ s E γr $$ Hr
   ihave #Hlp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
   · iPkgInit
   ihave #Prd : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.read $$ []
@@ -425,7 +425,7 @@ theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof [ExtSemantics clockExt] [Cl
   · -- `if le == nil`: a fresh read, then the lookup again
     subst Hnull
     (try wp_auto)
-    wp_apply (hF s E γr et tm) $$ [Hrrd] as %t0 %ferr ⟨Hrrd, -⟩
+    wp_apply (hF s E γr et tm _) $$ [Hrrd] as %t0 %ferr ⟨Hrrd, -⟩
     · iframe #; iframe Hrrd
     rcases ferr with fei | _
     · ttl_ret_lc

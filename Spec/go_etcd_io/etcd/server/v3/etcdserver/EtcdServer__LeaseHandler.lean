@@ -47,8 +47,8 @@ abbrev EtcdServer.LeaseHandler.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γl : GName),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ isServerReadM E.authOn s E γr ∗
-      isServerReqM E.authOn s E ρ }}
+      srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ isServerReadM ρ.kv.au s E γr ∗
+      isServerReqM ρ.kv.au s E ρ }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseHandler")) (Val #()))
   {{ (h : GoInterface), RET #h; ⌜http.handlerRegOk h⌝ ∗
       □ ∀ (H : http.HttpNet GF) (a : GoString) (pats : List GoString),

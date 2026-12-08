@@ -77,7 +77,7 @@ theorem EtcdServer.AuthEnable.wp_proof : EtcdServer.AuthEnable.spec (GF := GF) (
       isplitr
       · have h0 : (W64 0 : w64) = 0 := by decide
         rw [h0]; iexact ID
-      repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp [Hrn]))
+      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp [Hrn])) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
       iexists _; iframe #; try (ipureintro; simp [Hrn])
     -- every `unknownFields` (F1's fix): the request's own, then each field's
     iunfold apply.irrUfNoHdrIs

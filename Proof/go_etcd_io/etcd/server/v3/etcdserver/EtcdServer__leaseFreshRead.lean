@@ -35,7 +35,7 @@ set_option maxHeartbeats 2000000 in
 theorem EtcdServer.leaseFreshRead.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG)) :
     EtcdServer.leaseFreshRead.spec (GF := GF) (hG := hG) := by
-  intro s E γr et tm
+  intro s E γr et tm au
   wp_start as ⟨#Hr, #Het, #Htm, Hrrd⟩
   ihave #Hr' := Hr
   iunfold isServerReadM at Hr'
@@ -77,7 +77,7 @@ theorem EtcdServer.leaseFreshRead.wp_proof [ExtSemantics clockExt] [ClockSemOk] 
   imod saved_pred_alloc (fun (_ : List EntryModel) => iprop(True)) DFrac.discard trivial
     with ⟨%g, #Hg⟩
   ihave #Hdep : kvDep (GF := GF) γr.kv (fun (_ : List EntryModel) => iprop(True))
-      (kvStM E.authOn γr.kv) $$ []
+      (kvStM au γr.kv) $$ []
   · iunfold kvDep; iright; ipureintro; rfl
   wp_apply HisRead' $$ %cctx %_ %(W64 0) %g %(fun (_ : List EntryModel) => iprop(True)) [Hrrd]
     as %rerr ⟨Hrrd, #Herr, -, -⟩

@@ -52,12 +52,14 @@ theorem kvEntry_growsOkOnNR [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : Le
         · exact growsOk_refl _
         · split
           · rcases hm ht hd rq hdec with h | hc
-            · rcases h with ((hp | hg | hr) | ⟨ha, -⟩)
+            · rcases h with ((hp | hg | hr | hpr) | ⟨ha, -⟩)
               · rcases hp with hp | ⟨hr, -⟩
                 · exact chainLog_growsOk rq lt log hp.1 hl ch
                 · exact absurd hr hlm
               · exact chainLog_growsOk_lease rq lt log (Or.inl hg.2.1) ch
               · exact chainLog_growsOk_lease rq lt log (Or.inr hr.2.1) ch
+              · rw [chainLog_nonwrite rq lt log (primaryPropOk_nonwrite rq hpr) ch]
+                exact growsOk_refl _
               · rw [chainLog_nonwrite rq lt log (adminKindOk_kind rq ha).1 ch]
                 exact growsOk_refl _
             · rw [chainLog_nonwrite rq lt log (by rw [hc.1.1]; simp [writeKind]) ch]
@@ -299,7 +301,7 @@ theorem appliedPubM_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List Entr
   isplitr
   · ipureintro; rw [hai, hi]; word
   unfold kvAuth kvFold at hst
-  rw [hst]; iexact Hp
+  rw [← kvRaftOfOn_claimMaskFrom_fst _ _ (W64 0) A _ _ rfl, hst]; iexact Hp
 
 /-- (no-mode N3 m5a) **The committed log's compaction revision is the cluster's permit**, over the one `kvInv`
 (`crevOf_permit`'s proof, with `kv_entry_claim_on` and `kv_revLbZ_of_rlogLb_on`). -/
@@ -593,7 +595,7 @@ theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
 
 open backend in
 open backend in
-/-- (m5a) **`srvRest_restart` at the merged model's table** (`srvRestM`, any auth mode): the image's rest
+/-- (m5a) **`srvRest_restart` at the merged model's table** (`srvRestMB`, any auth mode; the claim half apart): the image's rest
 buckets but the auth ones (`bkRestAtNAL`), at `appliedTableM`. (Restart S6 B2, the post's `srvRest`) **The apply thread's rest buckets at a restart**: at the
 image's committed log `A` (`srvRest`'s), from the tracked buckets after the constructors
 (`restartBk_eq`), the cluster's members at the image's, the objects' backend parts `H`, and, in a

@@ -32,8 +32,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`apply.lrOwn E` lent from the apply loop's resources** at the server's current backend `d`, from the server's
 lease fields (`srvFieldsAt`'s, `srvFieldsAtM`'s) and `srvLpFix`. -/
 theorem srvLrOwn_lend_core (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (l : GoInterface) (id : w64)
-    (hd : E.BkTie = srvBkTie d) (hfix : srvLpFix s E) :
-    srvLeaseClaimInv s E.γcl ∗ srvLessorAddr s ↦□ l ∗ lessorOk E.lg E.authMode.isOn l ∗
+    {on : Bool} (hd : E.BkTie = srvBkTie d) (hfix : srvLpFix s E) :
+    srvLeaseClaimInv s E.γcl ∗ srvLessorAddr s ↦□ l ∗ lessorOk E.lg on l ∗
       srvMemberIDAddr s ↦□ id ∗ srvLeadInv s ⊢ srvGoResLp s E -∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗
       apply.lrOwn E ∗ (apply.lrOwn E -∗ srvGoResLp s E ∗
@@ -54,7 +54,7 @@ theorem srvLrOwn_lend_core (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (l : 
     iunfold srvLR
     iframe Hbm Htt Hq
     iunfold srvLeaseFacts
-    iexists l, id
+    iexists l, id, on
     iframe Hcl Hcf Hlp Hlok Hmid Hlead
   · iintro ⟨%B, Htie, HLR⟩
     iunfold srvBkTie at Htie
@@ -109,7 +109,7 @@ theorem srvBeOwn_poolQ (s : Loc) (E : apply.AEnv GF) :
         dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗ srvBeOwn s E) := by
   iintro H
   iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh⟩
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, HrQ⟩
   iexists d
   isplitr
   · ipureintro; exact Hd
@@ -117,7 +117,7 @@ theorem srvBeOwn_poolQ (s : Loc) (E : apply.AEnv GF) :
   iintro Hpl Hrt Hg
   iunfold srvBeOwn
   iexists d
-  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh
+  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh HrQ
   ipureintro; exact Hd
 
 end lend

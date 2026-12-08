@@ -39,11 +39,11 @@ theorem EtcdServer.confirmLeaseClaim.wp_proof
     (hFR : EtcdServer.leaseFreshRead.spec (GF := GF) (hG := hG))
     (hLC : EtcdServer.LeaseClaimCurrent.spec (GF := GF) (hG := hG)) :
     EtcdServer.confirmLeaseClaim.spec (GF := GF) (hG := hG) := by
-  intro s E γr et tm claim
+  intro s E γr et tm claim au
   wp_start as ⟨#Hr, #Het, #Htm, Hrrd⟩
   ihave ⟨#Hci, #Hcf⟩ := isServerReadM_leasePrimary _ _ _ _ $$ Hr
   wp_auto
-  wp_apply hFR s E γr et tm $$ [Hrrd] as %c %err ⟨Hrrd, -⟩
+  wp_apply hFR s E γr et tm _ $$ [Hrrd] as %c %err ⟨Hrrd, -⟩
   · iframe #; iframe Hrrd
   (try wp_auto)
   cases err with

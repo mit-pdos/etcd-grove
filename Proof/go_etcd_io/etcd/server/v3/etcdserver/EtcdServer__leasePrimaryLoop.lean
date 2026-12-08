@@ -39,7 +39,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 set_option hygiene false in
 /-- At a claim of this member's: `confirmLeaseClaim`, then `continue`. -/
 local macro "tail_confirm" : tactic => `(tactic| (
-  wp_apply (hCf s E γr et tm m) $$ [Hrrd] as Hrrd
+  wp_apply (hCf s E γr et tm m _) $$ [Hrrd] as Hrrd
   · iframe #; iframe Hrrd
   (try wp_auto)
   wp_for_post

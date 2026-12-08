@@ -49,7 +49,7 @@ local macro "renew_tail" : tactic => `(tactic| (
     · iright; ileft; iexact Hnp
     · iright; iright; iexact Hnf
   (try wp_auto)
-  wp_apply (hW s E γr et tm w ctx cd claim) $$ [Hctx] as %werr Hctx
+  wp_apply (hW s E γr et tm w ctx cd claim _) $$ [Hctx] as %werr Hctx
   · iframe #; iframe Hctx
   rcases werr with wei | _
   · (try wp_auto)
@@ -68,10 +68,10 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
     (hRen : lease.lessor.Renew.spec (GF := GF) (hG := hG))
     (hIs : errors.Is.spec (GF := GF) (hG := hG)) :
     EtcdServer.leaseRenewAsPrimary.spec (GF := GF) (hG := hG) := by
-  intro s E γr γl et tm w ctx cd id
+  intro s E γr γl et tm w ctx cd id au
   wp_start as ⟨#Hr, #Het, #Htm, #Hlr, #HpoolB, Htok, Hctx, Hrrd⟩
   icases lease.lessorRdPoolB_elim γl $$ HpoolB with ⟨#Hpool, %Hbound⟩
-  ihave ⟨#Hci, -⟩ := isServerReadM_leasePrimary E.authOn s E γr $$ Hr
+  ihave ⟨#Hci, -⟩ := isServerReadM_leasePrimary _ s E γr $$ Hr
   ihave #Hlp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
   · iPkgInit
   ihave #Hep : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
@@ -116,7 +116,7 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
   | true =>
     (try wp_auto)
     -- `if _, rerr := s.leaseFreshRead(); rerr != nil { return -1, lease.ErrNotPrimary }`
-    wp_apply (hF s E γr et tm) $$ [Hrrd] as %t0 %ferr ⟨Hrrd, -⟩
+    wp_apply (hF s E γr et tm _) $$ [Hrrd] as %t0 %ferr ⟨Hrrd, -⟩
     · iframe #; iframe Hrrd
     rcases ferr with fei | _
     · (try wp_auto)

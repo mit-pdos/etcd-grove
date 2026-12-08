@@ -310,7 +310,7 @@ theorem EtcdServer.publishV3.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasE
     simp only [irrMemberAttrSet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
     · iexact Hpu0
-    repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
     iexists _; iframe #; try (ipureintro; simp)
   imod HNR with Hid
   -- `s.raftRequest(ctx, …)`, with the monitors' permission for the request

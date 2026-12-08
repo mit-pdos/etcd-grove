@@ -118,7 +118,7 @@ theorem EtcdServer.waitLeaseAckWindow.wp_proof [ExtSemantics clockExt] [ClockSem
     (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (hW : config.ServerConfig.LeaseLocalAckWindow.spec (GF := GF) (hG := hG)) :
     EtcdServer.waitLeaseAckWindow.spec (GF := GF) (hG := hG) := by
-  intro s E γr et tm w ctx cd claim
+  intro s E γr et tm w ctx cd claim au
   wp_start as ⟨#Hr, #Het, #Htm, Hctx⟩
   ihave ⟨#Hci, #Hcf⟩ := isServerReadM_leasePrimary _ _ _ _ $$ Hr
   ihave #Hci' := Hci

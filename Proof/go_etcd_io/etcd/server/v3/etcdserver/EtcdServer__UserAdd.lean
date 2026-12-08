@@ -136,7 +136,7 @@ theorem EtcdServer.UserAdd.wp_proof
       simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
       isplitr
       · iexact Hpu0
-      repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
       iexists _; iframe #; try (ipureintro; simp)
     iunfold authRaftOk at Hr1
     ispecialize Hr1 $$ %«$a1_ptr»
@@ -258,7 +258,7 @@ theorem EtcdServer.UserAdd.wp_proof
         simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
         · iexact Hpu0
-        repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+        repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
         iexists _; iframe #; try (ipureintro; simp)
       iunfold authRaftOk at Hr1
       ispecialize Hr1 $$ %«$a1_ptr»
@@ -343,14 +343,14 @@ theorem EtcdServer.UserAdd.wp_proof
           isplitr
           · have h0 : (W64 0 : w64) = 0 := by decide
             rw [h0]; iexact ID
-          repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+          repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
           iexists _; iframe #; try (ipureintro; simp)
         -- every `unknownFields` (F1's fix): the request's own, then each field's
         iunfold apply.irrUfNoHdrIs
         simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
         · iexact Hpu0
-        repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+        repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
         iexists _; iframe #; try (ipureintro; simp)
       iunfold authRaftOk at Hr1
       ispecialize Hr1 $$ %«$a1_ptr»

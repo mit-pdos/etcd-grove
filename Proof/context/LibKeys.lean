@@ -396,7 +396,7 @@ set_option hygiene false in
 macro_rules
   | `(tactic| context_libKeys_ne [$tys,*]) => `(tactic| (
       intro k hk k' h
-      simp only [context.libKeys, List.mem_cons, List.not_mem_nil, or_false] at hk
+      simp only [context.libKeys, List.mem_cons, List.not_mem_nil, _root_.or_false] at hk
       rcases hk with rfl | rfl | rfl | rfl <;>
         simp only [metadata.mdIncomingKeyAny, metadata.mdOutgoingKeyAny, peer.peerKeyAny,
           trace.spanKeyVal, interface.mkOk, GoInterface.ok.injEq] at h <;> subst h <;>

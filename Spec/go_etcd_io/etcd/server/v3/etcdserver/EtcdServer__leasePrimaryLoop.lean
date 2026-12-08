@@ -42,7 +42,7 @@ of the read loop's lock (`confirmLeaseClaim`) and what `claimLeasePrimary` takes
 of the goroutine's thread token (`GoAttach`'s): it returns them once `s.stopping` is closed. -/
 abbrev EtcdServer.leasePrimaryLoop.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (id : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvMemberIDAddr s ↦□ id ∗ srvLeadInv s ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvMemberIDAddr s ↦□ id ∗ srvLeadInv s ∗
       srvReadReader s γr ∗ srvLeadTimeReader s ∗ E.RD ∗ □ (|==> idCred ρ.ids 1) ∗ srvLgReader s ∗
       threadTokFrom 1 }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leasePrimaryLoop")) (Val #()))

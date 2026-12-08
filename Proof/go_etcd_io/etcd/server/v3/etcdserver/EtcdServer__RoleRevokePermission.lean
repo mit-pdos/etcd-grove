@@ -83,7 +83,7 @@ theorem EtcdServer.RoleRevokePermission.wp_proof : EtcdServer.RoleRevokePermissi
     simp only [irrRoleRevokePermission, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
     · iexact Hpu0
-    repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
     iexists _; iframe #; try (ipureintro; simp)
   iunfold authRaftOk at Hraft
   ispecialize Hraft $$ %«$a1_ptr»

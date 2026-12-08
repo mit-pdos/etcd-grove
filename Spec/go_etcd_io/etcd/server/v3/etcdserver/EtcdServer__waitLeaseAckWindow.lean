@@ -36,8 +36,8 @@ context: some error, the context given back (its callers map every error to thei
 `nil` only within `δ` of a confirmation of `claim`). -/
 abbrev EtcdServer.waitLeaseAckWindow.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (et tm : w64) (w : Bool) (ctx : GoInterfaceOk)
-    (cd : context.ContextDesc (IProp GF)) (claim : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReadM E.authOn s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ leaseCtx w ctx cd }}
+    (cd : context.ContextDesc (IProp GF)) (claim : w64) (au : Bool),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReadM au s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ leaseCtx w ctx cd }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"waitLeaseAckWindow")) (Val #(GoInterface.ok ctx))) (Val #claim))
   {{ (err : GoInterface), RET #err; leaseCtx w ctx cd }}
 

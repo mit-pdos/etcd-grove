@@ -50,7 +50,7 @@ header). -/
 @[no_expose] def srvPeerServeOk (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : IProp GF :=
   iprop(srvRunPool s E ρ.rd ∗
     srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗
-    isServerReadM E.authOn s E ρ.rd ∗
+    (∃ on : Bool, isServerReadM on s E ρ.rd) ∗
     hkvSrvOk s E.γ ∗ (∃ F : List EntryModel → KVState, dgSrvOk s ρ.rd F) ∗
     etcdhttp.verSrvOk s)
 
@@ -79,9 +79,8 @@ theorem srvPeerServeOk_intro (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
   icases Hrf with ⟨#Hra, #Hrn, #Hkva, #Hmvcc, -⟩
   iunfold srvPeerServeOk
   iframe Hpool Hlr Hlp
-  ihave %Hon := isServerReqM_authOn on s E ρ $$ Hreq
   isplitr
-  · rw [Hon]; iexact Hrd
+  · iexists on; iexact Hrd
   iunfold clusterVersionOk at Hcvo
   icases Hcvo with ⟨%clv, #Hclv, #Hcvm, -⟩
   isplitr
@@ -117,16 +116,6 @@ theorem srvPeerServeOk_lessor (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
 /-- The read view (`ApplyWaitCommit`'s premise), out of `srvPeerServeOk`. -/
 theorem srvPeerServeOk_read (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     srvPeerServeOk (GF := GF) s E ρ ⊢ ∃ on : Bool, isServerReadM on s E ρ.rd := by
-  iintro #H
-  iunfold srvPeerServeOk at H
-  icases H with ⟨-, -, -, #Hr, -⟩
-  iexists _
-  iexact Hr
-
-/-- The read view at the environment's auth mode (`LeaseHandler`'s premise), out of `srvPeerServeOk`
-(lease timing S5 stage B, 2026-12-08). -/
-theorem srvPeerServeOk_readA (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    srvPeerServeOk (GF := GF) s E ρ ⊢ isServerReadM E.authOn s E ρ.rd := by
   iintro #H
   iunfold srvPeerServeOk at H
   icases H with ⟨-, -, -, #Hr, -⟩

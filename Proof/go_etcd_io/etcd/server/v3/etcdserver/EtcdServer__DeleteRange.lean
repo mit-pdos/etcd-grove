@@ -157,7 +157,7 @@ theorem EtcdServer.DeleteRange.wp_proof
     simp only [irrDeleteRange, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
     · iexact Hpu0
-    repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
     iexists _; iframe #; try (ipureintro; simp)
   (try wp_auto)
   -- (2026-10-20, linkv-txn stage A) the token of the delete's result
@@ -244,7 +244,7 @@ theorem EtcdServer.DeleteRange.wp_proof
         · ipureintro; exact ⟨rfl, Hne⟩
         iframe HaE
         icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨-, HpF0, Hdep, -⟩)
-        · ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
+        · ihave Herr := appliedErr_of_M _ _ _ rq' _ _ (by subst Hwire; rfl) $$ Herr
           ileft; iexists hm, rq'; iframe Herr Hhb
           ipureintro; exact Hwire
         · iright; iframe HpF0 Hdep

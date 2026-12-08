@@ -80,7 +80,7 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
   ihave #Hst := startTimeOk_of_bgFrom cctx $$ [Pctx Hcbg']
   · iframe Pctx Hcbg'
   ihave ⟨%tok, #Htk⟩ := auth.ctxToken_of_libCtxOk cctx $$ Hlib
-  ihave #HtokR : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok cctx) tok) $$ []
+  ihave #HtokR : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok cctx) tok) $$ []
   · iintro !> -; iexact Htk
   (try wp_auto)
   wp_apply (hM s id) $$ []
@@ -155,7 +155,7 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
     as %resp %err ⟨Hltr, HRD, -⟩
   · iframe # Hltr HRD Hc
     isplitr
-    · cases hon : E.authOn
+    · cases hon : ρ.kv.au
       · iunfold reqPropOkM
         try dsimp only
         isplitl

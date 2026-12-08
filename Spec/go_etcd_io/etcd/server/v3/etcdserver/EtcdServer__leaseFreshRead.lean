@@ -38,8 +38,8 @@ error, the slot given back; a non-nil error one the gRPC layer can take (the nex
 reading taken before the read's index). The read runs at a child of the server's context `s.ctx`
 (`srvLeadCheckOk`'s, a context). -/
 abbrev EtcdServer.leaseFreshRead.spec : Prop :=
-  ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (et tm : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReadM E.authOn s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvReadReader s γr }}
+  ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (et tm : w64) (au : Bool),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReadM au s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvReadReader s γr }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseFreshRead")) (Val #()))
   {{ (t : _root_.Perennial.time.Time) (err : GoInterface), RET (PairV #t #err);
       srvReadReader s γr ∗ (⌜err = GoInterface.nil⌝ ∨ applyErrIs err) }}

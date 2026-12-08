@@ -1638,6 +1638,17 @@ theorem errMsgUnlisted_of_appliedErrPut (E : apply.AEnv GF) (op : OpFull) (hm : 
       icases Ha with ⟨-, #Ha⟩
       iapply errMsgUnlisted_of_errMsgP
       iapply errMsgP_of_authErrVarIs _ Hn $$ Pa Ha
+    | notPrimary =>
+      exfalso
+      have hd := Hstep.2.1
+      unfold apply.dispatchStep at hd
+      rw [Hk] at hd
+      simp only [apply.preV3Kind, apply.storeKind] at hd
+      simp at hd
+      have hb := chainStep_rejected_notPrimary _ hd
+      unfold apply.backendStep at hb
+      rw [Hk] at hb
+      simp at hb
     | backend =>
       simp only [apply.rejErrIs]
       icases Hrj with (Hrj | Hrj)
@@ -1717,6 +1728,17 @@ theorem errMsgUnlisted_of_appliedErrTxn (E : apply.AEnv GF) (tw : txn.TxnModelW)
       icases Ha with ⟨-, #Ha⟩
       iapply errMsgUnlisted_of_errMsgP
       iapply errMsgP_of_authErrVarIs _ Hn $$ Pa Ha
+    | notPrimary =>
+      exfalso
+      have hd := Hstep.2.1
+      unfold apply.dispatchStep at hd
+      rw [Hk] at hd
+      simp only [apply.preV3Kind, apply.storeKind] at hd
+      simp at hd
+      have hb := chainStep_rejected_notPrimary _ hd
+      unfold apply.backendStep at hb
+      rw [Hk] at hb
+      simp at hb
     | backend =>
       simp only [apply.rejErrIs]
       iunfold txn.checkErrIs at Hrj
@@ -2026,6 +2048,17 @@ theorem notMarshal_of_appliedErrPut (E : apply.AEnv GF) (op : OpFull) (hm : appl
       iunfold authApplyErrIs at Ha
       icases Ha with ⟨-, #Ha⟩
       iapply notMarshal_of_authErrVarIs $$ Pa Ha
+    | notPrimary =>
+      exfalso
+      have hd := Hstep.2.1
+      unfold apply.dispatchStep at hd
+      rw [Hk] at hd
+      simp only [apply.preV3Kind, apply.storeKind] at hd
+      simp at hd
+      have hb := chainStep_rejected_notPrimary _ hd
+      unfold apply.backendStep at hb
+      rw [Hk] at hb
+      simp at hb
     | backend =>
       simp only [apply.rejErrIs]
       icases Hrj with (Hrj | Hrj)
@@ -2104,6 +2137,17 @@ theorem notMarshal_of_appliedErrTxn (E : apply.AEnv GF) (tw : txn.TxnModelW)
       iunfold authApplyErrIs at Ha
       icases Ha with ⟨-, #Ha⟩
       iapply notMarshal_of_authErrVarIs $$ Pa Ha
+    | notPrimary =>
+      exfalso
+      have hd := Hstep.2.1
+      unfold apply.dispatchStep at hd
+      rw [Hk] at hd
+      simp only [apply.preV3Kind, apply.storeKind] at hd
+      simp at hd
+      have hb := chainStep_rejected_notPrimary _ hd
+      unfold apply.backendStep at hb
+      rw [Hk] at hb
+      simp at hb
     | backend =>
       simp only [apply.rejErrIs]
       iunfold txn.checkErrIs at Hrj
@@ -2507,6 +2551,17 @@ theorem passSrcIs_of_appliedErrPut (E : apply.AEnv GF) (op : OpFull) (hm : apply
       iunfold authApplyErrIs at Ha
       icases Ha with ⟨-, #Ha⟩
       iapply passSrcIs_of_authErrVarIs $$ Pa Ha
+    | notPrimary =>
+      exfalso
+      have hd := Hstep.2.1
+      unfold apply.dispatchStep at hd
+      rw [Hk] at hd
+      simp only [apply.preV3Kind, apply.storeKind] at hd
+      simp at hd
+      have hb := chainStep_rejected_notPrimary _ hd
+      unfold apply.backendStep at hb
+      rw [Hk] at hb
+      simp at hb
     | backend =>
       simp only [apply.rejErrIs]
       icases Hrj with (Hrj | Hrj)
@@ -2585,6 +2640,17 @@ theorem passSrcIs_of_appliedErrTxn (E : apply.AEnv GF) (tw : txn.TxnModelW)
       iunfold authApplyErrIs at Ha
       icases Ha with ⟨-, #Ha⟩
       iapply passSrcIs_of_authErrVarIs $$ Pa Ha
+    | notPrimary =>
+      exfalso
+      have hd := Hstep.2.1
+      unfold apply.dispatchStep at hd
+      rw [Hk] at hd
+      simp only [apply.preV3Kind, apply.storeKind] at hd
+      simp at hd
+      have hb := chainStep_rejected_notPrimary _ hd
+      unfold apply.backendStep at hb
+      rw [Hk] at hb
+      simp at hb
     | backend =>
       simp only [apply.rejErrIs]
       iunfold txn.checkErrIs at Hrj

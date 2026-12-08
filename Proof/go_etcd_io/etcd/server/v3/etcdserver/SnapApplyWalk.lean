@@ -608,7 +608,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   iunfold srvFieldsAtM at HfC
   icases HfC with ⟨-, -, -, -, -, -, -, #HlvC, #HlokC, -, -, -, -, -, -, -, -, -, -, -, -, -, #HlciC⟩
   ihave %HlvEq := typedPointsto_agree_wand _ _ _ _ _ $$ HlvC Hlpf
-  ihave #HlokL : lessorOk (GF := GF) E.lg E.authMode.isOn (lease.lessorIface lp) $$ []
+  ihave #HlokL : lessorOk (GF := GF) E.lg ρ.kv.au (lease.lessorIface lp) $$ []
   · first | (rw [← HlvEq]; iexact HlokC) | (rw [HlvEq]; iexact HlokC)
   iclear HlvC
   iclear HlokC

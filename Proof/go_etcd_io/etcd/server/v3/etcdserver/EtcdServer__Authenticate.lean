@@ -256,7 +256,7 @@ theorem EtcdServer.Authenticate.wp_proof
         simp only [irrAuthenticate, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
         · iexact Hpu0
-        repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+        repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
         iexists _; iframe #; try (ipureintro; simp)
       ihave Hid := HNR
       imod Hid

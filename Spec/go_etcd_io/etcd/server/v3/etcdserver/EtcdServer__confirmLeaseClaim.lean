@@ -36,8 +36,8 @@ the lease-primary fields and `s.ctx`), the configuration's tick fields and a rea
 loop's lock: it returns the slot (no double close: the swapped-out confirmation's close token is the
 invariant's, `confPtrOk`). -/
 abbrev EtcdServer.confirmLeaseClaim.spec : Prop :=
-  ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (et tm claim : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReadM E.authOn s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvReadReader s γr }}
+  ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (et tm claim : w64) (au : Bool),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReadM au s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvReadReader s γr }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"confirmLeaseClaim")) (Val #claim))
   {{ RET #(); srvReadReader s γr }}
 

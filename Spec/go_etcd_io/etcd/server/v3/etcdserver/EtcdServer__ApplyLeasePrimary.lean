@@ -49,7 +49,7 @@ abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) (member : w64) (d : mvcc.KBReal)
     (dq : DFrac) (c : w64) (Pre Q Post : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E ∗
-      ⌜E.f ≠ func.nil⌝ ∗ srvLeaseFacts s E.γcl E.lg E.authMode.isOn ∗
+      ⌜E.f ≠ func.nil⌝ ∗ srvLeaseFacts s E.γcl E.lg ∗
       dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗
       -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim-key ghost
       dghostVar E.γck (DFrac.own (1 : Qp).half) c ∗

@@ -39,7 +39,7 @@ proposal is outside the KV model until it tracks the latest claim (ledger 2026-1
 `LeasePrimary` request): the proof's one `sorry`. -/
 abbrev EtcdServer.claimLeasePrimary.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvLeadTimeReader s ∗ E.RD ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvLeadTimeReader s ∗ E.RD ∗
       □ (|==> idCred ρ.ids 1) ∗ srvLgReader s }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"claimLeasePrimary")) (Val #()))
   {{ RET #(); srvLeadTimeReader s ∗ E.RD ∗ srvLgReader s }}

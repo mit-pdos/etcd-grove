@@ -182,17 +182,18 @@ theorem commitReqD_freeze
     icases Hfz with ⟨Hst, Hmt4, Hfzt, Hcur⟩
     icombine Hmt Hmt4 gives %Heq
     obtain ⟨_, hmm⟩ := Heq
-    icases metaTMR_agree cl γA.ph γ hP b st mm $$ [$Hl $HTM] with ⟨Hl, Hk, %Hm, #Hr, HIr⟩
+    icases metaTMR_agree cl γA.ph γ hP b st mm $$ [$Hl $HTM] with ⟨Hl, Hk, %Hm, Hck, #Hr, HIr⟩
     imodintro
     iframe Hl
-    isplitl [Hmt Hk HIr Htok Hreg Hterm]
+    isplitl [Hmt Hk Hck HIr Htok Hreg Hterm]
     · iunfold batchLockInv
       iexists mm
       iframe Hmt Htok Hreg Hterm
       rw [metaTMR_unfold]
       iframe HIr
       iexists st.S
-      iframe Hk Hr
+      unfold metaCk
+      iframe Hk Hck Hr
       ipureintro; exact Hm
     iunfold freezeY
     iframe Hst Hmt4 Hfzt Hcur

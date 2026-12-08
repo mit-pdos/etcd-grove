@@ -198,11 +198,14 @@ theorem NewPeerHandler_dist.wp_proofG
   wp_apply (hRaft hgo s γn id τ pa hown) $$ [] as %hr ⟨%Hrreg, #Hrh⟩
   · iframe #
   (try wp_auto)
-  -- (lease timing S5 stage B) the lease handler's views at the environment's auth mode
-  ihave #HrdA := srvPeerServeOk_readA s E ρ $$ Hpso
-  ihave %HonE := isServerReqM_authOn on s E ρ $$ Hrq
-  ihave #HrqA : isServerReqM (GF := GF) E.authOn s E ρ $$ []
-  · rw [HonE]; iexact Hrq
+  -- (lease timing S5 stage B) the lease handler's views at the deployment's auth setting `ρ.kv.au`
+  ihave ⟨%on', #HrdA⟩ := srvPeerServeOk_read s E ρ $$ Hpso
+  ihave %Hau' := isServerReadM_au on' s E ρ.rd $$ HrdA
+  ihave %Hau := isServerReqM_au on s E ρ $$ Hrq
+  ihave #HrdA' : isServerReadM (GF := GF) ρ.kv.au s E ρ.rd $$ []
+  · rw [show ρ.kv.au = on' from Hau']; iexact HrdA
+  ihave #HrqA : isServerReqM (GF := GF) ρ.kv.au s E ρ $$ []
+  · rw [Hau]; iexact Hrq
   wp_apply (hLease s E ρ ρ.rd (mvcc.api.mvccLeases E.γ)) $$ [] as %hl ⟨%Hlreg, #Hlh⟩
   · iframe #
   (try wp_auto)

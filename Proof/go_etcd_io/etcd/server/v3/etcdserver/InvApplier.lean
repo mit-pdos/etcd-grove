@@ -704,7 +704,7 @@ refute), each refuting `lease.leasesNoExpiry`. The lessor's `expiredC` at the se
 D19n a bag with no logical content, which `run` passed to the names-only `revokeExpiredLeases`. A
 trust-boundary contract (the lessor is names-only), derived of the real lessor
 (`lessorOk_of_lessorInv`). The server's field predicates hold it at the environment's grant flag
-and auth mode (`E.lg`, `E.authMode.isOn`). (Lease timing S5 stage B, 2026-12-06, ledger "`lessorOk`: the
+and the deployment's auth setting (`E.lg`, `ρ.kv.au`; no-mode N3 m5a). (Lease timing S5 stage B, 2026-12-06, ledger "`lessorOk`: the
 real lessor behind it") And the real lessor behind the interface, with its reader pool (`lease.lessorInv`,
 `lease.lessorRdPool`): `revokeExpiredLease`'s `Lookup(id)` and `Remaining()`, which borrow a reader slot of
 the lessor's lock and of the lease's with a thread token's level 0. -/
@@ -814,27 +814,28 @@ def srvBemuReaderAt (s : Loc) (γbe γlv : GName) : IProp GF :=
 
 /-- (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) **The server's lease-primary facts**
 (persistent): the claim fields at the claim ghost `γcl` (`srvLeaseClaimInv`), the confirmation fields
-(`srvLeaseConfInv`), the lessor (`lessorOk` at the grant flag `lg` and auth mode `on`), the member id and the
-leader-check fields: what `ApplyLeasePrimary` reads beside the backend. -/
-def srvLeaseFacts (s : Loc) (γcl : GName) (lg on : Bool) : IProp GF :=
-  iprop(∃ (l : GoInterface) (id : w64), srvLeaseClaimInv s γcl ∗ srvLeaseConfInv s ∗
+(`srvLeaseConfInv`), the lessor (`lessorOk` at the grant flag `lg` and some auth setting `on`: since the no-mode
+N3 m5a the server's fields hold it at the deployment's `ρ.kv.au`, which the environment does not name), the member
+id and the leader-check fields: what `ApplyLeasePrimary` reads beside the backend. -/
+def srvLeaseFacts (s : Loc) (γcl : GName) (lg : Bool) : IProp GF :=
+  iprop(∃ (l : GoInterface) (id : w64) (on : Bool), srvLeaseClaimInv s γcl ∗ srvLeaseConfInv s ∗
     srvLessorAddr s ↦□ l ∗ lessorOk lg on l ∗ srvMemberIDAddr s ↦□ id ∗ srvLeadInv s)
 
-instance srvLeaseFacts_persistent (s : Loc) (γcl : GName) (lg on : Bool) :
-    Persistent (srvLeaseFacts (GF := GF) s γcl lg on) := by
+instance srvLeaseFacts_persistent (s : Loc) (γcl : GName) (lg : Bool) :
+    Persistent (srvLeaseFacts (GF := GF) s γcl lg) := by
   unfold srvLeaseFacts; infer_instance
 
 /-- (the claim tie's ghost) **The server's lease-primary resource at the backend `B`** (the environment's
 `E.LR`, `srvLpFix`; what `apply.lrOwn` lends the `LeasePrimaryApplier`'s methods): the lease-primary facts, the
 apply thread's reader slot of `s.bemu` (`s.Backend()`), its thread token (the lessor's `Promote`) and its quarter
 of the current backend's ghost variable `γbe` at `B`'s key (`srvBeOwn`'s, which ties `s.Backend()` to `B`). -/
-def srvLR (s : Loc) (γcl γbe γlv : GName) (lg on : Bool) (B : mvcc.KBReal) : IProp GF :=
-  iprop(srvLeaseFacts s γcl lg on ∗ srvBemuReaderAt s γbe γlv ∗ threadTok ∗
+def srvLR (s : Loc) (γcl γbe γlv : GName) (lg : Bool) (B : mvcc.KBReal) : IProp GF :=
+  iprop(srvLeaseFacts s γcl lg ∗ srvBemuReaderAt s γbe γlv ∗ threadTok ∗
     dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey B))
 
 /-- (the claim tie's ghost) **The environment's lease-primary resource is the server's** (`srvEnvOk`'s). -/
 def srvLpFix (s : Loc) (E : apply.AEnv GF) : Prop :=
-  E.LR = srvLR s E.γcl E.γbe E.γlv E.lg E.authMode.isOn
+  E.LR = srvLR s E.γcl E.γbe E.γlv E.lg
 
 /-- The apply environment's threaded resources are the server's (D14i); (D22, 2026-10-23) its rest
 buckets' resource the backend's tracked buckets with the cluster `cl`'s in-memory members, its
@@ -911,6 +912,18 @@ theorem srvBeHooked_names (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) 
   iexists B
   ipureintro
   exact ⟨Hp.1, Hp.2.2.2.2.1, Hp.2.2.2.2.2.1⟩
+
+/-- (the claim tie's ghost) **What `NewUberApplier`'s wand takes to make the server the uber applier's
+`LeasePrimaryApplier`** (`apply.lpOk`; persistent): the package, the server's current backend with its hooks
+(`srvBeHooked`), the post-lock hook not nil, and the environment's lease-primary resource the server's
+(`srvLpFix`). -/
+def srvLpCtx (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) : IProp GF :=
+  iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E ∗
+    ⌜E.f ≠ func.nil ∧ srvLpFix s E⌝)
+
+instance srvLpCtx_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
+    Persistent (srvLpCtx (GF := GF) s γ ci cl E) := by
+  unfold srvLpCtx; infer_instance
 
 /-- (the claim tie's ghost) **What `NewUberApplier`'s wand takes to make the server the uber applier's
 `LeasePrimaryApplier`** (`apply.lpOk`; persistent): the package, the server's current backend with its hooks
