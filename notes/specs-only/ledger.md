@@ -26293,3 +26293,66 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `apply.cPreK`, `apply.csContractK`, `apply.mPreK`. No other axiom moved. Collections `d6-a5-link`, `d6-4a-metaTMR`,
   `d6-a2-srvShare`, `d6-C-pf` match; tier ok (191), gen-init ok (333), bounds ok (379).
 - **Decision (B1).** Pending: the four moves join round (B)'s review (coordinator-E, (R-a)); `--check --update` not run.
+
+## 2026-12-08 — d6 round (B) B2: the server's channel built; Finding 8, gap (ii)'s ruled order is backward (`ci.SetBackend` precedes `kv.Restore`), and the lent arm needs a carried exclusion (branch `d6-r2/2026-12-08`; coordinator-E #84 round (B))
+
+- **Built, internal (entry before the commit).** New module `Proof/.../etcdserver/WinTieChan.lean` (defs tier), reached by
+  no axiom (nothing imports it yet). Before: none. After:
+  ```
+  def srvChan (γA : ApplyNames) (γw : GName) : apply.KChan GF :=
+    ⟨ApplyState, fun s => iprop(applyThread γA s ∗ ⌜s.pending = true⌝),
+     fun pend s => iprop(applyThread γA s ∗ (⌜pend = []⌝ ∨ bumpWit γw))⟩
+  theorem envAus_tie_link … (hq : E.stq = (1 : Qp).half.half.half) … (hnm : nm.γs = E.γs) (hT : E.NxT = srvNxT γr γw) :
+    kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗ winTieRes E Fr ∗ inv applyN (consInv γA Rw (srvLink γr γw)) ∗ latePub γw nm ⊢
+      apply.envAus E (srvChan γA γw)
+  ```
+  `srvChan` is the entry "d6 a5 P1 (envAus argument)"'s text verbatim; `envAus_tie_link` is `envAus_tie` with the end builder
+  `au_end_tie_link` (the boxed target wand built from `envAus`' unboxed one by cases on `pend = []`, `srvNxT` persistent).
+  No Spec text, no axiom-reached definition, no fingerprint moves.
+- **Finding 8 (gap (ii)): the swap comes before the restore.** The ruled gap (ii) (and §13.12.13's "Gap (ii)") has
+  `applySnapshot` restore the store (`au_restore_tie`) before `ci.SetBackend` (`ci_swap_auG`), so the restore lends the link's
+  eighth and the swap re-forms `consLk γ Lk s'`. In Go (`server.go`'s `applySnapshot`, and its translation) and in the proof
+  (`SnapApplyWalk.lean`: `wp_ci_swap` at the swap, then `lessor.Recover`, then `KV.Restore` with `au_restore_tie`, then the
+  hook's install and `wp_ci_get`) the order is the reverse: `s.consistIndex.SetBackend(newbe)` (the comment there: "We need to
+  set the backend to consistIndex before recovering the lessor"), `s.lessor.Recover(newbe, …)`, `s.kv.Restore(newbe)`. So in
+  the window the protocol is already at the snapshot's state `s' = ⟨0, idx, idx, false⟩` while the mirror is still at the old
+  model `kvModel A` (`A` ending at the old `p < idx`): at the swap the server cannot give `consLk γ (srvLink γ γw) s'` in its
+  `ixLinkAt` arm (`ixLinkOk s'` needs the prefix to end at `idx`), and at the restore there is nothing to re-form at a swap
+  that has already happened. Proposed (the ruled design run in Go's order):
+  - `ci_swap_auG` **lends**: it hands the old `consLk γ Lk s` to the caller instead of dropping it, and takes from the caller
+    a wand `consLk γ Lk s ==∗ consLk γ Lk s' ∗ X` (giving `X` to `Φ`) in place of `consLk γ Lk s'` (an internal theorem;
+    `ci_swap_auR`/`ci_swap_bootR` pass the trivial wand). The server's wand (`srvLink_lend`) takes `ixLinkAt γ nm s` out (the
+    eighth at `kvModel A`, the counter's authority, the bump token: the link is not pending, so it holds it) into `X`, and leaves
+    the lent arm at `s'`.
+  - The apply thread carries `X` to `KV.Restore`; `au_restore_tie_link` (`au_restore_tie` at `stq` ⅛ with the carried eighth)
+    updates the mirror to the snapshot's model `kvModel A'` and re-forms the `ixLinkAt` arm at the then-current state (still
+    `s'` up to `k`; `A'` ends at `idx`, the range `(idx, idx]` has no rows; the counter moves from the old `p` to `idx`, which
+    needs `old p ≤ idx`: the snapshot is past the applied index, `applySnapshot`'s first check).
+  - Between the two the new backend commits (`lessor.Recover`'s), with the hook not yet installed (`func.nil`); "the old
+    backend's window commits and the image law at `certK_get` exclude the lent arm" becomes the new backend's commits in that
+    window (a law at the new backend's row, which is pending there).
+- **Finding 8b: the lent arm needs an exclusion the apply thread carries.** With `lent` holding nothing, every step that needs
+  the link's `ixLinkAt` arm must refute `lent`. `au_end_tie_link` and the closes (`doneBumped`, `closeId`) can, by a guard
+  `⌜s.pending = false⌝` in `lent` (they run at `pending = true`; the channel's input carries it: `srvChan` unchanged); `skipId`,
+  `advance` and `lkMoveK` keep `lent` as it is. The post-lock hook's step (`hook_set_au`, `pending` false → true,
+  `lkStep … iprop(True)`) cannot: nothing it holds differs between the window and the rest. A pure guard does not work
+  (`lent` cannot read `k`, or `lkMoveK` fails; `eff`/`p`/`pending` do not tell the window from a state after a write). Proposed:
+  a lend flag `γl` in `SrvLate`, half of it (`ghostVar nm.γl ½ false`) beside `ixLinkAt` in the live part and half with the
+  apply thread outside the window (`lendHalf γw b := ∃ nm, latePub γw nm ∗ ghostVar nm.γl ½ b`); `lent nm s :=
+  ⌜s.pending = false⌝ ∗ ghostVar nm.γl ½ true`; the swap's wand flips it to `true` (the thread keeps `½ true` in `X`), the
+  restore back to `false`; `hook_set_au`'s link step takes and returns an `R` (`R ∗ consLk s ⊢ |==> R ∗ consLk s'`), the
+  server's `R := lendHalf γw false`. The thread keeps `lendHalf γw false` between entries in `srvBeOwn` (which the snapshot path
+  already lends and restores as `srvBeOwnLent`), so `srvBeOwn` names `γw` (with part 1's choice of where `γw` lives).
+- **Why stopped (the brief: an ordering gap whose fix changes a ruled text).** Finding 8 swaps the roles the ruling gave the
+  restore and the swap (who lends, who re-forms) and changes `ci_swap_auG`'s link argument; 8b adds the lend flag (text of
+  `SrvLate`, `srvLink`, and the carried `lendHalf`), which the ruled `IL s := ∃ nm, latePub γw nm ∗ (ixLinkAt γ nm s ∨ lent)`
+  leaves open. Not built: `stq` ⅛, part 1, the closes, gap (ii); `srvLink`/`SrvLate` unchanged.
+- **Also for part 1 (open, not ruled): where `γw` lives.** `srvLink γ γw` must be in `isServerCI` (inside `isServer`, `AuthCompRows`,
+  `InvStart`, `ServerOn`, `InvBuild`, `StartOn`, `AppliedOn`, `SnapApply*`: 25 constructions) and `srvEnvOk` must say
+  `E.NxT = srvNxT γr γw` (today `E.NxT = E.Nx`) at the same `γw`. Nothing the server's predicates take names it today (`E`'s
+  fields are axiom-reached; an existential in `isServerCI` loses the agreement with `E.NxT`). Options: a field of the request
+  names `ReqNames` (allocated before `bootstrap`, put in `ρ` when `ρ` is made; moves every axiom that names `ReqNames`' type), or
+  a `γw` parameter of `isServerCI`/`isServer`/`srvEnvOk`/`srvBeOwn` and their users (Proof-dir defs, and the Spec files that
+  name `isServer`). Either moves axioms beyond the four §13.7 ones (the brief's expectation for part 1).
+- **Decision.** Pending: coordinator-E on Finding 8 (the order), 8b (the lend flag and where the thread keeps its half) and
+  where `γw` lives.
