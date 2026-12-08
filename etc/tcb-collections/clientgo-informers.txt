@@ -10,11 +10,11 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Spec/k8s_io/client_go/tools/cache/(cache__|RealFIFO__|Reflector__|sharedIndexInformer__|sharedProcessor__|processorListener__|controller__|ListAll|processDeltas|processReplacedAllInfo|reconcileReplacement)
 roots ^Spec/k8s_io/client_go/(listers|informers)/
-axiom appslisters.wp_Errorf_labelArgs 561223247132843164
-axiom appsv1.Resource.wp_proof 13333490566825595017
-axiom cache.wp_Errorf_setArgs 13500636674403554484
-axiom corev1.Resource.wp_proof 14224288649146063860
-axiom labels.LabelSelectorAsSelector.wp_proof 12161531481829720582
-axiom labels.reqsValid 7873021168641834153
-axiom trace.Trace.LogIfLong.wp_proof 5537529027612489890
-axiom utilruntime.HandleCrashWithLogger.wp_proof 6190818280620685542
+axiom appslisters.wp_Errorf_labelArgs 8259369602264945894
+axiom appsv1.Resource.wp_proof 17189500558582636730
+axiom cache.wp_Errorf_setArgs 2908758461337528414
+axiom corev1.Resource.wp_proof 14257571395837993312
+axiom labels.LabelSelectorAsSelector.wp_proof 4209026330779337461
+axiom labels.reqsValid 7267550142239928810
+axiom trace.Trace.LogIfLong.wp_proof 18020150420392783988
+axiom utilruntime.HandleCrashWithLogger.wp_proof 6664002384868337616

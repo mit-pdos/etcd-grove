@@ -12,16 +12,16 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots \bclient\.(client_lessor_isEtcdLease|client_new_isEtcdLeaseClient)$
-axiom context.WithValue.wp_proof 865170243002757492
-axiom grpc.ClientConn.Invoke.wp_proof 2911546632050148976
-axiom grpc.ClientConn.NewStream.wp_proof 6976918323945430569
-axiom pbLeaseGrantRequestT_reg 3750690160853349402
-axiom pbLeaseGrantResponseT_reg 7145867083620485461
-axiom pbLeaseKeepAliveRequestT_reg 11439062574435934379
-axiom pbLeaseKeepAliveResponseT_reg 13758646678060705286
-axiom pbLeaseRevokeRequestT_reg 1957156588134098336
-axiom pbLeaseRevokeResponseT_reg 13530845103605418142
-axiom strings.ToLower.wp_proof 424835582755464723
+axiom context.WithValue.wp_proof 13744561784143388721
+axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
+axiom grpc.ClientConn.NewStream.wp_proof 1958976752750640885
+axiom pbLeaseGrantRequestT_reg 13407789521899515481
+axiom pbLeaseGrantResponseT_reg 18024605287235790606
+axiom pbLeaseKeepAliveRequestT_reg 13097527432433316043
+axiom pbLeaseKeepAliveResponseT_reg 6315213551959168096
+axiom pbLeaseRevokeRequestT_reg 15033727362200112786
+axiom pbLeaseRevokeResponseT_reg 4966154855522495777
+axiom strings.ToLower.wp_proof 16457426576493060671
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf

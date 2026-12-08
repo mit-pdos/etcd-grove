@@ -30,24 +30,24 @@ roots \bv3rpc\.(watch_handler|watch_streamHandlerOk|etcd_watchMethodOk|etcd_watc
 roots \bclient\.watchClient_Watch$
 roots \bv3rpc\.(new_stream_interceptor|etcd_watch_served_etcd_chain)$
 roots \bclient\.(client_watcher_rangeWatcher|client_newWatcher_rangeWatcher|client_watcher_etcdWatcher|client_watcher_progressNotifier)$
-axiom context.WithCancelValCtx.wp_proof 3695396806065306149
-axiom go_humanize.Bytes.wp_proof 5174267218919380716
-axiom grpc.ClientConn.NewStream.wp_proof 6976918323945430569
-axiom promSrvMetrics 2843698648085656926
-axiom prometheus.CounterVec.WithLabelValues.wp_proof 5520084598908844104
-axiom proto.EqualStatus.wp_proof 13050271545544816380
-axiom proto.Marshal.wp_proof 11943625347204492859
-axiom proto.Unmarshal.wp_proof 12680913170551356688
-axiom rand.Int63n.wp_proof 14958030310779888868
-axiom reflect.DeepEqual.wp_proof_pgidSet 10492863583461222264
-axiom sort.SliceIsSorted.wp_proof 1585193538584399230
-axiom streamKeyFromCtx.wp_proof 12668107459667550574
-axiom strings.ToLower.wp_proof 424835582755464723
-axiom traceutil.Tracer.Start.wp_proof 5924908082852279470
-axiom v3rpc.ctxCauseOk_cancellable 14765417591160664352
-axiom v3rpc.pbWatchRequestT_reg 12495482254657286662
-axiom v3rpc.pbWatchResponseT_reg 15854247770125511315
-axiom zap.Stack.wp_proof 2196566073518390809
+axiom context.WithCancelValCtx.wp_proof 15518130639907685318
+axiom go_humanize.Bytes.wp_proof 14568878074299951299
+axiom grpc.ClientConn.NewStream.wp_proof 1958976752750640885
+axiom promSrvMetrics 10664051920430689768
+axiom prometheus.CounterVec.WithLabelValues.wp_proof 6477393383372360701
+axiom proto.EqualStatus.wp_proof 7395344603139587556
+axiom proto.Marshal.wp_proof 14370961001810150382
+axiom proto.Unmarshal.wp_proof 2059461344003298597
+axiom rand.Int63n.wp_proof 6826114086289734999
+axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
+axiom sort.SliceIsSorted.wp_proof 13181045195787828696
+axiom streamKeyFromCtx.wp_proof 6256187275587751740
+axiom strings.ToLower.wp_proof 16457426576493060671
+axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
+axiom v3rpc.ctxCauseOk_cancellable 12921401815232656093
+axiom v3rpc.pbWatchRequestT_reg 8645142109413682300
+axiom v3rpc.pbWatchResponseT_reg 8155105727938587301
+axiom zap.Stack.wp_proof 12502106071609812221
 opaque grpcCliPI
 opaque grpcSrvPI
 opaque mvcc.kvEncode

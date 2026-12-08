@@ -450,9 +450,12 @@ file), which goes stale as the proof changes. It never builds, nor does
 --no-build` finds the root modules out of date. `etc/tcb-report.py --check` exits 1 if
 this repository's axioms, `sorry`s or trusted `opaque`s differ from `etc/tcb-baseline.txt` (`axiom X FP`,
 `sorry X`, `opaque X` lines); when you add or remove one on purpose, rerun with `--check --update`.
-`FP` is the axiom's statement fingerprint (the perf runs' `meaningHash` of its elaborated type, section
-variables and instance arguments included), so `--check` also fails, naming the axiom, when an axiom's
-statement changes; `--check --update` records an approved change (the same in the collections).
+`FP` is the axiom's deep fingerprint: the perf runs' `meaningHash` of its elaborated type (section
+variables and instance arguments included) and of every constant of this repository its meaning reaches
+(definitions unfolded as for the opaques below: types, bodies, constructors, not proofs), so `--check` also
+fails, naming the axiom (and the reached definitions whose hash changed since the previous run, kept in
+`.lake/tcb.prev.json`), when an axiom's statement or a definition it is stated in terms of changes;
+`--check --update` records an approved change (the same in the collections).
 
 A trusted `opaque` is not an axiom, but a statement or an axiom about one means only what its
 reader takes it to be, so it is trust as a definition is (until its stage defines it or proves the
