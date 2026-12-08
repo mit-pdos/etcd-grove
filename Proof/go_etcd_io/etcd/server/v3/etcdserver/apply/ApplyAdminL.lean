@@ -206,7 +206,7 @@ abbrev apply.uberApplier.Apply.adminSpecL : Prop :=
   (∀ h, Own γa h ∗ W ⊢ L h ∗ (L h -∗ Own γa h ∗ W)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
       apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E Ch p x.chain ∗
-      apply.kvOwnPre v3 E Ch x.chain rq x.log T Pre Q Post ∗ apply.applyTok E ∗
+      apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post ∗ apply.applyTok E ∗
       (∃ base : GoInterface, structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
         apply.applierAdmin E (apply.baseChain E.authOn) base W Own ∗
         apply.applierAdmL E (apply.baseChain E.authOn) base L) ∗
@@ -545,7 +545,7 @@ theorem apply.uberApplier.Apply.wp_adminL
   wp_apply HApply $$ %r %rq %skip %v3
       %(methods (go.GoType.PointerType uberApplier.ty) go!"dispatch" #p)
       %(iprop(structFieldRef uberApplier go!"applyV3" p ↦ (GoInterface.ok ai) ∗
-        apply.kvOwnPre v3 E Ch x.chain rq x.log T Pre Q Post ∗ apply.applyTok E ∗ (L hs -∗ Own γa hs ∗ W) ∗ ⧗ 1 ∗ apply.adminWTs E ∗ (if v3 then apply.adminExtraG E γa rq hs Pre else iprop(True))))
+        apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post ∗ apply.applyTok E ∗ (L hs -∗ Own γa hs ∗ W) ∗ ⧗ 1 ∗ apply.adminWTs E ∗ (if v3 then apply.adminExtraG E γa rq hs Pre else iprop(True))))
       %(fun ar => iprop(apply.applyTok E ∗ apply.bkRTOf E ∗
         structFieldRef uberApplier go!"applyV3" p ↦ (GoInterface.ok ai) ∗
         ∃ (o : apply.Outcome) (k : Prop), apply.kvOwn E (o.logAfter x.log) ∗ apply.cPost v3 Pre Post k ∗

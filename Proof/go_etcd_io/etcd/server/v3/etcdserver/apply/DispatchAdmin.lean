@@ -135,7 +135,7 @@ abbrev apply.uberApplier.dispatch.adminSpec : Prop :=
       apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E Ch c a ∗
       apply.applierAdmin E c a W Own ∗
-      apply.kvOwnPre v3 E Ch c rq log T Pre Q Post ∗ apply.applyTok E ∗
+      apply.kvOwnPre v3 E Ch c rq log T (fun _ => True) Pre Q Post ∗ apply.applyTok E ∗
       ⌜E.authMode = .on γa ∧ apply.adminKindOk rq ∧ apply.dispatchOk E.authOn rq ∧
         receiptBound GF ≤ 2 ^ 48⌝ ∗ ⌜c.authOn = E.authOn⌝ ∗
       Own γa hs ∗ ⧗ 1 ∗ apply.adminWTs E ∗ W ∗ (if v3 then apply.adminExtra E γa rq hs Pre else iprop(True)) }}

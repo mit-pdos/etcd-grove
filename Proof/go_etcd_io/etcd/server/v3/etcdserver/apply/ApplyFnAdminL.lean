@@ -67,7 +67,7 @@ def apply.uberAdmC (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) 
       (Pre Q Post : IProp GF) (γa : auth.AuthNames) (hs : List auth.AuthState) (T : List w64),
     {{ ⌜∀ h, Own γa h ∗ W ⊢ L h ∗ (L h -∗ Own γa h ∗ W)⌝ ∗
         apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E Ch p x.chain ∗
-        apply.kvOwnPre v3 E Ch x.chain rq x.log T Pre Q Post ∗ apply.applyTok E ∗
+        apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post ∗ apply.applyTok E ∗
         ⌜E.authMode = .on γa ∧ apply.adminKindOk rq ∧ apply.dispatchOk E.authOn rq ∧
           receiptBound GF ≤ 2 ^ 48⌝ ∗ ⌜skip = true → rq.txn.isSome = true⌝ ∗
         ⌜x.chain = apply.baseChain E.authOn⌝ ∗
@@ -104,7 +104,7 @@ abbrev apply.Apply.adminSpecL : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.uberAdmC ua E Ch W Own L ∗ waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
       (∃ p : Loc, ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗
-        apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T Pre Q Post ∗ apply.cmpOwn E x.crev) ∗
+        apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post ∗ apply.cmpOwn E x.crev) ∗
       apply.applyTok E ∗
       ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
         apply.dispatchOk E.authOn rq ∧ E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48⌝ ∗
@@ -171,7 +171,7 @@ theorem apply.Apply.wp_adminL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
   have := apply.mkOk_ptr_inj _ _ _ Hua'
   subst this
   wp_apply (hA lg e m (interface.mkOk (go.GoType.PointerType uberApplier.ty) #p) w v3 rq id RD K G ot
-      iprop(apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T Pre Q Post ∗ apply.applyTok E ∗
+      iprop(apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post ∗ apply.applyTok E ∗
         Own γa hs ∗ ⧗ 1 ∗ apply.adminWTs E ∗ W ∗ (if v3 then apply.adminExtraG E γa rq hs Pre else iprop(True)))
       (fun sk ar => iprop(apply.applyTok E ∗ apply.bkRTOf E ∗
         ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (k : Prop),

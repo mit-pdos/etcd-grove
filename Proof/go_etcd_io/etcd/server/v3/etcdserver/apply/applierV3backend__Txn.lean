@@ -130,7 +130,7 @@ theorem apply.applierV3backend.Txn.wp_proof
       · iframe Hw HWt
       imod Hcl $$ [Ho] with ⟨HP, HPost⟩
       · iright; iexists (txn.txnChs log t); iframe Ho; ipureintro
-        refine ⟨_, hstepT, fun _ => ?_, rfl⟩
+        refine ⟨_, hstepT, trivial, fun _ => ?_, rfl⟩
         simp only [apply.leaseExactL, hk]
         intro t' ht'; rw [ht] at ht'; cases ht'
         exact ⟨fun _ => hig.2, fun _ h => by cases h⟩

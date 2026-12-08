@@ -588,6 +588,39 @@ theorem mPreRestAt_lend (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel
   iunfold leasesLiveAt
   iframe Hk Hu Hlt
 
+/-- (d6 round (B) B2, Finding 11) **`mPreAt` at a stronger outcome fact**: every outcome of the chain the method's `X'`
+admits, lease-exact at the live set, is one the caller's `X` admits. -/
+theorem mPreAt_monoX (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (T : List w64)
+    {X X' : Outcome → Prop} (Pre Q Post : IProp GF)
+    (h : ∀ oc, chainStep backendStep c rq log oc → X' oc → leaseExactL T rq log oc → X oc) :
+    mPreAt E Ch c a info rq log T X Pre Q Post ⊢ mPreAt E Ch c a info rq log T X' Pre Q Post := by
+  iintro H
+  iunfold mPreAt at H
+  icases H with ⟨Hw, Hll, Hrd, Hres, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
+  iunfold mPreAt
+  iframe Hw Hll Hrd Hres
+  iexists B
+  iframe Hbk Htk Hhk Htie
+  iapply csContractK_monoX Ch c c rq log true true T T X X' _ E.f Pre Q Post
+    (fun oc h1 hx h2 => ⟨h1, h oc h1 hx (h2 rfl), h2⟩) $$ Hcs
+
+/-- `mPreAt_monoX`'s, for `mPreK`. -/
+theorem mPreK_monoX (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log)
+    {X X' : Outcome → Prop} (Pre Q Post : IProp GF)
+    (h : ∀ oc, chainStep backendStep c rq log oc → X' oc → X oc) :
+    mPreK E Ch c a info rq log X Pre Q Post ⊢ mPreK E Ch c a info rq log X' Pre Q Post := by
+  iintro H
+  iunfold mPreK at H
+  icases H with ⟨Hw, Hll, Hrd, Hres, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
+  iunfold mPreK
+  iframe Hw Hll Hrd Hres
+  iexists B
+  iframe Hbk Htk Hhk Htie
+  iapply csContractK_monoX Ch c c rq log false false [] [] X X' _ E.f Pre Q Post
+    (fun oc h1 hx h2 => ⟨h1, h oc h1 hx, h2⟩) $$ Hcs
+
 /-- **The `ltHalf` agreement at `mPreAt`'s live set** (`kvOwnAt_ltHalf`'s): in a cluster that grants leases,
 `mPreAt`'s live set is the other half's. -/
 theorem mPreAt_ltHalf (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)

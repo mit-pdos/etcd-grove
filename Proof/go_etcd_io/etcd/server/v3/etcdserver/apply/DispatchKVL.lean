@@ -211,7 +211,7 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
       apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E Ch c a ∗
-      apply.kvOwnPre v3 E Ch c rq log T Pre Q Post ∗
+      apply.kvOwnPre v3 E Ch c rq log T (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T) Pre Q Post ∗
       apply.certPreVW v3 E c rq log (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T) ∗
       ⌜apply.rqOk E.lm log rq ∧ apply.dispatchOk E.authOn rq⌝ ∗
       ⌜(E.lg = true → apply.winTgtL E.authMode hs (auth.authInfoM info) ci rq log E.win T) ∧
@@ -756,6 +756,10 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     simp only [rqOk, hk] at hok
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
     ihave ⟨%Lm, %HLm, Hmp, HLt⟩ := apply.mPreKL_at_ltHalf E _ c _ info _ log T Pre Q Post $$ [$Hmp $HLt]
+    ihave Hmp := apply.mPreAt_monoX _ _ _ _ _ _ _ _
+      (X' := apply.authOutLL E.authMode hh (auth.authInfoM info) ci rq log (apply.putPerms x)
+        (mvcc.leaseItemsOf (mvcc.stateAfter log)) [x.leaseID]) Pre Q Post
+      (fun oc _ hx he => ⟨by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hx⟩, fun hlg => HLm hlg ▸ he⟩) $$ Hmp
     wp_apply HPutL $$ %lPu %rq %x %log %F %Pre %Q %Post %info %hh [Hmp HL Htt] as %resp %trace %err ⟨Hpost, HL, Htrc, Htt⟩
     · iframe HF HL Htt
       iunfold apply.putPreW
@@ -792,6 +796,11 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     simp only [rqOk, hk] at hok
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
     ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
+    ihave Hmp := apply.mPreK_monoX _ _ _ _ _ _ _
+      (X' := fun oc => ∃ e, e = x.base.rangeEnd ∧ apply.authOutL E.authMode hh (auth.authInfoM info) ci rq log
+        ((x.key, e, .write) :: if x.base.prevKV then [(x.key, e, .read)] else []) oc) Pre Q Post
+      (fun oc _ hx => ⟨by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hx⟩, fun _ =>
+        apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩) $$ Hmp
     wp_apply HDelL $$ %lDe %rq %x %log %F %Pre %Q %Post %info %hh [Hmp HL Htt] as %resp %trace %err ⟨Hpost, HL, Htrc, Htt⟩
     · iframe HF HL Htt
       iunfold apply.deletePreW
@@ -834,6 +843,10 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     ihave #HRW := apply.optReqIs_some _ _ _ _ htw $$ HTxW
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
     ihave ⟨%Lm, %HLm, Hmp, HLt⟩ := apply.mPreKL_at_ltHalf E _ c _ info _ log T Pre Q Post $$ [$Hmp $HLt]
+    ihave Hmp := apply.mPreAt_monoX _ _ _ _ _ _ _ _
+      (X' := apply.txnOutLL E.authMode hh (auth.authInfoM info) ci rq log tw
+        (mvcc.leaseItemsOf (mvcc.stateAfter log))) Pre Q Post
+      (fun oc _ hx he => ⟨by simp only [apply.kvOutL, hk]; exact ⟨tw, htw, hx⟩, fun hlg => HLm hlg ▸ he⟩) $$ Hmp
     wp_apply HTxnL $$ %lTx %skip %rq %x %tw %log %F %Pre %Q %Post %info %hh [Hmp HL Htt] as %resp %trace %err ⟨Hpost, HL, Htrc, Htt⟩
     · iframe HF HL HRW Htt
       isplitl [Hmp]
@@ -893,6 +906,11 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     icases Hrv with ⟨Hrdat, #Hrev⟩
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
     ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
+    ihave Hmp := apply.mPreK_monoX _ _ _ _ _ _ _
+      (X' := apply.authOutLL E.authMode hh (auth.authInfoM info) ci rq log []
+        (mvcc.leaseItemsOf (mvcc.stateAfter log)) [x]) Pre Q Post
+      (fun oc _ hx => ⟨by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hx⟩, fun _ =>
+        apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩) $$ Hmp
     wp_apply HRevL $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info %hh
       [Hmp HL Htt Hrdat HLt HRO] as %resp %err ⟨Htt, HL, Hpost⟩
     · iframe HL Htt
