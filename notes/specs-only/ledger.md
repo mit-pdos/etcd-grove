@@ -24446,28 +24446,27 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Step 4, A2b: the boot path crosses the bootstrap axioms (2026-12-08, stopped before any code edit; decision
   needed).** The apply thread's half of `π.ck` is allocated where the batch lock's half is, at the backend's open
   (`bootstrapBackend`: `snap_create` of `π0`), and `NewServer`/`NewServerR` can only receive it through
-  `bootstrap`'s post, `bootOk` (`InvBoot.lean:312`) / `bootOkR` (`InvRestart.lean`), the posts of the axioms
+  `bootstrap`'s post, `bootOk` (`InvBoot.lean:312`) / `bootOkRK` (which `bootOkR` instantiates) (`InvRestart.lean`), the posts of the axioms
   `bootstrap.wp_proof_dist`, `wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`. Neither is in the approved list.
   - The approved `metaTMR` row already changes those four axioms' statements: their posts carry
-    `batchLockInv γA (metaTMR …)` (`bootOk`'s `Hnew` and `#HmetaSnap`, `bootOkR`'s likewise), so with the row each
+    `batchLockInv γA (metaTMR …)` (`bootOk`'s `Hnew` and `#HmetaSnap`, `bootOkRK`'s likewise), so with the row each
     axiom also claims the batch lock's half of a fresh `dghostVar γA.ph.ck` at the claim of the lock's data. The
     step-4 cone listing above names `srvBuiltG`/`specCanon`, not these axioms.
   - The proposed carrier (before → after): `bootOk`: (no row) → `"Hck" ∷ dghostVar γA.ph.ck ½ (claimNum (dget D
-    Meta claimKey))` (`D` its existential data; at a fresh boot `Meta` is empty, so `0`); `bootOkR`: the same at its
+    Meta claimKey))` (`D` its existential data; at a fresh boot `Meta` is empty, so `0`); `bootOkRK`: the same at its
     `D`; `bootBackendRows`/`bootBackendRowsR(At)` and their producers (`bootstrapBackend`, `bootstrap.wp_proof`, the
     restart branch) carry it. Sound for an axiom (a ghost name the post allocates, the lock's half at the value of
-    the open's data), no Go evidence changes, but it is a stronger trusted claim of four axioms
-    (`etc/tcb-baseline.txt` is name-only, so no gate sees it).
+    the open's data), no Go evidence changes, but it is a stronger trusted claim of four axioms.
   - Alternatives considered: the half inside `applyThread` or `consInv` (also in those posts, and not approved
     either); a share of `γcl` (rejected by ruling (1)); allocating `π.ck` after `bootstrap` (impossible: the lock's
-    half must exist from the open, the lock invariant is fixed at `OpenBackend`).
-  - **Decision.** open: coordinator (approve the `bootOk`/`bootOkR` row and the `metaTMR` row's effect on the four
+    half must exist from the open, the lock invariant is fixed at the open of the backend the post returns).
+  - **Decision.** open: coordinator (approve the `bootOk`/`bootOkRK` row and the `metaTMR` row's effect on the four
     bootstrap axioms, or name another carrier). Coordinator-E (#90 7500616135): OK in principle, with conditions;
     (a) open: whether the lock's half rides in `d6-4ac`'s `metaTMR` parameter `Q` (etcd-grove-03), no fixed row
     until then.
   - **(b) The obligation for whoever proves `bootstrap` (#84's track)**, also in the four axioms' docstrings
     (`bootstrapDist`, `bootstrapOne`, `bootstrapRestart`, `bootstrapUnserved`): the post's `Hck` row is a fresh
-    `γA.ph.ck` allocated at `OpenBackend`, its halves at the claim in `D`'s `Meta` (`claimNum (dget D Meta
+    `γA.ph.ck` allocated at the open of the backend the post returns (a restart's `recoverSnapshot` can replace the backend), its halves at the claim in `D`'s `Meta` (`claimNum (dget D Meta
     leasePrimaryClaimKeyBytes)`).
   - **Evidence for (a): `d6-4ac`'s `Q` does not fit; a sibling parameter does** (`origin/d6-4ac/2026-12-07`,
     `CindexBackend.lean:346`). Its `Q : w64 → IProp` sits outside `metaTMR`'s `∃ S` and is applied to the stored
@@ -24517,7 +24516,7 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
       claim)` `sorry`s (A2b's).
     - Cone: `dbImage` (`srvNet ← srvImageM ← srvImage ← dbImage`, approved) and `mergedImgM` (internal to the send
       branch); `loadLeaseClaim.spec` in no dist Spec file (to confirm with `defcone.py` when coding).
-- **Step 4, A2b/A2c as coded (2026-12-08; the coordinator's ruling: a fixed `Hck` row in `bootOk`/`bootOkR` and in
+- **Step 4, A2b/A2c as coded (2026-12-08; the coordinator's ruling: a fixed `Hck` row in `bootOk`/`bootOkRK` and in
   `metaTMR` inside the `∃ S` right after `⌜metaIs S m⌝`, so (a)'s `Qc` parameter is not taken; interim A3 `sorry`s).**
   Exact before → after, beyond the A2 list above:
   - `ciKeys` unchanged (a first draft strengthened it with the claim key's `HK`; the cone check showed `ciKeys` in
@@ -24649,3 +24648,37 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     `Hck` row widened), the loader uses it at `0` (`bk_claimReadTxV` gains `okOwn d.γB 0 ∗ okOpen d.γB 0 (okData
     d.P D)` and returns `okOwn`), then `claimHalf E c` gains `∃ n, okOwn E.γok n` (`AEnv.γok`, `srvBeHooked` +
     `E.γok = B.γB.okf`, as `γck`) for `ApplyLeasePrimary`'s put (its spec's pre/post: the flag, raised).
+- **Step 4, A3: G1(a) and G2(a) approved (coordinator-E, #90 7501906467; review (c) at `08a7b938a0` sound, 7501894935),
+  with conditions; their exact before → after (2026-12-08; nothing of either coded yet).**
+  - **G1(a), the claim key's law, beside `fkRd_open` (same shape):**
+    ```
+    theorem fkRd_open (γ : BNames) (P : BParams) (rv : RView) (n : Nat) (v : FkVals) :
+        fkOwn γ n ∗ fkOpen γ n v ∗ fkRd γ P rv ⊢ fkOwn γ n ∗ ⌜fkValRv P v rv⌝
+    theorem okRd_open (γ : BNames) (P : BParams) (rv : RView) (n : Nat) (d : OkVals) :
+        okOwn γ n ∗ okOpen γ n d ∗ okRd γ P rv ⊢ okOwn γ n ∗ ⌜okValRv P d rv⌝
+    ```
+    (`OkVals := GMap (GoString × GoString) GoString`; `okRd` beside `fkRd` in `rtResAt`, so `rtHeld … rv` gives it
+    as `fkRd`'s is given; the definitions as in "G1(a), the claim key's open-value law" above.) `bk_claimReadTxV`
+    gains the premise `okOwn d.γB 0 ∗ okOpen d.γB 0 (okData d.P D)` and returns `okOwn d.γB 0` with the reader.
+  - **The four bootstrap axioms' rows (approved as part of G1(a)).** Before (as coded by A2b/A2c):
+    `bootOk`: `"Hck" ∷ dghostVar γA.ph.ck ½ (W64 0)`; `bootOkRK` (which `bootOkR` instantiates): `"Hck" ∷
+    dghostVar γA.ph.ck ½ (claimOfP d.P D)`. After: `bootOk`: `"Hck" ∷ dghostVar γA.ph.ck ½ (W64 0) ∗ okOwn d.γB 0
+    ∗ okOpen d.γB 0 (okData d.P D)`; `bootOkRK`: `"Hck" ∷ dghostVar γA.ph.ck ½ (claimOfP d.P D) ∗ okOwn d.γB 0 ∗
+    okOpen d.γB 0 (okData d.P D)`. The obligation (the axioms' docstrings): a fresh `γA.ph.ck` and the flag
+    allocated at the open of the backend the post returns (a restart's `recoverSnapshot` can replace the
+    backend), the flag at `0` with the open's data `D` recorded.
+  - **G2(a), the claim beside `imageRestAt`** (not inside it), each a new conjunct of the pure row after
+    `imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A)`: `claimNum (dget D Meta claimKey) = kvClaim ρ.rd.kv
+    (ρ.rd.raft.pre ++ A)`, in
+    - `srvDiskImageAt` (`InvRestart.lean`): `⌜uint.Z i = … ∧ imageRestAt … ∧ imageStOk …⌝` → `⌜… ∧ imageStOk … ∧
+      claimNum (dget D Meta claimKey) = kvClaim ρ.rd.kv (ρ.rd.raft.pre ++ A)⌝`;
+    - `srvCrashImageAt`, `srvCrashImageAtK` (`InvCrashImage.lean`): the same (in `…K` before `bkTermRow A D`);
+    - dist `bkImg` (`dist/crash/BackendImage.lean`): `⌜… ∧ imageStOk … ∧ bkTermRow A D⌝` → `⌜… ∧ imageStOk … ∧
+      claimNum (dget D Meta claimKey) = kvClaim ρ.rd.kv (ρ.rd.raft.pre ++ A) ∧ bkTermRow A D⌝`.
+    Cone (`defcone.py`): `srvDiskImageAt` ← `snapRowB2`/`srvDiskImage` ← `srvDoneInv` ← `srvStopRight` ←
+    `memberUp`, `memberUpL`, `memberUpLK`, `specCanon` (`ServeDist`, `StartMemberDist`, `GracefulStopDist`,
+    `NewServerDist`, `ServeDistCanonical`, `ServeK`); `srvCrashImageAt(K)` and `bkImg` reach no dist spec.
+    Producers: the graceful stop (`StopShutdown`, from `stop_obs`'s claim, A3 part 1) and every crash payload
+    (`bkPayload`: a committed backend state's claim is its log's, from `metaTMR`'s `metaCk` and the apply thread's
+    half at each commit); consumers: `NewServerR`'s first case (G2's `sorry`), the crash restart (`srvCrashImageAt(K)`
+    → `srvDiskImageAt`).
