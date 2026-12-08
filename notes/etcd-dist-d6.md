@@ -5989,6 +5989,16 @@ added (`/shared/tmp/coord-03/fp-B1-after.txt`; table in the ledger entry).
   the identity row from (α)'s outcome or from `hook_pre`), the rest of the apply path, gap (ii) in `SnapApplyWalk`, part 1 in
   `NewServer`/`NewServerR` (publication; `envAus_tie` → `envAus_tie_link`), `Results`, `EtcdServer__applyConfChange`'s Spec text.
   Progress file: `/shared/tmp/coord-03/b2c-progress.md`.
+- **STOPPED again on Finding 10 (2026-12-08; ledger "d6 round (B) B2", "Finding 10"; no Lean changed since `dd4fc5113f`).** The
+  close at `srvChan` that gets `Ch.I x` back (no commit) must be `closeId`, which needs the entry's identity row. A rejected KV
+  write closes that way (`apply/WriteLemmas.lean`'s `mPreRest_of_at`, through `csContractK_to_A`), and the left disjunct carries
+  no outcome, so the server cannot prove that row. Proposed (F10-b): the left disjunct carries (α)'s outcome fact at the log
+  kept, and `csContractK_to_A` takes it as a premise. That changes `csContractK`, the ruled (α) text, so this waits on
+  coordinator-E. A related risk: leased KV writes (`kvCover`) bridge outcome to model only for lease-exact outcomes.
+- **Next:** E's ruling on Finding 10; then `bkToks_srv` (generalize its `v3` input to `bkToks`' close at any `Ch`) and
+  `hook_pre`: `Pre`/`Q`/`Post` carry `lendHalf lw false ∗ unbumpWit lw` (from `srvBeOwn`); `x := {st with k := m.index,
+  pending := true}`; the close is `writes_doneR` with `doneBumped` (`pend ≠ []`: `bumpWit`) or `closeId` (the identity row
+  from the outcome fact). Then `skipId` in `tail_on`, and the rest as listed in the progress file.
 
 **13.14.4 Round (B), step B2, layer C: step 1 (`srvLateFresh`) built; steps 2-7 not started (2026-12-08, branch
 `d6-r2/2026-12-08` @ `fab906436d`; ledger 2026-12-08 "d6 round (B) B2", "Layer C step 1 texts"). (superseded as START HERE by 13.14.5.)**

@@ -26492,3 +26492,34 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     `commitReq_freeze`, `commitReqD_freeze` (`Lk`); `lkStep_srvLink_doneBumped`/`_closeId`/`_relink` as `R`/`R'` steps (Finding 9);
     `tie_push` share-generic (`{q}`), `kvOwn_push`/`applyKV_push`/`srvApplyKVW_push` at `E.stq = ⅛`; `srv_be_swap`'s post gains
     `lendHalf lw false ∗ unbumpWit lw`.
+- **Finding 10 (layer C step 5, 2026-12-08; found at `hook_pre`, before its edit; STOPPED: the fix changes `csContractK`, the
+  ruled (α) text).** The server's close at `srvChan` gets either `Ch.I x` back (no commit) or `Ch.O pend x` with (α)'s outcome.
+  With `Ch.I x` back the link was not bumped, so `writes_doneR`'s step must be `lkStep_srvLink_closeId`, whose `R` must give the
+  identity row of the entry `k` (`kvModel (A ++ [m]) = kvModel A` for the prefix ending at `k`). The left disjunct carries no
+  outcome, so the server can supply that row only when it holds for the entry's request whatever the state (the non-KV writers:
+  auth, alarm, the lease grant and checkpoint, membership, compaction, "from `hook_pre`"). But a **KV** request's close also
+  takes the left disjunct: a rejected KV write closes by feeding `Ch.I x` back (`apply/WriteLemmas.lean`'s `mPreRest_of_at`,
+  "for a rejection, the KV writer's close: `csContractK_to_A`"). Its model step is the identity only *because* it was rejected,
+  which only the applier knows, and the close runs before the applier returns. So the KV-rejection close is unprovable at the
+  server, the same shape as Finding 5 (the empty commit), which (α) fixed for the right disjunct only. The progress plan's
+  "identity from `hook_pre` for non-KV writers / `Ch.I` back" assumed `Ch.I` back means a non-KV writer; it does not.
+  - **Proposed (F10-b): the left disjunct also carries the outcome fact, at the log kept.** `apply/Chain.lean`, `csContractK`'s
+    (and `apply.bkToks`'s, `ApplyRec.lean`) close `(Ch.I x ∨ ∃ pend, Ch.O pend x ∗ ⌜∃ oc, chainStep backendStep c rq log oc ∧
+    oc.logAfter log = mvcc.commitLog log pend⌝) ={⊤}=∗ P ∗ Post` → `((Ch.I x ∗ ⌜∃ oc, chainStep backendStep c rq log oc ∧
+    oc.logAfter log = log⌝) ∨ ∃ pend, Ch.O pend x ∗ ⌜…unchanged…⌝) ={⊤}=∗ P ∗ Post`. `csContractK_to_A` gains that fact as a
+    premise (`hkeep`). Its users supply it: `mPreRest_of_at`/`mPreRestK` (a rejection: the chain's rejected outcome keeps the log);
+    `kvOwnPre_mPre` (compaction), `kvOwnPre_mPreW` (grant) and the component writers (`backendStep_keep`: a request that is neither
+    a KV write nor a revocation keeps the log). At the server every close then has an outcome: `pend ≠ []` → `doneBumped` with
+    `bumpWit`; `pend = []` or `Ch.I` back → `closeId` with the identity row from `oc.logAfter (kvModel A) = kvModel A`. No
+    identity at `hook_pre` is needed. Reach: the four §13.7 axioms (the same as (α)); no new axiom reach.
+  - **Alternative (F10-a):** a KV-only contract with no left disjunct (KV writers always commit, even with `pend = []`), and the
+    rejection path giving `Ch.O [] x` with the rejected outcome. More text: `csContractK` splits in two, and `mPre`/`kvOwnPre`
+    choose between them.
+  - **Risk for the ruling (partly checked):** the server's step from (α)'s `oc.logAfter (kvModel A) = kvModel A` to
+    `kvModel (A ++ [m]) = kvModel A` needs every outcome of `chainStep backendStep c rq` at the entry to give the model's log.
+    For a plain entry the bridge needs nothing more (`ApplyCmpArm.backendStep_kvEntryM`, `KVModel.backendStep_plain`). For a
+    leased put or txn (`kvCover`) the only bridge (`winTgt_of_log`'s use in `applyEntryNormal`, `kvOutL_of_pass`) is for
+    lease-exact outcomes (`leaseExactL L rq log oc`), and (α)'s fact does not have that. So (α)'s fact (both disjuncts, under
+    either F10 option) probably needs `∧ leaseExactL L rq log oc` at the window's `L`, or a bridge without it. This also bears on
+    (α) as ruled for the `pend = []` close, not only on F10.
+  - **Decision.** Pending: coordinator-E.
