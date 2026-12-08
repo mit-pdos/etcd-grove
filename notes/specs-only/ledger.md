@@ -25957,6 +25957,10 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   whose content (what `ReadTx` reads of the hook's keys) does not depend on the lock resource's row, exactly as its
   `∀ Ir'` already did; its providers are `bootstrapBackend.metaSnap.law` (an open `?` Link law, not an axiom; argument
   unchanged) through `metaSnap.rows`, and its users specialize it at the default (`boot_create`) or at the opened row.
+  Why `metaSnap.law`'s eventual proof is uniform in `Q'` (coordinator-E #84 7520590578): the law reads the snapshot
+  database's hook keys through its own `ReadTx`, before any lock resource is built, and only produces the row
+  `metaTMR … (Ir' γB) (Q' γB)` by framing the caller-supplied `Ir' γB ∗ Q' γB m0.1` into it, so `Q'` is carried
+  through untouched exactly as `Ir'` is.
 - **Not threaded (left for 4b, with why).** `srvBeHooked` (inside `isServer`, reached by no axiom) keeps `E.Pk B =
   batchLockInv γ (metaTMR cl γ.ph B.γB B.P)`: threading a non-default `Q` through it needs `isServer`/`srvFieldsAt` to
   carry it, which no caller uses until 4b. `srvRecMode` needs no text change here: the snapshot open's `Q` reaches it
