@@ -8,10 +8,13 @@ claim on names containing `b` (`N.Mem b`), which keeps `b` absent throughout. (`
 `server.snapshot`, which removes any old `snap` before it creates a fresh one; with `Spec/os/Remove.lean`'s
 specs for a name holding a file.)
 
-* `os.Remove.specAbsentS`: `d/b` holds nothing. The error is non-nil, and the claim unchanged. Its errno
-  is not pinned: Linux's is `ENOENT` (measured on C, `examples/osfs/semantics/meta_open_excl_test.go`,
-  `TestRemoveAbsentOrDir`), the semantics allows any nonzero errno for a failing `unlink`/`rmdir`, and
-  `NoIoErr`'s `PathErrno` gives `ENOENT` only where its premise is taken.
+* `os.Remove.specAbsentS`: `d/b` holds nothing. The error is non-nil, and the claim unchanged. The error
+  is a `*PathError` of a nonzero errno `e` (`os.errnoPathErr`): Go's `Remove` (`file_unix.go`) keeps
+  `unlink`'s errno when `rmdir` fails with `ENOTDIR`, `rmdir`'s otherwise. Linux's is `ENOENT` (measured
+  on C, `examples/osfs/semantics/meta_open_excl_test.go`, `TestRemoveAbsentOrDir`); the semantics allows
+  any nonzero errno for a failing `unlink`/`rmdir`, and `NoIoErr`'s `PathErrno` gives `ENOENT` where the
+  file system does not fail on `d/b` (`FsNoErrAt`), which the post states: what `errors.Is(err,
+  os.ErrNotExist)` needs (`removeBackendDurably`, hNS H7, N3 rev. 3).
 
 Not covered: a name holding a directory. Go's `Remove` then removes an empty directory (its `rmdir`)
 and fails on a non-empty one (`ENOTEMPTY`, measured, the same test), but the shared mode's `rmdir`
@@ -23,6 +26,7 @@ Proved in `Proof/os/RemoveAbsentS.lean`. Lean-first (no Rocq counterpart).
 module
 
 public import Spec.os.Remove
+public import Proof.os.ErrnoPathErr
 
 @[expose] public section
 
@@ -49,7 +53,8 @@ abbrev os.Remove.specAbsentS : Prop :=
       osCallPerm (callKey R d) qc ∗ osNames j N dqn h }}
     (App (Val (@! os.Remove)) (Val #(child d b)))
   {{ (err : GoInterface), RET #err; ⌜err ≠ interface.nil⌝ ∗ fmtErrorOkOrNil err ∗ osPathS R d dq j ∗
-      osCallPerm (callKey R d) qc ∗ osNames j N dqn h }}
+      osCallPerm (callKey R d) qc ∗ osNames j N dqn h ∗
+      ∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e ∗ ⌜FsNoErrAt (child d b) → e = Fs.ENOENT⌝ }}
 
 end spec
 

@@ -49,7 +49,7 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
         osAUnc (osNames j N (DFrac.own r) h) (rmFileOutN j N b i h (DFrac.own r)) Q }}
       (App (Val (@! os.Remove)) (Val #(child d b)))
     {{ (err : GoInterface), RET #err; □ (syscall.errnoOk (GF := GF) -∗ fmtErrorOkOrNil err) ∗
-        osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
+        (⌜err = interface.nil⌝ ∨ ∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e) ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
         ∃ o, ⌜(err = interface.nil → o.isSome) ∧ (FsNoErrAt (child d b) → err = interface.nil)⌝ ∗ Q o ∗
           rmFileOutN j N b i h (DFrac.own q) o }} := by
   have habs : ∀ x s, (h.log x (⟨.remove j b (.file i), s⟩ : LogEntry)
@@ -228,6 +228,8 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
     · imodintro
       iintro -
       iapply fmtErrorOkOrNil_nil
+    isplitr
+    · ileft; ipureintro; rfl
     ihave Hout := Hback $$ Hn
     iframe
     (try iexists o)
@@ -291,20 +293,29 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
     ipersist Err
     try wp_auto
     imodintro
+    ihave #HE : os.errnoPathErr (GF := GF)
+        (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe) e $$ []
+    · unfold os.errnoPathErr
+      iexists pe, _, _
+      isplitr
+      · ipureintro; rfl
+      isimp only [errnoErr, h0, ↓reduceIte]
+      isplitr
+      · iexact Op
+      isplitr
+      · iexact Path
+      iexact Err
     iapply HΦ
     isplitr
     · -- `&PathError{"remove", name, e}` (`e` the unlink's errno or the rmdir's): `fmtErrorOk`
       imodintro
       iintro #Hsys
-      iapply (fmtErrorOkOrNil_of _)
-      iapply os.pathError_fmtErrorOk pe _ _ _ $$ Op Path Err
-      first
-        | (ihave #HeOk := errnoErr_fmtErrorOk e h0 $$ Hsys
-           isimp only [errnoErr, h0, ↓reduceIte] at HeOk
-           iexact HeOk)
-        | (ihave #HeOk := errnoErr_fmtErrorOk e1 he1' $$ Hsys
-           isimp only [errnoErr, he1', ↓reduceIte] at HeOk
-           iexact HeOk)
+      iapply os.errnoPathErr_fmtErrorOkOrNil _ e h0 $$ Hsys HE
+    isplitr
+    · iright; iexists e
+      isplitr
+      · ipureintro; exact h0
+      iexact HE
     ihave Hout := Hback $$ Hn
     iframe
     (try iexists o)
@@ -320,20 +331,29 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
     ipersist Err
     try wp_auto
     imodintro
+    ihave #HE : os.errnoPathErr (GF := GF)
+        (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe) e1 $$ []
+    · unfold os.errnoPathErr
+      iexists pe, _, _
+      isplitr
+      · ipureintro; rfl
+      isimp only [errnoErr, he1', ↓reduceIte]
+      isplitr
+      · iexact Op
+      isplitr
+      · iexact Path
+      iexact Err
     iapply HΦ
     isplitr
     · -- `&PathError{"remove", name, e}` (`e` the unlink's errno or the rmdir's): `fmtErrorOk`
       imodintro
       iintro #Hsys
-      iapply (fmtErrorOkOrNil_of _)
-      iapply os.pathError_fmtErrorOk pe _ _ _ $$ Op Path Err
-      first
-        | (ihave #HeOk := errnoErr_fmtErrorOk e h0 $$ Hsys
-           isimp only [errnoErr, h0, ↓reduceIte] at HeOk
-           iexact HeOk)
-        | (ihave #HeOk := errnoErr_fmtErrorOk e1 he1' $$ Hsys
-           isimp only [errnoErr, he1', ↓reduceIte] at HeOk
-           iexact HeOk)
+      iapply os.errnoPathErr_fmtErrorOkOrNil _ e1 he1' $$ Hsys HE
+    isplitr
+    · iright; iexists e1
+      isplitr
+      · ipureintro; exact he1'
+      iexact HE
     ihave Hout := Hback $$ Hn
     iframe
     (try iexists o)
