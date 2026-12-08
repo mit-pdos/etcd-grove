@@ -90,8 +90,10 @@ theorem memberFirstCrashF0_law_holds (C : etcd_dist.MemberCl)
     iexact Hk
   | false =>
   simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte]
-  icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, Hdk, Hrs, ⟨%x, Htok⟩, Hγd, -⟩
-  obtain ⟨hdir, hin, hcl, hsio, hr⟩ := hp
+  icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, Hdk, Hrs, ⟨%x, Htok, -⟩, Hγd, -⟩
+  -- (hNS H4 (4b)) the row's form of the WAL row
+  ihave Hrow := walNoSaveR_F h blank _ $$ Hrow
+  obtain ⟨hdir, hin, hcl, hsio, hr, -⟩ := hp
   -- the WAL area's file-system instance is the program's (`HasExt`'s `sem_eq`)
   obtain ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩ := h
   have hS : Sf = ext := Hf.sem_eq.symm.trans has.sem_eq

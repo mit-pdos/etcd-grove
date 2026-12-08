@@ -3853,6 +3853,30 @@ def raftCrashTok (γ : RaftNames) (id : w64) (x : CrashNames) : IProp GF :=
   iprop(dghostVar x.tok (DFrac.own 1) () ∗ nodeCrashInv γ id x ∗ slotInv γ id ∗ raftCommitInv γ ∗
     rdCredInv γ ∗ ⌜id ≠ W64 0⌝)
 
+/-- (hNS H4, 2026-12-07) **A vacancy's arm is its crash token's** while the generation runs: both hold
+an arm of `id`'s crash invariant, and two live arms of one id are one (`nodeCrashInv_agree`). (Without
+`notCrashed` it is false: a crash and a re-arm give a vacancy at fresh names beside the old token.) -/
+theorem raftArmed_crashTok_agree (E : CoPset) (γ : RaftNames) (id : w64) (x y : CrashNames) :
+    ↑(crashNs γ id) ⊆ E →
+    ⊢ notCrashed -∗ raftArmed (GF := GF) γ id x -∗ raftCrashTok γ id y ={E}=∗
+      notCrashed ∗ raftArmed γ id x ∗ raftCrashTok γ id y ∗ ⌜x = y⌝ := by
+  intro HE
+  iintro Hnc Ha Ht
+  unfold raftArmed raftCrashTok
+  icases Ha with ⟨%V, %g, %terms, %wins, %lcm, %rqm, %D, %Hnz, Hv, Hg, Htm, Hw, Hl, Hq, Hd, Hsf, #Hix,
+    #Hsi, #Hrc, #Hrd⟩
+  icases Ht with ⟨Htok, #Hiy, #Hsi', #Hrc', #Hrd', %Hnz'⟩
+  imod nodeCrashInv_agree E γ id x y HE $$ Hnc Hix Hiy with ⟨Hnc, %Hxy⟩
+  imodintro
+  iframe Hnc
+  isplitl [Hv Hg Htm Hw Hl Hq Hd Hsf]
+  · iexists V, g, terms, wins, lcm, rqm, D
+    isplitr; · ipureintro; exact Hnz
+    iframe Hv Hg Htm Hw Hl Hq Hd Hsf Hix Hsi Hrc Hrd
+  isplitl [Htok]
+  · iframe Htok Hiy Hsi' Hrc' Hrd'; ipureintro; exact Hnz'
+  ipureintro; exact Hxy
+
 /-- (2026-11-30, #66 tier 2, T2 step 2b) **A start sets the last cut state**: the arm's variable,
 whole, as its two views (the volatile half's `durWit`, the `RawNode`'s) at `S`. -/
 theorem dview_start (γ : RaftNames) (id : w64) (x : CrashNames) (D S : RaftState) :

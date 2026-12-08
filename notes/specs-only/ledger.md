@@ -8,6 +8,71 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: hNS H4 (4a): `bootstrappedRaft.newRaftNode.spec` and `NodeStartSpec` generalized in place over a first start's lend (`ln : Option RNLend`)
+
+- **Spec.** `bootstrappedRaft.newRaftNode.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedRaft__newRaftNode.lean`)
+  and `NodeStartSpec` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/NodeStart.lean`: the statement of
+  `raftNode_of_StartNode.law` and of the exported `server_raft_node_start`), with their vocabulary `rnBootPre`, `rnBootWal`
+  (`InvNodeStart.lean`; new `RNLend`, `rnBootOwn`, and in `NodeStart.lean` `rnStartVac`, `rnStartOwn`, `rnLoopTokPreK`).
+  SpecPlan's `newRaftNode` spec: nothing (no crash-aware first start).
+- **Defect.** A crash-aware first start (dist's `gen`, hNS H4) cannot call `newRaftNode` over today's spec: raft's durable
+  state and the WAL's empty history are in the keep slot's `.first false false true` row, not the caller's, and must move
+  into the crash-aware durability inside the row's update (the flip), with the loop's view half, the stop's token and the
+  crash tokens going back into the row.
+- **Evidence.** `/shared/tmp/zeldovich-coordinator/nomode-n3/hns/h4-draft.md` G1, G2, §2.3, §2.4; exact texts
+  `/shared/tmp/zeldovich-coordinator/nomode-n3/hns/h4-step4-text.md`.
+- **Change (before → after).** Both statements gain `(ln : Option (RNLend GF))` (`RNLend := {x, Qr, Qa}`). `newRaftNode.spec`:
+  `rnBootWal γr cv.ID' h sdK bt` → `rnBootWal γr cv.ID' h sdK ln bt` (at `some l, .fresh`: `rnFreshLendK γr id h l.x sd l.Qr
+  l.Qa`); `rnBootPre … SV bt` → `rnBootPre … SV ln bt` (at `some l, .fresh`: `nodeVacantA … l.x` in place of `nodeVacant ∗
+  raftState`; at `some _, .restart`: `False`); post `rnWalViewKF γw.walK (bt.view γr, none) bt.isFresh ∗ token γw.wal.stop ∗
+  … ∗ rnBootKeep γr cv.ID' γw.walK bt` → `rnBootOwn γr cv.ID' γw.walK bt ln` (at `none` the three, at `some l`
+  `⌜γw.walK.x = l.x⌝ ∗ l.Qr ∗ l.Qa γw.walK`). `NodeStartSpec`: `raftState … ∗ nodeVacant …` → `rnStartVac γr cv.ID' ln`;
+  `walHistH hw [] true` → `rnBootWal γr cv.ID' hw sdK ln .fresh`; post `rnLoopTok γw [] ∗ … ∗ token γw.wal.stop ∗ … ∗ token
+  γw.walK.tk ∗ nodeCrashTok …` → `… ∗ rnStartOwn γw ln` (at `none` the four, at `some l` `rnLoopTokPreK γw ∗ ⌜γw.walK.x = l.x⌝ ∗
+  l.Qr ∗ l.Qa γw.walK`). At `ln = none` every statement is today's (by `simp only`/`iunfold`); the solo callers pass `none`.
+  No axiom names any of them.
+- **Decision.** Q-G (in place, no variant): coordinator-E #84 7475584992. Exact text: pending coordinator-E's OK.
+
+## 2026-12-07: hNS H4: the first start's key pins raft's names, the WAL area and the snapshot hook (`srvKeyF ρ γ γc γi a sd`); `srvKPayEq` pins `νk.sd` and the area
+
+- **Spec.** `srvKeyF` and `srvKeepAt`'s `.first false` row (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SrvKeep.lean`),
+  `srvMemberDir (gen, fresh)` (`MemberDir.lean`, read by `NewServer.spec`'s `(gen, fresh)` case), `srvKPayEq`
+  (`FirstContractK.lean`, read by `bootstrapContractK`, theorem A's open law `hBK`). SpecPlan: nothing (no keep slot).
+- **Defect.** The gen arm cannot name the slot's witness after `bootstrap` (F3): `walH_eq_of_key` needs the two WAL
+  handles' areas equal, which no ghost variable can record and nothing pinned; `srvDurKeep k.γ` needs `k.γ = γ`, which
+  `srvKNOk` leaves free up to the registry; and `srvKPayEq`'s `k.νk = kp.νk` cannot hold at the `n` flip, where
+  `newRaftNode` allocates `νk` (its `ν.h` is `wal.Create`'s handle).
+- **Evidence.** `/shared/tmp/zeldovich-coordinator/nomode-n3/hns/h4-draft.md` G3, G5, §3, §4.
+- **Change (before → after).** `srvKeyF ρ γc γi := k.ρo = ρ ∧ k.γc = γc ∧ k.γi = γi` → `srvKeyF ρ γ γc γi a sd :=
+  … ∧ k.γ = γ ∧ … ∧ k.h.toWalA = a ∧ k.νk.sd = sd`; the `.first false` row's pure facts gain `∀ k ph, kr ph k →
+  k.h.toWalA = h.toWalA` (the key's witnesses are over the row's area; `srvKeepFirst_alloc` takes the key as a function
+  of the area); `srvMemberDir (gen, fresh)`: `∃ γd γc γi, ⌜kr = srvKeyF ρ γc γi ∧ …⌝` → `∃ γd γc γi a sd, ⌜kr = srvKeyF ρ
+  γ γc γi a sd ∧ …⌝` (dist: `a` the leftovers' area, `sd = True`); `srvKPayEq`: `k.νk = kp.νk` → `k.νk.sd = kp.νk.sd`, and
+  `∧ k.h.toWalA = kp.h.toWalA`. No axiom mentions any of them.
+- **Decision.** Q-C, Q-D agreed etcd-grove-03 #84 7471796484.
+
+## 2026-12-07: hNS H4: `StartNode.spec`'s update in the crash-aware form (`notCrashed -∗ AU <▷ raftState …> <…, COMM notCrashed ∗ Q>`), as `RestartNode.spec`'s
+
+- **Spec.** `StartNode.spec` (`Spec/go_etcd_io/raft/v3/StartNode.lean`), with the Draft's `StartNode.gatedSpec`
+  (`Proof/go_etcd_io/raft/v3/TracedApiDraft.lean`) and `StartNode.tracedSpec` (`TracedNodeApi.lean`), whose update is
+  `StartNode.spec`'s; the new corollary `StartNode.au_nc` (`InvNodeRule.lean`, beside `restartAu_nc`); the new law
+  `nodeVacantA_crashTok_agree` (`InvNodeRule.lean`, beside `nodeCrash`; a theorem of raft's API, no spec change).
+  SpecPlan's `StartNode.spec` keeps its plain update (the plan has no crash token; as for `RestartNode`).
+- **Defect.** The update is a plain `AU` over `raftState` with no later: a client keeping `raftState` in a crash
+  invariant `inv (… ∨ crashed ∗ tok)` (the server's keep slot, `srvKeepInv`, whose `.first false false true` row holds
+  it at a first start: hNS H4) cannot open it inside the update (no `notCrashed` to refute the crashed side, and the
+  invariant's body is later-ed while `raftState` is not timeless). `RestartNode.spec` had the same gap and was changed
+  2026-11-22 (ledger `RestartNode`).
+- **Evidence.** `/shared/tmp/zeldovich-coordinator/nomode-n3/hns/h4-draft.md` G1; B4-R's `wal.Exist.spec`
+  (`notes/etcd-crash-b4r-r4.md:15-25`).
+- **Change (before → after).** Pre: `AU <{ ∃∃ S, raftState γ cv.ID' S ∗ ⌜S = RaftState.init⌝ }> @ ⊤ \ ↑N, ∅
+  <{ raftState γ cv.ID' S, COMM Q }>` → `(notCrashed -∗ AU <{ ∃∃ S, ▷ raftState γ cv.ID' S ∗ ⌜S = RaftState.init⌝ }>
+  @ ⊤ \ ↑N, ∅ <{ raftState γ cv.ID' S, COMM notCrashed ∗ Q }>)`; posts unchanged. The same in `gatedSpec` and
+  `tracedSpec`. A plain client passes `StartNode.au_nc` of an update over `▷ raftState` (one line). The proof fires
+  the update at the start's ghost step with the step's `notCrashed` and a later credit (`raft_start_boot`'s accessor
+  given and giving back `notCrashed`, as `raft_restart`'s).
+- **Decision.** OK coordinator-E #84 7475584992 (Q-A: in place, `StartNode.au_nc` a corollary; Q-E: the law).
+
 ## 2026-12-07: `srvMu` drops `⌜PathFits (dir/db.tmp)⌝`: `server.defrag` gets it from `bolt.Open(db.tmp)`'s success (#88 option (e), change 3; track i88w, helper H77; decided, OK coordinator-E #88 7473736040)
 
 - **Spec.** etcdapi's server vocabulary (`Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/SrvDefs.lean`):
@@ -25446,6 +25511,19 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   cases (neither has `members`); `memberBackend_phase2` and `srvKeepRF_crash_law_holds` read the index by
   `bkImgRest_ci`. Reach (`etc/tcb-report.py` `nomention bkImg`/`bkImgAny`, all 10295 roots, after the edit): no axiom
   mentions them. `tcb --check`: matches (0 sorries).
+## 2026-12-07: `defragdb.spec` lacks `tmpdb`'s writer right, which R4-A's `Begin(true)` takes (W5, H74)
+
+- **Spec.** `defragdb.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/defragdb.lean`). SpecPlan: none
+  (workload code).
+- **Defect.** R4-A's `DB.Begin.spec` at `w = true` takes a share of the writer right (`boltWr γ q s`); its only source
+  is `Open` (`boltWr γ 1 false`), which `server.defrag` holds for `tmpdb`. `defragdb.spec` neither takes nor returns it,
+  so `defragdb.wp_proof` (H67) cannot begin `tmpdb`'s write transactions.
+- **Evidence.** `DB__Begin.lean`, `Tx__Commit.lean`, `Tx__Rollback.lean` and etcdapi's `rollback.spec` on lean `9ceeefeb83`;
+  no law derives `boltWr` from `isBolt`/`boltState`.
+- **Change.** Pre: `∗ bbolt.boltWr γt 1 false` after `bbolt.boltState γt 1 ∅`; post: `bbolt.boltWr γt 1 false ∗` after
+  `levelTok γo.lvl ∗`, outside the disjunction (every exit gives it back); the header says so. `server.defrag` passes
+  `Open`'s right and gets it back for `tmpdb.Sync()`.
+- **Decision.** OK: coordinator-E #88 7473772959.
 
 ## 2026-12-07: `bootstrappedRaft.newRaftNode.spec`'s post hides the crash-aware view's fresh flag (hF0e S3b, #84)
 
@@ -25736,3 +25814,121 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (`au_end_tie` opening `consInv … (srvLink γ γw)`), and part 2 needs the entry in flight (`pending = true`) to put the
   link in its pending disjunct, which nothing the end builder receives (`apply.envAus`, axiom-reached) can show
   (d6 §13.12.9). The edits wait for coordinator-E's ruling on that channel.
+## 2026-12-08: hNS H4 (4b): the first start's key and `.first false` row pin raft's arm `x` (G7, option (A)); the row holds `walNoSaveF`'s opened arm at `e ∧ blank` (Q-D: `walNoSaveF0`/`walNoSaveF1`)
+
+- **Spec.** `srvKeyF`, `walNoSaveF` (split into new `walNoSaveF0`/`walNoSaveF1`, new row form `walNoSaveR`) and
+  `srvKeepAt`'s `.first false` row (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SrvKeep.lean`); `srvMemberDir (gen, fresh)`
+  (`MemberDir.lean`, read by `NewServer.specCase`, theorem A's open law `hNSF`); `srvKPayEq` (`FirstContractK.lean`, read
+  by `bootstrapContractK`, theorem A's open law `hBK`); dist's `srvKeepFirst_alloc`, `wal_bootResLeftD_splitK`
+  (`dist/crash/MemberSlotAlloc.lean`) and `memberKrOk_keyF` (`MemberKeepSlot.lean`). SpecPlan: nothing (no keep slot).
+- **Defect.** (G7) The flip `srvKeepFirst_lendN` can't name raft's arm. `nodeVacantA_crashTok_agree` needs the vacancy,
+  which `StartNode` has used up (`nodeVacantA … x` in, `nodeArm n γ x` out) before the flip runs. The row keeps only
+  `∃ x', nodeCrashTok γ.cl id x'`, so reopening it gives a fresh `x''`. Yet `srvDurKeep k.γ id νk h` asks for
+  `nodeCrashTok … νk.x`, and the installer asks for `nodeArm n γ γw.walK.x` (`rnBootOwn`: `γw.walK.x = l.x`). So
+  `x'' = x` is needed and nothing gives it. (Q-D) At `e ∧ blank` the row's `walNoSaveF h blank` is still a disjunction.
+  The first arm, with `blank = true`, is consistent with `γc` shot, so the flip can't take out `walHistH h [] true` for
+  `rnFreshLendK`.
+- **Evidence.** n3 #84 7498089372 (G7, options (A)/(B)); coordinator-E #84 7498109988 (option (A)); Q-D: etcd-grove-03 #84
+  7471796484 (the key pins the WAL area, so `srvKN_eq_of_openKey` can use `walH_eq_of_key`; the area conjunct is done
+  in 4a; at `e ∧ blank` the row holds the opened arm, matching the restart side, where the `γhw` one-shot pins the
+  handle by `walHKey`). The row's `γc` tie (`blank = true` at `e` only with `γc` shot, i.e. after `wal.Create`) makes
+  the opened arm the only possible one at `e ∧ blank`.
+- **Change (before → after).**
+  (1) `srvKeyF` gains `x` last, so the area stays at `hk.2.2.2.2.1`:
+  `def srvKeyF (ρ : ReqNames) (γ : SrvRaft) (γc γi : GName) (a : WalA GF) (sd : w64 → IProp GF) : SrvKeepKey GF :=
+     fun _ k => k.ρo = ρ ∧ k.γ = γ ∧ k.γc = γc ∧ k.γi = γi ∧ k.h.toWalA = a ∧ k.νk.sd = sd`
+  → `def srvKeyF (ρ : ReqNames) (γ : SrvRaft) (γc γi : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames) :
+     SrvKeepKey GF := fun _ k => k.ρo = ρ ∧ k.γ = γ ∧ k.γc = γc ∧ k.γi = γi ∧ k.h.toWalA = a ∧ k.νk.sd = sd ∧ k.νk.x = x`
+  (2) `.first false` row, the token (in the same form as the area conjunct):
+  `raftState γ.cl id RaftState.init ∗ (∃ x, nodeCrashTok γ.cl id x) ∗`
+  → `raftState γ.cl id RaftState.init ∗
+       (∃ x, nodeCrashTok γ.cl id x ∗ ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.νk.x = x⌝) ∗`
+  (`.restart false o`'s `(∃ x, nodeCrashTok γ.cl id x)` stays as it is.)
+  (3) `srvMemberDir`, case `.gen …, .fresh ctxs`:
+  `iprop(∃ (γd γc γi : GName) (a : WalA GF) (sd : w64 → IProp GF), ⌜kr = srvKeyF ρ γ γc γi a sd ∧ γ.snapLoc id = some γd⌝ ∗`
+  `… ∗ (∃ x, nodeVacantA γ.cl id x) ∗`
+  → `iprop(∃ (γd γc γi : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames),
+       ⌜kr = srvKeyF ρ γ γc γi a sd x ∧ γ.snapLoc id = some γd⌝ ∗`  `… ∗ nodeVacantA γ.cl id x ∗`
+  (4) `srvKPayEq`: `… ∧ k.νk.sd = kp.νk.sd ∧ …` → `… ∧ k.νk.sd = kp.νk.sd ∧ k.νk.x = kp.νk.x ∧ …`. Without it,
+  `bootstrapContractK`'s pre `∀ k, srvKPayEq k kp → ∀ ph, kr ph k` fails at `kr = srvKeyF … x`. The caller takes
+  `kp.νk.x := x`. This stays consistent at the `n` flip: `rnFreshLendK` gives `νk.x = x` (`l.x := x`).
+  (5) `srvKeepFirst_alloc`: `(kr : WalA GF → SrvKeepKey GF) (hkr : ∀ a ph k, kr a ph k → k.h.toWalA = a)`, post
+  `wal.bootResLeftK cfg ∗ (∃ x, nodeVacantA γ.cl id x) ∗ ∃ (γph γt : GName) (a : WalA GF), srvKeepInv … (kr a) γph γt
+  hG.goose_localGS ∗ srvKeepPh γph (1 : Qp).half (.first false false false) ∗ token γt`
+  → `(kr : WalA GF → CrashNames → SrvKeepKey GF) (hkr : ∀ a x ph k, kr a x ph k → k.h.toWalA = a ∧ k.νk.x = x)`, post
+  `wal.bootResLeftK cfg ∗ ∃ (x : CrashNames) (γph γt : GName) (a : WalA GF), nodeVacantA γ.cl id x ∗ srvKeepInv …
+  (kr a x) γph γt hG.goose_localGS ∗ srvKeepPh γph (1 : Qp).half (.first false false false) ∗ token γt`.
+  `memberKrOk_keyF` gains `(x : CrashNames)` after `sd`; its statement becomes `srvKeyF ρ γ γc γi a sd x` and its body
+  is unchanged.
+  (6) Q-D. `walNoSaveF`'s two arms become definitions, each with exactly the old arm's text:
+  `def walNoSaveF0 (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+     iprop(∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗
+       (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗ (⌜o = none ∧ blank = false⌝ ∨
+       (⌜o.isSome ∧ blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨ ⌜blank = false⌝))`
+  `def walNoSaveF1 (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+     iprop(walHistH h [] true ∗ WalFs.walCleanI (W := h.W) h.dir h.γ.inc ∗
+       ⌜blank = true ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝)`
+  `def walNoSaveF (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+     iprop(WalFs.dirDurable (W := h.W) h.r ∗ (walNoSaveF0 h blank ∨ walNoSaveF1 h blank))`
+  (the meaning is unchanged; the crash side keeps reading it), and a new row form:
+  `def walNoSaveR (h : WalH GF) (blank e : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+     iprop(WalFs.dirDurable (W := h.W) h.r ∗ if e && blank then walNoSaveF1 h blank else walNoSaveF0 h blank)`
+  `theorem walNoSaveR_F (h : WalH GF) (blank e : Bool) : walNoSaveR h blank e ⊢ walNoSaveF h blank`.
+  The row: `… ⌝ ∗ srvWalKeep h ∗ walNoSaveF h blank ∗ dataKeepF h dd blank e ∗` → `… ⌝ ∗ srvWalKeep h ∗
+  walNoSaveR h blank e ∗ dataKeepF h dd blank e ∗`. So: `walNoSaveF0` at `¬e` (blank either way) and at `e ∧ ¬blank`;
+  `walNoSaveF1` at `e ∧ blank`, put there by `bootstrapContractK`'s `blank` flip at `wal.Create`'s success (H7).
+  `wal_bootResLeftD_splitK`'s post `walNoSaveF h blank` → `walNoSaveR h blank false`. The flip consumes
+  `walNoSaveF1 h true` (`walHistH h [] true` lent; `dirDurable`, `walCleanI … h.γ.inc` into `srvFirstPend`).
+- **Users that break (as of fb521565ba).** (1) 7 sites in `MemberCrashBoot.lean`: the `srvKeepFirst_alloc` call at
+  :365-370 (key `fun a x => srvKeyF … a (fun _ => iprop(True)) x`, `hkr := fun _ _ _ _ hk => ⟨hk.2.2.2.2.1,
+  hk.2.2.2.2.2.2⟩`, pattern `⟨Hwbk, %x, %γph, %γt, %a, Hva, #Hkinv, Hph, Htkt⟩`), and :390, :393 (`memberKrOk_keyF …
+  a _ x Hkc`), :413, :501, :504, :597 (`iexists γd, γc, γi, a, (fun _ => iprop(True)), x`; :607's `iexact Hva`
+  unchanged). (2) 3 sites: `srvKeepFirst_alloc`'s proof (:447 `iexists x; iframe Hct; ipureintro; exact fun k ph hk
+  => (hkr _ _ ph k hk).2`), `MemberFirstF0.lean:93` and `MemberFirstF0e.lean:113` (`⟨%x, Htok⟩` → `⟨%x, Htok, -⟩`).
+  (4) No proofs use `srvKPayEq` (definition only); the gen arm (`hNSF`, not yet proved) discharges it.
+  (6) 4 `unfold walNoSaveF` sites gain `walNoSaveF0 walNoSaveF1` (`WalNoSaveCrash.lean:61, :257`,
+  `MemberWalBoot.lean:101`, and in `MemberSlotAlloc.lean` the three proofs at :258/:322/:391, which become
+  `iunfold walNoSaveR walNoSaveF0` with the `ileft` dropped). `MemberFirstF0.lean:93` and `MemberFirstF0e.lean:113`
+  each add `ihave Hrow := walNoSaveR_F h blank _ $$ Hrow` before `memberAreas_crashLeft`.
+- **Reach.** Dist- and server-internal. No axiom's statement mentions or reaches any changed name (text pass over every
+  `axiom` declaration, including the bootstrap axioms `wp_proofOne`/`wp_proofRestart`/`wp_proofUnserved`/
+  `wp_proof_dist`, whose `bootOkK`/`bootOkRK` don't reach the slot; nothing in `etc/tcb-baseline.txt` or
+  `etc/tcb-collections/`). The open laws do reach them: `hNSF` (`NewServer.arm.law` → `srvMemberDir` → `srvKeyF`,
+  `srvKeepInv` → `srvKeepAt` → `walNoSaveR`/`F0`/`F1`) and `hBK` (`bootstrap.firstK.law` → `bootstrapContractK` →
+  `srvKPayEq`, `srvKeepInv`). So theorem A's hypothesis text changes; neither law is proved yet (H7, hNS). To confirm
+  before landing with `etc/tcb-report.py --collection etc/tcb-collections/hns-h4-g7qd.txt` (expected: no `mention`).
+- **Decision.** pending coordinator-E.
+- **Decision (2026-12-08).** OK coordinator-E #84 7503040845, the text as written (item 4 included), with: the entry as is
+  in the branch's ledger, edited where the build disagrees (the amendment below); the scan collection
+  `etc/tcb-collections/hns-h4-g7qd.txt` with it (no `mention`); no axiom fingerprint may move; theorem A's open
+  hypotheses named before and after; Q-D's obligation on H7.
+- **Theorem A's open hypotheses** (`MemberCrashBoot.lean`'s `memberCrash` theorem and `ClusterStartCC.lean`; open laws,
+  not axioms). Their own text is unchanged; what they unfold to changes:
+  - `hNSF` (`NewServer.arm.law (.gen … L γph γt kr …) (.fresh ctxs)`). Before: its pre's `srvMemberDir (gen, fresh)`
+    binds `∃ γd γc γi a sd, ⌜kr = srvKeyF ρ γ γc γi a sd ∧ …⌝ ∗ … ∗ (∃ x, nodeVacantA γ.cl id x) ∗ srvKeepInv … kr …`,
+    the slot's `.first false` row `… ∗ walNoSaveF h blank ∗ … ∗ (∃ x, nodeCrashTok γ.cl id x) ∗ …`. After: `∃ γd γc γi
+    a sd x, ⌜kr = srvKeyF ρ γ γc γi a sd x ∧ …⌝ ∗ … ∗ nodeVacantA γ.cl id x ∗ srvKeepInv … kr …`, the row `… ∗
+    walNoSaveR h blank e ∗ … ∗ (∃ x, nodeCrashTok γ.cl id x ∗ ⌜∀ k ph, kr ph k → k.νk.x = x⌝) ∗ …` (items (1)-(3),
+    (6)).
+  - `hBK` (`bootstrap.firstK.law` → `bootstrapContractK`). Before: its pre `∀ k, srvKPayEq k kp → ∀ ph, kr ph k` at
+    `srvKPayEq k kp := k.γ = kp.γ ∧ k.ρo = kp.ρo ∧ k.νk.sd = kp.νk.sd ∧ k.γd = kp.γd ∧ …`, and the slot's row as
+    above (before). After: `srvKPayEq` with `∧ k.νk.x = kp.νk.x` after `k.νk.sd = kp.νk.sd` (item (4)), the row as
+    above (after).
+- **Q-D's obligation on H7.** `walNoSaveF1` is the only possible arm at `e ∧ blank` because of the row's `γc` tie
+  (`blank = true` at `e` only with `γc` shot): H7's `blank` flip at `wal.Create`'s success (`bootstrapContractK`'s
+  proof) must keep that tie.
+- **Amendment at the build (2026-12-08, n3; for coordinator-E).** The flip `srvKeepFirst_lendN`
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SrvKeepFlip.lean`) cannot be proved against 4a's `rnFreshLendK`, whose
+  two parts are independent conjuncts. The read (part 1) must know the slot's phase to find raft's state in the row,
+  so it needs code's half of the phase. The allocation (part 2) moves the row, so it needs that half too (the
+  phase's update takes both halves). Two separate resources cannot both hold it. They also cannot order the two
+  parts: part 2 run first would leave part 1 nothing to read. The fix: part 2 takes part 1's closing `Qr`, so the read
+  hands the phase on to the allocation (`newRaftNode`'s proof already runs them in that order). Text, 4a → now:
+  - `rnFreshLendK`'s second conjunct: `(|NC={⊤, ∅}=> ▷ raftState γr.cl id RaftState.init ∗ ▷ walHistH h [] true ∗ …)`
+    → `(Qr -∗ |NC={⊤, ∅}=> ▷ raftState γr.cl id RaftState.init ∗ ▷ walHistH h [] true ∗ …)` (the rest unchanged);
+  - `rnBootOwn … (some l)`: `iprop(⌜νk.x = l.x⌝ ∗ l.Qr ∗ l.Qa νk)` → `iprop(⌜νk.x = l.x⌝ ∗ l.Qa νk)`;
+  - `rnStartOwn … (some l)`: `iprop(rnLoopTokPreK γ ∗ ⌜γ.walK.x = l.x⌝ ∗ l.Qr ∗ l.Qa γ.walK)` →
+    `iprop(rnLoopTokPreK γ ∗ ⌜γ.walK.x = l.x⌝ ∗ l.Qa γ.walK)`.
+  These are read by `bootstrappedRaft.newRaftNode.spec` and by `NodeStartSpec` (the statement of
+  `raftNode_of_StartNode.law` and of the exported `server_raft_node_start`), at `ln = some l` only. At `ln = none`,
+  the solo and restart callers, nothing changes. No axiom reaches them (the collection scans them too).
