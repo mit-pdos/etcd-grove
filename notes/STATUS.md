@@ -26,6 +26,10 @@ that moved, so a reference `notes/STATUS.md, "..."` to one of them resolves ther
 record is `notes/decisions.md`; the Rocq development's notes are on branch `main`
 (`git show main:notes/STATUS.md`).
 
+## `sort.Sort` near-sorted under a clock-reading `Less`: proved (#90, branch `sort-gap-proof/2026-12-08`)
+
+`sort.«Sort».wp_gapLess : sort.«Sort».gapLessSpec` (`Proof/sort/SortAnyLessLinked.lean`, `Results.lean`, collection `etc/tcb-collections/sort-gap.txt`; the one spec in place in `Spec/sort/SortAnyLess.lean`, `notes/sort-gapless.md` §3's text, `anyLessSpec` defined as its `none` instance): `sort.Sort` leaves a permutation, and under the gap premise (`some g`: each `Less` reads the clock at `t ≤ u ≤ v`, right when true, wrong by at most `v − u` when false) the output is near-sorted within `T1 − T0`. Axioms: Lean's three only; no interim axiom (#90 7507124252). About 3,600 lines (`Proof/sort/NearOrder.lean`, `HeapNear.lean`, `GapSorter.lean`, `GapSpecs.lean`, `*Gap.lean`, `*Range.lean`, `SortGapLess.lean`). `anyLessSpec`'s callers unchanged; the lease's pile-up floor can now use `wp_gapLess` at `some g`. Design and handoff: `notes/sort-gap-proof.md`.
+
 ## Theorem A's open laws (`etcdBootCOff_holds`, `Proof/.../dist/crash/EtcdBootCOff.lean`)
 
 The named laws theorem A still takes as hypotheses (none is an axiom; no top-level statement takes them), with what

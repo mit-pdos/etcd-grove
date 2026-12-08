@@ -27,7 +27,10 @@ or more. (b) is a spec of `sort.Sort` for a comparator that is exact except with
 clock-read gap, giving output misordered by at most the sort's duration. `sort.Sort.anyLessSpec`
 (`Spec/sort/SortAnyLess.lean`) gives only a permutation, too weak for the expiry floor at the fork's
 `lessor.go:568`. The ledger's 2026-12-08 entry (item 1, revision 3) has the argument and the draft
-spec.
+spec. (b) is now proved: `sort.«Sort».wp_gapLess : sort.«Sort».gapLessSpec`
+(`Proof/sort/SortAnyLessLinked.lean`, exported in `Proof/sort/Results.lean`; the spec in
+`Spec/sort/SortAnyLess.lean`, `anyLessSpec` its `none` instance), with only Lean's axioms
+(`notes/sort-gapless.md`).
 
 ## Notes
 
@@ -43,7 +46,8 @@ spec.
   default rate, `lessor.go:508`).
 - **Whether a Go test could show more.** A test can show a misorder, by pausing inside `Less` with 1000
   or more leases. It cannot break an expiry unless pdqsort's misorder exceeds the sort's duration. That
-  is the spec (b) conjectures, and the same test, over many seeds and sizes, is (b)'s evidence. So this
-  stays here unless that evidence fails.
+  is what (b) excludes, now proved (`wp_gapLess`); the same test, over many seeds and sizes
+  (`examples/lib/sortgap`), stays as evidence that (b)'s premise models Go's comparator. The contract
+  point stays true of upstream's code, so this stays here.
 - The same code is in our lease-timing fork (`lessor.go:521-573` at `upamanyus/etcd`@`84bbc6b`, with
   `LeasePromoteExtension` in place of `extend`).
