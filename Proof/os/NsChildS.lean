@@ -343,7 +343,7 @@ theorem os.File.Readdirnames.wp_dirChildS (f : Loc) (fd : w64) (name : GoString)
     · rw [List.mem_reverse]
       exact ⟨hall x hx, fun hm => (hin x hm).2 hx⟩
     · rw [List.count_reverse]; exact hcnt x hx
-  · obtain ⟨he, hne, rfl⟩ := hv
+  · obtain ⟨he, hne, rfl, -⟩ := hv
     try wp_auto
     by_cases he4 : e = W64 4
     · rw [decide_eq_true he4]

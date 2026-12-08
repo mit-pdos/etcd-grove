@@ -108,7 +108,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile.wp_proof
     iapply HΦ
     iframe
   · cases e with
-    | nil => exact absurd rfl he'
+    | nil => exact absurd rfl he'.1
     | ok e =>
       wp_auto
       iapply HΦ

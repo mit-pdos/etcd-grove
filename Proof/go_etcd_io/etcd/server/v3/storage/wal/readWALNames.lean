@@ -103,7 +103,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proof
       ipureintro
       exact ⟨rfl, walNamesOut_of hok hex hcnt hout hsel hne⟩
   · cases err with
-    | nil => exact absurd rfl herr
+    | nil => exact absurd rfl herr.1
     | ok ie =>
     wp_auto
     wp_apply wp_slice_literal
