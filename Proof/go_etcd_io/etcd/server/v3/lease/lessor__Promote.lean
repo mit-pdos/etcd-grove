@@ -242,7 +242,7 @@ theorem lease.lessor.Promote.wp_proof
     $$ [$Hsl] as Hsl
   · ipureintro; rw [List.getElem?_map]; show (ls'[0]?).map _ = _; rw [Ha0]; rfl
   ihave #Ho0 := BigSepL.bigSepL_lookup Ha0 $$ Hobjs'
-  wp_apply (hRem γl a0.1 none none) $$ [$Hpkg $Ho0 $Htt] as %rem0 ⟨Htt, -, -⟩
+  wp_apply (hRem γl a0.1 none none _ (.inl rfl)) $$ [$Hpkg $Ho0 $Htt] as %rem0 ⟨Htt, -, -⟩
   · isplitr
     · ipureintro; exact Hb
     isplitr
@@ -273,7 +273,7 @@ theorem lease.lessor.Promote.wp_proof
     · ipureintro; rw [List.getElem?_map]; show (ls'[sint.nat n]?).map _ = _; rw [Ha]; rfl
     ihave #Hoa := BigSepL.bigSepL_lookup Ha $$ Hobjs'
     (try wp_auto)
-    wp_apply (hRem γl a.1 none none) $$ [$Hpkg $Hoa $Htt] as %rem ⟨Htt, -, -⟩
+    wp_apply (hRem γl a.1 none none _ (.inl rfl)) $$ [$Hpkg $Hoa $Htt] as %rem ⟨Htt, -, -⟩
     · isplitr
       · ipureintro; exact Hb
       isplitr

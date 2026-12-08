@@ -500,7 +500,7 @@ EtcdServer__LeaseTimeToLive: EtcdServer__requireAuthInfo+C EtcdServer__checkLeas
 # real code: its `select`'s receives on close-once channels, the refresh under the write lock.
 lease_lessor__Renew: lease_lessor__isPrimary lease_Lease__Remaining lease_Lease__refreshKeepLater lease_LeaseExpiredNotifier__RegisterOrUpdate
 # (lease-fix5, 2026-12-08) the expiry check under the lessor's read lock, revokeExpiredLease's
-lease_lessor__Expired:
+lease_lessor__Expired: lease_Lease__expired
 EtcdServer__raftStatus:
 EtcdServer__isActive: raftNode__getLatestTickTs
 EtcdServer__ensureLeadership: EtcdServer__Logger EtcdServer__isActive raftNode__getLatestTickTs zap_Time zap_Logger__Debug config_ServerConfig__ReqTimeout EtcdServer__raftStatus EtcdServer__MemberID zap_Error zap_Uint64 zap_Logger__Warn

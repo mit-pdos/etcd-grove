@@ -127,7 +127,7 @@ theorem runner.open.wp_proof
       (backend.rbData (mvccfull.rcP (limOf cfg)) D) false recs (fun _ => W64 3600)
       (leasesAfter ks ops n) rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2]))
     $$ [Hnoh Hwb1 Hrbn]
-    as %l ⟨Hnoh, Hrbn, %lp, %γl, %Hl, #Hlinv, #Hmode, #Hlcfg, -, -, #Hguard, Hlrds, Hlown, -, Hever,
+    as %l ⟨Hnoh, Hrbn, %lp, %γl, %Hl, #Hlinv, #Hmode, #Hlcfg, -, -, #Hguard, Hlrds, HlPA, Hlown, -, Hever,
       Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -⟩
   · rw [mvccfull.rcKB_P, mvccfull.rcKB_γB, mvccfull.rcKB_be]
     iframe #; iframe
@@ -157,7 +157,7 @@ theorem runner.open.wp_proof
     have h2 := hnl
     rw [sync.rwmutex.actualMaxReaders_unseal] at h2
     omega
-  imod lease.lessorRdPool_init γl ⊤ nl hTB $$ Hlrdp with #Hpool
+  imod lease.lessorRdPool_init γl ⊤ nl hTB $$ [$HlPA $Hlrdp] with #Hpool
   rw [List.replicate_succ, List.replicate_one]
   icases BigSepL.bigSepL_cons.1 $$ Hlrd2 with ⟨Hlrd1, Hlrd2⟩
   ihave Hlrd2 := (BigSepL.bigSepL_singleton (PROP := IProp GF)).1 $$ Hlrd2

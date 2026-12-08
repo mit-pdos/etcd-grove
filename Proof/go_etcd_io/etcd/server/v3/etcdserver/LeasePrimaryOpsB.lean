@@ -239,7 +239,7 @@ theorem leaseLiveFrom_ttlPts (γl : GName) (m : Nat) (id : w64) (l : Loc) (E : C
     lease.lessorRdInv (GF := GF) γl ∗ lease.leaseLiveFrom γl m id l ⊢
       |={E}=> ∃ t : w64, lease.lsF go!"ttl" l ↦□ t := by
   unfold lease.lessorRdInv lease.leaseLiveFrom lease.lessorAt
-  iintro ⟨⟨%γr, #Hp, #Hinv⟩, #⟨%i, %σ, %Hi, %γr2, #Hp2, #Hidx⟩⟩
+  iintro ⟨⟨%γr, #Hp, #Hinv, -⟩, #⟨%i, %σ, %Hi, %γr2, #Hp2, #Hidx⟩⟩
   ihave %H2 := lease.lessorPinR_agree γl γr γr2 $$ [$Hp $Hp2]
   subst H2
   iinv Hinv with Hb Hclose

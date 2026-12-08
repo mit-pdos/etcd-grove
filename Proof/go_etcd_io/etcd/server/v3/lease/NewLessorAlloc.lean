@@ -83,7 +83,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
       leaseOwn γl Lr ∅ ∗ lessorWinTie γl [] ∗ leaseEver γl (recs.map (·.1)) ∗ leaseRevokers γl Lr ∗
       rdOwn γl func.nil ∗ lF go!"b" lp ↦{DFrac.own (1 : Qp).half} b ∗ lessorStopTok lp ∗
       lessorStopRecv lp ∗ □ ([∗list] x ∈ recs, leaseReqIs γl x.1 (reqOf x.1)) ∗
-      lessorAt γl 0 (recMap (recs.zip ls), ∅, recTTLs mt recs) ∗ notifRTok γl ∗
+      lessorAt γl 0 (recMap (recs.zip ls), ∅, recTTLs mt recs) ∗ notifRTok γl ∗ lessorPoolAuth γl ∗
       ownBroadcastChan dc γdc iprop(True) .Pending := by
   iintro ⟨⟨Hhalf, #Hslot⟩, Hmu, Hdem, Hlm, HM, Him, HI, Hrd, Hcp, Hb, Hnf, Hnot, Hh, Hhq, #Hecf, #Hec, Heco,
     #Hscf, #Hsc, Hsco, #Hdcf, #Hdc, Hdco, Hrl, #Hr, #HGA⟩
@@ -114,7 +114,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   imod lessor_rd_alloc lp np mt (recs.zip ls) mono reqOf γS Sm hndx H4 hSm hSm2 hrqx
     $$ [$HSa $Hids $Httls $Hnf2 $Hnot]
     with ⟨%γr, ⟨%HγS, %Hmono⟩, #Hrinv, #Hninv, #Hdinv, Hho, Hhm, #Hidx, HSo, HUo, #HQe, Hwo, Hwt,
-      Hdm, Hx, Hy⟩
+      Hdm, Hx, Hy, Hlpa, Hls⟩
   subst HγS
   -- the grant guard, the closers' map, the lessor's ghost map
   imod (saved_pred_alloc (GF := GF) GA DFrac.discard trivial) with ⟨%γga, #Hga⟩
@@ -149,8 +149,25 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   · iunfold lessorPinR; iexists lp, γga, γcl; iexact HpinA
   ihave #HpinL : lessorPin (GF := GF) γl lp $$ []
   · iunfold lessorPin; iexists γga, γcl; iexact HpinG
+  -- (lease-timing) the lessor's reader pool, made empty: `lessorRdPool_init` stocks it
+  have hhalves := dghostVar_split (GF := GF) (lrnStock γr) false (DFrac.own (1 : Qp).half)
+    (DFrac.own (1 : Qp).half)
+  rw [DFrac.op_own, Qp.half_add_half] at hhalves
+  icases hhalves $$ Hls with ⟨Hls1, Hls2⟩
+  imod inv_alloc lessorPoolN _ (lessorPoolBody (GF := GF) (lrnPool γr) (lrnStock γr) (lessorRdOf γl))
+    $$ [Hlpa Hls1] with #HlpInv
+  · inext
+    iunfold lessorPoolBody
+    iexists 0, 0
+    iframe Hlpa
+    isplitr
+    · iapply levelToks_zero 0
+    isplitr
+    · simp only [List.replicate]
+      iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; itrivial
+    iright; iexact Hls1
   ihave #Hrdinv : lessorRdInv (GF := GF) γl $$ []
-  · iunfold lessorRdInv; iexists γr; iframe HpinR Hrinv
+  · iunfold lessorRdInv; iexists γr; iframe HpinR Hrinv; iexists (lessorRdOf (GF := GF) γl); iexact HlpInv
   ihave #Hguard : lessorGuard (GF := GF) γl GA $$ []
   · iunfold lessorGuard; iexists lp, γga, γcl; iframe HpinG Hga
   -- the slot closed with the history law
@@ -339,7 +356,9 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     have hσ : recSnap mt (recs.zip ls) = (recMap (recs.zip ls), ∅, recTTLs mt recs) := by
       unfold recSnap; rw [hfst]
     rw [← hσ]; iexact Hidx
-  iunfold notifRTok; iexists γr; iframe HpinR Hy
+  isplitl [Hy]
+  · iunfold notifRTok; iexists γr; iframe HpinR Hy
+  iunfold lessorPoolAuth; iexists γr; iframe HpinR HlpInv Hls2
 
 /-- **The fresh lessor at `lp`, its ghost state allocated** (see the file header): the lessor's
 fields after `initAndRecover` (the recovered leases `recs.zip ls`, the minimum TTL `mt`), the
@@ -368,7 +387,7 @@ theorem newLessor_alloc (lp lm im np : Loc) (h : GoSlice) (hx : List (Loc × w64
       leaseOwn γl Lr ∅ ∗ lessorWinTie γl [] ∗ leaseEver γl (recs.map (·.1)) ∗ leaseRevokers γl Lr ∗
       rdOwn γl func.nil ∗ lF go!"b" lp ↦{DFrac.own (1 : Qp).half} b ∗ lessorStopTok lp ∗
       lessorStopRecv lp ∗ □ ([∗list] x ∈ recs, leaseReqIs γl x.1 (reqOf x.1)) ∗
-      lessorAt γl 0 (recMap (recs.zip ls), ∅, recTTLs mt recs) ∗ notifRTok γl ∗
+      lessorAt γl 0 (recMap (recs.zip ls), ∅, recTTLs mt recs) ∗ notifRTok γl ∗ lessorPoolAuth γl ∗
       ownBroadcastChan dc γdc iprop(True) .Pending := by
   iintro H
   imod (lessorSlot_alloc (GF := GF) ⊤ []) with ⟨%γl, -, Ha1, #Hslot⟩

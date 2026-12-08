@@ -32,12 +32,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 theorem lease.Lease.expired.wp_proof
     (hRem : lease.Lease.Remaining.spec (GF := GF) (hG := hG)) :
     lease.Lease.expired.spec (GF := GF) (hG := hG) := by
-  intro γl l id q e oa
+  intro γl l id q e oa T hT
   wp_start as ⟨#Hlo, Hml, Htt, %Hb⟩
   iunfold leaseMetaAt at Hml
   icases Hml with ⟨#HID, #Ht, #Hrc, Hr, ⟨He, #Hanc⟩, #Hg⟩
   wp_auto
-  wp_apply (hRem γl l (some (DFrac.own q.half, e)) oa) $$ [$Hpkg $Hlo $Htt He $Hanc]
+  wp_apply (hRem γl l (some (DFrac.own q.half, e)) oa T hT) $$ [$Hpkg $Hlo $Htt He $Hanc]
     as %d ⟨Htt, He, %e', %Htie, Hrem⟩
   · isplitr
     · ipureintro; exact Hb

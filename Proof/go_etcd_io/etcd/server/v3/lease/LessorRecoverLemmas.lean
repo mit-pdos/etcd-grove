@@ -194,7 +194,7 @@ theorem recover_one (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
   -- registered with the empty set, under the readers' invariant
   ihave #Hrd' := Hrd
   iunfold lessorRdInv at Hrd'
-  icases Hrd' with ⟨%γr1, #Hp1, #Hinv⟩
+  icases Hrd' with ⟨%γr1, #Hp1, #Hinv, -⟩
   ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hp $Hp1]
   subst H1
   iinv Hinv with Hb Hclose
@@ -241,7 +241,7 @@ theorem recover_one (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
   rw [hmax, List.replicate_succ]
   icases (BigSepL.bigSepL_cons (PROP := IProp GF)).1 $$ HexRs with ⟨HexR, HexRest⟩
   icases sync.ownRWMutex_guard _ _ $$ HexR with ⟨-, #HexG⟩
-  imod slotsPool leaseExpPoolN (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) E $$ HexRest
+  imod leaseExpPool_init γl (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) E $$ [$Hrd $HexRest]
     with #Hpe
   -- the lease's lock, its slots: the owner's and the pool's
   icases ptsto_halves_split _ sm $$ HiS with ⟨HiS, HiS'⟩
@@ -450,7 +450,7 @@ theorem recover_hist (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
       (⌜∀ id : w64, ¬ snapHas σ' id⌝ ∨ leaseEver γl (U ++ Un)) ∗
       □ ([∗list] id ∈ Un, leaseReqIs γl id (rq id)) := by
   unfold lessorRdInv
-  iintro ⟨⟨%γr1, #Hp1, #Hinv⟩, #Hp, Ho, Hl, HSo, #Hσ', HUo, #Hrq, Hwo⟩
+  iintro ⟨⟨%γr1, #Hp1, #Hinv, -⟩, #Hp, Ho, Hl, HSo, #Hσ', HUo, #Hrq, Hwo⟩
   ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hp $Hp1]
   subst H1
   iinv Hinv with Hb Hclose

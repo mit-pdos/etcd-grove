@@ -1972,9 +1972,13 @@ theorem bcrypt.wp_GenerateFromPassword :
     bcrypt.GenerateFromPassword.spec (GF := GF) (hG := hG) :=
   bcrypt.GenerateFromPassword.wp_proof
 
+theorem lease.Lease.wp_expired [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    lease.Lease.expired.spec (GF := GF) (hG := hG) :=
+  lease.Lease.expired.wp_proof lease.Lease.wp_Remaining
+
 theorem lease.lessor.wp_Expired [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.lessor.Expired.spec (GF := GF) (hG := hG) :=
-  lease.lessor.Expired.wp_proof
+  lease.lessor.Expired.wp_proof lease.Lease.wp_expired
 
 theorem auth.authStore.wp_WithRoot :
     auth.authStore.WithRoot.spec (GF := GF) (hG := hG) :=
@@ -2311,10 +2315,6 @@ theorem lease.LeaseExpiredNotifier.wp_Peek :
 theorem lease.LeaseQueue.wp_Pop :
     lease.LeaseQueue.Pop.spec (GF := GF) (hG := hG) :=
   lease.LeaseQueue.Pop.wp_proof
-
-theorem lease.Lease.wp_expired [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    lease.Lease.expired.spec (GF := GF) (hG := hG) :=
-  lease.Lease.expired.wp_proof lease.Lease.wp_Remaining
 
 theorem lease.wp_newLeaseExpiredNotifier :
     lease.newLeaseExpiredNotifier.spec (GF := GF) (hG := hG) :=

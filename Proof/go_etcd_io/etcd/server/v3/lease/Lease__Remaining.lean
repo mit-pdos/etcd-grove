@@ -38,19 +38,18 @@ theorem lease.Lease.Remaining.wp_proof
     (hUntil : time.Until.atomicSpec (GF := GF) (hG := hG))
     (hNoExp : lease.leasesNoExpiryUntil.spec (GF := GF) (hG := hG)) :
     lease.Lease.Remaining.spec (GF := GF) (hG := hG) := by
-  intro γl l oe oa
+  intro γl l oe oa T hT
   wp_start as ⟨#Hlo, Htt, %Hb, Hfrag, #Hanc⟩
   iunfold isLeaseObj at Hlo
   icases Hlo with ⟨%Hnn, -, -, #HexG, -, #Hpe⟩
-  icases Hpe $$ %Hb with ⟨%γe, #Hpe⟩
+  icases Hpe $$ %Hb with ⟨%γe, %γd, #Hpe⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   iapply fupd_wp
-  imod threadPool.borrowL leaseExpPoolN leaseLvl γe (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) ⊤
-    (fun _ _ => CoPset.mem_full) $$ [Hpe Htt] with ⟨Hslot, Hloan⟩
-  · iframe #; iframe
+  imod leaseExp_borrow γl γe γd (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) T hT
+    $$ [$Hpe $Htt] with ⟨Hslot, Hloan⟩
   imodintro
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -66,9 +65,7 @@ theorem lease.Lease.Remaining.wp_proof
     iapply wp_fupd
     wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot
     · inext; iunfold leaseExpiry; iexists e; iexact He
-    imod threadPool.giveBackL leaseExpPoolN leaseLvl γe (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l))
-      ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpe Hloan Hslot] with Htt
-    · iframe #; iframe
+    imod Hloan $$ Hslot with Htt
     imodintro
     (try wp_auto)
     iapply HΦ
@@ -85,9 +82,7 @@ theorem lease.Lease.Remaining.wp_proof
       iapply wp_fupd
       wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot
       · inext; iunfold leaseExpiry; iexists e; iexact He
-      imod threadPool.giveBackL leaseExpPoolN leaseLvl γe (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l))
-        ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpe Hloan Hslot] with Htt
-      · iframe #; iframe
+      imod Hloan $$ Hslot with Htt
       imodintro
       (try wp_auto)
       iapply HΦ
@@ -125,9 +120,7 @@ theorem lease.Lease.Remaining.wp_proof
       iapply wp_fupd
       wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot
       · inext; iunfold leaseExpiry; iexists e; iexact He
-      imod threadPool.giveBackL leaseExpPoolN leaseLvl γe (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l))
-        ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpe Hloan Hslot] with Htt
-      · iframe #; iframe
+      imod Hloan $$ Hslot with Htt
       imodintro
       (try wp_auto)
       iapply HΦ

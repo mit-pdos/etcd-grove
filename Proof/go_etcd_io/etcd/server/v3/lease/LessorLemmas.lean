@@ -355,7 +355,7 @@ theorem win_push (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (w : Opti
     |={E}=> ∃ (s : Nat) (σ : LSnap), ⌜σ.2.1 = I ∧ lastWin ws = w⌝ ∗ lessorAt γl s σ ∗
       leaseOwnW γl L I (x.map (fun T => (s, T))) ∗ lessorWinTie γl (ws ++ [(s, x)]) := by
   unfold lessorRdInv leaseOwnW leaseClosers lessorWinTie winOwn
-  iintro ⟨⟨%γr1, #Hp1, #Hinv⟩, ⟨Hf, %lp, %γga, %γcl, %C, %im, #Hp, %HC, Him, HI, %HIL, %HIS, Hcs,
+  iintro ⟨⟨%γr1, #Hp1, #Hinv, -⟩, ⟨Hf, %lp, %γga, %γcl, %C, %im, #Hp, %HC, Him, HI, %HIL, %HIS, Hcs,
     %γr, %hs, %Sm, #Hpr, Ha, %Hlast, HSm, %ws0, Hwo, %Hw⟩, %γr2, #Hp2, Hwt⟩
   ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hpr $Hp1]
   ihave %H2 := lessorPinR_agree γl γr γr2 $$ [$Hpr $Hp2]
@@ -416,7 +416,7 @@ theorem win_wit (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (w : Optio
   | some v =>
   obtain ⟨s, T0⟩ := v
   unfold lessorRdInv leaseOwnW leaseClosers winOwn
-  iintro ⟨⟨%γr1, #Hp1, #Hinv⟩, ⟨Hf, %lp, %γga, %γcl, %C, %im, #Hp, %HC, Him, HI, %HIL, %HIS, Hcs,
+  iintro ⟨⟨%γr1, #Hp1, #Hinv, -⟩, ⟨Hf, %lp, %γga, %γcl, %C, %im, #Hp, %HC, Him, HI, %HIL, %HIS, Hcs,
     %γr, %hs, %Sm, #Hpr, Ha, %Hlast, HSm, %ws0, Hwo, %Hw⟩⟩
   ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hpr $Hp1]
   subst H1
@@ -483,7 +483,7 @@ theorem hist_append (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
       monoListAuthOwn γr.1 (1 : Qp).half.half (hs ++ [σ']) ∗ ghostMapAuth γr.2.1 (1 : Qp).half Sm ∗
       winOwn γr w := by
   unfold lessorRdInv
-  iintro ⟨⟨%γr1, #Hp1, #Hinv⟩, #Hp, Ho, Hl, HSo, Hwo⟩
+  iintro ⟨⟨%γr1, #Hp1, #Hinv, -⟩, #Hp, Ho, Hl, HSo, Hwo⟩
   ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hp $Hp1]
   subst H1
   iinv Hinv with Hb Hclose
@@ -534,7 +534,7 @@ theorem hist_append_set (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
       ghostMapAuth γr.2.1 (1 : Qp).half (Sm.insert l S') ∗ ghostMapElem γr.2.1 l (DFrac.own 1) S' ∗
       winOwn γr w := by
   unfold lessorRdInv
-  iintro ⟨⟨%γr1, #Hp1, #Hinv⟩, #Hp, Ho, Hl, HSo, He, Hwo⟩
+  iintro ⟨⟨%γr1, #Hp1, #Hinv, -⟩, #Hp, Ho, Hl, HSo, He, Hwo⟩
   ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hp $Hp1]
   subst H1
   iinv Hinv with Hb Hclose
@@ -592,7 +592,7 @@ theorem grant_hist (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
       ghostMapElem γr.2.1 l (DFrac.own 1) (∅ : GMap LeaseItem Unit) ∗ lsF go!"ID" l ↦□ id ∗
       leaseEver γl (U ++ [id]) ∗ leaseReqIs γl id r := by
   unfold lessorRdInv leaseEver leaseReqIs
-  iintro ⟨⟨%γr1, #Hp1, #Hinv⟩, #Hp, Ho, Hl, HSo, HID, #Httl, ⟨%γr2, #Hp2, HUo⟩, Hwo⟩
+  iintro ⟨⟨%γr1, #Hp1, #Hinv, -⟩, #Hp, Ho, Hl, HSo, HID, #Httl, ⟨%γr2, #Hp2, HUo⟩, Hwo⟩
   ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hp $Hp1]
   subst H1
   ihave %H2 := lessorPinR_agree γl γr γr2 $$ [$Hp $Hp2]
@@ -782,7 +782,7 @@ theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc)
     · ipureintro; exact ⟨Nat.zero_le _, by simp [GMap.lookup_insert_eq_iff]⟩
     iunfold lessorAt; iexists γr; iframe Hpr Hidx0
   -- the expiry lock's spare slots, in the lease's other pool
-  imod slotsPool leaseExpPoolN (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) E $$ HexRest
+  imod leaseExpPool_init γl (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) E $$ [$Hrd $HexRest]
     with #Hpe
   -- the lease's lock, its slots: the owner's and the pool's
   icases ptsto_halves_split _ sm $$ HiS with ⟨HiS, HiS'⟩

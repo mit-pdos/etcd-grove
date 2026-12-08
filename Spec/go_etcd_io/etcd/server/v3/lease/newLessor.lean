@@ -55,6 +55,7 @@ abbrev lease.newLessor.spec : Prop :=
       lease.lessorCfg lp ∗ lease.lF go!"minLeaseTTL" lp ↦□ cfg.MinLeaseTTL' ∗
       lease.lessorExpiredC lp GA ∗ lease.lessorGuard γl GA ∗
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (), lease.lessorRdOf γl) ∗
+      lease.lessorPoolAuth γl ∗
       lease.leaseOwn γl Lr ∅ ∗ lease.lessorWinTie γl [] ∗ lease.leaseEver γl (recs.map (·.1)) ∗
       lease.leaseRevokers γl Lr ∗
       lease.rdOwn γl func.nil ∗
@@ -93,6 +94,7 @@ abbrev lease.newLessor.specAt : Prop :=
       lease.lessorCfg lp ∗ lease.lF go!"minLeaseTTL" lp ↦□ cfg.MinLeaseTTL' ∗
       lease.lessorExpiredC lp GA ∗ lease.lessorGuard γl GA ∗
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (), lease.lessorRdOf γl) ∗
+      lease.lessorPoolAuth γl ∗
       lease.leaseOwn γl Lr ∅ ∗ lease.lessorWinTie γl [] ∗ lease.leaseEver γl (recs.map (·.1)) ∗
       lease.leaseRevokers γl Lr ∗
       lease.rdOwn γl func.nil ∗

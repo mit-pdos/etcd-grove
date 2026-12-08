@@ -27380,3 +27380,28 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   These are read by `bootstrappedRaft.newRaftNode.spec` and by `NodeStartSpec` (the statement of
   `raftNode_of_StartNode.law` and of the exported `server_raft_node_start`), at `ln = some l` only. At `ln = none`,
   the solo and restart callers, nothing changes. No axiom reaches them (the collection scans them too).
+
+## 2026-12-08: `lessor.Expired.spec` takes the lessor pool's loan, not a second level-0 token; `Lease.Remaining.spec`/`Lease.expired.spec` take either; `NewLessor`'s post gives the pool's pinned name (lease-timing, #90; `notes/lease-fix5-race.md`, "Levels")
+
+- **Spec.** `lease.lessor.Expired.spec`, `lease.Lease.Remaining.spec`, `lease.Lease.expired.spec`, and the posts of
+  `lease.NewLessor.spec`/`.specAt` and `lease.newLessor.spec`/`.specAt` (`Spec/go_etcd_io/etcd/server/v3/lease/`).
+- **Defect.** `Expired` holds the lessor's reader slot (`le.mu.RLock`, borrowed from the lessor's pool with the
+  thread's level-0 token) while `l.expired()` read-locks the lease's `expiryMu`, whose pool also lends at level 0.
+  `revokeExpiredLease.spec` gives its thread one `levelTok 0`; `Expired.spec` asked for a second
+  (`levelTok leaseLvl`), which nothing supplies (the marked `sorry` in `revokeExpiredLease`'s proof).
+- **Evidence.** `server/lease/lessor.go` (lease-fix5): `Expired` calls `l.expired()` inside its read lock; the proof's
+  open level question (`notes/lease-fix5-race.md`, "Levels").
+- **Change (as made).**
+  - `Expired.spec`: pre `… ∗ lessorLb γl m ∗ levelTok leaseLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝` →
+    `… ∗ lessorLb γl m ∗ lessorLoan γl ∗ ⌜…⌝`; post `lessorRd lp γl ∗ levelTok leaseLvl ∗ …` →
+    `lessorRd lp γl ∗ lessorLoan γl ∗ …`. `lessorLoan γl` is the loan `lessorRdPool_borrowLoan` gives for the slot.
+  - `Remaining.spec`, `expired.spec`: `∀ … (oa)` → `∀ … (oa) (T : IProp GF), leaseSlotRight γl T →`, and
+    `levelTok leaseLvl` → `T` in pre and post (`leaseSlotRight γl T := T = levelTok leaseLvl ∨ T = lessorLoan γl`).
+    Callers with the level-0 token pass `_ (.inl rfl)`.
+  - `NewLessor`/`newLessor` (both forms): the post gains `lease.lessorPoolAuth γl` after the reader slots (the
+    lessor pool's loan count at `0`, its name pinned in the lessor's reader-side names); `lessorRdPool_init` takes it.
+  - Internals: a lease's expiry pool (`leaseExpPool`, in `isLeaseObj`) lends for a level-0 token or for a lessor
+    loan; its invariant (`leaseExpBody`) holds the deposited loans, bounded with the lessor pool's level-0 tokens
+    (`leaseExp_borrow`).
+- **Decision.** Approved by lease-timing (the handoff's design); lessor-internal. No spec above the lessor changes
+  (`revokeExpiredLease.spec`, `Renew.spec`, `Promote.spec`, `Leases`' callers, `LeaseHandler` as before).

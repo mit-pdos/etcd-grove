@@ -632,7 +632,7 @@ theorem lessorAt_absent_stays (γl : GName) (i k j : Nat) (σ ρ τ : LSnap) (id
     lessorRdInv (GF := GF) γl ∗ lessorAt γl i σ ∗ lessorAt γl k ρ ∗ lessorAt γl j τ ⊢
       |={E}=> ⌜τ.1.lookup id = none⌝ := by
   unfold lessorRdInv lessorAt
-  iintro ⟨⟨%γr, #Hp, #Hinv⟩, ⟨%γr1, #Hp1, #Hi⟩, ⟨%γr2, #Hp2, #Hk⟩, ⟨%γr3, #Hp3, #Hj⟩⟩
+  iintro ⟨⟨%γr, #Hp, #Hinv, -⟩, ⟨%γr1, #Hp1, #Hi⟩, ⟨%γr2, #Hp2, #Hk⟩, ⟨%γr3, #Hp3, #Hj⟩⟩
   ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hp $Hp1]
   ihave %H2 := lessorPinR_agree γl γr γr2 $$ [$Hp $Hp2]
   ihave %H3 := lessorPinR_agree γl γr γr3 $$ [$Hp $Hp3]
@@ -666,7 +666,7 @@ theorem leaseTTLAt_ge_req (γl : GName) (j : Nat) (id r t : w64) (E : CoPset)
     lessorRdInv (GF := GF) γl ∗ leaseReqIs γl id r ∗ leaseTTLAt γl j id t ⊢
       |={E}=> ⌜sint.Z r ≤ sint.Z t⌝ := by
   unfold lessorRdInv leaseReqIs leaseTTLAt lessorAt
-  iintro ⟨⟨%γr, #Hp, #Hinv⟩, ⟨%γr1, #Hp1, #Hq⟩, ⟨%τ, %Hτ, %γr2, #Hp2, #Hj⟩⟩
+  iintro ⟨⟨%γr, #Hp, #Hinv, -⟩, ⟨%γr1, #Hp1, #Hq⟩, ⟨%τ, %Hτ, %γr2, #Hp2, #Hj⟩⟩
   ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hp $Hp1]
   ihave %H2 := lessorPinR_agree γl γr γr2 $$ [$Hp $Hp2]
   subst H1; subst H2
@@ -707,7 +707,7 @@ theorem ever_live_mono (γl : GName) (U L : List w64) (I : GMap LeaseItem w64) (
     lessorRdInv (GF := GF) γl ∗ lessorModeIs γl true ∗ leaseEver γl U ∗ leaseOwn γl L I ⊢
       |={E}=> leaseEver γl U ∗ leaseOwn γl L I ∗ ⌜∀ u ∈ U, u ∈ L⌝ := by
   unfold lessorRdInv lessorModeIs leaseEver leaseOwn leaseOwnW leaseClosers
-  iintro ⟨⟨%γr1, #Hp1, #Hinv⟩, ⟨%γr2, #Hp2, %Hm⟩, ⟨%γr3, #Hp3, HUo⟩, Hf, %lp, %γga, %γcl, %C, %im,
+  iintro ⟨⟨%γr1, #Hp1, #Hinv, -⟩, ⟨%γr2, #Hp2, %Hm⟩, ⟨%γr3, #Hp3, HUo⟩, Hf, %lp, %γga, %γcl, %C, %im,
     #Hp, %HC, Him, HI, %HIL, %HIS, Hcs, %γr, %hs, %Sm, #Hpr, Ha, %Hlast, HSm, HW⟩
   ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hpr $Hp1]
   ihave %H2 := lessorPinR_agree γl γr γr2 $$ [$Hpr $Hp2]

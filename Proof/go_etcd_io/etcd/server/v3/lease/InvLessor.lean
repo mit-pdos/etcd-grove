@@ -189,8 +189,18 @@ had (`γr.2.2.2.1`, a ghost variable `U` in halves: `lessorRdBody`'s and the own
 (`γr.2.2.2.2.2.2.1`: `demoteTie`, `demoteOuter`); (prove-ps2-newlessor3, 2026-11-21) and the expiry
 notifier's cell (`notifCell`: `γr.2.2.2.2.2.2.2.1`, a fractional ghost variable whose shares `le.mu`
 holds, `notifShare`; `γr.2.2.2.2.2.2.2.2.1`, the expiry loop's token, `notifRTok`;
-`γr.2.2.2.2.2.2.2.2.2`, who took the cell). The mode is `γr.2.2.1`. -/
-abbrev LessorRdNames := GName × GName × Bool × GName × GName × GName × GName × GName × GName × GName
+`γr.2.2.2.2.2.2.2.2.2.1`, who took the cell); (lease-timing, 2026-12-08) and the name of the lessor's reader
+pool's loan count (`lrnPool γr`, `γr.2.2.2.2.2.2.2.2.2.2.1`: `lessorRdPool`, whose loans a lease's expiry pool
+also takes, `leaseExpPool`) and of its stock flag (`lrnStock γr`, `γr.2.2.2.2.2.2.2.2.2.2.2`: `lessorPoolBody`).
+The mode is `γr.2.2.1`. -/
+abbrev LessorRdNames :=
+  GName × GName × Bool × GName × GName × GName × GName × GName × GName × GName × GName × GName
+
+/-- The name of the lessor's reader pool's loan count (`lessorRdPool`). -/
+abbrev lrnPool (γr : LessorRdNames) : GName := γr.2.2.2.2.2.2.2.2.2.2.1
+
+/-- The name of the lessor's reader pool's stock flag (`lessorPoolBody`). -/
+abbrev lrnStock (γr : LessorRdNames) : GName := γr.2.2.2.2.2.2.2.2.2.2.2
 
 /-- **A snapshot of the lessor**: its lease map (id to `*Lease`), its item map (item to id) and
 (the lease-expiry plan's R5, 2026-11-04) its TTLs (id to the lease's `ttl` field, which `Grant` and
@@ -644,9 +654,26 @@ def lessorRdBody (γr : LessorRdNames) : IProp GF :=
     ([∗map] l ↦ _S ∈ Sm, ∃ id : w64, lsF go!"ID" l ↦□ id) ∗ lessorWinBody γr hs ∗
     ∃ Q : GMap w64 w64, ghostMapAuth γr.2.2.2.2.1 (1 : Qp) Q ∗ ⌜reqOk hs Q⌝)
 
-/-- **The lessor `γl`'s reader-side invariant** (persistent). -/
+/-- The namespace of the lessor's reader pool. -/
+def lessorPoolN : Namespace := nroot .@ "lessor_pool"
+
+/-- **The lessor's reader pool's invariant** (lease-timing, 2026-12-08), for copies of `R` (the lessor's
+reader slots, `lessorRdOf`): `threadPool.poolInvL`'s at level 0 (`b` copies lent, counted by
+`ownTokAuth γp b`, their borrowers' level-0 tokens held; `m` copies left), made before the slots are
+there (`NewLessor`) and stocked once (`lessorRdPool_make`): stocked, `threadBound GF ≤ b + m + 1` and the
+flag `γs` at `true` for good; not yet, half of `γs` at `false` (the other half `lessorPoolAuth`'s). -/
+def lessorPoolBody (γp γs : GName) (R : IProp GF) : IProp GF :=
+  iprop(∃ (b m : Nat), ownTokAuth γp b ∗ levelToks 0 b ∗ ([∗list] _x ∈ List.replicate m (), R) ∗
+    ((⌜threadBound GF ≤ b + m + 1⌝ ∗ dghostVar γs DFrac.discard true) ∨
+      dghostVar γs (DFrac.own (1 : Qp).half) false))
+
+/-- **The lessor `γl`'s reader-side invariant** (persistent); (lease-timing, 2026-12-08) and its reader
+pool's invariant (`lessorPoolBody`, its copies' predicate left open: `lessorRdOf` is defined from the
+lessor's lock's, which names this), whose level-0 tokens a lease's expiry pool counts with its own
+(`leaseExp_borrow`). -/
 def lessorRdInv (γl : GName) : IProp GF :=
-  iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ inv lessorRdN (lessorRdBody γr))
+  iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ inv lessorRdN (lessorRdBody γr) ∗
+    ∃ R : IProp GF, inv lessorPoolN (lessorPoolBody (lrnPool γr) (lrnStock γr) R))
 
 instance lessorRdInv_persistent (γl : GName) : Persistent (lessorRdInv (GF := GF) γl) := by
   unfold lessorRdInv; infer_instance
@@ -820,7 +847,7 @@ theorem lessorLb_le (γl : GName) {m : Nat} (m' : Nat) (h : m' ≤ m) :
 theorem lessorLb_get (γl : GName) (E : CoPset) (hE : ↑lessorRdN ⊆ E) :
     lessorRdInv (GF := GF) γl ⊢ |={E}=> ∃ m : Nat, lessorLb γl m := by
   unfold lessorRdInv lessorLb
-  iintro ⟨%γr, #Hp, #Hinv⟩
+  iintro ⟨%γr, #Hp, #Hinv, -⟩
   iinv Hinv with Hi Hclose
   iunfold lessorRdBody at Hi
   icases Hi with ⟨%hs, %Sm, >Ha, HS, >%Hok, >%Hmono, Hids⟩
@@ -1213,6 +1240,28 @@ def leasePoolN : Namespace := nroot .@ "lease_pool"
 /-- The namespace of a lease's pool of `expiryMu`'s reader slots (the lease-read plan). -/
 def leaseExpPoolN : Namespace := nroot .@ "lease_exp_pool"
 
+/-- **A lease's expiry pool's invariant** (lease-timing, 2026-12-08; `notes/lease-fix5-race.md`,
+"Levels"): `b` copies lent for level-0 tokens (`threadPool.poolInvL`'s), `c` lent for loans of the
+lessor's reader pool `γp` (`lrnPool`), deposited here (`ownToks γp c`) and counted by `ownTokAuth γd c`,
+and `m` copies left, with `threadBound GF ≤ b + c + m + 1`. A loan's borrower holds the lessor's slot
+for it (`lessor.Expired`, whose thread's level-0 token is the lessor pool's), so the lessor pool's
+level-0 tokens and this pool's together bound `b + c` (`leaseExp_borrow`). -/
+def leaseExpBody (γp γe γd : GName) (R : IProp GF) : IProp GF :=
+  iprop(∃ (b c m : Nat), ownTokAuth γe b ∗ levelToks leaseLvl b ∗ ownTokAuth γd c ∗ ownToks γp c ∗
+    ([∗list] _x ∈ List.replicate m (), R) ∗ ⌜threadBound GF ≤ b + c + m + 1⌝)
+
+/-- **A lease's expiry pool** (persistent; lease-timing, 2026-12-08): copies of `R` (`l.expiryMu`'s
+reader slots) that a level-0 token borrows (`γe` counts those loans) or a loan of the lessor `γl`'s
+reader pool (`lessorLoan`, `γd` counts those); with the lessor pool's invariant (`lessorRdInv`'s), whose
+level-0 tokens bound the deposited loans. -/
+def leaseExpPool (γl γe γd : GName) (R : IProp GF) : IProp GF :=
+  iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ inv leaseExpPoolN (leaseExpBody (lrnPool γr) γe γd R) ∗
+    ∃ RL : IProp GF, inv lessorPoolN (lessorPoolBody (lrnPool γr) (lrnStock γr) RL))
+
+instance leaseExpPool_persistent (γl γe γd : GName) (R : IProp GF) :
+    Persistent (leaseExpPool (GF := GF) γl γe γd R) := by
+  unfold leaseExpPool; infer_instance
+
 /-- A lease of the map (persistent): not nil, its lock guarding its item set, the lessor's
 reader-side invariant, and (Part B) a thread pool of its lock's reader slots, at level `leaseLvl`
 (0), from which a reader borrows one with its level-0 token (`threadPool.isThreadPoolL`,
@@ -1222,15 +1271,16 @@ most `2^30 - 1` threads are live (`threadBound GF ≤ 2^30 - 1`, the premise und
 exists: `threadPool.initL` needs `threadBound ≤ n + 1`; found by Part B's Probe). (The lease-read
 plan, 2026-10-31) The same of `l.expiryMu`: its guard (`leaseExpiry`) and a pool of its reader
 slots, from which `Remaining()` borrows one (`LeaseLeases`' sort, on a gRPC goroutine); `Grant`
-gives it every slot but the one whose guard it keeps. -/
+gives it every slot but the one whose guard it keeps. (lease-timing, 2026-12-08) The expiry pool
+also lends for a loan of the lessor's reader pool (`leaseExpPool`): `lessor.Expired` holds the
+lessor's slot while `expired()` read-locks `l.expiryMu`, on one thread token. -/
 def isLeaseObj (γl : GName) (l : Loc) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ sync.isRWMutexGuard (lsF go!"mu" l) (leaseItems γl l) ∗ lessorRdInv γl ∗
     sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l) ∗
     □ (⌜threadBound GF ≤ 2 ^ 30 - 1⌝ → ∃ γp : GName,
       threadPool.isThreadPoolL leasePoolN leaseLvl γp (sync.ownRWMutex (lsF go!"mu" l) (leaseItems γl l))) ∗
-    □ (⌜threadBound GF ≤ 2 ^ 30 - 1⌝ → ∃ γe : GName,
-      threadPool.isThreadPoolL leaseExpPoolN leaseLvl γe
-        (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l))))
+    □ (⌜threadBound GF ≤ 2 ^ 30 - 1⌝ → ∃ γe γd : GName,
+      leaseExpPool γl γe γd (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l))))
 
 instance isLeaseObj_persistent (γl : GName) (l : Loc) : Persistent (isLeaseObj (GF := GF) γl l) := by
   unfold isLeaseObj; infer_instance
@@ -1408,7 +1458,7 @@ def notifCell (lp : Loc) (γx γy γk : GName) : IProp GF :=
 
 /-- The cell's invariant, at the reader-side names `γr`. -/
 abbrev notifInv (lp : Loc) (γr : LessorRdNames) : IProp GF :=
-  inv notifN (notifCell lp γr.2.2.2.2.2.2.2.1 γr.2.2.2.2.2.2.2.2.1 γr.2.2.2.2.2.2.2.2.2)
+  inv notifN (notifCell lp γr.2.2.2.2.2.2.2.1 γr.2.2.2.2.2.2.2.2.1 γr.2.2.2.2.2.2.2.2.2.1)
 
 /-- **`le.mu`'s share `q` of the expiry notifier** of the lessor `γl` at `lp`: the share `q` of the
 cell's ghost variable `γx`, and the cell. -/
@@ -1423,7 +1473,7 @@ def notifRTok (γl : GName) : IProp GF :=
 /-- **The cell taken** by a taker of kind `k` (`false` a writer, `true` the loop): its half of `γk`,
 which names its deposit, and the cell. -/
 def notifTaken (lp : Loc) (γl : GName) (k : Bool) : IProp GF :=
-  iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ ghostVar γr.2.2.2.2.2.2.2.2.2 (1 : Qp).half k ∗
+  iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ ghostVar γr.2.2.2.2.2.2.2.2.2.1 (1 : Qp).half k ∗
     notifInv lp γr)
 
 /-- **The lessor's apply-side fields** under `le.mu` at `q`, for its lease map `M`: `demotec`,
@@ -1617,18 +1667,41 @@ def lessorRdOf (γl : GName) : IProp GF :=
 sequential). -/
 abbrev lessorLvl : Nat := 0
 
-/-- The namespace of the lessor's reader pool. -/
-def lessorPoolN : Namespace := nroot .@ "lessor_pool"
 
 /-- **The lessor's reader pool** (persistent; the lease-src plan, 2026-11-02): a thread pool of
 reader slots of the lessor of `γl` (`lessorRdOf`), at level `lessorLvl` (0), any of which a
 goroutine borrows with its level-0 token for one lessor call (`Lookup`, `Leases`) and gives back after (`lessorRdPool_borrow`). The
-server makes it of `NewLessor`'s slots it does not keep (`NewServer`). -/
+server makes it of `NewLessor`'s slots it does not keep (`NewServer`). (lease-timing, 2026-12-08) Under
+the name the lessor's reader-side names pin (`lrnPool`), so that a lease's expiry pool takes its loans
+(`leaseExpPool`). -/
 def lessorRdPool (γl : GName) : IProp GF :=
-  iprop(∃ γp : GName, threadPool.isThreadPoolL lessorPoolN lessorLvl γp (lessorRdOf γl))
+  iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗
+    inv lessorPoolN (lessorPoolBody (lrnPool γr) (lrnStock γr) (lessorRdOf γl)) ∗
+    dghostVar (lrnStock γr) DFrac.discard true)
 
 instance lessorRdPool_persistent (γl : GName) : Persistent (lessorRdPool (GF := GF) γl) := by
   unfold lessorRdPool; infer_instance
+
+/-- **The lessor's reader pool, not stocked yet** (exclusive; lease-timing, 2026-12-08): the pool's
+invariant, made by `NewLessor`, and the half of its stock flag at `false` the invariant does not hold.
+`NewLessor` gives it with the slots; `lessorRdPool_init` stocks the pool with them. -/
+def lessorPoolAuth (γl : GName) : IProp GF :=
+  iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗
+    inv lessorPoolN (lessorPoolBody (lrnPool γr) (lrnStock γr) (lessorRdOf γl)) ∗
+    dghostVar (lrnStock γr) (DFrac.own (1 : Qp).half) false)
+
+/-- **A loan of the lessor's reader pool** (lease-timing, 2026-12-08): what a borrower holds for the
+slot it borrowed with its level-0 token (`lessorRdPool_borrowLoan`), until it gives the slot back
+(`lessorRdPool_giveBackLoan`). It also borrows from a lease's expiry pool (`leaseExp_borrow`):
+`lessor.Expired`'s thread, whose level-0 token is the lessor pool's. -/
+def lessorLoan (γl : GName) : IProp GF :=
+  iprop(lessorRdPool γl ∗ ∃ γr : LessorRdNames, lessorPinR γl γr ∗ threadPool.ownThreadLoan (lrnPool γr))
+
+/-- **A right to one of a lease's expiry slots** (lease-timing, 2026-12-08): the level-0 token, or a loan
+of the lessor's reader pool (`lessor.Expired`, inside its read lock). `Remaining` and `expired` take
+either and give it back. -/
+abbrev leaseSlotRight (γl : GName) (T : IProp GF) : Prop :=
+  T = levelTok leaseLvl ∨ T = lessorLoan γl
 
 /-- **The lease owner's resource** at the txn layer: its half of the live set and a reader slot
 of the lessor's lock (`Lookup`); (unit T3) its revokers. -/
@@ -1814,7 +1887,7 @@ theorem leaseLiveFrom_ttl (γl : GName) (m : Nat) (id : w64) (l : Loc) (t : w64)
     lessorRdInv (GF := GF) γl ∗ leaseLiveFrom γl m id l ∗ lsF go!"ttl" l ↦□ t ⊢
       |={E}=> ∃ i : Nat, ⌜m ≤ i⌝ ∗ leaseTTLAt γl i id t := by
   unfold lessorRdInv leaseLiveFrom leaseTTLAt lessorAt
-  iintro ⟨⟨%γr, #Hp, #Hinv⟩, #⟨%i, %σ, %Hi, %γr2, #Hp2, #Hidx⟩, #Ht⟩
+  iintro ⟨⟨%γr, #Hp, #Hinv, -⟩, #⟨%i, %σ, %Hi, %γr2, #Hp2, #Hidx⟩, #Ht⟩
   ihave %H2 := lessorPinR_agree γl γr γr2 $$ [$Hp $Hp2]
   subst H2
   iinv Hinv with Hb Hclose
@@ -1848,7 +1921,7 @@ theorem lessorAt_empty (γl : GName) (E : CoPset) (hE : ↑lessorRdN ⊆ E) :
     lessorRdInv (GF := GF) γl ∗ leaseEver γl [] ⊢
       |={E}=> lessorAt γl 0 (∅, ∅, ∅) ∗ leaseEver γl [] := by
   unfold lessorRdInv leaseEver lessorAt
-  iintro ⟨⟨%γr, #Hp, #Hinv⟩, ⟨%γr2, #Hp2, HUo⟩⟩
+  iintro ⟨⟨%γr, #Hp, #Hinv, -⟩, ⟨%γr2, #Hp2, HUo⟩⟩
   ihave %H2 := lessorPinR_agree γl γr γr2 $$ [$Hp $Hp2]
   subst H2
   iinv Hinv with Hb Hclose
@@ -1934,7 +2007,7 @@ theorem itemSet_keysFrom (γl : GName) (γr : LessorRdNames) (l : Loc) (dq : DFr
       ⌜m ≤ i ∧ σ.1.lookup id = some l ∧ itemsFor σ.2.1 id S ∧ itemKeysShort σ.2.1⌝ ∗
       lessorAt γl i σ := by
   unfold lessorRdInv leaseLiveFrom lessorAt
-  iintro ⟨⟨%γr1, #Hp1, #Hinv⟩, #Hp, #⟨%i, %σ, %Hi, %γr2, #Hp2, #Hidx⟩, He⟩
+  iintro ⟨⟨%γr1, #Hp1, #Hinv, -⟩, #Hp, #⟨%i, %σ, %Hi, %γr2, #Hp2, #Hidx⟩, He⟩
   ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hp $Hp1]
   ihave %H2 := lessorPinR_agree γl γr γr2 $$ [$Hp $Hp2]
   subst H1; subst H2
@@ -1989,7 +2062,7 @@ theorem leaseGrantedAt_listed (γl : GName) (i j : Nat) (id : w64) (ids : List w
     lessorRdInv (GF := GF) γl ∗ leaseGrantedAt γl i id ∗ leaseIdsAt γl j ids ⊢
       |={E}=> ⌜id ∈ ids⌝ := by
   unfold lessorRdInv leaseGrantedAt leaseIdsAt lessorModeIs lessorAt
-  iintro ⟨⟨%γr1, #Hp1, #Hinv⟩, ⟨⟨%γr0, #Hp0, %Hm⟩, %σ, %Hσ, %γr2, #Hp2, #Hi⟩,
+  iintro ⟨⟨%γr1, #Hp1, #Hinv, -⟩, ⟨⟨%γr0, #Hp0, %Hm⟩, %σ, %Hσ, %γr2, #Hp2, #Hi⟩,
     ⟨%τ, %Hτ, %γr3, #Hp3, #Hj⟩⟩
   ihave %H0 := lessorPinR_agree γl γr1 γr0 $$ [$Hp1 $Hp0]
   ihave %H2 := lessorPinR_agree γl γr1 γr2 $$ [$Hp1 $Hp2]
@@ -2103,19 +2176,272 @@ theorem leaseOwnW_tie (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (w :
   ipureintro; exact Hw
 
 /-- **A reader slot borrowed from the lessor's pool** with the level-0 token (`levelTok lessorLvl`),
+and the loan (`lessorLoan`) that gives it back for the token (`lessorRdPool_giveBackLoan`). -/
+theorem lessorRdPool_borrowLoan (γl : GName) (E : CoPset) (HN : ↑lessorPoolN ⊆ E) :
+    lessorRdPool (GF := GF) γl ∗ levelTok lessorLvl ⊢ |={E}=> ▷ lessorRdOf γl ∗ lessorLoan γl := by
+  iintro ⟨#Hpool, Ht⟩
+  ihave #Hpool' := Hpool
+  iunfold lessorRdPool at Hpool'
+  icases Hpool' with ⟨%γr, #Hpr, #Hinv, #Hw⟩
+  imod inv_acc HN $$ Hinv with ⟨Hi, Hclose⟩
+  iunfold lessorPoolBody at Hi
+  icases Hi with ⟨%b, %m, >Ha, >Hlb, HRs, Hst⟩
+  icases Hst with (⟨>%Hle, >Hw'⟩ | >Hf)
+  rotate_left
+  · ihave %Hab := dghostVar_agree (lrnStock γr) true DFrac.discard false _ $$ Hw Hf
+    cases Hab
+  icases levelToks_add_one_lt 0 b $$ [Ht Hlb] with ⟨%Hlt, Hlb⟩
+  · iframe
+  obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+  simp only [List.replicate]
+  icases HRs with ⟨HR, HRs⟩
+  imod ownTokAuth_S (lrnPool γr) b $$ Ha with ⟨Ha, Hl⟩
+  imod Hclose $$ [Ha Hlb HRs Hw'] with -
+  · inext
+    iunfold lessorPoolBody
+    iexists b + 1, m'
+    iframe Ha Hlb HRs
+    ileft
+    iframe Hw'
+    ipureintro; omega
+  imodintro
+  iframe HR
+  iunfold lessorLoan
+  iframe Hpool
+  iexists γr
+  iframe Hpr
+  iunfold threadPool.ownThreadLoan
+  iexact Hl
+
+/-- **A reader slot given back to the lessor's pool**, for the loan: the level-0 token back. -/
+theorem lessorRdPool_giveBackLoan (γl : GName) (E : CoPset) (HN : ↑lessorPoolN ⊆ E) :
+    lessorLoan (GF := GF) γl ∗ lessorRdOf γl ⊢ |={E}=> levelTok lessorLvl := by
+  unfold lessorLoan lessorRdPool threadPool.ownThreadLoan
+  iintro ⟨⟨⟨%γr, #Hpr, #Hinv, #Hw⟩, %γr', #Hpr', Hl⟩, HR⟩
+  ihave %Heq := lessorPinR_agree γl γr γr' $$ [$Hpr $Hpr']
+  subst Heq
+  imod inv_acc HN $$ Hinv with ⟨Hi, Hclose⟩
+  unfold lessorPoolBody
+  icases Hi with ⟨%b, %m, >Ha, >Hlb, HRs, Hst⟩
+  icases Hst with (⟨>%Hle, >Hw'⟩ | >Hf)
+  rotate_left
+  · ihave %Hab := dghostVar_agree (lrnStock γr) true DFrac.discard false _ $$ Hw Hf
+    cases Hab
+  icombine Ha Hl gives %Hb
+  obtain ⟨b', rfl⟩ : ∃ b', b = b' + 1 := ⟨b - 1, by omega⟩
+  imod ownTokAuth_delete_S (lrnPool γr) b' $$ Ha Hl with Ha
+  icases (levelToks_add 0 b' 1).1 $$ Hlb with ⟨Hlb, Htok⟩
+  imod Hclose $$ [Ha Hlb HR HRs Hw'] with -
+  · inext
+    iexists b', m + 1
+    simp only [List.replicate]
+    iframe Ha Hlb
+    isplitl [HR HRs]
+    · iframe
+    ileft
+    iframe Hw'
+    ipureintro; omega
+  imodintro
+  iexact Htok
+
+/-- **A reader slot borrowed from the lessor's pool** with the level-0 token (`levelTok lessorLvl`),
 and the step that gives it back for the token. -/
 theorem lessorRdPool_borrow (γl : GName) (E : CoPset) (HN : ↑lessorPoolN ⊆ E) :
     lessorRdPool (GF := GF) γl ∗ levelTok lessorLvl ⊢
       |={E}=> ▷ lessorRdOf γl ∗ (lessorRdOf γl ={E}=∗ levelTok lessorLvl) := by
-  unfold lessorRdPool
-  iintro ⟨⟨%γp, #Hp⟩, Ht⟩
-  imod threadPool.borrowL lessorPoolN lessorLvl γp (lessorRdOf γl) E HN $$ [Ht] with ⟨HR, Hl⟩
-  · iframe Hp Ht
+  iintro H
+  imod lessorRdPool_borrowLoan γl E HN $$ H with ⟨HR, Hl⟩
   imodintro
   iframe HR
   iintro HR
-  iapply threadPool.giveBackL lessorPoolN lessorLvl γp (lessorRdOf γl) E HN
-  iframe Hp Hl HR
+  iapply lessorRdPool_giveBackLoan γl E HN
+  iframe Hl HR
+
+/-- **The lessor's reader pool, stocked** with `n` slots (enough for every thread but one), once
+(`lessorPoolAuth`'s half of the stock flag): the flag at `true` for good. -/
+theorem lessorRdPool_make (γl : GName) (E : CoPset) (n : Nat) (Hn : threadBound GF ≤ n + 1)
+    (HN : ↑lessorPoolN ⊆ E) :
+    lessorPoolAuth (GF := GF) γl ∗ ([∗list] _x ∈ List.replicate n (), lessorRdOf γl) ⊢
+      |={E}=> lessorRdPool γl := by
+  unfold lessorPoolAuth
+  iintro ⟨⟨%γr, #Hpr, #Hinv, Hf⟩, HRn⟩
+  imod inv_acc HN $$ Hinv with ⟨Hi, Hclose⟩
+  unfold lessorPoolBody
+  icases Hi with ⟨%b, %m, >Ha, >Hlb, -, Hst⟩
+  icases Hst with (⟨-, >Hw'⟩ | >Hf')
+  · ihave %Hab := dghostVar_agree (lrnStock γr) true DFrac.discard false _ $$ Hw' Hf
+    cases Hab
+  imod (dghostVar_update_halves true (lrnStock γr) false false) $$ Hf Hf' with ⟨Hf, -⟩
+  imod (dghostVar_persist (lrnStock γr) (1 : Qp).half true) $$ Hf with #Hw
+  imod Hclose $$ [Ha Hlb HRn] with -
+  · inext
+    iexists b, n
+    iframe Ha Hlb HRn
+    ileft
+    iframe Hw
+    ipureintro; omega
+  imodintro
+  iunfold lessorRdPool
+  unfold lessorPoolBody
+  iexists γr
+  isplitr
+  · iexact Hpr
+  isplitr
+  · iexact Hinv
+  iexact Hw
+
+/-- The expiry pool's namespace is outside the lessor pool's. -/
+theorem lessorPoolN_sub_exp : (↑lessorPoolN : CoPset) ⊆ (⊤ : CoPset) \ ↑leaseExpPoolN := by
+  intro x hx
+  exact CoPset.in_diff.2 ⟨CoPset.subseteq_top x hx, fun hp =>
+    ndot_ne_disjoint nroot (show "lessor_pool" ≠ "lease_exp_pool" by decide) x ⟨hx, hp⟩⟩
+
+/-- **A lease's expiry pool, made** of a lock's `actualMaxReaders - 1` spare slots (`slotsPool`'s
+count), under `threadBound GF ≤ 2^30 - 1`, for the lessor `γl` (its reader pool's invariant from
+`lessorRdInv`). -/
+theorem leaseExpPool_init (γl : GName) (R : IProp GF) (E : CoPset) :
+    lessorRdInv (GF := GF) γl ∗
+      ([∗list] _x ∈ List.replicate (sync.rwmutex.actualMaxReaders.toNat - 1) (), R) ⊢
+      |={E}=> □ (⌜threadBound GF ≤ 2 ^ 30 - 1⌝ → ∃ γe γd : GName, leaseExpPool γl γe γd R) := by
+  unfold lessorRdInv
+  iintro ⟨⟨%γr, #Hpr, -, %RL, #HpL⟩, Hrest⟩
+  by_cases hb : threadBound GF ≤ 2 ^ 30 - 1
+  · have hn : threadBound GF ≤ 0 + 0 + (sync.rwmutex.actualMaxReaders.toNat - 1) + 1 := by
+      rw [sync.rwmutex.actualMaxReaders_unseal]; simp; omega
+    imod ownTokAuth_alloc (GF := GF) with ⟨%γe, Hae⟩
+    imod ownTokAuth_alloc (GF := GF) with ⟨%γd, Had⟩
+    imod ownToks_0 (GF := GF) (lrnPool γr) with Hz
+    imod inv_alloc leaseExpPoolN E (leaseExpBody (lrnPool γr) γe γd R) $$ [Hae Had Hz Hrest]
+      with #Hinv
+    · inext
+      unfold leaseExpBody
+      iexists 0, 0, (sync.rwmutex.actualMaxReaders.toNat - 1)
+      iframe Hae Had Hz Hrest
+      isplitr
+      · iapply levelToks_zero leaseLvl
+      · ipureintro; exact hn
+    imodintro
+    iintro !> %_
+    iexists γe, γd
+    unfold leaseExpPool
+    iexists γr
+    iframe Hpr Hinv
+    iexists RL; iexact HpL
+  · imodintro
+    iintro !> %h
+    iexfalso; ipureintro; exact hb h
+
+/-- **One of a lease's expiry slots borrowed** with a right to one (`leaseSlotRight`): a level-0 token,
+or a loan of the lessor's reader pool. The copies lent (for tokens, `b`, and for loans, `c`) are fewer
+than the live threads: the lease pool's level-0 tokens and the lessor pool's (one per loan of it, and
+`c` of those loans are deposited here) are disjoint (`lessorRdInv`'s pool); and the step that gives the
+slot back for the right. -/
+theorem leaseExp_borrow (γl γe γd : GName) (R : IProp GF) (T : IProp GF) (hS : leaseSlotRight γl T) :
+    leaseExpPool (GF := GF) γl γe γd R ∗ T ⊢ |={⊤}=> ▷ R ∗ (R ={⊤}=∗ T) := by
+  unfold leaseSlotRight at hS
+  rcases hS with rfl | rfl
+  · -- a level-0 token: with the lessor pool's tokens, `b + 1 + c < threadBound`
+    unfold leaseExpPool
+    iintro ⟨⟨%γr, #Hpr, #Hinv, %RL, #HpL⟩, Ht⟩
+    imod inv_acc (fun _ _ => CoPset.mem_full) $$ Hinv with ⟨Hi, Hclose⟩
+    unfold leaseExpBody lessorPoolBody
+    icases Hi with ⟨%b, %c, %m, >Hae, >Hlb, >Had, >Hc, HRs, >%Hle⟩
+    imod inv_acc lessorPoolN_sub_exp $$ HpL with ⟨Hj, Hclose2⟩
+    icases Hj with ⟨%bL, %mL, >HaL, >HlbL, HRL, HstL⟩
+    icombine HaL Hc gives %HcL
+    icases levelToks_add_one_lt leaseLvl b $$ [Ht Hlb] with ⟨%Hlt, Hlb⟩
+    · iframe
+    icases (levelToks_add leaseLvl (b + 1) bL).2 $$ [Hlb HlbL] with Hlbb
+    · iframe
+    icases persistent_entails_left (levelToks_lt leaseLvl (b + 1 + bL)) $$ Hlbb with ⟨Hlbb, %Hlt2⟩
+    icases (levelToks_add leaseLvl (b + 1) bL).1 $$ Hlbb with ⟨Hlb, HlbL⟩
+    imod Hclose2 $$ [HaL HlbL HRL HstL] with -
+    · inext
+      iexists bL, mL
+      iframe
+    obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+    simp only [List.replicate]
+    icases HRs with ⟨HR, HRs⟩
+    imod ownTokAuth_S γe b $$ Hae with ⟨Hae, Hloan⟩
+    imod Hclose $$ [Hae Hlb Had Hc HRs] with -
+    · inext
+      iexists b + 1, c, m'
+      iframe
+      ipureintro; omega
+    imodintro
+    iframe HR
+    iintro HR
+    imod inv_acc (fun _ _ => CoPset.mem_full) $$ Hinv with ⟨Hi, Hclose⟩
+    icases Hi with ⟨%b, %c, %m, >Hae, >Hlb, >Had, >Hc, HRs, >%Hle⟩
+    icombine Hae Hloan gives %Hb
+    obtain ⟨b', rfl⟩ : ∃ b', b = b' + 1 := ⟨b - 1, by omega⟩
+    imod ownTokAuth_delete_S γe b' $$ Hae Hloan with Hae
+    icases (levelToks_add leaseLvl b' 1).1 $$ Hlb with ⟨Hlb, Htok⟩
+    imod Hclose $$ [Hae Hlb Had Hc HR HRs] with -
+    · inext
+      iexists b', c, m + 1
+      simp only [List.replicate]
+      iframe
+      ipureintro; omega
+    imodintro
+    iexact Htok
+  · -- a loan of the lessor's pool: `b + (c + 1) < threadBound`, the loan's token being the lessor pool's
+    unfold leaseExpPool lessorLoan lessorRdPool threadPool.ownThreadLoan
+    iintro ⟨⟨%γr, #Hpr, #Hinv, %RL, #HpL⟩, ⟨⟨%γr1, #Hpr1, #Hp, #Hw⟩, %γr2, #Hpr2, Hl⟩⟩
+    ihave %Heq1 := lessorPinR_agree γl γr γr1 $$ [$Hpr $Hpr1]
+    ihave %Heq2 := lessorPinR_agree γl γr γr2 $$ [$Hpr $Hpr2]
+    subst Heq1 Heq2
+    imod inv_acc (fun _ _ => CoPset.mem_full) $$ Hinv with ⟨Hi, Hclose⟩
+    unfold leaseExpBody lessorPoolBody
+    icases Hi with ⟨%b, %c, %m, >Hae, >Hlb, >Had, >Hc, HRs, >%Hle⟩
+    imod inv_acc lessorPoolN_sub_exp $$ HpL with ⟨Hj, Hclose2⟩
+    icases Hj with ⟨%bL, %mL, >HaL, >HlbL, HRL, HstL⟩
+    icombine Hc Hl as Hcl
+    icombine HaL Hcl gives %HcL
+    icases (ownToks_add 1 c (lrnPool γr)).1 $$ Hcl with ⟨Hc, Hl⟩
+    icases (levelToks_add leaseLvl b bL).2 $$ [Hlb HlbL] with Hlbb
+    · iframe
+    icases persistent_entails_left (levelToks_lt leaseLvl (b + bL)) $$ Hlbb with ⟨Hlbb, %Hlt⟩
+    icases (levelToks_add leaseLvl b bL).1 $$ Hlbb with ⟨Hlb, HlbL⟩
+    imod Hclose2 $$ [HaL HlbL HRL HstL] with -
+    · inext
+      iexists bL, mL
+      iframe
+    obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+    simp only [List.replicate]
+    icases HRs with ⟨HR, HRs⟩
+    imod ownTokAuth_S γd c $$ Had with ⟨Had, Hd⟩
+    icombine Hc Hl as Hc
+    imod Hclose $$ [Hae Hlb Had Hc HRs] with -
+    · inext
+      iexists b, c + 1, m'
+      iframe
+      ipureintro; omega
+    imodintro
+    iframe HR
+    iintro HR
+    imod inv_acc (fun _ _ => CoPset.mem_full) $$ Hinv with ⟨Hi, Hclose⟩
+    icases Hi with ⟨%b, %c, %m, >Hae, >Hlb, >Had, >Hc, HRs, >%Hle⟩
+    icombine Had Hd gives %Hc1
+    obtain ⟨c', rfl⟩ : ∃ c', c = c' + 1 := ⟨c - 1, by omega⟩
+    imod ownTokAuth_delete_S γd c' $$ Had Hd with Had
+    icases (ownToks_add 1 c' (lrnPool γr)).1 $$ Hc with ⟨Hc, Hl⟩
+    imod Hclose $$ [Hae Hlb Had Hc HR HRs] with -
+    · inext
+      iexists b, c', m + 1
+      simp only [List.replicate]
+      iframe
+      ipureintro; omega
+    imodintro
+    isplitr
+    · iexists γr
+      isplitr
+      · iexact Hpr
+      isplitr
+      · iexact Hp
+      iexact Hw
+    iexists γr
+    iframe Hpr Hl
 
 /-- **The owner's item map's facts, through the txn layer's resource**: its keys short, its
 leases live (the lease-keys plan: `checkLeasePuts` reads both before `Lookup`). -/

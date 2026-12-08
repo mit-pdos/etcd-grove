@@ -170,7 +170,7 @@ theorem lease.lessor.Renew.wp_proof
     wp_method_call
     wp_call
     (try wp_auto)
-    wp_apply (hRem γl l none none) $$ [$Hpkg $Hlo $Htt] as %d ⟨Htt, -, -⟩
+    wp_apply (hRem γl l none none _ (.inl rfl)) $$ [$Hpkg $Hlo $Htt] as %d ⟨Htt, -, -⟩
     · isplitr
       · ipureintro; exact Hb
       isplitr
@@ -310,7 +310,7 @@ theorem lease.lessor.Renew.wp_proof
       wp_method_call
       wp_call
       (try wp_auto)
-      wp_apply (hRem γl l' none none) $$ [$Hpkg $Hlo2 $Htt] as %d2 ⟨Htt, -, -⟩
+      wp_apply (hRem γl l' none none _ (.inl rfl)) $$ [$Hpkg $Hlo2 $Htt] as %d2 ⟨Htt, -, -⟩
       · isplitr
         · ipureintro; exact Hb
         isplitr
