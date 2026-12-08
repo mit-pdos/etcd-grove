@@ -1118,11 +1118,11 @@ def leaseItemsOwn (l : Loc) (I : GMap LeaseItem w64) (id : w64) : IProp GF :=
 and the reading itself, one of this boot's readings in S2's history (`Clock.bootReading`, Perennial
 `clock-hist/2026-12-07`; `notes/lease-timing-s5.md` §15), against which a later reading of the boot is within
 the drift bound (`Clock.readingDrift`). -/
-def anchorAt [hX : HasExt clockExt] (a : Clock.ClockAnchor) : IProp GF :=
+def anchorAt [ExtSemantics clockExt] [ClockSemOk] [hX : HasExt clockExt] (a : Clock.ClockAnchor) : IProp GF :=
   iprop(machineClockLb a.mono ∗ realTimeLb a.τ ∗
     globalAddr _root_.Perennial.time.startNano ↦□ a.s ∗ Clock.bootReading (a.mono, a.τ))
 
-instance anchorAt_persistent [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (a : Clock.ClockAnchor) :
+instance anchorAt_persistent [S : ExtSemantics clockExt] [hok : ClockSemOk] [hX : HasExt clockExt] (a : Clock.ClockAnchor) :
     Persistent (anchorAt (GF := GF) a) := by
   unfold anchorAt; infer_instance
 
@@ -1133,41 +1133,55 @@ lessor's half of `l.expiry` (`notes/lease-timing-s5.md` §11 for how stage B ext
 2026-12-06, §12) The clock's ghost state is S2's, which exists in a program whose extensions include
 the clock (`HasExt clockExt`, a proposition): the anchor holds that fact (`∃ _ : HasExt clockExt`)
 rather than every definition reaching `leaseMeta` taking it as an instance; a proof with the instance
-gets the facts at it (`leaseAnchor_some_elim`, by proof irrelevance). -/
+gets the facts at it (`leaseAnchor_some_elim`, by proof irrelevance). (The clock-generic sweep, merged
+2026-12-08) The anchor also holds the clock's semantics it was read at (`∃ S`, with `ClockSemOk`), the
+one `HasExt` pins (`HasExt.sem_eq`), so the facts hold at any semantics a proof takes. -/
 def leaseAnchor (oa : Option Clock.ClockAnchor) : IProp GF :=
   match oa with
   | none => iprop(True)
-  | some a => BIBase.exists fun (hX : HasExt clockExt) => anchorAt (GF := GF) (hX := hX) a
+  | some a => BIBase.exists fun (S : ExtSemantics clockExt) => BIBase.exists fun (_ : @ClockSemOk S) =>
+      BIBase.exists fun (hX : HasExt clockExt) => anchorAt (GF := GF) (hX := hX) a
 
 instance leaseAnchor_persistent (oa : Option Clock.ClockAnchor) :
     Persistent (leaseAnchor (GF := GF) oa) := by
-  cases oa <;> unfold leaseAnchor <;> infer_instance
+  cases oa with
+  | none => unfold leaseAnchor; infer_instance
+  | some a =>
+    unfold leaseAnchor
+    refine BI.exists_persistent (h := fun S => ?_) _
+    refine BI.exists_persistent (h := fun hok => ?_) _
+    refine BI.exists_persistent (h := fun hX => ?_) _
+    exact anchorAt_persistent (S := S) (hok := hok) (hX := hX) a
 
 theorem leaseAnchor_none_intro : ⊢ leaseAnchor (GF := GF) none := by
   show ⊢ iprop(True)
   itrivial
 
-theorem leaseAnchor_some_elim [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (a : Clock.ClockAnchor) :
+theorem leaseAnchor_some_elim [S : ExtSemantics clockExt] [ClockSemOk] [hXl : HasExt clockExt] (a : Clock.ClockAnchor) :
     leaseAnchor (GF := GF) (some a) ⊢ machineClockLb a.mono ∗ realTimeLb a.τ ∗
       globalAddr _root_.Perennial.time.startNano ↦□ a.s := by
   simp only [leaseAnchor, anchorAt]
-  iintro ⟨%hX, H1, H2, H3, -⟩
+  iintro ⟨%S', %hok', %hX', H1, H2, H3, -⟩
+  have e : S' = S := hX'.sem_eq.symm.trans hXl.sem_eq
+  subst e
   iframe H1 H2 H3
 
 /-- The anchor's reading, one of this boot's (`Clock.bootReading`). -/
-theorem leaseAnchor_some_reading [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (a : Clock.ClockAnchor) :
+theorem leaseAnchor_some_reading [S : ExtSemantics clockExt] [ClockSemOk] [hXl : HasExt clockExt] (a : Clock.ClockAnchor) :
     leaseAnchor (GF := GF) (some a) ⊢ Clock.bootReading (a.mono, a.τ) := by
   simp only [leaseAnchor, anchorAt]
-  iintro ⟨%hX, -, -, -, H⟩
+  iintro ⟨%S', %hok', %hX', -, -, -, H⟩
+  have e : S' = S := hX'.sem_eq.symm.trans hXl.sem_eq
+  subst e
   iexact H
 
-theorem leaseAnchor_some_intro [hX : HasExt clockExt] (a : Clock.ClockAnchor) :
+theorem leaseAnchor_some_intro [S : ExtSemantics clockExt] [hok : ClockSemOk] [hX : HasExt clockExt] (a : Clock.ClockAnchor) :
     machineClockLb a.mono ∗ realTimeLb a.τ ∗
       globalAddr _root_.Perennial.time.startNano ↦□ a.s ∗ Clock.bootReading (a.mono, a.τ) ⊢
       leaseAnchor (GF := GF) (some a) := by
   simp only [leaseAnchor, anchorAt]
   iintro H
-  iexists hX
+  iexists S, hok, hX
   iexact H
 
 /-- The bound of this machine's clock an anchor gives (`int64`'s minimum without one). -/
