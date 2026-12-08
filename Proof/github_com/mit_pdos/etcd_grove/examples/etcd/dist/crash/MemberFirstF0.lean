@@ -57,13 +57,15 @@ abbrev memberFirstCrashF0e.law (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.s
 variable [go.BasicIntoValInj] in
 /-- **B4-F0** (B4 S26): the case `e = false` proved (the areas by `memberAreas_crashLeft`, raft's vacancy by
 `nodeCrash`, the prefix's invariant by `idPfxInv_crash`, a fresh key by `idIncarnation_alloc`, fresh store names),
-the case `e = true` the named hypothesis `hF0e`. Over the WAL's W1 (`hQ`), the configuration's WAL directory
+the case `e = true` the named hypothesis `hF0e`. Over the WAL's W1 (`hQ`), (hNS H7, N4 T4 rev. 2, 2026-12-08) bbolt's
+crash premise (`hA1`: the data row's opened `db`, `dbOpenF_crash`), the configuration's WAL directory
 (`hwd`) and the receipt bound (`hrb`) (`hNT`, 2026-12-05: the never-torn hypothesis at every new generation is gone,
 `memberFirst_walCrash` gives the clean token). -/
 theorem memberFirstCrashF0_law_holds (C : etcd_dist.MemberCl)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) (Q : OsState → OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
+    (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir')
     (hrb : ReceiptBoundLe GF (2 ^ 62))
     (hF0e : memberFirstCrashF0e.law C cfg id KeepB KeepBc Q) :
@@ -90,7 +92,7 @@ theorem memberFirstCrashF0_law_holds (C : etcd_dist.MemberCl)
     iexact Hk
   | false =>
   simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte]
-  icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, Hdk, Hrs, ⟨%x, Htok, -⟩, Hγd, -⟩
+  icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, ⟨%γc, %γo, -, Hdk⟩, Hrs, ⟨%x, Htok, -⟩, Hγd, -⟩
   -- (hNS H4 (4b)) the row's form of the WAL row
   ihave Hrow := walNoSaveR_F h blank _ $$ Hrow
   obtain ⟨hdir, hin, hcl, hsio, hr, -⟩ := hp
@@ -100,9 +102,8 @@ theorem memberFirstCrashF0_law_holds (C : etcd_dist.MemberCl)
   subst hS
   -- the areas' leftovers at the new generation
   imod memberAreas_crashLeft (G := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩
-    ⟨⟨Sf, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩ blank
-    cfg.DataDir' ⟨hdir, hin, hcl, hsio⟩ Q hQ V' hr hrb walSrvMr_encState_lt ⊤
-    CoPset.subseteq_top CoPset.subseteq_top $$ Hwk Hrow Hdk Hcr Hosi Hrest
+    ⟨⟨Sf, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩ blank γc γo
+    cfg.DataDir' ⟨hdir, hin, hcl, hsio⟩ Q hQ hA1 V' hr hrb walSrvMr_encState_lt $$ Hwk Hrow Hdk Hcr Hosi Hrest
     with ⟨%D1, Hareas, -, -, -, -, -, -⟩
   -- the member's facts
   iunfold memberSlotIds at Hids

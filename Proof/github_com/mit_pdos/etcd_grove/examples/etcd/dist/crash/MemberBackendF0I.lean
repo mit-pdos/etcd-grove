@@ -66,6 +66,32 @@ theorem srvKBF_tie_dbLeft (L L' : GooseLocalGS GF) (k : SrvKN GF) (blank : Bool)
       cases he
   · ipureintro; left; rfl
 
+/-- (hNS H7, N4 T4 rev. 2, 2026-12-08; etcd-grove-03 #84 7515997593, §2's last part) **The law (O4) at the payload
+`srvKBF kp`** (`bootstrapContractK`'s `srvOpenLeftLaw`, dist's discharge): at any new generation, a crash's file under
+the payload at one of its data, with `γc` pending, is `dbLeft … false`: `srvKBF_at`, then `init`'s leftover
+(`fileInitC`) to `dbLeft`'s second arm and the settled file (`fileHoldsMDurC_dur`) to its third, where the pending `γc`
+refutes `srvKBF`'s `γc`-shot branches (`srvKBF_tie_dbLeft`'s argument at `blank = false`). -/
+theorem srvKBF_openLeftLaw (L : GooseLocalGS GF) (kp : SrvKN GF) :
+    ⊢ srvOpenLeftLaw (hG := ⟨G, etcd_dist.atCtx L⟩) (srvKBF (hG := ⟨G, etcd_dist.atCtx L⟩) kp) kp.γc := by
+  unfold srvOpenLeftLaw
+  iintro !> %L' %i %Dl %Dn %D' %hD' HK Hc Hf
+  ihave HK := srvKBF_at (hG := ⟨G, etcd_dist.atCtx L⟩) kp Dl Dn D' hD' $$ HK
+  unfold bbolt.fileHoldsMDurCI
+  icases Hf with (Hf | ⟨-, Hi⟩)
+  · ihave Hf := bbolt.fileHoldsMDurC_dur (hG := ⟨G, L'⟩) i D' $$ Hf
+    unfold dbLeft
+    iright; iright
+    iexists D'
+    iframe Hf
+    unfold srvKBF
+    icases HK with (⟨⟨%key, #Hk⟩, -⟩ | ⟨-, (%hp | ⟨⟨%key, #Hk⟩, -⟩)⟩)
+    · ihave %he := dghostVar_agree kp.γc _ _ _ _ $$ Hc Hk
+      cases he
+    · ipureintro; right; exact hp.1
+    · ihave %he := dghostVar_agree kp.γc _ _ _ _ $$ Hc Hk
+      cases he
+  · unfold dbLeft; iright; ileft; iexact Hi
+
 /-- (hF0e S3c, 2026-12-06) **The open backend keep at `srvKBF`, crashed beside the tie**: `KeepB`'s body at the
 payload `srvKBF` (the commit invariant opened with `crashed` and closed on its crashed side, as in
 `memberBackendF_law_KeepB`), the row's tie, `crashed` and the crash rest before any file was taken give the inode

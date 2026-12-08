@@ -190,6 +190,13 @@ def DirCl.own (j : Ino) (q : Qp) (c : DirCl) : IProp GF :=
   [∗list] p ∈ c.claims j, osNames j p.1 (DFrac.own q) p.2
 
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
+/-- (hNS H7, N2 B2) A whole directory's claims are its one claim. -/
+theorem DirCl.own_whole (j : Ino) (q : Qp) (h : NamesH) :
+    DirCl.own (GF := GF) j q (.whole h) ⊣⊢ osNames j (.except []) (DFrac.own q) h := by
+  unfold DirCl.own DirCl.claims
+  exact BigSepL.bigSepL_singleton
+
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
 /-- (B4 S10) **The claims of `DataSub`**, each at the fraction `q`. (hNS H7, N2 B2) `jm`'s as a `DirCl`. -/
 def dataSubClaims (q : Qp) (ms : DataSub) : IProp GF :=
   match ms with

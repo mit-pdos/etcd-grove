@@ -60,10 +60,10 @@ variable [go.BasicIntoValInj] in
 the snapshot directory `J` that the durable spine from the data directory's root `J0` names (`J0` the root of `dd`,
 as the row's `jd`), and left it as `dbLeft`. -/
 theorem dbStep_true (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (E : CoPset) (R : Roots)
-    (dd : GoString) (jd J0 J i0 : Ino) (ms : DataSub) (n : Nat) (blank : Bool) (D : List Ino)
+    (dd : GoString) (jd J0 J i0 : Ino) (ms : DataSub) (n : Nat) (blank : Bool) (γc γo : GName) (D : List Ino)
     (hjd : (dd, jd) ∈ R) (hR : RootsOk R) :
     DbStep (G := G) Q L L' V' E jd ms n true blank
-      iprop(dataDbRow (hG := ⟨G, L⟩) true ms n blank ∗
+      iprop(dataDbRow (hG := ⟨G, L⟩) true ms n blank γc γo ∗
         (⌜(dd, J0) ∈ R ∧ walk V'.now (.dir J0) [go!"member", go!"snap"] = some (.dir J) ∧
           V'.now.entry J go!"db" = some (.file i0)⌝ ∗ dbLeft (hG := ⟨G, L'⟩) i0 blank)) D := by
   intro jm js hm hs K Dt _ _ hem hes _ _ _
@@ -110,7 +110,7 @@ theorem memberFirstCrashF0e_law_holds (C : etcd_dist.MemberCl)
   iunfold memberKeepF0e at Hk
   icases Hk with ⟨#Hcf, Hlc2, %r, %γd, %Sr, %kr, %s, %hkr, #Hids, Hk⟩
   simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte]
-  icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, Hdk, Hrs, ⟨%x, Htok, -⟩, Hγd, ⟨%k, %hk, #Hsp, HKb, Htie⟩⟩
+  icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, ⟨%γc0, %γo0, -, Hdk⟩, Hrs, ⟨%x, Htok, -⟩, Hγd, ⟨%k, %hk, #Hsp, HKb, Htie⟩⟩
   -- (hNS H4 (4b)) the row's form of the WAL row
   ihave Hrow := walNoSaveR_F h blank _ $$ Hrow
   obtain ⟨hdir, hin, hcl, hsio, hr, -⟩ := hp
@@ -119,7 +119,7 @@ theorem memberFirstCrashF0e_law_holds (C : etcd_dist.MemberCl)
   subst hkh
   -- the WAL area's file-system instance is the program's (`HasExt`'s `sem_eq`)
   obtain ⟨γk, ρo, ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
-    νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi⟩ := k
+    νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi, γo⟩ := k
   have hS : Sf = ext := Hf.sem_eq.symm.trans has.sem_eq
   subst hS
   -- the old generation's tree: the roots, the crashed tree well formed, the snapshot directory's spine
@@ -136,7 +136,7 @@ theorem memberFirstCrashF0e_law_holds (C : etcd_dist.MemberCl)
   icases HKb with ⟨-, HKB⟩
   imod hBF0 ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V'
     ⟨γk, ρo, ⟨⟨Sf, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
-      νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi⟩ Q blank hA1 $$ HKB [Htie] Hcr Hrest
+      νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi, γo⟩ Q blank hA1 $$ HKB [Htie] Hcr Hrest
     with ⟨%i0, %hdb, Hrest, Hdbl⟩
   · iunfold srvCreateTie; iexact Htie
   have hDw : ∀ i ∈ [i0], ¬ WalFs.InAreaDir V'.now jr i := by
@@ -159,11 +159,11 @@ theorem memberFirstCrashF0e_law_holds (C : etcd_dist.MemberCl)
   · iunfold srvWalKeep; iframe Hwi Hwt Hsh
   imod memberAreas_crashLeftG (G := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩
     ⟨⟨Sf, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩ blank true
-    iprop(⌜(cfg.DataDir', jd) ∈ R ∧ walk V'.now (.dir jd) [go!"member", go!"snap"] = some (.dir J) ∧
+    γc0 γo0 iprop(⌜(cfg.DataDir', jd) ∈ R ∧ walk V'.now (.dir jd) [go!"member", go!"snap"] = some (.dir J) ∧
       V'.now.entry J go!"db" = some (.file i0)⌝ ∗ dbLeft (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) i0 blank)
     cfg.DataDir' ⟨hdir, hin, hcl, hsio⟩ Q hQ V' [i0] hDw hDd hr hrb walSrvMr_encState_lt ⊤
     CoPset.subseteq_top CoPset.subseteq_top
-    (fun jd' ms n Dx hjd hR => dbStep_true Q _ _ V' ⊤ R cfg.DataDir' jd' jd J i0 ms n blank Dx hjd hR)
+    (fun jd' ms n Dx hjd hR => dbStep_true Q _ _ V' ⊤ R cfg.DataDir' jd' jd J i0 ms n blank γc0 γo0 Dx hjd hR)
     $$ Hwk Hrow Hdk [Hdbl] Hcr Hosi Hrest
     with ⟨%D1, Hareas, -, -, -, -, -, -⟩
   · iframe Hdbl; ipureintro; exact ⟨hkjd, hw, hdb⟩
