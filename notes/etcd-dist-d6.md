@@ -5964,9 +5964,41 @@ added (`/shared/tmp/coord-03/fp-B1-after.txt`; table in the ledger entry).
 - **Left.** E's review of the four moves (with (R-a)) and `--check --update` on approval; then (B)'s next steps: the server's
   channel `srvChan` in place of `KChan.triv` (`au_end_tie_link` through `envAus_tie`), `stq` ⅛, part 1 and gap (ii).
 
+**13.14.3 Round (B), step B2 after E's ruling (#84 7523789479): layers A and B built; the server's wiring (layer C) not
+started (2026-12-08, branch `d6-r2/2026-12-08` @ `daeb60486f`; ledger 2026-12-08 "d6 round (B) B2", its "Decision" and "Final
+texts"). START HERE.** E ruled Finding 8 (gap (ii) in Go's order), 8b (the lend flag, named `γlend`) and `γw`'s home ((F), a
+`ReqNames` field). The unit was split by what is green alone; A and B are, C is the rest of the unit.
+- **Layer A** (`31fb224887`; internal, reached by no axiom). `SrvLate.γlend`; `lentAt nm s := ⌜s.pending = false⌝ ∗
+  ghostVar nm.γlend ½ true`; `lendHalf γw b`; `srvLink`'s live part `∃ nm, latePub γw nm ∗ ((ixLinkAt γ nm s ∗ ghostVar
+  nm.γlend ½ false) ∨ lentAt nm s)`. The link's steps keep the lent arm where `pending` stays `false` (`srvLink_IL_mono`/
+  `_step`, `lkStep_srvLink` take `hpd`; `skipId`, `advance`, `lkMoveK`, and `doneBumped`/`relink`/`closeId`, whose targets have
+  `pending = false`); `consInv_srvLink_at` refutes it by `pending = true` (so `au_end_tie_link` and the ruled `srvChan` are
+  unchanged); the hook's step is `lkStepR_srvLink_hook` (takes and returns `lendHalf γw false`). New: `ixLinkAt_step`,
+  `srvLink_B`, `lentOut`, `srvLink_lend` (the swap's wand: the old `ixLinkAt` out with the eighth, the lent arm at `s'`),
+  `srvLink_relink_restore` (after `KV.Restore`: the lent eighth at `kvModel A'`, `A'` ending at `s1.p = s1.eff`, the counter
+  from the old `p ≤ s1.p`; back to `ixLinkAt`, `lendHalf … false` returned); `InvApply`: `hook_set_auR` (`hook_set_au` its
+  instance), `ci_swap_auG`'s argument `consLk γ Lk s ==∗ consLk γ Lk s' ∗ X` with `X` to `Φ` (the old consLk is the state the
+  invariant agrees on, so the wand takes it at `s`, not `∀ s0` as the ledger's text said), `ci_swap_auRL`; `WinTieLink`:
+  `auRestore_wand`, `au_restore_tie_link` (`au_restore_tie` at the apply thread's eighth and the lent one, joined).
+  The re-form runs right after `KV.Restore` returns (the link stays lent through the call), not inside the restore's update.
+- **Layer B** (`daeb60486f`). `ReqNames.lw : GName`; its three constructions (`srvMemberBoot_allocK`,
+  `srvMemberBoot_allocOn`'s, `restartReqNames`) pass a placeholder (`0`, `ρ.lw`) until part 1 allocates it.
+- **Layer C, not started (the rest of the unit).** In order: (1) `srvLateFresh ρ := dghostVar ρ.lw 1 none`, allocated with the
+  member's names and at a restart (`restartReqNames` must take a fresh `lw`: the old slot is published), in `NewServer`'s and
+  `NewServerR`'s preconditions, and through the callers' bundles (about fifteen places beside `srvReadNamesFreshNK`); (2) part 1:
+  split the slot, `srvLink γ ρ.lw` to `bootstrap` (`bootOk`/`bootOkR` take `Lk`), publication before `start` (allocate `γp` at
+  `s.p`, `γb`, `γlend`, the eighth from the apply side's quarter), `isServerCI … (srvLink γr.raft.raft ρ.lw)` and `srvLatePub` at
+  the 25 constructions; (3) `srvEnvOk … γr γw` (`stq` ⅛, `NxT = srvNxT`; 14 files) and the `AEnv` literals; `envAus_tie_link`;
+  (4) `srvBeOwn s E γw` with `lendHalf γw false` (22 files); `hookSpec` and the hook's proof with `hook_set_auR`;
+  (5) `KChan.triv` → `srvChan γ ρ.lw` (about 90 places, one Spec file); (6) the closes in `hook_pre` (`doneBumped` with the witness,
+  `closeId` with the outcome's identity or, for non-KV writers, the identity at `hook_pre`) and `skipId` in `tail_on`; (7) gap
+  (ii) in `SnapApplyWalk` (`wp_ci_swap` through `ci_swap_auRL` with `srvLink_lend`, `X` carried to `KV.Restore`,
+  `au_restore_tie_link`, then `srvLink_relink_restore` with `old p ≤ idx`).
+- **Checks** (full build at `daeb60486f`): see the STATUS entry of 2026-12-08 "d6 round (B) B2, layers A and B".
+
 **13.14.2 Round (B), step B2: the server's channel built; STOPPED on Finding 8, gap (ii)'s ruled order is backward
 (2026-12-08, branch `d6-r2/2026-12-08` @ `4843bf83f4`; coordinator-E #84 round (B); ledger 2026-12-08 "d6 round (B) B2").
-START HERE.** Built: item 1's channel, internal. Not built: `stq` ⅛, part 1, the closes, gap (ii) (one green unit, which
+(superseded as START HERE by 13.14.3.)** Built: item 1's channel, internal. Not built: `stq` ⅛, part 1, the closes, gap (ii) (one green unit, which
 needs E's ruling below). No fingerprint moved (311/0/63, as after B1).
 - **Built** (`4843bf83f4`, new `WinTieChan.lean`, reached by no axiom, imported by nothing yet): `srvChan γA γw` (the ruled
   text), `envAus_tie_link` (`envAus_tie` at `stq` ⅛ and `srvChan`, end builder `au_end_tie_link`; takes `inv applyN (consInv

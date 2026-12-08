@@ -26387,3 +26387,27 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     `srvEnvOk … ρ.raft.raft ρ.lw`; the server's `apply.KChan.triv` → `srvChan γ ρ.lw` (`srvApplyKVW`, `applierFor` at the
     server, `EtcdServer__applyConfChange`'s Spec text).
   - The server's `AEnv` literals `stq := ¼` → `⅛`, `NxT := Nx` → `srvNxT γ ρ.lw`; `envAus_tie` → `envAus_tie_link`.
+- **Built (B2, layers A and B; 2026-12-08).** Layer A `31fb224887` (internal: `SrvLate.γlend`, `lentAt`, `lendHalf`, the lent arm
+  in `srvLink`, `lkStepR_srvLink_hook`, `srvLink_lend`, `srvLink_relink_restore`, `hook_set_auR`, `ci_swap_auG`'s lending wand,
+  `ci_swap_auRL`, `au_restore_tie_link`). Deviation from the final text above: `ci_swap_auG`'s wand is
+  `consLk γ Lk s ==∗ consLk γ Lk s' ∗ X` at the swap's `s` (the state the invariant agrees on), not `∀ s0`. Layer B
+  `daeb60486f`, `30190ba8eb`: `ReqNames.lw` with placeholders at its five constructions. Layer C (`srvLateFresh`, part 1, `srvEnvOk`,
+  `srvBeOwn`, `srvChan` at the server, the closes, gap (ii) in `SnapApplyWalk`) not built (`notes/etcd-dist-d6.md` §13.14.3).
+- **Fingerprints (B2 A+B).** Full build green (75005 jobs); `--check` (no `--update`) exits 1 with seven `CHANGED` lines; no
+  axiom, `sorry` or opaque added or removed (`/shared/tmp/coord-03/fp-B2-after.txt`; before: `fp-B1-before.txt`, B1: `fp-B1-after.txt`).
+  Seven axioms reach `ReqNames`; all seven moved.
+
+  | axiom | B1-before | B1-after | B2-after | why |
+  |---|---|---|---|---|
+  | `EtcdServer.monitorClusterVersions.wp_proof` | 11443285007314039034 | = | 10922965737875285996 | only `ReqNames` gained a field |
+  | `EtcdServer.monitorStorageVersion.wp_proof` | 4954455174459022860 | = | 7467526385430893410 | only `ReqNames` gained a field |
+  | `etcd_noRefusal` | 9404851360956935927 | = | 8953635054015527465 | only `ReqNames` gained a field |
+  | `EtcdServer.leaseTimeToLive.wp_proof` | 8860908498766295094 | 12888913742727435667 | 5766220732503065549 | B1's text changes, and `ReqNames` |
+  | `EtcdServer.rangeStream.wp_proof` | 11562843668026771205 | 16041769778837339812 | 18023049094146094706 | B1's text changes, and `ReqNames` |
+  | `etcd_dist.NewPeerHandler_dist.wp_proof` | 3599459752192904282 | 8286741533953922427 | 11333882640916080157 | B1's text changes, and `ReqNames` |
+  | `etcd_dist.Serve_dist.wp_proof` | 18092375743758645478 | 9018867414319924999 | 14665591855472967190 | B1's text changes, and `ReqNames` |
+
+  B2's layers changed no definition an axiom reaches but `ReqNames` (the tool names `changed: ReqNames` for the three; the four
+  §13.7 ones are named against no earlier run, and their changed definitions are B1's list plus `ReqNames`). Collections
+  `d6-4a-metaTMR`, `d6-C-pf`, `d6-a2-srvShare`, `d6-a5-link` match; tier ok (191), gen-init ok (333), bounds ok (379), `gen-link
+  --server` no difference.
