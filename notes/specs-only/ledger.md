@@ -8,6 +8,120 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-08: hNS H7 N1: `wal.Unsaved.spec`'s post gains a persistent wand on `walCleanI` (the F5 case; proposed, rev. 2 after coordinator-E #84 7503842210; awaiting OK)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean`, generalized in place.
+  SpecPlan: `SpecPlan/Spec/go_etcd_io/etcd/server/v3/storage/wal/` has no `Unsaved` (the fork's function). Nothing.
+- **Defect.** The post's only `true` fact is `b = true → … walBlank`. The first start's composition (F5) needs the
+  converse: a WAL `Create` wrote and nothing saved to, at a clean incarnation, answers `(true, nil)`. Otherwise theorem
+  A's restart after a crash in `bootstrap`'s first start cannot rule out the `false` branch.
+- **Evidence.** `unsaved.go:36-94` (the fork). The interrupted first `Save` is the case the fork's fix exists for
+  (`notes/n3/h7-specs.md` §N1, proof plan step 3).
+- **Change (before → after).** Post: `… ⌜b = true → err = nil ∧ ∃ d, o = some d ∧ walBlank …⌝` →
+  the same plus `□ (WalFs.walCleanI dir ic -∗ ⌜(∃ d, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0) → (b = true ∧
+  err = nil) ∨ ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)⌝)`.
+  - Rev. 1's binder `cl : Bool` is dropped (Lean binders take no default).
+  - No caller changes; the four destructuring users drop one more conjunct.
+  - No premise and no axiom.
+- **Decision.** Pending coordinator-E's delta review.
+
+## 2026-12-08: hNS H7 N2: one lent `fileutil.TouchDirAll.spec` (folds `specExisting`), `bootstrapSnapshot.spec`'s `.lent` mode (proposed, rev. 2 after coordinator-E #84 7503842210; awaiting OK)
+
+- **Spec.**
+  - `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/TouchDirAll.lean`: `TouchDirAll.spec`, with `specExisting` folded in
+    and deleted from `TouchDirAllExisting.lean`.
+  - `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`: modes `.restart` and `.lent`; `.fresh` becomes
+    the corollary `bootstrapSnapshot.spec_fresh`.
+  - New defs: `Proof/os/NamesLend.lean` (`osNamesLend`, `osNamesLendMk`, `touchOk`, `namesOut`, `mkNames`,
+    `mkHalf`) and `tmpSubQ`.
+  - SpecPlan: `SpecPlan/Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/` states `TouchDirAll` over opaque predicates.
+    Nothing to change.
+- **Defect.** The first start's keep slot holds half of each data directory's claim at `(j, .except [])`. The probes
+  need the whole claim at `.only [.touch]` or `.only [name]`, so they cannot run beside the live slot.
+- **Evidence.**
+  - `NamesCoh` (`GooseLang/Ext/Fs/TreeShared.lean:12`) and `dataKeepF` (`SrvKeep.lean`).
+  - `TouchDirAll.lean:380-386` (`CreateDirAll` needs the error arm's `tmpEnt`).
+  - `bootstrap.go:243-282`.
+- **Change (before → after).**
+  - `TouchDirAll.spec`: the whole `(jp, .only [name])` claim → code's `q` of `(t.ino, N)` plus a lender
+    (`osNamesLendMk` / `osNamesLend`).
+  - The pre cases on `TouchAt` (`.absent jp parent name` | `.dir J`).
+  - The `.absent` error arm keeps `.touch`'s resource (`tmpSubQ`, with `WalFs.tmpEnt`). The `.dir` arm keeps
+    `specExisting`'s `tmpEnt` pre and post.
+  - The `.absent` success gives half of the new directory's claim, with the lender's state.
+  - Old statements: `TouchDirAll.spec_own` and `TouchDirAll.specExisting_own`, its instances with the lender owning
+    the other half. Their users are unchanged.
+  - `bootstrapSnapshot.spec`: `(fresh : Bool)` → `BootSnapMode` (`.restart γd img Rm` | `.lent R jm dqm hm sn q r Ld
+    LdJ`). Exact text in `notes/n3/h7-specs.md` §N2.
+- **Decision.** Pending coordinator-E's delta review.
+
+## 2026-12-08: hNS H7 N2-os: the os chain under the lent `TouchDirAll` at any name set (proposed, rev. 2 after coordinator-E #84 7503842210; awaiting OK)
+
+- **Spec.** Five items, all proved over the file extension; each is a spec change with a reproof.
+  SpecPlan: `SpecPlan/Spec/os/` states `Mkdir`/`MkdirAll` over opaque predicates. Nothing.
+- **Defect.** Rev. 1 named `os.Mkdir.specSnc`, whose only consumer is `Mkdir.wp_proofS`. `TouchDirAll` goes through
+  `os.MkdirAll.specS` → `Mkdir.specS` → `wp_osMkdirS`, all stated at `.only [b]` and the whole claim.
+- **Evidence.**
+  - `TouchDirAll.lean:58,182` (`wp_MkdirAll`).
+  - `GooseLang/Ext/Fs/TreeShared.lean:369` and `TreeSharedMeta.lean:863`.
+  - `Spec/os/MkdirAll.lean`, `Spec/os/Mkdir.lean`.
+- **Change (before → after).**
+  1. **`wp_osMkdirS`:** `osNames j (.only [b]) 1 h` → `N.Mem b`, `osNames j N 1 h`, the result at `N`. Estimate 50-100
+     lines.
+  2. **`os.Mkdir.specS`/`specSnc`:** `.only [b]`, the outcome `mkOut`, `mkNew` in the post → `N`, the outcome `mkOutN
+     j N b h ∗ mkNew` inside the update, no `mkNew` in the post. Estimate 100-150 lines.
+  3. **`os.MkdirAll.specS`:** `osAU (osNames j (.only [b]) r h) (mkOut …) Q`, `mkNew` in the post → `osAUnc (osNames j
+     N r h) (mkOutN … ∗ mkNew) Q`, `N.Mem b`. New work, estimate 250-400 lines (`MkdirAllParts` restated at `N`).
+     `specDirS` is unchanged.
+  4. **`os.Stat.wp_absentS`:** already at any `N` and fraction. No change.
+  5. **`fileutil.IsDirWriteable.specFile`:** `osNames J (.only [.touch]) 1 hJ` → code's `q` of `(J, N)` plus
+     `osNamesLend J N r (touchOk J) Ld`; old statement `specFile_own`. Estimate 150-250 lines, after `specWal`.
+  - Total, with N2's `TouchDirAll` merge: 1.1-1.9k lines.
+- **Decision.** Pending coordinator-E's delta review.
+
+## 2026-12-08: hNS H7 N3: `removeBackendDurably.spec`, the first spec of the function (proposed, rev. 2 after coordinator-E #84 7503842210; awaiting OK)
+
+- **Spec.** New `Spec/go_etcd_io/etcd/server/v3/etcdserver/removeBackendDurably.lean` (and the defs `backendPathsOf`).
+  SpecPlan: no spec of this unexported function. Nothing.
+- **Defect (rev. 1's text, never in Lean).** It was false of the os model in two cases.
+  - **Absent `db`, errno `EIO`:** Go returns the error, but the text said `err = nil`.
+  - **Present `db`, a failed unlink reporting `ENOENT`:** Go returns `nil` (`bootstrap.go:290-294`), but the text
+    demanded `osCommitLb n`.
+  - The cause: `os.Remove.specAbsentS` leaves the errno open (`Spec/os/RemoveAbsentS.lean:10-13,45`).
+- **Evidence.** Coordinator-E's review, item 1; `bootstrap.go:288-306`.
+- **Change (rev. 1 → rev. 2).**
+  - The post's `err` facts move to one conjunct, `err = nil ∨ ¬ FsNoErrOn (backendPathsOf dd)`, over both arms.
+  - The present arm's commit moves under the wand `⌜FsNoErrOn …⌝ -∗ ∃ n, osCommitLb n ∗ ⌜… x < n⌝`.
+  - The absent arm's durability comes from the claim's history (`dbNoWrites js hs`), an obligation on H7's slot rows
+    (Q-D item 3), not on N3.
+- **Decision.** Pending coordinator-E's delta review.
+
+## 2026-12-08: hNS H7 N6: layer-1 `wal.Create.spec` with the incarnation chosen at the step, crash-aware updates, `walCleanI` at the commit and an update at `pdir.Close`; `wal.Create.specSrv` lent (proposed, rev. 2 after coordinator-E #84 7503842210; awaiting OK)
+
+- **Spec.**
+  - `Spec/go_etcd_io/etcd/server/v3/storage/wal/Create.lean`: `wal.Create.spec` (layer 1), in place. New defs
+    `walCreateU` and `walCreateEnd` (`storage/wal/CreateU.lean`).
+  - `Spec/go_etcd_io/etcd/server/v3/storage/wal/CreateSrv.lean`: `wal.Create.specSrv` (layer 2), in place.
+  - New `walAreaFreshAK` (`storage/WalAreaFresh.lean`).
+  - SpecPlan: `SpecPlan/Spec/go_etcd_io/etcd/server/v3/storage/wal/Create.lean` is over opaque predicates. Nothing.
+- **Defect.** Rev. 1's `specSrv` could not be derived from layer 1 as stated. Layer 1 fixes `i` outside, takes a
+  plain AU, gives `walCleanI` only in its posts, and has no hook at the end.
+- **Evidence.**
+  - `Create.lean:104-125`.
+  - `wal.go:227` (rename), `:269` (parent `Fsync`), `:279-283` (`pdir.Close`), `:286` (return).
+- **Change (before → after), layer 1.**
+  - `(Q : IProp GF) (i : Nat)` and the plain `AU <{ ∃∃ o, walDirIsI dir i o ∗ ⌜Pv o⌝ }> <{ walDiskAtI dir i …, COMM Q }>`
+    → `(Q1 Q2 : Nat → IProp GF)`, with `walCreateU dir md Pv Q1` (`notCrashed -∗ AU <{ ∃∃ i o, … }> <{ walDiskAtI …
+    ∗ walCleanI dir i, COMM notCrashed ∗ Q1 i }>`) and `walCreateEnd dir md Q1 Q2` (at `pdir.Close`'s success: `∀ i,
+    Q1 i -∗ walNamed dir i -∗ notCrashed -∗ AU <{ walDiskAtI dir i … }> <{ same, COMM notCrashed ∗ Q2 i }>`).
+  - The posts: success `∃ i, Q2 i ∗ …`; before the rename, both updates back; after it, `∃ i, Q1 i ∗ walCreateEnd …`.
+  - The old statement is `wal.Create.spec_plain`, a corollary. Estimate 150-300 lines of reproof.
+- **Change, layer 2.** `specSrv` as in `notes/n3/h7-specs.md` §N6, its success update `walCreateEnd` lifted. The old
+  statement is `specSrv_fresh`. It stays an open Link hypothesis until L5 (#15).
+- **Obligation added (Q-D).** A crash between `walCreateEnd`'s commit and `Create`'s return leaves the slot at
+  `walHistH h [] true` with no handle in code. `srvKeepInv_crash`'s `.first` case must accept it.
+- **Decision.** Pending coordinator-E's delta review.
+
 ## 2026-12-08: hNS H7 T3: `bootOkK`'s crash-mode data rows at the keep slot's keys (`dataHalfK`) (direction agreed: coordinator-E #84 7503642509, etcd-grove-03 7503647909; exact text in `notes/n3/h7-specs.md` §T3, pending coordinator-E's OK)
 
 - **Spec.** `bootOkK`'s crash-mode (`t = some _`) rows `Hsdo`, `Hsfree`, `HrDirs`
