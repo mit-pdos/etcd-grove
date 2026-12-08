@@ -5943,8 +5943,8 @@ be proved as the plan assumed, for a reason other than volume, so (per the brief
   build and the fingerprint table.
 
 **13.14.1 Round (B), step B1 built: (D1), (R-a), P1 and the KV close with (α), every instance at `KChan.triv` (2026-12-08,
-branch `d6-r2/2026-12-08` @ `393f59e9be`; coordinator-E #84 7521333242; ledger 2026-12-08 "d6 round (B) B1 built"). START
-HERE.** Full build green (75003 jobs); `--check` (no `--update`) moves exactly the four §13.7 axioms, no axiom, `sorry` or opaque
+branch `d6-r2/2026-12-08` @ `393f59e9be`; coordinator-E #84 7521333242; ledger 2026-12-08 "d6 round (B) B1 built").
+(superseded as START HERE by 13.14.2.)** Full build green (75003 jobs); `--check` (no `--update`) moves exactly the four §13.7 axioms, no axiom, `sorry` or opaque
 added (`/shared/tmp/coord-03/fp-B1-after.txt`; table in the ledger entry).
 - **Commits.** `63f803fe5b` (ledger, before the edit), `054a276879` (D1: `txn.delAUW … nd …`, `⌜ok = false → nd = false⌝`),
   `fc2a8effb5` (R-a: `revokeClause` in `Revoke.spec`'s (S) shape; `revokeClause_of_lessorInv` a pass-through; `LeaseRevoke`
@@ -5963,6 +5963,31 @@ added (`/shared/tmp/coord-03/fp-B1-after.txt`; table in the ledger entry).
   bounds ok (379).
 - **Left.** E's review of the four moves (with (R-a)) and `--check --update` on approval; then (B)'s next steps: the server's
   channel `srvChan` in place of `KChan.triv` (`au_end_tie_link` through `envAus_tie`), `stq` ⅛, part 1 and gap (ii).
+
+**13.14.2 Round (B), step B2: the server's channel built; STOPPED on Finding 8, gap (ii)'s ruled order is backward
+(2026-12-08, branch `d6-r2/2026-12-08` @ `4843bf83f4`; coordinator-E #84 round (B); ledger 2026-12-08 "d6 round (B) B2").
+START HERE.** Built: item 1's channel, internal. Not built: `stq` ⅛, part 1, the closes, gap (ii) (one green unit, which
+needs E's ruling below). No fingerprint moved (311/0/63, as after B1).
+- **Built** (`4843bf83f4`, new `WinTieChan.lean`, reached by no axiom, imported by nothing yet): `srvChan γA γw` (the ruled
+  text), `envAus_tie_link` (`envAus_tie` at `stq` ⅛ and `srvChan`, end builder `au_end_tie_link`; takes `inv applyN (consInv
+  γA Rw (srvLink γr γw))`, `latePub γw nm` with `nm.γs = E.γs`, `E.NxT = srvNxT γr γw`).
+- **Finding 8: `ci.SetBackend` precedes `kv.Restore`.** Go's `applySnapshot` (and the proof, `SnapApplyWalk.lean`) runs
+  `SetBackend(newbe)` (the swap, `ci_swap_auG`), then `lessor.Recover`, then `kv.Restore` (`au_restore_tie`). The ruled gap (ii)
+  assumed the reverse (§13.12.13's "Gap (ii)" said so). In the window the protocol is at `s' = ⟨0, idx, idx, false⟩` and the
+  mirror at the old model, so the swap must lend (take `ixLinkAt γ nm s` out, leave the lent arm at `s'`) and the restore must
+  re-form the `ixLinkAt` arm at `s'` from the carried eighth and the snapshot's prefix: `ci_swap_auG` takes a wand
+  `consLk s ==∗ consLk s' ∗ X` in place of `consLk s'`. Text in the ledger.
+- **Finding 8b: the lent arm needs a carried exclusion.** A `⌜pending = false⌝` guard in `lent` lets `au_end_tie_link` and the
+  closes refute it (the ruled channel input carries `pending = true`); the post-lock hook's step cannot, and no pure guard
+  works. Proposed: a lend flag `γl` in `SrvLate`, half in the live part beside `ixLinkAt`, half with the apply thread
+  (`lendHalf γw false`, kept in `srvBeOwn` between entries), `hook_set_au`'s link step taking and returning it.
+- **Open for part 1: where `γw` lives** (`isServerCI … (srvLink γ γw)` at 25 constructions and `srvEnvOk`'s
+  `E.NxT = srvNxT γr γw` at the same `γw`): a `ReqNames` field or a `γw` parameter; both move axioms beyond the four.
+- **Checks** (at `4843bf83f4`, B1's full build plus the module build of `WinTieChan`): see the STATUS entry of 2026-12-08
+  "d6 round (B) B2".
+- **Next.** E's ruling on Finding 8, 8b and `γw`'s home; then B2 as one unit: `envAus_tie` → `envAus_tie_link` at the server
+  (`stq` ⅛), part 1, the closes (`doneBumped`/`closeId` in `hook_pre`'s close, `skipId` in `tail_on`), gap (ii) in Go's order;
+  one full build, `--check`, the table.
 
 **13.12.13 Round 2: the bump witness and the link's end step built; the rest is one green step, which waits on
 Finding 5 (2026-12-08, branch `d6-r2/2026-12-08`: (S) `9ad93f682a` with the notes `d6eea6f2e0`; coordinator-E #84
