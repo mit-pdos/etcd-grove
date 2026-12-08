@@ -835,7 +835,8 @@ retirement names of the two backend generations, `γr` (the old backend's, at `i
 at `is`): the open payload is `KB γr` resp. `KB γr1`, and the rows hold `srvLive` of each until its file is renamed
 away (`γr` at the `.recover` rename; `γr1` not in the restart); and (B4R-W11, 2026-12-06) the one-shot name `γhw` of
 the open WAL handle (`srvHdlPending` in the `.files` phases, `srvHdlShot γhw h` in `.handle`, so that code's post names
-the row's handle). -/
+the row's handle); and (d6 (C), 2026-12-08) the payload's floors `γq` (the stored index's lower bounds) and `γpf` (the
+persisted-index floor's authority), as `srvKB`'s. -/
 structure SrvRowsB (GF : BundledGFunctors) where
   ρo : ReqNames
   γm : GName
@@ -854,6 +855,8 @@ structure SrvRowsB (GF : BundledGFunctors) where
   γr : GName
   γr1 : GName
   γhw : GName
+  γq : GName
+  γpf : GName
 
 /-- The WAL row's timeless part at phase `w`: the kept files (or, after `openWALFromSnapshot`, the open WAL's
 history, at the files' incarnation `B.iw`, which `wal.Open` keeps, with the files' synced mark and their read to

@@ -5899,8 +5899,43 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
+**13.13 Cut (C): the lease's `pf` floor interface (step 4b) (2026-12-08, branch `d6-C/2026-12-08` on (S) `9ad93f682a`;
+coordinator-E #84 7518699000; comparison `/shared/tmp/coord-03/d6-r2-cuts.md` §3, plan `d6-2b-3b4-plan.md` §3 step 4b;
+ledger 2026-12-08 "d6 (C)"). START HERE.** Built (full build green), 0 fingerprints moved, no `sorry`, no new open law;
+no Spec file changed. What landed:
+- **Names.** `SrvKN.γq` (the stored index's floor; authority = 4a′'s `metaTMR` `Q`, not done) and `SrvKN.γpf` (the
+  persisted-index floor, the lease's `pf_m`); `srvKPayEq` fixes both; `SrvRowsB.γq`/`γpf` (the restart rows allocate
+  them fresh in `srvRowsInit_ofImage`: `γq` at the image's index, its lower bound kept; `γpf` at 0).
+- **`srvKB`** gains `γq`'s lower bounds at both data and `γpf`'s authority `pf ≤ idx Dl ∧ pf ≤ idx Dn` (γf's pattern).
+  New `srvOutK k D := monoNatLbOwn k.γpf (idx D)`, `srvICK k Dn S` (image, `idx Dn ≤ idx S`, `γq` lower bound at `S`),
+  proved `srvKB_step : kbStepI (srvKB k) (srvICK k)`, `srvKB_sync : kbSyncI (srvKB k) (srvOutK k)`,
+  `srvKBF_sync` (the boot window at index 0). `KeepB` fixes its mode's output to `srvOutK k` (was existential).
+- **Restart's `pf ≤ idx D`:** `memberImageRowsR` (T10's output, `memberBackend_phase2` from `srvKB` at `(D, D)`) carries
+  `∃ pf, monoNatAuthOwn k.γpf 1 pf ∗ ⌜pf ≤ i⌝`. `crashImage_ofR` drops it: `srvCrashImageAt(K)` (reached by no axiom,
+  but `srvMemberDir`'s crashed case, so `NewServer.arm.law`'s text) does not carry it yet.
+- **`srvKBWF`** (restart rows) gains `γq`'s lower bounds (both data in the live arm, and `D0`) and `γpf`'s authority
+  with **no bound**: the `.recover` rename (`srvBkRow_renameStep`, not a commit) moves the payload to the snapshot's
+  `Ds`, and nothing relates the old committed index to `Ds`'s; `srvKBWF_top`'s abort wand likewise cannot re-bound it.
+  So the rows' backends give `bSynced → pf` (sync output) but not the restart bound; a crash in the restart window
+  reads `srvKBW` (no `pf`). The rename now takes `monoNatLbOwn B.γq (idx Ds)` from code (`srvRenStepLent`,
+  `srvRecLent`, `srvRsbRecPreK`, `srvRecBundleK`, `srvRecLawK`: used by no proof yet), and moves by the new
+  `srvKBWF_move`, not the step law. `srvKBC` carries the floors; `srvKBWF_open` takes `bkPayload ∗ srvKBC`;
+  `srvKBW_split` one direction; `srvKB_of_W` deleted (unused).
+- **`srvICF γ ρo γr γq D0 Dn S`** relational (`idx Dn ≤ idx S`, `γq` lower bound at `S`); `srvKBWF_step` at it,
+  `srvKBWF_sync` at `Out D := monoNatLbOwn γpf (idx D)`; `srvRecMode` at both.
+- **`isServer` conjunct:** `srvBeHooked … (Pf := fun _ => True)` gains `□ ∀ D, bSynced B.γB D -∗ ▷ Pf D`; `srvFieldsAt`,
+  `srvFieldsAtM`, `isServer`, `isServerM` take the same defaulted `Pf`. Every construction (`NewServer`, `NewServerR`,
+  `SnapApplyIsServer`) is at the default. A non-default instance needs the NewServer and applySnapshot specs (Spec files)
+  to state `isServer(M)` at `Pf := srvOutK k`: not done (no Spec change); the lease's step 4 owns that.
+- **Not done:** 4a′ (no `γq` authority anywhere: the floor half of `kbIcLaw` stays unproved; not needed for green);
+  `srvKBF`'s step law (the boot window's certificate); carrying `pf` through the crash image.
+- **Open laws whose text grew:** `hBK` (via `srvKPayEq`), `hNSF`, `hNSC`, `hR`, `hF0e` (via `KeepB`/`KeepBc`'s `srvKB`
+  and `KeepB`'s fixed output); before/after in the ledger entry.
+- **Checks:** see the STATUS entry of 2026-12-08 "d6 (C)".
+
 **13.12.11 Step (S): txn's and mvcc's write specs ordered: hook, commit, `End` (2026-12-08, branch `d6-a5b/2026-12-08`;
-coordinator-E #84, sizing `/shared/tmp/coord-03/d6-S-sizing.md` §1; ledger 2026-12-08 "d6 (S)"). START HERE.** Built,
+coordinator-E #84, sizing `/shared/tmp/coord-03/d6-S-sizing.md` §1; ledger 2026-12-08 "d6 (S)"). (superseded as START
+HERE by 13.13.)** Built,
 as §1 states it, no deviation in the specs' text:
 - **mvcc.** `Txn.End.contract`'s write arm takes `(Q -∗ |={⊤}=> P ∗ Z)`, its post drops `Q`; `mvccTxn_leaseDelete.law`
   the same; internally `txnEndPreH γ kind R Zu` (write arm `R -∗ |={⊤}=> P ∗ Zu`), `txnEndXPost kind G Zu` (its `R`

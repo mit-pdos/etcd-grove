@@ -75,8 +75,8 @@ payload `srvKBF` (the commit invariant opened with `crashed` and closed on its c
 theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q : OsState → OsState → Prop)
     (blank : Bool) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩;
-        iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName),
-          ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk k.i0 (srvKBF k) IC Out gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) -∗
+        iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt : GName),
+          ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk k.i0 (srvKBF k) IC (srvOutK k) gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) -∗
       srvCreateTie k blank -∗ crashed (hC := L.goose_crashGS) -∗
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' ={⊤}=∗
       ∃ i0 : Ino, ⌜V'.now.entry k.J go!"db" = some (.file i0)⌝ ∗
@@ -84,7 +84,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
         (bbolt.fileInitC (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 ∨ dbLeft (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 blank) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk Ht #Hcr Hrest
-  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %Out, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
   -- first phase: the crashed tree's entry
@@ -162,8 +162,8 @@ second arm. -/
 theorem memberBackendF0_law_bodyF :
     memberBackendF0.law (G := G) (fun L k =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-      iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName),
-        ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk k.i0 (srvKBF k) IC Out gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) := by
+      iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt : GName),
+        ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk k.i0 (srvKBF k) IC (srvOutK k) gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) := by
   intro L L' V' k Q blank hQ
   iintro Hk Ht Hcr Hr
   imod keepBF_crash_left L L' V' k Q blank hQ $$ Hk Ht Hcr Hr with ⟨%i0, %hi, Hr, Hd⟩

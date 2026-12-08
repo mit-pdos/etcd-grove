@@ -26011,3 +26011,75 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `Link.lean` `wp_Put`/`wp_Txn`/`wp_DeleteRange`, and `lease.lessor.wp_Revoke` in mvccfull's and the server's
   `Link.lean`. No `Link`/`Results` text changed but `txn/Results.lean`.
 - **Decision.** coordinator-E #84, 2026-12-08 (implement (S) as sized).
+
+## 2026-12-08 — d6 (C): the lease's `pf` floor interface (4b) (branch `d6-C/2026-12-08`; coordinator-E #84 7518699000)
+
+- **Spec.** No Spec file. Lean-first definitions of dist/crash and etcdserver: `SrvKN` (`SrvKeep.lean`), `srvKPayEq`
+  (`FirstContractK.lean`), `srvKB`, `KeepB` (`dist/crash/BackendKeep.lean`), `memberImageRowsR`
+  (`dist/crash/BackendImage.lean`), `SrvRowsB` (`InvCrashImage.lean`), `srvKBWF`, `srvKBC` (`dist/crash/CrashImageK.lean`),
+  `srvICF` (`dist/crash/KBStep.lean`), `srvRecMode` (`dist/crash/RecPreK.lean`), `srvBeHooked`, `srvFieldsAt`,
+  `isServer` (`InvApplier.lean`), `srvFieldsAtM` (`FieldsOn.lean`), `isServerM` (`AppliedOn.lean`). None is mentioned by
+  an axiom (scan `etc/tcb-collections/d6-C-pf.txt`, no `mention` line before or after).
+- **Defect.** The lease's step 4 (`notes/lease-stage-b.md` §"One promotion per claim", r4, N1 on `lease-s5b`) needs, from
+  etcd-grove-03's side: the persisted-index floor `pf_m` (a monoNat) whose authority the backend's crash payload holds,
+  at most the stored index of each data; raised at the sync (`kbSyncI`'s output `Out D := monoNatLbOwn pf_m (idx D)`,
+  which `ForceCommit`'s `bSynced` hands out); a handle in the server's view turning `bSynced γB D` into that bound; and
+  `pf ≤ idx D` at the restart's data. None exists: `srvKB` has no such authority, `kbSyncI`'s outputs are `True`
+  (`srvKBWF_sync`, `srvRecMode`), and `bSynced` has no consumer in the server. The plan's 4b (`d6-2b-3b4-plan.md` §3)
+  adds the stored-index floor `γq` (lower bounds in the payload, the relational `srvICF`) beside it.
+- **Change (before → after)** (`idx D` abbreviates `uint.nat (metaIdxOf D)`):
+  - `SrvKN`: fields `γ … γc γi` → `γ … γc γi γq γpf` (two `GName`s: `γq` the stored-index floor, whose authority is
+    4a′'s `metaTMR` `Q`; `γpf` the persisted-index floor `pf_m`).
+  - `srvKPayEq k kp := k.γ = kp.γ ∧ … ∧ k.h.toWalA = kp.h.toWalA` → the same `∧ k.γq = kp.γq ∧ k.γpf = kp.γpf` (the
+    payload reads both, so the caller fixes them before `bootstrap`, as `γm`).
+  - `srvKB k Dl Dn := bkPayload k.γ k.ρo Dl Dn ∗ (∃ c, monoNatAuthOwn k.γm 1 c ∗ ⌜c ≤ idx Dl + 1 ∧ c ≤ idx Dn + 1⌝) ∗
+    (∃ γf f, ⌜k.νk.sd = srvSnapSd k.γd γf⌝ ∗ monoNatAuthOwn γf 1 f ∗ ⌜f ≤ idx Dl ∧ f ≤ idx Dn⌝)` → the same
+    `∗ (monoNatLbOwn k.γq (idx Dl) ∗ monoNatLbOwn k.γq (idx Dn)) ∗
+    (∃ pf, monoNatAuthOwn k.γpf 1 pf ∗ ⌜pf ≤ idx Dl ∧ pf ≤ idx Dn⌝)`.
+  - `KeepB L k := ∃ γ P W Pk IC Out gic gout γt, ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk k.i0 (srvKBF k) IC Out gic gout γt ∗
+    token γt ∗ £ 1 ∗ srvDbName k` → `∃ γ P W Pk IC gic gout γt, … cmtInvKc γ P W Pk k.i0 (srvKBF k) IC (srvOutK k) gic gout γt
+    ∗ …`, with `srvOutK k D := monoNatLbOwn k.γpf (idx D)` (new): the keep's backend synced at `D` has `pf ≥ idx D`.
+  - `memberImageRowsR k dd σ i A D m := bkImg … ∗ backend.fileHolds … ∗ (∃ c, snapRowB2 … ∗ monoNatAuthOwn k.γm 1 c)` →
+    the same `∗ (∃ pf, monoNatAuthOwn k.γpf 1 pf ∗ ⌜pf ≤ uint.nat i⌝)`: the restart's `pf ≤ idx D`, T10's output
+    (`memberBackend_phase2` from `srvKB` at `(D, D)`; `crashImage_ofR` does not carry it further, see "Left").
+  - `SrvRowsB`: fields `ρo γm γf Dn … γhw` → `… γhw γq γpf`.
+  - `srvKBWF γ ρo γm γf γr D0 Dl Dn := (srvRetired γr ∨ bkPayload γ ρo Dl Dn ∗ ⌜idx D0 ≤ idx Dl ∧ idx D0 ≤ idx Dn⌝) ∗
+    (∃ c, monoNatAuthOwn γm 1 c ∗ ⌜c ≤ idx D0 + 1⌝) ∗ (∃ f, monoNatAuthOwn γf 1 f ∗ ⌜f ≤ idx D0⌝)` →
+    `srvKBWF γ ρo γm γf γq γpf γr D0 Dl Dn := (srvRetired γr ∨ bkPayload γ ρo Dl Dn ∗ ⌜idx D0 ≤ idx Dl ∧ idx D0 ≤ idx Dn⌝ ∗
+    monoNatLbOwn γq (idx Dl) ∗ monoNatLbOwn γq (idx Dn)) ∗ (∃ c, …) ∗ (∃ f, …) ∗ monoNatLbOwn γq (idx D0) ∗
+    (∃ pf, monoNatAuthOwn γpf 1 pf)`.
+  - `srvKBC γm γf D := (∃ c, …) ∗ (∃ f, …)` → `srvKBC γm γf γq γpf D := (∃ c, …) ∗ (∃ f, …) ∗ monoNatLbOwn γq (idx D) ∗
+    (∃ pf, monoNatAuthOwn γpf 1 pf)`.
+  - `srvICF γ ρo γr D0 S := srvRetired γr ∨ □ bkImgAny γ ρo S ∗ ⌜idx D0 ≤ idx S⌝` →
+    `srvICF γ ρo γr γq D0 Dn S := srvRetired γr ∨ □ bkImgAny γ ρo S ∗ ⌜idx D0 ≤ idx S ∧ idx Dn ≤ idx S⌝ ∗
+    monoNatLbOwn γq (idx S)` (the mode's certificate `fun _ S => srvICF … D0 S` → `fun Dn S => srvICF … D0 Dn S`).
+  - `srvRecMode γ B gic gout is := .crash is (srvKBWF γ B.ρo B.γm B.γf B.γr1 B.Dn) (fun _ S => srvICF γ B.ρo B.γr1 B.Dn S)
+    (fun _ => True) …` → `.crash is (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr1 B.Dn)
+    (fun Dn S => srvICF γ B.ρo B.γr1 B.γq B.Dn Dn S) (fun D => monoNatLbOwn B.γpf (idx D)) …`.
+  - `srvBeHooked s γ ci cl E := ∃ B bh lgh gx, ⌜…⌝ ∗ … ∗ backend.isBackend B.γB …` →
+    `srvBeHooked s γ ci cl E (Pf : Data → IProp GF := fun _ => True) := ∃ B bh lgh gx, ⌜…⌝ ∗ … ∗ backend.isBackend B.γB … ∗
+    □ (∀ D, backend.bSynced B.γB D -∗ ▷ Pf D)`; `srvFieldsAt`, `srvFieldsAtM`, `isServer`, `isServerM` gain the same
+    defaulted `Pf`, passed down. Every mention is at the default (Spec files included: text unchanged).
+- **Laws proved** (new): `srvKB_step : kbStepI (srvKB k) (srvICK k)` with `srvICK k Dn S := □ bkImgAny k.γ k.ρo S ∗
+  ⌜idx Dn ≤ idx S⌝ ∗ monoNatLbOwn k.γq (idx S)`; `srvKB_sync : kbSyncI (srvKB k) (srvOutK k)`; `srvKBF_sync :
+  kbSyncI (srvKBF k) (srvOutK k)` (the boot window's data are at index 0); `srvKBWF_sync` at
+  `Out D := monoNatLbOwn γpf (idx D)` (was `True`); `srvKBWF_step` at the relational `srvICF`.
+- **Open laws whose text grows** (statements unchanged; they grow through the definitions above):
+  - `hBK` (`bootstrap.firstK.law`, through `bootstrapContractK`'s `srvKPayEq`): before, the witness agrees with `kp` on
+    `γ ρo νk.sd νk.x γd γm γc γi h.toWalA`; after, also on `γq γpf`.
+  - `hNSF`, `hNSC` (`NewServer.arm.law` at `memberKbOf … KeepB`, `memberKbcOf … KeepBc`), `hR` (`memberFirstCrashR.law`),
+    `hF0e` (`memberFirstCrashF0e.law`), all at `KeepB`/`KeepBc`: before, the open keep's commit invariant at some output
+    `Out` and the payload `srvKB` as above; after, at the output `srvOutK k` (`monoNatLbOwn k.γpf (idx D)`), with the
+    payload's two added conjuncts (the `γq` lower bounds at both data, the `γpf` authority at most both data's index).
+  - None takes `srvKBWF`, `srvKBC`, `srvICF` or `SrvRowsB` in its text (the restart slot's rows `srvKeepRF` are not yet in
+    `srvKeepAt`); the recovery lemmas over them (`srvRecLawK`, `srvRsbRecPreK`, `srvRecBundleK`) are used by no proof.
+- **Lemma premises added** (leaf lemmas, used by no proof): the `.recover` rename now takes the stored index's lower
+  bound at the snapshot's index from code, `monoNatLbOwn B.γq (idx Ds)` (`srvBkRow_renameStep(S)`, `srvRenStepLent`,
+  `srvRecLent`, `srvRsbRecPreK`, `srvRecBundleK`, `srvRecLawK` at `Dj`), and moves the payload by `srvKBWF_move` rather
+  than the step law (the rename is not a commit: the certificate's `idx Dn ≤ idx Ds` is not available there).
+- **Left.** (1) `srvKBWF`'s `pf` has no bound (see its docstring): the rows' backends give the sync output, not the
+  restart bound. (2) `pf` is not carried past `memberImageRowsR` into the crash image (`srvCrashImageAt(K)`, which
+  `srvMemberDir`'s crashed case names, so `NewServer.arm.law`'s text); the restart rows allocate a fresh `γpf`.
+  (3) `srvBeHooked`'s `Pf` is the default everywhere: a real instance needs the NewServer and applySnapshot specs to state
+  `isServer(M)` at `Pf := srvOutK k` (Spec files; the lease's step 4). (4) 4a′ (the `γq` authority in `metaTMR`) not done.
+- **Decision.** coordinator-E #84 7518699000 (cut (C)); `/shared/tmp/coord-03/d6-r2-cuts.md` §3.
