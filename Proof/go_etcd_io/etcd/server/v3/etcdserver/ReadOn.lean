@@ -544,7 +544,7 @@ theorem isServerReadM_au (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNa
   iunfold isServerReadM at Hsrd
   icases Hsrd with ⟨%v, Hsrd⟩
   iunfold srvReadFieldsAtM at Hsrd
-  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
+  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
   ipureintro; exact Hau.1
 
 /-- The read view's store runs: the environment's mode is `.on γa` (no-mode N3 m5a). -/
@@ -554,7 +554,7 @@ theorem isServerReadM_authOn (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Re
   iunfold isServerReadM at Hsrd
   icases Hsrd with ⟨%v, Hsrd⟩
   iunfold srvReadFieldsAtM at Hsrd
-  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
+  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
   ipureintro; exact Hau.2
 
 /-- **At the lease mode `none`, a committed raft log's lease table is empty** (auth-lease
@@ -891,8 +891,7 @@ theorem readQs_qinv_off (γ : ServerRaftNames) (γk : KVNames) (gs : List GName)
   imod Hclose $$ [HL Hσ Hh HG] with -
   · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   ihave HB := readQs_eqv γk (kvStOff γk) A B
-    (by simp only [kvStOff, kvModel, kvFold,
-      kvRaftOfOn_eqv γ γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A B Hab Hok.2.2.2.1]) gs $$ Hgs HA
+    (by simp only [kvStOff, (kvModel_eqv γ γk A B Hab Hok.2.2.2.1).1]) gs $$ Hgs HA
   imodintro
   inext
   iintro !>

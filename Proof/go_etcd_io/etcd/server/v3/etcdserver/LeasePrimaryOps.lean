@@ -298,7 +298,7 @@ fields, the lessor and its contract, the member id and the leadership. -/
 theorem isServer_leasePrimary (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
     isServer (GF := GF) s γ ci TM E ρ γr ⊢ ∃ (l : GoInterface) (id : w64),
-      srvLeaseClaimInv s E.γcl ∗ srvLessorAddr s ↦□ l ∗ lessorOk E.lg E.authMode.isOn l ∗
+      srvLeaseClaimInv s E.γcl ∗ srvLessorAddr s ↦□ l ∗ lessorOk E.lg ρ.kv.au l ∗
       srvMemberIDAddr s ↦□ id ∗ srvLeadInv s := by
   iintro #H
   iunfold isServer at H
