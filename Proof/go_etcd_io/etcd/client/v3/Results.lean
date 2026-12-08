@@ -1831,6 +1831,23 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     iintro %Hnil
     exact absurd Hnil Herr.2
 
+/-- **With auth off, a client's update shows the lease mode not revocable** (the merge with `lean`,
+2026-12-08: `txnPermit_of_falseI`'s argument, `kvAu1G_lg`): the update kept. -/
+theorem kvOpAuM_lm_off (E : apply.AEnv GF) (ρ : ReqNames) (T : IProp GF) (tok : Option GoString)
+    (op : KVOp) (Q : KVState → IProp GF) :
+    ⊢ kvInv (GF := GF) ρ.raft ρ.kv -∗ v3rpc.kvOpAuM ρ.kv.au T E ρ tok op Q ={⊤}=∗
+      v3rpc.kvOpAuM ρ.kv.au T E ρ tok op Q ∗ ⌜ρ.kv.au = false → ρ.kv.lm ≠ .revocable⌝ := by
+  iintro #Hinv H
+  cases hau : ρ.kv.au
+  · iunfold v3rpc.kvOpAuM at H
+    icases H with ⟨%L₀, HL, Hau⟩
+    imod kvAu1G_lg ρ.raft ρ.kv hau _ _ _ ⊤ CoPset.subseteq_top $$ Hinv Hau with ⟨Hau, %hlg⟩
+    imodintro
+    isplitl [HL Hau]
+    · iunfold v3rpc.kvOpAuM; iexists L₀; iframe HL Hau
+    ipureintro; intro _; rw [KVNames.lm_of_lg_false hlg]; decide
+  · imodintro; iframe H; ipureintro; intro h; cases h
+
 /-- **etcd's `Txn` handler meets etcd's `Txn` spec in the server's auth mode** (`grpcHandlerOkMd`;
 from `txn_end_to_endM`, at the caller's lower bound of the published auth index): the reply with the
 transaction's result, with auth off a writing one's revision's lower bound, with auth on the
@@ -1946,13 +1963,15 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   simp only
   icases Hspec with ⟨#HΨe, %Hpl, %Q, Hnp, %c, %F, %na, #Hc0, #HF, #Hna, Hspec⟩
   have hin := Hpl
-  ihave ⟨%d, Hdep, %Hdp, %HdQ, %Hplain⟩ : iprop(∃ d : v3rpc.KVDep GF, v3rpc.kvDepOwnM ρ.kv.au s E ρ γr (auth.mdTokenOf md) d ∗
+  ihave #HkvI := isServerReqM_kvInv _ s E ρ $$ Hsrv
+  ihave Hdx : iprop(|={⊤}=> ∃ d : v3rpc.KVDep GF, v3rpc.kvDepOwnM ρ.kv.au s E ρ γr (auth.mdTokenOf md) d ∗
       ⌜v3rpc.kvDepPreL (ρ.kv.au = false) (ρ.kv.lm = .revocable) d (.txn t.cmps ts es)⌝ ∗
       ⌜(txn.txnReadonly t = true ∧ ((d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q)) ∨
         (txn.txnReadonly t = false ∧ d = .op1 (.txn t) Q)⌝ ∗
       ⌜txn.txnReadonly t = false → ρ.kv.au = false → txn.txnPlainK t⌝) $$ [Hnp]
   · icases Hnp with (%Hro | ⟨%Hrs, #Hau⟩ | ⟨%Hw, Hau⟩)
-    · iexists .none
+    · imodintro
+      iexists .none
       rw [show v3rpc.kvDepOwnM (GF := GF) ρ.kv.au s E ρ γr (auth.mdTokenOf md) .none = iprop(True) from rfl]
       isplitr
       · itrivial
@@ -1962,7 +1981,8 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       rw [Hmod] at ht'
       cases ht'
       left; exact ⟨Hro.1, fun Q' h => by cases h⟩
-    · iexists (.read Q)
+    · imodintro
+      iexists (.read Q)
       rw [show v3rpc.kvDepOwnM (GF := GF) ρ.kv.au s E ρ γr (auth.mdTokenOf md) (.read Q) = kvReadAu γr.kv Q from rfl]
       iframe Hau
       ipureintro
@@ -1971,13 +1991,15 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       rw [Hmod] at ht'
       cases ht'
       left; exact ⟨Hrs.1, fun Q' _ => Hrs.2⟩
-    · iexists (.op1 (.txn t) Q)
+    · imod kvOpAuM_lm_off E ρ (srvTLSId s) (auth.mdTokenOf md) (.txn t) Q $$ HkvI Hau with ⟨Hau, %Hnl⟩
+      imodintro
+      iexists (.op1 (.txn t) Q)
       rw [show v3rpc.kvDepOwnM (GF := GF) ρ.kv.au s E ρ γr (auth.mdTokenOf md) (.op1 (.txn t) Q) =
         v3rpc.kvOpAuM ρ.kv.au (srvTLSId s) E ρ (auth.mdTokenOf md) (.txn t) Q from rfl]
       iframe Hau
       ipureintro
       refine ⟨?_, Or.inr ⟨Hw.1, rfl⟩, fun _ hoff => Hw.2.1.elim (txn.txnPlainK_of_plain t)
-        (fun h => h.elim And.right (fun h => absurd h.1 (by simp [hoff])))⟩
+        (fun h => h.elim And.right (fun h => absurd h.1 (Hnl hoff)))⟩
       intro t' ht'
       rw [Hmod] at ht'
       cases ht'
@@ -1987,6 +2009,7 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       exact ⟨⟨Q, rfl⟩, hpl,
         siblingSafeL_of_model ts t.thenOps hfl.1 hs1,
         siblingSafeL_of_model es t.elseOps hfl.2 hs2, hn1, hn2⟩
+  imod Hdx with ⟨%d, Hdep, %Hdp, %HdQ, %Hplain⟩
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none)
     (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl c F d na (auth.mdTokenOf md)) cid mid n rfl]
   iunfold etcdRunSlot at Hslot

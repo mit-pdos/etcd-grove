@@ -253,7 +253,7 @@ theorem stop_imageAt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPr
         · exact Or.inr ⟨hc, hna⟩)
       simpa [hpre] using h
     · rw [← hst0, ← hsa]; exact hab
-    · rw [← hxl, ← Hch'.2]; exact hre
+    · rw [← hxl, ← Hch'.2]; exact hre.1
   isplitr
   · iexists u
     rw [← hxl, ← Hch'.2]

@@ -118,13 +118,13 @@ theorem EtcdServer.raftRequest.wp_proof
         iframe Hhb
         isplitr
         · ipureintro; exact Hwire
-        ihave #HaT := authnErrM_of_admin (GF := GF) ρ.kv.au E rq' (GoInterface.ok ei) Hstep.1.1
+        ihave #HaT := authnErrM_of_admin (GF := GF) ρ.kv.au E rq' (GoInterface.ok ei) (apply.applyStepCl_out (fun _ h => by cases h) Hstep.1).1
         iapply (appliedErrM_intro ρ.kv.au E ρ rq' F _ (Qh hm) res v L y y' .rejected hve Hnn Hstep Hao) $$
           HL Hv [] Hcert HMint HtM HQL HaT
         simp only [apply.applyResultIs]
         iexact Hrej
       · rw [hve] at HvE; exact absurd rfl HvE
-    · simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
+    · simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
       icases Hres with ⟨-, %v, #Hv, Hans, #HerrIs⟩
       ihave Hv2 := Hv
       iStructNamed Hv2
@@ -146,7 +146,7 @@ theorem EtcdServer.raftRequest.wp_proof
         ihave #HaT := authnErrM_of_ar (GF := GF) ρ.kv.au E res rq' o skip v (GoInterface.ok ei) hve (by simp) $$ Hau Hv
         iapply (appliedErrM_intro ρ.kv.au E ρ rq' F _ (Qh hm) res v L y y' (.dispatched o skip) hve Hnn
           Hstep Hao) $$ HL Hv [Hans] Hcert HMint HtM HQL HaT
-        simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
+        simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
         isplitr
         · ipureintro; exact Hnn
         iexists v

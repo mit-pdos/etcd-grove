@@ -278,7 +278,8 @@ theorem dbImageOn_kv_congr {γ : ServerRaftNames} {γk γk' : KVNames} {i : w64}
   obtain ⟨hi, ⟨hci, ht, hrest, hau⟩, hre⟩ := h
   have hl : kvLeases γk (γ.pre ++ A) = kvLeases γk' (γ.pre ++ A) := by
     simp only [kvLeases, kvFold, h0, h1, h2]
-  exact ⟨hi, ⟨hci, ht, by rw [← hl, ← h0]; exact hrest, by rw [← ha]; exact hau⟩, hre⟩
+  exact ⟨hi, ⟨hci, ht, by rw [← hl, ← h0]; exact hrest, by rw [← ha]; exact hau⟩,
+    ⟨hre.1, by rw [hre.2]; simp only [kvClaim, h0]⟩⟩
 
 /-- (no-mode N3 m5a) **An image at the start's auth state** (`imageRestAt`'s body) from the one image's
 (`imageRestAtOn`), when the committed log's auth state is the start's (at `au = false`, `kvAuth_st0_of_lb`). -/
@@ -356,7 +357,7 @@ theorem restart_noGrant (γr : ReadNames) (A : List EntryModel) (hpre : γr.raft
     rw [KVNames.lg_eq] at hlg; simpa using hlg
   have hp := Hpl
   rw [hlm] at hp
-  rw [appliedTableM_true, hpre, List.nil_append, kvLeasesOn_none _ _ (plainLogM_claimMask _ hp)]
+  rw [appliedTableM_true, hpre, List.nil_append, kvLeasesOn_none _ A hp]
   rfl
 
 /-- (Probe P5; the restart contract's clause (G)) **The members' peer URLs at a committed log are the

@@ -37,7 +37,7 @@ noncomputable instance countableRat : Pos.Countable Rat :=
     exact Rat.ext (congrArg Prod.fst h') (congrArg Prod.snd h'))
 
 section defs
-variable [GooseExts] [GooseSemantics] [GooseInterp] [hX : HasExt clockExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics clockExt] [ClockSemOk] [hX : HasExt clockExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF]
 
 /-- **The keys of lease `L`'s grant `g` stay until real time `X`** (see the file header). -/

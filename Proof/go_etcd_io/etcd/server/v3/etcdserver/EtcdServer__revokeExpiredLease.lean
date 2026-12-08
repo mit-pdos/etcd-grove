@@ -100,7 +100,8 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   imodintro
   irename H0 => Htok
   (try wp_auto)
-  wp_if_destruct
+  -- `if !expired`: on the Boolean `Expired` returned (its negation is no variable `wp_if_destruct` sees)
+  cases ex <;> (try simp only [Bool.not_false, Bool.not_true]) <;> (try wp_auto)
   · -- not expired: `return nil`
     (try wp_auto)
     iapply HΦ
@@ -159,14 +160,26 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
     have hput : apply.putOk log ∧ (mvcc.stateAfter log).length ≤ 2 ^ 62 := by
       unfold rqSmall at hs; rw [Hk] at hs; exact hs
     exact (apply.rqOk_leaseRevoke _ _ _ Hk).2 ⟨hlm, Hrk, hput.1, hput.2⟩
+  ipersist unknownFields
+  ihave #Hpu0 := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
+  ipersist unknownFieldsA
+  ihave #HpuA := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeRequest _ _ rfl $$ unknownFieldsA
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» rq $$ []
   · iunfold irrNoHdrIs
+    isplitr
+    · simp only [rq, irrLeaseRevoke, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leaseRevokeIs]
+      isplitr
+      · ipureintro; exact Hirrn
+      isplitr
+      · have h0 : (W64 0 : w64) = 0 := by decide
+        rw [h0]; iexact ID
+      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)) | iexact LeaseRevokeClaim)
+      iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)
+    -- every `unknownFields` (F1's fix): the request's own, then each field's
+    iunfold apply.irrUfNoHdrIs
     simp only [rq, irrLeaseRevoke, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leaseRevokeIs]
     isplitr
-    · ipureintro; exact Hirrn
-    isplitr
-    · have h0 : (W64 0 : w64) = 0 := by decide
-      rw [h0]; iexact ID
+    · iexact Hpu0
     repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)) | iexact LeaseRevokeClaim)
     iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HF0

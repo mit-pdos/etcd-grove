@@ -394,14 +394,14 @@ theorem EtcdServer.Compact.wp_proof
           · iexact Revision
         iexists rv.Physical'
         iexact Physical
-      repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
       iexists _; iframe #; try (ipureintro; simp)
     -- every `unknownFields` (F1's fix): the request's own, then each field's
     iunfold apply.irrUfNoHdrIs
     simp only [irrCompaction, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.compactionIs, apply.compactionPhysIs]
     isplitr
     · iexact Hpu0
-    repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
     iexists _; iframe #; try (ipureintro; simp)
   (try wp_auto)
   -- the proposal, in compaction mode's form (`compactPropOk`)

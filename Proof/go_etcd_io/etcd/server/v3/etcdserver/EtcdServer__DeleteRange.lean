@@ -171,7 +171,7 @@ theorem EtcdServer.DeleteRange.wp_proof
     have hRR := hRR s E ρ
     rw [hon] at hRR
     wp_apply hRR ctx1 _ tok «$a1_ptr» (irrDeleteRange op)
-        (fun _ L => kvRes γc Q (kvStateOf (kvModel ρ.kv L))) F rfl (apply.irrDepthOk_of_txnW_none rfl) rfl
+        (fun _ L => kvRes γc Q (kvStateOf (kvModel ρ.kv L))) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hrd Hard Hcred Header Hnp] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hnp]

@@ -126,6 +126,8 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
   ipersist ClusterMemberAttrSet
   ipersist DowngradeInfoSet
   ipersist DowngradeVersionTest
+  ipersist unknownFields
+  ihave #Hpu0 := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
   let rq : apply.IRRModel := { apply.irrEmpty with leasePrimary := some id }
   have Hk : apply.dispatchKind rq = .leasePrimary := by
     simp [rq, apply.dispatchKind, apply.irrEmpty]
@@ -137,12 +139,20 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
       fun log _ => by unfold apply.rqOk; rw [Hk]; exact hprim⟩
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» rq $$ []
   · iunfold irrNoHdrIs
+    isplitr
+    · simp only [rq, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leasePrimaryIs]
+      isplitr
+      · ipureintro; exact Hirrn
+      isplitr
+      · have h0 : (W64 0 : w64) = 0 := by decide
+        rw [h0]; iexact ID
+      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
+      iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)
+    -- every `unknownFields` (F1's fix): the request's own, then each field's
+    iunfold apply.irrUfNoHdrIs
     simp only [rq, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leasePrimaryIs]
     isplitr
-    · ipureintro; exact Hirrn
-    isplitr
-    · have h0 : (W64 0 : w64) = 0 := by decide
-      rw [h0]; iexact ID
+    · iexact Hpu0
     repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
     iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HF0

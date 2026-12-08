@@ -281,7 +281,10 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
     ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hpre, Hmn⟩⟩, Hrt, Hsh, Hrd⟩
   -- (D3, 2026-12-07) the image's index is past the bootstrap log, so not `0`: the image has all its buckets
   replace Himp : uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
-      imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧ imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) := by
+      imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧ imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧
+      claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) =
+        kvClaim ρ.rd.kv (ρ.rd.raft.pre ++ A) := by
     obtain ⟨h1, h2 | ⟨h0, -⟩, h3⟩ := Himp
     · exact ⟨h1, h2, h3⟩
     · subst h0; simp at hbl; omega

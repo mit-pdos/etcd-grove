@@ -77,7 +77,7 @@ theorem EtcdServer.Start.wp_proof
   -- (prove-ps2-srv) the raft wrapper's contract, for `adjustTicks`
   icases isServerBuiltC_rn (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HrnS⟩
   -- (lease timing S5 stage B, 2026-12-07) the `lead` field's invariant, for `leasePrimaryLoop`
-  icases isServerBuiltC_lead C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HleadI⟩
+  icases isServerBuiltC_lead (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HleadI⟩
   wp_auto
   wp_apply hStart K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb]
     as ⟨%γw, #Hreq, #Hrd, #Hlb, Hst, %γp, %γg, #Hwp, #Hreg, Hgo, Hright⟩
@@ -255,7 +255,6 @@ theorem EtcdServer.Start.wp_proof
     try itrivial
   -- (lease timing S5 stage B, 2026-12-06) `s.leasePrimaryLoop`, the fork's: with `GoAttach`'s protocol
   -- and its goroutine's levels (as `publishV3`)
-  have hon : E.authOn = C.isOn := by rw [apply.AEnv.authOn_eq, hm]; cases C <;> rfl
   wp_apply wp_GoAttach_tokT hGA s γg _ iprop(srvReadReader s γr ∗ srvLeaseLoopRes s E) $$ [Hgr Hlrd Hll]
     as Hgr
   · iframe Hgr Hlrd Hll
@@ -264,7 +263,7 @@ theorem EtcdServer.Start.wp_proof
     icases Hll with ⟨Hlt, HRD, Hlgr⟩
     (try wp_auto)
     wp_apply (hLPL s E { wait := γw, rd := ρ.rd } γr _) $$ [Htf Hrr Hlt HRD Hlgr] as ⟨-, -, -, -, Htf⟩
-    · rw [hon]; iframe #; iframe Htf Hrr Hlt HRD Hlgr
+    · (try rw [hau]); iframe #; iframe Htf Hrr Hlt HRD Hlgr
     iapply HΦ'
     iframe
   ihave Hgr := srvGoResAt_close s γg $$ Hgr

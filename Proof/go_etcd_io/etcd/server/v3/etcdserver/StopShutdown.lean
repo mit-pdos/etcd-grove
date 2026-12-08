@@ -382,7 +382,7 @@ theorem kvRunM_rev (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (x
   unfold kvRunM kvRunAtOn kvAppliedOn kvAppliedLOn
   iintro ⟨⟨⟨-, -, -, %Hl⟩, -⟩, -⟩
   ipureintro
-  have hsa : st = kvAuth γr.kv A := by unfold kvAuth kvFold; rw [← Hl]
+  have hsa : st = kvAuth γr.kv A := by unfold kvAuth; rw [← Hl]
   rw [hsa]; exact srvAuthAtLog_rev_pos γr.kv A
 
 /-- **The stopped backend's auth buckets** (no-mode N3 m5a, the stop at `.on γa`): an observation
@@ -841,7 +841,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · ipureintro
     -- (claim tie A3 G2(a)) the stored claim, `stop_obs`'s (auth off: `srvClaimM` the log's through the prefix)
     refine ⟨by rw [hk0.2]; exact h1, himg.1, himg.2, ?_⟩
-    rw [hobs.2.2.2, hBon]; rfl
+    rw [hobs.2.2.2, hpre', List.nil_append]; rfl
   isplitr
   · iexists u'; iexact Him'
   isplitr

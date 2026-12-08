@@ -407,8 +407,8 @@ local macro "piro_tail" : tactic => `(tactic| (
             isplitr
             · ipureintro
               refine ⟨by rw [hclw]; exact Hst.1, Hst.2.1, Hst.2.2.2.1, ?_⟩
-              show (kvRaftOfOn ρ.kv.c0 ρ.kv.ch0 (srvAuthSt0, ρ.kv.log0, []) (Lw.take mw)).2.1 = _
-              rw [hlbw, Hst.2.2.1]
+              show kvModel ρ.kv (Lw.take mw) = _
+              unfold kvModel; rw [hlbw, Hst.2.2.1]
             isplitr
             · ipureintro; exact Hao
             simp only [adminTieM, authnArM]

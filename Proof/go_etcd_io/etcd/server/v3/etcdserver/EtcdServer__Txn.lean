@@ -768,7 +768,7 @@ theorem EtcdServer.Txn.wp_proof
       ihave #HtokC3 : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx3) tok) $$ []
       · iintro !> %h; cases h
       wp_apply hRR ctx3 _ tok «$a1_ptr» (irrTxn tw) (fun _ L => kvRes γc Q (kvStateOf (kvModel ρ.kv L)))
-          F rfl (apply.irrDepthOk_irrTxn (Hdpt hro)) rfl
+          F rfl (apply.irrDepthOk_irrTxn (Hdpt hro))
           $$ [Hlt Hard Hcred Header Hnp] as %resp %err ⟨Hlt, Hard, Hres⟩
       · iframe # Hlt Hard Hcred
         isplitl [Hnp]

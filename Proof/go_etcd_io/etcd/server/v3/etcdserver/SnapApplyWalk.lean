@@ -614,7 +614,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   iclear HlokC
   -- (lease-fix7, 2026-12-08) `s.leaseDemote()`: every restore demotes the lessor first (its claim `0`), then
   -- loads the image's claim
-  wp_apply (hLD s E.γcl E.lg E.authMode.isOn (lease.lessorIface lp)) $$ []
+  wp_apply (hLD s E.γcl E.lg ρ.kv.au (lease.lessorIface lp)) $$ []
   · iframe HlciC Hlpf HlokL
   (try wp_auto)
   -- (the claim tie's ghost) the claim loaded is the claim of the image's log `A'` (its stored index, `hmeta`, `hiA`)
@@ -1190,7 +1190,13 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     at (App (App (App (Val doFor) _) _) _) with [Hmsl Hmso IH2]
     as ⟨%L, #s, Hmsl, Hmso, Htlive, %Hcov⟩
   · wp_for IH2
+    -- (the merge with lean, 2026-12-08) the loop's test can come out as `#(decide P) = #true`: normalized
     wp_if_destruct
+    all_goals (try (replace Hif : sint.Z n < sint.Z msl.len := by simpa using Hif))
+    all_goals (try (replace Hif : ¬ sint.Z n < sint.Z msl.len := by simpa using Hif))
+    all_goals (try simp only [if_decide_bool_eq_false, if_decide_bool_eq_true, Hif, decide_true, decide_false,
+      Bool.false_eq_true, ↓reduceIte, ite_true, ite_false])
+    all_goals (try wp_auto)
     · obtain ⟨px, Hpx⟩ : ∃ px, mps[(sint.Z n).toNat]? = some px :=
         ⟨_, List.getElem?_eq_getElem (by unfold sint.nat at Hmsll; word)⟩
       have Hmx : (mps.map Prod.fst)[(sint.Z n).toNat]? = some px.1 := by

@@ -133,7 +133,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   intro s γ ci cl E member d dq c Pre Q Post
   wp_start as ⟨#Hbh, %hfnn, #Hlf, Hch, Hck, ⟨%nok, Hok⟩, Hbr, Htt, Htie, Hkey, #Hhk, Hwt, Hrt, Hcs⟩
   iunfold srvLeaseFacts at Hlf
-  icases Hlf with ⟨%l, %id, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
+  icases Hlf with ⟨%l, %id, %lon, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
   -- the server's backend contract (`srvBeHooked`): `d` is the environment's backend
   iunfold srvBeHooked at Hbh
   icases Hbh with ⟨%B, %bh, %lgh, %gx, %HBp, -, -, -, #HBe⟩
@@ -333,13 +333,13 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   · iframe #
   (try wp_auto)
   wp_if_destruct <;> first
-    | (wp_apply (hP s E.γcl E.lg E.authMode.isOn l (prev + W64 1)) $$ [Htt] as Htt
+    | (wp_apply (hP s E.γcl E.lg lon l (prev + W64 1)) $$ [Htt] as Htt
        · iframe #; iframe Htt
        (try wp_auto)
        iapply HΦ
        iframe
        iunfold apply.bkRT; iframe)
-    | (wp_apply (hD s E.γcl E.lg E.authMode.isOn l) $$ []
+    | (wp_apply (hD s E.γcl E.lg lon l) $$ []
        · iframe #
        (try wp_auto)
        iapply HΦ
