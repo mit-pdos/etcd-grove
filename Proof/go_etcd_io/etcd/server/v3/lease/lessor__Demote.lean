@@ -52,7 +52,7 @@ theorem lease.lessor.Demote.wp_proof
   iunfold lessorMu at HR
   icases HR with ⟨%lm, %im, %M, %I, %rd0, %L, Hlm, HM, Him, HI, Hrdf, Ha, Hg, %HL, #Hsz, #Hls, Hx, Hhist⟩
   iunfold lessorExtra at Hx
-  icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr⟩
+  icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr, Htm⟩
   imod (notif_wopen lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot] with ⟨Hnp, Hnot, Hntk⟩
   (try wp_auto)
   -- every lease's expiry to `forever`
@@ -103,9 +103,10 @@ theorem lease.lessor.Demote.wp_proof
     (try wp_auto)
     imod (notif_wclose lp γl np' ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
-        Hmeta Hbl Hgv Hhist]
+        Hmeta Hbl Hgv Hhist Htm]
     · iframe #
       inext
+      ihave Htm := lessorTimeMu_irr (GF := GF) γl M M _ chan.nil 1 $$ Htm
       iunfold lessorMu
       iexists lm, im, M, I, rd0, L
       iframe
@@ -127,9 +128,10 @@ theorem lease.lessor.Demote.wp_proof
     (try wp_auto)
     imod (notif_wclose lp γl np' ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
-        Hmeta Hbl Hgv Hhist]
+        Hmeta Hbl Hgv Hhist Htm]
     · iframe #
       inext
+      ihave Htm := lessorTimeMu_irr (GF := GF) γl M M _ chan.nil 1 $$ Htm
       iunfold lessorMu
       iexists lm, im, M, I, rd0, L
       iframe

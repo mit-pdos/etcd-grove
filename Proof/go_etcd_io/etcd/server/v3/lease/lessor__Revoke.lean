@@ -372,7 +372,7 @@ theorem lease.lessor.Revoke.wp_proof
       ihave Ha := Hback $$ %(C4.delete id) Hcl
       imod lessor_live_revoke _ lp L (C4.delete id) id $$ [$Ha $Hg $Hfr] with ⟨Ha, Hg, Hfr⟩
       iunfold lessorExtra at Hx
-      icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt⟩
+      icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr, Htm⟩
       icases (BigSepM.bigSepM_delete (Φ := fun i x => leaseMeta (GF := GF) i x 1) HM2l).1 $$ Hmeta
         with ⟨Hml, Hmeta⟩
       iunfold leaseMeta at Hml
@@ -491,7 +491,7 @@ theorem lease.lessor.Revoke.wp_proof
           some (C4.delete id, mvcc.pendItems σ₀.log (ks'.map mvcc.Change.del), T.delete id) := by
         simp
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
-          Hmeta Hbl Hdt Hhl]
+          Hmeta Hbl Hdt Htm Hhl]
       · inext
         iunfold lessorMu
         iexists lm2, im2, (C4.delete id), _, rd2, (L.filter (· != id))
@@ -512,10 +512,11 @@ theorem lease.lessor.Revoke.wp_proof
         · icases (BigSepM.bigSepM_delete (Φ := fun _ x => isLeaseObj (GF := GF) (mvccLeases γ) x) HM2l).1 $$ Hls2
             with ⟨-, #H⟩
           iexact H
-        isplitl [Hdc Hnp Hnot Hh Hhq Hcp Hmeta Hbl Hdt]
-        · iunfold lessorExtra
+        isplitl [Hdc Hnp Hnot Hh Hhq Hcp Hmeta Hbl Hdt Htm]
+        · ihave Htm := lessorTimeMu_irr (GF := GF) _ C4 (C4.delete id) dc dc 1 $$ Htm
+          iunfold lessorExtra
           iexists dc, np, h, hx, _
-          iframe
+          iframe; iframe Hstr
         iexists γr, _; iframe Hpr Hhl
         ipureintro; exact ⟨_, hlast'⟩
       (try wp_auto)

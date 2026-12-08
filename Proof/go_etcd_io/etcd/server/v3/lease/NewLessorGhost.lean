@@ -383,9 +383,10 @@ ghost variable at `nil` (half in its invariant `demoteOuter`, half for `le.mu`),
 (idle: half the field, the notifier, `γk` whole; the shares' variable `γx` whole for `le.mu`, the
 loop's token `γy`), the mode `mono`; (lease-timing, 2026-12-08) the reader pool's loan count at `0` (`lrnPool`) and its stock flag at
 `false` (`lrnStock`); and the
-readers' invariant. -/
+readers' invariant; (lease timing stage B, 2026-12-08) the time names `γt`, which the caller allocated, as
+the names' last component. -/
 theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64) × Loc)) (mono : Bool)
-    (rq : w64 → w64) (γS : GName) (Sm : GMap Loc (GMap LeaseItem Unit))
+    (rq : w64 → w64) (γS : GName) (Sm : GMap Loc (GMap LeaseItem Unit)) (γt : LessorTimeNames)
     (hnd : (xs.map (·.1.1)).Nodup) (hnd2 : (xs.map (·.2)).Nodup)
     (hSm : ∀ (l : Loc) (S : GMap LeaseItem Unit), Sm.lookup l = some S → l ∈ xs.map (·.2) ∧ S = ∅)
     (hSm2 : ∀ p ∈ xs, Sm.lookup p.2 = some ∅)
@@ -393,7 +394,7 @@ theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64)
     ghostMapAuth (GF := GF) γS 1 Sm ∗ ([∗map] l ↦ _S ∈ Sm, ∃ id : w64, lsF go!"ID" l ↦□ id) ∗
       □ ([∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1) ∗
       lF go!"leaseExpiredNotifier" lp ↦{DFrac.own (1 : Qp).half} np ∗ notifierAt np 1 ⊢
-    |={⊤}=> ∃ γr : LessorRdNames, ⌜γr.2.1 = γS ∧ γr.2.2.1 = mono⌝ ∗
+    |={⊤}=> ∃ γr : LessorRdNames, ⌜γr.2.1 = γS ∧ γr.2.2.1 = mono ∧ lrnTime γr = γt⌝ ∗
       inv lessorRdN (lessorRdBody γr) ∗ notifInv lp γr ∗
       inv demoteOuterN (demoteOuter γr.2.2.2.2.2.2.1) ∗
       monoListAuthOwn γr.1 (1 : Qp).half [recSnap mt xs] ∗
@@ -467,10 +468,10 @@ theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64)
   imod ownTokAuth_alloc (GF := GF) with ⟨%γlp, Hlp⟩
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γls, Hls⟩
   -- the readers' invariant
-  imod (inv_alloc lessorRdN ⊤ (lessorRdBody (GF := GF) (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls)))
+  imod (inv_alloc lessorRdN ⊤ (lessorRdBody (GF := GF) (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls, γt)))
     $$ [Hh3 HSa2 HU2 Hw1 HQ] with #Hrinv
   · inext
-    iapply recSnap_rdBody (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls) mt xs Sm Q rq hnd hnd2 hSm hSm2
+    iapply recSnap_rdBody (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls, γt) mt xs Sm Q rq hnd hnd2 hSm hSm2
       (fun id r h => by
         rcases HQ1 id r h with h | ⟨-, h1, h2⟩
         · simp at h
@@ -478,9 +479,9 @@ theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64)
     rw [← hqq]
     iframe Hh3 HSa2 HU2 Httls Hids Hw1 HQ
   imodintro
-  iexists (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls)
+  iexists (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls, γt)
   isplitr
-  · ipureintro; exact ⟨rfl, rfl⟩
+  · ipureintro; exact ⟨rfl, rfl, rfl⟩
   iframe Hrinv Hninv Hdinv Hh1 Hh2 Hidx HSa1 HU1 Hw2 Hw3 Hd1 Hx Hy Hlp Hls
   iexact HQe
 

@@ -30,6 +30,8 @@ public import Perennial.Ghost.Token
 public import Perennial.Proof.ThreadPool
 public import Spec.go_uber_org.zap.Defs
 public import GooseLang.Ext.Clock.RealTime
+public import Perennial.Ghost.MonoNat
+public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTime
 
 @[expose] public section
 
@@ -191,16 +193,22 @@ notifier's cell (`notifCell`: `γr.2.2.2.2.2.2.2.1`, a fractional ghost variable
 holds, `notifShare`; `γr.2.2.2.2.2.2.2.2.1`, the expiry loop's token, `notifRTok`;
 `γr.2.2.2.2.2.2.2.2.2.1`, who took the cell); (lease-timing, 2026-12-08) and the name of the lessor's reader
 pool's loan count (`lrnPool γr`, `γr.2.2.2.2.2.2.2.2.2.2.1`: `lessorRdPool`, whose loans a lease's expiry pool
-also takes, `leaseExpPool`) and of its stock flag (`lrnStock γr`, `γr.2.2.2.2.2.2.2.2.2.2.2`: `lessorPoolBody`).
+also takes, `leaseExpPool`) and of its stock flag (`lrnStock γr`, `γr.2.2.2.2.2.2.2.2.2.2.2.1`: `lessorPoolBody`);
+(lease timing stage B, 2026-12-08) and the lessor's time ghost's names (`lrnTime γr`, a `LessorTimeNames`:
+the epoch, the expiry histories, the seals, the epochs' ends and starts, the saved predicates; `lessorTimeInv`).
 The mode is `γr.2.2.1`. -/
 abbrev LessorRdNames :=
-  GName × GName × Bool × GName × GName × GName × GName × GName × GName × GName × GName × GName
+  GName × GName × Bool × GName × GName × GName × GName × GName × GName × GName × GName × GName ×
+    LessorTimeNames
 
 /-- The name of the lessor's reader pool's loan count (`lessorRdPool`). -/
 abbrev lrnPool (γr : LessorRdNames) : GName := γr.2.2.2.2.2.2.2.2.2.2.1
 
 /-- The name of the lessor's reader pool's stock flag (`lessorPoolBody`). -/
-abbrev lrnStock (γr : LessorRdNames) : GName := γr.2.2.2.2.2.2.2.2.2.2.2
+abbrev lrnStock (γr : LessorRdNames) : GName := γr.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- The names of the lessor's time ghost (`lessorTimeInv`; lease timing stage B). -/
+abbrev lrnTime (γr : LessorRdNames) : LessorTimeNames := γr.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- **A snapshot of the lessor**: its lease map (id to `*Lease`), its item map (item to id) and
 (the lease-expiry plan's R5, 2026-11-04) its TTLs (id to the lease's `ttl` field, which `Grant` and
@@ -677,6 +685,191 @@ def lessorPoolBody (γp γs : GName) (R : IProp GF) : IProp GF :=
     ((⌜threadBound GF ≤ b + m + 1⌝ ∗ dghostVar γs DFrac.discard true) ∨
       dghostVar γs (DFrac.own (1 : Qp).half) false))
 
+/-! ### The lessor's time ghost (lease timing stage B, 2026-12-08; `notes/lease-stage-b.md` §1.2)
+
+The ghost names `lrnTime γr` (`LessorTimeNames`), pinned with the lessor's other reader-side names:
+- `ep`, the **promotion epoch** (a claim number; `monoNat`): half in `le.mu`'s resource (`lessorTimeMu`, a
+  share of it at each lock fraction), half the apply thread's (`epochHalf`);
+- `xh`, the **expiry histories** (lease id to the name of a `monoList XEntry`, discarded elements: one history
+  per id, which is never granted twice), their authorities halved between `le.mu` and `lessorTimeInv`;
+- `sl`, the **seals** (`(id, ε)` to the entry an `Expired` reading found past, persistent elements);
+- `ee`, the **epochs' ends** (`ε` to `()`: owned while `ε` is the primary epoch, persistent once it ended);
+- `es`, the **epochs' starts** (`ε` to the first reading's real time, monotonic value and `D`);
+- `wv`, the **saved predicates** `W`, `Wp`, `Wg` the lessor's creator fixed (`NewLessor`), at the lessor's name. -/
+
+/-- The time names `γt` are the lessor `γl`'s (persistent). -/
+def lessorPinT (γl : GName) (γt : LessorTimeNames) : IProp GF :=
+  iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ ⌜lrnTime γr = γt⌝)
+
+instance lessorPinT_persistent (γl : GName) (γt : LessorTimeNames) :
+    Persistent (lessorPinT (GF := GF) γl γt) := by
+  unfold lessorPinT; infer_instance
+
+/-- **The apply thread's half of the lessor `γl`'s epoch**, at `ε` (exclusive). -/
+def epochHalf (γl : GName) (ε : Nat) : IProp GF :=
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ monoNatAuthOwn γt.ep (1 : Qp).half ε)
+
+/-- `epochHalf` when the caller has one (`some ε`), nothing otherwise. -/
+def epochHalfO (γl : GName) : Option Nat → IProp GF
+  | none => iprop(True)
+  | some ε => epochHalf γl ε
+
+/-- **The lessor `γl`'s epoch has reached `ε`** (persistent). -/
+def epochLb (γl : GName) (ε : Nat) : IProp GF :=
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ monoNatLbOwn γt.ep ε)
+
+instance epochLb_persistent (γl : GName) (ε : Nat) : Persistent (epochLb (GF := GF) γl ε) := by
+  unfold epochLb; infer_instance
+
+/-- **The epoch `ε` of the lessor `γl` is no longer primary** (persistent): its end's element, discarded
+(`Demote` persists it; `NewLessor` gives it for `0`). -/
+def epochEnded (γl : GName) (ε : Nat) : IProp GF :=
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ ε ↪[γt.ee]□ ())
+
+instance epochEnded_persistent (γl : GName) (ε : Nat) : Persistent (epochEnded (GF := GF) γl ε) := by
+  unfold epochEnded; infer_instance
+
+/-- **The epoch `ε` of the lessor `γl` started** at the reading `(ms, τs)`, with the handover bound `D`
+(nanoseconds; persistent). -/
+def epochStart (γl : GName) (ε : Nat) (τs : Rat) (ms D : Int) : IProp GF :=
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ ε ↪[γt.es]□ (τs, ms, D))
+
+instance epochStart_persistent (γl : GName) (ε : Nat) (τs : Rat) (ms D : Int) :
+    Persistent (epochStart (GF := GF) γl ε τs ms D) := by
+  unfold epochStart; infer_instance
+
+/-- **The lease `id`'s expiry history has reached `h`** (persistent). -/
+def xhistLb (γl : GName) (id : w64) (h : List XEntry) : IProp GF :=
+  iprop(∃ (γt : LessorTimeNames) (γh : GName), lessorPinT γl γt ∗ id ↪[γt.xh]□ γh ∗ monoListLbOwn γh h)
+
+instance xhistLb_persistent (γl : GName) (id : w64) (h : List XEntry) :
+    Persistent (xhistLb (GF := GF) γl id h) := by
+  unfold xhistLb; infer_instance
+
+/-- **A share `q` of the lease `id`'s expiry history**, at `h`. -/
+def xhistAuth (γl : GName) (id : w64) (q : Qp) (h : List XEntry) : IProp GF :=
+  iprop(∃ (γt : LessorTimeNames) (γh : GName), lessorPinT γl γt ∗ id ↪[γt.xh]□ γh ∗ monoListAuthOwn γh q h)
+
+/-- **An `Expired` reading sealed the lease `id`'s epoch `ε` at the entry `x`** (persistent): `x` was its
+last entry of `ε`, and the clock had passed it. -/
+def sealed (γl : GName) (id : w64) (ε : Nat) (x : XEntry) : IProp GF :=
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ (id, ε) ↪[γt.sl]□ x)
+
+instance sealed_persistent (γl : GName) (id : w64) (ε : Nat) (x : XEntry) :
+    Persistent (sealed (GF := GF) γl id ε x) := by
+  unfold sealed; infer_instance
+
+/-- **A refresh's token** (persistent): `x` is an entry of the lease `id`'s history, of epoch `ε`, a renewal's
+or a grant's. -/
+def renewTok (γl : GName) (id : w64) (ε : Nat) (x : XEntry) : IProp GF :=
+  iprop(∃ h : List XEntry, xhistLb γl id h ∗ ⌜x ∈ h ∧ x.ep = ε ∧ (x.kind = .renew ∨ x.kind = .grant)⌝)
+
+instance renewTok_persistent (γl : GName) (id : w64) (ε : Nat) (x : XEntry) :
+    Persistent (renewTok (GF := GF) γl id ε x) := by
+  unfold renewTok; infer_instance
+
+/-- The argument of the lessor's saved predicates: which one (`0` `W`, `1` `Wp`, `2` `Wg`), the lessor's
+name, the ids (`Wp`'s and `Wg`'s the singleton of theirs), the epoch. -/
+abbrev WArg := Nat × GName × List w64 × Nat
+
+/-- The three predicates as one saved predicate. -/
+def wvPred (W : GName → List w64 → Nat → IProp GF) (Wp Wg : GName → w64 → Nat → IProp GF) :
+    WArg → IProp GF :=
+  fun a => match a.1 with
+    | 0 => W a.2.1 a.2.2.1 a.2.2.2
+    | 1 => Wp a.2.1 (a.2.2.1.headD 0) a.2.2.2
+    | _ => Wg a.2.1 (a.2.2.1.headD 0) a.2.2.2
+
+/-- `W` holds of fewer ids (`Revoke`'s obligation, [L3]). -/
+def wvLaw (Φ : WArg → IProp GF) : Prop :=
+  ∀ (γ : GName) (ids ids' : List w64) (ε : Nat), (∀ x ∈ ids', x ∈ ids) → Φ (0, γ, ids, ε) ⊢ Φ (0, γ, ids', ε)
+
+/-- **The `k`-th saved predicate of the lessor `γl` holds** of `ids` at `ε` (persistent). -/
+def lessorWv (γl : GName) (k : Nat) (ids : List w64) (ε : Nat) : IProp GF :=
+  iprop(∃ (γt : LessorTimeNames) (Φ : WArg → IProp GF), lessorPinT γl γt ∗
+    savedPredOwn γt.wv DFrac.discard Φ ∗ ⌜wvLaw Φ⌝ ∗ □ Φ (k, γl, ids, ε))
+
+instance lessorWv_persistent (γl : GName) (k : Nat) (ids : List w64) (ε : Nat) :
+    Persistent (lessorWv (GF := GF) γl k ids ε) := by
+  unfold lessorWv; infer_instance
+
+/-- `W γl ids ε`: the live ids at the epoch `ε`. -/
+abbrev lessorW (γl : GName) (ids : List w64) (ε : Nat) : IProp GF := lessorWv γl 0 ids ε
+/-- `Wp γl id ε`: `id` live when the epoch `ε` began. -/
+abbrev lessorWp (γl : GName) (id : w64) (ε : Nat) : IProp GF := lessorWv γl 1 [id] ε
+/-- `Wg γl id ε`: `id` granted after the epoch `ε` began. -/
+abbrev lessorWg (γl : GName) (id : w64) (ε : Nat) : IProp GF := lessorWv γl 2 [id] ε
+
+/-- **The lessor `γl`'s saved predicates are `W`, `Wp`, `Wg`** (persistent; `NewLessor` pins them). -/
+def lessorTimePins (γl : GName) (W : GName → List w64 → Nat → IProp GF)
+    (Wp Wg : GName → w64 → Nat → IProp GF) : IProp GF :=
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ savedPredOwn γt.wv DFrac.discard (wvPred W Wp Wg))
+
+instance lessorTimePins_persistent (γl : GName) (W : GName → List w64 → Nat → IProp GF)
+    (Wp Wg : GName → w64 → Nat → IProp GF) : Persistent (lessorTimePins (GF := GF) γl W Wp Wg) := by
+  unfold lessorTimePins; infer_instance
+
+/-- **An entry's anchor is a reading of this boot** (persistent), at the clock's semantics it was read at
+(as `leaseAnchor`). -/
+def xAnchor (a : w64 × Nat) : IProp GF :=
+  BIBase.exists fun (S : ExtSemantics clockExt) => BIBase.exists fun (_ : @ClockSemOk S) =>
+    BIBase.exists fun (hX : HasExt clockExt) => Clock.bootReading (GF := GF) a
+
+instance xAnchor_persistent (a : w64 × Nat) : Persistent (xAnchor (GF := GF) a) := by
+  unfold xAnchor
+  refine BI.exists_persistent (h := fun S => ?_) _
+  refine BI.exists_persistent (h := fun hok => ?_) _
+  refine BI.exists_persistent (h := fun hX => ?_) _
+  exact Clock.bootReading_persistent (hG := hG) a
+
+/-- **This boot's clock has passed `m`** (persistent): a bound `v ≥ m` of it. -/
+def xClockPast (m : Int) : IProp GF :=
+  BIBase.exists fun (hX : HasExt clockExt) => BIBase.exists fun (v : w64) =>
+    iprop(machineClockLb v ∗ ⌜m ≤ sint.Z v⌝)
+
+instance xClockPast_persistent (m : Int) : Persistent (xClockPast (GF := GF) m) := by
+  unfold xClockPast
+  refine BI.exists_persistent (h := fun hX => ?_) _
+  infer_instance
+
+/-- **An entry's payload**: a grant entry of epoch `ε` carries `Wg γl id ε`, a promote entry `Wp γl id ε`. -/
+def xPayload (γl : GName) (id : w64) (x : XEntry) : IProp GF :=
+  match x.kind with
+  | .grant => lessorWg γl id x.ep
+  | .promote => lessorWp γl id x.ep
+  | .renew => iprop(True)
+
+instance xPayload_persistent (γl : GName) (id : w64) (x : XEntry) :
+    Persistent (xPayload (GF := GF) γl id x) := by
+  unfold xPayload; split <;> infer_instance
+
+/-- **A lease's history's facts** (pure: (mono) and L1 at every started epoch; per entry: its bound its
+anchor's, the anchor a reading of this boot, the payload). -/
+def xhistOk (γl : GName) (id : w64) (h : List XEntry) (Es : GMap Nat (Rat × Int × Int)) : IProp GF :=
+  iprop(⌜epochMono h ∧ ∀ (ε : Nat) (τs : Rat) (ms D : Int), Es.lookup ε = some (τs, ms, D) →
+      epochFloor h ε τs D⌝ ∗
+    [∗list] x ∈ h, ⌜entryOk x⌝ ∗ xAnchor x.a ∗ xPayload γl id x)
+
+/-- The namespace of the lessor's time invariant. -/
+def lessorTimeN : Namespace := nroot .@ "lessor_time"
+
+/-- **The lessor's time invariant** (`notes/lease-stage-b.md` §1.2) at the time names `γt` of the lessor `γl`:
+the authorities of the histories' names `H` (each history's other half `le.mu`'s), of the seals `Sl`, of the
+epochs' ends `Ee` and starts `Es`; each history's facts (`xhistOk`); each seal the last entry of its epoch in its
+lease's history, which the clock has passed. -/
+def lessorTimeInv (γl : GName) (γt : LessorTimeNames) : IProp GF :=
+  iprop(∃ (H : GMap w64 GName) (Sl : GMap (w64 × Nat) XEntry) (Ee : GMap Nat Unit)
+      (Es : GMap Nat (Rat × Int × Int)),
+    ghostMapAuth γt.xh 1 H ∗ ghostMapAuth γt.sl 1 Sl ∗ ghostMapAuth γt.ee 1 Ee ∗ ghostMapAuth γt.es 1 Es ∗
+    ([∗map] id ↦ γh ∈ H, ∃ h : List XEntry, monoListAuthOwn γh (1 : Qp).half h ∗ xhistOk γl id h Es) ∗
+    ([∗map] k ↦ x ∈ Sl, xClockPast x.m ∗ ∃ (γh : GName) (h : List XEntry), ⌜H.lookup k.1 = some γh⌝ ∗
+      monoListLbOwn γh h ∗ ⌜lastInEpoch h k.2 = some x⌝))
+
+/-- **`le.mu`'s share `q` of the lessor's time ghost** (lease timing stage B), at the lease map `M` and
+`demotec`'s value `dc`: the share `q/2` of the epoch (the apply thread holds the other half, `epochHalf`). -/
+def lessorTimeMu (γl : GName) (_M : GMap w64 Loc) (_dc : GoChan) (q : Qp) : IProp GF :=
+  iprop(∃ (γt : LessorTimeNames) (ε : Nat), lessorPinT γl γt ∗ monoNatAuthOwn γt.ep q.half ε)
+
 /-- **The lessor `γl`'s reader-side invariant** (persistent); (lease-timing, 2026-12-08) and its reader
 pool's invariant (`lessorPoolBody`, its copies' predicate left open: `lessorRdOf` is defined from the
 lessor's lock's, which names this), whose level-0 tokens a lease's expiry pool counts with its own
@@ -686,10 +879,12 @@ The pool's invariant is here at some `R` (`∃ R`), while `lessorRdPool`'s and `
 `lessorRdOf γl`. Harmless: both bodies hold the pool's whole counter `ownTokAuth (lrnPool γr) b` (full fraction,
 exclusive), allocated once by `NewLessor`, so at most one invariant at `lessorPoolN` with that name can be
 allocated and the two are the same; and the proofs that open it through `lessorRdInv` (`leaseExp_borrow`) only
-count its loans and level-0 tokens, never take or give an `R`. -/
+count its loans and level-0 tokens, never take or give an `R`. (Lease timing stage B, 2026-12-08) And the
+lessor's time invariant (`lessorTimeInv`). -/
 def lessorRdInv (γl : GName) : IProp GF :=
   iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ inv lessorRdN (lessorRdBody γr) ∗
-    ∃ R : IProp GF, inv lessorPoolN (lessorPoolBody (lrnPool γr) (lrnStock γr) R))
+    (∃ R : IProp GF, inv lessorPoolN (lessorPoolBody (lrnPool γr) (lrnStock γr) R)) ∗
+    inv lessorTimeN (lessorTimeInv γl (lrnTime γr)))
 
 instance lessorRdInv_persistent (γl : GName) : Persistent (lessorRdInv (GF := GF) γl) := by
   unfold lessorRdInv; infer_instance
@@ -1501,7 +1696,8 @@ fraction of the backend `b` (the other half its user's, `lessorBeOn`: `Recover` 
 `Renew`, which holds only the lessor's invariant, reaches it); (prove-ps2-newlessor3, 2026-11-21)
 the expiry notifier through its cell: half the field's share (`q/2`) and the cell's share
 (`notifShare`), the notifier itself in the cell (until then `↦{q} np ∗ notifierAt np q`, which the
-expiry loop, a reader that writes the notifier, cannot use). -/
+expiry loop, a reader that writes the notifier, cannot use); (lease timing stage B, 2026-12-08) and its share of
+the time ghost (`lessorTimeMu`). -/
 def lessorExtra (lp : Loc) (γl : GName) (M : GMap w64 Loc) (q : Qp) : IProp GF :=
   iprop(∃ (dc : GoChan) (np : Loc) (h : GoSlice) (hx : List (Loc × w64)) (b : GoInterface),
     lF go!"demotec" lp ↦{DFrac.own q} dc ∗
@@ -1509,7 +1705,7 @@ def lessorExtra (lp : Loc) (γl : GName) (M : GMap w64 Loc) (q : Qp) : IProp GF 
     lF go!"leaseCheckpointHeap" lp ↦{DFrac.own q} h ∗ queueAt h hx q ∗
     lF go!"cp" lp ↦{DFrac.own q} func.nil ∗
     ([∗map] id ↦ l ∈ M, leaseMeta id l q) ∗
-    lF go!"b" lp ↦{DFrac.own q.half} b ∗ demoteTie γl q dc ∗ lessorStopRecv lp)
+    lF go!"b" lp ↦{DFrac.own q.half} b ∗ demoteTie γl q dc ∗ lessorStopRecv lp ∗ lessorTimeMu γl M dc q)
 
 /-- **What `le.mu` guards** at fraction `q`: the lease map `M` (whose domain is the live set
 `L`; the lessor's share of it, `q/2`, and of the ghost map's authority), half of the item map
@@ -1894,6 +2090,19 @@ theorem lessorPinR_agree (γl : GName) (γr γr' : LessorRdNames) :
   ipureintro
   have h2 := H.2
   cases h2; rfl
+
+/-- The lessor's time names are unique. -/
+theorem lessorPinT_agree (γl : GName) (γt γt' : LessorTimeNames) :
+    lessorPinT (GF := GF) γl γt ∗ lessorPinT γl γt' ⊢ ⌜γt = γt'⌝ := by
+  unfold lessorPinT
+  iintro ⟨⟨%γr, #H1, %E1⟩, ⟨%γr', #H2, %E2⟩⟩
+  ihave %E := lessorPinR_agree γl γr γr' $$ [$H1 $H2]
+  ipureintro; subst E; rw [← E1, ← E2]
+
+/-- (Lease timing stage B, milestone 1) `le.mu`'s time share does not yet depend on the map or `demotec`. -/
+theorem lessorTimeMu_irr (γl : GName) (M M' : GMap w64 Loc) (dc dc' : GoChan) (q : Qp) :
+    lessorTimeMu (GF := GF) γl M dc q ⊢ lessorTimeMu γl M' dc' q := by
+  unfold lessorTimeMu; exact .rfl
 
 /-- **The `ttl` field of a lease found in the history is the lessor's TTL of its id there** (the
 lease-expiry plan's R5, 2026-11-04): what a reader that looked a lease up and read its `ttl`
@@ -2320,7 +2529,7 @@ theorem leaseExpPool_init (γl : GName) (R : IProp GF) (E : CoPset) :
       ([∗list] _x ∈ List.replicate (sync.rwmutex.actualMaxReaders.toNat - 1) (), R) ⊢
       |={E}=> □ (⌜threadBound GF ≤ 2 ^ 30 - 1⌝ → ∃ γe γd : GName, leaseExpPool γl γe γd R) := by
   unfold lessorRdInv
-  iintro ⟨⟨%γr, #Hpr, -, %RL, #HpL⟩, Hrest⟩
+  iintro ⟨⟨%γr, #Hpr, -, ⟨%RL, #HpL⟩, -⟩, Hrest⟩
   by_cases hb : threadBound GF ≤ 2 ^ 30 - 1
   · have hn : threadBound GF ≤ 0 + 0 + (sync.rwmutex.actualMaxReaders.toNat - 1) + 1 := by
       rw [sync.rwmutex.actualMaxReaders_unseal]; simp; omega

@@ -25,6 +25,7 @@ step 2 of its order of work). Lean-first (no Rocq counterpart). No users yet: th
 module
 
 public import GooseLang.Ext.Clock.RealTime
+public import Perennial.Std.Countable
 
 @[expose] public section
 
@@ -359,6 +360,32 @@ theorem ack_promise_le {c a : w64 × Nat} {τ0 : Rat} {δ D T : Int} (h0 : τ0 �
   rw [hDT]
   unfold rho at hl hslack ⊢
   grind
+
+/-! ### Countable instances (the ghost state stores these values) -/
+
+/-- `Rat`, by its numerator and denominator. -/
+instance rat_countable : Pos.Countable Rat :=
+  countableOfLeftInverse (fun r : Rat => (r.num, r.den)) (fun p => mkRat p.1 p.2)
+    (fun r => Rat.mkRat_self r)
+
+/-- `XKind`, by its index. -/
+instance XKind.countable : Pos.Countable XKind :=
+  countableOfLeftInverse
+    (fun k : XKind => match k with | .promote => (0 : Nat) | .grant => 1 | .renew => 2)
+    (fun n => match n with | 0 => .promote | 1 => .grant | _ => .renew)
+    (fun k => by cases k <;> rfl)
+
+instance XEntry.countable : Pos.Countable XEntry :=
+  countableOfLeftInverse (fun x : XEntry => (x.ep, x.kind, x.m, x.E, x.a, x.t))
+    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2⟩) (fun _ => rfl)
+
+instance LessorTimeNames.countable : Pos.Countable LessorTimeNames :=
+  countableOfLeftInverse (fun γ : LessorTimeNames => (γ.ep, γ.xh, γ.sl, γ.ee, γ.es, γ.wv))
+    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2⟩) (fun _ => rfl)
+
+instance LessorTimeNames.decEq : DecidableEq LessorTimeNames := fun a b =>
+  decidable_of_iff ((a.ep, a.xh, a.sl, a.ee, a.es, a.wv) = (b.ep, b.xh, b.sl, b.ee, b.es, b.wv))
+    (by cases a; cases b; simp)
 
 end lease
 end EtcdGrove

@@ -8,6 +8,27 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-08: `lease.NewLessor.spec`/`specAt` (and `newLessor`'s): the lessor's time ghost, the saved predicates `W`/`Wp`/`Wg`, `epochHalf γl 0` and `epochEnded γl 0` (lease timing stage B, step 4's lease half, `notes/lease-stage-b.md` §2.1; branch `lease-s4lease/2026-12-08`)
+
+- **Spec.** `lease.NewLessor.spec`, `lease.NewLessor.specAt` (`Spec/go_etcd_io/etcd/server/v3/lease/NewLessor.lean`),
+  `lease.newLessor.spec`, `lease.newLessor.specAt` (`…/newLessor.lean`); no `SpecPlan/` counterpart names the
+  lessor's time ghost.
+- **Defect.** The post gives no epoch, no time names and no saved predicates: the lessor specs of stage B
+  (`Renew`'s token, `Expired`'s seal, `Promote`'s epoch, `Grant`'s primacy, M1–M3) cannot be stated over a lessor
+  `NewLessor` made.
+- **Evidence.** `notes/lease-stage-b.md` §1.2 (the ghost), §2.1 (`NewLessor.spec`'s row), §7 (this entry's draft).
+- **Change (as made).** `∀ … (Wl : GName → List w64 → Nat → IProp GF) (Wlp Wlg : GName → w64 → Nat → IProp GF)`,
+  quantified after `Lr` (`specAt`: after `γl`); post `+ lease.epochHalf γl 0 ∗ lease.epochEnded γl 0 ∗
+  lease.lessorTimePins γl Wl Wlp Wlg`. The definitions behind them (`InvLessor.lean`): `LessorRdNames` gains its
+  last component `lrnTime γr : LessorTimeNames`; `lessorRdInv` gains `inv lessorTimeN (lessorTimeInv γl (lrnTime
+  γr))`; `lessorExtra` gains `lessorTimeMu γl M dc q` (at this step the share `q/2` of the epoch; the primacy tie,
+  the histories' halves and the expiry tie come with the specs that keep them, each its own entry). The epoch starts
+  at `0` (claims start at `1`); `0`'s end is persistent at once (`demotec = nil` at boot).
+- **Who loses what.** Nobody: the post is stronger. The callers (`NewServer`, the restart, mvccfull's `runner.open`)
+  instantiate the predicates with `True` and drop the new outputs until round 2 gives the server's `W`/`Wp`/`Wg`
+  and threads `epochHalf` (#84 7516558413: "leave the server's instantiation to round 2").
+- **Decision.** Step 4's lease half, coordinator-E (#84 7516558413).
+
 ## 2026-12-07: `EtcdServer.leaseFreshRead.spec` takes no caller context (the fix's read runs at `s.ctx`), and `EtcdServer.leaseTimeToLiveAsPrimary.spec`'s answer has empty unknown fields and keys within `ttlKeysSmall` (the fork's `lease-fix4/2026-12-07`; lease timing S5 stage B, #90; closes the `sorry`s of `EtcdServer__leaseFreshRead.lean` and `EtcdServer__LeaseHandler.lean`)
 
 - **Spec.** `EtcdServer.leaseFreshRead.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseFreshRead.lean`)

@@ -87,7 +87,7 @@ theorem lease.lessor.Promote.wp_proof
   iunfold lessorMu at HR
   icases HR with ⟨%lm, %im, %M, %I, %rd0, %L, Hlm, HM, Him, HI, Hrdf, Ha, Hg, %HL, #Hsz, #Hls, Hx, Hhist⟩
   iunfold lessorExtra at Hx
-  icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr⟩
+  icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr, Htm⟩
   imod (notif_wopen lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot] with ⟨Hnp, Hnot, Hntk⟩
   (try wp_auto)
   -- (lease-fix11) the old `demotec`, if set, closed (`demote_close`), as `Demote` does: the variable
@@ -180,13 +180,14 @@ theorem lease.lessor.Promote.wp_proof
     (try wp_auto)
     by_cases hlt : sint.Z (W64 (GMap.size M)) < sint.Z rr
     · -- fewer leases than the revoke rate: no pile-up, return
-      simp only [hlt, decide_true]
+      simp only [hlt, _root_.decide_true]
       (try wp_auto)
       imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
-          Hmeta Hbl Hgv Hhist]
+          Hmeta Hbl Hgv Hhist Htm]
       · iframe #
         inext
+        ihave Htm := lessorTimeMu_irr (GF := GF) γl M M _ c 1 $$ Htm
         iunfold lessorMu
         iexists lm, im, M, I, rd0, L
         iframe
@@ -252,7 +253,7 @@ theorem lease.lessor.Promote.wp_proof
     obtain ⟨a0, Ha0⟩ : ∃ a0, ls'[0]? = some a0 :=
       ⟨_, List.getElem?_eq_getElem (by omega : 0 < ls'.length)⟩
     have Hb0 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z sl.len := by word
-    simp only [Hb0, and_self, ↓reduceIte]
+    simp only [Hb0, _root_.and_self, ↓reduceIte]
     wp_apply (wp_load_slice_index sl (sint.Z (W64 0)) (ls'.map Prod.fst) (DFrac.own 1) a0.1 (by word))
       $$ [$Hsl] as Hsl
     · ipureintro; rw [List.getElem?_map]; show (ls'[0]?).map _ = _; rw [Ha0]; rfl
@@ -283,7 +284,7 @@ theorem lease.lessor.Promote.wp_proof
       have Hlt : sint.nat n < ls'.length := by word
       obtain ⟨a, Ha⟩ : ∃ a, ls'[sint.nat n]? = some a := ⟨_, List.getElem?_eq_getElem Hlt⟩
       have Hbnd : 0 ≤ sint.Z n ∧ sint.Z n < sint.Z sl.len := ⟨Hn, Hif⟩
-      simp only [Hbnd, and_self, ↓reduceIte]
+      simp only [Hbnd, _root_.and_self, ↓reduceIte]
       wp_apply (wp_load_slice_index sl (sint.Z n) (ls'.map Prod.fst) (DFrac.own 1) a.1 Hn) $$ [$Hsl] as Hsl
       · ipureintro; rw [List.getElem?_map]; show (ls'[sint.nat n]?).map _ = _; rw [Ha]; rfl
       ihave #Hoa := BigSepL.bigSepL_lookup Ha $$ Hobjs'
@@ -358,9 +359,10 @@ theorem lease.lessor.Promote.wp_proof
       icases Hh with ⟨%h2, %hx2, Hh, Hhq⟩
       imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
-          Hmeta Hbl Hgv Hhist]
+          Hmeta Hbl Hgv Hhist Htm]
       · iframe #
         inext
+        ihave Htm := lessorTimeMu_irr (GF := GF) γl M M _ c 1 $$ Htm
         iunfold lessorMu
         iexists lm, im, M, I, rd0, L
         iframe

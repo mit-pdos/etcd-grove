@@ -74,7 +74,7 @@ theorem lease.lessor.Renew.wp_proof
   icases HR with ⟨%lm, %im, %M, %I', %rd0, %L', Hlm, HM, Him, HI, Hrdf, Ha, Hg, %HL, #Hsz, #Hls, Hx,
     Hhist⟩
   iunfold lessorExtra at Hx
-  icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr⟩
+  icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr, Htm⟩
   (try wp_auto)
   wp_apply (hPrim lp dc _) $$ [$Hpkg $Hdc] as Hdc
   by_cases hdc : dc = chan.nil
@@ -83,7 +83,7 @@ theorem lease.lessor.Renew.wp_proof
     simp only [decide_true, Bool.not_true, Bool.not_false]
     (try wp_auto)
     wp_apply +noauto sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp Hmeta
-        Hbl Hdt Hhist] as Hrd
+        Hbl Hdt Htm Hhist] as Hrd
     · inext
       iunfold lessorMu
       iexists lm, im, M, I', rd0, L'
@@ -117,7 +117,7 @@ theorem lease.lessor.Renew.wp_proof
     simp only [Option.getD_none]
     (try wp_auto)
     wp_apply +noauto sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp Hmeta
-        Hbl Hdt Hhist] as Hrd
+        Hbl Hdt Htm Hhist] as Hrd
     · inext
       iunfold lessorMu
       iexists lm, im, M, I', rd0, L'
@@ -152,7 +152,7 @@ theorem lease.lessor.Renew.wp_proof
     simp only [Hnn, decide_false]
     (try wp_auto)
     wp_apply +noauto sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp Hmeta
-        Hbl Hdt Hhist] as Hrd
+        Hbl Hdt Htm Hhist] as Hrd
     · inext
       iunfold lessorMu
       iexists lm, im, M, I', rd0, L'
@@ -246,7 +246,7 @@ theorem lease.lessor.Renew.wp_proof
     icases HR with ⟨%lm, %im, %M, %I, %rd0, %L, Hlm, HM, Him, HI, Hrdf, Ha, Hg, %HL, #Hsz, #Hls, Hx,
       Hhist⟩
     iunfold lessorExtra at Hx
-    icases Hx with ⟨%dc2, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr'⟩
+    icases Hx with ⟨%dc2, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr', Htm⟩
     imod (notif_wopen lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot] with ⟨Hnp, Hnot, Hntk⟩
     (try wp_auto)
     -- (lease-fix9, 2026-12-08) `if le.demotec != demotec`: a `Demote` (and any `Promote` after it) since the
@@ -257,7 +257,7 @@ theorem lease.lessor.Renew.wp_proof
       (try wp_auto)
       imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
-          Hmeta Hbl Hdt Hhist]
+          Hmeta Hbl Hdt Htm Hhist]
       · iframe #
         inext
         iunfold lessorMu
@@ -282,7 +282,7 @@ theorem lease.lessor.Renew.wp_proof
       (try wp_auto)
       imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
-          Hmeta Hbl Hdt Hhist]
+          Hmeta Hbl Hdt Htm Hhist]
       · iframe #
         inext
         iunfold lessorMu
@@ -328,7 +328,7 @@ theorem lease.lessor.Renew.wp_proof
         icases Hrc2 with ⟨%rc2, #Hrc2, #Hrr2⟩
         imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
         wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
-            Hmeta Hbl Hdt Hhist]
+            Hmeta Hbl Hdt Htm Hhist]
         · iframe #
           inext
           iunfold lessorMu
@@ -425,7 +425,7 @@ theorem lease.lessor.Renew.wp_proof
         · rw [if_neg hlater]; iexists e, oa0; iframe Hexp; iexact Hoa0
       imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
-          Hmeta Hbl Hdt Hhist]
+          Hmeta Hbl Hdt Htm Hhist]
       · iframe #
         inext
         iunfold lessorMu

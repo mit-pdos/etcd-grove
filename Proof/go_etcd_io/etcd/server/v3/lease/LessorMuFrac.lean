@@ -226,6 +226,30 @@ instance demoteTie_fractional (γl : GName) (dc : GoChan) : Fractional (fun q =>
       iapply ((ghostVar_half_fractional (GF := GF) _ dc).fractional q1 q2).2
       iframe
 
+/-- `le.mu`'s share of the time ghost (lease timing stage B). -/
+instance lessorTimeMu_fractional (γl : GName) (M : GMap w64 Loc) (dc : GoChan) :
+    Fractional (fun q => lessorTimeMu (GF := GF) γl M dc q) where
+  fractional q1 q2 := by
+    unfold lessorTimeMu
+    have hf := fun (γ : GName) (n : Nat) =>
+      (monoNatAuthOwn_fractional (GF := GF) γ n).fractional q1.half q2.half
+    refine ⟨?_, ?_⟩
+    · iintro ⟨%γt, %ε, #Hp, Ha⟩
+      rw [Qp_half_add]
+      icases (hf γt.ep ε).1 $$ Ha with ⟨Ha1, Ha2⟩
+      isplitl [Ha1]
+      · iexists γt, ε; iframe Hp Ha1
+      · iexists γt, ε; iframe Hp Ha2
+    · iintro ⟨⟨%γt, %ε, #Hp, Ha1⟩, ⟨%γt', %ε', #Hp', Ha2⟩⟩
+      ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+      subst E
+      ihave %E2 := monoNatAuthOwn_agree γt.ep q1.half q2.half ε ε' $$ Ha1 Ha2
+      obtain ⟨-, rfl⟩ := E2
+      iexists γt, ε
+      iframe Hp
+      rw [Qp_half_add]
+      iapply (hf γt.ep ε).2; iframe
+
 /-- The lessor's apply-side fields. -/
 instance lessorExtra_fractional (lp : Loc) (γl : GName) (M : GMap w64 Loc) :
     Fractional (fun q => lessorExtra (GF := GF) lp γl M q) where
@@ -234,7 +258,7 @@ instance lessorExtra_fractional (lp : Loc) (γl : GName) (M : GMap w64 Loc) :
     have hm := (fractional_bigSepM (PROP := IProp GF) (m := M)
       (Ψ := fun id l q => leaseMeta (GF := GF) id l q)).fractional q1 q2
     refine ⟨?_, ?_⟩
-    · iintro ⟨%dc, %np, %h, %hx, %b, Hdc, Hnp, Hns, Hh, Hq, Hcp, Hm, Hb, Hdt, #Hs⟩
+    · iintro ⟨%dc, %np, %h, %hx, %b, Hdc, Hnp, Hns, Hh, Hq, Hcp, Hm, Hb, Hdt, #Hs, Htm⟩
       icases (pt_frac _ dc q1 q2).1 $$ Hdc with ⟨Hdc1, Hdc2⟩
       icases (pt_frac_half _ np q1 q2).1 $$ Hnp with ⟨Hnp1, Hnp2⟩
       icases ((notifShare_fractional lp γl).fractional q1 q2).1 $$ Hns with ⟨Hns1, Hns2⟩
@@ -244,11 +268,12 @@ instance lessorExtra_fractional (lp : Loc) (γl : GName) (M : GMap w64 Loc) :
       icases hm.1 $$ Hm with ⟨Hm1, Hm2⟩
       icases (pt_frac_half _ b q1 q2).1 $$ Hb with ⟨Hb1, Hb2⟩
       icases ((demoteTie_fractional γl dc).fractional q1 q2).1 $$ Hdt with ⟨Hdt1, Hdt2⟩
-      isplitl [Hdc1 Hnp1 Hns1 Hh1 Hq1 Hcp1 Hm1 Hb1 Hdt1]
+      icases ((lessorTimeMu_fractional γl M dc).fractional q1 q2).1 $$ Htm with ⟨Htm1, Htm2⟩
+      isplitl [Hdc1 Hnp1 Hns1 Hh1 Hq1 Hcp1 Hm1 Hb1 Hdt1 Htm1]
       · iexists dc, np, h, hx, b; iframe; iframe #
       · iexists dc, np, h, hx, b; iframe; iframe #
-    · iintro ⟨⟨%dc, %np, %h, %hx, %b, Hdc, Hnp, Hns, Hh, Hq, Hcp, Hm, Hb, Hdt, #Hs⟩,
-        ⟨%dc', %np', %h', %hx', %b', Hdc', Hnp', Hns', Hh', Hq', Hcp', Hm', Hb', Hdt', -⟩⟩
+    · iintro ⟨⟨%dc, %np, %h, %hx, %b, Hdc, Hnp, Hns, Hh, Hq, Hcp, Hm, Hb, Hdt, #Hs, Htm⟩,
+        ⟨%dc', %np', %h', %hx', %b', Hdc', Hnp', Hns', Hh', Hq', Hcp', Hm', Hb', Hdt', -, Htm'⟩⟩
       icombine Hdc Hdc' gives %E1
       icombine Hnp Hnp' gives %E2
       icombine Hh Hh' gives %E3
@@ -274,7 +299,9 @@ instance lessorExtra_fractional (lp : Loc) (γl : GName) (M : GMap w64 Loc) :
       · iapply hm.2; iframe
       isplitl [Hb Hb']
       · iapply (pt_frac_half _ b q1 q2).2; iframe
-      iapply ((demoteTie_fractional γl dc).fractional q1 q2).2; iframe
+      isplitl [Hdt Hdt']
+      · iapply ((demoteTie_fractional γl dc).fractional q1 q2).2; iframe
+      iapply ((lessorTimeMu_fractional γl M dc).fractional q1 q2).2; iframe
 
 /-- The lessor's ghost map's contents name its names. -/
 theorem lessorGhost_inj (lp lp' : Loc) (a b a' b' : GName) (r r' : LessorRdNames) (L L' : List w64)
