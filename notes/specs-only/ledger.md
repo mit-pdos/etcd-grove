@@ -180,6 +180,28 @@ One entry per defect, newest first, in this format:
   - F5 cites `nonissues/etcd-wal-torn-tail-mid-sector.md` and `etcd-wal-torn-type-byte-unbootable.md`.
 - **Decision.** Pending coordinator-E's delta review.
 
+## 2026-12-08: hNS H7 N2 rev. 7: option (b) needs the slot's `.first` row keyed by `.only`/`.except` pairs; the approved row keys break N2's `.lent` and N3 at its call site (proposed, found at step 0; awaiting coordinator-E and etcd-grove-03)
+
+- **Specs:** N2 option (b) (entry "N2 rev. 6", decided #84 7505824086 item 2); texts in `notes/n3/h7-specs.md` §N2
+  "Rev. 7 (option (b))": `TouchDirAll.spec`'s `.absent` at `N = .only [name]`; `bootstrapSnapshot.spec`'s `.lent` at
+  `jm`'s `.only [snap]` claim.
+- **Defect:** the approved §N2 preamble, `dataKeepF` (`SrvKeep.lean:221`), `dataSubClaims` (`:170-172`) and T3's frozen
+  `dataHalfK` key the `.first` row's halves at `(jd, .except [])`, `(jm, .except [])`, `(js, .except [])`. While the
+  row is in the slot, no `(jd, .only [member])` or `(jm, .only [snap])` claim can exist (`NamesCoh.disj`), so no spine
+  to `member` or `member/snap`: (1) option (b)'s `.lent` call is impossible beside the live slot; (2) N3's
+  `removeBackendDurably.spec` (pre `osPathS R snapDir dq J`), called in `.first` with the row live (`e = false`), cannot
+  be called there either, independently of (b). (N3's spec itself is provable; the defect is at the call site.) Q-D
+  items 3 and 4 name no `jd`/`jm` keys and are unaffected.
+- **Proposed change:** the `.first` row holds the pairs `(jd, .only [member])`/`(jd, .except [member])` and
+  `(jm, .only [snap])`/`(jm, .except [snap])` (halves of each), in `dataKeepF`/`dataSubClaims` (etcd-grove-03's) and
+  the §N2 preamble; then either `dataHalfK` (T3, frozen; its axioms' hashes would move again) moves to the pairs, or
+  `bootstrap` merges the claims back before returning (`osNames_merge` needs whole claims: a ghost step whose crash the
+  slot's law must accept).
+- **Evidence:** the H7 n2os helper's step-0 check (no Lean edited; branch `nomode-n3-h7-n2os/2026-12-08` at
+  `2b75e70e3f`).
+- **Decision:** pending (coordinator-E; etcd-grove-03 for the slot row; T3 is frozen, so a `dataHalfK` change needs
+  coordinator-E's explicit OK).
+
 ## 2026-12-08: hNS H7 N1 rev. 7: option 1's error arms: three callee error arms carry no `¬FsNoErr` witness (proposed, found at the proof; awaiting coordinator-E's OK)
 
 - **Spec:** `wal.Unsaved.spec` with option 1 (entry "N1 rev. 6", decided #84 7505824086 item 1).
