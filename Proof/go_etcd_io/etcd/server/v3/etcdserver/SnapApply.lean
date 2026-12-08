@@ -121,7 +121,7 @@ thread's half of `s.be` and quarter of the ghost variable at `d'`. (2026-12-05, 
 open share swaps with them: the new backend's in (one of its pool's), the old one's out (for its `Close`), with the
 live flag that refutes the old share's closed case, given back. -/
 theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBReal) :
-    srvWTPool E γp ⊢ bemuP s E.γbe E.γlv 1 -∗ srvBeOwn s E -∗ srvBeRO d' -∗ srvWTStockInv γp.cnt d' -∗
+    srvWTPool E γp ⊢ bemuP s E.γbe E.γlv 1 -∗ srvBeOwnLent s E -∗ srvBeRO d' -∗ srvWTStockInv γp.cnt d' -∗
       apply.bkRT d' -∗ backend.bOpen d'.γB backend.rdOpen -∗ £ 1 -∗
       |={⊤}=> ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeAddr s ↦ srvBeIface d.be ∗
         (∃ d2 : mvcc.KBReal, ⌜bkKey d2 = bkKey d⌝ ∗ apply.bkRT d2) ∗ apply.bkRT d ∗ srvBeRO d ∗
@@ -133,7 +133,7 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
   iintro #Hp Hbm Hbo #Hro' #Hs' Hrt' HoN Hlc
   iunfold bemuP at Hbm
   icases Hbm with ⟨%d1, Hbe1, Hg1, -, Hop1⟩
-  iunfold srvBeOwn at Hbo
+  iunfold srvBeOwnLent at Hbo
   icases Hbo with ⟨%d, %Hd, Hbe2, Hg2, #Hro, Hpl, Hrtd, Hlv, -⟩
   icombine Hg1 Hg2 gives %Hag
   obtain ⟨-, Hk1⟩ := Hag

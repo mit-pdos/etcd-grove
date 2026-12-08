@@ -75,7 +75,7 @@ theorem wp_collect :
     EtcdGrove.etcd_cache.collect.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_cache.collect.wp_proof
 
-theorem context.wp_WithTimeoutBackground [HasExt clockExt] :
+theorem context.wp_WithTimeoutBackground [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.context.WithTimeoutBackground.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithTimeoutBackground.wp_proof
 
@@ -99,7 +99,7 @@ theorem wp_checkProgress :
     EtcdGrove.etcd_cache.checkProgress.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_cache.checkProgress.wp_proof
 
-theorem wp_Main [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_cache.Main.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_cache.Main.wp_proof etcdstart.wp_GenAll etcdstart.wp_Writer etcdstart.wp_MaxRev wp_collect etcdstart.wp_Check zap.wp_NewNop etcdstart.wp_StartPeriodicServer etcdstart.wp_Serve etcdstart.wp_NewClient context.wp_ErrAny client.v3.watcher.wp_Watch v3.wp_WithPrefix v3.wp_WithRev client.v3.watcher.wp_RequestProgress wp_New Cache.wp_Watch Cache.wp_Get context.wp_WithTimeoutBackground wp_checkGet Cache.wp_RequestProgress wp_awaitProgress wp_checkProgress mvcc.api.mvccApi_names_nonempty_law_holds mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
 

@@ -79,7 +79,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt go_etcd_io.bbolt.internal.comm
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable [ExtSemantics fsExt] [FsSemOk] [hos : HasExt fsExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
@@ -217,7 +217,7 @@ private theorem cm_keep_pure {Q : IProp GF} {P : Prop} (h : Q ⊢ ⌜P⌝) : Q �
   ipureintro; exact HP
 
 set_option maxHeartbeats 1600000 in
-theorem Tx.Commit_err.wp_proof' [HasExt clockExt]
+theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_Assert : internal.common.Assert.spec (GF := GF) (hG := hG))
     (wp_ID : Tx.ID.spec (GF := GF) (hG := hG))
     (wp_rebalance : Bucket.rebalance.spec (GF := GF) (hG := hG))

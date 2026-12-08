@@ -30,24 +30,24 @@ roots \bv3rpc\.(watch_handler|watch_streamHandlerOk|etcd_watchMethodOk|etcd_watc
 roots \bclient\.watchClient_Watch$
 roots \bv3rpc\.(new_stream_interceptor|etcd_watch_served_etcd_chain)$
 roots \bclient\.(client_watcher_rangeWatcher|client_newWatcher_rangeWatcher|client_watcher_etcdWatcher|client_watcher_progressNotifier)$
-axiom context.WithCancelValCtx.wp_proof
-axiom go_humanize.Bytes.wp_proof
-axiom grpc.ClientConn.NewStream.wp_proof
-axiom promSrvMetrics
-axiom prometheus.CounterVec.WithLabelValues.wp_proof
-axiom proto.EqualStatus.wp_proof
-axiom proto.Marshal.wp_proof
-axiom proto.Unmarshal.wp_proof
-axiom rand.Int63n.wp_proof
-axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom sort.SliceIsSorted.wp_proof
-axiom streamKeyFromCtx.wp_proof
-axiom strings.ToLower.wp_proof
-axiom traceutil.Tracer.Start.wp_proof
-axiom v3rpc.ctxCauseOk_cancellable
-axiom v3rpc.pbWatchRequestT_reg
-axiom v3rpc.pbWatchResponseT_reg
-axiom zap.Stack.wp_proof
+axiom context.WithCancelValCtx.wp_proof 3695396806065306149
+axiom go_humanize.Bytes.wp_proof 5174267218919380716
+axiom grpc.ClientConn.NewStream.wp_proof 6976918323945430569
+axiom promSrvMetrics 2843698648085656926
+axiom prometheus.CounterVec.WithLabelValues.wp_proof 5520084598908844104
+axiom proto.EqualStatus.wp_proof 13050271545544816380
+axiom proto.Marshal.wp_proof 11943625347204492859
+axiom proto.Unmarshal.wp_proof 12680913170551356688
+axiom rand.Int63n.wp_proof 14958030310779888868
+axiom reflect.DeepEqual.wp_proof_pgidSet 10492863583461222264
+axiom sort.SliceIsSorted.wp_proof 1585193538584399230
+axiom streamKeyFromCtx.wp_proof 12668107459667550574
+axiom strings.ToLower.wp_proof 424835582755464723
+axiom traceutil.Tracer.Start.wp_proof 5924908082852279470
+axiom v3rpc.ctxCauseOk_cancellable 14765417591160664352
+axiom v3rpc.pbWatchRequestT_reg 12495482254657286662
+axiom v3rpc.pbWatchResponseT_reg 15854247770125511315
+axiom zap.Stack.wp_proof 2196566073518390809
 opaque grpcCliPI
 opaque grpcSrvPI
 opaque mvcc.kvEncode

@@ -65,7 +65,7 @@ end defs
 
 section pred
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -170,7 +170,7 @@ theorem big_fresh_none (γt γf : GName) (m : GMap GoString GoString) (t : GoStr
     exact absurd rfl Hne
 
 /-- `tm.resetSimpleToken(token)`: the keeper's map, kept. -/
-theorem keeper_reset [HasExt clockExt] (k : Loc) (token : GoString) :
+theorem keeper_reset [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (k : Loc) (token : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.time ∗ keeperMap (GF := GF) k }}
       (App (Val #(methods (go.GoType.PointerType simpleTokenTTLKeeper.ty) go!"resetSimpleToken" #k))
         (Val #token))
@@ -196,7 +196,7 @@ theorem keeper_reset [HasExt clockExt] (k : Loc) (token : GoString) :
   iunfold keeperMap; iexists km, tm, ttl; iframe #; iexact Htm
 
 /-- `tm.addSimpleToken(token)`: the keeper's map, kept. -/
-theorem keeper_add [HasExt clockExt] (k : Loc) (token : GoString) :
+theorem keeper_add [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (k : Loc) (token : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.time ∗ keeperMap (GF := GF) k }}
       (App (Val #(methods (go.GoType.PointerType simpleTokenTTLKeeper.ty) go!"addSimpleToken" #k))
         (Val #token))
@@ -228,7 +228,7 @@ instance simpleWaitOk_persistent (p : Loc) (γy : GName) :
   unfold simpleWaitOk; infer_instance
 
 /-- **`info`**: a token the map holds was issued to the user it maps to. -/
-theorem tokenSimple_info_of [HasExt clockExt] (P : IProp GF) [Persistent P] (p : Loc) (γt γf : GName)
+theorem tokenSimple_info_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (P : IProp GF) [Persistent P] (p : Loc) (γt γf : GName)
     (γa : AuthNames) (hγt : γa.tok = γt) (ctx : GoInterface) (token : GoString) (rev : w64)
     (hValid : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ P }}
       (App (App (Val (p @!! go.GoType.PointerType tokenSimple.ty @!! go!"isValidSimpleToken"))
@@ -317,7 +317,7 @@ theorem tokenSimple_info_of [HasExt clockExt] (P : IProp GF) [Persistent P] (p :
     ipureintro; rfl
 
 /-- **`assignSimpleTokenToUser`**, with the right to issue `tok`: `tok` issued to `user`. -/
-theorem tokenSimple_assignToUser [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
+theorem tokenSimple_assignToUser [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
     (hγf : γa.fresh = γf) (user tok : GoString) (hsh : tokShape tok) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk p γt γf ∗
         tokFresh γa tok }}
@@ -385,7 +385,7 @@ theorem tokenSimple_assignToUser [HasExt clockExt] (p : Loc) (γt γf : GName) (
   iexact Hiss
 
 /-- **`assign`**, on an `Authenticate` context: a token issued to the user, or an error. -/
-theorem tokenSimple_assign [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
+theorem tokenSimple_assign [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
     (hγf : γa.fresh = γf) (ctx : GoInterface) (user : GoString) (rev : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk p γt γf ∗
         authnCtx (.on γa) ctx }}
@@ -535,7 +535,7 @@ theorem tokenSimple_isValid (p : Loc) (γy : GName) (ci : GoInterfaceOk) (token 
 
 /-- **`info` on a context** (the auth plan's S5c; over `auth.ctxDoneRecv` since auth-schema-fix S1):
 a token the map holds was issued to the user it maps to (`tokenSimple_isValid`). -/
-theorem tokenSimple_info_ctx [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
+theorem tokenSimple_info_ctx [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
     (ci : GoInterfaceOk) (token : GoString) (rev : w64)
     (Φ : val → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk p γt γf ∗

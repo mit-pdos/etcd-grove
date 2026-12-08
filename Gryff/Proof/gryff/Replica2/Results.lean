@@ -408,17 +408,17 @@ theorem handlePrepareReply.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
     epHandlerSpec γ ρ k r h go!"handlePrepareReply" (.prepareReply m) := by
   exact h3.handlePrepareReply_wp_frozen γ ρ k r h m -- unit H3
 
-theorem handleAcceptReply.wp [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
+theorem handleAcceptReply.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.AcceptReplyM) :
     epHandlerSpec γ ρ k r h go!"handleAcceptReply" (.acceptReply m) := by
   exact handleAcceptReply_spec γ ρ k r h m -- unit H2c
 
-theorem handlePreAcceptReply.wp [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
+theorem handlePreAcceptReply.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.PreAcceptReplyM) :
     epHandlerSpec γ ρ k r h go!"handlePreAcceptReply" (.preAcceptReply m) := by
   exact handlePreAcceptReply_spec γ ρ k r h m -- unit H2c2
 
-theorem handlePreAcceptOK.wp [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
+theorem handlePreAcceptOK.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.PreAcceptOKM) :
     epHandlerSpec γ ρ k r h go!"handlePreAcceptOK" (.preAcceptOK m) := by
   exact handlePreAcceptOK_spec γ ρ k r h m -- unit H2c2
@@ -491,7 +491,7 @@ type assertion (the element's kind is its channel's), the resolution (`resolve*`
 (`critical_step`, its `£ 2` from the iteration's pure steps before the resolution: `wp_pure_lc`),
 the handler (`stepSpec`), `Unlock` with `lockedAt` at `t ++ [e]`. The cases
 without an event (`slowClockChan`, the channels nothing sends to) have a `False` element. -/
-theorem Loop.wp [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h sc : Loc)
+theorem Loop.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h sc : Loc)
     (γsc : ChanNames) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗ handlerOf r h ∗
         isChanBag γsc sc (fun _ : Bool => iprop(False)) ∗ loopTok γ ρ k r }}
@@ -514,7 +514,7 @@ theorem Loop.wp [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
 
 /-- **`run()`** (the goroutine `NewReplica` starts): `ConnectToPeers`, the `SetForceWrite` and
 `WaitForClientConnections` goroutines, then `Loop` forever (`Shutdown` is false for good). -/
-theorem run.wp [HasExt clockExt] (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG)) (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc) :
+theorem run.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG)) (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ connectRes γ ρ k r gR }}
       (App (repM r go!"run") (Val #()))
@@ -531,7 +531,7 @@ replica is complete: `isExec`, the lock possibly in its boot state): the scan un
 (`recoverChanP`, with `epaxosOwn_crtLb`) for an instance missing too long. No credit budget: each
 execution's `£ 2` comes from its own loop iteration's pure steps (`strongconnect.wp`'s "Later
 credits"). -/
-theorem executeCommands.wp [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
+theorem executeCommands.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (xs : XS) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isExec γ ρ k r h ∗
         execPriv2 ρ h xs [] ∗ ⌜xs.1 = [] ∧ ∀ u, xs.numF u = 0⌝ }} -- H-X-2 (b)
@@ -558,7 +558,7 @@ steps before its `resolveExec` (the range loop's index test and increment, the `
 comparison and its `for` test, the `w.lb != nil` test), at least two after the previous member's
 `critical_step`. So credits are per iteration, not per call; the same holds in `Loop` (the
 `select`'s dispatch and the type assertion step before `resolve*`). -/
-theorem strongconnect.wp [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h ex mtx : Loc)
+theorem strongconnect.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h ex mtx : Loc)
     (p : ProphId) (t : List Ev) (xs : XS) (S : List replica.Node) (idx : Nat)
     (Gs : List replica.Node) (vn : replica.Node) (v idxp : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isExec γ ρ k r h ∗

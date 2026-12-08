@@ -73,7 +73,7 @@ set_option goose.wp.extras true
 
 /-- **encoding/json's first initialization**: the registry allocated, `codecMu`'s mutex made over
 `codecInv` (half of `codec`'s nil), the other half returned: `codecFresh`. -/
-theorem boot_json [HasExt clockExt] [HasExt reflectExt] :
+theorem boot_json [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     {{ ownInitializing (gOff bootS4 G) }}
       (App (Val encoding.json.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp GF) jsonPkg ∗
@@ -112,7 +112,7 @@ theorem boot_json [HasExt clockExt] [HasExt reflectExt] :
 
 /-- `network`'s first initialization: its body as the generated one, encoding/json's run the
 first (`boot_json`); returns `codecFresh`. -/
-theorem boot_network [HasExt clockExt] [HasExt reflectExt] :
+theorem boot_network [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     {{ ownInitializing (gOff bootS3 G) }}
       (App (Val pkg.network.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp GF) networkPkg ∗
@@ -158,7 +158,7 @@ theorem boot_network [HasExt clockExt] [HasExt reflectExt] :
 
 /-- `replica`'s first initialization: its body as the generated one, `network`'s run the first
 (`boot_network`); returns `codecFresh`. -/
-theorem boot_replica [HasExt clockExt] [HasExt reflectExt] :
+theorem boot_replica [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     {{ ownInitializing (gOff bootS2 G) }}
       (App (Val pkg.replica.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp GF) replicaPkg ∗
@@ -195,7 +195,7 @@ theorem boot_replica [HasExt clockExt] [HasExt reflectExt] :
 
 /-- **`vsrnet`'s first initialization**: its body as the generated one, `replica`'s run the first
 (`boot_replica`); returns `codecFresh`. -/
-theorem boot_vsrnet [HasExt clockExt] [HasExt reflectExt] :
+theorem boot_vsrnet [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     {{ ownInitializing (gOff bootS1 G) }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp GF) vsrnetPkg ∗

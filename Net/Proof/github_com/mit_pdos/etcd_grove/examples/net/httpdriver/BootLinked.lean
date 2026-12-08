@@ -60,7 +60,7 @@ include hk HEnv
 set_option goose.wp.extras true
 
 /-- **`httpdriver`'s first initialization** (see the file header). -/
-theorem boot_httpdriver [HasExt clockExt] [HasExt reflectExt] :
+theorem boot_httpdriver [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     {{ ownInitializing (gOff ownedPkgs G) }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗

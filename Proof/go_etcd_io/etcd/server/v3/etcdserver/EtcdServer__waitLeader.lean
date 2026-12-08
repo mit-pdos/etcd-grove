@@ -33,7 +33,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem EtcdServer.waitLeader.wp_proof [HasExt clockExt]
+theorem EtcdServer.waitLeader.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hLead : EtcdServer.Leader.spec (GF := GF) (hG := hG))
     (hMem : membership.RaftCluster.Member.spec (GF := GF) (hG := hG)) :
     EtcdServer.waitLeader.spec (GF := GF) (hG := hG) := by

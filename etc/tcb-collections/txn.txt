@@ -6,17 +6,17 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/(Link|Results)\.lean$
-axiom NewLoggableTxnRequest.wp_proof
-axiom context.WithValue.wp_proof
-axiom go_humanize.Bytes.wp_proof
-axiom prometheus.HistogramVec.WithLabelValues.wp_proof
-axiom proto.Marshal.wp_proof
-axiom proto.Size.wp_proof
-axiom proto.Unmarshal.wp_proof
-axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom sort.SliceIsSorted.wp_proof
-axiom strings.ToLower.wp_proof
-axiom zap.Stack.wp_proof
+axiom NewLoggableTxnRequest.wp_proof 1201769159134114412
+axiom context.WithValue.wp_proof 865170243002757492
+axiom go_humanize.Bytes.wp_proof 5174267218919380716
+axiom prometheus.HistogramVec.WithLabelValues.wp_proof 4453989894501357151
+axiom proto.Marshal.wp_proof 11943625347204492859
+axiom proto.Size.wp_proof 10188431579492722002
+axiom proto.Unmarshal.wp_proof 12680913170551356688
+axiom reflect.DeepEqual.wp_proof_pgidSet 10492863583461222264
+axiom sort.SliceIsSorted.wp_proof 1585193538584399230
+axiom strings.ToLower.wp_proof 424835582755464723
+axiom zap.Stack.wp_proof 2196566073518390809
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque prometheus.vecLabels

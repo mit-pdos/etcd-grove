@@ -49,7 +49,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 (see the file header), for a non-empty prefix (`watcher.Watch.spec`'s
 prefix-watch condition): the channel `Watch` returns, its elements etcd's
 (`etcdWatchElem_of_km`). -/
-theorem isEtcdWatcher_of_km [HasExt clockExt] [HasExt reflectExt] (w : Loc) (γ : KMNames) (pfx : GoString) (hp : pfx ≠ []) :
+theorem isEtcdWatcher_of_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (w : Loc) (γ : KMNames) (pfx : GoString) (hp : pfx ≠ []) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗ isKvWatcher w γ.kv ∗ kmInv γ ⊢
@@ -112,7 +112,7 @@ theorem isEtcdWatcher_of_km [HasExt clockExt] [HasExt reflectExt] (w : Loc) (γ 
 
 /-- **A client watcher of etcd's KV is the cache's progress notifier** (`isKvWatcher`'s client
 watcher, `isEtcdProgressNotifier_of_watcher`). -/
-theorem isEtcdProgressNotifier_of_km [HasExt clockExt] [HasExt reflectExt] (w : Loc) (γk : KVNames) :
+theorem isEtcdProgressNotifier_of_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (w : Loc) (γk : KVNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗ isKvWatcher w γk ⊢

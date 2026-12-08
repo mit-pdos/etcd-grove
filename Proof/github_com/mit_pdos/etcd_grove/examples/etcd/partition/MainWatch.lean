@@ -116,7 +116,7 @@ theorem WkLog.keysNodup {P : List (GoString × GoString)} {L : mvcc.Log} (h : Wk
   · obtain ⟨k, v, -, rfl⟩ := h.2 j cs h2 hj
     simp
 
-theorem MainWatch.wp_proof [HasExt clockExt] [HasExt reflectExt]
+theorem MainWatch.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (wp_GenAll : etcdstart.GenAll.spec (GF := GF) (hG := hG))
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_startCluster : startCluster.spec (GF := GF) (hG := hG))

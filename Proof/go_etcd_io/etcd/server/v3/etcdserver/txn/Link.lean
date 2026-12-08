@@ -121,7 +121,7 @@ theorem traceutil.Trace.wp_IsEmpty :
     EtcdGrove.traceutil.Trace.IsEmpty.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Trace.IsEmpty.wp_proof
 
-theorem traceutil.wp_newTrace [HasExt clockExt] :
+theorem traceutil.wp_newTrace [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.traceutil.newTrace.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.newTrace.wp_proof
 
@@ -157,11 +157,11 @@ theorem traceutil.Trace.wp_enableStep :
     EtcdGrove.traceutil.Trace.enableStep.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Trace.enableStep.wp_proof
 
-theorem traceutil.Trace.wp_Step [HasExt clockExt] :
+theorem traceutil.Trace.wp_Step [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.traceutil.Trace.Step.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Trace.Step.wp_proof
 
-theorem traceutil.Trace.wp_StepWithFunction [HasExt clockExt] :
+theorem traceutil.Trace.wp_StepWithFunction [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.traceutil.Trace.StepWithFunction.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Trace.StepWithFunction.wp_proof traceutil.Trace.wp_disableStep traceutil.Trace.wp_enableStep traceutil.Trace.wp_Step
 
@@ -285,11 +285,11 @@ theorem zap.Logger.wp_Warn :
     EtcdGrove.zap.Logger.Warn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Logger.Warn.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
 
-theorem wp_warnOfExpensiveGenericRequest [HasExt clockExt] :
+theorem wp_warnOfExpensiveGenericRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.warnOfExpensiveGenericRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.warnOfExpensiveGenericRequest.wp_proof zap.wp_Duration zap.wp_String zap.wp_Error zap.Logger.wp_Warn
 
-theorem wp_WarnOfExpensiveReadOnlyRangeRequest [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_WarnOfExpensiveReadOnlyRangeRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.txn.WarnOfExpensiveReadOnlyRangeRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.WarnOfExpensiveReadOnlyRangeRequest.wp_proof wp_isNil wp_warnOfExpensiveGenericRequest
 
@@ -305,7 +305,7 @@ theorem RangeResponse.wp_GetKvs :
     EtcdGrove.RangeResponse.GetKvs.spec (GF := GF) (hG := hG) :=
   EtcdGrove.RangeResponse.GetKvs.wp_proof
 
-theorem wp_WarnOfExpensiveReadOnlyTxnRequest [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_WarnOfExpensiveReadOnlyTxnRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.txn.WarnOfExpensiveReadOnlyTxnRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof wp_NewLoggableTxnRequest wp_isNil ResponseOp.wp_GetResponseRange RangeResponse.wp_GetKvs wp_warnOfExpensiveGenericRequest
 
@@ -333,7 +333,7 @@ theorem zap.wp_Int32 :
     EtcdGrove.zap.Int32.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Int32.wp_proof
 
-theorem zap.Logger.wp_Panic [HasExt clockExt] :
+theorem zap.Logger.wp_Panic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.zap.Logger.Panic.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Logger.Panic.wp_proof zap.internal.pool.Pool.wp_Get
 
@@ -352,15 +352,15 @@ theorem context.wp_WithValue :
     EtcdGrove.context.WithValue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithValue.wp_proof
 
-theorem traceutil.wp_EnsureTrace [HasExt clockExt] :
+theorem traceutil.wp_EnsureTrace [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.traceutil.EnsureTrace.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.EnsureTrace.wp_proof traceutil.wp_Get traceutil.Trace.wp_IsEmpty traceutil.wp_newTrace context.wp_WithValue
 
-theorem wp_deleteRange [HasExt clockExt] :
+theorem wp_deleteRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.deleteRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.deleteRange.wp_proof mvcc.api.mvccApi_shapes_law wp_mkGteRange
 
-theorem wp_DeleteRange [HasExt clockExt] :
+theorem wp_DeleteRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.DeleteRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.DeleteRange.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds traceutil.wp_EnsureTrace wp_deleteRange
 
@@ -372,19 +372,19 @@ theorem wp_IsTxnSerializable :
     EtcdGrove.txn.IsTxnSerializable.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.IsTxnSerializable.wp_proof RequestOp.wp_GetRequestRange
 
-theorem wp_getPrevKV [HasExt clockExt] :
+theorem wp_getPrevKV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.getPrevKV.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.getPrevKV.wp_proof mvcc.api.mvccApi_shapes_law traceutil.Trace.wp_StepWithFunction context.wp_TODO
 
-theorem wp_checkAndGetPrevKV [HasExt clockExt] :
+theorem wp_checkAndGetPrevKV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.checkAndGetPrevKV.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.checkAndGetPrevKV.wp_proof wp_getPrevKV
 
-theorem wp_put [HasExt clockExt] :
+theorem wp_put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.put.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.put.wp_proof mvcc.api.mvccApi_shapes_law traceutil.wp_Get traceutil.Trace.wp_AddField
 
-theorem wp_Put [HasExt clockExt] :
+theorem wp_Put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.Put.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.Put.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds traceutil.wp_EnsureTrace proto.wp_Size wp_checkLease wp_checkAndGetPrevKV wp_put
 
@@ -396,27 +396,27 @@ theorem wp_compareKV :
     EtcdGrove.txn.compareKV.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.compareKV.wp_proof wp_compareInt64
 
-theorem wp_applyCompare [HasExt clockExt] :
+theorem wp_applyCompare [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.applyCompare.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.applyCompare.wp_proof mvcc.api.mvccApi_shapes_law context.wp_TODO wp_mkGteRange wp_compareKV
 
-theorem wp_applyCompares [HasExt clockExt] :
+theorem wp_applyCompares [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.applyCompares.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.applyCompares.wp_proof wp_applyCompare
 
-theorem wp_compareToPath [HasExt clockExt] :
+theorem wp_compareToPath [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.compareToPath.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.compareToPath.wp_proof wp_applyCompares
 
-theorem wp_checkRange [HasExt clockExt] :
+theorem wp_checkRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.checkRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.checkRange.wp_proof mvcc.api.mvccApi_shapes_law
 
-theorem wp_checkPut [HasExt clockExt] :
+theorem wp_checkPut [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.checkPut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.checkPut.wp_proof wp_checkLease wp_checkAndGetPrevKV
 
-theorem wp_checkTxn [HasExt clockExt] :
+theorem wp_checkTxn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.checkTxn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.checkTxn.wp_proof wp_checkRange wp_checkPut
 
@@ -424,27 +424,27 @@ theorem wp_newTxnResp :
     EtcdGrove.txn.newTxnResp.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.newTxnResp.wp_proof
 
-theorem wp_executeRange [HasExt clockExt] :
+theorem wp_executeRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.executeRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.executeRange.wp_proof mvcc.api.mvccApi_shapes_law traceutil.wp_Get wp_rangeLimit wp_mkGteRange wp_filterRangeResults wp_sortRangeResults traceutil.Trace.wp_Step wp_asembleRangeResponse
 
-theorem wp_executeTxn [HasExt clockExt] :
+theorem wp_executeTxn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.executeTxn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.executeTxn.wp_proof mvcc.api.mvccApi_shapes_law traceutil.wp_Get traceutil.Trace.wp_StartSubTrace wp_executeRange traceutil.Trace.wp_StopSubTrace proto.wp_Size wp_getPrevKV wp_put wp_deleteRange fmt.wp_ErrorfWrap
 
-theorem wp_txn [HasExt clockExt] :
+theorem wp_txn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.txn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.txn.wp_proof mvcc.api.mvccApi_shapes_law wp_newTxnResp wp_executeTxn zap.wp_Error zap.Logger.wp_Error
 
-theorem wp_Txn [HasExt clockExt] :
+theorem wp_Txn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.Txn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.Txn.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds traceutil.wp_EnsureTrace wp_IsTxnReadonly traceutil.Trace.wp_StepWithFunction wp_compareToPath traceutil.Trace.wp_AddField wp_checkTxn traceutil.Trace.wp_Step mvcc.api.mvccApi_NewReadOnlyTxnWrite_wp_api wp_txn
 
-theorem wp_Range [HasExt clockExt] :
+theorem wp_Range [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.Range.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.Range.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds traceutil.wp_EnsureTrace wp_RangeSecObserve wp_executeRange
 
-theorem wp_Count [HasExt clockExt] :
+theorem wp_Count [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.Count.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.Count.wp_proof wp_Range
 

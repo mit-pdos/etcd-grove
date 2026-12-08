@@ -1,0 +1,19 @@
+# d6 steps a1 and a2 (isServerCI generic in the link; srvImgIr, srvRow; srvShare's half split into two quarters, the
+# row's quarter beside the backend in srvBeOwn until the row is published): the axioms whose statements reach the
+# changed or new names, definitions unfolded (`nomention`; etc/tcb-report.py --help). Run at lean aeec3c64ce and after
+# the edit; the `mention AXIOM NAME` lines must be the same set. (`srvShare` also matches etcdapi's `srvShare`, a
+# different definition: its lines, if any, are the same before and after.)
+# `axioms ^$`: no axiom/sorry/opaque entries, only the criterion's.
+#   etc/tcb-report.py --collection etc/tcb-collections/d6-a2-srvShare.txt
+roots .
+axioms ^$
+nomention srvShare
+nomention srvRow
+nomention srvImgIr
+nomention isServerCI
+nomention srvBeOwn
+nomention srvShareQ
+# The reach recorded at lean aeec3c64ce and after steps a1/a2: no axiom mentions any of these names (no `mention`
+# lines; an axiom newly reaching one fails the check). (At aeec3c64ce the row's quarter's name was first scanned as
+# `srvRowShare`, which matched dist/crash's unrelated fraction `srvRowShare` (the four `bootstrap.wp_proof*`, through
+# `bootOkK`'s `bPathQ … srvRowShare`); renamed `srvShareQ`, a name no constant had there.)

@@ -135,7 +135,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -1029,7 +1029,7 @@ theorem NewServer.wp_proofGAtA_keeps
   -- (B3, d6 §13.12.1 G1) the backend's lend token and its share invariant: half `mvcc.New`'s whole share in it, half
   -- `kvBk`'s (the invariant stays beside the backend, in `srvBeOwn`)
   imod (token_alloc (GF := GF)) with ⟨%γlk, Hlk⟩
-  imod srvShare_alloc Hp γm ({ d with cm := true } : mvcc.KBReal) γlk _ $$ HmB with ⟨HmB, #HshS⟩
+  imod srvShare_alloc Hp γm ({ d with cm := true } : mvcc.KBReal) γlk _ $$ HmB with ⟨HmB, HrQS, #HshS⟩
   -- (R8) the store invariant at the boot (`bootStore_holds`): the store's state at `mvccStart`,
   -- the server's store names fresh, raft's committed log's empty floor
   ihave #Hrlb0 : srvRLogLb ρ.rd.raft [] $$ []
@@ -2622,7 +2622,7 @@ theorem NewServer.wp_proofGAtA_keeps
   · iexists _; iexact Hcmown
   isplitl [Hnot]
   · iexact Hnot
-  isplitl [Hthr Happ Hrt Hown HmetaB HrtX Hlr5 Hbmr HrdApp beA HγbA HbkP HrtA Hlv Hrev HAR Hrdat Haown Hkhi2 forceDiskSnapshot Hrbo Hmem HalOn HauthOn HleOn HclBe Htlive HltS HlEv HTR]
+  isplitl [Hthr Happ Hrt Hown HmetaB HrtX Hlr5 Hbmr HrdApp beA HγbA HbkP HrtA Hlv Hrev HAR Hrdat Haown Hkhi2 forceDiskSnapshot Hrbo Hmem HalOn HauthOn HleOn HclBe Htlive HltS HlEv HTR HrQS]
   · -- `Happ` (E3c: the mode-`on` row, the auth resource at the store's start state)
     iapply applyBuiltNAM_of_On
     unfold applyBuiltNAOn srvBemuReaderAt
@@ -2641,8 +2641,8 @@ theorem NewServer.wp_proofGAtA_keeps
       iunfold metaSlot
       iExactEq HrtX; rfl
     -- (2026-11-02, the backend-auth-split stage) with the backend's reader pool (`newPost_pool`'s)
-    isplitl [beA HγbA HbkP HrtA Hlv]
-    · iunfold srvBeOwn; iexists ({ d with cm := true } : mvcc.KBReal); iframe beA HγbA HshS
+    isplitl [beA HγbA HbkP HrtA Hlv HrQS]
+    · iunfold srvBeOwn; iexists ({ d with cm := true } : mvcc.KBReal); iframe beA HγbA HshS HrQS
       isplitr
       · ipureintro; rfl
       isplitr

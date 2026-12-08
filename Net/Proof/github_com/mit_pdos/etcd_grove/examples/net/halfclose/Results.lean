@@ -80,7 +80,7 @@ variable [GoGlobalContext] {GF : BundledGFunctors}
 
 /-- The server's program, from a spec of its `main` with precondition `P` (and the command's
 package initialized), under the command's package table. -/
-theorem wp_boot_server [HasExt clockExt] [hG : HeapGS .hasLC GF] [sem : go.Semantics]
+theorem wp_boot_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [hG : HeapGS .hasLC GF] [sem : go.Semantics]
     [server_sem : cmd.server.Assumptions] (P : IProp GF)
     (Hf : {{ isPkgInit (PROP := IProp GF)
           pkg_id.github_com.mit_pdos.etcd_grove.examples.net.halfclose.cmd.server ∗ P }}
@@ -104,7 +104,7 @@ theorem wp_boot_server [HasExt clockExt] [hG : HeapGS .hasLC GF] [sem : go.Seman
   ipureintro; rfl
 
 /-- The client's program, from a spec of its `main`, under the command's package table. -/
-theorem wp_boot_client [HasExt clockExt] [hG : HeapGS .hasLC GF] [sem : go.Semantics]
+theorem wp_boot_client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [hG : HeapGS .hasLC GF] [sem : go.Semantics]
     [client_sem : cmd.client.Assumptions] (P : IProp GF)
     (Hf : {{ isPkgInit (PROP := IProp GF)
           pkg_id.github_com.mit_pdos.etcd_grove.examples.net.halfclose.cmd.client ∗ P }}

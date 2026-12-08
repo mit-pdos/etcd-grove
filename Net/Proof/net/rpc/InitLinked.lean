@@ -31,7 +31,7 @@ variable [package_sem' : net.rpc.Assumptions]
 
 /-- net/rpc's initializer establishes its package fact (`rpcInit`) and, before it, those of every
 package it reaches (`GetIsPkgInitProp`: its imports' initializers run first). -/
-theorem wp_initialize' [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.net.rpc get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }} (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing get_is_pkg_init ∗ isPkgInit (PROP := IProp GF) pkg_id.net.rpc }} :=

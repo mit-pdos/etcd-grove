@@ -255,7 +255,7 @@ theorem bootG_own : BootG (getIsPkgInit (GF := GF)) := by
 
 /-- The machine's boot (`boot_epaxosnet` at `epaxosnet`'s package table), from its empty package
 state. -/
-theorem wp_boot [HasExt clockExt] :
+theorem wp_boot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val examples.epaxosnet.initialize') (Val #()))
     {{ RET #(); isPkgInit (PROP := IProp GF) epnetPkg ∗ rpcBootRes }} := by
@@ -271,7 +271,7 @@ section good
 variable [EpCfg]
 
 /-- **The orchestrator's machine** (see the file header). -/
-theorem wp_orchProg [HasExt clockExt] [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG))
+theorem wp_orchProg [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG))
     (γ : EpNames) (γp : PendNames) (hrb : receiptBound GF ≤ 2 ^ 63) :
     ⊢ orchMach (G := hG.goose_globalGS) γ γp -∗
       ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
@@ -290,7 +290,7 @@ theorem wp_orchProg [HasExt clockExt] [ρ : RemoteGS] (wp_Orch : Orch.spec (GF :
   ipureintro; rfl
 
 /-- **Client `c`'s machine** (see the file header). -/
-theorem wp_clientProg [HasExt clockExt] [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG))
+theorem wp_clientProg [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG))
     (γ : EpNames) (c : Nat) (hc : c < EpCfg.cfgD.clients.length) :
     ⊢ clientPers (G := hG.goose_globalGS) γ -∗
       ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
@@ -312,7 +312,7 @@ theorem wp_clientProg [HasExt clockExt] [ρ : RemoteGS] (wp_Client : Client.spec
   exact hF.elim
 
 /-- **The master's machine** (see the file header). -/
-theorem wp_masterProg [HasExt clockExt] [RpcHttpAddr GF] [RpcHttpHyp GF] (wp_Master : Master.spec (GF := GF) (hG := hG))
+theorem wp_masterProg [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [RpcHttpAddr GF] [RpcHttpHyp GF] (wp_Master : Master.spec (GF := GF) (hG := hG))
     (γ : EpNames) (W : net.rpc.RpcWorld GF)
     (hb : threadBound GF ≤ 2 ^ 31 ∧ receiptBound GF ≤ 2 ^ 64) :
     ⊢ srvShare (G := hG.goose_globalGS) γ W 1 -∗
@@ -337,7 +337,7 @@ theorem wp_masterProg [HasExt clockExt] [RpcHttpAddr GF] [RpcHttpHyp GF] (wp_Mas
   ipureintro; rfl
 
 /-- **Replica `i`'s machine** (see the file header). -/
-theorem wp_replicaProg [HasExt clockExt] [RpcHttpAddr GF] [RpcHttpHyp GF]
+theorem wp_replicaProg [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [RpcHttpAddr GF] [RpcHttpHyp GF]
     (wp_Replica : Replica.spec (GF := GF) (hG := hG))
     (γ : EpNames) (W : net.rpc.RpcWorld GF) (i : Nat) (hi : i < model.nR)
     (hb : threadBound GF ≤ 2 ^ 31 ∧ receiptBound GF ≤ 2 ^ 64) :
@@ -365,7 +365,7 @@ theorem wp_replicaProg [HasExt clockExt] [RpcHttpAddr GF] [RpcHttpHyp GF]
 end good
 
 /-- **The orchestrator's machine on a malformed deployment** (see the file header). -/
-theorem wp_orchProg_bad [HasExt clockExt] (wp_Orch : Orch.specBad (GF := GF) (hG := hG))
+theorem wp_orchProg_bad [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_Orch : Orch.specBad (GF := GF) (hG := hG))
     (d : epaxos_dist.Deployment) (hd : ¬ d.WF) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (epaxos_dist.orchProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -381,7 +381,7 @@ theorem wp_orchProg_bad [HasExt clockExt] (wp_Orch : Orch.specBad (GF := GF) (hG
   ipureintro; rfl
 
 /-- **Client `c`'s machine on a malformed deployment** (see the file header). -/
-theorem wp_clientProg_bad [HasExt clockExt] (wp_Client : Client.specBad (GF := GF) (hG := hG))
+theorem wp_clientProg_bad [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_Client : Client.specBad (GF := GF) (hG := hG))
     (d : epaxos_dist.Deployment) (hd : ¬ d.WF) (c : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (epaxos_dist.clientProg d c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -397,7 +397,7 @@ theorem wp_clientProg_bad [HasExt clockExt] (wp_Client : Client.specBad (GF := G
   ipureintro; rfl
 
 /-- **The master's machine on a malformed deployment** (see the file header). -/
-theorem wp_masterProg_bad [HasExt clockExt] (wp_Master : Master.specBad (GF := GF) (hG := hG))
+theorem wp_masterProg_bad [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_Master : Master.specBad (GF := GF) (hG := hG))
     (d : epaxos_dist.Deployment) (hd : ¬ d.WF) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (epaxos_dist.masterProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -413,7 +413,7 @@ theorem wp_masterProg_bad [HasExt clockExt] (wp_Master : Master.specBad (GF := G
   ipureintro; rfl
 
 /-- **Replica `i`'s machine on a malformed deployment** (see the file header). -/
-theorem wp_replicaProg_bad [HasExt clockExt] (wp_Replica : Replica.specBad (GF := GF) (hG := hG))
+theorem wp_replicaProg_bad [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_Replica : Replica.specBad (GF := GF) (hG := hG))
     (d : epaxos_dist.Deployment) (hd : ¬ d.WF) (i : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (epaxos_dist.replicaProg d i) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by

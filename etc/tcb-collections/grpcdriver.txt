@@ -13,20 +13,20 @@
 # trust-boundary specs (#37's S3/S4), the `StringValue` registrations (#37's S3). (The context axiom
 # `WithCancelBackground.wp_proof_canceled` was retired 2026-11-25 by perennial#705: now a theorem.)
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/lib/grpcdriver/TopLevelRobustness\.lean$
-axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
-axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
-axiom grpc.ClientConn.Close.wp_proof
-axiom grpc.ClientConn.Invoke.wp_proof
-axiom grpc.ClientConn.NewStream.wp_proof
-axiom grpc.Server.Serve.wp_proof
-axiom grpcProtoCodec
-axiom grpcSrvAtLis
-axiom pbStringValueRT_repReg
-axiom pbStringValueST_repReg
-axiom pbStringValueST_reqReg
-axiom pbStringValueT_reqReg
-axiom proto.EqualStatus.wp_proof
-axiom strings.ToLower.wp_proof
+axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk 3753303797552436735
+axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk 12395894607150307473
+axiom grpc.ClientConn.Close.wp_proof 16545923384737161604
+axiom grpc.ClientConn.Invoke.wp_proof 2911546632050148976
+axiom grpc.ClientConn.NewStream.wp_proof 6976918323945430569
+axiom grpc.Server.Serve.wp_proof 3027649005645747822
+axiom grpcProtoCodec 1948882166173581643
+axiom grpcSrvAtLis 8220174180799119823
+axiom pbStringValueRT_repReg 5070694709066101518
+axiom pbStringValueST_repReg 4059832288614182450
+axiom pbStringValueST_reqReg 13824302055047936887
+axiom pbStringValueT_reqReg 15452814843048665853
+axiom proto.EqualStatus.wp_proof 13050271545544816380
+axiom strings.ToLower.wp_proof 424835582755464723
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcRepliesFit

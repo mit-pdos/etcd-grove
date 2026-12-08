@@ -40,7 +40,7 @@ structure DItem where
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -356,7 +356,7 @@ resources `A` → `B`: `storeLogs_app_win`, `storeLogs_cfg_win`): the parts of `
 any replication-map condition `P`; the dispatched entries `es` (one per future, of term `s.term`,
 kinds and data `K`) are appended. `dispatchLogs`' spec (`Kstd`, `leaderAppendCmd_upd`) and
 `appendConfigurationEntry` (one configuration entry, `leaderAppendCfg_upd`) instantiate it. -/
-theorem github_com.hashicorp.raft.leader.dispatch_gen [HasExt clockExt]
+theorem github_com.hashicorp.raft.leader.dispatch_gen [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_getCurrentTerm : github_com.hashicorp.raft.raftState.getCurrentTerm.spec (GF := GF) (hG := hG))
     (wp_getLastIndex : github_com.hashicorp.raft.raftState.getLastIndex.spec (GF := GF) (hG := hG))
     (wp_getCommitIndex : github_com.hashicorp.raft.raftState.getCommitIndex.spec (GF := GF) (hG := hG))

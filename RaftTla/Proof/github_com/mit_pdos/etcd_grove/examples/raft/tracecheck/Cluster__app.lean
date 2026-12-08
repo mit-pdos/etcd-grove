@@ -72,7 +72,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.
 
 attribute [local instance] memStorageModel
 
-theorem Cluster.app.wp_proof [HasExt clockExt]
+theorem Cluster.app.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_AdvanceT : node.Advance.tracedSpec (GF := GF) (hG := hG))
     (wp_handleReady : Cluster.handleReady.spec (GF := GF) (hG := hG))
     (wp_send : Cluster.send.spec (GF := GF) (hG := hG))

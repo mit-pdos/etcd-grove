@@ -39,7 +39,7 @@ theorem wp_disableWriteContinue (w : Loc) (skip : Bool) :
   wp_auto
   iapply HΦ $$ He
 
-theorem wp_hijack [HasExt clockExt]
+theorem wp_hijack [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_hijackLocked : conn.hijackLocked.spec (GF := GF) (hG := hG))
     (wp_Reset : EtcdGrove.bufio.Writer.Reset.spec (GF := GF) (hG := hG))
     (N : HjNames) (P Q : Proto GF) (hs : List w8) (Z : Nat → IProp GF) :
@@ -94,7 +94,7 @@ theorem wp_hijack [HasExt clockExt]
   iunfold hjDone
   iframe Hγh Hleft Hst Hhd
 
-theorem response.Hijack.wp_proof [HasExt clockExt]
+theorem response.Hijack.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_hijackLocked : conn.hijackLocked.spec (GF := GF) (hG := hG))
     (wp_Reset : EtcdGrove.bufio.Writer.Reset.spec (GF := GF) (hG := hG)) :
     response.Hijack.spec (GF := GF) (hG := hG) := by

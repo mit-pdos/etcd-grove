@@ -928,13 +928,22 @@ theorem srvBeRO_etcdVerifyOff (d : mvcc.KBReal) : srvBeRO (GF := GF) d ⊢ ⌜Et
 /-- **The share invariant's namespace** (d6 §13.10.4, B3, 2026-12-06). -/
 def shareN : Namespace := nroot .@ "srvShare"
 
-/-- **The server's half of a backend's share** (d6 §13.10.4, B3, 2026-12-06; §13.12.1's G1/G2): the backend `bk`'s
-other half (the apply thread's `kvBk` holds one), at some batch-lock invariant `Pk'` (the self-reference to `E.Pk`
-broken: the invariant is to go inside the row `Pk` holds), or, lent, the apply thread's lend token `γl` (`kvBk`'s
-`token E.γl`), which the apply thread leaves in its place when it takes the half for a whole-share window
-(`Restore`, the stop). One per backend: a retired backend's stays lent for good (G2). -/
+/-- (d6 step a2, decision (i) of `d6-2b-3b4-plan.md` §7 A, 2026-12-08) **A quarter of a backend's share**, at some
+batch-lock invariant `Pk''` (the self-reference to the `Pk` that will hold it broken). The store's share is split
+three ways: the apply thread's half (`kvBk`), the share invariant's quarter (`srvShare`), and the row's quarter,
+this: held in hand, beside the backend in `srvBeOwn` until the server publishes the backend's row (step a5: then in
+the row `srvRow`, inside `Pk`, where the commit certificate's law reads it with no step). -/
+def srvShareQ (γm : mvcc.api.MvccName) (bk : mvcc.KBReal) : IProp GF :=
+  iprop(∃ Pk'' : IProp GF, mvcc.api.mvccBackend γm (1 : Qp).half.half (mvcc.api.etcdStorage bk) Pk'')
+
+/-- **The server's quarter of a backend's share** (d6 §13.10.4, B3, 2026-12-06; §13.12.1's G1/G2; a quarter since
+d6 step a2, 2026-12-08, the row's quarter split off, `srvShareQ`): a quarter of the backend `bk`'s share (the apply
+thread's `kvBk` holds a half), at some batch-lock invariant `Pk'` (the self-reference to `E.Pk` broken: the
+invariant is to go inside the row `Pk` holds), or, lent, the apply thread's lend token `γl` (`kvBk`'s `token E.γl`),
+which the apply thread leaves in its place when it takes the share whole for a window (`Restore`, the merged
+snapshot's freeze, the stop). One per backend: a retired backend's stays lent for good (G2). -/
 def srvShare (γm : mvcc.api.MvccName) (bk : mvcc.KBReal) (γl : GName) : IProp GF :=
-  iprop((∃ Pk' : IProp GF, mvcc.api.mvccBackend γm (1 : Qp).half (mvcc.api.etcdStorage bk) Pk') ∨ token γl)
+  iprop((∃ Pk' : IProp GF, mvcc.api.mvccBackend γm (1 : Qp).half.half (mvcc.api.etcdStorage bk) Pk') ∨ token γl)
 
 /-- **The apply thread's part of the server's backend** (D22 receiver epochs, S7b, 2026-10-23;
 until then `NewServer` kept half of `s.be` read-only for good): half of `s.be` (the other half is
@@ -954,8 +963,19 @@ the new backend's at `applySnapshot`), lent to each entry's `Apply`/`dispatch` (
 `storeRT` was in the sole writer's `writerOwn`. (2026-12-05, `/version`'s item 1, option B, coordinator-E #85
 7434609142) And the server's whole live flag `E.γlv` at `false` (`bemuP`'s closed case), which the stop hands to
 `Cleanup`, the one to flip it. (B3, d6 §13.12.1 G1, 2026-12-06) And the share invariant of `d` (`srvShare` at the
-environment's lend token `E.γl`), allocated where the backend's `kvBk` is built (`NewServer`, `Restore`). -/
+environment's lend token `E.γl`), allocated where the backend's `kvBk` is built (`NewServer`, `Restore`). (d6 step
+a2, 2026-12-08) And the row's quarter of `d`'s share (`srvShareQ`), until the row is published (step a5). -/
 def srvBeOwn (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+  iprop(∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
+    srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
+    dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
+    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own 1) false ∗
+    inv shareN (srvShare E.γ d E.γl) ∗ srvShareQ E.γ d)
+
+/-- (d6 step a2, 2026-12-08) **The apply thread's part of `s.be` with the row's quarter lent** (`srvBeOwn` without
+`srvShareQ`): what `Restore` leaves, having taken the old backend's share whole for good (`srvBeOwn_share`), until
+`s.be`'s swap (`srv_be_swap`). -/
+def srvBeOwnLent (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
     srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
     dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
@@ -1573,7 +1593,7 @@ theorem srvBeOwn_frag (s : Loc) (E : apply.AEnv GF) :
       (dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗ srvBeOwn s E) := by
   iintro H
   iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh⟩
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, HrQ⟩
   iexists d
   isplitr
   · ipureintro; exact Hd
@@ -1581,7 +1601,7 @@ theorem srvBeOwn_frag (s : Loc) (E : apply.AEnv GF) :
   iintro Hg
   iunfold srvBeOwn
   iexists d
-  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh
+  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh HrQ
   ipureintro; exact Hd
 
 /-- **The apply thread's backend facts and pool of readers, lent from its part of `s.be`**
@@ -1593,7 +1613,7 @@ theorem srvBeOwn_pool (s : Loc) (E : apply.AEnv GF) :
       (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗ srvBeOwn s E) := by
   iintro H
   iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh⟩
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, HrQ⟩
   iexists d
   isplitr
   · ipureintro; exact Hd
@@ -1601,80 +1621,95 @@ theorem srvBeOwn_pool (s : Loc) (E : apply.AEnv GF) :
   iintro Hpl Hrt
   iunfold srvBeOwn
   iexists d
-  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh
+  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh HrQ
   ipureintro; exact Hd
 
-/-- **The share invariant of the apply thread's backend** (B3, d6 §13.12.1 G1), read off its part of `s.be`. -/
+/-- **The share invariant of the apply thread's backend** (B3, d6 §13.12.1 G1), read off its part of `s.be`, with
+(d6 step a2, 2026-12-08) the row's quarter taken out (`Restore`'s window: the old backend's share, whole for good),
+the part left lent (`srvBeOwnLent`). -/
 theorem srvBeOwn_share (s : Loc) (E : apply.AEnv GF) :
-    srvBeOwn (GF := GF) s E ⊢ srvBeOwn s E ∗ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
-      inv shareN (srvShare E.γ d E.γl) := by
+    srvBeOwn (GF := GF) s E ⊢ srvBeOwnLent s E ∗ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
+      inv shareN (srvShare E.γ d E.γl) ∗ srvShareQ E.γ d := by
   iintro H
   iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh⟩
-  isplitl
-  · iunfold srvBeOwn
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, HrQ⟩
+  isplitl [Hbe Hg Hpl Hrt Hlv]
+  · iunfold srvBeOwnLent
     iexists d
     iframe Hbe Hg Hro Hpl Hrt Hlv Hsh
     ipureintro; exact Hd
   iexists d
-  iframe Hsh
+  iframe Hsh HrQ
   ipureintro; exact Hd
 
 /-- **A backend's share invariant, allocated from its whole share** (B3, d6 §13.12.1 G1/G2): where the apply thread's
-`kvBk` is built (`mvcc.New` in `NewServer`, `Restore` in `applySnapshot`), half the share goes into `srvShare` at the
-backend's lend token `γl`, half stays with the apply thread. -/
+`kvBk` is built (`mvcc.New` in `NewServer`, `Restore` in `applySnapshot`), a quarter of the share goes into `srvShare`
+at the backend's lend token `γl`, half stays with the apply thread, and (d6 step a2, 2026-12-08) a quarter is the
+row's (`srvShareQ`, beside the backend in `srvBeOwn`). -/
 theorem srvShare_alloc (hP : mvcc.api.persistent.law (GF := GF)) (γm : mvcc.api.MvccName) (bk : mvcc.KBReal)
     (γl : GName) (P : IProp GF) :
     mvcc.api.mvccBackend γm 1 (mvcc.api.etcdStorage bk) P ⊢
-      |={⊤}=> mvcc.api.mvccBackend γm (1 : Qp).half (mvcc.api.etcdStorage bk) P ∗ inv shareN (srvShare γm bk γl) := by
+      |={⊤}=> mvcc.api.mvccBackend γm (1 : Qp).half (mvcc.api.etcdStorage bk) P ∗ srvShareQ γm bk ∗
+        inv shareN (srvShare γm bk γl) := by
   iintro HmB
   ihave HmB : mvcc.api.mvccBackend γm ((1 : Qp).half + (1 : Qp).half) (mvcc.api.etcdStorage bk) P $$ [HmB]
   · rw [Qp.half_add_half]; iexact HmB
   icases ((hP.2.2.2.2.2.2.2.2.2 γm (mvcc.api.etcdStorage bk) P).fractional (1 : Qp).half (1 : Qp).half).1
     $$ HmB with ⟨HmB, HmS⟩
+  ihave HmS : mvcc.api.mvccBackend γm ((1 : Qp).half.half + (1 : Qp).half.half) (mvcc.api.etcdStorage bk) P $$ [HmS]
+  · rw [Qp.half_add_half]; iexact HmS
+  icases ((hP.2.2.2.2.2.2.2.2.2 γm (mvcc.api.etcdStorage bk) P).fractional (1 : Qp).half.half
+    (1 : Qp).half.half).1 $$ HmS with ⟨HmR, HmS⟩
   imod inv_alloc shareN ⊤ (srvShare γm bk γl) $$ [HmS] with #Hi
   · inext; iunfold srvShare; ileft; iexists P; iexact HmS
   imodintro
   iframe HmB Hi
+  iunfold srvShareQ; iexists P; iexact HmR
 
 /-- **The whole share for a window** (B3, d6 §13.12.1; the apply thread's whole-share windows: `Restore`, the merged
-snapshot's freeze and the stop): the apply thread's half and lend token, with the backend's share invariant, give the
-whole share, the token left in the invariant. The two halves are at different batch-lock invariants (the invariant's
-is some `Pk'`), so they join by `mvccBackend_join.law`, at the apply thread's (its later absorbed by the timeless
-parts it reads). -/
+snapshot's freeze and the stop): the apply thread's half and lend token, (d6 step a2) the row's quarter, and the
+backend's share invariant give the whole share, the token left in the invariant. The shares are at different
+batch-lock invariants (the invariant's is some `Pk'`, the row's some `Pk''`), so they join by
+`mvccBackend_join.law`: the two quarters first, then the apply thread's half (its `P` kept). -/
 theorem srvShare_lend (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (γm : mvcc.api.MvccName) (bk : mvcc.KBReal)
     (γl : GName) (P : IProp GF) :
     inv shareN (srvShare γm bk γl) ⊢ mvcc.api.mvccBackend γm (1 : Qp).half (mvcc.api.etcdStorage bk) P -∗
-      token γl -∗ |={⊤}=> mvcc.api.mvccBackend γm 1 (mvcc.api.etcdStorage bk) P := by
-  iintro #Hi HmB Htk
+      srvShareQ γm bk -∗ token γl -∗ |={⊤}=> mvcc.api.mvccBackend γm 1 (mvcc.api.etcdStorage bk) P := by
+  iintro #Hi HmB HmR Htk
+  iunfold srvShareQ at HmR
+  icases HmR with ⟨%Pk'', HmR⟩
   iinv Hi with Hs Hclose
   iunfold srvShare at Hs
   icases Hs with (Hs | Htk2)
   · imod later_exists_except0 $$ Hs with ⟨%Pk', HmS⟩
-    imod (hj γm (1 : Qp).half (1 : Qp).half (mvcc.api.etcdStorage bk) P Pk') $$ [HmB HmS] with HmB
-    · iframe HmB HmS
+    imod (hj γm (1 : Qp).half.half (1 : Qp).half.half (mvcc.api.etcdStorage bk) Pk'' Pk') $$ [HmR HmS] with HmR
+    · iframe HmR HmS
+    imod (hj γm (1 : Qp).half ((1 : Qp).half.half + (1 : Qp).half.half) (mvcc.api.etcdStorage bk) P Pk'')
+      $$ [HmB HmR] with HmB
+    · iframe HmB; inext; iexact HmR
     imod Hclose $$ [Htk] with -
     · inext; iunfold srvShare; iright; iexact Htk
     imodintro
     iExactEq HmB
-    rw [Qp.half_add_half]
+    rw [Qp.half_add_half, Qp.half_add_half]
   · imod Htk2
     iexfalso
     icases token_exclusive γl $$ Htk Htk2 with ⟨⟩
 
-/-- **The half back after a window that keeps the backend** (B3, d6 §13.12.1; the merged snapshot's freeze): the whole
-share, with the backend's share invariant (lent: the whole share excludes its half, `mvccBackend_excl.law`), gives
-the half back to the invariant and the lend token back to the apply thread. -/
+/-- **The shares back after a window that keeps the backend** (B3, d6 §13.12.1; the merged snapshot's freeze): the
+whole share, with the backend's share invariant (lent: the whole share excludes its quarter,
+`mvccBackend_excl.law`), gives a quarter back to the invariant, and the half, (d6 step a2) the row's quarter and the
+lend token back to the apply thread. -/
 theorem srvShare_return (hP : mvcc.api.persistent.law (GF := GF)) (hx : mvcc.api.mvccBackend_excl.law (GF := GF))
     (γm : mvcc.api.MvccName) (bk : mvcc.KBReal) (γl : GName) (P : IProp GF) :
     inv shareN (srvShare γm bk γl) ⊢ mvcc.api.mvccBackend γm 1 (mvcc.api.etcdStorage bk) P -∗
-      |={⊤}=> mvcc.api.mvccBackend γm (1 : Qp).half (mvcc.api.etcdStorage bk) P ∗ token γl := by
+      |={⊤}=> mvcc.api.mvccBackend γm (1 : Qp).half (mvcc.api.etcdStorage bk) P ∗ srvShareQ γm bk ∗ token γl := by
   iintro #Hi HmB
   iinv Hi with Hs Hclose
   iunfold srvShare at Hs
   icases Hs with (Hs | Htk)
   · imod later_exists_except0 $$ Hs with ⟨%Pk', HmS⟩
-    imod (hx γm (1 : Qp).half (mvcc.api.etcdStorage bk) (mvcc.api.etcdStorage bk) P Pk') $$ [HmB HmS] with HF
+    imod (hx γm (1 : Qp).half.half (mvcc.api.etcdStorage bk) (mvcc.api.etcdStorage bk) P Pk') $$ [HmB HmS] with HF
     · iframe HmB HmS
     iexfalso; iexact HF
   imod Htk
@@ -1682,10 +1717,15 @@ theorem srvShare_return (hP : mvcc.api.persistent.law (GF := GF)) (hx : mvcc.api
   · rw [Qp.half_add_half]; iexact HmB
   icases ((hP.2.2.2.2.2.2.2.2.2 γm (mvcc.api.etcdStorage bk) P).fractional (1 : Qp).half (1 : Qp).half).1
     $$ HmB with ⟨HmB, HmS⟩
+  ihave HmS : mvcc.api.mvccBackend γm ((1 : Qp).half.half + (1 : Qp).half.half) (mvcc.api.etcdStorage bk) P $$ [HmS]
+  · rw [Qp.half_add_half]; iexact HmS
+  icases ((hP.2.2.2.2.2.2.2.2.2 γm (mvcc.api.etcdStorage bk) P).fractional (1 : Qp).half.half
+    (1 : Qp).half.half).1 $$ HmS with ⟨HmR, HmS⟩
   imod Hclose $$ [HmS] with -
   · inext; iunfold srvShare; ileft; iexists P; iexact HmS
   imodintro
   iframe HmB Htk
+  iunfold srvShareQ; iexists P; iexact HmR
 
 omit package_sem in
 /-- **The server's backend tie names one backend** (strict M1, 2026-11-06): two ties agree only at

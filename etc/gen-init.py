@@ -6964,6 +6964,11 @@ PROGRAMS['github_com.mit_pdos.etcd_grove.examples.k8s.authz'] = \
 PROGRAMS['github_com.mit_pdos.etcd_grove.examples.raft.antithesis'] = \
     'Proof/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/PkgTable.lean'
 
+# (2026-12-07, #88 W4) bbolt's etcd-API workload's machines (both boot programs run its initializer), for
+# bbolt_etcd_robust
+PROGRAMS['github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi'] = \
+    'Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/PkgTable.lean'
+
 # (fmt1-errno, 2026-11-24) the osfs examples' boot programs, for their closed (crash) theorems
 for _ex in ['crashlog', 'walfs', 'bboltfs']:
     PROGRAMS[f'github_com.mit_pdos.etcd_grove.examples.osfs.{_ex}'] = \

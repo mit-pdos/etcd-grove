@@ -43,7 +43,7 @@ variable [es_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 watch condition** (`srvWOk V.W`, `srvOnce V.W`: no revision writes a key twice, from the workload's
 plan, `etcdstart.srvOnce_of_plan`; until the `cmp` removal's Stage B, 2026-12-06, also a store that
 never compacted, `client.srvOnce_noCmp`; watches across a compaction, W4, 2026-11-01). -/
-theorem wk_served_nd [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF)) (V : client.WEnv GF) (addr : GoString)
+theorem wk_served_nd [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF)) (V : client.WEnv GF) (addr : GoString)
     (gs q p pw s : Loc) (lis : GoInterface) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid n : w64) (il im iu ims is : GoFunc) (svcs : List GoString)
     (regs sregs : List (GoString × GoFunc × GoInterface))

@@ -27,7 +27,7 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
 open github_com.hashicorp.raft proto gprot
 
-theorem github_com.hashicorp.raft.Raft.dispatchLogs.wp_proof [HasExt clockExt]
+theorem github_com.hashicorp.raft.Raft.dispatchLogs.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_getCurrentTerm : github_com.hashicorp.raft.raftState.getCurrentTerm.spec (GF := GF) (hG := hG))
     (wp_getLastIndex : github_com.hashicorp.raft.raftState.getLastIndex.spec (GF := GF) (hG := hG))
     (wp_getCommitIndex : github_com.hashicorp.raft.raftState.getCommitIndex.spec (GF := GF) (hG := hG))

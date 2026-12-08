@@ -37,7 +37,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 set_option maxHeartbeats 0 in
-theorem lessor.recvKeepAliveLoop.wp_proof [HasExt clockExt]
+theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_resetRecv : lessor.resetRecv.spec (GF := GF) (hG := hG))
     (wp_recvKeepAlive : lessor.recvKeepAlive.spec (GF := GF) (hG := hG))
     (wp_closeRequireLeader : lessor.closeRequireLeader.spec (GF := GF) (hG := hG))

@@ -326,11 +326,11 @@ theorem zap.internal.pool.Pool.wp_Get :
     zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG) :=
   zap.internal.pool.Pool.Get.wp_proof
 
-theorem zap.Logger.wp_Panic [HasExt clockExt] :
+theorem zap.Logger.wp_Panic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     zap.Logger.Panic.spec (GF := GF) (hG := hG) :=
   zap.Logger.Panic.wp_proof zap.internal.pool.Pool.wp_Get
 
-theorem mvcc.keyIndex.wp_put [HasExt clockExt] :
+theorem mvcc.keyIndex.wp_put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.keyIndex.put.spec (GF := GF) (hG := hG) :=
   mvcc.keyIndex.put.wp_proof mvcc.Revision.wp_GreaterThan zap.wp_Int64 zap.Logger.wp_Panic
 
@@ -346,7 +346,7 @@ theorem zap.wp_String :
     zap.String.spec (GF := GF) (hG := hG) :=
   zap.String.wp_proof
 
-theorem mvcc.keyIndex.wp_tombstone [HasExt clockExt] :
+theorem mvcc.keyIndex.wp_tombstone [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.keyIndex.tombstone.spec (GF := GF) (hG := hG) :=
   mvcc.keyIndex.tombstone.wp_proof mvcc.keyIndex.wp_isEmpty mvcc.generation.wp_isEmpty zap.wp_String zap.Logger.wp_Panic mvcc.keyIndex.wp_put
 
@@ -354,11 +354,11 @@ theorem zap.wp_Int' :
     zap.Int'.spec (GF := GF) (hG := hG) :=
   zap.Int'.wp_proof
 
-theorem mvcc.keyIndex.wp_restore [HasExt clockExt] :
+theorem mvcc.keyIndex.wp_restore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.keyIndex.restore.spec (GF := GF) (hG := hG) :=
   mvcc.keyIndex.restore.wp_proof zap.wp_Int' zap.Logger.wp_Panic
 
-theorem mvcc.keyIndex.wp_restoreTombstone [HasExt clockExt] :
+theorem mvcc.keyIndex.wp_restoreTombstone [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.keyIndex.restoreTombstone.spec (GF := GF) (hG := hG) :=
   mvcc.keyIndex.restoreTombstone.wp_proof mvcc.keyIndex.wp_restore
 
@@ -442,11 +442,11 @@ theorem mvcc.keyIndex.wp_doCompact :
     mvcc.keyIndex.doCompact.spec (GF := GF) (hG := hG) :=
   mvcc.keyIndex.doCompact.wp_proof mvcc.generation.wp_walk mvcc.generation.wp_isRecreatedAt
 
-theorem mvcc.keyIndex.wp_compact [HasExt clockExt] :
+theorem mvcc.keyIndex.wp_compact [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.keyIndex.compact.spec (GF := GF) (hG := hG) :=
   mvcc.keyIndex.compact.wp_proof mvcc.keyIndex.wp_isEmpty zap.wp_String zap.Logger.wp_Panic mvcc.keyIndex.wp_doCompact mvcc.generation.wp_isEmpty
 
-theorem mvcc.treeIndex.wp_Compact [HasExt clockExt] :
+theorem mvcc.treeIndex.wp_Compact [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.treeIndex.Compact.spec (GF := GF) (hG := hG) :=
   mvcc.treeIndex.Compact.wp_proof zap.wp_Int64 zap.Logger.wp_Info btree.BTree.wp_Clone btree.BTree.wp_Ascend mvcc.keyIndex.wp_compact mvcc.keyIndex.wp_isEmpty btree.BTree.wp_Delete zap.Logger.wp_Panic
 
@@ -514,7 +514,7 @@ theorem mvcc.hashStorage.wp_Store :
     mvcc.hashStorage.Store.spec (GF := GF) (hG := hG) :=
   mvcc.hashStorage.Store.wp_proof zap.wp_Uint32 zap.wp_Int64 zap.Logger.wp_Info cmp.wp_Compare
 
-theorem traceutil.Trace.wp_Step [HasExt clockExt] :
+theorem traceutil.Trace.wp_Step [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     traceutil.Trace.Step.spec (GF := GF) (hG := hG) :=
   traceutil.Trace.Step.wp_proof
 
@@ -546,7 +546,7 @@ theorem mvcc.keyIndex.wp_findGeneration :
     mvcc.keyIndex.findGeneration.spec (GF := GF) (hG := hG) :=
   mvcc.keyIndex.findGeneration.wp_proof
 
-theorem mvcc.keyIndex.wp_get [HasExt clockExt] :
+theorem mvcc.keyIndex.wp_get [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.keyIndex.get.spec (GF := GF) (hG := hG) :=
   mvcc.keyIndex.get.wp_proof mvcc.keyIndex.wp_isEmpty zap.wp_String zap.Logger.wp_Panic mvcc.keyIndex.wp_findGeneration mvcc.generation.wp_isEmpty mvcc.generation.wp_walk
 
@@ -558,7 +558,7 @@ theorem mvcc.watcherGroup.wp_contains :
     mvcc.watcherGroup.contains.spec (GF := GF) (hG := hG) :=
   mvcc.watcherGroup.contains.wp_proof adt.wp_NewStringAffinePoint adt.intervalTree.wp_Intersects
 
-theorem mvcc.treeIndex.wp_unsafeGet [HasExt clockExt] :
+theorem mvcc.treeIndex.wp_unsafeGet [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.treeIndex.unsafeGet.spec (GF := GF) (hG := hG) :=
   mvcc.treeIndex.unsafeGet.wp_proof mvcc.treeIndex.wp_keyIndex mvcc.keyIndex.wp_get
 
@@ -701,7 +701,7 @@ theorem mvcc.treeIndex.wp_Insert :
     mvcc.treeIndex.Insert.spec (GF := GF) (hG := hG) :=
   mvcc.treeIndex.Insert.wp_proof btree.BTree.wp_ReplaceOrInsert
 
-theorem mvcc.wp_restoreIntoIndex [HasExt clockExt] :
+theorem mvcc.wp_restoreIntoIndex [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.restoreIntoIndex.spec (GF := GF) (hG := hG) :=
   mvcc.restoreIntoIndex.wp_proof mvcc.keyIndex.wp_put mvcc.keyIndex.wp_tombstone mvcc.keyIndex.wp_restore mvcc.keyIndex.wp_restoreTombstone mvcc.treeIndex.wp_KeyIndex mvcc.treeIndex.wp_Insert mvcc.wp_BytesToRev mvcc.wp_isTombstone verify.wp_Verify zap.wp_Error zap.Logger.wp_Warn
 
@@ -709,7 +709,7 @@ theorem mvcc.wp_restoreChunk :
     mvcc.restoreChunk.spec (GF := GF) (hG := hG) :=
   mvcc.restoreChunk.wp_proof proto.wp_Unmarshal mvcc.wp_isTombstone
 
-theorem mvcc.store.wp_restore [HasExt clockExt] :
+theorem mvcc.store.wp_restore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.store.restore.spec (GF := GF) (hG := hG) :=
   mvcc.store.restore.wp_proof mvcc.store.wp_setupMetricsReporter mvcc.wp_NewRevBytes mvcc.wp_RevToBytes mvcc.wp_UnsafeReadFinishedCompact mvcc.wp_UnsafeReadScheduledCompact mvcc.wp_restoreIntoIndex mvcc.wp_restoreChunk mvcc.wp_BytesToRev zap.wp_Int64 zap.Logger.wp_Info zap.wp_String zap.wp_Error zap.Logger.wp_Warn
 
@@ -745,19 +745,19 @@ theorem time.Time.wp_Unix :
     time.Time.Unix.spec (GF := GF) (hG := hG) :=
   time.Time.Unix.wp_proof
 
-theorem mvcc.store.wp_scheduleCompaction [HasExt clockExt] :
+theorem mvcc.store.wp_scheduleCompaction [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.store.scheduleCompaction.spec (GF := GF) (hG := hG) :=
   mvcc.store.scheduleCompaction.wp_proof mvcc.treeIndex.wp_Compact binary.bigEndian.wp_PutUint64 mvcc.wp_newKVHasher mvcc.wp_BytesToRev mvcc.kvHasher.wp_WriteKeyValue mvcc.wp_UnsafeSetFinishedCompact mvcc.kvHasher.wp_Hash zap.wp_Int64 zap.wp_Duration zap.wp_Int' zap.wp_Uint32 zap.wp_String go_humanize.wp_Bytes zap.Logger.wp_Info mvcc.wp_RevToBytes time.Time.wp_Unix
 
-theorem mvcc.store.wp_compact [HasExt clockExt] :
+theorem mvcc.store.wp_compact [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.store.compact.spec (GF := GF) (hG := hG) :=
   mvcc.store.compact.wp_proof schedule.wp_NewJob context.wp_Err mvcc.store.wp_compactBarrier mvcc.store.wp_scheduleCompaction zap.wp_Error zap.Logger.wp_Warn mvcc.hashStorage.wp_Store zap.Logger.wp_Info schedule.Scheduler.wp_Schedule traceutil.Trace.wp_Step
 
-theorem mvcc.store.wp_compactLockfree [HasExt clockExt] :
+theorem mvcc.store.wp_compactLockfree [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.store.compactLockfree.spec (GF := GF) (hG := hG) :=
   mvcc.store.compactLockfree.wp_proof mvcc.store.wp_checkPrevCompactionCompleted mvcc.store.wp_updateCompactRev traceutil.wp_TODO mvcc.store.wp_compact
 
-theorem mvcc.wp_NewStore [HasExt clockExt] :
+theorem mvcc.wp_NewStore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.NewStore.spec (GF := GF) (hG := hG) :=
   mvcc.NewStore.wp_proof zap.wp_NewNop mvcc.wp_newTreeIndex schedule.wp_NewFIFOScheduler mvcc.wp_NewHashStorage schema.wp_UnsafeCreateMetaBucket mvcc.store.wp_restore mvcc.store.wp_compactLockfree
 
@@ -773,27 +773,27 @@ theorem mvcc.metricsTxnWrite.wp_Changes :
     mvcc.metricsTxnWrite.Changes.spec (GF := GF) (hG := hG) :=
   mvcc.metricsTxnWrite.Changes.wp_proof mvcc.storeTxnWrite.wp_Changes
 
-theorem mvcc.treeIndex.wp_Range [HasExt clockExt] :
+theorem mvcc.treeIndex.wp_Range [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.treeIndex.Range.spec (GF := GF) (hG := hG) :=
   mvcc.treeIndex.Range.wp_proof mvcc.treeIndex.wp_unsafeGet mvcc.treeIndex.wp_unsafeVisit mvcc.keyIndex.wp_get
 
-theorem mvcc.treeIndex.wp_Tombstone [HasExt clockExt] :
+theorem mvcc.treeIndex.wp_Tombstone [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.treeIndex.Tombstone.spec (GF := GF) (hG := hG) :=
   mvcc.treeIndex.Tombstone.wp_proof btree.BTree.wp_Get mvcc.keyIndex.wp_tombstone
 
-theorem mvcc.storeTxnWrite.wp_delete [HasExt clockExt] :
+theorem mvcc.storeTxnWrite.wp_delete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.storeTxnWrite.delete.spec (GF := GF) (hG := hG) :=
   mvcc.storeTxnWrite.delete.wp_proof mvcc.wp_NewRevBytes mvcc.wp_newBucketKey mvcc.wp_BucketKeyToBytes proto.wp_Marshal mvcc.treeIndex.wp_Tombstone zap.wp_Error zap.Logger.wp_Error
 
-theorem mvcc.storeTxnWrite.wp_deleteRange [HasExt clockExt] :
+theorem mvcc.storeTxnWrite.wp_deleteRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.storeTxnWrite.deleteRange.spec (GF := GF) (hG := hG) :=
   mvcc.storeTxnWrite.deleteRange.wp_proof mvcc.treeIndex.wp_Range mvcc.storeTxnWrite.wp_delete
 
-theorem mvcc.storeTxnWrite.wp_DeleteRange [HasExt clockExt] :
+theorem mvcc.storeTxnWrite.wp_DeleteRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.storeTxnWrite.DeleteRange.spec (GF := GF) (hG := hG) :=
   mvcc.storeTxnWrite.DeleteRange.wp_proof mvcc.storeTxnWrite.wp_deleteRange
 
-theorem mvcc.metricsTxnWrite.wp_DeleteRange [HasExt clockExt] :
+theorem mvcc.metricsTxnWrite.wp_DeleteRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.metricsTxnWrite.DeleteRange.spec (GF := GF) (hG := hG) :=
   mvcc.metricsTxnWrite.DeleteRange.wp_proof mvcc.storeTxnWrite.wp_DeleteRange
 
@@ -813,47 +813,47 @@ theorem mvcc.metricsTxnWrite.wp_FirstRev :
     mvcc.metricsTxnWrite.FirstRev.spec (GF := GF) (hG := hG) :=
   mvcc.metricsTxnWrite.FirstRev.wp_proof mvcc.storeTxnCommon.wp_FirstRev
 
-theorem mvcc.treeIndex.wp_Get [HasExt clockExt] :
+theorem mvcc.treeIndex.wp_Get [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.treeIndex.Get.spec (GF := GF) (hG := hG) :=
   mvcc.treeIndex.Get.wp_proof mvcc.treeIndex.wp_unsafeGet
 
-theorem mvcc.treeIndex.wp_Put [HasExt clockExt] :
+theorem mvcc.treeIndex.wp_Put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.treeIndex.Put.spec (GF := GF) (hG := hG) :=
   mvcc.treeIndex.Put.wp_proof btree.BTree.wp_Get btree.BTree.wp_ReplaceOrInsert mvcc.keyIndex.wp_put
 
-theorem mvcc.storeTxnWrite.wp_put [HasExt clockExt] :
+theorem mvcc.storeTxnWrite.wp_put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.storeTxnWrite.put.spec (GF := GF) (hG := hG) :=
   mvcc.storeTxnWrite.put.wp_proof mvcc.treeIndex.wp_Get traceutil.Trace.wp_Step mvcc.wp_NewRevBytes mvcc.wp_RevToBytes proto.wp_Marshal mvcc.treeIndex.wp_Put zap.wp_Error zap.Logger.wp_Error
 
-theorem mvcc.storeTxnWrite.wp_Put [HasExt clockExt] :
+theorem mvcc.storeTxnWrite.wp_Put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.storeTxnWrite.Put.spec (GF := GF) (hG := hG) :=
   mvcc.storeTxnWrite.Put.wp_proof mvcc.storeTxnWrite.wp_put
 
-theorem mvcc.metricsTxnWrite.wp_Put [HasExt clockExt] :
+theorem mvcc.metricsTxnWrite.wp_Put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.metricsTxnWrite.Put.spec (GF := GF) (hG := hG) :=
   mvcc.metricsTxnWrite.Put.wp_proof mvcc.storeTxnWrite.wp_Put
 
-theorem mvcc.treeIndex.wp_CountRevisions [HasExt clockExt] :
+theorem mvcc.treeIndex.wp_CountRevisions [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.treeIndex.CountRevisions.spec (GF := GF) (hG := hG) :=
   mvcc.treeIndex.CountRevisions.wp_proof mvcc.treeIndex.wp_unsafeGet mvcc.treeIndex.wp_unsafeVisit mvcc.keyIndex.wp_get
 
-theorem mvcc.treeIndex.wp_Revisions [HasExt clockExt] :
+theorem mvcc.treeIndex.wp_Revisions [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.treeIndex.Revisions.spec (GF := GF) (hG := hG) :=
   mvcc.treeIndex.Revisions.wp_proof mvcc.treeIndex.wp_unsafeGet mvcc.treeIndex.wp_unsafeVisit mvcc.keyIndex.wp_get
 
-theorem mvcc.storeTxnCommon.wp_rangeKeys [HasExt clockExt] :
+theorem mvcc.storeTxnCommon.wp_rangeKeys [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.storeTxnCommon.rangeKeys.spec (GF := GF) (hG := hG) :=
   mvcc.storeTxnCommon.rangeKeys.wp_proof mvcc.treeIndex.wp_CountRevisions mvcc.treeIndex.wp_Range mvcc.treeIndex.wp_Revisions mvcc.wp_sliceCapWithLimit mvcc.wp_NewRevBytes mvcc.wp_RevToBytes traceutil.Trace.wp_Step proto.wp_Unmarshal fmt.wp_ErrorfWrap
 
-theorem mvcc.storeTxnCommon.wp_Range [HasExt clockExt] :
+theorem mvcc.storeTxnCommon.wp_Range [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.storeTxnCommon.Range.spec (GF := GF) (hG := hG) :=
   mvcc.storeTxnCommon.Range.wp_proof mvcc.storeTxnCommon.wp_Rev mvcc.storeTxnCommon.wp_rangeKeys
 
-theorem mvcc.storeTxnWrite.wp_Range [HasExt clockExt] :
+theorem mvcc.storeTxnWrite.wp_Range [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.storeTxnWrite.Range.spec (GF := GF) (hG := hG) :=
   mvcc.storeTxnWrite.Range.wp_proof mvcc.storeTxnCommon.wp_rangeKeys
 
-theorem mvcc.metricsTxnWrite.wp_Range [HasExt clockExt] :
+theorem mvcc.metricsTxnWrite.wp_Range [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.metricsTxnWrite.Range.spec (GF := GF) (hG := hG) :=
   mvcc.metricsTxnWrite.Range.wp_proof mvcc.storeTxnCommon.wp_Range mvcc.storeTxnWrite.wp_Range
 
@@ -877,7 +877,7 @@ theorem mvcc.watchableStore.wp_Write :
     mvcc.watchableStore.Write.spec (GF := GF) (hG := hG) :=
   mvcc.watchableStore.Write.wp_proof mvcc.store.wp_Write
 
-theorem mvcc.wp_newWatchableStore [HasExt clockExt] :
+theorem mvcc.wp_newWatchableStore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.newWatchableStore.spec (GF := GF) (hG := hG) :=
   mvcc.newWatchableStore.wp_proof zap.wp_NewNop mvcc.wp_NewStore mvcc.wp_newWatcherGroup adt.wp_ownIvt_split mvcc.watchableStore.wp_Write traceutil.wp_TODO
 
@@ -909,7 +909,7 @@ theorem mvcc.wp_resyncDelay :
     mvcc.resyncDelay.spec (GF := GF) (hG := hG) :=
   mvcc.resyncDelay.wp_proof
 
-theorem mvcc.watchableStore.wp_syncWatchersLoop [HasExt clockExt] :
+theorem mvcc.watchableStore.wp_syncWatchersLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.watchableStore.syncWatchersLoop.spec (GF := GF) (hG := hG) :=
   mvcc.watchableStore.syncWatchersLoop.wp_proof _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop mvcc.watcherGroup.wp_size mvcc.watchableStore.wp_syncWatchers mvcc.wp_resyncDelay _root_.Perennial.time.Ticker.wp_Reset
 
@@ -917,11 +917,11 @@ theorem mvcc.watchableStore.wp_moveVictims :
     mvcc.watchableStore.moveVictims.spec (GF := GF) (hG := hG) :=
   mvcc.watchableStore.moveVictims.wp_proof mvcc.watcher.wp_send mvcc.watcherGroup.wp_add
 
-theorem mvcc.watchableStore.wp_syncVictimsLoop [HasExt clockExt] :
+theorem mvcc.watchableStore.wp_syncVictimsLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.watchableStore.syncVictimsLoop.spec (GF := GF) (hG := hG) :=
   mvcc.watchableStore.syncVictimsLoop.wp_proof mvcc.watchableStore.wp_moveVictims
 
-theorem mvcc.wp_New [HasExt clockExt] :
+theorem mvcc.wp_New [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.New.spec (GF := GF) (hG := hG) :=
   mvcc.New.wp_proof mvcc.wp_newWatchableStore mvcc.watchableStore.wp_syncWatchersLoop mvcc.watchableStore.wp_syncVictimsLoop
 
@@ -933,7 +933,7 @@ theorem mvcc.readView.wp_FirstRev :
     mvcc.readView.FirstRev.spec (GF := GF) (hG := hG) :=
   mvcc.readView.FirstRev.wp_proof traceutil.wp_TODO mvcc.store.wp_Read mvcc.storeTxnCommon.wp_FirstRev mvcc.metricsTxnWrite.wp_End
 
-theorem mvcc.readView.wp_Range [HasExt clockExt] :
+theorem mvcc.readView.wp_Range [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.readView.Range.spec (GF := GF) (hG := hG) :=
   mvcc.readView.Range.wp_proof traceutil.wp_TODO mvcc.store.wp_Read mvcc.metricsTxnWrite.wp_Range mvcc.metricsTxnWrite.wp_End
 
@@ -961,11 +961,11 @@ theorem mvcc.store.wp_Commit :
     mvcc.store.Commit.spec (GF := GF) (hG := hG) :=
   mvcc.store.Commit.wp_proof
 
-theorem mvcc.store.wp_Compact [HasExt clockExt] :
+theorem mvcc.store.wp_Compact [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.store.Compact.spec (GF := GF) (hG := hG) :=
   mvcc.store.Compact.wp_proof mvcc.store.wp_checkPrevCompactionCompleted mvcc.store.wp_updateCompactRev traceutil.Trace.wp_Step mvcc.store.wp_compact
 
-theorem mvcc.store.wp_Restore [HasExt clockExt] :
+theorem mvcc.store.wp_Restore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.store.Restore.spec (GF := GF) (hG := hG) :=
   mvcc.store.Restore.wp_proof schedule.Scheduler.wp_Stop mvcc.wp_newTreeIndex schedule.wp_NewFIFOScheduler mvcc.store.wp_restore mvcc.store.wp_compactLockfree
 
@@ -973,7 +973,7 @@ theorem mvcc.store.wp_Rev :
     mvcc.store.Rev.spec (GF := GF) (hG := hG) :=
   mvcc.store.Rev.wp_proof traceutil.wp_TODO mvcc.store.wp_Read mvcc.storeTxnCommon.wp_Rev mvcc.metricsTxnWrite.wp_End
 
-theorem mvcc.store.wp_hashByRev [HasExt clockExt] :
+theorem mvcc.store.wp_hashByRev [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.store.hashByRev.spec (GF := GF) (hG := hG) :=
   mvcc.store.hashByRev.wp_proof mvcc.treeIndex.wp_Keep mvcc.wp_unsafeHashByRev time.Duration.wp_Seconds
 
@@ -1001,7 +1001,7 @@ theorem mvcc.txnReadWrite.wp_Put :
     mvcc.txnReadWrite.Put.spec (GF := GF) (hG := hG) :=
   mvcc.txnReadWrite.Put.wp_proof
 
-theorem mvcc.txnReadWrite.wp_Range [HasExt clockExt] :
+theorem mvcc.txnReadWrite.wp_Range [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.txnReadWrite.Range.spec (GF := GF) (hG := hG) :=
   mvcc.txnReadWrite.Range.wp_proof mvcc.metricsTxnWrite.wp_Range
 
@@ -1077,15 +1077,15 @@ theorem mvcc.watchableStore.wp_NewWatchStream :
     mvcc.watchableStore.NewWatchStream.spec (GF := GF) (hG := hG) :=
   mvcc.watchableStore.NewWatchStream.wp_proof mvcc.watchableStore.wp_watch mvcc.watchableStore.wp_progress mvcc.watchableStore.wp_progressAll mvcc.watchableStore.wp_rev
 
-theorem mvcc.watchableStore.wp_Restore [HasExt clockExt] :
+theorem mvcc.watchableStore.wp_Restore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.watchableStore.Restore.spec (GF := GF) (hG := hG) :=
   mvcc.watchableStore.Restore.wp_proof mvcc.store.wp_Restore mvcc.wp_newWatcherGroup mvcc.watcherGroup.wp_add
 
-theorem mvcc.writeView.wp_DeleteRange [HasExt clockExt] :
+theorem mvcc.writeView.wp_DeleteRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.writeView.DeleteRange.spec (GF := GF) (hG := hG) :=
   mvcc.writeView.DeleteRange.wp_proof traceutil.wp_TODO mvcc.store.wp_Write mvcc.metricsTxnWrite.wp_DeleteRange mvcc.metricsTxnWrite.wp_End
 
-theorem mvcc.writeView.wp_Put [HasExt clockExt] :
+theorem mvcc.writeView.wp_Put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.writeView.Put.spec (GF := GF) (hG := hG) :=
   mvcc.writeView.Put.wp_proof traceutil.wp_TODO mvcc.store.wp_Write mvcc.metricsTxnWrite.wp_Put mvcc.metricsTxnWrite.wp_End
 
