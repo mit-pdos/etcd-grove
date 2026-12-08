@@ -96,13 +96,13 @@ theorem txn.Txn_sole
     (hNewRo : mvcc.api.NewReadOnlyTxnWrite.spec (GF := GF) (hG := hG))
     (htxn : txn.txn.spec (GF := GF) (hG := hG)) :
     txn.Txn.specSole (GF := GF) (hG := hG) := by
-  intro ctx cd lg rt shared kv le skip γ log t q B P Pre Q Post f L ot te Qr Qw wn
+  intro ctx cd lg rt shared kv le skip γ log t q B P Pre Q f L ot te Qr Qw wn
   haveI := hpers.1 kv γ
   wp_start as ⟨#Hkv, Hrd, Hbk, #Hle, #Hrt, #Hctx, #Hct, Hto, #Hnd, #Hlg, #Hknown, Hu, %Hpre, Hcs, Hau, Hwand⟩
   iunfold txn.kvBackend at Hbk
   icases Hbk with ⟨Hbk, #Hhook⟩
   iunfold txn.csA at Hcs
-  icases Hcs with ⟨HPre, Htrun, Hupd⟩
+  icases Hcs with ⟨HPre, Htrun⟩
   icases txn.isMvcc_shape hsh kv γ $$ Hkv with ⟨%Hsh, -⟩
   obtain ⟨kty, kvv, rfl, hReadC, hWriteC, -⟩ := Hsh
   ihave Hau := txn.readAU_reach hpers hreach _ γ _ $$ Hkv Hau
@@ -276,8 +276,6 @@ theorem txn.Txn_sole
     obtain ⟨Hlogw, Hwinp⟩ := Hlogw
     icases txn.mvccTxn_shape hsh tw γ trace (.write σw []) $$ Htw with ⟨%Hshw, Htw⟩
     obtain ⟨wty, wv, rfl, -, -, -, -, -, -, hEndW⟩ := Hshw
-    -- the caller's update (the writes are the model's): the lock's invariant back for `End`
-    imod Hupd $$ HQ with ⟨HP, HPost⟩
     have htxn' := htxn ctx' { cd with Values := vs } true lg γ trace false (interface.mkOk wty wv) false σw
       rt t sl skip L wn
     simp only [Bool.not_false, ↓reduceIte, Bool.false_eq_true, txn.MTxn.append, List.nil_append] at htxn'
@@ -305,10 +303,10 @@ theorem txn.Txn_sole
     icases Hle' with ⟨-, %li, -, -, #Hwit⟩
     iunfold EtcdGrove.lease.winWitOk at Hwit
     imod Hwit $$ Hown with ⟨Hown, #Hw⟩
-    ihave Hcommit := Hcommit $$ [Hw]
+    ihave Hcommit := Hcommit $$ [Hw] HQ
     · rw [Hlogw, txn.pendItems_commitLog, stateAfter_commitLog]
       iexact Hw
-    wp_apply (txn.end_write hEndW γ trace σw _ q B P (Qw σw)) $$ [$Htw $Hbk $HP Hcommit]
+    wp_apply (txn.end_write hEndW γ trace σw _ q B P (Qw σw)) $$ [$Htw $Hbk Hcommit]
       as ⟨Hrd, Hbk, HQw⟩
     · iexact Hcommit
     ihave #Hresp2 := Hresp
@@ -348,7 +346,6 @@ theorem txn.Txn_sole
     isplitl [Hown Hrdo Hrvk]
     · iunfold EtcdGrove.lease.lessorUserW; iframe Hown Hrdo Hrvk
     try simp only [hro, Bool.false_eq_true, ↓reduceIte]
-    iframe HPost
     iexists σw
     iframe HQw
     ipureintro; exact Hlogw

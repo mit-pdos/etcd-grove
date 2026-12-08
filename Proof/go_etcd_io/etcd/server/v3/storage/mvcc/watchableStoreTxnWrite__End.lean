@@ -202,10 +202,10 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
       iframe HG HFG Hcb
     simp only [mvcc.txnEndPostH, mvcc.txnEndXPost, mvcc.commitLog, ↓reduceIte, mvcc.logQPost_nil]
     icases Hpost with ⟨#Hc, -⟩
-    icases HX with ⟨HG, HR, HZu⟩
+    icases HX with ⟨HG, HZu⟩
     (try wp_auto)
     iapply HΦ
-    iframe Hrd Hc Htrc HG HR HZu
+    iframe Hrd Hc Htrc HG HZu
   have hne : pend ≠ [] := fun h => Hif (hpend.1 h)
   (try wp_auto)
   rw [method_unfold (t := go.GoType.PointerType watchableStoreTxnWrite.ty) (m := go!"Rev")]; wp_call
@@ -487,15 +487,21 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
   -- the lock's outer quarter of the committed log's authority, lent to the commit (unit W-K)
   icases mvcc.body_commit s γ σ' $$ HP with ⟨Hq, Hcommit⟩
   wp_apply (hEnd trace mw st γ.st (.write ilog pend puts deletes putSize) crev iprop(True) Y G
-      iprop(mvcc.wsSlot γ 1 (ilog ++ [pend]) ∗ R) Tr Zu) $$ [$Hte HPh Hq HG Hcb]
+      iprop(mvcc.wsSlot γ 1 (ilog ++ [pend]) ∗ R) Tr iprop(mvcc.wsSlot γ 1 (ilog ++ [pend]) ∗ Zu))
+      $$ [$Hte HPh Hq HG Hcb]
     as ⟨Hrd, -, Hpost, Htrc, HX⟩
   · isplitl [HPh Hq]
-    · simp only [mvcc.txnEndPreH]; iexists P; iframe Hhook HPh HokN
+    · simp only [mvcc.txnEndPreH]; iexists P; iframe Hhook HokN
+      isplitl [HPh]
+      · -- ((S)) the caller's update on the step's `R`, the lock's slot kept
+        iintro ⟨Hs, HR⟩
+        imod HPh $$ HR with ⟨HP, HZu⟩
+        imodintro; iframe HP Hs HZu
       rw [mvcc.logQPre_ne γ.st ilog pend hne Hwq, ← hLmu']; iexact Hq
     simp only [mvcc.txnEndX]
     iframe HG HFG Hcb
   simp only [mvcc.txnEndXPost]
-  icases HX with ⟨HG, ⟨Hslot, HR⟩, HZu⟩
+  icases HX with ⟨HG, Hslot, HZu⟩
   have hcl : mvcc.commitLog ilog pend = ilog ++ [pend] := by
     unfold mvcc.commitLog; rw [if_neg hne]
   simp only [mvcc.txnEndPostH, hcl, mvcc.logQPost_ne γ.st ilog pend hne Hwq]
@@ -535,7 +541,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
     exact ⟨hs'', hsr'', hur''⟩
   (try wp_auto)
   iapply HΦ
-  iframe Hrd Hc Htrc HG HR HZu
+  iframe Hrd Hc Htrc HG HZu
 
 end proof
 

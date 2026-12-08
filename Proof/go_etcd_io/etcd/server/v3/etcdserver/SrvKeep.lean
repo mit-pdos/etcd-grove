@@ -318,6 +318,12 @@ structure SrvKN (GF : BundledGFunctors) where
   crashed-side token name (`bootstrapContractK`'s `γt`): allocated by dist with the slot, held by code until the open's
   commit point, by the slot's row (`dbOpenF`) until the `e` flip, then by the backend keep -/
   γo : GName
+  /-- (d6 (C), 2026-12-08; coordinator-E #84 7518699000) the stored index's floor: the payload `srvKB` holds its lower
+  bounds at both data; its authority is the batch lock's (`metaTMR`'s `Q`, 4a′) -/
+  γq : GName
+  /-- (d6 (C)) the persisted-index floor `pf` (the lease's `pf_m`, `notes/lease-stage-b.md`): its authority is the
+  payload's (`srvKB`, at most both data's index), raised at each sync (`srvOutK`) -/
+  γpf : GName
 
 end kn
 

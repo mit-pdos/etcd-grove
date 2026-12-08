@@ -262,7 +262,7 @@ at `End`: the review of round 14): what comes back is `End` for the transaction,
 `Txn.End.contract` states it at a write view, **once** (2026-11-06: a one-shot wand, until then a
 Hoare triple, which is persistent: it would let `End` run twice on one transaction, whose second
 `Unlock` of the batch lock panics, so the law was false; `lessor.Revoke` calls it once). ((O5), 2026-12-05) `End`'s batch-lock invariant comes from the caller's update
-`|={⊤}=> Pk ∗ Z`, as in `Txn.End.contract`. -/
+`Q -∗ |={⊤}=> Pk ∗ Z`, on the commit's `Q`, as in `Txn.End.contract` ((S), 2026-12-08). -/
 abbrev mvccTxn_leaseDelete.law : Prop :=
   ∀ (tw : GoInterfaceOk) γ trace σ pend (q : Qp) (bk : KBReal) (Pk : IProp GF) (t : Loc)
     (b : GoInterface) (key : GoSlice) (k : GoString) (dq : DFrac) (S : GoString → Prop)
@@ -275,12 +275,12 @@ abbrev mvccTxn_leaseDelete.law : Prop :=
     ▷ (mvccBackend γ q (etcdStorage bk) Pk -∗ key ↦*{dq} k -∗ backend.rbPart bk.γB S (rbDel r leaseName k) -∗
         (∀ (Q Z : IProp GF) (Ψ : val → IProp GF),
           isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-              mvccBackend γ q (etcdStorage bk) Pk ∗ (|={⊤}=> Pk ∗ Z) ∗
+              mvccBackend γ q (etcdStorage bk) Pk ∗ (Q -∗ |={⊤}=> Pk ∗ Z) ∗
               AU <{ ∃∃ (σ1 : MvccState), mvccState γ σ1 }> @ ⊤ \ ↑mvccN, ∅
                 <{ ⌜σ1 = σ⌝ ∗ mvccState γ (σ1.notify pend) ∗ ⧖ (logCh (σ1.log ++ [pend])), COMM
                     AU <{ ∃∃ (σ2 : MvccState), mvccState γ σ2 }> @ ⊤ \ ↑mvccN, ∅
                       <{ ⌜σ2 = σ.notify pend⌝ ∗ mvccState γ σ2.commitPending, COMM Q }> }> -∗
-            ▷ (mvccReaders γ 1 ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ Q ∗ Z -∗ Ψ #()) -∗
+            ▷ (mvccReaders γ 1 ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ Z -∗ Ψ #()) -∗
             WP (App (Val #(methods tw.ty go!"End" tw.v)) (Val #())) {{ Ψ }}) -∗ Φ #()) ⊢
   WP (App (App (Val #(methods (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) go!"UnsafeDelete" #t))

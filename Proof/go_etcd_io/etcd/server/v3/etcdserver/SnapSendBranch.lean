@@ -690,7 +690,7 @@ theorem mergedCreate_window_replay
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, %Henv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh⟩
   iunfold srvBeHooked at Hbh
-  icases Hbh with ⟨%B, %bh, %lgh, %gx, %Hd, -, #Hbhk, #HhkAt, #HB⟩
+  icases Hbh with ⟨%B, %bh, %lgh, %gx, %Hd, -, #Hbhk, #HhkAt, #HB, -⟩
   obtain ⟨hBT, hcK, hhP, hPk, -⟩ := Hd
   obtain ⟨-, -, -, γB, H, hRO, -, B', al, stl, lp, hBT', hγB, -⟩ := Henv
   have hBB' : B' = B := srvBkTie_inj B' B (hBT'.symm.trans hBT)

@@ -60,8 +60,8 @@ theorem RequestHeader.PbModelDecodeField.wp_proof
   repeat' wp_if_destruct
   all_goals first
     | -- `ID`: the varint, whole
-      (have hN' : N = 1 := by word
-       have hT' : T = 0 := by word
+      (have hN' : N = 1 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 0 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw1, hw0]
        rw [reqHeaderStep_var c]
@@ -101,8 +101,8 @@ theorem RequestHeader.PbModelDecodeField.wp_proof
                 | (simp only [hxv] at Hd ⊢
                    simp_all)))
     | -- `AuthRevision`: the varint, whole
-      (have hN' : N = 3 := by word
-       have hT' : T = 0 := by word
+      (have hN' : N = 3 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 0 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw3, hw0]
        rw [reqHeaderStep_var3 c]
@@ -142,8 +142,8 @@ theorem RequestHeader.PbModelDecodeField.wp_proof
                 | (simp only [hxv] at Hd ⊢
                    simp_all)))
     | -- `Username`: the bytes, checked for UTF-8, copied into the string
-      (have hN' : N = 2 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw2]
        rw [reqHeaderStep_len c]

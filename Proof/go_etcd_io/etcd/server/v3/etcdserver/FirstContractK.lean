@@ -67,11 +67,12 @@ server's payload (`bkImage.srvKBF`, T1) reads only these; the backend open fixes
 `wal.Create` fixes `h`, `cid`. (hNS H4, 2026-12-07; Q-C, etcd-grove-03 #84 7471796484) Of raft's WAL names only the
 snapshot hook `νk.sd` (the names `νk` are bound at the `n` flip, where `newRaftNode` allocates them), and the WAL
 area (the key `srvKeyF` pins it). (hNS H4 (4b), 2026-12-08; G7 (A)) And raft's arm `νk.x` (the key pins it; the
-caller takes `kp.νk.x` the vacancy's arm, which `newRaftNode`'s allocation gives the names at the flip). (hNS H7, N4 T4
-rev. 2, 2026-12-08) And the open's crashed-side token name `γo` (allocated with the slot). -/
+caller takes `kp.νk.x` the vacancy's arm, which `newRaftNode`'s allocation gives the names at the flip). (d6 (C),
+2026-12-08) And the payload's floors `γq`, `γpf`; (hNS H7, N4 T4 rev. 2, 2026-12-08) and the open's crashed-side
+token name `γo` (allocated with the slot). -/
 def srvKPayEq (k kp : SrvKN GF) : Prop :=
   k.γ = kp.γ ∧ k.ρo = kp.ρo ∧ k.νk.sd = kp.νk.sd ∧ k.νk.x = kp.νk.x ∧ k.γd = kp.γd ∧ k.γm = kp.γm ∧ k.γc = kp.γc ∧ k.γi = kp.γi ∧
-    k.γo = kp.γo ∧ k.h.toWalA = kp.h.toWalA
+    k.γo = kp.γo ∧ k.h.toWalA = kp.h.toWalA ∧ k.γq = kp.γq ∧ k.γpf = kp.γpf
 
 end witness
 
