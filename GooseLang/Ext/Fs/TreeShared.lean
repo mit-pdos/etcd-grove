@@ -174,6 +174,19 @@ theorem osNames_entsWrite (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : 
   ipureintro
   exact hh.2
 
+/-- (hNS H7, N2) A claim's names now are only its names. -/
+theorem osNames_restrictCur (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH)
+    (hE : ↑osShN ⊆ E) :
+    osSharedInv (L := L) R -∗ osNames (L := L) j N dq h ={E}=∗
+      osNames (L := L) j N dq h ∗ ⌜restrictN N h.cur = h.cur⌝ := by
+  iintro #Hsi H
+  imod osNames_hist' R j N dq h hE $$ Hsi H with ⟨H, %hh⟩
+  imodintro
+  iframe H
+  ipureintro
+  have := congrArg NamesH.cur hh.1
+  exact this
+
 /-- A claim under another key of the same names. -/
 theorem osNames_rekey (R : Roots) (j : Ino) (N N' : NameSet) (h : NamesH) (hN : N.Same N')
     (hE : ↑osShN ⊆ E) :

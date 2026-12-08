@@ -47,6 +47,14 @@ def mkOut (j : Ino) (b : GoString) (h : NamesH) (dq : DFrac) : Option (Nat × Na
   | some (x, s, J) => iprop(osLogged x (mkEnt j b J s) ∗
       osNames j (.only [b]) dq (h.log x (mkEnt j b J s) (<[b := .dir J]> h.cur)))
 
+/-- (hNS H7, N2) The claim `(j, N)` (`N` holding `b`) after a `mkdir`'s outcome, with fraction `dq`: `mkOut` at
+the names `N`. -/
+def mkOutN (j : Ino) (N : NameSet) (b : GoString) (h : NamesH) (dq : DFrac) :
+    Option (Nat × Nat × Ino) → IProp GF
+  | none => osNames j N dq h
+  | some (x, s, J) => iprop(osLogged x (mkEnt j b J s) ∗
+      osNames j N dq (h.log x (mkEnt j b J s) (restrictN N (<[b := .dir J]> h.cur))))
+
 /-- The new directory's claim after a `mkdir`'s outcome. -/
 def mkNew : Option (Nat × Nat × Ino) → IProp GF
   | none => iprop(emp)
