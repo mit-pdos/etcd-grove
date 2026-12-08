@@ -2,7 +2,8 @@
 The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeRequest__PbModelSize.lean`: cached, the size cache is loaded (from `pbMsg`'s
 invariant, frozen; from the owned struct, owned) and, if above 0, returned less one; otherwise each
 non-zero field adds its tag (one byte) and value (`pbcodec.SizeVarint`, a `bytes` field's length too),
-then the unknown fields' length: `delRangeReqSize`; the cache is stored.
+the running size joined after each field (`wp_join`, the `pbSz_*` steps, as `PutRequest`'s), then the
+unknown fields' length: `delRangeReqSize`; the cache is stored.
 -/
 module
 
@@ -10,6 +11,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest__PbMod
 public import Net.Spec.models_lab.pbcodec.SizeVarint
 public import Net.Spec.models_lab.pbcodec.EncodeBool
 public import Net.Proof.models_lab.pbcodec.WireDefs
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbSizeStep
 public import Perennial.Spec.sync.atomic.LoadInt32
 public import Perennial.Spec.sync.atomic.StoreInt32
 
@@ -97,66 +99,87 @@ theorem DeleteRangeRequest.PbModelSize.wp_proof
         simp only [hle, ↓reduceIte] at Hif
         word
     · iintro %h; cases h.1
-  -- the size, field by field
-  all_goals obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
-  all_goals rcases c with ⟨f1, f2, f3, u⟩
-  all_goals simp only at Huf HBl1 HBl2 Hul ⊢
-  all_goals wp_if_destruct
-  all_goals (try wp_apply wp_SizeVarint)
-  all_goals (try wp_auto)
-  all_goals wp_if_destruct
-  all_goals (try wp_apply wp_SizeVarint)
-  all_goals (try wp_auto)
-  all_goals wp_if_destruct
-  all_goals (try (wp_apply wp_EncodeBool; wp_apply wp_SizeVarint))
-  all_goals (try wp_auto)
+  -- the size, field by field: the running size joined after each field (`wp_join`), the sum of
+  -- the fields so far (`pbSz_*`)
+  all_goals try wp_auto
   all_goals
-    have hbl1 : uint.nat s1.len = f1.length := models_lab.pbcodec.uintOfSint _ _ HBl1
-    have hbl2 : uint.nat s2.len = f2.length := models_lab.pbcodec.uintOfSint _ _ HBl2
-    have hul : uint.nat us.len = u.length := models_lab.pbcodec.uintOfSint _ _ Hul
-    have hb1 : varintSize (uint.nat (W64 1)) = 1 := by
-      simp [uint.nat, varintSize, Wire.varintEnc_lt128]
+    ihave HN : (∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn0" ∷ ⌜delRangeReqSize c < 2 ^ 63 → sint.Z nv = ((0 : Nat) : Int)⌝ : IProp GF) $$ [n]
+    · iexists _
+      iframe
+      ipureintro
+      intro _; rfl
+    icases HN with ⟨%nv0, n, %Hn0⟩
+  all_goals imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ m with #m
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜delRangeReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key : Nat) : Int)⌝) at next with [n] as ⟨%nv1, n, %Hn1⟩
+    · wp_if_destruct
+      · try wp_auto
+        wp_apply wp_SizeVarint
+        try wp_auto
+        first | wp_join_done | skip
+        iexists _
+        iframe
+        ipureintro
+        exact pbSz_lenX _ _ c.key s1.len _ HBl1 (by assumption) (by unfold delRangeReqSize; omega) Hn0
+      · try wp_auto
+        first | wp_join_done | skip
+        iexists _
+        iframe
+        ipureintro
+        exact pbSz_len0 _ _ c.key s1.len _ HBl1 (by assumption) Hn0
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜delRangeReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.rangeEnd : Nat) : Int)⌝) at next with [n] as ⟨%nv2, n, %Hn2⟩
+    · wp_if_destruct
+      · try wp_auto
+        wp_apply wp_SizeVarint
+        try wp_auto
+        first | wp_join_done | skip
+        iexists _
+        iframe
+        ipureintro
+        exact pbSz_lenX _ _ c.rangeEnd s2.len _ HBl2 (by assumption) (by unfold delRangeReqSize; omega) Hn1
+      · try wp_auto
+        first | wp_join_done | skip
+        iexists _
+        iframe
+        ipureintro
+        exact pbSz_len0 _ _ c.rangeEnd s2.len _ HBl2 (by assumption) Hn1
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜delRangeReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.rangeEnd + (if c.prevKv then 2 else 0) : Nat) : Int)⌝) at next with [n] as ⟨%nv3, n, %Hn3⟩
+    · try wp_auto
+      obtain ⟨gb, hgb⟩ : ∃ gb, gb = c.prevKv := ⟨_, rfl⟩
+      rw [← hgb]
+      wp_if_destruct
+      · try wp_auto
+        first | wp_join_done | skip
+        iexists _
+        iframe
+        ipureintro
+        exact pbSz_bool0 _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.rangeEnd) false _ rfl Hn2
+      · try wp_auto
+        wp_apply wp_EncodeBool; wp_apply wp_SizeVarint
+        try wp_auto
+        first | wp_join_done | skip
+        iexists _
+        iframe
+        ipureintro
+        first | exact pbSz_boolX _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.rangeEnd) true _ rfl (by simp only [delRangeReqSize, ← hgb]; omega) Hn2 | exact pbSz_boolX' _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.rangeEnd) true _ rfl (by simp only [delRangeReqSize, ← hgb]; omega) Hn2
+  -- the unknown fields, then the cache
+  all_goals try wp_auto
+  all_goals
+    have hul : uint.nat us.len = c.uf.length := models_lab.pbcodec.uintOfSint _ _ Hul
   all_goals wp_if_destruct
   all_goals
     first
       | obtain ⟨M, hM⟩ := w64_name_lt Hif
       | obtain ⟨M, hM⟩ := w64_name_nlt Hif
-    -- the size computed: `delRangeReqSize`, field by field, when it fits an `int`
-    have key : delRangeReqSize rc < 2 ^ 63 → sint.Z M = delRangeReqSize rc := by
-      intro hsz
-      subst hM hrc
-      try clear Hif
-      have h00 : sint.Z (W64 0) = 0 := rfl
-      have hz1 : f1 = [] ↔ sint.Z s1.len = 0 := by
-        constructor
-        · intro h; subst h; simp at HBl1; word
-        · intro h; apply List.eq_nil_of_length_eq_zero; word
-      have hz2 : f2 = [] ↔ sint.Z s2.len = 0 := by
-        constructor
-        · intro h; subst h; simp at HBl2; word
-        · intro h; apply List.eq_nil_of_length_eq_zero; word
-      have hw0 : (W64 0 : w64) = 0 := rfl
-      simp only [delRangeReqSize, EtcdPb.lenSize, hz1, hz2, hw0, Bool.false_eq_true, ite_true, ite_false] at hsz ⊢
-      have hb1' : varintSize 1 = 1 := by simp [varintSize, Wire.varintEnc_lt128]
-      try simp only [hb1, hb1'] at hsz ⊢
-      try simp only [hw0] at *
-      all_goals (try (exfalso; contradiction))
-      all_goals (by_cases hk1 : sint.Z s1.len = 0 <;> simp only [hk1, ite_true, ite_false] at hsz ⊢)
-      all_goals (by_cases hk2 : sint.Z s2.len = 0 <;> simp only [hk2, ite_true, ite_false] at hsz ⊢)
-      all_goals (try (exfalso; omega))
-      all_goals
-        try rw [hbl1]
-        try rw [hbl2]
-        rw [models_lab.pbcodec.w64OfNat us.len u.length hul]
-        try rw [models_lab.pbcodec.w64OfNat s1.len f1.length hbl1]
-        try rw [models_lab.pbcodec.w64OfNat s2.len f2.length hbl2]
-        try generalize varintSize f1.length = A1 at hsz ⊢
-        try generalize varintSize f2.length = A2 at hsz ⊢
-        try rw [show (0 : w64) = W64 0 from rfl]
-        simp only [W64, ← BitVec.ofInt_add]
-        rw [← W64, models_lab.pbcodec.sintW64 _ (by omega) (by omega)]
-        omega
-    subst hrc
+    have key : delRangeReqSize c < 2 ^ 63 → sint.Z M = delRangeReqSize c := by
+      rw [hM]
+      exact pbSz_end _ _ c.uf _ us.len hul (by simp only [delRangeReqSize]; omega) Hn3
     rw [← hM] at Hif ⊢
     wp_apply (wp_StoreInt32 _ _)
     iinv Hinv with >Hi Hclose
@@ -205,10 +228,8 @@ theorem DeleteRangeRequest.PbModelSize.wp_proofOwned
   ihave %Hul := ownSlice_len _ _ _ $$ HUs
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
   obtain ⟨hX3, Huf⟩ := Hvals
-  obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
-  rcases c with ⟨f1, f2, f3, u⟩
   rcases sv with ⟨st, s1, s2, X3, us, S⟩
-  simp only at hX3 Huf Hsc HBl1 HBl2 Hul hcached hrc ⊢
+  simp only at hX3 Huf Hsc HBl1 HBl2 Hul hcached ⊢
   subst X3 S
   iStructNamed Hl
   cases cached
@@ -257,62 +278,90 @@ theorem DeleteRangeRequest.PbModelSize.wp_proofOwned
     · rename_i hle
       simp only [hle, ↓reduceIte] at Hif
       word
-  -- the size, field by field
-  all_goals wp_if_destruct
-  all_goals (try wp_apply wp_SizeVarint)
-  all_goals (try wp_auto)
-  all_goals wp_if_destruct
-  all_goals (try wp_apply wp_SizeVarint)
-  all_goals (try wp_auto)
-  all_goals wp_if_destruct
-  all_goals (try (wp_apply wp_EncodeBool; wp_apply wp_SizeVarint))
-  all_goals (try wp_auto)
+  -- the size, field by field: the running size joined after each field (`wp_join`), the sum of
+  -- the fields so far (`pbSz_*`)
+  all_goals try wp_auto
   all_goals
-    have hbl1 : uint.nat s1.len = f1.length := models_lab.pbcodec.uintOfSint _ _ HBl1
-    have hbl2 : uint.nat s2.len = f2.length := models_lab.pbcodec.uintOfSint _ _ HBl2
-    have hul : uint.nat us.len = u.length := models_lab.pbcodec.uintOfSint _ _ Hul
-    have hb1 : varintSize (uint.nat (W64 1)) = 1 := by
-      simp [uint.nat, varintSize, Wire.varintEnc_lt128]
+    ihave HN : (∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn0" ∷ ⌜delRangeReqSize c < 2 ^ 63 → sint.Z nv = ((0 : Nat) : Int)⌝ : IProp GF) $$ [n]
+    · iexists _
+      iframe
+      ipureintro
+      intro _; rfl
+    icases HN with ⟨%nv0, n, %Hn0⟩
+  all_goals imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ m with #m
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜delRangeReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key : Nat) : Int)⌝ ∗
+          "Key" ∷ l.[etcdserverpb.DeleteRangeRequest, go!"Key"] ↦ s1) at next with [n Key] as ⟨%nv1, n, %Hn1, Key⟩
+    · wp_if_destruct
+      · try wp_auto
+        wp_apply wp_SizeVarint
+        try wp_auto
+        first | wp_join_done | skip
+        iexists _
+        iframe
+        ipureintro
+        exact pbSz_lenX _ _ c.key s1.len _ HBl1 (by assumption) (by unfold delRangeReqSize; omega) Hn0
+      · try wp_auto
+        first | wp_join_done | skip
+        iexists _
+        iframe
+        ipureintro
+        exact pbSz_len0 _ _ c.key s1.len _ HBl1 (by assumption) Hn0
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜delRangeReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.rangeEnd : Nat) : Int)⌝ ∗
+          "RangeEnd" ∷ l.[etcdserverpb.DeleteRangeRequest, go!"RangeEnd"] ↦ s2) at next with [n RangeEnd] as ⟨%nv2, n, %Hn2, RangeEnd⟩
+    · wp_if_destruct
+      · try wp_auto
+        wp_apply wp_SizeVarint
+        try wp_auto
+        first | wp_join_done | skip
+        iexists _
+        iframe
+        ipureintro
+        exact pbSz_lenX _ _ c.rangeEnd s2.len _ HBl2 (by assumption) (by unfold delRangeReqSize; omega) Hn1
+      · try wp_auto
+        first | wp_join_done | skip
+        iexists _
+        iframe
+        ipureintro
+        exact pbSz_len0 _ _ c.rangeEnd s2.len _ HBl2 (by assumption) Hn1
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜delRangeReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.rangeEnd + (if c.prevKv then 2 else 0) : Nat) : Int)⌝ ∗
+          "PrevKv" ∷ l.[etcdserverpb.DeleteRangeRequest, go!"PrevKv"] ↦ c.prevKv) at next with [n PrevKv] as ⟨%nv3, n, %Hn3, PrevKv⟩
+    · try wp_auto
+      obtain ⟨gb, hgb⟩ : ∃ gb, gb = c.prevKv := ⟨_, rfl⟩
+      rw [← hgb]
+      wp_if_destruct
+      · try wp_auto
+        first | wp_join_done | skip
+        iexists _
+        iframe
+        ipureintro
+        exact pbSz_bool0 _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.rangeEnd) false _ rfl Hn2
+      · try wp_auto
+        wp_apply wp_EncodeBool; wp_apply wp_SizeVarint
+        try wp_auto
+        first | wp_join_done | skip
+        iexists _
+        iframe
+        ipureintro
+        first | exact pbSz_boolX _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.rangeEnd) true _ rfl (by simp only [delRangeReqSize, ← hgb]; omega) Hn2 | exact pbSz_boolX' _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.rangeEnd) true _ rfl (by simp only [delRangeReqSize, ← hgb]; omega) Hn2
+  -- the unknown fields, then the cache
+  all_goals try wp_auto
+  all_goals
+    have hul : uint.nat us.len = c.uf.length := models_lab.pbcodec.uintOfSint _ _ Hul
   all_goals wp_if_destruct
   all_goals
     first
       | obtain ⟨M, hM⟩ := w64_name_lt Hif
       | obtain ⟨M, hM⟩ := w64_name_nlt Hif
-    have key : delRangeReqSize rc < 2 ^ 63 → sint.Z M = delRangeReqSize rc := by
-      intro hsz
-      subst hM hrc
-      try clear Hif
-      have h00 : sint.Z (W64 0) = 0 := rfl
-      have hz1 : f1 = [] ↔ sint.Z s1.len = 0 := by
-        constructor
-        · intro h; subst h; simp at HBl1; word
-        · intro h; apply List.eq_nil_of_length_eq_zero; word
-      have hz2 : f2 = [] ↔ sint.Z s2.len = 0 := by
-        constructor
-        · intro h; subst h; simp at HBl2; word
-        · intro h; apply List.eq_nil_of_length_eq_zero; word
-      have hw0 : (W64 0 : w64) = 0 := rfl
-      simp only [delRangeReqSize, EtcdPb.lenSize, hz1, hz2, hw0, Bool.false_eq_true, ite_true, ite_false] at hsz ⊢
-      have hb1' : varintSize 1 = 1 := by simp [varintSize, Wire.varintEnc_lt128]
-      try simp only [hb1, hb1'] at hsz ⊢
-      try simp only [hw0] at *
-      all_goals (try (exfalso; contradiction))
-      all_goals (by_cases hk1 : sint.Z s1.len = 0 <;> simp only [hk1, ite_true, ite_false] at hsz ⊢)
-      all_goals (by_cases hk2 : sint.Z s2.len = 0 <;> simp only [hk2, ite_true, ite_false] at hsz ⊢)
-      all_goals (try (exfalso; omega))
-      all_goals
-        try rw [hbl1]
-        try rw [hbl2]
-        rw [models_lab.pbcodec.w64OfNat us.len u.length hul]
-        try rw [models_lab.pbcodec.w64OfNat s1.len f1.length hbl1]
-        try rw [models_lab.pbcodec.w64OfNat s2.len f2.length hbl2]
-        try generalize varintSize f1.length = A1 at hsz ⊢
-        try generalize varintSize f2.length = A2 at hsz ⊢
-        try rw [show (0 : w64) = W64 0 from rfl]
-        simp only [W64, ← BitVec.ofInt_add]
-        rw [← W64, models_lab.pbcodec.sintW64 _ (by omega) (by omega)]
-        omega
-    subst hrc
+    have key : delRangeReqSize c < 2 ^ 63 → sint.Z M = delRangeReqSize c := by
+      rw [hM]
+      exact pbSz_end _ _ c.uf _ us.len hul (by simp only [delRangeReqSize]; omega) Hn3
     rw [← hM] at Hif ⊢
     wp_apply (wp_StoreInt32 _ _)
     iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ from Std.LawfulSet.empty_subset)
