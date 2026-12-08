@@ -180,6 +180,28 @@ One entry per defect, newest first, in this format:
   - F5 cites `nonissues/etcd-wal-torn-tail-mid-sector.md` and `etcd-wal-torn-type-byte-unbootable.md`.
 - **Decision.** Pending coordinator-E's delta review.
 
+## 2026-12-08: hNS H7 N3/N8 rev. 6: `removeBackendDurably.spec` lacks the data directory's length bound; `wal.Discard.spec`'s first update cannot be crash-aware at the rename (proposed, found at the proof; awaiting coordinator-E's OK)
+
+- **N3 (`removeBackendDurably.spec`, §N3 rev. 5).** Go's first line `cfg.BackendPath()`: its spec
+  (`config.ServerConfig.BackendPath.spec`, from `datadir.ToBackendFileName.spec`, `ToBackendFileName.lean:27`) needs
+  `cfg.DataDir'.length < 2 ^ 60`. The premise `PathFits (config.backendPathOf cfg.DataDir')` does not give it:
+  `backendPathOf dd = Clean(dd/member/snap) ++ "/db"`, and `Clean` shortens without bound. Other callers have it as a
+  premise (`OpenSnapshotBackend.lean:87`, `BootRestartImg.lean:91`). Proposed: (a) add `cfg.DataDir'.length < 2 ^ 60`;
+  or (b) replace the `PathFits` premise by `Fs.DirFits cfg.DataDir'`, which gives both (`config.pathFits_backendPathOf`,
+  `config/PathFits.lean:47`). The rest of the proof plan checked out. The callee changes (rev. 3) are proved, branch
+  `nomode-n3-h7-n3n8/2026-12-08` `8c28be118c`.
+- **N8 (`wal.Discard.spec`).** The second update is fine (it commits at a ghost step, `walInv_discardS`). The first
+  commits inside `os.Rename.specDirSnc`'s `osAUnc` (`DiscardR.lean:284ff`: opened `:313`, `notCrashed` returned at
+  the open `:321`, committed after the step `:357`); `osAUncPre` (`Proof/os/SharedAu.lean:133-136`) returns the token
+  at the open, before the physical step (`wp_atomic_nc`, Perennial `NotCrashed.lean:170`), so a crash-aware update
+  cannot be committed there (the same obstacle as N6 rev. 6). A commit at the next ghost step is unsound (a crash in
+  between leaves the client's view named at `ic` after the rename). Proposed: (a) commit early in a ghost step before
+  the rename, with `walInv` admitting "client at `ic+1` unnamed, WAL still at `dir`" (a new step; `discAU`/`discQ`/
+  `discP` and `DiscardR` reworked); (b) commit in the rename's open phase with `walInv` open across the step and an
+  abort branch; (c) keep the first update plain, only the second crash-aware.
+- **Evidence:** the H7 n3n8 helper's analysis.
+- **Decision:** pending.
+
 ## 2026-12-08: hNS H7 N6 rev. 6: `walCreateU`'s crash-aware rename update cannot be committed at the rename (proposed, found at the proof; awaiting coordinator-E's OK)
 
 - **Spec:** N6 layer 1 as approved in rev. 5 (#84 7505383888): `walCreateU dir md Pv Q1 := notCrashed -∗ AU <{∃∃ i o,
