@@ -72,8 +72,8 @@ theorem RangeResponse.PbModelDecodeField.wp_proof
   repeat' wp_if_destruct
   all_goals first
     | -- `Header`: the bytes decoded into the sub-message (allocated empty if nil)
-      (have hN' : N = 1 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 1 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw1, hw2]
        rw [rangeRespStepD_len d c 1 (Or.inl rfl)]
@@ -233,8 +233,8 @@ theorem RangeResponse.PbModelDecodeField.wp_proof
              iframe
              try (ipureintro; first | exact Hd | simp_all))
     | -- `More` or `Count`: the varint
-      (have hN' : N = 3 ∨ N = 4 := by word
-       have hT' : T = 0 := by word
+      (have hN' : N = 3 ∨ N = 4 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 0 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hT'
        try simp only [hw0]
        rw [rangeRespStepD_other d c N 0 bs (by omega), rangeRespStep_var c N hN']
@@ -280,8 +280,8 @@ theorem RangeResponse.PbModelDecodeField.wp_proof
                   | (simp only [hxv] at Hd ⊢; simp_all)
                   | simp_all))
     | -- `Kvs`: a new element, decoded from the bytes alone, appended
-      (have hN' : N = 2 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw2]
        rw [rangeRespStepD_len d c 2 (Or.inr rfl)]
