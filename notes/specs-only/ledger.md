@@ -24723,3 +24723,17 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   at the open of the backend the post returns, at `0` with `D` recorded (the constructor's `NewAlloc`, proved).
   Carried: `boot_storage(R)`'s posts, `bootNewPostIn`, `newPostK_pool(M)`, `snapWalkPost` (`okOwn d'.γB 0`);
   `claimHalf E c` gains `∃ n, monoNatAuthOwn E.γok ½ n` (`AEnv.γok`, `srvBeHooked`'s `E.γok = B.γB.okf`).
+- **Step 4, A3: G2(a) as coded (2026-12-08, branch `lease-g2/2026-12-08`).** The approved conjunct in `srvDiskImageAt`,
+  `srvCrashImageAt`, `srvCrashImageAtK` and `bkImg`, as quoted above, plus one carrier not in the quoted design:
+  - **`srvCrashImageRest`** (`KeepSlotRows.lean`, the slot's copy of `srvCrashImageAt`'s rows that `srvCrashImage_splitK`
+    builds from the image): the same conjunct after `imageStOk`, so the claim is not lost between the crash image and
+    the slot's restart arm. Defs only: `defcone.py srvCrashImageRest` reaches 3 definitions and no dist spec.
+  - Statement-only follow-ons in dist proof modules (no definition): `crashK.imageRowsK` and `bkImg_pure` state the
+    new conjunct among their pure facts.
+  - **The commit-time producer is not in the tree.** No proof builds `bkImg` at a commit: the payload's images come
+    only from crash images (`SrvRowsFromImage`, `BackendKeep`) and from premises (`kbIcLaw` at `srvICF`, the open part
+    R1-c1, a premise `bootIcLaw … srvBootMd0` of the unproved `bootstrapCrashContractK`). So the claim's commit argument
+    (`metaTMR`'s `metaCk` agreeing with the apply thread's `claimHalf`) belongs to that law's proof, beside `bkTermRow`
+    and `imageRestAt`, which it does not prove today either; nothing to add here now.
+  - `NewServerR`'s G2 `sorry` ("claim tie A3 G2 (stop image)") is gone: `srvDiskImageAt`'s conjunct at `ρo` (`pre = []`).
+    `StopShutdown` produces it from `stop_obs`'s claim at auth off (`srvClaimM false`).
