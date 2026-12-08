@@ -26707,3 +26707,19 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     `loopOk`), so at most the snapshot's (`applySnapshot.specSnapM`'s `hp`)"). Discharges: `ApplyAllSnap` passes `hp` by
     `omega` (with `hgi : g < idx`); `run_job_snapC` passes `by have := Hloop.2; omega` (`max (ciEff) ai ≤ g`). No other caller
     (`Results.lean:1662` restates the spec whole).
+
+- **Finding 13 (layer C, gap (ii), 2026-12-08, while building the relink; proposed, needs a ruling; no Spec edited).**
+  `applySnapshot.specSnapM` does not relate the snapshot's index `idx` to the image's committed log `A'`; the restore's relink
+  needs it: `srvLink_relink_restore`'s `hok : ixLinkOk s1 (ai0 + |A'|)` at the swap's state `s1 = ⟨0, idx, idx, false⟩` (`eff = p
+  = idx`, no identity row) is `ai0 + |A'| = idx`. The restored mirror's eighth is at `kvModel γr.kv A'` (`au_restore_tie_link`), so
+  the link's prefix must be `A'` (or a committed prefix ending at `idx` with the same KV model, which nothing gives: `srvCIPair`
+  only certifies a committed entry at `idx`).
+  - **Unprovable as stated.** The premises admit `A' = A` with `ai < idx` (`hAA'`, `hst`, `hnl`, `snapAuthImgM`'s `|A'| < 2^61`
+    hold; nothing else names `|A'|`); then the link at `p = eff = idx` must hold an eighth at the KV model of a committed prefix
+    ending at `idx`, but the apply thread has only the one at `kvModel A` (`|A| = ai < idx`).
+  - **In Go it holds**: the snapshot at `idx` is the state after the entries through `idx`. The only caller, `ApplyAllSnap`, has
+    `Hif.len : uint.Z idx = A'.length` (`SnapImageFactsOn.len`, `SnapRecvOn.lean:355`) and `hraft : γr.raft = ⟨_, [], W64 0⟩`.
+  - **Proposed:** Spec `EtcdServer__applySnapshot.lean`, `specSnapM`, after `hAA'`: `(hiA : uint.Z sv.Metadata'.Index' =
+    uint.Z γr.raft.ai0 + A'.length)` (comment: "(Finding 13) the image's committed log ends at the snapshot's index (the
+    snapshot's facts' `len`): the link re-forms at it after the restore"). Discharge in `ApplyAllSnap`: `by rw [hraft]; have :=
+    Hif.len; simp; omega` (or the like); the applySnapshot proof passes it to `applySnapshot_walk`.
