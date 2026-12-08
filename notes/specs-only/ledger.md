@@ -161,6 +161,45 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Decision.** Pending: the coordinator's fresh review (7501935792 asked for it). (1) decided 2026-12-08 (entry above): converge. Open for the coordinator: (1) the served
   chain's separate revocation premise vs. converging `isEtcdLease`'s `Revoke` on a per-request update; (2) the promise
   vocabulary ties of (iii).
+## 2026-12-08: real auth-off leased transactions (option (a) in full, plus (c)); first part: `EtcdServer.applySnapshot.spec`'s premise `hnl` takes the "keys' leases live" form in both auth modes, in place of `LogNoLease` with auth off (lease timing #90, step 2 of the Grant ripple track; supersedes `lease-clockgen`'s `etcdTxnSpecW` strengthening)
+
+- **Spec.** (1, this part) `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applySnapshot.lean`, `applySnapshot`'s
+  premise `hnl`, before
+  `(hnl : if E.authOn then ∀ k id, mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
+      id ∈ (appliedTableM true γr A').ids else mvcc.LogNoLease (kvModel γr.kv A'))`,
+  after
+  `(hnl : ∀ k id, mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
+      id ∈ (appliedTableM E.authOn γr A').ids)`
+  (a key the image's history attaches to a lease attaches it to a live lease of the mode's table, in either mode).
+  Proof-side, `SnapImageFacts.nolease` (`SnapRecvFacts.lean`), before `mvcc.LogNoLease (kvModel γr.kv A')`, after the
+  same keys-live form at `appliedTable γr A'` (the auth-off table); its two providers (`snapRecv_image`,
+  `ApplyAllSnapLemmas`) prove it from `keysLeasesLive_kvRaftOfOn`, which needs only the start log lease-free.
+  (2, next parts; recorded here so that the plan is one entry, each part's before → after added when it lands)
+  the off log admits leased writes at `.revocable`: `plainEntryM lm`'s disjunct `plainReq rq` widened to
+  `plainReqL lm rq`; `reqPropOkW`'s write forms `plainReq rq` → `plainReqL γk.lm rq`; `txnPermit`'s
+  `txn.txnPlain t` → `txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)`; the off apply arm handles leased
+  puts/Txns and key-deleting revocations with the auth-on arm's lease-exact certificates; `NewServerR`'s off
+  restart keeps a labelled `sorry -- KV-DEP: off leased restart (after s5b merge)` (the coordinator finishes it
+  after `lease-s5b` merges); `txnPermit_of_falseI`'s `sorry -- KV-DEP: server core` goes. Then (c): the dist
+  `Txn` entry's own view spec, `kvNR.law` over `kvCongr`.
+- **Defect.** The auth-off KV results at a granting cluster cannot serve a leased transaction: the off log, its
+  model and the snapshot premise are lease-free by construction (`LogNoLease`), so `txnPermit_of_falseI`'s
+  leased arm is open (`sorry`, ledger 2026-12-08 "the KV invariant holds the leases' deposited revocations").
+  `hnl`'s auth-off arm is the first premise that would be false once the log has leased puts.
+- **Evidence.** `EtcdServer__applySnapshot.lean`'s proof already turns `hnl` into the keys-live form in both modes
+  (`hnlW`) and uses only that; `keysLeasesLive_kvRaftOfOn` (`KVAuthModel.lean`) holds of the fold of any log.
+- **Who loses what.** Nobody: the new premise is implied by the old one in both modes (`LogNoLease` gives no
+  leased key), so every caller still meets it; the providers prove it without the log's plainness.
+- **Supersedes.** `lease-clockgen/2026-12-07`'s strengthening of `etcdTxnSpecW`/`etcdTxnSpecEW` and
+  `v3rpc.kvDepPreL`'s auth-off guard (lemma `kvOpAuM_lm_off`, which refuted an auth-off leased Txn at
+  `.revocable` through the deleted share invariant, `kvAu1G_lg`): leased Txns take no lease-mode or auth-mode
+  premise beyond `txnPermitM`'s `γk.lm = .revocable ∧ txnPlainL t`, which this branch already has. In the merge of
+  this branch into `lease-clockgen`, take this side: drop the `ρ.kv.au = false` guard and `kvOpAuM_lm_off`.
+- **Cone.** `hnl` is a premise of `applySnapshot.spec`, used by `ApplyAllSnap` (both modes) and restated nowhere
+  else; no `Serve_dist` statement names it.
+- **Change (before → after).** As above.
+- **Decision.** approved, the coordinator, 2026-12-08 (step 2: the full (a) on this branch except `NewServerR`;
+  no interim `on = true`; (c) as well).
 
 ## 2026-12-08: the cluster starts return the clients' KV half (`etcdKV`) in every lease mode; a granting workload puts it in the clients' invariant `kvClientInv`, whose updates are its lease right; the dist granting workloads and `leaseGrant`, and leasetiming's `grantPromise.law`, take `kvLeaseRight Γ.kv` (lease timing #90, the Grant ripple: step 3, the starts, and step 1's workload half; closes the six `KV-DEP: Grant ripple` checkpoints)
 

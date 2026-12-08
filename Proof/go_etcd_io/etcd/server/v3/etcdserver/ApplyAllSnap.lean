@@ -217,7 +217,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
         { cfg with SnapshotCount' := sc, SnapshotCatchUpEntries' := scu } ss hk hai hcsz d D lgh hkb
         hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega)
         al ast lp cl x A r0 hRO A' u HxA Hif.hst
-        (by rw [Hoff]; exact Hif.nolease) hbr hlp γp
+        (by rw [Hoff, appliedTableM_false]; exact Hif.nolease) hbr hlp γp
         hrb stp γd γt
         (srvImage γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) Hif.halarm halbi hmbP
         Hif.hmemb _ Hif.himg Hpeer Hvot γN tl c prs γN.dir ps' _ rfl Hdk.1 Hdk.2.1 Hcl sm0 cs
