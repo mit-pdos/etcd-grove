@@ -340,7 +340,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   -- (8) `wal.Unsaved(cfg.Logger, cfg.WALDir())`: not `true`
   wp_apply (hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD2
   · iframe DedicatedWALDirF
-  have hUnT := wal.Unsaved.wp_filesFw hUn Fw hFw cfg.Logger' a id cid σ Hs qp Hia Hca Hpf Hcpos
+  have hUnT := wal.Unsaved.wp_filesFw hUn Fw hFw cfg.Logger' a id cid σ Hs qp Hia Hca Hcpos
   rw [Hadir'] at hUnT
   wp_apply hUnT $$ [Hfw Harea] as %ub %uerr ⟨%Hub, Hfw, Harea⟩
   · iframe Hfw Harea; try iframe #
@@ -835,7 +835,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   -- (8) `wal.Unsaved(cfg.Logger, cfg.WALDir())`: not `true`
   wp_apply (hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD2
   · iframe DedicatedWALDirF
-  have hUnT := wal.Unsaved.wp_filesFw hUn Fw hFw cfg.Logger' a id cid σ Hs qp Hia Hca Hpf Hcpos
+  have hUnT := wal.Unsaved.wp_filesFw hUn Fw hFw cfg.Logger' a id cid σ Hs qp Hia Hca Hcpos
   rw [Hadir'] at hUnT
   wp_apply hUnT $$ [Hfw Harea] as %ub %uerr ⟨%Hub, Hfw, Harea⟩
   · iframe Hfw Harea; try iframe #

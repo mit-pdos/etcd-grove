@@ -8,6 +8,39 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-08: hNS H7 N1 option 1 built: `wal.Unsaved.spec` takes `cl : Bool` and its token, `Fs.DirFits dir`, and answers `(true, nil)` on a fresh WAL unless the file system failed under `dir` (decided: entries "N1 rev. 6" (#84 7505824086 item 1), "N1 Unsaved bound" (#84 7507725931 item 3), N1-b..e)
+
+- **Spec.** `wal.Unsaved.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean`): binder `cl : Bool` after
+  `ic`; premise `PathFits dir` → `Fs.DirFits dir`; pre gains `if cl then WalFs.walCleanI dir ic else emp`; post gains
+  `⌜cl = true → (∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0) → (b = true ∧ err = GoInterface.nil) ∨
+  ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)⌝`: the text decided in "N1 rev. 6", unchanged.
+- **The short zero tail.** `unsaved.go:87-90` at the pin `94728676f` (identical to `d60ae0595`): the loop's error is
+  accepted when `errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)`, then `return true, nil`; so fewer
+  zeros than a length word (`Decode`'s `io.ErrUnexpectedEOF`, `WalStop.shortLen`) answers `(true, nil)`, as the conjunct
+  says. The proof shows `errors.Is(ueof, ueof) = true` (`ueof_self`, a leaf `*errorString`, Perennial's
+  `errors.wp_Is_leaf`).
+- **Proof** (`Proof/.../wal/Unsaved.lean`, new defs `UnsavedFreshDec.lean`): every `false`/error return is refuted on a
+  fresh WAL (`fresh_one_seg`: sequence 0, one segment; `WalAbsD.nameZero`: index 0; `walSeqOk_single`; the decode loop:
+  every record one of `Create`'s three, `fresh_typ`/`fresh_unsAcc`, no CRC mismatch, `rdRest_crcRec` against
+  `fresh_decode`'s stop; no failed `Unmarshal`, `fresh_noGoFail`, from `frames_prefix_zeros` and `decFrame_zeros`) or
+  carries the witness (`readWALNames`: N1-c; `openWALFiles`: N1-d with `pathFits_of_dirFits`; the decoder's I/O
+  errors: N1-e's `IoE`). New exit lemma `vse_exit_streamsF` (`vse_exit_streams` with the stop's `stopErr`). No new
+  callee: `wal.Unsaved.wp_proof`'s hypotheses and the WAL `Link` are unchanged.
+- **Callers moved.** `wal.Unsaved.wp_filesFw` (`RestartWalProbe.lean`; its `hpf : PathFits a.dir` dropped, `a.fits`
+  passed; `bootstrapRestartBranch.lean`'s two calls drop `Hpf`) and `wal.Unsaved.wp_filesLent`
+  (`RestartWalProbeLent.lean`) pass `cl := false`, `a.fits`, and drop the new conjunct. No axiom mentions
+  `wal.Unsaved.spec` (scan 3).
+
+## 2026-12-08: hNS H7 N1-c built: `readWALNames.spec`'s error arm says why (decided with N1-b, coordinator-E #84 7507725931 item 2)
+
+- **Spec.** `readWALNames.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/readWALNames.lean`), error arm gains
+  `⌜¬ (FsNoErrOn (· = d) ∧ PathFits d ∧ FsNoErrIno) ∨ ∀ b, N.Mem b → (h.cur !! b).isSome → ¬ walNameParses b⌝`, the
+  text of the N1-b entry's last item, unchanged.
+- **Proof.** `ReadDir`'s error (N1-b's strengthened `fileutil.ReadDir.spec`) gives the left disjunct; `ErrFileNotFound`
+  (`checkWALNames` kept no name) the right one (`walNames_none_of`, from `ReadDirOut` and `WalNamesSel`).
+- **Callers.** `Unsaved` uses it; `openLast`, `openLastHeld`, `selectWALFiles` already drop the arm's last conjunct
+  (`-`); `validSnapshotEntriesPinned` drops it (`#Ht, -`). No axiom mentions `readWALNames.spec` (scan 3).
+
 ## 2026-12-08: hNS H7 N1 Gap 1: `WalAbsD`'s `nameBound` records the first segment's index 0 (proposed, awaiting coordinator-E's OK)
 
 - **Spec (an invariant, not a spec).** `WalAbsD` (`Proof/go_etcd_io/etcd/server/v3/storage/wal/Abs.lean:914-973`), the
