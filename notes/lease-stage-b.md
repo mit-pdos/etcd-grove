@@ -1,6 +1,6 @@
 # Lease timing, stage B: the lessor ghost, the promises' authority, and the floor (design, for review)
 
-**Size: about 5,500 lines (±1,000), above the 5k mark** (§8). Revision 2 (this one) adds what the review found
+**Size: about 5,950 lines (±1,000), above the 5k mark** (§8). Revision 2 (this one) adds what the review found
 missing: the promote token and its crash invariant (H2), `remainingTTL = 0` (H4), the epoch owner in `W` (M2),
 the lessor's missing clauses (M3) and `τ0` threaded on the renew path (§6, adopted). The server side above the
 lease package is most of it.
@@ -52,11 +52,10 @@ This note adds the ghost state that proves them. Go line numbers are at the fork
   750`. This is fixed by the code, not assumed: etcd's only `NewLessor` call (`srv:358`) passes a `LessorConfig`
   without the field, and `newLessor` takes `defaultLeaseRevokeRate = 1000` for 0 (`ls:227-229`).
 - `promoteDelay`'s range at `target = 750` needs `expires/750 ≤ 9.22·10^9`, i.e. fewer than about `6.9·10^12`
-  leases: `Promote.spec`'s `receiptBound GF ≤ 2^62` becomes `≤ 2^42` (the lease map's size is below
-  `receiptBound`, `preceipt_lt`). **This does not fit the adequacy's constant** (§6, point 7): etcd-dist fixes
-  `receiptBound ≤ etcdSteps = 2^48` (`examples/etcd/dist/TopLevelDefs.lean:319`), and the server's proofs
-  instantiate `ReceiptBoundLe GF (2^48)` (`NewServer.lean:1012`, `etcdserver/Results.lean:655`, `:727`).
-  Pending a ruling.
+  leases. `receiptBound ≤ 2^42` does not fit the adequacy's `2^48` (§6, point 7), so `Promote.spec` takes
+  `⌜L.length < 2^42⌝` on its live-id list instead (no `receiptBound`), which the apply thread **derives**: a grant
+  pays `2^6` step receipts on its proposal path, deposited with the committed grant id (coordinator-E
+  7512045487, option (ii); §6 point 7).
 - The fork change goes in `etc/goose.py`'s fork list, with the pile-up row re-run (§5).
 
 **The size** is above (top of the note). **Specs above the lease package that change** (they need
@@ -376,7 +375,7 @@ fact about rounding [M4]:
 ```
 before:  ∀ lp γl d, {{ … ∗ levelTok lessorLvl ∗ ⌜threadBound⌝ ∗ ⌜receiptBound GF ≤ 2^62⌝ }} … {{ levelTok lessorLvl }}
 after:   ∀ lp γl d (ε n : Nat) (L : List w64) (PQ : Nat → w64 → IProp GF),
-         {{ … ∗ levelTok lessorLvl ∗ ⌜threadBound⌝ ∗ ⌜receiptBound GF ≤ 2^42⌝ ∗ ⌜ε < n⌝ ∗
+         {{ … ∗ levelTok lessorLvl ∗ ⌜threadBound⌝ ∗ ⌜L.length < 2 ^ 42⌝ ∗ ⌜ε < n⌝ ∗
             epochHalf γl ε ∗ leaseLiveList γl L ∗ ([∗list] id ∈ L, □ lessorWp γl id n) ∗ □ lessorW γl L n ∗
             Clock.readAU clockMinReading PQ }} …
          {{ levelTok lessorLvl ∗ epochHalf γl n ∗ leaseLiveList γl L ∗
@@ -390,8 +389,8 @@ after:   ∀ lp γl d (ε n : Nat) (L : List w64) (PQ : Nat → w64 → IProp GF
 - `PQ` runs at the first lease's `refresh` clock read (`ls:529`). The server creates `promoRecK` there.
 - `Promote` appends one `.promote` entry per lease, its final expiry, before it releases the lock (the pile-up
   loop's intermediate values are seen by nobody). L1 by §2.2's floor.
-- `receiptBound GF ≤ 2^42`: `promoteDelay`'s range at `target = 750` (§0; it does not fit etcd-dist's `2^48`,
-  §6 point 7).
+- `L.length < 2^42`: `promoteDelay`'s range at `target = 750` (§0), derived by the caller from the grant
+  budget (§6 point 7); `receiptBound` leaves the spec.
 
 **`lessor.Demote.spec`:**
 
@@ -506,6 +505,9 @@ never pile-refreshed before it is read.
 | `KVNames` | one field `lt : LeaseTimeNames` |
 | `kvInv`'s grant commit arm | mints the grant stamp `id ↪[γk.lt.gs]□ τ0`, registers `(τ0, dom R)` in `promoInvK`, mints the grant promise (`grantMint`, §3) |
 | `kvInv`'s claim commit arm | mints `promoTok γk c` for the named member's durable invariant [H2] |
+| `kvGrantIds`, `reqPropOkL`'s grant arm | `⧗ 64` per granted id, carried from the proposal (`grantRcpt`); `kvGrantIds_count` (§6 point 7) |
+| `EtcdServer.processInternalRaftRequestOnce.spec` (and `raftRequest`, `LeaseGrant`, its other callers) | the proposal resource as `⧗ 64 -∗ reqPropOk …`; the proof takes 64 receipts before `Propose` (§6 point 7) |
+| `EtcdServer.ApplyLeasePrimary`/`leasePromote` | derive `L.length < 2^42` for `Promote` from `kvGrantIds_count` |
 | the lease bucket's image (`ImageLeases.lean`) | records hold `rem = 0` [H4] |
 | apply's `Checkpoint` caller | discharges `rem = 0` (unreachable: no `LeaseCheckpoint` admitted) [H4] |
 | apply's `Grant`/`Revoke`/`Recover` callers, `applySnapshot`, `updateLeadership` | pass the epoch half and `W`/`Wg` obligations; `applySnapshot` threads `epochHalf` through `leaseDemote` and `Recover` |
@@ -659,9 +661,16 @@ Adopted (coordinator-E, #90 7511526405, on the review's §6):
    before the read's clock read (`lp:214`), so before its `ReadIndex`; `Q A := ∀ c ∈ S, P_c ⊑ A`. This needs
    `LinearizableReadNotify` to serve at an applied prefix including the log committed at the call: to confirm
    with the read proof's owner (fallback: register at the `ReadIndex` send).
-3. **Equal `D` and equal `minLeaseTTL` on every member**, a deployment fact checked in Go (`WellFormed`), not a
-   premise; Grant and Recover clamp to each member's own minimum (`ls:306-308`, `:858-860`), so equality is
-   required. `bootCfgOk` takes it from the deployment.
+3. **Equal `D` and equal `minLeaseTTL` on every member**, not a premise; Grant and Recover clamp to each
+   member's own minimum (`ls:306-308`, `:858-860`), so equality is required. In etcd-dist it holds by the
+   member's configuration literal, with no `WellFormed` check needed: `memberCfg` (`examples/etcd/dist/server/
+   server.go:111-135`) sets neither `LeasePromoteExtension` (so `D` is the default, one second, on every member)
+   nor anything but `TickMs: 100` and `ElectionTicks: 10` for `minTTL` (`srv:354`). `bootCfgOk`'s
+   `config.leaseExtOk` (`LeaseWindow.lean:36`, `InvBoot.lean:329`) is discharged by that zero value:
+   `bootCfgOk_of`'s `hlpe : cfg.LeasePromoteExtension' = W64 0` (`examples/lib/etcdstart/Defs.lean:148-162`,
+   `Or.inl`), applied with `rfl` at `examples/etcd/dist/server/MainLogger.lean:321`, `:572` and
+   `examples/etcd/dist/crash/MemberCrashBoot.lean:555`, `:996`. `bootCfgOk` pins it as `D = leaseD 0`, which
+   `γk.D` reads.
 4. **`τ0` threaded now** on the gRPC and HTTP renew paths (`LeaseRenew`, `leasehttp.RenewHTTP`, `LeaseHandler`),
    so the client-visible guarantee is proved in this round (§2.3, §8).
 
@@ -671,16 +680,60 @@ Open:
    `Remaining` (near-order with mixed keys: to check against `sort-gapless.md`), or a clock-model bound that
    excludes it (a trust change: the user's ruling). Decided at `Promote`'s floor step.
 6. **B1 = (c)**: Upamanyu's confirmation (the coordinator's assumption here); the fork's `25bfbf4` is the pin.
-7. **`receiptBound ≤ 2^42`** in `Promote.spec` (coordinator-E 7511900390, with `rr = 1000`): **it does not fit.**
-   The cap is etcd-dist's step bound `etcdSteps = 2^48` (`examples/etcd/dist/TopLevelDefs.lean:319`, from
-   three lifetime counters: `idutil`'s 48-bit suffix, mvcc's changes, auth's fuel), through which the server's
-   proofs hold only `ReceiptBoundLe GF (2^48)` (`NewServer.lean:1012`, `NewServerR.lean:1132`,
-   `etcdserver/Results.lean:655`, `:727`). Between `6.9·10^12` and `2^48 ≈ 2.8·10^14` leases, `promoteDelay`'s
-   `Second·(e/t)` overflows and the floor is unprovable. Options: (i) lower `etcdSteps` to `2^42` (every etcd
-   statement then covers shorter executions); (ii) a lease-count bound where the count is owned (the lessor's
-   map, or `kvGrantIds`: a grant budget of `2^42` taken from the step receipts, which the grant pays for); (iii)
-   the fork's `promoteDelay` saturating (or the pile-up skipped) past the range, a Go change. Recommended: (ii),
-   which shrinks nothing.
+7. **The lease budget, `|leases| < 2^42`, derived** (coordinator-E 7511900390, 7512045487: option (ii)).
+   - **Why:** `promoteDelay`'s range at `target = 750` is fewer than about `6.9·10^12` leases, and the step bound
+     is etcd-dist's `etcdSteps = 2^48` (`examples/etcd/dist/TopLevelDefs.lean:319`, from three lifetime
+     counters: `idutil`'s 48-bit suffix, mvcc's changes, auth's fuel); the server's proofs hold
+     `ReceiptBoundLe GF (2^48)` (`NewServer.lean:1012`, `NewServerR.lean:1132`, `etcdserver/Results.lean:655`,
+     `:727`). So `receiptBound ≤ 2^42` cannot be assumed: each granted id pays `2^6` receipts, and
+     `2^6·|ids| < receiptBound ≤ 2^48`.
+   - **What a receipt is:** one **counted step** of the bounded semantics, which is every Go instruction
+     (`redexKind`: `App (GoInstruction _) v` with `v` not a panic is `.counted`,
+     `Perennial/GooseLang/BoundedLang.lean:107-113`): every `GoAlloc`, `GoZeroVal`, `GoLoad`, `GoStore`,
+     `GoOp`, `StructFieldRef`, `FuncResolve`/`MethodResolve`, `Convert`, `CompositeLiteral`. One counter for all
+     machines of the deployment (`rafthttp/Stream.lean:581`). A proof takes `⧗ 1` at any such step
+     (`wp_go_step_receipt`, `PostLifting.lean:407`, for the pure deterministic ones; `wp_GoInstruction_receipt`
+     in general); tokens are exclusive, so `⧗ n ⊢ ⌜n < receiptBound⌝` (`preceipt_lt`, `Receipts.lean:272`).
+     There is no per-event charge: the count is of Go instructions.
+   - **The count, on the cheapest path:** `processInternalRaftRequestOnce` (`v3_server.go:1062-1117` at
+     `84bbc6b`), from its entry to the call of `s.r.Propose` (`:1117`), on every path that reaches the call
+     (no error return): the translation's straight-line statements before the call
+     (`Code/go_etcd_io/etcd/server/v3/etcdserver/chunk0.lean:16317`, the impl's first 70 lines) hold **65
+     counted instructions**, all executed unconditionally before `Propose`: 17 `GoAlloc` and 13 `GoZeroVal`
+     (the parameters `s ctx r` and the locals `ai ci reqType start err data id ch cancel cctx span`, the
+     header), 17 `GoLoad`, 6 `MethodResolve` (`getAppliedIndex`, `getCommittedIndex`, `idutil.Next`,
+     `Register`, `ReqTimeout`, `Propose`), 5 `FuncResolve` (`getRequestType`, `time.Now`, `proto.Marshal`,
+     `context.WithTimeout`, `trace.SpanFromContext`), 5 `StructFieldRef`, 1 `Convert`, 1 `CompositeLiteral`.
+     That is a **lower bound of 65 ≥ 2^6**, without the four `if` conditions (`:1066`, `:1080`, `:1102`,
+     `:1107`: `GoOp`/`GoUnOp`/`Convert` each), `EtcdServer.LeaseGrant`'s own body (`:435-452`) and
+     `raftRequest`'s (`:1016-1017`), or any callee's body (`idutil.Next`, `proto.Marshal`, `wait.Register`,
+     `context.WithTimeout`, `requireAuthInfo`), each of which adds more. Every grant is proposed by this
+     function (the only proposer of `InternalRaftRequest{LeaseGrant}` is `EtcdServer.LeaseGrant`,
+     `v3_server.go:452`).
+   - **Where the budget lives** (`notes/bounds-plan.md`, B4: a counter ticked by receipts, kept by its owner):
+     `kvGrantIds` (`InvRequest.lean:947`, in `kvInv`), the cluster's owner of the granted ids, gains
+     `⧗ 2^6` per id: `[∗list] u ∈ U, idUnclaimed γk.ids u ∗ ⧗ 64`. Its lemma `kvGrantIds_count`
+     (`[ReceiptBoundLe GF (2^48)]`: `|U| < 2^42`) is the only new `receiptBound` mention, in the owner's file
+     (listed in `etc/bounds-allow.txt`); `Promote.spec` loses its `receiptBound GF ≤ 2^62` mention, so
+     `etc/bounds-check.py` goes down by one.
+   - **How the receipts get there:** `processInternalRaftRequestOnce.wp_proof` takes `⧗ 64` at 64 of the 65
+     instructions above and gives them to its proposal resource: its spec's pre takes the proposal's
+     `reqPropOk` as `⧗ 64 -∗ reqPropOk …` (a caller whose request is not a grant passes `fun _ => P`, the
+     receipts dropped). `reqPropOkL`'s grant arm gains `grantRcpt γk rq := ⧗ 64` beside `grantIdOwn` and
+     `grantDepOwn`, carried through the proposal into `kvInv`'s commit step, which moves it into `kvGrantIds`
+     with the id (the first commit granting the id: a duplicate commit of the same proposal finds the id
+     granted, `ErrLeaseExists`, and drops its copy, whose receipts are then lost, which is harmless).
+     A failed or dropped proposal loses its receipts, which is sound (they bound nothing).
+   - **How `Promote` gets `|L| < 2^42`:** its live-id list `L` is the owner's `leaseOwnW` list, the live ids of
+     the apply thread's prefix `P` (`kvLeases γk P`), a subset of the masked grant ids of `P` ⊆ `U`; so
+     `leasePromote`'s caller (`ApplyLeasePrimary`) opens `kvInv`'s lower bound at `P` and applies
+     `kvGrantIds_count`. A lessor recovered from a snapshot holds the leases of the snapshot's prefix, also a
+     prefix of the committed log, so the same bound holds (no per-member counting). `Grant` needs nothing (the
+     bound is only `Promote`'s); if the lessor's invariant keeps `|M| < 2^42`, `Grant`'s and `Recover`'s pres
+     take the same derived fact.
+   - **To check:** that every lease of a lessor running `Promote` is a revocable-mode grant (`kvGrantIds` holds
+     `logRevGrantIds`, the revocable mode's), i.e. that `Promote` runs only in the lease-primary (revocable)
+     mode; and the Perennial lemma for a receipt at an impure step (`GoAlloc`) in `wp_auto`'s flow.
 
 ## 7. Drafted ledger entries (one per lease-package spec; to be added to `notes/specs-only/ledger.md` with the code)
 
@@ -695,7 +748,7 @@ Spec / Defect / Change / Who loses what / Decision.
     pre's `realTimeLbO none` is `True`.
 - **`lessor.Promote.spec`: the epoch, the first reading's update, the payload.**
   - Defect: no epoch, no floor, no record. The handover bound (iii) and L1 are unprovable.
-  - Change: §2.1, and the `wp_gapLess` sort (§2.2); `receiptBound ≤ 2^42` (or §6 point 7's replacement).
+  - Change: §2.1, and the `wp_gapLess` sort (§2.2); `receiptBound ≤ 2^62` replaced by `L.length < 2^42` (§6 point 7).
   - Who loses: the caller supplies the epoch half, `n > ε`, `W`/`Wp` of its prefix and `n`'s owner
     (`leasePromote`, the apply thread).
 - **`lessor.Demote.spec`: `epochEnded`.**
@@ -769,7 +822,8 @@ New axioms: none. The 44 `pbXT_reg`-like axioms (no reach) do not move.
 | **r2:** M2/M3, `eo` in `W`, the primacy entry, the expiry tie | 250 |
 | **r2:** `τ0` threaded (`LeaseRenew`, `leasehttp`) | 300 |
 | **r2:** M5, `lessorCfg`'s rate and its producers | 50 |
-| **Total** | **about 5,700 (±1,000)** |
+| **r2:** the lease budget (64 receipts in `processInternalRaftRequestOnce`, `grantRcpt`, `kvGrantIds`'s receipts and count, the apply thread's derivation) | 250 |
+| **Total** | **about 5,950 (±1,000)** |
 
 The lease package itself is about 2,500; the server side about 3,200.
 
