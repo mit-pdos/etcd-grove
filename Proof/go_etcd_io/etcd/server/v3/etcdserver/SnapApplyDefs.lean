@@ -243,6 +243,8 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     -- (2026-12-05, `/version`'s item 1) the live flag, for the new `srvBeOwn`
     dghostVar E.γlv (DFrac.own 1) false ∗
     srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
+    -- (d6 round (B) B2, gap (ii)) the apply thread's lend halves, back from the relink and `srv_be_swap`, for the new `srvBeOwn`
+    lendHalf ρ.lw false ∗ unbumpWit ρ.lw ∗
     monoNatAuthOwn γt 1 (uint.nat sv.Metadata'.Index' + 1) ∗
     authBeOn ast d'.be ∗ clusterBeOn cl d'.be ∗ lease.lessorBeOn lp d'.be ∗
     lease.leaseOwn (mvccLeases E.γ) Lr (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))) ∗
