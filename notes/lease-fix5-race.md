@@ -4,7 +4,8 @@ Found by review (#90, comment 7504486547, point 1). It is a bug in our fork's le
 in upstream etcd: `revokeExpiredLease` and its claim tag are ours. So it is recorded here, not in `issues/`.
 The fix is in fork `upamanyus/etcd`, branch `lease-fix5/2026-12-08`, head `a854f53`: the fix `554fc6d`, on
 `lease-fix4/2026-12-07` (`5735cd0`), with `94728676f` (F5, the embed unsaved-WAL fix, lean's pin) merged in.
-The verification pins `a854f53` (`etc/goose.py`, project etcd). It holds the fix only: the test and the two pause hooks it
+The verification pinned `a854f53` (`etc/goose.py`, project etcd), then lease-fix6's `ba17ead` on it
+(`notes/lease-fix6-restore-race.md`). It holds the fix only: the test and the two pause hooks it
 needs are kept out of the verified code (#90, 7504639140), on two branches of their own:
 - `lease-fix5-test/2026-12-08` (`6ece95c`): the hooks and the test on top of the fix (passes);
 - `lease-fix5-test-before/2026-12-08` (`aac8328`): the same hooks and test on `lease-fix4`, without the fix

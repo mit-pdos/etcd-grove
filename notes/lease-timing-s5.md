@@ -498,3 +498,12 @@ that locked reading.
 `notes/lease-fix5-race.md` has:
 - the race, its test (out of the verified code), and the fix;
 - the Lean side: `Expired`'s spec, and the open level question that the two `sorry`s mark.
+
+## §15. lease-fix6: a snapshot's claim loaded before the lessor recovers from it (2026-12-08)
+
+The pin moved again, to `lease-fix6/2026-12-08` (`ba17ead`, on lease-fix5). `applySnapshot` now runs
+`loadLeaseClaim(newbe)` before `lessor.Recover`. Until then a lessor could stay primary under a
+superseded claim, with the recovered leases `forever`, and renew one.
+`notes/lease-fix6-restore-race.md` has the race, its test and the fix; next to it is
+`notes/lease-fix5-race.md` (§14).
+

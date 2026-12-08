@@ -581,10 +581,53 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   iunfold srvApi.kvStoreInvG at HkS'
   icases HkS' with ⟨#HisM, -⟩
   (try wp_auto)
-  -- `s.lessor.Recover(newbe, …)`: the lessor on the new backend, no lease live
+  -- "restoring lease store", then (lease-fix6) the claim loaded first, then `s.lessor.Recover(newbe, …)`
   wp_apply hInfo $$ []
   · iexact Hlgz
   (try wp_auto)
+  -- (lease timing S5 stage B, 2026-12-06) `s.loadLeaseClaim(newbe)` (lease-fix6, 2026-12-08: before the lessor's `Recover`, which it
+  -- followed until then): the claim the new backend holds
+  -- its read through the new backend's shared read transaction (`bk_metaReadTxAnyX`), on the meta
+  -- reader's token (`HrtM`, lent and given back); the claim fields and the lessor from the server's
+  ihave #HbkpkgC : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
+  · iPkgInit
+  ihave #HschpkgC : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
+  · iPkgInit
+  ihave #HnBC : backend.isBackend (GF := GF) d'.γB d'.P (mvcc.api.mvccW d'.gx)
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be $$ []
+  · rw [hP']; iexact HnB
+  ihave #HhvC : backend.hvV (GF := GF) d'.γB true $$ []
+  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d hmeta)]
+  have hciC : ciKeys d'.P := by rw [hP']; exact hP.2.2.1
+  ihave #HsrvC := Hsrv
+  iunfold isServerM at HsrvC
+  icases HsrvC with ⟨-, -, ⟨%vC, HfC⟩, -, -⟩
+  iunfold srvFieldsAtM at HfC
+  icases HfC with ⟨-, -, -, -, -, -, -, #HlvC, #HlokC, -, -, -, -, -, -, -, -, -, -, -, -, -, #HlciC⟩
+  ihave %HlvEq := typedPointsto_agree_wand _ _ _ _ _ $$ HlvC Hlpf
+  ihave #HlokL : lessorOk (GF := GF) E.lg E.authMode.isOn (lease.lessorIface lp) $$ []
+  · first | (rw [← HlvEq]; iexact HlokC) | (rw [HlvEq]; iexact HlokC)
+  iclear HlvC
+  iclear HlokC
+  -- (the claim tie's ghost) the claim loaded is the claim of the image's log `A'` (its stored index, `hmeta`, `hiA`)
+  ihave #HokPC : backend.okOpen (GF := GF) d'.γB 0 (backend.okData d'.P D) $$ []
+  · rw [hP']; iexact HokP
+  wp_apply (hLLC s _ _ _ _ _ iprop(mvcc.bkRTx d'.γB d'.P d'.be ∗ backend.okOwn d'.γB 0) _ γr A'
+      (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) hcl)
+      $$ [HrtM HokO Hclh] as ⟨⟨HrtM, HokO⟩, Hclh⟩
+  · iframe HlciC Hlpf HlokL Hclh
+    isplitl [HrtM HokO]
+    · iframe HokO; iunfold mvcc.bkRTx; iunfold apply.bkRT at HrtM; iExactEq HrtM; rfl
+    iintro !> %Φ' !> - HΦ'
+    wp_apply (hRTx d'.γB d'.P _ _ d'.be) $$ [$HnBC] as %rt #Hrtf
+    iapply HΦ'
+    iapply (bk_claimReadTxV hrRL hrRU hrUR hID hName hSafe d' hciC _ _ d'.be rt D)
+    iframe HbkpkgC HschpkgC HnBC Hrtf HokPC
+  ihave HrtM : apply.bkRT (GF := GF) d' $$ [HrtM]
+  · iunfold apply.bkRT; iunfold mvcc.bkRTx at HrtM; iExactEq HrtM; rfl
+  (try wp_auto)
+  -- `s.lessor.Recover(newbe, …)`: the lessor on the new backend, no lease live
   ihave #Hlspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
   · iPkgInit
   -- (the lease-expiry plan's S1) the range deleter's owner's half, for `Recover` to replace
@@ -684,47 +727,6 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     icases Htw with ⟨%σw, Htw, HR⟩
     iexists tr, σw
     iframe Htw HR
-  (try wp_auto)
-  -- (lease timing S5 stage B, 2026-12-06) `s.loadLeaseClaim(newbe)`: the claim the new backend holds
-  -- its read through the new backend's shared read transaction (`bk_metaReadTxAnyX`), on the meta
-  -- reader's token (`HrtM`, lent and given back); the claim fields and the lessor from the server's
-  ihave #HbkpkgC : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
-  · iPkgInit
-  ihave #HschpkgC : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
-  · iPkgInit
-  ihave #HnBC : backend.isBackend (GF := GF) d'.γB d'.P (mvcc.api.mvccW d'.gx)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be $$ []
-  · rw [hP']; iexact HnB
-  ihave #HhvC : backend.hvV (GF := GF) d'.γB true $$ []
-  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d hmeta)]
-  have hciC : ciKeys d'.P := by rw [hP']; exact hP.2.2.1
-  ihave #HsrvC := Hsrv
-  iunfold isServerM at HsrvC
-  icases HsrvC with ⟨-, -, ⟨%vC, HfC⟩, -, -⟩
-  iunfold srvFieldsAtM at HfC
-  icases HfC with ⟨-, -, -, -, -, -, -, #HlvC, #HlokC, -, -, -, -, -, -, -, -, -, -, -, -, -, #HlciC⟩
-  ihave %HlvEq := typedPointsto_agree_wand _ _ _ _ _ $$ HlvC Hlpf
-  ihave #HlokL : lessorOk (GF := GF) E.lg E.authMode.isOn (lease.lessorIface lp) $$ []
-  · first | (rw [← HlvEq]; iexact HlokC) | (rw [HlvEq]; iexact HlokC)
-  iclear HlvC
-  iclear HlokC
-  -- (the claim tie's ghost) the claim loaded is the claim of the image's log `A'` (its stored index, `hmeta`, `hiA`)
-  ihave #HokPC : backend.okOpen (GF := GF) d'.γB 0 (backend.okData d'.P D) $$ []
-  · rw [hP']; iexact HokP
-  wp_apply (hLLC s _ _ _ _ _ iprop(mvcc.bkRTx d'.γB d'.P d'.be ∗ backend.okOwn d'.γB 0) _ γr A'
-      (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) hcl)
-      $$ [HrtM HokO Hclh] as ⟨⟨HrtM, HokO⟩, Hclh⟩
-  · iframe HlciC Hlpf HlokL Hclh
-    isplitl [HrtM HokO]
-    · iframe HokO; iunfold mvcc.bkRTx; iunfold apply.bkRT at HrtM; iExactEq HrtM; rfl
-    iintro !> %Φ' !> - HΦ'
-    wp_apply (hRTx d'.γB d'.P _ _ d'.be) $$ [$HnBC] as %rt #Hrtf
-    iapply HΦ'
-    iapply (bk_claimReadTxV hrRL hrRU hrUR hID hName hSafe d' hciC _ _ d'.be rt D)
-    iframe HbkpkgC HschpkgC HnBC Hrtf HokPC
-  ihave HrtM : apply.bkRT (GF := GF) d' $$ [HrtM]
-  · iunfold apply.bkRT; iunfold mvcc.bkRTx at HrtM; iExactEq HrtM; rfl
   (try wp_auto)
   -- `s.kv.Restore(newbe)`: the store over the image's history at the new backend
   -- (`KV.Restore.contract` at the store handle's dynamic type, at `restoreArgs_holds`'s

@@ -15,8 +15,8 @@ stock ^Proof/go_etcd_io/etcd/server/v3/lease/RdPool\.lean$
 # (prove-ps2-newlessor3, 2026-11-21) The lessor's constructor and its expiry loop (`runLoop`,
 # `revokeExpiredLeases`, `findExpiredLeases`, `Lease.expired`): the constructor's forked loop (`runLoop`'s
 # `findExpiredLeases`) calls `l.expired()` → `Remaining()`, borrowing from the leases' `expiryMu` pools
-# (`isLeaseObj`'s, which exist under `threadBound GF ≤ 2^30 - 1`): the pools' owner's own use.
-spec-thread ^Spec/go_etcd_io/etcd/server/v3/lease/(NewLessor|newLessor|Lease__expired|Lease__Demoted|lessor__(findExpiredLeases|revokeExpiredLeases|runLoop))\.lean$
+# (`isLeaseObj`'s, which exist under `threadBound GF ≤ 2^30 - 1`): the pools' owner's own use. (lease-fix5, 2026-12-08) `lessor.Expired`, which calls `l.expired()` the same way.
+spec-thread ^Spec/go_etcd_io/etcd/server/v3/lease/(NewLessor|newLessor|Lease__expired|Lease__Demoted|lessor__(Expired|findExpiredLeases|revokeExpiredLeases|runLoop))\.lean$
 # (#85, 2026-12-04) `Lease.Demoted` (as `Remaining`) borrows from its lease's `expiryMu` pool: the pools' owner's own use.
 # The peer lease handler (#85, 2026-12-04; follow-up: hold the bound in the lessor's handle, `lessorRdPool`, so that
 # no client spec takes it): `leasehttp.NewHandler` takes the lease package's `threadBound GF ≤ 2^30 - 1` once, into
