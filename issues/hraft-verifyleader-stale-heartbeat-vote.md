@@ -66,3 +66,11 @@ before it sends, answers them with that heartbeat's response (and puts them back
 From dsverify-lab `examples/hraft/proof/issues/verify-stale-vote.md` (stage 2; the test ported unchanged
 but for the harness's import paths). Never checked upstream until 2026-12-08: it stayed in the lab when
 hraft moved here.
+
+## Upstream draft
+
+The issue text to file: [`hraft-verifyleader-stale-heartbeat-vote/upstream-issue.md`](hraft-verifyleader-stale-heartbeat-vote/upstream-issue.md), written 2026-12-08 in the form of
+the five filed on 2026-11-30 (#760-#764). Its regression test, `TestRaft_VerifyLeader_StaleHeartbeat` in hashicorp/raft's own `raft_test.go`
+(upstream's test tools only), is on branch `repro/hraft-verifyleader-stale-heartbeat-vote` of upamanyus/hashicorp-raft (`461830200fbb`, one commit on
+`main` dd4346d); `go test -run '^TestRaft_VerifyLeader_StaleHeartbeat$' .` there fails 10 of 10 on `main` (go1.27.3 linux/amd64), and passes 10 of
+10 with the fork's fix ported onto it. Not filed yet.

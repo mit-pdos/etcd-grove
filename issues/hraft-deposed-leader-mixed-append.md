@@ -61,3 +61,11 @@ read saw a prefix of one log. The pipelined path needs the same
 From dsverify-lab `examples/hraft/proof/issues/deposed-leader-mixed-append.md` (stage 1; the test
 ported unchanged but for the harness's import paths). Never checked upstream until 2026-12-08: it stayed
 in the lab when hraft moved here.
+
+## Upstream draft
+
+The issue text to file: [`hraft-deposed-leader-mixed-append/upstream-issue.md`](hraft-deposed-leader-mixed-append/upstream-issue.md), written 2026-12-08 in the form of
+the five filed on 2026-11-30 (#760-#764). Its regression test, `TestRaft_DeposedLeaderReplication` in hashicorp/raft's own `raft_test.go`
+(upstream's test tools only), is on branch `repro/hraft-deposed-leader-mixed-append` of upamanyus/hashicorp-raft (`154bcf6410f7`, one commit on
+`main` dd4346d); `go test -run '^TestRaft_DeposedLeaderReplication$' .` there fails 10 of 10 on `main` (go1.27.3 linux/amd64), and passes 10 of
+10 with the fork's fix ported onto it. Not filed yet.
