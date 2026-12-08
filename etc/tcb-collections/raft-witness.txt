@@ -16,14 +16,14 @@
 # axiom; no `sorry`.
 roots ^RaftWitness/Proof/go_etcd_io/raft/v3/(Link|Results)\.lean$
 roots ^RaftWitness/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvwitness/(Link|Results)\.lean$
-axiom DescribeConfChange.wp_proof 14399640314100387736
-axiom proto.CloneConfState.wp_proof 8148197254098495403
-axiom proto.CloneEntry.wp_proof 9823942324509283781
-axiom proto.CloneSnapshot.wp_proof 1258775255453229845
-axiom proto.MarshalConfChange.wp_proof 7022117756073683889
-axiom proto.SizeEntry.wp_proof 18414580658142051538
-axiom proto.UnmarshalConfChange.wp_proof 5597972571201663606
-axiom proto.UnmarshalConfChangeV2.wp_proof 15920456978068198538
+axiom DescribeConfChange.wp_proof 2594649078510371886
+axiom proto.CloneConfState.wp_proof 5037278791884302217
+axiom proto.CloneEntry.wp_proof 5405807321169723049
+axiom proto.CloneSnapshot.wp_proof 7304545184432396617
+axiom proto.MarshalConfChange.wp_proof 7678635032209072563
+axiom proto.SizeEntry.wp_proof 11105404679643501737
+axiom proto.UnmarshalConfChange.wp_proof 3930987529029647008
+axiom proto.UnmarshalConfChangeV2.wp_proof 2193540644951167054
 opaque ccDecodeV1
 opaque ccDecodeV2
 opaque pbUnmarshalLeft
