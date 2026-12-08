@@ -79,7 +79,7 @@ def Workload.goBoundsOk (w : Workload) : Prop :=
   else if w.kind = W64 11 then
     0 ≤ c ∧ c < 2 ^ 30 ∧ 0 ≤ sint.Z w.writers ∧ sint.Z w.writers < 2 ^ 30 ∧ 0 ≤ o ∧
       (c + sint.Z w.writers = 0 ∨ o ≤ (2 ^ 60 - 1) / (c + sint.Z w.writers)) ∧
-      sint.Z w.maxTTL ≤ 946080000
+      sint.Z w.maxTTL ≤ 1000000000
   else True
 
 instance (w : Workload) : Decidable w.goBoundsOk := by unfold Workload.goBoundsOk; infer_instance

@@ -102,7 +102,7 @@ attribute [irreducible] Deployment.ty
   #(256 : Int)
 
 @[reducible] noncomputable def MaxTTLBound [GooseExts] [GoGlobalContext] : val :=
-  #(946080000 : Int)
+  #(1000000000 : Int)
 
 @[reducible] noncomputable def AuthPrincipals [GooseExts] [GoGlobalContext] : val :=
   #(4 : Int)

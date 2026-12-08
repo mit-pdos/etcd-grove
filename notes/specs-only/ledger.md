@@ -58,23 +58,20 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
-## 2026-12-08: leaseTiming's `MaxTTL` bound narrowed from 10⁹ to etcd's capped `MaxLeaseTTL` (946080000 s) in `Workload.goBoundsOk` and `typed.Workload.BoundsOk` (lease timing #90, the `lease-fix12` TTL cap; branch `lease-ttlcap/2026-12-08`, packet for Upamanyu)
+## 2026-12-08: leaseTiming's `MaxTTL` bound narrowed from 10⁹ to etcd's capped `MaxLeaseTTL` (946080000 s) in `Workload.goBoundsOk` and `typed.Workload.BoundsOk` (lease timing #90, the `lease-fix12` TTL cap; branch `lease-ttlcap/2026-12-08`) — dropped
 
 - **Spec.** `Workload.goBoundsOk` (`Proof/.../examples/etcd/dist/deployment/Defs.lean`, the Go `boundsOk`'s
-  mirror, named by `Spec/.../dist/deployment/boundsOk.lean`) and `typed.Workload.BoundsOk`'s leaseTiming arm
-  (`Proof/.../examples/etcd/dist/DeploymentDefs.lean`, in `etcd_robust`'s, `etcd_robust_nocrash`'s,
-  `etcd_kv_safe_nocrash`'s and `k8s_robust_nocrash`'s statement cones; no statement text changes).
-- **Defect.** Not a proof's: the fork's `lease-fix12` (`b4fcf0f`) caps the server's `lease.MaxLeaseTTL` at
-  946080000 s (30 × 365 d) so that every expiry keeps its monotonic reading (#90 7512768061; `nonissues/`
-  `etcd-lease-ttl-past-2157-wall-clock-expiry`). The workload's `deployment.MaxTTLBound` (10⁹) was above the cap.
-- **Change (before → after).** `sint.Z w.maxTTL ≤ 1000000000` → `≤ 946080000` (`goBoundsOk`, and the three
-  restatements in `deployment/boundsOk.lean`'s proof); `m ≤ 10 ^ 9` → `m ≤ 946080000` (`BoundsOk`), with the Go
-  `MaxTTLBound = 946_080_000`. The drivers' grants take `lease.MaxLeaseTTL` (Go only; their Lean values stay the
-  translation's `9000000000` until the pin includes fix12, when the leasetiming specs' `clampTTL`/`Attempt`/
-  `guaranteed` literals and the dist client's `W64 9000000000` follow mechanically).
-- **Who loses what.** `WellFormed` refuses a leaseTiming `MaxTTL` in (946080000, 10⁹] (no shipped deployment:
-  they use 3). Every consumer of `BoundsOk` uses it as a hypothesis (omega), unchanged.
-- **Decision.** Pending: Upamanyu (#90 7512815445 holds the driver edits and the narrowing for his ruling).
+  mirror) and `typed.Workload.BoundsOk`'s leaseTiming arm (`Proof/.../examples/etcd/dist/DeploymentDefs.lean`,
+  vocabulary of `etcd_robust`'s statement).
+- **Defect (proposed).** The fork's `lease-fix12` (`b4fcf0f`) caps `lease.MaxLeaseTTL` at 946080000 s (30 × 365 d);
+  `deployment.MaxTTLBound` (10⁹) is above the cap.
+- **Proposed change.** `≤ 1000000000` / `m ≤ 10 ^ 9` → `≤ 946080000`, with Go's `MaxTTLBound = 946_080_000`
+  (applied in `6d88218f49`, reverted).
+- **Decision.** Dropped by Upamanyu's ruling (#90 7523129542): `WellFormed` stays as permissive as possible;
+  10⁹ s (about 32 years) is inside Go's monotonic window, which is what the bound is for, and a configured TTL in
+  (946080000, 10⁹] is clamped by `clampTTL`, which reads the server's constant. Both specs and `MaxTTLBound` are
+  unchanged from `lean` (only `MaxTTLBound`'s comment says so). The drivers' grants take `lease.MaxLeaseTTL`
+  (approved, Go only, no spec change at this pin).
 
 ## 2026-12-08: `txn.Commit.spec` gains a leased writing arm, for a client whose endpoints register `Txn` at the wide view spec (`client.isKvL`, dist-only): an auth-off client can commit a transaction with leased puts at the revocable lease mode (lease timing #90, step 2 of the Grant ripple track, after (c); leasetiming's law (a))
 

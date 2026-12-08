@@ -143,18 +143,17 @@ def Workload.needsNoExpiry : Workload → Bool
   | .authLease | .leaseCatchup => true
   | _ => false
 
-/-- The workload's own bounds (today's drivers' premises). leaseTiming's `maxTTL` is at most
-946080000 seconds (Go's `deployment.MaxTTLBound`: etcd's `lease.MaxLeaseTTL` since lease-fix12, 30 ×
-365 days, #90): the workload's lease promises are minted only for expiries that carry a monotonic
-reading, and an expiry more than about 131 years ahead has none (Go's `time.Time` drops its
-monotonic reading when `Add` overflows the wall encoding's 33 bits of seconds, about 2^33 s from
-1885). -/
+/-- The workload's own bounds (today's drivers' premises). leaseTiming's `maxTTL` is at most 10⁹
+seconds (Go's `deployment.MaxTTLBound`): the workload's lease promises are minted only for expiries
+that carry a monotonic reading, and an expiry more than about 131 years ahead has none (Go's
+`time.Time` drops its monotonic reading when `Add` overflows the wall encoding's 33 bits of seconds,
+about 2^33 s from 1885). -/
 def Workload.BoundsOk : Workload → Prop
   | .kv c o => c < 2 ^ 31 ∧ c * o < 2 ^ 60
   | .watch w o => w < 2 ^ 31 ∧ w * o < 2 ^ 62
   | .cache w o => w < 2 ^ 31 ∧ w * o < 2 ^ 62
   | .durable n => n ≤ 256
-  | .leaseTiming c w o m => c < 2 ^ 30 ∧ w < 2 ^ 30 ∧ (c + w) * o < 2 ^ 60 ∧ m ≤ 946080000
+  | .leaseTiming c w o m => c < 2 ^ 30 ∧ w < 2 ^ 30 ∧ (c + w) * o < 2 ^ 60 ∧ m ≤ 10 ^ 9
   | _ => True
 
 /-- **The workload's client machines** (D8; Go's `client.NodeCount`): kv's clients, watch's and cache's
