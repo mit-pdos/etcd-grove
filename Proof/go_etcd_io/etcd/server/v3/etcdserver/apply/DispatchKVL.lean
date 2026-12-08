@@ -211,7 +211,7 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
       apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E Ch c a ∗
-      apply.kvOwnPre v3 E Ch c rq log Pre Q Post ∗
+      apply.kvOwnPre v3 E Ch c rq log T Pre Q Post ∗
       apply.certPreVW v3 E c rq log (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T) ∗
       ⌜apply.rqOk E.lm log rq ∧ apply.dispatchOk E.authOn rq⌝ ∗
       ⌜(E.lg = true → apply.winTgtL E.authMode hs (auth.authInfoM info) ci rq log E.win T) ∧
@@ -659,7 +659,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     ok_path_nil
     iapply HΦ
     iframe HFS Hrv
-    ihave ⟨Hkv, Hrt, Hc⟩ := apply.kvOwnPre_kvOwn false E _ _ _ log Pre Q Post $$ Hkv
+    ihave ⟨Hkv, Hrt, Hc⟩ := apply.kvOwnPre_kvOwn false E _ _ _ log _ Pre Q Post $$ Hkv
     ihave Hres := apply.chainResAny_of _ _ _ $$ Hres
     iframe Htt Hrt Hres
     isplitl []
@@ -721,7 +721,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     have hk : dispatchKind rq = .range := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, hs]
     have hok := Hok.1
     simp only [rqOk, hk] at hok
-    ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn true E _ _ _ log Pre Q Post $$ Hkv
+    ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn true E _ _ _ log _ Pre Q Post $$ Hkv
     wp_apply HRangeL $$ %lRa %rq %x %log %info %hh [Hkv Hres HL Htt] as %resp %trace %err ⟨Hpost, HL, Htrc, Htt⟩
     · isplitl [Hkv Hres]
       · iunfold apply.rangePre
@@ -754,9 +754,8 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     have hk : dispatchKind rq = .put := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, hs]
     have hok := Hok.1
     simp only [rqOk, hk] at hok
-    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log Pre Q Post $$ [$Hkv $Hres]
-    ihave ⟨%Lm, Hmp⟩ := (apply.mPreK_iff_at E _ c _ info _ log Pre Q Post).1 $$ Hmp
-    ihave ⟨%HLm, Hmp, HLt⟩ := apply.mPreAt_ltHalf E _ c _ info _ log Lm T Pre Q Post $$ [$Hmp $HLt]
+    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
+    ihave ⟨%Lm, %HLm, Hmp, HLt⟩ := apply.mPreKL_at_ltHalf E _ c _ info _ log T Pre Q Post $$ [$Hmp $HLt]
     wp_apply HPutL $$ %lPu %rq %x %log %F %Pre %Q %Post %info %hh [Hmp HL Htt] as %resp %trace %err ⟨Hpost, HL, Htrc, Htt⟩
     · iframe HF HL Htt
       iunfold apply.putPreW
@@ -791,7 +790,8 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     have hk : dispatchKind rq = .deleteRange := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, hs]
     have hok := Hok.1
     simp only [rqOk, hk] at hok
-    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log Pre Q Post $$ [$Hkv $Hres]
+    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
+    ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
     wp_apply HDelL $$ %lDe %rq %x %log %F %Pre %Q %Post %info %hh [Hmp HL Htt] as %resp %trace %err ⟨Hpost, HL, Htrc, Htt⟩
     · iframe HF HL Htt
       iunfold apply.deletePreW
@@ -832,9 +832,8 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
       | none => rw [h'] at h; cases h
       | some tw => exact ⟨tw, rfl⟩
     ihave #HRW := apply.optReqIs_some _ _ _ _ htw $$ HTxW
-    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log Pre Q Post $$ [$Hkv $Hres]
-    ihave ⟨%Lm, Hmp⟩ := (apply.mPreK_iff_at E _ c _ info _ log Pre Q Post).1 $$ Hmp
-    ihave ⟨%HLm, Hmp, HLt⟩ := apply.mPreAt_ltHalf E _ c _ info _ log Lm T Pre Q Post $$ [$Hmp $HLt]
+    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
+    ihave ⟨%Lm, %HLm, Hmp, HLt⟩ := apply.mPreKL_at_ltHalf E _ c _ info _ log T Pre Q Post $$ [$Hmp $HLt]
     wp_apply HTxnL $$ %lTx %skip %rq %x %tw %log %F %Pre %Q %Post %info %hh [Hmp HL Htt] as %resp %trace %err ⟨Hpost, HL, Htrc, Htt⟩
     · iframe HF HL HRW Htt
       isplitl [Hmp]
@@ -892,7 +891,8 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     iunfold apply.revokeOwn at Hrv
     rw [if_pos hk] at *
     icases Hrv with ⟨Hrdat, #Hrev⟩
-    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log Pre Q Post $$ [$Hkv $Hres]
+    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
+    ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
     wp_apply HRevL $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info %hh
       [Hmp HL Htt Hrdat HLt HRO] as %resp %err ⟨Htt, HL, Hpost⟩
     · iframe HL Htt

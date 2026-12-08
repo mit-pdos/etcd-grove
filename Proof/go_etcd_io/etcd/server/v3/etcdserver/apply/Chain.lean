@@ -936,6 +936,15 @@ theorem closeOk_keep (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T
     closeOk c rq log lg T log :=
   closeOk_of_backend rq log lg T _ hb rfl (fun _ => leaseExactL_other T rq log _ hp ht) c
 
+/-- An admin request (`adminKindOk`) leaves the KV: the outcome fact at the log kept, through any chain. -/
+theorem closeOk_admin (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
+    (hadm : adminKindOk rq) : closeOk c rq log lg T log := by
+  have h : backendStep rq log (.applied log false) ∧ dispatchKind rq ≠ .put ∧ dispatchKind rq ≠ .txn := by
+    unfold adminKindOk at hadm
+    unfold backendStep
+    cases hk : dispatchKind rq <;> simp only [hk] at hadm ⊢ <;> first | exact hadm.elim | simp
+  exact closeOk_keep c rq log lg T h.1 h.2.1 h.2.2
+
 open Iris.ProofMode in
 /-- A component writer's contract from the KV writer's: the close fed its own input, with the outcome fact at the log
 kept (`hkeep`: a rejection, or a request that leaves the KV). -/
