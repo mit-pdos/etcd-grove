@@ -406,7 +406,7 @@ One entry per defect, newest first, in this format:
   closed in it. No claim law at a fraction below 1 exists or can (the key changes only at the whole claim): the step
   joins the halves (`osNames_frac`), uses `osNames_split`/`osNames_merge` (`TreeShared.lean:120,131`) through the new
   `osNames_splitAt`/`osNames_mergeAt`, and halves again.
-- **Decision:** pending etcd-grove-03 (owner of the row); no Lean changes `SrvKeep.lean` before it.
+- **Decision.** Decided by etcd-grove-03 (#84 7516156641): the `DirCl` split inside `bootstrap` only, merged back before every return whose post names the row (split before `bootstrap.go:67` and `:70`, merged before `:151` and the error returns). A crash reads the row mid-`bootstrap` (`memberFirstCrash`'s laws, `DataLeftCrash`, `MemberFirstFT`), so `.split` is in the row's text with `dataLeftP` reading a name's crash value from the claim holding it; `DataLeftCrash`'s data-row lemma takes N2's and N4's (T4) changes in one pass. `srvKeepFirst_alloc` (at `.whole`) and H5's join (from `.whole`) unaffected. Coordinator-E's no-sign-off condition as for T4 (#84 7516066221): no fingerprint beyond the approved 37 and no exported statement reaching the rows.
 
 ## 2026-12-08: hNS H7 N2 rev. 7: option (b) needs the slot's `.first` row keyed by `.only`/`.except` pairs; the approved row keys break N2's `.lent` and N3 at its call site (proposed, found at step 0; awaiting coordinator-E and etcd-grove-03)
 
