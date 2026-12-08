@@ -424,6 +424,20 @@ theorem mPreRestAt_auth (E : AEnv GF) (Ch : KChan GF) (on : Bool) (c : Chain) (r
     mPreRestAt E Ch (.auth on c) rq log T X Pre Q Post ⊢ mPreRestAt E Ch c rq log T X Pre Q Post :=
   mPreRestAt_mono E Ch _ c rq log T Pre Q Post (fun oc h => chainStep_auth_inner on c rq log oc h)
 
+/-- (d6 round (B) B2, Finding 11) `mPreRestK_authP`'s, for `mPreRestAt`. -/
+theorem mPreRestAt_authP (E : AEnv GF) (Ch : KChan GF) (on : Bool) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
+    (T : List w64) {X : Outcome → Prop} (Pre Q Post : IProp GF) (hp : ∀ oc, chainStep backendStep c rq log oc → X oc) :
+    mPreRestAt E Ch (.auth on c) rq log T X Pre Q Post ⊢ mPreRestAt E Ch c rq log T (fun _ => True) Pre Q Post := by
+  iintro H
+  iunfold mPreRestAt at H
+  icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
+  iunfold mPreRestAt
+  iframe Hw Hll Hrd
+  iexists B
+  iframe Hbk Htk Hhk Htie
+  iapply csContractK_monoX Ch _ c rq log _ _ _ _ X (fun _ => True) _ E.f Pre Q Post
+    (fun oc h1 _ h2 => ⟨chainStep_auth_inner on c rq log oc h1, hp oc h1, h2⟩) $$ Hcs
+
 theorem mPreRestAt_quota (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
     (T : List w64) {X : Outcome → Prop} (Pre Q Post : IProp GF) :
     mPreRestAt E Ch (.quota c) rq log T X Pre Q Post ⊢ mPreRestAt E Ch c rq log T X Pre Q Post :=
@@ -494,6 +508,21 @@ theorem mPreRestK_auth (E : AEnv GF) (Ch : KChan GF) (on : Bool) (c : Chain) (rq
     {X : Outcome → Prop} (Pre Q Post : IProp GF) :
     mPreRestK E Ch (.auth on c) rq log X Pre Q Post ⊢ mPreRestK E Ch c rq log X Pre Q Post :=
   mPreRestK_mono E Ch _ c rq log Pre Q Post (fun oc h => chainStep_auth_inner on c rq log oc h)
+
+/-- (d6 round (B) B2, Finding 11) **The auth layer passes `mPreRestK` inward with the outcome fact discharged**: every
+inner outcome is one its verdict `X` admits (`hp`), so the inner contract asks nothing more (`fun _ => True`). -/
+theorem mPreRestK_authP (E : AEnv GF) (Ch : KChan GF) (on : Bool) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) (hp : ∀ oc, chainStep backendStep c rq log oc → X oc) :
+    mPreRestK E Ch (.auth on c) rq log X Pre Q Post ⊢ mPreRestK E Ch c rq log (fun _ => True) Pre Q Post := by
+  iintro H
+  iunfold mPreRestK at H
+  icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
+  iunfold mPreRestK
+  iframe Hw Hll Hrd
+  iexists B
+  iframe Hbk Htk Hhk Htie
+  iapply csContractK_monoX Ch _ c rq log _ _ _ _ X (fun _ => True) _ E.f Pre Q Post
+    (fun oc h1 _ h2 => ⟨chainStep_auth_inner on c rq log oc h1, hp oc h1, h2⟩) $$ Hcs
 
 theorem mPreRestK_quota (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
     {X : Outcome → Prop} (Pre Q Post : IProp GF) :

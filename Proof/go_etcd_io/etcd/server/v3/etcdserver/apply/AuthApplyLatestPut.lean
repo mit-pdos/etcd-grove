@@ -522,7 +522,8 @@ theorem apply.authApplierV3.Put.wp_latest
     rotate_left
     · iapply apply.traceRes_null
     ihave Hkv := apply.mPreRest_of_at _ _ _ _ _ _ _ _ _
-      (apply.closeOk_rejected _ _ _ _ _ .auth (by decide) (by simp only [apply.chainStep, hk, true_or, ↓reduceIte]; exact Or.inl ⟨Or.inl (by cases h : E.authOn <;> first | rfl | (cases Hoff' h; done) | (cases Hoff h; done)), trivial⟩)) $$ Hkv
+      (apply.closeOk_rejected _ _ _ _ _ .auth (by decide) (by simp only [apply.chainStep, hk, true_or, ↓reduceIte]; exact Or.inl ⟨Or.inl (by cases h : E.authOn <;> first | rfl | (cases Hoff' h; done) | (cases Hoff h; done)), trivial⟩)
+        (by exact Or.inl ⟨rfl, (Hvd.2 (fun h => by cases h)).elim Or.inl (fun h => Or.inr ⟨o.leaseID, List.mem_singleton.2 rfl, h⟩)⟩)) $$ Hkv
     icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
     iapply apply.auth_reject_kvPostFL E E.authOn c p (.ok bi) info rq log F _ _ Pre Q Post _ hk
       (Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h))
@@ -551,7 +552,7 @@ theorem apply.authApplierV3.Put.wp_latest
     Hpass $$ Hcp
   iunfold apply.chainResAny at Hres
   icases Hres with ⟨%info', Hres⟩
-  ihave Hkv := apply.mPreRestAt_auth _ _ _ _ _ _ _ _ _ _ $$ Hkv
+  ihave Hkv := apply.mPreRestAt_authP _ _ _ _ _ _ _ _ _ _ Hpass $$ Hkv
   wp_apply HI $$ %r %rq %o %log %F %Pre %Q %Post %info' [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
   · iframe Htt
     iunfold apply.putPre

@@ -235,14 +235,14 @@ def putPreW (E : AEnv GF) (Ch : apply.KChan GF) (c : Chain) (a : GoInterface) (i
   iprop(⌜rq.put = some o ∧ dispatchKind rq = .put ∧ putOk log ∧
       o.key.length ≤ etcdKeyMax ∧ o.val.length ≤ etcdKeyMax⌝ ∗ txn.putRequestIs r o ∗
     ∃ T : List w64, ⌜(∃ oc, X oc ∧ oc ≠ .rejected .auth) → winTgt E.win rq log T⌝ ∗
-      certPreW E c rq log (fun oc => X oc ∧ leaseExactL T rq log oc) ∗ mPreAt E Ch c a info rq log T Pre Q Post)
+      certPreW E c rq log (fun oc => X oc ∧ leaseExactL T rq log oc) ∗ mPreAt E Ch c a info rq log T X Pre Q Post)
 
 /-- `deletePre` with the certificates of the outcomes `X` admits (`certPreW`). -/
 def deletePreW (E : AEnv GF) (Ch : apply.KChan GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (r : Loc) (rq : IRRModel) (o : OpFull) (log : mvcc.Log) (Pre Q Post : IProp GF)
     (X : Outcome → Prop) : IProp GF :=
   iprop(⌜rq.deleteRange = some o ∧ dispatchKind rq = .deleteRange ∧ delOk log o⌝ ∗
-    certPreW E c rq log X ∗ txn.deleteRangeRequestIs r o ∗ mPreK E Ch c a info rq log Pre Q Post ∗
+    certPreW E c rq log X ∗ txn.deleteRangeRequestIs r o ∗ mPreK E Ch c a info rq log X Pre Q Post ∗
     ∃ T : List w64, ⌜(∃ oc, X oc ∧ oc ≠ .rejected .auth) → winTgt E.win rq log T⌝)
 
 /-- `txnPre` with the certificates of the outcomes `X` admits (`certPreW`), at the live set (as `putPreW`). -/
@@ -253,7 +253,7 @@ def txnPreW (E : AEnv GF) (Ch : apply.KChan GF) (c : Chain) (a : GoInterface) (i
       t.putsLe etcdKeyMax⌝ ∗
     txn.txnRequestIs r t ∗ ∃ T : List w64, ⌜((∃ oc, X oc ∧ oc ≠ .rejected .auth) → winTgt E.win rq log T) ∧
       txn.txnKeysNodup t⌝ ∗
-      certPreW E c rq log (fun oc => X oc ∧ leaseExactL T rq log oc) ∗ mPreAt E Ch c a info rq log T Pre Q Post)
+      certPreW E c rq log (fun oc => X oc ∧ leaseExactL T rq log oc) ∗ mPreAt E Ch c a info rq log T X Pre Q Post)
 
 end defs
 
@@ -611,9 +611,6 @@ theorem apply.authApplierV3.DeleteRange.wp_latest :
     isplitl
     rotate_left
     · iapply apply.traceRes_null
-    ihave Hkv := apply.mPreRestK_to_A _ _ _ _ _ _ _ _
-      (apply.closeOk_rejected _ _ _ _ _ .auth (by decide) (by simp only [apply.chainStep, hk, true_or, ↓reduceIte]; exact Or.inl ⟨Or.inl (by cases h : E.authOn <;> first | rfl | (cases Hoff' h; done) | (cases Hoff h; done)), trivial⟩)) $$ Hkv
-    icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
     have hX : (fun oc => ∃ e, e = o.base.rangeEnd ∧
         apply.authOutL E.authMode hs (auth.authInfoM info) c rq log
           ((o.key, e, .write) :: if o.base.prevKV then [(o.key, e, .read)] else []) oc)
@@ -622,6 +619,9 @@ theorem apply.authApplierV3.DeleteRange.wp_latest :
       rw [← hkey] at Honew
       exact apply.refusedL_append_left _ _ _ [(o.key, e, .write)]
         (if o.base.prevKV then [(o.key, e, .read)] else []) (Honew.2 (fun h => by cases h))
+    ihave Hkv := apply.mPreRestK_to_A _ _ _ _ _ _ _ _
+      (apply.closeOk_rejected _ _ _ _ _ .auth (by decide) (by simp only [apply.chainStep, hk, true_or, ↓reduceIte]; exact Or.inl ⟨Or.inl (by cases h : E.authOn <;> first | rfl | (cases Hoff' h; done) | (cases Hoff h; done)), trivial⟩) hX) $$ Hkv
+    icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
     iapply apply.auth_reject_kvPostFL E E.authOn c p (.ok bi) info rq log F _ _ Pre Q Post _ hk
       (Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h)) hX $$ Happ [] Hkv Hinfo
       Hres Hcs
@@ -650,7 +650,7 @@ theorem apply.authApplierV3.DeleteRange.wp_latest :
     ihave #Hcp := apply.certPreW_inner E E.authOn c rq log _ hXp $$ Hcp
     iunfold apply.chainResAny at Hres
     icases Hres with ⟨%info', Hres⟩
-    ihave Hkv := apply.mPreRestK_auth _ _ _ _ _ _ _ _ _ $$ Hkv
+    ihave Hkv := apply.mPreRestK_authP _ _ _ _ _ _ _ _ _ hXp $$ Hkv
     wp_apply HDelI $$ %r %rq %o %log %F %Pre %Q %Post %info' [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
     · iframe Htt
       iunfold apply.deletePre
@@ -690,9 +690,6 @@ theorem apply.authApplierV3.DeleteRange.wp_latest :
     isplitl
     rotate_left
     · iapply apply.traceRes_null
-    ihave Hkv := apply.mPreRestK_to_A _ _ _ _ _ _ _ _
-      (apply.closeOk_rejected _ _ _ _ _ .auth (by decide) (by simp only [apply.chainStep, hk, true_or, ↓reduceIte]; exact Or.inl ⟨Or.inl (by cases h : E.authOn <;> first | rfl | (cases Hoff' h; done) | (cases Hoff h; done)), trivial⟩)) $$ Hkv
-    icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
     have hX : (fun oc => ∃ e, e = o.base.rangeEnd ∧
         apply.authOutL E.authMode hs (auth.authInfoM info) c rq log
           ((o.key, e, .write) :: if o.base.prevKV then [(o.key, e, .read)] else []) oc)
@@ -703,6 +700,9 @@ theorem apply.authApplierV3.DeleteRange.wp_latest :
       rw [← hkey] at Honer
       exact apply.refusedL_append_right _ _ _ [(o.key, e, .write)] [(o.key, e, .read)]
         (Honer.2 (fun h => by cases h))
+    ihave Hkv := apply.mPreRestK_to_A _ _ _ _ _ _ _ _
+      (apply.closeOk_rejected _ _ _ _ _ .auth (by decide) (by simp only [apply.chainStep, hk, true_or, ↓reduceIte]; exact Or.inl ⟨Or.inl (by cases h : E.authOn <;> first | rfl | (cases Hoff' h; done) | (cases Hoff h; done)), trivial⟩) hX) $$ Hkv
+    icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
     iapply apply.auth_reject_kvPostFL E E.authOn c p (.ok bi) info rq log F _ _ Pre Q Post _ hk
       (Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff' h)) hX $$ Happ [] Hkv Hinfo
       Hres Hcs
@@ -730,7 +730,7 @@ theorem apply.authApplierV3.DeleteRange.wp_latest :
   ihave #Hcp := apply.certPreW_inner E E.authOn c rq log _ hXp $$ Hcp
   iunfold apply.chainResAny at Hres
   icases Hres with ⟨%info', Hres⟩
-  ihave Hkv := apply.mPreRestK_auth _ _ _ _ _ _ _ _ _ $$ Hkv
+  ihave Hkv := apply.mPreRestK_authP _ _ _ _ _ _ _ _ _ hXp $$ Hkv
   wp_apply HDelI $$ %r %rq %o %log %F %Pre %Q %Post %info' [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
   · iframe Htt
     iunfold apply.deletePre

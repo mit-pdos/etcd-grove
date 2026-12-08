@@ -38,7 +38,7 @@ def apply.revokePreW (E : apply.AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain)
   iprop(⌜rq.leaseRevoke = some id ∧ dispatchKind rq = .leaseRevoke ∧ apply.putOk log ∧
       (mvcc.stateAfter log).length ≤ 2 ^ 62⌝ ∗
     apply.certPreW E c rq log X ∗
-    apply.leaseRevokeIs r id ∗ apply.mPreK E Ch c a info rq log Pre Q Post ∗ apply.revokeRes E T rs ∗
+    apply.leaseRevokeIs r id ∗ apply.mPreK E Ch c a info rq log X Pre Q Post ∗ apply.revokeRes E T rs ∗
     ⌜(∃ oc, X oc ∧ oc ≠ .rejected .auth) → apply.winTgt E.win rq log T⌝)
 
 end defs
@@ -147,7 +147,8 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latest
     iapply HΦ
     iframe Htt HL
     ihave Hkv := apply.mPreRestK_to_A _ _ _ _ _ _ _ _
-      (apply.closeOk_rejected _ _ _ _ _ .auth (by decide) (by simp only [apply.chainStep, hk, true_or, ↓reduceIte]; exact Or.inl ⟨Or.inl (by cases h : E.authOn <;> first | rfl | (cases Hoff' h; done) | (cases Hoff h; done)), trivial⟩)) $$ Hkv
+      (apply.closeOk_rejected _ _ _ _ _ .auth (by decide) (by simp only [apply.chainStep, hk, true_or, ↓reduceIte]; exact Or.inl ⟨Or.inl (by cases h : E.authOn <;> first | rfl | (cases Hoff' h; done) | (cases Hoff h; done)), trivial⟩)
+        (by exact Or.inl ⟨rfl, Or.inr ⟨id, List.mem_singleton.2 rfl, Hvd.2 (fun h => by cases h)⟩⟩)) $$ Hkv
     icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
     iapply apply.auth_reject_kvPostFL E E.authOn c p inner info rq log [] _ _ Pre Q Post _ hk
       (Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h))
@@ -183,7 +184,7 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latest
   iunfold apply.chainResAny at Hres
   icases Hres with ⟨%info', Hres⟩
   wp_auto
-  ihave Hkv := apply.mPreRestK_auth _ _ _ _ _ _ _ _ _ $$ Hkv
+  ihave Hkv := apply.mPreRestK_authP _ _ _ _ _ _ _ _ _ Hpass $$ Hkv
   wp_apply HRevI $$ %r %rq %id %log %T %rs %Pre %Q %Post %info' [Htt Hkv Hres Hrr]
     as %resp %err ⟨Hpost, Htt⟩
   · iframe Htt
