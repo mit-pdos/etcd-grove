@@ -178,7 +178,7 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
   imod (etcdstart.clusterAllocN (GF := putgetGF) [id] [id] (List.Perm.refl _) id
       (List.mem_singleton_self id) ctxs boot Hbf (by omega) (by omega) .none (fun h => nomatch h) 0)
     with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hγ, #Hf, Hsl, Hetcd⟩
-  isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
+  try isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
   icases BigSepL.bigSepL_cons.1 $$ Hsl with ⟨Hsl, -⟩
   -- (F7 step 2) the member's lessor and auth names, which its start makes its lessor at
   imod (lease.lessorSlot_alloc (GF := putgetGF) ⊤ []) with ⟨%γl, -, Hl, #Hslot⟩

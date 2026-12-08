@@ -84,7 +84,9 @@ abbrev grantPromise.law : Prop :=
   Γ.auth = false →
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-      leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ realTimeLbO oτ }}
+      leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ realTimeLbO oτ ∗
+      -- (#90, ledger 2026-12-08) the client's lease right at the view's KV names (`Lease_GrantLive_dist`'s)
+      kvLeaseRight Γ.kv }}
     (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"Grant"))
       (Val #(GoInterface.ok ctx))) (Val #ttl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗

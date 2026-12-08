@@ -8,6 +8,77 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## <date>: <spec> -- <one-line defect>
+
+- **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
+  `<pred>_<law>.spec`), and the real spec it corresponds to (`Spec/<pkg>/<fn>.lean`), if any.
+- **Defect.** What is wrong: unprovable (false of the Go code), too weak for a user, too strong (a
+  premise no caller can meet), not local, vacuous, ...
+- **Evidence.** What shows it: the proof step that fails (file:line, the goal), the Go path (a
+  panic, an error the post omits), the user or snippet (`examples/specreq/<alias>/`) it breaks, a
+  failing test.
+- **Proposed change.** The new statement (or its delta), and what else it moves: the snippets, the
+  callers' and callees' specs and proof sketches, the open questions it touches.
+- **Decision.** Pending / accepted (by whom, date; the commit that applied it) / rejected (why).
+```
+
+A change that needs the user's approval (a spec's statement at the client boundary, new
+client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
+
+## 2026-12-08: the cluster starts return the clients' KV half (`etcdKV`) in every lease mode; a granting workload puts it in the clients' invariant `kvClientInv`, whose updates are its lease right; the dist granting workloads and `leaseGrant`, and leasetiming's `grantPromise.law`, take `kvLeaseRight Γ.kv` (lease timing #90, the Grant ripple: step 3, the starts, and step 1's workload half; closes the six `KV-DEP: Grant ripple` checkpoints)
+
+- **New (`LeaseReqOn.lean`).** `kvClientN := nroot .@ "kv_client"` (inside `(⊤ \ ↑srvRaftN) \ ↑kvN`, `kvClientN_mask`);
+  `kvClientInv γk := inv kvClientN (∃ σ, etcdKV γk σ)` (persistent); `kvClientInv_alloc : etcdKV γk σ ={E}=∗
+  kvClientInv γk` (over `HeapGS`; `kvClientInv_allocG`, the same over `GooseGlobalGS`); `kvOpAu_of_inv : kvClientInv γk ⊢ kvOpAu γk op (fun _ => True)` (the update fires on the invariant,
+  at any state); `kvLeaseRight_of_inv : kvClientInv γk ⊢ kvLeaseRight γk`; `kvLeaseRight_st` (`γk.st = γk'.st →
+  kvLeaseRight γk = kvLeaseRight γk'`).
+- **The starts (each post's KV conjunct; nothing else changes).** Before `(if γk.lg then True else etcdKV γk σ₀)` /
+  `(if decide (lm ≠ .none) then True else etcdKV … σ₀)`, after `etcdKV … σ₀` (`σ₀` the boot state, as before):
+  - server core: `kvInv_alloc_boot` (`BuildAlloc.lean`), `srvClusterBoot_allocGW`/`allocG`/`alloc` (`NewServerAlloc.lean`,
+    the KV conjunct only);
+  - etcdstart: `alloc1W`, `alloc1` (`Alloc.lean`), `alloc3Http`, `alloc3W`, `alloc3` (`Alloc3.lean`), `clusterAllocN`'s
+    auth-off arm (`else if decide (lm ≠ .none) then True else etcdKV …` → `else etcdKV …`), `allocNW`, `allocN`
+    (`AllocN.lean`);
+  - dist: `etcdClusterStart` (`ClusterStart.lean`), `clusterStartDC`'s auth-off arm and `clusterStartDL`'s
+    (`server/ClusterStartD.lean`; `if d.cfg.auth then True else if decide (lm ≠ .none) then True else etcdKV …` →
+    `if d.cfg.auth then True else etcdKV …`), `etcd_start_stable`'s premise (`Start.lean`; `(if decide (lmOf d ≠ .none)
+    then True else etcdKV …) -∗` → `etcdKV … -∗`, a premise its two callers have);
+  - cluster3: `clusterAt`'s KV conjunct (`lib/cluster3/Defs.lean`, what `Spec/.../lib/cluster3/StartCluster.lean`'s
+    post `clusterUp` names): before `(match m with | .none => etcdKV ρ₁.rd.kv σ₀ | _ => True)`, after `etcdKV ρ₁.rd.kv σ₀`
+    (`clusterAt_none` still `rfl`).
+  The `lg = false` callers lose a no-longer-needed `if` reduction (eight `isimp … at Hetcd` lines removed, three kept under
+  `try`); the granting ones (leasegrant, leaseexpiry, leasecatchup, the dist class Ls) put the half in `kvClientInv`.
+- **The dist workloads (Spec files).**
+  - `Spec/.../dist/client/leaseGrant.lean`, `leaseGrant.spec` and `leaseGrant.specMono`: before
+    `{{ isPkgInit … ∗ levelTok 0 ∗ memberCli cl ep V Γ mid }}`, after `{{ isPkgInit … ∗ levelTok 0 ∗ memberCli cl ep V Γ mid ∗
+    kvLeaseRight Γ.kv }}` (premises and post unchanged).
+  - `…/dist/client/RunLeaseCatchup.lean`, `RunLeaseCatchup.spec`: before `{{ … ∗ eps ↦*□ addrs ∗ ([∗list] a ∈ addrs,
+    leaseMember Γ a) ∗ (∀ Ψ, … ready …) }}`, after `{{ … ∗ ([∗list] a ∈ addrs, leaseMember Γ a) ∗ kvLeaseRight Γ.kv ∗
+    (∀ Ψ, … ready …) }}`.
+  - `…/dist/client/RunLeaseExpiry.lean`, `RunLeaseExpiry.spec`: before `{{ … ∗ eps ↦*□ addrs ∗ [∗list] a ∈ addrs,
+    leaseMember Γ a }}`, after `{{ … ∗ eps ↦*□ addrs ∗ ([∗list] a ∈ addrs, leaseMember Γ a) ∗ kvLeaseRight Γ.kv }}`.
+  - The shares (`dist/client/Shares.lean`): new `leaseGrantShare P eps := ∃ Γ, ⌜Γ.auth = false ∧ P Γ⌝ ∗ kvLeaseRight
+    Γ.kv ∗ [∗list] a ∈ eps, leaseMember Γ a`; `wlShare`'s kinds 8 (leaseCatchup) and 9 (leaseExpiry), before `leaseShare
+    (fun Γ => Γ.kv.lm = .mono ∧ inj) eps` / `(… .revocable …)`, after `leaseGrantShare` at the same predicates
+    (`wlShare_leaseCatchup`/`_leaseExpiry` restated); kind 7 (leaseRead) unchanged. `Start.lean`'s `lease_arm`: before
+    `[∗list] leaseMember Γ a ⊢ wlShare w eps ns`, after `[∗list] leaseMember Γ a ∗ □ (⌜w.kind = 8 ∨ w.kind = 9⌝ →
+    kvLeaseRight Γ.kv) ⊢ wlShare w eps ns`.
+  - leasetiming's `grantPromise.law` (`Proof/.../dist/leasetiming/ClientLaws.lean`, unproved, no user yet): before
+    `{{ … ∗ ctxErrClient ctx cd ∗ realTimeLbO oτ }}`, after `{{ … ∗ ctxErrClient ctx cd ∗ realTimeLbO oτ ∗ kvLeaseRight
+    Γ.kv }}` (as `Lease_GrantLive_dist`'s, which its proof will call).
+- **Defect.** The ripple's checkpoints (ledger entries below): an auth-off grant's caller owes `kvLeaseRight`, which no
+  workload of a granting cluster could give, since the starts dropped the clients' KV half there (the user's (C),
+  2026-11-03, until the deposited-update design kept the half with the clients).
+- **Why it is sound.** In a granting cluster no workload reads the KV half otherwise ((C) still: the KV calls make no
+  claim there); the invariant's namespace is outside the masks the server opens before firing (`kvClientN_mask`), so a
+  client update opens it, gives the state and takes the stepped one back.
+- **Who loses what.** No top-level statement changes. The starts' posts are stronger (a resource for `True`); the dist
+  granting workloads and `leaseGrant` ask one more persistent fact, which their only callers (`MainReady`, the share)
+  get from the start (class Ls: `kvClientInv_alloc` on the start's `etcdKV`). leaseexpiry, leasegrant, leasecatchup:
+  the same in their `Main`/`run`. `grantPromise.law`'s pre is stronger (a law, so its users get less), as approved.
+- **Decision.** approved, the coordinator's 2026-12-08 (order: step 3, then step 1's workload half; `grantPromise.law`
+  under the approved premise threading).
+
 ## 2026-12-08: the auth-off served `LeaseGrant`/`LeaseRevoke` handlers take the caller's lease right `kvLeaseRight`, from a premise (the in-process served results) or from the request's spec (the members' registrations and the dist view entries, `Serve_dist`); `Lease_Grant{,Live}_dist` take it as a precondition (lease timing #90, the Grant ripple's client half, second part: the served handlers and the dist view entries; `specCanon` change set, the deposited-update item)
 
 - **Spec files.**
@@ -1230,7 +1301,6 @@ One entry per defect, newest first, in this format:
   validate: the fork's `needsInit` re-initializes it, and `fileHoldsMDurC i ∅` admits it, so `Open.wp_proofGC` needs a
   crash-mode re-initialization branch (`init`'s writes under the crash invariant's init phase), which no proof has yet.
 
-## <date>: <spec> -- <one-line defect>
 ## 2026-12-06: bbolt's bounds (B10, #88): `Open.spec` asks `ThreadBoundLe GF (2 ^ 29)`/`ReceiptBoundLe GF (2 ^ 62)`, which the top levels (`2 ^ 30` threads, `2 ^ 63` steps) do not meet, and a read transaction lends the whole `threadTok`, so two databases' read transactions cannot nest on one goroutine
 
 - **Spec.** `Spec/go_etcd_io/bbolt/{Api,ApiOpen,Open,DB__Begin,Tx__Rollback,DB__View}.lean` (`BoltName`, `statSlot`,
@@ -1632,21 +1702,6 @@ One entry per defect, newest first, in this format:
   off-mode clauses derived from the proved method specs) follow, each with its own entry.
 - **Change.** As in **Specs**; branch `i89-authclause`.
 - **Decision.** Accepted (coordinator-E, #89 7421089722; the UTF-8 fact on `UserGrantRole`'s clause, 7421225171).
-
-- **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
-  `<pred>_<law>.spec`), and the real spec it corresponds to (`Spec/<pkg>/<fn>.lean`), if any.
-- **Defect.** What is wrong: unprovable (false of the Go code), too weak for a user, too strong (a
-  premise no caller can meet), not local, vacuous, ...
-- **Evidence.** What shows it: the proof step that fails (file:line, the goal), the Go path (a
-  panic, an error the post omits), the user or snippet (`examples/specreq/<alias>/`) it breaks, a
-  failing test.
-- **Proposed change.** The new statement (or its delta), and what else it moves: the snippets, the
-  callers' and callees' specs and proof sketches, the open questions it touches.
-- **Decision.** Pending / accepted (by whom, date; the commit that applied it) / rejected (why).
-```
-
-A change that needs the user's approval (a spec's statement at the client boundary, new
-client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
 ## 2026-12-06: `lease.Lease.expired.spec` (an axiom) says nothing of the clock; proved over `Remaining.spec` with a real-time payload, its `leasesNoExpiry` part narrowed to `lease.leasesNoExpiryUntil.spec` (S5 stage A, #90, `notes/lease-timing-s5.md` §11)
 

@@ -95,16 +95,20 @@ theorem run.wp_proof
   icases Hup with ⟨%γ, %γn, %ρ₁, %ρ₂, %ρ₃, %E₁, %E₂, %E₃, %cid₁, %cid₂, %cid₃, %mid₁, %mid₂,
     %mid₃, %R₁, %R₂, %R₃, %s₁, %s₂, %s₃, %br₁, %br₂, %br₃, Hcl⟩
   iunfold cluster3.clusterAt at Hcl
-  icases Hcl with ⟨#Hsrvs, #Hbrs, #Hm₁, -, #Hm₃, Hctl₁, Hctl₂, Hctl₃, -, -, -, -⟩
+  icases Hcl with ⟨#Hsrvs, #Hbrs, #Hm₁, -, #Hm₃, Hctl₁, Hctl₂, Hctl₃, -, -, -, Hetcd, %Hks⟩
   -- members 1 and 3: the grant and the listing at their lessors' histories, at their bridges
   ihave ⟨#HG₁b, -⟩ := cluster3.memberAt_mono _ _ _ _ _ _ _ _ _ _ _ $$ Hm₁
   ihave ⟨#HG₃b, #HL₃b⟩ := cluster3.memberAt_mono _ _ _ _ _ _ _ _ _ _ _ $$ Hm₃
-  -- (#90) the auth-off grants' caller hands in its lease right (`kvLeaseRight`) at members 1's and 3's KV
-  -- names, which the start gives once it returns the KV half (`etcdKV`) at a granting cluster
+  -- (#90, step 3) the auth-off grants' caller hands in its lease right (`kvLeaseRight`) at members 1's and 3's
+  -- KV names: the start's KV half (`etcdKV`) in the clients' invariant, whose updates give it
+  imod (kvClientInv_alloc ρ₁.rd.kv _ ⊤) $$ Hetcd with #Hci
   ihave #HKR₁ : kvLeaseRight ρ₁.kv $$ []
-  · sorry -- KV-DEP: Grant ripple
+  · simp only [ReqNames.kv]
+    iapply kvLeaseRight_of_inv; iexact Hci
   ihave #HKR₃ : kvLeaseRight ρ₃.kv $$ []
-  · sorry -- KV-DEP: Grant ripple
+  · simp only [ReqNames.kv]
+    rw [kvLeaseRight_st Hks.2.1.1]
+    iexact HKR₁
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
   -- `c3, err := etcdstart.NewClients([]string{cfg.Bridge3}, lg)`
   wp_apply wp_slice_literal (V := GoString) (l := [clusterCfg.Bridge3'])

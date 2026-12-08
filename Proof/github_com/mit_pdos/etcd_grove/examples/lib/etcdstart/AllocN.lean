@@ -260,7 +260,7 @@ def memberSlice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : Lis
 (D7, `notes/etcd-dist-plan.md`: what the deployment's start allocates once; no heap): each member's
 store names, certificate and revisions' maps and storage registry (`newServerNames_allocL`), then the
 cluster's resources (`srvClusterBoot_allocG`), returned as the cluster's facts, each member's slice
-(over the members' ids `ids`, in their order) and, in the lease mode `none`, the client's `etcdKV`. In the
+(over the members' ids `ids`, in their order) and the client's `etcdKV` (#90, step 3: in every lease mode). In the
 auth mode `on` (#50 F7 S2; `on = true` only without a compactor, `Hon`): the alarm chain's auth bit is `on`,
 the facts' KV invariant `kvInvM on`, and at `on = true` the client's `etcdKV` (at `kvModel`, in every lease
 mode) comes with the auth history's view (`srvClusterBootOn_allocG`). -/
@@ -286,8 +286,7 @@ theorem clusterAllocN (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hid
         iprop(⌜γk.rlog = γ.log⌝ ∗
           etcdKV γk (kvStateOf (kvModel γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
           authHistView γk [srvAuthSt0])
-      else if decide (lm ≠ .none) then iprop(True) else
-        etcdKV γk (kvModelSt γk (bootEntries (LogEntry.toEntries boot 0)))) := by
+      else etcdKV γk (kvModelSt γk (bootEntries (LogEntry.toEntries boot 0)))) := by
   obtain ⟨Hpnd, -, -⟩ := idPfxsOf_ok ps Hbc.lowNodup Hbc.lowNz
   have Hpsnd : ps.Nodup := by
     unfold idPfxsOf at Hpnd
@@ -621,8 +620,7 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
       (□ ∀ lid : w64, netHttpOk γn lid) ∗
       ([∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id lm) ∗
       ([∗list] m ∈ ms, memberFreshRes m.1 ⟨some m.2.1, m.2.2⟩ γn) ∗
-      (if decide (lm ≠ .none) then iprop(True) else
-        etcdKV γk (kvModelSt γk (bootEntries (LogEntry.toEntries boot 0)))) := by
+      etcdKV γk (kvModelSt γk (bootEntries (LogEntry.toEntries boot 0))) := by
   obtain ⟨Hpnd, -, -⟩ := idPfxsOf_ok ps Hbc.lowNodup Hbc.lowNz
   have Hipnd : (idPfxsOf ids).Nodup := (hperm.map _).nodup_iff.1 Hpnd
   iintro #Hmarsh Hss
@@ -684,8 +682,7 @@ theorem allocN (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm : 
       (□ ∀ lid : w64, netHttpOk γn lid) ∗
       ([∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id lm) ∗
       ([∗list] m ∈ ms, memberFreshRes m.1 ⟨some m.2.1, m.2.2⟩ γn) ∗
-      (if decide (lm ≠ .none) then iprop(True) else
-        etcdKV γk (kvModelSt γk (bootEntries (LogEntry.toEntries boot 0)))) := by
+      etcdKV γk (kvModelSt γk (bootEntries (LogEntry.toEntries boot 0))) := by
   iintro #Hmarsh Hss
   imod (allocNW hne ids ps hperm id0 hid0 ctxs boot Hbc dir ms Hd0 Hhost Hrb Hrb2 lm hrun hap cret)
     $$ Hmarsh Hss with ⟨%γ, %γk, %Φs, %γn, %gs, -, H⟩

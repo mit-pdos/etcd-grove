@@ -153,9 +153,8 @@ start index `0`, the consistent index `0`, the base chain, a non-empty start log
 server's log of requested entries at the cluster's bootstrap log (`srvLogInv_alloc`'s; 2026-10-27,
 until then the client's half of raft's committed log), each a conf change of id `0` that
 `applyConfChange` takes (`hcc`), and the KV state's variable at the bootstrap log's model, the
-invariant and the client's `etcdKV` (the lease-grant stage's §2.3, the user's (C): in a cluster that
-grants leases, `γk.lg`, no client's `etcdKV` is returned; #90, ledger 2026-12-08: the start drops it until the
-starts stage hands it to the clients), and (#90) the deposits' variable `γk.dep` at no id, half in the
+invariant and the clients' `etcdKV` (#90, ledger 2026-12-08, step 3: in every lease mode; in a cluster that
+grants leases the workload puts it in the clients' invariant, `kvClientInv`, whose updates give the lease right), and (#90) the deposits' variable `γk.dep` at no id, half in the
 deposits' invariant `kvDepInv` (no deposit: the bootstrap log grants no lease). (2026-11-05, H-rr1) The start log and the bootstrap log at most `2 ^ 61` long (`hsm`:
 the invariant's size facts, `kvLogSmall`). -/
 theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64) (E : CoPset)
@@ -172,18 +171,13 @@ theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64)
     ⊢ srvRLog (GF := GF) γs (bootEntries γs.raft.boot) -∗
       ghostVar γk.st 1 (kvModelSt γk (bootEntries γs.raft.boot)) -∗ kvWlIs γk wl -∗
       ghostVar γk.dep 1 ([] : List w64) ={E}=∗
-      kvInv γs γk ∗
-        (if γk.lg then iprop(True) else etcdKV γk (kvModelSt γk (bootEntries γs.raft.boot))) := by
+      kvInv γs γk ∗ etcdKV γk (kvModelSt γk (bootEntries γs.raft.boot)) := by
   generalize hbl : γs.raft.boot = bootLog at hboot hcc hsm ⊢
   iintro HL Hv #Hpin Hdep
   icases buildGhostVarHalves γk.st _ $$ Hv with ⟨Hv1, Hv2⟩
-  -- the other half: the clients' (#90, ledger 2026-12-08: in a granting cluster dropped until the starts stage)
-  ihave Hv2 : iprop(if γk.lg then iprop(True) else etcdKV γk (kvModelSt γk (bootEntries bootLog))) $$ [Hv2]
-  · cases γk.lg
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      iunfold etcdKV; iexact Hv2
-    · simp only [↓reduceIte]
-      itrivial
+  -- the other half: the clients' (#90, ledger 2026-12-08, step 3: in every lease mode)
+  ihave Hv2 : etcdKV γk (kvModelSt γk (bootEntries bootLog)) $$ [Hv2]
+  · iunfold etcdKV; iexact Hv2
   -- (#90) the deposits' invariant, with no deposit
   icases buildGhostVarHalves γk.dep _ $$ Hdep with ⟨Hd1, Hd2⟩
   imod inv_alloc kvDepN E (iprop(∃ D : List w64, ghostVar γk.dep (1 : Qp).half D ∗

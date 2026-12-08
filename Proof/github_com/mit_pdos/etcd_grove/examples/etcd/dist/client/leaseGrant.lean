@@ -47,7 +47,7 @@ theorem leaseGrant.wp_proof
     (wp_Grant_dist : Lease_GrantLive_dist.spec (GF := GF) (hG := hG)) :
     leaseGrant.spec (GF := GF) (hG := hG) := by
   intro π cl ep V Γ mid ttl hAs hauth hlm hinj
-  wp_start as ⟨Hlt, #Hmc⟩
+  wp_start as ⟨Hlt, #Hmc, #HKR⟩
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
@@ -63,9 +63,6 @@ theorem leaseGrant.wp_proof
     as %ctx %cd %cancel ⟨#Hcancel, #Hctx, #Hce, -⟩
   (try wp_auto)
   ihave #HlcL := leaseClientAtL_of_one cl lp ep V Γ mid $$ Hlc
-  -- (#90) the auth-off grant's caller hands in its lease right at the view's KV names
-  ihave #HKR : kvLeaseRight Γ.kv $$ []
-  · sorry -- KV-DEP: Grant ripple
   wp_apply (wp_Grant_dist cl lp [ep] V Γ (· = mid) ctx cd ttl hlm hauth hinj) $$ [$Hlt]
     as %resp %err ⟨Hlt, Hres⟩
   · iframe #
@@ -96,7 +93,7 @@ theorem leaseGrant.wp_proofMono
     (wp_Grant_dist : Lease_Grant_dist.spec (GF := GF) (hG := hG)) :
     leaseGrant.specMono (GF := GF) (hG := hG) := by
   intro π cl ep V Γ mid ttl hAs hauth hlm hinj
-  wp_start as ⟨Hlt, #Hmc⟩
+  wp_start as ⟨Hlt, #Hmc, #HKR⟩
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
@@ -111,9 +108,6 @@ theorem leaseGrant.wp_proofMono
   wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
     as %ctx %cd %cancel ⟨#Hcancel, #Hctx, #Hce, -⟩
   (try wp_auto)
-  -- (#90) the auth-off grant's caller hands in its lease right at the view's KV names
-  ihave #HKR : kvLeaseRight Γ.kv $$ []
-  · sorry -- KV-DEP: Grant ripple
   wp_apply (wp_Grant_dist cl lp ep V Γ mid ctx cd ttl hlm hauth hinj) $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩
   · iframe #
   (try wp_auto)

@@ -322,7 +322,7 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- leaseCatchup
     rw [wlShare_leaseCatchup hk]
-    unfold leaseShare
+    unfold leaseGrantShare
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
@@ -338,7 +338,7 @@ theorem MainReady.wp_proof
       simp only [Workload.val, hk]
       wp_auto
       icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
-      icases Hsh with ⟨%Γ, %HΓ, Hlm⟩
+      icases Hsh with ⟨%Γ, %HΓ, #HKR, Hlm⟩
       wp_apply (hLC Γ eps epsL ready hV htb hAs HΓ.1 HΓ.2.1 HΓ.2.2 hpl.1) $$ [Hlt Hlm] as %r -
       · iframe #; iframe
         iintro %Ψ HΨ
@@ -350,7 +350,7 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- leaseExpiry
     rw [wlShare_leaseExpiry hk]
-    unfold leaseShare
+    unfold leaseGrantShare
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
@@ -368,7 +368,7 @@ theorem MainReady.wp_proof
       iunfold readySpec at Hready
       wp_apply Hready
       icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
-      icases Hsh with ⟨%Γ, %HΓ, Hlm⟩
+      icases Hsh with ⟨%Γ, %HΓ, #HKR, Hlm⟩
       wp_apply (hLE Γ eps epsL hV htb hAs HΓ.1 HΓ.2.1 HΓ.2.2) $$ [Hlt Hlm] as %r -
       · iframe #; iframe
       iapply HΦ; ipureintro; trivial

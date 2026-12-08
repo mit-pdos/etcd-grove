@@ -488,8 +488,8 @@ and, with auth on, no compaction, from the protocol registry and every member's 
 cluster's names `c` (their KV start log the empty one, their lease mode `lm`, their retention `cret`,
 their lessor and auth names injective), the cluster's persistent facts (`clusterFactsOf`: with auth off its KV invariant
 `kvInv ⟨c.γ, [], 0⟩ c.γk`, `kvInv_of_clusterFacts`), with auth on (F7 S13) the KV names' raft log raft's
-(`c.γk.rlog = c.γ.log`) and the client's `etcdKV` and auth history view at the start, with auth off in the lease mode
-`none` the client's `etcdKV` at the boot state, every member's lessor slot, every member's client address fact at the view `c.view d.cfg.auth`, and every
+(`c.γk.rlog = c.γ.log`) and the client's `etcdKV` and auth history view at the start, with auth off the client's
+`etcdKV` at the boot state (#90, step 3: in every lease mode), every member's lessor slot, every member's client address fact at the view `c.view d.cfg.auth`, and every
 member's share. -/
 theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
@@ -504,8 +504,7 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
           iprop(⌜c.γk.rlog = c.γ.log⌝ ∗
             etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
             authHistView c.γk [srvAuthSt0])
-        else if decide (lm ≠ .none) then iprop(True) else
-          etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+        else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
         clientSvcFacts (cmsD d) (c.view d.cfg.auth) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
@@ -568,14 +567,14 @@ theorem kvInv_of_clusterFacts (c : ClusterNames) :
 setting `compactorCfg_of_wf_auth` chooses; see the file header): for a well-formed deployment `d` at the
 bootstrap log `boot` (`BootFacts`), from the protocol registry and every member's peer and client addresses unset,
 the cluster's names `c` (their KV start log the empty one, their lease mode `lm`, their lessor and auth names
-injective), with auth off in the lease mode `none` the client's `etcdKV` at the boot state, every member's lessor slot,
+injective), with auth off the client's `etcdKV` at the boot state (#90: in every lease mode), every member's lessor slot,
 every member's client address fact at the view `c.view d.cfg.auth`, and every member's share. The cluster is allocated
 in the deployment's auth mode (#50 F7 S2 step 4; with auth on the compactor off, `compactorCfg_of_wf_auth`). -/
 theorem clusterStartDL (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids) :
     ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.NamesInj⌝ ∗
-        (if d.cfg.auth then iprop(True) else if decide (lm ≠ .none) then iprop(True) else
+        (if d.cfg.auth then iprop(True) else
           etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
         clientSvcFacts (cmsD d) (c.view d.cfg.auth) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗

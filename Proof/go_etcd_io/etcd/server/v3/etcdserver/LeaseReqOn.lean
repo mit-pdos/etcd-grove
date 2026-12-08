@@ -111,11 +111,91 @@ theorem kvLeaseRight_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk') :
   obtain ⟨hst, -⟩ := h
   simp only [kvLeaseRight, kvOpAu, kvAu, etcdKV, hst]
 
+omit raftAsm in
+/-- **The lease right is the same at names with the same state variable** (`kvSame`'s first conjunct). -/
+theorem kvLeaseRight_st {γk γk' : KVNames} (h : γk.st = γk'.st) :
+    kvLeaseRight (GF := GF) γk = kvLeaseRight γk' := by
+  simp only [kvLeaseRight, kvOpAu, kvAu, etcdKV, h]
+
 /-- **A gRPC spec whose caller also hands in its lease right** (#90, ledger 2026-12-08): what an auth-off
 `LeaseGrant` handler needs of its caller (the off permit, `leaseGrantPermitM_false_of_right`). -/
 def leaseRightPre {Q R : Type} (γk : KVNames) (S : Q → (R → IProp GF) → IProp GF) :
     Q → (R → IProp GF) → IProp GF :=
   fun q Φ => iprop(kvLeaseRight γk ∗ S q Φ)
+
+/-- The namespace of the clients' KV-half invariant (`kvClientInv`), outside raft's commit and the KV invariant's:
+a client's atomic update, at `(⊤ \ ↑srvRaftN) \ ↑kvN`, opens it. -/
+def kvClientN : Namespace := nroot .@ "kv_client"
+
+omit raftAsm in
+theorem kvClientN_mask : (↑kvClientN : CoPset) ⊆ (⊤ \ ↑srvRaftN) \ ↑kvN :=
+  Perennial.mask_ndot_ne2 nroot _ _ _ (by decide) (by decide)
+
+/-- **The clients' KV half in an invariant** (#90, ledger 2026-12-08, step 3): what a workload of a granting cluster
+does with the start's `etcdKV` (no workload reads the KV state there, the user's (C)), so that every client's update
+fires on it (`kvOpAu_of_inv`), the lease right among them (`kvLeaseRight_of_inv`). -/
+def kvClientInv (γk : KVNames) : IProp GF := inv kvClientN iprop(∃ σ : KVState, etcdKV γk σ)
+
+instance kvClientInv_persistent (γk : KVNames) : Persistent (kvClientInv (GF := GF) γk) := by
+  unfold kvClientInv; infer_instance
+
+omit raftAsm in
+/-- `kvClientInv_alloc` over `GooseGlobalGS` (the dist start's instance). -/
+theorem kvClientInv_allocG (γk : KVNames) (σ : KVState) (E : CoPset) :
+    etcdKV (GF := GF) γk σ ={E}=∗ kvClientInv γk := by
+  iintro Hk
+  iunfold kvClientInv
+  iapply inv_alloc kvClientN E
+  inext
+  iexists σ
+  iexact Hk
+
+omit raftAsm in
+/-- **Every client update at no result fires on the clients' invariant.** -/
+theorem kvOpAu_of_inv (γk : KVNames) (op : KVOp) :
+    kvClientInv (GF := GF) γk ⊢ kvOpAu γk op (fun _ => iprop(True)) := by
+  have Hm := kvClientN_mask
+  iintro #Hinv
+  unfold kvOpAu kvAu
+  imodintro
+  iunfold kvClientInv at Hinv
+  iauintro
+  unfold atomic_acc
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%σ, Hσ⟩
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ((⊤ \ ↑srvRaftN) \ ↑kvN) \ ↑kvClientN from
+    Std.LawfulSet.empty_subset)
+  iintro Hclose2
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists σ
+  iframe Hσ
+  isplit
+  · iintro Hσ
+    imod Hclose2 with -
+    imod Hclose $$ [Hσ] with -
+    · inext; iexists σ; iexact Hσ
+    imodintro
+    itrivial
+  · iintro ⟨Hσ, -⟩
+    imod Hclose2 with -
+    imod Hclose $$ [Hσ] with -
+    · inext; iexists _; iexact Hσ
+    imodintro
+    imodintro
+    itrivial
+
+omit raftAsm in
+/-- **The clients' invariant gives the lease right** (#90, step 3). -/
+theorem kvLeaseRight_of_inv (γk : KVNames) : kvClientInv (GF := GF) γk ⊢ kvLeaseRight γk := by
+  iintro #Hinv
+  iunfold kvLeaseRight
+  isplit
+  · iintro %id %ttl
+    iapply kvOpAu_of_inv
+    iexact Hinv
+  · iintro %id
+    iapply kvOpAu_of_inv
+    iexact Hinv
 
 end defsHF
 
@@ -125,6 +205,18 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+omit raftAsm in
+/-- Allocate the clients' KV-half invariant (`kvClientInv`) from the start's `etcdKV` (stated over
+`HeapGS`, the callers' instance, so their `imod` eliminates the update). -/
+theorem kvClientInv_alloc (γk : KVNames) (σ : KVState) (E : CoPset) :
+    etcdKV (GF := GF) γk σ ={E}=∗ kvClientInv γk := by
+  iintro Hk
+  iunfold kvClientInv
+  iapply inv_alloc kvClientN E
+  inext
+  iexists σ
+  iexact Hk
 
 
 theorem leaseGrantPermitM_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)

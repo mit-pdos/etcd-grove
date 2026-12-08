@@ -110,8 +110,11 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
   imod (etcdstart.alloc1W hne id ctxs boot Hbf (leasegrantDir id)
       (dirOne_member id _) (by omega) (by omega) 0 .mono .mono (lease.runCfg_mono HnE)) $$ Hmarsh
-    with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, -⟩
+    with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlgρ⟩ := Hal
+  -- (#90, step 3) the client's KV half in the clients' invariant: the lease right
+  imod (kvClientInv_alloc ρ.rd.kv _ ⊤) $$ Hetcd with #Hci
+  ihave #HKR := kvLeaseRight_of_inv ρ.rd.kv $$ Hci
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
   -- `StartServer("leasegrant", peerAddr, clientAddr, lg)`
@@ -208,10 +211,6 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
   wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
     as %gctx %gcd %gcancel ⟨#Hgcancel, #Hgctx, #Hgce, -⟩
   (try wp_auto)
-  -- (#90) the auth-off grant's caller hands in its lease right (`kvLeaseRight`), which the start gives once it
-  -- returns the KV half (`etcdKV`) at a granting cluster
-  ihave #HKR : kvLeaseRight ρ.rd.kv $$ []
-  · sorry -- KV-DEP: Grant ripple
   -- `cli.Lease.Grant(gctx, grantTTL)`, `Q`: the reply's lease granted at an index of the history
   wp_apply (wp_Grant lp [go!"127.0.0.1:23956"]
       (leaseRightPre ρ.rd.kv
