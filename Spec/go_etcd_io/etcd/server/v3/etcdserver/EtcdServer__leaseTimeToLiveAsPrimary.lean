@@ -14,6 +14,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheck
+public import Proof.go_etcd_io.etcd.server.v3.lease.RdPoolB
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseTimeToLiveResponse
 
 @[expose] public section
@@ -38,7 +39,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.leaseTimeToLiveAsPrimary(ctx, r)`** (`leaseTimeToLive` on the leader, the lease handler's
 `timeToLive`), any goroutine, at the server's views (`waitAppliedIndex`'s), the server's lessor of `γl`
-with its reader pool and level token, the caller's context, a reader slot of the read loop's lock and the
+with its reader handle (`lessorRdPoolB`: the pool and its bound) and level token, the caller's context, a reader slot of the read loop's lock and the
 request `r` (read): the resources given back, and either no error and a response it built (owned, as
 `leaseTimeToLive.spec`'s leader arm: its header, its `ID` the request's, no unknown fields, its keys'
 slices, their bytes within `ttlKeysSmall`; the TTL facts are the next slice's), or a non-nil error the gRPC
@@ -47,8 +48,8 @@ abbrev EtcdServer.leaseTimeToLiveAsPrimary.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName) (et tm : w64)
     (w : Bool) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (dq : DFrac)
     (v : etcdserverpb.LeaseTimeToLiveRequest),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗
-      ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ leaseCtx w ctx cd ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvLessorRd s γl ∗ lease.lessorRdPoolB γl ∗ levelTok lease.lessorLvl ∗
+      leaseCtx w ctx cd ∗
       srvReadReader s γr ∗ r ↦{dq} v }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseTimeToLiveAsPrimary")) (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); leaseCtx w ctx cd ∗ srvReadReader s γr ∗

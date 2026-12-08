@@ -11,6 +11,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryCtx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheck
+public import Proof.go_etcd_io.etcd.server.v3.lease.RdPoolB
 
 @[expose] public section
 
@@ -34,14 +35,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.leaseRenewAsPrimary(ctx, id)`** (`LeaseRenew` on the leader, the lease handler's `renew`), any
 goroutine, at the reader's view of the server, the configuration's tick fields, the server's lessor of
-`γl` with its reader pool and level token (`Renew`'s), the caller's context and a reader slot of the read
+`γl` with its reader handle (`lessorRdPoolB`: the pool and its bound) and level token (`Renew`'s), the caller's context and a reader slot of the read
 loop's lock: a TTL and an error, the resources given back; the error `nil`, the lessor's `ErrNotPrimary`
 or its `ErrLeaseNotFound` (`lessor.Renew`'s errors: what `LeaseRenew` and the handler classify). -/
 abbrev EtcdServer.leaseRenewAsPrimary.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γl : GName) (et tm : w64) (w : Bool)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReadM E.authOn s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗
-      ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ leaseCtx w ctx cd ∗ srvReadReader s γr }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReadM E.authOn s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvLessorRd s γl ∗ lease.lessorRdPoolB γl ∗ levelTok lease.lessorLvl ∗
+      leaseCtx w ctx cd ∗ srvReadReader s γr }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseRenewAsPrimary")) (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); leaseCtx w ctx cd ∗ srvReadReader s γr ∗
       levelTok lease.lessorLvl ∗

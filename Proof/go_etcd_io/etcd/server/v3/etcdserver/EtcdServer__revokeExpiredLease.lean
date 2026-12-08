@@ -68,8 +68,8 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [HasExt clockExt]
     ipureintro; intro h; cases h
   -- `if l := s.lessor.Lookup(lease.LeaseID(lid)); l == nil || l.Remaining() > 0 { return nil }`:
   -- a reader of the lessor at a lower bound `m`, its slot borrowed from the pool with the thread's
-  -- level 0 for the call, the borrow's later stripped by the credit
-  icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨H0, Htt⟩
+  -- level 0 (`levelTok 0`, the spec's) for the call, the borrow's later stripped by the credit
+  irename Htok => H0
   ihave #Hinv' := Hinv
   iunfold lease.lessorInv at Hinv'
   icases Hinv' with ⟨-, #Hpin, -, #Hrdi⟩
@@ -98,7 +98,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [HasExt clockExt]
     subst Hnull
     (try wp_auto)
     iapply HΦ
-    ihave Htok := (threadTok_level0 (GF := GF)).2 $$ [$H0 $Htt]
+    irename H0 => Htok
     iframe Hltr HRD Htok
     ileft; ipureintro; rfl
   ihave #Hlo' := Hlo
@@ -112,7 +112,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [HasExt clockExt]
     isplitr
     · ipureintro; exact Hbound
     isplitl <;> (simp only [lease.expiryFrag, lease.leaseAnchor]; itrivial)
-  ihave Htok := (threadTok_level0 (GF := GF)).2 $$ [$H0 $Htt]
+  irename H0 => Htok
   (try wp_auto)
   wp_if_destruct
   · -- `Remaining() > 0`: not expired, `return nil`

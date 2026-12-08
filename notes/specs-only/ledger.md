@@ -24824,3 +24824,45 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     (`defcone.py applyStepW`, Unicode-aware): `srvBuiltG`/`specG_dist`/`memberUp*`/`specCanon`/`isServerReq*` ← … ←
     `reqWaitR(M)` ← `resultΨ(M)` ← `resultIsW` ← `applyStepW`: the member contract's internal wait invariant, as
     ruled; no client-facing post of a dist spec changes.
+- **Ruling (4) corrected (coordinator, 2026-12-08): `GoAttach` is etcd's** (`EtcdServer.GoAttach`, its spec in this
+  repository), so the owner adapting is `GoAttach`'s protocol, not the lessor's pools, whose levels are in
+  `Serve_dist`'s cone (`lessorRdPool`/`lessorLvl` through `lessorOk ← srvFieldsBuiltNA ← srvBuiltG` and `srvInv`;
+  `isLeaseObj`/`leaseLvl` through `lessorMu ← lessorInv`). The attached goroutine gets its own `levelTok 0`, the wait
+  group's count backed meanwhile by the goroutine's level-1 token.
+  - **The smallest change: `GoAttach.spec` unchanged**, and with it `goAttachInv`, `srvGoAttachOk`, `srvWg…`,
+    `goRunning`, `goPending`. Cone check: `goAttachInv` and `srvGoAttachOk` are in the cone (`srvGoAttachOk ←
+    srvWgReaderAt ← srvWgReader ← srvGoRes ← memberUpL`/`memberUpOnL`/`memberUpLK`), so moving the deposited level
+    would reach it; `GoAttach.spec`, `goRunning` and `revokeExpiredLease` are not reached. `GoAttach.spec`, before and
+    after: `{{ isPkgInit … ∗ srvWgReaderAt s γ ∗ levelTok 1 ∗ P ∗ {{ P ∗ goRunning γ ∗ threadTokFrom 1 }} f()
+    {{ goRunning γ ∗ threadTokFrom 1 }} }} s.GoAttach(f) {{ srvWgReaderAt s γ ∗ levelTok 1 }}`. The invariant already
+    counts a pending add by a deposited level-1 token (`levelToks 1 q`, receipt `goPending`) and a started goroutine
+    by its level 0 (`levelToks 0 d`, receipt `goRunning`), the counter `d + q`; two new lemmas (`GoAttachSwap.lean`,
+    defs tier) move a started goroutine between the two, the counter unchanged:
+    `goAttach_lend0 : srvGoAttachOk s γ ∗ goRunning γ ∗ levelTok 1 ⊢ |={⊤}=> goPending γ ∗ levelTok 0` and
+    `goAttach_return0 : srvGoAttachOk s γ ∗ goPending γ ∗ levelTok 0 ⊢ |={⊤}=> goRunning γ ∗ levelTok 1`.
+  - **`EtcdServer.revokeExpiredLease.spec`** (not in the cone): before, pre `… ∗ □ (|==> idCred ρ.ids 1) ∗ threadTok ∗
+    context.isContext ctx cd ∗ …`, post `srvLeadTimeReader s ∗ E.RD ∗ threadTok ∗ (…)`; after, pre `… ∗ □ (|==> idCred
+    ρ.ids 1) ∗ levelTok 0 ∗ context.isContext ctx cd ∗ …`, post `srvLeadTimeReader s ∗ E.RD ∗ levelTok 0 ∗ (…)` (its
+    proof used only level 0: the lessor's pool and `Remaining()`). Weaker pre and post; its one caller,
+    `revokeExpiredLeases`' inner goroutine, lends its level 1 (unused there) for its level 0 around the call: the
+    `sorry` of `EtcdServer__revokeExpiredLeases.lean` goes.
+
+## 2026-12-08: the lease-primary functions take the lessor's handle with its bound, not `threadBound GF ≤ 2^30 - 1` (lease timing S5 stage B, #90; branch `lease-lvl0/2026-12-08`)
+
+- **Specs.** `EtcdServer.leaseRenewAsPrimary.spec`, `EtcdServer.leaseTimeToLiveAsPrimary.spec`. SpecPlan: none.
+- **Defect.** Both took the lease package's bound on live threads as a premise beside its reader pool, the leak
+  `etc/bounds-check.py --check` refuses (`spec-thread` in etcdserver, 11 against the baseline's 9; `notes/bounds-plan.md`:
+  a spec in between takes the owner's handle and a token, not the bound).
+- **Evidence.** `etc/bounds-check.py --kind spec-thread`: `EtcdServer__leaseRenewAsPrimary.lean:44`,
+  `EtcdServer__leaseTimeToLiveAsPrimary.lean:48`, new in stage B.
+- **Change.** A new handle in the lease package, `lease.lessorRdPoolB γl := lessorRdPool γl ∗ ⌜threadBound GF ≤ 2 ^ 30 -
+  1⌝` (`Proof/go_etcd_io/etcd/server/v3/lease/RdPoolB.lean`, with `_intro`/`_elim`). In both specs' preconditions,
+  before: `… ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
+  leaseCtx w ctx cd ∗ …`; after: `… ∗ srvLessorRd s γl ∗ lease.lessorRdPoolB γl ∗ levelTok lease.lessorLvl ∗ leaseCtx
+  w ctx cd ∗ …`. Posts unchanged. Equivalent preconditions (the handle is the same two conjuncts); the callers
+  (`LeaseRenew`, `LeaseHandler`) build the handle from what they had. Cone check: neither spec nor `lessorRdPoolB` is
+  in `Serve_dist`'s cone (`defcone.py`: not reached). The baselined callers (`LeaseRenew`, `LeaseTimeToLive`,
+  `checkLease*`) still take the bound; moving them onto the handle is the same change, left for the lease track.
+- **Decision.** The coordinator's bounds instruction (2026-12-08): fix the excess by the pattern, never raise the
+  baseline. The five `dist/leasetiming`/`dist/client` matches are machine-program premises, allowed as their siblings
+  are (`etc/bounds-allow.txt`).
