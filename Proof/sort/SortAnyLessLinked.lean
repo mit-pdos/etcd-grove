@@ -21,6 +21,16 @@ public import Proof.sort.reverseRangeAnyLess
 public import Proof.sort.partialInsertionSortAnyLess
 public import Proof.sort.partitionEqualAnyLess
 public import Proof.sort.partitionAnyLess
+public import Proof.sort.SortGapLess
+public import Proof.sort.pdqsortGap
+public import Proof.sort.insertionSortGap
+public import Proof.sort.siftDownGap
+public import Proof.sort.heapSortGap
+public import Proof.sort.partitionGap
+public import Proof.sort.partitionEqualGap
+public import Proof.sort.partialInsertionSortGap
+public import Proof.sort.reverseRangeRange
+public import Proof.sort.breakPatternsRange
 
 @[expose] public section
 
@@ -66,9 +76,37 @@ theorem sort.pdqsort.wp_anyLess : sort.pdqsort.anyLessSpec (GF := GF) (hG := hG)
   sort.pdqsort.wp_proofAnyLess sort.insertionSort.wp_anyLess sort.heapSort.wp_anyLess
     sort.breakPatterns.wp_anyLess sort.choosePivot.wp_anyLess sort.reverseRange.wp_anyLess
     sort.partialInsertionSort.wp_anyLess sort.partitionEqual.wp_anyLess sort.partition.wp_anyLess
-/-- `sort.Sort` for any `Less` (until 2026-11-21 an axiom). -/
+theorem sort.insertionSort.wp_gap : sort.insertionSort.gapSpec (GF := GF) (hG := hG) :=
+  sort.insertionSort.wp_proofGap
+theorem sort.siftDown.wp_gap : sort.siftDown.gapSpec (GF := GF) (hG := hG) :=
+  sort.siftDown.wp_proofGap
+theorem sort.heapSort.wp_gap : sort.heapSort.gapSpec (GF := GF) (hG := hG) :=
+  sort.heapSort.wp_proofGap sort.siftDown.wp_gap
+theorem sort.partition.wp_gap : sort.partition.gapSpec (GF := GF) (hG := hG) :=
+  sort.partition.wp_proofGap
+theorem sort.partitionEqual.wp_gap : sort.partitionEqual.gapSpec (GF := GF) (hG := hG) :=
+  sort.partitionEqual.wp_proofGap
+theorem sort.partialInsertionSort.wp_gap :
+    sort.partialInsertionSort.gapSpec (GF := GF) (hG := hG) :=
+  sort.partialInsertionSort.wp_proofGap
+theorem sort.reverseRange.wp_range : sort.reverseRange.rangeSpec (GF := GF) (hG := hG) :=
+  sort.reverseRange.wp_proofRange
+theorem sort.breakPatterns.wp_range : sort.breakPatterns.rangeSpec (GF := GF) (hG := hG) :=
+  sort.breakPatterns.wp_proofRange _root_.Perennial.sort.wp_nextPowerOfTwo
+    _root_.Perennial.sort.xorshift.wp_Next
+theorem sort.pdqsort.wp_gap : sort.pdqsort.gapSpec (GF := GF) (hG := hG) :=
+  sort.pdqsort.wp_proofGap sort.insertionSort.wp_gap sort.heapSort.wp_gap
+    sort.breakPatterns.wp_range sort.choosePivot.wp_anyLess sort.reverseRange.wp_range
+    sort.partialInsertionSort.wp_gap sort.partitionEqual.wp_gap sort.partition.wp_gap
+/-- **`sort.Sort`, the one spec, with or without the premise on `Less`** (#90): `none` by
+`wp_proofAnyLess`, `some g` by the near-order proof. -/
+theorem sort.«Sort».wp_gapLess : sort.«Sort».gapLessSpec (GF := GF) (hG := hG) :=
+  sort.«Sort».wp_proofGapLess
+    (sort.«Sort».wp_proofAnyLess sort.pdqsort.wp_anyLess _root_.Perennial.math.bits.wp_Len)
+    sort.pdqsort.wp_gap _root_.Perennial.math.bits.wp_Len
+/-- `sort.Sort` for any `Less` (until 2026-11-21 an axiom): the one spec at `none`. -/
 theorem sort.«Sort».wp_anyLess : sort.«Sort».anyLessSpec (GF := GF) (hG := hG) :=
-  sort.«Sort».wp_proofAnyLess sort.pdqsort.wp_anyLess _root_.Perennial.math.bits.wp_Len
+  fun E x R l => sort.«Sort».wp_gapLess E x R l none
 
 end link
 

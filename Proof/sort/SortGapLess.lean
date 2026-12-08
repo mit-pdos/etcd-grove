@@ -1,13 +1,13 @@
 /-
 The proof of `sort.Sort` with an optional premise on `Less` (`sort.«Sort».gapLessSpec`,
-`Spec/sort/SortGapLess.lean`): `none` is `anyLessSpec` (`anyLessSpec_eq_none`); `some g` calls
+`Spec/sort/SortAnyLess.lean`): `none` is `anyLessSpec` (`wp_anyLess`, given); `some g` calls
 `pdqsort` with the whole list the one unsorted range (`nearW_undone_whole`) and none left at the end
 (`nearSorted_of_undone_nil`), `pdqsort.gapSpec` (`Proof/sort/pdqsortGap.lean`,
 `notes/sort-gap-proof.md`).
 -/
 module
 
-public import Spec.sort.SortGapLess
+public import Spec.sort.SortAnyLess
 public import Proof.sort.GapSpecs
 
 @[expose] public section
