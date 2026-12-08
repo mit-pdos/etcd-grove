@@ -26584,3 +26584,32 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   - Proof change, no text: the auth appliers and the capped `Txn` keep the KV writer's contract at the outer chain until
     their check passes (they used to pass it to the inner chain first), so a rejection closes with the layer's own rejected
     outcome (`closeOk_rejected`); a passing request moves it inward then.
+- **Finding 11 (layer C step 5, 2026-12-08; found building the bridge lemma for `hook_pre`'s `closeId`, before any edit of
+  `hook_pre`; STOPPED: the fix changes `closeOk`/`csContractK`, the decided Finding 10 text).** The decided `closeOk c rq log lg
+  T log` does not give the entry's identity row with auth on, because `chainStep`'s auth layer may reject any checked request
+  whatever the auth state: `chainStep B (.auth on c) rq log o` admits `authMayReject on rq ∧ o = .rejected .auth` when
+  `authChecks (dispatchKind rq)` (`apply/Chain.lean:190-193`), and `authMayReject true rq` holds for every `rq` (`:174`).
+  - **Minimal counterexample.** Auth on (`E.authMode = .on γa`, so `x.chain = γr.kv.ch0 = .auth true (.quota .backend)`), `E.lg =
+    false`, the entry `m` a plain put (`leaseID = 0`) granted at the model's auth state `sa` (`kvGrantedL`; e.g. `sa.enabled =
+    false`), `log = x.log = kvModel γr.kv A`. Then `kvEntryOn` applies it, so `kvModel γr.kv (A ++ [m]) = log ++ [[change]] ≠
+    log`; yet `closeOk x.chain rq log false T log` holds with `oc = .rejected .auth` (`closeOk_rejected … .auth`). The server's
+    close in `hook_pre` must accept `Ch.I x ∗ ⌜closeOk … log⌝` and return `E.Pk d ∗ Post`: `E.Pk d` (`batchLockInv`) needs the
+    pend token, which only `writes_doneR` gives; with `Ch.I x` (`unbumpWit`, no `bumpWit`) its link step can only be
+    `lkStep_srvLink_closeId`, whose `R` must give `idRow` of `m.index`, i.e. `kvModel (A ++ [m]) = kvModel A`: false here.
+    The close cannot keep the entry in flight either (`P` needs the token). So the close is unprovable. The real code never
+    takes this path (the auth layer's decision is tied to the latest auth state by the verdict `kvOutL`, which `kvSpecL` passes
+    in `certPreVW … (kvOutLT …)`), but `closeOk` drops that tie: the auth appliers close with their own `.rejected .auth`
+    (Finding 10's "proof change, no text").
+  - (Secondary, not a counterexample by itself: the capped layer's `o = .rejected .noSpace ∨ …` for any txn is nondeterministic
+    the same way; harmless only if the model's capped step rejects every txn the inner chain could apply.)
+  - **Proposed (F11-a): `closeOk` carries the caller's verdict.** `closeOk (c) (rq) (log) (lg) (T) (l)` →
+    `closeOk (c) (rq) (log) (lg) (T) (X : Outcome → Prop) (l) := ∃ oc, chainStep backendStep c rq log oc ∧ X oc ∧ (lg = true →
+    leaseExactL T rq log oc) ∧ oc.logAfter log = l`; `csContractK`/`cPreK`/`kvOwnPre`/`apply.bkToks` gain `X` (passed to
+    `closeOk`); `mPreAt`/`mPreK` take it from their method's `certPreW … X` (Put and Txn already prove `X oc` of the outcome at
+    each commit and reject point, to use the certificate); the non-KV writers and the replay pass `fun _ => True`. At the server,
+    `kvSpecL`'s `X = kvOutLT E.authMode E.lg hs ai ci rq x.log T`: a `.rejected .auth` then has `refusedL` at the row's history,
+    whose model step is the identity, and any other outcome has passed (`kvOutL_of_pass`), so `backendLog_of_step` applies.
+  - **Alternative (F11-b):** the auth appliers pass the contract to the inner chain before their check (as before Finding 10)
+    and a rejection closes with no outcome fact, the server getting the auth decision some other way: needs a new disjunct, more
+    text. (F11-a) is the smaller change.
+  - **Decision.** Pending: coordinator-E.

@@ -6012,6 +6012,12 @@ added (`/shared/tmp/coord-03/fp-B1-after.txt`; table in the ledger entry).
   beyond the decided ones are in the ledger ("Finding 10 implementation texts"). `EtcdServer__applyEntryNormal`: `bkToks_srv`
   now takes `bkToks`' close at any channel and the wrappers carry `T`/`TL`; `hook_pre` and the closes are not done. The plan
   for them, the ~10 hook literal sites and the bridge lemma still needed, are in the progress file.
+- **STOPPED on Finding 11 (2026-12-08; ledger "d6 round (B) B2", "Finding 11"; no Lean changed since `d9a3b68223`).** The
+  bridge lemma (`closeOk` at the log kept gives the identity row) is false with auth on: `chainStep`'s auth layer admits
+  `.rejected .auth` for every checked request (`authMayReject true rq`), so `closeOk x.chain rq log lg T log` holds for a granted
+  plain put that the model applies, and `hook_pre`'s close (`writes_doneR` + `closeId`, forced by `Ch.I x` and the pend token)
+  cannot be proved. Proposed (F11-a): `closeOk` carries the caller's verdict `X` (at the server `kvOutLT …`, which `kvSpecL`
+  already passes), threaded through `csContractK`/`cPreK`/`kvOwnPre`/`bkToks`. Waits on coordinator-E.
 
 **13.14.4 Round (B), step B2, layer C: step 1 (`srvLateFresh`) built; steps 2-7 not started (2026-12-08, branch
 `d6-r2/2026-12-08` @ `fab906436d`; ledger 2026-12-08 "d6 round (B) B2", "Layer C step 1 texts"). (superseded as START HERE by 13.14.5.)**
