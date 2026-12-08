@@ -26741,3 +26741,7 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `SnapApplyDefs.srvSnapAppliedG` (reached by `applySnapshot.specSnapM`'s post): `srvApplyKVM s E' ρ.wait γ ρ.lw x' …` →
   `… γ' …`; `run`'s `applyResR` at `B.γ` (was `C.γ`). The snapshot walk builds the new applier at `srvChan γ' ρ.lw`
   (`NewUberApplier.spec` is at any channel; `snap_applyKV` at any `γA`).
+- **2026-12-08, B2 layer C, part 1 threading (the decided "`srvLatePub` at the constructions"):** the construction premises
+  `isServerBuilt` (InvStart), `isServerBuiltOn` (StartOn), `srvBuiltRC` (AuthCompRows), `srvBuilt` (InvBuild), `srvBuiltG`
+  (ServerOn), reached by `start.spec` and `NewServer`'s posts, gain `"#Hlp" ∷ srvLatePub ρ.lw γr E ∗` after `"#Hci"`: `start`
+  builds `isServerC` (which carries `srvLatePub`, the decided text) from them.

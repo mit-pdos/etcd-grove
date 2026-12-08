@@ -76,10 +76,10 @@ theorem srvBuiltGK_unkeep (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI �
     token γn.wal.stop ∗ srvBuiltGK s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ⊢
       srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N := by
   unfold srvBuiltGK srvBuiltG
-  iintro ⟨Hs, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, Hwtl, Hrest⟩
+  iintro ⟨Hs, H1, H1b, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, Hwtl, Hrest⟩
   ihave Hwtl := rnWalTokL_unkeep (GF := GF) γn (srvRAddr s) $$ [Hs Hwtl]
   · iframe Hs Hwtl
-  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 Hwtl Hrest
+  iframe H1 H1b H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 Hwtl Hrest
 
 end keepP
 

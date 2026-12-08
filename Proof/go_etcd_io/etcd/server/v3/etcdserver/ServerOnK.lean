@@ -50,9 +50,9 @@ theorem srvBuiltG_keep (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
     srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ⊢
       token γn.wal.stop ∗ srvBuiltGK s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N := by
   unfold srvBuiltGK srvBuiltG
-  iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, Hwtl, Hrest⟩
+  iintro ⟨H1, H1b, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, Hwtl, Hrest⟩
   icases rnWalTokL_keep (GF := GF) γn (srvRAddr s) $$ Hwtl with ⟨Hs, Hwtl⟩
-  iframe Hs H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 Hwtl Hrest
+  iframe Hs H1 H1b H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 Hwtl Hrest
 
 end defs
 
