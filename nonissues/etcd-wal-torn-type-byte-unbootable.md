@@ -2,7 +2,7 @@
 upstream: none
 checked: 2026-11-30
 links:
-blocks-proof: no
+blocks-proof: yes
 ---
 # etcd: a WAL record whose type byte a power loss tore to zero makes every restart fail, and Repair keeps it
 
@@ -35,13 +35,19 @@ member "exits"; coordinator-E #84 7505085606.) Code (fork
 
 ## Proof
 
-no for H7's first start (its window writes no WAL, so the incarnation is clean: `walCleanI_not_torn`);
-open elsewhere: the restart after a torn `Save` has no never-torn wand, and WT-1 ends in a `Logger.Panic`,
-which `Robust` does not allow. Tracked as an open item in `notes/STATUS.md` ("WT-1", owner etcd-grove-03).
-Earlier text: the proof carries the case (a torn incarnation, `walTornI`: `ReadAll` fails on it,
-`ValidSnapshotEntries` and `Repair` read past it), so it needs no fix and no premise excluding it
-(`notes/axiom-review/w1-typebytes-design.md`; until that work lands, the crash premise W1 claims
-bytes 8-9 come back as of one moment, which excludes the case).
+yes: it blocks `hNSC`'s crashed restart (not theorem A as stated). The restart's WAL files row `walFilesR`
+(`Proof/go_etcd_io/etcd/server/v3/etcdserver/OpenWalDefs.lean:165-182`) needs `□ (walTornI a.dir i -∗ False)`, and
+the only source of it is `walCleanI`, which a crash mints only for a WAL with the empty history (`H = []`). After a
+torn `Save`/`SaveSnapshot` of a non-empty history nothing gives it, and WT-1 ends in a `Logger.Panic`, which `Robust`
+does not allow. W1 exempts bytes 8-9 on purpose (`W1.lean:205`, landed: `W1Bytes`), and theorem A's crash filter
+`etcdCQ` does not take `SectorWhole`, so neither excludes the case. (H7's first start is unaffected: its `.first`
+phase writes no WAL, so its incarnation is clean, `walCleanI_not_torn`.)
+
+The restart path needs the case excluded. Route: `tornLaw`'s server half (owner etcd-grove-03), a Go test first; a
+fork fix, if the test panics, is proposed for coordinator-E's OK. Tracked in `notes/STATUS.md` ("WT-1").
+(Corrected 2026-12-08, coordinator-E #84 7505370795, 7505264193; etcd-grove-03 7505349194: until then this section
+said the proof carries the case and that W1 claims bytes 8-9 come back as of one moment, until the W1 type-bytes
+work landed; that work has landed, and W1 exempts the bytes.)
 
 ## Notes
 

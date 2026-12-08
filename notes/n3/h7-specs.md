@@ -875,8 +875,8 @@ abbrev wal.Create.specSrv : Prop :=
        `RecoverSnapshotBackend` fails.
      - Nothing in the proof gives the never-torn wand there: W1 exempts bytes 8-9, and a crash with `H ≠ []` mints no
        `walCleanI`. That is the open item in `notes/STATUS.md`, "WT-1: a torn `Type` byte in a segment's last frame ⇒
-       `Logger.Panic` at restart; route open" (owner etcd-grove-03; route: `SectorWhole` first, then a Go test and a
-       fork fix or a named environment assumption). H7 states no obligation for it.
+       `Logger.Panic` at restart; route open" (owner etcd-grove-03; route: `tornLaw`'s server half, a Go test first,
+       then a fork fix for coordinator-E's OK if it panics; `blocks-proof: yes`, for `hNSC`'s crashed restart). H7 states no obligation for it.
    - **(iii) "First `Save`" is widened to "first `Save`/`SaveSnapshot`"** (a joining member's first WAL operation can be
      `SaveSnapshot`). A crash inside either is outside H7's scope, by (i), and is under (ii)'s open item.
    - Rev. 3's "the last frame of the only segment" is dropped: a frame with a torn `Type` still passes the CRC, so

@@ -1303,16 +1303,18 @@ removed, ..., adequacy coverage" below.
 ### Open work, by track
 
 - **WT-1: a torn `Type` byte in a segment's last frame ⇒ `Logger.Panic` at restart; route open** (owner
-  etcd-grove-03, the d6 crash track; coordinator-E's ruling #84 7505085606, recorded by H7). The model admits the tear
-  (W1 exempts bytes 8-9, `W1Bytes`), and it was reproduced on configuration C as a `Logger.Panic` ("failed to recover
-  v3 backend from snapshot", exit 2: `notes/axiom-review/b4-walcrash/results.md:26,59`;
-  `examples/osfs/semantics/doc.go:187-191`). After a torn first `Save` there is no `walCleanI` (`H ≠ []`), so no fact
-  in the proof gives the never-torn wand the restart needs; H7's first start is unaffected (its window writes no WAL,
-  `walCleanI_not_torn`). Route, in order: (a) check whether `SectorWhole` (`GooseLang/Ext/Fs/Assumptions.lean:52-70`)
-  already excludes this tear for WAL segments in theorem A's configuration (if so, close as "excluded by the model",
-  cited); (b) otherwise a Go test showing the panic on the fork, then a fork fix, or the tear's exclusion as a named
-  environment assumption with its evidence (not a premise); if (b) shows it on upstream code, an `issues/` entry.
-  Record: `nonissues/etcd-wal-torn-type-byte-unbootable.md`.
+  etcd-grove-03, the d6 crash track; coordinator-E's ruling #84 7505085606, 7505264193, 7505370795; etcd-grove-03
+  7505349194; recorded by H7).
+  - The model admits the tear: W1 exempts bytes 8-9 on purpose (`W1Bytes`, `W1.lean:205`), and theorem A's crash
+    filter `etcdCQ` does not take `SectorWhole`. It was reproduced on configuration C as a `Logger.Panic` ("failed
+    to recover v3 backend from snapshot", exit 2: `notes/axiom-review/b4-walcrash/results.md:26,59`;
+    `examples/osfs/semantics/doc.go:187-191`).
+  - It blocks `hNSC`'s crashed restart, not theorem A as stated: `walFilesR` (`OpenWalDefs.lean:165-182`) needs
+    `□ (walTornI a.dir i -∗ False)`, whose only source, `walCleanI`, exists only at `H = []`.
+  - H7's first start is unaffected: its `.first` phase writes no WAL, `walCleanI_not_torn`.
+  - Route: `tornLaw`'s server half (owner etcd-grove-03), a Go test first; a fork fix, if the test panics, is
+    proposed for coordinator-E's OK.
+  - Record: `nonissues/etcd-wal-torn-type-byte-unbootable.md` (`blocks-proof: yes`).
 
 - **Snapshots (track T-S, D22).** Done: S-0..S-d4, S-f..S-i, S-g/S-h, S-r (snapshots in
   `examples/raft/kv`), the fork fixes, the receiver epochs' S1-S7f and S8a-S8c (S6's `store.Restore`
