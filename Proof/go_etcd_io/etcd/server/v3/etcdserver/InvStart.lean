@@ -280,7 +280,7 @@ def isServerBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp 
     (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
     IProp GF :=
   iprop(-- the server's views but the fields `start` sets
-    "#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl ∗
+    "#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
     "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv.au γr.raft.raft ρ.lw v) ∗
     "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuilt s E ρ v) ∗
     "#Hrdb" ∷ (∃ v : ReadFields, srvReadBuilt s E v) ∗

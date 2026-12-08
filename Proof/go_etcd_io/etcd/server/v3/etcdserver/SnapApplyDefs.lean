@@ -226,8 +226,8 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     mvcc.keySized d'.γB d'.P d'.be ∗
     backend.hooksOk d.P (fun _ => mvcc.api.mvccW d'.gx)
       (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P)) (storage.hooksIface hk) ∗
-    isServerCI s (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl ∗
-    hookSpec (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) #g ∗
+    isServerCI s (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
+    hookSpec (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ρ.lw #g ∗
     monoListIdxOwn γ.fut jf (futPhys π0 d'.γB, γcf) ∗ applyRegd (γ.withPh (futPhys π0 d'.γB)) ∗
     srvBeRO d' ∗
     srvWAddr s ↦□ w0 ∗ srvLgAddr s ↦□ lg ∗

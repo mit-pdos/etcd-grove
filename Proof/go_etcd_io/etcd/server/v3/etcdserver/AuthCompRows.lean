@@ -126,7 +126,7 @@ def applyBuiltC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
     -- (keepfix (c)) the apply thread's mirror of the raft term field: 0 on a first start (`applyBuilt`'s)
     ciRaftTerm γ.ci (W64 0) ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBeOwn s E lw ∗
-    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ acRes C s E (srvApi.srvChan γA lw) ua srvAuthSt0 ∗
+    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ acRes C s E (srvApi.srvChan γ lw) ua srvAuthSt0 ∗
       apply.applierFor ua E (srvApi.srvChan γ lw) ∗ srvApplyKVW E (srvApi.srvChan γ lw) ua x₀) ∗
     revAuth E x₀.log ∗
     -- (the lease-expiry merge) the lessor's range deleter (`applyBuilt`'s, `applyBuiltOn`'s)
@@ -174,7 +174,7 @@ def applyBuiltR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
     (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝) ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     mvcc.api.mvccReaders E.γ 1 ∗ srvBeOwn s E lw ∗
-    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ acRes C s E (srvApi.srvChan γA lw) ua sa₀ ∗
+    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ acRes C s E (srvApi.srvChan γ lw) ua sa₀ ∗
       apply.applierFor ua E (srvApi.srvChan γ lw) ∗ srvApplyKVW E (srvApi.srvChan γ lw) ua x₀) ∗
     revAuth E x₀.log ∗
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
@@ -220,7 +220,7 @@ def srvBuiltRC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI �
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
     IProp GF :=
-  iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl ∗
+  iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
     "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv.au γr.raft.raft ρ.lw v) ∗
     "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuiltM s E ρ v) ∗
     "#Hrdb" ∷ (∃ v : ReadFields, srvReadBuilt s E v) ∗
@@ -511,15 +511,15 @@ theorem isServerM_C (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Met
     isServerM (GF := GF) s γ ci TM E ρ γr ⊣⊢ isServerC C s γ ci TM E ρ γr := by
   unfold isServerM isServerC
   constructor
-  · iintro ⟨%Hr, #Hci, #Hf, #Ha, #Hg, #Hn, %Hb⟩
-    iframe Hci Hf Hg Hn
+  · iintro ⟨%Hr, #Hci, #Hlp, #Hf, #Ha, #Hg, #Hn, %Hb⟩
+    iframe Hci Hlp Hf Hg Hn
     isplitr
     · ipureintro; exact Hr
     isplitr
     · iapply (srvAtomicsM_C C s E γr).1 $$ Ha
     ipureintro; exact Hb
-  · iintro ⟨%Hr, #Hci, #Hf, #Ha, #Hg, #Hn, %Hb⟩
-    iframe Hci Hf Hg Hn
+  · iintro ⟨%Hr, #Hci, #Hlp, #Hf, #Ha, #Hg, #Hn, %Hb⟩
+    iframe Hci Hlp Hf Hg Hn
     isplitr
     · ipureintro; exact Hr
     isplitr
@@ -632,7 +632,7 @@ theorem isServerBuiltM_C (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci 
         srvStop.slot s E γn Er ⊢
       isServerBuiltC (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
   have hK := srvKVInvsM_C (GF := GF) (.on γa) s E γr
-  have hA := applyBuiltOn_C (GF := GF) γa s γ ci b E γr ai₀ c₀ x₀ hC
+  have hA := applyBuiltOn_C (GF := GF) (lw := ρ.lw) γa s γ ci b E γr ai₀ c₀ x₀ hC
   try dsimp only [AuthC.isOn] at hK
   unfold isServerBuiltM isServerBuiltOn isServerBuiltC srvBuiltRC
   try simp only [AuthC.isOn]
