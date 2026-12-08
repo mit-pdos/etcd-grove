@@ -430,6 +430,8 @@ theorem EtcdServer.start.wp_proof
     isplitr
     · ipureintro; exact Hρrd
     isplitr
+    · iexact Hlp
+    isplitr
     · iexists { fv with w := w }
       ihave #Hfv2 := Hfv
       iunfold srvFieldsBuilt at Hfv2
@@ -450,10 +452,10 @@ theorem EtcdServer.start.wp_proof
           iexact Hwait
         iexact Hwn
       first
-        | (ipureintro; exact ⟨F5, F5o⟩)
+        | (ipureintro; exact ⟨F5, by subst Hρrd; exact F5o⟩)
         | (isplitr
            · ipureintro; exact F5
-           ipureintro; exact F5o)
+           ipureintro; subst Hρrd; exact F5o)
     isplitr
     · iunfold srvAtomicsC
       iframe Hti Hkvi Hai
