@@ -367,9 +367,9 @@ admitted unloaded states until then, over which the contract is false once `γ.m
 snapshot). -/
 theorem snap_isConsistentIndexer
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
-    (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) :
+    (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (γs : SrvRaft) (γw : GName) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerCI s γ ci cl ⊢
+      isServerCI s γ ci cl TRow.triv (srvLink γs γw) ⊢
     apply.isConsistentIndexer (ciIface ci) (srvCiC γ ci) := by
   iintro ⟨#Hpkg, #HCI⟩
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex
@@ -392,7 +392,8 @@ theorem snap_isConsistentIndexer
   · iapply (wp_frame_step_l' (by rfl) Std.LawfulSet.subset_refl)
     iframe HΦ'
     icases Hpre with ⟨Hcst, Hcb, Hcrt⟩
-    iapply (wp_ci_get (Rw := TRow.triv) hCIg (srvCIP cl γ.reg γ.dn) γ ci cb crt cst hcp) $$ [Hcst Hcb Hcrt]
+    iapply (wp_ci_get (Rw := TRow.triv) hCIg (srvCIP cl γ.reg γ.dn) γ ci cb crt cst hcp (srvLink γs γw)
+      (lkMoveK_srvLink γ γs γw)) $$ [Hcst Hcb Hcrt]
     · iframe Hcipkg Hcons HisCI; iframe Hcst Hcb Hcrt
       ileft; ipureintro; exact stLoaded_self_k0 γ cst hld
     iintro ⟨Hcst, Hcb, Hcrt⟩
