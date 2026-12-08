@@ -179,13 +179,25 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     -, -, -, -, -, -, %HPw⟩
   have hlim := HPw.2.2.1
   have hp0 := Hfree.2.1
-  -- the claim's key: `Meta`'s, untracked, no hook key, no compaction key
+  -- the claim's key: `Meta`'s, untracked, (claim tie step 4, ledger 2026-12-08) a hook key, no compaction key
   have hhas : d.P.has mvcc.metaBI := hKeys.1
   have hHB : d.P.HB mvcc.metaBI.name = true := hKeys.2.1
   have hRB : d.P.RB mvcc.metaBI.name = false := hKeys.2.2.2.2.2.2.1
   have hSB : d.P.SB mvcc.metaBI.name = false := schema.kb_SB d _ (by decide)
-  have hHK : d.P.HK mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = false := by
+  have hHK : d.P.HK mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true := by
     simp only [mvcc.KBReal.P]; decide
+  have hk : d.P.hk mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true := by
+    unfold backend.BParams.hk; rw [hHB, hHK]; try rfl
+  have hput : ∀ S, backend.hkPut (GF := GF) d.γB d.P mvcc.metaBI.name
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes S =
+      backend.hkOwn d.γB (backend.hkData d.P S) := fun S => by
+    unfold backend.hkPut; rw [if_pos hk]
+  -- the batch lock's resource (`E.Pk d`, the hook's, given back): the hook keys' client half, at `st`
+  ihave HPk' : batchLockInv γ (metaTMR cl γ.ph d.γB d.P) $$ [HPk']
+  · rw [← hPkd]; iexact HPk'
+  iunfold batchLockInv at HPk'
+  icases HPk' with ⟨%mm, Hmt, HTM, Hpend, #HregF, #Htm⟩
+  icases metaTMR_agree cl γ.ph d.γB hKeys d.be st mm $$ [$Hlk $HTM] with ⟨Hlk, Hhk, %Hmm, #Hrk, -⟩
   have hfk : ¬ backend.fkKey mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes := by
     unfold backend.fkKey; decide
   have hlen0 : 0 < go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes.length := by decide
@@ -193,7 +205,11 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     unfold backend.maxKeySize; decide
   have hhv : ∀ v, d.P.hk mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true →
       d.P.HV go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes v := by
-    intro v h; unfold backend.BParams.hk at h; rw [hHK] at h; simp at h
+    intro v _
+    show mvcc.kbHV _ v
+    intro h
+    exfalso
+    rcases h with h | h <;> revert h <;> decide
   -- `schema.UnsafeReadLeasePrimaryClaim(tx)`: the previous claim, under the lock (`bt_claimRange`)
   ihave #Hcr := ApplyLeasePrimary.bt_claimRange hRg hID hName hSafe d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be tx st
     $$ [$Pbe $Psc $HBd $Htx]
@@ -208,15 +224,15 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     false false
   -- `schema.UnsafeUpdateLeasePrimaryClaim(tx, number, member)`: its put triple, the backend's `UnsafePut`
   wp_apply (hUU ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #tx⟩
-      iprop(backend.batchLocked d.γB d.P d.be st) iprop(backend.batchLocked d.γB d.P d.be st1) (prev + W64 1)
-      member) $$ [Hlk]
-  · iframe Hlk
-    iintro !> %bk %key %val %Φ' !> ⟨#Hmb, #Hk, Hv, Hl⟩ HΦ'
+      iprop(backend.batchLocked d.γB d.P d.be st ∗ backend.hkOwn d.γB (backend.hkData d.P st.S))
+      iprop(backend.batchLocked d.γB d.P d.be st1 ∗ backend.hkOwn d.γB (backend.hkData d.P st1.S)) (prev + W64 1)
+      member) $$ [Hlk Hhk]
+  · iframe Hlk Hhk
+    iintro !> %bk %key %val %Φ' !> ⟨#Hmb, #Hk, Hv, Hl, Hhkp⟩ HΦ'
     ipersist Hv
     ihave #Hbk : backend.isBucket bk mvcc.metaBI $$ []
     · iapply mvcc.meta_isBucket hID hName hSafe $$ [$Psc $Hmb]
-    ihave Hhkp := backend.hkPut_of_not_HK (GF := GF) d.γB d.P mvcc.metaBI.name
-      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes st.S hHK
+    rw [← hput st.S]
     ihave Hfkp := backend.fkPut_other (GF := GF) d.γB mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes hfk
     ihave Hrbp : backend.rbPut d.γB d.P mvcc.metaBI.name st.S $$ []
     · simp only [backend.rbPut, hRB, Bool.false_eq_true, ↓reduceIte]; itrivial
@@ -224,10 +240,41 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
         go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes (u64Be (prev + W64 1) ++ u64Be member) hhas hlen0 hlen1 (by omega)
         (fun h => absurd h (by rw [hSB]; decide)) (fun h => absurd h hfk) (hhv _) false false
         (_hkc := by decide))
-      $$ [$Pbe $HBd $Htx $Hl $Hbk $Hk $Hv $Hhkp $Hrbp $Hfkp] as ⟨Hl, -, -, -⟩
+      $$ [$Pbe $HBd $Htx $Hl $Hbk $Hk $Hv $Hhkp $Hrbp $Hfkp] as ⟨Hl, Hhkp, -, -⟩
     iapply HΦ'
-    iexact Hl
-  iintro Hlk
+    try rw [hput]
+    isplitl [Hl]
+    · iexact Hl
+    · have hk' : d.P.hk go_etcd_io.etcd.server.v3.storage.schema.metaName
+          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true := hk
+      have hconv : ∀ S, backend.hkPut (GF := GF) d.γB d.P go_etcd_io.etcd.server.v3.storage.schema.metaName
+          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes S ⊢
+          backend.hkOwn d.γB (backend.hkData d.P S) := fun S => by
+        unfold backend.hkPut; rw [if_pos hk']
+      have hS : st1.S = (st.S.insert go_etcd_io.etcd.server.v3.storage.schema.metaName
+          ((backend.bktOf st.S go_etcd_io.etcd.server.v3.storage.schema.metaName).insert
+            go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes
+            (u64Be (prev + W64 1) ++ u64Be member))) := rfl
+      rw [hS]
+      iapply hconv
+      iexact Hhkp
+  iintro ⟨Hlk, Hhk⟩
+  -- the batch lock's resource back, at `st1` (the claim key put: the meta keys and the raft-term key kept)
+  ihave HPk' : E.Pk d $$ [Hmt Hpend Hhk]
+  · rw [hPkd]
+    iunfold batchLockInv
+    iexists mm
+    iframe Hmt Hpend HregF Htm
+    rw [metaTMR_unfold]
+    isplitl [Hhk]
+    · iexists st1.S
+      iframe Hhk
+      isplitr
+      · ipureintro; exact metaIs_put_claim Hmm
+      have hr1 : metaRaftTermOf st1.S = metaRaftTermOf st.S := metaRaftTermOf_put_claim st.S _
+      rw [hr1]
+      iexact Hrk
+    · itrivial
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
   -- `tx.Unlock()`: a write into a hook bucket, nothing the readers see changed; one write-back
   have hvs : backend.viewSame d.P st1 :=

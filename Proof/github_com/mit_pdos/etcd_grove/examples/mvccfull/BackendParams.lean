@@ -48,7 +48,8 @@ def rcP (lim : w64) : backend.BParams :=
     HK := fun n k => decide (n = go_etcd_io.etcd.server.v3.storage.schema.metaName ∧
       (k = go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes ∨
         k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes ∨
-        k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes)),
+        k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes ∨
+        k = go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes)),
     RB := fun n => decide (n ∈ restBuckets), hookMax := 0, limit := lim, FV := metaRevVal,
     KV := mvcc.bucketKeyOk, HV := kbHV }
 

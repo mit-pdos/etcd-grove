@@ -24408,3 +24408,38 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   level-0 token: `revokeExpiredLease.spec` takes the goroutine's levels (1, 2), not `GoAttach`; the lease package's
   owner adapts (`Lease.Remaining.spec` takes `levelTok leaseLvl`, `leaseLvl = 0`, `InvLessor.lean:1185`); stop if in
   the cone.
+- **Step 4, before → after (2026-12-08, ruling (1); internal: the backend's claim key in the member contract).**
+  The claim key's value is tied to the claim through a **per-backend ghost** `π.ck` (a field of `ApplyPhys`, the
+  backend's physical names), not a share of `γcl`: a retired backend's lock keeps its share for good, so a share of
+  `γcl` there would freeze `γcl` at the first snapshot switch. The apply thread keeps the other half beside its half
+  of `γcl`, at the same value; a switch drops the old backend's half and takes the new one's.
+  - `mvcc.KBReal.P`'s `HK`: `Meta`'s `ciKeyBytes ∨ termKeyBytes ∨ raftTermKeyBytes` → the same `∨
+    schema.leasePrimaryClaimKeyBytes` (its put then needs `hkOwn`, which `ApplyLeasePrimary` holds under the lock
+    through `E.Pk d`). `kbHV` unchanged (the claim key's value unconstrained); `ciKeys` unchanged (the claim key's
+    `HK` is `KBReal.P`'s, used where the backend is `KBReal.P d`).
+  - `ApplyPhys`: + `ck : GName` (`dghostVar w64`: half the batch lock's `metaTMR`, half the apply thread's).
+  - `metaTMR cl π γ P Ir m`: `(∃ S, hkOwn γ (hkData P S) ∗ ⌜metaIs S m⌝ ∗ (pair row) ∗ (rk row)) ∗ Ir` → `(∃ S, … ∗
+    (rk row) ∗ dghostVar π.ck ½ (claimNum (dget S schema.metaName schema.leasePrimaryClaimKeyBytes))) ∗ Ir`,
+    `claimNum v` the number `UnsafeReadLeasePrimaryClaim` decodes from the stored bytes (`0` unless 16 bytes).
+    `hookTM` (the pre-commit hook's run) also records the claim key unchanged, so `metaTMR_after_save` keeps the row.
+    `batchLockInv` unchanged (it holds `metaTMR`).
+  - `apply.AEnv`: + `γck : GName := 0`; `apply.claimHalf E c`: `dghostVar E.γcl ½ c` → `dghostVar E.γcl ½ c ∗
+    dghostVar E.γck ½ c`. `srvBeHooked s γ ci cl E`: + `⌜E.γck = γ.ph.ck⌝`. The server's environments set
+    `γck := γA.ph.ck` (`NewServer`, `NewServerR`, `snapE`).
+  - `srvClaimKey_tie` (any reader `r`, `claimRangeSpec`'s any bytes) → over the batch transaction of the server's
+    backend `d`: under `batchLocked d.γB d.P d.be st`, with `batchLockInv γ (metaTMR cl γ.ph d.γB d.P)` and
+    `dghostVar γ.ph.ck ½ c`, the read returns `c` (`claimRangeSpecV`: the read returns the bytes `dget st.S Meta
+    claimKey`; `UnsafeReadLeasePrimaryClaim`'s value lemma: `claimOf index ok = claimNum v`).
+  - `srvClaimLoad_tie` (any reader `rt`) and `EtcdServer.loadLeaseClaim.spec` (any `metaReadTxAny` reader) → a
+    reader whose claim read returns `dget D Meta claimKey` (`claimRangeSpecV`), and the premise `claimNum (dget D …)
+    = srvClaimM on γr A₀`, which `dbImage` gives (+ the row: the image's claim key is the claim of the image's log;
+    its producers show it from the sender's backend row above). The callers (`NewServer`: an empty `Meta`, claim
+    `0`; `NewServerR`, `applySnapshot`: the image's) discharge it.
+  - Slices: (A1) the value-tied reads (`claimRangeSpecV`, `claimNum`, their lemmas; additive); (A2) `HK`,
+    `ApplyPhys.ck`, `metaTMR`'s row, `claimHalf`'s second half, the allocations, `srvClaimKey_tie` proved; (A3)
+    part (b): `dbImage`'s row and `loadLeaseClaim`'s restated spec.
+  - Cone (`defcone.py metaTMR claimHalf srvBeHooked ApplyPhys loadLeaseClaim`): `srvBuiltG`/`specG_dist`/
+    `srvSnapBoot`/`srvSnapRes` ← `ApplyNames` ← `ApplyPhys` (`NewServerDist.lean`; a field, names only);
+    `specCanon`/`memberUpOnL`/`srvPeerServeOk`/`srvKVInvsM` ← … ← `uberKVC` ← `claimHalf` (`ServeDist*.lean`,
+    `NewServerDist.lean`, `NewPeerHandlerDist.lean`, `TopLevelRobustness.lean`): the member contract's internal
+    resources, as ruled; no post of a cone spec states more of the client.

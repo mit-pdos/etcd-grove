@@ -110,7 +110,9 @@ def kbHV (k v : GoString) : Prop :=
 
 /-- The backend's parameters of a real instance: the hook's buckets all but `Key`, `Key` the one
 safe-range bucket, the hook's own keys the consistent index's three in `Meta` (its index, its term and,
-keepfix (c), the raft term saved with it; 2026-10-13, unit 7: only the server's pre-commit hook writes them), the tracked buckets the rest buckets (D22,
+keepfix (c), the raft term saved with it; 2026-10-13, unit 7: only the server's pre-commit hook writes them) and
+(claim tie step 4, ledger 2026-12-08) the lease-primary claim's key (`ApplyLeasePrimary` writes it under the
+batch lock, holding the hook keys' client half), the tracked buckets the rest buckets (D22,
 2026-10-23: the backend over every bucket), the compaction keys' values the store's revisions
 (`metaRevVal`; question 4, 2026-10-29), and (the backend-model predicate stage, 2026-12-05) the
 safe-range keys mvcc's revision keys (`bucketKeyOk`, which `store.hashByRev`'s walk decodes) and the
@@ -120,7 +122,8 @@ def KBReal.P (d : KBReal) : backend.BParams :=
     HK := fun n k => decide (n = go_etcd_io.etcd.server.v3.storage.schema.metaName ∧
       (k = go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes ∨
         k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes ∨
-        k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes)),
+        k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes ∨
+        k = go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes)),
     RB := fun n => decide (n ∈ restBuckets),
     hookMax := d.hookMax, limit := d.limit, FV := metaRevVal, KV := mvcc.bucketKeyOk, HV := kbHV }
 
