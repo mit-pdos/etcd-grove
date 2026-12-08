@@ -37,14 +37,14 @@ weaker than (`leaseGrantLiveM_le`, `leaseRegs_of_members`). -/
 theorem Lease_GrantLive_dist.wp_proof (wp_Grant : lessor.Grant.spec (GF := GF) (hG := hG)) :
     Lease_GrantLive_dist.spec (GF := GF) (hG := hG) := by
   intro π cl lp eps V Γ M ctx cd ttl hlm hauth _
-  iintro %Φ ⟨#Pc, Hlt, #Hlc, #Hctx, #Hce⟩ HΦ
+  iintro %Φ ⟨#Pc, Hlt, #Hlc, #Hctx, #Hce, #HKR⟩ HΦ
   icases view.lessorRemote_of_leaseClientAtL cl lp eps V Γ M $$ Hlc with ⟨%conn, #Hrem⟩
   ihave #Hlc' := Hlc
   iunfold leaseClientAtL at Hlc'
   icases Hlc' with ⟨-, -, -, #Hms⟩
   ihave #Hreg := view.leaseRegs_of_members (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
     eps Γ M go!"/etcdserverpb.Lease/LeaseGrant"
-    (fun mid => etcdLeaseGrantSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid))
+    (fun mid => etcdLeaseGrantSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid) Γ.kv)
     (view.leaseGrantLiveM (hG := hG) Γ M)
     (fun mid _ => view.etcdSvc_leaseGrant_live Γ mid hauth hlm)
     (fun mid hM req Φ' => view.leaseGrantLiveM_le Γ M mid hM req Φ') $$ Hms
@@ -63,6 +63,7 @@ theorem Lease_GrantLive_dist.wp_proof (wp_Grant : lessor.Grant.spec (GF := GF) (
     simp only [GrpcSpec.md]
     isplitr
     · unfold view.leaseGrantLiveM
+      iframe HKR
       isplitl []
       · ipureintro
         rfl

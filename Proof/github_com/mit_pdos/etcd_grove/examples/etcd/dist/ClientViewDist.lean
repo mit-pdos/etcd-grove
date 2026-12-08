@@ -93,7 +93,7 @@ theorem etcdSvc_leaseGrant_mono (Γ : DistView) (mid : w64) (hauth : Γ.auth = f
     etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseGrant" =
       some (.unary ⟨(pbLeaseGrantRequest (GF := GF)).wire, (pbLeaseGrantResponse (GF := GF)).wire,
         GrpcSpec.md (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
-          (etcdLeaseGrantSpecV (Gg := hG.goose_globalGS) (Γ.ls mid)), false⟩) := by
+          (etcdLeaseGrantSpecV (Gg := hG.goose_globalGS) (Γ.ls mid) Γ.kv), false⟩) := by
   apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inl rfl))
   unfold etcdLeaseSvc
   rw [if_pos rfl, hlm]
@@ -104,7 +104,7 @@ theorem etcdSvc_leaseGrant_live (Γ : DistView) (mid : w64) (hauth : Γ.auth = f
     etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseGrant" =
       some (.unary ⟨(pbLeaseGrantRequest (GF := GF)).wire, (pbLeaseGrantResponse (GF := GF)).wire,
         GrpcSpec.md (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
-          (etcdLeaseGrantSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid)), false⟩) := by
+          (etcdLeaseGrantSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid) Γ.kv), false⟩) := by
   apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inl rfl))
   unfold etcdLeaseSvc
   rw [if_pos rfl, hlm]
@@ -293,19 +293,21 @@ theorem leaseRegs_of_members {Req Rep : ProtoMsg GF} [π : NetProtoGS] (eps : Li
 /-- **`LeaseGrant`, revocable mode, at any admitted member** (a client of several endpoints does not
 know which member answers): the request asks no id; the reply's id is not `NoLease` and is live, from
 some index and with the requested TTL, in the lessor of some member `mid` with `M mid`. Stronger than
-every admitted member's `etcdLeaseGrantSpecLiveV (Γ.ls mid)` (`leaseGrantLiveM_le`). -/
+every admitted member's `etcdLeaseGrantSpecLiveV (Γ.ls mid) Γ.kv` (`leaseGrantLiveM_le`). (#90, ledger
+2026-12-08) The caller hands in its lease right at the view's KV names. -/
 def leaseGrantLiveM (Γ : DistView) (M : w64 → Prop) :
     w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
   fun (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) =>
-    iprop(⌜req.2 = W64 0⌝ ∗ ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
+    iprop(kvLeaseRight Γ.kv ∗ ⌜req.2 = W64 0⌝ ∗ ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
       (∃ mid : w64, ⌜M mid⌝ ∗ ∃ (i : Nat) (l : Loc),
         lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id req.1) -∗ Φ m)
 
 theorem leaseGrantLiveM_le (Γ : DistView) (M : w64 → Prop) (mid : w64) (hM : M mid)
     (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) :
-    leaseGrantLiveM Γ M req Φ ⊢ etcdLeaseGrantSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid) req Φ := by
+    leaseGrantLiveM Γ M req Φ ⊢ etcdLeaseGrantSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid) Γ.kv req Φ := by
   unfold leaseGrantLiveM etcdLeaseGrantSpecLiveV
-  iintro ⟨%hr, H⟩
+  iintro ⟨#HKR, %hr, H⟩
+  iframe HKR
   isplitl []
   · ipureintro
     exact hr

@@ -240,14 +240,22 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
   wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
     as %gctx %gcd %gcancel ⟨#Hgcancel, #Hgctx, #Hgce, -⟩
   (try wp_auto)
+  -- (#90) the auth-off grant's caller hands in its lease right (`kvLeaseRight`), which the start gives once it
+  -- returns the KV half (`etcdKV`) at a granting cluster
+  ihave #HKR : kvLeaseRight ρ.rd.kv $$ []
+  · sorry -- KV-DEP: Grant ripple
   -- `cli.Lease.Grant(gctx, grantTTL)`, `Q`: the lease live in the history from an index, its
   -- request `1`
   wp_apply (wp_Grant lp [go!"127.0.0.1:23976"]
-      (etcdLeaseGrantSpecLive (EM := v3rpc.etcdModelOfServer E ρ.rd false) (mvcc.api.mvccLeases E.γ))
+      (leaseRightPre ρ.rd.kv
+        (etcdLeaseGrantSpecLive (EM := v3rpc.etcdModelOfServer E ρ.rd false) (mvcc.api.mvccLeases E.γ)))
       (fun m => iprop(∃ (i : Nat) (l : Loc), lease.leaseLiveFrom (mvcc.api.mvccLeases E.γ) i m.id l ∗
         lease.leaseReqIs (mvcc.api.mvccLeases E.γ) m.id (W64 1))) gctx gcd) $$ [$Hlt] as %gr %gerr ⟨Hlt, Hgr⟩
   · iframe #
     imodintro; inext
+    iunfold leaseRightPre
+    isplitl []
+    · iexact HKR
     iunfold etcdLeaseGrantSpecLive, etcdLeaseGrantSpecLiveW
     iunfold etcdLeaseGrantSpecGRW
     iunfold etcdLeaseGrantSpecGW

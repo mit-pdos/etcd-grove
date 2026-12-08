@@ -8,6 +8,55 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-08: the auth-off served `LeaseGrant`/`LeaseRevoke` handlers take the caller's lease right `kvLeaseRight`, from a premise (the in-process served results) or from the request's spec (the members' registrations and the dist view entries, `Serve_dist`); `Lease_Grant{,Live}_dist` take it as a precondition (lease timing #90, the Grant ripple's client half, second part: the served handlers and the dist view entries; `specCanon` change set, the deposited-update item)
+
+- **Spec files.**
+  - `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/LeaseGrantDist.lean`, `Lease_Grant_dist.spec`: before
+    `{{ isPkgInit … ∗ levelTok 0 ∗ leaseClientAt cl lp ep V Γ mid ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd }} … {{ … }}`, after
+    `{{ isPkgInit … ∗ levelTok 0 ∗ leaseClientAt cl lp ep V Γ mid ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ kvLeaseRight Γ.kv }} … {{ … }}`
+    (premises and post unchanged).
+  - `…/dist/LeaseGrantLiveDist.lean`, `Lease_GrantLive_dist.spec`: before `{{ … ∗ leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗
+    ctxErrClient ctx cd }}`, after `{{ … ∗ ctxErrClient ctx cd ∗ kvLeaseRight Γ.kv }}` (the rest unchanged).
+- **The dist view entries (`Serve_dist`'s statement, through `etcdSvc`/`etcdSvcW`; `dist/S2Interim.lean`, `ClientViewDist.lean`).**
+  - `etcdLeaseGrantSpecV (γl)`: before `fun _ Φ => ∀ m, ⌜m.id ≠ 0⌝ -∗ (∃ i, leaseGrantedAt γl i m.id) -∗ Φ m`, after
+    `etcdLeaseGrantSpecV (γl) (γk : KVNames) := fun _ Φ => kvLeaseRight γk ∗ ∀ m, …` (the same wand).
+  - `etcdLeaseGrantSpecLiveV (γl)`: before `fun req Φ => ⌜req.2 = 0⌝ ∗ ∀ m, …`, after `etcdLeaseGrantSpecLiveV γl γk :=
+    fun req Φ => kvLeaseRight γk ∗ ⌜req.2 = 0⌝ ∗ ∀ m, …`.
+  - `etcdLeaseSvc (γl) (lm)` → `etcdLeaseSvc (γl) (γk) (lm)`, its `LeaseGrant` entries at `etcdLeaseGrantSpecV γl γk` /
+    `etcdLeaseGrantSpecLiveV γl γk`; `etcdSvc`/`etcdSvcW` pass `Γ.kv` (`etcdLeaseSvc (Γ.ls mid) Γ.kv Γ.kv.lm`).
+  - `leaseGrantLiveM Γ M`: before `fun req Φ => ⌜req.2 = 0⌝ ∗ …`, after `fun req Φ => kvLeaseRight Γ.kv ∗ ⌜req.2 = 0⌝ ∗ …`.
+  - `etcdLeaseGrantSpecV_M`/`etcdLeaseGrantSpecLiveV_M`: before `V γl req Φ ⊢ etcdLeaseGrantSpec{,Live}W γl req Φ`, after
+    `(hk : kvCongr γk' γk) : V γl γk req Φ ⊢ leaseRightPre γk' (etcdLeaseGrantSpec{,Live}W γl) req Φ`.
+- **The member's side.**
+  - (new, `LeaseReqOn.lean`) `leaseRightPre γk S := fun q Φ => kvLeaseRight γk ∗ S q Φ` (a gRPC spec whose caller also
+    hands in its right) and `kvLeaseRight_kvCongr` (`kvCongr γk γk' → kvLeaseRight γk = kvLeaseRight γk'`).
+  - `client/v3/LeaseGrantServed.lean`: `etcd_leaseGrantHandlerOkGR`/`…OkG`/`…OkL`: before `grpcHandlerOwnOk … S (X)`, after
+    `grpcHandlerOwnOk … S (leaseRightPre ρ.kv X)` (`X` the old spec: `etcdLeaseGrantSpecGR G R`, `…SpecG G`, `…Spec γl`).
+    `etcdLeaseGrantMethods q E γr`/`etcdLeaseGrantLiveMethods q s E γr`: the `LeaseGrant` entry before `GrpcSpec.md X`,
+    after `GrpcSpec.md (leaseRightPre γr.kv X)`. `etcd_leaseGrantMethodsOk`/`etcd_leaseGrantLiveMethodsOk` gain
+    `(hk : ρ.kv = γr.kv)`.
+  - `etcdstart/ServedLease.lean`: `etcdLeaseGrantAt addr E γr`/`etcdLeaseGrantLiveAt addr s E γr` (what a start registers
+    in a granting mode): the `LeaseGrant` registration before `isGrpcRpc addr … X`, after `isGrpcRpc addr …
+    (leaseRightPre γr.kv X)`; `etcdLeaseGrantAt_elim` and `cluster3.memberAt_mono` (`leaseRightPre ρ.kv X`) restated.
+  - `dist/ServeOffLinked.lean`: `leaseEnts_none`/`_mono`/`_rev` take the KV names `γk` (and `γk'`, `kvCongr γk' γk`, the
+    member's), `leaseEnts_served` `(γk) (hk : kvCongr ρ.kv γk)`; the law passes `Γ.kv` and its `hk`.
+  - `client/v3/Results.lean` (the in-process served results; the server is auth-off): `etcd_leaseGrantHandlerOk`,
+    `etcd_leaseRevokeHandlerOk`, `etcd_leaseMethodsOk`, `etcd_lease_served`, `etcd_kv_lease_served`,
+    `client_lessor_isEtcdLease_served`, `client_new_isEtcdLeaseClient_served`: before `… ∗ v3rpc.raftLessorM E.authOn s E ρ S ∗
+    …`, after `… ∗ v3rpc.raftLessorM E.authOn s E ρ S ∗ kvLeaseRight ρ.kv ∗ …` (a premise; nothing else changes).
+- **Defect.** The auth-off handlers took the off permits from `leaseGrantPermitM_false_ripple`/
+  `leaseRevokePermitM_false_ripple` (`sorry -- KV-DEP: Grant ripple`, `LeaseReqOn.lean`): since the deposited-update design
+  (ledger 2026-12-07) the off permit is the client's update (and the lease's deposit), which only the client can give. Both
+  lemmas are gone; the handlers fire the right (`leaseGrantPermitM_false_of_right`, at result `□ True`).
+- **Who loses what.** A served member now answers a grant only for a caller holding the right (the view's `Serve_dist`
+  serves weaker entries; approved, #90 7474529967 §4); the client posts are unchanged. Callers now owe it, each a
+  `sorry -- KV-DEP: Grant ripple` checkpoint at the workload/start site until the starts return `etcdKV` at `lg = true`
+  (step 3) and the workloads hold the right (step 1's workload half): `leasegrant/Main.lean`, `leaseexpiry/Main.lean`,
+  `leasecatchup/run.lean` (two), `dist/client/leaseGrant.lean` (`wp_proof`, `wp_proofMono`). Still to thread there: the
+  dist client's `leaseGrant.spec`/`specMono` and leasetiming's `grantPromise.law`. The Results chain has no outside user.
+  No top-level statement changes.
+- **Decision.** approved, the coordinator's 2026-12-08 (decision 2: thread the right to the dist view entries).
+
 ## 2026-12-08: authlease's `noAuth.spec` states that auth is on (`E.authOn = true →`), as `grantPut.spec`/`foreign.spec` do (lease timing #90, the Grant ripple's client half; closes `noAuth`'s `KV-DEP: Grant ripple` checkpoint)
 
 - **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/authlease/noAuth.lean`, `noAuth.spec`: before
