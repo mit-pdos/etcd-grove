@@ -131,7 +131,10 @@ variable [MemStorReg GF]
 proves from `bootstrap`'s cores): `bootstrapContractF` with `wal.bootRes cfg` replaced by the leftovers and the slot,
 the caller's witness, mode and laws added to the pre, and the slot's step to `.first false false true` in the post, at
 the slot's generation `L`, extension instances `X`, phase name `γph`, crashed-side token name `γt0`, key `kr` and keeps
-`KbL`/`KbcL` (`SrvCustody.gen`'s). -/
+`KbL`/`KbcL` (`SrvCustody.gen`'s). (hNS H7, T1, 2026-12-08, coordinator-E #84 7503115653; ledger "hNS H7 T1") The
+slot's generation `L` is the wp's own up to the Go context (as `NewServer.arm.law`'s instance `hG := ⟨G, atCtx L⟩`):
+the contract moves the slot's phase, which opening the slot needs `notCrashed` of `L` for, and code has `notCrashed`
+of its own generation only. -/
 def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString)
     (X : SrvKeepCtx) (L : GooseLocalGS GF) (γph γt0 : GName) (kr : SrvKeepKey GF)
@@ -141,7 +144,10 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
       -- the snapshot directory's map, the caller's witness, the open's mode and the payload's initial resource
       (γd : GName) (kp : SrvKN GF) (KB : Data → Data → IProp GF) (hKB : ∀ Dl Dn, Timeless (KB Dl Dn))
       (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (Ki : IProp GF),
-    ⌜γ.snapLoc id = some γd ∧ ∀ k : SrvKN GF, srvKPayEq k kp → ∀ ph, kr ph k⌝ -∗
+    ⌜γ.snapLoc id = some γd ∧ (∀ k : SrvKN GF, srvKPayEq k kp → ∀ ph, kr ph k) ∧
+      -- (hNS H7, T1) the slot is the code's generation's: `bootstrap` moves it (`srvKeepInv_acc` needs `notCrashed`
+      -- of `L`); dist's instance `hG = ⟨G, atCtx L⟩` meets it by `rfl`
+      hG.goose_localGS = { L with goose_go_local_context := hG.goose_localGS.goose_go_local_context }⌝ -∗
     ({{ R ∗ ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗

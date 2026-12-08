@@ -8,6 +8,63 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-08: hNS H7 T2: the slot's claim on the name `db` (`bkImage.srvDbName`) at half, `memberBackendF.law`'s claim at some fraction (Q4; decided, OK coordinator-E #84 7503227451 after etcd-grove-03's 7503184417)
+
+- **Spec.** `bkImage.srvDbName` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SrvKeep.lean`), which both backend keeps
+  (`bkImage.KeepB`, `bkImage.KeepBc`, dist/crash's `BackendKeep.lean`) and law (O1) of `bootstrapContractK`
+  (`FirstContractK.lean`) name the claim through; `bkImage.memberBackendF.law`'s post
+  (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/BackendImage.lean`). SpecPlan: nothing.
+- **Defect.** `bootstrapContractK`'s success post gives code `bootOkK … (some k.i0)`, whose crash `Hpath` is
+  `backend.bPathQ … srvRowShare J` (half of the claim on `db`), while (O1) puts `srvDbName k` (the whole claim,
+  `own 1`) into the slot's open keep: 1.5 of one claim, so the contract could not be proved (H7 plan Q4,
+  `/shared/tmp/zeldovich-coordinator/nomode-n3/hns/h7-plan.md` §3 T2).
+- **Evidence.** The fractions after the change, each point at most 1 (etcd-grove-03, #84 7503184417; the split of
+  B4-R's `bkNameFQ`, (F), #50 7437431476):
+
+  | State | slot's keep (`srvDbName`) | code's `Hpath` (`bootOkK`, `srvRowShare`) | total |
+  |---|---|---|---|
+  | before the open (`.first` rows, law (O1)) | ½ | the other ½, in hand in the contract; code's at the open | ≤ 1 |
+  | open (`KeepB`) | ½ | ½ | 1 |
+  | closed (`KeepBc`, `.restart true false` / `.stopped`) | ½ | ½ kept by the stopped run, or dropped (affine) | ≤ 1 |
+  | after a crash (rows rebuilt from the crash side) | ≤ ½ | the old generation's ½ gone with it | ≤ ½ |
+
+  The crash side is fraction-generic: `nameCrash_crash` (`backend/FileDur.lean`) takes any `dq` and gives the claim
+  back at it. The users of `memberBackendF.law` (grep `memberBackendF\.law\|memberBackendF_law` over `Proof/`,
+  2026-12-08), none needing `own 1`:
+  - `BackendKeep.lean` `memberBackendF_law_KeepBc`, `memberBackendF_law_KeepB`: the provers (now `iexists DFrac.own
+    (1 : Qp).half, h`);
+  - `MemberFirstFT.lean:183` (`hBF`): drops the claim (`…, Hfile, -, -⟩`);
+  - `MemberKeepSlot.lean:456` (`_hBF`): unused;
+  - `EtcdBootCOff.lean:135,139`: pass the two proved instances.
+  `memberBackend.law`'s second phase's `osNames … (DFrac.own 1) (namesOf V' …)` is the new generation's claim, from
+  the crash rest: unaffected.
+- **Change (before → after).** `srvDbName k`: `osNames k.J (.only [go!"db"]) (DFrac.own 1) h` →
+  `osNames k.J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h` (`srvRowShare`'s value; `InvBoot.lean`, which defines it,
+  is above `SrvKeep.lean`). `memberBackendF.law`'s post: `∃ h, osNames … (DFrac.own 1) h` →
+  `∃ (dq : DFrac) (h : NamesH), osNames … dq h`. Proofs: the five `nameCrash_crash … (DFrac.own 1) h` calls on
+  `srvDbName`'s claim (`BackendKeep.lean` ×4, `MemberBackendF0I.lean`'s `keepBF_crash_left`) pass `½`. Both
+  keeps' meanings change (half the claim); law (O1)'s text is unchanged.
+- **Decision.** OK coordinator-E #84 7503227451 (condition: etcd-grove-03's `KeepBc` answer, 7503184417).
+
+## 2026-12-08: hNS H7 T1: `bootstrapContractK` ties the slot's generation to the wp's own (O-7.0; decided, OK coordinator-E #84 7503115653)
+
+- **Spec.** `bootstrapContractK` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/FirstContractK.lean`), the contract of
+  `MemberDir.bootContract (gen, fresh)` and the body of theorem A's open law `bootstrap.firstK.law` (`hBK`).
+- **Defect.** The contract quantifies the slot's generation `L` independently of the wp's `hG.goose_localGS`. The
+  contract moves the slot's phase (`srvKeepPh … (.first false false true)` in the post), which opening the slot needs
+  `notCrashed` of `L` for (`srvKeepInv_acc`), and code has `notCrashed` only of its own generation: as stated it is
+  unprovable for `L` other than the code's generation (H7 plan O-7.0).
+- **Evidence.** The only instance: dist's `MemberCrashBoot.lean` (`bootPremiseDistK_of_firstK … ⟨fl, lctx, nh, gs, th,
+  cr⟩ …` at the ambient `hG`), where `hG = ⟨G, atCtx L⟩` and `atCtx L = { L with goose_go_local_context := lctx }`
+  (`MemberGen.lean`), so the tie holds by `rfl`. No axiom reaches `FirstContractK.lean`.
+- **Change (before → after).** The contract's pure premise
+  `⌜γ.snapLoc id = some γd ∧ ∀ k, srvKPayEq k kp → ∀ ph, kr ph k⌝` →
+  `⌜γ.snapLoc id = some γd ∧ (∀ k, srvKPayEq k kp → ∀ ph, kr ph k) ∧
+    hG.goose_localGS = { L with goose_go_local_context := hG.goose_localGS.goose_go_local_context }⌝`.
+  `bootstrap.firstK.law` and `bootPremiseDistK_of_firstK` unchanged in text; `MemberDir.bootContract (gen, fresh)`
+  weaker (one more premise for its caller, the open arm law `hNSF`, which meets it by `rfl` at `atCtx L`).
+- **Decision.** OK coordinator-E #84 7503115653 (T1).
+
 ## 2026-12-07: `srvMu` drops `⌜PathFits (dir/db.tmp)⌝`: `server.defrag` gets it from `bolt.Open(db.tmp)`'s success (#88 option (e), change 3; track i88w, helper H77; decided, OK coordinator-E #88 7473736040)
 
 - **Spec.** etcdapi's server vocabulary (`Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/SrvDefs.lean`):

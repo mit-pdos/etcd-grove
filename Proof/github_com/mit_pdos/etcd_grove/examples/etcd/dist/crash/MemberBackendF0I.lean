@@ -88,7 +88,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
   -- first phase: the crashed tree's entry
-  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own 1) h
+  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own (1 : Qp).half) h
       (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, -⟩
   unfold durNamed at hdb
   -- the body out of the commit invariant, closed on its crashed side

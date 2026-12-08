@@ -418,10 +418,14 @@ namespace bkImage
 /-- **The name `db` of the snapshot directory `k.J` names the backend file `k.i0`, across a crash** (hNS H3, 2026-12-07: moved down here from dist/crash's `BackendKeep.lean`, for the first-start contract's law (O1); name and body unchanged): the name's
 claim and its crash promise at the claim's history (`fileAtCrashF`'s rows at `durNamed`), with the shared mode's
 invariant on the run's roots (`nameCrash_crash` opens it; K-5) and the program's file-system instances (`srvKNOk`'s
-`theFs` fact: the new generation's `fileHolds` is at them; K-5). -/
+`theFs` fact: the new generation's `fileHolds` is at them; K-5). (hNS H7, T2, 2026-12-08, coordinator-E #84 7503227451
+after etcd-grove-03's 7503184417; ledger "hNS H7 T2") **Half of the claim** (`srvRowShare`'s value, `InvBoot.lean`,
+which this module does not import): code holds the other half (`bootOkK`'s crash `Hpath`, `bPathQ … srvRowShare`), as
+B4-R's `bkNameFQ` splits the restart's; both backend keeps (`KeepB`, `KeepBc`) name the claim only through this. -/
 def srvDbName (k : SrvKN GF) : IProp GF :=
   iprop(⌜∃ c, theFs GF = some c⌝ ∗ osSharedInv k.h.R ∗
-    ∃ h : NamesH, osNames k.J (.only [go!"db"]) (DFrac.own 1) h ∗ nameCrash h k.J go!"db" (durNamed k.i0))
+    ∃ h : NamesH, osNames k.J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗
+      nameCrash h k.J go!"db" (durNamed k.i0))
 
 end bkImage
 
