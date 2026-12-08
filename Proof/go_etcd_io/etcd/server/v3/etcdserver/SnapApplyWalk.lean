@@ -353,11 +353,11 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · iPkgInit
   ihave #HtpS := isServerM_termPos srvTermPos_of_cluster_holds s γ ci TM E ρ γr $$ Hsrv
   ihave #Hhooks := hooksOk_server_fut (Rw := TRow.triv) hOn hSave hPut hBUR hID hName hSafe γr.raft.raft.cl γ π0 ci d.P
-    (fun _ => mvcc.api.mvccW gx') hk lgh hP.2.2.1 hP.2.2.2 $$ [$Hspkg $Hbpkg $Hschpkg $Hcipkg $Hbh $Hisci $HtpS $Hinv]
+    (fun _ => mvcc.api.mvccW gx') hk lgh hP.2.2.1 hP.2.2.2 (srvLink γr.raft.raft ρ.lw) $$ [$Hspkg $Hbpkg $Hschpkg $Hcipkg $Hbh $Hisci $HtpS $Hinv]
   -- (2026-11-06, `notes/begin-tok-plan.md`) `OpenSnapshotBackend`'s instance, from the server's bound
   ihave %Htb0 : ⌜threadBound GF ≤ backend.rdPoolN⌝ $$ [Hsrv]
   · iunfold isServerM at Hsrv
-    icases Hsrv with ⟨-, -, -, -, -, -, %h, -⟩
+    icases Hsrv with ⟨-, -, -, -, -, -, -, %h, -⟩
     ipureintro; exact h
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by unfold backend.rdPoolN at Htb0; omega⟩
   -- (#30, 2026-11-22) and its receipt bound, `backend.New`'s
@@ -383,7 +383,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- counted stock (`backend.newPostK_pool`), within the server's thread bound (`isServer`'s)
   ihave %Hrdb : ⌜threadBound GF ≤ backend.rdPoolN⌝ $$ [Hsrv]
   · iunfold isServerM at Hsrv
-    icases Hsrv with ⟨-, -, -, -, -, -, %h, -⟩
+    icases Hsrv with ⟨-, -, -, -, -, -, -, %h, -⟩
     ipureintro; exact h
   -- (2026-11-29, the meta-read fix) the pool from `rdPoolN - 1` of them, one spare: the apply
   -- thread's meta reader's slot of the new backend
@@ -505,7 +505,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   imod (haveI := HwOkF.1; haveI := HwOkF.2.1;
     srvApi.applyKV_free E _ (fun h => absurd h hns) wn ua x) $$ [HwTie HaKV] with HaKV
   · iframe HwTie HaKV
-  ihave HaKV : apply.applyKV E Ch ua x $$ [HaKV]
+  ihave HaKV : apply.applyKV E (srvApi.srvChan γ ρ.lw) ua x $$ [HaKV]
   · iExactEq HaKV; rw [hEw]
   iunfold apply.applyKV at HaKV
   icases HaKV with ⟨%up, %Hup, HuOwn, HkvOwn, HcO⟩
@@ -781,8 +781,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · iunfold isServerCI; iframe Hcif Hisci
     rw [show bootEnded (GF := GF) (γ.withPh π') = bootEnded γ from rfl]
     iframe Hend
-    rw [show consInv (GF := GF) (γ.withPh π') = consInv γ from rfl]
-    iexact Hinv
+    iExactEq Hinv; rfl
   wp_apply hGTP s (γ.withPh π') ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl π' d'.γB d.P) $$ [$HCI'] as %g ⟨%Hgnn, #HhkS⟩
   wp_apply hSTP d'.γB d.P (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh π') (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be
       (1 : Qp).half func.nil g $$ [HnOh HnH Hwb1] as ⟨HnOh, HnH⟩
@@ -800,12 +799,12 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
         #d'.be) $$ [Hown HmB']
   · iunfold applyBackend; iframe Hown
     iapply (applyMeta_of_at (γ.withPh π') d'.γB d.P d'.be _ rfl rfl) $$ HmB'
-  wp_apply (wp_ci_get (Rw := TRow.triv) hCIg _ (γ.withPh π') ci _ rt s' rfl) $$ [Hst Hab' Hrtm]
+  wp_apply (wp_ci_get (Rw := TRow.triv) hCIg _ (γ.withPh π') ci _ rt s' rfl (srvLink γr.raft.raft ρ.lw)
+      (lkMoveK_srvLink (γ.withPh π') γr.raft.raft ρ.lw)) $$ [Hst Hab' Hrtm]
       as ⟨Hst, Hab', Hrtm⟩
   · iframe #; iframe Hst Hab' Hrtm
     isplitr
-    · rw [show consInv (GF := GF) (γ.withPh π') = consInv γ from rfl]
-      iexact Hinv
+    · iExactEq Hinv; rfl
     -- (keepfix (c) step 1, #50) the loaded pair, the image's, at the mirror
     iright; imodintro
     iunfold srvCIP
