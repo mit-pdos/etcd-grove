@@ -483,7 +483,7 @@ def lpOk (E : AEnv GF) (lp : GoInterface) : IProp GF :=
       {{ claimHalf E cl ∗ lrOwn E }} (App (Val #(methods li.ty go!"LeaseClaimCurrent" li.v)) (Val #claim))
       {{ (b : Bool), RET #b; ⌜claim ≠ W64 0 → b = decide (claim = cl)⌝ ∗ claimHalf E cl ∗ lrOwn E }}) ∗
     □ (∀ (member cl : w64) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-      {{ claimHalf E cl ∗ lrOwn E ∗ E.BkTie B ∗ mvcc.api.hookIs B E.f ∗ bkWT B ∗ bkRT B ∗
+      {{ claimHalf E cl ∗ lrOwn E ∗ E.BkTie B ∗ mvcc.api.hookIs B E.f ∗ bkWT B ∗ bkWT B ∗ bkRT B ∗
           srvApi.csContractA (E.Pk B) E.f Pre Q Post }}
         (App (Val #(methods li.ty go!"ApplyLeasePrimary" li.v)) (Val #member))
       {{ RET #(); Post ∗ claimHalf E (cl + W64 1) ∗ lrOwn E ∗ E.BkTie B ∗ bkRT B }}))

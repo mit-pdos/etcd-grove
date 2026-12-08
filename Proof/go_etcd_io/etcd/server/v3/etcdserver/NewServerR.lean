@@ -977,7 +977,7 @@ theorem NewServer.wp_proofRG
       recs (tableReq (appliedTableM ρ.rd A)) (appliedTableM ρ.rd A).ids γl trivial HlP hrecs hreq
       hperm.symm)
     $$ [Hopen Hwl Hrbo Hlslot]
-    as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, -, #Hlexp, #Hlgd, Hlrd, Hlown, HlWt, HlEv,
+    as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, -, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv,
       Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩⟩
   · iframe HB Hclok
     iunfold backend.rbOwn at Hrbo
@@ -1125,7 +1125,7 @@ theorem NewServer.wp_proofRG
   icases replicate_take1 _ _ (by omega) $$ Hlrds with ⟨Hlrd2, Hlrds⟩
   -- (the lease-src plan) the rest in the lessor's reader pool, which the lease service's calls
   -- borrow from with their thread tokens (`threadBound GF ≤ 2 ^ 28`)
-  imod lease.lessorRdPool_init γl ⊤ _ (by omega) $$ Hlrds with #HlPool
+  imod lease.lessorRdPool_init γl ⊤ _ (by omega) $$ [$HlPA $Hlrds] with #HlPool
   have HstN := backend.rdStockN_val
   have hsv : mvcc.api.storageVal (mvcc.api.etcdStorage ({ d with cm := true } : mvcc.KBReal)) =
       srvBeIface d.be := mvcc.api.etcdStorage_val _

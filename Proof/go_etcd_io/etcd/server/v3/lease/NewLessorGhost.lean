@@ -152,7 +152,7 @@ theorem recover_locks (γl : GName) (γr : LessorRdNames) (mt : w64) (x : w64 ×
   rw [hmax, List.replicate_succ]
   icases (BigSepL.bigSepL_cons (PROP := IProp GF)).1 $$ HexRs with ⟨HexR, HexRest⟩
   icases sync.ownRWMutex_guard _ _ $$ HexR with ⟨-, #HexG⟩
-  imod slotsPool leaseExpPoolN (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) E $$ HexRest
+  imod leaseExpPool_init γl (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) E $$ [$Hrd $HexRest]
     with #Hpe
   -- the lease's lock, its slots: the owner's and the pool's
   icases ptsto_halves_split _ sm $$ HiS with ⟨HiS, HiS'⟩
@@ -381,7 +381,9 @@ quarter in the readers' invariant, a half for the owner, a quarter for `le.mu`),
 windows' list (empty: half in the invariant, a quarter each for the owner and the tie), `demotec`'s
 ghost variable at `nil` (half in its invariant `demoteOuter`, half for `le.mu`), the notifier's cell
 (idle: half the field, the notifier, `γk` whole; the shares' variable `γx` whole for `le.mu`, the
-loop's token `γy`), the mode `mono`; and the readers' invariant. -/
+loop's token `γy`), the mode `mono`; (lease-timing, 2026-12-08) the reader pool's loan count at `0` (`lrnPool`) and its stock flag at
+`false` (`lrnStock`); and the
+readers' invariant. -/
 theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64) × Loc)) (mono : Bool)
     (rq : w64 → w64) (γS : GName) (Sm : GMap Loc (GMap LeaseItem Unit))
     (hnd : (xs.map (·.1.1)).Nodup) (hnd2 : (xs.map (·.2)).Nodup)
@@ -403,7 +405,8 @@ theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64)
       monoListAuthOwn γr.2.2.2.2.2.1 Qp.quarter ([] : List LWinRec) ∗
       monoListAuthOwn γr.2.2.2.2.2.1 Qp.quarter ([] : List LWinRec) ∗
       ghostVar γr.2.2.2.2.2.2.1 (1 : Qp).half chan.nil ∗
-      ghostVar γr.2.2.2.2.2.2.2.1 (1 : Qp) () ∗ token γr.2.2.2.2.2.2.2.2.1 := by
+      ghostVar γr.2.2.2.2.2.2.2.1 (1 : Qp) () ∗ token γr.2.2.2.2.2.2.2.2.1 ∗
+      ownTokAuth (lrnPool γr) 0 ∗ dghostVar (lrnStock γr) (DFrac.own 1) false := by
   iintro ⟨HSa, #Hids, #Httls, Hnf, Hnot⟩
   have hqq : (1 : Qp).half.half = Qp.quarter := Subtype.ext (by simp; grind)
   have hq2 : Qp.quarter + Qp.quarter = (1 : Qp).half := Subtype.ext (by simp; grind)
@@ -460,11 +463,14 @@ theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64)
   imod (ghostVar_alloc (GF := GF) false) with ⟨%γk, Hk⟩
   imod (inv_alloc notifN ⊤ (notifCell (GF := GF) lp γx γy γk)) $$ [Hnf Hnot Hk] with #Hninv
   · inext; iunfold notifCell; ileft; iexists np, false; iframe Hnf Hnot Hk
+  -- (lease-timing) the lessor's reader pool's loan count, its name pinned with the others
+  imod ownTokAuth_alloc (GF := GF) with ⟨%γlp, Hlp⟩
+  imod (dghostVar_alloc (GF := GF) false) with ⟨%γls, Hls⟩
   -- the readers' invariant
-  imod (inv_alloc lessorRdN ⊤ (lessorRdBody (GF := GF) (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk)))
+  imod (inv_alloc lessorRdN ⊤ (lessorRdBody (GF := GF) (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls)))
     $$ [Hh3 HSa2 HU2 Hw1 HQ] with #Hrinv
   · inext
-    iapply recSnap_rdBody (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk) mt xs Sm Q rq hnd hnd2 hSm hSm2
+    iapply recSnap_rdBody (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls) mt xs Sm Q rq hnd hnd2 hSm hSm2
       (fun id r h => by
         rcases HQ1 id r h with h | ⟨-, h1, h2⟩
         · simp at h
@@ -472,10 +478,10 @@ theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64)
     rw [← hqq]
     iframe Hh3 HSa2 HU2 Httls Hids Hw1 HQ
   imodintro
-  iexists (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk)
+  iexists (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls)
   isplitr
   · ipureintro; exact ⟨rfl, rfl⟩
-  iframe Hrinv Hninv Hdinv Hh1 Hh2 Hidx HSa1 HU1 Hw2 Hw3 Hd1 Hx Hy
+  iframe Hrinv Hninv Hdinv Hh1 Hh2 Hidx HSa1 HU1 Hw2 Hw3 Hd1 Hx Hy Hlp Hls
   iexact HQe
 
 end lemmas

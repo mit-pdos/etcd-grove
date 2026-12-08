@@ -28,8 +28,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 /-- **`le.Expired(id)`** (lease-fix5, 2026-12-08): read-locked, the lease map's lease of `id` and, if
 there is one, its `expired()` (`Remaining() <= 0`), both under the lock, so that no `Renew`'s locked
 check-and-refresh falls between them (`notes/lease-fix5-race.md`). In `Lookup`'s vocabulary (a reader
-slot `lessorRd` and a lower bound `m` of the lessor's history), with `Lease.expired`'s token (the
-lease's reader slot for `Remaining`, `levelTok leaseLvl`, and the thread bound). The result:
+slot `lessorRd` and a lower bound `m` of the lessor's history), with the loan of the lessor's reader pool
+the slot was borrowed for (`lessorLoan`; lease-timing, 2026-12-08: the thread's level-0 token is the lessor
+pool's, so `Lease.expired` borrows the lease's expiry slot with the loan, `leaseSlotRight`,
+`notes/lease-fix5-race.md` "Levels"), and the thread bound. The result:
 * `false`, or the lease map of an index no earlier than `m` has a lease `l` of `id`
   (`leaseLiveFrom`), as `Lookup`'s second disjunct;
 * if `true`, the deployment premise `leasesNoExpiry` is false (`Lease.expired`'s first fact), and
@@ -40,9 +42,9 @@ lease's reader slot for `Remaining`, `levelTok leaseLvl`, and the thread bound).
 abbrev lease.lessor.Expired.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (id : w64) (m : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
-      lessorRd lp γl ∗ lessorLb γl m ∗ levelTok leaseLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
+      lessorRd lp γl ∗ lessorLb γl m ∗ lessorLoan γl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Expired")) (Val #id))
-  {{ (b : Bool), RET #b; lessorRd lp γl ∗ levelTok leaseLvl ∗
+  {{ (b : Bool), RET #b; lessorRd lp γl ∗ lessorLoan γl ∗
       ⌜b = true → ¬ leasesNoExpiry⌝ ∗
       (⌜b = false⌝ ∨ ∃ l : Loc, isLeaseObj γl l ∗ leaseLiveFrom γl m id l ∗
         ∃ (τn : Nat) (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor),

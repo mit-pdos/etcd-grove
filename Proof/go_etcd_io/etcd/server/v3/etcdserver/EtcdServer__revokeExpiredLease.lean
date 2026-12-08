@@ -3,8 +3,8 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__revokeExpiredLea
 stage B, #90, 2026-12-06; the first slice, safety): the own claim's `Load` (`ErrNotPrimary` at 0), the
 lessor's `Expired(lid)` (lease-fix5, 2026-12-08: until then `Lookup(lid)` and the lease's `Remaining()`
 outside the lock), through the real lessor `lessorOk` exposes (its reader pool's slot, at a thread
-token's level 0; the lease's token `Expired` also takes is the `sorry` below, `notes/lease-fix5-race.md`,
-"Levels"), then the tagged revocation's
+token's level 0, and the pool's loan, which `Expired` also takes for the lease's expiry slot:
+`notes/lease-fix5-race.md`, "Levels"), then the tagged revocation's
 `raftRequest`, through `reqPropOk`'s revocation form (`revokePropOk`, which admits any claim: ledger
 2026-12-07). Lean-first.
 -/
@@ -79,8 +79,8 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   icases Hinv' with ⟨-, #Hpin, -, #Hrdi⟩
   iapply fupd_wp
   imod lease.lessorLb_get γl ⊤ (fun _ _ => CoPset.mem_full) $$ Hrdi with ⟨%m, #Hmlb⟩
-  imod lease.lessorRdPool_borrow γl ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool H0]
-    with ⟨Hrdo, Hback⟩
+  imod lease.lessorRdPool_borrowLoan γl ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool H0]
+    with ⟨Hrdo, Hloan⟩
   · iframe #; iframe
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 Hrdo with Hrdo
   imodintro
@@ -88,19 +88,16 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   icases Hrdo with ⟨%lp', #Hpin', Hrd⟩
   ihave %Heq := lease.lessorPin_agree γl lp lp' $$ [$Hpin $Hpin']
   subst Heq
-  -- the lease's reader token `Expired` takes beside the lessor's slot: the thread's one level-0 token
-  -- is lent to the lessor's pool, and the lease's pool is at the same level (`leaseLvl = lessorLvl = 0`):
-  -- the open level question (`notes/lease-fix5-race.md`, "Levels")
-  ihave HlT : (levelTok lease.leaseLvl : IProp GF) $$ []
-  · sorry
+  -- `Expired` takes the loan too: its `expired()` borrows the lease's expiry slot with it (the thread's
+  -- one level-0 token is the lessor pool's; `notes/lease-fix5-race.md`, "Levels")
   (try wp_auto)
-  wp_apply (hExp lp γl lid m) $$ [$Hrd $HlT] as %ex ⟨Hrd, -, -, -⟩
+  wp_apply (hExp lp γl lid m) $$ [$Hrd $Hloan] as %ex ⟨Hrd, Hloan, -, -⟩
   · iframe Hinv Hmlb
     ipureintro; exact Hbound
   -- the slot back, for the level token
   iapply fupd_wp
-  imod Hback $$ [Hrd] with H0
-  · iunfold lease.lessorRdOf; iexists lp; iframe Hpin Hrd
+  imod lease.lessorRdPool_giveBackLoan γl ⊤ (fun _ _ => CoPset.mem_full) $$ [Hloan Hrd] with H0
+  · iframe Hloan; iunfold lease.lessorRdOf; iexists lp; iframe Hpin Hrd
   imodintro
   irename H0 => Htok
   (try wp_auto)

@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 /-- **`l.expired()` of a lease of a lessor's map, under the lessor's lock** (`leaseMetaAt id l q e oa`,
 the lock's share of the lease, at its expiry `e` and anchor `oa`): `Remaining()` (`lease.go:117-124`,
-which read-locks `l.expiryMu` with a slot of the lease's pool: the level-0 token and the thread bound,
+which read-locks `l.expiryMu` with a slot of the lease's pool: a right to one, `T`, and the thread bound,
 as `Remaining.spec`) compared with `0`. If the result is `true`:
 * the deployment premise `leasesNoExpiry` is false (`true` means the clock is past the lease's
   expiry while the program runs, which `leasesNoExpiry` excludes: its trust boundary,
@@ -43,11 +43,11 @@ S5 stage A an axiom, whose clock content `time.Until.atomicSpec` now gives
 (`notes/axiom-review/lease-expired-payload.md`). -/
 abbrev lease.Lease.expired.spec : Prop :=
   ∀ (γl : GName) (l : Loc) (id : w64) (q : Qp) (e : _root_.Perennial.time.Time)
-    (oa : Option Clock.ClockAnchor),
+    (oa : Option Clock.ClockAnchor) (T : IProp GF), leaseSlotRight γl T →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ isLeaseObj γl l ∗
-      leaseMetaAt id l q e oa ∗ levelTok leaseLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
+      leaseMetaAt id l q e oa ∗ T ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
     (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"expired")) (Val #()))
-  {{ (b : Bool), RET #b; leaseMetaAt id l q e oa ∗ levelTok leaseLvl ∗
+  {{ (b : Bool), RET #b; leaseMetaAt id l q e oa ∗ T ∗
       ⌜b = true → ¬ leasesNoExpiry⌝ ∗
       (⌜b = false⌝ ∨ ∃ τn : Nat, realTimeLb τn ∗
         ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝) }}

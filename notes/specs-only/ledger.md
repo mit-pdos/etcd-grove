@@ -91,8 +91,15 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Who loses what.** Nothing: a new disjunct (a weaker precondition). Its extra fact `isKvL` is one only a dist client of an
   auth-off view has (an in-process client's members are tied by `kvSame`, which omits `lm`: the ledger's "third part"), so
   no in-process client gains a claim. Callers' statements are unchanged; their proofs pick C by one more `ileft`.
+- **As ported onto lean (lease-s5b, 2026-12-08).** Narrower than the text above: `txnPlainL` = `txnLeased ∧
+  txnNoKeep` in place of `txn.txnLeased` (lean's member spec admits a leased write only when it keeps no key's lease,
+  kvscw P5); `KVOp.inWO wl` outside the arms (lean's bound before the refusal disjunction, shared by every arm); the
+  arm inside the refusal disjunction and `□?dup`, as lean's three arms; lean's plain write arm (`txn.txnPlainK`)
+  unchanged. So D reads `⌜txn.txnReadonly tw = false ∧ γ.lm = .revocable ∧ txnPlainL tw⌝ ∗ client.isKvL kv γ wl dup ∗
+  AU … (kvOpStep (.txn tw)) … COMM Q σ`.
 - **Decision.** planned by lease-timing, 2026-12-08 (the step after (c): "a client-facing leased `txn.Commit`, a
-  dist-only registration at `etcdTxnSpecVL`"); the statement is pending coordinator-E's OK (#90, 7504736862).
+  dist-only registration at `etcdTxnSpecVL`"); the ported text OK coordinator-E #90 7510271590, superseding
+  7504736862.
 
 ## 2026-12-08: real auth-off leased transactions, third part (option (c)): the dist view's `Txn` entry admits a leased transaction at the revocable lease mode, and `Serve_dist.kvNR.law` ties the member's KV names to the view's by `kvCongr` (lease timing #90, step 2 of the Grant ripple track; the plan of the entry "first part" below)
 
@@ -28579,3 +28586,61 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   These are read by `bootstrappedRaft.newRaftNode.spec` and by `NodeStartSpec` (the statement of
   `raftNode_of_StartNode.law` and of the exported `server_raft_node_start`), at `ln = some l` only. At `ln = none`,
   the solo and restart callers, nothing changes. No axiom reaches them (the collection scans them too).
+
+## 2026-12-08: `lessor.Expired.spec` takes the lessor pool's loan, not a second level-0 token; `Lease.Remaining.spec`/`Lease.expired.spec` take either; `NewLessor`'s post gives the pool's pinned name (lease-timing, #90; `notes/lease-fix5-race.md`, "Levels")
+
+- **Spec.** `lease.lessor.Expired.spec`, `lease.Lease.Remaining.spec`, `lease.Lease.expired.spec`, and the posts of
+  `lease.NewLessor.spec`/`.specAt` and `lease.newLessor.spec`/`.specAt` (`Spec/go_etcd_io/etcd/server/v3/lease/`).
+- **Defect.** `Expired` holds the lessor's reader slot (`le.mu.RLock`, borrowed from the lessor's pool with the
+  thread's level-0 token) while `l.expired()` read-locks the lease's `expiryMu`, whose pool also lends at level 0.
+  `revokeExpiredLease.spec` gives its thread one `levelTok 0`; `Expired.spec` asked for a second
+  (`levelTok leaseLvl`), which nothing supplies (the marked `sorry` in `revokeExpiredLease`'s proof).
+- **Evidence.** `server/lease/lessor.go` (lease-fix5): `Expired` calls `l.expired()` inside its read lock; the proof's
+  open level question (`notes/lease-fix5-race.md`, "Levels").
+- **Change (as made).**
+  - `Expired.spec`: pre `… ∗ lessorLb γl m ∗ levelTok leaseLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝` →
+    `… ∗ lessorLb γl m ∗ lessorLoan γl ∗ ⌜…⌝`; post `lessorRd lp γl ∗ levelTok leaseLvl ∗ …` →
+    `lessorRd lp γl ∗ lessorLoan γl ∗ …`. `lessorLoan γl` is the loan `lessorRdPool_borrowLoan` gives for the slot.
+  - `Remaining.spec`, `expired.spec`: `∀ … (oa)` → `∀ … (oa) (T : IProp GF), leaseSlotRight γl T →`, and
+    `levelTok leaseLvl` → `T` in pre and post (`leaseSlotRight γl T := T = levelTok leaseLvl ∨ T = lessorLoan γl`).
+    Callers with the level-0 token pass `_ (.inl rfl)`.
+  - `NewLessor`/`newLessor` (both forms): the post gains `lease.lessorPoolAuth γl` after the reader slots (the
+    lessor pool's loan count at `0`, its name pinned in the lessor's reader-side names); `lessorRdPool_init` takes it.
+  - Internals: a lease's expiry pool (`leaseExpPool`, in `isLeaseObj`) lends for a level-0 token or for a lessor
+    loan; its invariant (`leaseExpBody`) holds the deposited loans, bounded with the lessor pool's level-0 tokens
+    (`leaseExp_borrow`).
+- **Decision.** Approved by lease-timing (the handoff's design); lessor-internal. No spec above the lessor changes
+  (`revokeExpiredLease.spec`, `Renew.spec`, `Promote.spec`, `Leases`' callers, `LeaseHandler` as before).
+
+## 2026-12-08: fix8's promote branch: a second write-back token for `ApplyLeasePrimary`, from the entry's unused admin tokens (`apply.lpWT`) (lease-timing, #90 7509175776)
+
+- **Spec.** `EtcdServer.ApplyLeasePrimary.spec`; `apply.lpOk`'s `ApplyLeasePrimary` triple (`apply/InvUber.lean`);
+  `apply.uberApplier.Apply.spec`, `apply.uberApplier.dispatch.spec`; the derived statement `apply.Apply.specRec`
+  (`apply/ApplyRec.lean`). Not the latest-state statements (`kvSpecL`, `DispatchKVL`): their premise `authKVKind`
+  excludes a lease-primary request.
+- **Defect.** fix8 (`notes/lease-fix8-replay-promote.md`): on a claim of this member's own, `ApplyLeasePrimary` runs
+  `s.Backend().ForceCommit()` after the apply's `tx.Unlock()`, then `leasePromote`. `backend.ForceCommit.spec` takes a
+  write-back token (`wbTok`); the spec gives one (`apply.bkWT d`), which `Unlock` consumes. The promote branch was a
+  marked `sorry`.
+- **Evidence.** `server/etcdserver/server.go` at `lease-fix9` `84bbc6b`; `ForceCommit.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/backend/backend__ForceCommit.lean`).
+- **Where the token comes from.** With auth on (the only case: `apply.wp_proof`'s off case is vacuous),
+  `EtcdServer.apply` takes three write tokens per entry from `srvWTPool` with step receipts (`srvWTPool_take_extraOn`)
+  and passes them as `applyEntryNormal.specOn`'s `apply.adminWTs E`; a lease-primary request is not admin
+  (`leasePrimaryKindOk`: `needAdminPermission rq = false`), so they go unused on its KV path. `applyEntryNormal`'s
+  proof passes one of them. No spec above `uberApplier.Apply` changes, and the owner's budget is unchanged (no new
+  take; `etc/bounds-check.py` counts unchanged).
+- **Change (as made).**
+  - New (`apply/Chain.lean`): `apply.lpWT E rq := if dispatchKind rq = .leasePrimary then bkWTFor E else True`
+    (as `apply.revokeOwn`).
+  - `uberApplier.Apply.spec`, `dispatch.spec`, `Apply.specRec`: pre `… ∗ apply.revokeOwn E rq ∗ …` →
+    `… ∗ apply.revokeOwn E rq ∗ apply.lpWT E rq ∗ …`; posts unchanged (consumed). `kvOwnPre` and its 18 other users
+    unchanged.
+  - `apply.lpOk`'s triple: `… ∗ bkWT B ∗ bkRT B ∗ …` → `… ∗ bkWT B ∗ bkWT B ∗ bkRT B ∗ …`; post unchanged.
+  - `ApplyLeasePrimary.spec`: `… ∗ apply.bkWT d ∗ apply.bkRT d ∗ …` → `… ∗ apply.bkWT d ∗ apply.bkWT d ∗ apply.bkRT d ∗ …`;
+    post unchanged.
+- **Axioms.** `lpOk` is in `uberIs`, which `isServerReadM` reaches (`srvKVInvsU → srvUberOn → srvUberBase →
+  uberBaseAuth`): the deep fingerprints of `Serve_dist.wp_proof`, `NewPeerHandler_dist.wp_proof` and the
+  `EtcdServer.leaseTimeToLive`/`rangeStream` axioms move; their statements' text does not.
+- **Decision.** Coded ahead of review on the coordinator's instruction (#90 7509175776); revert if review asks for
+  another shape.

@@ -55,7 +55,7 @@ abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
       dghostVar E.γck (DFrac.own (1 : Qp).half) c ∗
       -- (G1(a) part 2, ledger 2026-12-08) the apply thread's half of the backend's open-value keys' flag
       (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗
-      E.BkTie d ∗ dghostVar E.γbe dq (bkKey d) ∗ backend.plHookRO d.γB E.f ∗ apply.bkWT d ∗ apply.bkRT d ∗
+      E.BkTie d ∗ dghostVar E.γbe dq (bkKey d) ∗ backend.plHookRO d.γB E.f ∗ apply.bkWT d ∗ apply.bkWT d ∗ apply.bkRT d ∗
       srvApi.csContractA (E.Pk d) E.f Pre Q Post }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ApplyLeasePrimary")) (Val #member))
   {{ RET #(); Post ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half) (c + W64 1) ∗

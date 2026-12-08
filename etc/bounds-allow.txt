@@ -12,6 +12,7 @@ stock ^Proof/go_etcd_io/etcd/server/v3/storage/backend/BmStock\.lean$  # (backen
 # The lessor's reader pool, made of its lock's spare slots by the lock's owner, the lease package
 # (the lease-src plan, 2026-11-02).
 stock ^Proof/go_etcd_io/etcd/server/v3/lease/RdPool\.lean$
+stock ^Proof/go_etcd_io/etcd/server/v3/lease/InvLessor\.lean$ decl=^lessorRdPool_make$  # (lease-timing 2026-12-08) `RdPool`'s stocking, moved beside the pool's invariant
 # (prove-ps2-newlessor3, 2026-11-21) The lessor's constructor and its expiry loop (`runLoop`,
 # `revokeExpiredLeases`, `findExpiredLeases`, `Lease.expired`): the constructor's forked loop (`runLoop`'s
 # `findExpiredLeases`) calls `l.expired()` → `Remaining()`, borrowing from the leases' `expiryMu` pools
