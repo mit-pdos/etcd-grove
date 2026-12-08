@@ -63,15 +63,15 @@ theorem wp_runClient :
     EtcdGrove.lintest.runClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lintest.runClient.wp_proof
 
-theorem wp_RunLin2Chk [HasExt clockExt] :
+theorem wp_RunLin2Chk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lintest.RunLin2.specChk (GF := GF) (hG := hG) :=
   EtcdGrove.lintest.RunLin2.wp_proofChk wp_runClient porcupine.wp_CheckOperationsVerbose porcupine.LinearizationInfo.wp_PartialLinearizations wp_orderByLinearization wp_groupOps
 
-theorem wp_RunLin [HasExt clockExt] :
+theorem wp_RunLin [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lintest.RunLin.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lintest.RunLin.wp_proof wp_RunLin2Chk
 
-theorem wp_Run [HasExt clockExt] :
+theorem wp_Run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lintest.Run.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lintest.Run.wp_proof wp_RunLin
 

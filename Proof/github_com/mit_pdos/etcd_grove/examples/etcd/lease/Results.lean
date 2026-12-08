@@ -42,7 +42,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.lease.Assumptions]
 
 /-- **`Main` does not panic** (`MainLinked.lean`'s `etcd_lease.wp_Main`). -/
-theorem leasekv_Main [HasExt clockExt] [HasExt reflectExt] :
+theorem leasekv_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_lease.Main.spec (GF := GF) (hG := hG) :=
   etcd_lease.wp_Main
 

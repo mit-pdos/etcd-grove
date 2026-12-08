@@ -30,7 +30,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [π : NetProtoGS] [σs : NetSlotGS]

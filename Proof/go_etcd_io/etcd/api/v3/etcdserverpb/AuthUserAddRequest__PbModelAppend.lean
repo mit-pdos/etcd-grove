@@ -48,6 +48,14 @@ instance authUserAddReq_ite_persistent2 (P Q : IProp GF) [Persistent P] [Persist
     Persistent (if b = true then P else Q) := by
   cases b <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> infer_instance
 
+theorem authUserAddReqSubFresh_uao3 (ph : Loc) (c : AuthUserAddReqC) (h : UserAddOptsC) (hc : c.options = some h)
+    (fr : Bool) :
+    (if fr then authUserAddReqSubFresh (GF := GF) ph c else True) ⊢
+      (if fr then userAddOptsFresh ph h else True) := by
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
+  · simp only [↓reduceIte]; unfold authUserAddReqSubFresh; rw [hc]
+
 theorem authUserAddReq_uint_nat_of_sint (X : w64) (n : Nat) (h : sint.Z X = n) : uint.nat X = n := by word
 
 set_option goose.wp.extras true
@@ -72,118 +80,199 @@ theorem AuthUserAddRequest.PbModelAppend.wp_proof
   have hn3 : uint.nat (W64 3) < 2 ^ 61 := by decide
   have hn4 : uint.nat (W64 4) < 2 ^ 61 := by decide
   have ht0 : uint.nat (W64 0) < 8 := by decide
+  have hu0 : uint.nat (W64 0) = 0 := rfl
+  have hu1 : uint.nat (W64 1) = 1 := rfl
+  have hu2 : uint.nat (W64 2) = 2 := rfl
+  have hu3 : uint.nat (W64 3) = 3 := rfl
+  have hu4 : uint.nat (W64 4) = 4 := rfl
   wp_auto
   simp only [decide_eq_false Hl]
   wp_auto
-  obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
   obtain ⟨hn8, hw8, he8⟩ := hm
-  rcases c with ⟨n, w, _ | h, e, u⟩
-  all_goals simp only [optUao, authUserAddReqSize, EtcdPb.optLenSize, Option.map] at hbnd hn8 hw8 he8 ⊢
-  -- `Name` (valid UTF-8: the check passes)
-  all_goals wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl0
-  all_goals wp_if_destruct
-  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
-                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
-                  wp_apply wp_AppendString $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
-                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
-                  wp_apply wp_ValidString
-                  rw [hn8]
-                  try wp_auto))
+  -- `Name` (valid UTF-8: the check passes); each field's bytes joined (`wp_join`) into the bytes so far
+  wp_join iprop(∃ bc : GoSlice, "m" ∷ m_ptr ↦ l ∗ "cached" ∷ cached_ptr ↦ cached ∗ "b" ∷ b_ptr ↦ bc ∗
+      "HN" ∷ l.[etcdserverpb.AuthUserAddRequest, go!"Name"] ↦{dq} c.name ∗
+      "Hb" ∷ bc ↦* (bs ++
+          (if c.name = [] then [] else Wire.tag 1 2 ++ (varintEnc c.name.length ++ c.name))) ∗
+      "Hcap" ∷ ownSliceCap w8 bc (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bc)
+    at next with [m cached b HN Hb Hcap Hkp] as ⟨%bc1, m, cached, b, HN, Hb, Hcap, Hkp⟩
+  · try wp_auto
+    wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl0
+    wp_if_destruct
+    all_goals first
+      | (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+         ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+         wp_apply wp_AppendString $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+         ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+         wp_apply wp_ValidString
+         rw [hn8]
+         try wp_auto
+         wp_join_done
+         iexists _
+         have he : ¬ c.name = [] := by
+           have : c.name.length ≠ 0 := by word
+           intro h; rw [h] at this; exact this rfl
+         rw [if_neg he]
+         simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil, hu0, hu1, hu2, hu3, hu4]
+         iframe
+         try iexact Hkp)
+      | (try wp_auto
+         wp_join_done
+         iexists _
+         have he : c.name = [] := List.eq_nil_of_length_eq_zero (by word)
+         rw [if_pos he]
+         simp only [List.append_nil]
+         iframe
+         try iexact Hkp)
   -- `Password` (valid UTF-8: the check passes)
-  all_goals wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl1
-  all_goals wp_if_destruct
-  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
-                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
-                  wp_apply wp_AppendString $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
-                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
-                  wp_apply wp_ValidString
-                  rw [hw8]
-                  try wp_auto))
+  wp_join iprop(∃ bc : GoSlice, "m" ∷ m_ptr ↦ l ∗ "cached" ∷ cached_ptr ↦ cached ∗ "b" ∷ b_ptr ↦ bc ∗
+      "HW" ∷ l.[etcdserverpb.AuthUserAddRequest, go!"Password"] ↦{dq} c.password ∗
+      "Hb" ∷ bc ↦* (bs ++
+          (if c.name = [] then [] else Wire.tag 1 2 ++ (varintEnc c.name.length ++ c.name)) ++
+          (if c.password = [] then [] else Wire.tag 2 2 ++ (varintEnc c.password.length ++ c.password))) ∗
+      "Hcap" ∷ ownSliceCap w8 bc (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bc)
+    at next with [m cached b HW Hb Hcap Hkp] as ⟨%bc2, m, cached, b, HW, Hb, Hcap, Hkp⟩
+  · try wp_auto
+    wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl1
+    wp_if_destruct
+    all_goals first
+      | (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+         ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+         wp_apply wp_AppendString $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+         ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+         wp_apply wp_ValidString
+         rw [hw8]
+         try wp_auto
+         wp_join_done
+         iexists _
+         have he : ¬ c.password = [] := by
+           have : c.password.length ≠ 0 := by word
+           intro h; rw [h] at this; exact this rfl
+         rw [if_neg he]
+         simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil, hu0, hu1, hu2, hu3, hu4]
+         iframe
+         try iexact Hkp)
+      | (try wp_auto
+         wp_join_done
+         iexists _
+         have he : c.password = [] := List.eq_nil_of_length_eq_zero (by word)
+         rw [if_pos he]
+         simp only [List.append_nil, List.append_assoc]
+         iframe
+         try iexact Hkp)
   -- `Options`
-  all_goals first
-    | (icases Hh with %Hph
-       subst Hph
-       try wp_auto)
-    | (ihave %Hphn : ⌜ph ≠ null⌝ $$ [Hh]
-       · iunfold userAddOptsRoC at Hh; icases Hh with ⟨%H, -⟩; ipureintro; exact H
-       ihave #Hhf := authUserAddReqSubFresh_uao2 ph _ _ _ _ _ cached $$ Hsf
-       try wp_auto
-       try simp only [decide_eq_false Hphn, Bool.not_false]
-       try wp_auto
-       wp_apply (wp_UaoSize ph h cached cached) $$ [$Hpkg $Hh $Hhf] as %k1 ⟨%Hk1, -⟩
-       have hk1 : sint.Z k1 = userAddOptsSize h := Hk1 (by cases cached <;> simp) (by omega)
-       try wp_auto
-       wp_apply (wp_AppendTag _ _ _ _ (by assumption) (by assumption)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
-       ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
-       wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1'⟩
-       ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk1']
-       ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
-       try wp_auto
-       iunfold userAddOptsRoC at Hh
-       icases Hh with ⟨-, #Hhc, #Hhpb, -⟩
-       iunfold userAddOptsCells at Hhc
-       iunfold pbMsg at Hhpb
-       icases Hhpb with ⟨-, ⟨%hus, #HhU, #HhUs⟩, -⟩
-       wp_apply (wp_UaoAppend ph DFrac.discard DFrac.discard hus h b2 _ cached Hphn)
-         $$ [$Hhc $HhU $HhUs $Hb $Hcap] as %b3 ⟨-, -, -, Hb, Hcap, Hk1'⟩
-       ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk1']
-       ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
-       try wp_auto
-       have hlen : (userAddOptsEnc h).length = userAddOptsSize h := by exact userAddOptsEnc_length _
-       simp only [List.length_append, hlen] at Hb2l Hb3l
-       wp_if_destruct
-       all_goals first
-         | (exfalso; word)
-         | (try wp_auto))
+  wp_join iprop(∃ bc : GoSlice, "m" ∷ m_ptr ↦ l ∗ "cached" ∷ cached_ptr ↦ cached ∗ "b" ∷ b_ptr ↦ bc ∗
+      "HH" ∷ l.[etcdserverpb.AuthUserAddRequest, go!"Options"] ↦{dq} ph ∗
+      "Hb" ∷ bc ↦* (bs ++
+          (if c.name = [] then [] else Wire.tag 1 2 ++ (varintEnc c.name.length ++ c.name)) ++
+          (if c.password = [] then [] else Wire.tag 2 2 ++ (varintEnc c.password.length ++ c.password)) ++
+          (match c.options with
+            | none => [] | some o => Wire.tag 3 2 ++ (varintEnc (userAddOptsSize o) ++ userAddOptsEnc o))) ∗
+      "Hcap" ∷ ownSliceCap w8 bc (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bc)
+    at next with [m cached b HH Hb Hcap Hkp] as ⟨%bc3, m, cached, b, HH, Hb, Hcap, Hkp⟩
+  · cases hcx : c.options with
+    | none =>
+      ihave %Hph : ⌜ph = null⌝ $$ [Hh]
+      · try rw [hcx]
+        iunfold optUao at Hh; iexact Hh
+      subst Hph
+      try wp_auto
+      wp_join_done
+      iexists _
+      simp only [List.append_nil]
+      iframe
+      try iexact Hkp
+    | some h =>
+      ihave #Hx : userAddOptsRoC ph h $$ [Hh]
+      · try rw [hcx]
+        iunfold optUao at Hh; iexact Hh
+      ihave %Hphn : ⌜ph ≠ null⌝ $$ [Hx]
+      · iunfold userAddOptsRoC at Hx; icases Hx with ⟨%H, -⟩; ipureintro; exact H
+      ihave #Hhf := authUserAddReqSubFresh_uao3 ph c h hcx cached $$ Hsf
+      have hbnd' := hbnd
+      simp only [authUserAddReqSize, hcx, EtcdPb.optLenSize, Option.map] at hbnd'
+      try wp_auto
+      try simp only [decide_eq_false Hphn, Bool.not_false]
+      try wp_auto
+      wp_apply (wp_UaoSize ph h cached cached) $$ [$Hpkg $Hx $Hhf] as %k1 ⟨%Hk1, -⟩
+      have hk1 : sint.Z k1 = userAddOptsSize h := Hk1 (by cases cached <;> simp) (by omega)
+      try wp_auto
+      wp_apply (wp_AppendTag _ _ _ _ (by assumption) (by assumption)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk1']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      try wp_auto
+      iunfold userAddOptsRoC at Hx
+      icases Hx with ⟨-, #Hhc, #Hhpb, -⟩
+      iunfold userAddOptsCells at Hhc
+      iunfold pbMsg at Hhpb
+      icases Hhpb with ⟨-, ⟨%hus, #HhU, #HhUs⟩, -⟩
+      wp_apply (wp_UaoAppend ph DFrac.discard DFrac.discard hus h b2 _ cached Hphn)
+        $$ [$Hhc $HhU $HhUs $Hb $Hcap] as %b3 ⟨-, -, -, Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk1']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      try wp_auto
+      have hlen : (userAddOptsEnc h).length = userAddOptsSize h := by exact userAddOptsEnc_length _
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      wp_if_destruct
+      all_goals first
+        | (exfalso; word)
+        | (try wp_auto
+           wp_join_done
+           iexists _
+           rw [authUserAddReq_uint_nat_of_sint _ _ hk1]
+           simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil, hu0, hu1, hu2, hu3, hu4]
+           iframe
+           try iexact Hkp)
   -- `HashedPassword` (valid UTF-8: the check passes)
-  all_goals wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl2
-  all_goals wp_if_destruct
-  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
-                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
-                  wp_apply wp_AppendString $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
-                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
-                  wp_apply wp_ValidString
-                  rw [he8]
-                  try wp_auto))
+  wp_join iprop(∃ bc : GoSlice, "m" ∷ m_ptr ↦ l ∗ "cached" ∷ cached_ptr ↦ cached ∗ "b" ∷ b_ptr ↦ bc ∗
+      "HE" ∷ l.[etcdserverpb.AuthUserAddRequest, go!"HashedPassword"] ↦{dq} c.hashedPassword ∗
+      "Hb" ∷ bc ↦* (bs ++
+          (if c.name = [] then [] else Wire.tag 1 2 ++ (varintEnc c.name.length ++ c.name)) ++
+          (if c.password = [] then [] else Wire.tag 2 2 ++ (varintEnc c.password.length ++ c.password)) ++
+          (match c.options with
+            | none => [] | some o => Wire.tag 3 2 ++ (varintEnc (userAddOptsSize o) ++ userAddOptsEnc o)) ++
+          (if c.hashedPassword = [] then [] else
+            Wire.tag 4 2 ++ (varintEnc c.hashedPassword.length ++ c.hashedPassword))) ∗
+      "Hcap" ∷ ownSliceCap w8 bc (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bc)
+    at next with [m cached b HE Hb Hcap Hkp] as ⟨%bc4, m, cached, b, HE, Hb, Hcap, Hkp⟩
+  · try wp_auto
+    wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl2
+    wp_if_destruct
+    all_goals first
+      | (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+         ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+         wp_apply wp_AppendString $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+         ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+         wp_apply wp_ValidString
+         rw [he8]
+         try wp_auto
+         wp_join_done
+         iexists _
+         have he : ¬ c.hashedPassword = [] := by
+           have : c.hashedPassword.length ≠ 0 := by word
+           intro h; rw [h] at this; exact this rfl
+         rw [if_neg he]
+         simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil, hu0, hu1, hu2, hu3, hu4]
+         iframe
+         try iexact Hkp)
+      | (try wp_auto
+         wp_join_done
+         iexists _
+         have he : c.hashedPassword = [] := List.eq_nil_of_length_eq_zero (by word)
+         rw [if_pos he]
+         simp only [List.append_nil, List.append_assoc]
+         iframe
+         try iexact Hkp)
   -- the unknown fields, then the result
-  all_goals
-    wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk1'⟩
-    ihave Hkp := sliceKeep_trans b _ b7 Hwf.1 $$ [$Hkp $Hk1']
-    iapply HΦ
-    rw [authUserAddReqEnc_unfold]
-    simp only []
-    try rw [authUserAddReq_uint_nat_of_sint _ _ hk1]
-    try (have hne : ¬ n = [] := by
-           have : n.length ≠ 0 := by word
-           intro h; rw [h] at this; exact this rfl
-         rw [if_neg hne])
-    try (have he : n = [] := by
-           have : n.length = 0 := by word
-           exact List.eq_nil_of_length_eq_zero this
-         rw [if_pos he])
-    try (have hne : ¬ w = [] := by
-           have : w.length ≠ 0 := by word
-           intro h; rw [h] at this; exact this rfl
-         rw [if_neg hne])
-    try (have he : w = [] := by
-           have : w.length = 0 := by word
-           exact List.eq_nil_of_length_eq_zero this
-         rw [if_pos he])
-    try (have hne : ¬ e = [] := by
-           have : e.length ≠ 0 := by word
-           intro h; rw [h] at this; exact this rfl
-         rw [if_neg hne])
-    try (have he : e = [] := by
-           have : e.length = 0 := by word
-           exact List.eq_nil_of_length_eq_zero this
-         rw [if_pos he])
-    try simp only [show (W64 0 : w64) = 0 from rfl, ite_true]
-    try rw [if_pos (by assumption)]
-    try rw [if_pos (by assumption)]
-    simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil,
-      show uint.nat (W64 2) = 2 from rfl, show uint.nat (W64 3) = 3 from rfl, show uint.nat (W64 4) = 4 from rfl,
-      show uint.nat (W64 0) = 0 from rfl, show uint.nat (W64 1) = 1 from rfl]
-    iframe
+  try wp_auto
+  wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk1'⟩
+  ihave Hkp := sliceKeep_trans b _ b7 Hwf.1 $$ [$Hkp $Hk1']
+  iapply HΦ
+  rw [authUserAddReqEnc_unfold]
+  simp only [List.append_assoc]
+  iframe
 
 set_option maxHeartbeats 400000000 in
 /-- `specFail`: at any content, `nil` only if the strings are valid UTF-8 (`wp_proof`'s code path, a

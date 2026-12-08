@@ -35,7 +35,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
-theorem lease.lessor.scheduleCheckpointIfNeeded.wp_proof [HasExt clockExt]
+theorem lease.lessor.scheduleCheckpointIfNeeded.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hRem : lease.Lease.getRemainingTTL.spec (GF := GF) (hG := hG))
     (hSec : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hLen : lease.LeaseQueue.Len.spec (GF := GF) (hG := hG))

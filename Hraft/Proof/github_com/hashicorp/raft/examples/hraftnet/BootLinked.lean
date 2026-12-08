@@ -63,7 +63,7 @@ include hk
 
 set_option maxHeartbeats 8000000 in
 /-- **`hraftnet`'s first initialization**: through net/rpc's first run, net/rpc's codec unregistered. -/
-theorem boot_hraftnet [HasExt clockExt] [HasExt reflectExt] :
+theorem boot_hraftnet [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     {{ ownInitializing (gOff bootS1 G) }}
       (App (Val examples.hraftnet.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp GF) hraftPkg ∗ net.rpc.codecUnset }} := by

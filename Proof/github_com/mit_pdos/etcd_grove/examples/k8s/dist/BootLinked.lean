@@ -46,7 +46,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [k8s_sem : dist.Assumptions]
 
 /-- **An orchestrator machine on a well-formed deployment**, from its share as `k8s_startG` gives it. -/
-theorem orchBootK [HasExt clockExt] (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat) (σ : state)
+theorem orchBootK [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat) (σ : state)
     (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] [π : NetProtoGS] :
     Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (orchProg d j) σ
@@ -92,7 +92,7 @@ theorem orchBootK [HasExt clockExt] (d : Deployment) (Hfips : crypto.fips140.God
 
 /-- **A client machine on a well-formed deployment**, from its share as `k8s_startG` gives it: the machine's
 registry authority, allocated here, feeds the share's update. -/
-theorem nodeBootK [HasExt clockExt] (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat) (σ : state)
+theorem nodeBootK [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat) (σ : state)
     (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] [π : NetProtoGS] :
     Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (nodeProg d n) σ

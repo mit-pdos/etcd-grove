@@ -45,7 +45,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.authN.Assumptions]
 
 /-- **`Main(k)` does not panic** (`MainLinked.lean`'s `etcd_authN.wp_Main`). -/
-theorem authN_Main [HasExt clockExt] [HasExt reflectExt] :
+theorem authN_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_authN.Main.spec (GF := GF) (hG := hG) :=
   etcd_authN.wp_Main
 

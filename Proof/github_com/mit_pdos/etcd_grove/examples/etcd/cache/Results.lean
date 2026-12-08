@@ -45,7 +45,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.cache.Assumptions]
 
 /-- **`Main` does not panic** (`Link.lean`'s `etcd_cache.wp_Main`). -/
-theorem cachekv_Main [HasExt clockExt] [HasExt reflectExt]
+theorem cachekv_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     [go_etcd_io.etcd.cache.v3.Assumptions] :
     etcd_cache.Main.spec (GF := GF) (hG := hG) :=
   etcd_cache.wp_Main

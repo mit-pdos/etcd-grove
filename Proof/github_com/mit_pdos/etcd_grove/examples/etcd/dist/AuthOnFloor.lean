@@ -384,7 +384,7 @@ theorem etcdTxnSpecVOn_M' (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Per
     (hr : ρ.raft.raft.log = Γ.kv.rlog) (hkr : kvCongr γr.kv Γ.kv) (hhr : γr.kv.hist = Γ.kv.hist)
     (hrr : γr.raft.raft.log = Γ.kv.rlog) :
     ∀ md t Φ Ψe, memberWV T Γ mid ∗ isServerReadM true s E γr ∗ etcdTxnSpecVOn Γ mid md t Φ Ψe ⊢
-      |={⊤}=> etcdTxnSpecOnWL T E ρ γr cid mid md t (fun m => iprop(|={⊤}=> Φ m)) Ψe :=
+      |={⊤}=> client.etcdTxnSpecOnW T E ρ γr cid mid md t (fun m => iprop(|={⊤}=> Φ m)) Ψe :=
   etcdTxnSpecVOn_M hrb authFloorV_M_law_holds T s E ρ γr cid mid Γ hM hk hh hr hkr hhr hrr
 
 end floor

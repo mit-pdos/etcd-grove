@@ -26,7 +26,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.utils.clock.Assumptions]
 
-theorem clock.RealClock.NewTicker.wp_proof [HasExt clockExt] : clock.RealClock.NewTicker.spec (GF := GF) (hG := hG) := by
+theorem clock.RealClock.NewTicker.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : clock.RealClock.NewTicker.spec (GF := GF) (hG := hG) := by
   intro c d hd
   wp_start
   ihave #Hti : isPkgInit (PROP := IProp GF) pkg_id.time $$ []

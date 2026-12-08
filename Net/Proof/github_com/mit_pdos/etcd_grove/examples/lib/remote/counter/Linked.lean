@@ -52,12 +52,12 @@ theorem wp_Gen : Gen.spec (GF := GF) (hG := hG) :=
   Gen.wp_proof github_com.goose_lang.primitive.wp_RandomUint64
 theorem wp_attempt : attempt.spec (GF := GF) (hG := hG) := attempt.wp_proof
 theorem wp_CounterApply : CounterApply.spec (GF := GF) (hG := hG) := CounterApply.wp_proof
-theorem wp_Server [HasExt clockExt] : Server.spec (GF := GF) (hG := hG) :=
+theorem wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Server.spec (GF := GF) (hG := hG) :=
   Server.wp_proof EtcdGrove.lintest.counter.New.wp_proof wp_CounterApply wp_Codec wp_attempt
     EtcdGrove.remote.wp_Serve
-theorem wp_Client [HasExt clockExt] : Client.spec (GF := GF) (hG := hG) :=
+theorem wp_Client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Client.spec (GF := GF) (hG := hG) :=
   Client.wp_proof wp_Codec wp_attempt EtcdGrove.remote.wp_Do EtcdGrove.remote.wp_ServeClient
-theorem wp_Orch [HasExt clockExt] : Orch.spec (GF := GF) (hG := hG) :=
+theorem wp_Orch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Orch.spec (GF := GF) (hG := hG) :=
   Orch.wp_proof wp_Model wp_Codec wp_Gen wp_attempt EtcdGrove.remote.wp_Check
 
 end pkg

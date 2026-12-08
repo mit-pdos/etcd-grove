@@ -30,7 +30,7 @@ variable [sem : go.Semantics] [π : NetProtoGS]
 /-- `time.Now()`: some time, given `time`'s initialization (Perennial's `time.wp_Now`, a theorem
 since Perennial 3afd77e35; it needs `isPkgInit pkg_id.time`, which callers get from their
 package's initialization). -/
-theorem wp_time_Now [HasExt clockExt] [time.Assumptions] : time.Now.spec (GF := GF) (hG := hG) :=
+theorem wp_time_Now [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [time.Assumptions] : time.Now.spec (GF := GF) (hG := hG) :=
   time.wp_Now
 
 theorem bigSepL_bupd_mono {A : Type} (l : List A) :

@@ -43,7 +43,7 @@ variable [π : NetProtoGS] [net.Assumptions] [log.Assumptions]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-theorem Server.Serve.wp_proof [HasExt clockExt]
+theorem Server.Serve.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_Close : net.Listener.Close.spec (GF := GF) (hG := hG))
     (wp_Temporary : net.OpError.Temporary.spec (GF := GF) (hG := hG))

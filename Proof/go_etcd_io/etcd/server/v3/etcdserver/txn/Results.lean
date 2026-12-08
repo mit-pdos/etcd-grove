@@ -67,20 +67,20 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 /-- **`Put` is the client's put** (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/Put.lean`). -/
-theorem put_putKv [HasExt clockExt] : Put.spec (GF := GF) (hG := hG) := wp_Put
+theorem put_putKv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Put.spec (GF := GF) (hG := hG) := wp_Put
 
 /-- **`DeleteRange` is the client's delete**
 (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/DeleteRange.lean`). -/
-theorem deleteRange_filter [HasExt clockExt] : DeleteRange.spec (GF := GF) (hG := hG) := wp_DeleteRange
+theorem deleteRange_filter [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : DeleteRange.spec (GF := GF) (hG := hG) := wp_DeleteRange
 
 /-- `put(ctx, txnWrite, p, prevKV)` (`Txn`'s put, in a write transaction). -/
-theorem put_put [HasExt clockExt] : put.spec (GF := GF) (hG := hG) := wp_put
+theorem put_put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : put.spec (GF := GF) (hG := hG) := wp_put
 
 /-- `deleteRange(ctx, txnWrite, dr)` (`Txn`'s delete, in a write transaction). -/
-theorem deleteRange_deleteRange [HasExt clockExt] : deleteRange.spec (GF := GF) (hG := hG) := wp_deleteRange
+theorem deleteRange_deleteRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : deleteRange.spec (GF := GF) (hG := hG) := wp_deleteRange
 
 /-- `checkPut(trace, txnRead, lessor, p)` (`Txn`'s check of a put, at its read transaction). -/
-theorem put_checkPut [HasExt clockExt] : checkPut.spec (GF := GF) (hG := hG) := wp_checkPut
+theorem put_checkPut [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : checkPut.spec (GF := GF) (hG := hG) := wp_checkPut
 
 end unit1
 
@@ -110,7 +110,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 stated over the client model's selection (`rangeResultClient`: `rangeKvsOk` of `rangeSel` of the
 state read, up to a fast keys-only read's zero lease), for a request whose sort is not cut early
 (`cutEarly`, `issues/etcd-range-sort-none-limit.md`). -/
-theorem range_rangeSel [HasExt clockExt] (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (nd : Bool)
+theorem range_rangeSel [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (nd : Bool)
     (lg : Loc) (kv : GoInterface) (γ : MvccName) (r : Loc) (o : OpFull) (withTotal : Bool)
     (ot : Option Loc) (te : Bool) (Q : MvccState → IProp GF) (hcut : ¬ cutEarly o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗
@@ -183,7 +183,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 /-- **`Txn`** (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/Txn.lean`). -/
-theorem txn_srvRunTxn [HasExt clockExt] : Txn.spec (GF := GF) (hG := hG) := wp_Txn
+theorem txn_srvRunTxn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Txn.spec (GF := GF) (hG := hG) := wp_Txn
 
 open Iris.ProofMode in
 /-- A write wand told less is one told more (auth-lease S3a2: `txn_runTxn` keeps the wand told
@@ -203,7 +203,7 @@ changes `txnChs log t` committed, whose state is `runTxn`'s, the response that o
 verdict and results, its header revision `writeRev log (txnChs log t)`, nothing for a read-only
 request. Under the critical-section contract: `Pre` and the read update's `Qr` back on an error or
 a read-only request, else `Post` and the write updates' `Qw`. -/
-theorem txn_runTxn [HasExt clockExt] (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (lg rt : Loc)
+theorem txn_runTxn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (lg rt : Loc)
     (shared : Bool) (kv le : GoInterface) (skip : Bool) (γ : MvccName) (log : mvcc.Log)
     (t : TxnModel) (q : Qp) (B : MvccStorage) (P Pre Q Post : IProp GF) (f : GoFunc)
     (L : List w64) (ot : Option Loc) (te : Bool) (Qr Qw : MvccState → IProp GF)
@@ -271,7 +271,7 @@ theorem txn_runTxn [HasExt clockExt] (ctx : GoInterfaceOk) (cd : context.Context
 the verdicts of the transaction's comparisons and of its chosen nested transactions', in
 pre-order, all at the read state; its length is one plus the number of nested transactions
 (`txnPath_length`). -/
-theorem compareToPath_txnPath [HasExt clockExt] : compareToPath.spec (GF := GF) (hG := hG) := wp_compareToPath
+theorem compareToPath_txnPath [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : compareToPath.spec (GF := GF) (hG := hG) := wp_compareToPath
 
 /-- **`IsTxnSerializable` is the client's "not linearizable"** (`TxnModel.linearizable`), for a
 transaction with an operation: one without is served linearizably (the fork's `35bf587b6`,

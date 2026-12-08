@@ -77,7 +77,7 @@ private theorem servedRegs_of_lease (m : lease.Mode) (hm : m ≠ .none) (c : GoS
   | revocable => exact .rfl
 
 set_option maxHeartbeats 1000000 in
-theorem StartMember.wp_proof [HasExt clockExt] [HasExt reflectExt]
+theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (wp_NewMember : etcdstart.NewMember.spec (GF := GF) (hG := hG))
     (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))

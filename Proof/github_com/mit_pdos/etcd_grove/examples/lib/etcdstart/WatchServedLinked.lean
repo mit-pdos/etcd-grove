@@ -33,7 +33,7 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 
 /-- **etcd's KV calls and the watch registration at the address** (see the file header); under
 `grpcRepliesFit` (`grpc.start'`'s), the mvcc laws `srvWOk_of_up` reads, and v3rpc's method sets. -/
-theorem kvWatch_served_tbl [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
+theorem kvWatch_served_tbl [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
@@ -108,7 +108,7 @@ theorem kvWatch_served_tbl [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.
 
 /-- **etcd's KV calls and the watch registration at the address** (`kvWatch_served_tbl` at the
 address itself). -/
-theorem kvWatch_served [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
+theorem kvWatch_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
@@ -132,7 +132,7 @@ theorem kvWatch_served [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.pers
 
 /-- **`kvWatch_served` at no workload restriction** (FIT (A) step 2, #81): the KV calls at the unrestricted
 specs (`etcdKVAtW_none`), for the members of clusters pinned at `none`. -/
-theorem kvWatch_served0 [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
+theorem kvWatch_served0 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
@@ -155,7 +155,7 @@ theorem kvWatch_served0 [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.per
   iframe Ht Hkv' Hw Hgo
 
 /-- **`kvWatch_served_tbl` at no workload restriction** (FIT (A) step 2, #81; `etcdKVAtW_none`). -/
-theorem kvWatch_served_tbl0 [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
+theorem kvWatch_served_tbl0 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)

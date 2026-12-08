@@ -51,7 +51,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The storage methods' specs at every open WAL** (see the file header). -/
-theorem walStorSpecs_holds [HasExt clockExt]
+theorem walStorSpecs_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wpGI : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG)) (h : WalH GF) :
     walStorSpecs h := by
   letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W; letI := h.inj; haveI := h.sat
@@ -74,7 +74,7 @@ theorem walStorSpecs_holds [HasExt clockExt]
         snap.Snapshotter.ReleaseSnapDBs.wp_proof⟩
 
 /-- **`NewStorage`'s contract** (`rnNewStorageOk.law`, see the file header). -/
-theorem rnNewStorageOk_law_holds [HasExt clockExt]
+theorem rnNewStorageOk_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wpGI : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG)) :
     rnNewStorageOk.law (GF := GF) (hG := hG) :=
   rnNewStorageOk_holds storage.NewStorage.wp_proof (walStorSpecs_holds wpGI)

@@ -24,13 +24,13 @@ variable [GooseExts]
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
-theorem wp_newInstance [HasExt clockExt] (r : Loc) (q n : w32) (cmds : GoSlice) (cb lb' : w32) (st : w8) (seq : w32)
+theorem wp_newInstance [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (r : Loc) (q n : w32) (cmds : GoSlice) (cb lb' : w32) (st : w8) (seq : w32)
     (deps : GoSlice) :
     {{ pkgInit_epaxos (GF := GF) }}
       (App (App (App (App (App (App (App (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty

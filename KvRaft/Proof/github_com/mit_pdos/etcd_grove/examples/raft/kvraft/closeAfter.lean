@@ -32,7 +32,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Assumptions]
 variable [package_sem' : net.Assumptions]
 
-theorem closeAfter.wp_proof [HasExt clockExt] (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG)) :
+theorem closeAfter.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG)) :
     closeAfter.spec (GF := GF) (hG := hG) := by
   intro c cn s a d R
   unfold net.isConn

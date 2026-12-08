@@ -164,12 +164,12 @@ variable [Perennial.gryff.model.GrN] [GryffCfg]
 
 variable [ρ : RemoteGS] in
 /-- The orchestrator. -/
-theorem wp_Orch [HasExt clockExt] [NaInvG GF] : Orch.spec (GF := GF) (hG := hG) :=
+theorem wp_Orch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [NaInvG GF] : Orch.spec (GF := GF) (hG := hG) :=
   Orch.wp_proof Model.wp_proof EtcdGrove.remote.wp_Check wp_WellFormed
 
 variable [ρ : RemoteGS] in
 /-- Every client machine, from `op`'s proof. -/
-theorem wp_Client [HasExt clockExt] [NaInvG GF] [bufio.Assumptions] [net.Assumptions]
+theorem wp_Client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [NaInvG GF] [bufio.Assumptions] [net.Assumptions]
     [wire.BinaryVarintHyps GF] : Client.spec (GF := GF) (hG := hG) := by
   haveI := bufioSpecs (GF := GF) (hG := hG)
   haveI := netSpecs (GF := GF) (hG := hG)
@@ -193,7 +193,7 @@ theorem wp_HandleHTTP : net.rpc.HandleHTTP.spec (GF := GF) (hG := hG) :=
   net.rpc.HandleHTTP.wp_proof wp_SHandleHTTP
 
 /-- The master's machine (`DialHTTP`: Net's, see `section rpc`). -/
-theorem wp_Master [HasExt clockExt] [HasExt reflectExt] : Master.spec (GF := GF) (hG := hG) := by
+theorem wp_Master [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : Master.spec (GF := GF) (hG := hG) := by
   haveI := bufioSpecs (GF := GF) (hG := hG)
   haveI := netSpecs (GF := GF) (hG := hG)
   exact Master.wp_proof gryffCodecLaws gryffRcvLaws Call_wp net.rpc.DialHTTP.wp SetCodec_wp
@@ -201,7 +201,7 @@ theorem wp_Master [HasExt clockExt] [HasExt reflectExt] : Master.spec (GF := GF)
     wp_WellFormed atoi.wp_proof
 
 /-- Every replica's machine. -/
-theorem wp_Replica [HasExt clockExt] [HasExt reflectExt] : Replica.spec (GF := GF) (hG := hG) := by
+theorem wp_Replica [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : Replica.spec (GF := GF) (hG := hG) := by
   haveI := bufioSpecs (GF := GF) (hG := hG)
   haveI := netSpecs (GF := GF) (hG := hG)
   exact Replica.wp_proof lib.io.ReadFull.wp_proofLt gryffCodecLaws gryffRcvLaws Call_wp

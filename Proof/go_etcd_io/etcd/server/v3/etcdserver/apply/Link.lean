@@ -266,7 +266,7 @@ theorem traceutil.Trace.wp_IsEmpty :
     EtcdGrove.traceutil.Trace.IsEmpty.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Trace.IsEmpty.wp_proof
 
-theorem traceutil.wp_newTrace [HasExt clockExt] :
+theorem traceutil.wp_newTrace [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.traceutil.newTrace.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.newTrace.wp_proof
 
@@ -298,7 +298,7 @@ theorem txn.wp_WarnOfFailedRequest :
     EtcdGrove.txn.WarnOfFailedRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.WarnOfFailedRequest.wp_proof
 
-theorem zap.Logger.wp_Panic [HasExt clockExt] :
+theorem zap.Logger.wp_Panic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.zap.Logger.Panic.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Logger.Panic.wp_proof zap.internal.pool.Pool.wp_Get
 
@@ -353,35 +353,35 @@ theorem applierV3backend.wp_Apply :
     EtcdGrove.apply.applierV3backend.Apply.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.Apply.wp_proof
 
-theorem applierV3backend.wp_Put [HasExt clockExt] :
+theorem applierV3backend.wp_Put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.Put.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.Put.wp_proof context.wp_TODO txn.wp_Put
 
-theorem applierV3backend.wp_DeleteRange [HasExt clockExt] :
+theorem applierV3backend.wp_DeleteRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.DeleteRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.DeleteRange.wp_proof context.wp_TODO txn.wp_DeleteRange
 
-theorem applierV3backend.wp_Range [HasExt clockExt] :
+theorem applierV3backend.wp_Range [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.Range.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.Range.wp_proof context.wp_TODO txn.wp_Range
 
-theorem applierV3backend.wp_Txn [HasExt clockExt] :
+theorem applierV3backend.wp_Txn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.Txn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.Txn.wp_proof context.wp_TODO txn.wp_Txn
 
-theorem applierV3backend.wp_newHeader [HasExt clockExt] :
+theorem applierV3backend.wp_newHeader [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.newHeader.wp_proof mvcc.api.mvccApi_shapes_law
 
-theorem applierV3backend.wp_LeaseRevoke [HasExt clockExt] :
+theorem applierV3backend.wp_LeaseRevoke [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.LeaseRevoke.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.LeaseRevoke.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_LeaseGrant [HasExt clockExt] :
+theorem applierV3backend.wp_LeaseGrant [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.LeaseGrant.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.LeaseGrant.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_LeaseCheckpoint [HasExt clockExt] :
+theorem applierV3backend.wp_LeaseCheckpoint [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.LeaseCheckpoint.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.LeaseCheckpoint.wp_proof applierV3backend.wp_newHeader
 
@@ -393,71 +393,71 @@ theorem context.wp_WithValue :
     EtcdGrove.context.WithValue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithValue.wp_proof
 
-theorem applierV3backend.wp_Authenticate [HasExt clockExt] :
+theorem applierV3backend.wp_Authenticate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.Authenticate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.Authenticate.wp_proof context.wp_WithValue applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_UserAdd [HasExt clockExt] :
+theorem applierV3backend.wp_UserAdd [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserAdd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserAdd.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_UserDelete [HasExt clockExt] :
+theorem applierV3backend.wp_UserDelete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserDelete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserDelete.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_UserChangePassword [HasExt clockExt] :
+theorem applierV3backend.wp_UserChangePassword [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserChangePassword.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserChangePassword.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_UserGrantRole [HasExt clockExt] :
+theorem applierV3backend.wp_UserGrantRole [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserGrantRole.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserGrantRole.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_UserGet [HasExt clockExt] :
+theorem applierV3backend.wp_UserGet [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserGet.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserGet.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_UserRevokeRole [HasExt clockExt] :
+theorem applierV3backend.wp_UserRevokeRole [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserRevokeRole.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserRevokeRole.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_RoleAdd [HasExt clockExt] :
+theorem applierV3backend.wp_RoleAdd [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleAdd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleAdd.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_RoleGrantPermission [HasExt clockExt] :
+theorem applierV3backend.wp_RoleGrantPermission [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleGrantPermission.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleGrantPermission.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_RoleGet [HasExt clockExt] :
+theorem applierV3backend.wp_RoleGet [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleGet.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleGet.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_RoleRevokePermission [HasExt clockExt] :
+theorem applierV3backend.wp_RoleRevokePermission [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleRevokePermission.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleRevokePermission.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_RoleDelete [HasExt clockExt] :
+theorem applierV3backend.wp_RoleDelete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleDelete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleDelete.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_UserList [HasExt clockExt] :
+theorem applierV3backend.wp_UserList [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserList.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserList.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_RoleList [HasExt clockExt] :
+theorem applierV3backend.wp_RoleList [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleList.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleList.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_AuthEnable [HasExt clockExt] :
+theorem applierV3backend.wp_AuthEnable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.AuthEnable.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.AuthEnable.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_AuthDisable [HasExt clockExt] :
+theorem applierV3backend.wp_AuthDisable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.AuthDisable.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.AuthDisable.wp_proof applierV3backend.wp_newHeader
 
-theorem applierV3backend.wp_AuthStatus [HasExt clockExt] :
+theorem applierV3backend.wp_AuthStatus [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.AuthStatus.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.AuthStatus.wp_proof applierV3backend.wp_newHeader
 
@@ -473,15 +473,15 @@ theorem applierV3backend.wp_DowngradeInfoSet :
     EtcdGrove.apply.applierV3backend.DowngradeInfoSet.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.DowngradeInfoSet.wp_proof
 
-theorem traceutil.wp_EnsureTrace [HasExt clockExt] :
+theorem traceutil.wp_EnsureTrace [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.traceutil.EnsureTrace.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.EnsureTrace.wp_proof traceutil.wp_Get traceutil.Trace.wp_IsEmpty traceutil.wp_newTrace context.wp_WithValue
 
-theorem applierV3backend.wp_Compaction [HasExt clockExt] :
+theorem applierV3backend.wp_Compaction [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.Compaction.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.Compaction.wp_proof context.wp_TODO traceutil.wp_EnsureTrace mvcc.api.mvccApi_shapes_law
 
-theorem wp_newApplierV3Backend [HasExt clockExt] :
+theorem wp_newApplierV3Backend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.newApplierV3Backend.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.newApplierV3Backend.wp_proof applierV3backend.wp_Apply applierV3backend.wp_Put applierV3backend.wp_DeleteRange applierV3backend.wp_Range applierV3backend.wp_Txn applierV3backend.wp_LeaseRevoke applierV3backend.wp_LeaseGrant applierV3backend.wp_LeaseCheckpoint applierV3backend.wp_Alarm applierV3backend.wp_Authenticate applierV3backend.wp_UserAdd applierV3backend.wp_UserDelete applierV3backend.wp_UserChangePassword applierV3backend.wp_UserGrantRole applierV3backend.wp_UserGet applierV3backend.wp_UserRevokeRole applierV3backend.wp_RoleAdd applierV3backend.wp_RoleGrantPermission applierV3backend.wp_RoleGet applierV3backend.wp_RoleRevokePermission applierV3backend.wp_RoleDelete applierV3backend.wp_UserList applierV3backend.wp_RoleList applierV3backend.wp_AuthEnable applierV3backend.wp_AuthDisable applierV3backend.wp_AuthStatus applierV3backend.wp_ClusterVersionSet applierV3backend.wp_ClusterMemberAttrSet applierV3backend.wp_DowngradeInfoSet applierV3backend.wp_Compaction
 
@@ -545,7 +545,7 @@ theorem wp_newAuthApplierV3 :
     EtcdGrove.apply.newAuthApplierV3.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.newAuthApplierV3.wp_proof authApplierV3.wp_Apply authApplierV3.wp_Put authApplierV3.wp_Range authApplierV3.wp_DeleteRange authApplierV3.wp_Txn authApplierV3.wp_LeaseRevoke authApplierV3.wp_UserGet authApplierV3.wp_RoleGet
 
-theorem wp_newApplierV3 [HasExt clockExt] :
+theorem wp_newApplierV3 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.newApplierV3.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.newApplierV3.wp_proof wp_newApplierV3Backend wp_newQuotaApplierV3 wp_newAuthApplierV3
 
@@ -601,7 +601,7 @@ theorem uberApplier.wp_restoreAlarms :
     EtcdGrove.apply.uberApplier.restoreAlarms.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.restoreAlarms.wp_proof wp_newApplierV3Capped wp_newApplierV3Corrupt
 
-theorem wp_NewUberApplier [HasExt clockExt] :
+theorem wp_NewUberApplier [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.NewUberApplier.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.NewUberApplier.wp_proof wp_newApplierV3 uberApplier.wp_restoreAlarms
 
@@ -613,11 +613,11 @@ theorem uberApplier.wp_Alarm :
     EtcdGrove.apply.uberApplier.Alarm.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.Alarm.wp_proof uberApplier.wp_restoreAlarms
 
-theorem uberApplier.wp_dispatch [HasExt clockExt] :
+theorem uberApplier.wp_dispatch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.uberApplier.dispatch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.dispatch.wp_proof errors.wp_Is txn.wp_ApplySecObserve txn.wp_WarnOfExpensiveRequest txn.wp_WarnOfFailedRequest uberApplier.wp_Alarm apply.warnLend_law_holds
 
-theorem uberApplier.wp_Apply [HasExt clockExt] :
+theorem uberApplier.wp_Apply [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.uberApplier.Apply.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.Apply.wp_proof uberApplier.wp_dispatch
 

@@ -82,11 +82,11 @@ theorem logkvappend.Server.wp_Apply :
     EtcdGrove.lintest.logkvappend.Server.Apply.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lintest.logkvappend.Server.Apply.wp_proof logkvappend.Server.wp_Put logkvappend.Server.wp_Append logkvappend.Server.wp_Get
 
-theorem logkvappend.wp_Check [HasExt clockExt] :
+theorem logkvappend.wp_Check [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lintest.logkvappend.Check.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lintest.logkvappend.Check.wp_proof wp_Run logkvappend.wp_Model logkvappend.wp_New logkvappend.Server.wp_Apply
 
-theorem logkvappend.wp_Main [HasExt clockExt] :
+theorem logkvappend.wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lintest.logkvappend.Main.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lintest.logkvappend.Main.wp_proof wp_CounterClock logkvappend.wp_Check
 

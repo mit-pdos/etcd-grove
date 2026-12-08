@@ -80,12 +80,12 @@ attribute [local instance] qpBufioDeps_holds qpNetDeps_holds qpFormatIntDeps_hol
 
 theorem wp_Codec : Codec.spec (GF := GF) (hG := hG) := codec_proof
 
-theorem wp_Orch [HasExt clockExt] : Orch.spec (GF := GF) (hG := hG) :=
+theorem wp_Orch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Orch.spec (GF := GF) (hG := hG) :=
   Orch.wp_proof wp_WellFormed Model.wp_proof EtcdGrove.remote.wp_Check net.Conn.Read.wp_proof
     net.Conn.Write.wp_proof net.Conn.Close.wp_proof
     (raxos.ioLt.ReadFull.wp_proof raxos.ioLt.ReadAtLeast.wp_proof) net.Dial.wp_proof
 
-theorem wp_Server [HasExt clockExt] [ThreadBoundLe GF (2 ^ 30)] [hyp.MapSpecs GF] [hyp.GrpcSpecs GF]
+theorem wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [ThreadBoundLe GF (2 ^ 30)] [hyp.MapSpecs GF] [hyp.GrpcSpecs GF]
     [hyp.RandHyp GF] [hyp.UtcHyp GF] [hyp.PrintlnHyp GF] [hyp.PbSpecs GF] [hyp.SortHyp GF]
     [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
     [strconv.Assumptions] [time.Assumptions] [fmt.Assumptions]
@@ -96,7 +96,7 @@ theorem wp_Server [HasExt clockExt] [ThreadBoundLe GF (2 ^ 30)] [hyp.MapSpecs GF
     net.Listener.Accept.wp_proof net.Conn.Read.wp_proof net.Conn.Write.wp_proof
     net.Conn.Close.wp_proof (raxos.ioLt.ReadFull.wp_proof raxos.ioLt.ReadAtLeast.wp_proof)
 
-theorem wp_Client [HasExt clockExt] [hyp.PbSpecs GF] [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
+theorem wp_Client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [hyp.PbSpecs GF] [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
     [time.Assumptions] [_root_.Perennial.bufio.Assumptions] [errors.Assumptions]
     [github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions]
     [github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assumptions]

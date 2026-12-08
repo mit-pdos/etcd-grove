@@ -48,7 +48,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- `wal.Open` at the server's marshaller. -/
-theorem srvWalOpen_linked [HasExt clockExt] :
+theorem srvWalOpen_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.Open.spec (GF := GF) walSrvMr := by
   intros
@@ -67,7 +67,7 @@ theorem srvHsOwn_linked :
       getCommit := hO.getCommit, reset := hO.reset, freeze := hO.freeze, notNull := hO.notNull }
 
 /-- `WAL.ReadAll` at the server's model, the hard states owned at `walRaftHsO`. -/
-theorem srvWalReadAll_linked [HasExt clockExt] :
+theorem srvWalReadAll_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (GF := GF) walSrvP walSrvMr := by
   intros
@@ -81,7 +81,7 @@ theorem srvWalReadAll_linked [HasExt clockExt] :
     walSrvU_ok walSrvU_snapCoh wal_decEnvSupply hO' hC L.getIndex L.getTerm L.unmarshalEnt
 
 /-- `WAL.Close` at the server's model, at every no-error set. -/
-theorem srvWalClose_linked [HasExt clockExt] :
+theorem srvWalClose_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj]
       (Sio : Fs.IoSet) [Fs.FsStepSat (Fs.NoIoErr Sio)],
       go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec (GF := GF) (Sio := Sio) walSrvP walSrvMr := by
@@ -89,28 +89,28 @@ theorem srvWalClose_linked [HasExt clockExt] :
   exact walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_Close walSrvP walSrvMr
 
 /-- `wal.Repair` at the server's marshaller. -/
-theorem srvWalRepair_linked [HasExt clockExt] :
+theorem srvWalRepair_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Repair.spec (GF := GF) walSrvMr := by
   intros
   exact walfs.wal.wp_Repair walSrvMr wal_decEnvSupply
 
 /-- `wal.Repair` on a held directory. -/
-theorem srvWalRepairHeld_linked [HasExt clockExt] :
+theorem srvWalRepairHeld_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Repair.specHeld (GF := GF) := by
   intros
   exact walfs.wal.wp_RepairHeld
 
 /-- `WAL.RecordSnapshotDrop` at the server's model (its drop record is the raftpb marshaller's: `DropOk`). -/
-theorem srvWalDrop_linked [HasExt clockExt] :
+theorem srvWalDrop_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (GF := GF) walSrvP walSrvMr := by
   intros
   exact walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_RecordSnapshotDrop walSrvP walSrvMr (fun _ => rfl)
 
 /-- `wal.ValidSnapshotEntries` at the server's marshaller (`recoverSnapshot`'s, through `specFilesR`). -/
-theorem srvWalVSE_linked [HasExt clockExt] :
+theorem srvWalVSE_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.ValidSnapshotEntries.spec (GF := GF) walSrvMr := by
   intros
@@ -119,7 +119,7 @@ theorem srvWalVSE_linked [HasExt clockExt] :
 
 /-- **`ValidSnapshotEntries` on a restart's files, not torn** (`specFilesR`), from the WAL's linked result
 (`specFilesR_of_spec`). -/
-theorem srvWalVSEFilesR_linked [HasExt clockExt] : wal.ValidSnapshotEntries.specFilesR (GF := GF) (hG := hG) :=
+theorem srvWalVSEFilesR_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : wal.ValidSnapshotEntries.specFilesR (GF := GF) (hG := hG) :=
   wal.ValidSnapshotEntries.specFilesR_of_spec srvWalVSE_linked
 
 end linked

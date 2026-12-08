@@ -3,10 +3,9 @@
 **The auth-on view's lease writes, `Lease/LeaseGrant` and `Lease/LeaseRevoke`** (#84 part 2, AO2 group 4b,
 `notes/p2-AO.md` "AO2 group 4b"), as `Put`'s (`AuthOnKVW.lean`):
 
-- **The member's specs in C2's form**, `etcdLeaseGrantSpecOnWL`/`etcdLeaseRevokeSpecOnWL`: `client.etcdLease…SpecOnW`'s
-  text with the permit's grant `writeGrantGL` (`leaseGrantPermitML`/`leaseRevokePermitML`, the permits at auth on with
-  C2's bound). `Serve_dist.leaseWriteC2.law` (`AuthOnKVLaws.lean`) takes the handlers at them, as `kvWriteC2.law` the KV
-  writes'.
+- **The member's specs**, `client.etcdLeaseGrantSpecOnW`/`client.etcdLeaseRevokeSpecOnW`, whose permits'
+  grant `writeGrantG` has C2's bound (since 2026-12-07); `Serve_dist.leaseWriteC2_law_holds`
+  (`AuthOnKVLawsLinked.lean`) gives the member's handlers at them, as `kvWriteC2_law_holds` the KV writes'.
 - **The entries**, at the view's names (the auth mode `.on (Γ.au mid)`, the lessor `Γ.ls mid`): the update told C2's
   grant at `hdrBindV`, the reply the caller's result (`∃ σ, Q σ`: the member's `leaseGrantResT`/`leaseRevokeResT`
   give it at the model's state after the write), the lease facts (`LeaseGrant`), and the lease check `leaseCheckV`.
@@ -43,74 +42,23 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-! ## The member's specs, in C2's form -/
-
-/-- **`leaseGrantPermitM` at auth on, with C2's bound** (`writeGrantGL`). -/
-def leaseGrantPermitML (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) (ttl : w64)
-    (Q : w64 → KVState → IProp GF) : IProp GF :=
-  iprop(∀ id : w64, ∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗
-    kvAu1G γk (kvOpStep (.leaseGrant id ttl)) (writeGrantGL γk Gb (irrLeaseGrant id ttl) L₀) (Q id))
-
-/-- **`leaseRevokePermitM` at auth on, with C2's bound** (`writeGrantGL`). -/
-def leaseRevokePermitML (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) (id : w64)
-    (Q : KVState → IProp GF) : IProp GF :=
-  iprop(∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗
-    kvAu1G γk (kvOpStep (.leaseRevoke id)) (writeGrantGL γk Gb (irrLeaseRevoke id) L₀) Q)
-
-/-- **etcd's `LeaseGrant` with auth on, C2's form** (`client.etcdLeaseGrantSpecOnW`, the permit
-`leaseGrantPermitML`). -/
-def etcdLeaseGrantSpecOnWL (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γl : GName) :
-    GrpcMd → w64 × w64 → (LeaseGrantRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ⌜req.2 = W64 0⌝ ∗ ∃ n : Nat, auth.authPubLbM E.authMode n ∗
-      ∃ Q : w64 → KVState → IProp GF,
-      leaseGrantPermitML ρ.raft ρ.kv (v3rpc.hdrBoundT T E.authMode (auth.mdTokenOf md)) req.1 Q ∗
-      ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
-        etcdReached (EM := v3rpc.etcdModelOfServer E ρ.rd E.authOn) m.hdr.revision -∗
-        (∃ (i : Nat) (l : Loc), lease.leaseLiveFrom γl i m.id l ∗ lease.leaseReqIs γl m.id req.1) -∗
-        v3rpc.leaseGrantResT E.authOn T E ρ (auth.mdTokenOf md) req.1 m.id Q -∗
-        leaseCheckFrom T E (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
-        Φ m)
-
-/-- `etcdLeaseGrantSpecOnWL` at the messages' models (what a run contract holds). -/
-def etcdLeaseGrantSpecOnL (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γl : GName) :
-    GrpcSpecMd (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse :=
-  etcdLeaseGrantSpecOnWL T E ρ γl
-
-/-- **etcd's `LeaseRevoke` with auth on, C2's form** (`client.etcdLeaseRevokeSpecOnW`, the permit
-`leaseRevokePermitML`). -/
-def etcdLeaseRevokeSpecOnWL (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
-    GrpcMd → w64 → (LeaseRevokeRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md (id : w64) (Φ : LeaseRevokeRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ n : Nat, auth.authPubLbM E.authMode n ∗ ∃ Q : KVState → IProp GF,
-      leaseRevokePermitML ρ.raft ρ.kv (v3rpc.hdrBoundT T E.authMode (auth.mdTokenOf md)) id Q ∗
-      ∀ m : LeaseRevokeRespM, etcdReached (EM := v3rpc.etcdModelOfServer E ρ.rd E.authOn) m.hdr.revision -∗
-        v3rpc.leaseRevokeResT E.authOn T E ρ (auth.mdTokenOf md) id Q -∗
-        leaseCheckFrom T E (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
-        Φ m)
-
-/-- `etcdLeaseRevokeSpecOnWL` at the messages' models (what a run contract holds). -/
-def etcdLeaseRevokeSpecOnL (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
-    GrpcSpecMd (GF := GF) pbLeaseRevokeRequest pbLeaseRevokeResponse :=
-  etcdLeaseRevokeSpecOnWL T E ρ
-
 /-! ## The entries -/
 
 -- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
 /-! ## Server side -/
 
-/-- **Server side of `LeaseGrant`**: a caller of the entry meets the member's `etcdLeaseGrantSpecOnWL`, at a member
+/-- **Server side of `LeaseGrant`**: a caller of the entry meets the member's `client.etcdLeaseGrantSpecOnW`, at a member
 whose names are tied to the view and whose lessor is `Γ.ls mid`. -/
 theorem etcdLeaseGrantSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (γl : GName)
     (Γ : DistView) (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv)
     (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog) (hl : γl = Γ.ls mid) :
     ∀ md req Φ Ψe, memberWV T Γ mid ∗ etcdLeaseGrantSpecVOn Γ mid md req Φ Ψe ⊢
-      etcdLeaseGrantSpecOnWL T E ρ γl md req Φ Ψe := by
+      client.etcdLeaseGrantSpecOnW T E ρ γl md req Φ Ψe := by
   intro md req Φ Ψe
   subst hl
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [hM]; rfl
-  unfold etcdLeaseGrantSpecVOn etcdLeaseGrantSpecOnWL
+  unfold etcdLeaseGrantSpecVOn client.etcdLeaseGrantSpecOnW
   iintro ⟨#HM, #HΨe, %Hz, %n, #Hn, %Q, %L₀, #HL0, Hau, Hk⟩
   isplitr
   · iexact HΨe
@@ -121,7 +69,7 @@ theorem etcdLeaseGrantSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF
   · rw [hM]; iexact Hn
   iexists Q
   isplitl [Hau]
-  · unfold leaseGrantPermitML
+  · rw [hon]; simp only [leaseGrantPermitM]
     iintro %id
     iexists L₀
     isplitr
@@ -145,10 +93,10 @@ theorem etcdLeaseRevokeSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv G
     (Γ : DistView) (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv)
     (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog) :
     ∀ md id Φ Ψe, memberWV T Γ mid ∗ etcdLeaseRevokeSpecVOn Γ mid md id Φ Ψe ⊢
-      etcdLeaseRevokeSpecOnWL T E ρ md id Φ Ψe := by
+      client.etcdLeaseRevokeSpecOnW T E ρ md id Φ Ψe := by
   intro md id Φ Ψe
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [hM]; rfl
-  unfold etcdLeaseRevokeSpecVOn etcdLeaseRevokeSpecOnWL
+  unfold etcdLeaseRevokeSpecVOn client.etcdLeaseRevokeSpecOnW
   iintro ⟨#HM, #HΨe, %n, #Hn, %Q, %L₀, #HL0, Hau, Hk⟩
   isplitr
   · iexact HΨe
@@ -157,7 +105,7 @@ theorem etcdLeaseRevokeSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv G
   · rw [hM]; iexact Hn
   iexists Q
   isplitl [Hau]
-  · unfold leaseRevokePermitML
+  · rw [hon]; simp only [leaseRevokePermitM]
     iexists L₀
     isplitr
     · unfold srvReqLogLb; rw [hr]; iexact HL0
@@ -202,7 +150,7 @@ theorem etcdLeaseGrantSpecVOn_D (Γ : DistView) (mid : w64) (γR : ServerRaftNam
   iexists n₀
   iframe Hn
   iexists (fun id σ => iprop(Q id σ ∗
-    writeGrantGL Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrLeaseGrant id ttl) L₀ σ)), L₀
+    writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrLeaseGrant id ttl) L₀ σ)), L₀
   isplitr
   · rw [← hr]; iunfold srvReqLogLb at HL0; iexact HL0
   isplitl []
@@ -253,7 +201,7 @@ theorem etcdLeaseRevokeSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistVi
   iexists n₀
   iframe Hn
   iexists (fun σ => iprop(Q σ ∗
-    writeGrantGL Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrLeaseRevoke id) L₀ σ)), L₀
+    writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrLeaseRevoke id) L₀ σ)), L₀
   isplitr
   · rw [← hr]; iunfold srvReqLogLb at HL0; iexact HL0
   isplitl []
