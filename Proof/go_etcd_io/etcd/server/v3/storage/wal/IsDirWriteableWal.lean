@@ -346,7 +346,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proofWal (Mr : 
         ((1 : Qp).half + qQuarter) qc _ touch_nameOk hbN hcur touch_quarter_three $$ [Hp Hperm Hq1 Hau]
     · iframe; iframe #
     inext
-    iintro %rerr ⟨#Hre, Hp, Hperm, %oc, %hoc, HQ, Hout⟩
+    iintro %rerr ⟨#Hre, Hp, Hperm, ⟨%oc, %hoc, HQ, Hout⟩, -⟩
     -- the claim's half joined, then released
     ihave HJ : ∃ hj'', osNames J (.except X) (DFrac.own (1 : Qp).half) hj'' ∗ walIncQ (W := W) I ∗
         walOutFrag (W := W) (touchOut J X) $$ [HQ Hout]

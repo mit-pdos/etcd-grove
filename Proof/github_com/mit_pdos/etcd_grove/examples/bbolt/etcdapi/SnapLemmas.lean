@@ -428,7 +428,7 @@ theorem wp_rmName
   have hbm : (NameSet.only [b]).Mem b := by simp [NameSet.Mem]
   rcases hb : hs.cur !! b with _ | nd
   · wp_apply hRmAbs dir b j (.only [b]) R (DFrac.own qd) (DFrac.own 1) hs 1 hbo
-      hbm hb $$ [$Hpos $Hos $Hsi $Hp $Hperm $Hn] as %err ⟨-, -, Hp, Hperm, Hn⟩
+      hbm hb $$ [$Hpos $Hos $Hsi $Hp $Hperm $Hn] as %err ⟨-, -, Hp, Hperm, Hn, -⟩
     iapply HΦ
     iframe Hp Hperm
     iexists hs

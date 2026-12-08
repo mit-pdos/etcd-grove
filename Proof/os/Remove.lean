@@ -33,7 +33,7 @@ theorem os.Remove.wp_proofFileSnc : os.Remove.specFileSnc (GF := GF) (hG := hG) 
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   wp_apply (os.Remove.wp_fileSncNFmt d b j i (.only [b]) R dq h q r qc Q hb
-    (by simp [NameSet.Mem]) hi hq) $$ [Hp Hperm Hn Hau] as %err ⟨#Hfe, Hp, Hperm, Hrest⟩
+    (by simp [NameSet.Mem]) hi hq) $$ [Hp Hperm Hn Hau] as %err ⟨#Hfe, -, Hp, Hperm, Hrest⟩
   · iframe; iframe #
   iapply HΦ
   isplitr
