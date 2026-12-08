@@ -47,6 +47,12 @@ def walAreaFreshK (dir : GoString) : IProp GF :=
       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
       Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok)))
 
+/-- `walAreaFreshK` is `walAreaFreshAK` at some area (hNS H7, N6; `storage/WalAreaFresh.lean`). -/
+theorem walAreaFreshK_iffAK (dir : GoString) :
+    walAreaFreshK (GF := GF) dir ⊣⊢ ∃ a : WalA GF, walAreaFreshAK a dir := by
+  unfold walAreaFreshK walAreaFreshAK
+  constructor <;> iintro H <;> iexact H
+
 /-- **The WAL's fresh slot over the keep slot** (`wal.bootRes cfg`'s rows, `wal.bootRes_iff`, with the WAL area's
 crash token in the keep slot: `walAreaFreshK`). -/
 def wal.bootResK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=

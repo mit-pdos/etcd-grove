@@ -165,6 +165,122 @@ from what the loop learned. Under `FsNoErrOn` no read fails, so the loop ends at
 
 ## N2. The lent probes: `osNamesLend`, one `TouchDirAll.spec`, one `IsDirWriteable.spec`, `bootstrapSnapshot.spec` (rev. 5)
 
+### Rev. 8 (B2, coordinator-E #84 7506347044 B; ledger "hNS H7 N2 B2") — draft, awaiting etcd-grove-03 (no Lean)
+
+The rev. 7 texts of `TouchDirAll.spec` (`.absent` at `N = .only [name]`) and `bootstrapSnapshot.spec` (`.lent` at
+`(jm, .only [snap])`) stand. B2: while `bootstrap` runs, the slot's `.first` row holds the data and member directories'
+claims split at one name, and `bootstrap` merges them back to `(j, .except [])` before it returns, so T3's `dataHalfK`
+(and its three hashes) stay.
+
+**1. The row's texts (etcd-grove-03's: `SrvKeep.lean`, and what reads them).**
+
+A directory's claims in the row, whole or split at one name (new, `SrvKeep.lean`, defs):
+```lean
+/-- (hNS H7, N2 B2) A directory's claims in the slot's row: on all its names (`whole`), or split at the name `x`
+(`(j, .only [x])` and `(j, .except [x])`), so that a spine can run through `x` while the row is live. -/
+inductive DirCl | whole (h : NamesH) | split (x : GoString) (h1 h2 : NamesH)
+
+/-- The name `b`'s entry after a crash keeping `K`, from the claim that holds `b`. -/
+def DirCl.val (j : Ino) (K : Nat → Prop) : DirCl → GoString → Option Node
+  | .whole h, b => h.valAfter j K b
+  | .split x h1 h2, b => if b = x then h1.valAfter j K b else h2.valAfter j K b
+
+def DirCl.hs : DirCl → List NamesH | .whole h => [h] | .split _ h1 h2 => [h1, h2]
+
+def DirCl.claims (j : Ino) : DirCl → List (NameSet × NamesH)
+  | .whole h => [(.except [], h)] | .split x h1 h2 => [(.only [x], h1), (.except [x], h2)]
+
+def DirCl.own (j : Ino) (q : Qp) (c : DirCl) : IProp GF := [∗list] p ∈ c.claims j, osNames j p.1 (DFrac.own q) p.2
+```
+- `DataSub`: before `Option (Ino × NamesH × Option (Ino × NamesH))`; after `Option (Ino × DirCl × Option (Ino × NamesH))`
+  (`js` stays whole: nothing runs a spine below it).
+- `dataHs hd ms`: before `[hd]`, `[hd, hm]`, `[hd, hm, hs]`; after `cd.hs`, `cd.hs ++ cm.hs`, `cd.hs ++ cm.hs ++ [hs]`
+  (`hd : NamesH` → `cd : DirCl`).
+- `dataLeftP jd hd ms blank K` / `dataLeftH jd hd ms n blank`: before, every `hd.valAfter jd K b` and
+  `hm.valAfter jm K b`; after, `cd.val jd K b` and `cm.val jm K b` (`hd` → `cd : DirCl`). Nothing else changes.
+- `dataSubClaims q ms`: before `osNames jm (.except []) (DFrac.own q) hm` (and `∗ osNames js (.except []) … hs`);
+  after `cm.own jm q` (and the same `js` conjunct). `dataSubRow true`'s `jm` conjunct likewise; its `js` conjunct
+  (`.except [db]`) is unchanged.
+- `dataKeepF h dd blank e`: before `∃ jd hd ms n, ⌜… ∧ dataLeftH jd hd ms n blank⌝ ∗ osNames jd (.except []) ½ hd ∗ …`;
+  after `∃ jd (cd : DirCl) ms n, ⌜… ∧ dataLeftH jd cd ms n blank⌝ ∗ cd.own jd ½ ∗ …` (the rest unchanged).
+- `dataCl`/`dataClE` (`DataLeftCrash.lean:123,237`, the claims `crashRest_region'` takes): each `((j, .except [], h), ½)`
+  of `jd`/`jm` becomes the `DirCl.claims` list at ½.
+- Readers to reprove (no statement of theirs changes beyond the types): `DataLeftCrash.lean` (`dataCl*`,
+  `dataLeft0_crash*`: the crash's `RegionCrashed` gives `m'.entry j b = p.2.valAfter j K b` for the claim `p` holding
+  `b`, which is `DirCl.val`), `MemberWalBoot.lean` (`dataKeepF`'s crash lemmas), `MemberSlotAlloc.lean`
+  (`srvKeepFirst_alloc`: allocates with `.whole`), `DbKeep.lean`, `InvBoot.lean`.
+- The §N2 preamble: before "The slot's `.first` row holds half of each data-directory claim, keyed `(jd, .except [])`,
+  `(jm, .except [])` and `(js, .except [])` (`dataKeepF`)"; after "… keyed `(jd, .except [])` or, while `bootstrap`
+  runs, the pair `(jd, .only [member])`/`(jd, .except [member])`; likewise `jm` at `snap`; and `(js, .except [])`
+  (`dataKeepF`, `DirCl`). `bootstrap` returns the whole keys (B2)."
+
+**Where in `bootstrap` (`bootstrap.go:52-158`), at a first start (the `.first` row exists only there; a restart's `TouchDirAll`s and `.restart` mode are unchanged):**
+- `TouchDirAll(cfg.DataDir)` (`:63`): `.dir jd`, at `(jd, .except [])` (the row's `jd` still `.whole`).
+- **Split `jd` at `member`**, a ghost step before `TouchDirAll(cfg.MemberDir())` (`:67`), which is `.absent jd dd
+  "member"` at `.only [member]` (no `member` yet) or `.dir jm` through the spine `(jd, .only [member])` (a first start over a crashed first start's leftovers, `dataLeftP`'s `member` present).
+- After `:67`, a new `jm` joins the row as `.whole` (`osNamesLendMk`'s `LdJ`, the slot's half).
+- **Split `jm` at `snap`**, a ghost step before `bootstrapSnapshot` (`:70`, rev. 7's `.lent` at `(jm, .only [snap])`).
+- The spines to `member` and `member/snap` then serve `removeBackendDurably` (`:93`, N3's pre `osPathS R snapDir`) and
+  `bootstrapBackend` (`:102`).
+- **Merge `jm`, then `jd`**, ghost steps before each return: before `return &bootstrappedServer{…}` (`:151`), and
+  before each error return between `:70` and `:151` whose post names the row (to check per arm). A merge needs both
+  pair claims whole: every spine fraction below `jd` lent to a callee must be back in code's hands. T3 states that
+  `dataHalfK` holds no path below the root, so the success post already gives them back; each callee's post must be
+  checked to return its spine (`bootstrapSnapshot` rev. 7 does; `removeBackendDurably` does; `bootstrapBackend`: to
+  check).
+
+**The crash-law check at each step.** A split or a merge is a fancy update under `osSharedInv` (`osNames_split'`,
+`TreeSharedClaims.lean:420`; `osNames_merge'`, `:450`): no log entry, no change to the tree, the committed bound `n`
+unchanged. The slot is opened at that fancy update (with `notCrashed` from `wp_notCrashed_acc`, as `WAL__renameWAL`
+does) and closed in the same one, so no crash point falls between. What must hold is that the row is valid again
+when it closes, which is `dataLeftH` for the new `DirCl`:
+- **Split** (`.whole h` → `.split x (h.restrict j (.only [x])) (h.restrict j (.except [x]))`): for a `K` containing
+  the new histories' entries below `n`, `K` contains `h`'s (each entry of `h` writes one of `j`'s names, so it is in one
+  of the two restrictions: lemma (c) below), so the old `dataLeftH` gives `dataLeftP` at `.whole h`; and
+  `DirCl.val` agrees name by name (lemma (a)).
+- **Merge** (`.split x h1 h2` → `.whole h''`, with `osNames_merge`'s `h''.restrict j (.only [x]) = h1.restrict …`,
+  `h''.restrict j (.except [x]) = h2.restrict …`): `h1`, `h2` are their own restrictions (`namesOf_restrict_self`,
+  `TreeSharedClaims.lean:115`, through `NamesCoh.hist`), so every entry of `h1`/`h2` is (by index) one of `h''`'s and
+  `h''.valAfter j K b` is `h1`'s at `x` and `h2`'s elsewhere (lemma (a)).
+- A crash at any other point of `bootstrap` finds the row in one of the two shapes, which the reproved crash law
+  (`DirCl.val`) handles alike.
+
+**2. The claim law.** There is no law joining `(j, .only [x])` and `(j, .except [x])` at a fraction below 1, and
+there cannot be: the key of a claim changes only at the whole claim, in the authority (`osNames_split'`,
+`osNames_merge'`); a half under the old key held by someone else keeps the old key alive (`NamesCoh.disj`). The step
+therefore joins the slot's half with code's at the same key (`osNames_frac`, `TreeSharedClaims.lean:338`), changes
+the key at the whole claim, and halves again. What exists:
+- `osNames_split` (`GooseLang/Ext/Fs/TreeShared.lean:120`): whole `(j, N)` → `(j, N.inter M)` and `(j, N.diff M)`, at
+  `h.restrict`. At `N = .except []`, `M = [x]`: `.diff` is `.except ([] ++ [x])`, `.except [x]`; `.inter` is
+  `.only ([x].filter (· ∉ []))`, which `osNames_rekey` (`TreeShared.lean:139`) turns into `.only [x]`.
+- `osNames_merge` (`TreeShared.lean:131`): whole `(j, N)` and `(j, N')` → `(j, N'')` for `N'' ⊇ N ∪ N'` name for name,
+  with the two restriction equations and `h''.next = max h.next h'.next`.
+
+New vocabulary lemmas (to be proved, `GooseLang/Ext/Fs/TreeShared.lean`; never axioms):
+```lean
+/-- (hNS H7, N2 B2) A directory's whole claim split at one name. -/
+theorem osNames_splitAt (R : Roots) (j : Ino) (x : GoString) (h : NamesH) (hE : ↑osShN ⊆ E) :
+    osSharedInv R -∗ osNames j (.except []) (DFrac.own 1) h ={E}=∗
+      osNames j (.only [x]) (DFrac.own 1) (h.restrict j (.only [x])) ∗
+      osNames j (.except [x]) (DFrac.own 1) (h.restrict j (.except [x]))
+/-- (hNS H7, N2 B2) Its converse. -/
+theorem osNames_mergeAt (R : Roots) (j : Ino) (x : GoString) (h1 h2 : NamesH) (hE : ↑osShN ⊆ E) :
+    osSharedInv R -∗ osNames j (.only [x]) (DFrac.own 1) h1 -∗ osNames j (.except [x]) (DFrac.own 1) h2 ={E}=∗
+      ∃ h, osNames j (.except []) (DFrac.own 1) h ∗
+        ⌜h.restrict j (.only [x]) = h1 ∧ h.restrict j (.except [x]) = h2 ∧ h.next = max h1.next h2.next⌝
+```
+(`mergeAt`'s `= h1`/`= h2`, not `= h1.restrict …`, come from `NamesCoh.hist` and `namesOf_restrict_self`.) And the pure
+lemmas the check uses (`GooseLang/Ext/Fs/NamesGhost.lean` or `TreeSharedClaims.lean`):
+- (a) `NamesH.valAfter_restrict (h) (j) (M) (K) (b) (hb : M.Mem b) : (h.restrict j M).valAfter j K b = h.valAfter j K b`;
+- (b) `NamesH.restrict_ents_idx : xe ∈ (h.restrict j M).ents → ∃ E, (xe.1, xe.2.1, E) ∈ h.ents`;
+- (c) `osNames_entsWrite : osSharedInv R -∗ osNames j N dq h ={E}=∗ osNames j N dq h ∗ ⌜∀ xe ∈ h.ents, ∃ b, N.Mem b ∧
+  xe.2.1.op.Writes j b⌝` (from `NamesCoh.hist` and `namesOf`'s filter), with which every entry of `h` is in
+  `h.restrict j (.only [x])` or `h.restrict j (.except [x])`.
+
+**Estimate.** The lemmas: 150-250 lines. The row (`DirCl` through `DataLeftCrash`, `MemberWalBoot`,
+`MemberSlotAlloc`, `DbKeep`, `InvBoot`): 300-600, in etcd-grove-03's files. The ghost steps in `bootstrap.lean`: about
+150. This is on top of N2's 1.15-1.95k.
+
 ### Rev. 7 (option (b), coordinator-E #84 7505824086 item 2; ledger "hNS H7 N2 rev. 6", Decision) — step 0: texts, and the check against N3/Q-D (BREAKS; stopped before Lean)
 
 **`fileutil.TouchDirAll.spec`, `.absent` arm of the premise.**

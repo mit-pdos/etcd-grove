@@ -12,6 +12,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.marshalWALMetadata
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__IDFrac
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__WALDir
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.CreateSrv
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
 public import Spec.go_uber_org.zap.Logger__Panic
 public import Spec.go_uber_org.zap.Error
 
@@ -32,6 +33,89 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- (hNS H7, N6) `wal.Create.specSrv`'s `Q1` here: the client owns the WAL directory, so the rename hands it the fresh
+WAL's fragment and the clean record. -/
+private def srvQ1 (a : WalA GF) (md : List w8) (i : Nat) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(WalFs.walDiskAtI a.dir i (walDurFresh md) ∗ WalFs.walCleanI a.dir i)
+
+/-- (hNS H7, N6) `wal.Create.specSrv`'s `Q2` here: the history handle and the area's crash token. -/
+private def srvQ2 (a : WalA GF) (h : WalH GF) : IProp GF :=
+  iprop(walHistH h [] true ∗ (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)))
+
+/-- (hNS H7, N6) **`wal.Create.specSrv`'s pre from the fresh area**: the area's rows, and the two updates introduced
+from owned resources, the rename's from `walAbsent` (`walAreaFreshA_iffK`), the end update from `Q1 i` and the crash
+token. -/
+private theorem createSrv_pre (a : WalA GF) (dir : GoString) (md : List w8) :
+    walAreaFreshA a dir ⊢ walAreaFreshAK a dir ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(
+        (AU <{ ∃∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI a.dir i o ∗ ⌜wal.ExistFalseOk o⌝ }>
+            @ WalFs.walAuMask, ∅
+          <{ WalFs.walDiskAtI a.dir i (walDurFresh md) ∗ WalFs.walCleanI a.dir i,
+             COMM srvQ1 a md i }>) ∗
+        (∀ (i : Nat) (h : WalH GF), ⌜h.toWalA = a ∧ h.γ.inc = i ∧ h.md = md⌝ -∗ srvQ1 a md i -∗
+          notCrashed -∗ AU <{ WalFs.walDiskAtI a.dir i (walDurFresh md) }> @ WalFs.walAuMask, ∅
+            <{ walHistH h [] true, COMM notCrashed ∗ srvQ2 a h }>))) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro Ha
+  icases (walAreaFreshA_iffK a dir).1 $$ Ha with ⟨Hk, Hct, Hab⟩
+  iframe Hk
+  isplitl [Hab]
+  · iauintro
+    unfold atomic_acc
+    isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+    iunfold WalFs.walAbsent at Hab
+    iunfold WalFs.walDirIs at Hab
+    icases Hab with ⟨%M, %I, HM, HI, %hM⟩
+    iapply fupd_mask_intro (show (∅ : CoPset) ⊆ WalFs.walAuMask from Std.LawfulSet.empty_subset)
+    iintro Hclose
+    iexists WalFs.incOf I a.dir, none
+    isplitl [HM HI]
+    · isplitl
+      · iunfold WalFs.walDirIsI
+        iexists M, I
+        iframe HM HI
+        ipureintro; exact ⟨hM, rfl⟩
+      · ipureintro; exact Or.inl rfl
+    isplit
+    · iintro ⟨Hd, -⟩
+      imod Hclose with -
+      imodintro
+      iunfold WalFs.walAbsent
+      iunfold WalFs.walDirIs
+      iunfold WalFs.walDirIsI at Hd
+      icases Hd with ⟨%M', %I', HM, HI, %h1, -⟩
+      iexists M', I'
+      iframe HM HI
+      ipureintro; exact h1
+    · iintro Hpost
+      imod Hclose with -
+      imodintro
+      unfold srvQ1
+      iexact Hpost
+  · iintro %i %h %hh HQ Hnc
+    obtain ⟨rfl, -, -⟩ := hh
+    unfold srvQ1
+    icases HQ with ⟨Hd, -⟩
+    iauintro
+    unfold atomic_acc
+    isimp only [texist_nil, tforall_nil, Std.Tele.app]
+    iapply fupd_mask_intro (show (∅ : CoPset) ⊆ WalFs.walAuMask from Std.LawfulSet.empty_subset)
+    iintro Hclose
+    iframe Hd
+    isplit
+    · iintro Hd
+      imod Hclose with -
+      imodintro
+      iframe
+    · iintro Hh
+      imod Hclose with -
+      imodintro
+      iframe Hnc
+      unfold srvQ2
+      iframe Hh Hct
 
 theorem bootstrapNewWAL.wp_proof
     (hMeta : marshalWALMetadata.spec (GF := GF) (hG := hG))
@@ -78,9 +162,12 @@ theorem bootstrapNewWAL.wp_proof
   wp_apply (hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as -
   · iframe DedicatedWALDirF; try iframe #
   rw [Hwd]
-  wp_apply (hCreate cfg.Logger' (srvWalDirOf cfg.DataDir') md bc.nodeID' cid a) $$ [Hwa]
-    as %w %err ⟨%Herr, %h, ⟨%Hhw, %Hha⟩, Hopen⟩
-  · iframe Hwa; try iframe #
+  -- (hNS H7, N6) the two updates, from the area's disk fragment and crash token
+  icases createSrv_pre a _ (walMetaEnc bc.nodeID' cid) $$ Hwa with ⟨Hwa, Hus⟩
+  wp_apply (hCreate cfg.Logger' (srvWalDirOf cfg.DataDir') md bc.nodeID' cid a
+      (srvQ1 a (walMetaEnc bc.nodeID' cid)) (srvQ2 a)) $$ [Hwa Hus]
+    as %w %err ⟨%Herr, %h, ⟨%Hhw, %Hha, %Hhd⟩, Hwo, Hmi, Hpr, HQ2, Hpc⟩
+  · iframe Hwa Hus; try iframe #
   subst Herr
   try wp_auto
   rw [Hnf]
@@ -90,17 +177,24 @@ theorem bootstrapNewWAL.wp_proof
   iframe
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-  isplitl [Hopen]
+  isplitl [Hwo Hmi Hpr HQ2 Hpc]
   · iapply wal.bootOk_intro
     iexists h
     rw [Hwd]
-    icases Hopen with ⟨Ho, Hpr, Hct, Hpc⟩
-    iframe Ho Hpr Hct
+    unfold srvQ2
+    icases HQ2 with ⟨Hhh, Hct⟩
+    ihave Ho : walOpenedH h (srvWalDirOf cfg.DataDir') bc.nodeID' cid walFresh [] true $$ [Hwo Hhh Hmi]
+    · unfold walOpenedH
+      iframe Hwo Hhh Hmi
+      ipureintro; exact ⟨rfl, Hhd⟩
+    iframe Ho Hpr
     obtain ⟨hdir, hin, hca, -⟩ := Hfa
     obtain ⟨jd, hjd, hne⟩ := Hgeo
     subst Hha
     isplitr
     · ipureintro; exact Hhw
+    isplitl [Hct]
+    · iexact Hct
     isplitr
     · ipureintro
       refine ⟨⟨jd, hjd⟩, hne, ?_, rfl⟩

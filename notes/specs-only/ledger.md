@@ -180,6 +180,26 @@ One entry per defect, newest first, in this format:
   - F5 cites `nonissues/etcd-wal-torn-tail-mid-sector.md` and `etcd-wal-torn-type-byte-unbootable.md`.
 - **Decision.** Pending coordinator-E's delta review.
 
+## 2026-12-08: hNS H7 N2 B2: the slot's `.first` row keys `jd`/`jm` split at one name while `bootstrap` runs, merged back before it returns (proposed, after coordinator-E #84 7506347044 B; awaiting etcd-grove-03)
+
+- **Specs/defs:** `SrvKeep.lean` (etcd-grove-03's): `DataSub`, `dataHs`, `dataLeftP`/`dataLeftH`, `dataSubClaims`,
+  `dataSubRow`, `dataKeepF`, with a new `DirCl` (`whole` | `split x h1 h2`); `DataLeftCrash.lean`'s `dataCl`/`dataClE`;
+  the §N2 preamble of `notes/n3/h7-specs.md`. New vocabulary lemmas `osNames_splitAt`/`osNames_mergeAt` and three pure
+  lemmas (`GooseLang/Ext/Fs`). T3's `dataHalfK` unchanged. Texts: `notes/n3/h7-specs.md` §N2 "Rev. 8 (B2)".
+- **Defect:** entry "N2 rev. 7": with the row keyed `(jd, .except [])`/`(jm, .except [])` no spine runs to `member` or
+  `member/snap` while the row is live, which N2's `.lent`, `TouchDirAll(MemberDir)` and N3's call site need.
+- **Evidence:** `osSpine` (`TreeSharedRes.lean:155-158`), `NamesCoh.disj` (`NamesGhost.lean:182-185`), `dataKeepF`
+  (`SrvKeep.lean:221`), `dataSubClaims` (`:170-172`).
+- **Change (before → after):** the row's `jd` and `jm` claims are a `DirCl`: `.whole h` (key `.except []`, as before)
+  or `.split x h1 h2` (keys `.only [x]`, `.except [x]`); `dataLeftP` reads a name's crash value from the claim that
+  holds it (`DirCl.val`). `bootstrap` splits `jd` at `member` before `TouchDirAll(MemberDir)` (`bootstrap.go:67`) and
+  `jm` at `snap` before `bootstrapSnapshot` (`:70`), and merges both before returning (`:151`, and the error returns
+  whose post names the row), each a ghost step under `osSharedInv` (no log entry, no tree change), the slot opened and
+  closed in it. No claim law at a fraction below 1 exists or can (the key changes only at the whole claim): the step
+  joins the halves (`osNames_frac`), uses `osNames_split`/`osNames_merge` (`TreeShared.lean:120,131`) through the new
+  `osNames_splitAt`/`osNames_mergeAt`, and halves again.
+- **Decision:** pending etcd-grove-03 (owner of the row); no Lean changes `SrvKeep.lean` before it.
+
 ## 2026-12-08: hNS H7 N2 rev. 7: option (b) needs the slot's `.first` row keyed by `.only`/`.except` pairs; the approved row keys break N2's `.lent` and N3 at its call site (proposed, found at step 0; awaiting coordinator-E and etcd-grove-03)
 
 - **Specs:** N2 option (b) (entry "N2 rev. 6", decided #84 7505824086 item 2); texts in `notes/n3/h7-specs.md` §N2
