@@ -24550,3 +24550,34 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     proved (`dghostVar_agree`, `UnsafeReadLeasePrimaryClaim_val`).
   - Interim `sorry -- claim tie A3 (dbImage records the claim)`: `NewServerR` (`claimOfP d.P D = srvClaimM false
     ρ.rd A`) and `SnapApplyPost` (`claimOfP d.P D = srvClaimM E.authMode.isOn γr A'`), removed by A3.
+- **Step 4, A3: stopped before any code edit, two gaps in the A3 design (2026-12-08; decisions needed).** Nothing
+  edited but this bullet. The design's two premises do not hold on the branch at 08a7b938a0:
+  - **(G1) No reader sees the open's hook keys.** `rt_claimRangeV` (the read view's claim is `dget D Meta claimKey`
+    "before any write") is not provable: `readTx.RLock.spec` gives an arbitrary `rv` (`rtHeld γ P b rtx rv`), and
+    the backend's readers know nothing of the hook buckets' values: `Meta` is a hook bucket of `KBReal.P` (`HB :=
+    n ≠ keyName`), `vData`/`bView`/`thinV` exclude hook buckets, `hkOwn` (`γ.hkd`) agrees with the batch lock's
+    states only, and the only reader fact on hook keys is `hvWfRv` (the values satisfy the static `P.HV`, which says
+    nothing of the claim key). So `loadLeaseClaim`'s read is tied to `D` at no caller (`NewServer`, `NewServerR`,
+    `applySnapshot`), whatever `dbImage` says. Options: (a) a backend law in `fkOpen`/`fkRd_open`'s pattern for the
+    claim key: a flag with the hook keys' client half (`hkOwn`), raised by a put of the claim key (the hook's
+    index/term puts leave it), and the open's claim value recorded with it (`hkOpen γ n v`), so that a reader whose
+    flag lower bound is still at the open's `n` reads `v = dget D Meta claimKey` there (`rtHeld_hkOpen`); the server's opens record it, and `loadLeaseClaim`'s callers hold the
+    flag's lower bound from the open (nothing written before the load); a change to `InvBackend` (`rtResAt`'s
+    reader state, `UnsafePut`'s hook premise `hkPut`, the constructors' `fkCl`-like post) and to `metaTMR`
+    (it holds `hkOwn`, so the flag half with it); (b) leave `srvClaimLoad_tie`'s reader as a labelled `sorry` until
+    (a). `srvClaimLoad_tie` itself is provable now over a reader tied to `v` (a `metaReadTxAny` variant whose
+    `RLock` gives `□ claimRangeSpecV rt Tok v`, then `UnsafeReadLeasePrimaryClaim_val`): the gap is only the supply.
+  - **(G2) The stop image has no claim.** `NewServerR`'s `D` is, by `bootstrap`'s restart contract, either the
+    stopped image's `D₀` (`srvDiskImageAt`'s pure `imageRestAt … D₀`, first case of the snapshot row) or the
+    `.snap.db` file's `Ds` (`srvImageM`, i.e. `dbImage`: the second case). `dbImage`'s new conjunct covers only the
+    second; the first needs the claim in `srvDiskImageAt`, which is in the dist cone (`memberUp`, `memberUpL(K)`,
+    `specCanon` ← `srvStopRight` ← `srvDoneInv` ← `srvDiskImage` ← `srvDiskImageAt`; `defcone.py`), not in the
+    approved list. Its producers: the graceful stop (`StopShutdown.lean:760`, from `metaCk`/`claimHalf` at the
+    stop's committed data) and the crash image (`srvCrashImageAt` from dist's `bkImg`/`bkPayload`: every data a
+    crash leaves, a row beside `bkTermRow`, supplied at each commit). Options: (a) `srvDiskImageAt`,
+    `srvCrashImageAt(K)` and `bkImg` gain `claimNum (dget D Meta claimKey) = kvClaim ρ.rd.kv (ρ.rd.raft.pre ++ A)`
+    beside `imageRestAt` (the bootstrap axioms untouched: their restart post keeps `D₀`, or `Ds` from
+    `dbImage`); (b) the same fact inside `imageRestAt` (one place for `dbImage`, the stop and crash images, but it
+    changes the four `bootstrap` axioms' pre and post, which state `imageRestAt`).
+  - Unaffected and ready once (G1)/(G2) are decided: `dbImage`'s conjunct and `mergedImgM`/`snapObsAR` (as in "A3,
+    ready to code"), `SnapApplyPost`'s `hA3` from `dbImage` (its `D` is the snapshot's), `NewServer`'s (`D` empty).
