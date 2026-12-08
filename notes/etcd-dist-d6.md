@@ -5899,8 +5899,144 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
+**13.12.12 The `srvLink` claim extension (task A), the `pf` floor's monotone fact (task B), `gen-link --server` (task C)
+(2026-12-08, branch `d6-a5b/2026-12-08`; coordinator-E's ruling, `/shared/tmp/coord-03/post-leaseans.md` "the claim row
+in `bkImg`"). START HERE.** No Lean changed: a draft and a trace.
+
+- **C. No difference.** `etc/gen-link.py --server` reproduces the server's `Link.lean` exactly when `PERENNIAL_DIR` names
+  the pinned Perennial (`/shared/perennial-8386854bd`). This worktree's `.lake/packages` has no `perennial`, so without
+  `PERENNIAL_DIR` the script cannot see that `time.wp_After` takes the clock binders, and it drops them from
+  `clockwork.realClock.wp_After` (line 4002). `lean` at `aef24f7ff9` behaves the same way. Nothing to commit.
+- **A. The claim ghost is not on `lean`.** None of `kvClaim`, `claimNum`, `claimKey`, `metaCk`, `claimOfP`,
+  `LeasePrimary` occurs on `lean` (`aef24f7ff9`) or on this branch. They come with `lease-s5b/2026-12-06` (`fd0f4c0c8f`,
+  174 commits beyond `lean`), where:
+  - `kvClaim γk L := claimAfter γk.c0 (W64 0) L` (`InvRequest.lean:401`) and `claimStep`/`claimAfter`
+    (`KVAuthModelDefs.lean:520`, `:559`);
+  - `claimNum` (`CindexBackend.lean:85`), `claimOfP P S` (`:209`), `metaCk π P S := dghostVar π.ck (½) (claimOfP P S)`
+    (`:400`), `metaTMR`'s row `dghostVar π.ck (½) (claimOfP P S)` (`:422`);
+  - the claim ghost `ApplyPhys.ck` (`InvApply.lean:122`): half the batch lock's (`metaTMR`), half the apply thread's
+    (`apply.claimHalf E c`, `apply/InvUber.lean:456`, through `E.γck = γ.ph.ck`), `ck_halves` at its allocation
+    (`BootParts.lean:469`, `BootRestartCore.lean:189`, `BootRestartR.lean:330`, `InvBoot.lean:590`,
+    `InvRestart.lean:974`);
+  - the rows `claimNum (dget D Meta claimKey) = kvClaim γk (γ.pre ++ A)` in `dbImage` (`InvImage.lean:296`), the crash
+    image (`InvCrashImage.lean:188`, `:463`), `ImageOn.lean:66`, `BackendImage.lean:74`.
+  So the extension is drafted below, against lease-s5b's definitions, to land after lease-s5b. It is **not** internal as
+  ruled (finding A1).
+- **Finding A1: `srvLink` cannot name the claim ghost.** The ghost `π.ck` belongs to one backend: `π` is the protocol's
+  current physical names, an existential of `consInv`, which the swap replaces. The link's live part is
+  `Lk.IL : ApplyState → IProp` (`InvApply.lean:455`), kept as `consLk γ Lk s` with the *logical* `γ` (`consInv`, `:585`).
+  So `srvLink γ γw` sees `s`, not `π`. The certificate at a commit (`certK_get`) holds `Pk`'s `metaCk` half at
+  `π_d.ck`, where `π_d` is the committing backend's names. To agree with it, the link's eighth must be of the *current*
+  `π.ck`, and the link has no way to say "current".
+  - A link-local pointer (`∃ π_l, … dghostVar π_l.ck ⅛ …`) does not help. The invariant has no conjunct with
+    `π_l = π`, because the other half of `γ.cur` is the apply thread's (`curOwn`), so there is no fraction of it to
+    give the link.
+  - Two ways out:
+    - **(a)** The link's live part takes the physical names: `IL : ApplyPhys → ApplyState → IProp`,
+      `consLk γ Lk s := Lk.B ∨ (bootEnded γ ∗ Lk.IL γ.ph s)`, and `consInv`'s conjunct becomes
+      `consLk (γ.withPh π) Lk s`. Every `lkStep`/`lkMoveK` keeps its text: the apply thread's `γ` has `γ.ph = π` by
+      `curOwn`. But `consInv`/`TLink` are in the meaning of the four `bootstrap.wp_proof*` (header of
+      `etc/tcb-collections/d6-a5-link.txt`), so their deep fingerprints move. That needs a ledger entry and the
+      axioms' review (c), as in 13.10.
+    - **(b)** A per-backend claim row outside `consInv`, in the certificate's per-backend state (`KB`/`Ir`), with
+      three arms: future (from the image's claim conjunct), current (handed over from the link at the swap), retired
+      (frozen). No axiom moves, but it costs more, and it is a new design.
+  - E's sketch ("about 100–200 lines, inside the KV-first scope") assumed neither. Decision for E: (a) with an axiom
+    review, or (b).
+- **The draft (option (a)), as a ledger entry to apply after lease-s5b lands:** "d6 (S) addendum: `srvLink` carries
+  the lease claim".
+  - *Before* (this branch, `SrvLink.lean`): `idRow γ nm j := □ ∀ A, srvRLogLb (lateRN γ nm) A -∗ ⌜ai0 + |A| = j⌝ -∗
+    ⌜kvModel nm.γk A = kvModel nm.γk A.dropLast⌝`; `ixLinkAt γ nm s := ∃ pd A, ghostVar nm.γs.st ⅛ (kvModel nm.γk A,
+    pd) ∗ srvRLogLb ⟨γ, nm.pre, nm.ai0⟩ A ∗ monoNatAuthOwn nm.γp 1 (uint.nat s.p) ∗ ⌜ixLinkOk s (ai0 + |A|)⌝ ∗ idRows γ
+    nm s.eff s.p`; `srvLink γ γw := ⟨dghostVar γw ½ none, fun s => ∃ nm, latePub γw nm ∗ ixLinkAt γ nm s, …⟩`;
+    `TLink.IL : ApplyState → IProp`; `consLk γ Lk s := Lk.B ∨ (bootEnded γ ∗ Lk.IL s)`; `consInv`'s
+    `consLk γ Lk s`.
+  - *After:*
+    ```
+    -- InvApply.lean
+    structure TLink (GF : BundledGFunctors) where
+      B : IProp GF
+      IL : ApplyPhys → ApplyState → IProp GF
+      tlB : Timeless B
+      tl : ∀ π s, Timeless (IL π s)
+    abbrev TLink.triv : TLink GF := ⟨iprop(True), fun _ _ => iprop(True), inferInstance, fun _ _ => inferInstance⟩
+    def consLk (γ : ApplyNames) (Lk : TLink GF) (s : ApplyState) : IProp GF :=
+      iprop(Lk.B ∨ (bootEnded γ ∗ Lk.IL γ.ph s))
+    def consInv … := iprop(∃ π l s mi w, ghostVar γ.cur ½ π ∗ (consInvAt (γ.withPh π) s mi w ∨ consFrozen …) ∗
+      consRest (γ.withPh π) l (ciEff (γ.withPh π) s.k) ∗ □ Rw.IR s.eff s.p ∗ consLk (γ.withPh π) Lk s)
+    -- ci_swap_auG: the caller's `consLk (γ.withPh π') Lk s'` (for bt = false), and the old `consLk γ Lk s`
+    -- handed to the continuation (the old link's mirror eighth and its claim eighth go back to the caller)
+
+    -- SrvLink.lean
+    /-- the KV model and the lease claim of a committed prefix -/
+    def kvMC (nm : SrvLate) (A : List EntryModel) : mvcc.Log × w64 :=
+      (kvModel nm.γk A, kvClaim nm.γk (nm.pre ++ A))
+    def idRow (γ : SrvRaft) (nm : SrvLate) (j : Int) : IProp GF :=
+      iprop(□ ∀ A : List EntryModel, srvRLogLb (lateRN γ nm) A -∗ ⌜uint.Z nm.ai0 + A.length = j⌝ -∗
+        ⌜kvMC nm A = kvMC nm A.dropLast⌝)
+    def ixLinkAt (γ : SrvRaft) (nm : SrvLate) (π : ApplyPhys) (s : ApplyState) : IProp GF :=
+      iprop(∃ (pd : Option (List mvcc.Change)) (A : List EntryModel),
+        ghostVar nm.γs.st (1 : Qp).half.half.half (kvModel nm.γk A, pd) ∗
+        dghostVar π.ck (DFrac.own (1 : Qp).half.half.half) (kvClaim nm.γk (nm.pre ++ A)) ∗
+        srvRLogLb (lateRN γ nm) A ∗ monoNatAuthOwn nm.γp 1 (uint.nat s.p) ∗
+        ⌜ixLinkOk s (uint.Z nm.ai0 + A.length)⌝ ∗ idRows γ nm (uint.Z s.eff) (uint.Z s.p))
+    def srvLink (γ : SrvRaft) (γw : GName) : TLink GF :=
+      ⟨dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate),
+       fun π s => iprop(∃ nm : SrvLate, latePub γw nm ∗ ixLinkAt γ nm π s), by infer_instance, fun _ _ => by infer_instance⟩
+    ```
+    `ixLinkOk` is unchanged: the claim follows the linked prefix `A`.
+  - *Laws:*
+    - `idRows_take`/`idRows_agree` are restated over `kvMC`, with the same proofs: every committed prefix ending in
+      `[eff, p]` has one model and one claim.
+    - `ixLinkAt_model` also reads the claim eighth at `kvClaim (pre ++ B)`. This is the certificate's step: with
+      `metaCk`'s half at `claimOfP P S`, `dghostVar` agreement gives `claimOfP P S = kvClaim (pre ++ B_mi)`.
+    - `ixLinkAt_bump` (the KV bump) takes `hcl : kvClaim nm.γk (nm.pre ++ At) = kvClaim nm.γk (nm.pre ++ At.dropLast)`.
+      Its caller knows the entry is a KV write, not a `LeasePrimary` entry.
+    - **New `ixLinkAt_claimBump`** (`ApplyLeasePrimary`'s put).
+      - Takes: `s.pending = true`; the link not in its pending disjunct; `At` with `srvRLogLb At`,
+        `ai0 + |At| = p + 1`; `kvModel nm.γk At = kvModel nm.γk At.dropLast`.
+      - Gives: the claim eighth at `kvClaim (pre ++ At.dropLast)`, and a wand taking it at
+        `kvClaim (pre ++ At)` back to `ixLinkAt` with the prefix `At`, in the pending disjunct (the mirror's eighth
+        unchanged: `kvModel At = kvModel A` by `idRows_agree`).
+      - The entry's close is then `lkStep_srvLink_doneBumped`, not `closeId`.
+    - `lkStep_srvLink_skipId`'s `R` gives the pair row. A skipped entry is never a `LeasePrimary` entry counted by
+      `claimStep`: the same tie that matches lease-s5b's `claimNext` (dispatch at `v3`) to `claimStep` (index above
+      `c0`).
+  - *lease-s5b's side (not this branch's text):*
+    - `apply.claimHalf`'s `E.γck` share drops from ½ to ⅜.
+    - Each allocation of a `ck` splits ½ + ⅜ + ⅛ (the five places above, and the snapshot backend's). The server keeps
+      the eighth until `srvLink_publish` (now taking `ixLinkAt γ nm γA.ph s`).
+    - `ApplyLeasePrimary`'s claim update opens `applyN` to combine the three shares, and needs the entry's prefix `At`.
+  - *Open:* the swap. The old backend's eighth leaves the link at `ci_swap_auG`, and a retired backend's commits (its
+    `Close`) need their claim row from elsewhere: the frozen row of (b), or the "file no longer `db`" arm, after the
+    snapshot's rename (13's C-I1).
+  - *Size:* `SrvLink` about 150 lines, `InvApply` about 60 (the `TLink` field and `consInv_open`'s callers), lease-s5b's
+    side 150–300. Not 100–200.
+- **B. `IC Dn S ⊢ metaIdxOf Dn ≤ metaIdxOf S`: holds, given 4b's instantiation.** The pieces:
+  - The stored index never decreases at a save. `commit_save_auR`'s contract gives `k ≠ 0 → mm.1 ≤ k`
+    (`InvApply.lean:1336`), from `consInvAt`'s `s.k ≠ 0 → mi ≤ s.k` (`:279`) and the `γ.mt` mirror's agreement, in each
+    of its cases (current `:1510`, frozen `:1452`, retired `:1396`). A save at `k = 0` stores nothing (`metaAfterSave`).
+  - The hook passes it as `metaTMR_after_save`'s `hk` (`CindexBackend.lean:398`, used at `:955` and `:1186`), which
+    moves `Q mm.1` to `Q k` by `hQ`. With `Q := monoNatAuthOwn γq 1 ∘ uint.nat`, `hQ` is `mono_nat_own_update`
+    (`uint.Z a ≤ uint.Z b → uint.nat a ≤ uint.nat b`).
+  - `kbIcLaw_floor` (`dist/crash/KBStep.lean:106`) then gives `⌜idx Dn ≤ idx S⌝ ∗ monoNatLbOwn γq (idx S)` for any
+    `KB Dl Dn` that keeps `monoNatLbOwn γq (idx Dn)` (`hKB`), the bound read through `obsInX`'s `Pk` and
+    `hkOwn` agreement (`:124-138`). The new lower bound is what the next `KB` keeps.
+  - No other writer of the meta index: the hook keys' other half is `metaTMR`'s alone (`hkOwn`). `ci_reset`/loads move
+    `k` only under `consInvAt`'s `mi ≤ k`.
+  - **Gaps (4b's design):**
+    - **(i)** The server's `Pk` is `batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))`, at the default `Q`, inside
+      `bootOkK`/`bootOkRK` (`InvBoot.lean:580-582`, `InvRestart.lean:969`). Those are in the four `bootstrap.wp_proof*`
+      axioms (the 4a scan's 8 `mention` lines), so `Q` must be added there as a generic parameter (default `True`), as
+      `Ir` was in 13.10: an axiom-text change with review (c). Or 4b must carry `Q` some other way.
+    - **(ii)** `γq` is per backend: its authority is allocated when the backend is opened, at the opened stored index
+      (`π.m0.1`, which is `idx` of the opened data), with `KB`'s first lower bound. That covers the bootstrap backend
+      (`NewAlloc`'s `kbIcM`), the restart and the snapshot backend.
+    - **(iii)** Across the swap the floor is a different backend's. `pf`'s carry through `applySnapshot` (post-leaseans
+      N1) is not this fact.
+
 **13.12.11 Step (S): txn's and mvcc's write specs ordered: hook, commit, `End` (2026-12-08, branch `d6-a5b/2026-12-08`;
-coordinator-E #84, sizing `/shared/tmp/coord-03/d6-S-sizing.md` §1; ledger 2026-12-08 "d6 (S)"). START HERE.** Built,
+coordinator-E #84, sizing `/shared/tmp/coord-03/d6-S-sizing.md` §1; ledger 2026-12-08 "d6 (S)"). (superseded as START HERE by 13.12.12.)** Built,
 as §1 states it, no deviation in the specs' text:
 - **mvcc.** `Txn.End.contract`'s write arm takes `(Q -∗ |={⊤}=> P ∗ Z)`, its post drops `Q`; `mvccTxn_leaseDelete.law`
   the same; internally `txnEndPreH γ kind R Zu` (write arm `R -∗ |={⊤}=> P ∗ Zu`), `txnEndXPost kind G Zu` (its `R`
