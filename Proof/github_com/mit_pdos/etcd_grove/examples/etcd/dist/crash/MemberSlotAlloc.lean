@@ -280,9 +280,9 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         iexists jd, .whole nh, ms, 0
         simp only [dataSubRow_false]
         iframe Hms Hc0 Hrow
-        isplitl [Hdn2]
-        · unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hdn2
-        ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
+        isplitr
+        · ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
+        unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hdn2
   · -- (B) the WAL area holding a blank WAL
     iunfold walAreaBlankA at Hf
     icases Hf with ⟨%hf, ⟨#Hok, #Hdur, Hp, Hres, Hcp, Hct⟩, %wid, %wcid, Hfl⟩
@@ -351,9 +351,9 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         iexists jd, .whole nh, ms, 0
         simp only [dataSubRow_false]
         iframe Hms Hc0 Hrow
-        isplitl [Hdn2]
-        · unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hdn2
-        ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
+        isplitr
+        · ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
+        unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hdn2
   · -- (C) (B4 S17) the WAL area holding a blank WAL whose name may not be durable
     iunfold walAreaUnnamedA at Hf
     icases Hf with ⟨%hf, ⟨#Hok, #Hdur, Hp, Hres, Hcp, Hct⟩, %wid, %wcid, %wi, %wd, Hwd, Hu, Hc, %hwd, #Ht⟩
@@ -421,9 +421,9 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         iexists jd, .whole nh, ms, 0
         simp only [dataSubRow_false]
         iframe Hms Hc0 Hrow
-        isplitl [Hdn2]
-        · unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hdn2
-        ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
+        isplitr
+        · ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
+        unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hdn2
 
 /-- **A first start's keep slot** (P4's fresh boot, before `NewServer`): from the slot's two credits, the WAL's
 slot over a first start's leftovers (B4 S3), raft's initial durable state and vacancy and the snapshot directory's empty map, the law's rows (the

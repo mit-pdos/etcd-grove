@@ -72,10 +72,11 @@ the payload at one of its data, with `γc` pending, is `dbLeftK … false`: `srv
 (`fileInitC`) to `dbLeftK`'s first arm and the settled file (`fileHoldsMDurC_dur`) to its second, where the pending `γc`
 refutes `srvKBF`'s `γc`-shot branches (`srvKBF_tie_dbLeft`'s argument at `blank = false`). -/
 theorem srvKBF_openLeftLaw (L : GooseLocalGS GF) (kp : SrvKN GF) :
-    ⊢ srvOpenLeftLaw (hG := ⟨G, etcd_dist.atCtx L⟩) (srvKBF (hG := ⟨G, etcd_dist.atCtx L⟩) kp) kp.γc := by
+    letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+    ⊢ srvOpenLeftLaw (srvKBF kp) kp.γc := by
   unfold srvOpenLeftLaw
   iintro !> %L' %i %Dl %Dn %D' %hD' HK Hc Hf
-  ihave HK := srvKBF_at (hG := ⟨G, etcd_dist.atCtx L⟩) kp Dl Dn D' hD' $$ HK
+  ihave HK := srvKBF_at kp Dl Dn D' hD' $$ HK
   unfold bbolt.fileHoldsMDurCI
   icases Hf with (Hf | ⟨-, Hi⟩)
   · ihave Hf := bbolt.fileHoldsMDurC_dur (hG := ⟨G, L'⟩) i D' $$ Hf
