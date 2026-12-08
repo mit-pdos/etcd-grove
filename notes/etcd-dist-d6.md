@@ -5970,8 +5970,8 @@ threading"). START HERE.** Not green yet: part 1 (`NewServer`, `NewServerR`), `R
 - **Finding 12 (decided, E #84 7533705744).** The restore's relink moves the link's counter from the old `st.p` to the
   snapshot's index, which `applySnapshot.specSnapM` did not bound; premise `hp : uint.Z st.p ≤ uint.Z idx`. Its claimed
   discharge in `ApplyAllSnap` was wrong (`loopOk` is in the batch spec only): the correction adds `uint.Z st.p ≤ uint.Z g` to
-  `applyAll.specSnapM` (discharged in `run_job_snapC` from `loopOk`). **Applied, pending E.**
-- **Finding 13 (proposed, applied pending E).** The relink at `eff = p = idx` needs the image's log to end at `idx`:
+  `applyAll.specSnapM` (discharged in `run_job_snapC` from `loopOk`). **Decided (E, #84 7534656296).**
+- **Finding 13 (decided, E #84 7534656296).** The relink at `eff = p = idx` needs the image's log to end at `idx`:
   `hiA : uint.Z idx = uint.Z γr.raft.ai0 + |A'|` on `applySnapshot.specSnapM` (`ApplyAllSnap` has it as `Hif.len`). Without it
   the premises admit `A' = A` with `ai < idx`, where no committed prefix ending at `idx` has the mirror's model.
 - **The γ vs γ′ risk, settled.** `srvChan γA lw` holds `applyThread γA`, whose `curOwn` is at `γA.ph`; after the swap the
@@ -5979,6 +5979,13 @@ threading"). START HERE.** Not green yet: part 1 (`NewServer`, `NewServerR`), `R
   `srvSnapAppliedG` take the applier at `γ'`; `run`'s `applyResR`/`applyResStopR`/`RunOn`/`InvRunRes` at `B.γ`. The snapshot
   walk builds the new applier at `srvChan γ'`; its builders `envAus` at `γ'` come from `envAus_tie_link` (`applySnapshot` takes
   the reachable law; `etc/link-lean-first-server.txt` updated).
+  **`envAus_tie_link` is no open hypothesis** (for the packet): it is a theorem proved in the defs module
+  `WinTieChan.lean:54` (no `.law`, no `_law_holds`: its only premises are mvcc's API laws `Hp : persistent.law` and
+  `Hr : mvccState_reachable.law`), applied directly in `SnapApplyPost.lean:217`. What a callee passes is `Hr`:
+  `applySnapshot`'s proof takes it (`EtcdServer__applySnapshot.lean:117`), the list names it
+  (`etc/link-lean-first-server.txt:620`, `=mvcc.api.mvccApi_mvccState_reachable_law_holds`), and the server `Link` passes
+  `mvcc.api.mvccApi_mvccState_reachable_law_holds` (`Link.lean:3524`), proved in mvcc's `ApiResults.lean:66`
+  (`persistent`'s at `:63`).
 - **Gap (ii) as built.** `SnapApplyWalk`: the swap at the link (`wp_ci_swapRL`, lending with `srvLink_lendU` and the thread's
   lend halves out of `srvBeOwnLent`), the restore at the apply thread's eighth plus the lent one (`au_restore_tie_link`), the
   relink inside the invariant at the swap's state (`snap_relink` over `srvLink_relink_restore`), the lend halves back into

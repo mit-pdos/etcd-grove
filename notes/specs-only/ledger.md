@@ -26693,11 +26693,14 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     `hn` from it. Nothing else names `specSnapM`'s binders (`Link.lean` passes the spec whole). Alternatives, larger: replace `hle`
     by `loopOk γ st ai` (re-adds `st.pending = false`, which T10s3b-13 removed on purpose), or weaken `ixLinkAt`'s counter to
     `max` (changes the decided link text).
-  - **Decided (E, #84 7533705744).** The premise `hp` as proposed, after `hle`; `ApplyAllSnap` discharges it by `omega`.
+  - **Decided (E, #84 7533705744).** The premise `hp` as proposed, after `hle`. (Corrected 2026-12-08, see "Correction"
+    below: the bound comes from `run_job_snapC` (`EtcdServer__run.lean`), which has `loopOk`, through `applyAll.specSnapM`'s new
+    premise `uint.Z st.p ≤ uint.Z g`; `ApplyAllSnap` passes `hp` by `omega` from that premise and `g < idx`, not from a
+    `loopOk` of its own, which it does not have.)
     SpecPlan (convergence): no edit. `SpecPlan/Spec/.../EtcdServer__applySnapshot.lean`'s `applySnapshot.spec` has none of
     `specSnapM`'s binders (no protocol state `st`, no `hle`): its opaque `applyThread s γ ep p` bundles the progress with the
     protocol, and its `⌜uint.nat p.appliedi = B.prev⌝` is where `loopOk` lives, so the bound is internal to that predicate.
-  - **Correction (2026-12-08, threading `hp`; proposed, needs a ruling).** The claim "`ApplyAllSnap` has `loopOk γ st ai`" was
+  - **Correction (2026-12-08, threading `hp`). Decided (E, #84 7534656296).** The claim "`ApplyAllSnap` has `loopOk γ st ai`" was
     wrong: `loopOk` is in `applyAll.spec`'s batch premise (`EtcdServer__applyAll.lean:73`), not in `applyAll.specSnapM`, which
     `ApplyAllSnap` proves; `specSnapM` gives only `ciEff γ st.k ≤ g`, `ai ≤ g`, `g < idx` and nothing on `st.p` (omega at
     `ApplyAllSnap.lean:229` fails, `st.p` unconstrained). Its caller `run_job_snapC` (`EtcdServer__run.lean:567`) has
@@ -26708,7 +26711,7 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     `omega` (with `hgi : g < idx`); `run_job_snapC` passes `by have := Hloop.2; omega` (`max (ciEff) ai ≤ g`). No other caller
     (`Results.lean:1662` restates the spec whole).
 
-- **Finding 13 (layer C, gap (ii), 2026-12-08, while building the relink; proposed, needs a ruling; no Spec edited).**
+- **Finding 13 (layer C, gap (ii), 2026-12-08, while building the relink). Decided (E, #84 7534656296).**
   `applySnapshot.specSnapM` does not relate the snapshot's index `idx` to the image's committed log `A'`; the restore's relink
   needs it: `srvLink_relink_restore`'s `hok : ixLinkOk s1 (ai0 + |A'|)` at the swap's state `s1 = ⟨0, idx, idx, false⟩` (`eff = p
   = idx`, no identity row) is `ai0 + |A'| = idx`. The restored mirror's eighth is at `kvModel γr.kv A'` (`au_restore_tie_link`), so
@@ -26725,7 +26728,7 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     Hif.len; simp; omega` (or the like); the applySnapshot proof passes it to `applySnapshot_walk`.
 
 - **2026-12-08, B2 layer C, gap (ii) as built (`d6-r2-wip/2026-12-08`).** The texts of Finding 12's correction and of Finding 13
-  are applied as proposed above, **pending E's ruling** (one commit each way, revertible): Spec `EtcdServer__applyAll.lean`
+  are applied as proposed above (decided, E #84 7534656296; applied in `fecabab427`): Spec `EtcdServer__applyAll.lean`
   `applyAll.specSnapM` gains `uint.Z st.p ≤ uint.Z g →` after `uint.Z (ciEff γ st.k) ≤ uint.Z g →`; Spec
   `EtcdServer__applySnapshot.lean` `specSnapM` gains `(hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)` after
   `hAA'`. Proof-internal threading that Spec files reach (one line each): `snapWalkPost` (`SnapApplyDefs`) gains `lendHalf ρ.lw
