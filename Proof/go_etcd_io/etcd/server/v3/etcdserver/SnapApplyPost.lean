@@ -142,6 +142,9 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     -- (P6.2, 2026-11-03, F9) the rest model's members the image's
     (hmem : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
     (hany : E.authMode ≠ .any)
+    -- (claim tie step 4, A3) the image's claim key's number the claim of its log (`specSnapM`'s `hcl`)
+    (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM E.authMode.isOn γr A')
     -- (the lease-expiry plan's S2–S4, Probe 4, 2026-11-05) the lessor at the image's records
     -- (`snapWalkPost`'s): its live set the snapshot's table's ids, the ids it ever had good for `A'`,
     -- the records' requests the table's; the image's lease bucket the table's records at `f`
@@ -267,7 +270,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   -- (the claim tie's ghost) the rows with the apply thread's half of the claim ghost (`snapE` keeps `γcl`)
   -- (claim tie step 4) the new backend's claim ghost's apply-thread half, at the claim the walk loaded
   have hA3 : claimOfP d.P D = srvClaimM E.authMode.isOn γr A' := by
-    sorry -- claim tie A3 (dbImage records the claim)
+    rw [claimOfP_KB d D]; exact hcl
   ihave HckN : dghostVar (GF := GF) π0.ck (DFrac.own (1 : Qp).half) (srvClaimM E.authMode.isOn γr A') $$ [HckN]
   · rw [← hA3]; iexact HckN
   ihave HRest : srvRestM E.authOn (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)

@@ -279,14 +279,16 @@ the image of the pinned state's history, with the server's parts the client's ob
 theorem dbImageA_of_send (γ : ServerRaftNames) (γk : KVNames) (i : w64) (D : backend.Data)
     (A : List EntryModel) (u : Bool)
     (hi : uint.Z i = uint.Z γ.ai0 + A.length) (hr : imageRestAt γk γ.raft.boot i (γ.pre ++ A) D)
-    (hre : imageStOk (kvModel γk A) (crevOf γk A)) :
+    (hre : imageStOk (kvModel γk A) (crevOf γk A))
+    (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γk (γ.pre ++ A)) :
     srvRLogLb (GF := GF) γ A ∗
       mvccImage D (kvModel γk A) (crevOf γk A) u ⊢ dbImageA γ γk i D := by
   iintro ⟨#Hlb, Him⟩
   unfold dbImageA dbImage
   iexists A, u
   iframe Hlb Him
-  ipureintro; exact ⟨hi, hr, hre⟩
+  ipureintro; exact ⟨hi, hr, hre, hcl⟩
 
 /-- **The merged snapshot's send** (`createMergedSnapshotMessage`'s `s.be.Snapshot()`, after
 `s.KV().Commit()`), derived from the API's `mvccImage_snapshot.law` (its `isMvcc` from `kvStoreInv`)
@@ -302,7 +304,10 @@ abbrev senderImage.law : Prop :=
     (A : List EntryModel) (B : mvcc.KBReal) (Pk : IProp GF) (qo : Qp) (R : IProp GF)
     (Q : GMap (GoString × GoString) GoString → GMap GoString backend.BktData → Prop),
   (∀ D, Q (backend.hkData B.P D) (backend.rbData B.P D) →
-    imageRestAt γr.kv γr.raft.raft.boot i (γr.raft.pre ++ A) D) →
+    imageRestAt γr.kv γr.raft.raft.boot i (γr.raft.pre ++ A) D ∧
+    -- (claim tie step 4, A3) and the claim key's number the log's claim (`dbImage`'s)
+    claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv (γr.raft.pre ++ A)) →
   uint.Z i = uint.Z γr.raft.ai0 + A.length →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       kvStoreInv kv γ γr false γs ∗ wSt γs (kvModel γr.kv A) (crevOf γr.kv A) ∗

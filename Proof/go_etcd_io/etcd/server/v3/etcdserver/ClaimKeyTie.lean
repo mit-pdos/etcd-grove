@@ -82,6 +82,18 @@ def claimRangeSpecV (r : GoInterfaceOk) (Tok : IProp GF) (v : Option GoString) :
     WP (App (App (App (App (Val #(methods r.ty go!"UnsafeRange" r.v)) (Val #b)) (Val #key))
           (Val #(slice.nil))) (Val #(W64 0))) {{ Φ }})
 
+/-- (claim tie step 4, A3, ledger 2026-12-08) **`rt` is a `ReadTx` whose claim reads return `v`**
+(`metaReadTxAny`'s, with the claim key's read at the stored bytes `v`, `claimRangeSpecV`): `RLock` takes `RT`
+and gives a token `Tok` under which the claim key reads `v`, `RUnlock` takes `Tok` back for `RT`. -/
+def claimReadTxV (rt : GoInterfaceOk) (RT : IProp GF) (v : Option GoString) : IProp GF :=
+  iprop(□ ({{ RT }} (App (Val #(methods rt.ty go!"RLock" rt.v)) (Val #()))
+    {{ RET #(); ∃ Tok : IProp GF, Tok ∗ □ claimRangeSpecV rt Tok v ∗
+        □ ({{ Tok }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #())) {{ RET #(); RT }}) }}))
+
+instance claimReadTxV_persistent (rt : GoInterfaceOk) (RT : IProp GF) (v : Option GoString) :
+    Persistent (claimReadTxV rt RT v) := by
+  unfold claimReadTxV; infer_instance
+
 end claimval
 
 section claimvalp
@@ -309,23 +321,33 @@ theorem srvClaimKey_tie (hU : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG)
   · ipureintro; rw [Hv.1, Heq]
   iunfold metaCk; iexact HL
 
-/-- **A loaded backend's claim key is its log's claim** (claim tie step 4 (backend claim key), `sorry`; helper (b)
-of the piece-1 ledger entry): `schema.ReadLeasePrimaryClaim`, through a meta reader `rt` of the backend whose data
-`D` stores the consistent index `m.1`, the end of the committed log through `A₀` (`m.1 = ai0 + |A₀|`, with
-`srvRLogLb γr.raft A₀`: so `A₀` is a function of the backend), returns the record whose claim (`claimOf`) is the
-apply thread's claim after `A₀` in the auth mode `on` (`srvClaimM on γr A₀`). Step 4 proves it from the backend's
-claim-key invariant (the reader `rt` tied to `D`); the read itself is `hR`'s. -/
-theorem srvClaimLoad_tie (_hR : schema.ReadLeasePrimaryClaim.spec (GF := GF) (hG := hG)) :
-    ∀ (rt : GoInterfaceOk) (RT : IProp GF) (on : Bool) (γr : ReadNames) (A₀ : List EntryModel)
-      (D : backend.Data) (m : MetaCI),
-    metaIs D m → uint.Z m.1 = uint.Z γr.raft.ai0 + A₀.length →
+/-- **A loaded backend's claim key is its log's claim** (claim tie step 4, A3, ledger 2026-12-08: restated over a
+reader tied to the stored bytes `v`; until then over any meta reader and the backend's log `A₀`, `sorry`):
+`schema.ReadLeasePrimaryClaim`, through a reader whose claim reads return `v` (`claimReadTxV`), returns the record
+whose claim (`claimOf`) is `v`'s number `c`. The caller ties `v` to the log (`dbImage`'s claim) and the reader to
+the backend's data (`bk_claimReadTxV`). -/
+theorem srvClaimLoad_tie (hU : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG)) :
+    ∀ (rt : GoInterfaceOk) (RT : IProp GF) (v : Option GoString) (c : w64), claimNum v = c →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-        metaReadTxAny rt RT ∗ RT ∗ srvRLogLb γr.raft A₀ }}
+        claimReadTxV rt RT v ∗ RT }}
       (App (Val (@! go_etcd_io.etcd.server.v3.storage.schema.ReadLeasePrimaryClaim))
         (Val #(GoInterface.ok rt)))
     {{ (index member : w64) (ok : Bool), RET (PairV (PairV #index #member) #ok);
-        ⌜claimOf index ok = srvClaimM on γr A₀⌝ ∗ RT }} := by
-  sorry -- claim tie step 4 (backend claim key)
+        ⌜claimOf index ok = c⌝ ∗ RT }} := by
+  intro rt RT v c hc
+  wp_start as ⟨#Hrt, HRT⟩
+  unfold claimReadTxV
+  wp_auto
+  wp_apply wp_with_defer as %defer defer
+  wp_apply Hrt $$ [$HRT] as ⟨%Tok, HTok, #Hcl, #HRUnlock⟩
+  (try wp_auto)
+  wp_apply (UnsafeReadLeasePrimaryClaim_val hU rt Tok v) $$ [$HTok] as %index %member %ok ⟨%Hv, HTok⟩
+  · iframe #
+  (try wp_auto)
+  wp_apply HRUnlock $$ [$HTok] as HRT
+  (try wp_auto)
+  iapply HΦ; iframe HRT
+  ipureintro; rw [Hv.2, hc]
 
 end tie
 

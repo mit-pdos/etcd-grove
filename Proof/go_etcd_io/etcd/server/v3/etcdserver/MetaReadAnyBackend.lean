@@ -19,6 +19,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCindexAny
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClaimKeyTie
 
 @[expose] public section
 
@@ -313,7 +314,38 @@ theorem bk_metaReadTxAnyX (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG
         (mvcc.bkRTx d.γB d.P b) :=
   bk_metaReadTxAny hrRL hrRU hUR hID hName hSafe d hci W Pk b rt rdOpen
 
+
 end proofs
+
+section claimrd
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
+
+/-- (claim tie step 4, A3, ledger 2026-12-08) **The real backend's `readTx` reads the claim key at the opened
+data's bytes** (`claimReadTxV` at `dget D Meta claimKey`), at the contract's reader token `bkRTx`, for the opened
+data `D`. Not provable as stated (a reader may see any state): it waits for G1(a)'s open-value law (the claim
+key's flag `okOwn d.γB 0 ∗ okOpen d.γB 0 (okData d.P D)`, the apply thread's, joins its premise). -/
+theorem bk_claimReadTxV (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
+    (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
+    (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (d : mvcc.KBReal) (hci : ciKeys d.P) (W Pk : IProp GF) (b rt : Loc) (D : backend.Data) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isBackend d.γB d.P W Pk b ∗ bF go!"readTx" b ↦□ rt ∗ hvV d.γB true ⊢
+      claimReadTxV (GF := GF) ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
+        (mvcc.bkRTx d.γB d.P b)
+        (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) := by
+  sorry -- claim tie A3 G1 (reader supply)
+
+end claimrd
 
 end EtcdGrove
 end Perennial

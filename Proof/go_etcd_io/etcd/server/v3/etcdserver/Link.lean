@@ -3338,13 +3338,9 @@ theorem storage.BackendHooks.wp_OnPreCommitUnsafe [HasExt clockExt] [HasExt refl
     storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG) :=
   storage.BackendHooks.OnPreCommitUnsafe.wp_proof schema.wp_MustUnsafeSaveConfStateToBackend backend.batchTxBuffered.wp_UnsafePut schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
-theorem schema.wp_ReadLeasePrimaryClaim :
-    schema.ReadLeasePrimaryClaim.spec (GF := GF) (hG := hG) :=
-  schema.ReadLeasePrimaryClaim.wp_proof schema.wp_UnsafeReadLeasePrimaryClaim
-
 theorem EtcdServer.wp_loadLeaseClaim :
     EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG) :=
-  EtcdServer.loadLeaseClaim.wp_proof schema.wp_ReadLeasePrimaryClaim EtcdServer.wp_leaseDemote
+  EtcdServer.loadLeaseClaim.wp_proof binary.bigEndian.wp_Uint64 EtcdServer.wp_leaseDemote
 
 theorem storage.wp_newBackend [HasExt clockExt] :
     storage.newBackend.spec (GF := GF) (hG := hG) :=
@@ -4581,6 +4577,10 @@ theorem rafthttp.wp_reportCriticalError :
 theorem schema.wp_DetectSchemaVersion :
     schema.DetectSchemaVersion.spec (GF := GF) (hG := hG) :=
   schema.DetectSchemaVersion.wp_proof schema.wp_UnsafeDetectSchemaVersion
+
+theorem schema.wp_ReadLeasePrimaryClaim :
+    schema.ReadLeasePrimaryClaim.spec (GF := GF) (hG := hG) :=
+  schema.ReadLeasePrimaryClaim.wp_proof schema.wp_UnsafeReadLeasePrimaryClaim
 
 theorem wait.wp_NewWithResponse :
     wait.NewWithResponse.spec (GF := GF) (hG := hG) :=

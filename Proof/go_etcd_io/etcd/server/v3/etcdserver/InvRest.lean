@@ -976,6 +976,11 @@ the raft prefix `pre` (the claim `dispatch.spec` is called at). -/
 def srvClaimM [GooseExts] (on : Bool) (γr : ReadNames) (A : List EntryModel) : w64 :=
   if on then kvClaim γr.kv A else kvClaim γr.kv (γr.raft.pre ++ A)
 
+/-- (claim tie step 4, A3) With no raft prefix, the claim of `A` in either mode. -/
+theorem srvClaimM_pre_nil [GooseExts] (on : Bool) (γr : ReadNames) (A : List EntryModel)
+    (h : γr.raft.pre = []) : srvClaimM on γr A = kvClaim γr.kv A := by
+  unfold srvClaimM; rw [h, List.nil_append]; split <;> rfl
+
 /-- **The apply thread's rest buckets at the applied log `A`** (`AEnv.RO` at `restModel` of the
 log through `A`, from the start's consistent index and the boot log). (The lease-grant stage, 2.9,
 2026-11-03) In a cluster that grants leases (`E.lg`), with the record of every lease of the applied

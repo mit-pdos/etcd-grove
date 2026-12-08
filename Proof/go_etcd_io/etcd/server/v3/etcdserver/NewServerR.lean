@@ -384,7 +384,10 @@ theorem NewServer.wp_proofRG
             (∀ cs, v3ConfStateIs D' cs → confStateIs cs mb') ∧ ct' ≤ uint.nat i' + 1 ∧
             (∀ f, ((restModel (W64 0) γ.boot A').mem.lookup f).map apply.MemberM.peerURLs =
               ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-            ((A', D') = (A₀, D₀) ∨ (A₀ <+: A' ∧ A₀.length < A'.length))⌝ ∗
+            ((A', D') = (A₀, D₀) ∨ (A₀ <+: A' ∧ A₀.length < A'.length)) ∧
+            -- (claim tie step 4, A3) the image's claim key's number the claim of its log (`dbImage`'s)
+            claimNum (backend.dget D' go_etcd_io.etcd.server.v3.storage.schema.metaName
+              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A'⌝ ∗
           srvRLogLb ⟨γ, [], W64 0⟩ A' ∗
           mvcc.api.mvccImage D' (kvModel ρo.rd.kv A') (crevOf ρo.rd.kv A') u' ∗
           (⌜i' = W64 0⌝ ∨ srvCIPair γ.cl i' (metaTermOf D')) ∗
@@ -439,7 +442,9 @@ theorem NewServer.wp_proofRG
       iexists i₀, A₀, D₀, mb₀, ct₀, u₀
       iframe HA0 Hmvi Hpair Hconf Hγt HMc Hb Hsdo
       ipureintro
-      exact ⟨Hsb, Hsw.2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Or.inl rfl⟩
+      refine ⟨Hsb, Hsw.2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Or.inl rfl, ?_⟩
+      -- the stopped image's claim: `srvDiskImageAt` does not record it yet (G2(a), asked of the user)
+      sorry -- claim tie A3 G2 (stop image)
     · -- the second case: the WAL's snapshot `j = σ.b` above the backend's index, its `.snap.db` saved
       icases Hrow with ⟨%j, %Hj, #Hsv, Hcf⟩
       -- the snapshot's file, sealed with the counter at `j + 1` (`storage.snapHeld`; AR-7: never opened
@@ -497,7 +502,7 @@ theorem NewServer.wp_proofRG
       iunfold dbImage at Hdb'
       icases Hdb' with ⟨%A', %u', #HA', %HimS, #HmviS⟩
       simp only [List.nil_append] at HimS
-      obtain ⟨HjA, HimgJ, HstJ⟩ := HimS
+      obtain ⟨HjA, HimgJ, HstJ, HclJ⟩ := HimS
       have HjA' : uint.nat j = A'.length := by simp at HjA; word
       -- the snapshot's log extends the image's: both committed, and `|A₀| = i₀ < σ.b = j = |A'|`
       ihave %Hpfx := srvRLogLb_prefix ⟨γ, [], W64 0⟩ A₀ A' $$ [HA0 HA']
@@ -562,7 +567,7 @@ theorem NewServer.wp_proofRG
       iexists j, A', Ds, Membership.simple γ.cfg, uint.nat j + 1, u'
       iframe HA' HmviS HpairS HconfJ Hγt HMc Hb Hsdo
       ipureintro
-      exact ⟨by omega, Hjc, by omega, HjA', HimgJ, HstJ, HcsJ, Nat.le_refl _, HpurlJ, Or.inr HAA⟩
+      exact ⟨by omega, Hjc, by omega, HjA', HimgJ, HstJ, HcsJ, Nat.le_refl _, HpurlJ, Or.inr HAA, HclJ⟩
   clear HB4 HbLen' HbLenG Hbp'
   -- the restarted image, at its witnesses (`i A D mb ct u`; the image's are `i₀ A₀ D₀ mb₀ ct₀ u₀`): what the rest reads
   wp_apply Hbc $$ [Htok] as %b %err ⟨Htok, Hb⟩
@@ -589,7 +594,11 @@ theorem NewServer.wp_proofRG
   subst Herr
   iclear HA HA0 Hmvi Hpair Hconf
   icases Hb with ⟨%i, %A, %D, %mb, %ct, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, Hγt, HMc, #Hsdir, Hb⟩
-  obtain ⟨Hsb, Hsw2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Hrel⟩ := Hpk
+  obtain ⟨Hsb, Hsw2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Hrel, HclD⟩ := Hpk
+  -- (claim tie step 4, A3) the claim of the image's log, the apply thread's (no raft prefix)
+  have HclD' : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM false ρ.rd A := by
+    rw [HclD, ← restartNames_kvClaim HrN, srvClaimM_pre_nil _ _ _ (by rw [HρRaft])]
   have Hsw : _ ∧ uint.nat i ≤ σ.commit := And.intro Hsw.1 Hsw2
   iNamed Hb
   -- (prove-ps2-bootstage1, 2026-11-23, #34 stage 1) the cluster's contracts `bootOk` held as trusted
@@ -1424,15 +1433,17 @@ theorem NewServer.wp_proofRG
   ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
   · iPkgInit
   -- (the claim tie's ghost) the claim loaded is the claim of the backend's log `A` (its stored index `i`, `HiA`)
-  wp_apply (hLLC s γcl _ _ _ _ (mvcc.bkRTx d.γB d.P d.be) (W64 0) ρ.rd A D γA.m0 Hm0.1
-      (by rw [Hm0.2.1, HρRaft]; have := HiA; simp; word)) $$ [HrtX HclA] as ⟨HrtX, HclA⟩
+  wp_apply (hLLC s γcl ρ.rd.kv.lg M.isOn _ _ (mvcc.bkRTx d.γB d.P d.be) (W64 0) ρ.rd A
+      (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes)
+      (by first | exact HclD' | (rw [hMo]; exact HclD') | (subst hMo; exact HclD'))) $$ [HrtX HclA] as ⟨HrtX, HclA⟩
   · iframe # HclA
     isplitl [HrtX]
     · iunfold mvcc.bkRTx; iunfold apply.bkRT at HrtX; iExactEq HrtX; rfl
     iintro !> %Φ' !> - HΦ'
     wp_apply (h61 d.γB d.P _ _ d.be) $$ [$HB] as %rt #Hrtf
     iapply HΦ'
-    iapply (bk_metaReadTxAnyX h69 h70 h71 h46 h47 h48 d (by first | exact Hci0 | exact HhP) _ _ d.be rt)
+    iapply (bk_claimReadTxV h69 h70 h71 h46 h47 h48 d (by first | exact Hci0 | exact HhP) _ _ d.be rt D)
     iframe Hbkpkg Hschpkg HB Hrtf Hhv
   ihave HrtX : apply.bkRT (GF := GF) ({ d with cm := true } : mvcc.KBReal) $$ [HrtX]
   · iunfold apply.bkRT; iunfold mvcc.bkRTx at HrtX; iExactEq HrtX; rfl
@@ -2948,7 +2959,7 @@ theorem NewServer.wp_proofRG
         -- (claim tie step 4) the backend's claim-key ghost's half (`bootOkR`'s `Hck`), at the image's claim
         · have hA3 : claimOfP d.P D =
               srvClaimM false ρ.rd A := by
-            sorry -- claim tie A3 (dbImage records the claim)
+            rw [claimOfP_KB d D]; exact HclD'
           iExactEq Hck
           rw [hA3]
       iapply (srvRest_restart _ ρ.rd A D d M hMo bc.cl' (srvObjsOn alst astl lp bc.cl' d.be)

@@ -1341,15 +1341,18 @@ theorem NewServer.wp_proofGAtA_keeps (on : Bool)
   ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
   · iPkgInit
   -- (the claim tie's ghost) the claim loaded is the empty log's (the fresh file's meta keys `γA.m0 = (0, 0)`)
-  wp_apply (hLLC s γcl _ _ _ _ (mvcc.bkRTx d.γB d.P d.be) (W64 0) ρ.rd [] D γA.m0 Hm0.1
-      (by rw [Hci.2, HρRaft]; simp)) $$ [HrtX HclA] as ⟨HrtX, HclA⟩
+  wp_apply (hLLC s γcl ρ.rd.kv.lg M.isOn _ _ (mvcc.bkRTx d.γB d.P d.be) (W64 0) ρ.rd []
+      (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes)
+      (by rw [claimNum_metaEmpty HmEmpty, srvClaimM_pre_nil _ _ _ (by rw [HρRaft])]; rfl))
+      $$ [HrtX HclA] as ⟨HrtX, HclA⟩
   · iframe # HclA
     isplitl [HrtX]
     · iunfold mvcc.bkRTx; iunfold apply.bkRT at HrtX; iExactEq HrtX; rfl
     iintro !> %Φ' !> - HΦ'
     wp_apply (h61 d.γB d.P _ _ d.be) $$ [$HB] as %rt #Hrtf
     iapply HΦ'
-    iapply (bk_metaReadTxAnyX h69 h70 h71 h46 h47 h48 d (by first | exact Hci0 | exact HhP) _ _ d.be rt)
+    iapply (bk_claimReadTxV h69 h70 h71 h46 h47 h48 d (by first | exact Hci0 | exact HhP) _ _ d.be rt D)
     iframe Hbkpkg Hschpkg HB Hrtf Hhv
   ihave HrtX : apply.bkRT (GF := GF) ({ d with cm := true } : mvcc.KBReal) $$ [HrtX]
   · iunfold apply.bkRT; iunfold mvcc.bkRTx at HrtX; iExactEq HrtX; rfl

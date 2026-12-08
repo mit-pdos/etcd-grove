@@ -24581,3 +24581,71 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     changes the four `bootstrap` axioms' pre and post, which state `imageRestAt`).
   - Unaffected and ready once (G1)/(G2) are decided: `dbImage`'s conjunct and `mergedImgM`/`snapObsAR` (as in "A3,
     ready to code"), `SnapApplyPost`'s `hA3` from `dbImage` (its `D` is the snapshot's), `NewServer`'s (`D` empty).
+- **Step 4, A3 part 1 (the parts independent of G1/G2; coordinator 2026-12-08: G1(a) and G2(a) asked of the
+  user, these meanwhile).** Exact before → after:
+  - `KBReal_claimHk d : (KBReal.P d).hk Meta claimKey = true`, `claimOfP_KB` (`= claimNum (dget S …)`), new
+    (`CindexBackend.lean`).
+  - `dbImage γ γk i D`'s pure conjunct: `uint.Z i = … ∧ imageRestAt … ∧ imageStOk …` → `… ∧ imageStOk … ∧
+    claimNum (dget D Meta claimKey) = kvClaim γk (γ.pre ++ A)`; `dbImageOn` the same (its log form `γ.pre ++ A`;
+    in the dist cone through `srvImageM`, as `dbImage`: the same certificate in the mode on).
+    `dbImage_kv_congr`: `kvClaim` reads `γk.c0` only.
+  - `mergedImgM M lg γr ai A log crev D`'s pure conjunct: `… ∧ imageStOk log crev` → `… ∧ imageStOk log crev ∧
+    claimNum (dget D Meta claimKey) = srvClaimM M.isOn γr A`.
+  - `snapObsAR cl γA γ P hP s SR rb SA ra d r`: + `(c : w64)`, the lent resource `freezeY γA s ∗ (…)` → `freezeY γA
+    s ∗ (…) ∗ dghostVar γA.ph.ck ½ c`, the pure post + `claimNum (d.lookup (Meta, claimKey)) = c` (`metaCk`'s
+    agreement: `claimOfP P S` is that lookup of `d = hkData P S`); `snapObsA` the same (+ `c`, the half, the
+    conjunct). `stop_obs`: + `c`, the half, the conjunct `claimNum (dget D …) = c`.
+  - `mergedCreate_window_replay`: its post unchanged; the window's lent `R` holds the apply thread's ck half
+    (`srvRestRpM`'s `claimHalf`, `E.γck = γ.ph.ck` from `srvBeHooked`), given back with `R`. `StopShutdown`'s stop
+    lends it likewise (its `srvRestRpM`'s half) to `stop_obs`.
+  - `senderImage.law`: its premise `∀ D, Q (hkData B.P D) (rbData B.P D) → imageRestAt …` → `… → imageRestAt … ∧
+    claimNum (dget D Meta claimKey) = kvClaim γr.kv (γr.raft.pre ++ A)`; `dbImageA_of_send`: + that premise.
+  - `SnapImageFacts`, `SnapImageFactsOn`: + field `hclaim : claimNum (dget D Meta claimKey) = kvClaim γr.kv A'`
+    (the receiver's `γr.raft.pre = []`).
+  - `EtcdServer.applySnapshot.specSnapM`: + premise `(hcl : claimNum (dget D Meta claimKey) = srvClaimM
+    E.authMode.isOn γr A')` after `hiA`; `applySnapshot_walk`, `srvSnapApplied_of_walk` take it; `SnapApplyPost`'s
+    `hA3` from it (`claimOfP_KB`), its `sorry` gone.
+  - `claimReadTxV rt RT v` (new, `ClaimKeyTie.lean`): `□ {{ RT }} rt.RLock() {{ ∃ Tok, Tok ∗ □ claimRangeSpecV rt Tok
+    v ∗ □ {{ Tok }} rt.RUnlock() {{ RT }} }}`.
+  - `srvClaimLoad_tie` (before: `(_hR : ReadLeasePrimaryClaim.spec)`, `∀ rt RT on γr A₀ D m, metaIs D m → uint.Z m.1
+    = … → {{ schema init ∗ metaReadTxAny rt RT ∗ RT ∗ srvRLogLb γr.raft A₀ }} … {{ ⌜claimOf index ok = srvClaimM on γr
+    A₀⌝ ∗ RT }}`, `sorry`) → `(hU : bigEndian.Uint64.spec)`, `∀ rt RT v c, claimNum v = c → {{ schema init ∗
+    claimReadTxV rt RT v ∗ RT }} ReadLeasePrimaryClaim rt {{ ⌜claimOf index ok = c⌝ ∗ RT }}`, proved.
+  - `EtcdServer.loadLeaseClaim.spec` (before: `∀ s γcl lg on l bi RT c γr A₀ D m, metaIs D m → uint.Z m.1 = … → {{ …
+    ∗ RT ∗ srvRLogLb γr.raft A₀ ∗ □ {{ True }} bi.ReadTx() {{ rt, metaReadTxAny rt RT }} }} …`) → `∀ s γcl lg on l bi
+    RT c γr A₀ v, claimNum v = srvClaimM on γr A₀ → {{ … ∗ RT ∗ □ {{ True }} bi.ReadTx() {{ rt, claimReadTxV rt RT v
+    }} }} …` (post unchanged); its proof takes `hU` for `hR` (Link regenerated).
+  - The reader supply (G1): one labelled `sorry`, `bk_claimReadTxV` (`MetaReadAnyBackend.lean`, "claim tie A3 G1
+    (reader supply)"): the real backend's `readTx` is a `claimReadTxV` at `dget D Meta claimKey` of the open's data,
+    with `bk_metaReadTxAny`'s premises and `D` (false as stated, any reader state: it waits for G1(a)'s flag law,
+    which adds its premise). Callers: `NewServer`, `NewServerR`, `applySnapshot_walk`.
+  - `NewServer`: the premise at `D` the boot data (`claimNum none = 0`, `srvClaimM on γr [] = 0` by the boot log).
+    `NewServerR`: the restart triple `Hbc`'s post + `claimNum (dget D' Meta claimKey) = kvClaim ρo.rd.kv A'`, the
+    `.snap.db` case from `dbImage`, the stopped image's case the labelled `sorry` "claim tie A3 G2 (stop image)"
+    (`hA3` from it).
+- **G1(a), the claim key's open-value law (design, for approval; nothing coded).** As the compaction keys'
+  `fk`/`fkv` (`fkOpen`, `fkRd_open`), for a set of *open-value keys* `P.OK`:
+  - `BParams`: + `OK : GoString → GoString → Bool` (`KBReal.P`: `n = Meta ∧ k = claimKey`; every other instance
+    `fun _ _ => false`). `BNames`: + `okf` (`monoNat`), `okv` (`dghostVar` of `Nat × GMap (GoString × GoString)
+    GoString`, discarded at allocation).
+  - New (`InvBackend.lean`): `okData P D` (the restriction of `D` to `P.OK`); `okValRv P d rv := ∀ n k, P.OK n k →
+    vOf P rv n k = d.lookup (n, k)`; `okValSt P d st` (the readers' state, the writer's contents and the write
+    buffer agree with `d` at `P.OK`); `okOwn γ n := monoNatAuthOwn γ.okf ½ n` (the client's half);
+    `okOpen γ n d := dghostVar γ.okv DFrac.discard (n, d)`; `okHalf γ P st := ∃ f g, monoNatAuthOwn γ.okf ½ f ∗
+    okOpen γ g.1 g.2 ∗ ⌜g.1 ≤ f ∧ (f = g.1 → okValSt P g.2 st)⌝` (the batch lock's, beside `fkHalf` in its
+    resource); `okRd γ P rv := ∃ f g, monoNatLbOwn γ.okf f ∗ okOpen γ g.1 g.2 ∗ ⌜f ≤ g.1 → okValRv P g.2 rv⌝` (a
+    reader's, beside `fkRd` in `rtResAt` and wherever `fkRd` is set: the constructor, `rtRes`'s refresh at
+    write-back, the stop's commit `fkHalf_rd`).
+  - `hkPut γ P n k S` (before: `if P.hk n k then hkOwn γ (hkData P S) else True`) → `(if P.hk n k then hkOwn γ
+    (hkData P S) else True) ∗ (if P.OK n k then ∃ f, okOwn γ f else True)`; `UnsafePut` gives the flag back raised
+    (`okOwn γ (f + 1)`, as `fkPut`). `UnsafeDelete`/`UnsafeDeleteBucket` take no `Meta` key (unchanged).
+  - The constructors' posts (`newBackend`/`OpenSnapshotBackend`'s `fkCl` place): + `okOwn γ 0 ∗ okOpen γ 0 (okData P
+    D)`. Law `rtHeld_okOpen : rtHeld γ P b rtx rv ∗ okOwn γ n ∗ okOpen γ n d ⊢ rtHeld … ∗ okOwn γ n ∗ ⌜okValRv P d
+    rv⌝` (`fkRd_open`'s proof).
+  - Where the flag's client half lives: **not in `metaTMR`** (unchanged: the loader cannot open the lock's
+    invariant), but with the apply thread, the only writer of the claim key: the open's `okOwn d.γB 0 ∗ okOpen d.γB
+    0 (okData d.P D)` rides with the apply thread's ck half (`snapOpenK`, `recSnapNew(M)`, `bootBackendNew(M)`,
+    `snapWalkPost`, and `bootOk`/`bootOkRK`'s `Hck` row: **a change to the four bootstrap axioms' posts**, the
+    `Hck` row widened), the loader uses it at `0` (`bk_claimReadTxV` gains `okOwn d.γB 0 ∗ okOpen d.γB 0 (okData
+    d.P D)` and returns `okOwn`), then `claimHalf E c` gains `∃ n, okOwn E.γok n` (`AEnv.γok`, `srvBeHooked` +
+    `E.γok = B.γB.okf`, as `γck`) for `ApplyLeasePrimary`'s put (its spec's pre/post: the flag, raised).

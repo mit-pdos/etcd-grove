@@ -471,7 +471,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hf with ⟨-, -, -, -, -, %Henv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh, -⟩
   iunfold srvBeHooked at Hbh
   icases Hbh with ⟨%d, %bh, %lgh, %gx, %Hd, -, #Hbhk, #HhkAt, -⟩
-  obtain ⟨hBT, hcK, hhP, hPk, hbo, hbc, -⟩ := Hd
+  obtain ⟨hBT, hcK, hhP, hPk, hbo, hbc, hγck⟩ := Hd
   obtain ⟨-, -, -, γB, HH, hRO, -, d', _al, _stl, _lp, hBT', hγB, -⟩ := Henv
   have hdd' : d' = d := srvBkTie_inj d' d (hBT'.symm.trans hBT)
   subst d' γB
@@ -623,7 +623,12 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave HRs : srvRestRpM B.E.authOn B.E C.γr G rG $$ [HRs]
   · rw [hBon, srvRestRpM_false]; iexact HRs
   iunfold srvRestRpM at HRs
-  icases HRs with ⟨HRs, -⟩
+  icases HRs with ⟨HRs, Hclh⟩
+  -- (claim tie step 4, A3) the apply thread's half of the backend's claim ghost, for the stop's observation
+  iunfold apply.claimHalf at Hclh
+  icases Hclh with ⟨-, Hck⟩
+  ihave Hck : dghostVar (GF := GF) B.γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM B.E.authOn C.γr G) $$ [Hck]
+  · rw [← hγck]; iexact Hck
   ihave ⟨%f, %Hfb, HRs, -, -, -⟩ := srvRestRpMB_open B.E.authOn B.E C.γr G rG $$ HRs
   rw [hRO]
   iunfold srvRestOwnH at HRs
@@ -644,12 +649,12 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · iframe Hks Hws HmB Hsv
   -- the server's parts (the window's observation on the stopped lock's pieces)
   icases stop_obs C.γr.raft.raft.cl B.γ B.E C.γr ai G d f st (mvcc.api.mvccW d.gx) D hcK hRB hci Hfb
-    $$ [HY Hrc Hrn' Hsv] with ⟨%hobs, #Hpo⟩
-  · iframe HY Hrc Hrn' Hsv
+    (srvClaimM B.E.authOn C.γr G) $$ [HY Hrc Hrn' Hsv Hck] with ⟨%hobs, #Hpo⟩
+  · iframe HY Hrc Hrn' Hsv Hck
   ihave #Hmi : mergedImgM (GF := GF) B.E.authMode B.E.lg C.γr ai G x.log x.crev D $$ []
   · iunfold mergedImgM
     isplitr
-    · ipureintro; exact ⟨hobs.1, hobs.2.1, hobs.2.2, Hre⟩
+    · ipureintro; exact ⟨hobs.1, hobs.2.1, hobs.2.2.1, Hre, hobs.2.2.2⟩
     isplitr
     · iexists u; iexact Him
     iexact Hpo

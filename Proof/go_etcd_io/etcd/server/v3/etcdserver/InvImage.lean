@@ -178,7 +178,9 @@ conjunct until then, the sender's store's, played that part). Until then
 def dbImage (γ : ServerRaftNames) (γk : KVNames) (i : w64) (D : Data) : IProp GF :=
   iprop(∃ (A : List EntryModel) (u : Bool), srvRLogLb γ A ∗
     ⌜uint.Z i = uint.Z γ.ai0 + A.length ∧ imageRestAt γk γ.raft.boot i (γ.pre ++ A) D ∧
-      imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
+      imageStOk (kvModel γk A) (crevOf γk A) ∧
+      -- (claim tie step 4, A3, ledger 2026-12-08) the claim key's number the log's claim
+      claimNum (dget D schema.metaName schema.leasePrimaryClaimKeyBytes) = kvClaim γk (γ.pre ++ A)⌝ ∗
     mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u)
 
 instance dbImage_persistent (γ : ServerRaftNames) (γk : KVNames) (i : w64) (D : Data) :
@@ -221,11 +223,12 @@ theorem dbImage_kv_congr {γ : ServerRaftNames} {γk γk' : KVNames} {i : w64} {
   iframe Hr
   ipureintro
   unfold imageRestAt at h ⊢
-  obtain ⟨hi, ⟨hci, ht, hrest⟩, hre⟩ := h
+  obtain ⟨hi, ⟨hci, ht, hrest⟩, hre, hcl⟩ := h
   have hl : kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 (γ.pre ++ A)) =
       kvTableOf γk'.c0 γk'.ch0 [] (claimMask γk'.c0 (γ.pre ++ A)) := by
     rw [h0, h1]
-  exact ⟨hi, ⟨hci, ht, by unfold bkRestAtL at hrest ⊢; rw [← hl, ← h0]; exact hrest⟩, hre⟩
+  exact ⟨hi, ⟨hci, ht, by unfold bkRestAtL at hrest ⊢; rw [← hl, ← h0]; exact hrest⟩, hre,
+    by rw [hcl]; simp only [kvClaim, h0]⟩
 
 /-- A member's image certificate is the network's. -/
 theorem srvImage_of_dbImage {γ : SrvRaft} {γk : KVNames} {i : w64} {D : Data}

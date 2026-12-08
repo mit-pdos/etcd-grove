@@ -100,7 +100,7 @@ of the applied log (`bkRestAtM`, `mergedImgM`'s). -/
 theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : ReadNames) (ai : w64)
     (A : List EntryModel) (d : mvcc.KBReal) (f : w64 → w64) (st : ApplyState) (W : IProp GF)
     (D : backend.Data) (hcK : ciKeys d.P) (hRB : ∀ n ∈ restBuckets, d.P.RB n = true)
-    (hci : ciEff γA st.k = ai) (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM E.authOn γr A) f) :
+    (hci : ciEff γA st.k = ai) (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM E.authOn γr A) f) (c : w64) :
     freezeY γA st ∗
       backend.rbOwnIn d.γB membership.clusterBkts
         (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
@@ -108,26 +108,30 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
       backend.rbPart d.γB (restSet E.authMode)
         (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
-      backend.bStopView d.γB d.P W (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) D ⊢
+      backend.bStopView d.γB d.P W (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) D ∗
+      -- (claim tie step 4, A3) the apply thread's half of the backend's claim ghost
+      dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) c ⊢
     ⌜backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta ai ∧
       (∃ t : w64, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes = encMeta t) ∧
       bkRestAtM E.authMode (if E.lg then appliedTableM E.authOn γr A else []) γr.kv.c0
-        γr.raft.raft.boot (γr.raft.pre ++ A) D⌝ ∗
+        γr.raft.raft.boot (γr.raft.pre ++ A) D ∧
+      claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = c⌝ ∗
     -- (keepfix (c) step 1) the stored pair a committed entry, or the index 0 (`metaTMR`'s S5 row, `snapObsAR`)
     □ (⌜ai = W64 0⌝ ∨ srvCIPair cl ai (metaTermOf D)) := by
-  iintro ⟨HY, Hrc, Hrn, Hsv⟩
+  iintro ⟨HY, Hrc, Hrn, Hsv, Hck⟩
   iunfold backend.bStopView at Hsv
   icases Hsv with ⟨-, HPk, -, Hhk, Hr, -, -⟩
   ihave Hnone := backend.rbPart_none (GF := GF) d.γB (∅ : GMap GoString backend.BktData)
   icases snapObsAR cl γA d.γB d.P hcK st (restSet E.authMode)
     (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk (fun _ => False) ∅
-    (backend.hkData d.P D) (backend.rbData d.P D) $$ [HY Hrc Hrn Hnone] HPk Hhk Hr
+    (backend.hkData d.P D) (backend.rbData d.P D) c $$ [HY Hrc Hrn Hnone Hck] HPk Hhk Hr
     with ⟨%h, %t, %htk, #Hpr⟩
-  · iframe HY Hrc Hrn Hnone
-  obtain ⟨⟨hci1, -⟩, hrbD, -⟩ := h
+  · iframe HY Hrc Hrn Hnone Hck
+  obtain ⟨⟨hci1, -⟩, hrbD, -, hclD⟩ := h
   rw [backend.hkData_lookup, ciKeys_hk hcK (Or.inl rfl)] at hci1
   rw [backend.hkData_lookup, ciKeys_hk hcK (Or.inr rfl)] at htk
   have hci' : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
@@ -139,7 +143,8 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
   have hmt : metaTermOf D = t := metaTermOf_of_metaIs (m := (ai, t)) ⟨hci', htk'⟩
   isplitr
   · ipureintro
-    exact ⟨hci', ⟨t, htk'⟩, bkRestAtM_of_obs E γr A d f D hRB hrbD hfb⟩
+    exact ⟨hci', ⟨t, htk'⟩, bkRestAtM_of_obs E γr A d f D hRB hrbD hfb, by
+      rw [← claimOfP_KB d D]; exact hclD⟩
   rw [hmt, ← hci]
   iexact Hpr
 
@@ -182,7 +187,7 @@ theorem stop_imageAt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPr
     ipureintro; exact ⟨hlog, hx⟩
   iunfold mergedImgM at Hmi
   icases Hmi with ⟨%hmi, ⟨%u, #Him⟩, #Hpr⟩
-  obtain ⟨hci', hterm, hrest, hre⟩ := hmi
+  obtain ⟨hci', hterm, hrest, hre, -⟩ := hmi
   rw [hM] at hrest
   simp only [auth.AuthMode.isOn, appliedTableM_false] at hrest
   unfold appliedTable at hrest

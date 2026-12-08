@@ -227,6 +227,25 @@ theorem claimOfP_none {P : BParams} {S : Data}
     (h : dget S schema.metaName schema.leasePrimaryClaimKeyBytes = none) : claimOfP P S = W64 0 := by
   unfold claimOfP; rw [hkData_lookup, h]; split <;> rfl
 
+/-- (claim tie step 4, A3) Data with an empty `Meta` bucket holds no claim. -/
+theorem claimNum_metaEmpty {D : Data} (he : (D.lookup schema.metaName).getD ∅ = ∅) :
+    claimNum (dget D schema.metaName schema.leasePrimaryClaimKeyBytes) = W64 0 := by
+  unfold dget
+  cases h : D.lookup schema.metaName with
+  | none => rfl
+  | some m =>
+    rw [h] at he; simp only [Option.getD_some] at he; subst he; rfl
+
+/-- (claim tie step 4, A3) The claim key is a hook key of every real instance (`KBReal.P`, since A2a). -/
+theorem KBReal_claimHk (d : mvcc.KBReal) :
+    (mvcc.KBReal.P d).hk schema.metaName schema.leasePrimaryClaimKeyBytes = true := by
+  unfold BParams.hk; simp only [mvcc.KBReal.P]; decide
+
+/-- (claim tie step 4, A3) `claimOfP` at a real instance is the claim key's number. -/
+theorem claimOfP_KB (d : mvcc.KBReal) (S : Data) :
+    claimOfP (mvcc.KBReal.P d) S = claimNum (dget S schema.metaName schema.leasePrimaryClaimKeyBytes) :=
+  claimOfP_hk (KBReal_claimHk d) S
+
 /-- (keepfix (c)) The hook's own keys determine the raft-term key. -/
 theorem metaRaftTermOf_of_hkData {P : BParams} (hP : ciKeys P) {S S' : Data}
     (h : hkData P S = hkData P S') : metaRaftTermOf S' = metaRaftTermOf S := by

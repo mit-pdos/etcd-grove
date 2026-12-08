@@ -69,7 +69,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   iintro ⟨#Hmi, %hau, #Hsrv, Hka⟩
   iunfold mergedImgM at Hmi
   icases Hmi with ⟨%hobs, ⟨%u, #Him⟩, #Hrow⟩
-  obtain ⟨hci, hterm, hrest, hre⟩ := hobs
+  obtain ⟨hci, hterm, hrest, hre, hcl⟩ := hobs
   iunfold isServerM at Hsrv
   icases Hsrv with ⟨-, -, -, Hat, -, -⟩
   iunfold srvAtomicsM at Hat
@@ -129,7 +129,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
     · simp only [↓reduceIte, auth.AuthMode.isOn, appliedTableM_true]
   rw [hT] at hrest
   obtain ⟨f, hf, hb⟩ := hrest
-  refine ⟨by simp only []; omega, ⟨hci, hterm, ⟨f, ?_, fun n hn hna => ?_⟩, ?_⟩, ?_⟩
+  refine ⟨by simp only []; omega, ⟨hci, hterm, ⟨f, ?_, fun n hn hna => ?_⟩, ?_⟩, ?_, ?_⟩
   · simpa [hpre] using hf
   · have h := hb n hn (by
       by_cases hc : membership.clusterBkts n
@@ -138,6 +138,8 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
     simpa [hpre] using h
   · rw [← hsa]; exact hau
   · exact hre
+  · -- (claim tie step 4, A3) the window's claim, the mode on's (`srvClaimM true`)
+    rw [hcl, hM]; simp [auth.AuthMode.isOn, srvClaimM, hpre]
 
 end proof
 

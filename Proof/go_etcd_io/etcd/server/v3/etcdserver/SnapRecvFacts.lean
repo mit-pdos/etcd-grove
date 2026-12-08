@@ -334,6 +334,10 @@ structure SnapImageFacts [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : ba
   hA' : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).bk =
       <[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData d.P D)) ∧
     (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI
+  /-- (claim tie step 4, A3, ledger 2026-12-08) the image's claim key's number the claim of its log
+  (`dbImage`'s; the receiver has no raft prefix) -/
+  hclaim : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+    go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A'
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -477,7 +481,8 @@ theorem snapRecv_image (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i a
   · rw [hraft]; iexact Hdb0
   iunfold dbImage at Hdb
   icases Hdb with ⟨%A', %u, #HA', %hA', #Him⟩
-  obtain ⟨hlen', himA, hst⟩ := hA'
+  obtain ⟨hlen', himA, hst, hclI⟩ := hA'
+  rw [hpre0, List.nil_append] at hclI
   unfold imageRestAt at himA
   obtain ⟨hci, htm, hrestL⟩ := himA
   -- (R4, 2026-11-07, `lean`'s) the leased image: its `lease` bucket the log's live leases' records,
@@ -572,7 +577,8 @@ theorem snapRecv_image (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i a
       hauthb := hb.2
       hmemb := image_membBucketsNL d hrest
       himg := clusterImageOk_of_NL d _ hrest Himg
-      hA' := ⟨restModel_bk_of_NL d hrest, rfl⟩ }
+      hA' := ⟨restModel_bk_of_NL d hrest, rfl⟩
+      hclaim := hclI }
   rw [Hcm.2.2]
   iunfold kvCpOk
   iexact Hp

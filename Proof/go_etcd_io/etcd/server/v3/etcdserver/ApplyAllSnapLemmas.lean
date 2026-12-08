@@ -137,7 +137,8 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
   · rw [hraft]; iexact Hdb0
   iunfold dbImage at Hdb
   icases Hdb with ⟨%A', %u, #HA', %hA', #Him⟩
-  obtain ⟨hlen', himA, hst⟩ := hA'
+  obtain ⟨hlen', himA, hst, hclI⟩ := hA'
+  rw [hpre0, List.nil_append] at hclI
   unfold imageRestAt at himA
   obtain ⟨hci, htm, hrestL⟩ := himA
   -- (R4, 2026-11-07, `lean`'s) the leased image: its `lease` bucket the log's live leases' records,
@@ -245,7 +246,8 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
       hauthb := hb.2
       hmemb := image_membBucketsNL d hrest
       himg := clusterImageOk_of_NL d _ hrest Himg
-      hA' := ⟨restModel_bk_of_NL d hrest, rfl⟩ }
+      hA' := ⟨restModel_bk_of_NL d hrest, rfl⟩
+      hclaim := hclI }
   isplitr
   · ipureintro; exact hpeerI
   isplitr
@@ -312,7 +314,10 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   icases Hdb with ⟨%A', %u, #HA'0, %hA', #Him0⟩
   ihave #HA' : srvRLogLb γr.raft A' $$ []
   · rw [hraft]; iexact HA'0
-  obtain ⟨hlen', himA, hst⟩ := hA'
+  obtain ⟨hlen', himA, hst, hclI⟩ := hA'
+  have hclaimI : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A' := by
+    rw [hclI]; simp [kvClaim, h0', hc0]
   simp only at hlen'
   rw [hz] at hlen'
   rw [hk, hcr] at hst
@@ -422,7 +427,8 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     hauthI := authBucketsAt_rbData d D _ hauth
     hmemb := image_membBucketsNAL d hrest'
     himg := clusterImageOk_of_NAL d _ hrest' Himg
-    hA' := ⟨restModel_bk_of_NAL d hrest', rfl⟩ }
+    hA' := ⟨restModel_bk_of_NAL d hrest', rfl⟩
+    hclaim := hclaimI }
   isplitr
   · ipureintro; exact hfacts
   isplitr

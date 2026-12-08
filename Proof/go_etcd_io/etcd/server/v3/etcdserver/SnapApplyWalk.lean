@@ -173,7 +173,10 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (rt : w64) (hrt : rt ≠ W64 0)
     -- (the claim tie's ghost, ledger 2026-12-07) the apply thread's half of the claim ghost (at any `cw`), and the
     -- image's stored index the end of its log `A'` (`loadLeaseClaim`'s pin, helper (b))
-    (cw : w64) (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length) :
+    (cw : w64) (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
+    -- (claim tie step 4, A3) the image's claim key's number the claim of its log (`specSnapM`'s `hcl`)
+    (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM E.authMode.isOn γr A') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
        dghostVar E.γcl (DFrac.own (1 : Qp).half) cw ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
@@ -701,15 +704,17 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   iclear HlvC
   iclear HlokC
   -- (the claim tie's ghost) the claim loaded is the claim of the image's log `A'` (its stored index, `hmeta`, `hiA`)
-  wp_apply (hLLC s _ _ _ _ _ (mvcc.bkRTx d'.γB d'.P d'.be) _ γr A' D (sv.Metadata'.Index', tI) hmeta hiA)
+  wp_apply (hLLC s _ _ _ _ _ (mvcc.bkRTx d'.γB d'.P d'.be) _ γr A'
+      (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) hcl)
       $$ [HrtM Hclh] as ⟨HrtM, Hclh⟩
-  · iframe HlciC Hlpf HlokL HA' Hclh
+  · iframe HlciC Hlpf HlokL Hclh
     isplitl [HrtM]
     · iunfold mvcc.bkRTx; iunfold apply.bkRT at HrtM; iExactEq HrtM; rfl
     iintro !> %Φ' !> - HΦ'
     wp_apply (hRTx d'.γB d'.P _ _ d'.be) $$ [$HnBC] as %rt #Hrtf
     iapply HΦ'
-    iapply (bk_metaReadTxAnyX hrRL hrRU hrUR hID hName hSafe d' hciC _ _ d'.be rt)
+    iapply (bk_claimReadTxV hrRL hrRU hrUR hID hName hSafe d' hciC _ _ d'.be rt D)
     iframe HbkpkgC HschpkgC HnBC Hrtf HhvC
   ihave HrtM : apply.bkRT (GF := GF) d' $$ [HrtM]
   · iunfold apply.bkRT; iunfold mvcc.bkRTx at HrtM; iExactEq HrtM; rfl

@@ -1,7 +1,7 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__loadLeaseClaim.lean` (lease timing S5
 stage B, #90, 2026-12-06; the first slice, safety): the backend's claim record
-(`schema.ReadLeasePrimaryClaim`, over `metaReadTxAny`), stored into
+(`schema.ReadLeasePrimaryClaim`, over `claimReadTxV`: `srvClaimLoad_tie`, claim tie step 4 A3), stored into
 `leaseClaimLatest` as a fresh read-only `leaseClaim` (or nil), then `leaseDemote` when this member's
 claim is not the record's. Lean-first.
 -/
@@ -9,7 +9,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__loadLeaseClaim
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseDemote
-public import Spec.go_etcd_io.etcd.server.v3.storage.schema.ReadLeasePrimaryClaim
+public import Spec.encoding.binary.bigEndian__Uint64
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClaimKeyTie
 
@@ -66,12 +66,12 @@ local macro "load_tail" : tactic => `(tactic| (
 
 set_option maxHeartbeats 2000000 in
 theorem EtcdServer.loadLeaseClaim.wp_proof
-    (hR : schema.ReadLeasePrimaryClaim.spec (GF := GF) (hG := hG))
+    (hU : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
     (hD : EtcdServer.leaseDemote.spec (GF := GF) (hG := hG)) :
     EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG) := by
-  intro s γcl lg on l bi RT c γr A₀ D m hmD hmL
+  intro s γcl lg on l bi RT c γr A₀ v hv
   -- (`wp_start`'s final `wp_call` would try to unfold `be.ReadTx()`'s method at the interface)
-  wp_start_folded as ⟨#Hci, Hch, #Hl, #Hlok, HRT, #HA, #HReadTx⟩
+  wp_start_folded as ⟨#Hci, Hch, #Hl, #Hlok, HRT, #HReadTx⟩
   rw [method_unfold (t := go.GoType.PointerType EtcdServer.ty) (m := go!"loadLeaseClaim")]
   wp_call
   ihave #Psch : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
@@ -80,8 +80,8 @@ theorem EtcdServer.loadLeaseClaim.wp_proof
   (try dsimp only)
   wp_apply HReadTx as %rt #Hrt
   (try wp_auto)
-  -- (the claim tie's ghost) the record's claim is `A₀`'s (`srvClaimLoad_tie`, helper (b), claim tie step 4)
-  wp_apply (srvClaimLoad_tie hR rt RT on γr A₀ D m hmD hmL) $$ [$HRT] as %index %member %ok ⟨%Hcl, HRT⟩
+  -- (the claim tie's ghost) the record's claim is `A₀`'s (`srvClaimLoad_tie`, claim tie step 4: `v`'s number)
+  wp_apply (srvClaimLoad_tie hU rt RT v _ hv) $$ [$HRT] as %index %member %ok ⟨%Hcl, HRT⟩
   · iframe #
   (try wp_auto)
   cases ok with

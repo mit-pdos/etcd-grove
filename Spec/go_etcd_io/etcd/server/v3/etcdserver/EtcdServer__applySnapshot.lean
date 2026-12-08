@@ -169,6 +169,10 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
     -- (the claim tie's ghost, ledger 2026-12-07) the image's stored index the end of its log `A'` (`dbImage`'s
     -- first conjunct): `loadLeaseClaim`'s pin of the new backend's claim
     (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
+    -- (claim tie step 4, A3, ledger 2026-12-08) the image's claim key's number the claim of its log (`dbImage`'s):
+    -- the claim `loadLeaseClaim` loads from the new backend
+    (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM E.authMode.isOn γr A')
     (hA' : snapRestImgM E.authOn γr d.P D A' ∧
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
     -- (the lease-expiry plan's S2–S4, 2026-11-05: until then the bucket empty, at a cluster that

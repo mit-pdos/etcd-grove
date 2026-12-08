@@ -39,6 +39,11 @@ theorem restartNames_crevOf {ρ ρ' : ReqNames} (h : restartNames ρ ρ') (A : L
   obtain ⟨-, h2, h3, -⟩ := h.2.1
   unfold crevOf; rw [h2, h3]
 
+/-- (claim tie step 4, A3) The restarted names' claim of a log is the stopped one's. -/
+theorem restartNames_kvClaim {ρ ρ' : ReqNames} (h : restartNames ρ ρ') (A : List EntryModel) :
+    kvClaim ρ'.rd.kv A = kvClaim ρ.rd.kv A := by
+  unfold kvClaim; rw [h.2.1.2.1]
+
 /-- The leased rest image reads only the KV names' start values (`c0`, `ch0`): the restarted names'
 is the stopped one's. -/
 theorem restartNames_bkRestAtL {ρ ρ' : ReqNames} (h : restartNames ρ ρ') (b : List EntryM)
