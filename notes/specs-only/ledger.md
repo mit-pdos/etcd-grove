@@ -25705,3 +25705,34 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   backend's bytes relate to the raft prefix, so the relation must be minted at each commit. Coordinator-E #84,
   2026-12-08 (parts 1-3 of a5, proof-only; the frontend half, the movers' `lkStep` at axiom-reached text and `stq` ⅛,
   waits on its own entry). Part 3 (the rows) built here; parts 1-2 not, see d6 §13.12.8.
+
+## 2026-12-08 — d6 a5: `stq` ¼ → ⅛ (the apply thread's share of the KV mirror `γs.st`; the freed eighth to the server's link; branch `d6-a5b/2026-12-08`)
+
+- **Spec.** Untrusted, server-internal text; the value at which four axioms are instantiated moves, not their text.
+  Before/after:
+  - `InvApplier.lean:744`, `srvEnvOk`'s window clause: `E.stq = (1 : Qp).half.half` → `E.stq = (1 : Qp).half.half.half`;
+  - the server's `apply.AEnv` literals, `stq := (1 : Qp).half.half` → `stq := (1 : Qp).half.half.half`
+    (`NewServerR.lean:1857`, `NewServer.lean:1737` and their restatements in the same proofs);
+  - the hypotheses `hq : E.stq = (1 : Qp).half.half` → `(1 : Qp).half.half.half` of `WinTieApply.lean:58/104/145`
+    (`envAus_tie`, `kvOwn_push`, `applyKV_push`), `SnapApplyKV.lean:52`, `SnapApplyWalk.lean:710`,
+    `EtcdServer__applyEntryNormal.lean:620`.
+  - the tie's builders `au_end_tie` and `au_restore_tie` (`WinTie.lean`), which update `γs.st` and so need all of it:
+    today the store invariant's ½, the tie's ¼ (`winTieBody`) and the apply thread's ¼; after, the apply thread's ⅛
+    and the eighth the link holds (`ixLinkAt`'s `ghostVar nm.γs.st ⅛`, in `consInv … (srvLink γ γw)`).
+- **Reach.** `apply.AEnv.stq` and `wStQ` are in the meaning of four §13.7 axioms: `EtcdServer.leaseTimeToLive.wp_proof`,
+  `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`
+  (d6 §13.12.8's scan). They quantify over the environment `E` (its `stq` a field, `wStQ E.γs E.stq` read at it), so
+  the change moves the value the server instantiates them at, not what they claim: none of `apply.AEnv`, `wStQ`,
+  `envAus`, `winTieBody`/`winTieInv`/`winTieRes`, `kvStoreInvG` changes. `srvEnvOk`, the literals and the six
+  hypotheses are reached by no axiom (§13.12.7).
+- **Defect.** The link's eighth of `γs.st` (B2, `ixLinkAt`) has to come from somewhere: the store invariant's ½ and
+  the tie's ¼ are axiom-reached text (`kvStoreInvG`, `winTieBody`: option (b) would change the four axioms' deep
+  fingerprints), the apply thread's share is a field value.
+- **Evidence.** d6 §13.12.8, "Why parts 1-2 stop".
+- **Change.** As above.
+- **Decision.** coordinator-E #84, 2026-12-08: (a).
+- **Status (2026-12-08, `d6-a5b/2026-12-08`): not built.** The change alone cannot be green: `envAus_tie`'s end builder
+  at `hq : E.stq = ⅛` holds ½ + ¼ + ⅛ of `γs.st` and must update it, so it needs the link's eighth, i.e. part 2
+  (`au_end_tie` opening `consInv … (srvLink γ γw)`), and part 2 needs the entry in flight (`pending = true`) to put the
+  link in its pending disjunct, which nothing the end builder receives (`apply.envAus`, axiom-reached) can show
+  (d6 §13.12.9). The edits wait for coordinator-E's ruling on that channel.

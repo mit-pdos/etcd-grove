@@ -5899,9 +5899,51 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
+**13.12.9 Step a5 after E's (a): `stq` ⅛ is not green alone, and the bump cannot see `pending` (2026-12-08, branch
+`d6-a5b/2026-12-08` on `d6-a5/2026-12-08` `36ce9c5572`; coordinator-E #84 (a); ledger 2026-12-08 "d6 a5: `stq` ¼ → ⅛").
+START HERE.** Built: the ledger entry (step 0), the collection `etc/tcb-collections/d6-a5-link.txt`, and the link's
+two moves at a KV write (`SrvLink.lean`: `ixLinkAt_pend`, `ixLinkAt_bump`), used by nothing yet. Not built: steps 1-3,
+for the two findings below.
+- **Finding 1: step 1 cannot be green alone.** `envAus_tie` (`WinTieApply.lean`) builds `envAus`' end builder from
+  `au_end_tie`, which updates `γs.st` (notify: its pending component; commit: its log) and so must hold all of it: the
+  store invariant's ½ (`kvStoreInvG`), the tie's ¼ (`winTieBody`) and the end builder's `wStQ E.γs E.stq`. At `stq = ⅛`
+  that is ⅞; the missing eighth is the link's, in `consInv … (srvLink γ γw)`, so step 1 is step 2. The same for
+  `au_restore_tie` (`SnapApplyWalk.lean:730`). A throwaway home for the eighth (an invariant `∃ x, ghostVar γs.st ⅛ x`
+  passed to both builders) would need threading to `SnapApplyWalk` through `isServerCI`'s 25 construction sites:
+  step 3's plumbing, done twice; not done.
+- **Finding 2: the bump cannot show `pending = true`.** The commit step of a non-empty write must move the link's
+  prefix to the entry's target `At` (`srvNxT`), ending at `p + 1`, the pending disjunct of `ixLinkOk`, which needs
+  `s.pending = true`. `ixLinkAt_bump` proves the move given `pending = true` (the target ends past the linked prefix
+  because its model is longer; past `p` by `idRows_agree`; at most at `p + 1` by `srvNxT`'s counter bound; and the
+  link cannot already be in its pending disjunct). But `envAus`' end builder (`apply/Chain.lean:1036`) receives only
+  `wStQ E.γs E.stq log c`, `E.Wt w`, `E.Nx …`, `E.NxT …` (persistent: from the certificate, made before the applier,
+  so before the hook that sets `pending`), the items premise and `winWit`; the apply thread's `applyThread` half is in
+  none of them, and the bump owns nothing exclusive to "after the hook" from which `pending = false` could be refuted
+  (the flag's token `token γ.pend` sits in `batchLockInv`, held by mvcc's write transaction, which `auEnd` does not
+  pass on). Every carrier is axiom-reached: `envAus`/`AEnv` (a new argument or field), `E.Wt`'s pin to `winTok γt`
+  (`winTieRes`), `winTieBody`. (A write with no changes, `pend = []`, leaves the log: `ixLinkAt_pend` moves the
+  eighth with no `pending` needed.)
+- **Options for E.** (P1) A channel in reached text: `envAus`' end builder takes a server-chosen resource the applier
+  passes through and gets back (e.g. a new `AEnv` field `Fl : IProp GF := True`, at the server the apply thread's
+  `applyThread γA s` with `s.pending = true`, or a "hooked" token the hook hands out), the appliers' specs carrying it
+  as they carry `E.Wt`; this moves the deep fingerprints of the four §13.7 axioms (`apply.AEnv`, `apply.envAus` in
+  their meaning) and needs a review like B3's. (P2) Drop `pending = true` from `ixLinkOk`'s second disjunct (internal,
+  steps 1-3 then go through); the owned-`Hk` route loses its exclusion ("the committer's `token γ.pend` rules out a
+  bump"): a stale bumped link with nothing in flight is no longer excluded, so `kbIcLaw` at `certK_get` would need
+  another argument. (P3) Have the hook record the entry's target in the link and the certificate read it: not
+  possible, the certificate is made before the hook.
+- **Checks** (at `36ce9c5572` and after the new lemmas): full build exit 0 (74969 jobs); `etc/tcb-report.py --check`
+  (deep fingerprints) exit 0, `trust base matches etc/tcb-baseline.txt (311 axioms, 0 sorries, 63 opaques)`;
+  collections `d6-4a-metaTMR`, `d6-a2-srvShare`, `d6-a5-link` exit 0 (the last: no `mention` line, no axiom reaches
+  `srvLink`, `ixLinkAt`, `ixLinkOk`, `idRow`, `idRows`, `latePub`, `lkStep`, `au_end_tie`, `au_restore_tie`,
+  `envAus_tie`, `isServerCI`); tier ok (191), gen-init ok (333), bounds ok (379).
+- **Next.** E's ruling between P1 and P2; then steps 1-2 together (`stq` ⅛ at the eight places of the ledger entry;
+  `au_end_tie`/`au_restore_tie` open `consInv` and use `ixLinkAt_pend`/`ixLinkAt_bump`; `ci_swap`, `Close`), then
+  step 3.
+
 **13.12.8 Step a5, part 3: the link's identity rows (gap (i)); parts 1-2 stop at axiom-reached text (2026-12-08,
 branch `d6-a5/2026-12-08` off `lean` `d584b606e2`; route `/shared/tmp/coord-03/d6-owned-hk.md`, ledger 2026-12-08 "d6 a5").
-START HERE.** Coordinator-E (#84, 2026-12-08) approved a5's proof-only parts: (1) the server allocates `srvLink` and
+(superseded as START HERE by 13.12.9.)** Coordinator-E (#84, 2026-12-08) approved a5's proof-only parts: (1) the server allocates `srvLink` and
 `isServerCI` holds `consInv … srvLink`; (2) `au_end_tie` moves the link's eighth, so a KV bump needs `pending = true`;
 (3) gap (i)'s identity rows. Built: (3). Not built: (1), (2), for the reason below.
 - **Part 3, built** (`SrvLink.lean` only; no user yet, every caller at `TLink.triv`). `idRow γ nm j` (persistent,
