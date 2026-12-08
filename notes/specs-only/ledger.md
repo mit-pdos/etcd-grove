@@ -180,6 +180,30 @@ One entry per defect, newest first, in this format:
   - F5 cites `nonissues/etcd-wal-torn-tail-mid-sector.md` and `etcd-wal-torn-type-byte-unbootable.md`.
 - **Decision.** Pending coordinator-E's delta review.
 
+## 2026-12-08: hNS H7 N6 rev. 6: `walCreateU`'s crash-aware rename update cannot be committed at the rename (proposed, found at the proof; awaiting coordinator-E's OK)
+
+- **Spec:** N6 layer 1 as approved in rev. 5 (#84 7505383888): `walCreateU dir md Pv Q1 := notCrashed -∗ AU <{∃∃ i o,
+  walDirIsI dir i o ∗ ⌜Pv o⌝}> <{walDiskAtI … ∗ walCleanI …, COMM notCrashed ∗ Q1 i}>`, committed at `renameWAL`'s
+  `os.Rename`; layer 2's rename update likewise.
+- **Defect:** (1) the rename's update is an `osAUnc` (`Proof/os/SharedAu.lean:133`): its opening receives `notCrashed`
+  and must give it back before the step, its commit branch does not get it (Perennial's `wp_atomic_nc`,
+  `Perennial/GooseLang/NotCrashed.lean:170`, lends the token only before the atomic step); `notCrashed` is exclusive
+  (`CrashToken.lean:36`), and a crash-aware AU holds it from opening to commit, so it cannot stay open across the
+  rename. (2) Committing at the next ghost step fails: `walOptLe none (some _) = False`
+  (`GooseLang/Ext/AbsDisk/Specs.lean:193`) and the invariant needs `walMapLe G s.wal` with `G` agreeing with the
+  client's `walOwn`, so `dir` cannot gain a WAL at the step without the client's fragment (`walCreate_osAUnc`,
+  `CreateAu.lean`, uses `walDirIsI` there for this reason). (3) Committing before the step (bbolt's `cp_fire_crash`)
+  needs the WAL invariant to accept a fresh WAL before the physical rename: an invariant redesign.
+- **Fine as approved:** `walCreateEnd` (the `emp` update at `pdir.Close`'s success, fix 4).
+- **Evidence:** the H7 n6 helper's analysis (no Lean edited; branch `nomode-n3-h7-n6/2026-12-08` at `068aa2c0a1`).
+- **Options:** (a) the rename update plain (no `notCrashed`), the rest of layer 1 as approved; fits `specSrv`'s glue,
+  not a client whose `walDirIsI` sits in a crash invariant (H7's slot row holds `walDirIsI` in `walNoSaveF` arm 1, so
+  H7 would need it lent out of the slot before `Create`, with the crash case covered otherwise). (b) A Perennial
+  change: a `wp_atomic_nc` that lends `notCrashed` after the step too, and an `osAUnc` whose commit branch gets it (a
+  general change through Perennial's workflow, `notes/perennial-changes.md`). (c) An early commit before the rename,
+  with the WAL invariant redesigned.
+- **Decision:** pending.
+
 ## 2026-12-08: hNS H7 N2 rev. 6: no spine runs under a lent `(j, N)` claim, so `TouchDirAll`'s `.absent` case and `bootstrapSnapshot`'s `.lent` mode are unprovable as approved (proposed, found at the proof; awaiting coordinator-E's OK)
 
 - **Spec:** N2 as approved in rev. 5 (#84 7505383888): `fileutil.TouchDirAll.spec`'s `.absent` case at `N ≠ .only [name]`
