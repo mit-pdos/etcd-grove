@@ -93,8 +93,9 @@ theorem txnOutcomeIs_nil (log : mvcc.Log) (t : TxnModel) (skip : Bool) (resp : L
     · iintro ⟨-, H⟩; iexfalso; iapply errVarIs_nil $$ H
     · iintro ⟨-, H⟩; iexfalso; iapply errVarIs_nil $$ H
     · iintro ⟨-, %H, -⟩; exact absurd rfl H
-    · iunfold txn.checkErrIs
-      iintro ⟨-, (H | H | ⟨%e, -, %He⟩ | ⟨%e, -, %He⟩)⟩
+    · iunfold txn.checkErrIsAt
+      iunfold txn.checkErrIs
+      iintro ⟨-, ⟨(H | H | ⟨%e, -, %He⟩ | ⟨%e, -, %He⟩), -⟩⟩
       · iexfalso; iapply errVarIs_nil $$ H
       · iexfalso; iapply errVarIs_nil $$ H
       · cases He

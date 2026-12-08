@@ -2236,15 +2236,17 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
           · iapply HΨe; ipureintro; exact Or.inr Hm
           · by_cases hon : ρ.kv.au = true
             · iapply HΨe; ipureintro; exact Or.inl hon
-            · rcases Hplain hro (by simpa using hon) with hk | -
-              · ihave Hr := Hr $$ %hk
-                icases Hspec with ⟨-, Hspec⟩
-                rw [Hm]
-                iapply Hspec $$ Hr
-              · -- (#90, ported from `lease-kvswitch`) a leased transaction keeps no key's lease (`txnNoKeep`), so the
-                -- apply never refuses it at key-not-found (`txnRefusedAt` asks a flagged put); the server's error
-                -- outcome gives that evidence only for `txnPlainK` (`txnErrDesc`)
-                sorry -- KV-DEP: off leased apply (a leased transaction's key-not-found refusal evidence)
+            · -- (#90, 2026-12-08) plain or leased: a leased transaction is refused at key-not-found too (its
+              -- `putIgnVal k (some l)` at a missing key), and the server's error outcome gives the refusal for both
+              -- (`txnErrDesc`, from `checkTxn`'s key-not-found fact)
+              have hkl : txn.txnPlainK t ∨ txnPlainL t := by
+                rcases Hplain hro (by simpa using hon) with h | h
+                · exact Or.inl h
+                · exact Or.inr (by first | exact h | exact h.2)
+              ihave Hr := Hr $$ %hkl
+              icases Hspec with ⟨-, Hspec⟩
+              rw [Hm]
+              iapply Hspec $$ Hr
       imodintro
       iapply HΨ
       iframe Hed HSe

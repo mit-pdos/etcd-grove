@@ -1024,7 +1024,7 @@ theorem appliedErr_kvApplyErrIs (E : apply.AEnv GF) (rq : apply.IRRModel) (hm : 
         isimp only [apply.txnAnswerIs, apply.txnOutcomeIs] at Hans
         icases Hans with ⟨-, Hans⟩
         iapply (rejErrIs_kvApply _ k _ (fun hk => hnauth (by rw [hk])) (fun hk => hnnp (by rw [hk]))
-          (fun e => by iintro H; iexact H)) $$ Hans
+          (fun e => txn.checkErrIsAt_checkErrIs _ _ e)) $$ Hans
       | applied l ns =>
         isimp only [apply.txnAnswerIs, apply.txnOutcomeIs] at Hans
         icases Hans with ⟨⟨-, Hans⟩, -⟩

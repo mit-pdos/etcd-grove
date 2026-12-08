@@ -787,8 +787,8 @@ theorem EtcdServer.Txn.wp_proof
       · subst Herr
         iunfold appliedOkM at Hok
         icases Hok with ⟨%x, %x', %oc, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, -, Hrcpt, %Hwf, -⟩
-        obtain ⟨Hstep, Hfl, Hskip, HLlb, -⟩ := Hstep0
-        have HLlb : kvModel ρ.kv Lq = x.log := HLlb
+        obtain ⟨Hstep, Hfl, Hskip, Hmo, -⟩ := Hstep0
+        have HLlb : kvModel ρ.kv Lq = x.log := modelOutM_kvModel false _ _ _ _ _ Hmo
         have Hk : apply.dispatchKind rq' = .txn := by
           rw [Hwire]
           simp [apply.dispatchKind, apply.withHeader, irrTxn, apply.irrEmpty]
@@ -845,13 +845,17 @@ theorem EtcdServer.Txn.wp_proof
           iexists kvLeases ρ.kv Lq
           rw [show kvStateOf (kvModel ρ.kv Lq) (kvLeases ρ.kv Lq) = kvModelSt ρ.kv Lq from rfl]
           iframe HQ; ipureintro
-          refine ⟨Hlt0, fun _ => ?_⟩
+          refine ⟨Hlt0, fun hne => ?_⟩
           rw [ht']
           rcases Htp.1 with hp | -
           · exact txn.pathsLeaseOk_plainK _ _ _ (txn.txnPlainK_branch _ _ hp)
           · -- (#90 step 2, ledger 2026-12-08) a leased transaction's executed path names live leases: the off
-            -- apply's lease exactness (the auth-on arm's `txnLeaseLive_of_tie`), which the off arm lacks
-            sorry -- KV-DEP: off leased apply (off uberKVC / guarded certificate)
+            -- apply's lease exactness, `modelOutM`'s tie in both modes (as the auth-on arm)
+            have Hw : rq' = apply.withHeader (irrTxn tw) hm := Hwire
+            rw [Hw] at Hmo
+            rw [HLlb]
+            exact txnLeaseLive_of_tie _ x.log _ tw hm _ skip
+              (modelOutM_true_table ρ.kv _ Lq x.log _ Hmo) (by rw [← HLlb]; exact hne)
         ipureintro
         refine ⟨trivial, Hwire, Ht', ?_, Hstep, Hfl' log' false rfl, Hskip⟩
         have := Hwire
@@ -865,7 +869,7 @@ theorem EtcdServer.Txn.wp_proof
           icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
           · subst Hwire
             imod txnRefusedRes_intro false E ρ tw hro hm F _ _ γc Q
-                (fun L lb skip hmo => ⟨kvLeases ρ.kv L, by simp only [modelOutM] at hmo; subst hmo; exact .rfl⟩)
+                (fun L lb skip hmo => ⟨kvLeases ρ.kv L, by rw [← modelOutM_kvModel false _ _ _ _ _ hmo]; exact .rfl⟩)
                 $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
             wp_apply HEnd
             (try wp_auto)

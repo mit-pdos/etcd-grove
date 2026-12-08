@@ -228,8 +228,8 @@ theorem EtcdServer.Put.wp_proof
       subst Hrq
       iunfold appliedOkM at Hok
       icases Hok with ⟨%x, %x', %o, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, -, Hrcpt, %Hwf, -⟩
-      obtain ⟨Hstep, Hfl, -, HLlb, -⟩ := Hstep0
-      have HLlb : kvModel ρ.kv Lq = x.log := HLlb
+      obtain ⟨Hstep, Hfl, -, HLmo, -⟩ := Hstep0
+      have HLlb : kvModel ρ.kv Lq = x.log := modelOutM_kvModel false _ _ _ _ _ HLmo
       have Hk : apply.dispatchKind (apply.withHeader (irrPut op) hm) = .put := by
         simp [apply.dispatchKind, apply.withHeader, irrPut, apply.irrEmpty]
       have Hfl' := Hfl rfl (by unfold apply.isFloorKind; rw [Hk])
@@ -279,7 +279,7 @@ theorem EtcdServer.Put.wp_proof
         · have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
           subst Hrq
           imod putRefusedRes_intro false E ρ op hm F _ _ γc Q
-              (fun L lb skip hmo => ⟨kvLeases ρ.kv L, by simp only [modelOutM] at hmo; subst hmo; exact .rfl⟩)
+              (fun L lb skip hmo => ⟨kvLeases ρ.kv L, by rw [← modelOutM_kvModel false _ _ _ _ _ hmo]; exact .rfl⟩)
               $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
           wp_apply HEnd
           (try wp_auto)
