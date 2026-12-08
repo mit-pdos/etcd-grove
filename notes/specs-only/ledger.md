@@ -58,8 +58,8 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Who loses what.** Nothing: a new disjunct (a weaker precondition). Its extra fact `isKvL` is one only a dist client of an
   auth-off view has (an in-process client's members are tied by `kvSame`, which omits `lm`: the ledger's "third part"), so
   no in-process client gains a claim. Callers' statements are unchanged; their proofs pick C by one more `ileft`.
-- **Decision.** approved (plan), the coordinator, 2026-12-08 (the step after (c): "a client-facing leased `txn.Commit`, a
-  dist-only registration at `etcdTxnSpecVL`").
+- **Decision.** planned by lease-timing, 2026-12-08 (the step after (c): "a client-facing leased `txn.Commit`, a
+  dist-only registration at `etcdTxnSpecVL`"); the statement is pending coordinator-E's OK (#90, 7504736862).
 
 ## 2026-12-08: real auth-off leased transactions, third part (option (c)): the dist view's `Txn` entry admits a leased transaction at the revocable lease mode, and `Serve_dist.kvNR.law` ties the member's KV names to the view's by `kvCongr` (lease timing #90, step 2 of the Grant ripple track; the plan of the entry "first part" below)
 
