@@ -336,7 +336,7 @@ theorem EtcdServer.Put.wp_proof
       iexists Lq; iframe HpAf
       ipureintro
       exact grantedAt_of_applied ρ.kv _ Lq x.log log' skip
-        (by rw [dispatchKind_withHeader, irrPut_kind]; rfl) Hmo
+        (by rw [dispatchKind_withHeader, irrPut_kind]; rfl) (by rfl) Hmo
     · obtain ⟨rfl, Hne⟩ := Hre
       (try wp_auto)
       rcases err with ei | _

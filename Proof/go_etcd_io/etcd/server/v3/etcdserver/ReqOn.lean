@@ -78,12 +78,25 @@ a leased put's keys); and (auth-lease S3b) the outcome is lease-exact at the mod
 the entry (`apply.leaseExactL`: an applied put's lease was live, a transaction's executed path's
 leases were), unless the request has no lease part (`plainCover`). What the apply thread in the mode
 `on` knows of every such entry it applies (E2t's `outcomeOn`, at the apply layer E2y's
-`outcomeOn_of_kvOutL`), handed to the proposer with the result. -/
+`outcomeOn_of_kvOutL`), handed to the proposer with the result. (Lease timing S5 stage B, ledger 2026-12-08)
+Of a request with claim `0` (every client's): a claimed revocation (the lessor's expiry path) may be skipped by the
+claim check ahead of the auth layer, with no verdict to tie (`authTie_claim0`: the old tie on claim-0 requests). -/
 def authTie (st : auth.AuthState) (lb : mvcc.Log) (lt : LeaseTable) (rq : apply.IRRModel)
     (out : apply.ApplyOut) : Prop :=
-  apply.authKVKind (apply.dispatchKind rq) = true → ∀ o skip, out = .dispatched o skip →
+  apply.authKVKind (apply.dispatchKind rq) = true → rq.leaseRevokeClaim = W64 0 →
+    ∀ o skip, out = .dispatched o skip →
     (o = .rejected .auth ↔ ¬ kvGrantedL st (mvcc.leaseItemsOf (mvcc.stateAfter lb)) rq) ∧
     (plainCover rq ∨ apply.leaseExactL lt.ids rq lb o)
+
+/-- **On a claim-0 request `authTie` is the claim-free tie** (ledger 2026-12-08): the guard is vacuous. -/
+theorem authTie_claim0 (st : auth.AuthState) (lb : mvcc.Log) (lt : LeaseTable) (rq : apply.IRRModel)
+    (out : apply.ApplyOut) (h0 : rq.leaseRevokeClaim = W64 0) :
+    authTie st lb lt rq out ↔
+      (apply.authKVKind (apply.dispatchKind rq) = true → ∀ o skip, out = .dispatched o skip →
+        (o = .rejected .auth ↔ ¬ kvGrantedL st (mvcc.leaseItemsOf (mvcc.stateAfter lb)) rq) ∧
+        (plainCover rq ∨ apply.leaseExactL lt.ids rq lb o)) := by
+  unfold authTie
+  exact ⟨fun h hk => h hk h0, fun h hk _ => h hk⟩
 
 /-- **An `Authenticate` entry's response** (C1's A2, 2026-10-28): unless the entry is not an
 `Authenticate` or was not dispatched, the result at `ar` holds the response (`Resp`, a pointer to
@@ -139,10 +152,10 @@ admin request's result without error the model's step from `st` succeeding, `adm
 A3) an `Authenticate`'s response, owned, `authnArM`; the lease-grant plan's 2.6, a grant's answer,
 `grantArM`; the lease-expiry plan's X6, a revocation's, `revokeArM`). -/
 def resultIsWOn (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F : mvcc.Log)
-    (ar : Loc) (lb : mvcc.Log) (st : auth.AuthState) (lt : LeaseTable) : IProp GF :=
+    (ar : Loc) (lb : mvcc.Log) (st : auth.AuthState) (lt : LeaseTable) (cl : w64) : IProp GF :=
   iprop(⌜ar ≠ null⌝ ∗
     ∃ (y y' : apply.ApplyKV) (out : apply.ApplyOut),
-      ⌜apply.applyStepW rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧ y.log = lb ∧
+      ⌜apply.applyStepCl cl rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧ y.log = lb ∧
         out.waived = false ∧ authTie st lb lt rq out⌝ ∗
       ⌜y.chain.authOn = E.authOn⌝ ∗
       apply.applyResultIs rq true y.log ar out ∗
@@ -154,8 +167,8 @@ def resultIsWOn (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F :
 
 /-- `resultIsWOn` forgets to `resultIsW`. -/
 theorem resultIsW_of_on (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F : mvcc.Log)
-    (ar : Loc) (lb : mvcc.Log) (st : auth.AuthState) (lt : LeaseTable) :
-    resultIsWOn (GF := GF) E γr rq F ar lb st lt ⊢ resultIsW E γr rq F ar lb := by
+    (ar : Loc) (lb : mvcc.Log) (st : auth.AuthState) (lt : LeaseTable) (cl : w64) :
+    resultIsWOn (GF := GF) E γr rq F ar lb st lt cl ⊢ resultIsW E γr rq F ar lb cl := by
   iunfold resultIsWOn
   iunfold resultIsW
   iintro ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hr, Hc, Hm, Hw, Hk, -, -, #Hrc, %Hwf, Hg, Hv⟩
@@ -174,26 +187,26 @@ the mode-`on` model of the raft prefix before it is `(st, lb, lt)`, the auth sta
 (auth-lease S3b) the table the entry met; (the auth plan's E3t, 2026-10-27) and the auth state after it, the model's of the prefix
 through it, published (`authPubAt M`: a reader holding it is checked at states no older). -/
 def entryWitOn (M : auth.AuthMode) (ρ : ReqNames) (rq : apply.IRRModel) (lb : mvcc.Log)
-    (st : auth.AuthState) (lt : LeaseTable) : IProp GF :=
+    (st : auth.AuthState) (lt : LeaseTable) (cl : w64) : IProp GF :=
   iprop(∃ (L : List EntryModel) (m : Nat) (e : EntryModel) (id : w64) (γf : GName),
     srvRLogLb ρ.raft L ∗ idClaimAny ρ.ids id e.data γf ∗
     ⌜L[m]? = some e ∧ e.typ = W32 0 ∧ apply.irrDecode e.data = some rq ∧
       apply.irrId rq = some id ∧
-      kvFold ρ.kv (L.take m) = (st, lb, lt)⌝ ∗
+      kvFold ρ.kv (L.take m) = (st, lb, lt) ∧ reqClaim true ρ (L.take m) = cl⌝ ∗
     authPubAt M (kvFold ρ.kv (L.take (m + 1))).1)
 
 instance entryWitOn_persistent (M : auth.AuthMode) (ρ : ReqNames) (rq : apply.IRRModel)
-    (lb : mvcc.Log) (st : auth.AuthState) (lt : LeaseTable) :
-    Persistent (entryWitOn (GF := GF) M ρ rq lb st lt) := by
+    (lb : mvcc.Log) (st : auth.AuthState) (lt : LeaseTable) (cl : w64) :
+    Persistent (entryWitOn (GF := GF) M ρ rq lb st lt cl) := by
   unfold entryWitOn; infer_instance
 
 /-- **The result the proposer expects in the mode `on`** (`resultΨ`'s, with `resultIsWOn` and
 `entryWitOn` at the auth state and the log the entry met, with the state after it published). -/
 def resultΨOn (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (F : mvcc.Log)
     (x : GoInterface) : IProp GF :=
-  iprop(∃ (ar : Loc) (lb : mvcc.Log) (st : auth.AuthState) (lt : LeaseTable),
+  iprop(∃ (ar : Loc) (lb : mvcc.Log) (st : auth.AuthState) (lt : LeaseTable) (cl : w64),
     ⌜x = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.Result.ty) #ar⌝ ∗
-    apply.resTrace ar ∗ resultIsWOn E ρ.rd rq F ar lb st lt ∗ entryWitOn E.authMode ρ rq lb st lt)
+    apply.resTrace ar ∗ resultIsWOn E ρ.rd rq F ar lb st lt cl ∗ entryWitOn E.authMode ρ rq lb st lt cl)
 
 /-- **The result the proposer expects, in the auth mode `on`**: `resultΨ` off, `resultΨOn` on. -/
 def resultΨM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (F : mvcc.Log) :
@@ -256,7 +269,7 @@ def resPostM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRMode
     (ar : Loc) (L : List EntryModel) : IProp GF :=
   iprop(⌜ar ≠ null⌝ ∗
     ∃ (y y' : apply.ApplyKV) (out : apply.ApplyOut),
-      ⌜apply.applyStepW rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧
+      ⌜apply.applyStepCl (reqClaim on ρ L) rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧
         out.waived = false ∧ modelOutM on ρ.kv rq L y.log out⌝ ∗
       ⌜y.chain.authOn = E.authOn⌝ ∗
       apply.applyResultIs rq true y.log ar out ∗
@@ -382,7 +395,7 @@ def resultIsM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRMod
     (ar : Loc) (L : List EntryModel) : IProp GF :=
   iprop(⌜ar ≠ null⌝ ∗
     ∃ (y y' : apply.ApplyKV) (out : apply.ApplyOut),
-      ⌜apply.applyStepW rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧
+      ⌜apply.applyStepCl (reqClaim on ρ L) rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧
         out.waived = false ∧ modelOutM on ρ.kv rq L y.log out⌝ ∗
       ⌜y.chain.authOn = E.authOn⌝ ∗
       apply.applyResultIs rq true y.log ar out ∗
@@ -417,7 +430,7 @@ theorem appliedErr_of_M (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : a
   iexists y, y', out
   iframe Hres Hc Hm
   isplitr
-  · ipureintro; exact ⟨apply.applyStepW_claim0 h0 Hs.1, Hs.2.1⟩
+  · ipureintro; exact ⟨apply.applyStep_of_Cl (apply.not_claimSkips_claim0 h0) Hs.1, Hs.2.1⟩
   ipureintro; exact Hao
 
 /-- **`appliedErrM` from the pieces of `resPostM`** (the error branch of `raftRequest`): the result
@@ -427,7 +440,7 @@ theorem appliedErrM_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' :
     (F : mvcc.Log) (err : GoInterface) (ar : Loc)
     (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result) (L : List EntryModel)
     (y y' : apply.ApplyKV) (out : apply.ApplyOut) (hv : v.Err' = err) (hnn : ar ≠ null)
-    (hs : apply.applyStepW rq' true y y' out ∧ apply.applyFloorOk rq' true F y.log out ∧
+    (hs : apply.applyStepCl (reqClaim on ρ L) rq' true y y' out ∧ apply.applyFloorOk rq' true F y.log out ∧
       out.waived = false ∧ modelOutM on ρ.kv rq' L y.log out) (hao : y.chain.authOn = E.authOn) :
     srvRLogLb ρ.raft L -∗ ar ↦□ v -∗ apply.applyResultIs rq' true y.log ar out -∗
       srvApi.kvLogLb E.γs y'.log -∗ revMinted E y.log y'.log -∗ adminTieM on ρ.kv rq' L ar out -∗
@@ -1055,13 +1068,14 @@ included): the auth layer's verdict is the model's grant there (`modelOutM true`
 S3b: a revocation included). -/
 theorem grantedAt_of_dispatched (γk : KVNames) (rq : apply.IRRModel) (L : List EntryModel)
     (lb : mvcc.Log) (o : apply.Outcome) (skip : Bool)
-    (hkv : apply.authKVKind (apply.dispatchKind rq) = true) (hne : o ≠ .rejected .auth)
+    (hkv : apply.authKVKind (apply.dispatchKind rq) = true) (h0 : rq.leaseRevokeClaim = W64 0)
+    (hne : o ≠ .rejected .auth)
     (h : modelOutM true γk rq L lb (.dispatched o skip)) :
     grantedAt γk rq L := by
   obtain ⟨st, lt, hst, htie⟩ := h
   have hlb : kvModel γk L = lb := by unfold kvModel; rw [hst]
   have hg : kvGrantedL st (mvcc.leaseItemsOf (mvcc.stateAfter lb)) rq :=
-    Classical.byContradiction fun hn => hne ((htie hkv o skip rfl).1.2 hn)
+    Classical.byContradiction fun hn => hne ((htie hkv h0 o skip rfl).1.2 hn)
   unfold grantedAt; rw [hst, hlb]; exact hg
 
 /-- **An applied write was granted** at the committed log before its entry (`grantedAt`): the
@@ -1069,10 +1083,10 @@ auth layer's verdict is the model's grant there (`modelOutM true`'s tie; auth-le
 kind the auth layer checks, a revocation included). -/
 theorem grantedAt_of_applied (γk : KVNames) (rq : apply.IRRModel) (L : List EntryModel)
     (lb log' : mvcc.Log) (skip : Bool)
-    (hkv : apply.authKVKind (apply.dispatchKind rq) = true)
+    (hkv : apply.authKVKind (apply.dispatchKind rq) = true) (h0 : rq.leaseRevokeClaim = W64 0)
     (h : modelOutM true γk rq L lb (.dispatched (.applied log' false) skip)) :
     grantedAt γk rq L :=
-  grantedAt_of_dispatched γk rq L lb _ skip hkv (fun h => apply.Outcome.noConfusion h) h
+  grantedAt_of_dispatched γk rq L lb _ skip hkv h0 (fun h => apply.Outcome.noConfusion h) h
 
 /-- An applied outcome without `ErrNoSpace` is the backend's, through any chain (v3rpc
 `ClientModel`'s `chainStep_applied_false`, restated where the server needs it). -/
@@ -1117,7 +1131,7 @@ theorem leaseLive_of_tie (st : auth.AuthState) (lb : mvcc.Log) (lt : LeaseTable)
     simp [apply.dispatchKind, apply.withHeader, irrPut, apply.irrEmpty]
   have hput : (apply.withHeader (irrPut op) hm).put = some op := rfl
   rintro ⟨hl0, hdead⟩
-  obtain ⟨-, hex⟩ := ht (by rw [hk]; rfl) _ _ rfl
+  obtain ⟨-, hex⟩ := ht (by rw [hk]; rfl) (by rfl) _ _ rfl
   have hb : apply.backendStep (apply.withHeader (irrPut op) hm) lb (.applied l false) := by
     unfold apply.dispatchStep at hd
     rw [hk] at hd
@@ -1186,7 +1200,7 @@ theorem txnLeaseLive_of_tie (st : auth.AuthState) (lb : mvcc.Log) (lt : LeaseTab
     simp [apply.dispatchKind, apply.withHeader, irrTxn, apply.irrEmpty]
   have htx : (apply.withHeader (irrTxn tw) hm).txn = some tw.toModel := by
     simp [apply.withHeader, irrTxn_txn]
-  obtain ⟨-, hex⟩ := ht (by rw [hk]; rfl) _ _ rfl
+  obtain ⟨-, hex⟩ := ht (by rw [hk]; rfl) (by rfl) _ _ rfl
   rcases hex with hpc | hlx
   · unfold plainCover at hpc
     rw [hk] at hpc
@@ -1201,12 +1215,12 @@ model's auth state the entry met grants it (`authTie`), and `grantedRes` gives t
 state of the log the entry met, with the model's table (auth-lease S3b: the table returned). -/
 theorem grantedRes_applied (γk : KVNames) (rq : apply.IRRModel) (γc : GName)
     (Q : KVState → IProp GF) (L : List EntryModel) (lb log' : mvcc.Log) (skip : Bool)
-    (hkv : apply.authKVKind (apply.dispatchKind rq) = true)
+    (hkv : apply.authKVKind (apply.dispatchKind rq) = true) (h0 : rq.leaseRevokeClaim = W64 0)
     (h : modelOutM true γk rq L lb (.dispatched (.applied log' false) skip)) :
     grantedRes (GF := GF) γk rq γc Q L ⊢
       ⌜γk.lm = .none → kvLeases γk L = []⌝ ∗
         kvRes γc Q (kvStateOf lb (kvLeases γk L)) := by
-  have hga := grantedAt_of_applied γk rq L lb log' skip hkv h
+  have hga := grantedAt_of_applied γk rq L lb log' skip hkv h0 h
   obtain ⟨st, lt, hst, -⟩ := h
   have hlb : kvModel γk L = lb := by unfold kvModel; rw [hst]
   unfold grantedRes
@@ -1250,7 +1264,7 @@ theorem putQhOn_res (γk : KVNames) (op : OpFull) (γc : GName) (Q : KVState →
       ⌜γk.lm = .none → kvLeases γk L = []⌝ ∗
         kvRes γc Q (kvStateOf lb (kvLeases γk L)) :=
   grantedRes_applied γk _ γc Q L lb log' skip
-    (by rw [dispatchKind_withHeader, irrPut_kind]; rfl) h
+    (by rw [dispatchKind_withHeader, irrPut_kind]; rfl) (by rfl) h
 
 /-- **What a delete of `op` needs in the mode `on`** (`deletePermit`'s; N1b-1: no longer its key and
 range end of the shape `auth.reqShape`; N1b-4: no longer its range end not `"\x00"`). -/
@@ -1512,7 +1526,7 @@ theorem txnQhOn_res (γk : KVNames) (tw : txn.TxnModelW) (γc : GName) (Q : KVSt
       ⌜γk.lm = .none → kvLeases γk L = []⌝ ∗
         kvRes γc Q (kvStateOf lb (kvLeases γk L)) :=
   grantedRes_applied γk _ γc Q L lb log' skip
-    (by rw [dispatchKind_withHeader, irrTxn_kind]; rfl) h
+    (by rw [dispatchKind_withHeader, irrTxn_kind]; rfl) (by rfl) h
 
 end put
 

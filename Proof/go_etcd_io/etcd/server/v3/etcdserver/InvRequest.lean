@@ -2391,6 +2391,18 @@ abbrev ReqNames.raft (ρ : ReqNames) : ServerRaftNames := ρ.rd.raft
 /-- The KV ghost state's names: the read names' (2026-10-14, unit T1). -/
 abbrev ReqNames.kv (ρ : ReqNames) : KVNames := ρ.rd.kv
 
+/-- (Lease timing S5 stage B, ledger 2026-12-08, ruling (3)) **The apply thread's lease-primary claim after the
+committed prefix `L`, in the auth mode `on`**: `kvClaim` of `L` (on), of the boot log's prefix and `L` (off); the
+apply thread's `srvClaimM on ρ.rd L`. The claim at which the waiter's result states the step (`resultIsW`,
+`resultIsWOn`, `resPostM`, `resultIsM`). -/
+def reqClaim (on : Bool) (ρ : ReqNames) (L : List EntryModel) : w64 :=
+  if on then kvClaim ρ.kv L else kvClaim ρ.kv (ρ.raft.pre ++ L)
+
+theorem reqClaim_true (ρ : ReqNames) (L : List EntryModel) : reqClaim true ρ L = kvClaim ρ.kv L := rfl
+
+theorem reqClaim_false (ρ : ReqNames) (L : List EntryModel) :
+    reqClaim false ρ L = kvClaim ρ.kv (ρ.raft.pre ++ L) := rfl
+
 /-- The request ids' names: the KV ghost state's (D19c, 2026-10-18: until then a field), under
 which the KV invariant keeps the committed requests' claims. -/
 abbrev ReqNames.ids (ρ : ReqNames) : IdNames := ρ.rd.kv.ids
@@ -2875,14 +2887,15 @@ the outcome is not waived (`out.waived = false`: the apply thread found the id r
 transaction's ranges were run): a result reaches the registered proposer only then. (Strict M1,
 2026-11-06, the client/v3 track's request, decided by the coordinator) The log after's receipt
 `⧖ (logCh y'.log)`, well formed and short (the writer's facts, `srvApi.writer_facts`): what the
-clients' `kvLogOk` of the state after a write takes. (Ledger 2026-12-07) The step is the apply thread's at its
-lease-primary claim, which the waiter does not know (`apply.applyStepW`): `applyStep` for a request with claim `0`
-(`apply.applyStepW_claim0`), a claimed revocation possibly skipped. -/
+clients' `kvLogOk` of the state after a write takes. (Ledger 2026-12-07, 2026-12-08 ruling (3)) The step is the
+apply thread's at its lease-primary claim `cl` (`apply.applyStepCl`), which `entryWit` ties to the committed prefix
+before the entry (`reqClaim`): `applyStep` for a request with claim `0` (`apply.applyStepCl_claim0`), a claimed
+revocation skipped exactly when `cl` skips it. -/
 def resultIsW (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F : mvcc.Log)
-    (ar : Loc) (lb : mvcc.Log) : IProp GF :=
+    (ar : Loc) (lb : mvcc.Log) (cl : w64) : IProp GF :=
   iprop(⌜ar ≠ null⌝ ∗
     ∃ (y y' : apply.ApplyKV) (out : apply.ApplyOut),
-      ⌜apply.applyStepW rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧ y.log = lb ∧
+      ⌜apply.applyStepCl cl rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧ y.log = lb ∧
         out.waived = false⌝ ∗
       ⌜y.chain.authOn = E.authOn⌝ ∗
       apply.applyResultIs rq true y.log ar out ∗
@@ -2897,14 +2910,14 @@ floor's ghost name, the vertical slice's unit V2), which they decode to (the pro
 its own data under that id, learns `e.data` are its data, and collects its proposal's result there,
 `srvPropWits`); and (unit W-M3) the KV model of the raft prefix before it is `lb`, the log the
 entry met (`resultIsW`'s): so the proposer's update fired at the state of the log the write met. -/
-def entryWit (ρ : ReqNames) (rq : apply.IRRModel) (lb : mvcc.Log) : IProp GF :=
+def entryWit (ρ : ReqNames) (rq : apply.IRRModel) (lb : mvcc.Log) (cl : w64) : IProp GF :=
   iprop(∃ (L : List EntryModel) (m : Nat) (e : EntryModel) (id : w64) (γf : GName),
     srvRLogLb ρ.raft L ∗ idClaimAny ρ.ids id e.data γf ∗
     ⌜L[m]? = some e ∧ e.typ = W32 0 ∧ apply.irrDecode e.data = some rq ∧
-      apply.irrId rq = some id ∧ kvModel ρ.kv (L.take m) = lb⌝)
+      apply.irrId rq = some id ∧ kvModel ρ.kv (L.take m) = lb ∧ reqClaim false ρ (L.take m) = cl⌝)
 
-instance entryWit_persistent (ρ : ReqNames) (rq : apply.IRRModel) (lb : mvcc.Log) :
-    Persistent (entryWit (GF := GF) ρ rq lb) := by
+instance entryWit_persistent (ρ : ReqNames) (rq : apply.IRRModel) (lb : mvcc.Log) (cl : w64) :
+    Persistent (entryWit (GF := GF) ρ rq lb cl) := by
   unfold entryWit; infer_instance
 
 /-- **The result the proposer of `rq` (with the floor `F`, the vertical slice's unit V2)
@@ -2913,9 +2926,9 @@ expects**: the `*apply.Result` `ar` (as an interface value) with `resultIsW E ρ
 unit T1) the committed entry it is of (`entryWit`, unit W-M3: at the log `lb` the entry met). -/
 def resultΨ (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (F : mvcc.Log)
     (x : GoInterface) : IProp GF :=
-  iprop(∃ (ar : Loc) (lb : mvcc.Log),
+  iprop(∃ (ar : Loc) (lb : mvcc.Log) (cl : w64),
     ⌜x = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.Result.ty) #ar⌝ ∗
-    apply.resTrace ar ∗ resultIsW E ρ.rd rq F ar lb ∗ entryWit ρ rq lb)
+    apply.resTrace ar ∗ resultIsW E ρ.rd rq F ar lb cl ∗ entryWit ρ rq lb cl)
 
 /-- **The server's registration condition**: the expectation of a registered id is
 `resultΨ E ρ rq F` for the request `rq` its data decode to, the id claimed for those data with a

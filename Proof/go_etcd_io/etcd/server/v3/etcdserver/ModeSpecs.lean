@@ -353,8 +353,8 @@ abbrev EtcdServer.processInternalRaftRequestOnce.specOff : Prop :=
   {{ (res : Loc) (err : GoInterface), RET (PairV #res #err); srvLeadTimeReader s ∗ E.RD ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
           ⌜rq' = apply.withHeader rq hm⌝ ∗ apply.resTrace res ∗
-          ∃ lb : mvcc.Log, resultIsW E ρ.rd rq' F res lb ∗
-            ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜kvModel ρ.kv L = lb⌝ ∗ □ Qr L) ∨
+          ∃ (lb : mvcc.Log) (cl : w64), resultIsW E ρ.rd rq' F res lb cl ∗
+            ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜kvModel ρ.kv L = lb ∧ reqClaim false ρ L = cl⌝ ∗ □ Qr L) ∨
        (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq)) }}
 
 /-- `s.raftRequest(ctx, r)` (as `processInternalRaftRequestOnce`): success, the apply thread's
@@ -465,7 +465,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.spec_off
       · ipureintro; exact Hw
       iunfold resPostM at Hp
       icases Hp with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, -, -, #Hr8, %Hr9, Hr6⟩
-      iexists y.log
+      iexists y.log, (reqClaim false ρ L)
       iunfold resultIsW
       isplitl [Hr1 Hr2 Hr3 Hr4 Hr5 Hr6]
       · isplitr
@@ -479,7 +479,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.spec_off
         ipureintro; exact Hr9
       iexists L
       iframe HL HQ
-      ipureintro; exact Hst.2.2.2
+      ipureintro; exact ⟨Hst.2.2.2, rfl⟩
     · iright; iexact Herr
 
 /-- The mode-off `raftRequest` from the spec. -/

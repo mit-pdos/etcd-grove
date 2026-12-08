@@ -302,7 +302,8 @@ theorem EtcdServer.LeaseRevoke.wp_proof
             icases Hro with ⟨-, %Hn, -⟩
             exact absurd rfl Hn
           all_goals (ipureintro; intro h; cases h)
-      have Hga := grantedAt_of_dispatched ρ.kv _ Lq x.log o skip (by rw [Hk']; rfl) Hne Hmo
+      -- (ledger 2026-12-08) a client's revocation carries claim `0`
+      have Hga := grantedAt_of_dispatched ρ.kv _ Lq x.log o skip (by rw [Hk']; rfl) (by rfl) Hne Hmo
       iunfold revokeAnsM at Hans
       rw [if_pos Hk']
       have hlr' : (apply.withHeader rq hm).leaseRevoke = some id := rfl
