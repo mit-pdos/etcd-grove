@@ -23,6 +23,7 @@ public import GooseLang.Ext.Fs.CrashTok
 public import Perennial.Ghost.GhostVar
 public import Perennial.Ghost.DGhostVar
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DbKeep
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvNew
 
 @[expose] public section
 
@@ -36,6 +37,9 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProofMode Fs backend
 
 -- `osSpineDur`/`osPathDur` (durable paths) moved to `InvCrashImage.lean` (B4-R, 2026-12-05).
+
+/-- (hF0e Q3, #84 7469581521) The type of a witness's open-fixed key. (hNS H7, N4 T4 rev. 2: moved above `dataDbRow`, whose arm `dbOpenF` names it.) -/
+abbrev SrvOpenKeyT : Type := (Loc × (GName × GName × Nat) × List w8 × GName) × w64 × Ino × Ino × Ino
 
 /-! ## Raft's durability and the WAL area -/
 
@@ -125,16 +129,34 @@ theorem walNoSaveR_F (h : WalH GF) (blank e : Bool) : walNoSaveR h blank e ⊢ w
     iframe Hd
     iright; iexact H
 
+/-- (hNS H7, N2 B2, 2026-12-08; etcd-grove-03 #84 7516156641) **A directory's claims in the slot's row**: on all its
+names (`whole`), or split at the name `x` (`(j, .only [x])` and `(j, .except [x])`), so that a spine can run through
+`x` while the row is live. -/
+inductive DirCl | whole (h : NamesH) | split (x : GoString) (h1 h2 : NamesH)
+
+/-- The name `b`'s entry after a crash keeping `K`, from the claim that holds `b`. -/
+def DirCl.val (j : Ino) (K : Nat → Prop) : DirCl → GoString → Option Fs.Node
+  | .whole h, b => h.valAfter j K b
+  | .split x h1 h2, b => if b = x then h1.valAfter j K b else h2.valAfter j K b
+
+/-- The claims' histories. -/
+def DirCl.hs : DirCl → List NamesH | .whole h => [h] | .split _ h1 h2 => [h1, h2]
+
+/-- The claims, as name sets with their histories. -/
+def DirCl.claims (_j : Ino) : DirCl → List (NameSet × NamesH)
+  | .whole h => [(.except [], h)] | .split x h1 h2 => [(.only [x], h1), (.except [x], h2)]
+
 /-- (B4 S9, 2026-12-04, `notes/etcd-crash-b4.md` §7 option (b)) **The data directory's claims below the directory
 `jd`**: the member directory `jm`'s claim and, below it, the snapshot directory `js`'s, each once the first start made
-the directory (a claim on a directory's names exists from its `Mkdir` on). -/
-abbrev DataSub := Option (Ino × NamesH × Option (Ino × NamesH))
+the directory (a claim on a directory's names exists from its `Mkdir` on). (hNS H7, N2 B2) `jm`'s claims a `DirCl`
+(`js` stays whole: nothing runs a spine below it). -/
+abbrev DataSub := Option (Ino × DirCl × Option (Ino × NamesH))
 
 /-- The histories of the data directory's claims (`jd`'s, then those of `DataSub`). -/
-def dataHs (hd : NamesH) : DataSub → List NamesH
-  | none => [hd]
-  | some (_, hm, none) => [hd, hm]
-  | some (_, hm, some (_, hs)) => [hd, hm, hs]
+def dataHs (cd : DirCl) : DataSub → List NamesH
+  | none => cd.hs
+  | some (_, cm, none) => cd.hs ++ cm.hs
+  | some (_, cm, some (_, hs)) => cd.hs ++ cm.hs ++ [hs]
 
 /-- The probe name `.touch` of a directory, as the entries `v` have it: nothing, or a regular file. -/
 def touchP (v : GoString → Option Fs.Node) : Prop :=
@@ -145,13 +167,13 @@ histories finds them** (`dataLeft`'s, `memberLeft`'s and `snapLeft`'s name shape
 (nothing or a file) and `member`; `member` absent only when `blank` is false, else the directory `jm`, whose names
 are only `.touch` and `snap`; `snap` absent only when `blank` is false, else the directory `js`, whose names are only
 `.touch` and `db` (nothing or a file), and none a directory. -/
-def dataLeftP (jd : Ino) (hd : NamesH) (ms : DataSub) (blank : Bool) (K : Nat → Prop) : Prop :=
-  (∀ b, (hd.valAfter jd K b).isSome → b ∈ [go!".touch", go!"member"]) ∧ touchP (hd.valAfter jd K) ∧
-  ((hd.valAfter jd K go!"member" = none ∧ blank = false) ∨
-   ∃ jm hm ss, ms = some (jm, hm, ss) ∧ hd.valAfter jd K go!"member" = some (.dir jm) ∧
-    (∀ b, (hm.valAfter jm K b).isSome → b ∈ [go!".touch", go!"snap"]) ∧ touchP (hm.valAfter jm K) ∧
-    ((hm.valAfter jm K go!"snap" = none ∧ blank = false) ∨
-     ∃ js hs, ss = some (js, hs) ∧ hm.valAfter jm K go!"snap" = some (.dir js) ∧
+def dataLeftP (jd : Ino) (cd : DirCl) (ms : DataSub) (blank : Bool) (K : Nat → Prop) : Prop :=
+  (∀ b, (cd.val jd K b).isSome → b ∈ [go!".touch", go!"member"]) ∧ touchP (cd.val jd K) ∧
+  ((cd.val jd K go!"member" = none ∧ blank = false) ∨
+   ∃ jm cm ss, ms = some (jm, cm, ss) ∧ cd.val jd K go!"member" = some (.dir jm) ∧
+    (∀ b, (cm.val jm K b).isSome → b ∈ [go!".touch", go!"snap"]) ∧ touchP (cm.val jm K) ∧
+    ((cm.val jm K go!"snap" = none ∧ blank = false) ∨
+     ∃ js hs, ss = some (js, hs) ∧ cm.val jm K go!"snap" = some (.dir js) ∧
       (∀ b, (hs.valAfter js K b).isSome → b ∈ [go!".touch", go!"db"]) ∧ touchP (hs.valAfter js K) ∧
       (hs.valAfter js K go!"db" = none ∨ ∃ i, hs.valAfter js K go!"db" = some (.file i)) ∧
       ∀ b J', (NameSet.except snap.snapDirNames).Mem b → hs.valAfter js K b ≠ some (.dir J')))
@@ -159,17 +181,22 @@ def dataLeftP (jd : Ino) (hd : NamesH) (ms : DataSub) (blank : Bool) (K : Nat �
 /-- (B4 S9) **The data directory's claims in a shape true at every crash point of their histories** (`dataLeftH`):
 every crash keeping the claims' entries below the committed bound `n` finds the names of a first start's leftovers
 (`dataLeftP`), so a crash at any prefix of the first start's steps leaves `dataLeft`'s names. -/
-def dataLeftH (jd : Ino) (hd : NamesH) (ms : DataSub) (n : Nat) (blank : Bool) : Prop :=
-  ∀ K : Nat → Prop, (∀ c ∈ dataHs hd ms, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) → dataLeftP jd hd ms blank K
+def dataLeftH (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (blank : Bool) : Prop :=
+  ∀ K : Nat → Prop, (∀ c ∈ dataHs cd ms, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) → dataLeftP jd cd ms blank K
 
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
-/-- (B4 S10) **The claims of `DataSub`**, each at the fraction `q`. -/
+/-- (hNS H7, N2 B2) **A directory's claims** at the fraction `q`. -/
+def DirCl.own (j : Ino) (q : Qp) (c : DirCl) : IProp GF :=
+  [∗list] p ∈ c.claims j, osNames j p.1 (DFrac.own q) p.2
+
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
+/-- (B4 S10) **The claims of `DataSub`**, each at the fraction `q`. (hNS H7, N2 B2) `jm`'s as a `DirCl`. -/
 def dataSubClaims (q : Qp) (ms : DataSub) : IProp GF :=
   match ms with
   | none => iprop(True)
-  | some (jm, hm, none) => osNames jm (.except []) (DFrac.own q) hm
-  | some (jm, hm, some (js, hs)) =>
-      iprop(osNames jm (.except []) (DFrac.own q) hm ∗ osNames js (.except []) (DFrac.own q) hs)
+  | some (jm, cm, none) => cm.own jm q
+  | some (jm, cm, some (js, hs)) =>
+      iprop(cm.own jm q ∗ osNames js (.except []) (DFrac.own q) hs)
 
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
 /-- (B4 S24, 2026-12-04, etcd-grove-03's decision 1) **The claims of `DataSub` at the backend flag `e`**: before the
@@ -181,8 +208,8 @@ def dataSubRow (e : Bool) (q : Qp) (ms : DataSub) : IProp GF :=
   | false => dataSubClaims q ms
   | true =>
     match ms with
-    | some (jm, hm, some (js, hs)) =>
-        iprop(osNames jm (.except []) (DFrac.own q) hm ∗ osNames js (.except [go!"db"]) (DFrac.own q) hs)
+    | some (jm, cm, some (js, hs)) =>
+        iprop(cm.own jm q ∗ osNames js (.except [go!"db"]) (DFrac.own q) hs)
     | _ => dataSubClaims q ms
 
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
@@ -190,13 +217,38 @@ theorem dataSubRow_false (q : Qp) (ms : DataSub) :
     dataSubRow (GF := GF) false q ms = dataSubClaims q ms := rfl
 
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
+/-- (hNS H7, N4 T4 rev. 2, 2026-12-08; etcd-grove-03 #84 7515997593) (O4) **A crash's file under the payload, with
+`γc` pending, is a first start's leftover at `blank = false`**: at any new generation `L'`, the file a crash of the
+open's record leaves (`bbolt.fileHoldsMDurCI`, at one of the record's data `Dl`, `Dn`) with the payload `KB Dl Dn` and
+`γc` pending is `dbLeft … false`. -/
+def srvOpenLeftLaw (KB : Data → Data → IProp GF) (γc : GName) : IProp GF :=
+  iprop(□ ∀ (L' : GooseLocalGS GF) (i : Ino) (Dl Dn D' : Data), ⌜D' = Dl ∨ D' = Dn⌝ -∗ KB Dl Dn -∗
+    dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) -∗
+    bbolt.fileHoldsMDurCI (hG := ⟨hG.goose_globalGS, L'⟩) i D' -∗ dbLeft (hG := ⟨hG.goose_globalGS, L'⟩) i false)
+
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
+/-- (hNS H7, N4 T4 rev. 2, 2026-12-08; etcd-grove-03 #84 7515997593) **The first start's opened `db`, from the
+crash-mode open's commit point to the `e` flip** (`dataDbRow`'s second arm): the open's record and its crashed side's
+token (`bkRecTok`, the backend's mode hidden), the name `db` pending at the record's inode `i0` against the snapshot
+directory's claim history `hs` (no claim on `db`: the name stays under the slot's `.except []` half until the flip),
+two later credits for the record's crash law, `γc` pending and the law (O4) `srvOpenLeftLaw`. -/
+def dbOpenF (js : Ino) (hs : NamesH) (n : Nat) (γc γo : GName) : IProp GF :=
+  iprop(∃ (i0 : Ino) (D : Data) (KB : Data → Data → IProp GF),
+    ⌜(∃ c, theFs GF = some c) ∧ ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y) →
+      pendNamed i0 (hs.valAfter js K go!"db")⌝ ∗
+    bkRecTok i0 D KB γo ∗ £ 1 ∗ £ 1 ∗ dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ srvOpenLeftLaw KB γc)
+
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
 /-- (B4 S14, 2026-12-04; `notes/etcd-crash-b4.md` S13's wiring) **The `db` row of the data row**: before the backend's
 move (`e = false`), once the snapshot directory `js` is made (`ms`'s claim `hs`), the file `db`'s state in the
 crash-aware form (`dbKeepF js hs n blank`, `DbKeep.lean`); nothing otherwise (from the move on, the backend's keep
-`Kb` holds it). -/
-def dataDbRow (e : Bool) (ms : DataSub) (n : Nat) (blank : Bool) : IProp GF :=
+`Kb` holds it). (hNS H7, N4 T4 rev. 2, 2026-12-08) Or, at `blank = false`, the first start's opened `db` between the
+crash-mode open's commit point and the `e` flip (`dbOpenF`, at the key's `γc`, `γo`). -/
+def dataDbRow (e : Bool) (ms : DataSub) (n : Nat) (blank : Bool) (γc γo : GName) : IProp GF :=
   match e, ms with
-  | false, some (_, _, some (js, hs)) => dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank
+  | false, some (_, _, some (js, hs)) =>
+      iprop(dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank ∨
+        (⌜blank = false⌝ ∗ dbOpenF js hs n γc γo))
   | _, _ => iprop(True)
 
 /-- (B4 S9, §7 option (b)) **The data directory's row of a first start's slot** at the WAL area `h`'s instances and
@@ -213,13 +265,15 @@ halves (opening the slot) and puts them back, the slot's history shape re-establ
 halves (`crashRest_region'` takes a claim at any fraction). In `srvKeepAt`'s `.first false` row (B4 S10).
 (B4 S14, 2026-12-04) At the phase's backend flag `e`: while `e = false`, the `db` row (`dataDbRow`, `dbKeepF`), the
 file `member/snap/db` in the crash-aware form, moved out of the callee's `wal.bootResLeftK` (`snapLeftK`).
-(B4 S24) The sub-claims at `e` (`dataSubRow`): from the move on, the snapshot directory's claim without `db`. -/
-def dataKeepF (h : WalH GF) (dd : GoString) (blank e : Bool) : IProp GF :=
+(B4 S24) The sub-claims at `e` (`dataSubRow`): from the move on, the snapshot directory's claim without `db`.
+(hNS H7, N2 B2) The data and member directories' claims as `DirCl`s: whole, or split at one name while
+`bootstrap` runs (it merges them back before it returns). (hNS H7, N4 T4 rev. 2) At the slot key's one-shot `γc` and open token name `γo`, which the `db` row's `dbOpenF` holds. -/
+def dataKeepF (h : WalH GF) (dd : GoString) (blank e : Bool) (γc γo : GName) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has
-  iprop(∃ (jd : Ino) (hd : NamesH) (ms : DataSub) (n : Nat),
-    ⌜(dd, jd) ∈ h.R ∧ dd ≠ h.r ∧ cleanAbsPath dd ∧ dd.length < 4096 ∧ dataLeftH jd hd ms n blank⌝ ∗
-    osNames jd (.except []) (DFrac.own (1 : Qp).half) hd ∗ dataSubRow e (1 : Qp).half ms ∗ osCommitLb n ∗
-    dataDbRow e ms n blank)
+  iprop(∃ (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat),
+    ⌜(dd, jd) ∈ h.R ∧ dd ≠ h.r ∧ cleanAbsPath dd ∧ dd.length < 4096 ∧ dataLeftH jd cd ms n blank⌝ ∗
+    cd.own jd (1 : Qp).half ∗ dataSubRow e (1 : Qp).half ms ∗ osCommitLb n ∗
+    dataDbRow e ms n blank γc γo)
 
 end durDefs
 
@@ -252,11 +306,12 @@ structure SrvKN (GF : BundledGFunctors) where
   /-- (hF0e, T3) one-shot: the first start's backend holds an image in both of its data (shot after
   `restoreAlarms`' commit, before `NewServer` returns); a restart's allocation makes it shot -/
   γi : GName
+  /-- (hNS H7, N4 T4 rev. 2, 2026-12-08; etcd-grove-03 #84 7515997593) the first start's crash-mode backend open's
+  crashed-side token name (`bootstrapContractK`'s `γt`): allocated by dist with the slot, held by code until the open's
+  commit point, by the slot's row (`dbOpenF`) until the `e` flip, then by the backend keep -/
+  γo : GName
 
 end kn
-
-/-- (hF0e Q3, #84 7469581521) The type of a witness's open-fixed key. -/
-abbrev SrvOpenKeyT : Type := (Loc × (GName × GName × Nat) × List w8 × GName) × w64 × Ino × Ino × Ino
 
 section openKey
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] {GF : BundledGFunctors}
@@ -330,7 +385,7 @@ recorded clean, the area facts): what a crash here needs to leave a first start'
 def srvFirstPend (k : SrvKN GF) (γd : GName) (dd : GoString) : IProp GF :=
   letI := k.h.ext; letI := k.h.semOk; letI := k.h.has
   iprop(dghostVar k.γi (DFrac.own (1 : Qp).half) false ∗ rnWalViewKF k.νk rnViewK0 true ∗
-    ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗ dataKeepF k.h dd true true ∗
+    ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗ dataKeepF k.h dd true true k.γc k.γo ∗
     WalFs.dirDurable (W := k.h.W) k.h.r ∗ WalFs.walCleanI (W := k.h.W) k.h.dir k.h.γ.inc ∗
     ⌜WalFs.InArea k.h.r k.h.dir go!"wal" ∧ cleanAbsPath k.h.r ∧ k.h.Sio.path k.h.dir ∧ (k.h.r, k.h.jr) ∈ k.h.R⌝)
 
@@ -384,9 +439,11 @@ so that the arm's and the slot's one-shots are the same. (hNS H4, 2026-12-07; Q-
 raft's names `γ` (the registry included: `srvDurKeep k.γ` reads it, `srvKNOk` leaves it free), the WAL area `a` (what
 no ghost variable can record: `srvKN_eq_of_openKey` needs it beside `γc`'s shot) and raft's snapshot hook `sd` (the
 one `newRaftNode` allocates the durability at): dist fixes all three at the slot's allocation, so that the gen arm
-names the slot's witness after `bootstrap` (F3). -/
-def srvKeyF (ρ : ReqNames) (γ : SrvRaft) (γc γi : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames) :
-    SrvKeepKey GF := fun _ k => k.ρo = ρ ∧ k.γ = γ ∧ k.γc = γc ∧ k.γi = γi ∧ k.h.toWalA = a ∧ k.νk.sd = sd ∧ k.νk.x = x
+names the slot's witness after `bootstrap` (F3). (hNS H7, N4 T4 rev. 2, 2026-12-08) And the open's crashed-side token
+name `γo`, allocated with the slot. -/
+def srvKeyF (ρ : ReqNames) (γ : SrvRaft) (γc γi γo : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames) :
+    SrvKeepKey GF := fun _ k => k.ρo = ρ ∧ k.γ = γ ∧ k.γc = γc ∧ k.γi = γi ∧ k.γo = γo ∧ k.h.toWalA = a ∧
+      k.νk.sd = sd ∧ k.νk.x = x
 
 /-- **A restart's key**: the names the boot allocated from the image: the removal counter `γm` and the image's
 writer `ρo`. While the backend is closed and not yet opened (`.restart _ false`), its file is at the image's data
@@ -432,7 +489,9 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
           cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R ∧
           -- (hNS H4, 2026-12-07; Q-D) the key's witnesses are over this row's WAL area (`srvKeyF`'s `a`)
           ∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.h.toWalA = h.toWalA⌝ ∗ srvWalKeep h ∗ walNoSaveR h blank e ∗
-        dataKeepF h dd blank e ∗
+        -- (hNS H7, N4 T4 rev. 2) the data row at the key's `γc`, `γo`
+        (∃ γc γo : GName, ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.γc = γc ∧ k.γo = γo⌝ ∗
+          dataKeepF h dd blank e γc γo) ∗
         -- (hNS H4 (4b), 2026-12-08; G7 (A)) the key's witnesses are at this row's arm `x`
         raftState γ.cl id RaftState.init ∗
         (∃ x, nodeCrashTok γ.cl id x ∗ ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.νk.x = x⌝) ∗
