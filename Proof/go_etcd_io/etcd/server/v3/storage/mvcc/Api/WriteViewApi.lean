@@ -245,13 +245,12 @@ theorem writeView_Put_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
   rw [List.nil_append] at *
   imod Hupd $$ HQ' with ⟨HP, HPost⟩
   ihave Heau := opAU_end γ (pendItems σ.log []) (fun _ => [.put k vv leaseID]) Q σ Hpn $$ Hau
-  ihave HP : iprop(|={⊤}=> P ∗ True) $$ [HP]
-  · imodintro
-    isplitl [HP]
-    · iexact HP
-    · itrivial
-  wp_apply (hEnd γ t (.write σ [.put k vv leaseID]) q B P (Q σ) iprop(True)) $$ [Htx HB HP Heau]
-    as ⟨Hrt, HB, HQ, -⟩
+  ihave HP : iprop(Q σ -∗ |={⊤}=> P ∗ Q σ) $$ [HP]
+  · iintro HQ
+    imodintro
+    iframe HP HQ
+  wp_apply (hEnd γ t (.write σ [.put k vv leaseID]) q B P (Q σ) (Q σ)) $$ [Htx HB HP Heau]
+    as ⟨Hrt, HB, HQ⟩
   · dsimp only
     iframe Htx HB HP Heau
   (try wp_auto)
@@ -311,13 +310,12 @@ theorem writeView_DeleteRange_api (hTODO : traceutil.TODO.spec (GF := GF) (hG :=
   rw [List.nil_append] at *
   imod Hupd $$ HQ' with ⟨HP, HPost⟩
   ihave Heau := opAU_end γ (pendItems σ.log []) ds Q σ Hpn $$ Hau
-  ihave HP : iprop(|={⊤}=> P ∗ True) $$ [HP]
-  · imodintro
-    isplitl [HP]
-    · iexact HP
-    · itrivial
-  wp_apply (hEnd γ t (.write σ (ds σ)) q B P (Q σ) iprop(True)) $$ [Htx HB HP Heau]
-    as ⟨Hrt, HB, HQ, -⟩
+  ihave HP : iprop(Q σ -∗ |={⊤}=> P ∗ Q σ) $$ [HP]
+  · iintro HQ
+    imodintro
+    iframe HP HQ
+  wp_apply (hEnd γ t (.write σ (ds σ)) q B P (Q σ) (Q σ)) $$ [Htx HB HP Heau]
+    as ⟨Hrt, HB, HQ⟩
   · dsimp only
     iframe Htx HB HP Heau
   (try wp_auto)

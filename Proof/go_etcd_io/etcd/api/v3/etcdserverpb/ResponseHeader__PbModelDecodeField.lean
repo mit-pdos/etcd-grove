@@ -54,8 +54,8 @@ theorem ResponseHeader.PbModelDecodeField.wp_proof
   repeat' wp_if_destruct
   all_goals first
     | -- a known field: the varint
-      (have hN' : N = 1 ∨ N = 2 ∨ N = 3 ∨ N = 4 ∨ N = 5 := by word
-       have hT' : T = 0 := by word
+      (have hN' : N = 1 ∨ N = 2 ∨ N = 3 ∨ N = 4 ∨ N = 5 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 0 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hT'
        rw [hdrStep_var c N hN']
        wp_apply wp_ConsumeVarint $$ [$Hb] as %x %n %ok ⟨Hb, %Hr⟩

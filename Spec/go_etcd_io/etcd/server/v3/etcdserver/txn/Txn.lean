@@ -38,8 +38,8 @@ previous key-values, `PathsIgnOk`, and name live leases of `L`, `PathsLeaseOk`) 
 of the run's changes). Either one of `checkTxn`'s errors (no response, no trace, nothing
 written, `Pre`, `Qr σ` back), or the
 server's transaction at `log` (`srvRunTxn`), its response with header revision `writeRev log chs`,
-the leases still known; a write request's under the batch lock (`Post`) and committed by the
-caller's updates (`Qw σ`), a read-only one on the read transaction (`Pre`). No size premise: every
+the leases still known; a write request's under the batch lock (the hook's `Q` given to the commit,
+`txnBeginAUW`: (S), 2026-12-08) and committed by the caller's updates (`Qw σ`), a read-only one on the read transaction (`Pre`). No size premise: every
 sort's from `Txn.Range`'s `stateOk`, at the read transaction or at the write transaction's pending
 state. The logger nil or a zap logger (`EnsureTrace`'s; premise fixes 6).
 
@@ -52,7 +52,7 @@ the coordinator, 2026-11-06, `clients-txn.md` §8; its `PathsLeaseOk`: auth-leas
 abbrev txn.Txn.specSole : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (lg rt : Loc) (shared : Bool)
     (kv le : GoInterface) (skip : Bool) (γ : MvccName) (log : mvcc.Log) (t : TxnModel) (q : Qp)
-    (B : MvccStorage) (P Pre Q Post : IProp GF) (f : GoFunc) (L : List w64) (ot : Option Loc) (te : Bool)
+    (B : MvccStorage) (P Pre Q : IProp GF) (f : GoFunc) (L : List w64) (ot : Option Loc) (te : Bool)
     (Qr Qw : MvccState → IProp GF) (w : Option lease.LWin),
   {{ pkgInit ∗ mvcc.api.isMvcc kv γ ∗ mvcc.api.mvccReaders γ 1 ∗
       txn.kvBackend γ q B P f ∗
@@ -61,13 +61,13 @@ abbrev txn.Txn.specSole : Prop :=
       txn.leasesKnown L (mvcc.stateAfter log) ∗
       lease.lessorUserW (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) w ∗
       ⌜txn.TxnPreA log t ∧ t.putsLe etcdKeyMax⌝ ∗
-      txn.csA P f Pre Q Post ∗
+      txn.csA P f Pre Q ∗
       txn.readAU γ (fun σ => iprop(⌜σ.log = log⌝ ∗ Qr σ)) ∗
       (if txn.txnReadonly t then iprop(True)
        else iprop(∀ σ : MvccState,
          ⌜txn.PathsIgnOk (mvcc.stateAfter log) (t.branch (txn.txnOk (mvcc.stateAfter log) t)) ∧
            txn.PathsLeaseOk (mvcc.stateAfter log) L (t.branch (txn.txnOk (mvcc.stateAfter log) t))⌝ -∗
-         Qr σ -∗ txn.txnBeginAUW γ w log t Qw)) }}
+         Qr σ -∗ txn.txnBeginAUW γ w log t P Q Qw)) }}
     (App (App (App (App (App (App (App (Val (@! txn.Txn)) (Val #(GoInterface.ok ctx))) (Val #lg))
       (Val #rt)) (Val #shared)) (Val #kv)) (Val #le)) (Val #skip))
   {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
@@ -95,7 +95,7 @@ abbrev txn.Txn.specSole : Prop :=
         lease.lessorUserW (mvccLeases γ) L
           (mvcc.leaseItemsOf (mvcc.stateAfter (mvcc.commitLog log (txn.txnChs log t)))) w ∗
         (if txn.txnReadonly t then iprop(Pre ∗ Qr σr)
-         else iprop(Post ∗ ∃ σw : MvccState, ⌜σw.log = log⌝ ∗ Qw σw)))) }}
+         else iprop(∃ σw : MvccState, ⌜σw.log = log⌝ ∗ Qw σw)))) }}
 
 /-- **`Txn(...)` at a reader** (the server's read-only transactions): a read-only request, the
 read transaction at the state `σ` of the caller's update (`Q σ`), any context. One of `checkTxn`'s

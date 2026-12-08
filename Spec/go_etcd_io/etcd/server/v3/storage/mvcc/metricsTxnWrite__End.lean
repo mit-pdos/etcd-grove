@@ -33,16 +33,17 @@ moves by the caller's step, with the frozen state excluded by the caller's `G` (
 back with the step's result, `txnEndXPost`: `storeTxnWrite.End`'s). (M4, track B, 2026-11-06, the two
 internal changes) The transaction's trace part is any `Tr` (`isTxnEndY`'s, given back: the API's
 transaction holds none), and a write transaction's `Unlock` takes the batch lock's invariant by the
-store's name of it alone (`txnEndPreH`: `hookP`), with no writer's fragment back (`txnEndPostH`). -/
+store's name of it alone (`txnEndPreH`: `hookP`), with no writer's fragment back (`txnEndPostH`). ((S), 2026-12-08) The caller's update takes the step's
+result `R` (`txnEndPreH γ kind R Zu`), which is not given back. -/
 abbrev mvcc.metricsTxnWrite.End.spec : Prop :=
   ∀ (trace : Loc) (mw s : Loc) (γ : mvcc.StoreNames) (kind : mvcc.TxnKind) (crev : Int)
     (Z Y G R Tr Zu : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       mvcc.isTxnEndY mw s γ trace kind crev Z Y Tr ∗
-      mvcc.txnEndPreH γ kind Zu ∗ mvcc.txnEndX γ kind crev Y G R }}
+      mvcc.txnEndPreH γ kind R Zu ∗ mvcc.txnEndX γ kind crev Y G R }}
     (App (Val (mw @!! go.GoType.PointerType metricsTxnWrite.ty @!! go!"End")) (Val #()))
   {{ RET #(); mvcc.storeReaderC s γ ∗ □ Z ∗ mvcc.txnEndPostH γ kind ∗
-      Tr ∗ mvcc.txnEndXPost kind G R Zu }}
+      Tr ∗ mvcc.txnEndXPost kind G Zu }}
 
 end spec
 

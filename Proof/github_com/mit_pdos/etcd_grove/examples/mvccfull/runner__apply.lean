@@ -889,10 +889,11 @@ theorem runner.apply.wp_proof
     icases hR1.1 $$ Hrdrs with ⟨Hrdrs, Hr1⟩
     have hR := wp_Revoke v.lp v.ι.kv o.id rd 1 v.bk iprop(True) f (σOf ks ops v.ops)
       (leasesAfter ks ops v.ops) r (hookPre mp (W64 ((v.ops + 1 : Nat) : Int)) s0)
-      iprop(True ∗ hookPost mp (W64 ((v.ops + 1 : Nat) : Int))) (hookPost mp (W64 ((v.ops + 1 : Nat) : Int)))
-      iprop(ghostVar v.ι.ret qw () ∗
+      iprop(True ∗ hookPost mp (W64 ((v.ops + 1 : Nat) : Int)))
+      iprop(iprop(ghostVar v.ι.ret qw () ∗
         ghostVar m.σ (1 : Qp).half (commitSt (σOf ks ops v.ops) (leaseDels (stateAfter (σOf ks ops v.ops).log) o.id)) ∗
-        ghostVar m.bnd (1 : Qp).half (v.b.1, W64 ((σOf ks ops v.ops).rev + 1 : Int), v.b.2.2))
+        ghostVar m.bnd (1 : Qp).half (v.b.1, W64 ((σOf ks ops v.ops).rev + 1 : Int), v.b.2.2)) ∗
+        hookPost mp (W64 ((v.ops + 1 : Nat) : Int)))
     dsimp only at hR
     wp_func_lits
     wp_apply (wp_end x ks h γh i mp m v.ι v.kv qw (σOf ks ops v.ops)
@@ -930,31 +931,36 @@ theorem runner.apply.wp_proof
         · iframe; iframe #
         (try wp_auto)
         rw [hid]
-        ihave Hau := srvApi.auBegin_pre (lease.winWit (mvccLeases v.ι.kv) none
-          (leaseItemsOf (stateAfter (commitLog (σOf ks ops v.ops).log
-            (leaseDels (stateAfter (σOf ks ops v.ops).log) o.id))))) _ _ _ $$ Hau
         wp_apply (hR none) $$ [Hr1 Hrdo Hback Hpre Hlo Hrvk Hrb Hlbe Hau]
           as %err ⟨Hr1, Hrdo, Hback, Hlbe, Hres⟩
         · iframe Hlinv Hrevoc Hr1 Hrdo Hback Hhk Hrvk Hrb Hlbe
           isplitr
           · iunfold mvccDeleter; iframe Hdel; ipureintro; exact Hrdnn
           isplitl [Hpre]
-          · iunfold srvApi.csContractA
-            iframe Hpre
-            isplitl
-            · iapply Hhrun
-            iintro HQ
-            imodintro
-            iexact HQ
+          · iexact Hpre
+          isplitr
+          · iapply Hhrun
           isplitr
           · ipureintro; exact ⟨hpnH, hst62, hreachH, h63H⟩
           isplitl [Hau]
           · simp only [hidL, decide_true, ↓reduceIte]
-            iexact Hau
+            -- ((S)) the end update takes the hook's `Q` and gives the batch lock's invariant (`True`)
+            -- and its `hookPost` beside the writer's halves
+            iapply (srvApi.auBegin_wand _ _ _ _) $$ Hau
+            iintro HX - HQ
+            iapply srvApi.auEnd_wand $$ HX
+            iintro HY
+            icases HQ with ⟨-, Hp⟩
+            imodintro
+            isplitr
+            · itrivial
+            isplitl [HY]
+            · iexact HY
+            iexact Hp
           isplitl [Hlo]
           · rw [← pendItems_nil]; iexact Hlo
           ipureintro; rw [HbkP.1]; exact ⟨mvccfull.rcP_lease _, lease.winDrops_none _ _⟩
-        icases Hres with (⟨%Hnin, -⟩ | ⟨%Hok2, HY, Hpost, Hlo, Hrvk, Hrb⟩)
+        icases Hres with (⟨%Hnin, -⟩ | ⟨%Hok2, ⟨HY, Hpost⟩, Hlo, Hrvk, Hrb⟩)
         · exact absurd hidL Hnin
         obtain ⟨-, rfl⟩ := Hok2
         (try wp_auto)
