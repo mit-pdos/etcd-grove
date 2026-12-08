@@ -854,7 +854,8 @@ def xhistOk (γl : GName) (id : w64) (h : List XEntry) (Es : GMap Nat (Rat × In
 def lessorTimeN : Namespace := nroot .@ "lessor_time"
 
 /-- **The lessor's time invariant** (`notes/lease-stage-b.md` §1.2) at the time names `γt` of the lessor `γl`:
-the authorities of the histories' names `H` (each history's other half `le.mu`'s), of the seals `Sl`, of the
+half the authority of the histories' names `H` and half of each history (the other halves `le.mu`'s,
+`lessorTimeMu`; milestone 2e), the authorities of the seals `Sl`, of the
 epochs' ends `Ee` and starts `Es`; each history's facts (`xhistOk`); each seal the last entry of its epoch in its
 lease's history, which the clock has passed. (Milestone 2a) A seal also records what minting it took and what
 `Renew`'s re-check refutes it with: the premise `leasesNoExpiry` is false (an `Expired` reading found the lease
@@ -863,7 +864,8 @@ no-mono entry, `m ≥ 2^62`, is never sealed). -/
 def lessorTimeInv (γl : GName) (γt : LessorTimeNames) : IProp GF :=
   iprop(∃ (H : GMap w64 GName) (Sl : GMap (w64 × Nat) XEntry) (Ee : GMap Nat Unit)
       (Es : GMap Nat (Rat × Int × Int)),
-    ghostMapAuth γt.xh 1 H ∗ ghostMapAuth γt.sl 1 Sl ∗ ghostMapAuth γt.ee 1 Ee ∗ ghostMapAuth γt.es 1 Es ∗
+    ghostMapAuth γt.xh (1 : Qp).half H ∗ ghostMapAuth γt.sl 1 Sl ∗ ghostMapAuth γt.ee 1 Ee ∗
+    ghostMapAuth γt.es 1 Es ∗
     ([∗map] id ↦ γh ∈ H, ∃ h : List XEntry, monoListAuthOwn γh (1 : Qp).half h ∗ xhistOk γl id h Es) ∗
     ([∗map] k ↦ x ∈ Sl, xClockPast x.m ∗ ⌜¬ leasesNoExpiry ∧ x.m < 2 ^ 62⌝ ∗
       ∃ (γh : GName) (h : List XEntry), ⌜H.lookup k.1 = some γh⌝ ∗
@@ -879,15 +881,25 @@ map `xe`, held in the lease's `leaseMeta` beside the field it records; the autho
 def xexpFrag (γl : GName) (id : w64) (q : Qp) (v : w64 × w64) : IProp GF :=
   iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ id ↪[γt.xe]{#q} v)
 
+/-- **`le.mu`'s share `q` of an expiry history** `γh` (milestone 2e): the share `q/2` of its authority (the
+time invariant holds the other half, so an append needs the write lock and the invariant), at a history with
+the property `φ` (the expiry tie's, per lease). -/
+def xhistMu (φ : List XEntry → Prop) (γh : GName) (q : Qp) : IProp GF :=
+  iprop(∃ h : List XEntry, monoListAuthOwn γh q.half h ∗ ⌜φ h⌝)
+
 /-- **`le.mu`'s share `q` of the lessor's time ghost** (lease timing stage B), at the lease map `M` and
 `demotec`'s value `dc`: the share `q/2` of the epoch (the apply thread holds the other half, `epochHalf`);
 (milestone 2d) the share `q` of the expiry map's authority, at a map `X` of the live ids (those of `M`), whose
 elements the leases' `leaseMeta`s hold: what the expiry tie (milestone 2's next step) reads each live lease's
-expiry through. -/
+expiry through; (milestone 2e) the share `q/2` of the histories' names' authority `H` and of every history
+(`xhistMu`; the time invariant holds the other halves): every history the lessor ever made, a revoked
+lease's too (an id `Recover` brings back keeps its history). -/
 def lessorTimeMu (γl : GName) (M : GMap w64 Loc) (_dc : GoChan) (q : Qp) : IProp GF :=
-  iprop(∃ (γt : LessorTimeNames) (ε : Nat) (X : GMap w64 (w64 × w64)), lessorPinT γl γt ∗
+  iprop(∃ (γt : LessorTimeNames) (ε : Nat) (X : GMap w64 (w64 × w64)) (H : GMap w64 GName),
+    lessorPinT γl γt ∗
     monoNatAuthOwn γt.ep q.half ε ∗ ghostMapAuth γt.xe q X ∗
-    ⌜∀ id : w64, (X.lookup id).isSome = (M.lookup id).isSome⌝)
+    ⌜∀ id : w64, (X.lookup id).isSome = (M.lookup id).isSome⌝ ∗
+    ghostMapAuth γt.xh q.half H ∗ [∗map] _id ↦ γh ∈ H, xhistMu (fun _ => True) γh q)
 
 /-- **The lessor `γl`'s reader-side invariant** (persistent); (lease-timing, 2026-12-08) and its reader
 pool's invariant (`lessorPoolBody`, its copies' predicate left open: `lessorRdOf` is defined from the
@@ -2142,14 +2154,14 @@ theorem lessorTimeMu_insert (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
     (v : w64 × w64) (hM : M.lookup id = none) :
     lessorTimeMu (GF := GF) γl M dc 1 ⊢ |==> (lessorTimeMu γl (M.insert id l) dc 1 ∗ xexpFrag γl id 1 v) := by
   unfold lessorTimeMu xexpFrag
-  iintro ⟨%γt, %ε, %X, #Hp, Hep, HX, %HXM⟩
+  iintro ⟨%γt, %ε, %X, %H, #Hp, Hep, HX, %HXM, Hxh, Hhs⟩
   have hX : X.lookup id = none := by
     have := HXM id; rw [hM] at this; simpa using this
   imod (ghost_map_insert (GF := GF) (γ := γt.xe) id v hX) $$ HX with ⟨HX, Hx⟩
   imodintro
-  isplitl [Hep HX]
-  · iexists γt, ε, X.insert id v
-    iframe Hp Hep HX
+  isplitl [Hep HX Hxh Hhs]
+  · iexists γt, ε, X.insert id v, H
+    iframe Hp Hep HX Hxh Hhs
     ipureintro
     intro k
     by_cases hk : id = k
@@ -2161,13 +2173,13 @@ theorem lessorTimeMu_insert (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
 theorem lessorTimeMu_delete (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : w64) (v : w64 × w64) :
     lessorTimeMu (GF := GF) γl M dc 1 ∗ xexpFrag γl id 1 v ⊢ |==> lessorTimeMu γl (M.delete id) dc 1 := by
   unfold lessorTimeMu xexpFrag
-  iintro ⟨⟨%γt, %ε, %X, #Hp, Hep, HX, %HXM⟩, ⟨%γt', #Hp', Hx⟩⟩
+  iintro ⟨⟨%γt, %ε, %X, %H, #Hp, Hep, HX, %HXM, Hxh, Hhs⟩, ⟨%γt', #Hp', Hx⟩⟩
   ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
   subst E
   imod (ghost_map_delete (GF := GF) (γ := γt.xe)) $$ HX Hx with HX
   imodintro
-  iexists γt, ε, X.delete id
-  iframe Hp Hep HX
+  iexists γt, ε, X.delete id, H
+  iframe Hp Hep HX Hxh Hhs
   ipureintro
   intro k
   by_cases hk : id = k
@@ -2179,15 +2191,15 @@ theorem lessorTimeMu_update (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
     lessorTimeMu (GF := GF) γl M dc 1 ∗ xexpFrag γl id 1 v ⊢
       |==> (lessorTimeMu γl M dc 1 ∗ xexpFrag γl id 1 w) := by
   unfold lessorTimeMu xexpFrag
-  iintro ⟨⟨%γt, %ε, %X, #Hp, Hep, HX, %HXM⟩, ⟨%γt', #Hp', Hx⟩⟩
+  iintro ⟨⟨%γt, %ε, %X, %H, #Hp, Hep, HX, %HXM, Hxh, Hhs⟩, ⟨%γt', #Hp', Hx⟩⟩
   ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
   subst E
   icombine HX Hx gives %Hl
   imod (ghost_map_update (GF := GF) (γ := γt.xe) w) $$ HX Hx with ⟨HX, Hx⟩
   imodintro
-  isplitl [Hep HX]
-  · iexists γt, ε, X.insert id w
-    iframe Hp Hep HX
+  isplitl [Hep HX Hxh Hhs]
+  · iexists γt, ε, X.insert id w, H
+    iframe Hp Hep HX Hxh Hhs
     ipureintro
     intro k
     by_cases hk : id = k
@@ -2293,7 +2305,7 @@ theorem lessorTimeMu_recover (γl : GName) (M M' : GMap w64 Loc) (dc : GoChan) :
       ([∗map] id ↦ l ∈ M', leaseMeta0 id l 1) ⊢
       |==> (lessorTimeMu γl M' dc 1 ∗ [∗map] id ↦ l ∈ M', leaseMeta γl id l 1) := by
   unfold lessorTimeMu
-  iintro ⟨⟨%γt, %ε, %X, #Hp, Hep, HX, %HXM⟩, Hold, Hnew⟩
+  iintro ⟨⟨%γt, %ε, %X, %H, #Hp, Hep, HX, %HXM, Hxh, Hhs⟩, Hold, Hnew⟩
   imod (xe_unrecord_all (GF := GF) γl γt M X) $$ [HX Hold] with ⟨%X1, HX, %HX1⟩
   · iframe Hp HX Hold
   have h1 : ∀ id, (M'.lookup id).isSome → X1.lookup id = none := fun id _ => by
@@ -2306,8 +2318,8 @@ theorem lessorTimeMu_recover (γl : GName) (M M' : GMap w64 Loc) (dc : GoChan) :
   · iframe Hp HX Hnew
   imodintro
   iframe Hnew
-  iexists γt, ε, X2
-  iframe Hp Hep HX
+  iexists γt, ε, X2, H
+  iframe Hp Hep HX Hxh Hhs
   ipureintro
   intro id
   rw [HX2 id, HX1 id, HXM id]
@@ -2316,19 +2328,22 @@ theorem lessorTimeMu_recover (γl : GName) (M M' : GMap w64 Loc) (dc : GoChan) :
 /-- **`NewLessor`'s records** (milestone 2d): a fresh expiry map records the recovered leases. -/
 theorem lessorTimeMu_alloc (γl : GName) (γt : LessorTimeNames) (M' : GMap w64 Loc) (dc : GoChan) :
     lessorPinT (GF := GF) γl γt ∗ monoNatAuthOwn γt.ep (1 : Qp).half 0 ∗
-      ghostMapAuth γt.xe 1 (∅ : GMap w64 (w64 × w64)) ∗ ([∗map] id ↦ l ∈ M', leaseMeta0 id l 1) ⊢
+      ghostMapAuth γt.xe 1 (∅ : GMap w64 (w64 × w64)) ∗ ghostMapAuth γt.xh (1 : Qp).half (∅ : GMap w64 GName) ∗
+      ([∗map] id ↦ l ∈ M', leaseMeta0 id l 1) ⊢
       |==> (lessorTimeMu γl M' dc 1 ∗ [∗map] id ↦ l ∈ M', leaseMeta γl id l 1) := by
   unfold lessorTimeMu
-  iintro ⟨#Hp, Hep, HX, Hnew⟩
+  iintro ⟨#Hp, Hep, HX, Hxh, Hnew⟩
   imod (xe_record_all (GF := GF) γl γt M' ∅ (fun _ _ => rfl)) $$ [HX Hnew] with ⟨%X2, HX, %HX2, Hnew⟩
   · iframe Hp HX Hnew
   imodintro
   iframe Hnew
-  iexists γt, 0, X2
-  iframe Hp Hep HX
-  ipureintro
-  intro id
-  rw [HX2 id]; simp
+  iexists γt, 0, X2, ∅
+  iframe Hp Hep HX Hxh
+  isplitr
+  · ipureintro
+    intro id
+    rw [HX2 id]; simp
+  iapply (BigSepM.bigSepM_empty (PROP := IProp GF)).2; itrivial
 
 /-- **The `ttl` field of a lease found in the history is the lessor's TTL of its id there** (the
 lease-expiry plan's R5, 2026-11-04): what a reader that looked a lease up and read its `ttl`

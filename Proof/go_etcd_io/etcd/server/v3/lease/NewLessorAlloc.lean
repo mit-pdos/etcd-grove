@@ -125,6 +125,10 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   icases ((monoNatAuthOwn_fractional (GF := GF) γep 0).fractional (1 : Qp).half (1 : Qp).half).1 $$ [Hep]
     with ⟨Hep1, Hep2⟩
   · rw [Qp.half_add_half]; iexact Hep
+  -- (milestone 2e) the histories' names' authority, halved between the time invariant and `le.mu`
+  icases ((ghostMapAuth_fractional (GF := GF) γxh (∅ : GMap w64 GName)).fractional (1 : Qp).half
+      (1 : Qp).half).1 $$ [Hxh] with ⟨Hxh, Hxh2⟩
+  · rw [Qp.half_add_half]; iexact Hxh
   -- the readers' names and invariant
   icases ptsto_halves_split _ _ $$ Hnf with ⟨Hnf1, Hnf2⟩
   imod lessor_rd_alloc lp np mt (recs.zip ls) mono reqOf γS Sm ⟨γep, γxh, γsl, γee, γes, γwv, γxe⟩ hndx H4 hSm
@@ -285,7 +289,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     rw [List.length_zip] at this
     omega
   imod (lessorTimeMu_alloc (GF := GF) γl ⟨γep, γxh, γsl, γee, γes, γwv, γxe⟩ (recMap (recs.zip ls)) chan.nil)
-    $$ [$HpinT $Hep1 $Hxe $Hmetas] with ⟨Htm, Hmetas⟩
+    $$ [$HpinT $Hep1 $Hxe $Hxh2 $Hmetas] with ⟨Htm, Hmetas⟩
   ihave Hmures : lessorMu (GF := GF) lp γl 1 $$ [Hlm HM Him1 HI1 Hrd1 Hla Hcla Hlt1 Hmetas Hdem Hnf1 Hx Hh
       Hhq Hcp Hb1 Hdm Hhm Htm]
   · iunfold lessorMu
