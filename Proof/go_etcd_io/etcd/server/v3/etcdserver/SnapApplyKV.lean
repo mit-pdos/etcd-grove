@@ -50,7 +50,7 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
     (st : auth.AuthState) (hxl : x.log.length ≤ (kvModel γr.kv A').length)
     (hnl : ∀ (k : GoString) (id : w64),
       mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id → id ∈ L)
-    (hEw : E.win = none ∧ E.stq = (1 : Qp).half.half) :
+    (hEw : E.win = none ∧ E.stq = (1 : Qp).half.half.half) :
     apply.uberIs (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL) (srvApi.srvChan γA lw) up' opts' ∗
       apply.uberOwn (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL) (srvApi.srvChan γA lw) up' (apply.alarmChain (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL).authOn false false) ∗
       srvUberApplyAddr s ↦ (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) ∗
