@@ -8,6 +8,82 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-08: hNS H7 N6 rev. 4: `walCreateEnd`'s atomic pre optional (`∃∃ b`); no `spec_plain`/`specSrv_fresh`, `wal.Create.specFresh` unchanged (proposed, after coordinator-E #84 7504721482; awaiting OK)
+
+- **Spec.** `Spec/.../storage/wal/Create.lean` (layer 1, `walCreateEnd` in `CreateU.lean`) and `CreateSrv.lean`
+  (rev. 3's texts).
+- **Defect.** Rev. 3's `spec_plain` was not the old statement. Its identity end update needed `walDiskAtI` at
+  `Close`, but the plain AU gave it to the caller at the rename.
+- **Evidence.** Coordinator-E's review, item 1 (N6-b).
+- **Change (rev. 3 → rev. 4).**
+  - `walCreateEnd`'s AU `<{ walDiskAtI dir i (walDurFresh md) }> <{ same, COMM … }>` → `<{ ∃∃ b : Bool, if b then
+    walDiskAtI dir i (walDurFresh md) else emp }> <{ if b then … else emp, COMM … }>`.
+  - `spec_plain` and `specSrv_fresh` are removed (one canonical spec per function). The exported
+    `wal.Create.specFresh` (`CreateFresh.lean:40`, `Link.lean:2652`) keeps its statement. Its proof instantiates
+    the canonical spec at `U :=` its plain AU, `Q1 i' := ⌜i' = i⌝ ∗ Q`, and `walCreateEnd` at `b = false`
+    (`notes/n3/h7-specs.md` §N6, arm by arm).
+  - The users of today's `wal.Create.spec` and `specSrv` are re-instantiated in H7's change, their glue as private
+    lemmas: `walfs`'s `wp_Create`, the WAL `Link`, `bootstrapNewWAL`, `WalAreaFresh`, `WalApi`, `WalReopenLaw`, the
+    server `Link`.
+- **Decision.** Pending coordinator-E's delta review.
+
+## 2026-12-08: hNS H7 rev. 4: no adapter corollaries; `TouchDirAll.specExisting`, `IsDirWriteable.specFile` and `IsDirWriteable.specWal` deleted (proposed, after coordinator-E #84 7504721482; awaiting OK)
+
+- **Spec.**
+  - `Spec/.../fileutil/TouchDirAllExisting.lean` and `IsDirWriteableFile.lean`, deleted.
+  - `Spec/.../storage/wal/IsDirWriteableWal.lean`'s `specWal`, deleted.
+  - Rev. 2-3's proposed `TouchDirAll.spec_own`, `specExisting_own`, `IsDirWriteable.spec_own`, `specFile_own` and
+    `bootstrapSnapshot.spec_fresh`, withdrawn.
+  - New vocabulary lemmas `osNamesLend_own` and `osNamesLendMk_own` (`Proof/os/NamesLend.lean`, defs).
+- **Defect.** The rev. 2-3 texts added adapter specs. Ruling (coordinator-E, item 5): one canonical spec per
+  function; callers call it directly; glue inside one proof is a private lemma.
+- **Evidence.** Coordinator-E's review, item 5.
+- **Change.**
+  - Each caller calls the canonical `TouchDirAll.spec`, `IsDirWriteable.spec` or `bootstrapSnapshot.spec`
+    (`.lent`/`.restart`). A caller that owns a whole claim lends itself the other half (`osNamesLend_own`).
+  - No interim corollaries: every caller is migrated in H7's change.
+    - `TouchDirAll`: `CreateDirAll`, `BootParts`, `BootFsLaws`, `bootFsTouchData`, `BootRestartFs`/`Parts`,
+      `BootBackendExistFree`, `bootstrapRestartBranch`, `InvBoot`, `WalAreaFresh`, the WAL `Link`.
+    - `IsDirWriteable`: `bootstrapWalDirWriteable`, `BootRestartParts`, `RestartWalProbeLent`,
+      `bootstrapClusterWithWAL`, `BrokenAu`, `IsDirWriteableWal`, the WAL `Link`, both `TouchDirAll` proofs.
+    - `bootstrapSnapshot`: `bootstrap.lean`, `bootstrapRestartBranch.lean`, the server `Link`.
+  - Estimate about 400 + 200 + 100 lines. If `specWal`'s lender does not fit `osNamesLend`, I stop and report.
+- **Decision.** Pending coordinator-E's delta review.
+
+## 2026-12-08: hNS H7 N3 rev. 4: the slot's `db` conjunct is `dbWritesBelow js hs n`, in `dataDbRow`'s `false` arm (proposed, after coordinator-E #84 7504721482; awaiting OK)
+
+- **Spec.** H7's Q-D item 3, on `dataDbRow` (`SrvKeep.lean:197-200`).
+- **Defect.** Rev. 3's `dbNoWrites ∨ dbWritesBelow` was redundant, since `dbNoWrites` implies `dbWritesBelow`
+  vacuously. It also did not say where the commit bound comes from, nor why `hs` suffices after T2's flip.
+- **Evidence.** Coordinator-E's review, item 4.
+- **Change.**
+  - `dataDbRow false (some (_, _, some (js, hs))) n blank`: `dbKeepF js hs n blank` → `dbKeepF js hs n blank ∗
+    ⌜dbWritesBelow js hs n⌝`.
+  - `osCommitLb n` is `dataKeepF`'s (`SrvKeep.lean:221`).
+  - Only `e = false` (before the backend's move) needs it. N3 and N8 run then (`bootstrap.go:93-101`, before `:102`).
+  - From `e = true` on, `db` is in the backend keep's `(js, .only [db])` history, under its own crash law.
+- **Decision.** Pending coordinator-E's delta review.
+
+## 2026-12-08: hNS H7 rev. 4: Q-D item 4 restated (a torn first WAL write is outside H7's `.first` phase; WT-1's exclusion reused); F5 without a hardware claim; W1's docstring noted (proposed, after coordinator-E #84 7504721482; awaiting OK)
+
+- **Spec.** Notes only: `notes/n3/h7-specs.md` §N6 Q-D item 4, §F5. `W1.lean:50-52`'s docstring is to be fixed with
+  H7's first Lean change (#90 pins `a11b5e5f6b`); the fix is ready in
+  `/shared/tmp/zeldovich-coordinator/nomode-n3/hns/h7-w1-doc.patch`.
+- **Defect.**
+  - Rev. 3 said a torn first `Save` ends in a `ReadAll` error, without the `Logger.Fatal` it becomes
+    (`bootstrap.go:686-687`) or WT-1's `Logger.Panic`.
+  - It claimed sector-atomic disks exclude the tear, which configuration C contradicts (`Assumptions.lean`).
+  - W1's docstring places the torn `Type` at a sector boundary, which frame alignment rules out.
+- **Evidence.** Coordinator-E's review, items 2-3; `examples/osfs/semantics/doc.go:187-191`;
+  `notes/axiom-review/b4-walcrash/results.md:26,59`.
+- **Change.**
+  - (i) H7's window holds no WAL write: the first `Save`/`SaveSnapshot` is after `bootstrap` returns, so the
+    incarnation is clean and `walCleanI_not_torn` excludes `walTornI`.
+  - (ii) Outside it, the end is `Logger.Fatal`, an exit, except WT-1, recorded for the served phase.
+  - (iii) "first `Save`" → "first `Save`/`SaveSnapshot`".
+  - F5 cites `nonissues/etcd-wal-torn-tail-mid-sector.md` and `etcd-wal-torn-type-byte-unbootable.md`.
+- **Decision.** Pending coordinator-E's delta review.
+
 ## 2026-12-08: hNS H7 N1 rev. 3: `wal.Unsaved.spec`'s wand covers only a WAL no `Save` touched; the torn first `Save` goes to the composition (proposed, after coordinator-E #84 7504372591; awaiting OK)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean`. The statement is unchanged from rev. 2.
