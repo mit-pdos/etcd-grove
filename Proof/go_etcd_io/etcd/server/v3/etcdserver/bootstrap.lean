@@ -2,7 +2,8 @@
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrap.lean`: `bootstrap(cfg)` at a first
 start (`bootstrap.go:53-130` at the etcd pin `edc800c6f`), straight-line over its callees' specs and
 the laws of `BootParts.lean`. Lean-first; claim #34, stage 3 (2026-11-23),
-`notes/bootstrap-proof-plan.md` §7.3.
+`notes/bootstrap-proof-plan.md` §7.3. (hNS H7, N5, 2026-12-08) `bootstrapCluster` at the network of the precondition's
+`bootNetOk` (until then at any network, `bootstrap.anyNet`, over the false plain `isMemberBootstrapped.spec`).
 -/
 module
 
@@ -39,27 +40,6 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
 
-section gaps
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- A network for `bootstrapCluster`'s round tripper (any does: `rafthttp.NewRoundTripper.spec` and
-`bootstrapCluster.spec` hold of every network, and `bootstrap` sends nothing). -/
-def bootstrap.anyNet : http.HttpNet GF where
-  proto _ :=
-    { req := (fun _ _ => (iprop(True) : IProp GF))
-      req_pers := (fun _ _ => inferInstance)
-      resp := (fun _ _ _ _ => (iprop(True) : IProp GF))
-      resp_pers := (fun _ _ _ _ => inferInstance)
-      rhdr := (fun _ _ => True)
-      streamed := (fun _ => False)
-      sreq := (fun _ _ _ _ => (iprop(True) : IProp GF))
-      sreq_pers := (fun _ _ _ _ => inferInstance) }
-
-end gaps
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -98,7 +78,8 @@ theorem bootstrap.wp_proof
   have hFin := bootstrappedCluster.Finalize.spec_fresh hFin
   have hRaft := bootstrapRaft.spec_fresh hRaft
   intro _ _ cfg U γ N Lk Ir Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
-  wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres, #Htp, HLB, HIr⟩
+  wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres, #Htp, HLB, HIr, #Hnet⟩
+  icases Hnet with ⟨%Hn, #Hnet⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
   wp_auto
   ipersist cfg
@@ -206,12 +187,6 @@ theorem bootstrap.wp_proof
     wp_auto
     iapply HΦ; ileft; ipureintro; exact Hne
   subst Heq
-  -- (T5(b) (i)) a round tripper of every network: `bootstrapCluster` takes it at `anyNet`
-  ihave #Hrt : http.roundTripperOk (bootstrap.anyNet (GF := GF)) prt $$ []
-  · ihave #Hpk := HprtOk
-    iunfold transport.peerRtOk at Hpk
-    icases Hpk with ⟨-, #Hall⟩
-    iexact Hall
   wp_auto
   -- `wal.Exist(cfg.WALDir())`: `false`
   iunfold bootFs.walPart at Hwp
@@ -233,7 +208,7 @@ theorem bootstrap.wp_proof
   -- `bootstrapCluster(cfg, nil, prt)`
   wp_apply hInfo
   · iexact Hzlg
-  wp_apply (hClus cfg U bootstrap.anyNet prt Hfresh HU Hfips HiOk) as %c %cerr Hc
+  wp_apply (hClus cfg U Hn prt Hfresh HU Hfips HiOk) as %c %cerr Hc
   · iframe #
   icases Hc with (%Hne | ⟨%Heq, %bc, Hc, %Hbc, Hcb⟩)
   · obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by

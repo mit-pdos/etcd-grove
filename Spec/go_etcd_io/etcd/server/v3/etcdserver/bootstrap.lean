@@ -10,6 +10,7 @@ methods) and the laws of `BootParts.lean`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootNet
 
 @[expose] public section
 
@@ -83,7 +84,11 @@ abbrev bootstrap.spec : Prop :=
       -- (d6 §13.10, 2026-12-05) the caller's link (its boot part) and row (at every backend's names):
       -- `bootstrap` puts the link into the apply protocol's invariant and the row into the boot backend's
       -- batch-lock resource
-      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
+      -- (hNS H7, N5, 2026-12-08, the ledger's entry of that date) the other members' peer addresses set up on some
+      -- network (`bootNetOk`), to which `isMemberBootstrapped` sends `GET /members` (`bootstrapCluster.spec`'s
+      -- first-start arm); vacuous for a one-member cluster (`bootNetOk_lone`)
+      (∃ H : http.HttpNet GF, bootNetOk H cfg U) }}
     (App (Val (@! bootstrap)) (Val #cfg))
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗

@@ -11,6 +11,7 @@ the first.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootRestartParts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootNet
 
 @[expose] public section
 
@@ -32,8 +33,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 * **`w == nil`, a first start of a new cluster**: for a configuration `bootCfgFresh` covers
   (`NewCluster`, no discovery) whose initial cluster's URLs are plain (`bootGo.bootURLsPlain U`, where
-  `URL.String()` is `bootGo.urlStr`), with its URLs read-only (`bootCfgRO`), a round tripper of some
-  network `H` (`rafthttp.NewRoundTripper`'s post): an error, or the record `bc` with this member's id
+  `URL.String()` is `bootGo.urlStr`), with its URLs read-only (`bootCfgRO`), the round tripper `rafthttp.NewRoundTripper` makes
+  (`transport.peerRtOk`), and the other members' peer addresses set up on some network `H` (`bootNetOk`:
+  `isMemberBootstrapped` GETs their `/members`; hNS H7, N5, 2026-12-08, the ledger's entry of that date): an error, or the record `bc` with this member's id
   `bootGo.id` (`bootOk`'s `Hid`), no remotes (`Hrms Hrmsi Hrms0`), the initial cluster's facts
   (`bootGo.membersOk`), and the cluster as `NewClusterFromURLsMap` leaves it (`clusterBuilt`: owned field
   by field, not yet shared).
@@ -68,7 +70,7 @@ abbrev bootstrapCluster.spec : Prop :=
   (w ≠ null → bw.haveWAL' = true) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       zapLoggerOk cfg.Logger' ∗
-      (if w = null then bootCfgRO cfg U ∗ http.roundTripperOk H prt
+      (if w = null then bootCfgRO cfg U ∗ transport.peerRtOk prt ∗ bootNetOk H cfg U
       else ⌜cfg.DataDir'.length < 2 ^ 60 ∧ cfg.DedicatedWALDir' ≠ []⌝ ∗
         bootFs.memberProbe (path.joinModel [cfg.DataDir', go!"member"]) ∗
         w ↦{dq} bw ∗ bw.meta' ↦{dqm} mt) }}
@@ -95,7 +97,7 @@ theorem bootstrapCluster.spec_fresh (h : bootstrapCluster.spec (GF := GF) (hG :=
     bootCfgFresh cfg U → bootGo.bootURLsPlain U →
     crypto.fips140.GodebugFips140Off → bootGo.initMapOk U cfg.InitialClusterToken' →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        zapLoggerOk cfg.Logger' ∗ bootCfgRO cfg U ∗ http.roundTripperOk H prt }}
+        zapLoggerOk cfg.Logger' ∗ bootCfgRO cfg U ∗ transport.peerRtOk prt ∗ bootNetOk H cfg U }}
       (App (App (App (Val (@! bootstrapCluster)) (Val #cfg)) (Val #(null : Loc))) (Val #prt))
     {{ (c : Loc) (err : GoInterface), RET (PairV #c #err);
         ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗

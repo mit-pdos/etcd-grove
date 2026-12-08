@@ -1302,11 +1302,6 @@ removed, ..., adequacy coverage" below.
 
 ### Open work, by track
 
-- **The plain `isMemberBootstrapped.spec` is false with two or more members; linked results that take it are vacuous
-  there** (coordinator-E #84 7505824086 item 4; recorded by H7). It is an open `Link` hypothesis (a `?` callee,
-  server `Link.lean:4464`), not an axiom, so nothing is unsound, but every linked result taking it says nothing for a
-  cluster of two or more (`notes/bootstrap-imb-leg.md` §5). H7's N5 retires it first (`specNet` becomes the one
-  spec; ledger 2026-12-08 "hNS H7 N5"); this line goes with it.
 - **File extension: a spine through any claim (possible generalization, not built).** `osSpine`
   (`GooseLang/Ext/Fs/TreeSharedRes.lean:155-158`) steps only through `.only [c]` claims, so no spine runs under a
   wider claim held in part (`NamesCoh.disj`). Generalizing it to step through any claim containing the component

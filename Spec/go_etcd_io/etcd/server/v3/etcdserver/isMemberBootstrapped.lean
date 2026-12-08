@@ -1,12 +1,14 @@
 /-
-`isMemberBootstrapped(lg, cl, member, rt, timeout)` (`cluster_util.go:41-55` at the etcd pin; names
-only, `notes/bootstrap-proof-plan.md` §7.4: stage 4's, not proved yet, a hypothesis of the results
-that reach it). Lean-first; claim #34, stage 2 (2026-11-25), for `bootstrapNewClusterNoWAL`.
+`isMemberBootstrapped(lg, cl, member, rt, timeout)` (`cluster_util.go:41-55` at the etcd pin; translated with its
+body since #85 P4, 2026-12-04) over a network contract (`notes/bootstrap-imb-leg.md` §4). Proved
+(`isMemberBootstrapped.wp_proof`) over `getClusterFromRemotePeers.spec`. Lean-first. (hNS H7, N5, 2026-12-08, the
+ledger's entry of that date: until then `isMemberBootstrapped.specNet`, beside a plain `isMemberBootstrapped.spec` over a
+bare `roundTripperOk H prt`, false with two or more members and a pending hypothesis of the server's `Link.lean`;
+that one is deleted and this is the one spec.)
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Build
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.getClusterFromRemotePeers
 
 @[expose] public section
 
@@ -26,19 +28,29 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`isMemberBootstrapped(lg, cl, name, rt, timeout)`** of a cluster not yet shared (its mutex
-owned and unlocked, its members at some fraction, no two of one name, `name` a member's), a zap
-logger and a round tripper of some network `H`: some boolean, the cluster's fields given back. Go:
-`getRemotePeerURLs(cl, name)` (`cl.Members()`, the other members' peer URLs, sorted),
-`getClusterFromRemotePeers` (a `GET /members` to each through `rt`, `json.Unmarshal` of the answer,
-errors logged), then `cl.MemberByName(name).ID` and the remote cluster's member of that id; it reads
-the cluster and writes nothing of it. -/
+/-- **`isMemberBootstrapped(lg, cl, name, rt, timeout)` over a network contract** (#85, 2026-12-04; hNS H7, N5: the one spec; `§4` of
+`notes/bootstrap-imb-leg.md`): of a cluster not yet shared (its mutex owned and unlocked, its members at some
+fraction, no two of one name, `name` a member's, at most `2^62` members and remote peer URLs: `getRemotePeerURLs`'),
+a zap logger and the round tripper etcd passes (`rafthttp.NewRoundTripper.spec`'s: `roundTripperOk H prt`, a
+`*http.Transport`), every other member's peer URL `http://a` of a host `url.Parse` keeps, registered with its
+protocol (`httpProtoAt`) whose `GET /members` answers have no `null` member and elements the model decodes without getting stuck (`membersOk`: every address of
+`rafthttp.raftHttpNet`'s, `raftHttpNet_membersOk`, the network `bootstrap` runs on): some boolean, the cluster's
+fields given back. Go: `getRemotePeerURLs(cl, name)`, `getClusterFromRemotePeers(..., false, rt)` (a `GET /members`
+to each peer, its answer decoded into a fresh cluster), then `cl.MemberByName(name).ID` and the remote cluster's
+member of that id, whose client URLs say whether this member has already been started. -/
 abbrev isMemberBootstrapped.spec : Prop :=
-  ∀ (lg cl : Loc) (name : GoString) (H : http.HttpNet GF) (prt : GoInterface) (tmo : w64) (q : Qp)
-    (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM),
+  ∀ (lg cl : Loc) (name : GoString) (H : http.HttpNet GF) (prt : GoInterface) (ti : GoInterfaceOk) (tmo : w64)
+    (q : Qp) (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM),
   membership.memNamesUniq mem → (∃ k mm, mem !! k = some mm ∧ mm.name = name) →
+  prt = GoInterface.ok ti → ti.ty = go.GoType.PointerType _root_.Perennial.net.http.Transport.ty →
+  GMap.size ms ≤ 2 ^ 62 →
+  (∀ vs, membership.memVals mem vs → (remotePeerURLsOf vs name).length ≤ 2 ^ 62) →
+  (∀ k mm u, mem !! k = some mm → mm.name ≠ name → u ∈ mm.peerURLs →
+    ∃ a, u = go!"http://" ++ a ∧ http.urlHostOk a ∧ (H.proto a).membersOk) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk lg ∗
       http.roundTripperOk H prt ∗
+      (□ ∀ a, ⌜∃ k mm, mem !! k = some mm ∧ mm.name ≠ name ∧ go!"http://" ++ a ∈ mm.peerURLs⌝ -∗
+        http.httpProtoAt a (H.proto a)) ∗
       membership.rcMutexAddr cl ↦ (zero_val _root_.Perennial.sync.Mutex) ∗ membership.memAt cl q ms mem }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.isMemberBootstrapped))
       (Val #lg)) (Val #cl)) (Val #name)) (Val #prt)) (Val #tmo))

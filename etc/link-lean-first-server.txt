@@ -1041,7 +1041,7 @@ bootstrappedServer__Close: bootstrappedStorage__Close
 # (claim #34 stage 2, 2026-11-25) the new cluster's bootstrap (bootstrap.go), the membership package's
 # construction of it (cluster.go, member.go, cluster_opts.go) and the configuration's check
 # (config.go). Pending (`?`, hypotheses of the results that reach them): `advertiseMatchesCluster`
-# (over the untranslated `netutil`), `isMemberBootstrapped` (stage 4), and the cluster rows law
+# (over the untranslated `netutil`) and the cluster rows law
 # `bootClusterRows` (`Hmembers`, `Hisc`; plan §7.1 I5 and the names-only `SetVersion` and the like).
 types_IDSlice__Len:
 types_IDSlice__Less:
@@ -1071,7 +1071,6 @@ membership_newClusterOpts+None: membership_ClusterOptions__applyOpts+None
 membership_NewCluster+None: membership_newClusterOpts+None
 membership_NewClusterFromMembers: membership_NewCluster+None
 membership_RaftCluster__MemberByName: Member__Clone
-etcdserver_isMemberBootstrapped: ?
 etcdserver_bootstrapNewClusterNoWAL: config_ServerConfig__VerifyBootstrap membership_WithMaxLearners membership_NewClusterFromURLsMap membership_RaftCluster__MemberByName config_ServerConfig__BootstrapTimeoutEffective etcdserver_isMemberBootstrapped config_ServerConfig__ShouldDiscover types_ID__String fmt_Errorf
 # (bootstrap restart S4-B, 2026-12-02) one spec of `bootstrapCluster` for both cases. (B1 bridge, 2026-12-04)
 # The restart's `bootstrapClusterWithWAL`, linked: its `IsDirWriteable` is the WAL Link's result (at every
@@ -1149,7 +1148,7 @@ membership_RaftCluster__MemberByName+Mem: Member__Clone
 membership_RaftCluster__Member+Mem: Member__Clone+Vals
 # (#85 imb leg, 2026-12-04, notes/bootstrap-imb-leg.md P1) the owned cluster's `Members()` with its clones'
 # values (over `Clone.specVals` and `Less.specVals`), and `getRemotePeerURLs` over it (`isMemberBootstrapped`'s
-# first callee; not linked into `bootstrap`: `isMemberBootstrapped` stays a pending hypothesis)
+# first callee; linked into `bootstrap` since hNS H7 N5, 2026-12-08)
 MembersByID__Less+Vals:
 membership_RaftCluster__Members+OwnedVals: Member__Clone+Vals sort_Sort MembersByID__Len MembersByID__Less+Vals MembersByID__Swap
 getRemotePeerURLs: membership_RaftCluster__Members+OwnedVals =_root_.Perennial.sort.wp_Strings
@@ -1157,9 +1156,10 @@ getRemotePeerURLs: membership_RaftCluster__Members+OwnedVals =_root_.Perennial.s
 membership_RaftCluster__Member+Owned: Member__Clone
 # (#85 imb leg, h18, 2026-12-04) `getClusterFromRemotePeers` (a `GET /members` to each peer over the approved T1
 # `ClientGet`, the body read with D1's `ReadAll_resp_spec`, decoded by the slice route) and `isMemberBootstrapped`
-# over a network contract (`specNet`); `bootstrap` still takes `isMemberBootstrapped.spec` (`?` above)
+# over a network contract (hNS H7 N5, 2026-12-08: its one spec, the false plain one and its `?` entry deleted;
+# `bootstrapNewClusterNoWAL` takes it)
 getClusterFromRemotePeers: =http.ClientGet_ok =http.ReadAll_resp_ok =http.RespClose_ok json_UnmarshalMembers =http.HeaderGetPtr_ok types_IDFromString membership_NewClusterFromMembers fmt_Errorf
-etcdserver_isMemberBootstrapped+Net: getRemotePeerURLs getClusterFromRemotePeers membership_RaftCluster__MemberByName membership_RaftCluster__Member+Owned
+etcdserver_isMemberBootstrapped: getRemotePeerURLs getClusterFromRemotePeers membership_RaftCluster__MemberByName membership_RaftCluster__Member+Owned
 bootstrappedWAL__MemoryStorage+Fresh: =srvApi_wp_NewMemoryStorage
 bootstrapRaftFromCluster: membership_RaftCluster__MemberByName+Mem membership_RaftCluster__Member+Mem json_MarshalMemberPtr types_ID__String_ptr types_ID__String membership_RaftCluster__ID zap_String zap_Logger__Info zap_Logger__Panic zap_Error bootstrappedWAL__MemoryStorage+Fresh raftConfig
 bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster bootstrapRaftFromWAL
