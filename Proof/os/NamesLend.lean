@@ -37,13 +37,14 @@ def osNamesLend (j : Ino) (N : NameSet) (r : Qp) (Ok : NamesH → NamesH → Pro
     ⌜∀ o, β o ⊢ iprop(⌜Ok h (hn o)⌝ ∗ osNames j N (DFrac.own r) (hn o) ∗ β' o)⌝ -∗ Ld h -∗
     osAUnc (osNames j N (DFrac.own r) h) β (fun o => iprop(Ld (hn o) ∗ β' o)))
 
-/-- (hNS H7, N2-os item 5 rev. 9; (b), coordinator-E #84 7533990164; (h), #84 reply to 7534329441) **A probe's step
+/-- (hNS H7, N2-os item 5 rev. 9; (b), coordinator-E #84 7533990164; (h), #84 reply to 7534329441; (i), #84 reply to 7534922225) **A probe's step
 on `J`**, from the history `h` to `h'`: nothing logged, or one entry `e`, begun after the claim's last entry
-(`h.next ≤ e.start`: the WAL invariant's crash argument, `regionCrashed_cut`), writing only `.touch`, the names off
+(`h.next ≤ e.start`: the WAL invariant's crash argument, `regionCrashed_cut`) and logged after it (`e.start ≤ x`: the
+claim's coherence, `claimCoh_log`; (i), #84 reply to 7534922225), writing only `.touch`, the names off
 `.touch` unchanged and no directory at `.touch` (the WAL invariant forbids one, `tmpEnt (some (.dir _))`;
 `IsDirWriteable` writes and removes a file). A lender of steps logging several entries needs its own `Ok`. -/
 def touchOk (J : Ino) : NamesH → NamesH → Prop :=
-  fun h h' => h' = h ∨ ∃ (x : Nat) (e : LogEntry) (c : Ents), h' = h.log x e c ∧ h.next ≤ e.start ∧
+  fun h h' => h' = h ∨ ∃ (x : Nat) (e : LogEntry) (c : Ents), h' = h.log x e c ∧ h.next ≤ e.start ∧ e.start ≤ x ∧
     (∀ b, e.op.Writes J b → b = go!".touch") ∧ (∀ b, b ≠ go!".touch" → c !! b = h.cur !! b) ∧
     ∀ J', c !! go!".touch" ≠ some (.dir J')
 

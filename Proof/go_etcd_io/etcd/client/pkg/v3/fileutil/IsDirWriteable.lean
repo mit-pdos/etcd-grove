@@ -52,9 +52,9 @@ private theorem touchRm_none {N : NameSet} {c : Ents} (hN : N.Mem go!".touch") :
     restrictN N (GMap.delete go!".touch" c) !! go!".touch" = none := by
   rw [restrictN_lookup _ _ _ hN]; exact GMap.lookup_delete _ _
 
-private theorem touchCr_ok (J i : Ino) (h : NamesH) (x s : Nat) (hs : h.next ≤ s) :
+private theorem touchCr_ok (J i : Ino) (h : NamesH) (x s : Nat) (hs : h.next ≤ s) (hsx : s ≤ x) :
     touchOk J h (touchCrH J h (some (x, s, i))) := by
-  refine Or.inr ⟨x, crEnt J go!".touch" i s, _, rfl, hs, ?_, ?_, ?_⟩
+  refine Or.inr ⟨x, crEnt J go!".touch" i s, _, rfl, hs, hsx, ?_, ?_, ?_⟩
   · rintro b (hw | ⟨j0, b0, hw⟩)
     · simp only [crEnt, MetaOp.slots, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hw
       exact hw.2
@@ -62,10 +62,10 @@ private theorem touchCr_ok (J i : Ino) (h : NamesH) (x s : Nat) (hs : h.next ≤
   · intro b hb; rw [GMap.lookup_insert_ne _ _ (touch_ne hb)]
   · intro J'; rw [GMap.lookup_insert]; simp
 
-private theorem touchRm_ok (J i : Ino) (N : NameSet) (h : NamesH) (x s : Nat) (hs : h.next ≤ s)
+private theorem touchRm_ok (J i : Ino) (N : NameSet) (h : NamesH) (x s : Nat) (hs : h.next ≤ s) (hsx : s ≤ x)
     (hc : restrictN N h.cur = h.cur) (hN : N.Mem go!".touch") :
     touchOk J h (touchRmH J N i h (some (x, s))) := by
-  refine Or.inr ⟨x, rmFileEnt J go!".touch" i s, _, rfl, hs, ?_, touchRm_agree hc, ?_⟩
+  refine Or.inr ⟨x, rmFileEnt J go!".touch" i s, _, rfl, hs, hsx, ?_, touchRm_agree hc, ?_⟩
   · rintro b (hw | ⟨j0, b0, hw⟩)
     · simp only [rmFileEnt, MetaOp.slots, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hw
       exact hw.2
@@ -111,9 +111,11 @@ private theorem touch_write
         · ipureintro; exact Or.inl rfl
         iframe H
       · simp only [crOutN, touchCrH]
-        iintro ⟨%hc, -, H⟩
+        iintro ⟨%hc, Hlog, H⟩
+        unfold osLogged
+        icases Hlog with ⟨%hsx, -, -⟩
         isplitr
-        · ipureintro; exact touchCr_ok J i hJ x s hc.2
+        · ipureintro; exact touchCr_ok J i hJ x s hc.2 hsx
         iframe H
     iunfold osNamesLend at HL
     ihave Hau := HL $$ %(Option (Nat × Nat × Ino)) %hJ %(crOutN J N go!".touch" hJ (DFrac.own r))
@@ -224,9 +226,11 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proof
         · ipureintro; exact Or.inl rfl
         iframe H
       · simp only [rmFileOutN, logOut, claimOut, touchRmH]
-        iintro ⟨⟨%hs, -⟩, H⟩
+        iintro ⟨⟨%hs, Hlog⟩, H⟩
+        unfold osLogged
+        icases Hlog with ⟨%hsx, -, -⟩
         isplitr
-        · ipureintro; exact touchRm_ok J i N hJ1 x s hs hrc hN
+        · ipureintro; exact touchRm_ok J i N hJ1 x s hs hsx hrc hN
         iframe H
     iunfold osNamesLend at HL
     ihave Hau := HL $$ %(Option (Nat × Nat)) %hJ1 %(rmFileOutN J N go!".touch" i hJ1 (DFrac.own r))
