@@ -180,6 +180,28 @@ One entry per defect, newest first, in this format:
   - F5 cites `nonissues/etcd-wal-torn-tail-mid-sector.md` and `etcd-wal-torn-type-byte-unbootable.md`.
 - **Decision.** Pending coordinator-E's delta review.
 
+## 2026-12-08: hNS H7 N1 rev. 7: option 1's error arms: three callee error arms carry no `¬FsNoErr` witness (proposed, found at the proof; awaiting coordinator-E's OK)
+
+- **Spec:** `wal.Unsaved.spec` with option 1 (entry "N1 rev. 6", decided #84 7505824086 item 1).
+- **What works:** with `cl = true` the pin gets `TailZeros` of the pinned layout (`walInvBody_pinIdle`,
+  `RepairPin.lean`, generalized to take the optional token, `walTailsRes_cleanLook`; threaded through
+  `walInvBody_pinAll`/`walInv_openAll`, `VsePin.lean`).
+- **Defect:** under the antecedent, every `(false, err)` return of `Unsaved` needs a contradiction or a `¬FsNoErrOn`
+  witness, and three callee error arms give neither: (1) `readWALNames.spec`'s error arm (`errOk e ∗ errIsTerm`),
+  from `fileutil.ReadDir.spec`'s (`err ≠ nil ∗ fmtErrorOkOrNil ∗ errTreeTerm`); (2) `openWALFiles.spec`'s error arm
+  (`errOk e ∗ (write ∨ errIsTerm)`; `os.OpenFileS` below does give `¬FsNoErr ∨ ¬PathFits`, so threadable);
+  (3) the decoder's I/O errors: `decRdErr` lets a read return any `IoE e`, and `decEnv`/`IoE` carry no `¬FsNoErr`, so
+  `vse_exit_streams`' I/O disjunct makes `Unsaved` return `(false, err)`; closing it changes the decoder
+  environment's `IoE` contract (`DecDefs`/`DecEnvSupply`, shared with `ReadAll` and `ValidSnapshotEntries`), from
+  `File.ReadAt`/`Read`'s witness through `FileBufReader` and `bufio`.
+- **Evidence:** the H7 n1 helper's analysis (no Lean edited; branch `nomode-n3-h7-n1/2026-12-08` at `f0e126b9a0`).
+- **Options:** (a) approve the callee strengthenings as N1-b..e (`ReadDir`, `readWALNames`, `openWALFiles`, the
+  decoder's `IoE` contract each giving `¬FsNoErr` on its error), each with its ledger entry: well over 600 lines, its
+  own helper; (b) a weaker disjunct (`¬FsNoErr ∨ err is an I/O error`), which theorem A cannot refute unless I/O
+  errors are tied to `FsNoErr`: (a) in disguise; (c) prove now only the pin variant and the pure core (`TailZeros`,
+  `lay.first = 0`, the decode lemma to `io.EOF`), the error arms later, leaving N1 (and so `hBK`) open.
+- **Decision:** pending.
+
 ## 2026-12-08: hNS H7 N5: `bootstrapNewClusterNoWAL.spec`/`bootstrapCluster.spec` take `transport.peerRtOk prt ∗ bootNetOk H cfg U` in place of `http.roundTripperOk H prt`; `isMemberBootstrapped.spec` deleted, `specNet` the one spec (decided, coordinator-E #84 7505824086 item 4)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapNewClusterNoWAL.lean`, `bootstrapCluster.lean` (the
