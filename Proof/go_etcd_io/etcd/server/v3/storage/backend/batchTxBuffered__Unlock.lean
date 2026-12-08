@@ -288,9 +288,9 @@ private theorem unlock_coreC
       have hbg' := bgOk_writeback Hbg Hle
       have hwf' := sessWf_writeback Hwf hp0
       have hsafe : safeRv P (st.C, writebackR st.W st.R) := hwf'.2.2.2.2.2.2.2.2.2.2.1.1
-      icases fkHalf_rd γ P st (st.C, writebackR st.W st.R) (fun f w h => fkOkRvG_of (fkOkG_wb f w h)) $$ Hfkh
+      icases fkHalf_rd γ P st (st.C, writebackR st.W st.R) (fun f w h => fkOkRvG_of (fkOkG_wb f w h)) okRvOf_wb $$ Hfkh
         with ⟨Hfkh, #Hfkr⟩
-      ihave Hfkh := fkHalf_mono γ P (st' := wbSt P st) fkOkG_wb rfl rfl $$ Hfkh
+      ihave Hfkh := fkHalf_mono γ P (st' := wbSt P st) fkOkG_wb rfl rfl (fun _ h => okValSt_wb h) $$ Hfkh
       have hsame := vData_writeback_same P st.C st.W st.R Hnw
       ihave Hupd := trkSide_updR γ P st (wbSt P st) (st.C, st.R) (st.C, writebackR st.W st.R) true true Sc
         (unlockOk P st) Rr E hE Hnd rfl rfl rfl
@@ -371,9 +371,9 @@ private theorem unlock_coreC
       have hbg' := bgOk_writeback Hbg Hle
       have hwf' := sessWf_writeback Hwf hp0
       have hsafe : safeRv P (st.C, writebackR st.W st.R) := hwf'.2.2.2.2.2.2.2.2.2.2.1.1
-      icases fkHalf_rd γ P st (st.C, writebackR st.W st.R) (fun f w h => fkOkRvG_of (fkOkG_wb f w h)) $$ Hfkh
+      icases fkHalf_rd γ P st (st.C, writebackR st.W st.R) (fun f w h => fkOkRvG_of (fkOkG_wb f w h)) okRvOf_wb $$ Hfkh
         with ⟨Hfkh, #Hfkr⟩
-      ihave Hfkh := fkHalf_mono γ P (st' := wbSt P st) fkOkG_wb rfl rfl $$ Hfkh
+      ihave Hfkh := fkHalf_mono γ P (st' := wbSt P st) fkOkG_wb rfl rfl (fun _ h => okValSt_wb h) $$ Hfkh
       unfold batchViewQ
       icases Hv with ⟨%L0, Hv, %Hd0⟩
       by_cases hcond : (sint.Z P.limit ≤ sint.Z st.pend ∨ 0 < sint.Z st.ndel)
@@ -398,7 +398,7 @@ private theorem unlock_coreC
         · simp only [wbSt_S]; iexact Hrel
         ihave Hfkh : fkHalf γ P ({ wbSt P st with win := true }) $$ [Hfkh]
         · iapply fkHalf_mono γ P (st := wbSt P st) (st' := { wbSt P st with win := true })
-            (fun _ _ h => h) rfl rfl
+            (fun _ _ h => h) rfl rfl (fun _ h => h)
           iexact Hfkh
         wp_if_destruct
         · ihave HWc : iprop(bView γ 1 (relog P vd st) -∗ W ∗ Q) $$ [HQw]

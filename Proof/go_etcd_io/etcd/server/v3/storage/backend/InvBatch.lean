@@ -171,11 +171,11 @@ theorem wp_commitsAdd (b : Loc) (v : w64) :
 
 /-- The batch lock's half of the flag, for a state that keeps what the flag and the bit say
 (`fkOk`). -/
-theorem fkHalf_mono (γ : BNames) (P : BParams) {st st' : BSess}
+theorem fkHalfF_mono (γ : BNames) (P : BParams) {st st' : BSess}
     (hF : ∀ f g, fkOkG P f g st → fkOkG P f g st') (hV : fkVals st'.S = fkVals st.S)
     (hD : dlR P st'.dl = dlR P st.dl) :
-    fkHalf (GF := GF) γ P st ⊢ fkHalf γ P st' := by
-  unfold fkHalf
+    fkHalfF (GF := GF) γ P st ⊢ fkHalfF γ P st' := by
+  unfold fkHalfF
   rw [hV, hD]
   iintro ⟨⟨%f, %w, Ha, #Hv, %Hf⟩, Hd⟩
   iframe Hd
@@ -186,10 +186,10 @@ theorem fkHalf_mono (γ : BNames) (P : BParams) {st st' : BSess}
 
 /-- A reader's lower bound of the flag, with the bit, for a state `rv` of which the batch lock's
 state gives what they say (a write-back's or a commit's new readers' state). -/
-theorem fkHalf_rd (γ : BNames) (P : BParams) (st : BSess) (rv : RView)
+theorem fkHalfF_rd (γ : BNames) (P : BParams) (st : BSess) (rv : RView)
     (h : ∀ f g, fkOkG P f g st → fkOkRvG P f g rv) :
-    fkHalf (GF := GF) γ P st ⊢ fkHalf γ P st ∗ fkRd γ P rv := by
-  unfold fkHalf fkRd
+    fkHalfF (GF := GF) γ P st ⊢ fkHalfF γ P st ∗ fkRdF γ P rv := by
+  unfold fkHalfF fkRdF
   iintro ⟨⟨%f, %w, Ha, #Hv, %Hf⟩, Hd⟩
   ihave #Hlb := monoNatLbOwn_get γ.fk _ f $$ Ha
   isplitl
@@ -206,10 +206,10 @@ theorem fk_halves (γ : BNames) (n : Nat) :
 /-- The batch lock's half of the flag and the client's, raised by one (a put of a
 compaction key, of a well-formed value: `hR`), and both halves of the compaction keys' values
 updated to the new writer's contents' (2026-11-04). -/
-theorem fkHalf_raise (γ : BNames) (P : BParams) (st st' : BSess) (g : Nat)
+theorem fkHalfF_raise (γ : BNames) (P : BParams) (st st' : BSess) (g : Nat)
     (hR : ∀ f g, fkOkG P f g st → fkOkG P (f + 1) g st') (hD : dlR P st'.dl = dlR P st.dl) :
-    ⊢ fkHalf (GF := GF) γ P st -∗ fkOwn γ g ==∗ fkHalf γ P st' ∗ ∃ g' : Nat, fkOwn γ g' := by
-  unfold fkHalf fkOwn fkdOwn
+    ⊢ fkHalfF (GF := GF) γ P st -∗ fkOwn γ g ==∗ fkHalfF γ P st' ∗ ∃ g' : Nat, fkOwn γ g' := by
+  unfold fkHalfF fkOwn fkdOwn
   rw [hD]
   iintro ⟨⟨%f, %w, H1, #Hv, %Hf⟩, Hd1, Hx1⟩ ⟨H2, ⟨%v, Hd2⟩, Hx2⟩
   imod ghostVar_update_halves (fkVals st'.S) γ.fkd _ _ $$ Hd1 Hd2 with ⟨Hd1, Hd2⟩
@@ -234,21 +234,144 @@ theorem fkHalf_raise (γ : BNames) (P : BParams) (st st' : BSess) (g : Nat)
 /-- What a put of key `k` in bucket `n` does to the flag: with the client's half if `k` is a
 compaction key (both halves raised; the state keeps the bit, `hR`), else the state keeps what the
 flag and the bit say (`hF`). -/
-theorem fkHalf_put (γ : BNames) (P : BParams) {st st' : BSess} (n k : GoString)
+theorem fkHalfF_put (γ : BNames) (P : BParams) {st st' : BSess} (n k : GoString)
     (hF : ¬ fkKey n k → ∀ f g, fkOkG P f g st → fkOkG P f g st')
     (hR : fkKey n k → ∀ f g, fkOkG P f g st → fkOkG P (f + 1) g st')
     (hV : ¬ fkKey n k → fkVals st'.S = fkVals st.S) (hD : dlR P st'.dl = dlR P st.dl) :
-    ⊢ fkHalf (GF := GF) γ P st -∗ fkPut γ n k ==∗ fkHalf γ P st' ∗ fkPut γ n k := by
+    ⊢ fkHalfF (GF := GF) γ P st -∗ fkPut γ n k ==∗ fkHalfF γ P st' ∗ fkPut γ n k := by
   unfold fkPut
   by_cases hk : fkKey n k
   · rw [if_pos hk]
     iintro Hf ⟨%g, Ho⟩
-    iapply fkHalf_raise γ P st st' g (hR hk) hD $$ Hf Ho
+    iapply fkHalfF_raise γ P st st' g (hR hk) hD $$ Hf Ho
   · rw [if_neg hk]
     iintro Hf -
-    ihave Hf := fkHalf_mono γ P (hF hk) (hV hk) hD $$ Hf
+    ihave Hf := fkHalfF_mono γ P (hF hk) (hV hk) hD $$ Hf
     imodintro
     iframe Hf
+
+
+theorem ok_halves (γ : BNames) (n : Nat) :
+    monoNatAuthOwn (GF := GF) γ.okf 1 n ⊣⊢
+      monoNatAuthOwn γ.okf (1 : Qp).half n ∗ monoNatAuthOwn γ.okf (1 : Qp).half n := by
+  have h := (monoNatAuthOwn_fractional (GF := GF) γ.okf n).fractional (1 : Qp).half (1 : Qp).half
+  rw [Qp.half_add_half] at h
+  exact h
+
+/-- (G1(a), 2026-12-08) The batch lock's half of the open-value keys' flag, for a state that keeps
+the open-value keys' values. -/
+theorem okHalf_mono (γ : BNames) (P : BParams) {st st' : BSess}
+    (hO : ∀ d, okValSt P d st → okValSt P d st') :
+    okHalf (GF := GF) γ P st ⊢ okHalf γ P st' := by
+  unfold okHalf
+  iintro ⟨%f, %g, Ha, #Hv, %Hf⟩
+  iexists f, g
+  iframe Ha Hv
+  ipureintro
+  exact okOkG_mono hO f g Hf
+
+/-- (G1(a)) A reader's lower bound of the open-value keys' flag, for a state `rv` of which the batch
+lock's state gives what they say. -/
+theorem okHalf_rd (γ : BNames) (P : BParams) (st : BSess) (rv : RView)
+    (h : ∀ f g, okOkG P f g st → okOkRvG P f g rv) :
+    okHalf (GF := GF) γ P st ⊢ okHalf γ P st ∗ okRd γ P rv := by
+  unfold okHalf okRd
+  iintro ⟨%f, %g, Ha, #Hv, %Hf⟩
+  ihave #Hlb := monoNatLbOwn_get γ.okf _ f $$ Ha
+  isplitl
+  · iexists f, g; iframe Ha Hv; ipureintro; exact Hf
+  · iexists f, g; iframe Hlb Hv; ipureintro; exact h f g Hf
+
+/-- (G1(a)) A put of an open-value key: both halves of its flag raised by one. -/
+theorem okHalf_raise (γ : BNames) (P : BParams) (st st' : BSess) (n : Nat) :
+    ⊢ okHalf (GF := GF) γ P st -∗ okOwn γ n ==∗ okHalf γ P st' ∗ okOwn γ (n + 1) := by
+  unfold okHalf okOwn
+  iintro ⟨%f, %g, H1, #Hv, %Hf⟩ H2
+  ihave %Hag := monoNatAuthOwn_agree γ.okf _ _ _ _ $$ H1 H2
+  obtain ⟨-, rfl⟩ := Hag
+  ihave H := (ok_halves γ f).2 $$ [H1 H2]
+  · iframe
+  imod mono_nat_own_update (f + 1) (Nat.le_succ f) $$ H with ⟨H, -⟩
+  icases (ok_halves γ (f + 1)).1 $$ H with ⟨H1, H2⟩
+  imodintro
+  isplitl [H1]
+  · iexists f + 1, g
+    iframe H1 Hv
+    ipureintro
+    exact okOkG_raise f g Hf
+  · iexact H2
+
+/-- What a put of key `k` in bucket `n` does to the open-value keys' flag: with the client's half if
+`k` is one (both halves raised), else the state keeps their values (`hO`). -/
+theorem okHalf_put (γ : BNames) (P : BParams) {st st' : BSess} (n k : GoString)
+    (hO : P.ok n k = false → ∀ d, okValSt P d st → okValSt P d st') :
+    ⊢ okHalf (GF := GF) γ P st -∗ okPut γ P n k ==∗ okHalf γ P st' ∗ okPut γ P n k := by
+  unfold okPut
+  cases hk : P.ok n k
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro Hf -
+    ihave Hf := okHalf_mono γ P (hO hk) $$ Hf
+    imodintro
+    iframe Hf
+  · simp only [↓reduceIte]
+    iintro Hf ⟨%g, Ho⟩
+    imod okHalf_raise γ P st st' g $$ Hf Ho with ⟨Hf, Ho⟩
+    imodintro
+    iframe Hf
+    iexists g + 1
+    iexact Ho
+
+/-- The batch lock's halves of the flags, for a state that keeps what the flags say. -/
+theorem fkHalf_mono (γ : BNames) (P : BParams) {st st' : BSess}
+    (hF : ∀ f g, fkOkG P f g st → fkOkG P f g st') (hV : fkVals st'.S = fkVals st.S)
+    (hD : dlR P st'.dl = dlR P st.dl) (hO : ∀ d, okValSt P d st → okValSt P d st') :
+    fkHalf (GF := GF) γ P st ⊢ fkHalf γ P st' := by
+  unfold fkHalf
+  iintro ⟨H1, H2⟩
+  isplitl [H1]
+  · iapply fkHalfF_mono γ P hF hV hD $$ H1
+  · iapply okHalf_mono γ P hO $$ H2
+
+/-- A reader's lower bounds of the flags, for a state `rv` of which the batch lock's state gives what
+they say (a write-back's or a commit's new readers' state). -/
+theorem fkHalf_rd (γ : BNames) (P : BParams) (st : BSess) (rv : RView)
+    (h : ∀ f g, fkOkG P f g st → fkOkRvG P f g rv) (hO : ∀ f g, okOkG P f g st → okOkRvG P f g rv) :
+    fkHalf (GF := GF) γ P st ⊢ fkHalf γ P st ∗ fkRd γ P rv := by
+  unfold fkHalf fkRd
+  iintro ⟨H1, H2⟩
+  icases fkHalfF_rd γ P st rv h $$ H1 with ⟨H1, #Hr1⟩
+  icases okHalf_rd γ P st rv hO $$ H2 with ⟨H2, #Hr2⟩
+  iframe H1 H2 Hr1 Hr2
+
+/-- `fkHalfF_put` with the open-value keys' flag (`okHalf_put`). -/
+theorem fkHalf_put (γ : BNames) (P : BParams) {st st' : BSess} (n k : GoString)
+    (hF : ¬ fkKey n k → ∀ f g, fkOkG P f g st → fkOkG P f g st')
+    (hR : fkKey n k → ∀ f g, fkOkG P f g st → fkOkG P (f + 1) g st')
+    (hV : ¬ fkKey n k → fkVals st'.S = fkVals st.S) (hD : dlR P st'.dl = dlR P st.dl)
+    (hO : P.ok n k = false → ∀ d, okValSt P d st → okValSt P d st') :
+    ⊢ fkHalf (GF := GF) γ P st -∗ fkPut γ n k -∗ okPut γ P n k ==∗
+      fkHalf γ P st' ∗ fkPut γ n k ∗ okPut γ P n k := by
+  unfold fkHalf
+  iintro ⟨H1, H2⟩ Hf Ho
+  imod fkHalfF_put γ P n k hF hR hV hD $$ H1 Hf with ⟨H1, Hf⟩
+  imod okHalf_put γ P n k hO $$ H2 Ho with ⟨H2, Ho⟩
+  imodintro
+  iframe H1 H2 Hf Ho
+
+/-- The readers' state of a commit (`commitSt st C'`), at the open-value keys. -/
+theorem okRvOf_commit {P : BParams} {st : BSess} {C' : Data} (hC : C' = st.S ∨ C' = st.C) :
+    ∀ f g, okOkG P f g st → okOkRvG P f g (C', st.R.reset) := fun f g h =>
+  okOkRvG_of (st := commitSt st C' st.tx st.cnt) (okOkG_mono (fun _ h => okValSt_commit hC h) f g h)
+
+/-- The same with an empty read buffer (a snapshot's). -/
+theorem okRvOf_commitE {P : BParams} {st : BSess} {C' : Data} (hC : C' = st.S ∨ C' = st.C) (v : w64) :
+    ∀ f g, okOkG P f g st → okOkRvG P f g (C', ⟨∅, v⟩) := fun f g h =>
+  okOkRvG_empty (R := st.R.reset) v (okRvOf_commit hC f g h)
+
+/-- The readers' state of a write-back (`wbSt`), at the open-value keys. -/
+theorem okRvOf_wb {P : BParams} {st : BSess} :
+    ∀ f g, okOkG P f g st → okOkRvG P f g (st.C, writebackR st.W st.R) := fun f g h =>
+  okOkRvG_of (st := wbSt P st) (okOkG_mono (fun _ h => okValSt_wb h) f g h)
 
 /-- **The batch lock's quarter of the view, for a state with the readers' state unchanged that
 keeps the deleted entries' agreement** (`hO`, given the physical view thin of the logical one). -/
@@ -278,7 +401,8 @@ theorem batchGhost_step (γ : BNames) (P : BParams) {st st' : BSess} (hC : st'.C
     (hT : trkOk P st st.tk → trkOk P st' st'.tk)
     (hO : ∀ L : VData, (∀ nk v, (vData P (st.C, st.R)).lookup nk = some v → L.lookup nk = some v) →
       dlsW P st L → dlsW P st' L)
-    (hK : ∀ m, P.RB m = true → st'.tk m = st.tk m) (hcw : st'.cw = st.cw) (c : Bool := false) :
+    (hK : ∀ m, P.RB m = true → st'.tk m = st.tk m) (hcw : st'.cw = st.cw) (c : Bool := false)
+    (hOk : ∀ d, okValSt P d st → okValSt P d st' := by okv_tac) :
     ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ batchGhost γ P st' c := by
   unfold batchGhost batchGhostAt trkSide
   iintro #Hbr' ⟨Hv, Hrest⟩
@@ -292,7 +416,7 @@ theorem batchGhost_step (γ : BNames) (P : BParams) {st st' : BSess} (hC : st'.C
   iexists n, w, u
   iframe
   isplitl
-  · iapply fkHalf_mono γ P hF hV hD $$ Hfk
+  · iapply fkHalf_mono γ P hF hV hD hOk $$ Hfk
   iframe #
   ipureintro
   exact bgOk_step Hok hR hc hp hW hT
@@ -352,7 +476,7 @@ theorem batchGhost_step_rb (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
     (hK : ∀ m, m ≠ n → st'.tk m = st.tk m)
     (k c : Bool) (hOc : ∀ m, m ≠ n → st'.cw m = st.cw m) (hcw : k = false → st'.cw n = st.cw n)
     (hcwT : k = true → st.tk n = .idle ∨ st.cw n = true → st'.tk n = .idle ∨ st'.cw n = true)
-    (hkc : k = true → c = true) :
+    (hkc : k = true → c = true) (hOk : ∀ d, okValSt P d st → okValSt P d st' := by okv_tac) :
     ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ rbPut γ P n st.S k ={⊤}=∗
       batchGhost γ P st' c ∗ rbPut γ P n st'.S k := by
   unfold batchGhost batchGhostAt trkSide trkHalf
@@ -362,7 +486,7 @@ theorem batchGhost_step_rb (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
   imod rbWrite γ P st st' n k c hC hR (by rw [hc]) hBT hB
     (fun m hm => ⟨hK m hm, hO m hm, hOc m hm⟩) hcw hcwT hkc ⊤ (by solve_ndisj) $$ [$Hb $Hc $Hrr] with ⟨Hb, Hc, Hrr⟩
   rw [hC, hR, hS]
-  ihave Hfk := fkHalf_mono γ P hF hV hD $$ Hfk
+  ihave Hfk := fkHalf_mono γ P hF hV hD hOk $$ Hfk
   imodintro
   isplitl [Hv Hr Ha Hm Hu Ho Hk Hb Hrr Hfk]
   · iframe Hv
@@ -377,11 +501,11 @@ theorem batchGhost_step_rb (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
 half of the latter** (the user's decision, 2026-11-04, probe M2): a delete from a safe-range bucket
 updates both halves of the deleted entries to the new state's; the flag and the compaction keys'
 values as `fkHalf_mono`. -/
-theorem fkHalf_dl (γ : BNames) (P : BParams) {st st' : BSess}
+theorem fkHalfF_dl (γ : BNames) (P : BParams) {st st' : BSess}
     (hF : ∀ f g, fkOkG P f g st → fkOkG P f g st') (hV : fkVals st'.S = fkVals st.S) :
-    ⊢ fkHalf (GF := GF) γ P st -∗ (∃ f : Nat, fkOwn γ f) ==∗
-      fkHalf γ P st' ∗ ∃ f : Nat, fkOwn γ f := by
-  unfold fkHalf fkOwn dlsOwn
+    ⊢ fkHalfF (GF := GF) γ P st -∗ (∃ f : Nat, fkOwn γ f) ==∗
+      fkHalfF γ P st' ∗ ∃ f : Nat, fkOwn γ f := by
+  unfold fkHalfF fkOwn dlsOwn
   rw [hV]
   iintro ⟨⟨%f, %w, Ha, #Hv, %Hf⟩, Hd, Hx1⟩ ⟨%g, H2, Hd2, %X, Hx2⟩
   imod ghostVar_update_halves (dlR P st'.dl) γ.dls _ _ $$ Hx1 Hx2 with ⟨Hx1, Hx2⟩
@@ -395,6 +519,19 @@ theorem fkHalf_dl (γ : BNames) (P : BParams) {st st' : BSess}
     iframe H2 Hd2
     iexists dlR P st'.dl
     iexact Hx2
+
+/-- `fkHalfF_dl` with the open-value keys' flag kept (`okHalf_mono`). -/
+theorem fkHalf_dl (γ : BNames) (P : BParams) {st st' : BSess}
+    (hF : ∀ f g, fkOkG P f g st → fkOkG P f g st') (hV : fkVals st'.S = fkVals st.S)
+    (hO : ∀ d, okValSt P d st → okValSt P d st') :
+    ⊢ fkHalf (GF := GF) γ P st -∗ (∃ f : Nat, fkOwn γ f) ==∗
+      fkHalf γ P st' ∗ ∃ f : Nat, fkOwn γ f := by
+  unfold fkHalf
+  iintro ⟨H1, H2⟩ Ho
+  imod fkHalfF_dl γ P hF hV $$ H1 Ho with ⟨H1, Ho⟩
+  ihave H2 := okHalf_mono γ P hO $$ H2
+  imodintro
+  iframe H1 H2 Ho
 
 /-- **A delete from bucket `n`** (as `batchGhost_step_rb`), with the client's half of the deleted
 entries if `n` is a safe-range bucket (`dlPut`), both halves updated; else they are unchanged. -/
@@ -413,7 +550,7 @@ theorem batchGhost_step_dl (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
     (hK : ∀ m, m ≠ n → st'.tk m = st.tk m)
     (k c : Bool) (hOc : ∀ m, m ≠ n → st'.cw m = st.cw m) (hcw : k = false → st'.cw n = st.cw n)
     (hcwT : k = true → st.tk n = .idle ∨ st.cw n = true → st'.tk n = .idle ∨ st'.cw n = true)
-    (hkc : k = true → c = true) :
+    (hkc : k = true → c = true) (hOk : ∀ d, okValSt P d st → okValSt P d st' := by okv_tac) :
     ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ rbPut γ P n st.S k -∗ dlPut γ P n ={⊤}=∗
       batchGhost γ P st' c ∗ rbPut γ P n st'.S k ∗ dlPut γ P n := by
   cases hsb : P.SB n
@@ -422,7 +559,7 @@ theorem batchGhost_step_dl (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
     simp only [Bool.false_eq_true, ↓reduceIte]
     iintro #Hbr' Hg Hr -
     imod batchGhost_step_rb γ P hC hR hc hp hW n hS hB hF hV hBT hO (hD hsb) hT hDl hK k c hOc hcw hcwT hkc
-      $$ Hbr' Hg Hr
+      hOk $$ Hbr' Hg Hr
       with ⟨Hg, Hr⟩
     imodintro
     iframe Hg Hr
@@ -432,7 +569,7 @@ theorem batchGhost_step_dl (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
     unfold batchGhost batchGhostAt
     iintro #Hbr' ⟨Hv, %n0, %w, %u, Hr0, Ha, Hm, Hu, Ho, Hk, Hfk, -, %Hok⟩ Hrp Hdp
     ihave Hv := batchViewQ_mono γ P hC hR hDl $$ Hv
-    imod fkHalf_dl γ P (st := st) (st' := st') hF hV $$ Hfk Hdp with ⟨Hfk, Hdp⟩
+    imod fkHalf_dl γ P (st := st) (st' := st') hF hV hOk $$ Hfk Hdp with ⟨Hfk, Hdp⟩
     iframe Hdp Hv
     unfold trkSide trkHalf
     icases Hk with ⟨⟨Hk, Hb⟩, Hrr⟩
@@ -467,7 +604,8 @@ theorem batchGhost_step_put (γ : BNames) (P : BParams) {st st' : BSess} (hC : s
     (hK : ∀ m, m ≠ n → st'.tk m = st.tk m)
     (kc c : Bool) (hOc : ∀ m, m ≠ n → st'.cw m = st.cw m) (hcw : kc = false → st'.cw n = st.cw n)
     (hcwT : kc = true → st.tk n = .idle ∨ st.cw n = true → st'.tk n = .idle ∨ st'.cw n = true)
-    (hkc : kc = true → c = true) :
+    (hkc : kc = true → c = true)
+    (hOk : P.ok n k = false → ∀ d, okValSt P d st → okValSt P d st' := by okv_tac) :
     ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ hkPut γ P n k st.S -∗ rbPut γ P n st.S kc -∗
       fkPut γ n k ={⊤}=∗
       batchGhost γ P st' c ∗ hkPut γ P n k st'.S ∗ rbPut γ P n st'.S kc ∗ fkPut γ n k := by
@@ -478,10 +616,11 @@ theorem batchGhost_step_put (γ : BNames) (P : BParams) {st st' : BSess} (hC : s
   imod rbWrite γ P st st' n kc c hC hR (by rw [hc]) hBT hB
     (fun m hm => ⟨hK m hm, hO m hm, hOc m hm⟩) hcw hcwT hkc ⊤ (by solve_ndisj) $$ [$Hb $Hrp $Hrr] with ⟨Hb, Hrp, Hrr⟩
   rw [hC, hR]
-  imod fkHalf_put γ P (st := st) (st' := st') n k hF hFk hV hD $$ Hfk Hfp with ⟨Hfk, Hfp⟩
-  ihave Hk2 : iprop(|==> (ghostVar γ.hkd (1 : Qp).half (hkData P st'.S) ∗ hkPut γ P n k st'.S))
+  icases (hkPut_split γ P n k st.S).1 $$ Hhp with ⟨Hhp, Hop⟩
+  imod fkHalf_put γ P (st := st) (st' := st') n k hF hFk hV hD hOk $$ Hfk Hfp Hop with ⟨Hfk, Hfp, Hop⟩
+  ihave Hk2 : iprop(|==> (ghostVar γ.hkd (1 : Qp).half (hkData P st'.S) ∗ hkPutH γ P n k st'.S))
     $$ [Hk Hhp]
-  · unfold hkPut
+  · unfold hkPutH
     cases hk : P.hk n k
     · simp only [Bool.false_eq_true, ↓reduceIte]
       rw [hS hk]
@@ -491,6 +630,7 @@ theorem batchGhost_step_put (γ : BNames) (P : BParams) {st st' : BSess} (hC : s
       unfold hkOwn
       iapply ghostVar_update_halves (hkData P st'.S) γ.hkd _ _ $$ Hk Hhp
   imod Hk2 with ⟨Hk, Hhp⟩
+  ihave Hhp := (hkPut_split γ P n k st'.S).2 $$ [$Hhp $Hop]
   imodintro
   iframe Hhp Hrp Hfp Hv
   iexists n0, w, u
@@ -522,8 +662,8 @@ theorem batchLocked_hk (γ : BNames) (P : BParams) (b : Loc) (st : BSess)
 theorem batchLocked_fkd (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (v : FkVals) :
     batchLocked (GF := GF) γ P b st ∗ fkdOwn γ v ⊢
       batchLocked γ P b st ∗ fkdOwn γ v ∗ ⌜v = fkVals st.S⌝ := by
-  unfold batchLocked batchLockedAt batchGhost batchGhostAt fkHalf fkdOwn
-  iintro ⟨⟨%t, %db, #Ht, Hown, Hph, ⟨Hv, %n0, %w, %u, Hr, Ha, Hm, Hu, Ho, Hk, ⟨Hfk, Hd, Hx⟩, #Hbr, %Hok⟩,
+  unfold batchLocked batchLockedAt batchGhost batchGhostAt fkHalf fkHalfF fkdOwn
+  iintro ⟨⟨%t, %db, #Ht, Hown, Hph, ⟨Hv, %n0, %w, %u, Hr, Ha, Hm, Hu, Ho, Hk, ⟨⟨Hfk, Hd, Hx⟩, Hokh⟩, #Hbr, %Hok⟩,
     %Hwf⟩, Hc⟩
   icombine Hc Hd gives %Heq
   iframe Hc

@@ -128,8 +128,8 @@ theorem obsIn_of_lock (γ : BNames) (P : BParams) (W Pk : IProp GF) (st : BSess)
     iprop(W ∗ Pk ∗ viewQ γ (1 : Qp).half.half (vData P (st.C, st.R)) Lb ∗
       thinV γ (sData P st.S) (vData P (st.C, st.R)) ∗ trkSide γ P st ∗ fkHalf γ P st) ⊢
     obsIn (GF := GF) γ P W Pk st.S := by
-  unfold obsIn viewAtD trkSide trkHalf fkHalf hkOwn
-  iintro ⟨HW, HPk, Hv, #Hpre, ⟨⟨Hhk, Hrb⟩, -⟩, ⟨-, Hfkd, Hdls⟩⟩
+  unfold obsIn viewAtD trkSide trkHalf fkHalf fkHalfF hkOwn
+  iintro ⟨HW, HPk, Hv, #Hpre, ⟨⟨Hhk, Hrb⟩, -⟩, ⟨⟨-, Hfkd, Hdls⟩, -⟩⟩
   iunfold viewQ at Hv
   icases Hv with ⟨Hv, #Hth⟩
   iframe HW HPk Hhk Hfkd

@@ -70,6 +70,16 @@ structure BParams where
   FV : GoString → Prop := fun _ => True
   KV : GoString → Prop := fun _ => True
   HV : GoString → GoString → Prop := fun _ _ => True
+  /-- (claim tie step 4, G1(a), ledger 2026-12-08) the open-value keys, among the hook's own keys
+  (`BParams.ok`): the backend tracks their values from the open (`okOpen`, `okRd_open`), as the
+  compaction keys' (`fkOpen`); a put of one needs the client's flag (`hkPut`, `okOwn`). Whether the
+  instance tracks the one open-value key, `okKey` (fixed, as `fkKey`: so that a client proof generic
+  in `P` knows any other key is not one) -/
+  OK : Bool := false
+
+/-- **The open-value key** (G1(a), 2026-12-08): the lease-primary claim's (`schema.
+leasePrimaryClaimKeyBytes` in `Meta`), whose value the backend tracks from the open when `P.OK`. -/
+def okKey (n k : GoString) : Bool := decide (n = go!"meta" ∧ k = go!"leasePrimaryClaim")
 
 /-- The parameters are sane: bucket ids distinct, the limit positive and small enough that the
 buffers do not overflow (`bufBound`), the hook's puts few, the safe-range buckets not the hook's. -/
@@ -80,6 +90,19 @@ def BParams.Wf (P : BParams) : Prop :=
 
 /-- A hook's own key: in a hook's bucket, and one of `HK`. -/
 def BParams.hk (P : BParams) (n k : GoString) : Bool := P.HB n && P.HK n k
+
+/-- An open-value key (G1(a), 2026-12-08): a hook's own key of `OK`. -/
+def BParams.ok (P : BParams) (n k : GoString) : Bool := P.hk n k && (P.OK && okKey n k)
+
+theorem BParams.ok_of_not_okKey {P : BParams} {n k : GoString} (h : okKey n k = false) :
+    P.ok n k = false := by
+  simp [BParams.ok, h]
+
+theorem BParams.hk_of_ok {P : BParams} {n k : GoString} (h : P.ok n k = true) : P.hk n k = true := by
+  unfold BParams.ok at h; simp only [Bool.and_eq_true] at h; exact h.1
+
+theorem BParams.ok_of_hk {P : BParams} {n k : GoString} (h : P.hk n k = false) : P.ok n k = false := by
+  simp [BParams.ok, h]
 
 /-- A bucket of the table. -/
 def BParams.has (P : BParams) (bi : BucketInfo) : Prop := P.BT.lookup bi.name = some bi.id
@@ -731,6 +754,52 @@ def fkOkG (P : BParams) (f : Nat) (g : FkG) (st : BSess) : Prop :=
 the keys hold the open's values. -/
 def fkOkRvG (P : BParams) (f : Nat) (g : FkG) (rv : RView) : Prop :=
   fkOkRv P f g.1 rv ∧ (f ≤ g.2.1 → fkValRv P g.2.2 rv)
+
+/-! ### The open-value keys' values at the open (claim tie step 4, G1(a), ledger 2026-12-08)
+
+As the compaction keys' records clause (`fkOkG`), for the open-value keys `P.ok` (the lease-primary
+claim's): while their flag is at its value at the open, every state holds the open's values there. -/
+
+/-- **The open-value keys' values** (`okData`): by bucket and key. -/
+abbrev OkVals := GMap (GoString × GoString) GoString
+
+/-- bbolt's data's values at the open-value keys. -/
+def okData (P : BParams) (D : Data) : OkVals :=
+  ⟨fun nk => if P.ok nk.1 nk.2 then dget D nk.1 nk.2 else none,
+   ⟨dKeys D, fun nk h => by
+      split at h
+      · exact dget_isSome_mem D nk.1 nk.2 h
+      · simp at h⟩⟩
+
+theorem okData_lookup (P : BParams) (D : Data) (n k : GoString) :
+    (okData P D).lookup (n, k) = if P.ok n k then dget D n k else none := rfl
+
+/-- bbolt's data holds `d` at the open-value keys. -/
+def okValD (P : BParams) (d : OkVals) (D : Data) : Prop :=
+  ∀ n k, P.ok n k = true → dget D n k = d.lookup (n, k)
+
+/-- A buffer's buckets have no entry at an open-value key (through the table). -/
+def okAbsB (P : BParams) (B : GMap w64 (List Ent)) : Prop :=
+  ∀ n k i, P.ok n k = true → P.BT.lookup n = some i → ∀ e ∈ bkOf B i, e.1 ≠ k
+
+/-- A readers' state holds `d` at the open-value keys: its committed data does, its read buffer has
+no entry at one. -/
+def okValRv (P : BParams) (d : OkVals) (rv : RView) : Prop := okValD P d rv.1 ∧ okAbsB P rv.2.bks
+
+/-- The batch state holds `d` at the open-value keys: its committed data and writer's contents do,
+its buffers have no entry at one. -/
+def okValSt (P : BParams) (d : OkVals) (st : BSess) : Prop :=
+  okValD P d st.C ∧ okAbsB P st.R.bks ∧ okValD P d st.S ∧ okAbsB P st.W.bks
+
+/-- **What the flag `f` and the open's record `g` (the flag's value and the keys' values at the open)
+say of a batch state**: the flag never below the open's value, and while it is there, the keys hold
+the open's values. -/
+def okOkG (P : BParams) (f : Nat) (g : Nat × OkVals) (st : BSess) : Prop :=
+  g.1 ≤ f ∧ (f = g.1 → okValSt P g.2 st)
+
+/-- The same of a readers' state, at a lower bound `f` of the flag. -/
+def okOkRvG (P : BParams) (f : Nat) (g : Nat × OkVals) (rv : RView) : Prop :=
+  f ≤ g.1 → okValRv P g.2 rv
 
 /-! ## Ranges -/
 

@@ -24682,3 +24682,25 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     (`bkPayload`: a committed backend state's claim is its log's, from `metaTMR`'s `metaCk` and the apply thread's
     half at each commit); consumers: `NewServerR`'s first case (G2's `sorry`), the crash restart (`srvCrashImageAt(K)`
     → `srvDiskImageAt`).
+- **Step 4, A3: G1(a) part 1 as coded (the backend's flag; 2026-12-08).** Three representation choices beyond the
+  approved text, none of them visible above the backend except through the approved names:
+  - `BParams.OK` is a `Bool` (default `false`), not a key predicate: the open-value key is fixed, `okKey n k :=
+    n = "meta" ∧ k = "leasePrimaryClaim"` (as `fkKey`: the backend serves one schema), `P.ok n k := P.hk n k &&
+    (P.OK && okKey n k)`. Reason: the hook's generic proofs (`CindexBackend`'s `hookTM_put_*`, over any `P` with
+    `ciKeys P`) must know that the index's, term's and raft term's keys are not open-value keys, and `ciKeys` may
+    not be strengthened (it reaches the dist specs). `KBReal.P` will set `OK := true` (part 2).
+  - `fkHalf γ P st := fkHalfF γ P st ∗ okHalf γ P st` and `fkRd γ P rv := fkRdF γ P rv ∗ okRd γ P rv` (the old
+    bodies renamed `fkHalfF`/`fkRdF`): `okHalf` rides in the batch lock and `okRd` in `rtResAt`/`rtCore` wherever
+    `fkHalf`/`fkRd` already do (every `fkRd` setter: the constructor, the write-back, the commits, the stop's
+    commit), with no change to the lock's or the reader's resources. `fkRd_okRd`, `rtHeld_okRd` give `okRd`.
+  - `hkPut γ P n k S := if P.ok n k then hkOwn γ (hkData P S) ∗ ∃ f, okOwn γ f else hkPutH γ P n k S` (`hkPutH`
+    the old body; `hkPut_split : hkPut ⊣⊢ hkPutH ∗ okPut`, `okPut` the ledger's second conjunct): the ledger's
+    `(…) ∗ (if P.ok n k then ∃ f, okOwn γ f else True)` up to `⊣⊢`, an equation at a key not open-value (so the
+    clients' `rw [hkPut_hk …]` keep working).
+  Coded: `okData`/`okValD`/`okValRv`/`okValSt`/`okOkG`/`okOkRvG` (`Model2`), their preservation by every batch
+  operation (`FkLemmas`, `okv_tac`), `γ.okf`/`γ.okv`, `okOwn`/`okOpen`/`okHalf`/`okRd`/`okPut` (`InvBackend`),
+  `okHalf_mono`/`_rd`/`_raise`/`_put` (`InvBatch`), `okRd_open` (the approved statement) and `rtHeld_okRd`
+  (`ReadLemmas`), the constructor's allocation at `(0, okData P D)` (`NewAlloc`; its client half dropped until
+  part 2 puts `okOwn γ 0 ∗ okOpen γ 0 (okData P D)` in `newPostKM`). Part 2 (not coded): `KBReal.P`'s `OK := true`,
+  the constructor's post, the carriers and the four axioms' rows as approved, `claimHalf`'s flag for
+  `ApplyLeasePrimary`'s put, `bk_claimReadTxV`.

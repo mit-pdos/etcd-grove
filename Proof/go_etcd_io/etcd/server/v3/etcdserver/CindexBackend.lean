@@ -537,9 +537,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
-theorem hkPut_hk {γ : BNames} {P : BParams} {n k : GoString} {S : Data} (h : P.hk n k = true) :
+theorem hkPut_hk {γ : BNames} {P : BParams} {n k : GoString} {S : Data} (h : P.hk n k = true)
+    (ho : P.ok n k = false) :
     hkPut (GF := GF) γ P n k S = hkOwn γ (hkData P S) := by
-  unfold hkPut; rw [h]; rfl
+  unfold hkPut hkPutH; simp only [ho, h, Bool.false_eq_true, ↓reduceIte]
 
 /-- The batch transaction's put of the index, in a run of the hook (its token spent). -/
 theorem hookTM_put_ci (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
@@ -586,19 +587,20 @@ theorem hookTM_put_ci (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) 
     cases this
   have hhk : P.hk mvcc.metaBI.name schema.ciKeyBytes = true := ciKeys_hk hP (Or.inl rfl)
   have hhk' : P.hk schema.metaName schema.ciKeyBytes = true := ciKeys_hk hP (Or.inl rfl)
+  have hok' : P.ok schema.metaName schema.ciKeyBytes = false := BParams.ok_of_not_okKey (by decide)
   wp_apply (hPut γ P W Pk b t st bk mvcc.metaBI key val schema.ciKeyBytes (u64Be x) hP.1
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
       (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, Hx, rfl⟩)) false false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
     rw [fkPut_eq γ _ _ (by decide)]
-    rw [hkPut_hk hhk]
+    rw [hkPut_hk hhk (BParams.ok_of_not_okKey (by decide))]
     iframe Hhk
     simp only [rbPut, show mvcc.metaBI.name = schema.metaName from rfl, hP.2.2.2.2.2.2.1,
       Bool.false_eq_true, ↓reduceIte]
     repeat (first | itrivial | isplitr)
   iapply HΦ
-  simp only [hkPut, hhk', ↓reduceIte]
+  simp only [hkPut, hkPutH, hok', hhk', Bool.false_eq_true, ↓reduceIte]
   iexists (st.put mvcc.metaBI schema.ciKeyBytes (u64Be x) false), true, ut, ur
   rw [show (st.put mvcc.metaBI schema.ciKeyBytes (u64Be x) false).S =
     st.S.insert schema.metaName ((bktOf st.S schema.metaName).insert schema.ciKeyBytes (u64Be x))
@@ -656,19 +658,20 @@ theorem hookTM_put_term (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF
     cases this
   have hhk : P.hk mvcc.metaBI.name schema.termKeyBytes = true := ciKeys_hk hP (Or.inr rfl)
   have hhk' : P.hk schema.metaName schema.termKeyBytes = true := ciKeys_hk hP (Or.inr rfl)
+  have hok' : P.ok schema.metaName schema.termKeyBytes = false := BParams.ok_of_not_okKey (by decide)
   wp_apply (hPut γ P W Pk b t st bk mvcc.metaBI key val schema.termKeyBytes (u64Be x) hP.1
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
       (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, Hx, rfl⟩)) false false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
     rw [fkPut_eq γ _ _ (by decide)]
-    rw [hkPut_hk hhk]
+    rw [hkPut_hk hhk (BParams.ok_of_not_okKey (by decide))]
     iframe Hhk
     simp only [rbPut, show mvcc.metaBI.name = schema.metaName from rfl, hP.2.2.2.2.2.2.1,
       Bool.false_eq_true, ↓reduceIte]
     repeat (first | itrivial | isplitr)
   iapply HΦ
-  simp only [hkPut, hhk', ↓reduceIte]
+  simp only [hkPut, hkPutH, hok', hhk', Bool.false_eq_true, ↓reduceIte]
   iexists (st.put mvcc.metaBI schema.termKeyBytes (u64Be x) false), ui, true, ur
   rw [show (st.put mvcc.metaBI schema.termKeyBytes (u64Be x) false).S =
     st.S.insert schema.metaName ((bktOf st.S schema.metaName).insert schema.termKeyBytes (u64Be x))
@@ -848,6 +851,7 @@ theorem hookTM_rtWriter (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF
     cases this
   have hhk : P.hk mvcc.metaBI.name schema.raftTermKeyBytes = true := ciKeys_hk_rt hP
   have hhk' : P.hk schema.metaName schema.raftTermKeyBytes = true := ciKeys_hk_rt hP
+  have hok' : P.ok schema.metaName schema.raftTermKeyBytes = false := BParams.ok_of_not_okKey (by decide)
   wp_apply (hPut γ P W Pk b t st bk mvcc.metaBI key val schema.raftTermKeyBytes (u64Be k ++ u64Be rt) hP.1
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
       (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun h => h.elim (fun h => (ci_ne_rt h.symm).elim)
@@ -855,13 +859,13 @@ theorem hookTM_rtWriter (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
     rw [fkPut_eq γ _ _ (by decide)]
-    rw [hkPut_hk hhk]
+    rw [hkPut_hk hhk (BParams.ok_of_not_okKey (by decide))]
     iframe Hhk
     simp only [rbPut, show mvcc.metaBI.name = schema.metaName from rfl, hP.2.2.2.2.2.2.1,
       Bool.false_eq_true, ↓reduceIte]
     repeat (first | itrivial | isplitr)
   iapply HΦ
-  simp only [hkPut, hhk', ↓reduceIte]
+  simp only [hkPut, hkPutH, hok', hhk', Bool.false_eq_true, ↓reduceIte]
   iexists (st.put mvcc.metaBI schema.raftTermKeyBytes (u64Be k ++ u64Be rt) false), ui, ut, true
   rw [show (st.put mvcc.metaBI schema.raftTermKeyBytes (u64Be k ++ u64Be rt) false).S =
     st.S.insert schema.metaName ((bktOf st.S schema.metaName).insert schema.raftTermKeyBytes

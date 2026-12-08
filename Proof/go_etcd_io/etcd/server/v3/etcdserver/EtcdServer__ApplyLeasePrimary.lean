@@ -192,7 +192,9 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   have hput : ∀ S, backend.hkPut (GF := GF) d.γB d.P mvcc.metaBI.name
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes S =
       backend.hkOwn d.γB (backend.hkData d.P S) := fun S => by
-    unfold backend.hkPut; rw [if_pos hk]
+    have ho : d.P.ok mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes
+        = false := by simp [backend.BParams.ok, mvcc.KBReal.P]
+    unfold backend.hkPut backend.hkPutH; simp only [ho, hk, Bool.false_eq_true, ↓reduceIte]
   -- the batch lock's resource (`E.Pk d`, the hook's, given back): the hook keys' client half, at `st`
   ihave HPk' : batchLockInv γ (metaTMR cl γ.ph d.γB d.P) $$ [HPk']
   · rw [← hPkd]; iexact HPk'
@@ -256,7 +258,11 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
       have hconv : ∀ S, backend.hkPut (GF := GF) d.γB d.P go_etcd_io.etcd.server.v3.storage.schema.metaName
           go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes S ⊢
           backend.hkOwn d.γB (backend.hkData d.P S) := fun S => by
-        unfold backend.hkPut; rw [if_pos hk']
+        have ho : d.P.ok go_etcd_io.etcd.server.v3.storage.schema.metaName
+            go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = false := by
+          simp [backend.BParams.ok, mvcc.KBReal.P]
+        unfold backend.hkPut backend.hkPutH; simp only [ho, hk', Bool.false_eq_true, ↓reduceIte]
+        exact .rfl
       have hS : st1.S = (st.S.insert go_etcd_io.etcd.server.v3.storage.schema.metaName
           ((backend.bktOf st.S go_etcd_io.etcd.server.v3.storage.schema.metaName).insert
             go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes

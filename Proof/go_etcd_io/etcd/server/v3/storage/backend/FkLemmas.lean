@@ -698,6 +698,191 @@ theorem fkOkG_init {P : BParams} {D : Data} {st : BSess} (hC : st.C = D) (hS : s
   · rw [hS]; exact fkValD_fkVals D
   · rw [hW]; exact fkAbsB_empty P
 
+/-! ## The open-value keys' values at the open (`okOkG`; claim tie step 4, G1(a), ledger 2026-12-08)
+
+As the compaction keys' (`fkValD_*`, `fkOkG_*`), for the open-value keys `P.ok`. -/
+
+theorem okValD_put {P : BParams} {S : Data} {n k : GoString} {d : OkVals} (x : GoString)
+    (h : okValD P d S) (hk : P.ok n k = false) : okValD P d (S.insert n ((bktOf S n).insert k x)) := by
+  intro n' k' hf
+  rw [dget_insert]
+  split
+  · rename_i hn
+    subst hn
+    rw [GMap.lookup_insert_eq_iff]
+    split
+    · rename_i hkk; subst hkk; rw [hk] at hf; cases hf
+    · rw [← dget_eq_bktOf]; exact h _ _ hf
+  · exact h _ _ hf
+
+theorem okValD_delk {P : BParams} {S : Data} {n k : GoString} {d : OkVals} (h : okValD P d S)
+    (hk : P.ok n k = false) : okValD P d (S.insert n ((bktOf S n).delete k)) := by
+  intro n' k' hf
+  rw [dget_insert]
+  split
+  · rename_i hn
+    subst hn
+    rw [GMap.lookup_delete_iff]
+    split
+    · rename_i hkk; subst hkk; rw [hk] at hf; cases hf
+    · rw [← dget_eq_bktOf]; exact h _ _ hf
+  · exact h _ _ hf
+
+theorem okValD_create {P : BParams} {S : Data} {n : GoString} {d : OkVals} (h : okValD P d S) :
+    okValD P d (if S.lookup n = none then S.insert n ∅ else S) := by
+  split
+  · rename_i hnone
+    intro n' k' hf
+    rw [dget_insert]
+    split
+    · rename_i hn
+      subst hn
+      have h0 := h _ _ hf
+      unfold dget at h0
+      rw [hnone] at h0
+      rw [← h0]
+      rfl
+    · exact h _ _ hf
+  · exact h
+
+theorem okValD_delete {P : BParams} {S : Data} {n : GoString} {d : OkVals} (h : okValD P d S)
+    (hn : ∀ k, P.ok n k = false) : okValD P d (S.delete n) := by
+  intro n' k' hf
+  unfold dget
+  rw [GMap.lookup_delete_iff]
+  split
+  · rename_i hnn; subst hnn; rw [hn k'] at hf; cases hf
+  · exact h _ _ hf
+
+theorem okValD_okData (P : BParams) (D : Data) : okValD P (okData P D) D := by
+  intro n k hk
+  rw [okData_lookup, if_pos hk]
+
+theorem okAbsB_empty (P : BParams) : okAbsB P (∅ : GMap w64 (List Ent)) := by
+  intro n k i _ _ e he
+  simp [bkOf] at he
+
+theorem okAbsB_wbAdd {P : BParams} {B : GMap w64 (List Ent)} {n : GoString} {id : w64}
+    {k v : GoString} (hP : P.Wf) (h : okAbsB P B) (hid : P.BT.lookup n = some id)
+    (hk : P.ok n k = false) : okAbsB P (wbAdd B id (k, v)) := by
+  intro n' k' i hf hi e he
+  rw [bkOf_wbAdd] at he
+  split at he
+  · rename_i hii
+    subst hii
+    rcases List.mem_append.1 he with he | he
+    · exact h n' k' id hf hi e he
+    · rw [List.mem_singleton] at he
+      subst he
+      intro hkk
+      have hn : n = n' := hP.1 n n' id hid hi
+      subst hn
+      simp only at hkk
+      subst hkk
+      rw [hk] at hf; cases hf
+  · exact h n' k' i hf hi e he
+
+theorem okAbsB_wbMerge {P : BParams} {W R : GMap w64 (List Ent)} (hW : okAbsB P W)
+    (hR : okAbsB P R) : okAbsB P (wbMerge W R) := by
+  intro n k i hf hi e he
+  rcases mem_bkOf_wbMerge he with he | he
+  · exact hR n k i hf hi e he
+  · exact hW n k i hf hi e he
+
+theorem okAbsB_bksReset (P : BParams) (B : GMap w64 (List Ent)) : okAbsB P (bksReset B) := by
+  intro n k i _ _ e he
+  rw [bkOf_bksResetC] at he
+  cases he
+
+theorem okAbsB_writebackW (P : BParams) (W : WBuf) (R : RBuf) :
+    okAbsB P (writebackW W R).bks := by
+  intro n k i _ _ e he
+  rw [bkOf_writebackW] at he
+  cases he
+
+theorem okValSt_put {P : BParams} {st : BSess} {bi : BucketInfo} {k x : GoString} {d : OkVals} {cl : Bool}
+    (seq : Bool) (hP : P.Wf) (hbi : P.has bi) (hk : P.ok bi.name k = false)
+    (h : okValSt P d st) : okValSt P d (st.put bi k x seq cl) := by
+  obtain ⟨hC, hR, hS, hW⟩ := h
+  refine ⟨hC, hR, okValD_put x hS hk, ?_⟩
+  unfold BSess.put
+  cases seq
+  · exact okAbsB_wbAdd hP hW hbi hk
+  · exact okAbsB_wbAdd hP hW hbi hk
+
+theorem okValSt_del {P : BParams} {st : BSess} {bi : BucketInfo} {k : GoString} {d : OkVals} {cl : Bool}
+    (hk : P.hk bi.name k = false) (h : okValSt P d st) : okValSt P d (st.del bi k cl) :=
+  ⟨h.1, h.2.1, okValD_delk h.2.2.1 (BParams.ok_of_hk hk), h.2.2.2⟩
+
+theorem okValSt_create {P : BParams} {st : BSess} {bi : BucketInfo} {d : OkVals}
+    (h : okValSt P d st) : okValSt P d (st.create bi) :=
+  ⟨h.1, h.2.1, okValD_create h.2.2.1, h.2.2.2⟩
+
+theorem okValSt_delBucket {P : BParams} {st : BSess} {bi : BucketInfo} {d : OkVals} {cl : Bool}
+    (hn : ∀ k, P.hk bi.name k = false) (h : okValSt P d st) : okValSt P d (st.delBucket bi cl) :=
+  ⟨h.1, h.2.1, okValD_delete h.2.2.1 (fun k => BParams.ok_of_hk (hn k)), h.2.2.2⟩
+
+theorem okValSt_wb {P : BParams} {st : BSess} {d : OkVals} (h : okValSt P d st) :
+    okValSt P d (wbSt P st) :=
+  ⟨h.1, okAbsB_wbMerge h.2.2.2 h.2.1, h.2.2.1, okAbsB_writebackW P st.W st.R⟩
+
+theorem okValSt_commit {P : BParams} {st : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt}
+    {d : OkVals} (hC : C' = st.S ∨ C' = st.C) (h : okValSt P d st) :
+    okValSt P d (commitSt st C' tx' cnt') := by
+  refine ⟨?_, okAbsB_bksReset P _, h.2.2.1, h.2.2.2⟩
+  rcases hC with rfl | rfl
+  · exact h.2.2.1
+  · exact h.1
+
+theorem okValSt_setHw {P : BParams} {st : BSess} {d : OkVals} (x : Bool) (h : okValSt P d st) :
+    okValSt P d (st.setHw x) := h
+
+/-- The flag raised by one, past the open's value: the records clause no longer applies. -/
+theorem okOkG_raise {P : BParams} {st st' : BSess} (f : Nat) (g : Nat × OkVals)
+    (h : okOkG P f g st) : okOkG P (f + 1) g st' :=
+  ⟨by have := h.1; omega, fun he => absurd he (by have := h.1; omega)⟩
+
+theorem okOkG_mono {P : BParams} {st st' : BSess} (hO : ∀ d, okValSt P d st → okValSt P d st')
+    (f : Nat) (g : Nat × OkVals) (h : okOkG P f g st) : okOkG P f g st' :=
+  ⟨h.1, fun he => hO _ (h.2 he)⟩
+
+/-- A readers' state's facts at the open-value keys hold of the same committed data with an empty
+read buffer, at any version (`fkOkRvG_empty`'s). -/
+theorem okOkRvG_empty {P : BParams} {f : Nat} {g : Nat × OkVals} {C : Data} {R : RBuf} (v : w64)
+    (h : okOkRvG P f g (C, R)) : okOkRvG P f g (C, ⟨∅, v⟩) := by
+  intro hle
+  exact ⟨(h hle).1, fun n k i _ _ e he => by simp [bkOf] at he⟩
+
+/-- The readers' state of a batch state: at a flag not past the open's value, the open's values. -/
+theorem okOkRvG_of {P : BParams} {st : BSess} {f : Nat} {g : Nat × OkVals} (h : okOkG P f g st) :
+    okOkRvG P f g (st.C, st.R) := fun hle => by
+  have he : f = g.1 := by have := h.1; omega
+  exact ⟨(h.2 he).1, (h.2 he).2.1⟩
+
+/-- The initial state's facts at the open's record. -/
+theorem okOkG_init {P : BParams} {D : Data} {st : BSess} (hC : st.C = D) (hS : st.S = D)
+    (hR : st.R.bks = ∅) (hW : st.W.bks = ∅) :
+    okOkG P 0 (0, okData P D) st := by
+  refine ⟨Nat.le_refl _, fun _ => ⟨?_, ?_, ?_, ?_⟩⟩
+  · rw [hC]; exact okValD_okData P D
+  · rw [hR]; exact okAbsB_empty P
+  · rw [hS]; exact okValD_okData P D
+  · rw [hW]; exact okAbsB_empty P
+
+/-- The open-value keys' values kept by a batch operation (`batchGhost_step*`'s `hOk`, G1(a)): a
+put of another key, a delete of a key not the hook's, a bucket's creation or deletion, or nothing. -/
+syntax "okv_tac" : tactic
+macro_rules
+  | `(tactic| okv_tac) => `(tactic| first
+      | (intro _ h; exact h)
+      | (intro _ h; exact okValSt_wb h)
+      | (intro _ h; exact okValSt_create h)
+      | (intro _ h; exact okValSt_del (by assumption) h)
+      | (intro _ h; exact okValSt_delBucket (by assumption) h)
+      | (intro _ h; exact okValSt_put _ (by assumption) (by assumption)
+          (BParams.ok_of_hk (by assumption)) h)
+      | (intro hk _ h; exact okValSt_put _ (by assumption) (by assumption) hk h))
+
 end backend
 end EtcdGrove
 end Perennial
