@@ -17,6 +17,25 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `sort.Sort` with a near-order `Less`: `sort.Sort.gapLessSpec` (2026-12-08, #90 item 1, lease-timing)
+
+- **Limitation.** Perennial proves `sort.Sort` for a strict weak order; this repository proves it for any `Less`,
+  giving a permutation (`Spec/sort/SortAnyLess.lean`, `sort.Sort.anyLessSpec`). Neither covers a `Less` that
+  reads a clock: one exact but for its call's read gap (`Less(a, b)` reads the clock at `u ≤ v`; true means
+  `key a < key b`, false `key b ≤ key a + (v − u)`; the calls' intervals disjoint inside `[T0, T1]`), after
+  which the output is near-sorted, `key l'[p] ≤ key l'[q] + (T1 − T0)` for `p < q`.
+- **Needed by.** `lessor.Promote`'s pile-up floor (lease timing #90, item 1): `leasesByExpiry.Less` compares
+  `Remaining()`, read off the clock, and meets the premise with `key` the expiry.
+- **Here.** No axiom (Upamanyu, #90 7507124252): the property is proved here first, as the one generalized
+  spec `sort.Sort.gapLessSpec` with `anyLessSpec` its instance (`notes/sort-gapless.md`, the statement and
+  the plan; the proof track `notes/sort-gap-proof.md`, branch `sort-gap-proof/2026-12-08`). Go evidence
+  `examples/lib/sortgap` (6.1M runs on Go 1.27.3, misorder over `T1 − T0` at most 1.0000; the heapsort
+  fallback reached in 31,680). Until it is proved, the lease proof's pile-up floor is a named open hypothesis.
+- **Proposed.** The same spec in Perennial's `sort` model, proved over the order-free helper proofs (the
+  `anyLess` entry's proposal) extended with the near-order invariant, once the proof here is done (estimated
+  2,500-4,000 lines). It is general: any `Less` over keys read from a monotone source.
+- **Status.** The note awaits Upamanyu's approval; the proof track has the swap lemma.
+
 ### The clock extension: per-machine monotonic clocks (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `5519c6f70`; landed on Perennial's `lean` as `20b2314b6`, 2026-12-07)
 
 - **What.** `time.now` (behind `time.Now`, `Since`, `Until` and the timers) was three `ArbitraryInt`s, so no
