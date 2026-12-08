@@ -165,6 +165,57 @@ from what the loop learned. Under `FsNoErrOn` no read fails, so the loop ends at
 
 ## N2. The lent probes: `osNamesLend`, one `TouchDirAll.spec`, one `IsDirWriteable.spec`, `bootstrapSnapshot.spec` (rev. 5)
 
+### Rev. 7 (option (b), coordinator-E #84 7505824086 item 2; ledger "hNS H7 N2 rev. 6", Decision) — step 0: texts, and the check against N3/Q-D (BREAKS; stopped before Lean)
+
+**`fileutil.TouchDirAll.spec`, `.absent` arm of the premise.**
+- Before (rev. 5): `| .absent _ parent name => d = child parent name ∧ NameOk name ∧ N.Mem name ∧ h.cur !! name = none ∧ ∃ qd, dq = DFrac.own qd`
+- After (rev. 7): `| .absent _ parent name => d = child parent name ∧ NameOk name ∧ N = .only [name] ∧ h.cur !! name = none ∧ ∃ qd, dq = DFrac.own qd`
+- Nothing else changes (the post's `∀ b, b ≠ name → …` becomes trivial at `.only [name]` and stays). Why it is now
+  provable: after `MkdirAll`, a fraction of code's `q` of `(jp, .only [name])` extends the spine to `d`
+  (`osPathS_child`), which the probe (`IsDirWriteable` at `(J, .except [])`, lent by `LdJ J`) needs.
+
+**`bootstrapSnapshot.spec`, `.lent` mode: `jm`'s claim at `.only [snap]`.**
+- Before (rev. 5), in the pre: `⌜q + r = 1 ∧ (∀ b, (hm.cur !! b).isSome → b ∈ [go!".touch", go!"snap"]) ∧ hm.cur !! go!".touch" = none⌝ ∗ … ∗
+  Fs.osNames jm (.except []) (DFrac.own q) hm ∗ Ld hm ∗ osNamesLendMk jm (.except []) r go!"snap" Ld LdJ ∗ bootSnapPre hm LdJ sn`;
+  in the post: `(∀ b, b ≠ go!"snap" → hm'.cur !! b = hm.cur !! b)` and `Fs.osNames jm (.except []) (DFrac.own q) hm'`.
+- After (rev. 7), in the pre: `⌜q + r = 1⌝ ∗ … ∗ Fs.osNames jm (.only [go!"snap"]) (DFrac.own q) hm ∗ Ld hm ∗
+  osNamesLendMk jm (.only [go!"snap"]) r go!"snap" Ld LdJ ∗ bootSnapPre hm LdJ sn` (the two `hm` conjuncts on
+  `.touch` and the other names go: the claim names only `snap`); in the post: the conjunct `∀ b, b ≠ go!"snap" → …`
+  goes, and `Fs.osNames jm (.only [go!"snap"]) (DFrac.own q) hm'`. Everything else as rev. 5 (`osPathS R …/member (own qm) jm`,
+  `bootSnapPre`, `bootSnapDb`, `js` at ½, `osCommitLb n`).
+- Why it is now provable: the spine to `member/snap` is a fraction of code's `q` of `(jm, .only [snap])` once `snap`
+  names `js` (`osPathS_child`), for `TouchDirAll`'s probe (`.absent jm member "snap"` at `.only [snap]`, or `.dir js`)
+  and the three `RemoveMatchFile`s.
+- What the caller must hold at the call ("the slot's half split before the lend"): no claim of `jm` keyed other than
+  `.only [snap]`/`.except [snap]` beside it, and the spine to `member`, so a claim of `jd` keyed `.only [member]`
+  (a spine is made only of `.only [c]` claims, `osSpine`, `TreeSharedRes.lean:155-158`; two keys of one directory are
+  disjoint, `NamesCoh.disj`, `NamesGhost.lean:182-185`). With the slot live, the slot's row must therefore hold the
+  pairs `(jd, .only [member])`/`(jd, .except [member])` and `(jm, .only [snap])`/`(jm, .except [snap])`, not
+  `(jd, .except [])` and `(jm, .except [])`. In H7's own caller (`bootstrap.lean`'s first start, self-lending, no slot
+  yet) this is the split the proof already does (`bootstrapSnapshot.lean:300`).
+
+**Check against the approved N3 and Q-D texts: it breaks them.**
+1. **The slot's keys (§N2's preamble, §T3, `dataKeepF`).** §N2 (rev. 5, approved) states: "The slot's `.first` row
+   holds half of each data-directory claim, keyed `(jd, .except [])`, `(jm, .except [])` and `(js, .except [])`
+   (`dataKeepF`)". Those are the keys of `dataKeepF` (`SrvKeep.lean:221`: `osNames jd (.except []) ½ hd`) and of
+   `dataSubClaims`/`dataSubRow` (`SrvKeep.lean:170-172,185`: `osNames jm (.except []) q hm`), and of T3's frozen
+   `dataHalfK` (`osNames jd (.except []) ½ hd ∗ osNames jm (.except []) ½ hm ∗ …`). While such a row is in the slot,
+   no `(jd, .only [member])` or `(jm, .only [snap])` claim exists, so no spine to `member` or `member/snap` exists:
+   option (b)'s `.lent` call cannot be made beside the live slot unless the row's keys become the pairs above, which
+   changes `dataKeepF`/`dataSubClaims` (the slot owner's, etcd-grove-03) and the §N2 preamble, and leaves T3's
+   `dataHalfK` (frozen) at keys the row no longer has at bootstrap's return unless the return merges them back
+   (`osNames_merge`, whole claims: the row's halves taken out across a ghost step the slot's crash law must admit).
+2. **N3 (`removeBackendDurably.spec`, §N3 rev. 5).** Its pre takes `osPathS R (config.snapDirOf cfg.DataDir') dq J`,
+   a spine to `member/snap`, and its lender is the slot (`(js, .except [])`, "The lender is the slot"). It runs in the
+   `.first` phase with the row live (§N3, "N3 and N8 … run before `bootstrapBackend` … at `e = false`"). With the
+   row's approved keys `(jd, .except [])`/`(jm, .except [])` that spine cannot exist: N3's call site is unprovable as
+   approved, by the same defect, independently of option (b). Option (b)'s pair keys, kept until after N3, would fix
+   it; that is again a change to the slot's row.
+3. Q-D item 3 (`dbDurOk` on `js`, `hs`) and item 4 do not name `jd`/`jm` keys and are not broken.
+
+Stopped here (no Lean): the decision needed is whether the slot's `.first` row (and T3's `dataHalfK`, or a merge at
+bootstrap's return) moves to the `.only`/`.except` pairs for `jd` and `jm`.
+
 Rev. 5 deltas (coordinator-E #84 7505085606):
 - `osNamesLend_own` is stated with no claim inside the `□`.
 - `specWal`'s callers are listed in full; the WAL `Link` changes only through its generator.
