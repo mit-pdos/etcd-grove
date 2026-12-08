@@ -554,10 +554,18 @@ configuration is chosen and validated in Go). The bounds are the lab proof's (hr
 The fork's commits on v1.8.0 `0f543c0` (dsverify-lab `examples/hraft/history/fork-raft.bundle`, branch
 `hr-stage4`), less the lab's `examples/` commits (S0 removed them). Upstream `main` (`dd4346d`,
 2026-11-23) has the same Go code as v1.8.0 (copyright lines only). Each fix's test fails at both and
-passes on the fork; the lab's issue tests are run with `issues/hraft-harness/run.sh` (the five of
-hraft-4 are this repository's `issues/hraft-*`; nine earlier ones are dsverify-lab's
-`examples/hraft/proof/issues/<slug>/`, run the same way, 2026-11-27: 3 of 3 fail at `main`, 3 of 3 pass
-on the fork; `39e0c82`'s is upstream's hashicorp/raft#733, reproduced there).
+passes on the fork; the lab's issue tests are run with `issues/hraft-harness/run.sh`. Every finding of
+the lab's 15 that upstream did not already know is in this repository's `issues/hraft-*`: hraft-4's five
+since S1 (2026-11-27), and seven of stages 1-3 since 2026-12-08 (`hraft-installsnapshot-stale-rollback`,
+`hraft-verifyleader-installsnapshot-stale-vote`, `hraft-deposed-leader-sends-snapshot`,
+`hraft-deposed-leader-mixed-append`, `hraft-pipeline-mixed-append`,
+`hraft-verifyleader-stale-heartbeat-vote`, `hraft-verifyleader-fsm-lag`: each 5 of 5 fails at v1.8.0 and
+`main`; all but the first pass 5 of 5 on the fork, whose patch R4 keeps the first's schedule from
+happening). S1 had left those seven in dsverify-lab
+(`examples/hraft/proof/issues/<slug>/`) as "lab findings", never checked upstream, so the upstream check
+of 2026-11-30, which read only `issues/`, missed them, and #767 reported the first independently. The
+remaining three are upstream's own: `follower-overcommit` (#733, the lab's test reproduces it),
+`heartbeat-fastpath-race` (#695), `snapshot-install-conflict` (#721); they stay in the lab.
 
 | commit | change | reason | test |
 |---|---|---|---|
