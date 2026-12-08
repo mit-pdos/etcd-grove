@@ -93,7 +93,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   icases srvApRes_cfg_size s γr _ $$ HAR with ⟨HAR, %hsz20⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
-  icases Hsrv' with ⟨%Hρrd, -, ⟨%fv, #Hfl⟩, #Hatm, -, #HrnS, -⟩
+  icases Hsrv' with ⟨%Hρrd, -, -, ⟨%fv, #Hfl⟩, #Hatm, -, #HrnS, -⟩
   iunfold srvFieldsAtM at Hfl
   icases Hfl with ⟨#Hlgf, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, -⟩
   ihave Hinit : (srvInit : IProp GF) $$ []
@@ -310,7 +310,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   -- after the image's log published (`applied_jumpM`)
   ihave #Hsrv1' := Hsrv1
   iunfold isServerM at Hsrv1'
-  icases Hsrv1' with ⟨-, -, -, #Hatm1, -, -⟩
+  icases Hsrv1' with ⟨-, -, -, -, #Hatm1, -, -⟩
   iunfold srvAtomicsM at Hatm1
   icases Hatm1 with ⟨#Hainv1, -, #HkiM1⟩
   ihave #Hkvi1 := srvKVInvsM_true s E' γr $$ HkiM1
