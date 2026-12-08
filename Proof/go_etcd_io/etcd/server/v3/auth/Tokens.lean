@@ -48,6 +48,13 @@ def simpleTok (pre : GoString) (idx : w64) : GoString :=
 def tokShape (token : GoString) : Prop :=
   ∃ (pre : GoString) (idx : w64), token = simpleTok pre idx ∧ tokPrefixOk pre
 
+/-- **A token whose index is a log entry's** (pure): the simple shape at an index `≥ 1`. Index `0` is
+`authStore.WithRoot`'s internal root token (`server/auth/store.go:1181-1210`), which no log entry issues.
+(Moved from `etcdserver/TokLog.lean`, text unchanged, #84 part 2 authnPos A′, 2026-12-08: the token
+provider's `assign` contract gives it, `tokenProviderOkA`.) -/
+def tokIdxPos (t : GoString) : Prop :=
+  ∃ (pre : GoString) (idx : w64), t = simpleTok pre idx ∧ tokPrefixOk pre ∧ 1 ≤ uint.Z idx
+
 /-- **A token of the simple shape has no space**: its prefix has none, nor `.` or a digit. -/
 theorem tokShape_noSpace (token : GoString) (h : tokShape token) : W8 32 ∉ token := by
   obtain ⟨pre, idx, rfl, hp⟩ := h

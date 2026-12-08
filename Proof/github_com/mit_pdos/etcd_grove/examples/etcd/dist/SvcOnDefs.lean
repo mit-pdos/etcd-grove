@@ -60,7 +60,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 member's authority `γa` issued at an index `≥ 1` is bound by the requested log `γl`. A member fact, owed by
 the serving member (M1 + M2, waiting on the N3 lead); the bridges take it as a hypothesis. -/
 def R1At (γa : auth.AuthNames) (γl : GName) : IProp GF :=
-  iprop(□ (∀ (t u : GoString), auth.tokIssued γa t u -∗ ⌜tokIdxPos t⌝ -∗ tokLogD γl t u))
+  iprop(□ (∀ (t u : GoString), auth.tokIssued γa t u -∗ ⌜auth.tokIdxPos t⌝ -∗ tokLogD γl t u))
 
 instance R1At_persistent (γa : auth.AuthNames) (γl : GName) : Persistent (R1At (GF := GF) γa γl) := by
   unfold R1At; infer_instance
@@ -70,7 +70,7 @@ token is `token` and either the log binds it to the header's user, or it has the
 (`WithRoot`'s internal token: a member's own, which no client is given). -/
 def hdrBindV (γl : GName) (tok : Option GoString) (hm : apply.HeaderModel) : IProp GF :=
   iprop(⌜hm.username = (zeroValDef : GoString)⌝ ∨ ∃ token : GoString, ⌜tok = some token⌝ ∗
-    (⌜auth.tokShape token ∧ ¬ tokIdxPos token⌝ ∨ tokLogD γl token hm.username))
+    (⌜auth.tokShape token ∧ ¬ auth.tokIdxPos token⌝ ∨ tokLogD γl token hm.username))
 
 instance hdrBindV_persistent (γl : GName) (tok : Option GoString) (hm : apply.HeaderModel) :
     Persistent (hdrBindV (GF := GF) γl tok hm) := by
@@ -297,7 +297,7 @@ def etcdRangeSpecVOn (Γ : DistView) (mid : w64) :
 and either the log binds it to `u`, or it has the simple shape at index `0` (a member's own internal token). -/
 def principalBindV (γl : GName) (tok : Option GoString) (u : GoString) : IProp GF :=
   iprop(∃ token : GoString, ⌜tok = some token⌝ ∗
-    (⌜auth.tokShape token ∧ ¬ tokIdxPos token⌝ ∨ tokLogD γl token u))
+    (⌜auth.tokShape token ∧ ¬ auth.tokIdxPos token⌝ ∨ tokLogD γl token u))
 
 instance principalBindV_persistent (γl : GName) (tok : Option GoString) (u : GoString) :
     Persistent (principalBindV (GF := GF) γl tok u) := by

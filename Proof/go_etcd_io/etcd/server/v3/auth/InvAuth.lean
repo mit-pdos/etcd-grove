@@ -921,7 +921,9 @@ but for those two", since `context.WithValue`'s trust-boundary axiom does not sp
 one of the stored keys' types but a different value), and the caller holds the right to issue the token they make
 (`freshOk M (simpleTok pre idx)`: a token is `<prefix>.<raft index>`, issued once; the simple
 provider panics on a token issued twice, `assignSimpleTokenToUser`); the prefix one the provider
-makes (`tokPrefixOk`, no space; 2026-10-30). -/
+makes (`tokPrefixOk`, no space; 2026-10-30); the index positive (`1 ≤ idx`: the consistent index
+an `Authenticate` entry's apply reads, its entry's index - 1, after the bootstrap conf change at index 1;
+#84 part 2 authnPos A′, 2026-12-08). -/
 def authnCtx (M : AuthMode) (ctx : GoInterface) : IProp GF :=
   iprop(∃ (ci : GoInterfaceOk) (idx : w64) (pre : GoString), ⌜ctx = GoInterface.ok ci⌝ ∗
     □ (∀ x : AuthenticateParamIndex,
@@ -932,7 +934,7 @@ def authnCtx (M : AuthMode) (ctx : GoInterface) : IProp GF :=
       {{ True }} (App (Val #(methods ci.ty go!"Value" ci.v))
         (Val #(interface.mkOk AuthenticateParamSimpleTokenPrefix.ty #x)))
       {{ (v : GoInterface), RET #v; ⌜v = interface.mkOk go.string #pre⌝ }}) ∗
-    freshOk M (simpleTok pre idx) ∗ ⌜tokPrefixOk pre⌝)
+    freshOk M (simpleTok pre idx) ∗ ⌜tokPrefixOk pre⌝ ∗ ⌜1 ≤ uint.Z idx⌝)
 
 /-- **The token provider** `tp` (a `TokenProvider`, not nil; a contract) in the mode `M`, with the
 admin side's resource `A` (the auth plan's S5d, 2026-10-25):
@@ -944,7 +946,8 @@ admin side's resource `A` (the auth plan's S5d, 2026-10-25):
   `invalidateUser` reads outside the provider's mutex; etcd's callers serialize the three:
   `enable`/`disable` under the store's `enabledMu`, `invalidateUser` on the apply thread);
 - `assign(ctx, username, rev)` (appended, S5) returns a token and an error; with no error the
-  token was issued to `username` (`tokOk`), else the error is one of the package's (`authErrOf`,
+  token was issued to `username` (`tokOk`) and is of the simple shape at a positive index (`tokIdxPos`,
+  #84 part 2 authnPos A′, 2026-12-08: the simple provider's `<prefix>.<index>` at the context's index), else the error is one of the package's (`authErrOf`,
   C1's A2: `Authenticate` returns it as its own); on an `Authenticate` context (`authnCtx`: its
   index and prefix, and the right to issue the token; S5b).
 - `genTokenPrefix()` (appended, C1's A4, 2026-10-29) returns a prefix with no space (`tokPrefixOk`,
@@ -978,7 +981,7 @@ def tokenProviderOkA (tp : GoInterface) (M : AuthMode) (A : IProp GF) : IProp GF
         (App (App (App (Val #(methods ti.ty go!"assign" ti.v)) (Val #ctx))
           (Val #user)) (Val #rev))
       {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
-          (⌜err = GoInterface.nil⌝ ∗ tokOk M t user) ∨
+          (⌜err = GoInterface.nil⌝ ∗ tokOk M t user ∗ ⌜tokIdxPos t⌝) ∨
             (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }}) ∗
     □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
       {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
@@ -1008,7 +1011,7 @@ def tokenProviderOkF (tp : GoInterface) (M : AuthMode) : IProp GF :=
         (App (App (App (Val #(methods ti.ty go!"assign" ti.v)) (Val #ctx))
           (Val #user)) (Val #rev))
       {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
-          (⌜err = GoInterface.nil⌝ ∗ tokOk M t user) ∨
+          (⌜err = GoInterface.nil⌝ ∗ tokOk M t user ∗ ⌜tokIdxPos t⌝) ∨
             (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }}) ∗
     □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
       {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
@@ -1042,7 +1045,7 @@ def tokenProviderOk (tp : GoInterface) (M : AuthMode) : IProp GF :=
           (App (App (App (Val #(methods ti.ty go!"assign" ti.v)) (Val #ctx))
             (Val #user)) (Val #rev))
         {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
-            (⌜err = GoInterface.nil⌝ ∗ tokOk M t user) ∨
+            (⌜err = GoInterface.nil⌝ ∗ tokOk M t user ∗ ⌜tokIdxPos t⌝) ∨
               (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }}) ∗
       □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
         {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
@@ -3420,14 +3423,15 @@ theorem notEnabled_of_verdict (M : AuthMode) (err : GoInterface) :
 mode `M` (the auth plan's S5): an error and no response, auth off at some recorded state if the
 error is `ErrAuthNotEnabled` (`notEnabled`; #84 part 2 (a4)); or no error and a response holding a token
 issued to `username` (`tokOk`), auth enabled at some recorded state, and the user present in the
-latest state (`histLast`). (`Authenticate` does not check the password: the server's API layer
+latest state (`histLast`); the token at a positive index (`tokIdxPos`, the provider's `assign`; #84 part 2
+authnPos A′, 2026-12-08). (`Authenticate` does not check the password: the server's API layer
 did, `CheckPassword`, before proposing the request.) -/
 def authenticated (M : AuthMode) (hs : List AuthState) (username : GoString) (resp : Loc)
     (err : GoInterface) : IProp GF :=
   iprop((⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ notEnabled M err) ∨
     (⌜err = GoInterface.nil⌝ ∗ ∃ (tok : GoString) (v : go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse),
       resp ↦ v ∗ ⌜v.Token' = tok ∧ v.unknownFields' = slice.nil⌝ ∗ tokOk M tok username ∗ enabledVerdict M true ∗
-      ⌜∃ sta : AuthState, histLast M hs sta ∧ (sta.users.lookup username).isSome⌝))
+      ⌜∃ sta : AuthState, histLast M hs sta ∧ (sta.users.lookup username).isSome⌝ ∗ ⌜tokIdxPos tok⌝))
 
 /-- `err` is `nil` or one of the error variables the request side returns. -/
 def authErrIs (err : GoInterface) : IProp GF :=

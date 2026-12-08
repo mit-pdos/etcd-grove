@@ -14,8 +14,8 @@ side (`AuthOn…`'s `…_M`, into the member's specs) needs of a member's handle
   (`grpcRunOkMd`, the shape `ServeOffLinked`'s lease entries consume). Proved: `Serve_dist.leaseWriteC2_law_holds`
   (`client.etcd_leaseRunOks_on`).
 * `Serve_dist.authnPos.law` (group 6): an auth-on member's `Authenticate` handler at the strengthened spec
-  `authon.etcdAuthenticateSpecLMd` (the reply's token at a positive index, what R1 binds). It waits with R1 on the
-  N3 lead: the apply-state fact that `Authenticate` never assigns `WithRoot`'s index-0 token.
+  `authon.etcdAuthenticateSpecLMd` (the reply's token at a positive index, what R1 binds). Proved:
+  `Serve_dist.authnPos_law_holds` (`AuthOnKVLawsLinked.lean`, #84 part 2 authnPos, 2026-12-08).
 -/
 module
 
@@ -105,8 +105,9 @@ abbrev Serve_dist.leaseWriteC2.law : Prop :=
 /-- **`Authenticate`'s positive index** (group 6; `AuthOnAuthn.lean`): an auth-on member's `Authenticate` handler
 meets the strengthened spec `authon.etcdAuthenticateSpecLMd` (its reply's token at a positive index; the metadata form
 with the error clause and the store's check since #84 part 2 (a3)), under `client.etcd_authenticateHandlerOkMd`'s premises, its slot `client.authnSlot`'s text (written out: `AuthnServedOn` is a
-linking module, which this defs module may not import). It waits with R1 on the N3 lead (#84 7439464209): the apply state's
-fact that a token assigned by an `Authenticate` entry is never `WithRoot`'s index-0 one. -/
+linking module, which this defs module may not import). Proved: `authnPos_law_holds` (`AuthOnKVLawsLinked.lean`, #84
+part 2 authnPos, 2026-12-08): a token an `Authenticate` entry assigns is at the consistent index its apply reads, the
+entry's index - 1 ≥ 1, never `WithRoot`'s index-0 one. -/
 abbrev Serve_dist.authnPos.law : Prop :=
   ∀ (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γa : auth.AuthNames) (ast : GoInterfaceOk),
     E.authMode = .on γa →

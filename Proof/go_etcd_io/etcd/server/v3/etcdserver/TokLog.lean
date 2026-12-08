@@ -6,9 +6,9 @@ spike (`notes/p2-spike/SpikeAO.lean`) with the review's fix 3 (`tokLogD`'s index
 - `tokLogD γl t u`: the requested log `γl` has a prefix with an `Authenticate` entry of `u` whose prefix and
   index (`tokIdxOf`: the entry's index − 1, the consistent index the apply reads, M1) make the token `t`.
   Over the cluster's names only: two members' bindings agree (`tokLogD_agree`).
-- `tokIdxPos t`: the simple shape at an index `≥ 1`, every log-issued token's (`tokIdxPos_of_tokLogD`).
+- `auth.tokIdxPos t` (`auth/Tokens.lean`): the simple shape at an index `≥ 1`, every log-issued token's (`tokIdxPos_of_tokLogD`).
   Index `0` is `authStore.WithRoot`'s internal root token (`server/auth/store.go:1181-1210`), in no log
-  entry; R1, the member fact a serving member owes (`tokIssued γa t u ∗ ⌜tokIdxPos t⌝ ⊢ tokLogD γl t u`),
+  entry; R1, the member fact a serving member owes (`tokIssued γa t u ∗ ⌜auth.tokIdxPos t⌝ ⊢ tokLogD γl t u`),
   is stated with it (`notes/p2-AO.md`, "R1 restated").
 
 Definitions and pure-over-the-log lemmas only; no member fact.
@@ -47,11 +47,6 @@ def idxStrict (L : List EntryModel) : Prop :=
     ∀ (i j : Nat) (m m' : EntryModel), L[i]? = some m → L[j]? = some m' → i < j →
       uint.Z m.index < uint.Z m'.index
 
-/-- **A token whose index is a log entry's** (pure): the simple shape at an index `≥ 1`. Index `0` is
-`authStore.WithRoot`'s internal root token (`server/auth/store.go:1181-1210`), which no log entry issues. -/
-def tokIdxPos (t : GoString) : Prop :=
-  ∃ (pre : GoString) (idx : w64), t = auth.simpleTok pre idx ∧ auth.tokPrefixOk pre ∧ 1 ≤ uint.Z idx
-
 theorem idxStrict_inj (L : List EntryModel) (h : idxStrict L) (i j : Nat) (m m' : EntryModel)
     (hi : L[i]? = some m) (hj : L[j]? = some m') (he : uint.Z m.index = uint.Z m'.index) :
     i = j := by
@@ -87,7 +82,7 @@ instance tokLogD_persistent (γl : GName) (t u : GoString) :
 
 /-- A log-issued token's index is a log entry's. -/
 theorem tokIdxPos_of_tokLogD (γl : GName) (t u : GoString) :
-    tokLogD (GF := GF) γl t u ⊢ ⌜tokIdxPos t⌝ := by
+    tokLogD (GF := GF) γl t u ⊢ ⌜auth.tokIdxPos t⌝ := by
   unfold tokLogD
   iintro ⟨%L, %i, %m, %am, -, %H⟩
   ipureintro

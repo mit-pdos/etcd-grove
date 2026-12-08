@@ -10,6 +10,8 @@ member's run contracts at auth on:
   (`etcd…SpecM_true`, `etcd…SpecMWl_none`).
 * `Serve_dist.leaseWriteC2_law_holds`: `client.etcd_leaseRunOks_on` (the run-contract part of
   `etcd_lease_auth_served_on`), its two methods.
+* `Serve_dist.authnPos_law_holds` (#84 part 2 authnPos, 2026-12-08): `client.etcd_authenticateHandlerOkMdP`, the
+  member's `Authenticate` handler at the positive-index spec, `authon.etcdAuthenticateSpecLMd`'s text.
 
 A linking module (it applies linked results): CLAUDE.md "Import tiers".
 -/
@@ -82,6 +84,22 @@ theorem Serve_dist.leaseWriteC2_law_holds : Serve_dist.leaseWriteC2.law (GF := G
   isplitl []
   · iexact H1
   iexact H2
+
+/-- **The `Authenticate` law holds** (#84 part 2 authnPos, 2026-12-08): `client.etcd_authenticateHandlerOkMdP`, the
+member's handler at the spec whose continuation is told the reply's token is at a positive index
+(`client.etcdAuthenticateSpecPMd`, the text of `authon.etcdAuthenticateSpecLMd`). The index is the consistent index
+the entry's apply reads, its entry's index - 1 ≥ 1 (P1, P2: `EtcdServer.applyEntryNormal.spec`'s v3 arm), carried
+to the reply by the token provider's `assign` contract (A′: `auth.authnCtx`, `auth.tokenProviderOkA`). -/
+theorem Serve_dist.authnPos_law_holds :
+    Serve_dist.authnPos.law (GF := GF) := by
+  intro p s E ρ γr γa ast hγa
+  have h := client.etcd_authenticateHandlerOkMdP (GF := GF) p s E ρ γr γa hγa ast
+  unfold client.authnSlot at h
+  refine h.trans (v3rpc.grpcHandlerOwnOkMd_spec_mono _ _ _ _ (fun md m Φ Ψe => ?_))
+  unfold authon.etcdAuthenticateSpecLMd authon.etcdAuthenticateSpecWLMd client.etcdAuthenticateSpecPMd
+    client.etcdAuthenticateSpecWPMd
+  iintro H
+  iexact H
 
 end laws
 
