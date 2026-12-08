@@ -25,24 +25,27 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.
 variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 
-/-- (hNS H7, N2; (g), coordinator-E #84 7534089729) **The fraction `r` of the claim `(j, N)`, lent by `Ld`**: for every
-step, of outcomes `A`, whose outcome `o` gives the claim back at a history `hn o` with a rest `β' o` (`β o ⊢
-osNames j N (own r) (hn o) ∗ β' o`) and `Ok` admits (`Ok h (hn o)`), it gives the fraction at the step, given the
-generation's `notCrashed` (`osAUnc`), and takes the claim back at the outcome, its state then at `hn o`; the rest is
-the caller's. The step's entry and names may depend on its outcome (a create's inode: `crOutN`), as
-`walTmp_osAUnc`'s. Owning the fraction is lending it (`osNamesLend_own`). -/
+/-- (hNS H7, N2; (g), coordinator-E #84 7534089729; (h), #84 reply to 7534329441) **The fraction `r` of the claim
+`(j, N)`, lent by `Ld`**: for every step, of outcomes `A`, whose outcome `o` gives that `Ok` admits it (`Ok h (hn o)`,
+checked at the commit: the start of the step's call is the outcome's), the claim back at a history `hn o` and a rest
+`β' o`, it gives the fraction at the step, given the generation's `notCrashed` (`osAUnc`), and takes the claim back at
+the outcome, its state then at `hn o`; the rest is the caller's. The step's entry and names may depend on its outcome
+(a create's inode: `crOutN`), as `walTmp_osAUnc`'s. Owning the fraction is lending it (`osNamesLend_own`). -/
 def osNamesLend (j : Ino) (N : NameSet) (r : Qp) (Ok : NamesH → NamesH → Prop)
     (Ld : NamesH → IProp GF) : IProp GF :=
   iprop(□ ∀ (A : Type) (h : NamesH) (β β' : A → IProp GF) (hn : A → NamesH),
-    ⌜∀ o, Ok h (hn o)⌝ -∗ ⌜∀ o, β o ⊢ iprop(osNames j N (DFrac.own r) (hn o) ∗ β' o)⌝ -∗ Ld h -∗
+    ⌜∀ o, β o ⊢ iprop(⌜Ok h (hn o)⌝ ∗ osNames j N (DFrac.own r) (hn o) ∗ β' o)⌝ -∗ Ld h -∗
     osAUnc (osNames j N (DFrac.own r) h) β (fun o => iprop(Ld (hn o) ∗ β' o)))
 
-/-- (hNS H7, N2-os item 5 rev. 9, (b), coordinator-E #84 7533990164) **The probe's steps on `J`**, from the history
-`h` to `h'`: the entries logged write only `.touch`, the names off `.touch` are unchanged, and `.touch` holds no
-directory (the WAL invariant forbids one, `tmpEnt (some (.dir _))`; `IsDirWriteable` writes and removes a file). -/
+/-- (hNS H7, N2-os item 5 rev. 9; (b), coordinator-E #84 7533990164; (h), #84 reply to 7534329441) **A probe's step
+on `J`**, from the history `h` to `h'`: nothing logged, or one entry `e`, begun after the claim's last entry
+(`h.next ≤ e.start`: the WAL invariant's crash argument, `regionCrashed_cut`), writing only `.touch`, the names off
+`.touch` unchanged and no directory at `.touch` (the WAL invariant forbids one, `tmpEnt (some (.dir _))`;
+`IsDirWriteable` writes and removes a file). A lender of steps logging several entries needs its own `Ok`. -/
 def touchOk (J : Ino) : NamesH → NamesH → Prop :=
-  fun h h' => (∃ es, h'.ents = h.ents ++ es ∧ ∀ xe ∈ es, ∀ b, xe.2.1.op.Writes J b → b = go!".touch") ∧
-    (∀ b, b ≠ go!".touch" → h'.cur !! b = h.cur !! b) ∧ ∀ J', h'.cur !! go!".touch" ≠ some (.dir J')
+  fun h h' => h' = h ∨ ∃ (x : Nat) (e : LogEntry) (c : Ents), h' = h.log x e c ∧ h.next ≤ e.start ∧
+    (∀ b, e.op.Writes J b → b = go!".touch") ∧ (∀ b, b ≠ go!".touch" → c !! b = h.cur !! b) ∧
+    ∀ J', c !! go!".touch" ≠ some (.dir J')
 
 /-- The claim `(j, N)`'s history after a `mkdir` of `J` at `b` (`mkOutN`'s). -/
 def mkNames (j : Ino) (b : GoString) (h : NamesH) : Option (Nat × Nat × Ino) → NamesH
@@ -99,8 +102,11 @@ theorem osAUnc_of {A : Type} (α : IProp GF) (β Q : A → IProp GF) (φ : Prop)
 theorem osNamesLend_own (j : Ino) (N : NameSet) (r : Qp) (Ok : NamesH → NamesH → Prop) :
     ⊢ osNamesLend (GF := GF) j N r Ok (fun h' => osNames j N (DFrac.own r) h') := by
   unfold osNamesLend
-  iintro !> %A %h %β %β' %hn %- %hsplit H
-  iapply (osAUnc_of _ _ _ True osAuMask (fun _ o => hsplit o)) $$ %trivial H
+  iintro !> %A %h %β %β' %hn %hsplit H
+  iapply (osAUnc_of _ _ _ True osAuMask (fun _ o => by
+    iintro Hb
+    icases (hsplit o) $$ Hb with ⟨-, Hn, Hr⟩
+    iframe Hn Hr)) $$ %trivial H
 
 /-- The names of a claim stay its names when one of them is set. -/
 theorem restrictN_insert_self {N : NameSet} {c : Ents} {b : GoString} (v : Node) (hc : restrictN N c = c)

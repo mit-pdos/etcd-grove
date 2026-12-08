@@ -525,6 +525,15 @@ One entry per defect, newest first, in this format:
   (∀ o, β o -∗ osNames j N (own r) (hn o) ∗ β' o) -∗ Ld h -∗ osAUnc (osNames j N (own r) h) β (fun o => Ld (hn o) ∗ β' o)`
   (`Ok` then a relation of histories), or a second clause for a create.
 - **Decision (defect 2):** (g) outcome-quantified osNamesLend, coordinator-E #84 7534089729.
+- **Defect 3 (found writing the WAL lender):** with (b)'s three conditions only, the WAL invariant cannot take a lent
+  step back: its crash argument (`brokenHist_pure` → `NonWalLog.crash` → `regionCrashed_cut`, `CutCommitPure.lean`)
+  needs the entry's call begun after the claim's last entry (`h.next ≤ e.start`), and one entry per step. The start is
+  the step's outcome (`crOutN`'s `⌜h.next ≤ s⌝`), so the caller cannot prove `⌜∀ o, Ok h (hn o)⌝` before the step.
+- **Change (defect 3):** (i) `Ok` checked at the commit, through the split: `⌜∀ o, β o ⊢ ⌜Ok h (hn o)⌝ ∗
+  osNames j N (own r) (hn o) ∗ β' o⌝` in place of the separate `⌜∀ o, Ok h (hn o)⌝`; (ii) `touchOk J h h' := h' = h ∨
+  ∃ x e c, h' = h.log x e c ∧ h.next ≤ e.start ∧ (writes only .touch) ∧ (cur agrees off .touch) ∧ (no directory at
+  .touch)`. A future multi-entry lender would need its own `Ok`, not a looser `touchOk`.
+- **Decision (defect 3):** (h), coordinator-E #84, reply to 7534329441.
 
 ## 2026-12-08: hNS H7 N2 B2: the slot's `.first` row keys `jd`/`jm` split at one name while `bootstrap` runs, merged back before it returns (proposed, after coordinator-E #84 7506347044 B; awaiting etcd-grove-03)
 
