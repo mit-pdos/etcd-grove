@@ -1141,11 +1141,10 @@ theorem ci_reset_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (Φ
 /-- An entry's writes, under the batch lock, after the post-lock hook: the entry `k` is
 processed and is the last with writes in the buffer; the lock's token comes back. -/
 theorem writes_doneR (γ : ApplyNames) (s : ApplyState) (hp : s.pending = true)
-    (Lk : TLink GF := TLink.triv) (R : IProp GF := iprop(True))
-    (hL : lkStep γ Lk R s { k := s.k, p := s.k, eff := s.k, pending := false } :=
-      by exact lkStep_triv _ _ _ _) :
+    (Lk : TLink GF) (R R' : IProp GF)
+    (hL : R ∗ consLk γ Lk s ⊢ |==> (R' ∗ consLk γ Lk { k := s.k, p := s.k, eff := s.k, pending := false })) :
     inv applyN (consInv γ Rw Lk) ⊢ □ Rw.IR s.k s.k -∗ R -∗ applyThread γ s ={⊤}=∗
-      applyThread γ { k := s.k, p := s.k, eff := s.k, pending := false } ∗ token γ.pend := by
+      applyThread γ { k := s.k, p := s.k, eff := s.k, pending := false } ∗ token γ.pend ∗ R' := by
   iintro #Hinv #Hir' HR Hst
   iinv Hinv with Hi Hclose
   imod Hi with Hi
@@ -1164,7 +1163,7 @@ theorem writes_doneR (γ : ApplyNames) (s : ApplyState) (hp : s.pending = true)
   icases Hrel with ⟨Htok, %Hkp, %Hep, %Hlt⟩
   imod ghostVar_update_halves { k := s.k, p := s.k, eff := s.k, pending := false } $$ Hst Hs
     with ⟨Hst, Hs⟩
-  imod hL $$ [$HR $HL] with HL
+  imod hL $$ [$HR $HL] with ⟨HR', HL⟩
   imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
   · inext
     iapply consInv_close (Lk := Lk) γ l s ({ k := s.k, p := s.k, eff := s.k, pending := false }) mi w (Int.le_refl _) s.k s.k ⟨rfl, rfl⟩
@@ -1185,7 +1184,7 @@ theorem writes_doneR (γ : ApplyNames) (s : ApplyState) (hp : s.pending = true)
     simp only [hk0, ↓reduceIte]
     omega
   imodintro
-  iframe Htok
+  iframe Htok HR'
   iunfold applyThread
   iframe Hcu
   (try rw [hp])
@@ -1255,7 +1254,11 @@ theorem writes_done (γ : ApplyNames) (s : ApplyState) (hp : s.pending = true) :
   · imodintro; itrivial
   ihave Ht0 : (iprop(True) : IProp GF) $$ []
   · itrivial
-  iapply writes_doneR (Rw := TRow.triv) γ s hp $$ Hinv Ht Ht0 Hst
+  imod writes_doneR (Rw := TRow.triv) γ s hp TLink.triv iprop(True) iprop(True) (by
+    iintro ⟨-, -⟩; imodintro; isplitr
+    · itrivial
+    · iapply consLk_triv) $$ Hinv Ht Ht0 Hst with ⟨Hst, Htok, -⟩
+  imodintro; iframe Hst Htok
 
 /-- `skip_doneR` at the trivial image row. -/
 theorem skip_done (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pending = false)

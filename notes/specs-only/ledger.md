@@ -26455,3 +26455,18 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     Reach: `srvChan` goes into the server's `applierFor`/`srvApplyKVW` and `EtcdServer__applyConfChange`'s Spec text, as
     already planned for step 4; no new axiom reach beyond B2's.
   - **Decision.** Pending: coordinator-E (`srvChan`'s text, and `srvBeOwn`'s added conjunct).
+- **Decision (coordinator-E #84 7525801468).** Finding 9's fix as proposed (`SrvLate.γu`, `unbumpWit`, `ixLinkAt`'s last
+  conjunct, `srvChan`'s input and `pend = []` output, `closeId` on `unbumpWit` in place of `hnb`, `doneBumped` swapping the
+  tokens back, `srvBeOwn`/`srvBeOwnLent`'s conjunct); supersedes the earlier `srvChan` text in those two places. `hookSpec`
+  and `getTxPostLockInsideApplyHook.spec` generalized in place; `srvLatePub` defined. Proceed with layer C as one unit.
+- **Layer C steps 2-7 texts (before the Lean edits; beyond the final texts and Finding 9's fix above).** Before → after:
+  - `InvServer.lean`: `hookSpec (γ) (ci) (cl) (TM) (f)` → `hookSpec (γ) (ci) (cl) (TM) (γw : GName) (f)`; its triple's
+    precondition gains `∗ lendHalf γw false` and its postcondition `∗ lendHalf γw false` (the thread's half of the lend flag,
+    what `lkStepR_srvLink_hook` takes and gives back). `InvServer` imports `SrvLink`.
+  - `Spec/.../EtcdServer__getTxPostLockInsideApplyHook.lean`: `∀ (s) (γ) (ci) (cl) (TM), {{ isPkgInit … ∗ isServerCI s γ ci cl }}
+    … {{ (g), RET #g; ⌜g ≠ func.nil⌝ ∗ hookSpec γ ci cl TM #g }}` → `∀ (s) (γ) (ci) (cl) (TM) (γr : SrvRaft) (γw : GName),
+    {{ isPkgInit … ∗ isServerCI s γ ci cl TRow.triv (srvLink γr γw) }} … {{ (g), RET #g; ⌜g ≠ func.nil⌝ ∗
+    hookSpec γ ci cl TM γw #g }}`.
+  - `SrvLink.lean`: new `srvLatePub (γw : GName) (γr : ReadNames) (E : apply.AEnv GF) : IProp GF :=
+    iprop(∃ nm : SrvLate, latePub γw nm ∗ ⌜nm.γs = E.γs ∧ nm.γk = γr.kv ∧ nm.pre = γr.raft.pre ∧ nm.ai0 = γr.raft.ai0⌝)`
+    (persistent); new `unbumpWit (γw : GName) : IProp GF := iprop(∃ nm : SrvLate, latePub γw nm ∗ token nm.γu)`.

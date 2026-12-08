@@ -34,8 +34,8 @@ variable [sem : go.Semantics]
 protocol's state with the entry in flight (`pending = true`, what the bump needs: `au_end_tie_link`) and gives it
 back with, after a non-empty commit, the bump witness (what the entry's close `lkStep_srvLink_doneBumped` takes). -/
 def srvChan (γA : ApplyNames) (γw : GName) : apply.KChan GF :=
-  ⟨ApplyState, fun s => iprop(applyThread γA s ∗ ⌜s.pending = true⌝),
-   fun pend s => iprop(applyThread γA s ∗ (⌜pend = []⌝ ∨ bumpWit γw))⟩
+  ⟨ApplyState, fun s => iprop(applyThread γA s ∗ ⌜s.pending = true⌝ ∗ unbumpWit γw),
+   fun pend s => iprop(applyThread γA s ∗ ((⌜pend = []⌝ ∗ unbumpWit γw) ∨ bumpWit γw))⟩
 
 end defs
 
@@ -75,7 +75,7 @@ theorem envAus_tie_link (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachab
   · -- the server's channel: the apply thread's half at `pending = true` in, back with the bump witness
     iintro !> %log %c %pend %w %x Hw Hwt HI Hnx Hnt %HT #Hwit
     iunfold srvChan at HI
-    icases HI with ⟨HsA, %Hpd⟩
+    icases HI with ⟨HsA, %Hpd, Hu⟩
     ihave #Hnt' : iprop(□ (⌜pend ≠ []⌝ -∗ srvNxT (GF := GF) γr γw (mvcc.commitLog log pend))) $$ [Hnt]
     · by_cases hpe : pend = []
       · iclear Hnt
@@ -86,9 +86,9 @@ theorem envAus_tie_link (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachab
         imodintro
         iintro -
         iexact Hn
-    rw [show (srvChan (GF := GF) γA γw).O pend x = iprop(applyThread γA x ∗ (⌜pend = []⌝ ∨ bumpWit γw)) from rfl]
+    rw [show (srvChan (GF := GF) γA γw).O pend x = iprop(applyThread γA x ∗ ((⌜pend = []⌝ ∗ unbumpWit γw) ∨ bumpWit γw)) from rfl]
     iapply (au_end_tie_link E.Nx E.Cp Hp E.kv E.γ E.γs Fr (mvccLeases E.γ) γt γA Rw γr γw nm hnm x Hpd log c pend w)
-      $$ Hk Hti HiA Hpub Hw Hwt Hnx Hnt' [] Hwit HsA
+      $$ Hk Hti HiA Hpub Hw Hwt Hnx Hnt' [] Hwit HsA Hu
     · ipureintro; exact HT
   isplitr
   · iintro !> %log %c %rev %hrev Hw Hc Hcp

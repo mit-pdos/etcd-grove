@@ -61,14 +61,14 @@ theorem au_end_tie_link (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ 
       □ (⌜pend ≠ []⌝ -∗ srvNxT γr γw (mvcc.commitLog log pend)) -∗
       ⌜pend ≠ [] → ∀ (s : Nat) (T : GMap LeaseItem w64), w = some (s, T) →
         T = itemsOfLog (mvcc.commitLog log pend)⌝ -∗
-      winWit γl w (itemsOfLog (mvcc.commitLog log pend)) -∗ applyThread γA sA -∗
+      winWit γl w (itemsOfLog (mvcc.commitLog log pend)) -∗ applyThread γA sA -∗ unbumpWit γw -∗
         auEnd γ (stAt log c) pend
           iprop(wStQ γs (1 : Qp).half.half.half (mvcc.commitLog log pend) c ∗ winTok γt w ∗
-            applyThread γA sA ∗ (⌜pend = []⌝ ∨ bumpWit γw)) := by
+            applyThread γA sA ∗ ((⌜pend = []⌝ ∗ unbumpWit γw) ∨ bumpWit γw)) := by
   subst hnm
   haveI := fun σ => Hp.2.2.2.2.2.1 γ σ
   haveI := kvStoreInvG_persistent Hp kv γ Nx Cp nm.γs
-  iintro #Hk #Ht #HiA #Hpub Hw Hwt #Hnx #Hnt %HT #Hwit HsA
+  iintro #Hk #Ht #HiA #Hpub Hw Hwt #Hnx #Hnt %HT #Hwit HsA Hu
   iunfold applyThread at HsA
   icases HsA with ⟨Hst1, Hcu⟩
   iunfold kvStoreInvG at Hk
@@ -106,7 +106,7 @@ theorem au_end_tie_link (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ 
       iexists σ
       iframe Hs Hst Hcr Hsl Hnl Hnx1 Hnx2 Hrc Hco
     imodintro
-    iframe Hw1 Hw2 Hwt Hst1 Hcu
+    iframe Hw1 Hw2 Hwt Hst1 Hcu Hu
   · iintro ⟨%Hσ, Hs, #Hrc'⟩
     imod Hclose2 with -
     subst Hσ
@@ -177,7 +177,7 @@ theorem au_end_tie_link (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ 
         iexists σ2
         iframe Hs Hst Hcr Hsl Hnl Hnx1' Hnx2' Hrc2 Hco'
       imodintro
-      iframe Hw1 Hw2 Hwt Hst1 Hcu
+      iframe Hw1 Hw2 Hwt Hst1 Hcu Hu
     · iintro ⟨%Hσ2, Hs⟩
       imod Hclose2 with -
       subst Hσ2
@@ -189,7 +189,16 @@ theorem au_end_tie_link (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ 
       iinv HiA with HA HcA
       imod HA with HA
       icases consInv_srvLink_at γA Rw γr γw nm sA hpd $$ [$Hpub $HA $Hst1] with ⟨Hst1, Hix, HbA⟩
-      icases ixLinkAt_commit γr γw nm sA pend log hpd $$ [$Hpub $Hix $Hnt] with ⟨%x, Hl, Hlb⟩
+      iunfold unbumpWit at Hu
+      icases Hu with ⟨%nmu, #Hpu, Hu⟩
+      ihave #Hpub2 : latePub γw nm $$ []
+      · iexact Hpub
+      iunfold latePub at Hpub2 Hpu
+      icombine Hpub2 Hpu gives %Hnu
+      obtain ⟨-, Hnu⟩ := Hnu
+      have Hnu' := Option.some_inj.mp Hnu
+      subst nmu
+      icases ixLinkAt_commit γr γw nm sA pend log hpd $$ [$Hpub $Hix $Hnt $Hu] with ⟨%x, Hl, Hlb⟩
       ihave %Hagl := ghostVar_agree nm.γs.st _ _ _ _ $$ Hw1 Hl
       subst x
       ihave Hq8 := (ghostVar_split_half nm.γs.st (1 : Qp).half.half _).2 $$ [Hw1 Hl]
