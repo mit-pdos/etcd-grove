@@ -10,11 +10,14 @@ step 2 of its order of work). Lean-first (no Rocq counterpart). No users yet: th
   same deadline, `keepAnchor`, so `E` is the max of both: a lower bound valid against every later reading of the
   boot, by `reachBound_le`), and the TTL `t` (seconds). `Promote` records one
   entry per lease, its final expiry, when it releases the lock (the pile-up loop's intermediate values are seen
-  by nobody), so within an epoch the entries only grow (`epochMono`).
-- **The seal's algebra**: with `epochMono`, every entry of an epoch is at most its last one
-  (`le_lastInEpoch`), so a seal at the last entry bounds every entry of the epoch.
-- **L1, the floor** (`epochFloor`): after a promote entry of epoch `ε`, every entry of `ε` is at least the
-  epoch's start `τs + (D + t)/(1+ρ)`; kept by appends (`epochFloor_snoc`).
+  by nobody), so within an epoch the entries only grow (`epochMono`), per segment (from the lease's last grant within
+  the epoch: a re-grant of a revoked id in the same epoch may start lower; ruling 2 of #90 7522595641).
+- **The seal's algebra**: with `epochMono`, every entry of an epoch's current segment is at most its last one
+  (`le_lastInEpoch`), so a seal at the last entry bounds every entry of the segment.
+- **L1, the floor** (`epochFloor`), per segment (ruling 2, #90 7522595641): when the current segment of epoch `ε`
+  (from the lease's last grant within `ε`, `segIn`) starts with a promote entry, every entry of it is at least the
+  epoch's start `τs + (D + t)/(1+ρ)`; kept by appends (`epochFloor_snoc`); the seal's entry is in it
+  (`epochFloor_last`).
 - **The floor's arithmetic**: from the monotonic clock to real time (`reachBound_floor`, by the drift bound);
   `Promote`'s pile-up refresh never below `s` (`pile_floor_case1`, `pile_floor_case2`, with the near-order
   `e_b − e_p ≤ T1 − T0` of `sort.«Sort».wp_gapLess` and B1's two-sided bound on `delay` as hypotheses, `lo`
@@ -109,19 +112,11 @@ structure LessorTimeNames where
 /-- The entries of epoch `ε`, in order. -/
 def entriesIn (h : List XEntry) (ε : Nat) : List XEntry := h.filter (fun x => x.ep = ε)
 
-/-- **Within an epoch the entries only grow.** -/
-def epochMono (h : List XEntry) : Prop :=
-  ∀ ε, (entriesIn h ε).Pairwise (fun x y => x.E ≤ y.E)
-
 /-- The last entry of epoch `ε` (the current expiry while the epoch lasts). -/
 def lastInEpoch (h : List XEntry) (ε : Nat) : Option XEntry := (entriesIn h ε).getLast?
 
 /-- The first entry of epoch `ε` (`Promote`'s, or `Grant`'s for a lease granted in the epoch). -/
 def firstInEpoch (h : List XEntry) (ε : Nat) : Option XEntry := (entriesIn h ε).head?
-
-/-- The lease was in the map when epoch `ε` began: its first entry of `ε` is `Promote`'s. -/
-def promotedIn (h : List XEntry) (ε : Nat) : Prop :=
-  ∃ x, firstInEpoch h ε = some x ∧ x.kind = .promote
 
 theorem entriesIn_snoc_eq (h : List XEntry) (x : XEntry) :
     entriesIn (h ++ [x]) x.ep = entriesIn h x.ep ++ [x] := by
@@ -142,22 +137,129 @@ theorem firstInEpoch_snoc_ne (h : List XEntry) (x : XEntry) (ε : Nat) (hne : x.
     firstInEpoch (h ++ [x]) ε = firstInEpoch h ε := by
   simp [firstInEpoch, entriesIn_snoc_ne h x ε hne]
 
-/-- An append keeps the first entry of an epoch that had one. -/
-theorem firstInEpoch_snoc_some (h : List XEntry) (x y : XEntry) (ε : Nat) (hy : firstInEpoch h ε = some y) :
-    firstInEpoch (h ++ [x]) ε = some y := by
-  by_cases hne : x.ep = ε
-  · subst hne
-    unfold firstInEpoch at hy ⊢
-    rw [entriesIn_snoc_eq]
-    cases hl : entriesIn h x.ep with
-    | nil => rw [hl] at hy; simp at hy
-    | cons a l => rw [hl] at hy; simpa using hy
-  · rw [firstInEpoch_snoc_ne h x ε hne, hy]
+/-- One step of `lastSeg`: a grant starts a new segment. -/
+def segStep (s : List XEntry) (x : XEntry) : List XEntry := if x.kind = .grant then [x] else s ++ [x]
 
-theorem promotedIn_snoc (h : List XEntry) (x : XEntry) (ε : Nat) (hp : promotedIn h ε) :
-    promotedIn (h ++ [x]) ε := by
-  obtain ⟨y, hy, hk⟩ := hp
-  exact ⟨y, firstInEpoch_snoc_some h x y ε hy, hk⟩
+/-- **The last segment** of a list of entries (ruling 2 of #90 7522595641: the floor per segment): the entries
+from its last `.grant` on (all of them if it has none). A re-grant of a revoked id in the same epoch (a client may
+grant with an explicit ID, `v3_server.go:435-439`) starts a new segment. -/
+def lastSeg (l : List XEntry) : List XEntry := l.foldl segStep []
+
+theorem lastSeg_nil : lastSeg [] = [] := rfl
+
+theorem lastSeg_snoc (l : List XEntry) (x : XEntry) :
+    lastSeg (l ++ [x]) = if x.kind = .grant then [x] else lastSeg l ++ [x] := by
+  simp [lastSeg, segStep, List.foldl_append]
+
+/-- The last entry of a list is in its last segment. -/
+theorem getLast_mem_lastSeg {l : List XEntry} {y : XEntry} (hy : l.getLast? = some y) : y ∈ lastSeg l := by
+  suffices ∀ s, y ∈ l.foldl segStep s from this []
+  induction l with
+  | nil => simp at hy
+  | cons a t ih =>
+    intro s
+    rw [List.foldl_cons]
+    cases t with
+    | nil =>
+      simp only [List.getLast?_singleton, Option.some.injEq] at hy
+      subst hy
+      simp only [List.foldl_nil, segStep]; split <;> simp
+    | cons b t' =>
+      exact ih (by simpa [List.getLast?_cons] using hy) _
+
+/-- The current segment of epoch `ε` in the history `h`: the entries of `ε` from the lease's last grant within
+`ε` (`lastSeg`). -/
+def segIn (h : List XEntry) (ε : Nat) : List XEntry := lastSeg (entriesIn h ε)
+
+/-- The first entry of the current segment of epoch `ε` (`Promote`'s, or the segment's grant). -/
+def segFirst (h : List XEntry) (ε : Nat) : Option XEntry := (segIn h ε).head?
+
+/-- The lease was in the map when epoch `ε` began, and has not been granted again since in `ε`: the first entry
+of `ε`'s current segment is `Promote`'s. -/
+def promotedIn (h : List XEntry) (ε : Nat) : Prop :=
+  ∃ x, segFirst h ε = some x ∧ x.kind = .promote
+
+/-- **Within a segment of an epoch the entries only grow** (per segment, as L1, ruling 2 of #90 7522595641: a
+re-grant of a revoked id in the epoch may start below the old segment's entries). -/
+def epochMono (h : List XEntry) : Prop :=
+  ∀ ε, (segIn h ε).Pairwise (fun x y => x.E ≤ y.E)
+
+theorem lastSeg_getLast (l : List XEntry) : (lastSeg l).getLast? = l.getLast? := by
+  suffices ∀ s, (l.foldl segStep s).getLast? = (s ++ l).getLast? by simpa [lastSeg] using this []
+  induction l with
+  | nil => intro s; simp
+  | cons a t ih =>
+    intro s
+    rw [List.foldl_cons, ih]
+    cases t with
+    | nil => simp [segStep]; split <;> simp
+    | cons b t' =>
+      simp only [List.getLast?_append]
+      cases hz : (b :: t').getLast? with
+      | none => simp at hz
+      | some z => simp only [List.getLast?_cons_cons, hz, Option.some_or]
+
+/-- The epoch's last entry is its current segment's. -/
+theorem segIn_getLast (h : List XEntry) (ε : Nat) : (segIn h ε).getLast? = lastInEpoch h ε := by
+  simp [segIn, lastInEpoch, lastSeg_getLast]
+
+theorem segIn_snoc_ne (h : List XEntry) (x : XEntry) (ε : Nat) (hne : x.ep ≠ ε) :
+    segIn (h ++ [x]) ε = segIn h ε := by
+  simp [segIn, entriesIn_snoc_ne h x ε hne]
+
+/-- **The epoch's last entry is in its current segment** (the seal's entry: L1 bounds it). -/
+theorem lastInEpoch_mem_segIn {h : List XEntry} {ε : Nat} {y : XEntry} (hy : lastInEpoch h ε = some y) :
+    y ∈ segIn h ε :=
+  getLast_mem_lastSeg hy
+
+/-- An append of an entry of `ε` that is not a grant keeps the segment's first entry. -/
+theorem segFirst_snoc_some (h : List XEntry) (x y : XEntry) (hk : x.kind ≠ .grant) (hy : segFirst h x.ep = some y) :
+    segFirst (h ++ [x]) x.ep = some y := by
+  unfold segFirst segIn at hy ⊢
+  rw [entriesIn_snoc_eq, lastSeg_snoc]; simp only [hk, ↓reduceIte]
+  cases hl : lastSeg (entriesIn h x.ep) with
+  | nil => rw [hl] at hy; simp at hy
+  | cons a l => rw [hl] at hy; simpa using hy
+
+/-- **The segment's index** in epoch `ε`: the number of grants of the lease within `ε` so far. A seal is keyed by
+it (`sealOk`), so that a re-grant of a revoked id in the epoch, which starts a new segment, is not stopped by the old
+segment's seal. -/
+def segIdx (h : List XEntry) (ε : Nat) : Nat := (entriesIn h ε).countP (fun x => x.kind = .grant)
+
+theorem segIdx_snoc_eq (h : List XEntry) (x : XEntry) :
+    segIdx (h ++ [x]) x.ep = segIdx h x.ep + (if x.kind = .grant then 1 else 0) := by
+  simp [segIdx, entriesIn_snoc_eq, List.countP_append]
+
+theorem segIdx_snoc_ne (h : List XEntry) (x : XEntry) (ε : Nat) (hne : x.ep ≠ ε) :
+    segIdx (h ++ [x]) ε = segIdx h ε := by
+  simp [segIdx, entriesIn_snoc_ne h x ε hne]
+
+/-- **The seals of a lease's history** `h` (`sl ε n`: the seal of its segment `n` of epoch `ε`, if any): every seal
+is of a segment that exists, and the current segment's seal is the epoch's last entry (no entry follows it). -/
+def sealOk (sl : Nat → Nat → Option XEntry) (h : List XEntry) : Prop :=
+  ∀ ε n x, sl ε n = some x → n ≤ segIdx h ε ∧ (segIdx h ε = n → lastInEpoch h ε = some x)
+
+theorem sealOk_nil (sl : Nat → Nat → Option XEntry) (hn : ∀ ε n, sl ε n = none) : sealOk sl [] := by
+  intro ε n x hx; rw [hn] at hx; cases hx
+
+/-- An append keeps the seals: a grant starts a new segment (no seal of it yet); any other entry needs its
+segment unsealed. -/
+theorem sealOk_snoc (sl : Nat → Nat → Option XEntry) (h : List XEntry) (x : XEntry) (hs : sealOk sl h)
+    (hns : x.kind ≠ .grant → sl x.ep (segIdx h x.ep) = none) : sealOk sl (h ++ [x]) := by
+  intro ε n y hy
+  obtain ⟨hn, hl⟩ := hs ε n y hy
+  by_cases hε : x.ep = ε
+  · subst hε
+    rw [segIdx_snoc_eq]
+    by_cases hk : x.kind = .grant
+    · simp only [hk, ↓reduceIte]
+      exact ⟨by omega, fun h' => by omega⟩
+    · simp only [hk, ↓reduceIte, Nat.add_zero]
+      refine ⟨hn, fun h' => ?_⟩
+      subst h'
+      rw [hns hk] at hy; cases hy
+  · rw [segIdx_snoc_ne h x ε hε, lastInEpoch_snoc_ne h x ε hε]
+    exact ⟨hn, hl⟩
 
 /-- In a list sorted by `E`, every element is at most the last. -/
 theorem pw_le_last {l : List XEntry} (hp : l.Pairwise (fun x y => x.E ≤ y.E)) {a y : XEntry} (ha : a ∈ l)
@@ -176,31 +278,37 @@ theorem pw_le_last {l : List XEntry} (hp : l.Pairwise (fun x y => x.E ≤ y.E)) 
       · exact hp.1 y (List.mem_of_getLast? hy')
       · exact ih hp.2 ha' hy'
 
-/-- An append keeps `epochMono` when the new entry is at least its epoch's last one. -/
+/-- An append keeps `epochMono` when the new entry is a grant (a new segment) or at least its epoch's last one. -/
 theorem epochMono_snoc (h : List XEntry) (x : XEntry) (hm : epochMono h)
-    (hx : ∀ y, lastInEpoch h x.ep = some y → y.E ≤ x.E) : epochMono (h ++ [x]) := by
+    (hx : x.kind ≠ .grant → ∀ y, lastInEpoch h x.ep = some y → y.E ≤ x.E) : epochMono (h ++ [x]) := by
   intro ε
   by_cases hne : x.ep = ε
-  · rw [← hne, entriesIn_snoc_eq, List.pairwise_append]
-    refine ⟨hm x.ep, List.pairwise_singleton _ _, ?_⟩
-    intro a ha b hb
-    rw [List.mem_singleton] at hb
-    rw [hb]
-    cases hl : (entriesIn h x.ep).getLast? with
-    | none =>
-      have : entriesIn h x.ep = [] := List.getLast?_eq_none_iff.mp hl
-      rw [this] at ha; cases ha
-    | some y =>
-      have hyx : y.E ≤ x.E := hx y (by simpa [lastInEpoch] using hl)
-      have hay : a.E ≤ y.E := pw_le_last (hm x.ep) ha hl
-      grind
-  · rw [entriesIn_snoc_ne h x ε hne]; exact hm ε
+  · subst hne
+    have hseg : segIn (h ++ [x]) x.ep = if x.kind = .grant then [x] else segIn h x.ep ++ [x] := by
+      simp only [segIn]; rw [entriesIn_snoc_eq, lastSeg_snoc]
+    rw [hseg]
+    split
+    · exact List.pairwise_singleton _ _
+    · rename_i hk
+      rw [List.pairwise_append]
+      refine ⟨hm x.ep, List.pairwise_singleton _ _, ?_⟩
+      intro a ha b hb
+      rw [List.mem_singleton] at hb
+      rw [hb]
+      cases hl : (segIn h x.ep).getLast? with
+      | none =>
+        have : segIn h x.ep = [] := List.getLast?_eq_none_iff.mp hl
+        rw [this] at ha; cases ha
+      | some y =>
+        have hyx : y.E ≤ x.E := hx hk y (by rw [← segIn_getLast]; exact hl)
+        have hay : a.E ≤ y.E := pw_le_last (hm x.ep) ha hl
+        grind
+  · rw [segIn_snoc_ne h x ε hne]; exact hm ε
 
-/-- **Every entry of an epoch is at most its last one** (the seal's bound). -/
-theorem le_lastInEpoch (h : List XEntry) (x y : XEntry) (hm : epochMono h) (hx : x ∈ h)
-    (hy : lastInEpoch h x.ep = some y) : x.E ≤ y.E := by
-  have hxe : x ∈ entriesIn h x.ep := by simp [entriesIn, hx]
-  exact pw_le_last (hm x.ep) hxe hy
+/-- **Every entry of an epoch's current segment is at most the epoch's last one** (the seal's bound). -/
+theorem le_lastInEpoch (h : List XEntry) (x y : XEntry) (hm : epochMono h) (hx : x ∈ segIn h x.ep)
+    (hy : lastInEpoch h x.ep = some y) : x.E ≤ y.E :=
+  pw_le_last (hm x.ep) hx (by rw [segIn_getLast]; exact hy)
 
 /-! ### L1, the floor -/
 
@@ -208,36 +316,47 @@ theorem le_lastInEpoch (h : List XEntry) (x y : XEntry) (hm : epochMono h) (hx :
 def floorOk (τs : Rat) (D : Int) (x : XEntry) : Prop :=
   τs + ((D + x.t * 1000000000 : Int) : Rat) / (1 + rho) ≤ x.E
 
-/-- **L1**: after a promote entry of epoch `ε`, every entry of `ε` is at least the floor. -/
+/-- **L1, per segment** (ruling 2 of #90 7522595641): when the current segment of epoch `ε` starts with a promote
+entry (the lease was in the map when `ε` began and has not been granted again in `ε`), every entry of the segment is
+at least the floor. A segment started by a grant (a re-grant of a revoked id in `ε`) is not bound by it. -/
 def epochFloor (h : List XEntry) (ε : Nat) (τs : Rat) (D : Int) : Prop :=
-  promotedIn h ε → ∀ x ∈ entriesIn h ε, floorOk τs D x
+  promotedIn h ε → ∀ x ∈ segIn h ε, floorOk τs D x
 
-/-- An append keeps L1 when the new entry is of another epoch or at least the floor. -/
+/-- **L1 at the seal**: the epoch's last entry of a promoted segment is at least the floor. -/
+theorem epochFloor_last {h : List XEntry} {ε : Nat} {τs : Rat} {D : Int} {y : XEntry} (hf : epochFloor h ε τs D)
+    (hp : promotedIn h ε) (hy : lastInEpoch h ε = some y) : floorOk τs D y :=
+  hf hp y (lastInEpoch_mem_segIn hy)
+
+/-- An append keeps L1 when the new entry is of another epoch or at least the floor (vacuous for a grant, which
+starts a new segment). -/
 theorem epochFloor_snoc (h : List XEntry) (x : XEntry) (ε : Nat) (τs : Rat) (D : Int)
     (hf : epochFloor h ε τs D) (hx : x.ep = ε → promotedIn (h ++ [x]) ε → floorOk τs D x) :
     epochFloor (h ++ [x]) ε τs D := by
   intro hp y hy
   by_cases hne : x.ep = ε
   · subst hne
-    rw [entriesIn_snoc_eq] at hy
-    rcases List.mem_append.mp hy with hy | hy
-    · -- the epoch was promoted before the append (it had a first entry)
-      have hp' : promotedIn h x.ep := by
-        obtain ⟨z, hz, hk⟩ := hp
-        refine ⟨z, ?_, hk⟩
-        unfold firstInEpoch at hz ⊢
-        rw [entriesIn_snoc_eq] at hz
-        cases hl : entriesIn h x.ep with
-        | nil => rw [hl] at hy; cases hy
-        | cons a l => rw [hl] at hz; simpa using hz
-      exact hf hp' y hy
-    · simp only [List.mem_singleton] at hy
-      subst hy
-      exact hx rfl hp
-  · rw [entriesIn_snoc_ne h x ε hne] at hy
+    have hseg : segIn (h ++ [x]) x.ep = if x.kind = .grant then [x] else segIn h x.ep ++ [x] := by
+      simp only [segIn]; rw [entriesIn_snoc_eq, lastSeg_snoc]
+    rw [hseg] at hy
+    split at hy
+    · simp only [List.mem_singleton] at hy; subst hy; exact hx rfl hp
+    · rename_i hk
+      rcases List.mem_append.mp hy with hy | hy
+      · -- the segment was promoted before the append (it had a first entry)
+        have hp' : promotedIn h x.ep := by
+          obtain ⟨z, hz, hzk⟩ := hp
+          refine ⟨z, ?_, hzk⟩
+          unfold segFirst at hz ⊢
+          rw [hseg] at hz; simp only [hk, ↓reduceIte] at hz
+          cases hl : segIn h x.ep with
+          | nil => rw [hl] at hy; cases hy
+          | cons a l => rw [hl] at hz; simpa using hz
+        exact hf hp' y hy
+      · simp only [List.mem_singleton] at hy; subst hy; exact hx rfl hp
+  · rw [segIn_snoc_ne h x ε hne] at hy
     have hp' : promotedIn h ε := by
       obtain ⟨z, hz, hk⟩ := hp
-      exact ⟨z, by rwa [firstInEpoch_snoc_ne h x ε hne] at hz, hk⟩
+      exact ⟨z, by rwa [segFirst, segIn_snoc_ne h x ε hne] at hz, hk⟩
     exact hf hp' y hy
 
 /-! ### The floor's arithmetic -/

@@ -750,13 +750,14 @@ instance xhistLb_persistent (γl : GName) (id : w64) (h : List XEntry) :
 def xhistAuth (γl : GName) (id : w64) (q : Qp) (h : List XEntry) : IProp GF :=
   iprop(∃ (γt : LessorTimeNames) (γh : GName), lessorPinT γl γt ∗ id ↪[γt.xh]□ γh ∗ monoListAuthOwn γh q h)
 
-/-- **An `Expired` reading sealed the lease `id`'s epoch `ε` at the entry `x`** (persistent): `x` was its
-last entry of `ε`, and the clock had passed it. -/
-def sealed (γl : GName) (id : w64) (ε : Nat) (x : XEntry) : IProp GF :=
-  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ (id, ε) ↪[γt.sl]□ x)
+/-- **An `Expired` reading sealed the lease `id`'s segment `n` of epoch `ε` at the entry `x`** (persistent): `x`
+was its last entry of `ε`, and the clock had passed it. (Ruling 2 of #90 7522595641: per segment, `segIdx`, so that
+a re-grant of the revoked id in `ε` starts unsealed.) -/
+def sealed (γl : GName) (id : w64) (ε n : Nat) (x : XEntry) : IProp GF :=
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ (id, ε, n) ↪[γt.sl]□ x)
 
-instance sealed_persistent (γl : GName) (id : w64) (ε : Nat) (x : XEntry) :
-    Persistent (sealed (GF := GF) γl id ε x) := by
+instance sealed_persistent (γl : GName) (id : w64) (ε n : Nat) (x : XEntry) :
+    Persistent (sealed (GF := GF) γl id ε n x) := by
   unfold sealed; infer_instance
 
 /-- **A refresh's token** (persistent): `x` is an entry of the lease `id`'s history, of epoch `ε`, a renewal's
@@ -858,18 +859,20 @@ half the authority of the histories' names `H` and half of each history (the oth
 `lessorTimeMu`; milestone 2e), the authorities of the seals `Sl`, of the
 epochs' ends `Ee` and starts `Es`; each history's facts (`xhistOk`); each seal the last entry of its epoch in its
 lease's (current) history, which the clock has passed (milestone 2e: stated in the history's own clause, so that
-an append to a sealed epoch must refute the seal; until then over a lower bound of the history, which did not). (Milestone 2a) A seal also records what minting it took and what
+an append to a sealed epoch must refute the seal; until then over a lower bound of the history, which did not);
+per segment of the epoch (`sealOk`, keyed by `segIdx`; ruling 2 of #90 7522595641), so that a grant, which starts a
+new segment, needs refute none. (Milestone 2a) A seal also records what minting it took and what
 `Renew`'s re-check refutes it with: the premise `leasesNoExpiry` is false (an `Expired` reading found the lease
 past), and its entry's monotonic value below `2^62` (a
 no-mono entry, `m ≥ 2^62`, is never sealed). -/
 def lessorTimeInv (γl : GName) (γt : LessorTimeNames) : IProp GF :=
-  iprop(∃ (H : GMap w64 GName) (Sl : GMap (w64 × Nat) XEntry) (Ee : GMap Nat Unit)
+  iprop(∃ (H : GMap w64 GName) (Sl : GMap (w64 × Nat × Nat) XEntry) (Ee : GMap Nat Unit)
       (Es : GMap Nat (Rat × Int × Int)),
     ghostMapAuth γt.xh (1 : Qp).half H ∗ ghostMapAuth γt.sl 1 Sl ∗ ghostMapAuth γt.ee 1 Ee ∗
     ghostMapAuth γt.es 1 Es ∗
     ([∗map] id ↦ γh ∈ H, ∃ h : List XEntry, monoListAuthOwn γh (1 : Qp).half h ∗ xhistOk γl id h Es ∗
-      ⌜∀ (ε : Nat) (x : XEntry), Sl.lookup (id, ε) = some x → lastInEpoch h ε = some x⌝) ∗
-    ⌜∀ (k : w64 × Nat) (x : XEntry), Sl.lookup k = some x → (H.lookup k.1).isSome⌝ ∗
+      ⌜sealOk (fun ε n => Sl.lookup (id, ε, n)) h⌝) ∗
+    ⌜∀ (k : w64 × Nat × Nat) (x : XEntry), Sl.lookup k = some x → (H.lookup k.1).isSome⌝ ∗
     ([∗map] _k ↦ x ∈ Sl, xClockPast x.m ∗ ⌜¬ leasesNoExpiry ∧ x.m < 2 ^ 62⌝))
 
 /-- The words of an expiry the time ghost records (`xe`): its wall and monotonic words, what `IsZero`, `hasMono`

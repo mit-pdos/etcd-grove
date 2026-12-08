@@ -115,7 +115,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   -- the saved predicates
   imod (mono_nat_own_alloc (GF := GF) 0) with ⟨%γep, Hep, -⟩
   imod (ghost_map_alloc_empty (GF := GF) (K := w64) (V := GName)) with ⟨%γxh, Hxh⟩
-  imod (ghost_map_alloc_empty (GF := GF) (K := w64 × Nat) (V := XEntry)) with ⟨%γsl, Hsl⟩
+  imod (ghost_map_alloc_empty (GF := GF) (K := w64 × Nat × Nat) (V := XEntry)) with ⟨%γsl, Hsl⟩
   imod (ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit)) with ⟨%γee, Hee⟩
   imod (ghost_map_insert_persist (GF := GF) (m := (∅ : GMap Nat Unit)) 0 () rfl) $$ Hee with ⟨Hee, #Hee0⟩
   imod (ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Rat × Int × Int)) with ⟨%γes, Hes⟩

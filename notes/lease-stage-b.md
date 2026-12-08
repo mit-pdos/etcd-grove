@@ -15,6 +15,13 @@ closes the `KV-DEP: §10` `sorry` of `EtcdServer.revokeExpiredLease.wp_proof` wi
 without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrimary.wp_proof` proves.
 
 **Revisions.**
+- r5 (2026-12-08, ruling 2 of #90 7522595641, option (i)): **per segment.** A client may grant with an explicit ID,
+  one it just revoked, within the same epoch (`EtcdServer.LeaseGrant`, `v3_server.go:435-439`, picks an ID only for
+  `r.ID == NoLease`), so "`id` is never re-granted" is false of etcd. An epoch's entries of a lease are cut into
+  **segments** at each `.grant` (`segIn`: from the lease's last grant within the epoch; `segIdx`: the grants so far).
+  L1 (`epochFloor`), (mono) (`epochMono`) and the seals (`sealOk`, keyed `(id, ε, segIdx)`) are per segment
+  (`LessorTime.lean`, `InvLessor.lean`): a re-grant may start below the old segment (a shorter TTL) and is not
+  stopped by the old segment's seal. §4's "Per segment" says what this asks of the server side.
 - r1 (`d1c64b5e46`), r1.1 (`ddf38d23e8`: no `pile` kind; the `KVNames.clk`/`lp` tie).
 - r4: N1 on etcd-grove-03's formulation (#84 7515748836): the tokens stay in the cluster invariant, a spent claim
   records `monoNatLbOwn pf_m j` over a per-member persisted-index floor in `srvKB`; r3's homes and moves dropped.
@@ -237,7 +244,9 @@ def lessorTimeInv (γl : GName) : IProp GF := iprop(∃ (H : GMap w64 (List XEnt
 where (all in `LessorTime.lean`, step 2):
 - `epochMono h`: the entries of each epoch, in order, have growing `E`;
 - `lastInEpoch`/`firstInEpoch`: the last/first entry with that epoch; `promotedIn h ε`: the first is `.promote`;
-- `epochFloor h ε τs D := promotedIn h ε → ∀ x ∈ entriesIn h ε, τs + (D + x.t·10^9)/(1+ρ) ≤ x.E`;
+- `epochFloor h ε τs D := promotedIn h ε → ∀ x ∈ segIn h ε, τs + (D + x.t·10^9)/(1+ρ) ≤ x.E` (r5: per segment,
+  `segIn h ε` the entries of `ε` from the lease's last grant within `ε`, `promotedIn` its first being `.promote`;
+  `epochMono` and the seals likewise per segment);
 - `(seal)` with `(mono)` gives that no `ε` entry follows a seal of `ε`. A writer that would append one has just
   read the clock below `x.m` (`Renew`'s re-check, `ls:470`), while the seal holds `machineClockLb x.m`. That
   contradicts the boot's monotonic clock (`machineClockLb_le_readAU`, S2's `machineHist` fact; to check).
@@ -688,12 +697,33 @@ theorem grantMint (γk : KVNames) (id : w64) (τ0 : Rat) (t : w64) (P : List Ent
 
 ## 4. L1 and (iii) over the new ghost
 
-**L1 (the floor).** For a lease `id` whose first entry of epoch `ε` is `.promote`, every entry of `ε` has
+**L1 (the floor).** (r5: per segment, below.) For a lease `id` whose current segment of epoch `ε` starts with a
+`.promote` entry, every entry of that segment has
 `x.E ≥ τs + (D + x.t)/(1+ρ)`, where `epochStart γl ε τs ms D` holds (`epochFloor`). Each writer keeps it:
 - `Promote`: its one entry per lease, at a reading `τa ≥ τs`, the first loop's value or the pile-up's (§2.2);
 - `refreshKeepLater`: the new value is later than the last entry (`reachBound_later_ge`), the kept one has
   `E ≥ E_o` (`keepAnchor_ge_old`) [H1];
-- `Grant`: a different first kind, so not constrained (`epochFloor_snoc`).
+- `Grant`: a different first kind, so not constrained (`epochFloor_snoc`): it starts a new segment.
+
+**Per segment (r5, ruling 2 of #90 7522595641).** A grant of an id within epoch `ε` (a client's explicit ID, possibly
+one it revoked in `ε`) starts a new segment of `ε`; L1, (mono) and the seal are the current segment's
+(`epochFloor`, `epochMono`, `sealOk` keyed `(id, ε, segIdx h ε)`; `epochFloor_last`: the seal's entry, the epoch's
+last, is in the current segment). **The client guarantee still follows** (checked 2026-12-08): a grant at local time
+`τ0` is safe until `promiseUntil τ0 TTL`, measured from that grant's segment. At the expiry revoke of `id`, sealed at
+`xs` (the current segment `n` of `ε`), take a promise `(k, X)` of the **current incarnation** of `id` (the one whose
+grant is the last grant of `id` in the log):
+- `k = ε`, the stamp arm: the incarnation's grant is in `ε`, its `.grant` entry starts segment `n` with
+  `E ≥ promiseUntil τ0 t` (Grant's post), and (mono) in segment `n` gives `≤ xs.E ≤ τn`;
+- `k = ε`, a renewal: its `renewTok` entry is in segment `n` (no grant since, same incarnation), so `≤ xs.E`;
+- `k < ε`, the incarnation granted in `ε` (`n`'s first entry `.grant`): its payload `Wg id ε` and the witness's
+  `Pw` (claim `k < ε`, the incarnation live) contradict as below, the grant being this incarnation's;
+- `k < ε`, the incarnation older than `ε` (segment `n = 0`, promoted): L1 on it, as below.
+What this asks of the server side (not built yet): promises are **per incarnation** (`promiseInvK`'s list keyed by
+`(id, grant index)`, or emptied at the revoke; the witness of `validUntilUnderK` names the incarnation's grant), and
+`renewTok` records its segment. A promise of an older incarnation is void: that incarnation was revoked through the
+log (its keys deleted with it), so the expiry revoke of the new one owes it nothing. **Driver coverage:** the lease
+workload (`examples/etcd/dist/leasetiming`) grants through `clientv3.Lease.Grant`, which sends no ID, so it never
+re-grants an explicit ID; per the ruling the driver is not changed (a change needs Upamanyu).
 
 The cross-boot clause of revision 3 ("L1's clock") holds because histories do not survive a restart. `NewLessor`
 allocates a fresh `γl` per boot, and `eo` names the boot's lessor (once per claim, H2).
@@ -707,8 +737,8 @@ allocates a fresh `γl` per boot, and `eo` names the boot's lessor (once per cla
 - **granted** `id` (first entry of `ε` is `.grant`): its payload `Wg id ε` gives that `id` is not live at
   `claimPrefix P ε` and is live at `P`. The promise's witness gives `Pw` with `kvClaim Pw = k < ε` and `id` live.
   Prefixes of one log are ordered, and `kvClaim` is monotone, so `Pw ⊑ claimPrefix P ε`. `id` live at `Pw`
-  needs its grant in `Pw`, and `id` is never re-granted (`kvGrantIds`), so it is live at `claimPrefix P ε`. That
-  is a contradiction.
+  needs its grant in `Pw`; (r5) that grant is the incarnation's (the witness names it), so the incarnation is live at
+  `claimPrefix P ε`. That is a contradiction. (Until r5: "`id` is never re-granted (`kvGrantIds`)", false of etcd.)
 
 **Where each is held:**
 
@@ -746,7 +776,7 @@ Each case ends with `realTimeLbK γk X` from `realTimeLb τn` (`γk.clk` the clo
 | `forever` in `Demote` | `ls:581` | No entry; histories stay; the expiry tie's first arm. `epochEnded γl ε` persisted at `ls:587-590`. A later `Renew` with the old `demotec` is refused (`ls:454`). A forever lease is never `Expired` (`ls:502`, `Remaining = MaxInt64`). |
 | `forever` in `Recover` | `ls:641-650`, `:861-870` | Demoted lessor (`epochEnded`), new map; `remainingTTL` loaded from the bucket, `0` [H4]. An id recovered again keeps its history (a ghost map entry); its entries are of earlier epochs only. |
 | `Checkpoint` / `remainingTTL` | `ls:372-388` | Sets `remainingTTL` whatever `cp` is (`ls:378`) and may persist it: `rem = 0` by its new premise, which apply's caller meets because the server admits no `LeaseCheckpoint` [H4]. |
-| `Revoke` | `ls:331-370` | No expiry write. `delete` at `ls:360` under the lock; the history remains (the id is never re-granted). The lease stays renewable between `:342` and `:358`; harmless. |
+| `Revoke` | `ls:331-370` | No expiry write. `delete` at `ls:360` under the lock; the history remains (r5: a re-grant of the id in the epoch starts a new segment of it). The lease stays renewable between `:342` and `:358`; harmless. |
 | `revokeExpiredLease`'s reading | `lp:350`, `:354` | Mints `sealed (L, ε)` under `RLock`; `c ≤ ε` from `Expired`'s post [M1]. |
 | `leasePromote` / `leaseDemote` | `lp:129-146` | The token spent to `n ↪[eo]□ some γl` before `Promote` [H2, M2]; `Promote` before `Store(n)`; `Store(0)` before `Demote`; both under `leasePrimaryMu`. `srvLeaseClaimInv`'s `m ≠ 0 → epochLb γl m ∗ m ↪ γl` is kept. |
 | `ApplyLeasePrimary`'s `ForceCommit` | `lp:98` | Persists the consistent index past the claim's entry: the token leaves the durable invariant [H2]. |
