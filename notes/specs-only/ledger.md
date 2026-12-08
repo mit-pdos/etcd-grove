@@ -26635,6 +26635,24 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   - **Decided (E, #84 7531960919).** F11-a: `closeOk c rq log lg T X l := ∃ oc, chainStep backendStep c rq log oc ∧ X oc ∧
     (lg = true → leaseExactL T rq log oc) ∧ oc.logAfter log = l`, `X : Outcome → Prop`; non-KV writers and the replay pass
     `fun _ => True`, the server `kvOutLT …`. Supersedes Finding 10's `closeOk` text.
+- **Finding 11 implementation texts (2026-12-08, `d6-r2-wip/2026-12-08`; beyond the decided `closeOk` text).** Before → after:
+  - `apply/Chain.lean`: `csContractK Ch c rq log lg T P f Pre Q Post` → `… lg T (X : Outcome → Prop) P f Pre Q Post` (both arms of
+    its close at `closeOk c rq log lg T X`); `cPreK v3 Ch c rq log lg T …` → `… lg T X …`; `mPreAt E Ch c a info rq log T Pre Q Post`
+    → `… log T X Pre Q Post` (its contract at `true T X`); `mPreK E Ch c a info rq log Pre Q Post` → `… log X Pre Q Post` (at
+    `false [] X`); `kvOwnPre v3 E Ch c rq log T Pre Q Post` → `… log T X Pre Q Post` (`cPreK v3 … E.lg T X`); `putPre`/`txnPre`
+    pass `mPreAt … T (fun _ => True)`, `deletePre`/`revokePre` `mPreK … (fun _ => True)`.
+  - `apply/AuthApplyLatest.lean`, `AuthApplyLatestRevoke.lean`: `putPreW`/`txnPreW` pass their `X` to `mPreAt … T X`,
+    `deletePreW`/`revokePreW` to `mPreK … X`.
+  - `apply/ApplyRec.lean`: `apply.bkToks v3 E Ch c rq log T Pre Q Post` → `… T X Pre Q Post`; `apply.Apply.specRec`: `bkToks … T
+    (fun _ => True) …`.
+  - Spec texts: `uberApplier.Apply.spec`, `uberApplier.dispatch.spec` (`Spec/.../apply/`), and the admin triples
+    (`ApplyAdmin(L)`, `ApplyFnAdmin(L)`, `DispatchAdmin`, `adminEntryOn.spec`): `kvOwnPre`/`bkToks … T (fun _ => True) …`; the
+    latest-state triples `uberApplier.Apply.kvSpecL`, `apply.Apply.kvSpecL`, `apply.uberKVC`, `uberApplier.dispatch.kvSpecL`:
+    `kvOwnPre … T (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM …) ci rq log T) …`, the `X` of their `certPreVW`.
+  - Internal lemmas: `closeOk_rejected` takes `(hX : X (.rejected r) := by trivial)`; `closeOk_of_backend`/`_keep`/`_admin` at
+    `fun _ => True`; new `csContractK_monoX`, `mPreAt_monoX`, `mPreK_monoX`, `mPreRestAt_authP`, `mPreRestK_authP` (the auth layer
+    discharges its verdict inward: the inner chain's contract at `fun _ => True`, by the pass fact `∀ oc, chainStep c … oc → X oc`).
+
 - **2026-12-08, model defect (found settling Finding 11's secondary; not fixed this round).** `KVModelDefs.lean:411-427`:
   `chainLog`/`chainTable` pass every txn through a `.capped` layer (`cappedRejects` is `put`/`leaseGrant` only), while Go's
   `applierV3Capped.Txn` (`capped.go:37-41`) rejects with `ErrNoSpace` whenever `a.q.Cost(r) > 0` (any txn with a put, in
