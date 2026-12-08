@@ -15,6 +15,26 @@ closes the `KV-DEP: §10` `sorry` of `EtcdServer.revokeExpiredLease.wp_proof` wi
 without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrimary.wp_proof` proves.
 
 **Revisions.**
+- r6 (2026-12-08, step 4 session "s4lease, the seal freeze"): **the seal freeze; `Recover` never meets a primary
+  lessor.** (a) §1.2's seals: a mint must hold a reader's share of `le.mu`, so that none appears while `Renew` holds
+  the write lock between its re-check (`ls:484`) and its append. `LessorTimeNames.fz` is a ghost variable
+  `Option w64` (the frozen lease), half in `lessorTimeInv`, half in `le.mu`'s share (`lessorTimeMuT`, at `none` in
+  every share `q`); the invariant keeps, per history, `fzOk f id h`: if `id` is frozen, the segment of its last entry
+  has no seal. `Renew`, before the re-check, peeks (`lessorTimeMuT_peek`): either that segment is sealed, at the last
+  entry, `v.2 + s` (`▷` the seal's `xClockPast`, `¬ leasesNoExpiry`), which the re-check refutes when given the
+  seal's bound as `r` (`xClockPast_lb`, `seal_notExpired_false`), or it freezes `id` (`lessorTimeMuF`); the append
+  core lifts the freeze (`xhist_append_core` at `f0 = some id` needs no seal refutation). A minter (`Expired`'s
+  seal, item 3), at its reader share `fz (q/2) none`, refutes `f = some id` by agreement, so it never meets a frozen
+  segment. `Expired.spec` is unchanged (its seal post is item 3's). (b) `Recover` on a primary lessor is not
+  reachable in the fork: `applySnapshot` demotes right before it (`leaseDemote()`, `srv:1124-1126`, lease-fix7), on
+  the apply goroutine, which is the only promoter (`ApplyLeasePrimary`, `lp:99`); `newLessor`'s `initAndRecover`
+  runs before any promotion. So §2.1's `Recover.spec` pre `epochEnded γl ε` (with `primTie`, `lessorTimeMuT_ended`)
+  makes `dc = nil` at `Recover`. The proposed alternative, a `.recover`-like segment start for a `Renew` of a
+  `forever` record while primary, does not work: the segment's first entry, `reachBound (now, now + TTL)`, is only
+  `≥ τ_now + t/(1+ρ)`, not L1's `τs + (D + t)/(1+ρ)`, so a promise of an earlier claim `k < ε` handed over by
+  `Promote` (§4 (iii), `X ≤ τ + (D + t)/(1+ρ)`, `τ ≤ τs`) is not covered, and `Expired`'s post (the epoch's first
+  entry a grant or a promote) fails. In Go the same: a `Recover` on a primary would reset a promoted expiry to
+  `forever` and a `Renew` would then shorten it below `Promote`'s extension; lease-fix7's demote prevents it.
 - r5 (2026-12-08, ruling 2 of #90 7522595641, option (i)): **per segment.** A client may grant with an explicit ID,
   one it just revoked, within the same epoch (`EtcdServer.LeaseGrant`, `v3_server.go:435-439`, picks an ID only for
   `r.ID == NoLease`), so "`id` is never re-granted" is false of etcd. An epoch's entries of a lease are cut into

@@ -107,6 +107,11 @@ structure LessorTimeNames where
   /-- (milestone 2d) the recorded expiries: lease id to its expiry's `(wall, ext)` words, the authority in `le.mu`'s
   share (`lessorTimeMu`), the element in the lease's `leaseMeta` (`xexpFrag`). -/
   xe : GName
+  /-- (2026-12-08, the seal freeze) the frozen lease, if any (`Option w64`, a ghost variable halved between `le.mu`'s
+  share, `none` at every reader's, and the time invariant): while the write lock freezes `id` (`Renew`, between its
+  re-check and its append), no seal of `id`'s current segment can be minted (`fzOk`), and a minter, holding a reader's
+  share at `none`, refutes the freeze. -/
+  fz : GName
 
 /-! ### Histories -/
 
@@ -261,6 +266,19 @@ theorem sealOk_snoc (sl : Nat → Nat → Option XEntry) (h : List XEntry) (x : 
       rw [hns hk] at hy; cases hy
   · rw [segIdx_snoc_ne h x ε hε, lastInEpoch_snoc_ne h x ε hε]
     exact ⟨hn, hl⟩
+
+/-- **The seal freeze at a lease's history** (`sl` its seals, as `sealOk`'s): while `id` is frozen (`f = some id`), the
+segment of its last entry has no seal. The time invariant keeps it per history, so that no seal of it is minted while
+the write lock holds the freeze (`Renew`'s re-check to its append): a minter must refute the freeze, which its reader
+share (at `none`) does. -/
+def fzOk (f : Option w64) (id : w64) (h : List XEntry) (sl : Nat → Nat → Option XEntry) : Prop :=
+  f = some id → ∀ y, h.getLast? = some y → sl y.ep (segIdx h y.ep) = none
+
+theorem fzOk_none (id : w64) (h : List XEntry) (sl : Nat → Nat → Option XEntry) : fzOk none id h sl := by
+  intro hf; cases hf
+
+theorem fzOk_other {f : Option w64} {id : w64} (h : List XEntry) (sl : Nat → Nat → Option XEntry)
+    (hne : f ≠ some id) : fzOk f id h sl := fun hf => absurd hf hne
 
 /-- In a list sorted by `E`, every element is at most the last. -/
 theorem pw_le_last {l : List XEntry} (hp : l.Pairwise (fun x y => x.E ≤ y.E)) {a y : XEntry} (ha : a ∈ l)
@@ -552,12 +570,14 @@ instance XEntry.countable : Pos.Countable XEntry :=
     (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2⟩) (fun _ => rfl)
 
 instance LessorTimeNames.countable : Pos.Countable LessorTimeNames :=
-  countableOfLeftInverse (fun γ : LessorTimeNames => (γ.ep, γ.xh, γ.sl, γ.ee, γ.es, γ.wv, γ.xe))
-    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2⟩) (fun _ => rfl)
+  countableOfLeftInverse (fun γ : LessorTimeNames => (γ.ep, γ.xh, γ.sl, γ.ee, γ.es, γ.wv, γ.xe, γ.fz))
+    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2⟩)
+    (fun _ => rfl)
 
 instance LessorTimeNames.decEq : DecidableEq LessorTimeNames := fun a b =>
-  decidable_of_iff ((a.ep, a.xh, a.sl, a.ee, a.es, a.wv, a.xe) = (b.ep, b.xh, b.sl, b.ee, b.es, b.wv, b.xe))
-    (by cases a; cases b; simp)
+  decidable_of_iff (((a.ep, a.xh, a.sl, a.ee), (a.es, a.wv, a.xe, a.fz)) =
+      ((b.ep, b.xh, b.sl, b.ee), (b.es, b.wv, b.xe, b.fz)))
+    (by cases a; cases b; simp [and_assoc])
 
 end lease
 end EtcdGrove

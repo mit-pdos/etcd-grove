@@ -864,14 +864,17 @@ per segment of the epoch (`sealOk`, keyed by `segIdx`; ruling 2 of #90 752259564
 new segment, needs refute none. (Milestone 2a) A seal also records what minting it took and what
 `Renew`'s re-check refutes it with: the premise `leasesNoExpiry` is false (an `Expired` reading found the lease
 past), and its entry's monotonic value below `2^62` (a
-no-mono entry, `m ≥ 2^62`, is never sealed). -/
+no-mono entry, `m ≥ 2^62`, is never sealed). (2026-12-08, the seal freeze) And half of the freeze `f` (`fz`; the
+other half is `le.mu`'s, at `none` in every reader's share): the frozen lease's current segment has no seal (`fzOk`),
+so that no seal of it is minted while the write lock holds the freeze (`Renew`, from its re-check to its append; a
+minter, holding a reader's share, refutes the freeze). -/
 def lessorTimeInv (γl : GName) (γt : LessorTimeNames) : IProp GF :=
   iprop(∃ (H : GMap w64 GName) (Sl : GMap (w64 × Nat × Nat) XEntry) (Ee : GMap Nat Unit)
-      (Es : GMap Nat (Rat × Int × Int)),
+      (Es : GMap Nat (Rat × Int × Int)) (f : Option w64),
     ghostMapAuth γt.xh (1 : Qp).half H ∗ ghostMapAuth γt.sl 1 Sl ∗ ghostMapAuth γt.ee 1 Ee ∗
-    ghostMapAuth γt.es 1 Es ∗
+    ghostMapAuth γt.es 1 Es ∗ dghostVar γt.fz (DFrac.own (1 : Qp).half) f ∗
     ([∗map] id ↦ γh ∈ H, ∃ h : List XEntry, monoListAuthOwn γh (1 : Qp).half h ∗ xhistOk γl id h Es ∗
-      ⌜sealOk (fun ε n => Sl.lookup (id, ε, n)) h⌝) ∗
+      ⌜sealOk (fun ε n => Sl.lookup (id, ε, n)) h ∧ fzOk f id h (fun ε n => Sl.lookup (id, ε, n))⌝) ∗
     ⌜∀ (k : w64 × Nat × Nat) (x : XEntry), Sl.lookup k = some x → (H.lookup k.1).isSome⌝ ∗
     ([∗map] _k ↦ x ∈ Sl, xClockPast x.m ∗ ⌜¬ leasesNoExpiry ∧ x.m < 2 ^ 62⌝))
 

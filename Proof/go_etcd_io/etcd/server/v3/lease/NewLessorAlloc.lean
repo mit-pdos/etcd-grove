@@ -122,6 +122,13 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   imod (saved_pred_alloc (GF := GF) (wvPred Wl Wlp Wlg) DFrac.discard trivial) with ⟨%γwv, #Hwv⟩
   -- (milestone 2d) the expiry map, empty: the recovered leases' records are made with `le.mu`'s resource
   imod (ghost_map_alloc_empty (GF := GF) (K := w64) (V := w64 × w64)) with ⟨%γxe, Hxe⟩
+  -- (the seal freeze) nothing frozen; the time invariant's half (the other, `le.mu`'s, goes with `lessorTimeMuT`
+  -- once it replaces `lessorTimeMu` in `lessorMu`: until then dropped)
+  imod (dghostVar_alloc (GF := GF) (none : Option w64)) with ⟨%γfz, Hfz⟩
+  have hfzh := dghostVar_split (GF := GF) γfz (none : Option w64) (DFrac.own (1 : Qp).half)
+    (DFrac.own (1 : Qp).half)
+  rw [DFrac.op_own, Qp.half_add_half] at hfzh
+  icases hfzh $$ Hfz with ⟨Hfz, -⟩
   icases ((monoNatAuthOwn_fractional (GF := GF) γep 0).fractional (1 : Qp).half (1 : Qp).half).1 $$ [Hep]
     with ⟨Hep1, Hep2⟩
   · rw [Qp.half_add_half]; iexact Hep
@@ -131,7 +138,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   · rw [Qp.half_add_half]; iexact Hxh
   -- the readers' names and invariant
   icases ptsto_halves_split _ _ $$ Hnf with ⟨Hnf1, Hnf2⟩
-  imod lessor_rd_alloc lp np mt (recs.zip ls) mono reqOf γS Sm ⟨γep, γxh, γsl, γee, γes, γwv, γxe⟩ hndx H4 hSm
+  imod lessor_rd_alloc lp np mt (recs.zip ls) mono reqOf γS Sm ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz⟩ hndx H4 hSm
       hSm2 hrqx
     $$ [$HSa $Hids $Httls $Hnf2 $Hnot]
     with ⟨%γr, ⟨%HγS, %Hmono, %Hγt⟩, #Hrinv, #Hninv, #Hdinv, Hho, Hhm, #Hidx, HSo, HUo, #HQe, Hwo, Hwt,
@@ -188,18 +195,18 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
       iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; itrivial
     iright; iexact Hls1
   -- (lease timing stage B) the time invariant: no history, no seal, `0` ended, no start
-  imod inv_alloc lessorTimeN _ (lessorTimeInv (GF := GF) γl (lrnTime γr)) $$ [Hxh Hsl Hee Hes] with #HtInv
+  imod inv_alloc lessorTimeN _ (lessorTimeInv (GF := GF) γl (lrnTime γr)) $$ [Hxh Hsl Hee Hes Hfz] with #HtInv
   · inext
     iunfold lessorTimeInv
     rw [Hγt]
-    iexists ∅, ∅, (∅ : GMap Nat Unit).insert 0 (), ∅
-    iframe Hxh Hsl Hee Hes
+    iexists ∅, ∅, (∅ : GMap Nat Unit).insert 0 (), ∅, none
+    iframe Hxh Hsl Hee Hes Hfz
     isplitr
     · iapply (BigSepM.bigSepM_empty (PROP := IProp GF)).2; itrivial
     isplitr
     · ipureintro; intro k x hk; simp at hk
     iapply (BigSepM.bigSepM_empty (PROP := IProp GF)).2; itrivial
-  ihave #HpinT : lessorPinT (GF := GF) γl ⟨γep, γxh, γsl, γee, γes, γwv, γxe⟩ $$ []
+  ihave #HpinT : lessorPinT (GF := GF) γl ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz⟩ $$ []
   · iunfold lessorPinT; iexists γr; iframe HpinR; ipureintro; exact Hγt
   ihave #Hrdinv : lessorRdInv (GF := GF) γl $$ []
   · iunfold lessorRdInv; iexists γr; iframe HpinR Hrinv HtInv; iexists (lessorRdOf (GF := GF) γl); iexact HlpInv
@@ -290,7 +297,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     have := recMap_size (recs.zip ls)
     rw [List.length_zip] at this
     omega
-  imod (lessorTimeMu_alloc (GF := GF) γl ⟨γep, γxh, γsl, γee, γes, γwv, γxe⟩ (recMap (recs.zip ls)) chan.nil)
+  imod (lessorTimeMu_alloc (GF := GF) γl ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz⟩ (recMap (recs.zip ls)) chan.nil)
     $$ [$HpinT $Hep1 $Hxe $Hxh2 $Hmetas] with ⟨Htm, Hmetas⟩
   ihave Hmures : lessorMu (GF := GF) lp γl 1 $$ [Hlm HM Him1 HI1 Hrd1 Hla Hcla Hlt1 Hmetas Hdem Hnf1 Hx Hh
       Hhq Hcp Hb1 Hdm Hhm Htm]
@@ -400,10 +407,10 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   isplitl [Hls2]
   · iunfold lessorPoolAuth; iexists γr; iframe HpinR HlpInv Hls2
   isplitl [Hep2]
-  · iunfold epochHalf; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe⟩; iframe HpinT Hep2
+  · iunfold epochHalf; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz⟩; iframe HpinT Hep2
   isplitr
-  · iunfold epochEnded; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe⟩; iframe HpinT Hee0
-  iunfold lessorTimePins; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe⟩; iframe HpinT Hwv
+  · iunfold epochEnded; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz⟩; iframe HpinT Hee0
+  iunfold lessorTimePins; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz⟩; iframe HpinT Hwv
 
 /-- **The fresh lessor at `lp`, its ghost state allocated** (see the file header): the lessor's
 fields after `initAndRecover` (the recovered leases `recs.zip ls`, the minimum TTL `mt`), the
