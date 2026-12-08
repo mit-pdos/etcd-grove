@@ -1,0 +1,236 @@
+/-
+**`Promote`'s floor, conditional on the lessor's class** (lease timing stage B step 4, r13; #90, coordinator-E #84
+7534433047 (r11 (a)) and 7534776374 (the floor under `lessorCfg`'s `minLeaseTTL ≤ MaxLeaseTTL` meanwhile);
+`notes/lease-stage-b.md` r13). Pure: no ghost state. Lean-first.
+
+- **The class** `xClass mt rr D T`: the lessor's `minLeaseTTL` `mt` in `[0, MaxLeaseTTL]` (the `lessorCfg` fact
+  the server discharges after (β)), its revoke rate `rr` with a target `3·rr/4` in `[1, 10^9]` (`lessorCfg`'s
+  `rr = 1000`, M5), the promotion's extension `D` in `[0, promoteDMax]` (the server's `leaseD`), and every live
+  lease's TTL (`T`: `xTtlTie`'s map, the TTL the refresh adds) in `[0, MaxLeaseTTL]`. The floor is stated under it
+  (`xClass → floorOk`, as the tie is under `xS3`): `Promote` records its epoch's start only in class.
+- **Bookkeeping** that reduces `xClass` to the configuration facts: `Grant`'s clamp keeps a TTL in
+  `[mt, max MaxLeaseTTL mt]` (`grant_ttl_bound`); `xClass_of_cfg`. `Recover`'s TTLs are recorded as they are; their
+  bound is `Recover`'s premise to come (the open piece, with the server's discharge).
+- **The in-class arithmetic**: an in-class refresh's sum is exact (`inclass_sum`), its expiry's key `a + D + t·10^9`;
+  `Remaining()`'s exact value is the key less the reading (`inclass_rem`), in `(−2^62, promoteDMax + cap·10^9]`
+  (`inclass_rem_bounds`).
+- **The words**: `sint_add_cases` (a 64-bit sum is exact or wrapped by `2^64`), `sint_add_exact`, `sint_sub_exact`.
+- **The pile-up window's steps over words** (`Promote`'s second loop): a new window (`pile_newwin`, `nextWindow =
+  remaining + 1s` exact), a lease within the target (`pileWin_count`), a piled lease (`pile_next_word`: `nextWindow
+  = baseWindow + delay` as a word, a wrap lowering it below `baseWindow + 1s`, the window's first arm).
+- **The floor per lease**: a piled lease's entry (`promote_floor_piled`) and an unpiled one's, the first loop's
+  (`promote_floor_first`), meet `floorOk` at the epoch's start.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTime
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace lease
+
+open Clock
+
+/-! ### The class -/
+
+/-- fix12's `MaxLeaseTTL` (`lessor.go`), 30 years of 365 days, in seconds. -/
+def maxLeaseTTLZ : Int := 946080000
+
+/-- **The floor's class** (#90 r13): the lessor's `minLeaseTTL` `mt` in `[0, MaxLeaseTTL]`, its revoke rate `rr` in
+`[2, 1333333333]` (so `Promote`'s target `3·rr/4` is in `[1, 10^9]` and `3·rr` does not wrap), the promotion's
+extension `D` (nanoseconds) in `[0, promoteDMax]`, and every live lease's TTL in `T` (seconds; the TTL the refresh
+adds) in `[0, MaxLeaseTTL]`. Under S3 an in-class lessor's leases all keep a monotonic reading through
+`Promote` (`inclass_keeps_mono`), so its sort orders them by their expiries' monotonic values, and the floor holds. -/
+def xClass (mt rr D : Int) (T : w64 → Option Int) : Prop :=
+  (0 ≤ mt ∧ mt ≤ maxLeaseTTLZ) ∧ (2 ≤ rr ∧ rr ≤ 1333333333) ∧ (0 ≤ D ∧ D ≤ promoteDMax) ∧
+    ∀ (id : w64) (t : Int), T id = some t → 0 ≤ t ∧ t ≤ maxLeaseTTLZ
+
+/-- **`Grant`'s stored TTL** (`grantTTL`: the request raised to `minLeaseTTL`), the request within the cap
+(`Grant`'s check, fix12): in `[mt, max MaxLeaseTTL mt]`. -/
+theorem grant_ttl_bound {mt ttl : Int} (ht : ttl ≤ maxLeaseTTLZ) :
+    mt ≤ (if ttl < mt then mt else ttl) ∧ (if ttl < mt then mt else ttl) ≤ max maxLeaseTTLZ mt := by
+  split <;> omega
+
+/-- **The class from the configuration**: with `mt`, `rr`, `D` in range, every TTL kept by the clamps (`Grant`'s,
+`grant_ttl_bound`; `Recover`'s, under its premise to come) is in class. -/
+theorem xClass_of_cfg {mt rr D : Int} {T : w64 → Option Int}
+    (hm : 0 ≤ mt ∧ mt ≤ maxLeaseTTLZ) (hr : 2 ≤ rr ∧ rr ≤ 1333333333) (hD : 0 ≤ D ∧ D ≤ promoteDMax)
+    (hT : ∀ (id : w64) (t : Int), T id = some t → mt ≤ t ∧ t ≤ max maxLeaseTTLZ mt) : xClass mt rr D T := by
+  refine ⟨hm, hr, hD, fun id t h => ?_⟩
+  have := hT id t h
+  have hmx : max maxLeaseTTLZ mt = maxLeaseTTLZ := by simp only [maxLeaseTTLZ] at *; omega
+  omega
+
+/-- `Promote`'s target `3·rr/4` (Go's `int` division) of an in-class rate is in `[1, 10^9]`. -/
+theorem class_target {rr : Int} (hr : 2 ≤ rr ∧ rr ≤ 1333333333) :
+    1 ≤ (3 * rr).tdiv 4 ∧ (3 * rr).tdiv 4 ≤ 1000000000 ∧ 3 * rr ≤ maxI64 := by
+  have h := tdiv_bounds_pos (3 * rr) 4 (by omega)
+  simp only [maxI64]
+  omega
+
+/-! ### The in-class arithmetic -/
+
+/-- **An in-class refresh adds exactly** `D + t·10^9` (no saturation). -/
+theorem inclass_sum {D t : Int} (hD0 : 0 ≤ D) (hD : D ≤ promoteDMax) (ht0 : 0 ≤ t) (ht : t ≤ maxLeaseTTLZ) :
+    addDurationSatZ D (ttlDurationZ t) = D + t * 1000000000 := by
+  have hT : ttlDurationZ t = t * 1000000000 := by
+    simp only [ttlDurationZ, clampI64, maxI64, minI64, maxLeaseTTLZ] at *; omega
+  rw [hT]
+  have h1 := addDurationSatZ_cases D (t * 1000000000)
+  simp only [promoteDMax, maxI64, minI64, maxLeaseTTLZ] at *
+  omega
+
+/-- **`Remaining()`'s exact value of an in-class expiry** (`remainingAt`'s `max (ext + s − mono) MinInt64`): the key
+`K = ext + s` (positive: the refresh's reading plus a non-negative sum) less the reading `mono < 2^62`, unsaturated. -/
+theorem inclass_rem {K mono d : Int} (hK : 0 < K) (hm : mono < 2 ^ 62) (hd : d = max (K - mono) minI64) :
+    d = K - mono := by
+  rw [hd]; simp only [minI64]; omega
+
+/-- **The range of an in-class `Remaining()`**: the key `a + D + t·10^9` of a refresh read at `0 < a`, less a later
+reading `τ < 2^62`, is in `(−2^62, promoteDMax + MaxLeaseTTL·10^9]`. -/
+theorem inclass_rem_bounds {a τ D t : Int} (ha : 0 < a) (haτ : a ≤ τ) (hτ : τ < 2 ^ 62) (hD0 : 0 ≤ D)
+    (hD : D ≤ promoteDMax) (ht0 : 0 ≤ t) (ht : t ≤ maxLeaseTTLZ) :
+    -(2 ^ 62) < a + D + t * 1000000000 - τ ∧
+      a + D + t * 1000000000 - τ ≤ promoteDMax + maxLeaseTTLZ * 1000000000 := by
+  simp only [promoteDMax, maxLeaseTTLZ] at *
+  omega
+
+/-! ### Words -/
+
+theorem sint_range64 (x : w64) : -9223372036854775808 ≤ sint.Z x ∧ sint.Z x ≤ 9223372036854775807 := by
+  constructor <;> word
+
+/-- **A 64-bit sum is exact or wrapped by `2^64`.** -/
+theorem sint_add_cases (x y : w64) :
+    sint.Z (x + y) = sint.Z x + sint.Z y ∨
+    (maxI64 < sint.Z x + sint.Z y ∧ sint.Z (x + y) = sint.Z x + sint.Z y - 18446744073709551616) ∨
+    (sint.Z x + sint.Z y < minI64 ∧ sint.Z (x + y) = sint.Z x + sint.Z y + 18446744073709551616) := by
+  have hx := sint_range64 x
+  have hy := sint_range64 y
+  have hadd : sint.Z (x + y) = (sint.Z x + sint.Z y).bmod (2 ^ 64) := BitVec.toInt_add x y
+  have h64 : (2 : Nat) ^ 64 = 18446744073709551616 := by decide
+  rw [h64] at hadd
+  rw [hadd]
+  unfold Int.bmod
+  simp only [maxI64, minI64] at *
+  split <;> omega
+
+theorem sint_add_exact {x y : w64} (h : minI64 ≤ sint.Z x + sint.Z y ∧ sint.Z x + sint.Z y ≤ maxI64) :
+    sint.Z (x + y) = sint.Z x + sint.Z y := by
+  rcases sint_add_cases x y with h1 | ⟨h2, -⟩ | ⟨h3, -⟩
+  · exact h1
+  · omega
+  · omega
+
+theorem sint_sub_exact {x y : w64} (h : minI64 ≤ sint.Z x - sint.Z y ∧ sint.Z x - sint.Z y ≤ maxI64) :
+    sint.Z (x - y) = sint.Z x - sint.Z y := by
+  have hx := sint_range64 x
+  have hy := sint_range64 y
+  have hsub : sint.Z (x - y) = (sint.Z x - sint.Z y).bmod (2 ^ 64) := BitVec.toInt_sub
+  have h64 : (2 : Nat) ^ 64 = 18446744073709551616 := by decide
+  rw [h64] at hsub
+  rw [hsub]
+  unfold Int.bmod
+  simp only [maxI64, minI64] at *
+  split <;> omega
+
+/-! ### The pile-up window over words (`Promote`'s second loop) -/
+
+/-- `pileWin` at a later reading. -/
+theorem pileWin_later {s τ τ' bw nw ex tgt : Int} (hτ : τ ≤ τ') (hw : pileWin s τ bw nw ex tgt) :
+    pileWin s τ' bw nw ex tgt := by
+  unfold pileWin at *; omega
+
+/-- **A new window** (`remaining > nextWindow`: `baseWindow = remaining`, `nextWindow = baseWindow + 1s`, `expires =
+1`): `nextWindow`'s word is exact below `MaxInt64 − 1s`, and the window is a fresh one (`pileWin`'s first arm). -/
+theorem pile_newwin {s τ tgt : Int} {rem : w64} (hr : sint.Z rem ≤ maxI64 - 1000000000) :
+    sint.Z (rem + W64 1000000000) = sint.Z rem + 1000000000 ∧
+      pileWin s τ (sint.Z rem) (sint.Z (rem + W64 1000000000)) 1 tgt := by
+  have hx := sint_range64 rem
+  have h1 : sint.Z (W64 1000000000) = 1000000000 := by decide
+  have he : sint.Z (rem + W64 1000000000) = sint.Z rem + 1000000000 := by
+    rw [sint_add_exact (by rw [h1]; simp only [maxI64, minI64] at *; omega), h1]
+  refine ⟨he, ?_⟩
+  unfold pileWin; left; omega
+
+/-- **A piled lease's step over words** (`delay := promoteDelay(expires, target, remaining − baseWindow)`,
+`nextWindow = baseWindow + delay`, `ls:587-588`): from the window before it (`pileWin` at the reading `τ`, the lease
+within it, `rem ≤ nw`, past the target), its gap at least `s − τ_l` (`pile_gap`), the reading `τ ≤ τ_l`, and the
+range `MinInt64 < bw − 1 − (τ_l − s)` (in class: `bw > −2^62`, `0 ≤ τ_l − s < 2^62`), the next window is `l`'s:
+exact (`pile_next`), or wrapped above `MaxInt64`, which lowers it below `bw + 1s` (the first arm). It never wraps
+below `MinInt64`. -/
+theorem pile_next_word {s τ τl nw ex tgt rem : Int} {bw dl : w64} (htg : 1 ≤ tgt) (hpile : tgt ≤ ex + 1)
+    (hsτ : s ≤ τl) (hw : pileWin s τ (sint.Z bw) nw ex tgt) (hrem : rem ≤ nw) (hτ : τ ≤ τl)
+    (hdl : sint.Z dl = promoteDelayZ (ex + 1) tgt (rem - sint.Z bw))
+    (hgap : s - τl ≤ rem - sint.Z bw) (hlo : minI64 < sint.Z bw - 1 - (τl - s)) :
+    pileWin s τl (sint.Z bw) (sint.Z (bw + dl)) (ex + 1) tgt := by
+  have hm := rate_mono_Z (k := ex) (k' := ex + 1) htg (by omega)
+  have hm' : ex / tgt ≤ (ex + 1) / tgt := Int.ediv_le_ediv (by omega) (by omega)
+  have hdlr := sint_range64 dl
+  have hge := rate_ge_Z htg hpile
+  rcases sint_add_cases bw dl with h | ⟨h1, h2⟩ | ⟨h1, -⟩
+  · rw [h, hdl]; exact pile_next htg hgap
+  · unfold pileWin; left; rw [h2]; simp only [maxI64] at *; omega
+  · exfalso
+    unfold pileWin at hw
+    rcases promoteDelayZ_bounds (ex + 1) tgt (rem - sint.Z bw) htg with ⟨-, hs⟩ | ⟨hn, -, hs | hs⟩
+    · rw [hdl, hs] at h1; simp only [maxI64, minI64] at *; omega
+    · rw [hdl, hs] at h1; simp only [maxI64, minI64] at *; omega
+    · rw [← hdl] at hs
+      simp only [maxI64, minI64] at *
+      omega
+
+/-! ### The floor per lease -/
+
+/-- **A piled lease's entry meets the floor** (`promote_entry_floor` at `pile_floor`'s delay): the epoch's start `s`
+(`epochStart`'s `(ms, τs)`), the entry `x` of the pile-up's refresh (its anchor the refresh's reading, within the
+drift bound of the start; its monotonic value the reading plus the unsaturated sum `addDurationSat(delay, D)` plus the
+TTL), the window (`pileWin` at a reading `τ` before the refresh), the lease within it and past the target. -/
+theorem promote_floor_piled {s : w64 × Nat} {D : Int} {x : XEntry} {τ bw nw ex tgt rem : Int}
+    (hd : driftOk s x.a) (hok : entryOk x)
+    (hm : x.m = sint.Z x.a.1 +
+      addDurationSatZ (addDurationSatZ (promoteDelayZ (ex + 1) tgt (rem - bw)) D) (ttlDurationZ x.t))
+    (hns : addDurationSatZ (addDurationSatZ (promoteDelayZ (ex + 1) tgt (rem - bw)) D) (ttlDurationZ x.t) < maxI64)
+    (htg : 1 ≤ tgt) (htgS : tgt ≤ 1000000000) (hpile : tgt ≤ ex + 1)
+    (hw : pileWin (sint.Z s.1) τ bw nw ex tgt) (hrem : rem ≤ nw) (hτt : τ ≤ sint.Z x.a.1)
+    (hst : sint.Z s.1 ≤ sint.Z x.a.1) :
+    floorOk (s.2 : Rat) D x :=
+  promote_entry_floor hd hok hm hns (pile_floor htg htgS hpile hw hrem hτt hst)
+
+/-- **An unpiled lease's entry meets the floor** (the first loop's `refresh(extend)`, `delay = 0`): its reading at or
+after the epoch's start. -/
+theorem promote_floor_first {s : w64 × Nat} {D : Int} {x : XEntry} (hD0 : 0 ≤ D) (hDm : D ≤ maxI64)
+    (hd : driftOk s x.a) (hok : entryOk x)
+    (hm : x.m = sint.Z x.a.1 + addDurationSatZ D (ttlDurationZ x.t))
+    (hns : addDurationSatZ D (ttlDurationZ x.t) < maxI64) (hst : sint.Z s.1 ≤ sint.Z x.a.1) :
+    floorOk (s.2 : Rat) D x := by
+  have h0 := addDurationSatZ_zero_left hD0 hDm
+  have h0' : addDurationSatZ (addDurationSatZ 0 D) (ttlDurationZ x.t) = addDurationSatZ D (ttlDurationZ x.t) :=
+    congrFun h0 _
+  refine promote_entry_floor (delay := 0) hd hok (by rw [h0']; exact hm) (by rw [h0']; exact hns) ?_
+  right; omega
+
+/-- **A lease's gap to the window's base, in class** (`pile_gap` over `Remaining()`'s exact values): the base `b`
+before `l` in the sort's output (near-sorted within `T1 − T0` by the keys, `wp_gapLess`), both read after the sort
+(`T1 ≤ τ_b ≤ τ_l`), the sort begun after the epoch's start (`s ≤ T0`): `remaining − baseWindow ≥ s − τ_l`, and the
+gap's word is exact. -/
+theorem inclass_gap {s T0 T1 τb τl Kb Kl : Int} {rb rl : w64}
+    (hb : sint.Z rb = Kb - τb) (hl : sint.Z rl = Kl - τl)
+    (hnear : Kb ≤ Kl + (T1 - T0)) (hT1 : T1 ≤ τb) (hs : s ≤ T0)
+    (hbr : -(2 ^ 62) < sint.Z rb ∧ sint.Z rb ≤ promoteDMax + maxLeaseTTLZ * 1000000000)
+    (hlr : -(2 ^ 62) < sint.Z rl ∧ sint.Z rl ≤ promoteDMax + maxLeaseTTLZ * 1000000000) :
+    s - τl ≤ sint.Z rl - sint.Z rb ∧ sint.Z (rl - rb) = sint.Z rl - sint.Z rb := by
+  refine ⟨by rw [hb, hl]; exact pile_gap hnear hT1 hs, ?_⟩
+  apply sint_sub_exact
+  simp only [promoteDMax, maxLeaseTTLZ, maxI64, minI64] at *
+  omega
+
+end lease
+end EtcdGrove
+end Perennial
