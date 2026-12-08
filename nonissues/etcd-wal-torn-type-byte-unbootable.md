@@ -21,15 +21,24 @@ newer than what the read could reach.
 byte of an unsynced write survives a power loss on its own. On real hardware bytes 8 and 9 are in
 one aligned 8-byte word (frames are 8-byte aligned: the encoder pads every record to a multiple of
 8 and the length word is 8 bytes), within one 512-byte sector, so the tear needs a write torn inside
-a machine word; not seen on configuration C (Linux 7.0, ext4 defaults) and not tested. Liveness
-only: no acknowledged write is lost (the record lies above the last fsync, so the `Save` it belongs
-to was never acknowledged), and the member exits rather than serving wrong data. Code (fork
+a machine word; not seen on configuration C (Linux 7.0, ext4 defaults) and not tested. No
+acknowledged write is lost (the record lies above the last fsync, so the `Save` it belongs to was
+never acknowledged), and the member does not serve wrong data. But it does not always exit cleanly:
+where `ValidSnapshotEntries` reads past the torn record to a snapshot record above 0, the restart
+fails in `RecoverSnapshotBackend` and ends in `Logger.Panic` ("failed to recover v3 backend from
+snapshot", exit 2), before `ReadAll`'s error would end it in `Logger.Fatal`. This is WT-1, reproduced
+on configuration C with the byte set by hand (`notes/axiom-review/b4-walcrash/results.md:26,59`;
+`examples/osfs/semantics/doc.go:187-191`). (Corrected 2026-12-08: until then this file said the
+member "exits"; coordinator-E #84 7505085606.) Code (fork
 `fc5c79be4`): `server/storage/wal/wal.go` `ReadAll`'s `default:` ("unexpected block type"),
 `repair.go` `Repair`'s decode loop and `f.Truncate(lastOffset)`.
 
 ## Proof
 
-no: liveness only; the proof carries the case (a torn incarnation, `walTornI`: `ReadAll` fails on it,
+no for H7's first start (its window writes no WAL, so the incarnation is clean: `walCleanI_not_torn`);
+open elsewhere: the restart after a torn `Save` has no never-torn wand, and WT-1 ends in a `Logger.Panic`,
+which `Robust` does not allow. Tracked as an open item in `notes/STATUS.md` ("WT-1", owner etcd-grove-03).
+Earlier text: the proof carries the case (a torn incarnation, `walTornI`: `ReadAll` fails on it,
 `ValidSnapshotEntries` and `Repair` read past it), so it needs no fix and no premise excluding it
 (`notes/axiom-review/w1-typebytes-design.md`; until that work lands, the crash premise W1 claims
 bytes 8-9 come back as of one moment, which excludes the case).
