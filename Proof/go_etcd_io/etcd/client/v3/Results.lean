@@ -4067,17 +4067,21 @@ theorem etcd_leaseGrantHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w6
     exact absurd Hnil Herr.2
 
 /-- **etcd's `LeaseRevoke` handler meets etcd's `LeaseRevoke` spec** (as
-`etcd_leaseGrantHandlerOk`). -/
+`etcd_leaseGrantHandlerOk`). (#90, ledger 2026-12-08, the guarded right) The off permit is the caller's own update of
+the revocation (`leaseRevokePermitM_false_of_au`), for every id: `etcdLeaseRevokeSpec` (what `isEtcdLease`'s `Revoke`
+is proved against) asks its caller for no update, so the in-process served results, which no outside proof uses, take
+every revocation's update as a premise; the lease right holds none. -/
 theorem etcd_leaseRevokeHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (on : Bool) (hNx : E.Nx = srvApi.kvNx γr on)
     (hoff : E.authOn = false) (S : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM E.authOn s E ρ S ∗ kvLeaseRight ρ.kv ⊢
+        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM E.authOn s E ρ S ∗
+        (∀ id : w64, kvOpAu ρ.kv (.leaseRevoke id) (fun _ => iprop(True))) ⊢
       grpcHandlerOk (lp @!! go.GoType.PointerType
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty @!! go!"LeaseRevoke") S
         (etcdLeaseRevokeSpec (EM := v3rpc.etcdModelOfServer E γr on)) := by
   rw [hoff]
-  iintro ⟨#Pv, #Hat, #HL, #HKR⟩
+  iintro ⟨#Pv, #Hat, #HL, #HRv⟩
   unfold grpcHandlerOk
   iintro %m %Φ %ci %cd %r !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   rw [show (pbLeaseRevokeRequest (GF := GF)).recv r m = v3rpc.leaseRevokeReqIs r m from rfl]
@@ -4090,8 +4094,9 @@ theorem etcd_leaseRevokeHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   iapply (v3rpc.LeaseServer.wp_LeaseRevoke lp s A cid mid false E ρ S ci none cd r m
       (fun _ => iprop(□ True)) 0) $$ [HS]
   · iframe; iframe #
-    iapply (leaseRevokePermitM_false_of_right ρ.raft ρ.kv _ m)
-    iexact HKR
+    iapply (leaseRevokePermitM_false_of_au ρ.raft ρ.kv _ m (fun _ => iprop(True)))
+    ihave #HRm := HRv $$ %m
+    iexact HRm
   inext
   iintro %resp %err ⟨HS, Hout, -, #HSe⟩
   iunfold v3rpc.leaseRevokeOut at Hout
@@ -4317,6 +4322,7 @@ theorem etcd_leaseMethodsOk (lp q s : Loc) (A : v3rpc.KVAns GF)
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReq s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
         v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM E.authOn s E ρ S ∗ kvLeaseRight ρ.kv ∗
+        (∀ id : w64, kvOpAu ρ.kv (.leaseRevoke id) (fun _ => iprop(True))) ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -4324,7 +4330,7 @@ theorem etcd_leaseMethodsOk (lp q s : Loc) (A : v3rpc.KVAns GF)
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ⊢
       [∗list] m ∈ etcdLeaseMethods q E γr,
         grpcMethodOkMd #m.handler m.srv [il, im, iu] (etcdLeaseSlot s S) m.spec := by
-  iintro ⟨#Pv, #Ps, #Hsrv, #HNR, #Hat, #HL, #HKR, #Hq, #Hil, #Him, #Hiu⟩
+  iintro ⟨#Pv, #Ps, #Hsrv, #HNR, #Hat, #HL, #HKR, #HRv, #Hq, #Hil, #Him, #Hiu⟩
   ihave %hoff := isServerReq_authOff s E ρ $$ Hsrv
   ihave #Hg := etcd_leaseGrantHandlerOk lp s A cid mid E ρ γr false hNx hoff S $$ []
   · iframe #
@@ -4424,6 +4430,7 @@ theorem etcd_lease_served (addr : GoString) (lp q s : Loc)
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReq s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
         v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM E.authOn s E ρ S ∗ kvLeaseRight ρ.kv ∗
+        (∀ id : w64, kvOpAu ρ.kv (.leaseRevoke id) (fun _ => iprop(True))) ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -4434,7 +4441,7 @@ theorem etcd_lease_served (addr : GoString) (lp q s : Loc)
           (etcdLeaseGrantSpecAny (EM := v3rpc.etcdModelOfServer E γr false)) ∗
         isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseRevoke"
           (etcdLeaseRevokeSpec (EM := v3rpc.etcdModelOfServer E γr false)) := by
-  iintro ⟨#Pv, #Ps, #Hsrv, #HNR, #Hat, #HL, #HKR, #Hq, #Hil, #Him, #Hiu, #Hl, #Hb, #Hrp⟩
+  iintro ⟨#Pv, #Ps, #Hsrv, #HNR, #Hat, #HL, #HKR, #HRv, #Hq, #Hil, #Him, #Hiu, #Hl, #Hb, #Hrp⟩
   ihave #Hms := etcd_leaseMethodsOk lp q s A E ρ cid mid S il im iu γr hNx $$ []
   · iframe #
   ihave #Hks := srvRunOks_of_slot s E γr [il, im, iu] (etcdLeaseSlot s S) F h1 h2 HLv
@@ -4477,6 +4484,7 @@ theorem etcd_kv_lease_served [HasExt clockExt] [HasExt reflectExt] (addr : GoStr
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
         v3rpc.leaseServerAt lp s (v3rpc.srvKVAns s E ρ γr wl (W64 0) [] .none) lcid lmid ∗
         v3rpc.raftLessorM E.authOn s E ρ (etcdKVSlot s E γr) ∗ kvLeaseRight ρ.kv ∗
+        (∀ id : w64, kvOpAu ρ.kv (.leaseRevoke id) (fun _ => iprop(True))) ∗
         v3rpc.quotaLeaseServerAt ql
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -4493,7 +4501,7 @@ theorem etcd_kv_lease_served [HasExt clockExt] [HasExt reflectExt] (addr : GoStr
           (etcdLeaseGrantSpecAny (EM := v3rpc.etcdModelOfServer E γr false)) ∗
         isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseRevoke"
           (etcdLeaseRevokeSpec (EM := v3rpc.etcdModelOfServer E γr false)) := by
-  iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hat, #HNR, #Hq, #Hlat, #HL, #HKR, #Hql, #Hil, #Him, #Hiu, #Hl,
+  iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hat, #HNR, #Hq, #Hlat, #HL, #HKR, #HRv, #Hql, #Hil, #Him, #Hiu, #Hl,
     #Hb, #Hrp, #Hpin⟩
   ihave #Hms := etcd_leaseMethodsOk lp ql s _ E ρ lcid lmid (etcdKVSlot s E γr) il im iu γr hNx $$ []
   · iframe #
@@ -4540,6 +4548,7 @@ theorem client_lessor_isEtcdLease_served [HasExt clockExt] [HasExt reflectExt] (
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReq s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
         v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM E.authOn s E ρ S ∗ kvLeaseRight ρ.kv ∗
+        (∀ id : w64, kvOpAu ρ.kv (.leaseRevoke id) (fun _ => iprop(True))) ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -4572,6 +4581,7 @@ theorem client_new_isEtcdLeaseClient_served [HasExt clockExt] [HasExt reflectExt
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReq s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
         v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM E.authOn s E ρ S ∗ kvLeaseRight ρ.kv ∗
+        (∀ id : w64, kvOpAu ρ.kv (.leaseRevoke id) (fun _ => iprop(True))) ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗

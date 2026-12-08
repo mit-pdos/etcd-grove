@@ -85,7 +85,9 @@ abbrev grantPromise.law : Prop :=
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ realTimeLbO oτ ∗
-      -- (#90, ledger 2026-12-08) the client's lease right at the view's KV names (`Lease_GrantLive_dist`'s)
+      -- (#90, ledger 2026-12-08) the client's lease right at the view's KV names (`Lease_GrantLive_dist`'s): grants,
+      -- and revocations only when told the expiry evidence (the guarded right); the workload builds it from its own
+      -- invariant over the KV half, not from `kvClientInv` (ledger 2026-12-08, "the guarded right", (iii))
       kvLeaseRight Γ.kv }}
     (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"Grant"))
       (Val #(GoInterface.ok ctx))) (Val #ttl))

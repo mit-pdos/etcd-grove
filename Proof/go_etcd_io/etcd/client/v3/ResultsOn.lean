@@ -562,8 +562,9 @@ theorem client_lease_revoke_on [HasExt reflectExt] (l conn : Loc) (addr : GoStri
       isGrpcRpcMd addr go!"/etcdserverpb.Lease/LeaseRevoke" (etcdLeaseRevokeSpecOn T E ρ) ∗
       metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗
       □ clientOpAuOn T E ρ conn om (.leaseRevoke id) Q ∗
-      -- (#90, ledger 2026-12-08) with auth off, the client's lease right (vacuous with auth on)
-      □ (⌜E.authOn = false⌝ → kvLeaseRight ρ.kv) }}
+      -- (#90, ledger 2026-12-08, the guarded right) with auth off, the client's own update of the revocation, told
+      -- nothing (vacuous with auth on; boxed: the call may be retried)
+      □ (⌜E.authOn = false⌝ → kvAu1 ρ.kv (kvOpStep (.leaseRevoke id)) Q) }}
     (App (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"Revoke"))
       (Val #(GoInterface.ok ci))) (Val #id))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
@@ -592,11 +593,12 @@ theorem client_lease_revoke_on [HasExt reflectExt] (l conn : Loc) (addr : GoStri
   iexists n
   iframe Hn
   cases hon : E.authOn
-  · -- off: the client's lease right, at no result (`leaseRevokeResT false` is `True`)
+  · -- off: the client's own update of the revocation (`leaseRevokeResT false` is `True`)
     ihave #Hr := Hright $$ %rfl
-    iexists (fun _ => iprop(□ True))
+    iexists Q
     isplitr
-    · iapply leaseRevokePermitM_false_of_right $$ Hr
+    · simp only [leaseRevokePermitM]
+      iexact Hr
     iintro %m #Hre - #Hck
     isplitr
     · iexact Hre

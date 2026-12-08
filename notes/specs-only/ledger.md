@@ -25,6 +25,108 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-08: the guarded lease right -- `kvLeaseRight`'s revoke half was an unguarded persistent right to revoke any lease; it becomes, at the revocable mode only, a persistent deposit per lease told the expiry evidence; a client's own `LeaseRevoke` carries its own update (lease timing #90; the spec review of `677ee85360`, coordinator-E 7501935792, 7502723837; `specCanon` change set, the deposited-update item)
+
+- **Spec.** `kvLeaseRight` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/LeaseReqOn.lean`), the off permits' laws there, and the
+  results whose off arm used the right's revoke half: `client.etcd_leaseRevokeHandlerOk` and its served chain
+  (`client/v3/Results.lean`), `client.client_lease_revoke_on` (`client/v3/ResultsOn.lean`), authlease's `revoke_attempt`,
+  `revoke_attempt_refuted` (`authlease/LeaseAttempts.lean`). No `Spec/` or `SpecPlan/` text changes.
+- **Defect.** (Review 7501935792, 1-2.) `kvLeaseRight γk`'s second half, `∀ id, kvOpAu γk (.leaseRevoke id) (fun _ => True)`,
+  is `□ AU` with no guard: (1) a server proof holding it (the handler's `leaseRightPre`) may fire it at a committed expiry
+  revocation instead of the lease's deposit `D[id]`, with no expiry evidence (`kvDepInv` fixes which ids are in `D`, not
+  that the commit fires `D[id]`; the evidence is still `sorry -- KV-DEP: §10 expiry evidence`); and every deposit was cut
+  from it with a fixed result ignoring `G`. (2) A client must hand it over to call `Grant`, so no client invariant "lease
+  `L` is live, or its expiry evidence holds, or its owner released it" survives, and leasetiming's `leasetiming.go:289`
+  (the owner's `Put` finding `k/own` without its lease before the deadline) is unprovable.
+- **Change (before → after).**
+  - `kvLeaseRight γk`: before `(∀ id ttl, kvOpAu γk (.leaseGrant id ttl) (fun _ => True)) ∗ ∀ id, kvOpAu γk (.leaseRevoke id)
+    (fun _ => True)`; after `(∀ id ttl, kvOpAu γk (.leaseGrant id ttl) (fun _ => True)) ∗ □ (⌜γk.lm = .revocable⌝ → ∀ id,
+    kvRevokeDep γk id)`, with the new `kvRevokeDep γk id := ∃ Q, □ kvAu1G γk (kvOpStep (.leaseRevoke id)) (fun _ => expiryEvK
+    γk id) Q` (persistent: a deposit per grant, grpc may retry a grant). (a): the revocation fires only with the evidence,
+    which the client's update receives at the commit; (c): nothing at `.mono`/`.none`. The grant half is unchanged
+    (persistent, every id: clientv3 retries `LeaseGrant`, the server picks a fresh id per copy). Optional TTL narrowing:
+    not done (the right is a per-cluster persistent fact, `leaseRightPre`/`etcdLeaseGrantSpecV` carry it independently of
+    the request; a per-TTL right would thread the TTL through every view entry for no proof need).
+  - Why `Q` is an existential, chosen by whoever builds the right: the client's invariant needs the evidence at the
+    commit, where its update (opened on its invariant) receives `G = expiryEvK γk id` and can record "expired"; the result
+    `Q` goes to the server, which drops it (`depositAU`'s `∃ Q`). So no parameter: the minimal form leaves `Q` free.
+  - New laws: `kvRevokeDep_depositAU : kvRevokeDep γk id ⊢ depositAU γk id`; `kvOpAu_kvRevokeDep : kvOpAu γk (.leaseRevoke
+    id) Q ⊢ kvRevokeDep γk id`; `kvClientInv_st : γk.st = γk'.st → kvClientInv γk = kvClientInv γk'`. `kvOpAu_depositAU`
+    kept. `kvLeaseRight_kvCongr`, `kvLeaseRight_of_inv`, `leaseGrantPermitM_false_of_right` keep their statements (proofs
+    redone). Removed: `kvLeaseRight_st` (the right now reads `lm`, `lp`, `clk`; its one user, leasecatchup's member 3,
+    rewrites the invariant instead), and (b) `leaseRevokePermitM_false_of_right`.
+  - (b) New `leaseRevokePermitM_false_of_au : kvOpAu γk (.leaseRevoke id) Q ⊢ leaseRevokePermitM false γ γk Gb id (fun σ =>
+    □ Q σ)`.
+  - `etcd_leaseRevokeHandlerOk`: before premise `kvLeaseRight ρ.kv`, after `∀ id, kvOpAu ρ.kv (.leaseRevoke id) (fun _ =>
+    True)` (the off permit of whatever id the request names). `etcd_leaseMethodsOk`, `etcd_lease_served`,
+    `etcd_kv_lease_served`, `client_lessor_isEtcdLease_served`, `client_new_isEtcdLeaseClient_served`: before `…
+    kvLeaseRight ρ.kv ∗ …`, after `… kvLeaseRight ρ.kv ∗ (∀ id, kvOpAu ρ.kv (.leaseRevoke id) (fun _ => True)) ∗ …`. The
+    registered spec `etcdLeaseRevokeSpec` (what `isEtcdLease`'s `Revoke` is proved against) asks its caller for no update,
+    so this chain needs every revocation's update; it has no user outside `Results.lean`. Dist's `etcdLeaseSvc` has no
+    `LeaseRevoke` entry, so nothing in `Serve_dist` changes.
+  - `client_lease_revoke_on`, `revoke_attempt`, `revoke_attempt_refuted`: before `□ (⌜E.authOn = false⌝ → kvLeaseRight
+    ρ.kv)`, after `□ (⌜E.authOn = false⌝ → kvAu1 ρ.kv (kvOpStep (.leaseRevoke id)) Q)` (the caller's own update at its own
+    `Q`, as auth on's `clientOpAuOn` and as leasetiming's `revoke.law`'s `□ kvAu1 Γ.kv …`); the off arm's permit is it.
+  - Unchanged (as review 7501935792 asked): the view and member wiring (`leaseRightPre`, `etcdLeaseGrantSpecV`/`LiveV`,
+    `etcdLeaseSvc`, `leaseGrantLiveM`, `leaseGrantShare`, `Lease_Grant{,Live}_dist.spec`, `leaseGrant.spec`/`specMono`,
+    `RunLeaseCatchup`, `RunLeaseExpiry`, `grantPromise.law`: same text, the weaker right); the auth split `□ (⌜E.authOn =
+    false⌝ → kvLeaseRight)` of the grant results; `noAuth.spec`'s `E.authOn = true →`; the starts' `etcdKV` posts.
+- **Who loses what.**
+  - The server's proofs lose any way to revoke a lease without its expiry evidence: through the right, only `kvRevokeDep`,
+    which asks `expiryEvK`; through a client's revocation, only that request's own update.
+  - Callers of the right give less (a weaker resource): nothing is lost there.
+  - The in-process served chain to `isEtcdLease` (`Results.lean`) now names its real cost, every revocation's update, as a
+    separate premise; no proof outside the file uses it. Converging `isEtcdLease`'s `Revoke` onto a per-request update is
+    the open alternative (decision below).
+  - The off callers of the generic revoke results give their own update; the only callers are auth-on (authlease's
+    `noAuth`, `foreign`, `run`) and discharge it vacuously (`hon`).
+  - leasetiming gains: the client keeps "live, expired or released" (see (iii)).
+- **(i) The auth-on revocable grant carries no deposit.** Not a hole: `kvDepInv` is a conjunct of the auth-off `kvInv`
+  only; the auth-on `kvInvOn` (`KVAuthModel.lean`) holds no deposits (only `kvGrantIds`), and with auth on no lease
+  expires: `EtcdServer.revokeExpiredLeases.spec` and `revokeExpiredLease.spec` take `E.authOn = false` ("with auth on no
+  lease expires, `lease.bootCfg`; S5 lifts it"). So `reqPropOkOn`/`leaseGrantPermitM true` need no `grantDepOwn` today.
+  When S5 lifts auth-on expiry, the on grant permit must deposit (`grantDepOwn` in `reqPropOkOn`'s grant form) and
+  `kvInvOn` gain `kvDepInv`, as the off side.
+- **(ii) Every caller supplies the guarded right from step 3's KV half.** Each gets it from `kvLeaseRight_of_inv` on the
+  clients' invariant `kvClientInv γk` (`inv (∃ σ, etcdKV γk σ)`, allocated from the start's `etcdKV`): the grant half from
+  `kvOpAu_of_inv`, the deposit half from `kvOpAu_of_inv` at `.leaseRevoke id` then `kvOpAu_kvRevokeDep` (the bare
+  invariant ignores the evidence). Sites: `leasegrant/Main.lean:117`, `leaseexpiry/Main.lean:136`, `leasecatchup/run.lean`
+  (member 1 directly; member 3 through `kvClientInv_st` and `kvSame`'s `st`), dist `Start.lean:654` (the share
+  `leaseGrantShare`, `wlShare` kinds 8/9, whence `dist/client/leaseGrant` and `RunLease*`); the view entries convert
+  member ↔ view by `kvLeaseRight_kvCongr` (`S2Interim.lean`), whose `kvCongr` carries `st`, `lm`, `lp`, `clk`.
+- **(iii) leasetiming's line 289 with the guarded right: the sketch.** Names: `γk := Γ.kv` (`.revocable`, auth off).
+  - The client keeps back **the KV half itself** (never in `kvClientInv`, whose `kvOpAu_of_inv` would give an unguarded
+    revocation and delete) and **one ownership fragment per owned entry**. Invariant `I_lt := inv N_lt (∃ σ O, etcdKV γk σ ∗
+    ghostMapAuth γo O ∗ [∗ map] (k, L) ↦ _ ∈ O, (⌜attached σ (own k) L⌝ ∨ expiryEvK γk L))`, `N_lt` inside
+    `(⊤ \ ↑srvRaftN) \ ↑kvN` as `kvClientN`, `attached σ x L` := `x ∈ σ.kvs` with lease `L`: for every held entry
+    `(k, L)`, `k/own` is in `σ` with lease `L`, or `expiryEvK γk L`. The cache's `entryOf(k)` with `owned` holds
+    `(k, L) ↪[γo] ()` and `revokeTok Γ L g`.
+  - The right it hands to `Grant` is built from `I_lt`, not `kvClientInv`: the grant half's update keeps `σ.kvs`
+    (`kvOpStep (.leaseGrant …)` only extends `leases`); the deposit half's update at `.leaseRevoke id` receives
+    `expiryEvK γk id` at the commit (`kvRevokeDep`'s `G`) and restores `I_lt`: entries with `L = id` move to the evidence
+    disjunct, entries with `L ≠ id` keep `k/own` (`revokeChanges σ.kvs id` deletes only keys attached to `id`). Firing it
+    any number of times is fine (`□`). This is exactly what the unguarded right broke.
+  - Its other updates, all built from `I_lt`: the acquisition `Txn` (Then: puts `k/own` with `L`; the update allocates
+    `(k, L)` and returns the fragment in its result); writers' guarded `Put` (applies only when `k/own` is absent); the
+    owner's `Put` `Txn` (reads `σ`); `Release` deletes `(k, L)` from `O` with the fragment first, then revokes `L` by its
+    own per-request `□ kvAu1 γk (revoke L) Q` (`revoke.law`), whose commit finds no entry at `L`.
+  - Line 289: the owner's `Txn`'s update, holding `(k, L)`, fires at `σ`; the Else branch ran, so `k/own` is not in `σ`
+    with lease `L` (`ownLost`), so `I_lt` gives `expiryEvK γk L`, which the update returns in its result. With the grant's
+    promise `X = promiseUntil τ0 ttl` this gives `realTimeLb X`, and the clock read after the reply is past the cache's
+    `deadline` (the margin), so `time.Now().Before(e.deadline)` is false.
+  - **What the law's statement lacks for that last step** (decision): `grantPromise.law` gives `validUntil Γ m.id g X`
+    (dist names, per grant: `Γ.lp L g`), while the evidence is KV-level, per id (`validUntilK γk L X` at `γk.lp`,
+    `realTimeLbK γk X` at `γk.clk`). Needed: `validUntil Γ L g X ⊢ validUntilK Γ.kv L X` (sound at `.revocable`, where a
+    generated id is granted once) and `realTimeLbK Γ.kv X ⊢ realTimeLb X` (`Γ.kv.clk` the clock's time name). Neither is
+    stated anywhere; both are §10's view ties. Proposed: the dist view carries them (two laws of `DistView` at
+    `.revocable`), or `grantPromise.law`'s post adds `validUntilK Γ.kv m.id (promiseUntil τ0 m.ttl)` and the view ties
+    `clk`. Not changed here.
+  - So: the guarded right makes the invariant maintainable (the server's deposit cannot delete `k/own` without handing the
+    evidence to the client's update), and line 289 follows once the promise vocabularies are tied.
+- **Decision.** Pending: the coordinator's fresh review (7501935792 asked for it). Open for the coordinator: (1) the served
+  chain's separate revocation premise vs. converging `isEtcdLease`'s `Revoke` on a per-request update; (2) the promise
+  vocabulary ties of (iii).
+
 ## 2026-12-08: the cluster starts return the clients' KV half (`etcdKV`) in every lease mode; a granting workload puts it in the clients' invariant `kvClientInv`, whose updates are its lease right; the dist granting workloads and `leaseGrant`, and leasetiming's `grantPromise.law`, take `kvLeaseRight Γ.kv` (lease timing #90, the Grant ripple: step 3, the starts, and step 1's workload half; closes the six `KV-DEP: Grant ripple` checkpoints)
 
 - **New (`LeaseReqOn.lean`).** `kvClientN := nroot .@ "kv_client"` (inside `(⊤ \ ↑srvRaftN) \ ↑kvN`, `kvClientN_mask`);

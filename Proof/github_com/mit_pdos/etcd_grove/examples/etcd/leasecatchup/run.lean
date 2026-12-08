@@ -107,8 +107,9 @@ theorem run.wp_proof
     iapply kvLeaseRight_of_inv; iexact Hci
   ihave #HKR₃ : kvLeaseRight ρ₃.kv $$ []
   · simp only [ReqNames.kv]
-    rw [kvLeaseRight_st Hks.2.1.1]
-    iexact HKR₁
+    iapply kvLeaseRight_of_inv
+    rw [kvClientInv_st Hks.2.1.1]
+    iexact Hci
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
   -- `c3, err := etcdstart.NewClients([]string{cfg.Bridge3}, lg)`
   wp_apply wp_slice_literal (V := GoString) (l := [clusterCfg.Bridge3'])
