@@ -172,9 +172,12 @@ abbrev txn.commitAU (γ : MvccName) (σ₀ : MvccState) (pend : List mvcc.Change
 
 /-- **The critical section under the store's batch lock** (today's `csContract`, in the API's
 terms: `Write` runs the hook from `Pre` to `Q` under the lock, `hookRun`, which also covers a `nil`
-hook; txn turns `Q` into the lock's invariant and `Post` before `End`). -/
-def txn.csA (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) : IProp GF :=
-  iprop(Pre ∗ mvcc.api.hookRun P f Pre Q ∗ (Q ={⊤}=∗ P ∗ Post))
+hook). ((S), 2026-12-08, d6 §13.12.11) The hook only: its `Q` goes to the commit (the updates'
+`Q -∗ commitAU … (|={⊤}=> P ∗ R)`), which gives the lock's invariant back after the commit, as Go's
+`End` does (until then a closing wand `Q ={⊤}=∗ P ∗ Post` here, which `End` could run before the
+commit). -/
+def txn.csA (P : IProp GF) (f : GoFunc) (Pre Q : IProp GF) : IProp GF :=
+  iprop(Pre ∗ mvcc.api.hookRun P f Pre Q)
 
 /-- **The writer's backend**: a share of the store's backend `B` (batch-lock invariant `P`) and its
 hook `f` (persistent). -/
@@ -185,58 +188,62 @@ def txn.kvBackend (γ : MvccName) (q : Qp) (B : MvccStorage) (P : IProp GF) (f :
 /-- **A put's updates at a window `w`** (item 7b F2): the begin (the caller gives the lessor's item map `I` at the
 state, that a put that writes moves the items toward the window's target (`lease.winMove`: at the begin state, where
 the caller knows whether the put writes), and, for `IgnoreLease`, that the key's lease is live), then, given the lessor's witness at `w` for the items after
-the put (`lease.winWit`, `True` at no window), the commit of `putPend o σ₀`, then `R σ₀`. -/
+the put (`lease.winWit`, `True` at no window), and the hook's `Q` (`csA`), the commit of `putPend o σ₀`, then the
+batch lock's invariant `P` and `R σ₀` ((S), 2026-12-08: the hook, the commit, then `End`'s `Unlock`, in order). -/
 def txn.putAUW (γ : MvccName) (w : Option lease.LWin) (o : OpFull) (L : List w64)
-    (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) (R : MvccState → IProp GF) : IProp GF :=
+    (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) (P Q : IProp GF) (R : MvccState → IProp GF) :
+    IProp GF :=
   txn.beginAU γ (fun σ₀ =>
     iprop(⌜mvcc.pendItems σ₀.log [] = I ∧
         ((txn.needsPrev o = true → (mvcc.findKey o.key (mvcc.stateAfter σ₀.log)).isSome) →
           lease.winMove w I (txn.putItemsOf I o))⌝ ∗
       (if o.ignoreLease then txn.leaseOk L (txn.putLeaseOf o (mvcc.findKey o.key (mvcc.stateAfter σ₀.log)))
        else iprop(True)) ∗
-      (lease.winWit (mvccLeases γ) w (mvcc.pendItems σ₀.log (txn.putPend o σ₀)) -∗
-        txn.commitAU γ σ₀ (txn.putPend o σ₀) (R σ₀))))
+      (lease.winWit (mvccLeases γ) w (mvcc.pendItems σ₀.log (txn.putPend o σ₀)) -∗ Q -∗
+        txn.commitAU γ σ₀ (txn.putPend o σ₀) iprop(|={⊤}=> P ∗ R σ₀))))
 
 /-- **A put's updates** (no window: `putAUW … none`). -/
 abbrev txn.putAU (γ : MvccName) (o : OpFull) (L : List w64)
-    (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) (R : MvccState → IProp GF) : IProp GF :=
-  txn.putAUW γ none o L I R
+    (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) (P Q : IProp GF) (R : MvccState → IProp GF) :
+    IProp GF :=
+  txn.putAUW γ none o L I P Q R
 
 /-- **A delete's updates at a window `w`** (item 7b F2): the begin (the item map `I` at the state), then, given the
-lessor's witness at `w` for the items after the deletes, the commit of the deletes (or, after a context error, of
-nothing), then `R σ₀ ok`. -/
+lessor's witness at `w` for the items after the deletes and the hook's `Q`, the commit of the deletes (or, after a
+context error, of nothing), then the batch lock's invariant `P` and `R σ₀ ok` ((S), 2026-12-08). -/
 def txn.delAUW (γ : MvccName) (w : Option lease.LWin) (o : OpFull)
-    (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) (R : MvccState → Bool → IProp GF) :
-    IProp GF :=
+    (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) (P Q : IProp GF)
+    (R : MvccState → Bool → IProp GF) : IProp GF :=
   txn.beginAU γ (fun σ₀ =>
     iprop(⌜mvcc.pendItems σ₀.log [] = I⌝ ∗
-      ∀ ok : Bool, lease.winWit (mvccLeases γ) w (mvcc.pendItems σ₀.log (txn.delPend o σ₀ ok)) -∗
-        txn.commitAU γ σ₀ (txn.delPend o σ₀ ok) (R σ₀ ok)))
+      ∀ ok : Bool, lease.winWit (mvccLeases γ) w (mvcc.pendItems σ₀.log (txn.delPend o σ₀ ok)) -∗ Q -∗
+        txn.commitAU γ σ₀ (txn.delPend o σ₀ ok) iprop(|={⊤}=> P ∗ R σ₀ ok)))
 
 /-- **A delete's updates** (no window: `delAUW … none`). -/
 abbrev txn.delAU (γ : MvccName) (o : OpFull)
-    (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) (R : MvccState → Bool → IProp GF) :
-    IProp GF :=
-  txn.delAUW γ none o I R
+    (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) (P Q : IProp GF)
+    (R : MvccState → Bool → IProp GF) : IProp GF :=
+  txn.delAUW γ none o I P Q R
 
 /-- **`Txn`'s write updates at the sole writer of `log`, at a window `w`** (a request that writes; item 7b F2): the
 begin, where the caller gives the pin (the state's log is `log`: no commit since the read) and that the run's
 operations are within the window (`WinOps`: given only once the checks passed), then, given the lessor's
-witness at `w` for the items after the run, the commit of the run's changes at `log`, then `Qw σ`. The caller builds
+witness at `w` for the items after the run and the hook's `Q`, the commit of the run's changes at `log`, then the
+batch lock's invariant `P` and `Qw σ` ((S), 2026-12-08). The caller builds
 them from its read update's `Qr`, only once the checks passed (`Txn.specSole`'s wand), so that a failed check leaves
 its resources in `Qr`. -/
 def txn.txnBeginAUW (γ : MvccName) (w : Option lease.LWin) (log : mvcc.Log) (t : TxnModel)
-    (Qw : MvccState → IProp GF) : IProp GF :=
+    (P Q : IProp GF) (Qw : MvccState → IProp GF) : IProp GF :=
   txn.beginAU γ (fun σ =>
     iprop(⌜σ.log = log ∧ txn.WinOps w (mvcc.stateAfter log) (W64 (log.length : Int)) (mvcc.stateAfter log)
         (t.branch (txn.txnOk (mvcc.stateAfter log) t))⌝ ∗
-      (lease.winWit (mvccLeases γ) w (mvcc.pendItems σ.log (txn.txnChs log t)) -∗
-        txn.commitAU γ σ (txn.txnChs log t) (Qw σ))))
+      (lease.winWit (mvccLeases γ) w (mvcc.pendItems σ.log (txn.txnChs log t)) -∗ Q -∗
+        txn.commitAU γ σ (txn.txnChs log t) iprop(|={⊤}=> P ∗ Qw σ))))
 
 /-- **`Txn`'s write updates at the sole writer of `log`** (no window: `txnBeginAUW … none`). -/
-abbrev txn.txnBeginAU (γ : MvccName) (log : mvcc.Log) (t : TxnModel) (Qw : MvccState → IProp GF) :
-    IProp GF :=
-  txn.txnBeginAUW γ none log t Qw
+abbrev txn.txnBeginAU (γ : MvccName) (log : mvcc.Log) (t : TxnModel) (P Q : IProp GF)
+    (Qw : MvccState → IProp GF) : IProp GF :=
+  txn.txnBeginAUW γ none log t P Q Qw
 
 /-- **A transaction's response after a failed run** (read-only; `txn`'s error outcome): not
 nil, its header and the header's revision, its `Responses` slice (what `Txn` reads for its

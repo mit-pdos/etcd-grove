@@ -157,7 +157,7 @@ theorem metricsTxnWrite.End.wp_api (hEnd : mvcc.metricsTxnWrite.End.spec (GF := 
     inext
     iintro ⟨Hrd, -, -, -, HGR⟩
     simp only [txnEndXPost]
-    icases HGR with ⟨HF, HQ, HZ⟩
+    icases HGR with ⟨HF, HZ⟩
     iunfold tokBack at Hback
     imod Hback $$ Hrd with Hrt
     ihave Hrt : ownToks (GF := GF) γ.api.rdk 1 $$ [Hrt]
@@ -165,7 +165,7 @@ theorem metricsTxnWrite.End.wp_api (hEnd : mvcc.metricsTxnWrite.End.spec (GF := 
     imodintro
     iapply HΦ
     iunfold mvccReaders
-    iframe Hrt HQ HZ
+    iframe Hrt HZ
     iunfold mvccBackend
     iframe HF
     iexists p, o', d

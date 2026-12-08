@@ -124,7 +124,9 @@ theorem endCb_txnEnd {ty : go.GoType} {v : val}
   have Hm := memberN_mask i
   have hE := hEnd ι.kv trace (.write σ pend) q B iprop(True)
     iprop(ghostVar ι.ret qw () ∗ ghostVar m.σ (1 : Qp).half (commitSt σ pend) ∗
-      ghostVar m.bnd (1 : Qp).half b) iprop(True)
+      ghostVar m.bnd (1 : Qp).half b)
+    iprop(ghostVar ι.ret qw () ∗ ghostVar m.σ (1 : Qp).half (commitSt σ pend) ∗
+      ghostVar m.bnd (1 : Qp).half b)
   dsimp only at hE
   unfold endCb
   iintro %Φ ⟨Hw, #Hlb, #Hpkg, Htx, Hbk⟩ HΦ
@@ -135,11 +137,10 @@ theorem endCb_txnEnd {ty : go.GoType} {v : val}
   iapply hE $$ [Htx Hbk Hret Hσw Hbw]
   · iframe Hpkg Htx Hbk
     isplitr
-    · -- ((O5)) the trivial update (`P := True`, `Z := True`)
+    · -- ((O5), (S)) the update that keeps the commit's result (`P := True`, `Z := Q`)
+      iintro HQ
       imodintro
-      isplitl []
-      · itrivial
-      · itrivial
+      iframe HQ
     -- the notify step
     iauintro
     unfold atomic_acc
@@ -240,7 +241,7 @@ theorem endCb_txnEnd {ty : go.GoType} {v : val}
         imodintro
         iframe
   inext
-  iintro ⟨Hrdr, Hbk, ⟨Hret, Hσw, Hbw⟩, -⟩
+  iintro ⟨Hrdr, Hbk, ⟨Hret, Hσw, Hbw⟩⟩
   iapply HΦ
   iframe
   iunfold incW; iframe; iframe #

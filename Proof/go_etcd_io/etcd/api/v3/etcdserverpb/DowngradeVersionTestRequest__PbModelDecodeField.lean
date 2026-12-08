@@ -57,8 +57,8 @@ theorem DowngradeVersionTestRequest.PbModelDecodeField.wp_proof
   repeat' wp_if_destruct
   all_goals first
     | -- `Ver`: the bytes, checked for UTF-8, copied into the string
-      (have hN' : N = 1 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 1 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw1, hw2]
        rw [downgradeVersionTestReqStep_len c 1 rfl]

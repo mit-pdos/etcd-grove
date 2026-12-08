@@ -5,7 +5,8 @@
 `srvRowsInit_ofImage`: member `id`'s crash image `srvCrashImageAtK` (with the slot's two credits) gives the rows lent to
 the restart at their first phase over outer binders `B` (`srvKeepRestart_alloc`'s inputs): the WAL row from the image's
 `walImgRow` (`srvWalRow_files`'s converse), the backend row settled (`srvBkRow_init`), the closed payload's counters
-`srvKBC` (the image's removal counter, at most one past the index, and a fresh durable-index floor `B.γf` at `0`), its
+`srvKBC` (the image's removal counter, at most one past the index, and a fresh durable-index floor `B.γf` at `0`; d6 (C):
+the floors `B.γq` fresh at the index, its lower bound, and `B.γpf` fresh at `0`), its
 images `bkPayload` (the image's own `bkImg`), and fresh `token B.γt`, `srvLive B.γr`/`B.γr1`, `srvSnapPending B.γs`,
 `srvHdlPending B.γhw` (in the WAL row's `.files` phase).
 The backend row is formed at a mask holding the shared mode (`srvBkRow_init`), from the image's directory side of the
@@ -70,8 +71,8 @@ theorem srvRowsInit_ofImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoSt
         ⌜B.ρo = ρ ∧ B.Dn = D ∧ B.σ = σ ∧ B.a.dir = srvWalDirOf dd ∧ γ.snapLoc id = some γd ∧
           ρ.rd.raft.raft = γ ∧ ρ.rd.kv.c0 = W64 0⌝ ∗
         (∀ E : CoPset, ⌜(↑osShN : CoPset) ⊆ E⌝ ={E}=∗
-          srvRowsT id B (srvKBC B.γm B.γf B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) RowPh.init ∗
-          □ srvRowsP dd B (bkPayload γ B.ρo B.Dn B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) RowPh.init ∗
+          srvRowsT id B (srvKBC B.γm B.γf B.γq B.γpf B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf g B.Dn) RowPh.init ∗
+          □ srvRowsP dd B (bkPayload γ B.ρo B.Dn B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf g B.Dn) RowPh.init ∗
           onFs (nameAtFQJ (config.backendPathOf dd) srvRowShare B.i0 B.J)) ∗
         walFilesH B.a ∗ (∃ qp, walAreaHeld B.a qp) ∗
         nodeVacant γ.cl id ∗ raftState γ.cl id S ∗ □ bkImg γ ρ i A D m ∗
@@ -109,24 +110,31 @@ theorem srvRowsInit_ofImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoSt
   imod srvSnapPending_alloc (GF := GF) with ⟨%γs, Hsp⟩
   imod srvHdl_alloc (GF := GF) with ⟨%γhw, Hhp⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γf, Hfa, -⟩
+  -- (d6 (C), 2026-12-08) the payload's floors, fresh: the stored index's at the image's index (its lower bound kept,
+  -- the authority to the batch lock once 4a′ lands), the persisted-index floor at `0`
+  imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdxOf D)) with ⟨%γq, -, #Hqlb⟩
+  imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γpf, Hpfa, -⟩
   icases Hlc with ⟨Hc1, Hc2⟩
   imodintro
-  iexists (⟨ρ, γm, γf, D, σ, Hs, a, J, i0, cid, iw, γt, γs, γt, γr, γr1, γhw⟩ : SrvRowsB GF), γd
+  iexists (⟨ρ, γm, γf, D, σ, Hs, a, J, i0, cid, iw, γt, γs, γt, γr, γr1, γhw, γq, γpf⟩ : SrvRowsB GF), γd
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, hdir, hsl, hρ.1, hρ.2⟩
-  isplitl [Hfk Hct Hhp Hbk Hnd Hmn Hfa Hc1 Hc2 Htk Hl0 Hl1 Hsp]
+  isplitl [Hfk Hct Hhp Hbk Hnd Hmn Hfa Hpfa Hc1 Hc2 Htk Hl0 Hl1 Hsp]
   · iintro %E %hE
-    ihave HKT : iprop(srvKBC (GF := GF) γm γf D) $$ [Hmn Hfa]
+    ihave HKT : iprop(srvKBC (GF := GF) γm γf γq γpf D) $$ [Hmn Hfa Hpfa]
     · iunfold srvKBC
       isplitl [Hmn]
       · iexists c
         iframe Hmn
         ipureintro; rw [hidx]; exact hcb
+      isplitl [Hfa]
       · iexists 0
         iframe Hfa
         ipureintro; exact Nat.zero_le _
-    imod srvBkRow_init (⟨ρ, γm, γf, D, σ, Hs, a, J, i0, cid, iw, γt, γs, γt, γr, γr1, γhw⟩ : SrvRowsB GF)
-      (srvKBC γm γf D) (fun g => srvKBWF γ ρ γm γf g D) (config.backendPathOf dd) E hE
+      iframe Hqlb
+      iexists 0; iexact Hpfa
+    imod srvBkRow_init (⟨ρ, γm, γf, D, σ, Hs, a, J, i0, cid, iw, γt, γs, γt, γr, γr1, γhw, γq, γpf⟩ : SrvRowsB GF)
+      (srvKBC γm γf γq γpf D) (fun g => srvKBWF γ ρ γm γf γq γpf g D) (config.backendPathOf dd) E hE
       $$ [Hbk Hnd HKT Hc1 Hc2 Htk Hl0 Hl1 Hsp] with ⟨Hrow, Hsh, Hnm⟩
     · isplitl [Hbk]; · iexact Hbk
       isplitl [Hnd]; · iexact Hnd

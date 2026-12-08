@@ -99,7 +99,7 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
     ihave HW := mvcc.storeW_put s γ $$ [$Hreg $HW]
     rw [mvcc.pendPuts_nil]
     -- ((O5)) the caller's update, after its step: the batch lock's invariant
-    imod HPu with ⟨HP, HZu⟩
+    imod HPu $$ HR with ⟨HP, HZu⟩
     ihave HP := HPPw $$ HP
     wp_apply HUnlock0 $$ [$Hlocked $HW $HP]
     · ipureintro; rfl
@@ -131,7 +131,7 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
     unfold mvcc.commitLog
     rw [ite_eq_left rfl, mvcc.logQPost_nil]
     try rw [if_pos rfl]
-    iframe Hcert HG HR HZu
+    iframe Hcert HG HZu
 
   · -- a change: commit the pending revision under `s.revMu`
     have hne' : pend ≠ [] := fun h => Hif (hpend.1 h)
@@ -230,7 +230,7 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
     have hb' : mvcc.LogB (ilog ++ [pend]) := ⟨Hlwf'.2.1, Hlwf'.2.2⟩
     ihave HtrC := mvcc.cmpTrack_append γ ilog pend hb' Hne m ⟨fin, sched⟩ $$ HtrC
     -- ((O5)) the caller's update, after the bump: the batch lock's invariant
-    imod HPu with ⟨HP, HZu⟩
+    imod HPu $$ HR with ⟨HP, HZu⟩
     ihave HP := HPPw $$ HP
     wp_apply HUnlock' $$ [$Hlocked $Hview $HP Hwk HwvW Hmeta Hfin Hmk HtrC] as Hbucket
     · iintro Hv
@@ -305,7 +305,7 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
       unfold mvcc.commitLog
       rw [ite_eq_right hne']
       try rw [ite_eq_right hne']
-      iframe Hcert' Hq HG HR HZu
+      iframe Hcert' Hq HG HZu
 end proof
 
 end EtcdGrove

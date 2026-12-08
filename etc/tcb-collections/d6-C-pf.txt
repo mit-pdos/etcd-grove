@@ -1,0 +1,23 @@
+# d6 (C), step 4b (the lease's `pf` floor interface: `SrvKN.γq`/`γpf`, `srvKB`/`srvKBWF`/`srvKBC` with the floors, the
+# relational `srvICF`, the sync's `Out` with `pf` (`srvOutK`, `srvRecMode`), `KeepB` at that output, the restart's
+# `pf ≤ idx D` in `memberImageRowsR`, `srvBeHooked`'s `bSynced → Pf` handle threaded through `srvFieldsAt(M)` and
+# `isServer(M)`): the axioms whose statements reach the changed names, definitions unfolded (`nomention`;
+# etc/tcb-report.py --help). Run at `d6-C/2026-12-08` 9ad93f682a (before) and after the edit; the `mention AXIOM NAME`
+# lines must be the same set. Before and after: no axiom mentions any of them (no `mention` line; an axiom newly
+# reaching one fails the check). (`bSynced` itself is reached by 21 axioms, through `isBackend`'s mode: not scanned.)
+# `axioms ^$`: no axiom/sorry/opaque entries, only the criterion's.
+#   etc/tcb-report.py --collection etc/tcb-collections/d6-C-pf.txt
+roots .
+axioms ^$
+nomention srvKB
+nomention srvKBWF
+nomention srvICF
+nomention SrvKN
+nomention isServer
+nomention srvBeHooked
+nomention SrvRowsB
+nomention srvKBC
+nomention srvKPayEq
+nomention srvFieldsAt
+nomention isServerM
+nomention memberImageRowsR

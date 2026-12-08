@@ -40,19 +40,20 @@ transaction's compaction revision; the writer's check-in excludes the frozen sta
 hook (`hookIs`), and no writer's fragment back: the API's `End` has neither. (Track A, request 3,
 2026-11-06) The revision token (no change) and the pin go back into the writer's state and the batch
 lock's resource (`wrState`, `wrPin`), not to the caller. ((O5), 2026-12-05, d6 §13.2) `P` comes from the caller's update
-`|={⊤}=> P ∗ Zu`, run after the caller's step (with a change, after the bump) and before the batch transaction's
-`Unlock`; `Zu` is the caller's again. -/
+`R -∗ |={⊤}=> P ∗ Zu`, run on the caller's step's `R` (with a change, after the bump) and before the batch
+transaction's `Unlock`; `Zu` is the caller's again ((S), 2026-12-08: the update takes the step's result, so it runs
+after the step in the spec as in Go). -/
 abbrev mvcc.storeTxnWrite.End.spec : Prop :=
   ∀ (trace : Loc) (tw s : Loc) (γ : mvcc.StoreNames) (ilog : mvcc.Log) (pend : List mvcc.Change)
     (chs : GoSlice) (ps : List Loc) (sealed : Bool) (P : IProp GF) (crev : Int)
     (Z : IProp GF) (ld : Bool) (Y G R Zu : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      mvcc.storeTxnWriteCoreY tw s γ trace ilog pend chs ps sealed crev Z ld Y ∗ mvcc.hookP γ P ∗ (|={⊤}=> P ∗ Zu) ∗
+      mvcc.storeTxnWriteCoreY tw s γ trace ilog pend chs ps sealed crev Z ld Y ∗ mvcc.hookP γ P ∗ (R -∗ |={⊤}=> P ∗ Zu) ∗
       mvcc.certOkNext γ ilog pend ∗ mvcc.logQPre γ ilog pend ∗
       G ∗ □ (mvcc.slotF γ ∗ G -∗ False) ∗ mvcc.endCb γ ilog pend crev Y R }}
     (App (Val (tw @!! go.GoType.PointerType storeTxnWrite.ty @!! go!"End")) (Val #()))
   {{ RET #(); mvcc.storeReaderC s γ ∗ □ Z ∗ mvcc.idxCert γ.idx (mvcc.commitLog ilog pend) ∗
-      mvcc.logQPost γ ilog pend ∗ G ∗ R ∗ Zu }}
+      mvcc.logQPost γ ilog pend ∗ G ∗ Zu }}
 
 end spec
 

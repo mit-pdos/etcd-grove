@@ -478,6 +478,75 @@ theorem ixLinkAt_model (γ : SrvRaft) (nm : SrvLate) (s : ApplyState) (B : List 
   iframe Hm Hlb Hc Hr
   ipureintro; exact Hok
 
+/-! ### The link at a KV bump (d6 a5, part 2: what `au_end_tie` will do with the link's eighth) -/
+
+/-- (d6 a5, part 2) **The link's eighth moves with a KV write's pending changes** (`au_end_tie`'s notify step, and
+its commit step of an empty write, which leaves the log): the eighth is at the KV model of the linked prefix with
+any pending component, so it can be taken at its value `x` and given back at `(x.1, pd')` for any `pd'`. -/
+theorem ixLinkAt_pend (γ : SrvRaft) (nm : SrvLate) (s : ApplyState) :
+    ixLinkAt (GF := GF) γ nm s ⊢
+      ∃ x : mvcc.Log × Option (List mvcc.Change), ghostVar nm.γs.st (1 : Qp).half.half.half x ∗
+        ∀ pd' : Option (List mvcc.Change), ghostVar nm.γs.st (1 : Qp).half.half.half (x.1, pd') -∗
+          ixLinkAt γ nm s := by
+  unfold ixLinkAt
+  iintro ⟨%pd, %A, Hm, #Hlb, Hc, %Hok, #Hr⟩
+  iexists (kvModel nm.γk A, pd)
+  iframe Hm
+  iintro %pd' Hm
+  iexists pd', A
+  iframe Hm Hlb Hc Hr
+  ipureintro; exact Hok
+
+/-- (d6 a5, part 2) **The link at a KV bump** (`au_end_tie`'s commit step of a non-empty write, option (A)): with the
+entry in flight (`hpd`) and the entry's target, a committed prefix `At` whose predecessor is applied (`srvNxT`'s
+counter bound), the link's eighth is at the KV model of its prefix `A`; if the target's model is `A`'s with the
+write's revision committed, the target ends exactly at `p + 1`, so the eighth goes to it in the link's pending
+disjunct. The target ends past the linked prefix (its model is longer; committed prefixes are comparable) and past `p`
+(the identity rows make every prefix ending in `[eff, p]` have `A`'s model: `idRows_agree`), and at most at `p + 1`
+(the counter); in the pending disjunct already, `A` ends at `p + 1` and the target could not end past it. -/
+theorem ixLinkAt_bump (γ : SrvRaft) (nm : SrvLate) (s : ApplyState) (At : List EntryModel)
+    (pend : List mvcc.Change) (hpd : s.pending = true) (hne : pend ≠ []) :
+    ixLinkAt (GF := GF) γ nm s ∗ srvRLogLb (lateRN γ nm) At ∗
+      monoNatLbOwn nm.γp (uint.nat nm.ai0 + At.length - 1) ⊢
+      ∃ x : mvcc.Log × Option (List mvcc.Change), ghostVar nm.γs.st (1 : Qp).half.half.half x ∗
+        (⌜kvModel nm.γk At = mvcc.commitLog x.1 pend⌝ -∗ ∀ pd' : Option (List mvcc.Change),
+          ghostVar nm.γs.st (1 : Qp).half.half.half (kvModel nm.γk At, pd') -∗ ixLinkAt γ nm s) := by
+  unfold ixLinkAt
+  iintro ⟨⟨%pd, %A, Hm, #Hlb, Hc, %Hok, #Hr⟩, #HAt, #HltP⟩
+  iexists (kvModel nm.γk A, pd)
+  iframe Hm
+  iintro %Hmod %pd' Hm'
+  ihave %Hle := monoNatLbOwn_valid nm.γp 1 _ _ $$ Hc HltP
+  ihave %Hcmp := srvRLogLb_prefix (lateRN γ nm) A At $$ [Hlb HAt]
+  · iframe Hlb HAt
+  have hlen : (kvModel nm.γk At).length = (kvModel nm.γk A).length + 1 := by
+    rw [Hmod]; simp [mvcc.commitLog, hne]
+  have hlt : A.length < At.length := by
+    rcases Hcmp with h | h
+    · rcases Nat.lt_or_ge A.length At.length with h' | h'
+      · exact h'
+      · exfalso
+        have he : A = At := h.eq_of_length (by have := h.length_le; omega)
+        subst he; omega
+    · exfalso
+      have := (kvModel_prefix nm.γk At A h).length_le
+      omega
+  have hup : uint.Z nm.ai0 + At.length ≤ uint.Z s.p + 1 := by
+    have := Hle.2; word
+  unfold ixLinkOk at Hok
+  rcases Hok with Hok | ⟨-, Hok⟩
+  · by_cases hp : uint.Z nm.ai0 + At.length ≤ uint.Z s.p
+    · ihave %Hag := idRows_agree γ nm (uint.Z s.eff) (uint.Z s.p) A At Hok ⟨by omega, hp⟩ $$ [$Hr $Hlb $HAt]
+      exfalso
+      have := congrArg List.length Hag
+      omega
+    · iexists pd', At
+      iframe Hm' HAt Hc Hr
+      ipureintro
+      unfold ixLinkOk
+      right; exact ⟨hpd, by omega⟩
+  · exfalso; omega
+
 /-! ### Publication and reading the published link -/
 
 /-- (d6 §13.10.4's publication) **The server publishes the late slot**, holding the other half of it at

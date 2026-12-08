@@ -146,8 +146,8 @@ theorem reqOpField_step
   wp_auto
   repeat' wp_if_destruct
   all_goals first
-    | (have hN' : N = 2 := by word
-       have hT' : T = 2 := by word
+    | (have hN' : N = 2 := by simp only [hw0, hw1, hw2, hw3, hw4] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4] at hT; omega
        subst hN' hT'
        try simp only [hw2, hw2]
        rw [reqOpStep_len d ⟨o, u⟩ 2 (by decide)]
@@ -477,8 +477,8 @@ theorem reqOpField_step
              try simp only
              iframe
       )
-    | (have hN' : N = 3 := by word
-       have hT' : T = 2 := by word
+    | (have hN' : N = 3 := by simp only [hw0, hw1, hw2, hw3, hw4] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4] at hT; omega
        subst hN' hT'
        try simp only [hw3, hw2]
        rw [reqOpStep_len d ⟨o, u⟩ 3 (by decide)]
@@ -808,8 +808,8 @@ theorem reqOpField_step
              try simp only
              iframe
       )
-    | (have hN' : N = 4 := by word
-       have hT' : T = 2 := by word
+    | (have hN' : N = 4 := by simp only [hw0, hw1, hw2, hw3, hw4] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4] at hT; omega
        subst hN' hT'
        try simp only [hw4, hw2]
        rw [reqOpStep_len d ⟨o, u⟩ 4 (by decide)]
@@ -1053,8 +1053,8 @@ theorem reqOpField_step
              try simp only
              iframe
       )
-    | (have hN' : N = 1 := by word
-       have hT' : T = 2 := by word
+    | (have hN' : N = 1 := by simp only [hw0, hw1, hw2, hw3, hw4] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4] at hT; omega
        subst hN' hT'
        try simp only [hw1, hw2]
        rw [reqOpStep_len d ⟨o, u⟩ 1 (by decide)]
@@ -1466,8 +1466,8 @@ theorem txnReqField_step
   wp_auto
   repeat' wp_if_destruct
   all_goals first
-    | (have hN' : N = 1 := by word
-       have hT' : T = 2 := by word
+    | (have hN' : N = 1 := by simp only [hw0, hw1, hw2, hw3] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3] at hT; omega
        subst hN' hT'
        try simp only [hw1, hw2]
        rw [txnReqStep_len d (.mk tc tsu tf tu) 1 (by decide)]
@@ -1551,8 +1551,8 @@ theorem txnReqField_step
            iapply BigSepL2.bigSepL2_snoc.2
            iframe
 )
-    | (have hN' : N = 2 := by word
-       have hT' : T = 2 := by word
+    | (have hN' : N = 2 := by simp only [hw0, hw1, hw2, hw3] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3] at hT; omega
        subst hN' hT'
        try simp only [hw2, hw2]
        rw [txnReqStep_len d (.mk tc tsu tf tu) 2 (by decide)]
@@ -1623,8 +1623,8 @@ theorem txnReqField_step
            iapply BigSepL2.bigSepL2_snoc.2
            iframe
 )
-    | (have hN' : N = 3 := by word
-       have hT' : T = 2 := by word
+    | (have hN' : N = 3 := by simp only [hw0, hw1, hw2, hw3] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3] at hT; omega
        subst hN' hT'
        try simp only [hw3, hw2]
        rw [txnReqStep_len d (.mk tc tsu tf tu) 3 (by decide)]
