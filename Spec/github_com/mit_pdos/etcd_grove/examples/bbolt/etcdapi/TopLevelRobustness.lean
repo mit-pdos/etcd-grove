@@ -7,7 +7,7 @@
 programs as a Go value (`deploymentLit d`). Both programs first check `d` (Go's `etcdapi.WellFormed`: the
 address valid, `scw.AddrOk`, the net extension's `Net.addrOk`) and return at once if the check fails, so
 the statement assumes nothing of `d`'s address. Of `d.dir` it makes one initial-state assumption, stated
-in the start condition below: the directory is empty at start.
+in the start condition below: `d.dir` is a root of the server machine's file system, empty at start.
 
 The workload uses only the part of bbolt's API that etcd's backend (`server/storage/backend` at
 `etc/goose.py`'s etcd pin) uses, the way it uses it (the package comment of `etcdapi.go` lists each call

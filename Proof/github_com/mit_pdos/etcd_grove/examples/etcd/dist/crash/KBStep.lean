@@ -98,6 +98,54 @@ theorem srvKBWF_sync (γ : SrvRaft) (ρo : ReqNames) (γm γf γr : GName) (D0 :
       ipureintro; exact ⟨hD.2, hD.2⟩
   · iintro !>; itrivial
 
+/-- (d6 (3b) step 4c, 2026-12-07) **The floor half of the certificate law**: with the batch lock's resource at
+`metaTMR`'s `Q` the authority `monoNatAuthOwn γq 1` of the stored index (`Pk`), a payload `KB Dl Dn` that holds a
+lower bound of `γq` at `Dn`'s index (`hKB`, persistent and kept) certifies every committed `S` the inputs name: its
+index is at least `Dn`'s, and the lower bound moves to it (the hook keys of `obsInX` and of `metaTMR` agree, so
+`S`'s index is the stored `mm.1`). No invariant is opened; the inputs come back unchanged. Generic in `KB`. -/
+theorem kbIcLaw_floor (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (γB : BNames) (P : BParams)
+    (hP : ciKeys P) (W Ir : IProp GF) (γq : GName) (KB : Data → Data → IProp GF)
+    (hKB : ∀ Dl Dn, KB Dl Dn ⊢ KB Dl Dn ∗ monoNatLbOwn γq (uint.nat (metaIdxOf Dn))) :
+    ⊢ kbIcLaw γB P W
+        (batchLockInv γA' (metaTMR cl π γB P Ir (fun a => monoNatAuthOwn γq 1 (uint.nat a)))) KB
+        (fun Dn S => iprop(⌜uint.nat (metaIdxOf Dn) ≤ uint.nat (metaIdxOf S)⌝ ∗
+          monoNatLbOwn γq (uint.nat (metaIdxOf S)))) := by
+  have hx : ∀ (S : Data) (X : VData) (n : Nat),
+      obsInX (GF := GF) γB P W
+          (batchLockInv γA' (metaTMR cl π γB P Ir (fun a => monoNatAuthOwn γq 1 (uint.nat a)))) S X ∗
+        monoNatLbOwn γq n ⊢
+      (⌜n ≤ uint.nat (metaIdxOf S)⌝ ∗ monoNatLbOwn γq (uint.nat (metaIdxOf S))) ∗
+        (obsInX γB P W
+          (batchLockInv γA' (metaTMR cl π γB P Ir (fun a => monoNatAuthOwn γq 1 (uint.nat a)))) S X ∗
+          monoNatLbOwn γq n) := by
+    intro S X n
+    apply persistent_entails_right
+    iintro ⟨Ho, #Hlb⟩
+    iunfold obsInX at Ho
+    icases Ho with ⟨-, HPk, -, -, Hh, -, -⟩
+    iunfold batchLockInv at HPk
+    icases HPk with ⟨%mm, -, HTM, -⟩
+    iunfold metaTMR at HTM
+    icases HTM with ⟨⟨%S', Hk, %HmS, -⟩, -, HQ⟩
+    iunfold hkOwn at Hh Hk
+    icombine Hh Hk gives %Hd
+    obtain ⟨-, Hd⟩ := Hd
+    have hS : metaIs S mm := metaIs_of_hkData hP Hd.symm HmS
+    rw [metaIdxOf_encMeta hS.1]
+    ihave #Hlb' := monoNatLbOwn_get γq 1 (uint.nat mm.1) $$ HQ
+    icases monoNatLbOwn_valid γq 1 (uint.nat mm.1) n $$ HQ Hlb with %Hv
+    iframe Hlb'
+    ipureintro; exact Hv.2
+  unfold kbIcLaw
+  iintro !> %Dl %Dn %S %X HK Ho
+  ihave ⟨HK, #Hlb⟩ := hKB Dl Dn $$ HK
+  ihave ⟨#Hic, Ho, -⟩ := hx S X (uint.nat (metaIdxOf Dn)) $$ [Ho]
+  · iframe Ho Hlb
+  imodintro
+  iframe HK Ho
+  iintro !>
+  iexact Hic
+
 end kb
 
 section renStepRow

@@ -2211,6 +2211,24 @@ theorem kbIcLaw_lift (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data �
   imodintro
   iframe HK Ho Hic
 
+/-- (d6 (3b) step 4c, 2026-12-07) **Two certificate laws at one payload conjoin**: the laws at `IC1` and `IC2` (the
+same `KB`) give the law at their pointwise `∗`, the two updates run in sequence, each giving the inputs back. -/
+theorem kbIcLaw_conj (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (IC1 IC2 : Data → Data → IProp GF) :
+    kbIcLaw (GF := GF) γ P W Pk KB IC1 ∗ kbIcLaw γ P W Pk KB IC2 ⊢
+      kbIcLaw γ P W Pk KB (fun Dn S => iprop(IC1 Dn S ∗ IC2 Dn S)) := by
+  iintro ⟨#H1, #H2⟩
+  iunfold kbIcLaw at H1 H2
+  iunfold kbIcLaw
+  iintro !> %Dl %Dn %S %X HK Ho
+  imod H1 $$ %Dl %Dn %S %X HK Ho with ⟨HK, Ho, #Hc1⟩
+  imod H2 $$ %Dl %Dn %S %X HK Ho with ⟨HK, Ho, #Hc2⟩
+  imodintro
+  iframe HK Ho
+  dsimp only
+  iintro !>
+  iframe Hc1 Hc2
+
 /-- (B1) **The client law in its form before B1** (without its `obsInW` disjunct, which (W-real) deleted): the
 inputs at `S` give the certificate with no update. It implies the law (`kbIcLaw_old_new`), so a proof of it is a
 proof of the law. -/

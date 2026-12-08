@@ -123,21 +123,10 @@ instance userAddRepliedV_persistent (γl : GName) (γk : KVNames) (tok : Option 
 
 /-! ### From `AuthOnKVW` -/
 
-/-- **A write's grant with C2's bound** (`writeGrantG`'s text, the requested log `γk.rlog` bounded at the
-grant's prefix `L`: option (i), coordinator-E #84 7439488860). -/
-def writeGrantGL (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
-    (rq₀ : apply.IRRModel) (L₀ : List EntryModel) (σ : KVState) : IProp GF :=
-  iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel), Gb hm ∗
-    authHistLb γk (admStates γk L) ∗ monoListLbOwn γk.rlog L ∗
-    ⌜L₀ <+: L ∧ grantedAt γk (apply.withHeader rq₀ hm) L ∧
-      kvStateOf (kvModel γk L) (kvLeases γk L) = σ ∧
-      ∀ g, rqRevGrantId γk.lm rq₀ = some g →
-        ∀ r ≤ σ.rev, ∀ kv ∈ (σ.at r).kvs, kv.lease ≠ W64 0 → kv.lease ≠ g⌝)
-
-instance writeGrantGL_persistent (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
+instance writeGrantG_persistent (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     [∀ hm, Persistent (Gb hm)] (rq₀ : apply.IRRModel) (L₀ : List EntryModel) (σ : KVState) :
-    Persistent (writeGrantGL γk Gb rq₀ L₀ σ) := by
-  unfold writeGrantGL; infer_instance
+    Persistent (writeGrantG γk Gb rq₀ L₀ σ) := by
+  unfold writeGrantG; infer_instance
 
 /-! ### From `AuthOnKVW` -/
 
@@ -163,7 +152,7 @@ def etcdPutSpecVOn (Γ : DistView) :
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : KVState → IProp GF, ⌜o.leaseID = W64 0 ∨ Γ.kv.lm = .revocable⌝ ∗
       (∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗
         kvAu1G Γ.kv (kvOpStep (.put o))
-          (writeGrantGL Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrPut o) L₀) Q) ∗
+          (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrPut o) L₀) Q) ∗
       ∀ m : PutRespM, putStOkVOn o Q m -∗
         writeGrantVOn Γ.kv.rlog Γ.kv (auth.mdTokenOf md) (irrPut o) -∗ Φ m)
 
@@ -175,7 +164,7 @@ def etcdDeleteSpecVOn (Γ : DistView) :
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : KVState → IProp GF,
       (∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗
         kvAu1G Γ.kv (kvOpStep (.deleteRange o))
-          (writeGrantGL Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrDeleteRange o) L₀) Q) ∗
+          (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrDeleteRange o) L₀) Q) ∗
       ∀ m : DelRespM, delStOkV o Q m -∗
         writeGrantVOn Γ.kv.rlog Γ.kv (auth.mdTokenOf md) (irrDeleteRange o) -∗ Φ m)
 
@@ -241,14 +230,14 @@ def txnStOkVOn (t : TxnModel) (Q : KVState → IProp GF) (m : TxnRespM) : IProp 
         kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1))⌝)
 
 /-- The told grant of a writing transaction at the view, for the header binding `Gb`. -/
-def txnGrantGL (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) (t : TxnModel) (L₀ : List EntryModel)
+def txnGrantG (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) (t : TxnModel) (L₀ : List EntryModel)
     (σ : KVState) : IProp GF :=
-  iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗ writeGrantGL γk Gb (irrTxn tw) L₀ σ)
+  iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗ writeGrantG γk Gb (irrTxn tw) L₀ σ)
 
-instance txnGrantGL_persistent (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
+instance txnGrantG_persistent (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     [∀ hm, Persistent (Gb hm)] (t : TxnModel) (L₀ : List EntryModel) (σ : KVState) :
-    Persistent (txnGrantGL γk Gb t L₀ σ) := by
-  unfold txnGrantGL; infer_instance
+    Persistent (txnGrantG γk Gb t L₀ σ) := by
+  unfold txnGrantG; infer_instance
 
 /-! ### From `AuthOnTxn` -/
 
@@ -263,7 +252,7 @@ def etcdTxnSpecVOn (Γ : DistView) (mid : w64) :
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t)) ∧
             txnNestOk t⌝ ∗
-          kvAu1G Γ.kv (kvOpStep (.txn t)) (txnGrantGL Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) t L₀) Q)) ∗
+          kvAu1G Γ.kv (kvOpStep (.txn t)) (txnGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) t L₀) Q)) ∗
       ∀ m : TxnRespM, txnStOkVOn t Q m -∗ txnAuthVOn Γ mid L₀ (auth.mdTokenOf md) t -∗ Φ m)
 
 /-! ### From `AuthOnRange` -/
@@ -363,7 +352,7 @@ def etcdLeaseGrantSpecVOn (Γ : DistView) (mid : w64) :
     iprop((□ ∀ d, Ψe d) ∗ ⌜req.2 = W64 0⌝ ∗ ∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗
       ∃ (Q : w64 → KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
       (∀ id : w64, kvAu1G Γ.kv (kvOpStep (.leaseGrant id req.1))
-        (writeGrantGL Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrLeaseGrant id req.1) L₀) (Q id)) ∗
+        (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrLeaseGrant id req.1) L₀) (Q id)) ∗
       ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
         (∃ (i : Nat) (l : Loc), lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id req.1) -∗
         (∃ σ : KVState, Q m.id σ) -∗
@@ -378,7 +367,7 @@ def etcdLeaseRevokeSpecVOn (Γ : DistView) (mid : w64) :
     iprop((□ ∀ d, Ψe d) ∗ ∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗
       ∃ (Q : KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
       kvAu1G Γ.kv (kvOpStep (.leaseRevoke id))
-        (writeGrantGL Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrLeaseRevoke id) L₀) Q ∗
+        (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrLeaseRevoke id) L₀) Q ∗
       ∀ m : LeaseRevokeRespM, (∃ σ : KVState, Q σ) -∗
         leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
         Φ m)

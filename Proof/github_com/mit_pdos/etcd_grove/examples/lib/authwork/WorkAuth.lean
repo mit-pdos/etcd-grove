@@ -340,7 +340,7 @@ theorem akGranted_of_writeGrantG (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthN
   rw [hγa]
   iintro ⟨#Hf, #Hseen, #Htls⟩ Hw
   unfold writeGrantG
-  icases Hw with ⟨%hm, %L, #Hb, #Hlb, %Hp⟩
+  icases Hw with ⟨%hm, %L, #Hb, #Hlb, -, %Hp⟩
   obtain ⟨hL, hgr, -⟩ := Hp
   imod (akAuthFixed_write γa ρ Lset n L Em hE hL) $$ Hf Hlb with %Hr
   obtain ⟨r, hr⟩ := Hr

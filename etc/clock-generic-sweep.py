@@ -26,6 +26,11 @@ generators emit the same text (`etc/link_exts.py`'s `BINDERS` gives the clock's 
     etc/clock-generic-sweep.py --binders-only REF
                                           exit 1 if a .lean file differs from git REF by more
                                           than the binders (and the import) this sweep adds
+    etc/clock-generic-sweep.py --axioms REF
+                                          list every axiom that has the clock binders in scope
+                                          (its own or a section variable) and did not in REF:
+                                          an axiom-text change (stronger), for its own review;
+                                          exit 1 if any
 
 Perennial's sources are read from `$PERENNIAL_DIR`, else `.lake/packages/perennial` (to see which
 of its modules import `Clock.Specs`).
@@ -66,6 +71,8 @@ def module_of(path):
 def main():
     check = "--check" in sys.argv[1:]
     verify = "--verify" in sys.argv[1:]
+    if "--axioms" in sys.argv[1:]:
+        sys.exit(axioms_gaining(sys.argv[sys.argv.index("--axioms") + 1]))
     if "--binders-only" in sys.argv[1:]:
         ref = sys.argv[sys.argv.index("--binders-only") + 1]
         sys.exit(binders_only(ref))
@@ -162,6 +169,65 @@ def binders_only(ref):
             bad += 1
     print(f"binders-only: {n} .lean file(s) differ from {ref}, {bad} by more than the clock binders")
     return 1 if bad else 0
+
+
+_SCOPE = re.compile(r"^(section|namespace|end|noncomputable section)\b(.*)$")
+_AXIOM = re.compile(r"^(?:@\[[^\]]*\]\s*)?(?:private |protected )?axiom\s+([^\s:({\[]+)")
+
+
+def clock_axioms(text):
+    """The axioms of `text` with the clock's `[ClockSemOk]` in scope: in their own declaration
+    (up to the next unindented line), or in a `variable` of an enclosing section or namespace.
+    Conservative: a section variable in scope counts even if Lean would not include it."""
+    out = set()
+    frames = [False]
+    lines = text.split("\n")
+    i = 0
+    while i < len(lines):
+        l = lines[i]
+        j = i + 1
+        while j < len(lines) and (lines[j].startswith((" ", "\t")) or lines[j] == ""):
+            if lines[j] == "" and (j + 1 >= len(lines) or not lines[j + 1].startswith((" ", "\t"))):
+                break
+            j += 1
+        block = "\n".join(lines[i:j])
+        m = _SCOPE.match(l)
+        if m:
+            if m.group(1) == "end":
+                if len(frames) > 1:
+                    frames.pop()
+            else:
+                frames.append(frames[-1])
+        elif l.startswith("variable") and "[ClockSemOk]" in block:
+            frames[-1] = True
+        else:
+            a = _AXIOM.match(l)
+            if a and (frames[-1] or "[ClockSemOk]" in block):
+                out.add(a.group(1))
+        i = j
+    return out
+
+
+def axioms_gaining(ref):
+    """The axioms that have the clock's binders in scope here and did not in `ref`: each a change
+    of an axiom's text (quantified over every clock semantics with `ClockSemOk`, so stronger), for
+    its own review."""
+    gained = []
+    for p in lean_files():
+        t = open(p).read()
+        if "axiom" not in t or "[ClockSemOk]" not in t:
+            continue
+        now = clock_axioms(t)
+        if not now:
+            continue
+        rel = os.path.relpath(p, ROOT)
+        r = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=ROOT, capture_output=True, text=True)
+        before = clock_axioms(r.stdout) if r.returncode == 0 else set()
+        gained += [f"{rel}: {a}" for a in sorted(now - before)]
+    for g in gained:
+        print(f"axiom gains the clock binders: {g}")
+    print(f"axioms: {len(gained)} axiom(s) gain the clock binders relative to {ref}")
+    return 1 if gained else 0
 
 
 def run_generator_checks():

@@ -38,6 +38,11 @@ are added to theorems (proofs, Links, initializers) only.
       trust base matches etc/tcb-baseline.txt (311 axioms, 0 sorries, 63 opaques); all 78 collections
       match their baselines
 
+Rerun on the merge with `lean` 4d5492ca83 (2026-12-08): 2 files changed (`AuthnServedOn.lean`, taken
+from `lean` in the conflict, and `AuthOnKVLawsLinked.lean`, new on `lean`), 813 with clock binders;
+`--check` 0; `--verify` all 74 checks ok; `--binders-only origin/lean` 813 files, 0 by more; `--axioms
+origin/lean` none; VM build (incremental, full target set) exit 0, 74967 jobs.
+
 (`proof_roots.py` reads Perennial from `.lake/packages/perennial`: the checks above ran with it linked
 to an export of the pinned tree.)
 
@@ -48,6 +53,14 @@ Take `lean`'s side of every conflicting `.lean` file, keep the generator changes
 
     PERENNIAL_DIR=... etc/clock-generic-sweep.py --verify
     etc/clock-generic-sweep.py --binders-only origin/lean
+    etc/clock-generic-sweep.py --axioms origin/lean
+
+`--axioms` lists every `axiom` that has the clock binders in scope (its own, or a `variable` of an
+enclosing section or namespace) and did not on `origin/lean`. **A non-empty list is an axiom-text
+change**: the axiom is then quantified over every clock semantics with `ClockSemOk`, not only
+`clock_semantics`, so it is stronger, and it needs its own review before landing (coordinator-E, #91
+7500205866). On the rerun of 2026-12-08 (`lean` 4d5492ca83) it listed none: the axioms of the swept
+files sit in sections without clock binders (`opaqueInits`).
 
 A branch that adds a proof over the clock after this lands writes the triple itself; the sweep's
 `--check` exits 1 on a bare `[HasExt clockExt]`.
