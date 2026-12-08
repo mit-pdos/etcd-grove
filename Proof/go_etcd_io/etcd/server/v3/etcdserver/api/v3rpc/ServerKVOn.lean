@@ -1736,6 +1736,8 @@ theorem errMsgUnlisted_of_appliedErrTxn (E : apply.AEnv GF) (tw : txn.TxnModelW)
       simp at hb
     | backend =>
       simp only [apply.rejErrIs]
+      iunfold txn.checkErrIsAt at Hrj
+      icases Hrj with ⟨Hrj, -⟩
       iunfold txn.checkErrIs at Hrj
       icases Hrj with (Hrj | Hrj | ⟨%ef, #Hc, %Hee⟩ | ⟨%ec, #Hc, %Hee⟩)
       · iunfold txn.errVarIs at Hrj
@@ -2145,6 +2147,8 @@ theorem notMarshal_of_appliedErrTxn (E : apply.AEnv GF) (tw : txn.TxnModelW)
       simp at hb
     | backend =>
       simp only [apply.rejErrIs]
+      iunfold txn.checkErrIsAt at Hrj
+      icases Hrj with ⟨Hrj, -⟩
       iunfold txn.checkErrIs at Hrj
       icases Hrj with (Hrj | Hrj | ⟨%ef, #Hc, %Hee⟩ | ⟨%ec, #Hc, %Hee⟩)
       · iunfold txn.errVarIs at Hrj
@@ -2648,6 +2652,8 @@ theorem passSrcIs_of_appliedErrTxn (E : apply.AEnv GF) (tw : txn.TxnModelW)
       simp at hb
     | backend =>
       simp only [apply.rejErrIs]
+      iunfold txn.checkErrIsAt at Hrj
+      icases Hrj with ⟨Hrj, -⟩
       iunfold txn.checkErrIs at Hrj
       icases Hrj with (Hrj | Hrj | ⟨%ef, #Hc, %Hee⟩ | ⟨%ec, #Hc, %Hee⟩)
       · iunfold txn.errVarIs at Hrj
@@ -3115,13 +3121,14 @@ theorem txnRoErrDesc_of_grpcErrOut (L : Prop) (e err : GoInterface) (hne : e ≠
     · iexists mfb; iframe Dfb; ipureintro; exact Hfb
 
 /-- **What a failed writing `Txn`'s gRPC error says** (kvscw P4, #84; `putErrDesc`'s): a description
-`m` that is no KV refusal's, or key-not-found's, with, for a plain transaction, the client's update `Q`
-fired at a state where the transaction is refused (`txnRefusedAt`). -/
+`m` that is no KV refusal's, or key-not-found's, with, for a plain transaction or (#90, 2026-12-08) a
+leased one (`txnPlainL`), the client's update `Q` fired at a state where the transaction is refused
+(`txnRefusedAt`). -/
 def txnErrDesc (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface) : IProp GF :=
   iprop(∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗
     (⌜m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ ∨
       (⌜m = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ ∗
-        (⌜txn.txnPlainK t⌝ -∗ ∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt t σ⌝))))
+        (⌜txn.txnPlainK t ∨ txnPlainL t⌝ -∗ ∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt t σ⌝))))
 
 open Iris.ProofMode in
 /-- **What `togRPCError` made of a writing `Txn`'s error** (kvscw P4, #84;

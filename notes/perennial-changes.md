@@ -58,12 +58,14 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   `refresh` sets `expiry = time.Now().Add(extend + TTL)` and the lease-timing proof needs the expiry's monotonic
   reading to be the read's plus the duration (`notes/lease-timing-s5.md` §11, stage B step 2).
 - **Workaround here.** `time.Time.Add.monoSpec` (`Spec/time/Time__AddMono.lean`: a result carrying a monotonic
-  reading comes from a `t` carrying one, at `t.ext + d`), assumed by the named interim axiom
-  `time.Time.Add.interim_mono_wp_proof` (`Proof/time/AddMonoInterim.lean`).
+  reading comes from a `t` carrying one, at `t.ext + d`): an interim axiom until 2026-12-08, now the theorem
+  `time.Time.Add.interim_mono_wp_proof` (`Proof/time/AddMonoInterim.lean`), proved over the translation with
+  Perennial's `nsec`/`addSec`/`stripMono` specs (pin `8386854bd`: its `Time.Add.spec` gives the reading only
+  for a `t` that has one, not that a `t` without one gives a result without one; `addSec.spec` gives the converse).
 - **Proposed.** Strengthen Perennial's `time.Time.Add.spec` to that post (true of go1.27.3's `Add`: `te := t.ext +
   int64(d)` kept unless it wraps, else `stripMono`; `addSec` only clears the flag) and prove it over the
   translation (`Time.Add`, `addSec`, `stripMono`).
-- **Status.** Open; to be proposed on a branch off Perennial's `lean`.
+- **Status.** No axiom left here (proved 2026-12-08); the stronger Perennial spec is still to be proposed on a branch off Perennial's `lean`.
 ### The clock extension: per-machine monotonic clocks, a log of readings (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `195c7a6bd`)
 ### `sort.Sort` with a near-order `Less`: `sort.Sort.gapLessSpec` (2026-12-08, #90 item 1, lease-timing)
 

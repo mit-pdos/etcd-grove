@@ -40,6 +40,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RangeLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnRun
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnResponse
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Base
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Base
 
 @[expose] public section
 
@@ -299,6 +301,20 @@ instance checkRoErrIs_persistent (err : GoInterface) :
     Persistent (checkRoErrIs (GF := GF) err) := by
   unfold checkRoErrIs; infer_instance
 
+/-- **`checkTxn`'s error at the read view `s0` of the transaction `t`** (persistent; #90, 2026-12-08,
+ledger of that date): one of `checkErrIs`, and, if it is `etcdserver/errors.ErrKeyNotFound`'s, the taken
+branch's previous-key checks fail at `s0` (`checkRequestPut`'s IgnoreValue/IgnoreLease check is the only
+key-not-found error on `checkTxn`'s path; a leased put `putIgnVal k (some l)` has it too). What
+`apply.txnOutcomeIs`'s rejection says. -/
+def checkErrIsAt (s0 : List EtcdKv) (t : TxnModel) (err : GoInterface) : IProp GF :=
+  iprop(checkErrIs err ∗
+    □ (errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound err -∗
+      ⌜¬ PathsIgnOk s0 (t.branch (txnOk s0 t))⌝))
+
+instance checkErrIsAt_persistent (s0 : List EtcdKv) (t : TxnModel) (err : GoInterface) :
+    Persistent (checkErrIsAt (GF := GF) s0 t err) := by
+  unfold checkErrIsAt; infer_instance
+
 /-- **A read-only transaction's error for a done context** (persistent; kvscw, #84, 2026-12-06):
 `executeTxn`'s `fmt.Errorf("applyTxn: failed Range: %w", err)` of its range's error
 (`txn.go:162`; a nested transaction's error is returned as it is, so the outermost wrap is this
@@ -506,6 +522,140 @@ theorem drop_last (R : List Bool) :
   | a, b :: P => by
     obtain ⟨y, hy⟩ := txn.drop_last R b P
     exact ⟨y, by simpa using hy⟩
+
+omit package_sem in
+theorem checkErrIsAt_checkErrIs (s0 : List EtcdKv) (t : TxnModel) (err : GoInterface) :
+    checkErrIsAt (GF := GF) s0 t err ⊢ checkErrIs err := by
+  iintro #H
+  iunfold checkErrIsAt at H
+  icases H with ⟨#H, -⟩
+  iexact H
+
+omit package_sem in
+/-- **Two `errors.New` variables of different messages hold different errors** (`errVarIs`'s form;
+#90, 2026-12-08). -/
+theorem errVarIs_apart (X Y mx my : GoString) (hm : mx ≠ my) (err : GoInterface) :
+    EtcdGrove.errVarCell (GF := GF) X mx ⊢ EtcdGrove.errVarCell Y my -∗ errVarIs X err -∗
+      errVarIs Y err -∗ ⌜False⌝ := by
+  iintro #CX #CY #HX #HY
+  ihave #A := EtcdGrove.errVarApart_of X Y mx my hm $$ CX CY
+  iunfold EtcdGrove.errVarApart at A
+  icases A with ⟨%e1, %e2, #A1, #A2, %Hne⟩
+  iunfold errVarIs at HX
+  iunfold errVarIs at HY
+  icases HX with ⟨%x, #HX, %Hx⟩
+  icases HY with ⟨%y, #HY, %Hy⟩
+  icombine HX A1 gives %h1
+  icombine HY A2 gives %h2
+  ipureintro
+  apply Hne
+  have h : GoInterface.ok x = GoInterface.ok y := Hx.symm.trans Hy
+  have h' : GoInterface.ok e1 = GoInterface.ok e2 := by
+    rw [← h1, ← h2]; exact h
+  cases h'; rfl
+
+omit package_sem in
+/-- `etcdserver/errors.ErrKeyNotFound`'s message cell, from the package's facts. -/
+theorem errKnfCell_txn :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
+      EtcdGrove.errVarCell go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound
+        go!"etcdserver: key not found" := by
+  iintro #Pe
+  ihave #Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pe
+  icases Hei with ⟨-, -, #Hcells⟩
+  iapply EtcdGrove.errVarCells_mem (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
+    (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs
+        repeat (first | exact List.Mem.head _ | apply List.Mem.tail)) $$ Hcells
+
+omit package_sem in
+/-- **`lease.ErrLeaseNotFound` is not `etcdserver/errors.ErrKeyNotFound`** (#90, 2026-12-08): their
+message cells differ. -/
+theorem notKnf_lnf (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ⊢
+      errVarIs go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound err -∗
+      errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound err -∗ ⌜False⌝ := by
+  iintro #Pt #H1 #H2
+  ihave #Pl : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
+  · iPkgInit
+  ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
+  ihave #CK := errKnfCell_txn $$ Pe
+  ihave #Hl : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pl
+  icases Hl with ⟨-, -, -, -, -, -, -, #CL, -⟩
+  iapply errVarIs_apart _ _ _ _ (by decide) err $$ CL CK H1 H2
+
+omit package_sem in
+/-- **mvcc's read errors are not `etcdserver/errors.ErrKeyNotFound`** (#90, 2026-12-08). -/
+theorem notKnf_mvcc (e : GoInterfaceOk) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ⊢
+      (globalAddr ErrFutureRev ↦□ GoInterface.ok e ∨ globalAddr ErrCompacted ↦□ GoInterface.ok e) -∗
+      errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound (GoInterface.ok e) -∗
+      ⌜False⌝ := by
+  iintro #Pt #H1 #H2
+  ihave #Pm : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
+  · iPkgInit
+  ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
+  ihave #CK := errKnfCell_txn $$ Pe
+  ihave #Hm : (go_etcd_io.etcd.server.v3.storage.mvcc.mvccInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pm
+  icases Hm with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, #CC, #CF, -⟩
+  icases H1 with (#H1 | #H1)
+  · iapply errVarIs_apart _ _ _ _ (by decide) (GoInterface.ok e) $$ CF CK [] H2
+    iunfold errVarIs; iexists e; iframe H1; ipureintro; rfl
+  · iapply errVarIs_apart _ _ _ _ (by decide) (GoInterface.ok e) $$ CC CK [] H2
+    iunfold errVarIs; iexists e; iframe H1; ipureintro; rfl
+
+omit package_sem in
+/-- **`checkTxn`'s key-not-found fact, persistent** (#90, 2026-12-08): of one of `checkErrIs`, a wand
+from key-not-found's error to a pure fact holds persistently (the other errors are not it). -/
+theorem knfWand_pers (err : GoInterface) (φ : Prop) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ⊢
+      checkErrIs err -∗
+      (errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound err -∗ ⌜φ⌝) -∗
+      □ (errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound err -∗ ⌜φ⌝) := by
+  iintro #Pt #Hc Hw
+  iunfold checkErrIs at Hc
+  icases Hc with (#H | #H | ⟨%ef, #H, %He⟩ | ⟨%ec, #H, %He⟩)
+  · iclear Hw
+    imodintro
+    iintro #Hk
+    ihave %h := notKnf_lnf err $$ Pt H Hk
+    exact h.elim
+  · ihave %h := Hw $$ H
+    imodintro
+    iintro -
+    ipureintro; exact h
+  · subst He
+    iclear Hw
+    imodintro
+    iintro #Hk
+    ihave %h := notKnf_mvcc ef $$ Pt [] Hk
+    · ileft; iexact H
+    exact h.elim
+  · subst He
+    iclear Hw
+    imodintro
+    iintro #Hk
+    ihave %h := notKnf_mvcc ec $$ Pt [] Hk
+    · iright; iexact H
+    exact h.elim
+
+omit package_sem in
+/-- **`checkErrIsAt` from `checkTxn`'s error post** (#90, 2026-12-08). -/
+theorem checkErrIsAt_intro (s0 : List EtcdKv) (t : TxnModel) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ⊢
+      checkErrIs err -∗
+      (errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound err -∗
+        ⌜¬ PathsIgnOk s0 (t.branch (txnOk s0 t))⌝) -∗
+      checkErrIsAt s0 t err := by
+  iintro #Pt #Hc Hw
+  ihave #Hp := knfWand_pers err _ $$ Pt Hc Hw
+  iunfold checkErrIsAt
+  iframe Hc Hp
 
 end lemmas
 

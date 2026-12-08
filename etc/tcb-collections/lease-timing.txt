@@ -28,7 +28,8 @@ axioms ^GooseLang/Ext/Clock/
 # since 2026-12-07, §13) is gone too: `Remaining` proves the bound from S2's history of the boot's readings
 # (`Clock.readingDrift`, GooseLang/Ext/Clock/ReadingDrift.lean, §15). No interim assumption on the clock's readings is left.
 # (S5 stage B, 2026-12-06) `Lease.refresh`'s monotone expiry, `time.Time.Add.interim_mono_wp_proof`
-# (Proof/time/AddMonoInterim.lean), matched here too.
+# (Proof/time/AddMonoInterim.lean), matched here too: an axiom until 2026-12-08, proved since; kept so that a
+# return to an axiom shows.
 axioms ^Proof/time/.*Interim
 # (S5 stage B, 2026-12-07) `ServerConfig.LeaseLocalAckWindow`'s `bits.Div64` (Perennial translates it with no spec:
 # notes/perennial-changes.md): the interim axiom `math.bits.Div64.interim_wp_proof` until 2026-12-07, proved since

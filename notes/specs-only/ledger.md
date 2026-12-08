@@ -135,6 +135,10 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Left.** A client-facing leased `txn.Commit` (its `isKvL`-style registration at `etcdTxnSpecVL`, leasetiming's law
   (a)) is the next step, not this one.
 - **Decision.** approved (plan), the coordinator, 2026-12-08 ("(c) as well"; the plan in the entry "first part").
+- **Axiom review (coordinator-E, #90 7511145239, group A).** Also moved by this entry, and sound: `etcdLeaseSvc`'s
+  `kvLeaseRight` ask is in the precondition only, and the member-side reply predicates weaken to `lm = .none → lt = []`
+  (posts of the member, so the weakening is safe). `Watch_dist` and `RequestProgress_dist` hold the table in their
+  precondition only; the 15 `authd.*` have `Γ.auth = true` (`etcdSvc = etcdSvcOn`), where the changed branch is dead.
 
 ## 2026-12-08: real auth-off leased transactions, second part: the auth-off log and its proposals admit leased puts and transactions at `.revocable` (`plainReq` → `plainReqL`), `txnPermit` admits a leased transaction there, and a revocation's certificate deletes its keys (lease timing #90, step 2 of the Grant ripple track; the plan of the entry below)
 
@@ -1160,6 +1164,11 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Change (before → after).** As above.
 - **Decision.** approved, #90 7475305595/7475910208 (the deposited-update design) and the coordinator's decisions of
   2026-12-07/08 (`kvDepInv` replacing the share clause; the leased arm's interim `sorry`).
+- **Axiom review (coordinator-E, #90 7511145239, group B): a meaning growth.** `Watch_dist`'s claim in auth-off
+  lease-granting clusters was vacuous before this change and is live now. The reviewer judges it
+  true: `claimMask` skips exactly the revocations the fork's apply skips. Every other axiom the change moves holds
+  `kvInv` in its precondition only, or left of `wgsGuard`'s wand; `bootstrap.wp_proofRestart` moves through the image
+  premise's `claimMask`, `IRRModel` and the `Hck`/`okCl` row only.
 
 ## 2026-12-07: the auth-off lease permits carry the client's update (a grant's with its lease's deposited revocation at `.revocable`), and the off successes the client's result; `reqPropOk`'s lease form split into a client's grant or revocation and the server's expiry revocation; the KV-level expiry vocabulary (lease timing #90, the deposited-update design's Grant ripple, server half; `specCanon` change set, the deposited-update item)
 
@@ -28703,3 +28712,61 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision.** Made for coordinator-E's review (D.1); the token is in `reqAt` rather than a new wand argument of
   `handlerOk`/`handlerFor` because the deep fingerprint moves are the same and the ~25 handler-proof sites that
   introduce or pass `reqAt` stay as they are.
+## 2026-12-08: the auth-off `modelOutM` keeps the apply's `authTie` (lease-timing, #90; OK coordinator-E #90 7510790394)
+
+- **Spec.** `EtcdServer.raftRequest.spec`'s post names `appliedOkM`/`appliedErrM`, whose `resultIsM` names
+  `modelOutM` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/ReqOn.lean`); also
+  `processInternalRaftRequestOnce.spec`'s (`resPostM`).
+- **Defect.** `modelOutM false γk rq L lb out := kvModel γk L = lb` drops the tie the apply thread's result carries
+  in both modes (`resultΨM = resultΨOn`: `authTie st lb lt rq out` with `kvFold γk L = (st, lb, lt)`). The auth-off
+  `EtcdServer.Txn` proof could not get a leased transaction's lease exactness (`txnLeaseLive_of_tie`), a marked
+  `sorry` (KV-DEP, kvswitch's off leased apply).
+- **Evidence.** `EtcdServer.processInternalRaftRequestOnce.wp_proof`'s off arm already destructures `resultΨOn` with
+  its `authTie` and threw it away; `raftRequest.wp_proof` relays it.
+- **Change (as made).** `modelOutM`: `| false => kvModel γk L = lb` →
+  `| false => ∃ st lt, kvFold γk L = (st, lb, lt) ∧ authTie st lb lt rq out` (the `true` arm's). New lemmas
+  `modelOutM_kvModel` (the old arm, in both modes) and `modelOutM_true_of`. Callers that read `kvModel` from it
+  (Put, DeleteRange, Txn) use `modelOutM_kvModel`. A stronger post of proved specs; nothing weakens.
+- **Decision.** OK coordinator-E (#90 7510790394).
+
+## 2026-12-08: `checkTxn`/`Txn`'s error post says when the error is key-not-found's (lease-timing, #90; OK coordinator-E #90 7510790394)
+
+- **Spec.** `txn.checkTxn.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/checkTxn.lean`), `txn.Txn.specSole`
+  (`…/txn/Txn.lean`); the defs `apply.txnOutcomeIs` (`apply/Chain.lean`, its `.rejected` arm), `txnRefusedRes`,
+  `txnKn_of_appliedErrM` (`ReqOn.lean`), `v3rpc.txnErrDesc` (`api/v3rpc/ServerKVOn.lean`).
+- **Defect.** Nothing below the gRPC handler says which check produced a writing transaction's error: `checkTxn`'s error
+  post is `checkErrIs err` (either error); `apply.backendStep`'s rejection gives `¬ PathsIgnOk` only under
+  `txnPlainK →`; `txnRefusedRes`/`txnErrDesc` are guarded by `txnPlainK`. So `client.etcd_txnHandlerM` could not show
+  that a leased transaction refused with `ErrKeyNotFound` was refused at a state where its update is refused (a marked
+  `sorry`). The port's comment claiming a leased transaction is never refused at key-not-found was false: `txnNoKeep`
+  admits `putIgnVal k (some l)` (`IgnoreValue` with a lease), which `checkAndGetPrevKV` refuses with `ErrKeyNotFound`
+  when `k` is missing.
+- **Evidence.** `server/etcdserver/txn/txn.go`: `checkRequestPut`'s previous-key check (IgnoreValue/IgnoreLease) at the
+  read view is `checkTxn`'s only `ErrKeyNotFound`; `checkRange` returns mvcc's errors only, `checkLease`
+  `lease.ErrLeaseNotFound`.
+- **Change (as made).**
+  - `checkTxn.spec`, `Txn.specSole`: error post `… ∗ txn.checkErrIs err ∗ …` →
+    `… ∗ txn.checkErrIs err ∗ (txn.errVarIs ErrKeyNotFound err -∗ ⌜¬ txn.PathsIgnOk s0 (t.branch (txn.txnOk s0 t))⌝) ∗ …`
+    (`s0` the read view, `mvcc.stateAfter σ.log` / `mvcc.stateAfter log`).
+  - New (`txn/InvTxn.lean`): `txn.checkErrIsAt s0 t err := checkErrIs err ∗ □ (errVarIs ErrKeyNotFound err -∗ ⌜¬ …⌝)`
+    (persistent: `txnOutcomeIs` is), with the error variables' apartness from the packages' message cells
+    (`txn.knfWand_pers`).
+  - `apply.txnOutcomeIs (.rejected k)`: `rejErrIs txn.checkErrIs k err` →
+    `rejErrIs (txn.checkErrIsAt (mvcc.stateAfter log) t) k err`.
+  - `txnKn_of_appliedErrM`: `txnPlainK tw.toModel → ¬ PathsIgnOk …` → `¬ PathsIgnOk …`.
+  - `txnRefusedRes`, `txnErrDesc`: guard `⌜txn.txnPlainK t⌝` → `⌜txn.txnPlainK t ∨ txn.txnPlainL t⌝`.
+  - The leased refusal arm is kept and made exact, not dropped.
+- **Decision.** OK coordinator-E (#90 7510790394).
+
+## 2026-12-08: `apply.irrUfNoHdrIs` gains `LeasePrimary`'s `unknownFields` (lease-timing, #90; coordinator-E #90 7511145239, group C)
+
+- **Spec.** `Proof/.../etcdserver/apply/InvRequest.lean`, `irrUfNoHdrIs` (named by `proto.MarshalIRR`'s trust-boundary
+  spec through `irrMarshalExtraIs`).
+- **Defect.** Its docstring says it holds every sub-message's `unknownFields`; the lease-primary claim's
+  (`*pb.LeasePrimaryRequest`, added with the claim) had no row, so a concurrent writer of that cell was not excluded.
+- **Change (before → after).** One row added after `LeaseCheckpoint`: `irrField p "LeasePrimary" (fun l => optReqIs l
+  rq.leasePrimary (fun l _ => ufRoIs etcdserverpb.LeasePrimaryRequest l))`.
+- **Who loses what.** `MarshalIRR`'s precondition asks for one more read-only cell (a stronger premise, safe for the
+  axiom). Producers: `claimLeasePrimary` (allocates the message, `unknownFields` nil), the decoded request
+  (`irrUfNoHdrIs_of_ufRo`, from `irrUfRo`'s row), and the other proposers, whose `LeasePrimary` is nil.
+- **Decision.** requested by coordinator-E (#90 7511145239).

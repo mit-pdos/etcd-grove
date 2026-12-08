@@ -406,9 +406,8 @@ local macro "piro_tail" : tactic => `(tactic| (
             iframe Hr1 Hr2 Hr3 Hr4 Hr5 Hg Hv
             isplitr
             · ipureintro
-              refine ⟨by rw [hclw]; exact Hst.1, Hst.2.1, Hst.2.2.2.1, ?_⟩
-              show kvModel ρ.kv (Lw.take mw) = _
-              unfold kvModel; rw [hlbw, Hst.2.2.1]
+              refine ⟨by rw [hclw]; exact Hst.1, Hst.2.1, Hst.2.2.2.1, st, ltw, ?_, by rw [Hst.2.2.1]; exact Hst.2.2.2.2⟩
+              rw [Hst.2.2.1]; exact hlbw
             isplitr
             · ipureintro; exact Hao
             simp only [adminTieM, authnArM]

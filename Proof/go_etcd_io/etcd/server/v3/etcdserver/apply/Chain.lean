@@ -1567,11 +1567,12 @@ def rangeOutcomeIs (log : mvcc.Log) (o : OpFull) (resp : Loc) (err : GoInterface
         sint.Z (mvcc.rangeRev (W64 ((log.length : Int) - 1)) o.base.rev) < crev⌝) ∗
       txn.rangeRespFz resp err)
 
-/-- **A transaction's answer** (`txn.Txn` at the sole writer): `checkTxn`'s error, or the
+/-- **A transaction's answer** (`txn.Txn` at the sole writer): `checkTxn`'s error (with, #90 2026-12-08,
+its key-not-found fact at `log`: `txn.checkErrIsAt`), or the
 response of the server's run `srvRunTxn` at the revision `writeRev` (`skip`: ranges header-only). -/
 def txnOutcomeIs (log : mvcc.Log) (t : TxnModel) (skip : Bool) (resp : Loc) (err : GoInterface) :
     Outcome → IProp GF
-  | .rejected k => iprop(⌜resp = null⌝ ∗ rejErrIs txn.checkErrIs k err)
+  | .rejected k => iprop(⌜resp = null⌝ ∗ rejErrIs (txn.checkErrIsAt (mvcc.stateAfter log) t) k err)
   | .applied _ ns => iprop(txn.txnResponseIs skip (W64 (log.length : Int)) (mvcc.stateAfter log) resp
       (W64 (mvcc.writeRev log (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.1
         : Int)) t
