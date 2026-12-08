@@ -3,7 +3,7 @@
 to the WAL (`tInv_rel`); raising the program's view of the WAL to named when the oracle says `Create`
 returned (`tInv_named`, over the WAL's `walDirIs_named`: so that `Exist`'s `false` arm contradicts it, B2);
 `Create`'s update from a state `Exist`'s `false` arm allows (`tInv_createAu`, B3, for the hypothesis
-`wal.Create.specFresh`); and the fresh oracle's accounting of the fresh WAL. Lean-first (no Rocq
+`wal.Create.spec` through `Boot.lean`'s `create_fresh`); and the fresh oracle's accounting of the fresh WAL. Lean-first (no Rocq
 counterpart).
 -/
 module
@@ -230,7 +230,7 @@ theorem tInv_named (W : WalGS GF) (e : TEnv) (γ : TGS) (o : TOracle) (od : Opti
   iframe #
   ipureintro; exact ⟨rfl, hc, hok', hw⟩
 
-/-- **`Create`'s update** from a state `Exist`'s `false` arm allows (`wal.Create.specFresh`'s), committed
+/-- **`Create`'s update** from a state `Exist`'s `false` arm allows (`Boot.lean`'s `create_fresh`, `wal.Create.spec` at `U :=` it), committed
 to the fresh WAL: the oracle, not created and fresh up to its opens, accounts for it (`tCandOk_fresh`). -/
 theorem tInv_createAu (W : WalGS GF) (e : TEnv) (γ : TGS) (o : TOracle) (od : Option WalDur) (md : List w8)
     (hex : wal.ExistFalseOk od) (hpre : tPre o) (hcr : o.created = false) :

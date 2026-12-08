@@ -141,14 +141,15 @@ theorem walInv_mintAppend (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino
 lock token; the name **not** registered (design P, `notes/wal-units/create.md`: the names fragment `some
 dir` goes into the handle, and `createSpR`'s claim fraction `c` stays `Create`'s, with `qh + (qh + c) =
 ½` for the two pinned paths); `createUH qh x` the residue. -/
-theorem create_ghost (Mr : WalMarshal) (R : Roots) (jr : Ino) (r nm : GoString) (ic : Nat) (hC : NamesH)
-    (md : List w8) (Q : IProp GF) (Pv : Option WalDur → Prop) (J : Ino) (hJ : NamesH) (g : SegG)
+theorem create_ghost (Mr : WalMarshal) (R : Roots) (jr : Ino) (r nm : GoString) (hC : NamesH)
+    (md : List w8) (Q1 : Nat → IProp GF) (Pv : Option WalDur → Prop) (J : Ino) (hJ : NamesH) (g : SegG)
     (Wn : List GoString) (c qh : Qp)
     (x : Nat × Nat) (w : Loc) (hc : qh + (qh + c) = (1 : Qp).half) :
     ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
-      createUK (W := W) Mr R jr r nm ic md Q Wn J g x -∗
+      createUK (W := W) Mr R jr r nm md Q1 Wn J g x -∗
       createSpR (hG := hG) jr J nm c x ={⊤}=∗
-      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ createUH (W := W) jr J r nm ic md Q Wn qh x ∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ∃ ic : Nat,
+      createUH (W := W) jr J r nm ic md (Q1 ic) Wn qh x ∗
       walInv (W := W) walCodec Mr R jr r ∗ walHandlePI (W := W) w (child r nm) ic .append ∗
       osMeta g.ino (DFrac.own (1 : Qp).half) g.om ∗ osBytes g.ino 0 (DFrac.own (1 : Qp).half) g.bs ∗
       walOutFrag (W := W) (WalOut.empty.create g.ino J walTmps (child r nm)) ∗
@@ -157,7 +158,7 @@ theorem create_ghost (Mr : WalMarshal) (R : Roots) (jr : Ino) (r nm : GoString) 
       walDirKey (W := W) (child r nm) ic J walTmps ∗ walCleanI (W := W) (child r nm) ic := by
   iintro Hnc HU HSpR
   unfold createUK
-  icases HU with ⟨#Hinv, HQ⟩
+  icases HU with ⟨#Hinv, %ic, HQ⟩
   simp only [walCreateQK]
   icases HQ with ⟨HQ, Hsf, Hm, Hb, Ho, Htr, Hnf, #Hk, #Hcln, %s', %I, Hlt, #Hpast, %hI, %hs'⟩
   subst hI
@@ -165,7 +166,9 @@ theorem create_ghost (Mr : WalMarshal) (R : Roots) (jr : Ino) (r nm : GoString) 
   icases HSpR with ⟨%hn, %ht, Hnm, Htmp, %hnt, %hlw, #Hlog⟩
   imod walInv_mintAppend walCodec Mr R jr r w (child r nm) I $$ Hinv Hnc Hlt with ⟨Hnc, Hh⟩
   imodintro
-  iframe Hnc Hinv Hh Hm Hb Ho Htr Hnf Hk Hcln
+  iframe Hnc
+  iexists (incOf I (child r nm))
+  iframe Hinv Hh Hm Hb Ho Htr Hnf Hk Hcln
   unfold createUH
   iframe HQ Hsf Hlog
   isplitl []
