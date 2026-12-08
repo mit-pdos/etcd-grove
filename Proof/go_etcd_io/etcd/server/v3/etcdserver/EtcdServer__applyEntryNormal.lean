@@ -669,12 +669,13 @@ theorem kvAppliedLOn_nx (γ : ServerRaftNames) (γk : KVNames)
 of the tie's backend `d` (`srvWT_at`), the apply thread's reader token of it (`srvBeOwn`'s), and,
 with `v3`, the hook's run at `d`'s batch lock with the caller's update. -/
 theorem bkToks_srv (v3 : Bool) (E : apply.AEnv GF) (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d)
-    {c : apply.Chain} {rq : apply.IRRModel} {log : mvcc.Log} (T : List w64) (Pre Q Post : IProp GF) :
+    {c : apply.Chain} {rq : apply.IRRModel} {log : mvcc.Log} (T : List w64) (X : apply.Outcome → Prop)
+    (Pre Q Post : IProp GF) :
     apply.bkWT d ∗ apply.bkRT d ∗
       (if v3 then iprop(mvcc.api.hookRun (E.Pk d) E.f Pre Q ∗
-        (Q -∗ ∃ x : Ch.X, Ch.I x ∗ (((Ch.I x ∗ ⌜apply.closeOk c rq log E.lg T log⌝) ∨ ∃ pend, Ch.O pend x ∗
-          ⌜apply.closeOk c rq log E.lg T (mvcc.commitLog log pend)⌝) ={⊤}=∗ E.Pk d ∗ Post)))
-       else iprop(True)) ⊢ apply.bkToks v3 E Ch c rq log T Pre Q Post := by
+        (Q -∗ ∃ x : Ch.X, Ch.I x ∗ (((Ch.I x ∗ ⌜apply.closeOk c rq log E.lg T X log⌝) ∨ ∃ pend, Ch.O pend x ∗
+          ⌜apply.closeOk c rq log E.lg T X (mvcc.commitLog log pend)⌝) ={⊤}=∗ E.Pk d ∗ Post)))
+       else iprop(True)) ⊢ apply.bkToks v3 E Ch c rq log T X Pre Q Post := by
   iintro ⟨Hw, Hr, Hc⟩
   iunfold apply.bkToks
   rw [hd]
@@ -738,13 +739,13 @@ theorem skip_done_srv (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNa
 
 /-- **The applier state with the tie's tokens, as `kvSpecL` takes it** (`apply.kvOwnPre_of_toks`). -/
 theorem applyKV_kvOwnPre (v3 : Bool) (E : apply.AEnv GF) (wn : Option lease.LWin) (ua : GoInterface)
-    (x : apply.ApplyKV) {rq : apply.IRRModel} (T : List w64) (Pre Q Post : IProp GF) :
-    apply.applyKV { E with win := wn } Ch ua x ∗ apply.bkToks v3 E Ch x.chain rq x.log T Pre Q Post ∗ Pre ⊢
+    (x : apply.ApplyKV) {rq : apply.IRRModel} (T : List w64) {X : apply.Outcome → Prop} (Pre Q Post : IProp GF) :
+    apply.applyKV { E with win := wn } Ch ua x ∗ apply.bkToks v3 E Ch x.chain rq x.log T X Pre Q Post ∗ Pre ⊢
       ∃ p : Loc, ⌜ua = interface.mkOk
           (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier.ty) #p⌝ ∗
-        apply.uberOwn { E with win := wn } Ch p x.chain ∗ apply.kvOwnPre v3 { E with win := wn } Ch x.chain rq x.log T Pre Q Post ∗
+        apply.uberOwn { E with win := wn } Ch p x.chain ∗ apply.kvOwnPre v3 { E with win := wn } Ch x.chain rq x.log T X Pre Q Post ∗
         apply.cmpOwn { E with win := wn } x.crev := by
-  have h : apply.bkToks v3 E Ch x.chain rq x.log T Pre Q Post = apply.bkToks v3 { E with win := wn } Ch x.chain rq x.log T Pre Q Post := rfl
+  have h : apply.bkToks v3 E Ch x.chain rq x.log T X Pre Q Post = apply.bkToks v3 { E with win := wn } Ch x.chain rq x.log T X Pre Q Post := rfl
   rw [h]
   iintro ⟨Hkv, Ht, HP⟩
   iunfold apply.applyKV at Hkv
@@ -773,7 +774,7 @@ theorem Apply_specRec_win (h : apply.Apply.specRec (GF := GF) (hG := hG)) :
     (T U : List w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.applierFor ua E (srvApi.srvChan γA lw) ∗ waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
-      apply.bkToks v3 E (srvApi.srvChan γA lw) x.chain rq x.log T Pre Q Post ∗ Pre ∗
+      apply.bkToks v3 E (srvApi.srvChan γA lw) x.chain rq x.log T (fun _ => True) Pre Q Post ∗ Pre ∗
       apply.applyKV { E with win := wn } (srvApi.srvChan γA lw) ua x ∗ apply.certPreV v3 E x.chain rq x.log ∗
       ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq ∧
         apply.dispatchOk E.authOn rq ∧ (v3 = true → apply.cmpAdmit x.log rq) ∧
@@ -835,7 +836,8 @@ theorem Apply_kvSpecL_win (h : apply.Apply.kvSpecL (GF := GF) (hG := hG)) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.uberKVC ua { E with win := wn } Ch ci L ∗ waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
       (∃ p : Loc, ⌜ua = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier.ty) #p⌝ ∗
-        apply.uberOwn { E with win := wn } Ch p x.chain ∗ apply.kvOwnPre v3 { E with win := wn } Ch x.chain rq x.log T Pre Q Post ∗
+        apply.uberOwn { E with win := wn } Ch p x.chain ∗ apply.kvOwnPre v3 { E with win := wn } Ch x.chain rq x.log T
+          (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T) Pre Q Post ∗
         apply.cmpOwn { E with win := wn } x.crev) ∗
       apply.certPreVW v3 E x.chain rq x.log
         (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T) ∗
@@ -879,7 +881,7 @@ theorem adminEntryOn_win (h : adminEntryOn.spec (GF := GF) (hG := hG)) :
           (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
           (auth.latestResC stl (.on γa) T) ∗
         waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
-        apply.bkToks v3 E Ch x.chain rq x.log TL Pre Q Post ∗ Pre ∗
+        apply.bkToks v3 E Ch x.chain rq x.log TL (fun _ => True) Pre Q Post ∗ Pre ∗
         apply.applyKV { E with win := wn } Ch ua x ∗ apply.applyTok E ∗
         ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
           apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48⌝ ∗

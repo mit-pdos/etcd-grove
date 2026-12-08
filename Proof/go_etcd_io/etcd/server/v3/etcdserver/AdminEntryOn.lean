@@ -66,7 +66,7 @@ abbrev adminEntryOn.spec : Prop :=
           (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
           (auth.latestResC stl (.on γa) T) ∗
         waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
-        apply.bkToks v3 E Ch x.chain rq x.log TL Pre Q Post ∗ Pre ∗
+        apply.bkToks v3 E Ch x.chain rq x.log TL (fun _ => True) Pre Q Post ∗ Pre ∗
         apply.applyKV E Ch ua x ∗ apply.applyTok E ∗
         ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
           apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48⌝ ∗
@@ -169,7 +169,7 @@ theorem apply_admin_entry_on
   · iframe Hkv Htoks HPre
   ihave Hkv : iprop(∃ p : Loc, ⌜ua = interface.mkOk
       (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier.ty) #p⌝ ∗
-      apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log TL Pre Q Post ∗ apply.cmpOwn E x.crev)
+      apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log TL (fun _ => True) Pre Q Post ∗ apply.cmpOwn E x.crev)
     $$ [Hown Hkp Hco]
   · iexists p; iframe Hown Hkp Hco; ipureintro; exact Hp
   iapply (hAL lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot (adminWC stl bel γa Pk E.f T Wb) γa
