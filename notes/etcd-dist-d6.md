@@ -5899,9 +5899,51 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
+**13.12.10 Step a5, P1: the channel cannot carry `pending = true` (2026-12-08, branch `d6-a5b/2026-12-08`, `lean`
+merged at `d5ae352473`; coordinator-E #84, P1). START HERE.** Not built, and no ledger before/after of definitions:
+the channel E ruled (an `AEnv` field the end builder of `envAus` takes and gives back, carrying the apply thread's
+`applyThread` half at `pending = true`) cannot be fed, for two reasons that are both about *when* resources reach the
+commit's atomic update, not about which carrier holds them. No Lean changed; the main baseline is untouched.
+- **Finding 3: everything the end builder gets is captured before the hook.** The end builder is applied inside
+  the commit update the applier hands to txn, and txn's specs take that update as a *precondition of the call*,
+  beside the critical-section contract: `txn.Put.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/Put.lean`:
+  `txn.csA P f Pre Q Post ∗ txn.putAUW γ w o L I R`), `Txn` (`txnBeginAUW`), `DeleteRange` (`delAUW`), the lessor's
+  deleter (`mvccDeleter`: `hookRun … ∗ AU …`). In the appliers the end builder (`HauE`) runs in the begin update's
+  continuation, over resources the applier holds at the call (`applierV3backend__Put.lean:126-130`,
+  `applierV3backend__Txn.lean:105-118`: `Hw`, `HWt`, `Hnx`, `HnxT`); the only thing the continuation receives later is
+  the lessor's `winWit`. The hook's output `Q` (where the apply thread's half at `pending = true` is, after
+  `hook_set_au`) goes to txn's `csA` wand, never to the commit update. So at the server a channel field can hold only
+  what the apply thread has *before* the hook: its half at `pending = false`, which the hook itself needs
+  (`hookSpec`'s pre, `ghostVar_update_halves` in `hook_set_au`), or a token. And no resource captured before the hook
+  can refute the pre-hook state at the bump: that state really exists while the commit update exists, so it is
+  consistent with everything owned then. The bump must therefore *accept* the pre-hook state (`pending = false`,
+  `p = i - 1`, link moved to `i = p + 1`), which `ixLinkOk` forbids. This holds for every carrier (P1's field,
+  `E.Wt`, `winTieBody`), so P1 does not help over P2 here.
+- **Finding 4: the close is not ordered after the bump either.** `Txn.End.contract`'s write arm (`Spec/.../mvcc/Api.lean`,
+  (O5)) takes the caller's update `|={⊤}=> P ∗ Z` as a resource of its own, independent of the commit update's
+  `Q`; "after the bump" is the docstring's, not the triple's. The server's close (`writes_done`, in
+  `EtcdServer__applyEntryNormal.lean`'s `hook_pre`, txn's `csA` wand) must then be valid at a state where the bump
+  has not happened, and for a KV write it is not (`lkStep_srvLink_doneBumped` needs the link in its pending
+  disjunct; at `eff = p = i` the unbumped link ends at `i - 1 < eff`). 13.1's use of (O5) (refuting the gap at
+  *other* committers by `token γ.pend`) is unaffected; a5's close relies on the order and cannot.
+- **What would work (for E).** (S) Order the three steps in the specs: the commit update built from the hook's
+  output (txn's write specs: the commit part of `putAUW`/`txnBeginAUW`/`delAUW` a wand from `Q`, or `csA`'s `Q`
+  passed to it), and `End`'s update taking the commit's post (`Q -∗ |={⊤}=> P ∗ Z`); Spec changes in txn and mvcc
+  (proved functions, but in the meaning of the axioms that reach `Txn.End.contract`/txn's specs: a review like (O5)'s).
+  Then P1's field carries the half at `pending = true` as ruled. (W) Keep the specs and widen the link: `ixLinkOk`
+  admits the two unordered states (bumped before the hook: `¬pending ∧ e = p + 1`; closed before the bump:
+  `e = p - 1` with a debt), and `kbIcLaw` at `certK_get` excludes them at quiescence by tokens the apply thread holds
+  there (e.g. P1's field as a token the commit update takes and returns: once the applier has it back, no commit is
+  in flight). (W) is P2 plus a debt state; its exclusion argument is not worked out.
+- **Checks** (at `d5ae352473`, `lean` merged, no Lean edit): full build exit 0 (74971 jobs); `etc/tcb-report.py --check` exit 0,
+  `trust base matches etc/tcb-baseline.txt (311 axioms, 0 sorries, 63 opaques)` (output and the 311 `axiom NAME FP` lines:
+  `/shared/tmp/coord-03/fp-a5-before.txt`; no after: nothing built); collections `d6-a5-link`, `d6-4a-metaTMR` (8 mentions),
+  `d6-a2-srvShare` exit 0; tier ok (191), gen-init ok (333), bounds ok (379).
+- **Next.** E's ruling between (S) and (W) (or another order mechanism); `stq` ⅛, part 2 with gap (ii) and part 1 wait on it.
+
 **13.12.9 Step a5 after E's (a): `stq` ⅛ is not green alone, and the bump cannot see `pending` (2026-12-08, branch
 `d6-a5b/2026-12-08` on `d6-a5/2026-12-08` `36ce9c5572`; coordinator-E #84 (a); ledger 2026-12-08 "d6 a5: `stq` ¼ → ⅛").
-START HERE.** Built: the ledger entry (step 0), the collection `etc/tcb-collections/d6-a5-link.txt`, and the link's
+(superseded as START HERE by 13.12.10.)** Built: the ledger entry (step 0), the collection `etc/tcb-collections/d6-a5-link.txt`, and the link's
 two moves at a KV write (`SrvLink.lean`: `ixLinkAt_pend`, `ixLinkAt_bump`), used by nothing yet. Not built: steps 1-3,
 for the two findings below.
 - **Finding 1: step 1 cannot be green alone.** `envAus_tie` (`WinTieApply.lean`) builds `envAus`' end builder from

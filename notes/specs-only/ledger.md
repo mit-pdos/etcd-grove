@@ -25814,6 +25814,31 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (`au_end_tie` opening `consInv … (srvLink γ γw)`), and part 2 needs the entry in flight (`pending = true`) to put the
   link in its pending disjunct, which nothing the end builder receives (`apply.envAus`, axiom-reached) can show
   (d6 §13.12.9). The edits wait for coordinator-E's ruling on that channel.
+
+## 2026-12-08 — d6 a5 P1: the apply thread's ghost channel in `envAus` (branch `d6-a5b/2026-12-08`; coordinator-E #84, P1)
+
+- **Spec (proposed by the ruling).** Untrusted text in the meaning of four §13.7 axioms (`EtcdServer.leaseTimeToLive.wp_proof`,
+  `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`): a new
+  `apply.AEnv` field (`Fl : IProp GF := True`), taken by `envAus`' end builder beside `E.Wt w` and returned in its post
+  (`auEnd … iprop(wStQ … ∗ E.Wt w ∗ E.Fl)`), the appliers carrying it to the end builder as they carry `E.Wt`; at the
+  server the apply thread's `applyThread` half at `pending = true`, elsewhere `True`. The axioms quantify over `E`, so
+  no claim about Go changes; their deep fingerprints would move (`apply.AEnv`, `apply.envAus`).
+- **Defect it was to fix.** The bump in `au_end_tie` must put the server's link in its pending disjunct, which needs
+  `pending = true` (d6 §13.12.9, finding 2).
+- **Evidence against it** (d6 §13.12.10, findings 3 and 4). (3) The end builder runs inside the commit update the
+  applier passes to txn **as a precondition of the call** (`txn.Put.spec`: `txn.csA … ∗ txn.putAUW …`; likewise
+  `txnBeginAUW`, `delAUW`, `mvccDeleter`), over resources the applier holds at the call
+  (`applierV3backend__Put.lean:126-130`, `applierV3backend__Txn.lean:105-118`); the hook's output `Q`, where the half at
+  `pending = true` is, goes only to `csA`'s wand. So a channel can carry only what the apply thread holds before the
+  hook, and no such resource can refute the pre-hook state at the bump. (4) `Txn.End.contract`'s update
+  `|={⊤}=> P ∗ Z` is independent of the commit's `Q`, so the server's close (`writes_done`) is not ordered after the bump
+  in the logic either.
+- **Change.** None. No definition edited; the main baseline untouched (fingerprints before: `/shared/tmp/coord-03/fp-a5-before.txt`;
+  no after, nothing built).
+- **Decision.** Back to coordinator-E: (S) order the steps in txn's write specs and `Txn.End.contract` (commit update from
+  the hook's output; `End`'s update from the commit's post), then P1 as ruled; or (W) widen `ixLinkOk` to the two
+  unordered states and exclude them at quiescence by a token (P2 plus a debt state).
+- **`stq` ⅛ (the entry above)** stays not built: it lands with part 2, which this blocks.
 ## 2026-12-08: hNS H4 (4b): the first start's key and `.first false` row pin raft's arm `x` (G7, option (A)); the row holds `walNoSaveF`'s opened arm at `e ∧ blank` (Q-D: `walNoSaveF0`/`walNoSaveF1`)
 
 - **Spec.** `srvKeyF`, `walNoSaveF` (split into new `walNoSaveF0`/`walNoSaveF1`, new row form `walNoSaveR`) and
