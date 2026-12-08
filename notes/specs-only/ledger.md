@@ -26602,6 +26602,26 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     (Finding 10's "proof change, no text").
   - (Secondary, not a counterexample by itself: the capped layer's `o = .rejected .noSpace ∨ …` for any txn is nondeterministic
     the same way; harmless only if the model's capped step rejects every txn the inner chain could apply.)
+  - **Secondary settled (read-only, 2026-12-08, the coordinator's ask): no gap at the server; F11-a covers what is left.** Every
+    `chainStep` arm (`apply/Chain.lean:180-198`):
+    - `.backend`: `backendStep`'s own freedom (a leased put or a non-plain txn `.rejected .backend` whatever the state): Finding 10's
+      `leaseExactL T` (at `E.lg`) and `plainCover` (at `¬E.lg`), already decided.
+    - `.corrupt`: deterministic (`corruptRejects` by kind); the model's `chainLog`/`chainTable` (`KVModelDefs.lean:411-427`) do the same.
+    - `.capped`: `put`/`leaseGrant` deterministic (`cappedRejects`), matched by `chainLog`. **A txn: unconditional** (`o = .rejected
+      .noSpace ∨ inner`, Go's `a.q.Cost(r) > 0`, `capped.go:37-41`, with `Cost`'s spec returning any `w64`), while the model's
+      `chainLog (.capped c)` passes every txn inward and applies it: the model does diverge from that rejection. `kvOutLT` does
+      **not** tie `.noSpace` to anything (its passed arm is `chainStep backendStep ci …` at the inner chain). But it cannot reach the
+      server's close: `kv_log_plain_on` (`KVAuthModel.lean:1387-1391`) gives `γk.ch0 = apply.alarmChain true false false =
+      .auth true (.quota .backend)` (no capped, no corrupt layer), `hook_pre`'s writer runs at `x.chain = γk.ch0` (`Hxch`), and
+      `kvSpecL`'s inner chain is `.quota .backend`. A capped chain would be a gap in `closeOk` and in `kvOutLT` alike, but no
+      server chain has one (the server's KV invariant fixes the chain with no alarm, a scope restriction stated there).
+    - `.auth on c`: **unconditional** when `on = true` (`authMayReject`): the gap above; F11-a's `X = kvOutLT …` closes it, the
+      bridge being `KVOutcomeOn.outcomeOn_of_kvOutLL` (`:544`, exactly at `alarmChain true false false` with `kvOutL … (.quota
+      .backend)`): `.rejected .auth` comes with `¬ kvGrantedL` at the history's last state (the model's identity,
+      `kvGrantedL_of_kvOutL`), any other outcome with the grant and the backend's step.
+    - `.quota c`: the inner outcome, no rejection of its own.
+    So the unconditional rejections are the auth layer's (any checked kind, `on = true`) and the capped layer's (txn). F11-a
+    covers the first; the second is unreachable at the server.
   - **Proposed (F11-a): `closeOk` carries the caller's verdict.** `closeOk (c) (rq) (log) (lg) (T) (l)` →
     `closeOk (c) (rq) (log) (lg) (T) (X : Outcome → Prop) (l) := ∃ oc, chainStep backendStep c rq log oc ∧ X oc ∧ (lg = true →
     leaseExactL T rq log oc) ∧ oc.logAfter log = l`; `csContractK`/`cPreK`/`kvOwnPre`/`apply.bkToks` gain `X` (passed to
