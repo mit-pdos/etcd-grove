@@ -423,6 +423,134 @@ theorem xhists_mono_del (γx : GName) (H : GMap w64 GName) (id : w64) (Φ Ψ : w
       simp at hk'
     exact xhistMu_mono γx (Φ k) (Ψ k) k x q (fun l => h k l hne))
 
+/-! ### `lessorTimeMuT` is fractional (the swap into `lessorMu`, whose `lessorExtra` splits under the read lock) -/
+
+instance xTtlTie_persistent (M : GMap w64 Loc) (T : GMap w64 Int) : Persistent (xTtlTie (GF := GF) M T) := by
+  unfold xTtlTie xTtlAt; infer_instance
+
+/-- Two TTL maps of the same live leases agree on them (their `l.ttl`s, `↦□`). -/
+theorem xTtlTie_agree (T1 T2 : GMap w64 Int) (M : GMap w64 Loc) :
+    xTtlTie (GF := GF) M T1 ∗ xTtlTie M T2 ⊢
+      ⌜∀ id : w64, (M.lookup id).isSome → T1.lookup id = T2.lookup id⌝ := by
+  induction M using GMap.map_ind with
+  | h0 =>
+    iintro -
+    ipureintro; intro id h; simp at h
+  | hins k v m hk ih =>
+    unfold xTtlTie at ih ⊢
+    iintro ⟨H1, H2⟩
+    icases (BigSepM.bigSepM_insert (Φ := fun i l => xTtlAt (GF := GF) T1 i l) hk).1 $$ H1 with ⟨Ha1, H1⟩
+    icases (BigSepM.bigSepM_insert (Φ := fun i l => xTtlAt (GF := GF) T2 i l) hk).1 $$ H2 with ⟨Ha2, H2⟩
+    iunfold xTtlAt at Ha1 Ha2
+    icases Ha1 with ⟨%t1, #Ht1, %HT1⟩
+    icases Ha2 with ⟨%t2, #Ht2, %HT2⟩
+    icombine Ht1 Ht2 gives %E
+    subst E
+    ihave %Hr := ih $$ [$H1 $H2]
+    ipureintro
+    intro id hid
+    by_cases hki : k = id
+    · subst hki; rw [HT1, HT2]
+    · rw [GMap.lookup_insert_ne _ _ hki] at hid; exact Hr id hid
+
+/-- The primacy tie splits: the epoch's primacy element (`q`), or its persisted form. -/
+instance primTie_fractional (γt : LessorTimeNames) (ε : Nat) (dc : GoChan) :
+    Fractional (fun q => primTie (GF := GF) γt ε dc q) where
+  fractional q1 q2 := by
+    unfold primTie
+    by_cases hdc : dc = chan.nil
+    · simp only [if_pos hdc]
+      refine ⟨?_, ?_⟩
+      · iintro #H
+        isplitl []
+        · iexact H
+        · iexact H
+      · iintro ⟨#H, -⟩
+        iexact H
+    · simp only [if_neg hdc]
+      exact (ghostMapElem_fractional (GF := GF) ε γt.ee ()).fractional q1 q2
+
+/-- **`le.mu`'s time share with the ties splits** (what `lessorExtra`'s splitting under the read lock needs once
+`lessorTimeMuT` replaces `lessorTimeMu` in it): as `lessorTimeMu`'s, the epoch, the expiry map's and the histories'
+authorities at agreeing values, the primacy element and the freeze's half; `startNano`'s value agrees (`↦□`); the
+TTL maps agree on the live leases (`xTtlTie_agree`), the only ones whose tie reads them (a lease not live has no
+record). -/
+instance lessorTimeMuT_fractional (γl : GName) (M : GMap w64 Loc) (dc : GoChan) :
+    Fractional (fun q => lessorTimeMuT (GF := GF) γl M dc q) where
+  fractional q1 q2 := by
+    unfold lessorTimeMuT
+    have hf := fun (γ : GName) (n : Nat) =>
+      (monoNatAuthOwn_fractional (GF := GF) γ n).fractional q1.half q2.half
+    have hx := fun (γ : GName) (X : GMap w64 (w64 × w64)) =>
+      (ghostMapAuth_fractional (GF := GF) γ X).fractional q1 q2
+    have hh := fun (γ : GName) (H : GMap w64 GName) =>
+      (ghostMapAuth_fractional (GF := GF) γ H).fractional q1.half q2.half
+    have hm := fun (γx : GName) (H : GMap w64 GName) (Φ : w64 → List XEntry → Prop) =>
+      (fractional_bigSepM (PROP := IProp GF) (m := H)
+        (Ψ := fun id γh q => xhistMu (GF := GF) γx (Φ id) id γh q)).fractional q1 q2
+    have hp := fun (γt : LessorTimeNames) (ε : Nat) =>
+      (primTie_fractional (GF := GF) γt ε dc).fractional q1 q2
+    have hz := fun (γ : GName) =>
+      (dghostVar_fractional (GF := GF) γ (none : Option w64)).fractional q1.half q2.half
+    refine ⟨?_, ?_⟩
+    · iintro ⟨%γt, %ε, %X, %H, %s, %T, #Hp, Ha, HX, %HXM, Hxh, Hhs, %HXH, #HT, #Hs, Hpt, Hfz⟩
+      rw [Qp_half_add]
+      icases (hf γt.ep ε).1 $$ Ha with ⟨Ha1, Ha2⟩
+      icases (hx γt.xe X).1 $$ HX with ⟨HX1, HX2⟩
+      icases (hh γt.xh H).1 $$ Hxh with ⟨Hxh1, Hxh2⟩
+      icases (hm γt.xh H (fun i => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup i).getD 0) (X.lookup i))).1
+        $$ Hhs with ⟨Hhs1, Hhs2⟩
+      icases (hp γt ε).1 $$ Hpt with ⟨Hpt1, Hpt2⟩
+      icases (hz γt.fz).1 $$ Hfz with ⟨Hfz1, Hfz2⟩
+      isplitl [Ha1 HX1 Hxh1 Hhs1 Hpt1 Hfz1]
+      · iexists γt, ε, X, H, s, T
+        iframe Hp Ha1 HX1 Hxh1 Hhs1 HT Hs Hpt1 Hfz1
+        ipureintro; exact ⟨HXM, HXH⟩
+      · iexists γt, ε, X, H, s, T
+        iframe Hp Ha2 HX2 Hxh2 Hhs2 HT Hs Hpt2 Hfz2
+        ipureintro; exact ⟨HXM, HXH⟩
+    · iintro ⟨⟨%γt, %ε, %X, %H, %s, %T, #Hp, Ha1, HX1, %HXM, Hxh1, Hhs1, %HXH, #HT, #Hs, Hpt1, Hfz1⟩,
+        ⟨%γt', %ε', %X', %H', %s', %T', #Hp', Ha2, HX2, -, Hxh2, Hhs2, -, #HT', #Hs', Hpt2, Hfz2⟩⟩
+      ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+      subst E
+      ihave %E2 := monoNatAuthOwn_agree γt.ep q1.half q2.half ε ε' $$ Ha1 Ha2
+      obtain ⟨-, rfl⟩ := E2
+      icases ghostMapAuth_agree_k γt.xe q1 q2 X X' $$ [$HX1 $HX2] with ⟨%E3, HX1, HX2⟩
+      subst E3
+      icases ghostMapAuth_agree_k γt.xh q1.half q2.half H H' $$ [$Hxh1 $Hxh2] with ⟨%E4, Hxh1, Hxh2⟩
+      subst E4
+      icombine Hs Hs' gives %E5
+      subst E5
+      ihave %HTT := xTtlTie_agree T T' M $$ [$HT $HT']
+      ihave Hhs2 := xhists_mono (GF := GF) γt.xh H
+        (fun k => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T'.lookup k).getD 0) (X.lookup k))
+        (fun k => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup k).getD 0) (X.lookup k)) q2 ?_ $$ Hhs2
+      · intro k l hk v hv
+        have hMk : (M.lookup k).isSome := by rw [← HXM k, hv]; rfl
+        rw [HTT k hMk]; exact hk v hv
+      iexists γt, ε, X, H, s, T
+      iframe Hp HT Hs
+      isplitl [Ha1 Ha2]
+      · rw [Qp_half_add]
+        iapply (hf γt.ep ε).2; iframe
+      isplitl [HX1 HX2]
+      · iapply (hx γt.xe X).2; iframe
+      isplitr
+      · ipureintro; exact HXM
+      isplitl [Hxh1 Hxh2]
+      · rw [Qp_half_add]
+        iapply (hh γt.xh H).2; iframe
+      isplitl [Hhs1 Hhs2]
+      · iapply (hm γt.xh H
+          (fun i => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup i).getD 0) (X.lookup i))).2
+        iframe
+      isplitr
+      · ipureintro; exact HXH
+      isplitl [Hpt1 Hpt2]
+      · iapply (hp γt ε).2; iframe
+      rw [Qp_half_add]
+      iapply (hz γt.fz).2; iframe
+
 /-- **A lease's expiry to `forever`** (`Demote`'s, `Recover`'s writes) keeps the ties. -/
 theorem lessorTimeMuT_forever (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : w64) (v : w64 × w64) :
     lessorTimeMuT (GF := GF) γl M dc 1 ∗ xexpFrag γl id 1 v ⊢
