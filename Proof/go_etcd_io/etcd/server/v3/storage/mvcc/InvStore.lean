@@ -116,7 +116,8 @@ batch lock, holding the hook keys' client half), the tracked buckets the rest bu
 2026-10-23: the backend over every bucket), the compaction keys' values the store's revisions
 (`metaRevVal`; question 4, 2026-10-29), and (the backend-model predicate stage, 2026-12-05) the
 safe-range keys mvcc's revision keys (`bucketKeyOk`, which `store.hashByRev`'s walk decodes) and the
-consistent index's and term's values 8 bytes (`UnsafeDetectSchemaVersion` decodes them). -/
+consistent index's and term's values 8 bytes (`UnsafeDetectSchemaVersion` decodes them); (claim tie step 4,
+G1(a) part 2, ledger 2026-12-08) the claim key the open-value key (`OK`). -/
 def KBReal.P (d : KBReal) : backend.BParams :=
   { BT := d.BT, HB := fun n => decide (n ≠ keyName), SB := fun n => decide (n = keyName),
     HK := fun n k => decide (n = go_etcd_io.etcd.server.v3.storage.schema.metaName ∧
@@ -125,7 +126,10 @@ def KBReal.P (d : KBReal) : backend.BParams :=
         k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes ∨
         k = go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes)),
     RB := fun n => decide (n ∈ restBuckets),
-    hookMax := d.hookMax, limit := d.limit, FV := metaRevVal, KV := mvcc.bucketKeyOk, HV := kbHV }
+    hookMax := d.hookMax, limit := d.limit, FV := metaRevVal, KV := mvcc.bucketKeyOk, HV := kbHV,
+    -- (claim tie step 4, G1(a) part 2, ledger 2026-12-08) the claim key an open-value key (`okKey`): the backend
+    -- tracks its value from the open (`okOpen`, `okRd_open`), and its put needs the client's flag (`okOwn`)
+    OK := true }
 
 /-- Off `Meta`, a real instance has no hook key, so a put there meets `UnsafePut`'s hook premise (the
 backend-model predicate stage, 2026-12-05). -/

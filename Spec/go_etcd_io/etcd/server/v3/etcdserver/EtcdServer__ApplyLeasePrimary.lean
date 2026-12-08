@@ -43,7 +43,8 @@ ghost at `c`, a reader slot of `bemu` (`s.Backend()`) with a share of the curren
 contract at `d`'s batch-lock invariant. It takes the lock (`Post`), reads the previous claim's number `prev` (`c`,
 the claim key's tie) and puts the claim `(prev + 1, member)` into `Meta` (`schema.UnsafeUpdateLeasePrimaryClaim`),
 unlocks and makes `leaseClaimLatest` the claim `c + 1`, the half with it; it returns the slot, the share, the token
-and the reader token. -/
+and the reader token. (G1(a) part 2, ledger 2026-12-08) The put of the claim key, an open-value key of the backend,
+takes the client's half of its flag (`E.γok`, the backend's `okOwn`) and gives it back (raised). -/
 abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) (member : w64) (d : mvcc.KBReal)
     (dq : DFrac) (c : w64) (Pre Q Post : IProp GF),
@@ -51,12 +52,15 @@ abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
       ⌜E.f ≠ func.nil⌝ ∗ srvLeaseFacts s E.γcl E.lg E.authMode.isOn ∗
       dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗
       -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim-key ghost
-      dghostVar E.γck (DFrac.own (1 : Qp).half) c ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗
+      dghostVar E.γck (DFrac.own (1 : Qp).half) c ∗
+      -- (G1(a) part 2, ledger 2026-12-08) the apply thread's half of the backend's open-value keys' flag
+      (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗
       E.BkTie d ∗ dghostVar E.γbe dq (bkKey d) ∗ backend.plHookRO d.γB E.f ∗ apply.bkWT d ∗ apply.bkRT d ∗
       srvApi.csContractA (E.Pk d) E.f Pre Q Post }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ApplyLeasePrimary")) (Val #member))
   {{ RET #(); Post ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half) (c + W64 1) ∗
-      dghostVar E.γck (DFrac.own (1 : Qp).half) (c + W64 1) ∗ srvBemuReaderAt s E.γbe E.γlv ∗
+      dghostVar E.γck (DFrac.own (1 : Qp).half) (c + W64 1) ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗
+      srvBemuReaderAt s E.γbe E.γlv ∗
       threadTok ∗ dghostVar E.γbe dq (bkKey d) ∗ apply.bkRT d }}
 
 end spec

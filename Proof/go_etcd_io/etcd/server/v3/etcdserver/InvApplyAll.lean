@@ -264,25 +264,25 @@ names `E.γ` are kept, the backend named by the tie; until then the store's name
 names `p`, `mvcc.StoreNames.withPhys`.) -/
 def apply.AEnv.onBe (E : apply.AEnv GF) (BT : mvcc.KBReal → IProp GF) (Pk : mvcc.KBReal → IProp GF)
     (f : GoFunc) (ciC : IProp GF → w64 → Prop) (RO : apply.RestM → IProp GF) (RW : IProp GF) (γl : GName)
-    (γck : GName) :
+    (γck γok : GName) :
     apply.AEnv GF :=
-  { E with BkTie := BT, Pk := Pk, f := f, ciC := ciC, RO := RO, RW := RW, γl := γl, γck := γck }
+  { E with BkTie := BT, Pk := Pk, f := f, ciC := ciC, RO := RO, RW := RW, γl := γl, γck := γck, γok := γok }
 
 /-- **The apply thread's backend after a batch** (D22 receiver epochs, S7f): the protocol's names
 `γ'` are `γ`'s at some physical names, the environment `E'` is `E` on some backend
 (`AEnv.onBe`). `applyAll` keeps its backend but `applySnapshot` moves it (S8). -/
 def beSucc (γ : ApplyNames) (E : apply.AEnv GF) (γ' : ApplyNames) (E' : apply.AEnv GF) : Prop :=
   γ' = γ.withPh γ'.ph ∧ ∃ (BT Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (ciC : IProp GF → w64 → Prop)
-    (RO : apply.RestM → IProp GF) (RW : IProp GF) (γl γk : GName), E' = E.onBe BT Pk f ciC RO RW γl γk
+    (RO : apply.RestM → IProp GF) (RW : IProp GF) (γl γk γo : GName), E' = E.onBe BT Pk f ciC RO RW γl γk γo
 
 theorem beSucc_refl (γ : ApplyNames) (E : apply.AEnv GF) : beSucc γ E γ E :=
-  ⟨rfl, E.BkTie, E.Pk, E.f, E.ciC, E.RO, E.RW, E.γl, E.γck, rfl⟩
+  ⟨rfl, E.BkTie, E.Pk, E.f, E.ciC, E.RO, E.RW, E.γl, E.γck, E.γok, rfl⟩
 
 theorem beSucc_trans {γ γ' γ'' : ApplyNames} {E E' E'' : apply.AEnv GF}
     (h1 : beSucc γ E γ' E') (h2 : beSucc γ' E' γ'' E'') : beSucc γ E γ'' E'' := by
-  obtain ⟨hg1, b1, P1, f1, c1, RO1, RW1, l1, k1, rfl⟩ := h1
-  obtain ⟨hg2, b2, P2, f2, c2, RO2, RW2, l2, k2, rfl⟩ := h2
-  refine ⟨?_, b2, P2, f2, c2, RO2, RW2, l2, k2, rfl⟩
+  obtain ⟨hg1, b1, P1, f1, c1, RO1, RW1, l1, k1, o1, rfl⟩ := h1
+  obtain ⟨hg2, b2, P2, f2, c2, RO2, RW2, l2, k2, o2, rfl⟩ := h2
+  refine ⟨?_, b2, P2, f2, c2, RO2, RW2, l2, k2, o2, rfl⟩
   obtain ⟨⟩ := γ; obtain ⟨⟩ := γ'; obtain ⟨⟩ := γ''
   simp only [ApplyNames.withPh, ApplyNames.mk.injEq] at hg1 hg2 ⊢
   grind
@@ -290,22 +290,22 @@ theorem beSucc_trans {γ γ' γ'' : ApplyNames} {E E' E'' : apply.AEnv GF}
 /-- The environment's logical fields, kept by `beSucc`. -/
 theorem beSucc_γbe {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (h : beSucc γ E γ' E') :
     E'.γbe = E.γbe := by
-  obtain ⟨-, b, P, f, c, RO, RW, γl, γk, rfl⟩ := h; rfl
+  obtain ⟨-, b, P, f, c, RO, RW, γl, γk, γo, rfl⟩ := h; rfl
 
 /-- (2026-12-05, `/version`'s item 1) A backend step keeps the live flag's name. -/
 theorem beSucc_γlv {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (h : beSucc γ E γ' E') :
     E'.γlv = E.γlv := by
-  obtain ⟨-, b, P, f, c, RO, RW, γl, γk, rfl⟩ := h; rfl
+  obtain ⟨-, b, P, f, c, RO, RW, γl, γk, γo, rfl⟩ := h; rfl
 
 /-- The batch's claims do not depend on the environment's backend. -/
 theorem batchWaitOk_beSucc {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (h : beSucc γ E γ' E')
     (ρ : ReqNames) (ms : List EntryModel) : batchWaitOk ρ E' ms = batchWaitOk ρ E ms := by
-  obtain ⟨-, b, P, f, c, RO, RW, γl, γk, rfl⟩ := h; rfl
+  obtain ⟨-, b, P, f, c, RO, RW, γl, γk, γo, rfl⟩ := h; rfl
 
 /-- The write budget does not depend on the environment's backend (only on `γbe`). -/
 theorem srvWTPool_beSucc {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (h : beSucc γ E γ' E')
     (γp : WTNames) : srvWTPool E' γp = srvWTPool E γp := by
-  obtain ⟨-, b, P, f, c, RO, RW, γl, γk, rfl⟩ := h; rfl
+  obtain ⟨-, b, P, f, c, RO, RW, γl, γk, γo, rfl⟩ := h; rfl
 
 end defs
 

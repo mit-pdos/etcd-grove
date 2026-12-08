@@ -273,7 +273,7 @@ theorem newPostK_named (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF
         "HnRT" ∷ ([∗list] _x ∈ List.replicate rdSlotsN (),
           rdTok γ P b) ∗
         "HnDl" ∷ dlInit γ ∗ "HnFk" ∷ fkCl γ P D ∗ ("HnSr" ∷ srSlot b) ∗
-        "HnTok" ∷ rbClaimToks γ P (fun _ => True)) := by
+        "HnTok" ∷ rbClaimToks γ P (fun _ => True) ∗ "HnOk" ∷ okCl γ P D) := by
   unfold newPostK newPostKM; exact .rfl
 
 end named

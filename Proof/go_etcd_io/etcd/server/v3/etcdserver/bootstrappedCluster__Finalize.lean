@@ -137,7 +137,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · rw [← Hbe]; iexact Hmblb
     iunfold backend.newPostK at Hnew
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok⟩
+    icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok, HOk⟩
     iunfold bootLeft at HK
     icases HK with ⟨Htoks, Ho⟩
     iunfold backend.rbOwn at HRB
@@ -231,7 +231,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).1 $$ HTok
     icases (backend.rbClaimToks_split d.γB d.P membership.memberBkts (fun n => ¬ membership.memberBkts n)
       (fun _ h1 h2 => h2 h1)).1 $$ HTok with ⟨HTokM, HTok⟩
-    isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok]
+    isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok HOk]
     · iunfold bootNewPostIn
       isplitr
       · iexact HB
@@ -259,7 +259,9 @@ theorem bootstrappedCluster.Finalize.wp_proof
       · rw [bootGo.fkCl_withMemBkts]; iexact HFk
       isplitl [HSr]
       · iexact HSr
-      iexact HTok
+      isplitl [HTok]
+      · iexact HTok
+      rw [bootGo.okCl_withMemBkts]; iexact HOk
     isplitl [HTokM]
     · iexact HTokM
     by_cases herr : err = GoInterface.nil
@@ -355,7 +357,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · rw [← Hbe]; iexact Hmblb
     iunfold backend.newPostK at Hnew
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok⟩
+    icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok, HOk⟩
     iunfold bootLeft at HK
     icases HK with ⟨Htoks, Ho⟩
     iunfold backend.rbOwn at HRB
@@ -494,7 +496,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · iexact Hbk
     isplitl [Hbw]
     · iexact Hbw
-    isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok]
+    isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok HOk]
     · iunfold bootNewPostIn
       isplitr
       · iexact HB
@@ -522,7 +524,9 @@ theorem bootstrappedCluster.Finalize.wp_proof
       · rw [bootGo.fkCl_withMemBkts]; iexact HFk
       isplitl [HSr]
       · iexact HSr
-      iexact HTok
+      isplitl [HTok]
+      · iexact HTok
+      rw [bootGo.okCl_withMemBkts]; iexact HOk
     isplitr
     · iexact HnNC
     by_cases herr : err = GoInterface.nil

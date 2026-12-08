@@ -42,7 +42,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- The environment's auth mode, kept by `beSucc`. -/
 theorem beSucc_authMode {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (h : beSucc γ E γ' E') :
     E'.authMode = E.authMode := by
-  obtain ⟨-, p, P, f, c, RO, RW, γl, γk, rfl⟩ := h; rfl
+  obtain ⟨-, p, P, f, c, RO, RW, γl, γk, γo, rfl⟩ := h; rfl
 
 /-- **The apply thread's KV ghost state at `A` in the mode `on`**, at the auth state `sa`
 (`kvRun`'s). -/

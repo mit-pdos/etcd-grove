@@ -119,6 +119,17 @@ theorem fkCl_withMemBkts (γ : backend.BNames) (P : backend.BParams) (D : backen
   unfold backend.fkCl
   rw [fkInit_withMemBkts, fkWInit_withMemBkts, hvWInit_withMemBkts, fkVals_withMemBkts]
 
+/-- (claim tie step 4, G1(a) part 2) The open-value keys' state of the data with the membership buckets created is
+the data's. -/
+theorem okCl_withMemBkts (γ : backend.BNames) (P : backend.BParams) (D : backend.Data) :
+    backend.okCl (GF := GF) γ P (withMemBkts D) = backend.okCl γ P D := by
+  have h : backend.okData P (withMemBkts D) = backend.okData P D := by
+    apply GMap.ext
+    intro nk
+    obtain ⟨n, k⟩ := nk
+    rw [backend.okData_lookup, backend.okData_lookup, dget_withMemBkts]
+  unfold backend.okCl; rw [h]
+
 end iprops
 
 end bootGo

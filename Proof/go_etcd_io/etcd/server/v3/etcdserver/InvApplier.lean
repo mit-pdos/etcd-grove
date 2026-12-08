@@ -886,7 +886,9 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
       E.Pk B = batchLockInv γ (metaTMR cl γ.ph B.γB B.P) ∧
       γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls ∧
       -- (claim tie step 4, ledger 2026-12-08) the environment's claim-key ghost the backend's
-      E.γck = γ.ph.ck⌝ ∗
+      E.γck = γ.ph.ck ∧
+      -- (G1(a) part 2, ledger 2026-12-08) the environment's open-value keys' flag the backend's
+      E.γok = B.γB.okf⌝ ∗
     structFieldRef EtcdServer go!"beHooks" s ↦□ bh ∗
     storage.isBackendHooks bh
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩

@@ -681,7 +681,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
     subst herr hbe'
     try wp_auto
     iunfold newPostKM at Hnew
-    icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
+    icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
     iunfold snapOpenK at HnK
     icases HnK with ⟨HnCls, HnCk, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
     -- `ci.SetBackend(be)`: the protocol moves to the new backend's names
@@ -761,10 +761,10 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       · ipureintro; rfl
       iframe Hst Hreg' Hown Hrt HhkAt Hpath HR' Hbfile Hren
       iunfold recSnapNewM
-      isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok Hnop1 Hnwb]
+      isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb]
       · iunfold newPostKM
         dsimp only
-        iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok Hnop1 Hnwb
+        iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb
       isplitr [HnCk]
       · iunfold bootMetaAt
         isplitr
@@ -852,10 +852,10 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
         · ipureintro; rfl
         iframe Hst Hreg' Hown Hrt HhkAt Hpath HR' Hbfile Hren
         iunfold recSnapNewM
-        isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok Hnop1 Hnwb]
+        isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb]
         · iunfold newPostKM
           dsimp only
-          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok Hnop1 Hnwb
+          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb
         isplitr [HnCk]
         · iunfold bootMetaAt
           isplitr
@@ -895,10 +895,10 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
         · ipureintro; rfl
         iframe Hst Hreg' Hown Hrt HhkAt Hpath HR' Hbfile Hren
         iunfold recSnapNewM
-        isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok Hnop1 Hnwb]
+        isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb]
         · iunfold newPostKM
           dsimp only
-          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok Hnop1 Hnwb
+          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb
         isplitr [HnCk]
         · iunfold bootMetaAt
           isplitr

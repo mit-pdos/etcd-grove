@@ -310,7 +310,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) D Ir0)) $$ HicL0 Hcreate
   (try wp_auto)
   iunfold backend.newPostKM at Hnew
-  icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
+  icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
   ihave #HnTag := isStopChansM_tagIno _ _ _ _ _ _ $$ HnSC
   iunfold snapOpenK at HnK
   icases HnK with ⟨HnCls, HnCk, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
@@ -794,7 +794,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
             rfl
           iunfold backend.newPostKM
           rw [bootKB_P_eq]
-          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok
+          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk
           iunfold bootLeft
           iframe HwbL HoAB
       · -- `beExist`
@@ -943,7 +943,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
             rfl
           iunfold backend.newPostKM
           rw [bootKB_P_eq]
-          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok
+          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk
           iunfold bootLeft
           iframe HwbL HoAB
     · icases Hr with ⟨%hlt, -, HRk, -, %is, %b2, %γB2, %Hbe', Hst, #Hregd, Hown, Hrt, HrN, #HhkN, HpathN, HR',
@@ -986,7 +986,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       iunfold recSnapNewM at HrN
       icases HrN with ⟨HrN, #HbmN, HnCk2⟩
       iunfold backend.newPostKM at HrN
-      icases HrN with ⟨#HnB2, #HnSC2, ⟨Ho2, Hwb2a⟩, HnV2, HnH2, HnRB2, HnRd2, HnDl2, HnFk2, HnSr2, HnTok2⟩
+      icases HrN with ⟨#HnB2, #HnSC2, ⟨Ho2, Hwb2a⟩, HnV2, HnH2, HnRB2, HnRd2, HnDl2, HnFk2, HnSr2, HnTok2, HnOk2⟩
       icases toks_take γB2.wb backend.wbInit (N + 7) (by omega) $$ Hwb2a with ⟨Hwb2a, HwbL2⟩
       icases toks_take γB2.wb _ 1 (by omega) $$ Hwb2a with ⟨-, Hwb1N⟩
       icases (backend.bOpen_one_pool γB2).1 $$ Ho2 with ⟨Hoh2, Hop2, Hos2⟩
@@ -1074,7 +1074,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
             rfl
           iunfold backend.newPostKM
           rw [bootKB_P_eq]
-          iframe HnB2 HnSC2 HnV2 HnH2 HnRB2 HnRd2 HnDl2 HnFk2 HnSr2 HnTok2
+          iframe HnB2 HnSC2 HnV2 HnH2 HnRB2 HnRd2 HnDl2 HnFk2 HnSr2 HnTok2 HnOk2
           iunfold bootLeft
           iframe HwbL2 HoAB
       · -- `beExist`
@@ -1225,7 +1225,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
             rfl
           iunfold backend.newPostKM
           rw [bootKB_P_eq]
-          iframe HnB2 HnSC2 HnV2 HnH2 HnRB2 HnRd2 HnDl2 HnFk2 HnSr2 HnTok2
+          iframe HnB2 HnSC2 HnV2 HnH2 HnRB2 HnRd2 HnDl2 HnFk2 HnSr2 HnTok2 HnOk2
           iunfold bootLeft
           iframe HwbL2 HoAB
   · -- (S6) the files torn: the snapshot at a pair `p` above the files' base index (`nt` false: a backend file)
@@ -1579,7 +1579,7 @@ theorem bootstrapBackend.wp_proof
     (try wp_auto)
     iunfold backend.newPostK at Hnew
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
+    icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
     iunfold snapOpenK at HnK
     icases HnK with ⟨HnCls, HnCk, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
     -- `ci.SetBackend(be)`: the protocol moves to the boot backend's names
@@ -1707,7 +1707,7 @@ theorem bootstrapBackend.wp_proof
       ipureintro
       exact ⟨rfl, hbr', hciK', hhP', hWf', rfl, hlpP', halP', hauP', hauuP', haurP', hmbP', hmrP',
         hclP'⟩
-    isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HwbL HoAB HnCk]
+    isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk HwbL HoAB HnCk]
     · iunfold bootBackendNew
       isplitr [HnCk]
       rotate_left
@@ -1720,7 +1720,7 @@ theorem bootstrapBackend.wp_proof
       -- leave the kernel a definitional check under `[∗list] _ ∈ List.replicate rdSlotsN ()`, which it
       -- did by unfolding the `2 ^ 30`-element list (2026-11-24: a timeout, then 175 GB at no bound)
       rw [bootKB_P_eq]
-      iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok
+      iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk
       iunfold bootLeft
       iframe HwbL HoAB
     iunfold backend.wbTok

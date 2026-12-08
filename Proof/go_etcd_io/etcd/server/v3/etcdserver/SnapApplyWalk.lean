@@ -402,7 +402,11 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     ipureintro; exact h
   -- (2026-11-29, the meta-read fix) the pool from `rdPoolN - 1` of them, one spare: the apply
   -- thread's meta reader's slot of the new backend
-  imod backend.newPostK_poolM Hrdb ⊤ _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, HnTok, HnRX⟩
+  imod backend.newPostK_poolM Hrdb ⊤ _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, HnTok, HnRX, HnOk⟩
+  -- (claim tie step 4, G1(a) part 2) the client's half of the new backend's open-value keys' flag at `0`, with the
+  -- open's record: lent to the loader's reader, then the apply thread's (`snapWalkPost`)
+  iunfold backend.okCl at HnOk
+  icases HnOk with ⟨HokO, #HokP⟩
   -- (strict M1) the new backend's instance, compacting (the API's storage), at the old one's
   -- parameters
   obtain ⟨d', hγ', hbe', hgx', hP', hcm'⟩ : ∃ d' : mvcc.KBReal, d'.γB = γB ∧ d'.be = nb ∧
@@ -704,18 +708,20 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   iclear HlvC
   iclear HlokC
   -- (the claim tie's ghost) the claim loaded is the claim of the image's log `A'` (its stored index, `hmeta`, `hiA`)
-  wp_apply (hLLC s _ _ _ _ _ (mvcc.bkRTx d'.γB d'.P d'.be) _ γr A'
+  ihave #HokPC : backend.okOpen (GF := GF) d'.γB 0 (backend.okData d'.P D) $$ []
+  · rw [hP']; iexact HokP
+  wp_apply (hLLC s _ _ _ _ _ iprop(mvcc.bkRTx d'.γB d'.P d'.be ∗ backend.okOwn d'.γB 0) _ γr A'
       (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) hcl)
-      $$ [HrtM Hclh] as ⟨HrtM, Hclh⟩
+      $$ [HrtM HokO Hclh] as ⟨⟨HrtM, HokO⟩, Hclh⟩
   · iframe HlciC Hlpf HlokL Hclh
-    isplitl [HrtM]
-    · iunfold mvcc.bkRTx; iunfold apply.bkRT at HrtM; iExactEq HrtM; rfl
+    isplitl [HrtM HokO]
+    · iframe HokO; iunfold mvcc.bkRTx; iunfold apply.bkRT at HrtM; iExactEq HrtM; rfl
     iintro !> %Φ' !> - HΦ'
     wp_apply (hRTx d'.γB d'.P _ _ d'.be) $$ [$HnBC] as %rt #Hrtf
     iapply HΦ'
     iapply (bk_claimReadTxV hrRL hrRU hrUR hID hName hSafe d' hciC _ _ d'.be rt D)
-    iframe HbkpkgC HschpkgC HnBC Hrtf HhvC
+    iframe HbkpkgC HschpkgC HnBC Hrtf HokPC
   ihave HrtM : apply.bkRT (GF := GF) d' $$ [HrtM]
   · iunfold apply.bkRT; iunfold mvcc.bkRTx at HrtM; iExactEq HrtM; rfl
   (try wp_auto)

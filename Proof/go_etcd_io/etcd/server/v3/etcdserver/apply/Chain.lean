@@ -875,6 +875,9 @@ structure AEnv (GF : BundledGFunctors) where
   /-- (claim tie step 4, ledger 2026-12-08) the ghost of the current backend's claim key (`ApplyPhys.ck`): half in
   the backend's batch lock (`metaTMR`), half the apply thread's beside its half of `γcl` (`claimHalf`) -/
   γck : GName := 0
+  /-- (claim tie step 4, G1(a) part 2, ledger 2026-12-08) the current backend's open-value keys' flag (`γB.okf`): the
+  client's half the apply thread's, beside its half of `γck` (`claimHalf`), what the claim key's put takes -/
+  γok : GName := 0
   /-- (the claim tie's ghost) what the `LeasePrimaryApplier`'s methods borrow beside the claim, at the backend the tie
   names (`lrOwn`): the server's reader slot of `s.bemu`, a thread token and its share of the current backend's ghost
   variable (`srvLR`), with its lease-primary facts; `True` by default -/

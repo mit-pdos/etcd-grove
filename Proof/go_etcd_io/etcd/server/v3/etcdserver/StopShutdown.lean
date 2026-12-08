@@ -428,7 +428,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   obtain ⟨hc0a, hpre, hai0⟩ := hEr.2.2
   have hc00 : C.c₀ = W64 0 := by rw [hai0] at hc0a; word
   -- the current backend's environment is the start's on another backend
-  obtain ⟨-, pB, PB, fB, cB, ROB, RWB, γlB, γkB, hEB⟩ := hB
+  obtain ⟨-, pB, PB, fB, cB, ROB, RWB, γlB, γkB, γoB, hEB⟩ := hB
   have hBbe : B.E.γbe = C.E.γbe := by rw [hEB]; rfl
   have hBlv : B.E.γlv = C.E.γlv := by rw [hEB]; rfl
   have hBam : B.E.authMode = .off := by rw [hEB]; exact hM
@@ -471,7 +471,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hf with ⟨-, -, -, -, -, %Henv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh, -⟩
   iunfold srvBeHooked at Hbh
   icases Hbh with ⟨%d, %bh, %lgh, %gx, %Hd, -, #Hbhk, #HhkAt, -⟩
-  obtain ⟨hBT, hcK, hhP, hPk, hbo, hbc, hγck⟩ := Hd
+  obtain ⟨hBT, hcK, hhP, hPk, hbo, hbc, hγck, -⟩ := Hd
   obtain ⟨-, -, -, γB, HH, hRO, -, d', _al, _stl, _lp, hBT', hγB, -⟩ := Henv
   have hdd' : d' = d := srvBkTie_inj d' d (hBT'.symm.trans hBT)
   subst d' γB
@@ -626,7 +626,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases HRs with ⟨HRs, Hclh⟩
   -- (claim tie step 4, A3) the apply thread's half of the backend's claim ghost, for the stop's observation
   iunfold apply.claimHalf at Hclh
-  icases Hclh with ⟨-, Hck⟩
+  icases Hclh with ⟨-, Hck, -⟩
   ihave Hck : dghostVar (GF := GF) B.γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM B.E.authOn C.γr G) $$ [Hck]
   · rw [← hγck]; iexact Hck
   ihave ⟨%f, %Hfb, HRs, -, -, -⟩ := srvRestRpMB_open B.E.authOn B.E C.γr G rG $$ HRs

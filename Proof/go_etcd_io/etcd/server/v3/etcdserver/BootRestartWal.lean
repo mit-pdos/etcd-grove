@@ -78,7 +78,7 @@ theorem bootBackendNew_metaSlot (cl : Cluster) (N : Nat) (γA : ApplyNames) (d :
   icases Hn with ⟨Hn, Hck⟩
   iunfold backend.newPostK at Hn
   iunfold backend.newPostKM at Hn
-  icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl⟩
+  icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl, HOk⟩
   iunfold bootLeft at HK
   icases HK with ⟨Hwb, HO⟩
   icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HRd with ⟨HRd, Hslot⟩
@@ -110,7 +110,7 @@ theorem bootBackendNew_metaSlot (cl : Cluster) (N : Nat) (γA : ApplyNames) (d :
   · iexact Hck
   iunfold backend.newPostK
   iunfold backend.newPostKM
-  iframe HB HSC HV HH HRB HRd HDl HFk HSr HCl
+  iframe HB HSC HV HH HRB HRd HDl HFk HSr HCl HOk
   iunfold bootLeft
   iframe Hwb HO
 

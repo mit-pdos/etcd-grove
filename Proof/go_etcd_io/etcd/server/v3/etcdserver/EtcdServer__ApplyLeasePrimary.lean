@@ -131,7 +131,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (hU64 : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG)) :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) := by
   intro s γ ci cl E member d dq c Pre Q Post
-  wp_start as ⟨#Hbh, %hfnn, #Hlf, Hch, Hck, Hbr, Htt, Htie, Hkey, #Hhk, Hwt, Hrt, Hcs⟩
+  wp_start as ⟨#Hbh, %hfnn, #Hlf, Hch, Hck, ⟨%nok, Hok⟩, Hbr, Htt, Htie, Hkey, #Hhk, Hwt, Hrt, Hcs⟩
   iunfold srvLeaseFacts at Hlf
   icases Hlf with ⟨%l, %id, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
   -- the server's backend contract (`srvBeHooked`): `d` is the environment's backend
@@ -140,7 +140,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   ihave %HdB : ⌜d = B⌝ $$ [Htie]
   · rw [HBp.1]; iunfold srvBkTie at Htie; iexact Htie
   subst HdB
-  obtain ⟨hTie, hKeys, -, hPkd, -, -, hγck⟩ := HBp
+  obtain ⟨hTie, hKeys, -, hPkd, -, -, hγck, hγok⟩ := HBp
   ihave #HBd : backend.isBackend d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be $$ []
   · rw [hPkd]; iexact HBe
   ihave #Pbe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
@@ -189,12 +189,17 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     simp only [mvcc.KBReal.P]; decide
   have hk : d.P.hk mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true := by
     unfold backend.BParams.hk; rw [hHB, hHK]; try rfl
+  -- (G1(a) part 2) the claim key an open-value key: its put takes the client's half of the flag
+  have ho : d.P.ok mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true := by
+    unfold backend.BParams.ok backend.BParams.hk backend.okKey
+    simp only [mvcc.KBReal.P]
+    decide
   have hput : ∀ S, backend.hkPut (GF := GF) d.γB d.P mvcc.metaBI.name
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes S =
-      backend.hkOwn d.γB (backend.hkData d.P S) := fun S => by
-    have ho : d.P.ok mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes
-        = false := by simp [backend.BParams.ok, mvcc.KBReal.P]
-    unfold backend.hkPut backend.hkPutH; simp only [ho, hk, Bool.false_eq_true, ↓reduceIte]
+      iprop(backend.hkOwn d.γB (backend.hkData d.P S) ∗ ∃ f : Nat, backend.okOwn d.γB f) := fun S => by
+    unfold backend.hkPut; simp only [ho, ↓reduceIte]
+  ihave Hok : backend.okOwn (GF := GF) d.γB nok $$ [Hok]
+  · unfold backend.okOwn; rw [← hγok]; iexact Hok
   -- the batch lock's resource (`E.Pk d`, the hook's, given back): the hook keys' client half, at `st`
   ihave HPk' : batchLockInv γ (metaTMR cl γ.ph d.γB d.P) $$ [HPk']
   · rw [← hPkd]; iexact HPk'
@@ -232,15 +237,19 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     false false
   -- `schema.UnsafeUpdateLeasePrimaryClaim(tx, number, member)`: its put triple, the backend's `UnsafePut`
   wp_apply (hUU ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #tx⟩
-      iprop(backend.batchLocked d.γB d.P d.be st ∗ backend.hkOwn d.γB (backend.hkData d.P st.S))
-      iprop(backend.batchLocked d.γB d.P d.be st1 ∗ backend.hkOwn d.γB (backend.hkData d.P st1.S)) (prev + W64 1)
-      member) $$ [Hlk Hhk]
-  · iframe Hlk Hhk
-    iintro !> %bk %key %val %Φ' !> ⟨#Hmb, #Hk, Hv, Hl, Hhkp⟩ HΦ'
+      iprop(backend.batchLocked d.γB d.P d.be st ∗ backend.hkOwn d.γB (backend.hkData d.P st.S) ∗
+        backend.okOwn d.γB nok)
+      iprop(backend.batchLocked d.γB d.P d.be st1 ∗ backend.hkOwn d.γB (backend.hkData d.P st1.S) ∗
+        ∃ f : Nat, backend.okOwn d.γB f) (prev + W64 1)
+      member) $$ [Hlk Hhk Hok]
+  · iframe Hlk Hhk Hok
+    iintro !> %bk %key %val %Φ' !> ⟨#Hmb, #Hk, Hv, Hl, Hhkp, Hok⟩ HΦ'
     ipersist Hv
     ihave #Hbk : backend.isBucket bk mvcc.metaBI $$ []
     · iapply mvcc.meta_isBucket hID hName hSafe $$ [$Psc $Hmb]
-    rw [← hput st.S]
+    ihave Hhkp : backend.hkPut (GF := GF) d.γB d.P mvcc.metaBI.name
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes st.S $$ [Hhkp Hok]
+    · rw [hput st.S]; iframe Hhkp; iexists nok; iexact Hok
     ihave Hfkp := backend.fkPut_other (GF := GF) d.γB mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes hfk
     ihave Hrbp : backend.rbPut d.γB d.P mvcc.metaBI.name st.S $$ []
     · simp only [backend.rbPut, hRB, Bool.false_eq_true, ↓reduceIte]; itrivial
@@ -250,18 +259,14 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
         (_hkc := by decide))
       $$ [$Pbe $HBd $Htx $Hl $Hbk $Hk $Hv $Hhkp $Hrbp $Hfkp] as ⟨Hl, Hhkp, -, -⟩
     iapply HΦ'
-    try rw [hput]
     isplitl [Hl]
     · iexact Hl
-    · have hk' : d.P.hk go_etcd_io.etcd.server.v3.storage.schema.metaName
-          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true := hk
+    · have ho' : d.P.ok go_etcd_io.etcd.server.v3.storage.schema.metaName
+          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true := ho
       have hconv : ∀ S, backend.hkPut (GF := GF) d.γB d.P go_etcd_io.etcd.server.v3.storage.schema.metaName
           go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes S ⊢
-          backend.hkOwn d.γB (backend.hkData d.P S) := fun S => by
-        have ho : d.P.ok go_etcd_io.etcd.server.v3.storage.schema.metaName
-            go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = false := by
-          simp [backend.BParams.ok, mvcc.KBReal.P]
-        unfold backend.hkPut backend.hkPutH; simp only [ho, hk', Bool.false_eq_true, ↓reduceIte]
+          iprop(backend.hkOwn d.γB (backend.hkData d.P S) ∗ ∃ f : Nat, backend.okOwn d.γB f) := fun S => by
+        unfold backend.hkPut; simp only [ho', ↓reduceIte]
         exact .rfl
       have hS : st1.S = (st.S.insert go_etcd_io.etcd.server.v3.storage.schema.metaName
           ((backend.bktOf st.S go_etcd_io.etcd.server.v3.storage.schema.metaName).insert
@@ -270,7 +275,10 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
       rw [hS]
       iapply hconv
       iexact Hhkp
-  iintro ⟨Hlk, Hhk⟩
+  iintro ⟨Hlk, Hhk, %nok', Hok⟩
+  -- (G1(a) part 2) the flag back to the environment's name
+  ihave Hok : (∃ n : Nat, monoNatAuthOwn (GF := GF) E.γok (1 : Qp).half n) $$ [Hok]
+  · iexists nok'; unfold backend.okOwn; rw [hγok]; iexact Hok
   -- (claim tie step 4) the claim ghost moves to the claim put, both halves
   iunfold metaCk at HLck
   imod dghostVar_update_halves (prev + W64 1) _ _ _ $$ HLck Hck with ⟨HLck, Hck⟩

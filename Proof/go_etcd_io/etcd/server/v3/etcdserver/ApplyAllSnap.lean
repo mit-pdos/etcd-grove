@@ -269,10 +269,10 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     -- the apply thread's reader token, at the new environment's store (`beSucc` keeps it)
     ihave Hrdk : mvcc.api.mvccReaders (GF := GF) E'.γ 1 $$ [Hrdk]
     · iapply (show mvcc.api.mvccReaders (GF := GF) E.γ 1 ⊢ mvcc.api.mvccReaders E'.γ 1 by
-        obtain ⟨-, _, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact .rfl)
+        obtain ⟨-, _, _, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact .rfl)
       iexact Hrdk
     have hoff' : E'.authMode = auth.AuthMode.off := by
-      obtain ⟨-, _, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hoff
+      obtain ⟨-, _, _, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hoff
     -- `s.applyEntries(ep, apply)`: no entries
     wp_apply hAE s ep ap es $$ []
     · iframe #
@@ -524,11 +524,11 @@ theorem EtcdServer.applyAll.wp_proofSnapM
             ihave #HsrvM : isServerM false s γ' ci TM' E' ρ γr $$ []
             · rw [isServerM_false]; iexact Hsrv1
             ihave #HW' : srvWTPool E' γp $$ []
-            · obtain ⟨-, p, P, f, cc, RO, RW, γl, γk, hE⟩ := hbs
+            · obtain ⟨-, p, P, f, cc, RO, RW, γl, γk, γo, hE⟩ := hbs
               rw [hE]
               iunfold srvWTPool at HW
               unfold srvWTPool
-              rw [show (E.onBe p P f cc RO RW γl γk).γbe = E.γbe from rfl]
+              rw [show (E.onBe p P f cc RO RW γl γk γo).γbe = E.γbe from rfl]
               iexact HW
             icases srvApplyKV_core s E' ρ.wait x' $$ HKV with ⟨%ua, HKVc, HKVk⟩
             -- the apply goroutine's token, lent to the commit
@@ -824,10 +824,10 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   -- the apply thread's reader token, at the new environment's store (`beSucc` keeps it)
   ihave Hrdk : mvcc.api.mvccReaders (GF := GF) E'.γ 1 $$ [Hrdk]
   · iapply (show mvcc.api.mvccReaders (GF := GF) E.γ 1 ⊢ mvcc.api.mvccReaders E'.γ 1 by
-      obtain ⟨-, _, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact .rfl)
+      obtain ⟨-, _, _, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact .rfl)
     iexact Hrdk
   have hM' : E'.authMode = auth.AuthMode.on γa := by
-    obtain ⟨-, _, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hM
+    obtain ⟨-, _, _, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hM
   ihave HKV : srvApplyKVOn s E' ρ.wait x' (kvAuth γr.kv A') $$ [HKV]
   · rw [← srvApplyKVM_true]; iexact HKV
   -- `s.applyEntries(ep, apply)`: no entries
@@ -1084,11 +1084,11 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           (try wp_auto)
           -- Installing this snapshot already established the backend index at the apply cursor.
           ihave #HW' : srvWTPool E' γp $$ []
-          · obtain ⟨-, p, P, f, cc, RO, RW, γl, γk, hE⟩ := hbs
+          · obtain ⟨-, p, P, f, cc, RO, RW, γl, γk, γo, hE⟩ := hbs
             rw [hE]
             iunfold srvWTPool at HW
             unfold srvWTPool
-            rw [show (E.onBe p P f cc RO RW γl γk).γbe = E.γbe from rfl]
+            rw [show (E.onBe p P f cc RO RW γl γk γo).γbe = E.γbe from rfl]
             iexact HW
           icases srvApplyKVOn_coreA s E' ρ.wait x' _ $$ HKV with ⟨%ua, HKVc, HAr, HKVk⟩
           -- (#7-on) the auth row lends the auth buckets to the window

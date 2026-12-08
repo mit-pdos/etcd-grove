@@ -978,7 +978,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   -- (R2b-3c part 2) the backend's file is at `path`
   isplitr
   · iunfold bFile; iexists db; iexact Hdbat
-  isplitl [HK Hviewc Hcvwc Hclnc Hhookc Hrbkc Hrds Hdlg Hdlb Hfkc Hfkdc Hdlsc Hsr Htoks]
+  isplitl [HK Hviewc Hcvwc Hclnc Hhookc Hrbkc Hrds Hdlg Hdlb Hfkc Hfkdc Hdlsc Hsr Htoks Hokc]
   · unfold newPostKM
     isplitr
     · iexact Hb
@@ -1010,7 +1010,15 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
       · iexact Hfkdc
       · rw [show dlR P (∅ : GMap (GoString × GoString) GoString) = ∅ from GMap.map_filter_empty _]
         iexact Hdlsc
-    iframe Hsr Htoks
+    isplitl [Hsr]
+    · iexact Hsr
+    isplitl [Htoks]
+    · iexact Htoks
+    -- (claim tie step 4, G1(a) part 2) the client's half of the open-value keys' flag, with the open's record
+    unfold okCl okOwn okOpen
+    isplitl [Hokc]
+    · iexact Hokc
+    · iexact Hokv
   unfold runTok
   iframe Hstop Hdcp Hstk Hopnr Husedr HbT Hcmt
 

@@ -642,7 +642,7 @@ theorem mergedCreate_window_replay
   icases Hf with ⟨-, -, -, -, -, %Henv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh, -⟩
   iunfold srvBeHooked at Hbh
   icases Hbh with ⟨%B, %bh, %lgh, %gx, %Hd, -, #Hbhk, #HhkAt, #HB⟩
-  obtain ⟨hBT, hcK, hhP, hPk, -, -, hγck⟩ := Hd
+  obtain ⟨hBT, hcK, hhP, hPk, -, -, hγck, -⟩ := Hd
   obtain ⟨-, -, -, γB, H, hRO, -, B', al, stl, lp, hBT', hγB, -⟩ := Henv
   have hBB' : B' = B := srvBkTie_inj B' B (hBT'.symm.trans hBT)
   subst B γB
@@ -705,7 +705,7 @@ theorem mergedCreate_window_replay
   icases HRs with ⟨HRs, Hclh⟩
   -- (claim tie step 4, A3) the apply thread's half of the backend's claim ghost, lent to the observation
   iunfold apply.claimHalf at Hclh
-  icases Hclh with ⟨Hcl1, Hck⟩
+  icases Hclh with ⟨Hcl1, Hck, Hokf⟩
   ihave Hck : dghostVar (GF := GF) γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM E.authOn γr A) $$ [Hck]
   · rw [← hγck]; iexact Hck
   ihave ⟨%f, %Hfb, HRs, HLt, #HGI, #HRq, HEv⟩ := srvRestRpMB_open E.authOn E γr A rest $$ HRs
@@ -843,8 +843,8 @@ theorem mergedCreate_window_replay
   · iintro ⟨Hmr, HmB, HY, -⟩
     iframe Hmr HmB Hopn Ht1 Hrdt HY Hrb Hws Hck
   · iintro %D ⟨Hmr, Hopn, Hrdt, ⟨HY, Hrb, Hck⟩, HmB⟩ ⟨Hws, #Hmi, %Hra'⟩ Hbe
-    ihave Hclh : apply.claimHalf (GF := GF) E (srvClaimM E.authOn γr A) $$ [Hcl1 Hck]
-    · iunfold apply.claimHalf; iframe Hcl1; rw [hγck]; iexact Hck
+    ihave Hclh : apply.claimHalf (GF := GF) E (srvClaimM E.authOn γr A) $$ [Hcl1 Hck Hokf]
+    · iunfold apply.claimHalf; iframe Hcl1 Hokf; rw [hγck]; iexact Hck
     -- (B3) the half back to the share invariant, the lend token back
     imod srvShare_return hPers hx E.γ d E.γl (E.Pk d) $$ Hsh HmB with ⟨HmB, Htk⟩
     icases Hrb with ⟨Hrc, Hrn, Hpa⟩

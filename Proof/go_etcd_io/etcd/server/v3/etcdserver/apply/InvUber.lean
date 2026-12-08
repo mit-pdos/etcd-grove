@@ -475,9 +475,13 @@ instance baseAuth_persistent (E : AEnv GF) (opts : ApplierOptions) (a : GoInterf
   unfold baseAuth; infer_instance
 
 /-- (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) **The apply thread's half of the latest
-applied lease-primary claim** `c` (`E.γcl`; the other half the server's claim invariant's). -/
+applied lease-primary claim** `c` (`E.γcl`; the other half the server's claim invariant's); (claim tie step 4) the
+apply thread's half of the backend's claim-key ghost (`E.γck`); (G1(a) part 2, ledger 2026-12-08) the client's half
+of the backend's open-value keys' flag, at some value (`E.γok`, the backend's `okOwn`): what the claim key's put
+takes and gives back raised. -/
 def claimHalf (E : AEnv GF) (c : w64) : IProp GF :=
-  iprop(dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗ dghostVar E.γck (DFrac.own (1 : Qp).half) c)
+  iprop(dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗ dghostVar E.γck (DFrac.own (1 : Qp).half) c ∗
+    ∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n)
 
 instance claimHalf_timeless (E : AEnv GF) (c : w64) : Timeless (claimHalf E c) := by
   unfold claimHalf; infer_instance

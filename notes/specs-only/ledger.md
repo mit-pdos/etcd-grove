@@ -24704,3 +24704,22 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   part 2 puts `okOwn γ 0 ∗ okOpen γ 0 (okData P D)` in `newPostKM`). Part 2 (not coded): `KBReal.P`'s `OK := true`,
   the constructor's post, the carriers and the four axioms' rows as approved, `claimHalf`'s flag for
   `ApplyLeasePrimary`'s put, `bk_claimReadTxV`.
+- **Step 4, A3: G1(a) part 2, `bk_claimReadTxV`'s signature (decision, approved by the coordinator 2026-12-08,
+  before coding).** `claimReadTxV rt RT v` is persistent, so `okOwn` cannot come back as a separate conjunct of the
+  law: it rides in the reader token. Before (A3 part 1): `bk_claimReadTxV … : … ⊢ claimReadTxV rt (bkRTx d.γB d.P
+  b) (dget D Meta claimKey)` (`sorry`). After: the premise `okOpen d.γB 0 (okData d.P D)` (persistent), and the
+  result `claimReadTxV rt (bkRTx d.γB d.P b ∗ okOwn d.γB 0) (dget D Meta claimKey)`: `RLock` takes `okOwn d.γB 0`
+  with the reader's token, `RUnlock` hands it back. The loader (`loadLeaseClaim`) runs at `RT := bkRTx … ∗ okOwn
+  d.γB 0` and returns it, so the open's `okOwn d.γB 0` comes back to the apply thread for `claimHalf`.
+- **Step 4, A3: G1(a) part 2 as coded: the flag rides in `newPostKM`, not beside `Hck` (2026-12-08; supersedes the
+  "After" of the four axioms' rows in "G1(a) and G2(a) approved" above).** Defect of the approved rows: the
+  constructor's post `newPostKM` (step 3) carries `okCl γ P D := okOwn γ 0 ∗ okOpen γ 0 (okData P D)`, and
+  `bootOk`'s `Hnew` is `newPostK … D`, `bootOkRK`'s `Hnew` is `bootNewPoolM … D` (built from it): adding `okOwn d.γB
+  0` to `Hck` too would hand out the client half twice (two `½` of `γ.okf` with the batch lock's `½`: `False`
+  derivable). Change: the `Hck` rows stay as before (`bootOk`: `"Hck" ∷ dghostVar γA.ph.ck ½ (W64 0)`;
+  `bootOkRK`: `"Hck" ∷ dghostVar γA.ph.ck ½ (claimOfP d.P D)`), the flag is inside `Hnew` (`newPostKM`'s last
+  conjunct `okCl γ P D`, so `newPostK`; `bootNewPoolM`'s last conjunct `backend.okCl γ P D`); the four axioms'
+  text is unchanged, their meaning gains the flag through `newPostKM`. The obligation stays: the flag allocated
+  at the open of the backend the post returns, at `0` with `D` recorded (the constructor's `NewAlloc`, proved).
+  Carried: `boot_storage(R)`'s posts, `bootNewPostIn`, `newPostK_pool(M)`, `snapWalkPost` (`okOwn d'.γB 0`);
+  `claimHalf E c` gains `∃ n, monoNatAuthOwn E.γok ½ n` (`AEnv.γok`, `srvBeHooked`'s `E.γok = B.γB.okf`).

@@ -325,10 +325,100 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
-/-- (claim tie step 4, A3, ledger 2026-12-08) **The real backend's `readTx` reads the claim key at the opened
-data's bytes** (`claimReadTxV` at `dget D Meta claimKey`), at the contract's reader token `bkRTx`, for the opened
-data `D`. Not provable as stated (a reader may see any state): it waits for G1(a)'s open-value law (the claim
-key's flag `okOwn d.γB 0 ∗ okOpen d.γB 0 (okData d.P D)`, the apply thread's, joins its premise). -/
+/-- (claim tie step 4, G1(a) part 2) A readers' state holding `d` at the open-value keys reads `d` at one
+(`vOf_fkVal`'s). -/
+theorem vOf_okVal {P : BParams} {rv : RView} {d : OkVals} {bi : BucketInfo} {kb : GoString}
+    (h : okValRv P d rv) (hbi : P.has bi) (hk : P.ok bi.name kb = true) :
+    vOf P rv bi.name kb = d.lookup (bi.name, kb) := by
+  unfold vOf ovB
+  unfold BParams.has at hbi
+  rw [hbi]
+  simp only [Option.bind_some]
+  have hl : lastVal (bkOf rv.2.bks bi.id) kb = none := by
+    unfold lastVal
+    rw [Option.map_eq_none_iff, List.find?_eq_none]
+    intro e he
+    have := h.2 bi.name kb bi.id hk hbi e (List.mem_reverse.1 he)
+    simpa using this
+  rw [hl, Option.none_or]
+  exact h.1 _ _ hk
+
+/-- (claim tie step 4, G1(a) part 2) **The held shared read transaction's raw read of the lease-primary claim, at
+its bytes** (`rt_claimRange` with the value, `claimRangeSpecV`): the readers' state `rv` holding `v` at the claim
+key, the read returns `v`, under the reader's token with any frame `R`. -/
+theorem rt_claimRangeV (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (d : mvcc.KBReal) (hci : ciKeys d.P) (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp)
+    (R : IProp GF) (v : Option GoString)
+    (hv : vOf d.P rv mvcc.metaBI.name schema.leasePrimaryClaimKeyBytes = v) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isBackend d.γB d.P W Pk b ∗ bF go!"readTx" b ↦□ rt ⊢
+      claimRangeSpecV (GF := GF) ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
+        iprop(mvcc.rtTok d.γB d.P b rtx rv qo ∗ R) v := by
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt⟩
+  unfold claimRangeSpecV
+  iintro %bk %key %Φ #HM #Hkey ⟨Ht, HR⟩ HΦ
+  iunfold mvcc.rtTok at Ht
+  icases Ht with ⟨Hh, Ho⟩
+  ihave #Hbk := mvcc.meta_isBucket hID hName hSafe bk $$ [$Hsch $HM]
+  ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  iapply wp_fupd
+  wp_apply (mvcc.rtUR_held hUR d.γB d.P W Pk b rt rtx rv qo bk mvcc.metaBI key slice.nil
+      schema.leasePrimaryClaimKeyBytes [] DFrac.discard DFrac.discard (W64 0) (by simp) (Or.inl (by simp [rangeLimit]))
+      hci.1) $$ [$Hb $Hrt $Hh $Ho $Hbk $Hkey $Hnil] as %ks %vs ⟨Hh, Ho, -, -, Hout⟩
+  icases rtHeld_wf d.γB d.P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
+  irevert Hout
+  rw [rtRange_single d.P rv mvcc.metaBI schema.leasePrimaryClaimKeyBytes (W64 0) hci.1 HrW]
+  cases hvo : vOf d.P rv mvcc.metaBI.name schema.leasePrimaryClaimKeyBytes with
+  | none =>
+    dsimp only
+    iintro Hout
+    imod kvsOutRd_nil _ d.γB.db rtx ks vs $$ Hout with ⟨-, #Hv⟩
+    imodintro
+    iapply HΦ $$ %ks %vs
+    isplitr [Hh Ho HR]
+    · unfold svValsV
+      iexists []
+      iframe Hv
+      ileft
+      ipureintro; exact ⟨by rw [← hv, hvo], rfl⟩
+    · iunfold mvcc.rtTok; iframe
+  | some x =>
+    dsimp only
+    iintro Hout
+    imod kvsOutRd_single _ d.γB.db rtx ks vs schema.leasePrimaryClaimKeyBytes x $$ Hout
+      with ⟨%ksl, %vsl, -, -, #Hv, #Hrv1⟩
+    imodintro
+    iapply HΦ $$ %ks %vs
+    isplitr [Hh Ho HR]
+    · unfold svValsV
+      iexists [vsl]
+      iframe Hv
+      iright
+      iexists x, vsl, []
+      isplitr
+      · ipureintro; exact ⟨by rw [← hv, hvo], rfl⟩
+      iintro !> ⟨Ht, HR⟩
+      iunfold mvcc.rtTok at Ht
+      icases Ht with ⟨Hh, Ho⟩
+      icases rtHeld_read d.γB d.P b rtx rv qo vsl x $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hcl⟩
+      iexists dq
+      iframe Hs
+      iintro Hs
+      icases Hcl $$ Hs with ⟨Hh, Ho⟩
+      iunfold mvcc.rtTok
+      iframe Hh Ho HR
+    · iunfold mvcc.rtTok; iframe
+
+/-- (claim tie step 4, A3; G1(a) part 2, ledger 2026-12-08 "G1(a) part 2, `bk_claimReadTxV`'s signature") **The real
+backend's `readTx` reads the claim key at the opened data's bytes** (`claimReadTxV` at `dget D Meta claimKey`), for
+the opened data `D` whose open's record is `okOpen d.γB 0 (okData d.P D)`, at the reader token `bkRTx` with the
+client's half of the open-value keys' flag still at `0` (`okOwn d.γB 0`, lent with the token and given back at
+`RUnlock`): every reader's state then holds `D`'s value there (`okRd_open`). -/
 theorem bk_claimReadTxV (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
@@ -338,12 +428,42 @@ theorem bk_claimReadTxV (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (d : mvcc.KBReal) (hci : ciKeys d.P) (W Pk : IProp GF) (b rt : Loc) (D : backend.Data) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend d.γB d.P W Pk b ∗ bF go!"readTx" b ↦□ rt ∗ hvV d.γB true ⊢
+      isBackend d.γB d.P W Pk b ∗ bF go!"readTx" b ↦□ rt ∗ okOpen d.γB 0 (okData d.P D) ⊢
       claimReadTxV (GF := GF) ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
-        (mvcc.bkRTx d.γB d.P b)
+        iprop(mvcc.bkRTx d.γB d.P b ∗ okOwn d.γB 0)
         (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
           go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) := by
-  sorry -- claim tie A3 G1 (reader supply)
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrtf, #Hok⟩
+  iunfold claimReadTxV
+  iintro !> %Φ' !> ⟨HL, Hfl⟩ HΦ'
+  iunfold mvcc.bkRTx at HL
+  icases HL with ⟨Hrd, Ho⟩
+  wp_apply (hrRL d.γB d.P W Pk b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  icases rtHeld_okRd d.γB d.P b rtx rv $$ Hh with ⟨Hh, #Hokr⟩
+  icases okRd_open d.γB d.P rv 0 (okData d.P D) $$ [$Hfl $Hok $Hokr] with ⟨Hfl, %Hval⟩
+  have hok : d.P.ok mvcc.metaBI.name schema.leasePrimaryClaimKeyBytes = true := by
+    unfold BParams.ok BParams.hk okKey
+    simp only [mvcc.KBReal.P]
+    decide
+  have hv : vOf d.P rv mvcc.metaBI.name schema.leasePrimaryClaimKeyBytes =
+      backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes := by
+    rw [vOf_okVal Hval hci.1 hok, okData_lookup, if_pos hok]; rfl
+  iapply HΦ'
+  iexists iprop(mvcc.rtTok d.γB d.P b rtx rv rdOpen ∗ okOwn d.γB 0)
+  isplitl [Hh Ho Hfl]
+  · iunfold mvcc.rtTok; iframe
+  isplitr
+  · iintro !>
+    iapply rt_claimRangeV hUR hID hName hSafe d hci W Pk b rt rtx rv rdOpen (okOwn d.γB 0) _ hv
+      $$ [$Hpkg $Hsch $Hb $Hrtf]
+  iintro !> %Φ'' !> ⟨Ht, Hfl⟩ HΦ''
+  iunfold mvcc.rtTok at Ht
+  icases Ht with ⟨Hh, Ho⟩
+  wp_apply (hrRU d.γB d.P W Pk b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
+  iapply HΦ''
+  iunfold mvcc.bkRTx
+  iframe Hrd Ho Hfl
 
 end claimrd
 

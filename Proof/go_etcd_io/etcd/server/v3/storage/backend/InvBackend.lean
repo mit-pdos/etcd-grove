@@ -827,6 +827,12 @@ def fkCl (γ : BNames) (P : BParams) (D : Data) : IProp GF :=
     dlsOwn γ (∅ : GMap (GoString × GoString) GoString) ∗
     fkVR γ ((fkWInit P D, hvWInit P D), fkInit D, fkVals D))
 
+/-- **What the constructor gives the client of the open-value keys** over bbolt's data `D` (claim tie
+step 4, G1(a) part 2, ledger 2026-12-08): the client's half of their flag at `0`, and the open's record,
+the flag at `0` with `D`'s values there (`okRd_open`'s premises). -/
+def okCl (γ : BNames) (P : BParams) (D : Data) : IProp GF :=
+  iprop(okOwn γ 0 ∗ okOpen γ 0 (okData P D))
+
 /-- **The batch lock's half of the open-value keys' flag** (G1(a), 2026-12-08), with the open's
 record and what they say of its state (`okOkG`). -/
 def okHalf (γ : BNames) (P : BParams) (st : BSess) : IProp GF :=
