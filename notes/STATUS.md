@@ -1302,6 +1302,17 @@ removed, ..., adequacy coverage" below.
 
 ### Open work, by track
 
+- **The plain `isMemberBootstrapped.spec` is false with two or more members; linked results that take it are vacuous
+  there** (coordinator-E #84 7505824086 item 4; recorded by H7). It is an open `Link` hypothesis (a `?` callee,
+  server `Link.lean:4464`), not an axiom, so nothing is unsound, but every linked result taking it says nothing for a
+  cluster of two or more (`notes/bootstrap-imb-leg.md` §5). H7's N5 retires it first (`specNet` becomes the one
+  spec; ledger 2026-12-08 "hNS H7 N5"); this line goes with it.
+- **File extension: a spine through any claim (possible generalization, not built).** `osSpine`
+  (`GooseLang/Ext/Fs/TreeSharedRes.lean:155-158`) steps only through `.only [c]` claims, so no spine runs under a
+  wider claim held in part (`NamesCoh.disj`). Generalizing it to step through any claim containing the component
+  (`∃ N h J, ⌜N.Mem c⌝ ∗ osNames j N dq h ∗ ⌜h.cur !! c = some (.dir J)⌝ ∗ …`, with `osPathS_child`,
+  `os.osPathS_unchild`, `osSpine_walk`, `pathS_of`) would let a lent claim be walked. Not for one proof: H7 takes
+  option (b) instead (ledger 2026-12-08 "hNS H7 N2 rev. 6"; coordinator-E #84 7505824086 item 2).
 - **WT-1: a torn `Type` byte in a WAL frame ⇒ the member exits at restart (`Logger.Fatal`), liveness only; proof route
   open** (owner etcd-grove-03, the d6 crash track; coordinator-E's ruling #84 7505085606, 7505264193, 7505370795,
   7505465117; etcd-grove-03 7505349194, 7505444725; recorded by H7).

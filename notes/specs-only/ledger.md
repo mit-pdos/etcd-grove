@@ -180,6 +180,110 @@ One entry per defect, newest first, in this format:
   - F5 cites `nonissues/etcd-wal-torn-tail-mid-sector.md` and `etcd-wal-torn-type-byte-unbootable.md`.
 - **Decision.** Pending coordinator-E's delta review.
 
+## 2026-12-08: hNS H7 N5: `bootstrapNewClusterNoWAL.spec`/`bootstrapCluster.spec` take `transport.peerRtOk prt ∗ bootNetOk H cfg U` in place of `http.roundTripperOk H prt`; `isMemberBootstrapped.spec` deleted, `specNet` the one spec (decided, coordinator-E #84 7505824086 item 4)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapNewClusterNoWAL.lean`, `bootstrapCluster.lean` (the
+  `w = null` arm, and `spec_fresh`), `isMemberBootstrapped.lean`/`isMemberBootstrappedNet.lean`; new defs
+  `Proof/.../etcdserver/BootNet.lean` (`bootNetOk`).
+- **Defect.** A first start's `isMemberBootstrapped` (`bootstrap.go:388`, `cluster_util.go:41-55`) sends `GET /members`
+  to every other member's peer URL through `prt`; the two specs gave it only `http.roundTripperOk H prt`, no right to
+  those addresses, so their proofs rested on `isMemberBootstrapped.spec`, which is false with two or more members
+  (`notes/bootstrap-imb-leg.md` §5: an arbitrary `H`, a `[null]` answer panics).
+- **Evidence.** `isMemberBootstrapped.specNet` (proved, `wp_isMemberBootstrappedNet`) needs the `*Transport` fact, the
+  peers' hosts `urlHostOk`, their protocols `membersOk` and registered (`httpProtoAt`); `bootstrap.specDist`'s
+  `bootRTOk` gives the registration, indexed by member id.
+- **Change.** In both specs' first-start precondition, `http.roundTripperOk H prt` → `transport.peerRtOk prt ∗
+  bootNetOk H cfg U` (§1 of `notes/n3/h7-n5-specs.md`); binders, premises, posts unchanged. `isMemberBootstrapped.spec`
+  deleted, `specNet` renamed `spec`. The plain `bootstrap.wp_proof` needs `bootNetOk` from `bootstrap.spec`: option (A)
+  or (B) of §4, decided with this entry. Open for the composition: `http.urlHostOk` of the peers' hosts (not in
+  `bootstrap.firstK.law`'s premises).
+- **Decision.** (i) option (A): `bootstrap.spec`'s pre gains `∃ H, bootNetOk H cfg U`, supplied at `etcdstart/BootBridge.lean:183,221`; if a `bootstrap.*` axiom's text changes (a weakening), its moved hashes go in the land request for coordinator-E's delta check; if it reaches a `TopLevelRobustness` statement, stop. (ii) `http.urlHostOk`'s source: proposed separately (a proved spec of the Go that parses or validates the URL first, else an initial-state fact of the configuration, never a top-level premise), with what the trusted opaque (`Proof/net/http/Boundary.lean:409`) means in Go, sent before it is built on. The false `isMemberBootstrapped.spec` is retired first among N5's steps (STATUS line until then). Coordinator-E #84 7505824086, item 4.
+
+## 2026-12-08: hNS H7 N4: the crash-mode backend open names or creates its file: `BModeF`, `newFileM`/`New`/`OpenBackend` at the open's inode (decided in part, coordinator-E #84 7505824086)
+- **Spec.** `backend.New.spec`, `backend.newBackend.spec`, `storage.OpenBackend.spec`, and their vocabulary
+  `newFileM`/`newOutM`/`openPre`/`openOutM`.
+- **Defect.** The crash mode fixes the file's inode before the call (`BMode.crash i0`), and `newFileM`'s crash arm
+  needs the name to hold it. A first start's open at an absent `db`, or after `removeBackendDurably`, creates the file,
+  whose inode `os.OpenFile` picks. No caller can supply `i0`.
+- **Evidence.** `bootstrap.go:93-102`. `Open.spec`'s holder `inv` creates at an absent name only with `osCrSplit …
+  (some q)`. H7 N4 survey (`notes/n3/h7-n4-specs.md` §0, F-N4-1/F-N4-3).
+- **Change.** The mode without the inode (`BModeF`, `.at i0`). The posts are at `∃ i0, … (md.at i0)`, and the
+  fresh-names update is over every inode. `newFileM`'s crash arm is `Open.spec`'s holder `inv` (a share `qo` outside,
+  `r` in the update, the name absent or a file). `Qc`/`Qo` see the outcome, and a closing wand takes the caller's part
+  and the create's commit to `Qo`. Every caller moves; plain callers are unchanged in substance.
+- **Decision.** (c) OK, generalized in place, `∃ i0` in the posts. N4's Lean waits for etcd-grove-03 on T4 (coordinator-E #84 7505824086 item 5).
+
+## 2026-12-08: hNS H7 N4: `os.OpenFile.specCreateS(nc)` and `bbolt.Open.spec`'s holder `inv` at a name set `N ∋ b` (decided in part, coordinator-E #84 7505824086; option A)
+- **Spec.** `Spec/os/OpenFileS.lean` (`crOut`, `osCrOwn`, `osCrOutO`, both create specs) and
+  `Spec/go_etcd_io/bbolt/ApiOpen.lean`/`Open.lean` (`openHold`, `openOut`, `openPrem`).
+- **Defect.** The claim is keyed `.only [b]`. A caller whose name `b` lies in a wider claim (the first start's
+  snapshot directory, `(js, .except [])`, halves in the keep slot and code) cannot keep a share outside the update.
+- **Evidence.** F-N4-1. `os.Remove.specFileSncN` is already at `(J, N)`.
+- **Change.** The binder `N`, the premise `N.Mem b`, and `.only [b]` → `N` throughout. Callers take `N := .only [b]`.
+- **Decision.** (a) option A, in place; this counts as #88's OK (coordinator-E coordinates #88): #84 7505824086 item 5, #88.
+
+## 2026-12-08: hNS H7 N4: `bootstrapBackend.spec`'s first-start arm in any open mode (decided in part, coordinator-E #84 7505824086)
+- **Spec.** `bootstrapBackend.spec`, arm `haveWAL = false`; `bootBackendRows` (the path row a defaulted parameter `Hp`).
+- **Defect.** The arm takes a free name (`fileFree`) and opens in plain mode. A first start over the keep slot
+  opens `db` (absent, or a leftover `bkPreImage`) in crash mode, and runs `Validate` when it exists.
+- **Change.** The file input `Fx` with `Fx -∗ newFileM … mf` at the leftover data `D0`, `Exist`'s premise (`hEx`, with
+  `xb`), and `bootIcLaw` at every inode. The post is at `∃ i0` with `openOutM … i0 mf` as the path row and
+  `bootBackendNewM … (mf.at i0).tagOf`, plus an error arm `err ≠ nil ∧ xb` (Validate). `spec_fresh` keeps its
+  statement, with `existFree.law` as a hypothesis.
+- **Decision.** OK as part of N4 (coordinator-E #84 7505824086 item 5); Lean after etcd-grove-03's answer on T4.
+
+## 2026-12-08: hNS H7 N4 T4: the first start's `db` row after the open's commit point (`dbOpenF`), the leftover law (O4) (decided in part, coordinator-E #84 7505824086; slot owners)
+- **Spec.** `dataDbRow false` (`SrvKeep.lean:197`); `bootstrapContractK`'s pre (O4).
+- **Defect.** The `e` flip cannot be at bbolt's commit. (O1) needs `cmtInvKc` (allocated after `Open` returns) and
+  `srvDbName`'s `durNamed` (the create's entry is committed only by `Open`'s `fdatasync`). Between the commit and the
+  flip, the row must hold what a crash finds: the record, not the file.
+- **Change.** `dataDbRow false … := dbKeepF … ∨ dbOpenF js hs n`: `bkRecAt`, `token γt`, `£ 2`, the name pending at
+  `i0`, a pre-image's data, and `dbLeftLaw KB`. The flip is a ghost lemma after `OpenBackend`. (O4) is in
+  `bootstrapContractK`'s pre, discharged by dist as `srvKBF_tie_dbLeft`.
+- **Decision.** OK in principle, pending etcd-grove-03 (the slot's owner) on #84; confirm (O4) reaches no axiom or list the moved hashes (coordinator-E #84 7505824086 item 5 (b)).
+
+## 2026-12-08: hNS H7 N4: `bootstrappedBackend.Close.spec` at the backend's mode tag (decided in part, coordinator-E #84 7505824086)
+- **Spec.** `SE/bootstrappedBackend__Close.lean`.
+- **Defect.** Plain only (`isStopChans`). H7's error returns close a crash-mode backend.
+- **Change.** The binder `t` and `isStopChansM … t`. At `t = none` it is today's statement.
+- **Decision.** OK as part of N4 (coordinator-E #84 7505824086 item 5); Lean after etcd-grove-03's answer on T4.
+
+## 2026-12-08: hNS H7 N4: `bootstrapContractK`'s pre holds `token γt` (decided in part, coordinator-E #84 7505824086; F-N4-5)
+- **Defect.** (O1) consumes `token γt`, which nothing in the pre provides, and `γt` is the caller's.
+- **Change.** One conjunct, `token γt`, beside `Ki`.
+- **Decision.** (e) OK, a T1 text (coordinator-E #84 7505824086 item 5).
+```
+
+## 2026-12-08: hNS H7 N4 (d): `dbKeepF_take`, and the row's `dbGoodI` narrowed to crash-mode leftovers (decided, coordinator-E #84 7505824086 item 5 (d))
+
+- OK provided `dbLeft` is unchanged; the fingerprint check must show `bootstrap.wp_proof_dist`'s hash does not move
+  beyond T3's approved value (13915039719521139865); if it moves further, stop. Text: `notes/n3/h7-n4-specs.md` §5.
+
+## 2026-12-08: hNS H7 N6/N8 rev. 7: the rename-step updates of `wal.Create.spec` and `wal.Discard.spec` stay plain; the crash case moves to the composition (decided, coordinator-E #84 7505824086 item 3, 7505836826 item 7)
+
+- **Specs:** `wal.Create.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Create.lean`, N6 layer 1) and
+  `wal.Discard.spec` (`Spec/.../storage/wal/Discard.lean`, N8).
+- **Defect:** a crash-aware update cannot commit at an `os` step: `osAUncPre` (`Proof/os/SharedAu.lean:133-136`)
+  returns `notCrashed` at the open, before the step (Perennial `wp_atomic_nc`, `NotCrashed.lean:170`). Entries "N6 rev.
+  6" and "N3/N8 rev. 6".
+- **Change, `wal.Create.spec` (against rev. 5):** before,
+  `walCreateU dir md Pv Q1 := notCrashed -∗ AU <{∃∃ i o, walDirIsI dir i o ∗ ⌜Pv o⌝}> <{walDiskAtI dir i (walDurFresh md) ∗ walCleanI dir i, COMM notCrashed ∗ Q1 i}>`;
+  after, `walCreateU dir md Pv Q1 := AU <{∃∃ i o, walDirIsI dir i o ∗ ⌜Pv o⌝}> <{walDiskAtI dir i (walDurFresh md) ∗ walCleanI dir i, COMM Q1 i}>`
+  (the plain rename update of today's `wal.Create.spec`). The rest of rev. 5 unchanged: `U ∗ □ (U -∗ walCreateU …)`,
+  `walCreateEnd` (crash-aware, `<{ emp }> <{ emp, COMM notCrashed ∗ Q2 i w }>`, committed at a ghost step after
+  `pdir.Close`), the three post arms.
+- **Change, `wal.Discard.spec` (against rev. 5's N8):** the first update (committed at the rename,
+  `DiscardR.lean:284ff`) stays as today (plain `AU <…> <{…, COMM Q₁}>`); the second (committed at the ghost step
+  `walInv_discardS`) becomes `notCrashed -∗ AU <…> <{…, COMM notCrashed ∗ Q₂}>`, in the pre and in the error arms, as
+  approved.
+- **The composition's obligation (moved here by this decision):** at each of the two renames (`Discard`'s
+  `dir → dir.broken…`, `Create`'s `wal.tmp → dir`), the slot's crash law (`srvKeepInv_crash`, its `.first` case,
+  `SrvKeep.lean`) admits both the naming before and the naming after the rename, so that the composition can lend the
+  WAL row out of the slot across the plain update and close it again whichever naming a crash finds. If it does not
+  admit both, stop and report (cc etcd-grove-03, the slot's owner).
+- **Perennial:** the general limit (two functions) is written up as an independent proposal for later,
+  `notes/perennial-changes.md`, "After-step lend of `notCrashed` in `wp_atomic_nc`". No Perennial change.
+
 ## 2026-12-08: hNS H7 N3/N8 rev. 6: `removeBackendDurably.spec` lacks the data directory's length bound; `wal.Discard.spec`'s first update cannot be crash-aware at the rename (proposed, found at the proof; awaiting coordinator-E's OK)
 
 - **N3 (`removeBackendDurably.spec`, §N3 rev. 5).** Go's first line `cfg.BackendPath()`: its spec
@@ -200,7 +304,7 @@ One entry per defect, newest first, in this format:
   `discP` and `DiscardR` reworked); (b) commit in the rename's open phase with `walInv` open across the step and an
   abort branch; (c) keep the first update plain, only the second crash-aware.
 - **Evidence:** the H7 n3n8 helper's analysis.
-- **Decision:** pending.
+- **Decision:** N3: option (b), the premise `PathFits (config.backendPathOf cfg.DataDir')` becomes `Fs.DirFits cfg.DataDir'` (gives the bound and `PathFits`, `config.pathFits_backendPathOf`); if a caller cannot supply `DirFits`, fall back to (a) for this spec only, recorded here; moving `OpenSnapshotBackend`/`BootRestartImg` to `DirFits` is optional (#84 7505836826, item 6). N8: option (c), the first update plain, the second crash-aware as approved (#84 7505836826, item 7): the entry "hNS H7 N6/N8 rev. 7" below.
 
 ## 2026-12-08: hNS H7 N6 rev. 6: `walCreateU`'s crash-aware rename update cannot be committed at the rename (proposed, found at the proof; awaiting coordinator-E's OK)
 
@@ -224,7 +328,7 @@ One entry per defect, newest first, in this format:
   change: a `wp_atomic_nc` that lends `notCrashed` after the step too, and an `osAUnc` whose commit branch gets it (a
   general change through Perennial's workflow, `notes/perennial-changes.md`). (c) An early commit before the rename,
   with the WAL invariant redesigned.
-- **Decision:** pending.
+- **Decision:** option (a): the rename update stays plain; the composition covers the crash case by lending out of the slot (coordinator-E #84 7505824086, item 3; with N8, 7505836826 item 7). The text change is the entry "hNS H7 N6/N8 rev. 7" below. (c) rejected (the linearization before the durable rename), (b) rejected as a Perennial change shaped by this proof; the general limit written up in `notes/perennial-changes.md` ("After-step lend of `notCrashed` in `wp_atomic_nc`").
 
 ## 2026-12-08: hNS H7 N2 rev. 6: no spine runs under a lent `(j, N)` claim, so `TouchDirAll`'s `.absent` case and `bootstrapSnapshot`'s `.lent` mode are unprovable as approved (proposed, found at the proof; awaiting coordinator-E's OK)
 
@@ -250,7 +354,7 @@ One entry per defect, newest first, in this format:
   h.cur⌝` (from `NamesCoh.hist`), because `osAUnc`'s commit runs at mask `∅` and cannot open `osSharedInv`
   (`osAuMask`, `Proof/os/SharedAu.lean:35`); `MkdirAll.specS` at `N` needs an N-claim `Lstat` of a child directory
   (like `os.model.wp_stat_fileAnySW`, `Proof/os/StatNE.lean:133`, ~100 lines).
-- **Decision:** pending.
+- **Decision:** option (b): `.absent` only at `N = .only [name]`, the slot's half split before `.lent`; the small fixes go in (`osNamesLendMk_own` with `N.Mem b`, the `restrictN` lemma, the N-claim `Lstat`). Option (a) changes the file extension's shared ghost layer (`osSpine`/`NamesCoh`) for one proof: recorded as a possible generalization (`notes/STATUS.md`, "File extension: spine through any claim"), not built. If (b) breaks an approved N3 or Q-D text, stop and show which (coordinator-E #84 7505824086, item 2).
 
 ## 2026-12-08: hNS H7 N1 rev. 6: the wand cannot be built at `Unsaved`'s return; take the token in the pre (proposed, found at the proof; awaiting coordinator-E's OK)
 
@@ -279,7 +383,7 @@ One entry per defect, newest first, in this format:
 - **Also needed, either way:** a decode lemma that zeros after `Create`'s three synced records make the decoder
   return `io.EOF`, not a CRC or unmarshal error (`vse_exit_streams` only says the reader stopped); none found in
   `VseAttemptLemmas`, `TailTorn`, `UnsavedDefs`; `ReadAll`'s zero-to-end path may be reusable.
-- **Decision:** pending.
+- **Decision:** option 1, the token in the pre (`cl : Bool`), callers at `cl := false` with their texts unchanged; option 2 would make the torn map decide more than the WAL tells it (coordinator-E #84 7505824086, item 1).
 
 ## 2026-12-08: hNS H7 N1 rev. 3: `wal.Unsaved.spec`'s wand covers only a WAL no `Save` touched; the torn first `Save` goes to the composition (proposed, after coordinator-E #84 7504372591; awaiting OK)
 
