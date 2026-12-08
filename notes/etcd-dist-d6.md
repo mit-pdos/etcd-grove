@@ -5901,7 +5901,8 @@ premise changes; every caller is still at `TLink.triv`.
 
 **13.14 Round (B), step B1 (P1 + (b) + (α) at `KChan.triv`): STOPPED before Lean on two design gaps (2026-12-08, branch
 `d6-r2/2026-12-08` @ `42d68bfb08`, (S) + (C) + round 2; coordinator-E's rulings: P1 a `KChan` argument of `envAus`, the KV close
-`csContractK`/`cPreK`, Finding 5 (α); ledger 2026-12-08 "d6 Finding 4 closure", Findings 6 and 7). START HERE.** No Lean changed.
+`csContractK`/`cPreK`, Finding 5 (α); ledger 2026-12-08 "d6 Finding 4 closure", Findings 6 and 7). (superseded as START HERE by
+13.14.1.)** No Lean changed.
 The merged head builds (full build green, 75003 jobs) and `--check` passes (311/0/63, no fingerprint moved:
 `/shared/tmp/coord-03/fp-B1-before.txt`). Reading the four KV appliers against the ruled text found two places where it cannot
 be proved as the plan assumed, for a reason other than volume, so (per the brief) no threading was started:
@@ -5940,6 +5941,28 @@ be proved as the plan assumed, for a reason other than volume, so (per the brief
   argument after an `optParam` would land in it).
 - **Next.** E's ruling on Findings 6 and 7; then B1 as ruled (with `revokeClause` and `delAUW` per the ruling), the green full
   build and the fingerprint table.
+
+**13.14.1 Round (B), step B1 built: (D1), (R-a), P1 and the KV close with (α), every instance at `KChan.triv` (2026-12-08,
+branch `d6-r2/2026-12-08` @ `393f59e9be`; coordinator-E #84 7521333242; ledger 2026-12-08 "d6 round (B) B1 built"). START
+HERE.** Full build green (75003 jobs); `--check` (no `--update`) moves exactly the four §13.7 axioms, no axiom, `sorry` or opaque
+added (`/shared/tmp/coord-03/fp-B1-after.txt`; table in the ledger entry).
+- **Commits.** `63f803fe5b` (ledger, before the edit), `054a276879` (D1: `txn.delAUW … nd …`, `⌜ok = false → nd = false⌝`),
+  `fc2a8effb5` (R-a: `revokeClause` in `Revoke.spec`'s (S) shape; `revokeClause_of_lessorInv` a pass-through; `LeaseRevoke`
+  closes inside the end update), `393f59e9be` (P1 + (b) + (α)).
+- **What is built.** `KChan`, `KChan.triv`, `csContractK`, `cPreK`, `mPreK` (`apply/Chain.lean`); `envAus E Ch`; `kvOwnPre v3 E Ch c
+  rq log`, `mPreAt E Ch c a info rq log T` (in place); `deletePre`/`revokePre` over `mPreK`; `Ch` explicit after `E` through
+  `applierTriples`, `applierSpec`, `backendOptsOk`, `backendIs`, `applierSpecW`, `baseAuth`, `uberIs`, `uberOwn`, `applierFor`,
+  `applyKV` and the apply-internal wrappers; 62 Spec files take the binder (plus `txn.DeleteRange`'s `nd`). The four KV appliers
+  take `Ch.I x` from the close inside the commit's payload, feed it to the end builder, and give the close `Ch.O pend x` with
+  (α); the wrappers convert the close with `chainStep c ⊆ chainStep (.auth on c)` (and `.quota`, `.capped`; a rejection drops
+  it, `csContractK_to_A`); the component writers get `csContractA` back. Server: `apply.KChan.triv` everywhere (`envAus_tie`,
+  `bkToks_srv`).
+- **Adjustment beyond the ruled list (no ruled text changed).** `bkToks` (`Apply.specRec`'s premise, Proof dir) carries the same KV
+  close (`bkToks v3 E Ch c rq log …`), since `kvOwnPre_of_toks` must produce `kvOwnPre`'s `cPreK`. No sixth ordering gap.
+- **Checks.** Collections `d6-a5-link`, `d6-4a-metaTMR`, `d6-a2-srvShare`, `d6-C-pf` match; tier ok (191), gen-init ok (333),
+  bounds ok (379).
+- **Left.** E's review of the four moves (with (R-a)) and `--check --update` on approval; then (B)'s next steps: the server's
+  channel `srvChan` in place of `KChan.triv` (`au_end_tie_link` through `envAus_tie`), `stq` ⅛, part 1 and gap (ii).
 
 **13.12.13 Round 2: the bump witness and the link's end step built; the rest is one green step, which waits on
 Finding 5 (2026-12-08, branch `d6-r2/2026-12-08`: (S) `9ad93f682a` with the notes `d6eea6f2e0`; coordinator-E #84

@@ -26249,3 +26249,47 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   with the accepted adjustments: `Ch` explicit after `E` everywhere, no default (`envAus E Ch` included); `mPre` kept, new
   `mPreK` (in `deletePre`, `revokePre`); `mPreAt` changed in place; `c rq log` in the close, with the inclusion
   `chainStep B c ⊆ chainStep B (.auth on c)` at each wrapper. Every instance at `KChan.triv`.
+- **Built (B1, 2026-12-08).** Commits on `d6-r2/2026-12-08`: ledger `63f803fe5b`, (D1) `054a276879`, (R-a) `fc2a8effb5`, P1 and
+  the KV close `393f59e9be`. Before → after, beyond the texts above:
+  - `apply/Chain.lean`: new `KChan`, `KChan.triv`, `csContractK`, `cPreK` (as ruled), `mPreK` (`mPre`'s text with
+    `csContractK Ch c rq log`); `envAus E` → `envAus E Ch` (end builder takes `x : Ch.X`, `Ch.I x`, gives `∗ Ch.O pend x`);
+    `mPreAt E c a info log T` → `mPreAt E Ch c a info rq log T` (`csContractK`); `kvOwnPre v3 E log` → `kvOwnPre v3 E Ch c rq log`
+    (`cPreK`); `putPre`/`txnPre` (`mPreAt … rq …`), `deletePre`/`revokePre` (`mPreK` in place of `mPre`), `applierTriples`,
+    `applierSpec`, `backendOptsOk` (`envAus E Ch`), `backendIs` take `Ch` after `E`. `mPre`, `cPre`, `csContractA` unchanged.
+  - `apply/InvUber.lean`: `applierSpecW`, `baseAuth`, `uberIs`, `uberOwn`, `applierFor ua E Ch`, `applyKV` take `Ch` after `E`.
+  - Apply-internal (Proof-dir defs, reached through the above): `putPreW`/`deletePreW`/`txnPreW`/`revokePreW`, `applierKVL`,
+    `uberBaseAuth`, `uberAuthSteps(L)`, `uberAdmC`, `uberKVL`/`uberKVC` take `Ch`; `mPreRestAt` in the K form (`Ch c rq`), new
+    `mPreRestK`; **`bkToks v3 E Pre Q Post` → `bkToks v3 E Ch c rq log Pre Q Post`** (`Apply.specRec`'s premise: the caller's
+    update is `csContractK`'s close, which `kvOwnPre_of_toks` needs for `kvOwnPre`'s `cPreK`; not in the ruled list, the same
+    close; at the server `bkToks_srv` gives it at `KChan.triv` from the server's `Q ={⊤}=∗ …`).
+  - Spec files (62): the `Ch` binder after `E` in the apply specs (and in the `∀ (E) (Ch)` posts of `newApplierV3Backend`,
+    `newApplierV3`, `newApplierV3Capped`/`Corrupt`/`Quota`, `newAuthApplierV3`'s second clause, `restoreAlarms`,
+    `NewUberApplier`, and the server's `EtcdServer__NewUberApplier`); `uberApplier.Apply`/`dispatch`: `kvOwnPre v3 E Ch x.chain
+    rq x.log` / `kvOwnPre v3 E Ch c rq log`; the server's `EtcdServer__applyConfChange`: `applierFor ua E apply.KChan.triv`;
+    `txn.DeleteRange` per (D1). No other Spec text.
+  - Server: every instance at `apply.KChan.triv`; `envAus_tie`'s end builder drops the trivial input and frames the trivial
+    output; `bkToks_srv` builds the trivial close.
+  - Proofs: the four KV appliers take `Ch.I x` from the close inside the commit's payload and feed `Ch.O pend x` with (α)
+    (`putPend_outcome`, `delete`'s and `revoke`'s `backendStep`, `Txn`'s `srvRunTxn` outcome; `csCloseK_commit`); `DeleteRange`'s
+    `ok = false` commit refuted by (D1); the wrappers convert the close to their inner chain (`csContractK_mono`,
+    `mPreRestAt_auth`/`_quota`/`_capped`, `mPreRestK_*`), a rejection drops it (`csContractK_to_A`); the component writers get
+    `csContractA` back (`csContractK_to_A`, `cPreK_to_cPre`).
+  - **No sixth ordering gap.** One adjustment beyond the ruled list, `bkToks`' close (above), which changes no ruled text.
+- **Fingerprints (B1).** Full build green (75003 jobs); `etc/tcb-report.py --check` (no `--update`) exits 1 with exactly four
+  `CHANGED meaning of axiom` lines, the four §13.7 axioms; no axiom, `sorry` or opaque added or removed
+  (`/shared/tmp/coord-03/fp-B1-before.txt`, `fp-B1-after.txt`):
+
+  | axiom | before | after |
+  |---|---|---|
+  | `EtcdServer.leaseTimeToLive.wp_proof` | 8860908498766295094 | 12888913742727435667 |
+  | `EtcdServer.rangeStream.wp_proof` | 11562843668026771205 | 16041769778837339812 |
+  | `etcd_dist.NewPeerHandler_dist.wp_proof` | 3599459752192904282 | 8286741533953922427 |
+  | `etcd_dist.Serve_dist.wp_proof` | 18092375743758645478 | 9018867414319924999 |
+
+  Definitions named (the same for all four): changed `apply.applierSpec`, `apply.applierSpecW`, `apply.applierTriples`,
+  `apply.backendOptsOk`, `apply.baseAuth`, `apply.deletePre`, `apply.envAus`, `apply.kvOwnPre`, `apply.mPreAt`, `apply.putPre`,
+  `apply.revokeClause`, `apply.revokePre`, `apply.txnPre`, `apply.uberAdmC`, `apply.uberBaseAuth`, `apply.uberIs`, `apply.uberKVC`,
+  `apply.uberOwn`, `srvUberBase`, `srvUberOn`; now reached `apply.KChan` (`.X`, `.I`, `.O`, `.mk`), `apply.KChan.triv`,
+  `apply.cPreK`, `apply.csContractK`, `apply.mPreK`. No other axiom moved. Collections `d6-a5-link`, `d6-4a-metaTMR`,
+  `d6-a2-srvShare`, `d6-C-pf` match; tier ok (191), gen-init ok (333), bounds ok (379).
+- **Decision (B1).** Pending: the four moves join round (B)'s review (coordinator-E, (R-a)); `--check --update` not run.
