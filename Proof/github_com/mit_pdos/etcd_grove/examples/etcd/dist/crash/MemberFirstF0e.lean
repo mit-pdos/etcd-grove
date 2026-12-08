@@ -59,7 +59,8 @@ variable [go.BasicIntoValInj] in
 /-- (hF0e S3) **The `db` step from the backend's move on**: the backend's crash already took `db`'s file `i0`, under
 the snapshot directory `J` that the durable spine from the data directory's root `J0` names (`J0` the root of `dd`,
 as the row's `jd`), and left it as `dbLeft`. -/
-theorem dbStep_true (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (E : CoPset) (R : Roots)
+theorem dbStep_true (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
+    [semL : @go.Semantics _ L.goose_go_local_context _] (V' : Hist) (E : CoPset) (R : Roots)
     (dd : GoString) (jd J0 J i0 : Ino) (ms : DataSub) (n : Nat) (blank : Bool) (γc γo : GName) (D : List Ino)
     (hjd : (dd, jd) ∈ R) (hR : RootsOk R) :
     DbStep (G := G) Q L L' V' E jd ms n true blank

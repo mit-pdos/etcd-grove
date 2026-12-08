@@ -158,7 +158,7 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
         rw [e2]
         exact ⟨hn2, ht2, .inl hs0⟩
       isplitl [Hn2]
-      · unfold dataSubClaims; iapply (DirCl.own_whole jm _ hm).2; iexact Hn2
+      · simp only [dataSubClaims]; unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hn2
       simp only [dataDbRow]; ipureintro; trivial
     · icases osNames_halves js _ hs $$ Hsn with ⟨Hs1, Hs2⟩
       icases snapLeft_pure js hs blank $$ Hsl with ⟨Hsl, %hsp⟩
@@ -194,9 +194,10 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
           rw [e3']; exact ht3
         · rw [e3]; exact hdb
       isplitl [Hn2 Hs2]
-      · unfold dataSubClaims
-        iframe Hs2
-        iapply (DirCl.own_whole jm _ hm).2; iexact Hn2
+      · simp only [dataSubClaims]
+        isplitl [Hn2]
+        · unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hn2
+        · iexact Hs2
       simp only [dataDbRow]; ileft; iexact Hrow
 
 /-- **The WAL's slot over a first start's settled leftovers, the slot's rows split out** (B4 S3, 2026-12-04; until
@@ -280,7 +281,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         simp only [dataSubRow_false]
         iframe Hms Hc0 Hrow
         isplitl [Hdn2]
-        · iapply (DirCl.own_whole jd _ nh).2; iexact Hdn2
+        · unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hdn2
         ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
   · -- (B) the WAL area holding a blank WAL
     iunfold walAreaBlankA at Hf
@@ -351,7 +352,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         simp only [dataSubRow_false]
         iframe Hms Hc0 Hrow
         isplitl [Hdn2]
-        · iapply (DirCl.own_whole jd _ nh).2; iexact Hdn2
+        · unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hdn2
         ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
   · -- (C) (B4 S17) the WAL area holding a blank WAL whose name may not be durable
     iunfold walAreaUnnamedA at Hf
@@ -421,7 +422,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         simp only [dataSubRow_false]
         iframe Hms Hc0 Hrow
         isplitl [Hdn2]
-        · iapply (DirCl.own_whole jd _ nh).2; iexact Hdn2
+        · unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hdn2
         ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
 
 /-- **A first start's keep slot** (P4's fresh boot, before `NewServer`): from the slot's two credits, the WAL's
