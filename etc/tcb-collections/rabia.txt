@@ -16,16 +16,16 @@
 # notes/rabia-plain-plan.md §7 Q1) go-redis's initializer under the fips140 GODEBUG condition
 # (`github_com.go_redis.redis.v8.wp_initialize'`, notes/axiom-review/go-redis-init-fips.md).
 roots ^Rabia/Proof/rabia/
-axiom Perennial.github_com.go_redis.redis.v8.wp_initialize' 7858822696751035547
-axiom Perennial.github_com.gogo.protobuf.gogoproto.wp_initialize' 10002046931662358047
-axiom Perennial.github_com.gogo.protobuf.proto.RegisterEnum.wp_proofMsgType 8415648196848405650
-axiom Perennial.github_com.gogo.protobuf.proto.RegisterFile.wp_proof 6112953292071935643
-axiom Perennial.github_com.gogo.protobuf.proto.RegisterType.wp_proof 16538733612960910328
-axiom Perennial.github_com.gogo.protobuf.proto.wp_initialize' 3992744414288761983
-axiom Perennial.github_com.rs.zerolog.Event.Bool.wp_proof 2925959928244896011
-axiom Perennial.github_com.rs.zerolog.Event.Float64.wp_proof 7341054359669174455
-axiom Perennial.github_com.rs.zerolog.Event.Int.wp_proof 7787970192314131881
-axiom Perennial.github_com.rs.zerolog.Event.Msg.wp_proof 10996457677930238913
-axiom Perennial.github_com.rs.zerolog.Event.Uint32.wp_proof 1642422923337755992
-axiom Perennial.os.signal.Notify.wp_proofQuietSigs 6409446979549916063
-axiom Perennial.runtime.initFuncsOk 5493470526647007695
+axiom Perennial.github_com.go_redis.redis.v8.wp_initialize' 11423282763602389516
+axiom Perennial.github_com.gogo.protobuf.gogoproto.wp_initialize' 6337927497118010132
+axiom Perennial.github_com.gogo.protobuf.proto.RegisterEnum.wp_proofMsgType 5891351218657216483
+axiom Perennial.github_com.gogo.protobuf.proto.RegisterFile.wp_proof 13289445413486992562
+axiom Perennial.github_com.gogo.protobuf.proto.RegisterType.wp_proof 1134900655066746315
+axiom Perennial.github_com.gogo.protobuf.proto.wp_initialize' 8975049222629774233
+axiom Perennial.github_com.rs.zerolog.Event.Bool.wp_proof 12836530695689390724
+axiom Perennial.github_com.rs.zerolog.Event.Float64.wp_proof 451973838021478073
+axiom Perennial.github_com.rs.zerolog.Event.Int.wp_proof 10073675106886161721
+axiom Perennial.github_com.rs.zerolog.Event.Msg.wp_proof 3226395387872939714
+axiom Perennial.github_com.rs.zerolog.Event.Uint32.wp_proof 16570172153775983933
+axiom Perennial.os.signal.Notify.wp_proofQuietSigs 7636812126118280910
+axiom Perennial.runtime.initFuncsOk 1977400571805749543

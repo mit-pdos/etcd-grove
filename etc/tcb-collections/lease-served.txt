@@ -12,41 +12,41 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots \bclient\.(etcd_lease_served|etcd_kv_lease_served|client_lessor_isEtcdLease_served|client_new_isEtcdLeaseClient_served)$
-axiom NewLoggableTxnRequest.wp_proof 1201769159134114412
-axiom RangeRequest.String.wp_proof 15727603253489671439
-axiom context.WithValue.wp_proof 865170243002757492
-axiom go_humanize.Bytes.wp_proof 5174267218919380716
-axiom grpc.ClientConn.Invoke.wp_proof 2911546632050148976
-axiom grpc.ClientConn.NewStream.wp_proof 6976918323945430569
-axiom pbCompactionRequestT_reg 6336242505399786433
-axiom pbCompactionResponseT_reg 7492702647763035689
-axiom pbDeleteRangeRequestT_reg 15836267492753530356
-axiom pbDeleteRangeResponseT_reg 3078026163193635342
-axiom pbLeaseGrantRequestT_reg 3750690160853349402
-axiom pbLeaseGrantResponseT_reg 7145867083620485461
-axiom pbLeaseKeepAliveRequestT_reg 11439062574435934379
-axiom pbLeaseKeepAliveResponseT_reg 13758646678060705286
-axiom pbLeaseRevokeRequestT_reg 1957156588134098336
-axiom pbLeaseRevokeResponseT_reg 13530845103605418142
-axiom pbPutRequestT_reg 5871450532447574864
-axiom pbPutResponseT_reg 16325460808457630688
-axiom pbRangeRequestT_reg 14287188383581143179
-axiom pbRangeResponseT_reg 5009038542074318042
-axiom pbTxnRequestT_reg 6085919104630759512
-axiom pbTxnResponseT_reg 8431487234970358861
-axiom promSrvMetrics 2843698648085656926
-axiom prometheus.HistogramVec.WithLabelValues.wp_proof 4453989894501357151
-axiom proto.EqualStatus.wp_proof 13050271545544816380
-axiom proto.Marshal.wp_proof 11943625347204492859
-axiom proto.MarshalIRR.wp_proof 6584748158189608795
-axiom proto.Size.wp_proof 10188431579492722002
-axiom proto.Unmarshal.wp_proof 12680913170551356688
-axiom reflect.DeepEqual.wp_proof_pgidSet 10492863583461222264
-axiom sort.SliceIsSorted.wp_proof 1585193538584399230
-axiom storage.NewBackendQuota.wp_proof 5469340388807864459
-axiom strings.ToLower.wp_proof 424835582755464723
-axiom traceutil.Tracer.Start.wp_proof 5924908082852279470
-axiom zap.Stack.wp_proof 2196566073518390809
+axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
+axiom RangeRequest.String.wp_proof 1657697191162851352
+axiom context.WithValue.wp_proof 13744561784143388721
+axiom go_humanize.Bytes.wp_proof 14568878074299951299
+axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
+axiom grpc.ClientConn.NewStream.wp_proof 1958976752750640885
+axiom pbCompactionRequestT_reg 10964811670578653416
+axiom pbCompactionResponseT_reg 6942151408610080060
+axiom pbDeleteRangeRequestT_reg 1971757799260546108
+axiom pbDeleteRangeResponseT_reg 14508058920520748332
+axiom pbLeaseGrantRequestT_reg 13407789521899515481
+axiom pbLeaseGrantResponseT_reg 18024605287235790606
+axiom pbLeaseKeepAliveRequestT_reg 13097527432433316043
+axiom pbLeaseKeepAliveResponseT_reg 6315213551959168096
+axiom pbLeaseRevokeRequestT_reg 15033727362200112786
+axiom pbLeaseRevokeResponseT_reg 4966154855522495777
+axiom pbPutRequestT_reg 11690079831687230938
+axiom pbPutResponseT_reg 13553412588752404343
+axiom pbRangeRequestT_reg 15182432202141484587
+axiom pbRangeResponseT_reg 14239445879226828924
+axiom pbTxnRequestT_reg 2726773211776280795
+axiom pbTxnResponseT_reg 12594122138648342470
+axiom promSrvMetrics 10664051920430689768
+axiom prometheus.HistogramVec.WithLabelValues.wp_proof 37426796730554770
+axiom proto.EqualStatus.wp_proof 7395344603139587556
+axiom proto.Marshal.wp_proof 14370961001810150382
+axiom proto.MarshalIRR.wp_proof 13761345568901135313
+axiom proto.Size.wp_proof 13697686443456930546
+axiom proto.Unmarshal.wp_proof 2059461344003298597
+axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
+axiom sort.SliceIsSorted.wp_proof 13181045195787828696
+axiom storage.NewBackendQuota.wp_proof 6840325273723041564
+axiom strings.ToLower.wp_proof 16457426576493060671
+axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
+axiom zap.Stack.wp_proof 12502106071609812221
 opaque apply.backendUnderQuota
 opaque grpcCliPI
 opaque grpcRepModelOf

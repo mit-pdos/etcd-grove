@@ -34,9 +34,14 @@ declarations along the way contain a `sorry` themselves (`#print axioms` only sa
                       names
   {"t":"axiom", ...}  every axiom some root depends on: i, name, module, line, doc,
                       fp (its statement's fingerprint, `meaningHash`, as a decimal string),
+                      dfp (its deep fingerprint: the hash of its statement with this
+                      repository's definitions its meaning reaches, see `deepFingerprints`),
                       mentions (the constants its statement mentions, definitions
                       unfolded as for `opaques`, whose name ends with a
                       `--mention=NAME`, by name)
+  {"t":"dh", ...}     every constant of this repository some axiom's meaning reaches (the
+                      nodes of the deep fingerprints): i, name, h (its `nodeHash`), d (the
+                      nodes among its `opaqueDeps`, as indices of the run's `dh` lines)
   {"t":"sorry", ...}  every declaration containing a `sorry` some root depends on:
                       name, module, line, synthetic (an elaboration error)
   {"t":"def", ...}    every definition in some root's `defs`: i, name, module, line,
@@ -480,7 +485,8 @@ def opaqueDeps (env : Environment) (ci : ConstantInfo) : Array Name :=
 `closure`; a constant on a cycle sees the partial result). The constants' `opaqueDeps` are
 computed first, level by level, in parallel tasks, as in `usedConstants`. -/
 partial def opaqueClosure (locals parts : List Name) (mn : Array Name) (env : Environment)
-    (starts : Array Name) (mentions : List Name := []) : IO (Interned × Std.HashMap Name Nat) := do
+    (starts : Array Name) (mentions : List Name := []) :
+    IO (Interned × Std.HashMap Name Nat × Std.HashMap Name (Array Name)) := do
   let isLocal (n : Name) := isLocalMod locals (modOf mn env n)
   let mut deps : Std.HashMap Name (Array Name) := {}
   let mut seen : NameSet := starts.foldl (·.insert ·) {}
@@ -539,7 +545,90 @@ partial def opaqueClosure (locals parts : List Name) (mn : Array Name) (env : En
         memo := memo.insert n acc
         onStack := onStack.erase n
         stack := stack.pop
-  return (t, memo)
+  return (t, memo, deps)
+
+/-! **Deep fingerprints.** An axiom's `fp` (`meaningHash` of its type) does not change when a
+definition its statement is written in terms of changes, though what the axiom says does. Its
+`dfp` does: a hash of the set of this repository's constants its meaning reaches, under
+`opaqueClosure`'s rule (types, definitions' bodies, an inductive type's constructors and mutual
+block; not proofs; only this repository's modules, `--local=ROOT`, the Goose translations
+included), the axiom itself among them. Each constant contributes its name and `nodeHash`; the
+pairs are sorted before they are combined, so the hash does not depend on the order of the walk. -/
+
+/-- A constant's part of a deep fingerprint: its `meaningHash`, and an inductive type's whole
+mutual block's with their constructors' (whose types `meaningHash` does not cover). -/
+def nodeHash (env : Environment) (ci : ConstantInfo) : UInt64 :=
+  match ci with
+  | .inductInfo d => d.all.foldl (init := meaningHash ci) fun h j =>
+      match env.find? j with
+      | some cj@(.inductInfo dj) =>
+        dj.ctors.foldl (init := mixHash h (meaningHash cj)) fun h c =>
+          match env.find? c with | some cc => mixHash h (meaningHash cc) | none => h
+      | _ => h
+  | _ => meaningHash ci
+
+/-- The deep fingerprints (`dfp`) of `axs`, from `opaqueClosure`'s `deps`; and the nodes (this
+repository's constants some axiom's meaning reaches) with their `nodeHash`, for the `dh` lines.
+Each node's hash is computed once, in parallel tasks; each axiom's walk, over them, too. -/
+def deepFingerprints (isLocal : Name → Bool) (env : Environment)
+    (deps : Std.HashMap Name (Array Name)) (axs : Array Name) :
+    IO (Std.HashMap Name UInt64 × Array Name × Std.HashMap Name UInt64) := do
+  let isNode (n : Name) := isLocal n && (env.find? n).isSome
+  -- the nodes: every local constant some axiom reaches
+  let mut seen : NameSet := {}
+  let mut nodes : Array Name := #[]
+  let mut todo : Array Name := axs
+  while todo.size > 0 do
+    let n := todo.back!
+    todo := todo.pop
+    if seen.contains n then continue
+    seen := seen.insert n
+    if !isNode n then continue
+    nodes := nodes.push n
+    for d in deps.getD n #[] do
+      if !seen.contains d then todo := todo.push d
+  let chunk := max 64 (nodes.size / 256)
+  let mut tasks : Array (Task (Array (Name × UInt64))) := #[]
+  let mut i := 0
+  while i < nodes.size do
+    let part := nodes.extract i (i + chunk)
+    tasks := tasks.push <| Task.spawn fun _ => part.map fun n =>
+      (n, match env.find? n with | some ci => nodeHash env ci | none => 0)
+    i := i + chunk
+  let mut nh : Std.HashMap Name UInt64 := {}
+  for t in tasks do
+    for (n, h) in t.get do nh := nh.insert n h
+  let tbl := nh
+  -- an axiom's walk: itself (even if not a node: Lean's, Perennial's) and the nodes it reaches
+  let one (a : Name) : UInt64 := Id.run do
+    let mut seen : NameSet := {}
+    let mut pairs : Array (UInt64 × UInt64) := #[]
+    let mut todo : Array Name := #[a]
+    let own := match env.find? a with | some ci => nodeHash env ci | none => 0
+    while todo.size > 0 do
+      let n := todo.back!
+      todo := todo.pop
+      if seen.contains n then continue
+      seen := seen.insert n
+      if n == a then pairs := pairs.push (hash n, own)
+      else match tbl.get? n with
+        | some h => pairs := pairs.push (hash n, h)
+        | none => continue
+      for d in deps.getD n #[] do
+        if !seen.contains d then todo := todo.push d
+    let sorted := pairs.qsort fun x y => x.1 < y.1 || (x.1 == y.1 && x.2 < y.2)
+    return sorted.foldl (init := (7 : UInt64)) fun h (x, y) => mixHash h (mixHash x y)
+  let chunk := max 4 (axs.size / 256)
+  let mut axTasks : Array (Task (Array (Name × UInt64))) := #[]
+  i := 0
+  while i < axs.size do
+    let part := axs.extract i (i + chunk)
+    axTasks := axTasks.push <| Task.spawn fun _ => part.map fun a => (a, one a)
+    i := i + chunk
+  let mut out : Std.HashMap Name UInt64 := {}
+  for t in axTasks do
+    for (a, h) in t.get do out := out.insert a h
+  return (out, nodes, nh)
 
 def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
@@ -583,8 +672,21 @@ def main (args : List String) : IO UInt32 := do
     let st := match env.find? r with | some ci => ci.type.getUsedConstants | none => #[]
     for n in st ++ ((memo.getD r #[]).filterMap fun | .ax a => some a | _ => none) do
       if !startSeen.contains n then startSeen := startSeen.insert n; starts := starts.push n
-  let (opqT, opqMemo) ← opaqueClosure locals parts mn env starts mentions
+  let (opqT, opqMemo, opqDeps) ← opaqueClosure locals parts mn env starts mentions
   IO.eprintln s!"tcb: opaques of {starts.size} statement constants and axioms in {(← IO.monoMsNow) - t3} ms"
+  -- the axioms' deep fingerprints
+  let t4 ← IO.monoMsNow
+  let allAx : Array Name := Id.run do
+    let mut s : NameSet := {}
+    let mut out : Array Name := #[]
+    for r in roots do
+      for it in memo.getD r #[] do
+        if let .ax a := it then
+          if !s.contains a then s := s.insert a; out := out.push a
+    return out
+  let (dfps, dnodes, dnh) ←
+    deepFingerprints (fun n => isLocalMod locals (modOf mn env n)) env opqDeps allAx
+  IO.eprintln s!"tcb: deep fingerprints of {allAx.size} axioms over {dnodes.size} constants in {(← IO.monoMsNow) - t4} ms"
   let t2 ← IO.monoMsNow
   let out ← IO.getStdout
   out.putStrLn "{\"t\":\"group\"}"
@@ -675,7 +777,13 @@ def main (args : List String) : IO UInt32 := do
       | .mention c => if c != a then some (jstr c.toString) else none
       | _ => none
     let fp := match env.find? a with | some ci => toString (meaningHash ci) | none => ""
-    out.putStrLn s!"\{\"t\":\"axiom\",\"i\":{axIdx.getD a 0},\"name\":{jstr a.toString},\"module\":{jstr (modOf mn env a).toString},\"line\":{line},\"doc\":{jstr doc},\"fp\":{jstr fp},\"mentions\":[{",".intercalate mens.toList}]}"
+    let dfp := match dfps.get? a with | some h => toString h | none => ""
+    out.putStrLn s!"\{\"t\":\"axiom\",\"i\":{axIdx.getD a 0},\"name\":{jstr a.toString},\"module\":{jstr (modOf mn env a).toString},\"line\":{line},\"doc\":{jstr doc},\"fp\":{jstr fp},\"dfp\":{jstr dfp},\"mentions\":[{",".intercalate mens.toList}]}"
+  -- the deep fingerprints' nodes: name, `nodeHash` and the nodes among their `opaqueDeps`
+  let nodeIdx : Std.HashMap Name Nat := dnodes.foldl (init := {}) fun m n => m.insert n m.size
+  for n in dnodes do
+    let ds := (opqDeps.getD n #[]).filterMap fun d => (nodeIdx.get? d).map toString
+    out.putStrLn s!"\{\"t\":\"dh\",\"i\":{nodeIdx.getD n 0},\"name\":{jstr n.toString},\"h\":{jstr (toString (dnh.getD n 0))},\"d\":[{",".intercalate ds.toList}]}"
   for o in opqList.qsort Name.quickLt do
     let line := match declRangeExt.find? env o (level := .private) with
       | some d => d.range.pos.line | none => 0
