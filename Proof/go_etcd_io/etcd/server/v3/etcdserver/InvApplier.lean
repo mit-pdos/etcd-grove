@@ -925,17 +925,6 @@ instance srvLpCtx_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluste
     Persistent (srvLpCtx (GF := GF) s γ ci cl E) := by
   unfold srvLpCtx; infer_instance
 
-/-- (the claim tie's ghost) **What `NewUberApplier`'s wand takes to make the server the uber applier's
-`LeasePrimaryApplier`** (`apply.lpOk`; persistent): the package, the server's current backend with its hooks
-(`srvBeHooked`), the post-lock hook not nil, and the environment's lease-primary resource the server's
-(`srvLpFix`). -/
-def srvLpCtx (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E ∗
-    ⌜E.f ≠ func.nil ∧ srvLpFix s E⌝)
-
-instance srvLpCtx_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
-    Persistent (srvLpCtx (GF := GF) s γ ci cl E) := by
-  unfold srvLpCtx; infer_instance
 
 /-- The server `s`'s fields hold `v`, with their contracts; the apply environment `E`'s batch
 lock has the protocol's invariant `batchLockInv γ TM` and runs the post-lock hook `v.hook`; its

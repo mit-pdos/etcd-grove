@@ -184,3 +184,5 @@ The verification pins `a78cf07` (`etc/goose.py`, project etcd). `applySnapshot`'
 `Recover`. `leaseDemote.spec` needs only persistent facts the walk already holds (`srvLeaseClaimInv`, the lessor
 field, `lessorOk`), so the walk takes it as one more callee (`hLD`). `applySnapshot.spec` is unchanged.
 
+
+Later: `notes/lease-fix8-replay-promote.md`, `notes/lease-fix9-demote-renew.md` (the pin is lease-fix9, `84bbc6b`).

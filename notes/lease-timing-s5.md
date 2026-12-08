@@ -581,3 +581,27 @@ own claim revived, `forever`, a lease whose revocation tagged with that claim wa
 also has `Promote`'s pile-up bound (no bug). Next to it: `notes/lease-fix5-race.md` (§16) and
 `notes/lease-fix6-restore-race.md` (§17).
 
+
+## §19. lease-fix8: a claim of this member's is committed before it promotes (2026-12-08)
+
+The pin moved to `lease-fix8/2026-12-08` (`9761295`, on lease-fix7). `ApplyLeasePrimary` runs
+`s.Backend().ForceCommit()` before `s.leasePromote(number)` when the claim names this member. Until then a restart
+that replayed the member's own claim, whose backend commit a crash had lost, promoted it again under the same number,
+reviving a lease whose revocation tagged with that number was pending. `notes/lease-fix8-replay-promote.md` has the
+race, the test and the fix, and why a claim now promotes a member at most once across boots. Next to it:
+`notes/lease-fix5-race.md` (§16), `notes/lease-fix6-restore-race.md` (§17) and
+`notes/lease-fix7-restore-own-claim.md` (§18).
+
+## §20. lease-fix9: `Renew` refuses a renewal across a demotion (2026-12-08)
+
+The pin moved to `lease-fix9/2026-12-08` (`84bbc6b`, on lease-fix8), which the verification pins (`etc/goose.py`,
+project etcd). `Renew`'s second section returns `ErrNotPrimary` when `le.demotec` is no longer the channel its first
+section captured. Until then a `Demote` between the two sections let the renewal refresh a `forever` lease to
+now+TTL, dropping `Promote`'s extension, so a stale revoke goroutine revoked it under the still-latest claim before
+the previous primary's promise. `notes/lease-fix9-demote-renew.md` has the race, the test, the fix and the sweep of
+the other two-section paths.
+
+**The per-writer table is the closure argument.** Five fork races (fix5 to fix9) were found by the per-writer table
+(the ledger's item 1 entry), each row a writer of a lease's expiry or of the claim. With fix9 every row holds, and
+that table is now the argument that the fork's lease code keeps the invariant. Any later change to
+`lease_primary.go` or `lessor.go` re-runs the table, row by row, before the pin moves.

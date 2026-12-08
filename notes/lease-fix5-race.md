@@ -139,4 +139,4 @@ Two ways to close it, both for review:
 - **Slot-carried tokens.** `lessorRdOf` carries a reader slot of every lease's `expiryMu`. Then no
   spec above the lessor changes, but the lessor's invariant grows.
 
-Later fixes: `notes/lease-fix6-restore-race.md`, `notes/lease-fix7-restore-own-claim.md` (the pin is lease-fix7, `a78cf07`).
+Later fixes: `notes/lease-fix6-restore-race.md`, `notes/lease-fix7-restore-own-claim.md`, `notes/lease-fix8-replay-promote.md`, `notes/lease-fix9-demote-renew.md` (the pin is lease-fix9, `84bbc6b`).
