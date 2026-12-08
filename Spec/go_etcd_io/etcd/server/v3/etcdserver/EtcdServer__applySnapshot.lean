@@ -109,6 +109,9 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
     -- (T10s3b-13, 2026-11-27: the fork's keep guard reverted, boot fix (D); from 2026-11-24 to then
     -- strict, with `st.pending = false`, for the guard's read)
     (hle : uint.Z (ciEff γ st.k) ≤ uint.Z sv.Metadata'.Index')
+    -- (d6 round (B) B2, Finding 12, E #84 7533705744) the processed-through index at most the snapshot's (`applyAll`'s
+    -- `loopOk γ st ai` with `hi`, `hle`): the link's counter moves from `st.p` to the snapshot's index at the restore
+    (hp : uint.Z st.p ≤ uint.Z sv.Metadata'.Index')
     (al ast lp cl : Loc) (x : apply.ApplyKV) (A : List EntryModel)
     -- (R2d'a swap batch 2, 2026-11-06) the rest buckets' image `r0`: any, at `A`'s table
     -- (`srvRestRp`; until then the model of `A`, `srvRest E γr A`, its instance `srvRestRp_model`)

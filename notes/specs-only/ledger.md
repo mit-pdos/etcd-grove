@@ -26693,4 +26693,17 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     `hn` from it. Nothing else names `specSnapM`'s binders (`Link.lean` passes the spec whole). Alternatives, larger: replace `hle`
     by `loopOk γ st ai` (re-adds `st.pending = false`, which T10s3b-13 removed on purpose), or weaken `ixLinkAt`'s counter to
     `max` (changes the decided link text).
-  - Decision: pending (coordinator).
+  - **Decided (E, #84 7533705744).** The premise `hp` as proposed, after `hle`; `ApplyAllSnap` discharges it by `omega`.
+    SpecPlan (convergence): no edit. `SpecPlan/Spec/.../EtcdServer__applySnapshot.lean`'s `applySnapshot.spec` has none of
+    `specSnapM`'s binders (no protocol state `st`, no `hle`): its opaque `applyThread s γ ep p` bundles the progress with the
+    protocol, and its `⌜uint.nat p.appliedi = B.prev⌝` is where `loopOk` lives, so the bound is internal to that predicate.
+  - **Correction (2026-12-08, threading `hp`; proposed, needs a ruling).** The claim "`ApplyAllSnap` has `loopOk γ st ai`" was
+    wrong: `loopOk` is in `applyAll.spec`'s batch premise (`EtcdServer__applyAll.lean:73`), not in `applyAll.specSnapM`, which
+    `ApplyAllSnap` proves; `specSnapM` gives only `ciEff γ st.k ≤ g`, `ai ≤ g`, `g < idx` and nothing on `st.p` (omega at
+    `ApplyAllSnap.lean:229` fails, `st.p` unconstrained). Its caller `run_job_snapC` (`EtcdServer__run.lean:567`) has
+    `loopOk B.γ st ai` (`applyResR`'s pure part, `Hloop`) with `hag : ai ≤ g` and `hcia : ciEff ≤ g`, so `st.p ≤ g` there.
+    Proposed: Spec `EtcdServer__applyAll.lean`, `applyAll.specSnapM`: after `uint.Z (ciEff γ st.k) ≤ uint.Z g →` a new premise
+    `uint.Z st.p ≤ uint.Z g →` (comment: "(Finding 12) the processed-through index at most the ghost applied one (`run`'s
+    `loopOk`), so at most the snapshot's (`applySnapshot.specSnapM`'s `hp`)"). Discharges: `ApplyAllSnap` passes `hp` by
+    `omega` (with `hgi : g < idx`); `run_job_snapC` passes `by have := Hloop.2; omega` (`max (ciEff) ai ≤ g`). No other caller
+    (`Results.lean:1662` restates the spec whole).
