@@ -433,6 +433,84 @@ theorem kv_prop_au_grant_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8
     iintro !>
     itrivial
 
+/-- **A lease-primary claim's proposal update at `au = false`** (`kv_prop_au_primary`'s, over the merged
+`kvInv`; lease timing S5 stage B): no write, so the commit keeps the model and its table and needs no
+client's update nor the share; the entry is admitted (`commitOkOn_plainP`) and claims nothing. -/
+theorem kv_prop_au_primary_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
+    (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : apply.irrPutsLe etcdKeyMax rq)
+    (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
+    (E : CoPset) (hE : ↑kvN ⊆ E)
+    (hform : primaryPropOk rq ∧ rqShape γk.lm rq) :
+    ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id ={E}=∗
+      srvPropAu1 γ d (fun _ => iprop(True)) := by
+  have hkk : apply.dispatchKind rq = .leasePrimary := hform.1.1
+  have hnw := primaryPropOk_nonwrite rq hform.1
+  have hna : apply.needAdminPermission rq = false := plainP_noAdmin rq (Or.inr hform.1)
+  iintro #Hinv #Hcl #Hreg
+  imodintro
+  unfold srvPropAu1
+  iauintro
+  unfold atomic_acc
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM' := kvMainN_sub_of kvN_raftN
+  iinv Hinv with >Hi Hclose
+  all_goals try exact HkvM'
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+  iintro Hmask
+  iexists L
+  iframe HL
+  isplit
+  · iintro HL
+    imod Hmask with -
+    imod Hclose $$ [HL Hσ Hh HG] with -
+    · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+    imodintro
+    itrivial
+  · iintro %e ⟨%He, HL⟩
+    imod Hmask with -
+    obtain ⟨het, hed, hidx, hsz⟩ := He
+    have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.2.1 hidx (Or.inl het)
+    have hdec' : apply.irrDecode e.data = some rq := by rw [hed]; exact hdec
+    have hent : kvModel γk (L ++ [e]) = kvModel γk L :=
+      kvModelOn_snoc_nonwrite γk L e rq hdec' hna hnw
+    have hentL : kvLeases γk (L ++ [e]) = kvLeases γk L :=
+      kvLeasesOn_snoc_nonwrite γk L e rq hdec' hna hnw
+    have hsh : entryShapeOn γk.lm e :=
+      ⟨fun _ => Or.inr ⟨rq, hdec', ⟨id, hid⟩, Or.inl hform.2⟩, fun h => absurd het h⟩
+    ihave #Hecl : entryClaim γk.ids e $$ []
+    · iunfold entryClaim
+      iright
+      iexists rq, id, γf, γk.ids.key
+      rw [hed]
+      iunfold idClaim at Hcl
+      iframe Hcl Hreg
+      ipureintro; exact ⟨hdec, hid⟩
+    ihave #Hw' := kvWorkOn_snoc γ.raft γk L e hsh (fun h => absurd het h)
+      (entryPutsOk_of_data e d rq hed hdec hk)
+      (attrEntryOk_of _ e d rq hed hdec (attrIdOk_of_kind _ rq (by rw [hkk]; decide)))
+      (Or.inr fun w => entryInW_of_data w e d rq hed hdec (reqInW_of_nonwrite w rq hnw)) $$ Hw Hecl
+    ihave HG := kvGrantIds_snoc_keep γk L e (entryRevGrantId_nonGrant _ e (fun _ rq' h' => by
+      rw [hed, hdec] at h'; cases h'
+      exact plainP_nonGrant γk.lm _ (Or.inr hform.1))) $$ HG
+    imod Hclose $$ [HL Hσ Hh HG] with -
+    · inext
+      iexists L ++ [e]
+      rw [hent, hentL, admStates_snoc_noadmin γk L e rq hdec' hna]
+      iframe HL Hσ Hh Hw' HG
+      ipureintro
+      exact kvInvOn_facts_snoc γ γk L e Hok hidx'
+        (commitOkOn_plainP _ _ _ _ L e d rq hed hdec (Or.inr hform.1))
+        (cmpEntryOk_nonCmp γk L e d _ hed hdec (plainP_nonCmp _ (Or.inr hform.1))) (by omega)
+        (fun _ rq' h' => by
+          rw [hdec'] at h'; cases h'
+          rw [hkk]; decide)
+    imodintro
+    iintro !>
+    itrivial
+
 /-- **A proposal's update at the deployment's auth setting `false`, from the one KV invariant**
 (`kv_prop_au`'s): a write proposal's (`kv_prop_auW_off`), a compaction's (`kv_prop_au_cmp_on`: the
 compaction form is `reqPropOkOn`'s), a grant's or a revocation's (`kv_prop_au_grant_off`). -/
@@ -444,7 +522,11 @@ theorem kv_prop_au_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq 
       idRegd γk.ids id -∗ reqPropOk γk rq Qr ={E}=∗ srvPropAu1 γ d Qr := by
   iintro #Hinv #Hcl #Hreg Hok
   iunfold reqPropOk at Hok
-  icases Hok with (Hok | ⟨%Hc, %r, %hr, #Hr⟩ | ⟨%Hg, Hgo⟩)
+  icases Hok with (Hok | ⟨%Hc, %r, %hr, #Hr⟩ | ⟨%Hg, Hgo⟩ | %Hl)
+  rotate_right
+  · obtain ⟨hl, hs, hQ⟩ := Hl
+    subst hQ
+    iapply (kv_prop_au_primary_off γ γk d rq hdec hk id γf hid E hE ⟨hl, hs⟩) $$ Hinv Hcl Hreg
   · iapply (kv_prop_auW_off γ γk d rq Qr hd hdec hk id γf hid ha E hE hau) $$ Hinv Hcl Hreg Hok
   · obtain ⟨hcp, hs, hQ⟩ := Hc
     subst hQ

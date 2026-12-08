@@ -955,7 +955,7 @@ theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T
       iexact Ha
     · imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.txn t) Q) $$ Ha with Ha
       imodintro; iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, Or.inr (Or.inl ⟨trivial, H.2.1⟩), H.2.2⟩
+      · ipureintro; exact ⟨H.1, Or.inr (H.2.1.imp (fun h => ⟨trivial, h⟩) id), H.2.2⟩
       iexact Ha
   imod Hd with Hd
   imodintro
@@ -1002,7 +1002,7 @@ theorem etcdTxnSpecE_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   ihave Hd : iprop(|==> ((⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
-            (txn.txnPlain t ∨ (True ∧ txn.txnPlainK t) ∨ (false = true ∧ ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
+            (txn.txnPlain t ∨ (True ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
             txnNestOk t⌝ ∗
           v3rpc.kvOpAuM false T E ρ (auth.mdTokenOf md) (.txn t) Q)))) $$ [Hd]
   · icases Hd with (%H | ⟨%H, Ha⟩ | ⟨%H, Ha⟩)
@@ -1012,7 +1012,7 @@ theorem etcdTxnSpecE_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
       iexact Ha
     · imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.txn t) Q) $$ Ha with Ha
       imodintro; iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, Or.inr (Or.inl ⟨trivial, H.2.1⟩), H.2.2⟩
+      · ipureintro; exact ⟨H.1, Or.inr (H.2.1.imp (fun h => ⟨trivial, h⟩) id), H.2.2⟩
       iexact Ha
   imod Hd with Hd
   imodintro

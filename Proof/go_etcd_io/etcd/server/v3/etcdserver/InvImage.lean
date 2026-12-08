@@ -337,8 +337,7 @@ theorem dbImage_kv_congr {γ : ServerRaftNames} {γk γk' : KVNames} {i : w64} {
   ipureintro
   unfold imageRestAt at h ⊢
   obtain ⟨hi, ⟨hci, ht, hrest, hau⟩, hre, hcl⟩ := h
-  have hl : kvLeases γk (claimMask γk.c0 (γ.pre ++ A)) =
-      kvLeases γk' (claimMask γk'.c0 (γ.pre ++ A)) := by
+  have hl : kvLeases γk (γ.pre ++ A) = kvLeases γk' (γ.pre ++ A) := by
     simp only [kvLeases, kvFold, h0, h1, h2]
   exact ⟨hi, ⟨hci, ht, by rw [← hl, ← h0]; exact hrest, hau⟩, hre,
     by rw [hcl]; simp only [kvClaim, h0]⟩

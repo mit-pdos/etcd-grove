@@ -29,6 +29,13 @@ open Iris Iris.BI Clock
 /-- A grant's or renewal's promise: a request sent at `τ0` or later, answered with TTL `t` seconds. -/
 def promiseUntil (τ0 : Rat) (t : w64) : Rat := τ0 + (sint.Z t : Rat) * 1000000000 / (1 + rho)
 
+/-- `Rat` is countable (through its numerator and denominator), for the mono-list of promised real times.
+Local: lean's Perennial has no such instance (`notes/perennial-changes.md`). -/
+noncomputable instance countableRat : Pos.Countable Rat :=
+  .ofInjective (fun r => Pos.Countable.encode (r.num, r.den)) (fun a b h => by
+    have h' := Pos.encode_inj h
+    exact Rat.ext (congrArg Prod.fst h') (congrArg Prod.snd h'))
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [hX : HasExt clockExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF]

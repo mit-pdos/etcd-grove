@@ -390,8 +390,8 @@ who knows the committed index `c` and has the floor `F`, gets a reply message `m
 its gets at revision `0`, its puts with no lease and no `IgnoreLease`) and of the nested shape
 (`txnNestOk`; until 2026-12-06 every transaction was flat, `TxnModel.plain`, and within the model:
 `notes/txn-nested.md`, Q2 lifted), or (the `Serve_dist`-cone change 1 (a), 2026-12-07)
-at the member's revocable lease mode plain but for its puts' leases (`txn.txnLeased`, the auth-on log's
-`txnPlainL`; with auth off the member refutes it, `txnPermit_of_falseI`), with the
+at the member's revocable lease mode plain but for its puts' leases and keeping no key's lease (the auth-on
+log's `txnPlainL`; with auth off the member refutes it, `txnPermit_of_falseI`), with the
 caller's update over the whole state `kvOpAu1 (.txn t) Q` (fired at most once, since
 2026-10-20, linkv-txn stage A; persistent `kvOpAu` until then), whose `Q` of the state it
 linearized at the reply carries (unit W-M3: in `txnReplied`, at the state of the log the write
@@ -405,7 +405,7 @@ def etcdTxnSpecW (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : w64) :
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
-            (txn.txnPlainK t ∧ txnNestOk t ∨ (γw.kv.lm = .revocable ∧ txn.txnLeased t))⌝ ∗
+            (txn.txnPlainK t ∨ (γw.kv.lm = .revocable ∧ txn.txnLeased t ∧ txn.txnNoKeep t)) ∧ txnNestOk t⌝ ∗
           kvOpAu1 γw.kv (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗
@@ -889,7 +889,8 @@ def etcdTxnSpecEW (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : w64) :
       ∃ Q : KVState → IProp GF,
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
-        (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t ∧ txnNestOk t⌝ ∗
+        (⌜txn.txnReadonly t = false ∧
+            (txn.txnPlainK t ∨ (γw.kv.lm = .revocable ∧ txn.txnLeased t ∧ txn.txnNoKeep t)) ∧ txnNestOk t⌝ ∗
           kvOpAu1 γw.kv (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗

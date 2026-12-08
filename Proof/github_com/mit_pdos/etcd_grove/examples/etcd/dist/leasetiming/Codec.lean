@@ -297,7 +297,7 @@ theorem Codec.wp_proof
     itrivial
   · -- IsUnknown, an unknown output
     iintro %i %v !> %Φ' %Hv HΦ'
-    subst Hv
+    obtain rfl : v = boxOut unkOutput := Hv.elim id id
     wp_auto
     iapply HΦ'
     itrivial

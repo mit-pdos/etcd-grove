@@ -17,6 +17,14 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `Pos.Countable Rat` (2026-12-08, #90 S5)
+
+- **Gap.** Perennial (and Iris) have `Pos.Countable` for `Nat`, `Int` and products but not `Rat`; a ghost
+  mono-list of real times (`monoListLbOwn` over `List Rat`) needs it.
+- **Needed by.** `etcd_dist.validUntil` (`Proof/.../examples/etcd/dist/LeaseValidUntil.lean`).
+- **Workaround here.** A local instance `countableRat` there (through `(num, den)`, as `old/bbolt`'s).
+- **Proposed change.** The same instance in Perennial's `Std/Countable.lean`. Status: not proposed yet.
+
 ### `math/bits.Div64` has no spec (2026-12-06, #90 S5 stage B)
 
 - **Gap.** Perennial translates `math/bits.Div64` (`Perennial/Code/math/bits.lean`) but has no spec of it
