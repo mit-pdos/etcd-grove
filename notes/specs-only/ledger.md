@@ -439,6 +439,155 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
       the live set of `P_R`.
     - `revokeExpiredLease` builds `promisesPastUpTo γk L c` from `lp:350` and `:354` with L1 and (iii)'s invariant;
       this replaces the one `KV-DEP: §10` sorry's content (revision 1).
+- **Revision 3 2026-12-08 (review 7506565320, points 1-4; fork unchanged, `lease-fix9/2026-12-08` `84bbc6b`).**
+  Revision 2's table passed the row-by-row review: no Go bug and no missing row. This revision supersedes, in
+  revision 2:
+  - the pile-up row and the pile-up bound;
+  - the law's form (the witness folded into `validUntilUnderK`; the law becomes a lemma);
+  - the wordings and citations listed under "Wording" and "Citations" below.
+
+  Everything else in revision 2 stands. The fork notes are `notes/lease-fix7-restore-own-claim.md`,
+  `notes/lease-fix8-replay-promote.md` and `notes/lease-fix9-demote-renew.md`.
+  - **The pile-up row, (a): the workload does not bound the live leases, so the branch is reachable and (b)
+    applies.**
+    - **The branch.** `Promote` returns before the sort iff `len(le.leaseMap) < le.leaseRevokeRate`
+      (`lessor.go:535`). `leaseRevokeRate` is `defaultLeaseRevokeRate = 1000` (`:46`, `newLessor` `:227-229`;
+      the server's `LessorConfig`, `server.go:358-363`, cannot set the unexported field). A misorder matters
+      only inside a window of more than `targetExpiresPerSecond = 750` leases (`:549`, `:559-561`).
+    - **The map holds every granted, unrevoked lease, expired or not.** Only `Revoke` (`:360`) and
+      `Recover` (`:647`) delete.
+    - **The workload grants without bound.**
+      - A cache's `Get` on a key it does not hold grants a lease (`leasetiming.go:229-262`, `Grant` at
+        `:238`), with a TTL drawn from `[1, maxTTL]` (`:24-25`, `Gen` `:627-660`).
+      - A lease whose acquisition fails is left to expire (`:27-28`): the workload revokes only an owned
+        lease (`release`, `:342-356`).
+      - `WellFormed`'s `boundsOk` (`deployment.go:236-246`) admits up to `2^30 − 1` cache machines and
+        `(2^60 − 1)/n` operations each, and `maxTTL` up to `MaxTTLBound = 10^9` s (`:68`).
+      - The top-level statement covers every well-formed deployment (the driver is fixed; no premise on it).
+    - **So at least 1000 leases are reachable.** For example, 1000 cache machines each doing one `Get` within
+      a TTL; or one cache whose `Get`s after each deadline grant leases that fail to acquire, while the
+      old owner key lives on. A leader change then runs `Promote` with `len(leaseMap) ≥ 1000`. No Go run
+      is needed to see it: it is read off the driver's code. One would confirm it with a leasetiming deployment
+      of 1000 caches, `maxTTL` of a minute, and one forced leader change, logging `Promote`'s branch.
+    - **(b), the spec of `sort.Sort` it needs** (a draft; no axiom is written). Write `sort.«Sort».gapLessSpec`
+      for a sorter whose `Less` is exact except within its call's read gap, over a key `f : E → ℚ` and a
+      monotone clock:
+      - `Less(i, j)` on elements a, b reads the clock at `u ≤ v` inside the call;
+      - it returns r with `r = true → f a < f b` and `r = false → f b ≤ f a + (v − u)`;
+      - calls run one after another, so their intervals `[u, v]` are disjoint, inside `[T0, T1]`, the sort's
+        first and last clock reading.
+      - **Post:** a permutation `l'` of `l` with `∀ p < q < |l'|, f l'[p] ≤ f l'[q] + (T1 − T0)`, misordered by
+        at most the sort's duration.
+
+      `leasesByExpiry.Less` (`lease.go:150`) meets the premise with `f = expiry`. It returns
+      `e_a − u < e_b − v`, so a true answer gives `e_a < e_b − (v − u) ≤ e_b`, and a false one gives
+      `e_b ≤ e_a + (v − u)`.
+
+      **The proof route.** The pdqsort helpers are already proved here for a `Less` that answers anything
+      (`Proof/sort/*AnyLess.lean`, `sort.Sort.anyLessSpec`, permutation only). The same proofs would carry a
+      near-order invariant: every pair's order is justified by a chain of distinct calls whose gaps sum to at
+      most the budget spent.
+      - A partition puts x left of y only with `Less(x, pivot)` true and `Less(y, pivot)` false, so
+        `f x − f y < gap`.
+      - Insertion and heap sorts chain adjacent comparisons.
+
+      Unproved; the Go evidence comes first: a test of `sort.Sort` with such a comparator (keys `e_i − t`
+      read at increasing t, pauses injected in `Less`), over many seeds and sizes, checking the misorder
+      against `T1 − T0`.
+    - **The draft entry for `notes/perennial-changes.md`** (added there with the axiom's review, not now):
+      `sort.Sort` with a near-order `Less`, `gapLessSpec`.
+      - **Gap.** Perennial proves `sort.Sort` for a strict weak order; this repository proves it for any
+        `Less`, giving a permutation (`Spec/sort/SortAnyLess.lean`). Neither covers a `Less` that reads a clock.
+      - **Needed by.** `lessor.Promote`'s pile-up floor (lease timing #90, item 1).
+      - **Workaround here.** A named per-function axiom `sort.Sort.wp_gapLess` (`Proof/sort/`), with the Go
+        evidence above and an axiom review by coordinator-E.
+      - **Proposed.** The spec above, proved over the order-free helper proofs (the `anyLess` entry's
+        proposal) extended with the near-order invariant. It is general: any `Less` over keys read from a
+        monotone source.
+    - **The floor, restated with s.** Let s be the time `Promote` takes `le.mu` (`lessor.go:522`), before its
+      first loop and the sort. A lease l refreshed at `:568` at time t gets `t + delay_l + D + TTL_l`, which is
+      `≥ s + D + TTL_l`. L1 and (iii) use only this.
+      - **Notation.** `e_x` is x's first-loop expiry, `rem_x = e_x − τ_x` its reading at `:551` (before any
+        refresh of x), and b the window's base lease, read at τ_b (`:544` or `:553`), never refreshed (`:553-556`).
+        So `delay_l = k_l/target − (rem_l − rem_b)` (`:562-566`), with `k_l > target` its count in the window.
+      - **Case 1:** the window's `nextWindow` is `rem_b + 1s` (`:545`, `:554`; always so for the window's first
+        refreshed lease). Then `rem_l ≤ nextWindow` (`:552`) gives `delay_l ≥ k_l/target − 1s > 0`, so
+        `t + delay_l > t ≥ s`, with no assumption on the sort.
+      - **Case 2:** `nextWindow = rem_b + delay_p` (`:567`), set by the lease p just before l in the window. Every
+        lease past the target-th in a window is refreshed, so `k_p = k_l − 1`. Then
+        `delay_l ≥ 1/target + rem_p − rem_b = 1/target + (e_p − e_b) − (τ_p − τ_b)`, and
+        `(t − s) + delay_l ≥ 1/target + (τ_b − s) − (e_b − e_p)`, since `t ≥ τ_p`. b precedes p in the sort's
+        output, so (b) gives `e_b − e_p ≤ T1 − T0 < τ_b − s` (`s < T0`, `T1 < τ_b`). Hence `> 1/target > 0`.
+      - **Rounding.** The float conversions (`:562`, `:566`) round within nanoseconds, against the slack
+        `1/target` of 1.33 ms.
+      - **Without (b) the bound is false** (the review's case: TTLs 10, 10 × 749, 5, 14).
+    - **Upstream.** `Promote` has the same code (`/home/ubuntu/etcd` `ea8b59433`, `lessor.go:480-531`, `Less` at
+      `lease.go:134`). The `Less` is not a strict weak ordering, against `sort.Interface`'s documented
+      contract: `nonissues/etcd-lease-promote-sort-clock-less.md` (found by code reading; `blocks-proof: no`,
+      and its Proof section says (b) applies).
+  - **The law, folded into the predicate.** `validUntilUnderK` carries its witness, minted with the promise:
+    ```
+    validUntilUnderK γk id c X :=
+      (∃ γl ps, id ↪[γk.lp]□ γl ∗ monoListLbOwn γl ps ∗ ⌜(c, X) ∈ ps⌝) ∗
+      (∃ P, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = c ∧ id ∈ (kvLeases γk P).ids⌝)
+    ```
+    - It is persistent, and new. `validUntilK γk id X := ∃ c, validUntilUnderK γk id c X` replaces the
+      definition at `InvRequest.lean:1373`.
+    - `promiseClaim.law` becomes the lemma `promiseClaim : validUntilUnderK γk L c' X ⊢ ∃ P, monoListLbOwn γk.rlog P
+      ∗ ⌜kvClaim γk P = c' ∧ L ∈ (kvLeases γk P).ids⌝`, by its second conjunct. Revision 1's (a) placement
+      question is gone with it.
+    - **Minting a renewal's promise at the acknowledgement** (`lease_primary.go:235-236`, in
+      `leaseRenewAsPrimary`'s proof after `:270`) needs two facts the ack site lacks today. These are the
+      stage-B obligations:
+      - **(O1) the refresh's witness.** `Renew`'s post should give, for its refresh under `le.mu` (`lessor.go:483`)
+        with epoch e: `∃ P, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = e ∧ L ∈ (kvLeases γk P).ids⌝`. Today
+        `lessorMu` (`InvLessor.lean:1436-1446`) ties the map only to the lessor's ghost map `γl` and its history,
+        not to the committed log, and holds no epoch. Stage B's lessor ghost must hold
+        `∃ P, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = epoch ∧ dom M = (kvLeases γk P).ids⌝` while primary, for
+        `P = P_R` (below), kept by `Grant`/`Revoke`/`Promote`/`Recover`/`Demote` on the apply thread.
+      - **(O2) the append to L's `γk.lp` list.** The ack needs the authority of `γk.lp`'s list for L to add
+        `(e, X)`. No invariant the ack site reaches holds it today.
+
+      Until stage B, they are one named open hypothesis at that site, `renewMint.law γk : Prop` (an `abbrev`,
+      defs tier): from `Renew`'s refresh (epoch e, L in the map) and a nil return of `waitLeaseAckWindow`, update
+      to `validUntilUnderK γk L e (promiseUntil τ0 t)`. It is passed to `leaseRenewAsPrimary.wp_proof` as a
+      callee law ("Import tiers"), never a `sorry`.
+    - **A grant's promise** is minted at its apply, where the apply thread holds the applied prefix `P_grant`'s
+      lower bound. It needs only (O2), carried by the existing named hypothesis `grantPromise.law`.
+  - **Wording** (each replaces revision 2's text):
+    - **`P_R`:** the member's applied prefix at the refresh, up to the entry the apply thread is in, leaving out a
+      trailing claim entry whose `Promote`/`Demote` has not run.
+    - **The `Grant` reader row** (and the witness's `P_grant`): primary ⇒ the epoch is the last applied claim. Not
+      the converse: `updateLeadership`'s demote (`server.go:791`) leaves the lessor demoted while its own claim
+      is still the latest.
+    - **L1's no-write case** in (ii)'s "refresh R before t_r": if no write follows R before t_r, R itself
+      leaves the expiry `≥ τ_R + TTL` (`refreshKeepLater` takes the max, `lease.go:102-104`).
+    - **τ₀ for a lease that arrived by snapshot.** In (ii)'s and (iii)'s grant promises, τ₀ is P's first `le.mu`
+      section holding L: its apply of the grant (`lessor.go:299-316`), or, if L arrived by snapshot, the
+      `Recover` that installed it (`:641-650`). Both come after the grant committed, so after τ0.
+    - **(iii)'s premise without "X ≤ a + (δ + TTL)".**
+      - The acknowledgement is within δ of a on M's clock, at most `D/(1+ρ)` of real time after a
+        (`config.go:355-362`); X adds `TTL/(1+ρ)` (`promiseUntil`, `LeaseValidUntil.lean:32`).
+      - P's `Promote(c)` at s > a gives `s + D + TTL` on P's clock, at least `(D + TTL)/(1+ρ)` of real time
+        after s.
+      - So X is at most that expiry in real time.
+    - **L1's clock.** L1 and (iii)'s invariant are stated per boot of P, on that boot's clock, and compared with
+      the promises in real time through the per-boot drift bound (`notes/lease-timing-s5.md:70`: a restarted
+      member is a new `(m, b')`). Go's monotonic clock does not survive a restart, and neither do the
+      expiries. A restarted lessor's map comes from `initAndRecover`, all `forever` (`lessor.go:849-876`), and
+      is not primary until a `Promote` under a claim it never promoted before (`lease-fix8`). So every finite
+      expiry L1 counts was set in the boot that reads it. A refresh in an earlier boot precedes, in real time,
+      every write of a later one, which gives `≥` the later write's `τ + TTL` on its own clock.
+  - **Citations** (each replaces revision 2's):
+    - The persisted consistent index never decreases at a restore because `applySnapshot` refuses a snapshot
+      at or below the applied index (`server.go:1076`), not `server.go:1241-1249` (a `verify` check).
+    - The member's feature gate is `examples/etcd/dist/server/server.go:129`. Its `ServerConfig` literal
+      (`:111-134`) sets no `UnsafeNoFsync`.
+    - **The liveness note (the `Renew` reader row).** A `Demote` closes `demotec` (`lessor.go:587-590`), so a
+      `Renew` blocked at `:429`/`:475` returns `ErrNotPrimary`. But two own claims with no `Demote` in between
+      leave the old `demotec` open: the second `Promote` replaces the channel (`:525`) without closing it. So a
+      `Renew` blocked on the old channel waits for `revokec` or `stopC` (`:425-433`, `:472-479`). Liveness only:
+      it refreshes nothing.
 
 ## 2026-12-08: the client's promise vocabulary is the KV level's, per id -- `validUntil Γ L g X` and `validUntilK Γ.kv L X` were two unrelated ghost names for one promise, so leasetiming's line 289 could not use the expiry evidence (lease timing #90, review 7503765041 item 3, decision (2) with conditions)
 
