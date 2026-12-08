@@ -531,7 +531,7 @@ theorem isServerC_ch0 (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
   iintro #H
   ihave #H' := (isServerM_C K s γ ci TM E ρ γr).2 $$ H
   iunfold isServerM at H'
-  icases H' with ⟨-, -, -, #Hatm, -, -⟩
+  icases H' with ⟨-, -, -, -, #Hatm, -⟩
   iunfold srvAtomicsM at Hatm
   icases Hatm with ⟨-, -, #Hki⟩
   cases K with
@@ -678,7 +678,7 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   · rw [← hγn]; iexact Hcl
   ihave #HsrvM : isServerM C.s B.γ C.ci B.TM B.E C.ρ C.γr $$ []
   · iapply (isServerM_C K C.s B.γ C.ci B.TM B.E C.ρ C.γr).2 $$ Hsrv
-  ihave HKV : srvApplyKVM C.s B.E C.ρ.wait C.γ C.ρ.lw x sa $$ [HKV]
+  ihave HKV : srvApplyKVM C.s B.E C.ρ.wait B.γ C.ρ.lw x sa $$ [HKV]
   · rw [← hγw]; iapply (srvApplyKVM_C K C.s B.E C.γw x sa).2 $$ HKV
   ihave HbootRaw : (∃ p : Loc, epReplayConfAddr C.ep ↦ p : IProp GF) $$ [HbootField]
   · iunfold epReplayCfg at HbootField
@@ -700,7 +700,7 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
     · exact Or.inr hr0
   have hS := hAA C.s B.γ C.ci B.TM B.E C.ρ C.γr B.b C.ep apL es sn sv rac nc st ai at' a t cs x
     (ghostOf rp A) C.ms C.γs C.wt γnc w γn.id γn.key (1 : Qp).half γn rt (rnLogOf γn A').length sa
-    g r0 rtm hmir hany hag hgi h61 (by rw [← hγn]; exact hboot) hAL hcia hids hraft (by rw [Hkc.1, hc00])
+    g r0 rtm hmir hany hag hgi h61 (by rw [← hγn]; exact hboot) hAL hcia (by have := Hloop.2; omega) hids hraft (by rw [Hkc.1, hc00])
     (by rw [hon]; exact hch) Hlog0 hγn hn (by rw [← hn]; have := ghostOf_length rp A; omega) (by rw [← hγn]; exact hns)
   have hlenCursor : (rnLogOf γn A').length = A'.length := by simp [rnLogOf, hpre]
   imod mono_nat_own_update (rnLogOf γn A').length (by rw [hlenCursor]; omega)
@@ -745,7 +745,7 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
     simp only [apply.AEnv.authOn, hMB', AuthC.mode_isOn]
   ihave #Hsrv3 : isServerC K C.s γ' C.ci TM' E' C.ρ C.γr $$ []
   · iapply (isServerM_C K C.s γ' C.ci TM' E' C.ρ C.γr).1; iexact Hsrv''
-  ihave HKV : srvApplyKVC K C.s E' C.γw C.γ C.ρ.lw x' (kvAuth C.γr.kv A'') $$ [HKV]
+  ihave HKV : srvApplyKVC K C.s E' C.γw γ' C.ρ.lw x' (kvAuth C.γr.kv A'') $$ [HKV]
   · iapply (srvApplyKVM_C K C.s E' C.γw x' _).1; rw [hγw]; iexact HKV
   ihave Hkr : kvRunM C.γr C.ai₀ C.c₀ (ghostOf rp A'') x' (kvAuth C.γr.kv A'')
     $$ [Hka]
@@ -1007,7 +1007,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   wp_apply wp_with_defer as %defer defer
   ihave #Hsrv' := (isServerM_C C s γ ci TM E ρ γr).2 $$ Hsrv
   iunfold isServerM at Hsrv'
-  icases Hsrv' with ⟨%Hrd, #Hsci, ⟨%fv, #Hfv⟩, #Hat, -⟩
+  icases Hsrv' with ⟨%Hrd, #Hsci, -, ⟨%fv, #Hfv⟩, #Hat, -⟩
   ihave #Hfv' := Hfv
   iunfold srvFieldsAtM at Hfv'
   icases Hfv' with ⟨#Hlgf, #Hslgnn, #Hw, #Hwok, %HE, %HEo, #Hhook, #Hlv, #Hlok, #Hfc, #Has,
