@@ -1942,6 +1942,19 @@ theorem bkWTFor_intro (E : AEnv GF) (d : mvcc.KBReal) (hd : E.BkTie = fun B => i
   intro B
   rw [hd]
 
+omit package_sem in
+open Iris.ProofMode in
+/-- The token of the tie's backend is a token of the backend `B` the tie names (the tie kept). -/
+theorem bkWTFor_at (E : AEnv GF) (B : mvcc.KBReal) :
+    E.BkTie B ∗ bkWTFor E ⊢ E.BkTie B ∗ bkWT B := by
+  iintro ⟨Ht, H⟩
+  iunfold bkWTFor at H
+  icases H with ⟨%d, %h, Hw⟩
+  by_cases hB : B = d
+  · subst hB; iframe Ht Hw
+  · ihave %hBd := (h B) $$ Ht
+    exact absurd hBd hB
+
 /-- **The write-back tokens an admin request is given** (auth-schema-fix F1, 2026-11-12): three
 `bkWTFor`, the most an on-mode admin request spends (`AuthEnable`'s: two for its batch's
 `Unlock`, one for its `ForceCommit`); each request uses what it needs and drops the rest. -/
@@ -2124,6 +2137,34 @@ def revokeOwn (E : AEnv GF) (rq : IRRModel) : IProp GF :=
 theorem revokeOwn_nonRevoke (E : AEnv GF) (rq : IRRModel) (h : dispatchKind rq ≠ .leaseRevoke) :
     revokeOwn (GF := GF) E rq = iprop(True) := by
   unfold revokeOwn; rw [if_neg h]
+
+/-- **The second write-back token of a lease-primary request** (lease-timing, fix8, ledger 2026-12-08 "fix8's
+promote branch"): `ApplyLeasePrimary` runs `ForceCommit` after its transaction's `Unlock`, each a write-back of
+the backend; a token of the tie's backend for a request dispatched as a lease-primary claim, nothing otherwise
+(as `revokeOwn`). The server gives one of the entry's admin tokens (`adminWTs`), which a lease-primary request,
+not an admin one, leaves unused. Consumed. -/
+def lpWT (E : AEnv GF) (rq : IRRModel) : IProp GF :=
+  if dispatchKind rq = .leasePrimary then iprop(bkWTFor E) else iprop(True)
+
+theorem lpWT_nonPrimary (E : AEnv GF) (rq : IRRModel) (h : dispatchKind rq ≠ .leasePrimary) :
+    lpWT (GF := GF) E rq = iprop(True) := by
+  unfold lpWT; rw [if_neg h]
+
+theorem lpWT_primary (E : AEnv GF) (rq : IRRModel) (h : dispatchKind rq = .leasePrimary) :
+    lpWT (GF := GF) E rq = bkWTFor E := by
+  unfold lpWT; rw [if_pos h]
+
+omit package_sem in
+open Iris.ProofMode in
+/-- An entry's admin tokens give a lease-primary request's second token (one of them; nothing otherwise). -/
+theorem lpWT_of_adminWTs (E : AEnv GF) (rq : IRRModel) : adminWTs E ⊢ lpWT E rq := by
+  iintro H
+  iunfold adminWTs at H
+  icases H with ⟨H1, -, -⟩
+  unfold lpWT
+  split
+  · iexact H1
+  · itrivial
 
 /-- **What it gives back, by the outcome `o`** (R6; X7's "names the outcome"): the range deleter,
 the revocable lessor, the half at `revokeIds` (the live set without the lease when applied) and the

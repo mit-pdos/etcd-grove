@@ -343,7 +343,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     apply.uberApplier.dispatch.spec (GF := GF) (hG := hG) := by
   intro E p opts c a r rq skip v3 log F Pre Q Post rs info crev T U cl
   wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, #Hcpr, #Hgp, HLt, HEv, #HGf, Hrv, %HcE, #HF,
-    Htt, HFS, HSp, %Hrr, HRO, Hco, Hcl, Hlr⟩
+    Htt, HFS, HSp, %Hrr, HRO, Hco, Hcl, Hlr, Hlw⟩
   imod machineClockLb_min with #Hmclk
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
@@ -590,7 +590,7 @@ theorem apply.uberApplier.dispatch.wp_proof
           (∀ _ : true = true, apply.chainClass E.authMode info c rq o) ∗
           apply.grantRes E rq o «$r0_ptr» ∗ apply.revokeAnsR E rq «$r0_ptr» ∗
           apply.resTrace «$r0_ptr» ∗ apply.dispatchResult rq true log skip «$r0_ptr» o))
-    with [a r ar op «$r0» Hres Ha Hkv Htt Hco HLt HEv HRO Hrv Hcl Hlr]
+    with [a r ar op «$r0» Hres Ha Hkv Htt Hco HLt HEv HRO Hrv Hcl Hlr Hlw]
   · -- Range
     have hl : lRa ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nRa.2 h))
@@ -1045,7 +1045,11 @@ theorem apply.uberApplier.dispatch.wp_proof
     wp_auto
     rw [Hli]
     wp_auto
-    wp_apply HALP $$ [$Hcl $Hlr $Htie $Hhk $Hwt $Hrt $Hcs] as ⟨HP, Hcl, Hlr, Htie, Hrt⟩
+    -- (fix8) the second write-back token, for `ApplyLeasePrimary`'s `ForceCommit` (`lpWT`, at the tie's `B`)
+    iunfold apply.lpWT at Hlw
+    rw [if_pos hk] at *
+    ihave ⟨Htie, Hwt2⟩ := apply.bkWTFor_at E B $$ [$Htie $Hlw]
+    wp_apply HALP $$ [$Hcl $Hlr $Htie $Hhk $Hwt $Hwt2 $Hrt $Hcs] as ⟨HP, Hcl, Hlr, Htie, Hrt⟩
     ihave ⟨Htie, Hrt⟩ := apply.bkRTOf_intro E B $$ [$Htie $Hrt]
     ihave Hkv : apply.kvOwn E log $$ [Hst Hmb Htok Htie HLl HRD]
     · iunfold apply.kvOwn

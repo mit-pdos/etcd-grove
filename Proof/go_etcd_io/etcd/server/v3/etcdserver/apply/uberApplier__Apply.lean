@@ -32,7 +32,7 @@ theorem apply.uberApplier.Apply.wp_proof
     apply.uberApplier.Apply.spec (GF := GF) (hG := hG) := by
   intro E p opts x r rq skip v3 F Pre Q Post rs T U cl
   wp_start as ⟨#Hu, #Hw, Hown, Hkv, #Hcp, %Hok, %Hwin, #Hcpr, #Hgp, HLt, HEv, #HGf, Hrv, %Hskip, #HF, Htt,
-    HFS, HSp, %Hrr, HRO, Hco, Hcl, Hlr⟩
+    HFS, HSp, %Hrr, HRO, Hco, Hcl, Hlr, Hlw⟩
   -- the chain's `Apply` takes the applier's view of the request (`irrWrapperIs`); `dispatch` the full one (`Hw`)
   ihave #Hww := apply.irrWrapperFullIs_weak _ _ _ $$ Hw
   iunfold apply.uberOwn at Hown
@@ -51,7 +51,8 @@ theorem apply.uberApplier.Apply.wp_proof
       %(iprop(structFieldRef uberApplier go!"applyV3" p ↦ (GoInterface.ok ai) ∗
         apply.kvOwnPre v3 E x.log Pre Q Post ∗ apply.applyTok E ∗ E.FS ∗
         (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗ apply.cmpOwn E x.crev ∗
-        apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.revokeOwn E rq ∗ apply.claimHalf E cl ∗ apply.lrOwn E))
+        apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.revokeOwn E rq ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗
+        apply.lpWT E rq))
       %(fun ar => iprop(apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗
         apply.cmpOwn E (apply.dispatchCrev x.chain rq v3 x.crev) ∗ ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E c' a' ∗
@@ -66,15 +67,15 @@ theorem apply.uberApplier.Apply.wp_proof
           apply.kvFloorOk rq v3 F x.log o ∧ a' = GoInterface.ok ai ∧ c' = x.chain⌝ ∗
         (∀ _ : v3 = true, apply.chainClass E.authMode (apply.principalOf rq) x.chain rq o) ∗
         apply.grantRes E rq o ar ∗ apply.revokeAnsR E rq ar ∗ apply.resTrace ar ∗ apply.dispatchResult rq v3 x.log skip ar o))
-      [Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr] as %ar Hpost
-  · iframe Hww Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr
+      [Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw] as %ar Hpost
+  · iframe Hww Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw
     isplitr
     · iapply apply.rdLend_kvOwnPre
     imodintro
-    iintro %Φ' ⟨Hres, Ha, Hkv, Htt, HFS, HSp, HRO, Hco, HLt, HEv, Hrv, Hcl, Hlr⟩ HΦ'
-    iapply (hD E p opts x.chain (.ok ai) r rq skip v3 x.log F Pre Q Post rs (apply.principalOf rq) x.crev T U cl) $$ [Hres Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr]
+    iintro %Φ' ⟨Hres, Ha, Hkv, Htt, HFS, HSp, HRO, Hco, HLt, HEv, Hrv, Hcl, Hlr, Hlw⟩ HΦ'
+    iapply (hD E p opts x.chain (.ok ai) r rq skip v3 x.log F Pre Q Post rs (apply.principalOf rq) x.crev T U cl) $$ [Hres Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw]
     · iframe #
-      iframe Hres Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr
+      iframe Hres Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw
       ipureintro; exact ⟨Hok, Hwin, HcE, Hrr⟩
     inext
     iintro %ar ⟨Hcl, Hlr, Htt, Hrt, Hres, HFS, Hco, HB⟩
@@ -82,7 +83,7 @@ theorem apply.uberApplier.Apply.wp_proof
     simp only []
     iframe Hcl Hlr Htt Hrt Hres HFS Hco
     iexact HB
-  icases Hpost with (⟨⟨Hcl, Hlr, Htt, Hrt, HFS, Hco, %a', %c', %o, Ha', #Hs'', Hkv, HLt, HEv, Hrv, HRO, %Hgo, HPP, %Hst, #Hcls, Hgr, Hvr, Htr, Hres⟩, #Hadm⟩ | ⟨%Hna, ⟨Ha, Hkv, Htt, HFS, -, HRO, Hco, HLt, HEv, Hrv, Hcl, Hlr⟩, Hrej⟩)
+  icases Hpost with (⟨⟨Hcl, Hlr, Htt, Hrt, HFS, Hco, %a', %c', %o, Ha', #Hs'', Hkv, HLt, HEv, Hrv, HRO, %Hgo, HPP, %Hst, #Hcls, Hgr, Hvr, Htr, Hres⟩, #Hadm⟩ | ⟨%Hna, ⟨Ha, Hkv, Htt, HFS, -, HRO, Hco, HLt, HEv, Hrv, Hcl, Hlr, -⟩, Hrej⟩)
   · obtain ⟨-, -, -, ha, hc⟩ := id Hst
     subst ha hc
     ihave HPP := apply.cPost_mono v3 Pre Post _ _

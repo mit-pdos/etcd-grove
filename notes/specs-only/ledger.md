@@ -27405,3 +27405,36 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     (`leaseExp_borrow`).
 - **Decision.** Approved by lease-timing (the handoff's design); lessor-internal. No spec above the lessor changes
   (`revokeExpiredLease.spec`, `Renew.spec`, `Promote.spec`, `Leases`' callers, `LeaseHandler` as before).
+
+## 2026-12-08: fix8's promote branch: a second write-back token for `ApplyLeasePrimary`, from the entry's unused admin tokens (`apply.lpWT`) (lease-timing, #90 7509175776)
+
+- **Spec.** `EtcdServer.ApplyLeasePrimary.spec`; `apply.lpOk`'s `ApplyLeasePrimary` triple (`apply/InvUber.lean`);
+  `apply.uberApplier.Apply.spec`, `apply.uberApplier.dispatch.spec`; the derived statement `apply.Apply.specRec`
+  (`apply/ApplyRec.lean`). Not the latest-state statements (`kvSpecL`, `DispatchKVL`): their premise `authKVKind`
+  excludes a lease-primary request.
+- **Defect.** fix8 (`notes/lease-fix8-replay-promote.md`): on a claim of this member's own, `ApplyLeasePrimary` runs
+  `s.Backend().ForceCommit()` after the apply's `tx.Unlock()`, then `leasePromote`. `backend.ForceCommit.spec` takes a
+  write-back token (`wbTok`); the spec gives one (`apply.bkWT d`), which `Unlock` consumes. The promote branch was a
+  marked `sorry`.
+- **Evidence.** `server/etcdserver/server.go` at `lease-fix9` `84bbc6b`; `ForceCommit.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/backend/backend__ForceCommit.lean`).
+- **Where the token comes from.** With auth on (the only case: `apply.wp_proof`'s off case is vacuous),
+  `EtcdServer.apply` takes three write tokens per entry from `srvWTPool` with step receipts (`srvWTPool_take_extraOn`)
+  and passes them as `applyEntryNormal.specOn`'s `apply.adminWTs E`; a lease-primary request is not admin
+  (`leasePrimaryKindOk`: `needAdminPermission rq = false`), so they go unused on its KV path. `applyEntryNormal`'s
+  proof passes one of them. No spec above `uberApplier.Apply` changes, and the owner's budget is unchanged (no new
+  take; `etc/bounds-check.py` counts unchanged).
+- **Change (as made).**
+  - New (`apply/Chain.lean`): `apply.lpWT E rq := if dispatchKind rq = .leasePrimary then bkWTFor E else True`
+    (as `apply.revokeOwn`).
+  - `uberApplier.Apply.spec`, `dispatch.spec`, `Apply.specRec`: pre `… ∗ apply.revokeOwn E rq ∗ …` →
+    `… ∗ apply.revokeOwn E rq ∗ apply.lpWT E rq ∗ …`; posts unchanged (consumed). `kvOwnPre` and its 18 other users
+    unchanged.
+  - `apply.lpOk`'s triple: `… ∗ bkWT B ∗ bkRT B ∗ …` → `… ∗ bkWT B ∗ bkWT B ∗ bkRT B ∗ …`; post unchanged.
+  - `ApplyLeasePrimary.spec`: `… ∗ apply.bkWT d ∗ apply.bkRT d ∗ …` → `… ∗ apply.bkWT d ∗ apply.bkWT d ∗ apply.bkRT d ∗ …`;
+    post unchanged.
+- **Axioms.** `lpOk` is in `uberIs`, which `isServerReadM` reaches (`srvKVInvsU → srvUberOn → srvUberBase →
+  uberBaseAuth`): the deep fingerprints of `Serve_dist.wp_proof`, `NewPeerHandler_dist.wp_proof` and the
+  `EtcdServer.leaseTimeToLive`/`rangeStream` axioms move; their statements' text does not.
+- **Decision.** Coded ahead of review on the coordinator's instruction (#90 7509175776); revert if review asks for
+  another shape.

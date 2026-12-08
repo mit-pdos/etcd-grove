@@ -17,6 +17,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leasePromote
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseDemote
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__BatchTx
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ForceCommit
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__LockInsideApply
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafePut
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeRange
@@ -128,10 +129,11 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (hM : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hP : EtcdServer.leasePromote.spec (GF := GF) (hG := hG))
     (hD : EtcdServer.leaseDemote.spec (GF := GF) (hG := hG))
-    (hU64 : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG)) :
+    (hU64 : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
+    (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) := by
   intro s γ ci cl E member d dq c Pre Q Post
-  wp_start as ⟨#Hbh, %hfnn, #Hlf, Hch, Hck, ⟨%nok, Hok⟩, Hbr, Htt, Htie, Hkey, #Hhk, Hwt, Hrt, Hcs⟩
+  wp_start as ⟨#Hbh, %hfnn, #Hlf, Hch, Hck, ⟨%nok, Hok⟩, Hbr, Htt, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs⟩
   iunfold srvLeaseFacts at Hlf
   icases Hlf with ⟨%l, %id, %lon, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
   -- the server's backend contract (`srvBeHooked`): `d` is the environment's backend
@@ -333,12 +335,32 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   · iframe #
   (try wp_auto)
   wp_if_destruct
-  · -- (lease-fix8, 2026-12-08) a claim of this member's own: `s.Backend().ForceCommit()`, then
-    -- `s.leasePromote(number)`. NOT PROVED: `backend.ForceCommit.spec` takes the backend's write token
-    -- (`wbTok`), which `tx.Unlock()` above consumed (`apply.bkWT d`, the one this spec gives); the proof needs
-    -- the spec change reported on #90 (a second `apply.bkWT d` in this spec's precondition and in `apply.lpOk`'s
-    -- triple, `apply/InvUber.lean`), not made pending its approval.
-    sorry
+  · -- (lease-fix8, 2026-12-08) a claim of this member's own: `s.Backend().ForceCommit()` with the second
+    -- write-back token (ledger 2026-12-08 "fix8's promote branch"), the backend's open share lent from the
+    -- reader token and no hook request (`commitReqD`'s left disjunct); then `s.leasePromote(number)`
+    wp_apply (hB s E.γbe E.γlv (some (dq, bkKey d))) $$ [Hbr Hkey] as %b2 ⟨Hbr, Hkey, %d2, ⟨%Hb2, %Hk2⟩, -⟩
+    · iframe #; iframe Hbr; iexact Hkey
+    have hk2 : bkKey d = bkKey d2 := Hk2 _ rfl
+    have hbe2 : d2.be = d.be := (congrArg Prod.snd hk2).symm
+    subst Hb2
+    rw [hbe2]
+    (try wp_auto)
+    iunfold apply.bkWT at Hwt2
+    wp_apply (hFC d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be backend.rdOpen iprop(True) (fun _ => iprop(True)))
+        $$ [$Pbe $HBd $Ho $Hwt2] as ⟨Ho, -⟩
+    · isplitr
+      · itrivial
+      iunfold backend.commitReqD
+      ileft
+      iintro !> - %D
+      itrivial
+    (try wp_auto)
+    wp_apply (hP s E.γcl E.lg lon l _) $$ [Htt] as Htt
+    · iframe #; iexact Htt
+    (try wp_auto)
+    iapply HΦ
+    iframe
+    iunfold apply.bkRT; iframe
   · wp_apply (hD s E.γcl E.lg lon l) $$ []
     · iframe #
     (try wp_auto)
