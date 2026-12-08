@@ -73,7 +73,7 @@ theorem restGrantT_mem (id t : w64) (r : RestM) : (restGrantT id t r).mem = r.me
 /-- **`lessor.Grant`'s success condition** at the live set `L`: the id not `NoLease`, the TTL at
 most `MaxLeaseTTL`, the id not live. -/
 def grantIdsOk (L : List w64) (id ttl : w64) : Prop :=
-  id ≠ W64 0 ∧ sint.Z ttl ≤ 9000000000 ∧ id ∉ L
+  id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L
 
 instance (L : List w64) (id ttl : w64) : Decidable (grantIdsOk L id ttl) := by
   unfold grantIdsOk; infer_instance

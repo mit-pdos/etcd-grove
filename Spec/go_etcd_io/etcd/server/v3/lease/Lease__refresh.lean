@@ -6,6 +6,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
+public import Proof.go_etcd_io.etcd.server.v3.lease.SatArith
 
 @[expose] public section
 
@@ -30,7 +31,8 @@ expiry to `time.Now()` plus `extend` and the remaining TTL, under `l.expiryMu`. 
 runs at it (its linearization point), and the post gives the reading as the anchor `a` of the new
 expiry `e'` (`leaseAnchor (some a)`: the reading `a.mono` at real time `a.τ`, and `startNano` `a.s`),
 with `Q a.τ a.mono`: the real time at which the clock reaches `e'` is at
-least `realExpiry e' (some a)`. -/
+least `realExpiry e' (some a)`. (lease-fix10, 2026-12-08) The duration added is `extend` plus the remaining TTL
+in nanoseconds, saturated at the `int64` bounds (`addDurationSatZ`, `ttlDurationZ`), not wrapped. -/
 abbrev lease.Lease.refresh.spec : Prop :=
   ∀ (l : Loc) (d : _root_.Perennial.time.Duration) (r t : w64) (dq1 dq2 : DFrac)
     (e : _root_.Perennial.time.Time) (Q : Nat → w64 → IProp GF),
@@ -43,7 +45,8 @@ abbrev lease.Lease.refresh.spec : Prop :=
       ∃ (e' : _root_.Perennial.time.Time) (a : Clock.ClockAnchor),
         lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e' ∗ leaseAnchor (some a) ∗ Q a.τ a.mono ∗
         ⌜e'.hasMono = true →
-          e'.ext' = a.mono - a.s + (d + (if 0 < sint.Z r then r else t) * W64 1000000000)⌝ }}
+          e'.ext' = a.mono - a.s +
+            W64 (addDurationSatZ (sint.Z d) (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))))⌝ }}
 
 end spec
 

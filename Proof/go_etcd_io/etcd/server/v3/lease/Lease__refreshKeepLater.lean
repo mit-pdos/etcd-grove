@@ -8,6 +8,7 @@ public import Spec.time.Time__AddMono
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__refreshKeepLater
 public import Perennial.Spec.time.Time__After
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__getRemainingTTL
+public import Spec.go_etcd_io.etcd.server.v3.lease.ttlDuration
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorLemmas
 public import Spec.time.NowAtomic
 
@@ -48,6 +49,7 @@ theorem refreshKeepLater.wp_ptr_After
 
 theorem lease.Lease.refreshKeepLater.wp_proof
     (hGRT : lease.Lease.getRemainingTTL.spec (GF := GF) (hG := hG))
+    (hTD : lease.ttlDuration.spec (GF := GF) (hG := hG))
     (hNow : time.Now.atomicSpec (GF := GF) (hG := hG))
     (hAdd : time.Time.Add.monoSpec (GF := GF) (hG := hG))
     (hAfter : _root_.Perennial.time.Time.After.spec (GF := GF) (hG := hG)) :
@@ -58,6 +60,10 @@ theorem lease.Lease.refreshKeepLater.wp_proof
   · iPkgInit
   wp_apply wp_with_defer as %defer defer
   wp_apply hGRT $$ [$Hr $Ht] as ⟨Hr, Ht⟩
+  (try wp_auto)
+  -- (lease-fix10) the remaining TTL in nanoseconds, saturated
+  wp_apply hTD as %td %Htd
+  subst Htd
   (try wp_auto)
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit

@@ -424,7 +424,7 @@ theorem leaseTTLsGeReq_congr {T : LeaseTable} {f f' : w64 → w64} (h : leaseTTL
   rw [he p.1 (List.mem_map.2 ⟨p, hp, rfl⟩)]; exact h p hp
 
 /-- `lessor.Grant`'s maximum TTL (`MaxLeaseTTL`, `lessor.go`). -/
-def maxLeaseTTL : Int := 9000000000
+def maxLeaseTTL : Int := 946080000
 
 /-- **A grant of `id` with TTL `ttl` succeeds at the table `lt`** (unit T3, L3a, 2026-10-26;
 `lessor.Grant`): the id is not `NoLease` (`ErrLeaseNotFound`), the TTL at most `MaxLeaseTTL`

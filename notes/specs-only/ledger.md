@@ -149,6 +149,38 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   `ttlKeysSmall kss := ttlKeysLen kss ≤ 2 ^ 40`, `ttlKeysLen kss := (kss.map (·.length + 16)).sum` (`TtlKeys.lean`); its error arm (`applyErrIs err`) unchanged
   (`ErrRequestTooLarge` is one). New: `leaseTTLKeyFits.spec` (`n, l ≥ 0`, `n ≤ 2 ^ 40`: `b = true ↔ n + l + 16 ≤ 2 ^ 40`).
 - **Decision.** Approved, #90 7498541199 (coordinator-E: both Go changes, one fork commit).
+## <date>: <spec> -- <one-line defect>
+
+- **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
+  `<pred>_<law>.spec`), and the real spec it corresponds to (`Spec/<pkg>/<fn>.lean`), if any.
+- **Defect.** What is wrong: unprovable (false of the Go code), too weak for a user, too strong (a
+  premise no caller can meet), not local, vacuous, ...
+- **Evidence.** What shows it: the proof step that fails (file:line, the goal), the Go path (a
+  panic, an error the post omits), the user or snippet (`examples/specreq/<alias>/`) it breaks, a
+  failing test.
+- **Proposed change.** The new statement (or its delta), and what else it moves: the snippets, the
+  callers' and callees' specs and proof sketches, the open questions it touches.
+- **Decision.** Pending / accepted (by whom, date; the commit that applied it) / rejected (why).
+```
+
+A change that needs the user's approval (a spec's statement at the client boundary, new
+client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
+
+## 2026-12-08: leaseTiming's `MaxTTL` bound narrowed from 10⁹ to etcd's capped `MaxLeaseTTL` (946080000 s) in `Workload.goBoundsOk` and `typed.Workload.BoundsOk` (lease timing #90, the `lease-fix12` TTL cap; branch `lease-ttlcap/2026-12-08`) — dropped
+
+- **Spec.** `Workload.goBoundsOk` (`Proof/.../examples/etcd/dist/deployment/Defs.lean`, the Go `boundsOk`'s
+  mirror) and `typed.Workload.BoundsOk`'s leaseTiming arm (`Proof/.../examples/etcd/dist/DeploymentDefs.lean`,
+  vocabulary of `etcd_robust`'s statement).
+- **Defect (proposed).** The fork's `lease-fix12` (`b4fcf0f`) caps `lease.MaxLeaseTTL` at 946080000 s (30 × 365 d);
+  `deployment.MaxTTLBound` (10⁹) is above the cap.
+- **Proposed change.** `≤ 1000000000` / `m ≤ 10 ^ 9` → `≤ 946080000`, with Go's `MaxTTLBound = 946_080_000`
+  (applied in `6d88218f49`, reverted).
+- **Decision.** Dropped by Upamanyu's ruling (#90 7523129542): `WellFormed` stays as permissive as possible;
+  10⁹ s (about 32 years) is inside Go's monotonic window, which is what the bound is for, and a configured TTL in
+  (946080000, 10⁹] is clamped by `clampTTL`, which reads the server's constant. Both specs and `MaxTTLBound` are
+  unchanged from `lean` (only `MaxTTLBound`'s comment says so). The drivers' grants take `lease.MaxLeaseTTL`
+  (approved, Go only, no spec change at this pin).
+
 ## 2026-12-08: `txn.Commit.spec` gains a leased writing arm, for a client whose endpoints register `Txn` at the wide view spec (`client.isKvL`, dist-only): an auth-off client can commit a transaction with leased puts at the revocable lease mode (lease timing #90, step 2 of the Grant ripple track, after (c); leasetiming's law (a))
 
 - **Spec.** `Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`, `txn.Commit.spec` (and its docstring); it now imports
@@ -28781,6 +28813,28 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision.** Coded ahead of review on the coordinator's instruction (#90 7509175776); revert if review asks for
   another shape.
 
+## 2026-12-08: `Lease.refresh.spec`/`Lease.refreshKeepLater.spec` state lease-fix10's saturating sum, not the wrapping one (lease-timing, #90 7512660036; pin `lease-fix10-11-12`)
+- **Spec.** `lease.Lease.refresh.spec`, `lease.Lease.refreshKeepLater.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/`).
+- **Defect.** Since lease-fix10 (pinned in `lease-fix10-11-12`, `e1c6e849a`), `refresh(extend)` sets the expiry to
+  `Now().Add(addDurationSat(extend, ttlDuration(getRemainingTTL())))` and `refreshKeepLater` to
+  `Now().Add(ttlDuration(getRemainingTTL()))`: the sum saturates at the `int64` bounds (`math.MaxInt64` absorbing)
+  where the old code wrapped. The posts stated the wrapping `w64` sum `d + rem * W64 1000000000` (resp.
+  `rem * W64 1000000000`), which the code no longer computes once a partial sum leaves the `int64` range.
+- **Evidence.** `server/lease/lease.go:86-136` at `e1c6e849a`; `notes/lease-fix10-int-delay.md`.
+- **Change (as made).**
+  - `refresh.spec`'s post: `e'.ext' = a.mono - a.s + (d + rem * W64 1000000000)` →
+    `e'.ext' = a.mono - a.s + W64 (addDurationSatZ (sint.Z d) (ttlDurationZ (sint.Z rem)))`, with
+    `rem = if 0 < sint.Z r then r else t` as before.
+  - `refreshKeepLater.spec`'s post: `n.ext' = a.mono - a.s + rem * W64 1000000000` →
+    `n.ext' = a.mono - a.s + W64 (ttlDurationZ (sint.Z rem))`.
+  - The callees' new specs: `addDurationSat.spec`, `ttlDuration.spec`, `promoteDelay.spec`, with the values
+    `addDurationSatZ`, `ttlDurationZ`, `promoteDelayZ` (`Proof/go_etcd_io/etcd/server/v3/lease/SatArith.lean`).
+    `promoteDelay`'s exact value is under `0 ≤ e` and `1 ≤ t ≤ 9223372036` (`Promote`'s `t` is 750); outside that
+    range the spec promises only that it does not panic.
+- **Users.** No proof reads the posts' sums (`Promote`, `Grant` and `Renew` drop them). The `ext'` equations are for
+  stage B's floor, which will read `addDurationSatZ`/`ttlDurationZ` (the exact sum while it stays below `MaxInt64`).
+- **Decision.** Coded on the coordinator's instruction (the fix10-11-12 pin bump, #90). This is the smallest change:
+  only the sum's term changes.
 ## 2026-12-08: `http.reqAt` carries `srvHanded r`, so the request-context axioms hold only of a server-handed request (lease-timing, #90 D.1, coordinator-E 7511145239)
 - **Spec.** `http.reqAt` (`Proof/net/http/Boundary.lean`), the premise of `http.ReqContext_ok` (`ReqContext.lean`) and
   `http.ReqContext_isContext_interim` (`ReqContextInterim.lean`).
@@ -29020,3 +29074,20 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Axioms.** `backendOptsOk` and `grantPre` are in the server's apply-thread predicates: deep fingerprints reaching
   them move (M6's packet); no axiom's statement text changes.
 - **Decision.** Ruling 1 (b) (#90 7522595641): in place, the moves in M6's packet.
+
+## 2026-12-08: `MaxLeaseTTL` is 946080000 at the pin `lease-fix10-11-12`: `lessor.Grant.spec`, the KV model's `maxLeaseTTL` and the drivers' specs follow (lease-timing, #90 7523129542)
+- **Spec.** `lease.lessor.Grant.spec`; the KV model's `maxLeaseTTL` (`etcdserver/KVModelDefs.lean`) and `apply`'s
+  `RestLease` grant condition; SpecPlan's `maxLeaseTTL` (`SpecPlan/Spec/go_etcd_io/etcd/api/v3/Model.lean`); the
+  drivers' specs, which since `lease-ttlcap` grant `lease.MaxLeaseTTL` (goose folds the constant): `dist/client`'s
+  `ownLease`, `noAuth`, `grantPut`; `dist/leasetiming`'s `clampTTL`, `Attempt`, `guaranteed`; and the definitions
+  `RunDefs`, `RunLaw`'s `ltWait`, `AuthLeaseEnv.grantTTLv`, `leasecatchup.grantTTL`.
+- **Defect.** lease-fix12 (`b4fcf0f`, in the pin `e1c6e849a`) sets `MaxLeaseTTL` to 946080000 s (30 years, so that
+  every expiry keeps its monotonic reading). `Grant` refuses a larger TTL with `ErrLeaseTTLTooLarge`, and the
+  drivers' grants are now 946080000. The specs said 9000000000.
+- **Evidence.** `server/lease/lessor.go:39-54` at `e1c6e849a`; the regenerated translations of `authlease`,
+  `leasecatchup` and `dist` (`#(946080000 : Int)`); `notes/lease-fix12-ttl-cap.md`.
+- **Change (as made).** Every `9000000000` that stands for `MaxLeaseTTL` → `946080000`, mechanically (the packet
+  `lease-ttlcap` §2 said so: "they become `946080000` then"). `deployment.MaxTTLBound` and `typed.Workload.BoundsOk`
+  stay at `10^9` (Upamanyu's ruling): a configured TTL in (946080000, 10⁹] is clamped by `clampTTL`.
+- **Decision.** Coded at the pin bump on the coordinator's instruction (#90). No statement of a top-level result
+  changes text; `etcd_robust`'s programs and their specs do.

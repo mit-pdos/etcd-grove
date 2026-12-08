@@ -5,6 +5,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
+public import Proof.go_etcd_io.etcd.server.v3.lease.SatArith
 
 @[expose] public section
 
@@ -28,7 +29,8 @@ that never moves the expiry earlier. It reads the clock (the caller's atomic upd
 runs at it, as `refresh`'s) and computes `n = Now().Add(remaining TTL)`; under `l.expiryMu` it stores `n`
 only if `n.After(e)` (Perennial's exact `Time.after`), so the new expiry `e'` is the later of the two. The
 post gives the reading as the anchor `a` of `n` (the anchor of `e'` when `e'` is `n`; otherwise `e'` is `e`,
-whose anchor the caller kept). -/
+whose anchor the caller kept). (lease-fix10, 2026-12-08) The remaining TTL in nanoseconds saturates at the `int64`
+bounds (`ttlDurationZ`), not wrapped. -/
 abbrev lease.Lease.refreshKeepLater.spec : Prop :=
   ∀ (l : Loc) (r t : w64) (dq1 dq2 : DFrac)
     (e : _root_.Perennial.time.Time) (Q : Nat → w64 → IProp GF),
@@ -43,7 +45,7 @@ abbrev lease.Lease.refreshKeepLater.spec : Prop :=
           (if _root_.Perennial.time.Time.after n e then n else e) ∗
         leaseAnchor (some a) ∗ Q a.τ a.mono ∗
         ⌜n.hasMono = true →
-          n.ext' = a.mono - a.s + (if 0 < sint.Z r then r else t) * W64 1000000000⌝ }}
+          n.ext' = a.mono - a.s + W64 (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t)))⌝ }}
 
 end spec
 

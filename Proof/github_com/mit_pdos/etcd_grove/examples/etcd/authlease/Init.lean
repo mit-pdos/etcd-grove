@@ -16,6 +16,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Init
 public import Proof.go_etcd_io.etcd.client.v3.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Init
+public import Proof.go_etcd_io.etcd.server.v3.lease.Init
 public import Proof.go_uber_org.zap.Init
 public import Proof.google_golang_org.grpc.metadata.Init
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry

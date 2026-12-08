@@ -8,6 +8,7 @@ public import Code.github_com.anishathalye.porcupine
 public import Perennial.Code.github_com.goose_lang.primitive
 public import Code.go_uber_org.zap
 public import Code.go_etcd_io.etcd.client.v3
+public import Code.go_etcd_io.etcd.server.v3.lease
 public import Code.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.lintest
@@ -69,7 +70,7 @@ attribute [irreducible] Counts.ty
   #(3 : Int)
 
 @[reducible] noncomputable def MaxLeaseTTL [GooseExts] [GoGlobalContext] : val :=
-  #(9000000000 : Int)
+  #(946080000 : Int)
 
 @[reducible] noncomputable def rhoPpm [GooseExts] [GoGlobalContext] : val :=
   #(100000 : Int)
@@ -215,7 +216,7 @@ noncomputable def Tally [GooseExts] [GoGlobalContext] : GoString :=
     t0: t0 + ttl·(1 − margin). ok is false for a TTL that bounds nothing (≤ 0, or above
     MaxLeaseTTL, which no server answers).
 
-    go: leasetiming.go:154:6 -/
+    go: leasetiming.go:155:6 -/
 noncomputable def guaranteed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t0"
   (Lam "ttl"
@@ -258,7 +259,7 @@ noncomputable def guaranteed.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- uniform is a number drawn uniformly from [0, n), n > 0.
 
-    go: leasetiming.go:163:6 -/
+    go: leasetiming.go:164:6 -/
 noncomputable def uniform.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -274,7 +275,7 @@ noncomputable def uniform.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- ctx is a context with the request timeout, and its cancel.
 
-    go: leasetiming.go:168:6 -/
+    go: leasetiming.go:169:6 -/
 noncomputable def ctx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.Context.ty))) (Val #())))
@@ -299,7 +300,7 @@ noncomputable def ctx.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- own is key's ownership key.
 
-    go: leasetiming.go:173:6 -/
+    go: leasetiming.go:174:6 -/
 noncomputable def own.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "key"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -315,7 +316,7 @@ noncomputable def own.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- clampTTL is maxTTL clamped to [1, MaxLeaseTTL].
 
-    go: leasetiming.go:178:6 -/
+    go: leasetiming.go:179:6 -/
 noncomputable def clampTTL.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "maxTTL"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
@@ -351,7 +352,7 @@ noncomputable def clampTTL.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- entryOf is key's entry, made (not owned) if new.
 
-    go: leasetiming.go:207:17 -/
+    go: leasetiming.go:208:17 -/
 noncomputable def cache.entryOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "key"
@@ -393,7 +394,7 @@ noncomputable def cache.entryOf.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- rangeVal is the value of the first key of a Txn's Get response, "" if none.
 
-    go: leasetiming.go:217:6 -/
+    go: leasetiming.go:218:6 -/
 noncomputable def rangeVal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "i"
@@ -438,7 +439,7 @@ noncomputable def rangeVal.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- get is the cache's Get.
 
-    go: leasetiming.go:229:17 -/
+    go: leasetiming.go:230:17 -/
 noncomputable def cache.get.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "in"
@@ -642,7 +643,7 @@ noncomputable def cache.get.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- put is the cache's Put: the owner's guarded write.
 
-    go: leasetiming.go:266:17 -/
+    go: leasetiming.go:267:17 -/
 noncomputable def cache.put.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "in"
@@ -769,7 +770,7 @@ noncomputable def cache.put.impl [GooseExts] [GoGlobalContext] : val :=
 /-- ownLost says whether an owner's Put's Else branch found the ownership key absent or attached to
     a lease other than l.
 
-    go: leasetiming.go:296:6 -/
+    go: leasetiming.go:297:6 -/
 noncomputable def ownLost.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "l"
@@ -814,7 +815,7 @@ noncomputable def ownLost.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- renew is the cache's Renew.
 
-    go: leasetiming.go:308:17 -/
+    go: leasetiming.go:309:17 -/
 noncomputable def cache.renew.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "in"
@@ -959,7 +960,7 @@ noncomputable def cache.renew.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- release is the cache's Release: ownership dropped first, then the lease revoked.
 
-    go: leasetiming.go:342:17 -/
+    go: leasetiming.go:343:17 -/
 noncomputable def cache.release.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "in"
@@ -1039,7 +1040,7 @@ noncomputable def cache.release.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- idle waits in.Wait nanoseconds.
 
-    go: leasetiming.go:358:6 -/
+    go: leasetiming.go:359:6 -/
 noncomputable def idle.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Output.ty))) (App (Val (GoInstruction (GoZeroVal Output.ty))) (Val #())))
@@ -1059,7 +1060,7 @@ noncomputable def idle.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- CacheOp is a cache machine's operation.
 
-    go: leasetiming.go:364:6 -/
+    go: leasetiming.go:365:6 -/
 noncomputable def CacheOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "sys"
   (Lam "input"
@@ -1142,7 +1143,7 @@ noncomputable def CacheOp.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- WriterOp is a writer machine's operation: Get, the guarded Put, or Idle.
 
-    go: leasetiming.go:389:6 -/
+    go: leasetiming.go:390:6 -/
 noncomputable def WriterOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "sys"
   (Lam "input"
@@ -1324,7 +1325,7 @@ noncomputable def WriterOp.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- lookup is key's register in st (value "", nothing pending, if absent).
 
-    go: leasetiming.go:438:6 -/
+    go: leasetiming.go:439:6 -/
 noncomputable def lookup.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "st"
   (Lam "key"
@@ -1364,7 +1365,7 @@ noncomputable def lookup.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- setReg is st with r's key's register replaced by r (a new slice).
 
-    go: leasetiming.go:448:6 -/
+    go: leasetiming.go:449:6 -/
 noncomputable def setReg.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "st"
   (Lam "r"
@@ -1432,7 +1433,7 @@ noncomputable def setReg.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- without is xs without its first v (a new slice), and whether v was in it.
 
-    go: leasetiming.go:466:6 -/
+    go: leasetiming.go:467:6 -/
 noncomputable def without.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "xs"
   (Lam "v"
@@ -1489,7 +1490,7 @@ noncomputable def without.impl [GooseExts] [GoGlobalContext] : val :=
 /-- step is the model's step. A pending write takes effect when a read sees it (the most permissive
     choice: one not seen yet stays pending).
 
-    go: leasetiming.go:481:6 -/
+    go: leasetiming.go:482:6 -/
 noncomputable def step.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "st"
   (Lam "in"
@@ -1643,7 +1644,7 @@ noncomputable def step.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- regEqual says whether two registers are equal.
 
-    go: leasetiming.go:508:6 -/
+    go: leasetiming.go:509:6 -/
 noncomputable def regEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -1695,7 +1696,7 @@ noncomputable def regEqual.impl [GooseExts] [GoGlobalContext] : val :=
     linearizable iff every key's part is. It keeps porcupine's search per key: unpartitioned, a long
     history's search exhausted memory (32 GB, OOM-killed).
 
-    go: leasetiming.go:525:6 -/
+    go: leasetiming.go:526:6 -/
 noncomputable def partition.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (Val #())))
@@ -1781,7 +1782,7 @@ noncomputable def partition.impl [GooseExts] [GoGlobalContext] : val :=
     (lintest's register models have no unknown outcomes, and txnwork's models etcd's revisions,
     which the ownership keys' writes move: neither fits.)
 
-    go: leasetiming.go:547:6 -/
+    go: leasetiming.go:548:6 -/
 noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (Val #())))
@@ -1899,7 +1900,7 @@ noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Codec is the machines' calls: inputs and outputs field by field; a Get is a read; the unknown
     output is Output{Unknown: true}.
 
-    go: leasetiming.go:576:6 -/
+    go: leasetiming.go:577:6 -/
 noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (Val #())))
@@ -2100,9 +2101,9 @@ noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Attempt bounds one call to a machine: longer than its longest operation (an Idle of maxTTL
     seconds, or an acquisition's two requests), so that an attempt fails only on the network's
-    faults. maxTTL is clamped to [1, MaxLeaseTTL] (no overflow: 9·10¹⁸ ns and the rest fit an int64).
+    faults. maxTTL is clamped to [1, MaxLeaseTTL] (no overflow: at most 9·10¹⁸ ns and the rest fit an int64).
 
-    go: leasetiming.go:623:6 -/
+    go: leasetiming.go:624:6 -/
 noncomputable def Attempt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "maxTTL"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
@@ -2122,7 +2123,7 @@ noncomputable def Attempt.impl [GooseExts] [GoGlobalContext] : val :=
     Put or Idle, drawn uniformly, on a key drawn uniformly; a Put's value is fresh (the machine and a
     random number); an Idle's wait is drawn uniformly from [0, maxWait] nanoseconds.
 
-    go: leasetiming.go:631:6 -/
+    go: leasetiming.go:632:6 -/
 noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pfx"
   (Lam "nkeys"
@@ -2246,7 +2247,7 @@ noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
     (perclient.History). It panics if porcupine finds the history not linearizable (assertion 1),
     and otherwise returns it. maxWait is at most maxTTL seconds (Attempt's bound).
 
-    go: leasetiming.go:663:6 -/
+    go: leasetiming.go:664:6 -/
 noncomputable def RunSized.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pfx"
   (Lam "nkeys"
@@ -2344,7 +2345,7 @@ noncomputable def RunSized.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- RunPrefix is RunSized on NKeys keys under pfx, idle waits of at most maxTTL seconds.
 
-    go: leasetiming.go:680:6 -/
+    go: leasetiming.go:681:6 -/
 noncomputable def RunPrefix.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pfx"
   (Lam "nodes"
@@ -2376,7 +2377,7 @@ noncomputable def RunPrefix.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Run is the orchestrator (RunPrefix on Prefix's keys).
 
-    go: leasetiming.go:685:6 -/
+    go: leasetiming.go:686:6 -/
 noncomputable def Run.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "nodes"
   (Lam "caches"
@@ -2403,7 +2404,7 @@ noncomputable def Run.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Rotate is xs rotated left by i (client.Rotate's, copied: machine c prefers member c).
 
-    go: leasetiming.go:690:6 -/
+    go: leasetiming.go:691:6 -/
 noncomputable def Rotate.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
   (LamV "xs"
   (Lam "i"
@@ -2453,7 +2454,7 @@ noncomputable def Rotate.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : va
     c < caches, else a writer, with a client of its own (eps rotated by c). It never returns, except
     at once when its client fails to be made (no retry: the orchestrator's calls then go unanswered).
 
-    go: leasetiming.go:703:6 -/
+    go: leasetiming.go:704:6 -/
 noncomputable def Node.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "caches"
@@ -2555,7 +2556,7 @@ noncomputable def Node.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- String is n for the logs.
 
-    go: leasetiming.go:741:17 -/
+    go: leasetiming.go:742:17 -/
 noncomputable def Counts.String.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam BAnon
@@ -2582,7 +2583,7 @@ noncomputable def Counts.String.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Tally is what the history h of RunPrefix exercised (the first caches machines the caches).
 
-    go: leasetiming.go:758:6 -/
+    go: leasetiming.go:759:6 -/
 noncomputable def Tally.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "caches"
@@ -2731,12 +2732,13 @@ noncomputable def Tally.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad Counts.ty))) (Var "$res0"))))))
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.strconv, pkg_id.time, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.goose_lang.primitive, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.strconv, pkg_id.time, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.goose_lang.primitive, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.go_etcd_io.etcd.server.v3.lease, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2762,6 +2764,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.go_uber_org.zap.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.client.v3.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.lease.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -3164,6 +3168,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
   import_clientv3_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions
+  import_lease_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions
   import_enc_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Assumptions
   import_etcdstart_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions
   import_lintest_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assumptions
@@ -3209,6 +3214,7 @@ attribute [instance] Assumptions.Input_instance
   Assumptions.import_primitive_Assumption
   Assumptions.import_zap_Assumption
   Assumptions.import_clientv3_Assumption
+  Assumptions.import_lease_Assumption
   Assumptions.import_enc_Assumption
   Assumptions.import_etcdstart_Assumption
   Assumptions.import_lintest_Assumption

@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
 `clampTTL(maxTTL)` (`examples/etcd/dist/leasetiming`): `maxTTL` clamped to `[1, MaxLeaseTTL]`
-(`MaxLeaseTTL` = 9·10⁹ s).
+(`MaxLeaseTTL` = 946080000 s, `lease.MaxLeaseTTL` since lease-fix12).
 -/
 module
 
@@ -29,7 +29,7 @@ abbrev clampTTL.spec : Prop :=
   ∀ (m : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.clampTTL)) (Val #m))
-  {{ (r : w64), RET #r; ⌜sint.Z r = max 1 (min (sint.Z m) 9000000000)⌝ }}
+  {{ (r : w64), RET #r; ⌜sint.Z r = max 1 (min (sint.Z m) 946080000)⌝ }}
 
 end spec
 

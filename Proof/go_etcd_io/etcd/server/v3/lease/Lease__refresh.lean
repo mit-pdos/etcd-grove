@@ -7,6 +7,8 @@ module
 public import Spec.time.Time__AddMono
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__refresh
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__getRemainingTTL
+public import Spec.go_etcd_io.etcd.server.v3.lease.ttlDuration
+public import Spec.go_etcd_io.etcd.server.v3.lease.addDurationSat
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorLemmas
 public import Spec.time.NowAtomic
 
@@ -31,6 +33,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 theorem lease.Lease.refresh.wp_proof
     (hGRT : lease.Lease.getRemainingTTL.spec (GF := GF) (hG := hG))
+    (hTD : lease.ttlDuration.spec (GF := GF) (hG := hG))
+    (hADS : lease.addDurationSat.spec (GF := GF) (hG := hG))
     (hNow : time.Now.atomicSpec (GF := GF) (hG := hG))
     (hAdd : time.Time.Add.monoSpec (GF := GF) (hG := hG)) :
     lease.Lease.refresh.spec (GF := GF) (hG := hG) := by
@@ -40,6 +44,13 @@ theorem lease.Lease.refresh.wp_proof
   · iPkgInit
   wp_apply wp_with_defer as %defer defer
   wp_apply hGRT $$ [$Hr $Ht] as ⟨Hr, Ht⟩
+  (try wp_auto)
+  -- (lease-fix10) the remaining TTL in nanoseconds, saturated and added to `extend`, saturated
+  wp_apply hTD as %td %Htd
+  subst Htd
+  (try wp_auto)
+  wp_apply hADS as %dd %Hdd
+  subst Hdd
   (try wp_auto)
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
@@ -77,7 +88,7 @@ theorem lease.Lease.refresh.wp_proof
   ipureintro
   intro h
   obtain ⟨h1, h2⟩ := Hadd h
-  rw [h2, Hmono h1]
+  rw [h2, Hmono h1, sint_W64_ttlDurationZ]
 
 end proof
 

@@ -105,7 +105,9 @@ lease_LeaseExpiredNotifier__RegisterOrUpdate: lease_LeaseQueue__Len lease_LeaseQ
 lease_LeaseExpiredNotifier__Init: lease_LeaseQueue__Len lease_LeaseQueue__Less lease_LeaseQueue__Swap lease_LeaseQueue__Push heap_Init_
 lease_NewLease:
 lease_Lease__getRemainingTTL:
-lease_Lease__refresh: lease_Lease__getRemainingTTL =_root_.Perennial.EtcdGrove.time.Now.wp_atomic =_root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
+lease_ttlDuration:
+lease_addDurationSat:
+lease_Lease__refresh: lease_Lease__getRemainingTTL lease_ttlDuration lease_addDurationSat =_root_.Perennial.EtcdGrove.time.Now.wp_atomic =_root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
 lease_Lease__forever:
 lease_Lease__persistTo: schema_MustUnsafePutLease
 lease_Lease__Keys:

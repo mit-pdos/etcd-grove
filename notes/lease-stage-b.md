@@ -788,10 +788,10 @@ Each case ends with `realTimeLbK γk X` from `realTimeLb τn` (`γk.clk` the clo
 the old channel (`ls:525`), and the fork makes two `Promote`s without a `Demote` reachable (a
 `claimLeasePrimary` timeout after its proposal is logged, a re-proposal, both claims commit), so a `Renew`
 waiting on the old channel (`ls:429`) hangs until `Stop`. Not part of this design: handled by the fork protocol
-(lease-fix11, `73400ee`, closes the old channel; it enters the combined pin, N5). With it, `Promote`'s proof closes the old channel as `Demote` does, which persists the
-old epoch's `ee` entry: the design accommodates it (`Promote`'s pre then needs nothing more). (Pinned
-2026-12-08, fork `73400ee`: the table's `Renew` and `Promote` rows re-run there, both kept,
-`notes/lease-fix11-demotec.md`.)
+(lease-fix11, `73400ee`, closes the old channel; it is in the combined pin `lease-fix10-11-12`, `e1c6e849a`). With
+it, `Promote`'s proof closes the old channel as `Demote` does, which persists the old epoch's `ee` entry: the
+design accommodates it (`Promote`'s pre then needs nothing more). (The table's `Renew` and `Promote` rows re-run
+at `73400ee`, both kept, `notes/lease-fix11-demotec.md`; at the final pin, `notes/lease-fix10-int-delay.md`.)
 
 ## 6. Design points
 

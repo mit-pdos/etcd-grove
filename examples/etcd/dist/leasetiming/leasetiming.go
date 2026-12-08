@@ -77,6 +77,7 @@ import (
 	"go.uber.org/zap"
 
 	clientv3 "go.etcd.io/etcd/client/v3"
+	"go.etcd.io/etcd/server/v3/lease"
 
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/enc"
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
@@ -92,9 +93,9 @@ const Prefix = "lt/"
 // NKeys is how many registers there are: Prefix + "k0" .. "k" + (NKeys − 1).
 const NKeys = 3
 
-// MaxLeaseTTL is etcd's largest TTL (lease.MaxLeaseTTL; the client package's maxLeaseTTL): a
-// Grant of more is refused.
-const MaxLeaseTTL = 9000000000
+// MaxLeaseTTL is etcd's largest TTL (lease.MaxLeaseTTL, 30 years since lease-fix12; the client
+// package's maxLeaseTTL): a Grant of more is refused.
+const MaxLeaseTTL = lease.MaxLeaseTTL
 
 // rhoPpm is ρ, a monotonic clock's largest drift from real time, in parts per million: 10%, the
 // range in which chronyd sets CLOCK_MONOTONIC's rate (ADJ_TICK) on the target configuration, as it
@@ -619,7 +620,7 @@ func Codec() remote.Codec {
 
 // Attempt bounds one call to a machine: longer than its longest operation (an Idle of maxTTL
 // seconds, or an acquisition's two requests), so that an attempt fails only on the network's
-// faults. maxTTL is clamped to [1, MaxLeaseTTL] (no overflow: 9·10¹⁸ ns and the rest fit an int64).
+// faults. maxTTL is clamped to [1, MaxLeaseTTL] (no overflow: at most 9·10¹⁸ ns and the rest fit an int64).
 func Attempt(maxTTL int64) time.Duration {
 	return time.Duration(clampTTL(maxTTL))*time.Second + 2*etcdstart.RequestTimeout + 5*time.Second
 }

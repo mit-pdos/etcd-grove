@@ -165,8 +165,10 @@ lease_NewLease:
 lease_Lease__getRemainingTTL:
 lease_Lease__TTL:
 lease_Lease__Demoted:
-lease_Lease__refresh: lease_Lease__getRemainingTTL =_root_.Perennial.EtcdGrove.time.Now.wp_atomic =_root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
-lease_Lease__refreshKeepLater: lease_Lease__getRemainingTTL =_root_.Perennial.EtcdGrove.time.Now.wp_atomic =_root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof =_root_.Perennial.time.Time.wp_After
+lease_ttlDuration:
+lease_addDurationSat:
+lease_Lease__refresh: lease_Lease__getRemainingTTL lease_ttlDuration lease_addDurationSat =_root_.Perennial.EtcdGrove.time.Now.wp_atomic =_root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
+lease_Lease__refreshKeepLater: lease_Lease__getRemainingTTL lease_ttlDuration =_root_.Perennial.EtcdGrove.time.Now.wp_atomic =_root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof =_root_.Perennial.time.Time.wp_After
 lease_Lease__forever:
 lease_Lease__persistTo: schema_MustUnsafePutLease
 lease_lessor__isPrimary:
@@ -203,7 +205,8 @@ lease_leasesByExpiry__Swap:
 lease_lessor__Leases: lease_lessor__unsafeLeases =EtcdGrove.sort.«Sort».wp_anyLess lease_leasesByExpiry__Len lease_leasesByExpiry__Less lease_leasesByExpiry__Swap
 # (prove-ps2-promote, 2026-11-21) Promote: a fresh demotec swapped into `demoteOuter`, every lease refreshed and
 # registered, and with `leaseRevokeRate` or more leases the sort of `leasesByExpiry` and `Remaining()` of each
-lease_lessor__Promote: lease_lessor__unsafeLeases =EtcdGrove.sort.«Sort».wp_anyLess lease_leasesByExpiry__Len lease_leasesByExpiry__Less lease_leasesByExpiry__Swap lease_Lease__Remaining lease_Lease__refresh lease_LeaseExpiredNotifier__RegisterOrUpdate lease_lessor__scheduleCheckpointIfNeeded
+lease_promoteDelay:
+lease_lessor__Promote: lease_lessor__unsafeLeases =EtcdGrove.sort.«Sort».wp_anyLess lease_leasesByExpiry__Len lease_leasesByExpiry__Less lease_leasesByExpiry__Swap lease_Lease__Remaining lease_Lease__refresh lease_promoteDelay lease_addDurationSat lease_LeaseExpiredNotifier__RegisterOrUpdate lease_lessor__scheduleCheckpointIfNeeded
 schema_bucket__ID:
 schema_bucket__Name:
 schema_bucket__IsSafeRangeBucket:

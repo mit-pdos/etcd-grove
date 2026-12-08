@@ -680,7 +680,18 @@ PROJECTS = [
         # `TestLessorExpireAndPromoteAgain` and `TestLeasePrimaryTwoClaimsReleaseRenew` (no hooks) are on
         # `lease-fix11-test` (8ae7de7, passes) and `lease-fix11-test-before` (8fbbe52, fails).
         # notes/lease-fix11-demotec.md.
-        rev="73400ee059d1e1bb18cf6ad019fee2777eeb482d",
+        # Then (2026-12-08, #90 7512660036, approved by coordinator-E) 90e3e07ce, branch `lease-fix10-11`: the
+        # merge of `lease-fix11` (73400ee05) into `lease-fix10` (f3380c923, on `lease-fix9`'s 84bbc6bab):
+        # `Promote`'s pile-up delay, upstream's float `rateDelay`, is computed in integers (`promoteDelay`, its
+        # exact truncation, within 1 ns of the float form on etcd's range), and it and `refresh`'s sum
+        # saturate upward at `MaxInt64` instead of wrapping (`addDurationSat`, `ttlDuration`). The test is on
+        # `lease-fix10-test` (8f31029, passes) and `lease-fix10-test-before` (e9306f5, fails).
+        # notes/lease-fix10-int-delay.md.
+        # Then (2026-12-08, #90 7523129542, Upamanyu's approval relayed by coordinator-E) e1c6e849a, branch
+        # `lease-fix10-11-12`: the merge of `lease-fix12` (b4fcf0f, on `lease-fix9`) into `lease-fix10-11`:
+        # `MaxLeaseTTL` 9e9 s -> 946080000 s (30 years), so that every expiry now + TTL keeps its monotonic
+        # reading (before 2157). notes/lease-fix12-ttl-cap.md.
+        rev="e1c6e849aa4145990d53e3e36cbbf26d524e53c6",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
