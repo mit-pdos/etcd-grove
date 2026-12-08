@@ -26632,4 +26632,14 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   - **Alternative (F11-b):** the auth appliers pass the contract to the inner chain before their check (as before Finding 10)
     and a rejection closes with no outcome fact, the server getting the auth decision some other way: needs a new disjunct, more
     text. (F11-a) is the smaller change.
-  - **Decision.** Pending: coordinator-E.
+  - **Decided (E, #84 7531960919).** F11-a: `closeOk c rq log lg T X l := ∃ oc, chainStep backendStep c rq log oc ∧ X oc ∧
+    (lg = true → leaseExactL T rq log oc) ∧ oc.logAfter log = l`, `X : Outcome → Prop`; non-KV writers and the replay pass
+    `fun _ => True`, the server `kvOutLT …`. Supersedes Finding 10's `closeOk` text.
+- **2026-12-08, model defect (found settling Finding 11's secondary; not fixed this round).** `KVModelDefs.lean:411-427`:
+  `chainLog`/`chainTable` pass every txn through a `.capped` layer (`cappedRejects` is `put`/`leaseGrant` only), while Go's
+  `applierV3Capped.Txn` (`capped.go:37-41`) rejects with `ErrNoSpace` whenever `a.q.Cost(r) > 0` (any txn with a put, in
+  either branch). So at a NOSPACE-alarmed chain the deterministic model applies txns the server rejects. Masked today: the
+  server's KV invariant fixes `γk.ch0 = apply.alarmChain true false false` (`kv_log_plain_on`, `KVAuthModel.lean:1387-1391`),
+  no capped layer. Proposed change: when the certificate is extended to a NOSPACE-alarmed server, the model's capped step
+  rejects a txn that costs (the model needs `Cost`'s value, or `chainStep`'s capped txn arm stays nondeterministic and the
+  model follows the outcome). Decision: deferred to that extension (coordinator, 2026-12-08).
