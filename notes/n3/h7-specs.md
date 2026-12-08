@@ -214,10 +214,10 @@ def DirCl.own (j : Ino) (q : Qp) (c : DirCl) : IProp GF := [∗list] p ∈ c.cla
   runs, the pair `(jd, .only [member])`/`(jd, .except [member])`; likewise `jm` at `snap`; and `(js, .except [])`
   (`dataKeepF`, `DirCl`). `bootstrap` returns the whole keys (B2)."
 
-**Where in `bootstrap` (`bootstrap.go:52-158`), first start and restart alike:**
+**Where in `bootstrap` (`bootstrap.go:52-158`), at a first start (the `.first` row exists only there; a restart's `TouchDirAll`s and `.restart` mode are unchanged):**
 - `TouchDirAll(cfg.DataDir)` (`:63`): `.dir jd`, at `(jd, .except [])` (the row's `jd` still `.whole`).
 - **Split `jd` at `member`**, a ghost step before `TouchDirAll(cfg.MemberDir())` (`:67`), which is `.absent jd dd
-  "member"` at `.only [member]` (a first start) or `.dir jm` through the spine `(jd, .only [member])` (a restart).
+  "member"` at `.only [member]` (no `member` yet) or `.dir jm` through the spine `(jd, .only [member])` (a first start over a crashed first start's leftovers, `dataLeftP`'s `member` present).
 - After `:67`, a new `jm` joins the row as `.whole` (`osNamesLendMk`'s `LdJ`, the slot's half).
 - **Split `jm` at `snap`**, a ghost step before `bootstrapSnapshot` (`:70`, rev. 7's `.lent` at `(jm, .only [snap])`).
 - The spines to `member` and `member/snap` then serve `removeBackendDurably` (`:93`, N3's pre `osPathS R snapDir`) and
