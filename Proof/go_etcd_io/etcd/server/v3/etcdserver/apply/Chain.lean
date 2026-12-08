@@ -886,6 +886,10 @@ structure AEnv (GF : BundledGFunctors) where
   names (`lrOwn`): the server's reader slot of `s.bemu`, a thread token and its share of the current backend's ghost
   variable (`srvLR`), with its lease-primary facts; `True` by default -/
   LR : mvcc.KBReal → IProp GF := fun _ => iprop(True)
+  /-- (lease stage B, #90 ruling 1, ledger 2026-12-08) the apply thread's half of the lessor's epoch, kept beside its
+  half of the claim (`claimHalf`), which the `LeasePrimaryApplier`'s promotion moves (the server's `srvLessorEpoch`);
+  `True` by default -/
+  LE : IProp GF := iprop(True)
 
 omit package_sem in
 /-- **Whether the cluster grants leases** (the lease-expiry plan's X7 option (iii), 2026-11-04: until

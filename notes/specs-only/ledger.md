@@ -28941,3 +28941,50 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   Collections: `d6-4a-metaTMR` matches (its 8 `mention` lines the same set; `bootIcLaw`, `bootBackendNewM`,
   `bootstrapContractK`, `srvBeHooked` still reached by no axiom), `d6-a2-srvShare` matches.
 - **Decision.** Coordinator-E #84 7518699000 point 3 (4a′ into M6's fingerprint round; one joint axiom review).
+
+## 2026-12-08: `lessor.Promote.spec` takes the apply thread's epoch half and moves it to `ε + 1` (lease-timing, #90 ruling 1 (a), coordinator-E 7522595641)
+
+- **Spec.** `lease.lessor.Promote.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Promote.lean`).
+- **Defect.** Stage B's expiry tie (`notes/lease-stage-b.md` §1.2, §4 "Per segment") needs `Promote` to append its
+  `.promote` entries in a fresh epoch: at the current one `(mono)` fails (an entry of the same epoch from an earlier
+  primary period, kept by `refreshKeepLater`, can exceed the new expiry). Raising the epoch needs both halves of its
+  ghost (`lessorTimeMu`'s, under the write lock, and the apply thread's, `epochHalf`); the spec took neither.
+- **Evidence.** `lessorTimeMu_bump` (`Proof/.../lease/LessorTimeAppend.lean`); `NewLessor`'s post gives
+  `epochHalf γl 0`, which the server dropped.
+- **Change (as made).** Binder `(ε : Nat)` after `d`; pre `… ∗ levelTok lessorLvl ∗ …` → `… ∗ levelTok lessorLvl ∗
+  epochHalf γl ε ∗ …`; post `levelTok lessorLvl` → `levelTok lessorLvl ∗ epochHalf γl (ε + 1)`. The proof bumps the
+  epoch right after taking the write lock (`lessorTimeMu_bump`). No Go behavior is assumed.
+- **Decision.** Ruling 1 (a) (#90 7522595641): in place, the move in M6's packet.
+
+## 2026-12-08: the apply thread keeps the lessor's epoch half (`srvLessorEpoch`, `AEnv.LE` in `apply.claimHalf`); `lessorOk`'s `Promote`, `leasePromote.spec` and `ApplyLeasePrimary.spec` carry it (lease-timing, #90 ruling 1, coordinator-E 7522595641, 7517943460)
+
+- **Spec.** `lessorOk` (`InvApplier.lean`), `EtcdServer.leasePromote.spec`, `EtcdServer.ApplyLeasePrimary.spec`;
+  `apply.AEnv` (new field `LE`), `apply.claimHalf`, `apply.claimHalf_split` (`apply/Chain.lean`, `apply/InvUber.lean`);
+  `srvLpFix` (`InvApplier.lean`).
+- **Defect.** `Promote.spec` now takes `epochHalf γl ε` (entry above); its callers (`lessorOk`'s triple,
+  `leasePromote`, `ApplyLeasePrimary` on the apply thread) held none.
+- **Where the half lives.** Beside the apply thread's `claimHalf` (ruling 1), as a conjunct of it: the environment's
+  new resource `E.LE : IProp GF` (default `True`), the server's `srvLessorEpoch s (mvccLeases E.γ)` with
+  `srvLessorEpoch s γl := ∃ l ε, srvLessorAddr s ↦□ l ∗ lessorEpoch l γl ε` and `lessorEpoch l γl ε := ∃ lp, ⌜l =
+  lease.lessorIface lp⌝ ∗ lease.lessorInv lp γl ∗ lease.epochHalf γl ε` (`srvLpFix` pins it; at the store's lessor
+  name, the one `isApplyLessor`'s clauses use, so that `Grant`'s clause can take it next). `claimHalf` already travels everywhere the apply thread's state does
+  (`srvRest*`, `applySnapshot`'s walk, `dispatch` → `lpOk`), so the half follows it with no new threading through
+  `run`/`applyAll` (the handoff's plan, `srvLR`, would have needed it: `srvLR` is rebuilt per entry from
+  `srvGoResLp`, which `applyAll` assembles from its precondition). `lessorEpoch` names its `γl` (`lessorOk`'s
+  existential `γl` cannot be tied to it from outside: no `lp → γl` injectivity), and `lessorOk_of_lessorInv` calls
+  `Promote.spec` at that `γl`.
+- **Change (as made).**
+  - `apply.AEnv`: new field `LE : IProp GF := iprop(True)`. `claimHalf E c`: `… ∗ ∃ n, monoNatAuthOwn E.γok ½ n` →
+    `… ∗ (∃ n, …) ∗ E.LE`; `claimHalf_split`'s right side gains `∗ E.LE`; `claimHalf_timeless` takes `[Timeless E.LE]`.
+  - `srvLpFix s E`: `E.LR = srvLR …` → `(E.LR, E.LE) = (srvLR …, srvLessorEpoch s (mvcc.api.mvccLeases E.γ))`.
+  - `lessorOk`'s Promote triple: `∀ d, {{ threadTok }} … {{ threadTok }}` → `∀ d γl ε, {{ threadTok ∗ lessorEpoch l γl
+    ε }} … {{ threadTok ∗ lessorEpoch l γl (ε + 1) }}`. Demote's unchanged (its caller, `run`'s `updateLeadership`, is not
+    the apply thread).
+  - `leasePromote.spec`: binders `γl ε`; pre `… ∗ threadTok` → `… ∗ threadTok ∗ lessorEpoch l γl ε`; post `threadTok`
+    → `threadTok ∗ lessorEpoch l γl (ε + 1)`.
+  - `ApplyLeasePrimary.spec`: pre and post gain `srvLessorEpoch s (mvcc.api.mvccLeases E.γ)`.
+  - The server: `NewServer`/`NewServerR` put `NewLessor`'s `epochHalf γl 0` into the apply thread's first
+    `claimHalf` (`E.LE`); `applySnapshot` carries it across the swap (the walk's and the post's γcl half gain it).
+- **Axioms.** `lessorOk` is in the server's field predicates and `claimHalf` in `lpOk`/`srvRest*`: deep fingerprints
+  that reach them move (M6's packet); no axiom's statement text changes.
+- **Decision.** Ruling 1 (#90 7522595641) and 7517943460 (in place, one canonical spec each).

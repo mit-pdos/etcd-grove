@@ -35,8 +35,8 @@ theorem EtcdServer.leasePromote.wp_proof
     (hD : config.ServerConfig.LeasePromoteExtensionOrDefault.spec (GF := GF) (hG := hG))
     (hK : EtcdServer.kickLeasePrimary.spec (GF := GF) (hG := hG)) :
     EtcdServer.leasePromote.spec (GF := GF) (hG := hG) := by
-  intro s γcl lg on l index
-  wp_start as ⟨#Hci, #Hcf, #Hlf, #Hlok, Htk⟩
+  intro s γcl lg on l index γl ε
+  wp_start as ⟨#Hci, #Hcf, #Hlf, #Hlok, Htk, Hep⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hcfg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config $$ []
@@ -53,8 +53,8 @@ theorem EtcdServer.leasePromote.wp_proof
   wp_apply (hD _ x)
   · iframe #
   (try wp_auto)
-  ihave #HP := HPromote $$ %(config.leaseD x)
-  wp_apply HP $$ [$Htk] as Htk
+  ihave #HP := HPromote $$ %(config.leaseD x) %γl %ε
+  wp_apply HP $$ [$Htk $Hep] as ⟨Htk, Hep⟩
   (try wp_auto)
   wp_apply (srvClaimMine_wp_store s γcl index) $$ []
   · iframe #
@@ -65,7 +65,7 @@ theorem EtcdServer.leasePromote.wp_proof
   · iframe #
   (try wp_auto)
   iapply HΦ
-  iexact Htk
+  iframe Htk Hep
 
 end proof
 

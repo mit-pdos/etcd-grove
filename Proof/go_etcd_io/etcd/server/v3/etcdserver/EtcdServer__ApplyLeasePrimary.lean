@@ -133,9 +133,14 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) := by
   intro s γ ci cl E member d dq c Pre Q Post
-  wp_start as ⟨#Hbh, %hfnn, #Hlf, Hch, Hck, Hpk, ⟨%nok, Hok⟩, Hbr, Htt, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs⟩
+  wp_start as ⟨#Hbh, %hfnn, #Hlf, Hch, Hck, Hpk, ⟨%nok, Hok⟩, Hbr, Htt, Hep, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs⟩
   iunfold srvLeaseFacts at Hlf
   icases Hlf with ⟨%l, %id, %lon, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
+  -- (ruling 1) the apply thread's epoch half, at the lessor field's `l`
+  iunfold srvLessorEpoch at Hep
+  icases Hep with ⟨%l', %ε, #Hl', Hep⟩
+  icombine Hl Hl' gives %Hll
+  subst Hll
   -- the server's backend contract (`srvBeHooked`): `d` is the environment's backend
   iunfold srvBeHooked at Hbh
   icases Hbh with ⟨%B, %bh, %lgh, %gx, %HBp, -, -, -, #HBe⟩
@@ -359,15 +364,19 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
       iintro !> - %D
       itrivial
     (try wp_auto)
-    wp_apply (hP s E.γcl E.lg lon l _) $$ [Htt] as Htt
-    · iframe #; iexact Htt
+    wp_apply (hP s E.γcl E.lg lon l _ (mvcc.api.mvccLeases E.γ) ε) $$ [Htt Hep] as ⟨Htt, Hep⟩
+    · iframe #; iframe Htt Hep
     (try wp_auto)
+    ihave Hep : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) $$ [Hep]
+    · iunfold srvLessorEpoch; iexists l, ε + 1; iframe Hl Hep
     iapply HΦ
     iframe
     iunfold apply.bkRT; iframe
   · wp_apply (hD s E.γcl E.lg lon l) $$ []
     · iframe #
     (try wp_auto)
+    ihave Hep : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) $$ [Hep]
+    · iunfold srvLessorEpoch; iexists l, ε; iframe Hl Hep
     iapply HΦ
     iframe
     iunfold apply.bkRT; iframe

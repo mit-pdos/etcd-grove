@@ -50,14 +50,17 @@ sort's `Remaining()` takes") With `leaseRevokeRate` or more leases it sorts them
 lock of the lease's `expiryMu`, a reader slot borrowed from the lease's leveled pool: so, as
 `Leases`, it takes the level-0 token (`levelTok lessorLvl`, given back), at most `2^30 - 1` live
 threads, and `receiptBound GF ≤ 2^62` (the sort takes at most `2^62` elements; the lease map is
-smaller than the receipts' bound). Until then the axiom took neither. -/
+smaller than the receipts' bound). Until then the axiom took neither.
+(Lease stage B, #90 ruling 1 (a), ledger 2026-12-08) It takes the apply thread's half of the lessor's epoch
+(`epochHalf γl ε`) and gives it back at `ε + 1`: a promotion starts a fresh epoch (`lessorTimeMu_bump`, under the
+write lock), in which its `.promote` history entries go. Ghost state only. -/
 abbrev lease.lessor.Promote.spec : Prop :=
-  ∀ (lp : Loc) (γl : GName) (d : _root_.Perennial.time.Duration),
+  ∀ (lp : Loc) (γl : GName) (d : _root_.Perennial.time.Duration) (ε : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
-      lessorCfg lp ∗ levelTok lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
+      lessorCfg lp ∗ levelTok lessorLvl ∗ epochHalf γl ε ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
       ⌜receiptBound GF ≤ 2 ^ 62⌝ }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Promote")) (Val #d))
-  {{ RET #(); levelTok lessorLvl }}
+  {{ RET #(); levelTok lessorLvl ∗ epochHalf γl (ε + 1) }}
 
 end spec
 

@@ -92,15 +92,27 @@ theorem lessorOk_of_lessorInv
   isplitr
   · ipureintro; rfl
   isplitr
-  · iintro !> %d %Φ !> Htt HΦ
+  · -- (ruling 1) the apply thread's epoch half names its own lessor name `γe`: `Promote` at it
+    iintro !> %d %γe %ε %Φ !> ⟨Htt, Hep⟩ HΦ
+    iunfold lessorEpoch at Hep
+    icases Hep with ⟨%lp', %Hl', #Hinv', Heh⟩
+    have hlp : lp' = lp := by
+      simp only [lease.lessorIface, interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at Hl'
+      exact (go.intoVal_inj Hl'.2).symm
+    subst hlp
     icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨H0, Htt⟩
-    iapply (hPromote lp γl d) $$ [H0]
-    · iframe #; iframe H0; ipureintro; exact ⟨hb, hr⟩
+    iapply (hPromote lp' γe d ε) $$ [H0 Heh]
+    · iframe #; iframe H0 Heh; ipureintro; exact ⟨hb, hr⟩
     inext
-    iintro H0
+    iintro ⟨H0, Heh⟩
     iapply HΦ
-    iapply (threadTok_level0 (GF := GF)).2
-    iframe
+    isplitl [H0 Htt]
+    · iapply (threadTok_level0 (GF := GF)).2
+      iframe
+    iunfold lessorEpoch
+    iexists lp'
+    iframe Hinv' Heh
+    ipureintro; rfl
   isplitr
   · iintro !> %Φ !> - HΦ
     iapply (hDemote lp γl) $$ [] HΦ

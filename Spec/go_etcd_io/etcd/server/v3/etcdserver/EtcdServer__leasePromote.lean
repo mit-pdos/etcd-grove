@@ -31,13 +31,14 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.leasePromote(index)`**, at the server's lease-primary fields and its lessor (`lessorOk`, whose
-`Promote` borrows the caller's thread token): it returns the token. -/
+`Promote` borrows the caller's thread token): it returns the token. (Lease stage B, #90 ruling 1, ledger 2026-12-08)
+With the apply thread's half of the lessor's epoch at `ε` (`lessorEpoch`), which the promotion moves to `ε + 1`. -/
 abbrev EtcdServer.leasePromote.spec : Prop :=
-  ∀ (s : Loc) (γcl : GName) (lg on : Bool) (l : GoInterface) (index : w64),
+  ∀ (s : Loc) (γcl : GName) (lg on : Bool) (l : GoInterface) (index : w64) (γl : GName) (ε : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl ∗ srvLeaseConfInv s ∗ srvLessorAddr s ↦□ l ∗ lessorOk lg on l ∗
-      threadTok }}
+      threadTok ∗ lessorEpoch l γl ε }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leasePromote")) (Val #index))
-  {{ RET #(); threadTok }}
+  {{ RET #(); threadTok ∗ lessorEpoch l γl (ε + 1) }}
 
 end spec
 

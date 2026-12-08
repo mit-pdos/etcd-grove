@@ -25,6 +25,7 @@ public import Spec.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__Registe
 public import Proof.go_etcd_io.etcd.server.v3.lease.SortByExpiry
 public import Proof.go_etcd_io.etcd.server.v3.lease.NotifCell
 public import Proof.go_etcd_io.etcd.server.v3.lease.DemoteClose
+public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeAppend
 
 @[expose] public section
 
@@ -74,8 +75,8 @@ theorem lease.lessor.Promote.wp_proof
     (hReg : lease.LeaseExpiredNotifier.RegisterOrUpdate.spec (GF := GF) (hG := hG))
     (hSched : lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG)) :
     lease.lessor.Promote.spec (GF := GF) (hG := hG) := by
-  intro lp γl d
-  wp_start as ⟨#Hinv, #Hcfg, Htt, %Hb, %Hrb⟩
+  intro lp γl d ε
+  wp_start as ⟨#Hinv, #Hcfg, Htt, Heh, %Hb, %Hrb⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hinv' := Hinv
@@ -90,6 +91,8 @@ theorem lease.lessor.Promote.wp_proof
   icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr, Htm⟩
   -- (milestone 2d) the time share at `nil` (it does not depend on `demotec` yet): the loops below name it
   ihave Htm := lessorTimeMu_dc (GF := GF) γl M dc chan.nil 1 $$ Htm
+  -- (ruling 1 (a)) a promotion starts a fresh epoch: both halves move to `ε + 1`
+  imod (lessorTimeMu_bump (GF := GF) γl M chan.nil ε ⊤) $$ [$Htm $Heh] with ⟨Htm, Heh, -⟩
   imod (notif_wopen lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot] with ⟨Hnp, Hnot, Hntk⟩
   (try wp_auto)
   -- (lease-fix11) the old `demotec`, if set, closed (`demote_close`), as `Demote` does: the variable
@@ -207,7 +210,8 @@ theorem lease.lessor.Promote.wp_proof
         iexists γr
         iframe Hpr Hout Hgv
       (try wp_auto)
-      iapply HΦ $$ Htt
+      iapply HΦ
+      iframe Htt Heh
     simp only [hlt, decide_false]
     (try wp_auto)
     -- the leases, sorted by their remaining time
@@ -386,7 +390,8 @@ theorem lease.lessor.Promote.wp_proof
         iexists γr
         iframe Hpr Hout Hgv
       (try wp_auto)
-      iapply HΦ $$ Htt
+      iapply HΦ
+      iframe Htt Heh
 
 end proof
 

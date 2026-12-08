@@ -692,6 +692,13 @@ theorem srvGrantGuard_expired_off (lg on : Bool) (ls : GoSlice) :
   · rfl
   · exact absurd (Hg.2 h) Hnx
 
+/-- (Lease stage B, #90 ruling 1, ledger 2026-12-08) **The apply thread's half of the lessor `l`'s epoch**, at `ε`
+(exclusive): `l` is the real lessor at `lp`, of ghost name `γl` (`lease.lessorInv`), and the half `lease.epochHalf γl ε`.
+It names its `γl` (`lessorOk`'s is existential, and nothing ties a lessor's location to one name), so `lessorOk`'s
+`Promote` triple takes it whole and moves it to `ε + 1` (`lease.lessor.Promote.spec`). -/
+def lessorEpoch (l : GoInterface) (γl : GName) (ε : Nat) : IProp GF :=
+  iprop(∃ lp : Loc, ⌜l = lease.lessorIface lp⌝ ∗ lease.lessorInv lp γl ∗ lease.epochHalf γl ε)
+
 /-- `l` is a `lease.Lessor` whose `Promote` returns (in memory: no backend writes), on a thread
 holding its token (`threadTok`, given back; prove-ps2-promote, 2026-11-21: the real `Promote`'s sort
 and `Remaining()` borrow reader slots of the leases' `expiryMu` with its level 0); and
@@ -707,11 +714,13 @@ trust-boundary contract (the lessor is names-only), derived of the real lessor
 and the deployment's auth setting (`E.lg`, `ρ.kv.au`; no-mode N3 m5a). (Lease timing S5 stage B, 2026-12-06, ledger "`lessorOk`: the
 real lessor behind it") And the real lessor behind the interface, with its reader pool (`lease.lessorInv`,
 `lease.lessorRdPool`): `revokeExpiredLease`'s `Lookup(id)` and `Remaining()`, which borrow a reader slot of
-the lessor's lock and of the lease's with a thread token's level 0. -/
+the lessor's lock and of the lease's with a thread token's level 0. (Lease stage B, #90 ruling 1, ledger 2026-12-08)
+`Promote` takes the apply thread's half of the lessor's epoch (`lessorEpoch l γl ε`) and gives it back at `ε + 1`. -/
 def lessorOk (lg on : Bool) (l : GoInterface) : IProp GF :=
   iprop(∃ li : GoInterfaceOk, ⌜l = GoInterface.ok li⌝ ∗
-    □ (∀ d : w64,
-      {{ threadTok }} (App (Val #(methods li.ty go!"Promote" li.v)) (Val #d)) {{ RET #(); threadTok }}) ∗
+    □ (∀ (d : w64) (γl : GName) (ε : Nat),
+      {{ threadTok ∗ lessorEpoch l γl ε }} (App (Val #(methods li.ty go!"Promote" li.v)) (Val #d))
+      {{ RET #(); threadTok ∗ lessorEpoch l γl (ε + 1) }}) ∗
     □ ({{ True }} (App (Val #(methods li.ty go!"Demote" li.v)) (Val #())) {{ RET #(); True }}) ∗
     □ ({{ True }} (App (Val #(methods li.ty go!"ExpiredLeasesC" li.v)) (Val #()))
       {{ (c : GoChan), RET #c; ∃ γc : ChanNames,
@@ -833,9 +842,38 @@ def srvLR (s : Loc) (γcl γbe γlv : GName) (lg : Bool) (B : mvcc.KBReal) : IPr
   iprop(srvLeaseFacts s γcl lg ∗ srvBemuReaderAt s γbe γlv ∗ threadTok ∗
     dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey B))
 
-/-- (the claim tie's ghost) **The environment's lease-primary resource is the server's** (`srvEnvOk`'s). -/
+/-- (Lease stage B, #90 ruling 1, ledger 2026-12-08) **The apply thread's half of the server's lessor's epoch**: the
+lessor field `l` and `lessorEpoch l γl ε` at some `ε`, at the lessor's name `γl`; the server's `E.LE` at the store's lessor
+name `mvcc.api.mvccLeases E.γ` (`srvLpFix`: the name `isApplyLessor`'s clauses use), which the apply thread keeps in its
+`apply.claimHalf`. -/
+def srvLessorEpoch (s : Loc) (γl : GName) : IProp GF :=
+  iprop(∃ (l : GoInterface) (ε : Nat), srvLessorAddr s ↦□ l ∗ lessorEpoch l γl ε)
+
+/-- (the claim tie's ghost) **The environment's lease-primary resource is the server's** (`srvEnvOk`'s); (lease stage
+B, ruling 1, ledger 2026-12-08) and its lessor-epoch resource (`E.LE`, in `apply.claimHalf`) the server's
+`srvLessorEpoch` at the store's lessor name. A pair, so that a literal environment proves it by `rfl`. -/
 def srvLpFix (s : Loc) (E : apply.AEnv GF) : Prop :=
-  E.LR = srvLR s E.γcl E.γbe E.γlv E.lg
+  (E.LR, E.LE) = (srvLR s E.γcl E.γbe E.γlv E.lg, srvLessorEpoch s (mvcc.api.mvccLeases E.γ))
+
+/-- `srvLessorEpoch` from the lessor field, the lessor's invariant and its epoch half. -/
+theorem srvLessorEpoch_intro (s lp : Loc) (γl : GName) (ε : Nat) :
+    srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorInv (GF := GF) lp γl ∗ lease.epochHalf γl ε ⊢
+      srvLessorEpoch s γl := by
+  iintro ⟨#Hl, #Hinv, Heh⟩
+  iunfold srvLessorEpoch
+  iexists lease.lessorIface lp, ε
+  iframe Hl
+  iunfold lessorEpoch
+  iexists lp
+  iframe Hinv Heh
+  ipureintro; rfl
+
+theorem srvLpFix.lr {s : Loc} {E : apply.AEnv GF} (h : srvLpFix s E) : E.LR = srvLR s E.γcl E.γbe E.γlv E.lg :=
+  (Prod.mk.inj h).1
+
+theorem srvLpFix.le {s : Loc} {E : apply.AEnv GF} (h : srvLpFix s E) :
+    E.LE = srvLessorEpoch s (mvcc.api.mvccLeases E.γ) :=
+  (Prod.mk.inj h).2
 
 /-- The apply environment's threaded resources are the server's (D14i); (D22, 2026-10-23) its rest
 buckets' resource the backend's tracked buckets with the cluster `cl`'s in-memory members, its

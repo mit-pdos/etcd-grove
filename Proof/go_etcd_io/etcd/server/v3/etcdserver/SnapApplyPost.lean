@@ -171,10 +171,10 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
         quota wad Lr recs U reqOf ∗
       -- (the claim tie's ghost, ledger 2026-12-07) the apply thread's half at the image's log's claim
       -- (`loadLeaseClaim`'s, the walk's)
-      dghostVar E.γcl (DFrac.own (1 : Qp).half) (srvClaimM γr A') ⊢
+      (dghostVar E.γcl (DFrac.own (1 : Qp).half) (srvClaimM γr A') ∗ E.LE) ⊢
     |={⊤}=> srvSnapAppliedG s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl := by
   iintro ⟨#Hpkg, #Hsrv, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hrcn, #Hlinv, #Hlpf, #Half,
-    #HisAl, #Haustf, #Hclf, #Hirc, #Hkvf, #HWP, #HGI, Hw, Hclh⟩
+    #HisAl, #Haustf, #Hclf, #Hirc, #Hkvf, #HWP, #HGI, Hw, ⟨Hclh, Hle⟩⟩
   subst hLr
   iunfold snapWalkPost at Hw
   icases Hw with ⟨%d', %π0, %g, %up', %opts', %L, %spc, %jf, %γcf, %w0, %RD0, %up, %lg, %ua,
@@ -274,7 +274,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   ihave HckN : dghostVar (GF := GF) π0.ck (DFrac.own (1 : Qp).half) (srvClaimM γr A') $$ [HckN]
   · rw [← hA3]; iexact HckN
   ihave HRest : srvRestM (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)
-      ci d' g d'.γB al ast lp cl d'.be γL) γr A' $$ [HRest Hclh HckN HokN]
+      ci d' g d'.γB al ast lp cl d'.be γL) γr A' $$ [HRest Hclh HckN HokN Hle]
   · iunfold srvRestM
     iframe HRest
     iapply (apply.claimHalf_split _ _).2
@@ -285,7 +285,10 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     · iExactEq HckN
       rfl
     -- (G1(a) part 2) the new backend's open-value keys' flag's half (`snapE`'s `γok`)
+    isplitl [HokN]
     · iexists 0; iunfold backend.okOwn at HokN; first | iexact HokN | (iExactEq HokN; rfl)
+    -- (ruling 1) the apply thread's half of the lessor's epoch (`snapE` keeps `LE`)
+    · iExactEq Hle; rfl
   -- step 7: the rest, framed
   icases Hcso with #Hcso
   ihave Hcs := epCsOk_of_csOptA spc sv.Metadata'.ConfState' hcsz $$ Hcso

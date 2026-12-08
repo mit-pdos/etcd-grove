@@ -46,7 +46,9 @@ unlocks and makes `leaseClaimLatest` the claim `c + 1`, the half with it; it ret
 and the reader token. (G1(a) part 2, ledger 2026-12-08) The put of the claim key, an open-value key of the backend,
 takes the client's half of its flag (`E.γok`, the backend's `okOwn`) and gives it back (raised). (Lease timing stage
 B step 4, #84 7519754546, ledger 2026-12-08) The apply thread's share of `γck` is `⅜` and the parked `⅛`
-(`apply.claimPark`), named apart: the write updates `γck` with both and the batch lock's `½`. -/
+(`apply.claimPark`), named apart: the write updates `γck` with both and the batch lock's `½`. (Lease stage B, #90
+ruling 1, ledger 2026-12-08) And the apply thread's half of the lessor's epoch (`srvLessorEpoch`), which the
+promotion moves and gives back. -/
 abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) (member : w64) (d : mvcc.KBReal)
     (dq : DFrac) (c : w64) (Pre Q Post : IProp GF),
@@ -58,13 +60,13 @@ abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
       dghostVar E.γck (DFrac.own apply.claimFrac38) c ∗ apply.claimPark E c ∗
       -- (G1(a) part 2, ledger 2026-12-08) the apply thread's half of the backend's open-value keys' flag
       (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗
-      E.BkTie d ∗ dghostVar E.γbe dq (bkKey d) ∗ backend.plHookRO d.γB E.f ∗ apply.bkWT d ∗ apply.bkWT d ∗ apply.bkRT d ∗
+      srvLessorEpoch s (mvcc.api.mvccLeases E.γ) ∗ E.BkTie d ∗ dghostVar E.γbe dq (bkKey d) ∗ backend.plHookRO d.γB E.f ∗ apply.bkWT d ∗ apply.bkWT d ∗ apply.bkRT d ∗
       srvApi.csContractA (E.Pk d) E.f Pre Q Post }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ApplyLeasePrimary")) (Val #member))
   {{ RET #(); Post ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half) (c + W64 1) ∗
       dghostVar E.γck (DFrac.own apply.claimFrac38) (c + W64 1) ∗ apply.claimPark E (c + W64 1) ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗
       srvBemuReaderAt s E.γbe E.γlv ∗
-      threadTok ∗ dghostVar E.γbe dq (bkKey d) ∗ apply.bkRT d }}
+      threadTok ∗ srvLessorEpoch s (mvcc.api.mvccLeases E.γ) ∗ dghostVar E.γbe dq (bkKey d) ∗ apply.bkRT d }}
 
 end spec
 

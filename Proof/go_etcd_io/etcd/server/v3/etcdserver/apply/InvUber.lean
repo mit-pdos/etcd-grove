@@ -465,12 +465,13 @@ apply thread's half of the backend's claim-key ghost (`E.γck`); (G1(a) part 2, 
 of the backend's open-value keys' flag, at some value (`E.γok`, the backend's `okOwn`): what the claim key's put
 takes and gives back raised. (Lease timing stage B step 4, #84 7519754546, ledger 2026-12-08) The `γck` share is
 `⅜` (`claimFrac38`) and the parked `⅛` (`claimPark`), a separate conjunct; `claimHalf_split` reads them as the
-old `½`. -/
+old `½`. (Lease stage B, #90 ruling 1, ledger 2026-12-08) And the environment's lessor-epoch resource `E.LE` (the
+server's half of its lessor's epoch, `srvLessorEpoch`), which the promotion moves. -/
 def claimHalf (E : AEnv GF) (c : w64) : IProp GF :=
   iprop(dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗ dghostVar E.γck (DFrac.own claimFrac38) c ∗
-    claimPark E c ∗ ∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n)
+    claimPark E c ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ E.LE)
 
-instance claimHalf_timeless (E : AEnv GF) (c : w64) : Timeless (claimHalf E c) := by
+instance claimHalf_timeless (E : AEnv GF) (c : w64) [Timeless E.LE] : Timeless (claimHalf E c) := by
   unfold claimHalf claimPark; infer_instance
 
 /-- `⅜ + ⅛ = ½`. -/
@@ -497,16 +498,16 @@ theorem claimPark_join (E : AEnv GF) (c : w64) :
 /-- **`claimHalf` at the old `½` of `γck`**: the `⅜` and the parked `⅛` together. -/
 theorem claimHalf_split (E : AEnv GF) (c : w64) :
     claimHalf E c ⊣⊢ dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗
-      dghostVar E.γck (DFrac.own (1 : Qp).half) c ∗ ∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n := by
+      dghostVar E.γck (DFrac.own (1 : Qp).half) c ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ E.LE := by
   unfold claimHalf
   constructor
-  · iintro ⟨Hcl, Hck, Hpk, Hok⟩
+  · iintro ⟨Hcl, Hck, Hpk, Hok, Hle⟩
     ihave Hck := (claimPark_join E c).1 $$ [Hck Hpk]
     · iframe Hck Hpk
-    iframe Hcl Hck Hok
-  · iintro ⟨Hcl, Hck, Hok⟩
+    iframe Hcl Hck Hok Hle
+  · iintro ⟨Hcl, Hck, Hok, Hle⟩
     ihave ⟨Hck, Hpk⟩ := (claimPark_join E c).2 $$ Hck
-    iframe Hcl Hck Hpk Hok
+    iframe Hcl Hck Hpk Hok Hle
 
 /-- (the claim tie's ghost) **What the `LeasePrimaryApplier`'s methods borrow beside the claim**: the environment's
 lease-primary resource `E.LR` at a backend the tie names (the server's: its reader slot of `s.bemu`, a thread token,

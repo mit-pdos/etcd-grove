@@ -45,8 +45,7 @@ theorem srvLrOwn_lend_core (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (l : 
   icases Hgo with ⟨Hwg, Htt⟩
   iunfold apply.lrOwn
   rw [hd]
-  unfold srvLpFix at hfix
-  rw [hfix]
+  rw [hfix.lr]
   isplitl [Hbm Htt Hq]
   · iexists d
     isplitr

@@ -130,7 +130,9 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
     icases HRS with ⟨HRS, Hclh⟩
     ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
     -- (claim tie step 4) the old backend's claim-key half goes with it
-    icases Hclh with ⟨Hclh, -⟩
+    icases Hclh with ⟨Hclh, -, -, Hle⟩
+    -- (ruling 1) the lessor-epoch half rides with it (the walk's)
+    icombine Hclh Hle as Hclh
     ihave %hon := isServerM_isOn s γ ci TM E ρ γr $$ Hsrv
     -- (the lease-expiry plan's S2–S4, 2026-11-05) a cluster that grants leases restores the image's
     -- records (`Recover` at the lessor's mode, the records `imageLeasesAt_recs`)
