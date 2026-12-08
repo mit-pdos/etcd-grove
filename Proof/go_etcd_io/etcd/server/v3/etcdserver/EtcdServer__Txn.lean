@@ -761,8 +761,8 @@ theorem EtcdServer.Txn.wp_proof
       icases Hnp with ⟨#Hpin, %Hwl, Hnp⟩
       iunfold kvWlIsM at Hpin
       -- (the `Serve_dist`-cone change 1 (a)) a leased transaction is refuted beside the KV invariant
-      ihave #HkvI := isServerReq_kvInv s E ρ $$ Hsrv
-      imod (txnPermit_of_falseI ρ.raft ρ.kv _ _ _ ⊤ CoPset.subseteq_top) $$ HkvI Hnp with Hnp
+      ihave #HkvI := isServerReqM_kvInv _ s E ρ $$ Hsrv
+      imod (txnPermit_of_falseI ρ.raft ρ.kv hon _ _ _ ⊤ CoPset.subseteq_top) $$ HkvI Hnp with Hnp
       iunfold txnPermit at Hnp
       icases Hnp with ⟨%Htp, Hnp⟩
       ihave #HtokC3 : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx3) tok) $$ []

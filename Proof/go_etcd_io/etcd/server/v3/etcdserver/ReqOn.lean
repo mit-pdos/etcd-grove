@@ -1386,9 +1386,10 @@ theorem putQhOn_disp (γk : KVNames) (op : OpFull) (γc : GName) (Q : KVState �
     (h : modelOutM true γk (apply.withHeader (irrPut op) hm) L lb (.dispatched o skip)) :
     putQhOn (GF := GF) γk op γc Q hm L ⊢ kvRes γc Q (kvStateOf lb (kvLeases γk L)) := by
   have hga := grantedAt_of_dispatched γk _ L lb o skip
-    (by rw [dispatchKind_withHeader, irrPut_kind]; rfl) hne h
+    (by rw [dispatchKind_withHeader, irrPut_kind]; rfl)
+    (by first | rfl | simp [apply.withHeader, irrPut, irrTxn, apply.irrEmpty]) hne h
   obtain ⟨st, lt, hst, -⟩ := h
-  have hlb : kvModel γk L = lb := by unfold kvModel kvFold; rw [hst]
+  have hlb : kvModel γk L = lb := by unfold kvModel; rw [hst]
   unfold putQhOn grantedRes
   rw [hlb]
   iintro (⟨-, H⟩ | %Hn)
@@ -1424,6 +1425,36 @@ theorem chainStep_rejected_backend : ∀ (c : apply.Chain) {rq : apply.IRRModel}
   | .quota c, _, _, h => by
     simp only [apply.chainStep] at h
     exact chainStep_rejected_backend c h
+
+/-- A rejection as not the primary is the backend's, through any chain (no chain layer rejects so). -/
+theorem chainStep_rejected_notPrimary : ∀ (c : apply.Chain) {rq : apply.IRRModel} {log : mvcc.Log},
+    apply.chainStep apply.backendStep c rq log (.rejected .notPrimary) →
+      apply.backendStep rq log (.rejected .notPrimary)
+  | .backend, _, _, h => h
+  | .corrupt c, _, _, h => by
+    simp only [apply.chainStep] at h
+    split at h
+    · cases h
+    · exact chainStep_rejected_notPrimary c h
+  | .capped c, _, _, h => by
+    simp only [apply.chainStep] at h
+    split at h
+    · cases h
+    · split at h
+      · rcases h with h | h
+        · cases h
+        · exact chainStep_rejected_notPrimary c h
+      · exact chainStep_rejected_notPrimary c h
+  | .auth _ c, _, _, h => by
+    simp only [apply.chainStep] at h
+    split at h
+    · rcases h with ⟨-, h⟩ | h
+      · cases h
+      · exact chainStep_rejected_notPrimary c h
+    · exact chainStep_rejected_notPrimary c h
+  | .quota c, _, _, h => by
+    simp only [apply.chainStep] at h
+    exact chainStep_rejected_notPrimary c h
 
 /-- **What a put's apply error says of its update** (kvscw P3, #84, 2026-12-05): at lease `0`, if
 the error is `etcdserver/errors.ErrKeyNotFound`'s, the client's update fired at a state where the put
@@ -1478,6 +1509,7 @@ theorem putKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (op
   iunfold resultIsM at Hr
   icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
   obtain ⟨Hstep, -, -, Hmo⟩ := Hs
+  replace Hstep := apply.applyStep_of_Cl (apply.not_claimSkips_kind (by rw [Hk]; decide)) Hstep
   rcases out with _ | _ | ⟨o, skip⟩
   · simp only [apply.applyResultIs]
     icases Hres with %h
@@ -1523,6 +1555,17 @@ theorem putKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (op
       icases Ha with ⟨-, #Ha⟩
       ihave %h := authErrVarIs_ne_keyNotFound _ _ Hn $$ Pa Pe Hkn Ha
       exact absurd rfl h
+    | notPrimary =>
+      exfalso
+      have hd := Hstep.2.1
+      unfold apply.dispatchStep at hd
+      rw [Hk] at hd
+      simp only [apply.preV3Kind, apply.storeKind] at hd
+      simp at hd
+      have hb := chainStep_rejected_notPrimary _ hd
+      unfold apply.backendStep at hb
+      rw [Hk] at hb
+      simp at hb
     | backend =>
       have hd := Hstep.2.1
       unfold apply.dispatchStep at hd
@@ -1599,7 +1642,7 @@ theorem putRefusedRes_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (op 
       obtain ⟨lt, hlt⟩ := hQ L lb skip hmo
       ihave #HR := hlt $$ HQ
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HR Htok Hlc with HQ'
-      ihave H := appliedErr_of_M _ _ _ _ _ _ $$ H
+      ihave H := appliedErr_of_M _ _ _ _ _ _ (by first | rfl | simp [apply.withHeader, irrPut, irrTxn, apply.irrEmpty]) $$ H
       imodintro
       iframe H
       iunfold putRefusedRes
@@ -1609,13 +1652,13 @@ theorem putRefusedRes_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (op 
       ipureintro
       refine ⟨hnp, ?_⟩
       rw [kvStateOf_kvs, hfk]; rfl
-    · ihave H := appliedErr_of_M _ _ _ _ _ _ $$ H
+    · ihave H := appliedErr_of_M _ _ _ _ _ _ (by first | rfl | simp [apply.withHeader, irrPut, irrTxn, apply.irrEmpty]) $$ H
       imodintro
       iframe H
       iunfold putRefusedRes
       iintro %h
       exact absurd h hl
-  · ihave H := appliedErr_of_M _ _ _ _ _ _ $$ H
+  · ihave H := appliedErr_of_M _ _ _ _ _ _ (by first | rfl | simp [apply.withHeader, irrPut, irrTxn, apply.irrEmpty]) $$ H
     imodintro
     iframe H
     iapply putRefusedRes_ne op Q err _ hk $$ HK
@@ -1812,13 +1855,13 @@ theorem txnPermitM_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.Head
 /-- Off, `txnPermitM` of a plain transaction gives `txnPermit` (the committer supplies the vacuous
 gate). -/
 theorem txnPermit_of_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
-    (t : TxnModel) (Q : KVState → IProp GF) (hp : txn.txnPlain t) :
+    (t : TxnModel) (Q : KVState → IProp GF) (hp : txn.txnPlainK t) :
     txnPermitM (GF := GF) false γ γk Gb t Q ⊢ txnPermit γk t Q := by
   unfold txnPermit txnPermitM kvOpAu1
   iintro ⟨%Ht, %L₀, -, Hau⟩
   isplitr
   · ipureintro
-    exact ⟨txn.txnPlainK_of_plain _ hp, Ht.2⟩
+    exact ⟨hp, Ht.2⟩
   have hG : kvAu1G (GF := GF) γk (kvOpStep (.txn t)) (fun σ => iprop(⌜false = true⌝ →
       ∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗ writeGrantG γk Gb (irrTxn tw) L₀ σ)) Q ⊢
       kvAu1 γk (kvOpStep (.txn t)) Q := by
@@ -1827,32 +1870,83 @@ theorem txnPermit_of_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.He
       iintro - %h; cases h))))
   iapply hG $$ Hau
 
+/-- **A client's update refutes a granting cluster** (the `Serve_dist`-cone change 1 (a), 2026-12-07;
+over the one KV invariant since the no-mode N3 m5a): in a deployment that never enables auth
+(`γk.au = false`), beside the KV invariant, a client's update (`kvAu1G`) opened once and aborted shows
+`γk.lg = false` (`kvSt_client_lg`: in a granting cluster the invariant and the share invariant own the
+state's two halves). What refutes a leased transaction asked with auth off at the revocable mode
+(`txnPermit_of_falseI`). -/
+theorem kvAu1G_lg (γ : ServerRaftNames) (γk : KVNames) (hau : γk.au = false) (f : KVState → KVState)
+    (G Q : KVState → IProp GF) (E : CoPset) (hE : ⊤ \ ↑srvRaftN ⊆ E) :
+    ⊢ kvInv (GF := GF) γ γk -∗ kvAu1G γk f G Q ={E}=∗ kvAu1G γk f G Q ∗ ⌜γk.lg = false⌝ := by
+  have Hdisj := kvN_raftN
+  have HkvM := kvMainN_sub
+  have hkv : (↑kvN : CoPset) ⊆ E := fun p hp => hE p (Hdisj p hp)
+  have hsub : ((⊤ \ ↑srvRaftN) \ ↑kvN : CoPset) ⊆ E \ ↑kvN := by
+    intro p hp
+    rw [Iris.Std.LawfulSet.mem_diff] at hp ⊢
+    exact ⟨hE p hp.1, hp.2⟩
+  iintro #Hinv Hau
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh0⟩
+  ihave #HinvSh : □ (⌜γk.lg = true⌝ → kvShareInv γk) $$ []
+  · iintro !> %h; iapply HinvSh0; ipureintro; exact ⟨h, hau⟩
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  imod kvShare_open γk E hkv $$ HinvSh with ⟨Hso, Hsb⟩
+  imod (fupd_mask_subseteq hsub) with Hmask
+  iunfold kvAu1G at Hau
+  ihave Hacc := aupd_aacc $$ Hau
+  unfold atomic_acc
+  imod Hacc with Hacc
+  isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
+  icases Hacc with ⟨%σ, Hc, Hucl⟩
+  iunfold etcdKV at Hc
+  ihave %Hlg := kvSt_client_lg γk _ _ $$ Hso Hσ Hc
+  icases Hucl with ⟨Habort, -⟩
+  imod Habort $$ [Hc] with Hau
+  · iunfold etcdKV; iexact Hc
+  imod Hmask with -
+  imod Hsb $$ Hso with -
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+  imodintro
+  isplitl [Hau]
+  · iunfold kvAu1G
+    isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down]
+    iexact Hau
+  ipureintro; exact Hlg
+
 /-- **Off, `txnPermitM` gives `txnPermit`, beside the KV invariant** (the `Serve_dist`-cone change 1
 (a), 2026-12-07): a plain transaction's by `txnPermit_of_false`; a leased one (at `γk.lm = .revocable`)
 is refuted, its client's update showing `γk.lg = false` (`kvAu1G_lg`), so `γk.lm = .none`. -/
-theorem txnPermit_of_falseI (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
+theorem txnPermit_of_falseI (γ : ServerRaftNames) (γk : KVNames) (hau : γk.au = false) (Gb : apply.HeaderModel → IProp GF)
     (t : TxnModel) (Q : KVState → IProp GF) (E : CoPset) (hE : ⊤ \ ↑srvRaftN ⊆ E) :
     ⊢ kvInv (GF := GF) γ γk -∗ txnPermitM false γ γk Gb t Q ={E}=∗ txnPermit γk t Q := by
   iintro #Hinv H
-  ihave %Ht : iprop(⌜txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)⌝) $$ [H]
+  ihave %Ht : iprop(⌜txn.txnPlain t ∨ (false = false ∧ txn.txnPlainK t) ∨
+      (γk.lm = .revocable ∧ txnPlainL t)⌝) $$ [H]
   · iunfold txnPermitM at H
     icases H with ⟨%Ht, -⟩
     ipureintro; exact Ht.1
-  rcases Ht with hp | ⟨hlm, -⟩
+  rcases Ht with hp | ⟨-, hp⟩ | ⟨hlm, -⟩
+  · imodintro
+    iapply txnPermit_of_false γ γk Gb t Q (txn.txnPlainK_of_plain _ hp) $$ H
   · imodintro
     iapply txnPermit_of_false γ γk Gb t Q hp $$ H
   · iunfold txnPermitM at H
     icases H with ⟨-, %L₀, -, Hau⟩
-    imod kvAu1G_lg γ γk _ _ _ E hE $$ Hinv Hau with ⟨-, %hlg⟩
+    imod kvAu1G_lg γ γk hau _ _ _ E hE $$ Hinv Hau with ⟨-, %hlg⟩
     rw [KVNames.lm_of_lg_false hlg] at hlm
     cases hlm
 
-/-- The KV invariant, from a server seen as a proposer with auth off. -/
-theorem isServerReq_kvInv (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReq (GF := GF) s E ρ ⊢ kvInv ρ.raft ρ.kv := by
+/-- The KV invariant, from a server seen as a proposer. -/
+theorem isServerReqM_kvInv (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    isServerReqM (GF := GF) au s E ρ ⊢ kvInv ρ.raft ρ.kv := by
   iintro #H
-  ihave ⟨%v, #Hf⟩ := isServerReq_fields s E ρ $$ H
-  iunfold srvReqFieldsAt at Hf
+  iunfold isServerReqM at H
+  icases H with ⟨⟨%v, #Hf⟩, -, -⟩
+  iunfold srvReqFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hkv, -⟩
   iexact Hkv
 
@@ -1902,9 +1996,10 @@ theorem txnQhOn_disp (γk : KVNames) (tw : txn.TxnModelW) (γc : GName) (Q : KVS
     (h : modelOutM true γk (apply.withHeader (irrTxn tw) hm) L lb (.dispatched o skip)) :
     txnQhOn (GF := GF) γk tw γc Q hm L ⊢ kvRes γc Q (kvStateOf lb (kvLeases γk L)) := by
   have hga := grantedAt_of_dispatched γk _ L lb o skip
-    (by rw [dispatchKind_withHeader, irrTxn_kind]; rfl) hne h
+    (by rw [dispatchKind_withHeader, irrTxn_kind]; rfl)
+    (by first | rfl | simp [apply.withHeader, irrPut, irrTxn, apply.irrEmpty]) hne h
   obtain ⟨st, lt, hst, -⟩ := h
-  have hlb : kvModel γk L = lb := by unfold kvModel kvFold; rw [hst]
+  have hlb : kvModel γk L = lb := by unfold kvModel; rw [hst]
   unfold txnQhOn grantedRes
   rw [hlb]
   iintro (⟨-, H⟩ | %Hn)
@@ -1944,6 +2039,7 @@ theorem txnKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw
   iunfold resultIsM at Hr
   icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
   obtain ⟨Hstep, -, -, Hmo⟩ := Hs
+  replace Hstep := apply.applyStep_of_Cl (apply.not_claimSkips_kind (by rw [Hk]; decide)) Hstep
   rcases out with _ | _ | ⟨o, skip⟩
   · simp only [apply.applyResultIs]
     icases Hres with %h
@@ -1989,6 +2085,17 @@ theorem txnKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw
       icases Ha with ⟨-, #Ha⟩
       ihave %h := authErrVarIs_ne_keyNotFound _ _ Hn $$ Pa Pe Hkn Ha
       exact absurd rfl h
+    | notPrimary =>
+      exfalso
+      have hd := Hstep.2.1
+      unfold apply.dispatchStep at hd
+      rw [Hk] at hd
+      simp only [apply.preV3Kind, apply.storeKind] at hd
+      simp at hd
+      have hb := chainStep_rejected_notPrimary _ hd
+      unfold apply.backendStep at hb
+      rw [Hk] at hb
+      simp at hb
     | backend =>
       have hd := Hstep.2.1
       unfold apply.dispatchStep at hd
@@ -2065,7 +2172,7 @@ theorem txnRefusedRes_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw 
       obtain ⟨lt, hlt⟩ := hQ L lb skip hmo
       ihave #HR := hlt $$ HQ
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HR Htok Hlc with HQ'
-      ihave H := appliedErr_of_M _ _ _ _ _ _ $$ H
+      ihave H := appliedErr_of_M _ _ _ _ _ _ (by first | rfl | simp [apply.withHeader, irrPut, irrTxn, apply.irrEmpty]) $$ H
       imodintro
       iframe H
       iunfold txnRefusedRes
@@ -2075,13 +2182,13 @@ theorem txnRefusedRes_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw 
       ipureintro
       refine ⟨hro, ?_⟩
       rw [kvStateOf_kvs]; exact hnp hl
-    · ihave H := appliedErr_of_M _ _ _ _ _ _ $$ H
+    · ihave H := appliedErr_of_M _ _ _ _ _ _ (by first | rfl | simp [apply.withHeader, irrPut, irrTxn, apply.irrEmpty]) $$ H
       imodintro
       iframe H
       iunfold txnRefusedRes
       iintro %h
       exact absurd h hl
-  · ihave H := appliedErr_of_M _ _ _ _ _ _ $$ H
+  · ihave H := appliedErr_of_M _ _ _ _ _ _ (by first | rfl | simp [apply.withHeader, irrPut, irrTxn, apply.irrEmpty]) $$ H
     imodintro
     iframe H
     iapply txnRefusedRes_ne tw.toModel Q err _ hk $$ HK
