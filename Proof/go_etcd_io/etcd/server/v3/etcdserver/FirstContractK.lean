@@ -142,10 +142,14 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
     (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF) : IProp GF :=
   letI := X.ext; letI := X.semOk; letI := X.has
   iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
+      -- (d6 4a′) the caller's row indexed by the stored index (the boot backend's batch-lock resource carries it)
+      (Q : backend.BNames → w64 → IProp GF)
       -- the snapshot directory's map, the caller's witness, the open's mode and the payload's initial resource
       (γd : GName) (kp : SrvKN GF) (KB : Data → Data → IProp GF) (hKB : ∀ Dl Dn, Timeless (KB Dl Dn))
       (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (Ki : IProp GF),
     ⌜γ.snapLoc id = some γd ∧ ∀ k : SrvKN GF, srvKPayEq k kp → ∀ ph, kr ph k⌝ -∗
+    -- (d6 4a′) the row moves up along the stored index (what the hooks need)
+    ⌜bootQMono Q⌝ -∗
     ({{ R ∗ ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
@@ -163,18 +167,19 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
         -- inode the open names or creates
         kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
         savedPredOwn gout DFrac.discard Out ∗
-        □ (∀ i0 : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (srvFirstMd KB hKB IC Out gic gout γt i0)) ∗
+        □ (∀ i0 : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (srvFirstMd KB hKB IC Out gic gout γt i0) Q) ∗
         -- the caller's laws
         srvPreImgLaw KB Ki ∗ srvOpenKbLaw (KbL L) kp KB IC Out gic gout γt ∗ srvRehandleKbLaw (KbL L) ∗
         srvTermPos γ.cl ∗
-        Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+        -- (d6 4a′) the row at a first start's stored index `0`
+        Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗ (∀ γB : backend.BNames, Q γB (W64 0)) }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
         R ∗ ((⌜err ≠ GoInterface.nil⌝ ∗ ∃ ph, srvKeepPh γph (1 : Qp).half ph) ∨
           ⌜err = GoInterface.nil⌝ ∗ ∃ (k : SrvKN GF) (h : WalH GF),
             ⌜srvKPayEq k kp ∧ k.h = h ∧ srvKNOk γ id cfg.DataDir' k ∧ kr (.first false false true) k⌝ ∗
             -- the record at the open's crash-mode tag and the created WAL, its rows lent
-            bootOkK cfg γ id ctxs N dir b (some k.i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
+            bootOkK cfg γ id ctxs N dir b (some k.i0) (Lk := Lk) (Ir := Ir) (hw := some h) (Q := Q) ∗
             -- the open's commit invariant at the caller's mode (the boot window's commits move its payload)
             (∃ (γB : BNames) (P : BParams) (W Pk : IProp GF),
               ⌜γB.db = k.γb⌝ ∗ cmtInvKc γB P W Pk k.i0 KB IC Out gic gout γt) ∗

@@ -223,9 +223,12 @@ theorem bootstrap.wp_proof
   wp_apply (hExist cfg) $$ [Hwa] as Hwp
   · iframe #; iunfold bootFs.walPart; iframe Hwa; ipureintro; exact Hwd
   -- `bootstrapBackend(cfg, false)`
-  wp_apply (bootstrapBackend.spec_fresh hBack cfg N γ.cl Lk Ir Hlen Hcok Hwb Hdb) $$ [Hfg Hvoff Hff HLB HIr]
+  ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
+  · iintro %_; itrivial
+  wp_apply (bootstrapBackend.spec_fresh hBack cfg N γ.cl Lk Ir (fun _ _ => iprop(True)) Hlen Hcok Hwb Hdb
+      bootQMono_true) $$ [Hfg Hvoff Hff HLB HIr HQt]
     as %bkl %berr ⟨%Hberr, %bk, %γA, %cil, %d, %D, Hbk, %Hbk0, Hrows, Hnew, Hwbt⟩
-  · iframe Hfg Hvoff Hff Htp HLB HIr; iframe #
+  · iframe Hfg Hvoff Hff Htp HLB HIr HQt; iframe #
   subst Hberr
   wp_auto
   iunfold bootBackendRows at Hrows
