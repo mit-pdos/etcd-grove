@@ -26356,3 +26356,34 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   name `isServer`). Either moves axioms beyond the four §13.7 ones (the brief's expectation for part 1).
 - **Decision.** Pending: coordinator-E on Finding 8 (the order), 8b (the lend flag and where the thread keeps its half) and
   where `γw` lives.
+- **Decision (coordinator-E #84 7523789479).** (1) Finding 8: gap (ii) runs in Go's order; `ci_swap_auG` lends (takes
+  `consLk s ==∗ consLk s' ∗ X`), `au_restore_tie_link` re-forms the link at `s'` from `applySnapshot`'s `p ≤ idx`; the window's
+  commits are the new backend's (`lessor.Recover`'s); supersedes the old lend direction. (2) Finding 8b: the lend flag, named
+  `γlend` (`γl` is lease-timing's lessor epoch ghost), its half `lendHalf … false` in `srvBeOwn`; internal, no further ruling.
+  (3) `γw`: (F), a field of `ReqNames`, allocated before `bootstrap`. Proceed with B2 as one unit.
+- **Final texts (B2; before the Lean edits).** Before → after:
+  - `SrvLink.lean`: `structure SrvLate` gains `γlend : GName` (its `Pos.Countable` encoding gains it). New
+    `lentAt (nm : SrvLate) (s : ApplyState) : IProp GF := iprop(⌜s.pending = false⌝ ∗ ghostVar nm.γlend (1 : Qp).half true)`;
+    new `lendHalf (γw : GName) (b : Bool) : IProp GF := iprop(∃ nm : SrvLate, latePub γw nm ∗ ghostVar nm.γlend (1 : Qp).half b)`.
+    `srvLink γ γw`'s live part `fun s => iprop(∃ nm, latePub γw nm ∗ ixLinkAt γ nm s)` → `fun s => iprop(∃ nm, latePub γw nm ∗
+    ((ixLinkAt γ nm s ∗ ghostVar nm.γlend (1 : Qp).half false) ∨ lentAt nm s))`; boot part unchanged. The link's lemmas take
+    the lent arm (kept by the steps at `pending = false` that keep `pending`, refuted by the guard at `pending = true`, refuted
+    by `lendHalf γw false` at the hook); new `srvLink_lend` (the swap's wand), `srvLink_relink_restore` (the restore's
+    re-form), `lkStepR_srvLink_hook` (`lendHalf γw false ∗ consLk s ⊢ |==> lendHalf γw false ∗ consLk s'`).
+  - `InvApply.lean` (theorems): `ci_swap_auG`'s argument `(if bt then True else consLk γ Lk s')` → `(if bt then True else
+    ∀ s0, consLk γ Lk s0 ==∗ consLk γ Lk s' ∗ X)`, `Φ`'s premise gains `X` (`ci_swap_auR` at `X := True` with the trivial wand
+    for `TLink.triv`; new `ci_swap_auRL` for any link); `hook_set_au`'s `hL : lkStep γ Lk True s s'` → `hL : R ∗ consLk γ Lk s ⊢
+    |==> R ∗ consLk γ Lk s'` with `R` (default `True`) taken and given back to `Φ`.
+  - `InvRequest.lean`: `structure ReqNames` gains `lw : GName` (the server's late slot, `srvLink`'s `γw`). New (SrvLink.lean)
+    `srvLateFresh (ρ : ReqNames) : IProp GF := dghostVar ρ.lw (DFrac.own 1) (none : Option SrvLate)`, allocated with the
+    member's names (`srvMemberBoot_allocK`'s post gains it) and in `NewServer`'s/`NewServerR`'s preconditions
+    (`"Hlw" ∷ srvLateFresh ρ`, among "the names chosen before the call, fresh").
+  - `InvApplier.lean`: `srvEnvOk s γ ci E cl` → `srvEnvOk s γ ci E cl (γr : SrvRaft) (γw : GName)`, its window clause
+    `E.win = none ∧ E.stq = (1 : Qp).half.half ∧ E.NxT = E.Nx` → `E.win = none ∧ E.stq = (1 : Qp).half.half.half ∧
+    E.NxT = srvNxT γr γw` (the stq ¼ → ⅛ entry, applied); `srvBeOwn s E` / `srvBeOwnLent s E` → `srvBeOwn s E γw` /
+    `srvBeOwnLent s E γw`, each `∗ lendHalf γw false`; `isServer`/`isServerM`/`srvFieldsAt(M)`: `isServerCI s γ ci γr.raft.raft.cl`
+    → `isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗ srvLatePub ρ.lw γr E` (new, SrvLink.lean:
+    `srvLatePub γw γr E := ∃ nm, latePub γw nm ∗ ⌜nm.γs = E.γs ∧ nm.γk = γr.kv ∧ nm.pre = γr.raft.pre ∧ nm.ai0 = γr.raft.ai0⌝`),
+    `srvEnvOk … ρ.raft.raft ρ.lw`; the server's `apply.KChan.triv` → `srvChan γ ρ.lw` (`srvApplyKVW`, `applierFor` at the
+    server, `EtcdServer__applyConfChange`'s Spec text).
+  - The server's `AEnv` literals `stq := ¼` → `⅛`, `NxT := Nx` → `srvNxT γ ρ.lw`; `envAus_tie` → `envAus_tie_link`.
