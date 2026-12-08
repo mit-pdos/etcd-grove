@@ -26222,3 +26222,30 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (3) `srvBeHooked`'s `Pf` is the default everywhere: a real instance needs the NewServer and applySnapshot specs to state
   `isServer(M)` at `Pf := srvOutK k` (Spec files; the lease's step 4). (4) 4a′ (the `γq` authority in `metaTMR`) not done.
 - **Decision.** coordinator-E #84 7518699000 (cut (C)); `/shared/tmp/coord-03/d6-r2-cuts.md` §3.
+## 2026-12-08 — d6 round (B) B1 built: (D1) `txn.delAUW`'s never-done premise, (R-a) `revokeClause` in (S)'s shape, P1 and the KV close with (α) at `KChan.triv` (branch `d6-r2/2026-12-08`; coordinator-E #84 7521333242)
+
+- **(D1) Spec.** `txn.delAUW`/`txn.delAU` (`Proof/.../etcdserver/txn/ApiVocab.lean`), `txn.DeleteRange.spec`
+  (`Spec/.../etcdserver/txn/DeleteRange.lean`). SpecPlan: not edited (it states the pre-(S) order; to converge when the plan is
+  next revised).
+- **(D1) Defect.** (α) (entry "d6 Finding 4 closure", Finding 7) asks `applierV3backend.DeleteRange` for
+  `∃ oc, chainStep backendStep .backend rq log oc ∧ oc.logAfter log = commitLog log pend` at every commit `delAUW` offers;
+  at `ok = false` (the `PrevKv` range read's context error) the commit is empty, and `backendStep`'s delete case commits
+  `delChanges …`, so the fact is false where the range has keys. The context error is excluded at the apply thread's
+  context (`nd = true`), but `delAUW` gave the applier no way to know that at the commit.
+- **(D1) Evidence.** txn's proof reaches the `ok = false` commit only in `txn.deleteRange`'s error arm, whose post has
+  `nd = false` (`Proof/.../txn/DeleteRange.lean`, the `Hne` case).
+- **(D1) Change (before → after).** `txn.delAUW (γ) (w) (o) (I) (P Q) (R)` → `txn.delAUW (γ) (w) (nd : Bool) (o) (I) (P Q) (R)`,
+  its `∀ ok : Bool, lease.winWit … -∗ Q -∗ txn.commitAU …` → `∀ ok : Bool, ⌜ok = false → nd = false⌝ -∗ lease.winWit … -∗ Q -∗
+  txn.commitAU …`; `txn.delAU γ o I P Q R` → `txn.delAU γ nd o I P Q R`; `txn.DeleteRange.spec`'s `txn.delAUW γ w o I P Q R` →
+  `txn.delAUW γ w nd o I P Q R`. `txn.delAUW`, `txn.DeleteRange.spec`: reached by no axiom (scan of round (B)); no fingerprint
+  moves.
+- **(D1) Decision.** coordinator-E #84 7521333242: (D1), the entry before the edit, no fingerprint moves.
+- **(R-a) Change.** As written in the entry "d6 Finding 4 closure", Finding 6, (R-a) (`revokeClause`, `apply/Contracts.lean`):
+  `Post` dropped from the quantifier, `csContractA (Pk B) f Pre Q Post` → `Pre ∗ mvcc.api.hookRun (Pk B) f Pre Q`, the live
+  update's payload `winWit … -∗ auEnd γ σ₀ dels Y` → `winWit … -∗ Q -∗ auEnd γ σ₀ dels iprop(|={⊤}=> Pk B ∗ Y)`, the live arm's
+  `Y ∗ Post ∗ …` → `Y ∗ …`. `revokeClause_of_lessorInv` becomes a pass-through. Reached by the four §13.7 axioms only.
+- **(R-a) Decision.** coordinator-E #84 7521333242: (R-a); its moves join (B)'s review.
+- **P1 and the KV close.** The texts of the entries "d6 a5 P1 (envAus argument)" and "d6 Finding 4 closure" ((b) with (α)),
+  with the accepted adjustments: `Ch` explicit after `E` everywhere, no default (`envAus E Ch` included); `mPre` kept, new
+  `mPreK` (in `deletePre`, `revokePre`); `mPreAt` changed in place; `c rq log` in the close, with the inclusion
+  `chainStep B c ⊆ chainStep B (.auth on c)` at each wrapper. Every instance at `KChan.triv`.
