@@ -91,7 +91,7 @@ the temporary's claim. -/
 theorem durCreate_osAUnc (γ : DurGS) (f : DFile) (p : DurPhys) :
     ⊢ durInv (GF := GF) γ f -∗ durPhys γ p -∗
       osAUnc (osNames f.J (.only [f.tb]) (DFrac.own (1 : Qp).half) p.ht)
-        (crOut f.J f.tb p.ht (DFrac.own (1 : Qp).half))
+        (crOut f.J (.only [f.tb]) f.tb p.ht (DFrac.own (1 : Qp).half))
         (fun o => durPhys γ { p with ht := crHt f p.ht o }) := by
   iintro #Hinv Hp
   iapply osAUnc_coiter _ _ _ (durPhys γ p) $$ [] Hp
