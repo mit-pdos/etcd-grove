@@ -226,12 +226,15 @@ theorem phOkS_note {st st' : OsState} {j : Ino} {x : DirPhS} {df : OsDirFd} {o :
     | reading u s r =>
       simp only [PhOkS, hr] at h
       simp only [OsDirFd.note, hr, PhOkS]
-      obtain ⟨h1, h2, h3⟩ := h
-      refine ⟨by rw [hlog]; simp; omega, fun b hb => ?_, fun hn b hb => ?_⟩
+      obtain ⟨h1, h2, hus, h3⟩ := h
+      refine ⟨by rw [hlog]; simp; omega, fun b hb => ?_, fun b hb => ?_, fun hn b hb => ?_⟩
       · simp only [Bool.or_eq_true, decide_eq_true_eq] at hb
         rcases hb with hb | hb
         · exact h2 b hb
         · exact hadd _ b hb
+      · simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+        simp only [Bool.or_eq_true]
+        exact .inl (hus b hb.1)
       · have hnw : ∀ b, N.Mem b → ¬ o.Writes j b := fun b hb hw =>
           hn st.fs.metaLog.length ⟨o, s0⟩ h1 (by rw [hlog]; simp) b hb hw
         have hold := h3 (fun x e hx he => hn x e hx (by

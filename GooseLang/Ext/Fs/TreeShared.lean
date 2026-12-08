@@ -575,7 +575,8 @@ theorem wp_osDirReadNextS (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0 : N
               osDirFdS (L := L) fd j (.reading N r0' (b :: rs))) ∨
            (⌜v = rdEnd ∧ ∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs⌝ ∗
               osDirFdS (L := L) fd j .done) ∨
-           (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e⌝ ∗ osDirFdS (L := L) fd j (.reading N r0' rs)))) -∗
+           (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e ∧ (FsNoErrIno → e = ENOENT)⌝ ∗
+              osDirFdS (L := L) fd j (.reading N r0' rs)))) -∗
         Φ v) -∗
       WP (ExternalOp fsExt.name "DirReadNext" (Val (#fd))) @ s; E {{ Φ }} :=
   wp_osDirReadNextS' R fd j N r0 rs fresh dq h hfr hr0 hE hE' Φ
@@ -598,7 +599,7 @@ theorem wp_osDirReadNextChildS (R : Roots) (fd : w64) (d b : GoString) (jp J : I
               osDirFdS (L := L) fd J (.reading N r0' (b :: rs))) ∨
            (⌜v = rdEnd ∧ ∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs⌝ ∗
               osDirFdS (L := L) fd J .done) ∨
-           (∃ e : w64, ⌜e ≠ 0 ∧ e ≠ ENOENT ∧ v = rdErr e⌝ ∗
+           (∃ e : w64, ⌜e ≠ 0 ∧ e ≠ ENOENT ∧ v = rdErr e ∧ (FsNoErrIno → e = ENOENT)⌝ ∗
               osDirFdS (L := L) fd J (.reading N r0' rs)))) -∗
         Φ v) -∗
       WP (ExternalOp fsExt.name "DirReadNext" (Val (#fd))) @ s; E {{ Φ }} := by
@@ -624,7 +625,7 @@ theorem wp_osDirReadNextChildS (R : Roots) (fd : w64) (d b : GoString) (jp J : I
   · ileft; iexact Hv
   · iright; ileft; iexact Hv
   · iright; iright; iexists e; iframe Hfd; ipureintro
-    exact ⟨he.1, fun h0 => he.2.2 h0, he.2.1⟩
+    exact ⟨he.1, fun h0 => he.2.2.1 h0, he.2.1, he.2.2.2⟩
 
 /-- **One step of a blind read of a shared directory fd** (no claim): a valid name, the end, or an
 errno. -/
@@ -633,7 +634,8 @@ theorem wp_osDirReadNextBlind (R : Roots) (fd : w64) (j : Ino) (ph : DirPhS) (hp
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osDirFdS (L := L) fd j ph -∗
       (∀ v, ((∃ b, ⌜v = rdName b ∧ NameOk b⌝ ∗ osDirFdS (L := L) fd j (.reading (.only []) 0 [])) ∨
           (⌜v = rdEnd⌝ ∗ osDirFdS (L := L) fd j .done) ∨
-          (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e⌝ ∗ osDirFdS (L := L) fd j (.reading (.only []) 0 []))) -∗
+          (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e ∧ (FsNoErrIno → e = ENOENT)⌝ ∗
+            osDirFdS (L := L) fd j (.reading (.only []) 0 []))) -∗
         Φ v) -∗
       WP (ExternalOp fsExt.name "DirReadNext" (Val (#fd))) @ s; E {{ Φ }} :=
   wp_osDirReadNextBlind' R fd j ph hph hE hE' Φ

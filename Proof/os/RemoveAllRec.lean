@@ -501,7 +501,7 @@ theorem os.model.wp_removeAllFrom_subDir (n : Nat) (ih : os.rmSubSpec (GF := GF)
         exact ⟨fun h0 => absurd rfl h0, fun _ h => by cases h⟩
       rotate_left
       -- an error
-      obtain ⟨he, rfl, hgo⟩ := hv
+      obtain ⟨he, rfl, hgo, -⟩ := hv
       try wp_auto
       by_cases he4 : e = W64 4
       · rw [decide_eq_true he4]

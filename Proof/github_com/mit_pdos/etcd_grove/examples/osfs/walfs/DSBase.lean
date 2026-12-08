@@ -124,10 +124,10 @@ theorem wp_readNamesS (d : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp
     ileft; ipureintro; rfl
   subst herr
   (try wp_auto)
-  wp_apply os.File.Readdirnames.wp_dirS f fd d (DFrac.own 1) R j N dqn h _ (by decide)
-    $$ [Hinv Hsi Hf Hoff Hfd Hn] as %sl %err ⟨Hf, Hn, Hr⟩
+  wp_apply os.File.Readdirnames.wp_dirS f fd d (DFrac.own 1) R dq j N dqn h _ (by decide)
+    $$ [Hinv Hsi Hf Hoff Hfd Hn Hp] as %sl %err ⟨Hf, Hn, Hp, Hr⟩
   · iframe; isplitl [] <;> iassumption
-  icases Hr with (⟨%names, %hn, Hsl, Hfd⟩ | ⟨⟨%e, %he, Hpe⟩, %r0, %rs, Hfd⟩)
+  icases Hr with (⟨%names, %hn, Hsl, Hfd⟩ | ⟨⟨%e, %he, Hpe, -⟩, %r0, %rs, Hfd⟩)
   · obtain ⟨rfl, hok, hmem, hcnt, -⟩ := hn
     (try wp_auto)
     wp_apply os.File.Close.wp_dirS f fd d j _ $$ [Hinv Hf Hfd] as %e -

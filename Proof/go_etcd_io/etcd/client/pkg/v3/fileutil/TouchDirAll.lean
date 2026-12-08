@@ -452,7 +452,7 @@ theorem fileutil.CreateDirAll.wp_proof (hT : fileutil.TouchDirAll.spec (GF := GF
     · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1⟩
     iexact Hc
   · cases e with
-    | nil => exact absurd rfl he
+    | nil => exact absurd rfl he.1
     | ok e =>
       wp_auto
       iapply HΦ
