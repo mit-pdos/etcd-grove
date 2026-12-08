@@ -15,6 +15,27 @@ closes the `KV-DEP: §10` `sorry` of `EtcdServer.revokeExpiredLease.wp_proof` wi
 without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrimary.wp_proof` proves.
 
 **Revisions.**
+- r9 (2026-12-08, step 4 session "s4lease, option (b)"): **the refresh's floor premise is gone; the pile-up loop
+  invariant is blocked on the sort's mixed comparisons.** Done (ledger entry): `time.Time.Add.monoSpec` states the kept
+  reading without wrap (`sint.Z t'.ext' = sint.Z t.ext' + sint.Z d`, proved over Perennial's translation);
+  `Lease.refresh.spec`'s post gains, under `ClockStepSat ReadingCond`, `e'.hasMono → sint.Z e'.ext' + sint.Z a.s =
+  sint.Z a.mono + S ∧ S < MaxInt64` (`S` the refresh's saturating sum; from `Now()`'s `ext = mono − startNano ≥ 1`,
+  `startNano + 1 = nanoOf mono0` of an earlier reading, `0 < mono < 2^62`); `promote_entry_floor` takes `S < MaxInt64`
+  in place of `0 ≤ D`, `0 ≤ ttl`, `D + ttl·10⁹ ≤ MaxInt64` and the readings' order (`promote_DT_cap` removed). `D ≥ 0`
+  is not needed (and the server's `leaseD` is positive anyway, `leaseD_pos`). **Not done, and why:** §2.2's sort on
+  `wp_gapLess` needs, besides `Remaining`'s exact monotonic value (its post today gives only `remainingLb`'s
+  `0 < d → hasMono → r < ext + s`; §2.1's `+ ∃ mono, … d = ext' + s − mono` is unmade; the proof has
+  `d = subMonoOf ext (nanoOf mono − s)` in hand), keys for the leases without a monotonic reading. Point 5 (§6)
+  showed their comparisons with a monotonic lease are consistent ("mono first") only when every monotonic lease's
+  remaining time is below `W ≈ 1.0·10^18` ns, which needs `D` small and a TTL cap that holds of `Recover`ed leases
+  too; option (b) removes the sum's premise but not this one. With (b) and no such bound, `Promote.spec`'s arbitrary
+  `d` (or a `Recover`ed TTL over 32 years) makes large monotonic leases whose order against no-mono leases depends on
+  the wall clock, so the floor's case 2 is unprovable for them (point 5's second option). To decide (coordinator):
+  (i) a bound `0 ≤ D ≤ W − 946080000·10^9`-ish (from `leaseD` and etcd-dist's extension) in `Promote.spec` or the
+  server's tie, plus the TTL cap in `lessorMu` (Grant's 946080000; `Recover`'s bucket TTLs), then `wp_gapLess`
+  generalized to the two-class order; or (ii) the floor only for the consistent class, the others excluded from the
+  promises. Either way the wall-clock facts of a no-mono `Remaining` (`Until`/`Sub` on the wall, Perennial's specs
+  give none) are needed for "mono first".
 - r8 (2026-12-08, step 4 session "s4lease, (P1)"; coordinator-E #84 7532176176: **(P1) confirmed, (P2) rejected**;
   Q1 yes: the tie is `xS3 → xTie …` with `xS3` the very definition `Remaining.spec`'s hypothesis uses, moved to a
   defs module and `Remaining.spec` restated over it, ledger lines before the mints' posts change; Q3 yes: `Recover.spec`

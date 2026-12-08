@@ -29138,3 +29138,29 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Axioms.** No axiom's statement text changes; `Promote.spec`'s does, so the deep fingerprints that reach it move
   (M6's packet).
 - **Decision.** Coordinator-E #84 7532176176: (P1), in place.
+
+## 2026-12-08: `Lease.refresh.spec` says a monotonic expiry's sum did not saturate (under S3), and `time.Time.Add.monoSpec` that a kept reading did not wrap (lease-timing, #90 option (b) for `Promote`'s floor)
+
+- **Spec.** `lease.Lease.refresh.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/Lease__refresh.lean`) and
+  `time.Time.Add.monoSpec` (`Spec/time/Time__AddMono.lean`).
+- **Defect.** `Promote`'s floor for a piled lease (`promote_entry_floor`, `LessorTime.lean`) needed `D + ttl·10⁹ ≤
+  MaxInt64` (`D` the promote extension), which no spec gives (`Promote.spec`'s `d` is any `int64`, the lessor keeps no
+  TTL cap of a `Recover`ed lease). The floor is needed only for an expiry with a monotonic reading, and Go keeps that
+  reading only when `t.ext + d` does not wrap (`Time.Add`: `te := t.ext + int64(d)`, stripped on overflow); a reading
+  of `Now()` is `ext = mono − startNano ≥ 1`, so a saturated sum (`MaxInt64`) always strips it. Neither spec said so:
+  `monoSpec` gave the kept reading only as a 64-bit word (`t'.ext = t.ext + d`, which a wrapped sum also satisfies), and
+  `refresh.spec` only `hasMono → ext' = mono − s + W64 sum`.
+- **Evidence.** Go's `time.Time.Add` (`time/time.go`, the overflow check before `t.ext = te`); Perennial's translation,
+  `Proof/time/AddMonoInterim.lean` (the kept branch is the one where that check is false); `startNano + 1 =
+  nanoOf mono0` of a reading of this boot (Perennial's `time.isPkgInit_startNano`, `61b3c582c`); S3's `ReadingCond`
+  (`0 < mono < 2^62`, `readingCond_mono`).
+- **Change (as made).** `monoSpec`'s post `t'.hasMono → t.hasMono ∧ t'.ext' = t.ext' + d` → `t'.hasMono → t.hasMono ∧
+  t'.ext' = t.ext' + d ∧ sint.Z t'.ext' = sint.Z t.ext' + sint.Z d`. `refresh.spec`'s post gains `⌜ClockStepSat
+  Clock.ReadingCond → e'.hasMono = true → sint.Z e'.ext' + sint.Z a.s = sint.Z a.mono + S ∧ S < maxI64⌝` with `S =
+  addDurationSatZ (sint.Z d) (ttlDurationZ …)`, the sum of the existing conjunct: under S3 a monotonic expiry is
+  exactly the reading plus an unsaturated sum, so a saturated sum gives an expiry without a monotonic reading (the
+  tie's no-monotonic arm). Conditional on S3, as every use of the tie is (r7, Q1); no premise added anywhere.
+  `promote_entry_floor` takes `S < maxI64` instead of `0 ≤ D`, `0 ≤ ttl`, `D + ttl·10⁹ ≤ MaxInt64` and the readings'
+  order (`promote_DT_cap`, option (a)'s cap, removed).
+- **Axioms.** No axiom's statement changes. `refresh.spec`'s text does, so the deep fingerprints that reach it move.
+- **Decision.** Coordinator (s4lease brief, 2026-12-08): option (b), no premise on `Promote.spec`.

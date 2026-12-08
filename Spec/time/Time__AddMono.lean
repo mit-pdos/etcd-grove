@@ -30,13 +30,15 @@ variable [package_sem : time.Assumptions]
 
 /-- **`t.Add(d)` with its monotonic reading**: a result carrying a monotonic reading comes from a `t`
 carrying one, and its reading is `t`'s plus `d` (`ext`, 64-bit, Go's `te := t.ext + int64(d)` kept only
-when it does not wrap). -/
+when it does not wrap): as words, and as signed integers, with no wrap (2026-12-08, ledger: a saturated sum
+strips the reading). -/
 abbrev time.Time.Add.monoSpec : Prop :=
   ∀ (t : time.Time) (d : time.Duration),
     {{ (True : IProp GF) }}
       (App (Val (t @!! time.Time.ty @!! go!"Add")) (Val #d))
     {{ (t' : time.Time), RET #t';
-        ⌜t'.hasMono = true → t.hasMono = true ∧ t'.ext' = t.ext' + d⌝ }}
+        ⌜t'.hasMono = true → t.hasMono = true ∧ t'.ext' = t.ext' + d ∧
+          sint.Z t'.ext' = sint.Z t.ext' + sint.Z d⌝ }}
 
 end spec
 

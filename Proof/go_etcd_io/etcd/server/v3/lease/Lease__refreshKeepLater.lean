@@ -106,7 +106,7 @@ theorem lease.Lease.refreshKeepLater.wp_proof
     iframe HQ
     ipureintro
     intro h
-    obtain ⟨h1, h2⟩ := Hadd h
+    obtain ⟨h1, h2, -⟩ := Hadd h
     rw [h2, Hmono h1]
 
   · (try wp_auto)
@@ -128,7 +128,7 @@ theorem lease.Lease.refreshKeepLater.wp_proof
     iframe HQ
     ipureintro
     intro h
-    obtain ⟨h1, h2⟩ := Hadd h
+    obtain ⟨h1, h2, -⟩ := Hadd h
     rw [h2, Hmono h1]
 end proof
 

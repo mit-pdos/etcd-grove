@@ -7,6 +7,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
 public import Proof.go_etcd_io.etcd.server.v3.lease.SatArith
+public import GooseLang.Ext.Clock.EnvAssumption
 
 @[expose] public section
 
@@ -32,7 +33,11 @@ runs at it (its linearization point), and the post gives the reading as the anch
 expiry `e'` (`leaseAnchor (some a)`: the reading `a.mono` at real time `a.τ`, and `startNano` `a.s`),
 with `Q a.τ a.mono`: the real time at which the clock reaches `e'` is at
 least `realExpiry e' (some a)`. (lease-fix10, 2026-12-08) The duration added is `extend` plus the remaining TTL
-in nanoseconds, saturated at the `int64` bounds (`addDurationSatZ`, `ttlDurationZ`), not wrapped. -/
+in nanoseconds, saturated at the `int64` bounds (`addDurationSatZ`, `ttlDurationZ`), not wrapped. (2026-12-08,
+ledger, #90 option (b)) Under S3's restriction of the clock (`ClockStepSat ReadingCond`), a new expiry with a
+monotonic reading is, as an integer, the reading plus that sum (its monotonic value `ext' + s` is `a.mono + S`), and
+the sum is not saturated (`S < MaxInt64`): Go's `Time.Add` strips the reading when `ext + S` overflows, and `ext =
+mono − startNano ≥ 1`. So a saturated sum leaves the expiry without a monotonic reading. -/
 abbrev lease.Lease.refresh.spec : Prop :=
   ∀ (l : Loc) (d : _root_.Perennial.time.Duration) (r t : w64) (dq1 dq2 : DFrac)
     (e : _root_.Perennial.time.Time) (Q : Nat → w64 → IProp GF),
@@ -46,7 +51,11 @@ abbrev lease.Lease.refresh.spec : Prop :=
         lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e' ∗ leaseAnchor (some a) ∗ Q a.τ a.mono ∗
         ⌜e'.hasMono = true →
           e'.ext' = a.mono - a.s +
-            W64 (addDurationSatZ (sint.Z d) (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))))⌝ }}
+            W64 (addDurationSatZ (sint.Z d) (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))))⌝ ∗
+        ⌜ClockStepSat Clock.ReadingCond → e'.hasMono = true →
+          sint.Z e'.ext' + sint.Z a.s = sint.Z a.mono +
+              addDurationSatZ (sint.Z d) (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))) ∧
+            addDurationSatZ (sint.Z d) (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))) < maxI64⌝ }}
 
 end spec
 

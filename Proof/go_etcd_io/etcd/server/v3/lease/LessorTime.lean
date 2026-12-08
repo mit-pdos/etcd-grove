@@ -502,20 +502,34 @@ theorem addDurationSatZ_cases (a b : Int) :
   · rw [if_pos h]; exact .inl ⟨rfl, by omega⟩
   · rw [if_neg h]; simp only [maxI64, minI64] at *; omega
 
-/-- **The saturated refresh is not below the floor** (lease-fix10, `notes/lease-fix10-int-delay.md`): a lease refreshed
-at the reading `t` by `addDurationSat(delay, D)` (`Promote`'s pile-up, `ls:589`), the refresh adding the TTL's
-`TT = ttlDuration(ttl)` saturated (`addDurationSatZ`, `Lease.refresh.spec`), with `delay` either saturated
-(`promoteDelay`'s `math.MaxInt64`) or at least `s − t` (`pile_floor_case1`/`_case2`: the window's floor), reaches at
-least `s + D + TT`, as integers. Its premise `D + TT ≤ MaxInt64` is the first loop's refresh not saturating.
-Saturation only makes the expiry later (`addDurationSatZ_cases`: saturated, exact, or clamped below, which the floor
-excludes). -/
-theorem promote_sat_ge {s t delay D TT : Int} (hD : 0 ≤ D) (hT : 0 ≤ TT) (hDT : D + TT ≤ maxI64)
-    (hst : s ≤ t) (hd : delay = maxI64 ∨ s ≤ t + delay) :
+/-- `MaxInt64` absorbs in `addDurationSat` (a saturated duration stays saturated). -/
+theorem addDurationSatZ_absorb_left (b : Int) : addDurationSatZ maxI64 b = maxI64 := by
+  unfold addDurationSatZ; rw [if_pos (.inl rfl)]
+
+theorem addDurationSatZ_absorb_right (a : Int) : addDurationSatZ a maxI64 = maxI64 := by
+  unfold addDurationSatZ; rw [if_pos (.inr rfl)]
+
+/-- **The unsaturated refresh is not below the floor** (lease-fix10, `notes/lease-fix10-int-delay.md`; #90 option
+(b)): a lease refreshed at the reading `t` by `addDurationSat(delay, D)` (`Promote`'s pile-up, `ls:589`), the refresh
+adding the TTL's `TT` saturated (`addDurationSatZ`, `Lease.refresh.spec`), with `delay` either saturated
+(`promoteDelay`'s `math.MaxInt64`) or at least `s − t` (`pile_floor`: the window's floor), reaches at least `s + D +
+TT`, as integers, when the sum is not saturated (`< MaxInt64`: `Lease.refresh.spec` gives it, under S3, of an expiry
+with a monotonic reading). An unsaturated sum is at least the exact one (a clamp at `MinInt64` only raises it), and a
+saturated `delay` saturates the sum. -/
+theorem promote_sat_ge {s t delay D TT : Int}
+    (hns : addDurationSatZ (addDurationSatZ delay D) TT < maxI64)
+    (hd : delay = maxI64 ∨ s ≤ t + delay) :
     s + D + TT ≤ t + addDurationSatZ (addDurationSatZ delay D) TT := by
+  have hx : addDurationSatZ delay D ≠ maxI64 := by
+    intro h; rw [h, addDurationSatZ_absorb_left] at hns; exact Int.lt_irrefl _ hns
+  have hd' : s ≤ t + delay := by
+    rcases hd with hd | hd
+    · exact absurd (show addDurationSatZ delay D = maxI64 by rw [hd]; exact addDurationSatZ_absorb_left D) hx
+    · exact hd
   have h1 := addDurationSatZ_cases delay D
-  generalize addDurationSatZ delay D = x at h1 ⊢
+  generalize addDurationSatZ delay D = x at h1 hns hx ⊢
   have h2 := addDurationSatZ_cases x TT
-  generalize addDurationSatZ x TT = y at h2 ⊢
+  generalize addDurationSatZ x TT = y at h2 hns ⊢
   simp only [maxI64, minI64] at *
   omega
 
@@ -531,34 +545,29 @@ theorem addDurationSatZ_zero_left {D : Int} (hD : 0 ≤ D) (hDm : D ≤ maxI64) 
 /-- **A `.promote` entry meets L1's floor** (`floorOk`, `notes/lease-stage-b.md` §2.2; the real-time form by
 `reachBound_floor`): its anchor `x.a` (the refresh's reading) within the drift bound of the epoch's start `s`
 (`epochStart`'s `(ms, τs)`), its bound its anchor's (`entryOk`), its monotonic value the anchor's plus the refresh's
-saturated sum (`Lease.refresh.spec`: `ext' + s = mono + addDurationSatZ d (ttlDuration ttl)`, with `d =
-addDurationSat(delay, D)`; the first loop: `addDurationSatZ_zero_left`), `D ≥ 0`, the TTL non-negative, the premise
-`D + ttl·10^9 ≤ MaxInt64` (so `ttlDuration ttl = ttl·10^9`), the readings ordered, and `delay`
-saturated or at least `s − t` (the window's floor, `pile_floor_case1`/`_case2`). The readings need no bound:
-saturation only makes the expiry later. -/
+sum (`Lease.refresh.spec`: `ext' + s = mono + addDurationSatZ d (ttlDuration ttl)`, with `d = addDurationSat(delay,
+D)`; the first loop: `addDurationSatZ_zero_left`), that sum not saturated (#90 option (b): `Lease.refresh.spec` gives
+it, under S3, of every expiry with a monotonic reading, the only ones that need the floor; a saturated sum leaves the
+expiry in the tie's no-monotonic arm), and `delay` saturated or at least `s − t` (the window's floor, `pile_floor`).
+No bound on `D`, the TTL or the readings: an unsaturated sum is at least the exact one, and the TTL's duration is not
+saturated either (`MaxInt64` absorbs), so it is `ttl·10⁹` or a clamp above it. -/
 theorem promote_entry_floor {s : w64 × Nat} {D delay : Int} {x : XEntry}
     (hd : driftOk s x.a) (hok : entryOk x)
     (hm : x.m = sint.Z x.a.1 + addDurationSatZ (addDurationSatZ delay D) (ttlDurationZ x.t))
-    (hD : 0 ≤ D) (ht0 : 0 ≤ x.t) (hDT : D + x.t * 1000000000 ≤ maxI64)
-    (hst : sint.Z s.1 ≤ sint.Z x.a.1) (hdel : delay = maxI64 ∨ sint.Z s.1 ≤ sint.Z x.a.1 + delay) :
+    (hns : addDurationSatZ (addDurationSatZ delay D) (ttlDurationZ x.t) < maxI64)
+    (hdel : delay = maxI64 ∨ sint.Z s.1 ≤ sint.Z x.a.1 + delay) :
     floorOk (s.2 : Rat) D x := by
-  have hTT : ttlDurationZ x.t = x.t * 1000000000 := by
-    simp only [ttlDurationZ, clampI64, maxI64, minI64] at *
-    omega
-  have hge := promote_sat_ge (s := sint.Z s.1) (t := sint.Z x.a.1) (delay := delay) (D := D)
-    (TT := x.t * 1000000000) hD (by omega) hDT hst hdel
-  rw [hTT] at hm
+  have hge := promote_sat_ge (s := sint.Z s.1) (t := sint.Z x.a.1) (D := D) hns hdel
+  have hTT : x.t * 1000000000 ≤ ttlDurationZ x.t := by
+    apply Classical.byContradiction; intro hc
+    have hT : ttlDurationZ x.t = maxI64 := by
+      simp only [ttlDurationZ, clampI64, maxI64, minI64] at *
+      omega
+    rw [hT, addDurationSatZ_absorb_right] at hns
+    exact Int.lt_irrefl _ hns
   unfold floorOk
   rw [hok]
-  have := reachBound_floor (D := D) (T := x.t * 1000000000) (x := x.m) hd (by rw [hm]; omega)
-  exact this
-
-/-- **The premise `D + ttl·10^9 ≤ MaxInt64` from fix12's cap**: a TTL at most `MaxLeaseTTL` (946080000 s) and `D` at
-most `MaxInt64 − 946080000·10^9` (about 8.28·10^18 ns, 262 years; etcd-dist's `LeasePromoteExtension = 0` gives the
-default `D = 10^9`, `config.leaseD`). -/
-theorem promote_DT_cap {D t : Int} (hD : D ≤ 9223372036854775807 - 946080000 * 1000000000)
-    (ht : t ≤ 946080000) : D + t * 1000000000 ≤ maxI64 := by
-  unfold maxI64; omega
+  exact reachBound_floor (D := D) (T := x.t * 1000000000) (x := x.m) hd (by rw [hm]; omega)
 
 /-! ### `Promote`'s pile-up window (the loop invariant's arithmetic; #90 r7 (P1), §2.2) -/
 

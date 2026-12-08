@@ -51,9 +51,11 @@ theorem time.Time.Add.interim_mono_wp_proof : time.Time.Add.monoSpec (GF := GF) 
           Bool.false_eq_true] at h; done)
       | (have h' : tv'.hasMono = true := h
          obtain ⟨hm, he⟩ := Ha1 h'
-         refine ⟨hm, ?_⟩
-         show tv'.ext' + d = t.ext' + d
-         rw [he])
+         refine ⟨hm, ?_, ?_⟩
+         · show tv'.ext' + d = t.ext' + d
+           rw [he]
+         · show sint.Z (tv'.ext' + d) = sint.Z t.ext' + sint.Z d
+           rw [← he]; word)
   · wp_if_destruct
     · have hn : 0 ≤ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000))) + W32 1000000000) ∧ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000))) + W32 1000000000) < 2 ^ 30 := by word
       wp_apply time.Time.wp_addSec $$ [$t] as %tv' ⟨t, %Ha1, -⟩
@@ -69,9 +71,11 @@ theorem time.Time.Add.interim_mono_wp_proof : time.Time.Add.monoSpec (GF := GF) 
             Bool.false_eq_true] at h; done)
         | (have h' : tv'.hasMono = true := h
            obtain ⟨hm, he⟩ := Ha1 h'
-           refine ⟨hm, ?_⟩
-           show tv'.ext' + d = t.ext' + d
-           rw [he])
+           refine ⟨hm, ?_, ?_⟩
+           · show tv'.ext' + d = t.ext' + d
+             rw [he]
+           · show sint.Z (tv'.ext' + d) = sint.Z t.ext' + sint.Z d
+             rw [← he]; word)
     · have hn : 0 ≤ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000)))) ∧ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000)))) < 2 ^ 30 := by word
       wp_apply time.Time.wp_addSec $$ [$t] as %tv' ⟨t, %Ha1, -⟩
       rw [time.Time.hasMono_setNsec t _ hn.1 hn.2] at Ha1
@@ -86,9 +90,11 @@ theorem time.Time.Add.interim_mono_wp_proof : time.Time.Add.monoSpec (GF := GF) 
             Bool.false_eq_true] at h; done)
         | (have h' : tv'.hasMono = true := h
            obtain ⟨hm, he⟩ := Ha1 h'
-           refine ⟨hm, ?_⟩
-           show tv'.ext' + d = t.ext' + d
-           rw [he])
+           refine ⟨hm, ?_, ?_⟩
+           · show tv'.ext' + d = t.ext' + d
+             rw [he]
+           · show sint.Z (tv'.ext' + d) = sint.Z t.ext' + sint.Z d
+             rw [← he]; word)
 
 end proof
 
