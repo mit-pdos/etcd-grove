@@ -75,7 +75,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) := by
   intro s γ ci TM E ρ γr b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
-    sa ag r0 rtm hrtP hany hag hgi hi61 hboot hAL hcia hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
+    sa ag r0 rtm hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
   cases hM : E.authMode with
   | any => exact absurd hM hany
@@ -232,7 +232,10 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       (srvImageOn γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) Hif.halarm
       halbi hmbP Hif.hmemb _ Hif.himg Hpeer Hvot γN tl c prs γN.dir ps' _ rfl Hdk.1 Hdk.2.1 Hcl sm0 cs
       cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq
-      Hif.pre (by first | exact Hif.hA' | (rw [hon]; exact Hif.hA')) (by first | exact Hif.hlease | (rw [hon]; exact Hif.hlease)) (by rw [hraft]) Hmo hany
+      Hif.pre (by
+        have h0 : γr.raft.ai0 = W64 0 := by rw [hraft]
+        have := Hif.len; rw [h0, show uint.Z (W64 0) = 0 from rfl]; omega)
+      (by first | exact Hif.hA' | (rw [hon]; exact Hif.hA')) (by first | exact Hif.hlease | (rw [hon]; exact Hif.hlease)) (by rw [hraft]) Hmo hany
       (by rw [hM]; exact ⟨⟨halbi.2.1, halbi.2.2.1, halbi.2.2.2⟩, Hif.hauthI,
         by have := Hif.len; omega⟩)
       γnc γn q hns (rtMax rtm rt) hrtP

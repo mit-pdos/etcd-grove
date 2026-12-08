@@ -26723,3 +26723,11 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     uint.Z γr.raft.ai0 + A'.length)` (comment: "(Finding 13) the image's committed log ends at the snapshot's index (the
     snapshot's facts' `len`): the link re-forms at it after the restore"). Discharge in `ApplyAllSnap`: `by rw [hraft]; have :=
     Hif.len; simp; omega` (or the like); the applySnapshot proof passes it to `applySnapshot_walk`.
+
+- **2026-12-08, B2 layer C, gap (ii) as built (`d6-r2-wip/2026-12-08`).** The texts of Finding 12's correction and of Finding 13
+  are applied as proposed above, **pending E's ruling** (one commit each way, revertible): Spec `EtcdServer__applyAll.lean`
+  `applyAll.specSnapM` gains `uint.Z st.p ≤ uint.Z g →` after `uint.Z (ciEff γ st.k) ≤ uint.Z g →`; Spec
+  `EtcdServer__applySnapshot.lean` `specSnapM` gains `(hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)` after
+  `hAA'`. Proof-internal threading that Spec files reach (one line each): `snapWalkPost` (`SnapApplyDefs`) gains `lendHalf ρ.lw
+  false ∗ unbumpWit ρ.lw` after `srvBeAddr s ↦{½} …`; `snap_applyKV`'s `hEw` at `E.stq = ⅛` (was ¼, d6 a5's `stq`);
+  `applySnapshot_walk` takes `hp` and `hiA`; new walk-local lemmas `wp_ci_swapRL`, `srvBeOwnLent_lend`, `snap_relink` (no text).

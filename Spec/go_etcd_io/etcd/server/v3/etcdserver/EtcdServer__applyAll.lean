@@ -220,6 +220,9 @@ abbrev EtcdServer.applyAll.specSnapM : Prop :=
   (γr.raft.raft.boot.length : Int) ≤ uint.Z sv.Metadata'.Index' →
   -- the applied log `A` through `ai`, the consistent index at most the applied one
   uint.Z g = A.length → uint.Z (ciEff γ st.k) ≤ uint.Z g →
+  -- (d6 round (B) B2, Finding 12's correction; PROPOSED, pending E) the processed-through index at most the ghost
+  -- applied one (`run`'s `loopOk`), so at most the snapshot's (`applySnapshot.specSnapM`'s `hp`)
+  uint.Z st.p ≤ uint.Z g →
   -- (R2d'a task 4) the image's members have the model's ids (`restReplay_memKeys`); (B6′, 2026-12-04,
   -- coordinator-E #50 7402647883) and their peer URLs (`restReplay_memPeers`), which `applySnapshot`
   -- passes to `RaftCluster.Recover.spec`
