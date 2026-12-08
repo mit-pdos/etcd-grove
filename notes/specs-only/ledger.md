@@ -26668,3 +26668,29 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `srvApi.srvChan γ ρ.lw` (B1's P1, the server's channel since layer C); the proof never reads the applier (`#Happ`, unused).
   Weaker in no premise a caller must meet; mechanical threading of P1's `Ch`, as the other server texts in "Layer C steps 2-7
   texts". Decision: threading under the B2 texts (no new content).
+
+- **Finding 12 (layer C, gap (ii), step 0 of the session after 732a80327e; 2026-12-08; STOPPED before any Lean edit: needs a
+  Spec text).** `applySnapshot.specSnapM` does not give the old processed-through index `st.p ≤` the snapshot's index `idx :=
+  sv.Metadata'.Index'`, which the restore's relink needs (`srvLink_relink_restore`'s `hn : n ≤ uint.nat s1.p`, `n = uint.nat
+  st.p` the link counter's value the swap lends out, `s1 = ⟨0, idx, idx, false⟩` the state the swap moves to).
+  - **What the walk has.** `hi : ai < idx`, `hle : ciEff γ st.k ≤ idx`, `applyThread γ st`, and the protocol invariant at `st`:
+    `flightInv` gives `stOk` (`eff ≤ ciEff k ≤ p`: a LOWER bound on `p`) when `st.pending = false`, and `k = p + 1` (so `p < idx`
+    by `hle`) only when `st.pending = true`; `ixLinkOk` (`SrvLink.lean:281`) bounds the link's prefix end by `p`, not `p` by
+    anything; the counter's lower bounds (`srvNxT`'s `monoNatLbOwn nm.γp`) bound `p` from below. No premise relates `st` to `ai`
+    (the spec has no `loopOk`); T10s3b-13 (2026-11-27) dropped `st.pending = false`.
+  - **Why it is unprovable, not just unproved.** The premises admit `st = ⟨k, 20, eff, false⟩` with `ciEff γ k = 5`, `ai = 3`,
+    `idx = 10` (`hi`, `hle`, `stOk` hold). The link's counter `nm.γp` is then at 20 and a lower bound at 20 may be out
+    (`srvNxT`, persistent); the post (`srvSnapAppliedM`'s `loopOkL γ' st' idx` with `ciEff γ' st'.k = idx`) puts the protocol at
+    `p = idx = 10`, where the link in the invariant needs the counter's authority at 10: `mono_nat` cannot go down. Keeping
+    `p = 20` at the new state is excluded by the post (`p = max (ciEff k) idx = idx`) and by the relink's `eff = p`.
+  - **In Go it holds.** `p` is ghost; the only caller, `applyAll` (`ApplyAllSnap.lean:229`), has `loopOk γ st ai` (`st.p = max
+    (ciEff γ st.k) ai`), `hai : ai < idx` and the `hle` it already proves by `omega`: so `st.p ≤ idx` there.
+  - **Proposed (minimal text change, Spec `EtcdServer__applySnapshot.lean`, `specSnapM`):** a new premise right after `hle`:
+    `(hp : uint.Z st.p ≤ uint.Z sv.Metadata'.Index')` (comment: "the processed-through index at most the snapshot's
+    (`applyAll`'s `loopOk γ st ai` with `hi`, `hle`): the link's counter moves from `st.p` to the snapshot's index at the
+    restore"). Proof-side consequences: `ApplyAllSnap` passes `(by omega)` (from `loopOk`); `EtcdServer__applySnapshot.lean`'s
+    intro and its two `applySnapshot_walk` calls pass `hp`; `applySnapshot_walk` takes it and gives `srvLink_relink_restore`
+    `hn` from it. Nothing else names `specSnapM`'s binders (`Link.lean` passes the spec whole). Alternatives, larger: replace `hle`
+    by `loopOk γ st ai` (re-adds `st.pending = false`, which T10s3b-13 removed on purpose), or weaken `ixLinkAt`'s counter to
+    `max` (changes the decided link text).
+  - Decision: pending (coordinator).
