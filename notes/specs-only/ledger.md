@@ -116,6 +116,71 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Who loses what.** Nothing client-facing: `expiryEvK` and `depositAU` keep their statements; the server's proposal
   carries a weaker fact, the commit arm gains the step that finishes it.
 - **Decision.** Form OK (coordinator-E 7503833582). The (a) placement question above is open; code after its answer.
+- **Revision 2026-12-08 (review 7504486547, points 1-4; the race fix OK'd in 7504639140).** Supersedes, in the
+  design above, step (ii)'s source, `promiseClaim.law`'s statement and the promises' tag, and gives step (iii) its
+  premise. The text above stays as it was; where they differ, this revision holds. Go line numbers are at the fork's
+  `lease-fix5/2026-12-08` (`a854f53`), which the verification pins.
+  - **(ii) rests on the locked reading.** `revokeExpiredLease` no longer reads `l.Remaining()` after `Lookup` has
+    released `le.mu` (the unlocked reading, line 316 at `f8de9a71d`, 339 at `lease-fix4`): that reading raced `Renew`'s
+    locked check-and-refresh, so a renewal could be acknowledged under the same, still latest, claim as the revocation
+    (the race note, posted in #90 7504618884: the scenario; `TestLeaseRevokeExpiredRacesRenew`, failing on
+    `lease-fix5-test-before` and passing on `lease-fix5-test`; the fix). At `lease-fix5` it reads `expired :=
+    s.lessor.Expired(lid)` (`lease_primary.go:342`), and `Lessor.Expired` (`lessor.go:488-493`) looks the lease up and
+    reads its expiry in one `le.mu.RLock` section. Step (ii) becomes: every refresh of L's expiry is under `le.mu`
+    (`Renew`'s `refreshKeepLater`, `lessor.go:473`, after its locked re-check at `:460`; `Promote`'s `refresh`, `:519`,
+    `:558`), so it is ordered with the reading. A `Renew` that would refresh after a reading "expired" at time t checks
+    `expired()` under the same lock after t and sees L expired too (no refresh in between, time only grows), so it
+    blocks on `revokec`/`demotec` and makes no promise. A `Promote` after the reading starts a later promotion epoch,
+    whose promises carry a later tag (below). So no promise tagged `≤ c` is made after the reading.
+  - **`promiseClaim.law`, restated.** `⊢ □ ∀ L c' X, validUntilUnderK γk L c' X -∗ ⌜∃ P, P` is an applied prefix of the
+    committed log `∧ kvClaim γk P = c' ∧ L` is a live revocable lease at `P` (granted in `P`, not revoked in `P`)`⌝`.
+    In words: **a promise for L under claim `c'` is made only when L is live at some applied prefix whose latest claim
+    is `c'`**. Not "at the prefix where `c'` applies": that is false for a lease granted after `c'` applied and renewed
+    under `c'`, the common case.
+    Why it holds (the lessor ghost of S5 stage B): a renewal's promise is made in a refresh under `le.mu`, tagged with
+    the epoch `c'` (below), with L in `leaseMap`, and the member's map holds the live leases of its applied prefix.
+    If the lessor has not been demoted since `Promote(c')`, the member's applied prefix at the refresh has latest
+    claim `c'` (claims apply in the apply loop, and a later one either demotes the lessor or promotes it again,
+    which changes the epoch; `loadLeaseClaim` demotes unless the loaded claim is `c'`), and L is live there. If
+    `Demote` ran in between (`Renew` takes `le.mu.Lock()` at `:447` without re-checking `isPrimary()`), then
+    `Renew`'s first section (`:402-418`) saw `isPrimary()` and L in the map, under the same epoch, at a prefix whose
+    latest claim was `c'`. A grant's promise: the prefix that applies the grant (below).
+    **It still rules out any promise under `c' > c` after `L₀`** (the commit step, `expiryEvK_of_commit`). The
+    revocation of L applies at `L₀`, with `kvClaim γk L₀ = c`. Suppose a promise `(c', X)` of L with `c' > c`. The law
+    gives a prefix `P` of the committed log with `kvClaim γk P = c'` and L live at `P`. The prefixes of one log are
+    ordered by extension and `kvClaim` is monotone along them (claims are numbered in log order), so `c' > c` gives
+    that `P` strictly extends `L₀`. L is revoked in `L₀`, hence in `P`, so L live at `P` needs a grant of L after
+    `L₀`, which `kvGrantIds` excludes (every grant id of the log distinct, (b): a revoked id is never re-granted).
+    Promises under claims `< c` stay with the proposal's half, `promisesPastUpTo γk L c`, through the handover-slack
+    bound of (iii), unchanged but for its premise below.
+  - **The promise's tag is the lessor's promotion epoch at the refresh**: a ghost value of the lessor, set by
+    `Promote` under `le.mu` (`lessor.go:512`) to the claim number that `leasePromote(number)` passes in as a ghost
+    argument (`lease_primary.go:117-119`); `Demote` leaves it. `Renew`'s refresh reads it in the same `le.mu` section
+    (`:447-473`) and records its promise `(epoch, X)` in `γk.lp`. **Not** the claim that `leaseRenewAsPrimary` read at
+    `lease_primary.go:244` (the review's line 239, at `f8de9a71d`), which only chooses the acknowledgement window
+    (`waitLeaseAckWindow(ctx, claim)`, `:258`). The case that tag breaks (the review's c2/c3): member P is primary
+    under c2. The revoke goroutine reads `leaseClaimMine = c2` (`:338`) and `Expired(L) = true` at t. P's own claim
+    c3 applies and `Promote` refreshes L (`leasePromote` calls `Promote` before `leaseClaimMine.Store(c3)`,
+    `:119-120`). A renewal that read `claim = c2` at `:244` then refreshes L after `Promote`: a promise `X > t`, which
+    a claim tag would record under c2, so `promisesPastUpTo γk L c2`, built at t, is false. Go is fine (the
+    revocation, tagged c2, is skipped at apply, c3 being later), but the persistent ghost fact would be wrong. With
+    the epoch tag, the promise is c3's.
+    **A grant's promise** (`grantPromise.law`). When the granting member's lessor is primary, `Grant` refreshes
+    (`l.refresh(0)`, `lessor.go:311`), tagged with its epoch, which is then the latest claim at the grant's prefix:
+    the apply loop applies claims and grants in log order, and a lessor still primary at the grant was promoted by
+    the latest claim (a later claim would have demoted it or changed the epoch). When no lessor is primary there,
+    `Grant` calls `l.forever()` (`:313`) and nothing refreshes: the promise is made at the grant's apply, tagged with
+    **the latest claim at the grant's prefix**, `kvClaim γk P_grant`. Either way the tag is `kvClaim γk P_grant`, and
+    L is live at `P_grant`: the law's witness.
+  - **(iii) rests on `cp = nil`.** The handover bound (a promise under a claim `< c`, acknowledged within δ of an
+    earlier confirmation, is `≤` the expiry that `Promote` under `c` gave L) holds because lease checkpoints are off.
+    `refresh(extend)` sets `now + extend + getRemainingTTL()` (`lease.go:84-85`), and `getRemainingTTL()` (`:76-81`)
+    is the TTL while `remainingTTL = 0`, which holds with no checkpointer (`notes/lease-timing-s5.md:65`: the member
+    program never calls `SetCheckpointer`, `LeaseCheckpoint` is `Default: false`; `InvLessor`'s `lessorExtra` carries
+    `cp = nil`). With checkpoints on, a checkpointed `remainingTTL` below the TTL would let `Promote` set an expiry
+    below an old primary's renewal promise (`now_old + TTL`), and the bound fails. **If lease checkpoints are ever
+    enabled, this bound, and with it (iii), must be revisited.**
+  - Still open: (a)'s placement question (a callee law from the Link, or carried with the proposal).
 
 ## 2026-12-08: the client's promise vocabulary is the KV level's, per id -- `validUntil Γ L g X` and `validUntilK Γ.kv L X` were two unrelated ghost names for one promise, so leasetiming's line 289 could not use the expiry evidence (lease timing #90, review 7503765041 item 3, decision (2) with conditions)
 

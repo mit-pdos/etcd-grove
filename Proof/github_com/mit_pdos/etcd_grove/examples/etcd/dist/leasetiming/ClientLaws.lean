@@ -119,9 +119,10 @@ grant `g` has ended (no grant of the id is live, so none of `g`'s promises outli
 the holder of its right excludes); or an error and no reply. The success arm's promise is `validUntilK Γ.kv L
 (promiseUntil τ0 t)` (`validUntil`'s definition): `renew` extends the cache's deadline from it (`leasetiming.go:336`),
 and the owner's later `Put` (line 289) checks against that later deadline. The wand consumes the right, as the ledger's text; the
-workload drops ownership there anyway. (The success arm's `g' ≠ g` case is the re-grant hazard: the workload's
-`renew` then believes it still owns its key under a grant another client holds; its proof needs the case excluded,
-`notes/lease-timing-scw-proof.md`, "Per-grant rights".) -/
+workload drops ownership there anyway. (The success arm's `g' ≠ g` case is harmless: `validUntil` is per id
+(`validUntil_eq_K`), so its promise `validUntil Γ L g' X` is `validUntil Γ L g X`, and `grantEnded Γ L g` with the
+holder's `revokeTok Γ L g` makes it past (`realTimeLb X`): `renew`'s deadline from it has already passed, and the
+owner's `Put` check at line 289 fails. The arm is also unreachable at `.revocable`, where an id is granted once.) -/
 abbrev keepAliveOnce.law : Prop :=
   ∀ [π : NetProtoGS] (cl lp : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (M : w64 → Prop)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (L : w64) (g : Nat) (τ0 : Rat),

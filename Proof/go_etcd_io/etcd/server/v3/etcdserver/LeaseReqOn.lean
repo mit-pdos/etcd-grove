@@ -111,7 +111,7 @@ deposit (`kvRevokeDep`: a revocation **told the expiry evidence**). What a clien
 invariant) gives the off grant permit (`leaseGrantPermitM_false_of_right`: the grant's update and its lease's deposited
 revocation, `kvRevokeDep_depositAU`); persistent, since grpc may retry a request. It holds no unguarded revocation: a
 client's own `LeaseRevoke` carries its own per-request update (`leaseRevokePermitM false`,
-`leaseRevokePermitM_false_of_au`). -/
+`leaseRevokePermitM_false`). -/
 def kvLeaseRight (γk : KVNames) : IProp GF :=
   iprop((∀ id : w64, ∀ ttl : w64, kvOpAu γk (.leaseGrant id ttl) (fun _ => iprop(True))) ∗
     □ (⌜γk.lm = .revocable⌝ → ∀ id : w64, kvRevokeDep γk id))
@@ -309,16 +309,6 @@ theorem leaseGrantPermitM_false_of_right (γ : ServerRaftNames) (γk : KVNames)
   · iintro %hm
     iapply kvRevokeDep_depositAU
     iapply Hr $$ %hm
-
-/-- **The off revocation permit, from the client's own persistent update of the revocation** (its result boxed;
-#90, ledger 2026-12-08, the guarded right: the lease right holds no revocation). -/
-theorem leaseRevokePermitM_false_of_au (γ : ServerRaftNames) (γk : KVNames)
-    (Gb : apply.HeaderModel → IProp GF) (id : w64) (Q : KVState → IProp GF) :
-    kvOpAu (GF := GF) γk (.leaseRevoke id) Q ⊢ leaseRevokePermitM false γ γk Gb id (fun σ => iprop(□ Q σ)) := by
-  iintro #Hr
-  iapply (leaseRevokePermitM_false (GF := GF) γ γk Gb id (fun σ => iprop(□ Q σ))).2
-  iapply kvOpAu_kvAu1
-  iexact Hr
 
 theorem leaseGrantPermitM_true (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (ttl : w64) (Q : w64 → KVState → IProp GF) :
