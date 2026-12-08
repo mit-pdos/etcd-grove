@@ -69,6 +69,18 @@ server's metadata, sized (`walDiskAt_crash_blank_keep` keeps all four: an image 
 def walNoSaveD (d : WalDur) : Prop :=
   d.H = [] ∧ d.cut = 0 ∧ (∃ id cid : w64, d.metadata = walMetaEnc id cid) ∧ d.sized = true ∧ d.pur = 0
 
+/-- (hNS H4 (4b), 2026-12-08; Q-D) `walNoSaveF`'s first arm: the directory's disk fragment. -/
+def walNoSaveF0 (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+  iprop(∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗
+    (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗ (⌜o = none ∧ blank = false⌝ ∨
+    (⌜o.isSome ∧ blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨ ⌜blank = false⌝))
+
+/-- (hNS H4 (4b), 2026-12-08; Q-D, etcd-grove-03 #84 7471796484) `walNoSaveF`'s second arm: the opened WAL `h` at
+`Create`'s history `[]`. -/
+def walNoSaveF1 (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+  iprop(walHistH h [] true ∗ WalFs.walCleanI (W := h.W) h.dir h.γ.inc ∗
+    ⌜blank = true ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝)
+
 /-- (B4 S4, 2026-12-04, `notes/etcd-crash-b4.md` §6, route 3) **No save yet in the WAL directory `h.dir`** (a first
 start's slot row before `newRaftNode`): the directory's disk fragment at some incarnation, holding no WAL or a blank
 one (`walBlank`: `Create`'s records, nothing a `Save` wrote), before `wal.Create` and while `Discard` runs; or the
@@ -90,15 +102,28 @@ WAL area only beside `dataLeft _ false`, as `memberAreasLeft` pairs them. (B4 S2
 (`dirDurable_crash_keep`) for the next generation's area. (`hNT`, WT-1's route (1), 2026-12-05, etcd-grove-03 #50
 7436806235) A WAL in the directory has its incarnation recorded clean (`walCleanI`: `wal.Create.spec`'s post, and
 across a crash `walDiskAt_crash_clean_named_keep`), so that the crash law finds the never-torn wand at the new
-generation (`memberFirst_walCrash`). -/
-def walNoSaveF (h : WalH GF) (blank : Bool) : IProp GF :=
-  letI := h.ext; letI := h.semOk; letI := h.has
-  iprop(WalFs.dirDurable (W := h.W) h.r ∗ ((∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗
-      ⌜∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗
-      (⌜o = none ∧ blank = false⌝ ∨ (⌜o.isSome ∧ blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨
-        ⌜blank = false⌝)) ∨
-    (walHistH h [] true ∗ WalFs.walCleanI (W := h.W) h.dir h.γ.inc ∗
-      ⌜blank = true ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝)))
+generation (`memberFirst_walCrash`). (hNS H4 (4b), 2026-12-08) The two arms
+are `walNoSaveF0`, `walNoSaveF1`, each with the old arm's text; the meaning is unchanged. -/
+def walNoSaveF (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+  iprop(WalFs.dirDurable (W := h.W) h.r ∗ (walNoSaveF0 h blank ∨ walNoSaveF1 h blank))
+
+/-- (hNS H4 (4b), 2026-12-08; Q-D) **The slot row's form of `walNoSaveF`** (`srvKeepAt`'s `.first false`): the opened
+arm `walNoSaveF1` at `e ∧ blank` (put there by `bootstrapContractK`'s `blank` flip at `wal.Create`'s success; the
+row's `γc` tie makes it the only possible arm there), else `walNoSaveF0`. -/
+def walNoSaveR (h : WalH GF) (blank e : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+  iprop(WalFs.dirDurable (W := h.W) h.r ∗ if e && blank then walNoSaveF1 h blank else walNoSaveF0 h blank)
+
+theorem walNoSaveR_F (h : WalH GF) (blank e : Bool) : walNoSaveR h blank e ⊢ walNoSaveF h blank := by
+  unfold walNoSaveR walNoSaveF
+  cases (e && blank)
+  · simp only [Bool.false_eq_true, ite_false]
+    iintro ⟨#Hd, H⟩
+    iframe Hd
+    ileft; iexact H
+  · simp only [ite_true]
+    iintro ⟨#Hd, H⟩
+    iframe Hd
+    iright; iexact H
 
 /-- (B4 S9, 2026-12-04, `notes/etcd-crash-b4.md` §7 option (b)) **The data directory's claims below the directory
 `jd`**: the member directory `jm`'s claim and, below it, the snapshot directory `js`'s, each once the first start made
@@ -360,8 +385,8 @@ raft's names `γ` (the registry included: `srvDurKeep k.γ` reads it, `srvKNOk` 
 no ghost variable can record: `srvKN_eq_of_openKey` needs it beside `γc`'s shot) and raft's snapshot hook `sd` (the
 one `newRaftNode` allocates the durability at): dist fixes all three at the slot's allocation, so that the gen arm
 names the slot's witness after `bootstrap` (F3). -/
-def srvKeyF (ρ : ReqNames) (γ : SrvRaft) (γc γi : GName) (a : WalA GF) (sd : w64 → IProp GF) : SrvKeepKey GF :=
-  fun _ k => k.ρo = ρ ∧ k.γ = γ ∧ k.γc = γc ∧ k.γi = γi ∧ k.h.toWalA = a ∧ k.νk.sd = sd
+def srvKeyF (ρ : ReqNames) (γ : SrvRaft) (γc γi : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames) :
+    SrvKeepKey GF := fun _ k => k.ρo = ρ ∧ k.γ = γ ∧ k.γc = γc ∧ k.γi = γi ∧ k.h.toWalA = a ∧ k.νk.sd = sd ∧ k.νk.x = x
 
 /-- **A restart's key**: the names the boot allocated from the image: the removal counter `γm` and the image's
 writer `ρo`. While the backend is closed and not yet opened (`.restart _ false`), its file is at the image's data
@@ -406,9 +431,11 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
       else iprop(∃ (h : WalH GF) (blank : Bool), ⌜h.dir = srvWalDirOf dd ∧ WalFs.InArea h.r h.dir go!"wal" ∧
           cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R ∧
           -- (hNS H4, 2026-12-07; Q-D) the key's witnesses are over this row's WAL area (`srvKeyF`'s `a`)
-          ∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.h.toWalA = h.toWalA⌝ ∗ srvWalKeep h ∗ walNoSaveF h blank ∗
+          ∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.h.toWalA = h.toWalA⌝ ∗ srvWalKeep h ∗ walNoSaveR h blank e ∗
         dataKeepF h dd blank e ∗
-        raftState γ.cl id RaftState.init ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
+        -- (hNS H4 (4b), 2026-12-08; G7 (A)) the key's witnesses are at this row's arm `x`
+        raftState γ.cl id RaftState.init ∗
+        (∃ x, nodeCrashTok γ.cl id x ∗ ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.νk.x = x⌝) ∗
         ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
         (if e then ∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k ∧ k.h = h⌝ ∗
             osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k ∗

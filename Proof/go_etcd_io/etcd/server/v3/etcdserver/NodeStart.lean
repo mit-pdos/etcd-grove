@@ -779,10 +779,10 @@ def rnStartVac (γr : SrvRaft) (id : w64) : Option (RNLend GF) → IProp GF
 tokens** (`NodeStartSpec`'s post): the caller's own (`none`: the loop's token `rnLoopTok γ []`, the stop's token, and
 (CS-5) the durability's and raft's arm's crash tokens); at a lent first start (`some l`) the loop's token but for its
 WAL view (`rnLoopTokPreK`: the view, the stop's and the crash tokens went to the lender, `rnFreshLendK`'s `Qa`), and the
-lend's closings `Qr`, `Qa γ.walK`, the durability's arm the caller's `l.x`. -/
+lend's closing `Qa γ.walK` (hNS H4 (4b): `Qr` went to the lend's second part), the durability's arm the caller's `l.x`. -/
 def rnStartOwn (γ : RNNames GF) : Option (RNLend GF) → IProp GF
   | none => iprop(rnLoopTok γ [] ∗ token γ.wal.stop ∗ token γ.walK.tk ∗ nodeCrashTok γ.node.cl γ.id γ.walK.x)
-  | some l => iprop(rnLoopTokPreK γ ∗ ⌜γ.walK.x = l.x⌝ ∗ l.Qr ∗ l.Qa γ.walK)
+  | some l => iprop(rnLoopTokPreK γ ∗ ⌜γ.walK.x = l.x⌝ ∗ l.Qa γ.walK)
 
 /-- **The composition's statement** (see the file header; 2026-10-27: over the node API, for the
 server's raft names `γr` and the cluster's storage model `srvStor γr`): for the receiver `b` and the

@@ -117,7 +117,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         (try wp_auto)
         -- the allocation, at the step's crash token: the lend's second part
         iintro Hnc
-        imod Hlend $$ Hnc with ⟨Hnc, HrS, Hwh, Hclose⟩
+        imod Hlend $$ Hqr Hnc with ⟨Hnc, HrS, Hwh, Hclose⟩
         imod rnDurK_alloc_freshE ∅ γr cv.ID' l.x sdK hw $$ Hwh HrS
           with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, Htk⟩
         imod Hclose $$ %νk %Hνk Hdur Hwv Htk Hwst with Hqa
@@ -135,7 +135,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
           iExactEq Hdrv; rfl
         iexists νk
         simp only [RNBoot.view, rnBootOwn]
-        iframe Hdur Hwap Hwlb Hqr Hqa
+        iframe Hdur Hwap Hwlb Hqa
         isplitr
         · ipureintro; exact ⟨Hνk.2.2, Hνk.2.1⟩
         isplitr

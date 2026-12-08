@@ -179,9 +179,9 @@ theorem raftNode_of_StartNode
       iframe Hwstop
       simp only [rnBootKeep]; rw [Hwnode, Hwid]; iexact Hkeep
     · iunfold rnBootOwn at Hown
-      icases Hown with ⟨%Hx, Hqr, Hqa⟩
+      icases Hown with ⟨%Hx, Hqa⟩
       simp only [rnStartOwn]
-      iframe Hpre Hqr Hqa
+      iframe Hpre Hqa
       ipureintro; exact Hx
   imodintro
   iapply HΦ

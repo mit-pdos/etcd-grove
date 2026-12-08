@@ -155,7 +155,7 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
         -- (hNS H4, 2026-12-07: until then the post's own conjuncts) the loop's half of the view, the stop's
         -- token and (CS-5, 2026-12-02) at a first start the durability's and raft's arm's crash tokens
         -- (`rnBootKeep`): the caller's at `ln = none`; at a lent first start the lender's, the caller getting
-        -- `l.Qr ∗ l.Qa γw.walK` at the arm `l.x` (`rnBootOwn`)
+        -- `l.Qa γw.walK` at the arm `l.x` (`rnBootOwn`)
         rnBootOwn γr cv.ID' γw.walK bt ln ∗
         -- (2026-10-30, the repair) the storage's frame (`InitialState` ran before the node's
         -- goroutine), at the storage's key (2026-11-01, durability stage II (l): the frame depends

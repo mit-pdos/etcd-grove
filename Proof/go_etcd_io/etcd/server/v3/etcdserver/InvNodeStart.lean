@@ -298,7 +298,11 @@ true` row holds them, `gen`): `StartNode`'s read of raft's durable state (`boots
 crash-aware form, `StartNode.spec`), and the allocation of the crash-aware durability after it, at the step
 `raftStatusMu.Lock()` (`:656`), whose crash-token update opens the lender: raft's state and the open WAL `h`'s empty
 history out, and, from `rnDurK_alloc_freshE` at the arm `x` and the snapshot hook `sd`, the invariant, the loop's half
-of the view at `rnViewK0` and the fresh flag (`rnWalViewKF … true`), the durability's crash token and the stop's token in, for the lender's `Qa`. -/
+of the view at `rnViewK0` and the fresh flag (`rnWalViewKF … true`), the durability's crash token and the stop's token in, for the lender's `Qa`.
+(hNS H4 (4b), 2026-12-08) The second part takes the first part's closing `Qr`: a lender that holds raft's state in
+an invariant whose row only a phase moves (the keep slot's) needs its phase to find the state at the read, and the
+whole phase to move the row at the allocation, so the read hands the phase on to the allocation (two independent
+parts could not order them). -/
 def rnFreshLendK (γr : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (sd : w64 → IProp GF)
     (Qr : IProp GF) (Qa : WalNamesK GF → IProp GF) : IProp GF :=
   letI := srvStor (GF := GF) γr
@@ -306,7 +310,7 @@ def rnFreshLendK (γr : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (sd :
     (notCrashed -∗
       AU <{ ∃∃ S : RaftState, ▷ raftState γr.cl id S ∗ ⌜S = RaftState.init⌝ }> @ ⊤ \ ↑srvClusterN, ∅
         <{ raftState γr.cl id S, COMM notCrashed ∗ Qr }>) ∗
-    (|NC={⊤, ∅}=> ▷ raftState γr.cl id RaftState.init ∗ ▷ walHistH h [] true ∗
+    (Qr -∗ |NC={⊤, ∅}=> ▷ raftState γr.cl id RaftState.init ∗ ▷ walHistH h [] true ∗
       ∀ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ -∗
         rnDurInvK γr id νk h -∗ rnWalViewKF νk rnViewK0 true -∗ token νk.tk -∗ token νk.ν.stop ={∅, ⊤}=∗ Qa νk))
 
@@ -421,11 +425,11 @@ def rnBootKeep (γr : SrvRaft) (id : w64) (νk : WalNamesK GF) : RNBoot → IPro
 /-- (hNS H4, 2026-12-07) **What the start gives the caller of the WAL's crash-aware durability, but for the
 invariant, the arm, the apply thread's token and the log's bound**: the caller's own (`none`) the loop's half of the
 view at the boot's view and fresh flag, the stop's token and the first start's crash tokens (`rnBootKeep`); at a lent
-first start (`some l`) these went to the lender (`rnFreshLendK`'s `Qa`), and the caller gets the lend's closings
-`Qr`, `Qa νk`, with the durability's arm the caller's `l.x`. -/
+first start (`some l`) these went to the lender (`rnFreshLendK`'s `Qa`), and the caller gets the lend's closing
+`Qa νk` (hNS H4 (4b): `Qr` went to the lend's second part), with the durability's arm the caller's `l.x`. -/
 def rnBootOwn (γr : SrvRaft) (id : w64) (νk : WalNamesK GF) (bt : RNBoot) : Option (RNLend GF) → IProp GF
   | none => iprop(rnWalViewKF νk (bt.view γr, none) bt.isFresh ∗ token νk.ν.stop ∗ rnBootKeep γr id νk bt)
-  | some l => iprop(⌜νk.x = l.x⌝ ∗ l.Qr ∗ l.Qa νk)
+  | some l => iprop(⌜νk.x = l.x⌝ ∗ l.Qa νk)
 
 end defs
 

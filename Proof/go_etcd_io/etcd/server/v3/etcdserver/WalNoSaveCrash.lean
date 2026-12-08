@@ -58,7 +58,7 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
         ((⌜blank = true⌝ ∗ WalFs.walNamed (W := W') h.dir 0) ∨ ⌜blank = false⌝) ∗
         WalFs.walCleanI (W := W') h.dir 0) := by
   letI := h.ext; letI := h.semOk; letI := h.has
-  unfold walNoSaveF
+  unfold walNoSaveF walNoSaveF0 walNoSaveF1
   iintro ⟨Hcs, -, (⟨%i, %o, Hd, %ho, Hcl, Hb⟩ | ⟨Hh, #Hcl, %hb⟩)⟩
   · cases o with
     | none =>
@@ -254,7 +254,7 @@ theorem walNoSaveF_dirDurable (h : WalH GF) (blank : Bool) :
     letI := h.ext; letI := h.semOk; letI := h.has
     walNoSaveF h blank ⊢ walNoSaveF h blank ∗ WalFs.dirDurable (W := h.W) h.r := by
   letI := h.ext; letI := h.semOk; letI := h.has
-  unfold walNoSaveF
+  unfold walNoSaveF walNoSaveF0 walNoSaveF1
   iintro ⟨#Hd, Hr⟩
   isplitl [Hr]
   · iframe Hd Hr
