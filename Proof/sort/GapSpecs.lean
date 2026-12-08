@@ -14,6 +14,7 @@ module
 
 public import Spec.sort.SortAnyLess
 public import Proof.sort.GapSorter
+public import Proof.sort.HeapNear
 
 @[expose] public section
 
@@ -82,6 +83,34 @@ abbrev sort.partition.gapSpec : Prop :=
           (∀ q z, sint.nat a ≤ q → q < sint.nat r → l'[q]? = some z → key z < key P) ∧
           (∀ q z, sint.nat r < q → q < sint.nat b → l'[q]? = some z →
             key P ≤ key z + (t1 - t0))⌝ }}
+
+/-- `siftDown(data, lo, hi, first)` with a clock-reading `Less`: from a heap within `t0 − T` on
+`[lo, hi)` (offsets from `first`) but for the root `lo`, a heap within `t1 − T` (`T`: the caller's
+base, `≤ t0`), permuting `[first+lo, first+hi)`. -/
+abbrev sort.siftDown.gapSpec : Prop :=
+  ∀ (E : Type) (x : GoInterfaceOk) (R : List E → IProp GF) (clk : Int → IProp GF)
+    (key : E → Int) (l : List E) (lo hi first : w64) (t0 T : Int),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sort ∗ sorterGap x R clk key ∗ R l ∗ clk t0 ∗
+      ⌜0 ≤ sint.Z lo ∧ sint.Z lo ≤ sint.Z hi ∧ sint.Z lo < 2 ^ 62 ∧ 0 ≤ sint.Z first ∧
+        sint.Z first + sint.Z hi ≤ l.length ∧ l.length ≤ 2 ^ 62 ∧ T ≤ t0 ∧
+        heapOn key (t0 - T) (sint.nat first) (sint.nat lo) (sint.nat hi) (· = sint.nat lo) l⌝ }}
+    (App (App (App (App (Val (@! sort.siftDown)) (Val #(GoInterface.ok x))) (Val #lo)) (Val #hi))
+      (Val #first))
+  {{ (l' : List E) (t1 : Int), RET #(); R l' ∗ clk t1 ∗
+      ⌜t0 ≤ t1 ∧ SwapsOn (sint.nat first + sint.nat lo) (sint.nat first + sint.nat hi) l l' ∧
+        heapOn key (t1 - T) (sint.nat first) (sint.nat lo) (sint.nat hi) (fun _ => False) l'⌝ }}
+
+/-- `heapSort(data, a, b)` with a clock-reading `Less`: `[a, b)` permuted and near-sorted within
+the slack of its calls. -/
+abbrev sort.heapSort.gapSpec : Prop :=
+  ∀ (E : Type) (x : GoInterfaceOk) (R : List E → IProp GF) (clk : Int → IProp GF)
+    (key : E → Int) (l : List E) (a b : w64) (t0 : Int),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sort ∗ sorterGap x R clk key ∗ R l ∗ clk t0 ∗
+      ⌜0 ≤ sint.Z a ∧ sint.Z a < sint.Z b ∧ sint.Z b ≤ l.length ∧ l.length ≤ 2 ^ 62⌝ }}
+    (App (App (App (Val (@! sort.heapSort)) (Val #(GoInterface.ok x))) (Val #a)) (Val #b))
+  {{ (l' : List E) (t1 : Int), RET #(); R l' ∗ clk t1 ∗
+      ⌜t0 ≤ t1 ∧ SwapsOn (sint.nat a) (sint.nat b) l l' ∧
+        nearOn key (t1 - t0) (sint.nat a) (sint.nat b) l'⌝ }}
 
 end spec
 
