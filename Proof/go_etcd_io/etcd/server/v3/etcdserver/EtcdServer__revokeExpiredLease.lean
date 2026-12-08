@@ -66,6 +66,9 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [HasExt clockExt]
     iright
     iframe HNPe
     ipureintro; intro h; cases h
+  -- (#90) the claim is not 0: the revocation is an expiry one (`reqPropOkL`'s second form)
+  have Hclaim0 : claim ≠ W64 0 := by
+    intro h; apply Hif; first | exact h | (subst h; rfl) | simp [h]
   -- `if l := s.lessor.Lookup(lease.LeaseID(lid)); l == nil || l.Remaining() > 0 { return nil }`:
   -- a reader of the lessor at a lower bound `m`, its slot borrowed from the pool with the thread's
   -- level 0 for the call, the borrow's later stripped by the credit
@@ -202,9 +205,9 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [HasExt clockExt]
       isplitl
       · iunfold reqPropOk
         iright; iright; ileft
-        isplitr
-        · ipureintro; exact ⟨Or.inr ⟨hlm, Hrk⟩, Hshape, rfl⟩
-        iapply grantIdOwn_nonGrant ρ.kv rq (by rw [Hk]; intro hk; cases hk)
+        iunfold reqPropOkL
+        iright
+        ipureintro; exact ⟨⟨hlm, Hrk⟩, Hclaim0, Hshape, rfl⟩
       ipureintro; rfl
     iexists _; iexact Header
   (try wp_auto)

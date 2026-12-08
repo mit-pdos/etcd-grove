@@ -177,28 +177,40 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     rw [hon] at hRR
     ihave #HtokR : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
     · iintro !> %h; cases h
+    -- (#90, the deposited-update design) the client's update, fired at the commit, its result left at
+    -- a token
+    imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
+    iunfold leaseRevokePermitM at Hperm
+    have hop : reqKVOp rq = some (.leaseRevoke id) := by
+      unfold reqKVOp; rw [Hk]; rfl
     imod Hcred with Hc
-    wp_apply hRR ctx1 _ tok «$a1_ptr» rq (fun _ _ => iprop(True)) [] rfl
+    wp_apply hRR ctx1 _ tok «$a1_ptr» rq (fun _ L => kvRes γc Q (kvModelSt ρ.kv L)) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
-        $$ [Hlt Hrd Hc Header] as %resp %err ⟨Hlt, Hrd, Hres⟩
+        $$ [Hlt Hrd Hc Header Hperm] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
-      isplitr
+      isplitl [Hperm]
       · iunfold reqPropOkM
         try dsimp only
         isplitl
         rotate_left
         · ipureintro; exact attrIdOk_of_kind _ rq (by rw [Hk]; intro hk; cases hk)
-        iexists (fun _ => iprop(True))
+        iexists (fun L => kvRes γc Q (kvModelSt ρ.kv L))
         isplitl
         · iunfold reqPropOk
           iright; iright; ileft
+          iunfold reqPropOkL
+          ileft
+          iexists .leaseRevoke id, Q, γc
+          iframe Hperm
           isplitr
-          · ipureintro; exact ⟨Or.inr ⟨hlm, Hrk⟩, Hshape, rfl⟩
-          iapply grantIdOwn_nonGrant ρ.kv rq (by rw [Hk]; intro hk; cases hk)
+          · ipureintro; exact ⟨Or.inr ⟨⟨hlm, Hrk⟩, rfl⟩, Hshape, hop, rfl⟩
+          isplitr
+          · iapply grantIdOwn_nonGrant ρ.kv rq (by rw [Hk]; intro hk; cases hk)
+          iapply grantDepOwn_nonGrant ρ.kv rq (by rw [Hk]; intro hk; cases hk)
         ipureintro; rfl
       iexists _; iexact Header
     (try wp_auto)
-    icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, -, Hok, -, -, -⟩ | ⟨%Hre, #HaE, -⟩)
+    icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, -, Hok, -, #HQq, -⟩ | ⟨%Hre, #HaE, -⟩)
     · subst Herr
       have Hrq : rq' = apply.withHeader rq hm := Hwire
       subst Hrq
@@ -220,6 +232,9 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       icases Hri with ⟨%Hrn, ⟨%log, Hhdr⟩, #Hrpb⟩
       iunfold apply.grantHdr at Hhdr
       icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl, #Hhpb⟩
+      wp_auto_lc 1
+      -- (#90) the client's result, with its token
+      imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
       (try wp_auto)
       wp_apply HEnd
       (try wp_auto)
@@ -244,7 +259,9 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       · iexact Hae
       isplitr
       · iexact Hfr
-      iunfold leaseRevokeResM; itrivial
+      iunfold leaseRevokeResM
+      iexists Lq
+      iexact HQ
     · obtain ⟨rfl, Hne⟩ := Hre
       (try wp_auto)
       rcases err with ei | _

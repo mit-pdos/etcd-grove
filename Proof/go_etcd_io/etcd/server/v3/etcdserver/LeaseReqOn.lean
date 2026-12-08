@@ -1,8 +1,8 @@
 /-
 **The server's lease requests in either auth mode** (auth-lease S3b, `notes/auth-lease-s3b-draft.md`
 §2, §4.2, §4.3): what `EtcdServer.LeaseGrant`/`LeaseRevoke` need and give at the environment's auth
-mode. Off, nothing (the off KV invariant owns the whole state where the cluster grants or revokes, no
-client is told); on, the client's update fired at the commit (a KV write's, `kvAu1G … writeGrantG`,
+mode. Off (#90, the deposited-update design, ledger 2026-12-07), the client's update fired at the
+commit and, for a grant at the revocable mode, the lease's deposited revocation (`depositAU`); on, the client's update fired at the commit (a KV write's, `kvAu1G … writeGrantG`,
 F3 of the S3a Draft) and, on success, its result at the state the committed prefix before the entry
 reached.
 
@@ -70,22 +70,25 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- **What `LeaseGrant` of TTL `ttl` needs, in the auth mode `on`**: off nothing (the off `kvInv`
-holds the whole state where the cluster grants, no client); on, its client's update at whichever id
-the member fixes (`∀ id`: the generated id is not known to the caller), told its grant at the
+/-- **What `LeaseGrant` of TTL `ttl` needs, in the auth mode `on`**: its client's update at whichever id
+the member fixes (`∀ id`: the generated id is not known to the caller); off (#90, the deposited-update
+design, ledger 2026-12-07) with, in the revocable mode, the lease's deposited
+revocation (`depositAU`), which the server fires when the lease expires; on, told its grant at the
 caller's binding `Gb` and its lower bound `L₀` of the requested log (`writeGrantG`). -/
 def leaseGrantPermitM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (ttl : w64) (Q : w64 → KVState → IProp GF) : IProp GF :=
   match on with
-  | false => iprop(True)
+  | false => iprop(∀ id : w64, kvAu1 γk (kvOpStep (.leaseGrant id ttl)) (Q id) ∗
+      (⌜γk.lm = .revocable⌝ → depositAU γk id))
   | true => iprop(∀ id : w64, ∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗
       kvAu1G γk (kvOpStep (.leaseGrant id ttl)) (writeGrantG γk Gb (irrLeaseGrant id ttl) L₀) (Q id))
 
-/-- **What `LeaseRevoke` of the lease `id` needs, in the auth mode `on`** (`leaseGrantPermitM`'s). -/
+/-- **What `LeaseRevoke` of the lease `id` needs, in the auth mode `on`** (`leaseGrantPermitM`'s; off its
+client's update, #90, ledger 2026-12-07). -/
 def leaseRevokePermitM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (id : w64) (Q : KVState → IProp GF) : IProp GF :=
   match on with
-  | false => iprop(True)
+  | false => kvAu1 γk (kvOpStep (.leaseRevoke id)) Q
   | true => iprop(∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗
       kvAu1G γk (kvOpStep (.leaseRevoke id)) (writeGrantG γk Gb (irrLeaseRevoke id) L₀) Q)
 
@@ -100,12 +103,28 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 
 theorem leaseGrantPermitM_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
-    (ttl : w64) (Q : w64 → KVState → IProp GF) : ⊢ leaseGrantPermitM (GF := GF) false γ γk Gb ttl Q := by
-  unfold leaseGrantPermitM; istart; itrivial
+    (ttl : w64) (Q : w64 → KVState → IProp GF) :
+    leaseGrantPermitM (GF := GF) false γ γk Gb ttl Q ⊣⊢ ∀ id : w64,
+      kvAu1 γk (kvOpStep (.leaseGrant id ttl)) (Q id) ∗ (⌜γk.lm = .revocable⌝ → depositAU γk id) := by
+  unfold leaseGrantPermitM; exact .rfl
 
 theorem leaseRevokePermitM_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
+    (id : w64) (Q : KVState → IProp GF) :
+    leaseRevokePermitM (GF := GF) false γ γk Gb id Q ⊣⊢ kvAu1 γk (kvOpStep (.leaseRevoke id)) Q := by
+  unfold leaseRevokePermitM; exact .rfl
+
+/-- **The auth-off grant permit, for the callers that gave `True` until the Grant ripple** (#90, ledger
+2026-12-07): a building checkpoint of the deposited-update design, removed before the branch lands, when the
+client stage makes the callers supply the update (and the deposit). -/
+theorem leaseGrantPermitM_false_ripple (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
+    (ttl : w64) (Q : w64 → KVState → IProp GF) : ⊢ leaseGrantPermitM (GF := GF) false γ γk Gb ttl Q := by
+  sorry -- KV-DEP: Grant ripple
+
+/-- **The auth-off revocation permit, for the callers that gave `True` until the Grant ripple**
+(`leaseGrantPermitM_false_ripple`'s). -/
+theorem leaseRevokePermitM_false_ripple (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (id : w64) (Q : KVState → IProp GF) : ⊢ leaseRevokePermitM (GF := GF) false γ γk Gb id Q := by
-  unfold leaseRevokePermitM; istart; itrivial
+  sorry -- KV-DEP: Grant ripple
 
 theorem leaseGrantPermitM_true (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (ttl : w64) (Q : w64 → KVState → IProp GF) :
@@ -126,7 +145,7 @@ theorem leaseGrantPermitM_mono (on : Bool) (γ : ServerRaftNames) (γk : KVNames
     (hb : ∀ hm, Gb' hm ⊢ Gb hm) :
     leaseGrantPermitM (GF := GF) on γ γk Gb ttl Q ⊢ leaseGrantPermitM on γ γk Gb' ttl Q := by
   cases on
-  · unfold leaseGrantPermitM; iintro -; itrivial
+  · unfold leaseGrantPermitM; exact .rfl
   unfold leaseGrantPermitM
   iintro H %id
   icases H $$ %id with ⟨%L₀, #HL₀, Hau⟩
@@ -141,7 +160,7 @@ theorem leaseRevokePermitM_mono (on : Bool) (γ : ServerRaftNames) (γk : KVName
     (hb : ∀ hm, Gb' hm ⊢ Gb hm) :
     leaseRevokePermitM (GF := GF) on γ γk Gb id Q ⊢ leaseRevokePermitM on γ γk Gb' id Q := by
   cases on
-  · unfold leaseRevokePermitM; iintro -; itrivial
+  · unfold leaseRevokePermitM; exact .rfl
   unfold leaseRevokePermitM
   iintro ⟨%L₀, #HL₀, Hau⟩
   iexists L₀
@@ -156,7 +175,7 @@ theorem leaseGrantPermitM_mono_with (on : Bool) (γ : ServerRaftNames) (γk : KV
     (P : IProp GF) [Persistent P] (hb : ∀ hm, P ∗ Gb' hm ⊢ Gb hm) :
     P ∗ leaseGrantPermitM (GF := GF) on γ γk Gb ttl Q ⊢ leaseGrantPermitM on γ γk Gb' ttl Q := by
   cases on
-  · unfold leaseGrantPermitM; iintro -; itrivial
+  · unfold leaseGrantPermitM; exact sep_elim_right
   unfold leaseGrantPermitM
   iintro ⟨#HP, H⟩ %id
   icases H $$ %id with ⟨%L₀, #HL₀, Hau⟩
@@ -173,7 +192,7 @@ theorem leaseRevokePermitM_mono_with (on : Bool) (γ : ServerRaftNames) (γk : K
     (P : IProp GF) [Persistent P] (hb : ∀ hm, P ∗ Gb' hm ⊢ Gb hm) :
     P ∗ leaseRevokePermitM (GF := GF) on γ γk Gb id Q ⊢ leaseRevokePermitM on γ γk Gb' id Q := by
   cases on
-  · unfold leaseRevokePermitM; iintro -; itrivial
+  · unfold leaseRevokePermitM; exact sep_elim_right
   unfold leaseRevokePermitM
   iintro ⟨#HP, %L₀, #HL₀, Hau⟩
   iexists L₀
@@ -234,26 +253,28 @@ theorem leaseRevokePermit_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
   iapply reqPropOkM_true_writeL γ γk Gb' (irrLeaseRevoke id) (.leaseRevoke id) Q γc L₀
     (Or.inr (Or.inr hr)) hop (rqShape_revoke _ _ hr) rfl $$ [$HL₀ $Hau $Hgo]
 
-/-- **A grant's success, in the auth mode `on`**: off nothing; on, for the lease `id` the response
-names (`ID`), the header `hm` the server stamped bound to the context, the grant of `id` stamped with
+/-- **A grant's success, in the auth mode `on`**: off (#90, ledger 2026-12-07) the
+response's lease `id` and the client's result `Q id` at the state of a committed prefix `L` before the
+grant's entry; on, for the lease `id` the response names (`ID`), the header `hm` the server stamped bound to the context, the grant of `id` stamped with
 `hm` committed right after the prefix `L` with the auth state after it published (`pubAfterM`), and
 the client's result `Q id` at the state of `L`. -/
 def leaseGrantResM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (ttl : w64) (resp : Loc) (Q : w64 → KVState → IProp GF) : IProp GF :=
   match on with
-  | false => iprop(True)
+  | false => iprop(∃ (id : w64) (L : List EntryModel),
+      structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" resp ↦□ id ∗ Q id (kvModelSt ρ.kv L))
   | true => iprop(∃ (id : w64) (hm : apply.HeaderModel) (L : List EntryModel),
       structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" resp ↦□ id ∗
       hdrBoundM true s E tok hm ∗
       pubAfterM true E ρ (apply.withHeader (irrLeaseGrant id ttl) hm) L ∗
       Q id (kvStateOf (kvModel ρ.kv L) (kvLeases ρ.kv L)))
 
-/-- **A revocation's success, in the auth mode `on`** (`leaseGrantResM`'s, and the revocation granted
-at `L`, `grantedAt`: the auth layer let it through). -/
+/-- **A revocation's success, in the auth mode `on`** (`leaseGrantResM`'s, and on the revocation granted
+at `L`, `grantedAt`: the auth layer let it through; off the client's result at a prefix `L`, #90). -/
 def leaseRevokeResM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (id : w64) (Q : KVState → IProp GF) : IProp GF :=
   match on with
-  | false => iprop(True)
+  | false => iprop(∃ L : List EntryModel, Q (kvModelSt ρ.kv L))
   | true => iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel),
       hdrBoundM true s E tok hm ∗
       ⌜grantedAt ρ.kv (apply.withHeader (irrLeaseRevoke id) hm) L⌝ ∗
@@ -262,11 +283,12 @@ def leaseRevokeResM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (t
 
 theorem leaseGrantResM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (ttl : w64) (resp : Loc) (Q : w64 → KVState → IProp GF) :
-    leaseGrantResM (GF := GF) false s E ρ tok ttl resp Q ⊣⊢ iprop(True) := .rfl
+    leaseGrantResM (GF := GF) false s E ρ tok ttl resp Q ⊣⊢ ∃ (id : w64) (L : List EntryModel),
+      structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" resp ↦□ id ∗ Q id (kvModelSt ρ.kv L) := .rfl
 
 theorem leaseRevokeResM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (id : w64) (Q : KVState → IProp GF) :
-    leaseRevokeResM (GF := GF) false s E ρ tok id Q ⊣⊢ iprop(True) := .rfl
+    leaseRevokeResM (GF := GF) false s E ρ tok id Q ⊣⊢ ∃ L : List EntryModel, Q (kvModelSt ρ.kv L) := .rfl
 
 theorem leaseGrantResM_true (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (ttl : w64) (resp : Loc) (Q : w64 → KVState → IProp GF) :

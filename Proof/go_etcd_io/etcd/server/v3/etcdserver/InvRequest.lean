@@ -93,6 +93,7 @@ public import Perennial.Ghost.DGhostVar
 public import Perennial.Ghost.MonoList
 public import Perennial.Ghost.MonoNat
 public import Perennial.Ghost.Token
+public import Perennial.GooseLang.Ext.Clock.Specs
 public import Iris.BI.Lib.Atomic
 public import Iris.Instances.Lib.FUpd
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
@@ -228,6 +229,18 @@ structure KVNames where
   for every member, as `cret`. A ghost name, not the workload: the workload is the binder `wl` of the specs that
   depend on it, which they tie to the cluster's by `kvWlIs γk wl`. -/
   wlg : GName := 0
+  /-- (#90, the deposited-update design, 2026-12-07, the coordinator's decision) **The leases' promises**: a ghost
+  map from a lease id to the name of its mono-list of the real times until which the lease is promised valid
+  (`validUntilK`), keyed by lease id (at `.revocable` the log's grant ids are distinct, `kv_grantIds_nodup`). One for
+  the cluster, as `cret`. A name, not a function of the id, so that the names stay countable. The authority (who
+  allocates, extends and bounds the lists) is §10's; the starts set it to a constant until then. -/
+  lp : GName := 0
+  /-- (#90, 2026-12-07) **The leases' revoke rights** (`revokeTokK`): a ghost map whose element at a lease id, owned
+  whole, is the lease's exclusive right. Authority as `lp`'s. -/
+  rt : GName := 0
+  /-- (#90, 2026-12-07) **The real time's list** (`realTimeLbK`): the clock extension's `timeName` once §10 ties it,
+  so that `realTimeLbK γk X` is the clock's `realTimeLb X` without the KV invariant naming the clock extension. -/
+  clk : GName := 0
 
 
 /-- **Whether the cluster's requests may grant leases** (the lease-expiry plan's X7 option (iii),
@@ -1479,6 +1492,105 @@ theorem kvAu1_G (γk : KVNames) (f : KVState → KVState) (G Q : KVState → IPr
   unfold kvAu1 kvAu1G
   exact aupd_post_mono (fun _ _ => sep_mono_right sep_elim_left)
 
+end kvGhost
+
+section kvDepHF
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-! ### A lease's expiry and its deposited revocation (#90, the deposited-update design, 2026-12-07)
+
+Upamanyu's design (#90 7474529967, 7475305595, 7475910208): with auth off a client's grant at `.revocable` hands
+the server, beside its own update, the lease's **deposited revocation** (`depositAU`), a client-style update of the
+revocation, which the server fires when its expiry revocation commits, telling it the **expiry evidence**
+(`expiryEvK`): real time is past every promise of the lease (`grantEnded`'s shape). The promises (`validUntilK`),
+the revoke right (`revokeTokK`) and the real time (`realTimeLbK`) are named at the KV level, keyed by lease id
+(`KVNames.lp`, `rt`, `clk`); their authority is §10's. -/
+
+/-- **Lease `id` is promised valid until real time `X`** (persistent): the lease's mono-list, named at `id` in the
+ghost map `γk.lp`, has a lower bound holding `X` (the KV-level `validUntil`, keyed by id). -/
+def validUntilK (γk : KVNames) (id : w64) (X : Rat) : IProp GF :=
+  iprop(∃ (γl : GName) (ts : List Rat), id ↪[γk.lp]□ γl ∗ monoListLbOwn γl ts ∗ ⌜X ∈ ts⌝)
+
+instance validUntilK_persistent (γk : KVNames) (id : w64) (X : Rat) :
+    Persistent (validUntilK (GF := GF) γk id X) := by
+  unfold validUntilK; infer_instance
+
+/-- **Lease `id`'s revoke right** (the KV-level `revokeTok`, keyed by id): the ghost map `γk.rt`'s element at `id`,
+owned whole. -/
+def revokeTokK (γk : KVNames) (id : w64) : IProp GF := id ↪[γk.rt] ()
+
+theorem revokeTokK_exclusive (γk : KVNames) (id : w64) :
+    ⊢ revokeTokK (GF := GF) γk id -∗ revokeTokK γk id -∗ False := by
+  iintro H1 H2
+  iunfold revokeTokK at H1 H2
+  ihave %Hne := ghostMapElem_ne γk.rt id id (DFrac.own 1) _ _ $$ H1 H2
+  exact absurd rfl Hne
+
+/-- **Real time has reached `X`** (persistent), at the KV names' real-time list: the clock's `realTimeLbG` at
+`γk.clk`, which is the clock extension's `realTimeLb X` once `γk.clk` is the extension's `timeName` (§10). -/
+def realTimeLbK (γk : KVNames) (X : Rat) : IProp GF :=
+  realTimeLbG ⟨inferInstance, γk.clk⟩ X
+
+instance realTimeLbK_persistent (γk : KVNames) (X : Rat) :
+    Persistent (realTimeLbK (GF := GF) γk X) := by
+  unfold realTimeLbK realTimeLbG; infer_instance
+
+/-- **The expiry evidence of lease `id`** (persistent): real time is past every promise of the lease. What the
+server's expiry revocation tells the lease's deposited revocation when it fires (`depositAU`). -/
+def expiryEvK (γk : KVNames) (id : w64) : IProp GF :=
+  iprop(□ ∀ X : Rat, validUntilK γk id X -∗ realTimeLbK γk X)
+
+instance expiryEvK_persistent (γk : KVNames) (id : w64) :
+    Persistent (expiryEvK (GF := GF) γk id) := by
+  unfold expiryEvK; infer_instance
+
+/-- **Lease `id`'s deposited revocation**: a client's update of the revocation of `id`, fired at most once, told the
+expiry evidence when it fires (its result the client's own, existential: the server drops it). -/
+def depositAU (γk : KVNames) (id : w64) : IProp GF :=
+  iprop(∃ Q : KVState → IProp GF, kvAu1G γk (kvOpStep (.leaseRevoke id)) (fun _ => expiryEvK γk id) Q)
+
+/-- **What a proposal of `rq` deposits**: a revocable-mode grant of `g`, the lease's deposited revocation; nothing
+otherwise. -/
+def grantDepOwn (γk : KVNames) (rq : apply.IRRModel) : IProp GF :=
+  match rqRevGrantId γk.lm rq with
+  | none => iprop(True)
+  | some g => depositAU γk g
+
+/-- A request of another kind than a grant deposits nothing. -/
+theorem grantDepOwn_nonGrant (γk : KVNames) (rq : apply.IRRModel)
+    (hk : apply.dispatchKind rq ≠ .leaseGrant) : ⊢ grantDepOwn (GF := GF) γk rq := by
+  have h : rqRevGrantId γk.lm rq = none := by
+    unfold rqRevGrantId; rw [if_neg (fun h => hk h.2)]
+  unfold grantDepOwn; rw [h]
+  istart; itrivial
+
+/-- Outside the revocable mode, nothing. -/
+theorem grantDepOwn_nonRev (γk : KVNames) (rq : apply.IRRModel) (hm : γk.lm ≠ .revocable) :
+    ⊢ grantDepOwn (GF := GF) γk rq := by
+  have h : rqRevGrantId γk.lm rq = none := by
+    unfold rqRevGrantId; rw [if_neg (fun h => hm h.1)]
+  unfold grantDepOwn; rw [h]
+  istart; itrivial
+
+/-- A revocable-mode grant of `g` deposits `g`'s revocation. -/
+theorem grantDepOwn_some (γk : KVNames) (rq : apply.IRRModel) (g : w64) (h : rqRevGrantId γk.lm rq = some g) :
+    grantDepOwn (GF := GF) γk rq ⊣⊢ depositAU γk g := by
+  unfold grantDepOwn; rw [h]; exact .rfl
+
+end kvDepHF
+
+section kvGhost
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
 open Iris.ProofMode in
 /-- A persistent update fires once, its result persistent. -/
 theorem kvOpAu_one (γk : KVNames) (op : KVOp) (Q : KVState → IProp GF) :
@@ -1984,14 +2096,28 @@ theorem kvRevLb_same (γk γk' : KVNames) (h : kvSame γk γk') (r : w64) :
     kvRevLb (GF := GF) γk r ⊢ kvRevLb γk' r := by
   unfold kvRevLb; exact kvRevLbZ_same γk γk' h _
 
+/-- **What a lease proposal of `rq` needs** (`reqPropOk`'s lease forms; #90, the deposited-update design's Grant
+ripple, ledger 2026-12-07): a client's grant (`grantPropOk`) or revocation (`revokePropOk`, its claim `0`: an
+unconditional `LeaseRevoke`), with its client's update fired at most once, its result left at the token `γc`
+(`kvRes`, `reqPropOkW`'s third form), the grant's generated id's claim right (`grantIdOwn`) and, a revocable-mode
+grant, the lease's deposited revocation (`grantDepOwn`); or the server's expiry revocation (`revokeExpiredLease`'s:
+its claim not `0`), its result trivial. -/
+def reqPropOkL (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) : IProp GF :=
+  iprop((∃ (op : KVOp) (Q : KVState → IProp GF) (γc : GName),
+      ⌜(grantPropOk γk.lm rq ∨ (revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim = W64 0)) ∧ rqShape γk.lm rq ∧
+        reqKVOp rq = some op ∧ Qr = fun L => kvRes γc Q (kvModelSt γk L)⌝ ∗
+      grantIdOwn γk rq ∗ grantDepOwn γk rq ∗ kvAu1 γk (kvOpStep op) Q) ∨
+    ⌜revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim ≠ W64 0 ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝)
+
 /-- **What a proposal of `rq` needs** (M2's apply side, item 6, 2026-10-31): the write forms
 (`reqPropOkW`); or (at any mode since the `cmp` removal's Stage B) a compaction in M2's scope at a reached
 revision at least the cluster's retention behind a reached one (`kvRevLbZ`, C3's server stage),
 its result trivial. (The lease-grant stage's §2.7, 2026-11-03, the user's (C):) or, in a cluster
-that grants leases, a grant (`grantPropOk`), its result trivial and no client's update: the KV
-invariant owns the KV state whole there. At `γk.lg = false` the grant form is refuted
-(`grantPropOk_false`). (The lease-expiry stage's X7, 2026-11-04:) or, in the revocable mode, a
-revocation (`revokePropOk`), alike. (The lease-expiry plan's E3 (b):) The grant form hands its
+that grants leases, a grant (`grantPropOk`); (the lease-expiry stage's X7, 2026-11-04:) or, in the
+revocable mode, a revocation (`revokePropOk`): the lease forms `reqPropOkL` (#90, ledger 2026-12-07: a client's
+with its update, a revocable-mode grant with its lease's deposited revocation, or the server's expiry
+revocation; until then their results trivial and no client's update). At `γk.lg = false` they are refuted
+(`grantPropOk_false`, `revokePropOk_none`). (The lease-expiry plan's E3 (b):) The grant form hands its
 generated id's claim right in the revocable mode (`grantIdOwn`), which the commit deposits in the
 KV invariant (`kvGrantIds`). (Lease timing S5 stage B, ledger 2026-12-07, "the proposal and entry
 predicates admit a `LeasePrimary` request":) or, at every lease mode, a lease-primary claim
@@ -2002,8 +2128,7 @@ def reqPropOk (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IP
     (⌜compactPropOk rq ∧ rqShape γk.lm rq ∧
         Qr = fun _ => iprop(True)⌝ ∗
       ∃ r : w64, ⌜rq.compaction = some r⌝ ∗ kvRevLbZ γk (sint.Z r + γk.cret)) ∨
-    (⌜(grantPropOk γk.lm rq ∨ revokePropOk γk.lm rq) ∧ rqShape γk.lm rq ∧
-      Qr = fun _ => iprop(True)⌝ ∗ grantIdOwn γk rq) ∨
+    reqPropOkL γk rq Qr ∨
     ⌜primaryPropOk rq ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝)
 
 /-- The write forms are proposals. -/

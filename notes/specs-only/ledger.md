@@ -8,6 +8,61 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: the auth-off lease permits carry the client's update (a grant's with its lease's deposited revocation at `.revocable`), and the off successes the client's result; `reqPropOk`'s lease form split into a client's grant or revocation and the server's expiry revocation; the KV-level expiry vocabulary (lease timing #90, the deposited-update design's Grant ripple, server half; `specCanon` change set, the deposited-update item)
+
+- **Spec.** (1, the permits, `LeaseReqOn.lean`) `leaseGrantPermitM false γ γk Gb ttl Q`, before `True`, after
+  `∀ id, kvAu1 γk (kvOpStep (.leaseGrant id ttl)) (Q id) ∗ (⌜γk.lm = .revocable⌝ → depositAU γk id)`;
+  `leaseRevokePermitM false γ γk Gb id Q`, before `True`, after `kvAu1 γk (kvOpStep (.leaseRevoke id)) Q`.
+  (2, the successes) `leaseGrantResM false s E ρ tok ttl resp Q`, before `True`, after
+  `∃ id L, ID ↦□ id ∗ Q id (kvModelSt ρ.kv L)`; `leaseRevokeResM false s E ρ tok id Q`, before `True`, after
+  `∃ L, Q (kvModelSt ρ.kv L)` (the client's result at the state of the committed prefix before the entry, as
+  auth on's, without the header). `EtcdServer.LeaseGrant.spec`/`LeaseRevoke.spec` name them unchanged (their
+  docstrings change); the v3rpc wrappers' `leaseGrantResT`/`leaseRevokeResT` stay `True` off (the client stage
+  carries the result up).
+  (3, the proposal, `InvRequest.lean`) `reqPropOk`'s third disjunct, before
+  `⌜(grantPropOk ∨ revokePropOk) ∧ rqShape ∧ Qr = True⌝ ∗ grantIdOwn γk rq`, after `reqPropOkL γk rq Qr`: a
+  client's grant or claim-0 revocation, `∃ op Q γc, ⌜(grantPropOk ∨ (revokePropOk ∧ rq.leaseRevokeClaim = 0)) ∧
+  rqShape ∧ reqKVOp rq = some op ∧ Qr = fun L => kvRes γc Q (kvModelSt γk L)⌝ ∗ grantIdOwn γk rq ∗
+  grantDepOwn γk rq ∗ kvAu1 γk (kvOpStep op) Q` (`grantDepOwn`: the deposit `depositAU γk g` of a revocable-mode
+  grant of `g`, else `True`); or the server's expiry revocation (claim not 0), `⌜revokePropOk ∧
+  rq.leaseRevokeClaim ≠ 0 ∧ rqShape ∧ Qr = True⌝`.
+  (4, new vocabulary, `InvRequest.lean`) `KVNames.lp`, `KVNames.rt`, `KVNames.clk : GName` (defaults `0`; names,
+  not functions of the id, since `KVNames` must stay countable, `kvNames_countable`); `validUntilK γk id X` (the
+  ghost map `γk.lp` names lease `id`'s mono-list, `id ↪[γk.lp]□ γl`, which has a lower bound holding `X`: lease
+  `id`'s promise that it is valid until real time `X`), `revokeTokK γk id` (`id ↪[γk.rt] ()`, owned whole, exclusive),
+  `realTimeLbK γk X`
+  (the clock's `realTimeLbG` at the list `γk.clk`), `expiryEvK γk id := □ ∀ X, validUntilK γk id X -∗
+  realTimeLbK γk X` (the expiry evidence, `grantEnded`'s shape), `depositAU γk id := ∃ Q, kvAu1G γk (kvOpStep
+  (.leaseRevoke id)) (fun _ => expiryEvK γk id) Q` (the lease's deposited revocation, told the evidence when it
+  fires).
+- **Defect.** With the share invariant gone (the deposited-update design, #90 7474529967) the KV invariant holds
+  half of the state and a client the other; a grant or revocation entry changes the state (`kvOpStep`'s lease
+  arms), so its commit must fire a client's update, which the off permits (`True`) did not carry; and the server's
+  expiry revocation must fire the lease's deposit, which only the grant can hand over.
+- **Evidence.** `kv_prop_au_grant` steps both halves (`kvShare_open`); `kvOpStep`'s `.leaseGrant`/`.leaseRevoke`
+  arms; the spike `lease-deposit-spike/2026-12-07` (the revoke arm firing a deposit).
+- **Who loses what.** A caller of `LeaseGrant`/`LeaseRevoke` with auth off now owes the update (and, granting at
+  `.revocable`, the deposit); before, nothing, but its results were vacuous in a granting cluster
+  (`kvSt_client_lg`): a grant needs `srvGrantsLeases` (`lm ≠ .none`), where no client could hold `etcdKV`. The
+  posts gain the client's result. Until the client stage the callers that supplied `True` take the permit from
+  `leaseGrantPermitM_false_ripple`/`leaseRevokePermitM_false_ripple` (`sorry -- KV-DEP: Grant ripple`), which go
+  before the branch lands.
+- **`G`'s real-time half at the KV level.** `realTimeLb` needs `[HasExt clockExt]`, which the KV invariant and
+  `reqPropOk` do not have (adding it would reach every importer of `kvInv`). So the KV names carry the clock's
+  real-time list name `clk`, and `realTimeLbK γk X` is `realTimeLbG ⟨_, γk.clk⟩ X`; with `γk.clk` the clock
+  extension's `timeName` it is `realTimeLb X`. That tie, like `lp`/`rt`'s authority, is §10's.
+- **Later (not this entry).** `DistView.lp`/`rt` become views of `KVNames.lp`/`rt` at ordinal 0 (§10's job); the
+  dist workload's `ClientLaws` is unchanged for now.
+- **Cone.** `defcone.py leaseGrantPermitM leaseRevokePermitM leaseGrantResM leaseRevokeResM`: 16 definitions
+  (`lessorGrantOkGM`/`lessorGrantOkM`/`lessorRevokeOkM`/`raftLessorM` in `v3rpc/LeaseOn.lean`, `lessorGrantOkLM`,
+  the client's `etcdLeaseGrantSpecOnW`/`etcdLeaseRevokeSpecOnW`/`etcdLeaseGrantSpecOn`/`etcdLeaseMethodsOn`/
+  `etcdLeaseServedOn`, `srvdWL`), none in a `Serve_dist` statement. `defcone.py reqPropOk`: 3 definitions, none in
+  one. The auth-off dist lease entries (`etcdLeaseGrantSpecV`/`LiveV`) do not name the permit: unchanged.
+  `specCanon` change set, the deposited-update item.
+- **Change (before → after).** As above.
+- **Decision.** approved, #90 7475305595/7475910208 (the deposited-update design) and the coordinator's decisions
+  of 2026-12-07 (one track; the promise names at the KV level, keyed by lease id).
+
 ## 2026-12-07: auth-off KV results at the full model state `kvModelSt` (leases included), not the lease-free `kvStOff`/`lt = []` (lease timing #90, the deposited-update design's `kvStOff` → `kvModelSt` switch; `specCanon` change set, the deposited-update item)
 
 - **Spec.** Three groups, the auth-off half of each taking auth-on's form.

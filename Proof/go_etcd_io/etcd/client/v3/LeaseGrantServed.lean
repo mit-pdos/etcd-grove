@@ -151,7 +151,7 @@ theorem etcd_leaseGrantHandlerOkGR (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   · iframe; iframe #
     isplitr
     · ipureintro; exact HRm
-    iapply leaseGrantPermitM_false
+    iapply leaseGrantPermitM_false_ripple
   inext
   iintro %resp %err ⟨HS, Hout, Hg, #HSe⟩
   iunfold v3rpc.leaseGrantOut at Hout

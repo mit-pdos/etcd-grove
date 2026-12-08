@@ -1058,6 +1058,25 @@ theorem kv_prop_au_primary (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     iintro !>
     itrivial
 
+/-- **A client's lease proposal's update, from the KV invariant** (`reqPropOkL`'s first form; #90, the
+deposited-update design's Grant ripple, ledger 2026-12-07). In a cluster that grants leases the share invariant
+still holds the clients' half of the KV state (`kvShareInv`), so the client's update cannot be opened beside the
+invariant's half (`kvAu1G_lg`): the form is refuted there. The server core (`kvDepInv`, the share deleted) fires
+the update at the commit instead. -/
+theorem kv_prop_au_leaseC (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (Qr : List EntryModel → IProp GF)
+    (op : KVOp) (Q : KVState → IProp GF) (E : CoPset) (hlm : γk.lm ≠ .none) :
+    ⊢ kvInv (GF := GF) γ γk -∗ kvAu1 γk (kvOpStep op) Q ={E}=∗ srvPropAu1 γ d Qr := by
+  have hlg : γk.lg = true := KVNames.lg_true_of_lm hlm
+  iintro #Hinv Hau
+  imodintro
+  unfold srvPropAu1
+  iauintro
+  unfold atomic_acc
+  ihave Hau := kvAu1_G γk _ (fun _ => iprop(True)) Q $$ Hau
+  imod kvAu1G_lg γ γk _ _ _ (⊤ \ ↑srvRaftN) (fun _ h => h) $$ Hinv Hau with ⟨-, %Hlg⟩
+  rw [hlg] at Hlg
+  cases Hlg
+
 /-- **A proposal's update, from the KV invariant** (M2's apply side, item 6): a write proposal's
 (`kv_prop_auW`), or a compaction's (`kv_prop_au_cmp`: its revision read through the certificates'
 invariant and the server's raft log's before the atomic update, so the mask holds `kvcN` and
@@ -1070,7 +1089,7 @@ theorem kv_prop_au (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : ap
       idRegd γk.ids id -∗ reqPropOk γk rq Qr ={E}=∗ srvPropAu1 γ d Qr := by
   iintro #Hinv #Hci #Hrl #Hcl #Hreg Hok
   iunfold reqPropOk at Hok
-  icases Hok with (Hok | ⟨%Hc, %r, %hr, #Hr⟩ | ⟨%Hg, Hgo⟩ | %Hl)
+  icases Hok with (Hok | ⟨%Hc, %r, %hr, #Hr⟩ | Hgo | %Hl)
   rotate_right
   · obtain ⟨hl, hs, hQ⟩ := Hl
     subst hQ
@@ -1080,9 +1099,20 @@ theorem kv_prop_au (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : ap
     subst hQ
     iapply (kv_prop_au_cmp γ γk d rq hdec hk id γf hid ha E hE1 hE2 r hr ⟨hcp, hs⟩)
       $$ Hinv Hci Hrl Hcl Hreg Hr
-  · obtain ⟨hg, hs, hQ⟩ := Hg
-    subst hQ
-    iapply (kv_prop_au_grant γ γk d rq hdec hk id γf hid E hE ⟨hg, hs⟩) $$ Hinv Hcl Hreg Hgo
+  · iunfold reqPropOkL at Hgo
+    icases Hgo with (⟨%op, %Q, %γc, %Hg, -, -, Hau⟩ | %Hx)
+    · -- (#90) a client's grant or revocation
+      obtain ⟨hg, -, -, -⟩ := Hg
+      have hlm : γk.lm ≠ .none := by
+        rcases hg with hg | hr
+        · exact hg.1
+        · rw [hr.1.1]; decide
+      iapply (kv_prop_au_leaseC γ γk d Qr op Q E hlm) $$ Hinv Hau
+    · -- the server's expiry revocation
+      obtain ⟨hr, hcl, hs, hQ⟩ := Hx
+      subst hQ
+      ihave Hgo := grantIdOwn_nonGrant (GF := GF) γk rq (by rw [hr.2.1]; decide)
+      iapply (kv_prop_au_grant γ γk d rq hdec hk id γf hid E hE ⟨Or.inr hr, hs⟩) $$ Hinv Hcl Hreg Hgo
 
 /-- **A result predicate of the KV model of the log is one the server's two logs agree on**
 (2026-10-27): the KV invariant keeps the start's consistent index at most the start index
@@ -1111,10 +1141,13 @@ theorem reqPropOk_shape (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryMo
     reqPropOk (GF := GF) γk rq Qr ⊢ ⌜∃ Q : KVState → IProp GF, Qr = fun L => Q (kvModelSt γk L)⌝ := by
   iintro Hok
   iunfold reqPropOk at Hok
-  icases Hok with (Hok | ⟨%Hc, -⟩ | ⟨%Hg, -⟩ | %Hl)
+  icases Hok with (Hok | ⟨%Hc, -⟩ | Hg | %Hl)
   rotate_left
   · ipureintro; exact ⟨fun _ => iprop(True), Hc.2.2⟩
-  · ipureintro; exact ⟨fun _ => iprop(True), Hg.2.2⟩
+  · iunfold reqPropOkL at Hg
+    icases Hg with (⟨%op, %Q, %γc, %Hg, -⟩ | %Hx)
+    · ipureintro; exact ⟨fun σ => kvRes γc Q σ, Hg.2.2.2⟩
+    · ipureintro; exact ⟨fun _ => iprop(True), Hx.2.2.2⟩
   · ipureintro; exact ⟨fun _ => iprop(True), Hl.2.2⟩
   iunfold reqPropOkW at Hok
   icases Hok with (%Hno | ⟨%op, %Q, %Hop, -⟩ | ⟨%op, %Q, %γc, %Hop, -⟩)
@@ -1337,6 +1370,11 @@ theorem grantIdOwn_withHeader (γk : KVNames) (rq : apply.IRRModel) (hm : apply.
     grantIdOwn (GF := GF) γk (apply.withHeader rq hm) = grantIdOwn γk rq := by
   unfold grantIdOwn rqRevGrantId; rfl
 
+/-- A grant's deposit ignores the header (#90). -/
+theorem grantDepOwn_withHeader (γk : KVNames) (rq : apply.IRRModel) (hm : apply.HeaderModel) :
+    grantDepOwn (GF := GF) γk (apply.withHeader rq hm) = grantDepOwn γk rq := by
+  unfold grantDepOwn rqRevGrantId; rfl
+
 /-- **The permission's fact carries to the request the wire decodes** (`reqPropOk_wire`'s). -/
 theorem attrIdOk_wire (S : GSet w64) (rq rq' : apply.IRRModel) (hm : apply.HeaderModel)
     (hw : rq' = apply.withHeader rq hm) (h : attrIdOk S rq) : attrIdOk S rq' := by
@@ -1349,7 +1387,7 @@ theorem reqPropOk_wire (γk : KVNames) (rq rq' : apply.IRRModel) (hm : apply.Hea
     reqPropOk γk rq Qr ⊢ reqPropOk γk rq' Qr := by
   subst hw
   unfold reqPropOk
-  iintro (H | ⟨%Hc, %r, %hr, #Hr⟩ | ⟨%Hg, Hgo⟩ | %Hl)
+  iintro (H | ⟨%Hc, %r, %hr, #Hr⟩ | Hg | %Hl)
   rotate_left
   · -- (M2's apply side, item 6) a compaction: the header is all the wire changes
     iright; ileft
@@ -1359,13 +1397,18 @@ theorem reqPropOk_wire (γk : KVNames) (rq rq' : apply.IRRModel) (hm : apply.Hea
     iexists r
     iframe Hr
     ipureintro; exact hr
-  · -- (the lease-grant stage) a grant: likewise
+  · -- (the lease-grant stage; #90) a lease form: likewise
     iright; iright; ileft
-    obtain ⟨hg, hs, hQ⟩ := Hg
-    isplitr
-    · ipureintro; exact ⟨hg, hs, hQ⟩
-    rw [grantIdOwn_withHeader]
-    iexact Hgo
+    iunfold reqPropOkL at Hg
+    iunfold reqPropOkL
+    rw [grantIdOwn_withHeader, grantDepOwn_withHeader]
+    icases Hg with (⟨%op, %Q, %γc, %Hg, Hgo⟩ | %Hx)
+    · ileft
+      iexists op, Q, γc
+      iframe Hgo
+      ipureintro; exact Hg
+    · iright
+      ipureintro; exact Hx
   · -- (lease timing S5 stage B) a lease-primary claim: likewise
     iright; iright; iright
     ipureintro; exact Hl

@@ -4026,7 +4026,7 @@ theorem etcd_leaseGrantHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w6
   · iframe; iframe #
     isplitr
     · ipureintro; trivial
-    iapply leaseGrantPermitM_false
+    iapply leaseGrantPermitM_false_ripple
   inext
   iintro %resp %err ⟨HS, Hout, -, #HSe⟩
   iunfold v3rpc.leaseGrantOut at Hout
@@ -4089,8 +4089,7 @@ theorem etcd_leaseRevokeHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   iapply (v3rpc.LeaseServer.wp_LeaseRevoke lp s A cid mid false E ρ S ci none cd r m
       (fun _ => iprop(True)) 0) $$ [HS]
   · iframe; iframe #
-    iunfold leaseRevokePermitM
-    itrivial
+    iapply (leaseRevokePermitM_false_ripple ρ.raft ρ.kv _ m (fun _ => iprop(True)))
   inext
   iintro %resp %err ⟨HS, Hout, -, #HSe⟩
   iunfold v3rpc.leaseRevokeOut at Hout

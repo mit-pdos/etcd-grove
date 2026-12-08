@@ -55,7 +55,7 @@ theorem grant_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γl
   iexists Q
   isplitr
   · cases hon : E.authOn
-    · iapply leaseGrantPermitM_false
+    · iapply leaseGrantPermitM_false_ripple
     · simp only [leaseGrantPermitM]
       iintro %id
       ihave Hau1 := Hau $$ %id
@@ -86,7 +86,7 @@ theorem revoke_attempt (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc
   iexists Q
   isplitr
   · cases hon : E.authOn
-    · iapply leaseRevokePermitM_false
+    · iapply leaseRevokePermitM_false_ripple
     · simp only [leaseRevokePermitM]
       ihave H := clientOpAuOn_attempt (srvTLSId s) E ρ conn c md _ Q $$ Hmd Hau
       iapply kvOpAuOn_leaseRevoke $$ H
@@ -116,7 +116,7 @@ theorem revoke_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γ
   iexists Q
   isplitr
   · cases hon : E.authOn
-    · iapply leaseRevokePermitM_false
+    · iapply leaseRevokePermitM_false_ripple
     · simp only [leaseRevokePermitM]
       ihave H := clientOpAuOn_attempt (srvTLSId s) E ρ conn c md _ Q $$ Hmd Hau
       iapply kvOpAuOn_leaseRevoke $$ H
