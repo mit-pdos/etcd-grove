@@ -1294,7 +1294,7 @@ theorem lease.lessor.wp_isPrimary :
 
 theorem lease.Lease.wp_Remaining [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.Lease.Remaining.spec (GF := GF) (hG := hG) :=
-  lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic _root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof _root_.Perennial.Clock.interim_readingDrift_law
+  lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic _root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof
 
 theorem lease.Lease.wp_getRemainingTTL :
     lease.Lease.getRemainingTTL.spec (GF := GF) (hG := hG) :=

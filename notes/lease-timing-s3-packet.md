@@ -271,3 +271,105 @@ and for a lease-timing deployment the clocks' drift, cover".
 - The lease client's interim specs, `RunLeaseTiming`/`leasetiming.Node` (`sorry`) and class T's `True` shares, on
   the scw-proof branch (#90 7467644316): unchanged by S3.
 - The statement change itself ((d), (e)): a draft, landing with S5.
+
+## Delta 2026-12-07 (S2's revision)
+
+For Frans and Upamanyu (through etcd-grove-03; #90 7473730123, 7475447842). S2's clock now keeps real time as
+`ClockGlobal.now : Nat` (nanoseconds) and, per machine, only `ClockLocal.last : Option (w64 × Nat)`, the boot's last
+reading with its real time (`none` after a crash); `lastReal`, the reading log `clockLog` and the `Rat` real time are
+gone (Perennial `lease-clock/2026-12-06` @ 5519c6f70). `EnvAssumption.lean`'s text changes accordingly, and gains the
+two bounds the lease cache's deadline needs. `extReading`, `EnvAssumption`, `rho`, `Assumption.and`/`.when` and the
+combinations of (e) are unchanged. Branch `lease-s3rev/2026-12-07`.
+
+### `driftOk` (`GooseLang/Ext/Clock/RealTime.lean`)
+
+Before:
+```lean
+def driftOk (x y : w64 × Rat) : Prop :=
+  (1 - rho) * (y.2 - x.2) ≤ ((sint.Z y.1 - sint.Z x.1 : Int) : Rat) ∧
+    ((sint.Z y.1 - sint.Z x.1 : Int) : Rat) ≤ (1 + rho) * (y.2 - x.2)
+```
+After:
+```lean
+def driftOk (x y : w64 × Nat) : Prop :=
+  (1 - rho) * ((y.2 : Rat) - (x.2 : Rat)) ≤ ((sint.Z y.1 - sint.Z x.1 : Int) : Rat) ∧
+    ((sint.Z y.1 - sint.Z x.1 : Int) : Rat) ≤ (1 + rho) * ((y.2 : Rat) - (x.2 : Rat))
+```
+The same bound; real times are whole nanoseconds, the arithmetic still in ℚ (through casts, so no `Nat` truncation).
+
+### `ReadingOk`, and the new `wallLimitSec` (`GooseLang/Ext/Clock/EnvAssumption.lean`)
+
+Before:
+```lean
+def ReadingOk (s s' : ClockLocal) (e' : Expr) : Prop :=
+  (∀ τ τ', s.lastReal = some τ → s'.lastReal = some τ' → driftOk (s.last, τ) (s'.last, τ')) ∧
+  (∀ (sec : w64) (nsec : w32) (mono : w64), e' = Val (PairV (PairV #sec #nsec) #mono) →
+    0 < sint.Z mono ∧ time.wallMonoWindow sec)
+```
+After (revised the same day for S2's `clock-hist`, Perennial `clock-hist/2026-12-07` @ 8386854bd, whose
+restrictions `R` see the whole reading `(sec, nsec, mono, real)`: one condition on the reading, `ReadingCond`, in the
+form of S2's restrictions, carrying the drift and the wall clock alike):
+```lean
+def wallLimitSec : Int := 4891363200   -- 2125-01-01T00:00:00Z, seconds since the Unix epoch
+
+def ReadingCond (prev : Option (w64 × Nat)) (x : ClockRead) : Prop :=   -- x = (sec, nsec, mono, real)
+  (∀ p, prev = some p → driftOk p (x.2.2.1, x.2.2.2)) ∧
+  0 < sint.Z x.2.2.1 ∧ sint.Z x.2.2.1 < 2 ^ 62 ∧ time.wallMonoWindow x.1 ∧ sint.Z x.1 < wallLimitSec
+
+def ReadingOk (s s' : ClockLocal) (e' : Expr) : Prop :=
+  ∀ (sec : w64) (nsec : w32) (mono : w64) (real : Nat), e' = Val (PairV (PairV #sec #nsec) #mono) →
+    s'.last = some (mono, real) → ReadingCond s.last (sec, nsec, mono, real)
+```
+`4891363200` = 56613 days × 86400 s (155 years of 365 days, and 38 leap days: 1972 to 2124, 2100 not one).
+`ReadingOk s s' e'` is S2's `ClockReadingOk ReadingCond s e' s'` (`readingOk_iff`, by `Iff.rfl`), so a run under
+`Clock.EnvAssumption` takes only readings of `clockSemStall ReadingCond`, over which `ClockStepSat ReadingCond` holds
+(`clockSemStall_sat`). On a step of the clock (S2's `ClockStep`: the result is a reading and `s'.last` records it)
+it says what the first revision said: the drift clause, then the reading clause; the two forms differ only on
+steps that are not readings, which neither constrains.
+
+### English (replaces the paragraphs of (a) and (e))
+
+On every machine, every clock reading that is not the first of its boot shows, since the previous reading of the
+same boot, an advance of the monotonic clock between 0.9 and 1.1 times the real time that passed between the two
+readings; real time is counted in whole nanoseconds (the real time between two readings is a whole number of
+nanoseconds). Every reading's monotonic value is positive and below 2^62 ns: it is `CLOCK_MONOTONIC`, the boot's
+uptime, so the machine has run for less than about 146 years. Every reading's wall clock is between 1885 and 2157
+(Go's window) and before 2125-01-01T00:00:00Z. Crashes and all other steps are unconstrained.
+
+### What changed, and why
+
+- **One condition on the whole reading (`ReadingCond`; the revision for S2's `clock-hist`).** The drift clause and
+  the reading clause become one condition on `(prev, (sec, nsec, mono, real))`, the form of S2's restrictions, so the
+  transfer restricts the clock by `ReadingCond` alone and a proof over `clockSemStall ReadingCond` gets both clauses
+  at every reading, and along the boot's history (`clockChain`). The meaning is unchanged on readings.
+- **Drift: the same condition at nanosecond real time.** It reads S2's `last` (the previous reading with its real
+  time) instead of `last`/`lastReal`. The one new implicit condition: real-time gaps are whole nanoseconds.
+- **`mono < 2^62` (new).** The cache's deadline is `t0.Add(ttl · 777777000 ns)` with `ttl ≤ 10⁹` s, at most about
+  7.8·10¹⁷ ns past the reading; with the reading below 2^62 (4.6·10¹⁸) the sum stays in `int64`, which `Time.Add`
+  needs to keep the monotonic reading (`time.Time.addMonoOk`).
+- **Wall clock before 2125 (new).** `Time.Add` keeps the monotonic reading only while the packed wall seconds since
+  1885 stay in `[1, 2^33 − 3]` (`addSec`, up to about 2157). The deadline lies up to about 24.7 years past the
+  reading, so a reading before 2125 keeps the deadline's monotonic reading (2125 + 24.7 < 2157), and the cache's
+  `Before` compares monotonic values, never the wall clock (which the semantics leaves arbitrary). The lower end
+  needs nothing new: `time.Now` attaches a reading only in Go's window, which `wallMonoWindow` already asks.
+- **The trace form goes.** `Drift.lean` (`DriftOk`, `DriftStepOk` over a reading log) and `DriftLemmas.lean`
+  (`driftOk_iff_step`) are deleted: S2 has no log, and with the real time recorded at each reading there is no
+  labelling to choose, so the step form is the assumption. Pairwise bounds come from adding up the steps
+  (`Clock.histOk_pair`, proved, kept in `EnvFacts.lean` as the pure core of a transfer).
+- **Sanity facts (`EnvFacts.lean`, proved, adjusted):** non-reading steps, unchanged steps and crashes satisfy it;
+  a perfect clock's reading is allowed (`readingOk_perfect`); from every state an allowed reading exists
+  (`reading_exists`), now qualified: as long as the boot's monotonic clock stays below 2^62 ns and the wall clock
+  before 2125 (a boot's first reading always; a later one whenever the previous value is positive and stays below
+  2^62 when advanced by the elapsed real time).
+  With `ReadingCond`: `readingOk_iff` (`ReadingOk` is `ClockReadingOk ReadingCond`), and `readingOk_perfect`,
+  `reading_exists` restated over the one condition (the same hypotheses). The pure core of the transfer gains
+  `histOk_of_chain` (S3's condition along a boot's readings gives the step form) and `pairOk_of_hists`; the drift bound
+  between two readings of a boot is `Clock.readingDrift` (`ReadingDrift.lean`, proved from S2's `machineHist` and
+  `clockChain`), which replaces the interim law `Clock.interim_readingDrift_law` (`sorry`, deleted).
+
+### Not changed by this delta
+
+No top-level statement's text changes: (e)'s `etcdClockEnvAssumptionWhen` names `Clock.EnvAssumption`, whose
+definitions are above. (The point for the transfer raised here, that S2's first `clockSemStall R` gave its `R`
+only `(prev, (mono, real))` so the wall-clock clause could not be carried by an `R`, is settled by S2's `clock-hist`:
+`R` sees the whole reading, and `ReadingCond` is one `R` carrying both clauses.)

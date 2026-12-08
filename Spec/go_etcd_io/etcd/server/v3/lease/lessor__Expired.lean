@@ -34,7 +34,8 @@ lease's reader slot for `Remaining`, `levelTok leaseLvl`, and the thread bound).
   (`leaseLiveFrom`), as `Lookup`'s second disjunct;
 * if `true`, the deployment premise `leasesNoExpiry` is false (`Lease.expired`'s first fact), and
   real time has reached some `τn` (`realTimeLb τn`) at or past that lease's real-time expiry bound
-  as the lessor held it at the read (`leaseMetaAt id l q e oa`, `realExpiry e oa`); the read's `e`
+  as the lessor held it at the read (`leaseMetaAt id l q e oa`, `realExpiry e oa`), where the clock's readings
+  satisfy S3's condition (`ClockStepSat Clock.ReadingCond`), as `Lease.expired`'s; the read's `e`
   and `oa` are existentially quantified, as no persistent fact outside the lock names them. -/
 abbrev lease.lessor.Expired.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (id : w64) (m : Nat),
@@ -44,8 +45,8 @@ abbrev lease.lessor.Expired.spec : Prop :=
   {{ (b : Bool), RET #b; lessorRd lp γl ∗ levelTok leaseLvl ∗
       ⌜b = true → ¬ leasesNoExpiry⌝ ∗
       (⌜b = false⌝ ∨ ∃ l : Loc, isLeaseObj γl l ∗ leaseLiveFrom γl m id l ∗
-        ∃ (τn : Rat) (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor),
-          realTimeLb τn ∗ ⌜∀ E, realExpiry e oa = some E → E ≤ τn⌝) }}
+        ∃ (τn : Nat) (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor),
+          realTimeLb τn ∗ ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝) }}
 
 end spec
 

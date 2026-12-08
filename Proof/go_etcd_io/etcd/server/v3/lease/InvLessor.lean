@@ -1113,12 +1113,14 @@ def leaseItemsOwn (l : Loc) (I : GMap LeaseItem w64) (id : w64) : IProp GF :=
   iprop(∃ (sm : Loc) (S : GMap LeaseItem Unit), lsF go!"itemSet" l ↦{DFrac.own (1 : Qp).half} sm ∗
     sm ↦${DFrac.own (1 : Qp).half} S ∗ ⌜itemsFor I id S⌝)
 
-/-- **The clock facts of an anchor `a`** (needs the clock extension): this boot's `a.n`-th reading of
-this machine's clock, `a.mono` at real time `a.τ` (`machineReadingAt`, S2's), a bound of the clock
-(`machineClockLb a.mono`), and `time`'s `startNano` `a.s`. -/
+/-- **The clock facts of an anchor `a`** (needs the clock extension): a bound of this boot's clock
+(`machineClockLb a.mono`), real time reached at the reading (`realTimeLb a.τ`), `time`'s `startNano` `a.s`,
+and the reading itself, one of this boot's readings in S2's history (`Clock.bootReading`, Perennial
+`clock-hist/2026-12-07`; `notes/lease-timing-s5.md` §15), against which a later reading of the boot is within
+the drift bound (`Clock.readingDrift`). -/
 def anchorAt [hX : HasExt clockExt] (a : Clock.ClockAnchor) : IProp GF :=
-  iprop(machineReadingAt a.n (a.mono, a.τ) ∗ machineClockLb a.mono ∗
-    globalAddr _root_.Perennial.time.startNano ↦□ a.s)
+  iprop(machineClockLb a.mono ∗ realTimeLb a.τ ∗
+    globalAddr _root_.Perennial.time.startNano ↦□ a.s ∗ Clock.bootReading (a.mono, a.τ))
 
 instance anchorAt_persistent [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (a : Clock.ClockAnchor) :
     Persistent (anchorAt (GF := GF) a) := by
@@ -1146,15 +1148,23 @@ theorem leaseAnchor_none_intro : ⊢ leaseAnchor (GF := GF) none := by
   itrivial
 
 theorem leaseAnchor_some_elim [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (a : Clock.ClockAnchor) :
-    leaseAnchor (GF := GF) (some a) ⊢ machineReadingAt a.n (a.mono, a.τ) ∗
-      machineClockLb a.mono ∗ globalAddr _root_.Perennial.time.startNano ↦□ a.s := by
+    leaseAnchor (GF := GF) (some a) ⊢ machineClockLb a.mono ∗ realTimeLb a.τ ∗
+      globalAddr _root_.Perennial.time.startNano ↦□ a.s := by
   simp only [leaseAnchor, anchorAt]
-  iintro ⟨%hX, H⟩
+  iintro ⟨%hX, H1, H2, H3, -⟩
+  iframe H1 H2 H3
+
+/-- The anchor's reading, one of this boot's (`Clock.bootReading`). -/
+theorem leaseAnchor_some_reading [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (a : Clock.ClockAnchor) :
+    leaseAnchor (GF := GF) (some a) ⊢ Clock.bootReading (a.mono, a.τ) := by
+  simp only [leaseAnchor, anchorAt]
+  iintro ⟨%hX, -, -, -, H⟩
   iexact H
 
 theorem leaseAnchor_some_intro [hX : HasExt clockExt] (a : Clock.ClockAnchor) :
-    machineReadingAt a.n (a.mono, a.τ) ∗ machineClockLb a.mono ∗
-      globalAddr _root_.Perennial.time.startNano ↦□ a.s ⊢ leaseAnchor (GF := GF) (some a) := by
+    machineClockLb a.mono ∗ realTimeLb a.τ ∗
+      globalAddr _root_.Perennial.time.startNano ↦□ a.s ∗ Clock.bootReading (a.mono, a.τ) ⊢
+      leaseAnchor (GF := GF) (some a) := by
   simp only [leaseAnchor, anchorAt]
   iintro H
   iexists hX
@@ -1171,7 +1181,7 @@ theorem leaseAnchor_bound [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   · iintro -
     iapply machineClockLb_min
   · iintro H
-    icases leaseAnchor_some_elim a $$ H with ⟨-, #Hlb, -⟩
+    icases leaseAnchor_some_elim a $$ H with ⟨#Hlb, -, -⟩
     imodintro
     iexact Hlb
 

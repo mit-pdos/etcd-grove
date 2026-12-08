@@ -7,7 +7,7 @@ clock. Its KV side (R2's `own/k ∈ σ` disjunct, R1's pending writes) is **bloc
 auth off/`.revocable` (#90)** and is not here.
 
 - `deadlineOk a d X`: the deadline `d` (a `time.Time` with a monotonic reading) is, from the anchor reading `a` (the
-  `t0` read: the boot's `a.n`-th reading `(a.mono, a.τ)`, `startNano` `a.s`), no later on the clock than the clock can
+  `t0` read: the boot's reading `(a.mono, a.τ)`, `startNano` `a.s`), no later on the clock than the clock can
   reach by real time `X` at its slowest rate: `a.τ + (d.ext + a.s − a.mono)/(1 − ρ) ≤ X`. Then a later reading
   `mono' < d.ext + a.s` at real time `τ'` has `τ' < X` (S3's pairwise drift between the anchor and that reading).
 - `ownedRes Γ L d`: an owned entry's lease side: for some grant `g` of `L` (the one the entry's acquisition got; the
@@ -44,7 +44,7 @@ variable [GooseExts]
 /-- **The deadline `d` is covered by the promise `X` from the anchor `a`** (see the file header). -/
 def deadlineOk (a : ClockAnchor) (d : time.Time) (X : Rat) : Prop :=
   d.hasMono = true ∧
-    a.τ + ((sint.Z d.ext' + sint.Z a.s - sint.Z a.mono : Int) : Rat) / (1 - rho) ≤ X
+    (a.τ : Rat) + ((sint.Z d.ext' + sint.Z a.s - sint.Z a.mono : Int) : Rat) / (1 - rho) ≤ X
 
 end pure
 
@@ -59,11 +59,11 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- An anchor reading kept by the cache (as the lessor's `anchorAt`, `lease/InvLessor.lean`): the boot's `a.n`-th
-reading, a bound of the clock, and `startNano`. -/
+/-- An anchor reading kept by the cache (as the lessor's `anchorAt`, `lease/InvLessor.lean`): the reading (one of the
+boot's, `Clock.bootReading`), a bound of the clock, real time reached at it, and `startNano`. -/
 def cacheAnchor (a : ClockAnchor) : IProp GF :=
-  iprop(machineReadingAt a.n (a.mono, a.τ) ∗ machineClockLb a.mono ∗
-    globalAddr _root_.Perennial.time.startNano ↦□ a.s)
+  iprop(machineClockLb a.mono ∗ realTimeLb a.τ ∗
+    globalAddr _root_.Perennial.time.startNano ↦□ a.s ∗ Clock.bootReading (a.mono, a.τ))
 
 instance cacheAnchor_persistent (a : ClockAnchor) : Persistent (cacheAnchor (GF := GF) a) := by
   unfold cacheAnchor; infer_instance

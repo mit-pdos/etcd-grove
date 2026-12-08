@@ -141,8 +141,27 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   `time.now.atomic_wp_proof` use the update's fact (not only a Link change); the etcd deployments' proofs run
   over the restricted clock semantics (`[HasExt clockExt]` at it), and the statement's transfer
   (`etcdstart/EnvTransfer.lean`) gains the clock's part.
-- **Status.** Recorded, for S2's agent and coordinator-E (`notes/lease-timing-s3-packet.md` (g)). Not proposed
-  on a Perennial branch yet.
+- **Update (2026-12-07, S2's revision `5519c6f70`).** Need 1 is met: the clock's specs hold over any semantics with
+  `ClockSemOk`, `clockSemStall R` restricts by `R prev new`, and `wp_clockNowAU`'s update gets `R prev (mono, τ')` for
+  every `ClockStepSat R`. Need 2 is not, and the revision rules out the route it suggested (S2's posts: "a boot's
+  history, if a proof needs one, is the proof's own ghost state, updated in `wp_clockNowAU`'s update"): only a caller
+  of `wp_clockNowAU` sees `prev` and its step's `R`, and on the server machine most readings are plain `time.Now`s
+  outside the lease (`zap`, `rafthttp`, `v2stats`, `rate`, `storage.OpenBackend`, the lessor's own
+  `scheduleCheckpointIfNeeded`: `Proof/go_etcd_io/etcd/server/v3/etcdserver/Link.lean`'s `time.wp_Now` callees). A
+  history the lease keeps therefore misses readings, and the step bounds cannot be chained between its anchor and its
+  expiry check. **Proposed instead** (ghost only; `ClockLocal` stays minimal): `clock_interp` takes the semantics
+  (`[S : ExtSemantics clockExt]`) and `clockLocalCtx` also holds the boot's readings as a `monoList` with
+  `⌜hist.getLast? = s.last⌝` and `⌜∀ R, ClockStepSat R → chainR R hist⌝` (consecutive readings related by `R`;
+  `[]` at boot and crash); `wp_clockNowAU`'s update gets `hist` and `□ ∀ k x, machineReadingAt k x -∗ ⌜(hist ++
+  [(mono, τ')])[k]? = some x⌝` with the chain fact for `hist ++ [(mono, τ')]`. With `R` = S3's step, `histOk_pair`
+  gives the pairwise bound, and `readingDrift.law`'s `sorry` goes (`notes/lease-timing-s5.md` §14).
+- **Status.** Need 2 is met by S2's `clock-hist` (Perennial branch `clock-hist/2026-12-07` @ 8386854bd, on
+  Perennial's `lean`; pinned by `lease-s3rev/2026-12-07`): `machineHist l` (a `monoList` of the boot's whole
+  readings `(sec, nsec, mono, real)`), `wp_clockNowAU`'s update gets `hist`, `machineHist (hist ++ [new])` and the
+  chain of every `ClockStepSat R` along it, and `R` sees the whole reading. Used here: `Clock.readingDrift`
+  (`GooseLang/Ext/Clock/ReadingDrift.lean`, proved); `Clock.interim_readingDrift_law` deleted
+  (`notes/lease-timing-s5.md` §15). Left for the transfer: the lease's proofs generic in the clock's semantics
+  (today every `[HasExt clockExt]` is at `clock_semantics`), not a Perennial change.
 
 ### Soundness: a field address through a nil pointer does not panic (2026-12-05, #85 leasehttp; worker-b57933be)
 

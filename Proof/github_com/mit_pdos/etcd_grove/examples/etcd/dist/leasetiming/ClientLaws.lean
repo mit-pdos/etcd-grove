@@ -58,18 +58,18 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- Real time has reached `τ0`, if the caller chose one: `True` at `none`. -/
-def realTimeLbO : Option Rat → IProp GF
+def realTimeLbO : Option Nat → IProp GF
   | none => iprop(True)
   | some τ0 => realTimeLb τ0
 
-instance realTimeLbO_persistent (oτ : Option Rat) : Persistent (realTimeLbO (GF := GF) oτ) := by
+instance realTimeLbO_persistent (oτ : Option Nat) : Persistent (realTimeLbO (GF := GF) oτ) := by
   cases oτ <;> unfold realTimeLbO <;> infer_instance
 
 /-- **Grant `g` of lease `L` has ended, for a holder of its revoke right**: a client holding `revokeTok Γ L g` (so no
 client revoked that grant) learns that every promise of the grant has passed. `KeepAliveOnce`'s not-found arm, and
 its success arm when the id's live grant is a later one. -/
 def grantEnded (Γ : DistView) (L : w64) (g : Nat) : IProp GF :=
-  iprop(revokeTok Γ L g -∗ □ ∀ X : Rat, validUntil Γ L g X -∗ realTimeLb X)
+  iprop(revokeTok Γ L g -∗ □ ∀ X : Rat, validUntil Γ L g X -∗ ∃ n : Nat, realTimeLb n ∗ ⌜X ≤ (n : Rat)⌝)
 
 /-- **(b) `(*lessor).Grant(ctx, ttl)` with the promise and the minted revoke right** (`Lease_GrantLive_dist.spec`
 extended per the ledger's change (3) and decision 1). The caller chooses `oτ`: at `some τ0` it holds `realTimeLb τ0`
@@ -79,7 +79,7 @@ earlier grants of the id `m.id` in the cluster's applied history) and mints `rev
 grant of the id minted: sound with ids granted again. -/
 abbrev grantPromise.law : Prop :=
   ∀ [π : NetProtoGS] (cl lp : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (M : w64 → Prop)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (ttl : w64) (oτ : Option Rat),
+    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (ttl : w64) (oτ : Option Nat),
   Γ.kv.lm = .revocable →
   Γ.auth = false →
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
@@ -93,7 +93,7 @@ abbrev grantPromise.law : Prop :=
         structFieldRef go_etcd_io.etcd.client.v3.LeaseGrantResponse go!"TTL" resp ↦□ m.ttl ∗
         ⌜m.id ≠ W64 0⌝ ∗ (∃ mid : w64, ⌜M mid⌝ ∗ ∃ (i : Nat) (l : Loc),
           lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id ttl) ∗
-        ∃ g : Nat, (∀ τ0 : Rat, ⌜oτ = some τ0⌝ -∗ validUntil Γ m.id g (promiseUntil τ0 m.ttl)) ∗
+        ∃ g : Nat, (∀ τ0 : Nat, ⌜oτ = some τ0⌝ -∗ validUntil Γ m.id g (promiseUntil (τ0 : Rat) m.ttl)) ∗
         revokeTok Γ m.id g) ∨
       ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }}
 
@@ -110,7 +110,7 @@ workload drops ownership there anyway. (The success arm's `g' ≠ g` case is the
 `notes/lease-timing-scw-proof.md`, "Per-grant rights".) -/
 abbrev keepAliveOnce.law : Prop :=
   ∀ [π : NetProtoGS] (cl lp : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (M : w64 → Prop)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (L : w64) (g : Nat) (τ0 : Rat),
+    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (L : w64) (g : Nat) (τ0 : Nat),
   Γ.kv.lm = .revocable →
   Γ.auth = false →
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
@@ -121,7 +121,7 @@ abbrev keepAliveOnce.law : Prop :=
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
       ((⌜resp ≠ null⌝ ∗ ∃ t : w64,
         structFieldRef go_etcd_io.etcd.client.v3.LeaseKeepAliveResponse go!"TTL" resp ↦□ t ∗
-        ((⌜err = GoInterface.nil ∧ 0 < sint.Z t⌝ ∗ ∃ g' : Nat, validUntil Γ L g' (promiseUntil τ0 t) ∗
+        ((⌜err = GoInterface.nil ∧ 0 < sint.Z t⌝ ∗ ∃ g' : Nat, validUntil Γ L g' (promiseUntil (τ0 : Rat) t) ∗
             (⌜g' = g⌝ ∨ grantEnded Γ L g)) ∨
          (⌜err ≠ GoInterface.nil ∧ sint.Z t ≤ 0⌝ ∗ grantEnded Γ L g))) ∨
       ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }}

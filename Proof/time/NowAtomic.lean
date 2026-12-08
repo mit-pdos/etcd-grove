@@ -34,19 +34,19 @@ theorem time.Now.atomic_wp_proof
   ihave #Hi := _root_.Perennial.time.isInit_access $$ Hpkg
   icases Hi with ⟨⟨%sn, #Hsn⟩, ⟨%loc, #Hloc⟩, -⟩
   wp_auto
-  wp_apply (wp_runtimeNow r Q) $$ [$Hlb $HAU] as %sec %nsec %mono ⟨%Hn, %Hle, #Hlb', ⟨%τ', %n, HQ⟩⟩
+  wp_apply (wp_runtimeNow r Q) $$ [$Hlb $HAU] as %sec %nsec %mono ⟨%Hn, %Hle, #Hlb', ⟨%τ', HQ⟩⟩
   repeat' (first | wp_if_destruct | wp_auto)
   all_goals wp_end
-  · iexists (W64 0), sn, τ', n
+  · iexists (W64 0), sn, τ'
     iframe Hlb' Hsn HQ
     ipureintro
     refine ⟨Hle, fun h => ?_⟩
     rw [_root_.Perennial.time.Time.hasMono_small_wall _ Hn.1 (by omega)] at h; cases h
-  · iexists mono, sn, τ', n
+  · iexists mono, sn, τ'
     iframe Hlb' Hsn HQ
     ipureintro
     exact ⟨Hle, fun _ => rfl⟩
-  · iexists mono, sn, τ', n
+  · iexists mono, sn, τ'
     iframe Hlb' Hsn HQ
     ipureintro
     refine ⟨Hle, fun h => ?_⟩

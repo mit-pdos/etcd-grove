@@ -31,7 +31,7 @@ post gives the reading as the anchor `a` of `n` (the anchor of `e'` when `e'` is
 whose anchor the caller kept). -/
 abbrev lease.Lease.refreshKeepLater.spec : Prop :=
   ∀ (l : Loc) (r t : w64) (dq1 dq2 : DFrac)
-    (e : _root_.Perennial.time.Time) (Q : Rat → Nat → w64 → IProp GF),
+    (e : _root_.Perennial.time.Time) (Q : Nat → w64 → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       lsF go!"remainingTTL" l ↦{dq1} r ∗ lsF go!"ttl" l ↦{dq2} t ∗
       lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e ∗
@@ -41,7 +41,7 @@ abbrev lease.Lease.refreshKeepLater.spec : Prop :=
       ∃ (n : _root_.Perennial.time.Time) (a : Clock.ClockAnchor),
         lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half}
           (if _root_.Perennial.time.Time.after n e then n else e) ∗
-        leaseAnchor (some a) ∗ Q a.τ a.n a.mono ∗
+        leaseAnchor (some a) ∗ Q a.τ a.mono ∗
         ⌜n.hasMono = true →
           n.ext' = a.mono - a.s + (if 0 < sint.Z r then r else t) * W64 1000000000⌝ }}
 

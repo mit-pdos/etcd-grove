@@ -28,12 +28,12 @@ variable [package_sem : time.Assumptions]
 
 /-- **`time.runtimeNow()`, a clock read**: `time.now.atomicSpec`'s reading. -/
 abbrev time.runtimeNow.atomicSpec : Prop :=
-  ∀ (r : w64) (Q : Rat → Nat → w64 → IProp GF),
+  ∀ (r : w64) (Q : Nat → w64 → IProp GF),
   {{ machineClockLb r ∗ readAU r Q }}
     (App (Val (@! time.runtimeNow)) (Val #()))
   {{ (sec : w64) (nsec : w32) (mono : w64), RET (PairV (PairV #sec #nsec) #mono);
       ⌜0 ≤ sint.Z nsec ∧ sint.Z nsec < 1000000000⌝ ∗ ⌜sint.Z r ≤ sint.Z mono⌝ ∗
-      machineClockLb mono ∗ ∃ (τ' : Rat) (n : Nat), Q τ' n mono }}
+      machineClockLb mono ∗ ∃ τ' : Nat, Q τ' mono }}
 
 end spec
 

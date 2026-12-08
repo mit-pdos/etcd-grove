@@ -688,6 +688,84 @@ One entry per defect, newest first, in this format:
   - `OpPut(…, WithLease(L))` and `CreateRevision`/`LeaseValue`: their builder specs (`OpPut.spec`, `WithLease.spec`, `Compare`, `CreateRevision`, `LeaseValue`) already exist in `Spec/go_etcd_io/etcd/client/v3/`; no change unless the proof shows one.
   - **The ownership law** (defs module, `abbrev ownLease.law`, proved by stage B, taken as an `=ownLease_law_holds` callee): at a KV state `σ` an update fires at, at real time `τ` (`ownRealTime τ`), `validUntil L X` with `τ < X` gives `L ∈ σ.leases` unless a client revoked `L`. Draft only: `KVState` records no revoker, so the law needs either a per-lease "revoked by a client" fact the KV keeps, or (the workload's discipline) a client token for `L`'s revocation held by the owner; to be settled with the `validUntil` ghost-name decision.
 - **Decision.** Pending (coordinator-E, Upamanyu).
+## 2026-12-07: the drift law's token `Clock.bootReading` is a lower bound, not a reading; it becomes S2's history fragment, and the lease's real-time bound holds under the clock's restriction `ClockStepSat Clock.ReadingCond` (S5, S2's `clock-hist`, #90)
+
+- **Spec.** `Clock.readAU`, `Clock.bootReading`, `Clock.readingDrift.law` (`GooseLang/Ext/Clock/RealTime.lean`);
+  `anchorAt` (`InvLessor.lean`), `remainingOf` (`LeaseRealTime.lean`, so `Lease.Remaining.spec`'s post), and
+  `Spec/go_etcd_io/etcd/server/v3/lease/Lease__expired.lean`'s post. SpecPlan: no edit.
+- **Defect.** `readingDrift.law` (`bootReading x ∗ bootReading y ⊢ ⌜clockPairOk x y⌝`, `bootReading x :=
+  machineClockLb x.1 ∗ realTimeLb x.2`) is false: the tokens are lower bounds (`bootReading (clockMinReading, 0)`
+  always holds), not readings, and it stayed a `sorry` (`notes/lease-timing-s5.md` §13-§14). Nothing in a proof over
+  the clock could give the bound: the readings between the anchor and the check are not the lease's.
+- **Evidence.** S2's `clock-hist` (Perennial `clock-hist/2026-12-07` @ 8386854bd) keeps the boot's readings in the
+  state interpretation: `machineHist l` (persistent, `machineHist_prefix`), and `wp_clockNowAU`'s update gets the
+  readings `hist` before this one with `machineHist (hist ++ [new])` and `⌜∀ R, ClockStepSat R → clockChain R
+  machineBootPrev (hist ++ [new])⌝`, `R` now over the whole reading `(sec, nsec, mono, real)`. The drift bound between
+  two readings follows from the chain of S3's condition (`Clock.ReadingCond`) along the longer history, so only
+  where the semantics satisfies it (`ClockStepSat ReadingCond`: `clockSemStall ReadingCond`, what a run under
+  `Clock.EnvAssumption` transfers to). The clock's semantics itself (`clock_semantics`, which the Links instantiate
+  today) does not.
+- **Change (applied).** Before:
+  ```lean
+  def bootReading (x : w64 × Nat) := machineClockLb x.1 ∗ realTimeLb x.2
+  abbrev readingDrift.law := ∀ x y, bootReading x ∗ bootReading y ⊢ ⌜clockPairOk x y⌝
+  def readAU r Q := ∀ mono τ' prev, ⌜r ≤ mono⌝ -∗ ⌜prev ≤ (mono, τ')⌝ -∗
+    ⌜∀ R : Option (w64 × Nat) → w64 × Nat → Prop, ClockStepSat R → R prev (mono, τ')⌝ -∗
+    ownRealTime τ' ={⊤}=∗ ownRealTime τ' ∗ Q τ' mono
+  anchorAt a := machineClockLb a.mono ∗ realTimeLb a.τ ∗ startNano ↦□ a.s
+  remainingOf e oa d := ⌜0 < d⌝ ∨ (⌜¬ leasesNoExpiry⌝ ∗ ∃ τn, realTimeLb τn ∗ ⌜∀ E, realExpiry e oa = some E → E ≤ τn⌝)
+  -- Lease.expired's post: ⌜b = false⌝ ∨ ∃ τn, realTimeLb τn ∗ ⌜∀ E, realExpiry e oa = some E → E ≤ τn⌝
+  ```
+  After:
+  ```lean
+  def bootReading (x : w64 × Nat) := ∃ l, machineHist l ∗ ⌜l.getLast?.map ClockRead.key = some x⌝ ∗
+    ⌜∀ R, ClockStepSat R → clockChain R machineBootPrev l⌝
+  theorem readingDrift x y : bootReading x ∗ bootReading y ⊢ ⌜ClockStepSat ReadingCond → clockPairOk x y⌝  -- proved
+  def readAU r Q := ∀ sec nsec mono τ' prev hist, ⌜r ≤ mono⌝ -∗ ⌜prev ≤ (mono, τ')⌝ -∗
+    ⌜∀ R : Option (w64 × Nat) → ClockRead → Prop, ClockStepSat R → R prev (sec, nsec, mono, τ')⌝ -∗
+    ⌜prev = clockLastKey machineBootPrev hist⌝ -∗
+    ⌜∀ R, ClockStepSat R → clockChain R machineBootPrev (hist ++ [(sec, nsec, mono, τ')])⌝ -∗
+    machineHist (hist ++ [(sec, nsec, mono, τ')]) -∗
+    ownRealTime τ' ={⊤}=∗ ownRealTime τ' ∗ Q τ' mono
+  anchorAt a := machineClockLb a.mono ∗ realTimeLb a.τ ∗ startNano ↦□ a.s ∗ bootReading (a.mono, a.τ)
+  remainingOf e oa d := ⌜0 < d⌝ ∨ (⌜¬ leasesNoExpiry⌝ ∗ ∃ τn, realTimeLb τn ∗
+    ⌜ClockStepSat ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ τn⌝)
+  -- Lease.expired's post: ⌜b = false⌝ ∨ ∃ τn, realTimeLb τn ∗
+  --   ⌜ClockStepSat ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ τn⌝
+  ```
+  `readAU` is S2's update passed through whole; `readingDrift.law` and its `sorry`
+  (`Clock.interim_readingDrift_law`, `Proof/time/ClockDriftInterim.lean`) go, and `Remaining.wp_proof` no longer takes
+  it. The real-time bound in `Remaining`'s and `expired`'s posts is weakened to hold under the clock's step
+  restriction: it is exactly what the proof gives, and nothing uses it yet (S5 stage B will, over the restricted
+  semantics). Under `clock_semantics` the implication is vacuous; it carries content once the lease's proofs are
+  instantiated over `clockSemStall ReadingCond` (S3's transfer, the next step).
+- **Decision.** Applied (the task of `lease-s3rev/2026-12-07` after S2's `clock-hist`, #90;
+  `notes/lease-timing-s5.md` §15). The restriction as an implication in the post (not a premise of the specs, nor a
+  binder of the Links) is open for the coordinator's review.
+
+## 2026-12-07: the clock specs and the lease's anchor name S2's per-boot reading history (`machineReadingAt`), which S2's minimal state removed; real time becomes `Nat` (S5, S2's revision, #90)
+
+- **Spec.** `Spec/time/{now_Atomic,runtimeNowAtomic,runtimeNanoAtomic,NowAtomic,UntilAtomic}.lean`,
+  `Spec/go_etcd_io/etcd/server/v3/lease/Lease__{refresh,expired}.lean` (and `Remaining` through `remainingOf`);
+  `Clock.readAU`, `Clock.ClockAnchor`, `Clock.readingDrift.law` (`GooseLang/Ext/Clock/RealTime.lean`), `anchorAt`
+  (`InvLessor.lean`), `remainingOf` (`LeaseRealTime.lean`). SpecPlan: no edit.
+- **Defect.** They are written over `machineReadingAt n (mono, τ)` (the boot's `n`-th reading) and `Rat` real time,
+  which S2's revision (Perennial `lease-clock/2026-12-06` @ 5519c6f70, Upamanyu's decision, #90 7473730123,
+  7475447842) removed: real time is `ClockGlobal.now : Nat` (ns), a machine keeps only its boot's last reading, and
+  `wp_clockNowAU`'s update gives the previous reading `prev : Option (w64 × Nat)` and `R prev (mono, τ')` for every
+  `ClockStepSat R`, no index.
+- **Change (applied).** Before: `readAU r (Q : Rat → Nat → w64 → IProp)`, the update getting `n`,
+  `machineReadingAt n (mono, τ')` and `n = 0 ∨ ∃ v τ, machineReadingAt (n-1) (v, τ) ∗ ⌜v ≤ mono ∧ τ ≤ τ' ∧
+  clockDriftStep (v, τ) (mono, τ')⌝`; posts `∃ (τ' : Rat) (n : Nat), Q τ' n mono`. After: `readAU r (Q : Nat → w64
+  → IProp)`, the update getting `prev` with `⌜∀ v τ, prev = some (v, τ) → v ≤ mono ∧ τ ≤ τ'⌝` and `⌜∀ R, ClockStepSat
+  R → R prev (mono, τ')⌝` (S2's update, passed through); posts `∃ τ' : Nat, Q τ' mono`. `ClockAnchor` loses `n`,
+  `τ : Nat`; `anchorAt a` is `machineClockLb a.mono ∗ realTimeLb a.τ ∗ startNano ↦□ a.s` (was
+  `machineReadingAt a.n (a.mono, a.τ) ∗ machineClockLb a.mono ∗ startNano ↦□ a.s`); `refresh`'s post `Q a.τ a.mono`.
+  `remainingOf`'s and `expired`'s `∃ τn : Nat, realTimeLb τn ∗ ⌜∀ E, realExpiry e oa = some E → E ≤ (τn : ℚ)⌝`.
+  `readingDrift.law` is over `bootReading x := machineClockLb x.1 ∗ realTimeLb x.2` (was `machineReadingAt i x`); it
+  is false as stated and stays a `sorry` (`notes/lease-timing-s5.md` §14). Consequence: `time.now.atomic_wp_proof`
+  no longer takes the drift law (the step is S2's `ClockStepSat` facts, passed through).
+- **Decision.** Applied (S2's revision is the pin; `notes/lease-timing-s5.md` §14).
 
 ## 2026-12-06: the clock specs of `time.Now`/`time.Until` and of the lease (`refresh`, `Remaining`, `expired`) are over stage A's interim ghost vocabulary (opaque ghost names); they move onto S2's, and take the clock extension (S5, the S2 swap, #90)
 

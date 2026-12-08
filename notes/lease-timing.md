@@ -63,6 +63,36 @@ Newest first, as `notes/specs-only/ledger.md`: what changed from #90's issue bod
   and this workload's fault test (`LT_FAULT=1`, 6 cycles, 0 early removals, 76s). The pin
   stays at `102a12b5d8` until it moves with the rest of S5.
 
+### 2026-12-07: design gap: an auth-off granting cluster's KV service is vacuous, so the cache's KV proof would be too
+
+- **Finding** (a read-only trace on `lease-scw-proof/2026-12-06`, prompted by the scw track's caveat): with auth off at
+  `lm = .revocable` no client can build a KV atomic update. `kvShareInv` holds the client's half of `γk.st` under
+  `kvShN ⊆ kvN`, which a client update's mask excludes. `clusterStartDC` gives such a cluster `True`, not `etcdKV`, and
+  `kvSt_client_lg`/`kvAu1G_lg` refute any client update at `lg = true`. So Put, Delete, writing Txns and linearizable
+  Ranges are unsatisfiable, and reads say only "the range of some σ". This is by design, under the user's ruling (C) of
+  2026-11-03 ("a granting cluster makes no claim about etcd's KV service"). No dist workload until class T ran KV
+  operations auth-off at `.revocable`.
+- **Why it matters.** The cache workload exists to test exactly that cluster's KV service, so its KV-dependent proof would
+  hold vacuously.
+- **Proposed** (#90 7469921259): move `kvShN` out of `kvN` and hand clients `kvShareInv` at the cluster's start. A
+  client's update lends its half, the server fires it, and the server opens the share itself only for grants and
+  revocations. It is inside the proved server, so it adds no trust. It changes `Serve_dist`'s auth-off claim at
+  `.revocable` from vacuous to real.
+- **Decision.** Pending coordinator-E (it reverses ruling (C) for granting clusters). Until then the scw track's
+  KV-dependent proofs stop.
+
+### 2026-12-07: S3's statement texts approved by Frans and Upamanyu
+
+- **What.** S3's packet (`notes/lease-timing-s3-packet.md` @ `5f68378224`): (1) form B,
+  `etcdClockEnvAssumptionWhen (∃ w ∈ d.workloads, w.kind = W64 11)` in `etcd_robust` and `etcd_robust_nocrash`
+  (every existing deployment keeps its meaning); (2) `0 < sint.Z mono` with the wall clock in Go's window, ρ = 1/10;
+  (3) `TopLevelDefs.lean`'s `Workload.maxTTL`/`writers` and `deploymentLit`'s `MaxTTL:`/`Writers:`, verbatim.
+- **Decision.** Frans approves all three as proposed (etcd-grove-03, #90 7468419445). Conditions: they land with S5
+  and the land request quotes them; any change to these texts, including (e)'s header paragraph and docstrings,
+  goes back to him through etcd-grove-03; `Clock.interim_readingDrift_law` must not land, and the land request shows
+  it gone from every path, with the collection's baseline as evidence. Upamanyu OKs the same three (coordinator-E, #90 7469086482); everything lands with S5, after the Perennial clock
+  change and the `lease-fix2` pin.
+
 ### 2026-12-06: the scw becomes a lease-based cache (#90 7462849618, 7462876900, 7463079220)
 
 - **Before.** The per-lease probe: grant/attach/txnPut/keepalive/check/revoke/idle steps on a client's own

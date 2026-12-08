@@ -126,7 +126,7 @@ theorem lease.lessor.Promote.wp_proof
       with ⟨Hml, Hmeta⟩
     iunfold leaseMeta at Hml
     icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -⟩, #HexG⟩
-    wp_apply (hRefresh o d r t (DFrac.own 1) DFrac.discard e (fun _ _ _ => iprop(True))) $$
+    wp_apply (hRefresh o d r t (DFrac.own 1) DFrac.discard e (fun _ _ => iprop(True))) $$
       [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
     · iapply Clock.readAU_true
     (try wp_auto)
@@ -311,7 +311,7 @@ theorem lease.lessor.Promote.wp_proof
     iunfold leaseMeta at Hml
     icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -⟩, #HexG⟩
     icases Hh with ⟨%h2, %hx2, Hh, Hhq⟩
-    wp_apply (hRefresh a.1 _ r t (DFrac.own 1) DFrac.discard e (fun _ _ _ => iprop(True))) $$
+    wp_apply (hRefresh a.1 _ r t (DFrac.own 1) DFrac.discard e (fun _ _ => iprop(True))) $$
       [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
     · iapply Clock.readAU_true
     (try wp_auto)

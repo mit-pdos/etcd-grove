@@ -1,10 +1,8 @@
 /-
 The proof of `time.now.atomicSpec` (`Spec/time/now_Atomic.lean`; etcd-grove#90, S5,
-`notes/lease-timing-s5.md` §12): S2's `wp_clockNowAU` (Perennial, `GooseLang/Ext/Clock/Specs.lean`),
-the caller's update run at the read. S2's update gives the previous reading of the boot with
-`v ≤ mono`, `τ ≤ τ'`; the caller's (`Clock.readAU`) also asks S3's drift step between the two, which
-the drift law gives (`Clock.readingDrift.law`, the one interim assumption on the clock,
-`Proof/time/ClockDriftInterim.lean`). Lean-first.
+`notes/lease-timing-s5.md` §12, §14): S2's `wp_clockNowAU` (Perennial, `GooseLang/Ext/Clock/Specs.lean`),
+the caller's update run at the read with S2's facts passed through (the boot's previous reading, the
+step conditions `ClockStepSat` of the semantics, the boot's readings `machineHist` and their chain). No interim assumption. Lean-first.
 -/
 module
 
@@ -27,30 +25,15 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : time.Assumptions]
 
-theorem time.now.atomic_wp_proof
-    (hDrift : Clock.readingDrift.law (GF := GF) (hG := hG)) :
+theorem time.now.atomic_wp_proof :
     time.now.atomicSpec (GF := GF) (hG := hG) := by
   intro r Q
   wp_start as ⟨#Hlb, HAU⟩
   iapply (wp_clockNowAU (L := hG.goose_localGS) (G := hG.goose_globalGS) r) $$ Hlb
   inext
-  iintro %sec %nsec %mono %τ' %n %Hn %Hle #Hrd Hprev Hown
-  -- the previous reading, with S3's step to this one (the drift law)
-  ihave Hprev' : iprop(⌜n = 0⌝ ∨ ∃ (v : w64) (τ : Rat), machineReadingAt (n - 1) (v, τ) ∗
-      ⌜sint.Z v ≤ sint.Z mono ∧ τ ≤ τ' ∧ clockDriftStep (v, τ) (mono, τ')⌝) $$ [Hprev]
-  · icases Hprev with (%H0 | ⟨%v, %τ, #Hv, %Hvτ⟩)
-    · ileft; ipureintro; exact H0
-    · ihave %Hp := hDrift (n - 1) n (v, τ) (mono, τ') $$ [Hv Hrd]
-      · isplitl
-        · iexact Hv
-        · iexact Hrd
-      iright
-      iexists v, τ
-      iframe Hv
-      ipureintro
-      exact ⟨Hvτ.1, Hvτ.2, driftOk_of_pair Hvτ.2 Hp⟩
+  iintro %sec %nsec %mono %τ' %prev %hist %Hn %Hle %Hprev %HR %Hh %Hc #Hm Hown
   iunfold readAU at HAU
-  imod HAU $$ %mono %τ' %n %Hle Hrd Hprev' Hown with ⟨Hown, HQ⟩
+  imod HAU $$ %sec %nsec %mono %τ' %prev %hist %Hle %Hprev %HR %Hh %Hc Hm Hown with ⟨Hown, HQ⟩
   imodintro
   iframe Hown
   iintro #Hlb' -
@@ -60,7 +43,7 @@ theorem time.now.atomic_wp_proof
   · ipureintro; exact Hn
   isplitr
   · ipureintro; exact Hle
-  iexists τ', n
+  iexists τ'
   iexact HQ
 
 end proof

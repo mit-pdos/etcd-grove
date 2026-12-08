@@ -28,14 +28,14 @@ variable [sem : go.Semantics]
 variable [package_sem : time.Assumptions]
 
 /-- **`time.runtimeNano()`, a clock read**: `nanoOf mono` (positive) of a reading `mono` at least the
-bound `r` held, the new bound; the caller's update keeps `Q τ' n mono`. -/
+bound `r` held, the new bound; the caller's update keeps `Q τ' mono`. -/
 abbrev time.runtimeNano.atomicSpec : Prop :=
-  ∀ (r : w64) (Q : Rat → Nat → w64 → IProp GF),
+  ∀ (r : w64) (Q : Nat → w64 → IProp GF),
   {{ machineClockLb r ∗ readAU r Q }}
     (App (Val (@! time.runtimeNano)) (Val #()))
   {{ (x : w64), RET #x; ⌜0 < sint.Z x⌝ ∗
-      ∃ (mono : w64) (τ' : Rat) (n : Nat), machineClockLb mono ∗
-        ⌜sint.Z r ≤ sint.Z mono ∧ x = time.nanoOf mono⌝ ∗ Q τ' n mono }}
+      ∃ (mono : w64) (τ' : Nat), machineClockLb mono ∗
+        ⌜sint.Z r ≤ sint.Z mono ∧ x = time.nanoOf mono⌝ ∗ Q τ' mono }}
 
 end spec
 

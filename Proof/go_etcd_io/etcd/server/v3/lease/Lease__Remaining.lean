@@ -1,7 +1,9 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/lease/Lease__Remaining.lean`. Lean-first (no Rocq
 counterpart); the lease-read plan (2026-10-31); the clock (S5 stage A, 2026-12-06): `time.Until` as a
-clock read (`time.Until.atomicSpec`), and the premise `leasesNoExpiry` at it (`leasesNoExpiryUntil`).
+clock read (`time.Until.atomicSpec`), and the premise `leasesNoExpiry` at it (`leasesNoExpiryUntil`); the
+drift bound against the anchor from S2's history of the boot's readings (`Clock.readingDrift`, 2026-12-07,
+`notes/lease-timing-s5.md` §15), under the clock's restriction (`ClockStepSat Clock.ReadingCond`).
 -/
 module
 
@@ -10,6 +12,7 @@ public import Spec.time.Time__IsZero
 public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
 public import Spec.time.UntilAtomic
 public import Spec.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil
+public import GooseLang.Ext.Clock.ReadingDrift
 
 @[expose] public section
 
@@ -33,8 +36,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 theorem lease.Lease.Remaining.wp_proof
     (hIZ : time.Time.IsZero.spec (GF := GF) (hG := hG))
     (hUntil : time.Until.atomicSpec (GF := GF) (hG := hG))
-    (hNoExp : lease.leasesNoExpiryUntil.spec (GF := GF) (hG := hG))
-    (hDrift : Clock.readingDrift.law (GF := GF) (hG := hG)) :
+    (hNoExp : lease.leasesNoExpiryUntil.spec (GF := GF) (hG := hG)) :
     lease.Lease.Remaining.spec (GF := GF) (hG := hG) := by
   intro γl l oe oa
   wp_start as ⟨#Hlo, Htt, %Hb, Hfrag, #Hanc⟩
@@ -96,24 +98,23 @@ theorem lease.Lease.Remaining.wp_proof
       iunfold remainingOf; ileft; ipureintro; exact Hd
     · -- otherwise: the read, within the drift bound of the anchor
       imod leaseAnchor_bound oa $$ Hanc with #Hlb
-      wp_apply (hUntil (anchorBound oa) e (fun τ' n mono => iprop(realTimeLb τ' ∗
-          ⌜∀ a, oa = some a → Clock.clockPairOk (a.mono, a.τ) (mono, τ')⌝)))
-          $$ [$Htime $Hlb] as %d ⟨%mono, %s, %τ', %n, ⟨#Hτ, %Hp⟩, -, %Hr, #Hs, %Hd⟩
-      · iunfold Clock.readAU
-        iintro %mono %τ' %n %Hr #Hn Hprev Ho
-        ihave #Hτ := ownRealTime_lb τ' $$ Ho
-        ihave %Hp : ⌜∀ a, oa = some a → Clock.clockPairOk (a.mono, a.τ) (mono, τ')⌝ $$ []
-        · rcases oa with _ | a
-          · ipureintro; intro a h; cases h
-          · icases leaseAnchor_some_elim a $$ Hanc with ⟨#Ha, -, -⟩
-            ihave %Hd := hDrift a.n n (a.mono, a.τ) (mono, τ') $$ [Ha Hn]
-            · isplitl; · iexact Ha
-              · iexact Hn
-            ipureintro; intro a' h; cases h; exact Hd
-        imodintro
-        dsimp only
-        iframe Ho Hτ
-        ipureintro; exact Hp
+      wp_apply (hUntil (anchorBound oa) e
+          (fun τ' mono => iprop(True ∗ Clock.bootReading (mono, τ') ∗ realTimeLb τ')))
+          $$ [$Htime $Hlb] as %d ⟨%mono, %s, %τ', ⟨-, #Hb, #Hτ⟩, #Hlbm, %Hr, #Hs, %Hd⟩
+      · iapply Clock.readAU_reading
+        iapply Clock.readAU_true
+      -- the read, within the drift bound of the anchor under the clock's restriction (S3's `ReadingCond`):
+      -- both are readings of this boot in S2's history (`Clock.readingDrift`)
+      ihave %Hp : ⌜ClockStepSat Clock.ReadingCond →
+          ∀ a, oa = some a → Clock.clockPairOk (a.mono, a.τ) (mono, τ')⌝ $$ []
+      · rcases oa with _ | a
+        · ipureintro; intro _ a h; cases h
+        · ihave #Ha := leaseAnchor_some_reading a $$ Hanc
+          ihave %Hd := Clock.readingDrift (a.mono, a.τ) (mono, τ') $$ [Ha Hb]
+          · isplitl [Ha]
+            · iexact Ha
+            · iexact Hb
+          ipureintro; intro hS a' h; cases h; exact Hd hS
       -- the anchor's `startNano` is the one `Until` read
       ihave %Hsa : ⌜∀ a, oa = some a → s = a.s⌝ $$ []
       · rcases oa with _ | a
@@ -143,7 +144,8 @@ theorem lease.Lease.Remaining.wp_proof
         iexists τ'
         iframe Hτ
         ipureintro
-        exact realExpiry_le (fun a h => ⟨Hp a h, by subst h; exact Hr, Hsa a h⟩) Hd (by omega)
+        intro hS
+        exact realExpiry_le (fun a h => ⟨Hp hS a h, by subst h; exact Hr, Hsa a h⟩) Hd (by omega)
 
 end proof
 

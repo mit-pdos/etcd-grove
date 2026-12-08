@@ -1,7 +1,7 @@
 # The lease-timing proof's family (etcd-grove#90, notes/lease-timing-s5.md): what the lease-timing
 # work (S5, with its raft sub-stage S5a) still rests on. "S5 is done" is this baseline holding no
 # `sorry` and no axiom of the family under the lease and raft results, beyond the drift condition,
-# which is a trusted definition (GooseLang/Ext/Clock/Drift.lean, `DriftOk`), not an axiom.
+# which is a trusted definition (GooseLang/Ext/Clock/EnvAssumption.lean, `Clock.EnvAssumption`), not an axiom.
 #
 #   etc/tcb-report.py --collection etc/tcb-collections/lease-timing.txt            what it rests on
 #   etc/tcb-report.py --collection etc/tcb-collections/lease-timing.txt --check    against the lines below
@@ -21,8 +21,9 @@ axioms leaseTimeToLive|LeaseRenew|revokeExpiredLease|confirmLeadership|proposeIn
 axioms ^GooseLang/Ext/Clock/
 # (S5 stage A, 2026-12-06) the interim clock axioms. Since the S2 swap (2026-12-06, notes/lease-timing-s5.md
 # §12) `time.Now`/`time.Until` as clock reads are proved from S2's `wp_clockNowAU` (Proof/time/*Atomic.lean,
-# linked in Proof/time/ClockAtomicLinked.lean); the one left is the drift law `Clock.interim_readingDrift_law`
-# (Proof/time/ClockDriftInterim.lean), which S3's transfer discharges (2026-12-07: retired as an axiom there).
+# linked in Proof/time/ClockAtomicLinked.lean); the drift law `Clock.interim_readingDrift_law` (a `sorry`
+# since 2026-12-07, §13) is gone too: `Remaining` proves the bound from S2's history of the boot's readings
+# (`Clock.readingDrift`, GooseLang/Ext/Clock/ReadingDrift.lean, §15). No interim assumption on the clock's readings is left.
 # (S5 stage B, 2026-12-06) `Lease.refresh`'s monotone expiry, `time.Time.Add.interim_mono_wp_proof`
 # (Proof/time/AddMonoInterim.lean), matched here too.
 axioms ^Proof/time/.*Interim

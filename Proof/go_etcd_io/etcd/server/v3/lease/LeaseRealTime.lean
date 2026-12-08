@@ -7,6 +7,7 @@ Lean-first (no Rocq counterpart). The lease's real-time vocabulary (etcd-grove#9
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
+public import GooseLang.Ext.Clock.EnvAssumption
 
 @[expose] public section
 
@@ -39,11 +40,11 @@ def realExpiry (e : _root_.Perennial.time.Time) (oa : Option ClockAnchor) : Opti
 value, with the same `startNano`, at which `Until` of the expiry `e` gave `d ≤ 0`: real time `τ'` is
 past `e`'s real-time expiry bound. -/
 theorem realExpiry_le {e : _root_.Perennial.time.Time} {oa : Option ClockAnchor} {mono s d : w64}
-    {τ' : Rat}
+    {τ' : Nat}
     (ha : ∀ a, oa = some a → clockPairOk (a.mono, a.τ) (mono, τ') ∧ sint.Z a.mono ≤ sint.Z mono ∧
       s = a.s)
     (hd : e.hasMono = true → d = time.subMonoOf e.ext' (time.nanoOf mono - s)) (hnp : sint.Z d ≤ 0) :
-    ∀ E, realExpiry e oa = some E → E ≤ τ' := by
+    ∀ E, realExpiry e oa = some E → E ≤ (τ' : Rat) := by
   intro E hE
   unfold realExpiry at hE
   cases oa with
@@ -97,10 +98,13 @@ theorem expiryFrag_agree (l : Loc) (oe : Option (DFrac × _root_.Perennial.time.
 
 /-- **What `l.Remaining()`'s result `d` says of the clock**, for the expiry `e` it read and an
 anchor `oa` (S2's `realTimeLb`, with the clock extension): `d > 0`, or the deployment premise `leasesNoExpiry` is false and real time has
-reached some `τn` past `e`'s real-time expiry bound (`realExpiry e oa`) if it has one. -/
+reached some `τn`, past `e`'s real-time expiry bound (`realExpiry e oa`) if it has one and the clock's readings
+satisfy S3's condition (`ClockStepSat Clock.ReadingCond`, the clock's step restriction: the drift bound between
+the anchor and this reading, `Clock.readingDrift`). -/
 def remainingOf [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (e : _root_.Perennial.time.Time) (oa : Option ClockAnchor) (d : w64) : IProp GF :=
   iprop(⌜0 < sint.Z d⌝ ∨ (⌜¬ leasesNoExpiry⌝ ∗
-    ∃ τn : Rat, realTimeLb τn ∗ ⌜∀ E, realExpiry e oa = some E → E ≤ τn⌝))
+    ∃ τn : Nat, realTimeLb τn ∗
+      ⌜ClockStepSat ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝))
 
 end defs
 
