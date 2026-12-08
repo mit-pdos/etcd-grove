@@ -29345,3 +29345,32 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (3) `srvBeHooked`'s `Pf` is the default everywhere: a real instance needs the NewServer and applySnapshot specs to state
   `isServer(M)` at `Pf := srvOutK k` (Spec files; the lease's step 4). (4) 4a′ (the `γq` authority in `metaTMR`) not done.
 - **Decision.** coordinator-E #84 7518699000 (cut (C)); `/shared/tmp/coord-03/d6-r2-cuts.md` §3.
+
+## 2026-12-08: `Lease.Remaining.spec` gives the monotonic result's exact value, and its clock hypothesis is one named definition `xS3` (lease-timing, #90, stage B step 4: §2.1's `Remaining`, r8's Q1)
+
+- **Spec.** `lease.Lease.Remaining.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/Lease__Remaining.lean`), through its
+  vocabulary in `Proof/go_etcd_io/etcd/server/v3/lease/LeaseRealTime.lean`: `remainingOf`, and the new `xS3`,
+  `remainingAt`. `Lease.expired.spec` is unchanged (its post states `ClockStepSat Clock.ReadingCond →` inline, not
+  through `remainingOf`; its proof converts by `xS3_iff`; restating it over `xS3` is left for when a client needs it).
+- **Defect.** (1) `Promote`'s sort on `wp_gapLess` (`notes/lease-stage-b.md` §2.2, r9) compares two leases by their
+  `Remaining()`; the post gave only `remainingLb`'s `0 < d → hasMono → r < ext + s`, not the value, which the proof
+  has in hand (`d = subMonoOf ext (nanoOf mono − s)`, `time.Until`'s). (2) The S3 hypothesis was written inline,
+  `ClockStepSat Clock.ReadingCond` at the instance in scope; the expiry tie (r7, coordinator-E 7532176176 Q1) must be
+  conditional on the very same proposition, stated where no clock instance is in scope (`lessorMu`).
+- **Evidence.** Go's `time.Until` (`subMono(t.ext, runtimeNano() − startNano)`, saturating only below `MinInt64`
+  when the subtrahend is non-negative); `startNano + 1 = nanoOf mono0` of a reading of this boot (Perennial's
+  `time.isPkgInit_startNano`), so `startNano < nanoOf mono` at any later reading; under S3 (`ReadingCond`: `0 < mono`)
+  `nanoOf mono = mono`.
+- **Change (before → after).**
+  - New `xS3 := ∀ (S : ExtSemantics clockExt) [ClockSemOk] [HasExt clockExt], ClockStepSat ReadingCond` (r7's text);
+    `xS3_iff : xS3 ↔ ClockStepSat ReadingCond` at the instances in scope (`HasExt.sem_eq`).
+  - `remainingOf e oa d := ⌜0 < d⌝ ∨ (⌜¬ leasesNoExpiry⌝ ∗ ∃ τn, realTimeLb τn ∗ ⌜ClockStepSat ReadingCond → …⌝)` →
+    the same with `⌜xS3 → …⌝` (equivalent at the instances: `xS3_iff`).
+  - `Remaining.spec`'s post `… ∗ remainingOf e oa d ∗ remainingLb e r d` → `… ∗ remainingOf e oa d ∗ remainingLb e r d ∗
+    remainingAt e r d`, with `remainingAt e r d := ⌜leasesNoExpiry⌝ ∨ ∃ s mono, startNano ↦□ s ∗ machineClockLb mono ∗
+    ⌜sint.Z r ≤ sint.Z mono⌝ ∗ ⌜xS3 → e.hasMono = true → sint.Z d = max (sint.Z e.ext' + sint.Z s − sint.Z mono)
+    minI64⌝` (§2.1's `d = e.ext' + s − mono`, with Go's saturation at `MinInt64` written out: it is reached only for an
+    expiry more than `2^63 − mono + s` ns before the reading; for an expiry `refresh` made under S3, `ext + s = mono_a +
+    S ≥ 0`, it is the plain difference).
+- **Axioms.** No axiom's statement changes. `Remaining.spec`'s text does, so the deep fingerprints that reach it move.
+- **Decision.** coordinator-E #84 7532176176 (Q1: one name); #84 7533559945 (r9's ruling: `Remaining`'s exact value).

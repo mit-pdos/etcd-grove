@@ -8,6 +8,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
 public import GooseLang.Ext.Clock.EnvAssumption
+public import Proof.go_etcd_io.etcd.server.v3.lease.SatArith
 
 @[expose] public section
 
@@ -95,6 +96,51 @@ theorem until_pos_lt {ext mono s r d : w64} (hd : d = time.subMonoOf ext (time.n
   rw [sint_sub_pos hn.1 hs] at hu
   omega
 
+/-- **The saturating difference by a non-negative subtrahend** (lease timing stage B, `Remaining`'s exact value):
+the difference, saturated only below at `MinInt64` (it cannot overflow above). -/
+theorem subMonoOf_exact {t u : w64} (hu : 0 ≤ sint.Z u) :
+    sint.Z (time.subMonoOf t u) = max (sint.Z t - sint.Z u) minI64 := by
+  unfold time.subMonoOf
+  have hs := sint_sub t u
+  have ht := sint_bounds t
+  have hb := sint_bounds u
+  have hz := sint_bounds (t - u)
+  have hm : sint.Z (W64 (-9223372036854775808)) = -9223372036854775808 := by decide
+  simp only [minI64]
+  split
+  · omega
+  · split
+    · rw [hm]; omega
+    · omega
+
+/-- `startNano` (`nanoOf mono0 − 1` of a reading `mono0`) is non-negative and below `nanoOf` of any later reading. -/
+theorem startNano_lt_nanoOf {s mono0 mono : w64} (h : s + 1 = time.nanoOf mono0)
+    (hr : sint.Z mono0 ≤ sint.Z mono) : 0 ≤ sint.Z s ∧ sint.Z s < sint.Z (time.nanoOf mono) := by
+  have hs0 : 0 ≤ sint.Z s := time.nanoOf_pred_nonneg h
+  refine ⟨hs0, ?_⟩
+  unfold time.nanoOf at h ⊢
+  have hm := sint_bounds mono
+  split at h
+  · have : s = W64 0 := by word
+    subst this
+    split
+    · decide
+    · have : sint.Z (W64 0) = 0 := by decide
+      omega
+  · split
+    · omega
+    · word
+
+/-- **`Until`'s exact value** (lease timing stage B): with `startNano` `s` below `nanoOf mono` (a later reading's),
+`subMonoOf ext (nanoOf mono − s)` is `ext + s − nanoOf mono`, saturated at `MinInt64`. -/
+theorem until_exact {ext mono s : w64} (hs : 0 ≤ sint.Z s) (hlt : sint.Z s < sint.Z (time.nanoOf mono)) :
+    sint.Z (time.subMonoOf ext (time.nanoOf mono - s)) =
+      max (sint.Z ext + sint.Z s - sint.Z (time.nanoOf mono)) minI64 := by
+  have hp : 0 < sint.Z (time.nanoOf mono) := by omega
+  rw [subMonoOf_exact (by rw [sint_sub_pos hp hs]; omega), sint_sub_pos hp hs]
+  congr 1
+  omega
+
 end pure
 
 section defs
@@ -129,15 +175,55 @@ theorem expiryFrag_agree (l : Loc) (oe : Option (DFrac × _root_.Perennial.time.
     · iexact Hf
     iexact He
 
+/-- **S3, the clock's step restriction, as one proposition** (lease timing stage B, r7; coordinator-E #84
+7532176176 Q1): every reading of the program's clock satisfies `Clock.ReadingCond` (`ClockStepSat`), stated
+without the clock's instances in scope, for every semantics of the clock the program has (`HasExt` pins it,
+`HasExt.sem_eq`: at the instances in scope it is `ClockStepSat ReadingCond`, `xS3_iff`). The one hypothesis
+`Remaining`'s and `expired`'s posts (`remainingOf`, `remainingAt`) and the expiry tie are conditional on. -/
+def xS3 : Prop :=
+  ∀ (S : ExtSemantics clockExt) [ClockSemOk] [HasExt clockExt], ClockStepSat ReadingCond
+
+theorem xS3_iff [S : ExtSemantics clockExt] [ClockSemOk] [hX : HasExt clockExt] :
+    xS3 ↔ ClockStepSat ReadingCond := by
+  constructor
+  · intro h; exact h S
+  · intro h S' _ hX'
+    have e : S' = S := hX'.sem_eq.symm.trans hX.sem_eq
+    subst e
+    exact @h
+
+/-- (`xS3` from the instances in scope: at a proof's context use `hS _` for the converse.) -/
+theorem xS3.intro [S : ExtSemantics clockExt] [ClockSemOk] [hX : HasExt clockExt] (h : ClockStepSat ReadingCond) :
+    xS3 := by
+  intro S' _ hX'
+  have e : S' = S := hX'.sem_eq.symm.trans hX.sem_eq
+  subst e
+  exact @h
+
 /-- **What `l.Remaining()`'s result `d` says of the clock**, for the expiry `e` it read and an
 anchor `oa` (S2's `realTimeLb`, with the clock extension): `d > 0`, or the deployment premise `leasesNoExpiry` is false and real time has
 reached some `τn`, past `e`'s real-time expiry bound (`realExpiry e oa`) if it has one and the clock's readings
-satisfy S3's condition (`ClockStepSat Clock.ReadingCond`, the clock's step restriction: the drift bound between
+satisfy S3's condition (`xS3`, the clock's step restriction: the drift bound between
 the anchor and this reading, `Clock.readingDrift`). -/
 def remainingOf [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (e : _root_.Perennial.time.Time) (oa : Option ClockAnchor) (d : w64) : IProp GF :=
   iprop(⌜0 < sint.Z d⌝ ∨ (⌜¬ leasesNoExpiry⌝ ∗
     ∃ τn : Nat, realTimeLb τn ∗
-      ⌜ClockStepSat ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝))
+      ⌜xS3 → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝))
+
+/-- **`Remaining()`'s exact value** (lease timing stage B, §2.1; the sort's `Less`, §2.2): the deployment premise
+`leasesNoExpiry` holds (`Remaining` then reads no clock), or `Remaining` read the clock at `mono` (at least the
+caller's bound `r`), with `time`'s `startNano` `s`, and under S3 (`xS3`) a monotonic expiry's result is
+`e.ext + s − mono`, saturated at `MinInt64` (Go's `subMono`; reached only for an expiry more than `2^63 − mono + s`
+ns before the reading). -/
+def remainingAt [ExtSemantics clockExt] [HasExt clockExt] (e : _root_.Perennial.time.Time) (r d : w64) :
+    IProp GF :=
+  iprop(⌜leasesNoExpiry⌝ ∨ ∃ s mono : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗
+    machineClockLb mono ∗ ⌜sint.Z r ≤ sint.Z mono⌝ ∗
+    ⌜xS3 → e.hasMono = true → sint.Z d = max (sint.Z e.ext' + sint.Z s - sint.Z mono) minI64⌝)
+
+instance remainingAt_persistent [ExtSemantics clockExt] [HasExt clockExt] (e : _root_.Perennial.time.Time)
+    (r d : w64) : Persistent (remainingAt (GF := GF) e r d) := by
+  unfold remainingAt; infer_instance
 
 /-- **What a positive `Remaining()` says of an earlier bound `r` of the clock** (lease timing stage B, the
 bound form): the deployment premise `leasesNoExpiry` holds (`Remaining` then reads no clock), or, for `time`'s

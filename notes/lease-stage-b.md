@@ -15,6 +15,26 @@ closes the `KV-DEP: §10` `sorry` of `EtcdServer.revokeExpiredLease.wp_proof` wi
 without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrimary.wp_proof` proves.
 
 **Revisions.**
+- r10 (2026-12-08, step 4 session "s4lease, the merge and `Remaining`"; r9 ruled by coordinator-E #84 7533559945:
+  **(ii)**, the floor for the class `ttl ≤ 946080000` with `D` bounded, plus a locality lemma in its ledger entry (a
+  misordered out-of-class lease does not break another lease's floor); to check first whether "monotonic first" can
+  be dropped: every in-class lease keeps its monotonic reading under S3 (`now + ttl < 2157`), so only in-class leases
+  need ordering by `e_l`). Done: `origin/lean` (d6 (S), d6 (C)) merged; **Q1**: `xS3` (r7's text) in
+  `LeaseRealTime.lean` with `xS3_iff`, `remainingOf` restated over it; **§2.1's `Remaining`**: post `+ remainingAt e r
+  d` (`xS3 → hasMono → sint.Z d = max (ext + s − mono) MinInt64`, the reading `mono ≥ r`; ledger). **Not done, and
+  why:** (a) `Pf := srvOutK k` in `NewServer`'s/`applySnapshot`'s posts: the proved arms (`solo`) run the backend in
+  plain mode, where `bSynced` is `bModeTag γ none` and gives no `monoNatLbOwn γpf (idx D)`; the `gen` arms' keep
+  `KbL` is abstract (dist instantiates `KeepB`), so its output is not `srvOutK k` in the spec; and `applySnapshot`'s
+  new backend opens at the caller's mode, plain today. A real instance needs (i) `Pf` by custody (`solo`: a plain-mode
+  invariant raising `γpf`, or `True` with the lease's spent record custody-dependent), (ii) `gen`'s `KbL` fixed to
+  `KeepB` (or its output exposed), (iii) `applySnapshot` reopening in crash mode with the payload carried (03's
+  "carrying `pf` through the swap", §1.3), and (iv) `Pf` threaded through every spec from the built part to
+  `ApplyLeasePrimary` (`isServer`'s users default it today). A design decision (coordinator / etcd-grove-03).
+  (b) **Q3** (`Demote`'s post `epochEnded`, `Recover`'s pre): the epoch's end element (`ε ↪[γt.ee]`) is held only by
+  `lessorTimeMuT`'s `primTie`, which is not in `lessorMu` until the swap; with today's `lessorTimeMu`, `Demote` has no
+  element to persist, so its post cannot give `epochEnded` and `applySnapshot` cannot pass it to `Recover`. Q3 lands
+  with the swap (or with `primTie` moved into `lessorTimeMu` first, which makes `Promote` take `epochEnded γl ε` and
+  allocate `ε + 1`'s element: part of the swap's (2)).
 - r9 (2026-12-08, step 4 session "s4lease, option (b)"): **the refresh's floor premise is gone; the pile-up loop
   invariant is blocked on the sort's mixed comparisons.** Done (ledger entry): `time.Time.Add.monoSpec` states the kept
   reading without wrap (`sint.Z t'.ext' = sint.Z t.ext' + sint.Z d`, proved over Perennial's translation);

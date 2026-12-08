@@ -38,7 +38,7 @@ theorem lease.Lease.expired.wp_proof
   icases Hml with ⟨#HID, #Ht, #Hrc, Hr, ⟨He, #Hanc⟩, #Hg⟩
   wp_auto
   wp_apply (hRem γl l (some (DFrac.own q.half, e)) oa r T hT) $$ [$Hpkg $Hlo $Htt He $Hanc $Hr0]
-    as %d ⟨Htt, He, %e', %Htie, Hrem, #Hlbd⟩
+    as %d ⟨Htt, He, %e', %Htie, Hrem, #Hlbd, -⟩
   · isplitr
     · ipureintro; exact Hb
     simp only [expiryFrag]; iexact He
@@ -65,7 +65,7 @@ theorem lease.Lease.expired.wp_proof
       iapply remainingLb_pos Hpos $$ Hlbd
   · isplitr
     · ipureintro; intro _; exact hNE
-    · iright; iexists τn; iframe Hτ; ipureintro; exact HE
+    · iright; iexists τn; iframe Hτ; ipureintro; exact fun h => HE (xS3.intro h)
 
 end proof
 

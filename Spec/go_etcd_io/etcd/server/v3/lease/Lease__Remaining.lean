@@ -33,7 +33,9 @@ caller holds (`leaseAnchor`): `remainingOf e oa d`, the result is positive, or r
 `e`'s real-time expiry bound from `oa` (and `leasesNoExpiry` is false). The caller may lend its share
 of `l.expiry` (`oe`, at `e0`): then `e` is `e0`. (Lease timing stage B, 2026-12-08) And, for a bound `r` of the
 clock the caller holds (`machineClockLb r`), the bound form `remainingLb e r d`: a positive result means `r` is
-below the expiry's monotonic value, if it has one (or the premise `leasesNoExpiry` holds). -/
+below the expiry's monotonic value, if it has one (or the premise `leasesNoExpiry` holds); and the exact value
+`remainingAt e r d` (§2.1 of `notes/lease-stage-b.md`, the sort's `Less`): under S3 (`xS3`), a monotonic expiry's
+result is `e.ext + s − mono` for the reading `mono ≥ r` (saturated at `MinInt64`). -/
 abbrev lease.Lease.Remaining.spec : Prop :=
   ∀ (γl : GName) (l : Loc) (oe : Option (DFrac × _root_.Perennial.time.Time))
     (oa : Option Clock.ClockAnchor) (r : w64) (T : IProp GF), leaseSlotRight γl T →
@@ -42,7 +44,7 @@ abbrev lease.Lease.Remaining.spec : Prop :=
     (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"Remaining")) (Val #()))
   {{ (d : _root_.Perennial.time.Duration), RET #d; T ∗ expiryFrag l oe ∗
       ∃ e : _root_.Perennial.time.Time, ⌜∀ p, oe = some p → p.2 = e⌝ ∗ remainingOf e oa d ∗
-        remainingLb e r d }}
+        remainingLb e r d ∗ remainingAt e r d }}
 
 end spec
 
