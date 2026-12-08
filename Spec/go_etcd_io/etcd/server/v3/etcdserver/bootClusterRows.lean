@@ -31,10 +31,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 as `Finalize` leaves it (its lock, `membership.isRaftCluster`; its id `bootGo.cid`; the apply
 thread's half of its members, `bootGo.memMap`), `srvMembersDir c ps dir` (every later `Members()`
 answers the boot members, in `ps` order, with the directory's URLs, which parse,
-`membership.peerURLsOk`) and `clusterApplyRest c` (the rows of the names-only `SetVersion`,
-`UpdateAttributes`, `SetDowngradeInfo`). Why it is open: the first needs the lock invariant to carry a
-property of its members (plan §7.1 I5, kept by `AddMember`, `UpdateAttributes` and `Recover`) and
-`peerURLsOk` defined; the second needs those three methods translated and proved. -/
+`membership.peerURLsOk`) and `c` not nil. (cluster-writers, 2026-12-08, coordinator-E #84 7525570448;
+`notes/specs-only/ledger.md`: until then also `clusterApplyRest c`, the rows of the then names-only
+`SetVersion`, `UpdateAttributes`, `SetDowngradeInfo`, now proved, `clusterApplyRest_of`; the cluster not nil,
+which `clusterApplyRest` carried, is what is left of it: `NewClusterFromURLsMap`'s allocation, not threaded
+through `bootstrapCluster`'s specs yet.) Why it is open: the first needs the lock invariant to carry a property
+of its members (plan §7.1 I5, kept by `AddMember`, `UpdateAttributes` and `Recover`) and `peerURLsOk`
+defined. -/
 abbrev bootClusterRows.spec : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (c : Loc),
   bootGo.membersOk cfg U →
@@ -43,7 +46,7 @@ abbrev bootClusterRows.spec : Prop :=
     membership.clusterMem c (bootGo.memMap U cfg.InitialClusterToken') ⊢
   membership.clusterMem c (bootGo.memMap U cfg.InitialClusterToken') ∗
     srvMembersDir c (bootGo.ps U cfg.InitialClusterToken') (bootGo.dir U cfg.InitialClusterToken') ∗
-    clusterApplyRest c
+    ⌜c ≠ null⌝
 
 end spec
 

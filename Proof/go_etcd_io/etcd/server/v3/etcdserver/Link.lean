@@ -332,6 +332,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapNewClusterNoWA
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWALFromSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWALFromSnapshotTorn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWalDirWriteable
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.clusterRestLaw
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isConnectedSince
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isConnectedToQuorumSince
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isMemberBootstrappedNet
@@ -4187,6 +4188,22 @@ theorem wp_bootstrapBackendExistNamed [ExtSemantics clockExt] [ClockSemOk] [HasE
     bootstrapBackendExistNamed.spec (GF := GF) (hG := hG) :=
   bootstrapBackendExistNamed.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
 
+theorem schema.membershipBackend.wp_MustSaveClusterVersionToBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    schema.membershipBackend.MustSaveClusterVersionToBackend.spec (GF := GF) (hG := hG) :=
+  schema.membershipBackend.MustSaveClusterVersionToBackend.wp_proof semver.Version.wp_String backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+
+theorem encoding.json.wp_MarshalDowngradeInfoPtr [HasExt reflectExt] :
+    encoding.json.MarshalDowngradeInfoPtr.spec (GF := GF) (hG := hG) :=
+  encoding.json.MarshalDowngradeInfoPtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp version.DowngradeInfo.wp_JSONModelMarshalPtr
+
+theorem schema.membershipBackend.wp_MustSaveDowngradeToBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    schema.membershipBackend.MustSaveDowngradeToBackend.spec (GF := GF) (hG := hG) :=
+  schema.membershipBackend.MustSaveDowngradeToBackend.wp_proof encoding.json.wp_MarshalDowngradeInfoPtr backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+
+theorem wp_clusterRestLaw [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    clusterRestLaw.spec (GF := GF) (hG := hG) :=
+  clusterRestLaw.wp_proof membership.RaftCluster.wp_SetVersion membership.RaftCluster.wp_UpdateAttributes membership.RaftCluster.wp_SetDowngradeInfo schema.membershipBackend.wp_MustSaveMemberToBackend schema.membershipBackend.wp_MustSaveClusterVersionToBackend schema.membershipBackend.wp_MustSaveDowngradeToBackend api.wp_UpdateCapability
+
 theorem encoding.json.wp_UnmarshalMembers [HasExt reflectExt] :
     encoding.json.UnmarshalMembers.spec (GF := GF) (hG := hG) :=
   encoding.json.UnmarshalMembers.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp membership.Member.wp_JSONModelUnmarshal membership.Member.wp_JSONModelScan
@@ -4206,10 +4223,6 @@ theorem heap.wp_Pop :
 theorem io.wp_MultiReader :
     io.MultiReader.spec (GF := GF) (hG := hG) :=
   io.MultiReader.wp_proof
-
-theorem encoding.json.wp_MarshalDowngradeInfoPtr [HasExt reflectExt] :
-    encoding.json.MarshalDowngradeInfoPtr.spec (GF := GF) (hG := hG) :=
-  encoding.json.MarshalDowngradeInfoPtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp version.DowngradeInfo.wp_JSONModelMarshalPtr
 
 theorem encoding.json.wp_MarshalHashKVResponsePtr [HasExt reflectExt] :
     encoding.json.MarshalHashKVResponsePtr.spec (GF := GF) (hG := hG) :=
@@ -4394,14 +4407,6 @@ theorem rafthttp.wp_reportCriticalError :
 theorem schema.wp_DetectSchemaVersion :
     schema.DetectSchemaVersion.spec (GF := GF) (hG := hG) :=
   schema.DetectSchemaVersion.wp_proof schema.wp_UnsafeDetectSchemaVersion
-
-theorem schema.membershipBackend.wp_MustSaveClusterVersionToBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    schema.membershipBackend.MustSaveClusterVersionToBackend.spec (GF := GF) (hG := hG) :=
-  schema.membershipBackend.MustSaveClusterVersionToBackend.wp_proof semver.Version.wp_String backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
-
-theorem schema.membershipBackend.wp_MustSaveDowngradeToBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
-    schema.membershipBackend.MustSaveDowngradeToBackend.spec (GF := GF) (hG := hG) :=
-  schema.membershipBackend.MustSaveDowngradeToBackend.wp_proof encoding.json.wp_MarshalDowngradeInfoPtr backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
 theorem types.URLs.wp_StringSlice :
     types.URLs.StringSlice.spec (GF := GF) (hG := hG) :=

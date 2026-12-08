@@ -84,6 +84,7 @@ theorem snap_backendOptsOk {γL : GName}
     (opts' : apply.ApplierOptions) (lg : Loc) (al ast lp cl : Loc)
     (hγB : d'.γB = γB) (hgnn : g ≠ func.nil)
     (hlp : mvcc.leaseParams d'.P) (halb : d'.P.has mvcc.alarmBI)
+    (hclb : d'.P.has mvcc.membersBI ∧ d'.P.has mvcc.clusterBI)
     (hopts : opts'.Logger' = lg ∧ opts'.KV' = E.kv ∧
       opts'.AlarmStore' = al ∧ opts'.AuthStore' = auth.authIface ast ∧
       opts'.Lessor' = lease.lessorIface lp ∧ opts'.Cluster' = cl ∧
@@ -131,7 +132,7 @@ theorem snap_backendOptsOk {γL : GName}
   · iapply snap_isAlarmStore al ast lp cl d' W _ g hgnn halb
     iframe HalA HB Hhook
   isplitr
-  · iapply snap_isCluster _ al ast lp cl d' W _ g hgnn
+  · iapply snap_isCluster _ al ast lp cl d' W _ g hgnn hclb
     iframe HclA HB Hhook Hvcn
   isplitr
   · iapply snap_isRaftStatus hMID hLead hTerm s γ ci TM E ρ γr $$ [$Hpkg $HS]
