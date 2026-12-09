@@ -876,3 +876,28 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
     `walHistH` back and `walRepC` at `walAbsOfHist md (Hs.take j) j`, a `walAbsCrash` successor; its premises clash
     under today's `walRep` until n4b's lent disjunct). The WAL helper proves them. Proved beside them: `compCrash_walOpen`
     (the open arm at the run's handle: `walHdl_PS`/`walHdl_SS`, then `walRep_crash`).
+
+## M4 Bt-DATA (branch `robust-m4-bt-data2/2026-12-09`): the data store's `specRestartAtM` instance, `DataRestartOpen.lean`
+
+Defs tier, no `axiom`. The instance of `bootstrapBackend.specRestartAtM`'s mode parameters at `isDataStore c cl g γt`
+(statements in `/shared/tmp/ps2/m4/bt/data.md`): `md0 := dataMd g cl IC0 Out0 gic0 gout0 γo`, `Fx := dataFx`,
+`Qu0 := dataQu0`, `Qc0 = Qs := dataQc0`, `Kp := dataKp`, `c2 := srvRowShare`, `s2 := some srvRowShare`,
+`bmJ := fun _ _ _ => dataMd … γo1`, `QuJ := dataQuJ`, `QcJ := dataQcJ`, `QrJ := dataQrJ`; bundle `dataRestartModes`
+(`dataRestartModes_of`); CORE's path laws at `Qk := dataKeptK`/`dataRecK`.
+
+Proved: `dataMd_tagOf`, `kbIcLaw_dataKB`, `dataIcLaw`, `dataFx_exist`, `dataStop`, `dataBPathQ`, `dataPathLaw0`,
+`dataPathLawJ`, `dataPostRec` (from `dataPostRun`), `srvRowShare_fracRest`, `dataRestartModes_of` (from the sorries).
+
+`sorry`s (each blocked by the data rep, n2os's files; requests D7-D9 for the lead):
+- `dataOpen0` (law L1, `Fx -∗ newFileM … md0`): the body's `run false → ropen` at the open's commit point. Blocked by
+  **D7** (`dataDbName` holds the whole claim on `db`; `newFileM`'s update, `Exist`, `bkRecParts`' `bPathQ` and the renamed
+  file's `fileAtID` need code to hold a share, as the slot's rows do: body `srvRowShare` with the crash promise, code
+  `nameAtFQJ … srvRowShare`) and **D8** (no client-visible sub-state: the update cannot know the body is at `run false`
+  at `i0`, nor later at `ropen`; a phase half in `DataG`, as the WAL store's `walRW`).
+- `dataRecLaw` (law L3, the recovery bundle at `(j, Ds)`): rename `ropen → ren j`, then `ren j → ropen` at
+  `dataRecD d j`. Blocked by D7, D8.
+- `dataPostRun` (post, `ropen → run true` with `dataPin_addPk`). Blocked by D8.
+- Gap stated as `dataKBStep.law` (not used as a hypothesis yet; `dataFx` carries `kbStepI`/`kbSyncI` over `dataKB` as
+  client inputs): **D9**, those laws are not derivable from the client's over `cl.KBc`: `dataKB` holds half of `γdb`,
+  whose other half is the body's, and `kbStepI` is a basic update that cannot open the store. Every commit of the run
+  backend needs them.

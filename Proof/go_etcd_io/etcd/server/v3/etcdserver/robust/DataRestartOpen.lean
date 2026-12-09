@@ -1,0 +1,447 @@
+/- Lean-first (no Rocq counterpart).
+
+**PROTOTYPE (issue #92, M4 Bt-DATA; branch `robust-m4-bt-data2/2026-12-09`, not for landing).** The data store's
+instance of `bootstrapBackend.specRestartAtM`'s mode parameters and laws (`Spec/.../bootstrapBackendRestartAt.lean`):
+what the generic restart core (CORE's `BootRestartG.lean`) takes for the backend, at the data store `isDataStore c cl g
+γt` (n2os's `DataRep.lean`, after D1-D6) and its client's side. The slot-world analogues are dist/crash's
+`crashK.srvOpen0Lent` (the open's file input), `crashK.srvStopLent` (the stop), `crashK.srvRecLawK` (the recovery's
+bundle), and `CrashContractK.lean`'s `srvBootMd0`/`srvBootMd1`.
+
+The instance (`dataRestartModes` packages it):
+* `md0 := dataMd g cl IC0 Out0 gic0 gout0 γo` (crash mode, the store's payload `dataKB g cl`, the open's token `γo`,
+  which the body's `DataPh.ropen` holds from the open's commit point, and `run true`'s `dataBkOpen` after);
+* `Fx := dataFx …`: the client's side (`dataClientR`: the store, the abstract state's half, `dataBorn`, code's half of the
+  backend path's claim), the open's token, credits, and the payload's step/sync laws with the saved predicates;
+* `Qu0`/`Qc0`: the client's witness that the body is at `ropen` at `(i0, D, γo)` (`dataROpenW`), with a quarter / half of
+  the claim, as `srvCodeQc`/`srvOpen0Law`; `Qs := Qc0` (the stop is the identity on the store: the record's crash law
+  covers the stopped and closed backend, `cmtBodyK`'s arms);
+* the recovery at `(j, Ds)`: `c2 := srvRowShare`, `s2 := some srvRowShare`, the new open's mode `dataMd … γo1`, the
+  rename's output `dataQrJ` (the body at `ren j`), the new open's frames at the recovered abstract state.
+
+Gaps (named `….law`s or listed in SCAFFOLD.md "M4 Bt-DATA"): the store's rep holds the whole claim on `db`
+(`dataDbName`), where `Exist`, `bkRecParts`' `bPathQ` and `fileAtID` need code to hold a share (request D7); the client
+cannot observe the body's sub-state (request D8); `kbStepI`/`kbSyncI` over `dataKB` are not provable from the client's
+laws (the `γdb` half in `dataKB` steps only with the body's, `dataKBStep.law`).
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRestart
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendRestartAt
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistNamed
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace Robust
+
+open Iris Iris.BI Iris.ProofMode Fs backend storage go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+
+section modes
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+/-- The backend's path of the configuration. -/
+abbrev dataBkPath (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : GoString :=
+  config.backendPathOf cfg.DataDir'
+
+/-! ## The modes -/
+
+/-- **The store's crash mode** (`specRestartAtM`'s `md0` and `bmJ`; `srvBootMd0`/`srvBootMd1`'s analogue): the
+store's payload `dataKB g cl` (the `γdb` half and the client's `KBc`), the client's certificate `IC` saved at `gic`, its
+sync output `Out` at `gout`, the open's token `γo` (a token per open: the body's `ropen` holds it, `recHandle` at
+`(i0, D, γo)`, then `run true`'s `dataBkOpen` at `(γo, i0)`). -/
+def dataMd (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
+    (gic gout γo : GName) : BModeF HasLC.hasLC GF :=
+  .crash (dataKB g cl) IC Out gic gout γo rfl (fun Dl Dc => dataKB_timeless g cl Dl Dc)
+
+theorem dataMd_tagOf (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF)
+    (Out : backend.Data → IProp GF) (gic gout γo : GName) (i : Fs.Ino) :
+    ((dataMd g cl IC Out gic gout γo).at i).tagOf = some i := rfl
+
+/-! ## The client's side and the open's frames -/
+
+/-- **The data client's side at a restart** (what `compK`'s `dir` holds for the data store; `dataBoot_born`'s output
+plus code's half of the backend path's claim, request D7): the store, the abstract state's half `γa`, the birth, and
+`nameAtFQJ` at the rows' share on the name `db` of the snapshot directory `J` naming the backend file `i0`. -/
+def dataClientR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) : IProp GF :=
+  iprop(isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗ dataBorn c.γf ∗
+    onFs (nameAtFQJ (dataBkPath cfg) srvRowShare i0 J))
+
+/-- **The open's inputs beyond the client's side** for the mode `dataMd … γo`: the open's token, three later credits
+(two for `ropen`'s record crash law, one to register the record's pin in `dataHB`'s registry), the payload's step and
+sync laws (`dataKBStep.law`'s gap) and the saved certificate and output predicates. -/
+def dataOpenIn (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF)
+    (Out : backend.Data → IProp GF) (gic gout γo : GName) : IProp GF :=
+  iprop(token γo ∗ £ 3 ∗ kbStepI (dataKB g cl) IC ∗ kbSyncI (dataKB g cl) Out ∗
+    savedPredOwn gic DFrac.discard (fun p : backend.Data × backend.Data => IC p.1 p.2) ∗
+    savedPredOwn gout DFrac.discard Out)
+
+/-- **`specRestartAtM`'s `Fx` at the store** (`srvOpen0Law`'s `Wt ⟨w, .settled⟩ ∗ nameAtFQJ …`). -/
+def dataFx (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (IC : backend.Data → backend.Data → IProp GF)
+    (Out : backend.Data → IProp GF) (gic gout γo : GName) : IProp GF :=
+  iprop(dataClientR cfg c cl g γt d J i0 ∗ dataOpenIn g cl IC Out gic gout γo)
+
+/-- **The client's witness of an open in flight** (request D8: today only the record's pin, persistent, and the
+abstract state's half; the body's sub-state `ropen` is not observable): the store, the abstract state's half, the open's
+record pinned at `(i0, D, γo)`. -/
+def dataROpenW (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (i0 : Fs.Ino) (D : backend.Data)
+    (γo : GName) : IProp GF :=
+  iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half d ∗ dataPinK g.γpr (i0, D, γo))
+
+/-- **The first open's update output** (`specRestartAtM`'s `Qu0`; `srvCodeQc`'s analogue): the witness and a quarter of
+the claim on `db` of `J`. -/
+def dataQu0 (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data)
+    (γo : GName) : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF :=
+  fun _ => iprop(dataROpenW c cl g γt d i0 D γo ∗
+    onFs iprop(∃ hh : Fs.NamesH, Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.quarter) hh))
+
+/-- **The first open's frame** (`specRestartAtM`'s `Qc0`; `srvOpen0Law`'s closing frame): the witness and code's half of
+the claim back. -/
+def dataQc0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (γo : GName) : IProp GF :=
+  iprop(dataROpenW c cl g γt d i0 D γo ∗ onFs (nameAtFQJ (dataBkPath cfg) srvRowShare i0 J))
+
+/-- **The recovery's caller resource** (`specRestartAtM`'s `Kp`): the second open's inputs (its token `γo1`, credits,
+laws, saved predicates), and two credits for the rename's step into `ren j`. -/
+def dataKp (g : DataG) (cl : DataCl GF) (IC1 : backend.Data → backend.Data → IProp GF)
+    (Out1 : backend.Data → IProp GF) (gic1 gout1 γo1 : GName) : IProp GF :=
+  iprop(dataOpenIn g cl IC1 Out1 gic1 gout1 γo1 ∗ £ 2)
+
+/-- **The recovery's abstract state** after the rename of `<j>.snap.db` (`dataRecoverAbs`; unchanged if `j` is no
+received image, which the recovery law's premise refutes). -/
+def dataRecD (d : DataAbs) (j : w64) : DataAbs := (dataRecoverAbs d j).getD d
+
+/-- **The rename's output** (`specRestartAtM`'s `QrJ j Ds is`; `srvRecLaw`'s `Wt ⟨w, .renamed j⟩ ∗ srvSnapShot`): the
+store, the abstract state at the rename in flight (`dataRenPend d Ds`: the body at `ren j`, the renamed file `is`). -/
+def dataQrJ (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (j : w64) (Ds : backend.Data)
+    (_is : Fs.Ino) : IProp GF :=
+  iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half (dataRenPend d Ds) ∗
+    ⌜d.snaps !! j = some Ds⌝)
+
+/-- **The second open's update output** (`QuJ j`): the witness at the recovered state, the record at the renamed inode
+`x.2`, a quarter of the claim. -/
+def dataQuJ (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J : Fs.Ino) (γo1 : GName)
+    (j : w64) : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF :=
+  fun x => iprop(∃ Ds : backend.Data, ⌜d.snaps !! j = some Ds⌝ ∗ dataROpenW c cl g γt (dataRecD d j) x.2 Ds γo1 ∗
+    onFs iprop(∃ hh : Fs.NamesH, Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.quarter) hh))
+
+/-- **The second open's frame** (`QcJ j`): the witness at the recovered state, code's half of the claim at the renamed
+inode. -/
+def dataQcJ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (J : Fs.Ino) (γo1 : GName) (j : w64) :
+    Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF :=
+  fun x => iprop(∃ Ds : backend.Data, ⌜d.snaps !! j = some Ds⌝ ∗ dataROpenW c cl g γt (dataRecD d j) x.2 Ds γo1 ∗
+    onFs (nameAtFQJ (dataBkPath cfg) srvRowShare x.2 J))
+
+/-- **The client's side once the backend runs** (the posts' target; `compK`'s `run` for the data store): the store at
+`run true` over the open at `(γo, i0)` (its commit invariant registered, `dataPin_addPk`), the abstract state's half.
+Code's half of the claim is in the record's path row (`bootPathRow`'s `bPathQ … srvRowShare J`). -/
+def dataRunC (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (i0 : Fs.Ino) (γo : GName) :
+    IProp GF :=
+  iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half d ∗ dataPinK g.γpk (γo, i0))
+
+/-- **What the path law leaves beside the path row, the kept open** (CORE's `bootPathLaw`'s `Qk` at the first open):
+the witness of the open in flight and the open's commit invariant as the registry's handle (`bkHandle`, from
+`openOutM`'s `cmtInvKc`, persistent), for the post's step to `run true`. -/
+def dataKeptK (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (i0 : Fs.Ino) (D : backend.Data)
+    (γo : GName) : IProp GF :=
+  iprop(dataROpenW c cl g γt d i0 D γo ∗ bkHandle c cl g (γo, i0))
+
+/-- **`dataKeptK` for the recovered open** (`Qk` at the snapshot open: fixed before the renamed inode `i1` is known, so
+`i1` and the image's data are bound). -/
+def dataRecK (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (γo1 : GName) (j : w64) :
+    IProp GF :=
+  iprop(∃ (i1 : Fs.Ino) (Ds : backend.Data), ⌜d.snaps !! j = some Ds⌝ ∗ dataKeptK c cl g γt (dataRecD d j) i1 Ds γo1)
+
+/-! ## The laws -/
+
+/-- **Gap (`dataKBStep.law`)**: the payload's step and sync laws over `dataKB`, from the client's over `cl.KBc`. Not
+provable today: `dataKB` holds half of `γdb` at the pair, the body the other half (`dataDbTie`), and `kbStepI` is a
+basic update, which cannot open the store to step the body's half. Stated for the lead to decide (request D9: drop the
+`γdb` tie from `dataKB`, or step it at the store's commit). -/
+abbrev dataKBStep.law (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF)
+    (Out : backend.Data → IProp GF) : Prop :=
+  kbStepI (GF := GF) cl.KBc IC ∗ kbSyncI cl.KBc Out ⊢ kbStepI (dataKB g cl) IC ∗ kbSyncI (dataKB g cl) Out
+
+/-- **The client's certificate law lifts to the store's payload** (`kbIcLaw` at `cl.KBc` gives it at `dataKB g cl`:
+the `γdb` half is framed). -/
+theorem kbIcLaw_dataKB (γ : BNames) (P : BParams) (W Pk : IProp GF) (g : DataG) (cl : DataCl GF)
+    (IC : backend.Data → backend.Data → IProp GF) :
+    kbIcLaw (GF := GF) γ P W Pk cl.KBc IC ⊢ kbIcLaw γ P W Pk (dataKB g cl) IC := by
+  iintro #Hl
+  iunfold kbIcLaw at Hl
+  iunfold kbIcLaw
+  iintro !> %Dl %Dn %S %X HK Ho
+  iunfold dataKB at HK
+  icases HK with ⟨Hg, HK⟩
+  imod Hl $$ %Dl %Dn %S %X HK Ho with ⟨HK, Ho, #Hic⟩
+  imodintro
+  iframe Ho Hic
+  iunfold dataKB
+  iframe Hg HK
+
+/-- **The opens' certificate laws** (`specRestartAtM`'s `□ ∀ i, bootIcLaw … (md0.at i)`, and at `bmJ`): from the
+client's law at its payload `cl.KBc` (the `bootIcLaw` at the crash mode over `cl.KBc`, any inode and token). -/
+theorem dataIcLaw (clr : Cluster) (P : BParams) (g : DataG) (cl : DataCl GF)
+    (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo : GName) :
+    (□ ∀ i : Fs.Ino, bootIcLaw clr P (.crash i cl.KBc IC Out gic gout γo rfl cl.hKBt)) ⊢
+      □ ∀ i : Fs.Ino, bootIcLaw clr P ((dataMd g cl IC Out gic gout γo).at i) := by
+  iintro #Hl
+  iintro !> %i
+  ihave #Hi := Hl $$ %i
+  iunfold bootIcLaw at Hi
+  iunfold bootIcLaw
+  iintro !> %γA %π %γB %gx %Ir'
+  ihave #H := Hi $$ %γA %π %γB %gx %Ir'
+  isimp only [kbIcM] at H
+  simp only [dataMd, BModeF.at, kbIcM]
+  iapply kbIcLaw_dataKB
+  iexact H
+
+/-- **`fileutil.Exist` of the backend path on the store's file input** (`specRestartAtM`'s premise `hEx`): `true`, from
+`bootstrapBackend.existNamed.law` at code's half of the claim, the rest framed. -/
+theorem dataFx_exist (hEx : bootstrapBackend.existNamed.law (GF := GF) (hG := hG))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
+    (d : DataAbs) (J i0 : Fs.Ino) (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
+    (gic gout γo : GName) (D : backend.Data) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
+        dataFx cfg c cl g γt d J i0 IC Out gic gout γo }}
+      (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(dataBkPath cfg)))
+    {{ (b : Bool), RET #b; dataFx cfg c cl g γt d J i0 IC Out gic gout γo ∗ ⌜b = false → D = ∅⌝ }} := by
+  iintro %Φ ⟨#Hpkg, Hfx⟩ HΦ
+  iunfold dataFx at Hfx
+  iunfold dataClientR at Hfx
+  icases Hfx with ⟨⟨Hs, Ha, Hb, Hn⟩, Hin⟩
+  wp_apply (hEx (dataBkPath cfg) srvRowShare i0 J) $$ [$Hpkg $Hn] as Hn
+  iapply HΦ
+  isplitl [Hs Ha Hb Hn Hin]
+  · iunfold dataFx
+    iunfold dataClientR
+    iframe Hs Ha Hb Hn Hin
+  ipureintro; intro h; cases h
+
+/-- **The first open's file input from the store** (law (L1); `specRestartAtM`'s `Fx -∗ ∀ P W Pk, newFileM … md0`;
+`crashK.srvOpen0Lent`'s analogue): the store's body at `run false` at `d` (the closed file at `i0`, `dataBkClosed`) is
+lent to the crash-mode open through the store invariant (`dataStore_nest`'s shape, inside `newFileM`'s `osAUnc`); the
+commit moves the body to `ropen` (the record pinned at `(i0, D, γo)` with the token and two credits) and leaves code the
+witness. Needs D7 (the body's half of the claim) and D8 (the body at `run false` known to the client). -/
+theorem dataOpen0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (IC : backend.Data → backend.Data → IProp GF)
+    (Out : backend.Data → IProp GF) (gic gout γo : GName)
+    (hnf : cfg.UnsafeNoFsync' = false) (hdb : d.db = some D) :
+    dataFx cfg c cl g γt d J i0 IC Out gic gout γo ⊢
+      ∀ (P : BParams) (W Pk : BNames → IProp GF),
+        newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D (dataQu0 c cl g γt d J i0 D γo)
+          (fun x => iprop(⌜x.2 = i0⌝ ∗ dataQc0 cfg c cl g γt d J i0 D γo)) P W Pk
+          (dataMd g cl IC Out gic gout γo) := by
+  sorry
+
+/-- **The old backend's stop** (law (L2); `specRestartAtM`'s `□ (Qc0 -∗ |NC={⊤}=> Qs)` at `Qs := Qc0`;
+`crashK.srvStopLent`'s analogue): the identity. The store needs no stopped sub-state: `ropen`'s record crash law
+(`dataRec_crash`, through `cmtBodyK`'s stopped and closed arms) covers the backend stopped and closed. -/
+theorem dataStop (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (γo : GName) :
+    ⊢ □ (dataQc0 cfg c cl g γt d J i0 D γo -∗ |NC={⊤}=> dataQc0 cfg c cl g γt d J i0 D γo) := by
+  iintro !> H Hnc
+  imodintro
+  iframe H Hnc
+
+/-- **The recovery's bundle at the received image `(j, Ds)`** (law (L3); `specRestartAtM`'s `□` recovery law at the WAL
+snapshot's pair, and the revival's take's continuation at a revived pair; `crashK.srvRecLawK`'s analogue): from `Kp`,
+the old backend's inode tag and the stopped open's output (`openOutM … (fun _ => Qs) i0 md0`), `bkRecParts` at code's
+half (`c2 = s2 = srvRowShare`), the new open's mode `dataMd … γo1`, its frames `dataQuJ`/`dataQcJ` and the rename's
+output `dataQrJ`. The rename's update opens the store and moves the body `ropen → ren j` (the old file and payload
+taken out of the stopped commit invariant's closed arm with the token `γo`); the continuation's open moves it
+`ren j → ropen` at the recovered state `dataRecD d j`. Needs D7, D8. -/
+theorem dataRecLaw (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (IC0 IC1 : backend.Data → backend.Data → IProp GF)
+    (Out0 Out1 : backend.Data → IProp GF) (gic0 gout0 γo gic1 gout1 γo1 : GName) (j : w64) (Ds : backend.Data)
+    (hj : d.snaps !! j = some Ds) :
+    ⊢ □ (∀ (γB : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
+        dataKp g cl IC1 Out1 gic1 gout1 γo1 -∗
+        tagIno γB.db ((dataMd g cl IC0 Out0 gic0 gout0 γo).at i0).tagOf -∗
+        openOutM (dataBkPath cfg) γB P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => dataQc0 cfg c cl g γt d J i0 D γo) i0
+          (dataMd g cl IC0 Out0 gic0 gout0 γo) -∗
+        bkRecParts cfg j Ds γB ((dataMd g cl IC0 Out0 gic0 gout0 γo).at i0).tagOf srvRowShare (some srvRowShare)
+          (fun _ => dataMd g cl IC1 Out1 gic1 gout1 γo1) (dataQuJ c cl g γt d J γo1 j) (dataQcJ cfg c cl g γt d J γo1 j)
+          (dataQrJ c cl g γt d j Ds) P W Pk) := by
+  sorry
+
+/-- The tag's inode and code's half of the claim give the record's path row (`crashK.srvBPathQ_of_open0`). -/
+theorem dataBPathQ (γd : DBNames) (path : GoString) (i0 J : Fs.Ino) :
+    tagIno (GF := GF) γd (some i0) ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢ bPathQ γd path srvRowShare J := by
+  rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [tagIno, bPathQ, onFs_none hfs]
+    iintro ⟨H, -⟩
+    iexact H
+  simp only [tagIno, bPathQ, onFs_some hfs]
+  iintro ⟨#Ht, Hn⟩
+  iexists i0
+  iframe Ht Hn
+
+/-- (local copy of CORE's `bootPathRow`, `BootRestartG.lean`, the same text: defeq) The record's path row at the tag. -/
+def dataPathRow (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γd : DBNames) (t : Option Fs.Ino) : IProp GF :=
+  match t with
+  | none => backend.bPath γd (config.backendPathOf cfg.DataDir')
+  | some _ => iprop(∃ J : Fs.Ino, backend.bPathQ γd (config.backendPathOf cfg.DataDir') srvRowShare J)
+
+/-- (local copy of CORE's `bootPathLaw`, the same text: defeq) The path law at an open's output. -/
+def dataPathLaw (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (Qc : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (i : Fs.Ino) (md : BModeF HasLC.hasLC GF) (Qk : IProp GF) :
+    IProp GF :=
+  iprop(□ ∀ (γB : BNames) (P : BParams) (W Pk : BNames → IProp GF),
+    openOutM (config.backendPathOf cfg.DataDir') γB P W Pk cfg.UnsafeNoFsync' Qc i md -∗
+    tagIno γB.db (md.at i).tagOf -∗ |={⊤}=> dataPathRow cfg γB.db (md.at i).tagOf ∗ Qk)
+
+/-- **The path law at the first open** (CORE's `bootPathLaw cfg (fun _ => Qc0) i0 md0 Qk` at `Qk := dataKeptK`): the
+record's path row `bPathQ … srvRowShare J` from the tag and code's half in the frame (`dataBPathQ`), the witness and
+the commit invariant (as `bkHandle`) beside it. -/
+theorem dataPathLaw0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (IC : backend.Data → backend.Data → IProp GF)
+    (Out : backend.Data → IProp GF) (gic gout γo : GName) :
+    ⊢ dataPathLaw cfg (fun _ => dataQc0 cfg c cl g γt d J i0 D γo) i0 (dataMd g cl IC Out gic gout γo)
+        (dataKeptK c cl g γt d i0 D γo) := by
+  iunfold dataPathLaw
+  iintro !> %γB %P %W %Pk Ho #Ht
+  simp only [dataMd, BModeF.at, BMode.tagOf, openOutM, dataPathRow]
+  icases Ho with ⟨#Hci, ⟨%oc, Hq⟩, -⟩
+  iunfold dataQc0 at Hq
+  icases Hq with ⟨Hw, Hn⟩
+  imodintro
+  isplitl [Hn]
+  · iexists J
+    iapply dataBPathQ
+    iframe Ht Hn
+  iunfold dataKeptK
+  iframe Hw
+  iunfold bkHandle
+  iexists γB, P, W γB, Pk γB, IC, Out, gic, gout
+  iexact Hci
+
+/-- **The path law at the recovered open** (CORE's `∀ is i1, bootPathLaw cfg (QcJ j) i1 (bmJ j Ds is) Qk` at
+`Qk := dataRecK`). -/
+theorem dataPathLawJ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (J : Fs.Ino) (IC1 : backend.Data → backend.Data → IProp GF)
+    (Out1 : backend.Data → IProp GF) (gic1 gout1 γo1 : GName) (j : w64) (i1 : Fs.Ino) :
+    ⊢ dataPathLaw cfg (dataQcJ cfg c cl g γt d J γo1 j) i1 (dataMd g cl IC1 Out1 gic1 gout1 γo1)
+        (dataRecK c cl g γt d γo1 j) := by
+  iunfold dataPathLaw
+  iintro !> %γB %P %W %Pk Ho #Ht
+  simp only [dataMd, BModeF.at, BMode.tagOf, openOutM, dataPathRow]
+  icases Ho with ⟨#Hci, ⟨%oc, Hq⟩, -⟩
+  iunfold dataQcJ at Hq
+  icases Hq with ⟨%Ds, %hj, Hw, Hn⟩
+  imodintro
+  isplitl [Hn]
+  · iexists J
+    iapply dataBPathQ
+    iframe Ht Hn
+  iunfold dataRecK
+  iexists i1, Ds
+  isplitr
+  · ipureintro; exact hj
+  iunfold dataKeptK
+  iframe Hw
+  iunfold bkHandle
+  iexists γB, P, W γB, Pk γB, IC1, Out1, gic1, gout1
+  iexact Hci
+
+/-- **The post: the store to `run true`** (both arms): the kept open's witness and commit invariant, a credit and
+`notCrashed` register the commit invariant (`dataPin_addPk`) and move the body `ropen → run true` (the store opened at
+`notCrashed`; the record's token moves into `dataBkOpen`). Needs D8 (the body at `ropen` at `(i0, γo)`). -/
+theorem dataPostRun (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (i0 : Fs.Ino)
+    (D : backend.Data) (γo : GName) :
+    ⊢ dataKeptK c cl g γt d i0 D γo -∗ £ 2 -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ dataRunC c cl g γt d i0 γo := by
+  sorry
+
+/-- The recovered arm's post: `dataPostRun` at the renamed inode. -/
+theorem dataPostRec (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (γo1 : GName) (j : w64) :
+    ⊢ dataRecK c cl g γt d γo1 j -∗ £ 2 -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+      ∃ (i1 : Fs.Ino), dataRunC c cl g γt (dataRecD d j) i1 γo1 := by
+  iintro HK Hlc Hnc
+  iunfold dataRecK at HK
+  icases HK with ⟨%i1, %Ds, %hj, HK⟩
+  imod dataPostRun c cl g γt (dataRecD d j) i1 Ds γo1 $$ HK Hlc Hnc with ⟨Hnc, Hr⟩
+  imodintro
+  iframe Hnc
+  iexists i1
+  iexact Hr
+
+/-! ## The bundle -/
+
+/-- **What `specRestartAtM` takes of the backend at the data store** (its pre's backend conjuncts, at `Fx := dataFx`,
+`md0 := dataMd … γo`, `Qu0 := dataQu0`, `Qc0 = Qs := dataQc0`, `Kp := dataKp`, `c2 := srvRowShare`, `s2 := some
+srvRowShare`, `bmJ := fun _ _ _ => dataMd … γo1`, `QuJ := dataQuJ`, `QcJ := dataQcJ`, `QrJ := dataQrJ` at the WAL
+snapshot's pair `j`), in the order of the pre. The revival's take's continuation is `dataRecLaw` at the revived pair. -/
+def dataRestartModes (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (clr : Cluster)
+    (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data)
+    (IC0 IC1 : backend.Data → backend.Data → IProp GF) (Out0 Out1 : backend.Data → IProp GF)
+    (gic0 gout0 γo gic1 gout1 γo1 : GName) (j : w64) (Ds : backend.Data) : IProp GF :=
+  iprop(dataFx cfg c cl g γt d J i0 IC0 Out0 gic0 gout0 γo ∗
+    (dataFx cfg c cl g γt d J i0 IC0 Out0 gic0 gout0 γo -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
+      newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D (dataQu0 c cl g γt d J i0 D γo)
+        (fun x => iprop(⌜x.2 = i0⌝ ∗ dataQc0 cfg c cl g γt d J i0 D γo)) P W Pk (dataMd g cl IC0 Out0 gic0 gout0 γo)) ∗
+    □ (∀ i : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) ((dataMd g cl IC0 Out0 gic0 gout0 γo).at i)) ∗
+    □ (∀ (j' : w64) (Dj : backend.Data) (is i : Fs.Ino), bootIcLaw clr (bootP (storage.openLimit cfg))
+        (((fun _ _ _ => dataMd g cl IC1 Out1 gic1 gout1 γo1 : w64 → backend.Data → Fs.Ino → BModeF HasLC.hasLC GF)
+          j' Dj is).at i)) ∗
+    □ (dataQc0 cfg c cl g γt d J i0 D γo -∗ |NC={⊤}=> dataQc0 cfg c cl g γt d J i0 D γo) ∗
+    dataKp g cl IC1 Out1 gic1 gout1 γo1 ∗
+    □ (∀ (γB : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
+        dataKp g cl IC1 Out1 gic1 gout1 γo1 -∗
+        tagIno γB.db ((dataMd g cl IC0 Out0 gic0 gout0 γo).at i0).tagOf -∗
+        openOutM (dataBkPath cfg) γB P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => dataQc0 cfg c cl g γt d J i0 D γo) i0
+          (dataMd g cl IC0 Out0 gic0 gout0 γo) -∗
+        bkRecParts cfg j Ds γB ((dataMd g cl IC0 Out0 gic0 gout0 γo).at i0).tagOf srvRowShare (some srvRowShare)
+          (fun _ => dataMd g cl IC1 Out1 gic1 gout1 γo1) (dataQuJ c cl g γt d J γo1 j) (dataQcJ cfg c cl g γt d J γo1 j)
+          (dataQrJ c cl g γt d j Ds) P W Pk))
+
+theorem srvRowShare_fracRest : fracRest srvRowShare (some srvRowShare) := by
+  simp only [fracRest, srvRowShare]
+  exact Qp.half_add_half 1
+
+/-- **The bundle from the client's side** (the instance's assembly): the client's side, the two opens' inputs, the
+client's certificate laws over `cl.KBc` and two credits give `dataRestartModes`, at the WAL snapshot's received image
+`(j, Ds)` and the store's backend data `D`. -/
+theorem dataRestartModes_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (clr : Cluster)
+    (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data)
+    (IC0 IC1 : backend.Data → backend.Data → IProp GF) (Out0 Out1 : backend.Data → IProp GF)
+    (gic0 gout0 γo gic1 gout1 γo1 : GName) (j : w64) (Ds : backend.Data)
+    (hnf : cfg.UnsafeNoFsync' = false) (hdb : d.db = some D) (hj : d.snaps !! j = some Ds) :
+    dataClientR cfg c cl g γt d J i0 ∗ dataOpenIn g cl IC0 Out0 gic0 gout0 γo ∗
+      dataKp g cl IC1 Out1 gic1 gout1 γo1 ∗
+      (□ ∀ i : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) (.crash i cl.KBc IC0 Out0 gic0 gout0 γo rfl cl.hKBt)) ∗
+      (□ ∀ i : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) (.crash i cl.KBc IC1 Out1 gic1 gout1 γo1 rfl cl.hKBt)) ⊢
+    dataRestartModes cfg clr c cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Ds := by
+  iintro ⟨Hc, Hin, Hkp, #Hl0, #Hl1⟩
+  iunfold dataRestartModes
+  ihave #HI0 := dataIcLaw clr (bootP (storage.openLimit cfg)) g cl IC0 Out0 gic0 gout0 γo $$ Hl0
+  ihave #HI1 := dataIcLaw clr (bootP (storage.openLimit cfg)) g cl IC1 Out1 gic1 gout1 γo1 $$ Hl1
+  ihave #Hst := dataStop cfg c cl g γt d J i0 D γo
+  ihave #Hrec := dataRecLaw cfg c cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Ds hj
+  iframe Hkp Hst Hrec HI0
+  isplitl [Hc Hin]
+  · iunfold dataFx; iframe Hc Hin
+  isplitr
+  · iintro Hfx
+    iapply dataOpen0 cfg c cl g γt d J i0 D IC0 Out0 gic0 gout0 γo hnf hdb $$ Hfx
+  iintro !> %j' %Dj %is %i
+  iapply HI1
+
+end modes
+
+end Robust
+end EtcdGrove
+end Perennial
