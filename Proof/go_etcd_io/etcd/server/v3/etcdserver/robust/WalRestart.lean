@@ -329,12 +329,25 @@ theorem walStoreR_alloc (a : WalA GF) (tok : IProp GF) (E : CoPset) (md : WalMet
   iexists γbn
   iexact Hbn
 
+/-- **The lent rows with the store's extra body** `X` (round 2: the store's representation is
+`walRepR a γk γhw w ∗ X w`, e.g. `compKeepX`'s lifecycle half `compWalLife`), at the phase's abstract state. -/
+def walClosedRowsX (a : WalA GF) (X : WalAbs → IProp GF) (o : WalRPh) : IProp GF :=
+  iprop(walClosedRows a o ∗ X o.w)
+
+/-- **The extra body survives the restart's abstract change** (only the drop record moves the abstract state, to
+`walAbsDrop Hs w`; the other ops keep it). -/
+def walDropStable (X : WalAbs → IProp GF) : Prop := ∀ (Hs : WalHist) (w : WalAbs), X w ⊢ X (walAbsDrop Hs w)
+
+theorem walDropStable_true : walDropStable (GF := GF) (fun _ => iprop(True)) := fun _ _ => by
+  iintro -; itrivial
+
 /-- **The store gives B4-R's lens** (`srvFilesLent`) over the phases `WalRPh`: opened with code's witness at `o`
-(the token refuting the crashed arm, code's one-shot half the open arm), the rows at `o` out; put back at any `o'`,
-the store's and code's halves updated together. -/
-theorem walStoreR_lent (a : WalA GF) (γw γk γhw : GName) (tok : IProp GF) [Timeless tok] :
-    walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ⊢
-      srvFilesLent walStoreN (walRW γw γk γhw) (walClosedRows a) (fun _ => iprop(True)) := by
+(the token refuting the crashed arm, code's one-shot half the open arm), the rows at `o` (with the extra body `X o.w`)
+out; put back at any `o'`, the store's and code's halves updated together. -/
+theorem walStoreR_lent (a : WalA GF) (X : WalAbs → IProp GF) [hX : ∀ w, Timeless (X w)] (γw γk γhw : GName)
+    (tok : IProp GF) [Timeless tok] :
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) tok ⊢
+      srvFilesLent walStoreN (walRW γw γk γhw) (walClosedRowsX a X) (fun _ => iprop(True)) := by
   iintro #Hinv
   unfold srvFilesLent
   imodintro
@@ -342,8 +355,9 @@ theorem walStoreR_lent (a : WalA GF) (γw γk γhw : GName) (tok : IProp GF) [Ti
   iunfold walRW at Hw
   icases Hw with ⟨Hw, Hk, Hp⟩
   unfold walStore
+  dsimp only
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
-  imod Hi with (⟨%w, Hw', Hrep⟩ | ⟨#Hcr, -⟩)
+  imod Hi with (⟨%w, Hw', Hrep, HX⟩ | ⟨#Hcr, -⟩)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   icases ghostVar_agree γw _ _ _ _ $$ Hw Hw' with %hw
@@ -357,16 +371,18 @@ theorem walStoreR_lent (a : WalA GF) (γw γk γhw : GName) (tok : IProp GF) [Ti
   obtain ⟨rfl, rfl, rfl, rfl⟩ := hk
   imodintro
   iframe Hnc
-  isplitl [HK]
-  · unfold walClosedRows; iexact HK
+  isplitl [HK HX]
+  · unfold walClosedRowsX walClosedRows; iframe HK HX
   isplitr
   · inext; imodintro; ipureintro; trivial
-  iintro %o' -  HK -
+  iintro %o' - HK -
+  iunfold walClosedRowsX at HK
+  icases HK with ⟨HK, HX⟩
   imod ghostVar_update_halves o'.w γw _ _ $$ Hw Hw' with ⟨Hw, Hw'⟩
   imod ghostVar_update_halves (o'.iw, o'.Hs, o'.dr, o'.ic) γk _ _ $$ Hk Hk' with ⟨Hk, Hk'⟩
-  imod Hclose $$ [Hw' Hk' HK Hp'] with -
+  imod Hclose $$ [Hw' Hk' HK Hp' HX] with -
   · inext; ileft; iexists o'.w
-    iframe Hw'
+    iframe Hw' HX
     ileft
     iexists o'.iw, o'.Hs, o'.dr, o'.ic
     iframe Hk' Hp'
@@ -375,6 +391,45 @@ theorem walStoreR_lent (a : WalA GF) (γw γk γhw : GName) (tok : IProp GF) [Ti
   imodintro
   unfold walRW
   iframe Hw Hk Hp
+
+/-- **A lens fact framed**: rows that hold the WAL (`walRowUnl`) still do with a frame `F` beside them. -/
+theorem walRowUnl_frame {Ph : Type} (R F : Ph → IProp GF) (a : WalA GF) (iw : Nat) (P : WalDur → Prop) (o : Ph)
+    (h : walRowUnl R a iw P o) : walRowUnl (fun o => iprop(R o ∗ F o)) a iw P o := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walRowUnl at h ⊢
+  dsimp only
+  iintro ⟨HR, HF⟩
+  ihave ⟨%d, Hd, %hd, Hback⟩ := h $$ HR
+  iexists d
+  iframe Hd
+  isplitr
+  · ipureintro; exact hd
+  iintro %u Hd
+  ihave HR := Hback $$ %u Hd
+  iframe HR HF
+
+/-- **The drop's lens fact framed**: the frame `F` is carried from `o` to `o'` by `hF`. -/
+theorem walRowDrop_frame {Ph : Type} (R F : Ph → IProp GF) (a : WalA GF) (iw : Nat) (Hs : WalHist) (o o' : Ph)
+    (h : walRowDrop R a iw Hs o o') (hF : F o ⊢ F o') : walRowDrop (fun o => iprop(R o ∗ F o)) a iw Hs o o' := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walRowDrop at h ⊢
+  dsimp only
+  iintro ⟨HR, HF⟩
+  ihave ⟨%d, Hd, %hd, Hback⟩ := h $$ HR
+  iexists d
+  iframe Hd
+  isplitr
+  · ipureintro; exact hd
+  isplit
+  · iintro Hd
+    icases Hback with ⟨Hl, -⟩
+    ihave HR := Hl $$ Hd
+    iframe HR HF
+  · iintro Hd
+    icases Hback with ⟨-, Hr⟩
+    ihave HR := Hr $$ Hd
+    ihave HF := hF $$ HF
+    iframe HR HF
 
 /-! ## The lenses -/
 
@@ -479,6 +534,27 @@ theorem walClosedRows_drop (a : WalA GF) (o : WalRPh) (hdr : o.dr = false) :
       ipureintro <;>
       simp only [↓reduceIte] <;>
       exact ⟨hfc', hcut, hpur, hmd, hm, hab'⟩
+
+/-- `walClosedRows_unl` with the extra body. -/
+theorem walClosedRowsX_unl (a : WalA GF) (X : WalAbs → IProp GF) (o : WalRPh) :
+    walRowUnl (walClosedRowsX a X) a o.iw
+      (fun d => ∃ σ : StorContents,
+        walFilesFactsC o.ic.1 o.ic.2 σ (if o.dr then walRestartHist o.Hs else o.Hs) d) o :=
+  walRowUnl_frame (walClosedRows a) (fun o => X o.w) a o.iw _ o (walClosedRows_unl a o)
+
+/-- `walClosedRows_unlF` with the extra body. -/
+theorem walClosedRowsX_unlF (a : WalA GF) (X : WalAbs → IProp GF) (o : WalRPh) (σ : StorContents)
+    (hdr : o.dr = false) (hσ : walRead o.Hs = some σ) :
+    walRowUnl (walClosedRowsX a X) a o.iw
+      (fun d => walFilesFactsC o.ic.1 o.ic.2 σ o.Hs d ∧ d.cut = 0 ∧ d.pur = 0) o :=
+  walRowUnl_frame (walClosedRows a) (fun o => X o.w) a o.iw _ o (walClosedRows_unlF a o σ hdr hσ)
+
+/-- `walClosedRows_drop` with the extra body, carried by its drop law. -/
+theorem walClosedRowsX_drop (a : WalA GF) (X : WalAbs → IProp GF) (hX : walDropStable X) (o : WalRPh)
+    (hdr : o.dr = false) :
+    walRowDrop (walClosedRowsX a X) a o.iw o.Hs o o.drop :=
+  walRowDrop_frame (walClosedRows a) (fun o => X o.w) a o.iw o.Hs o o.drop (walClosedRows_drop a o hdr)
+    (hX o.Hs o.w)
 
 end rep
 
