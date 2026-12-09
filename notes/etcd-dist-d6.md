@@ -6014,22 +6014,35 @@ added (`/shared/tmp/coord-03/fp-B1-after.txt`; table in the ledger entry).
 
   | axiom | baseline (`bc533c5237`) | `fp-B2-after` | now |
   |---|---|---|---|
-  | `EtcdServer.leaseTimeToLive.wp_proof` | 8860908498766295094 | 5766220732503065549 | 8094055216750589403 |
+  | `EtcdServer.leaseTimeToLive.wp_proof` | 8860908498766295094 | 5766220732503065549 | 527747571128842903 |
   | `EtcdServer.monitorClusterVersions.wp_proof` | 11443285007314039034 | 10922965737875285996 | 10922965737875285996 |
   | `EtcdServer.monitorStorageVersion.wp_proof` | 4954455174459022860 | 7467526385430893410 | 7467526385430893410 |
-  | `EtcdServer.rangeStream.wp_proof` | 11562843668026771205 | 18023049094146094706 | 10002853792318468372 |
-  | `etcd_dist.NewPeerHandler_dist.wp_proof` | 3599459752192904282 | 11333882640916080157 | 13974674913188101827 |
-  | `etcd_dist.Serve_dist.wp_proof` | 18092375743758645478 | 14665591855472967190 | 9574694071119945868 |
+  | `EtcdServer.rangeStream.wp_proof` | 11562843668026771205 | 18023049094146094706 | 17307358948223794664 |
+  | `etcd_dist.NewPeerHandler_dist.wp_proof` | 3599459752192904282 | 11333882640916080157 | 10649171901080652287 |
+  | `etcd_dist.Serve_dist.wp_proof` | 18092375743758645478 | 14665591855472967190 | 14631654398765221412 |
   | `etcd_noRefusal` | 9404851360956935927 | 8953635054015527465 | 8953635054015527465 |
 
   The three moved by the `ReqNames` field only stay as after layer B; the four §13.7 axioms move again (they reach the server's
   construction and apply predicates layer C changed: `srvLatePub` in the built parts, the applier at `srvChan`, `stq` ⅛).
-  Collections (`--reuse --collection … --check`, `/shared/tmp/ba0-collections.log`): 76 of 84 ok; 8 fail, each only on those
-  moves: `etcd-all-single-process`, `k8s-all-single-process`, `putget-dist` (monitor pair; `putget-dist` also `Serve_dist`),
+  ("now" is at `2d0462ba36`, after the `srvUberOn` narrowing below; at `cfc1b9471c` the four read 8094055216750589403,
+  10002853792318468372, 13974674913188101827, 9574694071119945868.)
+  Collections (`/shared/tmp/ba0-gates-2.log`): 75 of 84 ok; 8 fail only on those moves, and `d6-a5-link` on four new
+  `mention … latePub` lines (below): `etcd-all-single-process`, `k8s-all-single-process`, `putget-dist` (monitor pair; `putget-dist` also `Serve_dist`),
   `etcd-dist`, `k8s-dist` (monitor pair, `NewPeerHandler_dist`, `Serve_dist`; `k8s-all-single-process` also `etcd_noRefusal`),
   `grpc` (`etcd_noRefusal`), `server` (monitor pair, `leaseTimeToLive`, `rangeStream`), `v3rpc` (`leaseTimeToLive`,
   `rangeStream`). tier ok (191), bounds ok (379).
-- **Left.** E's review of the fingerprint moves (then `--check --update`, not done here); `etc/gates.sh` (result in the report).
+- **`etc/gates.sh`** (`/shared/tmp/ba0-gates.log` at `3a5ac7d7aa`, `/shared/tmp/ba0-gates-2.log` at `2d0462ba36`). First run:
+  build ok, tcb and 8 collections failed on the moves, and **model-param failed (4)**: layer C's `srvUberOn` quantified
+  `(Ch : apply.KChan GF)`, and `KChan`'s `Type` field `X` makes `Ch` a model binder with no registry premise in the four §13.7
+  axioms' statements (rule 1, `srvUberOn/Ch.X`). Fixed (ledger 2026-12-09 "`srvUberOn` at the server's channel"): `srvUberOn`
+  quantifies `γA lw` and states its contracts at `srvApi.srvChan γA lw`, the only channel its users take. Second run: build ok
+  (75007 jobs), model-param ok, every other gate ok but tcb (the seven moves) and nine collections: the eight above, and
+  **`d6-a5-link`**: with `srvChan` in `srvUberOn` the four §13.7 axioms now mention `latePub` (through `srvChan`'s
+  `unbumpWit`/`bumpWit`), which that collection's criterion (no axiom mentions the link's names, recorded at a5) refuses. The
+  two gates cannot both pass without a decision: (A, as committed) `srvUberOn` at `srvChan`, `d6-a5-link`'s criterion gains
+  `mention <axiom> latePub` for the four; (B) `∀ Ch` back, the model-param gate given a way to accept a non-message carrier.
+- **Left.** E's decision on (A)/(B) and review of the fingerprint moves (then `--check --update` and the collections' updates,
+  not done here).
 
 **13.14.5 Round (B), step B2, layer C steps 2-7: STOPPED on Finding 9 before any Lean edit (2026-12-08, branch
 `d6-r2-wip/2026-12-08` off `d6-r2/2026-12-08` @ `bc533c5237`; ledger "d6 round (B) B2", "Finding 9"). (superseded as START HERE by 13.14.6.)**
