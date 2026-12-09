@@ -27,6 +27,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalReads
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
 public import Proof.os.SharedAuX
 public import Perennial.Ghost.GhostVar
+public import Perennial.Ghost.Token
 
 @[expose] public section
 
@@ -266,13 +267,14 @@ it. While a half is lent, no `walNoPendG γpn` exists (`walNoPendH_noPend`), so 
 def walNoPendH (γpn : GName) : IProp GF := dghostVar γpn (DFrac.own (1 : Qp).half) (0 : Nat)
 
 /-- **The store's second half is lent to the data store's removal window** (DataRep's `.first` arm, window disjunct,
-holds `walNoPendH γpn`): the name of the arm, no resource. -/
-def walPendLent (_γpn : GName) : IProp GF := iprop(True)
+holds `walNoPendH γpn`). (W1 rev., H7-d11 2026-12-09) The data store's window token `γwt` (`DataG.γwt`), which the data
+store's rest arm holds otherwise: exclusive, so a lend from a store already lent is refuted (`token_exclusive`). -/
+def walPendLent (γwt : GName) : IProp GF := token γwt
 
 instance walNoPendH_timeless (γpn : GName) : Timeless (walNoPendH (GF := GF) γpn) := by
   unfold walNoPendH; infer_instance
 
-instance walPendLent_timeless (γpn : GName) : Timeless (walPendLent (GF := GF) γpn) := by
+instance walPendLent_timeless (γwt : GName) : Timeless (walPendLent (GF := GF) γwt) := by
   unfold walPendLent; infer_instance
 
 /-- The not-written mark is two halves. -/
