@@ -173,9 +173,10 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
         -- (T2, T3; Q3) the witness's `γc`, pending (the slot's row holds it from the open on), and the payload's initial
         -- resource (dist: `γi`'s pending half)
         dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ Ki ∗
-        -- (hNS H7, (d)+F1 amendment (u), coordinator-E #84 7543997377) the backend file's one-shot, pending (the `e`
-        -- flip shoots it at the open's inode)
-        dghostVar kp.γk (DFrac.own 1) (none : Option Fs.Ino) ∗
+        -- (hNS H7, (d)+F1 amendment (u), coordinator-E #84 7543997377) the backend file's one-shot, pending; (T4 rev. 3,
+        -- G-F2, #84 7547214090) code's half (the row's `dbKeepF` arm holds the other; the open's commit joins and shoots
+        -- it at the open's inode)
+        dghostVar kp.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗
         -- (hNS H7, (d)+F1 amendment (α), coordinator-E #84 7542444690) code's half of the WAL row's state ghost
         (∃ (i : Nat) (o : Option WalDur), ghostVar kp.γw (1 : Qp).half (WalRowSt.own i o)) ∗
         -- (hNS H7, N4: `token γt`, F-N4-5 (a); allocated with the slot, N4 T4 rev. 2) the open's crashed-side token

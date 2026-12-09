@@ -166,7 +166,8 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
         ⌜kr = srvKeyF ρ γ γc γi γo a sd x γw γk γd ∧ γ.snapLoc id = some γd⌝ ∗
         -- (hNS H3, 2026-12-07) T3's one-shots, pending, their names the key's (allocated with the slot)
         dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ dghostVar γi (DFrac.own 1) false ∗
-        dghostVar γk (DFrac.own 1) (none : Option Fs.Ino) ∗
+        -- (T4 rev. 3, G-F2, #84 7547214090) code's half of the backend file's one-shot (the slot's row holds the other)
+        dghostVar γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗
         -- (hNS H7, N4 T4 rev. 2, 2026-12-08) the backend open's crashed-side token, its name the key's (allocated
         -- with the slot; `bootstrapContractK`'s `token γt` at `γt = kp.γo`)
         token γo ∗ (∃ (i : Nat) (o : Option WalDur), ghostVar γw (1 : Qp).half (WalRowSt.own i o)) ∗

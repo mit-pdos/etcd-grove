@@ -92,7 +92,7 @@ theorem memberFirstCrashF0_law_holds (C : etcd_dist.MemberCl)
     iexact Hk
   | false =>
   simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte, Bool.or_false]
-  icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, -, ⟨%γc, %γo, -, Hdk⟩, Hrs, ⟨%x, Htok, -⟩, Hγd, -⟩
+  icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, -, ⟨%γc, %γo, %γk, -, Hdk⟩, Hrs, ⟨%x, Htok, -⟩, Hγd, -⟩
   -- (hNS H4 (4b)) the row's form of the WAL row
   icases Hrow with ⟨%γwr, -, Hrow⟩
   ihave Hrow := walNoSaveR_F h blank _ γwr $$ Hrow
@@ -103,7 +103,7 @@ theorem memberFirstCrashF0_law_holds (C : etcd_dist.MemberCl)
   subst hS
   -- the areas' leftovers at the new generation
   imod memberAreas_crashLeft (G := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩
-    ⟨⟨Sf, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩ blank γc γo
+    ⟨⟨Sf, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩ blank γc γo γk
     cfg.DataDir' ⟨hdir, hin, hcl, hsio⟩ Q hQ hA1 V' hr hrb walSrvMr_encState_lt $$ Hwk Hrow Hdk Hcr Hosi Hrest
     with ⟨%D1, Hareas, -, -, -, -, -, -⟩
   -- the member's facts

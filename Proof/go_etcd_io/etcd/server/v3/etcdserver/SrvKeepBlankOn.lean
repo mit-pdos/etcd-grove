@@ -137,11 +137,11 @@ theorem dataSubRow_true_cm (q : Qp) (jm : Ino) (cm : DirCl) (ss : Option (Ino ×
 /-- (hNS H7, plan §3 item 8) **The data row's `blank` flip to `true` at `Create`'s end**: the row at `blank = false`,
 `e = true`, with the slot's durable spine `member/snap` from the data directory's root `jd0` (`dd`'s), is the row at
 `blank = true` (`dataLeftH_blankOn`, at the largest of the bounds). -/
-theorem dataKeepF_blankOn (h : WalH GF) (dd : GoString) (γc γo : GName) (R : Roots) (jd0 J : Ino)
+theorem dataKeepF_blankOn (h : WalH GF) (dd : GoString) (γc γo γk : GName) (R : Roots) (jd0 J : Ino)
     (hE : ↑osShN ⊆ E) (hR : RootsOk h.R) (hjd : (dd, jd0) ∈ h.R) :
     ⊢ (letI := h.ext; letI := h.semOk; letI := h.has; iprop(
-      osSharedInv R -∗ osSpineDur jd0 [go!"member", go!"snap"] J -∗ dataKeepF h dd false true γc γo ={E}=∗
-        dataKeepF h dd true true γc γo)) := by
+      osSharedInv R -∗ osSpineDur jd0 [go!"member", go!"snap"] J -∗ dataKeepF h dd false true γc γo γk ={E}=∗
+        dataKeepF h dd true true γc γo γk)) := by
   try simp only []
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold dataKeepF
@@ -191,13 +191,13 @@ theorem dataKeepF_blankOn (h : WalH GF) (dd : GoString) (γc γo : GName) (R : R
 /-- (hNS H7, (d)+F1 amendment (t), the `e` flip's data row) **The data row raised to `blank || true`** at the flip,
 whatever the WAL row's flag (`dataKeepF_blankOn` at `false`), from the row's durable spine and code's shared
 invariant. -/
-theorem dataKeepF_raiseE (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo : GName) (R : Roots) (jd0 J : Ino)
+theorem dataKeepF_raiseE (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γk : GName) (R : Roots) (jd0 J : Ino)
     (hE : ↑osShN ⊆ E) (hR : RootsOk h.R) (hjd : (dd, jd0) ∈ h.R) :
     ⊢ (letI := h.ext; letI := h.semOk; letI := h.has; iprop(
-      osSharedInv R -∗ osSpineDur jd0 [go!"member", go!"snap"] J -∗ dataKeepF h dd blank true γc γo ={E}=∗
-        dataKeepF h dd (blank || true) true γc γo)) := by
+      osSharedInv R -∗ osSpineDur jd0 [go!"member", go!"snap"] J -∗ dataKeepF h dd blank true γc γo γk ={E}=∗
+        dataKeepF h dd (blank || true) true γc γo γk)) := by
   cases blank
-  · exact dataKeepF_blankOn h dd γc γo R jd0 J hE hR hjd
+  · exact dataKeepF_blankOn h dd γc γo γk R jd0 J hE hR hjd
   · letI := h.ext; letI := h.semOk; letI := h.has
     iintro - - H
     imodintro
@@ -206,8 +206,8 @@ theorem dataKeepF_raiseE (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo :
 /-- (hNS H7, (d)+F1 amendment (t)) **From the backend's move on, the data row lowers to any flag** (`srvKeepAt`'s
 `.first` row holds it at `blank || e`): at `e = true` the db row is `True` and `dataLeftH` lowers by
 `dataLeftH_blankOff`. F0e's crash law reads the row at the WAL row's `blank`. -/
-theorem dataKeepF_eLower (h : WalH GF) (dd : GoString) (b : Bool) (γc γo : GName) :
-    dataKeepF h dd true true γc γo ⊢ dataKeepF h dd b true γc γo := by
+theorem dataKeepF_eLower (h : WalH GF) (dd : GoString) (b : Bool) (γc γo γk : GName) :
+    dataKeepF h dd true true γc γo γk ⊢ dataKeepF h dd b true γc γo γk := by
   cases b
   · letI := h.ext; letI := h.semOk; letI := h.has
     unfold dataKeepF

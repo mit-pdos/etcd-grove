@@ -366,6 +366,11 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             imod (token_alloc (GF := etcdDistGF)) with ⟨%γo, Hγo⟩
             -- (hNS H7, (d)+F1 amendment (u), 2026-12-09) the backend file's one-shot, pending, its name the key's
             imod (dghostVar_alloc (GF := etcdDistGF) (none : Option Fs.Ino)) with ⟨%γbk, Hγbk⟩
+            -- (T4 rev. 3, G-F2, #84 7547214090) split: one half to the slot's row (`srvKeepFirst_alloc`), one to code
+            -- (`srvMemberDir`)
+            icases dghostVar_split γbk (none : Option Fs.Ino) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)
+              $$ [Hγbk] with ⟨Hγbk, Hγbkr⟩
+            · rw [DFrac.op_own, Qp.half_add_half]; iexact Hγbk
             imod (srvKeepFirst_alloc (memberCfgD d i) { (memberClD c d boot).γ with reg := r } (memberIdD d i) γd
               (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, nh, gs, th, cr⟩)
               (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, nh, gs, th, cr⟩)
@@ -373,7 +378,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               γc γo γbk (fun _ _ _ _ _ hk => ⟨hk.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.1, hk.2.2.1, hk.2.2.2.2.1,
                 hk.2.2.2.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.2.2.1, ⟨r, hk.2.1⟩, hk.2.2.2.2.2.2.2.2.2.2⟩)
               Hsloc (⊤ \ ↑memberCrash.memberGenN))
-              $$ [Hlc2 Hwb Hrs Hv Hsdir]
+              $$ [Hlc2 Hwb Hrs Hv Hsdir Hγbkr]
               with ⟨%x, %γph, %γt, %a, %γw, Hwbk, Hva, #Hkinv, Hph, Htkt, Hcw⟩
             · iframe
             -- (B4 S8) the member's facts for the generation slot's booted arm (`memberSlotIds`)

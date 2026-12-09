@@ -148,6 +148,7 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
   -- the γc tie: the witness's `γc` is `kp`'s
   imod later_exists_except0 $$ Hdk with ⟨%γc1, Hdk⟩
   imod later_exists_except0 $$ Hdk with ⟨%γo1, Hdk⟩
+  imod later_exists_except0 $$ Hdk with ⟨%γk2, Hdk⟩
   icases Hdk with ⟨>%Hγc1, Hdk⟩
   have e2 : k0.γc = kp.γc := (Hγc1 k0 _ hkey0).1.trans (Hγc1 kp _ (hkp (.first false false true))).1.symm
   -- the WAL row's state ghost is `kp`'s
@@ -246,7 +247,7 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
       isplitr
       · ipureintro; exact ⟨⟨γk1, hγkt⟩, hγt⟩
       isplitl [Hdk]
-      · iexists γc1, γo1
+      · iexists γc1, γo1, γk2
         iframe Hdk
         ipureintro; exact Hγc1
       iframe Hrs Htok Hγd
@@ -297,11 +298,11 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
       isplitr
       · ipureintro; exact ⟨⟨γk1, hγkt⟩, hγt⟩
       isplitl [Hdk]
-      · iexists γc1, γo1
+      · iexists γc1, γo1, γk2
         isplitr
         · ipureintro; exact Hγc1
-        rw [show dataKeepF (⟨ah, inj', w', γ', md', γh'⟩ : WalH GF) dd true true γc1 γo1 =
-          dataKeepF ⟨ah, injh, wh, γhh, mdh, γhhh⟩ dd true true γc1 γo1 from rfl]
+        rw [show dataKeepF (⟨ah, inj', w', γ', md', γh'⟩ : WalH GF) dd true true γc1 γo1 γk2 =
+          dataKeepF ⟨ah, injh, wh, γhh, mdh, γhhh⟩ dd true true γc1 γo1 γk2 from rfl]
         iexact Hdk
       iframe Hrs Htok Hγd
       iexists { k0 with h := (⟨ah, inj', w', γ', md', γh'⟩ : WalH GF), cid := cid }
@@ -349,13 +350,13 @@ theorem srvKPayEq_rehandle {k kp : SrvKN GF} (hk : srvKPayEq k kp) (h' : WalH GF
 
 /-- (hNS H7, (d)+F1 amendments (u), (x4), the `e` flip's part on the amended row) **The slot's `e` arm at the flip**,
 for a witness `k` of the caller's payload `kp` over the row's WAL `h`, at `blank = false`: the backend file's one-shot
-`γk` shot at the witness's `i0` (a copy for code), `γc`'s pending token into the tie, and (x4) from the key's hypothesis
-`hkr`. The rest of the flip (the `db` row's move, the data row raised by `dataKeepF_raiseE`, `Kb k` by (O1)) is
+`γk` shot at the witness's `i0` (T4 rev. 3, G-F2, #84 7547214090: shot by the open's commit, which joins code's half
+with the row's; read here), `γc`'s pending token into the tie, and (x4) from the key's hypothesis `hkr`. The rest of the flip (the `db` row's move, the data row raised by `dataKeepF_raiseE`, `Kb k` by (O1)) is
 `srvKeepFirst_flipE`'s (h7-n4-specs §4.2). -/
 theorem srvKeepFirst_eArm (γ : SrvRaft) (id : w64) (dd : GoString) (Kb : SrvKN GF → IProp GF) (kr : SrvKeepKey GF)
     (kp : SrvKN GF) (hkr : ∀ k : SrvKN GF, srvKPayEq k kp → ∀ ph, kr ph k) (k : SrvKN GF) (hk : srvKPayEq k kp)
     (hok : srvKNOk γ id dd k) (h : WalH GF) (hkh : k.h = h) :
-    ⊢ osSpineDur k.jd [go!"member", go!"snap"] k.J -∗ Kb k -∗ dghostVar kp.γk (DFrac.own 1) (none : Option Ino) -∗
+    ⊢ osSpineDur k.jd [go!"member", go!"snap"] k.J -∗ Kb k -∗ dghostVar kp.γk DFrac.discard (some k.i0) -∗
       dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) ==∗
       dghostVar kp.γk DFrac.discard (some k.i0) ∗
       ∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first false false true) k ∧ k.h = h ∧
@@ -363,9 +364,7 @@ theorem srvKeepFirst_eArm (γ : SrvRaft) (id : w64) (dd : GoString) (Kb : SrvKN 
         osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k ∗ dghostVar k.γk DFrac.discard (some k.i0) ∗
         ((⌜false = false⌝ ∗ dghostVar k.γc (DFrac.own 1) (none : Option SrvOpenKeyT)) ∨
          (⌜false = true⌝ ∗ dghostVar k.γc DFrac.discard (some (srvOpenKey k)))) := by
-  iintro Hsp HKb Hk Hc
-  imod dghostVar_update (some k.i0) kp.γk (none : Option Ino) $$ Hk with Hk
-  imod dghostVar_persist kp.γk 1 _ $$ Hk with #Hk
+  iintro Hsp HKb #Hk Hc
   imodintro
   have ek : k.γk = kp.γk := hk.2.2.2.2.2.2.2.2.2.2.2.2.2
   have ec : k.γc = kp.γc := hk.2.2.2.2.2.2.1
