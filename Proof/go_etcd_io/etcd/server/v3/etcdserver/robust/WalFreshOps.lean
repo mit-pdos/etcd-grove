@@ -906,6 +906,108 @@ theorem walPhC_clean (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) 
     iintro H
     iframe H
 
+/-- **Unpinning** (H7-discard, 2026-12-09; for `walUnsavedLensF.law`): code's checked or probed pin value `v` and
+the store give code's unpinned witness back, the store moved to its unpinned arm with the WAL at rest
+(`walFreshPin_rest`, `walProbeC_rest`). -/
+theorem walStoreF_unpinV (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (Q w)] (tok : IProp GF) [Timeless tok]
+    (γw γk γhw : GName) (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) (E : CoPset)
+    (hE : (↑walStoreN : CoPset) ⊆ E) (hfr : ∃ k : WalFresh, w.fresh? = some k) (hv : v.2.1.length ≤ 1) :
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ Q w)) tok ∗
+      ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v ∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢ |={E}=>
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walRWF γw γk γhw w none := by
+  iintro ⟨#Hinv, Hg, Hp, Hk, Hnc⟩
+  unfold walStore
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (⟨%w', Hw', Hrep, HQ⟩ | ⟨#Hcr, Ht⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  icases ghostVar_agree γw _ _ _ _ $$ Hg Hw' with %hw
+  subst hw
+  obtain ⟨k0, hk0⟩ := hfr
+  iunfold walRepR at Hrep
+  icases Hrep with (⟨%iw, %Hs, %dr, %ic', -, HK, -⟩ | ⟨%h, #HS, -, -⟩ | Hf)
+  · iexfalso; iapply walClosedK_fresh a iw Hs dr ic' w k0 hk0 $$ HK
+  · iexfalso; iapply walHdl_PS $$ [Hp HS]; iframe Hp HS
+  iunfold walFreshK at Hf
+  icases Hf with ⟨%k, %hk, Hp', Ht, (⟨-, Hk2, -⟩ | ⟨%i', %b, %ic', Hk2, Hk4, Hc⟩ | ⟨%i', %ic', %b', %t, Hk2, Hk4, Hc⟩)⟩
+  · iexfalso
+    icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
+    subst he
+    simp [walUnpinV] at hv
+  · icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
+    subst he
+    ihave Hc := walFreshPin_rest a i' b ic' w $$ Hc
+    ihave Hk3 := (ghostVar_split_half γk (1 : Qp).half _).2 $$ [Hk4 Hk]
+    · isplitl [Hk4]
+      · iexact Hk4
+      · iexact Hk
+    ihave Hk1 := (ghostVar_split_half γk 1 _).2 $$ [Hk2 Hk3]
+    · isplitl [Hk2]
+      · iexact Hk2
+      · iexact Hk3
+    imod ghostVar_update walUnpinV γk _ $$ Hk1 with Hk1
+    icases (ghostVar_split_half γk 1 _).1 $$ Hk1 with ⟨Hk2, Hk⟩
+    icases (ghostVar_split_half γk (1 : Qp).half _).1 $$ Hk with ⟨Hk4, Hkc⟩
+    imod Hclose $$ [Hw' Hp' Ht Hk2 Hk4 Hc HQ] with -
+    · inext; ileft; iexists _
+      isplitl [Hw']
+      · iexact Hw'
+      isplitr [HQ]
+      rotate_left
+      · iexact HQ
+      unfold walRepR
+      iright; iright
+      unfold walFreshK
+      iexists k
+      iframe Hp' Ht
+      isplitr
+      · ipureintro; exact hk
+      ileft
+      iframe Hc Hk2 Hk4
+    imodintro
+    iframe Hnc
+    simp only [walRWF]
+    iframe Hg Hp Hkc
+    ipureintro; exact ⟨k0, hk0⟩
+  · icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
+    subst he
+    ihave Hc := walProbeC_rest a i' b' ic' w $$ Hc
+    ihave Hc := (walRepC_restAt a w k hk).2 $$ [Hc]
+    · iexists i'; iexact Hc
+    ihave Hk3 := (ghostVar_split_half γk (1 : Qp).half _).2 $$ [Hk4 Hk]
+    · isplitl [Hk4]
+      · iexact Hk4
+      · iexact Hk
+    ihave Hk1 := (ghostVar_split_half γk 1 _).2 $$ [Hk2 Hk3]
+    · isplitl [Hk2]
+      · iexact Hk2
+      · iexact Hk3
+    imod ghostVar_update walUnpinV γk _ $$ Hk1 with Hk1
+    icases (ghostVar_split_half γk 1 _).1 $$ Hk1 with ⟨Hk2, Hk⟩
+    icases (ghostVar_split_half γk (1 : Qp).half _).1 $$ Hk with ⟨Hk4, Hkc⟩
+    imod Hclose $$ [Hw' Hp' Ht Hk2 Hk4 Hc HQ] with -
+    · inext; ileft; iexists _
+      isplitl [Hw']
+      · iexact Hw'
+      isplitr [HQ]
+      rotate_left
+      · iexact HQ
+      unfold walRepR
+      iright; iright
+      unfold walFreshK
+      iexists k
+      iframe Hp' Ht
+      isplitr
+      · ipureintro; exact hk
+      ileft
+      iframe Hc Hk2 Hk4
+    imodintro
+    iframe Hnc
+    simp only [walRWF]
+    iframe Hg Hp Hkc
+    ipureintro; exact ⟨k0, hk0⟩
+
 /-- What `Unsaved`'s update hands back: code's pieces, and at `ic.1 = 1` a WAL with nothing saved. -/
 def walUnsQ (γw γk γhw : GName) (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) (o : Option WalDur) :
     IProp GF :=

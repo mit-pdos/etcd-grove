@@ -111,6 +111,164 @@ theorem walExistF_holds
     · ipureintro; rfl
     iexact Hr
 
+/-- **The WAL side after `Unsaved`'s `(true, nil)`** (`BtFWal.Wu`): as `walWt`, with code's witness unpinned
+(`walStoreF_unpinV`) at a fresh phase that is not pending, which `walUnsavedLensF.law` lends and `Discard` probes
+again. -/
+def walWu (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
+    (γw γk γhw γtw : GName) : IProp GF :=
+  iprop(⌜@Fs.FsNoErr a.ext ∧ a.dir = srvWalDirOf cfg.DataDir' ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
+    walAreaFreshAK a (srvWalDirOf cfg.DataDir') ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ∗
+    walAreaInv a ∗ ∃ w : WalAbs, ⌜w = .none ∨ ∃ md, w = .made md [] 0⌝ ∗ walRWF γw γk γhw w none)
+
+/-- **The WAL side after `Unsaved`'s `(false, nil)` or error** (`BtFWal.Wh`, `BtFWal.We`): as `walWt`, code's witness
+probed at an `ic` with `ic.1 ≠ 1` (only area D's: every other phase answers `(true, nil)`). -/
+def walWh (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
+    (γw γk γhw γtw : GName) : IProp GF :=
+  iprop(⌜@Fs.FsNoErr a.ext ∧ a.dir = srvWalDirOf cfg.DataDir' ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
+    walAreaFreshAK a (srvWalDirOf cfg.DataDir') ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ∗
+    walAreaInv a ∗ ∃ (w : WalAbs) (i : Nat) (ic : w64 × w64),
+      ⌜(w = .none ∨ ∃ md, w = .made md [] 0) ∧ ic.1 ≠ W64 1⌝ ∗ walRWP γw γk γhw w i true ic)
+
+/-- **`walUnsavedF.law`** at a WAL side whose `Wt`, `Wu`, `Wh`, `We` are `walWt`, `walWu`, `walWh`, `walWh`, from
+`wal.Unsaved.spec` (through `walFreshUnsaved`; the unpinning at the return, `wp_ncfupd_post`). -/
+theorem walUnsavedF_holds
+    (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
+      wal.Unsaved.spec (GF := GF) walSrvMr)
+    [go.BasicIntoValInj] (T : BtFWal GF)
+    (hWt : ∀ cfg a X γw γk γhw γtw, T.Wt cfg a X γw γk γhw γtw = walWt cfg a X γw γk γhw γtw)
+    (hWu : ∀ cfg a X γw γk γhw γtw, T.Wu cfg a X γw γk γhw γtw = walWu cfg a X γw γk γhw γtw)
+    (hWh : ∀ cfg a X γw γk γhw γtw, T.Wh cfg a X γw γk γhw γtw = walWh cfg a X γw γk γhw γtw)
+    (hWe : ∀ cfg a X γw γk γhw γtw, T.We cfg a X γw γk γhw γtw = walWh cfg a X γw γk γhw γtw) :
+    walUnsavedF.law T := by
+  intro cfg a X _ γw γk γhw γtw had hdd
+  rw [hWt, hWu, hWh, hWe]
+  unfold bootFirstG.unsaved.law
+  rw [hdd]
+  iintro %Φ ⟨#Hpkg, #Hlg, Ht⟩ HΦ
+  iunfold walWt at Ht
+  icases Ht with ⟨%hp, Hak, #Hs, #Hai, %w, Hout⟩
+  obtain ⟨hne, had', hdd'⟩ := hp
+  iunfold walExistOut at Hout
+  icases Hout with ⟨%hw, %i, %ic, (⟨%hf, -⟩ | ⟨-, Hr⟩)⟩
+  · cases hf
+  icases Hr with (Hr | ⟨%hic, Hr⟩)
+  · -- probed
+    iunfold walRWP at Hr
+    icases Hr with ⟨Hg, Hhp, %hfr, %t, Hk⟩
+    iapply (wp_ncfupd_post _ _ rfl)
+    wp_apply (walFreshUnsaved hUn a X γw γk γhw γtw w (i, [t], true, ic) cfg.Logger' (srvWalDirOf cfg.DataDir')
+        hfr rfl (by simp) hne) $$ [Hak Hg Hhp Hk] as %b %err ⟨Hak, Hg, Hhp, Hk, %hbt⟩
+    · iframe Hak Hg Hhp Hk Hs Hlg
+    unfold ncfupd
+    iintro Hnc
+    by_cases hb : b = true ∧ err = GoInterface.nil
+    · imod walStoreF_unpinV a X (token γtw) γw γk γhw w (i, [t], true, ic) ⊤ (fun _ _ => CoPset.mem_full) hfr
+        (by simp) $$ [Hs Hg Hhp Hk Hnc] with ⟨Hnc, Hw⟩
+      · iframe Hs Hg Hhp Hk Hnc
+      imodintro
+      iframe Hnc
+      iapply HΦ
+      ileft
+      isplitr
+      · ipureintro; exact hb
+      iunfold walWu
+      iframe Hak Hs Hai
+      isplitr
+      · ipureintro; exact ⟨hne, had', hdd'⟩
+      iexists w
+      iframe Hw
+      ipureintro; exact hw
+    · imodintro
+      iframe Hnc
+      iapply HΦ
+      iright
+      have hic1 : ic.1 ≠ W64 1 := fun h => hb (hbt h)
+      by_cases he : err = GoInterface.nil
+      · ileft
+        isplitr
+        · ipureintro; exact ⟨by cases b <;> simp_all, he⟩
+        iunfold walWh
+        iframe Hak Hs Hai
+        isplitr
+        · ipureintro; exact ⟨hne, had', hdd'⟩
+        iexists w, i, ic
+        isplitr
+        · ipureintro; exact ⟨hw, hic1⟩
+        iunfold walRWP
+        iframe Hg Hhp
+        isplitr
+        · ipureintro; exact hfr
+        iexists t
+        iexact Hk
+      · iright
+        isplitr
+        · ipureintro; exact he
+        iunfold walWh
+        iframe Hak Hs Hai
+        isplitr
+        · ipureintro; exact ⟨hne, had', hdd'⟩
+        iexists w, i, ic
+        isplitr
+        · ipureintro; exact ⟨hw, hic1⟩
+        iunfold walRWP
+        iframe Hg Hhp
+        isplitr
+        · ipureintro; exact hfr
+        iexists t
+        iexact Hk
+  · -- pinned on a WAL: `(true, nil)`
+    subst hic
+    iunfold walRWF at Hr
+    icases Hr with ⟨Hg, Hhp, %hfr, Hk⟩
+    iapply (wp_ncfupd_post _ _ rfl)
+    wp_apply (walFreshUnsaved hUn a X γw γk γhw γtw w (i, [], true, (W64 1, W64 0)) cfg.Logger'
+        (srvWalDirOf cfg.DataDir') hfr rfl (by simp) hne) $$ [Hak Hg Hhp Hk] as %b %err ⟨Hak, Hg, Hhp, Hk, %hbt⟩
+    · iframe Hak Hg Hhp Hk Hs Hlg
+    unfold ncfupd
+    iintro Hnc
+    have hb : b = true ∧ err = GoInterface.nil := hbt rfl
+    imod walStoreF_unpinV a X (token γtw) γw γk γhw w (i, [], true, (W64 1, W64 0)) ⊤ (fun _ _ => CoPset.mem_full)
+      hfr (by simp) $$ [Hs Hg Hhp Hk Hnc] with ⟨Hnc, Hw⟩
+    · iframe Hs Hg Hhp Hk Hnc
+    imodintro
+    iframe Hnc
+    iapply HΦ
+    ileft
+    isplitr
+    · ipureintro; exact hb
+    iunfold walWu
+    iframe Hak Hs Hai
+    isplitr
+    · ipureintro; exact ⟨hne, had', hdd'⟩
+    iexists w
+    iframe Hw
+    ipureintro; exact hw
+
+/-- **`walUnsavedLensF.law`** at a WAL side whose `Wu` is `walWu`: code's unpinned witness, lent and returned. -/
+theorem walUnsavedLensF_holds (T : BtFWal GF)
+    (hWu : ∀ cfg a X γw γk γhw γtw, T.Wu cfg a X γw γk γhw γtw = walWu cfg a X γw γk γhw γtw) :
+    walUnsavedLensF.law T := by
+  intro cfg a X _ γw γk γhw γtw had hdd
+  rw [hWu]
+  iunfold walWu
+  iintro ⟨%hp, Hak, #Hs, #Hai, %w, %hw, Hw⟩
+  iexists w, none
+  iframe Hw
+  isplitr
+  · ipureintro
+    rcases hw with rfl | ⟨md, rfl⟩
+    · exact Or.inl rfl
+    · exact Or.inr ⟨md, rfl⟩
+  iintro Hw
+  iframe Hak Hs Hai
+  isplitr
+  · ipureintro; exact hp
+  iexists w
+  iframe Hw
+  ipureintro; exact hw
+
 end exist
 
 end Robust
