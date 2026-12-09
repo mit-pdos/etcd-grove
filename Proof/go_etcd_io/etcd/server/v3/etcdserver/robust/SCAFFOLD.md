@@ -909,28 +909,28 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
 
 ## M4 Bt-DATA (branch `robust-m4-bt-data2/2026-12-09`): the data store's `specRestartAtM` instance, `DataRestartOpen.lean`
 
-Defs tier, no `axiom`. The instance of `bootstrapBackend.specRestartAtM`'s mode parameters at `isDataStore c cl g γt`
-(statements in `/shared/tmp/ps2/m4/bt/data.md`): `md0 := dataMd g cl IC0 Out0 gic0 gout0 γo`, `Fx := dataFx`,
-`Qu0 := dataQu0`, `Qc0 = Qs := dataQc0`, `Kp := dataKp`, `c2 := srvRowShare`, `s2 := some srvRowShare`,
-`bmJ := fun _ _ _ => dataMd … γo1`, `QuJ := dataQuJ`, `QcJ := dataQcJ`, `QrJ := dataQrJ`; bundle `dataRestartModes`
-(`dataRestartModes_of`); CORE's path laws at `Qk := dataKeptK`/`dataRecK`.
+Defs tier, no `axiom`; `lake build` of the module passes on the VM. The instance of `bootstrapBackend.specRestartAtM`'s
+mode parameters at `isDataStore c cl g γt` (statements in `/shared/tmp/ps2/m4/bt/data.md`): `md0 := dataMd g cl IC0
+Out0 gic0 gout0 γo`, `Fx := dataFx`, `Qu0 := dataQu0`, `Qc0 = Qs := dataQc0`, `Kp := dataKp`, `c2 := srvRowShare`,
+`s2 := some srvRowShare`, `bmJ := fun _ _ _ => dataMd … γo1`, `QuJ := dataQuJ`, `QcJ := dataQcJ`, `QrJ := dataQrJ`;
+bundle `dataRestartModes` (`dataRestartModes_of`); CORE's path laws at `Qk := dataKeptK`/`dataRecK`.
 
-Proved: `dataMd_tagOf`, `kbIcLaw_dataKB`, `dataIcLaw`, `dataFx_exist`, `dataStop`, `dataBPathQ`, `dataPathLaw0`,
-`dataPathLawJ`, `dataPostRec` (from `dataPostRun`), `srvRowShare_fracRest`, `dataRestartModes_of` (from the sorries).
+Proved: `dataMd_tagOf`, `kbIcLaw_dataKB`, `dataIcLaw`, `dataFx_exist`, `dataOpen0_of` (the open's file input from code's
+half of the claim and the store's update `dataOpenUpd`: `srvOpen0Lent`'s code side), `dataOpen0` (over `dataOpenGlue`),
+`dataStop`, `dataBPathQ`, `dataPathLaw0`, `dataPathLawJ`, `dataPostRec` (over `dataPostRun`), `srvRowShare_fracRest`,
+`dataRestartModes_of`; n2os's sketch (#92 7560340064) at the body: `dataBody_run_ropen` (`dataOpen_step`'s body side),
+`dataBody_ropen_run` (`dataOpenDone_step`'s), and `dataPostRun_of` (`dataOpenDone_step` at the store, over the named
+`dataPhStep.law PhW`, D9's stated form).
 
-`sorry`s (each blocked by the data rep, n2os's files; requests D7-D9 for the lead):
-- `dataOpen0` (law L1, `Fx -∗ newFileM … md0`): the body's `run false → ropen` at the open's commit point. Blocked by
-  **D7** (`dataDbName` holds the whole claim on `db`; `newFileM`'s update, `Exist`, `bkRecParts`' `bPathQ` and the renamed
-  file's `fileAtID` need code to hold a share, as the slot's rows do: body `srvRowShare` with the crash promise, code
-  `nameAtFQJ … srvRowShare`) and **D8** (no client-visible sub-state: the update cannot know the body is at `run false`
-  at `i0`, nor later at `ropen`; a phase half in `DataG`, as the WAL store's `walRW`).
-- `dataRecLaw` (law L3, the recovery bundle at `(j, Ds)`): rename `ropen → ren j`, then `ren j → ropen` at
-  `dataRecD d j`. Blocked by D7, D8.
-- `dataPostRun` (post, `ropen → run true` with `dataPin_addPk`). Blocked by D8.
-- Gap stated as `dataKBStep.law` (not used as a hypothesis yet; `dataFx` carries `kbStepI`/`kbSyncI` over `dataKB` as
-  client inputs): **D9**, those laws are not derivable from the client's over `cl.KBc`: `dataKB` holds half of `γdb`,
-  whose other half is the body's, and `kbStepI` is a basic update that cannot open the store. Every commit of the run
-  backend needs them.
+`sorry`s, each waiting on n2os's D8-D10 (#92 7560357655; our D7-D9 renumbered):
+- `dataOpenGlue` (the store's update `dataOpenUpd` inside `newFileM`'s `osAUnc`, `run false → ropen`): needs D8 (the body's
+  `srvRowShare` of `db`'s claim to join code's quarter: the update's `¾`) and D9 (the body known at `run false`; the
+  witness moved to `ropen`, and returned in `dataQu0` with the backend file's shot), and D10 for `dataFx`'s
+  `kbStepI`/`kbSyncI` (then taken from the store's exported step law in place of client inputs).
+- `dataRecLaw` (the recovery bundle): D8 (`bPathQ`/`fileAtID` at code's half), D9 (`ropen → ren j → ropen` through the
+  phase witness), and the sketch's `hDs : dbLive Ds` (from the image certificate) as a premise.
+- `dataPostRun`: `dataPostRun_of` once `dataKeptK` carries D9's `PhW g .ropen` and the backend file's shot.
+- `dataKBStep.law` (stated, unused): superseded by D10's step law.
 
 ## M4 Bt-WAL (branch `robust-m4-bt-wal2/2026-12-09`): the synced mark from the closed arm; the probes at the store
 

@@ -163,6 +163,90 @@ def dataRecK (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs
     IProp GF :=
   iprop(∃ (i1 : Fs.Ino) (Ds : backend.Data), ⌜d.snaps !! j = some Ds⌝ ∗ dataKeptK c cl g γt (dataRecD d j) i1 Ds γo1)
 
+/-! ## The sketch's steps at the body (n2os's sketch, #92 7560340064; rep-independent of D8-D10) -/
+
+/-- **`dataOpen_step` at the body** (run false → `ropen`, the crash-mode open's commit point): the body at `run false`
+lends the closed file and its payload (`dataBkClosed`) to the open, with the backend file's shot; given the open's
+record pinned at that file with its token and two credits (`dataBkROpen`), the rest is the body at `ropen`, same `d`. -/
+theorem dataBody_run_ropen (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
+    dataBodyAt c cl g d (.run false) ⊢
+      ∃ (i0 : Ino) (Dl : backend.Data), ⌜d.db = some Dl⌝ ∗ dataBkClosed g cl i0 Dl ∗
+        dghostVar g.γk DFrac.discard (some i0) ∗ (dataBkROpen g i0 -∗ dataBodyAt c cl g d .ropen) := by
+  simp only [dataBodyAt]
+  iintro ⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, Hborn, Hx, Hsp, Hdn, Hbk, #Hk, Hγ, Hsn⟩
+  simp only [dataBkRun, Bool.false_eq_true, ↓reduceIte]
+  icases Hbk with ⟨%he, Hcl⟩
+  subst Dc
+  obtain ⟨⟨h1, h2⟩, h3, h4, h5, h6, h7⟩ := htie
+  iexists i0, Dl
+  isplitr; · ipureintro; exact h1
+  iframe Hcl Hk
+  iintro Ho
+  iexists jd, J, i0, Dl, Dl, x
+  isplitr; · ipureintro; exact ⟨⟨h1, h2⟩, h3, h4, h5, h6, h7⟩
+  iframe Hborn Hx Hsp Hdn Hk Hγ Hsn Ho
+
+/-- **`dataOpenDone_step` at the body** (`ropen` → run true): the open's commit invariant pinned at `(γt', i0)` (the
+pin `dataPin_addPk` gives), its token and a credit replace the record's pin and token (dropped, superseded); the
+backend file's shot `i0` agrees with the body's. -/
+theorem dataBody_ropen_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (i0 : Ino) (γt' : GName) :
+    dghostVar g.γk DFrac.discard (some i0) ∗ dataPinK g.γpk (γt', i0) ∗ token γt' ∗ £ 1 ∗
+      dataBodyAt c cl g d .ropen ⊢ dataBodyAt c cl g d (.run true) := by
+  simp only [dataBodyAt]
+  iintro ⟨#Hk0, #Hpin, Ht, Hlc, %jd, %J, %i1, %Dl, %Dc, %x, %htie, Hborn, Hx, Hsp, Hdn, -, #Hk, Hγ, Hsn⟩
+  icases dghostVar_agree g.γk _ _ _ _ $$ Hk0 Hk with %he
+  injection he with he
+  subst he
+  iexists jd, J, i0, Dl, Dc, x
+  isplitr; · ipureintro; exact htie
+  iframe Hborn Hx Hsp Hdn Hk Hγ Hsn
+  simp only [dataBkRun, ↓reduceIte]
+  iunfold dataBkOpen
+  iexists γt'
+  iframe Hpin Ht Hlc
+
+/-- **The store step the client's phase witness gives** (D9's stated form, n2os #92 7560357655: a phase `ghostVar` in
+halves in `DataG`, as the WAL store's `walRW`; `PhW g ph` the client's half): a body step from `ph` to `ph'` at the
+client's abstract state `d` (with inputs `A`, outputs `B`) runs at the store, the phase witness moved with it. A named
+hypothesis until D9 lands (then proved: the store's invariant opened, the crashed arm refuted by `notCrashed`, the
+phase halves agreed and updated). -/
+abbrev dataPhStep.law (PhW : DataG → DataPh → IProp GF) : Prop :=
+  ∀ (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (ph ph' : DataPh) (A B : IProp GF),
+    (dataBodyAt c cl g d ph ∗ A ⊢ dataBodyAt c cl g d ph' ∗ B) →
+    ⊢ isDataStore c cl g γt -∗ PhW g ph -∗ ghostVar g.γa (1 : Qp).half d -∗ A -∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ PhW g ph' ∗ ghostVar g.γa (1 : Qp).half d ∗ B
+
+/-- **`dataPostRun` over D9's store step** (the sketch's `dataOpenDone_step`): the kept open's commit invariant
+registered (`dataPin_addPk`, a credit), then the body `ropen → run true` (`dataBody_ropen_run`) through the store at the
+phase witness. What is left for `dataPostRun`: `dataKeptK` carrying `PhW g .ropen` and the backend file's shot (D9's
+witness at the open's commit, `dataOpenGlue`'s output). -/
+theorem dataPostRun_of (PhW : DataG → DataPh → IProp GF) (hph : dataPhStep.law (hG := hG) PhW)
+    (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (i0 : Ino) (γo : GName) :
+    ⊢ isDataStore c cl g γt -∗ PhW g .ropen -∗ ghostVar g.γa (1 : Qp).half d -∗
+      dghostVar g.γk DFrac.discard (some i0) -∗ bkHandle c cl g (γo, i0) -∗ token γo -∗ £ 2 -∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ PhW g (.run true) ∗ ghostVar g.γa (1 : Qp).half d ∗
+        dataPinK g.γpk (γo, i0) := by
+  iintro #Hs Hph Ha #Hk #Hbk Ht ⟨Hl1, Hl2⟩ Hnc
+  ihave #HH : dataH c cl g $$ [Hs]
+  · iunfold isDataStore at Hs
+    icases Hs with ⟨-, HH⟩
+    iexact HH
+  imod dataPin_addPk c cl g (γo, i0) $$ Hl1 HH Hbk with #Hpin
+  have hstep : dataBodyAt (GF := GF) c cl g d .ropen ∗
+      iprop(dghostVar g.γk DFrac.discard (some i0) ∗ dataPinK g.γpk (γo, i0) ∗ token γo ∗ £ 1) ⊢
+      dataBodyAt c cl g d (.run true) ∗ iprop(True) := by
+    iintro ⟨Hb, #Hk', #Hp', Ht', Hl'⟩
+    isplitl
+    · iapply dataBody_ropen_run c cl g d i0 γo
+      iframe Hk' Hp' Ht' Hl' Hb
+    · itrivial
+  imod hph c cl g γt d .ropen (.run true) _ _ hstep $$ Hs Hph Ha [Ht Hl2] Hnc with ⟨Hnc, Hph, Ha, -⟩
+  · iframe Hk Hpin Ht Hl2
+  imodintro
+  iframe Hnc Hph Ha Hpin
+
 /-! ## The laws -/
 
 /-- **Gap (`dataKBStep.law`)**: the payload's step and sync laws over `dataKB`, from the client's over `cl.KBc`. Not
