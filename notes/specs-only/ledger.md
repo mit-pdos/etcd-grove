@@ -29853,7 +29853,8 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `gooseClockGlobalGS` is `⟨inferInstance, Γ.kv.clk⟩`, the one `realTimeLbK` is stated at) and **S3**
   (`ClockStepSat ReadingCond`, the drift bound between two readings of a boot, `Clock.readingDrift`). (2) `cacheRes`
   gains `ltClient Γ eps V cli` (the machine's client facts, `NodeDefs.lean`), from which the KV calls' `kvClientAt`
-  comes (`kvClient_of_new`, as `WriterOp`'s).
+  comes (`kvClient_of_new`, as `WriterOp`'s). (3) `cache.renew.spec`/`cache.release.spec` take `ltViewOk Γ` in place
+  of its first three conjuncts: its fourth (`errors.AsTarget` of `EtcdError`) is `ctx()`'s premise, which both call.
 - **Defect.** The cached read (`get`'s `time.Now().Before(e.deadline)`) and the panic branches of `put` (`ownLost` and
   `Before`) and `renew` (TTL `≤ 0` and `Before`) are refuted only by comparing the server's expiry evidence
   (`expiryEvK Γ.kv L`, at `realTimeLbK`, i.e. at `Γ.kv.clk`) with the real time the cache's clock read gives (the

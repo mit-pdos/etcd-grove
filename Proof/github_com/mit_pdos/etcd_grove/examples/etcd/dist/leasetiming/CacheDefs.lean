@@ -84,6 +84,32 @@ def entryRes (γn : LtNodeNames) (Γ : DistView) (k : GoString) (e : Loc) : IPro
   iprop(∃ v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.entry, e ↦ v ∗
     if v.owned' then ownedRes γn Γ k v.lease' v.val' v.deadline' else True)
 
+/-- **`entryOf`'s result, with its entry's resource**: from `cache.entryOf.spec`'s post and the map's entries, the
+entry of `key` (taken out) and the wand that puts it back (a new entry is not owned). -/
+theorem entryOf_res (γn : LtNodeNames) (Γ : DistView) (mref : GoMap) (ents : GMap GoString Loc) (key : GoString)
+    (e : Loc) :
+    ((⌜ents !! key = some e⌝ ∗ mref ↦$ ents) ∨
+      (⌜ents !! key = none⌝ ∗ mref ↦$ (<[key := e]> ents) ∗
+        e ↦ (zero_val github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.entry))) ∗
+      ([∗map] k ↦ e' ∈ ents, entryRes (GF := GF) γn Γ k e') ⊢
+    ∃ ents' : GMap GoString Loc, mref ↦$ ents' ∗ entryRes γn Γ key e ∗
+      (entryRes γn Γ key e -∗ [∗map] k ↦ e' ∈ ents', entryRes γn Γ k e') := by
+  iintro ⟨(⟨%h, Hm⟩ | ⟨%h, Hm, He⟩), Hall⟩
+  · icases (BigSepM.bigSepM_lookup_acc h).1 $$ Hall with ⟨He, Hback⟩
+    iexists ents
+    iframe Hm He Hback
+  · iexists <[key := e]> ents
+    iframe Hm
+    isplitl [He]
+    · unfold entryRes
+      iexists _
+      iframe He
+      simp
+      itrivial
+    · iintro He
+      iapply (BigSepM.bigSepM_insert h).2
+      iframe He Hall
+
 /-- **The cache machine's system `c`, lease side** (`tok sys`'s skeleton; see the file header). -/
 def cacheRes [π : NetProtoGS] (γ : LtNames) (Γ : DistView) (c : Loc) : IProp GF :=
   iprop(∃ (γn : LtNodeNames) (cli mref : Loc) (ents : GMap GoString Loc) (lp : Loc) (eps : List GoString)

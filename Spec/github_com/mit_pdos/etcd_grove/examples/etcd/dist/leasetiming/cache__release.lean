@@ -38,9 +38,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- See the file header. -/
 abbrev cache.release.spec : Prop :=
   ∀ [π : NetProtoGS] (γ : LtNames) (c : Loc) (Γ : DistView) (x : Input),
-  Γ.kv.lm = .revocable →
-  Γ.auth = false →
-  (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
+  ltViewOk Γ →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming ∗
       levelTok 0 ∗ cacheRes γ Γ c }}
     (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache.ty
