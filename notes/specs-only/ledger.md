@@ -26863,3 +26863,45 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
 - **Evidence:** no deployment proved today restarts with revocable leases: `srvModeOk` (`MemberDir.lean:103-106`) excludes
   `.revocable` at `.stopped`/`.crashed`, and theorem A runs at `lmOf d = .none`. P costs 50–120 lines against (i)'s 200–400.
 - **Scope line (STATUS, Known limitations):** revocable-lease restarts are not covered; (C)'s floor is the plan for when they are.
+
+## 2026-12-09 — lease 7(b): the leader's peer URLs on the request path (T5's `srvPeersOk`), and option 1's texts (branch `lease-7b/2026-12-09`; PROPOSED, to coordinator-E on #84)
+
+Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no names-only request reaches `/leases/internal`"
+(the four decided texts). Owner: zeldovich-proving-2 (#92 7553825290; lease-timing's handover, #84 7553900040).
+
+- **Specs (step 1, the peer-URL facts; none trusted, none an axiom).**
+  - New (defs, etcdserver): `srvClusterDir cl dir := ∃ U, membership.isRaftClusterU cl U ∗ ⌜∀ k us, U k = some us →
+    us = dir k⌝` (the members' URLs are the directory's), and `srvPeerUrlsOk cl := ∃ γn : NetNames GF,
+    srvClusterDir cl γn.dir ∗ peerAddrsOk γn ∗ ⌜netDirOk γn.dir⌝`.
+  - `bootClusterDone` (first start) gains the row `"#Hrcd" ∷ srvClusterDir c (bootGo.dir U cfg.InitialClusterToken')`;
+    `bootClusterDoneR` (restart) gains `"#Hrcu" ∷ membership.isRaftClusterU c (membership.memUrls mem)`. Both are
+    `Finalize`'s post (proved: its lock invariant is made at exactly that `U`).
+  - `bootOk`/`bootOkK` (`InvBoot.lean`) and `bootOkR` (`InvRestart.lean`) gain `"#Hrcd" ∷ srvClusterDir bc.cl' dir`
+    beside `#Hrc`; `bootOk_of_parts` (from the row above) and `bootOkR_of_parts` (from `#Hrcu` and `restMem_dir`, R1's
+    law's premise, with the members' ids the boot ids) prove it.
+  - `srvPeersOk cl cid tr` (`InvProposer.lean`), before: `clusterCid cl cid ∗ isRaftCluster cl ∗ ∃ Rd, isTransporter tr Rd`;
+    after: the same `∗ srvPeerUrlsOk cl`. Made in `NewServer`/`NewServerR` from `#Hrcd` and `memberNet_elim`
+    (`peerAddrsOk γn`, `γn.dir = dir`, `netDirOk dir`).
+  - `EtcdServer.waitLeader.spec`'s `nil` arm gains `∗ srvLeaderUrls urls`, with `srvLeaderUrls urls := ∃ (γn : NetNames GF)
+    (k : w64), peerAddrsOk γn ∗ ⌜netDirOk γn.dir ∧ urls = γn.dir k⌝` (from `Member.spec_static` at `srvPeerUrlsOk`'s `U`).
+    So every leader URL is `types.plainPeerURL`, and its host `h` has `httpProtoAt h (raftProto (netRh γn))`.
+- **Specs (step 2, option 1).** The four decided texts, with two refinements:
+  1. `http.namesOnlyReq` gains `¬ (R.meth = go!"POST" ∧ R.path = go!"/leases/internal")` (decided: `R.path ≠
+     go!"/leases/internal"`; proposed: only the `POST`, so the names-only `GET`s stay covered at any path, which is all the
+     handler's clause needs). A narrowing: `Proto.namesOnlyOk` asks less of every protocol.
+  2. `raftProto`'s `req` gains `⌜R.meth = go!"POST" ∧ R.path = leaseInternalPath⌝ → ⌜leaseTTLReqOk R.body⌝`, with
+     `leaseTTLReqOk` as in "P1 leasehttp" (with `leaseIntReqUfValid`); `leaseProtoOk` gains the handler's and the
+     client's clauses (as there).
+  3. `promoteHTTPOk`'s triple gains `⌜types.plainPeerURL url⌝`; `PromoteMember` discharges it from `srvLeaderUrls`.
+  4. `leasehttp.RenewHTTP.spec` becomes the protocol form, as `TimeToLiveHTTP.spec`: `url = http.urlOf host
+     leasePrefixPath`, `http.urlHostOk host`, `leaseProtoOk P`, `transport.peerRtOk rt`, `http.httpProtoAt host P`; post
+     unchanged. Proved with its body over `ClientDo`; `RenewHTTP.wp_proof` stops being an axiom (−1).
+     `LeaseRenew` discharges it from `srvLeaderUrls` and `srvPeerRt`.
+- **Reach.** Step 1: `Finalize`'s two arms, `bootOk_of_parts`, `bootOkR_of_parts`, `NewServer`, `NewServerR`, the twelve
+  unfolders of `srvPeersOk`, `waitLeader` and its two callers. Step 2: `raftProto_namesOnlyOk`, the senders and
+  handlers that build or take `raftProto`'s `req`, `TimeToLiveHTTP`, `leaseHandler.ServeHTTP` (the `none` arm's `sorry`
+  closes). Axioms whose statements mention `namesOnlyReq`/`namesOnlyOk`/`raftProto` (polarity at landing):
+  `NewPeerHandler_dist.wp_proof`, `bootstrap.wp_proof_dist`, `etcdhttp.versionHandler.wp_proofRaft`,
+  `etcdhttp.peerMemberPromoteHandler.ServeHTTP` (raft form), `goose_adequacy_start`.
+- **Decision.** Pending coordinator-E (#84). Open: whether `bootOk`'s new row is allowed under #92's pause
+  (`bootstrapContractK` states `bootOkK`).
