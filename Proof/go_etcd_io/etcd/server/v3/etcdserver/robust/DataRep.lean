@@ -837,6 +837,59 @@ instance dataFirstLife_timeless (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : 
   haveI := fun d => dataKBLeft_timeless (GF := GF) cl d
   unfold dataFirstLife walNoPendH; infer_instance
 
+/-- (W1, H7-d11 2026-12-09) **The removal's unlink opens the window** (ghost side of `removeBackendDurably`'s AU at
+the unlink): at rest with a backend `D`, the lifecycle tie and payload at `d` become the window's at
+`{d with db := none, pend := some D}` (a crash may still find the file at `D`), with the half of the generation's
+not-written mark the WAL store lends (`compPendK`'s second half, its arm moved to `walPendLent`). -/
+theorem dataFirstLife_lend (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFresh) (D : backend.Data)
+    (hdb : d.db = some D) (hp : d.pend = none) :
+    dataFirstLife cl g d b ∗ walNoPendH g.γpn ⊢
+      dataFirstLife cl g { d with db := none, pend := some D } b := by
+  unfold dataFirstLife
+  iintro ⟨(⟨%hf, HKL⟩ | ⟨%D', %hw, -, Hh'⟩), Hh⟩
+  · iright
+    iexists D
+    have hd : ({ { d with db := none, pend := some D } with db := some D, pend := none } : DataAbs) = d := by
+      cases d; simp_all
+    isplitr
+    · ipureintro; exact ⟨rfl, rfl, by rw [hd]; exact hf⟩
+    rw [hd]; iframe HKL Hh
+  · exfalso; rw [hw.1] at hdb; cases hdb
+
+/-- (W1, H7-d11 2026-12-09) **The removal's return closes the window** (`removeBackendDurably`'s commit: the unlink
+durable): with both lifecycle halves (the member's from `memberInvR`) at the window's stage `b` and the WAL phase `k`
+not pending (the lent half refutes `.pending`, `walPendG_noPendH`), the lifecycle moves to `absent` (`phaseOk C k
+.absent` at `.none` and `.unsaved`), the abstract state to no `db` and nothing pending, the payload is dropped
+(`dataKBLeft`'s `∅` arm), and the lent half goes back to the WAL store. -/
+theorem dataFirstLife_close (cl : DataCl GF) (g : DataG) (γf : GName) (d : DataAbs) (b : DbFresh) (D : backend.Data)
+    (hw : dataWinTie cl.C d b D) :
+    dataFirstLife cl g d b ∗ dataFresh γf (1 : Qp).half b ∗ dataFresh γf (1 : Qp).half b ==∗
+      dataFirstLife cl g { d with pend := none } .absent ∗ dataFresh γf (1 : Qp).half .absent ∗
+        dataFresh γf (1 : Qp).half .absent ∗ walNoPendH g.γpn := by
+  unfold dataFirstLife
+  iintro ⟨(⟨%hf, -⟩ | ⟨%D', %hw', -, Hh⟩), Hf1, Hf2⟩
+  · exfalso
+    obtain ⟨h1, h2, -⟩ := hw
+    cases b with
+    | absent => rw [hf.2] at h2; cases h2
+    | stage _ => have := hf.1; rw [h1] at this; cases this
+  · unfold dataFresh
+    imod dghostVar_update_halves (some DbFresh.absent : Option DbFresh) γf _ _ $$ Hf1 Hf2 with ⟨Hf1, Hf2⟩
+    imodintro
+    iframe Hf1 Hf2 Hh
+    ileft
+    isplitr
+    · ipureintro; exact ⟨hw'.1, rfl⟩
+    iapply dataKBLeft_gone cl (by simp [hw'.1])
+
+/-- (W1) At a not-pending phase the window's stage moves to `absent`: `phaseOk` holds there. -/
+theorem phaseOk_absent_notPend (C : CoupleCtx) (k : WalFresh) (hk : ∀ md, k ≠ .pending md) :
+    phaseOk C k .absent := by
+  cases k with
+  | none => trivial
+  | unsaved _ => trivial
+  | pending md => exact absurd rfl (hk md)
+
 /-- **The component's body at the abstract state `d`, in the sub-state `ph`** (see the file header): today's rows with
 every invariant moved to the handles (P4), the lifecycle's half (`dataFresh` while fresh, `dataBorn` once born) and the
 index floor's authority. (D12', 2026-12-09) The payload pair `γdb` is accounted for in every arm: half in the open
