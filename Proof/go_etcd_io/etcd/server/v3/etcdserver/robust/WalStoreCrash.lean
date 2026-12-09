@@ -40,8 +40,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The WAL's closed representation over the area `a`** (a generation's start, after a crash): `none`: no WAL, or
-one with nothing saved, clean; `made md [] 0`: a WAL with nothing saved, clean, the metadata `md` (or its closed files
-at the empty history); `made md H m`, `H` non-empty: its closed files (`walFilesC`) at a history `Hs` the abstract one
+one with nothing saved, clean; `made md [] 0`: a WAL with nothing saved, clean, the metadata `md`, or its closed files
+at the empty history in `walFilesK`'s form (named, synced to `0`, nothing purged, `H = []`) with `walFilesH`, and **not
+clean**: a pending birth whose first `Save` wrote its frames (`wal.go:1489` at etcd `94728676f`) and crashed before the
+sync (`:1540`) keeps the empty prefix (`walRepC_ofK` at `Hc = []`) with the frames' bytes in the file, which `ReadAll`
+tolerates as `io.ErrUnexpectedEOF` (H7 lead, coordinator-approved 2026-12-09; until then `walFilesC … [] true`);
+`made md H m`, `H` non-empty: its closed files (`walFilesC`) at a history `Hs` the abstract one
 describes (`walReadsOf`, finding B), at rest: `walFilesK` (at an incarnation `i`, synced to `|Hs|`, nothing purged) and
 `walFilesH` (n4b's strengthening of the saved arm, 2026-12-09: the restart's `walClosedC` is this, `walRepC_closed`). -/
 def walRepC (a : WalA GF) : WalAbs → IProp GF
@@ -51,7 +55,8 @@ def walRepC (a : WalA GF) : WalAbs → IProp GF
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
           ⌜walNoSaveD d ∧ d.metadata = md⌝) ∨
-        (∃ (σ : StorContents) (id cid : w64), walFilesC a id cid σ [] true ∗ ⌜md = walMetaEnc id cid⌝)))
+        (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ walFilesH a ∗
+          ⌜md = walMetaEnc id cid⌝)))
   | .made md (c :: H) m =>
       iprop(∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist), walFilesK a id cid i σ Hs false ∗
         walFilesH a ∗ ⌜md = walMetaEnc id cid ∧ m = Hs.length ∧ c :: H = walReadsOf Hs⌝)

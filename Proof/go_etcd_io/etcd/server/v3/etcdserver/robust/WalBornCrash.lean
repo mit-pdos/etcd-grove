@@ -59,14 +59,13 @@ theorem walRepC_ofK (a : WalA GF) (md : WalMeta) (id cid : w64) (i : Nat) (σ : 
     rw [e]
     unfold walRepC
     dsimp only
-    iintro H
+    iintro ⟨HK, Hh⟩
     isplitr
     · ipureintro; rfl
     iright
-    iexists σ, id, cid
-    isplitl [H]
-    · iapply walFilesK_C a id cid i σ [] $$ H
-    · ipureintro; exact hmd
+    iexists i, σ, id, cid
+    iframe HK Hh
+    ipureintro; exact hmd
   · obtain ⟨c, H, he⟩ := walAbsOfHist_cons md (x :: xs).length (List.cons_ne_nil x xs)
     have hr : c :: H = walReadsOf (x :: xs) := by
       simp only [walAbsOfHist] at he

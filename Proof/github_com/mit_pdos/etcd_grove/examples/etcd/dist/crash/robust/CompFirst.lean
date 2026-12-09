@@ -462,6 +462,7 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
           · rfl
           · intro md h; cases h
           · simp [phaseOk]
+        ihave Hrc := walRepCF_none P.cl.C DbFresh.absent a $$ Hrc
         iframe Hrc Hai Hw1 Hw2 Hdi Hdc Hdf
         isplitl [Hp Hkf Hw Hst Hcok Hrev Ht]
         · iunfold compRestF
