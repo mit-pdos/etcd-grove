@@ -211,6 +211,40 @@ def compX (C : MemberCl) (id : w64) (c : DataN) : CompExports GF where
   unborn := iprop(raftState C.γ.cl id RaftState.init ∗
     ∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit))
 
+/-- (item (5), H7-d11 2026-12-09; SCAFFOLD's witness table) **One authority on the member's snapshot map**: the
+not-born arm's resource `compX.unborn` and the data body's images before `member/snap` is made (`dataSnapsB … false`)
+hold together, built from one allocation of raft's snapshot map `γd` (`C.γ.snapLoc id`, whole and empty: what
+`slotProtoF` gives the member), the images' map allocated fresh, the snapshot directory's pin fresh and unset (its other
+half returned, the handles' registry's). Non-vacuity of the pair since `dataSnapsB … false` holds no authority on `c.γd`;
+before item (5) both held `ghostMapAuth γd 1 ∅`, so no state had both. -/
+theorem compX_unborn_snapsB (C : MemberCl) (id : w64) (c0 : Perennial.EtcdGrove.Robust.DataN)
+    (g0 : Perennial.EtcdGrove.Robust.DataG) (hd : C.γ.snapLoc id = some c0.γd) :
+    ⊢ raftState C.γ.cl id RaftState.init -∗ ghostMapAuth c0.γd 1 (∅ : GMap w64 Unit) ==∗
+      ∃ (c : Perennial.EtcdGrove.Robust.DataN) (g : Perennial.EtcdGrove.Robust.DataG),
+        ⌜c.γd = c0.γd ∧ c.R = c0.R ∧ c.dd = c0.dd⌝ ∗
+        Perennial.EtcdGrove.Robust.dataPinNone GName g.γps ∗
+        Perennial.EtcdGrove.Robust.dataSnapsB c g false DataAbs.empty ∗ (compX C id c).unborn := by
+  iintro Hr Hd
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := backend.Data) with ⟨%γs, Hs⟩
+  imod dghostVar_alloc (GF := GF) (none : Option GName) with ⟨%γps, Hp⟩
+  icases dghostVar_split γps (none : Option GName) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) $$ [Hp]
+    with ⟨Hp1, Hp2⟩
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact Hp
+  imodintro
+  iexists { c0 with γs := γs }, { g0 with γps := γps }
+  isplitr; · ipureintro; exact ⟨rfl, rfl, rfl⟩
+  isplitl [Hp1]; · unfold Perennial.EtcdGrove.Robust.dataPinNone; iexact Hp1
+  isplitl [Hp2 Hs]
+  · simp only [Perennial.EtcdGrove.Robust.dataSnapsB, Bool.false_eq_true, ↓reduceIte]
+    isplitr; · ipureintro; rfl
+    isplitl [Hp2]; · unfold Perennial.EtcdGrove.Robust.dataPinNone; iexact Hp2
+    iexact Hs
+  simp only [compX]
+  iframe Hr
+  iexists c0.γd
+  isplitr; · ipureintro; exact hd
+  iexact Hd
+
 /-- **The generation's pending mark at a not-born phase** ((P)): at `.pending` (the first `Save` written in this
 generation) the persistent `walPendG γpn`; before it the exclusive `walNoPendG γpn` (`walFresh_pend` spends it). -/
 def compPendK (γpn : GName) : WalFresh → IProp GF
@@ -284,12 +318,17 @@ member leaves (`memberWal_crashLeft`, at `I_comp_crash`'s and `I_comp_restCrash`
 `.fresh` boot at a crash-made disk takes. With them, as `compFirstRows`, the data directory `dd`'s path claim and call
 permission (the H7 lead's ruling 2026-12-09, so that `dataBootF` has one form for both disks): after a crash, `dd` a
 root, the claim from the new generation's shared mode (`Fs.osPathS_root`) and the permission from `memberWal_crashLeft`'s
-call permissions of every root but the area's. -/
+call permissions of every root but the area's. ((α), coordinator-approved 2026-12-09, ledger "compLeftRows' call
+permission") The permission whole only while `member/snap` is absent; once it exists, `dataIdleFresh`'s third arm holds
+its shares (`dataSnapCall`, `snapDirRaw`: `dd` is a root, so the snapshot directory's key is `dd`'s), and this row holds
+the durable spine `member/snap` instead, the witness that the data directory is in that arm, where `dataBootF`
+reassembles the permission. -/
 def compLeftRows (a : WalA GF) (dd : GoString) : IProp GF :=
   iprop((letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) ∗
     (walAreaFreshAK a (srvWalDirOf dd) ∨ walAreaBlankAK a (srvWalDirOf dd) ∨ walAreaUnnamedAK a (srvWalDirOf dd)) ∗
     (letI := a.ext; letI := a.semOk; letI := a.has
-     iprop(∃ jd : Fs.Ino, Fs.osPathS a.R dd (DFrac.own 1) jd ∗ Fs.osCallPerm (Fs.callKey a.R dd) 1)))
+     iprop(∃ jd : Fs.Ino, Fs.osPathS a.R dd (DFrac.own 1) jd ∗
+       (Fs.osCallPerm (Fs.callKey a.R dd) 1 ∨ ∃ js : Fs.Ino, osSpineDur jd [go!"member", go!"snap"] js))))
 
 /-- **The WAL area's leftovers for the custody** (the H7 lead's ruling 2026-12-09, `memBootFK.law`'s first premise): the
 area's exclusive rows at a fresh disk, whichever way it was made (a first start's `walAreaFreshAK`, or what a crash

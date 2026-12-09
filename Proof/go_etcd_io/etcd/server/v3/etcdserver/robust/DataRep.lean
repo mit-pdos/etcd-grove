@@ -628,7 +628,10 @@ what a crash leaves, `fileHoldsMDurS_crash`, and what the crash-mode `Open` take
 def dataBkClosed (g : DataG) (cl : DataCl GF) (i0 : Ino) (Dn : backend.Data) : IProp GF :=
   iprop(fileHoldsMDurS i0 Dn ∗ dataKB g cl Dn Dn)
 
-/-- **The received images**, the body's part: before the snapshot directory exists, its map empty and its pin unset;
+/-- **The received images**, the body's part: before the snapshot directory exists, no image, the images' map `γs`
+empty and the pin unset, and no authority on the directory's saved indices `c.γd` (item (5), H7-d11 2026-12-09: raft's
+snapshot map `C.γ.snapLoc id`, whose one authority the member invariant's not-born arm `compX.unborn` keeps; it leaves
+that arm when the directory's invariant is allocated, which `dataSnapsB … true` pins: see SCAFFOLD, "item (5)");
 from its `Mkdir` on (route (A): at a first start too), the invariant's pin at its token's name and the token, and the
 component's map `γs` with the abstract images: every durable image is saved (`snapSaved`) and in the map. -/
 def dataSnapsB (c : DataN) (g : DataG) (made : Bool) (d : DataAbs) : IProp GF :=
@@ -637,22 +640,22 @@ def dataSnapsB (c : DataN) (g : DataG) (made : Bool) (d : DataAbs) : IProp GF :=
       ∃ S : GMap w64 backend.Data, ghostMapAuth c.γs 1 S ∗
         ⌜∀ i D, d.snaps !! i = some D → S !! i = some D⌝ ∗
         [∗map] i ↦ _D ∈ d.snaps, snapSaved c.γd i)
-  else iprop(⌜d.snaps = ∅⌝ ∗ dataPinNone GName g.γps ∗ ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ∗
-    ghostMapAuth c.γs 1 (∅ : GMap w64 backend.Data))
+  else iprop(⌜d.snaps = ∅⌝ ∗ dataPinNone GName g.γps ∗ ghostMapAuth c.γs 1 (∅ : GMap w64 backend.Data))
 
 /-- (M2) **The received images' data the component carries across a crash** (`dataSnapsB` without the per-generation
-pins and token): `γs`'s authority over the images, each saved; before `member/snap` is made, none. -/
+pins and token): `γs`'s authority over the images, each saved; before `member/snap` is made, none (and no authority
+on `c.γd`, item (5)). -/
 def dataSnapsC (c : DataN) (d : DataAbs) : IProp GF :=
   iprop((∃ S : GMap w64 backend.Data, ghostMapAuth c.γs 1 S ∗ ⌜∀ i D, d.snaps !! i = some D → S !! i = some D⌝ ∗
       [∗map] i ↦ _D ∈ d.snaps, snapSaved c.γd i) ∨
-    (⌜d.snaps = ∅⌝ ∗ ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ∗ ghostMapAuth c.γs 1 (∅ : GMap w64 backend.Data)))
+    (⌜d.snaps = ∅⌝ ∗ ghostMapAuth c.γs 1 (∅ : GMap w64 backend.Data)))
 
 theorem dataSnapsB_carry (c : DataN) (g : DataG) (made : Bool) (d : DataAbs) :
     dataSnapsB (GF := GF) c g made d ⊢ dataSnapsC c d := by
   unfold dataSnapsB dataSnapsC
   cases made <;> simp only [Bool.false_eq_true, ↓reduceIte]
-  · iintro ⟨%h, -, H1, H2⟩
-    iright; iframe H1 H2; ipureintro; exact h
+  · iintro ⟨%h, -, H2⟩
+    iright; iframe H2; ipureintro; exact h
   · iintro ⟨%γk, -, -, H⟩
     ileft; iexact H
 

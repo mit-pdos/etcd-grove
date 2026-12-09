@@ -275,6 +275,31 @@ theorem osNames_walA [GoGlobalContext] [G : GooseGlobalGS HasLC.hasLC GF] (a : W
   subst h
   exact .rfl
 
+
+/-- **The leftovers' split at boot** (H7-first; the H7 lead's ruling 2026-12-09): `compDiskF`'s last disjunct, either
+way the disk was made, is the area's crash token (for the WAL store's fresh arm, `compWalStore_first`), the data
+directory's path claim and call permission (for `dataBootF`; (α), 2026-12-09: or, at a crash-made disk whose
+`member/snap` exists, the durable spine in its place), both at the program's file-extension instances (the
+area's are the program's, `HasExt.sem_eq`), and the WAL area's leftovers `compLeftAK` (for the custody,
+`memBootFK.law`). -/
+theorem compLeft_split [GoGlobalContext] [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
+    [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (a : WalA GF) (h : a.ext = Sf) (dd : GoString) :
+    compFirstRows a dd ∨ compLeftRows a dd ⊢
+      WalFs.walCrashTok (W := a.W) ∗
+      (∃ jd : Fs.Ino, Fs.osPathS a.R dd (DFrac.own 1) jd ∗
+        (Fs.osCallPerm (Fs.callKey a.R dd) 1 ∨ ∃ js : Fs.Ino, osSpineDur jd [go!"member", go!"snap"] js)) ∗
+      compLeftAK a dd := by
+  cases a
+  simp only at h
+  subst h
+  unfold compFirstRows compLeftRows compLeftAK
+  iintro (⟨Hak, Ht, %jd, Hp, Hc⟩ | ⟨Ht, Hak, Hd⟩)
+  · iframe Ht
+    isplitl [Hp Hc]
+    · iexists jd; iframe Hp; ileft; iexact Hc
+    ileft; iexact Hak
+  · iframe Ht Hd Hak
+
 end bridge
 
 /-! ## (1) first -/
