@@ -212,6 +212,15 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
     `walStoreR_handle` now returns `walHistH h (walRestartHist o.Hs) true` in its post, as does `walOpenPost`
     (`WalRestartBootOps`), and builds the lent arm. `rnDurInvK` and theorem A's cone are unchanged: the WAL store
     modules' importers are the robust prototype modules only (`etc/importers.py`).
+  - **Step 3 (walarm, 2026-12-09): both crash lemmas proved, no `sorry`** (`WalBornCrash.lean`).
+    - `walRepR_born_crash h W' md m E`: from `walRep_crash`'s lent residue (`walCrashWal h.W W' ∗ walLentAt h md m ∗
+      walUnlockedTok W' ∗ osCallPerm ½`), the callback `rnDurK_crash.law` takes, at
+      `Φ Hc _ := walBornC h W' md m Hc` (`walRepC {h.toWalA with W := W'} (walAbsOfHist md Hc |Hc|) ∗ ⌜m ≤ |Hc|⌝`). The
+      prefix is kept at least `max n m` (raft's mark and the store's). Non-vacuity: `walRepR_born_rnDurK` feeds it to
+      `rnDurK_crash.law` and gets `walBornC … Hc ∗ ⌜walRead Hc = some σ⌝ ∨ rnTakenK`.
+    - `walRepR_closed_crash a W' iw Hs dr ic w`: `walCrashWal a.W W' ∗ walClosedK a iw Hs dr ic w ∗ walUnlockedTok W' ∗
+      osCallPerm ½ ⊢ ∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC {a with W := W'} w'`. Its crash view has no source in the keep
+      today: the closed arm holds no `walCrashTok`, and nothing holds `walInv a.W`. That is the (A) ruling, next.
 
 ## `Abs.lean` (pure): no `sorry`
 
