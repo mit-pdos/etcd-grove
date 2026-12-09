@@ -660,7 +660,7 @@ def walUnpinC (a : WalA GF) (γnm : GName) (w : WalAbs) : IProp GF :=
     (∃ i : Nat, walMintedAt a γnm i ∗ walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝))
 
 instance walRepC_timeless (a : WalA GF) (w : WalAbs) : Timeless (walRepC a w) := by
-  letI := a.ext; letI := a.semOk; letI := a.has
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> simp only [walRepC] <;> infer_instance
 
 instance walUnpinC_timeless (a : WalA GF) (γnm : GName) (w : WalAbs) : Timeless (walUnpinC a γnm w) := by
@@ -965,6 +965,29 @@ theorem walStoreR_alloc (a : WalA GF) (tok : IProp GF) (E : CoPset) (md : WalMet
   iexact Hbn
 
 
+/-- (#92 H7-gnm) **The unpinned content at `walBootF`**: the boot's content and the unminted mark give the unpinned
+arm and the tie: the first disjunct's fact `P`, or, on a durably named blank WAL, the mark minted. -/
+theorem walUnpinC_mint (a : WalA GF) (γnm : GName) (w : WalAbs) (P : Prop) :
+    ((walRepC a w ∗ ⌜P⌝) ∨
+      (∃ i : Nat, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walNamed a.dir i) ∗
+        walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝)) ∗ walNoNamedG γnm ⊢
+      |==> walUnpinC a γnm w ∗ (⌜P⌝ ∨ ∃ i : Nat, walNamedMark γnm i) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro ⟨Hc, Hnn⟩
+  icases Hc with (⟨Hc, %hP⟩ | ⟨%i, #Hn, Hc, %hm⟩)
+  · imodintro
+    isplitl [Hc Hnn]
+    · unfold walUnpinC; ileft; iframe Hnn Hc
+    · ileft; ipureintro; exact hP
+  · imod walNoNamedG_mint γnm i $$ Hnn with #Hm
+    imodintro
+    isplitl [Hc]
+    · unfold walUnpinC; iright; iexists i
+      isplitr
+      · unfold walMintedAt; iframe Hm Hn
+      iframe Hc; ipureintro; exact hm
+    · iright; iexists i; iexact Hm
+
 /-- **walBootF: allocating the WAL store at a fresh WAL** (2026-12-09, a theorem): the WAL at rest at a fresh phase
 and the store's payload `Q w` give the store over `walRepR a γk γhw γnm ∗ Q` in its fresh arm (`walFreshK`), the caller's
 half of the abstract state, and code's half of the handle's one-shot (which `wal.Create` shoots with the store's): code's
@@ -986,21 +1009,8 @@ theorem walBootF (a : WalA GF) (Q : WalAbs → IProp GF) (tok : IProp GF) (E : C
   imod ghostVar_alloc (GF := GF) walUnpinV with ⟨%γk, Hk⟩
   imod walHdl_alloc (GF := GF) with ⟨%γhw, Hp1, Hp2⟩
   imod walNoNamedG_alloc (GF := GF) with ⟨%γnm, Hnn⟩
-  ihave Hct : iprop(|==> walUnpinC a γnm w ∗ (⌜P⌝ ∨ ∃ i : Nat, walNamedMark γnm i)) $$ [Hc Hnn]
-  · icases Hc with (⟨Hc, %hP⟩ | ⟨%i, #Hn, Hc, %hm⟩)
-    · imodintro
-      isplitl [Hc Hnn]
-      · unfold walUnpinC; ileft; iframe Hnn Hc
-      · ileft; ipureintro; exact hP
-    · imod walNoNamedG_mint γnm i $$ Hnn with #Hm
-      imodintro
-      isplitl [Hc]
-      · unfold walUnpinC; iright; iexists i
-        isplitr
-        · unfold walMintedAt; iframe Hm Hn
-        iframe Hc; ipureintro; exact hm
-      · iright; iexists i; iexact Hm
-  imod Hct with ⟨Hc, Htie⟩
+  imod walUnpinC_mint a γnm w P $$ [Hc Hnn] with ⟨Hc, Htie⟩
+  · iframe Hc Hnn
   icases (ghostVar_split_half γw 1 _).1 $$ Hw with ⟨Hw1, Hw2⟩
   icases (ghostVar_split_half γk 1 _).1 $$ Hk with ⟨Hk2, Hk⟩
   icases (ghostVar_split_half γk (1 : Qp).half _).1 $$ Hk with ⟨Hk4, Hkc⟩
