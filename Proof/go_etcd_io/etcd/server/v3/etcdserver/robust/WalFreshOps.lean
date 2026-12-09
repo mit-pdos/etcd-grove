@@ -1097,7 +1097,7 @@ theorem walFreshUnsaved
       ipureintro; exact hf
   wp_apply (hUn lg a.R a.jr a.r a.dir go!"wal" (1 : Qp) (walUnsQ γw γk γhw w v) v.1
       (decide (v.2.2.2.1 = W64 1)) hia hnm hca a.fits)
-    $$ [Hpath Hres Hcp Htok Hau Hif] as %b %err ⟨Hpath, Hres, Hcp, Htok, %o, HQ, -, %hcl⟩
+    $$ [Hpath Hres Hcp Htok Hau Hif] as %b %err ⟨Hpath, Hres, Hcp, Htok, %o, HQ, -, %hcl, -⟩
   · iframe; iframe #
   iapply HΦ
   unfold walUnsQ
