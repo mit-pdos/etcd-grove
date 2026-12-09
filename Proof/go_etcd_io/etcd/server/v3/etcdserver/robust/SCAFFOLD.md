@@ -826,7 +826,11 @@ the closed backend and the payload's half are in the store's body, not the clien
   `dir` at `.crashed` ∗ `SW n.γs`, `run` ∗ `SW' n.γs`, `keeps := true`; `compPK … srvK SW SW'` (parameters until
   `NewServer`'s component case discharges `compSrvCrash.law`). `specCaseComp` without slot-only binders: `CompCustody.keeps`
   (`rnWalTokLM K.keeps`), `CompCustody.ofSrv κ`, `specCase_iff_specCaseComp : specCase κ ds ↔ specCaseComp (ofSrv κ) ds`
-  (`Iff.rfl`). Proposal P-C2 (CompRN into CompRealize, `CompP.dirC` takes `n : CompRN`,
+  (`Iff.rfl`). **One-spec criterion (#84 7558930718): met by E's ruling #84 7559884512.** `specCaseComp` over
+  `K : CompCustody` is approved as the in-place generalization of `specCase`, not a second spec: `NewServer.spec`'s case
+  form is `specCaseComp (CompCustody.ofSrv κ)`. `specCase`'s text stays as it is during #92's pause (theorem A reaches
+  it), with `specCase_iff_specCaseComp` (`Iff.rfl`) as its defining lemma; at M5 `specCase` becomes
+  `specCaseComp (CompCustody.ofSrv κ)` literally and M5 only removes the `ofSrv` instance. Proposal P-C2 (CompRN into CompRealize, `CompP.dirC` takes `n : CompRN`,
   compKeep/compCode bind `n` for `g a γk γhw γwa`) sent to proving-3: makes code's stores and `compK`'s custody share names.
 
 ## M4-B's requests D1-D6 (n2os, branch `robust-scaffold-data5/2026-12-09`): the data component's rep
