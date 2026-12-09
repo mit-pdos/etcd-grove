@@ -3257,6 +3257,74 @@ theorem lessorTimeMuT_alloc (γl : GName) (γt : LessorTimeNames) (M' : GMap w64
 
 end alloc
 
+/-! ### `Renew`'s readers (#90 r36) -/
+
+section renewReaders
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
+
+/-- (#90 r36) **Under S3, while primary, a live lease's record without a monotonic reading has its wall past Go's
+window**: it is not `forever` (the primacy conjunct), the current epoch is started (`epochStartedIf`), and a started
+epoch's records keep `xWallOk`. So `Renew`'s `refreshKeepLater` keeps it (`after_wall_false`). -/
+theorem lessorTimeMuT_wall (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : w64) (v : w64 × w64)
+    (hS : xS3) (hdc : dc ≠ chan.nil) (hv : ¬ xvMono v) :
+    lessorTimeMuT (GF := GF) γl M dc 1 ∗ xexpFrag γl id 1 v ⊢
+      lessorTimeMuT γl M dc 1 ∗ xexpFrag γl id 1 v ∗ ⌜xWall v⌝ := by
+  unfold lessorTimeMuT lessorTimeMuX xexpFrag
+  iintro ⟨⟨%γt, %ε, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs, Hpt, Hfz, Hes⟩, ⟨%γt', #Hp', Hx⟩⟩
+  ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+  subst E
+  icombine HX Hx gives %Hl
+  iunfold epochEsMuW at Hes
+  icases Hes with ⟨%Es0, Hes, %HEs0, %HW0, HeeM, #Hst⟩
+  ihave #Hst2 := Hst
+  iunfold epochStartedIf at Hst2
+  icases Hst2 with (%Hn | ⟨%S, #HS⟩)
+  · exfalso; exact Hn ⟨hS, hdc⟩
+  ihave %HSl := ghost_map_lookup $$ Hes HS
+  have hW : xWall v := HW0 S HSl hS id v Hl trivial (HPF.1 hS hdc id v Hl (fun h => h)) hv
+  ihave Hes : epochEsMuW (GF := GF) γt 1 ε (xWallOk X) (xS3 ∧ dc ≠ chan.nil) $$ [Hes HeeM]
+  · iunfold epochEsMuW; iexists Es0; iframe Hes HeeM Hst; ipureintro; exact ⟨HEs0, HW0⟩
+  isplitl [Hep HX Hxh Hhs HT Hpt Hfz Hes]
+  · iexists γt, ε, X, H, s, T
+    iframe Hp Hep HX Hxh Hhs HT Hs Hpt Hfz Hes
+    ipureintro; exact ⟨HXM, HXH, HPF⟩
+  isplitl [Hx]
+  · iexists γt; iframe Hp Hx
+  ipureintro; exact hW
+
+/-- (#90 r36) **The epoch `0` is reached** (`Renew`'s `epochLb γl 0` for `lessorTimeMuT_renew`'s `c`): the lower bound
+`0` of any monotone counter. -/
+theorem epochLb_zero (γl : GName) : lessorRdInv (GF := GF) γl ⊢ |==> epochLb γl 0 := by
+  iintro #Hri
+  iunfold lessorRdInv at Hri
+  icases Hri with ⟨%γr, #HpR, -, -, -⟩
+  imod (monoNatLbOwn_0 (GF := GF) (lrnTime γr).ep) with #H0
+  imodintro
+  iunfold epochLb
+  iexists lrnTime γr
+  iframe H0
+  iunfold lessorPinT
+  iexists γr; iframe HpR; ipureintro; rfl
+
+/-- (#90 r36) `xClockPast_lb` at the clock's semantics in scope (the one `HasExt` pins, `HasExt.sem_eq`): the bound
+as `Lease.Remaining` takes it in a proof with the clock's instances (`Renew`'s re-check). -/
+theorem xClockPast_lbAt [S : ExtSemantics clockExt] [ClockSemOk] [hXl : HasExt clockExt] (m : Int) :
+    xClockPast (GF := GF) m ⊢ ∃ r : w64, machineClockLb r ∗ ⌜m ≤ sint.Z r⌝ := by
+  unfold xClockPast
+  iintro ⟨%hX, %r, #H, %h⟩
+  have e : _ = S := hX.sem_eq.symm.trans hXl.sem_eq
+  subst e
+  iexists r
+  isplitl []
+  · iexact H
+  ipureintro; exact h
+
+end renewReaders
+
 end lease
 end EtcdGrove
 end Perennial
