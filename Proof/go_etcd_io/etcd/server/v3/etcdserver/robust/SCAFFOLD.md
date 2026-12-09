@@ -383,9 +383,12 @@ Sorries:
   new stage could not be re-derived); a commit keeps the old stage until its sync. `C` is `DataCl.C`. Go: while the WAL
   is `.none` the only backend write is `bootstrapBackend`'s `CreateMetaBucket` (`bootstrap.go:319`, before
   `bootstrapNewWAL`'s `wal.Create`; `maybeDefragBackend` commits it and keeps the data).
-- `dataSnapLent_rebuild` (DataLent, private): B2 from the lent `bootstrapSnapshot`'s post at `sn = none`. Believable:
-  `bootSnap.snapDir_carve` (BootSnapCarve.lean:321) gives `fileFree`/`snapFreeAll` and the remainder that
-  `bootstrapSnapshot.lean`'s fresh arm turns into `snapDirOwn`; sizing `logs/h7/n2os/carve-sketch.md`.
+- (data4, 2026-12-09) `dataSnapLent_rebuild` (DataLent, private) proved: `bootstrapSnapshot.lean`'s fresh arm
+  without the Go calls (`osCallPerm_child`, `osPathS_child`, `bootSnap.snapDir_carve`, then `snapDirOwn`'s pure
+  refine). Statement changes (private, unused): the member directory's path at `½` (was `qm`: `osPathS_child` takes
+  the path and the `.only [snap]` claim at one fraction; the caller keeps the other half for the member's
+  `restartDir`), its call permission at a share `qc` (was `1`), and the premise `cleanAbsPath (member dir)`
+  (`dirFresh`'s `hclean`, for `snapDirOf_child`; `DirFits` does not give it).
 
 `ImageOk.lean`: no sorry (`imageOk_of_snapDur`, `imageOk_of_certs`; the latter takes etcdserver's `Assumptions`).
 
