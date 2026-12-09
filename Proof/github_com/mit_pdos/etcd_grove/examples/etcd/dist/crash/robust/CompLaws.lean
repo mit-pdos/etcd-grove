@@ -337,7 +337,7 @@ theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → WalA
     (hKB : compKBRows.law (memberClD c d boot) (memberIdD d i) P)
     (hR : ∀ L : GooseLocalGS etcdDistGF, rnDurK_crash.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hSB : compSrvBorn.law (memberClD c d boot) (memberIdD d i) P)
-    (hWA : compWalA_crash.law P) (hRB : receiptBound etcdDistGF ≤ 2 ^ 62)
+    (hWA : compWalA_crash.law P)
     (hok : MemberDiskI.StartOk c d boot) (Hd : d.WellFormed) (Hauth : d.cfg.auth = false)
     (Hrb : receiptBound etcdDistGF ≤ etcdSteps) (hWAF : compWalA_first.law (memberCfgD d i) P)
     (DcF : DataN → DataG → GName → IProp etcdDistGF)
@@ -345,7 +345,7 @@ theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → WalA
     MemberDiskI.Laws (I_compD c d boot i P) c d boot i where
   first := I_comp_first c d boot i P Hd Hauth Hrb hWAF
   boot := I_comp_boot Wc Dc c d boot i P hW hD hM DcF hok.1 hMF
-  crash := I_comp_crash c d boot i P hS hKB hR hSB hWA hRB
+  crash := I_comp_crash c d boot i P hS hKB hR hSB hWA (Nat.le_trans Hrb (by unfold etcdSteps; decide))
   restCrash := I_comp_restCrash c d boot i P
   newServer := I_comp_newServer Wc Dc c d boot i P hNS
 
