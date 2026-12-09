@@ -54,15 +54,177 @@ instance memberInvX_persistent (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : D
 /-- **The open's data** (`S.D0`): the abstract backend, `none` read as `∅` (the database the open creates). -/
 def btfD0 (d : DataAbs) : backend.Data := d.db.getD ∅
 
-/-- **The open's input** (`S.Fx`), at the data state `d`: the store, code's side at `first` (`dataCodeF`), nothing
+/-- ((iii), H7-d11 2026-12-09) **Code's side at the open's input**: `dataCodeF` without `dataJsTouchOnly` (the removal's
+commit logs the unlink of `member/snap/db`, which touch-only excludes; nothing from the open's input on uses it). -/
+def dataCodeFo (c : DataN) (g : DataG) (d : DataAbs) : IProp GF :=
+  iprop(ghostVar g.γa (1 : Qp).half d ∗
+    ∃ (jd J i0 : Fs.Ino), dataView g (.first, J, i0) ∗ Fs.osPathS c.R c.dd (DFrac.own 1) jd ∗
+      Fs.osCallPerm (Fs.callKey c.R c.dd) 1 ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗
+      ∃ x : Fs.Ino × DirCl × DataSub × backend.Data, ⌜x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x)
+
+theorem dataCodeF_o (c : DataN) (g : DataG) (d : DataAbs) : dataCodeF c g d ⊢ dataCodeFo c g d := by
+  unfold dataCodeF dataCodeFo
+  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %x, %hx, Hr⟩
+  iframe Ha
+  iexists jd, J, i0
+  iframe Hv Hp Hc Hk
+  iexists x
+  iframe Hr
+  ipureintro; exact hx.2
+
+/-- **The open's input** (`S.Fx`), at the data state `d`: the store, code's side at `first` (`dataCodeFo`), nothing
 pending and the pre-image tie (no backend, or one before `wal.Create`'s: what the open may find, `bkPreImage`), and the
 open's rows `R` (a parameter until the first open lands). -/
-def btfFx (R : DataAbs → IProp GF) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) : IProp GF :=
-  iprop(isDataStore dc cl g γt ∗ dataCodeF dc g d ∗
-    ⌜d.pend = none ∧ (d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D)⌝ ∗ R d)
+def btfFx (R : DataN → DataAbs → IProp GF) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) :
+    IProp GF :=
+  iprop(isDataStore dc cl g γt ∗ dataCodeFo dc g d ∗
+    ⌜d.pend = none ∧ (d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D)⌝ ∗ R dc d)
+
+/-- ((P), H7-d11 2026-12-09) **The backend file's side after the snapshot step** (`S.Fx0`): the store, code's side at
+`first` at its row state `x` (`dataCodeFx`), nothing pending, the row past `member/snap`'s creation, and code's rows
+`R0` at `x`. -/
+def btfFx0 (R0 : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF) (dc : DataN) (cl : DataCl GF)
+    (g : DataG) (γt : GName) (d : DataAbs) : IProp GF :=
+  iprop(isDataStore dc cl g γt ∗ ∃ x : Fs.Ino × DirCl × DataSub × backend.Data, dataCodeFx dc g d x ∗
+    ⌜d.pend = none ∧ ∃ (jm : Fs.Ino) (cm : DirCl) (J : Fs.Ino) (h : Fs.NamesH), x.2.2.1 = some (jm, cm, some (J, h))⌝ ∗
+    R0 dc x d)
+
+/-- ((P), H7-d11 2026-12-09; scaffolding until hSS (`bootFirstG.snap.law`, the snapshot step) and `dataBootF` produce
+it, SCAFFOLD.md) **Code's removal rows** (named hypothesis of `dataRemoveF_holds`): at the row state `x` naming
+`member/snap` at `J` with history `h`, code's rows `R0` give exactly `removeBackendDurably.spec`'s pre (the invariants,
+the snapshot directory's path and call permission, code's half of its claim on `db`), and, from what the call returns
+with `db` gone, the open's rows `R` at the removal's outcome `{d with db := none}`. -/
+abbrev btfRmRows.law (R0 : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF)
+    (R : DataN → DataAbs → IProp GF) : Prop :=
+  ∀ (dc : DataN) (x : Fs.Ino × DirCl × DataSub × backend.Data) (d : DataAbs) (jm : Fs.Ino) (cm : DirCl) (J : Fs.Ino)
+    (h : Fs.NamesH), x.2.2.1 = some (jm, cm, some (J, h)) →
+    R0 dc x d ⊢ ∃ (dq : DFrac) (qc : Qp), Fs.osInv ∗ Fs.osSharedInv dc.R ∗
+      Fs.osPathS dc.R (config.snapDirOf dc.dd) dq J ∗ Fs.osCallPerm (Fs.callKey dc.R (config.snapDirOf dc.dd)) qc ∗
+      Fs.osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗
+      (∀ h' : Fs.NamesH, ⌜h'.cur !! go!"db" = none⌝ -∗ Fs.osPathS dc.R (config.snapDirOf dc.dd) dq J -∗
+        Fs.osCallPerm (Fs.callKey dc.R (config.snapDirOf dc.dd)) qc -∗
+        Fs.osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h' -∗ R dc { d with db := none })
+
+/-- **`btfRmRows.law`'s literal witness, `R0`**: the rows themselves at the row's `(J, h)`. -/
+def btfR0lit (dc : DataN) (x : Fs.Ino × DirCl × DataSub × backend.Data) (d : DataAbs) : IProp GF :=
+  match x.2.2.1 with
+  | some (_, _, some (J, h)) => iprop(∃ (dq : DFrac) (qc : Qp), Fs.osInv ∗ Fs.osSharedInv dc.R ∗
+      Fs.osPathS dc.R (config.snapDirOf dc.dd) dq J ∗ Fs.osCallPerm (Fs.callKey dc.R (config.snapDirOf dc.dd)) qc ∗
+      Fs.osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h)
+  | _ => iprop(False)
+
+/-- **The literal witness, `R`** (`btfRmRows.law`'s and `btfKeep.law`'s): code's rows as before the removal (no WAL,
+`hNoWal`), or no `db` and what the removal returns. -/
+def btfRlit (dc : DataN) (d : DataAbs) : IProp GF :=
+  iprop((∃ x : Fs.Ino × DirCl × DataSub × backend.Data, btfR0lit dc x d) ∨
+    ⌜d.db = none⌝ ∗ ∃ (J : Fs.Ino) (h : Fs.NamesH) (dq : DFrac) (qc : Qp), ⌜h.cur !! go!"db" = none⌝ ∗
+    Fs.osPathS dc.R (config.snapDirOf dc.dd) dq J ∗ Fs.osCallPerm (Fs.callKey dc.R (config.snapDirOf dc.dd)) qc ∗
+    Fs.osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h)
+
+/-- **`btfRmRows.law` is satisfiable** (non-vacuity, at the literal rows). -/
+theorem btfRmRows_lit : btfRmRows.law (GF := GF) btfR0lit btfRlit := by
+  intro dc x d jm cm J h hx
+  simp only [btfR0lit, hx]
+  iintro ⟨%dq, %qc, Hi, Hs, Hp, Hc, Hn⟩
+  iexists dq, qc
+  iframe Hi Hs Hp Hc Hn
+  iintro %h' %hh Hp Hc Hn
+  unfold btfRlit
+  iright
+  isplitr
+  · ipureintro; rfl
+  iexists J, h', dq, qc
+  iframe Hp Hc Hn
+  ipureintro; exact hh
+
+/-- (H7-d11 2026-12-09; scaffolding until hSS produces `R0` and the open defines `R`, SCAFFOLD.md) **Code's rows with no
+removal** (named hypothesis of `hNoWal_none`): with no WAL (`wal.Exist`'s `false`) the backend file stays, and code's
+rows after the snapshot step are the open's. -/
+abbrev btfKeep.law (R0 : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF)
+    (R : DataN → DataAbs → IProp GF) : Prop :=
+  ∀ (dc : DataN) (x : Fs.Ino × DirCl × DataSub × backend.Data) (d : DataAbs), R0 dc x d ⊢ R dc d
+
+/-- **`btfKeep.law` is satisfiable** at the literal rows. -/
+theorem btfKeep_lit : btfKeep.law (GF := GF) btfR0lit btfRlit := by
+  intro dc x d
+  unfold btfRlit
+  iintro H
+  ileft
+  iexists x
+  iexact H
+
+theorem dataCodeFx_o (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) :
+    dataCodeFx c g d x ⊢ dataCodeFo c g d := by
+  unfold dataCodeFx dataCodeFo
+  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, Hr⟩
+  iframe Ha
+  iexists jd, J, i0
+  iframe Hv Hp Hc Hk
+  iexists x
+  iframe Hr
+  ipureintro; exact hx.2
+
+open backend storage in
+/-- (PENDING, H7-d11 2026-12-09; escalated by the H7 lead to the coordinator: proving-2, the tie at `walRWF`'s
+incarnation; proving-3, the refutation at matching incarnations) **The WAL side's refutation of a named WAL at
+`wal.Exist`'s checked `false` pin** (`hNoWal`'s `walNamed` arm at `.none`). Not vouched for as stated: `walNamed` is
+persistent and per incarnation, and the tie names any `j`, not `walRWF`'s `i`. A hypothesis of `hNoWal_none` only. -/
+abbrev hNoWalNamed.pending : Prop :=
+  ∀ (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γtw : GName) (i : Nat) (ic : w64 × w64),
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ∗
+      walRWF γw γk γhw .none (some (i, true, ic)) ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(∃ i : Nat, WalFs.walNamed a.dir i)) ⊢ |NC={⊤}=> ⌜False⌝
+
+open backend storage in
+/-- (H7-d11 2026-12-09) **`hNoWal` at `.none`**, on `S.Fx0 = btfFx0 R0` and `S.Fx = btfFx R`: the tie's pure arm is
+`btfFx`'s pre-image fact; its `walNamed` arm is refuted by `hNoWalNamed.pending`; code's side drops touch-only
+(`dataCodeFx_o`) and its rows pass through (`btfKeep.law`). -/
+theorem hNoWal_none (S : BtFData GF) (R0 : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF)
+    (R : DataN → DataAbs → IProp GF)
+    (hFx0 : ∀ cfg dc cl g γt d, S.Fx0 cfg dc cl g γt d = btfFx0 R0 dc cl g γt d)
+    (hFx : ∀ cfg dc cl g γt d, S.Fx cfg dc cl g γt d = btfFx R dc cl g γt d)
+    (hK : btfKeep.law R0 R) (hN : hNoWalNamed.pending (GF := GF)) :
+    ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γtw : GName) (d : DataAbs) (i : Nat)
+      (ic : w64 × w64), dc.dd = cfg.DataDir' → a.dir = srvWalDirOf cfg.DataDir' →
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ∗
+      S.Pm X cl.C dc g ∗
+      (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
+        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+         iprop(∃ i : Nat, WalFs.walNamed a.dir i))) ∗
+      bootFs.walPartK cfg a ∗ walRWF γw γk γhw .none (some (i, true, ic)) ∗ S.Fx0 cfg dc cl g γt d ⊢
+      |NC={⊤}=> (bootFs.walPartK cfg a ∗ walRWF γw γk γhw .none (some (i, true, ic)) ∗ S.Fx cfg dc cl g γt d) := by
+  intro cfg dc cl g γt a X γw γk γhw γtw d i ic hdd hdir
+  rw [hFx0, hFx]
+  unfold btfFx0 btfFx ncfupd
+  iintro ⟨Hws, -, Htie, Hpart, Hrw, Hds, %x, Hcx, %hp, HR0⟩ Hnc
+  icases Htie with (%ht | Hn)
+  · imodintro
+    isplitl [Hnc]
+    · iexact Hnc
+    isplitl [Hpart]
+    · iexact Hpart
+    isplitl [Hrw]
+    · iexact Hrw
+    isplitl [Hds]
+    · iexact Hds
+    isplitl [Hcx]
+    · iapply dataCodeFx_o; iexact Hcx
+    isplitr
+    · ipureintro; exact ⟨hp.1, ht⟩
+    iapply hK; iexact HR0
+  · ihave Hf : iprop(|NC={⊤}=> ⌜False⌝) $$ [Hws Hrw Hn]
+    · iapply (hN a X γw γk γhw γtw i ic)
+      isplitl [Hws]
+      · iexact Hws
+      isplitl [Hrw]
+      · iexact Hrw
+      · iexact Hn
+    imod Hf $$ Hnc with ⟨-, %hf⟩
+    exact hf.elim
 
 /-- **`hPre`**: the pre-image at the open's input (`∅` at no backend, `bkPreImage`'s left arm). -/
-theorem btfFx_pre (R : DataAbs → IProp GF) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) :
+theorem btfFx_pre (R : DataN → DataAbs → IProp GF) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) :
     btfFx R dc cl g γt d ⊢ ⌜bkImage.bkPreImage (btfD0 d)⌝ := by
   unfold btfFx
   iintro ⟨-, -, %h, -⟩
@@ -232,13 +394,13 @@ theorem dataDiscardUpd_disc' (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : Dat
   dataDiscardUpd X C dc cl g γt d _ memberN_sub_disc dataN_sub_disc memberN_disj_dataN hdb hp md
 
 /-- **`dataDiscardUpdF.law`** (MR10's text) for any data side whose `Pm` is `memberInvX` and whose `Fx` is `btfFx R`. -/
-theorem dataDiscardUpdF_holds (S : BtFData GF) (R : DataAbs → IProp GF)
+theorem dataDiscardUpdF_holds (S : BtFData GF) (R : DataN → DataAbs → IProp GF)
     (hPm : ∀ X C dc g, S.Pm X C dc g = memberInvX X C dc g)
     (hFx : ∀ cfg dc cl g γt d, S.Fx cfg dc cl g γt d = btfFx R dc cl g γt d) :
     dataDiscardUpdF.law S := by
   intro cfg X dc cl g γt d _ hdb
   simp only [hPm, hFx, btfDiscUpd]
-  unfold btfFx dataCodeF
+  unfold btfFx dataCodeFo
   iintro #Hm %md Hnc ⟨#Hds, ⟨Hγ, Hrest⟩, %hpd, HR⟩ HX
   imod dataDiscardUpd_disc' X cl.C dc cl g γt d hdb hpd.1 md $$ Hm Hnc Hds Hγ HX with ⟨Hnc, Hγ, HX⟩
   imodintro
