@@ -73,7 +73,7 @@ def compKeepX (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.co
   letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop(memberCrash.memberClusterFacts C ∗
     ∃ (N : CompN) (n : CompRN etcdDistGF) (γt γtw γtm : GName),
-      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R⌝ ∗
+      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a⌝ ∗
       isDataStore N.c P.cl n.g γt ∗ token (GF := etcdDistGF) γt ∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(RP.Rw L n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn w))
         (token (GF := etcdDistGF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ token (GF := etcdDistGF) γtw ∗
@@ -164,7 +164,7 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
   simp only [I_comp, compDisk]
   iintro #Hpp #Hcf #Hnb Hd Hp Hlc4 Hnc
   iunfold compDiskI at Hd
-  icases Hd with ⟨%N, %a, %wa, %da, %md, ⟨%hdd, %ha, %hR, %habs⟩, Hwr, Hct, #Hai, Hdi, Hdc, #Hws, #Hdb,
+  icases Hd with ⟨%N, %a, %wa, %da, %md, ⟨%hdd, %ha, %hR, %hgeo, %habs⟩, Hwr, Hct, #Hai, Hdi, Hdc, #Hws, #Hdb,
     Hrest⟩
   icases (lc_split (n := 1) (m := 3)).1 $$ Hlc4 with ⟨Hl1, Hl3⟩
   icases (lc_split (n := 1) (m := 2)).1 $$ Hl3 with ⟨Hl1', Hl2⟩
@@ -197,7 +197,7 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
     · iunfold memberCrash.memberClusterFacts; iexact Hcf
     iexists N, { n0 with γs := γs }, γt, γtw, γtm
     isplitr
-    · ipureintro; exact ⟨hdd, ha, hR⟩
+    · ipureintro; exact ⟨hdd, ha, hR, hgeo⟩
     isplitr
     · iExactEq Hdst; rfl
     isplitl [Htt]
