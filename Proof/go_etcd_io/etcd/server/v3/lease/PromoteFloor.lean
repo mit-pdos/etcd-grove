@@ -505,6 +505,30 @@ theorem promote_no_overflow_piled {mono s0 e tgt g D t : Int} (hm : mono < 2 ^ 6
   simp only [promoteDMax, maxLeaseTTLZ, maxI64, minI64] at *
   omega
 
+/-- (#90 r41) **A piled refresh's sum fits by itself** (`promote_no_overflow_piled` at the reading `1`, `startNano` `0`):
+below `maxI64`, unsaturated; what the floor of a piled entry without a monotonic reading takes (`promote_floor_piled_at`'s
+`hns`). -/
+theorem promote_sum_piled_lt {e tgt g D t : Int} (he0 : 0 ≤ e) (he : e < 2 ^ 42) (htg : 746 ≤ tgt)
+    (hg : -g < 2 ^ 60) (hD0 : 0 ≤ D) (hD : D ≤ promoteDMax) (ht0 : 0 ≤ t) (ht : t ≤ maxLeaseTTLZ) :
+    addDurationSatZ (addDurationSatZ (promoteDelayZ e tgt g) D) (ttlDurationZ t) < maxI64 := by
+  have h := promote_no_overflow_piled (mono := 1) (s0 := 0) (by decide) (Int.le_refl 0) he0 he htg hg hD0 hD ht0 ht
+  simp only [maxI64]
+  omega
+
+/-- (#90 r41) **`floorOk` of a `.promote` entry at a larger monotonic value** (`reachBound` grows with it): a piled
+refresh without a monotonic reading records its entry at a value raised past `2^62` (the tie's unreachable form), whose
+floor follows from the unraised one's. -/
+theorem floorOk_promoteEntry_mono {τs : Rat} {D : Int} {ε : Nat} {a : w64 × Nat} {m m' t : Int}
+    (h : floorOk τs D (promoteEntry ε a m t)) (hm : m ≤ m') : floorOk τs D (promoteEntry ε a m' t) := by
+  unfold floorOk at *
+  simp only at *
+  unfold reachBound at *
+  have h1 : ((m - sint.Z a.1 : Int) : Rat) ≤ ((m' - sint.Z a.1 : Int) : Rat) := by
+    have : m - sint.Z a.1 ≤ m' - sint.Z a.1 := by omega
+    exact_mod_cast this
+  unfold rho at *
+  grind
+
 end lease
 end EtcdGrove
 end Perennial

@@ -574,6 +574,36 @@ theorem lease.promoteLoop_floor_piled {ls ls' : List (Loc × w64)} {s : w64} {E 
   exact promote_floor_piled_at hpair (by omega) hmx hns (hdel _ hτr)
 
 
+/-- (#90 r41) **A piled lease's gap to the base, from below** (`promote_no_overflow_piled`'s `−g < 2^60`): under the
+keyed premise and an in-class rate, at an epoch start `sE ∈ [1, T0]`, `g = remaining − baseWindow ≥ sE − m`
+(`pile_gap`, through `inclass_gap`), `m` the lease's `Remaining()` reading. -/
+theorem lease.promoteLoop_gap {ls ls' : List (Loc × w64)} {s : w64} {E : w64 → _root_.Perennial.time.Time}
+    {T0 T1 : Int} {rr : w64} {n : Nat} {τ : Int} {bw nw ex : w64} {a : Loc × w64} {m rem : w64} {sE : Int}
+    (hp : ls'.Perm ls)
+    (hT : lease.promoteSortC ls s E T0 → T0 ≤ T1 ∧ sortGap.nearSorted (lease.expiryKey s E) (T1 - T0) ls')
+    (hI : lease.promoteLoopInv ls ls' s E T0 T1 rr n τ bw nw ex) (ha : ls'[n]? = some a) (hτ : τ ≤ sint.Z m)
+    (hrem : lease.remFact s (E a.2) m rem) (hs1 : 1 ≤ sE) (hsT : sE ≤ T0)
+    (hC : lease.promoteSortC ls s E T0) (hr1 : 2 ≤ sint.Z rr) (hr2 : sint.Z rr ≤ 1333333333) :
+    sE - sint.Z m ≤ sint.Z (rem - bw) := by
+  obtain ⟨hT01, hnear⟩ := hT hC
+  have hinv := hI sE hs1 hsT hC hr1 hr2
+  obtain ⟨-, hm62, hr⟩ := lease.promote_rem_exact hC (hp.mem_iff.1 (List.mem_of_getElem? ha)) hrem
+  obtain ⟨⟨b, xb, τb, hbn, hxb, hT1b, hτb, hbw⟩, -, -, -⟩ := hinv
+  obtain ⟨-, -, hK⟩ := lease.pileRange_of_sortC hC hp hs1 hsT
+  have hKl := hK a (List.mem_of_getElem? ha)
+  have hKb := hK xb (List.mem_of_getElem? hxb)
+  have hnear' : lease.expiryKey s E xb ≤ lease.expiryKey s E a + (T1 - T0) := by
+    rcases Nat.lt_or_eq_of_le hbn with hlt | heq
+    · exact hnear b n xb a hlt trivial hxb ha
+    · subst heq; rw [hxb] at ha; cases ha; omega
+  have hbr : -(2 ^ 62) < sint.Z bw ∧ sint.Z bw ≤ promoteDMax + maxLeaseTTLZ * 1000000000 := by
+    rw [hbw]; simp only [pileB] at hKb; omega
+  have hlr : -(2 ^ 62) < sint.Z rem ∧ sint.Z rem ≤ promoteDMax + maxLeaseTTLZ * 1000000000 := by
+    rw [hr]; simp only [pileB] at hKl; omega
+  have hg := inclass_gap (s := sE) (T0 := T0) (T1 := T1) hbw hr hnear' hT1b hsT hbr hlr
+  rw [hg.2]
+  exact hg.1
+
 /-! ### (#90 r27) The piled expiry is at least the first loop's (`hv0`'s second half) -/
 
 /-- (#90 r27) **The second loop's delay floor at the sort's start**: `promoteLoopInv` holds at every epoch start

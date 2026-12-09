@@ -996,6 +996,27 @@ theorem leaseAnchor_mono_lt [S : ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     rw [hm] at h
     exact h
 
+/-- (#90 r41) **An anchor's monotonic value is below `2^60` under S3** (`readingCond_eq`'s bound; as
+`leaseAnchor_mono_lt`): what `promote_no_overflow_piled` takes of a piled refresh's reading. -/
+theorem leaseAnchor_mono_lt60 [S : ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (a : Clock.ClockAnchor) :
+    leaseAnchor (GF := GF) (some a) ⊢ ⌜ClockStepSat Clock.ReadingCond → sint.Z a.mono < 2 ^ 60⌝ := by
+  iintro #Han
+  ihave #Hb := leaseAnchor_some_reading a $$ Han
+  iunfold Clock.bootReading at Hb
+  icases Hb with ⟨%l, -, %hl, %hc⟩
+  ipureintro
+  intro hS
+  cases hx : l.getLast? with
+  | none => rw [hx] at hl; cases hl
+  | some x =>
+    rw [hx] at hl
+    have hkey : x.key = (a.mono, a.τ) := Option.some.inj hl
+    obtain ⟨q, hq⟩ := clockChain_last (hc _ hS) hx
+    have h := ((Clock.readingCond_eq _ _).1 hq).2.2.1
+    have hm : x.2.2.1 = a.mono := congrArg Prod.fst hkey
+    rw [hm] at h
+    exact h
+
 /-- **An entry's anchor's monotonic value is below `2^62` under S3** (`leaseAnchor_mono_lt` at the clock semantics
 the anchor was read at, so with no instance of the clock in scope). -/
 theorem xAnchor_mono_lt (a : w64 × Nat) :
@@ -2573,6 +2594,21 @@ theorem lessorTimeMuQ_update (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε 
       · subst hik; exact absurd hd hdn
       · rw [GMap.lookup_insert_ne _ _ hik] at hku; exact HPF.1 hS hdc k u hku hd
   · iunfold xexpFrag; iexists γt; iframe Hp Hx
+
+/-- (#90 r41) **`lessorTimeMuQ` at a larger clock bound** (`promoteQ_mb`): `Promote`'s loops raise it with their clock
+bound (a `Remaining()` or a lease left alone in the second loop). -/
+theorem lessorTimeMuQ_mb (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Nat) (C : Prop) (τs : Rat) (D : Int)
+    (mb mb' : Int) (Dn : w64 → Prop) (hmb : mb ≤ mb') :
+    lessorTimeMuQ (GF := GF) γl M dc ε C τs D mb Dn ⊢ lessorTimeMuQ γl M dc ε C τs D mb' Dn := by
+  unfold lessorTimeMuQ
+  iintro ⟨%γt, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs, Hpt, Hfz, Hes⟩
+  ihave Hhs := xhists_mono (GF := GF) γt.xh H
+    (fun id => promoteQ (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id) C τs D mb (Dn id))
+    (fun id => promoteQ (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id) C τs D mb' (Dn id)) 1
+    (fun _ _ q => promoteQ_mb hmb q) $$ Hhs
+  iexists γt, X, H, s, T
+  iframe Hp Hep HX Hxh Hhs HT Hs Hpt Hfz Hes
+  ipureintro; exact ⟨HXM, HXH, HPF⟩
 
 /-- (#90 r23) **`Promote`'s epoch bump on the tight share** (ruling (A); as `lessorTimeMu_bump`): under the write
 lock, with the apply thread's half at `ε`, the epoch moves to `ε + 1`; the old epoch's primacy element is persisted
