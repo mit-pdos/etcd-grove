@@ -19,6 +19,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalFreshOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRestartOpen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeepDbOff
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFWalOps
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -1576,6 +1577,35 @@ theorem dataRemoveF_holds_nf [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal G
     dataRemoveF.law S T :=
   dataRemoveF_holds S T R0 R hPm hFx0 hFx hRm hL hspec
     (by obtain ⟨Sio, h1, h2, h3, h4⟩ := hnf.ok; exact ⟨Sio, h1, h3, h4, h2⟩)
+
+
+/-! ### The Torn steps' data frame (H7-data2, 2026-12-09; `walTornDataBridge.law`) -/
+
+/-- (H7-data2 2026-12-09) **The data side's frame on the `haveWAL` paths** (`S.Fxh` and `S.Fxh2`, one frame: the
+directory probe touches no data): `wp_tornLentG`'s backend part at the record `bkl` (`walTornBk`) and the leftovers
+`L`. Both paths that use it (`walTornF.law`, `walHaveErrF.law`) end in `Fatal`, so nothing after the probe needs more
+than `walTornBk`; the leftovers are dropped there. -/
+def btfTornFx (L : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs →
+    Loc → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dc : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (bkl : Loc) : IProp GF :=
+  iprop(walTornBk cfg bkl ∗ L cfg dc cl g γt d bkl)
+
+/-- (H7-data2 2026-12-09) **`walTornDataBridge.law`** at a data side whose `Fxh` and `Fxh2` are both `btfTornFx L`:
+(i) is the identity, (ii) drops the leftovers. What remains of the data side's Torn steps is the backend step
+(`walTornF.law`'s first conjunct, `walTornF_holds`' `hHB`): `bootstrapBackend(cfg, true)` from `Fx0` gives
+`btfTornFx L`, `walTornBk` at the first start's commit bound (`walFresh`'s commit `0`). -/
+theorem walTornDataBridge_holds (S : BtFData GF)
+    (L : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → Loc → IProp GF)
+    (hFxh : ∀ cfg dc cl g γt d bkl, S.Fxh cfg dc cl g γt d bkl = btfTornFx L cfg dc cl g γt d bkl)
+    (hFxh2 : ∀ cfg dc cl g γt d bkl, S.Fxh2 cfg dc cl g γt d bkl = btfTornFx L cfg dc cl g γt d bkl) :
+    walTornDataBridge.law S := by
+  intro cfg dc cl g γt d bkl _
+  rw [hFxh, hFxh2]
+  refine ⟨?_, ?_⟩
+  · iintro H
+    iexact H
+  · iintro ⟨H, -⟩
+    iexact H
 
 end defs
 
