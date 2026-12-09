@@ -459,6 +459,59 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   - **`Expired`'s seal** (item 3 of the design, not built): mints under `RLock` with its reader share (the freeze at
     `none` refutes a frozen lease), at a `.promote` entry only with the epoch's start (`epochStart` from its share's
     `epochEsMuW`), as the r26 conjunct asks.
+- r27 (2026-12-09, step 4 session "s4lease, r27"; coordinator-E's brief: r26's open point first, then the mints; (B)
+  not landed, so `NewServer*`, `SnapApplyIsServer`, the `applySnapshot` walk untouched; `ReadingCond`, the Clock files,
+  `EnvFacts`, the `Now` specs, `leaseAnchor_mono_lt`, `Remaining` untouched; `lease-s3tight` (`edf07fad09`) merged in):
+  **the check holds (proved); `renewMint`/`grantMint` done; `Expired`'s seal mint not built: two gaps found, below.**
+  No spec changed, no ledger entry (the new lemmas are in `SortByExpiry.lean` and `LessorTimeTie.lean`, which no spec
+  reaches; `lessorTimeMuT_renew`'s statement gained a premise and a conjunct, used nowhere else yet).
+  (0) **The check: `hv0`'s second half holds.** Fork `e1c6e84`, `ls:567-591`. In the second loop, a piled lease `l`'s
+  delay is `promoteDelay(k, target, rem_l − base)`, `rem_l` read after the sort; its first-loop expiry was `a1 + D +
+  ttl` at a reading `a1 ≤ T0` (the first loop ends before the sort begins at `T0`), the piled one is `t + delay + D +
+  ttl` at the refresh reading `t`. So the piled expiry is at least the first iff `t + delay ≥ a1` (or `delay`
+  saturates). The window's case analysis r18 did for the floor gives exactly this at `T0` in place of the epoch start:
+  case 1 (`nextWindow = base + 1s`, `k > target`) `delay ≥ 1s·k/target − 1s > 0`; case 2 (`nextWindow = base +
+  delay_p`) `delay_l ≥ A_l − delay_p ≥ A_l − A_p + gap_p − 1 ≥ gap_p ≥ T0 − u_p` (near-order `e_b − e_p ≤ T1 − T0`, `T1
+  ≤ τ_b`), and `t ≥ u_p`, so `t + delay_l ≥ T0 ≥ a1`. `pileWin`/`pileInv` are already generic in the start `s` with `1
+  ≤ s ≤ T0`, and `promoteLoopInv` holds at every such `s`, so nothing new about the loop was needed: at `s := T0`,
+  `pileInv_pile`'s delay fact is `delay = MaxInt64 ∨ T0 ≤ t + delay`. Proved (`SortByExpiry.lean`): `pile_delay_first`
+  (to `a1 ≤ T0`), `piled_ge_first` (pure: the two saturated sums, `promote_sat_ge` with `s := a1`, the first sum
+  unsaturated), `ttlDurationZ_ge`, and `lease.promoteLoop_piled_ge_first` (`promoteLoop_floor_piled`'s hypotheses with
+  the first refresh's `a1 ≤ T0`, `m1 = a1 + addDurationSat(D, ttl)` unsaturated, `0 ≤ D`: `m1 ≤ mx`). That is
+  `lessorTimeMuQ_repromote`'s `hv0` second half `v0.2 + s ≤ x.m` once `Promote`'s proof ties `v0.2 + s = m1` (the first
+  refresh's `Lease.refresh.spec` S3 post) and `x.m = mx`. The first conjunct (`xvMono v0`) is `C`'s (no refresh
+  overflowed). No Go bug: `Promote` never moves a piled expiry earlier than its first-loop refresh.
+  (1) **The mints** (`LessorTimeTie.lean`, posts in the `xS3 →` form). `renewMint`: `Renew`'s appended entry (the
+  post of `lessorTimeMuT_renew`) gives `renewTok γl id ε x` and `x.t = ttl ∧ (xS3 → ∀ τ0 ≤ a.τ, τ0 + ttl·10^9/(1+ρ) ≤
+  x.E)` (`promiseUntil`'s body, `promise_le_reach`), from `hnw : xS3 → a.mono + ttl·10^9 ≤ m` (`renewNoWrap` under S3;
+  the keep case keeps a later one). `grantMint`: the same for `grantEntry`, `x.kind = .grant`. `lessorTimeMuT_grantMint`,
+  `lessorTimeMuT_renewMint`: the appends with their mints, the posts of §2.1 (`Renew`'s with `c ≤ ε`).
+  `lessorTimeMuT_renew` now takes the caller's `epochLb γl c` and gives `c ≤ ε` (the share's epoch authority,
+  `monoNatLbOwn_valid`). `τ0 ≤ a.τ` is the caller's (the client's `realTimeLbO τ0` before the refresh's clock read).
+  (2) **`Expired`'s seal mint: not built; two gaps found while writing it.** The minter holds a reader's share
+  (`lessorTimeMuT γl M dc q`, the freeze half at `none`), the lease's record share `xexpFrag γl id qv v` (monotonic, so
+  the tie's third arm: primary, the last entry `y` of the current epoch `ε` at `v.2 + s`), `xClockPast (v.2 + s)` and
+  `¬ leasesNoExpiry` from `Lease.expired`'s true arm, `v.2 + s < 2^62` under S3. Then it opens `lessorTimeInv` and
+  looks up `Sl (id, ε, segIdx h ε)`:
+  (a) **already sealed** (a second `Expired` reader of the same segment, or the same reader twice): the seal is `y`
+  (`sealOk`), but the invariant holds only `Sl`'s authority, not its elements (`[∗map] k ↦ x ∈ Sl, xClockPast x.m ∗
+  ⌜…⌝`), so the reader cannot return `sealed γl id ε n y`, which §2.1's post asks. **Proposed:** the seal map's
+  conjunct keeps the persistent element too (`k ↪[γt.sl]□ x ∗ xClockPast x.m ∗ ⌜…⌝`; the mint persists it and keeps a
+  copy). A spec-reached definition (`lessorTimeInv`): ledger entry first; no existing proof inserts into `Sl`
+  (`NewLessorAlloc`'s map is empty), so the change is the definition and its fingerprints.
+  (b) **a `.promote` last entry of an unstarted epoch** (`Promote` of `ε` ended with `¬ C`, no start recorded): r26's
+  conjunct (`x.kind = .promote → (Es k.2.1).isSome`) forbids the seal, so `Expired` has no seal to give for that
+  segment, and no persistent fact to show why (`Es` lacks `ε`, which only the share's half says, and only while the lock
+  is held). §2.1's post (and r26's "the minter has what it asks") assumed every promoted epoch has its start; that holds
+  only under `C`. The server's argument (§1.1, (S)) needs the seal, so it must refute this case: it has `C` under S3
+  (the named hypothesis "no piled refresh overflowed", r22) and so `epochRec γl ε` for every epoch it promoted, but
+  refuting needs a ghost fact the arm can carry. **Options:** (i) `lessorTimeMuP_finish`'s `¬ C` arm mints a
+  persistent "unstarted" mark for `ε` (a new ghost map, or `Es` at `Option` values), which `epochRec γl ε` contradicts;
+  `Expired`'s post gains the arm `⌜y.kind = .promote⌝ ∗ epochUnrec γl ε`; (ii) `Promote.spec` takes `xS3 → C` from the
+  server (its config and the named hypothesis) so that under S3 every promotion records its start, and `lessorTimeMuX`
+  gains `xS3 → dc ≠ nil → Es0 has ε` (then the seal mint always has the start, and `Promote`'s post loses the `¬ C`
+  arm under S3); (ii) looks smaller (no new ghost; `C`'s discharge moves from the server's floor lemma to `Promote`'s
+  call site). For the coordinator.
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact
