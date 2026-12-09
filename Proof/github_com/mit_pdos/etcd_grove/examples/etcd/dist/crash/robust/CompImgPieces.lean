@@ -71,6 +71,7 @@ def compMemC (C : MemberCl) (id : w64) (γm : GName) (L : GooseLocalGS GF) (w : 
 def compImgPieces (C : MemberCl) (id : w64) (S : ImgPieces GF) : ImgPieces GF :=
   { S with
     rows := fun γm L w => compRestI (hG := ⟨G, atCtx L⟩) C id γm w.σ w.D w.S
+    protoI := fun γm L w => slotProtoI (hG := ⟨G, atCtx L⟩) C id γm w.S
     memK := fun γm L => compMemK C id γm L
     memC := fun γm L w => compMemC C id γm L w }
 

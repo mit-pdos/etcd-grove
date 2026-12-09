@@ -501,6 +501,20 @@ no realization record (`I_comp` is proving-3's). Proved over named hypotheses:
   with `bootstrap`'s restart branch over the stores as a premise `bootRestart`). Not provable until `NewServer.specCase`
   has a component custody case (F-C1, needs new text in `srvMemberDir`, paused). Map: `/shared/tmp/ps2/m4/laws/NOTES.md`.
 
+**`memBootImg.law` proved** (n4, branch `robust-scaffold-membootimg/2026-12-09`), `CompImgPieces.lean` (defs, no
+`sorry`; axioms `propext`/`choice`/`Quot.sound`):
+- `compImgPieces C id S`: any store pieces `S`, with `I_comp`'s member-level pieces:
+  - `rows` = `compRestI`;
+  - `memK` = the cluster's facts, the id facts (`memberSlotIds` minus the snapshot location) and raft's crash token;
+  - `memC` = the image rows, raft's state at `w.S`, the armed vacancy, the registry at `γm`, and `slotCode`'s rows minus
+    the custody, at raft names `{C.γ with reg := γm}`.
+- `memBootImg_law_holds C id S (Hcok : memberClOk C)`. It uses `memberRestartFacts_alloc`, `nodeVacant_arm` (the raft
+  part of `srvCrashImage_splitK`; the other rows are in `compRestI`, so no new split lemma is needed) and
+  `idKeyFact_pfxOk`.
+- Provisional, as `compKeep`/`compCode`: the crash names of `memK`'s token and `memC`'s vacancy are separate `∃`s. The
+  two credits go unused.
+- Tiers: the law's statement names SlotRealize's `slotProtoI`, and the proof uses `idClusterN_sub_robustMask`. So the
+  fix to RestartLaws' defs→linking import has to move those (and `walN_sub_robustMask`) into a defs module.
 ## SCAFFOLD-wal-restart (M4-A, branch `robust-m4-wal/2026-12-09`): the WAL's restart operations over the store
 
 `robust/WalRestart.lean`, `robust/WalRestartOps.lean`. **No `sorry`, no `axiom`**; built on the VM over `0e1fa37c99`.
