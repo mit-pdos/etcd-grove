@@ -612,7 +612,7 @@ Proved:
 - `dataRecoverAbs d j` (the recovery rename `<j>.snap.db` → `db`: `db := snaps[j]`), `dataRenPend` (the rename before
   `syncDir` as a pending commit), `dataAbsCrash_ren` (its crash keeps the old `db` or the image), `dataRecoverAbs_some`,
   `dataRecoverAbs_rest`. Pure.
-- `DataN.regen c γdb γk` and its projection lemmas.
+- (`DataN.regen` removed after D2: `γdb`/`γk` are `DataG`'s; `dataBoot_born` reads the payload off `dataCarry`, D1.)
 - **`dataBoot_born L c cl d D (hdb : d.db = some D) (hD : D ≠ ∅) E`**: at `atCtxD L`,
   `dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv c.R -∗ cl.KBc D D ={E}=∗
    ∃ γdb γk γt g, isDataStore (c.regen γdb γk) cl g γt ∗ token γt ∗ dataPinNone (GName × Ino) g.γpk ∗
