@@ -202,6 +202,18 @@ ask callers for no particular ghost resource.
 None of them is the applier, `srvUberOn`, or any of the seven moved axioms. So the premise is discharged by verified code,
 not assumed.
 
+**Exact claim (E #84 7547502509, option (ii); checked in Lean on both sides).** The four preconditions are equivalent
+before and after whenever the clock extension is present: `isPkgInit P ⊢ isPkgInit apply` (`iintro #H; solve_pkg_init`,
+P = the axiom's own top-level package: `etcdserver` for leaseTimeToLive/rangeStream, `etcdhttp` for NewPeerHandler_dist,
+`etcdstart` for Serve_dist), then `srvUberOn_of_kit srv_uber_kit_on`. `srvUberOn s` sits only under `∃`s inside `∗`, at
+the top-level `s`. Without the clock, neither the old nor the new `srvUberOn` is derivable from a proved fact, and the
+axioms ask the same of such a caller, before and after.
+- Scratch check (compiled at `f9fbe7d457`, then removed from the tree): `notes/coord03/uber-redundancy-check.lean` on this branch.
+- Lean side: at lean `3383ddb99a`, `srvUberOn_of_kit` (`UberKit.lean:62`) and `srv_uber_kit_on` (`Results.lean:1905`,
+  the same clock instances) are proved theorems of the same shape.
+- Not changed here: none of the four statements carries the clock instances, though they stand for code calling
+  `time.Now`. That predates (B) and is an M6 review item ("§13.7 axioms: clock instances").
+
 ## 5. `etc/tcb-collections/d6-a5-link.txt` (option (A), E #84 7541023855)
 
 The criterion "no axiom mentions the link's names" is relaxed for the four §13.7 axioms only. The comment is updated, and
