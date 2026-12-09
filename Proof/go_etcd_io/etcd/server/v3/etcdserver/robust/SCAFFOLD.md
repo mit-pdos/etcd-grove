@@ -204,6 +204,14 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   - The flip also removes a double spend at a restart. `walStoreR_handle` folded `walHandleStepK.law`'s `walHistH`
     into the born arm, while theorem A's restart chain routes the same resource to the server's `.handle` row
     (`InvCrashImage.lean:873`, `srvWalRow_filesHandle`). Under the flip, `walStoreR_handle` returns it to its caller.
+  - **Done (walarm step 2, 2026-12-09).** `walRep h`'s born arm is `walLentAt h md m ∨ closed`. The lent arm,
+    `walLentAt`, is the lent marker: `walSyncedLb … m` and `h.md = md ∧ ∃ id cid, md = walMetaEnc id cid`, with no
+    `walHistH` and no claim on the current history. `WalStore`'s docstring states finding A: while the history is lent,
+    the store's `w` keeps the value it had when it lent it. `walRep_crash` hands a lent arm back, with the crash view
+    and the next generation's tokens, as its second disjunct; `walRepR_born_crash` (`WalBornCrash.lean`) crashes it.
+    `walStoreR_handle` now returns `walHistH h (walRestartHist o.Hs) true` in its post, as does `walOpenPost`
+    (`WalRestartBootOps`), and builds the lent arm. `rnDurInvK` and theorem A's cone are unchanged: the WAL store
+    modules' importers are the robust prototype modules only (`etc/importers.py`).
 
 ## `Abs.lean` (pure): no `sorry`
 
