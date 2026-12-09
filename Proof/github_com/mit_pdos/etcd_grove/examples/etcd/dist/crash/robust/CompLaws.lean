@@ -188,7 +188,7 @@ abbrev memBootFK.law (DcF : DataN → DataG → GName → IProp etcdDistGF) (C :
   ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (ρ : ReqNames) (r : GName) (w : WalAbs),
     N.c.dd = cfg.DataDir' → memberNmOk C.γk ρ → ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ (compFirstRows n.a N.c.dd ∨ emp) -∗ nodeVacant C.γ.cl id -∗
+    (⊢ (compFirstRows n.a N.c.dd ∨ compLeftRows n.a N.c.dd) -∗ nodeVacant C.γ.cl id -∗
       ghostMapAuth r 1 (∅ : GMap Loc MemStorNamesRec) -∗
       ghostVar n.γw (1 : Qp).half w -∗ Perennial.EtcdGrove.Robust.walHdlP n.γhw -∗ DcF N.c n.g n.γs
       ={⊤ \ ↑memberRobustN}=∗
