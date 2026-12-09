@@ -1165,3 +1165,14 @@ modes. Hypotheses: `bootRestartG.callees`, `walHandleStepK.law`, `existNamed.law
 (`specRestartAtM` at `bootFwL` of the store). It reaches DATA's `sorry`s (`dataOpenGlue`, `dataRecLaw`, D9b).
 Open for the lead (`/shared/tmp/ps2/m4/bt/asm.md`): `compKeepX`/`compCodeX`'s WAL rep is `RP.Rw … ∗ compWalLife …`, the
 lens's is `walRepR` exactly; `hBack` needs `recoverSnapshot.specAtM` at `bootFwL`; P-C4 (what `compK.dir` must hold).
+
+## M4 P-C6 (branch `robust-m4-bt-fresh/2026-12-09`): `compK`'s `.fresh` arm, `RestartComp.lean`/`RestartGlue.lean`
+
+Defs tier, no `sorry`, no `axiom`. `compK c n rows Bt BtF SW SW'` (new: the data store's names `c : DataN`, which
+`compPK` takes from `N.c`; the first-start contract `BtF`). `dir … (.fresh cs)` is `memBootFK.law`'s rows (ef884709ef)
+one to one: `(compFirstRows n.a c.dd ∨ emp) ∗ nodeBoot γ.cl srvClusterN γ.vs cs id ∗ nodeVacant γ.cl id ∗
+memStorRegAuth ∅ ∗ (∃ w, walRWF n.γw n.γk n.γhw w none) ∗ dataCodeF c n.g ∗ SW n.γs` (proving-3's rulings 7561178370:
+no `raftState init`/`snap.dirFresh`, the WAL crash token in the store's fresh arm; the leftovers become `compFirstRows ∨
+compLeftRows` with the law). `boot … (.fresh cs) := BtF …`, `bootFirstK.law BtF` (hypothesis, `bootRestartK.law`'s
+twin). Proved: `memBootFK_compPK` (over the new hypothesis `compSWAlloc.law srvK SW`: the keep slot allocated with its
+token and code's writer), and `newServerR_of_specCaseComp` rethreaded. Notes: `/shared/tmp/ps2/m4/bt/fresh.md`.

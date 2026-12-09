@@ -457,7 +457,18 @@ def compPK (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etc
     (compK (hG := ⟨G, atCtx L⟩) N.c n (rows L) (Bt L) (BtF L) (SW L) (SW' L)).dir ρ.rd.raft.raft ρ id dd dsd
   srvK := srvK
 
+/-- (P-C6) **The run's keep slot allocated at its "before `newRaftNode`" arm** (hypothesis on `compPK`'s parameters
+`srvK`/`SW`, which stay parameters until `NewServer`'s component case is proved): at a first start's boot, a fresh
+name `γs` with the slot `srvK L N γs`, its token, and code's writer `SW L γs`. With it, `compPK` discharges
+`memBootFK.law` (`memBootFK_compPK`, `RestartGlue.lean`). -/
+abbrev compSWAlloc.law (srvK : GooseLocalGS etcdDistGF → CompN → GName → IProp etcdDistGF)
+    (SW : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF) (N : CompN),
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    (⊢ |={⊤ \ ↑memberRobustN}=> ∃ γs : GName, srvK L N γs ∗ token (GF := etcdDistGF) γs ∗ SW L γs)
+
 -- `newServerR_of_specCaseComp` (M4-C2): proved in `RestartGlue.lean`.
+-- `memBootFK_compPK` (P-C6): proved in `RestartGlue.lean`.
 
 end nsK
 

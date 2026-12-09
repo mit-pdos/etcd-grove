@@ -16,6 +16,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Mem
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.ClusterStartC
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DeploymentClass
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberDirLaws
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompLaws
 
 @[expose] public section
 
@@ -391,6 +392,36 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   isplitl [Hlr]
   · iexact Hlr
   iExactEq Hcca <;> rfl
+
+/-- (P-C6) **`compPK` discharges `memBootFK.law`**: its `.fresh` arm is the law's rows one to one, at the request
+names' raft names `{C.γ with reg := r}`, with the run's keep slot from `compSWAlloc.law`. -/
+theorem memBootFK_compPK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+    (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
+    (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
+    (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
+      SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
+    (BtF : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
+      SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
+    (srvK : GooseLocalGS etcdDistGF → CompN → GName → IProp etcdDistGF)
+    (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF)
+    (hSWA : compSWAlloc.law srvK SW) :
+    memBootFK.law C cfg id (compPK cl walA id dd rows Bt BtF srvK SW SW') := by
+  intro L N n ρ r w hdd hnm hraft hau
+  -- (the kernel note above) the generation split into its fields before the update
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  iintro Hrows Hnb Hnv Hreg Hwf Hdc
+  imod (hSWA ⟨fl, lc, nh, gs, th, cr⟩ N) with ⟨%γs, Hk, Ht, Hsw⟩
+  imodintro
+  iexists γs
+  simp only [compPK, compK]
+  rw [hraft]
+  iframe Hk Ht
+  iframe Hrows Hnb Hnv Hdc Hsw
+  isplitl [Hreg]
+  · unfold memStorRegAuth
+    iexact Hreg
+  iexists w
+  iexact Hwf
 
 end nsK
 
