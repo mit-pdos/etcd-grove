@@ -1247,6 +1247,8 @@ theorem dataBody_crash_moved : dataBodyCrashAt (GF := GF) (G := G) .moved := by
   have hnM : namesIn (namesOf V' jm (.except [])) [go!".touch", go!"snap"] := by
     intro b hb; rw [namesOf_except_cur', eM'] at hb; exact hn2 b hb
   -- the name `db` and the backend file
+  iunfold dataDbNameV at Hdn
+  icases Hdn with ⟨Hdn, -⟩
   iunfold dataDbName at Hdn
   icases Hdn with ⟨-, %h, Hn, #Hnc⟩
   imod nameCrash_crash Q (atCtxD L) (atCtxD L') (D2 ++ (D1 ++ D)) tt V' c.R J go!"db" (DFrac.own (1 : Qp).half) h
@@ -1338,7 +1340,7 @@ theorem dataBody_crash_run (o : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.ru
   subst hSc
   simp only [dataBodyAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb
-  icases Hb with ⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, Hborn, Hix, Hsp, Hdn, Hbk, -, Hγ, Hsnaps⟩
+  icases Hb with ⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, Hborn, Hix, Hsp, Hdn, Hbk, Hγ, Hsnaps⟩
   obtain ⟨hdbt, hrd, hx1, hx2, hlvl, hlvc⟩ := htie
   have hx : x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc := ⟨hx1, hx2⟩
   icases dataH_sh (hG := ⟨G, atCtxD L⟩) c cl g $$ HH with #Hsi
@@ -1349,6 +1351,8 @@ theorem dataBody_crash_run (o : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.ru
   have tDm : WalFs.TDesc V'.now jd jm := .step jd _ jm .refl h1
   have tDJ : WalFs.TDesc V'.now jd J := .step jm _ J tDm h2
   -- the name `db` and the backend file
+  iunfold dataDbNameV at Hdn
+  icases Hdn with ⟨Hdn, -⟩
   iunfold dataDbName at Hdn
   icases Hdn with ⟨-, %h, Hn, #Hnc⟩
   imod nameCrash_crash Q (atCtxD L) (atCtxD L') D tt V' c.R J go!"db" (DFrac.own (1 : Qp).half) h (durNamed i0) ⊤ (by simp)
@@ -1434,7 +1438,7 @@ theorem dataBody_crash_ropen : dataBodyCrashAt (GF := GF) (G := G) .ropen := by
   subst hSc
   simp only [dataBodyAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb
-  icases Hb with ⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, Hborn, Hix, Hsp, Hdn, Hbk, -, Hγ, Hsnaps⟩
+  icases Hb with ⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, Hborn, Hix, Hsp, Hdn, Hbk, Hγ, Hsnaps⟩
   obtain ⟨hdbt, hrd, hx1, hx2, hlvl, hlvc⟩ := htie
   have hx : x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc := ⟨hx1, hx2⟩
   icases dataH_sh (hG := ⟨G, atCtxD L⟩) c cl g $$ HH with #Hsi
@@ -1445,6 +1449,8 @@ theorem dataBody_crash_ropen : dataBodyCrashAt (GF := GF) (G := G) .ropen := by
   have tDm : WalFs.TDesc V'.now jd jm := .step jd _ jm .refl h1
   have tDJ : WalFs.TDesc V'.now jd J := .step jm _ J tDm h2
   -- the name `db` and the backend file
+  iunfold dataDbNameV at Hdn
+  icases Hdn with ⟨Hdn, -⟩
   iunfold dataDbName at Hdn
   icases Hdn with ⟨-, %h, Hn, #Hnc⟩
   imod nameCrash_crash Q (atCtxD L) (atCtxD L') D tt V' c.R J go!"db" (DFrac.own (1 : Qp).half) h (durNamed i0) ⊤ (by simp)
@@ -1527,6 +1533,8 @@ theorem dataBody_crash_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.ren
   have tDm : WalFs.TDesc V'.now jd jm := .step jd _ jm .refl h1
   have tDJ : WalFs.TDesc V'.now jd J := .step jm _ J tDm h2
   -- the name `db`: the old file or the new
+  iunfold dataRenNameV at Hdn
+  icases Hdn with ⟨Hdn, -⟩
   iunfold dataRenName at Hdn
   icases Hdn with ⟨-, %h, Hn, #Hnc⟩
   imod nameCrash_crash Q (atCtxD L) (atCtxD L') D tt V' c.R J go!"db" (DFrac.own (1 : Qp).half) h (durOldNew i0 is) ⊤ (by simp)

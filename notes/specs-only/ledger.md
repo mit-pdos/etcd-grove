@@ -28803,4 +28803,13 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   of `osCallPerm` at the snapshot directory's key, `RootsOk`, the path facts), split from the crash handler's whole call
   permission by `dataSnapOpen`; `dataBoot_born` splits the claim, the body keeping `½` with the promise, code getting
   `nameAtFQJ (backendPathOf dd) srvRowShare i0 J` (the snapshot directory's path from the durable spine at `discard`).
+- **D9 (a visible phase; proving-2's request "D8", M4 Bt-DATA `538e34ea06`).** Defect: the client cannot see the
+  body's sub-state (`run false`, `ropen`, `ren j`, `run true`), so its open, recovery and post steps (`dataOpen0`,
+  `dataRecLaw`, `dataPostRun`) cannot open the store and know which arm they find, nor that the body's `(J, i0)` is
+  the one of code's `nameAtFQJ` (D8). Also (D5's): `run o`/`ropen` pinned the generation's one-shot `γk` at `some i0`,
+  which a recovery rename (`ropen` at the renamed inode `is`) cannot meet. Change: `DataG.γv`, a view `(ph, J, i0)`
+  (`DataView`) in halves (`dataView`, `walRW`'s shape): the body's half in every arm (`dataDbFirst`, `dataDbOpened`,
+  and `dataDbNameV`/`dataRenNameV` beside the name's half; `ren j` at the renamed inode), the client's from
+  `dataBoot_born` at `(run false, J, i0)`, the `(J, i0)` of code's `nameAtFQJ`; `dataView_agree`/`dataView_update`.
+  `γk` leaves `run o` and `ropen` (kept by `opened`/`moved`, the first start's one-shot).
 - **Decision:** prototype on the scaffold branch for #92 M4 (lead, 2026-12-09).
