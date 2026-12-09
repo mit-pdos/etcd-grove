@@ -406,6 +406,52 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
   it back through `rnDurK_crash.law`'s callback; `w′` is recomputed from its prefix `Hc`, and `walAbsCrash w w′` is a
   lemma (`WalBornCrash.lean`, n4, with n4b's born-arm change). This is the coupling note's §3.1.
 - (d) `imageFacts` in `memberInvR`'s born arm: H7. D1-D6 (M4-B): n2os.
+- **Decision (c), continued (n4, 2026-12-09; findings A and B coordinator-approved).** The lent history's pure part is
+  `WalReads.lean`. `walReadsOf Hs` is the abstract history, one entry per op: what each prefix reads. `walAbsOfHist md Hs n`
+  is the recomputed state. `walAbsOfHist_crash` is the crash step.
+  - (A) While the history is lent, the store's `w` stays at its birth value. A crash's `w′` is recomputed from the
+    history raft lends to `rnDurK_crash.law`'s callback. `walAbsCrash` holds against `walAbsOfHist md Hs n`, not against
+    the store's `w` (correction to condition 3). The facade's crash leaves `ds′` free; the disk needs only `absOf w′`.
+  - (B) `walRepC`'s saved arm and n4b's closed disjunct state `c :: H = walReadsOf Hs ∧ walRead Hs = some σ`, not
+    `walHistAbs`. Raft guarantees reads only of prefixes at or above the synced mark (`CrashReadsHold`).
+- **I_comp_crash's additions (n4, branch `robust-scaffold-crash/2026-12-09`, lead-approved):**
+  - **`CompP.srvK L N γs`** is the run's keep slot, with its token at `n.γs` in `keep`. Raft's durability (`srvDurKeep`)
+    and the WAL area's keep (`srvWalKeep`: `walInv` is allocated at `wal.Open`, inside `NewServer`) are allocated after
+    (2) fixed `keep`, so `keep` holds them through this slot, as `I_slot`'s `srvKeepInv` does. Its crash law is
+    `compSrvCrash.law` (`CompLaws.lean`), with three arms:
+    - durable: `srvDurKeep ∗ srvWalKeep`;
+    - before `newRaftNode`: `raftState S ∗ nodeCrashTok`;
+    - unborn, raft never started: `nodeCrashTok`.
+
+    The bare `nodeCrashTok` left `keep` for the slot's arms. In the non-durable arms the WAL store is closed or fresh,
+    so its crash (`walRepR_closed_crash`) must not need `walInv`.
+  - **`compWalLife γwf w`** wraps the WAL store's representation in `keep`/`code` (`walRepR … w ∗ compWalLife N.γwf w`):
+    the store's half of `walFresh` at `w.fresh?`, or `walSaved` once born. n4b's fresh-side ops (Create, the first
+    `Save`'s write, its sync) move it in the same store update.
+  - **`compX.unborn`** gains the fresh snapshot map (`ghostMapAuth γd 1 ∅` at `C.γ.snapLoc id`), so `memberInvR`'s
+    not-born arm holds it. A crash of a member not born gives `slotProtoF`'s map back from there.
+  - **Credits.** The crash spends `1 + 4`: `dataBody_crash` 3, opening `memberInvR` 1, `rnDurK_crash.law` 1, against
+    the facade's `£ 1`. F10 (coordinator-approved, the lead's) sets the facade's `crash.law` pre at `£ 5`. Until it
+    lands, `compCrashCredits.law 4` stands in for it: a hypothesis, FALSE AS STATED, which `I_comp_laws` passes as `sorry`
+    at its one spot.
+  - **A birth by the crash.** A pending birth can crash into a birth: Go writes the first `Save`, does not sync it,
+    crashes, and the restart reads WAL and backend as an image. Then the data crashes fresh while the WAL is born.
+    `compDiskI` is unchanged. Instead the data side converts, under `dataBirthCrash.law` (n2os's to discharge): a
+    PLACEHOLDER, not provable as stated, for two reasons.
+    - The fresh carry has no `KBc`; D1b adds it.
+    - A durably empty backend is reachable after the first `Save`: the meta bucket's commit is batched. n2os's option
+      (A) is a `placed` stage of `DbFresh`.
+  - **`I_comp_crash`'s hypotheses** (and `I_comp_laws`'): `compSrvCrash.law`, `compKBRows.law`, `rnDurK_crash.law`,
+    `dataBirthCrash.law`, and `compCrashCredits.law 4` (that last one only in `I_comp_crash`).
+- **P-C2 rev. 2 (proving-2's CompRN alignment, coordinator-approved; applied with the crash additions by n4).**
+  - `CompRN` (now with `γs`) moved to `CompRealize.lean`.
+  - `CompP.dirC` takes `n : CompRN`, and `compKeep`/`compCode`/`compKeepX`/`compCodeX` bind `n`.
+  - `compPK` takes `srvK` (an explicit parameter until the custody supplies it).
+  - Changes to proving-2's laws, **applied by n4** (proving-2 rebases onto them):
+    - `walBootR.law` takes the member's lifecycle name `γwf`, the birth's `md` and `walSaved γwf md`. It returns the
+      store with the `compWalLife` wrapper and code's restart phase `o`.
+    - `memBootR.law` takes the stores' names `n`. It allocates the slot's name `γs` and returns
+      `P.srvK L N γs ∗ token γs` in place of `nodeCrashTok`, and `P.dirC` at `{ n with γs }`.
 
 `I_comp C cfg id P : MemberDiskI` (`Proof/github_com/.../dist/crash/robust/CompRealize.lean`, defs tier: it does not import
 the linking `SlotRealize`, whose `slotProto`/`slotDirOf` it copies as `compProto`/`compDirOf`). Over the WAL store
@@ -438,7 +484,7 @@ running) and `memberInvR` (at `compX`). Theorem A' and the facade are unchanged:
   | `I_comp_first` | `.fresh` (the start) | n4b (WAL `none`) + n2os (data `first` at no directory) |
   | `I_comp_boot_fresh` | (2) `.fresh` | n4b (WAL fresh side) + n2os (data `first`, `isDataStore`'s allocation) |
   | `I_comp_boot_image` | (2) `.image w` | proving-2 (`RestartLaws.lean`) |
-  | `I_comp_crash` | (3) | n2os (`dataBody_crash`) + n4b (`walRep_crash`) + `memberInvR`'s crash (H7 lead) |
+  | `I_comp_crash` | (3) | n4 (assembly, branch `robust-scaffold-crash`), over n2os's `dataBody_crash`/`dataBirthCrash.law`, n4b's closed crash, n4's `WalBornCrash` |
   | `I_comp_restCrash` | (5) | n2os + n4b (`walRepC`, `dataIdle` at rest across a crash) |
   | `I_comp_newServer_fresh` | (4) `.fresh` | n4 / M4 (needs `P.dirC`) |
   | `I_comp_newServer_image` | (4) `.image w` | proving-2 (`RestartLaws.lean`) |
