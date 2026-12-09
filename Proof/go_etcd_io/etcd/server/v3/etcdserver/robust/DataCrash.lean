@@ -1395,6 +1395,138 @@ theorem dataBody_crash (ph : DataPh) : dataBodyCrashAt (GF := GF) (G := G) ph :=
   | moved => exact dataBody_crash_moved
   | run o => exact dataBody_crash_run o
 
+/-! ### A crash that leaves a pending birth born (D1b, `dataBirthCrash`) -/
+
+/-- **A settled whole claim makes one step of a durable spine**: the claim's name `c` split off, its fraction
+discarded, its crash promise at the committed bound `0` (every crash leaves a settled claim's names as they are). -/
+theorem osSpineDur_settled_cons (L' : GooseLocalGS GF) (R : Roots) (j J : Ino) (c : GoString) (cs : List GoString)
+    (J' : Ino) (h : NamesH) (hset : namesSettled j h) (hc : h.cur !! c = some (.dir J)) (E : CoPset)
+    (hE : ↑osShN ⊆ E) :
+    ⊢ osSharedInv (L := atCtxD L') R -∗ osCommitLb (L := atCtxD L') 0 -∗
+      osNames (L := atCtxD L') j (.except []) (DFrac.own 1) h -∗
+      osSpineDur (hG := ⟨G, atCtxD L'⟩) J cs J' ={E}=∗ osSpineDur (hG := ⟨G, atCtxD L'⟩) j (c :: cs) J' := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
+  iintro #Hsh #Hlb Hn Hs
+  have hb : (NameSet.except ([] : List GoString)).inter [c] = .only [c] := by simp [NameSet.inter]
+  have hsp := osNames_split (L := atCtxD L') R j (.except []) [c] h hE
+  rw [hb] at hsp
+  imod hsp $$ Hsh Hn with ⟨H1, -⟩
+  imod crashK.osNames_persist j (.only [c]) _ _ $$ H1 with #H1
+  imodintro
+  rw [osSpineDur_cons]
+  iexists h.restrict j (.only [c]), J
+  iframe H1 Hs
+  have hmem : (NameSet.only [c]).Mem c := by simp [NameSet.Mem]
+  isplitr
+  · ipureintro
+    show restrictN (.only [c]) h.cur !! c = some (.dir J)
+    rw [restrictN_lookup _ _ _ hmem]; exact hc
+  iunfold nameCrash
+  iexists 0
+  iframe Hlb
+  ipureintro
+  intro K _
+  rw [NamesH.valAfter_restrict h j (.only [c]) K c hmem, hset K c, hc]
+
+/-- (D1b, 2026-12-09) **A crash that leaves a pending birth born, on the data side** (`dataBirthCrash.law` of
+I_comp_crash): the WAL's first `Save` written (`phaseOk (.pending md) b`: the backend's stage `D` not empty, `NewServer`'s
+committed buckets) and kept by the crash, the data component's fresh outcome (`dataIdle … false`, `dataCarry … false`)
+with the member's lifecycle half `b`. The two halves agree and make the birth (`dataBorn`); the carry's stage keeps the
+phase (`freshTie_crashK`), so the outcome's `db` is `some D` with `D ≠ ∅`, which refutes every arm of the fresh rows
+without a `db` file and gives the payload (`dataKBLeft`); the settled whole claims give the durable spine and the name
+`db` (`osSpineDur_settled_cons`), the file the settled `dataBkLeft`. Nothing else is taken. -/
+theorem dataBirthCrash (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' : DataAbs) (md : WalMeta)
+    (b : DbFresh) (hk : phaseOk cl.C (.pending md) b) (hfs : ∃ cx, theFs GF = some cx) (E : CoPset)
+    (hE : ↑osShN ⊆ E) :
+    ⊢ osSharedInv (L := atCtxD L') c.R -∗ dataIdle L' c cl false d' -∗ dataCarry L' c cl false d' -∗
+      dataFresh (hG := ⟨G, atCtxD L'⟩) c.γf (1 : Qp).half b ={E}=∗
+      dataIdle L' c cl true d' ∗ dataCarry L' c cl true d' ∗ dataBorn (hG := ⟨G, atCtxD L'⟩) c.γf := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
+  iintro #Hsh Hidle Hcar Hfm
+  iunfold dataCarry at Hcar
+  isimp only [Bool.false_eq_true, ↓reduceIte] at Hcar
+  icases Hcar with ⟨⟨⟨%b0, Hf0, %htie⟩, HKL⟩, Hx, Hs⟩
+  iunfold dataFresh at Hf0 Hfm
+  icases dghostVar_agree c.γf _ _ _ _ $$ Hf0 Hfm with %hb
+  simp only [Option.some.injEq] at hb
+  subst hb
+  obtain ⟨b', hft', himp⟩ := htie
+  obtain ⟨D, rfl, hD⟩ := himp _ hk
+  obtain ⟨-, hout, -, -⟩ := hft'
+  iunfold dataIdle at Hidle
+  icases Hidle with ⟨%hp, Hidle⟩
+  have hdb : d'.db = some D := by
+    rcases hout with h | h
+    · exact h
+    · rw [hp] at h; cases h
+  -- the birth
+  imod dghostVar_update_halves (none : Option DbFresh) c.γf _ _ $$ Hf0 Hfm with ⟨H1, -⟩
+  imod dghostVar_persist $$ H1 with #Hborn
+  -- the payload
+  iunfold dataKBLeft at HKL
+  icases HKL with (%hz | ⟨%D2, %hD2, HK⟩)
+  · iexfalso; ipureintro; rw [hdb] at hz; exact hD hz
+  rw [hdb] at hD2
+  cases hD2
+  -- the rows
+  isimp only [Bool.false_eq_true, ↓reduceIte] at Hidle
+  iunfold dataIdleFresh at Hidle
+  icases Hidle with ⟨%jd, %h, %blank, %hjd, Hjd, -, -, Hm⟩
+  icases Hm with (%hm0 | ⟨%jm, %hm, %hjm, Hjm, Hmi⟩)
+  · iexfalso; ipureintro; have h0 := hm0.2.2; rw [hdb] at h0; exact hD h0
+  iunfold dataMemberIdle at Hmi
+  icases Hmi with ⟨-, -, Hs1⟩
+  icases Hs1 with (%hs0 | ⟨%js, %hs, %hjs, Hjs, Hsdb, Hkeep⟩)
+  · iexfalso; ipureintro; have h0 := hs0.2.2; rw [hdb] at h0; exact hD h0
+  iunfold dataSnapDbIdle at Hsdb
+  icases Hsdb with (%hn | ⟨%i, %hi, Hf⟩)
+  · iexfalso; ipureintro; have h0 := hn.2; rw [hdb] at h0; exact hD h0
+  ihave Hbk : iprop(dataBkLeft L' i D) $$ [Hf]
+  · isimp only [hdb, Option.getD_some] at Hf
+    icases Hf with (⟨%h0, -⟩ | Hf)
+    · iexfalso; ipureintro; exact hD h0
+    iunfold dataDbLeftAt at Hf
+    iunfold dataBkLeft
+    icases Hf with (⟨Hc, -⟩ | ⟨-, Hs'⟩)
+    · iright; unfold bbolt.fileHoldsMDurCI; ileft; iexact Hc
+    · ileft; iexact Hs'
+  imod osCommitLb_zero (L := atCtxD L') with #Hlb
+  ihave Hs0 : iprop(osSpineDur (hG := ⟨G, atCtxD L'⟩) js [] js) $$ []
+  · rw [osSpineDur_nil]; ipureintro; rfl
+  imod osSpineDur_settled_cons L' c.R jm js go!"snap" [] js hm hjm.2 hjs.1 E hE $$ Hsh Hlb Hjm Hs0 with Hs1
+  imod osSpineDur_settled_cons L' c.R jd jm go!"member" [go!"snap"] js h hjd.2 hjm.1 E hE $$ Hsh Hlb Hjd Hs1
+    with Hs2
+  imodintro
+  isplitl [Hs2 Hjs Hbk Hkeep]
+  · iunfold dataIdle
+    simp only [↓reduceIte]
+    isplitr; · ipureintro; exact hp
+    iunfold dataIdleBorn
+    iexists jd, js, i, D
+    isplitr; · ipureintro; exact ⟨hjd.1, hdb⟩
+    iframe Hs2 Hbk Hkeep
+    iunfold dataDbName
+    isplitr; · ipureintro; exact hfs
+    iexists hs
+    iframe Hjs
+    iunfold nameCrash
+    iexists 0
+    iframe Hlb
+    ipureintro
+    intro K _
+    unfold durNamed
+    rw [hjs.2 K go!"db"]; exact hi
+  isplitl [HK Hx Hs]
+  · iunfold dataCarry
+    simp only [↓reduceIte]
+    isplitl [HK]
+    · isplitr; · iunfold dataBorn; iexact Hborn
+      iexists D
+      iframe HK
+      ipureintro; exact hdb
+    iframe Hx Hs
+  iunfold dataBorn; iexact Hborn
+
 end crash
 
 end Robust

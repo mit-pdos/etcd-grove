@@ -707,4 +707,5 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
   `phaseOk_firstWrite` takes `D ≠ ∅`). `dataKBLeft cl d` (`⌜d.db.getD ∅ = ∅⌝ ∨ ∃ D, ⌜d.db = some D⌝ ∗ KBc D D`) is in the
   fresh carry and the `first` body; `dataRec_crash` keeps the payload (as `dataBk_crash`), the `opened`/`moved` crashes
   carry it. `dataDbLeftAt`'s `blank` arm holds `fileHoldsMDurS` (was `fileHoldsMDur`): `dbKeepF_crashD` and the
-  `opened`/`moved` crashes give it (`fileHoldsMDurC_S`). Next: `dataBirthCrash` (the law, proved).
+  `opened`/`moved` crashes give it (`fileHoldsMDurC_S`). `dataBirthCrash` (DataCrash.lean, proved: `dataBirthCrash.law`'s
+  discharge, premise `phaseOk (.pending md) b`, no `bornCerts`) and its helper `osSpineDur_settled_cons`.
