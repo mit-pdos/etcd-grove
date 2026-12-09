@@ -341,6 +341,12 @@ One entry per defect, newest first, in this format:
   - The second disjunct holds from the unlink to the `Fsync`, at `blank = true`. N8's flip takes the first, from N3's
     post `x < n'`.
 - **Decision.** Approved with rev. 5 (coordinator-E #84 7505383888: "the H7 specs are approved").
+- **Done** (n4b, 2026-12-08, branch `nomode-n3-h7-n4b` a04215dc2b, full VM build green, tier ok, TCB exactly the
+  approved 37): `dbWritesBelow`/`dbUnlinksAbove`/`dbDurOk` in `DbKeep.lean`; `dataDbRow`'s `false` arm is
+  `(⌜dbDurOk js hs n blank⌝ ∗ dbKeepF js hs n blank) ∨ (⌜blank = false⌝ ∗ dbOpenF …)` (the `dbKeepF` arm only,
+  h7-n4-specs:317). Allocation: `memberLeft0`'s snapshot claim gains `hs.ents = []` (a new generation's claim,
+  `namesOf` at an empty log, `DataLeftCrash`), so `dbWritesBelow js hs 0` holds vacuously (`MemberSlotAlloc`); the
+  crash consumer (`dataLeft0_crashG`'s `db` step) drops the conjunct.
 
 ## 2026-12-08: hNS H7 N6 rev. 5: `walCreateEnd` without `b` (pre and post `emp`); `wal.Create.specFresh` deleted in H7's change, `WalTester`'s `Boot` on the canonical spec (proposed, after coordinator-E #84 7505085606; awaiting OK)
 
