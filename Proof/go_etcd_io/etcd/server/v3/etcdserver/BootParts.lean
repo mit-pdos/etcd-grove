@@ -27,7 +27,7 @@ The states:
 §7.3; "a proof takes a linked lemma as a law", CLAUDE.md). Each is true of Go:
 
 - `bootFs.touchData.law`: **proved** (2026-11-23), `bootFs.touchData_law_holds` (`BootFsLaws.lean`), from
-  `TouchDirAll.specExisting` (an existing directory; proved, `TouchDirAll.wp_proofExisting`) and the slot's
+  `TouchDirAll.spec` (`.dir`) (an existing directory; proved, `TouchDirAll.wp_proof`) and the slot's
   `dataAreaFresh`, which since then holds `Fs.osAboveInv` (the root's parent is synced above the roots) and
   the bound `d.length < 4096`;
 - `bootFs.touchMember.law`: `TouchDirAll.spec` covers it (`member` is absent in the data directory),

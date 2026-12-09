@@ -164,7 +164,7 @@ macro "bootRestart_torn_tail" : tactic => `(tactic| (
 theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
     (nt : Bool) {X : Type u} (Ph : X → GoString → IProp GF) (Tk : X → w64 → IProp GF)
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.specExisting (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -648,7 +648,7 @@ given back. -/
 theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
     (nt : Bool) {X : Type u} (Ph : X → GoString → IProp GF) (Tk : X → w64 → IProp GF)
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.specExisting (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -1134,7 +1134,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
 /-- **The core at the files not torn** (`walFilesR`), from `bootstrapBackend`'s spec (`specRestartAt_R`). -/
 theorem bootstrap.wp_proofRestartBranch
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.specExisting (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -1177,7 +1177,7 @@ theorem bootstrap.wp_proofRestartBranch
 (step 16 on the torn files). -/
 theorem bootstrap.wp_proofRestartBranchT
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.specExisting (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -1222,7 +1222,7 @@ theorem bootstrap.wp_proofRestartBranchT
 /-- **The core's second case at the files not torn** (`walFilesR`), from `bootstrapBackend`'s spec. -/
 theorem bootstrap.wp_proofRestartRecover
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.specExisting (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -1265,7 +1265,7 @@ theorem bootstrap.wp_proofRestartRecover
 `bootstrapBackend.specRestartT` (in place of `bootstrapBackend.tornObl`) and `bootstrapWALFromSnapshot.specTorn`. -/
 theorem bootstrap.wp_proofRestartRecoverT
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.specExisting (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)

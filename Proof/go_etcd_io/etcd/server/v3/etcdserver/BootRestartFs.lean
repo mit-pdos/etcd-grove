@@ -2,7 +2,7 @@
 (bootstrap restart S5, 2026-12-03, seventh session; #34's restart plan, `notes/bootstrap-restart-s5.md`) **`bootstrap`'s
 `TouchDirAll` of an existing directory on a restart** (`TouchDirAll(cfg.Logger, cfg.DataDir)` and `TouchDirAll(cfg.Logger,
 cfg.MemberDir())`): over `bootFs.restartDir d` (the crash contract's `srvRestartDirs`), from
-`fileutil.TouchDirAll.specExisting` at the program's file-extension instances (`backend.theFs`): an error, or the
+`fileutil.TouchDirAll.spec`'s `.dir` case (the caller lending itself half its claim) at the program's file-extension instances (`backend.theFs`): an error, or the
 directory with its `.touch` naming nothing (`bootFs.memberProbe d`, what `bootstrapCluster`'s restart arm takes of the
 member directory) and the above-root invariant (what `bootstrapSnapshot`'s restart arm takes). Lean-first; defs tier.
 -/
@@ -10,7 +10,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootRestartParts
-public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAllExisting
+public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll
 
 @[expose] public section
 
@@ -33,7 +33,7 @@ variable [sem : go.Semantics]
 naming nothing and the above-root invariant. -/
 theorem bootFs.restartDir_touch
     (hT : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.specExisting (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (d : GoString) (lg : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗
         bootFs.restartDir d }}
@@ -48,8 +48,20 @@ theorem bootFs.restartDir_touch
     iexfalso; iexact Hd
   rw [backend.onFs_some hfs]
   icases Hd with ⟨%R, %J, %dq, %hJ, %qc, %hlen, #Hos, #Hsh, #Hab, Hp, Hperm, Hn, Ht⟩
-  wp_apply hT lg R J d dq qc hJ hlen $$ [Hp Hperm Hn Ht] as %err ⟨#Hfe, Hp, Hperm, %hJ', Hn, -, %hn⟩
+  ihave Ht : WalFs.tmpEnt (GF := GF) (hJ.cur !! go!".touch") $$ [Ht]
+  · icases Ht with (%h0 | ⟨%i, %h0, Ht⟩)
+    · rw [h0]; unfold WalFs.tmpEnt; iempintro
+    · rw [h0]; unfold WalFs.tmpEnt; iexact Ht
+  icases (Fs.osNames_join J (.only [go!".touch"]) _ _ hJ (Qp.half_add_half 1)).2 $$ Hn with ⟨Hq, Hr⟩
+  ihave #HL := osNamesLend_own (GF := GF) J (.only [go!".touch"]) (1 : Qp).half (touchOk J)
+  have hT1 := hT lg R d (.dir J) dq qc (.only [go!".touch"]) (1 : Qp).half (1 : Qp).half hJ
+    (fun h' => Fs.osNames J (.only [go!".touch"]) (DFrac.own (1 : Qp).half) h') (fun _ _ => iprop(emp)) hlen
+    (Qp.half_add_half 1) (by simp [Fs.NameSet.Mem])
+  simp only [TouchAt.ino, TouchAt.base] at hT1
+  wp_apply hT1 $$ [Hp Hperm Hq Hr Ht] as %err ⟨#Hfe, Hp, Hperm, %hJ', Hq, Hr, -, %hn⟩
   · iframe; iframe #
+  ihave Hn := (Fs.osNames_join J _ _ _ hJ' (Qp.half_add_half 1)).1 $$ [Hq Hr]
+  · iframe
   cases err with
   | ok e =>
     iapply HΦ
@@ -67,7 +79,7 @@ theorem bootFs.restartDir_touch
       rw [backend.onFs_some hfs]
       iexists R, J, dq, hJ', qc
       iframe; iframe #
-      ipureintro; exact ⟨hlen, hn rfl⟩
+      ipureintro; exact ⟨hlen, hn.1 rfl⟩
     rw [backend.onFs_some hfs]
     iexact Hab
 
