@@ -358,7 +358,7 @@ abbrev ImgRowsK (GF : BundledGFunctors) := SrvRaft → ReqNames → w64 → GoSt
   arm holds, ruling 1, nor the data directory's path claim and call permission, which are `dataCodeF`'s),
   raft's boot token at the contexts `cs` and the vacancy, the registry at `γ.reg`, empty, code's WAL witness at the
   fresh phase `walRWF … w none` (`walBootF`'s client output; the store's fresh arm holds the WAL at rest and the crash
-  token, lent at `wal.Create`), the data store's code side at `first` (`dataCodeF c n.g`,
+  token, lent at `wal.Create`), the data store's code side at `first` (`dataCodeF c n.g d` at the state `d` the crash left,
   `dataBootF`'s client output), and the keep slot's writer `SW n.γs`. Raft's initial state and the snapshot map are not
   here (ruling 2): they stay in `memberInvR`'s not-born arm, and `newRaftNode`'s step takes them through the invariant;
 - at `.stopped`: `False` (no run of the components keeps a stopped image);
@@ -390,7 +390,11 @@ def compK (c : DataN) (n : CompRN GF) (rows : ImgRowsK GF)
           nodeBoot γ.cl srvClusterN γ.vs cs id ∗ nodeVacant γ.cl id ∗
           memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
           (∃ w : WalAbs, Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw w none) ∗
-          Perennial.EtcdGrove.Robust.dataCodeF c n.g ∗
+          (∃ d : DataAbs, ⌜d.pend = none⌝ ∗
+            (⌜d.db = none ∨ ∃ D, d.db = some D ∧ Perennial.EtcdGrove.bkImage.bkPreImage D⌝ ∨
+              (letI := n.a.ext; letI := n.a.semOk; letI := n.a.has; letI := n.a.W
+               iprop(∃ i : Nat, WalFs.walNamed n.a.dir i))) ∗
+            Perennial.EtcdGrove.Robust.dataCodeF c n.g d) ∗
           SW n.γs)
     | .stopped _ => iprop(False)
   boot R cfg U γ id N dir ds := match ds with

@@ -196,15 +196,19 @@ point 2: they stay in `memberInvR`'s not-born arm; `newRaftNode` opens it). Owne
 (proving-2's `compK`). -/
 abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (P : CompP etcdDistGF) : Prop :=
-  ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (ρ : ReqNames) (r : GName) (w : WalAbs),
+  ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (ρ : ReqNames) (r : GName) (w : WalAbs)
+    (d : DataAbs),
     N.c.dd = cfg.DataDir' → memberNmOk C.γk ρ → ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ →
-    ρ.rd.kv.au = false →
+    ρ.rd.kv.au = false → d.pend = none →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ compLeftAK n.a N.c.dd -∗ nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id -∗
+    (⊢ (⌜d.db = none ∨ ∃ D, d.db = some D ∧ Perennial.EtcdGrove.bkImage.bkPreImage D⌝ ∨
+          (letI := n.a.ext; letI := n.a.semOk; letI := n.a.has; letI := n.a.W
+           iprop(∃ i : Nat, WalFs.walNamed n.a.dir i))) -∗
+      compLeftAK n.a N.c.dd -∗ nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id -∗
       nodeVacant C.γ.cl id -∗
       ghostMapAuth r 1 (∅ : GMap Loc MemStorNamesRec) -∗
       Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw w none -∗
-      Perennial.EtcdGrove.Robust.dataCodeF N.c n.g
+      Perennial.EtcdGrove.Robust.dataCodeF N.c n.g d
       ={⊤ \ ↑memberRobustN}=∗
       ∃ γs : GName, P.srvK L N γs ∗ token (GF := etcdDistGF) γs ∗
         P.dirC L N { n with γs := γs } ρ (.fresh C.ctxs))
