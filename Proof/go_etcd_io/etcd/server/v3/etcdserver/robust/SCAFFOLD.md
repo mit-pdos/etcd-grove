@@ -124,6 +124,12 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   **M5 exit criterion: `compKBRows.law` is discharged.** That is the running server's obligation: it keeps `KBc`'s image
   facts true at each backend commit, as `srvKBF` in `srvKeepInv` does today. It is owned by whoever instantiates
   `CompP.cl`.
+  **M5 exit criterion (D1b, 2026-12-09): the pending phase's `D ≠ ∅` is established.** `phaseOk C (.pending md) b`
+  is now `∃ D, b = .stage D ∧ D ≠ ∅` (Abs.lean). Producers: the first `Save`'s write (`unsaved → pending`,
+  `raft.go:276`), from `mvcc.New`'s committed buckets (`NewStore`'s `ForceCommit`, `mvcc/kvstore.go:119-125`, and
+  `NewAuthStore`'s, `auth/store.go:1007`, both before `Start`, `server.go:367-531`): a server-side obligation, as
+  `compKBRows.law`; and I_comp_first's boot path. Only "WAL unsaved, backend `∅`" is real (`CreateMetaBucket` is
+  batched, `bootstrap.go:319`, `batch_tx.go:328-359`), so `unsaved` keeps any stage. Ledger "#92 M4-B data rep D1-D6", D1b.
 - **Decision (c), approved by the coordinator (2026-12-09): the WAL's history is lent to its client** (coupling note
   §3.1; this supersedes "walRep alone owns walHistH"). During a run the WAL store's born arm holds the pure facts,
   `walSyncedLb` and a lent marker, while raft's `rnDurInvK` (unchanged, so theorem A's cone is untouched) owns
@@ -696,3 +702,9 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
   holds the other half: `dataBoot_born` returns `ghostVar g.γa ½ d`. `dataStore_nest` (`walStore_nest`'s proof over
   `isDataStore`): an `osAUncX` client update over `g.γa` nests in an `os` step's, R1's shape. The crash law is unchanged
   (it takes the body).
+- **D1b, done (data side).** `phaseOk`'s pending case is `∃ D, b = .stage D ∧ D ≠ ∅` (Abs.lean; `freshTie`'s stage
+  keeps `D ≠ ∅` closed over the crash outcomes, as `preCreate`; `freshTie_commit`/`freshTie_sync` take `D ≠ ∅ → Dn ≠ ∅`;
+  `phaseOk_firstWrite` takes `D ≠ ∅`). `dataKBLeft cl d` (`⌜d.db.getD ∅ = ∅⌝ ∨ ∃ D, ⌜d.db = some D⌝ ∗ KBc D D`) is in the
+  fresh carry and the `first` body; `dataRec_crash` keeps the payload (as `dataBk_crash`), the `opened`/`moved` crashes
+  carry it. `dataDbLeftAt`'s `blank` arm holds `fileHoldsMDurS` (was `fileHoldsMDur`): `dbKeepF_crashD` and the
+  `opened`/`moved` crashes give it (`fileHoldsMDurC_S`). Next: `dataBirthCrash` (the law, proved).
