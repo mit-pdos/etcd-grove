@@ -29364,3 +29364,30 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `walUnsavedLensF_holds` and `walDiscardF_holds` prove the real laws. The old lens's instance is deleted (`walWuU`,
   `walUnsavedF_holdsU`, `walUnsavedLensF_holdsU`), since its law is gone. `walDiscDirtyF.law` stays the open law
   (ruling (b)).
+
+- **2026-12-09, #92 H7-gnm: the store's named mark `γnm` and Discard's pins tagged `ic.2 = 1` (fix (A); approved by the
+  coordinator, MR12 and its addendum agreed by proving-2, relayed by the H7 lead).**
+  Spec: `compK`'s `.fresh` custody tie (`RestartComp.lean`), `BtFData.ok`'s `hFd`/`hNoWal`, `btfKit`, `walExistF.law`'s
+  false arm (`BootFirstComp.lean`, proving-2's texts, applied by H7); `walFreshK`/`walRepR`/`CompRN`/`walBootF`
+  (`robust/WalRestart.lean`, `CompRealize.lean`), `walExistOut` (`WalFreshOps.lean`), Discard's pins
+  (`WalFreshDiscard.lean`, `WalFreshDiscardDirty.lean`) and `walDiscDirtyF.law`'s end pin (`BtFWalOps.lean`, discard2's,
+  not proving-2's).
+  Defect: the tie `∃ i, WalFs.walNamed a.dir i` cannot be refuted at `Exist`'s false checked pin: a view is a lower bound
+  (`walOptLe`), a crash cannot raise `named`, and the store forgets `walNamed` (`walRepCF_C`). The fix first proposed
+  (the brief's `walCheckedF_noMark` for every checked pin) is false: on a durably named blank WAL the mark is minted
+  at `walBootF`, then `Exist` true, `Unsaved (true, nil)`, `Discard`, whose pins `(i+1, (1,0))` and `(i+2, (0,0))` are
+  checked pins with the mark minted; `Exist`'s false pins are `walPinIc o ∈ {(0,0), (1,0)}`, the same values, so
+  `hNoWal` (∀ i ic) would have to hold after a Discard, where nothing gives the pre-image.
+  Evidence: `bootstrap.go:76-101` at etcd `94728676f`; `walDiscAU1`/`walDiscAU2` (`WalFreshDiscard.lean`); `walPinIc`
+  (`WalFreshOps.lean`). Nothing reads `ic.2` at a checked pin (checked by H7-gnm: `walFreshPin`'s `true` arm reads
+  `ic.1` and `walWinTag`'s whole `ic`; `walStoreF_rename` reads no `ic`; `walPhC_discView` reads `ic.1`; `walPinIc`
+  only produces; the `ic.2` readers are the renamed pin, the torn probe `walProbeC … false` and the restart pins `o.ic`).
+  Change: a per-generation `dghostVar` name `γnm` (`walNoNamedG γ := dghostVar γ (own 1) 0`, `walNamedMark γ i :=
+  dghostVar γ discard (i+1)`), allocated at `walBootF`, minted there when the boot's content is durably named
+  (`walRepCF` arm 1's `walNamed`, or area D's `walFilesK`); the probe raises the view when minted, so `Exist`'s false
+  pin is reached only unminted. The store's checked arm holds `walNoNamedG γnm ∨ ⌜ic.2 = W64 1⌝`; Discard's pins move
+  to `(1,1)`/`(0,1)` (the dirty window is `(2,1)`, `walWinTag`), so `ic.2 = 1` means "a pin made by Discard".
+  `walCheckedF_noMark (hic : ic.2 = W64 0)`: the checked pin, the store, a mark and `notCrashed` give `False`. The tie
+  becomes `∃ i, walNamedMark γnm i` (MR12); `hNoWal` and `walExistF.law`'s false arm gain `⌜ic.2 = W64 0⌝`.
+  Decision: (A) approved by the coordinator ((C), freezing `γnm` at `Exist`'s false, rejected); MR12 and the addendum
+  agreed by proving-2.
