@@ -130,3 +130,47 @@ mentions `SrvKN`, `srvKeyF`, `srvKeepAt`, `dataKeepF`, `dataDbRow`, `DataSub`, `
 `srvOpenLeftLaw`, `bkRecTok`, `DirCl` or `srvMemberDir` (a scratch `nomention` collection over all 10316 roots), and no
 `TopLevelRobustness` statement names them (or `bootstrapContractK`, `dbLeftK`, `NewServer.spec`); theorem A's statement
 changes through `hNSF` as ledger "hNS H7 (d) + F1" records.
+
+## Re-measured against lean 3383ddb99a (cluster-writers), H7 head 14990673fc (2026-12-09)
+
+Full VM build, then `TCB_CACHE= etc/tcb-report.py --check`. Exactly these 37 CHANGED (lean's `etc/tcb-baseline.txt` → H7), plus "gone from the trust base: opaque http.urlHostOk". Nothing else. n4b measured the same 37 rows independently at 14990673fc and again after S1 (320a998a96): identical. `--check --update` changes exactly these 37 rows of `etc/tcb-baseline.txt` plus the opaque's removal (75 lines: log `logs/h7/lead/baseline-update-14990673.diff`). Column "base": `=` the lean value equals the 42c59f6fb8 table's baseline; `cw` cluster-writers (lean 5ab5428967's recorded moves) moved lean's value.
+
+| Axiom | lean | H7 | base | Why H7 moves it |
+|---|---|---|---|---|
+| `EtcdServer.leaseTimeToLive.wp_proof` | 10052151698719699551 | 17538115893609271924 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `EtcdServer.monitorStorageVersion.wp_proof` | 11285337626323308797 | 10778233268994330726 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `EtcdServer.rangeStream.wp_proof` | 3741385665918807476 | 13982020078622639675 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `auth.NewAuthStore.wp_proof` | 13838527782884531335 | 11923778183304710320 | = | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `backend.newBoltLoggerZap.wp_proof` | 3605338957475861148 | 3618102420440249651 | = | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `bootstrap.wp_proofOne` | 13956572819860004113 | 3620156908281634738 | cw | T3 (`bootOkK`/`dataHalfK`), Gap 1 (`WalAbsD.nameZero`), N1-b |
+| `bootstrap.wp_proofRestart` | 16006809400097428971 | 4907939332608799678 | cw | T3 (`bootOkK`/`dataHalfK`), Gap 1 (`WalAbsD.nameZero`), N1-b |
+| `bootstrap.wp_proofUnserved` | 18145899193998389358 | 8860011488085045629 | cw | T3 (`bootOkK`/`dataHalfK`), Gap 1 (`WalAbsD.nameZero`), N1-b |
+| `bootstrap.wp_proof_dist` | 11951035575731011090 | 5529443738525021954 | cw | T3, Gap 1, N1-b, the urlHostOk redefinition, and (n) `specDist`'s `bootNetOk` premise (#84 7541221981) |
+| `etcd_dist.NewPeerHandler_dist.wp_proof` | 4194782300965991779 | 14182982630196137160 | cw | N1-b, urlHostOk |
+| `etcd_dist.RequestProgress_dist.wp_proof` | 15288659726566802593 | 10334103701111872302 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `etcd_dist.Serve_dist.wp_proof` | 4301911571321817031 | 2824321065600241834 | cw | Gap 1, N1-b, urlHostOk |
+| `etcd_dist.Watch_dist.wp_proof` | 16205152857844989111 | 8376021521970383724 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `etcd_dist.authd.Auth_AuthEnable_dist.wp_proof` | 6975220261277573137 | 17728735580568025442 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `etcd_dist.authd.Auth_RoleAdd_dist.wp_proof` | 4160975107300551456 | 12200988788638007603 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `etcd_dist.authd.Auth_RoleGrantPermission_dist.wp_proof` | 5655248151009980283 | 5986498142653739136 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `etcd_dist.authd.Auth_UserAdd_dist.wp_proof` | 13078779214833229338 | 15915801482379865997 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `etcd_dist.authd.Auth_UserGrantRole_dist.wp_proof` | 3296596132111409053 | 6973869506458601010 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `etcd_dist.authd.KV_DeleteOn_dist.wp_proof` | 15245434022009716733 | 17766350262344316846 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `etcd_dist.authd.KV_GetOn_dist.wp_proof` | 10517595372338827121 | 15435281946213815878 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `etcd_dist.authd.KV_PutOn_dist.wp_proof` | 11490396100833986176 | 16167418793121717763 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `etcd_dist.authd.Lease_GrantOn_dist.wp_proof` | 3423272498135093251 | 17337004635511973832 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `etcd_dist.authd.Lease_LeasesOn_dist.wp_proof` | 3916500673727070345 | 2945945795292351898 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `etcd_dist.authd.Lease_RevokeOn_dist.wp_proof` | 15044751806937264122 | 13277658457810126781 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof` | 5808741967955368259 | 14454377088240720848 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `etcd_dist.authd.New_user_dist.wp_proof` | 14412430443941085715 | 3267830821552983948 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `etcd_dist.authd.Txn_CommitOn_dist.wp_proof` | 15513883427712788144 | 15859449076289769447 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `etcd_dist.authd.WatchOn_dist.wp_proof` | 6933466433919636703 | 89510920607932336 | cw | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `http.ClientGet_ok` | 13601320828094871223 | 1228539363307622382 | = | N1-b, urlHostOk |
+| `http.CloseIdleConnections_ok` | 13956132895075533897 | 13087651509077833274 | = | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `http.NewRequest_ok` | 4353193181945161566 | 8494133907997385840 | = | urlHostOk opaque → definition |
+| `leasehttp.ClientDo.wp_proof` | 13387259773877863089 | 5179858244876512042 | = | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `snap.Snapshotter.DBFilePath.wp_proof` | 2741064716733378348 | 11956444886159615555 | = | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `snap.Snapshotter.ReleaseSnapDBs.wp_proof` | 4407692516470843014 | 43193024272999981 | = | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `snap.Snapshotter.SaveDBFrom.wp_proof` | 10898940954875257931 | 8614128688119559688 | = | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `transport.NewTimeoutTransport.wp_proof` | 15643159601675183211 | 14892602460902598400 | = | N1-b (`PhOkS` `.reading` gains `∀ b, u b → s b`) |
+| `types.NewURLs.wp_proof` | 7871495194403947367 | 12086854144772096467 | = | urlHostOk opaque → definition |
