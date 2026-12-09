@@ -743,6 +743,21 @@ other, `walStore`'s shape) and the body at that state, at some sub-state. -/
 def dataRep (c : DataN) (cl : DataCl GF) (g : DataG) : IProp GF :=
   iprop(∃ d : DataAbs, ghostVar g.γa (1 : Qp).half d ∗ ∃ ph : DataPh, dataBodyAt c cl g d ph)
 
+/-- (H7-d11, 2026-12-09; P-C6, for `compK.dir`'s `.fresh` arm) **Code's side of a data store allocated at `first`**
+(`dataBootF`'s client output, `memBootFK.law`'s `DcF`): what the first `NewServer`'s data steps take, the halves the
+store's body does not hold: the abstract state's half at `DataAbs.empty` (`dataStore_nest`'s, D6), the view's half
+at `first` (D9), the data directory's path at the root `jd` and its whole call permission (`compFirstRows`' data rows;
+`bootstrap`'s `Mkdir`s of `member` and `member/snap` and the backend's open go through them), half of the backend
+file's one-shot `g.γk` unshot (the main tree's `dataDbRow` split: the open's commit joins and shoots it) and half of the
+first start's row state `c.γdr` at `jd` (code's half, the lender state of the lent updates on the data directory's
+claims, as `bootstrapContractK`'s pre; `dataJsTouchOnly`, as `MemberSlotAlloc`'s). The body's `dataDirs`/`dataDbFirst`
+hold the other halves of `γdr`/`γk` from `dataBootF`'s proof on (today whole: halved with it). -/
+def dataCodeF (c : DataN) (g : DataG) : IProp GF :=
+  iprop(ghostVar g.γa (1 : Qp).half DataAbs.empty ∗
+    ∃ (jd J i0 : Ino), dataView g (.first, J, i0) ∗ osPathS c.R c.dd (DFrac.own 1) jd ∗
+      osCallPerm (callKey c.R c.dd) 1 ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
+      ∃ x : Ino × DirCl × DataSub × backend.Data, ⌜dataJsTouchOnly x ∧ x.1 = jd⌝ ∗ ghostVar c.γdr (1 : Qp).half x)
+
 end rows2
 
 /-! ## Masks -/
