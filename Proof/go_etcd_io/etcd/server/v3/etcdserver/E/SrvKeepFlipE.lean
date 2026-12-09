@@ -15,6 +15,8 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeepBlankOn
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.FileDur
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeepCreateEnd
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapCarve
 
 @[expose] public section
 
@@ -259,11 +261,11 @@ theorem dataDbRow_openArm (jm : Ino) (hm : DirCl) (js : Ino) (hs : NamesH) (n : 
   · iexact Hop
 
 /-- (T4 rev. 3, the `e` flip) **A path that is a root names the root's directory**: `osPathS R dd dq j` with
-`(dd, jd0) ∈ R` gives `j = jd0` (the roots are well-formed: no root is under another, so the path's root is `dd`
+`(dd, jd0) ∈ R` gives `j = jd0`, and the roots are well-formed (`RootsOk R`; no root is under another,: no root is under another, so the path's root is `dd`
 itself and it has no components). Code's data-directory path (`dataAreaLeftK`'s, at the WAL area's roots by
 `Fs.wp_osSharedAgree`) against the slot row's root. -/
 theorem osPathS_rootIno (R : Roots) (dd : GoString) (dq : DFrac) (j jd0 : Ino) (hjd : (dd, jd0) ∈ R) :
-    ⊢ osPathS (GF := GF) R dd dq j -∗ ⌜j = jd0⌝ ∗ osPathS (GF := GF) R dd dq j := by
+    ⊢ osPathS (GF := GF) R dd dq j -∗ ⌜j = jd0 ∧ RootsOk R⌝ ∗ osPathS (GF := GF) R dd dq j := by
   unfold osPathS
   iintro ⟨%r, %j0, %cs, %hp, Hs⟩
   obtain ⟨hR, hr, hcs, hpe⟩ := hp
@@ -277,7 +279,7 @@ theorem osPathS_rootIno (R : Roots) (dd : GoString) (dq : DFrac) (j jd0 : Ino) (
   simp only [osSpine]
   icases Hs with %hj
   isplitr
-  · ipureintro; exact hj.symm
+  · ipureintro; exact ⟨hj.symm, hR⟩
   iexists r, j0, []
   isplitr
   · ipureintro; exact ⟨hR, hr, hcs, hpe⟩
@@ -361,6 +363,227 @@ theorem dataKeepF_flipE (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γ
   iframe Hcd Hn
   simp only [dataDbRow]
   iframe Hcmo Hex1
+
+/-- The data row's root facts: its data directory is a root of the row's roots, other than the WAL area's root, and
+clean. -/
+theorem dataKeepF_root (h : WalH GF) (dd : GoString) (blank e : Bool) (γc γo γk : GName) :
+    dataKeepF h dd blank e γc γo γk ⊢
+      ⌜∃ jd, (dd, jd) ∈ h.R ∧ dd ≠ h.r ∧ cleanAbsPath dd⌝ ∗ dataKeepF h dd blank e γc γo γk := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold dataKeepF
+  iintro ⟨%jd, %cd, %ms, %n, %hp, Hcd, Hms, Hn, Hdb⟩
+  isplitr
+  · ipureintro; exact ⟨jd, hp.1, hp.2.1, hp.2.2.1⟩
+  iexists jd, cd, ms, n
+  iframe Hcd Hms Hn Hdb
+  ipureintro; exact hp
+
+theorem osShN_sub_srvKeep : (↑osShN : CoPset) ⊆ ⊤ \ ↑srvKeepN := by
+  have h : (↑srvKeepN : CoPset) ## ↑Fs.osShN := ndot_ne_disjoint nroot (by decide)
+  intro p hp
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h p ⟨hn, hp⟩⟩
+
+/-- The snapshot directory of a clean absolute data directory is the spine `member/snap` below it. -/
+theorem snapDirOf_joinPath {dd : GoString} (hcl : cleanAbsPath dd) :
+    config.snapDirOf dd = joinPath dd [go!"member", go!"snap"] := by
+  rw [config.snapDirOf_cleanAbs (bootSnap.cleanAbs_of_cleanAbsPath hcl)]
+  simp [Fs.child, joinPath, List.append_assoc]
+
+instance srvOpenKbLaw_persistent (Kb : SrvKN GF → IProp GF) (kp : SrvKN GF)
+    (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γt : GName) :
+    Persistent (srvOpenKbLaw Kb kp KB IC Out gic gout γt) := by
+  unfold srvOpenKbLaw; infer_instance
+
+/-- (hNS H7, N4 T4 rev. 3, 2026-12-09; composition-draft §2, §6; the `e` flip) **The backend's move**,
+`.first false false false ↦ .first false false true`, after `bootstrapBackend`'s open committed (its commit moved the
+row's `db` row to `dbOpenF` and shot `γk` at the open's inode `i0`, `dataDbRow_takeK`): code's copy of the shot refutes
+the `dbKeepF` arm (`dataDbRow_openArm`), so `blank = false` and the row's `dbOpenF` gives `γc`'s pending token, the
+token of the open's crashed side (`token γo`, `γt` by `hγt`) and two credits; the record `bkRecAt` and the law
+`srvOpenLeftLaw` are dropped (G-F1: code's `cmtInvKc` at the contract's `KB` is used). The snapshot directory's claim
+(the row's half and code's, joined) is split at `db` (`dataKeepF_flipE`): the slot keeps half of `.except [db]`, (O1)
+`srvOpenKbLaw` takes half of `.only [db]` with code's `nameCrash` (restricted, `crashLeaves_restrictIn`) as
+`srvDbName k`, the commit invariant, the token and a credit, to `Kb k`; `γc`'s token goes to the tie
+(`srvKeepFirst_eArm`), and the data row is raised to `blank = true` (`dataKeepF_blankOn`). The row is closed at the
+witness's WAL handle `h' := {h with md := walMetaEnc id kp.cid}` (§6 (c1): at `blank = false` nothing in the row reads
+`md`), the witness `k := {kp with h := h', i0, γb := γB.db, J := js, jd}`.
+
+Code's inputs beyond §2: its data directory's path `osPathS kp.h.R dd dq jd`, given back untouched, which says that
+`jd` is the row's root (`osPathS_rootIno`); `wp_proofFirstK` holds it from `dataAreaLeftK` (`BootLeftS.lean:262-269`,
+in `wal.bootResLeftKA`, `KeepSlotRows.lean:73-77`; steps 1-3 borrow it and step 15 puts it in `dataHalfK`), at the
+WAL area's roots by `Fs.wp_osSharedAgree` (`GooseLang/Ext/Fs/TreeSharedRoots.lean:60`) against `walAreaOk`'s
+`osSharedInv a.R`; and `hfits : Fs.DirFits dd`, from `bootCfgFresh` (`InvBoot.lean:704-706`) in the contract's pre, at
+`wp_proofFirstK` (for `srvKNOk`'s snapshot paths, `snap.pathFits_snapDBPath`). -/
+theorem srvKeepFirst_flipE (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+    (kr : SrvKeepKey GF) (γph γt0 : GName) (kp : SrvKN GF) (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
+    (gic gout γt : GName) (γB : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (i0 : Ino) (js jd : Ino) (hs : NamesH)
+    (dq : DFrac) (hkr : ∀ k : SrvKN GF, srvKPayEq k kp → ∀ ph, kr ph k) (hγt : γt = kp.γo)
+    (hfits : Fs.DirFits dd) :
+    ⊢ srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init Kb Kbc kr γph γt0
+        hG.goose_localGS -∗
+      srvKeepPh γph (1 : Qp).half (.first false false false) -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+      srvOpenKbLaw Kb kp KB IC Out gic gout γt -∗
+      backend.cmtInvKc γB P W Pk i0 KB IC Out gic gout γt -∗
+      osPathS kp.h.R dd dq jd -∗
+      osNames js (.except []) (DFrac.own (1 : Qp).half) hs -∗ osSpineDur jd [go!"member", go!"snap"] js -∗
+      backend.nameCrash hs js go!"db" (backend.durNamed i0) -∗
+      dghostVar kp.γk DFrac.discard (some i0) ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ srvKeepPh γph (1 : Qp).half (.first false false true) ∗
+      osPathS kp.h.R dd dq jd ∗
+      ∃ k : SrvKN GF, ⌜srvKPayEq k kp ∧ k.i0 = i0 ∧ k.γb = γB.db ∧ k.J = js ∧ k.jd = jd ∧ srvKNOk γ id dd k ∧
+          kr (.first false false true) k⌝ ∗
+        osNames js (.except [go!"db"]) (DFrac.own (1 : Qp).half) (hs.restrict js (.except [go!"db"])) ∗
+        osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) (hs.restrict js (.only [go!"db"])) := by
+  iintro #Hinv Hph Hnc #HO1 #Hcmt Hpath Hsc #Hsp #Hnm #Hk
+  imod srvKeepInv_acc γ id dd γd RaftState.init Kb Kbc kr γph γt0 hG.goose_localGS ⊤ (fun _ _ => CoPset.mem_full)
+    $$ Hinv Hnc with ⟨Hnc, Hb, Hcl⟩
+  iunfold srvKeepBody at Hb
+  icases Hb with ⟨>Hlc, Hb⟩
+  unfold srvKeepPh
+  imod later_exists_except0 $$ Hb with ⟨%ph, >Hph', Hat⟩
+  icases ghostVar_agree _ _ _ _ _ $$ Hph Hph' with %Heq
+  subst Heq
+  simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte, Bool.or_false]
+  icases Hat with ⟨-, Hat⟩
+  imod later_exists_except0 $$ Hat with ⟨%h, Hat⟩
+  imod later_exists_except0 $$ Hat with ⟨%blank, >%Hp, Hwk, Hrow, >%Hties, Hdk, Hrs, Hrest⟩
+  have hkp : ∀ ph, kr ph kp := hkr kp (srvKPayEq_refl kp)
+  have hha : kp.h.toWalA = h.toWalA := Hp.2.2.2.2.2 kp _ (hkp (.first false false false))
+  -- the row's file-system instance is the program's (`HasExt`'s `sem_eq`)
+  have hamb := (‹HasExt fsExt›).sem_eq
+  obtain ⟨⟨ext, semOk, has, Wg, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γh, md, γhh⟩ := h
+  have hS := hamb.symm.trans has.sem_eq
+  clear hamb
+  subst hS
+  let hL : WalH GF := ⟨⟨_, semOk, has, Wg, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γh, md, γhh⟩
+  let h' : WalH GF := { hL with md := walMetaEnc id kp.cid }
+  have hRk : kp.h.R = R := congrArg WalA.R hha
+  -- the data row and the WAL area's keep, out of the later (a credit; `dbOpenF` gives two back)
+  icases (lc_split (n := 1) (m := 1)).1 $$ Hlc with ⟨Hlc0, Hlc1⟩
+  imod later_exists_except0 $$ Hdk with ⟨%γc1, Hdk⟩
+  imod later_exists_except0 $$ Hdk with ⟨%γo1, Hdk⟩
+  imod later_exists_except0 $$ Hdk with ⟨%γk1, >%Hpin, Hdk⟩
+  icombine Hwk Hdk as Hwd
+  imod lc_fupd_elim_later (E := ⊤ \ ↑srvKeepN)
+    (P := iprop(srvWalKeep hL ∗ dataKeepF hL dd blank false γc1 γo1 γk1)) $$ Hlc1 Hwd with ⟨Hwk, Hdk⟩
+  iunfold srvWalKeep at Hwk
+  icases Hwk with ⟨Hwi, Hct, #Hsh⟩
+  obtain ⟨hpc, hpo, hpk⟩ := Hpin kp _ (hkp (.first false false false))
+  -- code's data directory is the row's root
+  ihave ⟨%hroot, Hdk⟩ := dataKeepF_root hL dd blank false γc1 γo1 γk1 $$ Hdk
+  obtain ⟨jd', hjd', hne, hcl⟩ := hroot
+  ihave ⟨%hjj, Hpath⟩ := osPathS_rootIno kp.h.R dd dq jd jd' (hRk ▸ hjd') $$ Hpath
+  obtain ⟨hjj, hRok⟩ := hjj
+  rw [hRk] at hRok
+  subst hjj
+  -- the data row at the move
+  ihave Hk1 : dghostVar γk1 DFrac.discard (some i0) $$ [Hk]
+  · rw [← hpk]; iexact Hk
+  imod dataKeepF_flipE hL dd blank γc1 γo1 γk1 R jd js hs i0 osShN_sub_srvKeep hRok hjd' $$ Hsh Hsp Hk1 Hsc Hdk
+    with ⟨%hb, Hop, Hdk, Hex, Hon⟩
+  subst hb
+  imod dataKeepF_blankOn hL dd γc1 γo1 γk1 R jd js osShN_sub_srvKeep hRok hjd' $$ Hsh Hsp Hdk with Hdk
+  icases Hop with ⟨%n, Hop⟩
+  unfold dbOpenF
+  icases Hop with ⟨%i0', %D, %KB', ⟨%hfs, -⟩, Hrec, Hlc2, Hlc3, Hc, -⟩
+  unfold backend.bkRecTok
+  icases Hrec with ⟨%IC', %Out', %gic', %gout', %P', %W', %Pk', -, Htok⟩
+  -- the witness
+  let k : SrvKN GF := { kp with h := h', i0 := i0, γb := γB.db, J := js, jd := jd }
+  have hpay : srvKPayEq k kp :=
+    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hha.symm, rfl, rfl, rfl, rfl⟩
+  obtain ⟨hdir, hia, hclr, hsio, hrr, hkey⟩ := Hp
+  have hγk := Hties.2 kp _ (hkp (.first false false false))
+  have hu : IsUnder r dir := by
+    right
+    obtain ⟨-, hd⟩ := hia
+    simp only at hd
+    refine ⟨go!"wal", ?_⟩
+    rw [hd]; simp [slashB, List.append_assoc]
+  have hok : srvKNOk γ id dd k := by
+    refine ⟨hγk.1, hdir, rfl, ?_, hfs, hjd', hrr, fun e => hne e.symm, hu, snapDirOf_joinPath hcl,
+      fun i => snap.pathFits_snapDBPath hfits i⟩
+    obtain ⟨r', hr'⟩ := hγk.1
+    show kp.γ.snapLoc id = some kp.γd
+    rw [hr']; exact hγk.2
+  -- `Kb k` by (O1)
+  ihave Htok' : token γt $$ [Htok]
+  · rw [hγt, hpo]; iexact Htok
+  ihave ⟨Hon1, Hon2⟩ := (osNames_join js (.only [go!"db"]) (1 : Qp).half (1 : Qp).half _ (Qp.half_add_half 1)).2 $$ Hon
+  ihave Hdbn : bkImage.srvDbName k $$ [Hon1]
+  · iunfold bkImage.srvDbName
+    isplitr
+    · ipureintro; exact hfs
+    iframe Hsh
+    iexists hs.restrict js (.only [go!"db"])
+    iframe Hon1
+    iunfold backend.nameCrash at Hnm
+    icases Hnm with ⟨%nn, #Hlb, %hcr⟩
+    iunfold backend.nameCrash
+    iexists nn
+    iframe Hlb
+    ipureintro; exact crashLeaves_restrictIn _ (by simp [NameSet.Mem]) hcr
+  have hpb : srvKPayEq k kp ∧ γB.db = k.γb := ⟨hpay, rfl⟩
+  iunfold srvOpenKbLaw at HO1
+  ihave HKb := HO1 $$ %k %γB %P %W %Pk %hpb Hcmt Htok' Hlc2 Hdbn
+  -- the slot's `e` arm
+  ihave Hc' : dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) $$ [Hc]
+  · rw [hpc]; iexact Hc
+  imod srvKeepFirst_eArm γ id dd Kb kr kp hkr k hpay hok h' rfl $$ Hsp HKb Hk Hc' with ⟨-, Harm⟩
+  -- the slot closed at `.first false false true`
+  imod ghostVar_update_halves (SrvKeepPh.first false false true) γph _ _ $$ Hph Hph' with ⟨Hph, Hph'⟩
+  ihave Hlc : £ 2 $$ [Hlc0 Hlc3]
+  · iapply (lc_split (n := 1) (m := 1)).2; iframe Hlc0 Hlc3
+  have hrowEq : ∀ γw, walNoSaveR h' false true γw = walNoSaveR hL false false γw := fun γw => by
+    unfold walNoSaveR; simp only [Bool.and_false, Bool.false_eq_true, ↓reduceIte]; rfl
+  imod Hcl $$ [Hlc Hph' Hwi Hct Hrow Hdk Hrs Hrest Harm] with -
+  · inext
+    iunfold srvKeepBody
+    unfold srvKeepPh
+    iframe Hlc
+    iexists SrvKeepPh.first false false true
+    iframe Hph'
+    simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte, Bool.or_true]
+    isplitr
+    · ipureintro; simp
+    iexists h', false
+    isplitr
+    · ipureintro; exact ⟨hdir, hia, hclr, hsio, hrr, hkey⟩
+    isplitl [Hwi Hct]
+    · iunfold srvWalKeep
+      iframe Hwi Hct Hsh
+    isplitl [Hrow]
+    · icases Hrow with ⟨%γw, %hγw, Hrow⟩
+      iexists γw
+      isplitr
+      · ipureintro; exact hγw
+      rw [hrowEq]; iexact Hrow
+    isplitr
+    · ipureintro; exact Hties
+    isplitl [Hdk]
+    · iexists γc1, γo1, γk1
+      isplitr
+      · ipureintro; exact Hpin
+      rw [show dataKeepF h' dd true true γc1 γo1 γk1 = dataKeepF hL dd true true γc1 γo1 γk1 from rfl]
+      iexact Hdk
+    iframe Hrs
+    icases Hrest with ⟨Htk, Hγd, -⟩
+    iframe Htk Hγd
+    icases Harm with ⟨%kk, %hkk, Hs2, Hb2, Hk2, Ht2⟩
+    iexists kk
+    iframe Hs2 Hb2 Hk2
+    isplitr
+    · ipureintro; exact hkk
+    icases Ht2 with (⟨-, Ht2⟩ | ⟨%hf, -⟩)
+    · ileft
+      iframe Ht2
+      ipureintro; rfl
+    · cases hf
+  imodintro
+  iframe Hnc Hph Hpath
+  iexists k
+  iframe Hex Hon2
+  ipureintro
+  exact ⟨hpay, rfl, rfl, rfl, rfl, hok, hkr k hpay _⟩
 
 end shot
 
