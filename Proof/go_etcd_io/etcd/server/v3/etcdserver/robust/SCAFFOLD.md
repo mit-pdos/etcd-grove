@@ -893,10 +893,7 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
   helper's report (arm (i) of `compSrvCrash.law` names no handle, arm (iii) is not refutable for a born member, no law
   gives `P.walA` at the next generation). The two allowed named sorries (`walRepR_born_crash`, `walRepR_closed_crash`)
   are not introduced yet.
-  - (later, 2026-12-09) The two named sorries are in `CompCrash.lean`: `walRepR_closed_crash` (the closed arm across a
-    crash, without `walInv`: `walClosedK`, `crashed`, the shared mode, the crash rest ⊢ new names `W'` on the same roots,
-    the area's files taken, `walRepC` at a `walAbsCrash` successor) and `walRepR_born_crash` (inside
-    `rnDurK_crash.law`'s callback: the born `walRep`, raft's lent `walHistH h Hs` and the prefix's `walFilesC` ⊢
-    `walHistH` back and `walRepC` at `walAbsOfHist md (Hs.take j) j`, a `walAbsCrash` successor; its premises clash
-    under today's `walRep` until n4b's lent disjunct). The WAL helper proves them. Proved beside them: `compCrash_walOpen`
-    (the open arm at the run's handle: `walHdl_PS`/`walHdl_SS`, then `walRep_crash`).
+  - (later, 2026-12-09) The two named sorries are gone from `CompCrash.lean`: the WAL helper proved
+    `walRepR_born_crash` (the callback `rnDurK_crash.law` takes, at `walBornC`) and `walRepR_closed_crash` (crash view as
+    premise, until (A)) in `WalBornCrash.lean`, which `CompCrash` imports. `compCrash_walOpen` (proved: the open arm at
+    the run's handle, `walHdl_PS`/`walHdl_SS`, then `walRep_crash`'s two cases) is `walRep_crash`'s witness.
