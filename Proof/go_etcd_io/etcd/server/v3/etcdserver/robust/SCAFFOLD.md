@@ -74,6 +74,17 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
     agree through the abstract value. `raftState` leaves `I_slot`'s disk at an image.
   - **R2:** `md`/`snaps` stay in the image; the components fill them, `I_slot` may leave them free.
   - **R3:** (2) `boot` takes a persistent `isPkgInit` premise.
+- **E approved M0 (#84 7554249665)**: F1-F6, P4, R1-slot (a), R2, R3, and theorem A' (`etcdBootCOff_R`) as the
+  statement theorem A moves to; next to Frans via 03. Conditions:
+  - **C1:** `Facade.lean`'s docstring says why (3)'s unconstrained `∃ γm' ds'` is sound (`proto` holds the member's
+    exclusive `raftState` fragment, `init` at `.fresh`, `w.S` at `.image`: a member past `init` cannot come back fresh),
+    with a lemma if cheap, and names any cluster guarantee that needs more in `proto`.
+  - **C2 (M1/M2 exit criterion):** `walSaved md` ties the image's `w.md`, and `snapOk` ties `w.snaps`; otherwise the
+    fields go from `DiskImage`. Until then `I_slot` leaves them free (R2).
+  - **C3:** `SlotRealize`'s two `sorry`s (`I_slot_boot`, `I_slot_newServer`) are closed before the scaffold lands; then
+    `etcdBootCOff_viaSlot` proves theorem A word for word through the facade.
+  - Before any landing: the indirect-reach walk for the `wal.Create`/`wal.Discard` reshape (not a grep), the full
+    `etc/gates.sh` and `tcb-report --check`.
 
 ## `Abs.lean` (pure): no `sorry`
 
