@@ -197,7 +197,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   cases hD0
   have hD : D ≠ ∅ := dbLive_ne hlive
   have hxD := hx.1 D hdb
-  ihave #Hxlb := monoNatLbOwn_get c.γix 1 x $$ Hx
+  icases dataFloorA_lb c x $$ Hx with ⟨Hx, #Hxlb⟩
   -- the closed file
   ihave Hf : iprop(bbolt.fileHoldsMDurS i0 D) $$ [Hbk]
   · iunfold dataBkLeft at Hbk
@@ -242,7 +242,12 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   -- two roles share one, its whole value dropped
   imod ghostVar_alloc (GF := GF) ((i0, DirCl.whole ⟨∅, [], ∅⟩, (none : DataSub), D) : Ino × DirCl × DataSub × backend.Data)
     with ⟨%γdr, -⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt⟩
+  -- (gap (L), H7-restcrash 2026-12-09) `γtk`: the generation's revival take, not yet made (`dataTakeFree`); the take
+  -- (`dataSnapTake`, pending) is what needs the whole token, so it is dropped until then
+  imod dghostVar_alloc (GF := GF) (none : Option Nat) with ⟨%γtk, -⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk⟩
+  -- the born arm's floor (`dataFloorT`) from the carry's strict one
+  icases dataFloorA_T c g x $$ Hx with Hx
   -- the handles' registry
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hpr Hpk] with #Hreg
   · inext

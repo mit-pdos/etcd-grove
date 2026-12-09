@@ -178,10 +178,10 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
     with ⟨Hnc, -, %γk, %γhw, %γnm, %γwa, %γtw, %γbn, %γpn, %o, #Hwst, Htw, Hwc, #Hbn⟩
   imod (hD L N.c da γbn γpn γwt) $$ Hdi Hdc Hl1' Hnc Hbn with ⟨Hnc, %g, %γt, %hgbn, #Hdst, Htt, Hdcl⟩
   obtain ⟨hgb, hgp, hgw⟩ := hgbn
-  rcases g with ⟨g1, g2, g3, g4, g5, g6, g7, g8, γbn', γpn', γwt'⟩
+  rcases g with ⟨g1, g2, g3, g4, g5, g6, g7, g8, γbn', γpn', γwt', γtk'⟩
   simp only at hgb hgp hgw
   subst hgw
-  let g : DataG := ⟨g1, g2, g3, g4, g5, g6, g7, g8, γbn', γpn', γwt'⟩
+  let g : DataG := ⟨g1, g2, g3, g4, g5, g6, g7, g8, γbn', γpn', γwt', γtk'⟩
   -- the stores' names (P-C2); the slot's name `γs` is the member boot's (`memBootR.law` allocates it)
   let n0 : CompRN etcdDistGF := ⟨a, γwa, γk, γhw, γnm, o, g, γwa, γbn, γpn⟩
   imod (hM L γm w N n0 wa da md γt hdd habs) $$ Hpp Hcf Hnb Hrest Hp Hws Hdb Hwc Hdcl Hl2
