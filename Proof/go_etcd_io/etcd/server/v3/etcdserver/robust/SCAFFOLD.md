@@ -260,10 +260,10 @@ its token's name (`γps`), the crash-mode open's record at `(i0, D)` with token 
 handle (a later credit), never inside an `osAUnc`-shaped update. Per-generation names in `DataG`.
 
 Sorries:
-- `dataDbFirst_timeless`, the `js` case (DataRep): `dbKeepF`'s body is timeless. Believable: ghost variables,
-  `metaRes`/`invBytes` (file-extension points-to), `dbStOk`'s `□ ∀ … dbGoodI` and `dbIdle`, all under matches on the
-  file state `s` that instance search does not split; the other two cases are proved.
-- `dataBody_crash` (DataRep): the body's crash law, a crash outcome `d'` of `d` at rest (`dataIdle`), the lifecycle
+- (data2, 2026-12-09) `dataDbFirst_timeless` is proved: `dbKeepF`'s pieces by cases on the file state
+  (`dbGoodI_timelessR`, `dbStOk_timelessR`, `thrResS_timelessR`, `dbIdle_timelessR`, `dbKeepF_timelessR`).
+- `dataBody_crash` (DataRep; data2: split by sub-state, `dataBody_crash_first`/`_opened`/`_moved`/`_run`, each
+  a `sorry`, the dispatcher proved): the body's crash law, a crash outcome `d'` of `d` at rest (`dataIdle`), the lifecycle
   and the floor carried (`dataCarry`). Discharged per sub-state by `dbKeepF_crash` (DbKeep.lean), `bkRecTok_crash`
   (InvNew.lean, the record from `recHandle`), the backend keeps' first phase (BackendKeep.lean, the commit invariant
   from `bkHandle`), `fileHoldsMDurS_crash` (FileDur.lean), `snapDir_crash_law_holds` (from `snapHandle`).
@@ -281,3 +281,17 @@ Sorries:
 Design points: P1, P2 (adopted in `Abs.lean`), P3 (`blank`/`γc` to the coupling), P4 above; F1-F4 of `ImageOk.lean`'s
 header. `freshTie`'s `stage D` is a crash outcome (`dbOut D`): at a pending commit the lifecycle's stage and the crash's
 backend may differ, which `phaseOk`'s `preCreate` at `.none` must tolerate (to check with the coupling).
+
+**data2 (2026-12-09), what blocks `dataBody_crash`'s sub-states** (reported to the H7 lead):
+- `dataIdle`'s shape: path-level (`fileAtDurS` of `backendPathOf dd`, and of each image's path) needs the
+  directories' paths rebuilt at `L'` (`osPathS`, `osInv`, the call permission); the laws give inode- and claim-level
+  outputs (`dbLeftK`, `dbCrashKeep`, `fileHoldsMDurS`, `snapDirKeep` at `L'`). Proposed: `dataIdle` as the next
+  generation's inputs (fresh: today's leftovers' rows with the snapshot directory's keep; born: `srvCrashImageAt`'s
+  data rows), stated at the crash's `V'` facts as `snapDir_crash.law` takes them (`lookupH R V' sd`, `V'.2 = []`, the
+  kept inodes not in `D`), which `dataBodyCrashAt` must take as premises.
+- `opened` is hF0e's content (`memberFirstCrashF0e.law`, unproved) under route (A).
+- (i) is a new lemma (no definition changes): `dbIdle`'s image arm gives `durSt m bs` with `m.lo = m.hi = bs.length`,
+  so the crash file is `bs` (`durSt_crashed`) at the row's data; in the `initImgC` arm the outcome is init's leftover
+  (`d.db = none`). (ii), the settled form at `blank = true`, needs `dbIdle`'s `blank = true` arm to carry the settled
+  facts (`m.cut = none`, `m.xs`): a change to a definition theorem A reaches (`dbKeepF`, `srvKeepAt`). Avoided if
+  `dataIdle` takes `fileHoldsMDur` (unsettled) there.

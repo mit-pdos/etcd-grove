@@ -480,6 +480,31 @@ theorem osSpineDur_timeless (j : Ino) (cs : List GoString) (j' : Ino) : Timeless
 instance (j : Ino) (cs : List GoString) (j' : Ino) : Timeless (osSpineDur (GF := GF) j cs j') :=
   osSpineDur_timeless j cs j'
 
+/-! ### `dbKeepF`'s pieces, by cases on the file state -/
+
+instance dbGoodI_timelessR (blank : Bool) (m : OsMeta) (f : OsFile) :
+    Timeless (dbGoodI (G := hG.goose_globalGS) (L := hG.goose_localGS) blank m f) := by
+  unfold dbGoodI; infer_instance
+
+instance dbStOk_timelessR (blank : Bool) (s : CState) :
+    Timeless (dbStOk (G := hG.goose_globalGS) (L := hG.goose_localGS) blank s) := by
+  rcases s with _ | ⟨i, x⟩ <;> unfold dbStOk <;> infer_instance
+
+instance thrResS_timelessR (s : CState) : Timeless (thrResS (L := hG.goose_localGS) s) := by
+  rcases s with _ | ⟨i, x⟩
+  · unfold thrResS; infer_instance
+  · unfold thrResS thrBytes
+    rcases x with ⟨m, bs, fz, tk, busy⟩
+    cases busy <;> simp only <;> infer_instance
+
+instance dbIdle_timelessR (blank : Bool) (D : bbolt.Data) (s : CState) :
+    Timeless (dbIdle (G := hG.goose_globalGS) (L := hG.goose_localGS) blank D s) := by
+  rcases s with _ | ⟨i, x⟩ <;> unfold dbIdle <;> infer_instance
+
+instance dbKeepF_timelessR (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data) :
+    Timeless (dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank D) := by
+  unfold dbKeepF; infer_instance
+
 /-- **The `db` row before the open is timeless**: `dbKeepF`'s crash-aware file resources (`invResS`, `thrResS`,
 `dbIdle`: ghost state and points-to facts of the file extension). -/
 instance dataDbFirst_timeless (c : DataN) (blank : Bool) (ms : DataSub) (n : Nat) (Dd : backend.Data) :
@@ -487,9 +512,7 @@ instance dataDbFirst_timeless (c : DataN) (blank : Bool) (ms : DataSub) (n : Nat
   rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩ <;> simp only [dataDbFirst]
   · infer_instance
   · infer_instance
-  · -- `dbKeepF`'s matches on the file state `s` (`invResS`'s `metaRes`/`invBytes`, `dbStOk`'s `□ ∀`): a case split
-    -- under the existential, not reached by instance search
-    sorry
+  · infer_instance
 
 instance dataDbOpened_timeless (c : DataN) (g : DataG) (ms : DataSub) (n : Nat) (i0 : Ino) (D : backend.Data) :
     Timeless (dataDbOpened (GF := GF) c g ms n i0 D) := by
@@ -562,22 +585,45 @@ def dataCarry (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' : DataAbs) 
   iprop(((∃ b, dataFresh c.γf (1 : Qp).half b ∗ ⌜freshTie d' b⌝) ∨ dataBorn c.γf) ∗
     ∃ x : Nat, monoNatAuthOwn c.γix 1 x ∗ ⌜∀ D, d'.db = some D → x ≤ cl.idx D⌝)
 
-/-- **The body's crash law** (`dataStore_crash`'s core, private): a crash of the generation `L` leaves, at the next
-`L'`, the data directory at rest at some crash outcome `d'` of `d` (`dataAbsCrash`), the lifecycle and floor carried
-(`dataCarry`), the file system's crash frame extended by the files it took. Per sub-state: `first` by
-`dbKeepF_crash` (strengthened to keep the data, see `SCAFFOLD.md`), `opened` by `bkRecTok_crash` (its record from the
-handles, `recHandle`, at the pinned `(i0, D)`), `moved`/`run true` by the backend keep's crash law over `cmtInvKc`
-(`bkHandle` at the pinned `(γt, i0)`), `run false` by `fileHoldsMDurS_crash`, the images by
-`snapDir_crash_law_holds` (`snapHandle` at the pinned token). -/
-theorem dataBody_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool) (V' : Hist)
-    (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph : DataPh) :
+/-- **The body's crash law at the sub-state `ph`** (the statement `dataBody_crash` collects): a crash of the generation
+`L` leaves, at the next `L'`, the data directory at rest at some crash outcome `d'` of `d` (`dataAbsCrash`), the
+lifecycle and floor carried (`dataCarry`), the file system's crash frame extended by the files it took. -/
+abbrev dataBodyCrashAt (ph : DataPh) : Prop :=
+  ∀ (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool) (V' : Hist)
+    (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs),
     ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
       crashed (hC := L.goose_crashGS) -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗
       dataH (hG := ⟨G, atCtxD L⟩) c cl g -∗ dataBodyAt (hG := ⟨G, atCtxD L⟩) c cl g d ph ={⊤}=∗
       ∃ (d' : DataAbs) (D' : List Ino), ⌜dataAbsCrash d d'⌝ ∗ dataIdle (hG := ⟨G, atCtxD L'⟩) c d' ∗
         dataCarry L' c cl d' ∗
-        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (D' ++ D) tt V' := by
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (D' ++ D) tt V'
+
+/-- `first`: `dbKeepF`'s crash (`dbKeepF_crash`, strengthened to keep the data: (i)), the directories' claims and the
+images (`snapDir_crash_law_holds` from `snapHandle`, once `member/snap` is made). -/
+theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
   sorry
+
+/-- `opened`: the crash-mode open's record (`bkRecTok_crash`, the record from `recHandle` at the pinned `(i0, D)`, the
+token `g.γo` and the two credits in the body). -/
+theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := by
+  sorry
+
+/-- `moved`: the backend keep's crash law over `cmtInvKc` (`bkHandle` at the pinned `(γt, i0)`), the name `db`
+(`dataDbName`), the spine. -/
+theorem dataBody_crash_moved : dataBodyCrashAt (GF := GF) (G := G) .moved := by
+  sorry
+
+/-- `run o`: as `moved` at `o = true`; at `o = false` the closed file (`fileHoldsMDurS_crash`). -/
+theorem dataBody_crash_run (o : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.run o) := by
+  sorry
+
+/-- **The body's crash law** (`dataStore_crash`'s core, private), by sub-state. -/
+theorem dataBody_crash (ph : DataPh) : dataBodyCrashAt (GF := GF) (G := G) ph := by
+  cases ph with
+  | first => exact dataBody_crash_first
+  | opened => exact dataBody_crash_opened
+  | moved => exact dataBody_crash_moved
+  | run o => exact dataBody_crash_run o
 
 end crash
 
