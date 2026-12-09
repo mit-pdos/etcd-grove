@@ -87,22 +87,23 @@ theorem compWalNone_of_freshA (a : WalA GF) (dir : GoString) :
 
 /-- **boot's `.fresh` arm, the WAL store** (H7-first, over walarm's `walBootF`): the WAL at rest at a fresh phase `k`
 not pending, with the store's lifecycle half, gives the WAL store over `walRepR ∗ compWalLife` (in `walRepR`'s fresh arm,
-the generation's not-born mark `walUnbornG` and its no-pending mark `walNoPendG` allocated here), its crash token, the
-caller's half of the abstract state and code's half of the handle's one-shot. -/
+the generation's not-born mark `walUnbornG` and its no-pending mark `walNoPendG` allocated here), its crash token, and
+code's WAL witness `walRWF … w none` (its half of the abstract state and of the handle's one-shot). The area's crash
+token goes into the store's fresh arm (P-C6 point 1). -/
 theorem compWalStore_first (a : WalA GF) (γwf : GName) (E : CoPset) (w : WalAbs) (k : WalFresh)
     (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md) :
-    walRepC a w ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
+    walRepC a w ∗ WalFs.walCrashTok (W := a.W) ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
       ∃ (γbn γpn γtw γw γk γhw : GName),
         walStore (L := hG.goose_localGS) walStoreN γw
           (fun w => iprop(walRepR a γk γhw w ∗ compWalLife γwf γbn γpn w)) (token (GF := GF) γtw) ∗
-        token (GF := GF) γtw ∗ ghostVar γw (1 : Qp).half w ∗ walHdlP γhw := by
-  iintro ⟨Hc, Hf⟩
+        token (GF := GF) γtw ∗ Perennial.EtcdGrove.Robust.walRWF γw γk γhw w none := by
+  iintro ⟨Hc, Htk, Hf⟩
   imod walUnbornG_alloc (GF := GF) with ⟨%γbn, Hbn⟩
   imod walNoPendG_alloc (GF := GF) with ⟨%γpn, Hpn⟩
   imod token_alloc (GF := GF) with ⟨%γtw, Htw⟩
-  imod walBootF a (compWalLife γwf γbn γpn) (token (GF := GF) γtw) E w k hk $$ [Hc Hf Hbn Hpn]
-    with ⟨%γw, %γk, %γhw, Hs, Hw, Hp⟩
-  · iframe Hc
+  imod walBootF a (compWalLife γwf γbn γpn) (token (GF := GF) γtw) E w k hk $$ [Hc Htk Hf Hbn Hpn]
+    with ⟨%γw, %γk, %γhw, Hs, Hrw⟩
+  · iframe Hc Htk
     unfold compWalLife
     ileft
     unfold compWalLifeU
@@ -114,7 +115,7 @@ theorem compWalStore_first (a : WalA GF) (γwf : GName) (E : CoPset) (w : WalAbs
     | _ => unfold compPendK; iexact Hpn
   imodintro
   iexists γbn, γpn, γtw, γw, γk, γhw
-  iframe Hs Htw Hw Hp
+  iframe Hs Htw Hrw
 
 end wal
 
@@ -208,10 +209,10 @@ theorem compDataIdle_fresh (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (j
 /-- **The lifecycles at a first start** (`compDiskF`'s ghost rows): the WAL's lifecycle `walFresh` at `.none`, both
 halves (the member invariant's and the WAL store's), the data's `dataFresh` at `.absent` (the member's half; the
 component's half in the carry), and the carry `dataCarry … false` at the empty abstract state (the index floor at `0`,
-no received image), at fresh names for the given roots, data directory and remaining data names (`γdr`, `γd`). -/
-theorem compLife_alloc (L : GooseLocalGS GF) (cl : DataCl GF) (R : Fs.Roots) (rw dd : GoString) (γdr γd : GName) :
+no received image), at fresh names for the given roots, data directory and remaining data name (`γd`). -/
+theorem compLife_alloc (L : GooseLocalGS GF) (cl : DataCl GF) (R : Fs.Roots) (rw dd : GoString) (γd : GName) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
-    ⊢ |==> ∃ N : CompN, ⌜N.c.R = R ∧ N.c.rw = rw ∧ N.c.dd = dd ∧ N.c.γdr = γdr ∧ N.c.γd = γd⌝ ∗
+    ⊢ |==> ∃ N : CompN, ⌜N.c.R = R ∧ N.c.rw = rw ∧ N.c.dd = dd ∧ N.c.γd = γd⌝ ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half WalFresh.none ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half WalFresh.none ∗
       dataFresh N.c.γf (1 : Qp).half DbFresh.absent ∗ dataCarry L N.c cl false DataAbs.empty := by
@@ -224,9 +225,9 @@ theorem compLife_alloc (L : GooseLocalGS GF) (cl : DataCl GF) (R : Fs.Roots) (rw
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γix, Hix, -⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := backend.Data) with ⟨%γs, Hs⟩
   imodintro
-  iexists ⟨⟨R, rw, dd, γdr, γs, γd, γf, γix⟩, γwf⟩
+  iexists ⟨⟨R, rw, dd, γs, γd, γf, γix⟩, γwf⟩
   isplitr
-  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
   iframe Hw1 Hw2
   isplitl [Hf1]
   · unfold dataFresh; iexact Hf1
@@ -408,9 +409,9 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
   iunfold etcdstart.memberSlice at Hslice
   icases Hslice with ⟨⟨Hp, Hkf, ⟨#Hnbg, Hrs, Hv⟩, %γd, %hγd, Hsd⟩, Hw, ⟨Hst, Hcok, Hrev, Hreg⟩, Ht⟩
   -- the lifecycles
-  imod (compLife_alloc (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) P.cl a.R a.r (memberDataDir m.name) γd γd)
+  imod (compLife_alloc (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) P.cl a.R a.r (memberDataDir m.name) γd)
     with ⟨%N, %hN, Hw1, Hw2, Hdf, Hdc⟩
-  obtain ⟨hNR, -, hNdd, -, -⟩ := hN
+  obtain ⟨hNR, -, hNdd, -⟩ := hN
   ihave Hdi := compDataIdle_fresh (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) N.c P.cl jd hn (by rw [hNR, hNdd]; exact hdR) hs
     he $$ Hnm
   imodintro

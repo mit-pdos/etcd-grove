@@ -28832,3 +28832,20 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   Rejected: D12 (a payload name per open with a registry of retired halves), which changed six of proving-2's
   definitions.
 - **Decision:** prototype on the scaffold branch for #92 M4 (lead, 2026-12-09).
+
+### 2026-12-09 #92 H7-d11: D11 (snapDirKept before the backend's move), `dataCodeF`, `γdr` per generation (robust scaffold)
+- **D11 (approved by the H7 lead).** Defect: `dataBodyCrashAt` took `snapDirKept` at every sub-state, but `.first`/`.opened`
+  hold no durable spine `member/snap`, so no caller can give it there (crashbody's report; the witness table's gap).
+  Evidence: `compCrash_data` needed `ph ∉ {first, opened}`. Change: the premise is `if ph.preMove then True else
+  snapDirKept` (`DataPh.preMove`); the two arms gain `⌜d.snaps = ∅⌝` (no image received before birth; producer
+  `I_comp_first`, no images). Their crash cases cross the snapshot directory with restcrash's `snapDir_crashRaw_at`, whose
+  one-shot premise `dataKeptW` they build from the body's own claims (`dataKeptOnce`: `dataLeftHA` at `K = True` pins the
+  current `member`/`snap` to the row's `jm`/`js`, `osPathS_lookup` and `osClaims_valAll` read the shared history now,
+  `namesOf_valAfter_all`). Later phases convert `snapDirKept` (`dataKeptW_of_kept`); `dataSnap_crash` takes the wand.
+- **`γdr` per generation, `γk` halved, `dataCodeF` (P-C6, the first helper's `DcF`).** Defect: the first start's row state
+  `c.γdr` was life-long and whole in the body, and `dataDbFirst` held the backend file's one-shot `γk` whole, so no code
+  side could hold the halves the main tree's first start (`bootstrapContractK`'s pre, `dataDbRow`) gives code, and no
+  caller of a first boot can supply a pre-allocated `γdr`. Change: `DataG.γdr` (allocated by `dataBootF`), `dataDirs`
+  takes `g` and holds `γdr` at `½`; `dataDbFirst` holds `γk` at `½`; `dataCodeF c g` (code's halves: `γa`, the view at
+  `first`, the data directory's path and call permission, `γk`, `γdr` with `dataJsTouchOnly`). `DataN.γdr` unused.
+- **Decision:** prototype on the scaffold branch for #92 (H7 lead, 2026-12-09; dataCodeF requested by the lead for P-C6).
