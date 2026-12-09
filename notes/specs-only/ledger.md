@@ -29436,3 +29436,23 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   store's body is destructed under the later; only the store's half, `walRepR` and `crashed`, all timeless, are stripped,
   by except-0). No definition reached by theorem A changes (`etc/theorem-loc.py etcdBootCOff_holds --list-tcb`).
   Decision: per the H7 lead's brief (2026-12-09).
+
+- **2026-12-09, `btfRmRows.law` gains the spec's pure premises; `dataRemoveF_holds` over `FsNoErr` (H7-data2; the H7
+  lead's conditions on `hne`).** Spec: `btfRmRows.law`, `btfR0lit` (`robust/BtFDataDefs.lean`). Defect: `btfRmRows.law`
+  promised `removeBackendDurably.spec`'s separating pre but not its pure premises, `Fs.DirFits cfg.DataDir'` and `db`'s
+  name in the claim's `cur` being nothing or a file (the spec has no arm for a directory there), so `dataRemoveF_holds`
+  could not call the spec. Change: the law's RHS gains `⌜Fs.DirFits dc.dd ∧ (h.cur !! db = none ∨ ∃ i, h.cur !! db =
+  some (.file i))⌝`, the literal witness `btfR0lit` with it (`btfRmRows_lit`, `btfKeep_lit` still proved); hSS (the
+  producer of `R0`) owes both (the data directory's path fits, as everywhere at the boot; `member/snap` holds only the
+  backend file `db`). **`hne`**: `dataRemoveF_holds` takes `hne : Fs.FsNoErr` (not a field of `btfFx0`), and
+  `dataRemoveF_holds_nf` discharges it from `backend.FsNoErrAll`, the premise `bootFirstS_holds'` already takes (`hnf`,
+  `etcdFsNoErr`), as `bootFirstS_holds'`'s own `hfe` is derived: no new premise up the chain (theorem A's TCB,
+  `etc/theorem-loc.py etcdBootCOff_holds --list-tcb`, reaches none of these names). The case `hne` excludes:
+  `removeBackendDurably.spec`'s post is `err = nil ∨ ¬FsNoErrOn (backendPathsOf …)`, and in the file case
+  `⌜FsNoErrOn⌝ -∗ ∃ n, osCommitLb n ∗ ⌜the unlink is below n⌝`; `err = nil ∧ ¬FsNoErrOn` leaves the unlink not
+  durable (or, in Go, `os.Remove`'s `ENOENT` at a `db` that exists, mapped to `nil`), which the close after the sync
+  needs. Only a file-system fault produces it: without one, `os.Remove` of an existing `db` succeeds and the directory's
+  `Fsync` commits it; at a `db` that is absent, `nil` without effect is the Go code's intent (`ErrNotExist` → `nil`),
+  and the proof handles it (the close at the bound `0`, code's claim writing no `db`). So that arm is spec looseness at a
+  fault, not reachable Go behavior absent one: this note, no `nonissues/` entry. Decision: per the H7 lead's conditions
+  (2026-12-09).
