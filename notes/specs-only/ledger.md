@@ -28849,3 +28849,10 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   takes `g` and holds `γdr` at `½`; `dataDbFirst` holds `γk` at `½`; `dataCodeF c g` (code's halves: `γa`, the view at
   `first`, the data directory's path and call permission, `γk`, `γdr` with `dataJsTouchOnly`). `DataN.γdr` unused.
 - **Decision:** prototype on the scaffold branch for #92 (H7 lead, 2026-12-09; dataCodeF requested by the lead for P-C6).
+- **(5) One authority on the snapshot map (coordinator-approved ruling; H7-d11).** Defect: `dataSnapsB … false` (and
+  `dataSnapsC`'s not-made arm) held `ghostMapAuth c.γd 1 ∅`, as does `compX.unborn` (`C.γ.snapLoc id = some γd`); with
+  `N.c.γd = C.γ.snapLoc id` (CompFirst's caller) no first-start state had both. Change: the data side holds none (the
+  not-born arm keeps it); witness `CompRealize.compX_unborn_snapsB`. Hand-off: not at birth but where the snapshot
+  directory's invariant is allocated (`dataSnapsB … true` pins it, and `bodyG`/`snapDirInvK` hold `ghostMapAuth γd 1 E`),
+  which is already before birth (`.opened`; `.first` once `member/snap` is made). No proved step takes the authority
+  yet (no lemma moves `false` to `true`); the shape of `compX.unborn` after it is open (SCAFFOLD, "item (5)").

@@ -210,7 +210,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   ihave HS : iprop(∃ S : GMap w64 backend.Data, ghostMapAuth c.γs 1 S ∗
       ⌜∀ i D, d.snaps !! i = some D → S !! i = some D⌝ ∗ [∗map] i ↦ _D ∈ d.snaps, snapSaved c.γd i) $$ [HsC]
   · iunfold dataSnapsC at HsC
-    icases HsC with (HS | ⟨%he, -, Hs⟩)
+    icases HsC with (HS | ⟨%he, Hs⟩)
     · iexact HS
     · iexists (∅ : GMap w64 backend.Data)
       iframe Hs
