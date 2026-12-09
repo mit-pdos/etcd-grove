@@ -311,12 +311,25 @@ theorem bootstrapSnapshot.wp_proof
       | simp [Fs.NameSet.inter, Fs.NameSet.diff]
       | (simp [Fs.NameSet.inter, Fs.NameSet.diff]; decide)
   rw [hb2]
-  wp_apply (hTouch cfg.Logger' R j (config.snapDirOf cfg.DataDir')
-      (path.joinModel [cfg.DataDir', go!"member"]) go!"snap" 1 (h.restrict j (.only [go!"snap"]))
-      hsd bootSnap.nameOk_snap Hslen (bootSnap.restrictN_none _ _ hcur _)) $$ [Hp Hc Hs]
-    as %terr ⟨Hp, Hc, Hr⟩
-  · iframe Hp Hc Hs; iframe #
-  icases Hr with (⟨%Hne, -⟩ | ⟨%Heq, %h', %hJ, %J, %n, ⟨%hJ1, -, %hJ3, %hJ4⟩, Hs, HJ, #Hcm⟩)
+  -- (hNS H7, N2 B1) `TouchDirAll.spec`'s `.absent` case at `snap`'s whole claim: the call lends itself the other
+  -- halves (`osNamesLendMk_own`) and joins them back
+  imod Fs.osNames_restrictCur R j (.only [go!"snap"]) _ _ CoPset.subseteq_top $$ Hsh Hs with ⟨Hs, %hrc⟩
+  icases (Fs.osNames_join j _ _ _ _ (Qp.half_add_half 1)).2 $$ Hs with ⟨Hsq, Hsr⟩
+  ihave #HLm := osNamesLendMk_own (GF := GF) j (.only [go!"snap"]) (1 : Qp).half go!"snap"
+    (by simp [Fs.NameSet.Mem])
+  have hT1 := hTouch cfg.Logger' R (config.snapDirOf cfg.DataDir')
+    (.absent j (path.joinModel [cfg.DataDir', go!"member"]) go!"snap") (DFrac.own 1) 1 (.only [go!"snap"])
+    (1 : Qp).half (1 : Qp).half (h.restrict j (.only [go!"snap"]))
+    (fun h' => iprop(Fs.osNames j (.only [go!"snap"]) (DFrac.own (1 : Qp).half) h' ∗
+      ⌜Fs.restrictN (.only [go!"snap"]) h'.cur = h'.cur⌝))
+    (fun J hJ => Fs.osNames J (.except []) (DFrac.own (1 : Qp).half) hJ) Hslen (Qp.half_add_half 1)
+    ⟨hsd, bootSnap.nameOk_snap, rfl, bootSnap.restrictN_none _ _ hcur _, 1, rfl⟩
+  simp only [TouchAt.ino, TouchAt.base] at hT1
+  wp_apply hT1 $$ [Hp Hc Hsq Hsr] as %terr ⟨-, Hp, Hc, %h', Hsq, ⟨Hsr, -⟩, Hr⟩
+  · iframe Hp Hc Hsq Hsr; iframe #; ipureintro; exact hrc
+  ihave Hs := (Fs.osNames_join j _ _ _ h' (Qp.half_add_half 1)).1 $$ [Hsq Hsr]
+  · iframe
+  icases Hr with (⟨%Hne, -⟩ | ⟨%Heq, %hJ, %J, %n, ⟨%hJ1, -, -, %hJ3, %hJ4⟩, HJq, HJr, #Hcm⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
       cases terr with
       | nil => exact absurd rfl Hne
@@ -335,6 +348,8 @@ theorem bootstrapSnapshot.wp_proof
     · iframe #
     iexfalso; iexact Hf
   subst Heq
+  ihave HJ := (Fs.osNames_join J _ _ _ hJ (Qp.half_add_half 1)).1 $$ [HJq HJr]
+  · iframe
   wp_auto
   -- (AR-10 graceful rows, 2026-12-03) half the call permission and half the spine kept for the two directories'
   -- `bootFs.restartDir`s; the snapshot directory takes the other halves

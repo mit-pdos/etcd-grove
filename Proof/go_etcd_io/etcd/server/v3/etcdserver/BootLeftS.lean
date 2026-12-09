@@ -59,12 +59,80 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 section inst
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
-/-- `memberLeft`, the snapshot directory's claim settled. -/
+/-- (hNS H7, N4 (d), 2026-12-08) **`dbLeft` without its first arm** (an interrupted plain `init`'s bytes,
+`bbolt.initLeft`): the leftovers of first starts whose backend opens in crash mode, which a crash in `init` leaves as
+bbolt's crash record gives it (`bbolt.fileInitC`), never as `initLeft`'s bytes. What the keep slot's `db` row admits
+(`dbGoodI`); the deployment's first generation has no `db`, and every later one has the previous slot's crash's
+(`dbKeepF_crash`, the backend keep's), so the settled leftovers (`snapLeft0`) carry it. Entails `dbLeft`
+(`dbLeftK_left`), which is unchanged. (hNS H7, N4 (d) rev. 2, 2026-12-08, proposed) At `blank = false` its image is
+settled (`fileHoldsMDurC`: no sync cut, the crash sizes known, not empty), what the crash-mode `Open` takes
+(`dbLeftK_open`); at `blank = true` any durable image (`fileHoldsMDur`), which only `removeBackendDurably` sees. -/
+def dbLeftK (i : Fs.Ino) (blank : Bool) : IProp GF :=
+  iprop(bbolt.fileInitC i ∨
+    ∃ D : bbolt.Data,
+      (bbolt.fileHoldsMDurC i D ∗
+        ⌜D = ∅ ∨ D = (∅ : bbolt.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅⌝) ∨
+      (⌜blank = true⌝ ∗ bbolt.fileHoldsMDur i D))
+
+theorem dbLeftK_left (i : Fs.Ino) (blank : Bool) : dbLeftK (GF := GF) i blank ⊢ dbLeft i blank := by
+  unfold dbLeftK dbLeft
+  iintro (H | ⟨%D, (⟨H, %hD⟩ | ⟨%hb, H⟩)⟩)
+  · iright; ileft; iexact H
+  · iright; iright; iexists D
+    -- `bbolt.fileHoldsMDurC_dur`'s steps (its section takes `go.Semantics`, which this one has not)
+    unfold bbolt.fileHoldsMDurC bbolt.fileHoldsMDur
+    icases H with ⟨%m, %bs, Hm, Hb, %h, Hr⟩
+    obtain ⟨h1, h2, h3, h4, -, -, -, h7, h8⟩ := h
+    isplitl [Hm Hb Hr]
+    · iexists m, bs
+      iframe Hm Hb Hr
+      ipureintro; exact ⟨h1, h2, h3, h4, h7, h8⟩
+    ipureintro; exact Or.inr hD
+  · iright; iright; iexists D; iframe H; ipureintro; exact Or.inl hb
+
+/-- (hNS H7, N4 (d) rev. 2) **A non-blank leftover is what the crash-mode `Open` takes**: a settled database of the
+first start's data (`fileHoldsMDurCI`'s first arm) or a partly initialized one at the empty data. -/
+theorem dbLeftK_open (i : Fs.Ino) : dbLeftK (GF := GF) i false ⊢ ∃ D : bbolt.Data, bbolt.fileHoldsMDurCI i D ∗
+    ⌜D = ∅ ∨ D = (∅ : bbolt.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅⌝ := by
+  unfold dbLeftK bbolt.fileHoldsMDurCI
+  iintro (H | ⟨%D, (⟨H, %hD⟩ | ⟨%hb, -⟩)⟩)
+  · iexists ∅; isplitl [H]
+    · iright; iframe H; ipureintro; rfl
+    ipureintro; exact Or.inl rfl
+  · iexists D; iframe %hD; ileft; iexact H
+  · cases hb
+
+/-- (hNS H7, N4 (d)) **`snapLeft` with `db` as `dbLeftK`** (the settled leftovers' snapshot directory). -/
+def snapLeft0 (js : Fs.Ino) (hs : Fs.NamesH) (blank : Bool) : IProp GF :=
+  iprop(⌜namesIn hs [go!".touch", go!"db"]⌝ ∗ touchLeft hs ∗
+    (⌜hs.cur !! go!"db" = none⌝ ∨ ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗ dbLeftK i blank) ∗
+    ⌜∀ (b : GoString) (K : Nat → Prop) (J' : Fs.Ino), (Fs.NameSet.except snap.snapDirNames).Mem b →
+      hs.valAfter js K b ≠ some (.dir J')⌝)
+
+theorem snapLeft0_left (js : Fs.Ino) (hs : Fs.NamesH) (blank : Bool) :
+    snapLeft0 (GF := GF) js hs blank ⊢ snapLeft js hs blank := by
+  unfold snapLeft0 snapLeft
+  iintro ⟨%hn, Ht, Hdb, %hnd⟩
+  iframe Ht
+  isplitr
+  · ipureintro; exact hn
+  isplitl [Hdb]
+  · icases Hdb with (%h0 | ⟨%i, %hi, H⟩)
+    · ileft; ipureintro; exact h0
+    · iright; iexists i
+      isplitr
+      · ipureintro; exact hi
+      iapply dbLeftK_left $$ H
+  ipureintro; exact hnd
+
+/-- `memberLeft`, the snapshot directory's claim settled; (hNS H7, N4 (d)) its `db` as `dbLeftK` (`snapLeft0`).
+(hNS H7, N3 rev. 5, 2026-12-08) The claim is a new generation's, nothing logged (`namesOf` at an empty log), so the
+slot's `db` row starts at `dbDurOk` (no entry writes `db`). -/
 def memberLeft0 (hm : Fs.NamesH) (blank : Bool) : IProp GF :=
   iprop(⌜namesIn hm [go!".touch", go!"snap"]⌝ ∗ touchLeft hm ∗
     (⌜hm.cur !! go!"snap" = none ∧ blank = false⌝ ∨
-     ∃ (js : Fs.Ino) (hs : Fs.NamesH), ⌜hm.cur !! go!"snap" = some (.dir js) ∧ namesSettled js hs⌝ ∗
-       Fs.osNames js (.except []) (DFrac.own 1) hs ∗ snapLeft js hs blank))
+     ∃ (js : Fs.Ino) (hs : Fs.NamesH), ⌜hm.cur !! go!"snap" = some (.dir js) ∧ namesSettled js hs ∧ hs.ents = []⌝ ∗
+       Fs.osNames js (.except []) (DFrac.own 1) hs ∗ snapLeft0 js hs blank))
 
 /-- `dataLeft`, the member directory's claim (and below it the snapshot directory's) settled. -/
 def dataLeft0 (h : Fs.NamesH) (blank : Bool) : IProp GF :=
@@ -82,7 +150,10 @@ theorem memberLeft0_left (hm : Fs.NamesH) (blank : Bool) :
     ileft; ipureintro; exact hs
   · iframe Ht; isplitr
     · ipureintro; exact hn
-    iright; iexists js, hs; iframe Hn Hl; ipureintro; exact h1.1
+    iright; iexists js, hs; iframe Hn
+    isplitr [Hl]
+    · ipureintro; exact h1.1
+    iapply snapLeft0_left $$ Hl
 
 theorem dataLeft0_left (h : Fs.NamesH) (blank : Bool) :
     dataLeft0 (GF := GF) h blank ⊢ dataLeft h blank := by

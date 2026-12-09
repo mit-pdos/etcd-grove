@@ -40,8 +40,8 @@ theorem walTmps_ne_wal {b t : GoString} (hb : walNameP b = true) (ht : t ∈ wal
 
 /-- A logged create's outcome bounds the log below past its entry. -/
 theorem crOut_logLb (J : Ino) (b : GoString) (h : NamesH) (dq : DFrac) (x s : Nat) (i : Ino) :
-    crOut (GF := GF) J b h dq (some (x, s, i)) ⊢
-      crOut (GF := GF) J b h dq (some (x, s, i)) ∗ osLogLb (x + 1) := by
+    crOut (GF := GF) J (.only [b]) b h dq (some (x, s, i)) ⊢
+      crOut (GF := GF) J (.only [b]) b h dq (some (x, s, i)) ∗ osLogLb (x + 1) := by
   simp only [crOut]
   iintro ⟨%hp, Hl, Hn⟩
   unfold osLogged
@@ -55,7 +55,7 @@ theorem createJ_claims {E : CoPset} (R : Roots) (J : Ino) (w0 : GoString) (hJ : 
     (hw0 : walNameP w0 = true) (hE : ↑osShN ⊆ E) :
     osSharedInv (GF := GF) R -∗
       osNames J ((NameSet.except []).diff [w0]) (DFrac.own 1) (hJ.restrict J ((NameSet.except []).diff [w0])) -∗
-      crOut J w0 (hJ.restrict J ((NameSet.except []).inter [w0])) (DFrac.own 1) (some (x, s, i)) -∗
+      crOut J (.only [w0]) w0 (hJ.restrict J ((NameSet.except []).inter [w0])) (DFrac.own 1) (some (x, s, i)) -∗
       osCommitLb (max (hJ.restrict J ((NameSet.except []).diff [w0])).next (x + 1)) ={E}=∗
       ∃ hJ' : NamesH,
         osNames J ((NameSet.except []).diff walTmps) (DFrac.own 1)

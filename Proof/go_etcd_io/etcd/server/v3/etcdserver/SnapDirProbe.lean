@@ -1,7 +1,7 @@
 /-
 **`fileutil.IsDirWriteable` of the snapshot directory under its pinned claim** (F1 option 2, phase B, 2026-12-04; for
-`bootstrapSnapDirClean.spec`'s `TouchDirAll`): `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/IsDirWriteableFile.lean`'s
-proof, over `os.WriteFile.wp_snapTouch` (`SnapDirTouch.lean`) and `os.Remove.wp_snapPin` (`SnapDirRemove.lean`):
+`bootstrapSnapDirClean.spec`'s `TouchDirAll`): the shape of `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/IsDirWriteable.lean`'s
+proof (until 2026-12-08 `IsDirWriteableFile.lean`'s, folded in, hNS H7 N2-os item 5), over `os.WriteFile.wp_snapTouch` (`SnapDirTouch.lean`) and `os.Remove.wp_snapPin` (`SnapDirRemove.lean`):
 `sd`'s spine and call permission out of the pinned invariant (`snapPin_shares`, a later credit from the call's first
 steps), `.touch` written empty (created, or a leftover truncated), then, on success, removed. The prefix's ownership
 of a leftover `.touch` (`touchOwn`) holds after: nothing there, or the file held whole. Lean-first; defs tier.

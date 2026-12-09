@@ -643,7 +643,7 @@ def main(root, perennial, argv0, check=False, cfg=None):
     # (B1 bridge, 2026-12-04) the section instance variables a result does not need, omitted from its
     # statement (`omit ... in`; a section instance variable is otherwise included in every theorem whose
     # other variables are): the WAL's ghost names `[W : WalGS GF]`, so that a client with the file
-    # extension's instances but no WAL generation (the server's restart callees: `TouchDirAll.specExisting`,
+    # extension's instances but no WAL generation (the server's restart callees: `TouchDirAll.spec` (`.dir`),
     # `IsDirWriteable`) can use the result, and the lock no-error premise `[FsStepSat (NoMapLockErr Sio)]`,
     # so that a client with only `NoIoErr Sio` can (`openWALFromSnapshot`'s `WAL.Close`). A result does not
     # need one when it has no hypothesis, its proof's and spec's modules never name it (`WalGS`,

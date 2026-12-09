@@ -9,6 +9,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateSnap
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateU
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Handle
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal
@@ -51,14 +52,15 @@ observes, the CRC table its encoder takes).
 part of the area (`walAreaRes`: from it `Create` takes the claims on `nm`, `nm.tmp` and a cleanup's
 `nm.broken.*`, all given back), the **whole call permission** (`osCallPerm 1`: `Create` renames a
 directory, which `fsExt` allows only with no other call in flight, and `mkdir`s, a directory
-operation; I2's deviation 1), the generation's lock token, and the update from **any view `o` of
-`dir`** the client has (`Pv o`: what it knows of it, given back with the update by the error arms that
-commit nothing). `Create` commits only when the real state has no WAL in `dir`, whatever the view: its
+operation; I2's deviation 1), the generation's lock token, and the rename's update from **any view `o`
+of `dir`** the client has (`Pv o`: what it knows of it): (hNS H7, N6) any `U` that yields `walCreateU dir md
+Pv Q1` (`CreateU.lean`; given back as `U` by the error arms that commit nothing), and the end update
+`walCreateEnd dir md Q1 Q2`. `Create` commits only when the real state has no WAL in `dir`, whatever the view: its
 `Exist(dir)` answers `false` (the lock token held, every present WAL's name is registered and its
 directory there holds a segment, so `Exist` finds a `.wal` name), and the name stays unregistered until the
 commit (the program holds its registration half, `walSplitFrag`); the view is below the real state
 (`walOptLe`), so it is `none` at the commit. A client after `Exist`'s `false` (`Pv := wal.ExistFalseOk`,
-`CreateFresh.lean`) and one that knows `walAbsent dir` (`Pv o := o = none`) are both instances.
+the WAL tester's `Boot`) and one that knows `walAbsent dir` (`Pv o := o = none`) are both instances.
 (Until 2026-11-15 the update was from `walAbsent dir` only: `notes/specs-only/ledger.md`, "the update
 from `walAbsent` only"; `notes/wal-units/fresh.md`.)
 
@@ -69,8 +71,12 @@ and `Save`'s `walCov Sio → DirFits dir ∧ …`) makes the rename of `nm.tmp` 
 stated), and makes `Exist(dir.tmp)` and `RemoveAll(dir.tmp)` exact: `CreateDirAll` then only meets an absent
 `dir.tmp`, whatever a crash left there (ledger 2026-11-22).
 
-*The commit* is at the step of the rename of `nm.tmp` onto `nm` (`renameWAL`'s), to `walDurFresh md`
-(`named = false`). Before it, `nm.tmp` holds the first
+*The commits.* (hNS H7, N6) The rename's update (`walCreateU`, plain: ledger "hNS H7 N6/N8 rev. 7") commits at
+the step of the rename of `nm.tmp` onto `nm` (`renameWAL`'s), to `walDurFresh md` (`named = false`), the
+incarnation `i` the client's view has (`∃∃ i`), and the incarnation recorded clean (`walCleanI dir i`, minted at
+the commit), giving `Q1 i`. The end update (`walCreateEnd`, crash-aware) commits at a ghost step after
+`pdir.Close`'s success (`dirCloser()`, `wal.go:279-283`), the last step that can fail, at `i` and the handle `w`,
+giving `Q2 i w`. Before it, `nm.tmp` holds the first
 segment, its records (`saveCrc`, the metadata, the empty snapshot) fdatasynced and `nm.tmp` fsynced
 (F-N1), so every crash after the rename decodes to the fresh WAL or (the rename lost) finds `nm`
 absent: the fresh WAL's `CrashOk`. The parent's fsync after it commits the rename (`osCommitLb`):
@@ -78,10 +84,10 @@ absent: the fresh WAL's `CrashOk`. The parent's fsync after it commits the renam
 In both arms after the commit, the incarnation is recorded clean (`walCleanI dir i`, `hNT`, ledger 2026-12-05): the
 fresh layout's tail is zeroed, so no torn record of `(dir, i)` can follow.
 
-*The incarnation* `i` (P6b, `notes/wal-p6b-design.md`): the client names the incarnation of `dir` its view
-has (`walDirIsI dir i o`); the facts of the success post are of it.
+*The incarnation* `i` (P6b, `notes/wal-p6b-design.md`): the incarnation of `dir` the client's view has
+(`walDirIsI dir i o`), chosen at the rename's commit (hNS H7, N6); the facts of the posts are of it.
 
-*Success*: the update's `Q`, the open WAL (the client handle `walOpenWF P Mr`, as `Save`'s and
+*Success*: the end update's `Q2 i w`, the open WAL (the client handle `walOpenWF P Mr`, as `Save`'s and
 `ReadAll`'s, at the view's incarnation `i`, `walOpenWFI`: it holds the lock token, the record of what the handle holds out, the tails' authority half,
 the metadata, and half the call permission: a quarter its own, a quarter the file pipeline's, started by
 `renameWAL`), its named entry, its history's empty prefix written and synced, the purge right, and the
@@ -91,10 +97,11 @@ other half of the call permission, the client's while the WAL is open (`Close` r
 
 *An error before the rename* (`Exist` true, `RemoveAll`, `CreateDirAll`, the segment's creation and
 writes, `dir.tmp`'s fsync, or a rename that failed with no effect): nothing committed; the token, the
-update and the whole permission back.
+updates (`U` and `walCreateEnd`) and the whole permission back.
 
 *An error after the rename* (`renameWAL`'s `OpenDir`, the
-parent's `OpenDir`/fsync/close, then `cleanupWAL`): the update committed (`Q`); the WAL is fresh and
+parent's `OpenDir`/fsync/close, then `cleanupWAL`): the rename's update committed (`Q1 i`), the end update
+back unused; the WAL is fresh and
 unnamed, its directory at `dir` or moved aside to `dir.broken.*` by the cleanup (whose rename is not
 fsynced, so a crash may bring it back: no later state can be promised). The handle, the token and half
 of the permission (the handle's quarter and the pipeline's, perhaps still in flight) are lost. Plan §5 Q4's option (a) (a second,
@@ -103,26 +110,27 @@ never made durable, and a crash keeping `nm` would contradict the committed abse
 implementation log. -/
 abbrev wal.Create.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
   ∀ (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (mp : GoSlice) (md : List w8) (qp : Qp)
-    (Q : IProp GF) (Pv : Option WalDur → Prop) (i : Nat),
+    (U : IProp GF) (Q1 : Nat → IProp GF) (Q2 : Nat → Loc → IProp GF) (Pv : Option WalDur → Prop),
   InArea r dir nm → NameOk nm → dir.length < 2 ^ 59 → cleanAbsPath r → mp ≠ slice.nil →
   md.length < 2 ^ 41 → md ≠ [] → WalMarshalCreateOk Mr →
   FsNoErrOn (fun p => p = dir ∨ p = dir ++ go!".tmp" ∨ p = r) ∧ PathFits (dir ++ go!".tmp") ∧ PathFits dir →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
       mp ↦*□ md ∗ WalFs.walAreaOk walCodec Mr R jr r ∗ WalFs.dirDurable r ∗ osPathS R r (DFrac.own qp) jr ∗
       walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
-      AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir i o ∗ ⌜Pv o⌝ }> @ walAuMask, ∅
-        <{ WalFs.walDiskAtI dir i (walDurFresh md), COMM Q }> }}
+      U ∗ □ (U -∗ walCreateU dir md Pv Q1) ∗ walCreateEnd dir md Q1 Q2 }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir))
       (Val #mp))
   {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
       osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗
-      ((⌜err = interface.nil⌝ ∗ Q ∗ walOpenWFI P Mr w dir i ∗ WalFs.walNamed dir i ∗ WalFs.walLenLb w dir i 0 ∗
-          WalFs.walSyncedLb dir i 0 ∗ WalFs.walPurgeW w dir ∗ osCallPerm (callKey R r) (1 : Qp).half ∗
-          WalFs.walCleanI dir i) ∨
+      ((⌜err = interface.nil⌝ ∗ ∃ i, Q2 i w ∗ walOpenWFI P Mr w dir i ∗ WalFs.walNamed dir i ∗
+          WalFs.walLenLb w dir i 0 ∗ WalFs.walSyncedLb dir i 0 ∗ WalFs.walPurgeW w dir ∗
+          osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i) ∨
+        -- before the rename: the rename update back as given (`U`), and the end update
         (⌜err ≠ interface.nil⌝ ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
-          AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir i o ∗ ⌜Pv o⌝ }> @ walAuMask, ∅
-        <{ WalFs.walDiskAtI dir i (walDurFresh md), COMM Q }>) ∨
-        (⌜err ≠ interface.nil⌝ ∗ Q ∗ osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i)) }}
+          U ∗ walCreateEnd dir md Q1 Q2) ∨
+        -- after the rename, `Close` failed or not reached: the end update back, unused
+        (⌜err ≠ interface.nil⌝ ∗ ∃ i, Q1 i ∗ walCreateEnd dir md Q1 Q2 ∗
+          osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i)) }}
 
 end spec
 

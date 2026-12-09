@@ -402,11 +402,29 @@ def httpProcSlots : Nat := 2 ^ 29
 `url.URL{Scheme: "http", Host: host, Path: path}.String()` returns. -/
 opaque urlOf (host path : GoString) : GoString
 
-/-- **A host `url.Parse` accepts** (opaque, pure; 2026-10-23, stage 4e): the `Host` of a URL that
-`url.Parse` returned (rafthttp's peer URLs, `types.NewURLs`). `NewRequest` of `urlOf host path`
-parses again; a host `url.Parse` rejects may fail it (a Go test: `"a b"`, `"a:b:c"`, `"a/b"` make
-`NewRequest` fail), so `NewRequest_spec` asks for it. -/
-opaque urlHostOk (host : GoString) : Prop
+/-- A byte of a host `url.Parse` keeps (`urlHostOk`): a letter, a digit, `.` or `-`. -/
+def urlHostByte (c : w8) : Prop :=
+  (48 ≤ c.toNat ∧ c.toNat ≤ 57) ∨ (65 ≤ c.toNat ∧ c.toNat ≤ 90) ∨ (97 ≤ c.toNat ∧ c.toNat ≤ 122) ∨
+    c.toNat = 46 ∨ c.toNat = 45
+
+instance (c : w8) : Decidable (urlHostByte c) := by unfold urlHostByte; infer_instance
+
+/-- **A host `url.Parse` keeps** (pure, decidable; 2026-10-23, stage 4e, opaque until hNS H7 N5, 2026-12-08, the
+ledger's entry "hNS H7 N5", coordinator-E #84 7506347044 C and 7507725931 C): `host:port`, a non-empty host of
+`urlHostByte`s, one `:`, a non-empty port of digits (the one grammar: `types.plainHostPort` is this). For such a
+host and a path `p` starting with `/`, `NewRequest` of `urlOf host p` and of `"http://" ++ host ++ p` returns no
+error, with `Host = host` and `Path = p` (`examples/premisefix/httphost`, measured, Go 1.27.3), which
+`NewRequest_spec` and `ClientGet_spec` take. Not claimed: IPv6 literals, a host with no port, an empty host or port,
+any other byte (`"a b"`, `"a:b:c"`, `"a/b"`, `"u@a:1"` fail or parse to another host). The grammar says nothing
+about which listener a host reaches: two of its hosts can reach one (`127.0.0.1:0PORT` and `LocalHost:PORT` both
+reach `127.0.0.1:PORT`, measured, #84 7507725931 C); what keeps an alias from answering for another address's
+protocol is `httpProtoAt`, not this grammar (`ClientGet_spec`). -/
+def urlHostOk (host : GoString) : Prop :=
+  let i := host.idxOf (58 : w8)
+  0 < i ∧ i + 1 < host.length ∧ (∀ c ∈ host.take i, urlHostByte c) ∧
+    (∀ c ∈ host.drop (i + 1), 48 ≤ c.toNat ∧ c.toNat ≤ 57)
+
+instance (host : GoString) : Decidable (urlHostOk host) := by unfold urlHostOk; infer_instance
 
 /-- `io.EOF`'s value (`io`'s package variable). -/
 def ioEOF (e : GoInterface) : IProp GF := globalAddr _root_.Perennial.io.EOF ↦□ e
@@ -1059,8 +1077,13 @@ approved, narrowed, by coordinator-E for Upamanyu, #85 7404301648, 7406929024) o
 `getClusterFromRemotePeers` builds it (`clientAt`: every field pinned, `Jar` zero; its `CheckRedirect` etcd's,
 `redirLastOk`), its round tripper `rt` the one etcd passes (`rafthttp.NewRoundTripper`'s, whose spec gives exactly
 these two facts: `roundTripperOk` of the network `H`, of dynamic type `*http.Transport`), at
-`url = "http://" ++ a ++ path`, `a` a host `url.Parse` keeps (`urlHostOk`) whose protocol is registered and dialed
-directly (`httpProtoAt`), `path` starting with `/` and `urlPathPlain`. Go (go1.27.3 `client.go:176-310, 486-767`)
+`url = "http://" ++ a ++ path`, `a` a host `url.Parse` keeps (`urlHostOk`, the grammar: the request's `Host` is `a`)
+whose protocol is registered and dialed directly (`httpProtoAt`), `path` starting with `/` and `urlPathPlain`. The
+grammar does not make `a` name one listener: two grammar hosts can reach the same one (`127.0.0.1:0PORT` and
+`LocalHost:PORT` both reach `127.0.0.1:PORT`, measured, #84 7507725931 C). What keeps an alias from answering with
+another address's protocol is `httpProtoAt a`: its only producer, `addr_set_proto`, spends `addrUnset a`, which comes
+only from `addrs_start`, under the canonical `Net.addrOk` (`a.b.c.d:p`, one spelling per listener); an alias has no
+`addrUnset`, so no `httpProtoAt`, and the triple cannot be applied at it. Go (go1.27.3 `client.go:176-310, 486-767`)
 builds the request (`NewRequest("GET", url, nil)`), sends it once with `send` (under a deadline context and with a
 `cancelTimerBody` wrapping the body when `tmo > 0`), and returns a `3xx` as it is (`CheckRedirect` answers
 `ErrUseLastResponse`; a `3xx` with no `Location` is returned before it is called; an unparsable `Location` is an
@@ -1478,7 +1501,9 @@ def respWriteHeader_spec (H : HttpNet GF) : Prop :=
 and `path` (`urlOf`, the URL `url.URL{Scheme: "http", Host: host, Path: path}.String()` gives, as
 rafthttp builds them): a request of method, host, path and body, no headers. (2026-10-23, stage 4d)
 No error for `GET` or `POST`: `NewRequest` fails only on an invalid method or a URL that does not
-parse, and the string of a parsed URL's host and a path parses (`urlHostOk`, stage 4e). (2026-10-24,
+parse, and the string of a grammar host and a path parses back to that host and path (`urlHostOk`, stage 4e; a
+grammar since hNS H7 N5, `examples/premisefix/httphost`). The host is the request's `Host` only: which listener it
+reaches is the client's (`ClientGet_spec`, `httpProtoAt`), not this triple's. (2026-10-24,
 D42) Of a fixed or a streamed body `K` (`bodyHas`): a streamed body's stream moves into the
 request (`reqStream`); Go keeps a reader that is not a `*bytes.Buffer`, `*bytes.Reader` or
 `*strings.Reader` as the body, of unknown length, which its client sends chunked. (premise-fixes-4,

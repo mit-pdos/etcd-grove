@@ -90,7 +90,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
   wp_apply wp_names lg dir R lay.j (DFrac.own qd) 1 (.except X) (DFrac.own (1 : Qp).half) hj
     $$ [Hpd Hperm Hj] as %rn %err ⟨Hpd, Hperm, Hj, Hnm⟩
   · iframe; iframe #
-  icases Hnm with (⟨%ws, ⟨%herr, %hout⟩, Hws⟩ | ⟨%e, %herr, #He, #Ht⟩)
+  icases Hnm with (⟨%ws, ⟨%herr, %hout⟩, Hws⟩ | ⟨%e, %herr, #He, #Ht, -⟩)
   rotate_left
   · -- `readWALNames` failed
     subst herr
@@ -132,7 +132,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
   rotate_left
   · -- `openWALFiles` failed
     subst herr
-    icases Hte with (%hf | #Ht)
+    icases Hte with (%hf | ⟨#Ht, -⟩)
     · cases hf
     (try wp_auto)
     iapply HΦ
@@ -151,7 +151,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
   rw [List.drop_zero] at *
   rw [List.length_map] at hfl hll
   ihave ⟨%IoE, %eof, %ueof, #Hde, %hIo⟩ := hEnv $$ Hpkg
-  obtain ⟨hIo, hIoN⟩ := hIo
+  obtain ⟨hIo, hIoN, -⟩ := hIo
   ihave #Hde' := Hde
   iunfold decEnv at Hde'
   icases Hde' with ⟨-, -, -, -, #Hbufio, #Heof, #Hueof, -, #Hcrc, -, -⟩

@@ -1009,7 +1009,7 @@ theorem etcd_wal.wp_Boot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_newRnd
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_loadOracle (fun W : WalGS GF =>
     (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walRaftMr)) (fun W : WalGS GF =>
-    (_root_.Perennial.EtcdGrove.walfs.wal.wp_CreateFresh (walRaftP (GF := GF)) walRaftMr
+    (_root_.Perennial.EtcdGrove.walfs.wal.wp_Create (walRaftP (GF := GF)) walRaftMr
     h_WalPbIn_IsEmptyLaw h_WalPbIn_MarshalHsLaw h_WalPbIn_NilLaw))
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_freshOracle
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_storeOracle

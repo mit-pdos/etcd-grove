@@ -62,6 +62,15 @@ instance walHistH_timeless (h : WalH GF) (Hs : WalHist) (sized : Bool) :
     Timeless (walHistH (GF := GF) h Hs sized) := by
   unfold walHistH; infer_instance
 
+/-- (hNS H7, plan §3 item 8, 2026-12-09) **The opened WAL excludes another fragment of the WAL map** (`walOwn`'s
+exclusivity): a lend of the WAL directory's fragment cannot be outstanding beside the opened WAL. -/
+theorem walHistH_dirIsI_excl (h : WalH GF) (Hs : WalHist) (sized : Bool) (dir : GoString) (i : Nat)
+    (o : Option WalDur) :
+    ⊢ walHistH h Hs sized -∗ WalFs.walDirIsI (W := h.W) dir i o -∗ False := by
+  unfold walHistH WalFs.walDiskAtI WalFs.walDirIsI
+  iintro ⟨%d, ⟨%M, %I, H1, -⟩, -⟩ ⟨%M', %I', H2, -⟩
+  iapply WalFs.walOwn_excl (W := h.W) $$ H1 H2
+
 /-- **The records are the history at some history whose eager fold they are** (B2, 2026-11-28: and along
 which every prefix's eager fold has its commit within its last index, `walCommitLeFrom walFresh`, which
 `walRecs` carries since walcommitle and `walHistH` does not). -/

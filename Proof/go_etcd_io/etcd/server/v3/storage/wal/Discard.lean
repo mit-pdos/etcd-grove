@@ -9,8 +9,8 @@
 * `RemoveAll`'s error: nothing done, `dir.tmp` merged back (`discard_abortTmp`, as `Create`'s
   `create_abortTmp` with the merge's witness `b`: `nm` is registered, not in the area claim);
 * **U'** (`walInv_discardU`), the cleanup's pin (`walInv_pinClean`), **R** (`discAU`, `os.Rename.specDirSnc`:
-  `AU₁` at the rename's commit; the rename cannot fail under `FsNoErrOn`);
-* the parent's fsync (`syncDir`): its error leaves `AU₂` with the caller; its `nil` gives `osCommitLb` past
+  `AU₁` at the rename's commit, given `walCleanI dir (ic + 1)` minted there, hNS H7 F2; the rename cannot fail under `FsNoErrOn`);
+* the parent's fsync (`syncDir`): its error leaves `AU₂` and `AU₁`'s result with the caller (N8 rev. 9: `AU₂` given `Q₁`); its `nil` gives `osCommitLb` past
   the rename, **S** (`walInv_discardS`: `AU₂`) and the area back (`walInv_discardBack`).
 Lean-first.
 -/
@@ -125,7 +125,7 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     wal.Discard.spec (GF := GF) Mr := by
   classical
   intro lg R jr r dir nm qp ic Q₁ Q₂ hin hnmO hdl _hr hnoerr
-  wp_start as ⟨#Hzap, #Hok, #Hdd, Hp, Hres, Hperm, Hu, Hau1, Hau2⟩
+  wp_start as ⟨#Hzap, #Hok, #Hdd, Hp, Hres, Hperm, Hu, #Hcln, Hau1, Hau2⟩
   ihave #Hdeps := isPkgInit_unfold_deps pkg_id.go_etcd_io.etcd.server.v3.storage.wal $$ Hpkg
   isimp only [isPkgInitDeps] at Hdeps
   icases Hdeps with ⟨#Hbin, #Herrs, #Hfmt, -, -, #Hsync, #Hproto, #Hfu, -, -, -, -, #Hos, #Htime, -, #Hfp, #Hzp, -, -, -, -, -, -, -⟩
@@ -201,7 +201,9 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     -- U': the WAL's claim and `nm.tmp`'s merged into the discard claim, `nm` unregistered
     iapply wp_notCrashed_acc _ _ rfl
     iintro Hnc
-    imod walInv_discardU walCodec Mr R jr r (child r nm) nm (tmpName nm) Wn hT1 ic Q₁ hin htn
+    imod walInv_discardU walCodec Mr R jr r (child r nm) nm (tmpName nm) Wn hT1 ic
+      (fun d => iprop(walDiskAtI (W := W) (child r nm) (ic + 1) { d with named := false } ∗
+        walCleanI (W := W) (child r nm) (ic + 1))) Q₁ hin htn
       $$ Hinv Hsi Hnc Hau1 Hu Hsf Ht
       with ⟨Hnc, Hau1, %hC, %J, Hu, Hnf, Hsf, HC, %hU⟩
     obtain ⟨hnmW, hCt, hJ⟩ := hU
@@ -214,7 +216,7 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
       $$ Hinv Hsi Hnc Hu HC with ⟨Hnc, Hpin, HC⟩
     imod osNames_next R jr _ _ _ CoPset.subseteq_top $$ Hsi HC with ⟨HC, #HlbC⟩
     ihave HA := discAU walCodec Mr R jr r (child r nm) nm (tmpName nm) (.only [nm, tmpName nm]) hC J
-      hC.next ic Q₁ hin hne hN1 hN2 hJ ht0 (Nat.le_refl _) htn (tmpName_areaSlot hnm) $$ Hinv [Hpin Hau1]
+      hC.next ic Q₁ hin hne hN1 hN2 hJ ht0 (Nat.le_refl _) htn (tmpName_areaSlot hnm) $$ Hinv Hcln [Hpin Hau1]
     · unfold discP; iframe
     iframe Hnc
     imodintro
@@ -231,7 +233,7 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
         by rw [← tmp_path]; exact hnoerr.2.1⟩ (ho.2.2 (by intro hc; cases hc))
     obtain ⟨⟨x, s⟩, rfl⟩ := Option.isSome_iff_exists.1 (ho.1 rfl)
     unfold discQ
-    icases HQ with ⟨Hu, HQ1, #Hkey⟩
+    icases HQ with ⟨Hu, ⟨%d1, HQ1⟩, #Hkey⟩
     unfold renDirOut claimOut logOut osLogged
     icases Hout with ⟨⟨-, -, -, #Hlg⟩, HC⟩
     try wp_auto
@@ -249,10 +251,13 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
       iapply HΦ
       iframe Hp Hperm
       iright
-      iframe HQ1
       iright
-      iframe Hau2
-      ipureintro; exact hserr
+      isplitr
+      · ipureintro; exact hserr
+      iexists d1
+      iframe HQ1
+      iintro HQ1
+      iapply Hau2 $$ %d1 HQ1
     subst hserr
     -- S: `AU₂` committed, the WAL's directory claim to the program; the area back
     have hEs : (restrictN (NameSet.only [nm, tmpName nm])
@@ -265,6 +270,8 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     have hw : (renDirEnt jr nm (tmpName nm) J s).op.Writes jr nm := by
       left; simp [renDirEnt, MetaOp.slots]
     ihave %hR := osPathS_rootsOk R r _ jr $$ Hp
+    -- (hNS H7, N8 rev. 9) `AU₂` given `AU₁`'s result
+    ispecialize Hau2 $$ %d1 HQ1
     iapply wp_notCrashed_acc _ _ rfl
     iintro Hnc
     imod walInv_discardS walCodec Mr R jr r (child r nm) nm (.only [nm, tmpName nm]) _ ic J Q₂ x
@@ -292,7 +299,6 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     iapply HΦ
     iframe Hp Hperm
     iright
-    iframe HQ1
     ileft
     iframe
     ipureintro; rfl)
