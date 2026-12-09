@@ -414,7 +414,8 @@ theorem lease.lessor.Renew.wp_proof
       ipersist id
       iunfold notifierAt at Hnot
       icases Hnot with ⟨%Mn, Hnot⟩
-      wp_apply (hReg np «$r0_ptr» _ (W64 0) Mn) $$ [$Hpkg $Hnot id time index] as Hnot
+      imod (preceipt_zero (GF := GF)) with #Hz0
+      wp_apply (hReg np «$r0_ptr» _ (W64 0) Mn 0) $$ [$Hpkg $Hz0 $Hnot id time index] as ⟨-, Hnot⟩
       · ileft; iunfold lwtAt; iframe; iframe #
       (try wp_auto)
       ihave Hmeta := Hmeta $$ [Hrem Hexp Hxe]

@@ -12,6 +12,7 @@ public import Spec.go_etcd_io.etcd.server.v3.lease.addDurationSat
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorLemmas
 public import Spec.time.NowAtomic
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeTie
+public import Proof.ReceiptTactics
 
 @[expose] public section
 
@@ -80,20 +81,25 @@ theorem lease.Lease.refresh.wp_proof
     (hNow : time.Now.atomicSpec (GF := GF) (hG := hG))
     (hAdd : time.Time.Add.monoSpec (GF := GF) (hG := hG)) :
     lease.Lease.refresh.spec (GF := GF) (hG := hG) := by
-  intro l d r t dq1 dq2 e r0 Q
-  wp_start as ⟨Hr, Ht, He, #Hmu, #Hr0lb, HAU⟩
+  intro l d r t dq1 dq2 e r0 Q m
+  wp_start as ⟨#Hm, Hr, Ht, He, #Hmu, #Hr0lb, HAU⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_apply wp_with_defer as %defer defer
-  wp_apply hGRT $$ [$Hr $Ht] as ⟨Hr, Ht⟩
-  (try wp_auto)
+  wp_apply +noauto wp_with_defer as %defer defer
+  -- (#90 r24) a receipt at each counted instruction the proof walks through (20)
+  wp_tick_alloc Hm l_ptr l
+  wp_tick_alloc Hm extend_ptr extend
+  wp_tick_load Hm extend
+  wp_tick_load Hm l
+  wp_tick Hm
+  wp_apply +noauto hGRT $$ [$Hr $Ht] as ⟨Hr, Ht⟩
   -- (lease-fix10) the remaining TTL in nanoseconds, saturated and added to `extend`, saturated
-  wp_apply hTD as %td %Htd
+  wp_tick Hm
+  wp_apply +noauto hTD as %td %Htd
   subst Htd
-  (try wp_auto)
-  wp_apply hADS as %dd %Hdd
+  wp_tick Hm
+  wp_apply +noauto hADS as %dd %Hdd
   subst Hdd
-  (try wp_auto)
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   -- `startNano`, from a reading `mono0` of this boot: the read below is at least it
@@ -106,7 +112,8 @@ theorem lease.Lease.refresh.wp_proof
     · iexists r0; iframe Hr0lb; ipureintro; omega
     · iexists mono0; iframe Hlb0; ipureintro; omega
   -- the clock read: the caller's update, and the reading noted
-  wp_apply (hNow rm
+  wp_tick Hm
+  wp_apply +noauto (hNow rm
       (fun τ' mono => iprop(Q τ' mono ∗ Clock.bootReading (mono, τ') ∗ realTimeLb τ')))
       $$ [$Htime $Hlbm0 HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hb, #Hτ⟩, #Hlb, %Hrm, #Hs, %Hmono, %sec, %Hwin, %Hws, %HSn⟩
   · iapply Clock.readAU_reading
@@ -115,14 +122,31 @@ theorem lease.Lease.refresh.wp_proof
   icombine Hs Hs0 gives %Hss
   subst Hss
   have Hr0 : sint.Z mono0 ≤ sint.Z mono := Int.le_trans hrm0 Hrm
-  (try wp_auto)
-  wp_apply hAdd as %e' %Hadd
+  wp_tick Hm
+  wp_apply +noauto hAdd as %e' %Hadd
   obtain ⟨Hadd, Hkeep, Hpos, Hstrip⟩ := Hadd
-  (try wp_auto)
-  wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hmu] as ⟨Hlk, HR⟩
+  wp_tick Hm
+  wp_alloc_auto
+  wp_pures
+  wp_store
+  wp_tick_load Hm l
+  wp_tick Hm
+  wp_tick Hm
+  wp_apply +noauto sync.RWMutex.wp_Lock_guard $$ [$Hmu] as ⟨Hlk, HR⟩
+  wp_tick_load Hm l
   iunfold leaseExpiry at HR
   icases HR with ⟨%e2, He2⟩
   icases ptsto_halves_combine _ _ _ $$ [$He $He2] with ⟨%Heq, He⟩
+  wp_tick Hm
+  wp_tick Hm
+  wp_tick_load Hm defer
+  wp_to_instr
+  rw [recv_eq_func_mk]
+  wp_tick_store Hm defer
+  wp_pures
+  wp_load
+  wp_tick_load Hm l
+  wp_tick Hm
   wp_auto
   icases ptsto_halves_split _ _ $$ He with ⟨He, He2⟩
   wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk He2]
@@ -137,6 +161,8 @@ theorem lease.Lease.refresh.wp_proof
   ihave %HS3 := leaseAnchor_mono_lt ⟨mono, τ', s⟩ $$ Han
   iapply HΦ
   iframe Hr Ht
+  isplitr
+  · iexact Hm
   iexists _, ⟨mono, τ', s⟩
   isplitl [He]
   · iexact He

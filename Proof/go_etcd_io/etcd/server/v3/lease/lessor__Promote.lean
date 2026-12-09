@@ -30,6 +30,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.NotifCell
 public import Proof.go_etcd_io.etcd.server.v3.lease.DemoteClose
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeAppend
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeTie
+public import Proof.ReceiptTactics
 
 @[expose] public section
 
@@ -81,6 +82,7 @@ theorem lease.take_step_mem {ks : List w64} {p : Int} {k id : w64} (hk : ks[p.to
     · exact h
     · exact absurd h hne
 
+set_option maxHeartbeats 1000000 in
 theorem lease.lessor.Promote.wp_proof
     (hUL : lease.lessor.unsafeLeases.spec (GF := GF) (hG := hG))
     (hSort : sort.«Sort».gapLessSpec (GF := GF) (hG := hG))
@@ -152,6 +154,8 @@ theorem lease.lessor.Promote.wp_proof
     · iPkgInit
     ihave ⟨%s0, %mono0, #Hs0, #Hlb0, -⟩ := _root_.Perennial.time.isPkgInit_startNano $$ Htime
     icases (lease.leaseMetaF_init (GF := GF) γl M) $$ Hmeta with ⟨%Rm, %Tw, Hmeta⟩
+    -- (#90 r24) the persistent receipt counts the first loop's steps, 64 per lease
+    imod (preceipt_zero (GF := GF)) with #Hk0
     wp_func_lits
     wp_bind (App (App (Val (map.forRange _ _)) _) _)
     iapply wp_map_for_range (K := w64) (V := Loc) (fun (ks : List w64) (p : Int) =>
@@ -164,7 +168,7 @@ theorem lease.lessor.Promote.wp_proof
           "Hcp" ∷ lF go!"cp" lp ↦ func.nil ∗
           "Hh" ∷ (∃ (h' : GoSlice) (hx' : List (Loc × w64)), lF go!"leaseCheckpointHeap" lp ↦ h' ∗
             queueAt h' hx' 1) ∗
-          "Hclk" ∷ machineClockLb mτ)) $$ HM
+          "Hclk" ∷ machineClockLb mτ ∗ "Hk" ∷ ⧖ (64 * p.toNat))) $$ HM
     iintro %keys %Hkeys
     isplitl [l Hmeta Htm Hnp Hnot Hcp Hh Hhq]
     · iexists _, clockMinReading
@@ -182,22 +186,31 @@ theorem lease.lessor.Promote.wp_proof
         iexact Htm
       isplitl [Hh Hhq]
       · iexists h, hx; iframe
-      iexact HminA
+      isplitr
+      · iexact HminA
+      iapply (preceipt_mono (m := 64 * (0 : Int).toNat) (n := 0) (by omega))
+      iexact Hk0
     isplitr
     · imodintro
       iintro %p %k %o ⟨%Hkp, %Ho⟩ HP
       icases HP with ⟨%x0, %mτ, HP⟩
       iNamed HP
+      icases Hk with #Hk
       icases Hh with ⟨%h1, %hx1, Hh, Hhq⟩
       ihave #Hmτ := Hclk
-      wp_auto
+      -- (#90 r24) a receipt at each counted instruction the iteration walks through, its callees' included
+      wp_tick_store Hk l
+      wp_tick_loadp Hk extend
+      wp_tick_load Hk l
+      wp_tick Hk
       icases (BigSepM.bigSepM_delete (Φ := fun i x => lease.leaseMetaF (GF := GF) γl i x (Rm i) (Tw i)
           (fun e => i ∈ keys.take p.toNat → lease.firstFact s0 (sint.Z d) (Rm i) (Tw i) (sint.Z mτ) e)) Ho).1 $$
         Hmeta with ⟨Hml, Hmeta⟩
       iunfold lease.leaseMetaF at Hml
       icases Hml with ⟨#HID, #Httl, #Hrc, Hrem, ⟨%e, %oa0, Hexp, -, Hxe, -⟩, #HexG⟩
-      wp_apply (hRefresh o d (Rm k) (Tw k) (DFrac.own 1) DFrac.discard e mτ (fun _ _ => iprop(True))) $$
-        [$Hpkg $Hrem $Httl $Hexp $HexG $Hmτ] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -, %Hr0a, -, %Hs3a, %Hin, -⟩
+      wp_apply +noauto (hRefresh o d (Rm k) (Tw k) (DFrac.own 1) DFrac.discard e mτ (fun _ _ => iprop(True)) _) $$
+        [$Hpkg $Hk $Hrem $Httl $Hexp $HexG $Hmτ]
+        as ⟨#Hk1, Hrem, -, %e', %ra, Hexp, #Hra, -, %Hr0a, -, %Hs3a, %Hin, -⟩
       · iapply Clock.readAU_true
       -- (#90 r19) the bridge's fact of this lease: in class, a monotonic expiry with its key in range
       ihave ⟨-, #Hsa0⟩ := leaseAnchor_xAnchor (GF := GF) ra $$ Hra
@@ -231,16 +244,42 @@ theorem lease.lessor.Promote.wp_proof
       ihave Htm : iprop((⌜p + 1 = 0⌝ ∗ lessorTimeMuFresh (GF := GF) γl M (ε + 1)) ∨
           (lessorTimeMu γl M chan.nil 1 ∗ promoteStarted γl (ε + 1) (sint.Z d) ra.mono)) $$ [Htm]
       · iright; iframe Htm; iexact Hst
-      (try wp_auto)
+      wp_tick_load Hk1 l
+      wp_tick Hk1
+      wp_tick_loadp Hk1 HID
+      wp_tick_load Hk1 l
+      wp_tick Hk1
+      wp_load
+      wp_tick Hk1
+      wp_tick Hk1
+      wp_tick Hk1
+      wp_tick Hk1
+      wp_tick Hk1
+      wp_tick Hk1
+      wp_to_instr
+      wp_alloc_auto
+      wp_tick Hk1
+      wp_tick_alloc Hk1 item_ptr item
+      wp_tick_store Hk1 item
+      wp_tick_load Hk1 item
+      wp_tick_loadp Hk1 le
+      wp_tick Hk1
+      wp_tick_load Hk1 Hnp
+      wp_tick Hk1
       iStructNamed «$r0»
       ipersist id
       iunfold notifierAt at Hnot
       icases Hnot with ⟨%Mn, Hnot⟩
-      wp_apply (hReg np «$r0_ptr» _ (W64 0) Mn) $$ [$Hpkg $Hnot id time index] as Hnot
+      wp_apply +noauto (hReg np «$r0_ptr» _ (W64 0) Mn _) $$ [$Hpkg $Hk1 $Hnot id time index] as ⟨#Hk2, Hnot⟩
       · ileft; iunfold lwtAt; iframe; iframe #
-      (try wp_auto)
-      wp_apply (hSched lp o func.nil h1 hx1 k (Rm k) (Tw k) (DFrac.own 1) (DFrac.own 1) DFrac.discard) $$
+      wp_tick_load Hk2 l
+      wp_tick_loadp Hk2 le
+      wp_tick Hk2
+      wp_apply +noauto (hSched lp o func.nil h1 hx1 k (Rm k) (Tw k) (DFrac.own 1) (DFrac.own 1) DFrac.discard) $$
         [$Hpkg $Hcfg $Hcp $Hh $Hhq $HID $Hrem $Httl] as ⟨Hcp, Hh, Hrem, -⟩
+      ihave #Hk3 : iprop(⧖ (64 * (p + 1).toNat)) $$ []
+      · iapply (preceipt_mono (m := 64 * (p + 1).toNat) (n := 64 * p.toNat + 71) (by omega))
+        iexact Hk2
       (try wp_auto)
       unfold forMapPostcondition
       iright; ileft
@@ -250,6 +289,9 @@ theorem lease.lessor.Promote.wp_proof
       · iexact Hmra
       iexists o, ra.mono
       iframe
+      isplitl
+      rotate_left
+      · iexact Hk3
       iapply (BigSepM.bigSepM_delete (Φ := fun i x => lease.leaseMetaF (GF := GF) γl i x (Rm i) (Tw i)
         (fun e => i ∈ keys.take (p + 1).toNat → lease.firstFact s0 (sint.Z d) (Rm i) (Tw i) (sint.Z ra.mono) e))
         Ho).2
@@ -267,6 +309,8 @@ theorem lease.lessor.Promote.wp_proof
     iintro HP HM
     icases HP with ⟨%x0, %mT, HP⟩
     iNamed HP
+    -- (#90 r24) the first loop's count: 64 receipts per lease
+    ihave %Hk64 := preceipt_lt _ $$ Hk
     -- (#90 r19) every lease refreshed: each lease's expiry meets its first fact at the loop's last bound `mT`
     have Hmem : ∀ (i : w64) (x : Loc), M.lookup i = some x →
         i ∈ keys.take ((GMap.size M : Nat) : Int).toNat := by
@@ -356,7 +400,12 @@ theorem lease.lessor.Promote.wp_proof
     · iPkgInit
     ihave #HobjsF : [∗list] p ∈ ls.map Prod.fst, isLeaseObj (GF := GF) γl p $$ [Hobjs]
     · rw [BigSepL.bigSepL_map]; iexact Hobjs
-    have hlen62 : ls.length ≤ 2 ^ 62 := by omega
+    -- (#90 r24) the sort's lease bound from the first loop's count, `64·|M| < receiptBound` (`Hk64`; with the
+    -- server's `receiptBound ≤ 2^48`, fewer than `2^42` leases)
+    have hlen62 : ls.length ≤ 2 ^ 62 := by
+      have h64 := Hk64
+      simp only [Int.toNat_natCast] at h64
+      omega
     -- (#90 r16) the lessor's halves of the leases' expiries lent to the sort (`leaseMeta_lendE`); the sort keyed
     -- when its premises hold (`promoteSortC`, decided classically), one sorter state either way (`sorter_promote`);
     -- (#90 r17) the sort's start `T0` the first loop's last clock bound
@@ -530,8 +579,9 @@ theorem lease.lessor.Promote.wp_proof
       icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -, Hxe⟩, #HexG⟩
       icases Hh with ⟨%h2, %hx2, Hh, Hhq⟩
       -- (#90 r17) read at or after the window's reading
-      wp_apply (hRefresh a.1 _ r t (DFrac.own 1) DFrac.discard e mτ' (fun _ _ => iprop(True))) $$
-        [$Hpkg $Hrem $Httl $Hexp $HexG $Hmτ'] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -, %Hr0a, -, %Hs3a, -⟩
+      imod (preceipt_zero (GF := GF)) with #Hz0
+      wp_apply (hRefresh a.1 _ r t (DFrac.own 1) DFrac.discard e mτ' (fun _ _ => iprop(True)) 0) $$
+        [$Hpkg $Hz0 $Hrem $Httl $Hexp $HexG $Hmτ'] as ⟨-, Hrem, -, %e', %ra, Hexp, #Hra, -, %Hr0a, -, %Hs3a, -⟩
       · iapply Clock.readAU_true
       ihave ⟨#Hmra, -, -⟩ := leaseAnchor_some_elim (GF := GF) ra $$ Hra
       -- (#90 r18) this piled refresh's `.promote` entry meets the floor at the epoch's start, under the keyed premise
@@ -554,7 +604,7 @@ theorem lease.lessor.Promote.wp_proof
       ipersist id
       iunfold notifierAt at Hnot
       icases Hnot with ⟨%Mn, Hnot⟩
-      wp_apply (hReg np «$r0_ptr» _ (W64 0) Mn) $$ [$Hpkg $Hnot id time index] as Hnot
+      wp_apply (hReg np «$r0_ptr» _ (W64 0) Mn 0) $$ [$Hpkg $Hz0 $Hnot id time index] as ⟨-, Hnot⟩
       · ileft; iunfold lwtAt; iframe; iframe #
       (try wp_auto)
       wp_apply (hSched lp a.1 func.nil h2 hx2 a.2 r t (DFrac.own 1) (DFrac.own 1) DFrac.discard) $$

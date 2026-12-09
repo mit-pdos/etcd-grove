@@ -195,9 +195,10 @@ theorem lease.lessor.Grant.wp_proof
       iapply leaseAnchor_none_intro
     · (try wp_auto)
       imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
+      imod (preceipt_zero (GF := GF)) with #Hz0
       wp_apply (hRefresh l (W64 0) (W64 0) (grantTTL mt ttl) (DFrac.own 1) DFrac.discard _ clockMinReading
-        (fun _ _ => iprop(True))) $$
-        [$Hpkg $Hrem $Httl $Hexp $HexG $Hmin0] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
+        (fun _ _ => iprop(True)) 0) $$
+        [$Hpkg $Hz0 $Hrem $Httl $Hexp $HexG $Hmin0] as ⟨-, Hrem, -, %e', %ra, Hexp, #Hra, -⟩
       · iapply Clock.readAU_true
       wp_join_done
       iframe l Hrem
@@ -246,7 +247,8 @@ theorem lease.lessor.Grant.wp_proof
       ipersist id
       iunfold notifierAt at Hnot
       icases Hnot with ⟨%Mn, Hnot⟩
-      wp_apply (hReg np «$r0_ptr» id (W64 0) Mn) $$ [$Hpkg $Hnot id time index] as Hnot
+      imod (preceipt_zero (GF := GF)) with #Hz1
+      wp_apply (hReg np «$r0_ptr» id (W64 0) Mn 0) $$ [$Hpkg $Hz1 $Hnot id time index] as ⟨-, Hnot⟩
       · ileft; iunfold lwtAt; iframe; iframe #
       (try wp_auto)
       wp_apply (hSched lp l func.nil h hx id (W64 0) (grantTTL mt ttl) (DFrac.own 1) (DFrac.own 1) DFrac.discard)

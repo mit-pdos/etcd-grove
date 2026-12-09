@@ -29614,3 +29614,33 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Axioms.** None added. The two statements' texts change, so the deep fingerprints that reach them move.
 - **Decision.** Coordinator-E (7541344766, "keep the lessor on 'no piled refresh overflowed', with `refresh.spec`
   stating a stripped expiry's seconds, ledger first").
+
+## 2026-12-09: `Lease.refresh.spec` and `LeaseExpiredNotifier.RegisterOrUpdate.spec` pass a persistent time receipt on (lease-timing, #90, r24 item 1; branch `lease-s4lease/2026-12-08`)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/lease/Lease__refresh.lean` (`lease.Lease.refresh.spec`) and
+  `Spec/go_etcd_io/etcd/server/v3/lease/LeaseExpiredNotifier__RegisterOrUpdate.lean`
+  (`lease.LeaseExpiredNotifier.RegisterOrUpdate.spec`).
+- **Defect.** Too weak for the lease count's bound at `Promote`'s sort (coordinator-E 7541424901, the plan of
+  7541382655: charge 64 counted steps per lease of `Promote`'s first loop, so `64·|M| < receiptBound`): the steps
+  inside a callee proved through its spec are not claimable by the caller unless the spec passes the persistent
+  receipt `⧖` on, and `refresh` and `RegisterOrUpdate` hold about two thirds of an iteration's claimable steps.
+- **Evidence.** The step count of 7541382655 (read off `Code/go_etcd_io/etcd/server/v3/lease.lean`): an iteration
+  executes about 300 counted Go instructions; `Promote`'s own body, `refresh` and `RegisterOrUpdate` hold about 80
+  that a proof can claim at moderate cost (one `wp_go_step_preceipt'` per instruction, `Proof/ReceiptTactics.lean`).
+- **Change (proposed).** Each spec gains a natural `m` (its last binder), `⧖ m` in its pre and `⧖ (m + k)` first in
+  its post, `k` the counted instructions its proof walks through with a receipt (allocations, loads and stores of
+  locals, field references, resolutions, zero values, conversions; not the `time.Time` loads and stores, the struct
+  allocations, or the steps inside the map and heap operations, which their own specs take): about 20 for `refresh`,
+  about 25 for `RegisterOrUpdate`. Callers that do not count steps pass `m = 0` from `preceipt_zero` and drop the
+  post.
+- **Change (as made).** As proposed, `k = 20` for `refresh` and `k = 25` for `RegisterOrUpdate` (its three paths
+  claim 25, 25 and 26; the spec states the least). `Promote`'s first loop claims 26 of its own, so 71 per lease
+  (`⧖ (64·p)` in its invariant, `64·|M| < receiptBound` after it, `hlen62` derived from that). Callers `Grant`,
+  `Renew`, `expireExists` and `Promote`'s second loop pass `m = 0`.
+- **Perennial.** Nothing needed (`wp_go_step_preceipt'` with the internal step `isGoStep_det_internal` passed
+  explicitly; Perennial's `IntoValTyped` load, store and allocation specs take no receipt, so local lemmas redo them
+  with one: `wp_load_heap_tick`, `wp_store_heap_tick`, `wp_alloc_heap_tick`, `wp_load_w64_tick`, `wp_alloc_w64_tick`).
+- **Axioms.** None added. The two statements' texts change, so the deep fingerprints that reach them move.
+- **Decision.** Coordinator-E (7541424901: "the receipt plumbing (`⧖` conjuncts, `receiptBound ≤ 2^48`) can proceed,
+  since it moves no trusted text. Ledger first."); `Promote.spec`'s premise stays `≤ 2^62` until (B) lands (the
+  server's call sites), the bound derived as `64·|M| < receiptBound`.

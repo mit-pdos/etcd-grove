@@ -48,17 +48,19 @@ one its seconds since year 1 are positive (`Time.Add.monoSpec`). What `lessorTim
 `Grant`'s and `Promote`'s refreshes. (#90 r23, ledger) Under S3, with `extend` and the TTL added not negative, a new
 expiry without a monotonic reading whose monotonic sum did not overflow (`a.mono − s + sum < 2^63`) has its wall past
 Go's window (at least `wallToInternal + 2^33` seconds since year 1, after 2157: `Add`'s `addSec` strip): what
-`Promote`'s class condition (no refresh overflowed its monotonic sum) gives the tie of a record without one. -/
+`Promote`'s class condition (no refresh overflowed its monotonic sum) gives the tie of a record without one. (#90 r24,
+ledger) The persistent time receipt `⧖ m` is passed on raised by 20, the counted Go instructions the proof claims
+(`Promote`'s count of its first loop; other callers pass `m = 0`). -/
 abbrev lease.Lease.refresh.spec : Prop :=
   ∀ (l : Loc) (d : _root_.Perennial.time.Duration) (r t : w64) (dq1 dq2 : DFrac)
-    (e : _root_.Perennial.time.Time) (r0 : w64) (Q : Nat → w64 → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
+    (e : _root_.Perennial.time.Time) (r0 : w64) (Q : Nat → w64 → IProp GF) (m : Nat),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ ⧖ m ∗
       lsF go!"remainingTTL" l ↦{dq1} r ∗ lsF go!"ttl" l ↦{dq2} t ∗
       lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e ∗
       sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l) ∗ machineClockLb r0 ∗
       Clock.readAU clockMinReading Q }}
     (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"refresh")) (Val #d))
-  {{ RET #(); lsF go!"remainingTTL" l ↦{dq1} r ∗ lsF go!"ttl" l ↦{dq2} t ∗
+  {{ RET #(); ⧖ (m + 20) ∗ lsF go!"remainingTTL" l ↦{dq1} r ∗ lsF go!"ttl" l ↦{dq2} t ∗
       ∃ (e' : _root_.Perennial.time.Time) (a : Clock.ClockAnchor),
         lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e' ∗ leaseAnchor (some a) ∗ Q a.τ a.mono ∗
         ⌜sint.Z r0 ≤ sint.Z a.mono⌝ ∗
