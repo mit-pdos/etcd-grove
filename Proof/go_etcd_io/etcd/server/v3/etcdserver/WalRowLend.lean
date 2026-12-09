@@ -149,6 +149,31 @@ theorem walLentF_cancel (h : WalH GF) (γl γs : GName) (E : CoPset) (hE : ↑wa
     imodintro; iexact Hc
   · iexfalso; iapply walLent_tok_excl γl $$ Hf Ht1
 
+/-- (hNS H7, (α)) **Cancelling the lend at code's copy of the invariant**: the row's half of the token (its own copy
+of the invariant is under the slot's `▷`), code's half and code's invariant. -/
+theorem walLent_cancel2 (h : WalH GF) (γl γs : GName) (E : CoPset) (hE : ↑walLentN ⊆ E) :
+    ⊢ inv walLentN (walLentI h γl γs) -∗ dghostVar γl (DFrac.own (1 : Qp).half) () -∗
+      dghostVar γl (DFrac.own (1 : Qp).half) () ={E}=∗ walLentC h γs := by
+  iintro #Hinv Ht1 Ht2
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
+  rw [walLentI_eq]
+  icases Hi with (>Hc | >Hf)
+  · icombine Ht1 Ht2 as Ht
+    imod Hclose $$ [Ht] with -
+    · inext; iright
+      iexact Ht
+    imodintro; iexact Hc
+  · iexfalso; iapply walLent_tok_excl γl $$ Hf Ht1
+
+/-- (hNS H7, (α)) **The lend reads only the handle's area** (the WAL area's instances, directory and names). -/
+theorem walLentI_toWalA {h1 h2 : WalH GF} (e : h1.toWalA = h2.toWalA) (γl γs : GName) :
+    walLentI h1 γl γs = walLentI h2 γl γs := by
+  obtain ⟨a1, _, _, _, _, _⟩ := h1
+  obtain ⟨a2, _, _, _, _, _⟩ := h2
+  simp only at e
+  subst e
+  rfl
+
 /-- (hNS H7, (α)) **The lend's state agrees with code's half**. -/
 theorem walLentC_agree (h : WalH GF) (γs : GName) (i : Nat) (o : Option WalDur) :
     ⊢ walLentC h γs -∗ ghostVar γs (1 : Qp).half (i, o) -∗
