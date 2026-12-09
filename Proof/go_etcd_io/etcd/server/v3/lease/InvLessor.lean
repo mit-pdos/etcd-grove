@@ -2146,6 +2146,21 @@ def notifTaken (lp : Loc) (γl : GName) (k : Bool) : IProp GF :=
   iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ ghostVar γr.2.2.2.2.2.2.2.2.2.1 (1 : Qp).half k ∗
     notifInv lp γr)
 
+/-- (#90 r32, the swap) **While primary, the lessor's `minLeaseTTL` is in fix12's cap** (`[0, MaxLeaseTTL]`, the first
+conjunct of `Promote`'s class `xClass`, which `Promote` takes and records here when it sets `demotec`): what a primary
+`Grant`'s refresh needs of the TTL it adds (`grantTTL mt ttl` in the cap, so the record's tie and wall bound hold,
+`lessorTimeMuT_grant`). Persistent; `Demote` sets `demotec` to nil, where it is vacuous. -/
+def lessorMtTie (lp : Loc) (dc : GoChan) : IProp GF :=
+  iprop(⌜dc = chan.nil⌝ ∨ ∃ mt : w64, lF go!"minLeaseTTL" lp ↦□ mt ∗ ⌜0 ≤ sint.Z mt ∧ sint.Z mt ≤ 946080000⌝)
+
+instance lessorMtTie_persistent (lp : Loc) (dc : GoChan) : Persistent (lessorMtTie (GF := GF) lp dc) := by
+  unfold lessorMtTie; infer_instance
+
+/-- `lessorMtTie` when not primary. -/
+theorem lessorMtTie_nil (lp : Loc) : ⊢ lessorMtTie (GF := GF) lp chan.nil := by
+  unfold lessorMtTie
+  ileft; ipureintro; rfl
+
 /-- **The lessor's apply-side fields** under `le.mu` at `q`, for its lease map `M`: `demotec`,
 the expiry notifier, the checkpoint heap (a queue of fresh items, any ids), the checkpointer
 `cp`, `nil` (no checkpointer is installed: `NewLessor.spec`; stage B3, 2026-11-12), and every granted lease's `leaseMeta`; (D22 receiver epochs, S7c, 2026-10-23) half the
@@ -2156,7 +2171,8 @@ fraction of the backend `b` (the other half its user's, `lessorBeOn`: `Recover` 
 the expiry notifier through its cell: half the field's share (`q/2`) and the cell's share
 (`notifShare`), the notifier itself in the cell (until then `↦{q} np ∗ notifierAt np q`, which the
 expiry loop, a reader that writes the notifier, cannot use); (lease timing stage B, 2026-12-08) and its share of
-the time ghost (`lessorTimeMu`). -/
+the time ghost (`lessorTimeMu`); (#90 r32) with `stopC`'s receive side, `lessorMtTie` (`minLeaseTTL` in the cap
+while primary). -/
 def lessorExtra (lp : Loc) (γl : GName) (M : GMap w64 Loc) (q : Qp) : IProp GF :=
   iprop(∃ (dc : GoChan) (np : Loc) (h : GoSlice) (hx : List (Loc × w64)) (b : GoInterface),
     lF go!"demotec" lp ↦{DFrac.own q} dc ∗
@@ -2164,7 +2180,8 @@ def lessorExtra (lp : Loc) (γl : GName) (M : GMap w64 Loc) (q : Qp) : IProp GF 
     lF go!"leaseCheckpointHeap" lp ↦{DFrac.own q} h ∗ queueAt h hx q ∗
     lF go!"cp" lp ↦{DFrac.own q} func.nil ∗
     ([∗map] id ↦ l ∈ M, leaseMeta γl id l q) ∗
-    lF go!"b" lp ↦{DFrac.own q.half} b ∗ demoteTie γl q dc ∗ lessorStopRecv lp ∗ lessorTimeMuT γl M dc q)
+    lF go!"b" lp ↦{DFrac.own q.half} b ∗ demoteTie γl q dc ∗ (lessorStopRecv lp ∗ lessorMtTie lp dc) ∗
+    lessorTimeMuT γl M dc q)
 
 /-- **What `le.mu` guards** at fraction `q`: the lease map `M` (whose domain is the live set
 `L`; the lessor's share of it, `q/2`, and of the ghost map's authority), half of the item map

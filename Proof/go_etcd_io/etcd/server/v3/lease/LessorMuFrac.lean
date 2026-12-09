@@ -564,7 +564,7 @@ instance lessorExtra_fractional (lp : Loc) (γl : GName) (M : GMap w64 Loc) :
     have hm := (fractional_bigSepM (PROP := IProp GF) (m := M)
       (Ψ := fun id l q => leaseMeta (GF := GF) γl id l q)).fractional q1 q2
     refine ⟨?_, ?_⟩
-    · iintro ⟨%dc, %np, %h, %hx, %b, Hdc, Hnp, Hns, Hh, Hq, Hcp, Hm, Hb, Hdt, #Hs, Htm⟩
+    · iintro ⟨%dc, %np, %h, %hx, %b, Hdc, Hnp, Hns, Hh, Hq, Hcp, Hm, Hb, Hdt, ⟨#Hs, #Hmtt⟩, Htm⟩
       icases (pt_frac _ dc q1 q2).1 $$ Hdc with ⟨Hdc1, Hdc2⟩
       icases (pt_frac_half _ np q1 q2).1 $$ Hnp with ⟨Hnp1, Hnp2⟩
       icases ((notifShare_fractional lp γl).fractional q1 q2).1 $$ Hns with ⟨Hns1, Hns2⟩
@@ -578,7 +578,7 @@ instance lessorExtra_fractional (lp : Loc) (γl : GName) (M : GMap w64 Loc) :
       isplitl [Hdc1 Hnp1 Hns1 Hh1 Hq1 Hcp1 Hm1 Hb1 Hdt1 Htm1]
       · iexists dc, np, h, hx, b; iframe; iframe #
       · iexists dc, np, h, hx, b; iframe; iframe #
-    · iintro ⟨⟨%dc, %np, %h, %hx, %b, Hdc, Hnp, Hns, Hh, Hq, Hcp, Hm, Hb, Hdt, #Hs, Htm⟩,
+    · iintro ⟨⟨%dc, %np, %h, %hx, %b, Hdc, Hnp, Hns, Hh, Hq, Hcp, Hm, Hb, Hdt, ⟨#Hs, #Hmtt⟩, Htm⟩,
         ⟨%dc', %np', %h', %hx', %b', Hdc', Hnp', Hns', Hh', Hq', Hcp', Hm', Hb', Hdt', -, Htm'⟩⟩
       icombine Hdc Hdc' gives %E1
       icombine Hnp Hnp' gives %E2
@@ -588,7 +588,7 @@ instance lessorExtra_fractional (lp : Loc) (γl : GName) (M : GMap w64 Loc) :
       icases queueAt_agree h hx hx' q1 q2 $$ [$Hq $Hq'] with ⟨%E5, Hq, Hq'⟩
       subst E5
       iexists dc, np, h, hx, b
-      iframe Hs
+      iframe Hs Hmtt
       isplitl [Hdc Hdc']
       · iapply (pt_frac _ dc q1 q2).2; iframe
       isplitl [Hnp Hnp']

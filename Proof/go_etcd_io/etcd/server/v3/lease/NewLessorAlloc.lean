@@ -325,6 +325,8 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     · iunfold lessorExtra
       iexists chan.nil, np, h, hx, b
       iframe Hdem Hnf1 Hh Hhq Hcp Hmetas Hb1 Hstr
+      ihave #Hmtt := lessorMtTie_nil (GF := GF) lp
+      iframe Hmtt
       isplitl [Hx]
       · iunfold notifShare; iexists γr; iframe HpinR Hx Hninv
       isplitl [Hdm]
