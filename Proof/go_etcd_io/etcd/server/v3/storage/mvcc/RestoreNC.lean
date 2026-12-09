@@ -62,7 +62,7 @@ abbrev mvcc.store.restore.specNC : Prop :=
         ⌜∀ it lid, (mvcc.pendItems ([[], []] ++ R) []).lookup it = some lid →
           lid ∈ Ls ∧ (it.Key'.length : Int) < 2 ^ 63 - 1⌝)) }}
     (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"restore")) (Val #()))
-  {{ RET #GoInterface.nil; iprop(RT ∗ mvcc.kbNoCmpF γ.kb γ.bucket ∗
+  {{ RET #GoInterface.nil; mvcc.pendCost ([[], []] ++ R) [] ∗ iprop(RT ∗ mvcc.kbNoCmpF γ.kb γ.bucket ∗
       ⧗ (mvcc.logCh ([[], []] ++ R)) ∗ RevQ ∗
       s.[store, go!"currentRev"] ↦{DFrac.own q1} (W64 ((([[], []] ++ R).length : Int) - 1) : w64) ∗
       s.[store, go!"compactMainRev"] ↦{dqc} (W64 (-1) : w64) ∗
@@ -102,7 +102,7 @@ abbrev mvcc.store.restore.specNCc : Prop :=
         ⌜∀ it lid, (mvcc.pendItems ([[], []] ++ R) []).lookup it = some lid →
           lid ∈ Ls ∧ (it.Key'.length : Int) < 2 ^ 63 - 1⌝) }}
     (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"restore")) (Val #()))
-  {{ RET #GoInterface.nil; iprop(RT ∗ mvcc.kbNoCmpF γ.kb γ.bucket ∗
+  {{ RET #GoInterface.nil; mvcc.pendCost ([[], []] ++ R) [] ∗ iprop(RT ∗ mvcc.kbNoCmpF γ.kb γ.bucket ∗
       ⧗ (mvcc.logCh ([[], []] ++ R)) ∗ RevQ ∗
       s.[store, go!"currentRev"] ↦{DFrac.own q1} (W64 ((([[], []] ++ R).length : Int) - 1) : w64) ∗
       s.[store, go!"compactMainRev"] ↦{dqc} (W64 (-1) : w64) ∗
@@ -159,8 +159,8 @@ theorem mvcc.store.restore.specNC_of_spec (h : mvcc.store.restore.spec (GF := GF
       simp only [mvcc.CmpRecs.resumes_empty, Bool.false_eq_true, ↓reduceIte]
       unfold mvcc.restoreDone
       simp only [mvcc.CmpRecs.empty, Option.getD_none, mvcc.logEnts_length]
-      iintro ⟨H1, H2, H3⟩
-      iframe H1 H2 H3
+      iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, -⟩
+      iframe H1 H2 H3 H4 H5 H6 H7 H8
     -- the branch flag, as the restored log's emptiness
     ihave #Hbk' : (if R = [] then mvcc.isKeyBackendG b (mvcc.bucketView γ) RT WT
         (mvcc.kbNoCmpF γ.kb γ.bucket) PutOk (mvcc.delKey γ) W Wi Dep Cmp P HF
@@ -233,8 +233,8 @@ theorem mvcc.store.restore.specNCc_of_spec (h : mvcc.store.restore.spec (GF := G
       simp only [mvcc.CmpRecs.resumes_empty, Bool.false_eq_true, ↓reduceIte]
       unfold mvcc.restoreDone
       simp only [mvcc.CmpRecs.empty, Option.getD_none, mvcc.logEnts_length]
-      iintro ⟨H1, H2, H3⟩
-      iframe H1 H2 H3
+      iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, -⟩
+      iframe H1 H2 H3 H4 H5 H6 H7 H8
     iframe Hpkg Hb Hrt Hnc Hkvi Hix Hiw Hle Hlg Hcur1 Hcmp HRevP HLk Hig Hview Hfw HUl Hk HLs
     isplitl []
     · iexact Hlgnn

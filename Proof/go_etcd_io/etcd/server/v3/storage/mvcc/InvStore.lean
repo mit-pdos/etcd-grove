@@ -3533,6 +3533,88 @@ the loan is the transaction's, `storeTxnWriteIs`'s `Hcres`). -/
 def wrToks (γ : StoreNames) (n : Nat) (L : Log) : IProp GF :=
   iprop(ownToks γ.revs n ∗ ⌜L.length ≤ logCh L + 2⌝)
 
+/-- **The writer's receipt for the pending item map** (C′ step 3, #90, 2026-12-09): a persistent
+receipt paying the lessor's item map at the pending state (`lease.itemCostRcpt`, over `pendItems
+ilog pend`). The writer's state (`writerL`, at `pend = []`) and the write transaction
+(`storeTxnWriteIs`, `storeTxnWriteCore`) hold it; `put` raises it by `string(key)`'s receipt before
+`Attach`, a delete keeps it (`pendCost_del`), `End` carries it to the committed log
+(`pendCost_commit`), and `restore` makes it from `restoreChunk`'s receipt. -/
+def pendCost (ilog : Log) (pend : List Change) : IProp GF :=
+  iprop(∃ A : Nat, lease.itemCostRcpt A (pendItems ilog pend))
+
+instance pendCost_persistent (ilog : Log) (pend : List Change) :
+    Persistent (pendCost (GF := GF) ilog pend) := by
+  unfold pendCost; infer_instance
+
+instance pendCost_timeless (ilog : Log) (pend : List Change) :
+    Timeless (pendCost (GF := GF) ilog pend) := by
+  unfold pendCost; infer_instance
+
+/-- The pending item map after the commit is the committed log's. -/
+theorem pendItems_commit (ilog : Log) (pend : List Change) :
+    pendItems (ilog ++ [pend]) [] = pendItems ilog pend := by
+  unfold pendItems; rw [stateAfter_append]; rfl
+
+/-- **The receipt on an equal item map.** -/
+theorem pendCost_eq {ilog ilog' : Log} {pend pend' : List Change}
+    (h : pendItems ilog' pend' = pendItems ilog pend) :
+    pendCost (GF := GF) ilog pend ⊢ pendCost ilog' pend' := by
+  unfold pendCost; rw [h]
+
+/-- **The receipt on a cheaper item map.** -/
+theorem pendCost_le {ilog ilog' : Log} {pend pend' : List Change}
+    (h : lease.itemCost (pendItems ilog' pend') ≤ lease.itemCost (pendItems ilog pend)) :
+    pendCost (GF := GF) ilog pend ⊢ pendCost ilog' pend' := by
+  unfold pendCost lease.itemCostRcpt
+  iintro ⟨%A, #Hr, %Hc⟩
+  iexists A
+  iframe Hr
+  ipureintro
+  omega
+
+/-- **`End` carries the receipt to the committed log.** -/
+theorem pendCost_commit (ilog : Log) (pend : List Change) :
+    pendCost (GF := GF) ilog pend ⊢ pendCost (ilog ++ [pend]) [] :=
+  pendCost_eq (pendItems_commit ilog pend)
+
+/-- **A delete keeps the receipt** (the item map loses the key). -/
+theorem pendCost_del (ilog : Log) (pend : List Change) (k : GoString) :
+    pendCost (GF := GF) ilog pend ⊢ pendCost ilog (pend ++ [.del k]) := by
+  unfold pendCost lease.itemCostRcpt
+  iintro ⟨%A, #Hr, %Hc⟩
+  iexists A
+  iframe Hr
+  ipureintro
+  have : lease.itemCost (pendItems ilog (pend ++ [.del k])) ≤ lease.itemCost (pendItems ilog pend) := by
+    apply lease.itemCost_le_of_sub
+    intro it id h
+    rw [pendItems_del_lookup] at h
+    split at h
+    · cases h
+    · exact ⟨id, h⟩
+  omega
+
+/-- The receipt bounds the pending item map's cost by the receipt bound. -/
+theorem pendCost_lt (ilog : Log) (pend : List Change) :
+    pendCost (GF := GF) ilog pend ⊢ ⌜lease.itemCost (pendItems ilog pend) < receiptBound GF⌝ := by
+  unfold pendCost
+  iintro ⟨%A, #Hr⟩
+  iapply lease.itemCostRcpt_lt $$ Hr
+
+/-- The item map of a new store's log is empty. -/
+theorem pendItems_init : pendItems [[], []] [] = ∅ := by
+  apply GMap.ext; intro it; rfl
+
+/-- **A new store's receipt**, at `⧖0`. -/
+theorem pendCost_init : ⊢ |==> pendCost (GF := GF) [[], []] [] := by
+  unfold pendCost
+  rw [pendItems_init]
+  iintro
+  imod lease.itemCostRcpt_empty (GF := GF) with #H
+  imodintro
+  iexists 0
+  iexact H
+
 /-- **The writer's state** (D22 receiver epochs, S2, 2026-10-22; until then in the batch lock's
 resource, which `store.Restore` never takes): the index writer's handle at the committed log
 `ilog` with no pending change, half the committed-log ghost variable (the other half under
@@ -3551,6 +3633,7 @@ def writerL (s : Loc) (γ : StoreNames) : IProp GF :=
     "Hcur" ∷ (s.[store, go!"currentRev"] ↦{DFrac.own (1 : Qp).half}
       (W64 ((ilog.length : Int) - 1) : w64) : IProp GF) ∗
     "#Hcert" ∷ idxCert γ.idx ilog ∗
+    "#Hpc" ∷ pendCost ilog [] ∗
     "%Hne" ∷ ⌜ilog ≠ []⌝ ∗
     "%Hsh" ∷ ⌜LogShape ilog⌝ ∗
     "Hlrd" ∷ lease.lessorRdOf γ.leases ∗
@@ -6130,6 +6213,7 @@ def storeTxnWriteIs (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (p
     "HY" ∷ slotY γ ilog ∗
     "Htko" ∷ ownToks γ.tko 1 ∗
     "#Hcert" ∷ idxCert γ.idx ilog ∗
+    "#Hpc" ∷ pendCost ilog pend ∗
     "%Hne" ∷ ⌜ilog ≠ []⌝ ∗
     "%Hsh" ∷ ⌜LogShape ilog⌝ ∗
     "Hmu" ∷ muHeld s γ crev ti ∗
@@ -6178,6 +6262,7 @@ def storeTxnWriteCore (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) 
     "HY" ∷ slotY γ ilog ∗
     "Htko" ∷ ownToks γ.tko 1 ∗
     "#Hcert" ∷ idxCert γ.idx ilog ∗
+    "#Hpc" ∷ pendCost ilog pend ∗
     "%Hne" ∷ ⌜ilog ≠ []⌝ ∗
     "%Hsh" ∷ ⌜LogShape ilog⌝ ∗
     "Hmu" ∷ muHeld s γ crev ti ∗

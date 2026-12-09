@@ -118,7 +118,7 @@ abbrev mvcc.store.restore.spec : Prop :=
         ⌜∀ it lid, (mvcc.pendItems ([[], []] ++ R) []).lookup it = some lid →
           lid ∈ Ls ∧ (it.Key'.length : Int) < 2 ^ 63 - 1⌝)) }}
     (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"restore")) (Val #()))
-  {{ RET #GoInterface.nil; Fin ∗
+  {{ RET #GoInterface.nil; mvcc.pendCost ([[], []] ++ R) [] ∗ Fin ∗
       (if ns then iprop(True) else lease.leaseOwn γl Ls (mvcc.pendItems ([[], []] ++ R) [])) }}
 
 end spec

@@ -467,7 +467,7 @@ theorem mvcc.store.Restore.wp_proof
           HcrevM Hjc1' HYa HYp HrcvY HwcY]
     · iintro HD
       iunfold mvcc.restoreDone at HD
-      icases HD with ⟨⟨HrtA, Hreg⟩, Hnc, -, HQ, Hcr, HcmD, Hfb, Hfidx⟩
+      icases HD with ⟨⟨HrtA, Hreg⟩, Hnc, -, HQ, Hcr, HcmD, Hfb, Hfidx, #Hpc⟩
       iunfold mvcc.restoreOnQ at HQ
       icases HQ with ⟨Hrst', Hn1, Hfrag', Hn3, Htkr, Hwsd, Hw, Hrest, HtoksN, Hlr, HcmK, #Hti',
         #HcertL⟩
@@ -493,7 +493,7 @@ theorem mvcc.store.Restore.wp_proof
         iexact HrcvY
       imod (mvcc.restore_finish s γ ⟨b', ti, sc, stopc⟩ p' ([[], []] ++ R) hR.2 (by simp)
           (mvcc.restoreLog_ch R hR.1) (mvcc.LogShape.init hR.1)) $$
-          Hlc5 Hwi Hn3 Hw Hcr Hrc Hnlb Hwk' Hwv' HviewWL Hcres Hrr HfzK HtoksN Hloan HviewPL HY
+          Hlc5 Hwi Hn3 Hw Hcr Hrc Hnlb Hwk' Hwv' HviewWL Hcres Hrr HfzK HtoksN Hloan HviewPL HY Hpc
         with ⟨Hwr, -, #Hreg', Hfr⟩
       -- the new backend's contract, its registration fixed
       imod mvcc.restoreRegM_fix d' (γ.withPhys p') $$ Hreg with #Hfix
@@ -689,7 +689,7 @@ theorem mvcc.store.Restore.wp_proof
         iexact HrB
     -- `s.restore()`
     wp_apply +noauto hR' $$ [$Hfb $Hfidx $Hix $Hig $Hcr $HcmR Hrt1 Hreg Hnc HviewR Hrst Hlc1 Hlc2 Hlc3
-        HcmK HFw HLk HUl HK HLo] as ⟨HFin, HLo⟩
+        HcmK HFw HLk HUl HK HLo] as ⟨-, HFin, HLo⟩
     · iframe #
       simp only [Bool.false_eq_true, ↓reduceIte]
       iframe Hrt1 Hreg Hnc HFw HLk HUl HK HLo
@@ -1073,7 +1073,7 @@ theorem mvcc.store.Restore.wp_proof
     iframe Hrst' Hn1 Hfrag' Hn3 Htkr Hwsd Hw Hrv' HlogQ Hold Hnew HcmK Hti'
   wp_apply +noauto hR' $$ [$Hfb $Hrt1 $Hnc $HviewR $Hfidx $Hix $Hig $Hcr $HcmR $HLk $HUl Hrst Hlc1 Hlc2
       HLo]
-    as ⟨⟨⟨Hrt1, -⟩, Hnc, Hrc, HRevQ, Hcr, HcmR, Hfb, Hfidx⟩, HLo⟩
+    as ⟨#Hpc, ⟨⟨Hrt1, -⟩, Hnc, Hrc, HRevQ, Hcr, HcmR, Hfb, Hfidx⟩, HLo⟩
   · iframe #; iframe Hrst Hlc1 Hlc2 HLo
     ipureintro; exact Hlok
   wp_auto_lc 1
@@ -1121,7 +1121,7 @@ theorem mvcc.store.Restore.wp_proof
     itrivial
   imod (mvcc.restore_finish s γ ⟨b', ti, sc, stopc⟩ p' ([[], []] ++ R) hR.2 (by simp)
       (mvcc.restoreLog_ch R hR.1) (mvcc.LogShape.init hR.1)) $$
-      Hlc1 Hwi Hn3 Hw Hcr Hrc Hnlb Hwk' Hwv' HviewW Hcres Hrr HfzK Hrv Hloan HviewP HY
+      Hlc1 Hwi Hn3 Hw Hcr Hrc Hnlb Hwk' Hwv' HviewW Hcres Hrr HfzK Hrv Hloan HviewP HY Hpc
     with ⟨Hwr, #HcertL, #Hreg', Hfr⟩
   -- the fields' shares at the new objects and names, with what they are (`physOk`)
   ihave #Hph2 : mvcc.physOk (GF := GF) s (γ.withPhys p') ⟨b', ti, sc, stopc⟩ $$ []
