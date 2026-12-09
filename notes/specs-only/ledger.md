@@ -52,8 +52,9 @@ One entry per defect, newest first, in this format:
      `dataLeft0_crash`).
   2. `dbStep_false` is an update at ⊤ with `crashed` beside the row and bbolt's crash premise `hA1`, passed through
      `memberAreas_crashLeft` and `memberFirstCrashF0_law_holds`. **Condition:** `hA1` is discharged inside
-     `EtcdBootCOff`'s proof from the semantics theorem A runs at, not left open. Discharging line: (to be filled in
-     with the line of `EtcdBootCOff.lean` that passes it, `(fun _ _ h => h.1)`, when built).
+     `EtcdBootCOff`'s proof from the semantics theorem A runs at, not left open. Discharging line:
+     `EtcdBootCOff.lean:136` (`memberFirstCrashF0_law_holds _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) …`:
+     `hA1 := fun _ _ h => h.1`, `etcdCQ`'s bbolt conjunct; built at n4b, full VM build).
   3. The `srvKeepAt` pin (piece 2).
   4. `srvKeepFirst_alloc` takes `γc`, `γo`; its `hkr` pins them.
 - **Decision.** Accepted as a reviewed change of theorem A's statement through `hNSF` (coordinator-E #84 7533402654
