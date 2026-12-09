@@ -403,3 +403,15 @@ header. `freshTie`'s `stage D` is a crash outcome (`dbOut D`); at a pending comm
 the stage, which `freshTie`'s `preCreate` closure covers (`freshTie_crash`, data3).
 
 (data2's blockers paragraph superseded by the lead's decisions 2(a)/(i)/(ii)/(b) and 3, done in data3 above.)
+
+## M4-C (zeldovich-proving-2, branch `robust-m4-laws/2026-12-09`): laws (2) and (4) at `.image w`, `RestartLaws.lean`
+
+**No `sorry`, no `axiom`.** Image-arm pieces of the component realization (`ImgPieces`: the WAL's closed form, the
+data's born idle form, the member's image rows; the keeps; the code halves) with `diskImageR`/`keepImageR`/`codeImageR`;
+no realization record (`I_comp` is proving-3's). Proved over named hypotheses:
+- `restart_boot` ((2) at `.image w`, `proto` = `slotProtoI … w.S`): over `walBootImg.law` (M4-A: the WAL store's
+  allocation from `walRepC`), `dataBootImg.law` (M4-B: the data store's from `dataIdleBorn`/`dataCarry`) and
+  `memBootImg.law` (member-level rows: `slot_boot`'s `.image` arm without the keep slot).
+- `restart_newServer` ((4) at `.image w`): over `newServerImg.law` (today's `hNSC` remainder at a component custody,
+  with `bootstrap`'s restart branch over the stores as a premise `bootRestart`). Not provable until `NewServer.specCase`
+  has a component custody case (F-C1, needs new text in `srvMemberDir`, paused). Map: `/shared/tmp/ps2/m4/laws/NOTES.md`.
