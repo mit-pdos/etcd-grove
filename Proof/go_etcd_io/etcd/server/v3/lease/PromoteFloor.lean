@@ -404,6 +404,59 @@ theorem pileInv_pile {E : Type} {K : E → Int} {l : List E} {s T0 T1 tgt τ τl
   · omega
   · push_cast; omega
 
+/-! ### `Promote`'s entries and their floor, per refresh (#90 r18) -/
+
+/-- (#90 r18) **`Promote`'s `.promote` entry** of a refreshed lease: of the epoch `ε`, at the monotonic value `m` (the
+new expiry's `ext' + s`), anchored at the refresh's reading `a`, with the TTL `t` the refresh added. What the
+`.promote` append records (as `grantEntry`, `LessorTimeTie.lean`). -/
+abbrev promoteEntry (ε : Nat) (a : w64 × Nat) (m t : Int) : XEntry :=
+  { ep := ε, kind := .promote, m := m, E := Clock.reachBound a m, a := a, t := t }
+
+/-- **The drift bound from the start, in the monotonic order** (#90 r18): two readings of a boot within the drift
+bound of each other (`clockPairOk`), the second's monotonic value at least the first's, are in that real-time order
+too (`ρ < 1`), so the bound runs from the first (`driftOk_of_pair`). No real-time bound of the second is needed. -/
+theorem driftOk_of_pair_mono {x y : w64 × Nat} (hm : sint.Z x.1 ≤ sint.Z y.1) (hp : clockPairOk x y) :
+    driftOk x y := by
+  rcases hp with ⟨-, hd⟩ | ⟨hτ, hd⟩
+  · exact hd
+  · refine driftOk_of_pair ?_ (Or.inr ⟨hτ, hd⟩)
+    apply Classical.byContradiction
+    intro hlt
+    have hlt' : ((y.2 : Nat) : Rat) < ((x.2 : Nat) : Rat) := by exact_mod_cast Nat.lt_of_not_le hlt
+    have hle : ((sint.Z x.1 - sint.Z y.1 : Int) : Rat) ≤ 0 := by
+      have : sint.Z x.1 - sint.Z y.1 ≤ 0 := by omega
+      exact_mod_cast this
+    have h1 := hd.1
+    unfold rho at h1
+    grind
+
+/-- `addDurationSatZ`'s value is a word's. -/
+theorem sint_W64_addDurationSatZ (a b : Int) : sint.Z (W64 (addDurationSatZ a b)) = addDurationSatZ a b := by
+  have h := addDurationSatZ_cases a b
+  simp only [sint.Z, W64, BitVec.toInt_ofInt]
+  simp only [maxI64, minI64] at h
+  rw [Int.bmod_eq_of_le] <;> omega
+
+/-- **An unpiled lease's entry meets the floor** (#90 r18; `promote_floor_first` at `promoteEntry`): the epoch's
+start `s` and the first loop's refresh reading `a` within the drift bound (`clockPairOk`, `Clock.readingDrift`),
+`a` at or after `s`; the entry's monotonic value the reading plus the unsaturated sum (`Lease.refresh.spec`'s S3
+post). -/
+theorem promote_floor_first_at {s a : w64 × Nat} {ε : Nat} {D m t : Int} (hD0 : 0 ≤ D) (hDm : D ≤ maxI64)
+    (hp : clockPairOk s a) (hsa : sint.Z s.1 ≤ sint.Z a.1)
+    (hm : m = sint.Z a.1 + addDurationSatZ D (ttlDurationZ t)) (hns : addDurationSatZ D (ttlDurationZ t) < maxI64) :
+    floorOk (s.2 : Rat) D (promoteEntry ε a m t) :=
+  promote_floor_first hD0 hDm (driftOk_of_pair_mono hsa hp) rfl hm hns hsa
+
+/-- **A piled lease's entry meets the floor** (#90 r18; `promote_entry_floor` at `promoteEntry`): as
+`promote_floor_first_at`, with the pile-up's delay saturated or reaching the start (`pileInv_pile`'s delay fact). -/
+theorem promote_floor_piled_at {s a : w64 × Nat} {ε : Nat} {D m t delay : Int}
+    (hp : clockPairOk s a) (hsa : sint.Z s.1 ≤ sint.Z a.1)
+    (hm : m = sint.Z a.1 + addDurationSatZ (addDurationSatZ delay D) (ttlDurationZ t))
+    (hns : addDurationSatZ (addDurationSatZ delay D) (ttlDurationZ t) < maxI64)
+    (hdel : delay = maxI64 ∨ sint.Z s.1 ≤ sint.Z a.1 + delay) :
+    floorOk (s.2 : Rat) D (promoteEntry ε a m t) :=
+  promote_entry_floor (driftOk_of_pair_mono hsa hp) rfl hm hns hdel
+
 end lease
 end EtcdGrove
 end Perennial

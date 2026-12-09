@@ -1236,6 +1236,30 @@ theorem lessorTimeMu_startP (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε :
     iapply promoteStarted_le γl ε D hm
     iexact Hst
 
+/-- An entry's anchor is a reading of this boot at the ambient clock semantics (as `leaseAnchor_some_reading`). -/
+theorem xAnchor_reading (a : w64 × Nat) : xAnchor (GF := GF) a ⊢ Clock.bootReading a := by
+  have hXl : HasExt clockExt := inferInstance
+  unfold xAnchor
+  iintro ⟨%S', %hok', %hX', H⟩
+  have e : S' = _ := hX'.sem_eq.symm.trans hXl.sem_eq
+  subst e
+  iexact H
+
+/-- **Two anchors of this boot are within the drift bound** (#90 r18), under S3 (`Clock.readingDrift`): what
+`promote_floor_first_at`/`promote_floor_piled_at` take of the epoch's start and a refresh's reading. -/
+theorem xAnchor_pairOk (x y : w64 × Nat) :
+    xAnchor (GF := GF) x ∗ xAnchor y ⊢ ⌜xS3 → Clock.clockPairOk x y⌝ := by
+  iintro ⟨#Hx, #Hy⟩
+  ihave #Hbx := xAnchor_reading x $$ Hx
+  ihave #Hby := xAnchor_reading y $$ Hy
+  ihave %Hd := Clock.readingDrift x y $$ [Hbx Hby]
+  · isplitl [Hbx]
+    · iexact Hbx
+    · iexact Hby
+  ipureintro
+  intro hS
+  exact Hd (hS _)
+
 end promoteStart
 
 end lease

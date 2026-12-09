@@ -169,7 +169,7 @@ theorem lease.lessor.Promote.wp_proof
       iunfold leaseMeta at Hml
       icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -, Hxe⟩, #HexG⟩
       wp_apply (hRefresh o d r t (DFrac.own 1) DFrac.discard e mτ (fun _ _ => iprop(True))) $$
-        [$Hpkg $Hrem $Httl $Hexp $HexG $Hmτ] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -, %Hr0a, -⟩
+        [$Hpkg $Hrem $Httl $Hexp $HexG $Hmτ] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -, %Hr0a, -, %Hs3a, -⟩
       · iapply Clock.readAU_true
       ihave ⟨#Hmra, -, -⟩ := leaseAnchor_some_elim (GF := GF) ra $$ Hra
       -- (#90 r11 item 1) the epoch's start, at the first reading; (#90 r18) kept, at or before this reading
@@ -180,6 +180,17 @@ theorem lease.lessor.Promote.wp_proof
         · iright; iexact Htm
       imod (lessorTimeMu_startP (GF := GF) γl M chan.nil (ε + 1) (sint.Z d) ra mτ Hr0a ⊤
         (fun _ _ => CoPset.mem_full)) $$ [$Hrdi $Hra $Htm] with ⟨Htm, #Hst⟩
+      -- (#90 r18) this refresh's `.promote` entry meets the floor at the epoch's start (what its append needs)
+      ihave ⟨#Hxa, -⟩ := leaseAnchor_xAnchor (GF := GF) ra $$ Hra
+      ihave #Hst' := Hst
+      iunfold promoteStarted at Hst'
+      icases Hst' with ⟨%sa1, -, #Hsxa1, -, %Hsa1⟩
+      ihave %Hpair1 := xAnchor_pairOk (GF := GF) sa1 (ra.mono, ra.τ) $$ [$Hsxa1 $Hxa]
+      have _Hfloor1 : xS3 → e'.hasMono = true → 0 ≤ sint.Z d →
+          floorOk (sa1.2 : Rat) (sint.Z d) (promoteEntry (ε + 1) (ra.mono, ra.τ) (sint.Z e'.ext' + sint.Z ra.s)
+            (sint.Z (if 0 < sint.Z r then r else t))) := fun hS hmono hD0 =>
+        promote_floor_first_at hD0 (sint_range64 d).2 (Hpair1 hS) Hsa1.1 (Hs3a (hS _) hmono).1
+          (Hs3a (hS _) hmono).2
       -- (milestone 2d) the lessor's record of the expiry follows it
       imod (lessorTimeMu_update (GF := GF) γl _ _ k (xv e) (xv e')) $$ [$Htm $Hxe] with ⟨Htm, Hxe⟩
       ihave Htm : iprop((⌜p + 1 = 0⌝ ∗ lessorTimeMuFresh (GF := GF) γl M (ε + 1)) ∨
@@ -444,16 +455,29 @@ theorem lease.lessor.Promote.wp_proof
       have Hw2 : ¬ sint.Z (ex + W64 1) ≤ sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4)) := Hif
       wp_apply hPD as %dl %Hdl
       (try wp_auto)
-      wp_apply hADS as %da -
+      wp_apply hADS as %da %Hda
       (try wp_auto)
       iunfold leaseMeta at Hml
       icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -, Hxe⟩, #HexG⟩
       icases Hh with ⟨%h2, %hx2, Hh, Hhq⟩
       -- (#90 r17) read at or after the window's reading
       wp_apply (hRefresh a.1 _ r t (DFrac.own 1) DFrac.discard e mτ' (fun _ _ => iprop(True))) $$
-        [$Hpkg $Hrem $Httl $Hexp $HexG $Hmτ'] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -, %Hr0a, -⟩
+        [$Hpkg $Hrem $Httl $Hexp $HexG $Hmτ'] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -, %Hr0a, -, %Hs3a, -⟩
       · iapply Clock.readAU_true
       ihave ⟨#Hmra, -, -⟩ := leaseAnchor_some_elim (GF := GF) ra $$ Hra
+      -- (#90 r18) this piled refresh's `.promote` entry meets the floor at the epoch's start, under the keyed premise
+      -- and an in-class rate (what its append needs)
+      ihave ⟨#Hxa, -⟩ := leaseAnchor_xAnchor (GF := GF) ra $$ Hra
+      ihave %Hpair := xAnchor_pairOk (GF := GF) sa (ra.mono, ra.τ) $$ [$Hsxa $Hxa]
+      have _Hfloor : xS3 → e'.hasMono = true → lease.promoteSortC ls s0 E (sint.Z mT) → 2 ≤ sint.Z rr →
+          sint.Z rr ≤ 1333333333 →
+          floorOk (sa.2 : Rat) (sint.Z d) (promoteEntry (ε + 1) (ra.mono, ra.τ) (sint.Z e'.ext' + sint.Z ra.s)
+            (sint.Z (if 0 < sint.Z r then r else t))) := by
+        intro hS hmono hC hr1 hr2
+        obtain ⟨hm, hns⟩ := Hs3a (hS _) hmono
+        rw [Hda, sint_W64_addDurationSatZ] at hm hns
+        exact lease.promoteLoop_floor_piled Hp (fun h => ⟨(HT1 h).1, (HT1 h).2.2⟩) Hpi Ha Hττ' Hrf hn62 Hw1 Hw2 Hdl
+          (Hsa.2 hS) Hsa.1 Hr0a (Hpair hS) hm hns hC hr1 hr2
       -- (milestone 2d) the lessor's record of the expiry follows it
       imod (lessorTimeMu_update (GF := GF) γl _ _ a.2 (xv e) (xv e')) $$ [$Htm $Hxe] with ⟨Htm, Hxe⟩
       (try wp_auto)
