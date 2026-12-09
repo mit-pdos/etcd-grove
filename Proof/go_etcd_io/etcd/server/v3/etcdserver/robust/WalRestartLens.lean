@@ -2,7 +2,7 @@
 
 **PROTOTYPE (issue #92, M4 Bt's WAL helper; branch `robust-m4-bt-wal2/2026-12-09`, not for landing).** The restart
 store's instance of CORE's generic WAL lens (`bootRestartG.lens`, `BootRestartG.lean`): `Wt := walRW γw γk γhw`,
-`RowsT := walClosedRows a`, `RowsP := True`, `Sl :=` the store with the area's invariants `walAreaInv a` and a persistent extra `Sx` (the caller's: e.g. the not-torn fact `walNotTorn a o.iw`, WAL3 round 2), phases `o0 = o` (undropped) and `o1 = o.drop`, the
+`RowsT := walClosedRows a`, `RowsP := True`, `Sl :=` the store with the area's invariants `walAreaInv a`, phases `o0 = o` (undropped) and `o1 = o.drop`, the
 member and cluster ids the pinned `o.ic`.
 
 - `walClosed_newestPair`: the files' newest valid snapshot pair, at cut `0`, is `σ`'s base (`hnp`; the pure core of
@@ -83,13 +83,13 @@ def walRestartPostH (X : WalAbs → IProp GF) (γw γhw : GName) (tok : IProp GF
 theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
     [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
     (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (hX : walDropStable X) (γw γk γhw : GName) (tok : IProp GF)
-    [Timeless tok] (Sx : IProp GF) [Persistent Sx]
+    [Timeless tok]
     (o : WalRPh) (σ : StorContents) (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat)
     (ho : o.w = .made md (c :: H) m) (hdr : o.dr = false) (hσ : walRead o.Hs = some σ) (hc : 0 < σ.commit)
     (hrf : walReadFacts σ) (hdir : a.dir = cfg.DedicatedWALDir') :
     bootRestartG.lens (GF := GF) (hG := hG) walStoreN (walRW γw γk γhw) (walClosedRowsX a X) (fun _ => iprop(True))
       iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) tok ∗
-        walAreaInv a ∗ Sx) a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop
+        walAreaInv a) a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop
       (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostH X γw γhw tok o md)) where
   hlent := by iintro ⟨#Hst, -⟩; iapply walStoreR_lent a X γw γk γhw tok $$ Hst
   hNk := walStoreN_sub_walAuMask
@@ -102,12 +102,9 @@ theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF
   hstep := by
     intro w qp
     letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-    iintro ⟨⟨#Hst0, #Hai0, -⟩, Hpre⟩
-    imod walStoreR_openStep hStep cfg a X γw γk γhw tok o σ md c H m ho hσ hrf hdir w qp $$ [Hpre]
+    iintro Hpre
+    imod walStoreR_openStep hStep cfg a X γw γk γhw tok o σ md c H m ho hσ hrf hdir w qp $$ Hpre
       with ⟨Hnc, Hp, Hrest⟩
-    · isplitr
-      · iframe Hst0 Hai0
-      iexact Hpre
     iunfold walOpenPost at Hp
     icases Hp with ⟨%h, %σ', #HS, %hh, Hst, Hg, HH, Hkeep, Hok⟩
     obtain ⟨ha, hinc, hmd, hmd', hσ'⟩ := hh

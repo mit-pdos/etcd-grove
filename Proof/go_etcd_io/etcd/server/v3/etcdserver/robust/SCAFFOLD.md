@@ -1185,3 +1185,24 @@ Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
   `Fatal`s: `ReadAll` fails at the `Type`-0 record, as `bootstrapWALFromSnapshot.specTorn` shows (proved). So the
   `nt = false` route needs only two things: a lent `tornLaw` (`?` law) for `Tk := snapSaved`, and `tornTail.law` at
   the store, which is the lent `specTorn` and should be provable.
+- (round 2c; lead's decision (2): `nt = false`) Done. No `sorry`, no `axiom`. `lens_storeR`'s `Sx` and `walNotTorn` are
+  gone; `bootRestartS`'s pre no longer takes a not-torn fact.
+  * **OPEN LAW `wal.ValidSnapshotEntries.tornLawL.law`** (`WalRestartVse.lean`; a hypothesis of
+    `bootRestartS.backend_of`, never an axiom). The lent analogue, clause for clause, of the server's
+    `wal.ValidSnapshotEntries.tornLaw` (`Spec/.../etcdserver/ValidSnapshotEntriesTorn.lean`), with `walFilesRT`
+    replaced by `walFilesH ∗ Wt o ∗ srvFilesLent …` whose rows read `walFilesRT`'s facts (`walRowUnl … (walFilesFactsC
+    id cid σ Hs ∧ cut = 0 ∧ pur = 0)`). Status of the original: **a hypothesis**, neither proved nor an axiom. It is
+    `variable (h_tornLaw …)` of the server's `Link.lean` (line 4524), so it is a premise of the linked results. It was
+    reviewed in `notes/axiom-review/tornlaw-vse.md` (approved, etcd-grove-03 #50 7372357657); the redesign that would
+    prove it is `notes/vse-torn-post.md`. Evidence: etcd's write order. rafthttp's `SaveDBFrom` (`.snap.db`) comes
+    before raft's `SaveSnap` (the WAL snapshot record). The apply thread's `KV().Commit()` comes before
+    `CreateSnapshot`/`SaveSnap`. `ReleaseSnapDBs` removes only dbs below a synced snapshot's index.
+  * Files forms: `Fw := bootFwL (walRW …) (store ∗ walAreaInv a) o a o.ic σ o.Hs`, `FwT := bootFwT …` (the same with
+    `walTornI a.dir o.iw`), `Ph := snapDirInvB (snapDirOf dd) γd img Rm`, `Tk := snapSaved γd`.
+    `specFilesAt_lentT`/`specFilesAt_storeR` and `bootRestartG.backend_ofS` give `specRestartAtM false`.
+  * `bootRestartG.tornTail_storeR`: CORE's `tornTail.law` at the store, **proved** (`openWALFromSnapshot.wp_storeR` with
+    the torn disjunct, and `walFilesFacts_base_read`). So `bootstrap` never returns on a revival above the base.
+  * `bootRestartS.kept`/`.recover`: `nt = false`, `X := Unit`, Ph/Tk as above. The pre takes the revival's take
+    `bootRevTake …` (`specRestartAtM`'s take, word for word). **OPEN for DATA-REC.** In the kept case it is at the old
+    trivial recovery parameters (`Kp := True`, `QuJ`/`QcJ`/`QrJ := True`, `bmJ := md0`), which a torn WAL can now
+    reach, so DATA-REC may need real ones there. The kept case also takes `storage.snapOpensOk` (CORE's `Hsot`).
