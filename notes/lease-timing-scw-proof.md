@@ -544,3 +544,34 @@ and S3".
   `mono − s < d.ext` (`startNano`'s `↦□` agree: `icombine … gives`), `readingDrift` + `driftOk_of_pair` the drift
   bound, and `deadlineOk_reach` `τ' < X`: the panic branch is refuted. Txn model facts still to prove: `txnModelIn` of
   the wire get (`wire_fields`, `wire_not_cutEarly`), `txnSizeOk` (`txnSizeOk_of_bounds`).
+
+**Session 11 (2026-12-09): `put` proved; `guaranteed.spec`'s monotonic reading; the cached read's update.** One spec
+changed (ledger first).
+- **`CacheTxn.lean`** (defs; `a999980bf1`): `WriterOp`'s Txn lemmas moved here unchanged; `oTxn k v L` (the
+  `.lease` compare on `k/own`, Then `put k v 0`, Else the get of `k/own`) with `oTxn_wire`, `_ok`, `_size`, `_guard`
+  (`txnOk` true gives `kvAt σ own = none ∨ … lease = L`), `oTxn_else` (the Else reply is a range at 0, and `ownLostOf`
+  true refutes an `own` key at `L`), `keyGet_sel`/`keyGet_kvs` (a key get selects `σ.kvs.filter (key = k)`),
+  `baseStep_put_zero`.
+- **`cache.put.wp_proof`** (`cache__put.lean`; `00c486ceac`): not owned, the zero output (`ltNode_fireKeep`); owned,
+  `ltNode_ownPutAu` around the Txn (ctx, OpGet, OpPut, LeaseValue, Compare with the `LeaseID` operand, Txn/If/Then/Else
+  plain, the plain write arm of Commit); error, the unknown output and the entry dropped; applied, `ownedRes` rebuilt at
+  the new value; refused, `oTxn_else`, and when `ownLost` is true the expiry evidence against `validUntil` gives
+  `realTimeLbK Γ.kv X`, `time.Now.atomicSpec` at the anchor's reading gives `X ≤ τ'` and `a.τ ≤ τ'`, S3's
+  `readingDrift` the drift bound, and `deadlineOk_reach` `τ' < X`: `Before` is false, the panic is unreachable. Axioms:
+  Lean's three and the pre-existing `promSrvMetrics`.
+- **`guaranteed.spec`** (`6e5eacc0e7`; ledger 2026-12-09): at `ok`, a `t0` with a monotonic reading (wall clock in Go's
+  window, no wrap) gives `d.hasMono` and `sint.Z d.ext' = sint.Z t0.ext' + sint.Z ttl * 777777000`; the proof takes
+  `time.Time.Add.monoSpec` (`Time.wp_ptr_Add_mono`, `guaranteed_dur`: the duration's `int64` arithmetic exact for
+  `ttl ≤ MaxLeaseTTL`). Not linked yet, so no `Link` change.
+- **`CacheRead.cachedRead_readAU`** (defs; `b11b9a2c6b`): for an owned entry (`L ↪[γn.o] some (k, v)`, `validUntilK Γ.kv
+  L X`, `cacheAnchor a`, `deadlineOk a d X`), the `Clock.readAU a.mono` update that keeps the element and, at a reading
+  `mono < d.ext + a.s`, fires `ltNode_cachedRead` (S3's drift, `deadlineOk_reach`, `ownRealTime_K`): `get`'s cached
+  read is `time.Now.atomicSpec` with this update (plus `readAU_reading`), then `Before` true gives the premise.
+
+**Next:** `get` (`cache__get.lean`): the cached read through `cachedRead_readAU` (`Before`'s true arm gives `mono − s <
+d.ext`); otherwise `t0 := time.Now()` (keep `t0.ext = mono0 − s`, `realTimeLb τ0`, and `bootReading`); `Grant` through
+`Client.TypeAssumptions.ptr_Grant_unfold` and `grantPromise.law` at `oτ = some τ0` (`kvLeaseRight` from `NodeRight`):
+`validUntil Γ m.id 0 (promiseUntil τ0 ttl)`, `revokeTok`, `m.id ≠ 0`; the acquisition Txn at `ltNode_acqAu` (leased
+Commit arm: `client.isKvL`, `txnPlainL`; `Succeeded` gives `L ∈ σ.leases.ids` from `¬txnRefusedAt`, `rangeVal` the
+`kvVal`); then `guaranteed`'s new post and `deadlineOk a d (promiseUntil τ0 ttl)` from the anchor (`d.ext + s = mono0 +
+ttl·777777000`, `0.777777 ≤ 0.9/1.1`). Then `renew`, then `CacheOp.wp_proof`.
