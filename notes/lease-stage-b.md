@@ -512,6 +512,46 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   gains `xS3 → dc ≠ nil → Es0 has ε` (then the seal mint always has the start, and `Promote`'s post loses the `¬ C`
   arm under S3); (ii) looks smaller (no new ghost; `C`'s discharge moves from the server's floor lemma to `Promote`'s
   call site). For the coordinator.
+- r28 (2026-12-09, step 4 session "s4lease, r28"; coordinator's decisions on r27 (2): gap (a) the seal elements kept,
+  gap (b) option (ii) refined: under S3 `Promote` always records its epoch's start, proving `C` itself; (B) not landed,
+  so `NewServer*`, `SnapApplyIsServer`, the `applySnapshot` walk untouched; `Promote.spec` unchanged): **items 1-4
+  done; one spec-reached definition changed (ledger 2026-12-09 r28 gap (a)).**
+  (0) **The decision, recorded.** (a) `lessorTimeInv`'s seal map keeps each seal's persistent element. (b) `Promote.spec`
+  will take (with the swap, not now) the server-provable premises: `xClass`'s parts, the rate `rr ≥ 995` (the server's
+  `rr = 1000`) and `receiptBound ≤ 2^48`; `C`'s overflow part ("no refresh overflowed its monotonic sum") is then
+  derived inside `Promote` from S3 (`mono < 2^60`, `readingCond_eq`), `64·|M| < receiptBound ≤ 2^48` (`Hk64`, r24: `|M| <
+  2^42`), `rr ≥ 995`, `D ≤ promoteDMax`, the TTLs `≤ maxLeaseTTLZ` and `promoteDelay`'s exact post; so under S3 `C`
+  holds and the start is always recorded, and `lessorTimeMuX` says so.
+  (1) **Gap (a)** (ledger 2026-12-09 r28 gap (a)): `lessorTimeInv`'s `[∗map] k ↦ x ∈ Sl, k ↪[γt.sl]□ x ∗ xClockPast x.m
+  ∗ ⌜…⌝`. Every opener passes the map through; the two readers of an element (`xhist_append_coreR`'s seal refutation,
+  `lessorTimeMuT_peek`/`_freeze`) skip the new first component. `NewLessorAlloc`'s map is empty (unchanged proof).
+  (2) **The arithmetic** (`PromoteFloor.lean`, pure): `target_ge_746` (`rr ≥ 995 → 746 ≤ 3·rr/4`),
+  `promote_no_overflow_first` (`mono − s + addDurationSat(D, ttl) < 2^63`) and `promote_no_overflow_piled` (`mono − s +
+  addDurationSat(addDurationSat(promoteDelay(e, tgt, g), D), ttl) < 2^63` for `mono < 2^60`, `0 ≤ s`, `0 ≤ e < 2^42`,
+  `tgt ≥ 746`, `−g < 2^60` (the piled gap: `pile_gap`'s `s − τ_l ≤ g` with `τ_l < 2^60`), `D`, `ttl` in class). **The
+  numbers:** worst case at target 746 `2·(2^60 − 1) + ⌊10^9·(2^42 − 1)/746⌋ + 7·10^16 + 946080000·10^9 =
+  9217427715786080008 < 2^63 = 9223372036854775808`, margin `5944321068695800` ns (about 69 days); at 750 (the
+  server's) `9185985024017693950`, margin `37387012837081858` ns (1.18 years). `promoteDelay` never saturates (`e/tgt
+  ≤ 5895504706 < 9223372036`); its `+1` from truncation is absorbed. So `rr ≥ 995` suffices.
+  (3) **The started conjunct** (`LessorTimeTie.lean`, no spec reaches it): `epochStartedIf γt ε R := ⌜¬ R⌝ ∨ ∃ S, ε
+  ↪[γt.es]□ S` (persistent), the fifth component of `epochEsMuW γt q ε P R` (new parameter `R`); `lessorTimeMuX`/`F`
+  hold it at `R := xS3 ∧ dc ≠ nil`. Kept: every writer at a fixed `dc` passes `epochEsMuW` through (`_mono` keeps `R`);
+  `_demote` weakens to `dc = nil` (`epochEsMuW_weakR`); `_bump` drops it (into `epochEsMuP`); `lessorTimeMuP_finish`
+  gains `hSC : xS3 → C` and establishes it: under `C` from the start's new element, under `¬ C` because `¬ xS3`.
+  `epochEsMuW_started` reads it off.
+  (4) **`Expired`'s seal mint, `lessorTimeMuT_seal`** (`LessorTimeTie.lean`): from `lessorRdInv`, a reader's share
+  `lessorTimeMuT γl M dc q`, the record share `xexpFrag γl id qv v` (`xvMono v`, `xS3`), `epochLb γl c`, `startNano ↦□
+  s0`, `xClockPast (v.2 + s0)`, `¬ leasesNoExpiry` and `v.2 + s0 < 2^62` (`Lease.expired`'s true arm): gives back both
+  shares and `∃ ε x h, ⌜c ≤ ε⌝ ∗ sealed γl id ε (segIdx h ε) x ∗ xhistLb γl id h ∗ ⌜lastInEpoch h ε = some x ∧ x.m =
+  v.2 + s0⌝ ∗ ∃ τs ms D, epochRec γl ε τs ms D`. The tie's third arm makes the lessor primary and the last entry `y` of
+  `ε`; `epochStartedIf` gives the start (so the r26 conjunct holds for a `.promote` `y`); already sealed, the seal is
+  `y` and its element comes from the invariant (gap (a)); else the seal is minted (`ghost_map_insert_persist`,
+  `sealOk_insert_self`, `seal_insert_other`; the freeze at `none` from the reader's share). **Left for §2.1's post:**
+  the post gives `epochRec` (the start recorded), not `epochStart` (with the start reading's `xAnchor`): the start of an
+  epoch promoted over an empty map has no reading (r21 (2a)), so the conjunct can only carry the element; the
+  promoted-segment arm of §2.1 (`firstInEpoch` a `.promote` entry) needs the anchor, which either the conjunct carries
+  for a non-empty `Promote` (the caller of `lessorTimeMuP_finish` has the reading) or the post weakens to `epochRec`;
+  also `firstInEpoch`/payload facts are not yet in the post (the history's `xhistOk` has them; a later lemma).
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact
