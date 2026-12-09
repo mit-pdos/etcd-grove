@@ -8,7 +8,7 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
-## 2026-12-09: hNS H7 vse-wo: `WAL.ReadAll.spec` sees the torn incarnation (R1, `Pt`), and `bootstrapWALFromSnapshot` does not return on one (`wp_tornLentG`, `haveTorn`'s `(false, nil)` half); U1 on `wal.Unsaved.spec` pending (a CRC-record gap); the general write-order strengthening of VSE's torn arm retracted (H7 lead relaying coordinator-E's ruling of 2026-12-09)
+## 2026-12-09: hNS H7 vse-wo: `WAL.ReadAll.spec` sees the torn incarnation (R1, `Pt`), and `bootstrapWALFromSnapshot` does not return on one (`wp_tornLentG`, `haveTorn`'s `(false, nil)` half); U1 on `wal.Unsaved.spec` (after the fork's `Unsaved` fix of a CRC-record gap, option (a)); the general write-order strengthening of VSE's torn arm retracted (H7 lead relaying coordinator-E's ruling of 2026-12-09)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean` (`wal.Unsaved.spec`, post) and
   `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__ReadAll.lean` (`WAL.ReadAll.spec`, success arm). Both proved over the
@@ -45,11 +45,15 @@ One entry per defect, newest first, in this format:
     handle step `hstep` takes `Pt` (callers: `Pt := True`, `walTornTrue_of`); `wal.WAL.ReadAll.wp_filesLentT`
     (`RestartWalOpenLent.lean`) is the lent `ReadAll` with `Pt`. `BootFirstG`/`BootFirstComp` are not touched
     (proving-2's MR8 splits `unsaved.law` and discharges `haveTorn.law` with it).
-  - U1 (narrow; pending, see "U1's gap" below): `wal.Unsaved.spec`'s post would gain
-    `(⌜b = false → err = GoInterface.nil → (∃ d, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0) → False⌝ ∨
-    WalFs.walTornI dir ic)`. On an untouched WAL at a non-torn tail the reader reads `Create`'s records and a
-    pending entry run (`walReadFiles_running_end_no0`), so the state/drop/snapshot-above-0/unknown-type arms and a
-    non-CRC record after entries contradict it.
+  - U1 (narrow; landed after "U1's gap", option (a)): `wal.Unsaved.spec`'s post gains, last (so the callers'
+    patterns, ending in `-`, are unchanged), `(⌜b = false → err = GoInterface.nil → (∃ d, o = some d ∧ d.H = [] ∧
+    d.cut = 0 ∧ d.pur = 0) → False⌝ ∨ WalFs.walTornI dir ic)`. On an untouched WAL at a tail not torn the reader
+    reads `Create`'s records and a pending entry run (`untouched_recs`, `W/UnsavedUntouched.lean`, from
+    `readFiles_typ'` and `walReadFiles_running_end_no0`), so the state/drop/snapshot-above-0 arms and a record the
+    reader accepts after an entry record (`untRecs_after_ent`) contradict it; the `walTornI` arm is the pin's
+    (`walInv_openAllC`'s `¬ TailTorn ∨ walTornI`). The proof (`W/Unsaved.lean`) follows the fork's new order: the CRC
+    check, then `entries && type != EntryType`, then the switch; the loop invariant gains
+    `ent = true → ∃ x ∈ acc, x.typ = entryType`.
   - Unsaved's error arm (`err ≠ nil`) is not torn and U1 says nothing of it: open law `haveErr` at M5 (H7 lead's
     ruling 2026-12-09; reachability: scope.md (f)).
 - **U1's gap.** One `(false, nil)` return is not covered: a CRC-type record right after the entry records whose CRC
@@ -62,6 +66,10 @@ One entry per defect, newest first, in this format:
   Options: (a) the fork's `Unsaved` validates a CRC record before the `entries` check (the function is the fork's own,
   not upstream's), so the case errs (`haveErr`'s arm) and U1 is provable; (b) route this case to `haveErr` by the
   law split's condition rather than by `(b, err)`; (c) a codec or `Typ89` strengthening at the stop frame.
+  **Taken: (a)** (coordinator-E, 2026-12-09, relayed by the H7 lead): the fork's `200aead` (branch
+  `goose-lean-unsaved-crc/2026-12-09`, with `TestUnsavedCRCRecordAfterEntries`, which fails before it);
+  `nonissues/etcd-fork-unsaved-crc-after-entries.md`. The pin moves with the fsdir fix's `ffcd2bf` on the same branch,
+  one pin commit.
 - **Retraction (the general write-order form).** The scope's first proposal was to retire `wal.ValidSnapshotEntries.tornLaw`,
   `tornLawL.law` and `tornLawF.law` by a WAL write-order strengthening of VSE's torn arm ("a state record written after
   a snapshot record finds it durable, so VSE's torn arm returns only snapshots of the durable part", or "no `os`
@@ -80,7 +88,9 @@ One entry per defect, newest first, in this format:
     (`notes/etcd-robust-plan.md`, M5: W-SYNC or the certified form, with S-APPLY/S-PRE).
 - **Reach.** R1: `WAL.ReadAll.spec`'s direct callers pass `Pt := True` (`openWALFromSnapshot.lean`,
   `RestartWalOpenLent.lean`'s `wp_filesLent`, WalTester's `restartRead`); the generalized lent forms' callers
-  (`robust/WalRestartBootOps`, `robust/BootRestartG`) pass `True`, `walTornTrue_of` and `fun w qp _ => hstep w qp`. No axiom,
+  (`robust/WalRestartBootOps`, `robust/BootRestartG`) pass `True`, `walTornTrue_of` and `fun w qp _ => hstep w qp`.
+  U1: the conjunct is last, so `wal.Unsaved.spec`'s destructuring callers (`RestartWalProbe`, `RestartWalProbeLent`)
+  are unchanged; the others pass the spec along. No axiom,
   `sorry` or trusted text. No change to the WAL invariant, so no axiom fingerprint is expected to move (to confirm by
   `etc/tcb-report.py --check` after a full build; any move stops the change). Theorem A's statement unchanged (both
   specs are in its import cone: rebuild only).
