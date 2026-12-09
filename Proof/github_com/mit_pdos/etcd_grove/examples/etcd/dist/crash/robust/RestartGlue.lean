@@ -64,7 +64,11 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
 
 /-- **(4)'s image arm from `NewServer.specCaseComp`** (M4-C2): `newServerR.law` at `compPK`, over `hSC`
-(`specCaseComp` at `compK`, the restart's case), `hBt` (`bootRestartK.law`) and A's deployment facts. -/
+(`specCaseComp` at `compK`, the restart's case), `hBt` (`bootRestartK.law`) and A's deployment facts.
+
+Performance: the proof destructures the generation `L` (as `member_crash_boot` does) so that the heap instance is a
+literal `⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩`. With `L` a variable, the kernel's check of the lessor allocation's update
+against the goal's instance ran out of memory (342 GB); with `L` split it takes 2 s (bisected, 2026-12-09). -/
 theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deployment) (boot : List LogEntry)
     (i : Nat) (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)

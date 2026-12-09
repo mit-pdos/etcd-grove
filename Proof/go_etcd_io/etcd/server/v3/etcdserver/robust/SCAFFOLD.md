@@ -111,6 +111,12 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   untouched). Exception to "one canonical spec per function", by E's ruling. **M5 exit criterion: `specCaseComp` is
   retired** (theorem A moves to the component custody and `specCase` is replaced or becomes it). Its exact text goes to
   E with M4's next merge request, before it is proved.
+- **`specCaseComp` revised, approved by E (#84, 2026-12-09), merged with proving-2's M4 (`d7ee77528d`, via `227f065310`):**
+  it is over `K : CompCustody` (`dir`/`boot`/`run`/`err`/`keeps`), with `specCase_iff_specCaseComp : specCase κ ds ↔
+  specCaseComp (CompCustody.ofSrv κ) ds := Iff.rfl` (RestartComp.lean). E counts this as an **in-place generalization of
+  `specCase`, not a second spec**, against the one-spec criterion below. The `Iff.rfl` lemma form stays for now:
+  `specCase` is NOT redefined as `specCaseComp (ofSrv κ)` yet, because `specCase` is under theorem A, which #92's pause
+  freezes. **M5 step:** redefine `specCase` as `specCaseComp (ofSrv κ)` (or retire it), then drop the lemma.
 - **M5 exit criterion: one canonical `NewServer` spec** (E, #84, approved by Upamanyu, 2026-12-09). At M5,
   `NewServer.spec` over the components is the only spec, and `specCaseComp` is its case form. Every caller uses it:
   dist, restart(N), auth, leaseN, putgetN, txnlinfaultsN, the k8s starts and `etcdstart`'s `Alloc*`. The 9 forms of
