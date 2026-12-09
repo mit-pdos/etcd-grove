@@ -31,10 +31,10 @@ theorem time.runtimeNow.atomic_wp_proof
   intro r Q
   wp_start as ⟨#Hlb, HAU⟩
   wp_auto
-  wp_apply (wp_now r Q) $$ [$Hlb $HAU] as %sec %nsec %mono ⟨%Hn, %Hle, #Hlb', HQ⟩
+  wp_apply (wp_now r Q) $$ [$Hlb $HAU] as %sec %nsec %mono ⟨%Hn, %Hle, %HS3, #Hlb', HQ⟩
   wp_end
   iframe Hlb' HQ
-  ipureintro; exact ⟨Hn, Hle⟩
+  ipureintro; exact ⟨Hn, Hle, HS3⟩
 
 end proof
 

@@ -29437,3 +29437,46 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   for `Leases` and `Promote`), and the new keyed sorter `sorter_byExpiryGap`.
 - **Axioms.** None. The spec's text changes, so the deep fingerprints that reach it move.
 - **Decision.** coordinator-E #84 7534433047 (r11 (a)) and the step-4 plan (r13 (e) (1)); this session's brief.
+## 2026-12-09: the clock read's specs pass on the wall clock's seconds and S3's facts of the reading; `time.Time.Add.monoSpec` gains the keep direction; `Lease.refresh.spec` says an in-class refresh keeps the monotonic reading (lease-timing, #90, r13 (e) item 2; branch `lease-nowwall/2026-12-09`)
+
+- **Spec.** `time.now.atomicSpec` (`Spec/time/now_Atomic.lean`), `time.runtimeNow.atomicSpec`
+  (`Spec/time/runtimeNowAtomic.lean`), `time.Now.atomicSpec` (`Spec/time/NowAtomic.lean`), `time.Time.Add.monoSpec`
+  (`Spec/time/Time__AddMono.lean`), `lease.Lease.refresh.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/Lease__refresh.lean`).
+  The time specs have no `SpecPlan/` counterpart; `refresh.spec`'s (`SpecPlan/Spec/go_etcd_io/etcd/server/v3/lease/
+  Lease__refresh.lean`) is a frame-only triple, with no clock fact: unchanged.
+- **Defect.** Too weak for `Promote`'s floor (r13 (e) item 2; the entry of 2026-12-08 on r9 (ii)'s check): no spec says
+  that an in-class lease's refresh keeps its monotonic reading, which `inclass_keeps_mono` shows of Go's arithmetic.
+  The clock read's specs dropped what the read's update gives of the reading (`readAU`'s `R prev (sec, nsec, mono, τ')`
+  for every restriction `R` of the semantics: under S3, `ReadingCond`'s window and 2125 bounds of `sec`, and `0 < mono
+  < 2^62`); `Now.atomicSpec` did not relate the result's `wall` to `sec`; `monoSpec` had only the strip direction.
+- **Evidence.** Go's `Now` (`time/time.go`: `sec += unixToInternal − minWall`; `if uint64(sec)>>33 != 0` no monotonic
+  reading; else `wall = hasMonotonic | uint64(sec)<<nsecShift | uint64(nsec)`) and `Add` (`addSec` strips the reading
+  when the 33-bit seconds field leaves `[0, 2^33)`; `Add` when `ext + d` wraps), in Perennial's translation; the proofs
+  `Proof/time/{now_Atomic,runtimeNowAtomic,NowAtomic,AddMonoInterim}.lean`; `EnvAssumption.lean`'s `ReadingCond`.
+- **Change (as made).**
+  - `now.atomicSpec`, `runtimeNow.atomicSpec`: the post gains, after `⌜sint.Z r ≤ sint.Z mono⌝`, `⌜ClockStepSat
+    ReadingCond → time.wallMonoWindow sec ∧ sint.Z sec < wallLimitSec ∧ 0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝`
+    (the specs import `EnvAssumption` instead of `RealTime`). `readAU` (and its `Q τ mono`) is unchanged: the read
+    update already hands these facts to `now`'s proof (its `R prev …`), which passes them on in the post; `sec` is the
+    returned value.
+  - `Now.atomicSpec`: the post gains, after `⌜t.hasMono = true → t.ext' = mono - s⌝`, `∃ sec : w64, ⌜mono ≠ W64 0 →
+    time.wallMonoWindow sec → t.hasMono = true⌝ ∗ ⌜t.hasMono = true → uint.Z t.wallSec = sint.Z sec + 2682288000⌝ ∗
+    ⌜ClockStepSat ReadingCond → time.wallMonoWindow sec ∧ sint.Z sec < wallLimitSec ∧ 0 < sint.Z mono ∧ sint.Z mono <
+    2 ^ 62⌝` (the first is Perennial's `time.Now.spec`'s; the second the packing, `now_wall_bits`, `now_wall_sec`).
+    `ReadingCond` relates `sec` and `mono` in nothing else (only the drift bound, on `mono` and the real time).
+  - `monoSpec`: the post `⌜t'.hasMono → …⌝` → `⌜(t'.hasMono → …) ∧ (t.hasMono = true → 0 ≤ sint.Z d → uint.Z
+    t.wallSec + sint.Z d / 1000000000 + 1 ≤ 2 ^ 33 - 1 → sint.Z t.ext' + sint.Z d < 2 ^ 63 → t'.hasMono = true)⌝`:
+    for a non-negative `d` (no borrow), the result's seconds field (with the nanoseconds' carry, at most one) below
+    `2^33`, i.e. its wall clock before Go's window end 2157-03-16T12:56:32Z (`5907646592` s Unix), and `ext + d` not
+    wrapping. Not Perennial's `addMonoOk` (which also asks `1 ≤ wallSec + d/10^9`, for a negative `d`'s borrow): S3
+    allows `wallSec = 0` (a reading of 1885-01-01), where `addMonoOk` fails for `d < 1 s`.
+  - `refresh.spec`: the post gains `⌜ClockStepSat Clock.ReadingCond → 0 ≤ sint.Z d → sint.Z d ≤ promoteDMax → 0 ≤ ttl →
+    ttl ≤ 946080000 → e'.hasMono = true⌝`, `ttl = sint.Z (if 0 < sint.Z r then r else t)` (the TTL the refresh adds):
+    `xClass`'s parts for one lease (`D` and that lease's TTL; the rate and `minLeaseTTL` parts are `Promote`'s).
+    Conditional on S3, as the tie's conjuncts are.
+  Callers updated (intro patterns only): `runtimeNano`, `Until`, `refreshKeepLater`.
+- **Perennial.** Nothing needed: `Now`'s packing is proved locally (`now_wall_bits`, over the translation's `wall`),
+  `Add`'s keep direction from Perennial's `addSec.spec` (which has it). Perennial's `time.Now.spec` could state the
+  packing (`notes/perennial-changes.md`).
+- **Axioms.** None added. The five specs' texts change, so the deep fingerprints that reach them move.
+- **Decision.** Coordinator (nowwall brief, 2026-12-09): r13 (e) item 2, the smallest change.

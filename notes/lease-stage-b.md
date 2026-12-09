@@ -15,6 +15,18 @@ closes the `KV-DEP: §10` `sorry` of `EtcdServer.revokeExpiredLease.wp_proof` wi
 without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrimary.wp_proof` proves.
 
 **Revisions.**
+- r14 (2026-12-09, session "nowwall", branch `lease-nowwall/2026-12-09` off r13): **r13 (e) item 2 done: an
+  in-class refresh keeps its monotonic reading, in `Lease.refresh.spec`.** Ledger entry 2026-12-09. The clock read's
+  specs (`time.now`/`runtimeNow`/`Now.atomicSpec`) pass on, under `ClockStepSat ReadingCond`, the reading's wall
+  seconds in Go's window and before 2125 and `0 < mono < 2^62` (from `readAU`'s `R prev …`, which `now`'s proof already
+  had; `readAU` and its `Q τ mono` unchanged); `Now.atomicSpec` adds `∃ sec`, Perennial's "in window ⇒ `hasMono`" and
+  the packing `uint.Z t.wallSec = sint.Z sec + 2682288000` (`now_wall_bits`, `now_wall_sec`); `Add.monoSpec` gains
+  the keep direction for `0 ≤ d` (the seconds field plus `d`'s seconds and the carry below `2^33`, `ext + d < 2^63`;
+  not Perennial's `addMonoOk`, whose borrow margin fails at a 1885 reading); `refresh.spec`'s post gains `ClockStepSat
+  ReadingCond → 0 ≤ extend ≤ promoteDMax → 0 ≤ ttl ≤ 946080000 → e'.hasMono` (`ttl` the TTL the refresh adds), proved
+  from `inclass_keeps_mono`. `ReadingCond` relates `sec` and `mono` in nothing more than their separate bounds, and
+  needs nothing more here. No axiom, no `sorry`, no Perennial change needed (`notes/perennial-changes.md`, the packing
+  and the margin as proposals). Left of r13 (e): items 1, 3, 4.
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact
   `minLeaseTTL ≤ MaxLeaseTTL` meanwhile; prove everything above it; the server's discharge the one open piece, never

@@ -31,14 +31,20 @@ variable [package_sem : time.Assumptions]
 /-- **`t.Add(d)` with its monotonic reading**: a result carrying a monotonic reading comes from a `t`
 carrying one, and its reading is `t`'s plus `d` (`ext`, 64-bit, Go's `te := t.ext + int64(d)` kept only
 when it does not wrap): as words, and as signed integers, with no wrap (2026-12-08, ledger: a saturated sum
-strips the reading). -/
+strips the reading). (#90, 2026-12-09, ledger) And the other direction for a non-negative `d`: `t`'s reading is
+kept when the result's wall clock stays in Go's window (`wall`'s 33-bit seconds field plus `d`'s seconds and the
+nanoseconds' carry, at most one, below `2^33`: before 2157-03-16T12:56:32Z) and `t.ext + d` does not wrap (Go's
+`addSec` and `Add` strip it otherwise). -/
 abbrev time.Time.Add.monoSpec : Prop :=
   ∀ (t : time.Time) (d : time.Duration),
     {{ (True : IProp GF) }}
       (App (Val (t @!! time.Time.ty @!! go!"Add")) (Val #d))
     {{ (t' : time.Time), RET #t';
-        ⌜t'.hasMono = true → t.hasMono = true ∧ t'.ext' = t.ext' + d ∧
-          sint.Z t'.ext' = sint.Z t.ext' + sint.Z d⌝ }}
+        ⌜(t'.hasMono = true → t.hasMono = true ∧ t'.ext' = t.ext' + d ∧
+            sint.Z t'.ext' = sint.Z t.ext' + sint.Z d) ∧
+          (t.hasMono = true → 0 ≤ sint.Z d →
+            uint.Z t.wallSec + sint.Z d / 1000000000 + 1 ≤ 2 ^ 33 - 1 →
+            sint.Z t.ext' + sint.Z d < 2 ^ 63 → t'.hasMono = true)⌝ }}
 
 end spec
 

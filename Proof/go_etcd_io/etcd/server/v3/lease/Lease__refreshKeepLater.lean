@@ -71,11 +71,12 @@ theorem lease.Lease.refreshKeepLater.wp_proof
   imod machineClockLb_min with #Hmin
   wp_apply (hNow clockMinReading
       (fun τ' mono => iprop(Q τ' mono ∗ Clock.bootReading (mono, τ') ∗ realTimeLb τ')))
-      $$ [$Htime $Hmin HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hb, #Hτ⟩, #Hlb, -, #Hs, %Hmono⟩
+      $$ [$Htime $Hmin HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hb, #Hτ⟩, #Hlb, -, #Hs, %Hmono, -⟩
   · iapply Clock.readAU_reading
     iexact HAU
   (try wp_auto)
   wp_apply hAdd as %ne %Hadd
+  replace Hadd := Hadd.1
   (try wp_auto)
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold leaseExpiry at HR
