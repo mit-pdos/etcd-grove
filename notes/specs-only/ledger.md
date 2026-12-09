@@ -29104,10 +29104,9 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     `dataFirstKB.law` (payload a pre-image while `γc` is pending; witness `dataFirstKB_srvKBF`). Fell twice over: the
     durable-name input (`durNamed`) has no provider in the main tree (`srvKeepFirst_flipE`'s hypothesis has no call
     site); and a life-long `DataCl.γc` is wrong, since the one-shot is per first-start attempt (an unsaved WAL is
-    discarded and the start redone, `bootstrap.go:76-101`; the main tree's `SrvKN.γc` is per slot). Re-keying the law
-    per slot through an unkeyed union of payloads is false: a carried payload of an earlier attempt at `bkBootData`
-    with mvcc's buckets sits beside the new attempt's pending `γc` (an attempt past `wal.Create` whose mvcc commits
-    synced, crashed with the WAL unsaved). (k2), a per-attempt `KBf γc`, was ruled for that and never written.
+    discarded and the start redone, `bootstrap.go:76-101`; the main tree's `SrvKN.γc` is per slot). (k2), a per-attempt `KBf γc`, was ruled
+    and never written; retired by the coordinator. Its counterexample (an earlier attempt's synced mvcc payload carried
+    into the next `.first`, beside the new attempt's pending `γc`) no longer bites: dropped at the removal (W1).
   * **(2′)** refute the name-lost arms at a pending birth by the `wal.Create` one-shot's shot carried in `bornCerts`.
     Fell: `bornCerts` (`compX`, `CompRealize.lean`:205-210, under the life-long `memberInvR`) can name only life-long
     ghost names, not a per-attempt one.
@@ -29121,10 +29120,8 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     with it `dataGoneTie`'s own create-entry obligation (DataRep, its docstring: the commit step raising `n` past the
     create entry) holds, and the `.opened → .moved` step gets its durable name.
   Removed (E1 makes them dead; nothing used them): `DataCl.γc` and `dataFirstKB.law` (DataRep), the witness
-  `dataFirstKB_srvKBF` (CompLaws), their SCAFFOLD rows; the leaves importing DataRep build on the VM. (k2)'s `KBf` is not
-  needed either: it existed only to state `dataFirstKB.law` per attempt, and the carried payload of an earlier attempt
-  is dropped at the removal (`dataKBLeft`'s `∅` arm once `removeBackendDurably` empties `db`; the D11 helper's removal
-  step), so no law reads a payload across attempts. `CoupleCtx.preCreate := bkPreImage` (M5) stays: `freshTie`'s
+  `dataFirstKB_srvKBF` (CompLaws), their SCAFFOLD rows; the leaves importing DataRep build on the VM. (k2)'s `KBf`: retired
+  (it existed only to state `dataFirstKB.law` per attempt). `CoupleCtx.preCreate := bkPreImage` (M5) stays: `freshTie`'s
   pre-`wal.Create` closure uses it, not the ties.
 - **M5 obligation (E1): bbolt's `fdatasync` commits `db`'s creation entry (n2os, 2026-12-09).** At `init`
   (`db.go:761`/`:770`) and at each commit (`db.go:312`; bbolt pin `8ca0aa7c04`, project `bbolt`), through the translated
