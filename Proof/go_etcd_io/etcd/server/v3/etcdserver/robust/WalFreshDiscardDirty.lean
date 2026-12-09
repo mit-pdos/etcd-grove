@@ -170,6 +170,7 @@ theorem walDiscAU1D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
     ihave Hc := Hback $$ Hd
     imod Hcl $$ %(i, [t], true, ic) %(WalAbs.made md [] 0) %(⟨WalFresh.unsaved md, rfl⟩ : ∃ k : WalFresh, (WalAbs.made md [] 0).fresh? = some k) Hc HX with ⟨Hg, Hp, Hk⟩
     imodintro
+    try dsimp only
     iframe HR Hg Hp Hk
   · iintro %o ⟨Hd, -⟩
     imod Hmc with -
@@ -178,9 +179,8 @@ theorem walDiscAU1D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
     · iapply walPhC_win a (i + 1) md d hd
       iexact Hd
     imodintro
-    iframe HR
     simp only [walRWF]
-    iframe Hg Hp Hk
+    iframe HR Hg Hp Hk
     ipureintro; exact ⟨WalFresh.unsaved md, rfl⟩
 
 /-- **`Discard`'s second update on the store from the window** (`wal.Discard.spec`'s `AU₂`, crash-aware): from code's
