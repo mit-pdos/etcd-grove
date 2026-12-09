@@ -98,7 +98,7 @@ theorem walDir_callKey (R : Fs.Roots) (r dir : GoString) (jr : Fs.Ino) (hR : Fs.
 /-- (B4 S20) **The slot's WAL row does not depend on the generation's local state**. -/
 theorem walNoSaveF_gen (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bool) :
     walNoSaveF (hG := ⟨G, L⟩) h blank = walNoSaveF (hG := ⟨G, L'⟩) h blank := by
-  unfold walNoSaveF walNoSaveF0 walNoSaveF1
+  unfold walNoSaveF walNoSaveF0 walNoSaveF1 walLentF walLentI
   rw [walHistH_genEq (G := G) L L' h [] true]
 
 /-- (B4 S20, 2026-12-04) **The WAL area at a first start's crash, in `wal.bootResLeftD`'s three-case form**:
@@ -116,7 +116,7 @@ theorem memberWal_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bool
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (D : List Fs.Ino)
     (hD : ∀ i ∈ D, ¬ WalFs.InAreaDir V'.now h.jr i) (hr : (h.r, h.jr) ∈ h.R)
     (hrb : ReceiptBoundLe GF (2 ^ 62)) (henc : ∀ hs, (walSrvMr.encState hs).length < 2 ^ 32)
-    (E : CoPset) (hE : ↑WalFs.walN ⊆ E) (hE' : ↑Fs.osShN ⊆ E) :
+    (E : CoPset) (hE : ↑WalFs.walN ⊆ E) (hE' : ↑Fs.osShN ⊆ E) (hEl : ↑walLentN ⊆ E) :
     letI := h.ext; letI := h.semOk; letI := h.has;
     ⊢ srvWalKeep (hG := ⟨G, etcd_dist.atCtx L⟩) h -∗ walNoSaveF (hG := ⟨G, etcd_dist.atCtx L⟩) h blank -∗
       crashed (hC := (etcd_dist.atCtx L).goose_crashGS) -∗
@@ -146,8 +146,8 @@ theorem memberWal_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bool
   icases Fs.osCallPerms_root (L := etcd_dist.atCtx L') h.R h.r h.jr hRok hr $$ Hperms with ⟨Hcp, Hperms⟩
   have hkey := walDir_callKey h.R h.r h.dir h.jr hRok hr hp.2.1
   irevert Hrow; rw [walNoSaveF_gen (etcd_dist.atCtx L) (etcd_dist.atCtx L') h blank]; iintro Hrow
-  ihave Hleft := memberWalArea_left (hG := ⟨G, etcd_dist.atCtx L'⟩) h W' blank dir hp hkey $$
-    [Hcw Hrow Hok Hp Hres Hcp Hu Hct]
+  imod memberWalArea_left (hG := ⟨G, etcd_dist.atCtx L'⟩) h W' blank dir hp hkey hEl $$
+    [Hcw Hrow Hok Hp Hres Hcp Hu Hct] with Hleft
   · iframe Hcw Hrow Hok Hp Hres Hcp Hu Hct
   imodintro
   iexists W', D'
@@ -317,7 +317,7 @@ theorem memberAreas_crashLeftG (L L' : GooseLocalGS GF) (h : WalH GF) (blank e :
     (hDd : ∀ i ∈ D, ∀ j b, (b ≠ go!"db" ∨ e = false) → V'.now.entry j b ≠ some (.file i))
     (hr : (h.r, h.jr) ∈ h.R)
     (hrb : ReceiptBoundLe GF (2 ^ 62)) (henc : ∀ hs, (walSrvMr.encState hs).length < 2 ^ 32)
-    (E : CoPset) (hE : ↑WalFs.walN ⊆ E) (hE' : ↑Fs.osShN ⊆ E)
+    (E : CoPset) (hE : ↑WalFs.walN ⊆ E) (hE' : ↑Fs.osShN ⊆ E) (hEl : ↑walLentN ⊆ E)
     (hstep : letI := h.ext; letI := h.semOk; letI := h.has;
       ∀ (jd : Fs.Ino) (ms : DataSub) (n : Nat) (Dx : List Fs.Ino), (dd, jd) ∈ h.R → Fs.RootsOk h.R →
         DbStep (G := G) Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') V' E jd ms n e blank
@@ -345,7 +345,7 @@ theorem memberAreas_crashLeftG (L L' : GooseLocalGS GF) (h : WalH GF) (blank e :
   icases Hk with ⟨Hi, Hc, #Hsi⟩
   ihave Hk : srvWalKeep (hG := ⟨G, etcd_dist.atCtx L⟩) h $$ [Hi Hc]
   · iunfold srvWalKeep; iframe Hi Hc Hsi
-  imod memberWal_crashLeft L L' h blank (srvWalDirOf dd) hp Q hQ V' D hD hr hrb henc E hE hE' $$
+  imod memberWal_crashLeft L L' h blank (srvWalDirOf dd) hp Q hQ V' D hD hr hrb henc E hE hE' hEl $$
     Hk Hrow Hcr Hos Hrest
     with ⟨%W', %D', Hw, Hjr, Hall, #Hsh, #Hab, Hperms, %hfs, Hrest⟩
   obtain ⟨-, hwf, hV2, hD'⟩ := hfs
@@ -467,7 +467,7 @@ theorem memberAreas_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bo
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro Hk Hrow Hdk #Hcr #Hos Hrest
   iapply memberAreas_crashLeftG L L' h blank false γc γo iprop(crashed (hC := (etcd_dist.atCtx L).goose_crashGS)) dd
-    hp Q hQ V' [] (by simp) (by simp) hr hrb henc ⊤ (by simp) (by simp)
+    hp Q hQ V' [] (by simp) (by simp) hr hrb henc ⊤ (by simp) (by simp) (by simp)
     (fun jd ms n Dx _ _ => dbStep_false (G := G) Q hA1 _ _ V' jd ms n blank γc γo Dx) $$ Hk Hrow Hdk Hcr Hcr Hos Hrest
 
 end walBoot

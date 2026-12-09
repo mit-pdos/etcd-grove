@@ -262,6 +262,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         · iexact Hdur
         simp only [Bool.false_and, Bool.false_eq_true, ite_false]
         iunfold walNoSaveF0
+        ileft
         iunfold WalFs.walAbsent at Hab
         iunfold WalFs.walDirIs at Hab
         icases Hab with ⟨%M, %I, HM, HI, %hM⟩
@@ -329,6 +330,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         · iexact Hdur
         simp only [Bool.false_and, Bool.false_eq_true, ite_false]
         iunfold walNoSaveF0
+        ileft
         iexists wi, some wd
         isplitl [Hwd]
         · iunfold WalFs.walDiskAtI at Hwd; iexact Hwd
@@ -401,6 +403,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         · iexact Hdur
         simp only [Bool.false_and, Bool.false_eq_true, ite_false]
         iunfold walNoSaveF0
+        ileft
         iexists wi, some wd
         isplitl [Hwd]
         · iunfold WalFs.walDiskAtI at Hwd; iexact Hwd

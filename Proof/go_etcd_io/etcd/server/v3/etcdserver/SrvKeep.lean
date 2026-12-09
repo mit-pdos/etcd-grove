@@ -85,6 +85,33 @@ def walNoSaveF1 (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI :
   iprop(walHistH h [] true ∗ WalFs.walCleanI (W := h.W) h.dir h.γ.inc ∗
     ⌜blank = true ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝)
 
+/-- (hNS H7, F1; ledger "hNS H7 (d) + F1", amendments (l) and (o): coordinator-E #84 7541023627, 7541139073,
+7541221981) The namespace of the WAL row's lend, disjoint from the slot's `srvKeepN`, so that the lend can be cancelled
+inside a slot open. -/
+def walLentN : Namespace := nroot.@"srvWalLent"
+
+/-- (hNS H7, F1) **The lent WAL row's content**: the WAL directory's disk fragment as `walNoSaveF0` holds it (without
+its `blank` tie, which the lent arm states), or, once the lend is cancelled, the whole token. -/
+def walLentI (h : WalH GF) (γl : GName) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+  iprop((∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗
+      ⌜∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i)) ∨
+    dghostVar γl (DFrac.own 1) ())
+
+/-- (hNS H7, F1) **The WAL row lent** to code's plain AUs (`wal.Discard`'s first, `wal.Create`'s rename): half the
+token, the other half code's, and the invariant holding the directory's fragment until both halves cancel the lend. -/
+def walLentF (h : WalH GF) (γl : GName) : IProp GF :=
+  iprop(dghostVar γl (DFrac.own (1 : Qp).half) () ∗ inv walLentN (walLentI h γl))
+
+
+/-- (hNS H7, F1) The lend's whole token excludes a half. -/
+theorem walLent_tok_excl (γl : GName) :
+    ⊢ dghostVar (GF := GF) γl (DFrac.own 1) () -∗ dghostVar γl (DFrac.own (1 : Qp).half) () -∗ False := by
+  iintro H1 H2
+  ihave %H := dghostVar_valid_2 γl () (.own 1) () (.own (1 : Qp).half) $$ H1 H2
+  exfalso
+  have := DFrac.valid_own_op H.1
+  simp at this
+
 /-- (B4 S4, 2026-12-04, `notes/etcd-crash-b4.md` §6, route 3) **No save yet in the WAL directory `h.dir`** (a first
 start's slot row before `newRaftNode`): the directory's disk fragment at some incarnation, holding no WAL or a blank
 one (`walBlank`: `Create`'s records, nothing a `Save` wrote), before `wal.Create` and while `Discard` runs; or the
@@ -107,27 +134,33 @@ WAL area only beside `dataLeft _ false`, as `memberAreasLeft` pairs them. (B4 S2
 7436806235) A WAL in the directory has its incarnation recorded clean (`walCleanI`: `wal.Create.spec`'s post, and
 across a crash `walDiskAt_crash_clean_named_keep`), so that the crash law finds the never-torn wand at the new
 generation (`memberFirst_walCrash`). (hNS H4 (4b), 2026-12-08) The two arms
-are `walNoSaveF0`, `walNoSaveF1`, each with the old arm's text; the meaning is unchanged. -/
+are `walNoSaveF0`, `walNoSaveF1`, each with the old arm's text; the meaning is unchanged. (hNS H7, F1, ledger (o)'s
+correction, proof-internal) The third arm: the WAL row lent (`walLentF`), at `blank = false`. -/
 def walNoSaveF (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
-  iprop(WalFs.dirDurable (W := h.W) h.r ∗ (walNoSaveF0 h blank ∨ walNoSaveF1 h blank))
+  iprop(WalFs.dirDurable (W := h.W) h.r ∗ (walNoSaveF0 h blank ∨ walNoSaveF1 h blank ∨
+    (⌜blank = false⌝ ∗ ∃ γl, walLentF h γl)))
 
 /-- (hNS H4 (4b), 2026-12-08; Q-D) **The slot row's form of `walNoSaveF`** (`srvKeepAt`'s `.first false`): the opened
 arm `walNoSaveF1` at `e ∧ blank` (put there by `bootstrapContractK`'s `blank` flip at `wal.Create`'s success; the
-row's `γc` tie makes it the only possible arm there), else `walNoSaveF0`. -/
+row's `γc` tie makes it the only possible arm there), else `walNoSaveF0`, or (hNS H7, F1, ledger (l)/(o), coordinator-E
+#84 7541221981) at `blank = false` the row lent (`walLentF`). -/
 def walNoSaveR (h : WalH GF) (blank e : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
-  iprop(WalFs.dirDurable (W := h.W) h.r ∗ if e && blank then walNoSaveF1 h blank else walNoSaveF0 h blank)
+  iprop(WalFs.dirDurable (W := h.W) h.r ∗
+    if e && blank then walNoSaveF1 h blank else (walNoSaveF0 h blank ∨ (⌜blank = false⌝ ∗ ∃ γl, walLentF h γl)))
 
 theorem walNoSaveR_F (h : WalH GF) (blank e : Bool) : walNoSaveR h blank e ⊢ walNoSaveF h blank := by
   unfold walNoSaveR walNoSaveF
   cases (e && blank)
   · simp only [Bool.false_eq_true, ite_false]
-    iintro ⟨#Hd, H⟩
-    iframe Hd
-    ileft; iexact H
+    iintro ⟨#Hd, (H | H)⟩
+    · iframe Hd
+      ileft; iexact H
+    · iframe Hd
+      iright; iright; iexact H
   · simp only [ite_true]
     iintro ⟨#Hd, H⟩
     iframe Hd
-    iright; iexact H
+    iright; ileft; iexact H
 
 /-- (hNS H7, N2 B2, 2026-12-08; etcd-grove-03 #84 7516156641) **A directory's claims in the slot's row**: on all its
 names (`whole`), or split at the name `x` (`(j, .only [x])` and `(j, .except [x])`), so that a spine can run through
