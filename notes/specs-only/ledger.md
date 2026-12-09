@@ -163,6 +163,18 @@ One entry per defect, newest first, in this format:
   A, `clusterStartDCC` or a TopLevelRobustness statement changes.
 - **`bootstrappedBackend.Close.spec` at the mode tag `t`** (approved design `notes/n3/h7-n4-specs.md` §7; lead's
   directive after (k)): the binder `t` and `isStopChansM … t`; at `t = none` the old statement. Callers pass `none`.
+- **Step (4), the first-start arm, built** (n4, 2026-12-09; entry "`bootstrapBackend.spec`'s first-start arm in any
+  open mode" below). The arm as decided: `Fx`, `mf`, `D0`, `Qc0 Qo0`, `xb`, `Exist`'s premise, the post at `∃ i0` with
+  `bootBackendRows … (Hp := openOutM … Qo0 i0 mf)`, `bootBackendNewM … (mf.at i0).tagOf`, and the error arm
+  `err ≠ nil ∧ xb` (`Validate` on an existing file; the deferred `Close` at the tag). `bootstrapBackend.wp_proof`'s first
+  start runs the restart's `beExist` block (`Size`, `SizeInUse`, the log line, `Validate` through `bootMetaAt_gate`).
+  `spec_fresh` keeps its statement, derived at `.plain`, `Fx := fileFree`, `D0 := ∅`, `xb := False`, with
+  `existFree.law` (discharged in the server Link by the proved `wp_bootstrapBackendExistFree`; `bootstrap.wp_proof`
+  takes it as `hExF`). Moved, names and text unchanged: `bootIcLaw` and `bootBackendNewM` from
+  `bootstrapBackendRestartAt` into the spec's module; `BootBackendLaws` imports the spec's vocabulary instead of the
+  spec (the spec names `bootP`, from `BootKB`, which imports `BootBackendLaws`). Theorem A and `clusterStartDCC`
+  reach none of the changed definitions (direct statement reach: only `isStopChans`, `isStopChansM`, `kbIcM`,
+  `bootIcLaw`).
 - **(c2) built** (n4 branch, `b18bb0cbff`, 2026-12-08; decision: (c2), coordinator-E #84 7533402654). The split arm as
   above: `dbLeftK` (`BootLeftS.lean`), `dbGoodI`'s image arm and the row's `dbIdle` (`DbKeep.lean`) take the settled
   file (`fileHoldsMDurC`, with `D = ∅` or meta-only) at either `blank`, and any durable image (`fileHoldsMDur`) only

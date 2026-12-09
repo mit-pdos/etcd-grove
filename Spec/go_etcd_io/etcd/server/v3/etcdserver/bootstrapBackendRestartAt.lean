@@ -113,7 +113,8 @@ theorem bootstrapBackend.specRestartAt_R (h : bootstrapBackend.spec (GF := GF) (
       (fun _ => iprop(False)) := by
   intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir h1 h2 h3 h4 _
   iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, -, HRk, -, HLB, HIr⟩ HΦ
-  wp_apply (h cfg true (some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩) N cl Lk Ir h1 h2 h3 h4)
+  wp_apply (h cfg true (some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩) N cl Lk Ir iprop(True) .plain ∅
+      (fun _ => iprop(True)) (fun _ => iprop(True)) False h1 h2 h3 h4 (fun h => nomatch h))
     $$ [Hfg Hfile Hfiles Harea HRS HLB HIr] as %bkl %err Hr
   · try dsimp only
     iframe Hfg Hfile Hfiles Harea HRS HLB HIr; try iframe #
@@ -180,24 +181,8 @@ theorem bootBackendRowsR_X (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     bootBackendRowsR (GF := GF) cfg bk γA cil d cl Lk =
       bootBackendRowsRX cfg bk γA cil d cl (backend.bPath d.γB.db (config.backendPathOf cfg.DataDir')) Lk := rfl
 
-/-- **`bootBackendNew` at the open's mode tag `tg`** (`bootBackendNew` is `tg := none`, `bootBackendNew_M`). -/
-def bootBackendNewM (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
-    (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-    (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D tg
-
-theorem bootBackendNew_M (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
-    (Ir : backend.BNames → IProp GF) :
-    bootBackendNew (GF := GF) cl N γA d D Ir = bootBackendNewM cl N γA d D none Ir := rfl
-
-/-- **The certificate law a backend open in the mode `md` needs, at the server's resources** (`openPre`'s
-fresh-names update gives `kbIcM … md`): at every apply protocol `γA`, future physical names `π`, backend names `γB`,
-store registration `gx` and caller's row `Ir'` (the names the arm allocates), the client law at the server's batch
-lock (#50 7436498119, option (A): an explicit hypothesis of the crash-mode arm). `emp` in plain mode. -/
-def bootIcLaw (cl : Cluster) (P : BParams) (md : BMode HasLC.hasLC GF) : IProp GF :=
-  iprop(□ ∀ (γA : ApplyNames) (π : ApplyPhys) (γB : BNames) (gx : GName) (Ir' : BNames → IProp GF),
-    kbIcM P (fun _ => mvcc.api.mvccW gx)
-      (fun γB => batchLockInv (γA.withPh (futPhys π γB)) (metaTMR cl (futPhys π γB) γB P (Ir' γB))) md γB)
+-- `bootBackendNewM`, `bootBackendNew_M` and `bootIcLaw` moved to `bootstrapBackend.lean` (hNS H7, N4: the first-start
+-- arm states them), unchanged.
 
 /-- (B4-R R14, 2026-12-06, ledger "`specRestartAtM`, `recoverSnapshot.specAtM`, `specFilesAt`: the files form at the
 open's frame") **The frame an open's output holds in the mode `md`** (`storage.openOutM`'s `Qc`): `True` in plain mode
