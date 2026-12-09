@@ -193,6 +193,28 @@ Defs tier unless marked.
    - Create's end (row to `walNoSaveF1`, Q-D 1).
 5. `walLentF_cancel_any`, for error returns: the same, closing the row at whatever the cinv holds (`walNoSaveF0` at
    `blank = false`, arm 3).
+   **F1 under encoding (b), statements only (n4b, 2026-12-08; to write once ruling (l) comes; items 1-5 above are
+   the cinv version):**
+   - Defs: `walLentN := nroot .@ "srvKeep" .@ "walLent"` (disjoint from `srvKeepN`);
+     `walLentI h γl := (∃ i o, walDirIsI h.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ walCleanI h.dir i))
+     ∨ dghostVar γl (own 1) ()`; `walLentF h γl := dghostVar γl (own ½) () ∗ inv walLentN (walLentI h γl)`;
+     `walNoSaveR h blank e := dirDurable h.r ∗ if e && blank then walNoSaveF1 h blank else (walNoSaveF0 h blank ∨ ∃ γl,
+     walLentF h γl)`. No new camera: `dghostVar` on `Unit`, `inv` only.
+   - (2) `memberFirst_walCrash_lent`: `walLentF h γl ={⊤ ∖ ↑srvKeepN}=∗ <walNoSaveF0's crash content at blank = false>`,
+     the same conclusion as `memberFirst_walCrash` (`WalNoSaveCrash.lean:53`); proof: open `inv walLentN`; the right arm
+     is excluded by the row's `½` (`own 1` with `own ½` is invalid), so the left arm gives `walNoSaveF0`'s content at
+     arm 3. It needs the crash to be allowed to open `walLentN`: check that `srvKeepInv_crash`'s mask contains it.
+   - (3) `walRow_lend`: `walNoSaveF0 h blank ={E}=∗ ∃ γl, walLentF h γl ∗ dghostVar γl (own ½) ()` (allocate
+     `dghostVar γl (own 1) ()`, split, put the WAL disk content in the invariant's left arm): the row keeps `walLentF`,
+     code keeps the other `½` as its key. No `notCrashed` needed (a ghost allocation and an `inv` allocation).
+   - (3') `walLent_acc`: code's `dghostVar γl (own ½) ()` and `walLentF`'s `inv` give, at a plain AU (mask ⊇ `↑walLentN`),
+     `∃ i o, walDirIsI h.dir i o ∗ …` with its closing wand (`inv_acc`; the key shows the left arm holds while the
+     token is out).
+   - (4) `walLentF_cancel`: inside a slot open, the row's `walLentF h γl` and code's `½` give back the left arm's
+     content (open `inv`, swap in `dghostVar γl (own 1) ()`, joined from both halves, close): then the row is closed
+     at `walNoSaveF0` (Discard's AU₂, at `walAbsentI`) or `walNoSaveF1` (Create's end, Q-D 1).
+   - (5) `walLentF_cancel_any`: the same at an error return, the row closed at `walNoSaveF0 h false` (arm 3), whatever
+     the content is.
 6. (F2) `wal.Discard.spec` AU₁ revised: `walCleanI dir ic ∗ AU₁ … COMM walCleanI dir (ic+1) -∗ Q₁`, and its proof's
    commit through `walTornAuth_mint`. WAL package (`Proof/.../storage/wal/Discard*.lean`), proof tier, 100-200 lines,
    plus the `interface/` diff.
