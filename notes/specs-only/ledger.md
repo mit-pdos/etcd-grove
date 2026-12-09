@@ -28856,3 +28856,20 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   directory's invariant is allocated (`dataSnapsB … true` pins it, and `bodyG`/`snapDirInvK` hold `ghostMapAuth γd 1 E`),
   which is already before birth (`.opened`; `.first` once `member/snap` is made). No proved step takes the authority
   yet (no lemma moves `false` to `true`); the shape of `compX.unborn` after it is open (SCAFFOLD, "item (5)").
+
+### 2026-12-09 #92 H7-restcrash: `compLeftRows`' call permission at a crash-made disk with `member/snap` ((α), robust scaffold)
+- **Spec:** `compLeftRows` (`CompRealize.lean`, `compDiskF`'s crash-made leftovers), as extended the same day with the data
+  directory's `osPathS a.R dd 1 jd ∗ osCallPerm (callKey a.R dd) 1` (H7 lead's ruling, `dataBootF` one form for both disks).
+- **Defect:** at a crash-made fresh disk whose `member/snap` exists, `dataIdleFresh`'s third arm (`dataMemberIdle`) already
+  holds the shares of that key's call permission: `dd` is a root, so `callKey c.R (snapDirOf dd) = callKey c.R dd`, and
+  `dataSnapOpen` splits the new generation's whole permission between `dataSnapCall` and the share inside
+  `snapCrash.snapDirRaw`. `compLeftRows` cannot also hold the whole permission (fractions above 1).
+- **Evidence:** `DataCrash.dataSnapOpen` (the split, `osCallPerm_split` at `½ + ½`); `DataRep.dataSnapCall`'s docstring;
+  the first start never meets it (its data directory is empty, `I_comp_first`).
+- **Change ((α), coordinator-approved 2026-12-09):** the permission in `compLeftRows` becomes
+  `osCallPerm (callKey a.R dd) 1 ∨ ∃ js, osSpineDur jd [member, snap] js`: whole when `member/snap` is absent; otherwise the
+  durable spine as the persistent witness that the data directory is in `dataIdleFresh`'s third arm, where `dataBootF`
+  reassembles the permission from `dataSnapCall` and `snapDirRaw` (the spine refutes the other two arms, whose claims
+  have `member` or `member/snap` absent). `compFirstRows` is unchanged (left disjunct); `compLeft_split` outputs the same
+  disjunction.
+- **Decision:** approved by the coordinator through the H7 lead (2026-12-09); implemented by H7-restcrash.
