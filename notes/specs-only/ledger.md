@@ -29070,3 +29070,20 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   Change: the law, a hypothesis (never an axiom): at area D's files, `ValidSnapshotEntries` errs or returns only pairs
   at index 0, the files given back. Discharged with `tornLaw` and `tornLawL` by a VSE spec strengthening (the torn arm
   with the write order), a separate helper's. Decision: approved by the coordinator via the H7 lead (2026-12-09).
+- **Gap 4: `Exist`'s `false` at an unnamed unsaved WAL (#92 H7, H7-discard, 2026-12-09; ruling (b)).** Specs:
+  `walExistF.law`'s false arm (FCORE, `BootFirstComp.lean:158-159` at `c8fb550aef`), `walFreshPin`'s checked phase
+  and `walStoreF_rename` (robust, `WalRestart.lean`, `WalCreateOps.lean`). Defect: `Exist` answers `false` on a fresh,
+  unnamed WAL (`wal.ExistFalseOk`, `Exist.lean:35`; `Create` renamed, its parent fsync lost, `wal.go:227/:269`), which
+  the store holds at `walRepC`'s `[]` arm 1 with the abstract state `.made md [] 0`; the false arm's post demanded
+  `.none`, and moving the state back needs `X (.made md [] 0) → X .none`, which a generic payload `X` lacks. Change:
+  the false arm's post allows `w' = .none ∨ ∃ md, w' = .made md [] 0`; `walFreshPin`'s checked phase widens to the
+  same (at `.made md [] 0` the view is the unnamed WAL `some d` with `d.metadata = md`, so the pin still gives
+  `walRepC a w` at rest); `walStoreF_rename` starts from any checked `w0` and takes `Q w0 ==∗ Q (.made md' [] 0)`;
+  FCORE's `X`-update premise takes the same `w0`. The A-cone check (read-only): `phaseOk` (`Abs.lean:136-143`, read by
+  `memberInvR`, `MemberInv.lean:60`) distinguishes `.none` from `.unsaved md`, in the benign direction: `.unsaved` is
+  `True` at every backend phase, `.none` demands `preCreate D` at `.stage D`; (b) keeps `.unsaved`, so no obligation
+  arises; `walAbsCrash` keeps the distinction; no other A-cone consumer reads it. **With the WAL unnamed at
+  `k = .unsaved`, `phaseOk` gives nothing, so the "backend blank or meta-only" fact comes only from `walRepCF` arm 1's
+  `walNamed ∨ phaseOk C .none b` (gap 5's ruling (b)), and `hNoWal` reads it from there. Arm 1 must not be simplified
+  away.** Follow-up (c): map an unnamed `.made md [] 0` to `.none` in `walAbsCrash` when A's cone is next opened.
+  Decision: (b) approved by the coordinator via the H7 lead (2026-12-09).
