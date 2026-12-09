@@ -440,7 +440,7 @@ theorem I_slot_boot (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (
       (memberClD c d boot) (memberCfgD d i) (memberIdD d i))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
-    MemberDiskI.boot.law (I_slotD c d boot i KeepB KeepBc) := by
+    MemberDiskI.boot.law (I_slotD c d boot i KeepB KeepBc) (memberClD c d boot) (memberIdD d i) := by
   sorry
 
 /-- **(4) newServer: `sorry` (code-level).** What discharges it, today's `NewServer` step past the slot's closing

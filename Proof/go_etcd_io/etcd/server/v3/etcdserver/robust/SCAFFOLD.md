@@ -237,6 +237,11 @@ Findings:
   outside the invariant (in the keep while running, in `srvCrashImageAt`'s snapshot row at rest), the receiver's
   insert opening both (agreement then update), and `srvCrashImageAt`'s row carrying `E` so that `w.snaps`'s type would
   be the map's `GMap w64 Unit` (today it is `GMap w64 backend.Data`: C2 decides whether it stays).
+- **F7 (real2, post-approval, for E to ratify):** (2) `boot.law I C id` takes two more persistent premises,
+  `etcdstart.clusterFacts C…` and `nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl`: today's boot consumes `memberGen`
+  (the cluster's facts) and the keep holds `memberClusterFacts` and `memberSlotIds` (the boot fact), which an image's
+  disk does not hold (nor can: `memberRestart` lacks them). `member_crash_boot_R` passes the slot's `memberGenR` facts
+  and `memberDistFacts`' `nodeBootG`; `Laws.boot` is asked at `memberClD c d bl`, `memberIdD d i`.
 - **R3, done (real2).** (2) `boot.law` takes `isPkgInit proto` (persistent, first premise); `member_crash_boot_R` gets it
   by `iPkgInit` at the NewServer step. Was:
 - **R3 ((2) has no package-initialization premise).** Today's boot (`memberGen_boot.law`) takes `bootMarshal`, which

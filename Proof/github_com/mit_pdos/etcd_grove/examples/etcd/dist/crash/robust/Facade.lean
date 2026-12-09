@@ -81,11 +81,16 @@ state become the boot program's side and the run's keep. The mask leaves the gen
 credits: today's restart slot takes four (`srvKeepRestart_alloc`), a first start's two; the run's six
 (`wp_deploymentLit_lc`) also pay the slot's later and its booted arm's credit. (R3 ruling, 2026-12-09) With the
 protobuf package's initialization (persistent; the program's, at the step): today's boot marshals the bootstrap log
-(`bootMarshal_of_spec`), as `newServer.law` takes the run's start facts. -/
-abbrev MemberDiskI.boot.law (I : MemberDiskI GF) : Prop :=
+(`bootMarshal_of_spec`), as `newServer.law` takes the run's start facts. (F7, 2026-12-09) And the member's start
+facts (persistent, the generation slot's `memberGenR` and the run's `memberDistFacts`): the cluster's facts at `C` and
+the node's boot fact at `id`, which today's boot (`memberGen`) and keep (`memberClusterFacts`, `memberSlotIds`) hold and
+an image's disk does not. -/
+abbrev MemberDiskI.boot.law (I : MemberDiskI GF) (C : MemberCl) (id : w64) : Prop :=
   ∀ (L : GooseLocalGS GF) (γm : GName) (ds : MemberDur),
     letI : HeapGS .hasLC GF := ⟨G, atCtx L⟩;
     (⊢ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto -∗
+      etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
+      nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl -∗
       I.disk γm L ds -∗ I.proto γm L ds -∗ £ 4 -∗ notCrashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
       notCrashed (hC := L.goose_crashGS) ∗ I.code γm L ds ∗ I.keep γm L)
 

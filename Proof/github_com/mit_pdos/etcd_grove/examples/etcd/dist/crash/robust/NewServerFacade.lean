@@ -130,7 +130,7 @@ structure MemberDiskI.Laws [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : Prop where
   first : MemberDiskI.first.law I c d bl i
-  boot : MemberDiskI.boot.law I
+  boot : MemberDiskI.boot.law I (memberClD c d bl) (memberIdD d i)
   crash : MemberDiskI.crash.law I etcdCQ
   restCrash : MemberDiskI.restCrash.law I (memberClD c d bl) etcdCQ
   newServer : MemberDiskI.newServer.law I c d bl i

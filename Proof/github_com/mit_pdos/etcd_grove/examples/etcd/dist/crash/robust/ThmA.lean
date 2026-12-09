@@ -209,7 +209,8 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
           icases (lc_split (n := 4) (m := 1)).1 $$ Hlc5 with ⟨Hlc4', Hl1'⟩
           ihave #Hpp : isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto $$ []
           · iPkgInit
-          imod (hLaws.boot ⟨fl, lctx, nh, gs, th, cr⟩ γm ds) $$ Hpp Hd Hp Hlc4' Hnc with ⟨Hnc, Hcode, Hkeep⟩
+          imod (hLaws.boot ⟨fl, lctx, nh, gs, th, cr⟩ γm ds) $$ Hpp Hcfe [] Hd Hp Hlc4' Hnc with ⟨Hnc, Hcode, Hkeep⟩
+          · iExactEq Hnbg; rfl
           imod Hclose $$ [Hl1' Htkb Hkeep] with -
           · inext; iright; ileft
             iframe Hl1' Htkb
