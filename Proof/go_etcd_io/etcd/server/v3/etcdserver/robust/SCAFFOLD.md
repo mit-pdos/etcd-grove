@@ -204,6 +204,14 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   - The flip also removes a double spend at a restart. `walStoreR_handle` folded `walHandleStepK.law`'s `walHistH`
     into the born arm, while theorem A's restart chain routes the same resource to the server's `.handle` row
     (`InvCrashImage.lean:873`, `srvWalRow_filesHandle`). Under the flip, `walStoreR_handle` returns it to its caller.
+  - **Done (walarm step 2, 2026-12-09).** `walRep h`'s born arm is `walLentAt h md m ∨ closed`. The lent arm,
+    `walLentAt`, is the lent marker: `walSyncedLb … m` and `h.md = md ∧ ∃ id cid, md = walMetaEnc id cid`, with no
+    `walHistH` and no claim on the current history. `WalStore`'s docstring states finding A: while the history is lent,
+    the store's `w` keeps the value it had when it lent it. `walRep_crash` hands a lent arm back, with the crash view
+    and the next generation's tokens, as its second disjunct; `walRepR_born_crash` (`WalBornCrash.lean`) crashes it.
+    `walStoreR_handle` now returns `walHistH h (walRestartHist o.Hs) true` in its post, as does `walOpenPost`
+    (`WalRestartBootOps`), and builds the lent arm. `rnDurInvK` and theorem A's cone are unchanged: the WAL store
+    modules' importers are the robust prototype modules only (`etc/importers.py`).
 
 ## `Abs.lean` (pure): no `sorry`
 
@@ -314,7 +322,7 @@ nothing saved, which is all bootstrap does).
 Design findings: (a) above (born by crash; adopted); `Create`'s client update used to be opened only at the commit,
 after the rename's opening had returned the token, so R1's correction also moved where it is opened.
 
-## Item 6: `SlotRealize.lean` (n4): today's slot realizes the facade; `sorry`: (4) `newServer` ((2) `boot` proved, real2)
+## Item 6: `SlotRealize.lean` (n4, n4b): today's slot realizes the facade; no `sorry` ((2) `boot` real2, (4) `newServer` ns)
 
 `I_slot C cfg id KeepB KeepBc : MemberDiskI` from today's pieces:
 - `disk`: `.fresh` = `memberFirstL` less proto's rows (`slotDiskF`); `.image w` = `memberRestart` less proto's rows, at
@@ -347,16 +355,19 @@ Proved (no `sorry`, axioms `propext`/`choice`/`Quot.sound` only, over their hypo
   and `code`'s `slotDirOf` needs the arm), then `srvKeepFirst_alloc` / `srvCrashImage_splitK` + `srvKeepRestart_alloc`,
   `idKeyFact_pfxOk`, the one-shots; the masks at `⊤ \ memberRobustN` through the components' namespaces
   (`walN_sub_robustMask`, `idClusterN_sub_robustMask`), so F9 (`memberRobustN := memberGenN`, approved) was not
-  needed. `hboot` is unused (kept until the merge with `I_slot_newServer`); the marshalling from `wp_MarshalBoot` and
-  `BootFacts`' wire facts (F8's `StartOk`).
-(real2, 2026-12-09: re-proved after R1-slot (a) and R3; `etcdBootCOff_R` 107 axioms, no `sorryAx`; `etcdBootCOff_viaSlot`
-those and `sorryAx`.)
-`sorry` (statements over the hypotheses that discharge them, in their docstrings):
-- (4) `I_slot_newServer`: `lessorSlot_allocH`, `auth.namesFresh_alloc`, `hBK` (`bootPremiseDistK_of_firstK`) / `hCrashC`
-  (`crashLawFacts_dist`), `hNSF`/`hNSC`, the post into `memberBuiltLK true` (today's step past the slot's closing).
-The bridge `etcdBootCOff_viaSlot`: theorem A's statement word for word, proved by `etcdBootCOff_R` at `I_slot` and
-`I_slot_laws` over A's own hypotheses (`hcrash` from `hF0e`/`hR` as A builds it; `memberFirst_of_share_law_holds`,
-`memberGen_boot_law_holds`, `wp_MarshalBootConfChange`; `hNSF`/`hNSC`/`hBK`/`hCrashC`).
+  needed. The marshalling from `wp_MarshalBoot` and `BootFacts`' wire facts (F8's `StartOk`); `hboot` (P3's boot law)
+  dropped from `I_slot_boot`, `I_slot_laws` and the bridge (ns).
+- (4) `I_slot_newServer` (ns, C3, 2026-12-09, n4b): by `code`'s directory state (`slotDirOf`: `.fresh` at `C.ctxs`, or
+  `.crashed w`), `slotNS_fresh` / `slotNS_crashed` (`SlotNewServer.lean`, linking: it uses `MemberCrashBoot`'s
+  `lessorSlot_allocH`, `crashLawFacts_dist`): today's `member_crash_boot` NewServer step past the slot's closing,
+  transplanted onto `code`'s rows (`srvMemberDir (.gen …)`, `srvRaftLogInv`, `srvReqIds`, `kvMember` go to the arm
+  law's precondition as they are): `lessorSlot_allocH`, `auth.namesFresh_alloc`, `hBK` (`bootPremiseDistK_of_firstK`,
+  at `code`'s key `kr`) / `hCrashC` (`crashLawFacts_dist`; `srvModeOk` from `code`), `hNSF`/`hNSC`, the post into
+  `memberBuiltLK true`.
+The bridge `etcdBootCOff_viaSlot`: theorem A's statement word for word (unchanged), proved by `etcdBootCOff_R` at
+`I_slot` and `I_slot_laws` over A's own hypotheses (`hcrash` from `hF0e`/`hR` as A builds it;
+`memberFirst_of_share_law_holds`, `wp_MarshalBootConfChange`; `hNSF`/`hNSC`/`hBK`/`hCrashC`; `Hd`, `Hcls`, `Hfips`,
+`hb`, `Hp`'s `EtcdEnv`). AXIOMS_LINE
 
 Facade changes this needed (all in `Facade.lean`/`NewServerFacade.lean`/`ThmA.lean`; ThmA still sorry-free):
 - **(3) `crash` returns `∃ γm' ds'`** (was: the same `γm`). Today's boot takes a fresh registry each generation and the
@@ -815,7 +826,11 @@ the closed backend and the payload's half are in the store's body, not the clien
   `dir` at `.crashed` ∗ `SW n.γs`, `run` ∗ `SW' n.γs`, `keeps := true`; `compPK … srvK SW SW'` (parameters until
   `NewServer`'s component case discharges `compSrvCrash.law`). `specCaseComp` without slot-only binders: `CompCustody.keeps`
   (`rnWalTokLM K.keeps`), `CompCustody.ofSrv κ`, `specCase_iff_specCaseComp : specCase κ ds ↔ specCaseComp (ofSrv κ) ds`
-  (`Iff.rfl`). Proposal P-C2 (CompRN into CompRealize, `CompP.dirC` takes `n : CompRN`,
+  (`Iff.rfl`). **One-spec criterion (#84 7558930718): met by E's ruling #84 7559884512.** `specCaseComp` over
+  `K : CompCustody` is approved as the in-place generalization of `specCase`, not a second spec: `NewServer.spec`'s case
+  form is `specCaseComp (CompCustody.ofSrv κ)`. `specCase`'s text stays as it is during #92's pause (theorem A reaches
+  it), with `specCase_iff_specCaseComp` (`Iff.rfl`) as its defining lemma; at M5 `specCase` becomes
+  `specCaseComp (CompCustody.ofSrv κ)` literally and M5 only removes the `ofSrv` instance. Proposal P-C2 (CompRN into CompRealize, `CompP.dirC` takes `n : CompRN`,
   compKeep/compCode bind `n` for `g a γk γhw γwa`) sent to proving-3: makes code's stores and `compK`'s custody share names.
 
 ## M4-B's requests D1-D6 (n2os, branch `robust-scaffold-data5/2026-12-09`): the data component's rep
@@ -888,3 +903,17 @@ frame (lead's decision). The record's path row comes from a path law (`bootPathL
 **`sorry`s (statement-first, for the lead's review):** the two theorems' proofs. Open hypothesis: the torn tail on the
 lent files `bootRestartG.tornTail.law` (when `nt` is false), the WAL helper's at the store. The post has no torn
 revival disjunct (R15b): `specRestartAtM`'s torn arm holds no backend rows, so it cannot build `bootOkRK`.
+
+## M4 Bt-WAL (branch `robust-m4-bt-wal2/2026-12-09`): the synced mark from the closed arm; the probes at the store
+
+No `sorry`, no `axiom`; defs tier; built on the VM.
+- (1) `walStoreR_handle`, `walStoreR_openStep`, `openWALFromSnapshot.wp_storeR`, `bootstrapWALFromSnapshot.wp_storeR`
+  no longer take the synced mark `walSyncedLb a.dir o.iw |o.Hs|`: `walStoreR_handle` reads it from `walClosedK`'s closed
+  arm (walarm step 1); the composites' `Sl` is the store alone (`hlent := walStoreR_lent …`). On top of walarm step 2
+  (the handle step returns `walHistH h (walRestartHist o.Hs) true`).
+- (2) `robust/WalRestartProbes.lean`: `walClosedRows_at a o σ (hσ : walRead o.Hs = some σ) (hc : 0 < σ.commit)`, the
+  lens fact `walRowAt (walClosedRows a) a o.iw o` (any drop bit; `0 < σ.commit` is `walFilesFactsC_not_blank`'s, from the
+  restart contract's `0 < bootLen ≤ σ.commit`); `wal.Exist.wp_storeR` (`true`), `wal.Unsaved.wp_storeR` (`false`),
+  `bootstrapWalDirWriteable.wp_storeR`: the `.wp_filesLent` forms at `walStoreR_lent`'s lens, pre
+  `walRW γw γk γhw o ∗ walStore walStoreN γw (walRepR a γk γhw) tok ∗ walFilesH a ∗ walAreaHeld a qp` (plus the package
+  init, `zapLoggerOk lg` for `Unsaved`), code's witness back at `o`.

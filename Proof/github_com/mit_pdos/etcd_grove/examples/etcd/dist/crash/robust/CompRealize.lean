@@ -230,12 +230,14 @@ variable [package_sem_b : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- **The disk at a first-start state**: the components at rest with `absOf … = .fresh` (the WAL `none` or a WAL with
 nothing saved: `absOf` is `.fresh` at every raft state then), the member's halves of the two lifecycles at a `phaseOk`
-phase, not a pending birth (a crash resolves it, `walAbsCrash_pending`), and the first start's non-area rows. -/
+phase, not a pending birth (a crash resolves it, `walAbsCrash_pending`), and the first start's non-area rows. The data
+component's roots are the WAL area's (`N.c.R = a.R`: one machine, one root set; the H7 lead's ruling 2026-12-09, which
+the keep carries for the crash). -/
 def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF)
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(∃ (N : CompN) (a : WalA GF) (w : WalAbs) (d : DataAbs) (k : WalFresh) (b : DbFresh),
-    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ absOf RaftState.init w d = .fresh ∧ w.fresh? = some k ∧
+    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ absOf RaftState.init w d = .fresh ∧ w.fresh? = some k ∧
       (∀ md, k ≠ .pending md) ∧ phaseOk P.cl.C k b⌝ ∗
     walRepC a w ∗ Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
@@ -243,12 +245,13 @@ def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     compRestF C id)
 
 /-- **The disk at an image `ws`**: the components at rest with `absOf ws.S … = .image ws` (the WAL's saved arm, the
-data at rest for a born member), the birth's persistent exports, and the image's non-area rows at `ws`. -/
+data at rest for a born member), the birth's persistent exports, and the image's non-area rows at `ws`. The data
+component's roots are the WAL area's (`N.c.R = a.R`, as `compDiskF`). -/
 def compDiskI (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF)
     (γm : GName) (L : GooseLocalGS GF) (ws : DiskImage) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(∃ (N : CompN) (a : WalA GF) (w : WalAbs) (d : DataAbs) (md : List w8),
-    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ absOf ws.S w d = .image ws⌝ ∗
+    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ absOf ws.S w d = .image ws⌝ ∗
     walRepC a w ∗ dataIdle L N.c P.cl true d ∗ dataCarry L N.c P.cl true d ∗
     walSaved N.γwf md ∗ dataBorn N.c.γf ∗
     compRestI C id γm ws.σ ws.D ws.S)
@@ -264,13 +267,15 @@ tokens (the data store `isDataStore` at `n.g`, the WAL store `walStore` at `n.γ
 closed, or open at the handle the one-shot `γhw` names) with the store's lifecycle half `compWalLife`), the member
 invariant with its crash token, and the run's keep slot `P.srvK` at `n.γs` with its token (raft's durability and the WAL area's keep, which
 `NewServer` allocates; the raft arm's crash token is in its arms, since raft's `νk.x` must be the one inside
-`srvDurKeep`). Provisional: `keep` and `code` name the stores separately (both `∃`); M3 ties them (a pin at `γm`). -/
+`srvDurKeep`). (The H7 lead's ruling 2026-12-09) The data component's roots are the WAL area's, `N.c.R = n.a.R`
+(this generation's custody: one machine, one root set; the crash's tree step needs it), from the disk (`compDiskI`/
+`compDiskF`). Provisional: `keep` and `code` name the stores separately (both `∃`); M3 ties them (a pin at `γm`). -/
 def compKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF)
     (γm : GName) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(memberCrash.memberClusterFacts C ∗
     ∃ (N : CompN) (n : CompRN GF) (γt γtw γtm : GName),
-      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a⌝ ∗
+      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R⌝ ∗
       isDataStore N.c P.cl n.g γt ∗ token (GF := GF) γt ∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf w))
         (token (GF := GF) γtw) ∗ token (GF := GF) γtw ∗

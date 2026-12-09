@@ -73,7 +73,7 @@ def compKeepX (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.co
   letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop(memberCrash.memberClusterFacts C ∗
     ∃ (N : CompN) (n : CompRN etcdDistGF) (γt γtw γtm : GName),
-      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a⌝ ∗
+      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R⌝ ∗
       isDataStore N.c P.cl n.g γt ∗ token (GF := etcdDistGF) γt ∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(RP.Rw L n.a n.γk n.γhw w ∗ compWalLife N.γwf w))
         (token (GF := etcdDistGF) γtw) ∗ token (GF := etcdDistGF) γtw ∗
@@ -157,7 +157,7 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
   simp only [I_comp, compDisk]
   iintro #Hpp #Hcf #Hnb Hd Hp Hlc4 Hnc
   iunfold compDiskI at Hd
-  icases Hd with ⟨%N, %a, %wa, %da, %md, ⟨%hdd, %ha, %habs⟩, Hwr, Hdi, Hdc, #Hws, #Hdb, Hrest⟩
+  icases Hd with ⟨%N, %a, %wa, %da, %md, ⟨%hdd, %ha, %hR, %habs⟩, Hwr, Hdi, Hdc, #Hws, #Hdb, Hrest⟩
   icases (lc_split (n := 1) (m := 3)).1 $$ Hlc4 with ⟨Hl1, Hl3⟩
   icases (lc_split (n := 1) (m := 2)).1 $$ Hl3 with ⟨Hl1', Hl2⟩
   imod (hW L a wa N.γwf md) $$ Hwr Hws Hl1 Hnc with ⟨Hnc, %γk, %γhw, %γwa, %γtw, %o, #Hwst, Htw, Hwc⟩
@@ -187,7 +187,7 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
     · iunfold memberCrash.memberClusterFacts; iexact Hcf
     iexists N, { n0 with γs := γs }, γt, γtw, γtm
     isplitr
-    · ipureintro; exact ⟨hdd, ha⟩
+    · ipureintro; exact ⟨hdd, ha, hR⟩
     isplitr
     · iExactEq Hdst; rfl
     isplitl [Htt]
@@ -306,7 +306,9 @@ def CompCustody.ofSrv (κ : SrvCustody GF) : CompCustody GF where
   err := srvDirErr κ
   keeps := κ.keeps
 
-/-- **`specCase` is `specCaseComp` at the slot custody's rows**: nothing of `specCase` is outside `specCaseComp`. -/
+/-- **`specCase` is `specCaseComp` at the slot custody's rows**: nothing of `specCase` is outside `specCaseComp`.
+`specCase`'s defining lemma until M5 (E, #84 7559884512: `specCaseComp` is `specCase`'s in-place generalization, not a
+second spec; at M5 `specCase κ ds := specCaseComp (CompCustody.ofSrv κ) ds` literally, and then `ofSrv` goes). -/
 theorem specCase_iff_specCaseComp (κ : SrvCustody GF) (ds : DirState) :
     NewServer.specCase (GF := GF) (hG := hG) κ ds ↔ NewServer.specCaseComp (CompCustody.ofSrv κ) ds :=
   Iff.rfl

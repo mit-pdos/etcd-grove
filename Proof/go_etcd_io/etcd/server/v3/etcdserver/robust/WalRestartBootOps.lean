@@ -3,7 +3,7 @@
 **PROTOTYPE (issue #92, M4's WAL restart; branch `robust-m4-wal/2026-12-09`, not for landing).**
 `openWALFromSnapshot` over the restart's store: `openWALFromSnapshot.wp_filesLentG` (`WalRestartBoot.lean`) at the
 store's lens (`walStoreR_lent`, `walClosedRows_unlF`, `walClosedRows_drop`) and the closed→open step
-(`walStoreR_handle`). The synced mark at `|o.Hs|` is a premise (the closed state's gap). Defs tier.
+(`walStoreR_handle`; the synced mark at `|o.Hs|` is the closed arm's, walarm step 1). Defs tier.
 -/
 module
 
@@ -35,13 +35,15 @@ variable [raftpb_sem : go_etcd_io.raft.v3.raftpb.Assumptions]
 include walpb_sem raftpb_sem
 
 /-- **What `openWALFromSnapshot` leaves of the store** (beyond the plain post): the handle `h` chosen, the store at
-`walRep h` and the caller's half at the dropped abstract state, `wal.restartOkL` at `h`. -/
+`walRep h` (its born arm lent, decision (c)) and the caller's half at the dropped abstract state, the reopened WAL's
+history `walHistH` (returned to the caller, which hands it to raft: `newRaftNode`'s durability invariant), and
+`wal.restartOkL` at `h`. -/
 def walOpenPost (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (γw γhw : GName)
     (tok : IProp GF) (o : WalRPh) (md : WalMeta) (w : Loc) : IProp GF :=
   iprop(∃ (h : WalH GF) (σ : StorContents), walHdlS γhw h ∗
     ⌜h.toWalA = a ∧ h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2 ∧ walRead o.Hs = some σ⌝ ∗
     walStore (L := hG.goose_localGS) walStoreN γw (walRep h) tok ∗ ghostVar γw (1 : Qp).half o.drop.w ∗
-    wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs)
+    walHistH h (walRestartHist o.Hs) true ∗ wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs)
 
 /-- **The handle step for the composites** (`walStoreR_handle` at the dropped phase, in the shape
 `openWALFromSnapshot.wp_filesLentG`'s `hstep` takes). -/
@@ -52,8 +54,7 @@ theorem walStoreR_openStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG 
     (ho : o.w = .made md (c :: H) m) (hσ : walRead o.Hs = some σ) (hrf : walReadFacts σ)
     (hdir : a.dir = cfg.DedicatedWALDir') :
     ∀ (w : Loc) (qp : Qp), (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-    iprop(walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ∗
-      WalFs.walSyncedLb a.dir o.iw o.Hs.length) ∗ walRW γw γk γhw o.drop ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ∗ walRW γw γk γhw o.drop ∗
     notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
     WalFs.walOpenWFI walSrvP walSrvMr w a.dir o.iw ∗ WalFs.walPurgeW w a.dir ∗
     WalFs.walSyncedLb a.dir o.iw (walRestartHist o.Hs).length ∗
@@ -72,15 +73,15 @@ theorem walStoreR_openStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG 
     intro σ' h'
     have : σ' = σ := Option.some.inj (h'.symm.trans hσ)
     subst this; exact hrf
-  iintro ⟨⟨#Hst, #Hsy0⟩, Hw, Hnc, Hwf, Hpur, #Hsy, Hlen, #Hao, Hcp, Hpath, Hres⟩
+  iintro ⟨#Hst, Hw, Hnc, Hwf, Hpur, #Hsy, Hlen, #Hao, Hcp, Hpath, Hres⟩
   imod walStoreR_handle hStep cfg a γw γk γhw tok o.drop md c _ m w qp ⊤ ho' rfl CoPset.subseteq_top hdir hrf'
-    $$ [Hw Hnc Hwf Hpur Hlen Hcp Hpath Hres] with ⟨Hnc, %h, %σ', #HS, %hh, Hst', Hg, Hok, Hcp, Hpath, Hres⟩
-  · iframe Hst Hsy0 Hw Hnc Hwf Hpur Hsy Hlen Hao Hcp Hpath Hres
+    $$ [Hw Hnc Hwf Hpur Hlen Hcp Hpath Hres] with ⟨Hnc, %h, %σ', #HS, %hh, Hst', Hg, HH, Hok, Hcp, Hpath, Hres⟩
+  · iframe Hst Hw Hnc Hwf Hpur Hsy Hlen Hao Hcp Hpath Hres
   imodintro
   iframe Hnc Hcp Hpath Hres
   unfold walOpenPost
   iexists h, σ'
-  iframe HS Hst' Hg Hok
+  iframe HS Hst' Hg HH Hok
   ipureintro; exact hh
 
 /-- **`openWALFromSnapshot(cfg, snapshot)` over the restart's store** (B4-R's lent form generalized,
@@ -123,9 +124,7 @@ theorem openWALFromSnapshot.wp_storeR
          iprop(□ (⌜∀ d : WalDur, (walFilesFactsC o.ic.1 o.ic.2 σ o.Hs d ∧ d.cut = 0 ∧ d.pur = 0) →
             some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨
           WalFs.walTornI a.dir o.iw))) ∗
-        walRW γw γk γhw o ∗ (walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ∗
-        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-         WalFs.walSyncedLb a.dir o.iw o.Hs.length)) ∗ walAreaHeld a qp }}
+        walRW γw γk γhw o ∗ walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ∗ walAreaHeld a qp }}
       (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
     {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
         RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
@@ -142,11 +141,9 @@ theorem openWALFromSnapshot.wp_storeR
   have hstep := walStoreR_openStep hStep cfg a γw γk γhw tok o σ md c H m ho hσ hrf hdir
   exact openWALFromSnapshot.wp_filesLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair hRepairH hDrop hUnm walStoreN (walRW γw γk γhw) (walClosedRows a)
     (fun _ => iprop(True))
-    iprop(walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ∗
-      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-       WalFs.walSyncedLb a.dir o.iw o.Hs.length))
+    (walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok)
     a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop (walOpenPost cfg a γw γhw tok o md)
-    (by iintro ⟨#Hst, -⟩; iapply walStoreR_lent a γw γk γhw tok $$ Hst)
+    (walStoreR_lent a γw γk γhw tok)
     (walClosedRows_unlF a o σ hdr hσ) trivial (walClosedRows_drop a o hdr) (by iintro H; iexact H) hstep
     cfg sp dq so qp walStoreN_sub_walAuMask hnf hdir hdne hia hca hpf
 
@@ -201,9 +198,7 @@ theorem bootstrapWALFromSnapshot.wp_storeR
          iprop(□ (⌜∀ d : WalDur, (walFilesFactsC o.ic.1 o.ic.2 σ o.Hs d ∧ d.cut = 0 ∧ d.pur = 0) →
             some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨
           WalFs.walTornI a.dir o.iw))) ∗
-        walRW γw γk γhw o ∗ (walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ∗
-        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-         WalFs.walSyncedLb a.dir o.iw o.Hs.length)) ∗
+        walRW γw γk γhw o ∗ walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ∗
         walAreaHeld a qp ∗ isMetaBackend bb.be' E View RT BL ∗ RT ∗
         □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜uint.nat m.1 ≤ uint.nat σ.hs.Commit'⌝ ∗ (View m ={E,⊤}=∗ True)) ∗
         isCI ci γ P ∗ ciRaftTerm γ rt ∗
@@ -225,11 +220,9 @@ theorem bootstrapWALFromSnapshot.wp_storeR
   have hstep := walStoreR_openStep hStep cfg a γw γk γhw tok o σ md c H m ho hσ hrf hD
   exact bootstrapWALFromSnapshot.wp_filesLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair hRepairH hDrop hUnm hCU hIDStrP hStr hU64 hGCh hGTh hSRT walStoreN (walRW γw γk γhw)
     (walClosedRows a) (fun _ => iprop(True))
-    iprop(walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ∗
-      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-       WalFs.walSyncedLb a.dir o.iw o.Hs.length))
+    (walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok)
     a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop (walOpenPost cfg a γw γhw tok o md)
-    (by iintro ⟨#Hst, -⟩; iapply walStoreR_lent a γw γk γhw tok $$ Hst)
+    (walStoreR_lent a γw γk γhw tok)
     (walClosedRows_unlF a o σ hdr hσ) trivial (walClosedRows_drop a o hdr) (by iintro H; iexact H) hstep
     cfg bp bdq bb sdq so qp E View RT BL ci γ P rt walStoreN_sub_walAuMask hF hU hD hN hA hC hP hci
 
