@@ -32,6 +32,7 @@ public import Perennial.Spec.time.NewTicker
 public import Perennial.Spec.time.Ticker__Stop
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RegSnap
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBatch
+import Proof.FloatToInt
 
 @[expose] public section
 
@@ -418,7 +419,7 @@ theorem backend.backend.Snapshot.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
     (try wp_auto)
     wp_apply wp_float64_mul as %_ -
     (try wp_auto)
-    wp_apply wp_ArbitraryInt as %x -
+    wp_apply wp_float64_to_int64 as %x -
     have h30 : sint.Z (W64 30000000000) = 30000000000 := by decide
     -- the ticker's interval: at least `minSnapshotWarningTimeout`, positive
     wp_join iprop(∃ d : w64, warningTimeout_ptr ↦ d ∗ ⌜0 < sint.Z d⌝) with [warningTimeout]

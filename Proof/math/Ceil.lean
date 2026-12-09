@@ -1,6 +1,7 @@
 /-
-`math.Ceil`: Perennial's proof of the real Go (`math.wp_Ceil`: `archCeil` on amd64, assembly with a
-trusted model returning an arbitrary bit pattern, `Perennial/TrustedCode/math.lean`).
+`math.Ceil`: Perennial's proof of the real Go (`math.wp_Ceil`: `archCeil` on amd64, assembly, over its
+Go model `goose/model/overlay/math`: the pure Go `ceil(x)`, or some NaN for a NaN), whose spec this
+repository's restates.
 -/
 module
 

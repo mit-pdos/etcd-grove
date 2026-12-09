@@ -7,6 +7,7 @@ module
 
 public import Spec.go_etcd_io.etcd.client.v3.jitterUp
 public import Spec.math.rand.Float64
+import Proof.FloatToInt
 
 @[expose] public section
 
@@ -41,7 +42,7 @@ theorem jitterUp.wp_proof (wp_Float64 : rand.Float64.spec (GF := GF) (hG := hG))
   (try wp_auto)
   wp_apply wp_float64_mul as %_ -
   (try wp_auto)
-  wp_apply wp_ArbitraryInt as %r -
+  wp_apply wp_float64_to_int64 as %r -
   (try wp_auto)
   iapply HΦ
   itrivial
