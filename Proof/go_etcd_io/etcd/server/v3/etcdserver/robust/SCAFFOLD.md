@@ -106,6 +106,11 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   definitions (`wp_proof_dist` 5529443738525021954 in both). The reshape changes statements only of the specs
   `wal.Create.spec`/`specSrv`/`wal.Discard.spec` (and `createUs`, `bootstrapNewWAL.spec`, `bootstrapStorage.spec`),
   which no axiom or top-level statement reaches. Re-measuring the 37 against current lean is for the landing packet.
+- **F-C1 (ii), approved by E (#84, 2026-12-09):** `NewServer.specCaseComp`, beside `specCase`, as a **transitional
+  variant** of `NewServer`'s case spec at the component custody (so theorem A's text, which reaches `specCase`, is
+  untouched). Exception to "one canonical spec per function", by E's ruling. **M5 exit criterion: `specCaseComp` is
+  retired** (theorem A moves to the component custody and `specCase` is replaced or becomes it). Its exact text goes to
+  E with M4's next merge request, before it is proved.
 
 ## `Abs.lean` (pure): no `sorry`
 
@@ -352,6 +357,31 @@ running) and `memberInvR` (at `compX`). Theorem A' and the facade are unchanged:
   `I_comp_boot` and `I_comp_newServer` are proved from their two arms (by `cases ds`); `I_comp_laws` assembles the
   five laws.
 
+## M3: the boot-only crash theorem (n4, branch `robust-scaffold-m3/2026-12-09`): no `sorry` of its own
+
+The facade's skeleton as a `Robust` instance. Go: `server.MainBootOnly(d, i)` (`examples/etcd/dist/server/server.go`:
+`MainDeploymentLogger`'s and `MainLogger`'s checks, `ConfigOf`, then `NewServer`, and it returns), translated (project
+`putget-dist`). Lean (`examples/etcd/dist/bootonly/`):
+- `Spec/.../TopLevelRobustness.lean`: `etcd_bootonly_robust.spec`. For a deployment of theorem A's class (`Hd`, `Hcls`),
+  `etcd_robust.spec`'s member premises, every member running `bootOnlyProg` and crashing, no stable machine, it states
+  `RobustWithAssumption etcdEnvAssumption (bootServers d σs) [] g etcdThreads etcdSteps`.
+- `Proof/.../TopLevelDefs.lean`: `bootOnlyProg`, `bootServers`.
+- `Proof/.../BootOnlyRobust.lean` (in `etc/tier-linking.txt`) contains:
+  - `member_bootonly_R`, `clusterStartBootOnly_R` and `etcdBootOnly_R`: ThmA's three for `bootOnlyProg`, **over every
+    realization `I` with `MemberDiskI.Laws`**, with no `hServe`.
+  - `Robust.etcdBootOnly_viaSlot`: the same at `I_slotD`, closed by `I_slot_laws`, so its `sorry` is
+    `I_slot_newServer`, this file's item 6. `I_comp`/`I_comp_laws` replace it later.
+  - `etcd_bootonly_robust_of_laws (hL : Robust.BootOnlyOpenLaws) : etcd_bootonly_robust.spec`, through
+    `robust_of_dist_crash_adequacy_etcdNet` and `etcdNetExts_robust_stall`. `BootOnlyOpenLaws` is theorem A's open
+    laws but `hServe` (`hF0e`, `hR`, `hNSF`, `hNSC`, `hCrashC`, `hBK`), word for word. They are hypotheses, as in A,
+    not new `sorry`s.
+- **Layout deviation:** the proof file is `BootOnlyRobust.lean`, not `TopLevelRobustness.lean`. `etc/proof_roots.py`'s
+  `ROOT_FILES` would make the latter a trust-base root, and only under `Proof/`: the Spec file is not one. It is renamed
+  `TopLevelRobustness.lean` (`theorem etcd_bootonly_robust`) when its open laws and `sorry`s are discharged.
+- **Stuck goroutines:** after `MainBootOnly` returns, raft's goroutines stay blocked on channels. They are not stuck:
+  `NoPanics`'s `RealNotStuck` is "a value or a step" (Perennial `BoundedLang.lean:230`), and a blocked channel operation
+  retries (Perennial `Golang/Defn/Chan.lean`).
+
 ## Data component (n2os, branch `robust-scaffold-data/2026-12-09`): `DataRep`, `DataLent`, `ImageOk`
 
 `DataRep.lean` (the §3.2 exports, the rows, the body, the handles, the store, the crash law's statement),
@@ -561,3 +591,17 @@ so the law should be `… ={⊤ \ memberRobustN}=∗ notCrashed ∗ ∃ x, dataK
 registered at `γm`). `dataC` is then code's: the pin halves, `dataBorn`, the floor's lower bound, the saved images;
 the closed backend and the payload's half are in the store's body, not the client's.
   (round 3) `NewServer.specCaseComp` (F-C1 (ii), draft text for E, statement only) and `CompCustody` in `RestartComp.lean`.
+**`memBootImg.law` proved** (n4, branch `robust-scaffold-membootimg/2026-12-09`), `CompImgPieces.lean` (defs, no
+`sorry`; axioms `propext`/`choice`/`Quot.sound`):
+- `compImgPieces C id S`: any store pieces `S`, with `I_comp`'s member-level pieces:
+  - `rows` = `compRestI`;
+  - `memK` = the cluster's facts, the id facts (`memberSlotIds` minus the snapshot location) and raft's crash token;
+  - `memC` = the image rows, raft's state at `w.S`, the armed vacancy, the registry at `γm`, and `slotCode`'s rows minus
+    the custody, at raft names `{C.γ with reg := γm}`.
+- `memBootImg_law_holds C id S (Hcok : memberClOk C)`. It uses `memberRestartFacts_alloc`, `nodeVacant_arm` (the raft
+  part of `srvCrashImage_splitK`; the other rows are in `compRestI`, so no new split lemma is needed) and
+  `idKeyFact_pfxOk`.
+- Provisional, as `compKeep`/`compCode`: the crash names of `memK`'s token and `memC`'s vacancy are separate `∃`s. The
+  two credits go unused.
+- Tiers: the law's statement names SlotRealize's `slotProtoI`, and the proof uses `idClusterN_sub_robustMask`. So the
+  fix to RestartLaws' defs→linking import has to move those (and `walN_sub_robustMask`) into a defs module.

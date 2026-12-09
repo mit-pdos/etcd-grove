@@ -14,7 +14,7 @@ are `compKeep`/`compCode` with the handle binder `h` replaced by the area `a` an
 The hypotheses (`RestartComp.lean`'s laws, at `I_comp`'s names):
 - `walBootR.law` (M4-A): the WAL's closed form `walRepC a w` at the image allocates the restart store.
 - `dataBootR.law` (M4-B): `dataIdle … true d ∗ dataCarry … true d` allocate the data store.
-- `memBootR.law` (member level): the image rows `compRestI`, `compProto (.image w)`, the birth's exports, the stores'
+- `memBootR.law` (member level): the image rows `compRestI`, `slotProto (.image w)`, the birth's exports, the stores'
   client sides and (2)'s premises give the member invariant at its born arm, raft's crash token and `code`'s rows.
 - `newServerR.law`: `NewServer`'s step at the component custody (`hNSC`'s remainder, F-C1).
 Proved here: `I_comp_boot_image_X`, `I_comp_newServer_image_X`, over those (no `sorry`).
@@ -85,7 +85,7 @@ def compCodeX (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.co
   letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop(∃ (N : CompN) (g : DataG) (a : WalA etcdDistGF) (γk γhw γwa γt γtw r : GName) (dsd : DirState)
       (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF),
-    ⌜N.c.dd = cfg.DataDir' ∧ compDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
+    ⌜N.c.dd = cfg.DataDir' ∧ slotDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
       ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
     isDataStore N.c P.cl g γt ∗ walStore (L := atCtx L) walStoreN γwa (RP.Rw a γk γhw) (token (GF := etcdDistGF) γtw) ∗
     P.dirC L N ρ dsd ∗
@@ -123,11 +123,11 @@ abbrev memBootR.law (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server
     (⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto -∗
       etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
       nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl -∗
-      compRestI C id γm ws.σ ws.D ws.S -∗ compProto C id γm (.image ws) -∗
+      compRestI C id γm ws.σ ws.D ws.S -∗ slotProto C id γm (.image ws) -∗
       walSaved N.γwf md -∗ dataBorn N.c.γf -∗ RP.Wc a γk γhw γwa w -∗ RP.Dc N.c g γt d -∗ £ 2
       ={⊤ \ ↑memberRobustN}=∗
       ∃ (r γtm : GName) (x : CrashNames) (dsd : DirState) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF),
-        ⌜compDirOf C.ctxs (.image ws) dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
+        ⌜slotDirOf C.ctxs (.image ws) dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
           ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
         memberInvR (compX C id N.c) P.cl.C N.γwf N.c.γf γtm ∗ token (GF := etcdDistGF) γtm ∗
         nodeCrashTok C.γ.cl id x ∗
