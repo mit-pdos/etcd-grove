@@ -1,0 +1,147 @@
+/- Lean-first (no Rocq counterpart).
+
+**PROTOTYPE (issue #92, M4's WAL restart; branch `robust-m4-wal/2026-12-09`, not for landing).**
+`openWALFromSnapshot` over the restart's store: `openWALFromSnapshot.wp_filesLentG` (`WalRestartBoot.lean`) at the
+store's lens (`walStoreR_lent`, `walClosedRows_unlF`, `walClosedRows_drop`) and the closed→open step
+(`walStoreR_handle`). The synced mark at `|o.Hs|` is a premise (the closed state's gap). Defs tier.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestartBoot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestartOps
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace Robust
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+
+section lent
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+variable [os_sem : os.Assumptions] [ioutil_sem : go_etcd_io.etcd.pkg.v3.ioutil.Assumptions]
+variable [walpb_sem : go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions]
+variable [raftpb_sem : go_etcd_io.raft.v3.raftpb.Assumptions]
+include walpb_sem raftpb_sem
+
+/-- **What `openWALFromSnapshot` leaves of the store** (beyond the plain post): the handle `h` chosen, the store at
+`walRep h` and the caller's half at the dropped abstract state, `wal.restartOkL` at `h`. -/
+def walOpenPost (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (γw γhw : GName)
+    (tok : IProp GF) (o : WalRPh) (md : WalMeta) (w : Loc) : IProp GF :=
+  iprop(∃ (h : WalH GF) (σ : StorContents), walHdlS γhw h ∗
+    ⌜h.toWalA = a ∧ h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2 ∧ walRead o.Hs = some σ⌝ ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (walRep h) tok ∗ ghostVar γw (1 : Qp).half o.drop.w ∗
+    wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs)
+
+/-- **`openWALFromSnapshot(cfg, snapshot)` over the restart's store** (B4-R's lent form generalized,
+`openWALFromSnapshot.wp_filesLentG`): from the undropped closed phase `o`, the read `σ` of its history with
+`walReadFacts σ`; the store ends at `walRep h` (`walOpenPost`). -/
+theorem openWALFromSnapshot.wp_storeR
+    (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hErr : zap.Error.spec (GF := GF) (hG := hG))
+    (hGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hGT : raftpb.SnapshotMetadata.GetTerm.specCC (GF := GF) (hG := hG))
+    (hOpen : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj], go_etcd_io.etcd.server.v3.storage.wal.Open.spec (GF := GF) walSrvMr)
+    (hReadAll : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (GF := GF) walSrvP walSrvMr)
+    (hClose : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj] (Sio : Fs.IoSet) [Fs.FsStepSat (Fs.NoIoErr Sio)],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec (GF := GF) (Sio := Sio) walSrvP walSrvMr)
+    (hRepair : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj], wal.Repair.spec (GF := GF) walSrvMr)
+    (hRepairH : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj], wal.Repair.specHeld (GF := GF))
+    (hDrop : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (GF := GF) walSrvP walSrvMr)
+    (hUnm : unmarshalWALMetadata.spec (GF := GF) (hG := hG))
+    [inj : go.BasicIntoValInj] (a : WalA GF) (γw γk γhw : GName) (tok : IProp GF) [Timeless tok]
+    (o : WalRPh) (σ : StorContents) (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat)
+    (ho : o.w = .made md (c :: H) m) (hdr : o.dr = false) (hσ : walRead o.Hs = some σ) (hrf : walReadFacts σ)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (sp : Loc) (dq : DFrac) (so : Option SnapC) (qp : Qp)
+    (hnf : cfg.UnsafeNoFsync' = false) (hdir : a.dir = cfg.DedicatedWALDir') (hdne : a.dir ≠ [])
+    (hia : WalFs.InArea a.r a.dir go!"wal") (hca : cleanAbsPath a.r) (hpf : Fs.PathFits a.dir)
+    :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        snapOptCC sp dq so ∗ walFilesH a ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+         iprop(□ (⌜∀ d : WalDur, (walFilesFactsC o.ic.1 o.ic.2 σ o.Hs d ∧ d.cut = 0 ∧ d.pur = 0) →
+            some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨
+          WalFs.walTornI a.dir o.iw))) ∗
+        walRW γw γk γhw o ∗ (walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+         WalFs.walSyncedLb a.dir o.iw o.Hs.length)) ∗ walAreaHeld a qp }}
+      (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
+    {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
+        RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
+        ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+         iprop(Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
+         WalFs.walAreaRes a.jr)) ∗
+        mp ↦ snapshotMetadata.mk o.ic.1 o.ic.2 ∗
+        ∃ (σr : StorContents) (esL : List Loc), walSrvP.hsIn hp σr.hs ∗ esl ↦*□ esL ∗
+          WalFs.walEntsIn walSrvP esL σr.ents ∗
+          ⌜∃ d : WalDur, (walFilesFactsC o.ic.1 o.ic.2 σ o.Hs d ∧ d.cut = 0 ∧ d.pur = 0) ∧
+            WalEnc.walReadAllOk (d.H.map WalOpG.toM) d.cut (snapPairOf (so.map SnapC.model)) σr⌝ ∗
+          walOpenPost cfg a γw γhw tok o md w }} := by
+  have hstep : ∀ (w : Loc) (qp : Qp), (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ∗
+        WalFs.walSyncedLb a.dir o.iw o.Hs.length) ∗ walRW γw γk γhw o.drop ∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+      WalFs.walOpenWFI walSrvP walSrvMr w a.dir o.iw ∗ WalFs.walPurgeW w a.dir ∗
+      WalFs.walSyncedLb a.dir o.iw (walRestartHist o.Hs).length ∗
+      WalFs.walLenLb w a.dir o.iw (walRestartHist o.Hs).length ∗
+      WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗
+      Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr ⊢
+      |={⊤}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walOpenPost cfg a γw γhw tok o md w ∗
+        (Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
+          WalFs.walAreaRes a.jr)) := by
+    intro w qp
+    letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+    have ho' : o.drop.w = .made md (c :: (if walNeedsDrop o.Hs then H ++ (c :: H).getLast?.toList else H)) m := by
+      simp only [WalRPh.drop, ho, walAbsDrop]
+      split <;> simp
+    have hrf' : ∀ σ', walRead o.drop.Hs = some σ' → walReadFacts σ' := by
+      intro σ' h'
+      have : σ' = σ := Option.some.inj (h'.symm.trans hσ)
+      subst this; exact hrf
+    iintro ⟨⟨#Hst, #Hsy0⟩, Hw, Hnc, Hwf, Hpur, #Hsy, Hlen, #Hao, Hcp, Hpath, Hres⟩
+    imod walStoreR_handle hStep cfg a γw γk γhw tok o.drop md c _ m w qp ⊤ ho' rfl CoPset.subseteq_top hdir hrf'
+      $$ [Hw Hnc Hwf Hpur Hlen Hcp Hpath Hres] with ⟨Hnc, %h, %σ', #HS, %hh, Hst', Hg, Hok, Hcp, Hpath, Hres⟩
+    · iframe Hst Hsy0 Hw Hnc Hwf Hpur Hsy Hlen Hao Hcp Hpath Hres
+    imodintro
+    iframe Hnc Hcp Hpath Hres
+    unfold walOpenPost
+    iexists h, σ'
+    iframe HS Hst' Hg Hok
+    ipureintro; exact hh
+  exact openWALFromSnapshot.wp_filesLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair hRepairH hDrop hUnm walStoreN (walRW γw γk γhw) (walClosedRows a)
+    (fun _ => iprop(True))
+    iprop(walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       WalFs.walSyncedLb a.dir o.iw o.Hs.length))
+    a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop (walOpenPost cfg a γw γhw tok o md)
+    (by iintro ⟨#Hst, -⟩; iapply walStoreR_lent a γw γk γhw tok $$ Hst)
+    (walClosedRows_unlF a o σ hdr hσ) trivial (walClosedRows_drop a o hdr) (by iintro H; iexact H) hstep
+    cfg sp dq so qp walStoreN_sub_walAuMask hnf hdir hdne hia hca hpf
+
+end lent
+
+end Robust
+end EtcdGrove
+end Perennial

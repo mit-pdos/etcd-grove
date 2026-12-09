@@ -41,7 +41,7 @@ variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- The facts the closed rows read at the phase `o`. -/
 def walClosedP (o : WalRPh) (d : WalDur) : Prop :=
-  ∃ (σ : StorContents) (id cid : w64), walFilesFactsC id cid σ (if o.dr then walRestartHist o.Hs else o.Hs) d
+  ∃ σ : StorContents, walFilesFactsC o.ic.1 o.ic.2 σ (if o.dr then walRestartHist o.Hs else o.Hs) d
 
 /-- **`wal.Open(lg, a.dir, sp)` over the restart's store.** -/
 theorem wal.Open.wp_storeR
@@ -177,10 +177,10 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
       WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗
       Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr ⊢
     |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
-      ∃ (h : WalH GF) (id cid : w64) (σ : StorContents), walHdlS γhw h ∗
-        ⌜h.toWalA = a ∧ h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc id cid ∧ walRead o.Hs = some σ⌝ ∗
+      ∃ (h : WalH GF) (σ : StorContents), walHdlS γhw h ∗
+        ⌜h.toWalA = a ∧ h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2 ∧ walRead o.Hs = some σ⌝ ∗
         walStore (L := hG.goose_localGS) walStoreN γw (walRep h) tok ∗ ghostVar γw (1 : Qp).half o.w ∗
-        wal.restartOkL cfg id cid w h σ o.Hs ∗
+        wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs ∗
         (Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
           WalFs.walAreaRes a.jr)) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -195,22 +195,22 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
   icases ghostVar_agree γw _ _ _ _ $$ Hw Hw' with %hw
   subst hw
   iunfold walRepR at Hrep
-  icases Hrep with (⟨%iw, %Hs, %dr, Hk', HK, Hp'⟩ | ⟨%h, #HS, -, -⟩)
+  icases Hrep with (⟨%iw, %Hs, %dr, %ic, Hk', HK, Hp'⟩ | ⟨%h, #HS, -, -⟩)
   rotate_left
   · iexfalso; iapply walHdl_PS $$ [Hp HS]; iframe Hp HS
   icases ghostVar_agree γk _ _ _ _ $$ Hk Hk' with %hk
   simp only [Prod.mk.injEq] at hk
-  obtain ⟨hiw, hHs, hdr'⟩ := hk
-  subst hiw hHs hdr'
-  ihave HK : walClosedK a o.iw o.Hs o.dr (.made md (c :: H) m) $$ [HK]
+  obtain ⟨hiw, hHs, hdr', hic⟩ := hk
+  subst hiw hHs hdr' hic
+  ihave HK : walClosedK a o.iw o.Hs o.dr o.ic (.made md (c :: H) m) $$ [HK]
   · rw [← ho]; iexact HK
   iunfold walClosedK at HK
-  icases HK with ⟨%d, %σ, %id, %cid, Hd, #Hn, %hf⟩
+  icases HK with ⟨%d, %σ, Hd, #Hn, %hf⟩
   rw [hdr] at hf
   simp only [↓reduceIte] at hf
   obtain ⟨hfc, hcut, hpur, hmd, hm, hab, hok⟩ := hf
   have hread : walRead o.Hs = some σ := by rw [← walRead_restartHist]; exact hfc.2.1
-  imod hStep cfg a id cid o.iw w σ o.Hs qp (E \ ↑walStoreN) hdir (hrf σ hread)
+  imod hStep cfg a o.ic.1 o.ic.2 o.iw w σ o.Hs qp (E \ ↑walStoreN) hdir (hrf σ hread)
     $$ [Hd Hwf Hpur Hlen Hcp Hpath Hres] with ⟨%h, HH, %hh, Hok, Hrest⟩
   · unfold walFilesK
     iframe Hwf Hpur Hsy Hlen Hao Hcp Hpath Hres
@@ -230,7 +230,7 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
     iexists walRestartHist o.Hs
     iframe HH Hsy1
     ipureintro
-    exact ⟨hhmd.trans hmd.symm, ⟨id, cid, hmd⟩, hm ▸ walRestartHist_length_ge o.Hs, hab, hok⟩
+    exact ⟨hhmd.trans hmd.symm, ⟨o.ic.1, o.ic.2, hmd⟩, hm ▸ walRestartHist_length_ge o.Hs, hab, hok⟩
   ihave #Hsy1 : WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m $$ []
   · subst ha
     rw [hinc, hm]
@@ -253,7 +253,7 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
     · iintro (⟨%w1, Hg, Hr⟩ | Hc)
       · ileft; iexists w1; iframe Hg
         iunfold walRepR at Hr
-        icases Hr with (⟨%iw1, %Hs1, %dr1, -, -, Hp1⟩ | ⟨%h1, #HS1, %ha1, Hr⟩)
+        icases Hr with (⟨%iw1, %Hs1, %dr1, %ic1, -, -, Hp1⟩ | ⟨%h1, #HS1, %ha1, Hr⟩)
         · iexfalso; iapply walHdl_PS $$ [Hp1 HS]; iframe Hp1 HS
         icases walHdl_SS γhw h h1 (ha.trans ha1.symm) $$ [HS HS1] with %e
         · iframe HS HS1
@@ -268,7 +268,7 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
       · iright; iexact Hc
   imodintro
   iframe Hnc Hw
-  iexists h, id, cid, σ
+  iexists h, σ
   iframe HS Hok Hrest
   isplitr
   · ipureintro; exact ⟨ha, hinc, hhmd.trans hmd.symm, hmd, hread⟩
