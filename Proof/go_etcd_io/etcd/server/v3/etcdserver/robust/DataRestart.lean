@@ -245,7 +245,13 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   -- (gap (L), H7-restcrash 2026-12-09) `γtk`: the generation's revival take, not yet made (`dataTakeFree`); the take
   -- (`dataSnapTake`, pending) is what needs the whole token, so it is dropped until then
   imod dghostVar_alloc (GF := GF) (none : Option Nat) with ⟨%γtk, -⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk⟩
+  -- (H7-dataB) a first start's open names: fresh, unused at a restart
+  imod token_alloc (GF := GF) with ⟨%γfo, -⟩
+  imod token_alloc (GF := GF) with ⟨%γfic, -⟩
+  imod token_alloc (GF := GF) with ⟨%γfout, -⟩
+  imod token_alloc (GF := GF) with ⟨%γtic, -⟩
+  imod token_alloc (GF := GF) with ⟨%γtout, -⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γtic, γtout⟩
   -- the born arm's floor (`dataFloorT`) from the carry's strict one
   icases dataFloorA_T c g x $$ Hx with Hx
   -- the handles' registry

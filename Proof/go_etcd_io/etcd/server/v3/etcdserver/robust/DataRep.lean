@@ -299,6 +299,15 @@ structure DataG where
   one-shot: whole at `none` (`dataTakeFree`) until the take, which discards it at `some j` (`dataTakeMark g j`); the
   born arms' removal counter (`dataFloorT`) is past the floor only at a mark -/
   γtk : GName
+  /-- (H7-dataB, 2026-12-09, ledger "the first start's torn open lend") a first start's crash-mode open: its token (one open
+  per first start, create or torn) -/
+  γfo : GName
+  /-- (H7-dataB) the create open's saved certificate and output predicates (`dataMdG`, at `cl.IC`/`cl.Out`) -/
+  γfic : GName
+  γfout : GName
+  /-- (H7-dataB) the torn open's saved certificate and output predicates (`dataTornMd`, at `ICT`/`OutT`) -/
+  γtic : GName
+  γtout : GName
 
 /-- **The client's parameters** (the member's, opaque to the component): its payload on the backend's two data (T10's
 image facts, today's `srvKBF k`), timeless as `BMode.crash` needs; the received images' certificate (today's
@@ -315,6 +324,9 @@ structure DataCl (GF : BundledGFunctors) where
   KBat : ∀ (Dl Dc D : backend.Data), D = Dl ∨ D = Dc → KBc Dl Dc ⊢ KBc D D
   /-- the member's lifecycle context (`phaseOk`'s, `freshTie`'s) -/
   C : CoupleCtx
+  /-- (H7-dataB, 2026-12-09) the first start's create open's certificate and sync output (`dataMdG`) -/
+  IC : backend.Data → backend.Data → IProp GF
+  Out : backend.Data → IProp GF
 
 /-- **The component's private sub-states** (see the file header). -/
 inductive DataPh
@@ -448,6 +460,22 @@ instance dataKB_timeless (g : DataG) (cl : DataCl GF) (Dl Dc : backend.Data) :
   haveI := cl.hKBt Dl Dc
   unfold dataKB; infer_instance
 
+/-- (H7-dataB, 2026-12-09, ledger "the first start's torn open lend") **The torn open's payload**: the store's payload
+frozen at the opened data `D0` (the `γdb` half kept, at `(D0, D0)` for good). The torn path commits nothing that changes
+the data (`btfTornIc.law`), so its step and sync laws are provable (`dataKBT_step`, `dataKBT_sync`), unlike `dataKB`'s
+(ledger "`dataKBStep.law` is refutable"). -/
+def dataKBT (g : DataG) (cl : DataCl GF) (D0 Dl Dc : backend.Data) : IProp GF :=
+  iprop(⌜Dl = D0 ∧ Dc = D0⌝ ∗ dataKB g cl Dl Dc)
+
+instance dataKBT_timeless (g : DataG) (cl : DataCl GF) (D0 Dl Dc : backend.Data) :
+    Timeless (dataKBT (GF := GF) g cl D0 Dl Dc) := by
+  haveI := dataKB_timeless g cl Dl Dc
+  unfold dataKBT; infer_instance
+
+theorem dataKBT_KB (g : DataG) (cl : DataCl GF) (D0 Dl Dc : backend.Data) :
+    dataKBT (GF := GF) g cl D0 Dl Dc ⊢ dataKB g cl Dl Dc := by
+  unfold dataKBT; iintro ⟨-, H⟩; iexact H
+
 /-- **A received image's certificate** in the snapshot directory's invariant: the image's data in the component's map
 `γs` (persistent), and the client's certificate (the sender's: persistent, so it survives the receiver's crash
 whether or not the receiver is born; route (A)). -/
@@ -567,6 +595,110 @@ def dataGoneTie [GooseExts] (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (d 
   ∀ K : Nat → Prop, (∀ c ∈ dataHs cd ms, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) →
     dataDbGoneK jd cd ms K → d.db.getD ∅ = ∅ ∨ d.pend = some ∅
 
+/-! ### The first start's `db` row, settled at every `blank` (H7-dataB, 2026-12-09) -/
+
+section dbkeepS
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF] [L : GooseLocalGS GF]
+
+/-- (H7-dataB, 2026-12-09, ledger "the first start's torn open lend", F2) **`dbIdle` settled at every `blank`**: the
+image arm keeps the settled facts (`0 < len`, no sync cut, the sync sizes) at `blank = true` too, where `dbIdle` drops
+them; the data is restricted (`∅` or the meta bucket alone) only at `blank = false`. What the crash-mode `Open` of a
+torn first start needs (`fileHoldsMDurCI`), and what the idle's file is (`dataDbLeftAt`: settled). -/
+def dbIdleS (blank : Bool) (D : bbolt.Data) : CState → IProp GF
+  | none => iprop(⌜D = ∅⌝)
+  | some (_, x) => iprop(∃ (m : OsMeta) (bs : List w8), ⌜x = durSt m bs⌝ ∗ (⌜bbolt.initImgC m bs ∧ D = ∅⌝ ∨
+      ⌜m.maps = ∅ ∧ m.size = bs.length ∧ m.lo = bs.length ∧ m.hi = bs.length ∧
+        bbolt.boltImage bs D ∧ bs.length ≤ bbolt.boltMaxMapSize⌝ ∗ bbolt.boltImageRcpt (hG := ⟨G, L⟩) bs ∗
+        ⌜0 < bs.length ∧ m.cut = none ∧ (∃ l, m.xs = some l ∧ ∀ x ∈ l, x = bs.length) ∧
+          (D = ∅ ∨ D = (∅ : bbolt.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅ ∨
+            blank = true)⌝))
+
+/-- (H7-dataB) **`dbKeepF` over `dbIdleS`** (the `.first` body's `db` row, `dataDbFirst`). -/
+def dbKeepFS (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data) : IProp GF :=
+  iprop(∃ (γk : GName) (s : CState), ghostVar γk (1 : Qp).half s ∗ invResS (L := L) s ∗ dbStOk (L := L) blank s ∗
+    ⌜dbTie js hs n s⌝ ∗
+    ghostVar γk (1 : Qp).half s ∗ thrResS (L := L) s ∗ ⌜CsWf s⌝ ∗ dbIdleS blank D s)
+
+theorem dbIdleS_weak (blank : Bool) (D : bbolt.Data) (s : CState) :
+    dbIdleS (L := L) blank D s ⊢ dbIdle (L := L) blank D s := by
+  rcases s with _ | ⟨i, x⟩
+  · unfold dbIdleS dbIdle; exact .rfl
+  · unfold dbIdleS dbIdle
+    iintro ⟨%m, %bs, %hx, (%h | ⟨%hm, Hr, %hs⟩)⟩
+    · iexists m, bs
+      isplitr; · ipureintro; exact hx
+      ileft; ipureintro; exact h
+    · iexists m, bs
+      isplitr; · ipureintro; exact hx
+      iright
+      isplitr; · ipureintro; exact hm
+      isplitl [Hr]; · iexact Hr
+      ipureintro
+      obtain ⟨hpos, hcut, hxs, hD⟩ := hs
+      rcases hD with hD | hD | hb
+      · exact .inl ⟨hpos, hcut, hxs, .inl hD⟩
+      · exact .inl ⟨hpos, hcut, hxs, .inr hD⟩
+      · exact .inr hb
+
+theorem dbIdleS_of_false (D : bbolt.Data) (s : CState) :
+    dbIdle (L := L) false D s ⊢ dbIdleS (L := L) false D s := by
+  rcases s with _ | ⟨i, x⟩
+  · unfold dbIdleS dbIdle; exact .rfl
+  · unfold dbIdleS dbIdle
+    iintro ⟨%m, %bs, %hx, (%h | ⟨%hm, Hr, %hs⟩)⟩
+    · iexists m, bs
+      isplitr; · ipureintro; exact hx
+      ileft; ipureintro; exact h
+    · iexists m, bs
+      isplitr; · ipureintro; exact hx
+      iright
+      isplitr; · ipureintro; exact hm
+      isplitl [Hr]; · iexact Hr
+      ipureintro
+      rcases hs with ⟨hpos, hcut, hxs, hD⟩ | hb
+      · rcases hD with hD | hD
+        · exact ⟨hpos, hcut, hxs, .inl hD⟩
+        · exact ⟨hpos, hcut, hxs, .inr (.inl hD)⟩
+      · simp at hb
+
+/-- (H7-dataB) The settled row is a row (`dbKeepF`'s readers: the crash, `dbKeepF_crashD`). -/
+theorem dbKeepFS_weak (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data) :
+    dbKeepFS (L := L) js hs n blank D ⊢ dbKeepF (L := L) js hs n blank D := by
+  unfold dbKeepFS dbKeepF
+  iintro ⟨%γk, %s, Hv1, Hi, Hok, %ht, Hv2, Ht, %hwf, Hid⟩
+  iexists γk, s
+  iframe Hv1 Hi Hok
+  isplitr; · ipureintro; exact ht
+  iframe Hv2 Ht
+  isplitr; · ipureintro; exact hwf
+  iapply dbIdleS_weak; iexact Hid
+
+/-- (H7-dataB) At `blank = false` every row is settled. -/
+theorem dbKeepFS_of_false (js : Ino) (hs : NamesH) (n : Nat) (D : bbolt.Data) :
+    dbKeepF (L := L) js hs n false D ⊢ dbKeepFS (L := L) js hs n false D := by
+  unfold dbKeepFS dbKeepF
+  iintro ⟨%γk, %s, Hv1, Hi, Hok, %ht, Hv2, Ht, %hwf, Hid⟩
+  iexists γk, s
+  iframe Hv1 Hi Hok
+  isplitr; · ipureintro; exact ht
+  iframe Hv2 Ht
+  isplitr; · ipureintro; exact hwf
+  iapply dbIdleS_of_false; iexact Hid
+
+/-- (H7-dataB) The row at another claim history `hs'` that ties every state `hs` ties (a step's outcome on the claim). -/
+theorem dbKeepFS_retie (js : Ino) (hs hs' : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data)
+    (h : ∀ s, dbTie js hs n s → dbTie js hs' n s) :
+    dbKeepFS (L := L) js hs n blank D ⊢ dbKeepFS (L := L) js hs' n blank D := by
+  unfold dbKeepFS
+  iintro ⟨%γk, %s, Hv1, Hi, Hok, %ht, Hrest⟩
+  iexists γk, s
+  iframe Hv1 Hi Hok Hrest
+  ipureintro; exact h s ht
+
+end dbkeepS
+
 section rows2
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
@@ -589,7 +721,7 @@ before, no file (`Dd = ∅`). -/
 def dataDbFirst (c : DataN) (g : DataG) (blank : Bool) (ms : DataSub) (n : Nat) (Dd : backend.Data) : IProp GF :=
   match ms with
   | some (_, _, some (js, hs)) =>
-      iprop(⌜dbDurOk js hs n⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank Dd ∗
+      iprop(⌜dbDurOk js hs n⌝ ∗ dbKeepFS (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank Dd ∗
         dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ ∃ J i0 : Ino, dataView g (.first, J, i0))
   | _ => iprop(⌜Dd = ∅⌝ ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ ∃ J i0 : Ino, dataView g (.first, J, i0))
 
@@ -775,10 +907,12 @@ instance snapHandle_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (γk : G
     Persistent (snapHandle (GF := GF) c cl g γk) := by
   unfold snapHandle; infer_instance
 
-/-- The crash-mode open's record at `(i0, D)`, its token `γo` (`bkRecTok`'s record; `x = (i0, D, γo)`). -/
+/-- The crash-mode open's record at `(i0, D)`, its token `γo` (`bkRecTok`'s record; `x = (i0, D, γo)`). (H7-dataB,
+2026-12-09) Its payload is the store's `dataKB g cl`, or the torn open's `dataKBT g cl D` (frozen at the opened `D`). -/
 def recHandle (c : DataN) (cl : DataCl GF) (g : DataG) (x : Ino × backend.Data × GName) : IProp GF :=
-  iprop(∃ (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout : GName)
-      (P : BParams) (W Pk : BNames → IProp GF), bkRecAt x.1 x.2.1 (dataKB g cl) IC Out gic gout x.2.2 P W Pk)
+  iprop(∃ (KB : backend.Data → backend.Data → IProp GF) (IC : backend.Data → backend.Data → IProp GF)
+      (Out : backend.Data → IProp GF) (gic gout : GName) (P : BParams) (W Pk : BNames → IProp GF),
+      ⌜KB = dataKB g cl ∨ KB = dataKBT g cl x.2.1⌝ ∗ bkRecAt x.1 x.2.1 KB IC Out gic gout x.2.2 P W Pk)
 
 instance recHandle_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (x : Ino × backend.Data × GName) :
     Persistent (recHandle (GF := GF) c cl g x) := by
@@ -1218,6 +1352,14 @@ instance dbIdle_timelessR (blank : Bool) (D : bbolt.Data) (s : CState) :
 instance dbKeepF_timelessR (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data) :
     Timeless (dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank D) := by
   unfold dbKeepF; infer_instance
+
+instance dbIdleS_timelessR (blank : Bool) (D : bbolt.Data) (s : CState) :
+    Timeless (dbIdleS (G := hG.goose_globalGS) (L := hG.goose_localGS) blank D s) := by
+  rcases s with _ | ⟨i, x⟩ <;> unfold dbIdleS <;> infer_instance
+
+instance dbKeepFS_timelessR (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data) :
+    Timeless (dbKeepFS (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank D) := by
+  unfold dbKeepFS; infer_instance
 
 /-- **The `db` row before the open is timeless**: `dbKeepF`'s crash-aware file resources (`invResS`, `thrResS`,
 `dbIdle`: ghost state and points-to facts of the file extension). -/

@@ -979,14 +979,21 @@ theorem dataRec_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   iintro Hc Hl1 Hl2 #Hcr #HH #Hpin Htok Hγ Hr
   imod dataHB_rec c cl g (i0, Dd, γo) $$ Hc HH Hpin with #Hrh
   iunfold recHandle at Hrh
-  icases Hrh with ⟨%IC, %Out, %gic, %gout, %P, %W, %Pk, #Hra⟩
-  imod backend.bkRecTok_crash i0 Dd (dataKB g cl) γo $$ [Htok Hl1 Hl2] with Hbody
+  icases Hrh with ⟨%KB, %IC, %Out, %gic, %gout, %P, %W, %Pk, %hKB, #Hra⟩
+  -- (H7-dataB) the record's payload is the store's `dataKB`, or the torn open's `dataKBT` (which is a `dataKB`)
+  have hKBd : ∀ Dl Dn, KB Dl Dn ⊢ dataKB (hG := hG) g cl Dl Dn := by
+    intro Dl Dn
+    rcases hKB with rfl | rfl
+    · exact .rfl
+    · exact dataKBT_KB g cl Dd Dl Dn
+  imod backend.bkRecTok_crash i0 Dd KB γo $$ [Htok Hl1 Hl2] with Hbody
   · iframe Hcr Hl1 Hl2
     iunfold backend.bkRecTok
     iexists IC, Out, gic, gout, P, W, Pk
     iframe Hra Htok
   icases Hbody with (⟨%γd, %Dl', %Dn', Hrec, HK⟩ | ⟨%Dl', %Dn', Hfd, HK⟩)
-  · iunfold dataKB at HK
+  · ihave HK := hKBd Dl' Dn' $$ HK
+    iunfold dataKB at HK
     icases HK with ⟨Hγ', HKc⟩
     icases ghostVar_agree _ _ _ _ _ $$ Hγ Hγ' with %he
     simp only [Prod.mk.injEq] at he
@@ -998,7 +1005,8 @@ theorem dataRec_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     iframe Hf' Hr
     isplitr; · ipureintro; exact hD'
     iapply cl.KBat _ _ D' hD' $$ HKc
-  · iunfold dataKB at HK
+  · ihave HK := hKBd Dl' Dn' $$ HK
+    iunfold dataKB at HK
     icases HK with ⟨Hγ', HKc⟩
     icases ghostVar_agree _ _ _ _ _ $$ Hγ Hγ' with %he
     simp only [Prod.mk.injEq] at he
@@ -1367,6 +1375,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
         exact ⟨by rw [namesOf_cur_mem V' js _ _ (by simp [NameSet.Mem]), eS]; exact h0, hz'⟩
       rw [List.nil_append]; iexact Hr
     · have hent : V'.now.entry js go!"db" = some (.file i) := by rw [eS]; exact hi'
+      ihave Hdbk := dbKeepFS_weak (G := G) (L := atCtxD L) js hs n blank Dd $$ Hdbk
       icases dbKeepF_crashD Q (atCtxD L) (atCtxD L') (D2 ++ (D1 ++ D)) tt V' js hs n blank Dd K i hKs hent hi'
           (fun hm => hDdb i hm hent) $$ Hr Hdbk with ⟨Hdbl, Hr⟩
       obtain ⟨d', hc, hp', hdd, hsn⟩ := first_out_kept hft

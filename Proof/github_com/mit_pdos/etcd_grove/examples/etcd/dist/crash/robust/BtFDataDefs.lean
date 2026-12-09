@@ -826,7 +826,8 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
         isplitr
         · ipureintro; exact dbDurOk_rmOutO J i h n o hok
         isplitl [Hkf]
-        · iapply dbKeepF_rmOutO J i h n blank Dd o; iexact Hkf
+        · iapply dbKeepFS_retie (G := hG.goose_globalGS) (L := hG.goose_localGS) J h (rmOutHo J i h o) n blank Dd
+            (fun st ht => dbTie_rmOutO J i h n o st ht) $$ Hkf
         isplitl [Hγk]
         · iexact Hγk
         · iexact Hv
@@ -1186,7 +1187,7 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
       isplitr
       · ipureintro; exact dbDurOk_mono (Nat.le_max_left n N) hok
       isplitl [Hkf]
-      · iexact Hkf
+      · iapply dbKeepFS_of_false (G := hG.goose_globalGS) (L := hG.goose_localGS) $$ Hkf
       isplitl [Hγk]
       · iexact Hγk
       · iexact Hv
