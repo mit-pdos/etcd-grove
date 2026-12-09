@@ -1,0 +1,67 @@
+/-
+`(*membershipBackend).MustSaveDowngradeToBackend(downgrade)` (`membership.go:156-166`): the downgrade
+record's save, `cluster/downgrade := json.Marshal(downgrade)` in one write session. Until 2026-12-08 names
+only (`RaftCluster.SetDowngradeInfo`'s row of `apply.isClusterRest` trusted); since cluster-writers proved
+over its body (`Proof/.../schema/membershipBackend__MustSaveDowngradeToBackend.lean`). Lean-first (no Rocq
+counterpart).
+-/
+module
+
+public import Spec.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustSaveMemberToBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Json
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- **`mb.MustSaveDowngradeToBackend(dg)`** (cluster-writers, 2026-12-08), as
+`MustSaveMemberToBackend`'s spec: on the membership backend `mb` over the real backend `d` (`mb.be`
+read-only, `isBackend d.γB …` at the caller's batch lock `P`, the hook `f` not `nil`), under the caller's
+critical-section contract (`csContractA`: `LockInsideApply` runs the hook, `Unlock` the close), a write
+session's token (spent) and the reader's token (lent), it puts the downgrade record `dg` (read: `json.Marshal(dg)`, the
+encoding/json model's, no error, so no `lg.Panic`: `version.downgradeJson di`) as `cluster/downgrade :=
+downgradeJson di` (`apply.clusterDowngradeKey`) into a part of any
+bucket set `S` containing `cluster` (`rbPart d.γB S bk`, the writer's contents), which comes back idle
+(`rbOwnIn`: `Unlock` writes the put back into the read buffer), and returns `Post`. The `cluster` bucket
+exists (`UnsafePut` into a missing bucket is fatal) and is in the backend's table (`d.P.has
+mvcc.clusterBI`). (The close does not see
+the put: v2 §3's `csContractW` is not on `lean`; the spec states what `MustSaveMemberToBackend`'s does.) -/
+abbrev schema.membershipBackend.MustSaveDowngradeToBackend.spec : Prop :=
+  ∀ (mb : Loc) (d : mvcc.KBReal) (P : IProp GF) (f : GoFunc)
+    (Pre Q Post : IProp GF) (S : GoString → Prop) (bk : GMap GoString backend.BktData) (dg : Loc)
+    (dq : DFrac) (di : go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo) (W : IProp GF),
+  S go!"cluster" → (bk.lookup go!"cluster").isSome → d.P.has mvcc.clusterBI →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      schema.mbF go!"be" mb ↦□
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
+          #d.be : GoInterface) ∗
+      backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗ srvApi.csContractA P f Pre Q Post ∗
+      apply.bkWT d ∗ apply.bkRT d ∗
+      backend.isBackend d.γB d.P W P d.be ∗
+      backend.rbPart d.γB S bk ∗ dg ↦{dq} di }}
+    (App (Val (mb @!! go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty @!!
+      go!"MustSaveDowngradeToBackend")) (Val #dg))
+  {{ RET #(); Post ∗ apply.bkRT d ∗
+      backend.rbOwnIn d.γB S
+        (apply.bkPut bk go!"cluster" apply.clusterDowngradeKey (version.downgradeJson di)) ∗
+      dg ↦{dq} di }}
+
+end spec
+
+end EtcdGrove
+end Perennial

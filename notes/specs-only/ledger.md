@@ -25990,6 +25990,41 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `raftNode_of_StartNode.law` and of the exported `server_raft_node_start`), at `ln = some l` only. At `ln = none`,
   the solo and restart callers, nothing changes. No axiom reaches them (the collection scans them too).
 
+## 2026-12-08: cluster writers: SetVersion/UpdateAttributes/SetDowngradeInfo translated and proved
+
+- **Specs.** `membership.RaftCluster.{SetVersion,UpdateAttributes,SetDowngradeInfo}` (`api/membership/cluster.go`)
+  and `schema.membershipBackend.{MustSaveClusterVersionToBackend,MustSaveDowngradeToBackend}` (`schema/membership.go`),
+  names only until now (coordinator-E #84 7525570448: names-only by staging). The three rows of `apply.isClusterRest`
+  (`E/apply/Contracts.lean`), trusted through `clusterApplyRest` (`SnapRO.lean`), the Link laws
+  `bootClusterRows{,R}.spec` and `bootOk`'s `Hisc`, become `clusterApplyRest_of` (`ClusterLaws.lean`) over the
+  method specs. `isClusterRest`/`isCluster` keep their text.
+- **Defect (evidence: the proof).** The rows cannot be proved for every backend `d` that `clusterApplyRest`'s wand
+  quantifies over: `UpdateAttributes`' and `SetVersion`'s saves `UnsafePut` into `members`/`cluster`, which needs the
+  bucket in the backend's table (`d.P.has`; `MustSaveMemberToBackend.spec`'s premise since msm-noax), and the wand
+  gives no such fact. And `SetVersion` calls `c.versionChanged.Notify()` (`cluster.go:617-619`), which needs
+  `isNotifier` (E's approved change 1).
+- **Text change (E-approved for the notifier; the table premise is the same kind: a stronger premise of a trusted
+  wand, which removes trust).**
+  - `clusterApplyRest c`. Before: `… -∗ ⌜f ≠ func.nil⌝ -∗ (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗ roLens …`.
+    After: `… -∗ ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.clusterBI⌝ -∗
+    (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n ∗ (⌜n = null⌝ ∨ isNotifier n)) -∗ roLens …`.
+  - `clusterApplyOk c`. Before: `… -∗ ⌜f ≠ func.nil⌝ -∗ (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗ …`.
+    After: `… -∗ ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.clusterBI⌝ -∗
+    (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗ …` (the notifier comes from `clusterApplyOk_of`'s
+    premise, the field's read-only value with `isNotifier`, which `NewServer` has after `SetVersionChangedNotifier`).
+  - `bootClusterRows.spec` / `bootClusterRowsR.spec`. Before: `⊢ membership.clusterMem c … ∗ srvMembersDir c … ∗
+    clusterApplyRest c`. After: `⊢ membership.clusterMem c … ∗ srvMembersDir c … ∗ ⌜c ≠ null⌝` (the cluster not
+    nil, which `clusterApplyRest` carried and `NewServer` uses, is what is left: `NewClusterFromURLsMap`'s
+    allocation, not threaded through `bootstrapCluster`'s specs).
+  - `bootOk` (`InvBoot.lean`), `bootOkR` (`InvRestart.lean`), `bootClusterDone` (`BootParts.lean`): the clause
+    `"#Hisc" ∷ clusterApplyRest bc.cl' ∗` (resp. `c`) becomes `"%Hclnn" ∷ ⌜bc.cl' ≠ null⌝ ∗` (E-approved drop of the
+    redundant rows; the non-nil fact kept, as above). `NewServer`'s proofs take the law `clusterRestLaw.spec`
+    (`Spec/.../etcdserver/clusterRestLaw.lean`, proved, `clusterApplyRest_of`; linked `wp_clusterRestLaw`) and build
+    `clusterApplyOk` after `SetVersionChangedNotifier` (the field's notifier, from `NewNotifier`).
+  - `snap_isCluster`, `snap_backendOptsOk`, `srvSnapApplied_of_walk` (defs/proof lemmas): one more premise each, the
+    cluster buckets in the backend's table (their callers have it).
+- **Decision.** Approved by coordinator-E (#84 7525570448) for the notifier and `Hisc`; the table premise recorded
+  here for E's review with the fingerprint report.
 ## 2026-12-08 — d6 (S): txn/mvcc write specs ordered: hook, commit, End (branch `d6-a5b/2026-12-08`; coordinator-E #84)
 
 - **Spec.** `txn.csA`, `txn.putAUW`/`putAU`, `txn.delAUW`/`delAU`, `txn.txnBeginAUW`/`txnBeginAU`

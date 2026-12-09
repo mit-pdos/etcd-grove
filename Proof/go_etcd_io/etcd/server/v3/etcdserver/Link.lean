@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigCh
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext__JSONModelUnmarshal
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest__GetKey
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest__GetRangeEnd
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo__JSONModelMarshalPtr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AddMember
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AppliedIndex
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ApplyWait
@@ -175,6 +176,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftClus
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__Members
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__PromoteMember
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__RemoveMember
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__SetDowngradeInfo
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__SetVersion
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__UpdateAttributes
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__ValidateConfigurationChange
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__Version
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__updateMembershipMetric
@@ -328,6 +332,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapNewClusterNoWA
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWALFromSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWALFromSnapshotTorn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWalDirWriteable
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.clusterRestLaw
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isConnectedSince
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isConnectedToQuorumSince
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isMemberBootstrappedNet
@@ -381,6 +386,7 @@ public import Proof.go_etcd_io.etcd.pkg.v3.ioutil.NewLimitedBufferReader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isPriorityRequest
 public import Proof.encoding.json.MarshalConfStatePtr
 public import Proof.encoding.json.MarshalConfigChangeContext
+public import Proof.encoding.json.MarshalDowngradeInfoPtr
 public import Proof.encoding.json.MarshalHashKVResponsePtr
 public import Proof.encoding.json.MarshalMember
 public import Proof.encoding.json.MarshalMemberPtr
@@ -735,6 +741,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustCreateBackendBuckets
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustDeleteMemberFromBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustReadMembersFromBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustSaveClusterVersionToBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustSaveDowngradeToBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustSaveMemberToBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__readMembersFromBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.mustParseMemberIDFromBytes
@@ -856,6 +864,7 @@ public import Proof.go_etcd_io.etcd.api.v3.version.LessThan
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.MustDetectDowngrade
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.allowedDowngradeVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.isValidDowngrade
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.jenc_DowngradeInfo
 public import Proof.go_etcd_io.etcd.api.v3.version.jenc_Versions
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.New
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.NewTimeList
@@ -1031,6 +1040,14 @@ theorem DeleteRangeRequest.wp_GetKey :
 theorem DeleteRangeRequest.wp_GetRangeEnd :
     DeleteRangeRequest.GetRangeEnd.spec (GF := GF) (hG := hG) :=
   DeleteRangeRequest.GetRangeEnd.wp_proof
+
+theorem version.wp_jenc_DowngradeInfo :
+    version.jenc_DowngradeInfo.spec (GF := GF) (hG := hG) :=
+  version.jenc_DowngradeInfo.wp_proof _root_.Perennial.models_lab.jsoncodec.AppendString.wp _root_.Perennial.models_lab.jsoncodec.AppendRaw.wp _root_.Perennial.models_lab.jsoncodec.AppendBool.wp
+
+theorem version.DowngradeInfo.wp_JSONModelMarshalPtr :
+    version.DowngradeInfo.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
+  version.DowngradeInfo.JSONModelMarshalPtr.wp_proof version.wp_jenc_DowngradeInfo
 
 theorem membership.wp_jenc_Member :
     membership.jenc_Member.spec (GF := GF) (hG := hG) :=
@@ -1951,6 +1968,14 @@ theorem membership.MembersByID.wp_LessVals :
 theorem wp_NewConsistentIndex :
     NewConsistentIndex.spec (GF := GF) (hG := hG) :=
   NewConsistentIndex.wp_proof
+
+theorem membership.RaftCluster.wp_SetDowngradeInfo :
+    membership.RaftCluster.SetDowngradeInfo.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.SetDowngradeInfo.wp_proof
+
+theorem membership.RaftCluster.wp_UpdateAttributes :
+    membership.RaftCluster.UpdateAttributes.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.UpdateAttributes.wp_proof
 
 theorem membership.RaftCluster.wp_Version :
     membership.RaftCluster.Version.spec (GF := GF) (hG := hG) :=
@@ -3827,6 +3852,10 @@ theorem wp_NewRaftLoggerZap :
     NewRaftLoggerZap.spec (GF := GF) (hG := hG) :=
   NewRaftLoggerZap.wp_proof
 
+theorem membership.RaftCluster.wp_SetVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    membership.RaftCluster.SetVersion.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.SetVersion.wp_proof types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String semver.wp_MustParse semver.Version.wp_String version.wp_Cluster version.wp_MustDetectDowngrade prometheus.GaugeVec.wp_With notify.Notifier.wp_Notify
+
 theorem wp_addFeatureGateMetrics :
     addFeatureGateMetrics.spec (GF := GF) (hG := hG) :=
   addFeatureGateMetrics.wp_proof prometheus.GaugeVec.wp_With
@@ -4158,6 +4187,22 @@ theorem wp_bootstrapWALFromSnapshotTorn [ExtSemantics clockExt] [ClockSemOk] [Ha
 theorem wp_bootstrapBackendExistNamed [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapBackendExistNamed.spec (GF := GF) (hG := hG) :=
   bootstrapBackendExistNamed.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
+
+theorem schema.membershipBackend.wp_MustSaveClusterVersionToBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    schema.membershipBackend.MustSaveClusterVersionToBackend.spec (GF := GF) (hG := hG) :=
+  schema.membershipBackend.MustSaveClusterVersionToBackend.wp_proof semver.Version.wp_String backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+
+theorem encoding.json.wp_MarshalDowngradeInfoPtr [HasExt reflectExt] :
+    encoding.json.MarshalDowngradeInfoPtr.spec (GF := GF) (hG := hG) :=
+  encoding.json.MarshalDowngradeInfoPtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp version.DowngradeInfo.wp_JSONModelMarshalPtr
+
+theorem schema.membershipBackend.wp_MustSaveDowngradeToBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    schema.membershipBackend.MustSaveDowngradeToBackend.spec (GF := GF) (hG := hG) :=
+  schema.membershipBackend.MustSaveDowngradeToBackend.wp_proof encoding.json.wp_MarshalDowngradeInfoPtr backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+
+theorem wp_clusterRestLaw [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    clusterRestLaw.spec (GF := GF) (hG := hG) :=
+  clusterRestLaw.wp_proof membership.RaftCluster.wp_SetVersion membership.RaftCluster.wp_UpdateAttributes membership.RaftCluster.wp_SetDowngradeInfo schema.membershipBackend.wp_MustSaveMemberToBackend schema.membershipBackend.wp_MustSaveClusterVersionToBackend schema.membershipBackend.wp_MustSaveDowngradeToBackend api.wp_UpdateCapability
 
 theorem encoding.json.wp_UnmarshalMembers [HasExt reflectExt] :
     encoding.json.UnmarshalMembers.spec (GF := GF) (hG := hG) :=
