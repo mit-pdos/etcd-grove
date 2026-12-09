@@ -651,6 +651,34 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   `lessorTimeMuQ_finish0` for an empty map); then the old `lessorTimeMu*` lemmas and `lessorTimeMu_startP` go;
   `Expired`'s seal post with `£ 1` (`lessorTimeMuT_sealP`, a spec change). Then the server callers, the full build, the
   gates, tcb.
+- r32 (2026-12-09, step 4 session "s4lease, the swap", cont., on `lease-s4lease-swap2-wip/2026-12-09`): **`Grant`, `Demote`
+  on `lessorTimeMuT`; `lessorTimeMuT_recover` proved; `Renew` blocked; the WIP branch still does not build in full**
+  (`Renew`, `Recover`, `Promote`, and whatever else unfolds `lessorExtra` with the old share, fail at the old lemmas).
+  (1) **`lessorMtTie`** (`InvLessor`, in `lessorExtra` grouped with `lessorStopRecv lp`): `demotec` is nil, or
+  `minLeaseTTL ↦□ mt` with `0 ≤ mt ≤ 946080000`. A primary `Grant` needs it: its refresh adds `grantTTL mt ttl`, and
+  `lessorTimeMuT_grant` needs that TTL in the cap. The request is checked against the cap; `mt` was bounded nowhere.
+  `Promote` must establish it when it sets `demotec` (its `xClass` premise has `mt` in the cap). `NewLessor` and
+  `Demote` use `lessorMtTie_nil`. Ledger 2026-12-09 r32.
+  (2) **`Grant`** (spec unchanged): the `isPrimary` join carries each arm's facts. Not primary: `oa = none`, `e` zero,
+  then `lessorTimeMuT_insert_forever`. Primary: refresh posts 5/6 at `d = 0`, then `lessorTimeMuT_grant`; its
+  `epochEnded` arm is refuted by `lessorTimeMuT_ended`; `startNano ≥ 0` comes from `time.isPkgInit_startNano`.
+  (3) **`Demote`** (spec changed, ledger first): the loop uses `leaseMetaF` with the done-keys fact and
+  `lessorTimeMuX … (fun _ => True)` (`lessorTimeMuX_forever`, `_widen`). At the end, `leaseMetaF_forever`, `bigSepM_sep`,
+  then `lessorTimeMuX_demote`. The post's `epochEnded` comes from `lessorTimeMuT_nil_ended`. Its caller
+  `lessorOk_of_lessorInv` passes `none`.
+  (4) **`Renew` blocked**, a design point. `lessorTimeMuT_renew` asks for:
+  - the added TTL `if 0 < r then r else t` in `[0, 946080000]`. Under S3 and while primary the epoch is started, so
+    the wall bound must be kept;
+  - `refreshKeepLater`'s S3 posts (`hw`, `hstrip`, and `hlater` when `n` has no reading). Its spec has only the
+    `ext'` equation.
+
+  The second needs a spec change to `refreshKeepLater` (its proof as `refresh`'s). The first needs an invariant
+  "while primary, every live lease's added TTL is in the cap". Where to keep it is open:
+  - in `lessorTimeMuX` over `T`, with H4's `remainingTTL = 0` (§2.1's `Checkpoint` premise);
+  - or `leaseMeta` keeping `remainingTTL`'s bound.
+
+  `Promote` would establish it from `xClass`'s per-lease part. `Grant` keeps it with `lessorMtTie`. `Recover` is
+  not primary.
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact
