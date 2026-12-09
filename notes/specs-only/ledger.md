@@ -29049,6 +29049,44 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     non-atomic call, which the store's unpinned fresh arm cannot lend; the restart side gives them to code the same way
     (`walClosedC_split`). Robust-only (`WalStoreCrash`, `WalBornCrash`, `CompRealize`); no law text changes; outside
     theorem A's cone (importers checked).
+- **The fresh arm's probed phase (#92 H7, H7-discard, 2026-12-09; first entered as "`walFreshPin`'s checked phase is
+  two-way", corrected before any code landed).** Spec: `walFreshK`, `walRWF … none` (robust, `WalRestart.lean`).
+  Defect: `Exist`, `Unsaved` and `Discard` fix the WAL's incarnation `ic` up front, which code cannot name at the
+  unpinned fresh arm (`walRWF … none` pinned nothing, and did not exclude a pinned store); a checked pin (`w = .none`,
+  `ExistFalseOk`) cannot hold before `Exist` answers. Change: `walFreshK` gains a third arm, **probed**: three quarters of
+  `γk` at `(i, [t], b, ic)` (a one-op tag no `walRWF` pin names) and `walProbeC a i b ic w`, the WAL at rest at the
+  incarnation `i` (`walRestAt`, `b = true`) or, after `Unsaved`'s `false`/error (WT-1), the area D files at `(i, ic)`
+  (`b = false`, torn). The unpinned arm holds three quarters of `γk` at `walUnpinV` (a two-op tag) and `walRWF … none` the
+  last quarter (until then `True`), so that code's unpinned witness refutes a pinned or probed store (`walStoreF_probe`).
+  `walFreshPin` and `walRWF`'s signature unchanged. Robust-only; outside theorem A's cone (20 importers of
+  `WalRestart.lean`, all under `robust/`). Decision: approved by the H7 lead (2026-12-09).
+- **`wal.ValidSnapshotEntries.tornLawF.law` (#92 H7, H7-discard, 2026-12-09).** Spec: a new named hypothesis (robust,
+  `WalFreshOps.lean`), the fresh store's analogue of `tornLawL.law`. Defect: at area D's files (history `[]`), the VSE
+  spec's torn arm (`ValidSnapshotEntries.lean:70-74`) admits torn records `os` mirroring any ops of the pre-history `H0`
+  beyond `d.H`, so a nonzero-index snapshot pair (a torn `.snap` followed by a torn state committing it) is not excluded,
+  though Go excludes it: `SaveSnapshot` fsyncs its record before returning (`wal.go`, `SaveSnapshot` → `w.sync()`) and
+  raft's `SaveSnap` precedes the next `Save` (`etcdserver/raft.go`), so a state record written after a snapshot record
+  finds it durable (`d.H ≠ []`, not area D); a torn snapshot record with no later state is filtered (index > commit 0).
+  Change: the law, a hypothesis (never an axiom): at area D's files, `ValidSnapshotEntries` errs or returns only pairs
+  at index 0, the files given back. Discharged with `tornLaw` and `tornLawL` by a VSE spec strengthening (the torn arm
+  with the write order), a separate helper's. Decision: approved by the coordinator via the H7 lead (2026-12-09).
+- **Gap 4: `Exist`'s `false` at an unnamed unsaved WAL (#92 H7, H7-discard, 2026-12-09; ruling (b)).** Specs:
+  `walExistF.law`'s false arm (FCORE, `BootFirstComp.lean:158-159` at `c8fb550aef`), `walFreshPin`'s checked phase
+  and `walStoreF_rename` (robust, `WalRestart.lean`, `WalCreateOps.lean`). Defect: `Exist` answers `false` on a fresh,
+  unnamed WAL (`wal.ExistFalseOk`, `Exist.lean:35`; `Create` renamed, its parent fsync lost, `wal.go:227/:269`), which
+  the store holds at `walRepC`'s `[]` arm 1 with the abstract state `.made md [] 0`; the false arm's post demanded
+  `.none`, and moving the state back needs `X (.made md [] 0) → X .none`, which a generic payload `X` lacks. Change:
+  the false arm's post allows `w' = .none ∨ ∃ md, w' = .made md [] 0`; `walFreshPin`'s checked phase widens to the
+  same (at `.made md [] 0` the view is the unnamed WAL `some d` with `d.metadata = md`, so the pin still gives
+  `walRepC a w` at rest); `walStoreF_rename` starts from any checked `w0` and takes `Q w0 ==∗ Q (.made md' [] 0)`;
+  FCORE's `X`-update premise takes the same `w0`. The A-cone check (read-only): `phaseOk` (`Abs.lean:136-143`, read by
+  `memberInvR`, `MemberInv.lean:60`) distinguishes `.none` from `.unsaved md`, in the benign direction: `.unsaved` is
+  `True` at every backend phase, `.none` demands `preCreate D` at `.stage D`; (b) keeps `.unsaved`, so no obligation
+  arises; `walAbsCrash` keeps the distinction; no other A-cone consumer reads it. **With the WAL unnamed at
+  `k = .unsaved`, `phaseOk` gives nothing, so the "backend blank or meta-only" fact comes only from `walRepCF` arm 1's
+  `walNamed ∨ phaseOk C .none b` (gap 5's ruling (b)), and `hNoWal` reads it from there. Arm 1 must not be simplified
+  away.** Follow-up (c): map an unnamed `.made md [] 0` to `.none` in `walAbsCrash` when A's cone is next opened.
+  Decision: (b) approved by the coordinator via the H7 lead (2026-12-09).
 - **`walFreshPin`'s checked phase is two-way: checked or probed (#92 H7, H7-discard, 2026-12-09).** Spec: `walFreshPin`
   at `b = true` (robust, `WalRestart.lean`). Defect: `Exist`, `Unsaved` and `Discard` fix the WAL's incarnation `ic`
   up front, which code cannot name at the unpinned fresh arm (`walRWF … none`); and at a named blank WAL (`Exist`
@@ -29114,3 +29152,61 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   before the birth: it moves only in born-generation steps (the lower bounds' consumers, `dataBoot_born`'s export,
   `bornCerts`' `snapOk` and an image's removal, are all born-side). No law consumes it (no witness row). Decision:
   accepted by the coordinator via the H7 lead (2026-12-09).
+- **D13 (2)/(3): the revival's take over the data store, and the client's image law (n2os, 2026-12-09).** Spec:
+  `dataSnapTake`, `dataImgG_parts`, `dataImgRec.law` (`robust/DataRestartOpen.lean`), witness `dataImgRec_srvImageM`
+  (`dist/crash/robust/CompLaws.lean`). (2): `snapDir_take` at the store's `snapHandle` (the invariant at the body's
+  token), with the caller's removal counter; `snapDirInvB` takes no `snapDirOpen γl`, so the ruled `snapDirOpen` conjunct
+  on the post-prefix bodies is not needed and was not added (my D13 sketch's gap was wrong). (3), narrowed from the
+  approved statement: `dataImgRec.law cl := ∀ j Dj, j ≠ 0 → cl.imgC j Dj ⊢ ⌜dbLive Dj ∧ cl.idx Dj = uint.nat j⌝`.
+  Defect of the unnarrowed form: at `j = 0` the certificate's `metaIs Dj (0, _)` stores no consistent-index key
+  (`encMeta 0 = none`), so it gives no `meta` bucket; the revival's `j` is above the WAL snapshot's index
+  (`bootRevTake`'s `j > i`), so the premise costs the caller nothing. Evidence: `srvImageM_meta`
+  (`SnapTakeRestart.lean`:33), `metaIdxOf_encMeta` (`BackendKeep.lean`:61), witness proved. Decision: (2) and (3)
+  approved by the coordinator via the H7 lead (2026-12-09); the `j ≠ 0` narrowing is reported to the H7 lead.
+- **The pre-birth window's chain, (c′) → (D) → (2′) → (2″) → (E1), and piece 1 removed (n2os, 2026-12-09; superseding
+  the entry "(c′)'s pre-birth ties, superseded in part by (D)" and its amendment's `DataCl.γc`/`dataFirstKB.law` part).**
+  The question: a crash of a first start that loses `db`'s name (`dataDbOpened`'s `pendNamed`, before the `e` flip to
+  `.moved`) must leave the abstract `db` empty (`dataGoneTie`), while the backend's commits move it past `∅`. Each step
+  and why it fell, so nobody walks it again:
+  * **(c′)** relax the pre-birth ties to the class `bkPreImage` (`∅` or meta-only). Fell: it cascades into the crash
+    outputs (`dataSnapDbIdle`, `dataKBLeft`, `first_out_kept`), and `dataBirthCrash`'s refutation of the name-lost arms
+    at a pending birth then needs `¬ bkPreImage` at `phaseOk (.pending _)`, which nothing supplies (checked against today's
+    `srvKBF` and F12's: `logs/m0/cprime-check.md`) and which would have to enter `phaseOk` (Abs, theorem A's cone).
+  * **(D)** exact ties, a durable-name step at `Open`'s return, and the client's `wal.Create` one-shot `DataCl.γc` with
+    `dataFirstKB.law` (payload a pre-image while `γc` is pending; witness `dataFirstKB_srvKBF`). Fell twice over: the
+    durable-name input (`durNamed`) has no provider in the main tree (`srvKeepFirst_flipE`'s hypothesis has no call
+    site); and a life-long `DataCl.γc` is wrong, since the one-shot is per first-start attempt (an unsaved WAL is
+    discarded and the start redone, `bootstrap.go:76-101`; the main tree's `SrvKN.γc` is per slot). (k2), a per-attempt `KBf γc`, was ruled
+    and never written; retired by the coordinator. Its counterexample (an earlier attempt's synced mvcc payload carried
+    into the next `.first`, beside the new attempt's pending `γc`) no longer bites: dropped at the removal (W1).
+  * **(2′)** refute the name-lost arms at a pending birth by the `wal.Create` one-shot's shot carried in `bornCerts`.
+    Fell: `bornCerts` (`compX`, `CompRealize.lean`:205-210, under the life-long `memberInvR`) can name only life-long
+    ghost names, not a per-attempt one.
+  * **(2″)** a life-long resettable flag `γcw` ("`wal.Create` succeeded this attempt"), its halves on the data side and
+    in `bornCerts`, refuting the tolerant arms at `false`. Fell: the tolerant arm arises from a name lost in `.opened`,
+    and without the durable-name fact the body can stay in `.opened` past `createEnd` (the `e` flip needs `durNamed`), so
+    a tolerant arm with the flag `true` is reachable in the model; and a half held by code between `createEnd` and the
+    first `Save` is lost at a crash.
+  * **(E1), approved (the coordinator via the H7 lead):** exact ties (today's text, unchanged), no class, no flag. The
+    one missing fact is an M5 obligation: bbolt's `fdatasync` commits `db`'s creation entry. Both (D) and (2″) needed it;
+    with it `dataGoneTie`'s own create-entry obligation (DataRep, its docstring: the commit step raising `n` past the
+    create entry) holds, and the `.opened → .moved` step gets its durable name.
+  Removed (E1 makes them dead; nothing used them): `DataCl.γc` and `dataFirstKB.law` (DataRep), the witness
+  `dataFirstKB_srvKBF` (CompLaws), their SCAFFOLD rows; the leaves importing DataRep build on the VM. (k2)'s `KBf`: retired
+  (it existed only to state `dataFirstKB.law` per attempt). `CoupleCtx.preCreate := bkPreImage` (M5) stays: `freshTie`'s
+  pre-`wal.Create` closure uses it, not the ties.
+- **M5 obligation (E1): bbolt's `fdatasync` commits `db`'s creation entry (n2os, 2026-12-09).** At `init`
+  (`db.go:761`/`:770`) and at each commit (`db.go:312`; bbolt pin `8ca0aa7c04`, project `bbolt`), through the translated
+  `fdatasync` (`Proof/go_etcd_io/bbolt/fdatasync.lean`), under the Fs model's measured rule that a file's `fsync` commits
+  its creation (`OsState.commitCreated`, `GooseLang/Ext/Fs/Impl.lean:761`, `CreatesFile` :757; evidence
+  `examples/osfs/semantics/meta_file_fsync.go:9-21`, indexed in `doc.go:82-84`). Discharges `dataGoneTie`'s
+  create-entry obligation and the `.opened → .moved` durable name (beside `srvKeepFirst_flipE`'s `durNamed` hypothesis,
+  `SrvKeepFlipE.lean:438`). SCAFFOLD's row "(E1) `db`'s creation entry". Owner: M5.
+
+- **Supersedes "M5 obligation (E1)" (H7, 2026-12-09, PI ruling).** `fsync(2)` does not guarantee a file's directory
+  entry is durable, so the Fs model's `OsState.commitCreated` at a file `fsync` is a bug in our semantics; a separate lead
+  removes it (scope, Fs fix, `issues/` entry, re-proofs). E1's obligation is then false in the model. Instead, the fork adds
+  an explicit `member/snap` directory fsync after `OpenBackend` ((D)'s shape, Go doing the sync); `dataGoneTie`'s
+  create-entry obligation and the `.opened → .moved` durable name come **from the fork's dir fsync (pending)**: exact Go
+  line and hashes to follow. Nothing reverted; ties stay exact; no new work builds on `commitCreated`. SCAFFOLD's (E1) row
+  and its DataRep definition-change note are marked accordingly.

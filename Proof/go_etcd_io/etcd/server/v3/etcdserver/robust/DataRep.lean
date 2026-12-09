@@ -305,10 +305,6 @@ structure DataCl (GF : BundledGFunctors) where
   KBat : ∀ (Dl Dc D : backend.Data), D = Dl ∨ D = Dc → KBc Dl Dc ⊢ KBc D D
   /-- the member's lifecycle context (`phaseOk`'s, `freshTie`'s) -/
   C : CoupleCtx
-  /-- ((D), n2os, 2026-12-09) **The first start's `wal.Create` one-shot** (the client's `SrvKN.γc`, O4's): pending
-  (`dghostVar γc (DFrac.own 1) none`) until `wal.Create` succeeds, shot (`DFrac.discard (some key)`) by the member-level
-  `createEnd` step (as `srvKeepFirst_createEnd`); while pending, the payload is a pre-image (`dataFirstKB.law`). -/
-  γc : GName
 
 /-- **The component's private sub-states** (see the file header). -/
 inductive DataPh
@@ -424,23 +420,6 @@ theorem dataKBLeft_out (cl : DataCl GF) {d d' : DataAbs} (h : d'.db = d.db ∨ d
   · iintro -; iapply dataKBLeft_gone cl h
 
 end kbleft
-
-section firstKB
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-
-/-- ((D), n2os, 2026-12-09; ledger "(c′)'s pre-birth ties, superseded in part by (D)") **The payload before `wal.Create`
-is a pre-image** (`CreateMetaBucket`'s meta bucket alone, or nothing): with the client's `wal.Create` one-shot pending,
-its payload on the backend's two data is in `bkPreImage`, the first start's backend class (`CoupleCtx.preCreate`'s at
-M5). A law on the client, discharged at M5: at dist's payload `srvKBF kp` with `γc := kp.γc` it is `srvKBF`'s case split
-(`srvKBF_openLeftLaw`'s, `MemberBackendF0I.lean:99`; witness `dataFirstKB_srvKBF`). Go (94728676f): `CreateMetaBucket`
-(`bootstrap.go:319`) writes the meta bucket alone; the boot defrag (`:320-321`) copies every bucket (`backend.go:836`,
-`:842`); `mvcc.New`'s commits (`server.go:367`) come after `wal.Create` (`bootstrap.go:871`). -/
-abbrev dataFirstKB.law (cl : DataCl GF) : Prop :=
-  ∀ Dl Dn : backend.Data, cl.KBc Dl Dn ∗ dghostVar cl.γc (DFrac.own 1) (none : Option SrvOpenKeyT) ⊢
-    ⌜bkImage.bkPreImage Dl ∧ bkImage.bkPreImage Dn⌝
-
-end firstKB
 
 /-! ## The rows -/
 

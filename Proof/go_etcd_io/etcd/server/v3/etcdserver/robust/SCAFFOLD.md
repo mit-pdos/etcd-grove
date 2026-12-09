@@ -620,7 +620,7 @@ running) and `memberInvR` (at `compX`). Theorem A' and the facade are unchanged:
   | `I_comp_boot_fresh` | (2) `.fresh` | n4b (WAL fresh side) + n2os (data `first`, `isDataStore`'s allocation) |
   | `I_comp_boot_image` | (2) `.image w` | proving-2 (`RestartLaws.lean`) |
   | `I_comp_crash` | (3) | n4 (assembly, branch `robust-scaffold-crash`), over n2os's `dataBody_crash`/`dataBirthCrash.law`, n4b's closed crash, n4's `WalBornCrash` |
-  | `I_comp_restCrash` | (5) | H7-restcrash, 2026-12-09: `.image` arm **proved** (`I_comp_restCrash_image`: `compRestCrash_rowsI` + `compRestD_crash`, credit-free after the law's £1 strips the later; over the existing `compWalA_crash.law` and the receipt bound, both already `I_comp_laws`' inputs; no new law). `.fresh` arm proved but for one inner `sorry` (`I_comp_restCrash_fresh`, 2026-12-09: `memberWal_crashLeftR` with the row `walRestRow_crash` from `walRepCF`'s phase, or `memberWal_crashTorn` at the torn files arm (area D, `walAreaTornAK`); the data by `dataIdleFresh_crash12`; the rows by `osPathS_root` and `permRest_take`; the prefix invariant by `compRestF_crash` over `idIssueCrashStart`): `hData3` (`member/snap` present: D11's `snapDirRawNA`) |
+  | `I_comp_restCrash` | (5) | H7-restcrash, 2026-12-09: `.image` arm **proved** (`I_comp_restCrash_image`: `compRestCrash_rowsI` + `compRestD_crash`, credit-free after the law's £1 strips the later; over the existing `compWalA_crash.law` and the receipt bound, both already `I_comp_laws`' inputs; no new law). `.fresh` arm **proved** (`I_comp_restCrash_fresh`, 2026-12-09: `memberWal_crashLeftR` with the row `walRestRow_crash` from `walRepCF`'s phase, or `memberWal_crashTorn` at the torn files arm (area D, `walAreaTornAK`); the data by `dataIdleFresh_crash12` (no `member/snap`, the data directory's call permission kept) or `dataIdleFresh_crash3` (`member/snap` present: the permission to the snapshot directory, the durable spine kept, (α)'s right arm; `snapDirRawNA` across the crash at an empty authority allocated there); the rows by `osPathS_root` and `permRest_take`; the prefix invariant by `compRestF_crash` over `idIssueCrashStart`). (5) is sorry-free |
   | `I_comp_newServer_fresh` | (4) `.fresh` | n4 / M4 (needs `P.dirC`) |
   | `I_comp_newServer_image` | (4) `.image w` | proving-2 (`RestartLaws.lean`) |
 
@@ -721,6 +721,11 @@ Sorries:
     **obligation on the unwritten open step** (established at `∅` for a created file, from `first`'s tie for an
     existing one) and on the commit step (`n` raised past the create entry by `init`'s file sync; if the `fdatasync`
     spec gives no `osCommitLb` covering the create entry, that is a gap in the open step, not in this law).
+    **Superseded 2026-12-09 (PI ruling)**: a file `fsync` does not make its directory entry durable (`fsync(2)`), so
+    `OsState.commitCreated` at a file sync is a bug in our Fs semantics, being removed by a separate lead. The
+    `.opened → .moved` step's durable name (and the commit step's create entry) is **from the fork's dir fsync
+    (pending)**: an explicit `member/snap` directory fsync after `OpenBackend`, (D)'s shape with Go doing the sync. Exact
+    Go line to come; ties stay exact; no new work builds on `commitCreated`.
   - (M2, 2026-12-09) `dataBody_crash_first`, `_moved`, `_run` proved. Shared lemmas (DataCrash.lean, all proved):
     `dataClA`/`dataClA_claims` (route (A)'s halves before the move: on `js` only `db`), `dataClM`/`dataClM_claims`
     (after it: nothing on `js`), `dataHB_snap`/`dataHB_bk` (a pinned handle out of the registry, a later credit),
@@ -1066,9 +1071,9 @@ has to be built when the caller is.
 | `compWalNone_of_freshA`, `compGeo_intro`, `compDataIdle_fresh`, `compLife_alloc`, `compWalAreas_upd`, `osNames_walA` (CompFirst; H7-first) | `I_comp_first_X` (proved) | the proved caller builds every premise from the first start's own resources: `walAreaFreshA` and the data directory's whole empty claim from `memberAreasFresh0` (`compWalAreas_upd` over the share's `fsStartResG` and `ServerStart`'s `FsInit`/`etcdWalAreasInit`), the geometry from those facts and `dirFits_memberDataDir`; `compLife_alloc` takes none |
 | `I_comp_first_X` (CompFirst; H7-first, 2026-12-09) = `I_comp_first` (CompLaws) | `I_comp_laws` (no caller yet; `I_slot_laws`'s twin) | premises `Hd`, `Hauth`, `Hrb` are A′'s own (`Hd`, `Hcls.1`, `hb`, as `I_slot_laws` gets them at `SlotRealize.lean:848`); `compWalA_first.law` is named (below). Its output `compDiskF` at its first arm is the witness owed to `compCrash_open`/`walRepR_closed_crashA`'s `walAreaInv a` (now produced). **Open**: `compWalA_first.law` |
 | `compWalA_first.law` (CompFirst; gap 3, M5 list, beside `compWalA_crash.law`) | `I_comp_first_X` | a law on `P`: at every generation, an area whose root is a root and whose directory is `srvWalDirOf cfg.DataDir'` is `P.walA`. Satisfiable at the `P` M5 builds iff `P.walA` is the area's geometry, which `compWalA_crash.law` also asks. **none yet**. Owner: M5 (whoever instantiates `CompP`) |
-| `dataFirstKB.law` (DataRep; (D), n2os 2026-12-09, coordinator-approved; ledger "(c′)'s pre-birth ties, superseded in part by (D)") | the first open's KB steps in `.first`/`.opened` (to be written: (D)'s arms) | a law on the client (`P.cl`), **M5 discharges it at `srvKBF` by the case split of `srvKBF_openLeftLaw`** (`MemberBackendF0I.lean:76`/`:99`); O4 (`srvOpenLeftLaw`) is already proved there, so the M5 owner discharges this one by the same split, not by pointing at O4. Witness: **`dataFirstKB_srvKBF`** (CompLaws, proved: `cl.KBc = srvKBF kp`, `cl.γc = kp.γc`). Go (94728676f): `CreateMetaBucket` (`bootstrap.go:319`) writes the meta bucket alone; the boot defrag (`maybeDefragBackend`, `bootstrap.go:320-321`, `:360-376`; `Defrag`, `backend.go:497`) copies every bucket (`defragdb`: `CreateBucketIfNotExists`, `backend.go:836`; every key `Put`, `:842`) and `finishDefrag` syncs the copy (`:581`), renames it over `db` (`:591`), syncs `member/snap` (`:599`) and reopens (`:603`): the class is kept; `mvcc.New`'s commits (`server.go:367`) come after `wal.Create` (`bootstrap.go:871`), where `γc` is shot (`srvKeepFirst_createEnd`, `SrvKeepCreateEnd.lean:269-271`). Owner: M5 |
-| `DataCl.γc` pending in `.first`/`.opened` (DataRep; (D)) | `dataBody_crash` (a crash before the flip keeps it pending: to be written with (D)'s arms) | the member-level code step at `createEnd` (compK's code side, beside `walStoreF_createEnd`) takes it out of the data body and shoots it, as `srvKeepFirst_createEnd` does. **none yet** (step to be written). Owner: n2os |
-| (D)'s durable-name step: `Open`'s post gives `nameCrash h J "db" (durNamed i0)` (M5 obligation, beside `srvKeepFirst_flipE`'s hypothesis, `SrvKeepFlipE.lean:438`) | the scaffold's `.opened` arm's move from `pendNamed` to `durNamed` at `Open`'s return; the main tree's `srvKeepFirst_flipE` (no call site yet) | **an obligation, not discharged**: today `Open.spec` (`Spec/go_etcd_io/bbolt/Open.lean`, proved by `Open.wp_proof`, `Proof/go_etcd_io/bbolt/Open.lean`; bbolt translated with its bodies, project `bbolt`, the fork's `8ca0aa7c04`) exports no `durNamed`. It rests on (1) bbolt's `fdatasync`s of a writable open (`db.go:312`) and of `init` (`db.go:751-772`, `:761`, `:770`) at the pin, proved code; (2) the Fs model's `Fsync` step committing the file's creation, `OsState.commitCreated` (`GooseLang/Ext/Fs/Impl.lean:761`, `CreatesFile` `:757`), configuration C's trusted semantics, its evidence `examples/osfs/semantics/meta_file_fsync.go:9-21` (measured; a file that survived an earlier crash has a durable name already). Nothing fsyncs `member/snap` after `db`'s creation (only defrag `backend.go:599`, `OpenSnapshotBackend` `storage/backend.go:75`, `SaveDBFrom` `snap/db.go:67`/`:80`), so the name's durability is the file-fsync rule's. Owner: M5 |
+| `dataImgRec.law` (DataRestartOpen; D13 (3), n2os 2026-12-09, coordinator-approved, narrowed to `j ≠ 0`; ledger "D13 (2)/(3)") | the revival's take's continuation (proving-2's `dataRevTake`, for `dataRecLaw`'s `hDs` and, with the caller's `idx D ≤ j`, `hidx`) | a law on the client (`P.cl`), **M5 discharges it at `srvImageM`**. Witness: **`dataImgRec_srvImageM`** (CompLaws, proved: `cl.imgC = srvImageM γ`, `cl.idx = metaIdxOf`; `srvImageM_meta`'s `metaIs` puts `encMeta j ≠ none` under `meta`'s consistent-index key, `metaIdxOf_encMeta` reads `j`). `dataKBRen` is not part of it: the member-level caller builds it with `srvKBWF_move` and its own `monoNatLbOwn γq`, as `srvBkRow_renameStep` (`KBStep.lean:211-234`). Owner: M5 |
+| `dataSnapTake`, `dataImgG_parts` (DataRestartOpen; D13 (2), n2os 2026-12-09) | proving-2's `dataRevTake` (`bootRevTake` over `isDataStore`) | proved: `snapDir_take` at the store's `snapHandle` (`snapDirInvB` needs no `snapDirOpen`, so no body change), the caller's counter `R` refuting `dataRmG cl g j` and raised past it (M5: `snapRmM_take`, as `srvSnapTake`); the image's facts `dataRegAt c j Dj ∗ cl.imgC j Dj` |
+| (E1, **superseded 2026-12-09**: false once `OsState.commitCreated` is removed, PI ruling; the durable name is **from the fork's dir fsync (pending)** after `OpenBackend`) `db`'s creation entry committed by bbolt's `fdatasync` (M5 obligation; ledger "(c′) → (D) → (2′) → (2″) → (E1)") | `dataGoneTie`'s create-entry obligation (DataRep, the commit step raising `n` past the create entry; the `.opened → .moved` step's durable name, beside `srvKeepFirst_flipE`'s `durNamed` hypothesis, `SrvKeepFlipE.lean:438`) | **M5**: bbolt's `fdatasync` at `init` (`db.go:761`/`:770`) and at each commit (`db.go:312`, pin `8ca0aa7c04`), through the translated `fdatasync` (`Proof/go_etcd_io/bbolt/fdatasync.lean`), commits the file's creation entry under the Fs model's measured rule (`OsState.commitCreated`, `GooseLang/Ext/Fs/Impl.lean:761`; `examples/osfs/semantics/meta_file_fsync.go:9-21`, indexed in `doc.go:82-84`). No lemma yet. Owner: M5 |
 | `CoupleCtx.preCreate := bkPreImage` ((D); `bkImage.bkPreImage`, `BootLeft.lean:343`, the one pre-birth class) | `phaseOk`, `freshTie` (at `P.cl.C`) | M5 instantiates `P.cl.C` with it (no `dbBlank`). Owner: M5 |
 | `compWalStore_first`, `compMemberInv_first`, `compCodeRows_first`, `compLeft_split` (CompFirst; H7-first, boot's `.fresh` building blocks) | no caller (`I_comp_boot_fresh`, `sorry`) | premises are `compDiskF`'s at `I_comp_first_X`'s output: `walRepC a .none` and a `walFresh` half at `k = .none` (not pending), the other half and `dataFresh ½ .absent` at `phaseOk` (proved there), and `compX.unborn` = `slotProtoF`'s `raftState init` and snapshot map; `compCodeRows_first`'s `compRestF`/`slotProtoF` are `I_comp_first_X`'s output, `bootMarshal` the slot's `hm` law (as `slot_boot`), `memberClOk` A's `hok.1`; it gives `slotProtoF` back whole (`memberBoot` frames it). **none yet** as a composed caller; `I_comp_boot_fresh` waits on `dataBootF` (the data helper) and P-C6 |
 | `memBootFK.law` (CompLaws; gap 3, `memBootF`'s custody half, finalized 2026-12-09 after P-C6's rulings) | `I_comp_boot_fresh` (`sorry`) | premises: the WAL area's leftovers `compLeftAK` (`compDiskF`'s last disjunct less the crash token, which goes to the store, and the data rows, which go to `dataBootF`), `nodeBoot` and the registry and vacancy (`compCodeRows_first`'s returned `slotProtoF`), `walRWF … none` (`compWalStore_first`'s output), `dataCodeF` (`dataBootF`'s output). Not `raftState init`/the snapshot map (P-C6 point 2). **none yet**: proving-2's `compK` `.fresh` arm (P-C6) is its discharge. Owner: proving-2 |
@@ -1082,6 +1087,7 @@ has to be built when the caller is.
 | `I_comp_newServer_fresh` (CompLaws) | `I_comp_laws` | **stays `sorry`, not proved vacuously** (the H7 lead, 2026-12-09): at today's `compPK` its `.fresh` premise is `False`, so any proof would be vacuous. Waits on P-C6 |
 | `compSWAlloc.law srvK SW` (RestartComp:465; P-C6, M5 custody law beside `compSrvCrash.law`, coordinator 2026-12-09) | `memBootFK_compPK` (RestartGlue:407) | a law on `compPK`'s parameters: at a first start's boot, a fresh `γs` with the keep slot `srvK L N γs` at its "before `newRaftNode`" arm, `token γs` and code's writer `SW L γs`, under `⊤∖memberRobustN`. Satisfiable at the `srvK`/`SW` M5 builds iff the slot's own allocation (the main tree's keep slot before `newRaftNode`, `srvFirstPend`'s arm, SrvKeep.lean:510-525) is an update with no premise. **none yet**. Owner: M5 (whoever proves `specCaseComp (compK)`, with `compSrvCrash.law`) |
 | W1's removal window: `dataWinTie`, `freshTie_crashW`, `dataFirstLife`'s window arm, `dataCarryWin`/`dataCarryAt`, `dataCarryWin_norm` (DataRep, DataCrash; H7-d11 2026-12-09, robust-w1-d11) | `dataBody_crash_first` (proved, through `dataCarry_first`/`dataCarryWin_of`); `dataCarryWin_norm`: no caller (`I_comp_crash`, `sorry`) | **`dataWin_crash_witness`** (Witness.lean): at every not-pending phase and stage it admits, the window's state meets `dataWinTie`, both crash outcomes (`db` gone, `db` back at `D`) occur and each keeps a stage at which `phaseOk` holds; the next boot's removal runs again from either. The window's producer (the removal step at the unlink, lending `compPendK`'s half): pending, H7-d11 (with `dataRemoveF.law`, after MR8) |
+| `wal.ValidSnapshotEntries.tornLawF.law` (WalFreshOps; OPEN, a hypothesis, never an axiom; H7-discard 2026-12-09; ledger "`wal.ValidSnapshotEntries.tornLawF.law`"; for M5 with `h_tornLaw` and `tornLawL`) | the VSE fact for `walTornF.law`'s `haveBackend` (D11 helper), not yet wired | **believed true, not proved.** Index-0 form: at area D's files (`walFilesFactsC id cid σ []` over lent rows) VSE errs or returns only pairs at index 0. The W-SYNC argument: an unsynced snapshot record is the history's last non-zero op, because `SaveSnapshot` holds `w.mu` from its write until its `sync` or `cut` (`wal.go`, `SaveSnapshot`), and raft's `SaveSnap` precedes the next `Save` (`etcdserver/raft.go`); so at an empty durable history a torn snapshot record has no later state record to validate it, and VSE filters it (index above commit 0). The apply thread's `SaveSnapshot` (`CreateSnapshot`) needs applied entries, which a blank durable WAL at a first start does not have. The general write-order form ("a state written after a snapshot record finds it durable") was **retracted**: counterexample in `logs/h7/vse-wo/scope.md` (unsynced `Save(c1)`, `Save(c2 ≥ i)`, then `SaveSnapshot(i)`; a crash tears `c1`, and VSE returns `i`). The M5 choice between W-SYNC and the certified form (`snapSaved ∨ ≤ backend`) is recorded in the plan by the VSE helper. Owner: M5 |
 - **D7, done (lead's option (1), 2026-12-09).** A born store's backend is live, `dbLive D` (`Abs.lean`: the `meta`
   bucket present; `dbLive_ne : dbLive D → D ≠ ∅`, all `dataBoot_born` uses, to refute the torn `init`). `phaseOk`'s pending
   arm and `freshTie` are at `dbLive` (were `D ≠ ∅`, D1b); the born carry keeps `⌜d'.db = some D ∧ dbLive D⌝`; the born
@@ -1278,6 +1284,10 @@ Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
     prove it is `notes/vse-torn-post.md`. Evidence: etcd's write order. rafthttp's `SaveDBFrom` (`.snap.db`) comes
     before raft's `SaveSnap` (the WAL snapshot record). The apply thread's `KV().Commit()` comes before
     `CreateSnapshot`/`SaveSnap`. `ReleaseSnapDBs` removes only dbs below a synced snapshot's index.
+  * **OPEN LAW `wal.ValidSnapshotEntries.tornLawF.law`** (`WalFreshOps.lean`, H7-discard 2026-12-09; a hypothesis,
+    never an axiom; for M5 with `h_tornLaw` and `tornLawL`). The fresh store's analogue of `tornLawL` at area D's files
+    (durable history `[]`): VSE errs or returns only index-0 pairs. Believed true, not proved (W-SYNC); see its row
+    under "Non-vacuity witnesses".
   * Files forms: `Fw := bootFwL (walRW …) (store ∗ walAreaInv a) o a o.ic σ o.Hs`, `FwT := bootFwT …` (the same with
     `walTornI a.dir o.iw`), `Ph := snapDirInvB (snapDirOf dd) γd img Rm`, `Tk := snapSaved γd`.
     `specFilesAt_lentT`/`specFilesAt_storeR` and `bootRestartG.backend_ofS` give `specRestartAtM false`.
@@ -1297,13 +1307,19 @@ Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
 
 ### A-cone cleanup: one sketch when theorem A's cone is next opened (F12 or M5)
 
-Each item changes a definition in `robust/Abs.lean` (theorem A's cone), so none is done now; the list is kept here, in
+Each item changes a definition in theorem A's cone (`robust/Abs.lean`, or the keep slot's `SrvKeep.lean`), so none is
+done now; the list is kept here, in
 one place, to be taken as a single sketch to the coordinator (2026-12-09).
 
-- **Gap 4 (c): an unnamed blank WAL crashes to `.none`.** `walAbsCrash` (Abs.lean:51) maps `.made md H m` only to
-  `.made md (H.take j) j`. A crash after `wal.Create`'s rename but before its parent's fsync leaves `.made md [] 0`
-  with no durable name, which no Go reader tells from `.none`. Ruled (b) instead (`walExistF.law`'s false arm keeps
-  `w' = .none ∨ .made md [] 0`; `phaseOk` at `.unsaved` is the weaker obligation). (c) is the more honest abstraction.
+- **The abstract `.none` vs an unnamed or clean blank WAL on disk (gap 4 (c) and the lens corner, one question).**
+  Two sides. (1) `walAbsCrash` (Abs.lean:51) maps `.made md H m` only to `.made md (H.take j) j`: a crash after
+  `wal.Create`'s rename but before its parent's fsync leaves `.made md [] 0` with no durable name, which no Go reader
+  tells from `.none`. (2) The keep slot's `walNoSaveF0I` (SrvKeep.lean:77-80) has a third disjunct `⌜blank = false⌝`
+  with no name fact, so `walRep_crash` at `.none` (WalStoreCrash:120-160, `walDiskAt_crash_clean_keep0`) keeps a clean
+  blank WAL under abstract `.none`. Ruled meanwhile: gap 4 (b) (`walExistF.law`'s false arm keeps
+  `w' = .none ∨ .made md [] 0`; `phaseOk` at `.unsaved` is the weaker obligation) and lens option (a)
+  (`walUnsavedLensF.law` allows `w.fresh? = some .none`). One sketch: make `.none` mean "no WAL a reader sees" on both
+  sides; ledger entries "Gap 4" and the lens corner.
 - **W3: a `DbFresh.removing D` phase.** With `phaseOk k (.removing D) ↔ k unsaved`, `dataCarry`'s phase-blind
   `∀ k` clause holds across `removeBackendDurably`'s unlink-to-sync window with no custody. Ruled W1 instead (the
   generation's `walNoPendG` half lent to the data window, returned at the sync).
@@ -1325,9 +1341,36 @@ one place, to be taken as a single sketch to the coordinator (2026-12-09).
     `T.Wh ∗ S.Fx0` → bootstrapBackend(true) → `T.Wh1 ∗ S.Fxh` → IsDirWriteable → `T.Wh2 ∗ S.Fxh2` →
     bootstrapWALFromSnapshot does not return; `S.Fxh2` = wp_filesLentG's data-side pre; no `bkPreImage` on `Fx0`, F12),
     `walDiscardF.law T` (`T.Wu` → err, or the false arm's state);
-  - data side (n2os or ours): `BtFData.ok S`, `dataRemoveF.law S`.
+  - data side (n2os or ours): `BtFData.ok S`, `dataRemoveF.law S T`, `dataDiscardUpdF.law S` (MR8 below).
 - walExistF.law, first stated with only the #false post, was false (named-WAL disjuncts force true, proving-3 #92 7562534622); restated in the two-arm form.
 - op 2 (`walUnsavedF.law`), first stated one-armed, was false at WT-1 (#92 7562655228); restated two-armed, WT-1's arm
   ending in `Fatal` (`walTornF.law`); then made joint over `(S, T)` (the backend step needs `S.Fx0`).
 - `walExistF.law` gains the premise `(letI := a.ext; Fs.FsNoErr)` (#92 7563038108: Unsaved's (true,nil) at a clean
   blank WAL and Discard need it; the WAL helper carries it in `Wt`/`Wu`/`Wh`).
+- **MR8 (branch robust-m4-btf2/2026-12-09, on proving-3's `h7-l2-next`; both theorems still proved, no sorry/axiom):**
+  - **The removal window (#92 7563300177):** `dataRemoveF.law S T` is joint with the WAL side:
+    `rmBackend.law cfg (walStore … ∗ S.Pm X cl.C dc g ∗ T.Wu … ∗ S.Fx0 … d) (T.Wu … ∗ ∃ d', S.Fx … d')`.
+    `S.Pm : (WalAbs → IProp) → CoupleCtx → DataN → DataG → IProp` is a new `BtFData` field (persistent,
+    `BtFData.ok.hPm`), `memberInvX` once compK `.fresh` carries it; BtF's pre takes `□ S.Pm X cl.C dc g`. The
+    `walStore` it needs is BtF's pre's own (persistent) conjunct: nothing added. New WAL lens `walUnsavedLensF.law T`
+    (`Wu ⊢ ∃ w p, walRWF … w p ∗ ⌜w.fresh? = some .none ∨ ∃ md, w.fresh? = some (.unsaved md)⌝ ∗ (walRWF … w p -∗ Wu)`,
+    `.none` admitted #92 7563530235), the data helper's premise for `dataRemoveF.law` (not a hypothesis of
+    `bootFirstS_holds`).
+  - **Gap 4 (#92 7563300177):** `walExistF.law`'s false arm is `∃ w' i ic, ⌜w' = .none ∨ ∃ md, w' = .made md [] 0⌝ ∗
+    walRWF … w' (some (i, true, ic))`; BtF's `Create` client text is `∀ w0 md, ⌜w0 = .none ∨ ∃ md0, w0 = .made md0 [] 0⌝
+    -∗ X w0 ==∗ X (.made md [] 0)`; `walCreateUsF` takes `w0` (proving-3's `walStoreF_rename` from any checked `w0`).
+  - **`hNoWal` (#92 7563300177):** joint with the WAL's false output:
+    `∀ … d w' i ic, … → (w' = .none ∨ …) → walPartK cfg a ∗ walRWF … w' (some (i,true,ic)) ∗ S.Fx0 … d ⊢ |==> walPartK cfg a
+    ∗ walRWF … ∗ S.Fx … d`. The data side's `Fd Fsn Fx0 Fx D0 Qc0 Qo0 xb Qk Fxh Fxh2` take the data state `d` (compK
+    `.fresh`'s `∃ d`, `dataCodeF dc g d`, threaded from BtF's pre); `hPre` is `S.Fx … d ⊢ ⌜bkPreImage (S.D0 … d)⌝`.
+    FCORE's open is indexed (`{κ}`: `Fx D0 Qc0 Qo0 xb Qk : κ → …`, `Exist`'s false and `Discard`'s success give
+    `∃ k, Fx k`, post `∃ k, Qk k i0`); BtF's post is `∃ d', S.Qk … d' i0`.
+  - **Unsaved's error arm (#92 7563477428):** `bootFirstG.unsaved.law` is three-armed (`(true,nil)` → `Fu`,
+    `(false,nil)` → `Fh`, `err ≠ nil` → `Fe`); FCORE runs the `haveWAL` path on `Fh ∨ Fe` (`haveBackend/haveDirW/
+    haveTorn.or`). New `BtFWal` fields `We We1 We2` and the named hypothesis `walHaveErrF.law S T` (walTornF's shape from
+    `We`, sharing `S.Fxh/Fxh2`): **open named hypothesis until M5 (#92 7563477428)**.
+  - **Gap 6 (#92 7563495989):** `walDiscardF.law`'s pre gains `(∀ md, X (.made md [] 0) ==∗ X .none)`; BtF obtains it
+    after the removal from the new data law `dataDiscardUpdF.law S`:
+    `S.Pm X cl.C dc g ∗ S.Fx … d ⊢ |={⊤}=> (∀ md, X (.made md [] 0) ==∗ X .none) ∗ S.Fx … d`.
+  - **Gap 7 (#92 7563550892):** `walExistF.law` and `walDiscardF.law` take `(∃ jd, (cfg.DataDir', jd) ∈ a.R ∧
+    cfg.DataDir' ≠ a.r)`, and BtF's pure premises gain it (the glue: `memberAreasFresh`/`compLeft_split`).

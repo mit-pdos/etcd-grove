@@ -372,7 +372,10 @@ def compLeftAK (a : WalA GF) (dd : GoString) : IProp GF :=
 i`: `Create`'s parent fsync done, `walCreateEnd`, `CreateU.lean:82`) or the backend still at a phase `.none` admits
 (`phaseOk C .none b`: `Create`'s rename done, its parent fsync not, wal.go:227/:269, and `NewServer` commits the backend
 only after `Create` returns, bootstrap.go:102/:308-319). The files' form (`walFilesK`) holds `walNamed` already. Other
-phases: `walRepC` unchanged. The files' arm mirrors `walRepC`'s (the Discard helper's `walFilesK` form). -/
+phases: `walRepC` unchanged. The files' arm mirrors `walRepC`'s (the Discard helper's `walFilesK` form).
+(Gap 4, ruling (b), ledger 2026-12-09) With the WAL unnamed at `k = .unsaved`, `phaseOk` gives nothing, so the "backend
+blank or meta-only" fact comes only from arm 1's `walNamed ∨ phaseOk C .none b` (gap 5's ruling (b)), and `hNoWal`
+reads it from there. Arm 1 must not be simplified away. -/
 def walRepCF (C : CoupleCtx) (b : DbFresh) (a : WalA GF) : WalAbs → IProp GF
   | .none => walRepC a .none
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
