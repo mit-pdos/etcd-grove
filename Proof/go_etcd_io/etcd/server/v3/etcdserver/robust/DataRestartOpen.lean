@@ -448,6 +448,32 @@ def dataOpenUpd (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN
     (Out : backend.Data → IProp GF) (gic gout γo : GName) : IProp GF :=
   dataOpenUpdG (dataBkPath cfg) J i0 D (dataKB g cl) IC Out gic gout γo (dataQu0 c cl g γt d J i0 D γo)
 
+private theorem threeQuarters_half' : Qp.threeQuarters = (1 : Qp).half + Qp.quarter :=
+  Subtype.ext (by simp only [Qp.val_half, Qp.val_one, Qp.val_add, Qp.val_quarter, Qp.val_threeQuarters]; grind)
+
+private theorem dataN_sub_openMask (p : GoString) :
+    (↑dataN : CoPset) ⊆ (((⊤ : CoPset) \ ↑(dbNs p)) \ ↑Fs.osN) \ ↑Fs.osShN := by
+  have h0 : (↑dataN : CoPset) ## ↑(dbNs p) := by
+    unfold dataN dbNs; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
+  have h1 := dataN_osN
+  have h2 := dataN_osShN
+  intro q hq
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
+    ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h0 q ⟨hq, hn⟩⟩, fun hn => h1 q ⟨hq, hn⟩⟩,
+    fun hn => h2 q ⟨hq, hn⟩⟩
+
+private theorem dataHN_sub_openMask (p : GoString) :
+    (↑dataHN : CoPset) ⊆ ((((⊤ : CoPset) \ ↑(dbNs p)) \ ↑Fs.osN) \ ↑Fs.osShN) \ ↑dataN := by
+  have h0 : (↑dataHN : CoPset) ## ↑(dbNs p) := by
+    unfold dataHN dbNs; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
+  have h1 : (↑dataHN : CoPset) ## ↑Fs.osN := by unfold dataHN Fs.osN; exact ndot_ne_disjoint nroot (by decide)
+  have h2 : (↑dataHN : CoPset) ## ↑Fs.osShN := by unfold dataHN Fs.osShN; exact ndot_ne_disjoint nroot (by decide)
+  have h3 := dataN_dataHN
+  intro q hq
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
+    ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h0 q ⟨hq, hn⟩⟩, fun hn => h1 q ⟨hq, hn⟩⟩,
+    fun hn => h2 q ⟨hq, hn⟩⟩, fun hn => h3 q ⟨hn, hq⟩⟩
+
 private theorem srvRowShare_quarters' : srvRowShare = Qp.quarter + Qp.quarter :=
   Subtype.ext (by simp only [srvRowShare, Qp.val_half, Qp.val_one, Qp.val_add, Qp.val_quarter]; grind)
 
@@ -541,11 +567,171 @@ as `openFileC`'s settled arm) and the payload `dataKB g cl D D`; the abort close
 with the record's pin registered (`dataReg_add` on `g.γpr`, a credit) and its token and two credits. -/
 theorem dataOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
     (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (IC : backend.Data → backend.Data → IProp GF)
-    (Out : backend.Data → IProp GF) (gic gout γo : GName) (hdb : d.db = some D) :
+    (Out : backend.Data → IProp GF) (gic gout γo : GName) (hdb : d.db = some D)
+    (hfs : ∃ cf, theFs GF = some cf) :
     isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗ dataBorn c.γf ∗ dataView g (.run false, J, i0) ∗
       token γo ∗ £ 3 ⊢
       dataOpenUpd cfg c cl g γt d J i0 D IC Out gic gout γo := by
-  sorry
+  obtain ⟨cf, hcf0⟩ := hfs
+  -- the program's instances are the ones in scope (`FsCtx` is a subsingleton)
+  haveI hne : FsNoErrAll := by
+    have hS : cf.S = (inferInstance : ExtSemantics fsExt) :=
+      cf.has.sem_eq.symm.trans (inferInstance : HasExt fsExt).sem_eq
+    have h1 := cf.ne
+    rw [hS] at h1
+    exact h1
+  have h34 : ∀ hh : Fs.NamesH, Fs.osNames (L := hG.goose_localGS) J (.only [go!"db"]) (DFrac.own Qp.threeQuarters) hh ⊣⊢
+      Fs.osNames (L := hG.goose_localGS) J (.only [go!"db"]) (DFrac.own (1 : Qp).half) hh ∗
+        Fs.osNames (L := hG.goose_localGS) J (.only [go!"db"]) (DFrac.own Qp.quarter) hh := by
+    intro hh
+    rw [threeQuarters_half']
+    exact Fs.osNames_frac (L := hG.goose_localGS) J (.only [go!"db"]) (1 : Qp).half Qp.quarter hh
+  simp only [dataOpenUpd, dataOpenUpdG, onFs_eq]
+  iintro ⟨Hs, Ha, Hb, Hvw, Ht, Hlc⟩ %h %P %W %Pk %hi Hq
+  iapply Fs.osAUnc_coiter _ _ _ iprop(isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗ dataBorn c.γf ∗
+      dataView g (.run false, J, i0) ∗ token γo ∗ £ 3 ∗
+      Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.quarter) h) _ $$ [] [$Hs $Ha $Hb $Hvw $Ht $Hlc $Hq]
+  iintro !> ⟨#Hs, Ha, #Hb, Hvw, Ht, Hlc, Hq⟩
+  unfold Fs.osAUncPre
+  iintro Hnc
+  iunfold isDataStore at Hs
+  icases Hs with ⟨#Hinv, #HH⟩
+  imod inv_acc (E := ((((⊤ : CoPset) \ ↑(dbNs (dataBkPath cfg))) \ ↑Fs.osN) \ ↑Fs.osShN))
+    (dataN_sub_openMask _) $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (Hrep | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold dataRep at Hrep
+  icases Hrep with ⟨%d', Hw, %ph, Hbody⟩
+  icases ghostVar_agree g.γa _ _ _ _ $$ Ha Hw with %hd
+  subst hd
+  icases dataBody_view c cl g d ph $$ Hbody with ⟨%bv, %hph, Hbv, Hbk⟩
+  icases dataView_agree g _ bv $$ Hvw Hbv with %hv
+  subst hv
+  ihave Hbody := Hbk $$ Hbv
+  simp only at hph
+  subst hph
+  isimp only [dataBodyAt] at Hbody
+  icases Hbody with ⟨%jd, %J', %i1, %Dl, %Dc, %x, %htie, #Hborn, Hx, Hsp, Hdn, Hbk, Hγ, Hsn⟩
+  iunfold dataDbNameV at Hdn
+  icases Hdn with ⟨Hdn, Hv⟩
+  icases dataView_agree g _ _ $$ Hvw Hv with %hv2
+  simp only [Prod.mk.injEq] at hv2
+  obtain ⟨-, rfl, rfl⟩ := hv2
+  isimp only [dataBkRun, Bool.false_eq_true, ↓reduceIte] at Hbk
+  icases Hbk with ⟨%hDc, Hcl⟩
+  subst hDc
+  iunfold dataBkClosed at Hcl
+  icases Hcl with ⟨Hf, HK⟩
+  have hlive : dbLive Dc := htie.2.2.2.2.1
+  have hDl : Dc = D := by
+    have h1 := htie.1.1
+    rw [hdb] at h1
+    exact (Option.some.inj h1).symm
+  subst hDl
+  iunfold dataDbName at Hdn
+  icases Hdn with ⟨%hfs', %h', Hn2, #Hcrn⟩
+  icases Fs.osNames_agree J (.only [go!"db"]) _ _ h' h $$ Hn2 Hq with %hh
+  subst hh
+  ihave Hn := (h34 h').2 $$ [Hn2 Hq]
+  · iframe Hn2 Hq
+  imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ ((((⊤ : CoPset) \ ↑(dbNs (dataBkPath cfg))) \ ↑Fs.osN) \
+    ↑Fs.osShN) \ ↑dataN from Std.LawfulSet.empty_subset)) with Hmcl
+  imodintro
+  isplitl [Hn Hf HK]
+  · iframe Hn HK
+    simp only [bbolt.openFileC, hi]
+    iunfold bbolt.fileHoldsMDurCI
+    ileft
+    iapply bbolt.fileHoldsMDurS_C _ _ (dbLive_ne hlive) $$ Hf
+  iframe Hnc
+  isplit
+  · -- abort: the body back at `run false`, unchanged
+    iintro ⟨Hn, Hf, HK⟩
+    ihave Hf : bbolt.fileHoldsMDurS i0 Dc $$ [Hf]
+    · isimp only [bbolt.openFileC, hi] at Hf
+      iunfold bbolt.fileHoldsMDurCI at Hf
+      icases Hf with (Hf | ⟨%he, -⟩)
+      · iapply bbolt.fileHoldsMDurC_S $$ Hf
+      · iexfalso; ipureintro; exact dbLive_ne hlive he
+    imod Hmcl with -
+    icases (h34 h').1 $$ Hn with ⟨Hn2, Hq⟩
+    imod Hclose $$ [Hw Hx Hsp Hn2 Hv Hf HK Hγ Hsn] with -
+    · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.run false)
+      isimp only [dataBodyAt]
+      iexists jd, J, i0, Dc, Dc, x
+      isplitr; · ipureintro; exact htie
+      iframe Hborn Hx Hsp Hγ Hsn
+      isplitl [Hn2 Hv]
+      · iunfold dataDbNameV; iunfold dataDbName
+        iframe Hv
+        isplitr; · ipureintro; exact hfs'
+        iexists h'; iframe Hn2 Hcrn
+      isimp only [dataBkRun, Bool.false_eq_true, ↓reduceIte]
+      isplitr; · ipureintro; trivial
+      iunfold dataBkClosed
+      iframe Hf HK
+    imodintro
+    try dsimp only
+    iframe Ha Hvw Ht Hlc Hq Hb
+    iunfold isDataStore
+    iframe Hinv HH
+  · -- commit: the record pinned, the body at `ropen`
+    iintro %xx
+    rcases xx with ⟨_ | ⟨y, s, ii⟩, i'⟩
+    · simp only [crOut]
+      iintro ⟨%hcr, #Hrec, Hn⟩
+      have hx : i' = i0 := by
+        simp only [crIno] at hcr
+        rw [hi] at hcr
+        injection hcr with hcr
+        injection hcr with hcr
+        exact hcr.symm
+      subst i'
+      imod Hmcl with -
+      icases Hlc with ⟨Hl1, Hl2, Hl3⟩
+      ihave #Hreg : inv dataHN (dataHB c cl g) $$ [HH]
+      · iunfold dataH at HH; icases HH with ⟨-, Hr⟩; iexact Hr
+      imod inv_acc (E := (((((⊤ : CoPset) \ ↑(dbNs (dataBkPath cfg))) \ ↑Fs.osN) \ ↑Fs.osShN) \ ↑dataN))
+        (dataHN_sub_openMask _) $$ Hreg with ⟨Hrb, Hclose2⟩
+      imod lc_fupd_elim_later $$ Hl1 Hrb with Hrb
+      iunfold dataHB at Hrb
+      icases Hrb with ⟨Hps, Hpr, Hpk⟩
+      imod dataReg_add g.γpr (recHandle c cl g) (i0, Dc, γo) $$ [Hpr] with ⟨Hpr, #Hpin⟩
+      · iframe Hpr
+        iunfold recHandle
+        iexists IC, Out, gic, gout, P, W, Pk
+        iexact Hrec
+      imod Hclose2 $$ [Hps Hpr Hpk] with -
+      · inext; iunfold dataHB; iframe Hps Hpr Hpk
+      imod dataView_update g _ _ (DataPh.ropen, J, i0) $$ Hvw Hv with ⟨Hvw, Hv⟩
+      icases (h34 h').1 $$ Hn with ⟨Hn2, Hq⟩
+      imod Hclose $$ [Hw Hx Hsp Hn2 Hv Ht Hl2 Hl3 Hγ Hsn] with -
+      · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists DataPh.ropen
+        isimp only [dataBodyAt]
+        iexists jd, J, i0, Dc, Dc, x
+        isplitr; · ipureintro; exact htie
+        iframe Hborn Hx Hsp Hγ Hsn
+        isplitl [Hn2 Hv]
+        · iunfold dataDbNameV; iunfold dataDbName
+          iframe Hv
+          isplitr; · ipureintro; exact hfs'
+          iexists h'; iframe Hn2 Hcrn
+        iunfold dataBkROpen
+        iexists Dc, γo
+        iframe Hpin Ht Hl2 Hl3
+      imodintro
+      iunfold dataQu0
+      isimp only [onFs_eq]
+      isplitl [Ha Hvw]
+      · iunfold dataROpenW
+        iunfold isDataStore
+        iframe Hinv HH Hb Ha Hvw Hpin
+      iexists h'
+      iexact Hq
+    · simp only [crOut]
+      iintro ⟨-, -, %hc, -⟩
+      exact absurd (hi.symm.trans hc.1) (Option.some_ne_none _)
 
 /-- **The first open's file input from the store** (law (L1); `specRestartAtM`'s `Fx -∗ ∀ P W Pk, newFileM … md0`;
 `crashK.srvOpen0Lent`'s analogue): `dataOpen0_of` over the glue `dataOpenGlue`. -/
@@ -565,7 +751,11 @@ theorem dataOpen0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : Dat
   icases Hcl with ⟨Hs, Ha, Hb, Hn, Hvw⟩
   iunfold dataOpenIn at Hin
   icases Hin with ⟨Ht, Hlc, Hstep, Hsync, Hsv, Hso⟩
-  ihave Hupd := dataOpenGlue cfg c cl g γt d J i0 D IC Out gic gout γo hdb $$ [Hs Ha Hb Hvw Ht Hlc]
+  rcases hfs : theFs GF with _ | cf
+  · iintro %P %W %Pk
+    isimp only [nameAtFQJ, onFs_none hfs] at Hn
+    iexfalso; iexact Hn
+  ihave Hupd := dataOpenGlue cfg c cl g γt d J i0 D IC Out gic gout γo hdb ⟨cf, hfs⟩ $$ [Hs Ha Hb Hvw Ht Hlc]
   · iframe Hs Ha Hb Hvw Ht Hlc
   iapply dataOpen0_of cfg c cl g γt d J i0 D IC Out gic gout γo dsn hnf hdst
   iframe Hn Hstep Hsync Hsv Hso Hupd
