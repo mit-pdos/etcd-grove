@@ -264,6 +264,17 @@ theorem compWalLife_born (γwf γbn γpn : GName) (w : WalAbs) :
     iframe Hs
     ipureintro; exact hb
 
+/-- **The first start's exclusive area rows** (gap 2, the H7 lead's ruling 2026-12-09): what `wal.Create.specSrv` and the
+data directory's first open take, which the start's `memberAreasFresh0` gives and the components' rest does not hold:
+the WAL area's exclusive rows (`walAreaFreshAK`: the root's claim, durability, reservation, call permission, unlocked
+token), its crash token, and the data directory `dd`'s path claim and call permission (at the area's instances and roots;
+`dataIdle` holds its names' claim). -/
+def compFirstRows (a : WalA GF) (dd : GoString) : IProp GF :=
+  iprop(walAreaFreshAK a (srvWalDirOf dd) ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has
+     iprop(WalFs.walCrashTok (W := a.W) ∗
+       ∃ jd : Fs.Ino, Fs.osPathS a.R dd (DFrac.own 1) jd ∗ Fs.osCallPerm (Fs.callKey a.R dd) 1)))
+
 /-- **(P) The pending mark refutes a not-born phase before the first `Save`'s write** (`walPendG`'s exclusivity at
 `compWalLifeU`): the phase is `.pending`. -/
 theorem compWalLifeU_pend (γwf γbn γpn : GName) (w : WalAbs) :
@@ -351,7 +362,9 @@ component's roots are the WAL area's (`N.c.R = a.R`: one machine, one root set; 
 the keep carries for the crash). (Ruling (A), H7-walarm 2026-12-09) The area's invariants `walAreaInv a`, for the keep
 (`compKeep`): `walAreaOk`'s part, which the area at a first start holds (`walAreaFreshA`/`walAreaBlankA`,
 `memberWal_crashLeft`); no crash token: the closed arm `walClosedK` is `False` at a fresh `w`, and the token is the
-run's (`srvWalKeep`) once the area is opened. -/
+run's (`srvWalKeep`) once the area is opened. (Gap 2, the H7 lead's ruling 2026-12-09) And a "first, not yet booted"
+arm: the first start's exclusive area rows `compFirstRows` (`I_comp_first` gives them, for the first `NewServer`'s
+`wal.Create`), or nothing (a `.fresh` disk a crash made; the crash's leftovers form is P-C6's open point 3). -/
 def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF)
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
@@ -362,7 +375,7 @@ def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
     dataIdle L N.c P.cl false d ∗ dataCarry L N.c P.cl false d ∗ dataFresh N.c.γf (1 : Qp).half b ∗
-    compRestF C id)
+    compRestF C id ∗ (compFirstRows a N.c.dd ∨ emp))
 
 /-- **The disk at an image `ws`**: the components at rest with `absOf ws.S … = .image ws` (the WAL's saved arm, the
 data at rest for a born member), the birth's persistent exports, and the image's non-area rows at `ws`. The data
