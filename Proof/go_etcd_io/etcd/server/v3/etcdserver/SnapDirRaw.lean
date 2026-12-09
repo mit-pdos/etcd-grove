@@ -24,6 +24,7 @@ crash handler's credit as `◇`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirCrash
+public import GooseLang.Ext.Fs.PathAgree
 import all Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 
 @[expose] public section
@@ -228,6 +229,15 @@ theorem fileOldG_wrap (R : Roots) (sd : GoString) (img : w64 → Data → IProp 
       iapply fileG_wrap $$ Hosi Hsh Hf
   iexact Hi
 
+/-- **Every fraction of `sd`'s path names `J`** (persistent): what the old generation's files' paths are read against
+across a crash. From T7's `snapDirKeptF` at `J` (`snapDirRaw_crash`, `snapDir_crashRaw`), or from a discarded fraction
+of the path at `J` (`osPathS_agree`; `snapDir_crashRaw_at`). -/
+def keptJ (R : Roots) (sd : GoString) (J : Ino) : IProp GF :=
+  iprop(□ ∀ (dq : DFrac) (j : Ino), osPathS R sd dq j -∗ ⌜j = J⌝)
+
+instance keptJ_persistent (R : Roots) (sd : GoString) (J : Ino) : Persistent (keptJ (GF := GF) R sd J) := by
+  unfold keptJ; infer_instance
+
 end gdefs
 
 /-! ### One index across the crash, generic in the old files' invariants -/
@@ -239,6 +249,17 @@ variable [sem : go.Semantics]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
+/-- `old_dir` over `keptJ`: an old file's path is under `sd`, at `J`. -/
+theorem old_dirJ (L : GooseLocalGS GF) (R : Roots) (sd d b : GoString) (i : w64) (J j : Ino) (dq : DFrac)
+    (hb : NameOk b) (hp : snap.snapDBPath sd i = child d b) :
+    ⊢ keptJ (hG := ⟨G, L⟩) R sd J -∗ osPathS (L := L) R d dq j -∗ ⌜d = sd ∧ b = snap.snapDBName i ∧ j = J⌝ := by
+  rw [bootSnap.snapDBPath_child] at hp
+  obtain ⟨rfl, rfl⟩ := child_inj (snap.snapDBName_nameOk i) hb hp
+  unfold keptJ
+  iintro #Hk Hp
+  ihave %h := Hk $$ %dq %j Hp
+  ipureintro; exact ⟨rfl, rfl, h⟩
+
 /-- **A file of the old generation at index `i`, across the crash** (`step_file`, generic in the old file's
 invariants, the new one raw at `R`). -/
 theorem stepG_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dl : List Ino) (tt : Bool)
@@ -247,7 +268,7 @@ theorem stepG_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     (hDl : ∀ x ∈ Dl, V'.now.entry J (snap.snapDBName i) ≠ some (.file x))
     (P : Ino → Option Node → Prop) (hP : ∀ x v, P x v → v = none ∨ v = some (.file x))
     (Oi : IProp GF) (Sh : Roots → IProp GF) :
-    ⊢ snapDirKeptF (hG := ⟨G, L⟩) R V' sd -∗ osSharedInv (L := L) R -∗
+    ⊢ keptJ (hG := ⟨G, L⟩) R sd J -∗ osSharedInv (L := L) R -∗
       shEq (hG := ⟨G, L⟩) Q L L' tt V' R Sh -∗
       crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dl tt V' -∗
       fileG (hG := ⟨G, L⟩) Oi Sh (snap.snapDBPath sd i) Dt P -∗
@@ -266,7 +287,7 @@ theorem stepG_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
   iunfold shEq at HE
   imod HE $$ %R0 %Dl Hsh0 Hcr with ⟨%hR0, Hcr⟩
   subst R0
-  ihave %hdj := old_dir L R V' sd d b i J j dq hJ hb hpe $$ Hk Hp
+  ihave %hdj := old_dirJ L R sd d b i J j dq hb hpe $$ Hk Hp
   obtain ⟨hd, hbn, hjJ⟩ := hdj
   subst d b j
   imod nameCrash_crash Q L L' Dl tt V' R J (snap.snapDBName i) (DFrac.own 1) h (P x) ⊤
@@ -338,7 +359,7 @@ theorem stepG_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
 theorem stepG_free (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dl : List Ino) (tt : Bool)
     (V' : Hist) (hV : V'.2 = []) (R : Roots) (J : Ino) (sd : GoString) (i : w64)
     (hJ : lookupH R V' sd = some (.dir J)) (Oi : IProp GF) (Sh : Roots → IProp GF) :
-    ⊢ snapDirKeptF (hG := ⟨G, L⟩) R V' sd -∗ osSharedInv (L := L) R -∗
+    ⊢ keptJ (hG := ⟨G, L⟩) R sd J -∗ osSharedInv (L := L) R -∗
       shEq (hG := ⟨G, L⟩) Q L L' tt V' R Sh -∗
       crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dl tt V' -∗
       freeG (hG := ⟨G, L⟩) Oi Sh (snap.snapDBPath sd i) -∗
@@ -353,7 +374,7 @@ theorem stepG_free (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
   iunfold shEq at HE
   imod HE $$ %R0 %Dl Hsh0 Hcr with ⟨%hR0, Hcr⟩
   subst R0
-  ihave %hdj := old_dir L R V' sd d b i J j dq hJ hb hpe $$ Hk Hp
+  ihave %hdj := old_dirJ L R sd d b i J j dq hb hpe $$ Hk Hp
   obtain ⟨hd, hbn, hjJ⟩ := hdj
   subst d b j
   imod nameCrash_crash Q L L' Dl tt V' R J (snap.snapDBName i) (DFrac.own 1) h (· = none) ⊤
@@ -401,7 +422,7 @@ theorem stepG_index (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) 
     (hJ : lookupH R V' sd = some (.dir J))
     (hDl : ∀ x ∈ Dl, V'.now.entry J (snap.snapDBName i) ≠ some (.file x))
     (Oi : IProp GF) (Sh : Roots → IProp GF) :
-    ⊢ snapDirKeptF (hG := ⟨G, L⟩) R V' sd -∗ osSharedInv (L := L) R -∗
+    ⊢ keptJ (hG := ⟨G, L⟩) R sd J -∗ osSharedInv (L := L) R -∗
       shEq (hG := ⟨G, L⟩) Q L L' tt V' R Sh -∗
       crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dl tt V' -∗
       oldAtG L Oi Sh sd img E M F i -∗ slotR (hG := ⟨G, L'⟩) R sd J V' i ={⊤}=∗
@@ -503,7 +524,7 @@ theorem loopG (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (tt : 
       j1 = j2 ∧ b1 = b2) (Oi : IProp GF) (Sh : Roots → IProp GF) :
     ∀ (l : List w64) (Dl : List Ino), l.Nodup →
     (∀ x ∈ Dl, ∀ i ∈ l, V'.now.entry J (snap.snapDBName i) ≠ some (.file x)) →
-    ⊢ snapDirKeptF (hG := ⟨G, L⟩) R V' sd -∗ osSharedInv (L := L) R -∗
+    ⊢ keptJ (hG := ⟨G, L⟩) R sd J -∗ osSharedInv (L := L) R -∗
       shEq (hG := ⟨G, L⟩) Q L L' tt V' R Sh -∗
       crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dl tt V' -∗
       ([∗list] i ∈ l, oldAtG L Oi Sh sd img E M F i ∗ slotR (hG := ⟨G, L'⟩) R sd J V' i) ={⊤}=∗
@@ -556,7 +577,7 @@ claim, with the facts at `n = 0` (the crash leaves no directory and no long name
 theorem dirCrash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool)
     (V' : Hist) (hV : V'.2 = []) (R : Roots) (J J0 : Ino) (sd : GoString) (h0 : NamesH)
     (hJ : lookupH R V' sd = some (.dir J)) (E : CoPset) (hE : ↑osShN ⊆ E) :
-    ⊢ snapDirKeptF (hG := ⟨G, L⟩) R V' sd -∗ osSharedInv (L := L) R -∗
+    ⊢ keptJ (hG := ⟨G, L⟩) R sd J -∗ osSharedInv (L := L) R -∗
       crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
       dirR (hG := ⟨G, L⟩) R sd J0 h0 -∗ dirOwnRawR (hG := ⟨G, L'⟩) R sd J V' ={E}=∗
       ⌜J0 = J⌝ ∗ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' ∗
@@ -572,9 +593,8 @@ theorem dirCrash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D 
   iintro Hp0
   icases (osPathS_frac (L := L) R sd q0.half q0.half J0).1 $$ Hp0 with ⟨Hp0, Hp0'⟩
   ihave #Hk' := Hk
-  iunfold snapDirKeptF at Hk'
-  ihave %hJ0 := Hk' $$ Hp0'
-  have hJJ : J0 = J := by rw [hJ] at hJ0; injection hJ0 with h; injection h with h; exact h.symm
+  iunfold keptJ at Hk'
+  ihave %hJJ := Hk' $$ Hp0'
   subst J0
   imod crashRest_region' Q L L' D tt V' R [((J, .except snap.snapDirNames, h0), DFrac.own 1)] n0
     E hE $$ Hsh Hcr [Hn0] Hlb0 with ⟨%hrc, Hcr, Hcl⟩
@@ -629,7 +649,7 @@ theorem bodyCrash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D
     (hD : ∀ x ∈ D, ∀ i, V'.now.entry J (snap.snapDBName i) ≠ some (.file x))
     (hDt : ∀ x ∈ D, V'.now.entry J go!".touch" ≠ some (.file x))
     (Oi : IProp GF) (Sh : Roots → IProp GF) :
-    ⊢ snapDirKeptF (hG := ⟨G, L⟩) R V' sd -∗ osSharedInv (L := L) R -∗
+    ⊢ keptJ (hG := ⟨G, L⟩) R sd J -∗ osSharedInv (L := L) R -∗
       shEq (hG := ⟨G, L⟩) Q L L' tt V' R Sh -∗
       □ (∀ j, Rm j -∗ Rm' j) -∗ □ (∀ j Dt, img j Dt -∗ img' j Dt) -∗
       crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
@@ -787,9 +807,15 @@ theorem snapDirRaw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
       ∃ D' : List Ino, snapDirRaw (hG := ⟨G, L'⟩) R sd γd img' Rm' ∗
         crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (D' ++ D) tt V' := by
   iintro Hraw #Hsh #Hrm #Himg #Hk Hcr Hown Hslots
+  ihave #HkJ : keptJ (hG := ⟨G, L⟩) R sd J $$ []
+  · iunfold keptJ
+    iintro !> %dq %j Hp
+    iunfold snapDirKeptF at Hk
+    ihave %h := Hk $$ Hp
+    ipureintro; rw [hJ] at h; injection h with h; injection h with h; exact h.symm
   iunfold snapDirRaw at Hraw
   icases Hraw with ⟨%J0, %h0, Hd0, -, Hb⟩
-  imod dirCrash Q L L' D tt V' hV R J J0 sd h0 hJ ⊤ CoPset.subseteq_top $$ Hk Hsh Hcr Hd0 Hown
+  imod dirCrash Q L L' D tt V' hV R J J0 sd h0 hJ ⊤ CoPset.subseteq_top $$ HkJ Hsh Hcr Hd0 Hown
     with ⟨-, Hcr, -, Hdn⟩
   ihave #HE : shEq (hG := ⟨G, L⟩) Q L L' tt V' R (rootsIs R) $$ []
   · iunfold shEq
@@ -800,7 +826,7 @@ theorem snapDirRaw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
     iframe Hcr
     ipureintro; exact hr
   imod bodyCrash Q L L' D tt V' hV R J sd γd img img' Rm Rm' hJ hD hDt iprop(emp) (rootsIs R) $$
-    Hk Hsh HE Hrm Himg Hcr Hb Hslots with ⟨%D', Hb', Htouch, Hcr⟩
+    HkJ Hsh HE Hrm Himg Hcr Hb Hslots with ⟨%D', Hb', Htouch, Hcr⟩
   imodintro
   iexists D'
   iframe Hcr
@@ -839,6 +865,12 @@ theorem snapDir_crashRaw (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
       freeG (hG := ⟨G, L⟩) (osInv (L := L)) (osSharedInv (L := L)) (snap.snapDBPath sd i) := by
     intro i; unfold fileFreeDur; rw [onFs_some hfs]; rfl
   iintro Hlc Hkeep #Hcrd #Hrm #Himg #Hk #Hsh Hcr Hown Hslots
+  ihave #HkJ : keptJ (hG := ⟨G, L⟩) R sd J $$ []
+  · iunfold keptJ
+    iintro !> %dq %j Hp
+    iunfold snapDirKeptF at Hk
+    ihave %h := Hk $$ Hp
+    ipureintro; rw [hJ] at h; injection h with h; injection h with h; exact h.symm
   unfold snapDirKeep
   icases Hkeep with ⟨%γk, %γl, %γh, #Hinv, Htok⟩
   iinv Hinv with Hi Hclose
@@ -865,7 +897,7 @@ theorem snapDir_crashRaw (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
     iexists q0, qc0, n0
     iframe Hp0 Hc0 Hn0 Hlb0
     ipureintro; exact ⟨hnd0, hsh0⟩
-  imod dirCrash Q L L' D tt V' hV R J J0 sd h0 hJ (⊤ \ ↑snapDirN) osShN_snapDirN $$ Hk Hsh Hcr Hd0 Hown
+  imod dirCrash Q L L' D tt V' hV R J J0 sd h0 hJ (⊤ \ ↑snapDirN) osShN_snapDirN $$ HkJ Hsh Hcr Hd0 Hown
     with ⟨%hJ0, Hcr, Hd0, Hdn⟩
   subst J0
   -- the old claim back into the old invariant, closed on its crashed arm
@@ -911,7 +943,133 @@ theorem snapDir_crashRaw (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
     iintro !> %R0 %Dl #Hr Hcr
     iapply crashRest_roots Q L L' Dl tt V' R R0 ⊤ CoPset.subseteq_top $$ Hsh Hr Hcr
   imod bodyCrash Q L L' D tt V' hV R J sd γd img img' Rm Rm' hJ hD hDt (osInv (L := L))
-    (osSharedInv (L := L)) $$ Hk Hsh HE Hrm Himg Hcr Hb Hslots with ⟨%D', Hb', Htouch, Hcr⟩
+    (osSharedInv (L := L)) $$ HkJ Hsh HE Hrm Himg Hcr Hb Hslots with ⟨%D', Hb', Htouch, Hcr⟩
+  imodintro
+  iexists D'
+  iframe Hcr
+  iunfold snapDirRaw
+  iexists J, namesOf V' J (.except snap.snapDirNames)
+  iframe Hdn Htouch Hb'
+
+/-- **`snapDir_crashRaw` with a one-shot reading of the path in place of T7's `snapDirKeptF`** (D11's `.first`/`.opened`,
+the H7 lead's approval 2026-12-09): the caller's wand `KeptOnce`, used once on the old invariant's directory claim's
+path inside the invariant (mask `⊤ ∖ snapDirN`, the shared invariant openable), gives the path's directory as the
+crashed tree's; the files' paths agree with it (`osPathS_agree`, through a discarded fraction). Not persistent: it may
+own the claims it reads. -/
+theorem snapDir_crashRaw_at (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool)
+    (V' : Hist) (hV : V'.2 = []) (R : Roots) (J : Ino) (sd : GoString) (γd : GName)
+    (img img' : w64 → Data → IProp GF) (Rm Rm' : w64 → IProp GF)
+    (hJ : lookupH R V' sd = some (.dir J))
+    (hD : ∀ x ∈ D, ∀ i, V'.now.entry J (snap.snapDBName i) ≠ some (.file x))
+    (hDt : ∀ x ∈ D, V'.now.entry J go!".touch" ≠ some (.file x)) :
+    ⊢ £ 1 -∗ snapDirKeep (hG := ⟨G, L⟩) sd γd img Rm -∗ crashed (hC := L.goose_crashGS) -∗
+      □ (∀ j, Rm j -∗ Rm' j) -∗ □ (∀ j Dt, img j Dt -∗ img' j Dt) -∗
+      (∀ (dq : DFrac) (j : Ino), osPathS (L := L) R sd dq j ={⊤ \ ↑snapDirN}=∗
+        ⌜lookupH R V' sd = some (.dir j)⌝ ∗ osPathS (L := L) R sd dq j) -∗
+      osSharedInv (L := L) R -∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
+      dirOwnRawR (hG := ⟨G, L'⟩) R sd J V' -∗
+      ([∗list] i ∈ snap.allW64, slotR (hG := ⟨G, L'⟩) R sd J V' i) ={⊤}=∗
+      ∃ D' : List Ino, snapDirRaw (hG := ⟨G, L'⟩) R sd γd img' Rm' ∗
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (D' ++ D) tt V' := by
+  have hfs := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+  have hfileO : ∀ (E : GMap w64 Unit) (i : w64) (Dt : Data),
+      (iprop(snapFileAt (hG := ⟨G, L⟩) sd E i Dt ∗ □ img i Dt) : IProp GF) =
+        fileOldG (hG := ⟨G, L⟩) (osInv (L := L)) (osSharedInv (L := L)) sd img E i Dt := by
+    intro E i Dt
+    unfold snapFileAt fileOldG fileAtDurS fileAtPend
+    rw [onFs_some hfs, onFs_some hfs]
+    rfl
+  have hfreeO : ∀ (i : w64), fileFreeDur (hG := ⟨G, L⟩) (snap.snapDBPath sd i) =
+      freeG (hG := ⟨G, L⟩) (osInv (L := L)) (osSharedInv (L := L)) (snap.snapDBPath sd i) := by
+    intro i; unfold fileFreeDur; rw [onFs_some hfs]; rfl
+  iintro Hlc Hkeep #Hcrd #Hrm #Himg HK1 #Hsh Hcr Hown Hslots
+  unfold snapDirKeep
+  icases Hkeep with ⟨%γk, %γl, %γh, #Hinv, Htok⟩
+  iinv Hinv with Hi Hclose
+  imod (lc_fupd_elim_later (P := snapDirInvK (hG := ⟨G, L⟩) sd γd γk γl γh img Rm)) $$ Hlc Hi with Hi
+  iunfold snapDirInvK at Hi
+  icases Hi with ⟨⟨%J0, %h0, Hown0, Harm0⟩, Hb⟩
+  icases Hb with (Hb | ⟨-, Ht⟩)
+  rotate_left
+  · iexfalso; iapply token_exclusive $$ Htok Ht
+  irevert Hown0
+  unfold snap.snapDirOwnAt
+  rw [onFs_some hfs]
+  iintro ⟨%sd0, %R0, %q0, %qc0, %n0, %hp0, #Hosi0, #Hsh0, Hp0, Hc0, Hn0, #Hlb0, %hnd0, %hsh0⟩
+  have hsd0 : sd0 = sd := by
+    have h0' := congrFun hp0 0
+    unfold snap.snapDBPath at h0'
+    exact (List.append_cancel_right h0').symm
+  subst sd0
+  imod crashRest_roots Q L L' D tt V' R R0 (⊤ \ ↑snapDirN) osShN_snapDirN $$ Hsh Hsh0 Hcr
+    with ⟨%hR0, Hcr⟩
+  subst R0
+  -- the old claim's path read once by the one-shot `KeptOnce`, a fraction of it discarded: every fraction of the path
+  -- names `J` (`osPathS_agree`)
+  irevert Hp0
+  rw [← Qp.half_add_half q0]
+  iintro Hp0
+  icases (osPathS_frac (L := L) R sd q0.half q0.half J0).1 $$ Hp0 with ⟨Hp0, Hpa⟩
+  imod HK1 $$ Hpa with ⟨%hlk, Hpa⟩
+  have hJ0 : J0 = J := by rw [hJ] at hlk; injection hlk with h; injection h with h; exact h.symm
+  subst J0
+  imod (osPathS_persist (L := L) R sd _ J) $$ Hpa with #Hpd
+  ihave #HkJ : keptJ (hG := ⟨G, L⟩) R sd J $$ []
+  · iunfold keptJ
+    iintro !> %dq %j Hp
+    iapply osPathS_agree (L := L) R sd dq DFrac.discard j J $$ Hp Hpd
+  ihave Hd0 : dirR (hG := ⟨G, L⟩) R sd J h0 $$ [Hp0 Hc0 Hn0]
+  · iunfold dirR
+    iexists q0.half, qc0, n0
+    iframe Hp0 Hc0 Hn0 Hlb0
+    ipureintro; exact ⟨hnd0, hsh0⟩
+  imod dirCrash Q L L' D tt V' hV R J J sd h0 hJ (⊤ \ ↑snapDirN) osShN_snapDirN $$ HkJ Hsh Hcr Hd0 Hown
+    with ⟨-, Hcr, Hd0, Hdn⟩
+  -- the old claim back into the old invariant, closed on its crashed arm
+  iunfold dirR at Hd0
+  icases Hd0 with ⟨%q2, %qc2, %n2, Hp2, Hc2, Hn2, #Hlb2, %hnd2, %hsh2⟩
+  ihave Hown0 : snap.snapDirOwnAt (hG := ⟨G, L⟩) (snap.snapDBPath sd) J h0 $$ [Hp2 Hc2 Hn2]
+  · iunfold snap.snapDirOwnAt
+    rw [onFs_some hfs]
+    iexists sd, R, q2, qc2, n2
+    isplitr; · ipureintro; rfl
+    isplitr; · iexact Hosi0
+    isplitr; · iexact Hsh0
+    iframe Hp2 Hc2 Hn2 Hlb2
+    ipureintro; exact ⟨hnd2, hsh2⟩
+  imod Hclose $$ [Hown0 Harm0 Htok] with -
+  · inext
+    iunfold snapDirInvK
+    isplitl [Hown0 Harm0]
+    · iexists J, h0
+      iframe Hown0 Harm0
+    iright
+    iframe Hcrd Htok
+  -- the contents, at the file system's invariants
+  iunfold snapDirBody at Hb
+  icases Hb with ⟨%M, %E, %F, Ha, %hMF, HM, HF, #HEs, #HRm⟩
+  ihave HM := (BigSepM.bigSepM_mono_of_forall (Ψ := fun i Dt =>
+    fileOldG (hG := ⟨G, L⟩) (osInv (L := L)) (osSharedInv (L := L)) sd img E i Dt)
+    (fun {i Dt} => by rw [hfileO])) $$ HM
+  ihave HF := (BigSepM.bigSepM_mono_of_forall (Ψ := fun i (_ : Unit) =>
+    freeG (hG := ⟨G, L⟩) (osInv (L := L)) (osSharedInv (L := L)) (snap.snapDBPath sd i))
+    (fun {i _} => by rw [hfreeO])) $$ HF
+  ihave Hb : bodyG (hG := ⟨G, L⟩) (osInv (L := L)) (osSharedInv (L := L)) sd γd img Rm $$ [Ha HM HF]
+  · iunfold bodyG
+    iexists M, E, F
+    iframe Ha HM HF
+    isplitr
+    · ipureintro; exact hMF
+    isplitr
+    · iexact HEs
+    iexact HRm
+  ihave #HE : shEq (hG := ⟨G, L⟩) Q L L' tt V' R (osSharedInv (L := L)) $$ []
+  · iunfold shEq
+    iintro !> %R0 %Dl #Hr Hcr
+    iapply crashRest_roots Q L L' Dl tt V' R R0 ⊤ CoPset.subseteq_top $$ Hsh Hr Hcr
+  imod bodyCrash Q L L' D tt V' hV R J sd γd img img' Rm Rm' hJ hD hDt (osInv (L := L))
+    (osSharedInv (L := L)) $$ HkJ Hsh HE Hrm Himg Hcr Hb Hslots with ⟨%D', Hb', Htouch, Hcr⟩
   imodintro
   iexists D'
   iframe Hcr
