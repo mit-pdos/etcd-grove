@@ -98,8 +98,8 @@ theorem recover_step_ok {hs : List LSnap} {Sm : GMap Loc (GMap LeaseItem Unit)} 
     (hnd : (xs.map (·.1.1)).Nodup)
     (hreg : ∀ p ∈ xs, Sm.lookup p.2 = some ∅ ∧
       ∀ (k : Nat) (τ : LSnap) (id' : w64), hs[k]? = some τ → τ.1.lookup id' ≠ some p.2)
-    (hnd2 : (xs.map (·.2)).Nodup) (hok : setsOk hs Sm) (hh : histOk hs) :
-    setsOk (hs ++ [recSnap mt xs]) Sm ∧ histOk (hs ++ [recSnap mt xs]) := by
+    (hnd2 : (xs.map (·.2)).Nodup) {N : Nat} (hN : 0 < N) (hok : setsOk hs Sm) (hh : histOk N hs) :
+    setsOk (hs ++ [recSnap mt xs]) Sm ∧ histOk N (hs ++ [recSnap mt xs]) := by
   have hlk : ∀ (id : w64) (l : Loc), (recSnap mt xs).1.lookup id = some l →
       ∃ p ∈ xs, p.1.1 = id ∧ p.2 = l := fun id l h => (recMap_lookup xs id l hnd).1 h
   refine setsOk_snoc hlast hok hh (fun _ h => h) ?_ ?_ ?_ ?_ (fun l S hS _ => Or.inl hS) ?_
@@ -120,7 +120,7 @@ theorem recover_step_ok {hs : List LSnap} {Sm : GMap Loc (GMap LeaseItem Unit)} 
     cases hS
     intro it
     simp only [GMap.lookup_empty, reduceCtorEq]
-  · intro it id h; simp at h
+  · exact itemCostLt_empty hN
 
 
 /-- **Registering a fresh `*Lease`** (in no snapshot, not in the map) with the empty set keeps
@@ -433,7 +433,8 @@ ids only); its ids `Un` are requested at `rq` (`leaseReqIs`: inserted for an id 
 caller's for the others), below their TTLs (`reqOk`). -/
 theorem recover_hist (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
     (Sm : GMap Loc (GMap LeaseItem Unit)) (σ' : LSnap) (E : CoPset) (hE : ↑lessorRdN ⊆ E)
-    (hstep : setsOk hs Sm → histOk hs → setsOk (hs ++ [σ']) Sm ∧ histOk (hs ++ [σ']))
+    (hstep : setsOk hs Sm → histOk (receiptBound GF) hs →
+      setsOk (hs ++ [σ']) Sm ∧ histOk (receiptBound GF) (hs ++ [σ']))
     (hmono : γr.2.2.1 = true → histMono hs → histMono (hs ++ [σ'])) (U Un : List w64)
     (hfresh : ∀ τ : LSnap, hs.getLast? = some τ → ∀ id : w64, (σ'.1.lookup id).isSome → id ∈ U →
       (τ.1.lookup id).isSome)
@@ -775,7 +776,8 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
       · simp [recSnap, GMap.lookup_empty] at h
     · iright; iexact HUo
   imod recover_hist γl γr hs Sm' (recSnap mt xs) E hE
-      (recover_step_ok mt xs Hlast hnd (fun p hp => ⟨(H3 p hp).2.1, (H3 p hp).2.2⟩) H4)
+      (recover_step_ok mt xs Hlast hnd (fun p hp => ⟨(H3 p hp).2.1, (H3 p hp).2.2⟩) H4
+        (receiptBound_pos (GF := GF)))
       (fun h hm => histMono_snoc Hlast (hsub h) hm) U (xs.map (·.1.1))
       (fun τ hτ id h hU => by
         rw [Hlast] at hτ; cases hτ
@@ -850,7 +852,7 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
     isplitr
     · ipureintro; intro it x h; simp at h
     isplitr
-    · ipureintro; intro it x h; simp at h
+    · ipureintro; exact itemCostLt_empty (receiptBound_pos (GF := GF))
     iexists γr, hs ++ [recSnap mt xs], Sm'
     iframe Hpr Ho HSo Hwo
     ipureintro; exact ⟨_, hlast'⟩

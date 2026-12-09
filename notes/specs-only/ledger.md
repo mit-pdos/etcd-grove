@@ -29769,7 +29769,9 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   above) are prepared for step 3 (`tmp/s5b-lean-handoff.md`, "C′ step 2").
 - **Perennial.** Step 1's lemma (`{⧖m} string(b) {⧖(m + 2·len b + 2)}`), for step 3.
 - **Axioms.** None.
-- **Decision.** Pending: coordinator-E (the swap moves to step 3).
+- **Decision.** Applied (E #84 7547154897), with step 3 (2026-12-09, branch `lease-s4lease/2026-12-08`): the swap as
+  prepared; `put` pays the premise from `string(key)`'s receipt (`itemCostRcpt_attach_lt`) and `isStore`'s bound, restore
+  from `restoreChunk`'s receipts and its new `receiptBound GF ≤ 2^62` premise (entry below).
 ## 2026-12-09 — `math.Ceil.spec` (local) restated as Perennial's exact value spec (branch `lease-ceilpin/2026-12-09`; #90 scope (β) part E, first half)
 
 - **Spec.** `math.Ceil.spec` (`Spec/math/Ceil.lean`, namespace `EtcdGrove`), proved by `Proof/math/Ceil.lean` as
@@ -29788,3 +29790,21 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   new conversion rule, not this spec). `time.Duration.Seconds(_ptr).spec` (local, post `True`) stay as they are: Perennial's stronger
   `Seconds` spec implies them, and `Seconds_ptr`'s caller is `NewServer`, part E's second half.
 - **Decision.** #90 part E (coordinator-E): restate with Perennial's exact spec.
+## 2026-12-09: `store.restore.spec` (internal) takes `receiptBound GF ≤ 2^62` with the lessor, and carries the writer's receipt (lease-timing, #90, route (C′) step 3; branch `lease-s4lease/2026-12-08`)
+
+- **Spec.** `mvcc.store.restore.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/store__restore.lean`) and its
+  restatements `store.restore.specNC`/`specNCc` (`RestoreNC.lean`); `mvcc.restoreChunk.spec`; `mvcc.restoreDone`
+  (`RestoreRecs.lean`). All mvcc-internal: no API above the store (`store.Restore`, `NewStore`, `KV.Restore.contract`)
+  changes.
+- **Defect.** After the (C′) swap (entry above), `Attach` takes `⌜itemCost (insertAll I xs id) < receiptBound GF⌝ ∗
+  ⌜receiptBound GF ≤ 2^62⌝`. Restore pays the first from `restoreChunk`'s receipts, but has no bound on `receiptBound`
+  (a field; `NewStoreR` has `[ReceiptBoundLe GF (2^48)]`, `store.Restore` has `isStore`'s `≤ 2^48`).
+- **Proposed change (before → after).** The lessor part of the pre (`ns = false`): `isLessor le γl ∗ leaseOwn γl Ls ∅ ∗
+  ⌜∀ it lid, … → lid ∈ Ls ∧ len < 2^63 - 1⌝` → the same `∗ ⌜receiptBound GF ≤ 2 ^ 62⌝` (the per-key length conjunct
+  stays: it comes from the APIs above, unused by restore now). The post gains `mvcc.pendCost ([[], []] ++ R) []` (step 3's
+  threading, the writer's receipt for the restored item map); `restoreDone` gains `pendCost L' []`; `restoreChunk.spec`
+  takes `⧖A ∗ ⌜ktlCost M ≤ A⌝` and returns `∃ A', ⧖A' ∗ ⌜ktlCost (ktlApply M ents) ≤ A'⌝`. Callers: `NewStoreR` from
+  `ReceiptBoundLe GF (2^48)`, `store.Restore` from `isStore`'s bound.
+- **Evidence.** `restoreChunk`'s `string(rkv.kv.Key)` per entry (`wp_bytes_to_string_preceipt`: `5·len + 2 ≥ keyCost`).
+- **Axioms.** None.
+- **Decision.** Approved by the s4lease step-3 brief (coordinator, 2026-12-09: restore's bound approved).

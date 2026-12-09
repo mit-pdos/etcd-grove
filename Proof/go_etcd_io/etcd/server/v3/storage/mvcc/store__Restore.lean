@@ -701,7 +701,7 @@ theorem mvcc.store.Restore.wp_proof
       iframe Hrst Hlc1 Hlc2 Hlc3 HcmK
       isplitr
       · iexact Hlessor
-      ipureintro; exact Hlok
+      ipureintro; exact ⟨Hlok, by have := Hrb; omega⟩
     iunfold mvcc.restoreOnFin at HFin
     imod HFin with ⟨Hmu, Hwr, HfsM, Hright, HfsW, HrtA, Hfrag', HrH, HwsdL, Htkr, Hwsd, Hrest,
       #HcertL, Hfr, #Hreg'⟩
@@ -1075,7 +1075,7 @@ theorem mvcc.store.Restore.wp_proof
       HLo]
     as ⟨#Hpc, ⟨⟨Hrt1, -⟩, Hnc, Hrc, HRevQ, Hcr, HcmR, Hfb, Hfidx⟩, HLo⟩
   · iframe #; iframe Hrst Hlc1 Hlc2 HLo
-    ipureintro; exact Hlok
+    ipureintro; exact ⟨Hlok, by have := Hrb; omega⟩
   wp_auto_lc 1
   icases HRevQ with ⟨Hrst', Hn1, Hfrag', Hn3, Htkr, Hwsd, Hw, Hrv, HlogQ, Hold, Hnew, HcmK,
     #Hti'⟩

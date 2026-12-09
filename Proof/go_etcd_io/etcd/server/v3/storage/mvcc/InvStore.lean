@@ -2073,7 +2073,8 @@ def isLessor (le : GoInterface) (γl : GName) : IProp GF :=
         (w : Option lease.LWin),
       {{ lease.leaseOwnW γl L I w ∗ ⌜lease.winStep w I (lease.insertAll I l id)⌝ ∗ ⌜id ∈ L⌝ ∗
           ⌜∀ it ∈ l, I.lookup it = none ∨ I.lookup it = some id⌝ ∗
-          ⌜∀ it ∈ l, (it.Key'.length : Int) < 2 ^ 63 - 1⌝ ∗ items ↦*{dq} l }}
+          ⌜lease.itemCost (lease.insertAll I l id) < receiptBound GF⌝ ∗ ⌜receiptBound GF ≤ 2 ^ 62⌝ ∗
+          items ↦*{dq} l }}
         (App (App (Val #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty)
           go!"Attach" #lp)) (Val #id)) (Val #items))
       {{ RET #(GoInterface.nil); lease.leaseOwnW γl L (lease.insertAll I l id) w ∗ items ↦*{dq} l }}) ∗

@@ -1054,7 +1054,7 @@ theorem mvcc.NewStore.wp_proofR
   wp_apply hR' $$ [$b $Hrt1 $Hreg $Hnc $HviewR $kvindex $Hix $Hig $Hiwlb $HcurA $HcmA $HP0 $HFw $HLk
       $HUl $HK $Hdisj $Hlown] as ⟨-, HFin, HLo⟩
   · iframe #
-    ipureintro; exact Hlok
+    ipureintro; exact ⟨Hlok, by have := Hrb0; omega⟩
   imod HFin with HFin
   iunfold mvcc.nsFin at HFin
   icases HFin with ⟨#Hs, HmuI, Hright, Hcrf, Hfw, Hrevs, #Hcert, HlogQ, #HrgI, Hrt1, Hird1, HwsdL, HCt,

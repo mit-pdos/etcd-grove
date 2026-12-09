@@ -324,3 +324,8 @@ spec-thread ^Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapRestartBranch\.l
 # exists below `threadTokFrom 1`), coordinator-E #88 7454063464, discharged once at the top level (W4) from the
 # statement's `2^30 - 1`: the levels' owner's own use, not a client's.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/(Server|server__(view|shared|oneShot|serveSession|serve))\.lean$
+# (C′, #90, 2026-12-09, coordinator-E #84 7547154897) The lessor's item map is bounded by the receipts its keys' writers
+# paid (`lease.itemCostRcpt`): `Attach` takes the new map's cost below `receiptBound GF` and `receiptBound GF ≤ 2^62`,
+# which mvcc's writer gives from `string(key)`'s receipt and the store's bound (`isStore`'s `≤ 2^48`); restore
+# (mvcc-internal) takes the bound with the lessor, from `NewStoreR`'s `ReceiptBoundLe` and `store.Restore`'s `isStore`.
+spec-receipt ^Spec/go_etcd_io/etcd/server/v3/(lease/lessor__Attach|storage/mvcc/store__restore)\.lean$

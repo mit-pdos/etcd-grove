@@ -584,9 +584,10 @@ def setsOk (hs : List LSnap) (Sm : GMap Loc (GMap LeaseItem Unit)) : Prop :=
     ((∀ (i : Nat) (σ : LSnap) (id : w64), hs[i]? = some σ → σ.1.lookup id ≠ some l) ∧ S = ∅) ∨
     ∃ (id : w64) (i : Nat) (σ : LSnap), lastLiveAt hs id l i ∧ hs[i]? = some σ ∧ itemsFor σ.2.1 id S
 
-/-- **The history's facts**: not empty, each lease under one id, every snapshot's keys short. -/
-def histOk (hs : List LSnap) : Prop :=
-  hs ≠ [] ∧ oneIdPerLease hs ∧ ∀ σ ∈ hs, itemKeysShort σ.2.1
+/-- **The history's facts**: not empty, each lease under one id, every snapshot's item map's cost
+below `N` (C′: `itemCostLt`, in place of its keys short; the invariant's `N` is `receiptBound GF`). -/
+def histOk (N : Nat) (hs : List LSnap) : Prop :=
+  hs ≠ [] ∧ oneIdPerLease hs ∧ ∀ σ ∈ hs, itemCostLt N σ.2.1
 
 /-- **No lease leaves the history's lease maps** (the lease-grant plan's D2, 2026-11-02): an id
 live at an index is live at every later one (the monotone mode's invariant: `lessorRdBody`). -/
@@ -833,7 +834,7 @@ snapshot's items on live leases (`itemsLive`). -/
 def lessorRdBody (γr : LessorRdNames) : IProp GF :=
   iprop(∃ (hs : List LSnap) (Sm : GMap Loc (GMap LeaseItem Unit)),
     monoListAuthOwn γr.1 Qp.quarter hs ∗ ghostMapAuth γr.2.1 (1 : Qp).half Sm ∗
-    ⌜setsOk hs Sm ∧ histOk hs⌝ ∗ ⌜γr.2.2.1 = true → histMono hs⌝ ∗
+    ⌜setsOk hs Sm ∧ histOk (receiptBound GF) hs⌝ ∗ ⌜γr.2.2.1 = true → histMono hs⌝ ∗
     (∃ U : List w64, dghostVar γr.2.2.2.1 (DFrac.own (1 : Qp).half) U ∗
       ⌜histOnce hs ∧ histIn hs U ∧ histCover hs U⌝) ∗
     ([∗list] σ ∈ hs, ttlTie σ) ∗
@@ -1308,12 +1309,13 @@ instance leaseAbsentFrom_persistent (γl : GName) (m : Nat) (id : w64) :
   unfold leaseAbsentFrom; infer_instance
 
 /-- **`ks` are the keys of the lease `l` of `id` at an index no earlier than `m`** (persistent):
-the keys the item map attaches to `id` there, where the lease map has `l`; every key of that item
-map short. -/
+the keys the item map attaches to `id` there, where the lease map has `l`; that item map's cost
+fact (C′: `itemCostLt`, which bounds the keys' cost, `leaseKeysFrom_cost`, and gives them short,
+`leaseKeysFrom_short`). -/
 def leaseKeysFrom (γl : GName) (m : Nat) (id : w64) (l : Loc) (ks : List GoString) : IProp GF :=
   iprop(∃ (i : Nat) (σ : LSnap),
     ⌜m ≤ i ∧ σ.1.lookup id = some l ∧ (∀ k : GoString, k ∈ ks ↔ σ.2.1.lookup ⟨k⟩ = some id) ∧
-      itemKeysShort σ.2.1⌝ ∗ lessorAt γl i σ)
+      itemCostLt (receiptBound GF) σ.2.1⌝ ∗ lessorAt γl i σ)
 
 instance leaseKeysFrom_persistent (γl : GName) (m : Nat) (id : w64) (l : Loc) (ks : List GoString) :
     Persistent (leaseKeysFrom (GF := GF) γl m id l ks) := by
@@ -1623,9 +1625,20 @@ theorem leaseKeysFrom_short (γl : GName) (m : Nat) (id : w64) (l : Loc) (ks : L
   iintro ⟨%i, %σ, %H, -⟩
   ipureintro
   intro k hk
-  have h := H.2.2.2 ⟨k⟩ id ((H.2.2.1 k).1 hk)
+  have h := itemKeysShort_of_cost H.2.2.2 ⟨k⟩ id ((H.2.2.1 k).1 hk)
   simp only at h
   omega
+
+/-- **The keys a reader read cost less than the receipt bound** (C′): distinct keys of a snapshot's
+item map, which has the cost fact. -/
+theorem leaseKeysFrom_cost (γl : GName) (m : Nat) (id : w64) (l : Loc) (ks : List GoString)
+    (hnd : ks.Nodup) :
+    leaseKeysFrom (GF := GF) γl m id l ks ⊢ ⌜keysCost ks < receiptBound GF ∧ keysCost ks < 2 ^ 62⌝ := by
+  unfold leaseKeysFrom
+  iintro ⟨%i, %σ, %H, -⟩
+  ipureintro
+  have h := keysCost_le_itemCost σ.2.1 ks hnd (fun k hk => by rw [(H.2.2.1 k).1 hk]; rfl)
+  exact ⟨Nat.lt_of_le_of_lt h H.2.2.2.1, Nat.lt_of_le_of_lt h H.2.2.2.2⟩
 
 /-- **The lease owner's half of the item set of the lease `l`** (of id `id`), which is what the
 item map `I` attaches to `id` (unit T3, L2b). -/
@@ -2129,7 +2142,7 @@ def leaseClosers (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (w : Opti
   iprop(∃ (lp : Loc) (γga γcl : GName) (C : GMap w64 Loc) (im : Loc), lessorPinG γl lp γga γcl ∗
     ⌜∀ id : w64, id ∈ L ↔ (C.lookup id).isSome⌝ ∗
     lF go!"itemMap" lp ↦{DFrac.own (1 : Qp).half} im ∗ im ↦${DFrac.own (1 : Qp).half} I ∗
-    ⌜∀ (it : LeaseItem) (id : w64), I.lookup it = some id → id ∈ L⌝ ∗ ⌜itemKeysShort I⌝ ∗
+    ⌜∀ (it : LeaseItem) (id : w64), I.lookup it = some id → id ∈ L⌝ ∗ ⌜itemCostLt (receiptBound GF) I⌝ ∗
     ([∗map] id ↦ l ∈ C, closerAt γl γcl I id l) ∗
     (∃ (γr : LessorRdNames) (hs : List LSnap) (Sm : GMap Loc (GMap LeaseItem Unit)),
       lessorPinR γl γr ∗ monoListAuthOwn γr.1 (1 : Qp).half hs ∗ ⌜∃ T, hs.getLast? = some (C, I, T)⌝ ∗
@@ -2230,7 +2243,7 @@ abbrev lessorUser (γl : GName) (L : List w64) (I : GMap LeaseItem w64) : IProp 
   lessorUserW γl L I none
 
 /-- **The owner's resource opened at the live lease `l` of `id`** (the lease-keys plan, item 1,
-2026-10-31): the item map's keys short (`itemKeysShort`, which `leaseClosers` keeps), the lease `l`
+2026-10-31): the item map's cost fact (`itemCostLt`, which `leaseClosers` keeps; C′, in place of its keys short), the lease `l`
 (`isLeaseObj`), the owner's half of its item set (what `I` attaches to `id`) and a reader slot of
 its lock, which `Keys()` takes, and the wand that closes the owner's resource back. `Lookup(id)`
 by the owner gives it. Not persistent: a revoked lease keeps its `ID`
@@ -2238,7 +2251,7 @@ and `id` can be granted again, so "`l` is the lease of `id`" holds only of the o
 at the time. -/
 def leaseOwnOpenW (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (id : w64) (l : Loc)
     (w : Option LWin) : IProp GF :=
-  iprop(⌜itemKeysShort I⌝ ∗ isLeaseObj γl l ∗ leaseItemsOwn l I id ∗
+  iprop(⌜itemCostLt (receiptBound GF) I⌝ ∗ isLeaseObj γl l ∗ leaseItemsOwn l I id ∗
     sync.ownRWMutex (lsF go!"mu" l) (leaseItems γl l) ∗
     (leaseItemsOwn l I id ∗ sync.ownRWMutex (lsF go!"mu" l) (leaseItems γl l) -∗ leaseOwnW γl L I w))
 
@@ -2746,7 +2759,7 @@ theorem itemSet_keysFrom (γl : GName) (γr : LessorRdNames) (l : Loc) (dq : DFr
     lessorRdInv (GF := GF) γl ∗ lessorPinR γl γr ∗ leaseLiveFrom γl m id l ∗
       ghostMapElem γr.2.1 l dq S ⊢
     |={E}=> ghostMapElem γr.2.1 l dq S ∗ ∃ (i : Nat) (σ : LSnap),
-      ⌜m ≤ i ∧ σ.1.lookup id = some l ∧ itemsFor σ.2.1 id S ∧ itemKeysShort σ.2.1⌝ ∗
+      ⌜m ≤ i ∧ σ.1.lookup id = some l ∧ itemsFor σ.2.1 id S ∧ itemCostLt (receiptBound GF) σ.2.1⌝ ∗
       lessorAt γl i σ := by
   unfold lessorRdInv leaseLiveFrom lessorAt
   iintro ⟨⟨%γr1, #Hp1, #Hinv, -⟩, #Hp, #⟨%i, %σ, %Hi, %γr2, #Hp2, #Hidx⟩, He⟩
@@ -2769,7 +2782,7 @@ theorem itemSet_keysFrom (γl : GName) (γr : LessorRdNames) (l : Loc) (dq : DFr
   have Hij : i ≤ j := by
     refine Nat.le_of_not_lt fun hlt => ?_
     exact Hlater i σ hlt Hhs Hi.2
-  have Hshort : itemKeysShort τ.2.1 := Hok.2.2.2 τ (List.mem_of_getElem? Hj)
+  have Hshort : itemCostLt (receiptBound GF) τ.2.1 := Hok.2.2.2 τ (List.mem_of_getElem? Hj)
   ihave #Hidx' := monoListIdxOwn_get j τ Hj $$ Hlb
   imod Hclose $$ [Ha HS Hids] with -
   · inext; iunfold lessorRdBody; iexists hs, Sm; iframe Ha HS Hids; ipureintro; exact ⟨Hok, Hmono⟩
@@ -2878,6 +2891,18 @@ theorem leaseOwn_items_live (γl : GName) (L : List w64) (I : GMap LeaseItem w64
 /-- **Every key of the owner's item map is short** (Q4 (b)). -/
 theorem leaseOwnW_items_short (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (w : Option LWin) :
     leaseOwnW (GF := GF) γl L I w ⊢ leaseOwnW γl L I w ∗ ⌜itemKeysShort I⌝ := by
+  unfold leaseOwnW leaseClosers
+  iintro ⟨Hfr, %lp, %γga, %γcl, %C, %im, #Hp, %HC, Him, HI, %HIL, %HIS, Hcm⟩
+  isplitl
+  · iframe Hfr
+    iexists lp, γga, γcl, C, im
+    iframe Hp Him HI Hcm
+    ipureintro; exact ⟨HC, HIL, HIS⟩
+  · ipureintro; exact itemKeysShort_of_cost HIS
+
+/-- **The owner's item map has the cost fact** (C′). -/
+theorem leaseOwnW_items_cost (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (w : Option LWin) :
+    leaseOwnW (GF := GF) γl L I w ⊢ leaseOwnW γl L I w ∗ ⌜itemCostLt (receiptBound GF) I⌝ := by
   unfold leaseOwnW leaseClosers
   iintro ⟨Hfr, %lp, %γga, %γcl, %C, %im, #Hp, %HC, Him, HI, %HIL, %HIS, Hcm⟩
   isplitl

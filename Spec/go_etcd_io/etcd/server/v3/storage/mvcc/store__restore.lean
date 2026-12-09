@@ -72,6 +72,8 @@ entries (`nonissues/etcd-unsafe-range-limit-buffer.md`).
   (`restoreChunk`: `ktlApply`), then each key attached to its lease through the lessor (`isLessor le
   γl`, from the owner's `leaseOwn γl Ls ∅`): each restored item's lease live (`∈ Ls`) and its key
   short, so `Attach` returns `nil`; the owner's map becomes the restored state's (`pendItems L' []`).
+  (C′ step 3, #90) `Attach`'s cost premise is paid by `restoreChunk`'s receipts for `keyToLease`'s keys, with
+  `receiptBound GF ≤ 2^62` given with the lessor; the post's `pendCost` is the writer's receipt for the restored map.
   `NewStore`'s branch restores the empty log: nothing to attach, no lessor needed.
 
 At no record, the whole bucket, `RevP0 = RevP` and `Fin` the post, today's text before item 18
@@ -116,7 +118,7 @@ abbrev mvcc.store.restore.spec : Prop :=
         ⧖ (mvcc.logCh ([[], []] ++ R))) ∗
       (if ns then iprop(True) else iprop(mvcc.isLessor le γl ∗ lease.leaseOwn γl Ls ∅ ∗
         ⌜∀ it lid, (mvcc.pendItems ([[], []] ++ R) []).lookup it = some lid →
-          lid ∈ Ls ∧ (it.Key'.length : Int) < 2 ^ 63 - 1⌝)) }}
+          lid ∈ Ls ∧ (it.Key'.length : Int) < 2 ^ 63 - 1⌝ ∗ ⌜receiptBound GF ≤ 2 ^ 62⌝)) }}
     (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"restore")) (Val #()))
   {{ RET #GoInterface.nil; mvcc.pendCost ([[], []] ++ R) [] ∗ Fin ∗
       (if ns then iprop(True) else lease.leaseOwn γl Ls (mvcc.pendItems ([[], []] ++ R) [])) }}

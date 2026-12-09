@@ -562,7 +562,8 @@ theorem mvcc.store.restore.wp_proof
       · simp only [↓reduceIte]
         iframe
     -- `for key, lid := range keyToLease`: each key attached to its lease (`Attach` returns `nil`)
-    icases HLs with ⟨#Hlessor, Hown, %Hlok⟩
+    icases HLs with ⟨#Hlessor, Hown, %Hlok, %Hrb62⟩
+    ihave %HBlt := preceipt_lt (GF := GF) B $$ HB
     iunfold mvcc.isLessor at Hlessor
     icases Hlessor with ⟨%lp, %Hli, #Hpin, -, #HAttach, -, -⟩
     subst Hli
@@ -602,15 +603,14 @@ theorem mvcc.store.restore.wp_proof
       wp_apply HAttach $$ %lid %_ %_ %(DFrac.own 1) %Ls
           %(mvcc.ktlItems (mvcc.ktlApply ∅ ents) (keys.take i.toNat)) %none [$Hown $Hitems] as ⟨Hown, -⟩
       · ipureintro
-        refine ⟨lease.winStep_none _ _, hcl.1, ?_, ?_⟩
+        refine ⟨lease.winStep_none _ _, hcl.1, ?_, ?_, Hrb62⟩
         · intro it hit
           rw [List.mem_singleton] at hit; subst hit
           left
           rw [mvcc.ktlItems_lookup]
           simp only [hnm, if_false]
-        · intro it hit
-          rw [List.mem_singleton] at hit; subst hit
-          exact hcl.2
+        · rw [← mvcc.ktlItems_snoc _ _ _ _ Hlid]
+          exact Nat.lt_of_le_of_lt (Nat.le_trans (mvcc.itemCost_ktlItems_le _ _) HBc) HBlt
       (try wp_auto)
       unfold forMapPostcondition
       iright; ileft

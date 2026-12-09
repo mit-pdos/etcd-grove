@@ -73,10 +73,23 @@ local macro "tw_attach" J:term:max : tactic => `(tactic| (
             intro hm; rw [List.mem_singleton] at hm; exact hit (by rw [hm]))]
           try exact hJoff it hit)
         (by rw [lease.insertAll_lookup, if_pos (List.mem_singleton_self _), if_neg hl0])
+    -- (C′) `Attach`'s cost premise, from the writer's receipt and `string(key)`'s
+    ihave #HcostP : iprop(⌜lease.itemCost (lease.insertAll $J
+        [({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem)] leaseID) < receiptBound GF⌝) $$ []
+    · iapply (lease.itemCostRcpt_attach_lt A (A + 5 * k.length + 2) $J
+        [({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem)] leaseID
+        (by simp [lease.keysCost, lease.keyCost]; omega))
+      isplitl []
+      · iunfold lease.itemCostRcpt
+        isplitl []
+        · iexact HA
+        ipureintro; exact hJc
+      iexact HA'
+    icases HcostP with %Hcost
     wp_apply HAttach $$ %leaseID %_ %_ %(DFrac.own 1) %L %$J %w [$(frameH `Hown)
         $(frameH `Hitems)] as ⟨Hown, -⟩
     · ipureintro
-      refine ⟨?_, Hin, ?_, ?_⟩
+      refine ⟨?_, Hin, ?_, Hcost, by have := HrbS; omega⟩
       · rw [← hfin]
         refine lease.winStep_post Hwm (fun it hit => ?_)
         by_cases hk : it.Key' = k
@@ -91,9 +104,6 @@ local macro "tw_attach" J:term:max : tactic => `(tactic| (
       · intro it hit
         rw [List.mem_singleton] at hit; subst hit
         left; exact hJnone
-      · intro it hit
-        rw [List.mem_singleton] at hit; subst hit
-        exact Hklen
     (try wp_auto)
     -- `if err != nil { panic }`: not taken (resolved by `wp_auto`)
     ihave Hown := lease.leaseOwnW_eq hfin.symm $$ Hown

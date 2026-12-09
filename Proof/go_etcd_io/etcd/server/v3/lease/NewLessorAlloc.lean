@@ -377,7 +377,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     isplitr
     · ipureintro; intro it x h; simp at h
     isplitr
-    · ipureintro; intro it x h; simp at h
+    · ipureintro; exact itemCostLt_empty (receiptBound_pos (GF := GF))
     iexists γr, [recSnap mt (recs.zip ls)], Sm
     iframe HpinR Hho HSo
     isplitr

@@ -473,7 +473,7 @@ theorem hist_append (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
     (Sm : GMap Loc (GMap LeaseItem Unit)) (τ σ' : LSnap) (E : CoPset) (hE : ↑lessorRdN ⊆ E)
     (hlast : hs.getLast? = some τ)
     (htie : (∀ id : w64, (τ.2.2.lookup id).isSome ↔ (τ.1.lookup id).isSome) → tieSub τ σ')
-    (hstep : setsOk hs Sm → histOk hs → setsOk (hs ++ [σ']) Sm ∧ histOk (hs ++ [σ']))
+    (hstep : setsOk hs Sm → histOk (receiptBound GF) hs → setsOk (hs ++ [σ']) Sm ∧ histOk (receiptBound GF) (hs ++ [σ']))
     (hmono : γr.2.2.1 = true → histMono hs → histMono (hs ++ [σ']))
     (honce : histOnce hs → histOnce (hs ++ [σ'])) (hhas : ∀ id : w64, snapHas σ' id → snapHas τ id)
     (w : Option LWin) (hwstep : winStep w τ.2.1 σ'.2.1) (hlive : itemsLive τ → itemsLive σ') :
@@ -521,8 +521,8 @@ theorem hist_append_set (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
     (Sm : GMap Loc (GMap LeaseItem Unit)) (τ σ' : LSnap) (l : Loc) (S S' : GMap LeaseItem Unit)
     (E : CoPset) (hE : ↑lessorRdN ⊆ E) (hlast : hs.getLast? = some τ)
     (htie : (∀ id : w64, (τ.2.2.lookup id).isSome ↔ (τ.1.lookup id).isSome) → tieSub τ σ')
-    (hstep : setsOk hs Sm → histOk hs → Sm.lookup l = some S →
-      setsOk (hs ++ [σ']) (Sm.insert l S') ∧ histOk (hs ++ [σ']))
+    (hstep : setsOk hs Sm → histOk (receiptBound GF) hs → Sm.lookup l = some S →
+      setsOk (hs ++ [σ']) (Sm.insert l S') ∧ histOk (receiptBound GF) (hs ++ [σ']))
     (hmono : γr.2.2.1 = true → histMono hs → histMono (hs ++ [σ']))
     (honce : histOnce hs → histOnce (hs ++ [σ'])) (hhas : ∀ id : w64, snapHas σ' id → snapHas τ id)
     (w : Option LWin) (hwstep : winStep w τ.2.1 σ'.2.1) (hlive : itemsLive τ → itemsLive σ') :

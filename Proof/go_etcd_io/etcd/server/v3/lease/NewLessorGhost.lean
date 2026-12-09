@@ -242,8 +242,8 @@ theorem recSnap_setsOk (mt : w64) (xs : List ((w64 × w64 × w64) × Loc))
 
 /-- **The recovered snapshot alone is a well-formed history**, its leases distinct. -/
 theorem recSnap_histOk (mt : w64) (xs : List ((w64 × w64 × w64) × Loc))
-    (hnd : (xs.map (·.1.1)).Nodup) (hnd2 : (xs.map (·.2)).Nodup) :
-    histOk [recSnap mt xs] := by
+    (hnd : (xs.map (·.1.1)).Nodup) (hnd2 : (xs.map (·.2)).Nodup) {N : Nat} (hN : 0 < N) :
+    histOk N [recSnap mt xs] := by
   refine ⟨by simp, fun i j σ τ id id' l hi hj h1 h2 => ?_, fun σ hσ => ?_⟩
   · obtain ⟨-, rfl⟩ := single_get hi
     obtain ⟨-, rfl⟩ := single_get hj
@@ -251,7 +251,7 @@ theorem recSnap_histOk (mt : w64) (xs : List ((w64 × w64 × w64) × Loc))
     obtain ⟨q, hq, rfl, he⟩ := (recMap_lookup xs id' p.2 hnd).1 h2
     rw [nodup_map_inj (·.2) xs hnd2 hq hp he]
   · rw [List.mem_singleton] at hσ; subst hσ
-    intro it id h; simp at h
+    exact itemCostLt_empty hN
 
 theorem single_histMono (σ : LSnap) : histMono [σ] := by
   intro i j a b id _ hi hj h
@@ -341,7 +341,7 @@ theorem recSnap_rdBody (γr : LessorRdNames) (mt : w64) (xs : List ((w64 × w64 
   iexists [recSnap mt xs], Sm
   iframe Ha HS Hids
   isplitr
-  · ipureintro; exact ⟨recSnap_setsOk mt xs Sm hnd hSm hSm2, recSnap_histOk mt xs hnd hnd2⟩
+  · ipureintro; exact ⟨recSnap_setsOk mt xs Sm hnd hSm hSm2, recSnap_histOk mt xs hnd hnd2 (receiptBound_pos (GF := GF))⟩
   isplitr
   · ipureintro; intro _; exact single_histMono _
   isplitl [HU]

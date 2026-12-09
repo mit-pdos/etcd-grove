@@ -60,7 +60,7 @@ abbrev mvcc.store.restore.specNC : Prop :=
           ⧖ (mvcc.logCh ([[], []] ++ R))) RevQ ∗
       (if R = [] then iprop(True) else iprop(mvcc.isLessor le γl ∗ lease.leaseOwn γl Ls ∅ ∗
         ⌜∀ it lid, (mvcc.pendItems ([[], []] ++ R) []).lookup it = some lid →
-          lid ∈ Ls ∧ (it.Key'.length : Int) < 2 ^ 63 - 1⌝)) }}
+          lid ∈ Ls ∧ (it.Key'.length : Int) < 2 ^ 63 - 1⌝ ∗ ⌜receiptBound GF ≤ 2 ^ 62⌝)) }}
     (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"restore")) (Val #()))
   {{ RET #GoInterface.nil; mvcc.pendCost ([[], []] ++ R) [] ∗ iprop(RT ∗ mvcc.kbNoCmpF γ.kb γ.bucket ∗
       ⧗ (mvcc.logCh ([[], []] ++ R)) ∗ RevQ ∗
@@ -100,7 +100,7 @@ abbrev mvcc.store.restore.specNCc : Prop :=
           ⧖ (mvcc.logCh ([[], []] ++ R))) RevQ ∗
       iprop(mvcc.isLessor le γl ∗ lease.leaseOwn γl Ls ∅ ∗
         ⌜∀ it lid, (mvcc.pendItems ([[], []] ++ R) []).lookup it = some lid →
-          lid ∈ Ls ∧ (it.Key'.length : Int) < 2 ^ 63 - 1⌝) }}
+          lid ∈ Ls ∧ (it.Key'.length : Int) < 2 ^ 63 - 1⌝ ∗ ⌜receiptBound GF ≤ 2 ^ 62⌝) }}
     (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"restore")) (Val #()))
   {{ RET #GoInterface.nil; mvcc.pendCost ([[], []] ++ R) [] ∗ iprop(RT ∗ mvcc.kbNoCmpF γ.kb γ.bucket ∗
       ⧗ (mvcc.logCh ([[], []] ++ R)) ∗ RevQ ∗
