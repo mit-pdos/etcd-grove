@@ -51,6 +51,22 @@ def deadlineOk (a : ClockAnchor) (d : time.Time) (X : Rat) : Prop :=
   d.hasMono = true ∧
     (a.τ : Rat) + ((sint.Z d.ext' + sint.Z a.s - sint.Z a.mono : Int) : Rat) / (1 - rho) ≤ X
 
+/-- **A reading before the deadline is before the promise**: a reading `(mono, τ')` after the anchor (within the
+drift bound from it) whose monotonic value is below the deadline's (`mono < d.ext + a.s`) is at a real time below
+`X`. -/
+theorem deadlineOk_reach {a : ClockAnchor} {d : time.Time} {X : Rat} {mono : w64} {τ' : Nat}
+    (hd : deadlineOk a d X) (hdr : driftOk (a.mono, a.τ) (mono, τ'))
+    (hm : sint.Z mono < sint.Z d.ext' + sint.Z a.s) : (τ' : Rat) < X := by
+  obtain ⟨-, hX⟩ := hd
+  unfold driftOk at hdr
+  obtain ⟨h1, -⟩ := hdr
+  simp only at h1
+  have hx : ((sint.Z mono - sint.Z a.mono : Int) : Rat) <
+      ((sint.Z d.ext' + sint.Z a.s - sint.Z a.mono : Int) : Rat) := by
+    exact_mod_cast (by omega : sint.Z mono - sint.Z a.mono < sint.Z d.ext' + sint.Z a.s - sint.Z a.mono)
+  unfold rho at h1 hX
+  grind
+
 end pure
 
 section defs

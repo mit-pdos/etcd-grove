@@ -185,16 +185,19 @@ theorem ownAt_oput_self {σ : KVState} {st : Base} {L : w64} {k vo v : GoString}
   rw [mvcc.findKey_putKv_other σ.kvs_sorted _ (k ++ go!"/own") k v _ hne]
   exact hkv
 
-/-- **Another lease's entry across the owner's Put** (guard held: `k/own` carries `L`, so no other lease's ownership
-branch is of `k`). -/
+/-- **Another lease's entry across the owner's Put** (guard held: `k/own` absent or carrying `L`, so no other lease's
+ownership branch is of `k`; absent: `LeaseValue(k/own) = 0` holds of a missing key). -/
 theorem ownAt_oput_other {σ : KVState} {st : Base} {L L' : w64} {k v k' v' : GoString} (hk : k ∈ ltRegKeys)
-    (hg : ∃ kv, kvAt σ (k ++ go!"/own") = some kv ∧ kv.lease = L) (hL : L' ≠ L) (h : ownAt σ st L' k' v') :
+    (hg : kvAt σ (k ++ go!"/own") = none ∨ ∃ kv, kvAt σ (k ++ go!"/own") = some kv ∧ kv.lease = L) (hL : L' ≠ L)
+    (h : ownAt σ st L' k' v') :
     ownAt (σ.commit [.put k v (W64 0)]) (setB st k v) L' k' v' := by
   obtain ⟨hl, ⟨kv, hkv, hkl, hc⟩, hs⟩ := h
   have hkk : k' ≠ k := by
     intro e
     rw [e] at hkv
-    obtain ⟨kv2, hkv2, hl2⟩ := hg
+    rcases hg with hg | ⟨kv2, hkv2, hl2⟩
+    · rw [hkv] at hg
+      cases hg
     rw [hkv] at hkv2
     cases hkv2
     exact hL (hkl.symm.trans hl2)
@@ -464,11 +467,13 @@ theorem ltNode_acqAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : Inp
       exact absurd hc' hc
 
 /-- **The owner's Put update** (see the file header): fired once (the Txn's write arm), the slot update (a Put's)
-fires at the guard's output, and the owner's element follows: the new value if the guard held, else the old. -/
+fires at the guard's output, and the owner's element follows: the new value if the guard held, else the old. It also
+tells, at the state `σ` it fired at, if the guard failed, that `k/own` carries `L` or else that `L` expired (`expiryEvK`, R2's entry of `L`
+out of its ownership branch): what refutes the refused Put's panic (`ownLost` before the deadline). -/
 theorem ltNode_ownPutAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : Input) (hk1 : i.Kind' = W64 1)
     (hin : ltInOk i) (L : w64) (vo : GoString) (t : TxnModel) (ht : t.thenOps = [.put i.Key' i.Val' (W64 0)])
     (he : ∃ o, t.elseOps = [.get o])
-    (hg : ∀ σ : KVState, txn.txnOk σ.kvs t = true →
+    (hg : ∀ σ : KVState, txn.txnOk σ.kvs t = true → kvAt σ (i.Key' ++ go!"/own") = none ∨
       ∃ kv, kvAt σ (i.Key' ++ go!"/own") = some kv ∧ kv.lease = L)
     (Φ : Output → IProp GF) :
     inv ltNodeN (ltNodeBody (GF := GF) γ γn Γ) ⊢ ltLin γ ltEop i Φ -∗
@@ -476,7 +481,9 @@ theorem ltNode_ownPutAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : 
       AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV Γ.kv (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝,
            COMM Φ (putOut (txn.txnOk σ.kvs t)) ∗
-             L ↪[γn.o] (some (i.Key', cond (txn.txnOk σ.kvs t) i.Val' vo) : Option (GoString × GoString)) }> := by
+             L ↪[γn.o] (some (i.Key', cond (txn.txnOk σ.kvs t) i.Val' vo) : Option (GoString × GoString)) ∗
+             (⌜txn.txnOk σ.kvs t = false⌝ -∗
+               ⌜∃ kv, kvAt σ (i.Key' ++ go!"/own") = some kv ∧ kv.lease = L⌝ ∨ expiryEvK Γ.kv L) }> := by
   have Hm := ltNodeN_kvMask
   unfold ltLin
   rw [ltEop_mask]
@@ -523,7 +530,18 @@ theorem ltNode_ownPutAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : 
       · iframe Hb0
         ipureintro
         simpa using baseStep_put st0 i hk1 false
-      imod Hclose $$ [Hσ Hb Ha Hm] with -
+      icases (BigSepM.bigSepM_lookup_acc hM).1 $$ Hm with ⟨Hent, Hback⟩
+      iunfold ltOwnEnt at Hent
+      icases Hent with ⟨Hg, #Hor⟩
+      ihave #Hev : iprop(⌜∃ kv, kvAt σ (i.Key' ++ go!"/own") = some kv ∧ kv.lease = L⌝ ∨ expiryEvK Γ.kv L) $$ [Hor]
+      · icases Hor with (%Ho | #He)
+        · ileft
+          ipureintro
+          obtain ⟨-, ⟨kv, h1, h2, -⟩, -⟩ := Ho
+          exact ⟨kv, h1, h2⟩
+        · iright
+          iexact He
+      imod Hclose $$ [Hσ Hb Ha Hback Hg] with -
       · inext
         unfold ltNodeBody
         iexists σ, st0
@@ -532,11 +550,18 @@ theorem ltNode_ownPutAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : 
         · ipureintro; exact Ht
         · unfold ltOwn
           iexists M
-          iframe Ha Hm
+          iframe Ha
+          iapply Hback
+          unfold ltOwnEnt
+          iframe Hg
+          iexact Hor
       imodintro
       iframe HΦ
-      rw [cond_false]
-      iexact Hel
+      isplitl [Hel]
+      · rw [cond_false]
+        iexact Hel
+      · iintro -
+        iexact Hev
     · have hstep : kvOpStep (.txn t) σ = σ.commit [.put i.Key' i.Val' (W64 0)] := by
         simp [kvOpStep_oput σ t _ _ ht he, hok]
       have hgd := hg σ hok
@@ -585,8 +610,11 @@ theorem ltNode_ownPutAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : 
               · iright; iexact Ho
       imodintro
       iframe HΦ
-      rw [cond_true]
-      iexact Hel
+      isplitl [Hel]
+      · rw [cond_true]
+        iexact Hel
+      · iintro %hf
+        exact absurd hf (by simp)
 
 /-- **The real time is `τ`, at the KV names' clock** (`γk.clk`): the clock's authority at the name `expiryEvK`'s
 bounds (`realTimeLbK`) are at. The clock extension lends its authority (`ownRealTime`, at its own `timeName`) to a
