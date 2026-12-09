@@ -40,18 +40,22 @@ the sum is not saturated (`S < MaxInt64`): Go's `Time.Add` strips the reading wh
 mono − startNano ≥ 1`. So a saturated sum leaves the expiry without a monotonic reading. (#90, 2026-12-09, ledger)
 Under S3, an in-class refresh keeps the reading: with `0 ≤ extend ≤ promoteDMax` and the TTL added in `[0,
 946080000]` (fix12's `MaxLeaseTTL`), the new expiry has a monotonic reading (`inclass_keeps_mono`: S3's wall clock is
-before 2125, so the expiry's stays in Go's window, and `ext + sum < 2^63`). -/
+before 2125, so the expiry's stays in Go's window, and `ext + sum < 2^63`). (#90 r17, ledger) For a bound `r0` of the
+clock the caller holds (`machineClockLb r0`), the reading is at least `r0` (`Promote`'s piled refresh: its reading
+after the window's). -/
 abbrev lease.Lease.refresh.spec : Prop :=
   ∀ (l : Loc) (d : _root_.Perennial.time.Duration) (r t : w64) (dq1 dq2 : DFrac)
-    (e : _root_.Perennial.time.Time) (Q : Nat → w64 → IProp GF),
+    (e : _root_.Perennial.time.Time) (r0 : w64) (Q : Nat → w64 → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       lsF go!"remainingTTL" l ↦{dq1} r ∗ lsF go!"ttl" l ↦{dq2} t ∗
       lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e ∗
-      sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l) ∗ Clock.readAU clockMinReading Q }}
+      sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l) ∗ machineClockLb r0 ∗
+      Clock.readAU clockMinReading Q }}
     (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"refresh")) (Val #d))
   {{ RET #(); lsF go!"remainingTTL" l ↦{dq1} r ∗ lsF go!"ttl" l ↦{dq2} t ∗
       ∃ (e' : _root_.Perennial.time.Time) (a : Clock.ClockAnchor),
         lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e' ∗ leaseAnchor (some a) ∗ Q a.τ a.mono ∗
+        ⌜sint.Z r0 ≤ sint.Z a.mono⌝ ∗
         ⌜e'.hasMono = true →
           e'.ext' = a.mono - a.s +
             W64 (addDurationSatZ (sint.Z d) (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))))⌝ ∗

@@ -80,8 +80,8 @@ theorem lease.Lease.refresh.wp_proof
     (hNow : time.Now.atomicSpec (GF := GF) (hG := hG))
     (hAdd : time.Time.Add.monoSpec (GF := GF) (hG := hG)) :
     lease.Lease.refresh.spec (GF := GF) (hG := hG) := by
-  intro l d r t dq1 dq2 e Q
-  wp_start as ⟨Hr, Ht, He, #Hmu, HAU⟩
+  intro l d r t dq1 dq2 e r0 Q
+  wp_start as ⟨Hr, Ht, He, #Hmu, #Hr0lb, HAU⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_apply wp_with_defer as %defer defer
@@ -99,15 +99,22 @@ theorem lease.Lease.refresh.wp_proof
   -- `startNano`, from a reading `mono0` of this boot: the read below is at least it
   ihave ⟨%s0, %mono0, #Hs0, #Hlb0, %Hs0eq⟩ := _root_.Perennial.time.isPkgInit_startNano $$ Htime
   have hs0 : 0 ≤ sint.Z s0 := _root_.Perennial.time.nanoOf_pred_nonneg Hs0eq
+  -- (#90 r17) the larger of `startNano`'s reading and the caller's bound
+  ihave ⟨%rm, #Hlbm0, %hrm0, %hrm1⟩ : ∃ rm : w64, machineClockLb rm ∗
+      ⌜sint.Z mono0 ≤ sint.Z rm⌝ ∗ ⌜sint.Z r0 ≤ sint.Z rm⌝ $$ []
+  · by_cases hc : sint.Z mono0 ≤ sint.Z r0
+    · iexists r0; iframe Hr0lb; ipureintro; omega
+    · iexists mono0; iframe Hlb0; ipureintro; omega
   -- the clock read: the caller's update, and the reading noted
-  wp_apply (hNow mono0
+  wp_apply (hNow rm
       (fun τ' mono => iprop(Q τ' mono ∗ Clock.bootReading (mono, τ') ∗ realTimeLb τ')))
-      $$ [$Htime $Hlb0 HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hb, #Hτ⟩, #Hlb, %Hr0, #Hs, %Hmono, %sec, %Hwin, %Hws, %HSn⟩
+      $$ [$Htime $Hlbm0 HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hb, #Hτ⟩, #Hlb, %Hrm, #Hs, %Hmono, %sec, %Hwin, %Hws, %HSn⟩
   · iapply Clock.readAU_reading
     iapply readAU_from_min
     iexact HAU
   icombine Hs Hs0 gives %Hss
   subst Hss
+  have Hr0 : sint.Z mono0 ≤ sint.Z mono := Int.le_trans hrm0 Hrm
   (try wp_auto)
   wp_apply hAdd as %e' %Hadd
   obtain ⟨Hadd, Hkeep⟩ := Hadd
@@ -134,6 +141,8 @@ theorem lease.Lease.refresh.wp_proof
   isplitl [He]
   · iexact He
   iframe Han HQ
+  isplitr
+  · ipureintro; exact Int.le_trans hrm1 Hrm
   isplitr
   · ipureintro
     intro h

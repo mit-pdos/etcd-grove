@@ -391,6 +391,32 @@ theorem lease.sortStart_promote (ls0 : List (Loc × w64)) (s : w64) (E : w64 →
     simp only [sortGapStart]
     ipureintro; exact hlen
 
+/-- **A `Remaining()` read, as a clock bound** (`Promote`'s second loop, #90 r17): the caller's bound `r`, or the read's
+`mono` (at least `r`), and without the premise `leasesNoExpiry`, under S3, for a monotonic expiry, the reading in `(0,
+2^62)` and the result exact (`remainingAt`, `startNano` the caller's `s0`). -/
+theorem lease.remainingAt_clk (e : _root_.Perennial.time.Time) (r d s0 : w64) :
+    globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗ machineClockLb r ∗ remainingAt (GF := GF) e r d ⊢
+      ∃ m : w64, machineClockLb m ∗ ⌜sint.Z r ≤ sint.Z m⌝ ∗
+        ⌜¬ leasesNoExpiry → xS3 → e.hasMono = true → (0 < sint.Z m ∧ sint.Z m < 2 ^ 62) ∧
+          sint.Z d = max (sint.Z e.ext' + sint.Z s0 - sint.Z m) minI64⌝ := by
+  iintro ⟨#Hs0, #Hr, #Hat⟩
+  iunfold remainingAt at Hat
+  icases Hat with (%Hne | ⟨%s, %mono, #Hs, #Hm, %h1, %h2, %h3⟩)
+  · iexists r
+    iframe Hr
+    ipureintro
+    exact ⟨Int.le_refl _, fun h => absurd Hne h⟩
+  · icombine Hs Hs0 gives %Hss
+    subst Hss
+    iexists mono
+    iframe Hm
+    ipureintro
+    exact ⟨h1, fun _ hS hm => ⟨h2 hS hm, h3 hS hm⟩⟩
+
+/-- A lent share, as the points-to. -/
+theorem lease.expiryFrag_some (l : Loc) (q : DFrac) (e : _root_.Perennial.time.Time) :
+    expiryFrag (GF := GF) l (some (q, e)) ⊣⊢ lsF go!"expiry" l ↦{q} e := .rfl
+
 end clock
 
 /-- The lent expiries' list at another function agreeing on its ids. -/
@@ -638,6 +664,80 @@ theorem lease.leaseMeta_joinE (γl : GName) (ls : List (Loc × w64)) (E : w64 �
     iapply (lease.leaseMeta_splitE (GF := GF) γl p.2 p.1).2
     iexists E p.2
     iframe Hexp Hp
+
+/-! ### `Promote`'s second loop: the halves of the leases not yet visited stay lent (#90 r17) -/
+
+/-- **A lease's state under the lock during `Promote`'s second loop**, after `n` leases of the sorted list `ls`: a
+lease still to come (its id in `ls.drop n`) has its `leaseMetaE` at the sort's value `E id` (its half of `expiry` is
+in the loop's list); a lease visited is back to `leaseMeta`. -/
+def lease.pendMeta (γl : GName) (ls : List (Loc × w64)) (E : w64 → _root_.Perennial.time.Time) (n : Nat) (id : w64)
+    (l : Loc) : IProp GF :=
+  if id ∈ (ls.drop n).map Prod.snd then lease.leaseMetaE γl id l (E id) else leaseMeta γl id l 1
+
+/-- Before the loop: every lease is still to come. -/
+theorem lease.pend_init (γl : GName) (ls : List (Loc × w64)) (E : w64 → _root_.Perennial.time.Time)
+    (M : GMap w64 Loc) (h : ∀ (id : w64) (l : Loc), M.lookup id = some l → id ∈ ls.map Prod.snd) :
+    ([∗map] id ↦ l ∈ M, lease.leaseMetaE (GF := GF) γl id l (E id)) ⊢
+      [∗map] id ↦ l ∈ M, lease.pendMeta γl ls E 0 id l :=
+  BigSepM.bigSepM_mono (PROP := IProp GF) (fun {k x} hk => by
+    rw [show lease.pendMeta (GF := GF) γl ls E 0 k x = lease.leaseMetaE γl k x (E k) from by
+      unfold lease.pendMeta; rw [List.drop_zero, if_pos (h k x hk)]])
+
+/-- After the loop: every lease is back to `leaseMeta`. -/
+theorem lease.pend_done (γl : GName) (ls : List (Loc × w64)) (E : w64 → _root_.Perennial.time.Time)
+    (M : GMap w64 Loc) (n : Nat) (hn : ls.length ≤ n) :
+    ([∗map] id ↦ l ∈ M, lease.pendMeta (GF := GF) γl ls E n id l) ⊢
+      [∗map] id ↦ l ∈ M, leaseMeta γl id l 1 :=
+  BigSepM.bigSepM_mono (PROP := IProp GF) (fun {k x} _ => by
+    rw [show lease.pendMeta (GF := GF) γl ls E n k x = leaseMeta γl k x 1 from by
+      unfold lease.pendMeta; rw [List.drop_eq_nil_of_le hn, if_neg (by simp)]])
+
+/-- **The next lease** (`ls[n] = a`): its half of `expiry` and its `leaseMetaE`, at `E a.2`, taken from the list and the
+map; given back as `leaseMeta` (at any expiry), the map is the next step's. -/
+theorem lease.pend_take (γl : GName) (ls : List (Loc × w64)) (E : w64 → _root_.Perennial.time.Time)
+    (M : GMap w64 Loc) (n : Nat) (a : Loc × w64) (ha : ls[n]? = some a) (hnd : (ls.map Prod.snd).Nodup)
+    (hM : M.lookup a.2 = some a.1) :
+    ([∗list] p ∈ ls.drop n, lsF go!"expiry" p.1 ↦{DFrac.own (1 : Qp).half} E p.2) ∗
+      ([∗map] id ↦ l ∈ M, lease.pendMeta (GF := GF) γl ls E n id l) ⊢
+      lsF go!"expiry" a.1 ↦{DFrac.own (1 : Qp).half} E a.2 ∗ lease.leaseMetaE γl a.2 a.1 (E a.2) ∗
+        ([∗list] p ∈ ls.drop (n + 1), lsF go!"expiry" p.1 ↦{DFrac.own (1 : Qp).half} E p.2) ∗
+        (leaseMeta γl a.2 a.1 1 -∗ [∗map] id ↦ l ∈ M, lease.pendMeta γl ls E (n + 1) id l) := by
+  obtain ⟨hlt, hget⟩ := List.getElem?_eq_some_iff.1 ha
+  have hdrop : ls.drop n = a :: ls.drop (n + 1) := by rw [List.drop_eq_getElem_cons hlt, hget]
+  have hnd' : ((ls.drop n).map Prod.snd).Nodup := by
+    rw [List.map_drop]; exact List.Nodup.sublist (List.drop_sublist _ _) hnd
+  rw [hdrop, List.map_cons, List.nodup_cons] at hnd'
+  obtain ⟨hnot, -⟩ := hnd'
+  have hin : a.2 ∈ (ls.drop n).map Prod.snd := by rw [hdrop, List.map_cons]; exact List.mem_cons_self
+  iintro ⟨Hl, Hm⟩
+  rw [hdrop]
+  icases (BigSepL.bigSepL_cons (Φ := fun _ (x : Loc × w64) => iprop(lsF go!"expiry" x.1 ↦{DFrac.own (1 : Qp).half} E x.2)) (x := a) (xs := ls.drop (n + 1))).1 $$ Hl with ⟨Ha, Hl⟩
+  icases (BigSepM.bigSepM_delete (Φ := fun i x => lease.pendMeta (GF := GF) γl ls E n i x) hM).1 $$ Hm
+    with ⟨Hp, Hm⟩
+  ihave Hp : lease.leaseMetaE (GF := GF) γl a.2 a.1 (E a.2) $$ [Hp]
+  · rw [show lease.pendMeta (GF := GF) γl ls E n a.2 a.1 = lease.leaseMetaE γl a.2 a.1 (E a.2) from by
+      unfold lease.pendMeta; rw [if_pos hin]]
+    iexact Hp
+  iframe Ha Hp Hl
+  iintro Hmeta
+  iapply (BigSepM.bigSepM_delete (Φ := fun i x => lease.pendMeta (GF := GF) γl ls E (n + 1) i x) hM).2
+  isplitl [Hmeta]
+  · rw [show lease.pendMeta (GF := GF) γl ls E (n + 1) a.2 a.1 = leaseMeta γl a.2 a.1 1 from by
+      unfold lease.pendMeta; rw [if_neg hnot]]
+    iexact Hmeta
+  iapply (BigSepM.bigSepM_mono (PROP := IProp GF) (Φ := fun i x => lease.pendMeta (GF := GF) γl ls E n i x)
+    (Ψ := fun i x => lease.pendMeta (GF := GF) γl ls E (n + 1) i x) (fun {k x} hk => by
+      have hne := (lease.lookup_delete_ne hk).1
+      have hiff : k ∈ (ls.drop n).map Prod.snd ↔ k ∈ (ls.drop (n + 1)).map Prod.snd := by
+        rw [hdrop, List.map_cons, List.mem_cons]
+        constructor
+        · rintro (h | h)
+          · exact absurd h hne
+          · exact h
+        · exact Or.inr
+      rw [show lease.pendMeta (GF := GF) γl ls E n k x = lease.pendMeta γl ls E (n + 1) k x from by
+        unfold lease.pendMeta; simp only [hiff]]))
+  iexact Hm
 
 /-- The `ID` facts of the lock's `leaseMeta`s (persistent). -/
 theorem lease.leaseMeta_ids (γl : GName) (M : GMap w64 Loc) (q : Qp) :

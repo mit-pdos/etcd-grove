@@ -131,7 +131,9 @@ theorem lease.lessor.Promote.wp_proof
     (try wp_auto)
     ipersist le
     ipersist extend
-    -- every lease refreshed, registered with the notifier, its checkpoint scheduled
+    -- every lease refreshed, registered with the notifier, its checkpoint scheduled; (#90 r17) a bound of the clock
+    -- threaded through the refreshes (each reads at or after it)
+    imod (machineClockLb_min (L := hG.goose_localGS)) with #HminA
     wp_func_lits
     wp_bind (App (App (Val (map.forRange _ _)) _) _)
     iapply wp_map_for_range (K := w64) (V := Loc) (fun (_keys : List w64) (_p : Int) =>
@@ -141,23 +143,29 @@ theorem lease.lessor.Promote.wp_proof
           "Hnp" ∷ lF go!"leaseExpiredNotifier" lp ↦ np ∗ "Hnot" ∷ notifierAt np 1 ∗
           "Hcp" ∷ lF go!"cp" lp ↦ func.nil ∗
           "Hh" ∷ (∃ (h' : GoSlice) (hx' : List (Loc × w64)), lF go!"leaseCheckpointHeap" lp ↦ h' ∗
-            queueAt h' hx' 1))) $$ HM
+            queueAt h' hx' 1) ∗
+          "Hclk" ∷ (∃ mτ : w64, machineClockLb mτ))) $$ HM
     iintro %keys -
     isplitl [l Hmeta Htm Hnp Hnot Hcp Hh Hhq]
-    · iexists _; iframe; iexists h, hx; iframe
+    · iexists _; iframe
+      isplitl [Hh Hhq]
+      · iexists h, hx; iframe
+      iexists _; iexact HminA
     isplitr
     · imodintro
       iintro %p %k %o ⟨-, %Ho⟩ HP
       iNamed HP
       icases Hh with ⟨%h1, %hx1, Hh, Hhq⟩
+      icases Hclk with ⟨%mτ, #Hmτ⟩
       wp_auto
       icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) Ho).1 $$ Hmeta
         with ⟨Hml, Hmeta⟩
       iunfold leaseMeta at Hml
       icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -, Hxe⟩, #HexG⟩
-      wp_apply (hRefresh o d r t (DFrac.own 1) DFrac.discard e (fun _ _ => iprop(True))) $$
-        [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
+      wp_apply (hRefresh o d r t (DFrac.own 1) DFrac.discard e mτ (fun _ _ => iprop(True))) $$
+        [$Hpkg $Hrem $Httl $Hexp $HexG $Hmτ] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
       · iapply Clock.readAU_true
+      ihave ⟨#Hmra, -, -⟩ := leaseAnchor_some_elim (GF := GF) ra $$ Hra
       -- (#90 r11 item 1) the epoch's start, at the first reading
       ihave ⟨#Hxa, -⟩ := leaseAnchor_xAnchor (GF := GF) ra $$ Hra
       imod (lessorTimeMu_startO (GF := GF) γl M chan.nil (ε + 1) (ra.τ : Rat) (sint.Z ra.mono) (sint.Z d)
@@ -181,6 +189,8 @@ theorem lease.lessor.Promote.wp_proof
       iright; ileft
       isplitr
       · ipureintro; rfl
+      ihave Hclk : iprop(∃ mτ : w64, machineClockLb mτ) $$ []
+      · iexists ra.mono; iexact Hmra
       iexists o
       iframe
       iapply Hmeta
@@ -256,16 +266,18 @@ theorem lease.lessor.Promote.wp_proof
     · rw [BigSepL.bigSepL_map]; iexact Hobjs
     have hlen62 : ls.length ≤ 2 ^ 62 := by omega
     -- (#90 r16) the lessor's halves of the leases' expiries lent to the sort (`leaseMeta_lendE`); the sort keyed
-    -- when its premises hold (`promoteSortC`, decided classically), one sorter state either way (`sorter_promote`)
+    -- when its premises hold (`promoteSortC`, decided classically), one sorter state either way (`sorter_promote`);
+    -- (#90 r17) the sort's start `T0` the first loop's last clock bound
     icases (lease.leaseMeta_lendE (GF := GF) γl ls M Hnd Hpairs) $$ Hmeta with ⟨%E, Hex, HmE⟩
+    icases Hclk with ⟨%mT, #HmT⟩
     ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
     · iPkgInit
     ihave ⟨%s0, %mono0, #Hs0, #Hlb0, -⟩ := _root_.Perennial.time.isPkgInit_startNano $$ Htime
     ihave #Hsorter := lease.sorter_promote hLen hLess hSwap γl sl ls Hb (DFrac.own (1 : Qp).half) E s0
-      (sint.Z mono0) $$ [$Hpkg $HobjsF $Hs0]
-    ihave Hstart := lease.sortStart_promote (GF := GF) ls s0 E mono0 hlen62 $$ Hlb0
+      (sint.Z mT) $$ [$Hpkg $HobjsF $Hs0]
+    ihave Hstart := lease.sortStart_promote (GF := GF) ls s0 E mT hlen62 $$ HmT
     wp_apply (hSort (Loc × w64) _ (lease.sorterRE sl ls (DFrac.own (1 : Qp).half) E) ls
-        (lease.promoteSortG ls s0 E (sint.Z mono0))) $$ [Hsl Htt Hex Hstart] as %ls' ⟨HR, -⟩
+        (lease.promoteSortG ls s0 E (sint.Z mT))) $$ [Hsl Htt Hex Hstart] as %ls' ⟨HR, -⟩
     · iframe #
       unfold lease.sorterRE
       iframe
@@ -273,12 +285,6 @@ theorem lease.lessor.Promote.wp_proof
       exact List.Perm.refl ls
     unfold lease.sorterRE
     icases HR with ⟨Hsl, Htt, %Hp, Hex⟩
-    -- the halves back to the lock's `leaseMeta`s
-    ihave Hex : [∗list] p ∈ ls, lsF go!"expiry" p.1 ↦{DFrac.own (1 : Qp).half} E p.2 $$ [Hex]
-    · iapply (BigSepL.bigSepL_perm (PROP := IProp GF)
-        (Φ := fun (p : Loc × w64) => iprop(lsF go!"expiry" p.1 ↦{DFrac.own (1 : Qp).half} E p.2)) Hp).1
-      iexact Hex
-    ihave Hmeta := lease.leaseMeta_joinE (GF := GF) γl ls E M Hnd Hpairs $$ [$Hex $HmE]
     have Hlen' : ls'.length = GMap.size M := by rw [← Hlen]; exact Hp.length_eq
     ihave #Hobjs' : [∗list] x ∈ ls', isLeaseObj (GF := GF) γl x.1 $$ [Hobjs]
     · iapply (BigSepL.bigSepL_perm (PROP := IProp GF) (Φ := fun (x : Loc × w64) => isLeaseObj (GF := GF) γl x.1)
@@ -286,6 +292,10 @@ theorem lease.lessor.Promote.wp_proof
       iexact Hobjs
     have Hpairs' : ∀ (id : w64) (l : Loc), (l, id) ∈ ls' ↔ M.lookup id = some l := fun id l =>
       Hp.mem_iff.trans (Hpairs id l)
+    have Hnd' : (ls'.map Prod.snd).Nodup := (Hp.map Prod.snd).nodup_iff.2 Hnd
+    -- (#90 r17) the halves stay lent through the second loop: a lease still to come keeps its `leaseMetaE` at `E`
+    ihave HmP := lease.pend_init (GF := GF) γl ls' E M
+      (fun id l hl => List.mem_map.2 ⟨(l, id), (Hpairs' id l).2 hl, rfl⟩) $$ HmE
     (try wp_auto)
     ihave %Hsll := ownSlice_len _ _ _ $$ Hsl
     rw [List.length_map, Hlen'] at Hsll
@@ -300,60 +310,95 @@ theorem lease.lessor.Promote.wp_proof
       $$ [$Hsl] as Hsl
     · ipureintro; rw [List.getElem?_map]; show (ls'[0]?).map _ = _; rw [Ha0]; rfl
     ihave #Ho0 := BigSepL.bigSepL_lookup Ha0 $$ Hobjs'
-    imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
-    wp_apply (hRem γl a0.1 none none clockMinReading _ (.inl rfl)) $$ [$Hmin0 $Hpkg $Ho0 $Htt] as %rem0 ⟨Htt, -, -⟩
+    -- the first lease's half lent to its `Remaining()`
+    icases (BigSepL.bigSepL_lookup_acc (Φ := fun _ (p : Loc × w64) =>
+        iprop(lsF go!"expiry" p.1 ↦{DFrac.own (1 : Qp).half} E p.2)) Ha0).1 $$ Hex with ⟨Hfa, Hex⟩
+    ihave Hfa := (lease.expiryFrag_some (GF := GF) a0.1 (DFrac.own (1 : Qp).half) (E a0.2)).2 $$ Hfa
+    wp_apply (hRem γl a0.1 (some (DFrac.own (1 : Qp).half, E a0.2)) none mT _ (.inl rfl))
+      $$ [$HmT $Hpkg $Ho0 $Htt $Hfa] as %rem0 ⟨Htt, Hfa, %ea0, %Hea0, -, -, #Hat0⟩
     · isplitr
       · ipureintro; exact Hb
-      isplitr
-      · simp only [expiryFrag]; itrivial
       iapply leaseAnchor_none_intro
+    ihave Hfa := (lease.expiryFrag_some (GF := GF) a0.1 (DFrac.own (1 : Qp).half) (E a0.2)).1 $$ Hfa
+    ihave Hex := Hex $$ Hfa
+    rw [list_set_lookup_self ls' 0 a0 Ha0]
+    ihave ⟨%mτ0, #Hmτ0, -, -⟩ := lease.remainingAt_clk (GF := GF) ea0 mT rem0 s0 $$ [$Hs0 $HmT $Hat0]
     (try wp_auto)
     ipersist targetExpiresPerSecond
     -- the pass over the sorted leases
-    ihave IH : iprop(∃ (n : w64) (bw nw : _root_.Perennial.time.Duration) (ex : w64) (lv : Loc),
+    ihave IH : iprop(∃ (n : w64) (bw nw : _root_.Perennial.time.Duration) (ex : w64) (lv : Loc) (mτ : w64),
         "i" ∷ i_ptr ↦ n ∗ "baseWindow" ∷ baseWindow_ptr ↦ bw ∗ "nextWindow" ∷ nextWindow_ptr ↦ nw ∗
         "expires" ∷ expires_ptr ↦ ex ∗ "l" ∷ l_ptr ↦ lv ∗
         "Hh" ∷ (∃ (h' : GoSlice) (hx' : List (Loc × w64)), lF go!"leaseCheckpointHeap" lp ↦ h' ∗
           queueAt h' hx' 1) ∗
-        "%Hn" ∷ ⌜0 ≤ sint.Z n⌝) $$ [i baseWindow nextWindow expires l Hh Hhq]
-    · iexists W64 0, _, _, _, _
+        "%Hn" ∷ ⌜0 ≤ sint.Z n⌝ ∗
+        "#Hclk" ∷ machineClockLb mτ ∗
+        "Hex" ∷ ([∗list] p ∈ ls'.drop (sint.nat n), lsF go!"expiry" p.1 ↦{DFrac.own (1 : Qp).half} E p.2) ∗
+        "HmP" ∷ ([∗map] id ↦ l ∈ M, lease.pendMeta (GF := GF) γl ls' E (sint.nat n) id l))
+        $$ [i baseWindow nextWindow expires l Hh Hhq Hex HmP]
+    · iexists W64 0, _, _, _, _, mτ0
+      rw [show sint.nat (W64 0) = 0 by decide, List.drop_zero]
       iframe
-      isplitl
+      isplitl [Hh Hhq]
       · iexists h1, hx1; iframe
-      ipureintro; word
+      isplitr
+      · ipureintro; word
+      iexact Hmτ0
     wp_for IH
     wp_if_destruct
     · -- the lease at `n`
+      replace Hif : sint.Z n < sint.Z sl.len := by
+        first | exact Hif | exact of_decide_eq_true (GoGlobalContext.intoVal_inj_bool Hif)
       have Hlt : sint.nat n < ls'.length := by word
       obtain ⟨a, Ha⟩ : ∃ a, ls'[sint.nat n]? = some a := ⟨_, List.getElem?_eq_getElem Hlt⟩
+      have hn1 : sint.nat (n + W64 1) = sint.nat n + 1 := by
+        have h : sint.Z (n + W64 1) = sint.Z n + 1 := by word
+        show (sint.Z (n + W64 1)).toNat = (sint.Z n).toNat + 1
+        rw [h]; omega
       have Hbnd : 0 ≤ sint.Z n ∧ sint.Z n < sint.Z sl.len := ⟨Hn, Hif⟩
       simp only [Hbnd, _root_.and_self, ↓reduceIte]
       wp_apply (wp_load_slice_index sl (sint.Z n) (ls'.map Prod.fst) (DFrac.own 1) a.1 Hn) $$ [$Hsl] as Hsl
       · ipureintro; rw [List.getElem?_map]; show (ls'[sint.nat n]?).map _ = _; rw [Ha]; rfl
       ihave #Hoa := BigSepL.bigSepL_lookup Ha $$ Hobjs'
+      have hM : M.lookup a.2 = some a.1 := (Hpairs' a.2 a.1).1 (List.mem_of_getElem? Ha)
+      -- (#90 r17) its half, still at the sort's value, lent to its `Remaining()`
+      icases (lease.pend_take (GF := GF) γl ls' E M (sint.nat n) a Ha Hnd' hM) $$ [$Hex $HmP]
+        with ⟨Hha, HpE, Hex, Hw⟩
+      ihave Hfa := (lease.expiryFrag_some (GF := GF) a.1 (DFrac.own (1 : Qp).half) (E a.2)).2 $$ Hha
       (try wp_auto)
-      imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
-      wp_apply (hRem γl a.1 none none clockMinReading _ (.inl rfl)) $$ [$Hmin0 $Hpkg $Hoa $Htt] as %rem ⟨Htt, -, -⟩
+      wp_apply (hRem γl a.1 (some (DFrac.own (1 : Qp).half, E a.2)) none mτ _ (.inl rfl))
+        $$ [$Hclk $Hpkg $Hoa $Htt $Hfa] as %rem ⟨Htt, Hfa, %ea, %Hea, -, -, #Hat⟩
       · isplitr
         · ipureintro; exact Hb
-        isplitr
-        · simp only [expiryFrag]; itrivial
         iapply leaseAnchor_none_intro
+      ihave Hha := (lease.expiryFrag_some (GF := GF) a.1 (DFrac.own (1 : Qp).half) (E a.2)).1 $$ Hfa
+      ihave ⟨%mτ', #Hmτ', -, -⟩ := lease.remainingAt_clk (GF := GF) ea mτ rem s0 $$ [$Hs0 $Hclk $Hat]
+      -- the lease back to `leaseMeta`, at the lent value
+      ihave Hml := (lease.leaseMeta_splitE (GF := GF) γl a.2 a.1).2 $$ [Hha HpE]
+      · iexists (E a.2); iframe
       (try wp_auto)
       wp_if_destruct
       · -- past the window: a new window from this lease
+        ihave HmP := Hw $$ Hml
         wp_for_post
         iframe
-        iexists n + W64 1, rem, rem + W64 1000000000, W64 1, a.1
+        iexists n + W64 1, rem, rem + W64 1000000000, W64 1, a.1, mτ'
+        rw [hn1]
         iframe
-        ipureintro; word
+        isplitr
+        · ipureintro; word
+        iexact Hmτ'
       wp_if_destruct
       · -- within the window's target
+        ihave HmP := Hw $$ Hml
         wp_for_post
         iframe
-        iexists n + W64 1, bw, nw, ex + W64 1, a.1
+        iexists n + W64 1, bw, nw, ex + W64 1, a.1, mτ'
+        rw [hn1]
         iframe
-        ipureintro; word
+        isplitr
+        · ipureintro; word
+        iexact Hmτ'
       (try wp_auto)
       -- piled up: `delay := promoteDelay(expires, target, remaining - baseWindow)` (lease-fix10: in
       -- integers), then the same refresh, by `addDurationSat(delay, extend)`
@@ -361,15 +406,14 @@ theorem lease.lessor.Promote.wp_proof
       (try wp_auto)
       wp_apply hADS as %da -
       (try wp_auto)
-      have hM : M.lookup a.2 = some a.1 := (Hpairs' a.2 a.1).1 (List.mem_of_getElem? Ha)
-      icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) hM).1 $$ Hmeta
-        with ⟨Hml, Hmeta⟩
       iunfold leaseMeta at Hml
       icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -, Hxe⟩, #HexG⟩
       icases Hh with ⟨%h2, %hx2, Hh, Hhq⟩
-      wp_apply (hRefresh a.1 _ r t (DFrac.own 1) DFrac.discard e (fun _ _ => iprop(True))) $$
-        [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
+      -- (#90 r17) read at or after the window's reading
+      wp_apply (hRefresh a.1 _ r t (DFrac.own 1) DFrac.discard e mτ' (fun _ _ => iprop(True))) $$
+        [$Hpkg $Hrem $Httl $Hexp $HexG $Hmτ'] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
       · iapply Clock.readAU_true
+      ihave ⟨#Hmra, -, -⟩ := leaseAnchor_some_elim (GF := GF) ra $$ Hra
       -- (milestone 2d) the lessor's record of the expiry follows it
       imod (lessorTimeMu_update (GF := GF) γl _ _ a.2 (xv e) (xv e')) $$ [$Htm $Hxe] with ⟨Htm, Hxe⟩
       (try wp_auto)
@@ -383,7 +427,7 @@ theorem lease.lessor.Promote.wp_proof
       wp_apply (hSched lp a.1 func.nil h2 hx2 a.2 r t (DFrac.own 1) (DFrac.own 1) DFrac.discard) $$
         [$Hpkg $Hcfg $Hcp $Hh $Hhq $HID $Hrem $Httl] as ⟨Hcp, Hh, Hrem, -⟩
       (try wp_auto)
-      ihave Hmeta := Hmeta $$ [Hrem Hexp Hxe]
+      ihave Hml : leaseMeta (GF := GF) γl a.2 a.1 1 $$ [Hrem Hexp Hxe]
       · iunfold leaseMeta
         iframe HID Hrc HexG
         isplitr
@@ -391,14 +435,23 @@ theorem lease.lessor.Promote.wp_proof
         isplitl [Hrem]
         · iexists r; iexact Hrem
         iexists e', (some ra); iframe Hexp Hxe; iexact Hra
+      ihave HmP := Hw $$ Hml
       wp_for_post
       iframe
-      iexists n + W64 1, bw, _, ex + W64 1, a.1
+      iexists n + W64 1, bw, _, ex + W64 1, a.1, ra.mono
+      rw [hn1]
       iframe
-      ipureintro; word
-    · -- the pass done: unlock (deferred) and return
+      isplitr
+      · ipureintro; word
+      iexact Hmra
+    · -- the pass done: every lease back to `leaseMeta`; unlock (deferred) and return
+      replace Hif : ¬ sint.Z n < sint.Z sl.len := by
+        first | exact Hif | exact fun h => Hif (by rw [decide_eq_true h])
+      (try rw [if_pos (by simp [decide_eq_false Hif])])
       (try wp_auto)
       icases Hh with ⟨%h2, %hx2, Hh, Hhq⟩
+      have hdone : ls'.length ≤ sint.nat n := by word
+      ihave Hmeta := lease.pend_done (GF := GF) γl ls' E M (sint.nat n) hdone $$ HmP
       imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
           Hmeta Hbl Hgv Hhist Htm]

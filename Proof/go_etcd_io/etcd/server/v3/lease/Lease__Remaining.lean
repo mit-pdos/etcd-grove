@@ -86,9 +86,11 @@ theorem lease.Lease.Remaining.wp_proof
       intro _ hm
       rw [hnm] at hm; cases hm
     iunfold remainingAt; iright; iexists s0, r; iframe Hs0 Hr0; ipureintro
-    refine ⟨Int.le_refl _, ?_⟩
-    intro _ hm
-    rw [hnm] at hm; cases hm
+    refine ⟨Int.le_refl _, ?_, ?_⟩
+    · intro _ hm
+      rw [hnm] at hm; cases hm
+    · intro _ hm
+      rw [hnm] at hm; cases hm
   · -- the expiry set: the time until it, a clock read
     by_cases hNE : leasesNoExpiry
     · -- under the premise: positive
@@ -163,7 +165,7 @@ theorem lease.Lease.Remaining.wp_proof
           iframe Hlbm Hτ Hs Hb
         ihave %HS3 := leaseAnchor_mono_lt ⟨mono, τ', s⟩ $$ Han
         ipureintro
-        refine ⟨by omega, ?_⟩
+        refine ⟨by omega, fun hS _ => HS3 (show ClockStepSat Clock.ReadingCond from hS _), ?_⟩
         intro hS hm
         subst Hss
         obtain ⟨hp, -⟩ := HS3 (show ClockStepSat Clock.ReadingCond from hS _)

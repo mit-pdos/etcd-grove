@@ -58,7 +58,7 @@ theorem lease.leasesByExpiry.Less.wp_proof
   · iframe; ipureintro; exact hb
   -- the second call is passed the first's reading (or `t`, under `leasesNoExpiry`)
   iunfold remainingAt at Hra
-  icases Hra with (%Hne | ⟨%sa, %u, #Hsa, #Hu, %Htu, %Hda⟩)
+  icases Hra with (%Hne | ⟨%sa, %u, #Hsa, #Hu, %Htu, -, %Hda⟩)
   · icases (BigSepL.bigSepL_lookup_acc (Φ := fun k x => expiryFrag (GF := GF) x (oe k)) hb).1 $$ Hfr
       with ⟨Hfb, Hfr⟩
     wp_apply hRem γl b (oe (sint.nat j)) none t _ (.inl rfl) $$ [$Ht $Hb' $Htt $Hfb]
@@ -95,7 +95,7 @@ theorem lease.leasesByExpiry.Less.wp_proof
     isplitr
     · ipureintro; exact Heb
     iunfold remainingAt at Hrb
-    icases Hrb with (%Hne | ⟨%sb, %v, #Hsb, #Hv, %Huv, %Hdb⟩)
+    icases Hrb with (%Hne | ⟨%sb, %v, #Hsb, #Hv, %Huv, -, %Hdb⟩)
     · ileft; ipureintro; exact Hne
     iright
     iexists sa, sb, u, v, di, dj

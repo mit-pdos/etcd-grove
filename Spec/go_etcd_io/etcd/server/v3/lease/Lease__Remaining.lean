@@ -35,7 +35,7 @@ of `l.expiry` (`oe`, at `e0`): then `e` is `e0`. (Lease timing stage B, 2026-12-
 clock the caller holds (`machineClockLb r`), the bound form `remainingLb e r d`: a positive result means `r` is
 below the expiry's monotonic value, if it has one (or the premise `leasesNoExpiry` holds); and the exact value
 `remainingAt e r d` (§2.1 of `notes/lease-stage-b.md`, the sort's `Less`): under S3 (`xS3`), a monotonic expiry's
-result is `e.ext + s − mono` for the reading `mono ≥ r` (saturated at `MinInt64`). -/
+result is `e.ext + s − mono` for the reading `mono ≥ r` (saturated at `MinInt64`), the reading in `(0, 2^62)` (#90 r17). -/
 abbrev lease.Lease.Remaining.spec : Prop :=
   ∀ (γl : GName) (l : Loc) (oe : Option (DFrac × _root_.Perennial.time.Time))
     (oa : Option Clock.ClockAnchor) (r : w64) (T : IProp GF), leaseSlotRight γl T →

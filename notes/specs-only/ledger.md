@@ -29480,3 +29480,28 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   packing (`notes/perennial-changes.md`).
 - **Axioms.** None added. The five specs' texts change, so the deep fingerprints that reach them move.
 - **Decision.** Coordinator (nowwall brief, 2026-12-09): r13 (e) item 2, the smallest change.
+## 2026-12-09: `Lease.Remaining`'s `remainingAt` passes on the reading's S3 range; `Lease.refresh.spec` reads at or after a caller's clock bound (lease-timing, #90, r16 (d) items 2-3; branch `lease-s4lease/2026-12-08`)
+
+- **Spec.** `lease.Lease.Remaining.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/Lease__Remaining.lean`, through the
+  definition `remainingAt`, `Proof/go_etcd_io/etcd/server/v3/lease/LeaseRealTime.lean`) and `lease.Lease.refresh.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/lease/Lease__refresh.lean`). Their `SpecPlan/` counterparts are frame-only triples
+  with no clock fact: unchanged.
+- **Defect.** Too weak for `Promote`'s second loop (note `lease-stage-b.md` r16 (d)): `pileInv_pile` needs each
+  `Remaining()` reading below `2^62` (`hτl2`, and `inclass_rem`'s `mono < 2^62`), which `remainingAt` dropped (the
+  clock read gives it under S3: `leaseAnchor_mono_lt`); and `promote_floor_piled` needs the piled refresh's reading at
+  or after the window's (`τ ≤ x.a.1`), which `refresh.spec` (read at `readAU clockMinReading`) did not relate to any
+  earlier reading of the caller.
+- **Evidence.** `Lease__Remaining.lean`'s read branch (`HS3` from `leaseAnchor_mono_lt` of its own reading);
+  `Lease__refresh.lean` (`time.Now.atomicSpec`'s bound is any `machineClockLb` the caller holds; the proof reads at the
+  larger of it and `startNano`'s reading).
+- **Change (as made).**
+  - `remainingAt e r d`'s right disjunct gains, after `⌜sint.Z r ≤ sint.Z mono⌝`, `⌜xS3 → e.hasMono = true → 0 < sint.Z
+    mono ∧ sint.Z mono < 2 ^ 62⌝` (conditional on a monotonic expiry: an unset expiry reads no clock, and the caller's
+    bound `r` has no range).
+  - `refresh.spec`: a new argument `r0 : w64` (after `e`), the pre gains `machineClockLb r0`, the post gains, after `Q
+    a.τ a.mono`, `⌜sint.Z r0 ≤ sint.Z a.mono⌝`.
+  Callers updated: `leasesByExpiry.Less` (intro patterns), `lessor.Grant` (`machineClockLb_min`), `lessor.Promote` (its
+  loops' clock bounds).
+- **Perennial.** Nothing needed.
+- **Axioms.** None added. The two specs' texts change, so the deep fingerprints that reach them move.
+- **Decision.** Coordinator (s4lease brief, 2026-12-09): item 4's order, (2) and (3) as spec changes, ledger first.

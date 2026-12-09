@@ -194,9 +194,10 @@ theorem lease.lessor.Grant.wp_proof
       iframe Hexp
       iapply leaseAnchor_none_intro
     · (try wp_auto)
-      wp_apply (hRefresh l (W64 0) (W64 0) (grantTTL mt ttl) (DFrac.own 1) DFrac.discard _
+      imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
+      wp_apply (hRefresh l (W64 0) (W64 0) (grantTTL mt ttl) (DFrac.own 1) DFrac.discard _ clockMinReading
         (fun _ _ => iprop(True))) $$
-        [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
+        [$Hpkg $Hrem $Httl $Hexp $HexG $Hmin0] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
       · iapply Clock.readAU_true
       wp_join_done
       iframe l Hrem

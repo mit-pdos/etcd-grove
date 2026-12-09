@@ -214,11 +214,13 @@ def remainingOf [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (e : _roo
 `leasesNoExpiry` holds (`Remaining` then reads no clock), or `Remaining` read the clock at `mono` (at least the
 caller's bound `r`), with `time`'s `startNano` `s`, and under S3 (`xS3`) a monotonic expiry's result is
 `e.ext + s − mono`, saturated at `MinInt64` (Go's `subMono`; reached only for an expiry more than `2^63 − mono + s`
-ns before the reading). -/
+ns before the reading). (#90 r17) Under S3 a monotonic expiry's reading is in `(0, 2^62)` (the clock read's
+`ReadingCond` bounds; `Promote`'s second loop needs it for `pileInv_pile`). -/
 def remainingAt [ExtSemantics clockExt] [HasExt clockExt] (e : _root_.Perennial.time.Time) (r d : w64) :
     IProp GF :=
   iprop(⌜leasesNoExpiry⌝ ∨ ∃ s mono : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗
     machineClockLb mono ∗ ⌜sint.Z r ≤ sint.Z mono⌝ ∗
+    ⌜xS3 → e.hasMono = true → 0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝ ∗
     ⌜xS3 → e.hasMono = true → sint.Z d = max (sint.Z e.ext' + sint.Z s - sint.Z mono) minI64⌝)
 
 instance remainingAt_persistent [ExtSemantics clockExt] [HasExt clockExt] (e : _root_.Perennial.time.Time)
