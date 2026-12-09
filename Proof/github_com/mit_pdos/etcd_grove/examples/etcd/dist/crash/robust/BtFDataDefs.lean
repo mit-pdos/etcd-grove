@@ -315,6 +315,44 @@ theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
     · iexact Hk
   · iexfalso; ipureintro; rw [hw.2.1] at hp; cases hp
 
+/-- (W1 rev., H7-d11 2026-12-09) **The removal's return, the lifecycle step** (claim-independent): in the window
+(`dataWinTie`), with both lifecycle halves at the window's stage `b` and the WAL store's pending mark at a not-pending
+phase `k`, the lent half goes back to the store and the window token back to the rest arm (`compPendK_return`), the
+lifecycle moves to `absent`, the abstract state to nothing pending, the payload is dropped. -/
+theorem dataFirstLife_closeK (cl : DataCl GF) (g : DataG) (γf : GName) (d : DataAbs) (b : DbFresh) (D : backend.Data)
+    (k : WalFresh) (hw : dataWinTie cl.C d b D) (hnp : ∀ md, k ≠ .pending md) :
+    dataFirstLife cl g d b ∗ dataFresh γf (1 : Qp).half b ∗ dataFresh γf (1 : Qp).half b ∗ compPendK g.γpn g.γwt k ==∗
+      dataFirstLife cl g { d with pend := none } .absent ∗ dataFresh γf (1 : Qp).half .absent ∗
+        dataFresh γf (1 : Qp).half .absent ∗ compPendK g.γpn g.γwt k := by
+  iintro ⟨Hl, Hf1, Hf2, Hk⟩
+  iunfold dataFirstLife at Hl
+  icases Hl with (⟨%hf, -, -⟩ | ⟨%D', %hw', -, Hh⟩)
+  · iexfalso; ipureintro
+    obtain ⟨h1, h2, -⟩ := hw
+    cases b with
+    | absent => rw [hf.2] at h2; cases h2
+    | stage _ => have := hf.1; rw [h1] at this; cases this
+  · ihave ⟨Hk, Ht⟩ := compPendK_return g.γpn g.γwt k hnp $$ [Hk Hh]
+    · isplitl [Hk]
+      · iexact Hk
+      · iexact Hh
+    unfold dataFresh
+    imod dghostVar_update_halves (some DbFresh.absent : Option DbFresh) γf _ _ $$ Hf1 Hf2 with ⟨Hf1, Hf2⟩
+    imodintro
+    isplitl [Ht]
+    · iunfold dataFirstLife
+      ileft
+      isplitr
+      · ipureintro; exact ⟨hw'.1, rfl⟩
+      isplitr [Ht]
+      · iapply dataKBLeft_gone cl (by simp [hw'.1])
+      · iexact Ht
+    isplitl [Hf1]
+    · iexact Hf1
+    isplitl [Hf2]
+    · iexact Hf2
+    · iexact Hk
+
 end defs
 
 end Robust
