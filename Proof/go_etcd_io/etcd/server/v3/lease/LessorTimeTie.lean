@@ -3016,6 +3016,48 @@ theorem xe_record_allT (γl : GName) (γt : LessorTimeNames) (M' : GMap w64 Loc)
     iunfold xexpFrag
     iexists γt; iframe Hp Hx
 
+
+/-- (#90 r32) **`Recover`'s records under the ties** (as `lessorTimeMu_recover`): not primary (`Recover`'s caller holds
+`epochEnded`, `lessorTimeMuT_ended`), the old map's records go and the recovered leases' are made, all `forever`, with
+their TTLs; every history keeps its epoch bound, and its tie holds of a `forever` record or none. -/
+theorem lessorTimeMuT_recover (γl : GName) (M M' : GMap w64 Loc) :
+    lessorTimeMuT (GF := GF) γl M chan.nil 1 ∗ ([∗map] id ↦ l ∈ M, leaseMeta γl id l 1) ∗
+      ([∗map] id ↦ l ∈ M', leaseMeta0 id l 1) ⊢
+      |==> (lessorTimeMuT γl M' chan.nil 1 ∗ [∗map] id ↦ l ∈ M', leaseMeta γl id l 1) := by
+  unfold lessorTimeMuT lessorTimeMuX
+  iintro ⟨⟨%γt, %ε, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs, Hpt, Hfz, Hes⟩, Hold, Hnew⟩
+  imod (xe_unrecord_all (GF := GF) γl γt M X) $$ [HX Hold] with ⟨%X1, HX, %HX1⟩
+  · iframe Hp HX Hold
+  have h0 : ∀ id, X1.lookup id = none := fun id => by
+    have h2 := HX1 id
+    rw [HXM id] at h2
+    cases h3 : X1.lookup id with
+    | none => rfl
+    | some _ => rw [h3] at h2; cases hm : (M.lookup id).isSome <;> simp_all
+  imod (xe_record_allT (GF := GF) γl γt M' X1 (fun id _ => h0 id)) $$ [HX Hnew]
+    with ⟨%X2, %T2, HX, %HX2, %HX2v, HT2, Hnew⟩
+  · iframe Hp HX Hnew
+  have hf : ∀ k v, X2.lookup k = some v → v = xvForever := fun k v hv => by
+    rcases HX2v k v hv with h | h
+    · rw [h0 k] at h; cases h
+    · exact h
+  ihave Hhs := xhists_mono (GF := GF) γt.xh H _
+    (fun k => xTieAt (sint.Z s) ε (chan.nil ≠ chan.nil) ((T2.lookup k).getD 0) (X2.lookup k)) 1 ?_ $$ Hhs
+  · intro k l hk; exact ⟨fun v hv => (by rw [hf k v hv]; exact xTie_forever _ _ _ _ l), hk.2⟩
+  ihave Hes := epochEsMuW_mono (GF := GF) γt 1 ε _ (xWallOk X2)
+    (fun _ => by
+      unfold xWallOk xWallOn
+      intro _ id v hv _ hne
+      exact absurd (hf id v hv) hne) $$ Hes
+  imodintro
+  iframe Hnew
+  iexists γt, ε, X2, H, s, T2
+  iframe Hp Hep HX Hxh Hhs HT2 Hs Hpt Hfz Hes
+  ipureintro
+  refine ⟨fun id => ?_, fun k v hv hne => absurd (hf k v hv) hne, fun _ h => absurd rfl h⟩
+  rw [HX2 id, h0 id]
+  simp
+
 /-- **`NewLessor`'s time share** (`lessorTimeMu_alloc` with the ties): the epoch `0`, not primary (`demotec` nil, the
 epoch's primacy element persisted: `primTie`), no history, every recovered lease at `forever`, `startNano`'s value,
 the freeze's half at `none`, no start. -/
