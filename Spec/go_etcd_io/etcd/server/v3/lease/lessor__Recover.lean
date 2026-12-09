@@ -66,7 +66,9 @@ mode's generated ids (`kvGrantIds`) and the monotone mode's `histMono` rule out 
 `ever_live_mono`, every id the lessor ever had live). (#90 r35, H4) Each record's remaining TTL is `0` (what `Grant`
 writes; the deployments have no checkpointer: ledger 2026-12-09 r34). (#90 r36, §2.1) The apply side's half of the
 lessor's epoch at some `ε` that ended (`epochHalf γl ε ∗ epochEnded γl ε`: the lessor is not primary, the caller demoted
-it), given back: the recovered leases' expiry records are all `forever` (ledger 2026-12-09 r36). -/
+it), given back: the recovered leases' expiry records are all `forever` (ledger 2026-12-09 r36). (#90 r38) Each record's
+TTL is at most `MaxLeaseTTL` (what `Grant` writes when its lessor's `minLeaseTTL` is: the lessor keeps every live
+lease's TTL in `ttlInv`, which `Promote` reads; ledger 2026-12-09 r38). -/
 abbrev lease.lessor.Recover.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (oldbe : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
     (S : GoString → Prop) (r : GMap GoString backend.BktData) (rd rd0 : GoFunc) (L : List w64)
@@ -76,7 +78,7 @@ abbrev lease.lessor.Recover.spec : Prop :=
   backend.bktEnts ((r.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc →
   (mono = true → ∀ id ∈ L, id ∈ recs.map (·.1)) → (∀ id ∈ recs.map (·.1), id ∈ U → id ∈ L) →
   (∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) → Lr.Perm (recs.map (·.1)) →
-  (∀ x ∈ recs, x.2.2 = W64 0) →
+  (∀ x ∈ recs, x.2.2 = W64 0) → (∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       lease.lessorInv lp γl ∗ lease.lessorCfg lp ∗ lease.lessorModeIs γl mono ∗
       (if recs = [] then iprop(True) else lease.leaseEver γl U) ∗

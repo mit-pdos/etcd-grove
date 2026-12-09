@@ -194,7 +194,7 @@ theorem lease.lessor.Demote.wp_proof
       · iapply epochHalfO_some_intro; iexact Hh
       iintro %ε' %h; cases h; iexact He
   ihave #Hst2 := Hstr
-  icases Hst2 with ⟨#Hsr, -⟩
+  icases Hst2 with ⟨#Hsr, -, #Htts⟩
   ihave #Hmn := lessorMtTie_nil (GF := GF) lp
   wp_apply (hClrCk lp h) $$ [$Hh] as ⟨%h', Hh, Hhq⟩
   (try wp_auto)
@@ -220,7 +220,7 @@ theorem lease.lessor.Demote.wp_proof
       iunfold lessorExtra
       iexists chan.nil, np', h', [], bl
       iframe
-      iframe Hsr Hmn
+      iframe Hsr Hmn Htts
       iunfold demoteTie
       iexists γr
       iframe Hpr Hout Hgv
@@ -244,7 +244,7 @@ theorem lease.lessor.Demote.wp_proof
       iunfold lessorExtra
       iexists chan.nil, np', h', [], bl
       iframe
-      iframe Hsr Hmn
+      iframe Hsr Hmn Htts
       iunfold demoteTie
       iexists γr
       iframe Hpr Hout Hgv

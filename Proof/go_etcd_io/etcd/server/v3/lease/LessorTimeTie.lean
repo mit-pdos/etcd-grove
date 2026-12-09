@@ -489,6 +489,19 @@ def xTtlsCapped (M : GMap w64 Loc) : IProp GF :=
 instance xTtlsCapped_persistent (M : GMap w64 Loc) : Persistent (xTtlsCapped (GF := GF) M) := by
   unfold xTtlsCapped; infer_instance
 
+/-- (#90 r38) **`xTtlsCapped` from the lessor's TTL invariant** (`lessorTtls`, in `lessorExtra`) and its `minLeaseTTL`
+in the cap (`Promote`'s premise). -/
+theorem lessorTtls_capped (lp : Loc) (M : GMap w64 Loc) (mt : w64) (h0 : 0 ≤ sint.Z mt)
+    (h1 : sint.Z mt ≤ 946080000) :
+    lessorTtls (GF := GF) lp M ∗ lF go!"minLeaseTTL" lp ↦□ mt ⊢ xTtlsCapped M := by
+  unfold lessorTtls xTtlsCapped
+  iintro ⟨#H, #Hm⟩
+  iapply BigSepM.bigSepM_impl $$ H
+  iintro !> %k %l %_ ⟨%tw, %mt', #Ht, #Hm', %hi⟩
+  icombine Hm Hm' gives %E
+  subst E
+  iexists tw; iframe Ht; ipureintro; intro _; exact ttlInv_cap hi h0 h1
+
 /-- The tie's TTL map under `xTtlsCapped`: every live lease's TTL in the cap, under S3. -/
 theorem xTtlTie_cap (M : GMap w64 Loc) (T : GMap w64 Int) :
     xTtlTie (GF := GF) M T ∗ xTtlsCapped M ⊢

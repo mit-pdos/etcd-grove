@@ -222,7 +222,8 @@ buckets `r`. -/
 def leaseRecsOk (r : GMap GoString backend.BktData) (L : List w64) : Prop :=
   ∃ recs : List (w64 × w64 × w64),
     backend.bktEnts ((r.lookup leaseName).getD ∅) = recs.map lease.leaseRecEnc ∧
-    recs.map (·.1) = L ∧ ∀ x ∈ recs, 3600 ≤ sint.Z x.2.1 ∧ x.2.2 = W64 0
+    recs.map (·.1) = L ∧ (∀ x ∈ recs, 3600 ≤ sint.Z x.2.1 ∧ x.2.2 = W64 0) ∧
+    ∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000
 
 /-! ### The model's first facts -/
 

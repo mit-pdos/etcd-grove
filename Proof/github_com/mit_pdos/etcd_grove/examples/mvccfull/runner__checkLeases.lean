@@ -66,7 +66,7 @@ theorem runner.checkLeases.wp_proof
   icases Hlsl with ⟨%lsl, Hlf, Hlsv, Hlcap⟩
   iunfold lessorW at HlW
   icases HlW with ⟨%rd, %r, #Hlpkg2, #Hlinv, #Hlcfg, #Hguard, #Hrevoc, #Hlok, Hlrd, Hlo, Hrvk, Hever,
-    #Hreq, Hrdo, Hdel, Hlbe, Hrb, %Hrecs, Hstop, #Hpool, Hoff⟩
+    #Hreq, Hrdo, Hdel, Hlbe, Hrb, %Hrecs, Hstop, #Hpool, Hoff, #Hmt1⟩
   -- the model: the history's state at the member's revision
   obtain ⟨e, he, hM⟩ := hist_rev_match ks Hks.1 ops hlog v.ops Hvle
   have hpi : pendItems (σOf ks ops v.ops).log [] = leaseItemsOf (stateAfter (σOf ks ops v.ops).log) := by

@@ -325,10 +325,10 @@ theorem runner.restore.wp_proof
       $$ [Hreg Himg Hbfn Hbpn Hnew] with ⟨Hsf, Hbkn, Hplh, Hrbn, Hwb2', -⟩
     · iframe #; iframe
     -- `f.le.Recover(newbe, func() lease.TxnDelete { return kv.Write(traceutil.TODO()) })`
-    obtain ⟨recs, hrecs1, hrecs2, hrecs3⟩ := HrecD
+    obtain ⟨recs, hrecs1, hrecs2, hrecs3, hrecs4⟩ := HrecD
     iunfold lessorW at Hles1
     icases Hles1 with ⟨%rd0, %r1, #Hlpkg, #Hlinv, #Hlcfg, #Hguard, #Hrevoc, #HapplyOk,
-      Hlrd, HlOwn, HlRevk, HlEver, #HreqU, HrdOwn, -, HbeOn, -, -, Hstop1, #Hpool, Hoff1⟩
+      Hlrd, HlOwn, HlRevk, HlEver, #HreqU, HrdOwn, -, HbeOn, -, -, Hstop1, #Hpool, Hoff1, #Hmt1⟩
     iunfold bkKeep at Hbkn
     icases Hbkn with ⟨%HnP, #Hnisb, #Hnsc, Hnbf, Hnbp, Hnoh, HnRT, Hntoks, Hncen⟩
     simp only [mvccfull.rcKB_P]
@@ -382,7 +382,7 @@ theorem runner.restore.wp_proof
         (backend.rbData (mvccfull.rcP (limOf cfg)) D) rd rd0 (leasesAfter ks ops v1.ops)
         (pendItems (σOf ks ops v1.ops).log []) false recs v1.U (fun _ => W64 3600)
         (leasesAfter ks ops v0.ops) εo rfl (mvccfull.rcP_lease _) hrecs1 (fun h => absurd h (by decide))
-        hUL hreq (by rw [hL']) (fun x hx => (hrecs3 x hx).2))
+        hUL hreq (by rw [hL']) (fun x hx => (hrecs3 x hx).2) hrecs4)
       $$ [HEv HbeOn HlOwn HlRevk HrdOwn Hnoh Hwb2' Hrbn Heh1]
       as ⟨HbeOn, HlOwn, HEv, #HreqN, HlRevk, HrdOwn, Hnoh, Heh1, Hrbn, -⟩
     · iframe #; iframe
@@ -648,7 +648,7 @@ theorem runner.restore.wp_proof
         iexists rd, _
         iframe #; iframe
         ipureintro
-        exact leaseRecsOk_insert _ _ ⟨recs, hrecs1, hL', hrecs3⟩
+        exact leaseRecsOk_insert _ _ ⟨recs, hrecs1, hL', hrecs3, hrecs4⟩
       · ipureintro; exact hU'g
     -- `x.checkLeases(f)`; `x.restores.Add(1)`
     wp_apply (wp_checkLeases x ks cfg wr h γ.h ops 1 mp1 γ.m1 f1

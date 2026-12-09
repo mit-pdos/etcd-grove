@@ -43,7 +43,7 @@ theorem lease.newLessor.wp_proofAt
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     lease.newLessor.specAt (GF := GF) (hG := hG) := by
-  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg hS hlp hrecs hrq hLr hrem
+  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg hS hlp hrecs hrq hLr hrem hcap
   wp_start as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, %Htb, Hhalf, #Hslot⟩
   ihave Hli : (leaseInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -105,9 +105,9 @@ theorem lease.newLessor.wp_proofAt
   ihave ⟨⟨%s0, #Hs0⟩, -⟩ := _root_.Perennial.time.isInit_access $$ Htime
   imod (newLessor_alloc_at γl lp lm im np h' hx'
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be)
-      cfg.MinLeaseTTL' ec sc dc γec γsc γdc GA mono recs ls reqOf Lr Wl Wlp Wlg Hnn Hlen hnd hrq hLr hrem s0)
+      cfg.MinLeaseTTL' ec sc dc γec γsc γdc GA mono recs ls reqOf Lr Wl Wlp Wlg Hnn Hlen hnd hrq hLr hrem hcap s0)
     $$ [$Hhalf $Hslot $mu $demotec $Hlm $HM $itemMap $HI $rd $cp $Hb $Hnp $Hnot $Hh $Hhq $expiredC $Hec $Heco $stopC
-      $Hsc $Hsco $doneC $Hdc $Hdco $Hrl $Hr $HGA $Hs0]
+      $Hsc $Hsco $doneC $Hdc $Hdco $Hrl $Hr $HGA $Hs0 $minLeaseTTL]
     with ⟨#Hinv, #Hmode, #Hexp, #Hguard, Hrds, Hown, Hwt, Hever, Hrvk, Hrdo, Hbh, Hstop, #Hstr,
       #Hreq, #Hat, Hntok, Hlpa, Hdone, Hep, #Hee0, #Hpins⟩
   ihave #Hcfg : lessorCfg (GF := GF) lp $$ [Hlg]
@@ -180,7 +180,7 @@ theorem lease.newLessor.wp_proof
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     lease.newLessor.spec (GF := GF) (hG := hG) := by
-  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr Wl Wlp Wlg hS hlp hrecs hrq hLr hrem
+  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr Wl Wlp Wlg hS hlp hrecs hrq hLr hrem hcap
   wp_start_folded as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, %Htb⟩
   -- a fresh lessor name, its slot holding half of its authority at `∅`
   imod (ghost_map_alloc_empty (GF := GF) (K := Bool) (V := LessorGV)) with ⟨%γl, Ha⟩
@@ -191,7 +191,7 @@ theorem lease.newLessor.wp_proof
   ihave #Hslot : lessorSlot (GF := GF) γl $$ []
   · iunfold lessorSlot; iexact Hs
   wp_apply (lease.newLessor.wp_proofAt hNE hIR hRun hBT hLI hUP hUL hID hName hSafe lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg
-      hS hlp hrecs hrq hLr hrem) $$ [$Hpkg $Hlg $Hcl $HB $Ho $Htoks $Hrb $HGA $Ha1 $Hslot]
+      hS hlp hrecs hrq hLr hrem hcap) $$ [$Hpkg $Hlg $Hcl $HB $Ho $Htoks $Hrb $HGA $Ha1 $Hslot]
     as %lp Hpost
   · ipureintro; exact ⟨Hrate, Htb⟩
   icases Hpost with ⟨Ho, Hrb, Hpost⟩

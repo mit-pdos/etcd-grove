@@ -114,7 +114,7 @@ theorem runner.open.wp_proof
     wp_apply wp_Version as %v %Hv
     iapply HΦ'
     ileft; ipureintro; exact Hv
-  obtain ⟨recs, hrecs1, hrecs2, hrecs3⟩ := Hrec
+  obtain ⟨recs, hrecs1, hrecs2, hrecs3, hrecs4⟩ := Hrec
   iunfold bkKeep at Hbkn
   icases Hbkn with ⟨%HnP, #Hnisb, #Hnsc, Hnbf, Hnbp, Hnoh, HnRT, Hntoks, Hncen⟩
   simp only [mvccfull.rcKB_P]
@@ -127,9 +127,9 @@ theorem runner.open.wp_proof
       (backend.rbData (mvccfull.rcP (limOf cfg)) D) false recs (fun _ => W64 3600)
       (leasesAfter ks ops n)
       (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2])
-      (fun x hx => (hrecs3 x hx).2))
+      (fun x hx => (hrecs3 x hx).2) hrecs4)
     $$ [Hnoh Hwb1 Hrbn]
-    as %l ⟨Hnoh, Hrbn, %lp, %γl, %Hl, #Hlinv, #Hmode, #Hlcfg, -, -, #Hguard, Hlrds, HlPA, Hlown, -, Hever,
+    as %l ⟨Hnoh, Hrbn, %lp, %γl, %Hl, #Hlinv, #Hmode, #Hlcfg, #Hmt1, -, #Hguard, Hlrds, HlPA, Hlown, -, Hever,
       Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -, Hleh, #Hlend, -⟩
   · rw [mvccfull.rcKB_P, mvccfull.rcKB_γB, mvccfull.rcKB_be]
     iframe #; iframe
@@ -290,7 +290,7 @@ theorem runner.open.wp_proof
     have hrecsOk : leaseRecsOk ((backend.rbData (mvccfull.rcP (limOf cfg)) D).insert go!"lease"
         (((backend.rbData (mvccfull.rcP (limOf cfg)) D).lookup go!"lease").getD ∅))
         (leasesAfter ks ops n) :=
-      leaseRecsOk_insert _ _ ⟨recs, hrecs1, hrecs2, hrecs3⟩
+      leaseRecsOk_insert _ _ ⟨recs, hrecs1, hrecs2, hrecs3, hrecs4⟩
     have hUg : ∀ id ∈ recs.map (·.1), id ∈ grantedAfter ks ops n := by
       intro id hid; rw [hrecs2] at hid; exact ((logOk_leases ks Hksl ops hlog n).2.1 id hid).2
     ihave Hlrd := lessorRd_of' lp (mvccLeases ι.kv) $$ [Hlrd2]

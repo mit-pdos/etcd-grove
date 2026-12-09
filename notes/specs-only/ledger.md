@@ -30732,3 +30732,25 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
     the `applySnapshot` walk passes `some (mvccLeases E.γ, ε)` from `E.LE` (`srvEnvOk`'s `srvLpFix`), and puts
     `E.LE` back after `Recover`. No caller gains a premise.
   - **Decision:** taken (r32's item 7: "`leaseDemote`/`updateLeadership` may pass `some ε` to get `epochEnded`").
+
+### 2026-12-09 — #90 the swap (r38): the lessor's TTL invariant; the records' cap on `Recover`/`newLessor`
+
+- **Invariant (defs, `InvLessor.lean`):** `lessorExtra`'s read-only pair gains a third part, `lessorTtls lp M`: every
+  live lease's `ttl ↦□ tw` with `ttlInv mt tw := mt ≤ tw ∧ (tw ≤ 946080000 ∨ tw = mt)` against the lessor's
+  `minLeaseTTL ↦□ mt`. Kept by `Grant` (its `ttl > MaxLeaseTTL` check and the raise to `mt`, `ttlInv_raise`), `Revoke`
+  (delete), `Demote`/`Renew`/the readers (unchanged map), `Recover` and `newLessor` (the records, below).
+  - **Why:** `Promote` needs `xTtlsCapped M` (each live lease's TTL in `[0, MaxLeaseTTL]` under S3) for
+    `lessorTimeMuT_bump`; with `Promote`'s premise `0 ≤ mt ≤ MaxLeaseTTL` the invariant gives it (`ttlInv_cap`). The
+    unconditional form (`tw ∈ [0, MaxLeaseTTL]`) is not kept by a non-primary `Grant` with an unbounded `mt` (r37).
+  - **Decision:** taken (coordinator, r37-RecPro's form).
+- **Spec:** `lease.lessor.Recover.spec`, `lease.newLessor.spec`/`specAt`, `lease.NewLessor.spec`/`specAt`, before →
+  after: a new premise after `(∀ x ∈ recs, x.2.2 = W64 0)`: `(∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000)`.
+  - **Why:** the lessor stores `grantTTL mt x.2.1` (the raise), which is in `ttlInv mt` when the record's TTL is in the
+    cap; the premise asks only the cap, with no low side and no `mt` (`Recover`'s caller does not know the lessor's
+    `mt`): the form 03's 6(c) gives of the image's records (`imageLeasesAtT_recs`, #84 7558616059, 7558624794).
+  - **Callers:** mvccfull: `leaseRecsOk` gains `∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000` (kept by `leaseRecsOk_grant`: the
+    TTL is `grantTTL 1 3600`, `lessorW` gaining `minLeaseTTL ↦□ 1` from `NewLessor`'s post); `runner.open`/`restore`
+    discharge from it. `NewServer` (the fresh file, `recs = []`): trivial. **`NewServerR` and `applySnapshot` (the
+    image's records): not discharged** until 6(c) (`KVTableTTL`) lands, `imageLeasesAtT_recs`'s TTL function being
+    unbounded on this branch. No interim hypothesis is added: one on the server `Link`'s `wp_applySnapshot`/`wp_NewServerR` would reach `Results`, the dist `Link`s and `TopLevelRobustness` (the brief's STOP); the two proofs fail on this WIP branch until 6(c) merges.
+  - **Decision:** taken (coordinator's r38 brief and its correction).

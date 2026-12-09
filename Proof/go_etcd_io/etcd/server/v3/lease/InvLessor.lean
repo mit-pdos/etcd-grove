@@ -2171,6 +2171,57 @@ theorem lessorMtTie_nil (lp : Loc) : ⊢ lessorMtTie (GF := GF) lp chan.nil := b
   unfold lessorMtTie
   ileft; ipureintro; rfl
 
+/-- (#90 r38) **A live lease's TTL word `tw` against the lessor's `minLeaseTTL` `mt`**: at least `mt` (`Grant` and
+`Recover` raise to it), and in fix12's cap or `mt` itself. With `mt` in the cap (`Promote`'s premise) it puts `tw` in
+the cap (`ttlInv_cap`). -/
+def ttlInv (mt tw : w64) : Prop := sint.Z mt ≤ sint.Z tw ∧ (sint.Z tw ≤ 946080000 ∨ tw = mt)
+
+theorem ttlInv_cap {mt tw : w64} (h : ttlInv mt tw) (h1 : 0 ≤ sint.Z mt) (h2 : sint.Z mt ≤ 946080000) :
+    0 ≤ sint.Z tw ∧ sint.Z tw ≤ 946080000 := by
+  rcases h with ⟨ha, hb | hb⟩
+  · omega
+  · subst hb; omega
+
+/-- A TTL in the cap raised to `mt` (`grantTTL mt x`, `Grant`'s and `Recover`'s raise, unfolded) is in `ttlInv mt`. -/
+theorem ttlInv_raise (mt x : w64) (hx : sint.Z x ≤ 946080000) :
+    ttlInv mt (if sint.Z x < sint.Z mt then mt else x) := by
+  unfold ttlInv
+  split
+  · exact ⟨Int.le_refl _, Or.inr rfl⟩
+  · exact ⟨by omega, Or.inl hx⟩
+
+/-- (#90 r38) **Every live lease's TTL word in `ttlInv`** against the lessor's `minLeaseTTL` (persistent, the third
+part of `lessorExtra`'s read-only pair): kept by `Grant` (its cap check and the raise to `minLeaseTTL`) and `Recover`
+(the records' TTLs in the cap, its premise), read by `Promote` (`xTtlsCapped`, with its premise on `minLeaseTTL`). -/
+def lessorTtls (lp : Loc) (M : GMap w64 Loc) : IProp GF :=
+  iprop([∗map] _id ↦ l ∈ M, ∃ tw mt : w64, lsF go!"ttl" l ↦□ tw ∗ lF go!"minLeaseTTL" lp ↦□ mt ∗ ⌜ttlInv mt tw⌝)
+
+instance lessorTtls_persistent (lp : Loc) (M : GMap w64 Loc) : Persistent (lessorTtls (GF := GF) lp M) := by
+  unfold lessorTtls; infer_instance
+
+theorem lessorTtls_empty (lp : Loc) : ⊢ lessorTtls (GF := GF) lp ∅ := by
+  unfold lessorTtls
+  iapply (BigSepM.bigSepM_empty (PROP := IProp GF)).2; itrivial
+
+theorem lessorTtls_insert (lp : Loc) (M : GMap w64 Loc) (id : w64) (l : Loc) (tw mt : w64)
+    (hM : M.lookup id = none) (h : ttlInv mt tw) :
+    lessorTtls (GF := GF) lp M ∗ lsF go!"ttl" l ↦□ tw ∗ lF go!"minLeaseTTL" lp ↦□ mt ⊢
+      lessorTtls lp (M.insert id l) := by
+  unfold lessorTtls
+  iintro ⟨#HM, #Ht, #Hm⟩
+  iapply (BigSepM.bigSepM_insert (Φ := fun _ l => iprop(∃ tw mt : w64, lsF go!"ttl" l ↦□ tw ∗
+    lF go!"minLeaseTTL" lp ↦□ mt ∗ ⌜ttlInv mt tw⌝)) hM).2
+  iframe HM
+  iexists tw, mt; iframe Ht Hm; ipureintro; exact h
+
+theorem lessorTtls_delete (lp : Loc) (M : GMap w64 Loc) (id : w64) (l : Loc) (hM : M.lookup id = some l) :
+    lessorTtls (GF := GF) lp M ⊢ lessorTtls lp (M.delete id) := by
+  unfold lessorTtls
+  iintro #HM
+  icases (BigSepM.bigSepM_delete (Φ := fun _ l => iprop(∃ tw mt : w64, lsF go!"ttl" l ↦□ tw ∗
+    lF go!"minLeaseTTL" lp ↦□ mt ∗ ⌜ttlInv mt tw⌝)) hM).1 $$ HM with ⟨-, #H⟩
+  iexact H
+
 /-- **The lessor's apply-side fields** under `le.mu` at `q`, for its lease map `M`: `demotec`,
 the expiry notifier, the checkpoint heap (a queue of fresh items, any ids), the checkpointer
 `cp`, `nil` (no checkpointer is installed: `NewLessor.spec`; stage B3, 2026-11-12), and every granted lease's `leaseMeta`; (D22 receiver epochs, S7c, 2026-10-23) half the
@@ -2182,7 +2233,7 @@ the expiry notifier through its cell: half the field's share (`q/2`) and the cel
 (`notifShare`), the notifier itself in the cell (until then `↦{q} np ∗ notifierAt np q`, which the
 expiry loop, a reader that writes the notifier, cannot use); (lease timing stage B, 2026-12-08) and its share of
 the time ghost (`lessorTimeMu`); (#90 r32) with `stopC`'s receive side, `lessorMtTie` (`minLeaseTTL` in the cap
-while primary). -/
+while primary); (#90 r38) and `lessorTtls` (every live lease's TTL in `ttlInv` against `minLeaseTTL`). -/
 def lessorExtra (lp : Loc) (γl : GName) (M : GMap w64 Loc) (q : Qp) : IProp GF :=
   iprop(∃ (dc : GoChan) (np : Loc) (h : GoSlice) (hx : List (Loc × w64)) (b : GoInterface),
     lF go!"demotec" lp ↦{DFrac.own q} dc ∗
@@ -2190,7 +2241,8 @@ def lessorExtra (lp : Loc) (γl : GName) (M : GMap w64 Loc) (q : Qp) : IProp GF 
     lF go!"leaseCheckpointHeap" lp ↦{DFrac.own q} h ∗ queueAt h hx q ∗
     lF go!"cp" lp ↦{DFrac.own q} func.nil ∗
     ([∗map] id ↦ l ∈ M, leaseMeta γl id l q) ∗
-    lF go!"b" lp ↦{DFrac.own q.half} b ∗ demoteTie γl q dc ∗ (lessorStopRecv lp ∗ lessorMtTie lp dc) ∗
+    lF go!"b" lp ↦{DFrac.own q.half} b ∗ demoteTie γl q dc ∗
+    (lessorStopRecv lp ∗ lessorMtTie lp dc ∗ lessorTtls lp M) ∗
     lessorTimeMuT γl M dc q)
 
 /-- **What `le.mu` guards** at fraction `q`: the lease map `M` (whose domain is the live set

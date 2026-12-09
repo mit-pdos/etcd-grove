@@ -684,6 +684,7 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
       ([∗map] id ↦ l ∈ recMap xs, leaseMeta0 id l 1) ∗
       (⌜xs = []⌝ ∨ leaseEver γl (U ++ xs.map (·.1.1))) ∗
       □ ([∗list] id ∈ xs.map (·.1.1), leaseReqIs γl id (rq id)) ∗
+      ([∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1) ∗
       ∃ i : Nat, lessorAt γl i (recSnap mt xs) := by
   iintro ⟨#Hrd, #Hmode, HUo, #Hrq, Ha, Hg1, Hg2, #Hp, Hcs, ⟨%γr, %hs, %Sm, #Hpr, Ho, %Hlast, HSo, Hwo⟩,
     ⟨%γrl, %hsl, #Hprl, Hl, %Hlastl⟩, Hrvk, Him, HI, #Hgr, Hrec⟩
@@ -866,9 +867,27 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
     ipureintro; intro x; exact (recMap_isSome xs x).symm
   isplitl [Hl]
   · iexists γr, hs ++ [recSnap mt xs]; iframe Hpr Hl; ipureintro; exact ⟨_, hlast'⟩
+  iframe Httls
   iexists hs.length
   iunfold lessorAt
   iexists γr; iframe Hpr Hidx0
+
+/-- (#90 r38) **The recovered leases' TTLs in `ttlInv`** (`lessorTtls`): each record's TTL in the cap, raised to the
+lessor's `minLeaseTTL` `mt`. -/
+theorem lessorTtls_rec (lp : Loc) (mt : w64) (xs : List ((w64 × w64 × w64) × Loc))
+    (hnd : (xs.map (·.1.1)).Nodup) (hcap : ∀ p ∈ xs, sint.Z p.1.2.1 ≤ 946080000) :
+    ([∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1) ∗ lF go!"minLeaseTTL" lp ↦□ mt ⊢
+      lessorTtls (GF := GF) lp (recMap xs) := by
+  iintro ⟨#Hl, #Hm⟩
+  unfold lessorTtls
+  iapply (recMap_bigSepM (fun _ l => iprop(∃ tw mt : w64, lsF go!"ttl" l ↦□ tw ∗
+    lF go!"minLeaseTTL" lp ↦□ mt ∗ ⌜ttlInv mt tw⌝)) xs hnd).2
+  iapply (BigSepL.bigSepL_impl (PROP := IProp GF)) $$ Hl
+  iintro !> %k %p %hk #Ht
+  iexists grantTTL mt p.1.2.1, mt
+  iframe Ht Hm
+  ipureintro
+  exact ttlInv_raise mt _ (hcap p (List.mem_of_getElem? hk))
 
 /-- **The live set reordered** (the lease-expiry plan's S2–S4, Q-S7, 2026-11-05: `Recover`'s
 caller picks the order of the recovered live set): the lessor's authority, the lock's half of the

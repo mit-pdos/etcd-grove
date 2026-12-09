@@ -510,7 +510,9 @@ theorem lease.lessor.Revoke.wp_proof
         isplitl [Hdc Hnp Hnot Hh Hhq Hcp Hmeta Hbl Hdt Htm]
         · iunfold lessorExtra
           iexists dc, np, h, hx, _
-          iframe; iframe Hstr
+          icases Hstr with ⟨#Hsr, #Hmtt, #Htts⟩
+          ihave #Htts' := lessorTtls_delete lp C4 id l4 hC4l $$ Htts
+          iframe; iframe Hsr Hmtt Htts'
         iexists γr, _; iframe Hpr Hhl
         ipureintro; exact ⟨_, hlast'⟩
       (try wp_auto)

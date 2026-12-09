@@ -224,7 +224,8 @@ def lessorW (γk : MvccName) (bk : mvcc.KBReal) (f : GoFunc) (lp : Loc) (L U : L
     □ ([∗list] id ∈ U, lease.leaseReqIs (mvccLeases γk) id (W64 3600)) ∗
     lease.rdOwn (mvccLeases γk) rd ∗ mvccDeleter rd γk ∗ lease.lessorBeOn lp bk.be ∗
     backend.rbPart bk.γB (· = leaseName) r ∗ ⌜leaseRecsOk r L⌝ ∗ lease.lessorStopTok lp ∗
-    lease.lessorRdPool (mvccLeases γk) ∗ lessorEpochOff (mvccLeases γk))
+    lease.lessorRdPool (mvccLeases γk) ∗ lessorEpochOff (mvccLeases γk) ∗
+    lease.lF go!"minLeaseTTL" lp ↦□ (W64 1))
 
 /-- **The writer's part of an incarnation** `ι` (handle `kv`) of member `i`: its handles, the
 writer's share `qw` of the retirement token (so it may open the invariant), its halves of `m.σ` (at
@@ -537,8 +538,8 @@ theorem inc_stop_image (hstop : mvccImage_stop.law (GF := GF)) (kv : GoInterface
   iexists u
   iframe Himg
   ipureintro
-  obtain ⟨recs, h1, h2, h3⟩ := hr
-  exact ⟨recs, by rw [← Hag]; exact h1, h2, h3⟩
+  obtain ⟨recs, h1, h2, h3, h4⟩ := hr
+  exact ⟨recs, by rw [← Hag]; exact h1, h2, h3, h4⟩
 
 /-- The write-back stock's namespace (`wbStock`). -/
 def wbStockN : Namespace := (nroot .@ "mvccfull") .@ "wbstock"

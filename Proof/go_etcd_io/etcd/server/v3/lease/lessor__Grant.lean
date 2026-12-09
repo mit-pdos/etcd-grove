@@ -288,7 +288,7 @@ theorem lease.lessor.Grant.wp_proof
         · ihave %hnil := lessorTimeMuT_ended (GF := GF) γl M dc ε $$ [$Htm $Heh $Hend]
           exact absurd hnil hdcP
         ihave #Hst2 := Hstr
-        icases Hst2 with ⟨-, #Hmtt⟩
+        icases Hst2 with ⟨-, #Hmtt, -⟩
         iunfold lessorMtTie at Hmtt
         icases Hmtt with (%hn | ⟨%mt', #Hmt', %hmr⟩)
         · exact absurd hn hdcP
@@ -330,8 +330,12 @@ theorem lease.lessor.Grant.wp_proof
     ihave #Hls' := (BigSepM.bigSepM_insert (Φ := fun _ x => isLeaseObj (GF := GF) γl x) hM).2
       $$ [$Hlo $Hls]
     imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
+    -- (#90 r38) the new lease's TTL in `ttlInv` (the cap check and the raise to `minLeaseTTL`)
+    icases Hstr with ⟨#Hsr, #Hmtt, #Htts⟩
+    ihave #Htts' := lessorTtls_insert lp M id l (grantTTL mt ttl) mt hM (ttlInv_raise mt ttl httl)
+      $$ [$Htts $Httl $Hmt]
     ihave Hx : lessorExtra lp γl (<[id := l]> M) 1 $$ [Hdc Hnp Hnot Hh Hhq Hcp Hmeta Hbl Hdt Htm]
-    · iunfold lessorExtra; iexists dc, np, h', hx', b; iframe; iframe Hstr
+    · iunfold lessorExtra; iexists dc, np, h', hx', b; iframe; iframe Hsr Hmtt Htts'
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hx Hhist]
     · iframe #
       inext
