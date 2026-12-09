@@ -15,6 +15,7 @@ Defs tier: definitions and lemmas (no `wp_proof`).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRealize
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalReads
 
 @[expose] public section
 
@@ -29,7 +30,7 @@ namespace etcd_dist
 namespace Robust
 
 open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
-open Perennial.EtcdGrove.Robust (walRepR WalAbs DataAbs DataPh WalFresh DbFresh CoupleCtx phaseOk WalMeta
+open Perennial.EtcdGrove.Robust (walRepR walRep walRepC walRep_crash walAbsCrash WalAbs DataAbs DataPh WalFresh DbFresh CoupleCtx phaseOk WalMeta
   walStore walStoreN walSaved dataFresh dataBorn dataBodyAt dataH dataRep dataN isDataStore)
 
 section open_
@@ -190,7 +191,95 @@ theorem compCrash_life (C : MemberCl) (id : w64) (N : CompN) (P : CompP GF) (w :
       · iexact Hs
       · iexact Hb
 
+/-- **The WAL store's open arm at the crash** (plan lemma 3, the arm the run's handle names): the store's handle
+one-shot shot at `h` (`walHdlS`, from the run's keep slot, arms (i) and (ii) of `compSrvCrash.law`), with the area
+`h.toWalA = a`, and the WAL's crash view at the new names `W'` (`memberWal_crash`'s, with the lock token and the WAL
+directory's call permission's half) crash the store's representation to `walRepC` at a `walAbsCrash` successor:
+`walRepR`'s closed arm is refuted by the shot one-shot (`walHdl_PS`), its open arm's handle is `h` (`walHdl_SS`), and
+`walRep_crash` does the rest. For a born `w` while the history is lent to raft (decision (c)) the store's born arm
+is `walRepR_born_crash`'s instead. -/
+theorem compCrash_walOpen (a : WalA GF) (γk γhw : GName) (h : WalH GF) (ha : h.toWalA = a) (W' : WalFs.WalGS GF)
+    (w : WalAbs) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    Perennial.EtcdGrove.Robust.walHdlS γhw h ∗ walRepR a γk γhw w ∗ WalFs.walCrashWal h.W W' ∗
+      WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ⊢
+      ∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC { h.toWalA with W := W' } w' := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iintro ⟨#Hs, Hr, Hcw, Hu, Hc⟩
+  iunfold walRepR at Hr
+  icases Hr with (⟨%iw, %Hs', %dr, %ic, -, -, Hp⟩ | ⟨%h', #Hs', %ha', Hrep⟩)
+  · iexfalso
+    iapply Perennial.EtcdGrove.Robust.walHdl_PS γhw h
+    isplitl [Hp]
+    · iexact Hp
+    · iexact Hs
+  · ihave %he := Perennial.EtcdGrove.Robust.walHdl_SS γhw h h' (ha.trans ha'.symm) $$ [Hs Hs']
+    · isplitr
+      · iexact Hs
+      · iexact Hs'
+    subst he
+    iapply walRep_crash h W' w
+    iframe Hcw Hrep Hu Hc
+
 end life
+
+/-! ## The two named WAL crash lemmas (`sorry`, owners in `SCAFFOLD.md`; the WAL helper proves them) -/
+
+section walNamed
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **(`sorry`, named) The store's closed arm across a crash** (plan lemma 3, n4b's): the closed WAL of a restart
+(`walClosedK`, at the pinned incarnation and read history; the area's invariant `walInv` is not available, the arm
+holding the one-shot's half: `NewServer` stopped before `wal.Open`), the generation's `crashed`, the old generation's
+shared mode and the crash rest (premise `Q` giving W1; the files `D` taken before, none in the area) give new WAL names
+`W'` on the same roots, the area's files taken (`D'`), and the closed representation at the next generation at a
+`walAbsCrash` successor. The idea: `walClosedC` at the crashed tree, then `walRepC` at the successor. -/
+theorem walRepR_closed_crash (Q : Fs.OsState → Fs.OsState → Prop)
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (L L' : GooseLocalGS GF) (a : WalA GF) (iw : Nat)
+    (Hs : WalHist) (dr : Bool) (ic : w64 × w64) (w : WalAbs) (V' : Fs.Hist) (D : List Fs.Ino) (tt : Bool)
+    (hD : ∀ i ∈ D, ¬ WalFs.InAreaDir V'.now a.jr i) :
+    letI := a.ext; letI := a.semOk; letI := a.has;
+    ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; Perennial.EtcdGrove.Robust.walClosedK a iw Hs dr ic w) -∗
+      crashed (hC := (atCtx L).goose_crashGS) -∗ Fs.osSharedInv (L := atCtx L) a.R -∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D tt V' ={⊤}=∗
+      ∃ (W' : WalFs.WalGS GF) (D' : List Fs.Ino) (w' : WalAbs),
+        ⌜walAbsCrash w w' ∧ W'.roots = a.R ∧ ∀ i ∈ D', WalFs.InAreaDir V'.now a.jr i⌝ ∗
+        (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L'⟩; Perennial.EtcdGrove.Robust.walRepC { a with W := W' } w') ∗
+        Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) (D' ++ D) tt V' := by
+  sorry
+
+end walNamed
+
+section walBorn
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **(`sorry`, named) The store's born open arm across a crash, through raft's callback** (plan lemma 3, n4/n4b's,
+decision (c)): inside `rnDurK_crash.law`'s callback, raft's lent history `walHistH h Hs` and the WAL's crash at the
+prefix `j` it chose (`m ≤ j ≤ |Hs|`, read as `σ`: `walHistH_crash`'s files `walFilesC` at the new names `W'`), with the
+store's born representation, give raft its history back and the store's closed representation at the next generation
+at `walAbsOfHist md (Hs.take j) j`, a `walAbsCrash` successor of the store's state. Today's `walRep` born arm owns
+`walHistH` itself (so the premises clash); n4b's lent disjunct (the store's born arm with `walSyncedLb`, the pure facts
+and the lent marker, its `w` the value at the birth) is what makes it meaningful. -/
+theorem walRepR_born_crash (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (c : StorContents)
+    (H : List StorContents) (m : Nat) (Hs : WalHist) (j : Nat) (σ : StorContents) (id cid : w64)
+    (hmd : md = walMetaEnc id cid) (hj : m ≤ j) (hjs : j ≤ Hs.length) (hr : walRead (Hs.take j) = some σ) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    walRep h (.made md (c :: H) m) ∗ walHistH h Hs true ∗
+      walFilesC { h.toWalA with W := W' } id cid σ (Hs.take j) true ⊢
+      walHistH h Hs true ∗ ∃ w', ⌜walAbsCrash (.made md (c :: H) m) w' ∧
+        w' = Perennial.EtcdGrove.Robust.walAbsOfHist md (Hs.take j) j⌝ ∗
+        Perennial.EtcdGrove.Robust.walRepC { h.toWalA with W := W' } w' := by
+  sorry
+
+end walBorn
 
 end Robust
 end etcd_dist
