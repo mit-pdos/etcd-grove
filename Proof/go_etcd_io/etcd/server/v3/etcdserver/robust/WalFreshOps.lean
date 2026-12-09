@@ -60,18 +60,96 @@ instance walRWP_timeless (γw γk γhw : GName) (w : WalAbs) (i : Nat) (b : Bool
 theorem walProbeC_true0 (a : WalA GF) (i : Nat) (w : WalAbs) :
     walProbeC a i true (W64 0, W64 0) w = walRestAtN a i w := by
   simp only [walProbeC]
-  rw [if_neg (by decide)]
+  rw [if_neg (by decide), if_neg (by decide)]
+
+theorem walProbeC_true1 (a : WalA GF) (i : Nat) (w : WalAbs) :
+    walProbeC a i true (W64 1, W64 0) w = walRestNC a i w := by
+  simp only [walProbeC]
+  exact if_pos trivial
+
+/-- (#92 H7-gnm) `walProbeC` at `ic = (0, 2)`: area D's files alone, the view raised (`walRestDN`). -/
+theorem walProbeC_true2 (a : WalA GF) (i : Nat) (w : WalAbs) :
+    walProbeC a i true (W64 0, W64 2) w = walRestDN a i w := by
+  simp only [walProbeC]
+  rw [if_neg (by decide), if_pos (by decide)]
+
+/-- The pinned arm's named-mark state, unfolded. -/
+theorem walNmC_pin (a : WalA GF) (γnm : GName) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs) :
+    walNmC a γnm (i, ([] : WalHist), b, ic) w ⊣⊢ iprop(⌜b = false ∨ ic.2 = W64 1⌝ ∨ walNoNamedG γnm) := by
+  first | exact .rfl | (simp only [walNmC]; done) | (simp only [walNmC]; exact .rfl)
+
+/-- The probed arm's named-mark state, unfolded. -/
+theorem walNmC_probe (a : WalA GF) (γnm : GName) (i : Nat) (t : WalOp) (b : Bool) (ic : w64 × w64) (w : WalAbs) :
+    walNmC a γnm (i, [t], b, ic) w ⊣⊢ iprop(walNoNamedG γnm ∨
+      (walMintedAt a γnm i ∗ ⌜(ic.1 = W64 1 ∨ ic.2 = W64 2 ∨ b = false) ∧ ∃ md, w = .made md [] 0⌝)) := by
+  first | exact .rfl | (simp only [walNmC]; done) | (simp only [walNmC]; exact .rfl)
+
+/-- A WAL whose view is named is not one `Exist` may answer `false` on. -/
+theorem walNotEFO_named {d : WalDur} (h : d.named = true) : ¬ wal.ExistFalseOk (some d) := by
+  rintro (h0 | ⟨d', hd', -, hn⟩)
+  · cases h0
+  · cases hd'
+    rw [h] at hn
+    cases hn
+
+/-- (#92 H7-gnm) **Raising a minted store's WAL at rest** (the probe of a minted store, `walStoreF_probe`): a `.made`
+WAL at rest at `i` whose name is durable (`walMintedAt`'s `walNamed`) has its view raised to named: clean, `walRestNC`;
+area D's files, `walRestDN`. -/
+theorem walRestAt_raiseM (a : WalA GF) (γnm : GName) (i : Nat) (w : WalAbs) (E : CoPset)
+    (hE : (↑WalFs.walN : CoPset) ⊆ E) (hw : ∃ md, w = .made md [] 0) :
+    walAreaInv a ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walMintedAt a γnm i ∗ walRestAt a i w ⊢
+      |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ (walRestNC a i w ∨ walRestDN a i w) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · exfalso; obtain ⟨md, h⟩ := hw; cases h
+  rotate_left
+  · exfalso; obtain ⟨md', h⟩ := hw; cases h
+  simp only [walRestAt, walNilAt]
+  iintro ⟨#Hai, Hnc, #Hmi, %hm, (⟨%d, Hd, #Hcl, %hd⟩ | ⟨%σ, %id, %cid, Hk, %hmd⟩)⟩
+  · iunfold walAreaInv at Hai
+    icases Hai with ⟨#Hinv, -⟩
+    iunfold walMintedAt at Hmi
+    icases Hmi with ⟨-, #Hn⟩
+    iunfold WalFs.walDiskAtI at Hd
+    imod WalFs.walDirIsI_raiseNamed (L := hG.goose_localGS) walCodec walSrvMr a.R a.jr a.r E hE a.dir i d
+      $$ Hinv Hnc Hn Hd with ⟨Hnc, Hd⟩
+    imodintro
+    iframe Hnc
+    ileft
+    simp only [walRestNC]
+    isplitr
+    · ipureintro; exact hm
+    iexists { d with named := true }
+    isplitl [Hd]
+    · iunfold WalFs.walDiskAtI; iexact Hd
+    iframe Hcl
+    ipureintro; exact ⟨hd.1, hd.2, rfl⟩
+  · imod walFilesK_raise a id cid i σ E hE $$ [Hai Hnc Hk] with ⟨Hnc, Hk⟩
+    · iframe Hai Hnc Hk
+    imodintro
+    iframe Hnc
+    iright
+    simp only [walRestDN]
+    isplitr
+    · ipureintro; exact hm
+    iexists σ, id, cid
+    iframe Hk
+    ipureintro; exact hmd
 
 /-- **The probe step** (ledger "the fresh arm's probed phase", 2026-12-09; any mask holding the store's): code's
 unpinned witness and the store give code's probe witness at the incarnation `i` the store's WAL at rest holds
-(`walRepC_restAt`), the store moved to its probed phase there (`walProbeC … true`, the WAL at rest unchanged, area D's view raised to named,
-`walRestAt_raise`); the generation running (`notCrashed`), the store is not crashed. The tag is the probed value's (`[.drop 0]`); `ic` is unused (`0`). -/
+(`walRepC_restAt`), the store moved to its probed phase there (`walProbeC … true`, the WAL at rest unchanged, area D's view
+raised to named, `walRestAt_raise`); the generation running (`notCrashed`), the store is not crashed. The tag is the
+probed value's (`[.drop 0]`). (#92 H7-gnm, 2026-12-09) Unminted, `ic = (0, 0)`; minted (`walBootF` on a durably
+named blank WAL), the view raised with the WAL's `walNamed` (`walRestAt_raiseM`): clean at `(1, 0)` (`walRestNC`), area
+D's files at `(0, 2)` (`walRestDN`), so `Exist` cannot answer `false` on a minted store. -/
 theorem walStoreF_probe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (Q w)] (tok : IProp GF)
-    [Timeless tok] (γw γk γhw : GName) (w : WalAbs) (E : CoPset) (hE : (↑walStoreN : CoPset) ⊆ E)
+    [Timeless tok] (γw γk γhw γnm : GName) (w : WalAbs) (E : CoPset) (hE : (↑walStoreN : CoPset) ⊆ E)
     (hEw : (↑WalFs.walN : CoPset) ⊆ E \ ↑walStoreN) :
-    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ Q w)) tok ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ Q w)) tok ∗
       walRWF γw γk γhw w none ∗ walAreaInv a ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢ |={E}=>
-      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ∃ i : Nat, walRWP γw γk γhw w i true (W64 0, W64 0) := by
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ∃ (i : Nat) (ic : w64 × w64),
+        ⌜ic = (W64 0, W64 0) ∨ ic = (W64 1, W64 0) ∨ ic = (W64 0, W64 2)⌝ ∗ walRWP γw γk γhw w i true ic := by
   iintro ⟨#Hinv, Hw, #Hai, Hnc⟩
   unfold walStore
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
@@ -96,9 +174,49 @@ theorem walStoreF_probe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless
   · iexfalso
     icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
     simp [walUnpinV] at he
-  icases (walRepC_restAt a w k hk).1 $$ Hc with ⟨%i, Hc⟩
-  imod walRestAt_raise a i w _ hEw $$ [Hai Hnc Hc] with ⟨Hnc, Hc⟩
-  · iframe Hai Hnc Hc
+  -- the probed content and its mark state, at the tag `ic` the mark decides
+  ihave Hpc : iprop(|={E \ ↑walStoreN}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+      ∃ (i : Nat) (ic : w64 × w64), ⌜ic = (W64 0, W64 0) ∨ ic = (W64 1, W64 0) ∨ ic = (W64 0, W64 2)⌝ ∗
+        walProbeC a i true ic w ∗ walNmC a γnm (i, [.drop ⟨W64 0, W64 0, W64 0⟩], true, ic) w) $$ [Hc Hnc]
+  · iunfold walUnpinC at Hc
+    icases Hc with (⟨Hnn, Hc⟩ | ⟨%i, #Hmi, Hc, %hmd⟩)
+    · icases (walRepC_restAt a w k hk).1 $$ Hc with ⟨%i, Hc⟩
+      imod walRestAt_raise a i w _ hEw $$ [Hai Hnc Hc] with ⟨Hnc, Hc⟩
+      · iframe Hai Hnc Hc
+      imodintro
+      iframe Hnc
+      iexists i, (W64 0, W64 0)
+      isplitr
+      · ipureintro; exact Or.inl rfl
+      isplitl [Hc]
+      · rw [walProbeC_true0]; iexact Hc
+      iapply (walNmC_probe a γnm i _ true (W64 0, W64 0) w).2
+      ileft; iexact Hnn
+    · imod walRestAt_raiseM a γnm i w _ hEw hmd $$ [Hai Hnc Hmi Hc] with ⟨Hnc, (Hc | Hc)⟩
+      · iframe Hai Hnc Hmi Hc
+      · imodintro
+        iframe Hnc
+        iexists i, (W64 1, W64 0)
+        isplitr
+        · ipureintro; exact Or.inr (Or.inl rfl)
+        isplitl [Hc]
+        · rw [walProbeC_true1]; iexact Hc
+        iapply (walNmC_probe a γnm i _ true (W64 1, W64 0) w).2
+        iright
+        iframe Hmi
+        ipureintro; exact ⟨Or.inl rfl, hmd⟩
+      · imodintro
+        iframe Hnc
+        iexists i, (W64 0, W64 2)
+        isplitr
+        · ipureintro; exact Or.inr (Or.inr rfl)
+        isplitl [Hc]
+        · rw [walProbeC_true2]; iexact Hc
+        iapply (walNmC_probe a γnm i _ true (W64 0, W64 2) w).2
+        iright
+        iframe Hmi
+        ipureintro; exact ⟨Or.inr (Or.inl rfl), hmd⟩
+  imod Hpc with ⟨Hnc, %i, %ic, %hic, Hc, Hm⟩
   ihave Hk3 := (ghostVar_split_half γk (1 : Qp).half _).2 $$ [Hk4 Hk]
   · isplitl [Hk4]
     · iexact Hk4
@@ -107,11 +225,11 @@ theorem walStoreF_probe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless
   · isplitl [Hk2]
     · iexact Hk2
     · iexact Hk3
-  imod ghostVar_update ((i, [.drop ⟨W64 0, W64 0, W64 0⟩], true, (W64 0, W64 0)) : Nat × WalHist × Bool × (w64 × w64))
+  imod ghostVar_update ((i, [.drop ⟨W64 0, W64 0, W64 0⟩], true, ic) : Nat × WalHist × Bool × (w64 × w64))
     γk _ $$ Hk1 with Hk1
   icases (ghostVar_split_half γk 1 _).1 $$ Hk1 with ⟨Hk2, Hk⟩
   icases (ghostVar_split_half γk (1 : Qp).half _).1 $$ Hk with ⟨Hk4, Hkc⟩
-  imod Hclose $$ [Hw' Hp' Ht Hk2 Hk4 Hc HQ] with -
+  imod Hclose $$ [Hw' Hp' Ht Hk2 Hk4 Hc Hm HQ] with -
   · inext; ileft; iexists w
     iframe Hw' HQ
     unfold walRepR
@@ -122,13 +240,13 @@ theorem walStoreF_probe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless
     isplitr
     · ipureintro; exact hk
     iright; iright
-    iexists i, (W64 0, W64 0), true, (.drop ⟨W64 0, W64 0, W64 0⟩)
-    iframe Hk2 Hk4
-    simp only [walProbeC_true0]
-    iexact Hc
+    iexists i, ic, true, (.drop ⟨W64 0, W64 0, W64 0⟩)
+    iframe Hk2 Hk4 Hc Hm
   imodintro
   iframe Hnc
-  iexists i
+  iexists i, ic
+  isplitr
+  · ipureintro; exact hic
   unfold walRWP
   iframe Hg Hp
   isplitr
@@ -138,11 +256,11 @@ theorem walStoreF_probe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless
 
 /-- **The unprobe step** (H7-discard, 2026-12-09; for `walUnsavedLensF.law`, whose witness is `walRWF`): code's probe
 witness at `(i, b, ic)` and the store give code's unpinned witness back, the store moved to its unpinned arm with the
-WAL at rest (`walProbeC_rest`, `walRepC_restAt`); nothing else changes. -/
+WAL at rest (`walProbeC_rest`, `walRepC_restAt`), the mark state kept (`walUnpinC`); nothing else changes. -/
 theorem walStoreF_unprobe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (Q w)] (tok : IProp GF)
-    [Timeless tok] (γw γk γhw : GName) (w : WalAbs) (i : Nat) (b : Bool) (ic : w64 × w64) (E : CoPset)
+    [Timeless tok] (γw γk γhw γnm : GName) (w : WalAbs) (i : Nat) (b : Bool) (ic : w64 × w64) (E : CoPset)
     (hE : (↑walStoreN : CoPset) ⊆ E) :
-    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ Q w)) tok ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ Q w)) tok ∗
       walRWP γw γk γhw w i b ic ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢ |={E}=>
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walRWF γw γk γhw w none := by
   iintro ⟨#Hinv, Hw, Hnc⟩
@@ -161,7 +279,7 @@ theorem walStoreF_unprobe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timele
   · iexfalso; iapply walClosedK_fresh a iw Hs dr ic' w k0 hk0 $$ HK
   · iexfalso; iapply walHdl_PS $$ [Hp HS]; iframe Hp HS
   iunfold walFreshK at Hf
-  icases Hf with ⟨%k, %hk, Hp', Ht, (⟨-, -, Hk4⟩ | ⟨%i', %b', %ic', -, Hk4, -⟩ | ⟨%i', %ic', %b', %t', Hk2, Hk4, Hc⟩)⟩
+  icases Hf with ⟨%k, %hk, Hp', Ht, (⟨-, -, Hk4⟩ | ⟨%i', %b', %ic', -, Hk4, -⟩ | ⟨%i', %ic', %b', %t', Hk2, Hk4, Hc, Hm⟩)⟩
   · iexfalso
     icases ghostVar_agree γk _ _ _ _ $$ Hk Hk4 with %he
     simp [walUnpinV] at he
@@ -170,8 +288,17 @@ theorem walStoreF_unprobe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timele
     simp at he
   icases ghostVar_agree γk _ _ _ _ $$ Hk Hk4 with %he
   ihave Hc := walProbeC_rest a i' b' ic' w $$ Hc
-  ihave Hc := (walRepC_restAt a w k hk).2 $$ [Hc]
-  · iexists i'; iexact Hc
+  ihave Hu : walUnpinC a γnm w $$ [Hc Hm]
+  · unfold walUnpinC
+    icases (walNmC_probe a γnm i' t' b' ic' w).1 $$ Hm with (Hnn | ⟨#Hmi, %hm⟩)
+    · ileft
+      iframe Hnn
+      iapply (walRepC_restAt a w k hk).2
+      iexists i'; iexact Hc
+    · iright
+      iexists i'
+      iframe Hmi Hc
+      ipureintro; exact hm.2
   ihave Hk3 := (ghostVar_split_half γk (1 : Qp).half _).2 $$ [Hk4 Hk]
   · isplitl [Hk4]
     · iexact Hk4
@@ -183,7 +310,7 @@ theorem walStoreF_unprobe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timele
   imod ghostVar_update walUnpinV γk _ $$ Hk1 with Hk1
   icases (ghostVar_split_half γk 1 _).1 $$ Hk1 with ⟨Hk2, Hk⟩
   icases (ghostVar_split_half γk (1 : Qp).half _).1 $$ Hk with ⟨Hk4, Hkc⟩
-  imod Hclose $$ [Hw' Hp' Ht Hk2 Hk4 Hc HQ] with -
+  imod Hclose $$ [Hw' Hp' Ht Hk2 Hk4 Hu HQ] with -
   · inext; ileft; iexists _
     isplitl [Hw']
     · iexact Hw'
@@ -198,7 +325,7 @@ theorem walStoreF_unprobe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timele
     isplitr
     · ipureintro; exact hk
     ileft
-    iframe Hc Hk2 Hk4
+    iframe Hu Hk2 Hk4
   imodintro
   iframe Hnc
   simp only [walRWF]
@@ -239,11 +366,6 @@ theorem walPinIc_fact (o : Option WalDur) : (walPinIc o).1 = W64 1 → o ≠ non
   cases o with
   | none => intro h; exact absurd h (by decide)
   | some _ => intro _ h; cases h
-
-theorem walProbeC_true1 (a : WalA GF) (i : Nat) (w : WalAbs) :
-    walProbeC a i true (W64 1, W64 0) w = walRestNC a i w := by
-  simp only [walProbeC]
-  exact if_pos trivial
 
 theorem walRestNC_none_intro (a : WalA GF) (i : Nat) (d : WalDur) (h : walNoSaveD d ∧ d.named = true) :
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -387,6 +509,97 @@ theorem walRestAtN_view (a : WalA GF) (i : Nat) (w : WalAbs) :
         ipureintro; exact hmd
   · simp only [walRestAtN]; iintro H; iexfalso; iexact H
 
+/-- (#92 H7-gnm) **Area D's files alone, viewed**: the WAL at `i`, named (so not `Exist`'s `false` view), nothing saved,
+of the `.made` state's metadata, and the content back. -/
+theorem walRestDN_view (a : WalA GF) (i : Nat) (w : WalAbs) :
+    walRestDN a i w ⊢ ∃ d : WalDur, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(WalFs.walDiskAtI a.dir i d ∗
+        ⌜¬ wal.ExistFalseOk (some d) ∧ walNoSaveD d ∧ ∃ md, w = .made md [] 0 ∧ d.metadata = md⌝ ∗
+        (WalFs.walDiskAtI a.dir i d -∗ walRestDN a i w))) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · simp only [walRestDN]; iintro H; iexfalso; iexact H
+  · simp only [walRestDN]
+    iintro ⟨%hm, %σ, %id, %cid, Hk, %hmd⟩
+    unfold walFilesKN
+    icases Hk with ⟨%d, Hd, #Hn, #Hs, %hf⟩
+    iexists d
+    iframe Hd
+    isplitr
+    · ipureintro
+      subst hm
+      exact ⟨walNotEFO_named hf.2.2.2, ⟨by simpa [walSrvHist] using hf.1.1, hf.2.1, ⟨id, cid, hf.1.2.2.2.2.2.1⟩,
+        hf.1.2.2.2.2.2.2.1, hf.2.2.1⟩, md, rfl, hf.1.2.2.2.2.2.1.trans hmd.symm⟩
+    iintro Hd
+    isplitr
+    · ipureintro; exact hm
+    iexists σ, id, cid
+    isplitl [Hd]
+    · try unfold walFilesKN
+      iexists d
+      iframe Hd Hn Hs
+      ipureintro; exact hf
+    ipureintro; exact hmd
+  · simp only [walRestDN]; iintro H; iexfalso; iexact H
+
+/-- (#92 H7-gnm) **A named probed content's view** (`ic = (1, 0)`, `walRestNC`, or `(0, 2)`, `walRestDN`): the WAL at
+`i`, a view `Exist` cannot answer `false` on, and the content back. -/
+theorem walProbeC_viewN (a : WalA GF) (i : Nat) (ic : w64 × w64) (w : WalAbs)
+    (hic : ic = (W64 1, W64 0) ∨ ic = (W64 0, W64 2)) :
+    walProbeC a i true ic w ⊢ ∃ o : Option WalDur, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(WalFs.walDirIsI a.dir i o ∗
+        ⌜¬ wal.ExistFalseOk o ∧ (w = .none ∨ ∃ md, w = .made md [] 0) ∧ (ic.1 = W64 1 ∨ ∃ md, w = .made md [] 0)⌝ ∗
+        (WalFs.walDirIsI a.dir i o -∗ walProbeC a i true ic w))) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  rcases hic with rfl | rfl
+  · rw [walProbeC_true1]
+    rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+    · simp only [walRestNC]
+      iintro ⟨%d, Hd, #Hcl, %h⟩
+      iexists some d
+      iunfold WalFs.walDiskAtI at Hd
+      iframe Hd
+      isplitr
+      · ipureintro; exact ⟨walNotEFO_named h.2, Or.inl rfl, Or.inl rfl⟩
+      iintro Hd
+      iexists d
+      iframe Hcl
+      isplitl [Hd]
+      · iunfold WalFs.walDiskAtI; iexact Hd
+      ipureintro; exact h
+    · simp only [walRestNC]
+      iintro ⟨%hm, %d, Hd, #Hcl, %h⟩
+      subst hm
+      iexists some d
+      iunfold WalFs.walDiskAtI at Hd
+      iframe Hd
+      isplitr
+      · ipureintro; exact ⟨walNotEFO_named h.2.2, Or.inr ⟨md, rfl⟩, Or.inl rfl⟩
+      iintro Hd
+      isplitr
+      · ipureintro; rfl
+      iexists d
+      iframe Hcl
+      isplitl [Hd]
+      · iunfold WalFs.walDiskAtI; iexact Hd
+      ipureintro; exact h
+    · simp only [walRestNC]; iintro H; iexfalso; iexact H
+  · rw [walProbeC_true2]
+    iintro Hc
+    icases walRestDN_view a i w $$ Hc with ⟨%d, Hd, %hd, Hback⟩
+    obtain ⟨hne, -, md, hw, -⟩ := hd
+    iexists some d
+    iunfold WalFs.walDiskAtI at Hd
+    iframe Hd
+    isplitr
+    · ipureintro; exact ⟨hne, Or.inr ⟨md, hw⟩, Or.inr ⟨md, hw⟩⟩
+    iintro Hd
+    iapply Hback
+    iunfold WalFs.walDiskAtI; iexact Hd
+
+theorem walPinIc_snd (o : Option WalDur) : (walPinIc o).2 = W64 0 := by
+  cases o <;> rfl
+
 /-- **What `Exist`'s update hands back**: the fresh phase's shape, and code's quarter of `γk`: at the checked pin
 (the view was `Exist`'s `false` view, the store pinned at its commit) or at the probed phase. -/
 def walExistQ (γw γk γhw : GName) (w : WalAbs) (i : Nat) (o : Option WalDur) : IProp GF :=
@@ -396,25 +609,27 @@ def walExistQ (γw γk γhw : GName) (w : WalAbs) (i : Nat) (o : Option WalDur) 
       ghostVar γk (1 : Qp).half.half (i, [t], true, ic))))
 
 /-- **`Exist`'s answer on the fresh store** (after `wal.Exist`): the fresh phase's shape and, at the incarnation `i`
-the probe named, `false` at the checked pin (`walRWF … (some (i, true, 0))`), or `true` at the probed phase or the
-checked pin (`Exist` may answer `true` on a view it could answer `false` on). -/
+the probe named, `false` at the checked pin (`walRWF … (some (i, true, ic))`, `ic.2 = 0`: #92 H7-gnm, an `Exist` pin,
+whose store holds `walNoNamedG`, `walCheckedF_noMark`), or `true` at the probed phase or the checked pin (`Exist` may
+answer `true` on a view it could answer `false` on). -/
 def walExistOut (γw γk γhw : GName) (w : WalAbs) (b : Bool) : IProp GF :=
   iprop(⌜w = .none ∨ ∃ md, w = .made md [] 0⌝ ∗ ∃ (i : Nat) (ic : w64 × w64),
-    (⌜b = false⌝ ∗ walRWF γw γk γhw w (some (i, true, ic))) ∨
+    (⌜b = false⌝ ∗ ⌜ic.2 = W64 0⌝ ∗ walRWF γw γk γhw w (some (i, true, ic))) ∨
     (⌜b = true⌝ ∗ ((⌜ic.1 = W64 1 ∨ ∃ md, w = .made md [] 0⌝ ∗ walRWP γw γk γhw w i true ic) ∨
       (⌜ic = (W64 1, W64 0)⌝ ∗ walRWF γw γk γhw w (some (i, true, ic))))))
 
 /-- **`wal.Exist(dir)` on the fresh store** (`bootstrap.go:76`): the probe (`walStoreF_probe`, with the step's
-`notCrashed`), then `Exist`'s update served from the probed content (`walRestAtN_view`), committing the checked pin
-when the view is `Exist`'s `false` view; the area's rows (`walAreaFreshAK`) back. -/
+`notCrashed`), then `Exist`'s update served from the probed content (`walRestAtN_view` at `(0, 0)`, committing the
+checked pin when the view is `Exist`'s `false` view; `walProbeC_viewN` at a minted store's named probes `(1, 0)`,
+`(0, 2)`, where it cannot be); the area's rows (`walAreaFreshAK`) back. -/
 theorem walFreshExist
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
-    [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γtw : GName)
+    [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName)
     (w : WalAbs) (dir : GoString) (hfe : @Fs.FsNoErrAt a.ext dir) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ walAreaFreshAK a dir ∗
         walRWF γw γk γhw w none ∗
-        walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ∗
+        walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ∗
         walAreaInv a }}
       (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #dir))
     {{ (b : Bool), RET #b; walAreaFreshAK a dir ∗ walExistOut γw γk γhw w b }} := by
@@ -422,8 +637,8 @@ theorem walFreshExist
   iintro %Φ ⟨#Hpkg, Hak, Hw, #Hs, #Hai⟩ HΦ
   iapply (wp_notCrashed_acc _ _ rfl)
   iintro Hnc
-  imod walStoreF_probe a X (token γtw) γw γk γhw w ⊤ (fun _ _ => CoPset.mem_full) walN_walStoreN_top
-    $$ [Hs Hw Hai Hnc] with ⟨Hnc, %i, Hp⟩
+  imod walStoreF_probe a X (token γtw) γw γk γhw γnm w ⊤ (fun _ _ => CoPset.mem_full) walN_walStoreN_top
+    $$ [Hs Hw Hai Hnc] with ⟨Hnc, %i, %ic, %hic3, Hp⟩
   · iframe Hs Hw Hai Hnc
   imodintro
   iframe Hnc
@@ -455,7 +670,7 @@ theorem walFreshExist
     · iexfalso; iapply walClosedK_fresh a iw Hs' dr ic' w k0 hk0 $$ HK
     · iexfalso; iapply walHdl_PS $$ [Hhp HS]; iframe Hhp HS
     iunfold walFreshK at Hf
-    icases Hf with ⟨%k, %hk, Hp', Ht, (⟨-, Hk2, -⟩ | ⟨%i', %b, %ic', Hk2, -, -⟩ | ⟨%i', %ic', %b', %t', Hk2, Hk4, Hc⟩)⟩
+    icases Hf with ⟨%k, %hk, Hp', Ht, (⟨-, Hk2, -⟩ | ⟨%i', %b, %ic', Hk2, -, -⟩ | ⟨%i', %ic', %b', %t', Hk2, Hk4, Hc, Hm⟩)⟩
     · iexfalso
       icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
       simp [walUnpinV] at he
@@ -465,55 +680,22 @@ theorem walFreshExist
     icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
     simp only [Prod.mk.injEq, List.cons.injEq, and_true] at he
     obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-    simp only [walProbeC_true0]
-    icases walRestAtN_view a i w $$ Hc with ⟨%hw, %o, Hd, Hback⟩
-    iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
-    iintro Hmc
-    isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-    iexists o
-    iframe Hd
-    isplit
-    · -- abort: the content as it was
-      iintro Hd
-      imod Hmc with -
-      icases Hback $$ Hd with ⟨Hc, -⟩
-      imod Hclose $$ [Hw' HQ Hp' Ht Hk2 Hk4 Hc] with -
-      · inext; ileft; iexists w
-        iframe Hw' HQ
-        unfold walRepR
-        iright; iright
-        unfold walFreshK
-        iexists k
-        iframe Hp' Ht
-        isplitr
-        · ipureintro; exact hk
-        iright; iright
-        iexists i, (W64 0, W64 0), true, t
-        iframe Hk2 Hk4
-        simp only [walProbeC_true0]
-        iexact Hc
-      imodintro
-      iframe Hnc Hg Hhp Hk
-    · -- commit
-      iintro Hd
-      imod Hmc with -
-      by_cases hE : wal.ExistFalseOk o
-      · icases Hback $$ Hd with ⟨-, Hpin, -⟩
-        have hE' : wal.ExistFalseOk o ∧ ((walPinIc o).1 = W64 1 → o ≠ none) := ⟨hE, walPinIc_fact o⟩
-        ihave Hpin := Hpin $$ %(walPinIc o) %hE'
-        ihave Hk3 := (ghostVar_split_half γk (1 : Qp).half _).2 $$ [Hk4 Hk]
-        · isplitl [Hk4]
-          · iexact Hk4
-          · iexact Hk
-        ihave Hk1 := (ghostVar_split_half γk 1 _).2 $$ [Hk2 Hk3]
-        · isplitl [Hk2]
-          · iexact Hk2
-          · iexact Hk3
-        imod ghostVar_update ((i, ([] : WalHist), true, walPinIc o) : Nat × WalHist × Bool × (w64 × w64))
-          γk _ $$ Hk1 with Hk1
-        icases (ghostVar_split_half γk 1 _).1 $$ Hk1 with ⟨Hk2, Hk⟩
-        icases (ghostVar_split_half γk (1 : Qp).half _).1 $$ Hk with ⟨Hk4, Hkc⟩
-        imod Hclose $$ [Hw' HQ Hp' Ht Hk2 Hk4 Hpin] with -
+    by_cases h00 : ic = (W64 0, W64 0)
+    · -- unminted: the WAL at rest with area D's view raised
+      subst h00
+      simp only [walProbeC_true0]
+      icases walRestAtN_view a i w $$ Hc with ⟨%hw, %o, Hd, Hback⟩
+      iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
+      iintro Hmc
+      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+      iexists o
+      iframe Hd
+      isplit
+      · -- abort: the content as it was
+        iintro Hd
+        imod Hmc with -
+        icases Hback $$ Hd with ⟨Hc, -⟩
+        imod Hclose $$ [Hw' HQ Hp' Ht Hk2 Hk4 Hc Hm] with -
         · inext; ileft; iexists w
           iframe Hw' HQ
           unfold walRepR
@@ -523,22 +705,24 @@ theorem walFreshExist
           iframe Hp' Ht
           isplitr
           · ipureintro; exact hk
-          iright; ileft
-          iexists i, true, walPinIc o
-          iframe Hk2 Hk4 Hpin
+          iright; iright
+          iexists i, (W64 0, W64 0), true, t
+          iframe Hk2 Hk4 Hm
+          simp only [walProbeC_true0]
+          iexact Hc
         imodintro
-        iframe Hnc
-        unfold walExistQ
-        iframe Hg Hhp
-        isplitr
-        · ipureintro; exact hw
-        ileft
-        iframe Hkc
-        ipureintro; exact hE
-      · icases Hback $$ Hd with ⟨-, -, Hne⟩
-        ihave Hc := Hne $$ %hE
-        icases Hc with (Hc | Hc)
-        · -- named and clean: the probed phase at `(1, 0)`
+        iframe Hnc Hg Hhp Hk
+      · -- commit
+        iintro Hd
+        imod Hmc with -
+        by_cases hE : wal.ExistFalseOk o
+        · icases Hback $$ Hd with ⟨-, Hpin, -⟩
+          have hE' : wal.ExistFalseOk o ∧ ((walPinIc o).1 = W64 1 → o ≠ none) := ⟨hE, walPinIc_fact o⟩
+          ihave Hpin := Hpin $$ %(walPinIc o) %hE'
+          -- the probe at `(0, 0)` is unminted: the checked pin holds `walNoNamedG`
+          icases (walNmC_probe a γnm i t true (W64 0, W64 0) w).1 $$ Hm with (Hnn | ⟨-, %hm⟩)
+          rotate_left
+          · exact absurd hm.1 (by decide)
           ihave Hk3 := (ghostVar_split_half γk (1 : Qp).half _).2 $$ [Hk4 Hk]
           · isplitl [Hk4]
             · iexact Hk4
@@ -547,11 +731,11 @@ theorem walFreshExist
           · isplitl [Hk2]
             · iexact Hk2
             · iexact Hk3
-          imod ghostVar_update ((i, [t], true, (W64 1, W64 0)) : Nat × WalHist × Bool × (w64 × w64))
+          imod ghostVar_update ((i, ([] : WalHist), true, walPinIc o) : Nat × WalHist × Bool × (w64 × w64))
             γk _ $$ Hk1 with Hk1
           icases (ghostVar_split_half γk 1 _).1 $$ Hk1 with ⟨Hk2, Hk⟩
           icases (ghostVar_split_half γk (1 : Qp).half _).1 $$ Hk with ⟨Hk4, Hkc⟩
-          imod Hclose $$ [Hw' HQ Hp' Ht Hk2 Hk4 Hc] with -
+          imod Hclose $$ [Hw' HQ Hp' Ht Hk2 Hk4 Hpin Hnn] with -
           · inext; ileft; iexists w
             iframe Hw' HQ
             unfold walRepR
@@ -561,54 +745,162 @@ theorem walFreshExist
             iframe Hp' Ht
             isplitr
             · ipureintro; exact hk
-            iright; iright
-            iexists i, (W64 1, W64 0), true, t
-            iframe Hk2 Hk4
-            simp only [walProbeC_true1]
-            iexact Hc
+            iright; ileft
+            iexists i, true, walPinIc o
+            iframe Hk2 Hk4 Hpin
+            iapply (walNmC_pin a γnm i true (walPinIc o) w).2
+            iright; iexact Hnn
           imodintro
           iframe Hnc
           unfold walExistQ
           iframe Hg Hhp
           isplitr
           · ipureintro; exact hw
-          iright
-          isplitr
-          · ipureintro; exact hE
-          iexists t, (W64 1, W64 0)
-          isplitr
-          · ipureintro; exact Or.inl rfl
-          iexact Hkc
-        · -- area D: the probed phase as it was
-          icases Hc with ⟨%hmd, Hc⟩
-          imod Hclose $$ [Hw' HQ Hp' Ht Hk2 Hk4 Hc] with -
-          · inext; ileft; iexists w
-            iframe Hw' HQ
-            unfold walRepR
-            iright; iright
-            unfold walFreshK
-            iexists k
-            iframe Hp' Ht
+          ileft
+          iframe Hkc
+          ipureintro; exact hE
+        · icases Hback $$ Hd with ⟨-, -, Hne⟩
+          ihave Hc := Hne $$ %hE
+          icases Hc with (Hc | Hc)
+          · -- named and clean: the probed phase at `(1, 0)`
+            icases (walNmC_probe a γnm i t true (W64 0, W64 0) w).1 $$ Hm with (Hnn | ⟨-, %hm⟩)
+            rotate_left
+            · exact absurd hm.1 (by decide)
+            ihave Hk3 := (ghostVar_split_half γk (1 : Qp).half _).2 $$ [Hk4 Hk]
+            · isplitl [Hk4]
+              · iexact Hk4
+              · iexact Hk
+            ihave Hk1 := (ghostVar_split_half γk 1 _).2 $$ [Hk2 Hk3]
+            · isplitl [Hk2]
+              · iexact Hk2
+              · iexact Hk3
+            imod ghostVar_update ((i, [t], true, (W64 1, W64 0)) : Nat × WalHist × Bool × (w64 × w64))
+              γk _ $$ Hk1 with Hk1
+            icases (ghostVar_split_half γk 1 _).1 $$ Hk1 with ⟨Hk2, Hk⟩
+            icases (ghostVar_split_half γk (1 : Qp).half _).1 $$ Hk with ⟨Hk4, Hkc⟩
+            imod Hclose $$ [Hw' HQ Hp' Ht Hk2 Hk4 Hc Hnn] with -
+            · inext; ileft; iexists w
+              iframe Hw' HQ
+              unfold walRepR
+              iright; iright
+              unfold walFreshK
+              iexists k
+              iframe Hp' Ht
+              isplitr
+              · ipureintro; exact hk
+              iright; iright
+              iexists i, (W64 1, W64 0), true, t
+              iframe Hk2 Hk4
+              isplitl [Hc]
+              · simp only [walProbeC_true1]
+                iexact Hc
+              iapply (walNmC_probe a γnm i t true (W64 1, W64 0) w).2
+              ileft; iexact Hnn
+            imodintro
+            iframe Hnc
+            unfold walExistQ
+            iframe Hg Hhp
             isplitr
-            · ipureintro; exact hk
-            iright; iright
-            iexists i, (W64 0, W64 0), true, t
-            iframe Hk2 Hk4
-            simp only [walProbeC_true0]
-            iexact Hc
-          imodintro
-          iframe Hnc
-          unfold walExistQ
-          iframe Hg Hhp
+            · ipureintro; exact hw
+            iright
+            isplitr
+            · ipureintro; exact hE
+            iexists t, (W64 1, W64 0)
+            isplitr
+            · ipureintro; exact Or.inl rfl
+            iexact Hkc
+          · -- area D: the probed phase as it was
+            icases Hc with ⟨%hmd, Hc⟩
+            imod Hclose $$ [Hw' HQ Hp' Ht Hk2 Hk4 Hc Hm] with -
+            · inext; ileft; iexists w
+              iframe Hw' HQ
+              unfold walRepR
+              iright; iright
+              unfold walFreshK
+              iexists k
+              iframe Hp' Ht
+              isplitr
+              · ipureintro; exact hk
+              iright; iright
+              iexists i, (W64 0, W64 0), true, t
+              iframe Hk2 Hk4 Hm
+              simp only [walProbeC_true0]
+              iexact Hc
+            imodintro
+            iframe Hnc
+            unfold walExistQ
+            iframe Hg Hhp
+            isplitr
+            · ipureintro; exact hw
+            iright
+            isplitr
+            · ipureintro; exact hE
+            iexists t, (W64 0, W64 0)
+            isplitr
+            · ipureintro; exact Or.inr hmd
+            iexact Hk
+    · -- minted (#92 H7-gnm): a named probe, which `Exist` cannot answer `false` on; the content unchanged
+      have hicN : ic = (W64 1, W64 0) ∨ ic = (W64 0, W64 2) := by
+        rcases hic3 with h | h
+        · exact absurd h h00
+        · exact h
+      icases walProbeC_viewN a i ic w hicN $$ Hc with ⟨%o, Hd, %hv, Hback⟩
+      obtain ⟨hnE, hw, hic1⟩ := hv
+      iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
+      iintro Hmc
+      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+      iexists o
+      iframe Hd
+      isplit
+      · -- abort
+        iintro Hd
+        imod Hmc with -
+        ihave Hc := Hback $$ Hd
+        imod Hclose $$ [Hw' HQ Hp' Ht Hk2 Hk4 Hc Hm] with -
+        · inext; ileft; iexists w
+          iframe Hw' HQ
+          unfold walRepR
+          iright; iright
+          unfold walFreshK
+          iexists k
+          iframe Hp' Ht
           isplitr
-          · ipureintro; exact hw
-          iright
+          · ipureintro; exact hk
+          iright; iright
+          iexists i, ic, true, t
+          iframe Hk2 Hk4 Hc Hm
+        imodintro
+        iframe Hnc Hg Hhp Hk
+      · -- commit: the probed phase as it was
+        iintro Hd
+        imod Hmc with -
+        ihave Hc := Hback $$ Hd
+        imod Hclose $$ [Hw' HQ Hp' Ht Hk2 Hk4 Hc Hm] with -
+        · inext; ileft; iexists w
+          iframe Hw' HQ
+          unfold walRepR
+          iright; iright
+          unfold walFreshK
+          iexists k
+          iframe Hp' Ht
           isplitr
-          · ipureintro; exact hE
-          iexists t, (W64 0, W64 0)
-          isplitr
-          · ipureintro; exact Or.inr hmd
-          iexact Hk
+          · ipureintro; exact hk
+          iright; iright
+          iexists i, ic, true, t
+          iframe Hk2 Hk4 Hc Hm
+        imodintro
+        iframe Hnc
+        unfold walExistQ
+        iframe Hg Hhp
+        isplitr
+        · ipureintro; exact hw
+        iright
+        isplitr
+        · ipureintro; exact hnE
+        iexists t, ic
+        isplitr
+        · ipureintro; exact hic1
+        iexact Hk
   wp_apply (hEx a.R a.jr a.r a.dir go!"wal" (1 : Qp) (walExistQ γw γk γhw w i) i hia hnm)
     $$ [Hpath Hres Hcp Htok Hau] as %b ⟨Hpath, Hres, Hcp, Htok, %o, HQ, %hb, %hnb⟩
   · iframe; iframe #
@@ -627,6 +919,8 @@ theorem walFreshExist
       ileft
       isplitr
       · ipureintro; rfl
+      isplitr
+      · ipureintro; exact walPinIc_snd o
       unfold walRWF
       iframe Hg Hhp Hkc
       ipureintro; exact hfr
@@ -662,6 +956,50 @@ theorem walFreshExist
       · ipureintro; exact hfr
       iexists t'
       iexact Hkc
+
+/-- (#92 H7-gnm, 2026-12-09, fix (A); ledger "#92 H7-gnm") **A checked pin `Exist` made refutes the store's named mark**:
+code's checked witness at `(i, true, ic)` with `ic.2 = 0` (`Exist`'s pins, `walPinIc`; `Discard`'s carry `ic.2 = 1`),
+the store, a mark and the generation running give `False`. The store's pinned arm at a checked `ic.2 = 0` holds
+`walNoNamedG γnm` (`walNmC`), which the mark refutes (`walNoNamedG_mark`). For `hNoWal`'s tie (`compK`'s `.fresh` arm:
+`∃ i, walNamedMark γnm i`). -/
+theorem walCheckedF_noMark (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (Q w)] (tok : IProp GF)
+    [Timeless tok] (γw γk γhw γnm : GName) (w : WalAbs) (i : Nat) (ic : w64 × w64) (j : Nat) (E : CoPset)
+    (hE : (↑walStoreN : CoPset) ⊆ E) (hic : ic.2 = W64 0) :
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ Q w)) tok ∗
+      walRWF γw γk γhw w (some (i, true, ic)) ∗ walNamedMark γnm j ∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢ |={E}=> False := by
+  iintro ⟨#Hinv, Hw, #Hmk, Hnc⟩
+  unfold walStore
+  imod inv_acc hE $$ Hinv with ⟨Hi, -⟩
+  imod Hi with (⟨%w', Hw', Hrep, -⟩ | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  icases (walRWF_some γw γk γhw w i true ic).1 $$ Hw with ⟨Hg, Hp, %hfr, Hk⟩
+  icases ghostVar_agree γw _ _ _ _ $$ Hg Hw' with %hw
+  subst hw
+  obtain ⟨k0, hk0⟩ := hfr
+  iunfold walRepR at Hrep
+  icases Hrep with (⟨%iw, %Hs, %dr, %ic', -, HK, -⟩ | ⟨%h, #HS, -, -⟩ | Hf)
+  · iexfalso; iapply walClosedK_fresh a iw Hs dr ic' w k0 hk0 $$ HK
+  · iexfalso; iapply walHdl_PS $$ [Hp HS]; iframe Hp HS
+  iunfold walFreshK at Hf
+  icases Hf with ⟨%k, %hk, -, -, (⟨-, Hk2, -⟩ | ⟨%i', %b, %ic', Hk2, -, -, Hm⟩ | ⟨%i', %ic', %b', %t, Hk2, -, -⟩)⟩
+  · iexfalso
+    icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
+    simp [walUnpinV] at he
+  rotate_left
+  · iexfalso
+    icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
+    simp at he
+  icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
+  cases he
+  icases (walNmC_pin a γnm i true ic w).1 $$ Hm with (%h | Hnn)
+  · rcases h with h | h
+    · cases h
+    · rw [hic] at h; exact absurd h (by decide)
+  · iexfalso
+    iapply walNoNamedG_mark γnm j
+    iframe Hnn Hmk
 
 end exist
 
@@ -725,9 +1063,9 @@ def walPhC (a : WalA GF) : Nat × WalHist × Bool × (w64 × w64) → WalAbs →
 /-- **Opening the store at code's pin value `v`** (pinned or probed, any mask holding the store's): its content
 `walPhC a v w`, and the store's closing. -/
 theorem walStoreF_acc (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (Q w)] (tok : IProp GF) [Timeless tok]
-    (γw γk γhw : GName) (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) (E : CoPset)
+    (γw γk γhw γnm : GName) (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) (E : CoPset)
     (hE : (↑walStoreN : CoPset) ⊆ E) (hfr : ∃ k : WalFresh, w.fresh? = some k) (hv : v.2.1.length ≤ 1) :
-    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ Q w)) tok ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ Q w)) tok ∗
       ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v ∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢ |={E, E \ ↑walStoreN}=>
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗
@@ -746,7 +1084,7 @@ theorem walStoreF_acc (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (
   · iexfalso; iapply walClosedK_fresh a iw Hs dr ic' w k0 hk0 $$ HK
   · iexfalso; iapply walHdl_PS $$ [Hp HS]; iframe Hp HS
   iunfold walFreshK at Hf
-  icases Hf with ⟨%k, %hk, Hp', Ht, (⟨-, Hk2, -⟩ | ⟨%i', %b, %ic', Hk2, Hk4, Hc⟩ | ⟨%i', %ic', %b', %t, Hk2, Hk4, Hc⟩)⟩
+  icases Hf with ⟨%k, %hk, Hp', Ht, (⟨-, Hk2, -⟩ | ⟨%i', %b, %ic', Hk2, Hk4, Hc, Hm⟩ | ⟨%i', %ic', %b', %t, Hk2, Hk4, Hc, Hm⟩)⟩
   · iexfalso
     icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
     subst he
@@ -774,7 +1112,7 @@ theorem walStoreF_acc (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (
     · ipureintro; exact hk
     iright; ileft
     iexists i', b, ic'
-    iframe Hk2 Hk4 Hc
+    iframe Hk2 Hk4 Hc Hm
   · icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
     subst he
     imodintro
@@ -798,7 +1136,7 @@ theorem walStoreF_acc (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (
     · ipureintro; exact hk
     iright; iright
     iexists i', ic', b', t
-    iframe Hk2 Hk4 Hc
+    iframe Hk2 Hk4 Hc Hm
 
 /-- **The content's view** at a checked or probed `v` (`v.2.2.1 = true`): the directory's fragment, a WAL with nothing
 saved at `ic.1 = 1`, and the content back. -/
@@ -861,6 +1199,19 @@ theorem walPhC_view (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) (
         ipureintro; exact h
       · simp only [walRestNC]; iintro H; iexfalso; iexact H
     · rw [if_neg h1]
+      by_cases h2 : ic.2 = W64 2
+      · rw [if_pos h2]
+        iintro Hc
+        icases walRestDN_view a i w $$ Hc with ⟨%d, Hd, -, Hback⟩
+        iexists some d
+        iunfold WalFs.walDiskAtI at Hd
+        iframe Hd
+        isplitr
+        · ipureintro; intro h; exact absurd h h1
+        iintro Hd
+        iapply Hback
+        iunfold WalFs.walDiskAtI; iexact Hd
+      rw [if_neg h2]
       iintro Hc
       icases walRestAtN_view a i w $$ Hc with ⟨-, %o, Hd, Hback⟩
       iexists o
@@ -924,109 +1275,6 @@ theorem walPhC_clean (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) 
     iintro H
     iframe H
 
-/-- **Unpinning** (H7-discard, 2026-12-09; for `walUnsavedLensF.law`): code's checked or probed pin value `v` and
-the store give code's unpinned witness back, the store moved to its unpinned arm with the WAL at rest
-(`walFreshPin_rest`, `walProbeC_rest`). -/
-theorem walStoreF_unpinV (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (Q w)] (tok : IProp GF) [Timeless tok]
-    (γw γk γhw : GName) (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) (E : CoPset)
-    (hE : (↑walStoreN : CoPset) ⊆ E) (hfr : ∃ k : WalFresh, w.fresh? = some k) (hv : v.2.1.length ≤ 1)
-    (hv2 : v.2.1 = [] → v.2.2.1 = true → v.2.2.2 ≠ (W64 2, W64 1)) :
-    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ Q w)) tok ∗
-      ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v ∗
-      notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢ |={E}=>
-      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walRWF γw γk γhw w none := by
-  iintro ⟨#Hinv, Hg, Hp, Hk, Hnc⟩
-  unfold walStore
-  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
-  imod Hi with (⟨%w', Hw', Hrep, HQ⟩ | ⟨#Hcr, Ht⟩)
-  rotate_left
-  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
-  icases ghostVar_agree γw _ _ _ _ $$ Hg Hw' with %hw
-  subst hw
-  obtain ⟨k0, hk0⟩ := hfr
-  iunfold walRepR at Hrep
-  icases Hrep with (⟨%iw, %Hs, %dr, %ic', -, HK, -⟩ | ⟨%h, #HS, -, -⟩ | Hf)
-  · iexfalso; iapply walClosedK_fresh a iw Hs dr ic' w k0 hk0 $$ HK
-  · iexfalso; iapply walHdl_PS $$ [Hp HS]; iframe Hp HS
-  iunfold walFreshK at Hf
-  icases Hf with ⟨%k, %hk, Hp', Ht, (⟨-, Hk2, -⟩ | ⟨%i', %b, %ic', Hk2, Hk4, Hc⟩ | ⟨%i', %ic', %b', %t, Hk2, Hk4, Hc⟩)⟩
-  · iexfalso
-    icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
-    subst he
-    simp [walUnpinV] at hv
-  · icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
-    subst he
-    ihave Hc := walFreshPin_rest a i' b ic' w (fun hb => hv2 rfl hb) $$ Hc
-    ihave Hk3 := (ghostVar_split_half γk (1 : Qp).half _).2 $$ [Hk4 Hk]
-    · isplitl [Hk4]
-      · iexact Hk4
-      · iexact Hk
-    ihave Hk1 := (ghostVar_split_half γk 1 _).2 $$ [Hk2 Hk3]
-    · isplitl [Hk2]
-      · iexact Hk2
-      · iexact Hk3
-    imod ghostVar_update walUnpinV γk _ $$ Hk1 with Hk1
-    icases (ghostVar_split_half γk 1 _).1 $$ Hk1 with ⟨Hk2, Hk⟩
-    icases (ghostVar_split_half γk (1 : Qp).half _).1 $$ Hk with ⟨Hk4, Hkc⟩
-    imod Hclose $$ [Hw' Hp' Ht Hk2 Hk4 Hc HQ] with -
-    · inext; ileft; iexists _
-      isplitl [Hw']
-      · iexact Hw'
-      isplitr [HQ]
-      rotate_left
-      · iexact HQ
-      unfold walRepR
-      iright; iright
-      unfold walFreshK
-      iexists k
-      iframe Hp' Ht
-      isplitr
-      · ipureintro; exact hk
-      ileft
-      iframe Hc Hk2 Hk4
-    imodintro
-    iframe Hnc
-    simp only [walRWF]
-    iframe Hg Hp Hkc
-    ipureintro; exact ⟨k0, hk0⟩
-  · icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
-    subst he
-    ihave Hc := walProbeC_rest a i' b' ic' w $$ Hc
-    ihave Hc := (walRepC_restAt a w k hk).2 $$ [Hc]
-    · iexists i'; iexact Hc
-    ihave Hk3 := (ghostVar_split_half γk (1 : Qp).half _).2 $$ [Hk4 Hk]
-    · isplitl [Hk4]
-      · iexact Hk4
-      · iexact Hk
-    ihave Hk1 := (ghostVar_split_half γk 1 _).2 $$ [Hk2 Hk3]
-    · isplitl [Hk2]
-      · iexact Hk2
-      · iexact Hk3
-    imod ghostVar_update walUnpinV γk _ $$ Hk1 with Hk1
-    icases (ghostVar_split_half γk 1 _).1 $$ Hk1 with ⟨Hk2, Hk⟩
-    icases (ghostVar_split_half γk (1 : Qp).half _).1 $$ Hk with ⟨Hk4, Hkc⟩
-    imod Hclose $$ [Hw' Hp' Ht Hk2 Hk4 Hc HQ] with -
-    · inext; ileft; iexists _
-      isplitl [Hw']
-      · iexact Hw'
-      isplitr [HQ]
-      rotate_left
-      · iexact HQ
-      unfold walRepR
-      iright; iright
-      unfold walFreshK
-      iexists k
-      iframe Hp' Ht
-      isplitr
-      · ipureintro; exact hk
-      ileft
-      iframe Hc Hk2 Hk4
-    imodintro
-    iframe Hnc
-    simp only [walRWF]
-    iframe Hg Hp Hkc
-    ipureintro; exact ⟨k0, hk0⟩
-
 /-- What `Unsaved`'s update hands back: code's pieces, and at `ic.1 = 1` a WAL with nothing saved. -/
 def walUnsQ (γw γk γhw : GName) (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) (o : Option WalDur) :
     IProp GF :=
@@ -1039,13 +1287,13 @@ system not failing `Unsaved` answers `(true, nil)`. -/
 theorem walFreshUnsaved
     (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Unsaved.spec (GF := GF) walSrvMr)
-    [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γtw : GName)
+    [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName)
     (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) (lg : Loc) (dir : GoString)
     (hfr : ∃ k : WalFresh, w.fresh? = some k) (hb : v.2.2.1 = true) (hv : v.2.1.length ≤ 1)
     (hne : @Fs.FsNoErr a.ext) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
         walAreaFreshAK a dir ∗ ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v ∗
-        walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) }}
+        walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Unsaved)) (Val #lg)) (Val #dir))
     {{ (b : Bool) (err : GoInterface), RET (PairV #b #err); walAreaFreshAK a dir ∗
         ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v ∗
@@ -1058,7 +1306,7 @@ theorem walFreshUnsaved
   ihave Hcl : iprop(|={⊤}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar γw (1 : Qp).half w ∗
       walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v ∗
       (if decide (v.2.2.2.1 = W64 1) then WalFs.walCleanI a.dir v.1 else iprop(emp))) $$ [Hg Hhp Hk Hnc]
-  · imod walStoreF_acc a X (token γtw) γw γk γhw w v ⊤ (fun _ _ => CoPset.mem_full) hfr hv
+  · imod walStoreF_acc a X (token γtw) γw γk γhw γnm w v ⊤ (fun _ _ => CoPset.mem_full) hfr hv
       $$ [Hs Hg Hhp Hk Hnc] with ⟨Hnc, Hg, Hhp, Hk, Hc, Hclose⟩
     · iframe Hs Hg Hhp Hk Hnc
     icases walPhC_clean a v w hb $$ Hc with ⟨Hc, Hif⟩
@@ -1080,7 +1328,7 @@ theorem walFreshUnsaved
   · iintro Hnc
     iauintro
     unfold atomic_acc
-    imod walStoreF_acc a X (token γtw) γw γk γhw w v WalFs.walAuMask walStoreN_sub_walAuMask hfr hv
+    imod walStoreF_acc a X (token γtw) γw γk γhw γnm w v WalFs.walAuMask walStoreN_sub_walAuMask hfr hv
       $$ [Hs Hg Hhp Hk Hnc] with ⟨Hnc, Hg, Hhp, Hk, Hc, Hclose⟩
     · iframe Hs Hg Hhp Hk Hnc
     icases walPhC_view a v w hb $$ Hc with ⟨%o, Hd, %hf, Hback⟩
