@@ -73,12 +73,16 @@ theorem walExistF_holds
   rw [hdd]
   iintro %Φ ⟨#Hpkg, Hak, Hw, #Hs, #Hai⟩ HΦ
   ihave Hak := compLeftAK_fresh a cfg.DataDir' $$ Hak
-  wp_apply (walFreshExist hEx a X γw γk γhw γtw w (srvWalDirOf cfg.DataDir')) $$ [Hak Hw]
+  have hfe : @Fs.FsNoErrAt a.ext (srvWalDirOf cfg.DataDir') := by
+    have hf := a.fits
+    rw [had] at hf
+    exact ⟨@Fs.FsNoErr.on a.ext _ hne, ⟨by have := hf.1; omega, hf.2⟩⟩
+  wp_apply (walFreshExist hEx a X γw γk γhw γtw w (srvWalDirOf cfg.DataDir') hfe) $$ [Hak Hw]
     as %b ⟨Hak, Hout⟩
   · iframe Hak Hw Hs Hai
   iapply HΦ
   iunfold walExistOut at Hout
-  icases Hout with ⟨%hw, %i, (⟨%hb, Hr⟩ | ⟨%hb, Hr⟩)⟩
+  icases Hout with ⟨%hw, %i, %ic, (⟨%hb, Hr⟩ | ⟨%hb, Hr⟩)⟩
   · ileft
     isplitr
     · ipureintro; exact hb
@@ -86,7 +90,7 @@ theorem walExistF_holds
     · iunfold bootFs.walPartK
       iframe Hak
       ipureintro; exact ⟨hdd, hgap⟩
-    iexists w, i, (W64 0, W64 0)
+    iexists w, i, ic
     iframe Hr
     ipureintro; exact hw
   · iright
@@ -101,7 +105,7 @@ theorem walExistF_holds
     iunfold walExistOut
     isplitr
     · ipureintro; exact hw
-    iexists i
+    iexists i, ic
     iright
     isplitr
     · ipureintro; rfl

@@ -14,6 +14,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRealize
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootFirstComp
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -193,6 +194,67 @@ theorem dataDiscardUpd_disc (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : Data
       ghostVar g.γa (1 : Qp).half d -∗ X (.made md [] 0) ={WalFs.walAuMask \ ↑walStoreN}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half d ∗ X .none :=
   dataDiscardUpd X C dc cl g γt d _ hmE hdE hmd hdb hp md
+
+
+open Iris.Std Fs WalFs in
+/-- A namespace `nroot.@s` with `s` none of the file extension's, the WAL's and the WAL store's is inside `wal.Discard`'s
+commit mask `walAuMask \ ↑walStoreN`. -/
+theorem nroot_sub_disc (s : String) (h1 : s ≠ "osfs") (h2 : s ≠ "osfsShared") (h3 : s ≠ "walfs")
+    (h4 : s ≠ "robustWalStore") :
+    (↑(nroot.@s) : CoPset) ⊆ walAuMask \ ↑walStoreN := by
+  have h1' : (↑(nroot.@s) : CoPset) ## ↑osN := ndot_ne_disjoint nroot h1
+  have e2 : (↑(nroot.@s) : CoPset) ## ↑osShN := ndot_ne_disjoint nroot h2
+  have e3 : (↑(nroot.@s) : CoPset) ## ↑walN := ndot_ne_disjoint nroot h3
+  have e4 : (↑(nroot.@s) : CoPset) ## ↑walStoreN := ndot_ne_disjoint nroot h4
+  intro p hp
+  exact LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2
+    ⟨CoPset.mem_full, fun hn => h1' p ⟨hp, hn⟩⟩, fun hn => e2 p ⟨hp, hn⟩⟩, fun hn => e3 p ⟨hp, hn⟩⟩,
+    fun hn => e4 p ⟨hp, hn⟩⟩
+
+open Iris.Std Fs WalFs in
+/-- The member invariant's namespace is in `wal.Discard`'s commit mask (MR8′'s premise). -/
+theorem memberN_sub_disc : (↑memberN : CoPset) ⊆ walAuMask \ ↑walStoreN :=
+  nroot_sub_disc _ (by decide) (by decide) (by decide) (by decide)
+
+open Iris.Std Fs WalFs in
+/-- The data store's namespace is in `wal.Discard`'s commit mask. -/
+theorem dataN_sub_disc : (↑dataN : CoPset) ⊆ walAuMask \ ↑walStoreN :=
+  nroot_sub_disc _ (by decide) (by decide) (by decide) (by decide)
+
+theorem memberN_disj_dataN : (↑memberN : CoPset) ## (↑dataN : CoPset) := ndot_ne_disjoint nroot (by decide)
+
+/-- **`dataDiscardUpd` at `wal.Discard`'s commit mask**, its side conditions discharged. -/
+theorem dataDiscardUpd_disc' (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (hdb : d.db = none) (hp : d.pend = none) (md : WalMeta) :
+    memberInvX X C dc g ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ isDataStore dc cl g γt -∗
+      ghostVar g.γa (1 : Qp).half d -∗ X (.made md [] 0) ={WalFs.walAuMask \ ↑walStoreN}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half d ∗ X .none :=
+  dataDiscardUpd X C dc cl g γt d _ memberN_sub_disc dataN_sub_disc memberN_disj_dataN hdb hp md
+
+/-- **`dataDiscardUpdF.law`** (MR10's text) for any data side whose `Pm` is `memberInvX` and whose `Fx` is `btfFx R`. -/
+theorem dataDiscardUpdF_holds (S : BtFData GF) (R : DataAbs → IProp GF)
+    (hPm : ∀ X C dc g, S.Pm X C dc g = memberInvX X C dc g)
+    (hFx : ∀ cfg dc cl g γt d, S.Fx cfg dc cl g γt d = btfFx R dc cl g γt d) :
+    dataDiscardUpdF.law S := by
+  intro cfg X dc cl g γt d _ hdb
+  simp only [hPm, hFx, btfDiscUpd]
+  unfold btfFx dataCodeF
+  iintro #Hm %md Hnc ⟨#Hds, ⟨Hγ, Hrest⟩, %hpd, HR⟩ HX
+  imod dataDiscardUpd_disc' X cl.C dc cl g γt d hdb hpd.1 md $$ Hm Hnc Hds Hγ HX with ⟨Hnc, Hγ, HX⟩
+  imodintro
+  isplitl [Hnc]
+  · iexact Hnc
+  isplitr [HX]
+  · isplitr
+    · iexact Hds
+    isplitl [Hγ Hrest]
+    · isplitl [Hγ]
+      · iexact Hγ
+      · iexact Hrest
+    isplitr
+    · ipureintro; exact hpd
+    · iexact HR
+  · iexact HX
 
 end defs
 
