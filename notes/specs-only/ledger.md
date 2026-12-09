@@ -8,6 +8,113 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-09: hNS H7 N8 rev. 9 (G-D2): `wal.Discard.spec`'s second update given the first's result (decided, coordinator-E #84 7549400583)
+
+- **Spec.** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean:57-80`): its pre's `AU₂`,
+  its `RemoveAll` error arm, and its post after the rename.
+- **Defect.** `AU₂` is in the pre as `notCrashed -∗ AU <{∃∃ d, walDiskAtI dir (ic+1) d}> …`, built before the call.
+  - A client that keeps the WAL directory's state in an invariant (the F1 lend, `walLentI`, `SrvKeep.lean:120`) has
+    `walDirIsI dir ic (some d0)` there until `AU₁` commits.
+  - Nothing owned before the call tells `AU₂`'s accessor that `AU₁` has committed. That knowledge is `AU₁`'s
+    `COMM Q₁ d` (code's half of the lend's state ghost `γs` at `(ic+1, …)`).
+  - So `walLent_discAU₂` (`WalLentDiscard.lean:112`, which takes `γs ½ (ic+1, some d1)`) and plan row 8 cannot be
+    composed with the spec.
+- **Evidence.** n4b's step 8 read (`logs/h7/n4b/composition-draft.md` §8.3).
+- **Precedent.** `wal.Create.specSrv`'s end update `∀ i h, ⌜…⌝ -∗ Q1 i -∗ notCrashed -∗ AU …`
+  (`Spec/.../storage/wal/CreateSrv.lean:99-101`).
+- **Change (rev. 8 → rev. 9).**
+  - Pre:
+    - before: `(notCrashed -∗ AU <{ ∃∃ d, walDiskAtI dir (ic + 1) d }> @ walAuMask, ∅ <{ walAbsentI dir (ic + 2), COMM
+      notCrashed ∗ Q₂ }>)`;
+    - after: `(∀ d : WalDur, Q₁ d -∗ notCrashed -∗ AU <{ ∃∃ d' : WalDur, walDiskAtI dir (ic + 1) d' }> @ walAuMask, ∅
+      <{ walAbsentI dir (ic + 2), COMM notCrashed ∗ Q₂ }>)`.
+  - Post, the `RemoveAll` error arm: that wand back, in place of `(notCrashed -∗ AU₂)`.
+  - Post after the rename:
+    - before: `(∃ d, Q₁ d) ∗ ((⌜err = nil⌝ ∗ walAreaRes jr ∗ walUnlockedTok ∗ Q₂) ∨ (⌜err ≠ nil⌝ ∗ (notCrashed -∗
+      AU₂)))`;
+    - after: `(⌜err = nil⌝ ∗ walAreaRes jr ∗ walUnlockedTok ∗ Q₂) ∨ (⌜err ≠ nil⌝ ∗ ∃ d, Q₁ d ∗ (Q₁ d -∗ notCrashed -∗
+      AU₂))`.
+    - On success `Q₁` is consumed by `AU₂`, as `Create`'s `Q1` is.
+  - Proof: `Discard.lean`'s `wal.Discard.wp_proof` applies the wand to `AU₁`'s `Q₁ d` before the fsync's `S` step
+    (`walInv_discardS` takes the specialized update), and returns it specialized on the fsync's error.
+  - The WAL has no `etc/api` list, so no interface moves: the spec diff is the record.
+- **Reach.** `wal.Discard.spec` is reached by no root (walker `logs/h7/n4b/walk-gs7b-2.log`: not by theorem A, DCC,
+  firstK.law, a `TopLevelRobustness` statement or an axiom). Its only prover is `Discard.lean`; it has no client yet
+  (step 8 is to come). Expected fingerprints: tcb unchanged (the approved 37 plus "gone urlHostOk"); no root's
+  closure moves.
+- **Decided texts that move.** N8 rev. 8's `AU₂` (its place in the pre and post). `AU₁` and its `walCleanI` (rev. 8,
+  F2′) are unchanged.
+- **Decision.** Approved (coordinator-E #84 7549400583).
+
+## 2026-12-09: hNS H7 N4 T4 rev. 4 (G-S7b, G-S13): the data row's state ghost `γdr` (decided, coordinator-E #84 7549400583)
+
+- **Spec.** `SrvKN` (`SrvKeep.lean:403-408`), `srvKeyF` (`:542-545`), `srvKeepAt`'s `.first` row (`:600-602`) and
+  `srvFirstPend` (`:484`), `dataKeepF` (`:352-357`), `bootstrapContractK`'s pre (`FirstContractK.lean`, after the
+  `γw` line), and `srvMemberDir`'s `.gen`/`.fresh` arm (`MemberDir.lean:165-171`).
+- **Defect.** Lent updates on the data directory's claims cannot tie the row's claims to code's:
+  - N3's `osAUnc` (step 7, `removeBackendDurably`) and N2's `osNamesLend` (steps 1-3, `TouchDirAll`/`bootstrapSnapshot`
+    `.lent`) run at `osAuMask = ⊤ ∖ osN ∖ osShN` (`Proof/os/SharedAu.lean:35`).
+  - Inside such an update, the row's existential `jd cd ms` agrees with code's key and history only through
+    `osNames_overlap`, which needs `osSharedInv` and so `osShN` (`SrvKeepDbOff.lean:39-46`). `osNames_agree`
+    (`TreeSharedClaims.lean:396`) works only at one key and the same history.
+  - So the lender state that N2's `Ld h` and N3's frame need has no proof.
+  - The plan's rows 1-3 said "slot interaction: none", which was wrong: the slot's half of `jd`/`jm`/`js`'s claims is
+    the lender (G-S13).
+- **Evidence.** n4b's G-S7b read and §9 sweep (`logs/h7/n4b/composition-draft.md` §8.1, §8.2, §8.4).
+- **Change.** The `γw` pattern of amendment (α), on the data row:
+  - The row holds `ghostVar γdr ½ (jd, cd, ms)`, and code holds the other half.
+  - At ⊤, code updates both halves.
+  - Inside a lent update, code's half is the lender state (N2's `Ld h := ghostVar γdr ½ x`; N3's frame).
+  - In the accessor, `ghostVar_agree` makes the row's state code's, with no `osSharedInv`.
+  - Before/after:
+    1. `SrvKN`: a new last field `γdr : GName`.
+    2. `srvKeyF`: binders `(γw γk γd γdr : GName)`, body `… ∧ k.γk = γk ∧ k.γd = γd ∧ k.γdr = γdr`.
+    3. `srvKeepAt`'s `.first` row:
+       - before: `(∃ γc γo γk : GName, ⌜∀ k ph, kr ph k → k.γc = γc ∧ k.γo = γo ∧ k.γk = γk⌝ ∗ … dataKeepF h dd
+         (blank || e) e γc γo γk)`;
+       - after: `(∃ γc γo γk γdr : GName, ⌜∀ k ph, kr ph k → k.γc = γc ∧ k.γo = γo ∧ k.γk = γk ∧ k.γdr = γdr⌝ ∗ …
+         dataKeepF h dd (blank || e) e γc γo γk γdr)`;
+       - `srvFirstPend`'s `dataKeepF k.h dd true true k.γc k.γo k.γk` gains `k.γdr`.
+    4. `dataKeepF`: binders `(γc γo γk γdr : GName)`; after `osCommitLb n ∗`, the conjunct
+       `ghostVar γdr (1 : Qp).half (jd, cd, ms) ∗`. New instance `Pos.Countable DirCl` (`NamesH`'s exists,
+       `GooseLang/Ext/Fs/NamesGhost.lean:93`).
+    5. `bootstrapContractK`'s pre: after `(∃ i o, ghostVar kp.γw ½ (WalRowSt.own i o)) ∗`, the conjunct
+       `(∃ x : Ino × DirCl × DataSub, ghostVar kp.γdr (1 : Qp).half x) ∗`.
+    6. `srvMemberDir`'s fresh arm: binders `… (γw γk γdr : GName)`, `kr = srvKeyF ρ γ γc γi γo a sd x γw γk γd γdr`,
+       and code's half `(∃ x : Ino × DirCl × DataSub, ghostVar γdr (1 : Qp).half x) ∗` after the `γw` conjunct.
+- **Allocation and truth.**
+  - Dist allocates `γdr` at the row's state `(jd, .whole hd, ms)`, in each of `wal_bootResLeftD_splitK`'s three
+    arms (`MemberSlotAlloc.lean:237/311/390`): `ghostVar_alloc`, then `ghostVar_split_half`, one half into
+    `dataKeepF` and one out.
+  - `srvKeepFirst_alloc` takes `kr a x γw γdr` and ties the key's `γdr` to it.
+  - `MemberCrashBoot` passes `kr := fun a x γw γdr => srvKeyF … γw γbk γd γdr`; `memberKrOk_keyF` gains the binder.
+  - The new `srvKeyF` conjunct `k.γdr = γdr` is true by construction: the key is defined from the allocated name
+    (`hk`'s last projection).
+  - Every change to the row's `jd cd ms` happens in a step that holds code's half:
+    - DirCl split/merge (`DataHalves.lean:257-345`);
+    - `blankOn` (flipE), `blankOff`/`dbRemoved` (F3, step 7);
+    - the commit of a lent update.
+  - `n` is not recorded: `osCommitLb` is persistent and monotone.
+- **Options not taken.**
+  - (a) A one-shot `γj` on `js`: covers step 7 but not steps 1-3.
+  - (b) Widening the update masks to include `osShN`: a file-extension change, not text.
+  - (c) A key pin fixed at allocation: cannot follow a state that changes.
+  - (d) An F1-style lend of the claim halves: an invariant, a token and a crash arm per row.
+- **Reach** (the walker before the edit, `logs/h7/n4b/walk-t4r4.log`, over 202 roots including the TLR specs and the
+  axioms): `bootstrapContractK`, `srvMemberDir`, `SrvKN`, `srvKeyF`, `srvKeepAt`, `dataKeepF` are reached only from
+  `etcd_dist.etcdBootCOff_holds` (theorem A), `etcd_dist.clusterStartDCC` and `bootstrap.firstK.law`. No
+  `TopLevelRobustness` statement and no axiom reaches them. Expected fingerprints: `tcb-report --check` gives the
+  approved 37 rows plus "gone urlHostOk". The definitional closures of A, DCC and firstK.law move.
+- **Decided texts that move.**
+  - T4 rev. 3's `SrvKN`, `srvKeyF`, `srvKeepAt` tie and `dataKeepF`.
+  - (x1)/(x3r)'s tie list.
+  - H4 (p′)/(α)'s `bootstrapContractK` pre and `srvMemberDir` fresh arm.
+  - Not moved: N2's canonical `TouchDirAll.spec`/`bootstrapSnapshot` `.lent` (their `Ld` is the caller's), N3 rev. 6,
+    N8, B2's `DirCl` (which only gains an instance).
+  - The plan's rows 1-3 (`notes/n3/h7-composition-plan.md`) now name the lend: the slot's half of `jd`/`jm`/`js`'s
+    claim is lent through `osNamesLend` with code's `γdr` half as `Ld`.
+- **Decision.** Approved (coordinator-E #84 7549400583).
+
 ## 2026-12-09: hNS H7 N3 rev. 6 (G-S7): `dbDurOk` without `blank` (decided, coordinator-E #84 7548451827)
 
 - **Spec.** `dbDurOk` (`DbKeep.lean:63`), the `db` row's durability condition in `dataDbRow`'s `false` arm (`SrvKeep.lean:328`).

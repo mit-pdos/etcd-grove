@@ -10,7 +10,7 @@
   `create_abortTmp` with the merge's witness `b`: `nm` is registered, not in the area claim);
 * **U'** (`walInv_discardU`), the cleanup's pin (`walInv_pinClean`), **R** (`discAU`, `os.Rename.specDirSnc`:
   `AU₁` at the rename's commit, given `walCleanI dir (ic + 1)` minted there, hNS H7 F2; the rename cannot fail under `FsNoErrOn`);
-* the parent's fsync (`syncDir`): its error leaves `AU₂` with the caller; its `nil` gives `osCommitLb` past
+* the parent's fsync (`syncDir`): its error leaves `AU₂` and `AU₁`'s result with the caller (N8 rev. 9: `AU₂` given `Q₁`); its `nil` gives `osCommitLb` past
   the rename, **S** (`walInv_discardS`: `AU₂`) and the area back (`walInv_discardBack`).
 Lean-first.
 -/
@@ -233,7 +233,7 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
         by rw [← tmp_path]; exact hnoerr.2.1⟩ (ho.2.2 (by intro hc; cases hc))
     obtain ⟨⟨x, s⟩, rfl⟩ := Option.isSome_iff_exists.1 (ho.1 rfl)
     unfold discQ
-    icases HQ with ⟨Hu, HQ1, #Hkey⟩
+    icases HQ with ⟨Hu, ⟨%d1, HQ1⟩, #Hkey⟩
     unfold renDirOut claimOut logOut osLogged
     icases Hout with ⟨⟨-, -, -, #Hlg⟩, HC⟩
     try wp_auto
@@ -251,10 +251,13 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
       iapply HΦ
       iframe Hp Hperm
       iright
-      iframe HQ1
       iright
-      iframe Hau2
-      ipureintro; exact hserr
+      isplitr
+      · ipureintro; exact hserr
+      iexists d1
+      iframe HQ1
+      iintro HQ1
+      iapply Hau2 $$ %d1 HQ1
     subst hserr
     -- S: `AU₂` committed, the WAL's directory claim to the program; the area back
     have hEs : (restrictN (NameSet.only [nm, tmpName nm])
@@ -267,6 +270,8 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     have hw : (renDirEnt jr nm (tmpName nm) J s).op.Writes jr nm := by
       left; simp [renDirEnt, MetaOp.slots]
     ihave %hR := osPathS_rootsOk R r _ jr $$ Hp
+    -- (hNS H7, N8 rev. 9) `AU₂` given `AU₁`'s result
+    ispecialize Hau2 $$ %d1 HQ1
     iapply wp_notCrashed_acc _ _ rfl
     iintro Hnc
     imod walInv_discardS walCodec Mr R jr r (child r nm) nm (.only [nm, tmpName nm]) _ ic J Q₂ x
@@ -294,7 +299,6 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     iapply HΦ
     iframe Hp Hperm
     iright
-    iframe HQ1
     ileft
     iframe
     ipureintro; rfl)

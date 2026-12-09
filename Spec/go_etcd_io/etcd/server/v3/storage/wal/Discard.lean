@@ -53,7 +53,10 @@ can. Post: `nil` with both results, the token and `walAreaRes` back (the area's 
 name); an error from `RemoveAll` with nothing committed, both updates, the token and `walAreaRes` back (ledger
 2026-11-25, "wal.Discard's post had no arm for a failed `RemoveAll(dir.tmp)`"); an error from the fsync with
 `AU₁`'s result and `AU₂` unconsumed, the token and `walAreaRes` lost (the WAL left unnamed at `dir.tmp`, as
-`Create`'s failed arm leaves its WAL). -/
+`Create`'s failed arm leaves its WAL). (hNS H7, N8 rev. 9, G-D2, coordinator-E #84 7549400583; ledger "hNS H7 N8 rev. 9")
+`AU₂` is given `AU₁`'s result `Q₁ d`, as `Create.specSrv`'s end update is given its `Q1`: a client serving `AU₂` from an
+invariant learns from `Q₁` that `AU₁` has committed; on success `Q₁` goes into `AU₂`, on the fsync's error both come
+back. -/
 abbrev wal.Discard.spec (Mr : WalMarshal) : Prop :=
   ∀ (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (qp : Qp) (ic : Nat)
     (Q₁ : WalDur → IProp GF) (Q₂ : IProp GF),
@@ -64,21 +67,23 @@ abbrev wal.Discard.spec (Mr : WalMarshal) : Prop :=
       walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗ WalFs.walCleanI dir ic ∗
       AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir ic d }> @ walAuMask, ∅
         <{ WalFs.walDiskAtI dir (ic + 1) { d with named := false } ∗ WalFs.walCleanI dir (ic + 1), COMM Q₁ d }> ∗
-      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir (ic + 1) d }> @ walAuMask, ∅
-        <{ WalFs.walAbsentI dir (ic + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q₂ }>) }}
+      (∀ d : WalDur, Q₁ d -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI dir (ic + 1) d' }> @ walAuMask, ∅
+          <{ WalFs.walAbsentI dir (ic + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q₂ }>) }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #lg)) (Val #dir))
   {{ (err : GoInterface), RET #err;
       osPathS R r (DFrac.own qp) jr ∗ osCallPerm (callKey R r) 1 ∗
       ((⌜err ≠ interface.nil⌝ ∗ walAreaRes jr ∗ WalFs.walUnlockedTok ∗
           AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir ic d }> @ walAuMask, ∅
             <{ WalFs.walDiskAtI dir (ic + 1) { d with named := false } ∗ WalFs.walCleanI dir (ic + 1), COMM Q₁ d }> ∗
-          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir (ic + 1) d }> @ walAuMask, ∅
-            <{ WalFs.walAbsentI dir (ic + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q₂ }>)) ∨
-        ((∃ d : WalDur, Q₁ d) ∗
-          ((⌜err = interface.nil⌝ ∗ walAreaRes jr ∗ WalFs.walUnlockedTok ∗ Q₂) ∨
-            (⌜err ≠ interface.nil⌝ ∗
-              (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir (ic + 1) d }> @ walAuMask, ∅
-                <{ WalFs.walAbsentI dir (ic + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q₂ }>))))) }}
+          (∀ d : WalDur, Q₁ d -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+            AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI dir (ic + 1) d' }> @ walAuMask, ∅
+              <{ WalFs.walAbsentI dir (ic + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q₂ }>)) ∨
+        (⌜err = interface.nil⌝ ∗ walAreaRes jr ∗ WalFs.walUnlockedTok ∗ Q₂) ∨
+        (⌜err ≠ interface.nil⌝ ∗ ∃ d : WalDur, Q₁ d ∗
+          (Q₁ d -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+            AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI dir (ic + 1) d' }> @ walAuMask, ∅
+              <{ WalFs.walAbsentI dir (ic + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q₂ }>))) }}
 
 end spec
 
