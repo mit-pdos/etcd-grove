@@ -256,6 +256,65 @@ theorem dataDiscardUpdF_holds (S : BtFData GF) (R : DataAbs → IProp GF)
     · iexact HR
   · iexact HX
 
+/-- (W1 rev., H7-d11 2026-12-09) **The removal's unlink, the abstract ghost step** (in `removeBackendDurably`'s AU at
+the unlink, independent of the file-level claim): the data store's `.first` body at rest with a backend `D` moves to
+the window state `{d with db := none, pend := some D}` (a crash may still find the file), its lifecycle tie and payload
+kept at `d` (`dataFirstLife_lend`), with the half of the generation's not-written mark the WAL store lends at its
+not-pending phase `k` (`compPendK_lend`: the body's window token goes to the store). The file rows (`dataDirs`,
+`dataDbFirst`) are untouched here: the unlink's outcome on them is the claim-dependent step. -/
+theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (D : backend.Data)
+    (k : WalFresh) (hdb : d.db = some D) (hp : d.pend = none) (hnp : ∀ md, k ≠ .pending md) :
+    dataBodyAt c cl g d .first ∗ compPendK g.γpn g.γwt k ⊢
+      dataBodyAt c cl g { d with db := none, pend := some D } .first ∗ compPendK g.γpn g.γwt k := by
+  have hd : ({ { d with db := none, pend := some D } with db := some D, pend := none } : DataAbs) = d := by
+    cases d; simp_all
+  have hsnB : ∀ m, dataSnapsB (GF := GF) c g m { d with db := none, pend := some D } = dataSnapsB c g m d := by
+    intro m; cases d; rfl
+  simp only [dataBodyAt]
+  iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hl, ⟨%x, Hx, %hx⟩, Hdirs, Hdbf, Hsn, Hdb⟩, Hk⟩
+  obtain ⟨hft, hgone, hsn⟩ := htie
+  have hDd : D = Dd := by
+    rcases hft with ⟨h1, -⟩ | ⟨h1, -⟩
+    · rw [hdb] at h1; exact h1
+    · rw [hdb] at h1; cases h1
+  iunfold dataFirstLife at Hl
+  icases Hl with (⟨%hf, HKL, Ht⟩ | ⟨%D', %hw, -, -⟩)
+  · ihave ⟨Hk, Hh⟩ := compPendK_lend g.γpn g.γwt k hnp $$ [Hk Ht]
+    · isplitl [Hk]
+      · iexact Hk
+      · iexact Ht
+    isplitr [Hk]
+    · iexists blank, jd, cd, ms, n, Dd, b
+      isplitr
+      · ipureintro
+        exact ⟨.inr ⟨rfl, by rw [hDd]⟩, fun _ _ _ => .inl rfl, hsn⟩
+      isplitl [Hfr]
+      · iexact Hfr
+      isplitl [HKL Hh]
+      · iunfold dataFirstLife
+        iright
+        iexists D
+        isplitr
+        · ipureintro; exact ⟨rfl, rfl, by rw [hd]; exact hf⟩
+        rw [hd]
+        isplitl [HKL]
+        · iexact HKL
+        · iexact Hh
+      isplitl [Hx]
+      · iexists x
+        isplitl [Hx]
+        · iexact Hx
+        · ipureintro; exact ⟨hx.1, fun _ _ => by rw [hx.1]; exact Nat.zero_le _⟩
+      isplitl [Hdirs]
+      · iexact Hdirs
+      isplitl [Hdbf]
+      · iexact Hdbf
+      isplitl [Hsn]
+      · rw [hsnB]; iexact Hsn
+      · iexact Hdb
+    · iexact Hk
+  · iexfalso; ipureintro; rw [hw.2.1] at hp; cases hp
+
 end defs
 
 end Robust
