@@ -10,6 +10,7 @@ specs, over the backend's read contract at the latest state (`authReadTxOk`'s se
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__lockedReadTx
+public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__unlockReadTx
 public import Proof.go_etcd_io.etcd.server.v3.auth.VerdictLemmas
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__IsAuthEnabled
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__Revision
@@ -45,14 +46,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- `as.lockedReadTx()` for a caller holding the admin side's authority `hs` and its write token on
 the current backend (`authWHeldM`; the apply thread, outside a batch): the locked read transaction
-is at the latest state (`authReadTxLockedL`); the authority and the token back. -/
+is at the latest state (`authReadTxLockedL`), with `beMu` held until `unlockReadTx` (`beHeld`); the
+authority and the token back. (readclose, 2026-12-09, #84 7556515091 Q3) The caller's `tpAdmin`
+(the admin side's half of `closed`, at `false`) rules out `ErrAuthStoreClosed`: the apply thread
+stops before `Close`. -/
 abbrev auth.authStore.lockedReadTx.specL : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode) (hs : List auth.AuthState) (γw : auth.AuthBkNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      beRd st R M ∗ R ∗ authOwn M hs ∗ authWHeldM M γw ∗ ⌜M.isOn = true⌝ }}
+      beRd st R M ∗ R ∗ authOwn M hs ∗ authWHeldM M γw ∗ tpAdmin st M ∗ ⌜M.isOn = true⌝ }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"lockedReadTx")) (Val #()))
-  {{ (tx : GoInterface), RET #tx; beRd st R M ∗ authReadTxLockedL tx R M hs ∗ authOwn M hs ∗
-      authWHeldM M γw }}
+  {{ (tx err : GoInterface), RET (PairV #tx #err); ⌜err = GoInterface.nil⌝ ∗ beHeld st R M ∗
+      authReadTxLockedL tx R M hs ∗ authOwn M hs ∗ authWHeldM M γw ∗ tpAdmin st M }}
 
 end spec
 
@@ -66,7 +70,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 theorem auth.authStore.lockedReadTx.wp_latest :
     auth.authStore.lockedReadTx.specL (GF := GF) (hG := hG) := by
   intro st R M hs γw
-  wp_start as ⟨#Hinv, Hrd, HR, Hown, Hw, %HMon⟩
+  wp_start as ⟨#Hinv, Hrd, HR, Hown, Hw, Htpa, %HMon⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iunfold authInv at Hinv
@@ -74,11 +78,14 @@ theorem auth.authStore.lockedReadTx.wp_latest :
   iunfold beRd at Hrd
   icases Hrd with ⟨Hrd, Htk⟩
   wp_auto
-  wp_apply wp_with_defer as %defer defer
-  (try wp_auto)
   wp_apply sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hlk, HP⟩
   iunfold beP at HP
-  icases HP with ⟨%be, %γc, Hbe, #Hbeok, Hcu⟩
+  icases HP with ⟨⟨%be, %γc, Hbe, #Hbeok, Hcu⟩, ⟨%c, Hcl⟩⟩
+  ihave ⟨Hca, Htpb⟩ := tpAdminB_closed st M false $$ Htpa
+  ihave %Hc := closed_agree st M _ c HMon $$ Hcl Hca
+  subst Hc
+  ihave Htpa := Htpb $$ %false Hca
+  wp_auto
   ihave #Hbeok' := beOkM_ok _ _ _ _ HMon $$ Hbeok
   iunfold authBackendOk at Hbeok'
   icases Hbeok' with ⟨%bi, %Hbi, #HRT⟩
@@ -94,12 +101,17 @@ theorem auth.authStore.lockedReadTx.wp_latest :
   · iframe HR Hown Hw Hcu
   inext
   iintro ⟨%sta, Htok, #Hsnap, Hown, Hw, Hcu, %Hlast⟩
-  (try wp_auto)
-  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hbe Hcu] as Hrd
-  · inext; iunfold beP; iexists _, γc; iframe Hbe Hbeok Hcu
+  wp_auto
   iapply HΦ
-  iunfold beRd
-  iframe Hrd Htk Hown Hw
+  isplitr
+  · ipureintro; rfl
+  isplitl [Hlk Hbe Hcu Hcl Htk]
+  · iunfold beHeld; iframe Hlk Htk
+    iunfold beP
+    isplitl [Hbe Hcu]
+    · iexists _, γc; iframe Hbe Hbeok Hcu
+    · iexists false; iexact Hcl
+  iframe Hown Hw Htpa
   iunfold authReadTxLockedL
   iexists ti
   isplitr
@@ -272,12 +284,12 @@ abbrev auth.authStore.isOpPermitted.specL : Prop :=
     (pt : go_etcd_io.etcd.api.v3.authpb.Permission_Type),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
       authRd st R M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ ⌜permTypOk pt⌝ ∗
-      ⌜sint.Z key.len < 2 ^ 63 - 1⌝ ∗ authOwn M hs ∗ authWHeldM M γw ∗ flagAt st M b ∗ cacheAt st M sc ∗
-      ⌜latestTie M hs b sc⌝ }}
+      ⌜sint.Z key.len < 2 ^ 63 - 1⌝ ∗ authOwn M hs ∗ authWHeldM M γw ∗ tpAdmin st M ∗ flagAt st M b ∗
+      cacheAt st M sc ∗ ⌜latestTie M hs b sc⌝ }}
     (App (App (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"isOpPermitted"))
       (Val #info.Username')) (Val #info.Revision')) (Val #key)) (Val #re)) (Val #pt))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authErrIs err ∗
-      authOwn M hs ∗ authWHeldM M γw ∗ flagAt st M b ∗ cacheAt st M sc ∗
+      authOwn M hs ∗ authWHeldM M γw ∗ tpAdmin st M ∗ flagAt st M b ∗ cacheAt st M sc ∗
       ⌜permVerdictL M hs (authInfoM info) k e (permOp pt) err⌝ }}
 
 end spec
@@ -442,10 +454,11 @@ theorem auth.authStore.isOpPermitted.wp_latest
     (h_Error : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (h_hasRootRole : auth.hasRootRole.spec (GF := GF) (hG := hG))
     (h_lockedReadTx : auth.authStore.lockedReadTx.specL (GF := GF) (hG := hG))
+    (h_unlockReadTx : auth.authStore.unlockReadTx.spec (GF := GF) (hG := hG))
     (h_isRangeOpPermitted : auth.authStore.isRangeOpPermitted.specL (GF := GF) (hG := hG)) :
     auth.authStore.isOpPermitted.specL (GF := GF) (hG := hG) := by
   intro st R M hs γw b sc info key re k e dk de pt
-  wp_start as ⟨#Hinv, Hrd, Hk, He, %Hpt, %Hlen, Hown, Hw, Hfl, Hca, %Htie⟩
+  wp_start as ⟨#Hinv, Hrd, Hk, He, %Hpt, %Hlen, Hown, Hw, Htpa, Hfl, Hca, %Htie⟩
   iunfold authRd at Hrd
   icases Hrd with ⟨Hen, Hcr, Hbr, HR⟩
   ihave %Hkeys := authOwn_last_permKeysOk M hs $$ Hown
@@ -547,8 +560,10 @@ theorem auth.authStore.isOpPermitted.wp_latest
     | offN _ => cases Hnoff
     | any => trivial
   have hcur : uint.nat cur ≤ uint.nat info.Revision' := by word
-  wp_apply (h_lockedReadTx st R M hs γw) $$ [$Hinv $Hbr $HR $Hown $Hw] as %tx ⟨Hbr, Htx, Hown, Hw⟩
+  wp_apply (h_lockedReadTx st R M hs γw) $$ [$Hinv $Hbr $HR $Hown $Hw $Htpa]
+    as %tx %err ⟨%Herr, Hheld, Htx, Hown, Hw, Htpa⟩
   · ipureintro; exact Hnoff
+  subst Herr
   iunfold authReadTxLockedL at Htx
   icases Htx with ⟨%ti, %Hti, Htx⟩
   subst Hti
@@ -575,10 +590,8 @@ theorem auth.authStore.isOpPermitted.wp_latest
     wp_apply h_Error
     · iexact Hlgnn
     (try wp_auto)
-    wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-    iapply HRU $$ Htok
-    inext
-    iintro HR
+    wp_apply (h_unlockReadTx st R M ti (Hs sta)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+    · iunfold rUnlockOk; iintro !>; iapply HRU
     (try wp_auto)
     iapply HΦ
     iunfold authRd
@@ -615,10 +628,8 @@ theorem auth.authStore.isOpPermitted.wp_latest
     · ipureintro; exact ⟨Hpt, Hlen, Hnoff⟩
     cases okr
     · (try wp_auto)
-      wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-      iapply HRU $$ Htok
-      inext
-      iintro HR
+      wp_apply (h_unlockReadTx st R M ti (Hs sta)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+      · iunfold rUnlockOk; iintro !>; iapply HRU
       (try wp_auto)
       iapply HΦ
       iunfold authRd
@@ -647,10 +658,8 @@ theorem auth.authStore.isOpPermitted.wp_latest
       | offN _ => cases Hnoff
       | any => trivial
     · (try wp_auto)
-      wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-      iapply HRU $$ Htok
-      inext
-      iintro HR
+      wp_apply (h_unlockReadTx st R M ti (Hs sta)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+      · iunfold rUnlockOk; iintro !>; iapply HRU
       (try wp_auto)
       iapply HΦ
       iunfold authRd
@@ -674,10 +683,8 @@ theorem auth.authStore.isOpPermitted.wp_latest
       | any => trivial
   · have hroot : isRoot roles := by rw [← Hur.2.1]; exact of_decide_eq_true Hroot.symm
     (try wp_auto)
-    wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-    iapply HRU $$ Htok
-    inext
-    iintro HR
+    wp_apply (h_unlockReadTx st R M ti (Hs sta)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+    · iunfold rUnlockOk; iintro !>; iapply HRU
     (try wp_auto)
     iapply HΦ
     iunfold authRd
@@ -756,10 +763,10 @@ abbrev auth.authStore.IsPutPermitted.specL : Prop :=
     (dk : DFrac),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
       authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗ ⌜sint.Z key.len < 2 ^ 63 - 1⌝ ∗
-      authOwn M hs ∗ authWHeldM M γw ∗ flagAt st M b ∗ cacheAt st M sc ∗ ⌜latestTie M hs b sc⌝ }}
+      authOwn M hs ∗ authWHeldM M γw ∗ tpAdmin st M ∗ flagAt st M b ∗ cacheAt st M sc ∗ ⌜latestTie M hs b sc⌝ }}
     (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsPutPermitted")) (Val #a)) (Val #key))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗ authErrIs err ∗
-      authOwn M hs ∗ authWHeldM M γw ∗ flagAt st M b ∗ cacheAt st M sc ∗
+      authOwn M hs ∗ authWHeldM M γw ∗ tpAdmin st M ∗ flagAt st M b ∗ cacheAt st M sc ∗
       ⌜permVerdictL M hs (authInfoM info) k [] .write err⌝ }}
 
 /-- `as.IsRangePermitted(authInfo, key, rangeEnd)` on the apply thread: the latest state's verdict
@@ -770,10 +777,10 @@ abbrev auth.authStore.IsRangePermitted.specL : Prop :=
     (k e : List w8) (dk de : DFrac),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
       authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ ⌜sint.Z key.len < 2 ^ 63 - 1⌝ ∗
-      authOwn M hs ∗ authWHeldM M γw ∗ flagAt st M b ∗ cacheAt st M sc ∗ ⌜latestTie M hs b sc⌝ }}
+      authOwn M hs ∗ authWHeldM M γw ∗ tpAdmin st M ∗ flagAt st M b ∗ cacheAt st M sc ∗ ⌜latestTie M hs b sc⌝ }}
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsRangePermitted")) (Val #a)) (Val #key)) (Val #re))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗
-      re ↦*{de} e ∗ authErrIs err ∗ authOwn M hs ∗ authWHeldM M γw ∗ flagAt st M b ∗ cacheAt st M sc ∗
+      re ↦*{de} e ∗ authErrIs err ∗ authOwn M hs ∗ authWHeldM M γw ∗ tpAdmin st M ∗ flagAt st M b ∗ cacheAt st M sc ∗
       ⌜permVerdictL M hs (authInfoM info) k e .read err⌝ }}
 
 /-- `as.IsDeleteRangePermitted(authInfo, key, rangeEnd)` on the apply thread: the latest state's
@@ -784,10 +791,10 @@ abbrev auth.authStore.IsDeleteRangePermitted.specL : Prop :=
     (k e : List w8) (dk de : DFrac),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
       authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ ⌜sint.Z key.len < 2 ^ 63 - 1⌝ ∗
-      authOwn M hs ∗ authWHeldM M γw ∗ flagAt st M b ∗ cacheAt st M sc ∗ ⌜latestTie M hs b sc⌝ }}
+      authOwn M hs ∗ authWHeldM M γw ∗ tpAdmin st M ∗ flagAt st M b ∗ cacheAt st M sc ∗ ⌜latestTie M hs b sc⌝ }}
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsDeleteRangePermitted")) (Val #a)) (Val #key)) (Val #re))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗
-      re ↦*{de} e ∗ authErrIs err ∗ authOwn M hs ∗ authWHeldM M γw ∗ flagAt st M b ∗ cacheAt st M sc ∗
+      re ↦*{de} e ∗ authErrIs err ∗ authOwn M hs ∗ authWHeldM M γw ∗ tpAdmin st M ∗ flagAt st M b ∗ cacheAt st M sc ∗
       ⌜permVerdictL M hs (authInfoM info) k e .write err⌝ }}
 
 end spec
@@ -803,12 +810,12 @@ theorem auth.authStore.IsPutPermitted.wp_latest
     (h_isOpPermitted : auth.authStore.isOpPermitted.specL (GF := GF) (hG := hG)) :
     auth.authStore.IsPutPermitted.specL (GF := GF) (hG := hG) := by
   intro st R M hs γw b sc a info dq key k dk
-  wp_start as ⟨#Hinv, Hrd, Ha, Hk, %Hlen, Hown, Hw, Hfl, Hca, %Htie⟩
+  wp_start as ⟨#Hinv, Hrd, Ha, Hk, %Hlen, Hown, Hw, Htpa, Hfl, Hca, %Htie⟩
   ihave %Hann := typedPointsto_not_null $$ Ha
   iStructNamed Ha
   wp_auto
   wp_apply (h_isOpPermitted st R M hs γw b sc info key slice.nil k [] dk (DFrac.own 1)
-      (W32 1)) $$ [$Hinv $Hrd $Hk $Hown $Hw $Hfl $Hca] as %err ⟨Hrd, Hk, -, Herr, Hown, Hw, Hfl, Hca, %Hv⟩
+      (W32 1)) $$ [$Hinv $Hrd $Hk $Hown $Hw $Htpa $Hfl $Hca] as %err ⟨Hrd, Hk, -, Herr, Hown, Hw, Htpa, Hfl, Hca, %Hv⟩
   · isplitl
     · iapply ownSlice_nil (V := w8) (DFrac.own 1)
     ipureintro; exact ⟨by simp [permTypOk], Hlen, Htie⟩
@@ -824,12 +831,12 @@ theorem auth.authStore.IsRangePermitted.wp_latest
     (h_isOpPermitted : auth.authStore.isOpPermitted.specL (GF := GF) (hG := hG)) :
     auth.authStore.IsRangePermitted.specL (GF := GF) (hG := hG) := by
   intro st R M hs γw b sc a info dq key re k e dk de
-  wp_start as ⟨#Hinv, Hrd, Ha, Hk, He, %Hlen, Hown, Hw, Hfl, Hca, %Htie⟩
+  wp_start as ⟨#Hinv, Hrd, Ha, Hk, He, %Hlen, Hown, Hw, Htpa, Hfl, Hca, %Htie⟩
   ihave %Hann := typedPointsto_not_null $$ Ha
   iStructNamed Ha
   wp_auto
   wp_apply (h_isOpPermitted st R M hs γw b sc info key re k e dk de
-      (W32 0)) $$ [$Hinv $Hrd $Hk $He $Hown $Hw $Hfl $Hca] as %err ⟨Hrd, Hk, He, Herr, Hown, Hw, Hfl, Hca, %Hv⟩
+      (W32 0)) $$ [$Hinv $Hrd $Hk $He $Hown $Hw $Htpa $Hfl $Hca] as %err ⟨Hrd, Hk, He, Herr, Hown, Hw, Htpa, Hfl, Hca, %Hv⟩
   · ipureintro; exact ⟨by simp [permTypOk], Hlen, Htie⟩
   ihave Ha : a ↦{dq} info $$ [Username Revision]
   · iapply typedPointsto_combine a info dq Hann
@@ -843,12 +850,12 @@ theorem auth.authStore.IsDeleteRangePermitted.wp_latest
     (h_isOpPermitted : auth.authStore.isOpPermitted.specL (GF := GF) (hG := hG)) :
     auth.authStore.IsDeleteRangePermitted.specL (GF := GF) (hG := hG) := by
   intro st R M hs γw b sc a info dq key re k e dk de
-  wp_start as ⟨#Hinv, Hrd, Ha, Hk, He, %Hlen, Hown, Hw, Hfl, Hca, %Htie⟩
+  wp_start as ⟨#Hinv, Hrd, Ha, Hk, He, %Hlen, Hown, Hw, Htpa, Hfl, Hca, %Htie⟩
   ihave %Hann := typedPointsto_not_null $$ Ha
   iStructNamed Ha
   wp_auto
   wp_apply (h_isOpPermitted st R M hs γw b sc info key re k e dk de
-      (W32 1)) $$ [$Hinv $Hrd $Hk $He $Hown $Hw $Hfl $Hca] as %err ⟨Hrd, Hk, He, Herr, Hown, Hw, Hfl, Hca, %Hv⟩
+      (W32 1)) $$ [$Hinv $Hrd $Hk $He $Hown $Hw $Htpa $Hfl $Hca] as %err ⟨Hrd, Hk, He, Herr, Hown, Hw, Htpa, Hfl, Hca, %Hv⟩
   · ipureintro; exact ⟨by simp [permTypOk], Hlen, Htie⟩
   ihave Ha : a ↦{dq} info $$ [Username Revision]
   · iapply typedPointsto_combine a info dq Hann

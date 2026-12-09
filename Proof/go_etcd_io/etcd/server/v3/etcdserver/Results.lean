@@ -1082,7 +1082,7 @@ theorem auth_op_permitted_latest [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   auth.authStore.isOpPermitted.wp_latest auth.authStore.IsAuthEnabled.wp_latest
     auth.authStore.wp_Revision zap.wp_Uint64 zap.wp_ByteString zap.wp_Error zap.Logger.wp_Warn
     zap.wp_String zap.Logger.wp_Error auth.wp_hasRootRole auth.authStore.lockedReadTx.wp_latest
-    (auth.authStore.isRangeOpPermitted.wp_latest zap.wp_String zap.Logger.wp_Error
+    auth.authStore.wp_unlockReadTx (auth.authStore.isRangeOpPermitted.wp_latest zap.wp_String zap.Logger.wp_Error
       auth.wp_checkKeyInterval auth.wp_checkKeyPoint)
 
 /-- **`IsPutPermitted`, `IsRangePermitted`, `IsDeleteRangePermitted` on the apply thread at the
@@ -1208,7 +1208,7 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 theorem auth_admin_permitted_latest :
     auth.authStore.IsAdminPermitted.specL (GF := GF) (hG := hG) :=
   auth.authStore.IsAdminPermitted.wp_latest auth.authStore.IsAuthEnabled.wp_latest
-    auth.authStore.lockedReadTx.wp_latest auth.wp_hasRootRole
+    auth.authStore.lockedReadTx.wp_latest auth.authStore.wp_unlockReadTx auth.wp_hasRootRole
 
 /-- **The real store's checks at the latest state, as the apply package states them** (the auth
 plan's E2s, `apply/AuthLatest.lean`): `isAuthStoreL` of the store's interface, with the reader

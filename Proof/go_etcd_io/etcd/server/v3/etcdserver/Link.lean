@@ -245,6 +245,7 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__refreshRangePermCa
 public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__selectPassword
 public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__setRevision
 public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__setupMetricsReporter
+public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__unlockReadTx
 public import Proof.go_etcd_io.etcd.server.v3.auth.checkKeyInterval
 public import Proof.go_etcd_io.etcd.server.v3.auth.checkKeyPoint
 public import Proof.go_etcd_io.etcd.server.v3.auth.decomposeOpts
@@ -2037,13 +2038,17 @@ theorem auth.authStore.wp_lockedReadTx :
     auth.authStore.lockedReadTx.spec (GF := GF) (hG := hG) :=
   auth.authStore.lockedReadTx.wp_proof
 
+theorem auth.authStore.wp_unlockReadTx :
+    auth.authStore.unlockReadTx.spec (GF := GF) (hG := hG) :=
+  auth.authStore.unlockReadTx.wp_proof
+
 theorem bcrypt.wp_CompareHashAndPassword :
     bcrypt.CompareHashAndPassword.spec (GF := GF) (hG := hG) :=
   bcrypt.CompareHashAndPassword.wp_proof
 
 theorem auth.authStore.wp_CheckPassword [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.CheckPassword.spec (GF := GF) (hG := hG) :=
-  auth.authStore.CheckPassword.wp_proof auth.authStore.wp_IsAuthEnabled auth.authStore.wp_lockedReadTx bcrypt.wp_CompareHashAndPassword zap.wp_String zap.Logger.wp_Info
+  auth.authStore.CheckPassword.wp_proof auth.authStore.wp_IsAuthEnabled auth.authStore.wp_lockedReadTx auth.authStore.wp_unlockReadTx bcrypt.wp_CompareHashAndPassword zap.wp_String zap.Logger.wp_Info
 
 theorem auth.authStore.wp_GenTokenPrefix :
     auth.authStore.GenTokenPrefix.spec (GF := GF) (hG := hG) :=
@@ -2051,7 +2056,7 @@ theorem auth.authStore.wp_GenTokenPrefix :
 
 theorem auth.authStore.wp_IsAdminPermitted :
     auth.authStore.IsAdminPermitted.spec (GF := GF) (hG := hG) :=
-  auth.authStore.IsAdminPermitted.wp_proof auth.authStore.wp_IsAuthEnabled auth.authStore.wp_lockedReadTx auth.wp_hasRootRole
+  auth.authStore.IsAdminPermitted.wp_proof auth.authStore.wp_IsAuthEnabled auth.authStore.wp_lockedReadTx auth.authStore.wp_unlockReadTx auth.wp_hasRootRole
 
 theorem zap.wp_ByteString :
     zap.ByteString.spec (GF := GF) (hG := hG) :=
@@ -2075,7 +2080,7 @@ theorem auth.authStore.wp_isRangeOpPermitted [ExtSemantics clockExt] [ClockSemOk
 
 theorem auth.authStore.wp_isOpPermitted [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.isOpPermitted.spec (GF := GF) (hG := hG) :=
-  auth.authStore.isOpPermitted.wp_proof auth.authStore.wp_IsAuthEnabled auth.authStore.wp_Revision zap.wp_Uint64 zap.wp_ByteString zap.wp_Error zap.Logger.wp_Warn zap.wp_String zap.Logger.wp_Error auth.wp_hasRootRole auth.authStore.wp_lockedReadTx auth.authStore.wp_isRangeOpPermitted
+  auth.authStore.isOpPermitted.wp_proof auth.authStore.wp_IsAuthEnabled auth.authStore.wp_Revision zap.wp_Uint64 zap.wp_ByteString zap.wp_Error zap.Logger.wp_Warn zap.wp_String zap.Logger.wp_Error auth.wp_hasRootRole auth.authStore.wp_lockedReadTx auth.authStore.wp_unlockReadTx auth.authStore.wp_isRangeOpPermitted
 
 theorem auth.authStore.wp_IsDeleteRangePermitted [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.IsDeleteRangePermitted.spec (GF := GF) (hG := hG) :=

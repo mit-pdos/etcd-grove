@@ -250,17 +250,17 @@ theorem isAuthStoreL_of_authInv
   · iunfold permCheck2L
     iintro !> %a %info %dq %key %k %dk %hs %Φ !> ⟨Ha, Hk, Hrd, HL, %Hlen⟩ HΦ
     iunfold auth.latestResC at HL
-    icases HL with ⟨HL, Hw⟩
+    icases HL with ⟨HL, Hw, Htpa⟩
     iunfold auth.latestRes at HL
     icases HL with ⟨Hown, %b, %sc, Hfl, Hca, #Hev, #Hsn, %Htie⟩
     ihave ⟨Hown, #Hsnap⟩ := auth.authOwn_latestSnap M hs $$ Hown
-    iapply (hPut st R M hs γc b sc a info dq key k dk) $$ [Ha Hk Hrd Hown Hw Hfl Hca]
+    iapply (hPut st R M hs γc b sc a info dq key k dk) $$ [Ha Hk Hrd Hown Hw Htpa Hfl Hca]
     · iframe; iframe #; ipureintro; exact ⟨Hlen, Htie⟩
-    iintro !> %err ⟨Hrd, Ha, Hk, #Herr, Hown, Hw, Hfl, Hca, %Hv⟩
+    iintro !> %err ⟨Hrd, Ha, Hk, #Herr, Hown, Hw, Htpa, Hfl, Hca, %Hv⟩
     iapply HΦ
     iframe
-    isplitl [Hown Hw Hfl Hca]
-    · iunfold auth.latestResC; iframe Hw; iunfold auth.latestRes; iframe Hown; iexists b, sc; iframe Hfl Hca Hev Hsn; ipureintro; exact Htie
+    isplitl [Hown Hw Htpa Hfl Hca]
+    · iunfold auth.latestResC; iframe Hw Htpa; iunfold auth.latestRes; iframe Hown; iexists b, sc; iframe Hfl Hca Hev Hsn; ipureintro; exact Htie
     isplitl []
     · iapply authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
     isplitl []
@@ -270,17 +270,17 @@ theorem isAuthStoreL_of_authInv
   · iunfold permCheck3L
     iintro !> %a %info %dq %key %re %k %e %dk %de %hs %Φ !> ⟨Ha, Hk, He, Hrd, HL, %Hlen⟩ HΦ
     iunfold auth.latestResC at HL
-    icases HL with ⟨HL, Hw⟩
+    icases HL with ⟨HL, Hw, Htpa⟩
     iunfold auth.latestRes at HL
     icases HL with ⟨Hown, %b, %sc, Hfl, Hca, #Hev, #Hsn, %Htie⟩
     ihave ⟨Hown, #Hsnap⟩ := auth.authOwn_latestSnap M hs $$ Hown
-    iapply (hRange st R M hs γc b sc a info dq key re k e dk de) $$ [Ha Hk He Hrd Hown Hw Hfl Hca]
+    iapply (hRange st R M hs γc b sc a info dq key re k e dk de) $$ [Ha Hk He Hrd Hown Hw Htpa Hfl Hca]
     · iframe; iframe #; ipureintro; exact ⟨Hlen, Htie⟩
-    iintro !> %err ⟨Hrd, Ha, Hk, He, #Herr, Hown, Hw, Hfl, Hca, %Hv⟩
+    iintro !> %err ⟨Hrd, Ha, Hk, He, #Herr, Hown, Hw, Htpa, Hfl, Hca, %Hv⟩
     iapply HΦ
     iframe
-    isplitl [Hown Hw Hfl Hca]
-    · iunfold auth.latestResC; iframe Hw; iunfold auth.latestRes; iframe Hown; iexists b, sc; iframe Hfl Hca Hev Hsn; ipureintro; exact Htie
+    isplitl [Hown Hw Htpa Hfl Hca]
+    · iunfold auth.latestResC; iframe Hw Htpa; iunfold auth.latestRes; iframe Hown; iexists b, sc; iframe Hfl Hca Hev Hsn; ipureintro; exact Htie
     isplitl []
     · iapply authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
     isplitl []
@@ -290,17 +290,17 @@ theorem isAuthStoreL_of_authInv
   · iunfold permCheck3L
     iintro !> %a %info %dq %key %re %k %e %dk %de %hs %Φ !> ⟨Ha, Hk, He, Hrd, HL, %Hlen⟩ HΦ
     iunfold auth.latestResC at HL
-    icases HL with ⟨HL, Hw⟩
+    icases HL with ⟨HL, Hw, Htpa⟩
     iunfold auth.latestRes at HL
     icases HL with ⟨Hown, %b, %sc, Hfl, Hca, #Hev, #Hsn, %Htie⟩
     ihave ⟨Hown, #Hsnap⟩ := auth.authOwn_latestSnap M hs $$ Hown
-    iapply (hDel st R M hs γc b sc a info dq key re k e dk de) $$ [Ha Hk He Hrd Hown Hw Hfl Hca]
+    iapply (hDel st R M hs γc b sc a info dq key re k e dk de) $$ [Ha Hk He Hrd Hown Hw Htpa Hfl Hca]
     · iframe; iframe #; ipureintro; exact ⟨Hlen, Htie⟩
-    iintro !> %err ⟨Hrd, Ha, Hk, He, #Herr, Hown, Hw, Hfl, Hca, %Hv⟩
+    iintro !> %err ⟨Hrd, Ha, Hk, He, #Herr, Hown, Hw, Htpa, Hfl, Hca, %Hv⟩
     iapply HΦ
     iframe
-    isplitl [Hown Hw Hfl Hca]
-    · iunfold auth.latestResC; iframe Hw; iunfold auth.latestRes; iframe Hown; iexists b, sc; iframe Hfl Hca Hev Hsn; ipureintro; exact Htie
+    isplitl [Hown Hw Htpa Hfl Hca]
+    · iunfold auth.latestResC; iframe Hw Htpa; iunfold auth.latestRes; iframe Hown; iexists b, sc; iframe Hfl Hca Hev Hsn; ipureintro; exact Htie
     isplitl []
     · iapply authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
     isplitl []
@@ -310,28 +310,28 @@ theorem isAuthStoreL_of_authInv
   rotate_left
   · iintro !> %hs HL
     iunfold auth.latestResC at HL
-    icases HL with ⟨HL, Hw⟩
+    icases HL with ⟨HL, Hw, Htpa⟩
     iunfold auth.latestRes at HL
     icases HL with ⟨Hown, %b, %sc, Hfl, Hca, #Hev, #Hsn, %Htie⟩
     ihave ⟨Hown, #Hsnap⟩ := auth.authOwn_latestSnap M hs $$ Hown
     iframe Hsnap
-    iunfold auth.latestResC; iframe Hw; iunfold auth.latestRes; iframe Hown
+    iunfold auth.latestResC; iframe Hw Htpa; iunfold auth.latestRes; iframe Hown
     iexists b, sc; iframe Hfl Hca Hev Hsn; ipureintro; exact Htie
   iintro !> %a %info %dq %hs %Φ !> ⟨Ha, Hrd, HL⟩ HΦ
   iunfold auth.latestResC at HL
-  icases HL with ⟨HL, Hw⟩
+  icases HL with ⟨HL, Hw, Htpa⟩
   iunfold auth.latestRes at HL
   icases HL with ⟨Hown, %b, %sc, Hfl, Hca, #Hev, #Hsn, %Htie⟩
   ihave Ha' : auth.authInfoAt a dq (some info) $$ [Ha]
   · iunfold auth.authInfoAt; iexact Ha
-  iapply (hAdmin st R M hs γc b sc a (some info) dq) $$ [Ha' Hrd Hown Hw Hfl]
+  iapply (hAdmin st R M hs γc b sc a (some info) dq) $$ [Ha' Hrd Hown Hw Htpa Hfl]
   · iframe; iframe #; ipureintro; exact Htie
-  iintro !> %err ⟨Hrd, Ha', #Herr, Hown, Hw, Hfl, %Hv⟩
+  iintro !> %err ⟨Hrd, Ha', #Herr, Hown, Hw, Htpa, Hfl, %Hv⟩
   iunfold auth.authInfoAt at Ha'
   iapply HΦ
   iframe
-  isplitl [Hown Hw Hfl Hca]
-  · iunfold auth.latestResC; iframe Hw; iunfold auth.latestRes; iframe Hown; iexists b, sc; iframe Hfl Hca Hev Hsn; ipureintro; exact Htie
+  isplitl [Hown Hw Htpa Hfl Hca]
+  · iunfold auth.latestResC; iframe Hw Htpa; iunfold auth.latestRes; iframe Hown; iexists b, sc; iframe Hfl Hca Hev Hsn; ipureintro; exact Htie
   isplitl []
   · iapply authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
   · ipureintro; exact Hv

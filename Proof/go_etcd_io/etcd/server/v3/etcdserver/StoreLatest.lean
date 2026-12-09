@@ -638,14 +638,14 @@ theorem ownFuT_lendC (stl bel : Loc) (γa : auth.AuthNames) (P : IProp GF) (f : 
   ihave ⟨HL, Hback⟩ := auth.ownFuT_lend stl γa hs $$ Hown
   unfold adminWC adminW
   icases Hw with ⟨⟨⟨%be, ⟨⟨Hbe, #Hok⟩, HT⟩, #Hon⟩, Htp⟩, Hbk⟩
-  isplitl [HL HT Hbk]
+  isplitl [HL HT Hbk Htp]
   · unfold auth.latestResC
-    iframe HL
+    iframe HL Htp
     simp only [auth.authWHeldM, auth.authWHeld]
     iframe HT Hbk
   iintro HL
   unfold auth.latestResC
-  icases HL with ⟨HL, Hw⟩
+  icases HL with ⟨HL, Hw, Htp⟩
   simp only [auth.authWHeldM, auth.authWHeld]
   icases Hw with ⟨HT, Hbk⟩
   ihave Ho := Hback $$ HL

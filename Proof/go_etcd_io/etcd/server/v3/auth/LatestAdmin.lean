@@ -58,9 +58,11 @@ def latestRes (st : Loc) (M : AuthMode) (hs : List AuthState) : IProp GF :=
 (the auth-on snapshot plan's Prove step, 2026-11-03): `latestRes` and `authWHeldM M γc`, what the
 checks' `specL`s take since the read contract's latest clause is at the write token (`beP`'s
 backend's `authReadTxOk`). The apply thread lends it from its authority with the tie and its
-admin steps' resource, which holds the token (`adminW`). -/
+admin steps' resource, which holds the token (`adminW`). (readclose, 2026-12-09, #84 7556515091
+Q3) Also the provider's admin share with the admin side's half of `closed` at `false` (`tpAdmin`,
+out of `adminW` too): what tells the checks' `lockedReadTx.specL` that the store is not closed. -/
 def latestResC (st : Loc) (M : AuthMode) (γc : AuthBkNames) (hs : List AuthState) : IProp GF :=
-  iprop(latestRes st M hs ∗ authWHeldM M γc)
+  iprop(latestRes st M hs ∗ authWHeldM M γc ∗ tpAdmin st M)
 
 /-- **The latest state recorded** (persistent): in `on γa`, the last state of `hs` at its index;
 otherwise nothing. What turns a verdict at the latest state into S3's verdict over recorded states
@@ -150,11 +152,12 @@ abbrev auth.authStore.IsAdminPermitted.specL : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode) (hs : List auth.AuthState) (γw : auth.AuthBkNames) (b : Bool)
     (sc : auth.AuthState) (a : Loc) (ai : Option AuthInfo) (dq : DFrac),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      authRd st R M ∗ authInfoAt a dq ai ∗ authOwn M hs ∗ authWHeldM M γw ∗ flagAt st M b ∗
-      ⌜latestTie M hs b sc⌝ }}
+      authRd st R M ∗ authInfoAt a dq ai ∗ authOwn M hs ∗ authWHeldM M γw ∗ tpAdmin st M ∗
+      flagAt st M b ∗ ⌜latestTie M hs b sc⌝ }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsAdminPermitted")) (Val #a))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ authInfoAt a dq ai ∗ authErrIs err ∗
-      authOwn M hs ∗ authWHeldM M γw ∗ flagAt st M b ∗ ⌜adminVerdictL M hs (ai.map authInfoM) err⌝ }}
+      authOwn M hs ∗ authWHeldM M γw ∗ tpAdmin st M ∗ flagAt st M b ∗
+      ⌜adminVerdictL M hs (ai.map authInfoM) err⌝ }}
 
 end spec
 
@@ -184,10 +187,11 @@ theorem adminVerdictL_on_refused (γa : AuthNames) (hs : List AuthState) (sc : A
 theorem auth.authStore.IsAdminPermitted.wp_latest
     (h_IsAuthEnabled : auth.authStore.IsAuthEnabled.specL (GF := GF) (hG := hG))
     (h_lockedReadTx : auth.authStore.lockedReadTx.specL (GF := GF) (hG := hG))
+    (h_unlockReadTx : auth.authStore.unlockReadTx.spec (GF := GF) (hG := hG))
     (h_hasRootRole : auth.hasRootRole.spec (GF := GF) (hG := hG)) :
     auth.authStore.IsAdminPermitted.specL (GF := GF) (hG := hG) := by
   intro st R M hs γw b sc a ai dq
-  wp_start as ⟨#Hinv, Hrd, Ha, Hown, Hw, Hfl, %Htie⟩
+  wp_start as ⟨#Hinv, Hrd, Ha, Hown, Hw, Htpa, Hfl, %Htie⟩
   iunfold authRd at Hrd
   icases Hrd with ⟨Hen, Hca, Hbr, HR⟩
   ihave Hai : (authInit : IProp GF) $$ []
@@ -285,8 +289,10 @@ theorem auth.authStore.IsAdminPermitted.wp_latest
       | offN _ => cases Hnoff
       | any => trivial
     have hname : info.Username' ≠ [] := Hif
-    wp_apply (h_lockedReadTx st R M hs γw) $$ [$Hinv $Hbr $HR $Hown $Hw] as %tx ⟨Hbr, Htx, Hown, Hw⟩
+    wp_apply (h_lockedReadTx st R M hs γw) $$ [$Hinv $Hbr $HR $Hown $Hw $Htpa]
+      as %tx %err ⟨%Herr, Hheld, Htx, Hown, Hw, Htpa⟩
     · ipureintro; exact Hnoff
+    subst Herr
     iunfold authReadTxLockedL at Htx
     icases Htx with ⟨%ti, %Hti, Htx⟩
     subst Hti
@@ -308,10 +314,8 @@ theorem auth.authStore.IsAdminPermitted.wp_latest
     wp_if_destruct
     · ihave %Hnone := userOut_null sta info.Username' $$ Hu
       (try wp_auto)
-      wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-      iapply HRU $$ Htok
-      inext
-      iintro HR
+      wp_apply (h_unlockReadTx st R M ti (Hs sta)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+      · iunfold rUnlockOk; iintro !>; iapply HRU
       (try wp_auto)
       iapply HΦ
       iunfold authRd
@@ -344,10 +348,8 @@ theorem auth.authStore.IsAdminPermitted.wp_latest
     cases root
     · have hn : ¬ isRoot roles := by rw [← Hur.2.1]; exact of_decide_eq_false Hroot.symm
       (try wp_auto)
-      wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-      iapply HRU $$ Htok
-      inext
-      iintro HR
+      wp_apply (h_unlockReadTx st R M ti (Hs sta)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+      · iunfold rUnlockOk; iintro !>; iapply HRU
       (try wp_auto)
       iapply HΦ
       iunfold authRd
@@ -376,10 +378,8 @@ theorem auth.authStore.IsAdminPermitted.wp_latest
       | any => trivial
     · have hroot : isRoot roles := by rw [← Hur.2.1]; exact of_decide_eq_true Hroot.symm
       (try wp_auto)
-      wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-      iapply HRU $$ Htok
-      inext
-      iintro HR
+      wp_apply (h_unlockReadTx st R M ti (Hs sta)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+      · iunfold rUnlockOk; iintro !>; iapply HRU
       (try wp_auto)
       iapply HΦ
       iunfold authRd

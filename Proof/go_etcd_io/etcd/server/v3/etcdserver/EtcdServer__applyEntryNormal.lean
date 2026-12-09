@@ -1511,8 +1511,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         subst Hst'
         ihave ⟨HL, HLback⟩ := auth.ownFuT_lend stl γa hs $$ [Hfu Htie]
         · iframe Hfu Htie
-        ihave HL : auth.latestResC stl (.on γa) T hs $$ [HL HT]
-        · iunfold auth.latestResC; iframe HL; simp only [auth.authWHeldM]; iexact HT
+        ihave HL : auth.latestResC stl (.on γa) T hs $$ [HL HT Htp]
+        · iunfold auth.latestResC; iframe HL Htp; simp only [auth.authWHeldM]; iexact HT
         -- the model's state at the entry: its keys' leases live, no id `0`
         imod (kvInvOn_log0 γr.raft γr.kv) $$ HkI' with %Hln0
         have hSm : (sa, x.log, kvLeases γr.kv A) =
@@ -1603,7 +1603,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
         iunfold auth.latestResC at HL
-        icases HL with ⟨HL, HT⟩
+        icases HL with ⟨HL, HT, Htp⟩
         simp only [auth.authWHeldM]
         ihave ⟨Hfu, Htie'⟩ := HLback $$ HL
         ihave HAR := Hcl $$ %hs %sa Hfu Htie' %Hhl HT Htp
@@ -1801,8 +1801,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           ihave ⟨HL, HLback⟩ := auth.ownFuT_lend stl γa hs $$ [Hfu Htie]
           · iframe Hfu Htie
           -- (the auth-on snapshot plan's Prove step) the checks take the write token too
-          ihave HL : auth.latestResC stl (.on γa) T hs $$ [HL HT]
-          · iunfold auth.latestResC; iframe HL; simp only [auth.authWHeldM]; iexact HT
+          ihave HL : auth.latestResC stl (.on γa) T hs $$ [HL HT Htp]
+          · iunfold auth.latestResC; iframe HL Htp; simp only [auth.authWHeldM]; iexact HT
           have hpK : plainReqL γr.kv.lm rq := by rw [hlmE]; exact hpL
           have hlmK : E.lg = false → γr.kv.lm = .none := fun hg => by
             rw [hlmE]; exact apply.AEnv.lm_of_lg_false hg
@@ -1908,7 +1908,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
           iunfold auth.latestResC at HL
-          icases HL with ⟨HL, HT⟩
+          icases HL with ⟨HL, HT, Htp⟩
           simp only [auth.authWHeldM]
           ihave ⟨Hfu, Htie'⟩ := HLback $$ HL
           ihave HAR := Hcl $$ %hs %sa Hfu Htie' %Hhl HT Htp
