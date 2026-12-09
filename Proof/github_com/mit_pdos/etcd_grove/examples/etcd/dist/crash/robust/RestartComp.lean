@@ -9,7 +9,8 @@ WAL store as `walStore walStoreN γwa (walRep h) tok` at an open handle `h`; a r
 opened later, inside `NewServer`, `walHandleStepK`). M4-A's restart store is `walStore walStoreN γw (walRepR a γk γhw)
 tok`, `walRepR` the closed arm or `∃ h, walHdlS γhw h ∗ ⌜h.toWalA = a⌝ ∗ walRep h w`. So here `compKeepX`/`compCodeX`
 are `compKeep`/`compCode` with the handle binder `h` replaced by the area `a` and the store's names `γk γhw`, the rep by
-`RP.Rw a γk γhw` (`walRepR` once M4-A lands), and `P.walA L h.toWalA` by `P.walA L a`. Nothing else changes.
+`RP.Rw L a γk γhw` (`walRepR` at `L`'s heap, `CompLaws.lean`'s `compRP`: the generation `L` is an argument
+because `walRepR`'s files are at the generation's heap), and `P.walA L h.toWalA` by `P.walA L a`. Nothing else changes.
 
 The hypotheses (`RestartComp.lean`'s laws, at `I_comp`'s names):
 - `walBootR.law` (M4-A): the WAL's closed form `walRepC a w` at the image allocates the restart store.
@@ -60,11 +61,11 @@ representation at the area `a` and its names `γk γhw` (`walRepR`), the WAL cli
 (`ghostVar γwa ½ w` and the pins: what the custody `P.dirC` takes), and the data client's (the closed backend's side at
 `run false`). -/
 structure RestartP where
-  Rw : WalA etcdDistGF → GName → GName → WalAbs → IProp etcdDistGF
+  Rw : GooseLocalGS etcdDistGF → WalA etcdDistGF → GName → GName → WalAbs → IProp etcdDistGF
   Wc : WalA etcdDistGF → GName → GName → GName → WalAbs → IProp etcdDistGF
   Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF
 
-/-- **The keep, the WAL store at a restart's form** (P-C1: `compKeep` with `h` ↦ `a γk γhw`, `walRep h` ↦ `RP.Rw a γk γhw`). -/
+/-- **The keep, the WAL store at a restart's form** (P-C1: `compKeep` with `h` ↦ `a γk γhw`, `walRep h` ↦ `RP.Rw L a γk γhw`). -/
 def compKeepX (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (P : CompP etcdDistGF) (γm : GName) (L : GooseLocalGS etcdDistGF) : IProp etcdDistGF :=
   letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -72,7 +73,7 @@ def compKeepX (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.co
     ∃ (N : CompN) (g : DataG) (a : WalA etcdDistGF) (γk γhw γwa γt γtw γtm : GName) (x : CrashNames),
       ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a⌝ ∗
       isDataStore N.c P.cl g γt ∗ token (GF := etcdDistGF) γt ∗
-      walStore (L := atCtx L) walStoreN γwa (RP.Rw a γk γhw) (token (GF := etcdDistGF) γtw) ∗
+      walStore (L := atCtx L) walStoreN γwa (RP.Rw L a γk γhw) (token (GF := etcdDistGF) γtw) ∗
         token (GF := etcdDistGF) γtw ∗
       memberInvR (compX C id N.c) P.cl.C N.γwf N.c.γf γtm ∗ token (GF := etcdDistGF) γtm ∗
       nodeCrashTok C.γ.cl id x)
@@ -85,7 +86,7 @@ def compCodeX (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.co
       (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF),
     ⌜N.c.dd = cfg.DataDir' ∧ slotDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
       ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
-    isDataStore N.c P.cl g γt ∗ walStore (L := atCtx L) walStoreN γwa (RP.Rw a γk γhw) (token (GF := etcdDistGF) γtw) ∗
+    isDataStore N.c P.cl g γt ∗ walStore (L := atCtx L) walStoreN γwa (RP.Rw L a γk γhw) (token (GF := etcdDistGF) γtw) ∗
     P.dirC L N ρ dsd ∗
     srvRaftLogInv ρ.rd.raft ∗ srvReqIds ρ E₀ id ∗ MemberDir.kvMember ρ E₀)
 
@@ -96,7 +97,7 @@ abbrev walBootR.law (RP : RestartP) : Prop :=
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ walRepC a w -∗ £ 1 -∗ notCrashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
       notCrashed (hC := L.goose_crashGS) ∗ ∃ (γk γhw γwa γtw : GName),
-        walStore (L := atCtx L) walStoreN γwa (RP.Rw a γk γhw) (token (GF := etcdDistGF) γtw) ∗
+        walStore (L := atCtx L) walStoreN γwa (RP.Rw L a γk γhw) (token (GF := etcdDistGF) γtw) ∗
         token (GF := etcdDistGF) γtw ∗ RP.Wc a γk γhw γwa w)
 
 /-- **(M4-B) The data store's allocation at a restart**: the data at rest for a born member and its carry, a credit

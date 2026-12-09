@@ -318,6 +318,27 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
 
 ## I_comp (n2os, branch `robust-scaffold-icomp/2026-12-09`): `CompRealize.lean`, the facade over the components; 7 `sorry`s
 
+**Update 2026-12-09 (H7: SlotDefs, P-C1, CompLaws; 5 `sorry`s).**
+- `slotProto{F,I,}`, `slotDirOf` and the two robust-mask inclusions moved to the defs module `SlotDefs.lean`.
+  `SlotRealize`, `RestartLaws`, `CompRealize` and `CompImgPieces` import it, and `compProto`/`compDirOf` are gone. This
+  fixed the tier violation `RestartLaws -> SlotRealize`.
+- P-C1 (coordinator-approved): `compKeep`/`compCode`'s WAL binder `(h : WalH)` became `(a : WalA) (γk γhw : GName)`,
+  the store's representation `walRepR a γk γhw` (closed or open), and `P.walA L a`.
+- `RestartComp.lean`'s `RestartP.Rw` takes the generation `L`. `walRepR` lives at the generation's heap, so an
+  `L`-less `Rw` cannot be instantiated with it.
+- The laws moved out of `CompRealize.lean` to `CompLaws.lean`, after `RestartComp`.
+  - `I_comp_boot_image` and `I_comp_newServer_image` are `RestartComp`'s `_X` lemmas at
+    `compRP Wc Dc := ⟨walRepR at L, Wc, Dc⟩`, and `compKeepX`/`compCodeX` are definitionally `compKeep`/`compCode` there.
+  - `I_comp_laws Wc Dc … hW hD hM hNS` takes the four named restart laws (`walBootR`, `dataBootR`, `memBootR`,
+    `newServerR`).
+  - The `sorry`s left are `first`, `boot_fresh`, `crash`, `restCrash` and `newServer_fresh`.
+- **Design decision (c), coordinator-approved: the WAL's history is lent to its client.** This supersedes "walRep
+  alone owns walHistH". During a run the WAL store's born arm does not own `walHistH`: it keeps the pure facts,
+  `walSyncedLb` and a lent marker, and raft's `rnDurInvK` (unchanged; theorem A's cone untouched) owns it. A crash gets
+  it back through `rnDurK_crash.law`'s callback; `w′` is recomputed from its prefix `Hc`, and `walAbsCrash w w′` is a
+  lemma (`WalBornCrash.lean`, n4, with n4b's born-arm change). This is the coupling note's §3.1.
+- (d) `imageFacts` in `memberInvR`'s born arm: H7. D1-D6 (M4-B): n2os.
+
 `I_comp C cfg id P : MemberDiskI` (`Proof/github_com/.../dist/crash/robust/CompRealize.lean`, defs tier: it does not import
 the linking `SlotRealize`, whose `slotProto`/`slotDirOf` it copies as `compProto`/`compDirOf`). Over the WAL store
 (`walRepC` at rest, `walStore` over `walRep` running), the data store (`dataIdle`/`dataCarry` at rest, `isDataStore`
