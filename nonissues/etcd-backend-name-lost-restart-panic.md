@@ -24,19 +24,17 @@ The restart then panics instead of recovering from the WAL: `recoverSnapshot`
 until an operator intervenes. Before the first local snapshot the restart replays the WAL from
 index `0`, as `bbolt-create-dir-not-synced.md` says; after it, it does not.
 
-**Why not an issue:** it relies on behavior `fsync(2)` disclaims (a file's fsync making its directory
-entry durable); not observed on C (ext4's `fdatasync` of the new file commits the journal transaction that
-created its name: measured for bbolt's `Open`, `bbolt-create-dir-not-synced.md`). Under C's directory-sync
-model (a directory's fsync commits every earlier metadata change) `wal.Create`'s fsync of `member/` also makes
-the name durable, but fsync(2) promises that only for `member/`'s own entries. Fixed in the goosed fork
-(2026-12-09, `upamanyus/etcd` `ffcd2bf` on `goose-lean-unsaved-crc/2026-12-09`, pending the pin bump):
-`bootstrapBackend` fsyncs `member/snap` right after `OpenBackend` creates the file (`syncBackendDir`). Found
-by code reading; no test fails on C, and a fault-injecting file system needs `/dev`.
+**Why not an issue:** it relies on what `fsync(2)` disclaims (a file's fsync making its directory entry
+durable); not observable on C (ext4's `fdatasync` of the new file commits the journal transaction that created
+its name: measured for bbolt's `Open`, `bbolt-create-dir-not-synced.md`), and a test that drops the entry
+needs a fault-injecting file system (`/dev`). Fixed in the goosed fork (2026-12-09, `upamanyus/etcd` `ffcd2bf`
+on `goose-lean-unsaved-crc/2026-12-09`, pending the pin bump): `bootstrapBackend` fsyncs `member/snap` right
+after `OpenBackend` creates the file (`syncBackendDir`). Found by code reading.
 
 ## Proof
 
-no, with the fork fix: `bootstrapBackend`'s own directory sync commits the create's entry, so a crash after it
-keeps `member/snap/db` without any promise of a file's fsync (`bootstrapBackend*`'s proofs take the call over
+no, with the fork fix: the name comes from `syncBackendDir`, `bootstrapBackend`'s own directory sync, which
+commits the create's entry, so a crash after it keeps `member/snap/db` (`bootstrapBackend*`'s proofs take the call over
 the retranslation at the fix). Before 2026-12-09 it was `yes, pending a decision` (the specs stated the file's
 possible loss; options in `notes/specs-only/verify/repair5-crash.md`, New decisions; the fork fix was the
 third).

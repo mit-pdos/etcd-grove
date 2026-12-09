@@ -26873,9 +26873,10 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Evidence:** the fsync(2) man page (Linux man-pages, NOTES/DESCRIPTION); scope `/shared/tmp/zeldovich-proving-3/fsdir/scope.md`.
   Users of the promise: bbolt `Open` (never syncs the directory: library, the caller's job), the examples etcdapi and netscw
   (`Server` opens `dir/db` and never syncs `dir`: a bug in our examples, fixed by a `syncDir` after `bolt.Open`). etcd's
-  first boot relies on it under fsync(2) (`wal.Create`'s `Fsync(pdir)` syncs `member/`, not `member/snap/`; it covers
-  `member/snap/db` only under C's `DirSync` commit-all): fixed in the goosed fork, `ffcd2bf` (`bootstrapBackend` syncs
-  `member/snap` after `OpenBackend` creates the file), on the coordinator's call; its proofs follow the pin bump.
+  first boot relied on it too (no fsync of `member/snap` after `OpenBackend` creates `db`; `wal.Create`'s `Fsync(pdir)`
+  is of `member/`): fixed in the goosed fork, `ffcd2bf` (`bootstrapBackend` syncs `member/snap` after `OpenBackend`
+  creates the file, `syncBackendDir`, where the name's durability comes from), on the coordinator's call; its proofs
+  follow the pin bump.
 - **Change (before → after):** `Fsync` success: `(st.setFile …).commitCreated d.ino` → `st.setFile …` (data and size only).
   `FsyncCommit.lean`, `osCommitted`, `γcs`, `crashRest_regionX'` deleted. `syscall.Fdatasync.spec`,
   `Fdatasync.specCrashILARC`, `fdatasync.spec`: the `osCreatedAtO i xo` pre and `osCommittedO xo` post dropped (weaker post).
