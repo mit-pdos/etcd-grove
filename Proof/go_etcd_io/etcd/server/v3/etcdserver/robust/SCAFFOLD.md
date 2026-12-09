@@ -905,3 +905,15 @@ No `sorry`, no `axiom`; defs tier; built on the VM.
   `bootstrapWalDirWriteable.wp_storeR`: the `.wp_filesLent` forms at `walStoreR_lent`'s lens, pre
   `walRW γw γk γhw o ∗ walStore walStoreN γw (walRepR a γk γhw) tok ∗ walFilesH a ∗ walAreaHeld a qp` (plus the package
   init, `zapLoggerOk lg` for `Unsaved`), code's witness back at `o`.
+
+## M4 Bt-CORE (branch `robust-m4-bt-core/2026-12-09`): `bootstrap`'s restart branch over a generic lens, `BootRestartG.lean`
+
+Defs tier. `bootstrap.wp_restartKeptG` and `bootstrap.wp_restartRecoverG`: `bootstrapCrashContractK`'s two cases with
+the keep slot's rows replaced by any WAL lens (`bootRestartG.lens`: `hlent`, `walRowAt`/`walRowUnl` at `o0`, the drop
+`o0 ≤ o1`, the newest pair `hnp`, the handle step `hstep` at a result `PostW` that `hPostW` reads as
+`bootWalPostG … PostH`) and `bootstrapBackend.specRestartAtM` (`hBack`) at generic mode parameters (`Fx md0 i0 Qu0
+Qc0 Qs Kp c2 s2 bmJ QuJ QcJ QrJ`), its laws in the pre; the WAL files form `bootFwL Wt Sl o0` ignores the open's
+frame (lead's decision). The record's path row comes from a path law (`bootPathLaw … Qk`, returned in the post). Crash mode only (`hmd0`, `hbmJ`: the opens' tags their inodes), posts at `some i0`/`some i1`.
+**`sorry`s (statement-first, for the lead's review):** the two theorems' proofs. Open hypothesis: the torn tail on the
+lent files `bootRestartG.tornTail.law` (when `nt` is false), the WAL helper's at the store. The post has no torn
+revival disjunct (R15b): `specRestartAtM`'s torn arm holds no backend rows, so it cannot build `bootOkRK`.
