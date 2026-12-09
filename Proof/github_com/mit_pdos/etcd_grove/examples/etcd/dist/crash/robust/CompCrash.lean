@@ -15,6 +15,8 @@ Defs tier: definitions and lemmas (no `wp_proof`).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRealize
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalReads
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalBornCrash
 
 @[expose] public section
 
@@ -29,7 +31,7 @@ namespace etcd_dist
 namespace Robust
 
 open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
-open Perennial.EtcdGrove.Robust (walRepR WalAbs DataAbs DataPh WalFresh DbFresh CoupleCtx phaseOk WalMeta
+open Perennial.EtcdGrove.Robust (walRepR walRep walRepC walRep_crash walAbsCrash WalAbs DataAbs DataPh WalFresh DbFresh CoupleCtx phaseOk WalMeta
   walStore walStoreN walSaved dataFresh dataBorn dataBodyAt dataH dataRep dataN isDataStore)
 
 section open_
@@ -57,7 +59,7 @@ theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⊢ compKeep C cfg id P γm L -∗ £ 1 -∗ crashed (hC := (atCtx L).goose_crashGS) ={⊤}=∗
       memberCrash.memberClusterFacts C ∗
-      ∃ (N : CompN) (n : CompRN GF), ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a⌝ ∗
+      ∃ (N : CompN) (n : CompRN GF), ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R⌝ ∗
         compMemOut (compX C id N.c) P.cl.C N.γwf N.c.γf ∗
         (∃ w : WalAbs, walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf w) ∗
         (∃ (d : DataAbs) (ph : DataPh), dataBodyAt N.c P.cl n.g d ph) ∗ dataH N.c P.cl n.g ∗
@@ -190,7 +192,42 @@ theorem compCrash_life (C : MemberCl) (id : w64) (N : CompN) (P : CompP GF) (w :
       · iexact Hs
       · iexact Hb
 
+/-- **The WAL store's open arm at the crash** (plan lemma 3, the arm the run's handle names): the store's handle
+one-shot shot at `h` (`walHdlS`, from the run's keep slot, arms (i) and (ii) of `compSrvCrash.law`), with the area
+`h.toWalA = a`, and the WAL's crash view at the new names `W'` (`memberWal_crash`'s, with the lock token and the WAL
+directory's call permission's half) crash the store's representation to `walRepC` at a `walAbsCrash` successor:
+`walRepR`'s closed arm is refuted by the shot one-shot (`walHdl_PS`), its open arm's handle is `h` (`walHdl_SS`), and
+`walRep_crash` does the rest: the closed representation at a `walAbsCrash` successor, or, for the born open arm whose
+history is lent to raft (decision (c)), the lent arm handed back with the crash view (`WalBornCrash.lean`'s
+`walRepR_born_crash`'s input, the callback `rnDurK_crash.law` takes; `walRepR_born_rnDurK` composes them). -/
+theorem compCrash_walOpen (a : WalA GF) (γk γhw : GName) (h : WalH GF) (ha : h.toWalA = a) (W' : WalFs.WalGS GF)
+    (w : WalAbs) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    Perennial.EtcdGrove.Robust.walHdlS γhw h ∗ walRepR a γk γhw w ∗ WalFs.walCrashWal h.W W' ∗
+      WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ⊢
+      (∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC { h.toWalA with W := W' } w') ∨
+      (∃ (md : WalMeta) (m : Nat), ⌜∃ c H, w = .made md (c :: H) m⌝ ∗
+        Perennial.EtcdGrove.Robust.walLentAt h md m ∗ WalFs.walCrashWal h.W W' ∗ WalFs.walUnlockedTok (W := W') ∗
+        Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iintro ⟨#Hs, Hr, Hcw, Hu, Hc⟩
+  iunfold walRepR at Hr
+  icases Hr with (⟨%iw, %Hs', %dr, %ic, -, -, Hp⟩ | ⟨%h', #Hs', %ha', Hrep⟩)
+  · iexfalso
+    iapply Perennial.EtcdGrove.Robust.walHdl_PS γhw h
+    isplitl [Hp]
+    · iexact Hp
+    · iexact Hs
+  · ihave %he := Perennial.EtcdGrove.Robust.walHdl_SS γhw h h' (ha.trans ha'.symm) $$ [Hs Hs']
+    · isplitr
+      · iexact Hs
+      · iexact Hs'
+    subst he
+    iapply walRep_crash h W' w
+    iframe Hcw Hrep Hu Hc
+
 end life
+
 
 end Robust
 end etcd_dist

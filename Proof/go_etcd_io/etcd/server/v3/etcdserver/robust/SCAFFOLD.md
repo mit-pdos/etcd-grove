@@ -111,6 +111,12 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   untouched). Exception to "one canonical spec per function", by E's ruling. **M5 exit criterion: `specCaseComp` is
   retired** (theorem A moves to the component custody and `specCase` is replaced or becomes it). Its exact text goes to
   E with M4's next merge request, before it is proved.
+- **`specCaseComp` revised, approved by E (#84, 2026-12-09), merged with proving-2's M4 (`d7ee77528d`, via `227f065310`):**
+  it is over `K : CompCustody` (`dir`/`boot`/`run`/`err`/`keeps`), with `specCase_iff_specCaseComp : specCase κ ds ↔
+  specCaseComp (CompCustody.ofSrv κ) ds := Iff.rfl` (RestartComp.lean). E counts this as an **in-place generalization of
+  `specCase`, not a second spec**, against the one-spec criterion below. The `Iff.rfl` lemma form stays for now:
+  `specCase` is NOT redefined as `specCaseComp (ofSrv κ)` yet, because `specCase` is under theorem A, which #92's pause
+  freezes. **M5 step:** redefine `specCase` as `specCaseComp (ofSrv κ)` (or retire it), then drop the lemma.
 - **M5 exit criterion: one canonical `NewServer` spec** (E, #84, approved by Upamanyu, 2026-12-09). At M5,
   `NewServer.spec` over the components is the only spec, and `specCaseComp` is its case form. Every caller uses it:
   dist, restart(N), auth, leaseN, putgetN, txnlinfaultsN, the k8s starts and `etcdstart`'s `Alloc*`. The 9 forms of
@@ -136,6 +142,15 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
     M5 nobody touches it.
 - **M5 item: `compSrvCrash.law` stays a hypothesis of `I_comp_laws`** until `specCaseComp (compK)` is proved (M5/F-C1;
   proving-2's P-C2 rev. 2).
+  - Gap 1 (coordinator-approved 2026-12-09): its arm (i) carries `⌜h.toWalA = n.a⌝ ∗ walHdlS n.γhw h` (arm (ii)'s
+    shape). `walHdlS` is persistent; the custody moves it from `compK.run` into the slot's durable arm when it writes
+    the slot at `newRaftNode` (moved, not duplicated). **Note for proving-2:** its `SW'` write right surrenders
+    `walHdlS` there.
+- **M5 item: `compSrvBorn.law`** (gap 2, ruled (b) 2026-12-09), beside `compSrvCrash.law`, owned by the slot's owner:
+  `compSrvCrash.law` without arm (iii), under the generation's birth mark (placeholder premise `Born L n`, the WAL
+  helper's `walBornG n`). Its docstring gives the discharge argument (born before the run: arm (ii) written first;
+  born in the run: `Save` only after `newRaftNode`). Not yet a hypothesis of `I_comp_crash` (its premise's name is
+  pending).
 - **M5 item: the first `Save` establishes phaseOk's pending `D ≠ ∅`.** n2os's 2′, pending only. This is the
   server-side proof's obligation, from mvcc.New's and NewAuthStore's `ForceCommit` before raft.go:276, beside
   `compKBRows.law`. The other producer is `I_comp_first`'s boot path.
@@ -170,6 +185,9 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   **M5 exit criterion: `compKBRows.law` is discharged.** That is the running server's obligation: it keeps `KBc`'s image
   facts true at each backend commit, as `srvKBF` in `srvKeepInv` does today. It is owned by whoever instantiates
   `CompP.cl`.
+  **M5 exit criterion (gap 3, coordinator-approved 2026-12-09): `compWalA_crash.law` is discharged** (a hypothesis of
+  `I_comp_crash`/`I_comp_laws`): the area `a` at the crash's new WAL names `W'` on the same roots is the member's area at
+  the next generation. Owned by whoever instantiates `CompP`.
   **M5 exit criterion (D1b, 2026-12-09): the pending phase's `D ≠ ∅` is established.** `phaseOk C (.pending md) b`
   is now `∃ D, b = .stage D ∧ D ≠ ∅` (Abs.lean). Producers: the first `Save`'s write (`unsaved → pending`,
   `raft.go:276`), from `mvcc.New`'s committed buckets (`NewStore`'s `ForceCommit`, `mvcc/kvstore.go:119-125`, and
@@ -186,6 +204,23 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   - The flip also removes a double spend at a restart. `walStoreR_handle` folded `walHandleStepK.law`'s `walHistH`
     into the born arm, while theorem A's restart chain routes the same resource to the server's `.handle` row
     (`InvCrashImage.lean:873`, `srvWalRow_filesHandle`). Under the flip, `walStoreR_handle` returns it to its caller.
+  - **Done (walarm step 2, 2026-12-09).** `walRep h`'s born arm is `walLentAt h md m ∨ closed`. The lent arm,
+    `walLentAt`, is the lent marker: `walSyncedLb … m` and `h.md = md ∧ ∃ id cid, md = walMetaEnc id cid`, with no
+    `walHistH` and no claim on the current history. `WalStore`'s docstring states finding A: while the history is lent,
+    the store's `w` keeps the value it had when it lent it. `walRep_crash` hands a lent arm back, with the crash view
+    and the next generation's tokens, as its second disjunct; `walRepR_born_crash` (`WalBornCrash.lean`) crashes it.
+    `walStoreR_handle` now returns `walHistH h (walRestartHist o.Hs) true` in its post, as does `walOpenPost`
+    (`WalRestartBootOps`), and builds the lent arm. `rnDurInvK` and theorem A's cone are unchanged: the WAL store
+    modules' importers are the robust prototype modules only (`etc/importers.py`).
+  - **Step 3 (walarm, 2026-12-09): both crash lemmas proved, no `sorry`** (`WalBornCrash.lean`).
+    - `walRepR_born_crash h W' md m E`: from `walRep_crash`'s lent residue (`walCrashWal h.W W' ∗ walLentAt h md m ∗
+      walUnlockedTok W' ∗ osCallPerm ½`), the callback `rnDurK_crash.law` takes, at
+      `Φ Hc _ := walBornC h W' md m Hc` (`walRepC {h.toWalA with W := W'} (walAbsOfHist md Hc |Hc|) ∗ ⌜m ≤ |Hc|⌝`). The
+      prefix is kept at least `max n m` (raft's mark and the store's). Non-vacuity: `walRepR_born_rnDurK` feeds it to
+      `rnDurK_crash.law` and gets `walBornC … Hc ∗ ⌜walRead Hc = some σ⌝ ∨ rnTakenK`.
+    - `walRepR_closed_crash a W' iw Hs dr ic w`: `walCrashWal a.W W' ∗ walClosedK a iw Hs dr ic w ∗ walUnlockedTok W' ∗
+      osCallPerm ½ ⊢ ∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC {a with W := W'} w'`. Its crash view has no source in the keep
+      today: the closed arm holds no `walCrashTok`, and nothing holds `walInv a.W`. That is the (A) ruling, next.
 
 ## `Abs.lean` (pure): no `sorry`
 
@@ -296,7 +331,7 @@ nothing saved, which is all bootstrap does).
 Design findings: (a) above (born by crash; adopted); `Create`'s client update used to be opened only at the commit,
 after the rename's opening had returned the token, so R1's correction also moved where it is opened.
 
-## Item 6: `SlotRealize.lean` (n4): today's slot realizes the facade; `sorry`: (4) `newServer` ((2) `boot` proved, real2)
+## Item 6: `SlotRealize.lean` (n4, n4b): today's slot realizes the facade; no `sorry` ((2) `boot` real2, (4) `newServer` ns)
 
 `I_slot C cfg id KeepB KeepBc : MemberDiskI` from today's pieces:
 - `disk`: `.fresh` = `memberFirstL` less proto's rows (`slotDiskF`); `.image w` = `memberRestart` less proto's rows, at
@@ -329,16 +364,19 @@ Proved (no `sorry`, axioms `propext`/`choice`/`Quot.sound` only, over their hypo
   and `code`'s `slotDirOf` needs the arm), then `srvKeepFirst_alloc` / `srvCrashImage_splitK` + `srvKeepRestart_alloc`,
   `idKeyFact_pfxOk`, the one-shots; the masks at `⊤ \ memberRobustN` through the components' namespaces
   (`walN_sub_robustMask`, `idClusterN_sub_robustMask`), so F9 (`memberRobustN := memberGenN`, approved) was not
-  needed. `hboot` is unused (kept until the merge with `I_slot_newServer`); the marshalling from `wp_MarshalBoot` and
-  `BootFacts`' wire facts (F8's `StartOk`).
-(real2, 2026-12-09: re-proved after R1-slot (a) and R3; `etcdBootCOff_R` 107 axioms, no `sorryAx`; `etcdBootCOff_viaSlot`
-those and `sorryAx`.)
-`sorry` (statements over the hypotheses that discharge them, in their docstrings):
-- (4) `I_slot_newServer`: `lessorSlot_allocH`, `auth.namesFresh_alloc`, `hBK` (`bootPremiseDistK_of_firstK`) / `hCrashC`
-  (`crashLawFacts_dist`), `hNSF`/`hNSC`, the post into `memberBuiltLK true` (today's step past the slot's closing).
-The bridge `etcdBootCOff_viaSlot`: theorem A's statement word for word, proved by `etcdBootCOff_R` at `I_slot` and
-`I_slot_laws` over A's own hypotheses (`hcrash` from `hF0e`/`hR` as A builds it; `memberFirst_of_share_law_holds`,
-`memberGen_boot_law_holds`, `wp_MarshalBootConfChange`; `hNSF`/`hNSC`/`hBK`/`hCrashC`).
+  needed. The marshalling from `wp_MarshalBoot` and `BootFacts`' wire facts (F8's `StartOk`); `hboot` (P3's boot law)
+  dropped from `I_slot_boot`, `I_slot_laws` and the bridge (ns).
+- (4) `I_slot_newServer` (ns, C3, 2026-12-09, n4b): by `code`'s directory state (`slotDirOf`: `.fresh` at `C.ctxs`, or
+  `.crashed w`), `slotNS_fresh` / `slotNS_crashed` (`SlotNewServer.lean`, linking: it uses `MemberCrashBoot`'s
+  `lessorSlot_allocH`, `crashLawFacts_dist`): today's `member_crash_boot` NewServer step past the slot's closing,
+  transplanted onto `code`'s rows (`srvMemberDir (.gen …)`, `srvRaftLogInv`, `srvReqIds`, `kvMember` go to the arm
+  law's precondition as they are): `lessorSlot_allocH`, `auth.namesFresh_alloc`, `hBK` (`bootPremiseDistK_of_firstK`,
+  at `code`'s key `kr`) / `hCrashC` (`crashLawFacts_dist`; `srvModeOk` from `code`), `hNSF`/`hNSC`, the post into
+  `memberBuiltLK true`.
+The bridge `etcdBootCOff_viaSlot`: theorem A's statement word for word (unchanged), proved by `etcdBootCOff_R` at
+`I_slot` and `I_slot_laws` over A's own hypotheses (`hcrash` from `hF0e`/`hR` as A builds it;
+`memberFirst_of_share_law_holds`, `wp_MarshalBootConfChange`; `hNSF`/`hNSC`/`hBK`/`hCrashC`; `Hd`, `Hcls`, `Hfips`,
+`hb`, `Hp`'s `EtcdEnv`). AXIOMS_LINE
 
 Facade changes this needed (all in `Facade.lean`/`NewServerFacade.lean`/`ThmA.lean`; ThmA still sorry-free):
 - **(3) `crash` returns `∃ γm' ds'`** (was: the same `γm`). Today's boot takes a fresh registry each generation and the
@@ -727,7 +765,7 @@ Proved:
 - `dataRecoverAbs d j` (the recovery rename `<j>.snap.db` → `db`: `db := snaps[j]`), `dataRenPend` (the rename before
   `syncDir` as a pending commit), `dataAbsCrash_ren` (its crash keeps the old `db` or the image), `dataRecoverAbs_some`,
   `dataRecoverAbs_rest`. Pure.
-- `DataN.regen c γdb γk` and its projection lemmas.
+- (`DataN.regen` removed after D2: `γdb`/`γk` are `DataG`'s; `dataBoot_born` reads the payload off `dataCarry`, D1.)
 - **`dataBoot_born L c cl d D (hdb : d.db = some D) (hD : D ≠ ∅) E`**: at `atCtxD L`,
   `dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv c.R -∗ cl.KBc D D ={E}=∗
    ∃ γdb γk γt g, isDataStore (c.regen γdb γk) cl g γt ∗ token γt ∗ dataPinNone (GName × Ino) g.γpk ∗
@@ -788,7 +826,21 @@ the closed backend and the payload's half are in the store's body, not the clien
 - Tiers: done. `slotProtoI` and the mask lemmas moved to the defs module `SlotDefs.lean` (H7, 0adbeb6082).
   `memBootImg_law_holds` takes `mvcc.api.names_nonempty.law` as a hypothesis in place of the linked
   `mvccApi_names_nonempty_law_holds` (62048e8d3e). `compImgPieces` sets `protoI := slotProtoI`.
-  (round 4) `compK`, `bootRestartK.law`, `compPK`; `newServerR_of_specCaseComp` **`sorry`** (listed: the port of `member_crash_boot`'s restart-arm glue over `specCaseComp` at `compK`; believable: today's same glue is proved over `hNSC`).
+  (round 4) `compK`, `bootRestartK.law`, `compPK`. (C2) `newServerR_of_specCaseComp` **proved**, in `robust/RestartGlue.lean`
+  (defs, no `sorry`): `member_crash_boot`'s restart-arm glue over `hSC` (`specCaseComp` at `compK n`, `γ := ρ.rd.raft.raft`),
+  `hBt` for `#Hboot`, `compCodeX`'s rows for the ids/KV/raft log; the lease mode `.none` from `memberClOk` through
+  `memberNmOk`'s `kvCongr`; `K.run` dropped; the generation `L` destructured as `member_crash_boot` does (at `⟨G, atCtx L⟩`
+  with `L` a variable the kernel's check of the lessor allocation's update ran out of memory: 342 GB, bisected). Axioms:
+  `propext`/`choice`/`Quot.sound` and the existing `promSrvMetrics` (vocabulary). (C2, P-C2 rev. 2) `compK n rows Bt SW SW'`:
+  `dir` at `.crashed` ∗ `SW n.γs`, `run` ∗ `SW' n.γs`, `keeps := true`; `compPK … srvK SW SW'` (parameters until
+  `NewServer`'s component case discharges `compSrvCrash.law`). `specCaseComp` without slot-only binders: `CompCustody.keeps`
+  (`rnWalTokLM K.keeps`), `CompCustody.ofSrv κ`, `specCase_iff_specCaseComp : specCase κ ds ↔ specCaseComp (ofSrv κ) ds`
+  (`Iff.rfl`). **One-spec criterion (#84 7558930718): met by E's ruling #84 7559884512.** `specCaseComp` over
+  `K : CompCustody` is approved as the in-place generalization of `specCase`, not a second spec: `NewServer.spec`'s case
+  form is `specCaseComp (CompCustody.ofSrv κ)`. `specCase`'s text stays as it is during #92's pause (theorem A reaches
+  it), with `specCase_iff_specCaseComp` (`Iff.rfl`) as its defining lemma; at M5 `specCase` becomes
+  `specCaseComp (CompCustody.ofSrv κ)` literally and M5 only removes the `ofSrv` instance. Proposal P-C2 (CompRN into CompRealize, `CompP.dirC` takes `n : CompRN`,
+  compKeep/compCode bind `n` for `g a γk γhw γwa`) sent to proving-3: makes code's stores and `compK`'s custody share names.
 
 ## M4-B's requests D1-D6 (n2os, branch `robust-scaffold-data5/2026-12-09`): the data component's rep
 
@@ -841,6 +893,32 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
   helper's report (arm (i) of `compSrvCrash.law` names no handle, arm (iii) is not refutable for a born member, no law
   gives `P.walA` at the next generation). The two allowed named sorries (`walRepR_born_crash`, `walRepR_closed_crash`)
   are not introduced yet.
+  - (later, 2026-12-09) The two named sorries are gone from `CompCrash.lean`: the WAL helper proved
+    `walRepR_born_crash` (the callback `rnDurK_crash.law` takes, at `walBornC`) and `walRepR_closed_crash` (crash view as
+    premise, until (A)) in `WalBornCrash.lean`, which `CompCrash` imports. `compCrash_walOpen` (proved: the open arm at
+    the run's handle, `walHdl_PS`/`walHdl_SS`, then `walRep_crash`'s two cases) is `walRep_crash`'s witness.
+- **`dataBodyCrashAt` reshaped (n2os with H7-crashbody, 2026-12-09).** The crash handler cannot give both `Js`'s whole
+  claims on `jd`/`jm` and `dataSnapNew`'s `snapDirOwnRaw`, whose path owns `jd`'s `.only [member]` and `jm`'s
+  `.only [snap]` (`NamesCoh.disj`). Now `dataSnapNew`'s directory arm is the directory's whole claim and `dataSnapOwnJ`
+  (`osInv`, the whole call permission at `callKey c.R sd`), with two new pure premises (`snapDirOf c.dd = joinPath c.dd
+  [member, snap]`, `PathFits` of the snapshot files); `dataSnapOpen` splits the path's claims out of `Js`, makes them
+  durable (`osNames_fresh_dur`, the halves the path at `½`) and calls `snapDir_split` for the slots, `db`'s claim and
+  `snapDirOwnRaw`. The fresh idle's `member/snap`-kept arm holds `jd` at `.except [member]`, `jm` at `.except [snap]` and the
+  durable spine (the claims moved into `dataIdleFresh`/`dataMemberIdle`'s arms); `dataBirthCrash` takes the spine from
+  there. `dataBody_crash` stays proved. Witness: H7-crashbody's lemmas 2 and 4 (from a born member's keep), pending.
+- **D7, done (lead's option (1), 2026-12-09).** A born store's backend is live, `dbLive D` (`Abs.lean`: the `meta`
+  bucket present; `dbLive_ne : dbLive D → D ≠ ∅`, all `dataBoot_born` uses, to refute the torn `init`). `phaseOk`'s pending
+  arm and `freshTie` are at `dbLive` (were `D ≠ ∅`, D1b); the born carry keeps `⌜d'.db = some D ∧ dbLive D⌝`; the born
+  bodies keep it (`run o`, `ropen`: `dbLive Dl ∧ dbLive Dc`; `ren j`: `dbLive Dn ∧ dbLive Ds`), and their crash cases,
+  `dataBirthCrash` and `dataCarry_born` pass it on; `dataBoot_born` lost its `D ≠ ∅` premise (so `dataBootR.law` is
+  dischargeable by it at a generic `P`). Go evidence: ledger "D7". **Producers' obligations (not written yet):**
+  (i) the first `Save`'s write (`unsaved → pending`, `phaseOk_firstWrite`): `dbLive D` of the committed backend, from
+  `mvcc.NewStore`'s `meta` bucket and `ForceCommit` (`mvcc/kvstore.go:119-125`), the M5 exit criterion above;
+  (ii) every commit into a born store (`Save`'s backend commits, `run true`'s `Dl`/`Dc` moves): `dbLive` preserved,
+  from "no commit deletes `meta`" (the backend's commit spec must expose bucket deletion, or the server's transactions'
+  specs that they delete none: only `TrimClusterFromBackend` deletes a bucket, `cluster`, and nothing calls it);
+  (iii) the restart open (`run false → ropen → run true`) and the recovery rename (`ren j`, the received image `Ds`):
+  `dbLive` of the image's data, from the image certificate (a snapshot is a backend's copy: `meta` included).
 
 ## Non-vacuity witnesses (coordinator rule, 2026-12-09; n4b, branch `robust-scaffold-witness/2026-12-09`)
 

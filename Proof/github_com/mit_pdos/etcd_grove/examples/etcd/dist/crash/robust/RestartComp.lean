@@ -73,7 +73,7 @@ def compKeepX (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.co
   letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop(memberCrash.memberClusterFacts C ∗
     ∃ (N : CompN) (n : CompRN etcdDistGF) (γt γtw γtm : GName),
-      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a⌝ ∗
+      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R⌝ ∗
       isDataStore N.c P.cl n.g γt ∗ token (GF := etcdDistGF) γt ∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(RP.Rw L n.a n.γk n.γhw w ∗ compWalLife N.γwf w))
         (token (GF := etcdDistGF) γtw) ∗ token (GF := etcdDistGF) γtw ∗
@@ -157,7 +157,7 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
   simp only [I_comp, compDisk]
   iintro #Hpp #Hcf #Hnb Hd Hp Hlc4 Hnc
   iunfold compDiskI at Hd
-  icases Hd with ⟨%N, %a, %wa, %da, %md, ⟨%hdd, %ha, %habs⟩, Hwr, Hdi, Hdc, #Hws, #Hdb, Hrest⟩
+  icases Hd with ⟨%N, %a, %wa, %da, %md, ⟨%hdd, %ha, %hR, %habs⟩, Hwr, Hdi, Hdc, #Hws, #Hdb, Hrest⟩
   icases (lc_split (n := 1) (m := 3)).1 $$ Hlc4 with ⟨Hl1, Hl3⟩
   icases (lc_split (n := 1) (m := 2)).1 $$ Hl3 with ⟨Hl1', Hl2⟩
   imod (hW L a wa N.γwf md) $$ Hwr Hws Hl1 Hnc with ⟨Hnc, %γk, %γhw, %γwa, %γtw, %o, #Hwst, Htw, Hwc⟩
@@ -187,7 +187,7 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
     · iunfold memberCrash.memberClusterFacts; iexact Hcf
     iexists N, { n0 with γs := γs }, γt, γtw, γtm
     isplitr
-    · ipureintro; exact ⟨hdd, ha⟩
+    · ipureintro; exact ⟨hdd, ha, hR⟩
     isplitr
     · iExactEq Hdst; rfl
     isplitl [Htt]
@@ -238,9 +238,11 @@ end laws
 
 /-! ## `NewServer.specCaseComp` (F-C1 option (ii), E-approved 2026-12-09: DRAFT TEXT, statement only)
 
-A transitional variant of `NewServer.specCase` beside it (its retirement is an M5 exit criterion): the same triple at
-a **component custody** in place of `SrvCustody`. Word for word `specCase` but four rows, each the component
-custody's (`CompCustody`), and the loop's keep mode fixed at `true` (`rnWalTokLM true`, `SrvCustody.keeps (.gen ..)`):
+The case form `NewServer.spec` converges to by M5 (#84 7558930718: one `NewServer` spec; `specCase`'s slot form
+retires): the same triple at a **component custody** `K : CompCustody` in place of `SrvCustody`, with no slot-only
+binder. Word for word `specCase` but five rows, each the custody's (`CompCustody`; `CompCustody.ofSrv κ` gives back
+`specCase κ` exactly, `specCase_iff_specCaseComp`, so a first start's `.fresh` case and the solo cases are custodies too):
+- `rnWalTokLM κ.keeps` ↦ `rnWalTokLM K.keeps` (the loop's keep mode: whether the custody keeps the WAL's stop claim);
 - `srvMemberDir κ γ ρ id dd ds` ↦ `K.dir γ ρ id dd ds` (the stores' client sides at the directory state: at `.crashed w`
   the WAL store's half at its saved state and the data store's at `run false`, the image's names);
 - `MemberDir.bootContract κ R cfg U γ id N dir ds` ↦ `K.boot R cfg U γ id N dir ds` (persistent: `bootstrap`'s branch
@@ -255,13 +257,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **A component custody** (F-C1 (ii)): the four rows `NewServer.specCase` reads of `SrvCustody`. -/
+/-- **A component custody** (F-C1 (ii)): the five rows `NewServer.specCase` reads of `SrvCustody`. -/
 structure CompCustody (GF : BundledGFunctors) where
   dir : SrvRaft → ReqNames → w64 → GoString → DirState → IProp GF
   boot : IProp GF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
     (w64 → List GoString) → DirState → IProp GF
   run : SrvRaft → w64 → GoString → RNNames GF → IProp GF
   err : IProp GF
+  keeps : Bool
 
 /-- **`NewServer(cfg)` at a component custody** (DRAFT for E; F-C1 (ii)): `NewServer.specCase` with `K`'s rows. -/
 abbrev NewServer.specCaseComp (K : CompCustody GF) (ds : DirState) : Prop :=
@@ -288,12 +291,27 @@ abbrev NewServer.specCaseComp (K : CompCustody GF) (ds : DirState) : Prop :=
           (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64) (A' : List EntryModel) (D' : backend.Data),
           ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧ dsStart ds A' D'⌝ ∗
           MemberDir.srvBuiltS γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
-            (rnWalTokLM true γrn (srvRAddr srv)) ∗
+            (rnWalTokLM K.keeps γrn (srvRAddr srv)) ∗
           MemberDir.srvServed srv E cfg ∗
           MemberDir.netUp γn srv id τ ∗
           MemberDir.srvLeaseRun srv E m γ.vs ds D' ∗
           srvStop.keep srv cfg E γrn γk ∗
           K.run γ id cfg.DataDir' γrn) }}
+
+/-- **A slot custody as a component custody**: `SrvCustody`'s five rows. -/
+def CompCustody.ofSrv (κ : SrvCustody GF) : CompCustody GF where
+  dir := srvMemberDir κ
+  boot := MemberDir.bootContract κ
+  run := srvDirRun κ
+  err := srvDirErr κ
+  keeps := κ.keeps
+
+/-- **`specCase` is `specCaseComp` at the slot custody's rows**: nothing of `specCase` is outside `specCaseComp`.
+`specCase`'s defining lemma until M5 (E, #84 7559884512: `specCaseComp` is `specCase`'s in-place generalization, not a
+second spec; at M5 `specCase κ ds := specCaseComp (CompCustody.ofSrv κ) ds` literally, and then `ofSrv` goes). -/
+theorem specCase_iff_specCaseComp (κ : SrvCustody GF) (ds : DirState) :
+    NewServer.specCase (GF := GF) (hG := hG) κ ds ↔ NewServer.specCaseComp (CompCustody.ofSrv κ) ds :=
+  Iff.rfl
 
 end specComp
 
@@ -319,20 +337,25 @@ abbrev ImgRowsK (GF : BundledGFunctors) := SrvRaft → ReqNames → w64 → GoSt
   `walFilesH` (M4-A, `walStoreR_alloc`), code's halves of the data store's two pins (M4-B, `dataBoot_born`), and the
   member's image rows `rows`; at `.fresh`/`.stopped`: `False` (the restart custody only);
 - `boot`: the restart branch's contract `Bt` (persistent; `bootRestartK.law` says it holds);
-- `run`: the WAL handle shot (the analogue of `srvDirRun`'s phase `.restart true true`); `err`: nothing. -/
+- `run`: the WAL handle shot (the analogue of `srvDirRun`'s phase `.restart true true`); `err`: nothing; keep mode on.
+(P-C2 rev. 2) raft's durable-state slot `CompP.srvK … n.γs`: `dir` holds code's writer at its "before `newRaftNode`" arm
+(`SW n.γs`), `run` the slot written at its "raft's durable keep" arm (`SW' n.γs`), as `srvMemberDir (.gen …)` writes
+`srvDurKeep` into `srvKeepAt`; both parameters until `NewServer`'s component case is proved (which discharges
+`compSrvCrash.law` there). -/
 def compK (n : CompRN GF) (rows : ImgRowsK GF)
     (Bt : IProp GF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
-      (w64 → List GoString) → DirImage → IProp GF) : CompCustody GF where
+      (w64 → List GoString) → DirImage → IProp GF) (SW SW' : GName → IProp GF) : CompCustody GF where
   dir γ ρ id dd ds := match ds with
     | .crashed w => iprop(⌜restartNames w.ρo ρ ∧ ¬ clusterNoSnap γ.cl⌝ ∗ (∃ x, nodeVacantA γ.cl id x) ∗
         Perennial.EtcdGrove.Robust.walRW n.γw n.γk n.γhw n.o ∗ walFilesH n.a ∗
-        rows γ ρ id dd w)
+        rows γ ρ id dd w ∗ SW n.γs)
     | _ => iprop(False)
   boot R cfg U γ id N dir ds := match ds with
     | .crashed w => Bt R cfg U γ id N dir w
     | _ => iprop(False)
-  run _ _ _ _ := iprop(∃ h : WalH GF, Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝)
+  run _ _ _ _ := iprop((∃ h : WalH GF, Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝) ∗ SW' n.γs)
   err := iprop(True)
+  keeps := true
 
 /-- **`bootstrap`'s restart branch over the stores holds** (hypothesis; M4-A's composite `bootstrapWALFromSnapshot`
 over `walStoreR` and M4-B's restart open, blocked on DataRep D1-D6): its contract `Bt` at every call shape, from the
@@ -347,7 +370,7 @@ abbrev bootRestartK.law
 end compK
 
 
-/-! ## (4)'s image arm from `specCaseComp` (round 4: statement; the glue is the listed `sorry`) -/
+/-! ## The member's parameters at the custody `compK` (the glue: `RestartGlue.lean`) -/
 
 section nsK
 
@@ -369,35 +392,14 @@ def compPK (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etc
     (dd : GoString) (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
-    (srvK : GooseLocalGS etcdDistGF → CompN → GName → IProp etcdDistGF) : CompP etcdDistGF where
+    (srvK : GooseLocalGS etcdDistGF → CompN → GName → IProp etcdDistGF)
+    (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF) : CompP etcdDistGF where
   cl := cl
   walA := walA
-  dirC L _ n ρ dsd := (compK (hG := ⟨G, atCtx L⟩) n (rows L) (Bt L)).dir ρ.rd.raft.raft ρ id dd dsd
+  dirC L _ n ρ dsd := (compK (hG := ⟨G, atCtx L⟩) n (rows L) (Bt L) (SW L) (SW' L)).dir ρ.rd.raft.raft ρ id dd dsd
   srvK := srvK
 
-/-- **(4)'s image arm from `NewServer.specCaseComp`** (`sorry`, listed: the port of `member_crash_boot`'s restart-arm
-glue, `MemberCrashBoot.lean` ~845-1180: `lessorSlot_allocH`, `auth.namesFresh_alloc`, `crashLawFacts_dist` and `Hbgo.go`
-for `bootRestartK.law`'s call shape, `envOk_intro`, `cfgOk_intro`, `netHttpOk_of_facts`/`memberNet_intro`, then the post
-into `memberBuiltLK true` with `K.run` for `srvDirRun`). Over `hSC` (`specCaseComp` at `compK`, the proof's case) and
-`hBt` (`bootRestartK.law`), and A's deployment facts as `I_slot_newServer`. -/
-theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deployment) (boot : List LogEntry)
-    (i : Nat) (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
-    (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
-    (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
-      SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
-    (Hcok : memberClOk (memberClD c d boot))
-    (Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot)
-    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
-    (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
-    (hb : receiptBound etcdDistGF ≤ etcdSteps)
-    (hSC : ∀ (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) (w : DirImage),
-      NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-        (compK (hG := ⟨G, atCtx L⟩) n (rows L) (Bt L)) (.crashed w))
-    (hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (Bt L))
-    (srvK : GooseLocalGS etcdDistGF → CompN → GName → IProp etcdDistGF) :
-    newServerR.law RP c d boot i
-      (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt srvK) := by
-  sorry
+-- `newServerR_of_specCaseComp` (M4-C2): proved in `RestartGlue.lean`.
 
 end nsK
 
