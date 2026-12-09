@@ -2,7 +2,7 @@
 
 **PROTOTYPE (issue #92, M4-B; branch `robust-m4-data/2026-12-09`, not for landing).** The data component's restart:
 the born store allocated at the next generation from the crash law's born output (`dataBoot_born`), the pieces of the
-restart open the component can prove without the Go calls (`dataPin_setPk`: the commit invariant's pin set in the
+restart open the component can prove without the Go calls (`dataPin_addPk`: the commit invariant registered in the
 handles' registry; `dataRunOpen_split`: `run false`'s closed file and payload lent to the open, `run true` rebuilt from
 the open's keep; the recovery rename's abstract step, `dataRecoverAbs`, and its crash, `dataAbsCrash_ren`), and the
 image fact at the end (`dataImageOk`, `imageOk_of_certs` keeping the payload). Defs tier: no Go call is proved here.
@@ -15,7 +15,8 @@ Findings for the lead (`robust/SCAFFOLD.md`, section "M4-B"):
 - `run false`'s file was `fileHoldsMDur`, which the crash-mode `Open` cannot take (D3, 2026-12-09: now
   `fileHoldsMDurS`); the crash leaves `dataBkLeft` (`S ∨ CI`), so `dataBoot_born` takes `D ≠ ∅` to refute the torn-`init`
   arm (the settled arm `C` gives `S`, `fileHoldsMDurC_S`);
-- `run false` holds no half of the `γpk` pin, so the open cannot set it: `dataBoot_born` hands that half to the caller;
+- `run false` held no half of the `γpk` pin, so the open could not set it (D4, 2026-12-09: the pins are registries, a
+  pin per open, `dataPin_addPk` registers the open's handle; `dataBoot_born` hands out no pin half);
 - `DataPh` has no sub-state for a restart open in flight (the crash-mode open's record from its commit point to the
   commit invariant, `bkOpenRow`) nor for the recovery's stopped/renamed backend (`bkRenRow`); without them the
   restart open cannot be a component spec over `isDataStore`.
@@ -99,7 +100,6 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       iprop(dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv (L := atCtxD L) c.R ={E}=∗
       ∃ (γt : GName) (g : DataG),
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d ∗
-        dataPinNone (GName × Ino) g.γpk ∗ dataPinNone (Ino × backend.Data) g.γpr ∗
         dataBorn c.γf ∗ (∃ x : Nat, monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
         ([∗map] i ↦ _Ds ∈ d.snaps, snapSaved c.γd i))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -151,21 +151,14 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   imod dghostVar_persist γk' 1 (some i0 : Option Ino) $$ Hk with #Hk
   imod dghostVar_alloc (GF := GF) (some γk : Option GName) with ⟨%γps, Hps⟩
   imod dghostVar_persist γps 1 (some γk : Option GName) $$ Hps with #Hps
-  imod dghostVar_alloc (GF := GF) (none : Option (Ino × backend.Data)) with ⟨%γpr, Hpr⟩
-  icases dghostVar_split γpr (none : Option (Ino × backend.Data)) (DFrac.own (1 : Qp).half)
-    (DFrac.own (1 : Qp).half) $$ [Hpr] with ⟨Hpr1, Hpr2⟩
-  · rw [DFrac.op_own, Qp.half_add_half]; iexact Hpr
-  imod dghostVar_alloc (GF := GF) (none : Option (GName × Ino)) with ⟨%γpk, Hpk⟩
-  icases dghostVar_split γpk (none : Option (GName × Ino)) (DFrac.own (1 : Qp).half)
-    (DFrac.own (1 : Qp).half) $$ [Hpk] with ⟨Hpk1, Hpk2⟩
-  · rw [DFrac.op_own, Qp.half_add_half]; iexact Hpk
-  imod token_alloc (GF := GF) with ⟨%γo, -⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Ino × backend.Data × GName) with ⟨%γpr, Hpr⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName × Ino) with ⟨%γpk, Hpk⟩
   imod token_alloc (GF := GF) with ⟨%γt, Htt⟩
   imod ghostVar_alloc (GF := GF) d with ⟨%γa, Ha⟩
   icases ghostVar_split_half γa (1 : Qp) d $$ Ha with ⟨Ha1, Ha2⟩
-  let g : DataG := ⟨γps, γpr, γpk, γo, γk', γdb, γa⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa⟩
   -- the handles' registry
-  imod inv_alloc dataHN E (dataHB c cl g) $$ [Hpr1 Hpk1] with #Hreg
+  imod inv_alloc dataHN E (dataHB c cl g) $$ [Hpr Hpk] with #Hreg
   · inext
     iunfold dataHB
     isplitr
@@ -174,9 +167,13 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       · iunfold dataPin; iexact Hps
       iunfold snapHandle; iexists γl, γh
       iexact Hinv
-    isplitl [Hpr1]
-    · iunfold pinSlot; ileft; iunfold dataPinNone; iexact Hpr1
-    · iunfold pinSlot; ileft; iunfold dataPinNone; iexact Hpk1
+    isplitl [Hpr]
+    · iunfold dataReg; iexists 0, ∅; iframe Hpr
+      isplitr; · ipureintro; intro k _; rfl
+      iapply BigSepM.bigSepM_empty.2; iempintro
+    · iunfold dataReg; iexists 0, ∅; iframe Hpk
+      isplitr; · ipureintro; intro k _; rfl
+      iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
     $$ [Hx Hsp Hdn Hf HKB Hdb1 Hdb2 Htk HS Ha1] with #Hst
@@ -217,10 +214,6 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     iunfold dataH
     isplitr; · iexact Hsi
     iexact Hreg
-  isplitl [Hpk2]
-  · iunfold dataPinNone; iexact Hpk2
-  isplitl [Hpr2]
-  · iunfold dataPinNone; iexact Hpr2
   iexists x
   iframe Hxlb
   ipureintro; exact hxD
@@ -235,39 +228,27 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
-/-- **The open's commit invariant pinned** (the restart open's last ghost step): code's half of `γpk`'s pin (from
-`dataBoot_born`) and the commit invariant `bkHandle c cl x` the open made set the registry's slot at `x`; the pin is
-what `run true`'s `dataBkOpen` holds. The registry is opened with a later credit, outside any `osAUnc` update. -/
-theorem dataPin_setPk (c : DataN) (cl : DataCl GF) (g : DataG) (x : GName × Ino) :
-    ⊢ £ 1 -∗ dataH c cl g -∗ dataPinNone (GName × Ino) g.γpk -∗ bkHandle c cl g x ={⊤}=∗ dataPin g.γpk x := by
-  iintro Hc #HH Hmine #Hbk
+/-- **The open's commit invariant pinned** (the restart open's last ghost step; D4, 2026-12-09: registered, a pin per
+open, until then one-shot from code's half): the commit invariant `bkHandle c cl g x` the open made is registered in
+the registry `γpk`; the pin is what `run true`'s `dataBkOpen` holds. The registry is opened with a later credit, outside
+any `osAUnc` update. -/
+theorem dataPin_addPk (c : DataN) (cl : DataCl GF) (g : DataG) (x : GName × Ino) :
+    ⊢ £ 1 -∗ dataH c cl g -∗ bkHandle c cl g x ={⊤}=∗ dataPinK g.γpk x := by
+  iintro Hc #HH #Hbk
   iunfold dataH at HH
   icases HH with ⟨-, #Hreg⟩
   iinv Hreg with Hrb Hclose
   imod lc_fupd_elim_later $$ Hc Hrb with Hrb
   iunfold dataHB at Hrb
   icases Hrb with ⟨Hps, Hpr, Hpk⟩
-  iunfold pinSlot at Hpk
-  icases Hpk with (Hn | ⟨%y, #Hpy, -⟩)
-  · iunfold dataPinNone at Hmine Hn
-    imod dghostVar_update_halves (some x) g.γpk none none $$ Hmine Hn with ⟨H1, H2⟩
-    imod dghostVar_persist g.γpk _ (some x) $$ H1 with #H1
-    imod Hclose $$ [Hps Hpr] with -
-    · inext
-      iunfold dataHB
-      iframe Hps Hpr
-      iunfold pinSlot
-      iright; iexists x
-      iunfold dataPin
-      iframe H1 Hbk
-    imodintro
-    iunfold dataPin
-    iexact H1
-  · iexfalso
-    iunfold dataPin at Hpy
-    iunfold dataPinNone at Hmine
-    icases dghostVar_agree g.γpk _ _ _ _ $$ Hpy Hmine with %h
-    cases h
+  imod dataReg_add g.γpk (bkHandle c cl g) x $$ [Hpk] with ⟨Hpk, #Hpin⟩
+  · iframe Hpk Hbk
+  imod Hclose $$ [Hps Hpr Hpk] with -
+  · inext
+    iunfold dataHB
+    iframe Hps Hpr Hpk
+  imodintro
+  iexact Hpin
 
 /-- **`run false`'s closed backend, lent to the open**: the body at `run false` is the closed file with its payload
 (`dataBkClosed`, the open's file input and the commit invariant's initial content) and a rest that, given the open's

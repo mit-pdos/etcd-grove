@@ -28763,4 +28763,8 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `dataBirthCrash.law` proved. Producers of the new `phaseOk`: the first `Save`'s write (`unsaved → pending`, from
   `mvcc.New`'s committed buckets; server side, as `compKBRows.law`) and I_comp_first's boot path. Decision: the lead,
   2026-12-09 (option 2', pending only; (A) `placed` dropped).
+- **D4 (a pin per generation, not per open).** Defect: `γpk`/`γpr` were one-shots set once per generation, and the
+  record's token `γo` was per generation, but a restart opens the backend more than once (the crash-mode open, the
+  recovery's open of the renamed snapshot). Change: registries (`dataReg`, pins `dataPinK`), the token in the record's
+  pinned value; `dataPin_addPk`; no pin half held by code or bodies.
 - **Decision:** prototype on the scaffold branch for #92 M4 (lead, 2026-12-09).

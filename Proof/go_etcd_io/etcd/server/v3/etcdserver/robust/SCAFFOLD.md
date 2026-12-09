@@ -709,3 +709,9 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
   carry it. `dataDbLeftAt`'s `blank` arm holds `fileHoldsMDurS` (was `fileHoldsMDur`): `dbKeepF_crashD` and the
   `opened`/`moved` crashes give it (`fileHoldsMDurC_S`). `dataBirthCrash` (DataCrash.lean, proved: `dataBirthCrash.law`'s
   discharge, premise `phaseOk (.pending md) b`, no `bornCerts`) and its helper `osSpineDur_settled_cons`.
+- **D4, done.** The pins `γpr` (crash-mode open records) and `γpk` (commit invariants) are registries (`dataReg`: a
+  ghost map from keys below a counter to pinned values, each with its handle; `dataPinK γ x`, persistent, the pin of one
+  open; `dataReg_lookup`, `dataReg_add`, `dataReg_alloc`). The record's token moves into its pinned value
+  (`recHandle` at `(i0, D, γo)`, `DataG.γo` gone): a token per open. The `first`/`opened` bodies hold no pin half;
+  `dataPin_setPk` is `dataPin_addPk` (registers the open's commit invariant, no code half); `dataBoot_born` allocates
+  empty registries and hands out no pin half (RestartComp's `compK` row drops the two `dataPinNone`).

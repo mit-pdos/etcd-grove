@@ -326,8 +326,6 @@ def compK (n : CompRN GF) (rows : ImgRowsK GF)
   dir γ ρ id dd ds := match ds with
     | .crashed w => iprop(⌜restartNames w.ρo ρ ∧ ¬ clusterNoSnap γ.cl⌝ ∗ (∃ x, nodeVacantA γ.cl id x) ∗
         Perennial.EtcdGrove.Robust.walRW n.γw n.γk n.γhw n.o ∗ walFilesH n.a ∗
-        Perennial.EtcdGrove.Robust.dataPinNone (GName × Fs.Ino) n.g.γpk ∗
-        Perennial.EtcdGrove.Robust.dataPinNone (Fs.Ino × backend.Data) n.g.γpr ∗
         rows γ ρ id dd w)
     | _ => iprop(False)
   boot R cfg U γ id N dir ds := match ds with

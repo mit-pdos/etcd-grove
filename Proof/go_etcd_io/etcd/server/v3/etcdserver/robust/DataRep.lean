@@ -257,13 +257,13 @@ structure DataN where
 
 /-- **A generation's names** (allocated per generation `L`): the pins of the handles (P4), one-shots over the names of
 the tokens and inodes the handles are at: the snapshot directory's invariant (`γps`: its token's name), the
-crash-mode open's record (`γpr`: the file and data it was opened at; its token is `γo`) and the backend's commit
-invariant (`γpk`: its token's name and the file). -/
+crash-mode open's record (`γpr`: the file and data it was opened at, and its token's name) and the backend's commit
+invariant (`γpk`: its token's name and the file): registries, a pin per open (D4, 2026-12-09; until then one-shots, one
+per generation, with the record's token `γo` per generation). -/
 structure DataG where
   γps : GName
   γpr : GName
   γpk : GName
-  γo : GName
   /-- (D2, 2026-12-09) the backend file's one-shot (today's `γk`): per generation, as a crash carries neither it nor
   the inode it names (a recovery rename moves `db` to a new inode) -/
   γk : GName
@@ -455,22 +455,81 @@ instance dataPin_persistent {A : Type} [Pos.Countable A] (γp : GName) (x : A) :
 def dataPinNone (A : Type) [Pos.Countable A] (γp : GName) : IProp GF :=
   dghostVar γp (DFrac.own (1 : Qp).half) (none : Option A)
 
+/-- (D4, 2026-12-09) **A registry's pin** (persistent): `x` registered at some key of the registry `γ`, so its handle
+is in the registry for good (`dataReg_lookup`). One per open: an open registers its own (`dataReg_add`). -/
+def dataPinK {A : Type} [Pos.Countable A] (γ : GName) (x : A) : IProp GF := iprop(∃ k : Nat, k ↪[γ]□ x)
+
+instance dataPinK_persistent {A : Type} [Pos.Countable A] (γ : GName) (x : A) :
+    Persistent (dataPinK (GF := GF) γ x) := by
+  unfold dataPinK; infer_instance
+
+instance dataPinK_timeless {A : Type} [Pos.Countable A] (γ : GName) (x : A) : Timeless (dataPinK (GF := GF) γ x) := by
+  unfold dataPinK; infer_instance
+
+/-- (D4) **A registry of handles** (the handles' registry's slots for the per-open handles): every registered `x`
+(keys below `n`) has its handle. Only grows. -/
+def dataReg {A : Type} [Pos.Countable A] (γ : GName) (H : A → IProp GF) : IProp GF :=
+  iprop(∃ (n : Nat) (M : GMap Nat A), ⌜∀ k, n ≤ k → M !! k = none⌝ ∗ ghostMapAuth γ 1 M ∗ [∗map] _k ↦ x ∈ M, H x)
+
+/-- A registered handle, read (the registry kept). -/
+theorem dataReg_lookup {A : Type} [Pos.Countable A] (γ : GName) (H : A → IProp GF) [∀ x, Persistent (H x)] (x : A) :
+    dataReg γ H ∗ dataPinK γ x ⊢ dataReg γ H ∗ H x := by
+  unfold dataReg dataPinK
+  iintro ⟨⟨%n, %M, %hn, Ha, #Hm⟩, ⟨%k, #Hk⟩⟩
+  icombine Ha Hk gives %hl
+  ihave #Hx := (BigSepM.bigSepM_lookup (Φ := fun (_ : Nat) (v : A) => H v) hl) $$ Hm
+  iframe Hx
+  iexists n, M
+  iframe Ha Hm
+  ipureintro; exact hn
+
+/-- A handle registered (its pin made). -/
+theorem dataReg_add {A : Type} [Pos.Countable A] (γ : GName) (H : A → IProp GF) (x : A) :
+    ⊢ dataReg γ H ∗ H x ==∗ dataReg γ H ∗ dataPinK γ x := by
+  unfold dataReg dataPinK
+  iintro ⟨⟨%n, %M, %hn, Ha, Hm⟩, Hx⟩
+  imod ghost_map_insert_persist n x (hn n (Nat.le_refl n)) $$ Ha with ⟨Ha, #Hk⟩
+  imodintro
+  isplitl [Ha Hm Hx]
+  · iexists n + 1, <[n := x]> M
+    iframe Ha
+    isplitr
+    · ipureintro
+      intro k hk
+      rw [GMap.lookup_insert_ne _ _ (by omega)]
+      exact hn k (by omega)
+    iapply (BigSepM.bigSepM_insert (Φ := fun (_ : Nat) (v : A) => H v) (hn n (Nat.le_refl n))).2
+    iframe Hx Hm
+  · iexists n; iexact Hk
+
+/-- An empty registry. -/
+theorem dataReg_alloc {A : Type} [Pos.Countable A] (H : A → IProp GF) : ⊢ |==> ∃ γ, dataReg (GF := GF) γ H := by
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := A) with ⟨%γ, Ha⟩
+  imodintro
+  iexists γ
+  unfold dataReg
+  iexists 0, ∅
+  iframe Ha
+  isplitr
+  · ipureintro; intro k _; rfl
+  iapply BigSepM.bigSepM_empty.2; iempintro
+
 /-- **The first start's opened `db`** (`dbOpenF`'s content, without (O4) and `γc`), the body's part: the name `db`
-pending at the record's inode `i0` against the snapshot directory's claim, the record's pin at `(i0, D)` with its
-crashed side's token `γo` (the record itself is a handle, `dataHB`), two later credits for the record's crash law,
-and the one-shot shot at `i0`. -/
+pending at the record's inode `i0` against the snapshot directory's claim, the record's pin at `(i0, D, γo)` with its
+crashed side's token `γo` (the record itself is a handle, `dataHB`; D4: the token per open), two later credits for
+the record's crash law, and the one-shot shot at `i0`. -/
 def dataDbOpened (c : DataN) (g : DataG) (ms : DataSub) (n : Nat) (i0 : Ino) (D : backend.Data) : IProp GF :=
   match ms with
   | some (_, _, some (js, hs)) =>
       iprop(⌜(∃ c, theFs GF = some c) ∧ ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y) →
           pendNamed i0 (hs.valAfter js K go!"db")⌝ ∗
-        dataPin g.γpr (i0, D) ∗ token g.γo ∗ £ 1 ∗ £ 1 ∗ dghostVar g.γk DFrac.discard (some i0))
+        ∃ γo : GName, dataPinK g.γpr (i0, D, γo) ∗ token γo ∗ £ 1 ∗ £ 1 ∗ dghostVar g.γk DFrac.discard (some i0))
   | _ => iprop(False)
 
 /-- **The backend's keep, open**, the body's part: the commit invariant's pin at its token's name `γt` and the file
 `i0` (the invariant itself is a handle), the token, a later credit for the crash handler. -/
 def dataBkOpen (g : DataG) (i0 : Ino) : IProp GF :=
-  iprop(∃ γt : GName, dataPin g.γpk (γt, i0) ∗ token γt ∗ £ 1)
+  iprop(∃ γt : GName, dataPinK g.γpk (γt, i0) ∗ token γt ∗ £ 1)
 
 /-- **The backend's keep, closed** (`KeepBc`'s content): the durable file `Close` left, settled (`fileHoldsMDurS`:
 what a crash leaves, `fileHoldsMDurS_crash`, and what the crash-mode `Open` takes; D3, 2026-12-09, was
@@ -525,12 +584,12 @@ instance snapHandle_persistent (c : DataN) (cl : DataCl GF) (γk : GName) :
     Persistent (snapHandle (GF := GF) c cl γk) := by
   unfold snapHandle; infer_instance
 
-/-- The crash-mode open's record at `(i0, D)`, its token `γo` (`bkRecTok`'s record). -/
-def recHandle (c : DataN) (cl : DataCl GF) (g : DataG) (x : Ino × backend.Data) : IProp GF :=
+/-- The crash-mode open's record at `(i0, D)`, its token `γo` (`bkRecTok`'s record; `x = (i0, D, γo)`). -/
+def recHandle (c : DataN) (cl : DataCl GF) (g : DataG) (x : Ino × backend.Data × GName) : IProp GF :=
   iprop(∃ (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout : GName)
-      (P : BParams) (W Pk : BNames → IProp GF), bkRecAt x.1 x.2 (dataKB g cl) IC Out gic gout g.γo P W Pk)
+      (P : BParams) (W Pk : BNames → IProp GF), bkRecAt x.1 x.2.1 (dataKB g cl) IC Out gic gout x.2.2 P W Pk)
 
-instance recHandle_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (x : Ino × backend.Data) :
+instance recHandle_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (x : Ino × backend.Data × GName) :
     Persistent (recHandle (GF := GF) c cl g x) := by
   unfold recHandle; infer_instance
 
@@ -548,10 +607,11 @@ instance bkHandle_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (x : GName
 def pinSlot {A : Type} [Pos.Countable A] (γp : GName) (H : A → IProp GF) : IProp GF :=
   iprop(dataPinNone A γp ∨ ∃ x : A, dataPin γp x ∗ H x)
 
-/-- **The handles' registry** (P4): the three pinned handles. Opened only to read a set handle (a later credit), never
-inside an `osAUnc`-shaped update. -/
+/-- **The handles' registry** (P4): the snapshot directory's pinned handle, and (D4) the registries of the crash-mode
+opens' records and of the backends' commit invariants, a pin per open. Opened only to read or add a handle (a later
+credit), never inside an `osAUnc`-shaped update. -/
 def dataHB (c : DataN) (cl : DataCl GF) (g : DataG) : IProp GF :=
-  iprop(pinSlot g.γps (snapHandle c cl) ∗ pinSlot g.γpr (recHandle c cl g) ∗ pinSlot g.γpk (bkHandle c cl g))
+  iprop(pinSlot g.γps (snapHandle c cl) ∗ dataReg g.γpr (recHandle c cl g) ∗ dataReg g.γpk (bkHandle c cl g))
 
 /-- The handles' namespace. -/
 def dataHN : Namespace := nroot.@"robustDataH"
@@ -572,14 +632,12 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
   | .first => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data) (b : DbFresh),
       ⌜dataFirstTie d Dd ∧ dataGoneTie jd cd ms n d ∧ freshTie cl.C d b⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
       dataKBLeft cl d ∗ monoNatAuthOwn c.γix 1 0 ∗
-      dataDirs c false blank jd cd ms n Dd ∗ dataDbFirst c g blank ms n Dd ∗ dataSnapsB c g (DataSub.snapMade ms) d ∗
-      dataPinNone (Ino × backend.Data) g.γpr ∗ dataPinNone (GName × Ino) g.γpk)
+      dataDirs c false blank jd cd ms n Dd ∗ dataDbFirst c g blank ms n Dd ∗ dataSnapsB c g (DataSub.snapMade ms) d)
   | .opened => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (i0 : Ino) (Dl Dc : backend.Data) (b : DbFresh) (x : Nat),
       ⌜dataDbTie d Dl Dc ∧ dataGoneTie jd cd ms n d ∧ freshTie cl.C d b ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc⌝ ∗
       dataFresh c.γf (1 : Qp).half b ∗ monoNatAuthOwn c.γix 1 x ∗ dataDirs c false blank jd cd ms n Dd ∗
-      dataDbOpened c g ms n i0 Dd ∗ ghostVar g.γdb (1 : Qp).half (Dl, Dc) ∗ dataSnapsB c g true d ∗
-      dataPinNone (GName × Ino) g.γpk)
+      dataDbOpened c g ms n i0 Dd ∗ ghostVar g.γdb (1 : Qp).half (Dl, Dc) ∗ dataSnapsB c g true d)
   | .moved => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (J i0 : Ino) (Dl Dc : backend.Data) (b : DbFresh) (x : Nat),
       ⌜dataDbTie d Dl Dc ∧ freshTie cl.C d b ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗

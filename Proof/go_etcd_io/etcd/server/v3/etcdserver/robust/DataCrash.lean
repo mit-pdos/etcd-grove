@@ -304,7 +304,7 @@ theorem dataHB_snap (c : DataN) (cl : DataCl GF) (g : DataG) (γk : GName) :
 
 /-- The backend's commit invariant at its pin, read from the registry (a later credit). -/
 theorem dataHB_bk (c : DataN) (cl : DataCl GF) (g : DataG) (y : GName × Ino) :
-    ⊢ £ 1 -∗ dataH c cl g -∗ dataPin g.γpk y ={⊤}=∗ bkHandle c cl g y := by
+    ⊢ £ 1 -∗ dataH c cl g -∗ dataPinK g.γpk y ={⊤}=∗ bkHandle c cl g y := by
   iintro Hc #HH #Hpin
   iunfold dataH at HH
   icases HH with ⟨-, #Hreg⟩
@@ -312,29 +312,17 @@ theorem dataHB_bk (c : DataN) (cl : DataCl GF) (g : DataG) (y : GName × Ino) :
   imod lc_fupd_elim_later $$ Hc Hrb with Hrb
   iunfold dataHB at Hrb
   icases Hrb with ⟨Hps, Hpr, Hpk⟩
-  iunfold pinSlot at Hpk
-  icases Hpk with (Hn | ⟨%x, #Hpx, #Hsx⟩)
-  · iexfalso
-    iunfold dataPin at Hpin
-    iunfold dataPinNone at Hn
-    icases dghostVar_agree g.γpk _ _ _ _ $$ Hpin Hn with %h
-    cases h
-  · iunfold dataPin at Hpin Hpx
-    icases dghostVar_agree g.γpk _ _ _ _ $$ Hpin Hpx with %h
-    obtain rfl := Option.some.inj h
-    imod Hclose $$ [Hps Hpr] with -
-    · inext
-      iunfold dataHB
-      iframe Hps Hpr
-      iunfold pinSlot
-      iright; iexists y
-      iunfold dataPin
-      iframe Hpx Hsx
-    imodintro; iexact Hsx
+  ihave ⟨Hreg', #Hx⟩ := dataReg_lookup g.γpk (bkHandle c cl g) y $$ [Hpk Hpin]
+  · iframe Hpk Hpin
+  imod Hclose $$ [Hps Hpr Hreg'] with -
+  · inext
+    iunfold dataHB
+    iframe Hps Hpr Hreg'
+  imodintro; iexact Hx
 
 /-- (ps2-f0e) The crash-mode open's record at its pin, read from the registry (a later credit). -/
-theorem dataHB_rec (c : DataN) (cl : DataCl GF) (g : DataG) (y : Ino × backend.Data) :
-    ⊢ £ 1 -∗ dataH c cl g -∗ dataPin g.γpr y ={⊤}=∗ recHandle c cl g y := by
+theorem dataHB_rec (c : DataN) (cl : DataCl GF) (g : DataG) (y : Ino × backend.Data × GName) :
+    ⊢ £ 1 -∗ dataH c cl g -∗ dataPinK g.γpr y ={⊤}=∗ recHandle c cl g y := by
   iintro Hc #HH #Hpin
   iunfold dataH at HH
   icases HH with ⟨-, #Hreg⟩
@@ -342,25 +330,13 @@ theorem dataHB_rec (c : DataN) (cl : DataCl GF) (g : DataG) (y : Ino × backend.
   imod lc_fupd_elim_later $$ Hc Hrb with Hrb
   iunfold dataHB at Hrb
   icases Hrb with ⟨Hps, Hpr, Hpk⟩
-  iunfold pinSlot at Hpr
-  icases Hpr with (Hn | ⟨%x, #Hpx, #Hsx⟩)
-  · iexfalso
-    iunfold dataPin at Hpin
-    iunfold dataPinNone at Hn
-    icases dghostVar_agree g.γpr _ _ _ _ $$ Hpin Hn with %h
-    cases h
-  · iunfold dataPin at Hpin Hpx
-    icases dghostVar_agree g.γpr _ _ _ _ $$ Hpin Hpx with %h
-    obtain rfl := Option.some.inj h
-    imod Hclose $$ [Hps Hpk] with -
-    · inext
-      iunfold dataHB
-      iframe Hps Hpk
-      iunfold pinSlot
-      iright; iexists y
-      iunfold dataPin
-      iframe Hpx Hsx
-    imodintro; iexact Hsx
+  ihave ⟨Hreg', #Hx⟩ := dataReg_lookup g.γpr (recHandle c cl g) y $$ [Hpr Hpin]
+  · iframe Hpr Hpin
+  imod Hclose $$ [Hps Hpk Hreg'] with -
+  · inext
+    iunfold dataHB
+    iframe Hps Hpk Hreg'
+  imodintro; iexact Hx
 
 end handles
 
@@ -551,11 +527,11 @@ with the payload; the payload's `γdb` half agrees with the body's, and the cras
 `fileHoldsMDurC_crash`) leaves the file at the durable data or the pending commit's. The client's payload is kept at the
 data the crash left (D1b, `KBat`; until then dropped). -/
 theorem dataRec_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dx : List Ino) (tt : Bool)
-    (V' : Hist) (c : DataN) (cl : DataCl GF) (g : DataG) (i0 J : Ino) (Dd Dl Dc : backend.Data)
+    (V' : Hist) (c : DataN) (cl : DataCl GF) (g : DataG) (i0 J : Ino) (Dd Dl Dc : backend.Data) (γo : GName)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll)
     (hent : V'.now.entry J go!"db" = some (.file i0)) (hi : i0 ∉ Dx) :
     ⊢ £ 1 -∗ £ 1 -∗ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗ dataH (hG := ⟨G, atCtxD L⟩) c cl g -∗
-      dataPin (hG := ⟨G, atCtxD L⟩) g.γpr (i0, Dd) -∗ token (GF := GF) g.γo -∗
+      dataPinK (hG := ⟨G, atCtxD L⟩) g.γpr (i0, Dd, γo) -∗ token (GF := GF) γo -∗
       ghostVar (GF := GF) g.γdb (1 : Qp).half (Dl, Dc) -∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
       ∃ D' : backend.Data, ⌜D' = Dl ∨ D' = Dc⌝ ∗ bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i0 D' ∗
@@ -563,10 +539,10 @@ theorem dataRec_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
   iintro Hc Hl1 Hl2 #Hcr #HH #Hpin Htok Hγ Hr
-  imod dataHB_rec c cl g (i0, Dd) $$ Hc HH Hpin with #Hrh
+  imod dataHB_rec c cl g (i0, Dd, γo) $$ Hc HH Hpin with #Hrh
   iunfold recHandle at Hrh
   icases Hrh with ⟨%IC, %Out, %gic, %gout, %P, %W, %Pk, #Hra⟩
-  imod backend.bkRecTok_crash i0 Dd (dataKB g cl) g.γo $$ [Htok Hl1 Hl2] with Hbody
+  imod backend.bkRecTok_crash i0 Dd (dataKB g cl) γo $$ [Htok Hl1 Hl2] with Hbody
   · iframe Hcr Hl1 Hl2
     iunfold backend.bkRecTok
     iexists IC, Out, gic, gout, P, W, Pk
@@ -654,7 +630,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
   simp only [dataBodyAt]
   iintro Hr #Hcr - Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb
-  icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, HKL, Hix, Hdirs, Hdb, Hsnaps, -, -⟩
+  icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, HKL, Hix, Hdirs, Hdb, Hsnaps⟩
   obtain ⟨hft, hgone, hfrt⟩ := htie
   iunfold dataDirs at Hdirs
   icases Hdirs with ⟨%hdirs, Hcd, Hsub, #Hlb, -⟩
@@ -908,7 +884,7 @@ content (`memberFirstCrashF0e.law` is `moved`'s); the main tree's counterpart is
 through `dbStep_false` and `dataLeft0_crash`). Route (A)'s claims as `first`'s (`crashRest_region'` over `dataClA`,
 the probes' files `touch_crash`); a crash losing `member`, `member/snap` or the pending name `db` leaves the abstract
 `db` empty (the body's `dataGoneTie`); one keeping `db` keeps it at the record's inode (`pendNamed`), and the record's
-crash (`dataRec_crash`: `recHandle` at the pinned `(i0, Dd)`, the token `g.γo`, the body's two credits) leaves the file
+crash (`dataRec_crash`: `recHandle` at the pinned `(i0, Dd, γo)`, the token `γo`, the body's two credits) leaves the file
 at the durable data or the pending commit's, which `dataSnapDbIdle` admits at `blank = true` (as `moved`); the snapshot
 directory's crash from its pinned handle (`dataSnap_crash`). -/
 theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := by
@@ -918,7 +894,7 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
   subst hSc
   simp only [dataBodyAt]
   iintro Hr #Hcr - Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb
-  icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b, %x, %htie, Hfr, Hix, Hdirs, Hop, Hγ, Hsnaps, -⟩
+  icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b, %x, %htie, Hfr, Hix, Hdirs, Hop, Hγ, Hsnaps⟩
   obtain ⟨hdbt, hgone, hfrt, hx1, hx2⟩ := htie
   have hx : x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc := ⟨hx1, hx2⟩
   iunfold dataDirs at Hdirs
@@ -1037,7 +1013,7 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
     · exact hD jd hrd i h js _ tDs
   -- the opened `db`: the name pending at the record's inode
   isimp only [dataDbOpened] at Hop
-  icases Hop with ⟨%hop, #Hpin, Htok, Hl1, Hl2, -⟩
+  icases Hop with ⟨%hop, %γo, #Hpin, Htok, Hl1, Hl2, -⟩
   have hpn := hop.2 K hKs
   -- the new generation's claims on `member/snap`
   iunfold dataSnapNew at Hsn
@@ -1066,7 +1042,7 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
       rw [List.nil_append]; iexact Hr
     · have hent : V'.now.entry js go!"db" = some (.file i0) := by rw [eS]; exact hf0
       have hi0 : i0 ∉ D2 ++ (D1 ++ D) := fun hm => hDdb i0 hm hent
-      imod dataRec_crash Q L L' (D2 ++ (D1 ++ D)) tt V' c cl g i0 js Dd Dl Dc hQ nec hent hi0
+      imod dataRec_crash Q L L' (D2 ++ (D1 ++ D)) tt V' c cl g i0 js Dd Dl Dc γo hQ nec hent hi0
         $$ Hc1 Hl1 Hl2 Hcr HH Hpin Htok Hγ Hr with ⟨%D', %hD', Hfile, HKc, Hr⟩
       obtain ⟨d', hc, hp', hdd, hsn⟩ := bk_out hdbt hD'
       imodintro
