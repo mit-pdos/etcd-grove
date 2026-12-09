@@ -26873,12 +26873,16 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Evidence:** the fsync(2) man page (Linux man-pages, NOTES/DESCRIPTION); scope `/shared/tmp/zeldovich-proving-3/fsdir/scope.md`.
   Users of the promise: bbolt `Open` (never syncs the directory: library, the caller's job), the examples etcdapi and netscw
   (`Server` opens `dir/db` and never syncs `dir`: a bug in our examples, fixed by a `syncDir` after `bolt.Open`). etcd's
-  first boot does not need it: `wal.Create`'s `Fsync(pdir)`, after `bootstrapBackend` created `db`, commits every logged
-  operation (`DirSync`, commit-all, kept as a configuration-C assumption by the PI's "only disclaimed" decision, 2026-12-09).
+  first boot relies on it under fsync(2) (`wal.Create`'s `Fsync(pdir)` syncs `member/`, not `member/snap/`; it covers
+  `member/snap/db` only under C's `DirSync` commit-all): fixed in the goosed fork, `ffcd2bf` (`bootstrapBackend` syncs
+  `member/snap` after `OpenBackend` creates the file), on the coordinator's call; its proofs follow the pin bump.
 - **Change (before → after):** `Fsync` success: `(st.setFile …).commitCreated d.ino` → `st.setFile …` (data and size only).
   `FsyncCommit.lean`, `osCommitted`, `γcs`, `crashRest_regionX'` deleted. `syscall.Fdatasync.spec`,
   `Fdatasync.specCrashILARC`, `fdatasync.spec`: the `osCreatedAtO i xo` pre and `osCommittedO xo` post dropped (weaker post).
   `bbolt.Open.spec`: `openDur` dropped (weaker post). etcdapi: `dbNameCrash` loses its `X` list; `Server`'s `syncDir(d.Dir)`
-  after `bolt.Open` gives the name's durability (`osCommitLb`).
+  after `bolt.Open` gives the name's durability (`osCommitLb`). etcdapi's `syncDir.spec`: the premise `PathFits p` dropped
+  and the post widened to `RET err`, `nil ∗ osCommitLb n` or `err ≠ nil ∧ ¬ PathFits p` (`Server` cannot discharge the
+  premise for an arbitrary `d.Dir`: `Open.spec` at `.inv` gives no `PathFits`; `server.defrag` refutes the error arm with
+  its `PathFits (dir/db.tmp)`, `Server` returns on it). Strictly a weaker premise; callers adjusted in place.
 - **Decision:** the PI, 2026-12-09 (relayed by the coordinator); scope of the fix "only disclaimed" (`DirSync` commit-all
   and journal order stay).

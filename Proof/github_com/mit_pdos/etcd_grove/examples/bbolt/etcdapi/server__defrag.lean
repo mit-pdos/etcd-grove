@@ -329,7 +329,7 @@ theorem server.defrag.wp_proof
     ileft; ipureintro; rfl
   ihave Hco : crOut sn.dir tmpName h1 (DFrac.own 1) oc $$ [Hco]
   · simp only [bbolt.openOut]; iexact Hco
-  icases Hor with (⟨%hoe, %γt, %i', ⟨%hns, %hlvl, %hci, %hfits⟩, #Htdb, #Htino, Hgot, -⟩ | %hoe)
+  icases Hor with (⟨%hoe, %γt, %i', ⟨%hns, %hlvl, %hci, %hfits⟩, #Htdb, #Htino, Hgot⟩ | %hoe)
   rotate_left
   · -- `bolt.Open` of `db.tmp` failed: `os.Remove(db.tmp)`, the lend undone, `codeErr`
     obtain ⟨hne', -⟩ := hoe
@@ -496,8 +496,12 @@ theorem server.defrag.wp_proof
   imodintro
   ihave #Hlb' : Fs.osLogLb (GF := GF) (x + 1) $$ [Hlb]
   · rw [← hnext]; iexact Hlb
-  wp_apply (wp_syncDir dir R sn.dir (DFrac.own 1) 1 (x + 1) hne.on (defrag_pathFits_dir hfits))
-    $$ [$Hpkg $Hos $Hsi $Hpath $Hperm $Hlb'] as ⟨Hpath, Hperm, #Hc⟩
+  wp_apply (wp_syncDir dir R sn.dir (DFrac.own 1) 1 (x + 1) hne.on)
+    $$ [$Hpkg $Hos $Hsi $Hpath $Hperm $Hlb'] as %serr ⟨Hpath, Hperm, Hsr⟩
+  icases Hsr with (⟨%hserr, #Hc⟩ | %hserr)
+  rotate_left
+  · exact absurd (defrag_pathFits_dir hfits) hserr.2
+  subst hserr
   have hw : (renFileEnt sn.dir tmpName sn.dir dbName i' hd s0).op.Writes sn.dir dbName :=
     Or.inl (by simp [renFileEnt, Fs.MetaOp.slots])
   ihave #Hdnc := dbNameCrash_logged sn.dir hd x (renFileEnt sn.dir tmpName sn.dir dbName i' hd s0)
@@ -537,7 +541,7 @@ theorem server.defrag.wp_proof
     isplitr
     · ipureintro; exact hok2
     ileft; ipureintro; rfl
-  icases Hor2 with (⟨%hne2, %γ, %i, ⟨%hns2, %hlvl2, %hci2, -⟩, #Hndb, #Hnino, Hgot2, -⟩ | %hbad)
+  icases Hor2 with (⟨%hne2, %γ, %i, ⟨%hns2, %hlvl2, %hci2, -⟩, #Hndb, #Hnino, Hgot2⟩ | %hbad)
   rotate_left
   · exfalso
     exact (hbad.2 (fun J hJ => by simp at hJ)).elim (fun h => h hne)

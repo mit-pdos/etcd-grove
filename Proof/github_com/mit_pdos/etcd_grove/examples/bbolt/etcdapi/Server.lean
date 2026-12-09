@@ -6,7 +6,9 @@ address (an invalid one returns at once); the boot phase's crash promise and its
 directory, `Open.spec`'s `.inv` premise) are copied out of `srvCtx`; `bolt.Open(d.Dir/db)` at the holder
 `.inv (some ½) ½ (srvCell ½ ∘ opening)` over `srvOpenAU.law` (`srvOpenAU_hold`), whose post moves the cell
 from `opening` to `live` (`srvOpened.law`, with the name's durable promise: the boot promise if `Open` found the
-file, `dbNameCrash_created` with `openDur`'s commit if it created it). The server `s` is then built: `s.dir`
+file; if it created it, `syncDir(d.Dir)` commits the log past the create's entry, `opened_crash`; on its error,
+`d.Dir` does not fit and `Server` returns, the cell left `opening`; 2026-12-09, as a file's fsync commits no
+name). The server `s` is then built: `s.dir`
 read-only, `s.snapMu` a mutex over `snapRes` (the claim on `snap`, `γs`'s half), the key invariant (the
 directory's whole call permission, the key token's half, `γs`'s other half), `s.mu` a reader-writer lock over
 `srvMuR` (`srvShare … 1` and the path, its reader slots in a level-0 pool: `srvMu`). `net.Listen` at the
@@ -23,6 +25,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Server
 public import Spec.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.server__serve
 public import Spec.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WellFormed
 public import Spec.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.etcdOptions
+public import Spec.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.syncDir
 public import Spec.go_etcd_io.bbolt.Open
 public import Spec.net.ListenProto
 public import Net.Spec.net.Listener__Accept
@@ -87,31 +90,51 @@ private theorem srvBoot_facts (g : Nat) (sn : SrvNames) (evs : List Ev) (h : Fs.
   iframe Hnc Hcell HnC
   ipureintro; exact Hb.2.2
 
-/-- **The claim on `db` after `Open`** at the holder `.inv (some ½) ½ Q`, with its durable crash promise: the
-boot promise if `Open` found the file (`dbNameCrash_mono`), the create's commit (`openDur`) if it created it
-(`dbNameCrash_created`). -/
-private theorem opened_claim (j : Fs.Ino) (h : Fs.NamesH) (oc : Option (Nat × Nat × Fs.Ino)) (i : Fs.Ino)
-    (Q : bbolt.BoltName → Fs.Ino → IProp GF) (hci : crIno dbName h oc i) :
-    crOut j dbName h (DFrac.own (1 : Qp).half) oc ∗ dbNameCrash j h (· = h.cur !! dbName) ∗
-      bbolt.openDur (.inv (some (1 : Qp).half) (1 : Qp).half Q) oc ⊢
-      ∃ h' : Fs.NamesH, Fs.osNames j (.only [dbName]) (DFrac.own (1 : Qp).half) h' ∗
-        dbNameCrash j h' (· = some (.file i)) ∗ ⌜h'.cur !! dbName = some (.file i)⌝ := by
+/-- **The names of the directory at `db` after `Open`**, by `os.OpenFile`'s outcome: as before if it found
+the file, after its create entry if it created it. -/
+private def openedH (j : Fs.Ino) (h : Fs.NamesH) : Option (Nat × Nat × Fs.Ino) → Fs.NamesH
+  | none => h
+  | some (x, s, i) => h.log x (crEnt j dbName i s) (<[dbName := Fs.Node.file i]> h.cur)
+
+/-- **The claim on `db` after `Open`** at the holder `.inv (some ½) ½ Q`: at `openedH`, naming the file. -/
+private theorem opened_names (j : Fs.Ino) (h : Fs.NamesH) (oc : Option (Nat × Nat × Fs.Ino)) (i : Fs.Ino)
+    (hci : crIno dbName h oc i) :
+    crOut (GF := GF) j dbName h (DFrac.own (1 : Qp).half) oc ⊢
+      Fs.osNames j (.only [dbName]) (DFrac.own (1 : Qp).half) (openedH j h oc) ∗
+        ⌜(openedH j h oc).cur !! dbName = some (.file i)⌝ := by
   rcases oc with _ | ⟨x, s, i'⟩
-  · simp only [crOut, crIno] at hci ⊢
-    iintro ⟨Hn, #HnC, -⟩
-    iexists h
+  · simp only [crOut, crIno, openedH] at hci ⊢
+    iintro Hn
     iframe Hn
-    isplitl
-    · iapply dbNameCrash_mono j h _ _ (fun v hv => hv.trans hci) $$ HnC
-    · ipureintro; exact hci
-  · simp only [crOut, crIno, bbolt.openDur] at hci ⊢
+    ipureintro; exact hci
+  · simp only [crOut, crIno, openedH] at hci ⊢
     subst hci
-    iintro ⟨⟨%hcr, -, Hn⟩, #HnC, #Hx⟩
-    iexists h.log x (crEnt j dbName i s) (<[dbName := Fs.Node.file i]> h.cur)
+    iintro ⟨%hcr, -, Hn⟩
     iframe Hn
-    isplitl
-    · iapply dbNameCrash_created j h x s i $$ [$HnC $Hx]
-    · ipureintro; exact GMap.lookup_insert _ _ _
+    ipureintro; exact GMap.lookup_insert _ _ _
+
+/-- **The name's durable crash promise after `Open` and `syncDir`**: the boot promise if `Open` found the
+file (`dbNameCrash_mono`); if it created it, the directory's sync committed the log up to past the create's
+entry (`osCommitLb` of `openedH`'s next), so every crash keeps it (`dbNameCrash_logged`). Until 2026-12-09 the
+create's commit came from `Open`'s `fdatasync` (`openDur`), which fsync(2) does not promise. -/
+private theorem opened_crash (j : Fs.Ino) (h : Fs.NamesH) (oc : Option (Nat × Nat × Fs.Ino)) (i : Fs.Ino)
+    (hci : crIno dbName h oc i) :
+    dbNameCrash (GF := GF) j h (· = h.cur !! dbName) ∗ Fs.osCommitLb (openedH j h oc).next ⊢
+      dbNameCrash j (openedH j h oc) (· = some (.file i)) := by
+  rcases oc with _ | ⟨x, s, i'⟩
+  · simp only [crIno, openedH] at hci ⊢
+    iintro ⟨#HnC, -⟩
+    iapply dbNameCrash_mono j h _ _ (fun v hv => hv.trans hci) $$ HnC
+  · simp only [crIno, openedH] at hci ⊢
+    subst hci
+    iintro ⟨-, #Hlb⟩
+    have hx : x < (h.log x (crEnt j dbName i s) (<[dbName := Fs.Node.file i]> h.cur)).next := by
+      simp [Fs.NamesH.next, Fs.NamesH.log]
+    iapply dbNameCrash_mono j _ (· = (<[dbName := Fs.Node.file i]> h.cur) !! dbName) _
+      (fun v (hv : v = _) => hv.trans (GMap.lookup_insert _ _ _))
+    iapply dbNameCrash_logged j h x (crEnt j dbName i s) (<[dbName := Fs.Node.file i]> h.cur) _ hx
+      (.inl (by simp [crEnt, Fs.MetaOp.slots]))
+    iexact Hlb
 
 private theorem dbN_osN : (↑dbN : CoPset) ## ↑Fs.osN := by
   unfold dbN Fs.osN; exact ndot_ne_disjoint nroot (by decide)
@@ -192,6 +215,7 @@ theorem Server.wp_proof
     (hListen : net.Listen.specProto (GF := GF) (hG := hG))
     (wp_Accept : _root_.Perennial.net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_serve : server.serve.spec (GF := GF) (hG := hG))
+    (wp_syncDir : syncDir.spec (GF := GF) (hG := hG))
     (hOpenAU : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt], srvOpenAU.law (GF := GF) (hG := hG))
     (hOpened : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt], srvOpened.law (GF := GF) (hG := hG)) :
     Server.spec (GF := GF) (hG := hG) := by
@@ -242,7 +266,7 @@ theorem Server.wp_proof
     isplitr
     · ipureintro; exact hok
     ileft; ipureintro; rfl
-  icases Hor with (⟨%hoe, %γ, %i, ⟨%hns, %hlvl, %hci, -⟩, #Hdb, #Hino, Hgot, Hdur⟩ | %hoe)
+  icases Hor with (⟨%hoe, %γ, %i, ⟨%hns, %hlvl, %hci, -⟩, #Hdb, #Hino, Hgot⟩ | %hoe)
   rotate_left
   · -- `bolt.Open` failed: `Server` returns
     obtain ⟨hne, -⟩ := hoe
@@ -260,11 +284,35 @@ theorem Server.wp_proof
   icases Hgot with ⟨Hst, Hcl, Hwr, #Hsy, Hcell⟩
   ihave Hco : crOut sn.dir dbName h (DFrac.own (1 : Qp).half) oc $$ [Hco]
   · simp only [bbolt.openOut]; iexact Hco
-  icases opened_claim sn.dir h oc i _ hci $$ [$Hco $HnC $Hdur] with ⟨%h', Hdbn, #HnC', %hcur⟩
+  icases opened_names sn.dir h oc i hci $$ Hco with ⟨Hdbn, %hcur⟩
+  -- `syncDir(d.Dir)`: the log committed past `Open`'s create, if any, so `db` names the file after every crash
+  iapply fupd_wp
+  imod Fs.osNames_next R sn.dir _ _ _ CoPset.subseteq_top $$ Hsi Hdbn with ⟨Hdbn, #Hlb⟩
+  imodintro
+  try wp_auto
+  ihave #Pself : isPkgInit (PROP := IProp GF)
+      pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi $$ []
+  · iPkgInit
+  wp_apply (wp_syncDir d.Dir' R sn.dir dq 1 (openedH sn.dir h oc).next hfs.on)
+    $$ [$Pself $Hosi $Hsi $Hpath $Hperm $Hlb] as %serr ⟨Hpath, Hperm, Hsr⟩
+  icases Hsr with (⟨%hserr, #Hc⟩ | %hserr)
+  rotate_left
+  · -- the directory's path does not fit: `Server` returns
+    obtain ⟨hne, -⟩ := hserr
+    obtain ⟨sei, rfl⟩ : ∃ e, serr = GoInterface.ok e := by
+      cases serr with
+      | nil => exact absurd rfl hne
+      | ok e => exact ⟨e, rfl⟩
+    try wp_auto
+    iapply HΦ
+    itrivial
+  subst hserr
+  try wp_auto
+  ihave #HnC' := opened_crash sn.dir h oc i hci $$ [$HnC $Hc]
   iapply (wp_ncfupd _ _ (by rfl))
   unfold ncfupd
   iintro Hnc
-  ihave Hop := hOpened g sn γ i (stEnd evs) h' ht hlvl hcur
+  ihave Hop := hOpened g sn γ i (stEnd evs) (openedH sn.dir h oc) ht hlvl hcur
     $$ [$Hsrv $Hcell $Hdbn $HnC' $Htm $Htdc $Hino $Hst $Hcl $Hsy $Hwr]
   imod Hop $$ Hnc with ⟨Hnc, %c, %hc, Hcell⟩
   imodintro

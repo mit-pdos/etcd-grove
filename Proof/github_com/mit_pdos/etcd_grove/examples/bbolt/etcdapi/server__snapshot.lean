@@ -265,7 +265,7 @@ theorem server.snapshot.wp_proof
   icases crOut_snapFile j h2 i hi oc $$ Hco with ⟨%h3, Hn, %hf3⟩
   ihave Hdc := snapDirClaim_notDir (GF := GF) h3
     (fun J hJ => by obtain ⟨i', hi'⟩ := hf3; rw [hi'] at hJ; cases hJ)
-  icases Hor with (⟨%hoe, %γ', %i', ⟨%hns, %hlvl, -⟩, #Hdb, Hino, Hgot, -⟩ | %hoe)
+  icases Hor with (⟨%hoe, %γ', %i', ⟨%hns, %hlvl, -⟩, #Hdb, Hino, Hgot⟩ | %hoe)
   rotate_left
   · -- `bolt.Open` failed
     obtain ⟨hne, -⟩ := hoe
