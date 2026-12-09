@@ -295,6 +295,10 @@ structure DataG where
   /-- (W1 rev., H7-d11, 2026-12-09) the removal window's token: in the `.first` arm's rest disjunct, or the WAL store's
   `compPendK` (`walPendLent`) while the window holds the lent half; per generation, no tie -/
   γwt : GName
+  /-- (gap (L), H7-restcrash 2026-12-09, ledger "gap (L) as the premise `gapL_revLost`") the generation's revival take,
+  one-shot: whole at `none` (`dataTakeFree`) until the take, which discards it at `some j` (`dataTakeMark g j`); the
+  born arms' removal counter (`dataFloorT`) is past the floor only at a mark -/
+  γtk : GName
 
 /-- **The client's parameters** (the member's, opaque to the component): its payload on the backend's two data (T10's
 image facts, today's `srvKBF k`), timeless as `BMode.crash` needs; the received images' certificate (today's
@@ -899,6 +903,51 @@ theorem dataFloorA_lb (c : DataN) (x : Nat) : dataFloorA c x ⊢ dataFloorA c x 
   ihave #Hlb := monoNatLbOwn_get c.γix 1 x $$ Hx
   iframe Hx Hr Hlb
 
+/-- (gap (L)) **The generation's revival take, not yet made** (one-shot, `g.γtk` whole at `none`). -/
+def dataTakeFree (g : DataG) : IProp GF := dghostVar g.γtk (DFrac.own 1) (none : Option Nat)
+
+/-- (gap (L)) **The generation's revival take was made at `j`** (persistent: `g.γtk` discarded at `some j`). -/
+def dataTakeMark (g : DataG) (j : w64) : IProp GF := dghostVar g.γtk DFrac.discard (some (uint.nat j) : Option Nat)
+
+instance dataTakeMark_persistent (g : DataG) (j : w64) : Persistent (dataTakeMark (GF := GF) g j) := by
+  unfold dataTakeMark; infer_instance
+
+/-- (gap (L), H7-restcrash 2026-12-09) **The born arms' floor**: `dataFloorA`'s, except that the removal counter may be
+past `x + 1`, at `j + 1`, once the generation's take is made at `j` (`dataTakeMark`): a revival's take raises the
+counter to `j + 1` (its removal fact) before its durable rename raises the floor to `j`. In that window a crash has no
+`dataFloorA` to carry (gap (L)); the crash law takes `gapL_revLost` for it (`dataFloorT_crash`). -/
+def dataFloorT (c : DataN) (g : DataG) (x : Nat) : IProp GF :=
+  iprop(monoNatAuthOwn c.γix 1 x ∗ ∃ n : Nat, monoNatAuthOwn c.γrm 1 n ∗
+    (⌜n ≤ x + 1⌝ ∨ ∃ j : w64, ⌜n = uint.nat j + 1⌝ ∗ dataTakeMark g j))
+
+instance dataFloorT_timeless (c : DataN) (g : DataG) (x : Nat) : Timeless (dataFloorT (GF := GF) c g x) := by
+  unfold dataFloorT dataTakeMark; infer_instance
+
+/-- The strict floor is a born arm's. -/
+theorem dataFloorA_T (c : DataN) (g : DataG) (x : Nat) : dataFloorA c x ⊢ dataFloorT c g x := by
+  unfold dataFloorA dataFloorT
+  iintro ⟨Hx, %n, Hn, %hn⟩
+  iframe Hx; iexists n; iframe Hn; ileft; ipureintro; exact hn
+
+/-- **Gap (L)** (H7-restcrash 2026-12-09, ruled (ii′) by the coordinator; `SCAFFOLD.md`, M4 Bt-REV, OPEN):
+FALSE in reachable runs (crash between a revival's take and its durable rename); placeholder for (M′); never discharge.
+It says that the generation's take at `j` comes with the index floor at `j` (the take's durable rename done), which
+`OpenSnapshotBackend.spec` (taking the snapshot's file whole) gives no way to prove of a crash in that window. Taken by
+the data store's crash law (`dataBodyCrashAt`) and passed up, unconsumed, to `I_comp_crash`'s `sorry`. -/
+def gapL_revLost (c : DataN) (g : DataG) : Prop :=
+  ∀ j : w64, ⊢ dataTakeMark (GF := GF) g j -∗ monoNatLbOwn c.γix (uint.nat j)
+
+/-- A born arm's floor at a crash, over `gapL_revLost`: the strict floor. -/
+theorem dataFloorT_crash (c : DataN) (g : DataG) (x : Nat) (hgap : gapL_revLost (GF := GF) c g) :
+    dataFloorT c g x ⊢ dataFloorA c x := by
+  unfold dataFloorT dataFloorA
+  iintro ⟨Hx, %n, Hn, Hor⟩
+  icases Hor with (%hn | ⟨%j, %hj, #Hm⟩)
+  · iframe Hx; iexists n; iframe Hn; ipureintro; exact hn
+  · ihave #Hlb := hgap j $$ Hm
+    icases monoNatLbOwn_valid c.γix 1 x (uint.nat j) $$ Hx Hlb with %hjx
+    iframe Hx; iexists n; iframe Hn; ipureintro; omega
+
 /-- **The component's body at the abstract state `d`, in the sub-state `ph`** (see the file header): today's rows with
 every invariant moved to the handles (P4), the lifecycle's half (`dataFresh` while fresh, `dataBorn` once born) and the
 index floor's authority. (D12', 2026-12-09) The payload pair `γdb` is accounted for in every arm: half in the open
@@ -927,16 +976,16 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
       dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γdb (1 : Qp).half (Dl, Dc) ∗ dataSnapsB c g true d)
   | .run o => iprop(∃ (jd J i0 : Ino) (Dl Dc : backend.Data) (x : Nat),
       ⌜dataDbTie d Dl Dc ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc ∧ dbLive Dl ∧ dbLive Dc⌝ ∗ dataBorn c.γf ∗
-      dataFloorA c x ∗
+      dataFloorT c g x ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.run o) J i0 ∗
       dataBkRun c cl g o i0 Dl Dc ∗ ghostVar g.γdb (1 : Qp).half (Dl, Dc) ∗ dataSnapsB c g true d)
   | .ropen γo => iprop(∃ (jd J i0 : Ino) (Dl Dc : backend.Data) (x : Nat),
       ⌜dataDbTie d Dl Dc ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc ∧ dbLive Dl ∧ dbLive Dc⌝ ∗ dataBorn c.γf ∗
-      dataFloorA c x ∗
+      dataFloorT c g x ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.ropen γo) J i0 ∗ dataBkROpen g i0 γo ∗ ghostVar g.γdb (1 : Qp).half (Dl, Dc) ∗ dataSnapsB c g true d)
   | .ren j => iprop(∃ (jd J i0 is : Ino) (Ka Kb Dn Ds : backend.Data) (x : Nat),
       ⌜d.db = some Dn ∧ d.pend = some Ds ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dn ∧ x ≤ cl.idx Ds ∧
-        (Dn = Ka ∨ Dn = Kb) ∧ (Ds = Ka ∨ Ds = Kb) ∧ dbLive Dn ∧ dbLive Ds⌝ ∗ dataBorn c.γf ∗ dataFloorA c x ∗
+        (Dn = Ka ∨ Dn = Kb) ∧ (Ds = Ka ∨ Ds = Kb) ∧ dbLive Dn ∧ dbLive Ds⌝ ∗ dataBorn c.γf ∗ dataFloorT c g x ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataRenNameV g j J i0 is ∗ bbolt.fileHoldsMDurC i0 Dn ∗ bbolt.fileHoldsMDurC is Ds ∗
       cl.KBc Ka Kb ∗ dataSnapsB c g true d ∗ ghostVar g.γdb 1 (Ka, Kb))
 
@@ -1622,6 +1671,7 @@ abbrev dataBodyCrashAt (ph : DataPh) : Prop :=
     config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"] →
     (∀ i, PathFits (snap.snapDBPath (config.snapDirOf c.dd) i)) →
     (∀ jd, (c.dd, jd) ∈ c.R → ∀ i ∈ D, ∀ j b, WalFs.TDesc V'.now jd j → V'.now.entry j b ≠ some (.file i)) →
+    gapL_revLost (GF := GF) c g →
     ⊢ crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) D tt V' -∗
       crashed (hC := (atCtxD L).goose_crashGS) -∗ osSharedInv (L := atCtxD L') c.R -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗
       ([∗list] j ∈ Js, osNames (L := atCtxD L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) -∗
