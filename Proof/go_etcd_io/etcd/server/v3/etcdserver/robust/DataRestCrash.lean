@@ -150,6 +150,143 @@ theorem dataIdle_crash_born (Q : OsState → OsState → Prop) (L L' : GooseLoca
     iframe Hborn HKB Hx HsC
   simp only [List.append_assoc, List.singleton_append]; iexact Hr
 
+/-- **A fresh member's data directory at rest crosses a crash, `member/snap` absent** (the fresh-rows lemma's arms 1-2,
+H7-restcrash 2026-12-09, for `I_comp_restCrash`'s `.fresh`): the idle rows `dataIdleFresh` at `L` (the data directory's
+whole claim at the settled `h`, and at `member` present the member directory's at `hm`, with `member/snap` absent) give
+the same rows at `L'` at the same `db` `o`: the old claims settled, so the crash keeps every name they hold
+(`crashRest_region'` at the free `osCommitLb 0`, `namesSettled`); the new generation's whole claims are taken from `Js`
+(the WAL area's crash gives them, `memberWal_crashLeft`'s `bootRest`), each probe's file from the crash rest
+(`touch_crash`). Nothing of the data directory's call permission is used: the caller keeps it whole. In the third arm
+(`member/snap` present) nothing is taken and the rows come back as they were, for the arm-3 lemma (the made idle arm's
+shape, D11's `snapDirRawNA`). -/
+theorem dataIdleFresh_crash12 (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool)
+    (V' : Hist) (Js : List Ino) (c : DataN) (cl : DataCl GF) (o : Option backend.Data)
+    (hV2 : V'.2 = []) (hw : TreeWf c.R V'.now)
+    (hJs : ∀ jd, (c.dd, jd) ∈ c.R → jd ∈ Js ∧ ∀ jm, V'.now.entry jd go!"member" = some (.dir jm) → jm ∈ Js)
+    (hD : ∀ jd, (c.dd, jd) ∈ c.R → ∀ i ∈ D, ∀ j b, WalFs.TDesc V'.now jd j → V'.now.entry j b ≠ some (.file i)) :
+    ⊢ crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) D tt V' -∗
+      osSharedInv (L := atCtxD L) c.R -∗
+      ([∗list] j ∈ Js, osNames (L := atCtxD L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) -∗
+      dataIdleFresh L c cl o ={⊤}=∗
+      (∃ D' : List Ino, dataIdleFresh L' c cl o ∗
+        crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (D' ++ D) tt V') ∨
+      (crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) D tt V' ∗
+        ([∗list] j ∈ Js, osNames (L := atCtxD L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) ∗
+        dataIdleFresh L c cl o) := by
+  iintro Hr #Hsi HJs Hidle
+  iunfold dataIdleFresh at Hidle
+  icases Hidle with ⟨%jd, %h, %blank, %hjd, %hnI, Ht, Hm⟩
+  obtain ⟨hrd, hset⟩ := hjd
+  have hJd := hJs jd hrd
+  imod (osCommitLb_zero (L := atCtxD L)) with #Hlb
+  icases Hm with (⟨Hjd0, %hm0⟩ | ⟨%jm, %hm, %hjm, Hmi⟩)
+  · -- arm 1: no `member`
+    ihave Htp : iprop(⌜h.cur !! go!".touch" = none ∨ ∃ i, h.cur !! go!".touch" = some (.file i)⌝) $$ [Ht]
+    · iunfold touchLeft at Ht
+      icases Ht with (%ht | ⟨%i, %ht, -⟩)
+      · ipureintro; exact .inl ht
+      · ipureintro; exact .inr ⟨i, ht⟩
+    icases Htp with %htp
+    ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [], h), DFrac.own 1)] $$ [Hjd0]
+    · iunfold osClaims
+      iapply BigSepL.bigSepL_cons.2
+      isplitl [Hjd0]; · iexact Hjd0
+      iapply BigSepL.bigSepL_nil.2; iempintro
+    imod crashRest_region' Q (atCtxD L) (atCtxD L') D tt V' c.R _ 0 ⊤ (by simp) $$ Hsi Hr Hcl Hlb
+      with ⟨%hRC, Hr, -⟩
+    obtain ⟨K, -, -, hK3⟩ := hRC
+    have eD : ∀ b, V'.now.entry jd b = h.cur !! b := fun b =>
+      (hK3 (jd, NameSet.except [], h) (by simp) b (by simp [NameSet.Mem])).trans (hset K b)
+    icases bigSepL_take hJd.1 $$ HJs with ⟨Hjd, -⟩
+    icases touch_crash Q (atCtxD L) (atCtxD L') D tt V' jd (namesOf V' jd (.except [])) (namesOf_except_cur' V' jd _)
+      (by rw [eD]; exact htp) (fun i hi => hD jd hrd i hi jd _ .refl) $$ Hr with ⟨%D1, %hD1, Ht1, Hr⟩
+    imodintro
+    ileft
+    iexists D1
+    iframe Hr
+    iunfold dataIdleFresh
+    iexists jd, namesOf V' jd (.except []), blank
+    isplitr; · ipureintro; exact ⟨hrd, namesOf_nil_settled V' hV2 jd _⟩
+    isplitr; · ipureintro; intro b hb; rw [namesOf_except_cur', eD] at hb; exact hnI b hb
+    iframe Ht1
+    ileft; iframe Hjd; ipureintro; exact ⟨by rw [namesOf_except_cur', eD]; exact hm0.1, hm0.2.1, hm0.2.2⟩
+  iunfold dataMemberIdle at Hmi
+  icases Hmi with ⟨%hnM, Htm, Hs⟩
+  icases Hs with (⟨Hjd0, Hjm0, %hs0⟩ | Hs3)
+  rotate_left
+  · -- arm 3: given back
+    imodintro
+    iright
+    iframe Hr HJs
+    iunfold dataIdleFresh
+    iexists jd, h, blank
+    isplitr; · ipureintro; exact ⟨hrd, hset⟩
+    isplitr; · ipureintro; exact hnI
+    iframe Ht
+    iright; iexists jm, hm
+    isplitr; · ipureintro; exact hjm
+    iunfold dataMemberIdle
+    isplitr; · ipureintro; exact hnM
+    iframe Htm
+    iright; iexact Hs3
+  -- arm 2: `member` at `jm`, no `member/snap`
+  ihave Htp : iprop(⌜h.cur !! go!".touch" = none ∨ ∃ i, h.cur !! go!".touch" = some (.file i)⌝) $$ [Ht]
+  · iunfold touchLeft at Ht
+    icases Ht with (%ht | ⟨%i, %ht, -⟩)
+    · ipureintro; exact .inl ht
+    · ipureintro; exact .inr ⟨i, ht⟩
+  icases Htp with %htp
+  obtain ⟨hjm1, hsetm⟩ := hjm
+  ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [], h), DFrac.own 1), ((jm, NameSet.except [], hm), DFrac.own 1)]
+      $$ [Hjd0 Hjm0]
+  · iunfold osClaims
+    iapply BigSepL.bigSepL_cons.2
+    isplitl [Hjd0]; · iexact Hjd0
+    iapply BigSepL.bigSepL_cons.2
+    isplitl [Hjm0]; · iexact Hjm0
+    iapply BigSepL.bigSepL_nil.2; iempintro
+  imod crashRest_region' Q (atCtxD L) (atCtxD L') D tt V' c.R _ 0 ⊤ (by simp) $$ Hsi Hr Hcl Hlb
+    with ⟨%hRC, Hr, -⟩
+  obtain ⟨K, -, -, hK3⟩ := hRC
+  have eD : ∀ b, V'.now.entry jd b = h.cur !! b := fun b =>
+    (hK3 (jd, NameSet.except [], h) (by simp) b (by simp [NameSet.Mem])).trans (hset K b)
+  have eM : ∀ b, V'.now.entry jm b = hm.cur !! b := fun b =>
+    (hK3 (jm, NameSet.except [], hm) (by simp) b (by simp [NameSet.Mem])).trans (hsetm K b)
+  have hem : V'.now.entry jd go!"member" = some (.dir jm) := by rw [eD]; exact hjm1
+  have hjmd : jm ≠ jd := named_ne_root hw hrd hem
+  have tDm : WalFs.TDesc V'.now jd jm := .step jd _ jm .refl hem
+  icases bigSepL_take hJd.1 $$ HJs with ⟨Hjd, HJs⟩
+  icases bigSepL_take ((List.mem_erase_of_ne hjmd).2 (hJd.2 jm hem)) $$ HJs with ⟨Hjm, -⟩
+  icases touch_crash Q (atCtxD L) (atCtxD L') D tt V' jd (namesOf V' jd (.except [])) (namesOf_except_cur' V' jd _)
+    (by rw [eD]; exact htp) (fun i hi => hD jd hrd i hi jd _ .refl) $$ Hr with ⟨%D1, %hD1, Ht1, Hr⟩
+  ihave Htpm : iprop(⌜hm.cur !! go!".touch" = none ∨ ∃ i, hm.cur !! go!".touch" = some (.file i)⌝) $$ [Htm]
+  · iunfold touchLeft at Htm
+    icases Htm with (%ht | ⟨%i, %ht, -⟩)
+    · ipureintro; exact .inl ht
+    · ipureintro; exact .inr ⟨i, ht⟩
+  icases Htpm with %htpm
+  icases touch_crash Q (atCtxD L) (atCtxD L') (D1 ++ D) tt V' jm (namesOf V' jm (.except []))
+    (namesOf_except_cur' V' jm _) (by rw [eM]; exact htpm) (fun i hi => by
+      rcases List.mem_append.1 hi with h | h
+      · exact file_ne_of_ne hw (hD1 i h) (.inl hjmd.symm)
+      · exact hD jd hrd i h jm _ tDm) $$ Hr with ⟨%D2, %hD2, Ht2, Hr⟩
+  imodintro
+  ileft
+  iexists D2 ++ D1
+  rw [List.append_assoc]
+  iframe Hr
+  iunfold dataIdleFresh
+  iexists jd, namesOf V' jd (.except []), blank
+  isplitr; · ipureintro; exact ⟨hrd, namesOf_nil_settled V' hV2 jd _⟩
+  isplitr; · ipureintro; intro b hb; rw [namesOf_except_cur', eD] at hb; exact hnI b hb
+  iframe Ht1
+  iright; iexists jm, namesOf V' jm (.except [])
+  isplitr; · ipureintro; exact ⟨by rw [namesOf_except_cur', eD]; exact hjm1, namesOf_nil_settled V' hV2 jm _⟩
+  iunfold dataMemberIdle
+  isplitr; · ipureintro; intro b hb; rw [namesOf_except_cur', eM] at hb; exact hnM b hb
+  iframe Ht2
+  ileft; iframe Hjd Hjm; ipureintro; exact ⟨by rw [namesOf_except_cur', eM]; exact hs0.1, hs0.2.1, hs0.2.2⟩
+
 end restCrash
 
 end Robust
