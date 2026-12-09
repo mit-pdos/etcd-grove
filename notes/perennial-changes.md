@@ -17,6 +17,16 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### A field address through `nil` panics: Perennial's P2 (2026-12-09, #90 keys-size, coordinator-E #84 7546397954)
+
+- **Limitation.** `structFieldRef_step` (and three array siblings) computes a field's address through a nil
+  pointer without panicking (its FIXME, `Perennial/Golang/Defn/PostLang.lean`), so the load after it is stuck.
+- **Status.** Perennial's P2 (`docs/design/unsafe-memory-prerequisites.md`), a soundness fix: done in
+  `d2327af70`, reverted by the lean reset `864598b33`, deferred. Not ours.
+- **Not needed by `leaseHandler.ServeHTTP`'s nil-request arm.** Even with P2, the nil dereference would be a
+  runtime panic, and Perennial's runtime panics are stuck (`wp_PanicOp`), not a panic value `handlerDone`
+  admits. That arm stays on option 1 (the peer-URL facts, after (B); `nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`).
+
 ### `sort.Sort` with a near-order `Less`: `sort.Sort.gapLessSpec` (2026-12-08, #90 item 1, lease-timing)
 
 - **Limitation.** Perennial proves `sort.Sort` for a strict weak order; this repository proves it for any `Less`,
