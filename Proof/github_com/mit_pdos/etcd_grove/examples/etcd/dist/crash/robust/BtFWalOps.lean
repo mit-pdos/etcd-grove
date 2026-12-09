@@ -83,7 +83,7 @@ theorem walExistF_holds
   · iframe Hak Hw Hs Hai
   iapply HΦ
   iunfold walExistOut at Hout
-  icases Hout with ⟨%hw, %i, %ic, (⟨%hb, Hr⟩ | ⟨%hb, Hr⟩)⟩
+  icases Hout with ⟨%hw, %i, %ic, (⟨%hb, %h0c, Hr⟩ | ⟨%hb, Hr⟩)⟩
   · ileft
     isplitr
     · ipureintro; exact hb
@@ -92,8 +92,11 @@ theorem walExistF_holds
       iframe Hak
       ipureintro; exact ⟨hdd, hgap⟩
     iexists w, i, ic
-    iframe Hr
-    ipureintro; exact hw
+    isplitr
+    · ipureintro; exact hw
+    isplitr
+    · ipureintro; exact h0c
+    iexact Hr
   · iright
     isplitr
     · ipureintro; exact hb

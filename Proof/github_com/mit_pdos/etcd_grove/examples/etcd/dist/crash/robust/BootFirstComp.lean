@@ -88,11 +88,11 @@ through; the snapshot; `wal.Exist`'s `false` (joint with the WAL side's output);
 certificate law, crash tag and path law, at every data state. -/
 structure BtFData.ok (S : BtFData GF) : Prop where
   hPm : ∀ X C dc g, Persistent (S.Pm X C dc g)
-  /-- (applied by H7, 2026-12-09: `dataCodeF` at the crash's `d` with compK `.fresh`'s tie, 4345ac7522) -/
-  hFd : ∀ cfg dc cl g γt (a : WalA GF) (d : DataAbs), dc.dd = cfg.DataDir' → d.pend = none →
+  /-- (applied by H7, 2026-12-09: `dataCodeF` at the crash's `d` with compK `.fresh`'s tie, 4345ac7522; #92 H7-gnm,
+  applied by H7 2026-12-09: the tie's WAL disjunct is the WAL store's named mark at `γnm`) -/
+  hFd : ∀ cfg dc cl g γt (a : WalA GF) (γnm : GName) (d : DataAbs), dc.dd = cfg.DataDir' → d.pend = none →
     ⊢ (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
-        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-         iprop(∃ i : Nat, WalFs.walNamed a.dir i))) -∗
+        iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)) -∗
       isDataStore dc cl g γt -∗ dataCodeF dc g d ==∗ S.Fd cfg dc cl g γt d
   hTD : ∀ cfg dc cl g γt (a : WalA GF) (d : DataAbs), dc.dd = cfg.DataDir' →
     bootFirstG.touchD.law cfg iprop(compLeftAK a dc.dd ∗ S.Fd cfg dc cl g γt d)
@@ -108,12 +108,14 @@ structure BtFData.ok (S : BtFData GF) : Prop where
   hNoWal : ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γnm γtw : GName) (d : DataAbs) (w' : WalAbs)
       (i : Nat) (ic : w64 × w64), dc.dd = cfg.DataDir' → a.dir = srvWalDirOf cfg.DataDir' →
       (w' = .none ∨ ∃ md, w' = .made md [] 0) →
+      -- (#92 H7-gnm, applied by H7 2026-12-09) an `Exist` pin (`walCheckedF_noMark` refutes the mark there)
+      ic.2 = W64 0 →
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ∗
       S.Pm X cl.C dc g ∗
-      -- (#92 7565228978 item 1) compK `.fresh`'s tie at this `a` (`hFd`'s premise, kept)
+      -- (#92 7565228978 item 1) compK `.fresh`'s tie at this `a` (`hFd`'s premise, kept; #92 H7-gnm, applied by H7
+      -- 2026-12-09: its WAL disjunct is the store's named mark)
       (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
-        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-         iprop(∃ i : Nat, WalFs.walNamed a.dir i))) ∗
+        iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)) ∗
       bootFs.walPartK cfg a ∗ walRWF γw γk γhw w' (some (i, true, ic)) ∗ S.Fx0 cfg dc cl g γt d ⊢
       |NC={⊤}=> (bootFs.walPartK cfg a ∗ walRWF γw γk γhw w' (some (i, true, ic)) ∗ S.Fx cfg dc cl g γt d)
   hBEx : ∀ cfg dc cl g γt (d : DataAbs), dc.dd = cfg.DataDir' →
@@ -226,7 +228,8 @@ abbrev walExistF.law (T : BtFWal GF) : Prop :=
     {{ (b : Bool), RET #b;
         ⌜b = false⌝ ∗ bootFs.walPartK cfg a ∗
           (∃ (w' : WalAbs) (i : Nat) (ic : w64 × w64), ⌜w' = .none ∨ ∃ md, w' = .made md [] 0⌝ ∗
-            walRWF γw γk γhw w' (some (i, true, ic))) ∨
+            -- (#92 H7-gnm, applied by H7 2026-12-09) an `Exist` pin
+            ⌜ic.2 = W64 0⌝ ∗ walRWF γw γk γhw w' (some (i, true, ic))) ∨
         ⌜b = true⌝ ∗ T.Wt cfg a X γw γk γhw γnm γtw }}
 
 /-- `hUn` (see `walExistF.law`). -/
@@ -305,10 +308,10 @@ def btfKit (S : BtFData GF) (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γh
   iprop((∀ (w0 : WalAbs) (md : WalMeta), ⌜w0 = .none ∨ ∃ md0, w0 = .made md0 [] 0⌝ -∗ X w0 ==∗ X (.made md [] 0)) ∗
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ∗
     walAreaInv a ∗ S.Pm X cl.C dc g ∗
-    -- (#92 7565228978 item 1) compK `.fresh`'s tie at the area `a`, for `hNoWal` (persistent)
+    -- (#92 7565228978 item 1) compK `.fresh`'s tie at the area `a`, for `hNoWal` (persistent; #92 H7-gnm, applied by
+    -- H7 2026-12-09: the store's named mark)
     (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
-        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-         iprop(∃ i : Nat, WalFs.walNamed a.dir i))))
+        iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)))
 
 /-- **`compK`'s `BtF`**: the first-start branch over the stores (see the file header), at the data side `S`. Inside the
 `□ ∀`: the WAL store's area, extra body and names (`a X γw γk γhw γnm γtw`), code's phase `w`, and the data store's names
@@ -349,10 +352,10 @@ def bootFirstS (S : BtFData GF) (T : BtFWal GF) (R : IProp GF) (cfg : go_etcd_io
         □ S.Pm X cl.C dc g ∗
         -- the data: code's side at `first` and the store's invariant
         -- (applied by H7, 2026-12-09) compK `.fresh`'s row: code's side at the crash's `d`, with its tie
+        -- (#92 H7-gnm, applied by H7 2026-12-09) the tie's WAL disjunct: the WAL store's named mark
         (∃ d : DataAbs, ⌜d.pend = none⌝ ∗
           (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
-            (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-             iprop(∃ i : Nat, WalFs.walNamed a.dir i))) ∗
+            iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)) ∗
           dataCodeF dc g d) ∗ isDataStore dc cl g γt ∗
         srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗
         threadTok }}
@@ -561,10 +564,10 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
     iapply wp_ncfupd_post _ _ rfl
     wp_apply (hEx cfg a X γw γk γhw γnm γtw w Hadir Hwd hRr hfe) $$ [Hl Hw] as %b Hq
     · rw [hdd]; iframe Hl Hw Hs Hai
-    icases Hq with (⟨%Hb, Hpk, %w', %i, %ic, %hw', Hc⟩ | ⟨%Hb, Ht⟩)
+    icases Hq with (⟨%Hb, Hpk, %w', %i, %ic, %hw', %h0c, Hc⟩ | ⟨%Hb, Ht⟩)
     · iapply ncfupd_bind
       isplitl [Hpk Hc Hx0]
-      · iapply (hS.hNoWal cfg dc cl g γt a X γw γk γhw γnm γtw d w' i ic hdd Hadir hw')
+      · iapply (hS.hNoWal cfg dc cl g γt a X γw γk γhw γnm γtw d w' i ic hdd Hadir hw' h0c)
         iframe Hs Hpm Htie Hpk Hc Hx0
       iintro ⟨Hpk, Hc, Hx⟩
       iapply ncfupd_ret
@@ -613,7 +616,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
     (hS.hmd cfg dc cl g γt)
     hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem Hwd
   iapply wp_fupd
-  imod (hS.hFd cfg dc cl g γt a d hdd hpend) $$ Htie Hds Hdc with Hd
+  imod (hS.hFd cfg dc cl g γt a γnm d hdd hpend) $$ Htie Hds Hdc with Hd
   ihave #Hic := hS.hIc cfg dc cl g γt γ.cl
   ihave #Hpl := hS.hPath cfg dc cl g γt hdd
   ihave Hop := hS.hOpen cfg dc cl g γt hdd
