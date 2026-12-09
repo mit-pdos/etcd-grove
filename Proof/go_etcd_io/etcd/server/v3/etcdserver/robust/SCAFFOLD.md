@@ -1201,6 +1201,13 @@ Statements: `/shared/tmp/ps2/m4/bt/data.md`, which has a "D8/D9 round" section.
   (the second `newFileM`, `dataOpen0G`/`dataOpenGlueG` at `(dataRecD d j, J, is, Ds, γo1)`). Its `sorry`
   `dataBkROpen_tok` is **proved** since D9b (n2os, merge of l2 `7f72b17de4`): the view is `(.ropen γo, J, i0)` and the
   arm `dataBkROpen g i0 γo`, so the token is its projection.
+- (D13 (1a), applied by H7 for proving-2, 2026-12-09; ledger "D13") **The recovery keyed by the image registry**:
+  `dataRecoverAbs d Ds`/`dataRecD d Ds` (`DataRestart.lean`, `DataRestartOpen.lean`) take the renamed image's data `Ds`,
+  not `j` through `d.snaps`; the `j`↔`Ds` tie is the persistent `dataRegAt c j Ds := ghostMapElem c.γs j □ Ds` (the
+  snapshot take's `dataImg` fragment), a premise of `dataRen_step`/`dataRecLaw`/`dataRestartModes_of` beside
+  `dataKBRen`, kept in the rename's output `dataQrJ`; the second open's frames (`dataQuJ`, `dataQcJ`), `dataRecK` and
+  `dataPostRec` bind `Ds` without it (their conversions take no resource). `BootRestartComp`'s
+  `bootRestartS.recover` takes `dataRegAt dc j Ds` in the pre in place of `d.snaps !! j = some Ds`.
 - `dataPostRun`: its inner D9b `sorry` is gone (D9b): `dataBody_ropen_run` takes `token γo` from the body's arm at the
   agreed view `(.ropen γo, J, i0)`.
 - `dataKBStep.law`: stated, unused (D10).
@@ -1286,6 +1293,22 @@ Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
   `import all …rafthttp.Net` (allowed in `etc/import-all.txt`) to open the sealed `snapDirInvK`/`snapDirBody` for their
   crash and allocation facts. Converting the three to a rafthttp API module (`etc/api/rafthttp.txt`, the facts as
   laws there) is a fair cleanup, deferred.
+
+### A-cone cleanup: one sketch when theorem A's cone is next opened (F12 or M5)
+
+Each item changes a definition in `robust/Abs.lean` (theorem A's cone), so none is done now; the list is kept here, in
+one place, to be taken as a single sketch to the coordinator (2026-12-09).
+
+- **Gap 4 (c): an unnamed blank WAL crashes to `.none`.** `walAbsCrash` (Abs.lean:51) maps `.made md H m` only to
+  `.made md (H.take j) j`. A crash after `wal.Create`'s rename but before its parent's fsync leaves `.made md [] 0`
+  with no durable name, which no Go reader tells from `.none`. Ruled (b) instead (`walExistF.law`'s false arm keeps
+  `w' = .none ∨ .made md [] 0`; `phaseOk` at `.unsaved` is the weaker obligation). (c) is the more honest abstraction.
+- **W3: a `DbFresh.removing D` phase.** With `phaseOk k (.removing D) ↔ k unsaved`, `dataCarry`'s phase-blind
+  `∀ k` clause holds across `removeBackendDurably`'s unlink-to-sync window with no custody. Ruled W1 instead (the
+  generation's `walNoPendG` half lent to the data window, returned at the sync).
+- **`DataAbs.snaps`.** After D13 (1a) the recovery reads the γs registry (`dataRegAt`), and `d.snaps` feeds only the
+  data component's own invariants (`dataSnapsB/C`, `.first`/`.opened`'s `d.snaps = ∅`, the crash's
+  `d'.snaps = d.snaps`). Remove the field, `noSnaps` and `dataAbsCrash_snaps` together with those uses.
 
 ## M4 BtF (FCORE, branch robust-m4-btf/2026-12-09; notes /shared/tmp/ps2/m4/bt/fcore.md)
 - `robust/BootFirstG.lean`: `bootstrap.wp_firstG`, `bootstrap`'s first-start branch over generic file-system laws
