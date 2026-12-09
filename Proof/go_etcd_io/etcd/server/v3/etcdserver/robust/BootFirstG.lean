@@ -54,7 +54,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`TouchDirAll(lg, cfg.DataDir)` on `F0`** (`bootFs.touchData.law` with `wal.bootRes cfg` replaced by `F0`): an
 error, or `F0` again. -/
-def bootFirstG.touchD.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 : IProp GF) : Prop :=
+abbrev bootFirstG.touchD.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 : IProp GF) : Prop :=
   ∀ (lg : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗ F0 }}
     (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #lg))
@@ -63,7 +63,7 @@ def bootFirstG.touchD.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
 
 /-- **`TouchDirAll(lg, cfg.MemberDir())` from `F0`** (`bootFs.touchMember.law`'s twin): an error, or the WAL side `Fw`
 and the snapshot's input `Fsn`. -/
-def bootFirstG.touchM.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 Fw Fsn : IProp GF) : Prop :=
+abbrev bootFirstG.touchM.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 Fw Fsn : IProp GF) : Prop :=
   ∀ (lg : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗ F0 }}
     (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #lg))
@@ -74,7 +74,7 @@ def bootFirstG.touchM.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
 /-- **`bootstrapSnapshot(cfg)` on `Fsn`** (`bootstrapSnapshot.spec`'s fresh arm's twin): the snapshotter in the
 snapshot directory, code's halves of the data, member and snapshot directories' claims (`dataHalfK`, `bootOkK`'s
 crash-mode `HrDirs`), the backend file's side before `wal.Exist` `Fx0` and a rest `Fr`. -/
-def bootFirstG.snap.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fsn Fx0 Fr : IProp GF) : Prop :=
+abbrev bootFirstG.snap.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fsn Fx0 Fr : IProp GF) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗ Fsn }}
     (App (Val (@! bootstrapSnapshot)) (Val #cfg))
   {{ (ss : Loc), RET #ss;
@@ -85,30 +85,58 @@ def bootFirstG.snap.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F
 `a` without its disk fragment and crash token, `bootFs.walPartK`, and `wal.Create.specSrv`'s client updates `Q1`, `Q2`
 at the member's metadata) and the backend open's file input `Fx`; or `true` (a named blank WAL a crashed earlier
 attempt left), `Ft`. -/
-def bootFirstG.walExist.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fw Fx0 Fx Ft : IProp GF)
+abbrev bootFirstG.walExist.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fw Fx0 Fx Ft : IProp GF)
     (a : WalA GF) (id cid : w64) (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ Fw ∗ Fx0 }}
     (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #cfg.DedicatedWALDir'))
   {{ (b : Bool), RET #b;
       ⌜b = false⌝ ∗ bootFs.walPartK cfg a ∗ wal.createUs a id cid Q1 Q2 ∗ Fx ∨ ⌜b = true⌝ ∗ Ft }}
 
-/-- **`wal.Unsaved(cfg.Logger, cfg.WALDir())` on `Ft`**: the blank WAL holds nothing a `Save` wrote, `(true, nil)`
-(`wal.Unsaved.spec`'s blank case, at a file system that does not fail on the WAL directory), and `Fu`. -/
-def bootFirstG.unsaved.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Ft Fu : IProp GF) : Prop :=
+/-- **`wal.Unsaved(cfg.Logger, cfg.WALDir())` on `Ft`**, two arms (proving-3 #92 7562655228): the blank WAL holds
+nothing a `Save` wrote, `(true, nil)`, and `Fu`; or (WT-1, `nonissues/etcd-wal-torn-type-byte-unbootable.md`: a state
+frame whose type byte is torn to 0) `false` or an error, and `Fh`, the `haveWAL` path's resources. -/
+abbrev bootFirstG.unsaved.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Ft Fu Fh : IProp GF) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ Ft }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Unsaved)) (Val #cfg.Logger'))
       (Val #cfg.DedicatedWALDir'))
-  {{ (b : Bool) (err : GoInterface), RET (PairV #b #err); ⌜b = true ∧ err = GoInterface.nil⌝ ∗ Fu }}
+  {{ (b : Bool) (err : GoInterface), RET (PairV #b #err);
+      ⌜b = true ∧ err = GoInterface.nil⌝ ∗ Fu ∨ ⌜b = false ∨ err ≠ GoInterface.nil⌝ ∗ Fh }}
+
+/-- **The `haveWAL` path on WT-1's disk, its backend**: `bootstrapBackend(cfg, true)` on `Fh`: an error, or `Fh1` at the
+record `bkl`. -/
+abbrev bootFirstG.haveBackend.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fh : IProp GF)
+    (Fh1 : Loc → IProp GF) : Prop :=
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗ Fh }}
+    (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
+  {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+      ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ Fh1 bkl }}
+
+/-- **The `haveWAL` path on WT-1's disk, the WAL directory's probe**: `fileutil.IsDirWriteable(cfg.WALDir())` on
+`Fh1 bkl`: an error, or `Fh2 bkl`. -/
+abbrev bootFirstG.haveDirW.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fh1 Fh2 : Loc → IProp GF) :
+    Prop :=
+  ∀ bkl : Loc,
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ Fh1 bkl }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #cfg.DedicatedWALDir'))
+  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ Fh2 bkl }}
+
+/-- **The `haveWAL` path on WT-1's disk ends in `Fatal`** (`tornTail_storeR`'s pattern): `bootstrapWALFromSnapshot(cfg,
+bkl)` on `Fh2 bkl` does not return (`ReadAll` fails on the type-0 frame, `openWALFromSnapshot`'s `Fatal`). -/
+abbrev bootFirstG.haveTorn.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fh2 : Loc → IProp GF) : Prop :=
+  ∀ bkl : Loc,
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗ Fh2 bkl }}
+    (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bkl))
+  {{ (bw : Loc) (err : GoInterface), RET (PairV #bw #err); False }}
 
 /-- **`removeBackendDurably(cfg)` on `Fu`**: an error, or `Fv` (the backend file gone, durably). -/
-def bootFirstG.rmBackend.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fu Fv : IProp GF) : Prop :=
+abbrev bootFirstG.rmBackend.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fu Fv : IProp GF) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗ Fu }}
     (App (Val (@! removeBackendDurably)) (Val #cfg))
   {{ (err : GoInterface), RET #err; ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∨ ⌜err = interface.nil⌝ ∗ Fv }}
 
 /-- **`wal.Discard(cfg.Logger, cfg.WALDir())` on `Fv`**: an error, or the first start's state `walExist.law`'s `false`
 arm gives (the WAL discarded: `bootstrapStorage`'s inputs at the area `a`, `Create`'s client, the open's input `Fx`). -/
-def bootFirstG.discard.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fv Fx : IProp GF) (a : WalA GF)
+abbrev bootFirstG.discard.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fv Fx : IProp GF) (a : WalA GF)
     (id cid : w64) (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ Fv }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #cfg.Logger'))
@@ -119,7 +147,7 @@ def bootFirstG.discard.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
 
 /-- **`fileutil.Exist(cfg.BackendPath())` on the open's file input `Fx`** (`bootstrapBackend.spec`'s first-start
 premise, verbatim). -/
-def bootFirstG.backendExist.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fx : IProp GF)
+abbrev bootFirstG.backendExist.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fx : IProp GF)
     (D0 : backend.Data) (xb : Prop) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ Fx }}
     (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
@@ -150,11 +178,96 @@ structure bootFirstG.callees : Prop where
   hNRT : rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG)
   hBytes : go_humanize.Bytes.spec (GF := GF) (hG := hG)
   hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)
+  hErr : zap.Error.spec (GF := GF) (hG := hG)
   hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG)
   hUint : zap.Uint.spec (GF := GF) (hG := hG)
   hStr : zap.String.spec (GF := GF) (hG := hG)
   hInt : zap.Int'.spec (GF := GF) (hG := hG)
   hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)
+
+/-- **The callees' posts join into `bootOkK` at a crash-mode tag** (`bootOk_of_parts` at `some i0` and the created WAL
+`h`: the WAL lent, `wal.bootOkL` and the area's share; the backend's post at the tag; code's share of the path's claim;
+code's halves of the directories, `dataHalfK`). -/
+theorem bootOkK_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
+    (γ : SrvRaft) (N : Nat) (b : Loc) (bs : bootstrappedServer) (sto : bootstrappedStorage)
+    (bk : bootstrappedBackend) (bw : bootstrappedWAL) (bc : bootstrappedCluster)
+    (bv : bootstrappedRaft) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data) (i0 : Fs.Ino)
+    (h : WalH GF)
+    (hvs : γ.vs = bootGo.ps U cfg.InitialClusterToken')
+    (hlog : srvBootLogOk (bootGo.ps U cfg.InitialClusterToken') γ.boot)
+    (hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken')
+    (hok : bootGo.membersOk cfg U) (hid : bc.nodeID' = bootGo.id cfg U)
+    (hrm : bc.remotes' = slice.nil) (hD : bootBackendData γA d D) (Lk : TLink GF)
+    (Ir : backend.BNames → IProp GF) :
+    (b ↦ bs : IProp GF) ∗ bs.storage' ↦ sto ∗ sto.backend' ↦ bk ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗
+      bs.raft' ↦ bv ∗
+      transport.peerRtOk bs.prt' ∗
+      wal.bootOkL cfg (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') bw.w' h ∗
+      walAreaHeld h.toWalA 1 ∗
+      snap.isSnapshotter bs.ss' (config.snapDirOf cfg.DataDir') ∗
+      bootRaftBuilt cfg U bv ∗ bootClusterDone U cfg bc.cl' d.be ∗
+      bootBackendRows cfg bk γA cil d γ.cl (Lk := Lk)
+        (Hp := iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
+      backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+        (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be (bootGo.withMemBkts D)
+        (some i0) ∗
+      dataHalfK cfg.DataDir' ⊢
+    bootOkK cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
+      (bootGo.dir U cfg.InitialClusterToken') b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) := by
+  obtain ⟨hm0, hrk0, hkv, hdr, hme⟩ := bootBackendData_withMemBkts γA d D hD
+  obtain ⟨-, hnd, hnz, hin⟩ := hok
+  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, HwL, Harea, #Hss, Hr, Hcl, Hbe, Hnew, HrDirs⟩
+  iunfold bootRaftBuilt at Hr
+  iNamed Hr
+  iunfold bootClusterDone at Hcl
+  iNamed Hcl
+  iunfold bootBackendRows at Hbe
+  iNamed Hbe
+  ihave #Hrms : bc.remotes' ↦*□ ([] : List Loc) $$ []
+  · rw [hrm]; iapply ownSlice_nil
+  ihave Hwal : iprop(∃ h' : WalH GF, ⌜(some h : Option (WalH GF)) = none ∨ some h = some h'⌝ ∗
+      wal.bootOkL cfg (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') bw.w' h' ∗
+      (∃ qp, walAreaHeld h'.toWalA qp)) $$ [HwL Harea]
+  · iexists h; iframe HwL; isplitr
+    · ipureintro; exact Or.inr rfl
+    · iexists 1; iexact Harea
+  iunfold bootOkK
+  iexists bs, sto, bk, bw, bc, bv, cv, lok, γs, pv, bootGo.ps U cfg.InitialClusterToken', [],
+    bootGo.cid U cfg.InitialClusterToken', cil, γA, d, bootGo.withMemBkts D
+  rw [hmem]
+  iunfold srvMembersDir at Hmembers
+  iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hc Hlok Hreg Hrauth Hmlock Hlog0 Hend Hsnone
+    Hfresh Hpeers Hctx Hcl Hrc Hcid Hclg Hvcn Hrms Hmembers HclBe Hmem HisCI HbtEnd
+    Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt Hnew Hlate Hpath Hbfile Hsmeta HrDirs
+  obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
+  isplitr
+  · iexact Hprt
+  isplitr
+  · ipureintro
+    exact ⟨hcfg, hhb, hlg, hcid, hnd, hnz, by rw [hcid]; exact hin, hvs, hlog⟩
+  isplitr
+  · ipureintro; exact Hγsz
+  isplitr
+  · ipureintro; exact hid
+  isplitr
+  · iapply BigSepL.bigSepL_nil.2; itrivial
+  isplitr
+  · ipureintro; rfl
+  isplitr
+  · ipureintro; exact Hclnn
+  isplitr
+  · ipureintro; exact Hci
+  isplitr
+  · ipureintro; exact HγB
+  isplitr
+  · ipureintro; exact Hbe
+  isplitr
+  · ipureintro; exact ⟨hm0, hrk0⟩
+  isplitr
+  · ipureintro; exact hkv
+  isplitr
+  · ipureintro; exact hdr
+  ipureintro; exact hme
 
 /-- **`bootstrap`'s first-start branch, generic** (the port of `bootstrap.wp_proof`, see the file header): at
 `bootstrap.spec`'s premises, the file system's laws on the generic resources (`F0` the start's, `Fw` the WAL side,
@@ -168,14 +281,18 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     -- the file system
-    (F0 Fw Fsn Fx0 Fx Fr Ft Fu Fv : IProp GF)
+    (F0 Fw Fsn Fx0 Fx Fr Ft Fu Fv Fh : IProp GF) (Fh1 Fh2 : Loc → IProp GF)
     (hTD : bootFirstG.touchD.law cfg F0) (hTM : bootFirstG.touchM.law cfg F0 Fw Fsn)
     (hSS : bootFirstG.snap.law cfg Fsn Fx0 Fr)
     -- the WAL
     (a : WalA GF) (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF)
     (hEx : bootFirstG.walExist.law cfg Fw Fx0 Fx Ft a (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') Q1 Q2)
     -- a named blank WAL: `Unsaved` → `true`, the backend removed durably, the WAL discarded
-    (hUn : bootFirstG.unsaved.law cfg Ft Fu) (hRm : bootFirstG.rmBackend.law cfg Fu Fv)
+    (hUn : bootFirstG.unsaved.law cfg Ft Fu Fh)
+    -- WT-1 (`Unsaved` not `(true, nil)`): the `haveWAL` path, which ends in `Fatal`
+    (hHB : bootFirstG.haveBackend.law cfg Fh Fh1) (hDW : bootFirstG.haveDirW.law cfg Fh1 Fh2)
+    (hTorn : bootFirstG.haveTorn.law cfg Fh2)
+    (hRm : bootFirstG.rmBackend.law cfg Fu Fv)
     (hDis : bootFirstG.discard.law cfg Fv Fx a (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') Q1 Q2)
     -- the backend's open
     (mf : BModeF HasLC.hasLC GF) (D0 : backend.Data) (Qc0 Qo0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
@@ -188,7 +305,8 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     (HiOk : bootGo.initMapOk U cfg.InitialClusterToken') (Hvs : γ.vs = bootGo.ps U cfg.InitialClusterToken')
     (Hlog : ∃ bl : List LogEntry, BootLog (bootGo.ps U cfg.InitialClusterToken')
       (bootGo.ctxs U cfg.InitialClusterToken') bl ∧ γ.boot = LogEntry.toEntries bl 0)
-    (Hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken') :
+    (Hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken')
+    (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk ∧
           bkImage.bkPreImage D0⌝ ∗
@@ -210,6 +328,240 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
             bootOkK cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
               (bootGo.dir U cfg.InitialClusterToken') b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
             ⌜h.toWalA = a⌝ ∗ Q2 h ∗ Qk i0 ∗ Fr }} := by
+  have hClus := bootstrapCluster.spec_fresh hC.hClus
+  have hRaft := bootstrapRaft.spec_fresh hC.hRaft
+  have hStor := bootstrapStorage.spec_freshK hC.hStor
+  wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, HF0, Hopen, #Hic, #Hpl, #Htp, HLB, HIr, #Hnet⟩
+  icases Hnet with ⟨%Hn, #Hnet⟩
+  obtain ⟨Hcok, Hfresh, Hwb, Hdb, Hpre⟩ := Hpure
+  wp_auto
+  ipersist cfg
+  ihave #Hcf := cfg
+  iStructNamedSuffix Hcf "F"
+  ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
+  · iPkgInit
+  wp_join (iprop(True) : IProp GF) with [] as -
+  · ihave #Hhpkg : isPkgInit (PROP := IProp GF) pkg_id.github_com.dustin.go_humanize $$ []
+    · iPkgInit
+    ihave Hsi : (srvInit : IProp GF) $$ []
+    · iapply isPkgInit_access $$ Hpkg
+    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩⟩
+    wp_apply hC.hUint as %f0 -
+    wp_apply hC.hBytes as %hs -
+    wp_apply hC.hStr as %f1 -
+    wp_apply hC.hInt as %f2 -
+    wp_apply hC.hStr as %f3 -
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %fsl -
+    wp_auto
+    wp_apply hC.hWarn
+    · iexact Hzlg
+    wp_join_done
+    itrivial
+  · itrivial
+  ihave #Hfpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil $$ []
+  · iPkgInit
+  ihave #Hmpkg : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
+  · iPkgInit
+  ihave #Hcpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config $$ []
+  · iPkgInit
+  ihave #Hwpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal $$ []
+  · iPkgInit
+  ihave #Hrpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp $$ []
+  · iPkgInit
+  -- `TouchDirAll(cfg.DataDir)`
+  wp_apply (hTD cfg.Logger') $$ [HF0] as %terr Ht
+  · iframe HF0; try iframe #
+  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, HF0⟩)
+  · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
+      cases terr with
+      | nil => exact absurd rfl Hne
+      | ok ti => exact ⟨ti, rfl⟩
+    wp_auto
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %asl ⟨Hasl, -⟩
+    wp_auto
+    rw [show (go!"cannot access data directory: %w" : GoString) =
+      go!"cannot access data directory: " ++ go!"%w" from rfl]
+    wp_apply (hC.hWrap go!"cannot access data directory: " _ ti (DFrac.own 1) (by decide))
+      $$ [$Hasl $Hte] as %e0 -
+    iapply HΦ
+    ileft; ipureintro; exact fun h => nomatch h
+  subst Heq
+  have Hfits : Fs.DirFits cfg.DataDir' := Hfresh.2.2.2
+  have Hlen : cfg.DataDir'.length < 2 ^ 60 := by have := Hfits.1; omega
+  wp_auto
+  -- `TouchDirAll(cfg.MemberDir())`
+  wp_apply (hC.hMemberDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
+  · iframe DataDirF
+  wp_apply (hTM cfg.Logger') $$ [HF0] as %terr Ht
+  · iframe HF0; try iframe #
+  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, HFw, HFsn⟩)
+  · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
+      cases terr with
+      | nil => exact absurd rfl Hne
+      | ok ti => exact ⟨ti, rfl⟩
+    wp_auto
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %asl ⟨Hasl, -⟩
+    wp_auto
+    rw [show (go!"cannot access member directory: %w" : GoString) =
+      go!"cannot access member directory: " ++ go!"%w" from rfl]
+    wp_apply (hC.hWrap go!"cannot access member directory: " _ ti (DFrac.own 1) (by decide))
+      $$ [$Hasl $Hte] as %e0 -
+    iapply HΦ
+    ileft; ipureintro; exact fun h => nomatch h
+  subst Heq
+  wp_auto
+  -- `bootstrapSnapshot(cfg)`
+  wp_apply hSS $$ [HFsn] as %ss ⟨#Hss, Hhalf, HFx0, HFr⟩
+  · iframe HFsn; try iframe #
+  -- `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
+  wp_apply (hC.hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
+  · iframe #
+  wp_apply (hC.hNRT _ _ Hcok.2.2.2.2.2.1) as %prt %perr Hprt
+  icases Hprt with (%Hne | ⟨%Heq, #HprtOk⟩)
+  · obtain ⟨pi, rfl⟩ : ∃ pi, perr = GoInterface.ok pi := by
+      cases perr with
+      | nil => exact absurd rfl Hne
+      | ok pi => exact ⟨pi, rfl⟩
+    wp_auto
+    iapply HΦ; ileft; ipureintro; exact Hne
+  subst Heq
+  wp_auto
+  -- `wal.Exist(cfg.WALDir())`
+  have Hwne : cfg.DedicatedWALDir' ≠ [] := by
+    rw [Hwd]; unfold srvWalDirOf; simp
+  wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD
+  · iframe DedicatedWALDirF
+  wp_apply hEx $$ [HFw HFx0] as %hb Hex
+  · iframe HFw HFx0; try iframe #
+  icases Hex with (⟨%Hb, Hwp, Hcu, HFx⟩ | ⟨%Hb, HFt⟩)
+  rotate_left
+  · -- a named blank WAL: `Unsaved` → `true`, `removeBackendDurably`, `Discard`
+    subst Hb
+    wp_auto
+    wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD2
+    · iframe DedicatedWALDirF
+    wp_apply hUn $$ [HFt] as %ub %uerr Hu
+    · iframe HFt; try iframe #
+    icases Hu with (⟨%Hub, HFu⟩ | ⟨%Hub, HFh⟩)
+    rotate_right
+    · -- WT-1: `Unsaved` not `(true, nil)`: the `haveWAL` path, which does not return
+      try wp_auto
+      wp_join at next with [unsaved uerr]
+      · cases uerr with
+        | nil =>
+          obtain rfl : ub = false := Hub.resolve_right (fun h => h rfl)
+          wp_auto
+          wp_join_done
+        | ok ue =>
+          wp_auto
+          wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWDw
+          · iframe DedicatedWALDirF
+          wp_apply hC.hStr as %f1 -
+          wp_apply hC.hErr as %f2 -
+          wp_apply wp_slice_literal
+          isplitr
+          · ipureintro; rfl
+          iintro %fsl -
+          wp_auto
+          wp_apply hC.hWarn
+          · iexact Hzlg
+          wp_join_done
+      wp_apply hHB $$ [HFh] as %bkl %berr Hb
+      · iframe HFh; try iframe #
+      icases Hb with (%Hne | ⟨%Heq, HFh1⟩)
+      · obtain ⟨bi, rfl⟩ : ∃ bi, berr = GoInterface.ok bi := by
+          cases berr with
+          | nil => exact absurd rfl Hne
+          | ok bi => exact ⟨bi, rfl⟩
+        wp_auto
+        iapply HΦ; ileft; ipureintro; exact Hne
+      subst Heq
+      wp_auto
+      wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWDh
+      · iframe DedicatedWALDirF
+      wp_apply (hDW bkl) $$ [HFh1] as %werr ⟨#Hwe, HFh2⟩
+      · iframe HFh1; try iframe #
+      cases werr with
+      | ok wi =>
+        wp_auto
+        wp_apply wp_slice_literal
+        isplitr
+        · ipureintro; rfl
+        iintro %asl ⟨Hasl, -⟩
+        wp_auto
+        ihave #Hwe' := fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hwe
+        rw [show (go!"cannot write to WAL directory: %w" : GoString) =
+          go!"cannot write to WAL directory: " ++ go!"%w" from rfl]
+        wp_apply (hC.hWrap go!"cannot write to WAL directory: " _ wi (DFrac.own 1) (by decide))
+          $$ [Hasl] as %e0 -
+        · iframe Hasl Hwe'
+        iapply HΦ
+        ileft; ipureintro; exact fun h => nomatch h
+      | nil =>
+      wp_auto
+      wp_apply hC.hInfo
+      · iexact Hzlg
+      wp_apply (hTorn bkl) $$ [HFh2] as %bw %e Hf
+      · iframe HFh2; try iframe #
+      iexfalso; iexact Hf
+    obtain ⟨rfl, rfl⟩ := Hub
+    wp_auto
+    wp_apply hRm $$ [HFu] as %rerr Hr
+    · iframe HFu; try iframe #
+    icases Hr with (⟨%Hne, #Hre⟩ | ⟨%Heq, HFv⟩)
+    · obtain ⟨ri, rfl⟩ : ∃ ri, rerr = GoInterface.ok ri := by
+        cases rerr with
+        | nil => exact absurd rfl Hne
+        | ok ri => exact ⟨ri, rfl⟩
+      wp_auto
+      wp_apply wp_slice_literal
+      isplitr
+      · ipureintro; rfl
+      iintro %asl ⟨Hasl, -⟩
+      wp_auto
+      rw [show (go!"cannot remove the backend of an unsaved WAL: %w" : GoString) =
+        go!"cannot remove the backend of an unsaved WAL: " ++ go!"%w" from rfl]
+      wp_apply (hC.hWrap go!"cannot remove the backend of an unsaved WAL: " _ ri (DFrac.own 1) (by decide))
+        $$ [$Hasl $Hre] as %e0 -
+      iapply HΦ
+      ileft; ipureintro; exact fun h => nomatch h
+    subst Heq
+    wp_auto
+    wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD3
+    · iframe DedicatedWALDirF
+    wp_apply hDis $$ [HFv] as %derr Hd
+    · iframe HFv; try iframe #
+    icases Hd with (⟨%Hne, #Hde⟩ | ⟨%Heq, Hwp, Hcu, HFx⟩)
+    · obtain ⟨di, rfl⟩ : ∃ di, derr = GoInterface.ok di := by
+        cases derr with
+        | nil => exact absurd rfl Hne
+        | ok di => exact ⟨di, rfl⟩
+      wp_auto
+      wp_apply wp_slice_literal
+      isplitr
+      · ipureintro; rfl
+      iintro %asl ⟨Hasl, -⟩
+      wp_auto
+      rw [show (go!"cannot discard the unsaved WAL: %w" : GoString) =
+        go!"cannot discard the unsaved WAL: " ++ go!"%w" from rfl]
+      wp_apply (hC.hWrap go!"cannot discard the unsaved WAL: " _ di (DFrac.own 1) (by decide))
+        $$ [$Hasl $Hde] as %e0 -
+      iapply HΦ
+      ileft; ipureintro; exact fun h => nomatch h
+    subst Heq
+    wp_auto
+    sorry
+  subst Hb
+  wp_auto
   sorry
 
 end spec

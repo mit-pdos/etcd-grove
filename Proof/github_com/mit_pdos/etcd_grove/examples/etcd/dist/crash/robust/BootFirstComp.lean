@@ -113,6 +113,14 @@ structure BtFWal (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] where
     IProp GF
   Wu : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName →
     IProp GF
+  /-- WT-1 (`Unsaved` not `(true, nil)`): the `haveWAL` path's resources, then after its backend (at the record) and
+  after the WAL directory's probe. -/
+  Wh : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName →
+    IProp GF
+  Wh1 : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName →
+    Loc → IProp GF
+  Wh2 : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName →
+    Loc → IProp GF
 
 /-- **The WAL store's first-start laws** (named hypotheses `walExistF.law`, `walUnsavedF.law`, `walDiscardF.law`; pending
 proving-3's WAL helper, #92 7562496710; proving-3's WAL helper's, asked for 2026-12-09), on the
@@ -120,7 +128,11 @@ store at its fresh arm with code's unpinned witness `walRWF … w none` and the 
 * `hEx`: `wal.Exist` answers `false` (no WAL, or a WAL whose name is not durable), pinning the store's fresh arm at the
   checked phase (`walBootFC`'s arm, on the existing store) and giving `bootstrapStorage`'s `bootFs.walPartK`; or
   `true` (a named blank WAL a crashed earlier attempt left), `Wt`;
-* `hUn`: `wal.Unsaved` on `Wt`: `(true, nil)` and `Wu`;
+* `hUn`: `wal.Unsaved` on `Wt`: `(true, nil)` and `Wu`; or `false`/an error and `Wh` (WT-1,
+  `nonissues/etcd-wal-torn-type-byte-unbootable.md`: a state frame whose type byte is torn to 0; first stated one-armed,
+  false there, #92 7562655228);
+* `hTorn` (`walTornF.law`): on WT-1's arm, the `haveWAL` path (`bootstrapBackend(cfg, true)`, `IsDirWriteable`) reaches
+  `bootstrapWALFromSnapshot`, which does not return (`ReadAll` fails on type 0; `Fatal`);
 * `hDis`: `wal.Discard` on `Wu`: an error, or the checked phase and `bootFs.walPartK`, as `hEx`'s `false`. -/
 abbrev walExistF.law (T : BtFWal GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
@@ -141,7 +153,16 @@ abbrev walUnsavedF.law (T : BtFWal GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
     [∀ w, Timeless (X w)] (γw γk γhw γtw : GName),
     a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
-    bootFirstG.unsaved.law cfg (T.Wt cfg a X γw γk γhw γtw) (T.Wu cfg a X γw γk γhw γtw)
+    bootFirstG.unsaved.law cfg (T.Wt cfg a X γw γk γhw γtw) (T.Wu cfg a X γw γk γhw γtw) (T.Wh cfg a X γw γk γhw γtw)
+
+/-- `hTorn` (see `walExistF.law`): WT-1's `haveWAL` path ends in `Fatal` (`tornTail_storeR`'s pattern). -/
+abbrev walTornF.law (T : BtFWal GF) : Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
+    [∀ w, Timeless (X w)] (γw γk γhw γtw : GName),
+    a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
+    bootFirstG.haveBackend.law cfg (T.Wh cfg a X γw γk γhw γtw) (T.Wh1 cfg a X γw γk γhw γtw) ∧
+    bootFirstG.haveDirW.law cfg (T.Wh1 cfg a X γw γk γhw γtw) (T.Wh2 cfg a X γw γk γhw γtw) ∧
+    bootFirstG.haveTorn.law cfg (T.Wh2 cfg a X γw γk γhw γtw)
 
 /-- `hDis` (see `walExistF.law`). -/
 abbrev walDiscardF.law (T : BtFWal GF) : Prop :=
@@ -216,11 +237,11 @@ variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **`BtF` holds** (`bootstrap.wp_firstG` at the stores): from the callees, the data side's laws `hS` and the WAL
-store's `hEx`, `hUn`, `hDis` (named hypotheses). -/
+store's `hEx`, `hUn`, `hTorn`, `hDis` (named hypotheses). -/
 theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
     (hC : ∀ [MemStorReg GF], bootFirstG.callees (GF := GF) (hG := hG))
     (hS : BtFData.ok (GF := GF) S) (hRm : dataRemoveF.law (GF := GF) S) (hEx : walExistF.law (GF := GF) T) (hUn : walUnsavedF.law (GF := GF) T)
-    (hDis : walDiscardF.law (GF := GF) T) :
+    (hTorn : walTornF.law (GF := GF) T) (hDis : walDiscardF.law (GF := GF) T) :
     bootFirstK.law (GF := GF) (hG := hG) (fun R cfg U γ id N dir cs => bootFirstS S T R cfg U γ id N dir cs) := by
   sorry
 
