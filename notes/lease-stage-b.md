@@ -605,9 +605,10 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   applier's contracts, gives `srvEnvOk` the raft names and late slot (`stq` ⅛, `NxT := srvNxT`), `srvBeOwn` the link
   halves (`lendHalf lw`, `unbumpWit lw`), and moves `hook_pre` into each arm with the verdict `X` and the identity fact
   `hid` (`hookClose_srv`). Our stage-B server text (the lease fields of `AEnv`, `srvLpCtx`, `srvGoResLp`, the claim
-  lend, the claim and skipped-revocation arms) is combined with it: 146 of 149 hunks resolved, the three left are our
-  new applier/dispatch arms (`SnapApplyPost`, `apply/DispatchKVL`, `apply/uberApplier__dispatch`), to port onto `Ch` as
-  (B) changed the neighbouring grant arm. Nothing of the lessor's specs changed; the swap's plan is still r26 (4) with
+  lend, the claim and skipped-revocation arms) is combined with it: all 149 hunks resolved (`ac2c6d55b0`), the server
+  `Link` builds; our new arms take (B)'s `Ch` as its neighbouring arms do, the `LeasePrimary` arm closes its KV contract at
+  the log kept (`csContractK_to_A`, `closeOk_keep`), and the skipped revocation's hook is at `kvOutLT` with the model kept
+  (`hidK`, `hook_pre_nonx`: no target witness, no commit). `etcdstart`, the full build and the gates not yet run. Nothing of the lessor's specs changed; the swap's plan is still r26 (4) with
   r28 (0)'s `Promote` premises (`xClass`, `rr ≥ 995`, `receiptBound ≤ 2^48`), r29's `Promote` items and `Expired`'s
   `£ 1`; Q3 (`Demote`'s `epochEnded`, `Recover`'s pre from `applySnapshot`) is now unblocked by (B) on `lean`. Exact
   state and next steps: handoff "r30 (the swap)".
