@@ -246,6 +246,22 @@ pending in the contract's pre beside `γc`). The e flip shoots it to `some k0.i0
 **(v)** The post's `srvKPayEq k kp ∧ srvKNOk γ id dd k` forces `γ.snapLoc id = some kp.γd`. The contract has
 `γ.snapLoc id = some γd` for its own `γd`, and nothing equates `kp.γd` with `γd`. Proposed: the premise `kp.γd = γd`.
 
+**Sketch change (n4b, 2026-12-09, after (t)/(u)/(v″)): one lend, at `e = false`.**
+
+At `e && blank` the WAL row's `walNoSaveF1` arm holds no γw half, so a lend at step 12 (e = true) cannot refute it. The WAL
+row is therefore lent once, while `e = false` (no F1 arm there):
+- (A)/(C) after step 5; (B) after F3, where the lend lemma re-applies `dataKeepF_blankOff`/`walNoSaveR_blankOff` from
+  code's post-N3 halves.
+- It stays lent through step 8 (both of Discard's updates served from the lend: AU₁ needs F2′, AU₂ at `(ic+2, none)`),
+  step 9, the e flip (which does not touch the WAL row) and Create's rename.
+- It is cancelled at Create's end (item 8, F1 refuted by `walHistH` exclusivity) or at an error return (unlend at ⊤).
+
+Under (t), item 8 moves only the WAL row (the data row is at `true` from the e flip on). Under (u), the e-arm's γk discard
+pins `k0.i0` to code's. Under (v″), `kp.γd` is the key's.
+
+**F2′ (pending ruling).** `wal.Discard.spec`'s AU₁ gives `walCleanI dir (ic+1)` in its post (the proof mints it before the
+commit, `DiscardR.lean:432`). The lend invariant needs it at the commit.
+
 ## 3. Missing lemmas (statements in outline)
 
 Defs tier unless marked.
