@@ -108,15 +108,16 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The apply thread's auth part at the latest auth state `st`**, through the uber-applier `ua`:
 off, the store's field (`srvAuthApplyRes`); on, the base applier's auth layer and the auth resource
 at `st` on the current backend. -/
-@[no_expose] def acRes (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface)
+@[no_expose] def acRes (C : AuthC) (s : Loc) (E : apply.AEnv GF) (Ch : apply.KChan GF) (ua : GoInterface)
     (st : auth.AuthState) : IProp GF :=
   -- (no-mode N3 m5a) one row in both arms: the server's (`kvAuthM`); an `off` component is never
   -- a server's (`isServerM_off`)
-  iprop(srvUberBase s ua E ∗ srvAuthApplyResB s E st)
+  iprop(srvUberBase s ua E Ch ∗ srvAuthApplyResB s E st)
 
 /-- **The component's invariants** (persistent): nothing off; on, the store's history tied to the
 committed log and the uber-applier's latest-state contracts. -/
@@ -197,6 +198,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- The window's side condition: the component's buckets are tracked rest buckets. -/
 theorem acBkts_rest (C : AuthC) (n : GoString) (h : acBkts C n) : n ∈ mvcc.restBuckets := by
@@ -207,7 +209,7 @@ theorem acBkts_rest (C : AuthC) (n : GoString) (h : acBkts C n) : n ∈ mvcc.res
 /-! ### Bridges to today's mode-indexed names (stage 2 rewrites with them, then deletes them) -/
 
 theorem kvAuthM_eq (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface)
-    (st : auth.AuthState) : kvAuthM s E ua st = acRes C s E ua st := by
+    (st : auth.AuthState) : kvAuthM s E (srvApi.srvChan γA lw) ua st = acRes C s E (srvApi.srvChan γA lw) ua st := by
   cases C <;> rfl
 
 theorem srvTokRights_eq (C : AuthC) (E : apply.AEnv GF) (k : w64) (hC : E.authMode = C.mode) :
@@ -248,11 +250,11 @@ theorem acSnapKit_apply (C : AuthC) (ast : Loc) (RD : IProp GF) :
 
 /-- (no-mode N3 m5a) The row is the server's in both arms. -/
 theorem acRes_any (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface) (st : auth.AuthState) :
-    acRes C s E ua st ⊣⊢ srvUberBase s ua E ∗ srvAuthApplyResB s E st := .rfl
+    acRes C s E (srvApi.srvChan γA lw) ua st ⊣⊢ srvUberBase s ua E (srvApi.srvChan γA lw) ∗ srvAuthApplyResB s E st := .rfl
 
 theorem acRes_on (C : AuthC) (γa : auth.AuthNames) (hM : C = .on γa) (s : Loc)
     (E : apply.AEnv GF) (ua : GoInterface) (st : auth.AuthState) :
-    acRes C s E ua st ⊣⊢ srvUberBase s ua E ∗ srvAuthApplyResB s E st := by
+    acRes C s E (srvApi.srvChan γA lw) ua st ⊣⊢ srvUberBase s ua E (srvApi.srvChan γA lw) ∗ srvAuthApplyResB s E st := by
   subst hM; exact .rfl
 
 theorem acInv_on (C : AuthC) (γa : auth.AuthNames) (hM : C = .on γa) (s : Loc)
@@ -322,7 +324,7 @@ theorem acTok_mint (C : AuthC) (γa : auth.AuthNames) (hM : C = .on γa) (x k : 
 
 theorem acRes_publish (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface)
     (st : auth.AuthState) (hC : E.authMode = C.mode) :
-    acRes C s E ua st ={⊤}=∗ acRes C s E ua st ∗ acPub C st := by
+    acRes C s E (srvApi.srvChan γA lw) ua st ={⊤}=∗ acRes C s E (srvApi.srvChan γA lw) ua st ∗ acPub C st := by
   cases C with
   | off =>
     dsimp only [acPub, AuthC.mode, AuthC.isOn]
@@ -347,7 +349,7 @@ theorem acRes_publish (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterfac
 
 theorem acRes_lend (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface)
     (st : auth.AuthState) (hC : E.authMode = C.mode) (hrev : C.isOn = true → 1 ≤ st.revision) :
-    acRes C s E ua st ⊢ bkLendW E (acBkts C) (acImg C st) (acRes C s E ua st) := by
+    acRes C s E (srvApi.srvChan γA lw) ua st ⊢ bkLendW E (acBkts C) (acImg C st) (acRes C s E (srvApi.srvChan γA lw) ua st) := by
   cases C with
   | off =>
     simp only [acBkts, acImg]
@@ -419,7 +421,7 @@ theorem acInv_backend (C : AuthC) (s : Loc) (γr : ReadNames) {γ γ' : ApplyNam
 
 theorem acRead_of_res (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface)
     (st : auth.AuthState) (hC : E.authMode = C.mode) :
-    acRes C s E ua st ⊢ acRead C s E := by
+    acRes C s E (srvApi.srvChan γA lw) ua st ⊢ acRead C s E := by
   cases C with
   | off =>
     dsimp only [acRes, acRead]
@@ -436,7 +438,7 @@ theorem acRead_of_res (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterfac
 row it hands the apply thread). -/
 theorem acRes_read (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface)
     (st : auth.AuthState) (hC : E.authMode = C.mode) :
-    acRes C s E ua st ⊢ acRes C s E ua st ∗ acRead C s E := by
+    acRes C s E (srvApi.srvChan γA lw) ua st ⊢ acRes C s E (srvApi.srvChan γA lw) ua st ∗ acRead C s E := by
   cases C with
   | off =>
     dsimp only [acRes, acRead]

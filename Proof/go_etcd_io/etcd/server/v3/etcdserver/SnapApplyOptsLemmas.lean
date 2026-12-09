@@ -35,6 +35,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-! ## The server's write right and rest resource lend each object's backend part -/
 
@@ -137,7 +138,7 @@ theorem snap_lg_nn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp
     isServerM s γ ci TM E ρ γr ∗ srvLgAddr s ↦□ lg ⊢ zapLoggerOk lg := by
   iintro ⟨#HS, #Hlg⟩
   iunfold isServerM at HS
-  icases HS with ⟨-, -, ⟨%v, #Hf⟩, -⟩
+  icases HS with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨#Hlg', #Hnn, -⟩
   icombine Hlg Hlg' gives %Heq
@@ -173,7 +174,7 @@ theorem snap_isAuthStore (M : auth.AuthMode) (al ast lp cl : Loc) (RD : IProp GF
   · iapply srvRestRWH_lens_auth
 
 theorem snap_isCluster (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBReal) (W Pk : IProp GF)
-    (g : GoFunc) (hgnn : g ≠ func.nil) :
+    (g : GoFunc) (hgnn : g ≠ func.nil) (hclb : d'.P.has mvcc.membersBI ∧ d'.P.has mvcc.clusterBI) :
     clusterApplyOk cl ∗ backend.isBackend d'.γB d'.P W Pk d'.be ∗
       backend.plHookRO d'.γB g ∗ (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ⊢
     apply.isCluster cl (fun _ => Pk) g (srvBkTie d')
@@ -182,8 +183,9 @@ theorem snap_isCluster (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBRea
   iintro ⟨#Hisc, #HB, #Hhook, #Hvcn⟩
   iunfold clusterApplyOk at Hisc
   iapply Hisc $$ %M %d' %W %Pk %g %(srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be))
-    %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be)) HB Hhook [] [] [] []
+    %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be)) HB Hhook [] [] [] [] []
   · ipureintro; exact hgnn
+  · ipureintro; exact hclb
   · iexact Hvcn
   · iapply srvRestOwnH_lens_cluster
   · iapply srvRestRWH_lens_cluster
@@ -310,7 +312,7 @@ theorem snap_isRaftStatus
     apply.isRaftStatus (interface.mkOk EtcdServer.ty.PointerType #s) := by
   iintro ⟨#Hpkg, #HS⟩
   iunfold isServerM at HS
-  icases HS with ⟨-, -, ⟨%v, #Hf⟩, #Hat, -⟩
+  icases HS with ⟨-, -, -, ⟨%v, #Hf⟩, #Hat, -⟩
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, #Hlead, -⟩
   iunfold srvAtomicsM at Hat
@@ -345,7 +347,7 @@ theorem snap_isSnapshotServer
     apply.isSnapshotServer (interface.mkOk EtcdServer.ty.PointerType #s) E.FS := by
   iintro ⟨#Hpkg, #HS⟩
   iunfold isServerM at HS
-  icases HS with ⟨-, -, ⟨%v, #Hf⟩, -⟩
+  icases HS with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, %Henv, -⟩
   rw [Henv.1]
@@ -366,9 +368,9 @@ admitted unloaded states until then, over which the contract is false once `γ.m
 snapshot). -/
 theorem snap_isConsistentIndexer
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
-    (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) :
+    (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (γs : SrvRaft) (γw : GName) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerCI s γ ci cl ⊢
+      isServerCI s γ ci cl TRow.triv (srvLink γs γw) ⊢
     apply.isConsistentIndexer (ciIface ci) (srvCiC γ ci) := by
   iintro ⟨#Hpkg, #HCI⟩
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex
@@ -391,7 +393,8 @@ theorem snap_isConsistentIndexer
   · iapply (wp_frame_step_l' (by rfl) Std.LawfulSet.subset_refl)
     iframe HΦ'
     icases Hpre with ⟨Hcst, Hcb, Hcrt⟩
-    iapply (wp_ci_get (Rw := TRow.triv) hCIg (srvCIP cl γ.reg γ.dn) γ ci cb crt cst hcp) $$ [Hcst Hcb Hcrt]
+    iapply (wp_ci_get (Rw := TRow.triv) hCIg (srvCIP cl γ.reg γ.dn) γ ci cb crt cst hcp (srvLink γs γw)
+      (lkMoveK_srvLink γ γs γw)) $$ [Hcst Hcb Hcrt]
     · iframe Hcipkg Hcons HisCI; iframe Hcst Hcb Hcrt
       ileft; ipureintro; exact stLoaded_self_k0 γ cst hld
     iintro ⟨Hcst, Hcb, Hcrt⟩

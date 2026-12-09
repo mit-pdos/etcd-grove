@@ -58,6 +58,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The server's `E.C` in the auth mode `on`** (`srvC` with the mode's shapes). -/
 def srvCM (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV)
@@ -120,14 +121,14 @@ store's history `[bootState, bump bootState]`), what ties the apply thread's aut
 model's from the start (`applyBuiltOn`); and (C1's A1) the rights to issue tokens at the
 consistent index (`srvTokRights`). -/
 def applyBuiltNAOn (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (E : apply.AEnv GF)
-    (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) : IProp GF :=
+    (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (lw : GName) : IProp GF :=
   iprop(∃ (st₀ : ApplyState) (a t : w64) (f : Bool),
     applyThread γ st₀ ∗ ⌜loopOkL γ st₀ ai₀ ∧ c₀ = ciEff γ st₀.k⌝ ∗ applyBackend γ ci b ∗
     ciApplying ci a t ∗
     -- (keepfix (c), R3) the apply thread's mirror of the raft term field: 0 on a first start
     ciRaftTerm γ.ci (W64 0) ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗
-    srvBeOwn s E ∗ revAuth E x₀.log ∗ srvAuthApplyResB s E srvAuthSt0 ∗
+    srvBeOwn s E lw ∗ revAuth E x₀.log ∗ srvAuthApplyResB s E srvAuthSt0 ∗
     -- (2026-11-04, the lease-expiry plan's step 2) the lessor's range deleter (`mvcc.New`'s; the
     -- merge of `lean`, 2026-11-06: `lease.rdAt` restated over the API's deleter)
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
@@ -137,14 +138,14 @@ def applyBuiltNAOn (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (E :
 /-- **`applyBuiltNA` in the auth mode `on`**: `applyBuiltNA` at `on = false` (by definition),
 `applyBuiltNAOn` at `on = true`. -/
 def applyBuiltNAM (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
-    (E : apply.AEnv GF) (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) : IProp GF :=
-  applyBuiltNAOn s γ ci b E γr ai₀ c₀ x₀
+    (E : apply.AEnv GF) (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (lw : GName) : IProp GF :=
+  applyBuiltNAOn s γ ci b E γr ai₀ c₀ x₀ lw
 
 /-- **The built part's uber-applier row in the auth mode `on`** (E3k): `srvBuilt`'s at `false`
 (by definition), with the base applier's auth layer (`srvUberBase`) at `true`. -/
-def srvUberRowM (s : Loc) (E : apply.AEnv GF) (x₀ : apply.ApplyKV) : IProp GF :=
-  iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E ∗
-      apply.applierFor ua E ∗ srvApplyKVW E ua x₀)
+def srvUberRowM (s : Loc) (E : apply.AEnv GF) (x₀ : apply.ApplyKV) (γA : ApplyNames) (lw : GName) : IProp GF :=
+  iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E (srvApi.srvChan γA lw) ∗
+      apply.applierFor ua E (srvApi.srvChan γA lw) ∗ srvApplyKVW E (srvApi.srvChan γA lw) ua x₀)
 
 /-- **The built part in the auth mode `on`** (`srvBuilt` with `srvReqBuiltM`, `srvKVInvsU` and
 `srvCM`; the other rows `srvBuilt`'s). -/
@@ -152,8 +153,9 @@ def srvBuiltG (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s)) : IProp GF :=
-  iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl ∗
-    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuiltNA s γ ci γr.raft.raft.cl TM E γr.kv.au v) ∗
+  iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
+    "#Hlp" ∷ srvLatePub ρ.lw γr E ∗
+    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuiltNA s γ ci γr.raft.raft.cl TM E γr.kv.au γr.raft.raft ρ.lw v) ∗
     "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuiltM s E ρ v) ∗
     "#Hrdb" ∷ (∃ v : ReadFields, srvReadBuiltNK s E v) ∗
     "#Hrunb" ∷ (∃ v : RunFields, srvRunBuilt s v) ∗
@@ -212,7 +214,7 @@ def srvBuiltG (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     "HwgMu" ∷ srvWgMuAddr s ↦ (zero_val sync.RWMutex) ∗
     "Hcomm" ∷ (∃ c : w64, srvCommittedOwn γr c) ∗
     "Hnot" ∷ (∃ x : Loc × NeedNames, ghostVar γr.notifier 1 x) ∗
-    "Happ" ∷ applyBuiltNAM s γ ci b E γr ai₀ c₀ x₀ ∗
+    "Happ" ∷ applyBuiltNAM s γ ci b E γr ai₀ c₀ x₀ ρ.lw ∗
     "Hlr" ∷ srvLgReader s ∗
     "Hlrl" ∷ srvLgReader s ∗
     "Hfcr" ∷ (∃ n : Loc, srvFirstCommitAddr s ↦□ n ∗ notifyReader n) ∗
@@ -225,7 +227,7 @@ def srvBuiltG (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     "%Hbound" ∷ ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
     -- (revoke-open, 2026-11-06) what `NewServer` built for the revocation
     "#Hrvkb" ∷ srvRevokeBuilt s E ∗
-    "Hua" ∷ srvUberRowM s E x₀ ∗
+    "Hua" ∷ srvUberRowM s E x₀ γ ρ.lw ∗
     "Hwtok" ∷ idWaitTok ρ.ids ∗
     -- (2026-10-26, D22 J1a) what the snapshot path takes of the construction (`SnapRO.lean`)
     "Hsnapb" ∷ srvSnapBoot s ci E γr γ)
@@ -238,18 +240,19 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **`applyBuiltNAM` from the mode-`on` row** (E3c): the mode-`on` row is the mode-off one with
 the auth resource at its latest state, which the mode-off row forgets (`srvAuthApplyResAt_of_B`, `srvAuthApplyRes_of_At`). -/
 theorem srvUberRowM_of_On (s : Loc) (E : apply.AEnv GF) (x₀ : apply.ApplyKV) :
-    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E ∗ apply.applierFor ua E ∗
-      srvApplyKVW E ua x₀) ⊢ srvUberRowM (GF := GF) s E x₀ := by
+    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E (srvApi.srvChan γA lw) ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
+      srvApplyKVW E (srvApi.srvChan γA lw) ua x₀) ⊢ srvUberRowM (GF := GF) s E x₀ γA lw := by
   unfold srvUberRowM
   iintro H; iexact H
 
 theorem applyBuiltNAM_of_On (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
     (E : apply.AEnv GF) (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) :
-    applyBuiltNAOn (GF := GF) s γ ci b E γr ai₀ c₀ x₀ ⊢ applyBuiltNAM s γ ci b E γr ai₀ c₀ x₀ := by
+    applyBuiltNAOn (GF := GF) s γ ci b E γr ai₀ c₀ x₀ lw ⊢ applyBuiltNAM s γ ci b E γr ai₀ c₀ x₀ lw := by
   unfold applyBuiltNAM
   iintro H; iexact H
 
@@ -261,6 +264,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The indices' invariants at index `0`, the applied index's in the auth mode `on`**
 (`srvIndices_alloc` with `srvAppliedInvM`, E3k): the start log is the mode's model of the empty

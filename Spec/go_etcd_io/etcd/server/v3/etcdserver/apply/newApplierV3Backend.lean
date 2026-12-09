@@ -35,7 +35,7 @@ abbrev apply.newApplierV3Backend.spec : Prop :=
       -- (the auth plan's E2m) its shape: a backend applier with its options, read-only
       (∃ p : Loc, ⌜a = interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p⌝ ∗
         structFieldRef applierV3backend go!"options" p ↦□ opts) ∗
-      □ (∀ E : AEnv GF, apply.backendOptsOk E opts -∗ apply.applierSpec E .backend a) }}
+      □ (∀ (E : AEnv GF) (Ch : apply.KChan GF), apply.backendOptsOk E Ch opts -∗ apply.applierSpec E Ch .backend a) }}
 
 end spec
 

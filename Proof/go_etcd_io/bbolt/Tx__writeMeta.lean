@@ -348,7 +348,7 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     $$ [Hfo Hsl Hfd Hm Hxs Hc] as %n %err ⟨Hfo, Hsl, Hfd, %j, %ys, %Hj, Hm, Hys, Hc, Herr⟩
   · iframe #
     rw [← fileOwn_eq, hoff]
-    iframe
+    iframe Hfo Hsl Hfd Hm Hxs Hc
   ihave Hys := (bBytes_none (GF := GF) hc _ _ _).2 $$ Hys
   obtain ⟨hjle, hpo, hcut, hres⟩ := Hj
   simp only [metaBuf_length, hoff] at hcut hjle

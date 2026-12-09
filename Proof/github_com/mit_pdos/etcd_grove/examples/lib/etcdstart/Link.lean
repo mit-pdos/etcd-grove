@@ -135,39 +135,39 @@ theorem features.wp_NewDefaultServerFeatureGate :
     EtcdGrove.features.NewDefaultServerFeatureGate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.features.NewDefaultServerFeatureGate.wp_proof featuregate.wp_New featuregate.featureGate.wp_Add featuregate.featureGate.wp_Enabled featuregate.featureGate.wp_GetAll
 
-theorem wp_newServerMode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_newServerMode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.newServerMode.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.newServerMode.wp_proof features.wp_NewDefaultServerFeatureGate wp_NewServerG
 
-theorem wp_newServer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_newServer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.newServer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.newServer.wp_proof wp_newServerMode
 
-theorem wp_BuildServer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_BuildServer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.BuildServer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.BuildServer.wp_proof wp_newServer
 
-theorem wp_newServerModeF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_newServerModeF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.newServerMode.specF (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.newServerMode.wp_proofF features.wp_NewDefaultServerFeatureGate wp_NewServerGAtA
 
-theorem wp_newServerF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_newServerF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.newServer.specF (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.newServer.wp_proofF wp_newServerModeF
 
-theorem wp_BuildServerF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_BuildServerF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.BuildServer.specF (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.BuildServer.wp_proofF wp_newServerF
 
-theorem wp_newServerModeRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_newServerModeRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.newServerMode.specRestart (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.newServerMode.wp_proofRestart mvcc.api.mvccApi_names_nonempty_law_holds features.wp_NewDefaultServerFeatureGate wp_NewServerR
 
-theorem wp_newServerRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_newServerRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.newServer.specRestart (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.newServer.wp_proofRestart wp_newServerModeRestart
 
-theorem wp_BuildServerRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_BuildServerRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.BuildServer.specRestart (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.BuildServer.wp_proofRestart wp_newServerRestart
 
@@ -239,11 +239,11 @@ theorem wp_StartServer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
     EtcdGrove.etcdstart.StartServer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.StartServer.wp_proof wp_newServer EtcdServer.wp_Start
 
-theorem wp_newServerModeAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_newServerModeAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.newServerMode.specAt (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.newServerMode.wp_proofAt features.wp_NewDefaultServerFeatureGate wp_NewServerGAt
 
-theorem wp_newServerAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_newServerAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.newServer.specAt (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.newServer.wp_proofAt wp_newServerModeAt
 

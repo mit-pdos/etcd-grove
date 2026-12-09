@@ -7,6 +7,7 @@ public import SpecPlan.Spec.PkgInit.github_com.Masterminds.semver.v3
 public import SpecPlan.Spec.PkgInit.go_uber_org.zap
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.version
 public import Perennial.Proof.errors.Base
+public import SpecPlan.Spec.PkgInit.models_lab.jsoncodec
 public import Perennial.Proof.context.Base
 
 @[expose] public section

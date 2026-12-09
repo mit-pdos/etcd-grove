@@ -43,7 +43,7 @@ open Iris Iris.BI Iris.ProofMode
 
 Every function of the five files but the backend's `Compaction` (out of the model) has a
 `Spec`/`Proof` pair and a linked result (`Link.lean`); the constructors package each layer's
-triples into `applierSpec E c a` (`Chain.lean`), over the inner applier's. Restated here for the
+triples into `applierSpec E Ch c a` (`Chain.lean`), over the inner applier's. Restated here for the
 chains the uber-applier builds (`alarmChain E.authOn ns cr`: `baseChain` is `alarmChain E.authOn false false`),
 with the outcome relation `chainStep backendStep` computed in the txn package's terms:
 
@@ -217,12 +217,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 `ns = cr = false`): the outcome `alarmPut` (the txn package's `putModel`), its answer, the log it
 commits; an outcome that passed the auth layer has the request's class and its lease's (the keys
 the lease held before the put writable by the principal, `reqLeaseClass`). -/
-theorem chain_put (E : AEnv GF) (ns cr : Bool) (a : GoInterface) :
-    applierSpec E (alarmChain E.authOn ns cr) a ⊢
+theorem chain_put (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoInterface) :
+    applierSpec E Ch (alarmChain E.authOn ns cr) a ⊢
       ∃ ai : GoInterfaceOk, ⌜a = GoInterface.ok ai⌝ ∗
       □ (∀ (r : Loc) (rq : IRRModel) (o : OpFull) (log F : mvcc.Log) (Pre Q Post : IProp GF)
           (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-        {{ apply.applyTok E ∗ putPre E (alarmChain E.authOn ns cr) (.ok ai) info r rq o log Pre Q Post ∗
+        {{ apply.applyTok E ∗ putPre E Ch (alarmChain E.authOn ns cr) (.ok ai) info r rq o log Pre Q Post ∗
             srvApi.kvLogLb E.γs F }}
           (App (Val #(methods ai.ty go!"Put" ai.v)) (Val #r))
         {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
@@ -274,12 +274,12 @@ theorem chain_put (E : AEnv GF) (ns cr : Bool) (a : GoInterface) :
 /-- **A delete through the uber-applier's chain** (`alarmChain E.authOn ns cr`; `baseChain` at
 `ns = cr = false`): the outcome `alarmDelete` (the txn package's `deleteModel`), its answer, the log it
 commits. -/
-theorem chain_deleteRange (E : AEnv GF) (ns cr : Bool) (a : GoInterface) :
-    applierSpec E (alarmChain E.authOn ns cr) a ⊢
+theorem chain_deleteRange (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoInterface) :
+    applierSpec E Ch (alarmChain E.authOn ns cr) a ⊢
       ∃ ai : GoInterfaceOk, ⌜a = GoInterface.ok ai⌝ ∗
       □ (∀ (r : Loc) (rq : IRRModel) (o : OpFull) (log F : mvcc.Log) (Pre Q Post : IProp GF)
           (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-        {{ apply.applyTok E ∗ deletePre E (alarmChain E.authOn ns cr) (.ok ai) info r rq o log Pre Q Post ∗
+        {{ apply.applyTok E ∗ deletePre E Ch (alarmChain E.authOn ns cr) (.ok ai) info r rq o log Pre Q Post ∗
             srvApi.kvLogLb E.γs F }}
           (App (Val #(methods ai.ty go!"DeleteRange" ai.v)) (Val #r))
         {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
@@ -327,8 +327,8 @@ theorem chain_deleteRange (E : AEnv GF) (ns cr : Bool) (a : GoInterface) :
   iapply (chainClass_alarm _ _ _ _ _ _ _ hp) $$ Hcls
 /-- **A range through the uber-applier's chain**: the outcome `alarmRange` (`rangeResult` at
 `log` unless rejected), its answer; the log as it is. -/
-theorem chain_range (E : AEnv GF) (ns cr : Bool) (a : GoInterface) :
-    applierSpec E (alarmChain E.authOn ns cr) a ⊢
+theorem chain_range (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoInterface) :
+    applierSpec E Ch (alarmChain E.authOn ns cr) a ⊢
       ∃ ai : GoInterfaceOk, ⌜a = GoInterface.ok ai⌝ ∗
       □ (∀ (r : Loc) (rq : IRRModel) (o : OpFull) (log : mvcc.Log)
           (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
@@ -375,12 +375,12 @@ theorem chain_range (E : AEnv GF) (ns cr : Bool) (a : GoInterface) :
 package's `txnModel`: `checkTxn`'s error or the server's run `srvRunTxn`), its answer, the log it
 commits; an outcome that passed the auth layer has the request's class and its puts' leases'
 (`reqLeaseClass`, at the item map before the transaction). -/
-theorem chain_txn (E : AEnv GF) (ns cr : Bool) (a : GoInterface) :
-    applierSpec E (alarmChain E.authOn ns cr) a ⊢
+theorem chain_txn (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoInterface) :
+    applierSpec E Ch (alarmChain E.authOn ns cr) a ⊢
       ∃ ai : GoInterfaceOk, ⌜a = GoInterface.ok ai⌝ ∗
       □ (∀ (r : Loc) (skip : Bool) (rq : IRRModel) (t : TxnModel) (log F : mvcc.Log)
           (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-        {{ apply.applyTok E ∗ txnPre E (alarmChain E.authOn ns cr) (.ok ai) info r rq t log Pre Q Post ∗
+        {{ apply.applyTok E ∗ txnPre E Ch (alarmChain E.authOn ns cr) (.ok ai) info r rq t log Pre Q Post ∗
             srvApi.kvLogLb E.γs F }}
           (App (App (Val #(methods ai.ty go!"Txn" ai.v)) (Val #r)) (Val #skip))
         {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
@@ -437,12 +437,12 @@ deletions committed, `revokeLog`), its answer, the log it commits, the rest afte
 (`reqLeaseClass`'s `.leaseRevoke` case, `leaseKeysClass`: in the mode `on`, the principal an admin
 or allowed to write every key the item map put on the lease before the revocation, the keys it
 deletes). -/
-theorem chain_revoke (E : AEnv GF) (ns cr : Bool) (a : GoInterface) :
-    applierSpec E (alarmChain E.authOn ns cr) a ⊢
+theorem chain_revoke (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoInterface) :
+    applierSpec E Ch (alarmChain E.authOn ns cr) a ⊢
       ∃ ai : GoInterfaceOk, ⌜a = GoInterface.ok ai⌝ ∗
       □ (∀ (r : Loc) (rq : IRRModel) (id : w64) (log : mvcc.Log) (T : List w64) (rs : RestM)
           (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-        {{ apply.applyTok E ∗ revokePre E (alarmChain E.authOn ns cr) (.ok ai) info r rq id log T rs Pre Q
+        {{ apply.applyTok E ∗ revokePre E Ch (alarmChain E.authOn ns cr) (.ok ai) info r rq id log T rs Pre Q
             Post }}
           (App (Val #(methods ai.ty go!"LeaseRevoke" ai.v)) (Val #r))
         {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
@@ -500,7 +500,7 @@ Every function of the two files has a `Spec`/`Proof` pair and a linked result: `
 `restoreAlarms`, `uberApplier.Apply`, `dispatch`, `uberApplier.Alarm`, `noSideEffect` and
 `apply.Apply` (`wp_Apply : apply.Apply.spec`): the server's contract (one critical section of the
 batch lock after the hook, or none; nothing without `v3`) with the KV: the apply thread's
-`applyKV E ua x` goes to `x'` by `applyStep rq v3 x x' out` (`InvUber.lean`). What that relation
+`applyKV E Ch ua x` goes to `x'` by `applyStep rq v3 x x' out` (`InvUber.lean`). What that relation
 says, at the chains the uber-applier builds:
 
 * **A KV entry** (`apply_kv`): skipped (a range no one waits for) or rejected by the admin check,

@@ -98,8 +98,8 @@ theorem apply.newApplierV3Backend.wp_proof
   iapply HΦ
   isplitr
   · iexists p; iframe options; ipureintro; rfl
-  iintro !> %E #Hopts
-  ihave #Hbk : apply.backendIs E p $$ []
+  iintro !> %E %Ch #Hopts
+  ihave #Hbk : apply.backendIs E Ch p $$ []
   · iunfold apply.backendIs
     iexists opts
     iframe #
@@ -113,7 +113,7 @@ theorem apply.newApplierV3Backend.wp_proof
     iintro %r %rq %o %log %F %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hPut E p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hPut E Ch p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
@@ -121,7 +121,7 @@ theorem apply.newApplierV3Backend.wp_proof
     iintro %r %rq %o %log %F %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hDeleteRange E p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hDeleteRange E Ch p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
@@ -129,7 +129,7 @@ theorem apply.newApplierV3Backend.wp_proof
     iintro %r %rq %o %log %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
-    iapply (hRange E p r rq o log info) $$ [Hpre Htt] HΦ'
+    iapply (hRange E Ch p r rq o log info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
@@ -137,7 +137,7 @@ theorem apply.newApplierV3Backend.wp_proof
     iintro %r %skip %rq %t %log %F %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hTxn E p r skip rq t log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hTxn E Ch p r skip rq t log F Pre Q Post info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
@@ -145,7 +145,7 @@ theorem apply.newApplierV3Backend.wp_proof
     iintro %r %rq %id %log %T %rs %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
-    iapply (hLeaseRevoke E p r rq id log T rs Pre Q Post info) $$ [Hpre Htt]
+    iapply (hLeaseRevoke E Ch p r rq id log T rs Pre Q Post info) $$ [Hpre Htt]
     · iframe Hpre Htt
       iframe #
     inext
@@ -158,7 +158,7 @@ theorem apply.newApplierV3Backend.wp_proof
     iintro %r %rq %g %log %T %rs %U %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
-    iapply (hLeaseGrant E p r rq g log T rs U Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hLeaseGrant E Ch p r rq g log T rs U Pre Q Post info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
@@ -171,11 +171,11 @@ theorem apply.newApplierV3Backend.wp_proof
       rfl | rfl | rfl
     all_goals simp (config := {decide := true}) only [apply.reqFacts, ↓reduceIte]
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hLeaseCheckpoint E p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
+      iapply (hLeaseCheckpoint E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hAlarm E p r log Pre Q Post info) $$ [HR Hm]
+      iapply (hAlarm E Ch p r log Pre Q Post info) $$ [HR Hm]
       · iframe
         iframe #
       inext
@@ -183,59 +183,59 @@ theorem apply.newApplierV3Backend.wp_proof
       iapply HΦ'
       iframe
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hAuthenticate E p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
+      iapply (hAuthenticate E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hUserAdd E p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
+      iapply (hUserAdd E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hUserDelete E p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
+      iapply (hUserDelete E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hUserChangePassword E p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
+      iapply (hUserChangePassword E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hUserGrantRole E p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
+      iapply (hUserGrantRole E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hUserGet E p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
+      iapply (hUserGet E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hUserRevokeRole E p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
+      iapply (hUserRevokeRole E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hRoleAdd E p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
+      iapply (hRoleAdd E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hRoleGrantPermission E p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
+      iapply (hRoleGrantPermission E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hRoleGet E p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
+      iapply (hRoleGet E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hRoleRevokePermission E p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
+      iapply (hRoleRevokePermission E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hRoleDelete E p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
+      iapply (hRoleDelete E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hUserList E p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
+      iapply (hUserList E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hRoleList E p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
+      iapply (hRoleList E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
   isplitr
@@ -246,11 +246,11 @@ theorem apply.newApplierV3Backend.wp_proof
     iintro %Φ' ⟨Htt, Hm, HRW⟩ HΦ'
     simp only [apply.resp0Methods, List.mem_cons, List.not_mem_nil, _root_.or_false] at hm
     rcases hm with rfl | rfl
-    · iapply (hAuthEnable E p log Pre Q Post info) $$ [Htt Hm HRW] HΦ'
+    · iapply (hAuthEnable E Ch p log Pre Q Post info) $$ [Htt Hm HRW] HΦ'
       iframe
       iframe #
       try (ipureintro; exact ⟨hon.2, hon.1 rfl⟩)
-    · iapply (hAuthDisable E p log Pre Q Post info) $$ [Htt Hm HRW] HΦ'
+    · iapply (hAuthDisable E Ch p log Pre Q Post info) $$ [Htt Hm HRW] HΦ'
       iframe
       iframe #
       try (ipureintro; exact hon.2)
@@ -260,7 +260,7 @@ theorem apply.newApplierV3Backend.wp_proof
     iintro %log %info
     imodintro
     iintro %Φ' ⟨Htt, Hkv, -⟩ HΦ'
-    iapply (hAuthStatus E p log) $$ [Htt Hkv]
+    iapply (hAuthStatus E Ch p log) $$ [Htt Hkv]
     · iframe
       iframe #
     inext
@@ -281,7 +281,7 @@ theorem apply.newApplierV3Backend.wp_proof
       iunfold apply.clusterFacts at HR
       icases HR with ⟨%Hmv, #HR, %Hsv⟩
       subst Hmv
-      iapply (hClusterVersionSet E p r v3 log Pre Q Post v rs info) $$ [Hm HFS HRO] [HΦ']
+      iapply (hClusterVersionSet E Ch p r v3 log Pre Q Post v rs info) $$ [Hm HFS HRO] [HΦ']
       · iframe
         iframe #
         ipureintro; exact Hsv
@@ -293,7 +293,7 @@ theorem apply.newApplierV3Backend.wp_proof
       iunfold apply.clusterFacts at HR
       icases HR with ⟨%Hmv, #HR, %Hmem⟩
       subst Hmv
-      iapply (hClusterMemberAttrSet E p r v3 log Pre Q Post a rs info) $$ [Hm HRO] [HΦ' HFS]
+      iapply (hClusterMemberAttrSet E Ch p r v3 log Pre Q Post a rs info) $$ [Hm HRO] [HΦ' HFS]
       · iframe
         iframe #
         ipureintro; exact Hmem
@@ -305,7 +305,7 @@ theorem apply.newApplierV3Backend.wp_proof
       iunfold apply.clusterFacts at HR
       icases HR with ⟨%Hmv, #HR, HRW⟩
       subst Hmv
-      iapply (hDowngradeInfoSet E p r v3 log Pre Q Post info) $$ [Hm HRW] [HΦ' HFS HRO]
+      iapply (hDowngradeInfoSet E Ch p r v3 log Pre Q Post info) $$ [Hm HRW] [HΦ' HFS HRO]
       · iframe
         iframe #
       inext
@@ -340,7 +340,7 @@ theorem apply.newApplierV3Backend.wp_proof
     iintro %cr %rev %log %crev %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨#Hcr, %Hadm, HCp, Htt, Hm, Hc⟩ HΦ'
-    iapply (hCompaction E p cr rev log crev Pre Q Post info) $$ [HCp Htt Hm Hc]
+    iapply (hCompaction E Ch p cr rev log crev Pre Q Post info) $$ [HCp Htt Hm Hc]
     · iframe HCp Htt Hm Hc; iframe #; ipureintro; exact Hadm
     inext
     iintro %resp %ch %trace %err ⟨Htt, Hkv, HPP, Hc, Hans, Hch⟩

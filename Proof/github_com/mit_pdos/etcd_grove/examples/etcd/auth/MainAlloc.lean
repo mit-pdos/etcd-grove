@@ -69,7 +69,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
   icases BigSepL.bigSepL_cons.1 $$ Hwns with ⟨Hwn, -⟩
   imod (srvMemberBootOn_alloc (GF := GF) γ cnt γk id cok (fun h => by rw [hlm] at h; cases h)
       (fun h => by rw [hlm] at h; cases h)) $$ Hkv Hp [Hwn]
-    with ⟨%ρ, %Hρ, #Hkvρ, Hsh, Hnk, Hwt⟩
+    with ⟨%ρ, %Hρ, #Hkvρ, Hsh, Hnk, Hlw, Hwt⟩
   · rw [hwn]; iexact Hwn
   obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hhist, hklg', hwn', hfs', hinc',
     hgen', -, hau'⟩ := Hρ
@@ -101,7 +101,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
     rw [hiss', hcnt, hraft, hiss, hvs, hreg]
     rw [← srvPropMint_congr _ γk.ids ρ.ids (by rw [hiss', hiss])]
     rw [hcok]
-    iframe Hnb Hsrl Hcl' Hpi' Hkf' Hpm Hrc Hsh Hidx Hcok Hrev Hnk Hkvρ Hwt Hsd Hreg
+    iframe Hnb Hsrl Hcl' Hpi' Hkf' Hpm Hrc Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hwt Hsd Hreg
     isplitr
     · ipureintro
       exact ⟨rfl, by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog],

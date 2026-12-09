@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem apply.authApplierV3.LeaseRevoke.wp_proof
     (hLP : apply.checkLeasePuts.spec (GF := GF) (hG := hG)) :
     apply.authApplierV3.LeaseRevoke.spec (GF := GF) (hG := hG) := by
-  intro E c inner p r rq id log T rs Pre Q Post info
+  intro E Ch c inner p r rq id log T rs Pre Q Post info
   -- over `mPreRest` with `lean`'s revocation post by the outcome (`mPreRest_lend` keeps the half
   -- of the live set `ltHalf` inside its way back)
   wp_start as ⟨#Hauth, #Hinner, Htt, Hpre⟩
@@ -39,8 +39,8 @@ theorem apply.authApplierV3.LeaseRevoke.wp_proof
   iunfold apply.revokePre at Hpre
   icases Hpre with ⟨%Hk, #Hcp, #Hr, Hm, Hrr, %Hwt⟩
   ihave #Hcp := apply.certPre_auth E E.authOn c rq log $$ Hcp
-  icases apply.mPre_split_chain _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
-  ihave ⟨Hard, %L, Hu, Hkv⟩ := apply.mPreRest_lend E log Pre Q Post $$ Hm
+  icases apply.mPreK_split_chain _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
+  ihave ⟨Hard, %L, Hu, Hkv⟩ := apply.mPreRestK_lend E Ch _ _ log Pre Q Post $$ Hm
   ihave ⟨Hinfo, Hres⟩ := apply.chainRes_auth_out c p inner info $$ Happ Hres
   ihave #Hle' := apply.isApplyLessorAny_of _ _ _ _ _ _ _ $$ Hle
   ihave #Hr' := Hr
@@ -57,6 +57,8 @@ theorem apply.authApplierV3.LeaseRevoke.wp_proof
     wp_auto
     iapply HΦ
     iframe Htt
+    ihave Hkv := apply.mPreRestK_to_A _ _ _ _ _ _ _ _
+      (apply.closeOk_rejected _ _ _ _ _ .auth (by decide) (by simp only [apply.chainStep, hk, true_or, ↓reduceIte]; exact Or.inl ⟨Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h), trivial⟩)) $$ Hkv
     icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
     iapply apply.auth_reject_kvPost E E.authOn c p inner info rq log _ _ Pre Q Post hk
       (Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h))
@@ -83,6 +85,7 @@ theorem apply.authApplierV3.LeaseRevoke.wp_proof
   iunfold apply.chainResAny at Hres
   icases Hres with ⟨%info', Hres⟩
   wp_auto
+  ihave Hkv := apply.mPreRestK_auth _ _ _ _ _ _ _ _ _ $$ Hkv
   wp_apply HRevI $$ %r %rq %id %log %T %rs %Pre %Q %Post %info' [Htt Hkv Hres Hrr]
     as %resp %err ⟨Hpost, Htt⟩
   · iframe Htt
@@ -91,7 +94,7 @@ theorem apply.authApplierV3.LeaseRevoke.wp_proof
     isplitr
     · ipureintro; exact Hk
     isplitl
-    · iapply apply.mPre_of_rest
+    · iapply apply.mPreK_of_rest
       iframe
     ipureintro; exact Hwt
   iapply HΦ

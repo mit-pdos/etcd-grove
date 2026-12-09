@@ -12,6 +12,7 @@ public import Proof.os.ErrorOk
 public import Proof.os.WrapErrnoKnown
 public import Spec.os.File__ReadAt
 public import Proof.os.ReadAtOwn
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 public import Proof.os.CrashFile
 public import GooseLang.Ext.Fs.NoErrSpecsOpen
 
@@ -175,7 +176,7 @@ local macro "readat_tail" : tactic => `(tactic| (
           have hcl' : (((((xs.drop n.toNat).map Prod.fst).take k).take cur.length ++
               cur.drop (((xs.drop n.toNat).map Prod.fst).take k).length).drop (sint.nat mm)).length =
               vs.length - (n + mm).toNat := by
-            rw [hmmNat, hnmN]; simp; omega
+            rw [hmmNat, hnmN]; simp; omega_only [hkl, hdrop, hcl, hxl, hk]
           -- the bytes, split at the new count
           ihave ⟨Hbs1, Hbs2⟩ := (show osBytes (GF := GF) d.ino off.toNat dqb (xs.take n.toNat) ∗
               osBytes d.ino (off.toNat + n.toNat) dqb (xs.drop n.toNat) ⊢

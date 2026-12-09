@@ -36,6 +36,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 4000000 in
@@ -74,7 +75,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) := by
   intro s γ ci TM E ρ γr b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
-    sa ag r0 rtm hrtP hany hag hgi hi61 hboot hAL hcia hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
+    sa ag r0 rtm hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
   cases hM : E.authMode with
   | any => exact absurd hM hany
@@ -92,7 +93,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   icases srvApRes_cfg_size s γr _ $$ HAR with ⟨HAR, %hsz20⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
-  icases Hsrv' with ⟨%Hρrd, -, ⟨%fv, #Hfl⟩, #Hatm, -, #HrnS, -⟩
+  icases Hsrv' with ⟨%Hρrd, -, -, ⟨%fv, #Hfl⟩, #Hatm, -, #HrnS, -⟩
   iunfold srvFieldsAtM at Hfl
   icases Hfl with ⟨#Hlgf, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, -⟩
   ihave Hinit : (srvInit : IProp GF) $$ []
@@ -225,20 +226,23 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   imod snap_csIdCount γr.raft sv hposS hi61 hsz20 $$ Hrli Hcert with %hcsz
   have hS := hASnap s ep ap sn sv γ ci TM E ρ γr ai at0 sd0 nc
       { cfg with SnapshotCount' := sc, SnapshotCatchUpEntries' := scu } ss hk hai hcsz d D lgh hkb
-      hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega)
+      hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega) (by omega)
       al ast lp cl x A r0 hRO A' u HxA Hif.hst
       (by first | exact Hif.nolease | (rw [hon]; exact Hif.nolease)) hbr hlp γp hrb stp γd γt
       (srvImageOn γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) Hif.halarm
       halbi hmbP Hif.hmemb _ Hif.himg Hpeer Hvot γN tl c prs γN.dir ps' _ rfl Hdk.1 Hdk.2.1 Hcl sm0 cs
       cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq
-      Hif.pre (by first | exact Hif.hA' | (rw [hon]; exact Hif.hA')) (by first | exact Hif.hlease | (rw [hon]; exact Hif.hlease)) (by rw [hraft]) Hmo hany
+      Hif.pre (by
+        have h0 : γr.raft.ai0 = W64 0 := by rw [hraft]
+        have := Hif.len; rw [h0, show uint.Z (W64 0) = 0 from rfl]; omega)
+      (by first | exact Hif.hA' | (rw [hon]; exact Hif.hA')) (by first | exact Hif.hlease | (rw [hon]; exact Hif.hlease)) (by rw [hraft]) Hmo hany
       (by rw [hM]; exact ⟨⟨halbi.2.1, halbi.2.2.1, halbi.2.2.2⟩, Hif.hauthI,
         by have := Hif.len; omega⟩)
       γnc γn q hns (rtMax rtm rt) hrtP
   -- (keepfix (c) step 1) `!raft.IsEmptySnap(apply.snapshot)`: `s.consistIndex.SetRaftTerm(apply.raftTerm)`
   ihave #HsrvG := Hsrv
   iunfold isServerM at HsrvG
-  icases HsrvG with ⟨-, #HsciG, -⟩
+  icases HsrvG with ⟨-, #HsciG, -, -⟩
   iunfold isServerCI at HsciG
   icases HsciG with ⟨#HcifG, #HisCIG, -, -⟩
   ihave #HrpkgG : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
@@ -284,7 +288,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     iexact Hrdk
   have hM' : E'.authMode = auth.AuthMode.on γa := by
     obtain ⟨-, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hM
-  ihave HKV : srvApplyKVOn s E' ρ.wait x' (kvAuth γr.kv A') $$ [HKV]
+  ihave HKV : srvApplyKVOn s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') $$ [HKV]
   · rw [← srvApplyKVM_true]; iexact HKV
   -- `s.applyEntries(ep, apply)`: no entries
   wp_apply hAE s ep ap es $$ []
@@ -309,7 +313,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   -- after the image's log published (`applied_jumpM`)
   ihave #Hsrv1' := Hsrv1
   iunfold isServerM at Hsrv1'
-  icases Hsrv1' with ⟨-, -, -, #Hatm1, -, -⟩
+  icases Hsrv1' with ⟨-, -, -, -, #Hatm1, -, -⟩
   iunfold srvAtomicsM at Hatm1
   icases Hatm1 with ⟨#Hainv1, -, #HkiM1⟩
   ihave #Hkvi1 := srvKVInvsM_true s E' γr $$ HkiM1
@@ -402,7 +406,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       epConfStateAddr ep ↦ cs' -∗ srvSnapState s ep mst γs sv.Metadata'.Index' (W64 0) -∗
       applyThread γ' stF -∗ applyBackend γ' ci b' -∗ ciApplying ci a t -∗ srvLgReader s -∗
       srvGoRes s -∗ mvcc.api.mvccReaders E'.γ 1 -∗
-      srvApplyKVOn s E' ρ.wait x' (kvAuth γr.kv A') -∗
+      srvApplyKVOn s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') -∗
       kvAppliedOn γr.raft γr.kv A' x' (kvAuth γr.kv A')
       (kvLeases γr.kv A') -∗
       srvRestM E' γr A' -∗ monoNatAuthOwn γr.cursor 1 n -∗ epReplayConfAddr ep ↦ (null : Loc) -∗ srvAppliedOwn γr sv.Metadata'.Index' -∗ Φ #()) $$ [HΦ Hbr HAR' HWA HwalT Hso' Hrtm]

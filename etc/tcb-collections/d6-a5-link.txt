@@ -18,5 +18,10 @@ nomention au_end_tie
 nomention au_restore_tie
 nomention envAus_tie
 nomention isServerCI
-# The reach recorded at 36ce9c5572: no axiom mentions any of these names (no `mention` lines; an axiom newly reaching
-# one fails the check).
+# The reach recorded at 36ce9c5572: no axiom mentioned any of these names. Since d6 round (B) layer C (coordinator-E,
+# #84 7541023855, option (A)): layer C publishes the link into the §13.7 axioms' environment (Finding 9's
+# `unbumpWit`/`bumpWit` in `srvChan`'s ends), so the four §13.7 axioms mention `latePub`; any other new reach fails.
+mention EtcdServer.leaseTimeToLive.wp_proof latePub
+mention EtcdServer.rangeStream.wp_proof latePub
+mention etcd_dist.NewPeerHandler_dist.wp_proof latePub
+mention etcd_dist.Serve_dist.wp_proof latePub

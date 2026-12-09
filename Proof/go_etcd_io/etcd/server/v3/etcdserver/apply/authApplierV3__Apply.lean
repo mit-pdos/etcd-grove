@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem apply.authApplierV3.Apply.wp_proof
     (hNA : apply.needAdminPermission.spec (GF := GF) (hG := hG)) :
     apply.authApplierV3.Apply.spec (GF := GF) (hG := hG) := by
-  intro E c inner p r rq skip v3 af A B
+  intro E Ch c inner p r rq skip v3 af A B
   wp_start as ⟨#Hauth, #Hinner, #Hw, HA, #Hlend, #Haf⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer

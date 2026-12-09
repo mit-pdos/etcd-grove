@@ -25815,30 +25815,62 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   link in its pending disjunct, which nothing the end builder receives (`apply.envAus`, axiom-reached) can show
   (d6 §13.12.9). The edits wait for coordinator-E's ruling on that channel.
 
-## 2026-12-08 — d6 a5 P1: the apply thread's ghost channel in `envAus` (branch `d6-a5b/2026-12-08`; coordinator-E #84, P1)
+- **Status (round 2, 2026-12-08, `d6-r2/2026-12-08`): still not applied.** The end builder it needs is built
+  (`au_end_tie_link`, `WinTieLink.lean`: `au_end_tie` at `wStQ γs ⅛` with the link's eighth), but `stq` ⅛ at the server
+  is one green step with P1's threading, the KV close, part 1 and gap (ii) (`envAus_tie` must then take the server's
+  link, which part 1 allocates), and that step's closes wait on E's ruling on Finding 5 (entry "d6 Finding 4 closure").
 
-- **Spec (proposed by the ruling).** Untrusted text in the meaning of four §13.7 axioms (`EtcdServer.leaseTimeToLive.wp_proof`,
-  `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`): a new
-  `apply.AEnv` field (`Fl : IProp GF := True`), taken by `envAus`' end builder beside `E.Wt w` and returned in its post
-  (`auEnd … iprop(wStQ … ∗ E.Wt w ∗ E.Fl)`), the appliers carrying it to the end builder as they carry `E.Wt`; at the
-  server the apply thread's `applyThread` half at `pending = true`, elsewhere `True`. The axioms quantify over `E`, so
-  no claim about Go changes; their deep fingerprints would move (`apply.AEnv`, `apply.envAus`).
-- **Defect it was to fix.** The bump in `au_end_tie` must put the server's link in its pending disjunct, which needs
-  `pending = true` (d6 §13.12.9, finding 2).
-- **Evidence against it** (d6 §13.12.10, findings 3 and 4). (3) The end builder runs inside the commit update the
-  applier passes to txn **as a precondition of the call** (`txn.Put.spec`: `txn.csA … ∗ txn.putAUW …`; likewise
-  `txnBeginAUW`, `delAUW`, `mvccDeleter`), over resources the applier holds at the call
-  (`applierV3backend__Put.lean:126-130`, `applierV3backend__Txn.lean:105-118`); the hook's output `Q`, where the half at
-  `pending = true` is, goes only to `csA`'s wand. So a channel can carry only what the apply thread holds before the
-  hook, and no such resource can refute the pre-hook state at the bump. (4) `Txn.End.contract`'s update
-  `|={⊤}=> P ∗ Z` is independent of the commit's `Q`, so the server's close (`writes_done`) is not ordered after the bump
-  in the logic either.
-- **Change.** None. No definition edited; the main baseline untouched (fingerprints before: `/shared/tmp/coord-03/fp-a5-before.txt`;
-  no after, nothing built).
-- **Decision.** Back to coordinator-E: (S) order the steps in txn's write specs and `Txn.End.contract` (commit update from
-  the hook's output; `End`'s update from the commit's post), then P1 as ruled; or (W) widen `ixLinkOk` to the two
-  unordered states and exclude them at quiescence by a token (P2 plus a debt state).
-- **`stq` ⅛ (the entry above)** stays not built: it lands with part 2, which this blocks.
+## 2026-12-08 — d6 a5 P1 (envAus argument): the apply thread's ghost channel through a write's commit (round 2, branch `d6-r2/2026-12-08`; coordinator-E #84: P1 as an `envAus` argument, not an `AEnv` field)
+
+- **Spec (round 2's text; not built).** Untrusted text in the meaning of the four §13.7 axioms only
+  (`EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`,
+  `etcd_dist.Serve_dist.wp_proof`): a fresh scan (`/shared/tmp/coord-03/r2-reach-chain.txt`) finds `apply.envAus`,
+  `apply.backendOptsOk`, `apply.applierTriples`, `apply.putPre`, `apply.mPreAt`, `apply.kvOwnPre`, `apply.kvPostF`
+  reached by these four and by no other axiom. Before → after, `apply/Chain.lean`:
+  - new, beside `AEnv`:
+    ```
+    /-- the apply thread's ghost channel through a write's commit: what the end builder of `envAus` takes from the
+    commit's caller (`I x`) and gives back after the commit of `pend` (`O pend x`) -/
+    structure KChan (GF : BundledGFunctors) where
+      X : Type
+      I : X → IProp GF
+      O : List mvcc.Change → X → IProp GF
+    abbrev KChan.triv : KChan GF := ⟨Unit, fun _ => iprop(True), fun _ _ => iprop(True)⟩
+    ```
+  - `def envAus (E : AEnv GF) : IProp GF` → `def envAus (E : AEnv GF) (Ch : KChan GF := KChan.triv) : IProp GF`, its
+    third conjunct (the end builder):
+    - before: `□ (∀ log c pend (w : Option lease.LWin), wStQ E.γs E.stq log c -∗ E.Wt w -∗ E.Nx (mvcc.commitLog log pend)
+      -∗ (⌜pend ≠ []⌝ -∗ E.NxT (mvcc.commitLog log pend)) -∗ ⌜pend ≠ [] → …⌝ -∗ lease.winWit (mvccLeases E.γ) w … -∗
+      auEnd E.γ (stAt log c) pend iprop(wStQ E.γs E.stq (mvcc.commitLog log pend) c ∗ E.Wt w))`;
+    - after: `□ (∀ log c pend (w : Option lease.LWin) (x : Ch.X), wStQ E.γs E.stq log c -∗ E.Wt w -∗ Ch.I x -∗
+      E.Nx (mvcc.commitLog log pend) -∗ (⌜pend ≠ []⌝ -∗ E.NxT (mvcc.commitLog log pend)) -∗ ⌜pend ≠ [] → …⌝ -∗
+      lease.winWit (mvccLeases E.γ) w … -∗ auEnd E.γ (stAt log c) pend
+      iprop(wStQ E.γs E.stq (mvcc.commitLog log pend) c ∗ E.Wt w ∗ Ch.O pend x))`;
+    - the other five conjuncts unchanged.
+  - The channel reaches the appliers through the definitions holding `envAus`: `backendOptsOk E opts` →
+    `backendOptsOk E Ch opts`, and with it `backendIs`, `applierTriples`, `applierSpec`, `applierFor`, `uberOwn`,
+    `applyKV`, `kvOwnPre` and the KV methods' preconditions (`mPre`, `mPreAt`, `putPre`, `txnPre`, `deletePre`, the
+    revoke's) take `Ch` (default `KChan.triv`); the KV close of the entry "d6 Finding 4 closure" reads it. 30 Spec files
+    of `Spec/.../etcdserver/apply/` name `apply.backendIs E p` (67 files mention `backendIs`, 57 `applierSpec`): their
+    specs quantify `Ch` (the server instantiates it), a binder added to each, no other text.
+  - The server's channel (beside `srvEnvOk`, reached by no axiom): `srvChan γA γw : KChan GF :=
+    ⟨ApplyState, fun s => iprop(applyThread γA s ∗ ⌜s.pending = true⌝), fun pend s => iprop(applyThread γA s ∗
+    (⌜pend = []⌝ ∨ bumpWit γw))⟩`; its end builder is `au_end_tie_link` (built), through `envAus_tie`, which then takes
+    `inv applyN (consInv γA Rw (srvLink γ γw))`, `latePub γw nm` with `nm.γs = E.γs`, and `E.NxT = srvNxT γ γw`.
+- **Defect.** The bump in `au_end_tie` must put the server's link in its pending disjunct, which needs `pending = true`
+  (d6 §13.12.9, finding 2). Since (S) the commit update is built from the hook's output `Q` (§13.12.11), so a channel
+  fed from `Q` reaches the end builder: the first P1 (below) is no longer blocked by findings 3 and 4.
+- **Evidence (round 2).** `au_end_tie_link` (`WinTieLink.lean`, built) is the end builder at `stq` ⅛ with the link's
+  eighth, given the channel's input `applyThread γA s` at `pending = true` and giving its output: what the channel
+  carries is enough for the bump.
+- **Change.** Not built (§13.12.13). Every KV applier's use of the channel goes through the KV close of the next entry,
+  whose text Finding 5 there leaves open; building the threading before E's ruling on it would be redone.
+- **Decision.** coordinator-E #84, round 2: P1 as an `envAus` argument. Status (2026-12-08, `d6-r2/2026-12-08`): the
+  server's end builder built (`au_end_tie_link`, used by nothing); the text above not applied; fingerprints unchanged.
+- **History.** The first P1 (2026-12-08, `d6-a5b`): an `AEnv` field `Fl : IProp GF := True`, which moves 24 axioms'
+  fingerprints (sizing `/shared/tmp/coord-03/d6-S-sizing.md` §2), blocked before (S) by findings 3 and 4 (§13.12.10:
+  everything the end builder gets is captured before the hook; `End`'s update was not ordered after the commit). No
+  definition was edited then (fingerprints `/shared/tmp/coord-03/fp-a5-before.txt`).
 ## 2026-12-08: hNS H4 (4b): the first start's key and `.first false` row pin raft's arm `x` (G7, option (A)); the row holds `walNoSaveF`'s opened arm at `e ∧ blank` (Q-D: `walNoSaveF0`/`walNoSaveF1`)
 
 - **Spec.** `srvKeyF`, `walNoSaveF` (split into new `walNoSaveF0`/`walNoSaveF1`, new row form `walNoSaveR`) and
@@ -25958,6 +25990,41 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `raftNode_of_StartNode.law` and of the exported `server_raft_node_start`), at `ln = some l` only. At `ln = none`,
   the solo and restart callers, nothing changes. No axiom reaches them (the collection scans them too).
 
+## 2026-12-08: cluster writers: SetVersion/UpdateAttributes/SetDowngradeInfo translated and proved
+
+- **Specs.** `membership.RaftCluster.{SetVersion,UpdateAttributes,SetDowngradeInfo}` (`api/membership/cluster.go`)
+  and `schema.membershipBackend.{MustSaveClusterVersionToBackend,MustSaveDowngradeToBackend}` (`schema/membership.go`),
+  names only until now (coordinator-E #84 7525570448: names-only by staging). The three rows of `apply.isClusterRest`
+  (`E/apply/Contracts.lean`), trusted through `clusterApplyRest` (`SnapRO.lean`), the Link laws
+  `bootClusterRows{,R}.spec` and `bootOk`'s `Hisc`, become `clusterApplyRest_of` (`ClusterLaws.lean`) over the
+  method specs. `isClusterRest`/`isCluster` keep their text.
+- **Defect (evidence: the proof).** The rows cannot be proved for every backend `d` that `clusterApplyRest`'s wand
+  quantifies over: `UpdateAttributes`' and `SetVersion`'s saves `UnsafePut` into `members`/`cluster`, which needs the
+  bucket in the backend's table (`d.P.has`; `MustSaveMemberToBackend.spec`'s premise since msm-noax), and the wand
+  gives no such fact. And `SetVersion` calls `c.versionChanged.Notify()` (`cluster.go:617-619`), which needs
+  `isNotifier` (E's approved change 1).
+- **Text change (E-approved for the notifier; the table premise is the same kind: a stronger premise of a trusted
+  wand, which removes trust).**
+  - `clusterApplyRest c`. Before: `… -∗ ⌜f ≠ func.nil⌝ -∗ (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗ roLens …`.
+    After: `… -∗ ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.clusterBI⌝ -∗
+    (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n ∗ (⌜n = null⌝ ∨ isNotifier n)) -∗ roLens …`.
+  - `clusterApplyOk c`. Before: `… -∗ ⌜f ≠ func.nil⌝ -∗ (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗ …`.
+    After: `… -∗ ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.clusterBI⌝ -∗
+    (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗ …` (the notifier comes from `clusterApplyOk_of`'s
+    premise, the field's read-only value with `isNotifier`, which `NewServer` has after `SetVersionChangedNotifier`).
+  - `bootClusterRows.spec` / `bootClusterRowsR.spec`. Before: `⊢ membership.clusterMem c … ∗ srvMembersDir c … ∗
+    clusterApplyRest c`. After: `⊢ membership.clusterMem c … ∗ srvMembersDir c … ∗ ⌜c ≠ null⌝` (the cluster not
+    nil, which `clusterApplyRest` carried and `NewServer` uses, is what is left: `NewClusterFromURLsMap`'s
+    allocation, not threaded through `bootstrapCluster`'s specs).
+  - `bootOk` (`InvBoot.lean`), `bootOkR` (`InvRestart.lean`), `bootClusterDone` (`BootParts.lean`): the clause
+    `"#Hisc" ∷ clusterApplyRest bc.cl' ∗` (resp. `c`) becomes `"%Hclnn" ∷ ⌜bc.cl' ≠ null⌝ ∗` (E-approved drop of the
+    redundant rows; the non-nil fact kept, as above). `NewServer`'s proofs take the law `clusterRestLaw.spec`
+    (`Spec/.../etcdserver/clusterRestLaw.lean`, proved, `clusterApplyRest_of`; linked `wp_clusterRestLaw`) and build
+    `clusterApplyOk` after `SetVersionChangedNotifier` (the field's notifier, from `NewNotifier`).
+  - `snap_isCluster`, `snap_backendOptsOk`, `srvSnapApplied_of_walk` (defs/proof lemmas): one more premise each, the
+    cluster buckets in the backend's table (their callers have it).
+- **Decision.** Approved by coordinator-E (#84 7525570448) for the notifier and `Hisc`; the table premise recorded
+  here for E's review with the fingerprint report.
 ## 2026-12-08 — d6 (S): txn/mvcc write specs ordered: hook, commit, End (branch `d6-a5b/2026-12-08`; coordinator-E #84)
 
 - **Spec.** `txn.csA`, `txn.putAUW`/`putAU`, `txn.delAUW`/`delAU`, `txn.txnBeginAUW`/`txnBeginAU`
@@ -26012,6 +26079,113 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `Link.lean`. No `Link`/`Results` text changed but `txn/Results.lean`.
 - **Decision.** coordinator-E #84, 2026-12-08 (implement (S) as sized).
 
+## 2026-12-08 — d6 Finding 4 closure: the bump witness in the commit's post, and a KV close that takes it (round 2, branch `d6-r2/2026-12-08`; coordinator-E #84)
+
+- **(a) The bump witness: built, internal.** `SrvLink.lean` and the new `WinTieLink.lean`, reached by no axiom
+  (collection `d6-a5-link`). Before → after:
+  - `SrvLate`: new field `γb : GName` (its `Pos.Countable` encoding gains it).
+  - `ixLinkAt γ nm s`: before `∃ pd A, ghostVar nm.γs.st ⅛ (kvModel nm.γk A, pd) ∗ srvRLogLb … A ∗
+    monoNatAuthOwn nm.γp 1 (uint.nat s.p) ∗ ⌜ixLinkOk s (uint.Z nm.ai0 + A.length)⌝ ∗ idRows γ nm (uint.Z s.eff) (uint.Z s.p)`;
+    after the same `∗ (⌜uint.Z s.p < uint.Z nm.ai0 + A.length⌝ ∨ token nm.γb)`: the link holds the token while its
+    prefix ends at most at `p`.
+  - New `bumpWit γw : IProp GF := ∃ nm, latePub γw nm ∗ token nm.γb` (timeless).
+  - `ixLinkAt_bump`'s wand: `… -∗ ixLinkAt γ nm s` → `… -∗ ixLinkAt γ nm s ∗ token nm.γb` (the bump hands it out).
+  - `lkStep_srvLink_doneBumped`: before `(hk : uint.Z s.k = uint.Z s.p + 1) (hb : ∀ e, ixLinkOk s e → e = uint.Z s.p + 1) :
+    lkStep γ0 (srvLink γ γw) iprop(True) s {k := s.k, p := s.k, eff := s.k, pending := false}`; after
+    `(hk : …) : lkStep γ0 (srvLink γ γw) (bumpWit γw) s {…}`: the witness refutes the token in the link, so the link is
+    past `p` (the pure `hb`, which nothing could give, is gone).
+  - `srvLink_IL_step`, `lkStep_srvLink` take `hb : ∀ e, ixLinkOk s e → uint.Z s.p < e → uint.Z s'.p < e`;
+    `lkStep_srvLink_relink` takes `hnb : ∀ e, ixLinkOk s e → e ≤ uint.Z s.p` (its one user, `closeId`, has it).
+  - New: `ixLinkAt_commit` (the link at a write's commit step: an empty commit leaves the log, a non-empty one bumps
+    to `srvNxT`'s target and hands out the witness), `consInv_srvLink_at` (the link inside `consInv` at the apply
+    thread's state), `applyN_tieMask`, `au_end_tie_link` (the end step at `stq` ⅛; the commit step mints the witness
+    while it holds the link's eighth).
+- **(b) The KV close: proposed text, not built.** `apply/Chain.lean`; reached by the four §13.7 axioms only, so it
+  goes in `kvOwnPre`/`mPre`/`mPreAt`, not in `cPre`/`csContractA` (which the four `bootstrap.wp_proof*` and
+  `auth.NewAuthStore.wp_proof` also reach):
+  ```
+  def csContractK (Ch : KChan GF) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) : IProp GF :=
+    iprop(Pre ∗ mvcc.api.hookRun P f Pre Q ∗
+      (Q -∗ ∃ x : Ch.X, Ch.I x ∗ ((Ch.I x ∨ ∃ pend, Ch.O pend x) ={⊤}=∗ P ∗ Post)))
+  def cPreK (v3 : Bool) (Ch : KChan GF) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) : IProp GF :=
+    if v3 then csContractK Ch P f Pre Q Post else Pre
+  ```
+  `kvOwnPre`'s `cPre v3 (E.Pk B) E.f Pre Q Post` → `cPreK v3 Ch (E.Pk B) E.f Pre Q Post`; `mPre`'s and `mPreAt`'s
+  `csContractA (E.Pk B) E.f Pre Q Post` → `csContractK Ch (E.Pk B) E.f Pre Q Post`. A component writer (auth, alarm,
+  the lessor's grant and checkpoint, the cluster) gets `csContractA` back by feeding `Ch.I x` to the close; a KV
+  applier feeds `Ch.I x` to the end builder and its `Ch.O pend x` to the close. At the server the close is
+  `writes_doneR` with `lkStep_srvLink_doneBumped` (the witness) or `lkStep_srvLink_closeId` (no change).
+- **Finding 5 (round 2): (a) and (b) do not prove the close of a write with no changes.** The server's close for such
+  a write (Put of a missing key with `IgnoreValue`, a DeleteRange that deletes nothing, a Txn whose branch changes
+  nothing, a revocation of a lease with no keys: each takes the batch lock, so the hook runs and the close runs on
+  `Post`, as in `applierV3backend__Put.lean`'s "the key missing: nothing written" case) must be
+  `lkStep_srvLink_closeId`, whose `R` is the identity row of the entry `k` (every committed prefix ending at `k` has the
+  model of the one shorter). Whether the entry `m` is a KV identity depends on the state: the server can compute
+  `kvModel (A ++ [m])` at `hook_pre`, but where it differs from `kvModel A` it must refute an empty commit, and where
+  it is equal it needs nothing; the refutation needs the commit's outcome, which only the applier knows (it proves
+  `chainStep backendStep c rq log oc` for the outcome it returns, with `oc.logAfter log = commitLog log pend`). Nothing
+  on the commit path carries it: the channel's output says only whether `pend = []`; the certificate's `srvNxT` for an
+  empty commit is met by the applied prefix itself (its end is only bounded above, by `p + 1`); the close runs inside
+  the commit, before the applier returns. (Non-KV writer entries, auth, lease grant and checkpoint, alarm, membership,
+  compaction, need `closeId` too, with an identity the server can prove purely at `hook_pre`: their requests leave
+  `kvModel`'s log.) Options:
+  - **(α)** the KV close also takes the applier's outcome: its last wand
+    `(Ch.I x ∨ ∃ pend, Ch.O pend x ∗ ⌜∃ oc, chainStep backendStep c rq log oc ∧ oc.logAfter log = mvcc.commitLog log pend⌝)
+    ={⊤}=∗ P ∗ Post` (`csContractK Ch c rq log …`, the method's `c rq log`); the server's close then has
+    `kvModel (A ++ [m]) = oc.logAfter (kvModel A)`: with the witness `doneBumped`, with `pend = []` the identity and
+    `closeId`. Text in the KV close only (the four §13.7 axioms); each KV applier proves the outcome fact at its commit.
+  - **(α')** the end builder takes the outcome fact instead, through the channel (the server's `x` names `c`, `rq` and
+    the entry's prefix `A ++ [m]`), and an empty commit relinks the link to `A ++ [m]` and mints the witness too, so
+    every KV close is `doneBumped` and the KV close is (b) as written. More text in `envAus` (the same four axioms).
+- **(b) with (α), as it would be built (round (B), B1; 2026-12-08, not built: Findings 6 and 7 below stopped it).**
+  `apply/Chain.lean` (beside `chainStep`; `KChan` as in the entry "d6 a5 P1 (envAus argument)"):
+  ```
+  def csContractK (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (P : IProp GF) (f : GoFunc)
+      (Pre Q Post : IProp GF) : IProp GF :=
+    iprop(Pre ∗ mvcc.api.hookRun P f Pre Q ∗
+      (Q -∗ ∃ x : Ch.X, Ch.I x ∗ ((Ch.I x ∨ ∃ pend, Ch.O pend x ∗
+        ⌜∃ oc, chainStep backendStep c rq log oc ∧ oc.logAfter log = mvcc.commitLog log pend⌝) ={⊤}=∗ P ∗ Post)))
+  def cPreK (v3 : Bool) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (P : IProp GF) (f : GoFunc)
+      (Pre Q Post : IProp GF) : IProp GF :=
+    if v3 then csContractK Ch c rq log P f Pre Q Post else Pre
+  ```
+  - `kvOwnPre (v3) (E) (log) (Pre Q Post)` → `kvOwnPre (v3) (E) (Ch) (c) (rq) (log) (Pre Q Post)`, its
+    `cPre v3 (E.Pk B) E.f Pre Q Post` → `cPreK v3 Ch c rq log (E.Pk B) E.f Pre Q Post`.
+  - `mPreAt E c a info log T Pre Q Post` → `mPreAt E Ch c a info rq log T Pre Q Post`, its `csContractA (E.Pk B) E.f Pre Q Post`
+    → `csContractK Ch c rq log (E.Pk B) E.f Pre Q Post` (users: `putPre`, `txnPre`).
+  - `mPre` unchanged (it is also `cmpTriple`'s, a Spec file's, and `AuthSteps`'); new `mPreK E Ch c a info rq log Pre Q Post`,
+    `mPre`'s text with `csContractK Ch c rq log (E.Pk B) E.f Pre Q Post`, in `deletePre` and `revokePre` in place of
+    `mPre E c a info log Pre Q Post`.
+  - `putPre`, `deletePre`, `txnPre`, `revokePre`, `applierTriples`, `applierSpec`, `backendOptsOk`, `backendIs`, `applierFor`,
+    `uberOwn`, `applyKV` take `Ch` after `E` (no default); the Spec files' text changes by the binder and `Ch` passed.
+- **Finding 6 (round (B)): `LeaseRevoke` builds its end update before the hook.** `revokeClause` (`apply/Contracts.lean`, in
+  `isApplyLessor`, so in `backendOptsOk`) kept the pre-(S) shape when (S) reordered `lease.lessor.Revoke.spec`, and
+  `revokeClause_of_lessorInv` weakens the reordered lessor spec back to it. So `applierV3backend.LeaseRevoke` builds the end
+  update before calling `Revoke`, without the hook's `Q`, and so without `Ch.I x` for a general `Ch`. Reach: `revokeClause` and
+  `isApplyLessor` only in the four §13.7 axioms (scratch scan 2026-12-08). Options: **(R-a)** (recommended) `revokeClause` in
+  the lessor spec's (S) shape. Before → after:
+  - quantifier `∀ (id) (σ₀) (L) (rs) (q) (B) (Pre Q Post Y : IProp GF) (w)` → `∀ (id) (σ₀) (L) (rs) (q) (B) (Pre Q Y : IProp GF) (w)`;
+  - precondition `… hookIs B f ∗ BT B ∗ csContractA (Pk B) f Pre Q Post ∗ …` → `… hookIs B f ∗ BT B ∗ Pre ∗
+    mvcc.api.hookRun (Pk B) f Pre Q ∗ …`;
+  - the live update `auBegin γ σ₀ iprop(lease.winWit (mvccLeases γ) w (…) -∗ auEnd γ σ₀ (mvcc.leaseDels …) Y)` →
+    `auBegin γ σ₀ iprop(lease.winWit (mvccLeases γ) w (…) -∗ Q -∗ auEnd γ σ₀ (mvcc.leaseDels …) iprop(|={⊤}=> Pk B ∗ Y))`;
+  - the live arm's `⌜id ∈ L ∧ err = GoInterface.nil⌝ ∗ Y ∗ Post ∗ …` → `⌜id ∈ L ∧ err = GoInterface.nil⌝ ∗ Y ∗ …`;
+  - the rest unchanged. **(R-b)** keep it and revoke without the channel: the server's end builder at `stq` ⅛ needs `Ch.I x`,
+    so not viable past `KChan.triv`.
+- **Finding 7 (round (B)): (α) is false at `DeleteRange`'s context-error commit.** `txn.delAUW` gives the commit for every
+  `ok : Bool`; at `ok = false` (nothing committed) the applier must give `∃ oc, chainStep backendStep .backend rq log oc ∧
+  oc.logAfter log = log`, false where the range has keys (`backendStep`'s delete is `.applied (commitLog log (delChanges …))`);
+  the context error is refuted only by txn's post (`nd = false`), after the close. Reach: `txn.delAUW`, `txn.DeleteRange.spec`:
+  no axiom. Options: **(D1)** (recommended) `txn/ApiVocab.lean`: `txn.delAUW (γ) (w) (o) (I) (P Q) (R)` → `txn.delAUW (γ) (w)
+  (nd : Bool) (o) (I) (P Q) (R)`, its `∀ ok : Bool, lease.winWit … -∗ Q -∗ txn.commitAU …` → `∀ ok : Bool, ⌜ok = false → nd =
+  false⌝ -∗ lease.winWit … -∗ Q -∗ txn.commitAU …`; `txn.DeleteRange.spec`'s `txn.delAUW γ w o I P Q R` → `txn.delAUW γ w nd o I
+  P Q R` (`txn.delAU` likewise); txn's proof gives the fact from its error arm. **(D2)** a weaker (α) that leaves the empty
+  context-error commit unclosed at the server: Finding 5 again.
+- **Spec files.** (a) changed none. (b) adds the binder `Ch` to the apply Spec files (previous entry), no other text.
+- **Decision.** coordinator-E #84, round 2: (a) and (b). Status (2026-12-08, `d6-r2/2026-12-08` @ `7a6378068b`): (a)
+  built and green; (b), P1's threading, `stq` ⅛, part 1 and gap (ii) not built: they are one green step (§13.12.13),
+  whose closes need E's ruling on Finding 5. Fingerprints unchanged (311/0/63; `/shared/tmp/coord-03/fp-r2-before.txt`,
+  `fp-r2-after.txt`). Round (B) (2026-12-08, `42d68bfb08`): E ruled (α); B1 (P1 + (b) + (α) at `KChan.triv`) stopped before Lean on Findings 6 and 7 (`notes/etcd-dist-d6.md` §13.14); fingerprints unchanged (`/shared/tmp/coord-03/fp-B1-before.txt`).
 ## 2026-12-08 — d6 (C): the lease's `pf` floor interface (4b) (branch `d6-C/2026-12-08`; coordinator-E #84 7518699000)
 
 - **Spec.** No Spec file. Lean-first definitions of dist/crash and etcdserver: `SrvKN` (`SrvKeep.lean`), `srvKPayEq`
@@ -26102,3 +26276,559 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   new conversion rule, not this spec). `time.Duration.Seconds(_ptr).spec` (local, post `True`) stay as they are: Perennial's stronger
   `Seconds` spec implies them, and `Seconds_ptr`'s caller is `NewServer`, part E's second half.
 - **Decision.** #90 part E (coordinator-E): restate with Perennial's exact spec.
+## 2026-12-08 — d6 round (B) B1 built: (D1) `txn.delAUW`'s never-done premise, (R-a) `revokeClause` in (S)'s shape, P1 and the KV close with (α) at `KChan.triv` (branch `d6-r2/2026-12-08`; coordinator-E #84 7521333242)
+
+- **(D1) Spec.** `txn.delAUW`/`txn.delAU` (`Proof/.../etcdserver/txn/ApiVocab.lean`), `txn.DeleteRange.spec`
+  (`Spec/.../etcdserver/txn/DeleteRange.lean`). SpecPlan: not edited (it states the pre-(S) order; to converge when the plan is
+  next revised).
+- **(D1) Defect.** (α) (entry "d6 Finding 4 closure", Finding 7) asks `applierV3backend.DeleteRange` for
+  `∃ oc, chainStep backendStep .backend rq log oc ∧ oc.logAfter log = commitLog log pend` at every commit `delAUW` offers;
+  at `ok = false` (the `PrevKv` range read's context error) the commit is empty, and `backendStep`'s delete case commits
+  `delChanges …`, so the fact is false where the range has keys. The context error is excluded at the apply thread's
+  context (`nd = true`), but `delAUW` gave the applier no way to know that at the commit.
+- **(D1) Evidence.** txn's proof reaches the `ok = false` commit only in `txn.deleteRange`'s error arm, whose post has
+  `nd = false` (`Proof/.../txn/DeleteRange.lean`, the `Hne` case).
+- **(D1) Change (before → after).** `txn.delAUW (γ) (w) (o) (I) (P Q) (R)` → `txn.delAUW (γ) (w) (nd : Bool) (o) (I) (P Q) (R)`,
+  its `∀ ok : Bool, lease.winWit … -∗ Q -∗ txn.commitAU …` → `∀ ok : Bool, ⌜ok = false → nd = false⌝ -∗ lease.winWit … -∗ Q -∗
+  txn.commitAU …`; `txn.delAU γ o I P Q R` → `txn.delAU γ nd o I P Q R`; `txn.DeleteRange.spec`'s `txn.delAUW γ w o I P Q R` →
+  `txn.delAUW γ w nd o I P Q R`. `txn.delAUW`, `txn.DeleteRange.spec`: reached by no axiom (scan of round (B)); no fingerprint
+  moves.
+- **(D1) Decision.** coordinator-E #84 7521333242: (D1), the entry before the edit, no fingerprint moves.
+- **(R-a) Change.** As written in the entry "d6 Finding 4 closure", Finding 6, (R-a) (`revokeClause`, `apply/Contracts.lean`):
+  `Post` dropped from the quantifier, `csContractA (Pk B) f Pre Q Post` → `Pre ∗ mvcc.api.hookRun (Pk B) f Pre Q`, the live
+  update's payload `winWit … -∗ auEnd γ σ₀ dels Y` → `winWit … -∗ Q -∗ auEnd γ σ₀ dels iprop(|={⊤}=> Pk B ∗ Y)`, the live arm's
+  `Y ∗ Post ∗ …` → `Y ∗ …`. `revokeClause_of_lessorInv` becomes a pass-through. Reached by the four §13.7 axioms only.
+- **(R-a) Decision.** coordinator-E #84 7521333242: (R-a); its moves join (B)'s review.
+- **P1 and the KV close.** The texts of the entries "d6 a5 P1 (envAus argument)" and "d6 Finding 4 closure" ((b) with (α)),
+  with the accepted adjustments: `Ch` explicit after `E` everywhere, no default (`envAus E Ch` included); `mPre` kept, new
+  `mPreK` (in `deletePre`, `revokePre`); `mPreAt` changed in place; `c rq log` in the close, with the inclusion
+  `chainStep B c ⊆ chainStep B (.auth on c)` at each wrapper. Every instance at `KChan.triv`.
+- **Built (B1, 2026-12-08).** Commits on `d6-r2/2026-12-08`: ledger `63f803fe5b`, (D1) `054a276879`, (R-a) `fc2a8effb5`, P1 and
+  the KV close `393f59e9be`. Before → after, beyond the texts above:
+  - `apply/Chain.lean`: new `KChan`, `KChan.triv`, `csContractK`, `cPreK` (as ruled), `mPreK` (`mPre`'s text with
+    `csContractK Ch c rq log`); `envAus E` → `envAus E Ch` (end builder takes `x : Ch.X`, `Ch.I x`, gives `∗ Ch.O pend x`);
+    `mPreAt E c a info log T` → `mPreAt E Ch c a info rq log T` (`csContractK`); `kvOwnPre v3 E log` → `kvOwnPre v3 E Ch c rq log`
+    (`cPreK`); `putPre`/`txnPre` (`mPreAt … rq …`), `deletePre`/`revokePre` (`mPreK` in place of `mPre`), `applierTriples`,
+    `applierSpec`, `backendOptsOk` (`envAus E Ch`), `backendIs` take `Ch` after `E`. `mPre`, `cPre`, `csContractA` unchanged.
+  - `apply/InvUber.lean`: `applierSpecW`, `baseAuth`, `uberIs`, `uberOwn`, `applierFor ua E Ch`, `applyKV` take `Ch` after `E`.
+  - Apply-internal (Proof-dir defs, reached through the above): `putPreW`/`deletePreW`/`txnPreW`/`revokePreW`, `applierKVL`,
+    `uberBaseAuth`, `uberAuthSteps(L)`, `uberAdmC`, `uberKVL`/`uberKVC` take `Ch`; `mPreRestAt` in the K form (`Ch c rq`), new
+    `mPreRestK`; **`bkToks v3 E Pre Q Post` → `bkToks v3 E Ch c rq log Pre Q Post`** (`Apply.specRec`'s premise: the caller's
+    update is `csContractK`'s close, which `kvOwnPre_of_toks` needs for `kvOwnPre`'s `cPreK`; not in the ruled list, the same
+    close; at the server `bkToks_srv` gives it at `KChan.triv` from the server's `Q ={⊤}=∗ …`).
+  - Spec files (62): the `Ch` binder after `E` in the apply specs (and in the `∀ (E) (Ch)` posts of `newApplierV3Backend`,
+    `newApplierV3`, `newApplierV3Capped`/`Corrupt`/`Quota`, `newAuthApplierV3`'s second clause, `restoreAlarms`,
+    `NewUberApplier`, and the server's `EtcdServer__NewUberApplier`); `uberApplier.Apply`/`dispatch`: `kvOwnPre v3 E Ch x.chain
+    rq x.log` / `kvOwnPre v3 E Ch c rq log`; the server's `EtcdServer__applyConfChange`: `applierFor ua E apply.KChan.triv`;
+    `txn.DeleteRange` per (D1). No other Spec text.
+  - Server: every instance at `apply.KChan.triv`; `envAus_tie`'s end builder drops the trivial input and frames the trivial
+    output; `bkToks_srv` builds the trivial close.
+  - Proofs: the four KV appliers take `Ch.I x` from the close inside the commit's payload and feed `Ch.O pend x` with (α)
+    (`putPend_outcome`, `delete`'s and `revoke`'s `backendStep`, `Txn`'s `srvRunTxn` outcome; `csCloseK_commit`); `DeleteRange`'s
+    `ok = false` commit refuted by (D1); the wrappers convert the close to their inner chain (`csContractK_mono`,
+    `mPreRestAt_auth`/`_quota`/`_capped`, `mPreRestK_*`), a rejection drops it (`csContractK_to_A`); the component writers get
+    `csContractA` back (`csContractK_to_A`, `cPreK_to_cPre`).
+  - **No sixth ordering gap.** One adjustment beyond the ruled list, `bkToks`' close (above), which changes no ruled text.
+- **Fingerprints (B1).** Full build green (75003 jobs); `etc/tcb-report.py --check` (no `--update`) exits 1 with exactly four
+  `CHANGED meaning of axiom` lines, the four §13.7 axioms; no axiom, `sorry` or opaque added or removed
+  (`/shared/tmp/coord-03/fp-B1-before.txt`, `fp-B1-after.txt`):
+
+  | axiom | before | after |
+  |---|---|---|
+  | `EtcdServer.leaseTimeToLive.wp_proof` | 8860908498766295094 | 12888913742727435667 |
+  | `EtcdServer.rangeStream.wp_proof` | 11562843668026771205 | 16041769778837339812 |
+  | `etcd_dist.NewPeerHandler_dist.wp_proof` | 3599459752192904282 | 8286741533953922427 |
+  | `etcd_dist.Serve_dist.wp_proof` | 18092375743758645478 | 9018867414319924999 |
+
+  Definitions named (the same for all four): changed `apply.applierSpec`, `apply.applierSpecW`, `apply.applierTriples`,
+  `apply.backendOptsOk`, `apply.baseAuth`, `apply.deletePre`, `apply.envAus`, `apply.kvOwnPre`, `apply.mPreAt`, `apply.putPre`,
+  `apply.revokeClause`, `apply.revokePre`, `apply.txnPre`, `apply.uberAdmC`, `apply.uberBaseAuth`, `apply.uberIs`, `apply.uberKVC`,
+  `apply.uberOwn`, `srvUberBase`, `srvUberOn`; now reached `apply.KChan` (`.X`, `.I`, `.O`, `.mk`), `apply.KChan.triv`,
+  `apply.cPreK`, `apply.csContractK`, `apply.mPreK`. No other axiom moved. Collections `d6-a5-link`, `d6-4a-metaTMR`,
+  `d6-a2-srvShare`, `d6-C-pf` match; tier ok (191), gen-init ok (333), bounds ok (379).
+- **Decision (B1).** Pending: the four moves join round (B)'s review (coordinator-E, (R-a)); `--check --update` not run.
+
+## 2026-12-08 — d6 round (B) B2: the server's channel built; Finding 8, gap (ii)'s ruled order is backward (`ci.SetBackend` precedes `kv.Restore`), and the lent arm needs a carried exclusion (branch `d6-r2/2026-12-08`; coordinator-E #84 round (B))
+
+- **Built, internal (entry before the commit).** New module `Proof/.../etcdserver/WinTieChan.lean` (defs tier), reached by
+  no axiom (nothing imports it yet). Before: none. After:
+  ```
+  def srvChan (γA : ApplyNames) (γw : GName) : apply.KChan GF :=
+    ⟨ApplyState, fun s => iprop(applyThread γA s ∗ ⌜s.pending = true⌝),
+     fun pend s => iprop(applyThread γA s ∗ (⌜pend = []⌝ ∨ bumpWit γw))⟩
+  theorem envAus_tie_link … (hq : E.stq = (1 : Qp).half.half.half) … (hnm : nm.γs = E.γs) (hT : E.NxT = srvNxT γr γw) :
+    kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗ winTieRes E Fr ∗ inv applyN (consInv γA Rw (srvLink γr γw)) ∗ latePub γw nm ⊢
+      apply.envAus E (srvChan γA γw)
+  ```
+  `srvChan` is the entry "d6 a5 P1 (envAus argument)"'s text verbatim; `envAus_tie_link` is `envAus_tie` with the end builder
+  `au_end_tie_link` (the boxed target wand built from `envAus`' unboxed one by cases on `pend = []`, `srvNxT` persistent).
+  No Spec text, no axiom-reached definition, no fingerprint moves.
+- **Finding 8 (gap (ii)): the swap comes before the restore.** The ruled gap (ii) (and §13.12.13's "Gap (ii)") has
+  `applySnapshot` restore the store (`au_restore_tie`) before `ci.SetBackend` (`ci_swap_auG`), so the restore lends the link's
+  eighth and the swap re-forms `consLk γ Lk s'`. In Go (`server.go`'s `applySnapshot`, and its translation) and in the proof
+  (`SnapApplyWalk.lean`: `wp_ci_swap` at the swap, then `lessor.Recover`, then `KV.Restore` with `au_restore_tie`, then the
+  hook's install and `wp_ci_get`) the order is the reverse: `s.consistIndex.SetBackend(newbe)` (the comment there: "We need to
+  set the backend to consistIndex before recovering the lessor"), `s.lessor.Recover(newbe, …)`, `s.kv.Restore(newbe)`. So in
+  the window the protocol is already at the snapshot's state `s' = ⟨0, idx, idx, false⟩` while the mirror is still at the old
+  model `kvModel A` (`A` ending at the old `p < idx`): at the swap the server cannot give `consLk γ (srvLink γ γw) s'` in its
+  `ixLinkAt` arm (`ixLinkOk s'` needs the prefix to end at `idx`), and at the restore there is nothing to re-form at a swap
+  that has already happened. Proposed (the ruled design run in Go's order):
+  - `ci_swap_auG` **lends**: it hands the old `consLk γ Lk s` to the caller instead of dropping it, and takes from the caller
+    a wand `consLk γ Lk s ==∗ consLk γ Lk s' ∗ X` (giving `X` to `Φ`) in place of `consLk γ Lk s'` (an internal theorem;
+    `ci_swap_auR`/`ci_swap_bootR` pass the trivial wand). The server's wand (`srvLink_lend`) takes `ixLinkAt γ nm s` out (the
+    eighth at `kvModel A`, the counter's authority, the bump token: the link is not pending, so it holds it) into `X`, and leaves
+    the lent arm at `s'`.
+  - The apply thread carries `X` to `KV.Restore`; `au_restore_tie_link` (`au_restore_tie` at `stq` ⅛ with the carried eighth)
+    updates the mirror to the snapshot's model `kvModel A'` and re-forms the `ixLinkAt` arm at the then-current state (still
+    `s'` up to `k`; `A'` ends at `idx`, the range `(idx, idx]` has no rows; the counter moves from the old `p` to `idx`, which
+    needs `old p ≤ idx`: the snapshot is past the applied index, `applySnapshot`'s first check).
+  - Between the two the new backend commits (`lessor.Recover`'s), with the hook not yet installed (`func.nil`); "the old
+    backend's window commits and the image law at `certK_get` exclude the lent arm" becomes the new backend's commits in that
+    window (a law at the new backend's row, which is pending there).
+- **Finding 8b: the lent arm needs an exclusion the apply thread carries.** With `lent` holding nothing, every step that needs
+  the link's `ixLinkAt` arm must refute `lent`. `au_end_tie_link` and the closes (`doneBumped`, `closeId`) can, by a guard
+  `⌜s.pending = false⌝` in `lent` (they run at `pending = true`; the channel's input carries it: `srvChan` unchanged); `skipId`,
+  `advance` and `lkMoveK` keep `lent` as it is. The post-lock hook's step (`hook_set_au`, `pending` false → true,
+  `lkStep … iprop(True)`) cannot: nothing it holds differs between the window and the rest. A pure guard does not work
+  (`lent` cannot read `k`, or `lkMoveK` fails; `eff`/`p`/`pending` do not tell the window from a state after a write). Proposed:
+  a lend flag `γl` in `SrvLate`, half of it (`ghostVar nm.γl ½ false`) beside `ixLinkAt` in the live part and half with the
+  apply thread outside the window (`lendHalf γw b := ∃ nm, latePub γw nm ∗ ghostVar nm.γl ½ b`); `lent nm s :=
+  ⌜s.pending = false⌝ ∗ ghostVar nm.γl ½ true`; the swap's wand flips it to `true` (the thread keeps `½ true` in `X`), the
+  restore back to `false`; `hook_set_au`'s link step takes and returns an `R` (`R ∗ consLk s ⊢ |==> R ∗ consLk s'`), the
+  server's `R := lendHalf γw false`. The thread keeps `lendHalf γw false` between entries in `srvBeOwn` (which the snapshot path
+  already lends and restores as `srvBeOwnLent`), so `srvBeOwn` names `γw` (with part 1's choice of where `γw` lives).
+- **Why stopped (the brief: an ordering gap whose fix changes a ruled text).** Finding 8 swaps the roles the ruling gave the
+  restore and the swap (who lends, who re-forms) and changes `ci_swap_auG`'s link argument; 8b adds the lend flag (text of
+  `SrvLate`, `srvLink`, and the carried `lendHalf`), which the ruled `IL s := ∃ nm, latePub γw nm ∗ (ixLinkAt γ nm s ∨ lent)`
+  leaves open. Not built: `stq` ⅛, part 1, the closes, gap (ii); `srvLink`/`SrvLate` unchanged.
+- **Also for part 1 (open, not ruled): where `γw` lives.** `srvLink γ γw` must be in `isServerCI` (inside `isServer`, `AuthCompRows`,
+  `InvStart`, `ServerOn`, `InvBuild`, `StartOn`, `AppliedOn`, `SnapApply*`: 25 constructions) and `srvEnvOk` must say
+  `E.NxT = srvNxT γr γw` (today `E.NxT = E.Nx`) at the same `γw`. Nothing the server's predicates take names it today (`E`'s
+  fields are axiom-reached; an existential in `isServerCI` loses the agreement with `E.NxT`). Options: a field of the request
+  names `ReqNames` (allocated before `bootstrap`, put in `ρ` when `ρ` is made; moves every axiom that names `ReqNames`' type), or
+  a `γw` parameter of `isServerCI`/`isServer`/`srvEnvOk`/`srvBeOwn` and their users (Proof-dir defs, and the Spec files that
+  name `isServer`). Either moves axioms beyond the four §13.7 ones (the brief's expectation for part 1).
+- **Decision.** Pending: coordinator-E on Finding 8 (the order), 8b (the lend flag and where the thread keeps its half) and
+  where `γw` lives.
+- **Decision (coordinator-E #84 7523789479).** (1) Finding 8: gap (ii) runs in Go's order; `ci_swap_auG` lends (takes
+  `consLk s ==∗ consLk s' ∗ X`), `au_restore_tie_link` re-forms the link at `s'` from `applySnapshot`'s `p ≤ idx`; the window's
+  commits are the new backend's (`lessor.Recover`'s); supersedes the old lend direction. (2) Finding 8b: the lend flag, named
+  `γlend` (`γl` is lease-timing's lessor epoch ghost), its half `lendHalf … false` in `srvBeOwn`; internal, no further ruling.
+  (3) `γw`: (F), a field of `ReqNames`, allocated before `bootstrap`. Proceed with B2 as one unit.
+- **Final texts (B2; before the Lean edits).** Before → after:
+  - `SrvLink.lean`: `structure SrvLate` gains `γlend : GName` (its `Pos.Countable` encoding gains it). New
+    `lentAt (nm : SrvLate) (s : ApplyState) : IProp GF := iprop(⌜s.pending = false⌝ ∗ ghostVar nm.γlend (1 : Qp).half true)`;
+    new `lendHalf (γw : GName) (b : Bool) : IProp GF := iprop(∃ nm : SrvLate, latePub γw nm ∗ ghostVar nm.γlend (1 : Qp).half b)`.
+    `srvLink γ γw`'s live part `fun s => iprop(∃ nm, latePub γw nm ∗ ixLinkAt γ nm s)` → `fun s => iprop(∃ nm, latePub γw nm ∗
+    ((ixLinkAt γ nm s ∗ ghostVar nm.γlend (1 : Qp).half false) ∨ lentAt nm s))`; boot part unchanged. The link's lemmas take
+    the lent arm (kept by the steps at `pending = false` that keep `pending`, refuted by the guard at `pending = true`, refuted
+    by `lendHalf γw false` at the hook); new `srvLink_lend` (the swap's wand), `srvLink_relink_restore` (the restore's
+    re-form), `lkStepR_srvLink_hook` (`lendHalf γw false ∗ consLk s ⊢ |==> lendHalf γw false ∗ consLk s'`).
+  - `InvApply.lean` (theorems): `ci_swap_auG`'s argument `(if bt then True else consLk γ Lk s')` → `(if bt then True else
+    ∀ s0, consLk γ Lk s0 ==∗ consLk γ Lk s' ∗ X)`, `Φ`'s premise gains `X` (`ci_swap_auR` at `X := True` with the trivial wand
+    for `TLink.triv`; new `ci_swap_auRL` for any link); `hook_set_au`'s `hL : lkStep γ Lk True s s'` → `hL : R ∗ consLk γ Lk s ⊢
+    |==> R ∗ consLk γ Lk s'` with `R` (default `True`) taken and given back to `Φ`.
+  - `InvRequest.lean`: `structure ReqNames` gains `lw : GName` (the server's late slot, `srvLink`'s `γw`). New (SrvLink.lean)
+    `srvLateFresh (ρ : ReqNames) : IProp GF := dghostVar ρ.lw (DFrac.own 1) (none : Option SrvLate)`, allocated with the
+    member's names (`srvMemberBoot_allocK`'s post gains it) and in `NewServer`'s/`NewServerR`'s preconditions
+    (`"Hlw" ∷ srvLateFresh ρ`, among "the names chosen before the call, fresh").
+  - `InvApplier.lean`: `srvEnvOk s γ ci E cl` → `srvEnvOk s γ ci E cl (γr : SrvRaft) (γw : GName)`, its window clause
+    `E.win = none ∧ E.stq = (1 : Qp).half.half ∧ E.NxT = E.Nx` → `E.win = none ∧ E.stq = (1 : Qp).half.half.half ∧
+    E.NxT = srvNxT γr γw` (the stq ¼ → ⅛ entry, applied); `srvBeOwn s E` / `srvBeOwnLent s E` → `srvBeOwn s E γw` /
+    `srvBeOwnLent s E γw`, each `∗ lendHalf γw false`; `isServer`/`isServerM`/`srvFieldsAt(M)`: `isServerCI s γ ci γr.raft.raft.cl`
+    → `isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗ srvLatePub ρ.lw γr E` (new, SrvLink.lean:
+    `srvLatePub γw γr E := ∃ nm, latePub γw nm ∗ ⌜nm.γs = E.γs ∧ nm.γk = γr.kv ∧ nm.pre = γr.raft.pre ∧ nm.ai0 = γr.raft.ai0⌝`),
+    `srvEnvOk … ρ.raft.raft ρ.lw`; the server's `apply.KChan.triv` → `srvChan γ ρ.lw` (`srvApplyKVW`, `applierFor` at the
+    server, `EtcdServer__applyConfChange`'s Spec text).
+  - The server's `AEnv` literals `stq := ¼` → `⅛`, `NxT := Nx` → `srvNxT γ ρ.lw`; `envAus_tie` → `envAus_tie_link`.
+- **Built (B2, layers A and B; 2026-12-08).** Layer A `31fb224887` (internal: `SrvLate.γlend`, `lentAt`, `lendHalf`, the lent arm
+  in `srvLink`, `lkStepR_srvLink_hook`, `srvLink_lend`, `srvLink_relink_restore`, `hook_set_auR`, `ci_swap_auG`'s lending wand,
+  `ci_swap_auRL`, `au_restore_tie_link`). Deviation from the final text above: `ci_swap_auG`'s wand is
+  `consLk γ Lk s ==∗ consLk γ Lk s' ∗ X` at the swap's `s` (the state the invariant agrees on), not `∀ s0`. Layer B
+  `daeb60486f`, `30190ba8eb`: `ReqNames.lw` with placeholders at its five constructions. Layer C (`srvLateFresh`, part 1, `srvEnvOk`,
+  `srvBeOwn`, `srvChan` at the server, the closes, gap (ii) in `SnapApplyWalk`) not built (`notes/etcd-dist-d6.md` §13.14.3).
+- **Fingerprints (B2 A+B).** Full build green (75005 jobs); `--check` (no `--update`) exits 1 with seven `CHANGED` lines; no
+  axiom, `sorry` or opaque added or removed (`/shared/tmp/coord-03/fp-B2-after.txt`; before: `fp-B1-before.txt`, B1: `fp-B1-after.txt`).
+  Seven axioms reach `ReqNames`; all seven moved.
+
+  | axiom | B1-before | B1-after | B2-after | why |
+  |---|---|---|---|---|
+  | `EtcdServer.monitorClusterVersions.wp_proof` | 11443285007314039034 | = | 10922965737875285996 | only `ReqNames` gained a field |
+  | `EtcdServer.monitorStorageVersion.wp_proof` | 4954455174459022860 | = | 7467526385430893410 | only `ReqNames` gained a field |
+  | `etcd_noRefusal` | 9404851360956935927 | = | 8953635054015527465 | only `ReqNames` gained a field |
+  | `EtcdServer.leaseTimeToLive.wp_proof` | 8860908498766295094 | 12888913742727435667 | 5766220732503065549 | B1's text changes, and `ReqNames` |
+  | `EtcdServer.rangeStream.wp_proof` | 11562843668026771205 | 16041769778837339812 | 18023049094146094706 | B1's text changes, and `ReqNames` |
+  | `etcd_dist.NewPeerHandler_dist.wp_proof` | 3599459752192904282 | 8286741533953922427 | 11333882640916080157 | B1's text changes, and `ReqNames` |
+  | `etcd_dist.Serve_dist.wp_proof` | 18092375743758645478 | 9018867414319924999 | 14665591855472967190 | B1's text changes, and `ReqNames` |
+
+  B2's layers changed no definition an axiom reaches but `ReqNames` (the tool names `changed: ReqNames` for the three; the four
+  §13.7 ones are named against no earlier run, and their changed definitions are B1's list plus `ReqNames`). Collections
+  `d6-4a-metaTMR`, `d6-C-pf`, `d6-a2-srvShare`, `d6-a5-link` match; tier ok (191), gen-init ok (333), bounds ok (379), `gen-link
+  --server` no difference.
+- **Layer C step 1 texts (2026-12-08, before the Lean edits; beyond the final texts above, which give `srvLateFresh`, its
+  allocation in `srvMemberBoot_allocK`'s post and `NewServer`'s/`NewServerR`'s `"Hlw"`).** Before → after:
+  - Every `NewServer` triple that takes `"Hrd" ∷ srvReadNamesFreshNK ρ.rd` gains `"Hlw" ∷ srvLateFresh ρ ∗` right after it:
+    `NewServer.specG`, `specGAt`, `specGAtA` (`Spec/.../NewServer.lean`), `specR` (`NewServerR.lean`), `specC`
+    (`NewServerCrash.lean`), `specG_dist` (`dist/NewServerDist.lean`), and the Proof-dir `specRAt` (`NewServerRAt.lean`) and
+    `wp_proofGAtA_keeps`' statement. Same reason as `specR`: the late slot is one of "the names chosen before the call, fresh".
+  - `MemberDir.kvMember ρ E₀` (the one spec's KV bundle, defs): `… ∗ kvInv ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀` →
+    `… ∗ kvInv ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀ ∗ srvLateFresh ρ` (`kvMember_elim`/`kvMember_intro` likewise).
+  - The callers' bundles (Proof-dir defs, `etcdstart`): `memberBoot`, `memberBootOn` (`Defs.lean`) and `memberRestartBoot`
+    (`Restart.lean`): `srvReadNamesFreshNK ρ.rd ∗ kvInv ρ.rd.raft ρ.rd.kv ∗ …` → `srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ∗
+    kvInv ρ.rd.raft ρ.rd.kv ∗ …`.
+  - The allocations' posts: `srvMemberBoot_allocK`, `srvMemberBoot_alloc`, `srvMemberBootOn_alloc` (and its wrapper in
+    `Results.lean`): `srvReadNamesFreshNK ρ.rd ∗ …` gains `srvLateFresh ρ` beside it (the slot allocated there, in place of
+    layer B's placeholder `0`).
+  - `etcdstart.restartReqNames ρ cursor … ipend inc` takes the new slot: `restartReqNames ρ lw cursor … ipend inc`, field
+    `lw` (was `ρ.lw`: the stopped incarnation's slot is published); `memberRestartFacts_alloc` allocates it.
+- **Built (layer C step 1; 2026-12-08, `fab906436d`).** The step-1 texts above, as written. Full build green (75005 jobs);
+  `--check` (no `--update`) exits 1 with the same seven `CHANGED` lines and fingerprints as after layers A+B (table above): the
+  step-1 texts reach no axiom. No axiom, `sorry` or opaque added or removed (`/shared/tmp/coord-03/fp-B2-after.txt`). Collections
+  `d6-*` match. Steps 2-7 (one green unit) not started; no new ordering gap found.
+- **Finding 9 (layer C step 5, 2026-12-08; found before any step-2-7 Lean edit; STOPPED: the fix changes `srvChan`, a ruled
+  text).** `lkStep_srvLink_closeId` (the close of an empty commit, by (α)'s identity, and of a non-KV writer's entry, by the
+  identity at `hook_pre`) takes `hnb : ∀ e, ixLinkOk s e → e ≤ uint.Z s.p` at the close's state `s`, which `writes_doneR`
+  has at `s.pending = true`; `ixLinkOk s e`'s second disjunct `s.pending = true ∧ e = uint.Z s.p + 1` makes `hnb` false
+  there, so `closeId` (and `lkStep_srvLink_relink`, its base) applies at no close. And no resource can replace it: the link's
+  bump (`ixLinkAt_bump`, run by `au_end_tie_link` inside the commit) takes only the link and persistent facts, and
+  `srvChan`'s input `applyThread γA s ∗ ⌜s.pending = true⌝` and its output for `pend = []`, `applyThread γA s ∗ ⌜pend = []⌝`,
+  carry nothing exclusive; so anything the apply thread keeps from the hook to the close is a frame the bump preserves, and
+  cannot refute the link's bumped arm (prefix at `p + 1`, `token nm.γb` out). The same holds where no commit runs (the close
+  takes `Ch.I x` back). `doneBumped` (non-empty commits) is unaffected.
+  - **Proposed fix (two tokens that swap at the bump).** `SrvLate` gains `γu : GName` (the unbumped witness); new
+    `unbumpWit γw := ∃ nm, latePub γw nm ∗ token nm.γu`. `ixLinkAt`'s last conjunct `(⌜p < e⌝ ∨ token nm.γb)` →
+    `((⌜p < e⌝ ∗ token nm.γu) ∨ (⌜e ≤ p⌝ ∗ token nm.γb))` (bumped: the link holds the thread's `γu`; not bumped: it ends at
+    most at `p` and holds `γb`). `srvChan γA γw` →
+    `⟨ApplyState, fun s => applyThread γA s ∗ ⌜s.pending = true⌝ ∗ unbumpWit γw,
+      fun pend s => applyThread γA s ∗ ((⌜pend = []⌝ ∗ unbumpWit γw) ∨ bumpWit γw)⟩` (the bump takes `γu` into the link
+    and hands out `γb`; an empty commit gives `γu` back). `closeId` takes `unbumpWit γw` in `R` in place of `hnb` (it refutes
+    the bumped arm, so `e ≤ p` and the link holds `γb`) and gives it back; `doneBumped` takes `bumpWit γw` and gives
+    `unbumpWit γw` back (both as `lkStepR`-shaped steps: `R ∗ consLk s ⊢ |==> R' ∗ consLk s'`, `writes_doneR` taking that
+    shape). The thread keeps `unbumpWit γw` between entries beside `lendHalf γw false`: `srvBeOwn s E γw`'s added conjunct
+    `lendHalf γw false` → `lendHalf γw false ∗ unbumpWit γw` (and `srvBeOwnLent`), allocated with `γlend` at the publication.
+    Reach: `srvChan` goes into the server's `applierFor`/`srvApplyKVW` and `EtcdServer__applyConfChange`'s Spec text, as
+    already planned for step 4; no new axiom reach beyond B2's.
+  - **Decision.** Pending: coordinator-E (`srvChan`'s text, and `srvBeOwn`'s added conjunct).
+- **Decision (coordinator-E #84 7525801468).** Finding 9's fix as proposed (`SrvLate.γu`, `unbumpWit`, `ixLinkAt`'s last
+  conjunct, `srvChan`'s input and `pend = []` output, `closeId` on `unbumpWit` in place of `hnb`, `doneBumped` swapping the
+  tokens back, `srvBeOwn`/`srvBeOwnLent`'s conjunct); supersedes the earlier `srvChan` text in those two places. `hookSpec`
+  and `getTxPostLockInsideApplyHook.spec` generalized in place; `srvLatePub` defined. Proceed with layer C as one unit.
+- **Layer C steps 2-7 texts (before the Lean edits; beyond the final texts and Finding 9's fix above).** Before → after:
+  - `InvServer.lean`: `hookSpec (γ) (ci) (cl) (TM) (f)` → `hookSpec (γ) (ci) (cl) (TM) (γw : GName) (f)`; its triple's
+    precondition gains `∗ lendHalf γw false` and its postcondition `∗ lendHalf γw false` (the thread's half of the lend flag,
+    what `lkStepR_srvLink_hook` takes and gives back). `InvServer` imports `SrvLink`.
+  - `Spec/.../EtcdServer__getTxPostLockInsideApplyHook.lean`: `∀ (s) (γ) (ci) (cl) (TM), {{ isPkgInit … ∗ isServerCI s γ ci cl }}
+    … {{ (g), RET #g; ⌜g ≠ func.nil⌝ ∗ hookSpec γ ci cl TM #g }}` → `∀ (s) (γ) (ci) (cl) (TM) (γr : SrvRaft) (γw : GName),
+    {{ isPkgInit … ∗ isServerCI s γ ci cl TRow.triv (srvLink γr γw) }} … {{ (g), RET #g; ⌜g ≠ func.nil⌝ ∗
+    hookSpec γ ci cl TM γw #g }}`.
+  - `SrvLink.lean`: new `srvLatePub (γw : GName) (γr : ReadNames) (E : apply.AEnv GF) : IProp GF :=
+    iprop(∃ nm : SrvLate, latePub γw nm ∗ ⌜nm.γs = E.γs ∧ nm.γk = γr.kv ∧ nm.pre = γr.raft.pre ∧ nm.ai0 = γr.raft.ai0⌝)`
+    (persistent); new `unbumpWit (γw : GName) : IProp GF := iprop(∃ nm : SrvLate, latePub γw nm ∗ token nm.γu)`.
+- **Layer C threading texts (WIP on `d6-r2-wip/2026-12-08`, 2026-12-08; beyond the texts above).** The server's channel
+  `srvChan γ ρ.lw` must reach every predicate that names the applier's channel, and the late slot `ρ.lw` every one that
+  holds `srvBeOwn`. Before → after (Spec files marked *):
+  - `srvApplyKV s E γw x` / `srvApplyKVOn` / `srvApplyKVM` / `srvApplyKVCore … x ua` / `srvApplyKVC C s E γw x st` → the same
+    with `(γA : ApplyNames) (lw : GName)` after `γw`; inside, `apply.KChan.triv` → `srvApi.srvChan γA lw`, `srvBeOwn s E` →
+    `srvBeOwn s E lw`. *Spec uses (`EtcdServer__snapshot`, `…snapshotIfNeededAndCompactRaftLog`, `…apply`, `…applyEntries`,
+    `…applySnapshot`): `srvApplyKVM s E ρ.wait x sa` → `srvApplyKVM s E ρ.wait γ ρ.lw x sa` (likewise `srvApplyKVCore`, with
+    `γ ρ.lw`).
+  - `srvApplyKVW E ua x` → `srvApplyKVW E Ch ua x` (the channel a parameter; the server's at `srvChan γA lw`).
+  - `srvUberBase s ua E` → `srvUberBase s ua E Ch`; `srvUberOn s`'s `∀ E γa ua` → `∀ E γa ua Ch`; `kvAuthM s E ua st`,
+    `acRes C s E ua st`, `snapAuthRowM M s E ua …` → with `Ch` after `E`; `adminEntryOn.spec`'s binders gain `(Ch)` after `E`.
+  - `applyBuilt`, `applyBuiltNA`, `applyBuiltNAOn`, `applyBuiltNAM`, `applyBuiltOn`, `applyBuiltC`, `applyBuiltR`,
+    `srvRestartAtR`, `srvBuiltRestartR` gain a last `(lw : GName)` (the server's `ρ.lw` at their users); `srvUberRowM s E x₀`
+    → `srvUberRowM s E x₀ γA lw`; `srvFieldsBuilt(NA) … au v` → `… au γr0 lw v` (their `srvEnvOk … γr0 lw`, `hookSpec … lw`).
+  - `isServerM`, `isServerC`: the same change as `isServer` (`isServerCI … TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
+    srvLatePub ρ.lw γr E`); every server-side `isServerCI s γ' ci γr.raft.raft.cl` (the start's, build's and snapshot's rows,
+    `SnapApply*`) at `TRow.triv (srvLink γr.raft.raft ρ.lw)`, and their `hookSpec … #g` at `ρ.lw`.
+  - Internal lemmas generalized in place over the link: `writes_doneR` (`hL : R ∗ consLk s ⊢ |==> R' ∗ consLk s'`, `R'` in the
+    post), `wp_ci_hookSet` (`R`), `wp_ci_unsafeGet` (`Lk`, `lkMoveK`), `unfreeze`, `ci_hook_freeze_run`, `ci_saveFreeze`,
+    `commitReq_freeze`, `commitReqD_freeze` (`Lk`); `lkStep_srvLink_doneBumped`/`_closeId`/`_relink` as `R`/`R'` steps (Finding 9);
+    `tie_push` share-generic (`{q}`), `kvOwn_push`/`applyKV_push`/`srvApplyKVW_push` at `E.stq = ⅛`; `srv_be_swap`'s post gains
+    `lendHalf lw false ∗ unbumpWit lw`.
+- **Finding 10 (layer C step 5, 2026-12-08; found at `hook_pre`, before its edit; STOPPED: the fix changes `csContractK`, the
+  ruled (α) text).** The server's close at `srvChan` gets either `Ch.I x` back (no commit) or `Ch.O pend x` with (α)'s outcome.
+  With `Ch.I x` back the link was not bumped, so `writes_doneR`'s step must be `lkStep_srvLink_closeId`, whose `R` must give the
+  identity row of the entry `k` (`kvModel (A ++ [m]) = kvModel A` for the prefix ending at `k`). The left disjunct carries no
+  outcome, so the server can supply that row only when it holds for the entry's request whatever the state (the non-KV writers:
+  auth, alarm, the lease grant and checkpoint, membership, compaction, "from `hook_pre`"). But a **KV** request's close also
+  takes the left disjunct: a rejected KV write closes by feeding `Ch.I x` back (`apply/WriteLemmas.lean`'s `mPreRest_of_at`,
+  "for a rejection, the KV writer's close: `csContractK_to_A`"). Its model step is the identity only *because* it was rejected,
+  which only the applier knows, and the close runs before the applier returns. So the KV-rejection close is unprovable at the
+  server, the same shape as Finding 5 (the empty commit), which (α) fixed for the right disjunct only. The progress plan's
+  "identity from `hook_pre` for non-KV writers / `Ch.I` back" assumed `Ch.I` back means a non-KV writer; it does not.
+  - **Proposed (F10-b): the left disjunct also carries the outcome fact, at the log kept.** `apply/Chain.lean`, `csContractK`'s
+    (and `apply.bkToks`'s, `ApplyRec.lean`) close `(Ch.I x ∨ ∃ pend, Ch.O pend x ∗ ⌜∃ oc, chainStep backendStep c rq log oc ∧
+    oc.logAfter log = mvcc.commitLog log pend⌝) ={⊤}=∗ P ∗ Post` → `((Ch.I x ∗ ⌜∃ oc, chainStep backendStep c rq log oc ∧
+    oc.logAfter log = log⌝) ∨ ∃ pend, Ch.O pend x ∗ ⌜…unchanged…⌝) ={⊤}=∗ P ∗ Post`. `csContractK_to_A` gains that fact as a
+    premise (`hkeep`). Its users supply it: `mPreRest_of_at`/`mPreRestK` (a rejection: the chain's rejected outcome keeps the log);
+    `kvOwnPre_mPre` (compaction), `kvOwnPre_mPreW` (grant) and the component writers (`backendStep_keep`: a request that is neither
+    a KV write nor a revocation keeps the log). At the server every close then has an outcome: `pend ≠ []` → `doneBumped` with
+    `bumpWit`; `pend = []` or `Ch.I` back → `closeId` with the identity row from `oc.logAfter (kvModel A) = kvModel A`. No
+    identity at `hook_pre` is needed. Reach: the four §13.7 axioms (the same as (α)); no new axiom reach.
+  - **Alternative (F10-a):** a KV-only contract with no left disjunct (KV writers always commit, even with `pend = []`), and the
+    rejection path giving `Ch.O [] x` with the rejected outcome. More text: `csContractK` splits in two, and `mPre`/`kvOwnPre`
+    choose between them.
+  - **Settled, read-only (2026-12-08, the coordinator's three questions; no Lean edit, from the definitions' text).**
+    1. **No bridge without lease-exactness, and the risk is real.** `apply.backendStep` (`apply/Chain.lean:215`) lets a put with
+       `op.leaseID ≠ 0` be `.rejected .backend` whatever the lease, and a non-plain (leased) txn be `.rejected .backend` whatever
+       the state; `Outcome.logAfter (.rejected _) log = log`. So `∃ oc, chainStep backendStep c rq log oc ∧ oc.logAfter log = log`
+       holds for **every** leased put or txn, including one the model applies (a live lease). The only bridge to the model,
+       `KVOutcomeOn.backendLog_of_step` (and `outcomeOn_of_kvOutLL` over it), takes `plainCover rq ∨ leaseExactL lt.ids rq log oc`.
+       **It can be derived where the appliers commit or reject:** `applierV3backend__Put` already proves `leaseExactL T rq log oc`
+       for each of its outcomes at putPre's live set `T` (lines ~101, 205, 235, 282: the `certPreT`/`certPreW` instances at the
+       commit and rejection points, with the lease check `decide (o.leaseID = 0 ∨ o.leaseID ∈ L)` in scope); `applierV3backend__Txn`
+       does the same through its `certPreT`. The dispatch relates the method's `Lm` to the caller's `T` when `E.lg = true`
+       (`mPreAt_ltHalf`, `kvOwnAt_ltHalf`; `DispatchKVL.lean` ~758-777), and the server has `E.lg = true → T = (kvLeases γr.kv A).ids`
+       (`hTids`) and, at `E.lg = false`, `plainCover` (`plainReqL .none`, `applyEntryNormal` ~1858). So a stronger (α) fact is
+       provable by the appliers. It adds text, though, because `csContractK` names no live set today.
+    2. **The `pend = []` close (α as ruled) is not provable today for leased puts and txns** (in a lease-granting cluster), for
+       the reason in 1: at a live lease the model applies the put, and the backend's `.rejected .backend` meets (α)'s fact. Plain
+       entries and `E.lg = false` are fine (`backendStep_plain`, `backendStep_kvEntryM`). B1's (α) text is therefore already
+       insufficient for the empty-commit close, and the lease-exactness addition belongs in the same ask. With `leaseExactL`, a
+       live-lease put is rejected only if `needsPrev ∧ key missing` (the model's identity too); applied, its log is
+       `log ++ [[change]] ≠ commitLog log []`, which refutes `pend = []`.
+    3. **Exact texts (F10-b with lease-exactness), before → after.**
+       - `apply/Chain.lean`, new (beside `chainStep`):
+         `def closeOk (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64) (l : mvcc.Log) : Prop :=
+            ∃ oc, chainStep backendStep c rq log oc ∧ (lg = true → leaseExactL T rq log oc) ∧ oc.logAfter log = l`.
+       - `csContractK (Ch) (c) (rq) (log) (P) (f) (Pre Q Post)` → `csContractK (Ch) (c) (rq) (log) (lg : Bool) (T : List w64) (P) (f)
+         (Pre Q Post)`; its close `(Ch.I x ∨ ∃ pend, Ch.O pend x ∗ ⌜∃ oc, chainStep backendStep c rq log oc ∧ oc.logAfter log =
+         mvcc.commitLog log pend⌝) ={⊤}=∗ P ∗ Post` → `((Ch.I x ∗ ⌜closeOk c rq log lg T log⌝) ∨ ∃ pend, Ch.O pend x ∗
+         ⌜closeOk c rq log lg T (mvcc.commitLog log pend)⌝) ={⊤}=∗ P ∗ Post`.
+       - `cPreK v3 Ch c rq log P f Pre Q Post` → `cPreK v3 Ch c rq log lg T P f Pre Q Post` (passed to `csContractK`).
+       - `mPreAt E Ch c a info rq log T …`: `csContractK Ch c rq log (E.Pk B) …` → `csContractK Ch c rq log true T (E.Pk B) …` (the
+         method's own live set, unconditional: what Put and Txn already prove).
+       - `mPreK` (`deletePre`, `revokePre`): `csContractK Ch c rq log (E.Pk B) …` → `csContractK Ch c rq log false [] (E.Pk B) …`
+         (`leaseExactL` is `True` for a delete or a revocation, so nothing is lost; `mPreK_iff_at` gains the premise "not a put
+         or txn", which its users have).
+       - `kvOwnPre (v3) (E) (Ch) (c) (rq) (log) (Pre Q Post)` → `kvOwnPre (v3) (E) (Ch) (c) (rq) (log) (T : List w64) (Pre Q Post)`,
+         `cPreK v3 Ch c rq log (E.Pk B) …` → `cPreK v3 Ch c rq log E.lg T (E.Pk B) …` (the caller's live set, the one its `ltHalf E T`
+         names; the users of `kvOwnPre` pass it).
+       - Internal: `apply.bkToks` (`ApplyRec.lean`) gains `T`, close as `csContractK`'s at `E.lg T`; `csContractK_to_A` gains
+         `(hkeep : closeOk c rq log lg T log)` (rejections: the rejected outcome, lease-exact by `leaseExactL_rejected` for a layer
+         above the backend; compaction, grant and the component writers: `backendStep_keep` and `leaseExactL_other`); the chain-step
+         lemmas (`csContractK` at `.auth`/`.quota`/`.capped`/`.corrupt`) carry `lg T`.
+       - **Reach** (deep fingerprints, `.lake/tcb.json` at `fab906436d`, the B1 texts): `csContractK`, `cPreK`, `kvOwnPre`, `mPreAt`,
+         `mPreK` (and `leasesLive`) are reached by exactly the four §13.7 axioms, `EtcdServer.leaseTimeToLive.wp_proof`,
+         `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`; `apply.bkToks`
+         by none. (`leaseExactL` itself, unchanged, also reaches `monitorClusterVersions`, `monitorStorageVersion` and `etcd_noRefusal`.)
+         No new axiom reach beyond (α)'s.
+       - Without the lease part (F10-b alone: `closeOk` without `lg`/`T`), the `Ch.I x` close and the `pend = []` close stay
+         unprovable for leased puts and txns, so F10-b alone does not suffice.
+  - **Decision.** Pending: coordinator-E (F10-b with lease-exactness, which also amends (α) as ruled for `pend = []`).
+  - **Decided (E, #84 7530884605).** F10-b with lease-exactness, as proposed: `closeOk c rq log lg T l := ∃ oc, chainStep
+    backendStep c rq log oc ∧ (lg = true → leaseExactL T rq log oc) ∧ oc.logAfter log = l` on both arms of the close;
+    `csContractK`/`cPreK` gain `lg T`; `mPreAt` passes `true T`, `mPreK` `false []`, `kvOwnPre` `E.lg T` (and `bkToks` gains `T`).
+    Supersedes (α)'s close in those definitions; (F10-a) rejected.
+- **Finding 10 implementation texts (2026-12-08, `d6-r2-wip/2026-12-08`; beyond the decided text above).** Before → after:
+  - `apply/Chain.lean`: new `closeOk` (the decided text); `kvOwnPre (v3) (E) (Ch) (c) (rq) (log) (Pre Q Post)` →
+    `kvOwnPre (v3) (E) (Ch) (c) (rq) (log) (T : List w64) (Pre Q Post)`.
+  - *`Spec/.../apply/uberApplier__Apply.lean`, `uberApplier__dispatch.lean`: `apply.kvOwnPre v3 E Ch x.chain rq x.log Pre Q
+    Post` → `… x.log T Pre Q Post` (resp. `kvOwnPre v3 E Ch c rq log T Pre Q Post`), the `T` both already bind (`ltHalf E T`).
+  - `apply/ApplyRec.lean`: `apply.bkToks (v3) (E) (Ch) (c) (rq) (log) (Pre Q Post)` → `… (log) (T : List w64) (Pre Q Post)`,
+    its close at `closeOk c rq log E.lg T`; `apply.Apply.specRec`'s `bkToks v3 E Ch x.chain rq x.log Pre Q Post` → `… x.log T …`.
+  - The admin triples gain a binder `(T : List w64)` (last) for their `kvOwnPre`: `apply.uberApplier.dispatch.adminSpec`,
+    `apply.uberApplier.Apply.adminSpec`, `apply.uberApplier.Apply.adminSpecL`, `apply.Apply.adminSpec`, `apply.Apply.adminSpecL`,
+    `apply.uberAdmC`'s inner triple; `adminEntryOn.spec` gains `(TL : List w64)` after `hs` (`T` names its auth backend there).
+  - Internal (WriteLemmas): `mPreRestAt` at `true T`, `mPreRestK` at `false []`; new `mPreKL` (`mPreK`'s text at `lg T`), what
+    `kvOwnPre_mPreK` now gives (a put or txn reaches `mPreAt` through `mPreKL_at_ltHalf`, a delete or revocation `mPreK`
+    through `mPreKL_mPreK`); `mPreRest_of_at`/`mPreRestK_to_A`/`kvOwnPre_mPre(V,W)`/`cPreK_to_cPre`/`csContractK_to_A` take
+    the outcome fact at the log kept (`hkeep`).
+  - Proof change, no text: the auth appliers and the capped `Txn` keep the KV writer's contract at the outer chain until
+    their check passes (they used to pass it to the inner chain first), so a rejection closes with the layer's own rejected
+    outcome (`closeOk_rejected`); a passing request moves it inward then.
+- **Finding 11 (layer C step 5, 2026-12-08; found building the bridge lemma for `hook_pre`'s `closeId`, before any edit of
+  `hook_pre`; STOPPED: the fix changes `closeOk`/`csContractK`, the decided Finding 10 text).** The decided `closeOk c rq log lg
+  T log` does not give the entry's identity row with auth on, because `chainStep`'s auth layer may reject any checked request
+  whatever the auth state: `chainStep B (.auth on c) rq log o` admits `authMayReject on rq ∧ o = .rejected .auth` when
+  `authChecks (dispatchKind rq)` (`apply/Chain.lean:190-193`), and `authMayReject true rq` holds for every `rq` (`:174`).
+  - **Minimal counterexample.** Auth on (`E.authMode = .on γa`, so `x.chain = γr.kv.ch0 = .auth true (.quota .backend)`), `E.lg =
+    false`, the entry `m` a plain put (`leaseID = 0`) granted at the model's auth state `sa` (`kvGrantedL`; e.g. `sa.enabled =
+    false`), `log = x.log = kvModel γr.kv A`. Then `kvEntryOn` applies it, so `kvModel γr.kv (A ++ [m]) = log ++ [[change]] ≠
+    log`; yet `closeOk x.chain rq log false T log` holds with `oc = .rejected .auth` (`closeOk_rejected … .auth`). The server's
+    close in `hook_pre` must accept `Ch.I x ∗ ⌜closeOk … log⌝` and return `E.Pk d ∗ Post`: `E.Pk d` (`batchLockInv`) needs the
+    pend token, which only `writes_doneR` gives; with `Ch.I x` (`unbumpWit`, no `bumpWit`) its link step can only be
+    `lkStep_srvLink_closeId`, whose `R` must give `idRow` of `m.index`, i.e. `kvModel (A ++ [m]) = kvModel A`: false here.
+    The close cannot keep the entry in flight either (`P` needs the token). So the close is unprovable. The real code never
+    takes this path (the auth layer's decision is tied to the latest auth state by the verdict `kvOutL`, which `kvSpecL` passes
+    in `certPreVW … (kvOutLT …)`), but `closeOk` drops that tie: the auth appliers close with their own `.rejected .auth`
+    (Finding 10's "proof change, no text").
+  - (Secondary, not a counterexample by itself: the capped layer's `o = .rejected .noSpace ∨ …` for any txn is nondeterministic
+    the same way; harmless only if the model's capped step rejects every txn the inner chain could apply.)
+  - **Secondary settled (read-only, 2026-12-08, the coordinator's ask): no gap at the server; F11-a covers what is left.** Every
+    `chainStep` arm (`apply/Chain.lean:180-198`):
+    - `.backend`: `backendStep`'s own freedom (a leased put or a non-plain txn `.rejected .backend` whatever the state): Finding 10's
+      `leaseExactL T` (at `E.lg`) and `plainCover` (at `¬E.lg`), already decided.
+    - `.corrupt`: deterministic (`corruptRejects` by kind); the model's `chainLog`/`chainTable` (`KVModelDefs.lean:411-427`) do the same.
+    - `.capped`: `put`/`leaseGrant` deterministic (`cappedRejects`), matched by `chainLog`. **A txn: unconditional** (`o = .rejected
+      .noSpace ∨ inner`, Go's `a.q.Cost(r) > 0`, `capped.go:37-41`, with `Cost`'s spec returning any `w64`), while the model's
+      `chainLog (.capped c)` passes every txn inward and applies it: the model does diverge from that rejection. `kvOutLT` does
+      **not** tie `.noSpace` to anything (its passed arm is `chainStep backendStep ci …` at the inner chain). But it cannot reach the
+      server's close: `kv_log_plain_on` (`KVAuthModel.lean:1387-1391`) gives `γk.ch0 = apply.alarmChain true false false =
+      .auth true (.quota .backend)` (no capped, no corrupt layer), `hook_pre`'s writer runs at `x.chain = γk.ch0` (`Hxch`), and
+      `kvSpecL`'s inner chain is `.quota .backend`. A capped chain would be a gap in `closeOk` and in `kvOutLT` alike, but no
+      server chain has one (the server's KV invariant fixes the chain with no alarm, a scope restriction stated there).
+    - `.auth on c`: **unconditional** when `on = true` (`authMayReject`): the gap above; F11-a's `X = kvOutLT …` closes it, the
+      bridge being `KVOutcomeOn.outcomeOn_of_kvOutLL` (`:544`, exactly at `alarmChain true false false` with `kvOutL … (.quota
+      .backend)`): `.rejected .auth` comes with `¬ kvGrantedL` at the history's last state (the model's identity,
+      `kvGrantedL_of_kvOutL`), any other outcome with the grant and the backend's step.
+    - `.quota c`: the inner outcome, no rejection of its own.
+    So the unconditional rejections are the auth layer's (any checked kind, `on = true`) and the capped layer's (txn). F11-a
+    covers the first; the second is unreachable at the server.
+  - **Proposed (F11-a): `closeOk` carries the caller's verdict.** `closeOk (c) (rq) (log) (lg) (T) (l)` →
+    `closeOk (c) (rq) (log) (lg) (T) (X : Outcome → Prop) (l) := ∃ oc, chainStep backendStep c rq log oc ∧ X oc ∧ (lg = true →
+    leaseExactL T rq log oc) ∧ oc.logAfter log = l`; `csContractK`/`cPreK`/`kvOwnPre`/`apply.bkToks` gain `X` (passed to
+    `closeOk`); `mPreAt`/`mPreK` take it from their method's `certPreW … X` (Put and Txn already prove `X oc` of the outcome at
+    each commit and reject point, to use the certificate); the non-KV writers and the replay pass `fun _ => True`. At the server,
+    `kvSpecL`'s `X = kvOutLT E.authMode E.lg hs ai ci rq x.log T`: a `.rejected .auth` then has `refusedL` at the row's history,
+    whose model step is the identity, and any other outcome has passed (`kvOutL_of_pass`), so `backendLog_of_step` applies.
+  - **Alternative (F11-b):** the auth appliers pass the contract to the inner chain before their check (as before Finding 10)
+    and a rejection closes with no outcome fact, the server getting the auth decision some other way: needs a new disjunct, more
+    text. (F11-a) is the smaller change.
+  - **Decided (E, #84 7531960919).** F11-a: `closeOk c rq log lg T X l := ∃ oc, chainStep backendStep c rq log oc ∧ X oc ∧
+    (lg = true → leaseExactL T rq log oc) ∧ oc.logAfter log = l`, `X : Outcome → Prop`; non-KV writers and the replay pass
+    `fun _ => True`, the server `kvOutLT …`. Supersedes Finding 10's `closeOk` text.
+- **Finding 11 implementation texts (2026-12-08, `d6-r2-wip/2026-12-08`; beyond the decided `closeOk` text).** Before → after:
+  - `apply/Chain.lean`: `csContractK Ch c rq log lg T P f Pre Q Post` → `… lg T (X : Outcome → Prop) P f Pre Q Post` (both arms of
+    its close at `closeOk c rq log lg T X`); `cPreK v3 Ch c rq log lg T …` → `… lg T X …`; `mPreAt E Ch c a info rq log T Pre Q Post`
+    → `… log T X Pre Q Post` (its contract at `true T X`); `mPreK E Ch c a info rq log Pre Q Post` → `… log X Pre Q Post` (at
+    `false [] X`); `kvOwnPre v3 E Ch c rq log T Pre Q Post` → `… log T X Pre Q Post` (`cPreK v3 … E.lg T X`); `putPre`/`txnPre`
+    pass `mPreAt … T (fun _ => True)`, `deletePre`/`revokePre` `mPreK … (fun _ => True)`.
+  - `apply/AuthApplyLatest.lean`, `AuthApplyLatestRevoke.lean`: `putPreW`/`txnPreW` pass their `X` to `mPreAt … T X`,
+    `deletePreW`/`revokePreW` to `mPreK … X`.
+  - `apply/ApplyRec.lean`: `apply.bkToks v3 E Ch c rq log T Pre Q Post` → `… T X Pre Q Post`; `apply.Apply.specRec`: `bkToks … T
+    (fun _ => True) …`.
+  - Spec texts: `uberApplier.Apply.spec`, `uberApplier.dispatch.spec` (`Spec/.../apply/`), and the admin triples
+    (`ApplyAdmin(L)`, `ApplyFnAdmin(L)`, `DispatchAdmin`, `adminEntryOn.spec`): `kvOwnPre`/`bkToks … T (fun _ => True) …`; the
+    latest-state triples `uberApplier.Apply.kvSpecL`, `apply.Apply.kvSpecL`, `apply.uberKVC`, `uberApplier.dispatch.kvSpecL`:
+    `kvOwnPre … T (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM …) ci rq log T) …`, the `X` of their `certPreVW`.
+  - Internal lemmas: `closeOk_rejected` takes `(hX : X (.rejected r) := by trivial)`; `closeOk_of_backend`/`_keep`/`_admin` at
+    `fun _ => True`; new `csContractK_monoX`, `mPreAt_monoX`, `mPreK_monoX`, `mPreRestAt_authP`, `mPreRestK_authP` (the auth layer
+    discharges its verdict inward: the inner chain's contract at `fun _ => True`, by the pass fact `∀ oc, chainStep c … oc → X oc`).
+
+- **2026-12-08, model defect (found settling Finding 11's secondary; not fixed this round).** `KVModelDefs.lean:411-427`:
+  `chainLog`/`chainTable` pass every txn through a `.capped` layer (`cappedRejects` is `put`/`leaseGrant` only), while Go's
+  `applierV3Capped.Txn` (`capped.go:37-41`) rejects with `ErrNoSpace` whenever `a.q.Cost(r) > 0` (any txn with a put, in
+  either branch). So at a NOSPACE-alarmed chain the deterministic model applies txns the server rejects. Masked today: the
+  server's KV invariant fixes `γk.ch0 = apply.alarmChain true false false` (`kv_log_plain_on`, `KVAuthModel.lean:1387-1391`),
+  no capped layer. Proposed change: when the certificate is extended to a NOSPACE-alarmed server, the model's capped step
+  rejects a txn that costs (the model needs `Cost`'s value, or `chainStep`'s capped txn arm stays nondeterministic and the
+  model follows the outcome). Decision: deferred to that extension (coordinator, 2026-12-08).
+
+- **2026-12-08, B2 layer C, threading (`d6-r2-wip/2026-12-08`): `applyConfChange.spec`'s applier at any channel.** Spec
+  `EtcdServer__applyConfChange.lean`: `apply.applierFor ua E apply.KChan.triv` → `apply.applierFor ua E Ch`, with a new binder
+  `(Ch : apply.KChan GF)` after `E`. Evidence: its caller `EtcdServer.apply`'s conf-change arm holds the server's applier at
+  `srvApi.srvChan γ ρ.lw` (B1's P1, the server's channel since layer C); the proof never reads the applier (`#Happ`, unused).
+  Weaker in no premise a caller must meet; mechanical threading of P1's `Ch`, as the other server texts in "Layer C steps 2-7
+  texts". Decision: threading under the B2 texts (no new content).
+
+- **Finding 12 (layer C, gap (ii), step 0 of the session after 732a80327e; 2026-12-08; STOPPED before any Lean edit: needs a
+  Spec text).** `applySnapshot.specSnapM` does not give the old processed-through index `st.p ≤` the snapshot's index `idx :=
+  sv.Metadata'.Index'`, which the restore's relink needs (`srvLink_relink_restore`'s `hn : n ≤ uint.nat s1.p`, `n = uint.nat
+  st.p` the link counter's value the swap lends out, `s1 = ⟨0, idx, idx, false⟩` the state the swap moves to).
+  - **What the walk has.** `hi : ai < idx`, `hle : ciEff γ st.k ≤ idx`, `applyThread γ st`, and the protocol invariant at `st`:
+    `flightInv` gives `stOk` (`eff ≤ ciEff k ≤ p`: a LOWER bound on `p`) when `st.pending = false`, and `k = p + 1` (so `p < idx`
+    by `hle`) only when `st.pending = true`; `ixLinkOk` (`SrvLink.lean:281`) bounds the link's prefix end by `p`, not `p` by
+    anything; the counter's lower bounds (`srvNxT`'s `monoNatLbOwn nm.γp`) bound `p` from below. No premise relates `st` to `ai`
+    (the spec has no `loopOk`); T10s3b-13 (2026-11-27) dropped `st.pending = false`.
+  - **Why it is unprovable, not just unproved.** The premises admit `st = ⟨k, 20, eff, false⟩` with `ciEff γ k = 5`, `ai = 3`,
+    `idx = 10` (`hi`, `hle`, `stOk` hold). The link's counter `nm.γp` is then at 20 and a lower bound at 20 may be out
+    (`srvNxT`, persistent); the post (`srvSnapAppliedM`'s `loopOkL γ' st' idx` with `ciEff γ' st'.k = idx`) puts the protocol at
+    `p = idx = 10`, where the link in the invariant needs the counter's authority at 10: `mono_nat` cannot go down. Keeping
+    `p = 20` at the new state is excluded by the post (`p = max (ciEff k) idx = idx`) and by the relink's `eff = p`.
+  - **In Go it holds.** `p` is ghost; the only caller, `applyAll` (`ApplyAllSnap.lean:229`), has `loopOk γ st ai` (`st.p = max
+    (ciEff γ st.k) ai`), `hai : ai < idx` and the `hle` it already proves by `omega`: so `st.p ≤ idx` there.
+  - **Proposed (minimal text change, Spec `EtcdServer__applySnapshot.lean`, `specSnapM`):** a new premise right after `hle`:
+    `(hp : uint.Z st.p ≤ uint.Z sv.Metadata'.Index')` (comment: "the processed-through index at most the snapshot's
+    (`applyAll`'s `loopOk γ st ai` with `hi`, `hle`): the link's counter moves from `st.p` to the snapshot's index at the
+    restore"). Proof-side consequences: `ApplyAllSnap` passes `(by omega)` (from `loopOk`); `EtcdServer__applySnapshot.lean`'s
+    intro and its two `applySnapshot_walk` calls pass `hp`; `applySnapshot_walk` takes it and gives `srvLink_relink_restore`
+    `hn` from it. Nothing else names `specSnapM`'s binders (`Link.lean` passes the spec whole). Alternatives, larger: replace `hle`
+    by `loopOk γ st ai` (re-adds `st.pending = false`, which T10s3b-13 removed on purpose), or weaken `ixLinkAt`'s counter to
+    `max` (changes the decided link text).
+  - **Decided (E, #84 7533705744).** The premise `hp` as proposed, after `hle`. (Corrected 2026-12-08, see "Correction"
+    below: the bound comes from `run_job_snapC` (`EtcdServer__run.lean`), which has `loopOk`, through `applyAll.specSnapM`'s new
+    premise `uint.Z st.p ≤ uint.Z g`; `ApplyAllSnap` passes `hp` by `omega` from that premise and `g < idx`, not from a
+    `loopOk` of its own, which it does not have.)
+    SpecPlan (convergence): no edit. `SpecPlan/Spec/.../EtcdServer__applySnapshot.lean`'s `applySnapshot.spec` has none of
+    `specSnapM`'s binders (no protocol state `st`, no `hle`): its opaque `applyThread s γ ep p` bundles the progress with the
+    protocol, and its `⌜uint.nat p.appliedi = B.prev⌝` is where `loopOk` lives, so the bound is internal to that predicate.
+  - **Correction (2026-12-08, threading `hp`). Decided (E, #84 7534656296).** The claim "`ApplyAllSnap` has `loopOk γ st ai`" was
+    wrong: `loopOk` is in `applyAll.spec`'s batch premise (`EtcdServer__applyAll.lean:73`), not in `applyAll.specSnapM`, which
+    `ApplyAllSnap` proves; `specSnapM` gives only `ciEff γ st.k ≤ g`, `ai ≤ g`, `g < idx` and nothing on `st.p` (omega at
+    `ApplyAllSnap.lean:229` fails, `st.p` unconstrained). Its caller `run_job_snapC` (`EtcdServer__run.lean:567`) has
+    `loopOk B.γ st ai` (`applyResR`'s pure part, `Hloop`) with `hag : ai ≤ g` and `hcia : ciEff ≤ g`, so `st.p ≤ g` there.
+    Proposed: Spec `EtcdServer__applyAll.lean`, `applyAll.specSnapM`: after `uint.Z (ciEff γ st.k) ≤ uint.Z g →` a new premise
+    `uint.Z st.p ≤ uint.Z g →` (comment: "(Finding 12) the processed-through index at most the ghost applied one (`run`'s
+    `loopOk`), so at most the snapshot's (`applySnapshot.specSnapM`'s `hp`)"). Discharges: `ApplyAllSnap` passes `hp` by
+    `omega` (with `hgi : g < idx`); `run_job_snapC` passes `by have := Hloop.2; omega` (`max (ciEff) ai ≤ g`). No other caller
+    (`Results.lean:1662` restates the spec whole).
+
+- **Finding 13 (layer C, gap (ii), 2026-12-08, while building the relink). Decided (E, #84 7534656296).**
+  `applySnapshot.specSnapM` does not relate the snapshot's index `idx` to the image's committed log `A'`; the restore's relink
+  needs it: `srvLink_relink_restore`'s `hok : ixLinkOk s1 (ai0 + |A'|)` at the swap's state `s1 = ⟨0, idx, idx, false⟩` (`eff = p
+  = idx`, no identity row) is `ai0 + |A'| = idx`. The restored mirror's eighth is at `kvModel γr.kv A'` (`au_restore_tie_link`), so
+  the link's prefix must be `A'` (or a committed prefix ending at `idx` with the same KV model, which nothing gives: `srvCIPair`
+  only certifies a committed entry at `idx`).
+  - **Unprovable as stated.** The premises admit `A' = A` with `ai < idx` (`hAA'`, `hst`, `hnl`, `snapAuthImgM`'s `|A'| < 2^61`
+    hold; nothing else names `|A'|`); then the link at `p = eff = idx` must hold an eighth at the KV model of a committed prefix
+    ending at `idx`, but the apply thread has only the one at `kvModel A` (`|A| = ai < idx`).
+  - **In Go it holds**: the snapshot at `idx` is the state after the entries through `idx`. The only caller, `ApplyAllSnap`, has
+    `Hif.len : uint.Z idx = A'.length` (`SnapImageFactsOn.len`, `SnapRecvOn.lean:355`) and `hraft : γr.raft = ⟨_, [], W64 0⟩`.
+  - **Proposed:** Spec `EtcdServer__applySnapshot.lean`, `specSnapM`, after `hAA'`: `(hiA : uint.Z sv.Metadata'.Index' =
+    uint.Z γr.raft.ai0 + A'.length)` (comment: "(Finding 13) the image's committed log ends at the snapshot's index (the
+    snapshot's facts' `len`): the link re-forms at it after the restore"). Discharge in `ApplyAllSnap`: `by rw [hraft]; have :=
+    Hif.len; simp; omega` (or the like); the applySnapshot proof passes it to `applySnapshot_walk`.
+
+- **2026-12-08, B2 layer C, gap (ii) as built (`d6-r2-wip/2026-12-08`).** The texts of Finding 12's correction and of Finding 13
+  are applied as proposed above (decided, E #84 7534656296; applied in `fecabab427`): Spec `EtcdServer__applyAll.lean`
+  `applyAll.specSnapM` gains `uint.Z st.p ≤ uint.Z g →` after `uint.Z (ciEff γ st.k) ≤ uint.Z g →`; Spec
+  `EtcdServer__applySnapshot.lean` `specSnapM` gains `(hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)` after
+  `hAA'`. Proof-internal threading that Spec files reach (one line each): `snapWalkPost` (`SnapApplyDefs`) gains `lendHalf ρ.lw
+  false ∗ unbumpWit ρ.lw` after `srvBeAddr s ↦{½} …`; `snap_applyKV`'s `hEw` at `E.stq = ⅛` (was ¼, d6 a5's `stq`);
+  `applySnapshot_walk` takes `hp` and `hiA`; new walk-local lemmas `wp_ci_swapRL`, `srvBeOwnLent_lend`, `snap_relink` (no text).
+- **2026-12-08, B2 layer C, threading correction (the γ vs γ′ risk, settled): the applier's channel at the post's names.**
+  `srvChan γA lw`'s `I`/`O` hold `applyThread γA s`, whose `curOwn γA` is at `γA.ph`; after `applySnapshot`'s swap the
+  protocol's physical names are `γ'.ph` (`beSucc γ E γ' E'`), so a channel at the old `γ` can never be closed again (the
+  invariant's half of `γ.cur` is at `γ'.ph`), and `run`'s next batch needs `srvApplyKVC … ρ.wait B.γ ρ.lw …` at the current
+  names (`EtcdServer__run.lean:367`). The layer C threading put the posts at the pre-state's `γ`. Correction (no new content,
+  the threading's intent): Spec `EtcdServer__applyAll.lean`, `applyAll.spec`'s and `applyAll.specSnapM`'s posts:
+  `srvApplyKVC C s E' ρ.wait γ ρ.lw x' sa'` → `… ρ.wait γ' ρ.lw …`, `srvApplyKVM s E' ρ.wait γ ρ.lw x' …` → `… γ' …`;
+  `SnapApplyDefs.srvSnapAppliedG` (reached by `applySnapshot.specSnapM`'s post): `srvApplyKVM s E' ρ.wait γ ρ.lw x' …` →
+  `… γ' …`; `run`'s `applyResR` at `B.γ` (was `C.γ`). The snapshot walk builds the new applier at `srvChan γ' ρ.lw`
+  (`NewUberApplier.spec` is at any channel; `snap_applyKV` at any `γA`).
+- **2026-12-08, B2 layer C, part 1 threading (the decided "`srvLatePub` at the constructions"):** the construction premises
+  `isServerBuilt` (InvStart), `isServerBuiltOn` (StartOn), `srvBuiltRC` (AuthCompRows), `srvBuilt` (InvBuild), `srvBuiltG`
+  (ServerOn), reached by `start.spec` and `NewServer`'s posts, gain `"#Hlp" ∷ srvLatePub ρ.lw γr E ∗` after `"#Hci"`: `start`
+  builds `isServerC` (which carries `srvLatePub`, the decided text) from them.
+- **2026-12-08, B2 layer C, part 1 at a restart (`NewServerR`): `bootstrapAtR` at the caller's link (threading of the decided
+  d6 §13.12.3 step (i)).** `bootstrapAtR` (`NewServerRAt.lean`, the restart contract's instance at the image's witnesses, reached by
+  `NewServer.specRAt`'s `#HbootR`) fixed the link at `TLink.triv`, so a restarted server could not hand `bootstrap` its own link
+  (`srvLink γ ρ.lw`) as `NewServer` now does through `bootstrapContractF`. Text change (threading only; the graceful contract
+  `bootstrapRestartContract`, which the Spec states, already quantifies `Lk`/`Ir`): both arms of `bootstrapAtR` gain the binders
+  `(Lk : TLink GF) (Ir : backend.BNames → IProp GF)` after `c`, their preconditions `Lk.B ∗ (∀ γB : backend.BNames, Ir γB)` after
+  `threadTok`, their posts `bootOkR … (Lk := Lk) (Ir := Ir)`; `bootstrapAtR_of_restart` passes them through. No Spec file changes.
+  Proof-internal (no text): `srvLink_effRaise` (SrvLinkClose): before the publication the apply thread raises the protocol's
+  `eff` from the restart's `0` to `p` (`stOk` allows any `eff ≤ ciEff k`; the link is in its boot part, which no state names), so
+  the publication at the image's log `A` (`ai0 + |A| = i = p = eff`) needs no identity row: the risk "`eff < p` needs identity
+  rows" is settled without a premise.
+- **2026-12-09, B2 layer C, `srvUberOn` at the server's channel (the model-param gate).** The layer C threading made `srvUberOn`
+  (`ServerOnDefs.lean`, reached by `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`,
+  `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof` through `srvKVInvsU`/`acInv`) quantify
+  `(Ch : apply.KChan GF)`. `etc/gates.sh`'s model-param gate (rule 1) refuses it: `KChan` carries a `Type` field (`X`), so a `Ch`
+  binder in a trusted statement is a model binder with no registry premise (`srvUberOn/Ch.X`, four failures). Every user takes
+  the contracts at the server's channel (`srvUberOn_kv_win`/`srvUberOn_adm_win` at `srvApi.srvChan γA lw`), so the text narrows:
+  `∀ … (Ch : apply.KChan GF)` → `∀ … (γA : ApplyNames) (lw : GName)`, each `Ch` in its body → `(srvApi.srvChan γA lw)`;
+  `srvUberOn_kv`/`srvUberOn_adm` are stated at `srvApi.srvChan γA lw` (implicit `γA lw`). No Spec file changes; the kit
+  (`srvUberOn_of_kit`) proves it as before (its callees are at any channel). The four axioms' fingerprints move with it (they
+  move in layer C anyway).
+
+## 2026-12-09 — Route P for the lease's spent-claim record; revocable-lease restarts out of scope (coordinator-E #84 7543988172; proposal 7534392563)
+
+- **Spec:** the lease's `Pf` (spent-claim floor) in the d6 lease interface.
+- **Decision:** Route P replaces round 2's `Pf := srvOutK k`. The spent-claim record is the persistent token entry plus
+  `memberLessor m γl`, required only at `lm = .revocable`; `Pf` stays at its default, and (C)'s floor stays in place, unused.
+- **Evidence:** no deployment proved today restarts with revocable leases: `srvModeOk` (`MemberDir.lean:103-106`) excludes
+  `.revocable` at `.stopped`/`.crashed`, and theorem A runs at `lmOf d = .none`. P costs 50–120 lines against (i)'s 200–400.
+- **Scope line (STATUS, Known limitations):** revocable-lease restarts are not covered; (C)'s floor is the plan for when they are.

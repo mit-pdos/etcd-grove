@@ -28,9 +28,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 /-- **`a.UserRevokeRole(r)`** of the request `r` (read-only, not nil: what the store's clause reads; #89 step 1b, 2026-12-04, `notes/axiom-review/newauthstore-nofit.md`): the auth store's `UserRevokeRole` (a critical section, or none); the response's `Header` set to `newHeader()` if any. -/
 abbrev apply.applierV3backend.UserRevokeRole.spec : Prop :=
-  ∀ (E : AEnv GF) (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF)
+  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.backendIs E p ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.backendIs E Ch p ∗
       (((∃ nr : GoString × GoString, apply.authUserRevokeRoleIs r nr) ∗ E.RW) ∗ ⌜apply.adminAdmitted E.authMode⌝) ∗
       apply.applyTok E ∗ apply.mPreW E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post }}
     (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserRevokeRole")) (Val #r))

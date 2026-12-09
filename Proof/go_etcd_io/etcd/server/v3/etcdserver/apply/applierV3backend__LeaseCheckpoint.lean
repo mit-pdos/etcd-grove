@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem apply.applierV3backend.LeaseCheckpoint.wp_proof
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.LeaseCheckpoint.spec (GF := GF) (hG := hG) := by
-  intro E p r log Pre Q Post info
+  intro E Ch p r log Pre Q Post info
   wp_start as ⟨#Hb, ⟨⟨%cms, #Hr, %Hlen1⟩, HRW⟩, Htt, Hpre⟩
   icases apply.mPreW_split $$ Hpre with ⟨%cr, %B, Hsw, Hcs, Hwt, Hrt, Htie, Hres, Hkv⟩
   ihave #Hb' := Hb
@@ -106,7 +106,7 @@ theorem apply.applierV3backend.LeaseCheckpoint.wp_proof
       ipureintro; decide
     | ok ei =>
       wp_auto
-      wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hh, -⟩
+      wp_apply (hHdr E Ch p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hh, -⟩
       irename «$r0» => Hresp
       generalize «$r0_ptr» = resp at *
       wp_for_post
@@ -122,7 +122,7 @@ theorem apply.applierV3backend.LeaseCheckpoint.wp_proof
     · icases Hst with (⟨-, Hcs, -, -⟩ | ⟨-, HPP⟩)
       · iright; iapply apply.csContract_pre $$ Hcs
       · iexact HPP
-    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hh, -⟩
+    wp_apply (hHdr E Ch p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hh, -⟩
     irename «$r0» => Hresp
     generalize «$r0_ptr» = resp at *
     iapply HΦ

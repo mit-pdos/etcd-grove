@@ -38,8 +38,8 @@ abbrev apply.uberApplier.restoreAlarms.spec : Prop :=
     (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"restoreAlarms")) (Val #()))
   {{ RET #(); T ∗ ∃ (ns cr : Bool) (a' : GoInterface), ⌜z = true → ns = false ∧ cr = false⌝ ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a' ∗
-      □ (∀ E : AEnv GF, apply.applierSpec E (apply.baseChain E.authOn) base -∗
-        apply.applierSpec E (apply.alarmChain E.authOn ns cr) a') ∗
+      □ (∀ (E : AEnv GF) (Ch : apply.KChan GF), apply.applierSpec E Ch (apply.baseChain E.authOn) base -∗
+        apply.applierSpec E Ch (apply.alarmChain E.authOn ns cr) a') ∗
       apply.alarmShape ns cr base a' }}
 
 end spec

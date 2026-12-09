@@ -210,20 +210,22 @@ abbrev txn.putAU (γ : MvccName) (o : OpFull) (L : List w64)
 
 /-- **A delete's updates at a window `w`** (item 7b F2): the begin (the item map `I` at the state), then, given the
 lessor's witness at `w` for the items after the deletes and the hook's `Q`, the commit of the deletes (or, after a
-context error, of nothing), then the batch lock's invariant `P` and `R σ₀ ok` ((S), 2026-12-08). -/
-def txn.delAUW (γ : MvccName) (w : Option lease.LWin) (o : OpFull)
+context error, of nothing), then the batch lock's invariant `P` and `R σ₀ ok` ((S), 2026-12-08). The commit of nothing
+(`ok = false`) comes with `nd = false`: the context error happens only at a context that may be done ((D1), d6 round (B),
+2026-12-08). -/
+def txn.delAUW (γ : MvccName) (w : Option lease.LWin) (nd : Bool) (o : OpFull)
     (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) (P Q : IProp GF)
     (R : MvccState → Bool → IProp GF) : IProp GF :=
   txn.beginAU γ (fun σ₀ =>
     iprop(⌜mvcc.pendItems σ₀.log [] = I⌝ ∗
-      ∀ ok : Bool, lease.winWit (mvccLeases γ) w (mvcc.pendItems σ₀.log (txn.delPend o σ₀ ok)) -∗ Q -∗
+      ∀ ok : Bool, ⌜ok = false → nd = false⌝ -∗ lease.winWit (mvccLeases γ) w (mvcc.pendItems σ₀.log (txn.delPend o σ₀ ok)) -∗ Q -∗
         txn.commitAU γ σ₀ (txn.delPend o σ₀ ok) iprop(|={⊤}=> P ∗ R σ₀ ok)))
 
 /-- **A delete's updates** (no window: `delAUW … none`). -/
-abbrev txn.delAU (γ : MvccName) (o : OpFull)
+abbrev txn.delAU (γ : MvccName) (nd : Bool) (o : OpFull)
     (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) (P Q : IProp GF)
     (R : MvccState → Bool → IProp GF) : IProp GF :=
-  txn.delAUW γ none o I P Q R
+  txn.delAUW γ none nd o I P Q R
 
 /-- **`Txn`'s write updates at the sole writer of `log`, at a window `w`** (a request that writes; item 7b F2): the
 begin, where the caller gives the pin (the state's log is `log`: no commit since the read) and that the run's

@@ -70,6 +70,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The auth layer's verdict is the model's** (`authTie st lb lt rq out`): an application of the
 request `rq` of a kind the auth layer checks (`authKVKind`: a KV request or, auth-lease S3b, a
@@ -298,6 +299,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 
 /-- **An `Authenticate`'s answer, as `raftRequest` reports it, in the auth mode `on`** (C1's A3,
@@ -754,7 +756,7 @@ instance isServerReqM_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ :
 token provider is ready (`auth.tpReady`, auth-schema-fix S1 option A). -/
 theorem srvAuthBound_of_uberBase (s : Loc) (ua : GoInterface) (E : apply.AEnv GF)
     (h : E.authMode.isOn = true) :
-    srvUberBase (GF := GF) s ua E ⊢ □ (auth.tpReady E.authMode -∗ srvAuthBound s E) := by
+    srvUberBase (GF := GF) s ua E (srvApi.srvChan γA lw) ⊢ □ (auth.tpReady E.authMode -∗ srvAuthBound s E) := by
   iintro #Hb !> #Hrdy
   iunfold srvUberBase at Hb
   icases Hb with ⟨%au, %le, #Hauf, -, -, -, %stl, -, -, -, #HbB⟩
@@ -892,6 +894,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **A proposal's update at the deployment's auth setting `on`, at the request the wire decodes**
 (`kv_prop_au_off` at `false`, `kv_prop_au_on` at `true`, both over the one `kvInv`; see the file header):
@@ -1062,6 +1065,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **What a put of `op` needs in the mode `on`** (`putPermit`'s; auth-lease S3b: the lease `0`, or any
 lease at the revocable lease mode; N1b-1: no longer a non-empty key, which only the shape of the

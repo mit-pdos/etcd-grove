@@ -1,5 +1,7 @@
 # etcd_safe B4: a crash-aware keep slot in `NewServer`'s specs (design, 2026-11-26)
 
+**Superseded 2026-12-09** as the approach to theorem A's boot-time laws by `notes/etcd-robust-plan.md` (issue #92; `notes/decisions.md`, "`etcd_robust`: a sealed member-disk interface over two storage components"). Its proved lemmas are reused as component internals there.
+
 Branch `etcd-safe-crash-b4/2026-11-26`, from `etcd-safe-crash-s0/2026-11-26` @9e66b4dbac. Helper of the
 etcd_safe lead. **Design only: no Lean edit for B4.** The design changes S0 statements and needs trusted
 changes besides `NewServer_dist`'s text, so it went to the lead before any re-proof (§7). The decisions taken

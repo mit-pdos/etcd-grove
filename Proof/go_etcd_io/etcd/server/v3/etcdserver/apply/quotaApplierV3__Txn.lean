@@ -31,7 +31,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.quotaApplierV3.Txn.wp_proof :
     apply.quotaApplierV3.Txn.spec (GF := GF) (hG := hG) := by
-  intro E c inner p r skip rq t log F Pre Q Post info
+  intro E Ch c inner p r skip rq t log F Pre Q Post info
   wp_start as ⟨#Hq, #Hin, Hpre, #HF, Htt⟩
   iunfold apply.quotaIs at Hq
   icases Hq with ⟨#Hf, %q, #Hqf, #Hqc⟩
@@ -50,7 +50,8 @@ theorem apply.quotaApplierV3.Txn.wp_proof :
   iunfold apply.txnPre at Hpre
   icases Hpre with ⟨%Hk, #Hr, %T, %Hwt, #Hcp, Hm⟩
   ihave #Hcp := apply.certPreT_quota E c rq log T $$ Hcp
-  icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
+  icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
+  ihave Hm := apply.mPreRestAt_quota _ _ _ _ _ _ _ _ _ $$ Hm
   wp_auto
   wp_apply HAvail $$ %_ %r [] as %ok %Hok
   · iunfold apply.quotaReqOk

@@ -39,10 +39,10 @@ abbrev apply.newApplierV3.spec : Prop :=
   {{ (a : GoInterface), RET #a;
       -- (the auth plan's E2m) its shape: auth over quota over the backend with `opts`
       apply.baseShape opts a ∗
-      □ (∀ E : AEnv GF, apply.backendOptsOk E opts -∗
-        apply.applierSpec E (apply.baseChain E.authOn) a) ∗
+      □ (∀ (E : AEnv GF) (Ch : apply.KChan GF), apply.backendOptsOk E Ch opts -∗
+        apply.applierSpec E Ch (apply.baseChain E.authOn) a) ∗
       -- (the auth plan's E3k) its auth layer (`baseAuth`)
-      □ (∀ E : AEnv GF, apply.backendOptsOk E opts -∗ apply.baseAuth E opts a) }}
+      □ (∀ (E : AEnv GF) (Ch : apply.KChan GF), apply.backendOptsOk E Ch opts -∗ apply.baseAuth E Ch opts a) }}
 
 end spec
 
