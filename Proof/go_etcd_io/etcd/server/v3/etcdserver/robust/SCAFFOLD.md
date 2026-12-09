@@ -1290,9 +1290,44 @@ Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
   * `bootRestartG.tornTail_storeR`: CORE's `tornTail.law` at the store, **proved** (`openWALFromSnapshot.wp_storeR` with
     the torn disjunct, and `walFilesFacts_base_read`). So `bootstrap` never returns on a revival above the base.
   * `bootRestartS.kept`/`.recover`: `nt = false`, `X := Unit`, Ph/Tk as above. The pre takes the revival's take
-    `bootRevTake …` (`specRestartAtM`'s take, word for word). **OPEN for DATA-REC.** In the kept case it is at the old
-    trivial recovery parameters (`Kp := True`, `QuJ`/`QcJ`/`QrJ := True`, `bmJ := md0`), which a torn WAL can now
-    reach, so DATA-REC may need real ones there. The kept case also takes `storage.snapOpensOk` (CORE's `Hsot`).
+    `bootRevTake …` (`specRestartAtM`'s take, word for word). (Superseded by "M4 Bt-REV" below: the take is proved,
+    `dataRevTake`, and both cases take the recovery's real parameters.) The kept case also takes `storage.snapOpensOk`
+    (CORE's `Hsot`).
+
+## M4 Bt-REV (branch `robust-m4-rev/2026-12-09`): the revival's take, `dataRevTake` (D13), `BootRestartComp.lean`
+
+No `sorry`, no `axiom`; defs tier; `lake build` of `BootRestartComp` passes on the VM (`#print axioms`
+`bootRestartS_holds`, `dataRevTake`: `propext`, `Classical.choice`, `Quot.sound`). Nothing imports the module.
+- **`dataRevTake`** (proved) gives `bootRevTake` at the recovery's parameters (`Kp := dataKp … γo1`, `bmJ := dataMd … γo1`,
+  `dataQuJ`/`dataQcJ`/`dataQrJ`): `snapDir_take` at the snapshot directory's bare handle (as D13 (2)'s `dataSnapTake`,
+  whose `snapHandle` is only a wrapper of it) with the counter `γm` (`snapRmM_take`, as `srvSnapTake`: refuted at
+  `cn ≤ j`, raised to `j + 1`), `dataImgG_parts` (`dataRegAt` and `cl.imgC`), `srvImageM_meta` (meta keys, committed
+  pair), `dataImgRec_of_srvImageM` (`dataImgRec.law` at `srvImageM`, `CompLaws`' witness at any `HeapGS`: `dbLive Dj`,
+  `cl.idx Dj = j`, `j ≠ 0` from `j > i`), then `dataRecLaw` at `(j, Dj)`; `cl.idx D ≤ i` from the backend's meta keys
+  (`imageRestAt`'s in the kept case, `metaIs D (i, _)` in the recover case).
+- **`bootRestartS`'s pre, both cases** (the contract `Bt` only; `compK` takes it as a parameter, so no other statement
+  moves): the conjunct `bootRevTake …` is gone, replaced by
+  * the snapshot directory at the data store's images and removal facts: `snapDirPre … γd (dataImgG dc cl g)
+    (dataRmG cl g)` (was `(srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1))`; the post's `snapDirInvH` likewise).
+    The take must yield `dataRegAt` (the `γs` registry), which only the data store's image gives; one directory, one
+    invariant (a second over the same `γd` would be the `snapDir_alloc` mistake, `rafthttp/Net.lean`);
+  * `walBornG g.γbn` (persistent): `dataRmG`'s guard, for the counter's update. The custody supplies it from
+    `walBootR.law`'s post (`walStoreR_alloc` mints it; `RestartComp.lean`:104), part of P-C4's rows;
+  * `dataKBRev cl D i σ.base.index'` (**new named conjunct**, persistent, below);
+  * the pure premise `dataClAt cl γ γm` (**new**): `(∀ j Dj, cl.imgC j Dj = srvImageM γ j Dj) ∧ (∀ Dj, cl.idx Dj =
+    uint.nat (metaIdxOf Dj)) ∧ (∀ j, cl.RmC j = monoNatLbOwn γm (uint.nat j + 1))`, the client's fields as `DataCl`
+    documents them and `dataImgRec_srvImageM` assumes (M5 instantiates `cl` so). With it `dataImgRec.law` is proved, not
+    a hypothesis.
+  The kept case also binds the recovery open's `IC1 Out1 gic1 gout1 γo1` and takes `dataKp … γo1` and its certificate
+  law `□ ∀ i, bootIcLaw … (.crash i cl.KBc IC1 Out1 gic1 gout1 γo1 …)` (as the recover case): its revival parameters
+  are real (a torn WAL reaches the take there, `nt = false`).
+- **OPEN (member-level, M5): `dataKBRev`** := `□ ∀ j Dj, ⌜uint.Z i < uint.Z j ∧ uint.Z b < uint.Z j⌝ -∗ cl.imgC j Dj -∗
+  dataKBRen cl D Dj`, the data analogue of `CrashContractK`'s `srvRevLaw` (also undischarged). Reason: `dataKBRen`
+  needs `srvKBWF_move` with the persisted-index floor's lower bound `monoNatLbOwn γq (metaIdxOf Dj)` (D13 (3),
+  7563080285; `srvBkRow_renameStep`), and the restart branch holds neither `γq` nor the payload's names (`cl` is
+  abstract). Its discharge needs the floor's bound at every revived image's index, as `srvRevLaw`'s does.
+- Unchanged: the recover case's `dataKBRen cl D Ds ∗ dataRegAt dc j Ds` for the received image (the take does not give
+  them: it is not taken there, `Ds` comes from the WAL snapshot's open).
 
 ## Follow-ups (not landing blockers)
 
