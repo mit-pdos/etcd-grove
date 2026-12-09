@@ -429,3 +429,36 @@ fact as a resource that **no law consumes**. Options, for the coordinator:
   needs server-side tracking of incarnations, which is heavier.
 
 Not written: R2, the cache's operations, `CacheOp`'s proof, the link (all wait on this).
+
+**Session 7 (2026-12-09): (b) made, and R2 written.** Coordinator-E approved (b) (#84 7550084672; ledger 2026-12-09,
+"lease-timing's `grantPromise.law` mints `grantedOnce`"). At `.revocable`, `grantPromise.law`'s success also gives
+`grantedOnce Γ m.id := ∃ γl, m.id ↪[Γ.kv.lp]□ γl ∗ token γl`. This is an exclusive token at the name of the lease's
+promise list, and its exclusivity (`grantedOnce_excl`) is proved. It adds no view field, so no axiom's fingerprint
+moves. The ledger entry records why a restart cannot mint it again: the map is the cluster KV invariant's.
+
+R2 is now in `ltNodeBody` (`NodeInv.lean`), as `ltOwn γn Γ σ st`:
+- the claimed leases' map `γn.o : w64 → Option (k, v)`, with its authority in the invariant;
+- per claimed `L`, its `grantedOnce` (so a second claim of `L` is `False`);
+- per owned entry `L ↦ some (k, v)`, either `ownAt σ st L k v` (`L` live, `k/own` created with lease `L`, the base's
+  `k` is `v`) or `expiryEvK Γ.kv L`. The entries are keyed by lease, not by key, so a stale owner and a new owner of
+  one key coexist.
+
+The steps that already fire on the invariant keep R2:
+- grants (`ownAt_grant`);
+- the deposited revocation, whose expiry evidence moves `L`'s entries to the time branch (`ltOwn_expire`,
+  `ownAt_revoke_other`);
+- reads and the other kinds;
+- the writer's guarded Put (`ownAt_put1`): `CreateRevision(k/own) = 0` fails while an ownership branch of `k` holds,
+  because `ownAt` asks `k/own` to be created. `ltNode_putAu` takes the guard as a premise (`wTxn_guard`).
+
+Still to write, in this order:
+1. **The owner's `Revoke` update.** The cache first sets its entry to `none` and keeps `L ↪[γn.o]□ none`; the boxed
+   `kvAu1` it gives `revoke.law` then keeps R2 by `ownAt_revoke_other`, with `L`'s own entry `none`.
+2. **The acquisition.** The `get` Txn's leased `own/k` put commits only if `k/own` is absent and `L` is live
+   (`PathsLeaseOk`). There, `ghost_map_insert` adds `L ↦ some (k, v)`, with `grantedOnce` from the cache
+   (`grantedOnce_excl` excludes `L` being in the map already).
+3. **The owner's Put.** `LeaseValue(k/own) = L` excludes another lease's ownership branch of `k`. The cache passes its
+   element into the update, which sets the entry's `v`.
+4. **The cached read.** The clock reads before the deadline (`deadlineOk`), so real time is below the cache's `X`, so
+   `expiryEvK` is refuted (it gives `realTimeLbK X`), so `ownAt` holds and `st k = v`.
+5. **`renew`.** It changes only the cache's `X`.
