@@ -29280,3 +29280,22 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   where the row gains `member/snap` (the boot from a crash that left it, `dataBootF`; the first start's `hSS`), and a step
   needing the whole claim joins the halves. `.moved` (`e = true`) is unchanged. Decision: approved (a), the coordinator
   via the H7 lead (2026-12-09).
+
+- **2026-12-09, `dataRemoveF`'s data side: `btfFx0` indexed by code's row state, `btfRmRows.law`, and `btfFx` without touch-only (H7-d11; (P) and (iii) approved by the H7 lead, the law's text by the coordinator).**
+  Spec: `btfFx`, new `btfFx0`, `btfRmRows.law`, `dataCodeFo` (`robust/BtFDataDefs.lean`), new `dataCodeFx` with
+  `dataCodeF_x` (`robust/DataRep.lean`; `dataCodeF` unchanged). Defects: (1) a law on `R0` over `R0 d ∗ ghostVar g.γdr ½ x`
+  cannot give `R0`'s directory and history `(J, h)` as the row's (code's `γdr` half is `dataCodeF`'s, the body's
+  `dataDirs`'): no literal `R0` satisfies it; (2) `dataCodeF`'s `dataJsTouchOnly` (no write of `member/snap` but `.touch`)
+  fails after the removal's commit (`rmFileOutN`'s claim gains the unlink of `db`), so code's side of `S.Fx` cannot be
+  rebuilt at `{d with db := none}`. Evidence: `removeBackendDurably.spec`, `rmFileOutN` (`Spec/os/RemoveN.lean`),
+  `dataJsTouchOnly` (`SrvKeep.lean`); the main tree's `bootFirstK_step7` (`E/BootFirstKRm.lean`) uses touch-only only
+  before the removal. Change: (P) `btfFx0 R0 := isDataStore ∗ ∃ x, dataCodeFx … d x ∗ ⌜d.pend = none ∧ the row has
+  member/snap⌝ ∗ R0 dc x d`; `btfRmRows.law R0 R := ∀ … x jm cm J h, x.2.2.1 = some (jm, cm, some (J, h)) → R0 dc x d ⊢
+  ∃ dq qc, osInv ∗ osSharedInv ∗ osPathS (snapDir) dq J ∗ osCallPerm qc ∗ osNames J (.only [db]) ½ h ∗ (∀ h',
+  ⌜h'.cur !! db = none⌝ -∗ osPathS -∗ osCallPerm -∗ osNames J (.only [db]) ½ h' -∗ R dc {d with db := none})` (the
+  coordinator's condition: `R` at the removal's own outcome `{d with db := none}`, `dataFirstLife_closeK`'s at
+  `d.pend = none`; `R0` exactly `removeBackendDurably.spec`'s pre); its literal witness `btfR0lit`/`btfRlit`
+  (`btfRmRows_lit`); the open's real `R` witnessed with hSS (SCAFFOLD). (iii) `btfFx`'s code side is `dataCodeFo`,
+  `dataCodeF` without `dataJsTouchOnly` (`dataCodeF_o`: `dataCodeF ⊢ dataCodeFo`); no consumer of `S.Fx` (`hNoWal`,
+  `hBEx`, `hPre`, `hOpen`, `dataDiscardUpdF`, `dataRemoveF`'s post) uses touch-only, and `BtFDataDefs` is in no cone
+  (`etc/tier-check.py --tier`: cone 0). Decision: approved, the H7 lead and the coordinator (2026-12-09).
