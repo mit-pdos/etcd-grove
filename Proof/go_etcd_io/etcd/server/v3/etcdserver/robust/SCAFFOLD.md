@@ -1281,3 +1281,14 @@ Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
   `import all …rafthttp.Net` (allowed in `etc/import-all.txt`) to open the sealed `snapDirInvK`/`snapDirBody` for their
   crash and allocation facts. Converting the three to a rafthttp API module (`etc/api/rafthttp.txt`, the facts as
   laws there) is a fair cleanup, deferred.
+
+## M4 BtF (FCORE, branch robust-m4-btf/2026-12-09; notes /shared/tmp/ps2/m4/bt/fcore.md)
+- `robust/BootFirstG.lean`: `bootstrap.wp_firstG`, `bootstrap`'s first-start branch over generic file-system laws
+  (`bootFirstG.touchD/touchM/snap/walExist/unsaved/rmBackend/discard/backendExist.law`), the WAL client `a Q1 Q2` and a
+  generic crash-mode open. **sorry** (listed): the proof, in progress (port of `bootstrap.wp_proof` plus the
+  named-blank-WAL path).
+- `dist/crash/robust/BootFirstComp.lean`: `bootFirstS S T` (compK's `BtF`), `bootFirstS_holds : bootFirstK.law …`.
+  **sorry** (listed): the instantiation, in progress. Named hypotheses (open):
+  - pending proving-3 WAL helper: `walExistF.law T` (Exist on the fresh store: false → checked pin; true → `T.Wt`),
+    `walUnsavedF.law T` (`T.Wt` → (true, nil), `T.Wu`), `walDiscardF.law T` (`T.Wu` → err, or the false arm's state);
+  - data side (n2os or ours): `BtFData.ok S`, `dataRemoveF.law S`.
