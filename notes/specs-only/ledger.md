@@ -29129,4 +29129,43 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (`bootRevTake`'s `j > i`), so the premise costs the caller nothing. Evidence: `srvImageM_meta`
   (`SnapTakeRestart.lean`:33), `metaIdxOf_encMeta` (`BackendKeep.lean`:61), witness proved. Decision: (2) and (3)
   approved by the coordinator via the H7 lead (2026-12-09); the `j ≠ 0` narrowing is reported to the H7 lead.
+- **The pre-birth window's chain, (c′) → (D) → (2′) → (2″) → (E1), and piece 1 removed (n2os, 2026-12-09; superseding
+  the entry "(c′)'s pre-birth ties, superseded in part by (D)" and its amendment's `DataCl.γc`/`dataFirstKB.law` part).**
+  The question: a crash of a first start that loses `db`'s name (`dataDbOpened`'s `pendNamed`, before the `e` flip to
+  `.moved`) must leave the abstract `db` empty (`dataGoneTie`), while the backend's commits move it past `∅`. Each step
+  and why it fell, so nobody walks it again:
+  * **(c′)** relax the pre-birth ties to the class `bkPreImage` (`∅` or meta-only). Fell: it cascades into the crash
+    outputs (`dataSnapDbIdle`, `dataKBLeft`, `first_out_kept`), and `dataBirthCrash`'s refutation of the name-lost arms
+    at a pending birth then needs `¬ bkPreImage` at `phaseOk (.pending _)`, which nothing supplies (checked against today's
+    `srvKBF` and F12's: `logs/m0/cprime-check.md`) and which would have to enter `phaseOk` (Abs, theorem A's cone).
+  * **(D)** exact ties, a durable-name step at `Open`'s return, and the client's `wal.Create` one-shot `DataCl.γc` with
+    `dataFirstKB.law` (payload a pre-image while `γc` is pending; witness `dataFirstKB_srvKBF`). Fell twice over: the
+    durable-name input (`durNamed`) has no provider in the main tree (`srvKeepFirst_flipE`'s hypothesis has no call
+    site); and a life-long `DataCl.γc` is wrong, since the one-shot is per first-start attempt (an unsaved WAL is
+    discarded and the start redone, `bootstrap.go:76-101`; the main tree's `SrvKN.γc` is per slot). (k2), a per-attempt `KBf γc`, was ruled
+    and never written; retired by the coordinator. Its counterexample (an earlier attempt's synced mvcc payload carried
+    into the next `.first`, beside the new attempt's pending `γc`) no longer bites: dropped at the removal (W1).
+  * **(2′)** refute the name-lost arms at a pending birth by the `wal.Create` one-shot's shot carried in `bornCerts`.
+    Fell: `bornCerts` (`compX`, `CompRealize.lean`:205-210, under the life-long `memberInvR`) can name only life-long
+    ghost names, not a per-attempt one.
+  * **(2″)** a life-long resettable flag `γcw` ("`wal.Create` succeeded this attempt"), its halves on the data side and
+    in `bornCerts`, refuting the tolerant arms at `false`. Fell: the tolerant arm arises from a name lost in `.opened`,
+    and without the durable-name fact the body can stay in `.opened` past `createEnd` (the `e` flip needs `durNamed`), so
+    a tolerant arm with the flag `true` is reachable in the model; and a half held by code between `createEnd` and the
+    first `Save` is lost at a crash.
+  * **(E1), approved (the coordinator via the H7 lead):** exact ties (today's text, unchanged), no class, no flag. The
+    one missing fact is an M5 obligation: bbolt's `fdatasync` commits `db`'s creation entry. Both (D) and (2″) needed it;
+    with it `dataGoneTie`'s own create-entry obligation (DataRep, its docstring: the commit step raising `n` past the
+    create entry) holds, and the `.opened → .moved` step gets its durable name.
+  Removed (E1 makes them dead; nothing used them): `DataCl.γc` and `dataFirstKB.law` (DataRep), the witness
+  `dataFirstKB_srvKBF` (CompLaws), their SCAFFOLD rows; the leaves importing DataRep build on the VM. (k2)'s `KBf`: retired
+  (it existed only to state `dataFirstKB.law` per attempt). `CoupleCtx.preCreate := bkPreImage` (M5) stays: `freshTie`'s
+  pre-`wal.Create` closure uses it, not the ties.
+- **M5 obligation (E1): bbolt's `fdatasync` commits `db`'s creation entry (n2os, 2026-12-09).** At `init`
+  (`db.go:761`/`:770`) and at each commit (`db.go:312`; bbolt pin `8ca0aa7c04`, project `bbolt`), through the translated
+  `fdatasync` (`Proof/go_etcd_io/bbolt/fdatasync.lean`), under the Fs model's measured rule that a file's `fsync` commits
+  its creation (`OsState.commitCreated`, `GooseLang/Ext/Fs/Impl.lean:761`, `CreatesFile` :757; evidence
+  `examples/osfs/semantics/meta_file_fsync.go:9-21`, indexed in `doc.go:82-84`). Discharges `dataGoneTie`'s
+  create-entry obligation and the `.opened → .moved` durable name (beside `srvKeepFirst_flipE`'s `durNamed` hypothesis,
+  `SrvKeepFlipE.lean:438`). SCAFFOLD's row "(E1) `db`'s creation entry". Owner: M5.
 
