@@ -509,6 +509,56 @@ theorem dataCarryWin_of (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g
     ipureintro; exact ⟨fun _ _ => Nat.zero_le _, fun _ => Nat.zero_le _, rfl⟩
   rw [hsn]; iexact Hs
 
+/-- (W1, H7-d11 2026-12-09) **The comp crash's normalization of a crash in the removal window**: with the WAL store's
+lifecycle at `k` not pending (or the generation's pending mark, which the lent half refutes: `walPendG_noPendH`) and
+the member's lifecycle half at `b` (`phaseOk C k b`, the member invariant's), both halves move to the window carry's
+stage `b'` (`phaseOk C k b'`: the window's clause at a not-pending `k`) and the carry is `dataCarry`'s (at `b'`, whose
+clause holds by reflexivity). The lent half is dropped: it is the crashed generation's. -/
+theorem dataCarryWin_norm (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g : DataG) (d' : DataAbs)
+    (k : WalFresh) (b : DbFresh) (hk : phaseOk cl.C k b) :
+    ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
+     iprop((⌜∀ md, k ≠ .pending md⌝ ∨ walPendG g.γpn) -∗ dataFresh c.γf (1 : Qp).half b -∗
+       dataCarryWin L' c cl g d' ==∗
+       ∃ b' : DbFresh, ⌜phaseOk cl.C k b'⌝ ∗ dataFresh c.γf (1 : Qp).half b' ∗ dataCarry L' c cl false d')) := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
+  iintro Hp Hm Hc
+  iunfold dataCarryWin at Hc
+  icases Hc with ⟨⟨%b0, Hf0, %hw⟩, Hh, HKL, Hx, Hs⟩
+  obtain ⟨b', hb', himp⟩ := hw
+  ihave %hnp : ⌜∀ md, k ≠ .pending md⌝ $$ [Hp Hh]
+  · icases Hp with (%h | Hp)
+    · ipureintro; exact h
+    · iexfalso
+      iapply walPendG_noPendH g.γpn
+      isplitl [Hp]
+      · iexact Hp
+      · iexact Hh
+  iunfold dataFresh at Hf0 Hm
+  icombine Hf0 Hm gives %hb
+  obtain ⟨-, hb⟩ := hb
+  simp only [Option.some.injEq] at hb
+  subst hb
+  imod dghostVar_update_halves (some b' : Option DbFresh) c.γf _ _ $$ Hf0 Hm with ⟨Hf0, Hm⟩
+  imodintro
+  iexists b'
+  isplitr; · ipureintro; exact himp k hk hnp
+  isplitl [Hm]; · iunfold dataFresh; iexact Hm
+  iunfold dataCarry
+  isimp only [Bool.false_eq_true, ↓reduceIte]
+  isplitl [Hf0 HKL]
+  · isplitl [Hf0]
+    · iexists b'
+      isplitl [Hf0]
+      · iunfold dataFresh; iexact Hf0
+      ipureintro; exact ⟨b', hb', fun _ h => h⟩
+    iexact HKL
+  isplitl [Hx]
+  · icases Hx with ⟨%x, Hx, %hxf⟩
+    iexists x
+    isplitl [Hx]; · iexact Hx
+    ipureintro; exact ⟨hxf.1, hxf.2.1, fun _ => hxf.2.2⟩
+  iexact Hs
+
 /-- (W1, H7-d11 2026-12-09) **`first`'s crash carry** at a crash outcome `d'`, from the body's lifecycle (at rest:
 `dataCarry`, as `dataCarry_fresh`; in the removal window: `dataCarryWin_of`), the floor at `0` (the not-born floor,
 (iii)) and the images' data; `dataCarryAt … .first` unfolded. -/
