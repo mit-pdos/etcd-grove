@@ -311,8 +311,8 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   subst Heq
   wp_auto
   -- (4) `bootstrapSnapshot(cfg)`, its restart arm
-  have hSnapT := hSnap cfg false γd img Rm (fun h => nomatch h) Hlen
-  simp only [Bool.false_eq_true, ↓reduceIte] at hSnapT
+  have hSnapT := hSnap cfg (.restart γd img Rm) Hlen trivial
+  try simp only at hSnapT
   wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo⟩
   · iframe Hsd Hab1; try iframe #
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
@@ -805,8 +805,8 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   subst Heq
   wp_auto
   -- (4) `bootstrapSnapshot(cfg)`, its restart arm
-  have hSnapT := hSnap cfg false γd img Rm (fun h => nomatch h) Hlen
-  simp only [Bool.false_eq_true, ↓reduceIte] at hSnapT
+  have hSnapT := hSnap cfg (.restart γd img Rm) Hlen trivial
+  try simp only at hSnapT
   wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo⟩
   · iframe Hsd Hab1; try iframe #
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
