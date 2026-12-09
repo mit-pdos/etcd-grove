@@ -733,7 +733,8 @@ where no open is current refutes itself (`dataBody_noPayload`). -/
 def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh → IProp GF
   | .first => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data) (b : DbFresh),
       ⌜dataFirstTie d Dd ∧ dataGoneTie jd cd ms n d ∧ freshTie cl.C d b ∧ d.snaps = ∅⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
-      dataKBLeft cl d ∗ monoNatAuthOwn c.γix 1 0 ∗
+      dataKBLeft cl d ∗
+      (∃ x : Nat, monoNatAuthOwn c.γix 1 x ∗ ⌜∀ D, (d.db.getD ∅ = D ∨ d.pend = some D) → x ≤ cl.idx D⌝) ∗
       dataDirs c g false blank jd cd ms n Dd ∗ dataDbFirst c g blank ms n Dd ∗ dataSnapsB c g (DataSub.snapMade ms) d ∗
       ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p)
   | .opened => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
@@ -1283,15 +1284,15 @@ def dataIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (born : Bool) (d
 member, holding the other half, moves the lifecycle to (M2: the component cannot move it alone); or born, as
 `dataIdle`'s arm, with the client's payload at the backend the crash left (D1, 2026-12-09: `cl.KBc D D` at `d'.db =
 some D`, what a restart's `run false` body and `imageOk_of_certs` read)), the index floor's authority below
-every backend `d'` holds (and at `0` while `d'` has no backend: H7-d11 2026-12-09, `dataBootF`'s `.first` floor;
-kept since a crash never drops a backend, `dataAbsCrash`), and the received images' data (`γs`'s authority over `d'.snaps`, each saved; before
+every backend `d'` holds (and below `∅`'s while `d'` has no backend, the database a first start's open creates:
+H7-d11 2026-12-09, `first`'s floor; kept since a crash never drops a backend, `dataAbsCrash`), and the received images' data (`γs`'s authority over `d'.snaps`, each saved; before
 `member/snap` is made, none). -/
 def dataCarry (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (born : Bool) (d' : DataAbs) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop((if born then iprop(dataBorn c.γf ∗ ∃ D, ⌜d'.db = some D ∧ dbLive D⌝ ∗ cl.KBc D D) else
       iprop((∃ b, dataFresh c.γf (1 : Qp).half b ∗
         ⌜∃ b', freshTie cl.C d' b' ∧ ∀ k, phaseOk cl.C k b → phaseOk cl.C k b'⌝) ∗ dataKBLeft cl d')) ∗
-    (∃ x : Nat, monoNatAuthOwn c.γix 1 x ∗ ⌜(∀ D, d'.db = some D → x ≤ cl.idx D) ∧ (d'.db = none → x = 0)⌝) ∗
+    (∃ x : Nat, monoNatAuthOwn c.γix 1 x ∗ ⌜(∀ D, d'.db = some D → x ≤ cl.idx D) ∧ (d'.db = none → x ≤ cl.idx ∅)⌝) ∗
     dataSnapsC c d')
 
 /-- (reshape, 2026-12-09) **The new generation's file-system rights for the snapshot directory**: the file system's

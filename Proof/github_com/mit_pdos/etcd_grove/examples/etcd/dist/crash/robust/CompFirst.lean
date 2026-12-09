@@ -244,7 +244,7 @@ theorem compLife_alloc (L : GooseLocalGS GF) (cl : DataCl GF) (R : Fs.Roots) (rw
   isplitl [Hix]
   · iexists 0
     iframe Hix
-    ipureintro; exact ⟨fun D hD => by simp [DataAbs.empty] at hD, fun _ => rfl⟩
+    ipureintro; exact ⟨fun D hD => by simp [DataAbs.empty] at hD, fun _ => Nat.zero_le _⟩
   iunfold dataSnapsC
   ileft
   iexists (∅ : GMap w64 backend.Data)

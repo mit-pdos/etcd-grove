@@ -28922,3 +28922,10 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision:** approved by the coordinator via the H7 lead (2026-12-09), no E review given the A-cone check; the store
   side loosens `walRepC .none`'s `some` arm to "clean, or unnamed" with its crash proved, and the dirty unnamed WAL gets a
   witness row (producer: `Discard`'s rename at the located-unsaved phase without clean, reached from the pending crash).
+- **`first`'s floor below a leftover backend (H7-d11, for `dataBootF` general in `d`; supersedes the entry above,
+  `d'.db = none → x = 0`).** Defect: `first` held the floor's authority at `0`, but a fresh disk after a crash may
+  carry a leftover backend `D` (no WAL: reopened as it is) with the floor `x ≤ cl.idx D`, `x > 0` possible, and the
+  authority cannot go down. Change: `first` holds `∃ x, monoNatAuthOwn c.γix 1 x ∗ ⌜∀ D, (d.db.getD ∅ = D ∨ d.pend =
+  some D) → x ≤ cl.idx D⌝` (below every backend the open or a crash can find, `∅`'s when there is none); the carry's
+  second floor fact is `d'.db = none → x ≤ cl.idx ∅` (in place of `x = 0`). `first`'s crash gives the carry's facts
+  (`first_floor`); the other fresh arms have a backend (`tie_none`). A weakening (approved by the H7 lead, 2026-12-09).
