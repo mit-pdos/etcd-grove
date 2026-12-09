@@ -257,19 +257,247 @@ theorem walParked_incE (Ls : GMap GoString WalLay) (cl : List Claim) (F : GMap I
 
 end iris
 
+section retire
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+  [GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : GooseLocalGS GF]
+  [W : WalGS GF]
+
+/-! ### The retired incarnation recorded at `Discard`'s bump (ledger 2026-12-09, "#92 H7-walarm")
+
+`walTornAuth_bump` through `walKeysTails_bump` (`Ghost.lean`, `Inv.lean`), with the directory `dir` the bump retires
+(`incOf I dir < incOf I' dir`) left recorded at its old incarnation: clean (its element, `dir ∈ Cc`: its layout
+zeroed) or torn (its element, or one added at the bump if it had none: the retired incarnation is no current one, so
+`Tc'`/`Cc'` are unaffected). So `walCleanI dir (incOf I dir)` holds afterwards only if it held before, and `Discard`'s
+`AU₁` gives `□ (walCleanI dir ic -∗ walCleanI dir (ic + 1))` without asking for the clean premise (`discAU`). Here,
+not beside the originals, to keep the change out of `Ghost.lean`'s and `Inv.lean`'s rebuild cone (3400 modules). -/
+
+omit G L in
+/-- **The torn incarnations' authority across a bump retiring `dir`** (`walTornAuth_bump`, with `dir`'s retired
+incarnation recorded clean or torn). -/
+theorem walTornAuth_bumpR (Tc Cc : GSet GoString) (dir : GoString) :
+    walTornAuth (W := W) Tc Cc ⊢ ∃ I : GMap GoString Nat, walIncS (W := W) I ∗
+      ∀ (I' : GMap GoString Nat) (Tc' Cc' : GSet GoString),
+        ⌜(∀ d, incOf I d ≤ incOf I' d) ∧ (∀ d, d ∈ Tc' ↔ (incOf I' d = incOf I d ∧ d ∈ Tc)) ∧
+          ∀ d, d ∈ Cc' ↔ (incOf I' d = incOf I d ∧ d ∈ Cc)⌝ -∗ ⌜incOf I dir < incOf I' dir⌝ -∗
+        walIncS (W := W) I' ==∗ walTornAuth (W := W) Tc' Cc' ∗
+          ((⌜dir ∈ Cc⌝ ∗ walCleanI (W := W) dir (incOf I dir)) ∨ walTornI (W := W) dir (incOf I dir)) := by
+  unfold walTornAuth walCleanI walTornI
+  letI := walAllG (W := W)
+  iintro ⟨%Tm, %I, Ha, #Hm, HI, %hTa, %hCa, %hTi⟩
+  iexists I
+  iframe HI
+  iintro %I' %Tc' %Cc' %hh %hlt HI'
+  have key : ∀ (Tm' : GMap (GoString × Nat) Bool), (∀ d, Tm' !! (d, incOf I' d) = Tm !! (d, incOf I' d)) →
+      ∀ (S : GSet GoString) (b : Bool), (∀ d, d ∈ S ↔ Tm !! (d, incOf I d) = some b) →
+      ∀ S' : GSet GoString, (∀ d, d ∈ S' ↔ (incOf I' d = incOf I d ∧ d ∈ S)) →
+      ∀ d, d ∈ S' ↔ Tm' !! (d, incOf I' d) = some b := by
+    intro Tm' hT' S b hS S' hS' d
+    rw [hS' d, hT' d]
+    constructor
+    · rintro ⟨e, hk⟩; rw [e]; exact (hS d).1 hk
+    · intro hk
+      have e : incOf I' d = incOf I d := Nat.le_antisymm (hTi _ _ _ hk) (hh.1 d)
+      exact ⟨e, (hS d).2 (by rw [← e]; exact hk)⟩
+  cases hk : Tm !! (dir, incOf I dir) with
+  | some u =>
+    ihave #He := (BigSepM.bigSepM_lookup (Φ := fun (k : GoString × Nat) (u : Bool) =>
+        iprop(k ↪[W.γtz]□ u)) hk) $$ Hm
+    imodintro
+    isplitl [Ha HI']
+    · iexists Tm, I'
+      iframe Ha Hm HI'
+      ipureintro
+      exact ⟨key Tm (fun _ => rfl) Tc true hTa Tc' hh.2.1, key Tm (fun _ => rfl) Cc false hCa Cc' hh.2.2,
+        fun d i b hx => Nat.le_trans (hTi d i b hx) (hh.1 d)⟩
+    cases u
+    · ileft
+      isplitr
+      · ipureintro; exact (hCa dir).2 hk
+      · iexact He
+    · iright; iexact He
+  | none =>
+    imod ghost_map_insert_persist (dir, incOf I dir) true hk $$ Ha with ⟨Ha, #Hs⟩
+    have hT' : ∀ d, (<[(dir, incOf I dir) := true]> Tm) !! (d, incOf I' d) = Tm !! (d, incOf I' d) := by
+      intro d
+      rw [GMap.lookup_insert_ne]
+      intro e
+      simp only [Prod.mk.injEq] at e
+      obtain ⟨rfl, e⟩ := e
+      omega
+    imodintro
+    isplitl [Ha HI']
+    · iexists <[(dir, incOf I dir) := true]> Tm, I'
+      iframe Ha HI'
+      isplitl
+      · iapply (BigSepM.bigSepM_insert (Φ := fun (k : GoString × Nat) (u : Bool) =>
+          iprop(k ↪[W.γtz]□ u)) hk).2
+        iframe Hs Hm
+      ipureintro
+      refine ⟨key _ hT' Tc true hTa Tc' hh.2.1, key _ hT' Cc false hCa Cc' hh.2.2, fun d i b hx => ?_⟩
+      by_cases hdi : (d, i) = (dir, incOf I dir)
+      · simp only [Prod.mk.injEq] at hdi; obtain ⟨rfl, rfl⟩ := hdi; exact hh.1 d
+      · rw [GMap.lookup_insert_ne _ _ (Ne.symm hdi)] at hx; exact Nat.le_trans (hTi d i b hx) (hh.1 d)
+    iright; iexact Hs
+
+omit G L in
+/-- **The torn incarnations across a bump retiring `dir`** (`walTornRes_bump`, with `walTornAuth_bumpR`'s record,
+clean with `tt false dir`). -/
+theorem walTornRes_bumpR (tt : Bool → GoString → Prop) (T : GMap GoString GName) (M : GMap GoString (LentE))
+    (dir : GoString) (hM : ∀ d γ k t, M !! d ≠ some (γ, k, true, true, t)) :
+    walTornRes (W := W) T M tt ⊢ ∃ I : GMap GoString Nat, walIncS (W := W) I ∗
+      ∀ I' : GMap GoString Nat, ⌜∀ d, incOf I d ≤ incOf I' d⌝ -∗ ⌜incOf I dir < incOf I' dir⌝ -∗
+        walIncS (W := W) I' ==∗
+        walTornRes (W := W) T M (fun b d => incOf I' d = incOf I d ∧ tt b d) ∗
+          ((⌜tt false dir⌝ ∗ walCleanI (W := W) dir (incOf I dir)) ∨ walTornI (W := W) dir (incOf I dir)) := by
+  unfold walTornRes
+  iintro ⟨%Tc, %Cc, Ha, %h⟩
+  icases walTornAuth_bumpR Tc Cc dir $$ Ha with ⟨%I, HI, Ha⟩
+  iexists I
+  iframe HI
+  iintro %I' %hI %hlt HI'
+  have hmem : ∀ d, d ∈ GMap.filter (fun d (_ : Unit) => decide (incOf I' d = incOf I d)) Tc ↔
+      (incOf I' d = incOf I d ∧ d ∈ Tc) := by
+    intro d
+    rw [GMap.mem_iff, GMap.mem_iff, GMap.lookup_filter]
+    cases hx : Tc !! d with
+    | none => simp
+    | some u => cases u; simp [Option.filter]
+  have hmemC : ∀ d, d ∈ GMap.filter (fun d (_ : Unit) => decide (incOf I' d = incOf I d)) Cc ↔
+      (incOf I' d = incOf I d ∧ d ∈ Cc) := by
+    intro d
+    rw [GMap.mem_iff, GMap.mem_iff, GMap.lookup_filter]
+    cases hx : Cc !! d with
+    | none => simp
+    | some u => cases u; simp [Option.filter]
+  have hp := And.intro hI (And.intro hmem hmemC)
+  imod Ha $$ %I' %(GMap.filter (fun d (_ : Unit) => decide (incOf I' d = incOf I d)) Tc)
+    %(GMap.filter (fun d (_ : Unit) => decide (incOf I' d = incOf I d)) Cc) %hp %hlt HI' with ⟨Hb, Hr⟩
+  imodintro
+  isplitl [Hb]
+  · iexists _, _
+    iframe Hb
+    ipureintro
+    exact ⟨fun d hd => ⟨((hmem d).1 hd).1, h.1 d ((hmem d).1 hd).2⟩,
+      fun d => ⟨fun hd => (h.2.1 d).1 ((hmem d).1 hd).2, fun γ k t hk => absurd hk (hM d γ k t)⟩,
+      fun d hd => ⟨((hmemC d).1 hd).1, h.2.2 d ((hmemC d).1 hd).2⟩⟩
+  icases Hr with (⟨%hc, #Hc⟩ | #Ht)
+  · ileft
+    isplitr
+    · ipureintro; exact h.2.2 dir hc
+    · iexact Hc
+  · iright; iexact Ht
+
+/-- **The lent tails across a bump retiring `dir`** (`walLentRes_bump`, with `walTornRes_bumpR`'s record). -/
+theorem walLentRes_bumpR (tt : Bool → GoString → Prop) (T : GMap GoString GName) (Ls : GMap GoString WalLay)
+    (dir : GoString) (hT : T = ∅) :
+    walLentRes (W := W) T Ls tt ⊢ ∃ I : GMap GoString Nat, walIncS (W := W) I ∗
+      ∀ I' : GMap GoString Nat, ⌜∀ d, incOf I d ≤ incOf I' d⌝ -∗ ⌜incOf I dir < incOf I' dir⌝ -∗
+        walIncS (W := W) I' ==∗
+        walLentRes (W := W) T Ls (fun b d => incOf I' d = incOf I d ∧ tt b d) ∗
+          ((⌜tt false dir⌝ ∗ walCleanI (W := W) dir (incOf I dir)) ∨ walTornI (W := W) dir (incOf I dir)) := by
+  unfold walLentRes
+  iintro ⟨%M, Ha, %HZ, %HI, Htr, Hpr, Hm⟩
+  -- no tail registered (`hT`), so none lent: `TornReg`'s second half survives the bump
+  by_cases he : ∃ d γ k t, M !! d = some (γ, k, true, true, t)
+  · obtain ⟨d, γ, k, t, hd⟩ := he
+    ihave H := BigSepM.bigSepM_lookup (show Iris.Std.PartialMap.get? M d = some (γ, k, true, true, t) from hd) $$ Hm
+    icases H with ⟨%hL, -⟩
+    have h1 := hL.1.1
+    subst hT; rw [GMap.lookup_empty] at h1; cases h1
+  icases walTornRes_bumpR tt T M dir (fun d γ k t h => he ⟨d, γ, k, t, h⟩) $$ Htr with ⟨%I, HIs, Htr⟩
+  iexists I
+  iframe HIs
+  iintro %I' %hI %hlt HI'
+  imod Htr $$ %I' %hI %hlt HI' with ⟨Htr, Hr⟩
+  imodintro
+  iframe Hr
+  iexists M
+  iframe Ha Hm Htr Hpr
+  ipureintro; exact ⟨HZ, HI⟩
+
+/-- **The open handles' tails across a bump retiring `dir`** (`walTailsRes_bump`): `dir`'s retired incarnation
+recorded clean (its layout zeroed) or torn. -/
+theorem walTailsRes_bumpR (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoString WalLay)
+    (F : GMap Ino SegFl) (dir : GoString) {Lk : GMap GoString Nat} :
+    ⊢ walTailsFrag (W := W) ∅ Lk -∗ walTailsRes (W := W) C Mr s Ls F -∗ walTailsFrag (W := W) ∅ Lk ∗
+      ∃ I : GMap GoString Nat, walIncS (W := W) I ∗
+      ∀ I' : GMap GoString Nat, ⌜∀ d, incOf I d ≤ incOf I' d⌝ -∗ ⌜incOf I dir < incOf I' dir⌝ -∗
+        walIncS (W := W) I' ==∗
+        walTailsResP (W := W) C Mr s Ls F (fun d => incOf I' d = incOf I d) ∗
+          ((⌜cleanZ Ls dir⌝ ∗ walCleanI (W := W) dir (incOf I dir)) ∨ walTornI (W := W) dir (incOf I dir)) := by
+  unfold walTailsRes walTailsResP
+  letI := walAllG (W := W)
+  iintro Htf ⟨%T, Ha, %Ho, %Hi, Hm, HL⟩
+  icases walTails_agree (W := W) T ∅ $$ Ha Htf with %hT
+  icases walLentRes_bumpR (tornClean C Mr s Ls) T Ls dir hT $$ HL with ⟨%I, HIs, HL⟩
+  iframe Htf
+  iexists I
+  iframe HIs
+  iintro %I' %hI %hlt HI'
+  imod HL $$ %I' %hI %hlt HI' with ⟨HL, Hr⟩
+  imodintro
+  isplitl [Ha Hm HL]
+  · iexists T
+    iframe Ha Hm
+    isplitr
+    · ipureintro; exact Ho
+    isplitr
+    · ipureintro; exact Hi
+    iexact HL
+  icases Hr with (⟨%hc, #Hc⟩ | #Ht)
+  · ileft
+    isplitr
+    · ipureintro; exact hc
+    · iexact Hc
+  · iright; iexact Ht
+
+/-- **The keys' authority and the open handles' tails across a bump retiring `dir`** (`walKeysTails_bump`):
+`dir`'s retired incarnation recorded clean (its layout zeroed) or torn. -/
+theorem walKeysTails_bumpR (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoString WalLay)
+    (F : GMap Ino SegFl) (K : GMap GoString (Fs.Ino × List GoString)) (dir : GoString) {Lk : GMap GoString Nat} :
+    ⊢ walDirKeysAuth (W := W) K -∗ walTailsRes (W := W) C Mr s Ls F -∗ walTailsFrag (W := W) ∅ Lk -∗
+      walTailsFrag (W := W) ∅ Lk ∗ ∃ I : GMap GoString Nat, walIncE (W := W) I ∗
+      ∀ (I' : GMap GoString Nat) (K' : GMap GoString (Fs.Ino × List GoString)),
+        ⌜(∀ d, incOf I d ≤ incOf I' d) ∧
+          ∀ d x, K' !! d = some x ↔ (incOf I' d = incOf I d ∧ K !! d = some x)⌝ -∗
+        ⌜incOf I dir < incOf I' dir⌝ -∗
+        walIncE (W := W) I' ==∗ walDirKeysAuth (W := W) K' ∗
+          walTailsResP (W := W) C Mr s Ls F (fun d => incOf I' d = incOf I d) ∗
+          ((⌜cleanZ Ls dir⌝ ∗ walCleanI (W := W) dir (incOf I dir)) ∨ walTornI (W := W) dir (incOf I dir)) := by
+  iintro Hdk Htl Htf
+  icases walDirKeysAuth_bump K $$ Hdk with ⟨%I, HI1, Hdk⟩
+  icases walTailsRes_bumpR C Mr s Ls F dir $$ Htf Htl with ⟨Htf, %I2, HI2, Htl⟩
+  iframe Htf
+  icases (show walIncS (W := W) I -∗ walIncS (W := W) I2 -∗ ⌜I = I2⌝ by
+      unfold walIncS; letI := walAllG (W := W); iintro H1 H2; iapply ghostVar_agree $$ H1 H2) $$ HI1 HI2 with %e
+  subst e
+  iexists I
+  isplitl [HI1 HI2]
+  · iapply (walIncE_split (W := W) I).2; iframe HI1 HI2
+  iintro %I' %K' %hh %hlt HE
+  icases (walIncE_split (W := W) I').1 $$ HE with ⟨HE1, HE2⟩
+  imod Htl $$ %I' %hh.1 %hlt HE2 with ⟨Htl, Hr⟩
+  imodintro
+  iframe Htl Hr
+  iapply Hdk $$ %I' %K' %hh HE1
+
+end retire
+
 section au
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   [GoGlobalContext] [go.BasicIntoValInj]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [W : WalGS GF]
 
-/-- The client's first update (`wal.Discard.spec`'s `AU₁`; its post holds `walCleanI dir (ic + 1)`, hNS H7 F2, F2′).
+/-- The client's first update (`wal.Discard.spec`'s `AU₁`; its post holds `□ (walCleanI dir ic -∗ walCleanI dir (ic + 1))`:
+the bumped incarnation clean if the retired one was, hNS H7 F2, F2′; ledger 2026-12-09 #92 H7-walarm).
 (#92 R1 correction, prototype) In `osAUncX`'s shape: its opening, inside the rename's, borrows the generation's
 `notCrashed` and returns it, so that a client can serve it from a crash-aware invariant (a plain `AU` is one,
 `au_osAUncX`). -/
 abbrev discAU₁ (dir : GoString) (ic : Nat) (Q₁ : WalDur → IProp GF) : IProp GF :=
   osAUncX (L := hG.goose_localGS) (fun d : WalDur => walDiskAtI (W := W) dir ic d)
     (fun d (_ : Unit) => iprop(walDiskAtI (W := W) dir (ic + 1) { d with named := false } ∗
-      walCleanI (W := W) dir (ic + 1)))
+      □ (walCleanI (W := W) dir ic -∗ walCleanI (W := W) dir (ic + 1))))
     (fun d _ => Q₁ d) walAuMask
 
 /-- What the rename's update holds: the pin and the client's first update. -/
@@ -285,20 +513,21 @@ def discQ (dir : GoString) (N : NameSet) (h : NamesH) (jr J : Ino) (ic : Nat) (Q
   | some _ => iprop(walUnlockedTokX (W := W) ∗ (∃ d, Q₁ d) ∗ walDirKey (W := W) dir (ic + 1) J walTmps)
 
 /-- **R: `Discard`'s rename's update** (see the file header). The claim `(jr, N, h)` pinned
-(`walCleanPin`), holding `nm` (the WAL's directory `J`) and `tmp` (nothing). Given `walCleanI dir ic`, the layout
-(unchanged by the rename) is zeroed (`walTailsRes_cleanLook`), so the bumped incarnation is minted clean
-(`walTailsRes_mintClean`) for `AU₁`'s commit (hNS H7, N8 rev. 8, F2). -/
+(`walCleanPin`), holding `nm` (the WAL's directory `J`) and `tmp` (nothing). The bump records the retired
+incarnation clean or torn (`walKeysTails_bumpR`): clean, the layout (unchanged by the rename) is zeroed, so the bumped
+incarnation is minted clean (`walTailsRes_mintClean`) for `AU₁`'s wand (hNS H7, N8 rev. 8, F2); torn, the wand holds
+vacuously (`walCleanI_not_torn`; ledger 2026-12-09 #92 H7-walarm). -/
 theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir nm tmp : GoString) (N : NameSet) (h : NamesH) (J : Ino) (lb ic : Nat)
     (Q₁ : WalDur → IProp GF)
     (hin : InArea r dir nm) (hne : nm ≠ tmp) (hnmN : N.Mem nm) (htN : N.Mem tmp)
     (hJ : h.cur !! nm = some (.dir J)) (ht0 : h.cur !! tmp = none) (hlb : h.next ≤ lb)
     (htmp : ¬ walNameOk tmp) (htS : AreaSlot tmp) :
-    ⊢ walInv (W := W) C Mr R jr r -∗ walCleanI (W := W) dir ic -∗ discP (W := W) dir N h jr ic Q₁ -∗
+    ⊢ walInv (W := W) C Mr R jr r -∗ discP (W := W) dir N h jr ic Q₁ -∗
       osAUnc (osNames jr N (DFrac.own (1 : Qp).half) h)
         (renDirOut jr J N nm tmp h (DFrac.own (1 : Qp).half) lb) (discQ (W := W) dir N h jr J ic Q₁) := by
   classical
-  iintro #Hinv #Hcln HP
+  iintro #Hinv HP
   iapply osAUnc_coiter _ _ _ (discP (W := W) dir N h jr ic Q₁) $$ [] HP
   iintro !> HP
   unfold osAUncPre
@@ -407,15 +636,12 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
       -- the client's view: `dir`'s WAL present
       unfold walDiskAtI walDirIsI
       icases Hab0 with ⟨%M, %I1, HM, HI1, %HMd, %hI1⟩
-      -- `walCleanI dir ic`: the layout is zeroed (F2)
-      icases walTailsRes_cleanLook C Mr s Ls F dir I1 $$ Htl [] HI1 with ⟨%hcz, Htl, HI1⟩
-      · rw [hI1]; iexact Hcln
       iunfold walGhost at Hg
       icases Hg with ⟨%I, Hg⟩
       -- the five shares of the incarnations
       icases walUnlockedTokX_open $$ Hu with ⟨%I2, HI2, Hu4, Htf, Hu⟩
       icases walParked_incE Ls _ F $$ Hpk Hu4 with ⟨%I4, HI4, Hu4, Hpk⟩
-      icases walKeysTails_bump C Mr _ _ _ K $$ Hdk Htl Htf with ⟨Htf, %I3, HI3, Hdk⟩
+      icases walKeysTails_bumpR C Mr _ _ _ K dir $$ Hdk Htl Htf with ⟨Htf, %I3, HI3, Hdk⟩
       have hle := walLeI_unname s I dir
       imod walGhostI_bump s (unnameS s dir) I (<[dir := incOf I dir + 1]> I) I1 I2 I3 I4 M hle
         (walKeysInArea_upd s dir _) (fun _ hn => hn.upd (fun _ => rfl))
@@ -425,15 +651,32 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
       subst I1 I2 I3 I4
       obtain ⟨d1, e1, hd01⟩ := (walOptLe_some_iff _ _).1 HMd
       obtain ⟨ds, hsd, hd1s⟩ := (walOptLe_some_iff _ _).1 (e1 ▸ HMs dir)
-      ihave Hdk := Hdk $$ %(<[dir := incOf I dir + 1]> I) %(GMap.delete dir K) %(keys_bump I K dir) HI3
-      icases Hdk with ⟨Hdk, Htl⟩
+      -- the retired incarnation recorded clean (its layout zeroed) or torn
+      imod Hdk $$ %(<[dir := incOf I dir + 1]> I) %(GMap.delete dir K) %(keys_bump I K dir)
+        %(by rw [incOf_bump]; simp) HI3 with ⟨Hdk, Htl, Hr⟩
       ihave Htl := walTailsResP_weak (W := W) C Mr _ _ _ _ $$ Htl
-      -- the bumped incarnation minted clean (F2)
       have hk : incOf (<[dir := incOf I dir + 1]> I) dir = ic + 1 := by rw [incOf_bump]; simp [hI1]
-      imod walTailsRes_mintClean C Mr s Ls F dir (<[dir := incOf I dir + 1]> I) hcz $$ Htl HI1
-        with ⟨Htl, #Hcln1, HI1⟩
-      ihave #Hcln1' : walCleanI (W := W) dir (ic + 1) $$ []
-      · rw [← hk]; iexact Hcln1
+      -- `AU₁`'s wand: clean, the bumped incarnation minted clean (F2); torn, vacuous
+      ihave Hw : |==> (walTailsRes (W := W) C Mr s Ls F ∗ walIncQ (W := W) (<[dir := incOf I dir + 1]> I) ∗
+          □ (walCleanI (W := W) dir ic -∗ walCleanI (W := W) dir (ic + 1))) $$ [Htl HI1 Hr]
+      · icases Hr with (⟨%hcz, -⟩ | #Ht)
+        · imod walTailsRes_mintClean C Mr s Ls F dir (<[dir := incOf I dir + 1]> I) hcz $$ Htl HI1
+            with ⟨Htl, #Hcln1, HI1⟩
+          imodintro
+          iframe Htl HI1
+          imodintro
+          iintro -
+          rw [← hk]; iexact Hcln1
+        · ihave #Ht' : walTornI (W := W) dir ic $$ []
+          · rw [← hI1]; iexact Ht
+          imodintro
+          iframe Htl HI1
+          imodintro
+          iintro #Hc
+          ihave #Hn := walCleanI_not_torn (W := W) dir ic $$ Hc
+          iexfalso
+          iapply Hn $$ Ht'
+      imod Hw with ⟨Htl, HI1, #Hcln1'⟩
       ihave Hpk := Hpk $$ %(<[dir := incOf I dir + 1]> I) HI4
       -- the WAL's directory key at the new incarnation (its layout's directory, `J`)
       obtain ⟨lay, nm', -, hl, hin0, -, hnm', -⟩ := Hok.1 dir ds hsd
