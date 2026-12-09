@@ -18,5 +18,18 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   unsynced batch; the plan's `walReadCrash` at batch granularity.
 - **Pending (coordinator, 2026-12-09):** the coupling may become an iProp CSL coupling (as xv6iris's log layer), the
   plan's §§2.3-2.5 under revision; `couple`/`couple_crash` in `Abs.lean` are provisional.
+- **Facade deviations from the plan §2.5** (n4's map of theorem A's proof, `logs/m0/thmA-map.md`; accepted by the
+  coordinator for the scaffold, 2026-12-09):
+  - **F1: (2) `boot` consumes `proto` with `disk`; (3) `crash` and (5) `restCrash` give both back.** Reason: today the
+    keep slot receives raft's durable state and vacancy (and, at a first start, the snapshot map and the storage
+    registry) at boot, so a boot from `disk` alone cannot be realized. `proto` stays strictly protocol-level:
+    `raftState`, `nodeVacant`, the snapshot map, the registry (ghost or protocol resources); nothing file-level and no
+    component ghost name. Anything file-level found riding along with it is a finding, reported, not absorbed.
+  - **F2: a fifth law, (5) `restCrash`: a disk at rest crosses a crash** (a crash before (2) ran). Reason: the plan's
+    four laws cover no crash before boot; today `hR`'s unbooted arm of the generation slot does, and the slot cannot be
+    allocated at time 0 (it needs later credits and `notCrashed`, available only at a program step). SpecPlan's
+    `disk_crash` (from `diskIdle`) has the same shape.
+  - **F3: one `NewServer` law over `MemberDur`** (R7 resolved): realized as a match of today's two arms (`hNSF`,
+    `hNSC`); `code` carries the custody's names (`γph`, `γt`, `kr`, the one-shots) privately.
 
 ## `Abs.lean` (pure): no `sorry`
