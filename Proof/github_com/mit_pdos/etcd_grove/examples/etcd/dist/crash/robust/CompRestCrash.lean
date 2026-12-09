@@ -142,6 +142,154 @@ theorem compRestCrash_rowsI (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ext
   isplitr; · ipureintro; exact hW.1
   iframe Hrep Hct Hai' Hidle Hcar Hrest
 
+/-- **An unsaved or absent WAL at rest crosses a crash to the WAL directory's leftovers** (`memberWal_crashLeftR`'s `hRw`,
+H7-restcrash 2026-12-09, for `I_comp_restCrash`'s `.fresh`): the area root's durability, the WAL directory at its
+incarnation `i` in state `o` (nothing saved, `walNoSaveD`), clean when present, and the blank flag's evidence: at
+`blank = false` nothing, at `blank = true` the name durable (`walNamed`, `walRepCF`'s left disjunct; `o` present). As
+`memberFirst_walCrash`'s unlent arms, but without the view's `d.named` (which a crashed generation cannot raise,
+`walDirIsI_raiseNamed` needing `notCrashed`): the crash keeps on `walNamed` alone (`walDiskAt_crash_clean_named_keep`). -/
+theorem walRestRow_crash (Lx : GooseLocalGS GF) (h : WalH GF) (blank : Bool) (i : Nat) (o : Option WalDur)
+    (ho : ∀ d, o = some d → walNoSaveD d) (hbo : blank = true → o.isSome = true) (W' : WalFs.WalGS GF) (E : CoPset) :
+    letI := h.ext; letI := h.semOk; letI := h.has;
+    ⊢ WalFs.walCrashWal h.W W' -∗
+      iprop(WalFs.dirDurable (W := h.W) h.r ∗ WalFs.walDirIsI (W := h.W) h.dir i o ∗
+        (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗
+        (⌜blank = false⌝ ∨ (⌜blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i))) ={E}=∗
+      WalFs.dirDurable (W := W') h.r ∗ walRowLeft h W' blank ∗ iprop(True) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iintro Hcs ⟨#Hd0, Hd, Hcl, Hb⟩
+  icases WalFs.dirDurable_crash_keep h.W W' h.r $$ Hcs Hd0 with ⟨Hcs, #Hdur⟩
+  imodintro
+  iframe Hdur
+  isplitl
+  rotate_left
+  · ipureintro; trivial
+  iunfold walRowLeft
+  cases o with
+  | none =>
+    have e1 : WalFs.walDirIsI (W := h.W) h.dir i none = WalFs.walAbsentI (W := h.W) h.dir i := rfl
+    irevert Hd; rw [e1]; iintro Hd
+    icases Hb with (%hb | ⟨%hb, -⟩)
+    · icases WalFs.walAbsent_crash_keep h.W W' h.dir i $$ Hcs Hd with ⟨-, Ha⟩
+      ileft; iframe Ha; ipureintro; exact hb
+    · exact absurd (hbo hb) (by simp)
+  | some d =>
+    have hd := ho d rfl
+    have e1 : WalFs.walDirIsI (W := h.W) h.dir i (some d) = WalFs.walDiskAtI (W := h.W) h.dir i d := rfl
+    irevert Hd; rw [e1]; iintro Hd
+    icases Hcl with (%hn | #Hcl)
+    · cases hn
+    have himg : ∀ I (k : Nat), walImg d.H 0 I → k ≤ min d.pur I.length →
+        walNoSaveD { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length } := by
+      intro I k hI hk
+      have hI0 : I = [] := by
+        have hl := walImg_length_le hI
+        rw [hd.1] at hl
+        exact List.eq_nil_of_length_eq_zero (Nat.le_zero.1 hl)
+      subst hI0
+      refine ⟨rfl, ?_, hd.2.2.1, hd.2.2.2.1, by simp⟩
+      simpa using hk
+    icases Hb with (%hb | ⟨%hb, #Hn⟩)
+    · icases WalFs.walDiskAt_crash_clean_keep0 h.W W' h.dir i d hd.1 $$ Hcs Hd Hcl with
+        ⟨-, (⟨Ha, -⟩ | ⟨%I, %k, ⟨%hI, %hk⟩, Hd', #Hcl'⟩)⟩
+      · ileft; iframe Ha; ipureintro; exact hb
+      · iright
+        iexists _
+        iframe Hd' Hcl'
+        isplitr
+        · ipureintro; exact himg I k hI hk
+        iright; ipureintro; exact hb
+    · icases WalFs.walNamed_crash_keep h.W W' h.dir i d $$ Hcs Hd Hn with ⟨Hcs, Hd, #Hn'⟩
+      icases WalFs.walDiskAt_crash_clean_named_keep h.W W' h.dir i d hd.1 $$ Hcs Hd Hn Hcl with
+        ⟨-, %I, %k, %hIk, Hd', #Hcl'⟩
+      iright
+      iexists _
+      iframe Hd' Hcl'
+      isplitr
+      · ipureintro; exact himg I k hIk.1 hIk.2
+      ileft
+      isplitr
+      · ipureintro; exact hb
+      iexact Hn'
+
+/-- A blank WAL's files' facts are `walNoSaveD`'s, at the files' metadata. -/
+theorem walNoSaveD_of_facts {d : WalDur} {id cid : w64} {σ : StorContents}
+    (hf : walFilesFactsC id cid σ [] d) (hc : d.cut = 0) (hp : d.pur = 0) :
+    walNoSaveD d ∧ d.metadata = walMetaEnc id cid :=
+  ⟨⟨by simpa [walSrvHist] using hf.1, hc, ⟨id, cid, hf.2.2.2.2.2.1⟩, hf.2.2.2.2.2.2.1, hp⟩, hf.2.2.2.2.2.1⟩
+
+/-- **A crash-left blank named WAL area is the WAL at rest at an unsaved WAL** (case (B), for `compDiskF` at a disk a
+crash made, H7-restcrash 2026-12-09): `walRepCF`'s closed arm at the WAL's metadata, named (its left disjunct), the
+area's invariants, its exclusive rows (`walAreaBlankAK`, `compLeftRows`'s) and its crash token. -/
+theorem compWalBlank_of_blankA (C : Perennial.EtcdGrove.Robust.CoupleCtx) (b : Perennial.EtcdGrove.Robust.DbFresh)
+    (L : GooseLocalGS GF) (a : WalA GF) (dir : GoString) :
+    walAreaBlankA (hG := ⟨G, L⟩) a dir ⊢
+      ∃ md : WalMeta, walRepCF (hG := ⟨G, L⟩) C b a (.made md [] 0) ∗
+        Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, L⟩) a ∗ walAreaBlankAK (hG := ⟨G, L⟩) a dir ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro Ha
+  iunfold walAreaBlankA at Ha
+  icases Ha with ⟨%hp, ⟨#Hok, #Hdd, Hpath, Hres, Hcp, Ht⟩, %id, %cid, Hf⟩
+  icases walFilesRC_splitK a id cid walFresh [] $$ Hf with ⟨HK, %i, %d, Hd, #Hn, #Hcl, %hf⟩
+  obtain ⟨hnd, -⟩ := walNoSaveD_of_facts hf.1 hf.2.1 hf.2.2
+  iexists d.metadata
+  isplitl [Hd]
+  · simp only [walRepCF]
+    isplitr; · ipureintro; simp
+    ileft; iexists i, d
+    isplitl [Hd]; · iexact Hd
+    isplitr; · iexact Hcl
+    isplitr; · ipureintro; exact ⟨hnd, rfl⟩
+    ileft; iexact Hn
+  isplitr [Ht HK Hpath Hres Hcp]
+  · iunfold Perennial.EtcdGrove.Robust.walAreaInv
+    iunfold WalFs.walAreaOk at Hok
+    icases Hok with ⟨#Hwi, -, #Hsh, -⟩
+    iframe Hwi Hsh
+  isplitr [Ht]
+  · iunfold walAreaBlankAK
+    isplitr; · ipureintro; exact hp
+    isplitl [Hpath Hres Hcp]; · iframe Hok Hdd Hpath Hres Hcp
+    iexists id, cid; iexact HK
+  iexact Ht
+
+/-- **A crash-left blank unnamed WAL area is the WAL at rest at `.none`** (case (C)): `walRepC`'s `.none` arm at the
+present WAL (nothing saved, clean), the area's invariants, its exclusive rows (`walAreaUnnamedAK`) and its crash token. -/
+theorem compWalNone_of_unnamedA (L : GooseLocalGS GF) (a : WalA GF) (dir : GoString) :
+    walAreaUnnamedA (hG := ⟨G, L⟩) a dir ⊢
+      walRepC (hG := ⟨G, L⟩) a .none ∗
+        Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, L⟩) a ∗ walAreaUnnamedAK (hG := ⟨G, L⟩) a dir ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro Ha
+  iunfold walAreaUnnamedA at Ha
+  icases Ha with ⟨%hp, ⟨#Hok, #Hdd, Hpath, Hres, Hcp, Ht⟩, %id, %cid, %i, %d, Hd, Hu, Hc, %hf, #Hcl⟩
+  obtain ⟨hnd, -⟩ := walNoSaveD_of_facts hf.1 hf.2.1 hf.2.2
+  isplitl [Hd]
+  · simp only [walRepC]
+    iexists i, some d
+    iunfold WalFs.walDiskAtI at Hd
+    isplitl [Hd]; · iexact Hd
+    isplitr
+    · ipureintro; intro d' hd'; cases hd'; exact hnd
+    iright; iexact Hcl
+  isplitr [Ht Hu Hc Hpath Hres Hcp]
+  · iunfold Perennial.EtcdGrove.Robust.walAreaInv
+    iunfold WalFs.walAreaOk at Hok
+    icases Hok with ⟨#Hwi, -, #Hsh, -⟩
+    iframe Hwi Hsh
+  isplitr [Ht]
+  · iunfold walAreaUnnamedAK
+    isplitr; · ipureintro; exact hp
+    isplitl [Hpath Hres Hcp]; · iframe Hok Hdd Hpath Hres Hcp
+    iexists id, cid, i, d
+    iframe Hu Hc Hcl
+    ipureintro; exact hf
+  iexact Ht
+
 end rest
 
 end Robust

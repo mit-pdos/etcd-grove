@@ -183,20 +183,37 @@ instance snapDirRawNA_timeless (R : Roots) (sd : GoString) : Timeless (snapDirRa
   unfold snapDirRawNA
   infer_instance
 
-/-- A big separating conjunction whose every element is refuted is over the empty map. -/
-theorem bigSepM_empty_of_refute {V : Type} (M : GMap w64 V) (Φ : w64 → V → IProp GF) :
-    ⊢ □ (∀ i x, Φ i x -∗ False) -∗ ([∗map] i ↦ x ∈ M, Φ i x) -∗ ⌜M = ∅⌝ := by
+/-- A big separating conjunction whose every element the resource `U` refutes is over the empty map (`U` given
+back: the refuter is used at most once). -/
+theorem bigSepM_empty_of_refute {V : Type} (M : GMap w64 V) (Φ : w64 → V → IProp GF) (U : IProp GF) :
+    ⊢ □ (∀ i x, U -∗ Φ i x -∗ False) -∗ U -∗ ([∗map] i ↦ x ∈ M, Φ i x) -∗ ⌜M = ∅⌝ ∗ U := by
   by_cases hall : ∀ k, M !! k = none
-  · iintro _ _
+  · iintro _ HU _
+    iframe HU
     ipureintro; exact (GMap.lookup_empty_iff _).1 hall
   · obtain ⟨k, hk⟩ := Classical.not_forall.1 hall
     cases hkv : M !! k with
     | none => exact absurd hkv hk
     | some x =>
-      iintro #Hf HM
+      iintro #Hf HU HM
       ihave Hx := (BigSepM.bigSepM_lookup (Φ := Φ) (m := M) (i := k) (x := x) hkv) $$ HM
       iexfalso
-      iapply Hf $$ Hx
+      iapply Hf $$ HU Hx
+
+/-- The saved indices are empty when `U` refutes every removal fact and the files' map is empty. -/
+theorem saved_empty_of_refute (γd : GName) (E : GMap w64 Unit) (Rm : w64 → IProp GF) (U : IProp GF) :
+    ⊢ □ (∀ i, U -∗ Rm i -∗ False) -∗ U -∗
+      □ (∀ i, ⌜E !! i ≠ none ∧ (∅ : GMap w64 Data) !! i = none⌝ → Rm i) -∗ ⌜E = ∅⌝ ∗ U := by
+  by_cases hall : ∀ k, E !! k = none
+  · iintro _ HU _
+    iframe HU
+    ipureintro; exact (GMap.lookup_empty_iff _).1 hall
+  · obtain ⟨k, hk⟩ := Classical.not_forall.1 hall
+    iintro #Hnr HU #HRm
+    iexfalso
+    have hk' : E !! k ≠ none ∧ (∅ : GMap w64 Data) !! k = none := ⟨hk, GMap.lookup_empty k⟩
+    iapply Hnr $$ HU
+    iapply HRm $$ %k %hk'
 
 /-- **The raw directory's images changed** along persistent implications (a born generation's raw directory re-guarded
 at the next generation's birth mark). -/
@@ -234,37 +251,30 @@ theorem snapDirRaw_mono (R : Roots) (sd : GoString) (γd : GName) (img img' : w6
 the maps are empty (`M` from the images, `E` from `E ∖ M → Rm`), and the raw form splits into `snapDirRawNA` and
 `ghostMapAuth γd 1 ∅`. -/
 theorem snapDirRaw_splitNA (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
-    (Rm : w64 → IProp GF) :
-    ⊢ □ (∀ i D, img i D -∗ False) -∗ □ (∀ i, Rm i -∗ False) -∗ snapDirRaw R sd γd img Rm -∗
-      snapDirRawNA R sd ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit) := by
-  iintro #Hni #Hnr Hraw
+    (Rm : w64 → IProp GF) (U : IProp GF) :
+    ⊢ □ (∀ i D, U -∗ img i D -∗ False) -∗ □ (∀ i, U -∗ Rm i -∗ False) -∗ U -∗ snapDirRaw R sd γd img Rm -∗
+      snapDirRawNA R sd ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗ U := by
+  iintro #Hni #Hnr HU Hraw
   iunfold snapDirRaw at Hraw
   icases Hraw with ⟨%J, %h, Hd, Htouch, Hb⟩
   iunfold bodyG at Hb
   icases Hb with ⟨%M, %E, %F, Ha, %hMF, HM, HF, #HEs, #HRm⟩
-  ihave %hM := bigSepM_empty_of_refute M (fun i Dt => fileOldG iprop(emp) (rootsIs R) sd img E i Dt) $$ [] HM
-  · iintro !> %i %Dt Hf
+  icases bigSepM_empty_of_refute M (fun i Dt => fileOldG iprop(emp) (rootsIs R) sd img E i Dt) U $$ [] HU HM
+    with ⟨%hM, HU⟩
+  · iintro !> %i %Dt HU Hf
     iunfold fileOldG at Hf
     icases Hf with ⟨-, #Hi⟩
-    iapply Hni $$ Hi
+    iapply Hni $$ HU Hi
   subst hM
-  have hE : E = ∅ ∨ ∃ k, E !! k ≠ none := by
-    by_cases hall : ∀ k, E !! k = none
-    · exact .inl ((GMap.lookup_empty_iff _).1 hall)
-    · exact .inr (Classical.not_forall.1 hall)
-  rcases hE with hE | ⟨k, hk⟩
-  · subst hE
-    iframe Ha
-    iunfold snapDirRawNA
-    iexists J, h, F
-    iframe Hd Htouch HF
-    ipureintro
-    intro i
-    exact (hMF i).2 ⟨GMap.lookup_empty i, GMap.lookup_empty i⟩
-  · iexfalso
-    iapply Hnr
-    have hk' : E !! k ≠ none ∧ (∅ : GMap w64 Data) !! k = none := ⟨hk, GMap.lookup_empty k⟩
-    iapply HRm $$ %k %hk'
+  icases saved_empty_of_refute γd E Rm U $$ Hnr HU HRm with ⟨%hE, HU⟩
+  subst hE
+  iframe Ha HU
+  iunfold snapDirRawNA
+  iexists J, h, F
+  iframe Hd Htouch HF
+  ipureintro
+  intro i
+  exact (hMF i).2 ⟨GMap.lookup_empty i, GMap.lookup_empty i⟩
 
 /-- **The snapshot map's authority joined back into a not-born raw directory** (the next Mkdir, or a boot): at any
 images, since its maps are empty. -/
@@ -1211,6 +1221,44 @@ theorem snapDir_crashRaw_at (Q : OsState → OsState → Prop) (L L' : GooseLoca
   iunfold snapDirRaw
   iexists J, namesOf V' J (.except snap.snapDirNames)
   iframe Hdn Htouch Hb'
+
+/-- ((a′), H7-d11 2026-12-09) **The snapshot map's authority out of a crashed generation's directory invariant whose
+directory the crash lost**: the old invariant opened with one credit, closed on its crashed arm with the keep's token;
+the body's images and removal facts refuted by `U` (the unborn mark), so its maps are empty and its authority is
+`ghostMapAuth γd 1 ∅`; the files are dropped (their directory is gone). -/
+theorem snapDirKeep_takeAuth (L : GooseLocalGS GF) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm : w64 → IProp GF) (U : IProp GF) :
+    ⊢ £ 1 -∗ snapDirKeep (hG := ⟨G, L⟩) sd γd img Rm -∗ crashed (hC := L.goose_crashGS) -∗
+      □ (∀ i D, U -∗ img i D -∗ False) -∗ □ (∀ i, U -∗ Rm i -∗ False) -∗ U ={⊤}=∗
+      ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗ U := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, L⟩
+  iintro Hlc Hkeep #Hcrd #Hni #Hnr HU
+  unfold snapDirKeep
+  icases Hkeep with ⟨%γk, %γl, %γh, #Hinv, Htok⟩
+  iinv Hinv with Hi Hclose
+  imod (lc_fupd_elim_later (P := snapDirInvK (hG := ⟨G, L⟩) sd γd γk γl γh img Rm)) $$ Hlc Hi with Hi
+  iunfold snapDirInvK at Hi
+  icases Hi with ⟨Hown0, Hb⟩
+  icases Hb with (Hb | ⟨-, Ht⟩)
+  rotate_left
+  · iexfalso; iapply token_exclusive $$ Htok Ht
+  imod Hclose $$ [Hown0 Htok] with -
+  · inext
+    iunfold snapDirInvK
+    iframe Hown0
+    iright
+    iframe Hcrd Htok
+  iunfold snapDirBody at Hb
+  icases Hb with ⟨%M, %E, %F, Ha, %hMF, HM, -, -, #HRm⟩
+  icases bigSepM_empty_of_refute M (fun i Dt => iprop(snapFileAt (hG := ⟨G, L⟩) sd E i Dt ∗ □ img i Dt)) U
+      $$ [] HU HM with ⟨%hM, HU⟩
+  · iintro !> %i %Dt HU ⟨-, #Hi⟩
+    iapply Hni $$ HU Hi
+  subst hM
+  icases saved_empty_of_refute γd E Rm U $$ Hnr HU HRm with ⟨%hE, HU⟩
+  subst hE
+  imodintro
+  iframe Ha HU
 
 /-- **The raw directory as the snapshot directory's invariant** (what (2) boot from rest calls): with the new
 generation's `osInv` and shared invariant at `R`, the invariant with its crash token (`snapDirKeep`) and the restart's
