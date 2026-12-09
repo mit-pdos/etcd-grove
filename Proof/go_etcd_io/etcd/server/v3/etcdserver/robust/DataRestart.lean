@@ -45,10 +45,11 @@ section pure
 variable [GooseExts]
 
 /-- **The recovery rename's outcome** (`OpenSnapshotBackend`, `storage/backend.go:66-79`: `<j>.snap.db` renamed over
-`db`): the backend is the received image `j`'s data, if `j` is a durable received image. The images are kept
-(`snapOk` stays stable; the file `<j>.snap.db` is gone, which `snaps` does not track past the rename). -/
-def dataRecoverAbs (d : DataAbs) (j : w64) : Option DataAbs :=
-  (d.snaps !! j).map fun Ds => { d with db := some Ds, pend := none }
+`db`): the backend is the renamed image's data `Ds`. The images are kept (`snapOk` stays stable; the file `<j>.snap.db`
+is gone, which `snaps` does not track past the rename). (D13 (1a), applied by H7 for proving-2, 2026-12-09: keyed by
+the image's data `Ds`, which the recovery reads in the component's registry `γs` (`dataRegAt`, from the snapshot
+directory's take), in place of `d.snaps !! j`: `snapSaved γd j` does not give `j ∈ d.snaps`, `notes/specs-only/ledger.md`.) -/
+def dataRecoverAbs (d : DataAbs) (Ds : backend.Data) : DataAbs := { d with db := some Ds, pend := none }
 
 /-- **The rename in flight, as a pending commit**: before `syncDir` (`backend.go:75`) a crash keeps the old `db` or the
 image's data, which is `DataAbs.pend`'s outcome set. -/
@@ -63,19 +64,10 @@ theorem dataAbsCrash_ren {d d' : DataAbs} {Ds : backend.Data} (hr : d.rest)
   · left; cases d; simp_all
   · right; simp only [Option.some.injEq] at hD; subst hD; rfl
 
-theorem dataRecoverAbs_some {d d' : DataAbs} {j : w64} (h : dataRecoverAbs d j = some d') :
-    ∃ Ds, d.snaps !! j = some Ds ∧ d' = { d with db := some Ds, pend := none } := by
-  unfold dataRecoverAbs at h
-  rcases hs : d.snaps !! j with _ | Ds
-  · rw [hs] at h; cases h
-  · rw [hs] at h; simp only [Option.map_some, Option.some.injEq] at h
-    exact ⟨Ds, rfl, h.symm⟩
-
 /-- The rename's sync settles it at the recovered state, which keeps the images and is at rest. -/
-theorem dataRecoverAbs_rest {d d' : DataAbs} {j : w64} (h : dataRecoverAbs d j = some d') :
-    d'.rest ∧ d'.snaps = d.snaps := by
-  obtain ⟨Ds, -, rfl⟩ := dataRecoverAbs_some h
-  exact ⟨rfl, rfl⟩
+theorem dataRecoverAbs_rest (d : DataAbs) (Ds : backend.Data) :
+    (dataRecoverAbs d Ds).rest ∧ (dataRecoverAbs d Ds).snaps = d.snaps :=
+  ⟨rfl, rfl⟩
 
 end pure
 

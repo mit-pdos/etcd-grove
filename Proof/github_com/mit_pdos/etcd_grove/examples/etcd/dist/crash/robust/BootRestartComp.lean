@@ -182,9 +182,10 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
       o.w = .made md (c0 :: H) m ∧ o.dr = false ∧ walRead o.Hs = some σ ∧ o.ic.1 = id ∧
       a.dir = srvWalDirOf cfg.DataDir' ∧
       (∀ w, Timeless (X w)) ∧ walDropStable X ∧
-      -- the data store's backend at `D`, and the WAL snapshot's pair a received image at `Ds`, live, its data index
-      -- not below the backend's (`dataRecLaw`'s premises, DATA-REC)
-      d.db = some D ∧ d.snaps !! j = some Ds ∧ dbLive Ds ∧ cl.idx D ≤ cl.idx Ds⌝ -∗
+      -- the data store's backend at `D`, and the WAL snapshot's image `Ds` live, its data index not below the
+      -- backend's (`dataRecLaw`'s premises, DATA-REC; D13 (1a), applied by H7: the image's registry fact
+      -- `dataRegAt` in the pre, in place of `d.snaps !! j = some Ds`)
+      d.db = some D ∧ dbLive Ds ∧ cl.idx D ≤ cl.idx Ds⌝ -∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
@@ -202,6 +203,8 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
         dataKp g cl IC1 Out1 gic1 gout1 γo1 ∗
         -- the client's payload move to the image (`dataRecLaw`'s, from the image's certificate)
         dataKBRen cl D Ds ∗
+        -- (D13 (1a), applied by H7) the image `Ds` in the data component's registry at `j` (the snapshot take's)
+        dataRegAt dc j Ds ∗
         (□ ∀ i : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg))
           (.crash i cl.KBc IC0 Out0 gic0 gout0 γo rfl cl.hKBt)) ∗
         (□ ∀ i : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg))
@@ -434,7 +437,7 @@ theorem bootRestartS.recover_holds
     %IC0 %IC1 %Out0 %Out1 %gic0 %gout0 %γo %gic1 %gout1 %γo1 %Hp HpairD Himg Hpair
   obtain ⟨Hij, Hjb, Hmeta, Hrf, Hbc, Hbl, Hbeq, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit,
     HDne, HM, Hbnd, Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb,
-    hj, hDs, hidx⟩ := Hp
+    hDs, hidx⟩ := Hp
   subst hoid
   haveI := hXt
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Hrb⟩
@@ -470,7 +473,7 @@ theorem bootRestartS.recover_holds
   iintro %Φ
   ihave Hc2 := Hc $$ %Φ
   icases Hc2 with #Hc2
-  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, #Hst, #Hai, Hfh, Harea, #Htp, Hsh, Hcl, Hin, HKp, HKB, #Hl0, #Hl1, Hdirs,
+  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, #Hst, #Hai, Hfh, Harea, #Htp, Hsh, Hcl, Hin, HKp, HKB, #HrgJ, #Hl0, #Hl1, Hdirs,
     ⟨%hsd, Hpre, Hγm⟩, Htake, Htok⟩ HΦ
   icases snapDirPre_bare _ _ _ _ $$ Hpre with ⟨#Hsb, Hpre⟩
   ihave HMc : memStorCells (GF := GF) M $$ []
@@ -479,7 +482,7 @@ theorem bootRestartS.recover_holds
   ihave #HI1 := dataIcLaw γ.cl (bootP (storage.openLimit cfg)) g cl IC1 Out1 gic1 gout1 γo1 $$ Hl1
   ihave #Hstop := dataStop cfg dc cl g γt d J i0 D γo
   ihave #Hrec := dataRecLaw cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Ds
-    (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hj hDs hidx $$ HKB
+    (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hDs hidx $$ [$HKB $HrgJ]
   iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Hsh Hcl Hin HKp Hdirs Hpre Hγm Htake Htok]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Htp Hsh HKp Hdirs Htok Hγm
     isplitr
