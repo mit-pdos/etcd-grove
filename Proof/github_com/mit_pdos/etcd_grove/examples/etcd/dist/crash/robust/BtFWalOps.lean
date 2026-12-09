@@ -12,6 +12,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootFirstComp
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalFreshOps
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalFreshDiscard
 
 @[expose] public section
 
@@ -27,27 +28,6 @@ namespace Robust
 
 open Iris Iris.BI Iris.ProofMode backend storage go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 open Perennial.EtcdGrove.Robust
-
-section paths
-variable [GooseExts]
-
-/-- **`wal.Discard`'s temporary directory fits** (`dir.tmp`, a premise of `wal.Discard.spec`): the WAL directory
-`r/wal` of an area whose directory fits (`WalA.fits`) gives `r/wal.tmp` (its last component 7 bytes). -/
-theorem pathFits_walTmp {r dir : GoString} (hin : WalFs.InArea r dir go!"wal") (hf : Fs.DirFits dir) :
-    Fs.PathFits (dir ++ go!".tmp") := by
-  have e1 : dir = Fs.child r go!"wal" := by rw [hin.2]; simp [Fs.child]; rfl
-  have e2 : dir ++ go!".tmp" = Fs.child r (go!"wal" ++ go!".tmp") := by rw [e1]; simp [Fs.child]
-  have hw : Fs.WinOk r := fun q hq hl =>
-    hf.2 q (hq.trans (by rw [e1]; exact (List.prefix_append _ _).isInfix)) hl
-  have hb : (go!"wal" ++ go!".tmp").length = 7 := by rfl
-  have hl := hf.1
-  rw [e1] at hl
-  simp only [Fs.child, List.length_append, List.length_cons] at hl
-  have hw3 : (go!"wal").length = 3 := by rfl
-  rw [e2]
-  exact Fs.pathFits_child hw (by omega) (by omega)
-
-end paths
 
 section exist
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -474,6 +454,111 @@ theorem walUnsavedLensF'_holds (T : BtFWal GF)
     · ipureintro; exact hic
     iunfold walRWF
     iframe Hg Hrest
+
+/-- **`hDis` with the frame back only on success** (fix (i), pending MR11: proving-2 owns the official text;
+H7-discard2 2026-12-09): `walDiscardF.law` whose error arm gives `fmtErrorOk err` alone. When `RemoveAll` or the
+fsync fails, `wal.Discard.spec` gives `AU₂`'s wand back unconsumed, and `Fd`, which only `AU₂`'s commit uses, is
+inside it; `BtF` (`hDis'`) drops `Fd` on the error arm anyway. -/
+abbrev walDiscardF'.law (T : BtFWal GF) : Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
+    [∀ w, Timeless (X w)] (γw γk γhw γtw : GName) (Fd : IProp GF),
+    a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
+    (∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r) →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
+        T.Wu cfg a X γw γk γhw γtw ∗ Fd ∗ btfDiscUpd X Fd }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #cfg.Logger'))
+        (Val #cfg.DedicatedWALDir'))
+    {{ (err : GoInterface), RET #err;
+        (⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∨
+        ⌜err = interface.nil⌝ ∗ Fd ∗ bootFs.walPartK cfg a ∗
+          (∃ (i : Nat) (ic : w64 × w64), walRWF γw γk γhw .none (some (i, true, ic)))) }}
+
+/-- **`Discard`'s two updates at a content that is not clean** (OPEN, a hypothesis, never an axiom; H7-discard2
+2026-12-09, the coordinator's ruling (b); ledger "#92 H7-discard2: `walDiscardF'.law` and `walDiscDirtyF.law`"; to be
+discharged by the store state for an unnamed torn WAL, ruling (a), a separate helper): at `walWu`'s probed arm at
+`ic.1 ≠ 1` (a `.made` WAL: area D's torn files, or a clean one), code's witness, the frame `Fd` and the payload's
+update give `wal.Discard.spec`'s `AU₁` at `i` (the store re-closed, at its commit, at a phase `Q₁ d` holds) and `AU₂`
+from `Q₁ d` (the store opened there at `walDiskAtI dir (i+1) d'`, re-closed at `.none` checked at `i+2`), as
+`walDiscAUs` gives at a clean content. -/
+abbrev walDiscDirtyF.law : Prop :=
+  ∀ (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γtw : GName) (Fd : IProp GF)
+    (md : WalMeta) (i : Nat) (t : WalOp) (ic : w64 × w64), ic.1 ≠ W64 1 →
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ∗
+      walAreaInv a ⊢
+      ghostVar γw (1 : Qp).half (WalAbs.made md [] 0) ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half (i, [t], true, ic) -∗
+      Fd -∗ btfDiscUpd X Fd -∗
+      ∃ Q₁ : WalDur → IProp GF,
+        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+         iprop(osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI a.dir i d)
+          (fun d (_ : Unit) => iprop(WalFs.walDiskAtI a.dir (i + 1) { d with named := false } ∗
+            □ (WalFs.walCleanI a.dir i -∗ WalFs.walCleanI a.dir (i + 1))))
+          (fun d _ => Q₁ d) WalFs.walAuMask ∗
+        (∀ d : WalDur, Q₁ d -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+          AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI a.dir (i + 1) d' }> @ WalFs.walAuMask, ∅
+            <{ WalFs.walAbsentI a.dir (i + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+              (Fd ∗ walRWF γw γk γhw .none (some (i + 2, true, (W64 0, W64 0)))) }>)))
+
+/-- **`walDiscardF'.law`** at a WAL side whose `Wu` is `walWu`: `wal.Discard.spec` (`walFreshDiscardG`), its updates
+from the store (`walDiscAUs`) at the clean contents (`ic.1 = 1`, probed or checked), from `walDiscDirtyF.law` at the
+rest. -/
+theorem walDiscardF'_holds
+    (hDis : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
+      wal.Discard.spec (GF := GF) walSrvMr)
+    [go.BasicIntoValInj] (hD : walDiscDirtyF.law (GF := GF)) (T : BtFWal GF)
+    (hWu : ∀ cfg a X γw γk γhw γtw, T.Wu cfg a X γw γk γhw γtw = walWu cfg a X γw γk γhw γtw) :
+    walDiscardF'.law T := by
+  intro cfg a X _ γw γk γhw γtw Fd had hdd hgap
+  rw [hWu]
+  iintro %Φ ⟨#Hpkg, #Hlg, Hwu, HFd, Hu⟩ HΦ
+  iunfold walWu at Hwu
+  icases Hwu with ⟨%hp, Hak, #Hs, #Hai, %w, %i, %ic, %hw, Hr⟩
+  obtain ⟨hne, had', hdd'⟩ := hp
+  obtain ⟨hw0, hw1⟩ := hw
+  rw [hdd]
+  -- code's witness gives the two updates, at the incarnation `i`
+  ihave Haus : iprop(∃ Q₁ : WalDur → IProp GF,
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI a.dir i d)
+        (fun d (_ : Unit) => iprop(WalFs.walDiskAtI a.dir (i + 1) { d with named := false } ∗
+          □ (WalFs.walCleanI a.dir i -∗ WalFs.walCleanI a.dir (i + 1))))
+        (fun d _ => Q₁ d) WalFs.walAuMask ∗
+      (∀ d : WalDur, Q₁ d -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI a.dir (i + 1) d' }> @ WalFs.walAuMask, ∅
+          <{ WalFs.walAbsentI a.dir (i + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+            (Fd ∗ walRWF γw γk γhw .none (some (i + 2, true, (W64 0, W64 0)))) }>)))) $$ [Hr HFd Hu]
+  · icases Hr with (Hr | ⟨%hic, Hr⟩)
+    · iunfold walRWP at Hr
+      icases Hr with ⟨Hg, Hp, %hfr, %t, Hk⟩
+      by_cases h1 : ic.1 = W64 1
+      · iexists (fun _ => walRWF γw γk γhw w (some (i + 1, true, (W64 1, W64 0))))
+        iapply walDiscAUs a X γw γk γhw γtw w (i, [t], true, ic) hfr (by simp) rfl h1 Fd hw0 $$ Hs [Hg Hp Hk] HFd Hu
+        iframe Hg Hp Hk
+      · obtain ⟨md, rfl⟩ := hw1.resolve_left h1
+        iapply hD a X γw γk γhw γtw Fd md i t ic h1 $$ [] [Hg Hp Hk] HFd Hu
+        · iframe Hs Hai
+        · iframe Hg Hp Hk
+    · subst hic
+      iunfold walRWF at Hr
+      icases Hr with ⟨Hg, Hp, %hfr, Hk⟩
+      iexists (fun _ => walRWF γw γk γhw w (some (i + 1, true, (W64 1, W64 0))))
+      iapply walDiscAUs a X γw γk γhw γtw w (i, [], true, (W64 1, W64 0)) hfr (by simp) rfl rfl Fd hw0
+        $$ Hs [Hg Hp Hk] HFd Hu
+      iframe Hg Hp Hk
+  icases Haus with ⟨%Q₁, Hau1, Hau2⟩
+  wp_apply (walFreshDiscardG hDis a γw γk γhw i Q₁ cfg.Logger' (srvWalDirOf cfg.DataDir') Fd hne)
+    $$ [Hak Hau1 Hau2] as %err Hq
+  · iframe Hak Hau1 Hau2 Hpkg Hlg
+  iapply HΦ
+  icases Hq with (⟨%he, #Hf⟩ | ⟨%he, Hak, HFd, Hr⟩)
+  · ileft; iframe Hf; ipureintro; exact he
+  · iright
+    isplitr
+    · ipureintro; exact he
+    iframe HFd
+    isplitl [Hak]
+    · iunfold bootFs.walPartK; iframe Hak; ipureintro; exact ⟨hdd', hgap⟩
+    iexists i + 2, (W64 0, W64 0)
+    iexact Hr
 
 end exist
 
