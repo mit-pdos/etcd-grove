@@ -5964,9 +5964,8 @@ added (`/shared/tmp/coord-03/fp-B1-after.txt`; table in the ledger entry).
 - **Left.** E's review of the four moves (with (R-a)) and `--check --update` on approval; then (B)'s next steps: the server's
   channel `srvChan` in place of `KChan.triv` (`au_end_tie_link` through `envAus_tie`), `stq` ⅛, part 1 and gap (ii).
 
-**13.14.6 Round (B), step B2, layer C: gap (ii), the snapshot path, `run` and `start` built; part 1 left (2026-12-08,
-branch `d6-r2-wip/2026-12-08`; ledger 2026-12-08 "d6 round (B) B2", Findings 12 and 13, "threading correction", "part 1
-threading"). START HERE.** Not green yet: part 1 (`NewServer`, `NewServerR`), `Results`, the full build and the checks are left.
+**13.14.6 Round (B), step B2, layer C: green (2026-12-09, branch `d6-r2-wip/2026-12-08` @ `cfc1b9471c`; ledger 2026-12-08
+"d6 round (B) B2", Findings 12 and 13, "threading correction", "part 1 threading", "part 1 at a restart"). START HERE.** Green: full build, checks run; the fingerprint moves wait for E.
 - **Finding 12 (decided, E #84 7533705744).** The restore's relink moves the link's counter from the old `st.p` to the
   snapshot's index, which `applySnapshot.specSnapM` did not bound; premise `hp : uint.Z st.p ≤ uint.Z idx`. Its claimed
   discharge in `ApplyAllSnap` was wrong (`loopOk` is in the batch spec only): the correction adds `uint.Z st.p ≤ uint.Z g` to
@@ -5996,11 +5995,41 @@ threading"). START HERE.** Not green yet: part 1 (`NewServer`, `NewServerR`), `R
 - **Checked** (`lean-check --fast -a`, no errors): everything up to and including `SnapApplyWalk`, `SnapApplyKV`,
   `SnapApplyPost`, `applySnapshot`, `ApplyAllSnap`, `applyAll`, `run`, `start`, the five construction modules, `BuildGap`,
   `AppliedOn`, `ServerOnK`, `DataDir`, `NewServerOneProof`.
-- **Left (in order).** Part 1 in `NewServer` (bootstrap at `srvLink γ ρ.lw` with half the fresh slot; `isServerCI` at the link;
-  the publication at `A = []` once the mirror's names exist, a lemma `srvLink_publish`; the `AEnv` literals' `stq` ⅛ and
-  `NxT := srvNxT`; `envAus_tie_link`) and `NewServerR` (the publication at the restart's prefix; check whether the restart
-  state has `eff < p`, which needs identity rows); `Results`; the full build; the checks and the fingerprint table; E's rulings
-  on Finding 12's correction and Finding 13. Exact plan: `/shared/tmp/coord-03/b2c-progress.md`, "State at stop (part 1)".
+- **Part 1 as built.** `NewServer`: `bootstrap`'s contract at `srvLink γ ρ.lw`, its boot part half the fresh slot `ρ.lw`;
+  `isServerCI`/`getTxPostLockInsideApplyHook` at the link; after the lessor tie's split the apply thread's quarter splits again
+  (⅛ to its `kvOwn`, ⅛ to the link) and `srvLink_publish_at` (`SrvLinkClose`: allocates the counter, bump, unbumped and lend
+  names, opens `consInv` at the thread's state, `srvLink_publish`) publishes at `A = []`; the `AEnv` literals at `stq` ⅛ and
+  `NxT := srvNxT γ ρ.lw`; `envAus_tie_link` at `srvChan γA ρ.lw`; `srvBeOwn` gets `lendHalf`/`unbumpWit`; `#Hlp` from the
+  publication. `NewServerR`: the same; `bootstrapAtR` (the restart contract at the image) quantified over the link (ledger "part
+  1 at a restart", threading: `bootstrapRestartContract` already was). **The `eff < p` risk, settled without a premise**: the
+  restart's state is `⟨k, m0.1, 0, false⟩` (`bootOkR`'s `Hthr`), so `eff = 0 < p = i`; identity rows of `(0, i]` would be false
+  in general, but `stOk` allows any `eff ≤ ciEff k`, and before the publication the link is in its boot part (no state named), so
+  `srvLink_effRaise` lifts `eff` to `p = i = ciEff k` inside `consInv`; the publication is then at the image's log `A`
+  (`ai0 + |A| = i`, `bootOkR`'s `uint.nat i = |A|`), with no identity row. `applyBuiltR`'s `loopOk` does not read `eff`.
+  `Results`: `server_uber_kvl(_on)` at any channel (as `srv_uberKVL`).
+- **Checks** (full build green, 75007 jobs). `etc/tcb-report.py --check` (no `--update`): exit 1, seven `CHANGED meaning of axiom`
+  lines, no axiom, `sorry` or opaque added or removed (`/shared/tmp/ba0-tcb-check.log`). The fingerprints, baseline (= d6-r2's green
+  head `bc533c5237`, whose check moved nothing; `etc/tcb-baseline.txt` unchanged since) -> `fp-B2-after.txt` (layers A+B, step 1)
+  -> now:
+
+  | axiom | baseline (`bc533c5237`) | `fp-B2-after` | now |
+  |---|---|---|---|
+  | `EtcdServer.leaseTimeToLive.wp_proof` | 8860908498766295094 | 5766220732503065549 | 8094055216750589403 |
+  | `EtcdServer.monitorClusterVersions.wp_proof` | 11443285007314039034 | 10922965737875285996 | 10922965737875285996 |
+  | `EtcdServer.monitorStorageVersion.wp_proof` | 4954455174459022860 | 7467526385430893410 | 7467526385430893410 |
+  | `EtcdServer.rangeStream.wp_proof` | 11562843668026771205 | 18023049094146094706 | 10002853792318468372 |
+  | `etcd_dist.NewPeerHandler_dist.wp_proof` | 3599459752192904282 | 11333882640916080157 | 13974674913188101827 |
+  | `etcd_dist.Serve_dist.wp_proof` | 18092375743758645478 | 14665591855472967190 | 9574694071119945868 |
+  | `etcd_noRefusal` | 9404851360956935927 | 8953635054015527465 | 8953635054015527465 |
+
+  The three moved by the `ReqNames` field only stay as after layer B; the four §13.7 axioms move again (they reach the server's
+  construction and apply predicates layer C changed: `srvLatePub` in the built parts, the applier at `srvChan`, `stq` ⅛).
+  Collections (`--reuse --collection … --check`, `/shared/tmp/ba0-collections.log`): 76 of 84 ok; 8 fail, each only on those
+  moves: `etcd-all-single-process`, `k8s-all-single-process`, `putget-dist` (monitor pair; `putget-dist` also `Serve_dist`),
+  `etcd-dist`, `k8s-dist` (monitor pair, `NewPeerHandler_dist`, `Serve_dist`; `k8s-all-single-process` also `etcd_noRefusal`),
+  `grpc` (`etcd_noRefusal`), `server` (monitor pair, `leaseTimeToLive`, `rangeStream`), `v3rpc` (`leaseTimeToLive`,
+  `rangeStream`). tier ok (191), bounds ok (379).
+- **Left.** E's review of the fingerprint moves (then `--check --update`, not done here); `etc/gates.sh` (result in the report).
 
 **13.14.5 Round (B), step B2, layer C steps 2-7: STOPPED on Finding 9 before any Lean edit (2026-12-08, branch
 `d6-r2-wip/2026-12-08` off `d6-r2/2026-12-08` @ `bc533c5237`; ledger "d6 round (B) B2", "Finding 9"). (superseded as START HERE by 13.14.6.)**
