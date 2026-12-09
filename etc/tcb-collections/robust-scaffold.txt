@@ -1,8 +1,8 @@
 # The robust scaffold (#92): theorem A over the facade (`etcdBootCOff_R`), its realization through today's
 # slot (`etcdBootCOff_viaSlot`, theorem A word for word), M3's boot-only theorems (`etcdBootOnly_R`,
 # `etcdBootOnly_viaSlot`), `I_slot_laws`, and the component realization's laws `I_comp_laws`, which rest on
-# CompLaws.lean's five named `sorry`s (`I_comp_first`, `I_comp_boot_fresh`, `I_comp_crash`,
-# `I_comp_restCrash_fresh`, `I_comp_newServer_fresh`; M5 obligations, with the named laws `compKBRows.law`,
+# CompLaws.lean's four named `sorry`s (`I_comp_first`, `I_comp_boot_fresh`, `I_comp_crash`,
+# `I_comp_newServer_fresh`; M5 obligations, with the named laws `compKBRows.law`,
 # `compSrvCrash.law`, `compSrvBorn.law`, `compWalA_crash.law`, `rnDurK_crash.law`):
 # Proof/go_etcd_io/etcd/server/v3/etcdserver/robust/SCAFFOLD.md. The roots are restated in the scaffold's
 # Results.lean so that the `sorry`s are named here, not hidden.
@@ -158,4 +158,3 @@ sorry etcd_dist.Robust.I_comp_boot_fresh
 sorry etcd_dist.Robust.I_comp_crash
 sorry etcd_dist.Robust.I_comp_first
 sorry etcd_dist.Robust.I_comp_newServer_fresh
-sorry etcd_dist.Robust.I_comp_restCrash_fresh
