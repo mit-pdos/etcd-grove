@@ -243,6 +243,19 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- **The born WAL's history is lent to its client** (decision (c), coupling note §3.1): the open WAL `h`'s history
+`walHistH h Hs true` is not the store's but its client's (raft's durability invariant `rnDurInvK`, which holds it for
+the whole run and gives it back at a crash through `rnDurK_crash.law`'s callback, `walRepR_born_crash`). The store keeps
+only what is not exclusive: the synced mark `m` it had when it lent the history (`walSyncedLb`, persistent), and the
+metadata. This arm is the lent marker: nothing in it says what the history is now. -/
+def walLentAt (h : WalH GF) (md : WalMeta) (m : Nat) : IProp GF :=
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iprop(WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m ∗ ⌜h.md = md ∧ ∃ id cid : w64, md = walMetaEnc id cid⌝)
+
+instance walLentAt_timeless (h : WalH GF) (md : WalMeta) (m : Nat) : Timeless (walLentAt h md m) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold walLentAt; infer_instance
+
 /-- **The WAL's representation over the handle `h`'s pieces.**
 - `none`: the directory's fragment at some incarnation and state, holding no WAL or one with nothing saved, named or
   not (`walNoSaveF0I h false`: before `Create`'s success, after `Discard`'s rename);
@@ -250,8 +263,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   (`walNoSaveF1 h true`), with the metadata `md`;
 - `made md H m`, `H` non-empty, the abstract history `H` that of a WAL history `Hs` (`H = walReadsOf Hs`, finding B),
   with a server's metadata `md`:
-  - open: `h`'s history `Hs` (`walHistH`, sized) and its synced mark `m` (`walSyncedLb`), the crash facts of the
-    prefixes from `m` on (`walOkFrom`);
+  - open, lent (`walLentAt`, decision (c)): the history is the client's; the store keeps the synced mark `m` and the
+    metadata. **While the history is lent, the store's abstract state `w` (the ghost variable `γw`) stays at its value
+    when the history was lent** (finding A): nothing updates it during the run, and a crash recomputes the next
+    generation's state from the history the client gives back (`walAbsOfHist`, `walRepR_born_crash`), not from `w`;
   - closed (n4b's closed disjunct, 2026-12-09): the files `walFilesK` at an incarnation `i` (named, synced to `|Hs|`,
     nothing purged, the files' facts at `Hs`), at rest (`m = |Hs|`). The lock token and the call permission's half are
     not here: the crash law takes the next generation's (`walRep_crash`). -/
@@ -261,9 +276,7 @@ def walRep (h : WalH GF) : WalAbs → IProp GF
       iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), walNoSaveF0I h true i (some d) ∗ ⌜d.metadata = md⌝) ∨
         (walNoSaveF1 h true ∗ ⌜h.md = md⌝)))
   | .made md (c :: H) m => letI := h.ext; letI := h.semOk; letI := h.has
-      iprop((∃ Hs : WalHist, walHistH h Hs true ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m ∗
-          ⌜h.md = md ∧ (∃ id cid : w64, md = walMetaEnc id cid) ∧ m ≤ Hs.length ∧ c :: H = walReadsOf Hs ∧
-            walOkFrom m Hs⌝) ∨
+      iprop(walLentAt h md m ∨
         (∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist), walFilesK h.toWalA id cid i σ Hs false ∗
           ⌜h.md = md ∧ md = walMetaEnc id cid ∧ m = Hs.length ∧ c :: H = walReadsOf Hs⌝))
 

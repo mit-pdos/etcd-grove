@@ -5,7 +5,9 @@ store's crash law, per representation: from the crash view (`walCrashWal`), the 
 generation and the new generation's lock token and the WAL directory's call permission's half, the next generation's
 closed representation `walRepC` at a `walAbsCrash` successor `w'` of `w`. A fresh WAL stays fresh (`none`, `made md []`),
 a pending birth (`made md (c :: H) 0`) is born or not by the crash (`walAbsCrash_pending`), a saved WAL keeps a prefix at
-least its synced one (risk (a)), a closed one its whole history (`walFilesK_crash`). The closed files a crash leaves are
+least its synced one (risk (a)), a closed one its whole history (`walFilesK_crash`). A born WAL whose history is lent
+(`walLentAt`, decision (c)) is not crashed here: `walRep_crash` hands its lent arm back with the crash view and the
+tokens, for `walRepR_born_crash` (`WalBornCrash.lean`), which crashes the history the client returns. The closed files a crash leaves are
 `walFilesK` at the new generation's incarnation `0` (synced to their history, nothing purged: `walHistH_crashK`), with
 the lock token and the call permission's half (`walFilesH`).
 
@@ -110,7 +112,10 @@ theorem walRep_crash (h : WalH GF) (W' : WalFs.WalGS GF) (w : WalAbs) :
     letI := h.ext; letI := h.semOk; letI := h.has
     WalFs.walCrashWal h.W W' ∗ walRep h w ∗ WalFs.walUnlockedTok (W := W') ∗
       Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ⊢
-      ∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC { h.toWalA with W := W' } w' := by
+      (∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC { h.toWalA with W := W' } w') ∨
+      (∃ (md : WalMeta) (m : Nat), ⌜∃ c H, w = .made md (c :: H) m⌝ ∗ walLentAt h md m ∗
+        WalFs.walCrashWal h.W W' ∗ WalFs.walUnlockedTok (W := W') ∗
+        Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro ⟨Hcs, Hr, Hu, Hc⟩
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
@@ -119,6 +124,7 @@ theorem walRep_crash (h : WalH GF) (W' : WalFs.WalGS GF) (w : WalAbs) :
     icases Hr with ⟨%i, %o, Hr⟩
     iunfold walNoSaveF0I at Hr
     icases Hr with ⟨Hd, %hD, Hcl, -⟩
+    ileft
     iexists WalAbs.none
     isplitr
     · ipureintro; rfl
@@ -165,6 +171,7 @@ theorem walRep_crash (h : WalH GF) (W' : WalFs.WalGS GF) (w : WalAbs) :
     unfold walRep
     icases Hr with ⟨%hm, Hr⟩
     subst hm
+    ileft
     iexists WalAbs.made md [] 0
     isplitr
     · ipureintro; exact ⟨0, Nat.le_refl _, Nat.le_refl _, rfl⟩
@@ -215,55 +222,13 @@ theorem walRep_crash (h : WalH GF) (W' : WalFs.WalGS GF) (w : WalAbs) :
       exact ⟨⟨hH, hcut, ⟨id, cid, hm.trans hid⟩, hs, hp⟩, hm.trans hmd⟩
   · -- `made md (c :: H) m`
     unfold walRep
-    icases Hr with (⟨%Hs, HH, #Hsy, %hr⟩ | ⟨%i, %σ, %id, %cid, %Hs, HK, %hr⟩)
-    · -- open: the history, a prefix of it kept
-      obtain ⟨hmd, ⟨id, cid, hid⟩, -, hab, hok⟩ := hr
-      icases walHistH_crashK h W' Hs m id cid (hmd.trans hid) $$ [Hcs HH Hsy] with ⟨-, %j, %hj, Hf⟩
-      · iframe Hcs HH Hsy
-      obtain ⟨hmj, hjl⟩ := hj
-      obtain ⟨hrs, hkk⟩ := hok j hmj hjl
-      obtain ⟨σ', hσ'⟩ := Option.isSome_iff_exists.mp hrs
-      have hpre := And.intro hσ' hkk
-      ihave Hf := Hf $$ %σ' %hpre
-      have hlen : (c :: H).length = Hs.length := by rw [hab, walReadsOf_length]
-      rcases j with _ | j'
-      · -- nothing past the empty prefix kept: not born
-        iexists WalAbs.made md [] 0
-        isplitr
-        · ipureintro; exact ⟨0, hmj, Nat.zero_le _, rfl⟩
-        unfold walRepC
-        dsimp only
-        isplitr
-        · ipureintro; rfl
-        iright
-        iexists σ', id, cid
-        isplitl [Hf Hu Hc]
-        · ihave Hf := walFilesK_C { h.toWalA with W := W' } id cid 0 σ' (Hs.take 0) $$ [Hf Hu Hc]
-          · iframe Hf
-            unfold walFilesH
-            isplitl [Hu]
-            · iexact Hu
-            · iexact Hc
-          simp only [List.take_zero]
-          iexact Hf
-        ipureintro; exact hid
-      · -- the prefix `j' + 1` kept: born, at it
-        iexists WalAbs.made md (c :: H.take j') (j' + 1)
-        isplitr
-        · ipureintro; exact ⟨j' + 1, hmj, by rw [hlen]; exact hjl, rfl⟩
-        unfold walRepC
-        dsimp only
-        iexists 0, σ', id, cid, Hs.take (j' + 1)
-        iframe Hf
-        isplitl [Hu Hc]
-        · unfold walFilesH
-          isplitl [Hu]
-          · iexact Hu
-          · iexact Hc
-        ipureintro
-        refine ⟨hid, by simp only [List.length_take]; omega, ?_⟩
-        rw [walReadsOf_take, ← hab]
-        rfl
+    icases Hr with (Hl | ⟨%i, %σ, %id, %cid, %Hs, HK, %hr⟩)
+    · -- lent: the history is the client's; its crash is `walRepR_born_crash`, through the client's crash law
+      iright
+      iexists md, m
+      isplitr
+      · ipureintro; exact ⟨c, H, rfl⟩
+      iframe Hl Hcs Hu Hc
     · -- closed: the whole history kept (synced to its end)
       obtain ⟨-, hid, hm, hab⟩ := hr
       iunfold walFilesK at HK
@@ -283,6 +248,7 @@ theorem walRep_crash (h : WalH GF) (W' : WalFs.WalGS GF) (w : WalAbs) :
         rw [e]; exact ⟨hfc.2.1, hfc.2.2.1, hfc.2.2.2.1, hfc.2.2.2.2.1⟩
       ihave Hf := Hf $$ %σ %hpre
       have hlen : (c :: H).length = m := by rw [hab, walReadsOf_length, hm]
+      ileft
       iexists WalAbs.made md (c :: H) m
       isplitr
       · ipureintro
