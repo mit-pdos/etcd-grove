@@ -229,3 +229,55 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
   `memberKeepRK_of_firstT`: inside (3)/(5).
 - Above the facade and replaced by `ThmA.lean`: `memberGen`, `memberGenSlot`, `memberKeepS_of_genSlot`,
   `member_crash_boot`, `clusterStartDCC`.
+
+## Data component (n2os, branch `robust-scaffold-data/2026-12-09`): `DataRep`, `DataLent`, `ImageOk`
+
+`DataRep.lean` (the §3.2 exports, the rows, the body, the handles, the store, the crash law's statement),
+`DataLent.lean` (the B2 lemma), `ImageOk.lean` (§4.3). None reached by a `Link`/`Results`; no `axiom`. Built on the
+VM over `1501b1dde9` (logs/m0/data-b15.log).
+
+**Exports (§3.2, for MemberInv's `CompExports`):** `dataFresh γf q b` (a one-shot over `Option DbFresh`, in halves:
+the member invariant's and the body's), `dataBorn γf` (the one-shot discarded at `none`; persistent),
+`dbIdxLb γix i` (`monoNatLbOwn`; the body keeps the authority below `cl.idx` of the durable backend), `snapOk γd γix j
+:= snapSaved γd j ∨ dbIdxLb γix j`, `dataBornCertsAt γd γix j := snapOk γd γix j` (the first `Save`'s snapshot index
+`j` is the WAL side's). `DataAbs` stays internal (`freshTie` ties the lifecycle to it while fresh; `run` is born).
+
+**Route (A), uncertified `.snap.db` while fresh:** the snapshot directory's invariant exists from the first start's
+`Mkdir` of `member/snap` on (`dataSnapsB … true`), in every sub-state; the fresh rows claim of `member/snap` only `db`
+(`dataSubRowA`, `.only ["db"]`, nothing after the backend's move), and their crash shape `dataLeftHA`/`dataLeftPA`
+drops `dataLeftP`'s clauses on the snapshot directory's other names (`dataLeftPA_of_dataLeftP` proved). Received
+images carry only the sender's certificate (`cl.imgC`), not the member's floor. Consequence outside the component,
+not done here: `bootResLeftD`/`snapLeft` widen the same way, so the interim axiom `bootstrap.wp_proof_dist`'s
+precondition widens (a trust change to review; Go: a first start removes and reads no `.snap.db`, and `SaveDBFrom`'s
+`os.Link` keeps an existing file; `logs/h7/n2os/riskb-classification.txt`).
+
+**P4 (the lead's decision, 2026-12-09):** `isDataStore c cl g γt := inv dataN (dataRep ∨ crashed ∗ token γt) ∗
+dataH c cl g`. The body (`dataBodyAt`) is timeless (`dataBodyAt_timeless`, proved from the row instances, one
+`sorry` below). The handles `dataH` = `osSharedInv R` and the registry `inv dataHN (dataHB …)`: three pinned slots
+(`pinSlot`: a one-shot half pending, or set at `x` with the handle at `x`), the snapshot directory's invariant pinned at
+its token's name (`γps`), the crash-mode open's record at `(i0, D)` with token `g.γo` (`γpr`), the commit invariant at
+`(γt, i0)` (`γpk`). The body holds the pins' other halves and the tokens. The registry is opened only to read a set
+handle (a later credit), never inside an `osAUnc`-shaped update. Per-generation names in `DataG`.
+
+Sorries:
+- `dataDbFirst_timeless`, the `js` case (DataRep): `dbKeepF`'s body is timeless. Believable: ghost variables,
+  `metaRes`/`invBytes` (file-extension points-to), `dbStOk`'s `□ ∀ … dbGoodI` and `dbIdle`, all under matches on the
+  file state `s` that instance search does not split; the other two cases are proved.
+- `dataBody_crash` (DataRep): the body's crash law, a crash outcome `d'` of `d` at rest (`dataIdle`), the lifecycle
+  and the floor carried (`dataCarry`). Discharged per sub-state by `dbKeepF_crash` (DbKeep.lean), `bkRecTok_crash`
+  (InvNew.lean, the record from `recHandle`), the backend keeps' first phase (BackendKeep.lean, the commit invariant
+  from `bkHandle`), `fileHoldsMDurS_crash` (FileDur.lean), `snapDir_crash_law_holds` (from `snapHandle`).
+  **Strengthenings to review:** (i) `dbKeepF_crash` concludes `dbLeftK i blank`, which forgets the data; `dataIdle`
+  needs the file at `d.db`'s data (believable: `dbIdle` ties an idle state to `durSt m bs` with `boltImage bs D`, and
+  `durSt_crashed` makes the crash file `bs`); (ii) the settled form at every `D` (`dbLeftK` gives it only at
+  `blank = false`; believable by `bbolt.fileHoldsMDurS_crash`); (iii) the images while fresh: today's
+  `snapDir_crash_law_holds` at the component's certificate, unchanged by route (A).
+- `dataSnapLent_rebuild` (DataLent, private): B2 from the lent `bootstrapSnapshot`'s post at `sn = none`. Believable:
+  `bootSnap.snapDir_carve` (BootSnapCarve.lean:321) gives `fileFree`/`snapFreeAll` and the remainder that
+  `bootstrapSnapshot.lean`'s fresh arm turns into `snapDirOwn`; sizing `logs/h7/n2os/carve-sketch.md`.
+
+`ImageOk.lean`: no sorry (`imageOk_of_snapDur`, `imageOk_of_certs`; the latter takes etcdserver's `Assumptions`).
+
+Design points: P1, P2 (adopted in `Abs.lean`), P3 (`blank`/`γc` to the coupling), P4 above; F1-F4 of `ImageOk.lean`'s
+header. `freshTie`'s `stage D` is a crash outcome (`dbOut D`): at a pending commit the lifecycle's stage and the crash's
+backend may differ, which `phaseOk`'s `preCreate` at `.none` must tolerate (to check with the coupling).
