@@ -62,10 +62,10 @@ the snapshot directory `J` that the durable spine from the data directory's root
 as the row's `jd`), and left it as `dbLeft`. -/
 theorem dbStep_true (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
     [semL : @go.Semantics _ L.goose_go_local_context _] (V' : Hist) (E : CoPset) (R : Roots)
-    (dd : GoString) (jd J0 J i0 : Ino) (ms : DataSub) (n : Nat) (blank : Bool) (γc γo γk : GName) (D : List Ino)
+    (dd : GoString) (jd J0 J i0 : Ino) (ms : DataSub) (n : Nat) (blank : Bool) (Dd : bbolt.Data) (γc γo γk : GName) (D : List Ino)
     (hjd : (dd, jd) ∈ R) (hR : RootsOk R) :
     DbStep (G := G) Q L L' V' E jd ms n true blank
-      iprop(dataDbRow (hG := ⟨G, L⟩) true ms n blank γc γo γk ∗
+      iprop(dataDbRow (hG := ⟨G, L⟩) true ms n blank Dd γc γo γk ∗
         (⌜(dd, J0) ∈ R ∧ walk V'.now (.dir J0) [go!"member", go!"snap"] = some (.dir J) ∧
           V'.now.entry J go!"db" = some (.file i0)⌝ ∗ dbLeftK (hG := ⟨G, L'⟩) i0 blank)) D := by
   intro jm js hm hs K Dt _ _ hem hes _ _ _
@@ -112,20 +112,20 @@ theorem memberFirstCrashF0e_law_holds (C : etcd_dist.MemberCl)
   iunfold memberKeepF0e at Hk
   icases Hk with ⟨#Hcf, Hlc2, %r, %γd, %Sr, %kr, %s, %hkr, #Hids, Hk⟩
   simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte]
-  icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, -, ⟨%γc0, %γo0, %γk0, -, Hdk⟩, Hrs, ⟨%x, Htok, -⟩, Hγd, ⟨%k, %hk, #Hsp, HKb, -, Htie⟩⟩
+  icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, -, ⟨%γc0, %γo0, %γk0, %γdr0, -, Hdk⟩, Hrs, ⟨%x, Htok, -⟩, Hγd, ⟨%k, %hk, #Hsp, HKb, -, Htie⟩⟩
   -- (hNS H4 (4b)) the row's form of the WAL row
   icases Hrow with ⟨%γwr, -, Hrow⟩
   ihave Hrow := walNoSaveR_F h blank _ γwr $$ Hrow
   -- (hNS H7, (d)+F1 amendment (t)) the data row, at `true` from the backend's move on, read at the WAL row's flag
   simp only [Bool.or_true]
-  ihave Hdk := dataKeepF_eLower h cfg.DataDir' blank γc0 γo0 γk0 $$ Hdk
+  ihave Hdk := dataKeepF_eLower h cfg.DataDir' blank γc0 γo0 γk0 γdr0 $$ Hdk
   obtain ⟨hdir, hin, hcl, hsio, hr, -⟩ := hp
   obtain ⟨hkOk, -, hkh, -⟩ := hk
   have hkjd : (cfg.DataDir', k.jd) ∈ h.R := hkh ▸ hkOk.2.2.2.2.2.1
   subst hkh
   -- the WAL area's file-system instance is the program's (`HasExt`'s `sem_eq`)
   obtain ⟨γk, ρo, ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
-    νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi, γo, γq, γpf, γrw, γrk⟩ := k
+    νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi, γo, γq, γpf, γrw, γrk, γrdr⟩ := k
   have hS : Sf = ext := Hf.sem_eq.symm.trans has.sem_eq
   subst hS
   -- the old generation's tree: the roots, the crashed tree well formed, the snapshot directory's spine
@@ -142,7 +142,7 @@ theorem memberFirstCrashF0e_law_holds (C : etcd_dist.MemberCl)
   icases HKb with ⟨-, HKB⟩
   imod hBF0 ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V'
     ⟨γk, ρo, ⟨⟨Sf, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
-      νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi, γo, γq, γpf, γrw, γrk⟩ Q blank hA1 $$ HKB [Htie] Hcr Hrest
+      νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi, γo, γq, γpf, γrw, γrk, γrdr⟩ Q blank hA1 $$ HKB [Htie] Hcr Hrest
     with ⟨%i0, %hdb, Hrest, Hdbl⟩
   · iunfold srvCreateTie; iexact Htie
   have hDw : ∀ i ∈ [i0], ¬ WalFs.InAreaDir V'.now jr i := by
@@ -165,11 +165,11 @@ theorem memberFirstCrashF0e_law_holds (C : etcd_dist.MemberCl)
   · iunfold srvWalKeep; iframe Hwi Hwt Hsh
   imod memberAreas_crashLeftG (G := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩
     ⟨⟨Sf, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩ blank true
-    γc0 γo0 γk0 iprop(⌜(cfg.DataDir', jd) ∈ R ∧ walk V'.now (.dir jd) [go!"member", go!"snap"] = some (.dir J) ∧
+    γc0 γo0 γk0 γdr0 iprop(⌜(cfg.DataDir', jd) ∈ R ∧ walk V'.now (.dir jd) [go!"member", go!"snap"] = some (.dir J) ∧
       V'.now.entry J go!"db" = some (.file i0)⌝ ∗ dbLeftK (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) i0 blank)
     cfg.DataDir' ⟨hdir, hin, hcl, hsio⟩ Q hQ V' [i0] hDw hDd hr hrb walSrvMr_encState_lt ⊤
     CoPset.subseteq_top CoPset.subseteq_top CoPset.subseteq_top
-    (fun jd' ms n Dx hjd hR => dbStep_true Q _ _ V' ⊤ R cfg.DataDir' jd' jd J i0 ms n blank γc0 γo0 γk0 Dx hjd hR)
+    (fun jd' ms n Dd Dx hjd hR => dbStep_true Q _ _ V' ⊤ R cfg.DataDir' jd' jd J i0 ms n blank Dd γc0 γo0 γk0 Dx hjd hR)
     $$ Hwk Hrow Hdk [Hdbl] Hcr Hosi Hrest
     with ⟨%D1, Hareas, -, -, -, -, -, -⟩
   · iframe Hdbl; ipureintro; exact ⟨hkjd, hw, hdb⟩

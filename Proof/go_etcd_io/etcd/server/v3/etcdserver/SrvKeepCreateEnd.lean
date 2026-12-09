@@ -149,6 +149,7 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
   imod later_exists_except0 $$ Hdk with ⟨%γc1, Hdk⟩
   imod later_exists_except0 $$ Hdk with ⟨%γo1, Hdk⟩
   imod later_exists_except0 $$ Hdk with ⟨%γk2, Hdk⟩
+  imod later_exists_except0 $$ Hdk with ⟨%γdr2, Hdk⟩
   icases Hdk with ⟨>%Hγc1, Hdk⟩
   have e2 : k0.γc = kp.γc := (Hγc1 k0 _ hkey0).1.trans (Hγc1 kp _ (hkp (.first false false true))).1.symm
   -- the WAL row's state ghost is `kp`'s
@@ -247,7 +248,7 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
       isplitr
       · ipureintro; exact ⟨⟨γk1, hγkt⟩, hγt⟩
       isplitl [Hdk]
-      · iexists γc1, γo1, γk2
+      · iexists γc1, γo1, γk2, γdr2
         iframe Hdk
         ipureintro; exact Hγc1
       iframe Hrs Htok Hγd
@@ -298,11 +299,11 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
       isplitr
       · ipureintro; exact ⟨⟨γk1, hγkt⟩, hγt⟩
       isplitl [Hdk]
-      · iexists γc1, γo1, γk2
+      · iexists γc1, γo1, γk2, γdr2
         isplitr
         · ipureintro; exact Hγc1
-        rw [show dataKeepF (⟨ah, inj', w', γ', md', γh'⟩ : WalH GF) dd true true γc1 γo1 γk2 =
-          dataKeepF ⟨ah, injh, wh, γhh, mdh, γhhh⟩ dd true true γc1 γo1 γk2 from rfl]
+        rw [show dataKeepF (⟨ah, inj', w', γ', md', γh'⟩ : WalH GF) dd true true γc1 γo1 γk2 γdr2 =
+          dataKeepF ⟨ah, injh, wh, γhh, mdh, γhhh⟩ dd true true γc1 γo1 γk2 γdr2 from rfl]
         iexact Hdk
       iframe Hrs Htok Hγd
       iexists { k0 with h := (⟨ah, inj', w', γ', md', γh'⟩ : WalH GF), cid := cid }
@@ -326,7 +327,7 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
     rw [hk0h] at o2 o6 o7 o8 o9
     have hpay : srvKPayEq (srvKCreated kp k0 ⟨ah, inj', w', γ', md', γh'⟩ cid γb) kp := by
       unfold srvKPayEq srvKCreated
-      exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hka.symm, rfl, rfl, rfl, rfl⟩
+      exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hka.symm, rfl, rfl, rfl, rfl, rfl⟩
     iexists srvKCreated kp k0 ⟨ah, inj', w', γ', md', γh'⟩ cid γb
     unfold srvKeepPh
     iframe Hph
@@ -345,8 +346,8 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
 area: the key `kr`, which holds of every witness of `kp`'s payload, holds of the rehandled witness. -/
 theorem srvKPayEq_rehandle {k kp : SrvKN GF} (hk : srvKPayEq k kp) (h' : WalH GF) (c : w64)
     (ha : h'.toWalA = k.h.toWalA) : srvKPayEq { k with h := h', cid := c } kp := by
-  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14⟩ := hk
-  exact ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, ha.trans e10, e11, e12, e13, e14⟩
+  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15⟩ := hk
+  exact ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, ha.trans e10, e11, e12, e13, e14, e15⟩
 
 /-- (hNS H7, (d)+F1 amendments (u), (x4), the `e` flip's part on the amended row) **The slot's `e` arm at the flip**,
 for a witness `k` of the caller's payload `kp` over the row's WAL `h`, at `blank = false`: the backend file's one-shot
@@ -366,7 +367,7 @@ theorem srvKeepFirst_eArm (γ : SrvRaft) (id : w64) (dd : GoString) (Kb : SrvKN 
          (⌜false = true⌝ ∗ dghostVar k.γc DFrac.discard (some (srvOpenKey k)))) := by
   iintro Hsp HKb #Hk Hc
   imodintro
-  have ek : k.γk = kp.γk := hk.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have ek : k.γk = kp.γk := hk.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have ec : k.γc = kp.γc := hk.2.2.2.2.2.2.1
   iframe Hk
   iexists k

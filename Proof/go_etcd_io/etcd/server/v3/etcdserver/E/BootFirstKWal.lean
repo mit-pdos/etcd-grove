@@ -47,8 +47,8 @@ theorem srvKeepFirst_accF (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ={E, E \ ↑srvKeepN}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ srvKeepPh γph (1 : Qp).half (.first false false false) ∗
       ∃ (h : WalH GF) (blank : Bool), ⌜h.toWalA = kp.h.toWalA ∧ h.dir = srvWalDirOf dd⌝ ∗
-        ▷ walNoSaveR h blank false kp.γw ∗ ▷ dataKeepF h dd blank false kp.γc kp.γo kp.γk ∗
-        (∀ blank' : Bool, ▷ walNoSaveR h blank' false kp.γw -∗ ▷ dataKeepF h dd blank' false kp.γc kp.γo kp.γk -∗
+        ▷ walNoSaveR h blank false kp.γw ∗ ▷ dataKeepF h dd blank false kp.γc kp.γo kp.γk kp.γdr ∗
+        (∀ blank' : Bool, ▷ walNoSaveR h blank' false kp.γw -∗ ▷ dataKeepF h dd blank' false kp.γc kp.γo kp.γk kp.γdr -∗
           |={E \ ↑srvKeepN, E}=> True) := by
   iintro #Hinv Hph Hnc
   imod srvKeepInv_acc γ id dd γd RaftState.init Kb Kbc kr γph γt hG.goose_localGS E hE $$ Hinv Hnc
@@ -71,11 +71,13 @@ theorem srvKeepFirst_accF (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName
   imod later_exists_except0 $$ Hdk with ⟨%γc1, Hdk⟩
   imod later_exists_except0 $$ Hdk with ⟨%γo1, Hdk⟩
   imod later_exists_except0 $$ Hdk with ⟨%γk1, Hdk⟩
+  imod later_exists_except0 $$ Hdk with ⟨%γdr1, Hdk⟩
   icases Hdk with ⟨>%Hγc1, Hdk⟩
   have hc1 : kp.γc = γc1 := (Hγc1 kp _ (hkp (.first false false false))).1
   have ho1 : kp.γo = γo1 := (Hγc1 kp _ (hkp (.first false false false))).2.1
-  have hk1 : kp.γk = γk1 := (Hγc1 kp _ (hkp (.first false false false))).2.2
-  subst hw' hc1 ho1 hk1
+  have hk1 : kp.γk = γk1 := (Hγc1 kp _ (hkp (.first false false false))).2.2.1
+  have hdr1 : kp.γdr = γdr1 := (Hγc1 kp _ (hkp (.first false false false))).2.2.2
+  subst hw' hc1 ho1 hk1 hdr1
   imodintro
   iframe Hnc Hph
   iexists h, blank
@@ -105,7 +107,7 @@ theorem srvKeepFirst_accF (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName
   isplitr
   · ipureintro; exact Hties
   isplitl [Hdk]
-  · iexists kp.γc, kp.γo, kp.γk
+  · iexists kp.γc, kp.γo, kp.γk, kp.γdr
     isplitr
     · ipureintro; exact Hγc1
     iexact Hdk

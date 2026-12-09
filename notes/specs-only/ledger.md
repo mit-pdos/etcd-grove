@@ -188,6 +188,13 @@ One entry per defect, newest first, in this format:
   Reach: `dbIdle`/`dbKeepF`/`dataDbRow` are in the same cone as `dataKeepF` (A, DCC, firstK.law only). The new law,
   `bootstrapBackend.spec` and `existFree.law` are reached by no root. Fingerprints: unchanged tcb (no axiom or `sorry`;
   the law is proved).
+- **Deviation from §11.3 (n4b; lead OK, 2026-12-09): `existHalf.law`'s post.**
+  - §11.3's `x = false → ∀ d b, p = child d b → h.cur !! b = none` is unprovable: `p` may also split as
+    `child d' b'` with a `/` in `b'`, and nothing bounds `h.cur !! b'` then.
+  - The post is now `… → NameOk b → h.cur !! b = none`. It is weaker, and it is proved through `child_eq`
+    (`GooseLang/Ext/Fs/TreeSharedMeta.lean:195`).
+  - The client, step 10, discharges it with `NameOk go!"db"` by `unfold NameOk; decide`, as at `KBStep.lean:345`.
+  - No root reaches the law or `wp_bootstrapBackendExistHalf` (re-walk).
 - **Added (n4b, found in the edit): `srvKPayEq` (`FirstContractK.lean:74-77`).**
   - BEFORE: `… ∧ k.γw = kp.γw ∧ k.γk = kp.γk`.
   - AFTER: `… ∧ k.γw = kp.γw ∧ k.γk = kp.γk ∧ k.γdr = kp.γdr`.
