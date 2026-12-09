@@ -31,7 +31,7 @@ namespace etcd_dist
 namespace Robust
 
 open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
-open Perennial.EtcdGrove.Robust (DataAbs DataPh dataBodyAt dataH osSpineDur)
+open Perennial.EtcdGrove.Robust (DataAbs DataPh dataBodyAt dataH)
 
 section left
 variable [GooseExts] [GooseSemantics] [GooseInterp]
