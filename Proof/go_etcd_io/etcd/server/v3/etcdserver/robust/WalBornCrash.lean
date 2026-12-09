@@ -26,6 +26,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalReads
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestart
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Crash
 
 @[expose] public section
 
@@ -158,23 +159,23 @@ theorem walRepR_born_rnDurK (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (
     iright
     iexact Ht
 
-/-- **The crash of the restart store's closed arm** (the closed rows `walClosedK`: before the handle is chosen), from
-the crash view and the next generation's lock token and call permission's half: the files are synced to the read
-history `Hs` (`walSyncedLb … |Hs|`), so the crash keeps the read history or, after the drop record, it or the dropped
-one; either reads (`walOkFrom`), and the next generation is `walRepC` at a `walAbsCrash` successor. No `walInv`
-here: the crash view is the caller's (`walInv_crash` at the area's invariant). -/
-theorem walRepR_closed_crash (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs : WalHist) (dr : Bool)
-    (ic : w64 × w64) (w : WalAbs) :
+/-- **The closed arm's crash, given the crash view** (the core of `walRepR_closed_crash`): the closed rows' pieces (its
+durable state at the pinned incarnation, named, synced to `|Hs|`, with its facts) and the crash view at the new names
+`W'` with the lock token and the WAL directory's call permission's half give `walRepC` at a `walAbsCrash` successor
+(`walFilesK_crash` at the mark `|Hs|`, the kept prefix's facts from `walOkFrom`). -/
+theorem walClosed_crash_core (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs : WalHist) (dr : Bool)
+    (ic : w64 × w64) (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat) (d : WalDur)
+    (σ : StorContents)
+    (hf : walFilesFactsC ic.1 ic.2 σ (if dr then walRestartHist Hs else Hs) d ∧ d.cut = 0 ∧ d.pur = 0 ∧
+          md = walMetaEnc ic.1 ic.2 ∧ m = Hs.length ∧
+          c :: H = walReadsOf (if dr then walRestartHist Hs else Hs)) :
     letI := a.ext; letI := a.semOk; letI := a.has
-    WalFs.walCrashWal a.W W' ∗ walClosedK a iw Hs dr ic w ∗ WalFs.walUnlockedTok (W := W') ∗
+    WalFs.walCrashWal a.W W' ∗ WalFs.walDiskAtI (W := a.W) a.dir iw d ∗ WalFs.walNamed (W := a.W) a.dir iw ∗
+      WalFs.walSyncedLb (W := a.W) a.dir iw Hs.length ∗ WalFs.walUnlockedTok (W := W') ∗
       Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ⊢
-      ∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC { a with W := W' } w' := by
+      ∃ w', ⌜walAbsCrash (.made md (c :: H) m) w'⌝ ∗ walRepC { a with W := W' } w' := by
   letI := a.ext; letI := a.semOk; letI := a.has
-  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
-  · simp only [walClosedK]; iintro ⟨-, H, -⟩; iexfalso; iexact H
-  · simp only [walClosedK]; iintro ⟨-, H, -⟩; iexfalso; iexact H
-  simp only [walClosedK]
-  iintro ⟨Hcs, ⟨%d, %σ, Hd, #Hn, #Hsy, %hf⟩, Hu, Hc⟩
+  iintro ⟨Hcs, Hd, #Hn, #Hsy, Hu, Hc⟩
   obtain ⟨hfc, -, hpur, hmd, hm, hab⟩ := hf
   have hok : walOkFrom Hs.length (if dr then walRestartHist Hs else Hs) := by
     cases dr
@@ -211,6 +212,71 @@ theorem walRepR_closed_crash (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs 
   isplitl [Hu]
   · iexact Hu
   · iexact Hc
+
+/-- **The closed arm's crash, given the crash view** (the closed arm's area crash token is dropped: the caller made
+the view with another; `walRepR_closed_crashA` makes it with this one). -/
+theorem walRepR_closed_crash (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs : WalHist) (dr : Bool)
+    (ic : w64 × w64) (w : WalAbs) :
+    letI := a.ext; letI := a.semOk; letI := a.has
+    WalFs.walCrashWal a.W W' ∗ walClosedK a iw Hs dr ic w ∗ WalFs.walUnlockedTok (W := W') ∗
+      Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ⊢
+      ∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC { a with W := W' } w' := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · simp only [walClosedK]; iintro ⟨-, H, -⟩; iexfalso; iexact H
+  · simp only [walClosedK]; iintro ⟨-, H, -⟩; iexfalso; iexact H
+  simp only [walClosedK]
+  iintro ⟨Hcs, ⟨%d, %σ, Hd, #Hn, #Hsy, -, %hf⟩, Hu, Hc⟩
+  iapply walClosed_crash_core a W' iw Hs dr ic md c H m d σ hf
+  iframe Hcs Hd Hn Hsy Hu Hc
+
+/-- **(Ruling (A), 2026-12-09) The closed arm's crash, making its own crash view**: the area's persistent invariants
+`walAreaInv a` (beside the store), the old generation's `crashed`, the closed arm (with the area's crash token) and the
+crash rest (premise `Q` giving W1, the files `D` taken before, none under the area) give, at a new generation `W'` of
+the WAL's names (`walInv_crash`): its roots and facts, `walStart` at `L'`, `walPast`, the new crash token, the boot
+files, the crash rest with the area's files taken, and, given the WAL directory's call permission's half at the new
+generation, `walRepC` at a `walAbsCrash` successor. The rest of `walInv_crash`'s post is what `walBootCrash` takes
+(as `memberWal_crashBoot`). No crash view is a premise. -/
+theorem walRepR_closed_crashA (L' : GooseLocalGS GF) (a : WalA GF) (Q : Fs.OsState → Fs.OsState → Prop)
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (D : List Fs.Ino)
+    (hD : ∀ i ∈ D, ¬ WalFs.InAreaDir V'.now a.jr i) (E : CoPset) (hE : ↑WalFs.walN ⊆ E) (hE' : ↑Fs.osShN ⊆ E)
+    (iw : Nat) (Hs : WalHist) (dr : Bool) (ic : w64 × w64) (w : WalAbs) :
+    letI := a.ext; letI := a.semOk; letI := a.has
+    (⊢ walAreaInv a -∗ crashed (hC := hG.goose_localGS.goose_crashGS) -∗ walClosedK a iw Hs dr ic w -∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := L')) D false V' ={E}=∗
+      ∃ (W' : WalFs.WalGS GF) (s' : AbsDiskState) (D' : List Fs.Ino),
+        ⌜W'.roots = a.R ∧ s'.area = a.r ∧ WalFs.DirsAvoid a.R a.jr s' ∧ WalFs.WalsBounded s' ∧
+          WalFs.DirsRoots a.R s' ∧ Fs.TreeWf a.R V'.now ∧
+          (∀ nm J, walNameOk nm → V'.now.entry a.jr nm = some (.dir J) → WalFs.NoDirX (Fs.entsOf V'.now J)) ∧
+          (∀ nm J, walNameOk nm → V'.now.entry a.jr nm = some (.dir J) → ∀ b ∈ WalFs.walTmps, ∀ J',
+            Fs.entsOf V'.now J !! b ≠ some (.dir J')) ∧
+          ∀ i ∈ D', WalFs.InAreaDir V'.now a.jr i⌝ ∗
+        WalFs.walStart L' W' walCodec walSrvMr a.R a.jr a.r s' V'.now ∗
+        WalFs.walPast (W := W') s' ∗ WalFs.walCrashTok (W := W') ∗
+        ([∗list] i ∈ WalFs.bootFiles V'.now a.jr, trFile (hG := ⟨hG.goose_globalGS, L'⟩) i False) ∗
+        Fs.crashRest Q (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := L')) (D' ++ D) false V' ∗
+        (Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey a.R a.dir) (1 : Qp).half -∗
+          ∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC { a with W := W' } w')) := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro #Hai #Hcrd Hk Hrest
+  iunfold walAreaInv at Hai
+  icases Hai with ⟨#Hinv, #Hsh⟩
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · simp only [walClosedK]; iexfalso; iexact Hk
+  · simp only [walClosedK]; iexfalso; iexact Hk
+  simp only [walClosedK]
+  icases Hk with ⟨%d, %σ, Hd, #Hn, #Hsy, Ht, %hf⟩
+  imod WalFs.walInv_crash walCodec walCodec_ok walSrvMr Q hQ ⟨hG.goose_globalGS.gooseAllG⟩ hG.goose_localGS L'
+    a.W a.R a.jr a.r V' D hD E hE hE' $$ Hinv Hcrd Ht Hsh Hrest
+    with ⟨%W', %s', %D', Hcw, %hp, Hst, Hpa, Hu, Hct', Hbf, Hrest⟩
+  imodintro
+  iexists W', s', D'
+  iframe Hst Hpa Hct' Hbf Hrest
+  isplitr
+  · ipureintro; exact hp
+  iintro Hc
+  iapply walClosed_crash_core a W' iw Hs dr ic md c H m d σ hf
+  iframe Hcw Hd Hn Hsy Hu Hc
 
 end crash
 

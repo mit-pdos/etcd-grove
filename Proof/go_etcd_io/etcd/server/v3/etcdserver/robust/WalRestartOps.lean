@@ -163,7 +163,9 @@ the store is `walStore walStoreN γw (walRep h) tok`, at the same abstract state
 (n4b's) apply. The reopened WAL's history `walHistH h (walRestartHist o.Hs) true` is returned to the caller (decision
 (c): it goes on to the server's `.handle` row and raft's durability invariant, `InvCrashImage.lean`'s
 `srvWalRow_filesHandle`), and the store's born arm is the lent one (`walLentAt`, at the mark `m = |o.Hs|`), so the
-history is not spent twice. Premise `hsy`: the synced mark at `|o.Hs|` (also in the closed rows now, `walClosedK`). -/
+history is not spent twice. (Ruling (A)) **The hand-off of the area's crash token**: the closed rows hold
+`walCrashTok a.W` (`walClosedK`); the step moves it, with the area's invariants `walAreaInv a` (a premise, persistent),
+into the run's `srvWalKeep h` in the post; the open arm `walRep h` holds no token, so it is never in both. Premise `hsy`: the synced mark at `|o.Hs|` (also in the closed rows now, `walClosedK`). -/
 theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
     [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
     (γw γk γhw : GName) (tok : IProp GF) [Timeless tok] (o : WalRPh) (md : WalMeta) (c : StorContents)
@@ -173,7 +175,7 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
     walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ∗ walRW γw γk γhw o ∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
-      WalFs.walSyncedLb a.dir o.iw o.Hs.length ∗
+      WalFs.walSyncedLb a.dir o.iw o.Hs.length ∗ walAreaInv a ∗
       WalFs.walOpenWFI walSrvP walSrvMr w a.dir o.iw ∗ WalFs.walPurgeW w a.dir ∗
       WalFs.walSyncedLb a.dir o.iw (walRestartHist o.Hs).length ∗
       WalFs.walLenLb w a.dir o.iw (walRestartHist o.Hs).length ∗
@@ -183,11 +185,11 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
       ∃ (h : WalH GF) (σ : StorContents), walHdlS γhw h ∗
         ⌜h.toWalA = a ∧ h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2 ∧ walRead o.Hs = some σ⌝ ∗
         walStore (L := hG.goose_localGS) walStoreN γw (walRep h) tok ∗ ghostVar γw (1 : Qp).half o.w ∗
-        walHistH h (walRestartHist o.Hs) true ∗ wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs ∗
+        walHistH h (walRestartHist o.Hs) true ∗ srvWalKeep h ∗ wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs ∗
         (Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
           WalFs.walAreaRes a.jr)) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iintro ⟨#Hinv, Hw, Hnc, #Hsy0, Hwf, Hpur, #Hsy, Hlen, #Hao, Hcp, Hpath, Hres⟩
+  iintro ⟨#Hinv, Hw, Hnc, #Hsy0, #Hai, Hwf, Hpur, #Hsy, Hlen, #Hao, Hcp, Hpath, Hres⟩
   iunfold walRW at Hw
   icases Hw with ⟨Hw, Hk, Hp⟩
   unfold walStore
@@ -208,7 +210,7 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
   ihave HK : walClosedK a o.iw o.Hs o.dr o.ic (.made md (c :: H) m) $$ [HK]
   · rw [← ho]; iexact HK
   iunfold walClosedK at HK
-  icases HK with ⟨%d, %σ, Hd, #Hn, -, %hf⟩
+  icases HK with ⟨%d, %σ, Hd, #Hn, -, Ht, %hf⟩
   rw [hdr] at hf
   simp only [↓reduceIte] at hf
   obtain ⟨hfc, hcut, hpur, hmd, hm, hab⟩ := hf
@@ -223,6 +225,8 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
     simp only [↓reduceIte]
     exact ⟨hfc, hcut, hpur⟩
   obtain ⟨ha, hinc, hhmd⟩ := hh
+  ihave Hkeep := srvWalKeep_of_area h a ha $$ [Hai Ht]
+  · iframe Hai Ht
   imod walHdl_shoot γhw h $$ [Hp Hp'] with #HS
   · iframe Hp Hp'
   have hrep : ⊢ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m -∗ walRep h o.w := by
@@ -272,7 +276,7 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
   imodintro
   iframe Hnc Hw
   iexists h, σ
-  iframe HS HH Hok Hrest
+  iframe HS HH Hkeep Hok Hrest
   isplitr
   · ipureintro; exact ⟨ha, hinc, hhmd.trans hmd.symm, hmd, hread⟩
   iexact Hinv'
