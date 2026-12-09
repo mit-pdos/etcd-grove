@@ -64,7 +64,7 @@ theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
       memberCrash.memberClusterFacts C ∗
       ∃ (N : CompN) (n : CompRN GF), ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a⌝ ∗
         compMemOut (compX C id N.c) P.cl.C N.γwf N.c.γf ∗
-        (∃ w : WalAbs, walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn w) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
+        (∃ w : WalAbs, walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn w) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
         (∃ (d : DataAbs) (ph : DataPh), dataBodyAt N.c P.cl n.g d ph) ∗ dataH N.c P.cl n.g ∗
         P.srvK L N n.γs ∗ token (GF := GF) n.γs := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
@@ -89,7 +89,7 @@ theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   iunfold walStore at Hws
   imod inv_acc CoPset.subseteq_top $$ Hws with ⟨Hi, Hclose⟩
   imod Hi with Hi
-  ihave HW : iprop((∃ w : WalAbs, walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn w) ∗ token (GF := GF) γtw) $$ [Hi Htw]
+  ihave HW : iprop((∃ w : WalAbs, walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn w) ∗ token (GF := GF) γtw) $$ [Hi Htw]
   · icases Hi with (⟨%w, -, Hrep⟩ | ⟨-, Htw'⟩)
     · iframe Htw; iexists w; iexact Hrep
     · iexfalso; iapply token_exclusive $$ Htw Htw'
@@ -146,8 +146,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 the store's lifecycle half `compWalLife` agree. Not born: both halves of `walFresh` at the store's phase `w.fresh?`,
 the member's data half, its pending certificates and the not-born protocol state. Born: the store's `w` born, and the
 persistent exports. (The mixed cases are refuted by `walFresh_saved`.) -/
-theorem compCrash_life (C : MemberCl) (id : w64) (N : CompN) (P : CompP GF) (γbn : GName) (w : WalAbs) :
-    compMemOut (compX (GF := GF) C id N.c) P.cl.C N.γwf N.c.γf ∗ compWalLife N.γwf γbn w ⊢
+theorem compCrash_life (C : MemberCl) (id : w64) (N : CompN) (P : CompP GF) (γbn γpn : GName) (w : WalAbs) :
+    compMemOut (compX (GF := GF) C id N.c) P.cl.C N.γwf N.c.γf ∗ compWalLife N.γwf γbn γpn w ⊢
       (∃ (k : WalFresh) (b : DbFresh), ⌜w.fresh? = some k ∧ phaseOk P.cl.C k b⌝ ∗
           Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
           Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗ dataFresh N.c.γf (1 : Qp).half b ∗
@@ -157,7 +157,7 @@ theorem compCrash_life (C : MemberCl) (id : w64) (N : CompN) (P : CompP GF) (γb
   dsimp only
   iintro ⟨Hm, Hl⟩
   icases Hm with (⟨%k, %b, Hf1, Hd, %hk, Hpc, Hu⟩ | ⟨%md, Hs, Hb⟩)
-  · icases Hl with (⟨%k', %hk', Hf2, -⟩ | ⟨%md, %hb, #Hs, -⟩)
+  · icases Hl with (⟨%k', %hk', Hf2, -, -⟩ | ⟨%md, %hb, #Hs, -⟩)
     · ihave Hf1 : Perennial.EtcdGrove.Robust.walFresh (GF := GF) N.γwf (1 : Qp).half k $$ [Hf1]
       · iexact Hf1
       ihave %he := Perennial.EtcdGrove.Robust.walFresh_agree N.γwf k k' $$ [Hf1 Hf2]
@@ -183,7 +183,7 @@ theorem compCrash_life (C : MemberCl) (id : w64) (N : CompN) (P : CompP GF) (γb
       isplitl [Hf1]
       · iexact Hf1
       · iexact Hs
-  · icases Hl with (⟨%k', %hk', Hf2, -⟩ | ⟨%md', %hb, -, -⟩)
+  · icases Hl with (⟨%k', %hk', Hf2, -, -⟩ | ⟨%md', %hb, -, -⟩)
     · iexfalso
       iapply Perennial.EtcdGrove.Robust.walFresh_saved N.γwf (1 : Qp).half k' md
       isplitl [Hf2]
@@ -244,7 +244,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The file system's crash for the components** (plan lemma 2): from the run's WAL keep `srvWalKeep h` (arms (i) and
 (ii) of `compSrvCrash.law`), the crash, the next generation's `osInv` and the crash rest, and the data directory's durable
 spine `jd/member/snap` to `J` (the born body's, `dataBodyAt`'s `.moved`/`.run`/`.ropen`/`.ren` arms): the WAL's crash view
-at new names `W'` with its lock token and the WAL directory's whole call permission (`compCrash_walOpen`'s inputs, at
+at new names `W'` with its lock token and the WAL directory's whole call permission (`compCrash_walOpen`'s inputs), its crash token and area invariant (`walAreaOk`: the new disk's `walCrashTok`, `walAreaInv`; all at
 `L'`), and everything `dataBodyCrashAt` takes (DataRep.lean): the next generation's shared invariant at `c.R`, the whole
 claims on every directory outside the WAL area but the snapshot directory (`Js`, covering `jd` and `jm`), `snapDirKept`
 (from the spine), `dataSnapNew` at its directory arm (`J`'s whole claim, `osInv` and the snapshot path's whole call
@@ -266,7 +266,8 @@ theorem compCrash_tree (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
       ∃ (W' : WalFs.WalGS GF) (D' Js : List Fs.Ino),
         (letI := h.ext; letI := h.semOk; letI := h.has;
           iprop(WalFs.walCrashWal h.W W' ∗ WalFs.walUnlockedTok (W := W') ∗
-            Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.dir) 1)) ∗
+            Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.dir) 1 ∗ WalFs.walCrashTok (W := W') ∗
+            WalFs.walAreaOk (L := atCtx L') (W := W') walCodec walSrvMr h.R h.jr h.r)) ∗
         Fs.osSharedInv (L := atCtx L') c.R ∗
         ([∗list] j ∈ Js, Fs.osNames (L := atCtx L') j (.except []) (DFrac.own 1) (Fs.namesOf V' j (.except []))) ∗
         snapCrash.snapDirKept (hG := ⟨G, atCtx L⟩) c.R V' (config.snapDirOf c.dd) ∗
@@ -314,7 +315,7 @@ theorem compCrash_tree (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
   imod memberCrash.memberWal_crashBoot L L'
       ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γ, md, γh⟩ Q hQ V' []
       (by simp) hr hrb henc ⊤ (by simp) (by simp) $$ [Hwi Hwt] Hcr Hos Hrest
-    with ⟨%W', %D', Hcw, Hu, -, -, -, -, Hall, #Hsh', -, Hperms, %hp, Hrest⟩
+    with ⟨%W', %D', Hcw, Hu, Hct', #Hok', -, -, Hall, #Hsh', -, Hperms, %hp, Hrest⟩
   · iunfold srvWalKeep
     isplitl [Hwi]; · iexact Hwi
     isplitl [Hwt]; · iexact Hwt
@@ -331,10 +332,12 @@ theorem compCrash_tree (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
   have hk := memberCrash.walDir_callKey R r dir jr hRok hr hia
   imodintro
   iexists W', D', (WalFs.bootRest V'.now jr).erase J
-  isplitl [Hcw Hu Hcw']
+  isplitl [Hcw Hu Hcw' Hct']
   · isplitl [Hcw]; · iexact Hcw
     isplitl [Hu]; · iexact Hu
-    rw [hk]; iexact Hcw'
+    isplitl [Hcw']; · rw [hk]; iexact Hcw'
+    isplitl [Hct']; · iexact Hct'
+    iexact Hok'
   rw [hcR]
   isplitr; · iexact Hsh'
   isplitl [HJs]; · iexact HJs
@@ -484,7 +487,8 @@ theorem compCrash_data (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
       ∃ (W' : WalFs.WalGS GF) (d' : DataAbs) (born : Bool) (D2 : List Fs.Ino),
         (letI := h.ext; letI := h.semOk; letI := h.has;
           iprop(WalFs.walCrashWal h.W W' ∗ WalFs.walUnlockedTok (W := W') ∗
-            Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.dir) 1)) ∗
+            Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.dir) 1 ∗ WalFs.walCrashTok (W := W') ∗
+            WalFs.walAreaOk (L := atCtx L') (W := W') walCodec walSrvMr h.R h.jr h.r)) ∗
         ⌜Perennial.EtcdGrove.Robust.dataAbsCrash d d'⌝ ∗ Perennial.EtcdGrove.Robust.dataIdle L' c cl born d' ∗
         Perennial.EtcdGrove.Robust.dataCarry L' c cl born d' ∗
         Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D2 true V' := by

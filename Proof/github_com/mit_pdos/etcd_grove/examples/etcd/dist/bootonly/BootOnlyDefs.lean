@@ -1,8 +1,8 @@
 /- Lean-first (no Rocq counterpart).
 
-# `etcd/dist/bootonly`: the definitions the boot-only crash statement is written in
+# `etcd/dist/bootonly`: the boot-only program (#92 M3)
 
-**PROTOTYPE (issue #92, M3; branch `robust-scaffold-m3/2026-12-09`, not for landing).** The boot-only machine of
+The boot-only machine of
 member `i` (`bootOnlyProg`: `server.MainBootOnly(d, i)`, the member's checks and etcd's `NewServer`, then it
 returns) and the members' machines running it (`bootServers`). The deployment, its literal, the start states and
 the bounds are `etcd/dist`'s (`../TopLevelDefs.lean`).
