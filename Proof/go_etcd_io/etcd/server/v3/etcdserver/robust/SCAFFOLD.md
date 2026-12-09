@@ -521,6 +521,15 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
       store with the `compWalLife` wrapper and code's restart phase `o`.
     - `memBootR.law` takes the stores' names `n`. It allocates the slot's name `γs` and returns
       `P.srvK L N γs ∗ token γs` in place of `nodeCrashTok`, and `P.dirC` at `{ n with γs }`.
+  - Ruling (A), **applied by H7-walarm** (2026-12-09; proving-2 rebases onto it):
+    - `walBootR.law`'s pre also takes `walCrashTok a.W` and `walAreaInv a`; its post gains `walAreaInv a`.
+      The proof passes the token to `walStoreR_alloc`, which keeps it in the closed arm `walClosedK`.
+    - `compDiskI` holds `walCrashTok a.W ∗ walAreaInv a`; `compDiskF` holds `walAreaInv a` (no token: the closed arm
+      is `False` at a fresh `w`).
+    - `compKeep`/`compCode`/`compKeepX`/`compCodeX` hold `walAreaInv n.a` beside the WAL store; `compCrash_open`'s post
+      exports it, for `walRepR_closed_crashA`.
+    - The sources: `walInv_crash`'s `walCrashTok W'` (storage/wal/Crash.lean:301-318), `memberWal_crashBoot`
+      (MemberWalBoot.lean:43) and its `walBootCrash` (line 81), whose `walAreaOk` contains `walAreaInv`.
 
 `I_comp C cfg id P : MemberDiskI` (`Proof/github_com/.../dist/crash/robust/CompRealize.lean`, defs tier: it does not import
 the linking `SlotRealize`, whose `slotProto`/`slotDirOf` it copies as `compProto`/`compDirOf`). Over the WAL store

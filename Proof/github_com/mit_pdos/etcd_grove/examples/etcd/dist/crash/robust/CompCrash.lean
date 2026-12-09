@@ -61,13 +61,13 @@ theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
       memberCrash.memberClusterFacts C ∗
       ∃ (N : CompN) (n : CompRN GF), ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R⌝ ∗
         compMemOut (compX C id N.c) P.cl.C N.γwf N.c.γf ∗
-        (∃ w : WalAbs, walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf w) ∗
+        (∃ w : WalAbs, walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf w) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
         (∃ (d : DataAbs) (ph : DataPh), dataBodyAt N.c P.cl n.g d ph) ∗ dataH N.c P.cl n.g ∗
         P.srvK L N n.γs ∗ token (GF := GF) n.γs := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iintro Hk Hlc #Hcr
   iunfold compKeep at Hk
-  icases Hk with ⟨#Hcf, %N, %n, %γt, %γtw, %γtm, %hN, #Hds, Htd, #Hws, Htw, Hmi, Htm, Hsk, Hts⟩
+  icases Hk with ⟨#Hcf, %N, %n, %γt, %γtw, %γtm, %hN, #Hds, Htd, #Hws, #Hai, Htw, Hmi, Htm, Hsk, Hts⟩
   -- the member invariant (one credit)
   iunfold memberInvR at Hmi
   imod inv_acc CoPset.subseteq_top $$ Hmi with ⟨Hi, Hclose⟩
@@ -122,6 +122,8 @@ theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   · iexact HM
   isplitl [HW]
   · iexact HW
+  isplitr
+  · iexact Hai
   isplitl [HD]
   · iexact HD
   isplitr

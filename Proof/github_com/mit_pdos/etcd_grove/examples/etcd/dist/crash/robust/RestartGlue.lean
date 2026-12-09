@@ -98,7 +98,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   iunfold server.MainLogger.nsStepC
   iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
   iunfold compCodeX at Hcode
-  icases Hcode with ⟨%N, %n, %γt, %γtw, %r, %dsd, %ρ, %E₀, %hpure, #Hdst, #Hwst, Hdir, #Hsrl, Hids, Hkv⟩
+  icases Hcode with ⟨%N, %n, %γt, %γtw, %r, %dsd, %ρ, %E₀, %hpure, #Hdst, #Hwst, #Hai, Hdir, #Hsrl, Hids, Hkv⟩
   obtain ⟨hNdd, hsd, hnm, hmode, hraft, hrau⟩ := hpure
   cases dsd with
   | fresh cs => exact absurd hsd (by simp [slotDirOf])
