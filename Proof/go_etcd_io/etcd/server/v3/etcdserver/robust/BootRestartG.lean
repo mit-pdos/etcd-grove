@@ -93,12 +93,15 @@ def bootRestartG.anyNet : http.HttpNet GF where
 
 /-- **The WAL's files form `bootstrapBackend` carries** (`specRestartAtM`'s `Fw`, lead's decision): code's witness at
 the pre-open phase `o0`, the lent rows (`Sl`, persistent) and the WAL files' code-held part; the open's frame `Q` is
-ignored (the WAL and the data are separate components), so the two frame conversions are identities.
+ignored (the WAL and the data are separate components), so the two frame conversions are identities. (WAL3, round 2)
+Pinned at the lens's area, ids, read and history (`a0 id0 cid0 σ0 Hs0`): `specRestartAtM` quantifies them, and
+`ValidSnapshotEntries`' result is about the files of that history only.
 `ValidSnapshotEntries` reads the WAL through it (`wal.ValidSnapshotEntries.specFilesAt` at this form: the store's
 instance, not this file's). -/
-def bootFwL {Ph : Type} (Wt : Ph → IProp GF) (Sl : IProp GF) (o0 : Ph) :
+def bootFwL {Ph : Type} (Wt : Ph → IProp GF) (Sl : IProp GF) (o0 : Ph) (a0 : WalA GF) (id0 cid0 : w64)
+    (σ0 : StorContents) (Hs0 : WalHist) :
     IProp GF → WalA GF → w64 → w64 → StorContents → WalHist → IProp GF :=
-  fun _ a _ _ _ _ => iprop(Wt o0 ∗ Sl ∗ walFilesH a)
+  fun _ a id cid σ Hs => iprop(⌜a = a0 ∧ id = id0 ∧ cid = cid0 ∧ σ = σ0 ∧ Hs = Hs0⌝ ∗ Wt o0 ∗ Sl ∗ walFilesH a)
 
 /-- **The backend path's row of the restart's record** at the open's tag `t` (`bootOkRK`'s `Hpath`, word for word):
 plain the whole claim, crash mode code's half (`srvRowShare`) in some directory. -/
@@ -236,7 +239,8 @@ returned a backend whose snapshot is above the files' base pair (the files torn)
 return (plain: `bootstrapWALFromSnapshot.specTorn`, `openWALFromSnapshot` `Fatal`s on the torn incarnation). Stated at
 the torn form `FwT` the theorems take; `IsDirWriteable` before it on the same form (`bootstrapWalDirWriteable.spec`'s
 lent analogue, on the lent files `FwT` lends). A hypothesis of both cases (when `nt` is false); the store's instance is the WAL helper's. -/
-def bootRestartG.tornTail.law {Ph : Type} (Wt : Ph → IProp GF) (Sl : IProp GF) (o0 : Ph)
+def bootRestartG.tornTail.law {Ph : Type} (Wt : Ph → IProp GF) (Sl : IProp GF) (o0 : Ph) (a0 : WalA GF)
+    (id0 cid0 : w64) (σ0 : StorContents) (Hs0 : WalHist)
     (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) : Prop :=
   ∀ [go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bp : Loc)
     (bb : bootstrappedBackend) (so : Option SnapC) (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
@@ -244,8 +248,8 @@ def bootRestartG.tornTail.law {Ph : Type} (Wt : Ph → IProp GF) (Sl : IProp GF)
   cfg.UnsafeNoFsync' = false → a.dir = cfg.DedicatedWALDir' → a.dir ≠ [] →
   WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
   snapPairOf (so.map SnapC.model) ≠ basePair σ →
-  (FwT a id cid σ Hs ⊢ bootFwL Wt Sl o0 iprop(True) a id cid σ Hs ∗
-    (bootFwL Wt Sl o0 iprop(True) a id cid σ Hs -∗ FwT a id cid σ Hs)) ∧
+  (FwT a id cid σ Hs ⊢ bootFwL Wt Sl o0 a0 id0 cid0 σ0 Hs0 iprop(True) a id cid σ Hs ∗
+    (bootFwL Wt Sl o0 a0 id0 cid0 σ0 Hs0 iprop(True) a id cid σ Hs -∗ FwT a id cid σ Hs)) ∧
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       bp ↦ bb ∗ snapOptCC bb.snapshot' (DFrac.own 1) so ∗ FwT a id cid σ Hs ∗ walAreaHeld a qp }}
     (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bp))
@@ -660,8 +664,6 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     {RPh : Type} [LE RPh] [Std.IsPreorder RPh] (Nk : Namespace) (Wt RowsT RowsP : RPh → IProp GF)
     (Sl : IProp GF) [Persistent Sl] (o0 o1 : RPh) (iw : Nat)
     (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
-    (hBack : ∀ x, bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt (bootFwL Wt Sl o0) FwT (Ph x) (Tk x))
-    (hTT : nt = false → bootRestartG.tornTail.law (GF := GF) (hG := hG) Wt Sl o0 FwT)
     [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ps : List w64)
     (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
@@ -671,6 +673,9 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     (PostW : Loc → IProp GF) (PostH : WalH GF → IProp GF)
     (hL : bootRestartG.lens (GF := GF) (hG := hG) Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 PostW)
     (hPostW : ∀ w, PostW w ⊢ bootWalPostG cfg a id cid σ Hs PostH w)
+    (hBack : ∀ x, bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt (bootFwL Wt Sl o0 a id cid σ Hs) FwT
+      (Ph x) (Tk x))
+    (hTT : nt = false → bootRestartG.tornTail.law (GF := GF) (hG := hG) Wt Sl o0 a id cid σ Hs FwT)
     -- the backend's open mode (`specRestartAtM`'s parameters) and the kept open's path law's rest
     (Fx : IProp GF) (md0 : BModeF HasLC.hasLC GF) (i0 : Fs.Ino) (Qu0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (Qc0 Qs Kp Qk : IProp GF) (c2 : Qp) (s2 : Option Qp)
@@ -913,8 +918,8 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     have : σ.b = uint.nat σ.base.index' := rfl
     simp only [uint.nat] at this Hbi
     word
-  ihave HFw : bootFwL Wt Sl o0 (openFrameM (BModeF.crash KB0 IC0 Out0 gic0 gout0 γt0 hlc0 hKB0) Qc0) a id cid σ Hs $$ [Hw Hfh]
-  · iunfold bootFwL; iframe Hw Hfh HSl
+  ihave HFw : bootFwL Wt Sl o0 a id cid σ Hs (openFrameM (BModeF.crash KB0 IC0 Out0 gic0 gout0 γt0 hlc0 hKB0) Qc0) a id cid σ Hs $$ [Hw Hfh]
+  · iunfold bootFwL; iframe Hw Hfh HSl; try (ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
   wp_apply (hBack x cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) D (σ.base.index', W64 0) iprop(True) Rk Lk Ir
       Fx (BModeF.crash KB0 IC0 Out0 gic0 gout0 γt0 hlc0 hKB0) i0 Qu0 Qc0 Qs Kp c2 s2 bmJ QuJ QcJ QrJ
       Hlen Hcok Hwb Hdb (fun h => ⟨imageRestAt_ne_empty HI, Hwd, Hsot h⟩) hfr hExFx)
@@ -958,7 +963,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
       Hcok.2.2.2.2.2.2 Hadir' Hdne Hia Hca Hpf hne
     icases hTF $$ Htorn with ⟨Hfw, Htorn⟩
     iunfold bootFwL at Hfw
-    icases Hfw with ⟨Hw, -, Hfh⟩
+    icases Hfw with ⟨-, Hw, -, Hfh⟩
     wp_auto
     -- (14) `fileutil.IsDirWriteable(cfg.WALDir())` on the lent files
     wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD4
@@ -990,7 +995,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     wp_apply hC.hInfo
     · iexact Hzlg
     ihave Htorn := Htorn $$ [Hw Hfh]
-    · iunfold bootFwL; iframe Hw Hfh HSl
+    · iunfold bootFwL; iframe Hw Hfh HSl; try (ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
     wp_apply hTW $$ [Hbk Hsnap Htorn Harea] as %bw %e Hf
     · simp only [snapOptCC]
       iframe Hbk Hsnap Htorn Harea; iframe #
@@ -1033,7 +1038,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HmetaSnap HhkAt Hbfile
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
   iunfold bootFwL at HFw
-  icases HFw with ⟨Hw, -, Hfh⟩
+  icases HFw with ⟨-, Hw, -, Hfh⟩
   wp_auto
   -- (14) `fileutil.IsDirWriteable(cfg.WALDir())` on the lent files
   wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD4
@@ -1277,8 +1282,6 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     {RPh : Type} [LE RPh] [Std.IsPreorder RPh] (Nk : Namespace) (Wt RowsT RowsP : RPh → IProp GF)
     (Sl : IProp GF) [Persistent Sl] (o0 o1 : RPh) (iw : Nat)
     (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
-    (hBack : ∀ x, bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt (bootFwL Wt Sl o0) FwT (Ph x) (Tk x))
-    (hTT : nt = false → bootRestartG.tornTail.law (GF := GF) (hG := hG) Wt Sl o0 FwT)
     [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ps : List w64)
     (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
@@ -1288,6 +1291,9 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     (PostW : Loc → IProp GF) (PostH : WalH GF → IProp GF)
     (hL : bootRestartG.lens (GF := GF) (hG := hG) Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 PostW)
     (hPostW : ∀ w, PostW w ⊢ bootWalPostG cfg a id cid σ Hs PostH w)
+    (hBack : ∀ x, bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt (bootFwL Wt Sl o0 a id cid σ Hs) FwT
+      (Ph x) (Tk x))
+    (hTT : nt = false → bootRestartG.tornTail.law (GF := GF) (hG := hG) Wt Sl o0 a id cid σ Hs FwT)
     (Fx : IProp GF) (md0 : BModeF HasLC.hasLC GF) (i0 : Fs.Ino) (Qu0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (Qc0 Qs Kp Qk : IProp GF) (c2 : Qp) (s2 : Option Qp)
     (bmJ : w64 → Data → Fs.Ino → BModeF HasLC.hasLC GF) (QuJ QcJ : w64 → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
@@ -1533,8 +1539,8 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
       wp_join_done
   -- (12) `bootstrapBackend(cfg, true)` in the open mode, the WAL's files form `bootFwL`: the skip arm
   have Hms : metaIs Ds (σ.base.index', metaTermOf Ds) := imageRestAt_metaIs HI
-  ihave HFw : bootFwL Wt Sl o0 (openFrameM md0 Qc0) a id cid σ Hs $$ [Hw Hfh]
-  · iunfold bootFwL; iframe Hw Hfh HSl
+  ihave HFw : bootFwL Wt Sl o0 a id cid σ Hs (openFrameM md0 Qc0) a id cid σ Hs $$ [Hw Hfh]
+  · iunfold bootFwL; iframe Hw Hfh HSl; try (ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
   wp_apply (hBack x cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) Ds (σ.base.index', metaTermOf Ds) R' Rk Lk Ir
       Fx md0 i0 Qu0 Qc0 Qs Kp c2 s2 bmJ QuJ QcJ QrJ
       Hlen Hcok Hwb Hdb (fun _ => ⟨HDne, Hwd, Hso⟩) hfr hExFx)
@@ -1580,7 +1586,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
       Hcok.2.2.2.2.2.2 Hadir' Hdne Hia Hca Hpf hne
     icases hTF $$ Htorn with ⟨Hfw, Htorn⟩
     iunfold bootFwL at Hfw
-    icases Hfw with ⟨Hw, -, Hfh⟩
+    icases Hfw with ⟨-, Hw, -, Hfh⟩
     wp_auto
     -- (14) `fileutil.IsDirWriteable(cfg.WALDir())` on the lent files
     wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD4
@@ -1612,7 +1618,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     wp_apply hC.hInfo
     · iexact Hzlg
     ihave Htorn := Htorn $$ [Hw Hfh]
-    · iunfold bootFwL; iframe Hw Hfh HSl
+    · iunfold bootFwL; iframe Hw Hfh HSl; try (ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
     wp_apply hTW $$ [Hbk Hsnap Htorn Harea] as %bw %e Hf
     · simp only [snapOptCC]
       iframe Hbk Hsnap Htorn Harea; iframe #
@@ -1656,7 +1662,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HmetaSnap HhkAt Hbfile
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
   iunfold bootFwL at HFw
-  icases HFw with ⟨Hw, -, Hfh⟩
+  icases HFw with ⟨-, Hw, -, Hfh⟩
   wp_auto
   -- (14) `fileutil.IsDirWriteable(cfg.WALDir())` on the lent files
   wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD4
