@@ -19,15 +19,16 @@ realization M3 moves theorem A' to. Definitions only: its laws are in `CompLaws.
 * `proto`: as `I_slot`'s (R1-slot (a)): raft's durable state at `init` / `w.S`, the vacancy, the snapshot map at
   `.fresh`, the registry at `γm` (`slotProto`, from the defs
   module `SlotDefs`, which `SlotRealize` also imports).
-* `keep γm L`: the cluster's facts, the running generation's stores (`isDataStore`, `walStore` over `walRepR a γk γhw`,
-  P-C1: a restart's WAL representation at the generation's area, closed or open) with their
-  crash tokens, the member invariant `memberInvR` (`compX`) with its crash token, and raft's arm crash token.
+* `keep γm L`: the cluster's facts, the running generation's stores at their names `n : CompRN` (`isDataStore`,
+  `walStore` over `walRepR n.a n.γk n.γhw`, P-C1: a restart's WAL representation at the generation's area, closed or open,
+  with the lifecycle half `compWalLife`) with their crash tokens, the member invariant `memberInvR` (`compX`) with its
+  crash token, and the run's keep slot `P.srvK` (raft's durability, the WAL area's keep, raft's arm crash token).
 * `code γm L ds`: `slotCode`'s shape at the component handles: the two stores, and the data directory's custody over
   them (`CompP.dirC`: a new `SrvCustody` mode, M3/M4, a parameter until it exists), raft's log invariant, the request
   ids and the KV member, at request names agreeing with the cluster's.
 
 Parameters (`CompP`): the client's data payload and certificates (`DataCl`), which WAL area is the member's at a
-generation (`walA`), and the custody `dirC`. Provisional points are listed in `SCAFFOLD.md`, "I_comp".
+generation (`walA`), the custody `dirC` over the stores' names `CompRN`, and the run's keep slot `srvK`. Provisional points are listed in `SCAFFOLD.md`, "I_comp".
 
 Defs tier: definitions only.
 -/
@@ -54,6 +55,7 @@ namespace Robust
 
 open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 open Perennial.EtcdGrove.Robust (walRepR MemberDur DiskImage WalAbs DataAbs WalFresh DbFresh CoupleCtx phaseOk absOf
+  WalMeta
   DataN DataCl DataG walRepC walRep walStore walStoreN walSaved dataFresh dataBorn dataBornCertsAt
   dataIdle dataCarry isDataStore)
 
@@ -69,14 +71,31 @@ structure CompN where
   c : DataN
   γwf : GName
 
-/-- **The member's parameters of the components**: the data component's client (its payload on the backend's data,
-the received images' certificate, the removal fact, the consistent index, the lifecycle context), the WAL area of a
-generation (which `WalA` is the member's at `L`: its directory and roots), and the data directory's custody over the
-stores that `NewServer` takes (a new `SrvCustody` mode, M3/M4). -/
+/-- **The stores' names of a generation** (P-C2, coordinator-approved 2026-12-09; was `RestartComp.lean`'s): the WAL
+area `a`, the WAL store's abstract-state name `γw`, the restart store's pins `γk` and the handle's one-shot `γhw`
+(`walStoreR_alloc`), code's restart phase `o` (M4-A's), the data store's generation names `g`, and (P-C2 rev. 2) the
+run's keep slot's name `γs` (`CompP.srvK`). -/
+structure CompRN (GF : BundledGFunctors) where
+  a : WalA GF
+  γw : GName
+  γk : GName
+  γhw : GName
+  o : Perennial.EtcdGrove.Robust.WalRPh
+  g : DataG
+  γs : GName
+
+/-- **The member's parameters of the components**: the data component's client (`cl`), the WAL area of a generation
+(`walA`), the data directory's custody over the stores at their names `n` that `NewServer` takes (`dirC`, P-C2), and
+(I_comp_crash, lead-approved 2026-12-09) **the run's keep slot** `srvK`: what the custody leaves for a crash of the
+running generation. Raft's durability (`rnDurInvK` with its crash tokens) and the WAL area's keep (`walInv`) are
+allocated inside `NewServer` (`newRaftNode`, `wal.Open`), after (2) fixed `keep`, so `keep` holds them through this
+slot (at the name `n.γs`, with its token in `keep`), as `I_slot`'s `srvKeepInv` does; its crash law is `compSrvCrash.law` (`CompLaws.lean`), discharged by whoever
+instantiates the custody (proving-2's `CompRN`/`compK`). -/
 structure CompP (GF : BundledGFunctors) where
   cl : DataCl GF
   walA : GooseLocalGS GF → WalA GF → Prop
-  dirC : GooseLocalGS GF → CompN → ReqNames → DirState → IProp GF
+  dirC : GooseLocalGS GF → CompN → CompRN GF → ReqNames → DirState → IProp GF
+  srvK : GooseLocalGS GF → CompN → GName → IProp GF
 
 end params
 
@@ -175,14 +194,28 @@ theorem compRestI_split (C : MemberCl) (id : w64) (γm : GName) (σ : StorConten
 /-- **The components' exports to the member invariant** (`CompExports`, coupling revision §§3.1-3.2): the WAL's
 lifecycle (`walFresh`, `walSaved`), the data's (`dataFresh`, `dataBorn`), the born state's data-side certificates
 (`dataBornCertsAt` at some snapshot index: provisional, the WAL side is to supply the index the first `Save`'s records
-name), and raft's initial durable state for a member not born. -/
+name), and raft's initial durable state for a member not born with its (empty) snapshot map (I_comp_crash: a
+crash of a member not born gives `slotProtoF`'s map back from here). -/
 def compX (C : MemberCl) (id : w64) (c : DataN) : CompExports GF where
   walFresh γ q k := Perennial.EtcdGrove.Robust.walFresh γ q k
   walSaved γ md := walSaved γ md
   dataFresh γ q b := dataFresh γ q b
   dataBorn γ := dataBorn γ
   bornCerts _ _ := iprop(∃ j : w64, dataBornCertsAt c.γd c.γix j)
-  unborn := raftState C.γ.cl id RaftState.init
+  unborn := iprop(raftState C.γ.cl id RaftState.init ∗
+    ∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit))
+
+/-- **The WAL store's lifecycle half against its abstract state** (I_comp_crash (b), lead-approved 2026-12-09): the
+store's half of `walFresh` at the phase `w.fresh?` names, or, once born, the persistent `walSaved`. It rides the WAL
+store's representation in `keep`/`code` (`walRepR … w ∗ compWalLife γwf w`), so an update of the store's `w` that moves
+the phase (`Create`, the first `Save`'s write, its sync: n4b's ops) moves this half in the same update (`walFresh_update`,
+`walFresh_birth`), and a crash reads the member's lifecycle off the store's state. -/
+def compWalLife (γwf : GName) (w : WalAbs) : IProp GF :=
+  iprop((∃ k : WalFresh, ⌜w.fresh? = some k⌝ ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k) ∨
+    (∃ md : WalMeta, ⌜w.born⌝ ∗ walSaved γwf md))
+
+instance compWalLife_timeless (γwf : GName) (w : WalAbs) : Timeless (compWalLife (GF := GF) γwf w) := by
+  unfold compWalLife Perennial.EtcdGrove.Robust.walFresh walSaved; infer_instance
 
 end split
 
@@ -226,22 +259,23 @@ def compDisk (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   | .fresh => compDiskF C cfg id P L
   | .image ws => compDiskI C cfg id P γm L ws
 
-/-- **The keep**: the cluster's facts, and the running generation's stores with their crash tokens (the data store
-`isDataStore` at the generation's pins `g`, the WAL store `walStore` over `walRepR a γk γhw` at the generation's area `a`
-(P-C1: closed, or open at the handle the one-shot `γhw` names; a restart boot has no handle yet)), the member
-invariant with its crash token, and raft's arm crash token (a crash gives the vacancy back, `nodeCrash`).
-Provisional: `keep` and `code` name the stores separately (both `∃`); M3 ties them (a pin at `γm`). -/
+/-- **The keep**: the cluster's facts, and the running generation's stores at their names `n` (P-C2) with their crash
+tokens (the data store `isDataStore` at `n.g`, the WAL store `walStore` at `n.γw` over `walRepR n.a n.γk n.γhw` (P-C1:
+closed, or open at the handle the one-shot `γhw` names) with the store's lifecycle half `compWalLife`), the member
+invariant with its crash token, and the run's keep slot `P.srvK` at `n.γs` with its token (raft's durability and the WAL area's keep, which
+`NewServer` allocates; the raft arm's crash token is in its arms, since raft's `νk.x` must be the one inside
+`srvDurKeep`). Provisional: `keep` and `code` name the stores separately (both `∃`); M3 ties them (a pin at `γm`). -/
 def compKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF)
     (γm : GName) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(memberCrash.memberClusterFacts C ∗
-    ∃ (N : CompN) (g : DataG) (a : WalA GF) (γk γhw γwa γt γtw γtm : GName) (x : CrashNames),
-      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a⌝ ∗
-      isDataStore N.c P.cl g γt ∗ token (GF := GF) γt ∗
-      walStore (L := atCtx L) walStoreN γwa (walRepR a γk γhw) (token (GF := GF) γtw) ∗
-        token (GF := GF) γtw ∗
+    ∃ (N : CompN) (n : CompRN GF) (γt γtw γtm : GName),
+      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a⌝ ∗
+      isDataStore N.c P.cl n.g γt ∗ token (GF := GF) γt ∗
+      walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf w))
+        (token (GF := GF) γtw) ∗ token (GF := GF) γtw ∗
       memberInvR (compX C id N.c) P.cl.C N.γwf N.c.γf γtm ∗ token (GF := GF) γtm ∗
-      nodeCrashTok C.γ.cl id x)
+      P.srvK L N n.γs ∗ token (GF := GF) n.γs)
 
 /-- **The boot program's side** (`slotCode`'s shape at the component handles): the two stores, the data directory's
 custody over them (`P.dirC`), raft's log invariant, the request ids and the KV member, at request names whose KV names
@@ -249,12 +283,13 @@ agree with the cluster's, raft's names the member's (at the registry `r`), auth 
 def compCode (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF)
     (γm : GName) (L : GooseLocalGS GF) (ds : MemberDur) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  iprop(∃ (N : CompN) (g : DataG) (a : WalA GF) (γk γhw γwa γt γtw r : GName) (dsd : DirState)
-      (ρ : ReqNames) (E₀ : apply.AEnv GF),
+  iprop(∃ (N : CompN) (n : CompRN GF) (γt γtw r : GName) (dsd : DirState) (ρ : ReqNames) (E₀ : apply.AEnv GF),
     ⌜N.c.dd = cfg.DataDir' ∧ slotDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
       ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
-    isDataStore N.c P.cl g γt ∗ walStore (L := atCtx L) walStoreN γwa (walRepR a γk γhw) (token (GF := GF) γtw) ∗
-    P.dirC L N ρ dsd ∗
+    isDataStore N.c P.cl n.g γt ∗
+    walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf w))
+      (token (GF := GF) γtw) ∗
+    P.dirC L N n ρ dsd ∗
     srvRaftLogInv ρ.rd.raft ∗ srvReqIds ρ E₀ id ∗ MemberDir.kvMember ρ E₀)
 
 /-- **The components as a member-disk interface.** -/
