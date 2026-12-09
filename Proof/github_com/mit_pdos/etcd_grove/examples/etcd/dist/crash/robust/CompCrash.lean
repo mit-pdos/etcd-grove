@@ -17,6 +17,8 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRealize
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalReads
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalBornCrash
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberWalBoot
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.TreeSplitK
 
 @[expose] public section
 
@@ -227,6 +229,156 @@ theorem compCrash_walOpen (a : WalA GF) (γk γhw : GName) (h : WalH GF) (ha : h
     iframe Hcw Hrep Hu Hc
 
 end life
+
+section tree
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [Sf : ExtSemantics Fs.fsExt] [Of : Fs.FsSemOk] [Hf : HasExt Fs.fsExt]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **The file system's crash for the components** (plan lemma 2): from the run's WAL keep `srvWalKeep h` (arms (i) and
+(ii) of `compSrvCrash.law`), the crash, the next generation's `osInv` and the crash rest, and the data directory's durable
+spine `jd/member/snap` to `J` (the born body's, `dataBodyAt`'s `.moved`/`.run`/`.ropen`/`.ren` arms): the WAL's crash view
+at new names `W'` with its lock token and the WAL directory's whole call permission (`compCrash_walOpen`'s inputs, at
+`L'`), and everything `dataBodyCrashAt` takes (DataRep.lean): the next generation's shared invariant at `c.R`, the whole
+claims on every directory outside the WAL area but the snapshot directory (`Js`, covering `jd` and `jm`), `snapDirKept`
+(from the spine), `dataSnapNew` at its directory arm (`J`'s whole claim, `osInv` and the snapshot path's whole call
+permission), its pure premises, and the crash rest with the WAL area's files taken, switched. The geometry (`hcR`, `hd`,
+`hne`, `hr`, `hia`, `hsd`) and the file system's context `hfs` are premises: see the report (where `I_comp_crash` gets
+them). Built from `memberWal_crashBoot` (the WAL area's crash and the tree's), `spine_bootRest` and `osCallPerms_two`, as
+`treeSplitKW` but with the snapshot directory's claim left whole (n2os's reshape of `dataSnapNew`). -/
+theorem compCrash_tree (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf)
+    (Q : Fs.OsState → Fs.OsState → Prop) (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist)
+    (c : Perennial.EtcdGrove.Robust.DataN) (jd J : Fs.Ino) (hcR : c.R = h.R) (hd : (c.dd, jd) ∈ h.R)
+    (hne : c.dd ≠ h.r) (hr : (h.r, h.jr) ∈ h.R) (hia : WalFs.InArea h.r h.dir go!"wal")
+    (hsd : config.snapDirOf c.dd = Fs.joinPath c.dd [go!"member", go!"snap"])
+    (hfs : ∃ cx, backend.theFs GF = some cx)
+    (hrb : ReceiptBoundLe GF (2 ^ 62)) (henc : ∀ hs, (walSrvMr.encState hs).length < 2 ^ 32) :
+    ⊢ srvWalKeep (hG := ⟨G, atCtx L⟩) h -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
+      Fs.osInv (L := atCtx L') -∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
+      osSpineDur (hG := ⟨G, atCtx L⟩) jd [go!"member", go!"snap"] J ={⊤}=∗
+      ∃ (W' : WalFs.WalGS GF) (D' Js : List Fs.Ino),
+        (letI := h.ext; letI := h.semOk; letI := h.has;
+          iprop(WalFs.walCrashWal h.W W' ∗ WalFs.walUnlockedTok (W := W') ∗
+            Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.dir) 1)) ∗
+        Fs.osSharedInv (L := atCtx L') c.R ∗
+        ([∗list] j ∈ Js, Fs.osNames (L := atCtx L') j (.except []) (DFrac.own 1) (Fs.namesOf V' j (.except []))) ∗
+        snapCrash.snapDirKept (hG := ⟨G, atCtx L⟩) c.R V' (config.snapDirOf c.dd) ∗
+        Perennial.EtcdGrove.Robust.dataSnapNew L' c V' ∗
+        ⌜V'.2 = [] ∧ Fs.TreeWf c.R V'.now ∧
+          (∀ jd, (c.dd, jd) ∈ c.R → jd ∈ Js ∧ ∀ jm, V'.now.entry jd go!"member" = some (.dir jm) → jm ∈ Js) ∧
+          (∀ jd jm J, (c.dd, jd) ∈ c.R → V'.now.entry jd go!"member" = some (.dir jm) →
+            V'.now.entry jm go!"snap" = some (.dir J) → Fs.lookupH c.R V' (config.snapDirOf c.dd) = some (.dir J)) ∧
+          (∀ jd, (c.dd, jd) ∈ c.R → ∀ i ∈ D' ++ [], ∀ j b, WalFs.TDesc V'.now jd j →
+            V'.now.entry j b ≠ some (.file i))⌝ ∗
+        Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) (D' ++ []) true V' := by
+  obtain ⟨cx, hcx⟩ := hfs
+  have hcS : cx.S = Sf := cx.has.sem_eq.symm.trans Hf.sem_eq
+  have hnf : @Fs.FsNoErrAll Sf := hcS ▸ cx.ne
+  have hfsA := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := hnf)
+  have hkept : snapCrash.snapDirKept (hG := ⟨G, atCtx L⟩) c.R V' (config.snapDirOf c.dd) =
+      snapCrash.snapDirKeptF (hG := ⟨G, atCtx L⟩) c.R V' (config.snapDirOf c.dd) :=
+    backend.onFs_some hfsA _
+  rw [hkept]
+  obtain ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γ, md, γh⟩ := h
+  simp only at hext hcR hd hne hr hia ⊢
+  subst hext
+  iintro Hk #Hcr #Hos Hrest #Hsp
+  iunfold srvWalKeep at Hk
+  icases Hk with ⟨Hwi, Hwt, #Hsh⟩
+  imod Fs.osSharedInv_rootsOk (L := atCtx L) R (E := ⊤) (by simp) $$ Hsh with %hRok
+  imod memberCrash.osSpineDur_crash Q (atCtx L) (atCtx L') [] false V' R ⊤ (by simp) [go!"member", go!"snap"] jd J
+    $$ Hsh Hrest Hsp with ⟨%hw, Hrest⟩
+  obtain ⟨jm, h1, h2⟩ := memberCrash.walk_two hw
+  ihave #Hpd : osPathDur (hG := ⟨G, atCtx L⟩) R (config.snapDirOf c.dd) J $$ []
+  · iunfold osPathDur
+    iexists c.dd, jd, [go!"member", go!"snap"]
+    isplitr
+    · ipureintro
+      refine ⟨hRok, hd, ?_, hsd⟩
+      intro c' hc
+      simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hc
+      rcases hc with rfl | rfl
+      · exact memberCrash.nameOk_member
+      · exact bootSnap.nameOk_snap
+    iexact Hsp
+  imod memberCrash.osPathDur_lookup Q (atCtx L) (atCtx L') [] false V' R ⊤ (by simp) _ J $$ Hsh Hrest Hpd
+    with ⟨%hJ, Hrest⟩
+  ihave #Hkr := memberCrash.snapDirKeptR_of (atCtx L) R V' _ J hJ $$ Hpd
+  imod memberCrash.memberWal_crashBoot L L'
+      ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γ, md, γh⟩ Q hQ V' []
+      (by simp) hr hrb henc ⊤ (by simp) (by simp) $$ [Hwi Hwt] Hcr Hos Hrest
+    with ⟨%W', %D', Hcw, Hu, -, -, -, -, Hall, #Hsh', -, Hperms, %hp, Hrest⟩
+  · iunfold srvWalKeep
+    isplitl [Hwi]; · iexact Hwi
+    isplitl [Hwt]; · iexact Hwt
+    iexact Hsh
+  obtain ⟨-, hwf, hV2, hD'⟩ := hp
+  have hjne : jd ≠ jr := by
+    intro e; subst e
+    exact hne (congrArg Prod.fst (FromMathlib.inj_on_of_nodup_map hRok.2.1 hd hr rfl))
+  obtain ⟨hb1, hb2, hb3⟩ := crashK.spine_bootRest hwf hr hd hjne h1 h2
+  obtain ⟨-, -, -, -, hdJ, hmJ⟩ := memberCrash.spineDirs hwf hd h1 h2
+  icases (BigSepL.bigSepL_perm (List.perm_cons_erase hb3)).1 $$ Hall with ⟨HJ, HJs⟩
+  icases memberCrash.osCallPerms_two (hG := ⟨G, atCtx L'⟩) R c.dd r (config.snapDirOf c.dd) r jd jr hRok hd hr hne
+    (by rw [hsd]; exact Fs.isUnder_joinPath _ _) (.inl rfl) $$ Hperms with ⟨Hcs, Hcw'⟩
+  have hk := memberCrash.walDir_callKey R r dir jr hRok hr hia
+  imodintro
+  iexists W', D', (WalFs.bootRest V'.now jr).erase J
+  isplitl [Hcw Hu Hcw']
+  · isplitl [Hcw]; · iexact Hcw
+    isplitl [Hu]; · iexact Hu
+    rw [hk]; iexact Hcw'
+  rw [hcR]
+  isplitr; · iexact Hsh'
+  isplitl [HJs]; · iexact HJs
+  isplitr
+  · iunfold snapCrash.snapDirKeptF; iunfold memberCrash.snapDirKeptR at Hkr; iexact Hkr
+  isplitl [HJ Hcs]
+  · simp only [Perennial.EtcdGrove.Robust.dataSnapNew, Perennial.EtcdGrove.Robust.dataSnapOwnJ]
+    iright
+    iexists J
+    isplitr; · ipureintro; rw [← hcR]; exact hJ
+    isplitl [Hcs]
+    · isplitr; · iexact Hos
+      rw [← hcR]; iexact Hcs
+    iexact HJ
+  isplitr
+  · ipureintro
+    have hroot : ∀ jd', (c.dd, jd') ∈ R → jd' = jd := fun jd' h' =>
+      congrArg Prod.snd (FromMathlib.inj_on_of_nodup_map hRok.1 h' hd rfl)
+    refine ⟨hV2, hwf, ?_, ?_, ?_⟩
+    · intro jd' hjd'
+      obtain rfl := hroot jd' hjd'
+      refine ⟨(List.mem_erase_of_ne hdJ).2 hb1, fun jm' h1' => ?_⟩
+      rw [h1] at h1'
+      simp only [Option.some.injEq, Fs.Node.dir.injEq] at h1'
+      subst h1'
+      exact (List.mem_erase_of_ne hmJ).2 hb2
+    · intro jd' jm' J' hjd' h1' h2'
+      obtain rfl := hroot jd' hjd'
+      rw [hsd]
+      unfold Fs.lookupH
+      rw [Fs.lookup_joinPath (st := Fs.Hist.st R V') hRok hd (cs := [go!"member", go!"snap"]) (by
+        intro c' hc
+        simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hc
+        rcases hc with rfl | rfl
+        · exact memberCrash.nameOk_member
+        · exact bootSnap.nameOk_snap)]
+      rw [Fs.histSt_tree]
+      simp only [Fs.walk, h1', h2']
+    · intro jd' hjd' i hi j b hdesc hx
+      obtain rfl := hroot jd' hjd'
+      rw [List.append_nil] at hi
+      obtain ⟨J0, b0, a0, he0, hj0⟩ := hD' i hi
+      obtain ⟨rfl, -⟩ := hwf.2.2.2.2 j b J0 b0 i hx he0
+      exact EtcdGrove.tDesc_two_roots hwf hr hd hjne hdesc (.step _ _ _ .refl hj0)
+  iexact Hrest
+
+end tree
 
 
 end Robust
