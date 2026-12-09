@@ -79,7 +79,7 @@ One entry per defect, newest first, in this format:
     the premise `↑walLentN ⊆ E` on the proof-internal WAL crash lemmas (`walRow_fresh_crash`, `memberWal_crashLeft(R)`,
     `memberAreas_crashLeftG(R)`; no theorem-A, `clusterStartDCC` or `TopLevelRobustness` statement reaches them,
     `logs/h7/n4b/walk3.log`).
-- **Amendment (l2): the lent arm only at `blank = false` (proposed, n4b, 2026-12-09; awaiting E).** Defect: with the
+- **Amendment (l2) = (o): the lent arm only at `blank = false` (n4b, 2026-12-09; decided).** Defect: with the
   approved else-branch `walNoSaveF0 h blank ∨ ∃ γl, walLentF h γl`, a crash of a row lent at `blank = true` must give
   `walNoSaveF h true` (the crash consumers `memberFirstCrashF0_law_holds`, `MemberFirstF0.lean:97`, and
   `memberFirstCrashF0e_law_holds`, `MemberFirstF0e.lean:116`, through `walNoSaveR_F`), at the data row's same
@@ -93,7 +93,7 @@ One entry per defect, newest first, in this format:
   ```
   `walRow_lend` takes `blank = false`; `walNoSaveR_F` becomes `walNoSaveR h blank e ={E}=∗ walNoSaveF h blank` with
   `↑walLentN ⊆ E` (proof-internal: its two uses are in `_law_holds` proofs whose law gives `|={⊤}=>`).
-  - **Decision.** Pending.
+  - **Decision.** Approved as (o), coordinator-E #84 7541221981.
 ## 2026-12-08: hNS H7 N8 rev. 8 (F2): `wal.Discard.spec`'s first update gives `walCleanI dir (ic+1)` (decided, coordinator-E #84 7533402654 (a))
 
 - **Spec.** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean:55-79`), `AU₁`.
