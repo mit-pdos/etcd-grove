@@ -50,6 +50,7 @@ public import Proof.k8s_io.apiserver.pkg.storage.etcd3.ErrOk
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.OptsOwn
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.SyncPages
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+import Proof.FloatToInt
 
 @[expose] public section
 
@@ -398,7 +399,7 @@ theorem watchChan.startWatching.wp_proof
       (try wp_auto)
       wp_apply wp_Seconds as %fl -
       (try wp_auto)
-      wp_apply wp_ArbitraryInt as %ai -
+      wp_apply wp_float64_to_int as %ai -
       (try wp_auto)
       wp_apply wp_TooLarge as %e ⟨-, %l, %st, %dv, %Hst, #Hl, -⟩
       obtain ⟨rfl, hst, -⟩ := Hst

@@ -34,6 +34,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopCensus
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopReadFacts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageNonEmpty
 public import Proof.go_etcd_io.raft.v3.DurableLogView
+import Proof.FloatToInt
 
 @[expose] public section
 
@@ -854,10 +855,10 @@ theorem NewServer.wp_proofRG
   wp_apply h22 $$ [$minTTL] as %secs minTTL
   wp_apply h23 as %ceil -
   (try wp_auto)
-  -- `int64(math.Ceil(...))`: Perennial's float-to-integer conversion, an arbitrary `int64`
+  -- `int64(math.Ceil(...))`: some `int64`, the truncation when it fits (`wp_float64_to_int64`, unused yet)
   -- (`Float64Semantics.convert_float64_to_integer`; until 2026-11-10 the repository's own
   -- `Float64ToInt64Semantics`, which contradicted it: premise fixes 1)
-  wp_apply wp_ArbitraryInt as %minTTLsecs -
+  wp_apply wp_float64_to_int64 as %minTTLsecs -
   (try wp_auto)
   ihave #Hfg' := Hfg
   iunfold isFeatureGate at Hfg'

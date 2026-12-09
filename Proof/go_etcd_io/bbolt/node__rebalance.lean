@@ -28,6 +28,7 @@ public import Proof.go_etcd_io.bbolt.Rebalance.RblColMat
 public import Proof.go_etcd_io.bbolt.Inv.MatReady
 public import Proof.go_etcd_io.bbolt.Rebalance.RblMgSel
 public import Proof.go_etcd_io.bbolt.Rebalance.RblLoans
+import Proof.FloatToInt
 
 @[expose] public section
 
@@ -249,7 +250,7 @@ theorem rebal_loeb
   try wp_auto
   wp_apply wp_float64_mul as %_ -
   (try wp_auto)
-  wp_apply wp_ArbitraryInt as %thr _
+  wp_apply wp_float64_to_int as %thr -
   ihave Hn : (n ↦ ({ rn.nv with unbalanced' := false } : node) : IProp GF)
     $$ [bucket isLeaf unbalanced spilled key pgid parent children inodes]
   · iapply typedPointsto_combine _ _ _ Hnn'

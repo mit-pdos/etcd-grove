@@ -29770,3 +29770,21 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Perennial.** Step 1's lemma (`{⧖m} string(b) {⧖(m + 2·len b + 2)}`), for step 3.
 - **Axioms.** None.
 - **Decision.** Pending: coordinator-E (the swap moves to step 3).
+## 2026-12-09 — `math.Ceil.spec` (local) restated as Perennial's exact value spec (branch `lease-ceilpin/2026-12-09`; #90 scope (β) part E, first half)
+
+- **Spec.** `math.Ceil.spec` (`Spec/math/Ceil.lean`, namespace `EtcdGrove`), proved by `Proof/math/Ceil.lean` as
+  `_root_.Perennial.math.wp_Ceil`. SpecPlan: no spec of `math.Ceil`.
+- **Defect.** The post was `True` (some `float64`): Perennial had no value spec for `math.Ceil`. Perennial `lean`
+  `277a05ad8` (branch `ceil-value-spec/2026-12-08`, landed through #91, 7541766194) strengthened its `math.Ceil.spec`
+  to the exact value, so the local restatement no longer matches the proof term (`Proof/math/Ceil.lean` stops
+  typechecking at the pin bump), and the lease proof's `minLeaseTTL ≤ ⌈minTTL/1s⌉` (part E's second half) needs the
+  value.
+- **Evidence.** Perennial's `Perennial/Spec/math/Ceil.lean` at `277a05ad8`; its proof `math.wp_Ceil` rests on Lean's
+  three axioms only (the landing report).
+- **Change (before → after).** Post `{{ (y : w64), RET #y; True }}` →
+  `{{ (y : w64), RET #y; ⌜ieee754.binary64.decode y = (ieee754.binary64.decode x).ceil⌝ }}` (Perennial's text; the pre
+  `isPkgInit pkg_id.math` unchanged). The one caller, `NewServer`/`NewServerR` (`wp_apply h23 as %ceil -`), drops the
+  post, unchanged (the conversion after it, `int64(...)`, now goes through `wp_float64_to_int64`: the bump's
+  new conversion rule, not this spec). `time.Duration.Seconds(_ptr).spec` (local, post `True`) stay as they are: Perennial's stronger
+  `Seconds` spec implies them, and `Seconds_ptr`'s caller is `NewServer`, part E's second half.
+- **Decision.** #90 part E (coordinator-E): restate with Perennial's exact spec.
