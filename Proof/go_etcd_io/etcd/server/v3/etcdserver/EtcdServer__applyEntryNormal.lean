@@ -371,6 +371,42 @@ local macro "hook_pre" X:term:max hid:term:max : tactic => `(tactic| (
   · iunfold apply.applyTok; iexact Hmr))
 
 set_option hygiene false in
+/-- `hook_pre` without the entry's target witness `HnxE` (the claim-skipped revocation's arm: no commit, the KV model kept). -/
+local macro "hook_pre_nonx" X:term:max hid:term:max : tactic => `(tactic| (
+  icases srvBeOwn_poolQ s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hpl, Hrt, HlhB, HubB, Hq, Hbo⟩
+  -- (the claim tie's ghost) the lease-primary applier's resource, lent (`srvLrOwn_lend`)
+  ihave ⟨Hlro, Hlrb⟩ := srvLrOwn_lend s γ ci TM E ρ γr dB Hd $$ HsrvL Hgr Hq
+  imod srvNxT_entry γ st γr ρ.lw E A m hiA hpre.2.1 hpre.2.2.1 $$ Hinv Hlp HAm HlhB Hst with ⟨HlhB, Hst, #HnxT⟩
+  ihave Hwt := srvWT_at E dB Hd $$ Hwt
+  ihave Hhk := bkToks_srv (Ch := srvApi.srvChan γ ρ.lw) (c := x.chain) (rq := rq) (log := x.log) true E dB Hd
+    (srvIds E (appliedTableM γr A).ids) $X
+    iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
+      ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
+        uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
+            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+    iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw)
+    iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
+      applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw) $$ [Hwt Hrt]
+  · iframe Hwt Hrt
+    simp only [↓reduceIte, mvcc.api.hookRun, if_neg HEnn]
+    rw [HEP, ← HEf]
+    isplitr
+    · iunfold hookSpec at Hhook
+      ihave #Hh := Hhook $$ %st %m.index %m.term %rt %b
+      imodintro
+      iintro %Φ !> ⟨HP, Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩ HΦ
+      iapply Hh $$ [HP Hst Happ Hrtm Hbe Hl] [Hu HΦ]
+      · iframe HP Hst Happ Hrtm Hbe Hl Hct; ipureintro; exact Hf
+      inext
+      iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl⟩
+      iapply HΦ
+      iframe Hdone Hst Happ Hrtm Hbe Hl Hu
+    · iapply (hookClose_srv γ TM γr ρ.lw E A m st ci b rt hiA hpre $hid) $$ Hinv Hlp HAm
+  ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
+  · iunfold apply.applyTok; iexact Hmr))
+
+set_option hygiene false in
 /-- `Trigger(id, ar)`'s premise in the mode `on`: every expectation registered under the entry's
 id is the proposer's `resultΨOn` of the entry's request, which the result meets. -/
 local macro "trig_on" : tactic => `(tactic| (
@@ -1207,7 +1243,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
     -- (d6 round (B) merge) the masked entry keeps the KV model (`skip_done_srv`'s identity fact)
     icases kvAppliedLOn_cert _ _ _ _ $$ Hka with ⟨Hka, -, %HkS⟩
     have hidK : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A := by
-      unfold kvModel kvFold; rw [← HkS, ← Hxl]
+      unfold kvModel; rw [← HkS, ← Hxl]
     have hiA : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1 := by omega
     iunfold srvFieldsAtM at Hfv
     icases Hfv with ⟨#Hlg, #Hlgnn, #Hw, #Hwok, %HE, %HEo, #Hhook, #Hlv, #Hlok, #Hfc, #Has, #Hcl,
@@ -1389,11 +1425,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           iunfold apply.certPreW
           iintro !> %oc %h
           exact absurd hsk h.2.1
-        -- (d6 round (B) merge) the hook at the skip's verdict: a close's outcome fact is refuted by the skip
-        have hidS : apply.closeOk x.chain rq x.log E.lg (srvIds E (appliedTableM γr A).ids) (fun oc => And (Not (apply.claimSkips (kvClaim γr.kv A) rq true)) (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids) oc)) x.log →
-            kvModel γr.kv (A ++ [m]) = kvModel γr.kv A := by
-          rintro ⟨oc, -, hX, -, -⟩; exact absurd hsk hX.1
-        hook_pre (fun oc => And (Not (apply.claimSkips (kvClaim γr.kv A) rq true)) (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids) oc)) hidS
+        -- (d6 round (B) merge) the hook at the KV verdict: the skip keeps the model (`hidK`)
+        hook_pre_nonx (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids)) (fun _ => hidK)
         ihave HKV := applyKV_kvOwnPre true E wn ua x (srvIds E (appliedTableM γr A).ids)
             iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
               ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
@@ -1497,7 +1530,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           (applyStepCl_prefix _ rq true x x' out Hstep0.1) $$ Hainv Hao HLv HkL with Hpre
         icases srvAppliedPre_log γr v m.index x'.log $$ Hpre with ⟨Hpre, #HLpre⟩
         ihave HKV : iprop(∃ (x'' : apply.ApplyKV) (out' : apply.ApplyOut) (sa'' : auth.AuthState),
-            srvApplyKVOn s E ρ.wait x'' sa'' ∗ ⌜entryStep (srvClaimM γr A) m true x x'' out'⌝ ∗
+            srvApplyKVOn s E ρ.wait γ ρ.lw x'' sa'' ∗ ⌜entryStep (srvClaimM γr A) m true x x'' out'⌝ ∗
             entryDelivered ρ.wait m ot out' ∗ srvAppliedPre γr v m.index x''.log ∗
             kvAppliedOn γr.raft γr.kv (A ++ [m]) x'' sa'' (kvLeases γr.kv (A ++ [m])) ∗ srvRestM E γr (A ++ [m]))
             $$ [HKV Hua Hbo HRD HRA HAR Hrdat Hpre Hka HRS Hclh]
@@ -1598,10 +1631,10 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
   -- state's log is the one before (the closes' and the skip's identity rows)
   icases kvAppliedLOn_cert _ _ _ _ $$ Hka with ⟨Hka, -, %HkE⟩
   have hKm : kvModel γr.kv (A ++ [m]) = (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1 := by
-    unfold kvModel kvFold; rw [← HkE]
+    unfold kvModel; rw [← HkE]
   have hidE : (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1 = x.log →
       kvModel γr.kv (A ++ [m]) = kvModel γr.kv A := fun h => by
-    unfold kvModel kvFold; rw [← HkE, ← Hxl]; exact h
+    unfold kvModel; rw [← HkE, ← Hxl]; exact h
   have hiA : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1 := by omega
   iunfold srvFieldsAtM at Hfv
   icases Hfv with ⟨#Hlg, #Hlgnn, #Hw, #Hwok, %HE, %HEo, #Hhook, #Hlv, #Hlok, #Hfc, #Has, #Hcl,

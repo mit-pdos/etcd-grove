@@ -235,7 +235,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       Hif.pre (by
         have h0 : γr.raft.ai0 = W64 0 := by rw [hraft]
         have := Hif.len; rw [h0, show uint.Z (W64 0) = 0 from rfl]; omega)
-      (by rw [hraft]; have := Hif.len; word) (by rw [Hif.hclaim, srvClaimM_pre_nil _ _ (by rw [hraft])])
+      (by rw [Hif.hclaim, srvClaimM_pre_nil _ _ (by rw [hraft])])
       (by first | exact Hif.hA' | (rw [hon]; exact Hif.hA')) (by first | exact Hif.hlease | (rw [hon]; exact Hif.hlease)) (by rw [hraft]) Hmo hany
       (by rw [hM]; exact ⟨⟨halbi.2.1, halbi.2.2.1, halbi.2.2.2⟩, Hif.hauthI,
         by have := Hif.len; omega⟩)

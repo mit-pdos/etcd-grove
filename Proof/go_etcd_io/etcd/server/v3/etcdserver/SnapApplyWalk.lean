@@ -1435,7 +1435,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
       apply.uberIs E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' opts' ∗ apply.uberOwn E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' (apply.alarmChain E1.authOn false false))
       $$ [Hube]
   · iintro %E1 %γ1 %ci1 %cl1 Hbo Hlp
-    icases Hube $$ %E1 %γ1 %ci1 %cl1 Hbo Hlp with ⟨Hu, %ns, %cr, %hz, Ho⟩
+    icases Hube $$ %E1 %(srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) %γ1 %ci1 %cl1 Hbo Hlp with ⟨Hu, %ns, %cr, %hz, Ho⟩
     obtain ⟨rfl, rfl⟩ := hz trivial
     iframe Hu Ho
   (try wp_auto)

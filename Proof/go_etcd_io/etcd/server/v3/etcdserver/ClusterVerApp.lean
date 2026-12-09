@@ -90,7 +90,7 @@ theorem srvRestTB_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv 
 
 /-- `roVerApp` through `srvRestT` (the claim half kept). -/
 theorem srvRestT_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γ ci E cl) (γr : ReadNames) (T : LeaseTable) (c : w64) (A : List EntryModel) :
+    (hE : srvEnvOk s γ ci E cl γr0 lw) (γr : ReadNames) (T : LeaseTable) (c : w64) (A : List EntryModel) :
     srvRestT E γr T c A ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestT E γr T c A) := by
   unfold srvRestT
   iintro ⟨H, Hc⟩

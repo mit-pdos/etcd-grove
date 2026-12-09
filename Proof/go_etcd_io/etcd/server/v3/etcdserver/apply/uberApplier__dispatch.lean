@@ -1048,7 +1048,10 @@ theorem apply.uberApplier.dispatch.wp_proof
     icases Hlp with ⟨%li, %Hli, -, #HALP⟩
     iunfold apply.kvOwnPre at Hkv
     icases Hkv with ⟨Hst, HLl, HRD, %B, Hmb, Htok, #Hhk, Htie, Hwt, Hrt, Hcs⟩
-    simp only [apply.cPre, ↓reduceIte]
+    -- (d6 round (B) merge) the KV contract at the channel, closed at the log kept (no KV step)
+    simp only [apply.cPreK, ↓reduceIte]
+    ihave Hcs := apply.csContractK_to_A _ _ _ _ _ _ _ _ _ _ _
+      (apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide)) $$ Hcs
     wp_auto
     rw [Hli]
     wp_auto

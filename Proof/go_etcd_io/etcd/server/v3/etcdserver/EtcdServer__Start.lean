@@ -262,7 +262,7 @@ theorem EtcdServer.Start.wp_proof
     iunfold srvLeaseLoopRes at Hll
     icases Hll with ⟨Hlt, HRD, Hlgr⟩
     (try wp_auto)
-    wp_apply (hLPL s E { wait := γw, rd := ρ.rd } γr _) $$ [Htf Hrr Hlt HRD Hlgr] as ⟨-, -, -, -, Htf⟩
+    wp_apply (hLPL s E { wait := γw, rd := ρ.rd, lw := ρ.lw } γr _) $$ [Htf Hrr Hlt HRD Hlgr] as ⟨-, -, -, -, Htf⟩
     · (try rw [hau]); iframe #; iframe Htf Hrr Hlt HRD Hlgr
     iapply HΦ'
     iframe

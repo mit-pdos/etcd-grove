@@ -302,7 +302,7 @@ theorem isServer_leasePrimary (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaC
       srvMemberIDAddr s ↦□ id ∗ srvLeadInv s := by
   iintro #H
   iunfold isServer at H
-  icases H with ⟨-, -, ⟨%v, #Hf⟩, -⟩
+  icases H with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
   iunfold srvFieldsAt at Hf
   icases Hf with ⟨-, -, -, -, -, -, -, #Hlf, #Hlok, -, -, -, -, -, -, #Hmid, #Hlead, -, -, -, -, -, #Hc⟩
   iexists v.lessor, v.memberID

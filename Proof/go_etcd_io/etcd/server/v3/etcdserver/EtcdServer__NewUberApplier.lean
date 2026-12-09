@@ -151,9 +151,9 @@ theorem EtcdServer.NewUberApplier.wp_proof
   · ipureintro; exact Hua
   isplitr [Hown]
   rotate_left
-  · iintro %E %γ %cix %clu Hbo #Hctx
+  · iintro %E %Ch %γ %cix %clu Hbo #Hctx
     ihave #Hlp := srv_lpOk hALP hLCC s γ cix clu E $$ Hctx
-    iapply Hown $$ %E Hbo
+    iapply Hown $$ %E %Ch Hbo
     iexact Hlp
   all_goals (try (ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩))
 
