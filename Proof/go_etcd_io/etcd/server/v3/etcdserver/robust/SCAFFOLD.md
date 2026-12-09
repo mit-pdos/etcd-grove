@@ -560,3 +560,4 @@ and `⌜w.D ≠ ∅⌝`; `dataK` and `dataC` must share the allocated names `(γ
 so the law should be `… ={⊤ \ memberRobustN}=∗ notCrashed ∗ ∃ x, dataK γm L x ∗ dataC γm L w x` (or the names
 registered at `γm`). `dataC` is then code's: the pin halves, `dataBorn`, the floor's lower bound, the saved images;
 the closed backend and the payload's half are in the store's body, not the client's.
+  (round 3) `NewServer.specCaseComp` (F-C1 (ii), draft text for E, statement only) and `CompCustody` in `RestartComp.lean`.
