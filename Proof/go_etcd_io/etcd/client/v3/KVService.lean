@@ -314,7 +314,8 @@ certificate of the log read or written (`certOk`: its revisions are reached in t
 model) and `Q` of the state of the log the write met (the transaction's update fired there, at
 most once: not persistent since 2026-10-20, linkv-txn stage A) or `□ Q`,
 for a linearizable read-only `t`, of the log read (its read update, deposited with the read index,
-fired there; as `rangeReplyOk`'s). -/
+fired there; as `rangeReplyOk`'s); (2026-12-09) a writing `t` that committed named live leases only, at
+the table `Q`'s state has (`PathsLeaseOk`, `v3rpc.txnAppliedAns`'s). -/
 def txnReplied (E : apply.AEnv GF) (γw γr : ReadNames) (c : w64) (F : mvcc.Log) (t : TxnModel)
     (Q : KVState → IProp GF) (cid mid : w64) (m : TxnRespM) : IProp GF :=
   if txn.txnReadonly t then
@@ -343,7 +344,9 @@ def txnReplied (E : apply.AEnv GF) (γw γr : ReadNames) (c : w64) (F : mvcc.Log
         -- (linkv-txn stage B1, 2026-10-20) the ranges run
         skip = false⌝ ∗
       srvLogCert E x'.log ∗ revMinted E x.log x'.log ∗ appliedWit γw x'.log ∗ ⌜mvcc.LogPutsLe etcdKeyMax x'.log⌝ ∗
-        (∃ lt, ⌜E.authOn = false ∨ γw.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)))
+        (∃ lt : LeaseTable, ⌜(E.authOn = false ∨ γw.kv.lm = .none → lt = []) ∧
+            (l ≠ x.log → txn.PathsLeaseOk (mvcc.stateAfter x.log) lt.ids
+              (t'.branch (txn.txnOk (mvcc.stateAfter x.log) t')))⌝ ∗ Q (kvStateOf x.log lt)))
 
 /-- **The revision a writing transaction's reply reached** (U1 of `notes/k8s-compactor-plan.md`,
 2026-11-04, the user's approval; as `etcdPutSpec`'s `kvRevLb`): for a writing `t`, the KV has
@@ -2202,6 +2205,55 @@ theorem kvs_txn_applied_paths (tw : txn.TxnModelW) (t' : TxnModel) (hm : apply.H
     cases ht''
     exact hp
 
+mutual
+/-- An operation whose run changes nothing names no lease (every put is a change, `srvOp`), so its path's
+leases are live at any table. -/
+theorem pathLeaseOk_of_noChange (s0 : List EtcdKv) (L : List w64) (r : w64) :
+    ∀ (s : List EtcdKv) (op : TxnOp), (txn.srvOp s0 r s op).1 = [] → txn.PathLeaseOk s0 L op
+  | _, .get _, _ => trivial
+  | _, .put _ _ _, h => by simp [txn.srvOp] at h
+  | _, .putIgnVal _ _, h => by simp [txn.srvOp] at h
+  | _, .putKeep _ _, _ => trivial
+  | _, .delete _, _ => trivial
+  | s, .txn cs ts es, h => by
+    simp only [txn.PathLeaseOk]
+    simp only [txn.srvOp] at h
+    split
+    · rename_i hc; rw [hc] at h; exact pathsLeaseOk_of_noChange s0 L r s ts h
+    · rename_i hc; rw [hc] at h; exact pathsLeaseOk_of_noChange s0 L r s es h
+
+/-- `pathLeaseOk_of_noChange` along a path. -/
+theorem pathsLeaseOk_of_noChange (s0 : List EtcdKv) (L : List w64) (r : w64) :
+    ∀ (s : List EtcdKv) (ops : List TxnOp), (txn.srvOps s0 r s ops).1 = [] → txn.PathsLeaseOk s0 L ops
+  | _, [], _ => trivial
+  | s, op :: ops, h => by
+    rw [txn.srvOps_cons] at h
+    obtain ⟨h1, h2⟩ := List.append_eq_nil_iff.1 h
+    exact ⟨pathLeaseOk_of_noChange s0 L r s op h1, pathsLeaseOk_of_noChange s0 L r _ ops h2⟩
+end
+
+/-- **A writing transaction applied names live leases only on its taken path** (the lease half of
+`kvOpStep (.txn t)`'s guard): from the apply's liveness of a transaction that committed (`l ≠ x.log`,
+`txnAppliedOk`'s), and, when the run changed nothing, from its taken path having no put. -/
+theorem kvs_txn_applied_leases (tw : txn.TxnModelW) (t' : TxnModel) (hm : apply.HeaderModel)
+    (rq' : apply.IRRModel) (x x' : apply.ApplyKV) (l : mvcc.Log) (skip : Bool) (L : List w64)
+    (hw : rq' = apply.withHeader (irrTxn tw) hm) (ht : rq'.txn = some t')
+    (h : apply.applyStep rq' true x x' (.dispatched (.applied l false) skip))
+    (hl : l ≠ x.log → txn.PathsLeaseOk (mvcc.stateAfter x.log) L
+      (t'.branch (txn.txnOk (mvcc.stateAfter x.log) t'))) :
+    txn.PathsLeaseOk (mvcc.stateAfter x.log) L (t'.branch (txn.txnOk (mvcc.stateAfter x.log) t')) := by
+  have hlog := kvs_txn_applied_log tw t' hm rq' x x' l skip hw ht h
+  have hlx : x'.log = l := by rw [h.2.2.1]; rfl
+  by_cases h0 : (txn.srvRunTxn (W64 (x.log.length : Int)) (mvcc.stateAfter x.log) t').2.1 = []
+  · exact pathsLeaseOk_of_noChange _ L _ _ _ h0
+  · apply hl
+    intro he
+    rw [hlx, he] at hlog
+    unfold mvcc.commitLog at hlog
+    rw [if_neg h0] at hlog
+    have := congrArg List.length hlog
+    simp at this
+
 /-- **The state after a write is its log's**: the log after `l` with the changes `cs`
 committed, a certified log `C` extending it (`l` not empty). -/
 theorem kvLogOk_commit {l C : mvcc.Log} (cs : List mvcc.Change) (hp : mvcc.commitLog l cs <+: C)
@@ -2373,7 +2425,8 @@ def delStOk (o : OpFull) (Q : KVState → IProp GF) (m : DelRespM) : IProp GF :=
 at `σ` (`srvRunTxn`, `opRespsRel`), its revision `σ`'s (read-only) or the state's after the
 transaction's changes (writing); (D48) `σ` a well-formed small log's (`kvLogOk`), and so the
 state after a writing transaction's changes; (kvscw, #84) the transaction not refused at `σ`
-(`txnRefusedAt`) nor by the handler's check (`txnRefusal`). -/
+(`txnRefusedAt`) nor by the handler's check (`txnRefusal`); (2026-12-09) a writing one's taken path naming
+live leases of `σ`'s table only (`PathsLeaseOk`: with `PathsIgnOk`, `kvOpStep (.txn t)`'s guard). -/
 def txnStOk (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) (m : TxnRespM) : IProp GF :=
   iprop(∃ σ : KVState,
     (if txn.txnReadonly t then
@@ -2385,7 +2438,9 @@ def txnStOk (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) (m : TxnRes
         (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1).rev : Nat) : Int) ∧
       kvRevFits σ.rev ∧ kvLogOk σ ∧
       (txn.txnReadonly t = false → kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1)) ∧
-      ¬ txnRefusedAt t σ ∧ txnRefusal t = none⌝ ∗
+      ¬ txnRefusedAt t σ ∧
+      (txn.txnReadonly t = false → txn.PathsLeaseOk σ.kvs σ.leases.ids (t.branch m.succeeded)) ∧
+      txnRefusal t = none⌝ ∗
     -- (U1, 2026-11-04) a writing transaction's reply's revision reached, at the client's names
     txnRevLb γ t m)
 
@@ -2736,7 +2791,9 @@ theorem txnCallOut_st (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) (
             (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1).rev : Nat) : Int) ∧
           kvRevFits σ.rev ∧ kvLogOk σ ∧
           (txn.txnReadonly t = false → kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1)) ∧
-          ¬ txnRefusedAt t σ ∧ txnRefusal t = none⌝ ∗
+          ¬ txnRefusedAt t σ ∧
+          (txn.txnReadonly t = false → txn.PathsLeaseOk σ.kvs σ.leases.ids (t.branch m.succeeded)) ∧
+          txnRefusal t = none⌝ ∗
         txnRevLb γ t m) ∨
       (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err) := by
   unfold txnCallOut txnStOk kvErr
@@ -2900,7 +2957,7 @@ def delStOkV (o : OpFull) (Q : KVState → IProp GF) (m : DelRespM) : IProp GF :
     m.hdr.revision = W64 ((kvOpStep (.deleteRange o) σ).rev : Int) ∧ kvRevFits (σ.rev + 1) ∧
     kvLogOk σ ∧ kvLogOk (kvOpStep (.deleteRange o) σ)⌝)
 
-/-- `txnStOk` over the global ghost state, the transaction not refused at `σ` (T3; `txnAns_stV`,
+/-- `txnStOk` over the global ghost state, the transaction not refused at `σ` and its leases live (T3; `txnAns_stV`,
 `txnStOkV_K`). -/
 def txnStOkV (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) (m : TxnRespM) : IProp GF :=
   iprop(∃ σ : KVState,
@@ -2913,7 +2970,8 @@ def txnStOkV (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) (m : TxnRe
         (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1).rev : Nat) : Int) ∧
       kvRevFits σ.rev ∧ kvLogOk σ ∧
       (txn.txnReadonly t = false → kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1)) ∧
-      ¬ txnRefusedAt t σ⌝ ∗
+      ¬ txnRefusedAt t σ ∧
+      (txn.txnReadonly t = false → txn.PathsLeaseOk σ.kvs σ.leases.ids (t.branch m.succeeded))⌝ ∗
     txnRevLb γ t m)
 
 /-- `rangeUpdK` over the global ghost state (`rangeUpdK_V`). -/
@@ -3143,7 +3201,8 @@ theorem txnStOkV_K (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) (m :
   iexists σ
   iframe HQ Hr
   ipureintro
-  exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2.1, Hp.2.2.2.2.2.1, Hp.2.2.2.2.2.2, hr⟩
+  exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2.1, Hp.2.2.2.2.2.1, Hp.2.2.2.2.2.2.1,
+    Hp.2.2.2.2.2.2.2, hr⟩
 
 /-- Some member's transaction reply says what `txnStOkV` says (until 2026-12-06 also `txnAns_st`), and the transaction not
 refused at the state it fired at (an applied transaction's taken branch found the keys its flagged puts
@@ -3160,12 +3219,13 @@ theorem txnAns_stV (hrb : receiptBound GF ≤ 2 ^ 62) (ms : List (SrvAt GF)) (γ
   cases hro : txn.txnReadonly t
   · -- writing
     simp only [Bool.false_eq_true, ↓reduceIte]
-    icases H with ⟨%tw, %hm, %rq', %t', %y, %y', %l, %skip, %Hp, #Hc, -, -, %Hk, ⟨%lt, -, HQ⟩⟩
+    icases H with ⟨%tw, %hm, %rq', %t', %y, %y', %l, %skip, %Hp, #Hc, -, -, %Hk, ⟨%lt, %Hlt, HQ⟩⟩
     ihave %Hl0 := srvLogCert_logOk _ _ hrb $$ Hc
     have Hl := And.intro Hl0.1 (And.intro Hl0.2.1 (And.intro Hl0.2.2 Hk))
     obtain ⟨htw, hw, ht', Hz, hst, hrev, -, -, -, hlen, hb4, hok, hrel, hsk⟩ := Hp
     have hlog := kvs_txn_applied_log _ _ hm rq' y y' l skip hw ht' hst
     have hpaths := kvs_txn_applied_paths _ _ hm rq' y y' l skip hw ht' hst
+    have hleases := kvs_txn_applied_leases _ _ hm rq' y y' l skip lt.ids hw ht' hst Hlt.2
     have ht : t' = t := Hz
     subst ht hsk
     have hne : y.log ≠ [] := by intro he; rw [he] at hlen; simp at hlen
@@ -3175,7 +3235,7 @@ theorem txnAns_stV (hrb : receiptBound GF ≤ 2 ^ 62) (ms : List (SrvAt GF)) (γ
     iframe HQ Hrv'
     ipureintro
     rw [hr, hs]
-    refine ⟨hok, hrel, ?_, ?_, kvLogOk_of_step hst hlen Hl, fun _ => ?_, ?_⟩
+    refine ⟨hok, hrel, ?_, ?_, kvLogOk_of_step hst hlen Hl, fun _ => ?_, ?_, fun _ => ?_⟩
     · rw [hrev, ← hs, kvStateOf_commit_rev _ _ hlen]
     · unfold kvRevFits; rw [kvStateOf_rev]; omega
     · -- (D48) the state after the transaction: the log after it
@@ -3184,6 +3244,9 @@ theorem txnAns_stV (hrb : receiptBound GF ≤ 2 ^ 62) (ms : List (SrvAt GF)) (γ
     · rintro ⟨-, h⟩
       rw [hs] at h
       exact h hpaths
+    · -- (2026-12-09) the taken path's leases live at the table `lt`
+      rw [hok]
+      exact hleases
   · -- read-only
     simp only [↓reduceIte]
     icases H with ⟨%log, #Hc, %Hk, %Hp, -, HQ⟩
@@ -3202,7 +3265,8 @@ theorem txnAns_stV (hrb : receiptBound GF ≤ 2 ^ 62) (ms : List (SrvAt GF)) (γ
     ipureintro
     rw [hr, hs]
     refine ⟨hok, hrel, ?_, ?_, kvLogOk_of log Hl.1 Hl.2.2 Hl.2.1
-      (by intro he; rw [he] at hlen; simp at hlen) Hk, fun h => (by cases h), ?_⟩
+      (by intro he; rw [he] at hlen; simp at hlen) Hk, fun h => (by cases h), ?_,
+      fun h => (by cases h)⟩
     · rw [hrev, kvStateOf_rev]
       congr 1
       omega
