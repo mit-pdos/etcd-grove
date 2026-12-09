@@ -28867,6 +28867,34 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   directory's invariant is allocated (`dataSnapsB … true` pins it, and `bodyG`/`snapDirInvK` hold `ghostMapAuth γd 1 E`),
   which is already before birth (`.opened`; `.first` once `member/snap` is made). No proved step takes the authority
   yet (no lemma moves `false` to `true`); the shape of `compX.unborn` after it is open (SCAFFOLD, "item (5)").
+- **D11's `⌜d.snaps = ∅⌝` and item (5)'s option (a): no image before birth (H7 lead's Go check, 2026-12-09; pins etcd
+  `94728676f`, raft `d2c16c558`).** Evidence that no `MsgSnap`/`SaveDBFrom` reaches a member not born:
+  (1) a leader sends a snapshot only to a peer with `pr.RecentActive` (raft.go:666-670), which `becomeLeader` → `reset`
+  clears for every peer (:812-822) and only that peer's `MsgAppResp` (:1398) or `MsgHeartbeatResp` (:1595), the leader
+  itself (:969) or an `AddNode` sets again (after `AddNode` the first send is a `MsgApp`, the probe paused until the node
+  answers); (2) a follower or candidate sends only after `storage.Save` returns (etcd raft.go:341 after :276), and its
+  first `Save` is synced (wal.go:1513 `MustSync`); (3) not compaction: the configuration allows `SnapCount = CatchUp = 1`
+  (deployment.go:404, DeploymentDefs.lean:67); (4) a member that crashed while pending is fresh again (`wal.Unsaved` →
+  `removeBackendDurably` + `Discard`, bootstrap.go:76-100); (5) `dist` has no joiners (static, `NewCluster: true`,
+  server.go:119). Conditions the invariant rests on: (i) the phase flips `.unsaved` → `.saved` no later than the first
+  `Save`'s return; (ii) the receiver checks nothing (rafthttp's `snapshotHandler` calls `SaveDBFrom`, http.go:279, before
+  `Process`), so it rests on the net extension's closed world: every connection exists only through a deployment
+  thread's `DialStep`/`AcceptStep` (D13, `Perennial.Net.NetGlobal.init`, GooseLang/Ext/Net/Impl.lean:393, :156-166;
+  assumed in examples/net/semantics/doc.go:194-195), and every deployment thread dialing a peer address is a member. The last is a named proof obligation, **"dist clients
+  dial only `Endpoints ∪ Nodes`"** (M5, from the client programs' specs; SCAFFOLD's witness table): `Endpoints` are the
+  members' client addresses (examples/etcd/dist/deployment/deployment.go:145-151), the orchestrators' await dials
+  `Endpoints` and `Nodes` (run.go:268), and `WellFormed`'s `d.addrs.Nodup` makes no peer address a client or node address.
+  A no-WAL first start reopens a leftover backend as it is (etcd `94728676f` bootstrap.go: `haveWAL` :76, the removal
+  only on an unsaved WAL, `wal.Unsaved` :89, `removeBackendDurably` :93/:288; `bootstrapBackend` :102/:308-319).
+  **Decision:** (a) adopted (coordinator, via the H7 lead, 2026-12-09).
+- **`dataCarry`'s floor at `0` without a backend (H7-d11, for `dataBootF`).** Defect: the carry's floor was `∃ x` with
+  `x` below every backend `d'` holds, so at `d'.db = none` nothing gave `first`'s `monoNatAuthOwn c.γix 1 0`. Change: the
+  floor's fact gains `d'.db = none → x = 0`. Kept by every producer: `first`/`opened`'s crash at `0`; the other fresh
+  arms at a tie (`dataDbTie`: a backend, which `dataAbsCrash` never drops, `tie_none`); born carries have a backend.
+- **`dataSnapsB … false` at any images' map (H7-d11, for `dataBootF`).** Defect: before `member/snap` is made the
+  body held `ghostMapAuth c.γs 1 ∅`, but a carry from an earlier generation (`dataSnapsC`'s made arm) holds `γs` at some
+  `S`. Change: `∃ S, ghostMapAuth c.γs 1 S` (no image, `d.snaps = ∅`, either way); `dataSnapsB_carry` goes to
+  `dataSnapsC`'s first arm.
 
 ### 2026-12-09 #92 H7-restcrash: `compLeftRows`' call permission at a crash-made disk with `member/snap` ((α), robust scaffold)
 - **Spec:** `compLeftRows` (`CompRealize.lean`, `compDiskF`'s crash-made leftovers), as extended the same day with the data
@@ -28930,3 +28958,35 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision:** approved by the coordinator via the H7 lead (2026-12-09), no E review given the A-cone check; the store
   side loosens `walRepC .none`'s `some` arm to "clean, or unnamed" with its crash proved, and the dirty unnamed WAL gets a
   witness row (producer: `Discard`'s rename at the located-unsaved phase without clean, reached from the pending crash).
+- **`first`'s floor below a leftover backend (H7-d11, for `dataBootF` general in `d`; supersedes the entry above,
+  `d'.db = none → x = 0`).** Defect: `first` held the floor's authority at `0`, but a fresh disk after a crash may
+  carry a leftover backend `D` (no WAL: reopened as it is) with the floor `x ≤ cl.idx D`, `x > 0` possible, and the
+  authority cannot go down. Change: `first` holds `∃ x, monoNatAuthOwn c.γix 1 x ∗ ⌜∀ D, (d.db.getD ∅ = D ∨ d.pend =
+  some D) → x ≤ cl.idx D⌝` (below every backend the open or a crash can find, `∅`'s when there is none); the carry's
+  second floor fact is `d'.db = none → x ≤ cl.idx ∅` (in place of `x = 0`). `first`'s crash gives the carry's facts
+  (`first_floor`); the other fresh arms have a backend (`tie_none`). A weakening (approved by the H7 lead, 2026-12-09).
+- **The snapshot map's authority at a not-born crash, (a′) with the images guarded by the birth mark (H7-d11,
+  2026-12-09; the coordinator's ruling via the H7 lead).** Defect: after `member/snap` is made (Mkdir) and before the
+  member is born, `ghostMapAuth c.γd 1 E` sits in the directory's body (`snapDirBodyK`/`snapDirRaw`), while a crash of
+  a member not born must give `slotProtoF` the map whole and empty (`compX.unborn`); nothing showed `E = ∅` there, and
+  `compX.unborn` (inside `memberInvR`, an invariant) could not hold the authority while the directory did.
+  Change:
+  * `DataG.γbn`: the generation's birth mark, `n.γbn` in every generation (`CompRN`), one name per generation (the
+    WAL's): no data-side mint. `walBornG` is minted only by `walStoreR_alloc` (image boot) and `walFresh_birth`.
+  * `snapHandle`'s images and removal facts are guarded: `img := walBornG g.γbn ∗ dataImg c cl i D`, `Rm := walBornG
+    g.γbn ∗ cl.RmC i` (a born client supplies the mark: it is persistent). Before birth the holder of `walUnbornG
+    g.γbn` refutes every image, so `M = ∅`, and `E∖M → Rm` gives `E = ∅`. Obligation (gap-5, M5): `SaveDBFrom`'s
+    spec produces `walBornG ∗ dataImg` (the save runs born).
+  * `walBootR.law`'s post gains `walBornG γbn` (persistent; its proof has it from `walStoreR_alloc`, no resource
+    spent); `dataBootR.law` takes `γbn` and `walBornG γbn` and its post states `g.γbn = γbn` (`dataBoot_born`
+    re-guards the raw directory at the new generation's mark).
+  * `compX` takes the generation's `g`, and `compX.unborn` is `raftState init ∗ ∃ γd, snapLoc ∗ (ghostMapAuth γd 1 ∅
+    ∨ ∃ γk, dataPin g.γps γk)`: the authority at rest, the pin's receipt while the directory holds it (after Mkdir).
+    At a crash the receipt refutes the data body's not-made `dataPinNone g.γps`, so the data crash returns the
+    authority (`dataBody_crash`'s extra not-born output `ghostMapAuth c.γd 1 ∅`, after `E = M = ∅`) and the comp
+    crash puts it back as the left disjunct; `slotProtoF`, `SlotDefs`, `SlotRealize`, rafthttp unchanged.
+  * The made idle arm of a not-born member holds `snapDirRawNA` (the raw form less the authority, `E = M = ∅`,
+    image-free); `dataBirthCrash` joins the returned authority into the born idle's `snapDirRaw`.
+  Laws whose statements change only by `compX`'s argument: `memBootR.law`, `memBootFK.law` (and the defs `compKeep`,
+  `compKeepX`, `compMemOut`'s uses). No law premise or post gains a resource besides the persistent `walBornG γbn`
+  above. Decision: approved by the H7 lead (2026-12-09).

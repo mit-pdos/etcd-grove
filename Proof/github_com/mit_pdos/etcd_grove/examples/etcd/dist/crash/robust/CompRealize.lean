@@ -238,7 +238,7 @@ theorem compX_unborn_snapsB (C : MemberCl) (id : w64) (c0 : Perennial.EtcdGrove.
   · simp only [Perennial.EtcdGrove.Robust.dataSnapsB, Bool.false_eq_true, ↓reduceIte]
     isplitr; · ipureintro; rfl
     isplitl [Hp2]; · unfold Perennial.EtcdGrove.Robust.dataPinNone; iexact Hp2
-    iexact Hs
+    iexists ∅; iexact Hs
   simp only [compX]
   iframe Hr
   iexists c0.γd

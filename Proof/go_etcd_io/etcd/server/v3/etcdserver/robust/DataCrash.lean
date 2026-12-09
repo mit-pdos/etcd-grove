@@ -146,6 +146,24 @@ theorem tie_floor {d d' : DataAbs} {x : Nat} {idx : backend.Data → Nat} {Dl Dc
     · rw [hp] at e; cases e
     · rw [hp] at e; cases e; exact hx.2
 
+/-- (H7-d11) A crash keeps a backend: at a tie, the outcome has one. -/
+theorem tie_none {d d' : DataAbs} {Dl Dc : backend.Data} (h : dataDbTie d Dl Dc) (hc : dataAbsCrash d d') :
+    d'.db ≠ none := by
+  intro hn
+  rcases hc with rfl | ⟨D, -, rfl⟩
+  · simp only at hn; rw [h.1] at hn; cases hn
+  · simp at hn
+
+/-- (H7-d11) **`first`'s floor across a crash**: below every backend the crash can leave, and below `∅` without one. -/
+theorem first_floor {d d' : DataAbs} {x : Nat} {idx : backend.Data → Nat}
+    (hfl : ∀ D, (d.db.getD ∅ = D ∨ d.pend = some D) → x ≤ idx D) (hc : dataAbsCrash d d') :
+    (∀ D, d'.db = some D → x ≤ idx D) ∧ (d'.db = none → x ≤ idx ∅) := by
+  rcases hc with rfl | ⟨D0, hp, rfl⟩
+  · refine ⟨fun D hD => hfl D (.inl (by simp only at hD; rw [hD]; rfl)), fun hn => hfl ∅ (.inl ?_)⟩
+    simp only at hn; rw [hn]; rfl
+  · refine ⟨fun D hD => ?_, fun hn => by simp at hn⟩
+    simp only [Option.some.injEq] at hD; subst hD; exact hfl _ (.inr hp)
+
 theorem floor_out {d' : DataAbs} {x : Nat} {idx : backend.Data → Nat} {Dl Dc D' : backend.Data}
     (hx : x ≤ idx Dl ∧ x ≤ idx Dc) (hD' : D' = Dl ∨ D' = Dc) (hdd : d'.db = some D') :
     ∀ D, d'.db = some D → x ≤ idx D := by
@@ -421,7 +439,7 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 /-- **The fresh carry** from the body's lifecycle half, the floor at `0` and the images' data, at a crash outcome. -/
 theorem dataCarry_fresh (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) {d d' : DataAbs} {b : DbFresh}
     (hc : dataAbsCrash d d') (hft : freshTie cl.C d b) (hsn : d'.snaps = d.snaps) (x : Nat)
-    (hx : ∀ D, d'.db = some D → x ≤ cl.idx D) :
+    (hx : ∀ D, d'.db = some D → x ≤ cl.idx D) (hx0 : d'.db = none → x ≤ cl.idx ∅) :
     (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
      iprop(dataKBLeft cl d' ∗ dataFresh c.γf (1 : Qp).half b ∗ monoNatAuthOwn c.γix 1 x ∗ dataSnapsC c d)) ⊢
       dataCarry L' c cl false d' := by
@@ -438,7 +456,7 @@ theorem dataCarry_fresh (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) {d
   isplitl [Hx]
   · iexists x; isplitl [Hx]
     · iexact Hx
-    ipureintro; exact hx
+    ipureintro; exact ⟨hx, hx0⟩
   rw [hsn]; iexact Hs
 
 /-- **The born carry** from the birth certificate, the floor and the images' data. -/
@@ -455,7 +473,7 @@ theorem dataCarry_born (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) {d 
   isplitl [Hx]
   · iexists x; isplitl [Hx]
     · iexact Hx
-    ipureintro; exact hx
+    ipureintro; exact ⟨hx, fun h => by rw [hdb] at h; cases h⟩
   rw [hsn]; iexact Hs
 
 /-- (D11, 2026-12-09) **The crash keeps the snapshot directory, once** (`snapDir_crashRaw_at`'s premise, in place of
@@ -904,7 +922,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
   simp only [dataBodyAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb
-  icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, HKL, Hix, Hdirs, Hdb, Hsnaps, -⟩
+  icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, HKL, ⟨%x, Hix, %hfl⟩, Hdirs, Hdb, Hsnaps, -⟩
   obtain ⟨hft, hgone, hfrt, -⟩ := htie
   iunfold dataDirs at Hdirs
   icases Hdirs with ⟨%hdirs, Hcd, Hsub, #Hlb, -⟩
@@ -952,7 +970,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
       iframe Ht1
       ileft; iframe Hjd; ipureintro; exact ⟨by rw [namesOf_except_cur', eD]; exact hmn, hbl, hz'⟩
     isplitl [Hfr Hix HsC HKL]
-    · iapply dataCarry_fresh L L' c cl hc hfrt hsn 0 (fun _ _ => Nat.zero_le _)
+    · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (first_floor hfl hc).1 (first_floor hfl hc).2
       isplitl [HKL]; · iapply dataKBLeft_out cl (first_db_out hft hc) $$ HKL
       iframe Hfr Hix HsC
     iexact Hr
@@ -995,7 +1013,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
       iframe Ht2
       ileft; iframe Hjd Hjm; ipureintro; exact ⟨by rw [namesOf_except_cur', eM]; exact hsn0, hbl, hz'⟩
     isplitl [Hfr Hix HsC HKL]
-    · iapply dataCarry_fresh L L' c cl hc hfrt hsn 0 (fun _ _ => Nat.zero_le _)
+    · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (first_floor hfl hc).1 (first_floor hfl hc).2
       isplitl [HKL]; · iapply dataKBLeft_out cl (first_db_out hft hc) $$ HKL
       iframe Hfr Hix HsC
     rw [List.append_assoc]; iexact Hr
@@ -1148,7 +1166,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
     · iexists namesOf V' jd (.except [go!"member"]), namesOf V' jm (.except [go!"snap"]); iframe Hjd Hjm
     iframe Hsp' Hcall HdbN Hsdb Hkeep'
   isplitl [Hfr Hix HsC HKL]
-  · iapply dataCarry_fresh L L' c cl hc hfrt hsn 0 (fun _ _ => Nat.zero_le _)
+  · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (first_floor hfl hc).1 (first_floor hfl hc).2
     isplitl [HKL]; · iapply dataKBLeft_out cl (first_db_out hft hc) $$ HKL
     iframe Hfr Hix
     iunfold dataSnapsC; ileft; iexact HsC
@@ -1217,7 +1235,7 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
       iframe Ht1
       ileft; iframe Hjd; ipureintro; exact ⟨by rw [namesOf_except_cur', eD]; exact hmn, hbl, hz'⟩
     isplitl [Hfr Hix HsC]
-    · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (tie_floor hdbt hx hc)
+    · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (tie_floor hdbt hx hc) (fun h => absurd h (tie_none hdbt hc))
       isplitl []; · iapply dataKBLeft_gone cl hz'
       iframe Hfr Hix HsC
     iexact Hr
@@ -1260,7 +1278,7 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
       iframe Ht2
       ileft; iframe Hjd Hjm; ipureintro; exact ⟨by rw [namesOf_except_cur', eM]; exact hsn0, hbl, hz'⟩
     isplitl [Hfr Hix HsC]
-    · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (tie_floor hdbt hx hc)
+    · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (tie_floor hdbt hx hc) (fun h => absurd h (tie_none hdbt hc))
       isplitl []; · iapply dataKBLeft_gone cl hz'
       iframe Hfr Hix HsC
     rw [List.append_assoc]; iexact Hr
@@ -1383,7 +1401,7 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
     · iexists namesOf V' jd (.except [go!"member"]), namesOf V' jm (.except [go!"snap"]); iframe Hjd Hjm
     iframe Hsp' Hcall HdbN Hsdb Hkeep'
   isplitl [Hfr Hix HsC HKL]
-  · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (tie_floor hdbt hx hc)
+  · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (tie_floor hdbt hx hc) (fun h => absurd h (tie_none hdbt hc))
     isplitl [HKL]; · iexact HKL
     iframe Hfr Hix HsC
   simp only [List.append_assoc]; iexact Hr
@@ -1551,7 +1569,7 @@ theorem dataBody_crash_moved : dataBodyCrashAt (GF := GF) (G := G) .moved := by
       iapply bbolt.fileHoldsMDurC_S (hG := ⟨G, atCtxD L'⟩) i0 D' $$ Hf
     · ileft; iframe Hf; ipureintro; exact h0
   isplitl [Hfr Hix HsC HKc]
-  · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (floor_out hx hD' hdd)
+  · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (floor_out hx hD' hdd) (fun h => by rw [hdd] at h; cases h)
     isplitl [HKc]; · iapply dataKBLeft_some cl hdd $$ HKc
     iframe Hfr Hix HsC
   simp only [List.append_assoc, List.cons_append]; iexact Hr
