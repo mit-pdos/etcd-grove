@@ -1012,6 +1012,322 @@ theorem dataRmAU [go.BasicIntoValInj] (c : DataN) (cl : DataCl GF) (g : DataG) (
     · iexact Hx
     · iexact Hw
 
+
+/-! ### The removal's close, after the directory's sync (H7-data2, 2026-12-09; `dataRemoveF.law`'s step 2) -/
+
+/-- (F3, route (A)) **`blank := false` and a larger bound keep route (A)'s shape** (`dataLeftH_blankOff` at
+`dataLeftPA`). -/
+theorem dataLeftHA_blankOff (jd : Fs.Ino) (cd : Fs.DirCl) (ms : DataSub) (n n' : Nat) (blank : Bool) (hn : n ≤ n')
+    (hH : dataLeftHA jd cd ms n blank) : dataLeftHA jd cd ms n' false := by
+  intro K hK
+  obtain ⟨h1, h2, h3⟩ := hH K (fun c hc y e E hm hy => hK c hc y e E hm (by omega))
+  refine ⟨h1, h2, ?_⟩
+  rcases h3 with ⟨h3, -⟩ | ⟨jm, cm, ss, hms, hjm, h4, h5, h6⟩
+  · exact .inl ⟨h3, rfl⟩
+  refine .inr ⟨jm, cm, ss, hms, hjm, h4, h5, ?_⟩
+  rcases h6 with ⟨h6, -⟩ | h6
+  · exact .inl ⟨h6, rfl⟩
+  · exact .inr h6
+
+/-- `dbDurOk` at a larger bound. -/
+theorem dbDurOk_mono {js : Fs.Ino} {hs : Fs.NamesH} {n n' : Nat} (hn : n ≤ n') (h : dbDurOk js hs n) :
+    dbDurOk js hs n' := by
+  rcases h with hb | hu
+  · exact .inl fun xe hxe hw => Nat.lt_of_lt_of_le (hb xe hxe hw) hn
+  · exact .inr fun xe hxe hw hle => hu xe hxe hw (Nat.le_trans hn hle)
+
+open Fs in
+/-- **A committed unlink leaves no `db`**: at a crash keeping the claim's entries below `N`, past the unlink's index
+`x`, `db` names nothing. -/
+theorem rmOutHo_gone (js i : Ino) (hs : NamesH) (x s N : Nat) (hx : x < N) (K : Nat → Prop)
+    (hK : ∀ y e E, (y, e, E) ∈ (rmOutHo js i hs (some (x, s))).ents → y < N → K y) :
+    (rmOutHo js i hs (some (x, s))).valAfter js K go!"db" = none := by
+  have hKx : K x := hK x _ _ (by simp [rmOutHo, NamesH.log]) hx
+  have hw : (rmFileEnt js go!"db" i s).op.Writes js go!"db" := .inl (by simp [rmFileEnt, MetaOp.slots])
+  simp only [rmOutHo]
+  rw [NamesH.valAfter_log_last' _ _ _ _ _ _ _ hKx hw, restrictN_lookup _ _ _ (by simp [NameSet.Mem])]
+  exact GMap.lookup_delete_eq _ _
+
+theorem dataSnapsB_close (c : DataN) (g : DataG) (d : DataAbs) :
+    dataSnapsB (GF := GF) c g true { d with db := none, pend := none } = dataSnapsB c g true d := by
+  rcases d with ⟨db, pd, sn⟩
+  rfl
+
+open Fs in
+/-- (H7-data2 2026-12-09; `dataRemoveF.law`'s step 2) **The removal's close in the body**: the `.first` body at `d1`
+and code's half of `γdr` at `x1` (naming `member/snap` at `J` with `h1`, where no crash keeping the entries below the
+committed `N` finds `db`: `hnone`) move to no backend and nothing pending, `{d1 with db := none, pend := none}`: the
+rows at `blank = false`, the bound `max n N`, a fresh `db` row at `∅` (`dbKeepF_blankOff`), both halves of `γdr` at
+`∅`; the lifecycle (the body's half and the member's, `bm`) to `absent`, the window's lent half back to the WAL store
+(`compPendK_return`) where the window is open. -/
+theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs)
+    (x1 : Ino × DirCl × DataSub × backend.Data) (jm : Ino) (cm : DirCl) (J : Ino) (h1 : NamesH) (N : Nat)
+    (k : WalFresh) (bm : DbFresh)
+    (hx : x1.2.2.1 = some (jm, cm, some (J, h1))) (hnp : ∀ md, k ≠ .pending md)
+    (hnone : ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ h1.ents → y < N → K y) → h1.valAfter J K go!"db" = none) :
+    dataBodyAt c cl g d1 .first ∗ ghostVar g.γdr (1 : Qp).half x1 ∗ osCommitLb N ∗ dataFresh c.γf (1 : Qp).half bm ∗
+        compPendK g.γpn g.γwt k ==∗
+      dataBodyAt c cl g { d1 with db := none, pend := none } .first ∗
+        ghostVar g.γdr (1 : Qp).half (x1.1, x1.2.1, x1.2.2.1, (∅ : backend.Data)) ∗ compPendK g.γpn g.γwt k ∗
+        dataFresh c.γf (1 : Qp).half .absent := by
+  simp only [dataBodyAt]
+  iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hl, Hfl, Hdirs, Hdbf, Hsn, Hdb⟩, Hx, #HN, Hm, Hk⟩
+  iunfold dataDirs at Hdirs
+  icases Hdirs with ⟨%hdirs, Hcd, Hsr, #Hn, Hdr⟩
+  icases ghostVar_agree g.γdr _ _ _ _ $$ Hx Hdr with %hxe
+  subst x1
+  simp only at hx
+  subst ms
+  isimp only [dataDbFirst] at Hdbf
+  icases Hdbf with ⟨%hok, -, Hγk, Hv⟩
+  imod ghostVar_update_halves ((jd, cd, (some (jm, cm, some (J, h1)) : DataSub), (∅ : backend.Data))) g.γdr _ _
+    $$ Hx Hdr with ⟨Hx, Hdr⟩
+  have hnone' : ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ h1.ents → y < max n N → K y) →
+      h1.valAfter J K go!"db" = none :=
+    fun K hK => hnone K (fun y e E hm hy => hK y e E hm (Nat.lt_of_lt_of_le hy (Nat.le_max_right n N)))
+  imod dbKeepF_blankOff J h1 (max n N) hnone' with Hkf
+  -- the lifecycle: both halves to `absent`; the window's lent half back
+  ihave Hlk : iprop(|==> dataFirstLife cl g { d1 with db := none, pend := none } .absent ∗ compPendK g.γpn g.γwt k ∗
+      dataFresh c.γf (1 : Qp).half .absent ∗ dataFresh c.γf (1 : Qp).half .absent) $$ [Hl Hk Hfr Hm]
+  · iunfold dataFirstLife at Hl
+    icases Hl with (⟨-, -, Ht⟩ | ⟨%D', -, -, Hh⟩)
+    · unfold dataFresh
+      imod dghostVar_update_halves (some DbFresh.absent : Option DbFresh) c.γf _ _ $$ Hfr Hm with ⟨Hfr, Hm⟩
+      imodintro
+      isplitl [Ht]
+      · iunfold dataFirstLife
+        ileft
+        isplitr
+        · ipureintro; exact ⟨rfl, rfl⟩
+        isplitr [Ht]
+        · iapply dataKBLeft_gone cl rfl
+        · iexact Ht
+      isplitl [Hk]
+      · iexact Hk
+      isplitl [Hfr]
+      · iexact Hfr
+      · iexact Hm
+    · ihave ⟨Hk, Ht⟩ := compPendK_return g.γpn g.γwt k hnp $$ [Hk Hh]
+      · isplitl [Hk]
+        · iexact Hk
+        · iexact Hh
+      unfold dataFresh
+      imod dghostVar_update_halves (some DbFresh.absent : Option DbFresh) c.γf _ _ $$ Hfr Hm with ⟨Hfr, Hm⟩
+      imodintro
+      isplitl [Ht]
+      · iunfold dataFirstLife
+        ileft
+        isplitr
+        · ipureintro; exact ⟨rfl, rfl⟩
+        isplitr [Ht]
+        · iapply dataKBLeft_gone cl rfl
+        · iexact Ht
+      isplitl [Hk]
+      · iexact Hk
+      isplitl [Hfr]
+      · iexact Hfr
+      · iexact Hm
+  imod Hlk with ⟨Hl, Hk, Hfr, Hm⟩
+  imodintro
+  isplitl [Hfr Hl Hfl Hcd Hsr Hdr Hkf Hγk Hv Hsn Hdb]
+  · iexists false, jd, cd, (some (jm, cm, some (J, h1)) : DataSub), max n N, (∅ : backend.Data), DbFresh.absent
+    isplitr
+    · ipureintro
+      exact ⟨.inl ⟨rfl, .inl rfl⟩, fun _ _ _ => .inl rfl, htie.2.2⟩
+    isplitl [Hfr]
+    · iexact Hfr
+    isplitl [Hl]
+    · iexact Hl
+    isplitl [Hfl]
+    · icases Hfl with ⟨%y, Hy, %hy⟩
+      iexists y
+      isplitl [Hy]
+      · iexact Hy
+      · ipureintro; exact ⟨hy.1, fun _ _ => by rw [hy.1]; exact Nat.zero_le _⟩
+    isplitl [Hcd Hsr Hdr]
+    · iunfold dataDirs
+      isplitr
+      · ipureintro
+        exact ⟨hdirs.1, hdirs.2.1, hdirs.2.2.1, hdirs.2.2.2.1,
+          dataLeftHA_blankOff jd cd _ n _ blank (Nat.le_max_left n N) hdirs.2.2.2.2⟩
+      isplitl [Hcd]
+      · iexact Hcd
+      isplitl [Hsr]
+      · iexact Hsr
+      isplitr [Hdr]
+      · rcases Nat.le_total n N with hle | hle
+        · rw [Nat.max_eq_right hle]; iexact HN
+        · rw [Nat.max_eq_left hle]; iexact Hn
+      · iexact Hdr
+    isplitl [Hkf Hγk Hv]
+    · simp only [dataDbFirst]
+      isplitr
+      · ipureintro; exact dbDurOk_mono (Nat.le_max_left n N) hok
+      isplitl [Hkf]
+      · iexact Hkf
+      isplitl [Hγk]
+      · iexact Hγk
+      · iexact Hv
+    isplitl [Hsn]
+    · simp only [DataSub.snapMade]
+      rw [dataSnapsB_close]; iexact Hsn
+    · iexact Hdb
+  isplitl [Hx]
+  · iexact Hx
+  isplitl [Hk]
+  · iexact Hk
+  · iexact Hm
+
+open Iris.Std in
+theorem closeWalStoreN_sub : (↑walStoreN : CoPset) ⊆ (⊤ : CoPset) \ ↑dataN := by
+  have e : (↑walStoreN : CoPset) ## ↑dataN := ndot_ne_disjoint nroot (by decide)
+  intro q hq
+  exact LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => e q ⟨hq, hn⟩⟩
+
+open Iris.Std in
+theorem closeMemberN_sub : (↑memberN : CoPset) ⊆ ((⊤ : CoPset) \ ↑dataN) \ ↑walStoreN := by
+  have e1 : (↑memberN : CoPset) ## ↑dataN := ndot_ne_disjoint nroot (by decide)
+  have e2 : (↑memberN : CoPset) ## ↑walStoreN := ndot_ne_disjoint nroot (by decide)
+  intro q hq
+  exact LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => e1 q ⟨hq, hn⟩⟩,
+    fun hn => e2 q ⟨hq, hn⟩⟩
+
+open Fs in
+/-- (H7-data2 2026-12-09; `dataRemoveF.law`'s step 2) **The removal's close at the stores**: after the sync, code's
+halves (the data state `d1`, the view at `first`, `γdr` at `x1` with `hnone` at the committed `N`, the WAL store's
+state `w` at a phase `k` not pending) with the member's fact, the data store and the WAL store give, in one update at
+`⊤`: the data state at `{d1 with db := none, pend := none}` (`dataFirst_closeRm`, both halves of the data state
+updated), the member's lifecycle half at `absent` (`phaseOk` at the not-pending `k`, `phaseOk_absent_notPend`), the
+WAL store's pending half back; code's `γdr` at `∅`. -/
+theorem dataCloseRm (X : WalAbs → IProp GF) (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d1 : DataAbs)
+    (x1 : Ino × DirCl × DataSub × backend.Data) (jm : Ino) (cm : DirCl) (J J0 i0 : Ino) (h1 : NamesH) (N : Nat)
+    (a : WalA GF) (γw γk γhw γnm γtw : GName) (w : WalAbs) (k : WalFresh)
+    (hx : x1.2.2.1 = some (jm, cm, some (J, h1))) (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md)
+    (hnone : ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ h1.ents → y < N → K y) → h1.valAfter J K go!"db" = none) :
+    memberInvX X cl.C c g ⊢ isDataStore c cl g γt -∗
+      walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) -∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ ghostVar g.γa (1 : Qp).half d1 -∗
+      dataView g (.first, J0, i0) -∗ ghostVar g.γdr (1 : Qp).half x1 -∗ osCommitLb N -∗
+      ghostVar γw (1 : Qp).half w ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+        ghostVar g.γa (1 : Qp).half { d1 with db := none, pend := none } ∗ dataView g (.first, J0, i0) ∗
+        ghostVar g.γdr (1 : Qp).half (x1.1, x1.2.1, x1.2.2.1, (∅ : backend.Data)) ∗ ghostVar γw (1 : Qp).half w := by
+  unfold memberInvX memberInvR compX
+  dsimp only
+  iintro ⟨%Cm, %id, %γwf, %γt', %hX, #Hmi⟩ #Hds #Hws Hnc Ha Hv Hx #HN Hw
+  subst hX
+  iunfold isDataStore at Hds
+  icases Hds with ⟨#Hinv, -⟩
+  imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, Hcl⟩
+  imod Hi with (Hrep | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold dataRep at Hrep
+  icases Hrep with ⟨%d0, Ha0, %ph, Hb⟩
+  icases ghostVar_agree g.γa _ _ _ _ $$ Ha Ha0 with %hd
+  subst d0
+  icases dataBody_view c cl g d1 ph $$ Hb with ⟨%v, %hv, Hv0, Hvb⟩
+  icases dataView_agree g _ _ $$ Hv Hv0 with %hvv
+  ihave Hb := Hvb $$ Hv0
+  subst v
+  simp only at hv
+  subst ph
+  unfold walStore
+  imod inv_acc closeWalStoreN_sub $$ Hws with ⟨Hwi, Hwcl⟩
+  imod Hwi with (⟨%w0, Hw0, Hrep, HX⟩ | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  icases ghostVar_agree γw _ _ _ _ $$ Hw Hw0 with %hw0
+  subst w0
+  iunfold compWalLife at HX
+  icases HX with (HX | ⟨%md, %hb, -, -⟩)
+  rotate_left
+  · iexfalso; ipureintro; exact walAbs_fresh_not_born hk hb
+  iunfold compWalLifeU at HX
+  icases HX with ⟨%k', %hk', Hwf, Hun, Hpk⟩
+  have hkk : k' = k := by rw [hk] at hk'; exact (Option.some.inj hk').symm
+  subst k'
+  imod inv_acc closeMemberN_sub $$ Hmi with ⟨Hm, Hmcl⟩
+  icases Hm with (⟨%km, %bm, Hwm, Hdm, Hrest⟩ | ⟨%md2, Hs, -⟩ | ⟨Hcr, -⟩)
+  rotate_left
+  · imod Hs
+    iexfalso
+    unfold Perennial.EtcdGrove.Robust.walFresh Perennial.EtcdGrove.Robust.walSaved
+    icases dghostVar_agree γwf _ _ _ _ $$ Hwf Hs with %h
+    cases h
+  · imod Hcr
+    iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  imod Hwm
+  imod Hdm
+  unfold Perennial.EtcdGrove.Robust.walFresh
+  icases dghostVar_agree γwf _ _ _ _ $$ Hwm Hwf with %hkm
+  have hkm' : km = k := WalPhase.fresh.inj hkm
+  subst km
+  imod dataFirst_closeRm c cl g d1 x1 jm cm J h1 N k bm hx hnp hnone $$ [Hb Hx Hdm Hpk] with ⟨Hb, Hx, Hpk, Hdm⟩
+  · isplitl [Hb]
+    · iexact Hb
+    isplitl [Hx]
+    · iexact Hx
+    isplitr
+    · iexact HN
+    isplitl [Hdm]
+    · iexact Hdm
+    · iexact Hpk
+  imod ghostVar_update_halves { d1 with db := none, pend := none } g.γa _ _ $$ Ha Ha0 with ⟨Ha, Ha0⟩
+  imod Hmcl $$ [Hwm Hdm Hrest] with -
+  · inext
+    icases Hrest with ⟨-, Hpc, Hu⟩
+    ileft
+    iexists k, DbFresh.absent
+    isplitl [Hwm]
+    · iexact Hwm
+    isplitl [Hdm]
+    · iexact Hdm
+    isplitr [Hpc Hu]
+    · ipureintro; exact phaseOk_absent_notPend cl.C k hnp
+    isplitl [Hpc]
+    · iexact Hpc
+    · iexact Hu
+  imod Hwcl $$ [Hw0 Hrep Hwf Hun Hpk] with -
+  · inext
+    ileft
+    iexists w
+    try dsimp only
+    isplitl [Hw0]
+    · iexact Hw0
+    isplitl [Hrep]
+    · iexact Hrep
+    iunfold compWalLife
+    ileft
+    iunfold compWalLifeU
+    iexists k
+    isplitr
+    · ipureintro; exact hk'
+    isplitl [Hwf]
+    · iexact Hwf
+    isplitl [Hun]
+    · iexact Hun
+    · iexact Hpk
+  imod Hcl $$ [Ha0 Hb] with -
+  · inext
+    ileft
+    iunfold dataRep
+    iexists { d1 with db := none, pend := none }
+    isplitl [Ha0]
+    · iexact Ha0
+    iexists DataPh.first
+    iexact Hb
+  imodintro
+  isplitl [Hnc]
+  · iexact Hnc
+  isplitl [Ha]
+  · iexact Ha
+  isplitl [Hv]
+  · iexact Hv
+  isplitl [Hx]
+  · iexact Hx
+  · iexact Hw
+
 end defs
 
 end Robust
