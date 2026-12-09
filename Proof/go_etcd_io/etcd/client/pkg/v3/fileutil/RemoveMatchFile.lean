@@ -44,8 +44,8 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile.wp_proof
     (wp_ReadDir : go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.spec (GF := GF) (hG := hG))
     (wp_Errorf : fmt.ErrorfStrs.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile.spec (GF := GF) (hG := hG) := by
-  intro lg d mf R j dq qc dqn h hnone
-  wp_start as ⟨#Hlg, #Hinv, #Hsi, Hp, Hperm, Hn⟩
+  intro lg d mf R j dq qc dqn h
+  wp_start as ⟨#Hlg, #Hinv, #Hsi, Hp, Hperm, Hn, #Hmf⟩
   wp_auto
   ihave %hlgnn := zapLoggerOk_ne_null lg $$ Hlg
   simp only [hlgnn, decide_false]
@@ -84,29 +84,50 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile.wp_proof
   iintro %r %e ⟨Hp, Hperm, Hn, -, Hres⟩
   icases Hres with (⟨%names, %rs, %hrd, Hr⟩ | ⟨%he', -⟩)
   · obtain ⟨rfl, -, hnm, -, hout⟩ := hrd
-    have hnames : names = [] := by
-      apply List.eq_nil_iff_forall_not_mem.2
-      intro b hb
-      have := (hnm b (by simp [NameSet.Mem])).2 hb
-      rw [hnone b] at this; simp at this
-    subst hnames
     obtain ⟨srt, hperm, -, hrs⟩ := hout
-    have hsrt : srt = [] := (List.Perm.nil_eq hperm).symm
-    subst hsrt
     simp only [fileutil.optsExt, List.foldl_nil, ↓reduceIte] at hrs
     subst hrs
-    ihave %hl := ownSlice_len _ _ _ $$ Hr
-    have hr0 : r.len = W64 0 := by simp at hl; word
+    -- (2026-12-09, G-S7c item 2) every listed name is present, so `matchFunc` rejects it
+    have hsome : ∀ v ∈ srt, (h.cur !! v).isSome := fun v hv => by
+      have hmem : v ∈ names := by
+        first
+          | exact (List.Perm.mem_iff hperm).2 hv
+          | exact (List.Perm.mem_iff hperm).1 hv
+      exact (hnm v (by simp [NameSet.Mem])).2 hmem
+    ihave %Hrl := ownSlice_len _ _ _ $$ Hr
     wp_auto
-    ihave IH : iprop(i_ptr ↦ W64 0) $$ [i]
-    · iexact i
+    ihave IH : iprop(∃ (k : w64) (vv : GoString),
+        "i" ∷ i_ptr ↦ k ∗ "fileName" ∷ fileName_ptr ↦ vv ∗ "Hr" ∷ r ↦* srt ∗
+        "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.nat k ≤ srt.length⌝) $$ [i fileName Hr]
+    · iexists W64 0, _
+      simp only [named]
+      iframe
+      ipureintro; simp
     wp_for IH
-    rw [hr0]
-    rw [decide_eq_false (by simp)]
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    wp_auto
-    iapply HΦ
-    iframe
+    obtain ⟨Hk0, Hkl⟩ := Hk
+    wp_if_destruct
+    · have hkl : sint.nat k < srt.length := by
+        have : sint.Z k < sint.Z r.len := Hif
+        word
+      try rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨Hk0, by word⟩)]
+      obtain ⟨v, hv⟩ : ∃ v, srt[sint.nat k]? = some v := ⟨_, List.getElem?_eq_getElem hkl⟩
+      wp_apply wp_load_slice_index r (sint.Z k) srt (DFrac.own 1) v Hk0 $$ [Hr] as Hr
+      · iframe; ipureintro; exact hv
+      try wp_auto
+      have hvs : (h.cur !! v).isSome := hsome v (List.mem_of_getElem? hv)
+      ihave Hm := Hmf $$ %v %hvs
+      wp_apply Hm as %b %hb
+      subst hb
+      try wp_auto
+      wp_for_post
+      iframe
+      iexists k + W64 1, v
+      simp only [named]
+      iframe
+      ipureintro; constructor <;> word
+    · try wp_auto
+      iapply HΦ
+      iframe
   · cases e with
     | nil => exact absurd rfl he'.1
     | ok e =>
