@@ -62,7 +62,7 @@ def dataCodeFo (c : DataN) (g : DataG) (d : DataAbs) : IProp GF :=
       Fs.osCallPerm (Fs.callKey c.R c.dd) 1 ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗
       ∃ x : Fs.Ino × DirCl × DataSub × backend.Data, ⌜x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x)
 
-theorem dataCodeF_o (c : DataN) (g : DataG) (d : DataAbs) : dataCodeF c g d ⊢ dataCodeFo c g d := by
+theorem dataCodeF_o (c : DataN) (g : DataG) (d : DataAbs) : dataCodeF (GF := GF) c g d ⊢ dataCodeFo (GF := GF) c g d := by
   unfold dataCodeF dataCodeFo
   iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %x, %hx, Hr⟩
   iframe Ha
@@ -154,7 +154,7 @@ theorem btfKeep_lit : btfKeep.law (GF := GF) btfR0lit btfRlit := by
   iexact H
 
 theorem dataCodeFx_o (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) :
-    dataCodeFx c g d x ⊢ dataCodeFo c g d := by
+    dataCodeFx (GF := GF) c g d x ⊢ dataCodeFo (GF := GF) c g d := by
   unfold dataCodeFx dataCodeFo
   iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, Hr⟩
   iframe Ha
