@@ -240,10 +240,175 @@ theorem segIdx_snoc_ne (h : List XEntry) (x : XEntry) (ε : Nat) (hne : x.ep ≠
     segIdx (h ++ [x]) ε = segIdx h ε := by
   simp [segIdx, entriesIn_snoc_ne h x ε hne]
 
+/-- (#90 r29) The entries of `l` in segment `n`, `k` grants before `l`: those with `n` grants up to and including
+them. -/
+def segOfAux : List XEntry → Nat → Nat → List XEntry
+  | [], _, _ => []
+  | x :: l, k, n =>
+    (if k + (if x.kind = .grant then 1 else 0) = n then [x] else []) ++
+      segOfAux l (k + (if x.kind = .grant then 1 else 0)) n
+
+/-- (#90 r29) **Segment `n` of epoch `ε`** in the history `h`: the entries of `ε` with `n` grants of `ε` up to them
+(segment `0` before the epoch's first grant; segment `n ≥ 1` from its `n`-th grant on). The current one is `segIn`
+(`segAt_cur`); an older one, which a re-grant has left, keeps its entries (`segAt_mem_prefix`). -/
+def segAt (h : List XEntry) (ε n : Nat) : List XEntry := segOfAux (entriesIn h ε) 0 n
+
+theorem segOfAux_append (l m : List XEntry) (k n : Nat) :
+    segOfAux (l ++ m) k n = segOfAux l k n ++ segOfAux m (k + l.countP (fun x => x.kind = .grant)) n := by
+  induction l generalizing k with
+  | nil => simp [segOfAux]
+  | cons a l ih =>
+    simp only [List.cons_append, segOfAux, ih, List.append_assoc, List.countP_cons]
+    by_cases ha : a.kind = .grant
+    · simp only [ha, ↓reduceIte, decide_true]
+      rw [show k + 1 + List.countP (fun x => decide (x.kind = XKind.grant)) l =
+        k + (List.countP (fun x => decide (x.kind = XKind.grant)) l + 1) by omega]
+    · simp [ha]
+
+theorem segOfAux_gt (l : List XEntry) (k n : Nat) (h : k + l.countP (fun x => x.kind = .grant) < n) :
+    segOfAux l k n = [] := by
+  induction l generalizing k with
+  | nil => rfl
+  | cons a l ih =>
+    simp only [List.countP_cons] at h
+    simp only [segOfAux]
+    rw [ih _ (by split <;> simp_all <;> omega)]
+    split <;> simp_all <;> omega
+
+/-- (#90 r29) Induction on a list from its end. -/
+theorem xsnoc_ind {P : List XEntry → Prop} (h0 : P []) (hs : ∀ l x, P l → P (l ++ [x])) (l : List XEntry) : P l := by
+  rw [← List.reverse_reverse l]
+  induction l.reverse with
+  | nil => exact h0
+  | cons x t ih => rw [List.reverse_cons]; exact hs _ _ ih
+
+theorem segOfAux_cur (l : List XEntry) :
+    segOfAux l 0 (l.countP (fun x => x.kind = .grant)) = lastSeg l := by
+  refine xsnoc_ind (P := fun l => segOfAux l 0 (l.countP (fun x => x.kind = .grant)) = lastSeg l) rfl
+    (fun l x ih => ?_) l
+  · rw [segOfAux_append, lastSeg_snoc, List.countP_append]
+    by_cases hk : x.kind = .grant
+    · rw [segOfAux_gt l 0 _ (by simp [hk])]
+      simp [segOfAux, hk]
+    · simp [segOfAux, hk, ih]
+
+/-- The current segment is `segIn`. -/
+theorem segAt_cur (h : List XEntry) (ε : Nat) : segAt h ε (segIdx h ε) = segIn h ε :=
+  segOfAux_cur _
+
+theorem segAt_snoc_ne (h : List XEntry) (x : XEntry) (ε n : Nat) (hne : x.ep ≠ ε) :
+    segAt (h ++ [x]) ε n = segAt h ε n := by
+  simp only [segAt, entriesIn_snoc_ne h x ε hne]
+
+theorem segAt_snoc_eq (h : List XEntry) (x : XEntry) (n : Nat) :
+    segAt (h ++ [x]) x.ep n = segAt h x.ep n ++ (if segIdx (h ++ [x]) x.ep = n then [x] else []) := by
+  simp only [segAt, entriesIn_snoc_eq, segOfAux_append, segIdx_snoc_eq, segIdx]
+  simp [segOfAux]
+
+/-- (#90 r29) An appended entry is in its epoch's current segment. -/
+theorem mem_segAt_snoc_self (h : List XEntry) (x : XEntry) : x ∈ segAt (h ++ [x]) x.ep (segIdx (h ++ [x]) x.ep) := by
+  rw [segAt_snoc_eq]; simp
+
+/-- An entry of a segment stays in it as the history grows. -/
+theorem segAt_mem_prefix {h h' : List XEntry} (hp : h <+: h') {ε n : Nat} {x : XEntry} (hx : x ∈ segAt h ε n) :
+    x ∈ segAt h' ε n := by
+  obtain ⟨d, rfl⟩ := hp
+  simp only [segAt, entriesIn, List.filter_append] at hx ⊢
+  rw [segOfAux_append]
+  exact List.mem_append_left _ hx
+
+/-- (#90 r29) The head of a list's last segment is a grant, or the list's head. -/
+theorem lastSeg_head (l : List XEntry) {y : XEntry} (hy : (lastSeg l).head? = some y) :
+    y.kind = .grant ∨ l.head? = some y := by
+  revert y
+  refine xsnoc_ind (P := fun l => ∀ {y : XEntry}, (lastSeg l).head? = some y → y.kind = .grant ∨ l.head? = some y)
+    (fun hy => by simp [lastSeg_nil] at hy) (fun l x ih => ?_) l
+  intro y hy
+  · rw [lastSeg_snoc] at hy
+    by_cases hk : x.kind = .grant
+    · simp only [hk, ↓reduceIte, List.head?_cons, Option.some.injEq] at hy
+      subst hy; exact Or.inl hk
+    · simp only [hk, ↓reduceIte] at hy
+      cases hl : lastSeg l with
+      | nil =>
+        rw [hl] at hy
+        simp only [List.nil_append, List.head?_cons, Option.some.injEq] at hy
+        subst hy
+        have : l = [] := by
+          cases l with
+          | nil => rfl
+          | cons a t =>
+            have := lastSeg_getLast (a :: t)
+            rw [hl] at this
+            simp only [List.getLast?_nil] at this
+            exact absurd this.symm (by simp)
+        subst this; right; rfl
+      | cons b t =>
+        rw [hl] at hy ih
+        simp only [List.cons_append, List.head?_cons] at hy ih
+        rcases ih hy with h1 | h1
+        · exact Or.inl h1
+        · right
+          cases l with
+          | nil => simp at h1
+          | cons a t' => simpa using h1
+
+/-- (#90 r29) An entry of a list's last segment is the list's. -/
+theorem mem_of_mem_lastSeg {l : List XEntry} {y : XEntry} (hy : y ∈ lastSeg l) : y ∈ l := by
+  revert y
+  refine xsnoc_ind (P := fun l => ∀ {y : XEntry}, y ∈ lastSeg l → y ∈ l)
+    (fun hy => by simp [lastSeg_nil] at hy) (fun l x ih => ?_) l
+  intro y hy
+  rw [lastSeg_snoc] at hy
+  split at hy
+  · simp only [List.mem_singleton] at hy; subst hy; simp
+  · rcases List.mem_append.1 hy with h | h
+    · exact List.mem_append_left _ (ih h)
+    · simp only [List.mem_singleton] at h; subst h; simp
+
+/-- (#90 r29) **No epoch of `h` starts with a `.renew`** (a renewal follows an entry of its epoch). -/
+def epochFirstOk (h : List XEntry) : Prop :=
+  ∀ ε x, firstInEpoch h ε = some x → x.kind ≠ .renew
+
+/-- (#90 r29) The first entry of a segment is a `.grant`, or the epoch's first entry. -/
+theorem segFirst_kind {h : List XEntry} {ε : Nat} {y : XEntry} (hok : epochFirstOk h) (hy : segFirst h ε = some y) :
+    y.kind = .grant ∨ (y.kind = .promote ∧ firstInEpoch h ε = some y) := by
+  rcases lastSeg_head (entriesIn h ε) hy with hk | hk
+  · exact Or.inl hk
+  · cases hyk : y.kind with
+    | promote => exact Or.inr ⟨rfl, hk⟩
+    | grant => exact Or.inl rfl
+    | renew => exact absurd hyk (hok ε y hk)
+
+theorem epochFirstOk_snoc {h : List XEntry} {x : XEntry} (hok : epochFirstOk h)
+    (hx : x.kind = .renew → ∃ y ∈ h, y.ep = x.ep) : epochFirstOk (h ++ [x]) := by
+  intro ε y hy
+  by_cases hε : x.ep = ε
+  · subst hε
+    unfold firstInEpoch at hy
+    rw [entriesIn_snoc_eq] at hy
+    cases he : entriesIn h x.ep with
+    | nil =>
+      rw [he] at hy
+      simp only [List.nil_append, List.head?_cons, Option.some.injEq] at hy
+      subst hy
+      intro hk
+      obtain ⟨z, hz, hze⟩ := hx hk
+      have : z ∈ entriesIn h x.ep := List.mem_filter.2 ⟨hz, by simp [hze]⟩
+      rw [he] at this; cases this
+    | cons a t =>
+      rw [he] at hy
+      simp only [List.cons_append, List.head?_cons] at hy
+      exact hok x.ep y (by unfold firstInEpoch; rw [he]; exact hy)
+  · rw [firstInEpoch_snoc_ne h x ε hε] at hy; exact hok ε y hy
+
 /-- **The seals of a lease's history** `h` (`sl ε n`: the seal of its segment `n` of epoch `ε`, if any): every seal
-is of a segment that exists, and the current segment's seal is the epoch's last entry (no entry follows it). -/
+is of a segment that exists, and the current segment's seal is the epoch's last entry (no entry follows it). (#90 r29)
+And a seal bounds every entry of its segment (`segAt`), an old one's too: what the server's close reads of a refresh
+token of the segment (`renewTok_le_seal`). -/
 def sealOk (sl : Nat → Nat → Option XEntry) (h : List XEntry) : Prop :=
-  ∀ ε n x, sl ε n = some x → n ≤ segIdx h ε ∧ (segIdx h ε = n → lastInEpoch h ε = some x)
+  ∀ ε n x, sl ε n = some x → n ≤ segIdx h ε ∧ (segIdx h ε = n → lastInEpoch h ε = some x) ∧
+    ∀ z ∈ segAt h ε n, z.E ≤ x.E
 
 theorem sealOk_nil (sl : Nat → Nat → Option XEntry) (hn : ∀ ε n, sl ε n = none) : sealOk sl [] := by
   intro ε n x hx; rw [hn] at hx; cases hx
@@ -253,19 +418,24 @@ segment unsealed. -/
 theorem sealOk_snoc (sl : Nat → Nat → Option XEntry) (h : List XEntry) (x : XEntry) (hs : sealOk sl h)
     (hns : x.kind ≠ .grant → sl x.ep (segIdx h x.ep) = none) : sealOk sl (h ++ [x]) := by
   intro ε n y hy
-  obtain ⟨hn, hl⟩ := hs ε n y hy
+  obtain ⟨hn, hl, hb⟩ := hs ε n y hy
   by_cases hε : x.ep = ε
   · subst hε
-    rw [segIdx_snoc_eq]
+    have hsa := segAt_snoc_eq h x n
+    rw [segIdx_snoc_eq] at hsa ⊢
     by_cases hk : x.kind = .grant
-    · simp only [hk, ↓reduceIte]
-      exact ⟨by omega, fun h' => by omega⟩
-    · simp only [hk, ↓reduceIte, Nat.add_zero]
-      refine ⟨hn, fun h' => ?_⟩
-      subst h'
-      rw [hns hk] at hy; cases hy
-  · rw [segIdx_snoc_ne h x ε hε, lastInEpoch_snoc_ne h x ε hε]
-    exact ⟨hn, hl⟩
+    · simp only [hk, ↓reduceIte] at hsa ⊢
+      rw [if_neg (by omega), List.append_nil] at hsa
+      rw [hsa]
+      exact ⟨by omega, fun h' => by omega, hb⟩
+    · simp only [hk, ↓reduceIte, Nat.add_zero] at hsa ⊢
+      have hne : segIdx h x.ep ≠ n := by
+        intro h'; subst h'; rw [hns hk] at hy; cases hy
+      rw [if_neg hne, List.append_nil] at hsa
+      rw [hsa]
+      exact ⟨hn, fun h' => absurd h' hne, hb⟩
+  · rw [segIdx_snoc_ne h x ε hε, lastInEpoch_snoc_ne h x ε hε, segAt_snoc_ne h x ε n hε]
+    exact ⟨hn, hl, hb⟩
 
 /-- **The seal freeze at a lease's history** (`sl` its seals, as `sealOk`'s): while `id` is frozen (`f = some id`), the
 segment of its last entry has no seal. The time invariant keeps it per history, so that no seal of it is minted while

@@ -318,8 +318,8 @@ with its stamp. -/
 def promiseOkK (Γ : LeaseTimeK) (id c : w64) (X : Rat) : IProp GF :=
   iprop((∃ (τ : Rat) (t : w64), stampOkK Γ c τ ∗ ttlK Γ id t ∗
       ⌜X ≤ τ + ((Γ.D + sint.Z t * 1000000000 : Int) : Rat) / (1 + Clock.rho)⌝) ∗
-    ((∃ (γl : GName) (x : lease.XEntry), uint.nat c ↪[Γ.lt.eo]□ (some γl : Option GName) ∗
-        lease.renewTok γl id (uint.nat c) x ∗ ⌜X ≤ x.E⌝) ∨
+    ((∃ (γl : GName) (n : Nat) (x : lease.XEntry), uint.nat c ↪[Γ.lt.eo]□ (some γl : Option GName) ∗
+        lease.renewTok γl id (uint.nat c) n x ∗ ⌜X ≤ x.E⌝) ∨
       (∃ (τ0 : Rat) (t : w64), id ↪[Γ.lt.gs]□ τ0 ∗ ttlK Γ id t ∗ ⌜X = promiseUntilK τ0 t⌝)))
 
 instance promiseOkK_persistent (Γ : LeaseTimeK) (id c : w64) (X : Rat) :
@@ -579,10 +579,11 @@ theorem srv_wvLaw (Γ : LeaseTimeK) :
 /-- **`renewMint`, the server's side** (§3): `Renew`'s refresh token of the epoch `ε` (owned by `γl`, `eo`), at least
 the acknowledged promise, and the acknowledgement's registration validated for a claim `≤ ε` with the send time
 within `D/(1+ρ)` of it: the promise is justified. -/
-theorem promiseOkK_renew (Γ : LeaseTimeK) (γl : GName) (id ε claim : w64) (x : lease.XEntry) (τ0 τc : Rat) (t : w64)
+theorem promiseOkK_renew (Γ : LeaseTimeK) (γl : GName) (id ε claim : w64) (n : Nat) (x : lease.XEntry) (τ0 τc : Rat)
+    (t : w64)
     (hcl : uint.Z claim ≤ uint.Z ε) (hx : promiseUntilK τ0 t ≤ x.E)
     (hack : τ0 ≤ τc + (Γ.D : Rat) / (1 + Clock.rho)) :
-    ⊢ uint.nat ε ↪[Γ.lt.eo]□ (some γl : Option GName) -∗ lease.renewTok (GF := GF) γl id (uint.nat ε) x -∗
+    ⊢ uint.nat ε ↪[Γ.lt.eo]□ (some γl : Option GName) -∗ lease.renewTok (GF := GF) γl id (uint.nat ε) n x -∗
       stampOkK Γ claim τc -∗ ttlK Γ id t -∗ promiseOkK Γ id ε (promiseUntilK τ0 t) := by
   iintro #He #Htok #Hs #Ht
   iunfold promiseOkK
@@ -598,7 +599,7 @@ theorem promiseOkK_renew (Γ : LeaseTimeK) (γl : GName) (id ε claim : w64) (x 
     unfold Clock.rho at hack ⊢
     grind
   · ileft
-    iexists γl, x
+    iexists γl, n, x
     iframe He Htok
     ipureintro
     exact hx
@@ -637,18 +638,23 @@ the epoch `ε ≥ c` is sealed at `xs`, with `xs.E ≤ τn`. A promise `(c', X)`
 - `c' < ε`: (iii), the segment promoted (`ε`'s record at `τs` after the promise's registration, `stampOkK_rec`;
   L1 at the seal, `late_le_floor`, the lease's TTL the promise's, `httl`), or granted in `ε`, where no older promise
   exists (`hno`, `Wg` against the promise's witness).
-The lessor facts are hypotheses (r28-srv (3)); step 4 discharges them from `Expired`'s post and `lessorTimeInv`. -/
-theorem closeOkK_of_seal (Γ : LeaseTimeK) (γl : GName) (id c : w64) (ε : Nat) (xs : lease.XEntry) (τn : Rat)
+The lessor facts are hypotheses (r28-srv (3)); step 4 discharges them from `Expired`'s post and `lessorTimeInv`.
+(#90 r29) The seal is of the segment `n`; `hseg` is the lessor's `lease.renewTok_le_seal` (tokens of the segment `n`),
+and `hinc` (no token of the epoch in another segment: a re-grant of the id in the epoch, or a grant of an id live at
+the epoch's start) is the server's, from its grant-once fact (r28-srv (6)). -/
+theorem closeOkK_of_seal (Γ : LeaseTimeK) (γl : GName) (id c : w64) (ε n : Nat) (xs : lease.XEntry) (τn : Rat)
     (hcε : uint.nat c ≤ ε) (hE : xs.E ≤ τn) :
     ⊢ inv promoN (promoInvK (GF := GF) Γ) -∗ ε ↪[Γ.lt.eo]□ (some γl : Option GName) -∗
-      (□ ∀ x : lease.XEntry, lease.renewTok γl id ε x -∗ |={(⊤ : CoPset) \ ↑promiseN}=> ⌜x.E ≤ xs.E⌝) -∗
+      (□ ∀ x : lease.XEntry, lease.renewTok γl id ε n x -∗ |={(⊤ : CoPset) \ ↑promiseN}=> ⌜x.E ≤ xs.E⌝) -∗
+      (□ ∀ (n' : Nat) (x : lease.XEntry), ⌜n' ≠ n⌝ -∗ lease.renewTok γl id ε n' x -∗
+        |={(⊤ : CoPset) \ ↑promiseN}=> False) -∗
       (□ ∀ (τ0 : Rat) (t : w64), id ↪[Γ.lt.gs]□ τ0 -∗ ttlK Γ id t -∗
         |={(⊤ : CoPset) \ ↑promiseN}=> ⌜promiseUntilK τ0 t ≤ xs.E⌝) -∗
       ((∃ (cε : w64) (τs : Rat) (γl' : GName), ⌜uint.nat cε = ε ∧ lease.floorOk τs Γ.D xs⌝ ∗
           promoRecK Γ cε τs γl' ∗ □ (∀ t : w64, ttlK Γ id t -∗ ⌜xs.t = sint.Z t⌝)) ∨
         (□ ∀ (c' : w64) (τ : Rat) (t : w64), ⌜uint.nat c' < ε⌝ -∗ stampOkK Γ c' τ -∗ ttlK Γ id t -∗ False)) -∗
       closeOkK Γ id c τn := by
-  iintro #Hpr #He #Hseg #Hgr #Hold
+  iintro #Hpr #He #Hseg #Hinc #Hgr #Hold
   iunfold closeOkK
   imodintro
   iintro %c' %X %hc' #Hp
@@ -657,14 +663,18 @@ theorem closeOkK_of_seal (Γ : LeaseTimeK) (γl : GName) (id c : w64) (ε : Nat)
   have hc'c : uint.nat c' ≤ uint.nat c := by simp only [uint.Z, uint.nat] at hc' ⊢; omega
   by_cases hεc : uint.nat c' = ε
   · -- the same epoch: (S)
-    icases HS with (⟨%γl', %x, #He', #Htok, %hx⟩ | ⟨%τ0, %t0, #Hg, #Ht0, %hX⟩)
+    icases HS with (⟨%γl', %n', %x, #He', #Htok, %hx⟩ | ⟨%τ0, %t0, #Hg, #Ht0, %hX⟩)
     · subst hεc
       ihave %Hγ := ghostMapElem_agree (uint.nat c') Γ.lt.eo DFrac.discard DFrac.discard _ _ $$ He He'
       cases Hγ
-      imod Hseg $$ %x Htok with %hxs
-      imodintro
-      ipureintro
-      exact Rat.le_trans hx (Rat.le_trans hxs hE)
+      by_cases hn : n' = n
+      · subst hn
+        imod Hseg $$ %x Htok with %hxs
+        imodintro
+        ipureintro
+        exact Rat.le_trans hx (Rat.le_trans hxs hE)
+      imod Hinc $$ %n' %x %hn Htok with %hf
+      exact hf.elim
     · imod Hgr $$ %τ0 %t0 Hg Ht0 with %hg
       imodintro
       ipureintro

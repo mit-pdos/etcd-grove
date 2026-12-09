@@ -29707,3 +29707,30 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision.** Accepted: Upamanyu, relayed by coordinator-E (#90 7543894695, 2026-12-09: "S3's `ReadingCond`
   tightens from `mono < 2^62` to `mono < 2^60` ... the text exactly as in your post"). No `--update` of the
   fingerprints before M6's single review.
+## 2026-12-09: the lessor's time ghost anchors a promoted epoch's start per `.promote` entry, keeps each seal's bound over its segment, and names a refresh token's segment (lease-timing, #90, r29; branch `lease-s4lease/2026-12-08`)
+
+- **Spec.** No triple's text changes. Three definitions of `Proof/go_etcd_io/etcd/server/v3/lease/` that `lessorTimeInv`
+  reads (so every spec over `lessorInv`, through `lessorRdInv`):
+  - `xhistOk` (`InvLessor.lean`): its pure part gains `epochFirstOk h` (the first entry of an epoch is not a `.renew`),
+    and it gains `[∗list] x ∈ h, xStartA Es x`: a `.promote` entry of an epoch whose start `Es` records has that start
+    at a reading of this boot (`xAnchor a` with `a`'s values the start's), or the start is not recorded yet.
+  - `sealOk` (`LessorTime.lean`): a seal `x` of segment `n` of `ε` also bounds every entry of that segment, `∀ z ∈
+    segAt h ε n, z.E ≤ x.E` (`segAt`, new: the entries of `ε` with `n` grants up to them), for old segments too.
+  - `renewTok` (`InvLessor.lean`): takes the segment `n`, `x ∈ segAt h ε n` (was `x ∈ h`).
+- **Defect.** (1) §2.1's seal post asks `epochStart` (with the start's reading) for a promoted segment, but the start of
+  an epoch promoted over an empty map has no reading (r21 (2a)), so `epochStartedIf` could only carry the start's
+  element (note r28 (4)). (2) The server's close (`closeOkK_of_seal`'s `hseg`, note r28-srv (3)) needs every refresh
+  token of the sealed segment at most the seal; `renewTok` did not say which segment, and the invariant bounded only
+  the current segment (`epochMonoS`), not a sealed segment a re-grant has left behind. (3) The segment's first entry is
+  a `.promote` or a `.grant` (the arms of §2.1's post) only if no epoch starts with a `.renew`, which nothing recorded.
+- **Evidence.** `Promote` appends its `.promote` entries before it records the start (`lessorTimeMuP_finish`, r22),
+  with the first reading in hand; over an empty map it appends none; every `.promote` append is `Promote`'s, before
+  its record. An append to a sealed segment is refuted (`xhist_append_coreR`), and the seal is minted with the segment
+  growing (`epochMonoS`, its start recorded). `Renew` appends under the freeze, after an entry of its epoch (`hfz`).
+- **Change (as made).** The three definitions above; `xhist_append_core(R)` take `x.kind = .promote → Es0.lookup x.ep
+  = none` and `x.kind = .renew → ∃ y ∈ h1, y.ep = x.ep`; `lessorTimeMuP_finish` takes the first reading's `xAnchor`;
+  `lessorTimeMuQ_finish0` records the start of an epoch promoted over an empty map (no `.promote` entry of it exists).
+- **Perennial.** Nothing needed.
+- **Axioms.** None added. The definitions' texts change, so the deep fingerprints that reach `lessorRdInv` move.
+- **Decision.** Coordinator's r29 brief (§2.1's post: `epochStart` when the map is non-empty; the server ghost's lessor
+  hypotheses).

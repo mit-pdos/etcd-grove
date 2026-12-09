@@ -1201,7 +1201,8 @@ theorem lessorTimeMuT_grant (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
   icases Hb with ⟨-, %h1, Hm, %Hφ1⟩
   iunfold epochEsMuW at Hes
   icases Hes with ⟨%Es0, Hes, %HEs0, %HW0, HeeM, #Hst⟩
-  imod (xhist_append_core γl γt H id γh h1 (grantEntry ε (a.mono, a.τ) m (sint.Z tw)) E hE hid none (Or.inl rfl) Es0)
+  imod (xhist_append_core γl γt H id γh h1 (grantEntry ε (a.mono, a.τ) m (sint.Z tw)) E hE hid none (Or.inl rfl) Es0
+      (fun h => by cases h) (fun h => by cases h))
     $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes] with ⟨Hxh, Hm, #Hlb, Hfz, Hes⟩
   · isplitl []
     · iintro Hl
@@ -1321,7 +1322,7 @@ theorem lessorTimeMuT_peek (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : 
   cases Hsk : Sl.lookup (id, y.ep, segIdx h1 y.ep) with
   | some sx =>
     -- sealed: the seal is the last entry `y`
-    have hsx : lastInEpoch h1 y.ep = some sx := (Hslf.1 y.ep _ sx Hsk).2 rfl
+    have hsx : lastInEpoch h1 y.ep = some sx := (Hslf.1 y.ep _ sx Hsk).2.1 rfl
     rw [lastInEpoch_of_getLast hy] at hsx
     cases hsx
     ihave Hsls := (BigSepM.bigSepM_later (PROP := IProp GF)).1 $$ Hsls
@@ -1451,7 +1452,7 @@ theorem lessorTimeMuT_freeze (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id 
   cases Hsk : Sl.lookup (id, y.ep, segIdx h1 y.ep) with
   | some sx =>
     -- a seal would be the last entry `y`, unreachable: none
-    have hsx : lastInEpoch h1 y.ep = some sx := (Hslf.1 y.ep _ sx Hsk).2 rfl
+    have hsx : lastInEpoch h1 y.ep = some sx := (Hslf.1 y.ep _ sx Hsk).2.1 rfl
     rw [lastInEpoch_of_getLast hy] at hsx
     cases hsx
     ihave Hsls := (BigSepM.bigSepM_later (PROP := IProp GF)).1 $$ Hsls
@@ -1594,7 +1595,8 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
     · exact ⟨y, hy, hyep, Or.inl ⟨hyt, by have := hlater hvm; omega⟩⟩
   obtain ⟨y, hy, hyep, hcase⟩ := hY
   imod (xhist_append_core γl γt H id γh h1 (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)) E hE hid (some id)
-      (Or.inr ⟨rfl, fun _ => ⟨y, hy, hyep⟩⟩) Es0)
+      (Or.inr ⟨rfl, fun _ => ⟨y, hy, hyep⟩⟩) Es0 (fun h => by cases h)
+      (fun _ => ⟨y, List.mem_of_getLast? hy, hyep⟩))
     $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes] with ⟨Hxh, Hm, #Hlb, Hfz, Hes⟩
   · isplitl []
     · iintro Hl
@@ -1682,12 +1684,14 @@ theorem renewMint (γl : GName) (id : w64) (ε : Nat) (x : XEntry) (h : List XEn
     (hx : x.ep = ε ∧ x.kind = .renew ∧ x.m = m ∧ x.t = sint.Z tw ∧ Clock.reachBound a m ≤ x.E)
     (hnw : xS3 → sint.Z a.1 + sint.Z tw * 1000000000 ≤ m) :
     xhistLb (GF := GF) γl id (h ++ [x]) ⊢
-      renewTok γl id ε x ∗ ⌜x.t = sint.Z tw ∧ (xS3 → ∀ τ0 : Rat, τ0 ≤ (a.2 : Rat) →
+      renewTok γl id ε (segIdx (h ++ [x]) ε) x ∗ ⌜x.t = sint.Z tw ∧ (xS3 → ∀ τ0 : Rat, τ0 ≤ (a.2 : Rat) →
         τ0 + ((sint.Z tw * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝ := by
   iintro #Hlb
   isplitl
   · iunfold renewTok; iexists h ++ [x]; iframe Hlb; ipureintro
-    exact ⟨List.mem_append_right _ (List.mem_singleton_self _), hx.1, .inl hx.2.1⟩
+    have hm := mem_segAt_snoc_self h x
+    rw [hx.1] at hm
+    exact ⟨hm, hx.1, .inl hx.2.1⟩
   ipureintro
   refine ⟨hx.2.2.2.1, fun hS τ0 hτ => ?_⟩
   have hp := promise_le_reach (a := a) (τ0 := τ0) (T := sint.Z tw * 1000000000) (m := m) hτ (hnw hS)
@@ -1700,14 +1704,14 @@ under S3 promises every send time before the reading at most its bound. -/
 theorem grantMint (γl : GName) (id : w64) (ε : Nat) (h : List XEntry) (tw : w64) (a : w64 × Nat) (m : Int)
     (hnw : xS3 → sint.Z a.1 + sint.Z tw * 1000000000 ≤ m) :
     xhistLb (GF := GF) γl id (h ++ [grantEntry ε a m (sint.Z tw)]) ⊢
-      ∃ x : XEntry, renewTok γl id ε x ∗ ⌜x.kind = .grant ∧ x.t = sint.Z tw ∧
+      ∃ (n : Nat) (x : XEntry), renewTok γl id ε n x ∗ ⌜x.kind = .grant ∧ x.t = sint.Z tw ∧
         (xS3 → ∀ τ0 : Rat, τ0 ≤ (a.2 : Rat) →
           τ0 + ((sint.Z tw * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝ := by
   iintro #Hlb
-  iexists grantEntry ε a m (sint.Z tw)
+  iexists segIdx (h ++ [grantEntry ε a m (sint.Z tw)]) ε, grantEntry ε a m (sint.Z tw)
   isplitl
   · iunfold renewTok; iexists h ++ [grantEntry ε a m (sint.Z tw)]; iframe Hlb; ipureintro
-    exact ⟨List.mem_append_right _ (List.mem_singleton_self _), rfl, .inr rfl⟩
+    exact ⟨mem_segAt_snoc_self h (grantEntry ε a m (sint.Z tw)), rfl, .inr rfl⟩
   ipureintro
   exact ⟨rfl, rfl, fun hS τ0 hτ =>
     promise_le_reach (a := a) (τ0 := τ0) (T := sint.Z tw * 1000000000) (m := m) hτ (hnw hS)⟩
@@ -1725,7 +1729,7 @@ theorem lessorTimeMuT_grantMint (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuT γl M dc 1 ∗ epochHalf γl ε ∗ lessorWg γl id ε ∗
       lsF go!"ttl" l ↦□ tw ∗ leaseAnchor (some a) ⊢
       |={E}=> lessorTimeMuT γl (M.insert id l) dc 1 ∗ xexpFrag γl id 1 w ∗ epochHalf γl ε ∗
-        ∃ x : XEntry, renewTok γl id ε x ∗ ⌜x.kind = .grant ∧ x.t = sint.Z tw ∧
+        ∃ (n : Nat) (x : XEntry), renewTok γl id ε n x ∗ ⌜x.kind = .grant ∧ x.t = sint.Z tw ∧
           (xS3 → ∀ τ0 : Rat, τ0 ≤ (a.τ : Rat) →
             τ0 + ((sint.Z tw * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝ := by
   iintro H
@@ -1750,7 +1754,7 @@ theorem lessorTimeMuT_renewMint (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuF γl M dc id ∗ xexpFrag γl id 1 v ∗ lsF go!"ttl" l ↦□ tw ∗
       leaseAnchor (some a) ∗ epochLb γl c ⊢
       |={E}=> lessorTimeMuT γl M dc 1 ∗ xexpFrag γl id 1 w ∗
-        ∃ (ε : Nat) (x : XEntry), renewTok γl id ε x ∗ ⌜c ≤ ε ∧ x.t = sint.Z tw ∧
+        ∃ (ε n : Nat) (x : XEntry), renewTok γl id ε n x ∗ ⌜c ≤ ε ∧ x.t = sint.Z tw ∧
           (xS3 → ∀ τ0 : Rat, τ0 ≤ (a.τ : Rat) →
             τ0 + ((sint.Z tw * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝ := by
   iintro H
@@ -1761,7 +1765,7 @@ theorem lessorTimeMuT_renewMint (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
   icases Hm with ⟨#Htok, %hp⟩
   imodintro
   iframe Hmu Hx
-  iexists ε, x
+  iexists ε, segIdx (h ++ [x]) ε, x
   iframe Htok
   ipureintro
   exact ⟨hx.2.2.2.2.2, hp⟩
@@ -1815,7 +1819,8 @@ theorem epochEsMuW_started (γt : LessorTimeNames) (q : Qp) (ε : Nat) (P R : Pr
 /-- (#90 r28) A seal minted at the lease `id`'s key keeps its history's `sealOk`: the new seal is its last entry of
 `ε`, at the current segment. -/
 theorem sealOk_insert_self {Sl : GMap (w64 × Nat × Nat) XEntry} {id : w64} {ε : Nat} {h : List XEntry} {y : XEntry}
-    (hs : sealOk (fun e n => Sl.lookup (id, e, n)) h) (hl : lastInEpoch h ε = some y) :
+    (hs : sealOk (fun e n => Sl.lookup (id, e, n)) h) (hl : lastInEpoch h ε = some y)
+    (hb : ∀ z ∈ segAt h ε (segIdx h ε), z.E ≤ y.E) :
     sealOk (fun e n => (Sl.insert (id, ε, segIdx h ε) y).lookup (id, e, n)) h := by
   intro e n x hx
   simp only at hx
@@ -1824,7 +1829,7 @@ theorem sealOk_insert_self {Sl : GMap (w64 × Nat × Nat) XEntry} {id : w64} {ε
     obtain ⟨rfl, rfl⟩ := hk
     simp [GMap.lookup_insert] at hx
     subst hx
-    exact ⟨Nat.le_refl _, fun _ => hl⟩
+    exact ⟨Nat.le_refl _, fun _ => hl, hb⟩
   · rw [GMap.lookup_insert_ne _ _ hk] at hx
     exact hs e n x hx
 
@@ -1833,6 +1838,25 @@ theorem seal_insert_other {Sl : GMap (w64 × Nat × Nat) XEntry} {id i : w64} {�
     (fun e n => (Sl.insert (id, ε, m) y).lookup (i, e, n)) = (fun e n => Sl.lookup (i, e, n)) := by
   funext e n
   exact GMap.lookup_insert_ne _ _ (fun h => hne (congrArg Prod.fst h))
+
+/-- (#90 r29) **What a seal's history says of its segment**, at a started epoch: the seal bounds the segment (what
+the invariant's `sealOk` keeps), the segment's first entry is a `.grant` or the epoch's first, a `.promote`
+(`epochFirstOk`), and a promoted segment's seal is at least the floor (L1). -/
+theorem seal_facts {h : List XEntry} {ε : Nat} {y : XEntry} {Es : GMap Nat (Rat × Int × Int)} {τs : Rat} {ms D : Int}
+    (hok : epochMonoS Es h ∧ (∀ (ε : Nat) (τs : Rat) (ms D : Int), Es.lookup ε = some (τs, ms, D) →
+      epochFloor h ε τs D) ∧ epochFirstOk h)
+    (hE : Es.lookup ε = some (τs, ms, D)) (hl : lastInEpoch h ε = some y) :
+    (∀ z ∈ segAt h ε (segIdx h ε), z.E ≤ y.E) ∧ ∃ x0, segFirst h ε = some x0 ∧
+      (x0.kind = .grant ∨ (x0.kind = .promote ∧ firstInEpoch h ε = some x0)) ∧ (promotedIn h ε → floorOk τs D y) := by
+  refine ⟨fun z hz => ?_, ?_⟩
+  · rw [segAt_cur] at hz
+    exact pw_le_last (hok.1 ε _ hE) hz (by rw [segIn_getLast]; exact hl)
+  · have hm := lastInEpoch_mem_segIn hl
+    cases hs : segIn h ε with
+    | nil => rw [hs] at hm; cases hm
+    | cons x0 t =>
+      have hf : segFirst h ε = some x0 := by simp [segFirst, hs]
+      exact ⟨x0, hf, segFirst_kind hok.2.2 hf, fun hp => epochFloor_last (hok.2.1 ε τs ms D hE) hp hl⟩
 
 /-- (#90 r28) **`Expired`'s seal mint** (§2.1's post; note r27 (2)): under `RLock`, with a reader's share `q` of
 `le.mu`'s time ghost (the freeze at `none`: no `Renew` holds the lease frozen), the lease `id`'s record `v` with a
@@ -1850,7 +1874,9 @@ theorem lessorTimeMuT_seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv 
       |={E}=> lessorTimeMuT γl M dc q ∗ xexpFrag γl id qv v ∗
         ∃ (ε : Nat) (x : XEntry) (h : List XEntry), ⌜c ≤ ε⌝ ∗ sealed γl id ε (segIdx h ε) x ∗ xhistLb γl id h ∗
           ⌜lastInEpoch h ε = some x ∧ x.m = sint.Z v.2 + sint.Z s0⌝ ∗
-          ∃ (τs : Rat) (ms D : Int), epochRec γl ε τs ms D := by
+          ∃ (τs : Rat) (ms D : Int) (x0 : XEntry), epochRec γl ε τs ms D ∗
+            ⌜segFirst h ε = some x0 ∧ (x0.kind = .grant ∨ (x0.kind = .promote ∧ firstInEpoch h ε = some x0)) ∧
+              (promotedIn h ε → floorOk τs D x)⌝ := by
   iintro ⟨#Hri, Hmu, Hx, #Hc, #Hs0, #Hcp⟩
   iunfold lessorTimeMuT at Hmu
   iunfold lessorTimeMuX at Hmu
@@ -1907,10 +1933,15 @@ theorem lessorTimeMuT_seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv 
   obtain ⟨-, rfl⟩ := Eh
   ihave Hm2 := persistent_entails_left (monoListLbOwn_get (GF := GF) γh _ h1) $$ Hm
   icases Hm2 with ⟨Hm, #Hlb⟩
+  iunfold xhistOk at Hok
+  icases Hok with ⟨>%Hok1, Hl, Hsa⟩
+  obtain ⟨hbd, x0, hx0, hx0k, hfl⟩ := seal_facts Hok1 HSE hlast
+  ihave Hok : ▷ xhistOk γl id h1 Es $$ [Hl Hsa]
+  · inext; iunfold xhistOk; iframe Hl Hsa; ipureintro; exact Hok1
   cases Hsk : Sl.lookup (id, ε, segIdx h1 ε) with
   | some sx =>
     -- already sealed: the seal is the last entry `y`; the invariant keeps its element (r28 gap (a))
-    have hsx : lastInEpoch h1 ε = some sx := (Hslf.1 ε _ sx Hsk).2 rfl
+    have hsx : lastInEpoch h1 ε = some sx := (Hslf.1 ε _ sx Hsk).2.1 rfl
     rw [hlast] at hsx
     cases hsx
     ihave Hsls := (BigSepM.bigSepM_later (PROP := IProp GF)).1 $$ Hsls
@@ -1952,8 +1983,10 @@ theorem lessorTimeMuT_seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv 
     · iunfold xhistLb; iexists (lrnTime γr), γh; iframe Hp He Hlb
     isplitr
     · ipureintro; exact ⟨hlast, hym0⟩
-    iexists τs, ms, D
-    iunfold epochRec; iexists (lrnTime γr); iframe Hp HS
+    iexists τs, ms, D, x0
+    isplitl
+    · iunfold epochRec; iexists (lrnTime γr); iframe Hp HS
+    ipureintro; exact ⟨hx0, hx0k, hfl⟩
   | none =>
     -- mint the seal
     imod (ghost_map_insert_persist (GF := GF) (γ := (lrnTime γr).sl) (id, ε, segIdx h1 ε) y Hsk) $$ Hsl
@@ -1977,7 +2010,7 @@ theorem lessorTimeMuT_seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv 
         iexists h1
         iframe Hi Hok
         ipureintro
-        exact ⟨sealOk_insert_self Hslf.1 hlast, fzOk_none _ _ _⟩
+        exact ⟨sealOk_insert_self Hslf.1 hlast hbd, fzOk_none _ _ _⟩
       isplitr
       · ipureintro
         intro k x hk
@@ -2015,8 +2048,44 @@ theorem lessorTimeMuT_seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv 
     · iunfold xhistLb; iexists (lrnTime γr), γh; iframe Hp He Hlb
     isplitr
     · ipureintro; exact ⟨hlast, hym0⟩
-    iexists τs, ms, D
-    iunfold epochRec; iexists (lrnTime γr); iframe Hp HS
+    iexists τs, ms, D, x0
+    isplitl
+    · iunfold epochRec; iexists (lrnTime γr); iframe Hp HS
+    ipureintro; exact ⟨hx0, hx0k, hfl⟩
+
+/-- (#90 r29) **A refresh token of a sealed segment is at most the seal** (the server's close, `closeOkK_of_seal`'s
+`hseg`, note r28-srv (3)): the time invariant's `sealOk` bounds every entry of the seal's segment (`segAt`), an old
+segment's too (one a re-grant of the id in the epoch has left), and the token's entry is in its segment of a lower
+bound of the history, so of the history's. -/
+theorem renewTok_le_seal (γl : GName) (id : w64) (ε n : Nat) (xs x : XEntry) (E : CoPset) (hE : ↑lessorTimeN ⊆ E) :
+    lessorRdInv (GF := GF) γl ∗ sealed γl id ε n xs ∗ renewTok γl id ε n x ⊢ |={E}=> ⌜x.E ≤ xs.E⌝ := by
+  unfold lessorRdInv sealed renewTok xhistLb
+  iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, ⟨%γt, #Hp, #Hel⟩, ⟨%h, ⟨%γt', %γh, #Hp', #He, #Hlb⟩, %hx⟩⟩
+  ihave %Eγ := lessorPinR_T γl γr γt $$ [$HpR $Hp]
+  subst Eγ
+  ihave %Eγ' := lessorPinR_T γl γr γt' $$ [$HpR $Hp']
+  subst Eγ'
+  iinv Hti with Hb Hclose
+  all_goals (try exact hE)
+  iunfold lessorTimeInv at Hb
+  icases Hb with ⟨%H, %Sl, %Ee, %Es, %f, >Hxh, >Hsl, >Hee, >Hes, >Hfz, Hbs, >%HSlH, Hsls⟩
+  ihave %HS := ghost_map_lookup $$ Hsl Hel
+  ihave %HH := ghost_map_lookup $$ Hxh He
+  ihave Hbs := (BigSepM.bigSepM_later (PROP := IProp GF)).1 $$ Hbs
+  icases (BigSepM.bigSepM_lookup_acc HH).1 $$ Hbs with ⟨Hb, Hacc⟩
+  icases Hb with ⟨%hc, >Hi, Hok, >%Hslf⟩
+  ihave %Hpre := mono_list_auth_lb_valid γh _ hc h $$ Hi Hlb
+  have hle : x.E ≤ xs.E := (Hslf.1 ε n xs HS).2.2 x (segAt_mem_prefix Hpre.2 hx.1)
+  ihave Hbs := Hacc $$ [Hi Hok]
+  · inext; iexists hc; iframe Hi Hok; ipureintro; exact Hslf
+  imod Hclose $$ [Hxh Hsl Hee Hes Hfz Hbs Hsls] with -
+  · inext
+    iunfold lessorTimeInv
+    iexists H, Sl, Ee, Es, f
+    iframe Hxh Hsl Hee Hes Hfz Hbs Hsls
+    ipureintro; exact HSlH
+  imodintro
+  ipureintro; exact hle
 
 /-- (#90 r22) **What `Promote` gives a history for its epoch `ε`'s start**, if the class `C` is decided true at its
 end: its segment of `ε` grows and is floored at `(τs, D)`. (A history whose segment of `ε` is a single `.promote`
@@ -2064,11 +2133,12 @@ no reading and records the start all the same (r21 (2a)); with a reading it adds
 (#90 r28) The caller proves `C` under S3 (`hSC`), so the share it gives back has the epoch started under S3 while
 primary (`epochStartedIf`). -/
 theorem lessorTimeMuP_finish (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Nat) (C : Prop) (τs : Rat)
-    (ms D : Int) (E : CoPset) (hE : ↑lessorTimeN ⊆ E) (hSC : xS3 → C) :
-    lessorRdInv (GF := GF) γl ∗ lessorTimeMuP γl M dc ε C τs D ⊢
-      |={E}=> lessorTimeMuT γl M dc 1 ∗ ((⌜C⌝ ∗ epochRec γl ε τs ms D) ∨ ⌜¬ C⌝) := by
+    (ms D : Int) (a : w64 × Nat) (ha : (a.2 : Rat) = τs ∧ sint.Z a.1 = ms) (E : CoPset) (hE : ↑lessorTimeN ⊆ E)
+    (hSC : xS3 → C) :
+    lessorRdInv (GF := GF) γl ∗ xAnchor a ∗ lessorTimeMuP γl M dc ε C τs D ⊢
+      |={E}=> lessorTimeMuT γl M dc 1 ∗ ((⌜C⌝ ∗ epochStart γl ε τs ms D) ∨ ⌜¬ C⌝) := by
   unfold lessorRdInv lessorTimeMuP
-  iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, ⟨%γt, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs,
+  iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, #Hxa, ⟨%γt, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs,
     Hpt, Hfz, Hes⟩⟩
   ihave %Eγ := lessorPinR_T γl γr γt $$ [$HpR $Hp]
   subst Eγ
@@ -2103,12 +2173,14 @@ theorem lessorTimeMuP_finish (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε 
         (1 : Qp).half (1 : Qp).half).1 $$ [Hfull] with ⟨Hes, Hes'⟩
     · rw [Qp.half_add_half]; iexact Hfull
     ihave Hbs := (BigSepM.bigSepM_later (PROP := IProp GF)).1 $$ Hbs
+    ihave #HA : startAnch (GF := GF) (τs, ms, D) $$ []
+    · iunfold startAnch; iexists a; iframe Hxa; ipureintro; exact ha
     imod (xhists_startP γl (lrnTime γr).xh ε (τs, ms, D) Es
       (fun id h => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id) h ∧
         promoteFacts ε C τs D h)
       (fun i h => sealOk (fun ε n => Sl.lookup (i, ε, n)) h ∧ fzOk f i h (fun ε n => Sl.lookup (i, ε, n))) _ H
       (fun _ _ hφ => hφ.2 hC))
-      $$ [$Hhs $Hbs] with ⟨Hhs, Hbs⟩
+      $$ [$HA $Hhs $Hbs] with ⟨Hhs, Hbs⟩
     imod Hclose $$ [Hxh' Hsl Hee Hes' Hfz' Hbs Hsls] with -
     · inext
       iunfold lessorTimeInv
@@ -2146,7 +2218,8 @@ theorem lessorTimeMuP_finish (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε 
     · ileft
       isplitr
       · ipureintro; exact hC
-      iunfold epochRec; iexists (lrnTime γr); iframe Hp Hst
+      iunfold epochStart; iexists (lrnTime γr); iframe Hp Hst
+      iexists a; iframe Hxa; ipureintro; exact ha
   · imodintro
     isplitl [Hep HX Hxh Hhs HT Hpt Hfz Hes HeeM]
     · iunfold lessorTimeMuT; iunfold lessorTimeMuX
@@ -2277,7 +2350,8 @@ theorem lessorTimeMuQ_promote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε
     cases h : Es0.lookup ε with
     | none => rfl
     | some S => exact absurd (HEs0 ε S h) (Nat.lt_irrefl ε)
-  imod (xhist_append_core γl γt H id γh h1 x E hE hid none (Or.inl rfl) Es0)
+  imod (xhist_append_core γl γt H id γh h1 x E hE hid none (Or.inl rfl) Es0 (fun _ => by rw [hxe]; exact hfresh)
+      (fun h => by rw [hxk] at h; cases h))
     $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes] with ⟨Hxh, Hm, #Hlb, Hfz, Hes⟩
   · isplitl []
     · iintro Hl
@@ -2388,6 +2462,91 @@ theorem lessorTimeMuQ_done (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : 
   ipureintro
   intro hS hdc id v hv
   exact HPF hS hdc id v hv (hdn id v hv)
+
+/-- (#90 r29) **`Promote`'s end over an empty map**: no lease was live, so none was done and no history has an entry
+of the new epoch `ε` (`promoteQ`'s not-done arm): in particular no `.promote` entry of `ε` exists, so the start is
+recorded with no reading (r21 (2a)), and every later `.promote` append is refused by `xStartA` (`xhist_append_coreR`
+asks `Es` without `ε`). -/
+theorem lessorTimeMuQ_finish0 (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Nat) (C : Prop) (τs : Rat)
+    (ms D : Int) (mb : Int) (E : CoPset) (hE : ↑lessorTimeN ⊆ E) (hM : ∀ id, M.lookup id = none) :
+    lessorRdInv (GF := GF) γl ∗ lessorTimeMuQ γl M dc ε C τs D mb (fun _ => False) ⊢
+      |={E}=> lessorTimeMuT γl M dc 1 ∗ epochRec γl ε τs ms D := by
+  unfold lessorRdInv lessorTimeMuQ
+  iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, ⟨%γt, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs,
+    Hpt, Hfz, Hes⟩⟩
+  ihave %Eγ := lessorPinR_T γl γr γt $$ [$HpR $Hp]
+  subst Eγ
+  have hX : ∀ id, X.lookup id = none := by
+    intro id
+    have h1 := HXM id
+    rw [hM id] at h1
+    cases h2 : X.lookup id with
+    | none => rfl
+    | some v => rw [h2] at h1; cases h1
+  iunfold epochEsMuP at Hes
+  icases Hes with ⟨%Es, Hes, %HEs, %HCW, HeeM⟩
+  ihave Hhs := xhists_mono (GF := GF) (lrnTime γr).xh H
+    (fun id => promoteQ (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id) C τs D mb False)
+    (fun _ => epochBelow ε) 1 (fun _ _ hq => hq.2 id) $$ Hhs
+  iinv Hti with Hb Hclose
+  all_goals (try exact hE)
+  iunfold lessorTimeInv at Hb
+  icases Hb with ⟨%H', %Sl, %Ee, %Es', %f, >Hxh', >Hsl, >Hee, >Hes', >Hfz', Hbs, >%HSlH, Hsls⟩
+  icases ghostMapAuth_agree_k (lrnTime γr).xh (1 : Qp).half (1 : Qp).half H H' $$ [$Hxh $Hxh'] with
+    ⟨%EH, Hxh, Hxh'⟩
+  subst EH
+  icases ghostMapAuth_agree_k (lrnTime γr).es (1 : Qp).half (1 : Qp).half Es Es' $$ [$Hes $Hes'] with
+    ⟨%EE, Hes, Hes'⟩
+  subst EE
+  have hgf := (ghostMapAuth_fractional (GF := GF) (lrnTime γr).es Es).fractional (1 : Qp).half (1 : Qp).half
+  rw [Qp.half_add_half] at hgf
+  ihave Hfull := hgf.2 $$ [$Hes $Hes']
+  have hfresh : Es.lookup ε = none := by
+    cases h : Es.lookup ε with
+    | none => rfl
+    | some S => exact absurd (HEs ε S h) (Nat.lt_irrefl ε)
+  imod (ghost_map_insert_persist (GF := GF) (γ := (lrnTime γr).es) ε (τs, ms, D) hfresh) $$ Hfull
+    with ⟨Hfull, #Hst⟩
+  icases ((ghostMapAuth_fractional (GF := GF) (lrnTime γr).es (Es.insert ε (τs, ms, D))).fractional
+      (1 : Qp).half (1 : Qp).half).1 $$ [Hfull] with ⟨Hes, Hes'⟩
+  · rw [Qp.half_add_half]; iexact Hfull
+  ihave Hbs := (BigSepM.bigSepM_later (PROP := IProp GF)).1 $$ Hbs
+  imod (xhists_start γl (lrnTime γr).xh ε (τs, ms, D) Es
+    (fun i h => sealOk (fun ε n => Sl.lookup (i, ε, n)) h ∧ fzOk f i h (fun ε n => Sl.lookup (i, ε, n))) _ H)
+    $$ [$Hhs $Hbs] with ⟨Hhs, Hbs⟩
+  imod Hclose $$ [Hxh' Hsl Hee Hes' Hfz' Hbs Hsls] with -
+  · inext
+    iunfold lessorTimeInv
+    iexists H, Sl, Ee, Es.insert ε (τs, ms, D), f
+    iframe Hxh' Hsl Hee Hes' Hfz' Hbs Hsls
+    ipureintro; exact sealStart_insert HSlH
+  imodintro
+  isplitl [Hep HX Hxh Hhs HT Hpt Hfz Hes HeeM]
+  · iunfold lessorTimeMuT; iunfold lessorTimeMuX
+    iexists (lrnTime γr), ε, X, H, s, T
+    iframe Hp Hep HX Hxh HT Hs Hpt Hfz
+    isplitr
+    · ipureintro; exact HXM
+    isplitl [Hhs]
+    · iapply (xhists_mono (GF := GF) (lrnTime γr).xh H (fun _ => epochBelow ε)
+        (fun id => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id)) 1
+        (fun id l hl => by rw [hX id]; exact xTieAt_none l (fun y hy => Nat.lt_succ_of_lt (hl y hy))))
+      iexact Hhs
+    isplitr
+    · ipureintro; intro id v hv; rw [hX id] at hv; cases hv
+    isplitr
+    · ipureintro; intro _ _ id v hv; rw [hX id] at hv; cases hv
+    ihave #Hsi : epochStartedIf (GF := GF) (lrnTime γr) ε (xS3 ∧ dc ≠ chan.nil) $$ []
+    · iunfold epochStartedIf; iright; iexists (τs, ms, D); iexact Hst
+    iunfold epochEsMuW
+    iexists Es.insert ε (τs, ms, D)
+    iframe Hes HeeM Hsi
+    ipureintro
+    refine ⟨fun k S hk => ?_, fun _ _ _ id v hv => by rw [hX id] at hv; cases hv⟩
+    by_cases hkε : ε = k
+    · omega
+    · rw [GMap.lookup_insert_ne _ _ hkε] at hk; exact Nat.lt_succ_of_lt (HEs k S hk)
+  · iunfold epochRec; iexists (lrnTime γr); iframe Hp Hst
 
 /-- (#90 r23) **A lease not done gets a history** (empty if it had none), for its `.promote` append
 (`lessorTimeMuQ_promote` takes its `xhistLb`). -/
@@ -2779,7 +2938,8 @@ theorem lessorTimeMuQ_repromote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
     cases h : Es0.lookup ε with
     | none => rfl
     | some S => exact absurd (HEs0 ε S h) (Nat.lt_irrefl ε)
-  imod (xhist_append_coreR γl γt H id γh h1 x E hE hid none (Or.inl rfl) Es0 (C → z.E ≤ x.E))
+  imod (xhist_append_coreR γl γt H id γh h1 x E hE hid none (Or.inl rfl) Es0 (C → z.E ≤ x.E)
+      (fun _ => by rw [hxe]; exact hfresh) (fun h => by rw [hxk] at h; cases h))
     $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes] with ⟨Hxh, Hm, #Hlb, Hfz, Hes, %Hzx⟩
   · isplitl []
     · iintro Hl1
@@ -2872,6 +3032,140 @@ theorem lessorTimeMuQ_repromote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
   iexists γt, γh; iframe Hp He Hlb
 
 end promoteRe
+
+/-! ### (#90 r29) §2.1's seal post: the segment's first entry, its payload and the epoch's start -/
+
+section sealPost
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
+
+/-- (#90 r29) **An entry of the history, read from the time invariant** (a later credit strips the invariant's `▷`):
+its payload (`Wp` for a `.promote` entry, `Wg` for a `.grant`), and, for a `.promote` entry of an epoch whose start
+is recorded at `(τs, ms, D)`, the start's reading (`xStartA`): `epochStart`. -/
+theorem xhist_entry_read (γl : GName) (id : w64) (h : List XEntry) (x : XEntry) (τs : Rat) (ms D : Int)
+    (E : CoPset) (hE : ↑lessorTimeN ⊆ E) (hx : x ∈ h) :
+    lessorRdInv (GF := GF) γl ∗ £ 1 ∗ xhistLb γl id h ∗ epochRec γl x.ep τs ms D ⊢
+      |={E}=> xPayload γl id x ∗ (⌜x.kind ≠ .promote⌝ ∨ epochStart γl x.ep τs ms D) := by
+  unfold lessorRdInv xhistLb epochRec
+  iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, Hlc, ⟨%γt, %γh, #Hp, #He, #Hlb⟩, ⟨%γt2, #Hp2, #HS⟩⟩
+  ihave %Eγ := lessorPinR_T γl γr γt $$ [$HpR $Hp]
+  subst Eγ
+  ihave %Eγ2 := lessorPinR_T γl γr γt2 $$ [$HpR $Hp2]
+  subst Eγ2
+  iinv Hti with Hb Hclose
+  all_goals (try exact hE)
+  iunfold lessorTimeInv at Hb
+  icases Hb with ⟨%H, %Sl, %Ee, %Es, %f, >Hxh, >Hsl, >Hee, >Hes, >Hfz, Hbs, >%HSlH, Hsls⟩
+  ihave %HSE := ghost_map_lookup $$ Hes HS
+  ihave %HH := ghost_map_lookup $$ Hxh He
+  ihave Hbs := (BigSepM.bigSepM_later (PROP := IProp GF)).1 $$ Hbs
+  icases (BigSepM.bigSepM_lookup_acc HH).1 $$ Hbs with ⟨Hb, Hacc⟩
+  imod lc_fupd_elim_later $$ Hlc Hb with Hb
+  icases Hb with ⟨%hc, Hi, Hok, %Hslf⟩
+  ihave %Hpre := mono_list_auth_lb_valid γh _ hc h $$ Hi Hlb
+  have hxc : x ∈ hc := Hpre.2.subset hx
+  iunfold xhistOk at Hok
+  icases Hok with ⟨%Hok1, Hl, Hsa⟩
+  icases (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
+      xPayload γl id y)) hxc) $$ Hl with ⟨⟨%hxE, #Hxa, #Hxp⟩, Hlacc⟩
+  ihave Hl := Hlacc $$ []
+  · iframe Hxa Hxp; ipureintro; exact hxE
+  icases (BigSepL.bigSepL_mem_acc (Φ := fun y => xStartA (GF := GF) Es y) hxc) $$ Hsa with ⟨#Hxs, Hsacc⟩
+  ihave Hsa := Hsacc $$ Hxs
+  ihave Hbs := Hacc $$ [Hi Hl Hsa]
+  · inext; iexists hc; iframe Hi; isplitl
+    · iunfold xhistOk; iframe Hl Hsa; ipureintro; exact Hok1
+    ipureintro; exact Hslf
+  imod Hclose $$ [Hxh Hsl Hee Hes Hfz Hbs Hsls] with -
+  · inext
+    iunfold lessorTimeInv
+    iexists H, Sl, Ee, Es, f
+    iframe Hxh Hsl Hee Hes Hfz Hbs Hsls
+    ipureintro; exact HSlH
+  imodintro
+  iframe Hxp
+  iunfold xStartA at Hxs
+  icases Hxs with (%hn | ⟨%τs', %ms', %D', %a, %ha, #Ha⟩)
+  · rcases hn with hn | hn
+    · ileft; ipureintro; exact hn
+    · rw [HSE] at hn; cases hn
+  · iright
+    obtain ⟨hl, ha1, ha2⟩ := ha
+    rw [HSE] at hl
+    cases hl
+    iunfold epochStart
+    iexists (lrnTime γr); iframe Hp HS
+    iexists a; iframe Ha; ipureintro; exact ⟨ha1, ha2⟩
+
+/-- (#90 r29) **`Expired`'s seal mint with §2.1's post** (`lessorTimeMuT_seal`, then `xhist_entry_read` at the
+sealed segment's first entry, one later credit): the seal, its history, the epoch's recorded start, and the segment's
+first entry `x0`: a `.promote` entry (the epoch's first: the lease was live when the epoch began, `□ Wp`), with the
+start's reading (`epochStart`, r29: a `.promote` entry exists only for a `Promote` over a non-empty map, which records
+its start at its first reading) and the seal at least the floor; or a `.grant` (`□ Wg`: granted in the epoch). -/
+theorem lessorTimeMuT_sealP (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv : Qp) (id : w64) (v : w64 × w64)
+    (s0 : w64) (c : Nat) (E : CoPset) (hE : ↑lessorTimeN ⊆ E) (hS : xS3) (hv : xvMono v)
+    (hnx : ¬ leasesNoExpiry) (h62 : sint.Z v.2 + sint.Z s0 < 2 ^ 62) :
+    lessorRdInv (GF := GF) γl ∗ £ 1 ∗ lessorTimeMuT γl M dc q ∗ xexpFrag γl id qv v ∗ epochLb γl c ∗
+        globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗ xClockPast (sint.Z v.2 + sint.Z s0) ⊢
+      |={E}=> lessorTimeMuT γl M dc q ∗ xexpFrag γl id qv v ∗
+        ∃ (ε : Nat) (x : XEntry) (h : List XEntry), ⌜c ≤ ε⌝ ∗ sealed γl id ε (segIdx h ε) x ∗ xhistLb γl id h ∗
+          ⌜lastInEpoch h ε = some x ∧ x.m = sint.Z v.2 + sint.Z s0⌝ ∗
+          ∃ (τs : Rat) (ms D : Int) (x0 : XEntry), epochRec γl ε τs ms D ∗ ⌜segFirst h ε = some x0⌝ ∗
+            ((⌜x0.kind = .promote ∧ firstInEpoch h ε = some x0 ∧ floorOk τs D x⌝ ∗ □ lessorWp γl id ε ∗
+                epochStart γl ε τs ms D) ∨
+              (⌜x0.kind = .grant⌝ ∗ □ lessorWg γl id ε)) := by
+  iintro ⟨#Hri, Hlc, Hmu, Hx, #Hc, #Hs0, #Hcp⟩
+  imod (lessorTimeMuT_seal γl M dc q qv id v s0 c E hE hS hv hnx h62) $$ [$Hri $Hmu $Hx $Hc $Hs0 $Hcp] with
+    ⟨Hmu, Hx, %ε, %x, %h, %hcε, #Hsl, #Hlb, %hl, %τs, %ms, %D, %x0, #Hrec, %hx0⟩
+  obtain ⟨hf, hk, hfl⟩ := hx0
+  have hme : x0 ∈ h ∧ decide (x0.ep = ε) = true :=
+    List.mem_filter.1 (mem_of_mem_lastSeg (List.mem_of_mem_head? hf))
+  have hx0h : x0 ∈ h := hme.1
+  have hx0e : x0.ep = ε := by simpa using hme.2
+  ihave #Hrec' : epochRec (GF := GF) γl x0.ep τs ms D $$ []
+  · rw [hx0e]; iexact Hrec
+  imod (xhist_entry_read γl id h x0 τs ms D E hE hx0h) $$ [$Hri $Hlc $Hlb $Hrec'] with ⟨#Hpl, Hst⟩
+  imodintro
+  iframe Hmu Hx
+  iexists ε, x, h
+  iframe Hsl Hlb
+  isplitr
+  · ipureintro; exact hcε
+  isplitr
+  · ipureintro; exact hl
+  iexists τs, ms, D, x0
+  iframe Hrec
+  isplitr
+  · ipureintro; exact hf
+  rcases hk with hk | ⟨hk, hfi⟩
+  · iright
+    isplitr
+    · ipureintro; exact hk
+    have e : xPayload (GF := GF) γl id x0 = lessorWg γl id ε := by
+      unfold xPayload; rw [hk, hx0e]
+    ihave #Hw : lessorWg (GF := GF) γl id ε $$ [Hpl]
+    · rw [← e]; iexact Hpl
+    imodintro; iexact Hw
+  · ileft
+    icases Hst with (%hn | #Hst)
+    · exact absurd hk hn
+    isplitr
+    · ipureintro
+      exact ⟨hk, hfi, hfl ⟨x0, hf, hk⟩⟩
+    have e : xPayload (GF := GF) γl id x0 = lessorWp γl id ε := by
+      unfold xPayload; rw [hk, hx0e]
+    ihave #Hw : lessorWp (GF := GF) γl id ε $$ [Hpl]
+    · rw [← e]; iexact Hpl
+    isplitr
+    · imodintro; iexact Hw
+    ihave #Hst2 : epochStart (GF := GF) γl ε τs ms D $$ [Hst]
+    · rw [← hx0e]; iexact Hst
+    iexact Hst2
+
+end sealPost
 
 end lease
 end EtcdGrove

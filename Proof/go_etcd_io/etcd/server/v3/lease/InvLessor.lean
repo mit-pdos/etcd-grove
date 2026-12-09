@@ -752,12 +752,13 @@ instance sealed_persistent (γl : GName) (id : w64) (ε n : Nat) (x : XEntry) :
   unfold sealed; infer_instance
 
 /-- **A refresh's token** (persistent): `x` is an entry of the lease `id`'s history, of epoch `ε`, a renewal's
-or a grant's. -/
-def renewTok (γl : GName) (id : w64) (ε : Nat) (x : XEntry) : IProp GF :=
-  iprop(∃ h : List XEntry, xhistLb γl id h ∗ ⌜x ∈ h ∧ x.ep = ε ∧ (x.kind = .renew ∨ x.kind = .grant)⌝)
+or a grant's; (#90 r29) of the epoch's segment `n` (`segAt`), whose seal, if any, bounds it (`renewTok_le_seal`). -/
+def renewTok (γl : GName) (id : w64) (ε n : Nat) (x : XEntry) : IProp GF :=
+  iprop(∃ h : List XEntry, xhistLb γl id h ∗
+    ⌜x ∈ segAt h ε n ∧ x.ep = ε ∧ (x.kind = .renew ∨ x.kind = .grant)⌝)
 
-instance renewTok_persistent (γl : GName) (id : w64) (ε : Nat) (x : XEntry) :
-    Persistent (renewTok (GF := GF) γl id ε x) := by
+instance renewTok_persistent (γl : GName) (id : w64) (ε n : Nat) (x : XEntry) :
+    Persistent (renewTok (GF := GF) γl id ε n x) := by
   unfold renewTok; infer_instance
 
 /-- The argument of the lessor's saved predicates: which one (`0` `W`, `1` `Wp`, `2` `Wg`), the lessor's
@@ -853,12 +854,26 @@ promotion, decided at `Promote`'s end) asks nothing: its floor is vacuous too, a
 def epochMonoS (Es : GMap Nat (Rat × Int × Int)) (h : List XEntry) : Prop :=
   ∀ (ε : Nat) (S : Rat × Int × Int), Es.lookup ε = some S → (segIn h ε).Pairwise (fun x y => x.E ≤ y.E)
 
-/-- **A lease's history's facts** (pure: (mono) and L1 at every started epoch, `epochMonoS`, `epochFloor`; per
-entry: its bound its anchor's, the anchor a reading of this boot, the payload). -/
+/-- (#90 r29) **A `.promote` entry's epoch started at a reading of this boot**, once `Es` records its start: the
+start's values are a reading's (`xAnchor`). `Promote` appends its `.promote` entries before it records the start
+(with its first reading in hand); over an empty map it appends none, so the start it records with no reading has no
+`.promote` entry to anchor. -/
+def xStartA (Es : GMap Nat (Rat × Int × Int)) (x : XEntry) : IProp GF :=
+  iprop(⌜x.kind ≠ .promote ∨ Es.lookup x.ep = none⌝ ∨
+    ∃ (τs : Rat) (ms D : Int) (a : w64 × Nat),
+      ⌜Es.lookup x.ep = some (τs, ms, D) ∧ (a.2 : Rat) = τs ∧ sint.Z a.1 = ms⌝ ∗ xAnchor a)
+
+instance xStartA_persistent (Es : GMap Nat (Rat × Int × Int)) (x : XEntry) :
+    Persistent (xStartA (GF := GF) Es x) := by
+  unfold xStartA; infer_instance
+
+/-- **A lease's history's facts** (pure: (mono) and L1 at every started epoch, `epochMonoS`, `epochFloor`; (#90 r29)
+no epoch starts with a `.renew`, `epochFirstOk`; per entry: its bound its anchor's, the anchor a reading of this boot,
+the payload; (#90 r29) a `.promote` entry's recorded start anchored, `xStartA`). -/
 def xhistOk (γl : GName) (id : w64) (h : List XEntry) (Es : GMap Nat (Rat × Int × Int)) : IProp GF :=
-  iprop(⌜epochMonoS Es h ∧ ∀ (ε : Nat) (τs : Rat) (ms D : Int), Es.lookup ε = some (τs, ms, D) →
-      epochFloor h ε τs D⌝ ∗
-    [∗list] x ∈ h, ⌜entryOk x⌝ ∗ xAnchor x.a ∗ xPayload γl id x)
+  iprop(⌜epochMonoS Es h ∧ (∀ (ε : Nat) (τs : Rat) (ms D : Int), Es.lookup ε = some (τs, ms, D) →
+      epochFloor h ε τs D) ∧ epochFirstOk h⌝ ∗
+    ([∗list] x ∈ h, ⌜entryOk x⌝ ∗ xAnchor x.a ∗ xPayload γl id x) ∗ [∗list] x ∈ h, xStartA Es x)
 
 /-- The namespace of the lessor's time invariant. -/
 def lessorTimeN : Namespace := nroot .@ "lessor_time"
