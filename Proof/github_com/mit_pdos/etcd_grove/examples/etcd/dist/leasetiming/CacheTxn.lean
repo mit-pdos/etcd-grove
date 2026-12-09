@@ -247,6 +247,178 @@ theorem oTxn_else (σ : KVState) (k v : GoString) (L r : w64) (rs : List OpRespM
     subst h0
     simp [ownLostOf, hkl] at hl
 
+/-- **A single-key get's response** (`opRespRel` of the get of `k` at the state `s`): a range response whose first
+value is `s`'s of `k`. -/
+theorem keyGet_resp (s : List EtcdKv) (k : GoString) (n : Nat) (m : OpRespM)
+    (h : opRespRel false (.get (rangeWireOf (opGetModel k []))) (.range (rangeSel s (rangeWireOf (opGetModel k []))) n)
+      m) :
+    ∃ rev kvs more count, m = OpRespM.range rev kvs more count ∧
+      firstVal kvs = ((mvcc.findKey k s).map EtcdKv.value).getD [] := by
+  rcases m with ⟨rev, kvs, more, count⟩ | _ | _ | _
+  rotate_left
+  all_goals try (simp [opRespRel] at h; done)
+  refine ⟨rev, kvs, more, count, rfl, ?_⟩
+  simp only [opRespRel, Bool.false_eq_true, ↓reduceIte] at h
+  obtain ⟨-, ⟨kvs', hok', hk⟩, -⟩ := h
+  rw [wire_fastKeysOnly _ (keyGet_exact _)] at hk
+  have hk' : kvs = kvs' := by
+    have hz : txn.leaseZ false = id := by funext w; rfl
+    rw [hk, hz, List.map_id]
+  subst hk'
+  have hok'' := wire_rangeKvsOk _ (keyGet_exact _) _ _ hok'
+  rw [wire_rangeSel] at hok''
+  have hsel := keyGet_kvs _ _ _ hok''
+  rw [keyGet_sel] at hsel
+  have h0 : kvs[0]? = mvcc.findKey k s := by
+    rw [hsel, filter_getElem0]; rfl
+  rcases kvs with _ | ⟨kv0, rest⟩
+  · simp only [List.getElem?_nil] at h0
+    rw [← h0]; rfl
+  · simp only [List.getElem?_cons_zero] at h0
+    rw [← h0]; rfl
+
+/-- **The acquisition's transaction** (`get`): `k/own` not created, then the put of `k/own` at the lease `L` and the
+get of `k`, else the get of `k`. -/
+def aTxn (k : GoString) (L : w64) : TxnModel :=
+  { cmps := [compareM (cmpKeyM .create (k ++ go!"/own")) .eq (.num (W64 0))],
+    thenOps := [.put (k ++ go!"/own") go!"" L, .get (opGetModel k [])], elseOps := [.get (opGetModel k [])] }
+
+theorem aTxn_wire (k : GoString) (L : w64) :
+    txnWireOf (aTxn k L) =
+      { cmps := [compareM (cmpKeyM .create (k ++ go!"/own")) .eq (.num (W64 0))],
+        thenOps := [.put (k ++ go!"/own") go!"" L, .get (rangeWireOf (opGetModel k []))],
+        elseOps := [.get (rangeWireOf (opGetModel k []))] } := by
+  simp [aTxn, txnWireOf, opWire]
+
+theorem aTxn_ok (k : GoString) (L : w64) :
+    TxnModel.plain (aTxn k L) ∧ txnModelIn (txnWireOf (aTxn k L)) ∧
+      txn.txnReadonly (txnWireOf (aTxn k L)) = false ∧ txnPlainL (txnWireOf (aTxn k L)) := by
+  refine ⟨⟨?_, ?_⟩, ?_, ?_, ?_⟩
+  · intro op hop; simp [aTxn] at hop; rcases hop with hop | hop <;> subst hop <;> trivial
+  · intro op hop; simp [aTxn] at hop; subst hop; trivial
+  · intro o ho
+    rw [aTxn_wire] at ho
+    simp at ho
+    subst ho
+    exact ⟨oTxn_getRev _, wire_not_cutEarly _ (keyGet_exact _)⟩
+  · simp [aTxn_wire, txn.txnReadonly, txn.opIsGet]
+  · rw [aTxn_wire]
+    simp only [txnPlainL, txn.txnLeased, txn.txnNoKeep, txn.opsLeased, txn.opLeased, txn.opsNoKeep, txn.opNoKeep]
+    exact ⟨⟨⟨trivial, oTxn_getRev _, trivial⟩, oTxn_getRev _, trivial⟩, ⟨trivial, trivial, trivial⟩, trivial, trivial⟩
+
+theorem aTxn_size (k : GoString) (L : w64) (hk : k.length ≤ 70) : txnSizeOk (txnWireOf (aTxn k L)) := by
+  apply txnSizeOk_wireOf
+  refine txnSizeOk_of_bounds (N := 2 ^ 20) (M := 8) ⟨?_, ?_, ?_⟩ ?_ (by decide)
+  · intro c hc
+    simp [aTxn] at hc
+    subst hc
+    simp [CmpModel.bytesLe, compareM, cmpKeyM]
+    omega
+  · intro o ho
+    simp [aTxn] at ho
+    rcases ho with ho | ho <;> subst ho
+    · simp only [TxnOp.bytesLe]
+      simp
+      omega
+    · obtain ⟨hkk, hke, -⟩ := concurrency.keyOp_fields k
+      simp only [TxnOp.bytesLe]
+      refine ⟨?_, ?_, ?_⟩
+      · show (concurrency.keyOp k).key.length ≤ _
+        rw [hkk]; omega
+      · show (concurrency.keyOp k).base.rangeEnd.length ≤ _
+        rw [hke]; simp
+      · simp [concurrency.keyOp, op_simps]
+  · intro o ho
+    simp [aTxn] at ho
+    subst ho
+    obtain ⟨hkk, hke, -⟩ := concurrency.keyOp_fields k
+    simp only [TxnOp.bytesLe]
+    refine ⟨?_, ?_, ?_⟩
+    · show (concurrency.keyOp k).key.length ≤ _
+      rw [hkk]; omega
+    · show (concurrency.keyOp k).base.rangeEnd.length ≤ _
+      rw [hke]; simp
+    · simp [concurrency.keyOp, op_simps]
+  · simp [TxnModel.nodes, aTxn, TxnOp.nodes]
+
+/-- **The acquisition's guard** (`CreateRevision(k/own) = 0`): when it holds, `k/own` is absent or uncreated. -/
+theorem aTxn_guard (σ : KVState) (k : GoString) (L : w64) (h : txn.txnOk σ.kvs (txnWireOf (aTxn k L)) = true) :
+    ∀ kv, kvAt σ (k ++ go!"/own") = some kv → kv.createRev = W64 0 := by
+  intro kv hkv
+  rw [aTxn_wire] at h
+  unfold kvAt at hkv
+  have hm : kv ∈ σ.kvs.filter (fun w => inRange (k ++ go!"/own") [] w.key) :=
+    List.mem_filter.2 ⟨mvcc.findKey_mem hkv, by simp [inRange, mvcc.findKey_key hkv]⟩
+  have hne : σ.kvs.filter (fun w => inRange (k ++ go!"/own") [] w.key) ≠ [] := List.ne_nil_of_mem hm
+  simp only [txn.txnOk, List.all_cons, List.all_nil, Bool.and_true, cmpHolds, compareM, cmpKeyM] at h
+  rw [if_neg hne, List.all_eq_true] at h
+  have h1 := h kv hm
+  simp only [cmpKv, CmpOp.holds, beq_iff_eq] at h1
+  exact int64Cmp_eq_zero h1
+
+/-- **The acquisition's reply, guard held**: the response at `1` (the get of `k`, after the put of `k/own`) is a range
+response with `k`'s value at the state the transaction ran at. -/
+theorem aTxn_then (σ : KVState) (k : GoString) (L r : w64) (rs : List OpRespM) (hk : k ∈ ltRegKeys)
+    (hok : txn.txnOk σ.kvs (txnWireOf (aTxn k L)) = true)
+    (h : opRespsRel false ((txnWireOf (aTxn k L)).branch true)
+      (txn.srvRunTxn r σ.kvs (txnWireOf (aTxn k L))).2.2 rs) :
+    rangeAt rs 1 ∧ rangeValOf rs 1 = kvVal σ k := by
+  have hb : (txnWireOf (aTxn k L)).branch true =
+      [.put (k ++ go!"/own") go!"" L, .get (rangeWireOf (opGetModel k []))] := by
+    rw [aTxn_wire]; rfl
+  have hres : (txn.srvRunTxn r σ.kvs (txnWireOf (aTxn k L))).2.2 =
+      [.put, .range (rangeSel (mvcc.applyChanges r σ.kvs [.put (k ++ go!"/own") go!"" L])
+          (rangeWireOf (opGetModel k [])))
+        (rangeIn (mvcc.applyChanges r σ.kvs [.put (k ++ go!"/own") go!"" L])
+          (rangeWireOf (opGetModel k []))).length] := by
+    simp only [txn.srvRunTxn, hok, hb, txn.srvOps_cons, txn.srvOps_nil]
+    simp [txn.srvOp]
+  rw [hb, hres] at h
+  rcases rs with _ | ⟨m0, _ | ⟨m1, ms⟩⟩
+  · simp [opRespsRel] at h
+  · simp [opRespsRel] at h
+  obtain ⟨-, hm1, -⟩ := h
+  obtain ⟨rev, kvs, more, count, rfl, hv⟩ := keyGet_resp _ k _ m1 hm1
+  have hne : k ++ go!"/own" ≠ k := fun e => own_notMem_ltRegKeys k (by rw [e]; exact hk)
+  have hf : mvcc.findKey k (mvcc.applyChanges r σ.kvs [.put (k ++ go!"/own") go!"" L]) = mvcc.findKey k σ.kvs := by
+    simp only [mvcc.applyChanges, List.foldl_cons, List.foldl_nil, mvcc.applyChange]
+    exact mvcc.findKey_putKv_other σ.kvs_sorted _ k _ _ L hne
+  refine ⟨fun m hm => ?_, ?_⟩
+  · simp at hm; subst hm; exact ⟨_, _, _, _, rfl⟩
+  · simp only [rangeValOf, List.getElem?_cons_succ, List.getElem?_cons_zero]
+    rw [hv, hf]; rfl
+
+/-- **The acquisition's reply, guard failed**: the response at `0` (the get of `k`) is a range response with `k`'s
+value at the state the transaction ran at. -/
+theorem aTxn_else (σ : KVState) (k : GoString) (L r : w64) (rs : List OpRespM)
+    (hok : txn.txnOk σ.kvs (txnWireOf (aTxn k L)) = false)
+    (h : opRespsRel false ((txnWireOf (aTxn k L)).branch false)
+      (txn.srvRunTxn r σ.kvs (txnWireOf (aTxn k L))).2.2 rs) :
+    rangeAt rs 0 ∧ rangeValOf rs 0 = kvVal σ k := by
+  have hb : (txnWireOf (aTxn k L)).branch false = [.get (rangeWireOf (opGetModel k []))] := by
+    rw [aTxn_wire]; rfl
+  have hres : (txn.srvRunTxn r σ.kvs (txnWireOf (aTxn k L))).2.2 =
+      [.range (rangeSel σ.kvs (rangeWireOf (opGetModel k []))) (rangeIn σ.kvs (rangeWireOf (opGetModel k []))).length] := by
+    simp only [txn.srvRunTxn, hok, hb, txn.srvOps_cons, txn.srvOps_nil]
+    simp [txn.srvOp]
+  rw [hb, hres] at h
+  rcases rs with _ | ⟨m0, ms⟩
+  · simp [opRespsRel] at h
+  obtain ⟨hm0, -⟩ := h
+  obtain ⟨rev, kvs, more, count, rfl, hv⟩ := keyGet_resp _ k _ m0 hm0
+  refine ⟨fun m hm => ?_, ?_⟩
+  · simp at hm; subst hm; exact ⟨_, _, _, _, rfl⟩
+  · simp only [rangeValOf, List.getElem?_cons_zero]
+    rw [hv]; rfl
+
+/-- `OpPut(k, "", WithLease(L))`'s transaction operation. -/
+theorem ltTxnOpOf_leasePut (k : GoString) (L : w64) :
+    txnOpOf (opPutModel k go!"" [withLeaseM L]) = some (.put k go!"" L) := by
+  simp [txnOpOf, opPutModel, opFold, withLeaseM, OpFull.putInit, OpFull.newOp, OpModel.zero]
+
+theorem ltNot_leasePutPanics (k : GoString) (L : w64) : ¬ (opPutModel k go!"" [withLeaseM L]).putPanics := by
+  simp [OpFull.putPanics, opPutModel, opFold, withLeaseM, OpFull.putInit, OpFull.newOp, OpModel.zero]
+
 /-- **A Put's zero output keeps the base** (an entry not owned answers it). -/
 theorem baseStep_put_zero (st : Base) (i : Input) (hk1 : i.Kind' = W64 1) :
     baseStep st i (zero_val Output) st := by
@@ -293,6 +465,37 @@ theorem ltOpsAt_one (sl : GoSlice) (v1 : go_etcd_io.etcd.client.v3.Op) (o1 : OpF
   rcases i with _ | i
   · cases Hv; cases Ho; iexact H1
   · simp at Hv
+
+/-- **Two operations** (a `Then(op1, op2)`'s variadic slice). -/
+theorem ltOpsAt_two (sl : GoSlice) (v1 v2 : go_etcd_io.etcd.client.v3.Op) (o1 o2 : OpFull) :
+    sl ↦*□ [v1, v2] ∗ opFullAt (GF := GF) v1 o1 ∗ opFullAt v2 o2 ⊢ opsAt sl [o1, o2] := by
+  iintro ⟨#Hsl, #H1, #H2⟩
+  iunfold opsAt
+  iexists [v1, v2]
+  iframe Hsl
+  isplitr
+  · ipureintro; rfl
+  imodintro
+  iintro %i %v %o %Hv %Ho
+  rcases i with _ | _ | i
+  · cases Hv; cases Ho; iexact H1
+  · cases Hv; cases Ho; iexact H2
+  · simp at Hv
+
+/-- **One option** (an `OpPut(k, v, opt)`'s variadic slice). -/
+theorem ltOptsAt_one (sl : GoSlice) (f : GoFunc) (g : OpFull → OpFull) :
+    sl ↦*□ [f] ∗ optSpec (GF := GF) f g ⊢ optsAt sl [g] := by
+  iintro ⟨#Hsl, #Hf⟩
+  iunfold optsAt
+  iexists [f]
+  iframe Hsl
+  isplitr
+  · ipureintro; rfl
+  imodintro
+  iintro %i %f' %g' %Hf' %Hg'
+  rcases i with _ | i
+  · cases Hf'; cases Hg'; iexact Hf
+  · simp at Hf'
 
 end slices
 

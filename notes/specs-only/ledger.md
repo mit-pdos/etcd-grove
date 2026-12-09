@@ -29891,3 +29891,27 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   is not), so no `Link` changes.
 - **Axioms.** None. **Decision.** Within coordinator-E's kind-11 permission (#90 7544910426 item 2); no
   `TopLevelRobustness` statement or axiom touched.
+
+## 2026-12-09: the leased `Commit`'s success names live leases (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `txn.Commit.spec` (`Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`), the success post, as seen from its
+  leased arm (ledger 2026-12-08). Not edited: the workload's proof takes the strengthened statement as a law,
+  `leasetiming.commitLeased.law` (`Proof/.../leasetiming/CommitLaw.lean`): the leased arm's pre at `wl = none`,
+  `dup = false`; a success post with only the verdict, the responses and `Q σ`, plus `txn.PathsLeaseOk σ.kvs
+  σ.leases.ids (branch m.succeeded)`.
+- **Defect.** The success post says the verdict and responses are the run's at `σ` and the transaction was refused
+  neither at `σ` (`txnRefusedAt`: `PathsIgnOk` only) nor by the handler's check, but not that its puts' leases were live
+  (`PathsLeaseOk`). `kvOpStep` commits a transaction only with both, so a success reply is allowed of a leased
+  transaction whose lease was gone, the update having committed nothing. etcd answers that case with
+  `ErrLeaseNotFound` (`checkTxn`, the put check's `checkLease`), an error. The cache's `get` sets its entry owned on
+  `Succeeded` and must then hold R2's element of the lease, which the acquisition's update (`ltNode_acqAu`) gives only
+  when the lease was live.
+- **Evidence.** `kvOpStep`'s `.txn` arm (`KVModelDefs.lean`); the server's `txn.Txn.spec` states `PathsLeaseOk` of an
+  applied transaction (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/Txn.lean`, auth-lease S3a2); `cache.get`
+  (`examples/etcd/dist/leasetiming/leasetiming.go`, the `!r.Succeeded` test and after).
+- **Proposed change.** `txn.Commit.spec`'s success post gains `⌜txn.txnReadonly (txnWireOf b.model) = false →
+  txn.PathsLeaseOk σ.kvs σ.leases.ids ((txnWireOf b.model).branch m.succeeded)⌝`, carried from the server's apply
+  through `KVServiceV`'s reply; then `commitLeased.law` follows from the spec and the law goes.
+- **Axioms.** None (a law hypothesis of `cache.get.wp_proof`, like `ClientLaws.lean`'s; discharged at linking, which
+  waits). **Decision.** Within coordinator-E's kind-11 permission (#90 7544910426 item 2); no `TopLevelRobustness`
+  statement or axiom touched. The client-spec change itself is the coordinator's to schedule.
