@@ -225,6 +225,55 @@ theorem walBornG_alloc : ⊢ |==> ∃ γbn, walBornG (GF := GF) γbn := by
   unfold walBornG
   iexact H
 
+/-! ### The generation's pending mark `walPendG` ((P), coordinator-approved 2026-12-09)
+
+As `walBornG`, at a second name `γpn` allocated fresh at every boot (`CompRN.γpn`): the persistent `walPendG γpn` says
+that in this generation raft's node wrote the first `Save` (the lifecycle moved to `.pending`); until then the
+exclusive `walNoPendG γpn` is held. Minted ONLY at that write (`walFresh_pend`, spending `walNoPendG`). It coexists with
+`walBornG` (the birth, `walFresh_birth`, keeps it: a persistent fact of the generation). -/
+
+/-- **No first `Save` written yet in this generation** (exclusive): the write spends it. -/
+def walNoPendG (γpn : GName) : IProp GF := dghostVar γpn (DFrac.own 1) (0 : Nat)
+
+/-- **The first `Save` was written in this generation** (persistent). -/
+def walPendG (γpn : GName) : IProp GF := dghostVar γpn DFrac.discard (1 : Nat)
+
+instance walPendG_persistent (γpn : GName) : Persistent (walPendG (GF := GF) γpn) := by
+  unfold walPendG; infer_instance
+
+instance walPendG_timeless (γpn : GName) : Timeless (walPendG (GF := GF) γpn) := by
+  unfold walPendG; infer_instance
+
+instance walNoPendG_timeless (γpn : GName) : Timeless (walNoPendG (GF := GF) γpn) := by
+  unfold walNoPendG; infer_instance
+
+/-- **The exclusivity**: written and not written at the same generation's pending mark are contradictory. -/
+theorem walPendG_noPend (γpn : GName) : walPendG (GF := GF) γpn ∗ walNoPendG γpn ⊢ False := by
+  unfold walPendG walNoPendG
+  iintro ⟨H1, H2⟩
+  icases dghostVar_agree γpn _ _ _ _ $$ H1 H2 with %h
+  exact absurd h (by decide)
+
+/-- Allocation at every boot: a not-written mark at a new name (dropped at a boot from an image, whose store is born:
+nothing can mint `walPendG` at that name then). -/
+theorem walNoPendG_alloc : ⊢ |==> ∃ γpn, walNoPendG (GF := GF) γpn := by
+  unfold walNoPendG
+  iapply dghostVar_alloc (GF := GF) (0 : Nat)
+
+/-- **The first `Save`'s write** (the lifecycle to `.pending md`), with both halves; it spends this generation's
+not-written mark for its pending mark: the only point that mints `walPendG`. -/
+theorem walFresh_pend (γw γpn : GName) (k1 k2 : WalFresh) (md : WalMeta) :
+    walFresh (GF := GF) γw (1 : Qp).half k1 ∗ walFresh γw (1 : Qp).half k2 ∗ walNoPendG γpn ==∗
+      walFresh γw (1 : Qp).half (.pending md) ∗ walFresh γw (1 : Qp).half (.pending md) ∗ walPendG γpn := by
+  iintro ⟨H1, H2, Hn⟩
+  imod walFresh_update γw k1 k2 (.pending md) $$ [H1 H2] with ⟨H1, H2⟩
+  · iframe H1 H2
+  unfold walNoPendG walPendG
+  imod dghostVar_update (1 : Nat) γpn _ $$ Hn with Hn
+  imod dghostVar_persist $$ Hn with Hn
+  imodintro
+  iframe H1 H2 Hn
+
 /-- **The birth** (the first durable `Save`), with both halves; it also spends this generation's not-born mark for its
 birth mark. -/
 theorem walFresh_birth (γw γbn : GName) (k1 k2 : WalFresh) (md : WalMeta) :
