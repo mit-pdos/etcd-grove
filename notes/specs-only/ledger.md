@@ -29570,3 +29570,47 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Perennial.** Nothing needed.
 - **Axioms.** None added. `xhistOk`'s text changes, so the deep fingerprints that reach `lessorRdInv` move.
 - **Decision.** Coordinator-E, ruling (A) (7541024087): growth required only for epochs with a recorded start.
+
+## 2026-12-09: the lessor's time invariant halves the primacy elements' authority with `le.mu`, bounded by the epoch (lease-timing, #90, r23 item 1; branch `lease-s4lease/2026-12-08`)
+
+- **Spec.** No triple's text changes. The definitions `lessorTimeInv` (`Proof/go_etcd_io/etcd/server/v3/lease/InvLessor.lean`,
+  read by `lessorRdInv`, so by every spec over `lessorInv`) and `epochEsMu` (read by `lessorTimeMu`, so by `lessorMu`):
+  the invariant holds half of the primacy elements' authority `ee` (it held all of it), and `epochEsMu` the other half
+  with every element of an epoch below its bound (`epochEeMu`).
+- **Defect.** `Promote`'s bump on the tight share (`lessorTimeMuT_bump`) mints the new epoch's primacy element
+  (`ε + 1 ↪[ee] ()`), which needs `ε + 1` not in the authority; nothing bounded its keys (note r22, "Left").
+- **Evidence.** The only elements ever minted are epoch 0's (`NewLessorAlloc`) and, from now, each `Promote`'s new
+  epoch's, under the write lock: the keys are at most the current epoch, which `le.mu` knows.
+- **Change (as made).** `lessorTimeInv`: `ghostMapAuth γt.ee 1 Ee` becomes `ghostMapAuth γt.ee (1/2) Ee`;
+  `epochEeMu γt q b := ∃ Ee, ghostMapAuth γt.ee (q/2) Ee ∗ ⌜∀ k u, Ee k = some u → k < b⌝`; `epochEsMu γt q b` gains
+  `∗ epochEeMu γt q b`. `NewLessorAlloc` halves the authority (`{0}`, below 1). `Promote`'s shares during its appends
+  (`lessorTimeMuP`/`Q`) hold `epochEsMuP γt ε` (no start of `ε`, elements below `ε + 1`).
+- **Perennial.** Nothing needed.
+- **Axioms.** None added. The two definitions' texts change, so the deep fingerprints that reach `lessorRdInv` or
+  `lessorMu` move.
+- **Decision.** Coordinator (s4lease r23 brief, 2026-12-09, item 1): "strengthen the time invariant so `Ee` is bounded
+  by the epoch".
+
+## 2026-12-09: `Lease.refresh.spec` and `time.Time.Add.monoSpec` state a stripped expiry's seconds when the monotonic sum did not overflow (lease-timing, #90, r23 item 2; branch `lease-s4lease/2026-12-08`)
+
+- **Spec.** `Spec/time/Time__AddMono.lean` (`time.Time.Add.monoSpec`) and
+  `Spec/go_etcd_io/etcd/server/v3/lease/Lease__refresh.lean` (`lease.Lease.refresh.spec`).
+- **Defect.** Too weak to state the class condition `C` of ruling (A) as corrected (coordinator-E 7541344766: `xClass`
+  and no refresh overflowed its monotonic sum): a refresh's expiry without a monotonic reading may come from `Add`'s
+  `addSec` strip (the wall seconds left the 33-bit field: the expiry's wall is past Go's window, after 2157, which no
+  later `Renew` under S3 is `After`) or from its monotonic-overflow strip (`ext + d` wrapped: the wall may be anywhere
+  in the window, note r20 (3)), and nothing in the posts told them apart (note r22, "Left").
+- **Evidence.** Go's `Time.Add` (go1.27.3 `time/time.go`): `addSec` moves the seconds to `ext` (seconds since year 1,
+  saturated at `MaxInt64`) when `sec + dsec` leaves `[0, 2^33 − 1]`, so `ext ≥ wallToInternal + 2^33`; the later
+  `stripMono` runs only when `te = t.ext + int64(d)` wraps. With no wrap, a stripped result is the first case.
+- **Change (as made).**
+  - `Add.monoSpec`'s post gains `t.hasMono → 0 ≤ d → t'.hasMono = false → sint.Z t.ext' + sint.Z d < 2^63 →
+    59453308800 + 2^33 ≤ sint.Z t'.ext'` (from `addSec_strong`'s new post: a strip by `addSec` leaves those seconds).
+  - `refresh.spec`'s post gains `ClockStepSat ReadingCond → 0 ≤ extend → 0 ≤ ttl → e'.hasMono = false →
+    sint.Z a.mono − sint.Z a.s + dur < 2^63 → 59453308800 + 2^33 ≤ sint.Z e'.ext'`, `dur` the saturated sum the refresh
+    adds (`addDurationSatZ extend (ttlDurationZ ttl)`).
+- **Perennial.** Perennial's `time.Time.addSec` spec could state the same (proposal in `notes/perennial-changes.md`,
+  with r20's); the local `addSec_strong` proves it meanwhile.
+- **Axioms.** None added. The two statements' texts change, so the deep fingerprints that reach them move.
+- **Decision.** Coordinator-E (7541344766, "keep the lessor on 'no piled refresh overflowed', with `refresh.spec`
+  stating a stripped expiry's seconds, ledger first").

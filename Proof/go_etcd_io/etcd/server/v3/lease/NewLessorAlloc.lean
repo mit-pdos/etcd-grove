@@ -136,6 +136,10 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   icases ((ghostMapAuth_fractional (GF := GF) γes (∅ : GMap Nat (Rat × Int × Int))).fractional (1 : Qp).half
       (1 : Qp).half).1 $$ [Hes] with ⟨Hes, Hes2⟩
   · rw [Qp.half_add_half]; iexact Hes
+  -- (#90 r23) the primacy elements' authority, halved likewise
+  icases ((ghostMapAuth_fractional (GF := GF) γee ((∅ : GMap Nat Unit).insert 0 ())).fractional (1 : Qp).half
+      (1 : Qp).half).1 $$ [Hee] with ⟨Hee, Hee2⟩
+  · rw [Qp.half_add_half]; iexact Hee
   -- (milestone 2e) the histories' names' authority, halved between the time invariant and `le.mu`
   icases ((ghostMapAuth_fractional (GF := GF) γxh (∅ : GMap w64 GName)).fractional (1 : Qp).half
       (1 : Qp).half).1 $$ [Hxh] with ⟨Hxh, Hxh2⟩
@@ -302,7 +306,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     rw [List.length_zip] at this
     omega
   imod (lessorTimeMu_alloc (GF := GF) γl ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz⟩ (recMap (recs.zip ls)) chan.nil)
-    $$ [$HpinT $Hep1 $Hxe $Hxh2 $Hes2 $Hmetas] with ⟨Htm, Hmetas⟩
+    $$ [$HpinT $Hep1 $Hxe $Hxh2 $Hes2 $Hee2 $Hmetas] with ⟨Htm, Hmetas⟩
   ihave Hmures : lessorMu (GF := GF) lp γl 1 $$ [Hlm HM Him1 HI1 Hrd1 Hla Hcla Hlt1 Hmetas Hdem Hnf1 Hx Hh
       Hhq Hcp Hb1 Hdm Hhm Htm]
   · iunfold lessorMu

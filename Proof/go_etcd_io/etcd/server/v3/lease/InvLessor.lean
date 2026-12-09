@@ -878,11 +878,13 @@ other half is `le.mu`'s, at `none` in every reader's share): the frozen lease's 
 so that no seal of it is minted while the write lock holds the freeze (`Renew`, from its re-check to its append; a
 minter, holding a reader's share, refutes the freeze). (#90 r11 item 1) The starts' authority `Es` is halved with
 `le.mu` (`epochEsMu`), which bounds its epochs by the current one, so that `Promote` can record its new epoch's start
-(`lessorTimeMu_start`). -/
+(`lessorTimeMu_start`). (#90 r23) The primacy elements' authority `Ee` is halved with `le.mu` likewise
+(`epochEeMu`, inside `epochEsMu`), which bounds its keys by the current epoch, so that `Promote` can mint its new
+epoch's element (`lessorTimeMuT_bump`). -/
 def lessorTimeInv (γl : GName) (γt : LessorTimeNames) : IProp GF :=
   iprop(∃ (H : GMap w64 GName) (Sl : GMap (w64 × Nat × Nat) XEntry) (Ee : GMap Nat Unit)
       (Es : GMap Nat (Rat × Int × Int)) (f : Option w64),
-    ghostMapAuth γt.xh (1 : Qp).half H ∗ ghostMapAuth γt.sl 1 Sl ∗ ghostMapAuth γt.ee 1 Ee ∗
+    ghostMapAuth γt.xh (1 : Qp).half H ∗ ghostMapAuth γt.sl 1 Sl ∗ ghostMapAuth γt.ee (1 : Qp).half Ee ∗
     ghostMapAuth γt.es (1 : Qp).half Es ∗ dghostVar γt.fz (DFrac.own (1 : Qp).half) f ∗
     ([∗map] id ↦ γh ∈ H, ∃ h : List XEntry, monoListAuthOwn γh (1 : Qp).half h ∗ xhistOk γl id h Es ∗
       ⌜sealOk (fun ε n => Sl.lookup (id, ε, n)) h ∧ fzOk f id h (fun ε n => Sl.lookup (id, ε, n))⌝) ∗
@@ -911,12 +913,18 @@ def xhistMu (γx : GName) (φ : List XEntry → Prop) (id : w64) (γh : GName) (
 epoch `ε` has no entry yet). -/
 def epochBelow (b : Nat) (h : List XEntry) : Prop := ∀ x ∈ h, x.ep < b
 
+/-- (#90 r23) **`le.mu`'s share `q` of the epochs' primacy elements**: the share `q/2` of their authority (the time
+invariant holds the other half), at elements `Ee` all of an epoch below `b` (`ε + 1` for the current epoch `ε`): no
+one minted an element of a later epoch, so `Promote`'s bump can mint its new epoch's (`lessorTimeMuT_bump`). -/
+def epochEeMu (γt : LessorTimeNames) (q : Qp) (b : Nat) : IProp GF :=
+  iprop(∃ Ee : GMap Nat Unit, ghostMapAuth γt.ee q.half Ee ∗ ⌜∀ (k : Nat) (u : Unit), Ee.lookup k = some u → k < b⌝)
+
 /-- (#90 r11 item 1) **`le.mu`'s share `q` of the epochs' starts**: the share `q/2` of their authority (the time
 invariant holds the other half), at starts `Es` all of an epoch below `b` (`ε + 1`; `ε` while `Promote`'s new epoch
 `ε` has no start yet, `lessorTimeMuFresh`). -/
 def epochEsMu (γt : LessorTimeNames) (q : Qp) (b : Nat) : IProp GF :=
   iprop(∃ Es : GMap Nat (Rat × Int × Int), ghostMapAuth γt.es q.half Es ∗
-    ⌜∀ (k : Nat) (S : Rat × Int × Int), Es.lookup k = some S → k < b⌝)
+    ⌜∀ (k : Nat) (S : Rat × Int × Int), Es.lookup k = some S → k < b⌝ ∗ epochEeMu γt q b)
 
 /-- **`le.mu`'s share `q` of the lessor's time ghost** (lease timing stage B), at the lease map `M` and
 `demotec`'s value `dc`: the share `q/2` of the epoch (the apply thread holds the other half, `epochHalf`);
@@ -2386,10 +2394,11 @@ theorem lessorTimeMu_alloc (γl : GName) (γt : LessorTimeNames) (M' : GMap w64 
     lessorPinT (GF := GF) γl γt ∗ monoNatAuthOwn γt.ep (1 : Qp).half 0 ∗
       ghostMapAuth γt.xe 1 (∅ : GMap w64 (w64 × w64)) ∗ ghostMapAuth γt.xh (1 : Qp).half (∅ : GMap w64 GName) ∗
       ghostMapAuth γt.es (1 : Qp).half (∅ : GMap Nat (Rat × Int × Int)) ∗
+      ghostMapAuth γt.ee (1 : Qp).half ((∅ : GMap Nat Unit).insert 0 ()) ∗
       ([∗map] id ↦ l ∈ M', leaseMeta0 id l 1) ⊢
       |==> (lessorTimeMu γl M' dc 1 ∗ [∗map] id ↦ l ∈ M', leaseMeta γl id l 1) := by
   unfold lessorTimeMu
-  iintro ⟨#Hp, Hep, HX, Hxh, Hes, Hnew⟩
+  iintro ⟨#Hp, Hep, HX, Hxh, Hes, Hee, Hnew⟩
   imod (xe_record_all (GF := GF) γl γt M' ∅ (fun _ _ => rfl)) $$ [HX Hnew] with ⟨%X2, HX, %HX2, Hnew⟩
   · iframe Hp HX Hnew
   imodintro
@@ -2405,7 +2414,15 @@ theorem lessorTimeMu_alloc (γl : GName) (γt : LessorTimeNames) (M' : GMap w64 
   iunfold epochEsMu
   iexists ∅
   iframe Hes
-  ipureintro; intro k S hk; simp at hk
+  isplitr
+  · ipureintro; intro k S hk; simp at hk
+  iunfold epochEeMu
+  iexists (∅ : GMap Nat Unit).insert 0 ()
+  iframe Hee
+  ipureintro; intro k u hk
+  by_cases h0 : (0 : Nat) = k
+  · omega
+  · rw [GMap.lookup_insert_ne _ _ h0] at hk; simp at hk
 
 /-- **The `ttl` field of a lease found in the history is the lessor's TTL of its id there** (the
 lease-expiry plan's R5, 2026-11-04): what a reader that looked a lease up and read its `ttl`

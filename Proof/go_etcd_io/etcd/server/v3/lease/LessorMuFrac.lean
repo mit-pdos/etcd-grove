@@ -273,28 +273,56 @@ instance xhistMu_fractional (γx : GName) (φ : List XEntry → Prop) (id : w64)
       · iapply (hf h).2; iframe
       ipureintro; exact Hφ
 
-/-- (#90 r11) `le.mu`'s share of the epochs' starts splits (the starts agree). -/
+/-- (#90 r23) `le.mu`'s share of the epochs' primacy elements splits (the elements agree). -/
+instance epochEeMu_fractional (γt : LessorTimeNames) (b : Nat) :
+    Fractional (fun q => epochEeMu (GF := GF) γt q b) where
+  fractional q1 q2 := by
+    unfold epochEeMu
+    have hs := fun (Ee : GMap Nat Unit) =>
+      (ghostMapAuth_fractional (GF := GF) γt.ee Ee).fractional q1.half q2.half
+    refine ⟨?_, ?_⟩
+    · iintro ⟨%Ee, Ha, %HEe⟩
+      rw [Qp_half_add]
+      icases (hs Ee).1 $$ Ha with ⟨Ha1, Ha2⟩
+      isplitl [Ha1]
+      · iexists Ee; iframe Ha1; ipureintro; exact HEe
+      · iexists Ee; iframe Ha2; ipureintro; exact HEe
+    · iintro ⟨⟨%Ee, Ha1, %HEe⟩, ⟨%Ee', Ha2, -⟩⟩
+      icases ghostMapAuth_agree_k γt.ee q1.half q2.half Ee Ee' $$ [$Ha1 $Ha2] with ⟨%E, Ha1, Ha2⟩
+      subst E
+      iexists Ee
+      rw [Qp_half_add]
+      isplitl [Ha1 Ha2]
+      · iapply (hs Ee).2; iframe
+      ipureintro; exact HEe
+
+/-- (#90 r11) `le.mu`'s share of the epochs' starts splits (the starts agree); (#90 r23) with the primacy
+elements'. -/
 instance epochEsMu_fractional (γt : LessorTimeNames) (b : Nat) :
     Fractional (fun q => epochEsMu (GF := GF) γt q b) where
   fractional q1 q2 := by
     unfold epochEsMu
     have hs := fun (Es : GMap Nat (Rat × Int × Int)) =>
       (ghostMapAuth_fractional (GF := GF) γt.es Es).fractional q1.half q2.half
+    have he := (epochEeMu_fractional (GF := GF) γt b).fractional q1 q2
     refine ⟨?_, ?_⟩
-    · iintro ⟨%Es, Ha, %HEs⟩
+    · iintro ⟨%Es, Ha, %HEs, He⟩
       rw [Qp_half_add]
       icases (hs Es).1 $$ Ha with ⟨Ha1, Ha2⟩
-      isplitl [Ha1]
-      · iexists Es; iframe Ha1; ipureintro; exact HEs
-      · iexists Es; iframe Ha2; ipureintro; exact HEs
-    · iintro ⟨⟨%Es, Ha1, %HEs⟩, ⟨%Es', Ha2, -⟩⟩
+      icases he.1 $$ He with ⟨He1, He2⟩
+      isplitl [Ha1 He1]
+      · iexists Es; iframe Ha1 He1; ipureintro; exact HEs
+      · iexists Es; iframe Ha2 He2; ipureintro; exact HEs
+    · iintro ⟨⟨%Es, Ha1, %HEs, He1⟩, ⟨%Es', Ha2, -, He2⟩⟩
       icases ghostMapAuth_agree_k γt.es q1.half q2.half Es Es' $$ [$Ha1 $Ha2] with ⟨%E, Ha1, Ha2⟩
       subst E
       iexists Es
       rw [Qp_half_add]
       isplitl [Ha1 Ha2]
       · iapply (hs Es).2; iframe
-      ipureintro; exact HEs
+      isplitr
+      · ipureintro; exact HEs
+      iapply he.2; iframe
 
 /-- `le.mu`'s share of the time ghost (lease timing stage B): the epoch's share and (milestone 2d) the expiry map's
 authority, at agreeing values; (milestone 2e) the histories' names' authority and the histories, likewise. -/

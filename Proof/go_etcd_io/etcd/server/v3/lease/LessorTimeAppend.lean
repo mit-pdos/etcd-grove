@@ -32,6 +32,14 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
+/-- (#90 r23) `le.mu`'s primacy elements' share at a larger bound. -/
+theorem epochEeMu_weaken (γt : LessorTimeNames) (q : Qp) {b b' : Nat} (hb : b ≤ b') :
+    epochEeMu (GF := GF) γt q b ⊢ epochEeMu γt q b' := by
+  unfold epochEeMu
+  iintro ⟨%Ee, Ha, %HEe⟩
+  iexists Ee; iframe Ha; ipureintro
+  intro k u hk; exact Nat.lt_of_lt_of_le (HEe k u hk) hb
+
 /-- The time names a reader-side pin gives are the lessor's time names. -/
 theorem lessorPinR_T (γl : GName) (γr : LessorRdNames) (γt : LessorTimeNames) :
     lessorPinR (GF := GF) γl γr ∗ lessorPinT γl γt ⊢ ⌜lrnTime γr = γt⌝ := by
@@ -581,7 +589,7 @@ theorem lessorTimeMu_start (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : 
   ihave %Eγ := lessorPinR_T γl γr γt $$ [$HpR $Hp]
   subst Eγ
   iunfold epochEsMu at Hes
-  icases Hes with ⟨%Es, Hes, %HEs⟩
+  icases Hes with ⟨%Es, Hes, %HEs, HeeM⟩
   iinv Hti with Hb Hclose
   all_goals (try exact hE)
   iunfold lessorTimeInv at Hb
@@ -615,7 +623,7 @@ theorem lessorTimeMu_start (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : 
     iframe Hxh' Hsl Hee Hes' Hfz' Hbs Hsls
     ipureintro; exact HSlH
   imodintro
-  isplitl [Hep HX Hxh Hhs Hes]
+  isplitl [Hep HX Hxh Hhs Hes HeeM]
   · unfold lessorTimeMu
     iexists (lrnTime γr), ε, X, H
     iframe Hp Hep HX Hxh
@@ -628,11 +636,13 @@ theorem lessorTimeMu_start (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : 
     iunfold epochEsMu
     iexists Es.insert ε (τs, ms, D)
     iframe Hes
-    ipureintro
-    intro k S hk
-    by_cases hkε : ε = k
-    · omega
-    · rw [GMap.lookup_insert_ne _ _ hkε] at hk; exact Nat.lt_succ_of_lt (HEs k S hk)
+    isplitr
+    · ipureintro
+      intro k S hk
+      by_cases hkε : ε = k
+      · omega
+      · rw [GMap.lookup_insert_ne _ _ hkε] at hk; exact Nat.lt_succ_of_lt (HEs k S hk)
+    iapply (epochEeMu_weaken (GF := GF) (lrnTime γr) 1 (Nat.le_succ ε)); iexact HeeM
   · iunfold epochStart; iexists (lrnTime γr); iframe Hp Hst
     iexists a; iframe Hxa; ipureintro; exact ha
 
@@ -661,12 +671,14 @@ theorem lessorTimeMuFresh_weak (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (�
       (fun _ l hl x hx => Nat.lt_succ_of_lt (hl x hx)))
     iexact Hhs
   iunfold epochEsMu at Hes
-  icases Hes with ⟨%Es, Hes, %HEs⟩
+  icases Hes with ⟨%Es, Hes, %HEs, HeeM⟩
   iunfold epochEsMu
   iexists Es
   iframe Hes
-  ipureintro
-  intro k S hk; exact Nat.lt_succ_of_lt (HEs k S hk)
+  isplitr
+  · ipureintro
+    intro k S hk; exact Nat.lt_succ_of_lt (HEs k S hk)
+  iapply (epochEeMu_weaken (GF := GF) γt 1 (Nat.le_succ ε)); iexact HeeM
 
 end lemmas
 
