@@ -312,7 +312,8 @@ def compFirstRows (a : WalA GF) (dd : GoString) : IProp GF :=
 
 /-- **A crash-made fresh disk's area rows** (P-C6 point 3, the H7 lead's ruling 2026-12-09, from the coordinator's;
 H7-restcrash): the WAL area's crash token and its exclusive rows in a first start's leftovers' three forms (fresh, blank
-named, blank unnamed): `wal.bootResLeftKA`'s WAL half with the token, as the slot's twin holds it
+named, blank unnamed) and (area D, ledger 2026-12-09) a fourth, a named blank WAL that may be torn
+(`walAreaTornAK`, its files `walRepCF`'s right disjunct): `wal.bootResLeftKA`'s WAL half with the token, as the slot's twin holds it
 (`MemberSlotAlloc.lean:230`; the data side is `dataIdle`'s, so `dataAreaLeftK` stays out). What a crash of a fresh
 member leaves (`memberWal_crashLeft`, at `I_comp_crash`'s and `I_comp_restCrash`'s fresh cases), and what P-C6's
 `.fresh` boot at a crash-made disk takes. With them, as `compFirstRows`, the data directory `dd`'s path claim and call
@@ -325,17 +326,19 @@ the durable spine `member/snap` instead, the witness that the data directory is 
 reassembles the permission. -/
 def compLeftRows (a : WalA GF) (dd : GoString) : IProp GF :=
   iprop((letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) ∗
-    (walAreaFreshAK a (srvWalDirOf dd) ∨ walAreaBlankAK a (srvWalDirOf dd) ∨ walAreaUnnamedAK a (srvWalDirOf dd)) ∗
+    (walAreaFreshAK a (srvWalDirOf dd) ∨ walAreaBlankAK a (srvWalDirOf dd) ∨ walAreaUnnamedAK a (srvWalDirOf dd) ∨
+      Perennial.EtcdGrove.Robust.walAreaTornAK a (srvWalDirOf dd)) ∗
     (letI := a.ext; letI := a.semOk; letI := a.has
      iprop(∃ jd : Fs.Ino, Fs.osPathS a.R dd (DFrac.own 1) jd ∗
        (Fs.osCallPerm (Fs.callKey a.R dd) 1 ∨ ∃ js : Fs.Ino, osSpineDur jd [go!"member", go!"snap"] js))))
 
 /-- **The WAL area's leftovers for the custody** (the H7 lead's ruling 2026-12-09, `memBootFK.law`'s first premise): the
 area's exclusive rows at a fresh disk, whichever way it was made (a first start's `walAreaFreshAK`, or what a crash
-left), without the area's crash token (the boot gives it to the WAL store's fresh arm, P-C6 point 1) or the data
+left, area D's torn blank WAL included), without the area's crash token (the boot gives it to the WAL store's fresh arm, P-C6 point 1) or the data
 directory's rows (`dataBootF`'s). -/
 def compLeftAK (a : WalA GF) (dd : GoString) : IProp GF :=
-  iprop(walAreaFreshAK a (srvWalDirOf dd) ∨ walAreaBlankAK a (srvWalDirOf dd) ∨ walAreaUnnamedAK a (srvWalDirOf dd))
+  iprop(walAreaFreshAK a (srvWalDirOf dd) ∨ walAreaBlankAK a (srvWalDirOf dd) ∨ walAreaUnnamedAK a (srvWalDirOf dd) ∨
+      Perennial.EtcdGrove.Robust.walAreaTornAK a (srvWalDirOf dd))
 
 /-- **The WAL at rest at a fresh disk, with the unnamed window tied to the backend** ((b), coordinator's ruling
 2026-12-09 replacing (a); ledger "the unnamed window of an unsaved WAL"): `walRepC a w`, and at an unsaved WAL
@@ -352,6 +355,21 @@ def walRepCF (C : CoupleCtx) (b : DbFresh) (a : WalA GF) : WalAbs → IProp GF
         (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ walFilesH a ∗
           ⌜md = walMetaEnc id cid⌝)))
   | .made md (c :: H) m => walRepC a (.made md (c :: H) m)
+
+/-- (Area D) **A torn blank WAL's closed files cross a crash into `walRepCF`'s right disjunct**, at any backend phase
+`b'` (the disjunct carries no `phaseOk`): `walFilesK_nil_crash`. -/
+theorem walRepCF_torn_crash (C : CoupleCtx) (b' : DbFresh) (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMeta) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
+      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝) ∗
+      walFilesH { a with W := W' } ⊢
+      walRepCF C b' { a with W := W' } (.made md [] 0) := by
+  iintro H
+  ihave H := Perennial.EtcdGrove.Robust.walFilesK_nil_crash a W' md $$ H
+  simp only [walRepCF]
+  isplitr
+  · ipureintro; trivial
+  iright
+  iexact H
 
 /-- `walRepCF` forgets to `walRepC`. -/
 theorem walRepCF_C (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (w : WalAbs) :
