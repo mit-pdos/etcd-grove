@@ -28990,3 +28990,31 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   Laws whose statements change only by `compX`'s argument: `memBootR.law`, `memBootFK.law` (and the defs `compKeep`,
   `compKeepX`, `compMemOut`'s uses). No law premise or post gains a resource besides the persistent `walBornG γbn`
   above. Decision: approved by the H7 lead (2026-12-09).
+- **(c′)'s pre-birth ties, superseded in part by (D); `DataCl.γc` and `dataFirstKB.law` (n2os, 2026-12-09; the
+  coordinator's rulings via the H7 lead).** Defect: the client's payload `cl.KBc` says nothing about a first start's
+  backend class, and a commit's KB step in `.opened` before `db`'s name is durable could move the abstract `db` past `∅`
+  while a crash can still lose the name (`dataGoneTie`). (c′) proposed relaxing `dataFirstTie`/`dataGoneTie` to the class
+  "∅ or meta-only"; that cascades into the crash outputs (`first_out_kept`, `dataSnapDbIdle`, `dataKBLeft`) and needs
+  `¬ bkPreImage` at `phaseOk (.pending _)` (Abs, theorem A's cone). Change (D), approved by the coordinator:
+  * The pre-birth ties stay exact (`dataFirstTie`, `dataGoneTie` unchanged). `bkPreImage` (`BootLeft.lean:343`) is the
+    one class: `CoupleCtx.preCreate := bkPreImage` (M5, at `P.cl.C`) and `dataFirstKB.law`'s; no `dbBlank` is defined.
+  * A durable-name step at `Open`'s return moves `.opened` from `pendNamed` to `nameCrash … (durNamed i0)`; its input is
+    an M5 obligation (`Open`'s post gives `durNamed`: bbolt's `init`/`Open` `fdatasync`, `db.go:751-772`/`:312` at the pin
+    `8ca0aa7c04`, and the Fs model's `Fsync` step committing the file's creation, `OsState.commitCreated`,
+    `GooseLang/Ext/Fs/Impl.lean:761`, `examples/osfs/semantics/meta_file_fsync.go:9-21`), beside `srvKeepFirst_flipE`'s
+    hypothesis (`SrvKeepFlipE.lean:438`). Before it a KB step leaves `d.db` unchanged (Go 94728676f: no write
+    transaction before `Open` returns, `backend.go:477` `safePending() != 0`, `batch_tx.go:284`; `CreateMetaBucket`,
+    `bootstrap.go:319`, after `OpenBackend`, `:312`).
+  * `DataCl.γc : GName` (the client's analogue of `SrvKN.γc`, O4's one-shot: pending until `wal.Create` succeeds), held
+    `dghostVar cl.γc (DFrac.own 1) none` by the body's `.first`/`.opened` arms (as `dbOpenF`), kept pending through
+    `dataBody_crash` before the flip, and shot by the member-level code step at `createEnd` (as `srvKeepFirst_createEnd`,
+    `SrvKeepCreateEnd.lean:269-271`), which takes it out of the data body in the same step.
+  * New law `dataFirstKB.law cl := ∀ Dl Dn, cl.KBc Dl Dn ∗ dghostVar cl.γc (DFrac.own 1) (none : Option SrvOpenKeyT) ⊢
+    ⌜bkPreImage Dl ∧ bkPreImage Dn⌝`. Evidence: at dist's payload `srvKBF kp` with `γc := kp.γc` it is the case split of
+    `srvKBF_openLeftLaw` (`MemberBackendF0I.lean:76`, `:99`): `srvKBF`'s two shot branches contradict the pending token
+    (`srvOpenPending_shot`, `SrvKeep.lean:502`), the third gives `bkPreImage` (`BackendKeep.lean:194`). O4 is proved.
+    Go: `CreateMetaBucket` (`bootstrap.go:319`) writes the meta bucket alone; the boot defrag (`:320-321`, `:360-376`)
+    copies every bucket (`backend.go:836`, `:842`) and renames the synced copy over `db` (`:581`, `:591`, `:599`, `:603`),
+    keeping the class; `mvcc.New`'s commits (`server.go:367`) come after `wal.Create` (`bootstrap.go:871`), where `γc`
+    is shot.
+  Decision: approved by the coordinator via the H7 lead (2026-12-09); owner of the law's discharge: M5.
