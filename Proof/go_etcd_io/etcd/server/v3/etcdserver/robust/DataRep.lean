@@ -26,6 +26,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.Abs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.BootCrashSub
 
 @[expose] public section
 
@@ -104,11 +105,73 @@ theorem dataDbTie_out {d : DataAbs} {Dl Dc : backend.Data} (h : dataDbTie d Dl D
 def dataFirstTie (d : DataAbs) (Dd : backend.Data) : Prop :=
   d.db.getD ∅ = Dd ∧ d.pend = none
 
-/-- **The lifecycle's tie to the abstract state** while fresh: `absent` is no usable `db`; `stage D` a backend a
-crash can leave. -/
-def freshTie (d : DataAbs) : DbFresh → Prop
-  | .absent => d.db = none
-  | .stage D => d.dbOut D
+/-- **The lifecycle's tie to the abstract state** while fresh (decision 3, 2026-12-09): `absent` is no usable `db` and
+nothing pending; `stage D` a usable `db` with `D` a backend a crash can leave, and, if `D` is a pre-`wal.Create`
+stage (`C.preCreate`), so is every other backend a crash can leave. The second conjunct is what keeps `phaseOk C .none`
+across a crash (`freshTie_crash`): while the WAL is `.none` the only write to the backend is `CreateMetaBucket`'s
+(`server/etcdserver/bootstrap.go`: `bootstrap` -> `bootstrapBackend`'s `schema.CreateMetaBucket(be.BatchTx())`, before
+`bootstrapStorage` -> `bootstrapNewWAL`'s `wal.Create`; `bootstrapCluster` in between writes no backend, and the
+optional `maybeDefragBackend` commits that write and keeps the data), from `∅` or `init`'s empty database to the meta
+bucket alone: both outcomes `preCreate` (`freshTie_commit`'s premise). After `wal.Create` the phase is `.unsaved` or
+`.pending`, where `phaseOk` asks only for a stage, and a commit's sync moves the stage (`freshTie_sync`). -/
+def freshTie (C : CoupleCtx) (d : DataAbs) : DbFresh → Prop
+  | .absent => d.db = none ∧ d.pend = none
+  | .stage D => d.db.isSome ∧ d.dbOut D ∧ (C.preCreate D → ∀ D', d.dbOut D' → C.preCreate D')
+
+/-- **A crash keeps the lifecycle's tie and the phase** (decision 3): the crash outcome `d'` is at rest, so at the stage
+of its `db` (or still `absent`). -/
+theorem freshTie_crash {C : CoupleCtx} {d d' : DataAbs} {b : DbFresh} {k : WalFresh} (h : freshTie C d b)
+    (hc : dataAbsCrash d d') (hk : phaseOk C k b) : ∃ b', freshTie C d' b' ∧ phaseOk C k b' := by
+  cases b with
+  | absent =>
+    obtain ⟨h1, h2⟩ := h
+    have hr : d.rest := h2
+    rw [dataAbsCrash_of_rest hr hc]
+    exact ⟨.absent, ⟨h1, h2⟩, hk⟩
+  | stage D =>
+    obtain ⟨hs, hD, hcl⟩ := h
+    have hr' : d'.pend = none := dataAbsCrash_rest hc
+    obtain ⟨D'', hD''⟩ : ∃ D'', d'.db = some D'' := by
+      rcases hc with rfl | ⟨X, -, rfl⟩
+      · exact Option.isSome_iff_exists.mp hs
+      · exact ⟨X, rfl⟩
+    have hout : d.dbOut D'' := dataAbsCrash_dbOut hc (.inl hD'')
+    have hone : ∀ X, d'.dbOut X → X = D'' := by
+      intro X hX
+      rcases hX with hX | hX
+      · rw [hD''] at hX; cases hX; rfl
+      · rw [hr'] at hX; cases hX
+    refine ⟨.stage D'', ⟨by rw [hD'']; rfl, .inl hD'', fun _ X hX => by rw [hone X hX]; assumption⟩, ?_⟩
+    cases k with
+    | none => exact hcl hk D'' hout
+    | unsaved _ => trivial
+    | pending _ => exact ⟨D'', rfl⟩
+
+/-- **A commit keeps the stage** (decision 3): a commit's state `d₁` (its outcomes the old ones and the committed
+`Dn`, the stage `D` still one) keeps `stage D`, provided a pre-`wal.Create` `D` commits to a pre-`wal.Create` `Dn`
+(`CreateMetaBucket`'s, the only commit while the WAL is `.none`; see `freshTie`). -/
+theorem freshTie_commit {C : CoupleCtx} {d d₁ : DataAbs} {D Dn : backend.Data} (h : freshTie C d (.stage D))
+    (hs : d₁.db.isSome) (hD : d₁.dbOut D) (hsub : ∀ X, d₁.dbOut X → d.dbOut X ∨ X = Dn)
+    (hpc : C.preCreate D → C.preCreate Dn) : freshTie C d₁ (.stage D) := by
+  obtain ⟨-, -, hcl⟩ := h
+  refine ⟨hs, hD, fun hp X hX => ?_⟩
+  rcases hsub X hX with hX | rfl
+  · exact hcl hp X hX
+  · exact hpc hp
+
+/-- **A sync moves the stage** (decision 3): at rest at `Dn`, the stage is `Dn`, and the phase holds there if it held at
+the old stage `D` and a pre-`wal.Create` `D` committed to a pre-`wal.Create` `Dn`. -/
+theorem freshTie_sync {C : CoupleCtx} {d₂ : DataAbs} {D Dn : backend.Data} {k : WalFresh}
+    (h : d₂.db = some Dn) (hr : d₂.pend = none) (hpc : C.preCreate D → C.preCreate Dn)
+    (hk : phaseOk C k (.stage D)) : freshTie C d₂ (.stage Dn) ∧ phaseOk C k (.stage Dn) := by
+  refine ⟨⟨by rw [h]; rfl, .inl h, fun hp X hX => ?_⟩, ?_⟩
+  · rcases hX with hX | hX
+    · rw [h] at hX; cases hX; exact hp
+    · rw [hr] at hX; cases hX
+  · cases k with
+    | none => exact hpc hk
+    | unsaved _ => trivial
+    | pending _ => exact ⟨Dn, rfl⟩
 
 end ties
 
@@ -156,6 +219,8 @@ structure DataCl (GF : BundledGFunctors) where
   RmC : w64 → IProp GF
   idx : backend.Data → Nat
   hKBt : ∀ Dl Dc, Timeless (KBc Dl Dc)
+  /-- the member's lifecycle context (`phaseOk`'s, `freshTie`'s) -/
+  C : CoupleCtx
 
 /-- **The component's private sub-states** (see the file header). -/
 inductive DataPh
@@ -352,18 +417,18 @@ every invariant moved to the handles (P4), the lifecycle's half (`dataFresh` whi
 index floor's authority. -/
 def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh → IProp GF
   | .first => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data) (b : DbFresh),
-      ⌜dataFirstTie d Dd ∧ freshTie d b⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗ monoNatAuthOwn c.γix 1 0 ∗
+      ⌜dataFirstTie d Dd ∧ freshTie cl.C d b⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗ monoNatAuthOwn c.γix 1 0 ∗
       dataDirs c false blank jd cd ms n Dd ∗ dataDbFirst c blank ms n Dd ∗ dataSnapsB c g (DataSub.snapMade ms) d ∗
       dataPinNone (Ino × backend.Data) g.γpr ∗ dataPinNone (GName × Ino) g.γpk)
   | .opened => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (i0 : Ino) (Dl Dc : backend.Data) (b : DbFresh) (x : Nat),
-      ⌜dataDbTie d Dl Dc ∧ freshTie d b ∧ x ≤ cl.idx Dl⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
+      ⌜dataDbTie d Dl Dc ∧ freshTie cl.C d b ∧ x ≤ cl.idx Dl⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
       monoNatAuthOwn c.γix 1 x ∗ dataDirs c false blank jd cd ms n Dd ∗
       dataDbOpened c g ms n i0 Dd ∗ ghostVar c.γdb (1 : Qp).half (Dl, Dc) ∗ dataSnapsB c g true d ∗
       dataPinNone (GName × Ino) g.γpk)
   | .moved => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (J i0 : Ino) (Dl Dc : backend.Data) (b : DbFresh) (x : Nat),
-      ⌜dataDbTie d Dl Dc ∧ freshTie d b ∧ x ≤ cl.idx Dl⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
+      ⌜dataDbTie d Dl Dc ∧ freshTie cl.C d b ∧ x ≤ cl.idx Dl⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
       monoNatAuthOwn c.γix 1 x ∗ dataDirs c true blank jd cd ms n Dd ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbName J i0 ∗ dataBkOpen g i0 ∗
       dghostVar c.γk DFrac.discard (some i0) ∗ ghostVar c.γdb (1 : Qp).half (Dl, Dc) ∗ dataSnapsB c g true d)
@@ -376,21 +441,6 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
 /-- **The component's representation** (private): the body at some state and sub-state. -/
 def dataRep (c : DataN) (cl : DataCl GF) (g : DataG) : IProp GF :=
   iprop(∃ (d : DataAbs) (ph : DataPh), dataBodyAt c cl g d ph)
-
-/-! ## The next generation's at-rest form -/
-
-/-- **The data directory at rest after a crash, at the abstract state `d`** (what the next generation's component is
-allocated from): the backend file at `backendPathOf dd` durable and settled at `d.db`, or, at `none`, the name free or
-holding an interrupted `init`'s leftover (`bbolt.fileInitC`, which the next writable `Open` initializes again:
-`db.go:823`); every durable received image at its path. -/
-def dataIdle (c : DataN) (d : DataAbs) : IProp GF :=
-  iprop((match d.db with
-      | some D => backend.fileAtDurS (config.backendPathOf c.dd) D
-      | none => backend.fileFreeDur (config.backendPathOf c.dd) ∨
-          backend.onFs iprop(∃ (j : Ino) (b : GoString) (h : NamesH) (i : Ino),
-            nameAtFQH (config.backendPathOf c.dd) 1 j b h i ∗ nameCrash h j b (durNamed i) ∗ bbolt.fileInitC i)) ∗
-    ⌜d.pend = none⌝ ∗
-    [∗map] i ↦ D ∈ d.snaps, backend.fileAtDurS (snap.snapDBPath (config.snapDirOf c.dd) i) D)
 
 end rows2
 
@@ -567,6 +617,100 @@ instance isDataStore_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (γt : 
 
 end store
 
+/-! ## The `db` row's crash, keeping its data (2(i)) -/
+
+section dbcrash
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+
+/-- **The backend file `i` left durable at the data `D`**: `dbLeftK`'s second arm at a given `D` (settled, at `∅` or
+the meta bucket alone; or, at `blank = true`, any durable image). -/
+def dataDbLeftAt (L : GooseLocalGS GF) (i : Ino) (blank : Bool) (D : bbolt.Data) : IProp GF :=
+  iprop((bbolt.fileHoldsMDurC (hG := ⟨G, L⟩) i D ∗
+      ⌜D = ∅ ∨ D = (∅ : bbolt.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅⌝) ∨
+    (⌜blank = true⌝ ∗ bbolt.fileHoldsMDur (hG := ⟨G, L⟩) i D))
+
+theorem dataDbLeftAt_K (L : GooseLocalGS GF) (i : Ino) (blank : Bool) (D : bbolt.Data) :
+    dataDbLeftAt L i blank D ⊢ dbLeftK (hG := ⟨G, L⟩) i blank := by
+  unfold dataDbLeftAt dbLeftK
+  iintro H
+  iright; iexists D; iexact H
+
+/-- (2(i), decided 2026-12-09) **`dbKeepF_crash` keeping the row's data**: the file is durable and its size cannot move
+(both arms of `dbIdle`), so the crash keeps its bytes (`durSt_crashed`): in `dbIdle`'s `init` arm (`Dk = ∅`) `init`'s
+leftover again (`bbolt.fileInitC`, by `initImgC_crash`), in its image arm the file at `Dk` (`dataDbLeftAt`). The
+same steps as `dbKeepF_crash`'s, the file's content read from `dbIdle` instead of `dbStOk`. -/
+theorem dbKeepF_crashD (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool)
+    (V' : Hist) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (Dk : bbolt.Data) (K : Nat → Prop) (i : Ino)
+    (hK : ∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y)
+    (hent : V'.now.entry js go!"db" = some (.file i)) (hf : hs.valAfter js K go!"db" = some (.file i))
+    (hi : i ∉ D) :
+    ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗ dbKeepF (L := L) js hs n blank Dk -∗
+      ((⌜Dk = ∅⌝ ∗ bbolt.fileInitC (hG := ⟨G, L'⟩) i) ∨ dataDbLeftAt L' i blank Dk) ∗
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i :: D) tt V' := by
+  iintro Hr Hk
+  iunfold dbKeepF at Hk
+  icases Hk with ⟨%γk, %s, -, Hs, -, %htie, -, -, -, Hidle⟩
+  have hsi := htie K hK i hf
+  rcases s with _ | ⟨i', x⟩
+  · cases hsi
+  cases hsi
+  dsimp only [invResS]
+  icases Hs with ⟨Hm, Hb⟩
+  icases (invBytes_runs (L := L) i x).1 $$ Hb with Hb
+  icases metaRes_take Q L L' D tt V' i hi x $$ Hr Hm Hb with ⟨%fo, %hfo, Hf, Hr, -, -⟩
+  obtain ⟨hfc, hnm, hseen⟩ := hfo
+  obtain ⟨f, rfl⟩ := Option.isSome_iff_exists.1 (hnm ⟨js, go!"db", hent⟩)
+  iframe Hr
+  unfold osFileStartO osFileStart
+  icases Hf with ⟨Hm', Hb'⟩
+  have hfs : f.size = f.contents.length := by simp [OsFile.contents]
+  dsimp only [dbIdle]
+  icases Hidle with ⟨%m, %bs, %hx, (%hini | ⟨%hm, Hrc, %hst⟩)⟩
+  · -- `dbIdle`'s `init` arm: `init`'s leftover again
+    subst hx
+    obtain ⟨-, -, hlo, hhi⟩ := bbolt.initImgC_size hini.1
+    have hcon : f.contents = bs := durSt_crashed hlo hhi hfc
+    subst hcon
+    have hvm : (durSt m f.contents).vmeta = m := by simp [CSt.vmeta, durSt]
+    rw [hvm] at hseen
+    ileft
+    isplitr; · ipureintro; exact hini.2
+    iapply (bbolt.fileInitC_iff (hG := ⟨G, L'⟩) i).2
+    iexists initMeta f, f.contents
+    iframe Hm' Hb'
+    ipureintro; exact bbolt.initImgC_crash hini.1 hseen
+  · -- `dbIdle`'s image arm: the crash keeps the bytes `bs`, at `Dk`
+    iright
+    subst hx
+    obtain ⟨-, -, hlo, hhi, himg, hlen⟩ := hm
+    have hcon : f.contents = bs := durSt_crashed hlo hhi hfc
+    subst hcon
+    unfold dataDbLeftAt
+    rcases hst with ⟨hpos, -, -, hD⟩ | hbl
+    · ileft
+      isplitl [Hm' Hb' Hrc]
+      · unfold bbolt.fileHoldsMDurC
+        iexists initMeta f, f.contents
+        iframe Hm' Hb'
+        isplitr
+        · ipureintro
+          exact ⟨rfl, hfs, hfs, hfs, hpos, rfl, ⟨[f.size], rfl, fun x hx => by
+            rw [List.mem_singleton] at hx; rw [hx]; exact hfs⟩, himg, hlen⟩
+        iapply bbolt.boltImageRcpt_gen G L L' f.contents $$ Hrc
+      ipureintro; exact hD
+    · iright
+      isplitr; · ipureintro; exact hbl
+      unfold bbolt.fileHoldsMDur
+      iexists initMeta f, f.contents
+      iframe Hm' Hb'
+      isplitr
+      · ipureintro; exact ⟨rfl, hfs, hfs, hfs, himg, hlen⟩
+      iapply bbolt.boltImageRcpt_gen G L L' f.contents $$ Hrc
+
+end dbcrash
+
 /-! ## The crash law (statement) -/
 
 section crash
@@ -578,24 +722,87 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 /-- A generation's local state at the program's local context (`etcd_dist.atCtx`'s). -/
 abbrev atCtxD (L : GooseLocalGS GF) : GooseLocalGS GF := { L with goose_go_local_context := lctx }
 
-/-- **What a crash carries to the next generation's component, outside the file system**: the lifecycle's half (fresh
-at a stage tied to the crash outcome `d'`, or born) and the index floor's authority below every backend `d'` holds. -/
-def dataCarry (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' : DataAbs) : IProp GF :=
+/-! ### The next generation's inputs (2(a), decided 2026-12-09) -/
+
+/-- **The snapshot directory's `db` name at the abstract `db` `o`** (the next generation's `snapLeft0` `db` row, tied to
+the data): no file, or a file holding `init`'s leftover (at `∅`) or the data `o` holds (`dataDbLeftAt`, `dbLeftK`'s
+second arm at a given data; at `blank = true` unsettled, 2(ii)). -/
+def dataSnapDbIdle (L : GooseLocalGS GF) (hs : NamesH) (blank : Bool) (o : Option backend.Data) : IProp GF :=
+  iprop(⌜hs.cur !! go!"db" = none ∧ o.getD ∅ = ∅⌝ ∨
+    ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗
+      ((⌜o.getD ∅ = ∅⌝ ∗ bbolt.fileInitC (hG := ⟨G, atCtxD L⟩) i) ∨
+        ∃ D, ⌜o = some D⌝ ∗ dataDbLeftAt (atCtxD L) i blank D))
+
+/-- **The member directory's leftovers at the abstract `db` `o`** (`memberLeft0`, route (A)): on the snapshot
+directory only the name `db` claimed (its other names are the snapshot directory's invariant's, `snapDirKeep`, kept
+across the crash). -/
+def dataMemberIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (hm : NamesH) (blank : Bool)
+    (o : Option backend.Data) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop(((∃ b, dataFresh c.γf (1 : Qp).half b ∗ ⌜freshTie d' b⌝) ∨ dataBorn c.γf) ∗
-    ∃ x : Nat, monoNatAuthOwn c.γix 1 x ∗ ⌜∀ D, d'.db = some D → x ≤ cl.idx D⌝)
+  iprop(⌜namesIn hm [go!".touch", go!"snap"]⌝ ∗ touchLeft hm ∗
+    (⌜hm.cur !! go!"snap" = none ∧ blank = false ∧ o.getD ∅ = ∅⌝ ∨
+     ∃ (js : Ino) (hs : NamesH), ⌜hm.cur !! go!"snap" = some (.dir js) ∧ namesSettled js hs⌝ ∗
+       osNames js (.only [go!"db"]) (DFrac.own 1) hs ∗ dataSnapDbIdle L hs blank o ∗
+       snapDirKeep (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC))
+
+/-- **The data directory at rest for a fresh member** (the next generation's first-start input, `dataLeft0` at the
+whole claim on the data directory `jd`, route (A)), at the abstract `db` `o`. -/
+def dataIdleFresh (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (o : Option backend.Data) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(∃ (jd : Ino) (h : NamesH) (blank : Bool), ⌜(c.dd, jd) ∈ c.R ∧ namesSettled jd h⌝ ∗
+    osNames jd (.except []) (DFrac.own 1) h ∗ ⌜namesIn h [go!".touch", go!"member"]⌝ ∗ touchLeft h ∗
+    (⌜h.cur !! go!"member" = none ∧ blank = false ∧ o.getD ∅ = ∅⌝ ∨
+     ∃ (jm : Ino) (hm : NamesH), ⌜h.cur !! go!"member" = some (.dir jm) ∧ namesSettled jm hm⌝ ∗
+       osNames jm (.except []) (DFrac.own 1) hm ∗ dataMemberIdle L c cl hm blank o))
+
+/-- **The backend file left by a born member's crash**: settled (`fileHoldsMDurS`, a closed file's crash,
+`fileHoldsMDurS_crash`; or `fileHoldsMDurC`, the crash-mode form). -/
+def dataBkLeft (L : GooseLocalGS GF) (i0 : Ino) (D : backend.Data) : IProp GF :=
+  iprop(bbolt.fileHoldsMDurS (hG := ⟨G, atCtxD L⟩) i0 D ∨ bbolt.fileHoldsMDurC (hG := ⟨G, atCtxD L⟩) i0 D)
+
+/-- **The data directory at rest for a born member** (`srvCrashImageAt`'s data rows): the spine `member/snap` durable,
+its name `db` at the backend file `i0`, the file at the abstract `db`, the snapshot directory's invariant. -/
+def dataIdleBorn (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (o : Option backend.Data) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(∃ (jd J i0 : Ino) (D : backend.Data), ⌜(c.dd, jd) ∈ c.R ∧ o = some D⌝ ∗
+    osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbName J i0 ∗ dataBkLeft L i0 D ∗
+    snapDirKeep (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC)
+
+/-- **The data directory at rest after a crash, at the abstract state `d`** (2(a), the next generation's inputs):
+nothing pending; a fresh member's first-start leftovers, or a born member's image rows. -/
+def dataIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (born : Bool) (d : DataAbs) : IProp GF :=
+  iprop(⌜d.pend = none⌝ ∗ if born then dataIdleBorn L c cl d.db else dataIdleFresh L c cl d.db)
+
+/-- **What a crash carries to the next generation's component, outside the file system**: the lifecycle's half
+(fresh at a stage tied to the crash outcome `d'`, or born, as `dataIdle`'s arm), the index floor's authority below
+every backend `d'` holds, and the received images' data (`γs`'s authority over `d'.snaps`, each saved; before
+`member/snap` is made, none). -/
+def dataCarry (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (born : Bool) (d' : DataAbs) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop((if born then dataBorn c.γf else ∃ b, dataFresh c.γf (1 : Qp).half b ∗ ⌜freshTie cl.C d' b⌝) ∗
+    (∃ x : Nat, monoNatAuthOwn c.γix 1 x ∗ ⌜∀ D, d'.db = some D → x ≤ cl.idx D⌝) ∗
+    ((∃ S : GMap w64 backend.Data, ghostMapAuth c.γs 1 S ∗ ⌜∀ i D, d'.snaps !! i = some D → S !! i = some D⌝ ∗
+        [∗map] i ↦ _D ∈ d'.snaps, snapSaved c.γd i) ∨
+      (⌜d'.snaps = ∅⌝ ∗ ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ∗ ghostMapAuth c.γs 1 (∅ : GMap w64 backend.Data))))
 
 /-- **The body's crash law at the sub-state `ph`** (the statement `dataBody_crash` collects): a crash of the generation
 `L` leaves, at the next `L'`, the data directory at rest at some crash outcome `d'` of `d` (`dataAbsCrash`), the
-lifecycle and floor carried (`dataCarry`), the file system's crash frame extended by the files it took. -/
+lifecycle, floor and images carried (`dataCarry`), the file system's crash frame extended by the files it took. The
+crash's facts (2(a), as `snapDir_crash.law`'s): the file system's context, no pending history, the tree well formed
+at the roots, the files `D` already taken none under the data directory; and the new generation's whole claims on
+the directories under the data directory (`Js`, as `dataLeft0_crash`'s `bootRest`). -/
 abbrev dataBodyCrashAt (ph : DataPh) : Prop :=
   ∀ (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool) (V' : Hist)
-    (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs),
+    (Js : List Ino) (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs),
+    (∃ cx, theFs GF = some cx) → V'.2 = [] → TreeWf c.R V'.now →
+    (∀ jd, (c.dd, jd) ∈ c.R → ∀ j, WalFs.TDesc V'.now jd j → j ∈ Js) →
+    (∀ jd, (c.dd, jd) ∈ c.R → ∀ i ∈ D, ∀ j b, WalFs.TDesc V'.now jd j → V'.now.entry j b ≠ some (.file i)) →
     ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
       crashed (hC := L.goose_crashGS) -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗
+      ([∗list] j ∈ Js, osNames (L := atCtxD L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) -∗
       dataH (hG := ⟨G, atCtxD L⟩) c cl g -∗ dataBodyAt (hG := ⟨G, atCtxD L⟩) c cl g d ph ={⊤}=∗
-      ∃ (d' : DataAbs) (D' : List Ino), ⌜dataAbsCrash d d'⌝ ∗ dataIdle (hG := ⟨G, atCtxD L'⟩) c d' ∗
-        dataCarry L' c cl d' ∗
+      ∃ (d' : DataAbs) (born : Bool) (D' : List Ino), ⌜dataAbsCrash d d'⌝ ∗ dataIdle L' c cl born d' ∗
+        dataCarry L' c cl born d' ∗
         crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (D' ++ D) tt V'
 
 /-- `first`: `dbKeepF`'s crash (`dbKeepF_crash`, strengthened to keep the data: (i)), the directories' claims and the
