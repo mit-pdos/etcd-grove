@@ -311,6 +311,47 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
 - Above the facade and replaced by `ThmA.lean`: `memberGen`, `memberGenSlot`, `memberKeepS_of_genSlot`,
   `member_crash_boot`, `clusterStartDCC`.
 
+## I_comp (n2os, branch `robust-scaffold-icomp/2026-12-09`): `CompRealize.lean`, the facade over the components; 7 `sorry`s
+
+`I_comp C cfg id P : MemberDiskI` (`Proof/github_com/.../dist/crash/robust/CompRealize.lean`, defs tier: it does not import
+the linking `SlotRealize`, whose `slotProto`/`slotDirOf` it copies as `compProto`/`compDirOf`). Over the WAL store
+(`walRepC` at rest, `walStore` over `walRep` running), the data store (`dataIdle`/`dataCarry` at rest, `isDataStore`
+running) and `memberInvR` (at `compX`). Theorem A' and the facade are unchanged: `I_comp` is a new realization.
+
+- **Definitions** (no `sorry`):
+  - `disk`, by case: `compDiskF` (`.fresh`: `absOf … = .fresh`; the member's and the WAL's halves of `walFresh`; the
+    member's `dataFresh` half; a `phaseOk` phase, no pending birth at rest; `compRestF` = `slotDiskF` less
+    `wal.bootResLeftD0`) and `compDiskI` (`.image ws`: `absOf ws.S … = .image ws`; `walSaved`, `dataBorn`;
+    `compRestI` = `slotImgRest` less `srvFilesCH`, `walDanglingValid` and the snapshot directory's rows).
+  - `proto`: `compProto` = `slotProto`.
+  - `keep`: `compKeep`: the cluster's facts, `isDataStore` and `walStore` with their crash tokens, `memberInvR` with its
+    token, and `nodeCrashTok`.
+  - `code`: `compCode`: `slotCode`'s shape, with the custody row a parameter `P.dirC`.
+- **Parameters** (`CompP`): `cl : DataCl` (the client's payload and certificates), `walA` (the member's WAL area at a
+  generation), `dirC` (the data directory's custody over the stores, which `NewServer` takes: a new `SrvCustody` mode,
+  M3/M4). The instantiation of these parameters is M3's.
+- **Provisional (to settle when the laws are proved):**
+  - `compX.bornCerts` is `∃ j, dataBornCertsAt c.γd c.γix j`. The WAL side is to supply the `j` the first `Save`'s
+    records name (n4b, with n2os).
+  - `walDanglingValid` (it reads the files row's history) left `compRestI`. It moves to the WAL component's rest,
+    or `walRepC`'s saved arm carries it (n4b).
+  - `keep` and `code` each name their stores by `∃`. M3 ties them with a pin at `γm` if (4) needs `keep`'s stores.
+  - The components' cross-generation names (`CompN`: `DataN`, the WAL's lifecycle name) are `∃` in `disk`, `keep`
+    and `code`. The crash law (3) returns them through `disk`.
+- **`sorry`s and owners:**
+  | lemma | arm | owner |
+  |---|---|---|
+  | `I_comp_first` | `.fresh` (the start) | n4b (WAL `none`) + n2os (data `first` at no directory) |
+  | `I_comp_boot_fresh` | (2) `.fresh` | n4b (WAL fresh side) + n2os (data `first`, `isDataStore`'s allocation) |
+  | `I_comp_boot_image` | (2) `.image w` | proving-2 (`RestartLaws.lean`) |
+  | `I_comp_crash` | (3) | n2os (`dataBody_crash`) + n4b (`walRep_crash`) + `memberInvR`'s crash (H7 lead) |
+  | `I_comp_restCrash` | (5) | n2os + n4b (`walRepC`, `dataIdle` at rest across a crash) |
+  | `I_comp_newServer_fresh` | (4) `.fresh` | n4 / M4 (needs `P.dirC`) |
+  | `I_comp_newServer_image` | (4) `.image w` | proving-2 (`RestartLaws.lean`) |
+
+  `I_comp_boot` and `I_comp_newServer` are proved from their two arms (by `cases ds`); `I_comp_laws` assembles the
+  five laws.
+
 ## Data component (n2os, branch `robust-scaffold-data/2026-12-09`): `DataRep`, `DataLent`, `ImageOk`
 
 `DataRep.lean` (the §3.2 exports, the rows, the body, the handles, the store, the crash law's statement),
