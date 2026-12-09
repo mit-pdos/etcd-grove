@@ -97,6 +97,63 @@ theorem compCrash_walLentCode (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta)
       walIdxLe (2 ^ 61 - 1) (Hs.take j) := ⟨hσ, h1, h2, h3⟩
   iapply Hf $$ %σ %hpre
 
+/-- **The WAL store's open arm at a born state** (the run's handle `h` shot, arms (i)/(ii)): the history lent to raft
+(`walLentAt`), or the files held by the store (`walFilesK`, the closed form under an open handle), which raft's
+durability invariant refutes at the crash (`compCrash_filesK_dur`). -/
+theorem compCrash_walBornArm (a : WalA GF) (γk γhw : GName) (h : WalH GF) (ha : h.toWalA = a) (md : WalMeta)
+    (c : StorContents) (H : List StorContents) (m : Nat) :
+    Perennial.EtcdGrove.Robust.walHdlS γhw h ∗ walRepR a γk γhw (.made md (c :: H) m) ⊢
+      Perennial.EtcdGrove.Robust.walLentAt h md m ∨
+      (∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist),
+        walFilesK h.toWalA id cid i σ Hs false) := by
+  iintro ⟨#Hs, Hr⟩
+  iunfold walRepR at Hr
+  icases Hr with (⟨%iw, %Hs', %dr, %ic, -, -, Hp⟩ | ⟨%h', #Hs', %ha', Hrep⟩ | Hf)
+  · iexfalso
+    iapply Perennial.EtcdGrove.Robust.walHdl_PS γhw h
+    isplitl [Hp]
+    · iexact Hp
+    · iexact Hs
+  rotate_left
+  · iexfalso
+    iapply Perennial.EtcdGrove.Robust.walFreshK_shot a γk γhw _ h
+    isplitr
+    · iexact Hs
+    · iexact Hf
+  · ihave %he := Perennial.EtcdGrove.Robust.walHdl_SS γhw h h' (ha.trans ha'.symm) $$ [Hs Hs']
+    · isplitr
+      · iexact Hs
+      · iexact Hs'
+    subst he
+    simp only [walRep]
+    icases Hrep with (Hl | ⟨%i, %σ, %id, %cid, %Hs2, Hf, -⟩)
+    · ileft; iexact Hl
+    · iright; iexists i, σ, id, cid, Hs2; iexact Hf
+
+/-- **A store holding the files of the WAL raft holds open is refuted at the crash**: raft's crash law
+(`rnDurK_crash.law`) hands its callback the history `walHistH h`, whose WAL fragment excludes the store's
+(`walHistH_dirIsI_excl`); its stop's arm is refuted by the stop's token (`rnTakenK_stop`). -/
+theorem compCrash_filesK_dur (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (id : w64) (νk : WalNamesK GF)
+    (h : WalH GF) (E : CoPset) (hE1 : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN)
+    (i : Nat) (σ : StorContents) (id' cid : w64) (Hs : WalHist) :
+    letI := srvStor (GF := GF) γn
+    (⊢ srvDurKeep γn id νk h -∗ isCluster γn.cl srvClusterN -∗ £ 1 -∗ crashed -∗
+      walFilesK h.toWalA id' cid i σ Hs false ={E}=∗ False) := by
+  iintro Hk #Hcl Hlc #Hcr Hf
+  iunfold srvDurKeep at Hk
+  icases Hk with ⟨#Hinv, Htk, Hx, Hst⟩
+  imod hR γn id νk h E (fun _ _ => iprop(False)) hE1 hE2 $$ Hinv Hcl Hlc Hcr Htk Hx [Hf] with
+    (⟨%S, %σ', %l, %Hc, HF, -⟩ | Ht)
+  · iintro %Hs' %n Hr -
+    iexfalso
+    iunfold walFilesK at Hf
+    icases Hf with ⟨%d, Hd, -⟩
+    iunfold WalFs.walDiskAtI at Hd
+    iapply walHistH_dirIsI_excl h Hs' true h.dir i (some d) $$ Hr Hd
+  · iexact HF
+  · imod memberCrash.rnTakenK_stop γn id νk h E hE1 $$ Hinv Ht Hst with %hF
+    exact hF.elim
+
 /-- `P ⊢ □ Q` keeps `P`: `P ⊢ P ∗ □ Q` (how a persistent consequence of an exclusive row is read without spending it,
 `compKBRows.law` on the carried `KBc D D`). -/
 theorem sep_keep_pers {P Q : IProp GF} (h : P ⊢ □ Q) : P ⊢ P ∗ □ Q :=
