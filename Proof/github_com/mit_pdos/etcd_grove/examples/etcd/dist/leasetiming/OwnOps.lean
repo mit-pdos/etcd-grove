@@ -18,6 +18,9 @@ updates the cache's operations fire on the nodes' invariant:
   the next revision (not `0`: `kvRoom`), and `ghost_map_insert` adds `L ↦ some (k, v)` with the caller's
   `grantedOnce Γ L` (`grantedOnce_excl` refutes `L` being claimed already). The slot update (a Get's, persistent)
   fires at the value of `k` (`acqOut`: `EvAcquired` (2) if the guard held, else `EvRead` (3)).
+- `kvOpStep_oput`, `ownAt_oput_self`, `ownAt_oput_other`, `ltNode_ownPutAu`: the owner's guarded Put
+  (`If(LeaseValue(k/own) = L).Then(Put(k, v)).Else(Get(k/own))`): when the guard holds, `k/own` carries `L`, so no
+  other lease's ownership branch is of `k`; the owner passes its element in, and gets it back at the new value.
 
 Defs tier.
 -/
@@ -147,6 +150,57 @@ theorem acq_commit {σ : KVState} {st : Base} (h : ltTie σ st) (k v0 : GoString
     exact hkv
   · intro hL
     exact ⟨by rw [KVState.commit_leases]; exact hL, ⟨_, hself, rfl, hcr⟩, rfl⟩
+
+/-- **The owner's guarded Put** (`If(LeaseValue(k/own) = L).Then(Put(k, v)).Else(Get(k/own))`) commits the put if its
+guard holds, and changes nothing otherwise. -/
+theorem kvOpStep_oput (σ : KVState) (t : TxnModel) (k v : GoString)
+    (ht : t.thenOps = [.put k v (W64 0)]) (he : ∃ o, t.elseOps = [.get o]) :
+    kvOpStep (.txn t) σ = if txn.txnOk σ.kvs t then σ.commit [.put k v (W64 0)] else σ := by
+  obtain ⟨o, he⟩ := he
+  simp only [kvOpStep]
+  cases hok : txn.txnOk σ.kvs t
+  · have hb : t.branch false = [.get o] := by simp [TxnModel.branch, he]
+    simp only [txn.srvRunTxn, hok, hb, txn.srvOps_cons, txn.srvOps_nil]
+    simp [txn.srvOp, KVState.commit_nil]
+  · have hb : t.branch true = [.put k v (W64 0)] := by simp [TxnModel.branch, ht]
+    have hc : txn.PathsIgnOk σ.kvs (t.branch true) ∧ txn.PathsLeaseOk σ.kvs σ.leases.ids (t.branch true) := by
+      rw [hb]; simp [txn.PathsIgnOk, txn.PathIgnOk, txn.PathsLeaseOk, txn.PathLeaseOk]
+    rw [if_pos hc]
+    simp only [txn.srvRunTxn, hok, hb, txn.srvOps_cons, txn.srvOps_nil]
+    simp [txn.srvOp]
+
+/-- **The owner's entry across its Put** (guard held): `k/own` stays, the base's `k` is the new value. -/
+theorem ownAt_oput_self {σ : KVState} {st : Base} {L : w64} {k vo v : GoString} (hk : k ∈ ltRegKeys)
+    (h : ownAt σ st L k vo) : ownAt (σ.commit [.put k v (W64 0)]) (setB st k v) L k v := by
+  obtain ⟨hl, ⟨kv, hkv, hkl, hc⟩, -⟩ := h
+  refine ⟨by rw [KVState.commit_leases]; exact hl, ⟨kv, ?_, hkl, hc⟩, by rw [setB_at]⟩
+  have hne : k ≠ k ++ go!"/own" := fun e => own_notMem_ltRegKeys k (e ▸ hk)
+  unfold kvAt at hkv ⊢
+  rw [findKey_commit]
+  simp only [mvcc.applyChanges, List.foldl_cons, List.foldl_nil, mvcc.applyChange]
+  rw [mvcc.findKey_putKv_other σ.kvs_sorted _ (k ++ go!"/own") k v _ hne]
+  exact hkv
+
+/-- **Another lease's entry across the owner's Put** (guard held: `k/own` carries `L`, so no other lease's ownership
+branch is of `k`). -/
+theorem ownAt_oput_other {σ : KVState} {st : Base} {L L' : w64} {k v k' v' : GoString} (hk : k ∈ ltRegKeys)
+    (hg : ∃ kv, kvAt σ (k ++ go!"/own") = some kv ∧ kv.lease = L) (hL : L' ≠ L) (h : ownAt σ st L' k' v') :
+    ownAt (σ.commit [.put k v (W64 0)]) (setB st k v) L' k' v' := by
+  obtain ⟨hl, ⟨kv, hkv, hkl, hc⟩, hs⟩ := h
+  have hkk : k' ≠ k := by
+    intro e
+    rw [e] at hkv
+    obtain ⟨kv2, hkv2, hl2⟩ := hg
+    rw [hkv] at hkv2
+    cases hkv2
+    exact hL (hkl.symm.trans hl2)
+  refine ⟨by rw [KVState.commit_leases]; exact hl, ⟨kv, ?_, hkl, hc⟩, by rw [setB_ne _ _ hkk]; exact hs⟩
+  have hne : k ≠ k' ++ go!"/own" := fun e => own_notMem_ltRegKeys k' (e ▸ hk)
+  unfold kvAt at hkv ⊢
+  rw [findKey_commit]
+  simp only [mvcc.applyChanges, List.foldl_cons, List.foldl_nil, mvcc.applyChange]
+  rw [mvcc.findKey_putKv_other σ.kvs_sorted _ (k' ++ go!"/own") k v _ hne]
+  exact hkv
 
 end pure
 
@@ -392,6 +446,131 @@ theorem ltNode_acqAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : Inp
       iframe HΦ
       iintro %hc'
       exact absurd hc' hc
+
+/-- **The owner's Put update** (see the file header): fired once (the Txn's write arm), the slot update (a Put's)
+fires at the guard's output, and the owner's element follows: the new value if the guard held, else the old. -/
+theorem ltNode_ownPutAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : Input) (hk1 : i.Kind' = W64 1)
+    (hin : ltInOk i) (L : w64) (vo : GoString) (t : TxnModel) (ht : t.thenOps = [.put i.Key' i.Val' (W64 0)])
+    (he : ∃ o, t.elseOps = [.get o])
+    (hg : ∀ σ : KVState, txn.txnOk σ.kvs t = true →
+      ∃ kv, kvAt σ (i.Key' ++ go!"/own") = some kv ∧ kv.lease = L)
+    (Φ : Output → IProp GF) :
+    inv ltNodeN (ltNodeBody (GF := GF) γ γn Γ) ⊢ ltLin γ ltEop i Φ -∗
+      L ↪[γn.o] (some (i.Key', vo) : Option (GoString × GoString)) -∗
+      AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+        <{ etcdKV Γ.kv (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝,
+           COMM Φ (putOut (txn.txnOk σ.kvs t)) ∗
+             L ↪[γn.o] (some (i.Key', cond (txn.txnOk σ.kvs t) i.Val' vo) : Option (GoString × GoString)) }> := by
+  have Hm := ltNodeN_kvMask
+  unfold ltLin
+  rw [ltEop_mask]
+  iintro #Hinv HL Hel
+  iauintro
+  unfold atomic_acc
+  iinv Hinv with >Hi Hclose
+  iunfold ltNodeBody at Hi
+  icases Hi with ⟨%σ, %st, Hσ, Hb, %Ht, Ho⟩
+  ihave HL := aupd_aacc $$ HL
+  unfold atomic_acc
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at HL
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  imod HL with ⟨%st0, Hb0, HL⟩
+  ihave %Hst := ltBase_agree γ st st0 $$ [Hb Hb0]
+  · iframe Hb Hb0
+  subst Hst
+  imodintro
+  iexists σ
+  iframe Hσ
+  isplit
+  · -- abort: the slot update aborts, the invariant is closed as it was
+    iintro Hσ
+    icases HL with ⟨HL, -⟩
+    imod HL $$ Hb0 with HL
+    imod Hclose $$ [Hσ Hb Ho] with -
+    · inext
+      unfold ltNodeBody
+      iexists σ, st0
+      iframe Hσ Hb Ho
+      ipureintro; exact Ht
+    imodintro
+    iframe HL Hel
+  · -- commit
+    iintro ⟨Hσ, %-⟩
+    icases HL with ⟨-, HL⟩
+    iunfold ltOwn at Ho
+    icases Ho with ⟨%M, Ha, Hm⟩
+    ihave %hM := ghost_map_lookup $$ Ha Hel
+    cases hok : txn.txnOk σ.kvs t
+    · have hstep : kvOpStep (.txn t) σ = σ := by simp [kvOpStep_oput σ t _ _ ht he, hok]
+      rw [hstep]
+      imod HL $$ %(putOut false) %st0 [Hb0] with HΦ
+      · iframe Hb0
+        ipureintro
+        simpa using baseStep_put st0 i hk1 false
+      imod Hclose $$ [Hσ Hb Ha Hm] with -
+      · inext
+        unfold ltNodeBody
+        iexists σ, st0
+        iframe Hσ Hb
+        isplitr
+        · ipureintro; exact Ht
+        · unfold ltOwn
+          iexists M
+          iframe Ha Hm
+      imodintro
+      iframe HΦ
+      rw [cond_false]
+      iexact Hel
+    · have hstep : kvOpStep (.txn t) σ = σ.commit [.put i.Key' i.Val' (W64 0)] := by
+        simp [kvOpStep_oput σ t _ _ ht he, hok]
+      have hgd := hg σ hok
+      rw [hstep]
+      imod ltBase_put (GF := GF) ∅ γ st0 i.Key' i.Val' $$ [Hb Hb0] with ⟨Hb, Hb0⟩
+      · iframe Hb Hb0
+      imod HL $$ %(putOut true) %(setB st0 i.Key' i.Val') [Hb0] with HΦ
+      · iframe Hb0
+        ipureintro
+        simpa using baseStep_put st0 i hk1 true
+      imod ghost_map_update (some (i.Key', i.Val') : Option (GoString × GoString)) $$ Ha Hel with ⟨Ha, Hel⟩
+      icases (BigSepM.bigSepM_delete hM).1 $$ Hm with ⟨Hent, Hrest⟩
+      imod Hclose $$ [Hσ Hb Ha Hent Hrest] with -
+      · inext
+        unfold ltNodeBody
+        iexists σ.commit [.put i.Key' i.Val' (W64 0)], setB st0 i.Key' i.Val'
+        iframe Hσ Hb
+        isplitr
+        · ipureintro; exact ltTie_commit_put Ht i.Key' i.Val' hin.2 hin.1
+        · unfold ltOwn
+          iexists M.insert L (some (i.Key', i.Val'))
+          iframe Ha
+          iapply BigSepM.bigSepM_insert_delete.2
+          isplitl [Hent]
+          · unfold ltOwnEnt
+            icases Hent with ⟨Hg, Ho⟩
+            iframe Hg
+            icases Ho with (%Ho | Ho)
+            · ileft; ipureintro; exact ownAt_oput_self hin.1 Ho
+            · iright; iexact Ho
+          · iapply (BigSepM.bigSepM_impl) $$ Hrest
+            imodintro
+            iintro %L' %o %hL' Hent
+            unfold ltOwnEnt
+            icases Hent with ⟨Hg, Ho⟩
+            iframe Hg
+            have hne : L' ≠ L := by
+              intro e
+              rw [e] at hL'
+              exact ((GMap.lookup_delete_Some _ _ _ _).1 hL').1 rfl
+            cases o with
+            | none => itrivial
+            | some kv =>
+              icases Ho with (%Ho | Ho)
+              · ileft; ipureintro; exact ownAt_oput_other hin.1 hgd hne Ho
+              · iright; iexact Ho
+      imodintro
+      iframe HΦ
+      rw [cond_true]
+      iexact Hel
 
 end defs
 
