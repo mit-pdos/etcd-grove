@@ -167,6 +167,10 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   (`dataBootF`/`bootFirstS`, abstract), so its `γtk` must be allocated at `(none, 0)` (both halves) and the body's half
   put in at the `moved → run` birth (unproved today; the pre-birth arms hold `dataFloorA` at `x = 0`); code's half is
   then unused (a first start takes no snapshot).
+- **M5 item: the recover case's take marks the token** ((β′), H7-restcrash 2026-12-09, the H7 lead). `bootRestartS.recover`
+  receives the WAL snapshot's file already held (`snapHeld … Ds R'` in its pre): the member-level take that produces it
+  must be the data store's `dataSnapTake` (DataRestartOpen), spending code's `dataTakeFree g x0` and marking the take
+  (`dataTakeMark g j`), so that the store's removal counter, not a member-side one, records the removal.
 - **M5 item: the first `Save` establishes phaseOk's pending `D ≠ ∅`.** n2os's 2′, pending only. This is the
   server-side proof's obligation, from mvcc.New's and NewAuthStore's `ForceCommit` before raft.go:276, beside
   `compKBRows.law`. The other producer is `I_comp_first`'s boot path.
