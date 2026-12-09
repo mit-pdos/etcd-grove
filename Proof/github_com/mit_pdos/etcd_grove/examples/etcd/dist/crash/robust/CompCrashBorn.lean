@@ -46,6 +46,37 @@ theorem dataBorn_fresh (γf : GName) (q : Qp) (b : DbFresh) :
   icases dghostVar_agree γf _ _ _ _ $$ H1 H2 with %h
   cases h
 
+/-- **A born member's data body is past the backend's move** (`dataBorn` refutes the body's `dataFresh` half at
+`first`/`opened`/`moved`): what `compCrash_data` takes (`ph ≠ .first ∧ ph ≠ .opened`). -/
+theorem dataBodyAt_bornPh [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+    [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (c : Perennial.EtcdGrove.Robust.DataN) (cl : Perennial.EtcdGrove.Robust.DataCl GF)
+    (g : Perennial.EtcdGrove.Robust.DataG) (d : DataAbs) (ph : DataPh) :
+    ⊢ dataBorn (GF := GF) c.γf -∗ Perennial.EtcdGrove.Robust.dataBodyAt c cl g d ph -∗
+      ⌜ph ≠ .first ∧ ph ≠ .opened ∧ ph ≠ .moved⌝ ∗ Perennial.EtcdGrove.Robust.dataBodyAt c cl g d ph := by
+  iintro #Hb Hbody
+  cases ph with
+  | first =>
+    iexfalso
+    simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
+    icases Hbody with ⟨%bl, %jd, %cd, %ms, %n, %Dd, %b, -, Hf, -⟩
+    iapply dataBorn_fresh c.γf _ b $$ [Hf]
+    iframe Hb Hf
+  | opened =>
+    iexfalso
+    simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
+    icases Hbody with ⟨%bl, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b, %x, -, Hf, -⟩
+    iapply dataBorn_fresh c.γf _ b $$ [Hf]
+    iframe Hb Hf
+  | moved =>
+    iexfalso
+    simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
+    icases Hbody with ⟨%bl, %jd, %cd, %ms, %n, %Dd, %J, %i0, %Dl, %Dc, %b, %x, -, Hf, -⟩
+    iapply dataBorn_fresh c.γf _ b $$ [Hf]
+    iframe Hb Hf
+  | run o => iframe Hbody; ipureintro; simp
+  | ropen γo => iframe Hbody; ipureintro; simp
+  | ren j => iframe Hbody; ipureintro; simp
+
 /-- `walRestartHist` of the empty history. -/
 theorem walRestartHist_nil : walRestartHist ([] : WalHist) = [] := by
   simp [walRestartHist, walNeedsDrop, walNeedsDropFrom]
