@@ -13,23 +13,23 @@ cases (`CrashContractK.lean`) with the keep slot's rows replaced by the stores, 
   `walRestartPostH`; the backend's files forms `bootFwL`/`bootFwT` at it, `nt = false` (WAL3 round 2b: a crash may
   tear the WAL's tail; the torn law is the lent `wal.ValidSnapshotEntries.tornLawL.law`, a hypothesis of
   `bootRestartS.backend_of`; the torn tail `bootRestartG.tornTail_storeR`, proved), `Ph` the member's snapshot
-  directory's bare handle, the revival's token `snapSaved γd`, its take `bootRevTake` a pre conjunct (the data store's,
-  open: DATA-REC); the kept case takes `storage.snapOpensOk` (a revival recovers);
+  directory's bare handle at the data store's images `dataImgG` and removal facts `dataRmG` (`snapHandle`'s), the
+  revival's token `snapSaved γd`, its take `bootRevTake` proved by `dataRevTake` (D13: `snapDir_take` with the counter
+  `γm`, `dataImgG_parts`, `srvImageM_meta`, `dataImgRec_of_srvImageM`, `dataRecLaw`) from the pre's `walBornG g.γbn`,
+  the client's payload move `dataKBRev` and the client's ties `dataClAt cl γ γm`; the kept case takes
+  `storage.snapOpensOk` (a revival recovers);
 * the data store's modes (`DataRestartOpen.lean`): `md0 := dataMd … γo`, `Fx := dataFx`, `Qu0 := dataQu0`,
   `Qc0 = Qs := dataQc0`, the path laws `dataPathLaw0`/`dataPathLawJ` (`dataPathLaw` is CORE's `bootPathLaw`, the
-  same text: definitional). The kept case needs no recovery: `Kp := True` and the snapshot opens' mode is `md0`'s
-  (`bmJ` is read only by the recovery and the take, which `nt` and `σ.b ≤ i` exclude); the recover case takes
-  `Kp := dataKp`, `bmJ := dataMd … γo1`, `dataRecLaw` at the WAL snapshot's pair (its premises, DATA-REC: `dbLive Ds`,
+  same text: definitional). Both cases take the recovery's parameters `Kp := dataKp`, `bmJ := dataMd … γo1`,
+  `QuJ`/`QcJ`/`QrJ := dataQuJ`/`dataQcJ`/`dataQrJ` (with `nt = false` a torn WAL reaches the revival's take in the kept
+  case too); the recover case takes `dataRecLaw` at the WAL snapshot's pair (its premises, DATA-REC: `dbLive Ds`,
   `cl.idx D ≤ cl.idx Ds` and the client's payload move `dataKBRen cl D Ds`, in the recover case's pre).
-The kept case's revival parameters stay trivial (`Kp := True`, `QuJ`/`QcJ`/`QrJ := True`, `bmJ := md0`'s mode): with
-`nt = false` a torn WAL reaches the take there too, so they are open with the take (D13).
 The pre is the custody's resources (code's WAL witness, `walFilesH`, the area's share, the stores' invariants,
 `walAreaInv`, the data client's side) and the image's facts; the stores' names and states are bound inside the `□ ∀`
 (`compK`'s `Bt` does not take them). The posts leave the data store at the open in flight (`dataKeptK`/`dataRecK`),
 which the caller steps to `run true` (`dataPostRun`/`dataPostRec`, an update with two credits).
 
-DATA's `sorry`s (D9b: `dataBkROpen_tok` under `dataRecLaw`, listed in SCAFFOLD.md "M4 Bt-DATA") are reached; this
-file adds none. Defs tier.
+No `sorry`, no `axiom`. Defs tier.
 -/
 module
 
@@ -37,6 +37,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robu
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestartLens
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestartVse
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRestartOpen
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapTakeRestart
 
 @[expose] public section
 
@@ -81,6 +82,49 @@ def bootRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvR
           openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
         bkRecParts cfg j Dj γo (md0.at i0).tagOf c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk))
 
+/-- **The client's payload move at every image the revival can take** (persistent; the restart branch's pre conjunct,
+the data analogue of `CrashContractK`'s `srvRevLaw`): for an index `j` above the backend's `i` and the WAL's base `b`
+(`bootRevTake`'s premises), the client's certificate of an image `Dj` at `j` gives the payload's move from the backend's
+data `D` to `Dj` (`dataRecLaw`'s `dataKBRen`). Not the image's to give (D13 (3), n2os 7563080285): the member-level
+caller builds it with `srvKBWF_move` and its persisted-index floor's lower bound at `Dj`'s index, as
+`srvBkRow_renameStep` (`KBStep.lean`:211-234); the restart branch holds neither `γq` nor the payload's names. -/
+def dataKBRev (cl : DataCl GF) (D : backend.Data) (i b : w64) : IProp GF :=
+  iprop(□ ∀ (j : w64) (Dj : backend.Data), ⌜uint.Z i < uint.Z j ∧ uint.Z b < uint.Z j⌝ -∗ cl.imgC j Dj -∗
+    dataKBRen cl D Dj)
+
+instance dataKBRev_persistent (cl : DataCl GF) (D : backend.Data) (i b : w64) :
+    Persistent (dataKBRev (GF := GF) cl D i b) := by
+  unfold dataKBRev; infer_instance
+
+/-- **The data client at the member's names** (pure; the restart branch's premise): the client's image certificate is
+the member's `srvImageM γ`, its index reader `metaIdxOf`, and its removal fact the member's counter `γm` past the index
+(`snapRmM γm`), as `DataCl`'s fields document ("today's ...") and `CompLaws`' `dataImgRec_srvImageM` assumes. -/
+def dataClAt (cl : DataCl GF) (γ : SrvRaft) (γm : GName) : Prop :=
+  (∀ (j : w64) (Dj : backend.Data), cl.imgC j Dj = srvImageM γ j Dj) ∧
+    (∀ Dj : backend.Data, cl.idx Dj = uint.nat (bkImage.metaIdxOf Dj)) ∧
+    (∀ j : w64, cl.RmC j = monoNatLbOwn γm (uint.nat j + 1))
+
+/-- **`dataImgRec.law` at the member's image certificate** (`CompLaws`' `dataImgRec_srvImageM`, at any `HeapGS`). -/
+theorem dataImgRec_of_srvImageM (cl : DataCl GF) (γ : SrvRaft)
+    (hI : ∀ (j : w64) (Dj : backend.Data), cl.imgC j Dj = srvImageM γ j Dj)
+    (hx : ∀ Dj : backend.Data, cl.idx Dj = uint.nat (bkImage.metaIdxOf Dj)) :
+    dataImgRec.law cl := by
+  intro j Dj hj0
+  rw [hI j Dj]
+  iintro H
+  ihave ⟨%hm, -⟩ := srvImageM_meta γ j Dj $$ H
+  ipureintro
+  have h1 := hm.1
+  refine ⟨?_, by rw [hx Dj, bkImage.metaIdxOf_encMeta h1]⟩
+  unfold encMeta at h1
+  simp only [hj0, ↓reduceIte] at h1
+  unfold dbLive
+  unfold backend.dget at h1
+  rcases hD : Dj.lookup go_etcd_io.etcd.server.v3.storage.schema.metaName with _ | m
+  · rw [hD] at h1; simp at h1
+  · have : (Dj !! go!"meta") = some m := hD
+    rw [this]; rfl
+
 /-- **The restart branch over the stores, the backend kept** (`bootstrapCrashContractK.kept` with the slot's rows
 replaced by the WAL store at the phase `o` and the data store at `d`; see the file header). -/
 def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
@@ -93,7 +137,9 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       (c0 : StorContents) (H : List StorContents) (m : Nat)
       -- the data store: its names, abstract state, the backend file's claim, the open's mode
       (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino)
-      (IC0 : backend.Data → backend.Data → IProp GF) (Out0 : backend.Data → IProp GF) (gic0 gout0 γo : GName),
+      (IC0 : backend.Data → backend.Data → IProp GF) (Out0 : backend.Data → IProp GF) (gic0 gout0 γo : GName)
+      -- the revival's recovery open (a torn WAL may reach it, `nt = false`)
+      (IC1 : backend.Data → backend.Data → IProp GF) (Out1 : backend.Data → IProp GF) (gic1 gout1 γo1 : GName),
     ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
       (σ.b = 0 → σ.base.term' = W64 0) ∧
       γ.cl.bootLen ≤ uint.nat i ∧ 0 < γ.cl.bootLen ∧ γ.cl.bootLen = γ.boot.length ∧
@@ -113,8 +159,9 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       a.dir = srvWalDirOf cfg.DataDir' ∧
       -- the WAL store's extra body (`compKeepX`'s lifecycle half): timeless, kept by the drop record
       (∀ w, Timeless (X w)) ∧ walDropStable X ∧
-      -- the data store's backend at `D`
-      d.db = some D⌝ -∗
+      -- the data store's backend at `D`; the client at the member's names (the revival's take reads its image and
+      -- removal facts)
+      d.db = some D ∧ dataClAt cl γ γm⌝ -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
@@ -126,20 +173,20 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
         -- the WAL: code's witness, the store and the area's invariants, the code-held files, the area's share
         walRW γw γk γhw o ∗ walStore walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ∗ walAreaInv a ∗
         walFilesH a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
-        -- the data client's side, the open's inputs, the client's certificate law
+        -- the data client's side, both opens' inputs (the revival's recovery open's), the client's certificate laws
         dataClientR cfg dc cl g γt d J i0 ∗ dataOpenIn g cl IC0 Out0 gic0 gout0 γo ∗
+        dataKp g cl IC1 Out1 gic1 gout1 γo1 ∗
         (□ ∀ i : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg))
           (.crash i cl.KBc IC0 Out0 gic0 gout0 γo rfl cl.hKBt)) ∗
+        (□ ∀ i : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg))
+          (.crash i cl.KBc IC1 Out1 gic1 gout1 γo1 rfl cl.hKBt)) ∗
         srvRestartDirs cfg.DataDir' ∗
+        -- the snapshot directory at the data store's images and removal facts (`snapHandle`'s), the counter
         (⌜γ.snapLoc id = some γd ∧ cn ≤ uint.nat i + 1⌝ ∗
-          snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          snapDirPre (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG cl g) ∗
           monoNatAuthOwn γm 1 cn) ∗
-        -- the revival's take (the data store's, open: DATA-REC), at the kept case's recovery parameters
-        bootRevTake cfg γ i σ.base.index' (snapSaved γd) (monoNatAuthOwn γm 1 cn) iprop(True)
-          (dataQc0 cfg dc cl g γt d J i0 D γo) (dataMd g cl IC0 Out0 gic0 gout0 γo) i0 srvRowShare
-          (some srvRowShare) (fun _ _ _ => dataMd g cl IC0 Out0 gic0 gout0 γo) (fun _ _ => iprop(True))
-          (fun _ _ => iprop(True)) (fun _ _ _ => iprop(True)) ∗
+        -- the revival's take's inputs (`dataRevTake`): the generation's birth mark, the client's payload move
+        walBornG g.γbn ∗ dataKBRev cl D i σ.base.index' ∗
         threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
@@ -148,8 +195,7 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
             ⌜h.toWalA = a⌝ ∗ walRestartPostH X γw γhw (token γtw) o md h) ∗
           dataKeptK dc cl g γt d J i0 D γo ∗
           monoNatAuthOwn γm 1 cn ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1))) }})
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG cl g)) }})
 
 /-- **The restart branch over the stores, the `.snap.db` recovery** (`bootstrapCrashContractK.recover` over the
 stores; the data store's received image `j ↦ Ds`). -/
@@ -185,7 +231,9 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
       -- the data store's backend at `D`, and the WAL snapshot's image `Ds` live, its data index not below the
       -- backend's (`dataRecLaw`'s premises, DATA-REC; D13 (1a), applied by H7: the image's registry fact
       -- `dataRegAt` in the pre, in place of `d.snaps !! j = some Ds`)
-      d.db = some D ∧ dbLive Ds ∧ cl.idx D ≤ cl.idx Ds⌝ -∗
+      d.db = some D ∧ dbLive Ds ∧ cl.idx D ≤ cl.idx Ds ∧
+      -- the client at the member's names (the revival's take reads its image and removal facts)
+      dataClAt cl γ γm⌝ -∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
@@ -211,15 +259,10 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
           (.crash i cl.KBc IC1 Out1 gic1 gout1 γo1 rfl cl.hKBt)) ∗
         srvRestartDirs cfg.DataDir' ∗
         (⌜γ.snapLoc id = some γd ∧ cn ≤ σ.b + 1⌝ ∗
-          snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          snapDirPre (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG cl g) ∗
           monoNatAuthOwn γm 1 cn) ∗
-        -- the revival's take (the data store's, open: DATA-REC), at the recovery's parameters
-        bootRevTake cfg γ i σ.base.index' (snapSaved γd) (monoNatAuthOwn γm 1 cn) (dataKp g cl IC1 Out1 gic1 gout1 γo1)
-          (dataQc0 cfg dc cl g γt d J i0 D γo) (dataMd g cl IC0 Out0 gic0 gout0 γo) i0 srvRowShare
-          (some srvRowShare) (fun _ _ _ => dataMd g cl IC1 Out1 gic1 gout1 γo1)
-          (fun j => dataQuJ dc cl g γt d J γo1 j) (fun j => dataQcJ cfg dc cl g γt d J γo1 j)
-          (fun j Ds => dataQrJ dc cl g γt d J j Ds) ∗
+        -- the revival's take's inputs (`dataRevTake`): the generation's birth mark, the client's payload move
+        walBornG g.γbn ∗ dataKBRev cl D i σ.base.index' ∗
         threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
@@ -228,8 +271,7 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
             ⌜h.toWalA = a⌝ ∗ walRestartPostH X γw γhw (token γtw) o md h) ∗
           R' ∗ dataRecK dc cl g γt d J γo1 j ∗
           monoNatAuthOwn γm 1 cn ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1))) }})
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG cl g)) }})
 
 /-- **`compK`'s `Bt`**: the restart branch over the stores, both cases. -/
 def bootRestartS (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
@@ -315,6 +357,85 @@ theorem backendPath_child (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
     dataBkPath cfg = Fs.child (config.snapDirOf cfg.DataDir') go!"db" := by
   simp [dataBkPath, config.backendPathOf, Fs.child, slashB]
 
+/-- **The revival's take at the data store** (D13; `bootRevTake` at the recovery's parameters, `dataRecLaw`'s): from the
+snapshot directory's bare handle at the data store's images `dataImgG` and removal facts `dataRmG` (`snapDir_take`, as
+D13 (2)'s `dataSnapTake` at the store's `snapHandle`), the counter `γm` at most `i + 1` or `b + 1` (raised to `j + 1`
+past the taken index, `snapRmM_take`, as `srvSnapTake`), the generation's birth mark (`dataRmG`'s guard) and the
+client's payload move `dataKBRev`: the image's registry fragment and certificate (`dataImgG_parts`), the latter at
+`srvImageM γ` (`dataClAt`) giving the meta keys and the committed pair (`srvImageM_meta`) and, at `j ≠ 0`, `dbLive` and
+the index (`dataImgRec_of_srvImageM`), so `dataRecLaw` at `(j, Dj)`. -/
+theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (dc : DataN) (cl : DataCl GF)
+    (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data)
+    (IC0 IC1 : backend.Data → backend.Data → IProp GF) (Out0 Out1 : backend.Data → IProp GF)
+    (gic0 gout0 γo gic1 gout1 γo1 : GName) (γd γm : GName) (cn : Nat) (i b : w64)
+    (hnf : cfg.UnsafeNoFsync' = false) (hdb : d.db = some D) (hcl : dataClAt cl γ γm)
+    (hD : cl.idx D ≤ uint.nat i) (hcn : cn ≤ uint.nat i + 1 ∨ cn ≤ uint.nat b + 1) :
+    snapDirInvB (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG cl g) ∗ walBornG g.γbn ∗
+      dataKBRev cl D i b ⊢
+    bootRevTake cfg γ i b (snapSaved γd) (monoNatAuthOwn γm 1 cn) (dataKp g cl IC1 Out1 gic1 gout1 γo1)
+      (dataQc0 cfg dc cl g γt d J i0 D γo) (dataMd g cl IC0 Out0 gic0 gout0 γo) i0 srvRowShare (some srvRowShare)
+      (fun _ _ _ => dataMd g cl IC1 Out1 gic1 gout1 γo1) (fun j => dataQuJ dc cl g γt d J γo1 j)
+      (fun j => dataQcJ cfg dc cl g γt d J γo1 j) (fun j Ds => dataQrJ dc cl g γt d J j Ds) := by
+  obtain ⟨hI, hx, hRm⟩ := hcl
+  iintro ⟨#Hsb, #Hbn, Hkr⟩
+  iunfold dataKBRev at Hkr
+  icases Hkr with #Hkr
+  iunfold bootRevTake
+  iintro %j %hj Hsv Hγm Hlc Hnc
+  have hcj : cn ≤ uint.nat j := by
+    have h1 := hj.1
+    have h2 := hj.2
+    rcases hcn with h | h <;> word
+  ihave Htk := snapRmM_take (GF := GF) γm j cn hcj
+  icases Htk with ⟨Hno, Hup⟩
+  imod snapDir_take (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG cl g) j
+      (monoNatAuthOwn γm 1 cn) (monoNatAuthOwn γm 1 (uint.nat j + 1))
+      $$ Hlc Hsb Hsv Hγm [Hno] [Hup] Hnc with ⟨Hnc, %Dj, Hheld, #HimgJ⟩
+  · iintro HR Hrm
+    iunfold dataRmG at Hrm
+    icases Hrm with ⟨-, Hrm⟩
+    iapply Hno $$ HR
+    iunfold snapRmM
+    rw [← hRm j]
+    iexact Hrm
+  · iintro HR
+    imod Hup $$ HR with ⟨HR', #Hrm⟩
+    imodintro
+    iframe HR'
+    iintro !>
+    iunfold dataRmG
+    rw [hRm j]
+    iunfold snapRmM at Hrm
+    iframe Hbn Hrm
+  ihave ⟨#Hreg, #Hc⟩ := dataImgG_parts dc cl g j Dj $$ HimgJ
+  have hj0 : j ≠ W64 0 := by
+    intro h
+    have h1 := hj.1
+    rw [h] at h1
+    word
+  ihave %hrec := dataImgRec_of_srvImageM cl γ hI hx j Dj hj0 $$ Hc
+  ihave #Hmv := Hkr $$ %j %Dj %hj Hc
+  ihave #HcM : iprop(srvImageM γ j Dj) $$ []
+  · rw [← hI j Dj]; iexact Hc
+  ihave ⟨%hm, #Hpr⟩ := srvImageM_meta γ j Dj $$ HcM
+  have hidx : cl.idx D ≤ cl.idx Dj := by
+    rw [hrec.2]
+    have h1 := hj.1
+    have : uint.nat i < uint.nat j := by word
+    omega
+  ihave #Hrec := dataRecLaw cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Dj
+    (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hrec.1 hidx $$ [$Hmv $Hreg]
+  imodintro
+  iframe Hnc
+  iexists Dj, iprop(monoNatAuthOwn γm 1 (uint.nat j + 1))
+  iframe Hheld
+  isplitr
+  · ipureintro; exact hm
+  isplitr
+  · iexact Hpr
+  iintro %γB %P0 %W0 %Pk0 %P %W %Pk Hkp #Htag Ho
+  iapply Hrec $$ Hkp Htag Ho
+
 include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem inj in
 /-- **The kept case holds** (`bootstrap.wp_restartKeptG` at the stores). -/
 theorem bootRestartS.kept_holds
@@ -330,9 +451,13 @@ theorem bootRestartS.kept_holds
   iintro #Hpkg
   unfold bootRestartS.kept
   iintro !> %σ %i %L %D %M %γd %γm %cn %a %X %γw %γk %γhw %γtw %o %md %c0 %H %m %dc %cl %g %γt %d %J %i0 %IC0
-    %Out0 %gic0 %gout0 %γo %Hp Himg Hpair
+    %Out0 %gic0 %gout0 %γo %IC1 %Out1 %gic1 %gout1 %γo1 %Hp Himg Hpair
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hbl, Hbeq, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HM, Hbnd,
-    Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb⟩ := Hp
+    Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb, hcl⟩ := Hp
+  -- the backend's stored index is `i` (the image's meta keys): the revival's index bound
+  icases Himg with ⟨%γkk, %A, %u, %hIm, Hmv⟩
+  have hD : cl.idx D ≤ uint.nat i := by
+    rw [hcl.2.1 D, bkImage.metaIdxOf_encMeta hIm.2.1.1]; exact Nat.le_refl _
   subst hoid
   haveI := hXt
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Hrb⟩
@@ -342,41 +467,47 @@ theorem bootRestartS.kept_holds
   have hL := bootRestartG.lens_storeR (GF := GF) (hG := hG) hStep cfg a X hX γw γk γhw (token γtw) o σ md c0 H m ho hdr
     hσ hc Hrf hdir'
   have hcore := bootstrap.wp_restartKeptG (GF := GF) (hG := hG) hC false (X := Unit)
-    (fun _ dd => snapDirInvB (config.snapDirOf dd) γd (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)))
+    (fun _ dd => snapDirInvB (config.snapDirOf dd) γd (dataImgG dc cl g) (dataRmG cl g))
     (fun _ => snapSaved γd) walStoreN (walRW γw γk γhw) (walClosedRowsX a X) (fun _ => iprop(True))
     iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ∗
       walAreaInv a) o o.drop o.iw
     (bootFwT (walRW γw γk γhw)
       iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ∗
         walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs o.iw)
-    cfg U γ o.ic.1 N dir γ.vs σ o.Hs i L D M a o.ic.2 (monoNatAuthOwn γm 1 cn) γd (srvImageM γ)
-    (fun j => monoNatLbOwn γm (uint.nat j + 1)) TLink.triv (fun _ => iprop(True))
+    cfg U γ o.ic.1 N dir γ.vs σ o.Hs i L D M a o.ic.2 (monoNatAuthOwn γm 1 cn) γd (dataImgG dc cl g)
+    (dataRmG cl g) TLink.triv (fun _ => iprop(True))
     _ (walRestartPostH X γw γhw (token γtw) o md) hL (fun _ => .rfl)
-    (fun _ => hBack a X γw γk γhw γtw o σ γd (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) hdr hσ)
+    (fun _ => hBack a X γw γk γhw γtw o σ γd (dataImgG dc cl g) (dataRmG cl g) hdr hσ)
     (fun _ => bootRestartG.tornTail_storeR hC hStep a X hX γw γk γhw (token γtw) o σ md c0 H m ho hdr hσ Hrf)
     (dataFx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo) (dataMd g cl IC0 Out0 gic0 gout0 γo) i0
     (dataQu0 dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo)
-    iprop(True) (dataKeptK dc cl g γt d J i0 D γo) srvRowShare (some srvRowShare)
-    (fun _ _ _ => dataMd g cl IC0 Out0 gic0 gout0 γo) (fun _ _ => iprop(True)) (fun _ _ => iprop(True))
-    (fun _ _ _ => iprop(True)) srvRowShare_fracRest (dataMd_tagOf g cl IC0 Out0 gic0 gout0 γo i0)
+    (dataKp g cl IC1 Out1 gic1 gout1 γo1) (dataKeptK dc cl g γt d J i0 D γo) srvRowShare (some srvRowShare)
+    (fun _ _ _ => dataMd g cl IC1 Out1 gic1 gout1 γo1) (fun j => dataQuJ dc cl g γt d J γo1 j)
+    (fun j => dataQcJ cfg dc cl g γt d J γo1 j) (fun j Ds => dataQrJ dc cl g γt d J j Ds) srvRowShare_fracRest (dataMd_tagOf g cl IC0 Out0 gic0 gout0 γo i0)
     (dataFx_exist hEx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo D)
     rfl Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir
     ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩
     (fun _ => Hso)
-  ihave Hc := hcore $$ Hpkg Himg Hpair
+  ihave Hc := hcore $$ Hpkg [Hmv] Hpair
+  · iexists γkk, A, u
+    iframe Hmv
+    ipureintro; exact hIm
   iintro %Φ
   ihave Hc2 := Hc $$ %Φ
   icases Hc2 with #Hc2
-  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, #Hst, #Hai, Hfh, Harea, #Htp, Hcl, Hin, #Hl0, Hdirs,
-    ⟨%hsd, Hpre, Hγm⟩, Htake, Htok⟩ HΦ
+  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, #Hst, #Hai, Hfh, Harea, #Htp, Hcl, Hin, HKp, #Hl0, #Hl1, Hdirs,
+    ⟨%hsd, Hpre, Hγm⟩, #Hbn, #Hkr, Htok⟩ HΦ
   icases snapDirPre_bare _ _ _ _ $$ Hpre with ⟨#Hsb, Hpre⟩
   ihave HMc : memStorCells (GF := GF) M $$ []
   · rw [HM]; iapply memStorCells_empty
   ihave #HI0 := dataIcLaw γ.cl (bootP (storage.openLimit cfg)) g cl IC0 Out0 gic0 gout0 γo $$ Hl0
+  ihave #HI1 := dataIcLaw γ.cl (bootP (storage.openLimit cfg)) g cl IC1 Out1 gic1 gout1 γo1 $$ Hl1
   ihave #Hstop := dataStop cfg dc cl g γt d J i0 D γo
   ihave #Hpath := dataPathLaw0 cfg dc cl g γt d J i0 D IC0 Out0 gic0 gout0 γo
-  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Hcl Hin Hdirs Hpre Hγm Htake Htok]
-  · iframe Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Htp Hdirs Htok Hγm
+  ihave Htake := dataRevTake cfg γ dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 γd γm cn i
+    σ.base.index' hnf hdb hcl hD (Or.inl hsd.2) $$ [$Hsb $Hbn $Hkr]
+  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Hcl Hin HKp Hdirs Hpre Hγm Htake Htok]
+  · iframe Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Htp HKp Hdirs Htok Hγm
     isplitr
     · isplitr
       · iexact Hst
@@ -391,7 +522,7 @@ theorem bootRestartS.kept_holds
     · iexact HI0
     isplitr
     · iintro !> %_ %_ %_ %i'
-      ihave H := HI0 $$ %i'
+      ihave H := HI1 $$ %i'
       iexact H
     isplitr
     · iexact Hstop
@@ -437,7 +568,10 @@ theorem bootRestartS.recover_holds
     %IC0 %IC1 %Out0 %Out1 %gic0 %gout0 %γo %gic1 %gout1 %γo1 %Hp HpairD Himg Hpair
   obtain ⟨Hij, Hjb, Hmeta, Hrf, Hbc, Hbl, Hbeq, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit,
     HDne, HM, Hbnd, Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb,
-    hDs, hidx⟩ := Hp
+    hDs, hidx, hcl⟩ := Hp
+  -- the backend's stored index is `i` (its meta keys): the revival's index bound
+  have hD : cl.idx D ≤ uint.nat i := by
+    rw [hcl.2.1 D, bkImage.metaIdxOf_encMeta (i := i) Hmeta.1]; exact Nat.le_refl _
   subst hoid
   haveI := hXt
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Hrb⟩
@@ -447,17 +581,17 @@ theorem bootRestartS.recover_holds
   have hL := bootRestartG.lens_storeR (GF := GF) (hG := hG) hStep cfg a X hX γw γk γhw (token γtw) o σ md c0 H m ho hdr
     hσ hc Hrf hdir'
   have hcore := bootstrap.wp_restartRecoverG (GF := GF) (hG := hG) hC false (X := Unit)
-    (fun _ dd => snapDirInvB (config.snapDirOf dd) γd (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)))
+    (fun _ dd => snapDirInvB (config.snapDirOf dd) γd (dataImgG dc cl g) (dataRmG cl g))
     (fun _ => snapSaved γd) walStoreN (walRW γw γk γhw) (walClosedRowsX a X) (fun _ => iprop(True))
     iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ∗
       walAreaInv a) o o.drop o.iw
     (bootFwT (walRW γw γk γhw)
       iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ∗
         walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs o.iw)
-    cfg U γ o.ic.1 N dir γ.vs σ o.Hs i D j Ls Ds M R' a o.ic.2 (monoNatAuthOwn γm 1 cn) γd (srvImageM γ)
-    (fun j => monoNatLbOwn γm (uint.nat j + 1)) TLink.triv (fun _ => iprop(True))
+    cfg U γ o.ic.1 N dir γ.vs σ o.Hs i D j Ls Ds M R' a o.ic.2 (monoNatAuthOwn γm 1 cn) γd (dataImgG dc cl g)
+    (dataRmG cl g) TLink.triv (fun _ => iprop(True))
     _ (walRestartPostH X γw γhw (token γtw) o md) hL (fun _ => .rfl)
-    (fun _ => hBack a X γw γk γhw γtw o σ γd (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) hdr hσ)
+    (fun _ => hBack a X γw γk γhw γtw o σ γd (dataImgG dc cl g) (dataRmG cl g) hdr hσ)
     (fun _ => bootRestartG.tornTail_storeR hC hStep a X hX γw γk γhw (token γtw) o σ md c0 H m ho hdr hσ Hrf)
     (dataFx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo) (dataMd g cl IC0 Out0 gic0 gout0 γo) i0
     (dataQu0 dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo)
@@ -474,8 +608,10 @@ theorem bootRestartS.recover_holds
   ihave Hc2 := Hc $$ %Φ
   icases Hc2 with #Hc2
   iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, #Hst, #Hai, Hfh, Harea, #Htp, Hsh, Hcl, Hin, HKp, HKB, #HrgJ, #Hl0, #Hl1, Hdirs,
-    ⟨%hsd, Hpre, Hγm⟩, Htake, Htok⟩ HΦ
+    ⟨%hsd, Hpre, Hγm⟩, #Hbn, #Hkr, Htok⟩ HΦ
   icases snapDirPre_bare _ _ _ _ $$ Hpre with ⟨#Hsb, Hpre⟩
+  ihave Htake := dataRevTake cfg γ dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 γd γm cn i
+    σ.base.index' hnf hdb hcl hD (Or.inr hsd.2) $$ [$Hsb $Hbn $Hkr]
   ihave HMc : memStorCells (GF := GF) M $$ []
   · rw [HM]; iapply memStorCells_empty
   ihave #HI0 := dataIcLaw γ.cl (bootP (storage.openLimit cfg)) g cl IC0 Out0 gic0 gout0 γo $$ Hl0

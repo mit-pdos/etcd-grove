@@ -114,9 +114,7 @@ theorem compWalStore_first (a : WalA GF) (γwf : GName) (E : CoPset) (w : WalAbs
     iexists k
     isplitr; · ipureintro; exact hk
     iframe Hf Hbn
-    cases k with
-    | pending md => exact absurd rfl (hnp md)
-    | _ => unfold compPendK; iexact Hpn
+    iapply compPendK_noPend γpn k hnp $$ Hpn
   imodintro
   iexists γbn, γpn, γtw, γw, γk, γhw
   iframe Hs Htw Hrw
@@ -248,7 +246,7 @@ theorem compLife_alloc (L : GooseLocalGS GF) (cl : DataCl GF) (R : Fs.Roots) (rw
   isplitl [Hix]
   · iexists 0
     iframe Hix
-    ipureintro; exact ⟨fun D hD => by simp [DataAbs.empty] at hD, fun _ => Nat.zero_le _⟩
+    ipureintro; exact ⟨(fun D hD => by simp [DataAbs.empty] at hD), (fun _ => Nat.zero_le _), (fun _ => rfl)⟩
   iunfold dataSnapsC
   ileft
   iexists (∅ : GMap w64 backend.Data)

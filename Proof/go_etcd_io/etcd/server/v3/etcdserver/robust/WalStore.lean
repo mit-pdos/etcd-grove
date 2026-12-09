@@ -254,6 +254,58 @@ theorem walPendG_noPend (γpn : GName) : walPendG (GF := GF) γpn ∗ walNoPendG
   icases dghostVar_agree γpn _ _ _ _ $$ H1 H2 with %h
   exact absurd h (by decide)
 
+/-! #### Half of the not-written mark, lent to the data window (W1, coordinator-approved 2026-12-09)
+
+The WAL store's lifecycle half keeps one half of `walNoPendG γpn` at every not-pending phase; the other half is the
+store's too, or lent to the data store's removal window (`removeBackendDurably`'s unlink to its return, DataRep's
+`.first` arm). Fractions make every half single-holder: the store's arm says `walPendLent` exactly when the window holds
+it. While a half is lent, no `walNoPendG γpn` exists (`walNoPendH_noPend`), so the first `Save`'s write
+(`walFresh_pend`) cannot fire: the window closes first. -/
+
+/-- **Half of the not-written mark** (`walNoPendG`'s fraction ½). -/
+def walNoPendH (γpn : GName) : IProp GF := dghostVar γpn (DFrac.own (1 : Qp).half) (0 : Nat)
+
+/-- **The store's second half is lent to the data store's removal window** (DataRep's `.first` arm, window disjunct,
+holds `walNoPendH γpn`): the name of the arm, no resource. -/
+def walPendLent (_γpn : GName) : IProp GF := iprop(True)
+
+instance walNoPendH_timeless (γpn : GName) : Timeless (walNoPendH (GF := GF) γpn) := by
+  unfold walNoPendH; infer_instance
+
+instance walPendLent_timeless (γpn : GName) : Timeless (walPendLent (GF := GF) γpn) := by
+  unfold walPendLent; infer_instance
+
+/-- The not-written mark is two halves. -/
+theorem walNoPendG_halves (γpn : GName) : walNoPendG (GF := GF) γpn ⊢ walNoPendH γpn ∗ walNoPendH γpn := by
+  unfold walNoPendG walNoPendH
+  have h := dghostVar_split (GF := GF) γpn (0 : Nat) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)
+  rw [DFrac.op_own, Qp.half_add_half] at h
+  exact wand_entails h
+
+/-- Two halves are the not-written mark (the window's half back: the first `Save` may be written again). -/
+theorem walNoPendH_join (γpn : GName) : walNoPendH (GF := GF) γpn ∗ walNoPendH γpn ⊢ walNoPendG γpn := by
+  unfold walNoPendG walNoPendH
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 as H
+  iexact H
+
+/-- **The pending mark refutes a half of the not-written mark** (`walPendG_noPend` at the kept half). -/
+theorem walPendG_noPendH (γpn : GName) : walPendG (GF := GF) γpn ∗ walNoPendH γpn ⊢ False := by
+  unfold walPendG walNoPendH
+  iintro ⟨H1, H2⟩
+  icases dghostVar_agree γpn _ _ _ _ $$ H1 H2 with %h
+  exact absurd h (by decide)
+
+/-- **No first `Save` while the half is lent** (W1): a half held elsewhere (the data window's) and the whole
+not-written mark `walFresh_pend` spends are contradictory, so the write needs the window closed. -/
+theorem walNoPendH_noPend (γpn : GName) : walNoPendH (GF := GF) γpn ∗ walNoPendG γpn ⊢ False := by
+  unfold walNoPendG walNoPendH
+  iintro ⟨H1, H2⟩
+  icases dghostVar_valid_2 γpn _ _ _ _ $$ H2 H1 with ⟨%hv, -⟩
+  have := DFrac.valid_own_op hv
+  have : (1 : Qp).val = 1 := rfl
+  grind
+
 /-- Allocation at every boot: a not-written mark at a new name (dropped at a boot from an image, whose store is born:
 nothing can mint `walPendG` at that name then). -/
 theorem walNoPendG_alloc : ⊢ |==> ∃ γpn, walNoPendG (GF := GF) γpn := by

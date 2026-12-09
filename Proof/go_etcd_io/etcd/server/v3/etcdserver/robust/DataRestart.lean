@@ -140,11 +140,11 @@ beside it: `dataBorn`, the floor's lower bound at most `D`'s index, and the rece
 generation's birth mark `walBornG γbn` (the WAL store's, `walBootR.law`'s post; (a′), H7-d11 2026-12-09) names `g.γbn`:
 the raw directory's images are guarded by it before its invariant is allocated (`snapDirRaw_mono`). -/
 theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAbs) (D : backend.Data)
-    (hdb : d.db = some D) (E : CoPset) (γbn : GName) :
+    (hdb : d.db = some D) (E : CoPset) (γbn γpn : GName) :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
       iprop(dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv (L := atCtxD L) c.R -∗
       walBornG γbn ={E}=∗
-      ∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn⌝ ∗
+      ∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn⌝ ∗
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d ∗
         dataBorn c.γf ∗ (∃ x : Nat, monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
         ([∗map] i ↦ _Ds ∈ d.snaps, snapSaved c.γd i) ∗
@@ -239,7 +239,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   -- two roles share one, its whole value dropped
   imod ghostVar_alloc (GF := GF) ((i0, DirCl.whole ⟨∅, [], ∅⟩, (none : DataSub), D) : Ino × DirCl × DataSub × backend.Data)
     with ⟨%γdr, -⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn⟩
   -- the handles' registry
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hpr Hpk] with #Hreg
   · inext
@@ -298,7 +298,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   imodintro
   iexists γt, g
   iframe Htt Hborn Hsaved Ha2
-  isplitr; · ipureintro; rfl
+  isplitr; · ipureintro; exact ⟨rfl, rfl⟩
   isplitr
   · iunfold isDataStore
     isplitr; · iexact Hst

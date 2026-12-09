@@ -29118,6 +29118,40 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   as `srvBkRow_renameStep` does (`KBStep.lean`:211-234: "the floor's lower bound at `Ds`'s index, code's"), since the
   image certificate carries no `γq`. Decision: approved by the coordinator via the H7 lead (2026-12-09); proving-2
   accepted.
+
+- **2026-12-09, W1: `removeBackendDurably`'s window and the generation's not-written mark (H7-d11, coordinator-approved
+  via the H7 lead).** Spec: `compPendK` (`dist/crash/robust/CompRealize.lean`), `walNoPendH`/`walPendLent`
+  (`robust/WalStore.lean`), and to come the data store's `.first` window disjunct and its crash output
+  (`robust/DataRep.lean`, `robust/DataCrash.lean`). Defect: `removeBackendDurably.spec` gives one AU at the unlink and
+  the commit at its return; a crash between them leaves `db` at `D` or gone, of different liveness, so no one stage `b'`
+  meets `dataCarry`'s phase-blind `∀ k, phaseOk k b → phaseOk k b'` (`absent` fails at `k = .none` for a live `D`'s
+  preCreate-free stage, `stage D` at `k = .pending` when the outcome is gone). The window needs `k ≠ .pending` while it
+  is open. Evidence: `notes` of the H7 track, `logs/h7/d11/notpend.md` ("Open", "W1 checked"). Change (W1): the store's
+  `compPendK γpn k` at a not-pending `k` is `walNoPendH γpn ∗ (walNoPendH γpn ∨ walPendLent γpn)` (halves of
+  `walNoPendG`); the data window holds the lent half from the unlink to the return, so `walFresh_pend` (which spends the
+  whole `walNoPendG`) cannot fire in it (`walNoPendH_noPend`), and the crash refutes `k = .pending` with the half
+  against `walPendG` (`walPendG_noPendH`). `compWalLifeU_pend` re-proved over the kept half; `compWalLife_mark`
+  unchanged. Rejected: W2 (the carry's clause `∀ k, phaseOk k b → (∃ md, k = .unsaved md) ∨ phaseOk k b'`): the data
+  store produces it alone and cannot exclude `k = .pending md` at `b = stage D`, `dbLive D`, crash outcome `db` gone
+  (neither disjunct holds), nor `k = .none`, without a custody fact from the WAL side: W2 needs W1's token anyway. W3 (a
+  `.removing D` constructor of `DbFresh`, the unlink and the sync one lifecycle step with `phaseOk` at it): cleaner, no
+  borrowed token, but `DbFresh`/`phaseOk` are in theorem A's cone (`Abs.lean`); listed in SCAFFOLD's "A-cone cleanup"
+  (l2 e49b59b65f). Decision: W1 approved by the coordinator via the H7 lead (2026-12-09).
+
+- **2026-12-09, the floor before the birth: `x = 0` in the not-born forms (H7-d11, (iii), coordinator-accepted via the
+  H7 lead).** Spec: `dataBodyAt`'s `first`/`opened`/`moved` arms and `dataCarry`'s floor (`robust/DataRep.lean`).
+  Defect: W1's removal window has a crash outcome with no backend, where `dataCarry` needs `x ≤ cl.idx ∅`; `first` only
+  states `x ≤ cl.idx D` of the backends it can leave (`cl.idx` abstract), so the window's floor was not derivable.
+  Evidence: `logs/h7/d11/notpend.md`, "The floor at the window's db gone outcome under F12". Change: the not-born arms
+  carry `⌜x = 0⌝` and `dataCarry`'s floor gains `born = false → x = 0`; established at the first start's allocation
+  (`CompFirst.lean`, `mono_nat_own_alloc 0`), carried unchanged by the not-born crash. F12 (the first Ready's committed
+  entries applied, the backend committing index ≥ 1, before the first `Save` syncs) raises the BACKEND's index, not
+  `γix`: the floor says every backend a crash can leave has index ≥ `x`, which a higher backend index keeps, so `x = 0`
+  is compatible with F12. This is structural, not a convention: it is enforced by the not-born arms' `⌜x = 0⌝`, so any
+  raise of `γix` before the birth would have to re-prove those arms with `x > 0`, which fails. M5 must not raise `γix`
+  before the birth: it moves only in born-generation steps (the lower bounds' consumers, `dataBoot_born`'s export,
+  `bornCerts`' `snapOk` and an image's removal, are all born-side). No law consumes it (no witness row). Decision:
+  accepted by the coordinator via the H7 lead (2026-12-09).
 - **D13 (2)/(3): the revival's take over the data store, and the client's image law (n2os, 2026-12-09).** Spec:
   `dataSnapTake`, `dataImgG_parts`, `dataImgRec.law` (`robust/DataRestartOpen.lean`), witness `dataImgRec_srvImageM`
   (`dist/crash/robust/CompLaws.lean`). (2): `snapDir_take` at the store's `snapHandle` (the invariant at the body's
@@ -29129,4 +29163,50 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (`bootRevTake`'s `j > i`), so the premise costs the caller nothing. Evidence: `srvImageM_meta`
   (`SnapTakeRestart.lean`:33), `metaIdxOf_encMeta` (`BackendKeep.lean`:61), witness proved. Decision: (2) and (3)
   approved by the coordinator via the H7 lead (2026-12-09); the `j ≠ 0` narrowing is reported to the H7 lead.
+- **The pre-birth window's chain, (c′) → (D) → (2′) → (2″) → (E1), and piece 1 removed (n2os, 2026-12-09; superseding
+  the entry "(c′)'s pre-birth ties, superseded in part by (D)" and its amendment's `DataCl.γc`/`dataFirstKB.law` part).**
+  The question: a crash of a first start that loses `db`'s name (`dataDbOpened`'s `pendNamed`, before the `e` flip to
+  `.moved`) must leave the abstract `db` empty (`dataGoneTie`), while the backend's commits move it past `∅`. Each step
+  and why it fell, so nobody walks it again:
+  * **(c′)** relax the pre-birth ties to the class `bkPreImage` (`∅` or meta-only). Fell: it cascades into the crash
+    outputs (`dataSnapDbIdle`, `dataKBLeft`, `first_out_kept`), and `dataBirthCrash`'s refutation of the name-lost arms
+    at a pending birth then needs `¬ bkPreImage` at `phaseOk (.pending _)`, which nothing supplies (checked against today's
+    `srvKBF` and F12's: `logs/m0/cprime-check.md`) and which would have to enter `phaseOk` (Abs, theorem A's cone).
+  * **(D)** exact ties, a durable-name step at `Open`'s return, and the client's `wal.Create` one-shot `DataCl.γc` with
+    `dataFirstKB.law` (payload a pre-image while `γc` is pending; witness `dataFirstKB_srvKBF`). Fell twice over: the
+    durable-name input (`durNamed`) has no provider in the main tree (`srvKeepFirst_flipE`'s hypothesis has no call
+    site); and a life-long `DataCl.γc` is wrong, since the one-shot is per first-start attempt (an unsaved WAL is
+    discarded and the start redone, `bootstrap.go:76-101`; the main tree's `SrvKN.γc` is per slot). (k2), a per-attempt `KBf γc`, was ruled
+    and never written; retired by the coordinator. Its counterexample (an earlier attempt's synced mvcc payload carried
+    into the next `.first`, beside the new attempt's pending `γc`) no longer bites: dropped at the removal (W1).
+  * **(2′)** refute the name-lost arms at a pending birth by the `wal.Create` one-shot's shot carried in `bornCerts`.
+    Fell: `bornCerts` (`compX`, `CompRealize.lean`:205-210, under the life-long `memberInvR`) can name only life-long
+    ghost names, not a per-attempt one.
+  * **(2″)** a life-long resettable flag `γcw` ("`wal.Create` succeeded this attempt"), its halves on the data side and
+    in `bornCerts`, refuting the tolerant arms at `false`. Fell: the tolerant arm arises from a name lost in `.opened`,
+    and without the durable-name fact the body can stay in `.opened` past `createEnd` (the `e` flip needs `durNamed`), so
+    a tolerant arm with the flag `true` is reachable in the model; and a half held by code between `createEnd` and the
+    first `Save` is lost at a crash.
+  * **(E1), approved (the coordinator via the H7 lead):** exact ties (today's text, unchanged), no class, no flag. The
+    one missing fact is an M5 obligation: bbolt's `fdatasync` commits `db`'s creation entry. Both (D) and (2″) needed it;
+    with it `dataGoneTie`'s own create-entry obligation (DataRep, its docstring: the commit step raising `n` past the
+    create entry) holds, and the `.opened → .moved` step gets its durable name.
+  Removed (E1 makes them dead; nothing used them): `DataCl.γc` and `dataFirstKB.law` (DataRep), the witness
+  `dataFirstKB_srvKBF` (CompLaws), their SCAFFOLD rows; the leaves importing DataRep build on the VM. (k2)'s `KBf`: retired
+  (it existed only to state `dataFirstKB.law` per attempt). `CoupleCtx.preCreate := bkPreImage` (M5) stays: `freshTie`'s
+  pre-`wal.Create` closure uses it, not the ties.
+- **M5 obligation (E1): bbolt's `fdatasync` commits `db`'s creation entry (n2os, 2026-12-09).** At `init`
+  (`db.go:761`/`:770`) and at each commit (`db.go:312`; bbolt pin `8ca0aa7c04`, project `bbolt`), through the translated
+  `fdatasync` (`Proof/go_etcd_io/bbolt/fdatasync.lean`), under the Fs model's measured rule that a file's `fsync` commits
+  its creation (`OsState.commitCreated`, `GooseLang/Ext/Fs/Impl.lean:761`, `CreatesFile` :757; evidence
+  `examples/osfs/semantics/meta_file_fsync.go:9-21`, indexed in `doc.go:82-84`). Discharges `dataGoneTie`'s
+  create-entry obligation and the `.opened → .moved` durable name (beside `srvKeepFirst_flipE`'s `durNamed` hypothesis,
+  `SrvKeepFlipE.lean:438`). SCAFFOLD's row "(E1) `db`'s creation entry". Owner: M5.
 
+- **Supersedes "M5 obligation (E1)" (H7, 2026-12-09, PI ruling).** `fsync(2)` does not guarantee a file's directory
+  entry is durable, so the Fs model's `OsState.commitCreated` at a file `fsync` is a bug in our semantics; a separate lead
+  removes it (scope, Fs fix, `issues/` entry, re-proofs). E1's obligation is then false in the model. Instead, the fork adds
+  an explicit `member/snap` directory fsync after `OpenBackend` ((D)'s shape, Go doing the sync); `dataGoneTie`'s
+  create-entry obligation and the `.opened → .moved` durable name come **from the fork's dir fsync (pending)**: exact Go
+  line and hashes to follow. Nothing reverted; ties stay exact; no new work builds on `commitCreated`. SCAFFOLD's (E1) row
+  and its DataRep definition-change note are marked accordingly.

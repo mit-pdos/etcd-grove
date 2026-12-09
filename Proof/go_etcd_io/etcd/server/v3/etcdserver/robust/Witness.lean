@@ -88,6 +88,31 @@ theorem walAbsCrash_witness (md : WalMeta) (σ : StorContents) :
       (WalAbs.made md [σ] 1).contents? = some σ :=
   ⟨⟨0, Nat.le_refl _, by simp, rfl⟩, ⟨1, by simp, Nat.le_refl _, rfl⟩, rfl⟩
 
+/-- (W1, H7-d11 2026-12-09) **A crash in `removeBackendDurably`'s window** (between its unlink and its return), at
+every not-pending phase `k` (the lent half refutes `.pending`) and every stage `D` that phase admits: the window's state
+(`db` gone, `D` pending) meets `dataWinTie`, both crash outcomes occur (`db` gone, `db` back at `D`), and each has a
+lifecycle stage tied to it at which `phaseOk` still holds (`freshTie_crashW`): the next boot's removal runs again from
+either. -/
+theorem dataWin_crash_witness (C : CoupleCtx) (k : WalFresh) (hk : ∀ md, k ≠ .pending md) (D : backend.Data)
+    (hD : phaseOk C k (.stage D)) :
+    let d : DataAbs := ⟨none, some D, ∅⟩
+    dataWinTie C d (.stage D) D ∧ dataAbsCrash d ⟨none, none, ∅⟩ ∧ dataAbsCrash d ⟨some D, none, ∅⟩ ∧
+      ∀ d', dataAbsCrash d d' → ∃ b', freshTie C d' b' ∧ phaseOk C k b' := by
+  intro d
+  have hw : dataWinTie C d (.stage D) D := by
+    refine ⟨rfl, rfl, rfl, .inl rfl, ?_, ?_⟩
+    · intro hp D' hD'
+      rcases hD' with h | h
+      · cases h; exact hp
+      · cases h
+    · intro hn D' hD'
+      rcases hD' with h | h
+      · cases h; exact hn
+      · cases h
+  refine ⟨hw, .inl rfl, .inr ⟨D, rfl, rfl⟩, fun d' hc => ?_⟩
+  obtain ⟨b', hb', himp⟩ := freshTie_crashW hw hc
+  exact ⟨b', hb', himp k hD hk⟩
+
 end pure
 
 section boot
@@ -103,13 +128,13 @@ off the carry's tie before the birth consumes it). ((a′), H7-d11 2026-12-09) W
 not-born crash gave back (`dataUnbornOut`) and the next generation's birth mark (`walBootR.law`'s export). -/
 theorem dataBirth_boot (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' : DataAbs) (md : WalMeta)
     (b : DbFresh) (hk : phaseOk cl.C (.pending md) b) (hfs : ∃ cx, theFs GF = some cx) (E : CoPset)
-    (hE : ↑osShN ⊆ E) (γbn : GName) :
+    (hE : ↑osShN ⊆ E) (γbn γpn : GName) :
     ⊢ osSharedInv (L := atCtxD L') c.R -∗ dataIdle L' c cl false d' -∗ dataCarry L' c cl false d' -∗
       dataFresh (hG := ⟨G, atCtxD L'⟩) c.γf (1 : Qp).half b -∗ ghostMapAuth (GF := GF) c.γd 1 (∅ : GMap w64 Unit) -∗
       walBornG (GF := GF) γbn ={E}=∗
       ∃ D : backend.Data, ⌜d'.db = some D ∧ dbLive D⌝ ∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
-      iprop(∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn⌝ ∗
+      iprop(∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn⌝ ∗
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d' ∗
         dataBorn c.γf ∗ (∃ x : Nat, monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
         ([∗map] i ↦ _Ds ∈ d'.snaps, snapSaved c.γd i) ∗
@@ -146,7 +171,7 @@ theorem dataBirth_boot (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
   · iunfold dataFresh; iexact Hfm
   -- the birth, then the boot
   imod (dataBirthCrash L' c cl d' md b0 hk hfs E hE) $$ Hsh Hidle Hcar Hfm Ha with ⟨Hidle, Hcar, -⟩
-  imod (dataBoot_born L' c cl d' D hdb E γbn) $$ Hidle Hcar Hsh Hbn with Hst
+  imod (dataBoot_born L' c cl d' D hdb E γbn γpn) $$ Hidle Hcar Hsh Hbn with Hst
   imodintro
   iexists D
   isplitr; · ipureintro; exact ⟨hdb, hD⟩
