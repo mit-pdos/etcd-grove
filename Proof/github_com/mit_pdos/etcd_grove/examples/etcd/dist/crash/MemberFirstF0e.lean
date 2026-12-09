@@ -163,7 +163,7 @@ theorem memberFirstCrashF0e_law_holds (C : etcd_dist.MemberCl)
     γc0 γo0 iprop(⌜(cfg.DataDir', jd) ∈ R ∧ walk V'.now (.dir jd) [go!"member", go!"snap"] = some (.dir J) ∧
       V'.now.entry J go!"db" = some (.file i0)⌝ ∗ dbLeftK (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) i0 blank)
     cfg.DataDir' ⟨hdir, hin, hcl, hsio⟩ Q hQ V' [i0] hDw hDd hr hrb walSrvMr_encState_lt ⊤
-    CoPset.subseteq_top CoPset.subseteq_top
+    CoPset.subseteq_top CoPset.subseteq_top CoPset.subseteq_top
     (fun jd' ms n Dx hjd hR => dbStep_true Q _ _ V' ⊤ R cfg.DataDir' jd' jd J i0 ms n blank γc0 γo0 Dx hjd hR)
     $$ Hwk Hrow Hdk [Hdbl] Hcr Hosi Hrest
     with ⟨%D1, Hareas, -, -, -, -, -, -⟩

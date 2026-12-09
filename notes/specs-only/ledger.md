@@ -85,7 +85,9 @@ One entry per defect, newest first, in this format:
 
 - **Amendment (l): F1's encoding (n4b, 2026-12-08; decided).** The lend is `inv walLentN (P ∨ dghostVar γl
   (DFrac.own 1) ())`, with a `Unit` token in place of a cancelable invariant (no new camera; the deployment's functors
-  unchanged), and `walLentN := nroot .@ "srvKeep" .@ "walLent"`, disjoint from `srvKeepN`. Text (plan
+  unchanged), and `walLentN := nroot .@ "srvWalLent"`, disjoint from `srvKeepN`. (Corrected: first written
+  `nroot .@ "srvKeep" .@ "walLent"`, which is inside `↑srvKeepN`, so the lend could not be cancelled inside a slot
+  open; found by n4b before any Lean.) Text (plan
   `notes/n3/h7-composition-plan.md` §3):
   ```
   walLentI h γl := (∃ i o, walDirIsI h.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ walCleanI h.dir i))
@@ -95,6 +97,35 @@ One entry per defect, newest first, in this format:
     if e && blank then walNoSaveF1 h blank else (walNoSaveF0 h blank ∨ ∃ γl, walLentF h γl)
   ```
   - **Decision.** Approved, coordinator-E #84 7541023627.
+  - **Decision (namespace).** `walLentN := nroot .@ "srvWalLent"`, approved, coordinator-E #84 7541139073; with it
+    the premise `↑walLentN ⊆ E` on the proof-internal WAL crash lemmas (`walRow_fresh_crash`, `memberWal_crashLeft(R)`,
+    `memberAreas_crashLeftG(R)`; no theorem-A, `clusterStartDCC` or `TopLevelRobustness` statement reaches them,
+    `logs/h7/n4b/walk3.log`).
+- **Amendment (l2) = (o): the lent arm only at `blank = false` (n4b, 2026-12-09; decided).** Defect: with the
+  approved else-branch `walNoSaveF0 h blank ∨ ∃ γl, walLentF h γl`, a crash of a row lent at `blank = true` must give
+  `walNoSaveF h true` (the crash consumers `memberFirstCrashF0_law_holds`, `MemberFirstF0.lean:97`, and
+  `memberFirstCrashF0e_law_holds`, `MemberFirstF0e.lean:116`, through `walNoSaveR_F`), at the data row's same
+  `blank`; the lend's content (`∃ i o, walDirIsI ∗ ⌜noSave⌝ ∗ (⌜o = none⌝ ∨ walCleanI)`) gives `walNoSaveF0` only
+  through its arm `⌜blank = false⌝`, and at `blank = true` it needs `o.isSome ∗ walNamed`, which the lend does not keep
+  (and `Discard` falsifies). The plan never lends at `blank = true` (step 8 after F3's `blankOff`, step 12 after the
+  `e` flip, §4 R2). Proposed text (encoding, namespace and token unchanged):
+  ```
+  walNoSaveR h blank e := dirDurable h.r ∗
+    if e && blank then walNoSaveF1 h blank else (walNoSaveF0 h blank ∨ (⌜blank = false⌝ ∗ ∃ γl, walLentF h γl))
+  ```
+  `walRow_lend` takes `blank = false`. (Consequence line superseded below: `walNoSaveR_F` as a fancy update is
+  unprovable for the lent arm.)
+  - **Decision.** Approved as (o), coordinator-E #84 7541221981.
+  - **Correction of the consequences (lead decision, proof-internal; n4b, 2026-12-09).** The lend's content cannot be
+    taken out of `inv walLentN` at a crash (closing with the token needs `own 1`; the crash side holds the row's `½`),
+    so `walNoSaveR h blank e ={E}=∗ walNoSaveF h blank` is unprovable. Instead the WAL crash keep lemmas
+    (`walAbsent_crash_keep`, `walDiskAt_crash_clean_keep0`, `walNamed_crash_keep`) give the old resource back: the
+    crash opens the inv, applies them, closes with the old content. So: `walNoSaveF` gains the same lent arm
+    `(⌜blank = false⌝ ∗ ∃ γl, walLentF h γl)`; `walNoSaveR_F` stays a plain entailment; `memberFirst_walCrash` becomes a
+    fancy update with `↑walLentN ⊆ E`; the premise propagates to `memberWalArea_left`, `memberWal_crashLeft(R)` and
+    `memberAreas_crashLeftG(R)`. No reached statement moves: `walNoSaveF`, these lemmas and the `_law_holds` proofs are
+    reached by no statement of theorem A, `clusterStartDCC` or a `TopLevelRobustness` spec (`logs/h7/n4b/walk3.log`,
+    `walk4.log`, `walk5.log`); `walNoSaveF0` and `walNoSaveR` stay as approved.
 ## 2026-12-08: hNS H7 N8 rev. 8 (F2): `wal.Discard.spec`'s first update gives `walCleanI dir (ic+1)` (decided, coordinator-E #84 7533402654 (a))
 
 - **Spec.** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean:55-79`), `AU₁`.
