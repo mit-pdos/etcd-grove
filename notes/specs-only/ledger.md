@@ -29268,6 +29268,47 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `walUnsavedLensF.law` stays proved, over `walWuU` (`walUnsavedF_holdsU`, `walUnsavedLensF_holdsU`). It cannot be
   proved over the new `walWu`: code's probed quarter is at `[t]`, not at `walRWF`'s `[]`. Decision: pending H7/MR11.
 
+### 2026-12-09 #92 H7-tornstore: the store state of an unnamed torn WAL (refines H7-walarm's store-side decision)
+- **Spec:** `walRepC` (`robust/WalStoreCrash.lean`) at `.none` and `.made md [] m`; `walRepCF` (`CompRealize.lean`) at
+  `.made md [] m`; `walRestAt .none` (`robust/WalRestart.lean`); the fresh store's phases (`walFreshK`, `walPhC`).
+- **Defect:** no store state holds a WAL that is unnamed and not clean, so `wal.Discard`'s window on area D's torn WAL
+  (after `AU₁`'s rename to `dir.tmp`, incarnation `i + 1`, `{d with named := false}`, no `walCleanI`) has no content, and
+  `walDiscDirtyF.law` (H7-discard2) cannot be discharged. Reachable: `bootstrap` (`bootstrap.go:76-101` at etcd
+  `94728676f`) calls `Unsaved` on a crash-left torn WAL, which may answer `(true, nil)` (the reader accepts
+  `io.ErrUnexpectedEOF`, the kept history is empty), then `removeBackendDurably` and `Discard`.
+- **Refinement of the approved entry ("H7-walarm", decision: "`walRepC .none`'s `some` arm to 'clean, or unnamed'"):**
+  the window itself cannot sit at `.none`. Moving the store from `.made md [] 0` to `.none` changes the payload
+  (`btfDiscUpd X Fd`: `X (.made md [] 0)` to `X .none`), which needs `notCrashed`; `AU₁` is an `osAUncX`, whose opening
+  hands `notCrashed` back before the commit (`osAUncXPre`), so only `AU₂` (crash-aware, given `notCrashed`) can move
+  the payload. The clean instance agrees: `walPhC_discWin` keeps `w` and `walDiscAU2` runs the payload's update. So:
+  * `walRepC`'s `.made md [] m` arm gains a third disjunct, **unnamed, not clean**: `∃ i d, walDiskAtI a.dir i d ∗
+    ⌜walNoSaveD d ∧ d.metadata = md ∧ d.named = false⌝` (the window at `w = .made md [] 0`); `walRepCF`'s same arm the
+    same disjunct with `⌜phaseOk C .none b⌝` (in the window the backend is removed durably, `b = absent`); arm 1's
+    `walNamed ∨ phaseOk` unchanged (`hNoWal` reads it);
+  * `walRepC .none`'s `some` arm is loosened as approved: `⌜o = none⌝ ∨ walCleanI a.dir i ∨ ⌜∀ d, o = some d →
+    d.named = false⌝` (and `walRestAt .none` with it): the state a crash of the unnamed WAL leaves (dropped, or kept at
+    incarnation `0` still unnamed with nothing saved: `walDiskAt_crash_blank_keep`), whose own crash returns to it;
+  * the fresh store gets a window phase (code's pin at a two-op history, `b = true`, which `walUnpinV` never takes)
+    whose content is the unnamed torn WAL at `i + 1` at `w = .made md [] 0`; `walFreshK_rest` gives the new disjunct.
+- **Evidence:** `SharedAuX.lean:31` (`osAUncXPre`); `DiscardCrash.lean:62` (`walDiskAt_crash_blank_keep`);
+  `Discard.lean` (`AU₁`'s post `walDiskAtI dir (ic + 1) {d with named := false}`); `SrvKeep.lean:73` (`walNoSaveD` does
+  not mention `named`).
+- **Producer (witness row):** `Discard`'s rename at the located-unsaved phase without clean (`walWu`'s probed arm at
+  `ic.1 ≠ 1`, area D), reached from the pending crash (`walRepC_torn_crash`).
+- **Decision:** approved by the H7 lead and the coordinator (2026-12-09), outside theorem A's cone (checked with
+  `etc/theorem-loc.py etcdBootCOff_holds`); implemented by H7-tornstore.
+- **Narrowed (the H7 lead's ruling, 2026-12-09, after the cascade below):** neither `walRepC` arm changes, nor
+  `walRepCF`. The window is the **checked pin at the tag `(2, 1)`** (`walFreshPin`'s third disjunct `⌜walWinTag ic w o⌝`:
+  `ic = (2, 1)`, `w = .made md [] 0`, an unnamed view; `Exist`'s pins are at `ic.1 ∈ {0, 1}`; `ic.2 = 1`: a pin `Discard` made, the γnm fix (A)), produced by `Discard`'s
+  rename (`walDiscAU1D`) and consumed by its fsync (`walDiscAU2D`), so `walDiscDirtyF.law` is proved
+  (`walDiscDirtyF_holds`). The window's crash goes to a local target `walNoneT` (`walRepC .none`'s body with the unnamed
+  disjunct; `walUnnTornAt_crash`), not to `walRepC .none`: `walFreshK_rest`'s conclusion gains the window's disjunct
+  (no caller; `I_comp_crash`'s `.fresh` is `sorry`). `walStoreF_unpinV` gains the premise that a checked pin is not at
+  the tag (both callers are at `(1, 0)` or probed). **Cascade, open (task (i)):** loosening `walRepC .none` would make the
+  window's crash a restart's `none`, whose next boot reaches a dirty `Discard` at `w = .none` (Go: the window crashes, the
+  unnamed torn WAL is kept, `Exist` = true, `Unsaved` = `(true, nil)`, `Discard` again), through `walRestAt`,
+  `walRestAtN_view`'s checked pin, `Exist`'s pin at `(1, 0)` and discard2's clean `walPhC_discView`/`walPhC_clean`; it needs
+  a pin tag for a WAL not known clean and the `.none` case of `walWu`/`walDiscDirtyF.law`. SCAFFOLD's rows say so.
 ### 2026-12-09 #92 H7-discard2: `wal.Discard.spec`'s error arms say nothing of `err`
 - **Spec:** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean`).
 - **Defect:** of `err` the two error arms say only `err ≠ nil`. One arm is `RemoveAll(dir.tmp)` failing, the other

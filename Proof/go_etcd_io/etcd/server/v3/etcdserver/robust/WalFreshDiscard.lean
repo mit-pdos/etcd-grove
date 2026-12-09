@@ -213,8 +213,13 @@ theorem walPhC_discView (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64
     cases o with
     | none => exact absurd rfl (hic h1)
     | some d =>
-      icases Hcl with (%hn | #Hcl)
+      icases Hcl with (%hn | #Hcl | %ht)
       · cases hn
+      rotate_left
+      · exfalso
+        obtain ⟨hic, -⟩ := ht
+        subst hic
+        exact absurd h1 (by decide)
       iexists d
       iunfold WalFs.walDiskAtI
       isplitl [Hd]
@@ -229,7 +234,7 @@ theorem walPhC_discView (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64
       · iexact Hd
       isplitr
       · ipureintro; exact ⟨hcw, hef, hns, hic⟩
-      iright; iexact Hcl
+      iright; ileft; iexact Hcl
   · simp only [walPhC, walProbeC]
     rw [if_pos h1]
     rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
@@ -292,7 +297,7 @@ theorem walPhC_discWin (a : WalA GF) (i : Nat) (w : WalAbs) (d : WalDur) (hns : 
       · exact Or.inl h
       · cases hd'; exact Or.inr ⟨md, _, hw, rfl, hmd⟩
     · cases h'; exact hns
-  iright; iexact Hcl
+  iright; ileft; iexact Hcl
 
 /-- **The end's content** (after `Discard`'s fsync): the checked pin at `(i+2, (0, 0))` at `.none`, no WAL. -/
 theorem walPhC_discEnd (a : WalA GF) (i : Nat) :
