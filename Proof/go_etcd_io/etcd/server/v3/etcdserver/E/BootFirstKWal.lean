@@ -201,6 +201,69 @@ theorem bootFirstK_existAU (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNam
     imodintro
     iframe Hph Hw Hnc
     ipureintro; rfl
+instance walCleanI_timeless' (Wg : WalFs.WalGS GF) (dir : GoString) (i : Nat) :
+    Timeless (WalFs.walCleanI (W := Wg) dir i) := by
+  unfold WalFs.walCleanI; infer_instance
+
+/-- (hNS H7, step 6, plan §2 row 6) **The WAL row's clean token, copied for `Unsaved`** (`cl := true`, N1): at code's
+state `own i (some d)` (what step 5's `Exist` read, `b = true`: case (B)), the row's `walNoSaveF0I` holds the
+incarnation's clean token `walCleanI a.dir i` (persistent; `o = some d` refutes its `o = none` arm) and `d`'s blank
+shape (`walNoSaveD d`: empty history, nothing cut or purged), the slot closed unchanged. With them `wal.Unsaved.spec`'s
+N1 post answers `(true, nil)` unless the file system failed on the WAL directory. -/
+theorem bootFirstK_cleanCopy (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+    (kr : SrvKeepKey GF) (γph γt : GName) (kp : SrvKN GF) (hkr : ∀ k, srvKPayEq k kp → ∀ ph, kr ph k)
+    (a : WalA GF) (hka : kp.h.toWalA = a) (i : Nat) (d : WalDur) (E : CoPset) (hE : ↑srvKeepN ⊆ E) :
+    ⊢ srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init Kb Kbc kr γph γt
+        hG.goose_localGS -∗
+      srvKeepPh γph (1 : Qp).half (.first false false false) -∗
+      ghostVar kp.γw (1 : Qp).half (WalRowSt.own i (some d)) -∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ={E}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ srvKeepPh γph (1 : Qp).half (.first false false false) ∗
+      ghostVar kp.γw (1 : Qp).half (WalRowSt.own i (some d)) ∗ ⌜walNoSaveD d⌝ ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walCleanI a.dir i) := by
+  iintro #Hinv Hph Hw Hnc
+  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp hkr E hE
+    $$ Hinv Hph Hnc with ⟨Hnc, Hph, %h, %blank, %hh, Hrow, Hdk, Hcl⟩
+  obtain ⟨hha, -⟩ := hh
+  have hha' : h.toWalA = a := hha.trans hka
+  obtain ⟨ah, injh, wh, γhh, mdh, γhhh⟩ := h
+  simp only at hha'
+  subst hha'
+  iunfold walNoSaveR at Hrow
+  simp only [Bool.false_and, Bool.false_eq_true, ite_false]
+  icases Hrow with ⟨Hdd, Hrow⟩
+  icases Hrow with (Hown | Hlent)
+  rotate_left
+  · icases Hlent with ⟨-, Hlent⟩
+    imod later_exists_except0 $$ Hlent with ⟨%γl, Hlent⟩
+    imod later_exists_except0 $$ Hlent with ⟨%γs, Hlent⟩
+    icases Hlent with ⟨-, >Hw1⟩
+    iexfalso
+    icases ghostVar_agree _ _ _ _ _ $$ Hw1 Hw with %Heq
+    cases Heq
+  imod later_exists_except0 $$ Hown with ⟨%i1, Hown⟩
+  imod later_exists_except0 $$ Hown with ⟨%o1, Hown⟩
+  icases Hown with ⟨Hf, >Hw1⟩
+  icases ghostVar_agree _ _ _ _ _ $$ Hw1 Hw with %Heq
+  cases Heq
+  iunfold walNoSaveF0I at Hf
+  icases Hf with ⟨Hd, >%hD, >Hcln, Hrest⟩
+  icases Hcln with (%hn | #Hcln)
+  · cases hn
+  imod Hcl $$ %blank [Hdd Hd Hw1 Hrest] Hdk with -
+  · inext
+    iunfold walNoSaveR
+    simp only [Bool.false_and, Bool.false_eq_true, ite_false]
+    iframe Hdd
+    ileft
+    iexists i, some d
+    iframe Hw1
+    iunfold walNoSaveF0I
+    iframe Hd Hcln Hrest
+    ipureintro; exact hD
+  imodintro
+  iframe Hnc Hph Hw Hcln
+  ipureintro; exact hD d rfl
 
 end step5
 
