@@ -1534,6 +1534,46 @@ theorem dataRestartModes_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   iintro !> %j' %Dj %is %i
   iapply HI1
 
+/-- (D13 (3), n2os, 2026-12-09; approved by the coordinator via the H7 lead, narrowed: no `dataKBRen`) **The client's
+image certificate gives the recovery's facts at the image**: a received image at a nonzero index `j` is live and its
+data's consistent index is `j` (`dataRecLaw`'s `hDs` and, with the caller's `idx D ≤ j`, its `hidx`). `j ≠ 0`: the
+revival's `j` is above the WAL snapshot's index (`bootRevTake`'s `j > i`), and the image at `0` stores no index key
+(`encMeta 0 = none`). `dataKBRen` is not the image's to give: the member-level caller builds it with its own floor
+(`srvBkRow_renameStep`, `KBStep.lean`:211-234). Witness at dist: `dataImgRec_srvImageM` (`CompLaws.lean`). -/
+abbrev dataImgRec.law (cl : DataCl GF) : Prop :=
+  ∀ (j : w64) (Dj : backend.Data), j ≠ W64 0 → cl.imgC j Dj ⊢ ⌜dbLive Dj ∧ cl.idx Dj = uint.nat j⌝
+
+/-! ## D13 (2): the revival's take over the data store's snapshot handle -/
+
+/-- (D13 (2), n2os, 2026-12-09) **The data side of a received image's projection**: the registry fragment (the
+recovery's key, `dataRegAt`) and the client's certificate. -/
+theorem dataImgG_parts (c : DataN) (cl : DataCl GF) (g : DataG) (j : w64) (D : backend.Data) :
+    dataImgG c cl g j D ⊢ dataRegAt c j D ∗ cl.imgC j D := by
+  iintro Hg
+  iunfold dataImgG at Hg
+  icases Hg with ⟨-, Hi⟩
+  iunfold dataImg at Hi
+  icases Hi with ⟨Hr, Hc⟩
+  iunfold dataRegAt
+  iframe Hr Hc
+
+/-- (D13 (2), n2os, 2026-12-09; proving-2's request for the revival's take `bootRevTake` over `isDataStore`)
+**A saved image taken from the data store's snapshot directory, sealed**: `snapDir_take` at the store's handle
+(`snapHandle`, the invariant at the body's token `γk`; `snapDirInvB` needs no open handle `snapDirOpen`), the images
+`dataImgG` and removal facts `dataRmG` (both guarded by the birth mark). The caller's removal counter `R` refutes
+`j`'s removal and is raised past it (`srvSnapTake`'s `snapRmM_take` at M5). The image's facts: `dataImgG_parts`. -/
+theorem dataSnapTake (c : DataN) (cl : DataCl GF) (g : DataG) (γk : GName) (j : w64) (R R' : IProp GF) :
+    ⊢ £ 1 -∗ snapHandle c cl g γk -∗ snapSaved c.γd j -∗ R -∗ (R -∗ dataRmG cl g j -∗ False) -∗
+      (R ==∗ R' ∗ □ dataRmG cl g j) -∗
+      |NC={⊤}=> ∃ Dj : backend.Data, storage.snapHeld (snap.snapDBPath (config.snapDirOf c.dd) j) Dj R' ∗
+        □ dataImgG c cl g j Dj := by
+  iintro Hlc #Hh #Hsv HR Hno Hup
+  iunfold snapHandle at Hh
+  icases Hh with ⟨%γl, %γh, #Hinv⟩
+  ihave #HB : iprop(snapDirInvB (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG cl g)) $$ []
+  · iunfold snapDirInvB; iexists γk, γl, γh; iexact Hinv
+  iapply (snapDir_take (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG cl g) j R R') $$ Hlc HB Hsv HR Hno Hup
+
 end modes
 
 end Robust
