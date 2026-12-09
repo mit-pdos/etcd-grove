@@ -923,8 +923,8 @@ theorem snapDir_crashRaw (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
 generation's `osInv` and shared invariant at `R`, the invariant with its crash token (`snapDirKeep`) and the restart's
 prefix handle (`snapDirPre`), pinned at the raw claim's history, as `snapDir_crash.law` gives them. -/
 theorem snapDirRaw_alloc (L' : GooseLocalGS GF) (R : Roots) (sd : GoString) (γd : GName)
-    (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) :
-    ⊢ snapDirRaw (hG := ⟨G, L'⟩) R sd γd img Rm -∗ osInv (L := L') -∗ osSharedInv (L := L') R ={⊤}=∗
+    (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) (Em : CoPset) :
+    ⊢ snapDirRaw (hG := ⟨G, L'⟩) R sd γd img Rm -∗ osInv (L := L') -∗ osSharedInv (L := L') R ={Em}=∗
       snapDirKeep (hG := ⟨G, L'⟩) sd γd img Rm ∗ snapDirPre (hG := ⟨G, L'⟩) sd γd img Rm := by
   have hfs := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
   have hfileN : ∀ (E : GMap w64 Unit) (i : w64) (Dt : Data),
@@ -970,7 +970,7 @@ theorem snapDirRaw_alloc (L' : GooseLocalGS GF) (R : Roots) (sd : GoString) (γd
   imod dghostVar_alloc (GF := GF) () with ⟨%γl', Hl'⟩
   imod ghostVar_alloc (GF := GF) ((J, h) : Ino × NamesH) with ⟨%γh', Hh'⟩
   icases (ghostVar_split_half γh' 1 _).1 $$ Hh' with ⟨Hh1, Hh2⟩
-  imod (inv_alloc snapDirN ⊤ (snapDirInvK (hG := ⟨G, L'⟩) sd γd γk' γl' γh' img Rm)) $$ [Hown Hh1 Ha HM HF]
+  imod (inv_alloc snapDirN Em (snapDirInvK (hG := ⟨G, L'⟩) sd γd γk' γl' γh' img Rm)) $$ [Hown Hh1 Ha HM HF]
     with #Hinv'
   · inext
     iunfold snapDirInvK
