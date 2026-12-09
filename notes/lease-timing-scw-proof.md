@@ -349,3 +349,15 @@ proofs (the node's invariant).
   (`NodeDefs.lean`: `Γ.auth = false ∧ Γ.kv.lm = .revocable ∧ …`), used by `ltNodePre`/`ltOrchShare` and the client
   laws, and the class's `lmOf d`: those change, the law does not. Provable; no change to the law.
 Verdict: no rephrasing needed.
+
+## Phase 5 (2026-12-09, P3): the nodes' invariant in the share
+
+`leasetiming/NodeInv.lean` (ledger 2026-12-09, "lease-timing's nodes get the base's other half"): `ltNodeShare γ Γ`, an
+invariant at `ltNodeN` holding the clients' KV half `etcdKV Γ.kv σ`, the base's other half `ltBase γ st` (`LtInv.lean`)
+and `ltTie σ st` (every register key: the base's value, no lease). The node fires the slot update inside the KV's atomic
+update (`kvAu1`'s mask `⊤ ∖ kvEop`) with this invariant open, so the slot update is `ltUpd γ ltEop`,
+`ltEop = srvRaftN ∪ kvN ∪ ltNodeN`. Class T's start allocates it (`ltNodeShare_alloc`) and every node's share carries it
+(`ltNodePreG upd N`, `N := ltNodeShare γ`); `CacheOp.spec`/`WriterOp.spec` take `N Γ`. Next: `ltUpd`'s key premise (a
+node can fire it only for register keys), R2 inside `ltNodeBody` (a ghost map at `LtNodeNames.o`), the KV-model lemmas
+that keep the tie (revocation, expiry, the workload's transactions), the lease right `kvLeaseRight` from the share, then
+the operations.
