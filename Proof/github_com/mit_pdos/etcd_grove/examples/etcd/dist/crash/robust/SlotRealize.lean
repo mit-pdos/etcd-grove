@@ -714,7 +714,8 @@ theorem I_slot_newServer (c : ClusterNames) (d : Deployment) (boot : List LogEnt
   icases Hcode with ⟨%r, %γph, %γt, %kr, %dsd, %ρ, %E₀, %Hp, Hmd, #Hsrl, Hids, Hkvm⟩
   obtain ⟨Hdsd, Hnm, Hmode, hraft, hau⟩ := Hp
   cases ds <;> cases dsd <;> simp only [slotDirOf] at Hdsd
-  · -- a first start: `code` at the cluster's contexts
+  · -- a first start: `code` at the cluster's contexts (`memberClD`'s, `distCtxs d`: `memberClOf` is not reducible)
+    rw [show (memberClD c d boot).ctxs = distCtxs d from rfl] at Hdsd
     subst Hdsd
     iapply (slotNS_fresh c d boot i KeepB KeepBc Hcok Hγb Hd Hcls Hbf Henv Hfips hb hNSF hBK L cv lg r γph γt kr ρ E₀
       hL h3 HEnvOff Hnm hraft hau) $$ Hpk Hzlg Hcfg Hdf Hmd Hsrl Hids Hkvm
