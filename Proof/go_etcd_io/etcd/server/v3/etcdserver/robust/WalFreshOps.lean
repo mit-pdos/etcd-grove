@@ -121,7 +121,7 @@ theorem walStoreF_probe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless
     iright; iright
     iexists i, (W64 0, W64 0), true, (.drop ⟨W64 0, W64 0, W64 0⟩)
     iframe Hk2 Hk4
-    rw [walProbeC_true0]
+    simp only [walProbeC_true0]
     iexact Hc
   imodintro
   iframe Hnc
@@ -181,8 +181,12 @@ theorem walStoreF_unprobe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timele
   icases (ghostVar_split_half γk 1 _).1 $$ Hk1 with ⟨Hk2, Hk⟩
   icases (ghostVar_split_half γk (1 : Qp).half _).1 $$ Hk with ⟨Hk4, Hkc⟩
   imod Hclose $$ [Hw' Hp' Ht Hk2 Hk4 Hc HQ] with -
-  · inext; ileft; iexists w
-    iframe Hw' HQ
+  · inext; ileft; iexists _
+    isplitl [Hw']
+    · iexact Hw'
+    isplitr [HQ]
+    rotate_left
+    · iexact HQ
     unfold walRepR
     iright; iright
     unfold walFreshK
@@ -223,7 +227,7 @@ theorem walRestAtN_view (a : WalA GF) (i : Nat) (ic : w64 × w64) (w : WalAbs) :
     walRestAtN a i w ⊢ ⌜w = .none ∨ ∃ md, w = .made md [] 0⌝ ∗
       ∃ o : Option WalDur, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
         iprop(WalFs.walDirIsI a.dir i o ∗
-          (WalFs.walDirIsI a.dir i o -∗ walRestAtN a i w ∧ (⌜wal.ExistFalseOk o⌝ -∗ walFreshPin a i true ic w)))) := by
+          (WalFs.walDirIsI a.dir i o -∗ walRestAtN a i w ∧ (⌜wal.ExistFalseOk o ∧ (ic.1 = W64 1 → o ≠ none)⌝ -∗ walFreshPin a i true ic w)))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
   · simp only [walRestAtN, walRestAt]
@@ -235,10 +239,11 @@ theorem walRestAtN_view (a : WalA GF) (i : Nat) (ic : w64 × w64) (w : WalAbs) :
     iintro Hd
     isplit
     · iexists o; iframe Hd Hcl; ipureintro; exact hns
-    · iintro %he
+    · iintro %hh
+      obtain ⟨he, hic⟩ := hh
       simp only [walFreshPin]
       iexists o; iframe Hd Hcl
-      ipureintro; exact ⟨Or.inl rfl, he, hns⟩
+      ipureintro; exact ⟨Or.inl rfl, he, hns, hic⟩
   · simp only [walRestAtN, walNilAtN]
     iintro ⟨%hm, (⟨%d, Hd, #Hcl, %hd⟩ | ⟨%σ, %id, %cid, Hk, %hmd⟩)⟩
     · subst hm
@@ -254,11 +259,12 @@ theorem walRestAtN_view (a : WalA GF) (i : Nat) (ic : w64 × w64) (w : WalAbs) :
         isplitl [Hd]
         · iunfold WalFs.walDiskAtI; iexact Hd
         ipureintro; exact hd
-      · iintro %he
+      · iintro %hh
+        have he := hh.1
         simp only [walFreshPin]
         iexists some d; iframe Hd
         isplitr
-        · ipureintro; exact ⟨Or.inr ⟨md, d, rfl, rfl, hd.2⟩, he, fun d' h' => by cases h'; exact hd.1⟩
+        · ipureintro; exact ⟨Or.inr ⟨md, d, rfl, rfl, hd.2⟩, he, fun d' h' => by cases h'; exact hd.1, fun _ => by simp⟩
         iright; iexact Hcl
     · subst hm
       unfold walFilesKN
@@ -280,7 +286,8 @@ theorem walRestAtN_view (a : WalA GF) (i : Nat) (ic : w64 × w64) (w : WalAbs) :
           · iunfold WalFs.walDiskAtI; iexact Hd
           ipureintro; exact hf
         ipureintro; exact hmd
-      · iintro %he
+      · iintro %hh
+        have he := hh.1
         exfalso
         rcases he with h0 | ⟨d', hd', -, hnm⟩
         · cases h0
@@ -365,7 +372,7 @@ theorem walFreshExist
     icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
     simp only [Prod.mk.injEq, List.cons.injEq, and_true] at he
     obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-    rw [walProbeC_true0]
+    simp only [walProbeC_true0]
     icases walRestAtN_view a i (W64 0, W64 0) w $$ Hc with ⟨%hw, %o, Hd, Hback⟩
     iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
     iintro Hmc
@@ -390,7 +397,7 @@ theorem walFreshExist
         iright; iright
         iexists i, (W64 0, W64 0), true, t
         iframe Hk2 Hk4
-        rw [walProbeC_true0]
+        simp only [walProbeC_true0]
         iexact Hc
       imodintro
       iframe Hnc Hg Hhp Hk
@@ -399,7 +406,8 @@ theorem walFreshExist
       imod Hmc with -
       by_cases hE : wal.ExistFalseOk o
       · icases Hback $$ Hd with ⟨-, Hpin⟩
-        ihave Hpin := Hpin $$ %hE
+        have hE' : wal.ExistFalseOk o ∧ ((W64 0, W64 0).1 = W64 1 → o ≠ none) := ⟨hE, fun h => absurd h (by decide)⟩
+        ihave Hpin := Hpin $$ %hE'
         ihave Hk3 := (ghostVar_split_half γk (1 : Qp).half _).2 $$ [Hk4 Hk]
         · isplitl [Hk4]
           · iexact Hk4
@@ -448,7 +456,7 @@ theorem walFreshExist
           iright; iright
           iexists i, (W64 0, W64 0), true, t
           iframe Hk2 Hk4
-          rw [walProbeC_true0]
+          simp only [walProbeC_true0]
           iexact Hc
         imodintro
         iframe Hnc
