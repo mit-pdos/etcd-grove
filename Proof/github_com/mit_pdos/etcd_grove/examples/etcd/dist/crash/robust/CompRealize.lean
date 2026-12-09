@@ -342,14 +342,15 @@ def compLeftAK (a : WalA GF) (dd : GoString) : IProp GF :=
 (`w = made md []`, `k = unsaved md`) in its closed form, the WAL's incarnation `i` named durably (`WalFs.walNamed a.dir
 i`: `Create`'s parent fsync done, `walCreateEnd`, `CreateU.lean:82`) or the backend still at a phase `.none` admits
 (`phaseOk C .none b`: `Create`'s rename done, its parent fsync not, wal.go:227/:269, and `NewServer` commits the backend
-only after `Create` returns, bootstrap.go:102/:308-319). The files' form (`walFilesC`) holds `walNamed` already. Other
-phases: `walRepC` unchanged. -/
+only after `Create` returns, bootstrap.go:102/:308-319). The files' form (`walFilesK`) holds `walNamed` already. Other
+phases: `walRepC` unchanged. The files' arm mirrors `walRepC`'s (the Discard helper's `walFilesK` form). -/
 def walRepCF (C : CoupleCtx) (b : DbFresh) (a : WalA GF) : WalAbs → IProp GF
   | .none => walRepC a .none
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
           ⌜walNoSaveD d ∧ d.metadata = md⌝ ∗ (WalFs.walNamed a.dir i ∨ ⌜phaseOk C .none b⌝)) ∨
-        (∃ (σ : StorContents) (id cid : w64), walFilesC a id cid σ [] true ∗ ⌜md = walMetaEnc id cid⌝)))
+        (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ walFilesH a ∗
+          ⌜md = walMetaEnc id cid⌝)))
   | .made md (c :: H) m => walRepC a (.made md (c :: H) m)
 
 /-- `walRepCF` forgets to `walRepC`. -/
