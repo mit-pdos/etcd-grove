@@ -970,8 +970,8 @@ code's checked witness at `(i, true, ic)` with `ic.2 = 0` (`Exist`'s pins, `walP
 the store, a mark and the generation running give `False`. The store's pinned arm at a checked `ic.2 = 0` holds
 `walNoNamedG γnm` (`walNmC`), which the mark refutes (`walNoNamedG_mark`). For `hNoWal`'s tie (`compK`'s `.fresh` arm:
 `∃ i, walNamedMark γnm i`). -/
-theorem walCheckedF_noMark (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (Q w)] (tok : IProp GF)
-    [Timeless tok] (γw γk γhw γnm : GName) (w : WalAbs) (i : Nat) (ic : w64 × w64) (j : Nat) (E : CoPset)
+theorem walCheckedF_noMark (a : WalA GF) (Q : WalAbs → IProp GF) (tok : IProp GF)
+    (γw γk γhw γnm : GName) (w : WalAbs) (i : Nat) (ic : w64 × w64) (j : Nat) (E : CoPset)
     (hE : (↑walStoreN : CoPset) ⊆ E) (hic : ic.2 = W64 0) :
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ Q w)) tok ∗
       walRWF γw γk γhw w (some (i, true, ic)) ∗ walNamedMark γnm j ∗
@@ -979,9 +979,15 @@ theorem walCheckedF_noMark (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timel
   iintro ⟨#Hinv, Hw, #Hmk, Hnc⟩
   unfold walStore
   imod inv_acc hE $$ Hinv with ⟨Hi, -⟩
-  imod Hi with (⟨%w', Hw', Hrep, -⟩ | ⟨#Hcr, -⟩)
+  -- (H7-data2 2026-12-09) no `Timeless` of `Q` or `tok`: the body is split under the later, and only its timeless
+  -- parts (the store's half, `walRepR`, `crashed`) are stripped (except-0, which the update absorbs)
+  letI : Inhabited WalAbs := ⟨.none⟩
+  icases Hi with (⟨%w', Hw', Hrep, -⟩ | ⟨Hcr, -⟩)
   rotate_left
-  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  · imod Hcr
+    iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  imod Hw'
+  imod Hrep
   icases (walRWF_some γw γk γhw w i true ic).1 $$ Hw with ⟨Hg, Hp, %hfr, Hk⟩
   icases ghostVar_agree γw _ _ _ _ $$ Hg Hw' with %hw
   subst hw

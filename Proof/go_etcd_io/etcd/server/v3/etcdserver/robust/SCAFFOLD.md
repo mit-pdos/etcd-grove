@@ -556,9 +556,11 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
   - **`btfKeep.law`, code's rows with no removal** (H7-d11, 2026-12-09; ledger 2026-12-09): named hypothesis of
     `hNoWal_none` (`BtFDataDefs.lean`): `R0 dc x d ⊢ R dc d`. Non-vacuity: `btfKeep_lit` at `btfR0lit`/`btfRlit`.
     Producer of `R0`: hSS (and `dataBootF`); the open's real `R`: **witness with hSS**.
-  - **`hNoWalNamed.pending`** (H7-d11, 2026-12-09, PENDING, escalated by the H7 lead): the WAL side's refutation of
-    `∃ j, walNamed a.dir j` at `wal.Exist`'s checked `false` pin at `.none`; a hypothesis of `hNoWal_none` only, not
-    vouched for as stated (the incarnation question: proving-2's tie at `walRWF`'s `i`, proving-3's lemma).
+  - ~~`hNoWalNamed.pending`~~ (H7-d11, 2026-12-09; GONE, H7-data2 2026-12-09): `hNoWal_none` is restated at
+    `hNoWal`'s current text (`w'` either of `Exist`'s states, `ic.2 = 0`, the tie's WAL arm the store's named mark
+    `∃ i, walNamedMark γnm i`) and refutes that arm with `walCheckedF_noMark` (`WalFreshOps.lean`, its `Timeless`
+    binders on `Q`/`tok` dropped: the body is split under the later). No open hypothesis left on `hNoWal_none` but
+    `btfKeep.law`.
   - **walRepR's fresh arm and `walBootF`** (H7-walarm, 2026-12-09, `WalRestart.lean`): a third arm `walFreshK a γk γhw w`
     (`w.fresh? = some k`, the WAL at rest `walRepC a w`, the store's half of the handle's one-shot unshot, the pins'
     name `γk` owned whole). Refuted by code's restart witness (`walFreshK_pins`, its γk half) and by a chosen handle

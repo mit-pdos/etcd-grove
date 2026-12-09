@@ -29425,3 +29425,14 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   rows` (witnessing both laws); the `walNamed` arm as the explicit open hypothesis `hNoWalNamed.pending` (at `.none` only;
   escalated to the coordinator: proving-2 the tie at `walRWF`'s incarnation, proving-3 the refutation). Decision:
   approved, the H7 lead (2026-12-09).
+
+- **2026-12-09, `hNoWal_none` over `walCheckedF_noMark`; `hNoWalNamed.pending` removed (H7-data2; the H7 lead's brief).**
+  Spec: `hNoWal_none`, `hNoWalNamed.pending` (`robust/BtFDataDefs.lean`), `walCheckedF_noMark` (`robust/WalFreshOps.lean`).
+  Defect: `hNoWal_none` was stated at `hNoWal`'s old text (`.none` only, the tie's arm `∃ i, walNamed a.dir i`) over the
+  open hypothesis `hNoWalNamed.pending`; `hNoWal` (BootFirstComp.lean, after γnm fix (A)) now takes `w'` general, `ic.2 = 0`
+  and the tie's arm `∃ i, walNamedMark γnm i`, which `walCheckedF_noMark` refutes. Its `[∀ w, Timeless (Q w)]` binder
+  did not hold of `hNoWal`'s `X`. Change: `hNoWal_none` restated at `hNoWal`'s text, proved with `walCheckedF_noMark`;
+  `hNoWalNamed.pending` deleted (and its SCAFFOLD row); `walCheckedF_noMark` weakened, no `Timeless` of `Q` or `tok` (the
+  store's body is destructed under the later; only the store's half, `walRepR` and `crashed`, all timeless, are stripped,
+  by except-0). No definition reached by theorem A changes (`etc/theorem-loc.py etcdBootCOff_holds --list-tcb`).
+  Decision: per the H7 lead's brief (2026-12-09).

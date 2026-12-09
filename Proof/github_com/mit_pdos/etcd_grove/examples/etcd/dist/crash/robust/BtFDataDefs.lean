@@ -15,6 +15,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robu
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootFirstComp
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalFreshOps
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -165,42 +166,31 @@ theorem dataCodeFx_o (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl 
   ipureintro; exact hx.2
 
 open backend storage in
-/-- (PENDING, H7-d11 2026-12-09; escalated by the H7 lead to the coordinator: proving-2, the tie at `walRWF`'s
-incarnation; proving-3, the refutation at matching incarnations) **The WAL side's refutation of a named WAL at
-`wal.Exist`'s checked `false` pin** (`hNoWal`'s `walNamed` arm at `.none`). Not vouched for as stated: `walNamed` is
-persistent and per incarnation, and the tie names any `j`, not `walRWF`'s `i`. A hypothesis of `hNoWal_none` only.
-(H7 2026-12-09: `γnm` threaded mechanically after γnm fix (A); stale against `hNoWal`'s new tie (`walNamedMark γnm`,
-`ic.2 = 0`), which `walCheckedF_noMark` refutes: restating `hNoWal_none` over it is the data successor's task.) -/
-abbrev hNoWalNamed.pending : Prop :=
-  ∀ (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γnm γtw : GName) (i : Nat) (ic : w64 × w64),
-    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ∗
-      walRWF γw γk γhw .none (some (i, true, ic)) ∗
-      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-       iprop(∃ i : Nat, WalFs.walNamed a.dir i)) ⊢ |NC={⊤}=> ⌜False⌝
-
-open backend storage in
-/-- (H7-d11 2026-12-09) **`hNoWal` at `.none`**, on `S.Fx0 = btfFx0 R0` and `S.Fx = btfFx R`: the tie's pure arm is
-`btfFx`'s pre-image fact; its `walNamed` arm is refuted by `hNoWalNamed.pending`; code's side drops touch-only
-(`dataCodeFx_o`) and its rows pass through (`btfKeep.law`). -/
-theorem hNoWal_none (S : BtFData GF) (R0 : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF)
+/-- (H7-d11 2026-12-09; restated by H7-data2 2026-12-09 at `hNoWal`'s current text, `BootFirstComp.lean`) **`hNoWal`**,
+on `S.Fx0 = btfFx0 R0` and `S.Fx = btfFx R`: the tie's pure arm is `btfFx`'s pre-image fact; its WAL arm, the store's
+named mark, is refuted at `wal.Exist`'s checked pin (`ic.2 = 0`) by `walCheckedF_noMark` (at either of `Exist`'s states
+`w'`); code's side drops touch-only (`dataCodeFx_o`) and its rows pass through (`btfKeep.law`). The WAL package's
+`Assumptions` instance is `walCheckedF_noMark`'s section variable. -/
+theorem hNoWal_none [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (S : BtFData GF) (R0 : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF)
     (R : DataN → DataAbs → IProp GF)
     (hFx0 : ∀ cfg dc cl g γt d, S.Fx0 cfg dc cl g γt d = btfFx0 R0 dc cl g γt d)
     (hFx : ∀ cfg dc cl g γt d, S.Fx cfg dc cl g γt d = btfFx R dc cl g γt d)
-    (hK : btfKeep.law R0 R) (hN : hNoWalNamed.pending (GF := GF)) :
-    ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γnm γtw : GName) (d : DataAbs) (i : Nat)
-      (ic : w64 × w64), dc.dd = cfg.DataDir' → a.dir = srvWalDirOf cfg.DataDir' →
+    (hK : btfKeep.law R0 R) :
+    ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γnm γtw : GName) (d : DataAbs) (w' : WalAbs)
+      (i : Nat) (ic : w64 × w64), dc.dd = cfg.DataDir' → a.dir = srvWalDirOf cfg.DataDir' →
+      (w' = .none ∨ ∃ md, w' = .made md [] 0) →
+      ic.2 = W64 0 →
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ∗
       S.Pm X cl.C dc g ∗
       (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
-        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-         iprop(∃ i : Nat, WalFs.walNamed a.dir i))) ∗
-      bootFs.walPartK cfg a ∗ walRWF γw γk γhw .none (some (i, true, ic)) ∗ S.Fx0 cfg dc cl g γt d ⊢
-      |NC={⊤}=> (bootFs.walPartK cfg a ∗ walRWF γw γk γhw .none (some (i, true, ic)) ∗ S.Fx cfg dc cl g γt d) := by
-  intro cfg dc cl g γt a X γw γk γhw γnm γtw d i ic hdd hdir
+        iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)) ∗
+      bootFs.walPartK cfg a ∗ walRWF γw γk γhw w' (some (i, true, ic)) ∗ S.Fx0 cfg dc cl g γt d ⊢
+      |NC={⊤}=> (bootFs.walPartK cfg a ∗ walRWF γw γk γhw w' (some (i, true, ic)) ∗ S.Fx cfg dc cl g γt d) := by
+  intro cfg dc cl g γt a X γw γk γhw γnm γtw d w' i ic hdd hdir hw' hic
   rw [hFx0, hFx]
   unfold btfFx0 btfFx ncfupd
   iintro ⟨Hws, -, Htie, Hpart, Hrw, Hds, %x, Hcx, %hp, HR0⟩ Hnc
-  icases Htie with (%ht | Hn)
+  icases Htie with (%ht | ⟨%j, Hmk⟩)
   · imodintro
     isplitl [Hnc]
     · iexact Hnc
@@ -215,15 +205,12 @@ theorem hNoWal_none (S : BtFData GF) (R0 : DataN → Fs.Ino × DirCl × DataSub 
     isplitr
     · ipureintro; exact ⟨hp.1, ht⟩
     iapply hK; iexact HR0
-  · ihave Hf : iprop(|NC={⊤}=> ⌜False⌝) $$ [Hws Hrw Hn]
-    · iapply (hN a X γw γk γhw γnm γtw i ic)
-      isplitl [Hws]
-      · iexact Hws
-      isplitl [Hrw]
-      · iexact Hrw
-      · iexact Hn
-    imod Hf $$ Hnc with ⟨-, %hf⟩
-    exact hf.elim
+  · ihave Hf : iprop(|={⊤}=> False) $$ [Hws Hrw Hmk Hnc]
+    · iapply (walCheckedF_noMark a X (token γtw) γw γk γhw γnm w' i ic j ⊤ CoPset.subseteq_top hic)
+      iframe Hws Hrw Hmk Hnc
+    imod Hf
+    iexfalso
+    iexact Hf
 
 /-- **`hPre`**: the pre-image at the open's input (`∅` at no backend, `bkPreImage`'s left arm). -/
 theorem btfFx_pre (R : DataN → DataAbs → IProp GF) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) :
