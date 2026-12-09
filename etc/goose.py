@@ -659,6 +659,9 @@ PROJECTS = [
         # `json.Unmarshal` into a `*HashKVRequest` and `json.Marshal` of a `*HashKVResponse` (whose
         # `Header *ResponseHeader` joins the closure); notes/json-codecs-85.md
         + ["go.etcd.io/etcd/api/v3/version.Versions"]
+        # (cluster-writers, 2026-12-08) `MustSaveDowngradeToBackend`'s `json.Marshal(downgrade)` of a
+        # `*version.DowngradeInfo` (the server's), the `Versions` precedent
+        + ["go.etcd.io/etcd/server/v3/etcdserver/version.DowngradeInfo"]
         + ["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("HashKVRequest", "HashKVResponse")],
         # go.etcd.io/raft/v3 (etcd's go.mod: v3.7.0) is the raft above (v3.7.0 plus the
         # read-index fix), translated by the raft project: not translated here.

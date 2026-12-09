@@ -57,6 +57,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
 public import Perennial.Ghost.MonoNat
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchSync
 public import Proof.go_etcd_io.etcd.server.v3.config.Defs
+public import Proof.go_etcd_io.etcd.pkg.v3.notify.Defs
 
 @[expose] public section
 
@@ -270,11 +271,14 @@ cluster's buckets and in-memory members, never the part's buckets.) (#89 step 1c
 coordinator-E #89 7442619791) The write right lends only the cluster's buckets, present (`srvClusterRW`;
 until then the whole `srvRestRW`, which now holds the auth buckets idle and decodable): the rows write
 only them (`SetDowngradeInfo`, `cluster`). -/
+-- (cluster-writers, 2026-12-08) its wand takes the two cluster buckets in the backend's table, as
+-- `clusterApplyRest`'s (the savers' `UnsafePut`s; `notes/specs-only/ledger.md`)
 def clusterApplyOk (c : Loc) : IProp GF :=
   iprop(□ ∀ (M : auth.AuthMode) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
       (RO : apply.RestM → IProp GF) (RW : IProp GF),
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
-    ⌜f ≠ func.nil⌝ -∗ (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗
+    ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.clusterBI⌝ -∗
+    (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗
     roLens RO (fun r => iprop(srvRestOwn M d.γB c r ∗ clusterBeOn c d.be)) -∗
     rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOn c d.be) -∗
     apply.isCluster c (fun _ => Pk) f (srvBkTie d) RO RW)
@@ -286,12 +290,16 @@ instance clusterApplyOk_persistent (c : Loc) : Persistent (clusterApplyOk (GF :=
 and `bootOkR`'s trusted clause `Hisc`, the rows `isClusterRest` keeps: `SetVersion`, `UpdateAttributes`,
 `SetDowngradeInfo`, and the cluster not nil): `clusterApplyOk` follows from it, the cluster's lock
 (`isRaftCluster`) and its id (`clusterCid`), through `RaftCluster.Version`'s and `ID`'s proofs
-(`clusterApplyOk_of`, `ClusterLaws.lean`). -/
+(`clusterApplyOk_of`, `ClusterLaws.lean`). (cluster-writers, 2026-12-08, coordinator-E #84 7525570448;
+`notes/specs-only/ledger.md`) No longer trusted: proved of the writers' specs (`clusterApplyRest_of`,
+`ClusterLaws.lean`); its wand takes the two cluster buckets in the backend's table (the savers' `UnsafePut`s)
+and the `versionChanged` field nil or a notifier (`SetVersion`'s `Notify`). -/
 def clusterApplyRest (c : Loc) : IProp GF :=
   iprop(⌜c ≠ null⌝ ∗ □ ∀ (M : auth.AuthMode) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
       (RO : apply.RestM → IProp GF) (RW : IProp GF),
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
-    ⌜f ≠ func.nil⌝ -∗ (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗
+    ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.clusterBI⌝ -∗
+    (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n ∗ (⌜n = null⌝ ∨ isNotifier n)) -∗
     roLens RO (fun r => iprop(srvRestOwn M d.γB c r ∗ clusterBeOn c d.be)) -∗
     rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOn c d.be) -∗
     apply.isClusterRest c (fun _ => Pk) f (srvBkTie d) RO RW)
