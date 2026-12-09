@@ -30,6 +30,41 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 variable [os_sem : os.Assumptions]
 
+/-- (hNS H7, N2-os item 5) `IsDirWriteable.spec` for a caller holding the whole claim on `.touch`: half of it lent to
+the call by the caller itself (`osNamesLend_own`); `.touch`'s contents as a disjunction (`touchOut_tmpEnt`,
+`tmpEnt_touchDisj`). -/
+private theorem isDirWriteable_whole
+    (wp_IsDirWriteable : go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG))
+    (dir : GoString) (R : Roots) (J : Ino) (dq : DFrac) (hJ : NamesH) (qc : Qp) (hlen : dir.length < 2 ^ 60) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ osInv (GF := GF) ∗
+        osSharedInv R ∗ osPathS R dir dq J ∗ osCallPerm (callKey R dir) qc ∗
+        osNames J (.only [go!".touch"]) (DFrac.own 1) hJ ∗
+        (⌜hJ.cur !! go!".touch" = none⌝ ∨ ∃ i, ⌜hJ.cur !! go!".touch" = some (.file i)⌝ ∗ trFile i False) }}
+      (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #dir))
+    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R dir dq J ∗ osCallPerm (callKey R dir) qc ∗
+        ∃ hJ', osNames J (.only [go!".touch"]) (DFrac.own 1) hJ' ∗
+          (⌜hJ'.cur !! go!".touch" = none⌝ ∨
+            ∃ i, ⌜hJ'.cur !! go!".touch" = some (.file i)⌝ ∗ trFile i False) ∗
+          ⌜err = interface.nil → hJ'.cur !! go!".touch" = none⌝ }} := by
+  iintro %Φ ⟨#Hpkg, #Hinv, #Hsi, Hp, Hperm, Hn, Hd⟩ HΦ
+  icases touchOut_tmpEnt _ $$ Hd with ⟨-, Ht⟩
+  icases (osNames_join J (.only [go!".touch"]) _ _ hJ (Qp.half_add_half 1)).2 $$ Hn with ⟨Hq, Hr⟩
+  ihave #HL := osNamesLend_own (GF := GF) J (.only [go!".touch"]) (1 : Qp).half (touchOk J)
+  wp_apply wp_IsDirWriteable dir R J dq (.only [go!".touch"]) (1 : Qp).half (1 : Qp).half qc hJ
+      (fun h' => osNames J (.only [go!".touch"]) (DFrac.own (1 : Qp).half) h') hlen (by simp [NameSet.Mem])
+      (Qp.half_add_half 1)
+    $$ [Hp Hperm Hq Hr Ht] as %err ⟨#Hfe, Hp, Hperm, %hJ', Hq, Hr, Ht, %hpost⟩
+  · iframe; iframe #
+  iapply HΦ
+  iframe Hfe Hp Hperm
+  iexists hJ'
+  ihave Hn := (osNames_join J (.only [go!".touch"]) _ _ hJ' (Qp.half_add_half 1)).1 $$ [Hq Hr]
+  · iframe
+  iframe Hn
+  isplitl [Ht]
+  · iapply tmpEnt_touchDisj $$ Ht
+  ipureintro; exact hpost.1
+
 theorem fileutil.TouchDirAll.wp_proofExisting
     (wp_Exist : go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.spec (GF := GF) (hG := hG))
     (wp_Clean : filepath.Clean.spec (GF := GF) (hG := hG))
@@ -39,7 +74,6 @@ theorem fileutil.TouchDirAll.wp_proofExisting
     (wp_ZError : zap.Error.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (wp_IsDirWriteable : go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG))
-    (wp_IsDirWriteableFile : go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specFile (GF := GF) (hG := hG))
     (hSync : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.spec (GF := GF) (hG := hG))
     (hSyncAbove : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRoot (GF := GF) (hG := hG))
     (hStatAbove : os.Stat.specAboveRoot (GF := GF) (hG := hG)) :
@@ -241,17 +275,11 @@ theorem fileutil.TouchDirAll.wp_proofExisting
     · ihave Hperm := osCallPerm_congr _ hkey.symm $$ Hperm
       ihave Hp := (os.osPathS_joinPath R (joinPath [] rcs) j0 cs dq J hR hm hcs).2 $$ Hs
       try wp_auto
-      icases Htouch with (%htouch | ⟨%i, %hfile, Htr⟩)
-      · wp_apply wp_IsDirWriteable _ R J dq hJ qc hlen htouch $$ [Hp Hperm Hn]
-        · iframe; isplitl [] <;> iassumption
-        iintro %err Hr
-        wp_auto
-        iapply HΦ $$ Hr
-      · wp_apply wp_IsDirWriteableFile _ R J i dq hJ qc hlen hfile $$ [Hp Hperm Hn Htr]
-        · iframe; isplitl [] <;> iassumption
-        iintro %err Hr
-        wp_auto
-        iapply HΦ $$ Hr
+      wp_apply isDirWriteable_whole wp_IsDirWriteable _ R J dq hJ qc hlen $$ [Hp Hperm Hn Htouch]
+      · iframe; isplitl [] <;> iassumption
+      iintro %err Hr
+      wp_auto
+      iapply HΦ $$ Hr
   · wp_auto
     ihave Hp := (os.osPathS_joinPath R (joinPath [] rcs) j0 cs dq J hR hm hcs).2 $$ Hs
     wp_apply wp_CheckDirPermission _ _ R J dq qc $$ [Hp Hperm] as %err1 ⟨Hp, Hperm⟩
@@ -300,17 +328,11 @@ theorem fileutil.TouchDirAll.wp_proofExisting
       ipureintro; intro hc; cases hc
     | nil =>
       wp_auto
-      icases Htouch with (%htouch | ⟨%i, %hfile, Htr⟩)
-      · wp_apply wp_IsDirWriteable _ R J dq hJ qc hlen htouch $$ [Hp Hperm Hn]
-        · iframe; isplitl [] <;> iassumption
-        iintro %err Hr
-        wp_auto
-        iapply HΦ $$ Hr
-      · wp_apply wp_IsDirWriteableFile _ R J i dq hJ qc hlen hfile $$ [Hp Hperm Hn Htr]
-        · iframe; isplitl [] <;> iassumption
-        iintro %err Hr
-        wp_auto
-        iapply HΦ $$ Hr
+      wp_apply isDirWriteable_whole wp_IsDirWriteable _ R J dq hJ qc hlen $$ [Hp Hperm Hn Htouch]
+      · iframe; isplitl [] <;> iassumption
+      iintro %err Hr
+      wp_auto
+      iapply HΦ $$ Hr
 
 end proof
 

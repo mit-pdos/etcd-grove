@@ -735,23 +735,21 @@ theorem wp_osRmdirSG' (R : Roots) (d b : GoString) (j J : Ino) (dq : DFrac) (h h
 
 /-- **`mkdir(2)`** of the free name `d/b` (shared mode), by a call holding the whole permission, or
 the rest of it beside a guard begun no later (`WholeG`). -/
-theorem wp_osMkdirSGen (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH) (k s0 : Nat)
-    (q : Qp) (gd : Option (Nat × CallV)) (hwh : WholeG R (child d b) q s0 gd) (hb : NameOk b) (hn : h.cur !! b = none) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E)
+theorem wp_osMkdirSGen (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) (k s0 : Nat)
+    (q : Qp) (gd : Option (Nat × CallV)) (hwh : WholeG R (child d b) q s0 gd) (hb : NameOk b) (hbN : N.Mem b) (hn : h.cur !! b = none) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E)
     (Φ : val → IProp GF) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
-      osNames (L := L) j (.only [b]) (DFrac.own 1) h -∗ osCallSG (L := L) k s0 (child d b) q gd -∗
+      osNames (L := L) j N (DFrac.own 1) h -∗ osCallSG (L := L) k s0 (child d b) q gd -∗
       (∀ e : w64, osCallPermG (L := L) (callKey R (child d b)) q gd -∗ osPathS (L := L) R d dq j -∗
-        ((⌜e ≠ 0⌝ ∗ osNames (L := L) j (.only [b]) (DFrac.own 1) h) ∨
+        ((⌜e ≠ 0⌝ ∗ osNames (L := L) j N (DFrac.own 1) h) ∨
          ∃ x J, osLogged (L := L) x (⟨.mkdir j b J, s0⟩ : LogEntry) ∗
-           osNames (L := L) j (.only [b]) (DFrac.own 1) (h.log x (⟨.mkdir j b J, s0⟩ : LogEntry) (<[b := .dir J]> h.cur)) ∗
+           osNames (L := L) j N (DFrac.own 1) (h.log x (⟨.mkdir j b J, s0⟩ : LogEntry) (restrictN N (<[b := .dir J]> h.cur))) ∗
            ∃ hJ, osNames (L := L) J (.except []) (DFrac.own 1) hJ ∗ ⌜hJ.cur = ∅ ∧ hJ.next = x + 1⌝) -∗
         Φ (#e)) -∗
       WP (ExternalOp fsExt.name "Mkdir" (Val (PairV (osTokV k) (#(child d b))))) @ s; E {{ Φ }} := by
-  have hbN : (NameSet.only [b]).Mem b := by simp [NameSet.Mem]
-  have hbN' : ∀ b', (NameSet.only [b]).Mem b' → b' = b := by simp [NameSet.Mem]
   let oF : Nat → MetaOp := fun n => .mkdir j b n
-  let cl : List ClaimW := [(j, .only [b], h, ∅)]
-  let curF : Nat → ClaimW → Ents := fun n _ => <[b := .dir n]> h.cur
+  let cl : List ClaimW := [(j, N, h, ∅)]
+  let curF : Nat → ClaimW → Ents := fun n _ => restrictN N (<[b := .dir n]> h.cur)
   let W : val → Bool → Prop := fun w lg => ∃ e : w64, w = #e ∧ (lg = false → e ≠ 0)
   have hent : ∀ st, ClaimsAt st cl → st.tree.entry j b = none := by
     intro st hat; rw [hat.ent _ (List.mem_singleton_self _) b hbN]; exact hn
@@ -817,20 +815,19 @@ theorem wp_osMkdirSGen (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : 
     · simp only [oF, MetaOp.newDirs, List.mem_singleton] at hJ
       subst hJ; exact hJm
     · rw [List.mem_singleton] at hc; subst hc
-      apply GMap.ext; intro b'
-      show restrictN (.only [b]) (entsOf _ j) !! b' = (<[b := .dir st.fs.nextIno]> h.cur) !! b'
-      by_cases hb' : (NameSet.only [b]).Mem b'
-      · obtain rfl := hbN' b' hb'
-        rw [restrictN_lookup _ _ _ hb', entsOf_lookup, entry_mkdir, if_neg hJj, if_pos ⟨rfl, rfl⟩,
-          GMap.lookup_insert]
-      · rw [restrictN_lookup_not _ _ _ hb']
-        have hne : b ≠ b' := fun h => hb' (h ▸ hbN)
-        rw [GMap.lookup_insert_ne _ _ hne]
-        exact (hat.out _ (List.mem_singleton_self _) b' hb').symm
+      apply restrictN_eq_of; intro b' hb'
+      by_cases hbb : b' = b
+      · subst hbb
+        rw [entsOf_lookup, entry_mkdir, if_neg hJj, if_pos ⟨rfl, rfl⟩, GMap.lookup_insert]
+      · have hne : b ≠ b' := fun h => hbb h.symm
+        rw [entsOf_lookup, entry_mkdir, if_neg hJj, if_neg (fun h => hbb h.2.symm), GMap.lookup_insert_ne _ _ hne]
+        exact hat.ent _ (List.mem_singleton_self _) b' hb'
   iintro #Hinv #Hsi Hp Hn Hk HΦ
   iapply wp_logStepSNG "Mkdir" _ (by simp [val.isPanic]) R k s0 (child d b) q gd oF cl curF
     (osPathS (L := L) R d dq j) (fun st => st.lookup d = some (.dir j)) W
-    (by simp [cl]) (fun _ c hc => by
+    (by
+      have hN0 : N ≠ NameSet.only [] := by rintro rfl; simp [NameSet.Mem] at hbN
+      simp [cl, hN0]) (fun _ c hc => by
       rw [List.mem_singleton] at hc; subst hc
       exact ⟨b, hbN, .inl (by simp [oF, MetaOp.slots])⟩)
     (by intro n sl hsl; simp [oF, MetaOp.slots] at hsl; subst hsl
@@ -860,20 +857,20 @@ theorem wp_osMkdirSGen (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : 
       iapply (BigSepL.bigSepL_singleton).1 $$ HJ
 
 /-- **`mkdir(2)`** of the free name `d/b` (shared mode), by a call holding the whole permission. -/
-theorem wp_osMkdirS' (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH) (k s0 : Nat)
-    (hb : NameOk b) (hn : h.cur !! b = none) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E)
+theorem wp_osMkdirS' (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) (k s0 : Nat)
+    (hb : NameOk b) (hbN : N.Mem b) (hn : h.cur !! b = none) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E)
     (Φ : val → IProp GF) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
-      osNames (L := L) j (.only [b]) (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) 1 -∗
+      osNames (L := L) j N (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) 1 -∗
       (∀ e : w64, osCallPerm (L := L) (callKey R d) 1 -∗ osPathS (L := L) R d dq j -∗
-        ((⌜e ≠ 0⌝ ∗ osNames (L := L) j (.only [b]) (DFrac.own 1) h) ∨
+        ((⌜e ≠ 0⌝ ∗ osNames (L := L) j N (DFrac.own 1) h) ∨
          ∃ x J, osLogged (L := L) x (⟨.mkdir j b J, s0⟩ : LogEntry) ∗
-           osNames (L := L) j (.only [b]) (DFrac.own 1) (h.log x (⟨.mkdir j b J, s0⟩ : LogEntry) (<[b := .dir J]> h.cur)) ∗
+           osNames (L := L) j N (DFrac.own 1) (h.log x (⟨.mkdir j b J, s0⟩ : LogEntry) (restrictN N (<[b := .dir J]> h.cur))) ∗
            ∃ hJ, osNames (L := L) J (.except []) (DFrac.own 1) hJ ∗ ⌜hJ.cur = ∅ ∧ hJ.next = x + 1⌝) -∗
         Φ (#e)) -∗
       WP (ExternalOp fsExt.name "Mkdir" (Val (PairV (osTokV k) (#(child d b))))) @ s; E {{ Φ }} := by
   iintro #Hinv #Hsi Hp Hn Hk HΦ
-  iapply wp_osMkdirSGen R d b j dq h k s0 1 none rfl hb hn hE hE' Φ $$ Hinv Hsi Hp Hn [Hk]
+  iapply wp_osMkdirSGen R d b j N dq h k s0 1 none rfl hb hbN hn hE hE' Φ $$ Hinv Hsi Hp Hn [Hk]
   · iapply osCallSG_none $$ Hk
   iintro %e Hq
   ihave Hq := osCallPermG_none _ _ $$ Hq
@@ -882,23 +879,23 @@ theorem wp_osMkdirS' (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : Na
   iapply HΦ $$ %e Hq Hp
 
 /-- **`mkdir(2)`** under a guard: `wp_osMkdirSGen` with the guard `t`. -/
-theorem wp_osMkdirSG' (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH)
-    (k s0 t sg : Nat) (pg : GoString) (q g : Qp) (hqg : q + g = 1) (hsg : sg ≤ s0) (hkg : callKey R pg = callKey R (child d b)) (hb : NameOk b)
+theorem wp_osMkdirSG' (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH)
+    (k s0 t sg : Nat) (pg : GoString) (q g : Qp) (hqg : q + g = 1) (hsg : sg ≤ s0) (hkg : callKey R pg = callKey R (child d b)) (hb : NameOk b) (hbN : N.Mem b)
     (hn : h.cur !! b = none) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
-      osNames (L := L) j (.only [b]) (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) q -∗
+      osNames (L := L) j N (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) q -∗
       osGuardS (L := L) t sg pg g -∗
       (∀ e : w64, osCallPerm (L := L) (callKey R d) q -∗ osGuardS (L := L) t sg pg g -∗
         osPathS (L := L) R d dq j -∗
-        ((⌜e ≠ 0⌝ ∗ osNames (L := L) j (.only [b]) (DFrac.own 1) h) ∨
+        ((⌜e ≠ 0⌝ ∗ osNames (L := L) j N (DFrac.own 1) h) ∨
          ∃ x J, osLogged (L := L) x (⟨.mkdir j b J, s0⟩ : LogEntry) ∗
-           osNames (L := L) j (.only [b]) (DFrac.own 1) (h.log x (⟨.mkdir j b J, s0⟩ : LogEntry) (<[b := .dir J]> h.cur)) ∗
+           osNames (L := L) j N (DFrac.own 1) (h.log x (⟨.mkdir j b J, s0⟩ : LogEntry) (restrictN N (<[b := .dir J]> h.cur))) ∗
            ∃ hJ, osNames (L := L) J (.except []) (DFrac.own 1) hJ ∗ ⌜hJ.cur = ∅ ∧ hJ.next = x + 1⌝) -∗
         Φ (#e)) -∗
       WP (ExternalOp fsExt.name "Mkdir" (Val (PairV (osTokV k) (#(child d b))))) @ s; E {{ Φ }} := by
   iintro #Hinv #Hsi Hp Hn Hk Hg HΦ
-  iapply wp_osMkdirSGen R d b j dq h k s0 q (some (t, (sg, pg), g)) ⟨congrArg Subtype.val hqg, hsg, hkg⟩
-    hb hn hE hE' Φ $$ Hinv Hsi Hp Hn [Hk Hg]
+  iapply wp_osMkdirSGen R d b j N dq h k s0 q (some (t, (sg, pg), g)) ⟨congrArg Subtype.val hqg, hsg, hkg⟩
+    hb hbN hn hE hE' Φ $$ Hinv Hsi Hp Hn [Hk Hg]
   · simp only [osCallSG]; iframe
   iintro %e Hq
   simp only [osCallPermG]

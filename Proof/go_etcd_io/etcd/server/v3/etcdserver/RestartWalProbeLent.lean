@@ -9,7 +9,8 @@ same phase. The first consumer of `srvFilesLent`: it decides that the callees' u
 (B4-R R9, 2026-12-06) **The restart path's other WAL callees before `Open`, lent**: `wal.Unsaved.wp_filesLent`
 (`bootstrap`'s probe of an unsaved WAL, step (8) of `bootstrap.specRestartBranchAt`'s proof) and
 `bootstrapWalDirWriteable.wp_filesLent` (`fileutil.IsDirWriteable(cfg.WALDir())`, step (14), after
-`bootstrapBackend`), over `IsDirWriteable.specWal`'s crash-aware update (restated in place, ledger 2026-12-06). The
+`bootstrapBackend`), over the probe's pin's crash-aware update (`WalFs.walTouch_pin`, around the canonical
+`IsDirWriteable.spec`; hNS H7, N2-os item 5 rev. 9; restated in place, ledger 2026-12-06). The
 three share the update the lent rows give (`walRowAt_auNc`), and the lens `walRowAt` gives a history that is not
 blank (`walBlank`, what `Unsaved` answers `true` on; a blank history may be empty, so `Exist`'s `d.H ≠ []` follows).
 `RecordSnapshotDrop` is a method of the open WAL (`openWALFromSnapshot`, after `Open` and `ReadAll`): not a callee
@@ -21,7 +22,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartWalProbe
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Unsaved
-public import Spec.go_etcd_io.etcd.server.v3.storage.wal.IsDirWriteableWal
+public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TouchLend
 
 @[expose] public section
 
@@ -54,7 +56,7 @@ def walRowAt {Ph : Type} (RowsT : Ph → IProp GF) (a : WalA GF) (iw : Nat) (o :
 /-- (R9) **The crash-aware update the lent rows give** at a phase `o` whose rows hold the WAL (`walRowAt`): built
 given the generation's token, it opens the rows (`srvFilesLent`), reads the WAL row and puts it back at the same
 phase, committing the state unchanged; its commit says a WAL is there, of a history that is not blank, and gives the
-witness back. The update `wal.Exist.spec`, `wal.Unsaved.spec` and `IsDirWriteable.specWal` take. -/
+witness back. The update `wal.Exist.spec`, `wal.Unsaved.spec` and the probe's pin (`WalFs.walTouch_pin`) take. -/
 theorem walRowAt_auNc {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt RowsT RowsP : Ph → IProp GF)
     (a : WalA GF) (iw : Nat) (o : Ph) (hNk : (↑Nk : CoPset) ⊆ WalFs.walAuMask) (hrow : walRowAt RowsT a iw o) :
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -213,8 +215,8 @@ theorem wal.Unsaved.wp_filesLent
 error, printable or nil (`bootstrap` wraps it with `%w`), and the witness, the code-held part and the share back, as
 `bootstrapWalDirWriteable.spec` gives on owned files. -/
 theorem bootstrapWalDirWriteable.wp_filesLent
-    (hW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
-      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specWal (GF := GF) (hG := hG) walSrvMr)
+    (hW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG))
     [go.BasicIntoValInj] {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt RowsT RowsP : Ph → IProp GF)
     (a : WalA GF) (iw : Nat) (qp : Qp) (o : Ph)
     (hNk : (↑Nk : CoPset) ⊆ WalFs.walAuMask) (hrow : walRowAt RowsT a iw o) :
@@ -230,11 +232,23 @@ theorem bootstrapWalDirWriteable.wp_filesLent
   icases Harea with ⟨#Hao, Hpath, Hres, Hcp, %har⟩
   obtain ⟨hia, hca, hfit⟩ := har
   ihave Hau := walRowAt_auNc Nk Wt RowsT RowsP a iw o hNk hrow $$ Hlent Hw
-  wp_apply (hW a.R a.jr a.r a.dir go!"wal" iw (1 : Qp).half
+  -- the pin (`WalFs.walTouch_pin`), at the call's first step; the release after it
+  iapply wp_ncfupd_post _ _ rfl
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  imod WalFs.walTouch_pin walSrvMr a.R a.jr a.r a.dir go!"wal" iw
       (fun x => iprop(⌜∃ d : WalDur, x = some d ∧ ¬ WalFs.walBlank (d.H.map WalOpG.toM)⌝ ∗ Wt o)) hia
-      (by have := hfit.1; omega))
-    $$ [Hres Hc Htok Hau] as %err ⟨#He, Hres, Hc, Htok, %x, -, Hw⟩
+    $$ Hao Hres Htok Hau Hnc with ⟨Hnc, #Hos, #Hsi, %J, %X, %hJ, %q, %I, %hbX, Hp, Hq, HLd, #HL, Ht, Hrel⟩
+  imodintro
+  iframe Hnc
+  wp_apply (hW a.dir a.R J (DFrac.own q) (.except X) WalFs.qQuarter ((1 : Qp).half + WalFs.qQuarter) (1 : Qp).half
+      hJ (WalFs.walTouchLd a.dir I J X) (by have := hfit.1; omega) hbX WalFs.touch_quarter_three)
+    $$ [Hp Hc Hq HLd Ht] as %err ⟨#He, Hp, Hc, %hJ', Hq, HLd, Ht, -⟩
   · iframe; iframe #
+  iintro Hnc
+  imod Hrel $$ %hJ' Hp Hq HLd Ht Hnc with ⟨Hnc, Hres, Htok, %x, -, Hw⟩
+  imodintro
+  iframe Hnc
   iapply HΦ
   iframe He Hw
   iunfold walFilesH
