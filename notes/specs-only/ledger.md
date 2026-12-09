@@ -29843,3 +29843,32 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   does not mention `cacheRes`). `ltTie_txn_other` (unused) is removed; `ltTie_commit_other` takes `ownCr` of its result.
 - **Axioms.** None. **Decision.** Within coordinator-E's kind-11 permission (#90 7544910426 item 2): the workload's own
   defs and specs, no `TopLevelRobustness` statement or axiom touched.
+
+## 2026-12-09: the cache's specs take the clock tie and S3; the cache's resource holds the machine's client (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** (1) New `cache.get.spec`, `cache.put.spec` (`Spec/.../leasetiming/cache__get.lean`, `cache__put.lean`): on
+  `cacheRes γ Γ c` and the slot update `ltUpd γ ltEop i Φ` of a Get (`i.Kind' = 0`) or a Put (`= 1`), the resource kept
+  and `Φ o` or the unknown output (`svcOp`'s two arms). They, and `cache.renew.spec`, take two pure premises: the **clock
+  tie** `clockTie Γ.kv` (`leasetiming/ClockTie.lean`: the clock extension's real-time ghost state
+  `gooseClockGlobalGS` is `⟨inferInstance, Γ.kv.clk⟩`, the one `realTimeLbK` is stated at) and **S3**
+  (`ClockStepSat ReadingCond`, the drift bound between two readings of a boot, `Clock.readingDrift`). (2) `cacheRes`
+  gains `ltClient Γ eps V cli` (the machine's client facts, `NodeDefs.lean`), from which the KV calls' `kvClientAt`
+  comes (`kvClient_of_new`, as `WriterOp`'s).
+- **Defect.** The cached read (`get`'s `time.Now().Before(e.deadline)`) and the panic branches of `put` (`ownLost` and
+  `Before`) and `renew` (TTL `≤ 0` and `Before`) are refuted only by comparing the server's expiry evidence
+  (`expiryEvK Γ.kv L`, at `realTimeLbK`, i.e. at `Γ.kv.clk`) with the real time the cache's clock read gives (the
+  extension's `ownRealTime` at `gooseClockGlobalGS`), and the deadline's reading with the anchor's (S3's drift). Nothing
+  ties the two clock names; and S3 is a restriction of the clock's semantics, not an instance fact. `cacheRes` had the
+  lease client only: `get`/`put` call `Txn`, which needs the KV client.
+- **Evidence.** `OwnOps.lean`'s `ltNode_cachedRead` (needs `realTimeAuthK Γ.kv τ`); `InvRequest.lean` (`KVNames.clk`
+  defaults to `0`, "§10"). Built: `clk = timeName` alone is not enough: `realTimeAuth gooseClockGlobalGS τ` and
+  `realTimeAuth ⟨inferInstance, timeName⟩ τ` are not definitionally equal (the `AllG` field), so the tie is the
+  structure's equation; with it `ownRealTime_K` (`ClockTie.lean`) is a rewrite.
+- **Change.** As in Spec. Coordinator-E's ruling (#84 7551496298): `clusterAllocN` will choose `γk.clk :=
+  gooseClockGlobalGS.timeName` with the equation in `clusterFacts` (after (B) lands); the premise is discharged from
+  `clusterFacts` at linking, never left as a `Link` hypothesis or a top-level premise. **Open for that ruling:** the fact
+  must also fix the `AllG` field (the structure equation above, or `realTimeLbK` restated at `gooseClockGlobalGS`'s
+  `allG`). S3 is discharged where the top level restricts the clock (`Clock.EnvAssumption`); until then it is a premise
+  too. `CacheOp.spec`/`Node.specSvc` take both when `CacheOp`'s proof needs them (not yet).
+- **Axioms.** None. **Decision.** Within coordinator-E's kind-11 permission (#90 7544910426 item 2) and ruling
+  7551496298; no `TopLevelRobustness` statement or axiom touched.

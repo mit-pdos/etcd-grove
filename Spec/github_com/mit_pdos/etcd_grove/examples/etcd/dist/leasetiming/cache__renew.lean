@@ -15,11 +15,14 @@ so `Before` is false. On TTL `> 0`, the new promise with `guaranteed`'s deadline
 grant is the entry's own (`g' = g`); when it is a later grant of the id, the entry's own has ended and its key is
 another client's: the re-grant hazard, open (`notes/lease-timing-scw-proof.md`, "Per-grant rights"). Not provable yet:
 S3's pairwise drift at a read, `Time.Add`'s monotonic spec (`guaranteed`), and the translation's `(*Client).KeepAliveOnce`
-(the etcd project's goose filter names neither `Client.KeepAliveOnce` nor `lessor.KeepAliveOnce`).
+(the etcd project's goose filter names neither `Client.KeepAliveOnce` nor `lessor.KeepAliveOnce`). (2026-12-09) The
+panic's refutation compares the expiry with the cache's clock read: the spec takes the clock tie `clockTie Γ.kv` and S3
+(`ClockStepSat ReadingCond`) as premises (ledger 2026-12-09, "the cache's specs take the clock tie and S3").
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.CacheDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ClockTie
 
 @[expose] public section
 
@@ -29,7 +32,7 @@ namespace Perennial
 namespace EtcdGrove
 namespace leasetiming
 
-open Iris Iris.BI Net client etcd_dist github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming
+open Iris Iris.BI Net client etcd_dist Clock github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt] [HasExt reflectExt]
@@ -49,6 +52,8 @@ abbrev cache.renew.spec : Prop :=
   Γ.kv.lm = .revocable →
   Γ.auth = false →
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
+  clockTie (hG := hG) Γ.kv →
+  ClockStepSat ReadingCond →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming ∗
       levelTok 0 ∗ cacheRes γ Γ c }}
     (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache.ty

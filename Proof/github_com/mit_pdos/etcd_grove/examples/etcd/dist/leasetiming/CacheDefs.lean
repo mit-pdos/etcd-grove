@@ -17,7 +17,8 @@ auth off/`.revocable` (#90)** and is not here.
 - `entryRes γn Γ k e`: the entry `e` (a `*entry`) of key `k` owned, and `ownedRes` when its `owned` is set.
 - `cacheRes γ Γ c`: the nodes' invariant at some `γn` (the node's share `ltNodeShare γ Γ` opened once), the cache `c`'s
   fields (read-only), its map owned, every entry's `entryRes`, and the client: a lease client of the cluster's endpoints
-  (`leaseClientAtL … (fun _ => True)`).
+  (`leaseClientAtL … (fun _ => True)`), and the machine's client facts (`ltClient`, `NodeDefs.lean`: what the KV calls'
+  `kvClientAt` comes from; ledger 2026-12-09, "the cache's specs take the clock tie and S3").
 
 Defs tier.
 -/
@@ -26,6 +27,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ClientLaws
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.NodeInv
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.NodeDefs
 
 @[expose] public section
 
@@ -88,7 +90,7 @@ def cacheRes [π : NetProtoGS] (γ : LtNames) (Γ : DistView) (c : Loc) : IProp 
     (V : WEnv GF), inv ltNodeN (ltNodeBody γ γn Γ) ∗
     structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache go!"cli" c ↦□ cli ∗ structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache go!"ents" c ↦□ mref ∗
     mref ↦$ ents ∗ ([∗map] k ↦ e ∈ ents, entryRes γn Γ k e) ∗
-    leaseClientAtL cli lp eps V Γ (fun _ => True))
+    leaseClientAtL cli lp eps V Γ (fun _ => True) ∗ ltClient Γ eps V cli)
 
 end defs
 
