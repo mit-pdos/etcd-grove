@@ -1354,8 +1354,21 @@ No `sorry`, no `axiom`; defs tier; `lake build` of `BootRestartComp` passes on t
   abstract). Its discharge needs the floor's bound at every revived image's index, as `srvRevLaw`'s does.
 - Unchanged: the recover case's `dataKBRen cl D Ds ∗ dataRegAt dc j Ds` for the received image (the take does not give
   them: it is not taken there, `Ds` comes from the WAL snapshot's open).
+- **OPEN (gap (L), coordinator 2026-12-09, H7-restcrash): a crash between a revival's take and its durable rename (WAL
+  snapshot `j` > the backend's index) leaves the next boot unproved; needs a crash-aware `OpenSnapshotBackend.spec`
+  (M′).** From the take to the rename's directory sync the snapshot's file is code's, whole (`storage.snapHeld`, which
+  `OpenSnapshotBackend.spec` takes whole, `renStep … none`; the source name's claim stays code's after the commit,
+  `renFileOut`), so a crash in the window leaves `<j>.snap.db` (when the rename did not survive) owned by nothing, its
+  contents unrelated to `Dj` (no persistent content fact: `fileHoldsMDurS`, `Spec/go_etcd_io/bbolt/ApiCrash.lean:456`,
+  is exclusive `osMeta`/`osBytes` with a persistent receipt about bytes only), with `j` removed (`Rm j`, the take-time
+  raise). Not a law: the gap is recorded, not assumed. (M′): the take hands the file's holds and the source claim to a
+  crash-borne invariant, the rename's update taking them from it (`renStep … s1 = some q`); a change to theorem A's
+  cone, to be raised with coordinator-E for both trees.
 
 ## Follow-ups (not landing blockers)
+
+- **Gaps toward a closed `etcd_robust`:** (L) a crash between a revival's take and its durable rename (Bt-REV's OPEN
+  above; fix (M′), a crash-aware `OpenSnapshotBackend.spec`).
 
 - **rafthttp API module (coordinator, 2026-12-09):** `SnapDirCrash`, `SnapDirSteps` and `SnapDirRaw` each
   `import all …rafthttp.Net` (allowed in `etc/import-all.txt`) to open the sealed `snapDirInvK`/`snapDirBody` for their
