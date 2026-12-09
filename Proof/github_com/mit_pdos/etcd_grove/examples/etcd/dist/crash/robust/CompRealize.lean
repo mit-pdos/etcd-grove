@@ -269,8 +269,16 @@ theorem compPendK_noPend (γpn : GName) (k : WalFresh) (hk : ∀ md, k ≠ .pend
   icases Perennial.EtcdGrove.Robust.walNoPendG_halves γpn $$ H with ⟨H1, H2⟩
   cases k with
   | pending md => exact absurd rfl (hk md)
-  | none => unfold compPendK; iframe H1; ileft; iexact H2
-  | unsaved md => unfold compPendK; iframe H1; ileft; iexact H2
+  | none =>
+    simp only [compPendK]
+    isplitl [H1]
+    · iexact H1
+    · ileft; iexact H2
+  | unsaved md =>
+    simp only [compPendK]
+    isplitl [H1]
+    · iexact H1
+    · ileft; iexact H2
 
 /-- **The store's lifecycle half, not born** (this generation's): the member's lifecycle half at the store's phase
 `w.fresh?`, the generation's not-born mark `walUnbornG γbn` (exclusive; the birth spends it, `walFresh_birth`) and its
