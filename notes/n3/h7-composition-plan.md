@@ -262,6 +262,100 @@ pins `k0.i0` to code's. Under (v″), `kp.γd` is the key's.
 **F2′ (pending ruling).** `wal.Discard.spec`'s AU₁ gives `walCleanI dir (ic+1)` in its post (the proof mints it before the
 commit, `DiscardR.lean:432`). The lend invariant needs it at the commit.
 
+### 2.3 (s9): item 8's post under a generic `kr`, the audit (n4b, 2026-12-09)
+
+**Setting.** `bootstrap.firstK.law` quantifies over the key `kr` (`BootFirstK.lean:49`). The proof may use only the
+contract's premises, and of `kr` only `hkr : ∀ k, srvKPayEq k kp → ∀ ph, kr ph k`; no `srvKeyF` fact. What it gets
+from the slot is what `srvKeepAt`'s rows give at an open, plus ghost agreements with code's halves.
+
+#### The revised proposal (x′): three row additions, no contract premise
+
+Each addition is set at `srvKeepFirst_alloc`, where `kr = srvKeyF …`, or at the `e` flip, which is code's step with
+code's witness. The first two use the same shape as the existing γw/γc/γo ties.
+
+- **(x1) γk tie**, in the `.first` `n = false` row: `(∃ γk, ⌜∀ k ph, kr ph k → k.γk = γk⌝)`.
+  - Against (u) as ruled ("a SrvKN field tied like γc", one-shot shot at `i0`): no change to the ruled text; it adds
+    the tie that "like γc" names and `89f3fe9382` left out.
+  - Alloc: `srvKeyF`'s `k.γk = γk`.
+- **(x3r) γ/γd tie**, in the same row, replacing the premise (x3): `⌜∀ k ph, kr ph k → (∃ r, k.γ = {γ with reg := r}) ∧
+  γ.snapLoc id = some k.γd⌝`. These are exactly the two `srvKNOk` fields that depend on the payload. Here `γ` and `id`
+  are `srvKeepAt`'s own parameters.
+  - Against (v″) (`srvKeyF … ∧ k.γd = γd`, the bare premise `kp.γd = γd` rejected): (v″) unchanged. The contract's
+    pre is unchanged from (p).
+  - Alloc, at `MemberCrashBoot.lean:367-372`:
+    - `srvKeyF` gives `k.γ = {(memberClD c d boot).γ with reg := r}`, which is the slot's `γ` (`= {γ with reg := γ.reg}`).
+    - `srvKeyF` gives `k.γd = γd`, and memberBoot's `%Hsloc` gives `γ.snapLoc id = some γd`.
+    - `srvKeepFirst_alloc` gains the hypothesis `γ.snapLoc id = some γd` and two conjuncts in `hkr`.
+- **(x4) rehandle closure**, in the `.first` row's `e` arm, at the witness `k`: `⌜∀ (h' : WalH GF) (c : w64) ph,
+  h'.toWalA = k.h.toWalA → kr ph {k with h := h', cid := c}⌝`. It mirrors `srvRehandleKbLaw` (O2).
+  - It is new text, not covered by any ruling.
+  - Set by the `e` flip: code's witness `k0` has `srvKPayEq k0 kp`. A rehandle changes no payload field (`toWalA`
+    is kept), so `hkr` gives the closure.
+  - Why it is needed: at Create's end the row's witness must become `{k0 with h := h', cid}`, which needs
+    `kr (.first false false true)` of it. A generic `kr` gives that only through `srvKPayEq … kp`. That in turn
+    needs every payload field of `k0` tied to `kp`'s: `ρo`, `sd`, `γm`, `γi`, `γq` and `γpf` are untied, and `srvKeyF`
+    pins none of `γm`, `γq`, `γpf`, so alloc cannot tie them.
+- **(x2) dropped.** `J` needs no pin: the post's witness takes `J` and `jd` from the row's witness.
+
+#### The success post, conjunct by conjunct
+
+The open is at Create's end update (mask `walAuMask`), with the slot opened by the update's `notCrashed`. Notation:
+- `k0` is the row's `e`-arm witness at this open;
+- `h'` comes from Create's end update: `⌜h'.toWalA = a ∧ h'.γ.inc = i ∧ h'.md = walMetaEnc id' cid⌝`, with
+  `a = kp.h.toWalA` from the pre's `bootResLeftKA kp.h.toWalA`;
+- `i0c` is code's open inode;
+- `γB` is code's backend name.
+
+The post's witness is `k := k1 = {kp with h := h', cid := cid, i0 := k0.i0, J := k0.J, jd := k0.jd, γb := γB.db}`, a
+witness built for the post (not the row's). Sources:
+
+| Conjunct | Source |
+|---|---|
+| `srvKPayEq k1 kp` | By construction: only non-payload fields change, and `toWalA` is `a` (Create's update and the pre). |
+| `k1.h = h` | `h := h'`. |
+| `kr (.first false false true) k1` | `hkr`. |
+| `srvKNOk`: `∃ r, k1.γ = {γ with reg := r}` | (x3r) at `kp` (`hkr` with `srvKPayEq kp kp`). |
+| `srvKNOk`: `h'.dir = srvWalDirOf dd` | The row: `srvKNOk k0`, and `k0.h.toWalA = a` (the row's `toWalA` tie at `kp`). |
+| `srvKNOk`: `h'.md = walMetaEnc id cid` | Create's update, if `id' = id`. **Open check (already in §2.1): Create's `id` is the contract's `id`.** |
+| `srvKNOk`: `γ.snapLoc id = some kp.γd` | (x3r) at `kp`. |
+| `srvKNOk`: `theFs`, `(dd, k0.jd) ∈ R`, `(r, jr) ∈ R`, `r ≠ dd`, `IsUnder r dir`, `snapDirOf`, `PathFits` | The row: `srvKNOk k0`, read through `toWalA` (`R`, `r`, `jr`, `dir` are `WalA` fields). |
+| `bootOkK … (some k1.i0) (hw := some h')` | Code's record at `i0c`. `k0.i0 = i0c` comes from the row's `dghostVar k0.γk □ (some k0.i0)` against code's copy `dghostVar kp.γk □ (some i0c)` (from the `e` flip), with `kp.γk = k0.γk` by (x1). |
+| `∃ γB P W Pk, ⌜γB.db = k1.γb⌝ ∗ cmtInvKc … k1.i0 …` | Code's, at `i0c`, with `k1.γb := γB.db`. |
+| `dghostVar kp.γc □ (some (srvOpenKey k1))` | The row's γc, `own 1 none` (the tie's `blank = false` arm; `blank = true` is refuted by `walHistH` exclusivity), shot at `srvOpenKey k0''` with `k0'' = {k0 with h := h', cid}`. `srvOpenKey k1 = srvOpenKey k0''` by construction (`walHKey h'`, `cid`, `k0.i0`, `k0.J`, `k0.jd`). `kp.γc = k0.γc` by the existing γc tie. A copy goes to code. |
+| `srvKeepPh γph ½ (.first false false true)` | Code's half; the phase does not move. |
+
+**The row after the commit.** The witness is `k0''`:
+- `srvKNOk k0''`: from `srvKNOk k0` through `toWalA`, plus `h'.md` (the same `id` check).
+- `kr (.first false false true) k0''`: (x4).
+- `k0''.h = h'`.
+- `osSpineDur k0.jd … k0.J`: kept.
+- `Kb k0''`: O2.
+- γk shot: unchanged.
+- The tie: `blank = true ∗ γc shot at srvOpenKey k0''`.
+- The WAL row: `walNoSaveF1 h' true` (`walNoSaveR_createEnd`). The data row: at `true` (t).
+- The other rows' `h`: from `h` to `h'` (`srvWalKeep`, `dataKeepF` read `toWalA` only; to check in the Lean).
+
+#### The error posts
+
+`R ∗ ⌜err ≠ nil⌝ ∗ ∃ ph, srvKeepPh γph ½ ph`. `R` is the frame, and the phase half is code's. Nothing else is
+required. The row may stay lent: the crash law reads the lent arm (`walNoSaveR_F`, `memberFirst_walCrash`), so error
+returns need no unlend. Code's γw, γl and γs halves are dropped.
+
+#### (x3) as a premise, for comparison (not proposed)
+
+No existing caller instantiates `bootstrapContractK`'s premise:
+- `MemberCrashBoot.lean:416` builds `bootPremiseDistK_of_firstK` from the law.
+- `hNSF` (`MemberCrashBoot.lean:508`) is a hypothesis; `NewServer.arm.law` at `(.gen, .fresh)` is unwritten.
+
+Its discharge there would come from `srvMemberDir`'s `⌜kr = srvKeyF … γd ∧ γ.snapLoc id = some γd⌝`
+(`MemberDir.lean:165-166`) at `kp`: `hkr kp rfl` makes `srvKeyF` give `kp.γ` and `kp.γd`.
+
+The row tie (x3r) needs no caller: its truth is set once, at alloc, from dist's own key. That is why (x′) takes it.
+
+**Reach** (`logs/h7/n4b/walk14.log`, 202 roots): `srvKeepAt`, `SrvKN`, `srvKeyF`, `srvKPayEq`, `bootstrapContractK` and
+`srvMemberDir` are reached by `etcdBootCOff_holds` (theorem A), `clusterStartDCC` and `bootstrap.firstK.law` only. No
+axiom, no TopLevelRobustness spec. `wal.Discard.spec` reaches none.
+
 ## 3. Missing lemmas (statements in outline)
 
 Defs tier unless marked.
