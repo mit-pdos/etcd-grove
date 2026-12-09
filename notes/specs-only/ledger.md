@@ -29456,3 +29456,21 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   and the proof handles it (the close at the bound `0`, code's claim writing no `db`). So that arm is spec looseness at a
   fault, not reachable Go behavior absent one: this note, no `nonissues/` entry. Decision: per the H7 lead's conditions
   (2026-12-09).
+
+- **2026-12-09, `dataKBStep.law` is refutable; `dataOpenIn`'s payload laws over `dataKB` cannot be produced (H7-dataB, F1;
+  the coordinator asked for this entry before any edit).** Spec: `dataKBStep.law`, `dataOpenIn` (`robust/DataRestartOpen.lean`);
+  through `dataFx`/`dataKp`, the pre of `bootRestartS.kept`/`.recover` (`robust/BootRestartComp.lean`). Defect: `dataKB g cl Dl
+  Dc` holds `ghostVar g.γdb ½ (Dl, Dc)`, and the store's body holds the other half at the same pair (`dataDbTie`, D12').
+  `kbStepI (dataKB g cl) IC` is a basic update from `½ (Dl, Dn)` to `½ (Dn, S)` whenever `S ≠ Dn`, and `kbSyncI` is one from
+  `½ (Dl, Dn)` to `½ (Dn, Dn)` whenever `Dl ≠ Dn`. Against a frame holding the other half at `(Dl, Dn)` no such update is
+  valid (`ghostVar_agree`). So both laws are false at every resource where the client's `KBc Dl Dn` and `IC Dn S` hold
+  for a commit that changes the data. `dataKBStep.law` (client laws over `KBc` ⊢ the laws over `dataKB`) is therefore
+  refutable for any client that admits such a commit, which is every real one. Consumers (grep, l2 `eebe9beb81`):
+  `dataKBStep.law` has none. `dataOpenIn` is a premise of DataRestartOpen's `dataFx`, `dataKp`, `dataOpen0*`, `dataRecOpen`,
+  `dataRecLaw`, `dataRestartModes*` and of `bootRestartS.kept`/`.recover`, proved by `bootRestartS_holds` (no `sorry`), which
+  holds vacuously: its pre cannot be met. No closed result uses any of them: Results' exported theorems go through
+  RestartComp's named laws and CompLaws' `sorry`s, and theorem A does not import DataRep's cone. Change: none yet. Status:
+  `bootRestartS_holds` is marked "vacuous until D10" (SCAFFOLD). D10's fix (step `γdb` at the commit, or a payload without
+  the `γdb` half) is to be proposed to the coordinator after the torn work. The first-start torn open
+  (`btfTornOpen.law`) avoids the gap with a payload without `γdb` (`dataKBT`: data frozen at the opened `D0`, `IC := S = Dn`,
+  `Out := True`), whose laws are provable. Decision: the coordinator, 2026-12-09 (rulings on H7-dataB's sketch).
