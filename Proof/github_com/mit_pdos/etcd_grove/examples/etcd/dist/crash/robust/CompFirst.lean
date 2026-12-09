@@ -18,6 +18,10 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRealize
 public import Proof.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackendLemmas
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalLayoutFits
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WalAreas
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.FsExts
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberSplit
 
 @[expose] public section
 
@@ -187,6 +191,211 @@ theorem compLife_alloc (L : GooseLocalGS GF) (cl : DataCl GF) (R : Fs.Roots) (rw
   iempintro
 
 end data
+
+/-! ## The file-extension instances of an area -/
+
+section bridge
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [Sf : ExtSemantics Fs.fsExt] [Of : Fs.FsSemOk] [Hf : HasExt Fs.fsExt]
+variable {GF : BundledGFunctors}
+
+/-- A names claim at a WAL area's file-extension instances is the claim at the program's (the same, by
+`HasExt.sem_eq`; as `CrashImageKRFHolds.lean`'s `osInv_walA`). -/
+theorem osNames_walA [GoGlobalContext] [G : GooseGlobalGS HasLC.hasLC GF] (a : WalA GF) (h : a.ext = Sf)
+    (L : GooseLocalGS GF) (j : Fs.Ino) (hn : Fs.NamesH) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; Fs.osNames (L := L) j (.except []) (DFrac.own 1) hn) ⊢
+      Fs.osNames (L := L) j (.except []) (DFrac.own 1) hn := by
+  cases a
+  simp only at h
+  subst h
+  exact .rfl
+
+end bridge
+
+/-! ## (1) first -/
+
+section first
+
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
+  GooseGlobalGS.gooseInvGS etcdFsSemOk
+
+open etcdstart github_com.mit_pdos.etcd_grove.examples.etcd.dist
+
+/-- **The machine's fresh areas from its file start resources** (`MemberFirstShare.lean`'s `walAreas_upd`, copied: that
+module is a linking one, which this defs module cannot import). -/
+theorem compWalAreas_upd [GoGlobalContext] [go.BasicIntoValInj] {GF : BundledGFunctors} [hG : HeapGS .hasLC GF]
+    [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (hPre : AbsDiskGpreS GF)
+    (hsat : Fs.FsStepSat (Fs.NoIoErr allIo)) (hsatL : Fs.FsStepSat (Fs.NoMapLockErr allIo))
+    (hsatM : Fs.FsStepSat (Fs.NoFileMax allIo))
+    (st : Fs.OsState) (hfs : Fs.FsInit st)
+    (Ds : List GoString) (hDs : Ds.Nodup) (hW : etcdWalAreasInit st Ds)
+    (hF : ∀ d ∈ Ds, Fs.DirFits (srvWalDirOf d))
+    (hrb : ReceiptBoundLe GF (2 ^ 62)) :
+    ⊢ Fs.osInv (L := hG.goose_localGS) -∗
+      Fs.osShared (L := hG.goose_localGS) st.fs.roots (st.fs.treeDur, []) ={⊤}=∗
+      [∗list] d ∈ Ds, memberAreasFresh0 (GF := GF) d := by
+  have hR : Fs.RootsOk st.fs.roots := hfs.2.2.2.1
+  have htw : Fs.TreeWf st.fs.roots st.fs.treeDur := hfs.2.2.2.2.1
+  iintro #Hinv Ht
+  unfold Fs.osShared
+  icases Ht with ⟨#Hsh, #Hab, Hperms, #-, Hall⟩
+  unfold Fs.osCallPerms
+  have hmemJ : ∀ j : Fs.Ino, (∃ r, (r, j) ∈ st.fs.roots) →
+      j ∈ (GMap.toList (Fs.Hist.now (st.fs.treeDur, []))).map (·.1) := by
+    rintro j ⟨r, hrj⟩
+    have hj : j ∈ st.fs.treeDur := htw.1 j (Fs.Reach.root _ _ hrj)
+    cases hl : st.fs.treeDur !! j with
+    | none => have := (GMap.mem_iff _ _).1 hj; rw [hl] at this; cases this
+    | some x => exact List.mem_map.2 ⟨(j, x), (GMap.mem_toList _ _ _).2 hl, rfl⟩
+  have hmemM : ∀ r j, (r, j) ∈ st.fs.roots → GMap.delete [] (Fs.permMap st.fs.roots) !! r = some () := by
+    intro r j hrj
+    have hne : ([] : GoString) ≠ r := by
+      obtain ⟨cs, hcs, -, hrc⟩ := (hR.2.2 _ hrj).1
+      intro h0
+      rw [← h0] at hrc
+      cases cs with
+      | nil => exact hcs rfl
+      | cons c cs => simp [joinPath] at hrc
+    rw [GMap.lookup_delete_ne _ hne]
+    exact Fs.permMap_lookup st.fs.roots _ (.inr ⟨j, hrj⟩)
+  iapply (walAreasFresh_boot hPre hsat hsatL hsatM st.fs.roots (st.fs.treeDur, []) rfl hR hrb Ds
+    ((GMap.toList (Fs.Hist.now (st.fs.treeDur, []))).map (·.1)) (GMap.delete [] (Fs.permMap st.fs.roots))
+    hDs (fun d hd => (hW d hd).1) hF
+    (fun d hd => by
+      obtain ⟨j, hrj, hsl⟩ := (hW d hd).2.1
+      exact ⟨j, hrj, hmemJ j ⟨_, hrj⟩, hsl⟩)
+    (fun d hd => by
+      obtain ⟨j, hrj, he⟩ := (hW d hd).2.2
+      exact ⟨j, hrj, hmemJ j ⟨_, hrj⟩, he⟩)
+    (fun d hd => by
+      obtain ⟨j, hrj, -⟩ := (hW d hd).2.1
+      exact hmemM _ j hrj)
+    (fun d hd => by
+      obtain ⟨j, hrj, -⟩ := (hW d hd).2.2
+      exact hmemM _ j hrj)) $$ Hinv Hsh Hab Hall Hperms
+
+variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+  [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+  [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
+  [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+
+/-- **The first start's WAL area is the member's** (gap 3, the H7 lead's ruling 2026-12-09: a law on `P`, on the M5
+list beside its crash twin `compWalA_crash.law`): an area whose root is a root and whose WAL directory is the
+configuration's (`memberAreasFresh0`'s, at the start) is `P.walA` at every generation. Owned by whoever instantiates
+`CompP` (M5). -/
+abbrev compWalA_first.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (P : CompP etcdDistGF) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF) (a : WalA etcdDistGF), (a.r, a.jr) ∈ a.R → a.dir = srvWalDirOf cfg.DataDir' →
+    P.walA L a
+
+include lctx in
+set_option maxHeartbeats 1600000 in
+/-- **(1) first at `I_comp`** (`memberFirst_of_share_law_holds`'s route, P3): the start's share and the machine's file
+start give the components at rest at `.fresh` (`compDiskF`, its first-not-yet-booted arm with the area's exclusive rows,
+gap 2) and the first start's protocol state (`slotProtoF`), at a well-formed deployment with auth off and a receipt
+bound up to `etcdSteps` (gap 4: A′'s `Hd`, `Hcls.1`, `Hrb`), over `compWalA_first.law`. -/
+theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
+    (Hd : d.WellFormed) (Hauth : d.cfg.auth = false) (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
+    (hWA : compWalA_first.law (memberCfgD d i) P) :
+    MemberDiskI.first.law (I_comp (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P) c d boot i := by
+  intro L m σ hL hm Hσ
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  simp only at hL
+  subst lc
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
+  have hrb : ReceiptBoundLe etcdDistGF (2 ^ 62) := ⟨by unfold etcdSteps at Hrb; omega⟩
+  obtain ⟨-, -, -, -, hnames⟩ := Hd.members
+  have hnl : m.name.length ≤ 200 := by
+    have := hnames m (List.mem_of_getElem? hm); unfold typed.maxNameLen at this; exact this
+  have hgetD : d.members.getD i ⟨go!"", go!"", go!""⟩ = m := by
+    rw [List.getD_eq_getElem?_getD, hm]; rfl
+  have hidmem : d.ids.getD i (W64 0) ∈ d.ids := by
+    rw [ids_getD d i m hm]; exact List.mem_of_getElem? (ids_getElem? d i m hm)
+  obtain ⟨Hpfxnd, -, -⟩ := idPfxsOf_ok d.ids Hd.idsLow.1 Hd.idsLow.2
+  have Hx : xsOf d.ids c.idx (idPfxOf (W16 (uint.Z (d.ids.getD i (W64 0))))) =
+      (c.idx (d.ids.getD i (W64 0))).slog :=
+    xsOf_at _ _ Hpfxnd _ hidmem
+  have hdd : (memberCfgD d i).DataDir' = memberDataDir m.name := by simp only [memberCfgD, memberDirCfg, hgetD]
+  unfold memberShareD memberPcRD memberPcR memberGenR memberDistFacts
+  rw [Hauth]
+  iintro Hshare Hfs Hgs
+  icases Hshare with ⟨%cret, %-, #Hcf, #Hpeers, Hslice, #Haddr, -⟩
+  unfold Net.fsStartResG
+  icases Hfs with ⟨#Hos, -, Htree⟩
+  imod (compWalAreas_upd (hG := hG) ⟨etcdDistGF_allG⟩ etcdFsExts_sat etcdFsExts_satL etcdFsExts_satM
+    (extLocal Fs.fsExt σ.world) Hσ.1 [memberDataDir m.name] (List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩)
+    Hσ.2 (fun dd hdd => by
+      rw [List.mem_singleton.1 hdd]
+      exact dirFits_srvWalDirOf_memberDataDir m.name hnl) hrb) $$ Hos Htree with Hareas
+  icases BigSepL.bigSepL_cons.1 $$ Hareas with ⟨Hwa, -⟩
+  iunfold memberAreasFresh0 at Hwa
+  icases Hwa with ⟨%a, %hrR, Hfa, %jd, %hn, %hp, Hdd⟩
+  obtain ⟨hdR, hrne, hca, -, he, hs⟩ := hp
+  icases walAreaFreshA_facts a _ $$ Hfa with ⟨%hfa, Hfa⟩
+  obtain ⟨hdir, hin, -, -⟩ := hfa
+  icases compWalNone_of_freshA a _ $$ Hfa with ⟨Hrc, #Hai, Hak, Htok⟩
+  have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
+  icases Hdd with ⟨-, -, -, Hpath, Hcp, Hnm⟩
+  ihave Hnm := osNames_walA a hext _ jd hn $$ Hnm
+  -- the slice
+  simp only [memberClD, memberClOf, memberIdD, clusterFactsOf, memberSliceOf]
+  iunfold etcdstart.memberSlice at Hslice
+  icases Hslice with ⟨⟨Hp, Hkf, ⟨#Hnbg, Hrs, Hv⟩, %γd, %hγd, Hsd⟩, Hw, ⟨Hst, Hcok, Hrev, Hreg⟩, Ht⟩
+  -- the lifecycles
+  imod (compLife_alloc (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) P.cl a.R a.r (memberDataDir m.name) γd γd)
+    with ⟨%N, %hN, Hw1, Hw2, Hdf, Hdc⟩
+  obtain ⟨hNR, -, hNdd, -, -⟩ := hN
+  ihave Hdi := compDataIdle_fresh (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) N.c P.cl jd hn (by rw [hNR, hNdd]; exact hdR) hs
+    he $$ Hnm
+  imodintro
+  isplitr []
+  · isplitr [Hgs]
+    · isplitl []
+      · iexact Hcf
+      iexists c.reg (d.ids.getD i (W64 0)), Perennial.EtcdGrove.Robust.MemberDur.fresh
+      simp only [compDisk, slotProto]
+      isplitl [Hrc Hak Htok Hpath Hcp Hw1 Hw2 Hdf Hdc Hdi Hp Hkf Hw Hst Hcok Hrev Ht]
+      · iunfold compDiskF
+        iexists N, a, WalAbs.none, DataAbs.empty, WalFresh.none, DbFresh.absent
+        isplitr
+        · ipureintro
+          refine And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_
+            (And.intro ?_ ?_))))))
+          · rw [hNdd, hdd]
+          · exact hWA _ a hrR (by rw [hdd]; exact hdir)
+          · exact hNR
+          · exact compGeo_intro N.c a (by rw [hNdd]; exact hrne) hrR hin (by rw [hNdd]; exact hca)
+              (by rw [hNdd]; exact dirFits_memberDataDir m.name hnl)
+          · rfl
+          · rfl
+          · intro md h; cases h
+          · simp [phaseOk]
+        iframe Hrc Hai Hw1 Hw2 Hdi Hdc Hdf
+        isplitl [Hp Hkf Hw Hst Hcok Hrev Ht]
+        · iunfold compRestF
+          iexists 0, xsOf d.ids c.idx (idPfxOf (W16 (uint.Z (d.ids.getD i (W64 0))))),
+            c.idx (d.ids.getD i (W64 0)), c.cok (d.ids.getD i (W64 0)), c.rev (d.ids.getD i (W64 0))
+          isplitr
+          · ipureintro; exact Hx
+          iframe Hp Hkf Hnbg Hw Hst Hcok Hrev
+          ileft; iexact Ht
+        ileft
+        iunfold compFirstRows
+        rw [hNdd]
+        iframe Hak Htok
+        iexists jd
+        iframe Hpath Hcp
+      · iunfold slotProtoF
+        iframe Hrs Hv Hreg
+        iexists γd
+        iframe Hsd
+        ipureintro; exact hγd
+    · iexact Hgs
+  · iframe Hpeers Haddr Hnbg
+
+end first
 
 end Robust
 end etcd_dist
