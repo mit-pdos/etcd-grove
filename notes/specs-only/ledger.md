@@ -29210,3 +29210,13 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   create-entry obligation and the `.opened → .moved` durable name come **from the fork's dir fsync (pending)**: exact Go
   line and hashes to follow. Nothing reverted; ties stay exact; no new work builds on `commitCreated`. SCAFFOLD's (E1) row
   and its DataRep definition-change note are marked accordingly.
+
+- **`compKBRows.law`: the registry `γm` untied to the client (H7-restcrash, 2026-12-09, coordinator-approved (b)).**
+  Law: `compKBRows.law C id P := ∀ L Dl Dc, P.cl.KBc Dl Dc ⊢ □ ∃ γm, compRestD C id γm Dc` (`CompLaws.lean`).
+  Defect: the `γm` it gives is unrelated to the `γm` that `bootRestartS` (MR9, `BootRestartComp.lean`) ties the data
+  client to by its premise `dataClAt cl γ γm` (`cl.RmC j = monoNatLbOwn γm (j+1)`, image certificate `srvImageM γ`): a
+  restart from the crash's `compRestD` at one `γm` cannot meet `dataClAt` at it (no injectivity of `monoNatLbOwn` in its
+  name to recover it). Evidence: MR9 check (H7-restcrash to the H7 lead, 2026-12-09); `dataClAt` at
+  `BootRestartComp.lean:102`. Change: `P.cl.KBc Dl Dc ⊢ □ ∃ γm, ⌜dataClAt P.cl C.γ γm⌝ ∗ compRestD C id γm Dc`;
+  `dataClAt` moves down, unchanged, to `RestartComp.lean` (which `CompLaws` imports; `BootRestartComp` imports it), and
+  the tie joins the law's SCAFFOLD rows. Owner of its discharge unchanged (M5, whoever instantiates `CompP.cl`).

@@ -429,6 +429,15 @@ abbrev bootFirstK.law
   ∀ R cfg U γ id N dir cs, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
     BtF R cfg U γ id N dir cs
 
+/-- **The data client at the member's names** (pure; the restart branch's premise): the client's image certificate is
+the member's `srvImageM γ`, its index reader `metaIdxOf`, and its removal fact the member's counter `γm` past the index
+(`snapRmM γm`), as `DataCl`'s fields document ("today's ...") and `CompLaws`' `dataImgRec_srvImageM` assumes. (Moved
+down from `BootRestartComp.lean`, unchanged, 2026-12-09: `compKBRows.law` ties its `γm` by it, ledger.) -/
+def dataClAt (cl : DataCl GF) (γ : SrvRaft) (γm : GName) : Prop :=
+  (∀ (j : w64) (Dj : backend.Data), cl.imgC j Dj = srvImageM γ j Dj) ∧
+    (∀ Dj : backend.Data, cl.idx Dj = uint.nat (bkImage.metaIdxOf Dj)) ∧
+    (∀ j : w64, cl.RmC j = monoNatLbOwn γm (uint.nat j + 1))
+
 end compK
 
 

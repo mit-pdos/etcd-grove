@@ -183,7 +183,9 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   (`D′`, `σ′`, `S′`) and the crashed generation's names (`ρo`, `γm`), not the birth's. They come per resource:
   - `compRestI` splits (`compRestI_split`, `CompRealize.lean`) into `compRestD` (the data rows) and `wal.crashImageR`;
   - the data rows ride the data store's client payload: `compKBRows.law P` (`CompLaws.lean`) is
-    `P.cl.KBc Dl Dc ⊢ □ ∃ γm, compRestD C id γm Dc`, used at the `KBc D D` that `dataCarry` keeps across the crash (D1);
+    `P.cl.KBc Dl Dc ⊢ □ ∃ γm, ⌜dataClAt P.cl C.γ γm⌝ ∗ compRestD C id γm Dc` (the tie `dataClAt`, (b), coordinator-approved
+    2026-12-09, ledger: the `γm` a restart's `bootRestartS` takes), used at the `KBc D D` that `dataCarry` keeps across the
+    crash (D1);
   - the S/σ row is `rnDurK_crash.law`'s post, through (c);
   - `memberInvR` is unchanged.
 

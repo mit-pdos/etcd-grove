@@ -106,11 +106,12 @@ abbrev compRP (Wc : WalA etcdDistGF → GName → GName → GName → WalAbs →
 payload on a backend's data gives, persistently, the image's data rows `compRestD` at that data, at some registry. A
 named law on the parameter `P`: discharging it is the running server's obligation (it keeps `KBc`'s image facts true
 at each backend commit; today `srvKBF` in `srvKeepInv`), owned by whoever instantiates `CompP.cl` (M5). `I_comp_crash`
-uses it at `KBc D D`, which `dataCarry` keeps across the crash (D1). -/
+uses it at `KBc D D`, which `dataCarry` keeps across the crash (D1). (b), coordinator-approved 2026-12-09 (ledger): at a
+registry `γm` the client is tied to (`dataClAt P.cl C.γ γm`), the one a restart's `bootRestartS` takes. -/
 abbrev compKBRows.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (Dl Dc : backend.Data),
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    P.cl.KBc Dl Dc ⊢ □ (∃ γm : GName, compRestD C id γm Dc)
+    P.cl.KBc Dl Dc ⊢ □ (∃ γm : GName, ⌜dataClAt P.cl C.γ γm⌝ ∗ compRestD C id γm Dc)
 
 /-- **The run's keep slot across a crash** (I_comp_crash (g), lead-approved 2026-12-09): the slot `P.srvK` at the
 stores' slot name `n.γs`, its token and the generation's `crashed` give what the crash law needs of the run:

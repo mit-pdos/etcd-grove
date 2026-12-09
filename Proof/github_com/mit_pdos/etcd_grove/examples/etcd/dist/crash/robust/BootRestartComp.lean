@@ -96,14 +96,6 @@ instance dataKBRev_persistent (cl : DataCl GF) (D : backend.Data) (i b : w64) :
     Persistent (dataKBRev (GF := GF) cl D i b) := by
   unfold dataKBRev; infer_instance
 
-/-- **The data client at the member's names** (pure; the restart branch's premise): the client's image certificate is
-the member's `srvImageM γ`, its index reader `metaIdxOf`, and its removal fact the member's counter `γm` past the index
-(`snapRmM γm`), as `DataCl`'s fields document ("today's ...") and `CompLaws`' `dataImgRec_srvImageM` assumes. -/
-def dataClAt (cl : DataCl GF) (γ : SrvRaft) (γm : GName) : Prop :=
-  (∀ (j : w64) (Dj : backend.Data), cl.imgC j Dj = srvImageM γ j Dj) ∧
-    (∀ Dj : backend.Data, cl.idx Dj = uint.nat (bkImage.metaIdxOf Dj)) ∧
-    (∀ j : w64, cl.RmC j = monoNatLbOwn γm (uint.nat j + 1))
-
 /-- **`dataImgRec.law` at the member's image certificate** (`CompLaws`' `dataImgRec_srvImageM`, at any `HeapGS`). -/
 theorem dataImgRec_of_srvImageM (cl : DataCl GF) (γ : SrvRaft)
     (hI : ∀ (j : w64) (Dj : backend.Data), cl.imgC j Dj = srvImageM γ j Dj)
