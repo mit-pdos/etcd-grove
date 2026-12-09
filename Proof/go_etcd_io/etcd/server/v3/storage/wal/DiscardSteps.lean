@@ -186,19 +186,19 @@ theorem walInvBody_discardU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : I
   exact ⟨hm, hmr.2.1, (cur_of_part hmr.1 hN1).trans hcur⟩
 
 /-- **U'** at a program step: the invariant opened (`notCrashed`), the WAL's presence read off the
-client's first update (opened and aborted at once), `walInvBody_discardU`. -/
+client's first update (opened and aborted at once, so its post `Pp` is any), `walInvBody_discardU`. -/
 theorem walInv_discardU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir nm tmp : GoString) (Wn : List GoString) (hT : NamesH) (ic : Nat)
-    (Q₁ : WalDur → IProp GF) (hin : InArea r dir nm) (htmp : ¬ walNameOk tmp) :
+    (Pp Q₁ : WalDur → IProp GF) (hin : InArea r dir nm) (htmp : ¬ walNameOk tmp) :
     ⊢ walInv (L := L) (W := W) C Mr R jr r -∗ osSharedInv (L := L) R -∗
       notCrashed (hC := L.goose_crashGS) -∗
       (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d }> @ walAuMask, ∅
-        <{ walDiskAtI (W := W) dir (ic + 1) { d with named := false }, COMM Q₁ d }>) -∗
+        <{ Pp d, COMM Q₁ d }>) -∗
       walUnlockedTok (W := W) -∗ walSplitFrag (W := W) Wn -∗
       osNames (L := L) jr (.only [tmp]) (DFrac.own 1) hT ={⊤}=∗
       notCrashed (hC := L.goose_crashGS) ∗
       (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d }> @ walAuMask, ∅
-        <{ walDiskAtI (W := W) dir (ic + 1) { d with named := false }, COMM Q₁ d }>) ∗
+        <{ Pp d, COMM Q₁ d }>) ∗
       ∃ (hC : NamesH) (J : Ino), walUnlockedTokX (W := W) ∗
         walNamesFragS (W := W) ⟨none, some dir, []⟩ ∗ walSplitFrag (W := W) (Wn.erase nm) ∗
         osNames (L := L) jr (.only [nm, tmp]) (DFrac.own (1 : Qp).half) hC ∗
@@ -208,11 +208,11 @@ theorem walInv_discardU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) 
   iapply walInv_step C Mr R jr r
     iprop(osSharedInv (L := L) R ∗
       (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d }> @ walAuMask, ∅
-        <{ walDiskAtI (W := W) dir (ic + 1) { d with named := false }, COMM Q₁ d }>) ∗
+        <{ Pp d, COMM Q₁ d }>) ∗
       walUnlockedTok (W := W) ∗ walSplitFrag (W := W) Wn ∗
       osNames (L := L) jr (.only [tmp]) (DFrac.own 1) hT)
     iprop((AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d }> @ walAuMask, ∅
-        <{ walDiskAtI (W := W) dir (ic + 1) { d with named := false }, COMM Q₁ d }>) ∗
+        <{ Pp d, COMM Q₁ d }>) ∗
       ∃ (hC : NamesH) (J : Ino), walUnlockedTokX (W := W) ∗
         walNamesFragS (W := W) ⟨none, some dir, []⟩ ∗ walSplitFrag (W := W) (Wn.erase nm) ∗
         osNames (L := L) jr (.only [nm, tmp]) (DFrac.own (1 : Qp).half) hC ∗

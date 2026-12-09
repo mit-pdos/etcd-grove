@@ -262,10 +262,10 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemO
   [GoGlobalContext] [go.BasicIntoValInj]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [W : WalGS GF]
 
-/-- The client's first update (`wal.Discard.spec`'s `AU₁`; its commit given `walCleanI dir (ic + 1)`, hNS H7 F2). -/
+/-- The client's first update (`wal.Discard.spec`'s `AU₁`; its post holds `walCleanI dir (ic + 1)`, hNS H7 F2, F2′). -/
 abbrev discAU₁ (dir : GoString) (ic : Nat) (Q₁ : WalDur → IProp GF) : IProp GF :=
   iprop(AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d }> @ walAuMask, ∅
-    <{ walDiskAtI (W := W) dir (ic + 1) { d with named := false }, COMM walCleanI (W := W) dir (ic + 1) -∗ Q₁ d }>)
+    <{ walDiskAtI (W := W) dir (ic + 1) { d with named := false } ∗ walCleanI (W := W) dir (ic + 1), COMM Q₁ d }>)
 
 /-- What the rename's update holds: the pin and the client's first update. -/
 def discP (dir : GoString) (N : NameSet) (h : NamesH) (jr : Ino) (ic : Nat) (Q₁ : WalDur → IProp GF) :
@@ -449,13 +449,15 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
       isimp only [tforall_nil, Std.Tele.app, ULift.down] at Hco
       have hws : (unnameS s dir).wal = <[dir := { ds with named := false }]> s.wal := unnameS_wal hsd
       imod Hco $$ [HM HI1] with HQ
-      · iexists (unnameS s dir).wal, <[dir := incOf I dir + 1]> I
-        iframe HM HI1
-        ipureintro
-        refine ⟨?_, ?_⟩
-        · rw [hws, GMap.lookup_insert_eq]
-          exact walDurLe_unname (walDurLe_trans hd01 hd1s)
-        · rw [incOf_bump]; simp [hI1]
+      · isplitl [HM HI1]
+        · iexists (unnameS s dir).wal, <[dir := incOf I dir + 1]> I
+          iframe HM HI1
+          ipureintro
+          refine ⟨?_, ?_⟩
+          · rw [hws, GMap.lookup_insert_eq]
+            exact walDurLe_unname (walDurLe_trans hd01 hd1s)
+          · rw [incOf_bump]; simp [hI1]
+        iexact Hcln1'
       -- the claims logged, the invariant at the unnamed state
       have hin' : InArea s.area dir nm := by rw [Har]; exact hin
       have hin'' : InArea (unnameS s dir).area dir nm := by rw [unnameS_area]; exact hin'
@@ -547,7 +549,7 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
       · iapply Hu $$ %(<[dir := incOf I dir + 1]> I) [HI2] Hu4 Htf
         unfold walIncQ; iexact HI2
       isplitl [HQ]
-      · iexists d0; iapply HQ; iexact Hcln1'
+      · iexists d0; iexact HQ
       rw [← hlj, ← hk]
       iexact Hkey
 

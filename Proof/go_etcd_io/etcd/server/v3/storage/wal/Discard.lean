@@ -202,7 +202,8 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     iapply wp_notCrashed_acc _ _ rfl
     iintro Hnc
     imod walInv_discardU walCodec Mr R jr r (child r nm) nm (tmpName nm) Wn hT1 ic
-      (fun d => iprop(walCleanI (W := W) (child r nm) (ic + 1) -∗ Q₁ d)) hin htn
+      (fun d => iprop(walDiskAtI (W := W) (child r nm) (ic + 1) { d with named := false } ∗
+        walCleanI (W := W) (child r nm) (ic + 1))) Q₁ hin htn
       $$ Hinv Hsi Hnc Hau1 Hu Hsf Ht
       with ⟨Hnc, Hau1, %hC, %J, Hu, Hnf, Hsf, HC, %hU⟩
     obtain ⟨hnmW, hCt, hJ⟩ := hU

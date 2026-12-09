@@ -246,6 +246,22 @@ One entry per defect, newest first, in this format:
 - **Decision.** F2 (coordinator-E #84 7533402654 (a)). Alternative F2' (a `walNoSaveF0` arm without `walCleanI`) not taken.
   The added pre `walCleanI dir ic`: OK (coordinator-E #84 7533990164). Built at `c156c81032` (full build green,
   `--check`: the approved 37 and the `http.urlHostOk` opaque's removal), merged into H7.
+- **Amendment F2′: the clean fact in `AU₁`'s post** (n4b, 2026-12-09; decided, coordinator-E #84 7544113385).
+  - **Defect.** F2 gives `walCleanI dir (ic+1)` as the argument of `AU₁`'s commit wand, so a client learns it only after
+    committing. Bootstrap's step 8 serves `AU₁` from the WAL row's lend (`walLentI`, `SrvKeep.lean`): the update is
+    plain, so the slot cannot be opened (no `notCrashed`), and the lend invariant must be closed at the commit. Its left
+    arm needs `⌜o = none⌝ ∨ walCleanI dir i` at the new state `(ic+1, some d')`. `walOptLe none (some _)` is false, so
+    the content cannot be weakened to `none`. With F2's text, step 8 is unprovable.
+  - **After.** `… <{ walDiskAtI dir (ic+1) {d with named := false} ∗ walCleanI dir (ic+1), COMM Q₁ d }>`, at both
+    occurrences (the pre and the error post).
+  - **Proof.** The fact is minted before the commit (`DiscardR.lean`, `walTailsRes_mintClean`), so it is framed into the
+    post. `walInv_discardU` (`DiscardSteps.lean`) only aborts `AU₁`, so it is now generic in the post (`Pp`).
+  - **Callers.** No client calls `wal.Discard.spec`. It is used only by `wal.Discard.wp_proof` and the wal `Link`'s
+    `wal.wp_Discard`; `DiscardCrash.lean` names it only in its header. etcdserver, dist, etcdstart, the restart path,
+    tests and the parts have no use. Its only future client is bootstrap's step 8 (H7), which needs the fact in the post.
+  - **Reach.** None of the 202 roots (`logs/h7/n4b/walk13.log`): no axiom, no theorem-A definition, no
+    TopLevelRobustness spec. The WAL package's interface is regenerated.
+  - **Decision.** F2′ approved (coordinator-E #84 7544113385).
 
 ## 2026-12-08: hNS H7 composition: F3, `[backend.FsNoErrAll]` on `bootstrap.firstK.law`, N7 (decided, coordinator-E #84 7533402654 (a))
 
