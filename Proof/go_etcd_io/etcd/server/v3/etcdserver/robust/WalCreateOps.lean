@@ -4,12 +4,13 @@
 (`walFreshK`) serves `wal.Create.specSrv`'s two client updates, the pieces staying in the store and lent around `Create`
 (H7's ruling, 2026-12-09, with P-C6 point 1: the area's crash token stays in the fresh arm until `Create`'s end):
 
-- `walBootFC`: a first start's store, at the **checked** phase (`walRWF … .none (some (i, true, ic))`): the WAL directory
-  at an incarnation `i` with no WAL or `Exist`'s `false` view (`wal.ExistFalseOk`). Code's quarter of `γk` is its
-  `ExistFalseOk` evidence (option (2), H7's ruling: code cannot name the store's view, so the evidence is a pin).
+- The **checked** phase (`walRWF … w (some (i, true, ic))`, `walCheckedW`): the WAL directory at an incarnation `i`
+  with no WAL or `Exist`'s `false` view (`wal.ExistFalseOk`), committed by `Exist`'s update (`walFreshExist`,
+  `WalFreshOps.lean`). Code's quarter of `γk` is its `ExistFalseOk` evidence (option (2), H7's ruling: code cannot
+  name the store's view, so the evidence is a pin).
 - `walStoreF_rename`: from the checked phase, the rename's update `walCreateX` (served from the store at the `os` step),
   committing the **renamed** phase (`walRWF … (.made md [] 0) (some (i, false, (id, cid)))`, the fresh WAL `walDurFresh`
-  at `i` in the store) and the client's payload update `Q .none ==∗ Q (.made md [] 0)`.
+  at `i` in the store) and the client's payload update `Q w0 ==∗ Q (.made md [] 0)`.
 - `walStoreF_createEnd`: from the renamed phase, the end update's `AU` (lent the fresh WAL's disk fragment, given the
   opened WAL's history `walHistH h [] true` at the commit), which moves the store from the fresh arm to the open arm at
   `h` with its history lent (`walLentAt h md 0`), shoots the one-shot at `h` with code's half and the store's, lends the
@@ -52,7 +53,7 @@ theorem walFreshPin_true (a : WalA GF) (i : Nat) (ic : w64 × w64) (w : WalAbs) 
     walFreshPin a i true ic w ⊣⊢
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗
-        ⌜walCheckedW w o ∧ wal.ExistFalseOk o ∧ ∀ d, o = some d → walNoSaveD d⌝ ∗
+        ⌜walCheckedW w o ∧ wal.ExistFalseOk o ∧ (∀ d, o = some d → walNoSaveD d) ∧ (ic.1 = W64 1 → o ≠ none)⌝ ∗
         (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i))) := by
   unfold walFreshPin; exact .rfl
 
@@ -90,51 +91,6 @@ theorem walClosedK_fresh (a : WalA GF) (iw : Nat) (Hs : WalHist) (dr : Bool) (ic
       subst h0
       have hl := congrArg List.length hH
       cases dr <;> simp [walRestartHist, walNeedsDrop, walNeedsDropFrom] at hl
-
-/-- **A first start's store at the checked phase** (any mask): the WAL directory's fragment at an incarnation `i` with no
-WAL or `Exist`'s `false` view (nothing saved, clean if any; a first start's `walAbsent` is `o = none`), the area's crash
-token and the store's payload at `none` give the store in its fresh arm, pinned at `(i, true, ic)` (`ic` any), and
-code's witness `walRWF … .none (some (i, true, ic))`. -/
-theorem walBootFC (a : WalA GF) (Q : WalAbs → IProp GF) (tok : IProp GF) (E : CoPset) (i : Nat) (o : Option WalDur)
-    (ic : w64 × w64) (ho : wal.ExistFalseOk o ∧ ∀ d, o = some d → walNoSaveD d) :
-    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-     iprop(WalFs.walDirIsI a.dir i o ∗ (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i))) ∗
-      WalFs.walCrashTok (W := a.W) ∗ Q .none ⊢ |={E}=> ∃ (γw γk γhw : GName),
-      walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ Q w)) tok ∗
-      walRWF γw γk γhw .none (some (i, true, ic)) := by
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iintro ⟨⟨Hd, Hcl⟩, Ht, HQ⟩
-  imod ghostVar_alloc (GF := GF) WalAbs.none with ⟨%γw, Hw⟩
-  imod ghostVar_alloc (GF := GF) ((i, [], true, ic) : Nat × WalHist × Bool × (w64 × w64)) with ⟨%γk, Hk⟩
-  imod walHdl_alloc (GF := GF) with ⟨%γhw, Hp1, Hp2⟩
-  icases (ghostVar_split_half γw 1 _).1 $$ Hw with ⟨Hw1, Hw2⟩
-  icases (ghostVar_split_half γk 1 _).1 $$ Hk with ⟨Hk2, Hk⟩
-  icases (ghostVar_split_half γk (1 : Qp).half _).1 $$ Hk with ⟨Hk4, Hkc⟩
-  imod inv_alloc walStoreN E iprop((∃ w : WalAbs, ghostVar γw (1 : Qp).half w ∗
-      iprop(walRepR a γk γhw w ∗ Q w)) ∨ crashed ∗ tok) $$ [Hw1 Hk2 Hk4 Hd Hcl Hp1 HQ Ht] with Hinv
-  · inext; ileft; iexists WalAbs.none
-    iframe Hw1 HQ
-    unfold walRepR
-    iright; iright
-    unfold walFreshK
-    iexists WalFresh.none
-    iframe Hp1 Ht
-    isplitr
-    · ipureintro; rfl
-    iright; ileft
-    iexists i, true, ic
-    iframe Hk2 Hk4
-    iapply (walFreshPin_true a i ic .none).2
-    iexists o
-    iframe Hd Hcl
-    ipureintro; exact ⟨Or.inl rfl, ho⟩
-  imodintro
-  iexists γw, γk, γhw
-  unfold walStore
-  iframe Hinv
-  iapply (walRWF_some γw γk γhw .none i true ic).2
-  iframe Hw2 Hp2 Hkc
-  ipureintro; exact ⟨.none, rfl⟩
 
 /-- **`wal.Create`'s rename, served from the store** (`walCreateX`, the `osAUncX` `wal.Create.specSrv` takes): from code's
 checked witness and the client's payload update, the rename commits the renamed phase: the store's fresh arm at the
