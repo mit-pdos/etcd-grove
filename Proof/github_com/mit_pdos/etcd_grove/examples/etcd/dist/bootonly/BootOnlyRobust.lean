@@ -631,7 +631,6 @@ theorem etcdBootOnly_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     (fun _ c i => I_slotD c d boot i (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
     (fun c i hok => I_slot_laws c d boot i _ _ hok Hd Hcls Henv Hfips hb
       (memberFirst_of_share_law_holds Hd Hcls.1 hb c boot i) (hcrash boot c i)
-      (fun L => memberGen_boot_law_holds (hG := ⟨G, atCtx L⟩) _ _ _)
       (fun L => _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange (hG := ⟨G, atCtx L⟩))
       (hNSF i) (hNSC i) (fun L => hBK L) hCrashC)
 

@@ -20,9 +20,10 @@ its laws from today's laws, and the bridge back to theorem A.
 * Laws: (1) `first` from `memberFirst_of_share.law`, (3) `crash` from `memberKeepS_of_srvKeepInv` and today's crash
   law `memberGen_crash.law` (at `memberKeepS`, which A's `hcrash` is: P6 from `hF0e`, `hR` and the proved
   F/FTP/backend laws), (5) `restCrash` from the same crash law at `memberKeepS`'s pre-boot arm: **proved** over those
-  laws. (2) `boot`: proved (`slot_boot`, per arm). (4) `newServer`: `sorry`, code-level, with what of today's discharges it.
+  laws. (2) `boot`: proved (`slot_boot`, per arm). (4) `newServer`: proved (`SlotNewServer.lean`, per arm: today's
+  `NewServer` step past the slot's closing).
 * `etcdBootCOff_viaSlot`: theorem A's statement, proved by `etcdBootCOff_R` at `I_slot` and `I_slot_laws` (so A's
-  hypotheses are exactly what the interface's laws need of today's slot, plus the two `sorry`s).
+  hypotheses are exactly what the interface's laws need of today's slot; no `sorry`).
 
 Findings (R1-R4) are in `SCAFFOLD.md`'s section "Item 6".
 -/
@@ -30,6 +31,8 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.ThmA
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotNewServerF
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotNewServerC
 
 @[expose] public section
 
@@ -666,20 +669,17 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       iExactEq Hkinv; rfl
 
 /-- **(2) boot, proved** (`slot_boot` at member `i`), its marshalling from `wp_MarshalBoot` and the bootstrap log's
-wire facts (`bootMarshal_of_spec`). `hboot` is no longer used (P3's boot inlined per arm in `slot_boot`); kept until
-the merge with `I_slot_newServer`'s branch. -/
+wire facts (`bootMarshal_of_spec`). (P3's boot is inlined per arm in `slot_boot`.) -/
 theorem I_slot_boot (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (Hcok : memberClOk (memberClD c d boot)) (Hbf : BootFacts d boot)
-    (_hboot : ∀ L : GooseLocalGS etcdDistGF, memberGen_boot.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-      (memberClD c d boot) (memberCfgD d i) (memberIdD d i))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
     MemberDiskI.boot.law (I_slotD c d boot i KeepB KeepBc) (memberClD c d boot) (memberIdD d i) :=
   slot_boot (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc Hcok
     (fun L => bootMarshal_of_spec (hG := ⟨G, atCtx L⟩) (wp_MarshalBoot L) _ _ _ Hbf.wire)
 
-/-- **(4) newServer: `sorry` (code-level).** What discharges it, today's `NewServer` step past the slot's closing
+/-- **(4) newServer, proved** (`SlotNewServer.lean`, per arm). What discharges it, today's `NewServer` step past the slot's closing
 (`member_crash_boot`, both arms): a fresh lessor name and its slot (`lessorSlot_allocH`), fresh auth names
 (`auth.namesFresh_alloc`), `bootstrap`'s contract (first start: `bootPremiseDistK_of_firstK` from `hBK`; restart:
 `hCrashC` with `crashLawFacts_dist`), `NewServer` by `hNSF` (`.fresh`) or `hNSC` (`.crashed`) at `code`'s custody,
@@ -707,10 +707,24 @@ theorem I_slot_newServer (c : ClusterNames) (d : Deployment) (boot : List LogEnt
     (hCrashC : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
     MemberDiskI.newServer.law (I_slotD c d boot i KeepB KeepBc) c d boot i := by
-  sorry
+  intro L γm ds cv lg hL h3 HEnvOff
+  iintro #Hpk #Hzlg #Hcfg #Hdf #Hcfe Hcode
+  simp only [I_slotD, I_slot]
+  iunfold slotCode at Hcode
+  icases Hcode with ⟨%r, %γph, %γt, %kr, %dsd, %ρ, %E₀, %Hp, Hmd, #Hsrl, Hids, Hkvm⟩
+  obtain ⟨Hdsd, Hnm, Hmode, hraft, hau⟩ := Hp
+  cases ds <;> cases dsd <;> simp only [slotDirOf] at Hdsd
+  · -- a first start: `code` at the cluster's contexts (`memberClD`'s, `distCtxs d`: `memberClOf` is not reducible)
+    rw [show (memberClD c d boot).ctxs = distCtxs d from rfl] at Hdsd
+    subst Hdsd
+    iapply (slotNS_fresh c d boot i KeepB KeepBc Hcok Hγb Hd Hcls Hbf Henv Hfips hb hNSF hBK L cv lg r γph γt kr ρ E₀
+      hL h3 HEnvOff Hnm hraft hau) $$ Hpk Hzlg Hcfg Hdf Hmd Hsrl Hids Hkvm
+  · -- a crash image
+    iapply (slotNS_crashed c d boot i KeepB KeepBc Hcok Hγb Hd Hcls Hbf Henv Hfips hb hNSC hCrashC L cv lg r γph γt kr ρ
+      E₀ _ hL h3 HEnvOff Hnm Hmode hraft hau) $$ Hpk Hzlg Hcfg Hdf Hmd Hsrl Hids Hkvm
 
-/-- **`I_slot`'s laws** from today's: (1), (3), (5) proved over `memberFirst_of_share.law` and the crash law; (2), (4)
-the two `sorry`s above, over the hypotheses that discharge them. -/
+/-- **`I_slot`'s laws** from today's: (1), (3), (5) over `memberFirst_of_share.law` and the crash law; (2) over
+`wp_MarshalBoot` and the bootstrap log's facts; (4) over `hNSF`, `hNSC`, `hBK`, `hCrashC` and A's deployment facts. -/
 theorem I_slot_laws (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (hok : MemberDiskI.StartOk c d boot)
@@ -719,8 +733,6 @@ theorem I_slot_laws (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hFirst : memberFirst_of_share.law c d boot i)
     (hcrash : slotCrashLaw c d boot i KeepB KeepBc)
-    (hboot : ∀ L : GooseLocalGS etcdDistGF, memberGen_boot.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-      (memberClD c d boot) (memberCfgD d i) (memberIdD d i))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hNSF : ∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ctxs : List (List w8)),
@@ -739,7 +751,7 @@ theorem I_slot_laws (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
     MemberDiskI.Laws (I_slotD c d boot i KeepB KeepBc) c d boot i where
   first := I_slot_first c d boot i KeepB KeepBc hFirst
-  boot := I_slot_boot c d boot i KeepB KeepBc hok.1 hok.2.2 hboot wp_MarshalBoot
+  boot := I_slot_boot c d boot i KeepB KeepBc hok.1 hok.2.2 wp_MarshalBoot
   crash := I_slot_crash c d boot i KeepB KeepBc hcrash
   restCrash := I_slot_restCrash c d boot i KeepB KeepBc hcrash
   newServer := I_slot_newServer c d boot i KeepB KeepBc hok.1 hok.2.1 Hd Hcls hok.2.2 Henv Hfips hb hNSF hNSC hBK
@@ -761,8 +773,8 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 set_option maxHeartbeats 1600000 in
 /-- **The bridge: theorem A from `etcdBootCOff_R` at `I_slot`** (theorem A's statement, `etcdBootCOff_holds`'s, word
 for word): its hypotheses are what `I_slot_laws` takes of today's pieces. `hcrash` is A's own (P6 from `hF0e`, `hR` and
-the proved F/FTP/backend laws); (1) from the proved `memberFirst_of_share_law_holds`; (2) over the proved
-`memberGen_boot_law_holds` and lean's `wp_MarshalBootConfChange`; (4) over `hNSF`, `hNSC`, `hBK`, `hCrashC`. -/
+the proved F/FTP/backend laws); (1) from the proved `memberFirst_of_share_law_holds`; (2) over lean's
+`wp_MarshalBootConfChange`; (4) over `hNSF`, `hNSC`, `hBK`, `hCrashC` and A's `Hd`, `Hcls`, `Hfips`, `Hp`'s `EtcdEnv`. -/
 theorem etcdBootCOff_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -835,7 +847,6 @@ theorem etcdBootCOff_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     (fun _ boot c i => I_slotD c d boot i (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
     (fun boot c i hok => I_slot_laws c d boot i _ _ hok Hd Hcls Henv Hfips hb
       (memberFirst_of_share_law_holds Hd Hcls.1 hb c boot i) (hcrash boot c i)
-      (fun L => memberGen_boot_law_holds (hG := ⟨G, atCtx L⟩) _ _ _)
       (fun L => _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange (hG := ⟨G, atCtx L⟩))
       (hNSF i) (hNSC i) (fun L => hBK L) hCrashC)
     hServe
