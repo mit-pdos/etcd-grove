@@ -35,13 +35,15 @@ variable [raftpb_sem : go_etcd_io.raft.v3.raftpb.Assumptions]
 include walpb_sem raftpb_sem
 
 /-- **What `openWALFromSnapshot` leaves of the store** (beyond the plain post): the handle `h` chosen, the store at
-`walRep h` and the caller's half at the dropped abstract state, `wal.restartOkL` at `h`. -/
+`walRep h` (its born arm lent, decision (c)) and the caller's half at the dropped abstract state, the reopened WAL's
+history `walHistH` (returned to the caller, which hands it to raft: `newRaftNode`'s durability invariant), and
+`wal.restartOkL` at `h`. -/
 def walOpenPost (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (γw γhw : GName)
     (tok : IProp GF) (o : WalRPh) (md : WalMeta) (w : Loc) : IProp GF :=
   iprop(∃ (h : WalH GF) (σ : StorContents), walHdlS γhw h ∗
     ⌜h.toWalA = a ∧ h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2 ∧ walRead o.Hs = some σ⌝ ∗
     walStore (L := hG.goose_localGS) walStoreN γw (walRep h) tok ∗ ghostVar γw (1 : Qp).half o.drop.w ∗
-    wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs)
+    walHistH h (walRestartHist o.Hs) true ∗ wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs)
 
 /-- **The handle step for the composites** (`walStoreR_handle` at the dropped phase, in the shape
 `openWALFromSnapshot.wp_filesLentG`'s `hstep` takes). -/
@@ -74,13 +76,13 @@ theorem walStoreR_openStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG 
     subst this; exact hrf
   iintro ⟨⟨#Hst, #Hsy0⟩, Hw, Hnc, Hwf, Hpur, #Hsy, Hlen, #Hao, Hcp, Hpath, Hres⟩
   imod walStoreR_handle hStep cfg a γw γk γhw tok o.drop md c _ m w qp ⊤ ho' rfl CoPset.subseteq_top hdir hrf'
-    $$ [Hw Hnc Hwf Hpur Hlen Hcp Hpath Hres] with ⟨Hnc, %h, %σ', #HS, %hh, Hst', Hg, Hok, Hcp, Hpath, Hres⟩
+    $$ [Hw Hnc Hwf Hpur Hlen Hcp Hpath Hres] with ⟨Hnc, %h, %σ', #HS, %hh, Hst', Hg, HH, Hok, Hcp, Hpath, Hres⟩
   · iframe Hst Hsy0 Hw Hnc Hwf Hpur Hsy Hlen Hao Hcp Hpath Hres
   imodintro
   iframe Hnc Hcp Hpath Hres
   unfold walOpenPost
   iexists h, σ'
-  iframe HS Hst' Hg Hok
+  iframe HS Hst' Hg HH Hok
   ipureintro; exact hh
 
 /-- **`openWALFromSnapshot(cfg, snapshot)` over the restart's store** (B4-R's lent form generalized,
