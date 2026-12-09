@@ -254,17 +254,17 @@ generation) the persistent `walPendG γpn`; before it the exclusive `walNoPendG 
 two halves (W1, coordinator-approved 2026-12-09): the store keeps one, and the other is the store's or lent to the data
 store's removal window (`walPendLent`; DataRep's `.first` arm holds it from `removeBackendDurably`'s unlink to its
 return). -/
-def compPendK (γpn : GName) : WalFresh → IProp GF
+def compPendK (γpn γwt : GName) : WalFresh → IProp GF
   | .pending _ => Perennial.EtcdGrove.Robust.walPendG γpn
   | _ => iprop(Perennial.EtcdGrove.Robust.walNoPendH γpn ∗
-      (Perennial.EtcdGrove.Robust.walNoPendH γpn ∨ Perennial.EtcdGrove.Robust.walPendLent γpn))
+      (Perennial.EtcdGrove.Robust.walNoPendH γpn ∨ Perennial.EtcdGrove.Robust.walPendLent γwt))
 
-instance compPendK_timeless (γpn : GName) (k : WalFresh) : Timeless (compPendK (GF := GF) γpn k) := by
+instance compPendK_timeless (γpn γwt : GName) (k : WalFresh) : Timeless (compPendK (GF := GF) γpn γwt k) := by
   cases k <;> unfold compPendK <;> infer_instance
 
 /-- **The not-written mark as the store's pending mark at a not-pending phase**, both halves the store's. -/
-theorem compPendK_noPend (γpn : GName) (k : WalFresh) (hk : ∀ md, k ≠ .pending md) :
-    Perennial.EtcdGrove.Robust.walNoPendG (GF := GF) γpn ⊢ compPendK γpn k := by
+theorem compPendK_noPend (γpn γwt : GName) (k : WalFresh) (hk : ∀ md, k ≠ .pending md) :
+    Perennial.EtcdGrove.Robust.walNoPendG (GF := GF) γpn ⊢ compPendK γpn γwt k := by
   iintro H
   icases Perennial.EtcdGrove.Robust.walNoPendG_halves γpn $$ H with ⟨H1, H2⟩
   cases k with
@@ -280,46 +280,93 @@ theorem compPendK_noPend (γpn : GName) (k : WalFresh) (hk : ∀ md, k ≠ .pend
     · iexact H1
     · ileft; iexact H2
 
+/-- (W1 rev., H7-d11 2026-12-09) **The store lends its second half** (at `removeBackendDurably`'s unlink): at a phase
+not pending, the data store's window token refutes the store's `walPendLent` arm (`token_exclusive`), so the second half
+is the store's; it goes to the window and the token to the store. -/
+theorem compPendK_lend (γpn γwt : GName) (k : WalFresh) (hk : ∀ md, k ≠ .pending md) :
+    compPendK (GF := GF) γpn γwt k ∗ token γwt ⊢ compPendK γpn γwt k ∗ Perennial.EtcdGrove.Robust.walNoPendH γpn := by
+  have h : compPendK (GF := GF) γpn γwt k = iprop(Perennial.EtcdGrove.Robust.walNoPendH γpn ∗
+      (Perennial.EtcdGrove.Robust.walNoPendH γpn ∨ Perennial.EtcdGrove.Robust.walPendLent γwt)) := by
+    cases k with
+    | pending md => exact absurd rfl (hk md)
+    | _ => rfl
+  rw [h]
+  iintro ⟨⟨H1, (H2 | Hl)⟩, Ht⟩
+  · isplitl [H1 Ht]
+    · isplitl [H1]
+      · iexact H1
+      · iright; unfold Perennial.EtcdGrove.Robust.walPendLent; iexact Ht
+    · iexact H2
+  · iexfalso
+    unfold Perennial.EtcdGrove.Robust.walPendLent
+    iapply token_exclusive γwt $$ Hl Ht
+
+/-- (W1 rev., H7-d11 2026-12-09) **The window returns the lent half** (at the removal's return): the store's second
+arm is its `walPendLent` (three halves of `walNoPendG` are refuted), which gives the token back to the data store. -/
+theorem compPendK_return (γpn γwt : GName) (k : WalFresh) (hk : ∀ md, k ≠ .pending md) :
+    compPendK (GF := GF) γpn γwt k ∗ Perennial.EtcdGrove.Robust.walNoPendH γpn ⊢ compPendK γpn γwt k ∗ token γwt := by
+  have h : compPendK (GF := GF) γpn γwt k = iprop(Perennial.EtcdGrove.Robust.walNoPendH γpn ∗
+      (Perennial.EtcdGrove.Robust.walNoPendH γpn ∨ Perennial.EtcdGrove.Robust.walPendLent γwt)) := by
+    cases k with
+    | pending md => exact absurd rfl (hk md)
+    | _ => rfl
+  rw [h]
+  iintro ⟨⟨H1, (H2 | Hl)⟩, H3⟩
+  · iexfalso
+    ihave H := Perennial.EtcdGrove.Robust.walNoPendH_join γpn $$ [H1 H2]
+    · isplitl [H1]
+      · iexact H1
+      · iexact H2
+    iapply Perennial.EtcdGrove.Robust.walNoPendH_noPend γpn
+    isplitl [H3]
+    · iexact H3
+    · iexact H
+  · isplitl [H1 H3]
+    · isplitl [H1]
+      · iexact H1
+      · ileft; iexact H3
+    · unfold Perennial.EtcdGrove.Robust.walPendLent; iexact Hl
+
 /-- **The store's lifecycle half, not born** (this generation's): the member's lifecycle half at the store's phase
 `w.fresh?`, the generation's not-born mark `walUnbornG γbn` (exclusive; the birth spends it, `walFresh_birth`) and its
 pending mark at the phase (`compPendK`: `walPendG γpn` once the first `Save` is written). -/
-def compWalLifeU (γwf γbn γpn : GName) (w : WalAbs) : IProp GF :=
+def compWalLifeU (γwf γbn γpn γwt : GName) (w : WalAbs) : IProp GF :=
   iprop(∃ k : WalFresh, ⌜w.fresh? = some k⌝ ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ∗
-    Perennial.EtcdGrove.Robust.walUnbornG γbn ∗ compPendK γpn k)
+    Perennial.EtcdGrove.Robust.walUnbornG γbn ∗ compPendK γpn γwt k)
 
 /-- **The WAL store's lifecycle half against its abstract state** (I_comp_crash (b), lead-approved 2026-12-09): the
 store's half of `walFresh` at the phase `w.fresh?` names, or, once born, the persistent `walSaved`. It rides the WAL
 store's representation in `keep`/`code` (`walRepR … w ∗ compWalLife γwf w`), so an update of the store's `w` that moves
 the phase (`Create`, the first `Save`'s write, its sync: n4b's ops) moves this half in the same update (`walFresh_update`,
 `walFresh_birth`), and a crash reads the member's lifecycle off the store's state. -/
-def compWalLife (γwf γbn γpn : GName) (w : WalAbs) : IProp GF :=
-  iprop(compWalLifeU γwf γbn γpn w ∨
+def compWalLife (γwf γbn γpn γwt : GName) (w : WalAbs) : IProp GF :=
+  iprop(compWalLifeU γwf γbn γpn γwt w ∨
     (∃ md : WalMeta, ⌜w.born⌝ ∗ walSaved γwf md ∗ Perennial.EtcdGrove.Robust.walBornG γbn))
 
-instance compWalLifeU_timeless (γwf γbn γpn : GName) (w : WalAbs) :
-    Timeless (compWalLifeU (GF := GF) γwf γbn γpn w) := by
+instance compWalLifeU_timeless (γwf γbn γpn γwt : GName) (w : WalAbs) :
+    Timeless (compWalLifeU (GF := GF) γwf γbn γpn γwt w) := by
   unfold compWalLifeU Perennial.EtcdGrove.Robust.walFresh Perennial.EtcdGrove.Robust.walUnbornG; infer_instance
 
-instance compWalLife_timeless (γwf γbn γpn : GName) (w : WalAbs) :
-    Timeless (compWalLife (GF := GF) γwf γbn γpn w) := by
+instance compWalLife_timeless (γwf γbn γpn γwt : GName) (w : WalAbs) :
+    Timeless (compWalLife (GF := GF) γwf γbn γpn γwt w) := by
   unfold compWalLife walSaved Perennial.EtcdGrove.Robust.walBornG; infer_instance
 
 /-- **The generation's birth mark refutes the not-born arm** (walBornG's exclusivity at `compWalLife`). -/
-theorem compWalLifeU_born (γwf γbn γpn : GName) (w : WalAbs) :
-    Perennial.EtcdGrove.Robust.walBornG (GF := GF) γbn ∗ compWalLifeU γwf γbn γpn w ⊢ False := by
+theorem compWalLifeU_born (γwf γbn γpn γwt : GName) (w : WalAbs) :
+    Perennial.EtcdGrove.Robust.walBornG (GF := GF) γbn ∗ compWalLifeU γwf γbn γpn γwt w ⊢ False := by
   unfold compWalLifeU
   iintro ⟨#Hb, ⟨%k, -, -, Hu, -⟩⟩
   iapply Perennial.EtcdGrove.Robust.walBornG_unborn γbn $$ [Hu]
   iframe Hb Hu
 
 /-- **Under the generation's birth mark, the store's lifecycle half is its born arm.** -/
-theorem compWalLife_born (γwf γbn γpn : GName) (w : WalAbs) :
-    Perennial.EtcdGrove.Robust.walBornG (GF := GF) γbn ∗ compWalLife γwf γbn γpn w ⊢
+theorem compWalLife_born (γwf γbn γpn γwt : GName) (w : WalAbs) :
+    Perennial.EtcdGrove.Robust.walBornG (GF := GF) γbn ∗ compWalLife γwf γbn γpn γwt w ⊢
       ∃ md : WalMeta, ⌜w.born⌝ ∗ walSaved γwf md := by
   unfold compWalLife
   iintro ⟨#Hb, (Hu | ⟨%md, %hb, #Hs, -⟩)⟩
   · iexfalso
-    iapply compWalLifeU_born γwf γbn γpn w
+    iapply compWalLifeU_born γwf γbn γpn γwt w
     iframe Hb Hu
   · iexists md
     iframe Hs
@@ -421,8 +468,8 @@ theorem walRepCF_none (C : CoupleCtx) (b : DbFresh) (a : WalA GF) :
 
 /-- **(P) The pending mark refutes a not-born phase before the first `Save`'s write** (`walPendG`'s exclusivity at
 `compWalLifeU`): the phase is `.pending`. -/
-theorem compWalLifeU_pend (γwf γbn γpn : GName) (w : WalAbs) :
-    Perennial.EtcdGrove.Robust.walPendG (GF := GF) γpn ∗ compWalLifeU γwf γbn γpn w ⊢
+theorem compWalLifeU_pend (γwf γbn γpn γwt : GName) (w : WalAbs) :
+    Perennial.EtcdGrove.Robust.walPendG (GF := GF) γpn ∗ compWalLifeU γwf γbn γpn γwt w ⊢
       ⌜∃ md, w.fresh? = some (.pending md)⌝ := by
   unfold compWalLifeU
   iintro ⟨#Hp, ⟨%k, %hk, -, -, Hk⟩⟩
@@ -443,9 +490,9 @@ theorem compWalLifeU_pend (γwf γbn γpn : GName) (w : WalAbs) :
 
 /-- **(P) The crash reads the generation's mark off the store's lifecycle half**: at a pending or born phase, the
 half gives `walBornG γbn ∨ walPendG γpn` (persistent), and is kept. -/
-theorem compWalLife_mark (γwf γbn γpn : GName) (w : WalAbs)
+theorem compWalLife_mark (γwf γbn γpn γwt : GName) (w : WalAbs)
     (hw : (∃ md, w.fresh? = some (.pending md)) ∨ w.born) :
-    compWalLife (GF := GF) γwf γbn γpn w ⊢ compWalLife γwf γbn γpn w ∗
+    compWalLife (GF := GF) γwf γbn γpn γwt w ⊢ compWalLife γwf γbn γpn γwt w ∗
       (Perennial.EtcdGrove.Robust.walBornG γbn ∨ Perennial.EtcdGrove.Robust.walPendG γpn) := by
   unfold compWalLife compWalLifeU
   iintro (⟨%k, %hk, Hf, Hu, Hk⟩ | ⟨%md, %hb, #Hs, #Hb⟩)
@@ -580,7 +627,7 @@ def compKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     ∃ (N : CompN) (n : CompRN GF) (γt γtw γtm : GName),
       ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
       isDataStore N.c P.cl n.g γt ∗ token (GF := GF) γt ∗
-      walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn w))
+      walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
         (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ compIdsK C id N.c.γd n.γbn L ∗ token (GF := GF) γtw ∗
       memberInvR (compX C id N.c n.g) P.cl.C N.γwf N.c.γf γtm ∗ token (GF := GF) γtm ∗
       P.srvK L N n.γs ∗ token (GF := GF) n.γs)
@@ -595,7 +642,7 @@ def compCode (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     ⌜N.c.dd = cfg.DataDir' ∧ slotDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
       ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
     isDataStore N.c P.cl n.g γt ∗
-    walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn w))
+    walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
       (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
     P.dirC L N n ρ dsd ∗
     srvRaftLogInv ρ.rd.raft ∗ srvReqIds ρ E₀ id ∗ MemberDir.kvMember ρ E₀)
