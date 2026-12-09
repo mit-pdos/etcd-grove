@@ -194,6 +194,42 @@ One entry per defect, newest first, in this format:
     read only `toWalA` across `h → h'`.
   - Reach: `SrvKN`, `srvKPayEq`, `walLentI`, `walLentF`, `walNoSaveR` by theorem A, `clusterStartDCC` and
     `bootstrap.firstK.law` only; no axiom, no TopLevelRobustness spec (`logs/h7/n4b/walk8.log`, `walk9.log`).
+- **Amendments (t), (u), (v″): item 8's data row, the witness's backend file, the snapshot map's name** (n4b, 2026-12-09;
+  decided, coordinator-E #84 7543997377; packet: `notes/n3/h7-composition-plan.md` §2.2).
+  - Spec: `srvKeepAt`'s `.first` row (`SrvKeep.lean`), `SrvKN`, `srvKeyF`, `srvKPayEq`, `bootstrapContractK`,
+    `srvMemberDir`'s first-start arm.
+  - Defect: three, each found while preparing item 8 (`srvKeepFirst_createEnd`).
+    1. **The data row's flag.** Q-D 1 flips the row's `blank` at `Create`'s end update, the data row with it
+       (`dataKeepF h dd false true → … true true`). The flip (`dataKeepF_blankOn`, `SrvKeepBlankOn.lean`) excludes
+       `dataLeftP`'s absent `member`/`snap` arms by the row's durable spine. When the row's claim on `jd` or `jm` is whole,
+       that needs `osNames_overlap` (`↑osShN ⊆ E`). `Create`'s end update is at `walAuMask`, without `osShN` (Create's
+       `Close` opens it). Nothing in the row pins the claims' shape.
+    2. **The witness's backend file.** Between the e flip and `Create`'s end, the row's e-arm witness `k0` is pinned only
+       by the key. The post needs `k.i0` to be the file code opened (`bootOkK (some k.i0)`, `cmtInvKc` at `k.i0`), and
+       nothing ties it.
+    3. **The snapshot map's name.** The post's `srvKPayEq k kp ∧ srvKNOk γ id dd k` forces `γ.snapLoc id = some kp.γd`.
+       The contract has that only for its own `γd`, and nothing equates `kp.γd` with it.
+  - Evidence:
+    - (1) The (C) survey: the data row at `e = true` is read at `true` by `srvKeepFirst_lendN`, `srvFirstPend` and
+      `MemberFirstFT`. Only F0e's crash law (`memberAreas_crashLeftG`) reads it at the WAL row's flag, and it lowers
+      `true` to `false` by the pure `dataLeftH_blankOff`.
+    - (3) The contract's only caller is `hNSF` (`NewServer.arm.law` at `(.gen, .fresh)`, unwritten; `srvMemberDir`'s
+      `γd` at `MemberDir.lean:163-164`).
+  - Change:
+    - **(t)** `srvKeepAt`'s `.first` `n = false` row: `dataKeepF h dd (blank || e) e γc γo`. From the backend's move on,
+      the data row is at `true`. The e flip raises it (at ⊤, `dataKeepF_blankOn`, with code's `osSharedInv`), so
+      `Create`'s end moves only the WAL row.
+    - **(u)** `SrvKN.γk`, a one-shot tied like `γc`:
+      - `srvKeyF … ∧ k.γk = γk` and `srvKPayEq … ∧ k.γk = kp.γk`;
+      - `dghostVar γk (own 1) none` allocated with the slot, in `srvMemberDir`'s arm and `bootstrapContractK`'s pre
+        (`dghostVar kp.γk (DFrac.own 1) none`);
+      - the e-arm holds `dghostVar k.γk DFrac.discard (some k.i0)`;
+      - the e flip shoots it at the open's `i0`.
+    - **(v″)** `srvKeyF … ∧ k.γd = γd`, with `srvMemberDir`'s `kr = srvKeyF … γd`. Applied at `kp` (`srvKPayEq kp kp`),
+      the key gives `kp.γd` the slot's `γd`. The bare premise `kp.γd = γd` was rejected.
+  - Reach: `srvKeepAt`, `dataKeepF`, `srvKeyF`, `srvKPayEq`, `bootstrapContractK`, `SrvKN` by `bootstrap.firstK.law`,
+    theorem A and `clusterStartDCC` only; no axiom, no TopLevelRobustness spec (`logs/h7/n4b/walk12.log`).
+  - Decision: approved, all three (coordinator-E #84 7543997377).
 ## 2026-12-08: hNS H7 N8 rev. 8 (F2): `wal.Discard.spec`'s first update gives `walCleanI dir (ic+1)` (decided, coordinator-E #84 7533402654 (a))
 
 - **Spec.** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean:55-79`), `AU₁`.
