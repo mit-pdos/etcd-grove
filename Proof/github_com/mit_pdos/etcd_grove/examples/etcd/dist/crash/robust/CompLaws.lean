@@ -11,6 +11,8 @@ Defs tier: definitions and laws (no `wp_proof`).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.RestartComp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataCrash
 
 @[expose] public section
 
@@ -68,38 +70,30 @@ abbrev compKBRows.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     P.cl.KBc Dl Dc ⊢ □ (∃ γm : GName, compRestD C id γm Dc)
 
-/-- **The run's keep slot across a crash** (I_comp_crash (g), lead-approved 2026-12-09): the slot `P.srvK` at its name
-`γs`, its token and the generation's `crashed` give what the crash law needs of the run: raft's durability with the
-WAL area's keep (`srvDurKeep`, `srvWalKeep`: `newRaftNode` ran; the born case goes through `rnDurK_crash.law`), or raft's
-state before `newRaftNode` with its arm's crash token (an image's boot, the state not yet moved into raft's invariant:
-`nodeCrash`), or the arm's crash token alone (a member not born whose raft never started: raft's initial state is in
-the member invariant's not-born arm, `compX.unborn`). A named law on the parameter `P`: discharged by whoever
-instantiates the custody `P.dirC` and the slot (proving-2's `CompRN`/`compK`, M5/F-C1: it stays a hypothesis of
-`I_comp_laws` until `specCaseComp (compK)` is proved). -/
+/-- **The run's keep slot across a crash** (I_comp_crash (g), lead-approved 2026-12-09): the slot `P.srvK` at the
+stores' slot name `n.γs`, its token and the generation's `crashed` give what the crash law needs of the run:
+- raft's durability with the WAL area's keep (`srvDurKeep`, `srvWalKeep`: `newRaftNode` ran; the born case goes through
+  `rnDurK_crash.law`);
+- raft's state before `newRaftNode` with its arm's crash token (an image's boot, the state not yet moved into raft's
+  invariant: `nodeCrash`), and (G1, lead-approved 2026-12-09, as `srvKeepAt`'s `.first false`) the WAL as far as
+  `NewServer` got: opened at the handle the store's one-shot `n.γhw` names, with the area's keep (`wal.Open`/`wal.Create`
+  run before `newRaftNode`, so the store may be in `walRepR`'s open arm, whose crash needs `walCrashWal`), or not opened
+  (a half of the one-shot unshot, which refutes the store's open arm, `walHdl_PS`);
+- the arm's crash token alone (a member not born whose raft never started: raft's initial state is in the member
+  invariant's not-born arm, `compX.unborn`).
+A named law on the parameter `P`: discharged by whoever instantiates the custody `P.dirC` and the slot (proving-2's
+`CompRN`/`compK`, M5/F-C1: it stays a hypothesis of `I_comp_laws` until `specCaseComp (compK)` is proved). G2 (the first
+start's WAL store forms, open): the not-born arms' WAL side follows them. -/
 abbrev compSrvCrash.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
-  ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (γs : GName),
+  ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF),
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ P.srvK L N γs -∗ token (GF := etcdDistGF) γs -∗ crashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
+    (⊢ P.srvK L N n.γs -∗ token (GF := etcdDistGF) n.γs -∗ crashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
       (∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ P.walA L h.toWalA⌝ ∗
           srvDurKeep γn id νk h ∗ srvWalKeep h) ∨
-        (∃ (S : RaftState) (x : CrashNames), raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x) ∨
+        (∃ (S : RaftState) (x : CrashNames), raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x ∗
+          ((∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ srvWalKeep h) ∨
+            Perennial.EtcdGrove.Robust.walHdlP n.γhw)) ∨
         (∃ x : CrashNames, nodeCrashTok C.γ.cl id x))
-
-/-- **The data side of a birth by the crash** (PLACEHOLDER, lead-approved as a hypothesis 2026-12-09; n2os's to
-discharge, its final form from n2os's D1b): a pending birth (`phaseOk (.pending md) b`: the first `Save` written, none
-synced) that the crash turns into a birth (the WAL keeps the `Save`). Go reaches it: the first `Save` written, not
-synced, a crash, a restart that reads WAL and backend as an image. The data store crashed fresh (`dataIdle … false`,
-`dataCarry … false`) at the backend `D`; with the member's half of the data lifecycle and the born state's
-certificates, it becomes the born data at rest (`dataIdle … true`, `dataCarry … true`, `dataBorn`), so `compDiskI`
-stays as it is. Not provable as stated (n2os, 2026-12-09): the fresh carry has no payload `KBc` (D1b adds it), and a
-durably empty backend (bbolt's init, `D = ∅`) is reachable after the first `Save` (the meta bucket's commit is batched),
-which the born rows refute; n2os is settling it (a `placed` stage of `DbFresh`, option (A)). -/
-abbrev dataBirthCrash.law (P : CompP etcdDistGF) : Prop :=
-  ∀ (L' : GooseLocalGS etcdDistGF) (c : DataN) (d' : DataAbs) (D : backend.Data),
-    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L'⟩;
-    (⊢ dataIdle L' c P.cl false d' -∗ dataCarry L' c P.cl false d' -∗ dataFresh c.γf (1 : Qp).half (.stage D) -∗
-      (∃ j : w64, dataBornCertsAt c.γd c.γix j) -∗ ⌜d'.db = some D⌝ ={⊤ \ ↑memberRobustN}=∗
-      dataIdle L' c P.cl true d' ∗ dataCarry L' c P.cl true d' ∗ dataBorn c.γf)
 
 /-- **(1) first** (`sorry`): the start's share and the machine's file start give the components at rest at
 `.fresh` (no WAL, no data directory: `walRepC`'s `none`, `dataIdleFresh`'s `member`-less arm), the lifecycles
@@ -154,13 +148,12 @@ theorem I_comp_boot (Wc : WalA etcdDistGF → GName → GName → GName → WalA
 member invariant's crash (its not-born arm's halves, or the birth's persistent exports), raft's (the run's keep slot,
 `compSrvCrash.law`: `rnDurK_crash.law` with `WalBornCrash` for a born member, `nodeCrash` otherwise), at the abstract
 state the components' outcomes give (`absOf`). Over the named laws `compSrvCrash.law`, `compKBRows.law` (the data rows of
-an image), `rnDurK_crash.law` and `dataBirthCrash.law` (a birth by the crash); its credits are the law's
+an image) and `rnDurK_crash.law`; a birth by the crash is `DataCrash.lean`'s proved `dataBirthCrash`; its credits are the law's
 `£ crashCredits` (F10). -/
 theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
     (hS : compSrvCrash.law (memberClD c d boot) (memberIdD d i) P)
     (hKB : compKBRows.law (memberClD c d boot) (memberIdD d i) P)
-    (hR : ∀ L : GooseLocalGS etcdDistGF, rnDurK_crash.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
-    (hDB : dataBirthCrash.law P) :
+    (hR : ∀ L : GooseLocalGS etcdDistGF, rnDurK_crash.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
     MemberDiskI.crash.law (I_compD c d boot i P) etcdCQ := by
   sorry
 
@@ -231,12 +224,11 @@ theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → WalA
     (hNS : newServerR.law (compRP Wc Dc) c d boot i P)
     (hS : compSrvCrash.law (memberClD c d boot) (memberIdD d i) P)
     (hKB : compKBRows.law (memberClD c d boot) (memberIdD d i) P)
-    (hR : ∀ L : GooseLocalGS etcdDistGF, rnDurK_crash.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
-    (hDB : dataBirthCrash.law P) :
+    (hR : ∀ L : GooseLocalGS etcdDistGF, rnDurK_crash.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
     MemberDiskI.Laws (I_compD c d boot i P) c d boot i where
   first := I_comp_first c d boot i P
   boot := I_comp_boot Wc Dc c d boot i P hW hD hM
-  crash := I_comp_crash c d boot i P hS hKB hR hDB
+  crash := I_comp_crash c d boot i P hS hKB hR
   restCrash := I_comp_restCrash c d boot i P
   newServer := I_comp_newServer Wc Dc c d boot i P hNS
 

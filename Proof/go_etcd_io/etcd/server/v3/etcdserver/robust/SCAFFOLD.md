@@ -170,6 +170,12 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   **M5 exit criterion: `compKBRows.law` is discharged.** That is the running server's obligation: it keeps `KBc`'s image
   facts true at each backend commit, as `srvKBF` in `srvKeepInv` does today. It is owned by whoever instantiates
   `CompP.cl`.
+  **M5 exit criterion (D1b, 2026-12-09): the pending phase's `D ≠ ∅` is established.** `phaseOk C (.pending md) b`
+  is now `∃ D, b = .stage D ∧ D ≠ ∅` (Abs.lean). Producers: the first `Save`'s write (`unsaved → pending`,
+  `raft.go:276`), from `mvcc.New`'s committed buckets (`NewStore`'s `ForceCommit`, `mvcc/kvstore.go:119-125`, and
+  `NewAuthStore`'s, `auth/store.go:1007`, both before `Start`, `server.go:367-531`): a server-side obligation, as
+  `compKBRows.law`; and I_comp_first's boot path. Only "WAL unsaved, backend `∅`" is real (`CreateMetaBucket` is
+  batched, `bootstrap.go:319`, `batch_tx.go:328-359`), so `unsaved` keeps any stage. Ledger "#92 M4-B data rep D1-D6", D1b.
 - **Decision (c), approved by the coordinator (2026-12-09): the WAL's history is lent to its client** (coupling note
   §3.1; this supersedes "walRep alone owns walHistH"). During a run the WAL store's born arm holds the pure facts,
   `walSyncedLb` and a lent marker, while raft's `rnDurInvK` (unchanged, so theorem A's cone is untouched) owns
@@ -239,7 +245,26 @@ specs' existing proofs (which stay proved).
   `Discard`'s rename); `made md [] m` ↦ `walNoSaveF0I h true` at `some d` (closed) or `walNoSaveF1 h true` (open);
   `made md H m`, `H ≠ []` ↦ `walHistH h Hs true ∗ walSyncedLb … m` with `walHistAbs Hs H` (one abstract entry per
   operation, `H[j-1] = walRead (Hs.take j)`). `walHistAbs_crash`: the prefix `walHistH_crash` keeps (`m ≤ j ≤ |Hs|`) is
-  `walAbsCrash`'s `made md (H.take j) j`, its history the prefix's.
+  `walAbsCrash`'s `made md (H.take j) j`, its history the prefix's. **(Superseded by the closed-arm commit, walarm
+  2026-12-09, below: `walHistAbs`/`walHistOk` are gone.)**
+- **The closed-arm commit (walarm, 2026-12-09; n4b's agreed design, finding B).** `walRep h`'s born arm
+  `.made md (c :: H) m` is `open ∨ closed`:
+  - open: `walHistH h Hs true ∗ walSyncedLb … m`, `c :: H = walReadsOf Hs` (finding B, replaces `walHistAbs`), and
+    `walOkFrom m Hs` (`WalStore.lean`: the crash facts, read/commit-le/mono/idx, of the prefixes from the mark on,
+    replacing `walHistOk`'s every prefix: raft guarantees no more, `CrashReadsHold`);
+  - closed: `walFilesK h.toWalA id cid i σ Hs false` (at incarnation `i`: named, `walSyncedLb … i |Hs|`, `cut = pur = 0`,
+    the files' facts with `walRead Hs = some σ`), `m = |Hs|`, `c :: H = walReadsOf Hs`. No lock token or call
+    permission: the crash law takes the next generation's.
+  - `walRepC`'s saved arm: `walFilesK a id cid i σ Hs false ∗ walFilesH a`, `m = |Hs|`, `c :: H = walReadsOf Hs`.
+  - `walRepC_closed` (`WalRestart.lean`, proved): `walRepC a (made md (c::H) m) ⊢ walClosedC a …`; the law
+    `walRepC_closed.law` is gone. `walClosedC`/`walClosedK` now carry `walSyncedLb … |Hs|` (the third gap, so the
+    closed arm's crash needs no premise) and finding B's `c :: H = walReadsOf …` in place of `walHistAbs`/`walHistOk`.
+  - `walRep_crash`'s closed case: the whole history survives (`walFilesK_crash` at the mark `|Hs|`), `w' = w`. Its open
+    case now goes through `walHistH_crashK` (`WalStoreCrash.lean`: `walHistH_crash` at `walFilesK`, incarnation `0`,
+    synced to the prefix), so the next generation is `walRepC`'s strengthened arm.
+  - `walHistOk` was not kept in the closed forms (the lead's design had it): after the lent crash (step 3) the callback
+    of `rnDurK_crash.law` gives the facts of the kept prefix only, not of its prefixes, so a `walRepC` demanding
+    `walHistOk` could not be built there.
 - **Masks:** `walStoreN` inside `WalFs.walAuMask` (disjoint from `osN`, `osShN`, `walN`), and disjoint from `walLentN`.
 - **The lifecycle as exported** (coupling note §3.1): `walFresh γw q k` (halves of a `dghostVar` over `WalPhase`) and the
   persistent `walSaved γw md`; `walFresh_saved` (born refutes fresh), `walFresh_agree`, `walFresh_update` (Create,
@@ -796,3 +821,33 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
   holds the other half: `dataBoot_born` returns `ghostVar g.γa ½ d`. `dataStore_nest` (`walStore_nest`'s proof over
   `isDataStore`): an `osAUncX` client update over `g.γa` nests in an `os` step's, R1's shape. The crash law is unchanged
   (it takes the body).
+- **D1b, done (data side).** `phaseOk`'s pending case is `∃ D, b = .stage D ∧ D ≠ ∅` (Abs.lean; `freshTie`'s stage
+  keeps `D ≠ ∅` closed over the crash outcomes, as `preCreate`; `freshTie_commit`/`freshTie_sync` take `D ≠ ∅ → Dn ≠ ∅`;
+  `phaseOk_firstWrite` takes `D ≠ ∅`). `dataKBLeft cl d` (`⌜d.db.getD ∅ = ∅⌝ ∨ ∃ D, ⌜d.db = some D⌝ ∗ KBc D D`) is in the
+  fresh carry and the `first` body; `dataRec_crash` keeps the payload (as `dataBk_crash`), the `opened`/`moved` crashes
+  carry it. `dataDbLeftAt`'s `blank` arm holds `fileHoldsMDurS` (was `fileHoldsMDur`): `dbKeepF_crashD` and the
+  `opened`/`moved` crashes give it (`fileHoldsMDurC_S`). `dataBirthCrash` (DataCrash.lean, proved: `dataBirthCrash.law`'s
+  discharge, premise `phaseOk (.pending md) b`, no `bornCerts`) and its helper `osSpineDur_settled_cons`.
+- **D4, done.** The pins `γpr` (crash-mode open records) and `γpk` (commit invariants) are registries (`dataReg`: a
+  ghost map from keys below a counter to pinned values, each with its handle; `dataPinK γ x`, persistent, the pin of one
+  open; `dataReg_lookup`, `dataReg_add`, `dataReg_alloc`). The record's token moves into its pinned value
+  (`recHandle` at `(i0, D, γo)`, `DataG.γo` gone): a token per open. The `first`/`opened` bodies hold no pin half;
+  `dataPin_setPk` is `dataPin_addPk` (registers the open's commit invariant, no code half); `dataBoot_born` allocates
+  empty registries and hands out no pin half (RestartComp's `compK` row drops the two `dataPinNone`).
+- **D5, done.** Two born sub-states: `DataPh.ropen` (a restart's crash-mode open in flight, `bkOpenRow`'s content:
+  `dataBkROpen`, the record pinned at `(i0, D, γo)` with its token and two credits; crash by `dataRec_crash`, keeping the
+  payload) and `DataPh.ren j` (the recovery's rename, `bkRenRow`'s content: `dataRenName`, `db` at the old file or the
+  image's under `durOldNew`, both files `fileHoldsMDurC`, the payload `KBc Ka Kb` covering both; crash to the abstract
+  outcome keeping `db` or taking the pending image, `dataAbsCrash`'s two arms). `dataBody_crash` proves both cases
+  (`dataBody_crash_ropen`, `dataBody_crash_ren`), no `sorry`, no axiom. The steps into them (the open's commit point,
+  the rename) are the restart open's spec's, not done here.
+- **I_comp_crash's body, started (H7-crashbody, branch `robust-scaffold-crashbody/2026-12-09`; plan
+  `logs/m0/crashbody-plan.md`).** `dataBirthCrash.law` and `hDB` are gone from `CompLaws.lean` (n2os's proved
+  `dataBirthCrash` is imported). New defs module `CompCrash.lean` (between RestartComp and CompLaws), no `sorry`:
+  `compCrash_open` (plan lemma 1: `memberInvR` opened at one credit, the WAL and data stores at their tokens, all closed at
+  their crashed arms; out: `compMemOut`, the store's `walRepR ∗ compWalLife`, the data body and `dataH`, `P.srvK` with its
+  token) and `compCrash_life` (the member's arm against `compWalLife`: not born with both `walFresh` halves at
+  `w.fresh?`, or born with `w.born`). `I_comp_crash` stays `sorry`: its assembly needs the law decisions listed in the
+  helper's report (arm (i) of `compSrvCrash.law` names no handle, arm (iii) is not refutable for a born member, no law
+  gives `P.walA` at the next generation). The two allowed named sorries (`walRepR_born_crash`, `walRepR_closed_crash`)
+  are not introduced yet.

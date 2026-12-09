@@ -28742,4 +28742,33 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **D6 (the abstract state is not observable).** Defect: `dataRep` was `∃ d ph, dataBodyAt …`, so no client update could
   agree with the store's abstract state (the recovery's `db := snaps[j]` as an `osAUncX` step). Change: `DataG.γa`, a
   `ghostVar γa ½ d` in `dataRep` (the client's half from `dataBoot_born`), and `dataStore_nest` (R1's nesting).
+- **D1b (a crash during a pending birth that leaves the member born; `dataBirthCrash.law`, n4's I_comp_crash).**
+  Defect: (i) `dataCarry`'s fresh arm carries no payload `KBc`; (ii) `moved`'s crash writes the backend file as
+  `dataDbLeftAt`'s `blank` arm (a bare `fileHoldsMDur`), losing `dataBkLeft`; (iii) `phaseOk (.pending md) b` admits
+  `stage ∅`, where the absent-name arms of `dataIdleFresh` cannot be refuted. Evidence (Go, pinned etcd `d60ae05`): a
+  batched `CreateMetaBucket` (`server/etcdserver/bootstrap.go:319`; `batchTxBuffered.Unlock`,
+  `server/storage/backend/batch_tx.go:328-359`, commits only at `batchLimit`; `backend.run`'s timer,
+  `server/storage/backend/backend.go:466-481`) makes "WAL unsaved, backend durably `∅`" real (`wal.Create` at
+  `bootstrap.go:871`); but `NewServer` (`server/etcdserver/server.go:367`, `mvcc.New` → `NewStore`'s `ForceCommit`,
+  `server/storage/mvcc/kvstore.go:119-125`; `:370`, `NewAuthStore`'s `ForceCommit`, `server/auth/store.go:1007`)
+  commits the key, meta and auth buckets durably before `Start` (`server.go:531`) reaches the first `Save`
+  (`server/etcdserver/raft.go:276`), so at `pending` the backend is not `∅`; the consistent index is never saved at 0
+  (`server/storage/schema/cindex.go:84,102`), today's image's `i = 0` arms (`encMeta 0 = none`). No rename of the
+  backend between `bootstrapBackend` and the first `Save`'s sync (`backend.go:591` only from `maybeDefragBackend` in
+  `bootstrapBackend`; `storage/backend.go:71` only on the WAL-restart path and after `notifyc`, `raft.go:276-296`).
+  Change: `phaseOk C (.pending md) b := ∃ D, b = .stage D ∧ D ≠ ∅` (`D ≠ ∅`, not "the key bucket": it refutes every
+  arm the law needs, and the producers state it as cheaply); `freshTie`'s stage keeps `D ≠ ∅` closed over the crash
+  outcomes (as `preCreate`); `dataKBLeft` (the payload at a non-empty `db`) in the fresh carry and the `first` body,
+  kept by the `opened`/`moved` crashes (`KBat`); `dataDbLeftAt` gains a `dataBkLeft` arm, which `moved`'s crash uses;
+  `dataBirthCrash.law` proved. Producers of the new `phaseOk`: the first `Save`'s write (`unsaved → pending`, from
+  `mvcc.New`'s committed buckets; server side, as `compKBRows.law`) and I_comp_first's boot path. Decision: the lead,
+  2026-12-09 (option 2', pending only; (A) `placed` dropped).
+- **D4 (a pin per generation, not per open).** Defect: `γpk`/`γpr` were one-shots set once per generation, and the
+  record's token `γo` was per generation, but a restart opens the backend more than once (the crash-mode open, the
+  recovery's open of the renamed snapshot). Change: registries (`dataReg`, pins `dataPinK`), the token in the record's
+  pinned value; `dataPin_addPk`; no pin half held by code or bodies.
+- **D5 (no sub-state for a restart open or the recovery's rename).** Defect: `DataPh` had no phase between a born
+  store's closed backend and `run true`, so the restart open (crash-mode open's record to commit invariant, `bkOpenRow`)
+  and the `.recover` rename (`bkRenRow`) could not be specs over `isDataStore`. Change: `DataPh.ropen`, `DataPh.ren j`,
+  their bodies and crash cases (`dataBody_crash_ropen`/`_ren`).
 - **Decision:** prototype on the scaffold branch for #92 M4 (lead, 2026-12-09).
