@@ -199,7 +199,7 @@ abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
     N.c.dd = cfg.DataDir' → memberNmOk C.γk ρ → ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ →
     ρ.rd.kv.au = false →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ (compFirstRows n.a N.c.dd ∨ emp) -∗ nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id -∗ nodeVacant C.γ.cl id -∗
+    (⊢ (compFirstRows n.a N.c.dd ∨ compLeftRows n.a N.c.dd) -∗ nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id -∗ nodeVacant C.γ.cl id -∗
       ghostMapAuth r 1 (∅ : GMap Loc MemStorNamesRec) -∗
       Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw w none -∗
       Perennial.EtcdGrove.Robust.dataCodeF N.c n.g
