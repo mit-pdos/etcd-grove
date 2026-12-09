@@ -31,12 +31,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem lease.NewLessor.wp_proof (hNL : lease.newLessor.spec (GF := GF) (hG := hG)) :
     lease.NewLessor.spec (GF := GF) (hG := hG) := by
   intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr Wl Wlp Wlg hS hlp hrecs hrq hLr hrem hcap
-  wp_start as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, %Htb⟩
+  wp_start as ⟨Hlg, %Hrate, %Hmtb, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, %Htb⟩
   (try wp_auto)
   wp_apply (hNL lg cl cfg d W Pk qo GA S r mono recs reqOf Lr Wl Wlp Wlg hS hlp hrecs hrq hLr hrem hcap)
     $$ [$Hpkg $Hlg $Hcl $HB $Ho $Htoks $Hrb $HGA]
     as %lp ⟨Ho, Hrb, %γl, Hpost⟩
-  · ipureintro; exact ⟨Hrate, Htb⟩
+  · ipureintro; exact ⟨Hrate, Hmtb, Htb⟩
   (try wp_auto)
   iapply HΦ
   iframe Ho Hrb
@@ -47,12 +47,12 @@ theorem lease.NewLessor.wp_proof (hNL : lease.newLessor.spec (GF := GF) (hG := h
 theorem lease.NewLessor.wp_proofAt (hNL : lease.newLessor.specAt (GF := GF) (hG := hG)) :
     lease.NewLessor.specAt (GF := GF) (hG := hG) := by
   intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg hS hlp hrecs hrq hLr hrem hcap
-  wp_start as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, %Htb, Hhalf, #Hslot⟩
+  wp_start as ⟨Hlg, %Hrate, %Hmtb, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, %Htb, Hhalf, #Hslot⟩
   (try wp_auto)
   wp_apply (hNL lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg hS hlp hrecs hrq hLr hrem hcap)
     $$ [$Hpkg $Hlg $Hcl $HB $Ho $Htoks $Hrb $HGA $Hhalf $Hslot]
     as %lp ⟨Ho, Hrb, Hpost⟩
-  · ipureintro; exact ⟨Hrate, Htb⟩
+  · ipureintro; exact ⟨Hrate, Hmtb, Htb⟩
   (try wp_auto)
   iapply HΦ
   iframe Ho Hrb

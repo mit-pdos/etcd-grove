@@ -164,7 +164,7 @@ theorem NewServer.wp_proofRG
     (h19 : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (h20 : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (h21 : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
-    (h22 : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (h22 : time.Duration.Seconds_ptr.specV (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     (hTP : authSrvTPAt (GF := GF) (hG := hG) true)
@@ -872,13 +872,18 @@ theorem NewServer.wp_proofRG
   · iPkgInit
   ihave #Hmapkg : isPkgInit (PROP := IProp GF) pkg_id.math $$ []
   · iPkgInit
-  wp_apply h22 $$ [$minTTL] as %secs minTTL
-  wp_apply h23 as %ceil -
+  wp_apply h22 $$ [$minTTL] as %secs ⟨minTTL, %Hsecs⟩
+  wp_apply h23 as %ceil %Hceil
   (try wp_auto)
   -- `int64(math.Ceil(...))`: some `int64`, the truncation when it fits (`wp_float64_to_int64`, unused yet)
   -- (`Float64Semantics.convert_float64_to_integer`; until 2026-11-10 the repository's own
   -- `Float64ToInt64Semantics`, which contradicted it: premise fixes 1)
-  wp_apply wp_float64_to_int64 as %minTTLsecs -
+  wp_apply wp_float64_to_int64 as %minTTLsecs %Hmts
+  -- (r40) the minimum TTL in `[0, MaxLeaseTTL]`, from `bootCfgOk`'s raft clock (`NewLessor.spec`'s premise)
+  have Hmtb : 0 ≤ sint.Z minTTLsecs ∧ sint.Z minTTLsecs ≤ 946080000 := by
+    obtain ⟨-, -, -, -, het0, -, -, -, htm0, htm1, het1⟩ := Hbco
+    have hd := minTTL_dur_bound het0 het1 htm0 htm1
+    exact minTTL_secs_bound hd.1 hd.2 Hsecs Hceil Hmts
   (try wp_auto)
   ihave #Hfg' := Hfg
   iunfold isFeatureGate at Hfg'
@@ -1007,6 +1012,7 @@ theorem NewServer.wp_proofRG
     iframe Hopen Hwl Hrbo Hlhalf Hlsl
     isplitr; · iright; iexact Hzlg
     isplitr; · ipureintro; simp
+    isplitr; · ipureintro; exact Hmtb
     isplitr
     · imodintro
       rcases hGA with hg | hn
@@ -1461,7 +1467,7 @@ theorem NewServer.wp_proofRG
     iframe Hlcinv Hlpm
     iexists _
     iframe LeasePromoteExtensionS
-    ipureintro; exact Hbco.2.2.2.2.2.2.2
+    ipureintro; exact Hbco.2.2.2.2.2.2.2.1
   -- `srv.loadLeaseClaim(srv.be)` (the fork's): its read through the backend's shared read transaction
   -- (`bk_metaReadTxAnyX`), on the meta reader's token (`HrtX`, lent and given back)
   ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
@@ -3314,7 +3320,7 @@ theorem NewServer.wp_proofRAt
     (h19 : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (h20 : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (h21 : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
-    (h22 : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (h22 : time.Duration.Seconds_ptr.specV (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     -- (m5a) the token provider and auth store with auth on (`srv_auth_tp_on`, linked in `Results`)
@@ -3462,7 +3468,7 @@ theorem NewServer.wp_proofR
     (h19 : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (h20 : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (h21 : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
-    (h22 : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (h22 : time.Duration.Seconds_ptr.specV (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     -- (m5a) the token provider and auth store with auth on (`srv_auth_tp_on`, linked in `Results`)

@@ -30775,4 +30775,29 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
     no-mono record is replaced only when the refresh is `After` it, so its wall is not past Go's window
     (`after_wall_false`), which `lessorTimeMuT_renew`'s `hv` asks; else kept and unfrozen (`lessorTimeMuF_unfreeze`).
     No spec changes; no caller outside the lease package.
-  - **Decision:** proposed (r39); applied on the WIP branch, for the coordinator to confirm.
+  - **Decision:** Decided: lease-timing, #84 (coordinator-E 7559695191; r40; was proposed r39, applied on the WIP branch).
+
+### 2026-12-09 — #90 the swap (r40): `Promote`'s configuration premises traced to the configuration (`bootCfgOk`, `NewLessor`)
+
+- **Spec-reached definitions and specs**, before → after:
+  - `config.leaseExtOk x` (`config/LeaseWindow.lean`): `sint.Z x ≤ 0 ∨ 3 ≤ sint.Z x` → `sint.Z x ≤ 0 ∨ (3 ≤ sint.Z x ∧
+    sint.Z x ≤ config.leaseDMax)`, `leaseDMax = 7·10^16` (the lease package's `promoteDMax`, restated; `leaseD_range`:
+    `0 ≤ leaseD x ≤ leaseDMax`).
+  - `bootCfgOk cfg` (`etcdserver/InvBoot.lean`) gains `0 < sint.Z cfg.TickMs' ∧ sint.Z cfg.TickMs' ≤ 2^20 ∧
+    sint.Z cfg.ElectionTicks' ≤ 2^19` (last conjuncts).
+  - `lease.NewLessor.spec`/`specAt`, `lease.newLessor.spec`/`specAt`: the pre gains `⌜0 ≤ sint.Z cfg.MinLeaseTTL' ∧
+    sint.Z cfg.MinLeaseTTL' ≤ 946080000⌝` (after the revoke rate's); `lease.lessorCfg lp` gains `⌜0 ≤ sint.Z mt ∧
+    sint.Z mt ≤ 946080000⌝` (its last conjunct).
+  - New `time.Duration.Seconds_ptr.specV` (`Spec/time/Duration__Seconds_ptr.lean`): `Seconds_ptr.spec` with Perennial's
+    `Duration.Seconds.spec` post (proved, `wp_proofV`); `NewServer`'s and `NewServerR`'s `h22` take it.
+- **Defect:** `Promote`'s floor class needs `0 ≤ minLeaseTTL ≤ MaxLeaseTTL` and `D ≤ promoteDMax` (r39's STOP); neither
+  traced to anything: `minLeaseTTL` is `int64(math.Ceil(minTTL.Seconds()))`, read as any `int64`, and `D` was bounded
+  below only.
+- **Evidence:** Perennial at the pin proves `Duration.Seconds` (within one of `d/10^9`), `math.Ceil` exactly, and
+  `float64Trunc_ceil_seconds`/`wp_float64_to_int64` (the truncation when it fits); with `minTTL = (3·ET/2)·TickMs` ms,
+  the clock bounds give `0 ≤ minTTL ≤ 786432·2^20·10^6 ns`, so the seconds are in `[0, 824633721] ⊆ [0, 946080000]`.
+  **The coordinator's `ElectionTicks ≤ 2^20` is not enough** (`1572864·2^20` ms is about 52 years, past `MaxLeaseTTL`'s
+  30): `2^19` is used. Every driver's configuration is a Go literal `TickMs: 100, ElectionTicks: 10` with
+  `LeasePromoteExtension` unset (0): `etcdstart.bootCfgOk_of` takes `cfg.TickMs' = W64 100`, each call site `rfl`.
+- **Decision:** Decided: lease-timing, #84 (coordinator-E 7559695191: both `bootCfgOk` conjuncts; the `ElectionTicks`
+  constant tightened to `2^19` here, for the reason above, to be confirmed).

@@ -32,8 +32,15 @@ def leaseD (x : w64) : w64 := if 0 < sint.Z x then x else W64 1000000000
 /-- **`δ`**: `LeaseLocalAckWindow()` at the field's value `x`. -/
 def leaseDelta (x : w64) : w64 := W64 (sint.Z (leaseD x) * 900000 / 1100000)
 
-/-- **The configurations `leasePrimaryLoop` covers**: `δ/2 > 0`. -/
-def leaseExtOk (x : w64) : Prop := sint.Z x ≤ 0 ∨ 3 ≤ sint.Z x
+/-- The largest extension `D` (nanoseconds, `7·10^16`, about 810 days) the lessor's `Promote` covers: the lease
+package's `promoteDMax` (`lease/LessorTime.lean`, `leaseDMax_eq`), restated here so that the configuration's
+condition names it without importing the lease package. -/
+def leaseDMax : Int := 70000000000000000
+
+/-- **The configurations `leasePrimaryLoop` and the lessor's `Promote` cover**: `δ/2 > 0` (`x ≤ 0`, the default,
+or `x ≥ 3` ns) and, for a set extension, `x ≤ leaseDMax` (2026-12-09, r40, coordinator-E #84 7559695191: an
+in-class lease's refresh `Now().Add(D + ttl)` keeps its monotonic reading, `lease.inclass_keeps_mono`). -/
+def leaseExtOk (x : w64) : Prop := sint.Z x ≤ 0 ∨ (3 ≤ sint.Z x ∧ sint.Z x ≤ leaseDMax)
 
 /-- The default extension, `time.Second`, as an integer. -/
 theorem sint_second : sint.Z (W64 1000000000) = 1000000000 := by
@@ -83,6 +90,16 @@ theorem leaseDelta_half_pos (x : w64) (h : leaseExtOk x) :
   unfold leaseExtOk at h
   unfold leaseD at h1 ⊢
   have he := sint_second
+  split <;> omega
+
+/-- **`D`'s range** at a covered configuration: `0 ≤ D ≤ leaseDMax`. -/
+theorem leaseD_range (x : w64) (h : leaseExtOk x) :
+    0 ≤ sint.Z (leaseD x) ∧ sint.Z (leaseD x) ≤ leaseDMax := by
+  have h1 := leaseD_pos x
+  have he := sint_second
+  unfold leaseExtOk leaseDMax at h
+  unfold leaseD at h1 ⊢
+  unfold leaseDMax
   split <;> omega
 
 end config

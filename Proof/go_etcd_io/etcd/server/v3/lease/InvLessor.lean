@@ -2303,7 +2303,10 @@ def lessorCfg (lp : Loc) : IProp GF :=
     lF go!"minLeaseTTL" lp ↦□ mt ∗ lF go!"checkpointPersist" lp ↦□ cpp ∗
     lF go!"cluster" lp ↦□ cl ∗ clusterOk cl ∗
     lF go!"checkpointInterval" lp ↦□ ci ∗ lF go!"lg" lp ↦□ lg ∗ (⌜lg = null⌝ ∨ zapLoggerOk lg) ∗
-    lF go!"leaseRevokeRate" lp ↦□ rr ∗ ⌜0 < sint.Z rr⌝)
+    lF go!"leaseRevokeRate" lp ↦□ rr ∗ ⌜0 < sint.Z rr⌝ ∗
+    -- (r40, 2026-12-09, coordinator-E #84 7559695191) the minimum TTL in `[0, MaxLeaseTTL]` (`NewLessor.spec`'s
+    -- premise; the server's from `bootCfgOk`'s raft clock): `Promote`'s floor class (`xClass`)
+    ⌜0 ≤ sint.Z mt ∧ sint.Z mt ≤ 946080000⌝)
 
 set_option synthInstance.maxHeartbeats 200000 in
 set_option synthInstance.maxSize 1024 in

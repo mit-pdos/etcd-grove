@@ -135,6 +135,9 @@ theorem runner.open.wp_proof
     iframe #; iframe
     isplitr
     · ipureintro; simp only; exact Int.le_refl _
+    -- (r40) the minimum TTL, the literal's `1`
+    isplitr
+    · ipureintro; simp only; decide
     isplitr
     · imodintro
       iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp GF)) (fun _ _ _ => BI.true_intro))

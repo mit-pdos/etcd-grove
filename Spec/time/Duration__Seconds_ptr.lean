@@ -35,6 +35,23 @@ abbrev time.Duration.Seconds_ptr.spec : Prop :=
       (Val #()))
   {{ (f : w64), RET #f; l ↦ d }}
 
+/-- **`(&d).Seconds()` with its value** (r40, 2026-12-09: for `NewServer`'s `int64(math.Ceil(minTTL.Seconds()))`):
+`Seconds_ptr.spec` with Perennial's `Duration.Seconds.spec` post, a finite `float64` within one of the whole
+seconds `d / 10^9` (toward `d`'s sign), exactly them when `d` is whole. Proved as `Seconds_ptr.spec` is, over
+Perennial's proof. -/
+abbrev time.Duration.Seconds_ptr.specV : Prop :=
+  ∀ (l : Loc) (d : _root_.Perennial.time.Duration),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.time ∗ l ↦ d }}
+    (App (Val (l @!! go.GoType.PointerType _root_.Perennial.time.Duration.ty @!! go!"Seconds"))
+      (Val #()))
+  {{ (f : w64), RET #f; l ↦ d ∗ ⌜∃ s m, ieee754.binary64.decode f = .finite s m ∧
+        (0 ≤ sint.Z d → (((sint.Z d).tdiv 1000000000 : Int) : Rat) ≤ ieee754.signed s m ∧
+          ieee754.signed s m ≤ (((sint.Z d).tdiv 1000000000 : Int) : Rat) + 1) ∧
+        (sint.Z d < 0 → (((sint.Z d).tdiv 1000000000 : Int) : Rat) - 1 ≤ ieee754.signed s m ∧
+          ieee754.signed s m ≤ (((sint.Z d).tdiv 1000000000 : Int) : Rat)) ∧
+        ((sint.Z d).tmod 1000000000 = 0 →
+          ieee754.signed s m = (((sint.Z d).tdiv 1000000000 : Int) : Rat))⌝ }}
+
 end spec
 
 end EtcdGrove

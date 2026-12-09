@@ -112,6 +112,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootStore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyOptsLemmas
 public import Proof.ReceiptTactics
+public import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
 
@@ -234,6 +235,66 @@ theorem tokenTTL_pos (x : w64) (h1 : 0 < uint.Z x) (h2 : uint.Z x < 2 ^ 32) :
   have hpos : 0 < uint.Z (x * W64 1000000000) := by rw [hm]; omega
   generalize x * W64 1000000000 = y at hlt hpos
   word
+
+/-- (r40, 2026-12-09) **`NewServer`'s `minTTL`** (`time.Duration((3·ElectionTicks)/2) · heartbeat`, `heartbeat =
+time.Duration(TickMs) · time.Millisecond`) is in `[0, MaxLeaseTTL]` seconds at `bootCfgOk`'s clock bounds. -/
+theorem minTTL_dur_bound {et tm : w64} (h1 : 1 < sint.Z et) (h2 : sint.Z et ≤ 2 ^ 19) (h3 : 0 < sint.Z tm)
+    (h4 : sint.Z tm ≤ 2 ^ 20) :
+    0 ≤ sint.Z (BitVec.sdiv (W64 3 * et) (W64 2) * (tm * W64 1000000)) ∧
+      sint.Z (BitVec.sdiv (W64 3 * et) (W64 2) * (tm * W64 1000000)) ≤ 946080000 * 1000000000 := by
+  have ha : sint.Z (W64 3 * et) = 3 * sint.Z et := by word
+  have hb : sint.Z (BitVec.sdiv (W64 3 * et) (W64 2)) = (3 * sint.Z et) / 2 := by
+    have h2c : (W64 2).toInt = 2 := by decide
+    have hsd := BitVec.toInt_sdiv_of_ne_or_ne (W64 3 * et) (W64 2) (Or.inr (by decide))
+    simp only [sint.Z] at ha h1 ⊢
+    rw [hsd, ha, h2c]
+    exact Int.tdiv_eq_ediv_of_nonneg (by omega)
+  have hc : sint.Z (tm * W64 1000000) = sint.Z tm * 1000000 := by word
+  generalize BitVec.sdiv (W64 3 * et) (W64 2) = q at hb ⊢
+  generalize tm * W64 1000000 = h at hc ⊢
+  have hq0 : 0 ≤ sint.Z q := by omega
+  have hq1 : sint.Z q ≤ 786432 := by omega
+  have hh0 : 0 ≤ sint.Z h := by omega
+  have hh1 : sint.Z h ≤ 1048576000000 := by omega
+  have hp : sint.Z q * sint.Z h ≤ 786432 * 1048576000000 := Int.mul_le_mul hq1 hh1 hh0 (by decide)
+  have hp0 : 0 ≤ sint.Z q * sint.Z h := Int.mul_nonneg hq0 hh0
+  have hm : sint.Z (q * h) = sint.Z q * sint.Z h := by
+    simp only [sint.Z] at hp hp0 ⊢
+    have key : -(2 ^ 64 : Int) ≤ 2 * (q.toInt * h.toInt) ∧ 2 * (q.toInt * h.toInt) < 2 ^ 64 := by
+      generalize q.toInt * h.toInt = P at hp hp0 ⊢
+      omega
+    exact Perennial.word.toInt_mul_eq q h rfl rfl key
+  rw [hm]
+  generalize sint.Z q * sint.Z h = P at hp hp0 ⊢
+  omega
+
+/-- (r40, 2026-12-09) **`int64(math.Ceil(minTTL.Seconds()))` is in `[0, MaxLeaseTTL]`** when `0 ≤ minTTL ≤
+`MaxLeaseTTL` seconds (in nanoseconds): `Seconds`'s value `f` (Perennial's spec, `Seconds_ptr.specV`), its ceiling
+`y` (`math.Ceil.spec`) and the conversion `x` (`wp_float64_to_int64`), through `float64Trunc_ceil_seconds`. -/
+theorem minTTL_secs_bound {d f y x : w64} (hd0 : 0 ≤ sint.Z d) (hd : sint.Z d ≤ 946080000 * 1000000000)
+    (Hsecs : ∃ s m, ieee754.binary64.decode f = .finite s m ∧
+        (0 ≤ sint.Z d → (((sint.Z d).tdiv 1000000000 : Int) : Rat) ≤ ieee754.signed s m ∧
+          ieee754.signed s m ≤ (((sint.Z d).tdiv 1000000000 : Int) : Rat) + 1) ∧
+        (sint.Z d < 0 → (((sint.Z d).tdiv 1000000000 : Int) : Rat) - 1 ≤ ieee754.signed s m ∧
+          ieee754.signed s m ≤ (((sint.Z d).tdiv 1000000000 : Int) : Rat)) ∧
+        ((sint.Z d).tmod 1000000000 = 0 →
+          ieee754.signed s m = (((sint.Z d).tdiv 1000000000 : Int) : Rat)))
+    (Hceil : ieee754.binary64.decode y = (ieee754.binary64.decode f).ceil)
+    (Hx : ∀ n, float64Trunc y = some n → -2 ^ 63 ≤ n → n < 2 ^ 63 → x = W64 n) :
+    0 ≤ sint.Z x ∧ sint.Z x ≤ 946080000 := by
+  obtain ⟨s, m, hf, h1, -, h3⟩ := Hsecs
+  have hdl : sint.Z d < 2 ^ 63 := by omega
+  obtain ⟨k, hk, hk1, hk2, hk3, hk4⟩ :=
+    ieee754.float64Trunc_ceil_seconds hd0 hdl hf (h1 hd0).1 (h1 hd0).2 h3 Hceil
+  rw [Hx k hk hk3 hk4]
+  have ht : 0 ≤ (sint.Z d).tdiv 1000000000 := Int.tdiv_nonneg hd0 (by decide)
+  have hk0 : 0 ≤ k := by omega
+  have hkm : k ≤ 946080000 := by omega
+  have hz : sint.Z (W64 k) = k := by
+    generalize k = n at hk0 hkm ⊢
+    word
+  rw [hz]
+  exact ⟨hk0, hkm⟩
 
 /-- **The readiness cell, at the auth names' with auth on** (#50 F7 S2, P-A1): with auth on, the caller's
 `srvAuthNamesFresh γa` gives the cell `γa.rdy` (`srvTpInv_alloc_given`) and leaves the provider's part

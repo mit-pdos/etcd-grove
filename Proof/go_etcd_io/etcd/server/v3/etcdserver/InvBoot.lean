@@ -319,14 +319,20 @@ fsync, is not Go's; until then the contracts covered it, false of Go there; ledg
 "`bootCfgOk`: `UnsafeNoFsync` off".) (Lease timing S5 stage B, 2026-12-06, ledger "`bootCfgOk`: the
 lessor's handover slack") And a `LeasePromoteExtension` whose window's half is positive
 (`config.leaseExtOk`: `≤ 0`, the default, or `≥ 3`ns): `Start`'s `leasePrimaryLoop` ticks every `δ/2`
-and `time.NewTicker` panics on a non-positive period (`nonissues/etcd-lease-primary-ticker-tiny-extension.md`). -/
+and `time.NewTicker` panics on a non-positive period (`nonissues/etcd-lease-primary-ticker-tiny-extension.md`);
+since r40 (2026-12-09, coordinator-E #84 7559695191) also at most `config.leaseDMax` when set, the extension the
+lessor's `Promote` covers. (r40, the same decision) And raft's clock bounded: `0 < TickMs ≤ 2^20` (ms) and
+`ElectionTicks ≤ 2^19`, so that the lessor's minimum TTL, `NewServer`'s `int64(math.Ceil(minTTL.Seconds()))` with
+`minTTL = (3·ElectionTicks/2)·TickMs` ms, is in `[0, MaxLeaseTTL]` (`minTTL ≤ 786432·2^20` ms, about 26 years;
+`ElectionTicks ≤ 2^20` would allow 52, past `MaxLeaseTTL`'s 30). -/
 def bootCfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   storage.openMmapOk cfg ∧
     0 < sint.Z (storage.openLimit cfg) ∧ sint.Z (storage.openLimit cfg) ≤ 2 ^ 57 ∧
     cfg.BootstrapDefragThresholdMegabytes' = W64 0 ∧
     1 < sint.Z cfg.ElectionTicks' ∧
     transport.tlsEmpty cfg.PeerTLSInfo' ∧ cfg.UnsafeNoFsync' = false ∧
-    config.leaseExtOk cfg.LeasePromoteExtension'
+    config.leaseExtOk cfg.LeasePromoteExtension' ∧
+    0 < sint.Z cfg.TickMs' ∧ sint.Z cfg.TickMs' ≤ 2 ^ 20 ∧ sint.Z cfg.ElectionTicks' ≤ 2 ^ 19
 
 /-- **The bootstrapped record `b`** (see the file header) of the configuration `cfg` for this node `id` of the cluster with
 raft's names `γ` and the bootstrap log `bootLog`, the backend's write-back budget `N + 7` (D14g,
