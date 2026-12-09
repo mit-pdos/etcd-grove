@@ -195,6 +195,15 @@ One entry per defect, newest first, in this format:
     (`GooseLang/Ext/Fs/TreeSharedMeta.lean:195`).
   - The client, step 10, discharges it with `NameOk go!"db"` by `unfold NameOk; decide`, as at `KBStep.lean:345`.
   - No root reaches the law or `wp_bootstrapBackendExistHalf` (re-walk).
+- **Deviation (n4b, step 10, 2026-12-09; for the lead's OK): `existHalfPre`'s directory `j` a parameter.**
+  - Defect: `existHalfPre p N q h` had `j` (the directory whose claim `N` code holds) under `∃`, so after `Exist`
+    code no longer knows the claim it got back is on `js`. Step 10 hands that claim to `newFileM`'s update, whose
+    opening joins it with the slot's half on `js` (`bootFirstK_openAU`); with `j` lost, the update cannot be built (no
+    lemma makes two `osPathS` of one path agree).
+  - BEFORE: `existHalfPre (p : GoString) (N : NameSet) (q : Qp) (h : NamesH) := onFs (∃ R d b dq j qc, …)`, law
+    `∀ p N q h`. AFTER: `existHalfPre p N (j : Ino) q h := onFs (∃ R d b dq qc, …)`, law `∀ p N j q h`. The proof is
+    unchanged but for the binder.
+  - Reach: no root reaches the law, `existHalfPre` or `wp_bootstrapBackendExistHalf` (walk-pin). Fingerprints unchanged.
 - **Added (n4b, found in the edit): `srvKPayEq` (`FirstContractK.lean:74-77`).**
   - BEFORE: `… ∧ k.γw = kp.γw ∧ k.γk = kp.γk`.
   - AFTER: `… ∧ k.γw = kp.γw ∧ k.γk = kp.γk ∧ k.γdr = kp.γdr`.

@@ -441,6 +441,11 @@ under an invariant's later hands it over at once, as `srvOpenAU` does). -/
 instance fileHoldsMDurCI_timeless (i : Ino) (D : Data) : Timeless (fileHoldsMDurCI (GF := GF) i D) := by
   unfold fileHoldsMDurCI fileHoldsMDurC fileInitC boltImageRcpt fileRcpt; infer_instance
 
+/-- (hNS H7, step 10) `boltImageRcpt` is timeless, as `fileHoldsMDurCI` (a client keeping the receipt of a file's
+bytes under an invariant's later, with the file's parts, hands the file over at once: the keep slot's `db` row). -/
+instance boltImageRcpt_timeless (bs : List w8) : Timeless (boltImageRcpt (GF := GF) bs) := by
+  unfold boltImageRcpt fileRcpt; infer_instance
+
 /-- **`fileHoldsMDur` with the file's crash bookkeeping settled, possibly empty** ((iii′), B4-R R4, 2026-12-05;
 etcd-grove-03 #50 7439081520, coordinator-E 7439045295): `fileHoldsMDurC` without `0 < length`. No sync cut
 (`cut = none`) and the crash sizes known, each the size (`xs`). What the file extension gives a file created
