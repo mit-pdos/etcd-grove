@@ -106,6 +106,35 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
+/-- **`ErrAuthStoreClosed` is an auth error variable** (`authErrVar`, as the package's other
+request-side errors; readclose, 2026-12-09): its message cell (`authInit`'s `errVarCells`) is an
+`errors.New` error. -/
+theorem closedErr_authErrVar :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      go_etcd_io.etcd.server.v3.auth.authErrVar (GF := GF)
+        go_etcd_io.etcd.server.v3.auth.ErrAuthStoreClosed := by
+  iintro #Hpkg
+  ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HVC⟩
+  ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs)
+    (show (go_etcd_io.etcd.server.v3.auth.ErrAuthStoreClosed, go!"auth: auth store is closed") ∈
+      go_etcd_io.etcd.server.v3.auth.authErrMsgs by
+        simp [go_etcd_io.etcd.server.v3.auth.authErrMsgs]) $$ HVC
+  iunfold EtcdGrove.errVarCell at Hx
+  icases Hx with ⟨%x, #HX, #Hs⟩
+  iunfold go_etcd_io.etcd.server.v3.auth.authErrVar
+  iexists ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩
+  iframe HX
+  isplitr
+  · ipureintro; exact EtcdGrove.errorString_errLeaf x
+  iexists go!"auth: auth store is closed"
+  iunfold EtcdGrove.errStrCell at Hs
+  iintro !> %Φ HΦ
+  rw [method_unfold]
+  wp_auto
+  iexact HΦ
+
 /-- An auth-store error is one `errors.Is` can take. -/
 theorem authErrIs_applyErrIs (err : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
@@ -118,7 +147,7 @@ theorem authErrIs_applyErrIs (err : GoInterface) :
   icases Herr with (%Hnil | ⟨%g, %e, %Hg, #Hge, %He⟩)
   · subst Hnil; iapply applyErrIs_nil
   ihave #Hv : errVarLeaf (GF := GF) g $$ []
-  · rcases Hg with rfl | rfl | rfl | rfl | rfl
+  · rcases Hg with rfl | rfl | rfl | rfl | rfl | rfl
     · iunfold go_etcd_io.etcd.server.v3.auth.authErrVar at HUE
       iunfold errVarLeaf; iunfold errLeaf; iunfold errMsgOk; iexact HUE
     · iunfold go_etcd_io.etcd.server.v3.auth.authErrVar at HUNF
@@ -129,6 +158,9 @@ theorem authErrIs_applyErrIs (err : GoInterface) :
       iunfold errVarLeaf; iunfold errLeaf; iunfold errMsgOk; iexact HOR
     · iunfold go_etcd_io.etcd.server.v3.auth.authErrVar at HIT
       iunfold errVarLeaf; iunfold errLeaf; iunfold errMsgOk; iexact HIT
+    · ihave #HC := closedErr_authErrVar $$ Hpkg
+      iunfold go_etcd_io.etcd.server.v3.auth.authErrVar at HC
+      iunfold errVarLeaf; iunfold errLeaf; iunfold errMsgOk; iexact HC
   iapply errVar_applyErrIs g err $$ Hv
   iexists e; iframe Hge; ipureintro; exact He
 
@@ -150,7 +182,7 @@ theorem authErrIs_authApplyErrIs (err : GoInterface) :
   icases Herr with (%Hnil | ⟨%g, %e, %Hg, #Hge, %He⟩)
   · ileft; ipureintro; exact Hnil
   ihave #Hv : errVarLeaf (GF := GF) g $$ []
-  · rcases Hg with rfl | rfl | rfl | rfl | rfl
+  · rcases Hg with rfl | rfl | rfl | rfl | rfl | rfl
     · iunfold go_etcd_io.etcd.server.v3.auth.authErrVar at HUE
       iunfold errVarLeaf; iunfold errLeaf; iunfold errMsgOk; iexact HUE
     · iunfold go_etcd_io.etcd.server.v3.auth.authErrVar at HUNF
@@ -161,6 +193,9 @@ theorem authErrIs_authApplyErrIs (err : GoInterface) :
       iunfold errVarLeaf; iunfold errLeaf; iunfold errMsgOk; iexact HOR
     · iunfold go_etcd_io.etcd.server.v3.auth.authErrVar at HIT
       iunfold errVarLeaf; iunfold errLeaf; iunfold errMsgOk; iexact HIT
+    · ihave #HC := closedErr_authErrVar $$ Hpkg
+      iunfold go_etcd_io.etcd.server.v3.auth.authErrVar at HC
+      iunfold errVarLeaf; iunfold errLeaf; iunfold errMsgOk; iexact HC
   iunfold errVarLeaf at Hv
   icases Hv with ⟨%e', #He', %hl, -⟩
   icombine Hge He' gives %Heq
@@ -170,7 +205,7 @@ theorem authErrIs_authApplyErrIs (err : GoInterface) :
   iframe Hge
   ipureintro
   refine ⟨⟨?_, hl⟩, He⟩
-  rcases Hg with rfl | rfl | rfl | rfl | rfl <;>
+  rcases Hg with rfl | rfl | rfl | rfl | rfl | rfl <;>
     exact mem_authErrVarNames.2 ⟨by simp [go_etcd_io.etcd.server.v3.auth.authErrMsgs], by auth_name_ne⟩
 
 /-- **One of the auth package's error variables, from its `errVarLeaf` fact, as the checks'

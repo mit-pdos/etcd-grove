@@ -35,7 +35,7 @@ abbrev auth.authStore.IsDeleteRangePermitted.spec : Prop :=
       ⌜sint.Z key.len < 2 ^ 63 - 1⌝ }}
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsDeleteRangePermitted")) (Val #a)) (Val #key)) (Val #re))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authErrIs err ∗
-      (closedErrIs err ∨ permVerdict M info k e .write err) }}
+      ((⌜M.isOn = true⌝ ∗ closedErrIs err) ∨ permVerdict M info k e .write err) }}
 
 end spec
 

@@ -131,7 +131,7 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
       · iunfold authInfoAt; iexact Ha
       isplitl []
       · iapply authErrIs_of_closed $$ Hcl
-      · ileft; iexact Hcl
+      · ileft; iframe Hcl; iapply enabledVerdict_true_isOn $$ Hev
     subst Herr
     iunfold authReadTxLocked at Htx
     icases Htx with ⟨%ti, %Hti, Htx⟩

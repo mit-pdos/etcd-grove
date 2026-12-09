@@ -49,7 +49,7 @@ theorem auth.authStore.Recover.wp_proof
   -- replace the backend under `beMu`'s write lock (in `on γa`, its names with it)
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$HbeGuard] as ⟨Hlk, HP⟩
   iunfold beP at HP
-  icases HP with ⟨%be1, %γ1, Hbe', -, Hcu1⟩
+  icases HP with ⟨⟨%be1, %γ1, Hbe', -, Hcu1⟩, Hcl⟩
   icombine Hbe Hbe' gives %Heq
   subst Heq
   imod (recover_swap M γc₀ γc γ1) $$ Hin Hcu1 with ⟨Hcu, Hout⟩
@@ -58,8 +58,8 @@ theorem auth.authStore.Recover.wp_proof
   (try wp_auto)
   ihave ⟨Hbe, Hbe'⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ Hbe
   ihave #Hbeok2 := beOkM_of_ok _ _ _ _ $$ Hbeok
-  wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hbe' Hcu]
-  · inext; iunfold beP; iexists (GoInterface.ok bi), γc; iframe Hbe' Hbeok2 Hcu
+  wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hbe' Hcu Hcl]
+  · inext; iunfold beP; iframe Hcl; iexists (GoInterface.ok bi), γc; iframe Hbe' Hbeok2 Hcu
   (try wp_auto)
   wp_apply HRT as %tx Htx
   ihave Htx := authReadTxOk_recover _ R M γc $$ Htx

@@ -79,7 +79,7 @@ theorem auth.authStore.AuthDisable.wp_tieB
     iapply HΦ
     iexists false, sc0
 
-    isplitl [HA]
+    isplitl [HA Hcla]
 
     · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
     isplitl [Hbe HT Hen HenQ Hca]
@@ -175,7 +175,7 @@ theorem auth.authStore.AuthDisable.wp_tieB
   iapply HΦ
   iexists false, sc0
 
-  isplitl [HA]
+  isplitl [HA Hcla]
 
   · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
   isplitl [Hbe HT Hen HenQ Hca]

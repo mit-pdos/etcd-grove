@@ -28,7 +28,8 @@ its auth info may come from the TLS fallback, which reads none either; its reaso
 * **admin** (`adminWhy`): also a principal bound to the request's token (`principalBound`) refused by
   `IsAdminPermitted` (`auth.adminRefusalFrom`, each error tied to its case: `ErrUserEmpty` for an
   unnamed principal, `ErrUserNotFound` for a user absent at a state no older than `n`,
-  `ErrPermissionDenied` for one present there without the root role);
+  `ErrPermissionDenied` for one present there without the root role, `ErrAuthStoreClosed` for a named
+  one once the store was closed);
 * **RBAC** (`permWhy`): also, for the principal the request side gave (`AuthInfo{}` exactly when it
   gave none), `isOpPermitted`'s errors tied to their cases (`ErrUserEmpty` for revision `0`,
   `ErrAuthOldRevision` for a non-zero revision below a state's no older than `n`,
@@ -38,7 +39,8 @@ its auth info may come from the TLS fallback, which reads none either; its reaso
 With the authority's history frozen from `n` on (`auth.histFrozenFrom`), enabled, and a context
 carrying a token, the authenticated class's only reason left is `ErrInvalidAuthToken`
 (`authed_served_of_frozen`), and so is the admin class's when every principal bound to the token is
-root (`admin_served_of_frozen`). In the mode `any` every reason is `True`. In the mode `off` the
+root (`admin_served_of_frozen`), but for `ErrAuthStoreClosed` once the store was closed (readclose,
+2026-12-09). In the mode `any` every reason is `True`. In the mode `off` the
 request side's is `False` (the flag never reads `true`); the admin and RBAC checks' are `True`, because the
 off store's request side (`isReqAuth`, of `NewAuthStore`'s axiom) does not say that `AuthInfoFromCtx`
 returns no error with auth off (a follow-up of D22, discharging that axiom by proof, would give it
@@ -286,7 +288,8 @@ theorem authed_served_of_frozen (γa : auth.AuthNames) (hs : List auth.AuthState
 
 /-- With the authority's history frozen at `st` from `n` on, auth enabled there, a token in the
 context, and every principal bound to the request a named user with the root role at `st`, the admin
-check's only reason left is `ErrInvalidAuthToken`. Under client-certificate TLS
+check's only reason left is `ErrInvalidAuthToken`, or `ErrAuthStoreClosed` once the store was closed
+(readclose, 2026-12-09: the check's read of a closed store fails). Under client-certificate TLS
 (`ClientCertAuthEnabled`) the premise on bound principals is vacuous-making: `principalBound` then
 holds of any auth info (`srvTLSId`; D4), so the premise says every user is root. -/
 theorem admin_served_of_frozen (s : Loc) (γa : auth.AuthNames) (hs : List auth.AuthState) (n : Nat)
@@ -295,16 +298,17 @@ theorem admin_served_of_frozen (s : Loc) (γa : auth.AuthNames) (hs : List auth.
     (□ ∀ info : go_etcd_io.etcd.server.v3.auth.AuthInfo, principalBound (GF := GF) (srvTLSId s) (.on γa) tok (some info) -∗
         ⌜info.Username' ≠ [] ∧ ∃ u, st.users !! info.Username' = some u ∧ auth.isRoot u⌝) ∗
       auth.authOwn (.on γa) hs ∗ adminWhy s (.on γa) n tok err ⊢
-      auth.authOwn (.on γa) hs ∗ auth.authErrOf .invalidAuthToken err := by
+      auth.authOwn (.on γa) hs ∗ (auth.authErrOf .invalidAuthToken err ∨ auth.closedErrIs err) := by
   iintro ⟨#Hroot, Ho, #H⟩
   unfold adminWhy
   icases H with (#Hr | ⟨%info, #Hpb, #Href⟩)
-  · iapply (authed_served_of_frozen γa hs n st tok err t hf hen htok)
-    iframe Ho; unfold authedWhy; iexact Hr
+  · ihave ⟨Ho, #Hit⟩ := (authed_served_of_frozen γa hs n st tok err t hf hen htok) $$ [Ho]
+    · iframe Ho; unfold authedWhy; iexact Hr
+    iframe Ho; ileft; iexact Hit
   · ihave %Hrt := Hroot $$ %info Hpb
     obtain ⟨hname, u0, hu0, hroot0⟩ := Hrt
     unfold auth.adminRefusalFrom
-    icases Href with ⟨-, (⟨-, %Hemp⟩ | ⟨%info', %Hi, (⟨-, %j, %su, #Hsu, %Hj⟩ | ⟨-, %j, %su, %u, #Hsu, %Hj⟩)⟩)⟩
+    icases Href with ⟨-, (⟨-, %Hemp⟩ | ⟨%info', %Hi, (⟨-, %j, %su, #Hsu, %Hj⟩ | ⟨-, %j, %su, %u, #Hsu, %Hj⟩ | #Hc)⟩)⟩
     · exact absurd (Hemp info rfl) hname
     · obtain ⟨hi, -⟩ := Hi
       cases hi
@@ -319,6 +323,7 @@ theorem admin_served_of_frozen (s : Loc) (γa : auth.AuthNames) (hs : List auth.
       obtain ⟨-, hu, hnr⟩ := Hj
       cases hu
       exact absurd hroot0 hnr
+    · iframe Ho; iright; iexact Hc
 
 /-! ### What `isWatchPermitted`'s proof uses -/
 
@@ -424,12 +429,13 @@ theorem auth.permRefusalFrom_mono (γa : auth.AuthNames) (n n' : Nat) (h : n ≤
   isplitr
   · iexists i, sf; iframe Hsf; ipureintro; exact ⟨Nat.le_trans h Hi.1, Hi.2⟩
   icases H with (⟨#He, %Hr⟩ | ⟨#He, %j, %sr, #Hsr, %Hj⟩ |
-    ⟨#He, %j, %ju, %jc, %sr, %su, %sc, #Hsr, #Hsu, #Hsc, %Hj⟩)
+    ⟨#He, %j, %ju, %jc, %sr, %su, %sc, #Hsr, #Hsu, #Hsc, %Hj⟩ | #Hc)
   · ileft; iframe He; ipureintro; exact Hr
   · iright; ileft; iframe He; iexists j, sr; iframe Hsr; ipureintro
     exact ⟨Nat.le_trans h Hj.1, Hj.2⟩
-  · iright; iright; iframe He; iexists j, ju, jc, sr, su, sc; iframe Hsr Hsu Hsc; ipureintro
+  · iright; iright; ileft; iframe He; iexists j, ju, jc, sr, su, sc; iframe Hsr Hsu Hsc; ipureintro
     exact ⟨Nat.le_trans h Hj.1, Nat.le_trans h Hj.2.1, Nat.le_trans h Hj.2.2.1, Hj.2.2.2⟩
+  · iright; iright; iright; iexact Hc
 
 /-- `permWhy` from the check's principal and its refusal at a later bound. -/
 theorem permWhy_of_infoWhy (s : Loc) (γa : auth.AuthNames) (n n' : Nat) (h : n ≤ n')

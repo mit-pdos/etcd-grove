@@ -767,7 +767,7 @@ def auth.authStore.isOpPermitted.specLb : Prop :=
     (App (App (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"isOpPermitted")) (Val #info.Username')) (Val #info.Revision')) (Val #key)) (Val #re))
       (Val #pt))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authErrIs err ∗
-      (closedErrIs err ∨ permVerdictFrom M n info k e (permOp pt) err) }}
+      ((⌜M.isOn = true⌝ ∗ closedErrIs err) ∨ permVerdictFrom M n info k e (permOp pt) err) }}
 
 /-- `isOpPermitted.specLb` with the refusal half, each error tied to its case (`permRefusalM`;
 auth-guard-completeness, `isWatchPermitted`). -/
@@ -779,7 +779,7 @@ def auth.authStore.isOpPermitted.specLbR : Prop :=
     (App (App (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"isOpPermitted")) (Val #info.Username')) (Val #info.Revision')) (Val #key)) (Val #re))
       (Val #pt))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authErrIs err ∗
-      (closedErrIs err ∨ permVerdictFrom M n info k e (permOp pt) err) ∗
+      ((⌜M.isOn = true⌝ ∗ closedErrIs err) ∨ permVerdictFrom M n info k e (permOp pt) err) ∗
       permRefusalM M n info k e (permOp pt) err }}
 
 theorem auth.authStore.isOpPermitted.wp_lbR
@@ -898,7 +898,7 @@ theorem auth.authStore.isOpPermitted.wp_lbR
     isplitl []
     · iapply authErrIs_of_closed $$ Hcl
     isplitl []
-    · ileft; iexact Hcl
+    · ileft; iframe Hcl; iapply enabledVerdict_true_isOn $$ Hev'
     · iapply (permRefusalM_closed M n info k e (permOp pt) (GoInterface.ok ecl)) $$ Hev Hcl
   subst Herr
   iunfold authReadTxLockedFrom at Htx

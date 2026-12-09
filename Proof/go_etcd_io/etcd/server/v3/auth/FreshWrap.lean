@@ -72,7 +72,7 @@ abbrev auth.authStore.IsPutPermitted.specLb : Prop :=
       authPubLbM M n }}
     (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsPutPermitted")) (Val #a)) (Val #key))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗ authErrIs err ∗
-      permVerdictFrom M n info k [] .write err }}
+      ((⌜M.isOn = true⌝ ∗ closedErrIs err) ∨ permVerdictFrom M n info k [] .write err) }}
 
 /-- `as.IsRangePermitted(authInfo, key, rangeEnd)` read by a reader with the lower bound `n` (the
 read path's check): the verdict on the read at states no older than `n`. -/
@@ -84,7 +84,7 @@ abbrev auth.authStore.IsRangePermitted.specLb : Prop :=
       authPubLbM M n }}
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsRangePermitted")) (Val #a)) (Val #key)) (Val #re))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗
-      re ↦*{de} e ∗ authErrIs err ∗ permVerdictFrom M n info k e .read err }}
+      re ↦*{de} e ∗ authErrIs err ∗ ((⌜M.isOn = true⌝ ∗ closedErrIs err) ∨ permVerdictFrom M n info k e .read err) }}
 
 /-- `IsRangePermitted.specLb` with the refusal half, each error tied to its case (`permRefusalM`;
 auth-guard-completeness, `isWatchPermitted`). -/
@@ -96,7 +96,7 @@ abbrev auth.authStore.IsRangePermitted.specLbR : Prop :=
       authPubLbM M n }}
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsRangePermitted")) (Val #a)) (Val #key)) (Val #re))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗
-      re ↦*{de} e ∗ authErrIs err ∗ permVerdictFrom M n info k e .read err ∗
+      re ↦*{de} e ∗ authErrIs err ∗ ((⌜M.isOn = true⌝ ∗ closedErrIs err) ∨ permVerdictFrom M n info k e .read err) ∗
       permRefusalM M n info k e .read err }}
 
 /-- `as.IsDeleteRangePermitted(authInfo, key, rangeEnd)` read by a reader with the lower bound `n`:
@@ -109,7 +109,7 @@ abbrev auth.authStore.IsDeleteRangePermitted.specLb : Prop :=
       authPubLbM M n }}
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsDeleteRangePermitted")) (Val #a)) (Val #key)) (Val #re))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗
-      re ↦*{de} e ∗ authErrIs err ∗ permVerdictFrom M n info k e .write err }}
+      re ↦*{de} e ∗ authErrIs err ∗ ((⌜M.isOn = true⌝ ∗ closedErrIs err) ∨ permVerdictFrom M n info k e .write err) }}
 
 end spec
 

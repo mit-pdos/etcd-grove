@@ -39,7 +39,7 @@ abbrev auth.authStore.isOpPermitted.spec : Prop :=
     (App (App (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"isOpPermitted")) (Val #info.Username')) (Val #info.Revision')) (Val #key)) (Val #re))
       (Val #pt))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authErrIs err ∗
-      (closedErrIs err ∨ permVerdict M info k e (permOp pt) err) }}
+      ((⌜M.isOn = true⌝ ∗ closedErrIs err) ∨ permVerdict M info k e (permOp pt) err) }}
 
 end spec
 

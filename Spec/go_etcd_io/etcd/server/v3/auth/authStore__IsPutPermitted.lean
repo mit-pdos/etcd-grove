@@ -35,7 +35,7 @@ abbrev auth.authStore.IsPutPermitted.spec : Prop :=
       ⌜sint.Z key.len < 2 ^ 63 - 1⌝ }}
     (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsPutPermitted")) (Val #a)) (Val #key))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗ authErrIs err ∗
-      (closedErrIs err ∨ permVerdict M info k [] .write err) }}
+      ((⌜M.isOn = true⌝ ∗ closedErrIs err) ∨ permVerdict M info k [] .write err) }}
 
 end spec
 

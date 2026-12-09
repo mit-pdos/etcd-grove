@@ -38,9 +38,10 @@ flag race here one with `AuthEnable`: `AuthInfoFromCtx` reads `false`, then `IsA
 `nonissues/etcd-admin-check-authenable-race.md`), or a
 principal bound to the request that `IsAdminPermitted` refused with the flag `true` at a state no
 older than `n`: `ErrUserEmpty` for an unnamed one, `ErrUserNotFound` for a user absent at such a
-state, `ErrPermissionDenied` for one present there without the root role. With the history frozen
+state, `ErrPermissionDenied` for one present there without the root role, `ErrAuthStoreClosed` for a
+named one once the store was closed (readclose, 2026-12-09). With the history frozen
 from `n` on, auth enabled, a token in the context and every principal bound to it root, only
-`ErrInvalidAuthToken` remains (`admin_served_of_frozen`). With auth off, it says nothing of an error
+`ErrInvalidAuthToken` remains, or `ErrAuthStoreClosed` (`admin_served_of_frozen`). With auth off, it says nothing of an error
 from `AuthInfoFromCtx`: the off store's request side (`isReqAuth`, of `NewAuthStore`'s axiom) does
 not say there is none (a follow-up of D22: discharging `NewAuthStore`'s axiom by proof would give "no
 error with auth off" without new trust; decided by etcd-grove-81, 2026-11-14). `IsAdminPermitted(nil)`'s clause (`srvAdminNilOk`) is not a premise:

@@ -99,7 +99,7 @@ theorem auth.authStore.UserDelete.wp_tieB
     iapply HΦ
     iexists true, sc0
 
-    isplitl [HA]
+    isplitl [HA Hcla]
 
     · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
     isplitl [Hcs]
@@ -161,7 +161,7 @@ theorem auth.authStore.UserDelete.wp_tieB
     iapply HΦ
     iexists en, sc0
 
-    isplitl [HA]
+    isplitl [HA Hcla]
 
     · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
     isplitl [HPost]
@@ -274,7 +274,7 @@ theorem auth.authStore.UserDelete.wp_tieB
   iapply HΦ
   iexists en, ({ delUser st0 name with revision := rev } : AuthState)
 
-  isplitl [HA]
+  isplitl [HA Hcla]
 
   · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
   isplitl [HPost]

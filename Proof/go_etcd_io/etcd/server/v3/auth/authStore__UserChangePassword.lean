@@ -98,7 +98,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
     iapply HΦ
     iexists b0, sc0
 
-    isplitl [HA]
+    isplitl [HA Hcla]
 
     · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
     isplitl [HPost]
@@ -168,7 +168,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
       iapply HΦ
       iexists b0, sc0
 
-      isplitl [HA]
+      isplitl [HA Hcla]
 
       · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
       isplitl [HPost]
@@ -294,7 +294,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
       iapply HΦ
       iexists b0, ({ st0 with revision := rev } : AuthState)
 
-      isplitl [HA]
+      isplitl [HA Hcla]
 
       · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
       isplitl [HPost]
@@ -416,7 +416,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
     iapply HΦ
     iexists b0, ({ st0 with revision := rev } : AuthState)
 
-    isplitl [HA]
+    isplitl [HA Hcla]
 
     · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
     isplitl [HPost]
@@ -503,7 +503,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
     iapply HΦ
     iexists b0, sc0
 
-    isplitl [HA]
+    isplitl [HA Hcla]
 
     · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
     isplitl [HPost]
@@ -573,7 +573,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
       iapply HΦ
       iexists b0, sc0
 
-      isplitl [HA]
+      isplitl [HA Hcla]
 
       · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
       isplitl [HPost]
@@ -699,7 +699,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
       iapply HΦ
       iexists b0, ({ st0 with revision := rev } : AuthState)
 
-      isplitl [HA]
+      isplitl [HA Hcla]
 
       · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
       isplitl [HPost]
@@ -821,7 +821,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
     iapply HΦ
     iexists b0, ({ st0 with revision := rev } : AuthState)
 
-    isplitl [HA]
+    isplitl [HA Hcla]
 
     · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
     isplitl [HPost]
