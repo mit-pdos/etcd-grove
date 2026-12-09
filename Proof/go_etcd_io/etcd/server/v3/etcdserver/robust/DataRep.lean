@@ -1358,6 +1358,33 @@ def dataCarry (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (born : Bool) (
       ⌜(∀ D, d'.db = some D → x ≤ cl.idx D) ∧ (d'.db = none → x ≤ cl.idx ∅) ∧ (born = false → x = 0)⌝) ∗
     dataSnapsC c d')
 
+/-- (W1, H7-d11 2026-12-09) **What a crash in `removeBackendDurably`'s window carries** (the `.first` arm's window
+disjunct, from the unlink to the return): `dataCarry`'s not-born arm with the phase clause for the not-pending phases
+only, and the lent half of the generation's not-written mark `walNoPendH g.γpn`, with which the comp crash refutes the
+pending phase (`walPendG_noPendH` against the WAL store's `compPendK`) and moves the lifecycle to `b'` with the
+member's half (`dataCarryWin_norm`), giving `dataCarry`. -/
+def dataCarryWin (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g : DataG) (d' : DataAbs) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop((∃ b, dataFresh c.γf (1 : Qp).half b ∗
+        ⌜∃ b', freshTie cl.C d' b' ∧ ∀ k, phaseOk cl.C k b → (∀ md, k ≠ .pending md) → phaseOk cl.C k b'⌝) ∗
+    walNoPendH g.γpn ∗ dataKBLeft cl d' ∗
+    (∃ x : Nat, monoNatAuthOwn c.γix 1 x ∗
+      ⌜(∀ D, d'.db = some D → x ≤ cl.idx D) ∧ (d'.db = none → x ≤ cl.idx ∅) ∧ x = 0⌝) ∗
+    dataSnapsC c d')
+
+/-- (W1) **The body's crash carry at the sub-state `ph`**: `dataCarry`, and at `first` also a crash in the removal
+window (`dataCarryWin`, not born). -/
+def dataCarryAt (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g : DataG) (ph : DataPh) (born : Bool)
+    (d' : DataAbs) : IProp GF :=
+  match ph with
+  | .first => iprop(dataCarry L c cl born d' ∨ (⌜born = false⌝ ∗ dataCarryWin L c cl g d'))
+  | _ => dataCarry L c cl born d'
+
+theorem dataCarryAt_ne_first (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g : DataG) (ph : DataPh)
+    (born : Bool) (d' : DataAbs) (h : ph ≠ .first) :
+    dataCarryAt L c cl g ph born d' ⊢ dataCarry L c cl born d' := by
+  cases ph <;> first | exact absurd rfl h | exact .rfl
+
 /-- (reshape, 2026-12-09) **The new generation's file-system rights for the snapshot directory**: the file system's
 invariant and the whole call permission at its path's key. -/
 def dataSnapOwnJ (L' : GooseLocalGS GF) (c : DataN) : IProp GF :=
@@ -1406,7 +1433,7 @@ abbrev dataBodyCrashAt (ph : DataPh) : Prop :=
       dataUnbornIn (hG := ⟨G, atCtxD L⟩) g ph ={⊤}=∗
       ∃ (d' : DataAbs) (born : Bool) (D' : List Ino), ⌜dataAbsCrash d d'⌝ ∗
         dataUnbornOut (hG := ⟨G, atCtxD L⟩) c g ph ∗
-        dataIdle L' c cl born d' ∗ dataCarry L' c cl born d' ∗
+        dataIdle L' c cl born d' ∗ dataCarryAt L' c cl g ph born d' ∗
         crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (D' ++ D) tt V'
 
 end crash

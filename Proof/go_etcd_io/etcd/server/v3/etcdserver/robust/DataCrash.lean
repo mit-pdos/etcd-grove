@@ -1054,7 +1054,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
   subst hSc
   obtain rfl : okc = Of := Subsingleton.elim _ _
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
-  simp only [dataBodyAt, dataUnbornIn, dataUnbornOut]
+  simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb Hun
   icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, HKL, ⟨%x, Hix, %hfl⟩, Hdirs, Hdb, Hsnaps, -⟩
   obtain ⟨hft, hgone, hfrt, -⟩ := htie
@@ -1108,7 +1108,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
       iframe Ht1
       ileft; iframe Hjd; ipureintro; exact ⟨by rw [namesOf_except_cur', eD]; exact hmn, hbl, hz'⟩
     isplitl [Hfr Hix HsC HKL]
-    · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (first_floor hfl hc).1 (first_floor hfl hc).2 hxz
+    · ileft; iapply dataCarry_fresh L L' c cl hc hfrt hsn x (first_floor hfl hc).1 (first_floor hfl hc).2 hxz
       isplitl [HKL]; · iapply dataKBLeft_out cl (first_db_out hft hc) $$ HKL
       iframe Hfr Hix HsC
     iexact Hr
@@ -1155,7 +1155,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
       iframe Ht2
       ileft; iframe Hjd Hjm; ipureintro; exact ⟨by rw [namesOf_except_cur', eM]; exact hsn0, hbl, hz'⟩
     isplitl [Hfr Hix HsC HKL]
-    · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (first_floor hfl hc).1 (first_floor hfl hc).2 hxz
+    · ileft; iapply dataCarry_fresh L L' c cl hc hfrt hsn x (first_floor hfl hc).1 (first_floor hfl hc).2 hxz
       isplitl [HKL]; · iapply dataKBLeft_out cl (first_db_out hft hc) $$ HKL
       iframe Hfr Hix HsC
     rw [List.append_assoc]; iexact Hr
@@ -1313,7 +1313,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
     · iexists namesOf V' jd (.except [go!"member"]), namesOf V' jm (.except [go!"snap"]); iframe Hjd Hjm
     iframe Hsp' Hcall HdbN Hsdb Hkeep'
   isplitl [Hfr Hix HsC HKL]
-  · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (first_floor hfl hc).1 (first_floor hfl hc).2 hxz
+  · ileft; iapply dataCarry_fresh L L' c cl hc hfrt hsn x (first_floor hfl hc).1 (first_floor hfl hc).2 hxz
     isplitl [HKL]; · iapply dataKBLeft_out cl (first_db_out hft hc) $$ HKL
     iframe Hfr Hix
     iunfold dataSnapsC; ileft; iexact HsC
@@ -1332,7 +1332,7 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
   obtain ⟨⟨Sc, okc, hasc, nec⟩, -⟩ := hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
-  simp only [dataBodyAt, dataUnbornIn, dataUnbornOut]
+  simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb Hun
   icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b, %x, %htie, Hfr, Hix, Hdirs, Hop, Hγ, Hsnaps⟩
   obtain ⟨hdbt, hgone, hfrt, hx1, hx2, hxz, -⟩ := htie
@@ -1563,7 +1563,7 @@ theorem dataBody_crash_moved : dataBodyCrashAt (GF := GF) (G := G) .moved := by
   obtain ⟨⟨Sc, okc, hasc, nec⟩, -⟩ := hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
-  simp only [dataBodyAt, dataUnbornIn, dataUnbornOut]
+  simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb Hun
   icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J, %i0, %Dl, %Dc, %b, %x, %htie, Hfr, Hix, Hdirs, Hsp, Hdn,
     Hbo, -, Hγ, Hsnaps⟩
@@ -1732,7 +1732,7 @@ theorem dataBody_crash_run (o : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.ru
   obtain ⟨⟨Sc, okc, hasc, nec⟩, -⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
-  simp only [dataBodyAt, dataUnbornIn, dataUnbornOut]
+  simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb -
   icases Hb with ⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, Hborn, Hix, Hsp, Hdn, Hbk, Hγ, Hsnaps⟩
   obtain ⟨hdbt, hrd, hx1, hx2, hlvl, hlvc⟩ := htie
@@ -1833,7 +1833,7 @@ theorem dataBody_crash_ropen (γo : GName) : dataBodyCrashAt (GF := GF) (G := G)
   obtain ⟨⟨Sc, okc, hasc, nec⟩, -⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
-  simp only [dataBodyAt, dataUnbornIn, dataUnbornOut]
+  simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb -
   icases Hb with ⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, Hborn, Hix, Hsp, Hdn, Hbk, Hγ, Hsnaps⟩
   obtain ⟨hdbt, hrd, hx1, hx2, hlvl, hlvc⟩ := htie
@@ -1921,7 +1921,7 @@ theorem dataBody_crash_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.ren
   obtain ⟨⟨Sc, okc, hasc, nec⟩, -⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
-  simp only [dataBodyAt, dataUnbornIn, dataUnbornOut]
+  simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb -
   icases Hb with ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %htie, Hborn, Hix, Hsp, Hdn, Hf0, Hfs, HK, Hsnaps, -⟩
   obtain ⟨hdn, hds, hrd, hxn, hxs, hka, hkb, hlvn, hlvs⟩ := htie

@@ -663,7 +663,7 @@ theorem compCrash_data (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
   isplitr; · ipureintro; exact hdc
   isplitl [Hout]; · iexact Hout
   isplitl [Hidle]; · iexact Hidle
-  isplitl [Hcarry]; · iexact Hcarry
+  isplitl [Hcarry]; · iapply Perennial.EtcdGrove.Robust.dataCarryAt_ne_first L' c cl g ph born d' hph.1 $$ Hcarry
   iexact Hrest
 
 /-- (D11) **The data directory's root, read off a body before the backend's move** (`dataDirs`' pure facts). -/
@@ -715,7 +715,7 @@ theorem compCrash_dataF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = S
             WalFs.walAreaOk (L := atCtx L') (W := W') walCodec walSrvMr h.R h.jr h.r)) ∗
         ⌜Perennial.EtcdGrove.Robust.dataAbsCrash d d'⌝ ∗ Perennial.EtcdGrove.Robust.dataUnbornOut (hG := ⟨G, atCtx L⟩) c g ph ∗
         Perennial.EtcdGrove.Robust.dataIdle L' c cl born d' ∗
-        Perennial.EtcdGrove.Robust.dataCarry L' c cl born d' ∗
+        Perennial.EtcdGrove.Robust.dataCarryAt L' c cl g ph born d' ∗
         Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D2 true V' := by
   iintro Hk #Hcr #Hos Hrest Hc1 Hc2 Hc3 #HH Hb Hun
   ihave %hjd := dataBodyAt_rootF L c cl g d ph hph $$ Hb

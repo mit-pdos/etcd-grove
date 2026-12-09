@@ -295,7 +295,7 @@ theorem compCrash_dataClosed (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ex
   isplitr; · ipureintro; exact hdc
   isplitl [Hout]; · iexact Hout
   isplitl [Hidle]; · iexact Hidle
-  isplitl [Hcarry]; · iexact Hcarry
+  isplitl [Hcarry]; · iapply Perennial.EtcdGrove.Robust.dataCarryAt_ne_first L' c cl g ph born d' hph.1 $$ Hcarry
   iexact Hrest
 
 end closed
