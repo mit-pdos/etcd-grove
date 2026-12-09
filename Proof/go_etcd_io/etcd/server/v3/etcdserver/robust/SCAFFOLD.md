@@ -403,3 +403,58 @@ header. `freshTie`'s `stage D` is a crash outcome (`dbOut D`); at a pending comm
 the stage, which `freshTie`'s `preCreate` closure covers (`freshTie_crash`, data3).
 
 (data2's blockers paragraph superseded by the lead's decisions 2(a)/(i)/(ii)/(b) and 3, done in data3 above.)
+
+## M4-B (branch `robust-m4-data/2026-12-09`): the data component's restart, `DataRestart.lean`
+
+**No `sorry`, no `axiom`.** Checked on the VM (`etc/lean-check.py -a`, `lake build` of the module). Defs tier; no Go
+call is proved here.
+
+Proved:
+- `dataRecoverAbs d j` (the recovery rename `<j>.snap.db` → `db`: `db := snaps[j]`), `dataRenPend` (the rename before
+  `syncDir` as a pending commit), `dataAbsCrash_ren` (its crash keeps the old `db` or the image), `dataRecoverAbs_some`,
+  `dataRecoverAbs_rest`. Pure.
+- `DataN.regen c γdb γk` and its projection lemmas.
+- **`dataBoot_born L c cl d D (hdb : d.db = some D) (hD : D ≠ ∅) E`**: at `atCtxD L`,
+  `dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv c.R -∗ cl.KBc D D ={E}=∗
+   ∃ γdb γk γt g, isDataStore (c.regen γdb γk) cl g γt ∗ token γt ∗ dataPinNone (GName × Ino) g.γpk ∗
+   dataPinNone (Ino × Data) g.γpr ∗ dataBorn c.γf ∗ (∃ x, monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
+   [∗map] i ↦ _ ∈ d.snaps, snapSaved c.γd i`.
+  The store's body at `run false` at `d` (closed file at `D`, payload `dataKB` at `(D, D)`), the registry with the
+  snapshot directory's invariant pinned at its token (from `snapDirKeep`), the other two pins unset. No credit needed
+  (`inv_alloc` at any mask), so it fits M4-C's `dataBootImg.law` at `⊤ \ memberRobustN`.
+- `dataPin_setPk`: code's half of `γpk` and the open's commit invariant (`bkHandle c cl x`) set the registry's pin
+  (`£ 1`, registry opened outside any `osAUnc` update): what `run true`'s `dataBkOpen` holds.
+- `dataRunOpen_split`: `run false`'s body = the closed file with its payload (`dataBkClosed`, the open's input) ∗
+  (`dataBkOpen g i0 -∗` the body at `run true`, same `d`).
+- `dataImageOk`: `imageOk_of_certs` at the payload `srvKB k D D`, **giving the payload back** (the original consumes
+  the floor `γf`'s authority; here it is read with `icombine … gives`, kept), so the same payload can go into the
+  boot's `run false` body.
+
+Not done: **the restart open as a component spec over `isDataStore`** (`bootstrapBackend`'s restart arm, its
+`OpenBackend` and `RecoverSnapshotBackend`/`OpenSnapshotBackend` steps). Blocked by the rep, not by the Go proofs
+(`bootstrapBackend.specRestartAtM` is proved and is what such a spec would be derived from). Requests for the lead
+(changes to `DataRep.lean`/`DataCrash.lean`, which M4-B may not edit):
+1. **The crash law drops the client's payload** (`dataBk_crash`; `dataBody_crash_run`'s closed arm): nothing carries
+   `cl.KBc` to the next generation, but a restart needs it both for `run false`'s body and for `imageOk`. Proposal:
+   `DataCl` gains `KBat : KBc Dl Dc ⊢ KBc D D` for `D ∈ {Dl, Dc}` (today's `srvKB_at`), and `dataCarry … true d'`
+   carries `cl.KBc D D` at `d'.db = some D`. Until then `dataBoot_born` takes `cl.KBc D D` from the caller.
+2. **`γdb` and `γk` are not life-long**: the carry holds neither half of `γdb` nor `γk`'s shot, and a recovery moves
+   `db` to a new inode; `dataBoot_born` re-allocates both (`DataN.regen`). `DataN`'s docstring should say so, or move
+   them to `DataG`.
+3. **`dataBkClosed` holds `fileHoldsMDur`**, which the crash-mode `Open` cannot take (`fileHoldsMDurC`/`S`). It should
+   hold `fileHoldsMDurS` (what the crash leaves, what `Close` gives back). `dataBoot_born` weakens S/C to `MDur` and
+   takes `D ≠ ∅` to refute `dataBkLeft`'s torn-`init` arm.
+4. **`run false` holds no half of the `γpk` pin**, so the open cannot set it from the body: `dataBoot_born` hands that
+   half to code. Also one `γpk` per generation cannot cover the recovery's second open (`open1` after `open0`).
+5. **`DataPh` has no sub-state for a restart open in flight** (from the crash-mode open's commit point to the commit
+   invariant: `bkOpenRow`'s record and token) **nor for the recovery's stopped and renamed backend** (`bkRenRow`; the
+   abstract state is `dataRenPend d Ds` until `syncDir`). With them the open and recovery become `osAUncX`-shaped steps
+   reusing `bkOpenRow_crash`/`bkRenRow_crash` for the crash law.
+6. **The abstract state is not observable by a client** (`dataRep` is `∃ d ph`): an `osAUncX` client update over `d`
+   (R1's shape, the recovery's `db := snaps[j]`) needs a `ghostVar γa ½ d` in the body, as `walStore_nest` has.
+
+For M4-C's `dataBootImg.law`: `dataI` must also hold `osSharedInv (L := atCtxD L) c.R`, `cl.KBc w.D w.D` (until 1)
+and `⌜w.D ≠ ∅⌝`; `dataK` and `dataC` must share the allocated names `(γdb, γk, γt, g)` (code's pin halves are at `g`),
+so the law should be `… ={⊤ \ memberRobustN}=∗ notCrashed ∗ ∃ x, dataK γm L x ∗ dataC γm L w x` (or the names
+registered at `γm`). `dataC` is then code's: the pin halves, `dataBorn`, the floor's lower bound, the saved images;
+the closed backend and the payload's half are in the store's body, not the client's.
