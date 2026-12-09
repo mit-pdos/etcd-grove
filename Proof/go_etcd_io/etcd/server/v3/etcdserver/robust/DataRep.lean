@@ -344,7 +344,14 @@ def dataDbGoneK [GooseExts] (jd : Ino) (cd : DirCl) (ms : DataSub) (K : Nat → 
 entries below the commit bound `n` where `db` is unreachable, the abstract `db` is `∅` (`none` read as `∅`), or its
 removal is pending (`dataFirstTie`). What `first`'s crash needs to pick the crash outcome; the steps that make the
 directories, create `db` (after both directories' entries are below `n`) and remove it (`pend := some ∅` from the
-unlink to its sync) keep it. -/
+unlink to its sync) keep it. (ps2-f0e, 2026-12-09) `opened`'s body holds it too, for the same reason: from the
+crash-mode open's commit point the name `db` is pending (`dataDbOpened`'s `pendNamed`), and a crash losing it (or
+`member`, `member/snap`) must leave the abstract `db` empty. Go: the crash-mode `Open` creates `db` and syncs only the
+file (`init`'s `fdatasync`; bbolt and `backend.New` sync no directory), so until the name is durable the only data is
+`init`'s, `∅`; the first commit (`CreateMetaBucket`, `bootstrap.go`) runs after `Open` returns, and the durable data
+moves past `∅` only at a commit's sync, after the create entry is committed. An obligation on the (unwritten) open
+step: it establishes the tie (at `∅` for a created file, from `first`'s for an existing one) and the commit step
+keeps it with `n` raised past the create entry. -/
 def dataGoneTie [GooseExts] (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (d : DataAbs) : Prop :=
   ∀ K : Nat → Prop, (∀ c ∈ dataHs cd ms, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) →
     dataDbGoneK jd cd ms K → d.db.getD ∅ = ∅ ∨ d.pend = some ∅
@@ -458,6 +465,10 @@ def recHandle (c : DataN) (cl : DataCl GF) (g : DataG) (x : Ino × backend.Data)
   iprop(∃ (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout : GName)
       (P : BParams) (W Pk : BNames → IProp GF), bkRecAt x.1 x.2 (dataKB c cl) IC Out gic gout g.γo P W Pk)
 
+instance recHandle_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (x : Ino × backend.Data) :
+    Persistent (recHandle (GF := GF) c cl g x) := by
+  unfold recHandle; infer_instance
+
 /-- The backend's commit invariant at `(γt, i0)` (`KeepB`'s `cmtInvKc`). -/
 def bkHandle (c : DataN) (cl : DataCl GF) (x : GName × Ino) : IProp GF :=
   iprop(∃ (γb : BNames) (P : BParams) (W Pk : IProp GF) (IC : backend.Data → backend.Data → IProp GF)
@@ -499,8 +510,8 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
       dataPinNone (Ino × backend.Data) g.γpr ∗ dataPinNone (GName × Ino) g.γpk)
   | .opened => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (i0 : Ino) (Dl Dc : backend.Data) (b : DbFresh) (x : Nat),
-      ⌜dataDbTie d Dl Dc ∧ freshTie cl.C d b ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
-      monoNatAuthOwn c.γix 1 x ∗ dataDirs c false blank jd cd ms n Dd ∗
+      ⌜dataDbTie d Dl Dc ∧ dataGoneTie jd cd ms n d ∧ freshTie cl.C d b ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc⌝ ∗
+      dataFresh c.γf (1 : Qp).half b ∗ monoNatAuthOwn c.γix 1 x ∗ dataDirs c false blank jd cd ms n Dd ∗
       dataDbOpened c g ms n i0 Dd ∗ ghostVar c.γdb (1 : Qp).half (Dl, Dc) ∗ dataSnapsB c g true d ∗
       dataPinNone (GName × Ino) g.γpk)
   | .moved => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)

@@ -311,6 +311,47 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
 - Above the facade and replaced by `ThmA.lean`: `memberGen`, `memberGenSlot`, `memberKeepS_of_genSlot`,
   `member_crash_boot`, `clusterStartDCC`.
 
+## I_comp (n2os, branch `robust-scaffold-icomp/2026-12-09`): `CompRealize.lean`, the facade over the components; 7 `sorry`s
+
+`I_comp C cfg id P : MemberDiskI` (`Proof/github_com/.../dist/crash/robust/CompRealize.lean`, defs tier: it does not import
+the linking `SlotRealize`, whose `slotProto`/`slotDirOf` it copies as `compProto`/`compDirOf`). Over the WAL store
+(`walRepC` at rest, `walStore` over `walRep` running), the data store (`dataIdle`/`dataCarry` at rest, `isDataStore`
+running) and `memberInvR` (at `compX`). Theorem A' and the facade are unchanged: `I_comp` is a new realization.
+
+- **Definitions** (no `sorry`):
+  - `disk`, by case: `compDiskF` (`.fresh`: `absOf … = .fresh`; the member's and the WAL's halves of `walFresh`; the
+    member's `dataFresh` half; a `phaseOk` phase, no pending birth at rest; `compRestF` = `slotDiskF` less
+    `wal.bootResLeftD0`) and `compDiskI` (`.image ws`: `absOf ws.S … = .image ws`; `walSaved`, `dataBorn`;
+    `compRestI` = `slotImgRest` less `srvFilesCH`, `walDanglingValid` and the snapshot directory's rows).
+  - `proto`: `compProto` = `slotProto`.
+  - `keep`: `compKeep`: the cluster's facts, `isDataStore` and `walStore` with their crash tokens, `memberInvR` with its
+    token, and `nodeCrashTok`.
+  - `code`: `compCode`: `slotCode`'s shape, with the custody row a parameter `P.dirC`.
+- **Parameters** (`CompP`): `cl : DataCl` (the client's payload and certificates), `walA` (the member's WAL area at a
+  generation), `dirC` (the data directory's custody over the stores, which `NewServer` takes: a new `SrvCustody` mode,
+  M3/M4). The instantiation of these parameters is M3's.
+- **Provisional (to settle when the laws are proved):**
+  - `compX.bornCerts` is `∃ j, dataBornCertsAt c.γd c.γix j`. The WAL side is to supply the `j` the first `Save`'s
+    records name (n4b, with n2os).
+  - `walDanglingValid` (it reads the files row's history) left `compRestI`. It moves to the WAL component's rest,
+    or `walRepC`'s saved arm carries it (n4b).
+  - `keep` and `code` each name their stores by `∃`. M3 ties them with a pin at `γm` if (4) needs `keep`'s stores.
+  - The components' cross-generation names (`CompN`: `DataN`, the WAL's lifecycle name) are `∃` in `disk`, `keep`
+    and `code`. The crash law (3) returns them through `disk`.
+- **`sorry`s and owners:**
+  | lemma | arm | owner |
+  |---|---|---|
+  | `I_comp_first` | `.fresh` (the start) | n4b (WAL `none`) + n2os (data `first` at no directory) |
+  | `I_comp_boot_fresh` | (2) `.fresh` | n4b (WAL fresh side) + n2os (data `first`, `isDataStore`'s allocation) |
+  | `I_comp_boot_image` | (2) `.image w` | proving-2 (`RestartLaws.lean`) |
+  | `I_comp_crash` | (3) | n2os (`dataBody_crash`) + n4b (`walRep_crash`) + `memberInvR`'s crash (H7 lead) |
+  | `I_comp_restCrash` | (5) | n2os + n4b (`walRepC`, `dataIdle` at rest across a crash) |
+  | `I_comp_newServer_fresh` | (4) `.fresh` | n4 / M4 (needs `P.dirC`) |
+  | `I_comp_newServer_image` | (4) `.image w` | proving-2 (`RestartLaws.lean`) |
+
+  `I_comp_boot` and `I_comp_newServer` are proved from their two arms (by `cases ds`); `I_comp_laws` assembles the
+  five laws.
+
 ## Data component (n2os, branch `robust-scaffold-data/2026-12-09`): `DataRep`, `DataLent`, `ImageOk`
 
 `DataRep.lean` (the §3.2 exports, the rows, the body, the handles, the store, the crash law's statement),
@@ -343,10 +384,24 @@ handle (a later credit), never inside an `osAUnc`-shaped update. Per-generation 
 Sorries:
 - (data2, 2026-12-09) `dataDbFirst_timeless` is proved: `dbKeepF`'s pieces by cases on the file state
   (`dbGoodI_timelessR`, `dbStOk_timelessR`, `thrResS_timelessR`, `dbIdle_timelessR`, `dbKeepF_timelessR`).
-- `dataBody_crash` (DataCrash.lean since M2; data2: split by sub-state, the dispatcher proved): one `sorry` left.
-  - `dataBody_crash_opened`: **hF0e's content** (`memberFirstCrashF0e.law`, unproved) under route (A)'s split claim
-    (the snapshot directory's names other than `db` the invariant's): the crash-mode open's record (`bkRecTok_crash`,
-    from `recHandle` at the pinned `(i0, D)`), the token `g.γo`. Left as a `sorry` (lead, 2(b)).
+- `dataBody_crash` (DataCrash.lean since M2; data2: split by sub-state, the dispatcher proved): **no `sorry`** (ps2-f0e,
+  2026-12-09).
+  - (ps2-f0e, 2026-12-09) `dataBody_crash_opened` proved. It is not hF0e's content (`memberFirstCrashF0e.law` is
+    `moved`'s); its main-tree counterpart is `dbOpenF_crash` (`DataLeftCrash.lean`). `first`'s route-(A) claims and
+    probes; the pending name `db` (`dataDbOpened`'s `pendNamed`) lost, or kept at the record's inode; the record's crash
+    `dataRec_crash` (`dataHB_rec`: `recHandle` at the pinned `(i0, Dd)` with a premise credit; with the body's token
+    `g.γo`, `bkRecTok_crash` on the body's two credits; then `backend.dbCrash` or `fileHoldsMDurC_crash`, the payload's
+    `γdb` half agreeing with the body's), the file at `blank = true` as `moved`'s; `dataSnap_crash` on the other two
+    premise credits. New lemmas: `out_gone`, `tie_floor`, `dataHB_rec`, `dataRec_crash`; `recHandle_persistent`.
+    **Definition change**: `opened`'s body gains `dataGoneTie jd cd ms n d` (as `first`'s): a crash losing `member`,
+    `member/snap` or the pending `db` leaves the abstract `db` `∅` or its pending commit `∅`. Without it the lost-name
+    outcomes (`dataSnapDbIdle`'s none arm, `getD ∅ = ∅`) are not derivable from `d.db = some Dl`. Believable (Go):
+    the crash-mode `Open` creates `db` and syncs only the file (bbolt's `init` `fdatasync`, no directory sync in bbolt
+    or `backend.New`), so until the create entry commits the only data is `init`'s `∅`; `CreateMetaBucket`
+    (`bootstrap.go:319`) commits after `Open` returns, and data past `∅` is durable only after a commit's sync. It is an
+    **obligation on the unwritten open step** (established at `∅` for a created file, from `first`'s tie for an
+    existing one) and on the commit step (`n` raised past the create entry by `init`'s file sync; if the `fdatasync`
+    spec gives no `osCommitLb` covering the create entry, that is a gap in the open step, not in this law).
   - (M2, 2026-12-09) `dataBody_crash_first`, `_moved`, `_run` proved. Shared lemmas (DataCrash.lean, all proved):
     `dataClA`/`dataClA_claims` (route (A)'s halves before the move: on `js` only `db`), `dataClM`/`dataClM_claims`
     (after it: nothing on `js`), `dataHB_snap`/`dataHB_bk` (a pinned handle out of the registry, a later credit),
