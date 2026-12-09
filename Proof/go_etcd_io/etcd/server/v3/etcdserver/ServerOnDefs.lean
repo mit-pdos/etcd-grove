@@ -233,16 +233,16 @@ reads it (`srvKVInvsM_uberOn`). (Strict M1, 2026-11-06: the admin contract at th
 batch lock invariant, one for every backend of the epoch, `⌜E.Pk = fun _ => Pk⌝`, as
 `srvAuthApplyResB`'s.) -/
 def srvUberOn (s : Loc) : IProp GF :=
-  iprop(□ ∀ (E : apply.AEnv GF) (γa : auth.AuthNames) (ua : GoInterface) (Ch : apply.KChan GF), ⌜E.authMode = .on γa⌝ →
-    srvUberBase s ua E Ch -∗
+  iprop(□ ∀ (E : apply.AEnv GF) (γa : auth.AuthNames) (ua : GoInterface) (γA : ApplyNames) (lw : GName), ⌜E.authMode = .on γa⌝ →
+    srvUberBase s ua E (srvApi.srvChan γA lw) -∗
     (∀ γc : auth.AuthBkNames, ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
-        apply.uberKVC ua E Ch (.quota .backend) (auth.latestResC stl (.on γa) γc)) ∗
+        apply.uberKVC ua E (srvApi.srvChan γA lw) (.quota .backend) (auth.latestResC stl (.on γa) γc)) ∗
     (∀ (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF), ⌜E.Pk = fun _ => Pk⌝ -∗
         □ (apply.bkWTFor E -∗ Wb) -∗
         srvAuthStoreAddr s ↦□ auth.authIface stl -∗
         apply.isAuthStepsX (auth.authIface stl) Pk E.f (.on γa) (auth.tieRes stl (.on γa))
           (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD -∗
-        apply.uberAdmC ua E Ch (adminWC stl bel γa Pk E.f T Wb)
+        apply.uberAdmC ua E (srvApi.srvChan γA lw) (adminWC stl bel γa Pk E.f T Wb)
           (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
           (auth.latestResC stl (.on γa) T)))
 
@@ -293,31 +293,31 @@ theorem srvKVInvsM_uberOn (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
   unfold srvKVInvsU; iintro ⟨-, #H⟩; iexact H
 
 /-- **The row's KV contract** at an uber-applier of the server (`srvUberBase`). -/
-theorem srvUberOn_kv (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ua : GoInterface)
+theorem srvUberOn_kv {γA : ApplyNames} {lw : GName} (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ua : GoInterface)
     (hM : E.authMode = .on γa) (γc : auth.AuthBkNames) :
-    srvUberOn (GF := GF) s ∗ srvUberBase s ua E Ch ⊢
+    srvUberOn (GF := GF) s ∗ srvUberBase s ua E (srvApi.srvChan γA lw) ⊢
       ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
-        apply.uberKVC ua E Ch (.quota .backend) (auth.latestResC stl (.on γa) γc) := by
+        apply.uberKVC ua E (srvApi.srvChan γA lw) (.quota .backend) (auth.latestResC stl (.on γa) γc) := by
   iintro ⟨#H, #Hb⟩
   iunfold srvUberOn at H
-  ihave ⟨#Hkv, -⟩ := H $$ %E %γa %ua %Ch %hM Hb
+  ihave ⟨#Hkv, -⟩ := H $$ %E %γa %ua %γA %lw %hM Hb
   iapply Hkv $$ %γc
 
 /-- **The row's admin contract** at an uber-applier of the server (`srvUberBase`), at an admin
 row's store, backend and write token. -/
-theorem srvUberOn_adm (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ua : GoInterface)
+theorem srvUberOn_adm {γA : ApplyNames} {lw : GName} (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ua : GoInterface)
     (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF) (hM : E.authMode = .on γa)
     (hPk : E.Pk = fun _ => Pk) :
-    srvUberOn (GF := GF) s ∗ srvUberBase s ua E Ch ∗ srvAuthStoreAddr s ↦□ auth.authIface stl ∗
+    srvUberOn (GF := GF) s ∗ srvUberBase s ua E (srvApi.srvChan γA lw) ∗ srvAuthStoreAddr s ↦□ auth.authIface stl ∗
       □ (apply.bkWTFor E -∗ Wb) ∗
       apply.isAuthStepsX (auth.authIface stl) Pk E.f (.on γa) (auth.tieRes stl (.on γa))
         (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD ⊢
-      apply.uberAdmC ua E Ch (adminWC stl bel γa Pk E.f T Wb)
+      apply.uberAdmC ua E (srvApi.srvChan γA lw) (adminWC stl bel γa Pk E.f T Wb)
         (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
         (auth.latestResC stl (.on γa) T) := by
   iintro ⟨#H, #Hb, #Hf, #Hc, #Hsteps⟩
   iunfold srvUberOn at H
-  ihave ⟨-, #Had⟩ := H $$ %E %γa %ua %Ch %hM Hb
+  ihave ⟨-, #Had⟩ := H $$ %E %γa %ua %γA %lw %hM Hb
   iapply Had $$ %stl %bel %T %Pk %Wb %hPk Hc Hf Hsteps
 
 end uber

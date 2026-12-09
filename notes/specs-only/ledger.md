@@ -26759,3 +26759,13 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `eff` from the restart's `0` to `p` (`stOk` allows any `eff ≤ ciEff k`; the link is in its boot part, which no state names), so
   the publication at the image's log `A` (`ai0 + |A| = i = p = eff`) needs no identity row: the risk "`eff < p` needs identity
   rows" is settled without a premise.
+- **2026-12-09, B2 layer C, `srvUberOn` at the server's channel (the model-param gate).** The layer C threading made `srvUberOn`
+  (`ServerOnDefs.lean`, reached by `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`,
+  `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof` through `srvKVInvsU`/`acInv`) quantify
+  `(Ch : apply.KChan GF)`. `etc/gates.sh`'s model-param gate (rule 1) refuses it: `KChan` carries a `Type` field (`X`), so a `Ch`
+  binder in a trusted statement is a model binder with no registry premise (`srvUberOn/Ch.X`, four failures). Every user takes
+  the contracts at the server's channel (`srvUberOn_kv_win`/`srvUberOn_adm_win` at `srvApi.srvChan γA lw`), so the text narrows:
+  `∀ … (Ch : apply.KChan GF)` → `∀ … (γA : ApplyNames) (lw : GName)`, each `Ch` in its body → `(srvApi.srvChan γA lw)`;
+  `srvUberOn_kv`/`srvUberOn_adm` are stated at `srvApi.srvChan γA lw` (implicit `γA lw`). No Spec file changes; the kit
+  (`srvUberOn_of_kit`) proves it as before (its callees are at any channel). The four axioms' fingerprints move with it (they
+  move in layer C anyway).
