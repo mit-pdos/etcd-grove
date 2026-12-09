@@ -280,7 +280,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
     iunfold Robust.memberGenR at Hg
     icases Hg with ⟨-, Hg⟩
     imod (hRC ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' rfl rfl) $$
-      Hg Hlc Hcr Hrest Hic Hosi with ⟨%γm, %ds', Hd', Hp'⟩
+      Hcf Hg Hlc Hcr Hrest Hic Hosi with ⟨%γm, %ds', Hd', Hp'⟩
     imodintro
     iunfold Robust.memberPcRD
     isplitl [Hd' Hp' Hgs']
@@ -302,7 +302,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
     imod Hclose $$ [Htkh] with -
     · inext; iright; iright; iframe Hcr Htkh
     imod (hCR ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γm rfl rfl) $$
-      Hk Hlc Hcr Hrest Hic Hosi with ⟨%ds', Hd', Hp'⟩
+      Hk Hlc Hcr Hrest Hic Hosi with ⟨%γm', %ds', Hd', Hp'⟩
     imodintro
     iunfold Robust.memberPcRD
     isplitl [Hd' Hp' Hgs']
@@ -311,7 +311,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
       · iunfold Robust.memberGenR
         isplitr
         · iexact Hcf
-        iexists γm, ds'
+        iexists γm', ds'
         isplitl [Hd']
         · iexact Hd'
         iexact Hp'
@@ -340,7 +340,8 @@ theorem clusterStartDCC_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
     (I : ClusterNames → Nat → Robust.MemberDiskI etcdDistGF)
-    (hLaws : ∀ (c : ClusterNames) (i : Nat), Robust.MemberDiskI.Laws (I c i) c d boot i)
+    (hLaws : ∀ (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
+      Robust.MemberDiskI.Laws (I c i) c d boot i)
     (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
@@ -393,10 +394,10 @@ theorem clusterStartDCC_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   · ipureintro
     intro i m env hm hE hB
     exact member_crash_boot_R d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv env hE hB Hfips Hmux c i m hm Hcok (I c i)
-      (hLaws c i) hServe
+      (hLaws c i ⟨Hcok, Hγb⟩) hServe
   iapply (BigSepL.bigSepL_mono (fun {i m} hm => ?_)) $$ Hms
   iintro Hsh %L %σ %hL %hth %hS Hfs Hgs
-  iapply ((hLaws c i).first L m σ hL hm hS) $$ Hsh Hfs Hgs
+  iapply ((hLaws c i ⟨Hcok, Hγb⟩).first L m σ hL hm hS) $$ Hsh Hfs Hgs
 
 set_option maxHeartbeats 1600000 in
 /-- **A over the interface** (theorem A, `etcdBootCOff_holds`, restated): `EtcdBootCAt`'s body for the first class,
@@ -415,7 +416,7 @@ theorem etcdBootCOff_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Seman
     letI := etcdNetExtsCrashInterpD4b
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
     ∀ (I : NetProtoGS → List LogEntry → ClusterNames → Nat → Robust.MemberDiskI etcdDistGF),
-    (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
+    (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
       Robust.MemberDiskI.Laws (I π boot c i) c d boot i) →
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
       Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →

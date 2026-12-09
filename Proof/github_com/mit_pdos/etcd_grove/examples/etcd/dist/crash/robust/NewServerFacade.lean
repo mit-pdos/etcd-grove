@@ -19,6 +19,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.Facade
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.ClusterStartC
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberBoot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerRun
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S5Interim
@@ -112,6 +113,13 @@ abbrev MemberDiskI.newServer.law [GoGlobalContext] [lctx : GoLocalContext] [sem 
       server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
         (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false))
 
+/-- **What the start gives of the names** the laws are required at (item 6, `SlotRealize.lean` R4): the member's
+cluster names' pure relations (`memberClOk`) and the cluster's bootstrap log and conf-change rule. `clusterStartDCC`
+derives both from the start (`ClusterOk`); today's boot (`memberGen_boot.law`) and `NewServer`'s first arm take them, so
+the laws are asked only at names that have them. -/
+def MemberDiskI.StartOk (c : ClusterNames) (d : Deployment) (boot : List LogEntry) : Prop :=
+  memberClOk (memberClD c d boot) ∧ c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot
+
 /-- **The interface's laws for member `i`** of a deployment `d` at the start's names `c` and bootstrap log `boot`:
 (1) `first`, (2) `boot`, (3) `crash` and (5) `restCrash` at the deployment's crash premise `etcdCQ`, (4) `newServer`. -/
 structure MemberDiskI.Laws [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -124,7 +132,7 @@ structure MemberDiskI.Laws [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
   first : MemberDiskI.first.law I c d bl i
   boot : MemberDiskI.boot.law I
   crash : MemberDiskI.crash.law I etcdCQ
-  restCrash : MemberDiskI.restCrash.law I etcdCQ
+  restCrash : MemberDiskI.restCrash.law I (memberClD c d bl) etcdCQ
   newServer : MemberDiskI.newServer.law I c d bl i
 
 end laws
