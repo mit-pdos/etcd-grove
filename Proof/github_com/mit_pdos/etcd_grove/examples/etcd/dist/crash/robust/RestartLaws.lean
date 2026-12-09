@@ -12,8 +12,7 @@ member ghost name `γm` and the abstract image `w : DiskImage`:
   (some w.D)` with `dataCarry … true`, the received images component state (C2): M4-B), and the member-level image rows `rows`
   (persistent coupling facts that stay at the member: `srvRLogLb`, the image's `imageRestAt`/`mvccImage`, `srvCIPair`,
   `confAt`/`confRowW`, `wal.crashImageR γ.cl w.S w.σ`, `bkTermRow`, `snapRowB2`-like rows, `memberRestartFacts`:
-  n2os's (c), what stays member-level). The protocol side is the facade's `proto (.image w)` = `slotProtoI` (R1-slot
-  ruling (a)), not a piece.
+  n2os's (c), what stays member-level). The protocol side `protoI` is the facade's `proto (.image w)` (R1-slot ruling (a)).
 - in a running generation: the stores' keeps `walK`/`dataK` (their crash invariants and tokens) and the member's
   `memK` (what the generation's crash law needs beyond the stores: the cluster's and member's facts, the crash token of
   the member-level state), whose `∗` is `keepImageR`;
@@ -33,7 +32,7 @@ Proved: `restart_boot` ((2) at `.image w`) and `restart_newServer` ((4) at `.ima
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotRealize
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.NewServerFacade
 
 @[expose] public section
 
@@ -63,6 +62,9 @@ structure ImgPieces (GF : BundledGFunctors) where
   dataI : GName → GooseLocalGS GF → DiskImage → IProp GF
   /-- the member-level image rows (persistent coupling facts) -/
   rows : GName → GooseLocalGS GF → DiskImage → IProp GF
+  /-- the protocol state at the image (the realization's `proto (.image w)`: `raftState … w.S`, the vacancy, the
+  registry; R1-slot (a)) -/
+  protoI : GName → GooseLocalGS GF → DiskImage → IProp GF
   /-- the stores' and the member's keeps in a running generation -/
   walK : GName → GooseLocalGS GF → IProp GF
   dataK : GName → GooseLocalGS GF → IProp GF
@@ -102,7 +104,7 @@ abbrev dataBootImg.law (P : ImgPieces GF) : Prop :=
     (⊢ P.dataI γm L w -∗ £ 1 -∗ notCrashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
       notCrashed (hC := L.goose_crashGS) ∗ P.dataK γm L ∗ P.dataC γm L w)
 
-/-- **(member-level) The member's boot at an image**: the image rows, the protocol state (`slotProtoI` at `w.S`),
+/-- **(member-level) The member's boot at an image**: the image rows, the protocol state (`protoI`),
 the boot premises (`(2)`'s: the protobuf package's initialization, the cluster's facts, the node's boot fact) and two
 credits give the member's keep and its code rows (today: `memberRestartFacts_alloc`, the member rows of
 `srvCrashImage_splitK`, `idKeyFact_pfxOk` for `memberSlotIds`, the request ids and KV member). -/
@@ -113,7 +115,7 @@ abbrev memBootImg.law [sem : go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver
     (⊢ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto -∗
       etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
       nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl -∗
-      P.rows γm L w -∗ slotProtoI C id γm w.S -∗ £ 2 ={⊤ \ ↑memberRobustN}=∗
+      P.rows γm L w -∗ P.protoI γm L w -∗ £ 2 ={⊤ \ ↑memberRobustN}=∗
       P.memK γm L ∗ P.memC γm L w)
 
 end pieces
@@ -135,7 +137,7 @@ theorem restart_boot (P : ImgPieces GF) (C : MemberCl) (id : w64)
       (⊢ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto -∗
         etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
         nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl -∗
-        diskImageR P γm L w -∗ slotProtoI C id γm w.S -∗ £ 4 -∗ notCrashed (hC := L.goose_crashGS)
+        diskImageR P γm L w -∗ P.protoI γm L w -∗ £ 4 -∗ notCrashed (hC := L.goose_crashGS)
         ={⊤ \ ↑memberRobustN}=∗
         notCrashed (hC := L.goose_crashGS) ∗ codeImageR P γm L w ∗ keepImageR P γm L) := by
   intro L γm w

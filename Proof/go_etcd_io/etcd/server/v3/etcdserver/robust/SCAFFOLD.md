@@ -470,3 +470,9 @@ no realization record (`I_comp` is proving-3's). Proved over named hypotheses:
 - `restart_newServer` ((4) at `.image w`): over `newServerImg.law` (today's `hNSC` remainder at a component custody,
   with `bootstrap`'s restart branch over the stores as a premise `bootRestart`). Not provable until `NewServer.specCase`
   has a component custody case (F-C1, needs new text in `srvMemberDir`, paused). Map: `/shared/tmp/ps2/m4/laws/NOTES.md`.
+- (round 2) `RestartComp.lean` (no `sorry`): `I_comp_boot_image_X`, `I_comp_newServer_image_X`, `I_comp`'s `.image`
+  arms with the WAL store at a restart's form (`compKeepX`/`compCodeX`, P-C1: `walRepR a γk γhw` for `walRep h`, no handle
+  at a restart boot), over four open laws: `walBootR.law` (M4-A: `walRepC` → the restart store), `dataBootR.law` (M4-B:
+  `dataIdle … true ∗ dataCarry … true` → `isDataStore`), `memBootR.law` (member level: the image rows, proto and the
+  birth's exports → `memberInvR` born, raft's crash token, code's rows; `slot_boot`'s `.image` arm without the keep
+  slot), `newServerR.law` (F-C1). `RestartLaws.lean` no longer imports the linking `SlotRealize`.
