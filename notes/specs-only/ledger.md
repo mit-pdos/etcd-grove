@@ -29352,3 +29352,21 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (`robust/SCAFFOLD.md`, Bt-REV's OPEN), with no law; the fix is (M′), a crash-aware `OpenSnapshotBackend.spec`. The
   main tree handles a revived image through the crash image's `snapRowB2`, outside the directory's invariant.
 - **Decision:** the coordinator via the H7 lead (2026-12-09).
+
+### 2026-12-09 #92 H7-restcrash: gap (L) as the premise `gapL_revLost` of the data store's crash law ((ii′)); the take inside the store; `γtk`; `snapDir_takeQ_mask`
+- **Spec:** `DataG` (field `γtk`), `dataBodyAt`'s `run`/`ropen`/`ren` arms (their counter, `dataFloorT`), `dataBodyCrashAt`
+  (premise `gapL_revLost`), `dataRmD`/`dataRmG` (over `c.γrm`; `DataCl.RmC` dropped), `dataSnapTake` (the take inside the
+  store), `rafthttp/Net.lean` (new lemma `snapDir_takeQ_mask`; a main-tree file).
+- **Defect:** with the take-time raise (entry above), the counter after a take is `j + 1` above the backend's index until
+  the durable rename; a crash in that window cannot carry `c ≤ idx D + 1` (gap (L)).
+- **Change:** the body's born arms hold `dataFloorT c g x` (the floor `x`; the counter `n` with `n ≤ x + 1` and the
+  generation's take one-shot `γtk` whole or discarded, or `n = j + 1` with the take mark at `j`); the take (inside the
+  store's invariant, at `⊤ ∖ ↑dataN`: `snapDir_takeQ_mask`) raises `n` to `j + 1` and mints `□ dataRmG c g j` and the
+  mark; the durable rename (`ren j → run`) raises the floor to `j` (`idx Ds = j`), back to the bound. The crash law takes
+  `gapL_revLost c g` (the mark at `j` gives the floor's lower bound at `j`: the window is over), FALSE in reachable runs,
+  passed up unconsumed to `I_comp_crash`'s existing `sorry` ((ii′)). (i′), the premise on `dataBoot_born`, was refused:
+  its only caller is the sorry-free witness `Witness.dataBirth_boot`. `rafthttp/Net.lean` gains `snapDir_takeQ_mask`
+  (`snapDir_takeQ` at any mask holding `↑snapDirN`; `snapDir_takeQ` unchanged), because the take runs inside the opened
+  `dataN` and the directory's invariant is sealed (no `import all`). The removal fact is over `c.γrm` (`dataRmD`), so
+  `dataClAt` loses its third conjunct and `bootRevTake`'s caller its counter (proving-2's file, applied by H7).
+- **Decision:** the coordinator via the H7 lead (2026-12-09).

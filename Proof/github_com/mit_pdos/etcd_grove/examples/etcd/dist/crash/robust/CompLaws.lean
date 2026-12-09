@@ -322,6 +322,11 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
     (hSB : compSrvBorn.law (memberClD c d boot) (memberIdD d i) P)
     (hWA : compWalA_crash.law P) (hRB : receiptBound etcdDistGF ≤ 2 ^ 62) :
     MemberDiskI.crash.law (I_compD c d boot i P) etcdCQ := by
+  -- (gap (L), H7-restcrash 2026-12-09, ruled (ii′) by the coordinator) This `sorry` also covers `gapL_revLost`
+  -- (`robust/DataRep.lean`), the premise the data store's crash law (`dataBodyCrashAt`) takes for a crash between a
+  -- revival's take and its durable rename: FALSE in reachable runs, a placeholder for (M′) (a crash-aware
+  -- `OpenSnapshotBackend.spec`). Wiring this law must either keep a `sorry` for the take-window arm or pass
+  -- `gapL_revLost` up to a sorry-bearing root; never discharge it.
   sorry
 
 /-- **(5) restCrash's `.image ws` arm** (H7-restcrash): the disk at rest at an image crosses the crash at the same image,

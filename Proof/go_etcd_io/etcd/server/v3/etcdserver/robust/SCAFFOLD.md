@@ -1364,9 +1364,18 @@ No `sorry`, no `axiom`; defs tier; `lake build` of `BootRestartComp` passes on t
   raise). Not a law: the gap is recorded, not assumed. (M′): the take hands the file's holds and the source claim to a
   crash-borne invariant, the rename's update taking them from it (`renStep … s1 = some q`); a change to theorem A's
   cone, to be raised with coordinator-E for both trees.
+  (H7-restcrash, ruled (ii′) by the coordinator 2026-12-09) In the proof the gap is the IProp premise
+  **`gapL_revLost c g`** (`robust/DataRep.lean`: the generation's take mark at `j` gives the index floor's lower bound
+  at `j`, i.e. the rename is durable), which `dataBodyCrashAt` takes and the comp crash lemmas (`compCrash_data`,
+  `compCrash_dataF`, `compCrash_dataClosed`, `compCrash_dataLeftF`, `compCrash_dataLeftM`, `compCrash_born`) pass up,
+  unconsumed, to `I_comp_crash`'s existing `sorry` (CompLaws.lean, its comment). FALSE in reachable runs; never
+  discharged. Not a law: no witness row. ((i′), the premise on `dataBoot_born`, was refused: its only caller is the
+  sorry-free witness `Witness.dataBirth_boot`.)
 
 ## Follow-ups (not landing blockers)
 
+- **Landing checklist (gap (L)):** the trust-base report must show `gapL_revLost` reaching only sorry-bearing roots
+  (today: unconsumed below `I_comp_crash`'s `sorry`).
 - **Gaps toward a closed `etcd_robust`:** (L) a crash between a revival's take and its durable rename (Bt-REV's OPEN
   above; fix (M′), a crash-aware `OpenSnapshotBackend.spec`).
 
