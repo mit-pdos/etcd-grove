@@ -12,6 +12,9 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.RestartComp
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrash
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompFirst
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrashImage
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrashClosed
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataCrash
 
 @[expose] public section
@@ -81,10 +84,34 @@ stores' slot name `n.γs`, its token and the generation's `crashed` give what th
 - raft's state before `newRaftNode` with its arm's crash token (an image's boot, the state not yet moved into raft's
   invariant: `nodeCrash`), and (G1, lead-approved 2026-12-09, as `srvKeepAt`'s `.first false`) the WAL as far as
   `NewServer` got: opened at the handle the store's one-shot `n.γhw` names, with the area's keep (`wal.Open`/`wal.Create`
-  run before `newRaftNode`, so the store may be in `walRepR`'s open arm, whose crash needs `walCrashWal`), or not opened
+  run before `newRaftNode`, so the store may be in `walRepR`'s open arm, whose crash needs `walCrashWal`; (B3 /
+  P-C5, 2026-12-09) with the history `walHistH h Hs true` the store lent to the code, and the one pure tie the crash
+  needs: a synced mark `m0` from which every prefix of `Hs` reads (`walOkFrom m0 Hs`); a crash keeps a prefix of at
+  least the synced mark (`walRepR_born_crash`, fed `m0`), and the store's born arm rebuilds from that prefix's read
+  facts, which, outside raft's invariant, only this tie supplies. Two producers: the restart lens
+  `bootRestartG.lens_storeR`'s post `walRestartPostH` (WalRestartLens.lean:74, proving-2's MR5: `Hs := walRestartHist
+  o.Hs`, `m0 := |o.Hs|`, its `walSyncedLb` and `walOkFrom_restartHist`), and the fresh path's `wal.Create` (its own
+  history, `m0 := |Hs|`); at `newRaftNode` the custody's transition
+  (ii) → (i) moves it into raft's `rnDurInvK`, never into both (proving-2's write right `SW'` surrenders it there),
+  so arm (i) holds it inside `srvDurKeep`), or not opened
   (a half of the one-shot unshot, which refutes the store's open arm, `walHdl_PS`);
 - the arm's crash token alone (a member not born whose raft never started: raft's initial state is in the member
   invariant's not-born arm, `compX.unborn`).
+(B4, coordinator 2026-12-09) **Arm (ii)'s raft state is the closed WAL's**: `StorageHoldsHF S σ0` at the records
+`σ0 = walRead n.o.Hs` of the restart phase's history (the closed arm `walClosedK`'s `Hs`, pinned at `n.o` by the
+pins `γk`; no new `CompRN` field; the drop record keeps the read, `walReadsOf_restartHist`). The disk does not
+determine `S` (`DiskImage`, `Abs.lean`), so the tie is the relation arm (i)'s crash gives (`memberDurOut`'s
+`StorageHoldsHF S σ`). It holds because nothing writes raft's durable state between the boot's read and
+`newRaftNode` (Go at the etcd pin `94728676f8`): `bootstrapRaftFromWAL` (`bootstrap.go:623-631`) only reads; Repair and
+the drop record (`openWALFromSnapshot`, 824-863) keep the read; the two writers are excluded by the discharge's named
+premises:
+  (a) `cfg.ForceNewCluster' = false`: the force path (`bootstrap.go:688-707`) appends conf-change entries
+      (`AppendAndCommitEntries`, 934-944) before `newRaftNode`; our deployments never set it
+      (`examples/etcd/dist/server/server.go:133-159`: Go's zero value), and `(memberCfgD d i).ForceNewCluster' = false`
+      by `rfl`;
+  (b) the backend not ahead of the WAL (`σ.b ≤ i ∧ i ≤ σ.commit`): `catchUpWithBackend` (`bootstrap.go:759-819`)
+      writes a `Save` (or a `SaveSnapshot` and a `Save`) otherwise; the restart contract's existing premise
+      (`InvCrashImage.lean`, F2), discharged at `bootstrapAtR_of_crash`.
 A named law on the parameter `P`: discharged by whoever instantiates the custody `P.dirC` and the slot (proving-2's
 `CompRN`/`compK`, M5/F-C1: it stays a hypothesis of `I_comp_laws` until `specCaseComp (compK)` is proved). G2 (the first
 start's WAL store forms, open): the not-born arms' WAL side follows them. -/
@@ -95,32 +122,46 @@ abbrev compSrvCrash.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop 
       (∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ P.walA L h.toWalA⌝ ∗
           ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗
           srvDurKeep γn id νk h ∗ srvWalKeep h) ∨
-        (∃ (S : RaftState) (x : CrashNames), raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x ∗
-          ((∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ srvWalKeep h) ∨
+        (∃ (S : RaftState) (x : CrashNames), raftState C.γ.cl id S ∗
+          ⌜∀ σ0 : StorContents, walRead n.o.Hs = some σ0 → StorageHoldsHF S σ0⌝ ∗ nodeCrashTok C.γ.cl id x ∗
+          ((∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ srvWalKeep h ∗
+              ∃ (Hs : WalHist) (m0 : Nat), walHistH h Hs true ∗
+                (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m0) ∗
+                ⌜Perennial.EtcdGrove.Robust.walOkFrom m0 Hs⌝) ∨
             Perennial.EtcdGrove.Robust.walHdlP n.γhw)) ∨
         (∃ x : CrashNames, nodeCrashTok C.γ.cl id x))
 
 /-- **The run's keep slot across a crash of a born member** (gap 2, ruled (b) by the coordinator 2026-12-09): as
 `compSrvCrash.law`, with arm (iii) (the crash token alone, a member whose raft never started) dropped, under the
-generation's birth mark `Born L n` (PLACEHOLDER premise: the WAL helper's per-generation mark `walBornG n`, which refutes
-`compWalLife`'s not-born arm; `N.γwf`'s `walSaved` is life-long and cannot be the premise). The mark is given back. A
+generation's birth mark `walBornG n.γbn` (the WAL helper's per-generation mark, 42fa3e4b63: minted only by
+`walFresh_birth` and `walStoreR_alloc`, exclusive with `compWalLife`'s not-born arm's `walUnbornG`; `N.γwf`'s `walSaved`
+is life-long and cannot be the premise), or ((P), 2026-12-09) its pending mark `walPendG n.γpn` (minted only by
+`walFresh_pend`, the first `Save`'s write; it coexists with `walBornG`; `compWalLife_mark` reads either off the store's
+lifecycle half at a pending or born phase). The mark is given back. A
 named law on the parameter `P`, owned by the slot's owner (M5, beside `compSrvCrash.law`); its discharge follows the two
 ways a member is born:
 - born before this run: the boot came from an image and gave raft's durable state `raftState` to the code, which writes
   arm (ii) first (before anything that could crash past it);
 - born in this run: the birth is the first `Save`'s sync, and `Save` is called only by raft's node after `newRaftNode`,
-  so the code has already written arm (ii) or (i). -/
-abbrev compSrvBorn.law (Born : GooseLocalGS etcdDistGF → CompRN etcdDistGF → IProp etcdDistGF) (C : MemberCl)
-    (id : w64) (P : CompP etcdDistGF) : Prop :=
+  so the code has already written arm (ii) or (i);
+- pending: raft's node wrote the first `Save`, so it runs after `newRaftNode`: the code has already written arm (i) or
+  (ii).
+(B3, 2026-12-09) Arm (ii)'s WAL-open case carries the history `walHistH h Hs true` as `compSrvCrash.law`'s does. -/
+abbrev compSrvBorn.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF),
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ Born L n -∗ P.srvK L N n.γs -∗ token (GF := etcdDistGF) n.γs -∗ crashed (hC := L.goose_crashGS)
-      ={⊤ \ ↑memberRobustN}=∗ Born L n ∗
+    (⊢ (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨ Perennial.EtcdGrove.Robust.walPendG n.γpn) -∗ P.srvK L N n.γs -∗
+      token (GF := etcdDistGF) n.γs -∗ crashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
+      (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨ Perennial.EtcdGrove.Robust.walPendG n.γpn) ∗
       ((∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ P.walA L h.toWalA⌝ ∗
           ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗
           srvDurKeep γn id νk h ∗ srvWalKeep h) ∨
-        (∃ (S : RaftState) (x : CrashNames), raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x ∗
-          ((∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ srvWalKeep h) ∨
+        (∃ (S : RaftState) (x : CrashNames), raftState C.γ.cl id S ∗
+          ⌜∀ σ0 : StorContents, walRead n.o.Hs = some σ0 → StorageHoldsHF S σ0⌝ ∗ nodeCrashTok C.γ.cl id x ∗
+          ((∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ srvWalKeep h ∗
+              ∃ (Hs : WalHist) (m0 : Nat), walHistH h Hs true ∗
+                (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m0) ∗
+                ⌜Perennial.EtcdGrove.Robust.walOkFrom m0 Hs⌝) ∨
             Perennial.EtcdGrove.Robust.walHdlP n.γhw))))
 
 /-- **The member's WAL area at the next generation** (gap 3, coordinator-approved 2026-12-09, a law on `P`): the area
@@ -193,6 +234,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
     (hS : compSrvCrash.law (memberClD c d boot) (memberIdD d i) P)
     (hKB : compKBRows.law (memberClD c d boot) (memberIdD d i) P)
     (hR : ∀ L : GooseLocalGS etcdDistGF, rnDurK_crash.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hSB : compSrvBorn.law (memberClD c d boot) (memberIdD d i) P)
     (hWA : compWalA_crash.law P) (hRB : receiptBound etcdDistGF ≤ 2 ^ 62) :
     MemberDiskI.crash.law (I_compD c d boot i P) etcdCQ := by
   sorry
@@ -265,11 +307,12 @@ theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → WalA
     (hS : compSrvCrash.law (memberClD c d boot) (memberIdD d i) P)
     (hKB : compKBRows.law (memberClD c d boot) (memberIdD d i) P)
     (hR : ∀ L : GooseLocalGS etcdDistGF, rnDurK_crash.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hSB : compSrvBorn.law (memberClD c d boot) (memberIdD d i) P)
     (hWA : compWalA_crash.law P) (hRB : receiptBound etcdDistGF ≤ 2 ^ 62) :
     MemberDiskI.Laws (I_compD c d boot i P) c d boot i where
   first := I_comp_first c d boot i P
   boot := I_comp_boot Wc Dc c d boot i P hW hD hM
-  crash := I_comp_crash c d boot i P hS hKB hR hWA hRB
+  crash := I_comp_crash c d boot i P hS hKB hR hSB hWA hRB
   restCrash := I_comp_restCrash c d boot i P
   newServer := I_comp_newServer Wc Dc c d boot i P hNS
 
