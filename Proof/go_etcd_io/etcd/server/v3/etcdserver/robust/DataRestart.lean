@@ -13,7 +13,7 @@ Findings for the lead (`robust/SCAFFOLD.md`, section "M4-B"):
 - `γdb` and `γk` cannot be fixed for the component's life: the crash carries neither half of `γdb` nor the shot `γk`,
   and a recovery rename moves `db` to a new inode (D2, 2026-12-09: both are now `DataG`'s, per generation);
 - `run false`'s file was `fileHoldsMDur`, which the crash-mode `Open` cannot take (D3, 2026-12-09: now
-  `fileHoldsMDurS`); the crash leaves `dataBkLeft` (`S ∨ CI`), so `dataBoot_born` takes `D ≠ ∅` to refute the torn-`init`
+  `fileHoldsMDurS`); the crash leaves `dataBkLeft` (`S ∨ CI`), so `dataBoot_born` takes the carry's `dbLive D` (D7; until then a premise `D ≠ ∅`) to refute the torn-`init`
   arm (the settled arm `C` gives `S`, `fileHoldsMDurC_S`);
 - `run false` held no half of the `γpk` pin, so the open could not set it (D4, 2026-12-09: the pins are registries, a
   pin per open, `dataPin_addPk` registers the open's handle; `dataBoot_born` hands out no pin half);
@@ -90,13 +90,13 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
 /-- **`dataBoot_born`**: at the next generation `L`, from the crash law's born output at `d` (`dataIdle … true d`,
 `dataCarry … true d`, which carries the client's payload at the backend's data `D`, D1), the generation's shared
-invariant and `D ≠ ∅`
-(a born backend is an image, `bkPayload`'s `members` bucket; it refutes `dataBkLeft`'s torn-`init` arm), allocate the
+invariant (the carry's `dbLive D`, D7, 2026-12-09: until then a premise `D ≠ ∅`; it refutes `dataBkLeft`'s torn-`init`
+arm), allocate the
 data store of a new generation `g` at `run false` (the backend closed; `g` holds the payload pair `γdb` and the shot `γk`, D2), its
 crash-side token `γt` (the caller's crash handler's), and code's halves of the open's and record's pins. Exported
 beside it: `dataBorn`, the floor's lower bound at most `D`'s index, and the received images' saved indices. -/
 theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAbs) (D : backend.Data)
-    (hdb : d.db = some D) (hD : D ≠ ∅) (E : CoPset) :
+    (hdb : d.db = some D) (E : CoPset) :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
       iprop(dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv (L := atCtxD L) c.R ={E}=∗
       ∃ (γt : GName) (g : DataG),
@@ -116,8 +116,10 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   iunfold dataCarry at Hcarry
   isimp only [↓reduceIte] at Hcarry
   icases Hcarry with ⟨⟨#Hborn, %D0, %hD0, HKB⟩, ⟨%x, Hx, %hx⟩, HsC⟩
+  obtain ⟨hD0, hlive⟩ := hD0
   rw [hdb] at hD0
   cases hD0
+  have hD : D ≠ ∅ := dbLive_ne hlive
   have hxD := hx D hdb
   ihave #Hxlb := monoNatLbOwn_get c.γix 1 x $$ Hx
   -- the closed file
@@ -188,7 +190,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     iexists jd, J, i0, D, D, x
     isplitr
     · ipureintro
-      exact ⟨⟨hdb, .inl ⟨hpend, rfl⟩⟩, hjd, hxD, hxD⟩
+      exact ⟨⟨hdb, .inl ⟨hpend, rfl⟩⟩, hjd, hxD, hxD, hlive, hlive⟩
     iframe Hborn Hx Hsp Hdn Hk
     isplitl [Hf HKB Hdb1]
     · simp only [dataBkRun, Bool.false_eq_true, ↓reduceIte]

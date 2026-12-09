@@ -50,7 +50,7 @@ theorem walClosedRows_at (a : WalA GF) (o : WalRPh) (σ : StorContents) (hσ : w
   · simp only [walClosedK]; iintro H; iexfalso; iexact H
   · simp only [walClosedK]; iintro H; iexfalso; iexact H
   simp only [walClosedK]
-  iintro ⟨%d, %σ', Hd, #Hn, #Hsy, %hf⟩
+  iintro ⟨%d, %σ', Hd, #Hn, #Hsy, Ht, %hf⟩
   have hr : walRead (if dr then walRestartHist Hs else Hs) = some σ := by
     cases dr <;> simp only [Bool.false_eq_true, ↓reduceIte, walRead_restartHist, hσ]
   have he : σ' = σ := Option.some.inj (hf.1.2.1.symm.trans hr)
@@ -61,7 +61,7 @@ theorem walClosedRows_at (a : WalA GF) (o : WalRPh) (σ : StorContents) (hσ : w
   · ipureintro; exact walFilesFactsC_not_blank hf.1 hc'
   iintro Hd
   iexists d, σ'
-  iframe Hd Hn Hsy
+  iframe Hd Hn Hsy Ht
   ipureintro; exact hf
 
 /-- **`wal.Exist(a.dir)` over the restart's store**: `true`, code's witness back at the same phase. -/
