@@ -59,6 +59,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateU
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
 public import Spec.go_uber_org.zap.Defs
 
@@ -88,12 +89,10 @@ abbrev wal.Create.specSrv : Prop :=
       walAreaFreshAK a dir ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(
-        -- the rename (`wal.go:227`; layer 1's `walCreateU`, plain: ledger "hNS H7 N6/N8 rev. 7"): no WAL, or
-        -- `Exist`'s `false`, becomes the fresh WAL, clean
-        (AU <{ ∃∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI a.dir i o ∗ ⌜wal.ExistFalseOk o⌝ }>
-            @ WalFs.walAuMask, ∅
-          <{ WalFs.walDiskAtI a.dir i (walDurFresh (walMetaEnc id cid)) ∗ WalFs.walCleanI a.dir i,
-             COMM Q1 i }>) ∗
+        -- the rename (`wal.go:227`; layer 1's `walCreateX`, (#92 R1 correction, prototype) in `osAUncX`'s shape,
+        -- superseding ledger "hNS H7 N6/N8 rev. 7"'s plain update): no WAL, or `Exist`'s `false`, becomes the fresh
+        -- WAL, clean
+        walCreateX a.dir (walMetaEnc id cid) wal.ExistFalseOk Q1 ∗
         -- `pdir.Close`'s success (`wal.go:279-283`; layer 1's `walCreateEnd`, lifted): the fresh WAL becomes the
         -- opened WAL's history handle
         (∀ (i : Nat) (h : WalH GF), ⌜h.toWalA = a ∧ h.γ.inc = i ∧ h.md = walMetaEnc id cid⌝ -∗ Q1 i -∗

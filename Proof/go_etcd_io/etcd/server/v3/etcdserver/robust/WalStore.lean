@@ -1,0 +1,292 @@
+/- Lean-first (no Rocq counterpart).
+
+**PROTOTYPE (issue #92, M1's WAL component; branch `robust-scaffold-wal/2026-12-09`, not for landing).** The WAL
+store: the component invariant holding the WAL's abstract state (`WalAbs`, `Abs.lean`) with its representation over
+today's WAL pieces, and the nesting lemma that serves a caller's update over the abstract state from it at an `os`
+step (R1). The exported interface follows the coupling note (`etcd-robust-coupling.md` §3.1, adopted 2026-12-09):
+the lifecycle as `walFresh` halves and the persistent `walSaved`; the contents as the existing history resources. The
+nesting lemma is generic in the client's view of the state (`wa`/`wb`).
+
+- `walStore Nc γw Rep tok`: `inv Nc ((∃ w, ghostVar γw ½ w ∗ Rep w) ∨ crashed ∗ tok)`.
+- `walStore_nest`: a client's `osAUncX` over `ghostVar γw ½` (its abstract pre-state `wa x`, post-state `wb x o`), and a
+  step of the representation (`hRep`: `Rep (wa x)` holds the `os` step's precondition, and gives `Rep` back on an
+  abort and `Rep (wb x o)` on a commit), give the `os` step's `osAUncX`. Proved (no `sorry`): the toy of R1
+  (`logs/h7/n4b/r1-R1.lean`) with binders.
+- `walRep h`: the representation over the WAL handle `h`'s pieces (`walNoSaveF0I`/`walNoSaveF1` for `none` and a
+  WAL with no `Save`, `walHistH`/`walSyncedLb` against the op-granular abstract history `walHistAbs` otherwise), timeless;
+  its crash prefixes are `walAbsCrash`'s (`walHistAbs_crash`); the masks (`walStoreN` inside `WalFs.walAuMask`).
+- The lifecycle as exported (coupling note §3.1): `walFresh` halves, the persistent `walSaved`, `walFresh_saved`,
+  the birth `walFresh_birth`.
+
+Defs tier: definitions and lemmas only.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.Abs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
+public import Proof.os.SharedAuX
+public import Perennial.Ghost.GhostVar
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace Robust
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Fs
+
+instance walAbs_countable [GooseExts] : Pos.Countable WalAbs :=
+  .ofInjective (fun
+      | .none => Pos.Countable.encode ((0 : Nat), ([] : List w8), ([] : List StorContents), (0 : Nat))
+      | .made md H m => Pos.Countable.encode ((1 : Nat), md, H, m))
+    (by
+      rintro (_ | ⟨_, _, _⟩) (_ | ⟨_, _, _⟩) h <;> have h := Pos.encode_inj h <;> simp_all)
+
+/-! ## The store and the nesting lemma (generic) -/
+
+section store
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : GooseLocalGS GF]
+
+/-- **The WAL store**: the abstract state's authoritative half `γw` with its representation, or, after a crash, the
+store's crash token `tok` (the component's restart takes the invariant's content out by it). -/
+def walStore (Nc : Namespace) (γw : GName) (Rep : WalAbs → IProp GF) (tok : IProp GF) : IProp GF :=
+  inv Nc iprop((∃ w : WalAbs, ghostVar γw (1 : Qp).half w ∗ Rep w) ∨ crashed ∗ tok)
+
+instance walStore_persistent (Nc : Namespace) (γw : GName) (Rep : WalAbs → IProp GF) (tok : IProp GF) :
+    Persistent (walStore (L := L) Nc γw Rep tok) := by
+  unfold walStore; infer_instance
+
+/-- **Nesting at an `os` step** (R1, generalized): the store opened with the token the `os` step's opening lends, the
+client's update opened inside with the same token (returned at once), both closed at the step's abort or commit,
+which need no token. The `os` step's result is the client's, for some choice `x` of its opening. -/
+theorem walStore_nest {X Y A : Type} (Nc : Namespace) (γw : GName) (Rep : WalAbs → IProp GF) (tok : IProp GF)
+    [hRt : ∀ w, Timeless (Rep w)] [Timeless tok]
+    (wa : X → WalAbs) (wb : X → A → WalAbs) (Qc : X → A → IProp GF) (Mc M : CoPset)
+    (αos : Y → IProp GF) (βos : Y → A → IProp GF)
+    (hNc : (↑Nc : CoPset) ⊆ M) (hMc : Mc ⊆ M \ ↑Nc)
+    (hRep : ∀ x, Rep (wa x) ⊢
+      ∃ y, αos y ∗ ((αos y -∗ Rep (wa x)) ∧ (∀ o, βos y o -∗ Rep (wb x o)))) :
+    ⊢ walStore (L := L) Nc γw Rep tok -∗
+      osAUncX (L := L) (fun x => ghostVar γw (1 : Qp).half (wa x)) (fun x o => ghostVar γw (1 : Qp).half (wb x o))
+        Qc Mc -∗
+      osAUncX (L := L) αos βos (fun _ o => iprop(∃ x, Qc x o)) M := by
+  iintro #Hinv Hc
+  iunfold walStore at Hinv
+  iapply osAUncX_coiter αos βos (fun _ o => iprop(∃ x, Qc x o))
+    (osAUncX (L := L) (fun x => ghostVar γw (1 : Qp).half (wa x)) (fun x o => ghostVar γw (1 : Qp).half (wb x o))
+      Qc Mc) M $$ [] Hc
+  iintro !> Hc
+  unfold osAUncXPre
+  iintro Hnc
+  imod inv_acc hNc $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (⟨%c, Hw, Hrep⟩ | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  imod (fupd_mask_subseteq hMc) with Hmc
+  ihave Hacc := osAUncX_unfold _ _ _ Mc $$ Hc
+  unfold osAUncXPre
+  imod Hacc $$ Hnc with ⟨%x, Hα, Hnc, Hcl⟩
+  icases ghostVar_agree γw _ _ _ _ $$ Hα Hw with %hc
+  subst hc
+  icases hRep x $$ Hrep with ⟨%y, Hos, Hback⟩
+  imodintro
+  iexists y
+  iframe Hos Hnc
+  isplit
+  · iintro Hos
+    icases Hback with ⟨Hb, -⟩
+    ihave Hrep := Hb $$ Hos
+    icases Hcl with ⟨Hab, -⟩
+    imod Hab $$ Hα with Hc
+    imod Hmc with -
+    imod Hclose $$ [Hw Hrep] with -
+    · inext; ileft; iexists (wa x); iframe Hw Hrep
+    imodintro
+    iexact Hc
+  · iintro %o Hβ
+    icases Hback with ⟨-, Hf⟩
+    ihave Hrep := Hf $$ %o Hβ
+    imod ghostVar_update_halves (wb x o) γw _ _ $$ Hα Hw with ⟨Hα, Hw⟩
+    icases Hcl with ⟨-, Hco⟩
+    imod Hco $$ %o Hα with HQ
+    imod Hmc with -
+    imod Hclose $$ [Hw Hrep] with -
+    · inext; ileft; iexists (wb x o); iframe Hw Hrep
+    imodintro
+    iexists x
+    iexact HQ
+
+/-! ## The lifecycle phase, as exported (coupling note §3.1)
+
+While no `Save` is durable the WAL's lifecycle state (`WalFresh`, `Abs.lean`) is a ghost variable in halves (`walFresh`);
+the first durable `Save` makes it the persistent `walSaved md`, which refutes every `walFresh` (no `Discard` once
+saved). One `dghostVar` over `WalPhase`: the halves own it, the birth persists it. (The exported interface's history
+resources are the existing `walHistH`/`walSyncedLb`/`walSnapRec`.) -/
+
+/-- The lifecycle's ghost value. -/
+inductive WalPhase where
+  | fresh (k : WalFresh)
+  | saved (md : WalMeta)
+
+instance walPhase_countable : Pos.Countable WalPhase :=
+  .ofInjective (fun
+      | .fresh .none => Pos.Countable.encode ((0 : Nat), ([] : List w8))
+      | .fresh (.unsaved md) => Pos.Countable.encode ((1 : Nat), md)
+      | .saved md => Pos.Countable.encode ((2 : Nat), md))
+    (by
+      rintro ((_ | _) | _) ((_ | _) | _) h <;> have h := Pos.encode_inj h <;> simp_all)
+
+/-- A share of the fresh WAL's lifecycle state. -/
+def walFresh (γw : GName) (q : Qp) (k : WalFresh) : IProp GF := dghostVar γw (DFrac.own q) (WalPhase.fresh k)
+
+/-- **The WAL is born** (persistent): a `Save` became durable with the metadata `md`. -/
+def walSaved (γw : GName) (md : WalMeta) : IProp GF := dghostVar γw DFrac.discard (WalPhase.saved md)
+
+instance walSaved_persistent (γw : GName) (md : WalMeta) : Persistent (walSaved (GF := GF) γw md) := by
+  unfold walSaved; infer_instance
+
+instance walFresh_timeless (γw : GName) (q : Qp) (k : WalFresh) : Timeless (walFresh (GF := GF) γw q k) := by
+  unfold walFresh; infer_instance
+
+/-- **Born refutes fresh.** -/
+theorem walFresh_saved (γw : GName) (q : Qp) (k : WalFresh) (md : WalMeta) :
+    walFresh (GF := GF) γw q k ∗ walSaved γw md ⊢ False := by
+  iintro ⟨H1, H2⟩
+  unfold walFresh walSaved
+  icases dghostVar_agree γw _ _ _ _ $$ H1 H2 with %h
+  cases h
+
+/-- The halves agree. -/
+theorem walFresh_agree (γw : GName) (k1 k2 : WalFresh) :
+    walFresh (GF := GF) γw (1 : Qp).half k1 ∗ walFresh γw (1 : Qp).half k2 ⊢ ⌜k1 = k2⌝ := by
+  iintro ⟨H1, H2⟩
+  unfold walFresh
+  icases dghostVar_agree γw _ _ _ _ $$ H1 H2 with %h
+  ipureintro
+  cases h; rfl
+
+/-- **A lifecycle step** (`Create`: `none → unsaved md`; `Discard`: `unsaved md → none`), with both halves. -/
+theorem walFresh_update (γw : GName) (k1 k2 k : WalFresh) :
+    walFresh (GF := GF) γw (1 : Qp).half k1 ∗ walFresh γw (1 : Qp).half k2 ==∗
+      walFresh γw (1 : Qp).half k ∗ walFresh γw (1 : Qp).half k := by
+  iintro ⟨H1, H2⟩
+  unfold walFresh
+  iapply dghostVar_update_halves (WalPhase.fresh k) γw _ _ $$ H1 H2
+
+/-- **The birth** (the first durable `Save`), with both halves. -/
+theorem walFresh_birth (γw : GName) (k1 k2 : WalFresh) (md : WalMeta) :
+    walFresh (GF := GF) γw (1 : Qp).half k1 ∗ walFresh γw (1 : Qp).half k2 ==∗ walSaved γw md := by
+  iintro ⟨H1, H2⟩
+  unfold walFresh walSaved
+  imod dghostVar_update_halves (WalPhase.saved md) γw _ _ $$ H1 H2 with ⟨H1, -⟩
+  iapply dghostVar_persist $$ H1
+
+/-- Allocation: a fresh WAL's lifecycle, both halves. -/
+theorem walFresh_alloc (k : WalFresh) :
+    ⊢ |==> ∃ γw, walFresh (GF := GF) γw (1 : Qp).half k ∗ walFresh γw (1 : Qp).half k := by
+  imod dghostVar_alloc (GF := GF) (WalPhase.fresh k) with ⟨%γw, H⟩
+  imodintro
+  iexists γw
+  unfold walFresh
+  iapply dghostVar_split γw (WalPhase.fresh k) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)
+  rw [DFrac.op_own, Qp.half_add_half]
+  iexact H
+
+end store
+
+/-! ## The masks -/
+
+/-- The WAL store's namespace. -/
+def walStoreN : Namespace := nroot.@"robustWalStore"
+
+/-- The store is inside the WAL's client update mask (`WalFs.walAuMask`): disjoint from `osN`, `osShN` and `walN`. -/
+theorem walStoreN_sub_walAuMask : (↑walStoreN : CoPset) ⊆ WalFs.walAuMask := by
+  have h1 : (↑walStoreN : CoPset) ## ↑Fs.osN := ndot_ne_disjoint nroot (by decide)
+  have h2 : (↑walStoreN : CoPset) ## ↑Fs.osShN := ndot_ne_disjoint nroot (by decide)
+  have h3 : (↑walStoreN : CoPset) ## ↑WalFs.walN := ndot_ne_disjoint nroot (by decide)
+  intro p hp
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
+    ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h1 p ⟨hp, hn⟩⟩, fun hn => h2 p ⟨hp, hn⟩⟩,
+    fun hn => h3 p ⟨hp, hn⟩⟩
+
+/-- The store is disjoint from the WAL row's lend (`walLentN`), which it replaces. -/
+theorem walStoreN_disj_walLentN : (↑walStoreN : CoPset) ## ↑walLentN := ndot_ne_disjoint nroot (by decide)
+
+/-- **What the client's update may use inside the store**: `walAuMask` without the store. -/
+theorem walStore_clientMask : WalFs.walAuMask \ ↑walStoreN ⊆ WalFs.walAuMask \ ↑walStoreN := fun _ h => h
+
+/-! ## The representation over today's WAL pieces -/
+
+section rep
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **A WAL history against the abstract one** (`WalAbs.made`'s `H`): one abstract entry per operation, the `j`-th
+the contents the prefix `j` reads back as (`walRead`). -/
+def walHistAbs (Hs : WalHist) (H : List StorContents) : Prop :=
+  H.length = Hs.length ∧ ∀ j, 1 ≤ j → j ≤ Hs.length → walRead (Hs.take j) = H[j - 1]?
+
+/-- **The WAL's representation over the handle `h`'s pieces.**
+- `none`: the directory's fragment at some incarnation and state, holding no WAL or one with nothing saved, named or
+  not (`walNoSaveF0I h false`: before `Create`'s success, after `Discard`'s rename);
+- `made md [] m`: a WAL with nothing saved, named, closed (`walNoSaveF0I h true` at `some d`) or open as `h`
+  (`walNoSaveF1 h true`), with the metadata `md`;
+- `made md H m`, `H` non-empty: the open WAL `h`'s history `Hs` (`walHistH`, sized), `H` its abstract history
+  (`walHistAbs`), and its synced mark `m` (`walSyncedLb`), with the metadata `md`. -/
+def walRep (h : WalH GF) : WalAbs → IProp GF
+  | .none => iprop(∃ (i : Nat) (o : Option WalDur), walNoSaveF0I h false i o)
+  | .made md [] _ =>
+      iprop((∃ (i : Nat) (d : WalDur), walNoSaveF0I h true i (some d) ∗ ⌜d.metadata = md⌝) ∨
+        (walNoSaveF1 h true ∗ ⌜h.md = md⌝))
+  | .made md (c :: H) m => letI := h.ext; letI := h.semOk; letI := h.has
+      iprop(∃ Hs : WalHist, walHistH h Hs true ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m ∗
+        ⌜h.md = md ∧ m ≤ Hs.length ∧ walHistAbs Hs (c :: H)⌝)
+
+instance walCleanI_timeless_r (Wg : WalFs.WalGS GF) [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+    (dir : GoString) (i : Nat) : Timeless (WalFs.walCleanI (W := Wg) dir i) := by
+  unfold WalFs.walCleanI; infer_instance
+
+instance walNoSaveF0I_timeless (h : WalH GF) (blank : Bool) (i : Nat) (o : Option WalDur) :
+    Timeless (walNoSaveF0I h blank i o) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold walNoSaveF0I; infer_instance
+
+instance walNoSaveF1_timeless (h : WalH GF) (blank : Bool) : Timeless (walNoSaveF1 h blank) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold walNoSaveF1; infer_instance
+
+instance walRep_timeless (h : WalH GF) (w : WalAbs) : Timeless (walRep h w) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> unfold walRep <;> infer_instance
+
+/-- A prefix of a history is one of the abstract history's prefix. -/
+theorem walHistAbs_take {Hs : WalHist} {H : List StorContents} (h : walHistAbs Hs H) (j : Nat) :
+    walHistAbs (Hs.take j) (H.take j) := by
+  refine ⟨by simp [List.length_take, h.1], ?_⟩
+  intro j' h1 h2
+  simp only [List.length_take] at h2
+  have h2a : j' ≤ j := by omega
+  have h2b : j' ≤ Hs.length := by omega
+  rw [List.take_take, Nat.min_eq_left h2a, h.2 j' h1 h2b, List.getElem?_take]
+  simp [show j' - 1 < j by omega]
+
+/-- **A crash's prefix of the representation is a `walAbsCrash` successor's**: the prefix `j` a crash keeps
+(`walHistH_crash`: `n ≤ j ≤ |Hs|`) is the abstract crash to `made md (H.take j) j`, whose history the prefix's is. -/
+theorem walHistAbs_crash {Hs : WalHist} {H : List StorContents} {md : WalMeta} {n j : Nat}
+    (h : walHistAbs Hs H) (hnj : n ≤ j) (hj : j ≤ Hs.length) :
+    walAbsCrash (.made md H n) (.made md (H.take j) j) ∧ walHistAbs (Hs.take j) (H.take j) :=
+  ⟨⟨j, hnj, h.1 ▸ hj, rfl⟩, walHistAbs_take h j⟩
+
+end rep
+
+end Robust
+end EtcdGrove
+end Perennial

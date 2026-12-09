@@ -94,3 +94,49 @@ from the statement: the realization of (2)/(4) discharges what they did (NewServ
 - Risk for the realization (not yet tried): today's `memberSliceK` carries component ghost names (store names, `cok`,
   `rev`, the idWait token). Under the rule that `proto` is protocol-level, they must be allocated by (2) or live in
   `disk`/`code`; if they must persist across crashes, they travel in `disk` (a finding if so).
+
+## SCAFFOLD-wal (n4b, branch `robust-scaffold-wal/2026-12-09`): the WAL component, M1's first pieces
+
+**No `sorry`, no `axiom`** in what this section lists; nothing here is reached by a `Link`/`Results` beyond the reshaped
+specs' existing proofs (which stay proved).
+
+- **R1 correction applied (ledger 2026-12-09, "#92 R1 correction").** `Proof/os/SharedAuX.lean` (new): `osAUncX`, `osAUnc`
+  with a binder chosen at the opening (an `AU`'s `∃∃`): `osAUncX_unfold`, `osAUncX_coiter`, `osAUncX_mask_weaken`,
+  `au_osAUncX`/`au_osAUncX2`/`au_osAUncXPre2` (a plain `AU` is one), `osAUncX_au` (with the token, a plain `AU` whose
+  commit returns it). Reshaped to it, with their proofs:
+  - `wal.Discard.spec`'s `AU₁` (pre and `RemoveAll`'s error arm): `discAU₁` (`DiscardR.lean`) opens it at the
+    rename's opening with the lent token; `walInv_discardU` (`DiscardSteps.lean`, U') peeks at it with the token its
+    own `walInv_open` returns (it used to abort a plain `AU` inside `walInv_step`).
+  - `wal.Create.spec`: `walCreateX` (the rename's update over `(i, o)`) and `walCreateU … U` (its accessor, the abort
+    giving `U` back, so the error arms still return `U` as given). `walCreate_osAUnc` (`CreateAu.lean`) now opens the
+    client's update at the rename's opening (it opened it at the commit, after the token was returned); its abort and
+    the no-effect commit close it to `U`.
+  - `wal.Create.specSrv`'s inline `AU` → `walCreateX`; `wal.createUs` the same; its two producers convert their plain
+    `AU`s by `walCreateX_of_au` (`createUs_plain`, `bootFirstK_createUs`).
+- **Nesting, generic and n-deep.**
+  - `walStore_nest` (`robust/WalStore.lean`): the store `inv Nc ((∃ w, ghostVar γw ½ w ∗ Rep w) ∨ crashed ∗ tok)` around
+    a client's `osAUncX` over its abstract view (`wa`/`wb`) gives the `os` step's `osAUncX`, from a step of `Rep`. Proved.
+  - Three deep (risk (c)): `osAUnc_layer` (one crash-guarded invariant around an `osAUnc` gives an `osAUnc`; applying it
+    n times is the n-deep lemma), `osAUnc_three`, `ghost_layerStep` (a ghost-variable layer's step from its
+    representation's). Proved, toy outside the tree (`logs/h7/n4b/r1-3deep-R1three.lean`, axioms: propext,
+    Classical.choice, Quot.sound). Condition as R1: each body timeless.
+- **The representation** `walRep h : WalAbs → IProp` over the handle `h`'s pieces, timeless (`walRep_timeless`):
+  `none` ↦ `walNoSaveF0I h false` (no WAL, or one with nothing saved, named or not: before `Create`'s success, after
+  `Discard`'s rename); `made md [] m` ↦ `walNoSaveF0I h true` at `some d` (closed) or `walNoSaveF1 h true` (open);
+  `made md H m`, `H ≠ []` ↦ `walHistH h Hs true ∗ walSyncedLb … m` with `walHistAbs Hs H` (one abstract entry per
+  operation, `H[j-1] = walRead (Hs.take j)`). `walHistAbs_crash`: the prefix `walHistH_crash` keeps (`m ≤ j ≤ |Hs|`) is
+  `walAbsCrash`'s `made md (H.take j) j`, its history the prefix's.
+- **Masks:** `walStoreN` inside `WalFs.walAuMask` (disjoint from `osN`, `osShN`, `walN`), and disjoint from `walLentN`.
+- **The lifecycle as exported** (coupling note §3.1): `walFresh γw q k` (halves of a `dghostVar` over `WalPhase`) and the
+  persistent `walSaved γw md`; `walFresh_saved` (born refutes fresh), `walFresh_agree`, `walFresh_update` (Create,
+  Discard), `walFresh_birth` (the halves persisted to `walSaved`), `walFresh_alloc`. The history resources are the
+  existing `walHistH`/`walSyncedLb`/`walSnapRec`.
+
+Not done (next): the store's crash law at the Iris level (`walFresh ∨ born at a prefix`: from `walInv_crash`,
+`walHistH_crash`, `walHistAbs_crash`); the lifecycle operations' component specs over `walFresh` (Create, Discard,
+the first durable `Save`) by `walStore_nest` from the reshaped layer-1 specs; `walRep`'s `none` arm across `Discard`
+of a WAL with saves (today's `walNoSaveD` admits only `Discard` of a WAL with nothing saved, which is all bootstrap
+does).
+
+Design findings: (a) above (born by crash; adopted); `Create`'s client update used to be opened only at the commit,
+after the rename's opening had returned the token, so R1's correction also moved where it is opened.

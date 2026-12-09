@@ -28676,3 +28676,21 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `srvUberOn_kv`/`srvUberOn_adm` are stated at `srvApi.srvChan γA lw` (implicit `γA lw`). No Spec file changes; the kit
   (`srvUberOn_of_kit`) proves it as before (its callees are at any channel). The four axioms' fingerprints move with it (they
   move in layer C anyway).
+- **2026-12-09, #92 R1 correction (prototype, branch `robust-scaffold-wal/2026-12-09`, not for landing as is): the rename-step
+  updates of `wal.Discard.spec` (`AU₁`) and `wal.Create.spec`/`specSrv` (the rename's) become `osAUncX`-shaped, superseding
+  "hNS H7 N6/N8 rev. 7"'s plain updates.** Defect: a plain `AU` committed inside an `os` step cannot be served from a
+  crash-aware invariant (one whose opening needs `notCrashed`): #92's per-node WAL abstraction (`WalAbs`, the WAL store's
+  invariant) must open its invariant at exactly that step. Evidence: R1 (`logs/h7/n4b/r1-*`): with the caller's update in
+  `osAUnc`'s shape (its opening borrows the token and returns it at once; abort and commit need none), two crash-aware
+  invariants nest at one `os` step (the toy `walStore_nest`, proved); the obstruction exists only for an update that keeps
+  the token from opening to commit. Text change: `Proof/os/SharedAuX.lean` (new) `osAUncX α β Q M` (`osAUnc` with a binder
+  `x` chosen at the opening: `notCrashed -∗ |={M,∅}=> ∃ x, α x ∗ notCrashed ∗ ((α x ={∅,M}=∗ Ψ) ∧ ∀ o, β x o ={∅,M}=∗ Q x o)`).
+  `wal.Discard.spec`'s `AU₁` (pre and `RemoveAll`'s error arm): `AU <{∃∃ d, walDiskAtI dir ic d}> <{…, COMM Q₁ d}>` →
+  `osAUncX (fun d => walDiskAtI dir ic d) (fun d _ => …) (fun d _ => Q₁ d) walAuMask`. `CreateU.lean`: `walCreateX` (the
+  rename's update as an `osAUncX` over `(i, o)`) and `walCreateU dir md Pv Q1 U` (its accessor with `U` the abort's result);
+  `wal.Create.spec`'s pre `□ (U -∗ walCreateU dir md Pv Q1)` → `□ (U -∗ walCreateU dir md Pv Q1 U)` (the error arms still
+  give `U` back as given); `specSrv`'s inline `AU` → `walCreateX a.dir (walMetaEnc id cid) wal.ExistFalseOk Q1`. Weaker for
+  the caller in no case: a plain `AU` gives each (`au_osAUncX`, `walCreateX_of_au`, `walCreateU_of_au`), so every existing
+  client converts in one line. Proofs: `discAU` and `walCreate_osAUnc` open the client's update at the step's opening with
+  the lent token (Create's opened there, not at the commit; its abort, and a rename without effect, close it back to `U`).
+- **Decision:** prototype on the scaffold branch for #92 M1 (adopted R1 result, lead 2026-12-09); for landing with M1.
