@@ -1509,14 +1509,14 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
     (hm : if xvMono w then m = sint.Z w.2 + sint.Z a.s else 2 ^ 62 ≤ m)
     (tt : Int) (ht0 : 0 ≤ tt) (ht : tt ≤ 946080000) (hs0 : 0 ≤ sint.Z a.s)
     (hstrip : xS3 → ¬ xvMono w →
-      sint.Z a.mono - sint.Z a.s + addDurationSatZ 0 (ttlDurationZ tt) < 2 ^ 63 → xWall w) :
+      sint.Z a.mono - sint.Z a.s + addDurationSatZ 0 (ttlDurationZ tt) < 2 ^ 63 → xWall w) (c : Nat) :
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuF γl M dc id ∗ xexpFrag γl id 1 v ∗ lsF go!"ttl" l ↦□ tw ∗
-      leaseAnchor (some a) ⊢
+      leaseAnchor (some a) ∗ epochLb γl c ⊢
       |={E}=> lessorTimeMuT γl M dc 1 ∗ xexpFrag γl id 1 w ∗
         ∃ (ε : Nat) (x : XEntry) (h : List XEntry), xhistLb γl id (h ++ [x]) ∗
           ⌜x.ep = ε ∧ x.kind = .renew ∧ x.m = m ∧ x.t = sint.Z tw ∧
-            Clock.reachBound (a.mono, a.τ) m ≤ x.E⌝ := by
-  iintro ⟨#Hri, Hmu, Hx, #Htw, #Han⟩
+            Clock.reachBound (a.mono, a.τ) m ≤ x.E ∧ c ≤ ε⌝ := by
+  iintro ⟨#Hri, Hmu, Hx, #Htw, #Han, #Hc⟩
   icases (leaseAnchor_xAnchor (GF := GF) a) $$ Han with ⟨#Hax, #Hsa⟩
   ihave %Hmo := xAnchor_mono_lt (GF := GF) (a.mono, a.τ) $$ Hax
   have hwall : xS3 → ¬ xvMono w → xWall w := fun hS => refresh_wall (Hmo hS).2 hs0 ht0 ht (hstrip hS)
@@ -1528,6 +1528,11 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
   icases Hx with ⟨%γt', #Hp', Hx⟩
   ihave %E' := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
   subst E'
+  iunfold epochLb at Hc
+  icases Hc with ⟨%γt2, #Hp2, #Hclb⟩
+  ihave %E2 := lessorPinT_agree γl γt γt2 $$ [$Hp $Hp2]
+  subst E2
+  ihave %Hcle := monoNatLbOwn_valid $$ Hep Hclb
   icombine HX Hx gives %Hl
   have hvF : v ≠ xvForever := HPF hS hdc id v Hl
   obtain ⟨γh, hid⟩ := Option.isSome_iff_exists.mp (HXH id v Hl hvF)
@@ -1629,7 +1634,103 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
   isplitr
   · iunfold xhistLb; iexists γt, γh; iframe Hp He Hlb
   ipureintro
-  exact ⟨rfl, rfl, rfl, rfl, keepAnchor_ge_new _ _ _⟩
+  exact ⟨rfl, rfl, rfl, rfl, keepAnchor_ge_new _ _ _, Hcle.2⟩
+
+/-! ### (#90 r27) The mints: what `Grant` and `Renew` hand to the client (`notes/lease-stage-b.md` §2.1, §3) -/
+
+/-- (#90 r27) **`renewMint`, the lessor's side** (§2.1's `Renew` post, O1): `Renew`'s appended entry `x`
+(`lessorTimeMuT_renew`'s post) is a refresh's token of the epoch `ε`, with the lease's TTL, and under S3 every client
+send time `τ0` before the refresh's reading `a` is promised at most `x.E`: `promiseUntil τ0 ttl ≤ x.E` (`promiseUntil`'s
+body; `promise_le_reach`). `hnw`: the new expiry at least the reading plus the TTL (`renewNoWrap` under S3; the keep
+case keeps a later one). -/
+theorem renewMint (γl : GName) (id : w64) (ε : Nat) (x : XEntry) (h : List XEntry) (tw : w64)
+    (a : w64 × Nat) (m : Int)
+    (hx : x.ep = ε ∧ x.kind = .renew ∧ x.m = m ∧ x.t = sint.Z tw ∧ Clock.reachBound a m ≤ x.E)
+    (hnw : xS3 → sint.Z a.1 + sint.Z tw * 1000000000 ≤ m) :
+    xhistLb (GF := GF) γl id (h ++ [x]) ⊢
+      renewTok γl id ε x ∗ ⌜x.t = sint.Z tw ∧ (xS3 → ∀ τ0 : Rat, τ0 ≤ (a.2 : Rat) →
+        τ0 + ((sint.Z tw * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝ := by
+  iintro #Hlb
+  isplitl
+  · iunfold renewTok; iexists h ++ [x]; iframe Hlb; ipureintro
+    exact ⟨List.mem_append_right _ (List.mem_singleton_self _), hx.1, .inl hx.2.1⟩
+  ipureintro
+  refine ⟨hx.2.2.2.1, fun hS τ0 hτ => ?_⟩
+  have hp := promise_le_reach (a := a) (τ0 := τ0) (T := sint.Z tw * 1000000000) (m := m) hτ (hnw hS)
+  have he := hx.2.2.2.2
+  grind
+
+/-- (#90 r27) **`grantMint`, the lessor's side** (§2.1's `Grant` post, primary): `Grant`'s appended entry (a
+`grantEntry` at the refresh's reading `a`) is a refresh's token of `ε`, of kind `.grant`, with the lease's TTL, and
+under S3 promises every send time before the reading at most its bound. -/
+theorem grantMint (γl : GName) (id : w64) (ε : Nat) (h : List XEntry) (tw : w64) (a : w64 × Nat) (m : Int)
+    (hnw : xS3 → sint.Z a.1 + sint.Z tw * 1000000000 ≤ m) :
+    xhistLb (GF := GF) γl id (h ++ [grantEntry ε a m (sint.Z tw)]) ⊢
+      ∃ x : XEntry, renewTok γl id ε x ∗ ⌜x.kind = .grant ∧ x.t = sint.Z tw ∧
+        (xS3 → ∀ τ0 : Rat, τ0 ≤ (a.2 : Rat) →
+          τ0 + ((sint.Z tw * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝ := by
+  iintro #Hlb
+  iexists grantEntry ε a m (sint.Z tw)
+  isplitl
+  · iunfold renewTok; iexists h ++ [grantEntry ε a m (sint.Z tw)]; iframe Hlb; ipureintro
+    exact ⟨List.mem_append_right _ (List.mem_singleton_self _), rfl, .inr rfl⟩
+  ipureintro
+  exact ⟨rfl, rfl, fun hS τ0 hτ =>
+    promise_le_reach (a := a) (τ0 := τ0) (T := sint.Z tw * 1000000000) (m := m) hτ (hnw hS)⟩
+
+/-- (#90 r27) **`Grant`'s append with its mint** (`lessorTimeMuT_grant`, then `grantMint`): the post §2.1 gives the
+client, from the refresh's reading `a`. -/
+theorem lessorTimeMuT_grantMint (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : w64) (l : Loc) (tw : w64)
+    (ε : Nat) (w : w64 × w64) (a : Clock.ClockAnchor) (m : Int) (E : CoPset) (hE : ↑lessorTimeN ⊆ E)
+    (hM : M.lookup id = none) (hdc : dc ≠ chan.nil) (hw : xS3 → w ≠ xvForever)
+    (hm : if xvMono w then m = sint.Z w.2 + sint.Z a.s else 2 ^ 62 ≤ m)
+    (tt : Int) (ht0 : 0 ≤ tt) (ht : tt ≤ 946080000) (hs0 : 0 ≤ sint.Z a.s)
+    (hstrip : xS3 → ¬ xvMono w →
+      sint.Z a.mono - sint.Z a.s + addDurationSatZ 0 (ttlDurationZ tt) < 2 ^ 63 → xWall w)
+    (hnw : xS3 → sint.Z a.mono + sint.Z tw * 1000000000 ≤ m) :
+    lessorRdInv (GF := GF) γl ∗ lessorTimeMuT γl M dc 1 ∗ epochHalf γl ε ∗ lessorWg γl id ε ∗
+      lsF go!"ttl" l ↦□ tw ∗ leaseAnchor (some a) ⊢
+      |={E}=> lessorTimeMuT γl (M.insert id l) dc 1 ∗ xexpFrag γl id 1 w ∗ epochHalf γl ε ∗
+        ∃ x : XEntry, renewTok γl id ε x ∗ ⌜x.kind = .grant ∧ x.t = sint.Z tw ∧
+          (xS3 → ∀ τ0 : Rat, τ0 ≤ (a.τ : Rat) →
+            τ0 + ((sint.Z tw * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝ := by
+  iintro H
+  imod (lessorTimeMuT_grant γl M dc id l tw ε w a m E hE hM hdc hw hm tt ht0 ht hs0 hstrip) $$ H with
+    ⟨Hmu, Hx, Hh, %h, #Hlb⟩
+  ihave Hm := grantMint (GF := GF) γl id ε h tw (a.mono, a.τ) m hnw $$ Hlb
+  imodintro
+  iframe Hmu Hx Hh
+  iexact Hm
+
+/-- (#90 r27) **`Renew`'s append with its mint** (`lessorTimeMuT_renew`, then `renewMint`): the post §2.1 gives the
+client (O1), the epoch at least the caller's lower bound `c` [M1]. -/
+theorem lessorTimeMuT_renewMint (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : w64) (l : Loc) (tw : w64)
+    (v w : w64 × w64) (a : Clock.ClockAnchor) (m : Int) (E : CoPset) (hE : ↑lessorTimeN ⊆ E)
+    (hMl : M.lookup id = some l) (hdc : dc ≠ chan.nil) (hS : xS3) (hv : ¬ xvMono v → ¬ xWall v)
+    (hw : w ≠ xvForever) (hlater : xvMono v → sint.Z v.2 + sint.Z a.s ≤ m)
+    (hm : if xvMono w then m = sint.Z w.2 + sint.Z a.s else 2 ^ 62 ≤ m)
+    (tt : Int) (ht0 : 0 ≤ tt) (ht : tt ≤ 946080000) (hs0 : 0 ≤ sint.Z a.s)
+    (hstrip : xS3 → ¬ xvMono w →
+      sint.Z a.mono - sint.Z a.s + addDurationSatZ 0 (ttlDurationZ tt) < 2 ^ 63 → xWall w) (c : Nat)
+    (hnw : xS3 → sint.Z a.mono + sint.Z tw * 1000000000 ≤ m) :
+    lessorRdInv (GF := GF) γl ∗ lessorTimeMuF γl M dc id ∗ xexpFrag γl id 1 v ∗ lsF go!"ttl" l ↦□ tw ∗
+      leaseAnchor (some a) ∗ epochLb γl c ⊢
+      |={E}=> lessorTimeMuT γl M dc 1 ∗ xexpFrag γl id 1 w ∗
+        ∃ (ε : Nat) (x : XEntry), renewTok γl id ε x ∗ ⌜c ≤ ε ∧ x.t = sint.Z tw ∧
+          (xS3 → ∀ τ0 : Rat, τ0 ≤ (a.τ : Rat) →
+            τ0 + ((sint.Z tw * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝ := by
+  iintro H
+  imod (lessorTimeMuT_renew γl M dc id l tw v w a m E hE hMl hdc hS hv hw hlater hm tt ht0 ht hs0 hstrip c) $$ H
+    with ⟨Hmu, Hx, %ε, %x, %h, #Hlb, %hx⟩
+  ihave Hm := renewMint (GF := GF) γl id ε x h tw (a.mono, a.τ) m
+    ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1, hx.2.2.2.2.1⟩ hnw $$ Hlb
+  icases Hm with ⟨#Htok, %hp⟩
+  imodintro
+  iframe Hmu Hx
+  iexists ε, x
+  iframe Htok
+  ipureintro
+  exact ⟨hx.2.2.2.2.2, hp⟩
 
 end iris
 

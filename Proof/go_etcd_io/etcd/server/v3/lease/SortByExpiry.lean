@@ -573,6 +573,79 @@ theorem lease.promoteLoop_floor_piled {ls ls' : List (Loc × w64)} {s : w64} {E 
     (by omega) htg.1 htg.2 (by omega) hdl'
   exact promote_floor_piled_at hpair (by omega) hmx hns (hdel _ hτr)
 
+
+/-! ### (#90 r27) The piled expiry is at least the first loop's (`hv0`'s second half) -/
+
+/-- (#90 r27) **The second loop's delay floor at the sort's start**: `promoteLoopInv` holds at every epoch start
+`1 ≤ sE ≤ T0`, so at `sE := T0` itself (the clock bound after every first-loop reading): a piled lease's delay is
+saturated or reaches `T0` from its refresh reading `t ≥ τ_l`. With a first-loop reading `a1 ≤ T0`, the delay reaches
+`a1`. -/
+theorem lease.pile_delay_first {T0 a1 t dl : Int} (ha1 : a1 ≤ T0) (h : dl = maxI64 ∨ T0 ≤ t + dl) :
+    dl = maxI64 ∨ a1 ≤ t + dl := by
+  rcases h with h | h
+  · exact .inl h
+  · exact .inr (by omega)
+
+/-- (#90 r27) **A piled refresh does not move an expiry earlier** (pure): the first loop's refresh at the reading `a1`
+(`refresh(extend)`: `a1 + addDurationSat(D, TT)`, not saturated) and the pile-up's at the reading `t`
+(`refresh(addDurationSat(delay, D))`: `t + addDurationSat(addDurationSat(delay, D), TT)`, not saturated), the delay
+saturated or reaching `a1` from `t`: the second expiry is at least the first. `D ≥ 0` (the extension) and `TT` a
+duration (`ttlDuration`, in the `int64` range). -/
+theorem lease.piled_ge_first {a1 t delay D TT : Int} (hD0 : 0 ≤ D) (hTT : minI64 ≤ TT)
+    (hns1 : addDurationSatZ D TT < maxI64)
+    (hns : addDurationSatZ (addDurationSatZ delay D) TT < maxI64)
+    (hd : delay = maxI64 ∨ a1 ≤ t + delay) :
+    a1 + addDurationSatZ D TT ≤ t + addDurationSatZ (addDurationSatZ delay D) TT := by
+  have h := promote_sat_ge (s := a1) (t := t) (D := D) (TT := TT) hns hd
+  have h1 := addDurationSatZ_cases D TT
+  generalize addDurationSatZ (addDurationSatZ delay D) TT = y at h hns ⊢
+  generalize addDurationSatZ D TT = z at h1 hns1 ⊢
+  simp only [maxI64, minI64] at *
+  omega
+
+theorem lease.ttlDurationZ_ge (t : Int) : minI64 ≤ ttlDurationZ t := by
+  unfold ttlDurationZ clampI64; omega
+
+/-- (#90 r27) **`hv0`'s second half, in `Promote`'s second loop** (`lessorTimeMuQ_repromote`'s `v0.2 + s ≤ x.m` under
+the class): a piled lease (`promoteLoop_pile`'s hypotheses) refreshed at `ra` after its `Remaining()` reading `m`,
+whose first-loop refresh read `a1 ≤ T0` (the sort began after the first loop) and gave the unsaturated expiry `m1 = a1 +
+addDurationSat(D, ttl)`, gets the unsaturated expiry `mx ≥ m1`. The second loop's invariant is taken at the epoch start
+`T0` (`promoteLoopInv` holds at every start in `[1, T0]`): its delay floor `T0 ≤ ra + delay` (`pileInv_pile`) is
+what the piled refresh's growth over the first needs, as the epoch start's `ms ≤ T0` is what the floor needs. -/
+theorem lease.promoteLoop_piled_ge_first {ls ls' : List (Loc × w64)} {s : w64}
+    {E : w64 → _root_.Perennial.time.Time}
+    {T0 T1 : Int} {rr : w64} {n : Nat} {τ : Int} {bw nw ex : w64} {a : Loc × w64} {m rem dl : w64}
+    {ra : w64 × Nat} {D a1 m1 mx tx : Int}
+    (hp : ls'.Perm ls)
+    (hT : lease.promoteSortC ls s E T0 → T0 ≤ T1 ∧ sortGap.nearSorted (lease.expiryKey s E) (T1 - T0) ls')
+    (hI : lease.promoteLoopInv ls ls' s E T0 T1 rr n τ bw nw ex) (ha : ls'[n]? = some a) (hτ : τ ≤ sint.Z m)
+    (hrem : lease.remFact s (E a.2) m rem) (hn : (n : Int) < 2 ^ 62)
+    (hwin : ¬ sint.Z nw < sint.Z rem)
+    (hpile : ¬ sint.Z (ex + W64 1) ≤ sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4)))
+    (hdl : 0 ≤ sint.Z (ex + W64 1) → 1 ≤ sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4)) ∧
+        sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4)) ≤ 9223372036 →
+      sint.Z dl = promoteDelayZ (sint.Z (ex + W64 1)) (sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4)))
+        (sint.Z (rem - bw)))
+    (hT0 : 1 ≤ T0) (ha1 : a1 ≤ T0) (hτr : sint.Z m ≤ sint.Z ra.1) (hD0 : 0 ≤ D)
+    (hm1 : m1 = a1 + addDurationSatZ D (ttlDurationZ tx)) (hns1 : addDurationSatZ D (ttlDurationZ tx) < maxI64)
+    (hmx : mx = sint.Z ra.1 + addDurationSatZ (addDurationSatZ (sint.Z dl) D) (ttlDurationZ tx))
+    (hns : addDurationSatZ (addDurationSatZ (sint.Z dl) D) (ttlDurationZ tx) < maxI64)
+    (hC : lease.promoteSortC ls s E T0) (hr1 : 2 ≤ sint.Z rr) (hr2 : sint.Z rr ≤ 1333333333) :
+    m1 ≤ mx := by
+  obtain ⟨hT01, hnear⟩ := hT hC
+  have hinv := hI T0 hT0 (Int.le_refl _) hC hr1 hr2
+  have htg := target_word hr1 hr2
+  obtain ⟨-, hm62, hr⟩ := lease.promote_rem_exact hC (hp.mem_iff.1 (List.mem_of_getElem? ha)) hrem
+  have hx1 := (pileInv_count hinv htg.1 hτ hn).1
+  have hex := hinv.2.2.1
+  rw [hx1] at hpile hdl
+  have hdl' := hdl (by omega) ⟨htg.1, by omega⟩
+  obtain ⟨-, hdel, -, -⟩ := pileInv_pile hinv ha hnear (lease.pileRange_of_sortC hC hp hT0 (Int.le_refl _)) hT01
+    hτ hm62 hn hr (by omega) htg.1 htg.2 (by omega) hdl'
+  rw [hm1, hmx]
+  exact lease.piled_ge_first hD0 (lease.ttlDurationZ_ge tx) hns1 hns
+    (lease.pile_delay_first ha1 (hdel _ hτr))
+
 end clock
 
 /-- The lent expiries' list at another function agreeing on its ids. -/
