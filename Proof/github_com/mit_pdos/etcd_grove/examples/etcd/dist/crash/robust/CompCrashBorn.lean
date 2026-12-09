@@ -97,6 +97,43 @@ theorem compCrash_walLentCode (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta)
       walIdxLe (2 ^ 61 - 1) (Hs.take j) := ⟨hσ, h1, h2, h3⟩
   iapply Hf $$ %σ %hpre
 
+/-- `P ⊢ □ Q` keeps `P`: `P ⊢ P ∗ □ Q` (how a persistent consequence of an exclusive row is read without spending it,
+`compKBRows.law` on the carried `KBc D D`). -/
+theorem sep_keep_pers {P Q : IProp GF} (h : P ⊢ □ Q) : P ⊢ P ∗ □ Q :=
+  (and_intro .rfl h).trans (@persistent_and_sep_mp _ _ _ _ Iris.Std.TCOr.r)
+
+/-- **The born WAL and raft's durable state across a crash, from slot arm (i)** (`walRepR_born_rnDurK` keeping
+`rnDurK_crash.law`'s post): raft's durability keep `srvDurKeep` (the invariant, its crash tokens and the stop's token,
+which refutes the stop's arm `rnTakenK`, `rnTakenK_stop`) and the lent residue `compCrash_walOpen` gives (the crash view
+at the new names `W'`) give the next generation's `walBornC` at a kept prefix `Hc` reading `σ`, raft's durable state
+`S` that `σ` holds, the id's vacancy, and the crash image's certificates (`walSnapCert`, the committed log's lower
+bound `l`: `crashImageR_of_rnDurK`'s inputs). -/
+theorem compCrash_bornDur (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (id : w64) (νk : WalNamesK GF)
+    (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m : Nat) (E : CoPset)
+    (hE1 : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN) :
+    letI := srvStor (GF := GF) γn
+    (⊢ srvDurKeep γn id νk h -∗ isCluster γn.cl srvClusterN -∗ £ 1 -∗ crashed -∗
+      (letI := h.ext; letI := h.semOk; letI := h.has
+        iprop(WalFs.walCrashWal h.W W' ∗ Perennial.EtcdGrove.Robust.walLentAt h md m ∗ WalFs.walUnlockedTok (W := W') ∗
+          Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half)) ={E}=∗
+      ∃ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist),
+        Perennial.EtcdGrove.Robust.walBornC h W' md m Hc ∗
+        ⌜walRead Hc = some σ ∧ StorageHoldsHF S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ⌝ ∗
+        raftState γn.cl id S ∗ nodeVacant γn.cl id ∗ walSnapCert γn.cl σ ∗ isCommittedLogLb γn.cl l) := by
+  iintro Hk #Hcl Hlc #Hcr Hw
+  iunfold srvDurKeep at Hk
+  icases Hk with ⟨#Hinv, Htk, Hx, Hst⟩
+  ihave Hcb := Perennial.EtcdGrove.Robust.walRepR_born_crash h W' md m (E \ ↑rnDurKN) $$ Hw
+  imod hR γn id νk h E (fun Hc _ => Perennial.EtcdGrove.Robust.walBornC h W' md m Hc) hE1 hE2 $$
+      Hinv Hcl Hlc Hcr Htk Hx Hcb with
+    (⟨%S, %σ, %l, %Hc, HΦ, HrS, Hvac, %hp, #Hsc, -, -, #Hl⟩ | Ht)
+  · imodintro
+    iexists S, σ, l, Hc
+    iframe HΦ HrS Hvac Hsc Hl
+    ipureintro; exact ⟨hp.2.2.2.2, hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1⟩
+  · imod memberCrash.rnTakenK_stop γn id νk h E hE1 $$ Hinv Ht Hst with %hF
+    exact hF.elim
+
 end small
 
 end Robust
