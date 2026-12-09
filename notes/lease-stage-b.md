@@ -618,6 +618,39 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   wand gains the channel argument `%(srvApi.srvChan γA ρ.lw)`. Full VM build green (75475 jobs), gates ok, tcb's 71
   CHANGED axioms unchanged as a set, no top-level move; `lease-s4lease/2026-12-08` fast-forwarded to `5bef2c1b73`.
   The swap itself is not started.
+- r31 (2026-12-09, step 4 session "s4lease, the swap", on `lease-s4lease-swap2-wip/2026-12-09` off `lease-s4lease`
+  `c396f44065`): **the swap started: `lessorExtra` holds `lessorTimeMuT`; `NewLessor` and `Revoke` on it; `Grant`,
+  `Renew`, `Demote`, `Recover`, `Promote` not yet, so the WIP branch does not build in full** (`lease-s4lease` not
+  fast-forwarded). No spec changed, no ledger entry (no spec-reached definition changed except `lessorExtra`'s share,
+  whose ledger entries come with the methods' spec changes), no axiom, no `sorry`.
+  (1) **The defs move** (`ab95f43f45`): `xS3` (from `LeaseRealTime`), `xvMono`, `xvForever`, `xTie`, `xTieAt`, `xWall`,
+  `xWallOn`, `xWallOk`, `primTie`, `xTtlAt`, `xTtlTie`, `epochStartedIf`, `epochEsMuW`, `lessorTimeMuX`, `lessorTimeMuT`
+  (from `LessorTimeTie`) into `InvLessor.lean` (sections `tieDefs`/`tieIris`, after `lessorRdInv`; `InvLessor` imports
+  `GooseLang.Ext.Clock.EnvAssumption`); `xhistMu_mono`, `xhists_mono` (from `LessorTimeAppend`), `epochEsMuW_fractional`,
+  `xTtlTie_agree`, `primTie_fractional`, `lessorTimeMuX_fractional`, `lessorTimeMuT_fractional` (from `LessorTimeTie`)
+  into `LessorMuFrac.lean`, before `lessorExtra_fractional`, which now uses `lessorTimeMuT_fractional`. Names and
+  statements unchanged. Builds through `LessorTimeTie`.
+  (2) **`NewLessor`** (`e01275a130`): `leaseMeta0`'s expiry is the zero `Time` (what `initAndRecover` writes; its two
+  constructors already wrote it; no spec reaches `leaseMeta0`); `xe_record_allT` (records at `forever` and the TTL map
+  `xTtlTie`), `lessorTimeMuT_alloc` (epoch 0, not primary: `primTie` from `0 ↪[ee]□`, no history, the freeze's half,
+  no start) at the end of `LessorTimeTie.lean`; `newLessor_alloc_at`/`newLessor_alloc` take `startNano ↦□ s`, which
+  `newLessor`'s proof reads from `time`'s `isInit` (no clock instance needed). **`Revoke`**: `lessorTimeMuT_delete`.
+  `newLessor`, `lessor__Revoke` build.
+  (3) **Left, in order** (r26 (4)'s per-method list, r28 (0), r29): `Grant` (keep the `wp_start` disjunct `epochEnded ∨
+  □ Wg`; the `wp_join` of `forever`/`refresh(0)` must carry the arm's facts: not primary, `xv e = xvForever`
+  (`lessorTimeMuT_insert_forever`), or primary with `oa = some a` and refresh's posts at `d = 0`, `r = 0`, TTL
+  `grantTTL mt ttl` (then `lessorTimeMuT_grant` with `m := if xvMono w then w.2 + a.s else 2^62`, `hw`/`hstrip` from
+  refresh's 5th/6th posts via `xS3_iff`, the TTL in `[0, 946080000]` from `grantTTL_ge` and the length check;
+  `epochEnded` refuted by `lessorTimeMuT_ended`); without S3 `lessorTimeMuT_update_noS3`); `Renew` (spec unchanged:
+  `lessorTimeMuT_notForever`, `_peek`/`_freeze`, `_renew` at `c := 0`); `Demote` (`lessorTimeMuT_loose`, per lease
+  `lessorTimeMuX_forever`, `lessorTimeMuX_demote`; spec gains `epochHalfO`/`epochEnded`, §2.1, ledger first); `Recover`
+  (needs a `lessorTimeMuT_recover`: `xe_unrecord_all`, `xe_record_allT`, the histories' `xTieAt` re-established at the
+  new records, `dc = nil` from `lessorTimeMuT_ended`; spec gains `epochHalf γl ε ∗ epochEnded γl ε`, ledger first;
+  callers `applySnapshot`, `runner.restore`, `client/foreign`); `Promote` (premises `xClass`, `rr ≥ 995`, `receiptBound
+  ≤ 2^48`, ledger first; `C` from the r28 lemmas; `lessorTimeMuP_finish` with the first reading's `xAnchor`;
+  `lessorTimeMuQ_finish0` for an empty map); then the old `lessorTimeMu*` lemmas and `lessorTimeMu_startP` go;
+  `Expired`'s seal post with `£ 1` (`lessorTimeMuT_sealP`, a spec change). Then the server callers, the full build, the
+  gates, tcb.
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact
