@@ -15,6 +15,67 @@ closes the `KV-DEP: §10` `sorry` of `EtcdServer.revokeExpiredLease.wp_proof` wi
 without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrimary.wp_proof` proves.
 
 **Revisions.**
+- r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
+  under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact
+  `minLeaseTTL ≤ MaxLeaseTTL` meanwhile; prove everything above it; the server's discharge the one open piece, never
+  an axiom, a lasting `Link` hypothesis or a top-level premise)): **the floor is stated under the class `xClass`, as
+  the tie is under `xS3`; its arithmetic and `Promote`'s second-loop invariant are proved, pure.** No spec changed, no
+  ledger entry, no fingerprint moved (`PromoteFloor.lean` is a new leaf of the defs tier, imported by nothing yet).
+  (a) **`xClass`'s exact form** (`PromoteFloor.lean`): `xClass mt rr D T := (0 ≤ mt ∧ mt ≤ maxLeaseTTLZ) ∧ (2 ≤ rr ∧
+  rr ≤ 1333333333) ∧ (0 ≤ D ∧ D ≤ promoteDMax) ∧ ∀ id t, T id = some t → 0 ≤ t ∧ t ≤ maxLeaseTTLZ`, with
+  `maxLeaseTTLZ = 946080000` (fix12's `MaxLeaseTTL`), `mt` the lessor's `minLeaseTTL`, `rr` its revoke rate, `D`
+  `Promote`'s extension, `T` the live leases' TTLs (`xTtlTie`'s map, `T.lookup`). Two parts beyond the ruling's, found
+  necessary by the arithmetic: the rate (`Promote`'s target `3·rr/4` must be in `[1, 10^9]` and `3·rr` must not wrap,
+  `class_target`; `lessorCfg` has only `0 < rr`: M5's `rr = 1000`, which `NewLessor` proves from the code, not a
+  premise) and `D` (in-class leases keep their monotonic reading only for `D ≤ promoteDMax`, `inclass_keeps_mono`;
+  the server's `leaseD` with etcd-dist's extension, r8). Their discharges join `mt`'s as open pieces of the server's
+  side; none is an axiom or a premise of a statement.
+  (b) **Where the condition sits: the start is recorded only in class.** The time invariant's floor reads the
+  epoch's start in `Es` (`xhistOk`: `Es.lookup ε = some (τs, ms, D) → epochFloor h ε τs D`), so "`xClass → floorOk`"
+  is "`Promote` records `ε + 1`'s start only when `xClass mt rr D T` holds", evaluated over `lessorTimeMuT`'s `T`
+  (classically, a pure `Prop`). No type or definition changes: an out-of-class epoch has no start, so its floor is
+  vacuous, and its `.promote` appends meet the floor obligation through `le.mu`'s `epochEsMu … (ε + 1)` (no start of
+  `ε + 1`), a mode `xhist_append_core` gains with the swap. A consumer of the floor (the server's (iii)) gets the
+  start from `Promote`'s post once `xClass` reduces to facts it holds. Rejected: a class bit in `Es`'s value (a type
+  change through `epochStart`, `epochStartO`, `epochEsMu`, the invariant, for the same reach). Today's `Promote`
+  records the start unconditionally (r12): harmless while no `.promote` entry is appended (the floor of a history
+  with no entry of `ε + 1` is vacuous); the swap makes it conditional.
+  (c) **The TTL bookkeeping.** The per-lease TTL is `xTtlTie`'s `T` already (each live lease's `l.ttl ↦□`); `Grant`
+  keeps a stored TTL in `[mt, max MaxLeaseTTL mt]` (`grant_ttl_bound`: its cap check, fix12, and its clamp);
+  `Recover`/`initAndRecover` record the recovered TTLs as they are (`xTtlTie_insert` at the record's `tw`). No new
+  ghost field: nothing about a recovered TTL is invariant until `Recover`'s premise lands, and then the invariant
+  "every TTL in `[mt, max MaxLeaseTTL mt]`" makes `xClass` follow from the configuration's facts (`xClass_of_cfg`).
+  One dependency: the refresh adds `remainingTTL` when positive (`Lease.refresh.spec`'s `if 0 < r then r else t`),
+  and `Checkpoint` sets it to anything; §1.2's [H4] (`leaseMeta` holds `remainingTTL ↦ 0`, planned since r2) makes
+  the added TTL `T`'s. Until H4 lands the per-lease lemmas take the added TTL as their `t`.
+  (d) **Proved (pure, `PromoteFloor.lean`):** the in-class sum is exact (`inclass_sum`); a lease's key, its first-loop
+  expiry's monotonic value, is `a + D + t·10^9 ∈ (0, T0 + pileB]` (`inclass_key`); `Remaining()`'s exact value is the
+  key less the reading, unsaturated (`inclass_rem`), in `(−2^62, pileB]` (`inclass_rem_bounds`); `Less`'s answers
+  over the keys, as `sorterGapSpec … (some g)` takes them (`less_keys`); 64-bit wraparound (`sint_add_cases`,
+  `sint_add_exact`, `sint_sub_exact`); **the second loop's invariant** `pileInv K l s T1 tgt n τ bw nw ex` (the base a
+  lease `b ≤ n` read in `[T1, τ]`, `pileWin`, `0 ≤ expires ≤ n`) with `pileRange` (the class's key ranges) and its
+  steps over words: `pileInv_init` (`leases[0].Remaining()`), `pileInv_newwin` (`nextWindow = remaining + 1s`,
+  exact), `pileInv_count`, `pileInv_pile` (the gap's word `remaining − baseWindow` exact, from the near-order
+  `nearSorted K (T1 − T0)`; the delay saturated or `≥ s − t` for every later refresh reading `t`; `nextWindow =
+  baseWindow + delay`'s wrap, above `MaxInt64` only, lowers it below `baseWindow + 1s`: the window's first arm,
+  `pile_next_word`); per lease, the floor of a piled entry (`promote_floor_piled`) and of an unpiled one
+  (`promote_floor_first`): `floorOk τs D x`, what the `.promote` append's obligation needs.
+  (e) **Not done, for the Iris loop in `lessor__Promote.lean`, in order** (each a spec change with its ledger entry
+  first): (1) `leasesByExpiry.Less.spec` returning its answer over the keys (it returns nothing about `r` today):
+  `R` holding each lease's expiry half at a known `e` (lent to `Remaining`, `expiryFrag l (some (q, e))`), under `xS3`
+  and the class, `less_keys` at the two readings; `sorter_byExpiry` for `some g` (`g.clk = machineClockLb`, `g.key`
+  the keys); `Promote` splits on `xS3 ∧ xClass` (classically) and sorts with `some g` or `none` (`wp_gapLess` for
+  both: its `Link` changes from `wp_anyLess`). (2) The first loop's leases keep their monotonic reading:
+  `time.now.atomicSpec`/`runtimeNow`/`Now` pass on the reading's wall seconds and, under `ClockStepSat ReadingCond`,
+  `wallMonoWindow sec ∧ sec < wallLimitSec` (`now`'s proof has them from `readAU`'s `R prev …`); `Add`'s keep
+  direction (`monoSpec`: in-window and no wrap ⇒ kept; `inclass_keeps_mono` is its arithmetic); then
+  `Lease.refresh.spec`'s `xS3 → in class → e'.hasMono`. (3) A boot-reading fact with the start (the drift bound
+  `driftOk (ms, τs) x.a` of `promote_entry_floor`; r12). (4) The loop's `IH` over `pileInv` with the readings chained
+  (`T0` before the sort, `T1` after, each `Remaining()`'s `mono`, each refresh's `a.mono`), `promoteDelay.spec`'s
+  value (`e = expires + 1 ≥ 0`, `1 ≤ tgt ≤ 9223372036` by `class_target`), `addDurationSat.spec`'s. The open pieces
+  outside the lease package: `mt`'s bound ((β), Perennial's float laws), `Recover`'s TTL premise with the server's
+  two-sided `leaseTTLsGeReq` (after (B), sized with etcd-grove-03), `rr = 1000` (M5), `D`'s bound (the server's
+  `leaseD`).
 - r12 (2026-12-08, step 4 session "s4lease, the epoch's start and the epoch bound"; the floor and the loop invariant
   wait on coordinator-E's ruling on r11): **`Promote` records its new epoch's start; the histories carry the epoch
   bound.** `lessorTimeInv`'s starts' authority `Es` is halved with `le.mu` (`epochEsMu γt q b`: its half, every start
