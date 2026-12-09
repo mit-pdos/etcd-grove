@@ -372,6 +372,184 @@ theorem itemKeysShort_insertAll (I : GMap LeaseItem w64) (xs : List LeaseItem) (
   · exact hxs it hi
   · simp only [hi, ↓reduceIte] at h; exact hI it id h
 
+/-- **A sum over a list without repeats is at most the sum over a list without repeats holding
+its elements** (C′ step 2, #90, 2026-12-09: the item map's cost bounds that of any of its keys). -/
+theorem sum_map_le_of_nodup_subset {α : Type} [DecidableEq α] (f : α → Nat) {l1 l2 : List α}
+    (h1 : l1.Nodup) (h2 : l2.Nodup) (hs : ∀ a ∈ l1, a ∈ l2) :
+    (l1.map f).sum ≤ (l2.map f).sum := by
+  have hnd : (l1 ++ l2.filter (fun a => a ∉ l1)).Nodup := by
+    rw [List.nodup_append]
+    refine ⟨h1, h2.filter _, ?_⟩
+    intro a ha b hb hab
+    subst hab
+    simp only [List.mem_filter, decide_eq_true_eq] at hb
+    exact hb.2 ha
+  have hp : l2.Perm (l1 ++ l2.filter (fun a => a ∉ l1)) := by
+    rw [List.perm_ext_iff_of_nodup h2 hnd]
+    intro a
+    simp only [List.mem_append, List.mem_filter, decide_eq_true_eq]
+    constructor
+    · intro ha
+      by_cases h : a ∈ l1
+      · exact Or.inl h
+      · exact Or.inr ⟨ha, h⟩
+    · rintro (h | ⟨h, -⟩)
+      · exact hs a h
+      · exact h
+  rw [(hp.map f).sum_nat, List.map_append, List.sum_append]
+  omega
+
+/-- **A key's cost** (C′ step 2, #90, 2026-12-09): `2 + 2·len`. At most the counted steps the store
+pays to make the key (`string(key)`, a loop over its bytes: step 1's Perennial lemma), and at least
+the key's record in a response's `repeated bytes` field (`1 + varint(len) + len`:
+`EtcdPb.bytesRepSize_le_costs`). -/
+def keyCost (k : GoString) : Nat := 2 + 2 * k.length
+
+/-- The keys' costs, summed. -/
+def keysCost (ks : List GoString) : Nat := (ks.map keyCost).sum
+
+/-- **The item map's cost**: its keys' costs, summed (each item once). -/
+def itemCost (I : GMap LeaseItem w64) : Nat := (I.domList.map fun it => keyCost it.Key').sum
+
+/-- **The item map's cost fact** (C′ step 2, #90, 2026-12-09): the cost is below the receipt bound `N`
+(`receiptBound GF`; the store's receipts pay it, `itemCostRcpt`), and below `2^62` (so that the
+per-key `itemKeysShort` follows with no premise on `N`: `itemKeysShort_of_cost`). It is to replace
+`itemKeysShort` in the lessor's facts (`histOk`, `leaseClosers`, `leaseKeysFrom`) and `Attach`'s per-key
+premise once the store pays it (C′ step 3: `notes/specs-only/ledger.md`, 2026-12-09). -/
+def itemCostLt (N : Nat) (I : GMap LeaseItem w64) : Prop :=
+  itemCost I < N ∧ itemCost I < 2 ^ 62
+
+/-- Distinct keys make distinct items. -/
+theorem nodup_map_leaseItem (ks : List GoString) (hnd : ks.Nodup) : (ks.map LeaseItem.mk).Nodup := by
+  induction ks with
+  | nil => exact List.nodup_nil
+  | cons k ks ih =>
+    rw [List.nodup_cons] at hnd
+    rw [List.map_cons, List.nodup_cons]
+    refine ⟨fun hm => hnd.1 ?_, ih hnd.2⟩
+    obtain ⟨k', hk', e⟩ := List.mem_map.1 hm
+    injection e with e
+    subst e; exact hk'
+
+/-- Distinct keys of `I` cost at most `I`. -/
+theorem keysCost_le_itemCost (I : GMap LeaseItem w64) (ks : List GoString) (hnd : ks.Nodup)
+    (h : ∀ k ∈ ks, (I.lookup ⟨k⟩).isSome) : keysCost ks ≤ itemCost I := by
+  have hnd' := nodup_map_leaseItem ks hnd
+  have := sum_map_le_of_nodup_subset (fun it : LeaseItem => keyCost it.Key') hnd'
+    (GMap.nodup_dom_list I) (fun it hit => by
+      obtain ⟨k, hk, rfl⟩ := List.mem_map.1 hit
+      exact (GMap.mem_dom_list I _).2 (h k hk))
+  simp only [List.map_map] at this
+  exact this
+
+/-- One key of `I` costs at most `I`. -/
+theorem keyCost_le_itemCost (I : GMap LeaseItem w64) (it : LeaseItem) (id : w64)
+    (h : I.lookup it = some id) : keyCost it.Key' ≤ itemCost I := by
+  have := keysCost_le_itemCost I [it.Key'] (List.nodup_cons.2 ⟨by simp, List.nodup_nil⟩)
+    (fun k hk => by
+      rw [List.mem_singleton] at hk; subst hk
+      show (I.lookup it).isSome; rw [h]; rfl)
+  simpa [keysCost] using this
+
+/-- **The cost fact gives the short keys.** -/
+theorem itemKeysShort_of_cost {N : Nat} {I : GMap LeaseItem w64} (h : itemCostLt N I) :
+    itemKeysShort I := by
+  intro it id hl
+  have h1 := keyCost_le_itemCost I it id hl
+  have h2 := h.2
+  unfold keyCost at h1
+  have e : (2 : Nat) ^ 62 = 4611686018427387904 := by rfl
+  omega
+
+/-- A map whose keys are keys of `I` costs at most `I`. -/
+theorem itemCost_le_of_sub {I J : GMap LeaseItem w64}
+    (h : ∀ (it : LeaseItem) (id : w64), J.lookup it = some id → ∃ id', I.lookup it = some id') :
+    itemCost J ≤ itemCost I := by
+  apply sum_map_le_of_nodup_subset _ (GMap.nodup_dom_list J) (GMap.nodup_dom_list I)
+  intro it hit
+  rw [GMap.mem_dom_list] at hit ⊢
+  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 hit
+  obtain ⟨v', hv'⟩ := h it v hv
+  exact Option.isSome_iff_exists.2 ⟨v', hv'⟩
+
+/-- A map whose keys are keys of `I` keeps `I`'s cost fact. -/
+theorem itemCostLt_of_sub {N : Nat} {I J : GMap LeaseItem w64}
+    (h : ∀ (it : LeaseItem) (id : w64), J.lookup it = some id → ∃ id', I.lookup it = some id')
+    (hI : itemCostLt N I) : itemCostLt N J := by
+  have := itemCost_le_of_sub h
+  exact ⟨Nat.lt_of_le_of_lt this hI.1, Nat.lt_of_le_of_lt this hI.2⟩
+
+/-- `Detach`'s item map costs at most the item map. -/
+theorem itemCost_deleteAll_le (I : GMap LeaseItem w64) (xs : List LeaseItem) :
+    itemCost (deleteAll I xs) ≤ itemCost I := by
+  apply itemCost_le_of_sub
+  intro it id h
+  rw [deleteAll_lookup] at h
+  by_cases hi : it ∈ xs
+  · simp [hi] at h
+  · simp only [hi, ↓reduceIte] at h; exact ⟨id, h⟩
+
+/-- `Detach`'s item map keeps the cost fact. -/
+theorem itemCostLt_deleteAll {N : Nat} (I : GMap LeaseItem w64) (xs : List LeaseItem)
+    (hI : itemCostLt N I) : itemCostLt N (deleteAll I xs) := by
+  have := itemCost_deleteAll_le I xs
+  exact ⟨Nat.lt_of_le_of_lt this hI.1, Nat.lt_of_le_of_lt this hI.2⟩
+
+/-- Setting one item adds at most its key's cost. -/
+theorem itemCost_insert_le (I : GMap LeaseItem w64) (it : LeaseItem) (v : w64) :
+    itemCost (I.insert it v) ≤ itemCost I + keyCost it.Key' := by
+  unfold itemCost
+  have hnd := GMap.nodup_dom_list I
+  have hlk : ∀ a, it ≠ a → (I.insert it v).lookup a = I.lookup a := fun a e => by
+    show (if it = a then some v else I.lookup a) = I.lookup a
+    simp only [e, ↓reduceIte]
+  by_cases hk : (I.lookup it).isSome
+  · have := sum_map_le_of_nodup_subset (fun it : LeaseItem => keyCost it.Key')
+      (GMap.nodup_dom_list (I.insert it v)) hnd (fun a ha => by
+        rw [GMap.mem_dom_list] at ha ⊢
+        by_cases e : it = a
+        · subst e; exact hk
+        · rw [← hlk a e]; exact ha)
+    omega
+  · have hnd' : (it :: I.domList).Nodup :=
+      List.nodup_cons.2 ⟨fun h => hk ((GMap.mem_dom_list I it).1 h), hnd⟩
+    have := sum_map_le_of_nodup_subset (fun it : LeaseItem => keyCost it.Key')
+      (GMap.nodup_dom_list (I.insert it v)) hnd' (fun a ha => by
+        rw [GMap.mem_dom_list] at ha
+        by_cases e : it = a
+        · subst e; exact List.mem_cons_self
+        · apply List.mem_cons_of_mem
+          rw [GMap.mem_dom_list, ← hlk a e]; exact ha)
+    simp only [List.map_cons, List.sum_cons] at this
+    omega
+
+/-- **`Attach`'s item map costs at most the item map and the new items' keys** (what the store's
+receipt for `string(key)` pays: `itemCostRcpt_attach`). -/
+theorem itemCost_insertAll_le (I : GMap LeaseItem w64) (xs : List LeaseItem) (v : w64) :
+    itemCost (insertAll I xs v) ≤ itemCost I + keysCost (xs.map (·.Key')) := by
+  induction xs generalizing I with
+  | nil => simp [insertAll, keysCost]
+  | cons x xs ih =>
+    have e : insertAll I (x :: xs) v = insertAll (I.insert x v) xs v := rfl
+    rw [e]
+    have h1 := ih (I.insert x v)
+    have h2 := itemCost_insert_le I x v
+    simp only [keysCost, List.map_cons, List.sum_cons] at h1 h2 ⊢
+    omega
+
+/-- The empty item map costs nothing. -/
+theorem itemCost_empty : itemCost (∅ : GMap LeaseItem w64) = 0 := by
+  have h : (∅ : GMap LeaseItem w64).domList = [] := by
+    apply List.eq_nil_iff_forall_not_mem.2
+    intro it hit
+    have h1 := (GMap.mem_dom_list _ it).1 hit
+    exact Bool.false_ne_true h1
+  unfold itemCost; rw [h]; rfl
+
+/-- The empty item map has the cost fact (at a positive bound). -/
+theorem itemCostLt_empty {N : Nat} (hN : 0 < N) : itemCostLt N (∅ : GMap LeaseItem w64) := by
+  unfold itemCostLt; rw [itemCost_empty]; exact ⟨hN, by decide⟩
+
 /-! ### The lessor from a reader (the lease-keys plan, Part B, 2026-10-31)
 
 A goroutine other than the lease owner (the server's API layer: `checkLeaseRenew`, ...) looks a
@@ -2708,6 +2886,84 @@ theorem leaseOwnW_items_short (γl : GName) (L : List w64) (I : GMap LeaseItem w
     iframe Hp Him HI Hcm
     ipureintro; exact ⟨HC, HIL, HIS⟩
   · ipureintro; exact HIS
+
+/-- **The writer's receipt for its item map** (C′ step 2, #90, 2026-12-09): a persistent receipt `⧖A`
+that pays the item map's cost (`itemCost I ≤ A`). The store's writer (`put`, restore) holds it beside
+the owner's resource (`leaseOwnW`), from `⧖0` at the empty item map that `NewLessor` and `Recover`
+give (`itemCostRcpt_empty`). Before `Attach`, a receipt `⧖A'` with `A + keysCost` of the new items'
+keys `≤ A'` (which `string(key)` pays, from `⧖A` on: step 3) gives `Attach`'s premise
+(`itemCostRcpt_attach_lt`) and the writer's new receipt (`itemCostRcpt_attach`); `Detach` keeps it
+(`itemCostRcpt_detach`). -/
+def itemCostRcpt (A : Nat) (I : GMap LeaseItem w64) : IProp GF :=
+  iprop(⧖A ∗ ⌜itemCost I ≤ A⌝)
+
+instance itemCostRcpt_persistent (A : Nat) (I : GMap LeaseItem w64) :
+    Persistent (itemCostRcpt (GF := GF) A I) := by
+  unfold itemCostRcpt; infer_instance
+
+instance itemCostRcpt_timeless (A : Nat) (I : GMap LeaseItem w64) :
+    Timeless (itemCostRcpt (GF := GF) A I) := by
+  unfold itemCostRcpt; infer_instance
+
+/-- The empty item map's receipt, at `⧖0` (`NewLessor`'s and `Recover`'s item map). -/
+theorem itemCostRcpt_empty : ⊢ |==> itemCostRcpt (GF := GF) 0 (∅ : GMap LeaseItem w64) := by
+  unfold itemCostRcpt
+  imod preceipt_zero (GF := GF) with #H0
+  imodintro
+  isplitl []
+  · iexact H0
+  · ipureintro; rw [itemCost_empty]; exact Nat.le_refl 0
+
+/-- The receipt bounds the item map's cost by the receipt bound. -/
+theorem itemCostRcpt_lt (A : Nat) (I : GMap LeaseItem w64) :
+    itemCostRcpt (GF := GF) A I ⊢ ⌜itemCost I < receiptBound GF⌝ := by
+  unfold itemCostRcpt
+  iintro ⟨#Hr, %Hc⟩
+  ihave %Hlt := preceipt_lt (GF := GF) A $$ Hr
+  ipureintro; omega
+
+/-- **`Attach`'s premise from the writer's receipt** and a receipt `⧖A'` paying the new items' keys. -/
+theorem itemCostRcpt_attach_lt (A A' : Nat) (I : GMap LeaseItem w64) (xs : List LeaseItem) (id : w64)
+    (h : A + keysCost (xs.map (·.Key')) ≤ A') :
+    itemCostRcpt (GF := GF) A I ∗ ⧖A' ⊢ ⌜itemCost (insertAll I xs id) < receiptBound GF⌝ := by
+  unfold itemCostRcpt
+  iintro ⟨⟨-, %Hc⟩, #Hr'⟩
+  ihave %Hlt := preceipt_lt (GF := GF) A' $$ Hr'
+  ipureintro
+  have := itemCost_insertAll_le I xs id
+  omega
+
+/-- **The writer's receipt after `Attach`**: `⧖A'`, paying the new items' keys too. -/
+theorem itemCostRcpt_attach (A A' : Nat) (I : GMap LeaseItem w64) (xs : List LeaseItem) (id : w64)
+    (h : A + keysCost (xs.map (·.Key')) ≤ A') :
+    itemCostRcpt (GF := GF) A I ∗ ⧖A' ⊢ itemCostRcpt A' (insertAll I xs id) := by
+  unfold itemCostRcpt
+  iintro ⟨⟨-, %Hc⟩, #Hr'⟩
+  isplitl []
+  · iexact Hr'
+  · ipureintro
+    have := itemCost_insertAll_le I xs id
+    omega
+
+/-- The writer's receipt after `Detach`: the same. -/
+theorem itemCostRcpt_detach (A : Nat) (I : GMap LeaseItem w64) (xs : List LeaseItem) :
+    itemCostRcpt (GF := GF) A I ⊢ itemCostRcpt A (deleteAll I xs) := by
+  unfold itemCostRcpt
+  iintro ⟨#Hr, %Hc⟩
+  isplitl []
+  · iexact Hr
+  · ipureintro
+    have := itemCost_deleteAll_le I xs
+    omega
+
+/-- A later receipt pays the item map too. -/
+theorem itemCostRcpt_mono (A A' : Nat) (I : GMap LeaseItem w64) (h : A ≤ A') :
+    itemCostRcpt (GF := GF) A I ∗ ⧖A' ⊢ itemCostRcpt A' I := by
+  unfold itemCostRcpt
+  iintro ⟨⟨-, %Hc⟩, #Hr'⟩
+  isplitl []
+  · iexact Hr'
+  · ipureintro; omega
 
 theorem leaseOwn_items_short (γl : GName) (L : List w64) (I : GMap LeaseItem w64) :
     leaseOwn (GF := GF) γl L I ⊢ leaseOwn γl L I ∗ ⌜itemKeysShort I⌝ :=

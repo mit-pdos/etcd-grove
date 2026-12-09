@@ -17,6 +17,15 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### A sum over a duplicate-free sublist (2026-12-09, #90 C′ step 2)
+
+- **Gap.** No lemma (core, Batteries, Perennial) that `(l1.map f).sum ≤ (l2.map f).sum` for duplicate-free `l1`
+  whose elements are `l2`'s (`l2` duplicate-free, `f : α → Nat`); nor `List.Nodup.map` for an injective function.
+- **Needed by.** The lessor's item-map cost (`lease.itemCost`: a map's keys bound any of its keys' cost).
+- **Workaround here.** `lease.sum_map_le_of_nodup_subset` and `lease.nodup_map_leaseItem` (`InvLessor.lean`).
+- **Proposed change.** Both in Perennial's `Std/` list lemmas, with `GMap`'s `domList` corollary (a submap's
+  domain sums to at most the map's). Status: not proposed yet.
+
 ### `Pos.Countable Rat` (2026-12-08, #90 S5)
 
 - **Gap.** Perennial (and Iris) have `Pos.Countable` for `Nat`, `Int` and products but not `Rat`; a ghost

@@ -29734,3 +29734,39 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Axioms.** None added. The definitions' texts change, so the deep fingerprints that reach `lessorRdInv` move.
 - **Decision.** Coordinator's r29 brief (§2.1's post: `epochStart` when the map is non-empty; the server ghost's lessor
   hypotheses).
+
+## 2026-12-09: the lessor's per-key length fact becomes a receipt-backed cost fact (lease-timing, #90, route (C′) step 2, coordinator-E #84 7547154897; branch `lease-s4lease/2026-12-08`)
+
+- **Spec.** `lease.lessor.Attach.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Attach.lean`), and through the
+  invariant `Lease.Keys.spec`'s reader post (`leaseKeysFrom`) and the owner's open resource (`leaseOwnOpenW`); mvcc's
+  lessor contract `mvcc.isLessor` (`Proof/.../storage/mvcc/InvStore.lean`), whose `Attach` clause copies the premise.
+- **Defect.** `Keys()` gives each key `< 2^63 - 1` bytes (`itemKeysShort`) and no count, so nothing bounds a lease's
+  keys' total: the `leaseHandler.ServeHTTP` `Keys: true` response size (`leasehttp.intResp_size_keys`, the p1http
+  sorry) is unprovable from it.
+- **Evidence.** Route (C′) (#84 7547103701, OK'd in 7547154897): every key reaching the lessor goes through
+  `string([]byte)` in mvcc's `put` and restore, a per-byte loop in Perennial, so the store's receipts pay `2 + 2·len`
+  per key; per key `1 + varint(len) + len ≤ 2 + 2·len` (`EtcdPb.bytesRecSize_le`).
+- **Proposed change.** In place: `histOk`, `leaseClosers`, `leaseOwnOpenW`, `leaseKeysFrom` and `itemSet_keysFrom`
+  hold `itemCostLt (receiptBound GF) I` (`itemCost I < receiptBound GF ∧ itemCost I < 2^62`, `itemCost` the item
+  map's `Σ (2 + 2·len key)`) for `itemKeysShort I`, which it implies (`itemKeysShort_of_cost`, no premise: the users
+  `leaseKeysFrom_short`, `leaseOwnW_items_short`, `checkLeasePutsKeys`, `AuthApplyLatestPut` keep their statements).
+  `Attach` takes `⌜itemCost (insertAll I xs id) < receiptBound GF⌝ ∗ ⌜receiptBound GF ≤ 2^62⌝` for `⌜∀ it ∈ xs,
+  len < 2^63 - 1⌝`; `mvcc.isLessor`'s `Attach` clause the same. The writer holds `itemCostRcpt A I` (`⧖A ∗ ⌜itemCost
+  I ≤ A⌝`) beside `leaseOwnW`, `A = 0` at `NewLessor`/`Recover` (their item map is `∅`: `itemCostRcpt_empty`, no spec
+  change); `itemCostRcpt_attach_lt`/`itemCostRcpt_attach` give `Attach`'s premise and the next receipt from a receipt
+  `⧖A'`, `A + keysCost new ≤ A'`.
+- **Finding (step 2 alone cannot land the swap).** The callers cannot discharge the new premise before step 3, and a
+  premise passed up does not stop: `put`'s chain is `storeTxnWrite.put` → `storeTxnWrite.Put` → `metricsTxnWrite_PutT`
+  → mvcc's `Txn.Put.contract`/`KV.Put.contract` (the API: `isTxn`, `isKV`) → txn's `put`/`Put` → apply → the
+  top-level results, which take no premise; restore's is `store.restore` → `store.Restore`/`NewStore`/`New`/
+  `newWatchableStore`/`watchableStore.Restore` → `KV.Restore.contract`, `NewStore`'s API → `NewServer`/`NewServerR*`
+  and `applySnapshot` (not to be edited before (B)). So the swap lands with step 3, where `put` and restore pay the
+  premise from the conversion's receipts inside mvcc (the writer's `itemCostRcpt` in the store's writer state), with
+  no API change.
+- **Change (as made in step 2).** Additive only: `keyCost`, `keysCost`, `itemCost`, `itemCostLt`, `itemCostRcpt` and
+  their laws in `InvLessor.lean`; `EtcdPb.bytesRecSize_le`, `EtcdPb.bytesRepSize_le_costs` in
+  `PbLeaseTimeToLiveResponseWire.lean`. No spec's text changes; no fingerprint moves. The swap's edits (every file
+  above) are prepared for step 3 (`tmp/s5b-lean-handoff.md`, "C′ step 2").
+- **Perennial.** Step 1's lemma (`{⧖m} string(b) {⧖(m + 2·len b + 2)}`), for step 3.
+- **Axioms.** None.
+- **Decision.** Pending: coordinator-E (the swap moves to step 3).
