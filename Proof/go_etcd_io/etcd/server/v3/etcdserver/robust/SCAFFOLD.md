@@ -620,7 +620,7 @@ running) and `memberInvR` (at `compX`). Theorem A' and the facade are unchanged:
   | `I_comp_boot_fresh` | (2) `.fresh` | n4b (WAL fresh side) + n2os (data `first`, `isDataStore`'s allocation) |
   | `I_comp_boot_image` | (2) `.image w` | proving-2 (`RestartLaws.lean`) |
   | `I_comp_crash` | (3) | n4 (assembly, branch `robust-scaffold-crash`), over n2os's `dataBody_crash`/`dataBirthCrash.law`, n4b's closed crash, n4's `WalBornCrash` |
-  | `I_comp_restCrash` | (5) | H7-restcrash, 2026-12-09: `.image` arm **proved** (`I_comp_restCrash_image`: `compRestCrash_rowsI` + `compRestD_crash`, credit-free after the law's £1 strips the later; over the existing `compWalA_crash.law` and the receipt bound, both already `I_comp_laws`' inputs; no new law). `.fresh` arm proved but for two inner `sorry`s (`I_comp_restCrash_fresh`, 2026-12-09: `memberWal_crashLeftR` with the row `walRestRow_crash` from `walRepCF`'s phase; the data by `dataIdleFresh_crash12`; the rows by `osPathS_root` and `permRest_take`; the prefix invariant by `compRestF_crash` over `idIssueCrashStart`): `hRwArm2` (`walRepCF`'s files arm, `walFilesK` at `[]`, torn possible: the Discard helper's area D) and `hData3` (`member/snap` present: D11's `snapDirRawNA`) |
+  | `I_comp_restCrash` | (5) | H7-restcrash, 2026-12-09: `.image` arm **proved** (`I_comp_restCrash_image`: `compRestCrash_rowsI` + `compRestD_crash`, credit-free after the law's £1 strips the later; over the existing `compWalA_crash.law` and the receipt bound, both already `I_comp_laws`' inputs; no new law). `.fresh` arm proved but for one inner `sorry` (`I_comp_restCrash_fresh`, 2026-12-09: `memberWal_crashLeftR` with the row `walRestRow_crash` from `walRepCF`'s phase, or `memberWal_crashTorn` at the torn files arm (area D, `walAreaTornAK`); the data by `dataIdleFresh_crash12`; the rows by `osPathS_root` and `permRest_take`; the prefix invariant by `compRestF_crash` over `idIssueCrashStart`): `hData3` (`member/snap` present: D11's `snapDirRawNA`) |
   | `I_comp_newServer_fresh` | (4) `.fresh` | n4 / M4 (needs `P.dirC`) |
   | `I_comp_newServer_image` | (4) `.image w` | proving-2 (`RestartLaws.lean`) |
 
@@ -1294,7 +1294,8 @@ Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
   both arms (no WAL; named blank WAL: Unsaved two-armed, WT-1 to `Fatal`, removeBackendDurably, Discard) through
   backend, cluster, storage, Finalize, raft, `bootOkK (some i0)` (`bootOkK_of_partsF`).
 - `dist/crash/robust/BootFirstComp.lean`: `bootFirstS S T` (compK's `BtF`), `bootFirstS_holds : bootFirstK.law …`.
-  **sorry** (listed): the instantiation, in progress. Named hypotheses (open):
+  **proved** (no sorry), over the named hypotheses (open), and `hnf : backend.FsNoErrAll` (from `etcdFsNoErr`;
+  `hcS ▸ cx.ne`, CompCrash:290) with BtF's new pure premise `a.ext = ‹ExtSemantics Fs.fsExt›` (`compLeft_split`'s):
   - pending proving-3 WAL helper: `walExistF.law T` (Exist on the fresh store: false → checked pin; true → `T.Wt`),
     `walUnsavedF.law T` (`T.Wt` → (true, nil), `T.Wu`; or false/error, `T.Wh`), `walTornF.law S T` (joint with the data side, #92 7562868393/7562874649:
     `T.Wh ∗ S.Fx0` → bootstrapBackend(true) → `T.Wh1 ∗ S.Fxh` → IsDirWriteable → `T.Wh2 ∗ S.Fxh2` →
@@ -1304,3 +1305,5 @@ Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
 - walExistF.law, first stated with only the #false post, was false (named-WAL disjuncts force true, proving-3 #92 7562534622); restated in the two-arm form.
 - op 2 (`walUnsavedF.law`), first stated one-armed, was false at WT-1 (#92 7562655228); restated two-armed, WT-1's arm
   ending in `Fatal` (`walTornF.law`); then made joint over `(S, T)` (the backend step needs `S.Fx0`).
+- `walExistF.law` gains the premise `(letI := a.ext; Fs.FsNoErr)` (#92 7563038108: Unsaved's (true,nil) at a clean
+  blank WAL and Discard need it; the WAL helper carries it in `Wt`/`Wu`/`Wh`).
