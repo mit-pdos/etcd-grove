@@ -28779,4 +28779,19 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   at `.except [member]`/`.except [snap]` with the durable spine. Chosen over making the caller split the path (option (a)):
   the durable spine needs the whole claims at `namesOf V'` (`osNames_fresh_dur`), and the slots need the path
   (`snapDir_split`).
+- **D7 (a born store's backend is live: `dbLive D`, the `meta` bucket present).** Defect (n4b's witness table): `dataBoot_born`
+  takes `D ≠ ∅` to refute the torn-`init` arm of `dataBkLeft` (`fileHoldsMDurCI`'s `⌜D = ∅⌝ ∗ fileInitC`), but nothing born
+  (`dataIdle`/`dataCarry … true`) keeps it, so `dataBootR.law` cannot be discharged by `dataBoot_born` at a generic `P`.
+  Fact chosen: `dbLive D := go!"meta" ∈ D` (implies `D ≠ ∅`, which is all `dataBoot_born` uses: `Data` is the bucket map,
+  `InvBbolt.lean:83`), being preserved by each commit where `D ≠ ∅` is not obviously. Go evidence (etcd `d60ae05`):
+  established before the first `Save`: `mvcc.NewStore` creates `meta` and `ForceCommit`s (`mvcc/kvstore.go:119-125`;
+  also `bootstrap.go:319`'s batched `CreateMetaBucket`), before `Start` (`server.go:531`) reaches the first `Save`
+  (`raft.go:276`); preserved: the only bucket deletion outside tests is `TrimClusterFromBackend`'s
+  `UnsafeDeleteBucket(Cluster)` (`schema/membership.go:66-70`), which has no non-test caller and deletes `cluster`,
+  not `meta` (`TrimMembershipFromBackend`, etcdutl's restore, deletes keys only); key deletes keep buckets; defrag
+  copies every bucket (`backend.go` `defragdb`: `CreateBucketIfNotExists` per bucket of the old db; `catchUpDefrag` the
+  same for every non-safe-range bucket, `meta` included). Change: `phaseOk`'s pending arm and `freshTie` at `dbLive`
+  (was `D ≠ ∅`, D1b); the born carry keeps `⌜dbLive D⌝`; the born bodies (`run`, `ropen`, `ren`) keep it of their data;
+  `dataBoot_born` drops its `D ≠ ∅` premise. Unwritten producers (the restart open, `Save`'s commits into a born
+  store) carry the obligation as noted in SCAFFOLD.md.
 - **Decision:** prototype on the scaffold branch for #92 M4 (lead, 2026-12-09).

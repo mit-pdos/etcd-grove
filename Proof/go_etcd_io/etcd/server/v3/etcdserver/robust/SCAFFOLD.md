@@ -906,3 +906,16 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
   `snapDirOwnRaw`. The fresh idle's `member/snap`-kept arm holds `jd` at `.except [member]`, `jm` at `.except [snap]` and the
   durable spine (the claims moved into `dataIdleFresh`/`dataMemberIdle`'s arms); `dataBirthCrash` takes the spine from
   there. `dataBody_crash` stays proved. Witness: H7-crashbody's lemmas 2 and 4 (from a born member's keep), pending.
+- **D7, done (lead's option (1), 2026-12-09).** A born store's backend is live, `dbLive D` (`Abs.lean`: the `meta`
+  bucket present; `dbLive_ne : dbLive D → D ≠ ∅`, all `dataBoot_born` uses, to refute the torn `init`). `phaseOk`'s pending
+  arm and `freshTie` are at `dbLive` (were `D ≠ ∅`, D1b); the born carry keeps `⌜d'.db = some D ∧ dbLive D⌝`; the born
+  bodies keep it (`run o`, `ropen`: `dbLive Dl ∧ dbLive Dc`; `ren j`: `dbLive Dn ∧ dbLive Ds`), and their crash cases,
+  `dataBirthCrash` and `dataCarry_born` pass it on; `dataBoot_born` lost its `D ≠ ∅` premise (so `dataBootR.law` is
+  dischargeable by it at a generic `P`). Go evidence: ledger "D7". **Producers' obligations (not written yet):**
+  (i) the first `Save`'s write (`unsaved → pending`, `phaseOk_firstWrite`): `dbLive D` of the committed backend, from
+  `mvcc.NewStore`'s `meta` bucket and `ForceCommit` (`mvcc/kvstore.go:119-125`), the M5 exit criterion above;
+  (ii) every commit into a born store (`Save`'s backend commits, `run true`'s `Dl`/`Dc` moves): `dbLive` preserved,
+  from "no commit deletes `meta`" (the backend's commit spec must expose bucket deletion, or the server's transactions'
+  specs that they delete none: only `TrimClusterFromBackend` deletes a bucket, `cluster`, and nothing calls it);
+  (iii) the restart open (`run false → ropen → run true`) and the recovery rename (`ren j`, the received image `Ds`):
+  `dbLive` of the image's data, from the image certificate (a snapshot is a backend's copy: `meta` included).
