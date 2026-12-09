@@ -28830,3 +28830,24 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   takes `g` and holds `γdr` at `½`; `dataDbFirst` holds `γk` at `½`; `dataCodeF c g` (code's halves: `γa`, the view at
   `first`, the data directory's path and call permission, `γk`, `γdr` with `dataJsTouchOnly`). `DataN.γdr` unused.
 - **Decision:** prototype on the scaffold branch for #92 (H7 lead, 2026-12-09; dataCodeF requested by the lead for P-C6).
+
+### 2026-12-09 #92 H7-walarm: `wal.Discard.spec` without the clean premise (the fresh arm's probes)
+- **Spec:** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean`).
+- **Defect:** the pre takes `walCleanI dir ic` (persistent), and `AU₁`'s post gives `walCleanI dir (ic + 1)`. A WAL whose
+  first `Save` was written but not synced (the lifecycle pending), crashed to the empty prefix, is unsaved
+  (`walAbsCrash_pending`'s left disjunct) with a torn record's bytes in its files: not clean (the torn authority's clean
+  entry needs a zeroed layout, `walDiskAt_crash_clean_keep0`'s `d.H = []`). `bootstrap` (`bootstrap.go:76-101` at the
+  pin) calls `wal.Unsaved` on it, which may answer `(true, nil)` (the reader accepts `io.ErrUnexpectedEOF`; `Unsaved.spec`
+  allows `true` on any blank history, and the kept history is empty), then `removeBackendDurably` and `wal.Discard`.
+  No caller can give the premise there, so `Discard` has no spec for a reachable Go call.
+- **Evidence:** in `Discard`'s proof the clean token is used only to mint `walCleanI dir (ic + 1)` for `AU₁`'s post (`discAU`,
+  `walTailsRes_cleanLook`/`walTailsRes_mintClean`, hNS H7 F2); the rename does not use it. The A-cone check (walarm
+  2026-12-09, at l2 474b20e563): `wal.Discard.spec` is used only by its proof and `wal.wp_Discard` (wal `Link`); no other
+  spec, law, axiom or `interface/` file mentions it.
+- **Proposed change (coordinator's form, one canonical spec, no mode flag):** drop the premise `walCleanI dir ic`; in
+  `AU₁`'s post replace `walCleanI dir (ic + 1)` by `□ (walCleanI dir ic -∗ walCleanI dir (ic + 1))` (a clean caller applies
+  it, a dirty one ignores it). Fallback, only if the wand cannot be proved (the mint needing the clean layout during the
+  AU, not at its end): a `cl : Bool` flag, with the reason recorded here.
+- **Decision:** approved by the coordinator via the H7 lead (2026-12-09), no E review given the A-cone check; the store
+  side loosens `walRepC .none`'s `some` arm to "clean, or unnamed" with its crash proved, and the dirty unnamed WAL gets a
+  witness row (producer: `Discard`'s rename at the located-unsaved phase without clean, reached from the pending crash).
