@@ -113,6 +113,19 @@ One entry per defect, newest first, in this format:
   each stay one canonical spec, generalized in place; `recoverSnapshot.spec` and `specT` stay its instances, their text
   unchanged. Theorem A, `clusterStartDCC` and the TopLevelRobustness statements reach only `bootIcLaw`/`kbIcM`, whose
   definitions do not change (scan on H7 `97ee610aef`).
+- **(b1) built through the crash contracts** (n4, 2026-12-09). `bootstrapCrashContractK`'s laws (target text, not
+  proved; no root reaches them): `srvBootMd0`/`srvBootMd1` are `BModeF`, the certificate laws `□ ∀ i, bootIcLaw … (md.at
+  i)`, `srvOpen0Law`'s file input at the commit output "witness and a quarter of the claim" and the open output
+  `⌜x.2 = B.i0⌝ ∗` the old frame, `srvRecLaw` at `openOutM … (fun _ => …) B.i0 md0` and `bkRecParts … (fun _ => md1)`.
+  dist/crash's `srvOpen0Lent`/`srvOpen1Lent` (and `srvRecLent`, `srvRsbRecPreK`, `srvRecLawK`, `srvRecMode`) follow.
+  **Defect in the approved plan, fixed in the proofs:** the plan's "`.inv none 1`" (`qo = none`, `r = 1`) needs
+  `osLogLb h.next` outside the update, which a lent open's entailment cannot produce (only `osNames_next`, an update,
+  gives it). The lent opens take code's half in quarters instead: `qo = some ¼` (the caller's part), and `¼` kept in
+  the update to agree with the rows' history, joined with the rows' `½` (`r = ¾`); the commit returns `½` to the rows
+  and `¼` in `Qc` (`crashK.srvCodeQc`), which the closing wand joins with `osCrOutO`'s `¼`. No spec reached by theorem
+  A, `clusterStartDCC` or a TopLevelRobustness statement changes.
+- **`bootstrappedBackend.Close.spec` at the mode tag `t`** (approved design `notes/n3/h7-n4-specs.md` §7; lead's
+  directive after (k)): the binder `t` and `isStopChansM … t`; at `t = none` the old statement. Callers pass `none`.
 - **(c2) built** (n4 branch, `b18bb0cbff`, 2026-12-08; decision: (c2), coordinator-E #84 7533402654). The split arm as
   above: `dbLeftK` (`BootLeftS.lean`), `dbGoodI`'s image arm and the row's `dbIdle` (`DbKeep.lean`) take the settled
   file (`fileHoldsMDurC`, with `D = ∅` or meta-only) at either `blank`, and any durable image (`fileHoldsMDur`) only

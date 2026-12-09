@@ -28,12 +28,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **The snapshot backend's open mode, as a family over the renamed inode** ((M1)): the crash mode at the renamed
-file `is`, the payload `srvKBWF` at the floor `B.Dn` for the new generation `B.γr1`, the certificate `srvICF … B.γr1
+/-- **The snapshot backend's open mode, as a family over the renamed inode** ((M1)): the crash mode (hNS H7, N4 (b1):
+without the inode, which the open's outcome names, the renamed file `is`, `srvOpen1Lent`), the payload `srvKBWF` at the floor `B.Dn` for the new generation `B.γr1`, the certificate `srvICF … B.γr1
 B.Dn` saved at `gic`, the crashed-side token `B.γt1` (`srvRecLent`'s continuation's mode); (d6 (C), 2026-12-08) the
 certificate relational (`fun Dn S`), the sync output the persisted-index floor's lower bound (until then `True`). -/
-abbrev srvRecMode (γ : SrvRaft) (B : SrvRowsB GF) (gic gout : GName) : Fs.Ino → BMode HasLC.hasLC GF :=
-  fun is => .crash is (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr1 B.Dn) (fun Dn S => srvICF γ B.ρo B.γr1 B.γq B.Dn Dn S)
+abbrev srvRecMode (γ : SrvRaft) (B : SrvRowsB GF) (gic gout : GName) : Fs.Ino → BModeF HasLC.hasLC GF :=
+  fun _ => .crash (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr1 B.Dn) (fun Dn S => srvICF γ B.ρo B.γr1 B.γq B.Dn Dn S)
     (fun D => monoNatLbOwn B.γpf (uint.nat (metaIdxOf D))) gic gout B.γt1 rfl (fun _ _ => inferInstance)
 
 /-- Code's half of the backend path's claim and the rows' half make it whole (`RecoverSnapshotBackend.spec`'s
@@ -94,7 +94,8 @@ theorem srvRsbRecPreK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
         P Ds W Pk K (srvRecMode γ B gic gout is)) ⊢
     rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y (some B.i0) P Ds W Pk K γd R' srvRowShare (some srvRowShare)
-      (srvRecMode γ B gic gout) (srvOpen1Qc Wt B w j (config.backendPathOf cfg.DataDir'))
+      (srvRecMode γ B gic gout) (srvCodeQc Wt ⟨w, .open1 j⟩ B.J)
+        (fun _ => srvOpen1Qc Wt B w j (config.backendPathOf cfg.DataDir'))
       (fun is => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Ds)) := by
   iintro ⟨#Hlent, #Hinv, #HI, #HqS, HW, Htok, #Hsv, #Hso, #HB, HSC, Hopen, HX, Hreq, Hheld, #Htag, Hname, Hopre⟩
   ihave Hpath := srvBPathQ_of_open0 γd (config.backendPathOf cfg.DataDir') B.i0 B.J $$ [Htag Hname]
@@ -136,8 +137,8 @@ theorem srvRecBundleK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     srvFilesLent Nk Wt (srvRowsT id B KT (fun g => srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf g B.Dn))
         (srvRowsP dd B KP (fun g => srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf g B.Dn)) ∗
       openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 nf
-        (iprop(Wt ⟨w, .open0⟩ ∗ onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare B.i0 B.J)))
-        (.crash B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC0 Out0 gic0 gout0 B.γt rfl (fun _ _ => inferInstance)) ∗
+        (fun _ => iprop(Wt ⟨w, .open0⟩ ∗ onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare B.i0 B.J))) B.i0
+        (.crash (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC0 Out0 gic0 gout0 B.γt rfl (fun _ _ => inferInstance)) ∗
       tagIno γo.db (some B.i0) ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       □ bkImgAny γ B.ρo Ds ∗ monoNatLbOwn B.γq (uint.nat (metaIdxOf Ds)) ∗ token B.γt1 ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => srvICF γ B.ρo B.γr1 B.γq B.Dn p.1 p.2) ∗
       savedPredOwn gout DFrac.discard (fun D : Data => monoNatLbOwn B.γpf (uint.nat (metaIdxOf D))) ∗
@@ -149,10 +150,11 @@ theorem srvRecBundleK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
         P Ds W Pk K (srvRecMode γ B gic gout is)) ⊢
     |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       rsbRecPreM cfg bo hk md γo P0 (W0 γo) (Pk0 γo) X Y (some B.i0) P Ds W Pk K γo.db R' srvRowShare
-        (some srvRowShare) (srvRecMode γ B gic gout) (srvOpen1Qc Wt B w j (config.backendPathOf cfg.DataDir'))
+        (some srvRowShare) (srvRecMode γ B gic gout) (srvCodeQc Wt ⟨w, .open1 j⟩ B.J)
+        (fun _ => srvOpen1Qc Wt B w j (config.backendPathOf cfg.DataDir'))
         (fun is => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Ds)) := by
   simp only [openOutM]
-  iintro ⟨#Hlent, ⟨#Hinv, ⟨HW, Hname⟩, -⟩, #Htag, Hnc, #HI, #HqS, Htok, #Hsv, #Hso, #HB, HSC, Hopen, HX, Hreq, Hheld, Hopre⟩
+  iintro ⟨#Hlent, ⟨#Hinv, ⟨%_, HW, Hname⟩, -⟩, #Htag, Hnc, #HI, #HqS, Htok, #Hsv, #Hso, #HB, HSC, Hopen, HX, Hreq, Hheld, Hopre⟩
   imod srvStopLent Nk Wt id dd B KT KP (fun g => srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf g B.Dn) w E hE $$ [Hlent HW Hnc]
     with ⟨Hnc, HW⟩
   · iframe Hlent HW Hnc
@@ -188,13 +190,14 @@ theorem srvRecLawK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
       savedPredOwn gout DFrac.discard (fun D : Data => monoNatLbOwn B.γpf (uint.nat (metaIdxOf D))) ∗
       token B.γt1 ∗ tagIno γo.db (some B.i0) ∗
       openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync'
-        (iprop(Wt ⟨w, .stopped⟩ ∗ onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare B.i0 B.J)))
-        (.crash B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC0 Out0 gic0 gout0 B.γt rfl (fun _ _ => inferInstance)) ⊢
+        (fun _ => iprop(Wt ⟨w, .stopped⟩ ∗ onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare B.i0 B.J))) B.i0
+        (.crash (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC0 Out0 gic0 gout0 B.γt rfl (fun _ _ => inferInstance)) ⊢
     bkRecParts cfg j Dj γo (some B.i0) srvRowShare (some srvRowShare) (srvRecMode γ B gic gout)
-      (srvOpen1Qc Wt B w j (config.backendPathOf cfg.DataDir'))
+      (srvCodeQc Wt ⟨w, .open1 j⟩ B.J)
+        (fun _ => srvOpen1Qc Wt B w j (config.backendPathOf cfg.DataDir'))
       (fun is => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Dj)) P W Pk := by
   simp only [openOutM]
-  iintro ⟨#Hlent, #HI, #HqS, #Hsv, #Hso, Htok, #Htag, ⟨#Hinv, ⟨HW, Hname⟩, -⟩⟩
+  iintro ⟨#Hlent, #HI, #HqS, #Hsv, #Hso, Htok, #Htag, ⟨#Hinv, ⟨%_, HW, Hname⟩, -⟩⟩
   ihave Hpath := srvBPathQ_of_open0 γo.db (config.backendPathOf cfg.DataDir') B.i0 B.J $$ [Hname]
   · iframe Htag Hname
   ihave ⟨Hst, Hkn⟩ := srvRecLent Nk hNk hcmt Wt γ id dd B KT KP w j γo P0 (W0 γo) (Pk0 γo) IC0 Out0 gic0 gout0 γo.db

@@ -224,7 +224,7 @@ theorem bootstrap.wp_proof
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
     wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
-      d.be) $$ [Hopen]
+      d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
     iapply HΦ; ileft; ipureintro; exact Hne
   subst Heq
@@ -268,7 +268,7 @@ theorem bootstrap.wp_proof
     · rw [← hstob]; iexact Hbk
     ipersist Hbk
     wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
-      d.be) $$ [Hopen]
+      d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
     iapply HΦ; ileft; ipureintro; exact Hne
   subst Heq

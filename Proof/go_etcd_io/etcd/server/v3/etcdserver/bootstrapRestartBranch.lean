@@ -479,7 +479,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
     wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
-      d.be) $$ [Hopen]
+      d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
   subst Heq
@@ -520,7 +520,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
     wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
-      d.be) $$ [Hopen]
+      d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
   subst Heq
@@ -970,7 +970,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
     wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
-      d.be) $$ [Hopen]
+      d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
   subst Heq
@@ -1011,7 +1011,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
     wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
-      d.be) $$ [Hopen]
+      d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
   subst Heq

@@ -349,7 +349,7 @@ fraction, no rows' share, the plain mode, update and continuation (`rsbRecPre_M`
 theorem bkRecParts_plain (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (j : w64) (Dj : Data)
     (γo : BNames) (P : BParams) (W Pk : BNames → IProp GF) :
     bPath (GF := GF) γo.db (config.backendPathOf cfg.DataDir') ⊢
-      bkRecParts cfg j Dj γo none 1 none (fun _ => .plain) iprop(True)
+      bkRecParts cfg j Dj γo none 1 none (fun _ => .plain) (fun _ => iprop(True)) (fun _ => iprop(True))
         (fun i => onFs (bbolt.fileHoldsMDurS i Dj)) P W Pk := by
   iintro Hpath
   unfold bkRecParts
@@ -392,8 +392,9 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
   have hprem2 := hprem
   obtain ⟨hp1, hp2, hp3, hp4, hp5, hp6, hp7, hp8, hp9⟩ := hprem2
   wp_apply (h cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir
-      (backend.fileHolds (config.backendPathOf cfg.DataDir') D) .plain iprop(True) iprop(True) iprop(True) 1 none
-      (fun _ _ _ => .plain) (fun _ => iprop(True)) (fun _ Dj i => onFs (bbolt.fileHoldsMDurS i Dj))
+      (backend.fileHolds (config.backendPathOf cfg.DataDir') D) .plain 0 (fun _ => iprop(True)) iprop(True) iprop(True)
+      iprop(True) 1 none
+      (fun _ _ _ => .plain) (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ Dj i => onFs (bbolt.fileHoldsMDurS i Dj))
       h1 h2 h3 h4 h5 rfl (hExH (config.backendPathOf cfg.DataDir') D))
     $$ [Hfg Hfile Hfiles Harea HRS HRk Htw HLB HIr] as %bkl %err Hr
   · iframe Hfile Hfiles Harea HRS HRk HLB HIr Hfg
@@ -403,10 +404,10 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
     all_goals try (ipureintro; assumption)
     all_goals try (iintro !> Hf; iexact Hf; done)
     all_goals try (iintro Hf %P %W %Pk; simp only [newFileM]; iexact Hf)
-    all_goals try (iunfold bootIcLaw; iintro !> %_ %_ %_ %_ %_; simp only [kbIcM]; itrivial)
-    all_goals try (iintro !> %_ %_ %_; iunfold bootIcLaw; iintro !> %_ %_ %_ %_ %_; simp only [kbIcM]; itrivial)
+    all_goals try (iintro !> %_; iunfold bootIcLaw; iintro !> %_ %_ %_ %_ %_; simp only [BModeF.at, kbIcM]; itrivial)
+    all_goals try (iintro !> %_ %_ %_ %_; iunfold bootIcLaw; iintro !> %_ %_ %_ %_ %_; simp only [BModeF.at, kbIcM]; itrivial)
     all_goals try (iintro !> - Hnc; imodintro; iframe Hnc; try itrivial; done)
-    all_goals try (iintro !> %γo %P0 %W0 %Pk0 %P %W %Pk %_ - - Ho; simp only [openOutM, BMode.tagOf]; icases Ho with ⟨Hp, -⟩; iapply bkRecParts_plain $$ Hp; done)
+    all_goals try (iintro !> %γo %P0 %W0 %Pk0 %P %W %Pk %_ - - Ho; simp only [openOutM, BModeF.at, BMode.tagOf]; icases Ho with ⟨Hp, -⟩; iapply bkRecParts_plain $$ Hp; done)
     all_goals try itrivial
     iintro %j %hj Htk HRk Hlc Hnc
     ihave Htk := Htw $$ %j %hj Htk HRk Hlc Hnc
@@ -418,7 +419,7 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
     isplitr
     · ipureintro; exact hm
     iintro %γo %P0 %W0 %Pk0 %P %W %Pk - - Ho
-    simp only [openOutM, BMode.tagOf]
+    simp only [openOutM, BModeF.at, BMode.tagOf]
     icases Ho with ⟨Hp, -⟩
     iapply bkRecParts_plain $$ Hp
   iapply HΦ
@@ -432,8 +433,8 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
     iframe Hbk Hsn Hwb
     isplitr
     · ipureintro; exact hpure
-    icases Hc with (⟨%hk, -, Hrows, Hnew, Hs⟩ | ⟨%hr, HR', Hren, %is, Hrows, Hnew⟩)
-    · try simp only [BMode.tagOf]
+    icases Hc with (⟨%hk, -, Hrows, Hnew, Hs⟩ | ⟨%hr, HR', Hren, %is, %i1, Hrows, Hnew⟩)
+    · try simp only [BModeF.at, BMode.tagOf]
       rw [bootBackendRowsR_X cfg bk γA cil d cl Lk, bootBackendNew_M]
       iframe Hnew
       isplitl [Hrows]
@@ -445,7 +446,7 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
       ileft
       iframe Hs
       ipureintro; exact hk
-    · try simp only [BMode.tagOf]
+    · try simp only [BModeF.at, BMode.tagOf]
       rw [bootBackendRowsR_X cfg bk γA cil d cl Lk, bootBackendNew_M]
       iframe Hnew
       isplitl [Hrows]
