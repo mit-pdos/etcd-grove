@@ -26307,6 +26307,24 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
   Perennial change, `CLAUDE.md` "Changes to Perennial"; option 1 was chosen instead, #89 7439197748).
 - **Decision.** ServeHTTP's request knowledge: no trusted text moves (a proved spec's premise, from `handlerFor`).
   The rest: pending coordinator-E, on the blocker (P1 handoff, `/home/ubuntu/.claude-F/jobs/1c86e1ff/tmp/p1http-handoff.md`).
+## 2026-12-09 — `math.Ceil.spec` (local) restated as Perennial's exact value spec (branch `lease-ceilpin/2026-12-09`; #90 scope (β) part E, first half)
+
+- **Spec.** `math.Ceil.spec` (`Spec/math/Ceil.lean`, namespace `EtcdGrove`), proved by `Proof/math/Ceil.lean` as
+  `_root_.Perennial.math.wp_Ceil`. SpecPlan: no spec of `math.Ceil`.
+- **Defect.** The post was `True` (some `float64`): Perennial had no value spec for `math.Ceil`. Perennial `lean`
+  `277a05ad8` (branch `ceil-value-spec/2026-12-08`, landed through #91, 7541766194) strengthened its `math.Ceil.spec`
+  to the exact value, so the local restatement no longer matches the proof term (`Proof/math/Ceil.lean` stops
+  typechecking at the pin bump), and the lease proof's `minLeaseTTL ≤ ⌈minTTL/1s⌉` (part E's second half) needs the
+  value.
+- **Evidence.** Perennial's `Perennial/Spec/math/Ceil.lean` at `277a05ad8`; its proof `math.wp_Ceil` rests on Lean's
+  three axioms only (the landing report).
+- **Change (before → after).** Post `{{ (y : w64), RET #y; True }}` →
+  `{{ (y : w64), RET #y; ⌜ieee754.binary64.decode y = (ieee754.binary64.decode x).ceil⌝ }}` (Perennial's text; the pre
+  `isPkgInit pkg_id.math` unchanged). The one caller, `NewServer`/`NewServerR` (`wp_apply h23 as %ceil -`), drops the
+  post, unchanged (the conversion after it, `int64(...)`, now goes through `wp_float64_to_int64`: the bump's
+  new conversion rule, not this spec). `time.Duration.Seconds(_ptr).spec` (local, post `True`) stay as they are: Perennial's stronger
+  `Seconds` spec implies them, and `Seconds_ptr`'s caller is `NewServer`, part E's second half.
+- **Decision.** #90 part E (coordinator-E): restate with Perennial's exact spec.
 ## 2026-12-08 — d6 round (B) B1 built: (D1) `txn.delAUW`'s never-done premise, (R-a) `revokeClause` in (S)'s shape, P1 and the KV close with (α) at `KChan.triv` (branch `d6-r2/2026-12-08`; coordinator-E #84 7521333242)
 
 - **(D1) Spec.** `txn.delAUW`/`txn.delAU` (`Proof/.../etcdserver/txn/ApiVocab.lean`), `txn.DeleteRange.spec`

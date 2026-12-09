@@ -22,6 +22,7 @@ public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__refresh
 public import Spec.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__RegisterOrUpdate
 public import Proof.go_etcd_io.etcd.server.v3.lease.SortByExpiry
 public import Proof.go_etcd_io.etcd.server.v3.lease.NotifCell
+import Proof.FloatToInt
 
 @[expose] public section
 
@@ -293,7 +294,7 @@ theorem lease.lessor.Promote.wp_proof
     (try wp_auto)
     wp_apply wp_float64_sub as %_ -
     (try wp_auto)
-    wp_apply wp_ArbitraryInt as %x -
+    wp_apply wp_float64_to_int64 as %x -
     (try wp_auto)
     have hM : M.lookup a.2 = some a.1 := (Hpairs' a.2 a.1).1 (List.mem_of_getElem? Ha)
     icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x 1) hM).1 $$ Hmeta

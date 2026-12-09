@@ -6,6 +6,7 @@ file since rate-wait, 2026-11-23, for `CancelAt`).
 module
 
 public import Spec.golang_org.x.time.rate.Limit__durationFromTokens
+import Proof.FloatToInt
 
 @[expose] public section
 
@@ -48,7 +49,7 @@ theorem rate.Limit.durationFromTokens.wp_proof :
       iapply HΦ; itrivial
     case false =>
       wp_auto
-      wp_apply wp_ArbitraryInt as %x -
+      wp_apply wp_float64_to_int64 as %x -
       iapply HΦ; itrivial
 
 end proof
