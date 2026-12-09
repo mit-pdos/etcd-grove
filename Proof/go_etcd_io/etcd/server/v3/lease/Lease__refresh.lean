@@ -117,7 +117,7 @@ theorem lease.Lease.refresh.wp_proof
   have Hr0 : sint.Z mono0 ≤ sint.Z mono := Int.le_trans hrm0 Hrm
   (try wp_auto)
   wp_apply hAdd as %e' %Hadd
-  obtain ⟨Hadd, Hkeep, Hpos⟩ := Hadd
+  obtain ⟨Hadd, Hkeep, Hpos, Hstrip⟩ := Hadd
   (try wp_auto)
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold leaseExpiry at HR
@@ -159,6 +159,7 @@ theorem lease.Lease.refresh.wp_proof
   -- (#90, 2026-12-09) an in-class refresh keeps the reading (`inclass_keeps_mono`)
   isplitr
   rotate_left
+  isplitr
   -- (#90 r20) the new expiry is not `forever`
   · ipureintro
     intro hS hd0 ht0
@@ -180,6 +181,28 @@ theorem lease.Lease.refresh.wp_proof
       rw [hx] at this; exact absurd this (by decide)
     · simp only [_root_.Perennial.time.Time.hasMono, hw] at hc
       exact absurd hc (by decide)
+  -- (#90 r23) a stripped expiry whose sum did not overflow: its wall past the window (`Add`'s `addSec` strip)
+  · ipureintro
+    intro hS hd0 ht0 hnm' hsum
+    obtain ⟨hwin, -, hp, hm⟩ := HSn hS
+    have hm0 : mono ≠ W64 0 := by
+      intro h0; rw [h0] at hp; exact absurd hp (by decide)
+    have hnm : now.hasMono = true := Hwin hm0 hwin
+    have hsm := startNano_lt_reading Hs0eq Hr0 hp
+    have hext : sint.Z now.ext' = sint.Z mono - sint.Z s := by
+      rw [Hmono hnm]; word
+    have hdd := sint_W64_range (addDurationSatZ_range (sint.Z d)
+      (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))))
+    have hdn : 0 ≤ addDurationSatZ (sint.Z d) (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))) := by
+      generalize sint.Z (if 0 < sint.Z r then r else t) = T at ht0 ⊢
+      unfold addDurationSatZ ttlDurationZ clampI64 maxI64 minI64
+      split <;> omega
+    apply Hstrip hnm _ hnm'
+    all_goals
+      (try rw [sint_W64_ttlDurationZ])
+      (try rw [hdd])
+      (try simp only at hsum)
+      omega
   ipureintro
   intro hS hd0 hdD ht0 ht
   obtain ⟨hwin, hwl, hp, hm⟩ := HSn hS

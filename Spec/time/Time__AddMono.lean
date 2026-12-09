@@ -36,7 +36,9 @@ when it does not wrap): as words, and as signed integers, with no wrap (2026-12-
 strips the reading). (#90, 2026-12-09, ledger) And the other direction for a non-negative `d`: `t`'s reading is
 kept when the result's wall clock stays in Go's window (`wall`'s 33-bit seconds field plus `d`'s seconds and the
 nanoseconds' carry, at most one, below `2^33`: before 2157-03-16T12:56:32Z) and `t.ext + d` does not wrap (Go's
-`addSec` and `Add` strip it otherwise). -/
+`addSec` and `Add` strip it otherwise). (#90 r23, ledger) A result that lost `t`'s reading, `d` not negative and
+`t.ext + d` not wrapping, lost it in `addSec`: its wall is past Go's window, at least `wallToInternal + 2^33` seconds
+since year 1 in `ext` (after 2157). -/
 abbrev time.Time.Add.monoSpec : Prop :=
   ∀ (t : time.Time) (d : time.Duration),
     {{ (True : IProp GF) }}
@@ -47,7 +49,9 @@ abbrev time.Time.Add.monoSpec : Prop :=
           (t.hasMono = true → 0 ≤ sint.Z d →
             uint.Z t.wallSec + sint.Z d / 1000000000 + 1 ≤ 2 ^ 33 - 1 →
             sint.Z t.ext' + sint.Z d < 2 ^ 63 → t'.hasMono = true) ∧
-          (t.hasMono = true → 0 ≤ sint.Z d → t'.hasMono = false → 0 < sint.Z t'.ext')⌝ }}
+          (t.hasMono = true → 0 ≤ sint.Z d → t'.hasMono = false → 0 < sint.Z t'.ext') ∧
+          (t.hasMono = true → 0 ≤ sint.Z d → t'.hasMono = false → sint.Z t.ext' + sint.Z d < 2 ^ 63 →
+            59453308800 + 2 ^ 33 ≤ sint.Z t'.ext')⌝ }}
 
 end spec
 

@@ -257,6 +257,62 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   window (a new conjunct, kept by `Grant` and `Renew` with the class's TTL bounds): the first is no case, the second is
   vacuous under S3 (`now < wallLimitSec`); in an unstarted epoch `Renew` appends with no growth or floor asked (the
   core's `Es0` mode does it); then the methods and `lessorMu`.
+- r23 (2026-12-09, step 4 session "s4lease, r23"; coordinator-E's brief: r22's "left", in order; (B) not landed, so
+  `NewServer*`, `SnapApplyIsServer`, the `applySnapshot` walk untouched; `ReadingCond` not edited (7541424901)):
+  **items 1 and 2 done; item 3 (`Promote`'s proof on `Q`/`P`) blocked on the swap; the margin check holds at the
+  server's rate only; item 4 designed, not built.**
+  (1) **The bump** (ledger 2026-12-09 r23 item 1). The time invariant holds half of the primacy elements' authority
+  `ee` (it held all of it); `le.mu` the other half inside `epochEsMu`, as `epochEeMu γt q b` (every element of an epoch
+  below `b`: `ε + 1` at the current epoch `ε`). `NewLessorAlloc` halves `{0}`. During `Promote`'s appends the share holds
+  `epochEsMuP γt ε` (no start of `ε`, elements below `ε + 1`). `lessorTimeMuT_bump` (`LessorTimeTie.lean`): from
+  `lessorTimeMuT … dc 1` and the apply thread's `epochHalf γl ε`, under the time invariant, to `lessorTimeMuQ … dc' (ε + 1)
+  C τs D (fun _ => False)` (`dc' ≠ nil`), `epochHalf γl (ε + 1)`, `epochLb γl (ε + 1)` and `epochEnded γl ε` (the old
+  primacy element persisted, `primTie_end`; the new one minted). `lessorTimeMuQ`'s history conjunct is now "every live
+  lease **done** has a history" (the bump cannot create one per live lease without an induction over the map):
+  `lessorTimeMuQ_hist` makes a not-done lease's (empty if none), and `lessorTimeMuQ_promote` takes its `xhistLb`.
+  `lessorTimeMuQ_update`: a record write on a not-done lease (its history has no entry of `ε` and asks nothing of the
+  record). **Still needed for `Promote`'s second loop:** a piled refresh rewrites the record of a lease already done
+  (its first-loop `.promote` entry appended), so it needs a second `.promote` append on a done lease
+  (`lessorTimeMuQ_repromote`: the tie moves to the new entry; `promoteFacts`' growth needs the piled entry's `E` at
+  least the first's, which r18's floor gives only as `floorOk`, not as growth over the first entry: to check).
+  (2) **A stripped expiry's seconds** (ledger 2026-12-09 r23 item 2). `addSec_strong` (`Proof/time/AddMonoInterim.lean`)
+  gains `tv.hasMono → 0 ≤ d → tv'.hasMono = false → 59453308800 + 2^33 ≤ sint.Z tv'.ext'` (Go's `addSec` strips only
+  when the seconds field leaves `[0, 2^33 − 1]`, and puts `sec + d`, saturated, in `ext`); `Time.Add.monoSpec` gains
+  `t.hasMono → 0 ≤ d → t'.hasMono = false → sint.Z t.ext' + sint.Z d < 2^63 → 59453308800 + 2^33 ≤ sint.Z t'.ext'` (with no
+  wrap of `te`, the strip was `addSec`'s); `Lease.refresh.spec` gains `ClockStepSat ReadingCond → 0 ≤ extend → 0 ≤ ttl →
+  e'.hasMono = false → sint.Z a.mono − sint.Z a.s + sum < 2^63 → 59453308800 + 2^33 ≤ sint.Z e'.ext'`. So "no refresh
+  overflowed its monotonic sum" (the per-refresh `a.mono − a.s + sum < 2^63`) puts every stripped record's wall past
+  Go's window (Unix seconds `≥ 5907646592`, after 2157), which no `Renew` under S3 is `After`.
+  (3) **`Promote`'s proof on `Q`/`P`: blocked on the swap.** `Promote`'s share comes from `lessorMu`, which holds
+  `lessorTimeMu` (no ties) until the swap (r19 (3): `Recover` needs `epochEnded` from `applySnapshot`, a (B) file). There
+  is no way from `lessorTimeMu` to `lessorTimeMuT` (the ties are not implied), so `Promote` cannot run
+  `lessorTimeMuT_bump`, the appends or `lessorTimeMuP_finish` before the swap, and its post cannot expose the decision
+  (`(⌜C⌝ ∗ epochRec …) ∨ ⌜¬C⌝`) without the share it comes from. Not started; no ledger entry for `Promote.spec`. Ready
+  for it once the swap lands: `lessorTimeMuT_bump` → per lease `lessorTimeMuQ_hist`, `lessorTimeMuQ_update`,
+  `lessorTimeMuQ_promote` (the floor `have`s of r18 as its `hfl`, `C → floorOk`; `hxm` from `refresh.spec`'s sum post
+  or, stripped, `2^62 ≤ m`) → `lessorTimeMuQ_done` → `lessorTimeMuP_finish` with `C := xClass … ∧` every refresh's
+  `a.mono − a.s + sum < 2^63`.
+  **The margin check** (coordinator-E 7541424901: `promoteDelay`'s exact post against the proposed pair, `2^42` leases
+  and `mono < 2^60`). `promoteDelay.spec`'s post: `promoteDelayZ e t g`, i.e. `MaxInt64` if `e/t > 9223372036`, else
+  `min MaxInt64 (tdiv (10^9·e − g·t) t)`. At the code's rate `rr = 1000` (target `t = 750`), `e ≤ 2^42 − 1`: `e/t ≤
+  5864062014`, not saturated, and the delay is at most `⌊10^9·e/750⌋ − g = 5864062014804000000 − g` (the truncation only
+  lowers it; a negative numerator gives a delay `≤ 0`). With the reading and `−g` (the sort's and loop's elapsed time)
+  each `< 2^60`, `promoteDMax = 7·10^16` and the TTL cap `946080000·10^9`: worst `ext + sum ≤ 2^61 − 1 +
+  5864062014804000000 + 7·10^16 + 9.4608·10^17 = 9185985024017693951 < 2^63 = 9223372036854775808`, margin
+  `37387012837081857` ns, **1.18 years: positive.** But it holds only for a target of at least 746 (`rr ≥ 995`):
+  `xClass` allows `rr ∈ [2, 1333333333]`, and at `rr = 2` (target 1) `2^42` leases saturate the delay to `MaxInt64`, so
+  the proved bound "no piled refresh overflowed" must use the server's `lessorCfg` rate (`rr = 1000`, M5), not
+  `xClass`'s range (or `xClass` narrows to `rr ≥ 995`).
+  (4) **`Renew`'s `hv` (ii): designed, not built.** What it needs, found while designing: (a) `Renew` holds the freeze, and
+  `xhist_append_core`'s freeze mode asks a non-grant entry's history to end with an entry of the same epoch; `xTie`'s
+  no-mono arm does not say the last entry is of `ε` (its mono arm does), so the arm needs `pr → x.ep = ε` (true: while
+  primary every live non-`forever` record was last written by a primary `Grant`, `Promote` or `Renew` of `ε`), kept by
+  `xTie_snoc_nomono`, `_unprimary`/`_primary`/`_bump`. (b) For a started epoch, a conjunct of `lessorTimeMuX` (or of
+  the tie's no-mono arm) "`ε` started → the record's wall is past Go's window", which must name `Es` (inside
+  `epochEsMu`) and is established by `lessorTimeMuP_finish` from `C` and `refresh.spec`'s new post, and kept by
+  `Grant` (in class: its record is monotonic) and `Renew` (its record is monotonic, `hm`). Then `lessorTimeMuT_renew`
+  with `¬ xvMono v`: started, the wall past the window refutes `n.After(v)` for the reading `n` under S3
+  (`wallLimitSec`); unstarted, the core asks neither growth nor floor (`Es0.lookup ε = none`).
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact

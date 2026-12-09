@@ -5905,4 +5905,6 @@ stripped result has `0 < ext`. Kept here: `Proof/time/AddMonoInterim.lean`'s `ti
 `addSec` proof with that post), `time.Time.secOf_mono_pos`, and `time.Time.Add.monoSpec`'s new conjunct. **The general
 fix**, to be proposed to Perennial separately: `addSec.spec`'s post stating the result's `ext` in both strip paths
 (`secOf t + d` saturated), and `Add.spec` the stripped result's seconds (which the expiry tie's no-mono arm would also
-read, note `lease-stage-b.md` r20 (3)).
+read, note `lease-stage-b.md` r20 (3)). (#90 r23) A second local post now: `addSec_strong` gives `59453308800 + 2^33 ≤ ext'` for a
+result `addSec` stripped (the seconds field left `[0, 2^33 − 1]`), and `Add.monoSpec` the same when `t.ext + d` did not
+wrap; the general fix above would subsume both.

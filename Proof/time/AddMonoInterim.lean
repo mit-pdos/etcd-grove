@@ -40,6 +40,11 @@ theorem time.Time.stripMonoOf_ext_mono (t : time.Time) (h : t.hasMono = true) :
     (time.Time.stripMonoOf t).ext' = t.secOf := by
   simp only [time.Time.stripMonoOf, h, ↓reduceIte]
 
+/-- A signed sum with a non-negative addend that grew did not wrap. -/
+theorem time.sint_add_nowrap (a b : w64) (hb : 0 ≤ sint.Z b) (h : sint.Z a < sint.Z (a + b)) :
+    sint.Z (a + b) = sint.Z a + sint.Z b := by
+  word
+
 /-- **`addSec`, with what a stripped reading leaves** (#90 r20; Perennial's `time.Time.addSec.spec` and its proof,
 `Perennial/Proof/time/Time__addSec.lean`, with one more post): from a `Time` with a monotonic reading and `d ≥ 0`,
 a result without one has positive seconds since year 1 (`stripMono`'s `t.sec()` plus `d`, saturated). -/
@@ -50,7 +55,8 @@ theorem time.Time.addSec_strong (l : Loc) (tv : time.Time) (d : w64) :
         ⌜tv'.hasMono = true → tv.hasMono = true ∧ tv'.ext' = tv.ext'⌝ ∗
         ⌜tv.hasMono = true → 0 ≤ uint.Z tv.wallSec + sint.Z d →
           uint.Z tv.wallSec + sint.Z d ≤ 2 ^ 33 - 1 → tv'.hasMono = true⌝ ∗
-        ⌜tv.hasMono = true → 0 ≤ sint.Z d → tv'.hasMono = false → 0 < sint.Z tv'.ext'⌝ }} := by
+        ⌜tv.hasMono = true → 0 ≤ sint.Z d → tv'.hasMono = false → 0 < sint.Z tv'.ext'⌝ ∗
+        ⌜tv.hasMono = true → 0 ≤ sint.Z d → tv'.hasMono = false → 59453308800 + 2 ^ 33 ≤ sint.Z tv'.ext'⌝ }} := by
   wp_start as Hl
   wp_auto
   wp_if_destruct
@@ -58,8 +64,9 @@ theorem time.Time.addSec_strong (l : Loc) (tv : time.Time) (d : w64) :
     have h0 : tv.hasMono = false := by simp only [time.Time.hasMono, Hnm]; decide
     wp_if_destruct <;> (try wp_if_destruct) <;>
       (iapply HΦ; isplitl [Hl]; iexact Hl; ipureintro
-       refine ⟨fun h => ?_, fun h => ?_, fun h => ?_⟩
+       refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩
        · simp only [time.Time.hasMono] at h h0; rw [h0] at h; cases h
+       · rw [h0] at h; cases h
        · rw [h0] at h; cases h
        · rw [h0] at h; cases h)
   · have Hm := Hif
@@ -70,13 +77,14 @@ theorem time.Time.addSec_strong (l : Loc) (tv : time.Time) (d : w64) :
     wp_if_destruct
     · wp_if_destruct
       · iapply HΦ; isplitl [Hl]; iexact Hl; ipureintro
-        refine ⟨fun _ => ⟨h1, rfl⟩, fun _ _ _ => ?_, fun _ _ hnm => ?_⟩
+        refine ⟨fun _ => ⟨h1, rfl⟩, fun _ _ _ => ?_, fun _ _ hnm => ?_, fun _ _ hnm => ?_⟩
         · exact time.Time.hasMono_or_flag' _ _ _
+        · exact absurd (time.Time.hasMono_or_flag' _ _ _) (by rw [hnm]; decide)
         · exact absurd (time.Time.hasMono_or_flag' _ _ _) (by rw [hnm]; decide)
       · wp_apply time.Time.wp_stripMono $$ [$Hl] as Hl
         wp_if_destruct <;> (try wp_if_destruct) <;>
           (iapply HΦ; isplitl [Hl]; iexact Hl; ipureintro
-           refine ⟨fun h => ?_, fun _ ha hb => ?_, fun _ hd _ => ?_⟩
+           refine ⟨fun h => ?_, fun _ ha hb => ?_, fun _ hd _ => ?_, fun _ hd _ => ?_⟩
            · have hs := time.Time.hasMono_stripMonoOf tv
              simp only [time.Time.hasMono] at h hs; rw [hs] at h; cases h
            · exfalso
@@ -98,11 +106,34 @@ theorem time.Time.addSec_strong (l : Loc) (tv : time.Time) (d : w64) :
                first
                | (simp only [BitVec.add_zero]; omega)
                | word
-               | (exfalso; simp_all))
+               | (exfalso; simp_all)
+           · simp only [hse] at *
+             have h00 : sint.Z (W64 0 : w64) = 0 := by decide
+             have h33 : sint.Z (W64 8589934591 : w64) = 8589934591 := by decide
+             have hsp1 := hsp.1
+             have hwl := time.Time.wallSec_lt tv
+             have hws0 : 0 ≤ uint.Z tv.wallSec := by simp only [uint.Z]; omega
+             have hF1 : 2 ^ 33 ≤ uint.Z tv.wallSec + sint.Z d := by
+               by_cases hc : 2 ^ 33 ≤ uint.Z tv.wallSec + sint.Z d
+               · exact hc
+               · exfalso
+                 have e := time.Time.sint_wallSec_add tv d (by omega) (by omega)
+                 omega
+             first
+             | (have hiff := decide_eq_decide.mp Hif; rw [h00] at hiff
+                have hdp : 0 < sint.Z d := by omega
+                have := hiff.mpr hdp
+                have hns := time.sint_add_nowrap tv.secOf d hd this
+                omega)
+             | (have hmx : sint.Z (W64 9223372036854775807 : w64) = 9223372036854775807 := by decide
+                omega)
+             | decide
+             | (exfalso; have hiff := decide_eq_decide.mp Hif; rw [h00] at hiff; omega)
+             | word)
     · wp_apply time.Time.wp_stripMono $$ [$Hl] as Hl
       wp_if_destruct <;> (try wp_if_destruct) <;>
         (iapply HΦ; isplitl [Hl]; iexact Hl; ipureintro
-         refine ⟨fun h => ?_, fun _ ha hb => ?_, fun _ hd _ => ?_⟩
+         refine ⟨fun h => ?_, fun _ ha hb => ?_, fun _ hd _ => ?_, fun _ hd _ => ?_⟩
          · have hs := time.Time.hasMono_stripMonoOf tv
            simp only [time.Time.hasMono] at h hs; rw [hs] at h; cases h
          · exfalso
@@ -123,7 +154,30 @@ theorem time.Time.addSec_strong (l : Loc) (tv : time.Time) (d : w64) :
              first
              | (simp only [BitVec.add_zero]; omega)
              | word
-             | (exfalso; simp_all))
+             | (exfalso; simp_all)
+         · simp only [hse] at *
+           have h00 : sint.Z (W64 0 : w64) = 0 := by decide
+           have h33 : sint.Z (W64 8589934591 : w64) = 8589934591 := by decide
+           have hsp1 := hsp.1
+           have hwl := time.Time.wallSec_lt tv
+           have hws0 : 0 ≤ uint.Z tv.wallSec := by simp only [uint.Z]; omega
+           have hF1 : 2 ^ 33 ≤ uint.Z tv.wallSec + sint.Z d := by
+             by_cases hc : 2 ^ 33 ≤ uint.Z tv.wallSec + sint.Z d
+             · exact hc
+             · exfalso
+               have e := time.Time.sint_wallSec_add tv d (by omega) (by omega)
+               omega
+           first
+           | (have hiff := decide_eq_decide.mp Hif; rw [h00] at hiff
+              have hdp : 0 < sint.Z d := by omega
+              have := hiff.mpr hdp
+              have hns := time.sint_add_nowrap tv.secOf d hd this
+              omega)
+           | (have hmx : sint.Z (W64 9223372036854775807 : w64) = 9223372036854775807 := by decide
+              omega)
+           | decide
+           | (exfalso; have hiff := decide_eq_decide.mp Hif; rw [h00] at hiff; omega)
+           | word)
 
 set_option maxHeartbeats 1600000 in
 /-- `time.Time.Add.monoSpec`, proved (it was an interim axiom). -/
@@ -141,15 +195,15 @@ theorem time.Time.Add.interim_mono_wp_proof : time.Time.Add.monoSpec (GF := GF) 
     exact Int.tmod_nonneg _ h
   wp_if_destruct
   · have hn : 0 ≤ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000))) - W32 1000000000) ∧ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000))) - W32 1000000000) < 2 ^ 30 := by word
-    wp_apply time.Time.addSec_strong $$ [$t] as %tv' ⟨t, %Ha1, %Ha2, %Ha3⟩
-    rw [time.Time.hasMono_setNsec t _ hn.1 hn.2] at Ha1 Ha2 Ha3
+    wp_apply time.Time.addSec_strong $$ [$t] as %tv' ⟨t, %Ha1, %Ha2, %Ha3, %Ha4⟩
+    rw [time.Time.hasMono_setNsec t _ hn.1 hn.2] at Ha1 Ha2 Ha3 Ha4
     rw [time.Time.wallSec_setNsec t _ hn.1 hn.2] at Ha2
     simp only at Ha1
     repeat' (first | wp_if_destruct | wp_apply time.Time.wp_stripMono $$ [$t] as t)
     all_goals
       iapply HΦ; ipureintro
       have hw := time.Time.wallSec_lt t
-      refine ⟨fun h => ?_, fun hm hd0 hok hext => ?_, fun hm hd0 hnm => ?_⟩
+      refine ⟨fun h => ?_, fun hm hd0 hok hext => ?_, fun hm hd0 hnm => ?_, fun hm hd0 hnm hsum => ?_⟩
       · first
         | (rw [time.Time.hasMono_stripMonoOf] at h; cases h)
         | (simp only [time.Time.hasMono, Hif, ne_eq, not_true_eq_false, decide_false,
@@ -180,17 +234,31 @@ theorem time.Time.Add.interim_mono_wp_proof : time.Time.Add.monoSpec (GF := GF) 
            · rw [time.Time.stripMonoOf_ext_mono tv' hc]; exact (time.Time.secOf_mono_pos tv' hc).2)
         | (simp only [time.Time.hasMono] at hnm; simp_all)
         | (exfalso; word)
+      · have hs0 := hsr0 hd0
+        first
+        | exact Ha4 hm (by word) hnm
+        | (cases hc : tv'.hasMono
+           · have e : time.Time.stripMonoOf tv' = tv' := by
+               simp only [time.Time.stripMonoOf, hc, Bool.false_eq_true, ↓reduceIte]
+             rw [e]; exact Ha4 hm (by word) hc
+           · exfalso
+             obtain ⟨-, he⟩ := Ha1 hc
+             simp only [he] at *
+             first | omega | word)
+        | (simp only [time.Time.hasMono] at hnm; simp_all)
+        | (exfalso; obtain ⟨-, he⟩ := Ha1 (by simp_all); simp only [he] at *; word)
+        | (exfalso; word)
   · wp_if_destruct
     · have hn : 0 ≤ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000))) + W32 1000000000) ∧ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000))) + W32 1000000000) < 2 ^ 30 := by word
-      wp_apply time.Time.addSec_strong $$ [$t] as %tv' ⟨t, %Ha1, %Ha2, %Ha3⟩
-      rw [time.Time.hasMono_setNsec t _ hn.1 hn.2] at Ha1 Ha2 Ha3
+      wp_apply time.Time.addSec_strong $$ [$t] as %tv' ⟨t, %Ha1, %Ha2, %Ha3, %Ha4⟩
+      rw [time.Time.hasMono_setNsec t _ hn.1 hn.2] at Ha1 Ha2 Ha3 Ha4
       rw [time.Time.wallSec_setNsec t _ hn.1 hn.2] at Ha2
       simp only at Ha1
       repeat' (first | wp_if_destruct | wp_apply time.Time.wp_stripMono $$ [$t] as t)
       all_goals
         iapply HΦ; ipureintro
         have hw := time.Time.wallSec_lt t
-        refine ⟨fun h => ?_, fun hm hd0 hok hext => ?_, fun hm hd0 hnm => ?_⟩
+        refine ⟨fun h => ?_, fun hm hd0 hok hext => ?_, fun hm hd0 hnm => ?_, fun hm hd0 hnm hsum => ?_⟩
         · first
           | (rw [time.Time.hasMono_stripMonoOf] at h; cases h)
           | (simp only [time.Time.hasMono, Hif, ne_eq, not_true_eq_false, decide_false,
@@ -221,16 +289,30 @@ theorem time.Time.Add.interim_mono_wp_proof : time.Time.Add.monoSpec (GF := GF) 
              · rw [time.Time.stripMonoOf_ext_mono tv' hc]; exact (time.Time.secOf_mono_pos tv' hc).2)
           | (simp only [time.Time.hasMono] at hnm; simp_all)
           | (exfalso; word)
+        · have hs0 := hsr0 hd0
+          first
+          | exact Ha4 hm (by word) hnm
+          | (cases hc : tv'.hasMono
+             · have e : time.Time.stripMonoOf tv' = tv' := by
+                 simp only [time.Time.stripMonoOf, hc, Bool.false_eq_true, ↓reduceIte]
+               rw [e]; exact Ha4 hm (by word) hc
+             · exfalso
+               obtain ⟨-, he⟩ := Ha1 hc
+               simp only [he] at *
+               first | omega | word)
+          | (simp only [time.Time.hasMono] at hnm; simp_all)
+          | (exfalso; obtain ⟨-, he⟩ := Ha1 (by simp_all); simp only [he] at *; word)
+          | (exfalso; word)
     · have hn : 0 ≤ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000)))) ∧ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000)))) < 2 ^ 30 := by word
-      wp_apply time.Time.addSec_strong $$ [$t] as %tv' ⟨t, %Ha1, %Ha2, %Ha3⟩
-      rw [time.Time.hasMono_setNsec t _ hn.1 hn.2] at Ha1 Ha2 Ha3
+      wp_apply time.Time.addSec_strong $$ [$t] as %tv' ⟨t, %Ha1, %Ha2, %Ha3, %Ha4⟩
+      rw [time.Time.hasMono_setNsec t _ hn.1 hn.2] at Ha1 Ha2 Ha3 Ha4
       rw [time.Time.wallSec_setNsec t _ hn.1 hn.2] at Ha2
       simp only at Ha1
       repeat' (first | wp_if_destruct | wp_apply time.Time.wp_stripMono $$ [$t] as t)
       all_goals
         iapply HΦ; ipureintro
         have hw := time.Time.wallSec_lt t
-        refine ⟨fun h => ?_, fun hm hd0 hok hext => ?_, fun hm hd0 hnm => ?_⟩
+        refine ⟨fun h => ?_, fun hm hd0 hok hext => ?_, fun hm hd0 hnm => ?_, fun hm hd0 hnm hsum => ?_⟩
         · first
           | (rw [time.Time.hasMono_stripMonoOf] at h; cases h)
           | (simp only [time.Time.hasMono, Hif, ne_eq, not_true_eq_false, decide_false,
@@ -260,6 +342,20 @@ theorem time.Time.Add.interim_mono_wp_proof : time.Time.Add.monoSpec (GF := GF) 
                rw [e]; exact Ha3 hm (by word) hc
              · rw [time.Time.stripMonoOf_ext_mono tv' hc]; exact (time.Time.secOf_mono_pos tv' hc).2)
           | (simp only [time.Time.hasMono] at hnm; simp_all)
+          | (exfalso; word)
+        · have hs0 := hsr0 hd0
+          first
+          | exact Ha4 hm (by word) hnm
+          | (cases hc : tv'.hasMono
+             · have e : time.Time.stripMonoOf tv' = tv' := by
+                 simp only [time.Time.stripMonoOf, hc, Bool.false_eq_true, ↓reduceIte]
+               rw [e]; exact Ha4 hm (by word) hc
+             · exfalso
+               obtain ⟨-, he⟩ := Ha1 hc
+               simp only [he] at *
+               first | omega | word)
+          | (simp only [time.Time.hasMono] at hnm; simp_all)
+          | (exfalso; obtain ⟨-, he⟩ := Ha1 (by simp_all); simp only [he] at *; word)
           | (exfalso; word)
 
 end proof
