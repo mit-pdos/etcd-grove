@@ -79,8 +79,12 @@ structure BtFData (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] where
 side at `first`, the start `Fd`; the two touches with the WAL area's rows passing through; the snapshot; the open's
 `Exist`, wand, pre-image, certificate law, crash tag and path law. -/
 structure BtFData.ok (S : BtFData GF) : Prop where
-  hFd : ∀ cfg dc cl g γt, dc.dd = cfg.DataDir' →
-    ⊢ isDataStore dc cl g γt -∗ dataCodeF dc g ==∗ S.Fd cfg dc cl g γt
+  /-- (applied by H7, 2026-12-09: `dataCodeF` at the crash's `d` with compK `.fresh`'s tie, 4345ac7522) -/
+  hFd : ∀ cfg dc cl g γt (a : WalA GF) (d : DataAbs), dc.dd = cfg.DataDir' → d.pend = none →
+    ⊢ (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
+        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+         iprop(∃ i : Nat, WalFs.walNamed a.dir i))) -∗
+      isDataStore dc cl g γt -∗ dataCodeF dc g d ==∗ S.Fd cfg dc cl g γt
   hTD : ∀ cfg dc cl g γt (a : WalA GF), dc.dd = cfg.DataDir' →
     bootFirstG.touchD.law cfg iprop(compLeftAK a dc.dd ∗ S.Fd cfg dc cl g γt)
   hTM : ∀ cfg dc cl g γt (a : WalA GF), dc.dd = cfg.DataDir' →
@@ -229,7 +233,12 @@ def bootFirstS (S : BtFData GF) (T : BtFWal GF) (R : IProp GF) (cfg : go_etcd_io
         walStore walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ∗ walAreaInv a ∗
         (∀ md : WalMeta, X .none ==∗ X (.made md [] 0)) ∗
         -- the data: code's side at `first` and the store's invariant
-        dataCodeF dc g ∗ isDataStore dc cl g γt ∗
+        -- (applied by H7, 2026-12-09) compK `.fresh`'s row: code's side at the crash's `d`, with its tie
+        (∃ d : DataAbs, ⌜d.pend = none⌝ ∗
+          (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
+            (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+             iprop(∃ i : Nat, WalFs.walNamed a.dir i))) ∗
+          dataCodeF dc g d) ∗ isDataStore dc cl g γt ∗
         srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗
         threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
@@ -401,7 +410,8 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
     hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem Hwd
   iintro %Φ !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hl, Hw, #Hs, #Hai, Hu, Hdc, Hds, #Htp, Hnet, Htok⟩ HΦ
   iapply wp_fupd
-  imod (hS.hFd cfg dc cl g γt hdd) $$ Hds Hdc with Hd
+  icases Hdc with ⟨%d, %hpend, Htie, Hdc⟩
+  imod (hS.hFd cfg dc cl g γt a d hdd hpend) $$ Htie Hds Hdc with Hd
   ihave #Hic := hS.hIc cfg dc cl g γt γ.cl
   ihave #Hpl := hS.hPath cfg dc cl g γt hdd
   ihave Hop := hS.hOpen cfg dc cl g γt hdd
