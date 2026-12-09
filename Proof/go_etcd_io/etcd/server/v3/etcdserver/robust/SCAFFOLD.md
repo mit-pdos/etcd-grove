@@ -111,6 +111,29 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   untouched). Exception to "one canonical spec per function", by E's ruling. **M5 exit criterion: `specCaseComp` is
   retired** (theorem A moves to the component custody and `specCase` is replaced or becomes it). Its exact text goes to
   E with M4's next merge request, before it is proved.
+- **Decision (d), approved by the coordinator (2026-12-09):** an image's rows are not in `memberInvR`'s born arm. The
+  plan's `memberInv.imageFacts` had the same flaw. The rows are persistent, but they are about the crash's outcome
+  (`D′`, `σ′`, `S′`) and the crashed generation's names (`ρo`, `γm`), not the birth's. They come per resource:
+  - `compRestI` splits (`compRestI_split`, `CompRealize.lean`) into `compRestD` (the data rows) and `wal.crashImageR`;
+  - the data rows ride the data store's client payload: `compKBRows.law P` (`CompLaws.lean`) is
+    `P.cl.KBc Dl Dc ⊢ □ ∃ γm, compRestD C id γm Dc`, used at the `KBc D D` that `dataCarry` keeps across the crash (D1);
+  - the S/σ row is `rnDurK_crash.law`'s post, through (c);
+  - `memberInvR` is unchanged.
+
+  `I_comp_crash` is assembled from D1 and (c) once both land.
+  **M5 exit criterion: `compKBRows.law` is discharged.** That is the running server's obligation: it keeps `KBc`'s image
+  facts true at each backend commit, as `srvKBF` in `srvKeepInv` does today. It is owned by whoever instantiates
+  `CompP.cl`.
+- **Decision (c), approved by the coordinator (2026-12-09): the WAL's history is lent to its client** (coupling note
+  §3.1; this supersedes "walRep alone owns walHistH"). During a run the WAL store's born arm holds the pure facts,
+  `walSyncedLb` and a lent marker, while raft's `rnDurInvK` (unchanged, so theorem A's cone is untouched) owns
+  `walHistH`.
+  - A crash gets the history back through `rnDurK_crash.law`'s callback. `w′` is recomputed from its prefix `Hc`, with
+    `walAbsCrash w w′` a lemma in `WalBornCrash.lean` (n4, after n4b's closed-arm commit).
+  - n4's check: nothing reads the store's `H` during a run beyond `walFresh`/`walSaved`.
+  - The flip also removes a double spend at a restart. `walStoreR_handle` folded `walHandleStepK.law`'s `walHistH`
+    into the born arm, while theorem A's restart chain routes the same resource to the server's `.handle` row
+    (`InvCrashImage.lean:873`, `srvWalRow_filesHandle`). Under the flip, `walStoreR_handle` returns it to its caller.
 
 ## `Abs.lean` (pure): no `sorry`
 
@@ -318,6 +341,27 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
 
 ## I_comp (n2os, branch `robust-scaffold-icomp/2026-12-09`): `CompRealize.lean`, the facade over the components; 7 `sorry`s
 
+**Update 2026-12-09 (H7: SlotDefs, P-C1, CompLaws; 5 `sorry`s).**
+- `slotProto{F,I,}`, `slotDirOf` and the two robust-mask inclusions moved to the defs module `SlotDefs.lean`.
+  `SlotRealize`, `RestartLaws`, `CompRealize` and `CompImgPieces` import it, and `compProto`/`compDirOf` are gone. This
+  fixed the tier violation `RestartLaws -> SlotRealize`.
+- P-C1 (coordinator-approved): `compKeep`/`compCode`'s WAL binder `(h : WalH)` became `(a : WalA) (γk γhw : GName)`,
+  the store's representation `walRepR a γk γhw` (closed or open), and `P.walA L a`.
+- `RestartComp.lean`'s `RestartP.Rw` takes the generation `L`. `walRepR` lives at the generation's heap, so an
+  `L`-less `Rw` cannot be instantiated with it.
+- The laws moved out of `CompRealize.lean` to `CompLaws.lean`, after `RestartComp`.
+  - `I_comp_boot_image` and `I_comp_newServer_image` are `RestartComp`'s `_X` lemmas at
+    `compRP Wc Dc := ⟨walRepR at L, Wc, Dc⟩`, and `compKeepX`/`compCodeX` are definitionally `compKeep`/`compCode` there.
+  - `I_comp_laws Wc Dc … hW hD hM hNS` takes the four named restart laws (`walBootR`, `dataBootR`, `memBootR`,
+    `newServerR`).
+  - The `sorry`s left are `first`, `boot_fresh`, `crash`, `restCrash` and `newServer_fresh`.
+- **Design decision (c), coordinator-approved: the WAL's history is lent to its client.** This supersedes "walRep
+  alone owns walHistH". During a run the WAL store's born arm does not own `walHistH`: it keeps the pure facts,
+  `walSyncedLb` and a lent marker, and raft's `rnDurInvK` (unchanged; theorem A's cone untouched) owns it. A crash gets
+  it back through `rnDurK_crash.law`'s callback; `w′` is recomputed from its prefix `Hc`, and `walAbsCrash w w′` is a
+  lemma (`WalBornCrash.lean`, n4, with n4b's born-arm change). This is the coupling note's §3.1.
+- (d) `imageFacts` in `memberInvR`'s born arm: H7. D1-D6 (M4-B): n2os.
+
 `I_comp C cfg id P : MemberDiskI` (`Proof/github_com/.../dist/crash/robust/CompRealize.lean`, defs tier: it does not import
 the linking `SlotRealize`, whose `slotProto`/`slotDirOf` it copies as `compProto`/`compDirOf`). Over the WAL store
 (`walRepC` at rest, `walStore` over `walRep` running), the data store (`dataIdle`/`dataCarry` at rest, `isDataStore`
@@ -513,8 +557,9 @@ no realization record (`I_comp` is proving-3's). Proved over named hypotheses:
   `idKeyFact_pfxOk`.
 - Provisional, as `compKeep`/`compCode`: the crash names of `memK`'s token and `memC`'s vacancy are separate `∃`s. The
   two credits go unused.
-- Tiers: the law's statement names SlotRealize's `slotProtoI`, and the proof uses `idClusterN_sub_robustMask`. So the
-  fix to RestartLaws' defs→linking import has to move those (and `walN_sub_robustMask`) into a defs module.
+- Tiers: done. `slotProtoI` and the mask lemmas moved to the defs module `SlotDefs.lean` (H7, 0adbeb6082).
+  `memBootImg_law_holds` takes `mvcc.api.names_nonempty.law` as a hypothesis in place of the linked
+  `mvccApi_names_nonempty_law_holds` (62048e8d3e). `compImgPieces` sets `protoI := slotProtoI`.
 ## SCAFFOLD-wal-restart (M4-A, branch `robust-m4-wal/2026-12-09`): the WAL's restart operations over the store
 
 `robust/WalRestart.lean`, `robust/WalRestartOps.lean`. **No `sorry`, no `axiom`**; built on the VM over `0e1fa37c99`.
@@ -541,9 +586,17 @@ Defs tier (callee specs and `bootstrap.walHandleStepK.law` are hypotheses); reac
 - `walStoreR_handle`: the closed→open step (`walHandleStepK.law`) from the dropped phase; the one-shot shot, the store
   becomes `walStore walStoreN γw (walRep h) tok` (`inv_iff`), at the same abstract state, with `wal.restartOkL`. **Premise
   `walSyncedLb a.dir o.iw |o.Hs|`**: the closed state does not carry the synced mark (third gap, n4b informed).
-- Not done: `openWALFromSnapshot`/`bootstrapWALFromSnapshot` over the store (B4-R's composites are at the concrete
-  `RowPh`/`srvRowsT`; the four primitives and the step are what a re-composition needs); the closed state's crash law
-  is n4b's (`walRep_crash`).
+- **Composites, done (no `sorry`)**: `robust/WalRestartBoot.lean` copies B4-R's `openWALFromSnapshot.wp_filesLent` and
+  `bootstrapWALFromSnapshot.wp_filesLent` generalized (`…wp_filesLentG`): any lens (`Ph`, `Wt`, `RowsT`, `RowsP`,
+  phases `o0 ≤ o1`) with its three facts as hypotheses (`hrow`, `hdrop`, `hPd`), the lent rows from a persistent `Sl`
+  (`hlent`), the handle step a hypothesis `hstep` with result `Post w`. `robust/WalRestartBootOps.lean`:
+  `openWALFromSnapshot.wp_storeR`, `bootstrapWALFromSnapshot.wp_storeR` at the store (`walStoreR_lent`,
+  `walClosedRows_unlF`, `walClosedRows_drop`, `walStoreR_openStep` = `walStoreR_handle` in `hstep`'s shape); post
+  `walOpenPost` (the handle `h` chosen, the store at `walRep h`, the caller's half at `o.drop.w`, `wal.restartOkL`).
+  Premise: the synced mark `walSyncedLb a.dir o.iw |o.Hs|` (beside the store in the pre), the closed state's gap.
+- The closed state pins the member and cluster ids (`WalRPh.ic`, `walClosedK … ic`), so the composites' fixed
+  `walFilesFactsC id cid σ` reads come from the store (`walClosedRows_unlF`; `σ` from `walRead o.Hs`).
+- The closed state's crash law is n4b's (`walRep_crash`).
 - (round 2) `RestartComp.lean` (no `sorry`): `I_comp_boot_image_X`, `I_comp_newServer_image_X`, `I_comp`'s `.image`
   arms with the WAL store at a restart's form (`compKeepX`/`compCodeX`, P-C1: `walRepR a γk γhw` for `walRep h`, no handle
   at a restart boot), over four open laws: `walBootR.law` (M4-A: `walRepC` → the restart store), `dataBootR.law` (M4-B:
@@ -605,6 +658,22 @@ so the law should be `… ={⊤ \ memberRobustN}=∗ notCrashed ∗ ∃ x, dataK
 registered at `γm`). `dataC` is then code's: the pin halves, `dataBorn`, the floor's lower bound, the saved images;
 the closed backend and the payload's half are in the store's body, not the client's.
   (round 3) `NewServer.specCaseComp` (F-C1 (ii), draft text for E, statement only) and `CompCustody` in `RestartComp.lean`.
+**`memBootImg.law` proved** (n4, branch `robust-scaffold-membootimg/2026-12-09`), `CompImgPieces.lean` (defs, no
+`sorry`; axioms `propext`/`choice`/`Quot.sound`):
+- `compImgPieces C id S`: any store pieces `S`, with `I_comp`'s member-level pieces:
+  - `rows` = `compRestI`;
+  - `memK` = the cluster's facts, the id facts (`memberSlotIds` minus the snapshot location) and raft's crash token;
+  - `memC` = the image rows, raft's state at `w.S`, the armed vacancy, the registry at `γm`, and `slotCode`'s rows minus
+    the custody, at raft names `{C.γ with reg := γm}`.
+- `memBootImg_law_holds C id S (Hcok : memberClOk C)`. It uses `memberRestartFacts_alloc`, `nodeVacant_arm` (the raft
+  part of `srvCrashImage_splitK`; the other rows are in `compRestI`, so no new split lemma is needed) and
+  `idKeyFact_pfxOk`.
+- Provisional, as `compKeep`/`compCode`: the crash names of `memK`'s token and `memC`'s vacancy are separate `∃`s. The
+  two credits go unused.
+- Tiers: done. `slotProtoI` and the mask lemmas moved to the defs module `SlotDefs.lean` (H7, 0adbeb6082).
+  `memBootImg_law_holds` takes `mvcc.api.names_nonempty.law` as a hypothesis in place of the linked
+  `mvccApi_names_nonempty_law_holds` (62048e8d3e). `compImgPieces` sets `protoI := slotProtoI`.
+  (round 4) `compK`, `bootRestartK.law`, `compPK`; `newServerR_of_specCaseComp` **`sorry`** (listed: the port of `member_crash_boot`'s restart-arm glue over `specCaseComp` at `compK`; believable: today's same glue is proved over `hNSC`).
 
 ## M4-B's requests D1-D6 (n2os, branch `robust-scaffold-data5/2026-12-09`): the data component's rep
 
