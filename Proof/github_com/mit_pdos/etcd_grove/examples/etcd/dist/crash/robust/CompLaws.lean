@@ -98,7 +98,7 @@ store's restart representation `walRepR` at the generation's heap; the clients' 
 (opaque). At it `compKeepX`/`compCodeX` are `compKeep`/`compCode` (`rfl`). -/
 abbrev compRP (Wc : WalA etcdDistGF → GName → GName → GName → WalAbs → IProp etcdDistGF)
     (Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF) : RestartP where
-  Rw L a γk γhw := walRepR (hG := ⟨G, atCtx L⟩) a γk γhw
+  Rw L a γk γhw γnm := walRepR (hG := ⟨G, atCtx L⟩) a γk γhw γnm
   Wc := Wc
   Dc := Dc
 
