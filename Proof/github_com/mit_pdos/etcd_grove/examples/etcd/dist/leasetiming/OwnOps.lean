@@ -21,6 +21,10 @@ updates the cache's operations fire on the nodes' invariant:
 - `kvOpStep_oput`, `ownAt_oput_self`, `ownAt_oput_other`, `ltNode_ownPutAu`: the owner's guarded Put
   (`If(LeaseValue(k/own) = L).Then(Put(k, v)).Else(Get(k/own))`): when the guard holds, `k/own` carries `L`, so no
   other lease's ownership branch is of `k`; the owner passes its element in, and gets it back at the new value.
+- `realTimeAuthK`, `ltNode_cachedRead`: the cached read, fired where the clock reads (`wp_clockNowAU`'s update, with the
+  real time's authority): real time below the owner's promise `X` refutes the expiry branch, so the ownership branch
+  gives the base's `k` = the cached value. Its caller needs the clock extension's authority at the KV names' clock
+  `Γ.kv.clk` (not yet a fact of the view) and a `time.Now` spec in that atomic form.
 
 Defs tier.
 -/
@@ -39,7 +43,7 @@ namespace Perennial
 namespace EtcdGrove
 namespace leasetiming
 
-open Iris Iris.BI Iris.ProofMode
+open Iris Iris.BI Iris.ProofMode Clock
 open go_etcd_io.etcd.server.v3.etcdserver etcd_dist
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc
@@ -201,6 +205,18 @@ theorem ownAt_oput_other {σ : KVState} {st : Base} {L L' : w64} {k v k' v' : Go
   simp only [mvcc.applyChanges, List.foldl_cons, List.foldl_nil, mvcc.applyChange]
   rw [mvcc.findKey_putKv_other σ.kvs_sorted _ (k' ++ go!"/own") k v _ hne]
   exact hkv
+
+/-- A cached read's output: `EvCached` (1) and the cached value. -/
+def cachedOut (v : GoString) : Output := ⟨false, W64 1, v⟩
+
+/-- A cached read's step (a Get's) at the base's value. -/
+theorem baseStep_cached (st : Base) (i : Input) (hk0 : i.Kind' = W64 0) (h : (st i.Key').length ≤ 256) :
+    baseStep st i (cachedOut (st i.Key')) st := by
+  refine ⟨?_, ?_⟩
+  · simp [outputBytes, cachedOut, encBool, encU64_length, encStr]
+    omega
+  · rw [if_pos hk0]
+    exact ⟨rfl, Or.inr rfl⟩
 
 end pure
 
@@ -571,6 +587,89 @@ theorem ltNode_ownPutAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : 
       iframe HΦ
       rw [cond_true]
       iexact Hel
+
+/-- **The real time is `τ`, at the KV names' clock** (`γk.clk`): the clock's authority at the name `expiryEvK`'s
+bounds (`realTimeLbK`) are at. The clock extension lends its authority (`ownRealTime`, at its own `timeName`) to a
+reading's update (`wp_clockNowAU`); a caller that knows the two names equal (not yet a fact of the view: the KV names'
+clock authority is §10's, `InvRequest.lean`) gets this. -/
+def realTimeAuthK (γk : KVNames) (τ : Nat) : IProp GF := realTimeAuth ⟨inferInstance, γk.clk⟩ τ
+
+/-- A real-time bound at the KV names' clock is below its authority. -/
+theorem realTimeAuthK_lb (γk : KVNames) (τ : Nat) (X : Rat) :
+    realTimeAuthK (GF := GF) γk τ ∗ realTimeLbK γk X ⊢ ⌜X ≤ (τ : Rat)⌝ := by
+  unfold realTimeAuthK realTimeAuth realTimeLbK realTimeLbG
+  iintro ⟨Ha, ⟨%n, Hl, %hn⟩⟩
+  ihave %Hp := monoNatLbOwn_valid _ _ _ _ $$ Ha Hl
+  ipureintro
+  have h2 : n ≤ τ := Hp.2
+  exact Rat.le_trans hn (by exact_mod_cast h2)
+
+/-- **The cached read** (see the file header): at a moment the real time `τ` is below the owner's promise `X` (the
+clock's reading before the cache's deadline, `deadlineOk`), the owner's entry cannot be in its expiry branch (the
+expiry evidence would put real time at `X`), so its ownership branch holds: the base's `k` is the cached `v`, and the
+slot update (a Get's) fires at `v`. -/
+theorem ltNode_cachedRead (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : Input) (hk0 : i.Kind' = W64 0)
+    (hin : ltInOk i) (L : w64) (v : GoString) (X : Rat) (τ : Nat) (hτ : (τ : Rat) < X) (Φ : Output → IProp GF) :
+    inv ltNodeN (ltNodeBody (GF := GF) γ γn Γ) ⊢ □ ltLin γ ltEop i Φ -∗
+      L ↪[γn.o] (some (i.Key', v) : Option (GoString × GoString)) -∗ validUntilK Γ.kv L X -∗
+      realTimeAuthK Γ.kv τ ={⊤}=∗
+      realTimeAuthK Γ.kv τ ∗ L ↪[γn.o] (some (i.Key', v) : Option (GoString × GoString)) ∗ Φ (cachedOut v) := by
+  have hsub : (⊤ \ ltEop : CoPset) ⊆ ⊤ \ ↑ltNodeN := by
+    intro p hp
+    simp only [ltEop, CoPset.in_diff, CoPset.in_union, not_or] at hp ⊢
+    exact ⟨hp.1, hp.2.2⟩
+  unfold ltLin
+  iintro #Hinv #HL Hel #Hv Ht
+  iinv Hinv with >Hi Hclose
+  iunfold ltNodeBody at Hi
+  icases Hi with ⟨%σ, %st, Hσ, Hb, %Htie, Ho⟩
+  iunfold ltOwn at Ho
+  icases Ho with ⟨%M, Ha, Hm⟩
+  ihave %hM := ghost_map_lookup $$ Ha Hel
+  icases (BigSepM.bigSepM_lookup_acc hM).1 $$ Hm with ⟨Hent, Hback⟩
+  iunfold ltOwnEnt at Hent
+  icases Hent with ⟨Hg, Hor⟩
+  icases Hor with (%Hown | He)
+  · imod (fupd_mask_subseteq hsub) with Hcl
+    ihave HL' := aupd_aacc $$ HL
+    unfold atomic_acc
+    isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at HL'
+    imod HL' with ⟨%st0, Hb0, HL'⟩
+    ihave %Hst := ltBase_agree γ st st0 $$ [Hb Hb0]
+    · iframe Hb Hb0
+    subst Hst
+    icases HL' with ⟨-, HL'⟩
+    have hst : st0 i.Key' = v := Hown.2.2
+    imod HL' $$ %(cachedOut v) %st0 [Hb0] with HΦ
+    · iframe Hb0
+      ipureintro
+      rw [← hst]
+      exact baseStep_cached st0 i hk0 (Htie.2.1 i.Key' hin.1).2.2
+    imod Hcl with -
+    imod Hclose $$ [Hσ Hb Ha Hback Hg] with -
+    · inext
+      unfold ltNodeBody
+      iexists σ, st0
+      iframe Hσ Hb
+      isplitr
+      · ipureintro; exact Htie
+      · unfold ltOwn
+        iexists M
+        iframe Ha
+        iapply Hback
+        unfold ltOwnEnt
+        iframe Hg
+        ileft
+        ipureintro
+        exact Hown
+    imodintro
+    iframe Ht Hel HΦ
+  · iunfold expiryEvK at He
+    ihave Hrt := He $$ %X Hv
+    ihave %hX := realTimeAuthK_lb Γ.kv τ X $$ [Ht Hrt]
+    · iframe Ht Hrt
+    exfalso
+    exact (Rat.not_le.2 hτ) hX
 
 end defs
 
