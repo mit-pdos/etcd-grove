@@ -25,6 +25,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Init
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOpsB
+import Proof.FloatToInt
 
 @[expose] public section
 
@@ -141,7 +142,7 @@ local macro "ttl_found" : tactic => `(tactic| (
     isplitl <;> itrivial
   wp_apply (hSec dr) as %fs -
   (try wp_auto)
-  wp_apply wp_ArbitraryInt as %x -
+  wp_apply wp_float64_to_int64 as %x -
   (try wp_auto)
   -- `le.TTL()`: the lease's `ttl` field, read-only
   iapply fupd_wp
