@@ -29057,3 +29057,26 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `walRepC`'s `[]` content at the pinned incarnation; `walFreshPin_rest` unchanged in statement; `wal.Create`'s rename
   refutes probed by `γw`'s agreement with code's `.none`. `walRWF`'s signature unchanged. Robust-only; outside theorem
   A's cone (20 importers of `WalRestart.lean`, all under `robust/`). Decision: approved by the H7 lead (2026-12-09).
+- **D13 (1a): the restart's recovery keyed by the image registry, not `d.snaps` (applied by H7 for proving-2, n2os,
+  2026-12-09).** Spec: `dataRecoverAbs`/`dataRecD` (`robust/DataRestart.lean`, `robust/DataRestartOpen.lean`), the `ren j`
+  output `dataQrJ`, `dataRen_step`, `dataRen_done`, `dataRecOpen`, `dataRecLaw`, `dataRestartModes_of`, and
+  `bootRestartS.recover` (`dist/crash/robust/BootRestartComp.lean`, proving-2's, at their request). Defect: the
+  revival's take (`bootRevTake`, `Tk j := snapSaved γd j`) needs `d.snaps !! j = some Dj` from `snapSaved γd j`, which
+  is not derivable and is false as the scaffold stands: `snapSaved` is minted inside the sealed snapshot directory's
+  invariant at `SaveDBFrom`'s directory sync (`Spec/.../snap/Snapshotter__SaveDBFrom.lean`:14-19, :96; no atomic
+  update), Abs has no step adding to `snaps`, and the WAL's records carry only `snapSavedAt` (`InvWalCrash.lean`:396).
+  Change: the recovery takes the image's data `Ds` (`dataRecoverAbs d Ds := {d with db := some Ds, pend := none}`) and
+  the persistent `dataRegAt c j Ds := ghostMapElem c.γs j DFrac.discard Ds`, which the snapshot directory's take gives
+  (`dataImg`'s fragment), in place of `d.snaps !! j = some Ds`. Theorem A's cone reaches none of the changed modules
+  (`Abs`, `ThmA`, `Facade`, `NewServerFacade`, `SlotDefs`, `MemberInv`, `EtcdBootCOff`, the TopLevel modules: import
+  closure checked); nothing in A's cone relates the restart's backend to `d.snaps` (Abs.lean uses `snaps` only in
+  `DataAbs`, `noSnaps` and `dataAbsCrash_snaps`). What `d.snaps` is still for: the component's own invariants only
+  (`dataSnapsB`/`dataSnapsC`: its images saved and in `γs`; `first`/`opened`'s `d.snaps = ∅`, D11; the crash outcomes'
+  `d'.snaps = d.snaps`); no consumer outside the component reads it. Scheduled: its removal at M5 together with
+  `DataAbs.snaps` (a field of `Abs.lean`, theorem A's cone: needs the coordinator's sketch), or its rewiring to the
+  registry if M5's `SaveDBFrom` step needs it. Also D13 (3), approved: `dataImgRec.law cl := ∀ j Dj, cl.imgC j Dj ⊢
+  ⌜dbLive Dj ∧ cl.idx Dj = uint.nat j⌝` (not yet added; witness `srvImageM_meta`, `SnapTakeRestart.lean`:33, then
+  `metaIs`); `dataKBRen` is built by the member-level revival caller with `srvKBWF_move` and its own `monoNatLbOwn γq`,
+  as `srvBkRow_renameStep` does (`KBStep.lean`:211-234: "the floor's lower bound at `Ds`'s index, code's"), since the
+  image certificate carries no `γq`. Decision: approved by the coordinator via the H7 lead (2026-12-09); proving-2
+  accepted.
