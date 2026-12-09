@@ -325,7 +325,7 @@ open's commit joins and shoots it (`dataDbRow_takeK`), and code's copy of the sh
 def dataDbRow (e : Bool) (ms : DataSub) (n : Nat) (blank : Bool) (γc γo γk : GName) : IProp GF :=
   match e, ms with
   | false, some (_, _, some (js, hs)) =>
-      iprop((⌜dbDurOk js hs n blank⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank ∗
+      iprop((⌜dbDurOk js hs n⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank ∗
           -- (T4 rev. 3, G-F2, coordinator-E #84 7547214090) the backend file's one-shot pending: the open's commit
           -- shoots it, so the arm ends there
           dghostVar γk (DFrac.own (1 : Qp).half) (none : Option Ino)) ∨

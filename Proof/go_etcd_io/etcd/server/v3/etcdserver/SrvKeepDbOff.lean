@@ -232,15 +232,13 @@ theorem rmOutH_ents_new (js i : Ino) (hs : NamesH) (o : Option (Nat × Nat)) :
   · exact .inl hxe
   · exact .inr rfl
 
-/-- (hNS H7, N3 rev. 5) **The unlink keeps `dbDurOk` at `blank = true`**: an unlink above `n` is the second
-disjunct's. -/
+/-- (hNS H7, N3 rev. 5; rev. 6) **The unlink keeps `dbDurOk`**: an unlink above `n` is the second disjunct's. -/
 theorem dbDurOk_rmOut (js i : Ino) (hs : NamesH) (n : Nat) (o : Option (Nat × Nat))
-    (hok : dbDurOk js hs n true) : dbDurOk js (rmOutH js i hs o) n true := by
+    (hok : dbDurOk js hs n) : dbDurOk js (rmOutH js i hs o) n := by
   right
-  refine ⟨rfl, ?_⟩
   intro xe hxe _ hn
   rcases rmOutH_ents_new js i hs o xe hxe with hold | hop
-  · rcases hok with hb | ⟨-, hu⟩
+  · rcases hok with hb | hu
     · exact absurd (hb xe hold ‹_›) (by omega)
     · exact hu xe hold ‹_› hn
   · exact ⟨i, hop⟩
@@ -424,7 +422,7 @@ theorem dataKeepF_agree (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γ
         ⌜dd ≠ h.r ∧ cleanAbsPath dd ∧ dd.length < 4096 ∧ dataLeftH jd cd (some (jm, cm, some (js, hsc))) n blank⌝ ∗
         DirCl.own jd (1 : Qp).half cd ∗ DirCl.own jm (1 : Qp).half cm ∗
         osNames js (.except []) (DFrac.own (1 : Qp).half) hsc ∗ osCommitLb n ∗
-        ((⌜dbDurOk js hsc n blank⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hsc n blank ∗
+        ((⌜dbDurOk js hsc n⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hsc n blank ∗
           dghostVar γk (DFrac.own (1 : Qp).half) (none : Option Ino)) ∨
           (⌜blank = false⌝ ∗ dbOpenF js hsc n γc γo)) ∗
         DirCl.own jd (1 : Qp).half cdc ∗ DirCl.own jm (1 : Qp).half cmc ∗
@@ -454,7 +452,7 @@ theorem dataKeepF_close (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γ
     ⌜dd ≠ h.r ∧ cleanAbsPath dd ∧ dd.length < 4096 ∧ dataLeftH jd cd (some (jm, cm, some (js, hs))) n blank⌝ ∗
       DirCl.own jd (1 : Qp).half cd ∗ DirCl.own jm (1 : Qp).half cm ∗
       osNames js (.except []) (DFrac.own (1 : Qp).half) hs ∗ osCommitLb n ∗
-      ((⌜dbDurOk js hs n blank⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank ∗
+      ((⌜dbDurOk js hs n⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank ∗
           dghostVar γk (DFrac.own (1 : Qp).half) (none : Option Ino)) ∨
         (⌜blank = false⌝ ∗ dbOpenF js hs n γc γo)) -∗
     dataKeepF h dd blank false γc γo γk)) := by

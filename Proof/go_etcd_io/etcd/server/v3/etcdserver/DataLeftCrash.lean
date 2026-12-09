@@ -603,7 +603,7 @@ theorem dbStep_false (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q st s
     ileft; ipureintro; rw [eS]; exact hdn
   have hent : V'.now.entry js go!"db" = some (.file i) := by rw [eS]; exact hdi
   have hdbe : dataDbRow (hG := ⟨G, L⟩) false (some (jm, hm, some (js, hs))) n blank γc γo γk ⊢
-      (⌜dbDurOk js hs n blank⌝ ∗ dbKeepF (G := G) (L := L) js hs n blank ∗
+      (⌜dbDurOk js hs n⌝ ∗ dbKeepF (G := G) (L := L) js hs n blank ∗
           dghostVar γk (DFrac.own (1 : Qp).half) (none : Option Ino)) ∨
         (⌜blank = false⌝ ∗ dbOpenF (hG := ⟨G, L⟩) js hs n γc γo) := by
     unfold dataDbRow; exact .rfl

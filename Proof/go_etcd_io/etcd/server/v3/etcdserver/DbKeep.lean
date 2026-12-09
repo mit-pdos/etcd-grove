@@ -57,11 +57,12 @@ def dbWritesBelow (js : Ino) (hs : NamesH) (n : Nat) : Prop :=
 def dbUnlinksAbove (js : Ino) (hs : NamesH) (n : Nat) : Prop :=
   ∀ xe ∈ hs.ents, xe.2.1.op.Writes js go!"db" → n ≤ xe.1 → ∃ i, xe.2.1.op = .remove js go!"db" (.file i)
 
-/-- (hNS H7, N3 rev. 5) **The `db` row's durability condition** (`dataDbRow`'s `dbKeepF` arm, while `e = false`): every
-write of `db` committed, or, at `blank = true`, the uncommitted ones unlinks (N3's own, from the unlink to its
-`Fsync`). -/
-def dbDurOk (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) : Prop :=
-  dbWritesBelow js hs n ∨ (blank = true ∧ dbUnlinksAbove js hs n)
+/-- (hNS H7, N3 rev. 5; rev. 6, G-S7, coordinator-E #84 7548451827) **The `db` row's durability condition**
+(`dataDbRow`'s `dbKeepF` arm, while `e = false`): every write of `db` committed, or the uncommitted ones unlinks (N3's
+own, from the unlink to its `Fsync`), at either `blank`: case (C), a blank WAL whose name may not be durable, unlinks at
+`blank = false`, and a crash then leaves what the restart's `bootstrap` removes again (ledger "N3 rev. 6 (G-S7)"). -/
+def dbDurOk (js : Ino) (hs : NamesH) (n : Nat) : Prop :=
+  dbWritesBelow js hs n ∨ dbUnlinksAbove js hs n
 
 /-- **Every crash candidate of the state is `dbGoodI`.** -/
 def dbStOk (blank : Bool) : CState → IProp GF

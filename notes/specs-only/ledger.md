@@ -8,6 +8,39 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-09: hNS H7 N3 rev. 6 (G-S7): `dbDurOk` without `blank` (decided, coordinator-E #84 7548451827)
+
+- **Spec.** `dbDurOk` (`DbKeep.lean:63`), the `db` row's durability condition in `dataDbRow`'s `false` arm (`SrvKeep.lean:328`).
+- **Defect.** Rev. 5's second disjunct required `blank = true`, so an uncommitted unlink of `db` (N3's own, from its unlink to its
+  `Fsync`) has no row form at `blank = false`. `bootstrap` reaches `removeBackendDurably` at `blank = false` in case (C): a blank WAL
+  whose name may not be durable (`WalDur.named = false`: a kill between `Create`'s rename and its parent's fsync, `walCrash`,
+  `GooseLang/Ext/AbsDisk/Impl.lean:197-202`), which the row holds in `walNoSaveF0I`'s third arm `⌜blank = false⌝`
+  (`SrvKeep.lean:84-88`; the `blank = true` arm needs `walNamed`).
+  - `wal.Exist.spec` (`Exist.lean:55-67`) constrains only `b = false` (`b = false → ExistFalseOk o`); Go's `ReadDir(".wal")` lists
+    the segment and answers `true`.
+  - `wal.Unsaved.spec`'s N1 conjunct (`Unsaved.lean:68-70`) then gives `(true, nil)` on the clean blank WAL, and `bootstrap`
+    (`bootstrap.go:89-96`) runs `removeBackendDurably` and `Discard`.
+  - The plan's "(B) only" at rows 6-8 (`notes/n3/h7-composition-plan.md:159-161`) read `ExistFalseOk` as an iff; it is only an
+    implication.
+- **Evidence.** n4b's G-S7 read (`logs/h7/n4b/composition-draft.md` §7).
+- **Change (rev. 5 → rev. 6).**
+  - Before: `def dbDurOk (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) : Prop := dbWritesBelow js hs n ∨ (blank = true ∧
+    dbUnlinksAbove js hs n)`.
+  - After: `def dbDurOk (js : Ino) (hs : NamesH) (n : Nat) : Prop := dbWritesBelow js hs n ∨ dbUnlinksAbove js hs n`.
+  - `dataDbRow`: `⌜dbDurOk js hs n blank⌝` → `⌜dbDurOk js hs n⌝`. Mechanical: `SrvKeepDbOff` (`dbDurOk_rmOut` at any `blank`,
+    `dataKeepF_agree`/`close`), `DataLeftCrash`, `E/SrvKeepFlipE`.
+- **Why `blank = false` is right (the crash side).** In case (C) a crash during the unlink window leaves a blank WAL (the unnamed
+  WAL vanishes or survives blank, `walCrash`) and `db` present or absent; the restart sees the same leftovers again (`blank =
+  false`'s `dataLeftK`, whose snapshot directory admits `db` absent or a file, `dataLeftP`), and `Unsaved` again leads to the
+  backend's removal. So an unlink held at `blank = false` is what the restart repeats. No proof consumes the dropped condition:
+  the crash consumer discards `dbDurOk` (`DataLeftCrash.lean:610`), F3's `blankOff` bounds from `osNames_histCoh`, flipE drops it.
+- **Reach** (walker before the edit, `logs/h7/n4b/walk-dbDurOk.log`): `dbDurOk`/`dbUnlinksAbove` are reached only from
+  `etcd_dist.etcdBootCOff_holds` (theorem A), `etcd_dist.clusterStartDCC` and `bootstrap.firstK.law` (through `dataDbRow` →
+  `dataKeepF` → `srvKeepAt`); no `TopLevelRobustness` statement, no axiom. Expected fingerprints: none move (the approved 37).
+- **Decided texts that move.** N3 rev. 5's definition (the entry "hNS H7 N3 rev. 5", below) is superseded. T4 rev. 3, N8, F3 are
+  unchanged. The plan's rows 6-8 become "(B) and (C)".
+- **Decision.** Approved (coordinator-E #84 7548451827).
+
 ## 2026-12-09: hNS H7 N4 T4 rev. 3 (G-F2): the `γk` one-shot pins the `db` row's arm (decided, coordinator-E #84 7547214090)
 
 - **Spec.** `bootstrapContractK`'s pre (`FirstContractK.lean:178`), `srvMemberDir`'s `.gen`/`.fresh` arm

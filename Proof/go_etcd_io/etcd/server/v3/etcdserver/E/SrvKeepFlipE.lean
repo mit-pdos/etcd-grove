@@ -228,7 +228,7 @@ theorem dataDbRow_takeK (jm : Ino) (hm : DirCl) (js : Ino) (hs : NamesH) (n : Na
     ⊢ dataDbRow false (some (jm, hm, some (js, hs))) n blank γc γo γk -∗
       dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) -∗
       dghostVar γk (DFrac.own (1 : Qp).half) (none : Option Ino) ==∗
-      ⌜dbDurOk js hs n blank⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank ∗
+      ⌜dbDurOk js hs n⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank ∗
         dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ dghostVar γk DFrac.discard (some i0) := by
   iintro Hrow Hc Hk
   simp only [dataDbRow]
