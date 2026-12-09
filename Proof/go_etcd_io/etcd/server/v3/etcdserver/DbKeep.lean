@@ -47,6 +47,22 @@ def dbGoodI (blank : Bool) (m : OsMeta) (f : OsFile) : IProp GF :=
         (D = ∅ ∨ D = (∅ : bbolt.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅))⌝ ∗
       bbolt.boltImageRcpt (hG := ⟨G, L⟩) f.contents)
 
+/-- (hNS H7, N3 rev. 5, 2026-12-08; coordinator-E #84 7505383888) **Every entry of the claim `hs` on `js` that writes
+`db` is below the commit bound `n`** (so every crash keeping the entries below `n` keeps them all). -/
+def dbWritesBelow (js : Ino) (hs : NamesH) (n : Nat) : Prop :=
+  ∀ xe ∈ hs.ents, xe.2.1.op.Writes js go!"db" → xe.1 < n
+
+/-- (hNS H7, N3 rev. 5) **Every entry writing `db` at or above `n` is an unlink of `db`** (`os.Remove`'s entry,
+`rmFileEnt`: `.remove js db (.file i)`). -/
+def dbUnlinksAbove (js : Ino) (hs : NamesH) (n : Nat) : Prop :=
+  ∀ xe ∈ hs.ents, xe.2.1.op.Writes js go!"db" → n ≤ xe.1 → ∃ i, xe.2.1.op = .remove js go!"db" (.file i)
+
+/-- (hNS H7, N3 rev. 5) **The `db` row's durability condition** (`dataDbRow`'s `dbKeepF` arm, while `e = false`): every
+write of `db` committed, or, at `blank = true`, the uncommitted ones unlinks (N3's own, from the unlink to its
+`Fsync`). -/
+def dbDurOk (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) : Prop :=
+  dbWritesBelow js hs n ∨ (blank = true ∧ dbUnlinksAbove js hs n)
+
 /-- **Every crash candidate of the state is `dbGoodI`.** -/
 def dbStOk (blank : Bool) : CState → IProp GF
   | none => iprop(True)

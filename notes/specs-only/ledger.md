@@ -8,6 +8,28 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-09: hNS H7 (n): `bootstrap.specDist` gains `bootNetOk` (decided, coordinator-E #84 7541221981, option 1)
+
+- **Spec.** `bootstrap.specDist` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapDist.lean`), the statement of the
+  interim axiom `bootstrap.wp_proof_dist`, which copies `bootstrap.spec` at `etcd_safe`'s shape.
+- **Defect.** N5 (`473a24bd2e`) gave `bootstrap.spec` (`bootstrap.lean:91`) the precondition's last conjunct
+  `(∃ H : http.HttpNet GF, bootNetOk H cfg U)`, after `Lk.B ∗ (∀ γB : backend.BNames, Ir γB)`; its dist copy was not
+  changed. Evidence: `python3 etc/dist-axiom-diff.py --check` fails, `bootstrap.wp_proof_dist: unlisted difference from
+  bootstrap.spec: <<< ) ∗ ( ∃ H : http.HttpNet GF , bootNetOk H cfg U ||| >>>`.
+- **Before.** specDist's precondition ends `… srvTermPos γ.cl ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}`.
+- **After.** It ends `… Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) }}`, the
+  conjunct and its comment exactly `bootstrap.spec`'s, so that the gate shows no difference and its allow file is
+  unchanged.
+- **Why a conjunct and not a derivation inside the axiom.** specDist's `bootRTOk` gives, at one `γn`, the other peers'
+  registration `httpProtoAtG a (raftProto (netRh γn))` and `noProxyEnv` (so `bootNetOk`'s `httpProtoAt` and, at
+  `raftHttpNet (netRh γn)`, `membersOk` by `raftHttpNet_membersOk`), but not `http.urlHostOk a` of the other peers'
+  URLs, which `bootNetOk` asks for. The dist callers discharge the conjunct from `bootRTOk` (`addrProto`'s `addrTok`:
+  `Net.addrOk a`, then `addrOk_plainHostPort`), with no new premise.
+- **Strengthens** the axiom's precondition (it assumes less); `bootstrap.wp_proof_dist`'s fingerprint moves (approved
+  in the ruling); no other axiom.
+- **Decision.** Option 1 (coordinator-E #84 7541221981). Option 2 (a `dev` line in the gate's allow file) rejected: its
+  reason is false; `cluster-writers` (`5ab5428967`) does not carry the conjunct (#84 7541220580).
+
 ## 2026-12-08: hNS H7 (d) + F1: theorem A's `hNSF` changes through `NewServer.spec`'s `srvMemberDir`: T4, N2 B2, and the WAL row's lent arm (decided, coordinator-E #84 7533402654, etcd-grove-03 #84 7533420741)
 
 - **Specs/defs.** `NewServer.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean:617`, `"Hdir" ∷ srvMemberDir …`),
@@ -52,14 +74,27 @@ One entry per defect, newest first, in this format:
      `dataLeft0_crash`).
   2. `dbStep_false` is an update at ⊤ with `crashed` beside the row and bbolt's crash premise `hA1`, passed through
      `memberAreas_crashLeft` and `memberFirstCrashF0_law_holds`. **Condition:** `hA1` is discharged inside
-     `EtcdBootCOff`'s proof from the semantics theorem A runs at, not left open. Discharging line: (to be filled in
-     with the line of `EtcdBootCOff.lean` that passes it, `(fun _ _ h => h.1)`, when built).
+     `EtcdBootCOff`'s proof from the semantics theorem A runs at, not left open. Discharging line:
+     `EtcdBootCOff.lean:136` (`memberFirstCrashF0_law_holds _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) …`:
+     `hA1 := fun _ _ h => h.1`, `etcdCQ`'s bbolt conjunct; built at n4b, full VM build).
   3. The `srvKeepAt` pin (piece 2).
   4. `srvKeepFirst_alloc` takes `γc`, `γo`; its `hkr` pins them.
 - **Decision.** Accepted as a reviewed change of theorem A's statement through `hNSF` (coordinator-E #84 7533402654
   (d), (a) F1; etcd-grove-03 #84 7533420741). The no-sign-off condition is withdrawn; the replacement condition is that
   no axiom fingerprint and no `TopLevelRobustness` statement moves through these names.
 
+- **Amendment (l): F1's encoding (n4b, 2026-12-08; decided).** The lend is `inv walLentN (P ∨ dghostVar γl
+  (DFrac.own 1) ())`, with a `Unit` token in place of a cancelable invariant (no new camera; the deployment's functors
+  unchanged), and `walLentN := nroot .@ "srvKeep" .@ "walLent"`, disjoint from `srvKeepN`. Text (plan
+  `notes/n3/h7-composition-plan.md` §3):
+  ```
+  walLentI h γl := (∃ i o, walDirIsI h.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ walCleanI h.dir i))
+                   ∨ dghostVar γl (DFrac.own 1) ()
+  walLentF h γl := dghostVar γl (DFrac.own ½) () ∗ inv walLentN (walLentI h γl)
+  walNoSaveR h blank e := dirDurable h.r ∗
+    if e && blank then walNoSaveF1 h blank else (walNoSaveF0 h blank ∨ ∃ γl, walLentF h γl)
+  ```
+  - **Decision.** Approved, coordinator-E #84 7541023627.
 ## 2026-12-08: hNS H7 N8 rev. 8 (F2): `wal.Discard.spec`'s first update gives `walCleanI dir (ic+1)` (decided, coordinator-E #84 7533402654 (a))
 
 - **Spec.** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean:55-79`), `AU₁`.
@@ -74,6 +109,8 @@ One entry per defect, newest first, in this format:
 - **Strengthens** a proved spec's post (and takes a persistent token callers have: `walNoSaveF0`'s, `Unsaved.spec`'s
   `cl`). No axiom mentions `Discard.spec` (§5).
 - **Decision.** F2 (coordinator-E #84 7533402654 (a)). Alternative F2' (a `walNoSaveF0` arm without `walCleanI`) not taken.
+  The added pre `walCleanI dir ic`: OK (coordinator-E #84 7533990164). Built at `c156c81032` (full build green,
+  `--check`: the approved 37 and the `http.urlHostOk` opaque's removal), merged into H7.
 
 ## 2026-12-08: hNS H7 composition: F3, `[backend.FsNoErrAll]` on `bootstrap.firstK.law`, N7 (decided, coordinator-E #84 7533402654 (a))
 
@@ -361,7 +398,32 @@ One entry per defect, newest first, in this format:
   - The second disjunct holds from the unlink to the `Fsync`, at `blank = true`. N8's flip takes the first, from N3's
     post `x < n'`.
 - **Decision.** Approved with rev. 5 (coordinator-E #84 7505383888: "the H7 specs are approved").
-
+- **Done** (n4b, 2026-12-08, branch `nomode-n3-h7-n4b` a04215dc2b, full VM build green, tier ok, TCB exactly the
+  approved 37): `dbWritesBelow`/`dbUnlinksAbove`/`dbDurOk` in `DbKeep.lean`; `dataDbRow`'s `false` arm is
+  `(⌜dbDurOk js hs n blank⌝ ∗ dbKeepF js hs n blank) ∨ (⌜blank = false⌝ ∗ dbOpenF …)` (the `dbKeepF` arm only,
+  h7-n4-specs:317). Allocation: `memberLeft0`'s snapshot claim gains `hs.ents = []` (a new generation's claim,
+  `namesOf` at an empty log, `DataLeftCrash`), so `dbWritesBelow js hs 0` holds vacuously (`MemberSlotAlloc`); the
+  crash consumer (`dataLeft0_crashG`'s `db` step) drops the conjunct.
+- **Amendment (m): `memberLeft0`'s snapshot claim logs nothing (n4b, 2026-12-08; decided).** The allocation
+  (`MemberSlotAlloc`) needs `dbWritesBelow js hs 0`, which `namesSettled` does not give. Edited before its ruling,
+  against the rule (coordinator-E's process note: a theorem-A statement change waits for a ruling first).
+  - Before (`BootLeftS.lean:134`, at `1fa8f78930`): `⌜hm.cur !! go!"snap" = some (.dir js) ∧ namesSettled js hs⌝`.
+  - After: `⌜hm.cur !! go!"snap" = some (.dir js) ∧ namesSettled js hs ∧ hs.ents = []⌝`.
+  - Reach (theorem A, by unfolding definitions; walk `logs/h7/n4b/walk2.log`):
+    1. `etcd_dist.etcdBootCOff_holds` (`dist/crash/EtcdBootCOff.lean:73`) takes `memberCrash.memberFirstCrashR.law`
+       (`EtcdBootCOff.lean:87`);
+    2. `memberFirstCrashR.law` (`dist/crash/MemberKeepSlot.lean:444`) is stated with `memberKeepRF` (`:446`);
+    3. `memberKeepRF` (`MemberKeepSlot.lean:421`) ends in `▷ etcd_dist.memberGen` (`:428`);
+    4. `memberGen` (`dist/crash/MemberGen.lean:142`) has the disjunct `memberFirstL` (`:145`);
+    5. `memberFirstL` (`MemberGen.lean:108`) holds `wal.bootResLeftD0 cfg` (`:112`);
+    6. `wal.bootResLeftD0` (`etcdserver/BootLeftS.lean:301`) holds `memberAreasLeft0` (`:302`);
+    7. `memberAreasLeft0` (`BootLeftS.lean:294`) holds `dataAreaLeftA0` in each case (`:296-298`);
+    8. `dataAreaLeftA0` (`BootLeftS.lean:285`) holds `dataLeft0` (`:290`);
+    9. `dataLeft0` (`BootLeftS.lean:138`) holds `memberLeft0` (`:142`).
+    `clusterStartDCC` reaches it through `memberPcD → memberPc → memberGen` and the same links 4-9. No
+    `TopLevelRobustness` statement reaches it; no axiom fingerprint moves (TCB: the approved 37).
+  - Producers: every `memberLeft0` is built from `namesOf` at an empty log (`DataLeftCrash`), so the fact is free.
+  - **Decision.** Approved, coordinator-E #84 7541023627.
 ## 2026-12-08: hNS H7 N6 rev. 5: `walCreateEnd` without `b` (pre and post `emp`); `wal.Create.specFresh` deleted in H7's change, `WalTester`'s `Boot` on the canonical spec (proposed, after coordinator-E #84 7505085606; awaiting OK)
 
 - **Spec.**

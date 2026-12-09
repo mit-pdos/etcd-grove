@@ -159,10 +159,13 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
       letI := X.ext; letI := X.semOk; letI := X.has
       -- (hNS H4, 2026-12-07) the key also pins raft's names, the WAL area `a` and the snapshot hook `sd`;
       -- (hNS H4 (4b), 2026-12-08; G7 (A)) and raft's arm `x`, the vacancy's
-      iprop(∃ (γd γc γi : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames),
-        ⌜kr = srvKeyF ρ γ γc γi a sd x ∧ γ.snapLoc id = some γd⌝ ∗
+      iprop(∃ (γd γc γi γo : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames),
+        ⌜kr = srvKeyF ρ γ γc γi γo a sd x ∧ γ.snapLoc id = some γd⌝ ∗
         -- (hNS H3, 2026-12-07) T3's one-shots, pending, their names the key's (allocated with the slot)
         dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ dghostVar γi (DFrac.own 1) false ∗
+        -- (hNS H7, N4 T4 rev. 2, 2026-12-08) the backend open's crashed-side token, its name the key's (allocated
+        -- with the slot; `bootstrapContractK`'s `token γt` at `γt = kp.γo`)
+        token γo ∗
         ((walAreaFreshK (srvWalDirOf dd) ∗ dataAreaLeftK dd false) ∨
          (walAreaBlankK (srvWalDirOf dd) ∗ dataAreaLeftK dd true) ∨
          (walAreaUnnamedK (srvWalDirOf dd) ∗ dataAreaLeftK dd false)) ∗ nodeVacantA γ.cl id x ∗

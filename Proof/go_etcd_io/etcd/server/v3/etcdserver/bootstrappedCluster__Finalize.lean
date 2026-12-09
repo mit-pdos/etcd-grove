@@ -64,7 +64,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     (hV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG))
     (hDFM : bootstrappedCluster.databaseFileMissing.spec (GF := GF) (hG := hG)) :
     bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG) := by
-  intro cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw id cid mem' Hf Hr Hbe Hm Hmr Hcl
+  intro cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw id cid mem' tg Hf Hr Hbe Hm Hmr Hcl
   cases Hhw : bw.haveWAL'
   · -- a first start
     obtain ⟨Hok, HiOk, Hid⟩ := Hf Hhw
@@ -135,7 +135,6 @@ theorem bootstrappedCluster.Finalize.wp_proof
         mbl ↦□ (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #d.be : GoInterface) : IProp GF) $$ []
     · rw [← Hbe]; iexact Hmblb
-    iunfold backend.newPostK at Hnew
     iunfold backend.newPostKM at Hnew
     icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok⟩
     iunfold bootLeft at HK
@@ -353,7 +352,6 @@ theorem bootstrappedCluster.Finalize.wp_proof
         mbl ↦□ (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #d.be : GoInterface) : IProp GF) $$ []
     · rw [← Hbe]; iexact Hmblb
-    iunfold backend.newPostK at Hnew
     iunfold backend.newPostKM at Hnew
     icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok⟩
     iunfold bootLeft at HK

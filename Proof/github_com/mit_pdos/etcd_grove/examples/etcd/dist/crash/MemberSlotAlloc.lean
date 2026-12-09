@@ -106,9 +106,10 @@ the keep slot**: the callee's side (`dataLeftK`: half of each nested claim, the 
 halves, `dataSubClaims`), whose histories are in the crash-stable shape at the bound `0` (`dataLeftH`): settled claims
 leave their current names at every crash, and those are `dataLeft`'s. -/
 theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
-    (blank : Bool) (hsd : namesSettled jd hd) (E : CoPset) :
+    (blank : Bool) (γc γo : GName) (hsd : namesSettled jd hd) (E : CoPset) :
     dataLeft0 (GF := GF) hd blank ⊢ |={E}=> dataLeftK hd blank ∗
-      ∃ ms : DataSub, ⌜dataLeftH jd hd ms 0 blank⌝ ∗ dataSubClaims (1 : Qp).half ms ∗ dataDbRow false ms 0 blank := by
+      ∃ ms : DataSub, ⌜dataLeftH jd (.whole hd) ms 0 blank⌝ ∗ dataSubClaims (1 : Qp).half ms ∗
+        dataDbRow false ms 0 blank γc γo := by
   unfold dataLeft0 dataLeftK
   iintro ⟨%hn, Ht, Hm⟩
   icases touchLeft_touchP hd $$ Ht with ⟨Ht, %ht⟩
@@ -123,7 +124,7 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
     isplitr
     · ipureintro
       intro K _
-      have e1 : hd.valAfter jd K = fun b => hd.cur !! b := funext (hsd K)
+      have e1 : (DirCl.whole hd).val jd K = fun b => hd.cur !! b := funext (hsd K)
       unfold dataLeftP; rw [e1]
       exact ⟨hn, ht, .inl hm0⟩
     isplitr
@@ -146,24 +147,24 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
         isplitr
         · ipureintro; exact hn2
         ileft; ipureintro; exact hs0
-      iexists some (jm, hm, none)
+      iexists some (jm, .whole hm, none)
       isplitr
       · ipureintro
         intro K _
-        have e1 : hd.valAfter jd K = fun b => hd.cur !! b := funext (hsd K)
-        have e2 : hm.valAfter jm K = fun b => hm.cur !! b := funext (hjm.2 K)
+        have e1 : (DirCl.whole hd).val jd K = fun b => hd.cur !! b := funext (hsd K)
+        have e2 : (DirCl.whole hm).val jm K = fun b => hm.cur !! b := funext (hjm.2 K)
         unfold dataLeftP; rw [e1]
-        refine ⟨hn, ht, .inr ⟨jm, hm, none, rfl, hjm.1, ?_⟩⟩
+        refine ⟨hn, ht, .inr ⟨jm, .whole hm, none, rfl, hjm.1, ?_⟩⟩
         rw [e2]
         exact ⟨hn2, ht2, .inl hs0⟩
       isplitl [Hn2]
-      · unfold dataSubClaims; iexact Hn2
+      · simp only [dataSubClaims]; unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hn2
       simp only [dataDbRow]; ipureintro; trivial
     · icases osNames_halves js _ hs $$ Hsn with ⟨Hs1, Hs2⟩
       icases snapLeft_pure js hs blank $$ Hsl with ⟨Hsl, %hsp⟩
       -- (B4 S14) `db`'s file into the slot's `db` row
       icases snapLeft_splitDb js hs blank $$ Hsl with ⟨Hsl, Hdb⟩
-      imod dbKeepF_alloc (G := hG.goose_globalGS) hG.goose_localGS js hs blank hjs.2 E $$ Hdb with Hrow
+      imod dbKeepF_alloc (G := hG.goose_globalGS) hG.goose_localGS js hs blank hjs.2.1 E $$ Hdb with Hrow
       imodintro
       isplitl [Ht Hn1 Ht2 Hs1 Hsl]
       · iframe Ht; isplitr
@@ -176,16 +177,16 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
         · ipureintro; exact hn2
         iright; iexists js, hs; iframe Hs1 Hsl
         ipureintro; exact hjs.1
-      iexists some (jm, hm, some (js, hs))
+      iexists some (jm, .whole hm, some (js, hs))
       isplitr
       · ipureintro
         intro K _
-        have e1 : hd.valAfter jd K = fun b => hd.cur !! b := funext (hsd K)
-        have e2 : hm.valAfter jm K = fun b => hm.cur !! b := funext (hjm.2 K)
-        have e3 : ∀ b, hs.valAfter js K b = hs.cur !! b := hjs.2 K
+        have e1 : (DirCl.whole hd).val jd K = fun b => hd.cur !! b := funext (hsd K)
+        have e2 : (DirCl.whole hm).val jm K = fun b => hm.cur !! b := funext (hjm.2 K)
+        have e3 : ∀ b, hs.valAfter js K b = hs.cur !! b := hjs.2.1 K
         obtain ⟨hn3, ht3, hdb, hnd⟩ := hsp
         unfold dataLeftP; rw [e1]
-        refine ⟨hn, ht, .inr ⟨jm, hm, some (js, hs), rfl, hjm.1, ?_⟩⟩
+        refine ⟨hn, ht, .inr ⟨jm, .whole hm, some (js, hs), rfl, hjm.1, ?_⟩⟩
         rw [e2]
         refine ⟨hn2, ht2, .inr ⟨js, hs, rfl, hjs.1, ?_, ?_, ?_, fun b J' hb => hnd b K J' hb⟩⟩
         · intro b hb; rw [e3] at hb; exact hn3 b hb
@@ -193,11 +194,12 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
           rw [e3']; exact ht3
         · rw [e3]; exact hdb
       isplitl [Hn2 Hs2]
-      · iapply (show iprop(Fs.osNames jm (.except []) (DFrac.own (1 : Qp).half) hm ∗
-            Fs.osNames js (.except []) (DFrac.own (1 : Qp).half) hs) ⊢
-            dataSubClaims (GF := GF) (1 : Qp).half (some (jm, hm, some (js, hs))) from by simp only [dataSubClaims]; try exact BI.entails_refl)
-        iframe Hn2 Hs2
-      simp only [dataDbRow]; iexact Hrow
+      · simp only [dataSubClaims]
+        isplitl [Hn2]
+        · unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hn2
+        · iexact Hs2
+      simp only [dataDbRow]; ileft; iframe Hrow
+      ipureintro; left; intro xe hxe; rw [hjs.2.2] at hxe; cases hxe
 
 /-- **The WAL's slot over a first start's settled leftovers, the slot's rows split out** (B4 S3, 2026-12-04; until
 then `wal_bootResLeftD_splitK`, from the fresh areas `wal.bootRes`; B4 S10: from the settled `wal.bootResLeftD0`,
@@ -207,12 +209,12 @@ the WAL area's instances with half of each claim, but the area's crash token) an
 witness `h` over the area whose other names are arbitrary, the no-save row (`walNoSaveR h blank false`: `walNoSaveF0`) and the data row
 (`dataKeepF h dd blank`: the other halves, at the bound `0`), `blank` false in case (A), true in case (B) (B4 S17: the
 row's WAL named, `walNamed`), false in case (C) (B4 S17: the row's unnamed arm, `walAreaUnnamedK`). -/
-theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (E : CoPset) :
+theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γc γo : GName) (E : CoPset) :
     wal.bootResLeftD0 (GF := GF) cfg ⊢ |={E}=>
       wal.bootResLeftK cfg ∗
         ∃ (h : WalH GF) (blank : Bool), ⌜h.dir = srvWalDirOf cfg.DataDir' ∧ WalFs.InArea h.r h.dir go!"wal" ∧
           cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R⌝ ∗ srvWalKeep h ∗ walNoSaveR h blank false ∗
-          dataKeepF h cfg.DataDir' blank false := by
+          dataKeepF h cfg.DataDir' blank false γc γo := by
   iintro Hb
   iunfold wal.bootResLeftD0 at Hb
   icases Hb with ⟨%hw, Ha⟩
@@ -226,7 +228,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     letI := a.ext; letI := a.semOk; letI := a.has
     icases Hd with ⟨#Hosi, #Hsh, #Habv, Hdp, Hdcp, Hdn, Hdl⟩
     icases osNames_halves jd _ nh $$ Hdn with ⟨Hdn1, Hdn2⟩
-    imod dataLeft0_splitK jd nh false hd.2.2.2.2 E $$ Hdl with ⟨Hdl, %ms, %hms, Hms, Hrow⟩
+    imod dataLeft0_splitK jd nh false γc γo hd.2.2.2.2 E $$ Hdl with ⟨Hdl, %ms, %hms, Hms, Hrow⟩
     imod Fs.osCommitLb_zero (GF := GF) (L := hG.goose_localGS) with Hc0
     imodintro
     iunfold wal.bootResLeftK
@@ -276,10 +278,12 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         ileft; ipureintro; exact ⟨rfl, rfl⟩
       · -- (B4 S10) the data row: the other halves, settled, at the bound `0`
         iunfold dataKeepF
-        iexists jd, nh, ms, 0
+        iexists jd, .whole nh, ms, 0
         simp only [dataSubRow_false]
-        iframe Hdn2 Hms Hc0 Hrow
-        ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
+        iframe Hms Hc0 Hrow
+        isplitr
+        · ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
+        unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hdn2
   · -- (B) the WAL area holding a blank WAL
     iunfold walAreaBlankA at Hf
     icases Hf with ⟨%hf, ⟨#Hok, #Hdur, Hp, Hres, Hcp, Hct⟩, %wid, %wcid, Hfl⟩
@@ -289,7 +293,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     letI := a.ext; letI := a.semOk; letI := a.has
     icases Hd with ⟨#Hosi, #Hsh, #Habv, Hdp, Hdcp, Hdn, Hdl⟩
     icases osNames_halves jd _ nh $$ Hdn with ⟨Hdn1, Hdn2⟩
-    imod dataLeft0_splitK jd nh true hd.2.2.2.2 E $$ Hdl with ⟨Hdl, %ms, %hms, Hms, Hrow⟩
+    imod dataLeft0_splitK jd nh true γc γo hd.2.2.2.2 E $$ Hdl with ⟨Hdl, %ms, %hms, Hms, Hrow⟩
     imod Fs.osCommitLb_zero (GF := GF) (L := hG.goose_localGS) with Hc0
     imodintro
     iunfold wal.bootResLeftK
@@ -345,10 +349,12 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         iexact Hwn
       · -- (B4 S10) the data row: the other halves, settled, at the bound `0`
         iunfold dataKeepF
-        iexists jd, nh, ms, 0
+        iexists jd, .whole nh, ms, 0
         simp only [dataSubRow_false]
-        iframe Hdn2 Hms Hc0 Hrow
-        ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
+        iframe Hms Hc0 Hrow
+        isplitr
+        · ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
+        unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hdn2
   · -- (C) (B4 S17) the WAL area holding a blank WAL whose name may not be durable
     iunfold walAreaUnnamedA at Hf
     icases Hf with ⟨%hf, ⟨#Hok, #Hdur, Hp, Hres, Hcp, Hct⟩, %wid, %wcid, %wi, %wd, Hwd, Hu, Hc, %hwd, #Ht⟩
@@ -357,7 +363,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     letI := a.ext; letI := a.semOk; letI := a.has
     icases Hd with ⟨#Hosi, #Hsh, #Habv, Hdp, Hdcp, Hdn, Hdl⟩
     icases osNames_halves jd _ nh $$ Hdn with ⟨Hdn1, Hdn2⟩
-    imod dataLeft0_splitK jd nh false hd.2.2.2.2 E $$ Hdl with ⟨Hdl, %ms, %hms, Hms, Hrow⟩
+    imod dataLeft0_splitK jd nh false γc γo hd.2.2.2.2 E $$ Hdl with ⟨Hdl, %ms, %hms, Hms, Hrow⟩
     imod Fs.osCommitLb_zero (GF := GF) (L := hG.goose_localGS) with Hc0
     imodintro
     iunfold wal.bootResLeftK
@@ -413,18 +419,20 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         ipureintro; rfl
       · -- the data row: the other halves, settled, at the bound `0`
         iunfold dataKeepF
-        iexists jd, nh, ms, 0
+        iexists jd, .whole nh, ms, 0
         simp only [dataSubRow_false]
-        iframe Hdn2 Hms Hc0 Hrow
-        ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
+        iframe Hms Hc0 Hrow
+        isplitr
+        · ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
+        unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hdn2
 
 /-- **A first start's keep slot** (P4's fresh boot, before `NewServer`): from the slot's two credits, the WAL's
 slot over a first start's leftovers (B4 S3), raft's initial durable state and vacancy and the snapshot directory's empty map, the law's rows (the
 WAL's `wal.bootResLeftK`, the armed vacancy `nodeVacantA`), the slot at `.first false false false` with half of its
 phase, and the slot's crash token (the crash handler's: `memberKeepS_of_srvKeepInv`). -/
 theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
-    (γd : GName) (Kb Kbc : SrvKN GF → IProp GF) (kr : WalA GF → CrashNames → SrvKeepKey GF)
-    (hkr : ∀ a x ph k, kr a x ph k → k.h.toWalA = a ∧ k.νk.x = x) (E : CoPset) :
+    (γd : GName) (Kb Kbc : SrvKN GF → IProp GF) (kr : WalA GF → CrashNames → SrvKeepKey GF) (γc γo : GName)
+    (hkr : ∀ a x ph k, kr a x ph k → k.h.toWalA = a ∧ k.νk.x = x ∧ k.γc = γc ∧ k.γo = γo) (E : CoPset) :
     £ 2 ∗ wal.bootResLeftD0 (GF := GF) cfg ∗ raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id ∗
       ghostMapAuth γd 1 (∅ : GMap w64 Unit) ⊢ |={E}=>
       wal.bootResLeftK cfg ∗
@@ -435,7 +443,7 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
           RaftState.init Kb Kbc (kr a x) γph γt hG.goose_localGS ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗ token (GF := GF) γt := by
   iintro ⟨Hlc, Hb, Hrs, Hv, Hm⟩
-  imod wal_bootResLeftD_splitK (GF := GF) cfg E $$ Hb with ⟨Hb, %h, %blank, %hdir, Hwk, Hns, Hdk⟩
+  imod wal_bootResLeftD_splitK (GF := GF) cfg γc γo E $$ Hb with ⟨Hb, %h, %blank, %hdir, Hwk, Hns, Hdk⟩
   imod nodeVacant_arm γ.cl id E $$ Hv with ⟨%x, Hva, Hct⟩
   imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc
     (kr h.toWalA x) hG.goose_localGS (.first false false false) E $$ Hlc [Hwk Hns Hdk Hrs Hct Hm]
@@ -444,12 +452,14 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     isplitr
     · ipureintro; simp
     iexists h, blank
-    iframe Hwk Hns Hdk Hrs Hm
+    iframe Hwk Hns Hrs Hm
     isplitr
     · ipureintro
       obtain ⟨h1, h2, h3, h4, h5⟩ := hdir
       exact ⟨h1, h2, h3, h4, h5, fun k ph hk => (hkr _ _ ph k hk).1⟩
-    iexists x; iframe Hct; ipureintro; exact fun k ph hk => (hkr _ _ ph k hk).2
+    isplitl [Hdk]
+    · iexists γc, γo; iframe Hdk; ipureintro; exact fun k ph hk => (hkr _ _ ph k hk).2.2
+    iexists x; iframe Hct; ipureintro; exact fun k ph hk => (hkr _ _ ph k hk).2.1
   imodintro
   iframe Hb
   iexists x, γph, γt, h.toWalA

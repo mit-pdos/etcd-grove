@@ -112,6 +112,60 @@ theorem roots_snd_inj {R : List (GoString × Ino)} (h : (R.map (·.2)).Nodup) {a
 
 end pure
 
+/-! ## The opened `db` row at a crash (hNS H7, N4 T4 rev. 2) -/
+
+section openCrash
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [lctx : GoLocalContext] [go.BasicIntoValInj] [sem : go.Semantics]
+
+/-- (hNS H7, N4 T4 rev. 2, 2026-12-08; etcd-grove-03 #84 7515997593) **The opened `db` row's crash law** (`dbKeepF_crash`'s
+sibling, an update needing `crashed`): a crash keeping the claim's entries below the bound, whose tree names `db` the
+file `i` (so `i` is the record's inode, by `pendNamed`), leaves `dbLeftK i false`: the record's crash law
+(`bkRecTok_crash`) gives bbolt's crash record or the durable file `Close` left, with the payload; the crash
+(`backend.dbCrash`, over bbolt's crash premise `hQ`, or `fileHoldsMDurC_crash`) the file at one of the record's data;
+the law (O4) with the row's pending `γc` the leftover. -/
+theorem dbOpenF_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
+    (L L' : GooseLocalGS GF) [semL : @go.Semantics _ L.goose_go_local_context _]
+    [bsemL : @go_etcd_io.etcd.server.v3.storage.backend.Assumptions _ _ L.goose_go_local_context _] (Dx : List Ino) (V' : Hist) (js : Ino) (hs : NamesH) (n : Nat) (γc γo : GName)
+    (K : Nat → Prop) (i : Ino) (hK : ∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y)
+    (hent : V'.now.entry js go!"db" = some (.file i)) (hf : hs.valAfter js K go!"db" = some (.file i))
+    (hi : i ∉ Dx) :
+    ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dx true V' -∗
+      dbOpenF (hG := ⟨G, L⟩) js hs n γc γo -∗ crashed (hC := L.goose_crashGS) ={⊤}=∗
+      dbLeftK (hG := ⟨G, L'⟩) i false ∗ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i :: Dx) true V' := by
+  iintro Hr Hk #Hcr
+  iunfold dbOpenF at Hk
+  icases Hk with ⟨%i0, %D, %KB, %hp, Hrec, Hlc1, Hlc2, Hc, Hlaw⟩
+  obtain ⟨hfs, hpn⟩ := hp
+  iunfold srvOpenLeftLaw at Hlaw
+  have hii : i0 = i := by
+    rcases hpn K hK with h | h <;> rw [hf] at h
+    · cases h
+    · cases h; rfl
+  subst hii
+  imod backend.bkRecTok_crash (hG := ⟨G, L⟩) i0 D KB γo $$ [Hrec Hlc1 Hlc2] with Hb
+  · iframe Hrec Hcr Hlc1 Hlc2
+  icases Hb with (⟨%γd, %Dl, %Dn, Hrec, HK⟩ | ⟨%Dl, %Dn, Hfd, HK⟩)
+  · imod backend.dbCrash Q L L' γd i0 Dl Dn hQ Dx hi V' ⟨js, hent⟩ ⊤ $$ Hrec Hcr Hr with ⟨%D', %hD', Hf', Hr⟩
+    imodintro
+    iframe Hr
+    iapply Hlaw $$ %L' %i0 %Dl %Dn %D' %hD' HK Hc Hf'
+  · obtain ⟨⟨Sc, okc, hasc, nec⟩, -⟩ := hfs
+    have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
+    subst hSc
+    have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+    isimp only [backend.dbFileDurC, backend.onFs_some hfs'] at Hfd
+    icases bbolt.fileHoldsMDurC_crash Q L L' Dx true V' i0 hi ⟨js, go!"db", hent⟩ Dn $$ Hr Hfd with ⟨Hf', Hr⟩
+    imodintro
+    iframe Hr
+    iapply Hlaw $$ %L' %i0 %Dl %Dn %Dn %(Or.inr rfl) HK Hc
+    unfold bbolt.fileHoldsMDurCI
+    ileft; iexact Hf'
+
+end openCrash
+
 /-! ## Claims as a list -/
 
 section claims
@@ -119,38 +173,83 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
-/-- The slot's halves of the data directory's claims, as `crashRest_region'` takes them. -/
-def dataCl (jd : Ino) (hd : NamesH) : DataSub → List (Claim × DFrac)
-  | none => [((jd, .except [], hd), DFrac.own (1 : Qp).half)]
-  | some (jm, hm, none) => [((jd, .except [], hd), DFrac.own (1 : Qp).half),
-      ((jm, .except [], hm), DFrac.own (1 : Qp).half)]
-  | some (jm, hm, some (js, hs)) => [((jd, .except [], hd), DFrac.own (1 : Qp).half),
-      ((jm, .except [], hm), DFrac.own (1 : Qp).half), ((js, .except [], hs), DFrac.own (1 : Qp).half)]
+/-- (hNS H7, N2 B2) **A directory's claims at one half**, as `crashRest_region'` takes them. -/
+def dirClL (j : Ino) (c : DirCl) : List (Claim × DFrac) :=
+  (c.claims j).map (fun p => ((j, p.1, p.2), DFrac.own (1 : Qp).half))
 
-theorem dataCl_hs (jd : Ino) (hd : NamesH) (ms : DataSub) :
-    ((dataCl jd hd ms).map (·.1)).map (·.2.2) = dataHs hd ms := by
-  rcases ms with _ | ⟨jm, hm, _ | ⟨js, hs⟩⟩ <;> rfl
+theorem dirClL_hs (j : Ino) (c : DirCl) : ((dirClL j c).map (·.1)).map (·.2.2) = c.hs := by
+  cases c <;> rfl
 
-theorem dataCl_claims (L : GooseLocalGS GF) (jd : Ino) (hd : NamesH) (ms : DataSub) :
-    osNames (L := L) jd (.except []) (DFrac.own (1 : Qp).half) hd ∗
-      dataSubClaims (hG := ⟨G, L⟩) (1 : Qp).half ms ⊢ osClaims L (dataCl jd hd ms) := by
-  rcases ms with _ | ⟨jm, hm, _ | ⟨js, hs⟩⟩
+theorem dirClL_claims (L : GooseLocalGS GF) (j : Ino) (c : DirCl) :
+    DirCl.own (hG := ⟨G, L⟩) j (1 : Qp).half c ⊢ osClaims L (dirClL j c) := by
+  cases c <;> exact .rfl
+
+theorem osClaims_append (L : GooseLocalGS GF) (l1 l2 : List (Claim × DFrac)) :
+    osClaims L (l1 ++ l2) ⊣⊢ osClaims L l1 ∗ osClaims L l2 := by
+  unfold osClaims; exact BigSepL.bigSepL_append
+
+/-- (hNS H7, N2 B2) **The entries a crash keeps of a directory's claims**: when the crash found every claim of a list
+holding `dirClL j c` at its history after the kept set `K` (`RegionCrashed`'s), the directory's names are `c.val`. -/
+theorem dirClL_val (ent : Ino → GoString → Option Node) (j : Ino) (c : DirCl) (K : Nat → Prop)
+    (cl : List (Claim × DFrac)) (hsub : ∀ x ∈ dirClL j c, x ∈ cl)
+    (h3 : ∀ c' ∈ cl.map (·.1), ∀ b, c'.2.1.Mem b → ent c'.1 b = c'.2.2.valAfter c'.1 K b) :
+    ∀ b, ent j b = c.val j K b := by
+  intro b
+  cases c with
+  | whole h =>
+    exact h3 (j, .except [], h)
+      (List.mem_map.2 ⟨_, hsub ((j, .except [], h), DFrac.own (1 : Qp).half) (by simp [dirClL, DirCl.claims]), rfl⟩) b
+      (by simp [NameSet.Mem])
+  | split x h1 h2 =>
+    by_cases hb : b = x
+    · subst hb
+      simp only [DirCl.val, if_pos rfl]
+      exact h3 (j, .only [b], h1)
+        (List.mem_map.2 ⟨_, hsub ((j, .only [b], h1), DFrac.own (1 : Qp).half) (by simp [dirClL, DirCl.claims]), rfl⟩) b
+        (by simp [NameSet.Mem])
+    · simp only [DirCl.val, if_neg hb]
+      exact h3 (j, .except [x], h2)
+        (List.mem_map.2 ⟨_, hsub ((j, .except [x], h2), DFrac.own (1 : Qp).half) (by simp [dirClL, DirCl.claims]), rfl⟩) b
+        (by simp [NameSet.Mem, hb])
+
+/-- The slot's halves of the data directory's claims, as `crashRest_region'` takes them. (hNS H7, N2 B2) The data and
+member directories' as `DirCl`s (`dirClL`). -/
+def dataCl (jd : Ino) (cd : DirCl) : DataSub → List (Claim × DFrac)
+  | none => dirClL jd cd
+  | some (jm, cm, none) => dirClL jd cd ++ dirClL jm cm
+  | some (jm, cm, some (js, hs)) => dirClL jd cd ++ dirClL jm cm ++ [((js, .except [], hs), DFrac.own (1 : Qp).half)]
+
+theorem dataCl_hs (jd : Ino) (cd : DirCl) (ms : DataSub) :
+    ((dataCl jd cd ms).map (·.1)).map (·.2.2) = dataHs cd ms := by
+  rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩ <;>
+    simp only [dataCl, dataHs, List.map_append, dirClL_hs] <;> rfl
+
+theorem dataCl_claims (L : GooseLocalGS GF) (jd : Ino) (cd : DirCl) (ms : DataSub) :
+    DirCl.own (hG := ⟨G, L⟩) jd (1 : Qp).half cd ∗
+      dataSubClaims (hG := ⟨G, L⟩) (1 : Qp).half ms ⊢ osClaims L (dataCl jd cd ms) := by
+  rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
   · iintro ⟨H1, -⟩
-    unfold osClaims dataCl
-    simp only [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
-    iframe H1
-    iapply BigSepL.bigSepL_nil.2; iempintro
+    unfold dataCl
+    iapply dirClL_claims; iexact H1
   · iintro ⟨H1, H2⟩
-    unfold osClaims dataCl dataSubClaims
-    simp only [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
-    iframe H1 H2
-    iapply BigSepL.bigSepL_nil.2; iempintro
+    unfold dataCl dataSubClaims
+    iapply (osClaims_append L _ _).2
+    isplitl [H1]
+    · iapply dirClL_claims; iexact H1
+    · iapply dirClL_claims; iexact H2
   · iintro ⟨H1, H2⟩
-    unfold osClaims dataCl dataSubClaims
-    simp only [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
+    unfold dataCl dataSubClaims
     icases H2 with ⟨H2, H3⟩
-    iframe H1 H2 H3
-    iapply BigSepL.bigSepL_nil.2; iempintro
+    iapply (osClaims_append L _ _).2
+    isplitl [H1 H2]
+    · iapply (osClaims_append L _ _).2
+      isplitl [H1]
+      · iapply dirClL_claims; iexact H1
+      · iapply dirClL_claims; iexact H2
+    · unfold osClaims
+      simp only [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
+      iframe H3
+      iapply BigSepL.bigSepL_nil.2; iempintro
 
 /-- A file of the new generation taken from the crash rest without the old generation's resources: the new
 generation's start resources of what the crash kept (named files are kept). -/
@@ -209,10 +308,6 @@ theorem bigSepL_take {Φ : Ino → IProp GF} {l : List Ino} {x : Ino} (hx : x �
     ([∗list] j ∈ l, Φ j) ⊢ Φ x ∗ [∗list] j ∈ l.erase x, Φ j :=
   (BigSepL.bigSepL_perm (List.perm_cons_erase hx)).1.trans BigSepL.bigSepL_cons.1
 
-theorem dataCl_names (jd : Ino) (hd : NamesH) (ms : DataSub) :
-    ∀ c ∈ (dataCl jd hd ms).map (·.1), c.2.1 = .except [] := by
-  rcases ms with _ | ⟨jm, hm, _ | ⟨js, hs⟩⟩ <;> simp [dataCl]
-
 /-- **Another root's call permission**, out of what the WAL area's crash boot gives back. -/
 theorem permRest_take (L : GooseLocalGS GF) (R : Roots) (r d : GoString) (jd : Ino) (hR : RootsOk R)
     (hd : (d, jd) ∈ R) (hne : d ≠ r) :
@@ -234,33 +329,45 @@ theorem permRest_take (L : GooseLocalGS GF) (R : Roots) (r d : GoString) (jd : I
 
 /-- (hF0e S3, 2026-12-06) **The slot's halves of the data directory's claims at the backend flag `e`** (`dataSubRow`'s):
 `dataCl`, but from the backend's move on (`e = true`) the snapshot directory's claim leaves out the name `db`. -/
-def dataClE (e : Bool) (jd : Ino) (hd : NamesH) (ms : DataSub) : List (Claim × DFrac) :=
+def dataClE (e : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) : List (Claim × DFrac) :=
   match e with
-  | false => dataCl jd hd ms
+  | false => dataCl jd cd ms
   | true =>
     match ms with
-    | some (jm, hm, some (js, hs)) => [((jd, .except [], hd), DFrac.own (1 : Qp).half),
-        ((jm, .except [], hm), DFrac.own (1 : Qp).half), ((js, .except [go!"db"], hs), DFrac.own (1 : Qp).half)]
-    | _ => dataCl jd hd ms
+    | some (jm, cm, some (js, hs)) => dirClL jd cd ++ dirClL jm cm ++
+        [((js, .except [go!"db"], hs), DFrac.own (1 : Qp).half)]
+    | _ => dataCl jd cd ms
 
-theorem dataClE_hs (e : Bool) (jd : Ino) (hd : NamesH) (ms : DataSub) :
-    ((dataClE e jd hd ms).map (·.1)).map (·.2.2) = dataHs hd ms := by
-  cases e <;> rcases ms with _ | ⟨jm, hm, _ | ⟨js, hs⟩⟩ <;> rfl
-
-theorem dataClE_claims (L : GooseLocalGS GF) (e : Bool) (jd : Ino) (hd : NamesH) (ms : DataSub) :
-    osNames (L := L) jd (.except []) (DFrac.own (1 : Qp).half) hd ∗
-      dataSubRow (hG := ⟨G, L⟩) e (1 : Qp).half ms ⊢ osClaims L (dataClE e jd hd ms) := by
+theorem dataClE_hs (e : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) :
+    ((dataClE e jd cd ms).map (·.1)).map (·.2.2) = dataHs cd ms := by
   cases e
-  · exact dataCl_claims L jd hd ms
-  rcases ms with _ | ⟨jm, hm, _ | ⟨js, hs⟩⟩
-  · exact dataCl_claims L jd hd none
-  · exact dataCl_claims L jd hd (some (jm, hm, none))
+  · exact dataCl_hs jd cd ms
+  rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
+  · exact dataCl_hs jd cd none
+  · exact dataCl_hs jd cd (some (jm, cm, none))
+  · simp only [dataClE, dataHs, List.map_append, dirClL_hs]; rfl
+
+theorem dataClE_claims (L : GooseLocalGS GF) (e : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) :
+    DirCl.own (hG := ⟨G, L⟩) jd (1 : Qp).half cd ∗
+      dataSubRow (hG := ⟨G, L⟩) e (1 : Qp).half ms ⊢ osClaims L (dataClE e jd cd ms) := by
+  cases e
+  · exact dataCl_claims L jd cd ms
+  rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
+  · exact dataCl_claims L jd cd none
+  · exact dataCl_claims L jd cd (some (jm, cm, none))
   · iintro ⟨H1, H2⟩
-    unfold osClaims dataClE dataSubRow
-    simp only [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
+    unfold dataClE dataSubRow
     icases H2 with ⟨H2, H3⟩
-    iframe H1 H2 H3
-    iapply BigSepL.bigSepL_nil.2; iempintro
+    iapply (osClaims_append L _ _).2
+    isplitl [H1 H2]
+    · iapply (osClaims_append L _ _).2
+      isplitl [H1]
+      · iapply dirClL_claims; iexact H1
+      · iapply dirClL_claims; iexact H2
+    · unfold osClaims
+      simp only [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
+      iframe H3
+      iapply BigSepL.bigSepL_nil.2; iempintro
 
 /-- Two roots of one name are one (`RootsOk`'s distinct names). -/
 theorem roots_fst_inj {R : List (GoString × Ino)} (h : (R.map (·.1)).Nodup) {a : GoString} {j j' : Ino}
@@ -288,7 +395,7 @@ move, the crashed `db` as `hs` has it), from `P` and the crash rest with the pro
 none of them nor of `D` the crashed `db`): `db` at the new generation (`dbLeftAt`), with its file taken. -/
 def DbStep (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (E : CoPset) (jd : Ino)
     (ms : DataSub) (n : Nat) (e blank : Bool) (P : IProp GF) (D : List Ino) : Prop :=
-  ∀ (jm js : Ino) (hm hs : NamesH) (K : Nat → Prop) (Dt : List Ino),
+  ∀ (jm js : Ino) (hm : DirCl) (hs : NamesH) (K : Nat → Prop) (Dt : List Ino),
     ms = some (jm, hm, some (js, hs)) → (∀ y x X, (y, x, X) ∈ hs.ents → y < n → K y) →
     V'.now.entry jd go!"member" = some (.dir jm) → V'.now.entry jm go!"snap" = some (.dir js) →
     (e = false → V'.now.entry js go!"db" = hs.valAfter js K go!"db") →
@@ -313,14 +420,14 @@ without `db`), and the `db` name given by the step `hstep` from the row `P` (bef
 `dbStep_false`; from it on, the backend's crash, already taken). The files `D` taken before: no probe under the data
 directory, and before the backend's move nothing under it. -/
 theorem dataLeft0_crashG (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (V' : Hist)
-    (R : Roots) (r rd : GoString) (jr jd : Ino) (hd : NamesH) (ms : DataSub) (n : Nat) (e blank : Bool)
+    (R : Roots) (r rd : GoString) (jr jd : Ino) (hd : DirCl) (ms : DataSub) (n : Nat) (e blank : Bool)
     (P : IProp GF) (E : CoPset) (hE : ↑osShN ⊆ E) (hV2 : V'.2 = []) (hw : TreeWf R V'.now) (hr : (r, jr) ∈ R)
     (hrd : (rd, jd) ∈ R) (hne : jd ≠ jr) (hH : dataLeftH jd hd ms n blank)
     (hD : ∀ i ∈ D, ∀ j b, WalFs.TDesc V'.now jd j → (b ≠ go!"db" ∨ e = false) →
       V'.now.entry j b ≠ some (.file i))
     (hstep : DbStep Q L L' V' E jd ms n e blank P D) :
     ⊢ osSharedInv (L := L) R -∗ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D true V' -∗
-      osNames (L := L) jd (.except []) (DFrac.own (1 : Qp).half) hd -∗
+      DirCl.own (hG := ⟨G, L⟩) jd (1 : Qp).half hd -∗
       dataSubRow (hG := ⟨G, L⟩) e (1 : Qp).half ms -∗ osCommitLb (L := L) n -∗ P -∗
       ([∗list] j ∈ WalFs.bootRest V'.now jr,
         osNames (L := L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) ={E}=∗
@@ -336,9 +443,9 @@ theorem dataLeft0_crashG (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
     rw [← dataClE_hs e jd hd ms] at hc
     obtain ⟨c0, hc0, rfl⟩ := List.mem_map.1 hc
     exact hK2 c0 hc0 y x X hy hlt)
-  have hjdc : (jd, NameSet.except [], hd) ∈ (dataClE e jd hd ms).map (·.1) := by
-    cases e <;> rcases ms with _ | ⟨jm, hm, _ | ⟨js, hs⟩⟩ <;> simp [dataClE, dataCl]
-  have eD : ∀ b, V'.now.entry jd b = hd.valAfter jd K b := fun b => hK3 _ hjdc b (by simp [NameSet.Mem])
+  have eD : ∀ b, V'.now.entry jd b = hd.val jd K b :=
+    dirClL_val V'.now.entry jd hd K _ (fun x hx => by
+      cases e <;> rcases ms with _ | ⟨jm, hm, _ | ⟨js, hs⟩⟩ <;> simp [dataClE, dataCl, hx]) hK3
   obtain ⟨hn1, ht1, hm1⟩ := hP
   icases bigSepL_take (mem_bootRest_desc hw hr hrd hne .refl) $$ Hall with ⟨Hjd, Hall⟩
   icases touch_crash Q L L' D true V' jd (namesOf V' jd (.except [])) (namesOf_except_cur V' jd _)
@@ -355,9 +462,9 @@ theorem dataLeft0_crashG (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
   have hem : V'.now.entry jd go!"member" = some (.dir jm) := by rw [eD]; exact hmem
   have hjm : jm ≠ jd := named_ne_root hw hrd hem
   have tDm : WalFs.TDesc V'.now jd jm := .step jd _ jm .refl hem
-  have hjmc : (jm, NameSet.except [], hm) ∈ (dataClE e jd hd (some (jm, hm, ss))).map (·.1) := by
-    cases e <;> rcases ss with _ | ⟨js, hs⟩ <;> simp [dataClE, dataCl]
-  have eM : ∀ b, V'.now.entry jm b = hm.valAfter jm K b := fun b => hK3 _ hjmc b (by simp [NameSet.Mem])
+  have eM : ∀ b, V'.now.entry jm b = hm.val jm K b :=
+    dirClL_val V'.now.entry jm hm K _ (fun x hx => by
+      cases e <;> rcases ss with _ | ⟨js, hs⟩ <;> simp [dataClE, dataCl, hx]) hK3
   icases bigSepL_take ((List.mem_erase_of_ne hjm).2 (mem_bootRest_desc hw hr hrd hne tDm)) $$ Hall
     with ⟨Hjm, Hall⟩
   icases touch_crash Q L L' (D1 ++ D) true V' jm (namesOf V' jm (.except [])) (namesOf_except_cur V' jm _)
@@ -457,7 +564,9 @@ theorem dataLeft0_crashG (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
   iframe Ht2
   iright; iexists js, namesOf V' js (.except [])
   isplitr [Ht3 Hjs Hdbl]
-  · ipureintro; exact ⟨hsnapC, namesOf_nil_settled V' hV2 js _⟩
+  · ipureintro
+    refine ⟨hsnapC, namesOf_nil_settled V' hV2 js _, ?_⟩
+    simp [Fs.namesOf, hV2]
   iframe Hjs
   unfold snapLeft0
   isplitr [Ht3 Hdbl]
@@ -471,15 +580,20 @@ theorem dataLeft0_crashG (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
   ipureintro; exact hdirC
 
 variable [lctx : GoLocalContext] [go.BasicIntoValInj] [sem : go.Semantics] in
-/-- (hF0e S3) **The `db` step before the backend's move**: the row's `dbKeepF` crashes (`dbKeepF_crash`). -/
-theorem dbStep_false (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (E : CoPset) (jd : Ino)
-    (ms : DataSub) (n : Nat) (blank : Bool) (D : List Ino) :
-    DbStep Q L L' V' E jd ms n false blank (dataDbRow (hG := ⟨G, L⟩) false ms n blank) D := by
+/-- (hF0e S3) **The `db` step before the backend's move**: the row's `dbKeepF` crashes (`dbKeepF_crash`). (hNS H7, N4
+T4 rev. 2, 2026-12-08) Or its opened arm `dbOpenF` (`dbOpenF_crash`, an update: with `crashed` of the old generation
+beside the row, over bbolt's crash premise `hQ`, at the mask `⊤`). -/
+theorem dbStep_false (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
+    (L L' : GooseLocalGS GF) [semL : @go.Semantics _ L.goose_go_local_context _]
+    [bsemL : @go_etcd_io.etcd.server.v3.storage.backend.Assumptions _ _ L.goose_go_local_context _] (V' : Hist) (jd : Ino)
+    (ms : DataSub) (n : Nat) (blank : Bool) (γc γo : GName) (D : List Ino) :
+    DbStep Q L L' V' ⊤ jd ms n false blank
+      iprop(dataDbRow (hG := ⟨G, L⟩) false ms n blank γc γo ∗ crashed (hC := L.goose_crashGS)) D := by
   intro jm js hm hs K Dt hms hK _ _ eSdb hdb3 hnot
   subst hms
   have eS := eSdb rfl
   have hnot := hnot rfl
-  iintro Hdb Hr
+  iintro ⟨Hdb, #Hcr⟩ Hr
   rcases hdb3 with hdn | ⟨i, hdi⟩
   · imodintro
     iexists []
@@ -488,17 +602,28 @@ theorem dbStep_false (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
     unfold dbLeftAt
     ileft; ipureintro; rw [eS]; exact hdn
   have hent : V'.now.entry js go!"db" = some (.file i) := by rw [eS]; exact hdi
-  have hdbe : dataDbRow (hG := ⟨G, L⟩) false (some (jm, hm, some (js, hs))) n blank ⊢
-      dbKeepF (G := G) (L := L) js hs n blank := by unfold dataDbRow; exact .rfl
-  icases hdbe $$ Hdb with Hdb
-  icases dbKeepF_crash Q L L' (Dt ++ D) true V' js hs n blank K i hK hent hdi (fun hm' => hnot i hm' hent)
-    $$ Hr Hdb with ⟨Hdbl, Hr⟩
-  imodintro
-  iexists [i]
-  rw [List.singleton_append]
-  iframe Hr
-  unfold dbLeftAt
-  iright; iexists i; iframe Hdbl; ipureintro; exact hent
+  have hdbe : dataDbRow (hG := ⟨G, L⟩) false (some (jm, hm, some (js, hs))) n blank γc γo ⊢
+      (⌜dbDurOk js hs n blank⌝ ∗ dbKeepF (G := G) (L := L) js hs n blank) ∨
+        (⌜blank = false⌝ ∗ dbOpenF (hG := ⟨G, L⟩) js hs n γc γo) := by
+    unfold dataDbRow; exact .rfl
+  icases hdbe $$ Hdb with (⟨-, Hdb⟩ | ⟨%hb, Hdb⟩)
+  · icases dbKeepF_crash Q L L' (Dt ++ D) true V' js hs n blank K i hK hent hdi (fun hm' => hnot i hm' hent)
+      $$ Hr Hdb with ⟨Hdbl, Hr⟩
+    imodintro
+    iexists [i]
+    rw [List.singleton_append]
+    iframe Hr
+    unfold dbLeftAt
+    iright; iexists i; iframe Hdbl; ipureintro; exact hent
+  · subst hb
+    imod dbOpenF_crash Q hQ L L' (Dt ++ D) V' js hs n γc γo K i hK hent hdi (fun hm' => hnot i hm' hent)
+      $$ Hr Hdb Hcr with ⟨Hdbl, Hr⟩
+    imodintro
+    iexists [i]
+    rw [List.singleton_append]
+    iframe Hr
+    unfold dbLeftAt
+    iright; iexists i; iframe Hdbl; ipureintro; exact hent
 
 variable [lctx : GoLocalContext] [go.BasicIntoValInj] [sem : go.Semantics] in
 /-- (B4 S22) **The data directory at a first start's crash**: from the slot's halves of the data directory's claims
@@ -506,23 +631,26 @@ variable [lctx : GoLocalContext] [go.BasicIntoValInj] [sem : go.Semantics] in
 shared mode, the crash rest (the files `D` taken, none under the data directory) and the new generation's whole claims
 on the directories the WAL area gives back: the new generation's whole claim on the data directory's names, settled
 leftovers of a first start (`dataLeft0`) at the same `blank`, and the crash rest with the probes' and `db`'s files
-taken. (hF0e S3: `dataLeft0_crashG` at `e = false`, with `dbStep_false`.) -/
-theorem dataLeft0_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (V' : Hist)
-    (R : Roots) (r rd : GoString) (jr jd : Ino) (hd : NamesH) (ms : DataSub) (n : Nat) (blank : Bool)
-    (E : CoPset) (hE : ↑osShN ⊆ E) (hV2 : V'.2 = []) (hw : TreeWf R V'.now) (hr : (r, jr) ∈ R)
+taken. (hF0e S3: `dataLeft0_crashG` at `e = false`, with `dbStep_false`.) (hNS H7, N4 T4 rev. 2: with `crashed` and
+bbolt's crash premise, at `⊤`; N2 B2: the data directory's claims a `DirCl`.) -/
+theorem dataLeft0_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
+    (L L' : GooseLocalGS GF) [semL : @go.Semantics _ L.goose_go_local_context _]
+    [bsemL : @go_etcd_io.etcd.server.v3.storage.backend.Assumptions _ _ L.goose_go_local_context _] (D : List Ino) (V' : Hist)
+    (R : Roots) (r rd : GoString) (jr jd : Ino) (hd : DirCl) (ms : DataSub) (n : Nat) (blank : Bool)
+    (γc γo : GName) (hV2 : V'.2 = []) (hw : TreeWf R V'.now) (hr : (r, jr) ∈ R)
     (hrd : (rd, jd) ∈ R) (hne : jd ≠ jr) (hH : dataLeftH jd hd ms n blank)
     (hD : ∀ i ∈ D, ∀ j b, WalFs.TDesc V'.now jd j → V'.now.entry j b ≠ some (.file i)) :
     ⊢ osSharedInv (L := L) R -∗ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D true V' -∗
-      osNames (L := L) jd (.except []) (DFrac.own (1 : Qp).half) hd -∗
+      DirCl.own (hG := ⟨G, L⟩) jd (1 : Qp).half hd -∗
       dataSubClaims (hG := ⟨G, L⟩) (1 : Qp).half ms -∗ osCommitLb (L := L) n -∗
-      dataDbRow (hG := ⟨G, L⟩) false ms n blank -∗
+      iprop(dataDbRow (hG := ⟨G, L⟩) false ms n blank γc γo ∗ crashed (hC := L.goose_crashGS)) -∗
       ([∗list] j ∈ WalFs.bootRest V'.now jr,
-        osNames (L := L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) ={E}=∗
+        osNames (L := L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) ={⊤}=∗
       ∃ D1 : List Ino, osNames (L := L') jd (.except []) (DFrac.own 1) (namesOf V' jd (.except [])) ∗
         dataLeft0 (hG := ⟨G, L'⟩) (namesOf V' jd (.except [])) blank ∗
         crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (D1 ++ D) true V' :=
-  dataLeft0_crashG Q L L' D V' R r rd jr jd hd ms n false blank _ E hE hV2 hw hr hrd hne hH
-    (fun i hi j b hj _ => hD i hi j b hj) (dbStep_false Q L L' V' E jd ms n blank D)
+  dataLeft0_crashG Q L L' D V' R r rd jr jd hd ms n false blank _ ⊤ (by simp) hV2 hw hr hrd hne hH
+    (fun i hi j b hj _ => hD i hi j b hj) (dbStep_false Q hQ L L' V' jd ms n blank γc γo D)
 
 end claims
 
