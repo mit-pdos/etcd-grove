@@ -207,6 +207,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"checkMembershipOperationPermission"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   compactRaftLog_unfold : MethodUnfold serverVersionAdapter.ty go!"compactRaftLog" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"compactRaftLog"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  countOpen_unfold : MethodUnfold serverVersionAdapter.ty go!"countOpen" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"countOpen"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   createMergedSnapshotMessage_unfold : MethodUnfold serverVersionAdapter.ty go!"createMergedSnapshotMessage" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"createMergedSnapshotMessage"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   doSerialize_unfold : MethodUnfold serverVersionAdapter.ty go!"doSerialize" (LamV "$r"
@@ -249,6 +251,10 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"raftRequest"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   raftStatus_unfold : MethodUnfold serverVersionAdapter.ty go!"raftStatus" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"raftStatus"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  rangeOpen_unfold : MethodUnfold serverVersionAdapter.ty go!"rangeOpen" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"rangeOpen"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  readBackend_unfold : MethodUnfold serverVersionAdapter.ty go!"readBackend" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"readBackend"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   requireAuthInfo_unfold : MethodUnfold serverVersionAdapter.ty go!"requireAuthInfo" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"requireAuthInfo"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   restoreAlarms_unfold : MethodUnfold serverVersionAdapter.ty go!"restoreAlarms" (LamV "$r"
@@ -465,6 +471,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"checkMembershipOperationPermission"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_compactRaftLog_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"compactRaftLog" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"compactRaftLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_countOpen_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"countOpen" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"countOpen"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_createMergedSnapshotMessage_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"createMergedSnapshotMessage" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"createMergedSnapshotMessage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_doSerialize_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"doSerialize" (LamV "$r"
@@ -507,6 +515,10 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"raftRequest"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_raftStatus_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"raftStatus" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"raftStatus"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_rangeOpen_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"rangeOpen" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"rangeOpen"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_readBackend_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"readBackend" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"readBackend"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_requireAuthInfo_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"requireAuthInfo" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"requireAuthInfo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_restoreAlarms_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"restoreAlarms" (LamV "$r"
@@ -638,6 +650,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.checkLeaseTimeToLiveKeys_unfold
   serverVersionAdapter.TypeAssumptions.checkMembershipOperationPermission_unfold
   serverVersionAdapter.TypeAssumptions.compactRaftLog_unfold
+  serverVersionAdapter.TypeAssumptions.countOpen_unfold
   serverVersionAdapter.TypeAssumptions.createMergedSnapshotMessage_unfold
   serverVersionAdapter.TypeAssumptions.doSerialize_unfold
   serverVersionAdapter.TypeAssumptions.ensureLeadership_unfold
@@ -659,6 +672,8 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.purgeFile_unfold
   serverVersionAdapter.TypeAssumptions.raftRequest_unfold
   serverVersionAdapter.TypeAssumptions.raftStatus_unfold
+  serverVersionAdapter.TypeAssumptions.rangeOpen_unfold
+  serverVersionAdapter.TypeAssumptions.readBackend_unfold
   serverVersionAdapter.TypeAssumptions.requireAuthInfo_unfold
   serverVersionAdapter.TypeAssumptions.restoreAlarms_unfold
   serverVersionAdapter.TypeAssumptions.revokeExpiredLeases_unfold
@@ -767,6 +782,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_checkLeaseTimeToLiveKeys_unfold
   serverVersionAdapter.TypeAssumptions.ptr_checkMembershipOperationPermission_unfold
   serverVersionAdapter.TypeAssumptions.ptr_compactRaftLog_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_countOpen_unfold
   serverVersionAdapter.TypeAssumptions.ptr_createMergedSnapshotMessage_unfold
   serverVersionAdapter.TypeAssumptions.ptr_doSerialize_unfold
   serverVersionAdapter.TypeAssumptions.ptr_ensureLeadership_unfold
@@ -788,6 +804,8 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_purgeFile_unfold
   serverVersionAdapter.TypeAssumptions.ptr_raftRequest_unfold
   serverVersionAdapter.TypeAssumptions.ptr_raftStatus_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_rangeOpen_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_readBackend_unfold
   serverVersionAdapter.TypeAssumptions.ptr_requireAuthInfo_unfold
   serverVersionAdapter.TypeAssumptions.ptr_restoreAlarms_unfold
   serverVersionAdapter.TypeAssumptions.ptr_revokeExpiredLeases_unfold
@@ -1252,6 +1270,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"checkMembershipOperationPermission"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   compactRaftLog_unfold : MethodUnfold hasherAdapter.ty go!"compactRaftLog" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"compactRaftLog"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  countOpen_unfold : MethodUnfold hasherAdapter.ty go!"countOpen" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"countOpen"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   createMergedSnapshotMessage_unfold : MethodUnfold hasherAdapter.ty go!"createMergedSnapshotMessage" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"createMergedSnapshotMessage"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   doSerialize_unfold : MethodUnfold hasherAdapter.ty go!"doSerialize" (LamV "$r"
@@ -1294,6 +1314,10 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"raftRequest"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   raftStatus_unfold : MethodUnfold hasherAdapter.ty go!"raftStatus" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"raftStatus"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  rangeOpen_unfold : MethodUnfold hasherAdapter.ty go!"rangeOpen" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"rangeOpen"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  readBackend_unfold : MethodUnfold hasherAdapter.ty go!"readBackend" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"readBackend"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   requireAuthInfo_unfold : MethodUnfold hasherAdapter.ty go!"requireAuthInfo" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"requireAuthInfo"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   restoreAlarms_unfold : MethodUnfold hasherAdapter.ty go!"restoreAlarms" (LamV "$r"
@@ -1510,6 +1534,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"checkMembershipOperationPermission"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_compactRaftLog_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"compactRaftLog" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"compactRaftLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_countOpen_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"countOpen" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"countOpen"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_createMergedSnapshotMessage_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"createMergedSnapshotMessage" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"createMergedSnapshotMessage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_doSerialize_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"doSerialize" (LamV "$r"
@@ -1552,6 +1578,10 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"raftRequest"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_raftStatus_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"raftStatus" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"raftStatus"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_rangeOpen_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"rangeOpen" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"rangeOpen"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_readBackend_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"readBackend" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"readBackend"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_requireAuthInfo_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"requireAuthInfo" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"requireAuthInfo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_restoreAlarms_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"restoreAlarms" (LamV "$r"
@@ -1685,6 +1715,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.checkLeaseTimeToLiveKeys_unfold
   hasherAdapter.TypeAssumptions.checkMembershipOperationPermission_unfold
   hasherAdapter.TypeAssumptions.compactRaftLog_unfold
+  hasherAdapter.TypeAssumptions.countOpen_unfold
   hasherAdapter.TypeAssumptions.createMergedSnapshotMessage_unfold
   hasherAdapter.TypeAssumptions.doSerialize_unfold
   hasherAdapter.TypeAssumptions.ensureLeadership_unfold
@@ -1706,6 +1737,8 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.purgeFile_unfold
   hasherAdapter.TypeAssumptions.raftRequest_unfold
   hasherAdapter.TypeAssumptions.raftStatus_unfold
+  hasherAdapter.TypeAssumptions.rangeOpen_unfold
+  hasherAdapter.TypeAssumptions.readBackend_unfold
   hasherAdapter.TypeAssumptions.requireAuthInfo_unfold
   hasherAdapter.TypeAssumptions.restoreAlarms_unfold
   hasherAdapter.TypeAssumptions.revokeExpiredLeases_unfold
@@ -1814,6 +1847,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_checkLeaseTimeToLiveKeys_unfold
   hasherAdapter.TypeAssumptions.ptr_checkMembershipOperationPermission_unfold
   hasherAdapter.TypeAssumptions.ptr_compactRaftLog_unfold
+  hasherAdapter.TypeAssumptions.ptr_countOpen_unfold
   hasherAdapter.TypeAssumptions.ptr_createMergedSnapshotMessage_unfold
   hasherAdapter.TypeAssumptions.ptr_doSerialize_unfold
   hasherAdapter.TypeAssumptions.ptr_ensureLeadership_unfold
@@ -1835,6 +1869,8 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_purgeFile_unfold
   hasherAdapter.TypeAssumptions.ptr_raftRequest_unfold
   hasherAdapter.TypeAssumptions.ptr_raftStatus_unfold
+  hasherAdapter.TypeAssumptions.ptr_rangeOpen_unfold
+  hasherAdapter.TypeAssumptions.ptr_readBackend_unfold
   hasherAdapter.TypeAssumptions.ptr_requireAuthInfo_unfold
   hasherAdapter.TypeAssumptions.ptr_restoreAlarms_unfold
   hasherAdapter.TypeAssumptions.ptr_revokeExpiredLeases_unfold

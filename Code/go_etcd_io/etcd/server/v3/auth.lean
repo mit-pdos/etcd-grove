@@ -266,8 +266,6 @@ noncomputable def ErrVerifyOnly [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def ErrAuthStoreClosed [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/auth.ErrAuthStoreClosed"
 
-opaque ErrAuthStoreClosed.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def newTokenProviderJWT [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/auth.newTokenProviderJWT"
 
@@ -4132,6 +4130,22 @@ noncomputable def authStore.lockedReadTx.impl [GooseExts] [GoGlobalContext] : va
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"beMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))) (Val #()))))))
   (Pair (App (Val (GoInstruction (GoLoad AuthReadTx.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
+/-- unlockReadTx unlocks a transaction of lockedReadTx.
+
+    go: store.go:980:22 -/
+noncomputable def authStore.unlockReadTx.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "as"
+  (Lam "tx"
+  (Seq (App (Val exceptionDo)
+  (Let "as" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType authStore.ty)))) (Var "as"))
+  (Let "tx" (App (Val (GoInstruction (GoAlloc AuthReadTx.ty))) (Var "tx"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"beMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))) (Val #())))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve AuthReadTx.ty go!"RUnlock"))) (App (Val (GoInstruction (GoLoad AuthReadTx.ty))) (Var "tx"))) (Val #())))))))
+  (Val #()))))
+
 /-- go: store.go:985:22 -/
 noncomputable def authStore.IsAuthEnabled.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
@@ -5090,6 +5104,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.float64))) (App (Val (GoInstruction (GoZeroVal go.float64))) (Val #())))
   (Seq (App (Val exceptionDo)
@@ -5221,11 +5236,13 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Let "$a0" (Val #(go!"auth: token signing attempted with verify-only key"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"auth: auth store is closed"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (FuncResolve init.«0» []))) (Val #())) (Val #())))))
   (App (Val doExecute)
-  (App (Val ErrAuthStoreClosed.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrAuthStoreClosed))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrVerifyOnly))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -5389,7 +5406,9 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc ErrKeyMismatch go.error)) (Val #()))))))
   (App (Val doExecute)
-  (App (Val (go.GlobalAlloc ErrVerifyOnly go.error)) (Val #()))))))))
+  (App (Val (go.GlobalAlloc ErrVerifyOnly go.error)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc ErrAuthStoreClosed go.error)) (Val #()))))))))
 
 opaque tokenJWT.nonempty_type : NonemptyType.{0}
 def tokenJWT : Type := tokenJWT.nonempty_type.type
@@ -5987,6 +6006,7 @@ class authStore.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   ptr_selectPassword_unfold : MethodUnfold (go.GoType.PointerType authStore.ty) go!"selectPassword" authStore.selectPassword.impl
   ptr_setRevision_unfold : MethodUnfold (go.GoType.PointerType authStore.ty) go!"setRevision" authStore.setRevision.impl
   ptr_setupMetricsReporter_unfold : MethodUnfold (go.GoType.PointerType authStore.ty) go!"setupMetricsReporter" authStore.setupMetricsReporter.impl
+  ptr_unlockReadTx_unfold : MethodUnfold (go.GoType.PointerType authStore.ty) go!"unlockReadTx" authStore.unlockReadTx.impl
 
 attribute [instance] authStore.TypeAssumptions.type_repr
   authStore.TypeAssumptions.underlying
@@ -6053,6 +6073,7 @@ attribute [instance] authStore.TypeAssumptions.type_repr
   authStore.TypeAssumptions.ptr_selectPassword_unfold
   authStore.TypeAssumptions.ptr_setRevision_unfold
   authStore.TypeAssumptions.ptr_setupMetricsReporter_unfold
+  authStore.TypeAssumptions.ptr_unlockReadTx_unfold
 
 abbrev permSlice [GooseExts] : Type := GoSlice
 

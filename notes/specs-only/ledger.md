@@ -26837,4 +26837,14 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   - **`Close`:** pre gains a `beMu` slot; post records the store closed.
   - **`authErrIs`** gains `ErrAuthStoreClosed`. `permVerdict`/`adminVerdict`/`passwordChecked` treat it as a refusal.
   - **The error map** gains `ErrAuthStoreClosed ↦ ErrGRPCStopped`.
+- **Exact texts (2026-12-09):** the pre-edit packet, #84 7556491811, also kept at `/shared/tmp/ps2/readclose/packet.md`. Beyond the list above, it has two more changes.
+  - **The apply thread's checks keep their latest-state exactness.** `closed`'s other half is the admin side's, inside `tpAdmin` (`tpAdminB st M c`, with `tpAdmin := tpAdminB st M false`).
+    - `Close`: pre `∃ c, tpAdminB st M c`, post `tpAdminB st M true`. It locks `beMu` through the guard, so its pre needs no `beMu` slot, which replaces the line above.
+    - The `specL` checks take `tpAdmin`.
+    - The refusal clauses of `permVerdict`/`adminVerdict`/`permVerdictFrom`/`adminVerdictFrom`/`permRefusalFrom`/`passwordChecked` gain `∨ closedErrIs err`.
+  - **`NewAuthStore` (an axiom):** its fingerprint moves, because `beP`/`tpAdmin` change.
+  - **Three questions are open:**
+    - where the handlers' `bemu` slot comes from (`srvRdCall`);
+    - the `closed` half in `tpAdmin`;
+    - the `specL` checks taking `tpAdmin`.
 - **Decision:** pending (coordinator-E, #84). Specs are not edited before the OK.

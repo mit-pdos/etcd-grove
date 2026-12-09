@@ -29,6 +29,9 @@ translate = ["!*",
   "EtcdServer.RangeStream",
   # (the spec-first pilot, 2026-10-27: the auto-compactor's Compactable)
   "EtcdServer.Compact",
+  # (readclose, 2026-12-09, fork dd036f082: issues/etcd-read-after-backend-close-panic) the store
+  # reads' gate under `bemu` and `beClosed`, and the range and count through it
+  "EtcdServer.readBackend", "EtcdServer.rangeOpen", "EtcdServer.countOpen",
   "EtcdServer.raftRequest", "EtcdServer.doSerialize", "EtcdServer.processInternalRaftRequestOnce",
   "getRequestType", "exceedsRequestLimit", "isPriorityRequest", "EtcdServer.parseProposeCtxErr",
   "EtcdServer.AuthInfoFromCtx", "EtcdServer.newHeader", "EtcdServer.KV", "EtcdServer.AuthStore",

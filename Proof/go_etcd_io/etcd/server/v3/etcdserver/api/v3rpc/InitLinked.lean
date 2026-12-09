@@ -666,7 +666,14 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))))))) : (go_etcd_io.etcd.server.v3.auth.ErrAuthOldRevision, go!"auth: revision in header is old") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
   icases KV50 with ⟨%k50, #KP50, %KO50, #KD50⟩
-  ihave #KV51 : (EtcdGrove.v3rpc.errMapKeyVar _root_.Perennial.context.Canceled go!"context canceled" : IProp GF) $$ []
+  ihave #KV51 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrAuthStoreClosed go!"auth: auth store is closed" : IProp GF) $$ []
+  · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
+    · iapply isPkgInit_access $$ Hd3
+    icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
+    ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))))))))))) : (go_etcd_io.etcd.server.v3.auth.ErrAuthStoreClosed, go!"auth: auth store is closed") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
+    iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
+  icases KV51 with ⟨%k51, #KP51, %KO51, #KD51⟩
+  ihave #KV52 : (EtcdGrove.v3rpc.errMapKeyVar _root_.Perennial.context.Canceled go!"context canceled" : IProp GF) $$ []
   · ihave Hci : (_root_.Perennial.context.isInit : IProp GF) $$ []
     · iapply _root_.Perennial.context.isInit_access $$ Hd1
     iNamed Hci
@@ -674,13 +681,13 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     iapply EtcdGrove.v3rpc.keyVar_of_cell
     unfold EtcdGrove.errVarCell EtcdGrove.errStrCell
     iexists xc; iframe Hxc Hxs
-  icases KV51 with ⟨%k51, #KP51, %KO51, #KD51⟩
-  ihave #KV52 : (EtcdGrove.v3rpc.errMapKeyVar _root_.Perennial.context.DeadlineExceeded go!"context deadline exceeded" : IProp GF) $$ []
+  icases KV52 with ⟨%k52, #KP52, %KO52, #KD52⟩
+  ihave #KV53 : (EtcdGrove.v3rpc.errMapKeyVar _root_.Perennial.context.DeadlineExceeded go!"context deadline exceeded" : IProp GF) $$ []
   · ihave Hci : (_root_.Perennial.context.isInit : IProp GF) $$ []
     · iapply _root_.Perennial.context.isInit_access $$ Hd1
     iNamed Hci
     iapply EtcdGrove.v3rpc.keyVar_deadline $$ HDeadlineExceededTy
-  icases KV52 with ⟨%k52, #KP52, %KO52, #KD52⟩
+  icases KV53 with ⟨%k53, #KP53, %KO53, #KD53⟩
   -- the values, from `rpctypes`' fact
   ihave Hrmv : (go_etcd_io.etcd.cache.v3.rpctypesMapVals : IProp GF) $$ []
   · ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
@@ -947,18 +954,23 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       ⟨by unfold go_etcd_io.etcd.cache.v3.dupKeyDesc; decide, by unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide⟩ ⟨by unfold go_etcd_io.etcd.cache.v3.dupKeyDesc; decide, by unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide⟩ (fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc; decide)) (fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc; decide)) (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide) (fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide)) (Or.inr (by unfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authRefusalKeys; simp only [List.mem_cons, List.not_mem_nil, or_false, true_or, or_true])))
       $$ [$HmE $KP50 $KD50 $VS49 $VD49] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 k47 51 _root_.Perennial.context.Canceled k51 v15
-      go!"context canceled" go!"etcdserver: request canceled" rfl KO51 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 k47 51 go_etcd_io.etcd.server.v3.auth.ErrAuthStoreClosed k51 v16
+      go!"auth: auth store is closed" go!"etcdserver: server stopped" rfl KO51 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩
       ⟨by unfold go_etcd_io.etcd.cache.v3.dupKeyDesc; decide, by unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide⟩ ⟨by unfold go_etcd_io.etcd.cache.v3.dupKeyDesc; decide, by unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide⟩ (fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc; decide)) (fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc; decide)) (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide) (fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide)) (Or.inl (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide)))
-      $$ [$HmE $KP51 $KD51 $VS15 $VD15] as HmE
+      $$ [$HmE $KP51 $KD51 $VS16 $VD16] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 k47 52 _root_.Perennial.context.DeadlineExceeded k52 v50
-      go!"context deadline exceeded" go!"etcdserver: context deadline exceeded" rfl KO52 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 k47 52 _root_.Perennial.context.Canceled k52 v15
+      go!"context canceled" go!"etcdserver: request canceled" rfl KO52 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩
       ⟨by unfold go_etcd_io.etcd.cache.v3.dupKeyDesc; decide, by unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide⟩ ⟨by unfold go_etcd_io.etcd.cache.v3.dupKeyDesc; decide, by unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide⟩ (fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc; decide)) (fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc; decide)) (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide) (fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide)) (Or.inl (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide)))
-      $$ [$HmE $KP52 $KD52 $VS50 $VD50] as HmE
+      $$ [$HmE $KP52 $KD52 $VS15 $VD15] as HmE
+  try wp_auto
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 k47 53 _root_.Perennial.context.DeadlineExceeded k53 v50
+      go!"context deadline exceeded" go!"etcdserver: context deadline exceeded" rfl KO53 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩
+      ⟨by unfold go_etcd_io.etcd.cache.v3.dupKeyDesc; decide, by unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide⟩ ⟨by unfold go_etcd_io.etcd.cache.v3.dupKeyDesc; decide, by unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide⟩ (fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc; decide)) (fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc; decide)) (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide) (fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide)) (Or.inl (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide)))
+      $$ [$HmE $KP53 $KD53 $VS50 $VD50] as HmE
   try wp_auto
   -- the map built: the fact's pieces
-  ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap, #AtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ _ 53 (Nat.le_of_eq rfl) $$ HmE KP9 KP8
+  ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap, #AtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ _ 54 (Nat.le_of_eq rfl) $$ HmE KP9 KP8
   ipersist StoGRPCErrorMap
   -- translated initializer of progressReportInterval))
   -- the translated init.«0»
@@ -969,6 +981,8 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of _root_.Perennial.context.DeadlineExceeded))
   -- translated initializer of _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCCanceled))
   -- translated initializer of _root_.Perennial.context.Canceled))
+  -- translated initializer of _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCStopped))
+  -- translated initializer of _root_.Perennial.go_etcd_io.etcd.server.v3.auth.ErrAuthStoreClosed))
   -- translated initializer of _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCAuthOldRevision))
   -- translated initializer of _root_.Perennial.go_etcd_io.etcd.server.v3.auth.ErrAuthOldRevision))
   -- translated initializer of _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCInvalidAuthMgmt))
@@ -1173,8 +1187,8 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ihave #HCD : (ctxErrDescs : IProp GF) $$ []
   · unfold ctxErrDescs
     isplitl []
-    · iexists k51; iframe KP51; iexists _; iframe KD51; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide
     · iexists k52; iframe KP52; iexists _; iframe KD52; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide
+    · iexists k53; iframe KP53; iexists _; iframe KD53; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide
   ihave #HCP : (∃ e : GoInterfaceOk, globalAddr _root_.Perennial.context.Canceled ↦□ GoInterface.ok e ∗
       ⌜_root_.Perennial.errors.IsPointerError e⌝ : IProp GF) $$ []
   · iunfold EtcdGrove.errVarLeaf at HCL

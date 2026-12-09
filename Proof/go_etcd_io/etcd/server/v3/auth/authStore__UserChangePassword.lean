@@ -51,7 +51,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
   ihave #Hinv' := Hinv
   iunfold authInv at Hinv'
   icases Hinv' with ⟨%Hst, -, ⟨%lg, #Hlg, #Hlgnn⟩, -, ⟨%tp0, -, -⟩, -, -⟩
-  ihave Htpa := tpAdmin_F _ _ HMon $$ Htpa
+  ihave ⟨Htpa, Hcla⟩ := tpAdmin_F _ _ HMon $$ Htpa
   icases Htpa with ⟨%tp, %Atp, #Htp, #HtpokA, HA⟩
   ihave #Htpok := HtpokA
   iunfold tokenProviderOkA at Htpok
@@ -100,7 +100,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
 
     isplitl [HA]
 
-    · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+    · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hfl Hca]
@@ -170,7 +170,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
 
       isplitl [HA]
 
-      · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+      · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
       isplitl [HPost]
       · ileft; iexact HPost
       isplitl [Hbe HT Hfl Hca]
@@ -296,7 +296,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
 
       isplitl [HA]
 
-      · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+      · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
       isplitl [HPost]
       · ileft; iexact HPost
       isplitl [Hbe HT Hfl Hca]
@@ -418,7 +418,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
 
     isplitl [HA]
 
-    · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+    · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hfl Hca]
@@ -456,7 +456,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
   ihave #Hinv' := Hinv
   iunfold authInv at Hinv'
   icases Hinv' with ⟨%Hst, -, ⟨%lg, #Hlg, #Hlgnn⟩, -, ⟨%tp0, -, -⟩, -, -⟩
-  ihave Htpa := tpAdmin_F _ _ HMon $$ Htpa
+  ihave ⟨Htpa, Hcla⟩ := tpAdmin_F _ _ HMon $$ Htpa
   icases Htpa with ⟨%tp, %Atp, #Htp, #HtpokA, HA⟩
   ihave #Htpok := HtpokA
   iunfold tokenProviderOkA at Htpok
@@ -505,7 +505,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
 
     isplitl [HA]
 
-    · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+    · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hfl Hca]
@@ -575,7 +575,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
 
       isplitl [HA]
 
-      · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+      · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
       isplitl [HPost]
       · ileft; iexact HPost
       isplitl [Hbe HT Hfl Hca]
@@ -701,7 +701,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
 
       isplitl [HA]
 
-      · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+      · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
       isplitl [HPost]
       · ileft; iexact HPost
       isplitl [Hbe HT Hfl Hca]
@@ -823,7 +823,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
 
     isplitl [HA]
 
-    · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+    · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hfl Hca]

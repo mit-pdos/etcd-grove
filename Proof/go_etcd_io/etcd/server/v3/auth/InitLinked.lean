@@ -84,6 +84,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   iunfold _root_.Perennial.go_etcd_io.etcd.server.v3.auth.regNames at HR
   wp_auto
   iapply wp_fupd
+  wp_apply wp_GlobalAlloc (V := GoInterface) ErrAuthStoreClosed _ as HErrAuthStoreClosed
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrVerifyOnly _ as HErrVerifyOnly
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrKeyMismatch _ as HErrKeyMismatch
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrMissingKey _ as HErrMissingKey
@@ -242,9 +243,12 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %_ -
   try wp_auto
+  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrAuthStoreClosed ⟨#MErrAuthStoreClosed, #CErrAuthStoreClosed⟩
+  try wp_auto
   -- translated initializer of ErrMissingKey))
   -- translated initializer of ErrKeyMismatch))
   -- translated initializer of ErrVerifyOnly))
+  -- translated initializer of ErrAuthStoreClosed))
   -- the translated init.«0»
   wp_func_call
   wp_call
@@ -284,6 +288,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ipersist HErrInvalidAuthToken
   ipersist HErrInvalidAuthOpts
   ipersist HErrInvalidAuthMgmt
+  ipersist HErrAuthStoreClosed
   ipersist HsimpleTokenTTLResolution
   ihave #TErrRootUserNotExist := EtcdGrove.errorMsg_triple _ _ _ $$ MErrRootUserNotExist
   ihave #TErrRootRoleNotExist := EtcdGrove.errorMsg_triple _ _ _ $$ MErrRootRoleNotExist

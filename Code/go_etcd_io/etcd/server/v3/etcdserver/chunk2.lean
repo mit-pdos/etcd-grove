@@ -612,6 +612,7 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_checkLeaseTimeToLiveKeys_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"checkLeaseTimeToLiveKeys" EtcdServer.checkLeaseTimeToLiveKeys.impl
   ptr_checkMembershipOperationPermission_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"checkMembershipOperationPermission" EtcdServer.checkMembershipOperationPermission.impl
   ptr_compactRaftLog_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"compactRaftLog" EtcdServer.compactRaftLog.impl
+  ptr_countOpen_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"countOpen" EtcdServer.countOpen.impl
   ptr_createMergedSnapshotMessage_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"createMergedSnapshotMessage" EtcdServer.createMergedSnapshotMessage.impl
   ptr_doSerialize_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"doSerialize" EtcdServer.doSerialize.impl
   ptr_ensureLeadership_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"ensureLeadership" EtcdServer.ensureLeadership.impl
@@ -633,6 +634,8 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_purgeFile_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"purgeFile" EtcdServer.purgeFile.impl
   ptr_raftRequest_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"raftRequest" EtcdServer.raftRequest.impl
   ptr_raftStatus_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"raftStatus" EtcdServer.raftStatus.impl
+  ptr_rangeOpen_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"rangeOpen" EtcdServer.rangeOpen.impl
+  ptr_readBackend_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"readBackend" EtcdServer.readBackend.impl
   ptr_requireAuthInfo_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"requireAuthInfo" EtcdServer.requireAuthInfo.impl
   ptr_restoreAlarms_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"restoreAlarms" EtcdServer.restoreAlarms.impl
   ptr_revokeExpiredLeases_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"revokeExpiredLeases" EtcdServer.revokeExpiredLeases.impl
@@ -842,6 +845,7 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_checkLeaseTimeToLiveKeys_unfold
   EtcdServer.TypeAssumptions.ptr_checkMembershipOperationPermission_unfold
   EtcdServer.TypeAssumptions.ptr_compactRaftLog_unfold
+  EtcdServer.TypeAssumptions.ptr_countOpen_unfold
   EtcdServer.TypeAssumptions.ptr_createMergedSnapshotMessage_unfold
   EtcdServer.TypeAssumptions.ptr_doSerialize_unfold
   EtcdServer.TypeAssumptions.ptr_ensureLeadership_unfold
@@ -863,6 +867,8 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_purgeFile_unfold
   EtcdServer.TypeAssumptions.ptr_raftRequest_unfold
   EtcdServer.TypeAssumptions.ptr_raftStatus_unfold
+  EtcdServer.TypeAssumptions.ptr_rangeOpen_unfold
+  EtcdServer.TypeAssumptions.ptr_readBackend_unfold
   EtcdServer.TypeAssumptions.ptr_requireAuthInfo_unfold
   EtcdServer.TypeAssumptions.ptr_restoreAlarms_unfold
   EtcdServer.TypeAssumptions.ptr_revokeExpiredLeases_unfold

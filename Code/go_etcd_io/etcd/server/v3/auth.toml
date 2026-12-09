@@ -102,7 +102,11 @@ translate = ["!*",
   # (prove-authcrypto, 2026-11-21) the password's selection with its body: bcrypt's
   # `GenerateFromPassword` (the trust boundary) or base64's `StdEncoding.DecodeString` (proved,
   # `Proof/encoding/base64/`); until then names only
-  "authStore.selectPassword"]
+  "authStore.selectPassword",
+  # (readclose, 2026-12-09, fork dd036f082: issues/etcd-read-after-backend-close-panic) the read
+  # transaction's release, which keeps `beMu` read-locked across the read, and the error
+  # `lockedReadTx` returns once `Close` has run
+  "authStore.unlockReadTx", "ErrAuthStoreClosed"]
 imports = ["!*", "bytes", "context", "crypto/rand", "math/big", "encoding/base64", "errors", "fmt", "sort", "strconv", "strings", "time", "sync", "sync/atomic",
   "go.uber.org/zap", "google.golang.org/grpc/metadata", "golang.org/x/crypto/bcrypt",
   "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/authpb",

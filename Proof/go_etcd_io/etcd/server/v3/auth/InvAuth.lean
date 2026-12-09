@@ -1394,8 +1394,12 @@ held all of it.) With the backend's names `γc` and, in `on γa`, its share of t
 auth-on snapshot plan's Freeze, 2026-11-03; R-D2, 2026-11-04: with the currency's invariant, not the
 currency, which the invariant holds). -/
 def beP (st : Loc) (R : IProp GF) (M : AuthMode) (q : Qp) : IProp GF :=
-  iprop(∃ (be : AuthBackend) (γc : AuthBkNames), aF go!"be" st ↦{DFrac.own q.half} be ∗
-    beOkM be R M γc ∗ beCurM M q γc)
+  iprop((∃ (be : AuthBackend) (γc : AuthBkNames), aF go!"be" st ↦{DFrac.own q.half} be ∗
+    beOkM be R M γc ∗ beCurM M q γc) ∗
+    -- (readclose, 2026-12-09, #84 7556515091) the guard's share of `closed` (`Close` sets it under
+    -- the write lock; the checks read it under the read lock): off all of it, otherwise half, the
+    -- admin side holding the other half (`closedAt`, in `tpAdminB`)
+    ∃ c : Bool, aF go!"closed" st ↦{DFrac.own (guardQ M q)} c)
 
 /-- **The read contract's clauses for a reader, in any mode**: the readers' clause and the
 freshness clause, each over `authCurM M q γc` (in `on γa`, the currency `authCur γc q` they take;
@@ -2121,38 +2125,118 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
+/-- **The admin side's half of `closed`** (readclose, 2026-12-09, #84 7556515091; off, nothing: the
+guard holds the field whole, `guardQ`): what `Close` takes at any value and gives back at `true`, and
+what tells the apply thread's checks the store is not closed. -/
+def closedAt (st : Loc) (M : AuthMode) (c : Bool) : IProp GF :=
+  match M with
+  | .offN _ => iprop(True)
+  | _ => iprop(aF go!"closed" st ↦{DFrac.own (1 : Qp).half} c)
+
 /-- **The admin side's share of the token provider** of the store `st` in the mode `M` (the auth
 plan's S5d, 2026-10-25): the store's provider with its contract at some admin resource `A`, and
 `A`. The operations that call the provider's `enable`, `disable` or `invalidateUser` (`AuthEnable`,
 `AuthDisable`, `Recover`, `UserDelete`, `UserChangePassword`) take and give it back; like the
 authority `authOwn` it is the apply thread's (the store's only admin caller). Off, nothing (#89 1d.2:
 the off store calls no provider). -/
-def tpAdmin (st : Loc) (M : AuthMode) : IProp GF :=
+def tpAdminB (st : Loc) (M : AuthMode) (c : Bool) : IProp GF :=
   match M with
   | .offN _ => iprop(True)
-  | _ => iprop(∃ (tp : TokenProvider) (A : IProp GF), aF go!"tokenProvider" st ↦□ tp ∗
-    tokenProviderOkA tp M A ∗ A)
+  | _ => iprop((∃ (tp : TokenProvider) (A : IProp GF), aF go!"tokenProvider" st ↦□ tp ∗
+    tokenProviderOkA tp M A ∗ A) ∗ closedAt st M c)
 
-theorem tpAdmin_ne_off (st : Loc) (M : AuthMode) (h : M.isOn = true) :
-    tpAdmin (GF := GF) st M = iprop(∃ (tp : TokenProvider) (A : IProp GF),
-      aF go!"tokenProvider" st ↦□ tp ∗ tokenProviderOkA tp M A ∗ A) := by
+/-- `tpAdminB` with the store not closed: what the apply thread holds (readclose, 2026-12-09: its
+checks' `specL`s take it, so that `lockedReadTx` cannot find the store closed). -/
+abbrev tpAdmin (st : Loc) (M : AuthMode) : IProp GF := tpAdminB st M false
+
+theorem tpAdminB_ne_off (st : Loc) (M : AuthMode) (c : Bool) (h : M.isOn = true) :
+    tpAdminB (GF := GF) st M c = iprop((∃ (tp : TokenProvider) (A : IProp GF),
+      aF go!"tokenProvider" st ↦□ tp ∗ tokenProviderOkA tp M A ∗ A) ∗ closedAt st M c) := by
   cases M with
   | offN _ => cases h
   | any => rfl
   | on _ => rfl
 
+theorem tpAdmin_ne_off (st : Loc) (M : AuthMode) (h : M.isOn = true) :
+    tpAdmin (GF := GF) st M = iprop((∃ (tp : TokenProvider) (A : IProp GF),
+      aF go!"tokenProvider" st ↦□ tp ∗ tokenProviderOkA tp M A ∗ A) ∗ closedAt st M false) :=
+  tpAdminB_ne_off st M false h
+
 theorem tpAdmin_F (st : Loc) (M : AuthMode) (h : M.isOn = true) :
-    tpAdmin (GF := GF) st M ⊢ ∃ (tp : TokenProvider) (A : IProp GF),
-      aF go!"tokenProvider" st ↦□ tp ∗ tokenProviderOkA tp M A ∗ A := by
+    tpAdmin (GF := GF) st M ⊢ (∃ (tp : TokenProvider) (A : IProp GF),
+      aF go!"tokenProvider" st ↦□ tp ∗ tokenProviderOkA tp M A ∗ A) ∗ closedAt st M false := by
   rw [tpAdmin_ne_off st M h] <;> exact .rfl
 
-theorem tpAdmin_of_F (st : Loc) (M : AuthMode) (h : M.isOn = true) :
-    (∃ (tp : TokenProvider) (A : IProp GF), aF go!"tokenProvider" st ↦□ tp ∗
-      tokenProviderOkA tp M A ∗ A) ⊢ tpAdmin (GF := GF) st M := by
-  rw [tpAdmin_ne_off st M h] <;> exact .rfl
+theorem tpAdminB_F (st : Loc) (M : AuthMode) (c : Bool) (h : M.isOn = true) :
+    tpAdminB (GF := GF) st M c ⊢ (∃ (tp : TokenProvider) (A : IProp GF),
+      aF go!"tokenProvider" st ↦□ tp ∗ tokenProviderOkA tp M A ∗ A) ∗ closedAt st M c := by
+  rw [tpAdminB_ne_off st M c h] <;> exact .rfl
 
 theorem tpAdmin_off (st : Loc) (γo : OffNames) : ⊢ tpAdmin (GF := GF) st (.offN γo) := by
-  unfold tpAdmin; itrivial
+  unfold tpAdmin tpAdminB; itrivial
+
+theorem tpAdminB_off (st : Loc) (γo : OffNames) (c : Bool) : ⊢ tpAdminB (GF := GF) st (.offN γo) c := by
+  unfold tpAdminB; itrivial
+
+/-- **`closed` whole** (readclose): the guard's share at the write lock and the admin side's half. -/
+theorem closed_join (st : Loc) (M : AuthMode) (c c' : Bool) :
+    aF go!"closed" st ↦{DFrac.own (guardQ M 1)} c ∗ closedAt (GF := GF) st M c' ⊢
+      aF go!"closed" st ↦ c := by
+  cases M with
+  | offN _ => simp only [guardQ, closedAt]; iintro ⟨H, -⟩; iexact H
+  | any =>
+    simp only [guardQ, closedAt]
+    iintro ⟨H1, H2⟩
+    icombine H1 H2 gives %Heq
+    subst Heq
+    iapply (typedPointsto_half_split _ _ (1 : Qp)).2 $$ [$H1 $H2]
+  | on _ =>
+    simp only [guardQ, closedAt]
+    iintro ⟨H1, H2⟩
+    icombine H1 H2 gives %Heq
+    subst Heq
+    iapply (typedPointsto_half_split _ _ (1 : Qp)).2 $$ [$H1 $H2]
+
+/-- `closed` whole, split back into the guard's share and the admin side's half. -/
+theorem closed_split (st : Loc) (M : AuthMode) (c : Bool) :
+    aF go!"closed" st ↦ c ⊢
+      aF go!"closed" st ↦{DFrac.own (guardQ M 1)} c ∗ closedAt (GF := GF) st M c := by
+  cases M with
+  | offN _ => simp only [guardQ, closedAt]; iintro H; iframe H
+  | any => simp only [guardQ, closedAt]; iintro H; iapply (typedPointsto_half_split _ _ (1 : Qp)).1 $$ H
+  | on _ => simp only [guardQ, closedAt]; iintro H; iapply (typedPointsto_half_split _ _ (1 : Qp)).1 $$ H
+
+/-- The admin side's half of `closed` out of `tpAdminB`, and back at any value. -/
+theorem tpAdminB_closed (st : Loc) (M : AuthMode) (c : Bool) :
+    tpAdminB (GF := GF) st M c ⊢ closedAt st M c ∗ ∀ c', closedAt st M c' -∗ tpAdminB st M c' := by
+  cases M with
+  | offN _ => simp only [tpAdminB, closedAt]; iintro -; isplitr; · itrivial
+              iintro %c' -; itrivial
+  | any =>
+    simp only [tpAdminB]
+    iintro ⟨Hp, Hc⟩
+    iframe Hc
+    iintro %c' Hc'
+    isplitl [Hp]
+    · iexact Hp
+    · iexact Hc'
+  | on _ =>
+    simp only [tpAdminB]
+    iintro ⟨Hp, Hc⟩
+    iframe Hc
+    iintro %c' Hc'
+    isplitl [Hp]
+    · iexact Hp
+    · iexact Hc'
+
+/-- **The apply thread's checks find the store open** (readclose): the guard's share of `closed`
+at a read lock agrees with the admin side's half at `false` (not off). -/
+theorem closed_agree (st : Loc) (M : AuthMode) (q : Qp) (c : Bool) (h : M.isOn = true) :
+    aF go!"closed" st ↦{DFrac.own (guardQ M q)} c -∗ closedAt (GF := GF) st M false -∗ ⌜c = false⌝ := by
+  cases M with
+  | offN _ => cases h
+  | any => simp only [guardQ, closedAt]; iintro H1 H2; icombine H1 H2 gives %Heq; ipureintro; exact Heq
+  | on _ => simp only [guardQ, closedAt]; iintro H1 H2; icombine H1 H2 gives %Heq; ipureintro; exact Heq
 
 /-- The revision the batch transaction holds after `commitRevision` at the pending state `sta`:
 in `on γa` and the off modes the model's (`bump`; off since #89 1d.2, through the revision tie); in
@@ -3050,6 +3134,22 @@ theorem enabledVerdict_of_snap (M : AuthMode) (sta : AuthState) :
   | offN _ => simp only [authSnap, enabledVerdict]; iintro %H; ipureintro; exact H
   | any => simp only [enabledVerdict]; iintro -; itrivial
 
+/-- **`ErrAuthStoreClosed` holds an error** (readclose, 2026-12-09), from its message cell, the
+package fact's last conjunct (`authErrMsgs`' last entry). -/
+theorem closedErr_of_init :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      ∃ e : GoInterfaceOk, globalAddr ErrAuthStoreClosed ↦□ GoInterface.ok e := by
+  iintro #Hpkg
+  ihave Hai : (authInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HVC⟩
+  ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := authErrMsgs)
+    (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))))))))))) : (ErrAuthStoreClosed, go!"auth: auth store is closed") ∈ authErrMsgs) $$ HVC
+  iunfold EtcdGrove.errVarCell at Hx
+  icases Hx with ⟨%x, #Hx, -⟩
+  iexists _
+  iexact Hx
+
 /-- Every error variable of the model (`AuthErr`) holds an error (the package's facts). -/
 theorem authErrVar_of_init (e : AuthErr) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
@@ -3109,6 +3209,21 @@ def rdTicketM (M : AuthMode) : IProp GF :=
 store's currency (`rdTicketM`). -/
 def beRd (st : Loc) (R : IProp GF) (M : AuthMode) : IProp GF :=
   iprop(sync.ownRWMutex (aF go!"beMu" st) (beP st R M) ∗ rdTicketM M)
+
+/-- **A check's hold of `beMu` across its read** (readclose, 2026-12-09, #84 7556515091): what
+`lockedReadTx` leaves when it returns a transaction (`beMu` read-locked, its share of `beP` and the
+ticket), and `unlockReadTx` takes back to `beRd`, so that `Close` cannot let the server close the
+backend while the transaction is in use. -/
+def beHeld (st : Loc) (R : IProp GF) (M : AuthMode) : IProp GF :=
+  iprop(sync.ownRWMutexRLocked (aF go!"beMu" st) (beP st R M) ∗ beP st R M sync.rfrac ∗ rdTicketM M)
+
+/-- **`err` is `ErrAuthStoreClosed`'s value** (persistent; readclose, 2026-12-09): what
+`lockedReadTx` returns once `Close` has run. -/
+def closedErrIs (err : GoInterface) : IProp GF :=
+  iprop(∃ e : GoInterfaceOk, globalAddr ErrAuthStoreClosed ↦□ GoInterface.ok e ∗ ⌜err = GoInterface.ok e⌝)
+
+instance closedErrIs_persistent (err : GoInterface) : Persistent (closedErrIs (GF := GF) err) := by
+  unfold closedErrIs; infer_instance
 
 /-- **A permission check's reader resource**: a slot of each lock and the backend's `R`. -/
 def authRd (st : Loc) (R : IProp GF) (M : AuthMode) : IProp GF :=
@@ -3433,7 +3548,7 @@ def authenticated (M : AuthMode) (hs : List AuthState) (username : GoString) (re
 def authErrIs (err : GoInterface) : IProp GF :=
   iprop(⌜err = GoInterface.nil⌝ ∨ ∃ (g : GoString) (e : GoInterfaceOk),
     ⌜g = ErrUserEmpty ∨ g = ErrUserNotFound ∨ g = ErrPermissionDenied ∨
-      g = ErrAuthOldRevision ∨ g = ErrInvalidAuthToken⌝ ∗
+      g = ErrAuthOldRevision ∨ g = ErrInvalidAuthToken ∨ g = ErrAuthStoreClosed⌝ ∗
     globalAddr g ↦□ GoInterface.ok e ∗ ⌜err = GoInterface.ok e⌝)
 
 instance authErrIs_persistent (err : GoInterface) : Persistent (authErrIs (GF := GF) err) := by

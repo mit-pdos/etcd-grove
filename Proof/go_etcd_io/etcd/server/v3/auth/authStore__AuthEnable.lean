@@ -51,7 +51,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
   ihave #Hinv' := Hinv
   iunfold authInv at Hinv'
   icases Hinv' with ⟨%Hst, -, ⟨%lg, #Hlg, #Hlgnn⟩, -, ⟨%tp0, -, -⟩, #Hguard, -⟩
-  ihave Htpa := tpAdmin_F _ _ HMon $$ Htpa
+  ihave ⟨Htpa, Hcla⟩ := tpAdmin_F _ _ HMon $$ Htpa
   icases Htpa with ⟨%tp, %Atp, #Htp, #HtpokA, HA⟩
   ihave #Htpok := HtpokA
   iunfold tokenProviderOkA at Htpok
@@ -93,7 +93,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
 
     isplitl [HA]
 
-    · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+    · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
     isplitl [Hbe HT Hen HenQ Hca]
     · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     iexists true
@@ -160,7 +160,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
 
     isplitl [HA]
 
-    · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+    · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
     isplitl [Hbe HT Hen HenQ Hca]
     · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     iexists false
@@ -209,7 +209,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
 
     isplitl [HA]
 
-    · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+    · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
     isplitl [Hbe HT Hen HenQ Hca]
     · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     iexists false
@@ -335,7 +335,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
 
   isplitl [HA]
 
-  · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+  · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
   isplitl [Hbe HT Hen HenQ Hca]
   · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev2 Hca Hsnap; iframe Hbe Hbeok
   iexists false

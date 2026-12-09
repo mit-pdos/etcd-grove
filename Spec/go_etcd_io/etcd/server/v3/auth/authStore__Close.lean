@@ -27,13 +27,16 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- **`as.Close()`**, with the token provider's admin resource (`tpAdmin`, which `AuthDisable` also
 takes): under `enabledMu`, if auth is enabled, the token provider's `disable()`; it returns `nil`.
-The model's state is unchanged (the flag is only read). -/
+The model's state is unchanged (the flag is only read).
+(readclose, 2026-12-09, #84 7556515091: the fork's `dd036f082`) First, under `beMu`'s write lock
+(through its guard: no reader slot), `closed` set: the admin side's half of it (`tpAdminB`'s
+`closedAt`) taken at any value and given back at `true`. -/
 abbrev auth.authStore.Close.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      tpAdmin st M }}
+      ∃ c : Bool, tpAdminB st M c }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"Close")) (Val #()))
-  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ tpAdmin st M }}
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ tpAdminB st M true }}
 
 end spec
 

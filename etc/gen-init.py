@@ -2920,7 +2920,9 @@ AuthStore = (*authStore)(nil)`), `rootPerm` (an `authpb.Permission` literal) and
                  'currentAuthRevision': 'GoInterface', 'knownOptions': 'Loc', 'DefaultTTL': 'w64',
                  'rootPerm': 'go_etcd_io.etcd.api.v3.authpb.Permission',
                  **{x: 'GoInterface' for x in ['ErrInvalidAuthMethod', 'ErrMissingKey', 'ErrKeyMismatch',
-                                               'ErrVerifyOnly']}},
+                                               'ErrVerifyOnly']},
+                 # (readclose, 2026-12-09) the closed store's error, after the JWT errors
+                 'ErrAuthStoreClosed': 'GoInterface'},
     before={
         'currentAuthRevision': gaugefunc_steps('currentAuthRevision'),
         # `map[string]bool{optSignMethod: true, ...}`: made, then its four entries inserted
@@ -2935,9 +2937,11 @@ AuthStore = (*authStore)(nil)`), `rootPerm` (an `authpb.Permission` literal) and
         # the recipes run before the first JWT error's initializer, consuming the translated
         # `errors.New` calls that precede it in `store.go`'s order, then the JWT errors' own
         'ErrInvalidAuthMethod': _auth_news(_AUTH_ERRS) +
-            ['wp_apply _root_.Perennial.errors.wp_New_errorString as %_ -', 'try wp_auto'] * 4,
+            ['wp_apply _root_.Perennial.errors.wp_New_errorString as %_ -', 'try wp_auto'] * 4 +
+            # (readclose, 2026-12-09) `ErrAuthStoreClosed`, with its cell (`authErrMsgs`' last)
+            _auth_news(['ErrAuthStoreClosed']) + ['try wp_auto'],
     },
-    finish=[f'ipersist H{n}' for n in _AUTH_ERRS] + ['ipersist HsimpleTokenTTLResolution'] +
+    finish=[f'ipersist H{n}' for n in _AUTH_ERRS] + ['ipersist HErrAuthStoreClosed', 'ipersist HsimpleTokenTTLResolution'] +
            [f'ihave #T{n} := EtcdGrove.errorMsg_triple _ _ _ $$ M{n}' for n in _AUTH_ERRS] + [
             # the message cells (E3i): `errVarCells authErrMsgs`
             'ihave #VCells : (EtcdGrove.errVarCells go_etcd_io.etcd.server.v3.auth.authErrMsgs : IProp GF) $$ []',
@@ -3762,7 +3766,7 @@ _V_WERRS = ['ErrGRPCInvalidAuthToken', 'ErrGRPCAuthOldRevision', 'ErrGRPCUserEmp
 # (kvscw, #84, 2026-12-05) the indices of `context.Canceled`/`DeadlineExceeded` among `toGRPCErrorMap`'s
 # keys (checked against the literal below, `_EMKEYS`), and the unfolding that decides their messages are
 # neither read error's description nor a KV refusal's nor `authNotEnabledDesc` (`ctxErrDescs`)
-_EMKEYS_CTX = (51, 52)
+_EMKEYS_CTX = (52, 53)
 _UNF_ALLD = ('unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc '
              'go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc '
              'go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc '
@@ -3991,7 +3995,7 @@ _V3C = _v3rpc_code()
 _GA = r'\(App \(Val \(GoInstruction \(GoLoad go\.error\)\)\) \(App \(Val \(GoInstruction \(GlobalVarAddr _root_\.Perennial\.([\w.]+)\)\)\) \(Val #\(\)\)\)\)'
 _EMKEYS = re.findall(r'\(Let "\$k\d+" ' + _GA, _V3C)
 _EMVALS = re.findall(r'\(Let "\$v\d+" ' + _GA, _V3C)
-assert len(_EMKEYS) == 53 and len(_EMVALS) == 53, (len(_EMKEYS), len(_EMVALS))
+assert len(_EMKEYS) == 54 and len(_EMVALS) == 54, (len(_EMKEYS), len(_EMVALS))
 assert (_EMKEYS.index('context.Canceled'), _EMKEYS.index('context.DeadlineExceeded')) == _EMKEYS_CTX, _EMKEYS
 _RT = 'go_etcd_io.etcd.api.v3.v3rpc.rpctypes.'
 _VIDX = {x: j for j, (x, _) in enumerate(_RPC_MAPVALS)}
@@ -4059,7 +4063,7 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
             f'    $$ [$HmE $KP{_i} $KD{_i} $VS{_j} $VD{_j}] as HmE',
             'try wp_auto']
 _st += ['-- the map built: the fact\'s pieces',
-        f'ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap, #AtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ _ 53 (Nat.le_of_eq rfl) $$ HmE KP{_ifr} KP{_icp}',
+        f'ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap, #AtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ _ 54 (Nat.le_of_eq rfl) $$ HmE KP{_ifr} KP{_icp}',
         'ipersist StoGRPCErrorMap']
 _V['before']['toGRPCErrorMap'] = _st
 _V['rec_depth'] = 200000

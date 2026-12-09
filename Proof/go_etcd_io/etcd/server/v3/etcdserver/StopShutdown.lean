@@ -667,7 +667,10 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hkv with ⟨%kv, #Hkva, #HisKV, %HkvE⟩
   -- `s.Cleanup()`
   iapply wp_fupd
-  wp_apply hCl C.s lp kv C.E.γ 1 (B.E.Pk d) stl (auth.tpAdmin stl (.on γa)) C.E.γbe C.E.γlv d
+  -- (readclose) the closer's resource: the apply thread's admin share at any value of `closed`
+  ihave Htpa : (∃ c : Bool, auth.tpAdminB stl (.on γa) c : IProp GF) $$ [Htpa]
+  · iexists false; iexact Htpa
+  wp_apply hCl C.s lp kv C.E.γ 1 (B.E.Pk d) stl (∃ c : Bool, auth.tpAdminB stl (.on γa) c) C.E.γbe C.E.γlv d
       (DFrac.own (1 : Qp).half.half.half) (mvcc.api.mvccW d.gx)
       (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) v.compactor (applyThread B.γ st) (freezeY B.γ st)
     $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hlv Hwand Hst Htpa]

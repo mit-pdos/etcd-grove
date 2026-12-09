@@ -36,42 +36,64 @@ theorem auth.authStore.lockedReadTx.wp_proof :
   iunfold beRd at Hrd
   icases Hrd with ⟨Hrd, Htk⟩
   wp_auto
-  wp_apply wp_with_defer as %defer defer
-  (try wp_auto)
   wp_apply sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hlk, HP⟩
   iunfold beP at HP
-  icases HP with ⟨%be, %γc, Hbe, #Hbeok, Hcu⟩
-  ihave #Hbeok' := beOkM_ok _ _ _ _ HMon $$ Hbeok
-  iunfold authBackendOk at Hbeok'
-  icases Hbeok' with ⟨%bi, %Hbi, #HRT⟩
-  subst Hbi
+  icases HP with ⟨⟨%be, %γc, Hbe, #Hbeok, Hcu⟩, ⟨%c, Hcl⟩⟩
   wp_auto
-  wp_apply HRT as %tx Htx
-  ihave Htx := authReadTxOk_rd _ R M γc $$ Htx
-  icases Htx with ⟨%ti, %Hti, %Hs, #HRL, -, #Hreads⟩
-  subst Hti
-  wp_auto
-  wp_bind (App (Val #(methods ti.ty go!"RLock" ti.v)) (Val #()))
-  -- (R-D2, 2026-11-04) the currency, lent through the store's invariant with the reader's ticket
-  imod (beCurM_lend M γc) $$ Hcu Htk Hev with ⟨%q, Hc, Hback⟩
-  iapply HRL $$ %q [HR Hc]
-  · iframe HR Hc
-  inext
-  iintro ⟨%sta, Htok, #Hsnap, Hc⟩
-  imod Hback $$ Hc with ⟨Hcu, Htk⟩
-  (try wp_auto)
-  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hbe Hcu] as Hrd
-  · inext; iunfold beP; iexists _, γc; iframe Hbe Hbeok Hcu
-  iapply HΦ
-  iunfold beRd
-  iframe Hrd Htk
-  iunfold authReadTxLocked
-  iexists ti
-  isplitr
-  · ipureintro; rfl
-  iexists sta, Hs
-  iframe Htok
-  iframe #
+  cases c
+  · -- open: the read transaction, locked; `beMu` stays held
+    ihave #Hbeok' := beOkM_ok _ _ _ _ HMon $$ Hbeok
+    iunfold authBackendOk at Hbeok'
+    icases Hbeok' with ⟨%bi, %Hbi, #HRT⟩
+    subst Hbi
+    wp_auto
+    wp_apply HRT as %tx Htx
+    ihave Htx := authReadTxOk_rd _ R M γc $$ Htx
+    icases Htx with ⟨%ti, %Hti, %Hs, #HRL, -, #Hreads⟩
+    subst Hti
+    wp_auto
+    wp_bind (App (Val #(methods ti.ty go!"RLock" ti.v)) (Val #()))
+    -- (R-D2, 2026-11-04) the currency, lent through the store's invariant with the reader's ticket
+    imod (beCurM_lend M γc) $$ Hcu Htk Hev with ⟨%q, Hc, Hback⟩
+    iapply HRL $$ %q [HR Hc]
+    · iframe HR Hc
+    inext
+    iintro ⟨%sta, Htok, #Hsnap, Hc⟩
+    imod Hback $$ Hc with ⟨Hcu, Htk⟩
+    wp_auto
+    iapply HΦ
+    iright
+    isplitr
+    · ipureintro; rfl
+    isplitl [Hlk Hbe Hcu Hcl Htk]
+    · iunfold beHeld; iframe Hlk Htk
+      iunfold beP
+      isplitl [Hbe Hcu]
+      · iexists _, γc; iframe Hbe Hbeok Hcu
+      · iexists false; iexact Hcl
+    iunfold authReadTxLocked
+    iexists ti
+    isplitr
+    · ipureintro; rfl
+    iexists sta, Hs
+    iframe Htok
+    iframe #
+  · -- closed: `ErrAuthStoreClosed`, the slot back
+    icases closedErr_of_init $$ Hpkg with ⟨%e, #He⟩
+    wp_auto
+    wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hbe Hcu Hcl] as Hrd
+    · inext; iunfold beP
+      isplitl [Hbe Hcu]
+      · iexists _, γc; iframe Hbe Hbeok Hcu
+      · iexists true; iexact Hcl
+    (try wp_auto)
+    iapply HΦ
+    ileft
+    iframe HR
+    isplitr
+    · iunfold closedErrIs; iexists e; iframe He; ipureintro; rfl
+    iunfold beRd
+    iframe Hrd Htk
 
 end proof
 

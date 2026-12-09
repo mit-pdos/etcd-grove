@@ -109,7 +109,7 @@ instance reportP_fractional : Fractional (reportP (GF := GF)) where
 E3i, 2026-10-27): what tells them apart from other packages' error variables (`errVarCells`, the
 message cells: the server's `applyEntryNormal` needs an auth rejection told apart from
 `etcdserver/errors.ErrNoSpace`, the apply package's `applyErrVars`). The translated ones, in
-`store.go`'s order. -/
+`store.go`'s order (but `ErrAuthStoreClosed`, readclose 2026-12-09, appended). -/
 def authErrMsgs : List (GoString × GoString) := [
   (ErrRootUserNotExist, go!"auth: root user does not exist"),
   (ErrRootRoleNotExist, go!"auth: root user does not have root role"),
@@ -129,7 +129,9 @@ def authErrMsgs : List (GoString × GoString) := [
   (ErrAuthOldRevision, go!"auth: revision in header is old"),
   (ErrInvalidAuthToken, go!"auth: invalid auth token"),
   (ErrInvalidAuthOpts, go!"auth: invalid auth options"),
-  (ErrInvalidAuthMgmt, go!"auth: invalid auth management")]
+  (ErrInvalidAuthMgmt, go!"auth: invalid auth management"),
+  -- (readclose, 2026-12-09) the closed store's, after the JWT errors
+  (ErrAuthStoreClosed, go!"auth: auth store is closed")]
 
 /-- The messages of `authErrMsgs` (a literal list: what `decide` can compare with another
 message). -/
@@ -152,7 +154,8 @@ def authErrTexts : List GoString := [
   go!"auth: revision in header is old",
   go!"auth: invalid auth token",
   go!"auth: invalid auth options",
-  go!"auth: invalid auth management"]
+  go!"auth: invalid auth management",
+  go!"auth: auth store is closed"]
 
 theorem authErrMsgs_snd : authErrMsgs.map Prod.snd = authErrTexts := rfl
 

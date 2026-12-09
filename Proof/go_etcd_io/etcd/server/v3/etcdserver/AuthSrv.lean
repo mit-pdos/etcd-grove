@@ -301,16 +301,23 @@ variable [auth_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- **A closer of the store at the token provider's admin share** (R2b-3d stage 5b, 2026-11-05),
 of `authStore.Close`'s proof under the store's invariant: what `Cleanup` would take with auth on
-(the admin share the apply thread's, `authApplyRes`). -/
+(the admin share the apply thread's, `authApplyRes`; readclose, 2026-12-09: at any value of its
+half of `closed`, `tpAdminB`, which `Close` sets). -/
 theorem authCloser_of_inv (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)) (stl : Loc)
     (R : IProp GF) (M : auth.AuthMode) :
-    auth.authInv stl R M ⊢ authCloser stl (auth.tpAdmin stl M) := by
+    auth.authInv stl R M ⊢ authCloser stl (∃ c : Bool, auth.tpAdminB stl M c) := by
   iintro #Hinv
   iunfold authCloser
   iintro !> %Φ !> ⟨#Hpkg, Ht⟩ HΦ
   iapply (hAC stl R M) $$ [Ht]
   · iframe Hpkg Hinv Ht
-  iexact HΦ
+  inext
+  iintro %err ⟨%Herr, Ht⟩
+  iapply HΦ
+  iframe
+  isplitr
+  · ipureintro; exact Herr
+  iexists true; iexact Ht
 
 /-- **The kit in the mode `off`**, of `NewAuthStore`'s axiom, holding the token provider a disabled
 store needs (`auth.tokenProviderOff tp`, #89 step 1c: the axiom's premise, `NewTokenProvider`'s). -/

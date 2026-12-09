@@ -98,10 +98,15 @@ instance enabledP_fractional (st : Loc) (M : AuthMode) :
       icombine H1 H2 gives %Heq
       ipureintro; exact Heq)
 
-/-- `beMu`'s invariant is fractional. -/
-instance beP_fractional (st : Loc) (R : IProp GF) (M : AuthMode) :
-    Fractional (beP (GF := GF) st R M) := by
-  unfold beP
+/-- The separating conjunction of two fractional predicates is fractional. -/
+theorem fractional_sepI {A B : Qp → IProp GF} (h1 : Fractional A) (h2 : Fractional B) :
+    Fractional (fun q => iprop(A q ∗ B q)) :=
+  ⟨fun p q => (sep_congr (h1.fractional p q) (h2.fractional p q)).trans sep_sep_sep_comm⟩
+
+/-- `beMu`'s backend part is fractional. -/
+theorem beP_be_fractional (st : Loc) (R : IProp GF) (M : AuthMode) :
+    Fractional (fun q => iprop(∃ (be : AuthBackend) (γc : AuthBkNames),
+      aF go!"be" st ↦{DFrac.own q.half} be ∗ beOkM (GF := GF) be R M γc ∗ beCurM M q γc)) := by
   exact fractional_exists_agree
     (fun (be : AuthBackend) q => iprop(∃ γc : AuthBkNames,
       aF go!"be" st ↦{DFrac.own q.half} be ∗ beOkM be R M γc ∗ beCurM M q γc))
@@ -124,6 +129,25 @@ instance beP_fractional (st : Loc) (R : IProp GF) (M : AuthMode) :
       iintro ⟨⟨%γ1, H1, -⟩, ⟨%γ2, H2, -⟩⟩
       icombine H1 H2 gives %Heq
       ipureintro; exact Heq)
+
+/-- `beMu`'s share of `closed` is fractional (readclose). -/
+theorem beP_closed_fractional (st : Loc) (M : AuthMode) :
+    Fractional (fun q => iprop(∃ c : Bool, aF go!"closed" st ↦{DFrac.own (guardQ M q)} c : IProp GF)) := by
+  exact fractional_exists_agree
+    (fun (c : Bool) q => iprop(aF go!"closed" st ↦{DFrac.own (guardQ M q)} c : IProp GF))
+    (fun c => ⟨fun q1 q2 => by
+      rw [guardQ_add]
+      exact typedPointsto_frac_add _ _ (guardQ M q1) (guardQ M q2)⟩)
+    (fun x y q1 q2 => by
+      iintro ⟨H1, H2⟩
+      icombine H1 H2 gives %Heq
+      ipureintro; exact Heq)
+
+/-- `beMu`'s invariant is fractional. -/
+instance beP_fractional (st : Loc) (R : IProp GF) (M : AuthMode) :
+    Fractional (beP (GF := GF) st R M) := by
+  unfold beP
+  exact fractional_sepI (beP_be_fractional st R M) (beP_closed_fractional st M)
 
 /-- `rangePermCacheMu`'s invariant is fractional. -/
 instance cacheP_fractional (st : Loc) (M : AuthMode) :
@@ -392,6 +416,8 @@ theorem newAuthStore_on
   imod (authOwnF_stateAt_keep γa hs 0 s0 hs0) $$ Hown with ⟨Hown, #Hs0⟩
   -- the three locks' guards
   ihave ⟨Hbe1, Hbe2⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ be
+  -- (readclose) `closed`, `false`: half the guard's, half the admin side's (`tpAdmin`)
+  ihave ⟨Hcl1, Hcl2⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ closed
   ihave ⟨Hen1, Hen2⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ enabled
   -- (R-D2, 2026-11-04) the readers' tickets minted, the authority discarded at their count, and
   -- the currency's invariant, live with no reader in, at a quarter of the backend's name (`beP` the
@@ -415,9 +441,11 @@ theorem newAuthStore_on
   ihave #Hci' : authCurInv (GF := GF) γa $$ []
   · iunfold authCurInv; iexact Hci
   imod (sync.init_RWMutex (beP «$r0_ptr» R (.on γa)) (aF go!"beMu" «$r0_ptr») (E := ⊤))
-    $$ [Hbe1 Hbk] beMu with HbeS
+    $$ [Hbe1 Hbk Hcl1] beMu with HbeS
   · ihave #Hrdok' := beOkM_of_ok _ _ _ _ $$ Hrdok
-    inext; iunfold beP; iexists _, γc; iframe Hbe1 Hrdok'; simp only [beCurM]; iframe Hbk Hci'
+    inext; iunfold beP; isplitr [Hcl1]
+    · iexists _, γc; iframe Hbe1 Hrdok'; simp only [beCurM]; iframe Hbk Hci'
+    · iexists _; simp only [guardQ]; iexact Hcl1
   -- (E3h) the field's ghost variable at the flag read: half the guard's, a quarter the admin
   -- side's, a quarter the store's freshness
   imod (ghostVar_update b γa.fen b0) $$ Hfe with Hfe
@@ -604,8 +632,10 @@ theorem newAuthStore_on
       isplitl [Hen2 HfeA]
       · rw [flagAt_ne_off _ _ _ rfl]; iframe Hen2; iunfold enG; iexact HfeA
       iunfold enabledVerdict; iexists _, st0; iframe Hst0; ipureintro; exact Hb
-  isplitl [HA]
-  · rw [tpAdmin_ne_off _ _ rfl]; iexists (GoInterface.ok tpi), A; iframe tokenProvider HtpA HA
+  isplitl [HA Hcl2]
+  · rw [tpAdmin_ne_off _ _ rfl]; isplitl [HA]
+    · iexists (GoInterface.ok tpi), A; iframe tokenProvider HtpA HA
+    · simp only [closedAt]; iexact Hcl2
   isplitr
   · ipureintro; exact Hsta.2.2
   isplitr

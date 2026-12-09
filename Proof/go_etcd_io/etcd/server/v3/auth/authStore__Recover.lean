@@ -146,7 +146,7 @@ theorem auth.authStore.Recover.wp_proof
   wp_join with [Hen «as» Htpa]
   · -- enabled: not an off mode, so the provider's contract (#89 1d.2)
     ihave %HMon := enabledVerdict_true_isOn M $$ Hev
-    ihave Htpa := tpAdmin_F _ _ HMon $$ Htpa
+    ihave ⟨Htpa, Hcla⟩ := tpAdmin_F _ _ HMon $$ Htpa
     icases Htpa with ⟨%tp, %Atp, #Htp, #HtpokA, HA⟩
     ihave #Htpok := HtpokA
     iunfold tokenProviderOkA at Htpok
@@ -159,7 +159,7 @@ theorem auth.authStore.Recover.wp_proof
     inext
     iintro HA
     ihave Htpa : tpAdmin st M $$ [HA]
-    · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+    · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
     (try wp_auto)
     wp_join_done
   ihave ⟨Hen', Hen⟩ := enabled_split st M enb $$ [Hen HenQ]
