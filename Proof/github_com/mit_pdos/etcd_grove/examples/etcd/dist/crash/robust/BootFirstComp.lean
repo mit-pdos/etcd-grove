@@ -67,6 +67,13 @@ structure BtFData (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] where
     Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF
   xb : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → Prop
   Qk : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → Fs.Ino → IProp GF
+  /-- WT-1's `haveWAL` path (`walTornF.law`, joint with the WAL store's `T.Wh/Wh1/Wh2`, proving-3 #92 7562868393,
+  7562874649): after `bootstrapBackend(cfg, true)` from `Fx0` (no `bkPreImage` assumed: a named WAL can sit beside a
+  live backend, F12), the opened backend's record at `bkl` and leftovers; after `IsDirWriteable`, exactly the data
+  side's half of `bootstrapWALFromSnapshot.wp_filesLentG`'s pre (`bkl ↦ bb`, `snapOptCC`, `isMetaBackend`, the
+  View/RT/BL rows, the cindex view and rows). -/
+  Fxh : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → Loc → IProp GF
+  Fxh2 : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → Loc → IProp GF
 
 /-- **The data side's laws** (named hypothesis of `bootFirstS_holds`; the data helper's): from the store and code's
 side at `first`, the start `Fd`; the two touches with the WAL area's rows passing through; the snapshot; the open's
@@ -131,7 +138,8 @@ store at its fresh arm with code's unpinned witness `walRWF … w none` and the 
 * `hUn`: `wal.Unsaved` on `Wt`: `(true, nil)` and `Wu`; or `false`/an error and `Wh` (WT-1,
   `nonissues/etcd-wal-torn-type-byte-unbootable.md`: a state frame whose type byte is torn to 0; first stated one-armed,
   false there, #92 7562655228);
-* `hTorn` (`walTornF.law`): on WT-1's arm, the `haveWAL` path (`bootstrapBackend(cfg, true)`, `IsDirWriteable`) reaches
+* `hTorn` (`walTornF.law S T`, joint with the data side, which `Wt`'s arm carries as `Fx0` beside `Wt`/`Wh`): on
+  WT-1's arm, the `haveWAL` path (`bootstrapBackend(cfg, true)`, `IsDirWriteable`) reaches
   `bootstrapWALFromSnapshot`, which does not return (`ReadAll` fails on type 0; `Fatal`);
 * `hDis`: `wal.Discard` on `Wu`: an error, or the checked phase and `bootFs.walPartK`, as `hEx`'s `false`. -/
 abbrev walExistF.law (T : BtFWal GF) : Prop :=
@@ -155,14 +163,20 @@ abbrev walUnsavedF.law (T : BtFWal GF) : Prop :=
     a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
     bootFirstG.unsaved.law cfg (T.Wt cfg a X γw γk γhw γtw) (T.Wu cfg a X γw γk γhw γtw) (T.Wh cfg a X γw γk γhw γtw)
 
-/-- `hTorn` (see `walExistF.law`): WT-1's `haveWAL` path ends in `Fatal` (`tornTail_storeR`'s pattern). -/
-abbrev walTornF.law (T : BtFWal GF) : Prop :=
+/-- `hTorn` (see `walExistF.law`): WT-1's `haveWAL` path ends in `Fatal` (`tornTail_storeR`'s pattern), stated jointly
+over the WAL store `T` and the data side `S` (one data frame through the three steps, proving-3 #92 7562868393,
+7562874649; the data helper proves the backend step, over the WAL helper's `ValidSnapshotEntries` fact on `Wh`):
+`Wh ∗ Fx0` → (`bootstrapBackend(cfg, true)`) `Wh1 bkl ∗ Fxh bkl` → (`IsDirWriteable`) `Wh2 bkl ∗ Fxh2 bkl` →
+(`bootstrapWALFromSnapshot`) no return. -/
+abbrev walTornF.law (S : BtFData GF) (T : BtFWal GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
-    [∀ w, Timeless (X w)] (γw γk γhw γtw : GName),
-    a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
-    bootFirstG.haveBackend.law cfg (T.Wh cfg a X γw γk γhw γtw) (T.Wh1 cfg a X γw γk γhw γtw) ∧
-    bootFirstG.haveDirW.law cfg (T.Wh1 cfg a X γw γk γhw γtw) (T.Wh2 cfg a X γw γk γhw γtw) ∧
-    bootFirstG.haveTorn.law cfg (T.Wh2 cfg a X γw γk γhw γtw)
+    [∀ w, Timeless (X w)] (γw γk γhw γtw : GName) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName),
+    a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' → dc.dd = cfg.DataDir' →
+    bootFirstG.haveBackend.law cfg iprop(T.Wh cfg a X γw γk γhw γtw ∗ S.Fx0 cfg dc cl g γt)
+      (fun bkl => iprop(T.Wh1 cfg a X γw γk γhw γtw bkl ∗ S.Fxh cfg dc cl g γt bkl)) ∧
+    bootFirstG.haveDirW.law cfg (fun bkl => iprop(T.Wh1 cfg a X γw γk γhw γtw bkl ∗ S.Fxh cfg dc cl g γt bkl))
+      (fun bkl => iprop(T.Wh2 cfg a X γw γk γhw γtw bkl ∗ S.Fxh2 cfg dc cl g γt bkl)) ∧
+    bootFirstG.haveTorn.law cfg (fun bkl => iprop(T.Wh2 cfg a X γw γk γhw γtw bkl ∗ S.Fxh2 cfg dc cl g γt bkl))
 
 /-- `hDis` (see `walExistF.law`). -/
 abbrev walDiscardF.law (T : BtFWal GF) : Prop :=
@@ -241,7 +255,7 @@ store's `hEx`, `hUn`, `hTorn`, `hDis` (named hypotheses). -/
 theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
     (hC : ∀ [MemStorReg GF], bootFirstG.callees (GF := GF) (hG := hG))
     (hS : BtFData.ok (GF := GF) S) (hRm : dataRemoveF.law (GF := GF) S) (hEx : walExistF.law (GF := GF) T) (hUn : walUnsavedF.law (GF := GF) T)
-    (hTorn : walTornF.law (GF := GF) T) (hDis : walDiscardF.law (GF := GF) T) :
+    (hTorn : walTornF.law (GF := GF) S T) (hDis : walDiscardF.law (GF := GF) T) :
     bootFirstK.law (GF := GF) (hG := hG) (fun R cfg U γ id N dir cs => bootFirstS S T R cfg U γ id N dir cs) := by
   sorry
 

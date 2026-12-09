@@ -559,10 +559,336 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       ileft; ipureintro; exact fun h => nomatch h
     subst Heq
     wp_auto
-    sorry
+    -- `bootstrapBackend(cfg, false)`: the first-start arm at the open mode `mf`
+    have hBk := hC.hBack cfg false none N γ.cl Lk Ir Fx mf D0 Qc0 Qo0 xb Hlen Hcok Hwb Hdb (fun _ => hBEx)
+    simp only at hBk
+    wp_apply hBk
+      $$ [Hfg Hvoff HFx Hopen HLB HIr] as %bkl %berr Hb
+    · iframe Hfg Hvoff HLB HIr; iframe #
+      iframe HFx Hopen; iframe #
+      ipureintro; exact Hpre
+    icases Hb with (⟨%Hne, -⟩ | ⟨%Heq, %bk, %γA, %cil, %d, %D, %i0, Hbk, %Hbk0, Hrows, Hnew, Hwbt⟩)
+    · obtain ⟨bi, rfl⟩ : ∃ bi, berr = GoInterface.ok bi := by
+        cases berr with
+        | nil => exact absurd rfl Hne
+        | ok bi => exact ⟨bi, rfl⟩
+      wp_auto
+      iapply HΦ; ileft; ipureintro; exact Hne
+    subst Heq
+    wp_auto
+    obtain ⟨Hsn, HbD, -⟩ := Hbk0
+    rw [hmd i0] at *
+    iunfold bootBackendRows at Hrows
+    iNamed Hrows
+    -- the record's path row from the open's output (`bootPathLaw`), with the open's tag
+    icases bootBackendNewM_tagIno γ.cl N γA d D (some i0) Ir $$ Hnew with ⟨Hnew, #Htag⟩
+    ihave HpL := Hpl $$ %i0
+    iunfold bootPathLaw at HpL
+    ihave Hpp := HpL $$ %d.γB %d.P %(fun _ => mvcc.api.mvccW d.gx)
+      %(fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) [Hpath] [Htag]
+    · try simp only [hmd]
+      iexact Hpath
+    · try simp only [hmd]
+      iexact Htag
+    imod Hpp with ⟨Hpath, HQk⟩
+    try simp only [hmd, bootPathRow] at *
+    -- `bootstrapCluster(cfg, nil, prt)`
+    wp_apply hC.hInfo
+    · iexact Hzlg
+    wp_apply (hClus cfg U Hn prt Hfresh HU Hfips HiOk) as %c %cerr Hc
+    · iframe #
+    icases Hc with (%Hne | ⟨%Heq, %bc, Hc, %Hbc, Hcb⟩)
+    · obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by
+        cases cerr with
+        | nil => exact absurd rfl Hne
+        | ok ci => exact ⟨ci, rfl⟩
+      wp_auto
+      iunfold bootBackendNewM at Hnew
+      iunfold backend.newPostKM at Hnew
+      icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+      iunfold bootLeft at Hleft
+      icases Hleft with ⟨-, Hopen⟩
+      ipersist Hbk
+      wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx)
+        (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) d.be (some i0)) $$ [Hopen]
+      · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
+      iapply HΦ; ileft; ipureintro; exact Hne
+    subst Heq
+    wp_auto
+    -- `bootstrapStorage(cfg, backend, nil, cluster)`
+    wp_apply hC.hInfo
+    · iexact Hzlg
+    iunfold clusterBuilt at Hcb
+    icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
+      Hrmm, Hdg, Hdgv, Hml, Hvc⟩
+    have hSt := hStor cfg bkl c bc (DFrac.own 1) (DFrac.own 1) (bootGo.cid U cfg.InitialClusterToken') a Q1 Q2 Hnf
+    rw [Hbc.1] at hSt
+    wp_apply hSt $$ [Hwp Hcu Hc Hcid] as %sl ⟨%sto, %bw, Hs, Hbw, %Hsto, Hwal, Hc, Hcid⟩
+    · iframe Hwp Hcu Hc Hcid; iframe #
+    -- `cluster.Finalize(cfg, s)`
+    obtain ⟨hstob, hbwlg, hhw, hst, hents, hsnap, hmeta⟩ := Hsto
+    ihave Hbk : (sto.backend' ↦ bk : IProp GF) $$ [Hbk]
+    · rw [hstob]; iexact Hbk
+    have hF := hC.hFin cfg U c sl bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
+      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (DFrac.own 1) (DFrac.own 1)
+      (DFrac.own 1) (DFrac.own 1) (W64 0) (W64 0) ∅ (some i0)
+      (fun _ => ⟨Hbc.2.2, HiOk, Hbc.1⟩) (fun ht => absurd (hhw.symm.trans ht) Bool.false_ne_true)
+      Hbe.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.2
+    simp only [hhw, Bool.false_eq_true, ↓reduceIte] at hF
+    wp_apply hF $$ [Hc Hs Hbk Hbw Hnew Hwbt Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc]
+      as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, HtM, Hfin⟩
+    · iframe Hc Hs Hbk Hbw Hwbt; iframe #
+      isplitr [Hnew]
+      · iunfold clusterBuilt
+        iexists ms, lgc, rp, dp
+        iframe Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc Hlgok
+      iunfold bootBackendNewM at Hnew
+      iexact Hnew
+    ihave Hnew := bootNewPostIn_newPostK _ _ _ _ _ _ _ _ $$ [Hnew HtM]
+    · iframe Hnew HtM
+    icases Hfin with (%Hne | ⟨%Heq, Hdone⟩)
+    · obtain ⟨fi, rfl⟩ : ∃ fi, ferr = GoInterface.ok fi := by
+        cases ferr with
+        | nil => exact absurd rfl Hne
+        | ok fi => exact ⟨fi, rfl⟩
+      wp_auto
+      iunfold backend.newPostKM at Hnew
+      icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+      iunfold bootLeft at Hleft
+      icases Hleft with ⟨-, Hopen⟩
+      ihave Hbk : (bkl ↦ bk : IProp GF) $$ [Hbk]
+      · rw [← hstob]; iexact Hbk
+      ipersist Hbk
+      wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx)
+        (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) d.be (some i0)) $$ [Hopen]
+      · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
+      iapply HΦ; ileft; ipureintro; exact Hne
+    subst Heq
+    wp_auto
+    -- `bootstrapRaft(cfg, cluster, s.wal)`
+    wp_apply hC.hInfo
+    · iexact Hzlg
+    iunfold bootClusterDone at Hdone
+    iNamed Hdone
+    wp_apply (hRaft cfg U c sto.wal' bc bw (DFrac.own 1) (DFrac.own 1) Hfresh.1 Hcok Hbc.2.2 Hidr Hune hhw hst
+        hents hsnap) $$ [Hc Hbw Hrauth Hmem] as %rl ⟨%bv, Hr, Hraft, Hc, Hbw, Hmem⟩
+    · iframe Hc Hbw Hrauth Hmem; iframe #
+    -- the record, and `bootOkK` from its parts
+    iapply HΦ
+    iright
+    isplitr
+    · ipureintro; rfl
+    obtain ⟨bl, hB, hboot⟩ := Hlog
+    have hlog : srvBootLogOk (bootGo.ps U cfg.InitialClusterToken') γ.boot := by
+      rw [hboot]; exact srvBootLogOk_of_BootLog _ _ _ hB
+    iunfold wal.bootOkQ at Hwal
+    icases Hwal with ⟨%h, %Hha, HwL, Harea, HQ2⟩
+    iexists i0, h
+    iframe HQ2 HQk HFr
+    isplitl
+    rotate_left
+    · ipureintro; exact Hha
+    iapply (bootOkK_of_partsF cfg U γ N _ _ sto bk bw bc bv γA cil d D i0 h Hvs hlog Hmem Hbc.2.2 Hbc.1
+      Hbc.2.1 HbD Lk Ir)
+    isplitl [«$r0»]
+    · iexact «$r0»
+    isplitl [Hs]
+    · iexact Hs
+    isplitl [Hbk]
+    · iexact Hbk
+    isplitl [Hbw]
+    · iexact Hbw
+    isplitl [Hc]
+    · iexact Hc
+    isplitl [Hr]
+    · iexact Hr
+    isplitr
+    · iexact HprtOk
+    isplitl [HwL]
+    · rw [← Hbc.1]; iexact HwL
+    isplitl [Harea]
+    · rw [Hha]; iexact Harea
+    isplitr
+    · iexact Hss
+    isplitl [Hraft]
+    · iexact Hraft
+    isplitl [Hvcn HclBe Hmem]
+    · iunfold bootClusterDone
+      iframe Hvcn HclBe Hmem Hcl Hrc Hcid Hclg Hmembers
+      try (ipureintro; exact Hclnn)
+    isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
+    · iunfold bootBackendRows
+      iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HmetaSnap HhkAt Hbfile
+      ipureintro; exact ⟨Hci, HγB, Hbe⟩
+    isplitl [Hnew]
+    · iexact Hnew
+    iexact Hhalf
   subst Hb
   wp_auto
-  sorry
+  -- `bootstrapBackend(cfg, false)`: the first-start arm at the open mode `mf`
+  have hBk := hC.hBack cfg false none N γ.cl Lk Ir Fx mf D0 Qc0 Qo0 xb Hlen Hcok Hwb Hdb (fun _ => hBEx)
+  simp only at hBk
+  wp_apply hBk
+    $$ [Hfg Hvoff HFx Hopen HLB HIr] as %bkl %berr Hb
+  · iframe Hfg Hvoff HLB HIr; iframe #
+    iframe HFx Hopen; iframe #
+    ipureintro; exact Hpre
+  icases Hb with (⟨%Hne, -⟩ | ⟨%Heq, %bk, %γA, %cil, %d, %D, %i0, Hbk, %Hbk0, Hrows, Hnew, Hwbt⟩)
+  · obtain ⟨bi, rfl⟩ : ∃ bi, berr = GoInterface.ok bi := by
+      cases berr with
+      | nil => exact absurd rfl Hne
+      | ok bi => exact ⟨bi, rfl⟩
+    wp_auto
+    iapply HΦ; ileft; ipureintro; exact Hne
+  subst Heq
+  wp_auto
+  obtain ⟨Hsn, HbD, -⟩ := Hbk0
+  rw [hmd i0] at *
+  iunfold bootBackendRows at Hrows
+  iNamed Hrows
+  -- the record's path row from the open's output (`bootPathLaw`), with the open's tag
+  icases bootBackendNewM_tagIno γ.cl N γA d D (some i0) Ir $$ Hnew with ⟨Hnew, #Htag⟩
+  ihave HpL := Hpl $$ %i0
+  iunfold bootPathLaw at HpL
+  ihave Hpp := HpL $$ %d.γB %d.P %(fun _ => mvcc.api.mvccW d.gx)
+    %(fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) [Hpath] [Htag]
+  · try simp only [hmd]
+    iexact Hpath
+  · try simp only [hmd]
+    iexact Htag
+  imod Hpp with ⟨Hpath, HQk⟩
+  try simp only [hmd, bootPathRow] at *
+  -- `bootstrapCluster(cfg, nil, prt)`
+  wp_apply hC.hInfo
+  · iexact Hzlg
+  wp_apply (hClus cfg U Hn prt Hfresh HU Hfips HiOk) as %c %cerr Hc
+  · iframe #
+  icases Hc with (%Hne | ⟨%Heq, %bc, Hc, %Hbc, Hcb⟩)
+  · obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by
+      cases cerr with
+      | nil => exact absurd rfl Hne
+      | ok ci => exact ⟨ci, rfl⟩
+    wp_auto
+    iunfold bootBackendNewM at Hnew
+    iunfold backend.newPostKM at Hnew
+    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    iunfold bootLeft at Hleft
+    icases Hleft with ⟨-, Hopen⟩
+    ipersist Hbk
+    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx)
+      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) d.be (some i0)) $$ [Hopen]
+    · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
+    iapply HΦ; ileft; ipureintro; exact Hne
+  subst Heq
+  wp_auto
+  -- `bootstrapStorage(cfg, backend, nil, cluster)`
+  wp_apply hC.hInfo
+  · iexact Hzlg
+  iunfold clusterBuilt at Hcb
+  icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
+    Hrmm, Hdg, Hdgv, Hml, Hvc⟩
+  have hSt := hStor cfg bkl c bc (DFrac.own 1) (DFrac.own 1) (bootGo.cid U cfg.InitialClusterToken') a Q1 Q2 Hnf
+  rw [Hbc.1] at hSt
+  wp_apply hSt $$ [Hwp Hcu Hc Hcid] as %sl ⟨%sto, %bw, Hs, Hbw, %Hsto, Hwal, Hc, Hcid⟩
+  · iframe Hwp Hcu Hc Hcid; iframe #
+  -- `cluster.Finalize(cfg, s)`
+  obtain ⟨hstob, hbwlg, hhw, hst, hents, hsnap, hmeta⟩ := Hsto
+  ihave Hbk : (sto.backend' ↦ bk : IProp GF) $$ [Hbk]
+  · rw [hstob]; iexact Hbk
+  have hF := hC.hFin cfg U c sl bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
+    (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (DFrac.own 1) (DFrac.own 1)
+    (DFrac.own 1) (DFrac.own 1) (W64 0) (W64 0) ∅ (some i0)
+    (fun _ => ⟨Hbc.2.2, HiOk, Hbc.1⟩) (fun ht => absurd (hhw.symm.trans ht) Bool.false_ne_true)
+    Hbe.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.2
+  simp only [hhw, Bool.false_eq_true, ↓reduceIte] at hF
+  wp_apply hF $$ [Hc Hs Hbk Hbw Hnew Hwbt Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc]
+    as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, HtM, Hfin⟩
+  · iframe Hc Hs Hbk Hbw Hwbt; iframe #
+    isplitr [Hnew]
+    · iunfold clusterBuilt
+      iexists ms, lgc, rp, dp
+      iframe Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc Hlgok
+    iunfold bootBackendNewM at Hnew
+    iexact Hnew
+  ihave Hnew := bootNewPostIn_newPostK _ _ _ _ _ _ _ _ $$ [Hnew HtM]
+  · iframe Hnew HtM
+  icases Hfin with (%Hne | ⟨%Heq, Hdone⟩)
+  · obtain ⟨fi, rfl⟩ : ∃ fi, ferr = GoInterface.ok fi := by
+      cases ferr with
+      | nil => exact absurd rfl Hne
+      | ok fi => exact ⟨fi, rfl⟩
+    wp_auto
+    iunfold backend.newPostKM at Hnew
+    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    iunfold bootLeft at Hleft
+    icases Hleft with ⟨-, Hopen⟩
+    ihave Hbk : (bkl ↦ bk : IProp GF) $$ [Hbk]
+    · rw [← hstob]; iexact Hbk
+    ipersist Hbk
+    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx)
+      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) d.be (some i0)) $$ [Hopen]
+    · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
+    iapply HΦ; ileft; ipureintro; exact Hne
+  subst Heq
+  wp_auto
+  -- `bootstrapRaft(cfg, cluster, s.wal)`
+  wp_apply hC.hInfo
+  · iexact Hzlg
+  iunfold bootClusterDone at Hdone
+  iNamed Hdone
+  wp_apply (hRaft cfg U c sto.wal' bc bw (DFrac.own 1) (DFrac.own 1) Hfresh.1 Hcok Hbc.2.2 Hidr Hune hhw hst
+      hents hsnap) $$ [Hc Hbw Hrauth Hmem] as %rl ⟨%bv, Hr, Hraft, Hc, Hbw, Hmem⟩
+  · iframe Hc Hbw Hrauth Hmem; iframe #
+  -- the record, and `bootOkK` from its parts
+  iapply HΦ
+  iright
+  isplitr
+  · ipureintro; rfl
+  obtain ⟨bl, hB, hboot⟩ := Hlog
+  have hlog : srvBootLogOk (bootGo.ps U cfg.InitialClusterToken') γ.boot := by
+    rw [hboot]; exact srvBootLogOk_of_BootLog _ _ _ hB
+  iunfold wal.bootOkQ at Hwal
+  icases Hwal with ⟨%h, %Hha, HwL, Harea, HQ2⟩
+  iexists i0, h
+  iframe HQ2 HQk HFr
+  isplitl
+  rotate_left
+  · ipureintro; exact Hha
+  iapply (bootOkK_of_partsF cfg U γ N _ _ sto bk bw bc bv γA cil d D i0 h Hvs hlog Hmem Hbc.2.2 Hbc.1
+    Hbc.2.1 HbD Lk Ir)
+  isplitl [«$r0»]
+  · iexact «$r0»
+  isplitl [Hs]
+  · iexact Hs
+  isplitl [Hbk]
+  · iexact Hbk
+  isplitl [Hbw]
+  · iexact Hbw
+  isplitl [Hc]
+  · iexact Hc
+  isplitl [Hr]
+  · iexact Hr
+  isplitr
+  · iexact HprtOk
+  isplitl [HwL]
+  · rw [← Hbc.1]; iexact HwL
+  isplitl [Harea]
+  · rw [Hha]; iexact Harea
+  isplitr
+  · iexact Hss
+  isplitl [Hraft]
+  · iexact Hraft
+  isplitl [Hvcn HclBe Hmem]
+  · iunfold bootClusterDone
+    iframe Hvcn HclBe Hmem Hcl Hrc Hcid Hclg Hmembers
+    try (ipureintro; exact Hclnn)
+  isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
+  · iunfold bootBackendRows
+    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HmetaSnap HhkAt Hbfile
+    ipureintro; exact ⟨Hci, HγB, Hbe⟩
+  isplitl [Hnew]
+  · iexact Hnew
+  iexact Hhalf
 
 end spec
 

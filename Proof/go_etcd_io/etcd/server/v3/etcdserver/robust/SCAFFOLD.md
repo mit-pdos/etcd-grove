@@ -1285,17 +1285,17 @@ Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
 ## M4 BtF (FCORE, branch robust-m4-btf/2026-12-09; notes /shared/tmp/ps2/m4/bt/fcore.md)
 - `robust/BootFirstG.lean`: `bootstrap.wp_firstG`, `bootstrap`'s first-start branch over generic file-system laws
   (`bootFirstG.touchD/touchM/snap/walExist/unsaved/rmBackend/discard/backendExist.law`, WT-1's
-  `haveBackend/haveDirW/haveTorn.law`), the WAL client `a Q1 Q2` and a generic crash-mode open. **sorry** (listed): the
-  proof, in progress: proved up to the join after the `haveWAL` block (TouchDirAll ×2, snapshot, NewRoundTripper, Exist,
-  the named-blank path Unsaved/removeBackendDurably/Discard with their error returns, WT-1's arm to `Fatal`); left:
-  the two arms' continuation (backend, cluster, storage, Finalize, raft, `bootOkK` via `bootOkK_of_partsF`, proved).
+  `haveBackend/haveDirW/haveTorn.law`), the WAL client `a Q1 Q2` and a generic crash-mode open. **proved** (no sorry),
+  both arms (no WAL; named blank WAL: Unsaved two-armed, WT-1 to `Fatal`, removeBackendDurably, Discard) through
+  backend, cluster, storage, Finalize, raft, `bootOkK (some i0)` (`bootOkK_of_partsF`).
 - `dist/crash/robust/BootFirstComp.lean`: `bootFirstS S T` (compK's `BtF`), `bootFirstS_holds : bootFirstK.law …`.
   **sorry** (listed): the instantiation, in progress. Named hypotheses (open):
   - pending proving-3 WAL helper: `walExistF.law T` (Exist on the fresh store: false → checked pin; true → `T.Wt`),
-    `walUnsavedF.law T` (`T.Wt` → (true, nil), `T.Wu`; or false/error, `T.Wh`), `walTornF.law T` (`T.Wh`'s `haveWAL`
-    path: bootstrapBackend(true) → `T.Wh1`, IsDirWriteable → `T.Wh2`, bootstrapWALFromSnapshot does not return),
+    `walUnsavedF.law T` (`T.Wt` → (true, nil), `T.Wu`; or false/error, `T.Wh`), `walTornF.law S T` (joint with the data side, #92 7562868393/7562874649:
+    `T.Wh ∗ S.Fx0` → bootstrapBackend(true) → `T.Wh1 ∗ S.Fxh` → IsDirWriteable → `T.Wh2 ∗ S.Fxh2` →
+    bootstrapWALFromSnapshot does not return; `S.Fxh2` = wp_filesLentG's data-side pre; no `bkPreImage` on `Fx0`, F12),
     `walDiscardF.law T` (`T.Wu` → err, or the false arm's state);
   - data side (n2os or ours): `BtFData.ok S`, `dataRemoveF.law S`.
 - walExistF.law, first stated with only the #false post, was false (named-WAL disjuncts force true, proving-3 #92 7562534622); restated in the two-arm form.
 - op 2 (`walUnsavedF.law`), first stated one-armed, was false at WT-1 (#92 7562655228); restated two-armed, WT-1's arm
-  ending in `Fatal` (`walTornF.law`).
+  ending in `Fatal` (`walTornF.law`); then made joint over `(S, T)` (the backend step needs `S.Fx0`).
