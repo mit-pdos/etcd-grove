@@ -244,7 +244,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The file system's crash for the components** (plan lemma 2): from the run's WAL keep `srvWalKeep h` (arms (i) and
 (ii) of `compSrvCrash.law`), the crash, the next generation's `osInv` and the crash rest, and the data directory's durable
 spine `jd/member/snap` to `J` (the born body's, `dataBodyAt`'s `.moved`/`.run`/`.ropen`/`.ren` arms): the WAL's crash view
-at new names `W'` with its lock token and the WAL directory's whole call permission (`compCrash_walOpen`'s inputs, at
+at new names `W'` with its lock token and the WAL directory's whole call permission (`compCrash_walOpen`'s inputs), its crash token and area invariant (`walAreaOk`: the new disk's `walCrashTok`, `walAreaInv`; all at
 `L'`), and everything `dataBodyCrashAt` takes (DataRep.lean): the next generation's shared invariant at `c.R`, the whole
 claims on every directory outside the WAL area but the snapshot directory (`Js`, covering `jd` and `jm`), `snapDirKept`
 (from the spine), `dataSnapNew` at its directory arm (`J`'s whole claim, `osInv` and the snapshot path's whole call
@@ -266,7 +266,8 @@ theorem compCrash_tree (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
       ∃ (W' : WalFs.WalGS GF) (D' Js : List Fs.Ino),
         (letI := h.ext; letI := h.semOk; letI := h.has;
           iprop(WalFs.walCrashWal h.W W' ∗ WalFs.walUnlockedTok (W := W') ∗
-            Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.dir) 1)) ∗
+            Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.dir) 1 ∗ WalFs.walCrashTok (W := W') ∗
+            WalFs.walAreaOk (L := atCtx L') (W := W') walCodec walSrvMr h.R h.jr h.r)) ∗
         Fs.osSharedInv (L := atCtx L') c.R ∗
         ([∗list] j ∈ Js, Fs.osNames (L := atCtx L') j (.except []) (DFrac.own 1) (Fs.namesOf V' j (.except []))) ∗
         snapCrash.snapDirKept (hG := ⟨G, atCtx L⟩) c.R V' (config.snapDirOf c.dd) ∗
@@ -314,7 +315,7 @@ theorem compCrash_tree (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
   imod memberCrash.memberWal_crashBoot L L'
       ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γ, md, γh⟩ Q hQ V' []
       (by simp) hr hrb henc ⊤ (by simp) (by simp) $$ [Hwi Hwt] Hcr Hos Hrest
-    with ⟨%W', %D', Hcw, Hu, -, -, -, -, Hall, #Hsh', -, Hperms, %hp, Hrest⟩
+    with ⟨%W', %D', Hcw, Hu, Hct', #Hok', -, -, Hall, #Hsh', -, Hperms, %hp, Hrest⟩
   · iunfold srvWalKeep
     isplitl [Hwi]; · iexact Hwi
     isplitl [Hwt]; · iexact Hwt
@@ -331,10 +332,12 @@ theorem compCrash_tree (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
   have hk := memberCrash.walDir_callKey R r dir jr hRok hr hia
   imodintro
   iexists W', D', (WalFs.bootRest V'.now jr).erase J
-  isplitl [Hcw Hu Hcw']
+  isplitl [Hcw Hu Hcw' Hct']
   · isplitl [Hcw]; · iexact Hcw
     isplitl [Hu]; · iexact Hu
-    rw [hk]; iexact Hcw'
+    isplitl [Hcw']; · rw [hk]; iexact Hcw'
+    isplitl [Hct']; · iexact Hct'
+    iexact Hok'
   rw [hcR]
   isplitr; · iexact Hsh'
   isplitl [HJs]; · iexact HJs
@@ -484,7 +487,8 @@ theorem compCrash_data (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
       ∃ (W' : WalFs.WalGS GF) (d' : DataAbs) (born : Bool) (D2 : List Fs.Ino),
         (letI := h.ext; letI := h.semOk; letI := h.has;
           iprop(WalFs.walCrashWal h.W W' ∗ WalFs.walUnlockedTok (W := W') ∗
-            Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.dir) 1)) ∗
+            Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.dir) 1 ∗ WalFs.walCrashTok (W := W') ∗
+            WalFs.walAreaOk (L := atCtx L') (W := W') walCodec walSrvMr h.R h.jr h.r)) ∗
         ⌜Perennial.EtcdGrove.Robust.dataAbsCrash d d'⌝ ∗ Perennial.EtcdGrove.Robust.dataIdle L' c cl born d' ∗
         Perennial.EtcdGrove.Robust.dataCarry L' c cl born d' ∗
         Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D2 true V' := by
