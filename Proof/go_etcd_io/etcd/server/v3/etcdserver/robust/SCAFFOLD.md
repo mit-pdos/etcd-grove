@@ -403,3 +403,33 @@ header. `freshTie`'s `stage D` is a crash outcome (`dbOut D`); at a pending comm
 the stage, which `freshTie`'s `preCreate` closure covers (`freshTie_crash`, data3).
 
 (data2's blockers paragraph superseded by the lead's decisions 2(a)/(i)/(ii)/(b) and 3, done in data3 above.)
+
+## SCAFFOLD-wal-restart (M4-A, branch `robust-m4-wal/2026-12-09`): the WAL's restart operations over the store
+
+`robust/WalRestart.lean`, `robust/WalRestartOps.lean`. **No `sorry`, no `axiom`**; built on the VM over `0e1fa37c99`.
+Defs tier (callee specs and `bootstrap.walHandleStepK.law` are hypotheses); reached by no `Link`/`Results`.
+
+- **The closed state** `walClosedC a w` (non-empty arm only): a local copy of the disjunct n4b adds to `walRep`'s non-empty
+  arm and `walRepC`'s saved arm (#92 7557804750), `walFilesC` unfolded, **plus `d.cut = 0 ∧ d.pur = 0`** (needed by
+  `walHistH`/`walFilesK`; `walFilesC` lacks them). `walClosedC_files` forgets them back to the proposed disjunct. The gap is
+  one statement, `walRepC_closed.law a` (`walRepC a (made md (c::H) m) ⊢ walClosedC a …`; **not true of today's
+  `walRepC`**, which lacks cut/pur and `walHistOk`), used by `walClosedC_of_walRepC`. `made md [] m` is not a restart
+  (the fresh/pending path).
+- **The restart's store** `walStore walStoreN γw (walRepR a γk γhw) tok`: `walRepR w` = the closed arm (`walClosedK a iw Hs dr
+  w`, the incarnation/history/drop bit pinned by `ghostVar γk ½`, the handle one-shot's half `walHdlP γhw`; code holds
+  `walFilesH`) ∨ the open arm (`walHdlS γhw h ∗ ⌜h.toWalA = a⌝ ∗ walRep h w`). Timeless. Code's witness `walRW γw γk γhw o`
+  (the abstract half, the pins' half, the one-shot's half), plain: no restart op takes a client choice.
+- `walStoreR_alloc` (any mask): `walClosedC a w ⊢ |={E}=> ∃ γw γk γhw iw Hs, store ∗ walRW … ⟨w, iw, Hs, false⟩ ∗ walFilesH a`.
+- `walStoreR_lent`: the store gives B4-R's `srvFilesLent walStoreN (walRW …) (walClosedRows a) (fun _ => True)` over the
+  phase `WalRPh` (abstract state + pins, trivial preorder); lenses `walClosedRows_unl`, `walClosedRows_drop`.
+- **Op specs** (from the `.wp_filesLent` forms): `wal.Open.wp_storeR`, `wal.WAL.ReadAll.wp_storeR`, `wal.Repair.wp_storeR`
+  (no abstract change), `wal.WAL.RecordSnapshotDrop.wp_storeR` (witness back at `o.drop`).
+- **How the drop moves `WalAbs`**: `walAbsDrop Hs (made md H m) = made md (H ++ [last H]) m` when `walNeedsDrop Hs`, else
+  unchanged: one op whose contents are the last ones (`walRead_restartHist`), the mark unchanged (the drop record is not
+  synced in the store; RecordSnapshotDrop's synced bound is code's). `walHistAbs_restartHist`, `walHistOk_restartHist`.
+- `walStoreR_handle`: the closed→open step (`walHandleStepK.law`) from the dropped phase; the one-shot shot, the store
+  becomes `walStore walStoreN γw (walRep h) tok` (`inv_iff`), at the same abstract state, with `wal.restartOkL`. **Premise
+  `walSyncedLb a.dir o.iw |o.Hs|`**: the closed state does not carry the synced mark (third gap, n4b informed).
+- Not done: `openWALFromSnapshot`/`bootstrapWALFromSnapshot` over the store (B4-R's composites are at the concrete
+  `RowPh`/`srvRowsT`; the four primitives and the step are what a re-composition needs); the closed state's crash law
+  is n4b's (`walRep_crash`).
