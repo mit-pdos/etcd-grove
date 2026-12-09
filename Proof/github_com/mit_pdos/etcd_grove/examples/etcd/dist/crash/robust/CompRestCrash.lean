@@ -142,6 +142,76 @@ theorem compRestCrash_rowsI (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ext
   isplitr; · ipureintro; exact hW.1
   iframe Hrep Hct Hai' Hidle Hcar Hrest
 
+/-- **An unsaved or absent WAL at rest crosses a crash to the WAL directory's leftovers** (`memberWal_crashLeftR`'s `hRw`,
+H7-restcrash 2026-12-09, for `I_comp_restCrash`'s `.fresh`): the area root's durability, the WAL directory at its
+incarnation `i` in state `o` (nothing saved, `walNoSaveD`), clean when present, and the blank flag's evidence: at
+`blank = false` nothing, at `blank = true` the name durable (`walNamed`, `walRepCF`'s left disjunct; `o` present). As
+`memberFirst_walCrash`'s unlent arms, but without the view's `d.named` (which a crashed generation cannot raise,
+`walDirIsI_raiseNamed` needing `notCrashed`): the crash keeps on `walNamed` alone (`walDiskAt_crash_clean_named_keep`). -/
+theorem walRestRow_crash (Lx : GooseLocalGS GF) (h : WalH GF) (blank : Bool) (i : Nat) (o : Option WalDur)
+    (ho : ∀ d, o = some d → walNoSaveD d) (hbo : blank = true → o.isSome = true) (W' : WalFs.WalGS GF) (E : CoPset) :
+    letI := h.ext; letI := h.semOk; letI := h.has;
+    ⊢ WalFs.walCrashWal h.W W' -∗
+      iprop(WalFs.dirDurable (W := h.W) h.r ∗ WalFs.walDirIsI (W := h.W) h.dir i o ∗
+        (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗
+        (⌜blank = false⌝ ∨ (⌜blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i))) ={E}=∗
+      WalFs.dirDurable (W := W') h.r ∗ walRowLeft h W' blank ∗ iprop(True) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iintro Hcs ⟨#Hd0, Hd, Hcl, Hb⟩
+  icases WalFs.dirDurable_crash_keep h.W W' h.r $$ Hcs Hd0 with ⟨Hcs, #Hdur⟩
+  imodintro
+  iframe Hdur
+  isplitl
+  rotate_left
+  · ipureintro; trivial
+  iunfold walRowLeft
+  cases o with
+  | none =>
+    have e1 : WalFs.walDirIsI (W := h.W) h.dir i none = WalFs.walAbsentI (W := h.W) h.dir i := rfl
+    irevert Hd; rw [e1]; iintro Hd
+    icases Hb with (%hb | ⟨%hb, -⟩)
+    · icases WalFs.walAbsent_crash_keep h.W W' h.dir i $$ Hcs Hd with ⟨-, Ha⟩
+      ileft; iframe Ha; ipureintro; exact hb
+    · exact absurd (hbo hb) (by simp)
+  | some d =>
+    have hd := ho d rfl
+    have e1 : WalFs.walDirIsI (W := h.W) h.dir i (some d) = WalFs.walDiskAtI (W := h.W) h.dir i d := rfl
+    irevert Hd; rw [e1]; iintro Hd
+    icases Hcl with (%hn | #Hcl)
+    · cases hn
+    have himg : ∀ I (k : Nat), walImg d.H 0 I → k ≤ min d.pur I.length →
+        walNoSaveD { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length } := by
+      intro I k hI hk
+      have hI0 : I = [] := by
+        have hl := walImg_length_le hI
+        rw [hd.1] at hl
+        exact List.eq_nil_of_length_eq_zero (Nat.le_zero.1 hl)
+      subst hI0
+      refine ⟨rfl, ?_, hd.2.2.1, hd.2.2.2.1, by simp⟩
+      simpa using hk
+    icases Hb with (%hb | ⟨%hb, #Hn⟩)
+    · icases WalFs.walDiskAt_crash_clean_keep0 h.W W' h.dir i d hd.1 $$ Hcs Hd Hcl with
+        ⟨-, (⟨Ha, -⟩ | ⟨%I, %k, ⟨%hI, %hk⟩, Hd', #Hcl'⟩)⟩
+      · ileft; iframe Ha; ipureintro; exact hb
+      · iright
+        iexists _
+        iframe Hd' Hcl'
+        isplitr
+        · ipureintro; exact himg I k hI hk
+        iright; ipureintro; exact hb
+    · icases WalFs.walNamed_crash_keep h.W W' h.dir i d $$ Hcs Hd Hn with ⟨Hcs, Hd, #Hn'⟩
+      icases WalFs.walDiskAt_crash_clean_named_keep h.W W' h.dir i d hd.1 $$ Hcs Hd Hn Hcl with
+        ⟨-, %I, %k, %hIk, Hd', #Hcl'⟩
+      iright
+      iexists _
+      iframe Hd' Hcl'
+      isplitr
+      · ipureintro; exact himg I k hIk.1 hIk.2
+      ileft
+      isplitr
+      · ipureintro; exact hb
+      iexact Hn'
+
 end rest
 
 end Robust
