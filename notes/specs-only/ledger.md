@@ -549,6 +549,8 @@ One entry per defect, newest first, in this format:
   invariant (`DirKeysOk`'s `ClaimCoh`) cannot be kept. Both lent steps write `.touch` (`crEnt`, `rmFileEnt`).
 - **Proposed change (defect 5):** replace the conjunct by `∀ b, ¬ e.op.Writes J b → c !! b = h.cur !! b` (with
   "writes only `.touch`" it implies the old one; it is `claimCoh_log`'s premise).
+- **Decision (defect 5):** (j), approved by coordinator-E, #84 7541004325: the conjunct becomes
+  `∀ b, ¬ e.op.Writes J b → c !! b = h.cur !! b`.
 
 ## 2026-12-08: hNS H7 N2 B2: the slot's `.first` row keys `jd`/`jm` split at one name while `bootstrap` runs, merged back before it returns (proposed, after coordinator-E #84 7506347044 B; awaiting etcd-grove-03)
 
