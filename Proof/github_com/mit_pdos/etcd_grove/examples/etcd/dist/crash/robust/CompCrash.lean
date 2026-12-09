@@ -217,12 +217,18 @@ theorem compCrash_walOpen (a : WalA GF) (γk γhw : GName) (h : WalH GF) (ha : h
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro ⟨#Hs, Hr, Hcw, Hu, Hc⟩
   iunfold walRepR at Hr
-  icases Hr with (⟨%iw, %Hs', %dr, %ic, -, -, Hp⟩ | ⟨%h', #Hs', %ha', Hrep⟩)
+  icases Hr with (⟨%iw, %Hs', %dr, %ic, -, -, Hp⟩ | ⟨%h', #Hs', %ha', Hrep⟩ | Hf)
   · iexfalso
     iapply Perennial.EtcdGrove.Robust.walHdl_PS γhw h
     isplitl [Hp]
     · iexact Hp
     · iexact Hs
+  rotate_left
+  · iexfalso
+    iapply Perennial.EtcdGrove.Robust.walFreshK_shot a γk γhw w h
+    isplitr
+    · iexact Hs
+    · iexact Hf
   · ihave %he := Perennial.EtcdGrove.Robust.walHdl_SS γhw h h' (ha.trans ha'.symm) $$ [Hs Hs']
     · isplitr
       · iexact Hs
