@@ -500,3 +500,9 @@ Defs tier (callee specs and `bootstrap.walHandleStepK.law` are hypotheses); reac
 - Not done: `openWALFromSnapshot`/`bootstrapWALFromSnapshot` over the store (B4-R's composites are at the concrete
   `RowPh`/`srvRowsT`; the four primitives and the step are what a re-composition needs); the closed state's crash law
   is n4b's (`walRep_crash`).
+- (round 2) `RestartComp.lean` (no `sorry`): `I_comp_boot_image_X`, `I_comp_newServer_image_X`, `I_comp`'s `.image`
+  arms with the WAL store at a restart's form (`compKeepX`/`compCodeX`, P-C1: `walRepR a γk γhw` for `walRep h`, no handle
+  at a restart boot), over four open laws: `walBootR.law` (M4-A: `walRepC` → the restart store), `dataBootR.law` (M4-B:
+  `dataIdle … true ∗ dataCarry … true` → `isDataStore`), `memBootR.law` (member level: the image rows, proto and the
+  birth's exports → `memberInvR` born, raft's crash token, code's rows; `slot_boot`'s `.image` arm without the keep
+  slot), `newServerR.law` (F-C1). `RestartLaws.lean` no longer imports the linking `SlotRealize`.
