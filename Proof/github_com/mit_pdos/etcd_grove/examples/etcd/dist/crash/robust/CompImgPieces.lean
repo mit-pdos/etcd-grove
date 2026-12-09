@@ -23,6 +23,8 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRealize
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.RestartLaws
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberDirLaws
 
 @[expose] public section
 
@@ -86,12 +88,13 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
 
-/-- **`memBootImg.law` at `I_comp`'s pieces** (at `etcdDistGF`, `SlotRealize`'s laws' setting), for any store pieces `S`, at names `C` with `memberClOk` (the start's,
+/-- **`memBootImg.law` at `I_comp`'s pieces** (at `etcdDistGF`, `SlotRealize`'s laws' setting; over mvcc's names law `hnn`, which a linking caller passes as `mvccApi_names_nonempty_law_holds`), for any store pieces `S`, at names `C` with `memberClOk` (the start's,
 `MemberDiskI.StartOk`). `slot_boot`'s `.image` arm without the keep slot: the restart's facts allocate the request
 names (`memberRestartFacts_alloc`), raft's vacancy is armed (`nodeVacant_arm`, the raft rows of
 `srvCrashImage_splitK`), the prefix is valid (`idKeyFact_pfxOk`); the rows `NewServer` reads are built as
 `slot_boot`'s (`srvReqIds_intro`, `MemberDir.kvMember_intro`). The two credits are not used. -/
-theorem memBootImg_law_holds (C : MemberCl) (id : w64) (S : ImgPieces etcdDistGF) (Hcok : memberClOk C) :
+theorem memBootImg_law_holds (hnn : mvcc.api.names_nonempty.law) (C : MemberCl) (id : w64) (S : ImgPieces etcdDistGF)
+    (Hcok : memberClOk C) :
     memBootImg.law (compImgPieces C id S) C id := by
   intro L γm w
   simp only [compImgPieces]
@@ -99,7 +102,7 @@ theorem memBootImg_law_holds (C : MemberCl) (id : w64) (S : ImgPieces etcdDistGF
   iintro #Hpp #Hcf #Hnbg Hrows Hp Hlc2
   iunfold compRestI at Hrows
   icases Hrows with ⟨%ρo, %Hkc, #Hrf, Hri⟩
-  imod (memberRestartFacts_alloc mvcc.api.mvccApi_names_nonempty_law_holds { C.γ with reg := γm } ρo id
+  imod (memberRestartFacts_alloc hnn { C.γ with reg := γm } ρo id
       (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask) $$ Hrf with ⟨%ρ, %E₀, %Φs, ⟨%Hrn, %Hgn⟩, Hrb⟩
   have Hkc' : memberNmOk C.γk ρ := ⟨kvCongr_trans Hrn.2.1.symm Hkc.1, Hgn.trans Hkc.2⟩
   iunfold slotProtoI at Hp
