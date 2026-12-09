@@ -344,6 +344,49 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   S3; unstarted, the core's `Es0` mode asks neither growth nor floor, and (a) gives the freeze mode's last entry of
   `ε`.
   (3) **Item 3** (the piled refresh's second `.promote` append, `lessorTimeMuQ_repromote`): not started.
+- r25 (2026-12-09, step 4 session "s4lease, r25"; coordinator-E's brief: r24's blockers in order; (B) not landed, so
+  `NewServer*`, `SnapApplyIsServer`, the `applySnapshot` walk untouched; `ReadingCond` untouched; `Promote.spec` at
+  `2^62`): **item 2 (b) and `hv` (ii) done; item 3 prepared, the lemma not built.** No spec changed, no ledger entry
+  (every change is in `LessorTimeTie.lean`, which no spec reaches).
+  (1) **The started-epoch conjunct** (`LessorTimeTie.lean`). `xWall v` (`59453308800 + 2^33 ≤ sint.Z v.2`: the wall past
+  Go's window), `xWallOn Z X` (under S3, every record of the leases `Z` without a monotonic reading, `forever` aside,
+  has it), `xWallOk X` (every lease). `Es0` is lifted by a new form of `le.mu`'s starts, `epochEsMuW γt q ε P` (=
+  `epochEsMu γt q (ε + 1)` with `⌜∀ S, Es.lookup ε = some S → P⌝`, fractional, `epochEsMuW_mono`): `lessorTimeMuX`
+  and `lessorTimeMuF` hold `epochEsMuW γt q ε (xWallOk X)` instead of `epochEsMu`. The opening patterns did not
+  change (one hypothesis as before); every record writer keeps it: `_forever`/`_insert_forever` (`xWallOn_forever`),
+  `_delete`, `_update_noS3` (vacuous), `_grant`/`_renew` (below); `_bump` drops it. `Promote`'s shares:
+  `epochEsMuP γt ε P` gains `⌜P⌝` (`epochEsMuP_mono`), `lessorTimeMuQ` holds `epochEsMuP γt ε (C → xWallOn Dn X)`,
+  `lessorTimeMuP` `epochEsMuP γt ε (C → xWallOk X)`; `lessorTimeMuQ_promote` takes `hwall : C → xS3 → v ≠ forever →
+  ¬ xvMono v → xWall v` (the r23 post with `C`'s "no overflow"), `_update` (a lease not done) and `_done` carry it;
+  `lessorTimeMuP_finish` gives `xWallOk X` at the recorded start from `C`, and vacuously with no start (`¬ C`).
+  **The TTL premises.** `lessorTimeMuT_grant` and `_renew` take the refresh's TTL `tt` in `[0, 946080000]` (fix12's
+  cap; `Renew`'s stored TTL), `0 ≤ startNano` and `hstrip` (`Lease.refresh.spec`'s r23 post at `extend = 0`: `xS3 →
+  ¬ xvMono w → mono − s + addDurationSatZ 0 (ttlDurationZ tt) < 2^63 → xWall w`); `refresh_wall` discharges the sum
+  (`mono < 2^62`, from `xAnchor_mono_lt`, the anchor's S3 bound with no clock instance in scope; the sum is then
+  `< 2^62 + 9.47·10^17 < 2^63`; `refresh`'s `extend` is 0 outside `Promote`). Their callers (the methods, after the
+  swap) get `tt`'s bound from fix12's cap (`Grant`) and the stored `l.ttl`'s (`Renew`: what `xClass` bounds at
+  `Promote`; a recovered lease's TTL needs the same bound, H4's premise), and `0 ≤ startNano` from `time`'s init
+  (`nanoOf_pred_nonneg`).
+  (2) **`Renew`'s `hv` (ii) discharged.** `lessorTimeMuT_renew`'s `hv : xvMono v` is now `¬ xvMono v → ¬ xWall v`
+  (`refreshKeepLater` replaced `v`, and `after_wall_false`: a time with a monotonic reading is not `After` a record
+  whose wall is past the window); `hlater` is asked only for a monotonic `v`; `v ≠ forever` comes from the primacy
+  conjunct (`hv` (i)). With `¬ xvMono v`: a started epoch (`Es0.lookup ε = some _`) gives `xWall v` from the conjunct,
+  refuted; an unstarted one appends the `.renew` entry with no growth or floor asked (`Es0.lookup ε = none`), the
+  freeze mode's last entry of `ε` from r24 (a). `lessorTimeMuT_peek` still takes `xvMono v`: for `Renew` of a no-mono
+  record its caller needs a peek that freezes without the sealed arm's monotonic bound (to do with the methods).
+  (3) **Item 3, `lessorTimeMuQ_repromote`: prepared, not built.** Found: its growth (`promoteFacts`: the piled entry
+  `x` at least the segment's entries) needs the last entry `z`'s anchor before the new reading `a` (`driftOk z.a a`, then
+  `reachBound_later_ge` with `z.m ≤ x.m`), which needs (i) an order of the readings and (ii) `xAnchor z.a` to get
+  `clockPairOk` under S3. Built for (i): `promoteQ`'s done arm records, under `C`, the last entry's anchor reading `≤ mb`
+  (a new parameter of `lessorTimeMuQ`; `lessorTimeMuQ_promote` raises it to any `mb' ≥ mb, a.mono`), so the piled
+  refresh's reading `≥ mb` (the loops' clock bound) orders it after every first-loop anchor. Left for (ii): the anchor
+  is in the time invariant's list, under `▷`, and `xhist_append_core` applies the caller's wand under `▷` when it
+  closes, so no pure fact of `z` comes out. Proposed: a variant of the core whose wand also returns `⌜R⌝` (stripped
+  with `>` in the update, the pure later timeless), the repromote's wand giving `R := C → z.E ≤ x.E`. Its other premises:
+  `C → xS3` (pairOk needs S3: `C` should include it, or the start is recorded only under S3), `C → xvMono v` (the
+  first loop's in-class refresh kept the reading), `C → v.2 + s ≤ x.m` (the piled delay is positive), the floor
+  `C → floorOk` (r18), `hwall` as `_promote`'s. A per-epoch form of `epochMono_snoc` (pairwise growth of
+  `segIn h ε ++ [x]` from the last entry, as `epochMono_snoc`'s body) is needed too.
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact
