@@ -28990,3 +28990,14 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   Laws whose statements change only by `compX`'s argument: `memBootR.law`, `memBootFK.law` (and the defs `compKeep`,
   `compKeepX`, `compMemOut`'s uses). No law premise or post gains a resource besides the persistent `walBornG γbn`
   above. Decision: approved by the H7 lead (2026-12-09).
+- **Area D: a torn blank WAL at a fresh disk (#92 H7 area D, H7-discard, 2026-12-09).** Spec: `compLeftAK`/`compLeftRows`
+  (robust, `CompRealize.lean`). Defect: the leftovers had no form for a named blank WAL that may be torn: what a pending
+  birth's crash leaves when its first `Save`'s frames were written and not synced (`walAbsCrash_pending` → unsaved →
+  `walRepC`'s `[]` arm 2, `walFilesK … [] false`, not clean). Evidence (Go, etcd `94728676f`): the first `Save`
+  (`wal.go:1489`) writes the entry and state frames and fsyncs at its end; `Unsaved` (`unsaved.go`) answers `true` on a
+  torn last record, entries followed by a torn state record included; `bootstrap.go:76-101` then runs
+  `removeBackendDurably`, `Discard` and the first start. Change: a fourth disjunct `walAreaTornAK a dir` (the area's
+  exclusive rows only: `walAreaBlankAK`'s body without `walFilesRK`; the files are `walRepCF`'s right disjunct, which
+  holds `walFilesH`), appended last to `compLeftAK` and to `compLeftRows`' middle conjunct. No law text changes
+  (`memBootFK.law`, `compK.dir`'s `.fresh` widen through the definition); outside theorem A's cone (`bootResLeftKA`
+  untouched). Decision: approved by the coordinator via the H7 lead (2026-12-09).
