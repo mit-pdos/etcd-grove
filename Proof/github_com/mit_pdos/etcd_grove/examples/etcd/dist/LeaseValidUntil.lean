@@ -61,6 +61,26 @@ theorem revokeTok_exclusive (Γ : DistView) (L : w64) (g : Nat) :
     ⊢ revokeTok (GF := GF) Γ L g -∗ revokeTok Γ L g -∗ False :=
   token_exclusive (Γ.rt L g)
 
+/-- **Lease `L` was granted, once** (coordinator-E #84 7550084672; ledger 2026-12-09, "lease-timing's
+`grantPromise.law` mints `grantedOnce`"): an exclusive token at the name of `L`'s promise list (the ghost map
+`Γ.kv.lp`'s element at `L`, which `validUntilK` reads; the token's camera is not the list's). `grantPromise.law`'s
+success mints it at `.revocable`, where an id is granted once (`kvGrantIds`); no law consumes it, so a holder that
+keeps it knows that no later grant returns `L` again. -/
+def grantedOnce (Γ : DistView) (L : w64) : IProp GF :=
+  iprop(∃ γl : GName, L ↪[Γ.kv.lp]□ γl ∗ token γl)
+
+open Iris.ProofMode in
+theorem grantedOnce_excl (Γ : DistView) (L : w64) :
+    grantedOnce (GF := GF) Γ L ∗ grantedOnce Γ L ⊢ False := by
+  unfold grantedOnce
+  iintro ⟨⟨%γ1, H1, T1⟩, ⟨%γ2, H2, T2⟩⟩
+  ihave %h := ghostMapElem_agree L Γ.kv.lp DFrac.discard DFrac.discard γ1 γ2 $$ H1 H2
+  subst h
+  iapply token_exclusive γ1 $$ T1 T2
+
+instance grantedOnce_timeless (Γ : DistView) (L : w64) : Timeless (grantedOnce (GF := GF) Γ L) := by
+  unfold grantedOnce; infer_instance
+
 end tok
 
 end etcd_dist

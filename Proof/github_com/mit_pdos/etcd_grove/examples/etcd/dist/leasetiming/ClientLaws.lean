@@ -8,8 +8,8 @@ a linked lemma as a law"), so they do not wait on the server-side changes that w
 ledger's (`notes/specs-only/ledger.md`, "2026-12-07: the `Serve_dist`-cone lease change set", changes (2) and (3)
 and decision 1, and the 2026-12-06 entry below it):
 
-- `grantPromise.law`: `Lease_GrantLive_dist.spec` with the caller's choice `oτ` (change (3)) and the minted revoke
-  right (decision 1);
+- `grantPromise.law`: `Lease_GrantLive_dist.spec` with the caller's choice `oτ` (change (3)), the minted revoke
+  right (decision 1) and the id's grant-once token `grantedOnce` (ledger 2026-12-09);
 - `keepAliveOnce.law`: `(*lessor).KeepAliveOnce` at the view (the 2026-12-06 entry's text with decision 1);
 - `revoke.law`: `Lease_RevokeLive_dist` with `R := revokeTok Γ id g`, consumed (change (2)).
 
@@ -88,8 +88,11 @@ of the id `m.id`, which at `.revocable` is `0` (ledger 2026-12-09, "`grantPromis
 coordinator-E, #84 7549290249): an id is granted once there (`kvGrantIds_nodup`, `GrantFresh.lean`, through the gRPC
 registration `R := m.2 = 0` and `LeaseGrant.spec`'s E3 premise: our clients send no explicit id), so the success mints
 `revokeTok Γ m.id 0` and promises `validUntil Γ m.id 0 …`. The workload needs it for its per-lease exclusive token (the
-owner's own `Revoke`, R2's exchange pool `T L` ↔ `revokeTok Γ L 0`). Not covered: a client sending explicit lease ids
-at `.revocable` (E3's scope). -/
+owner's own `Revoke`). The success also mints `grantedOnce Γ m.id` (ledger 2026-12-09, "lease-timing's
+`grantPromise.law` mints `grantedOnce`", coordinator-E #84 7550084672): an exclusive per-id token that no law consumes,
+from the same fact (the id is granted once at `.revocable`), so that a holder keeping it knows that no later grant
+returns `m.id` (the re-grant sequence of `notes/lease-timing-scw-proof.md`, Phase 5, "Session 6"). Not covered: a
+client sending explicit lease ids at `.revocable` (E3's scope). -/
 abbrev grantPromise.law : Prop :=
   ∀ [π : NetProtoGS] (cl lp : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (M : w64 → Prop)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (ttl : w64) (oτ : Option Nat),
@@ -111,7 +114,7 @@ abbrev grantPromise.law : Prop :=
         ⌜m.id ≠ W64 0⌝ ∗ (∃ mid : w64, ⌜M mid⌝ ∗ ∃ (i : Nat) (l : Loc),
           lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id ttl) ∗
         (∀ τ0 : Nat, ⌜oτ = some τ0⌝ -∗ validUntil Γ m.id 0 (promiseUntil (τ0 : Rat) m.ttl)) ∗
-        revokeTok Γ m.id 0) ∨
+        revokeTok Γ m.id 0 ∗ grantedOnce Γ m.id) ∨
       ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }}
 
 /-- **(c) `(*lessor).KeepAliveOnce(ctx, L)` at the view** (the ledger's 2026-12-06 text, with decision 1). The caller

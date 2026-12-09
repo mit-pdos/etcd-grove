@@ -29775,3 +29775,45 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   user-approved scope (dropping E3 would break `kvGrantIds` well beyond this law), not a new limit.
 - **Axioms.** None (the law stays a hypothesis of the workload's proofs).
 - **Decision.** approved, E #84 7549290249.
+
+## 2026-12-09: lease-timing's `grantPromise.law` mints `grantedOnce` (lease-timing, #90, P3; coordinator-E #84 7550084672; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `grantPromise.law` (`leasetiming/ClientLaws.lean`): the success arm (at `.revocable`, which the law already
+  takes) gives, beside `revokeTok Γ m.id 0`, the new `grantedOnce Γ m.id`. New definition `grantedOnce Γ L`
+  (`dist/LeaseValidUntil.lean`, opaque-free): `∃ γl, L ↪[Γ.kv.lp]□ γl ∗ token γl`, an exclusive token at the name of
+  lease `L`'s promise list (`validUntilK`'s, `InvRequest.lean:1392`: the ghost map `γk.lp`'s element at `L`, inserted
+  once per id, at the grant). Law `grantedOnce_excl : grantedOnce Γ L ∗ grantedOnce Γ L ⊢ False`, **proved**
+  (`ghostMapElem_agree` on the two `γl`, then `token_exclusive`). No law consumes it. No `DistView`/`KVNames` field is
+  added (a field would change every axiom fingerprint that mentions the view); the token's camera (`Excl Unit`) is not
+  the promise list's (mono-list), so the two share the name without interfering.
+- **Why.** The re-grant sequence (`notes/lease-timing-scw-proof.md`, Phase 5, "Session 6"): A releases `L` and hands
+  `Revoke` its boxed update `U`; `L` expires; a later `Grant` returns `L` with a fresh `revokeTok Γ L 0` (nothing in the
+  three laws excludes it); B claims `L` and puts `own/k'`; `U` fires and deletes it. No invariant can refute the second
+  claim from the laws as they stood. With `grantedOnce`, the nodes' invariant keeps the token of every `L` it has ever
+  claimed, so a second claim of `L` meets it (`False`).
+- **Discharge at the dist link.** Minted at the grant's commit, inside the KV invariant beside `kvGrantIds`
+  (`InvRequest.lean:947`), from the fresh `idUnclaimed` claim: the grant id is fresh (`kvGrantIds_nodup`,
+  `GrantFresh.lean:246`), so `L ∉ dom γk.lp` and the invariant inserts `L ↪[γk.lp]□ γl` with a fresh `γl` (the promise
+  list `validUntilK` needs anyway), allocating `token γl` with it; the same registration chain as the `g = 0` entry
+  (`R := m.2 = 0`, `etcdLeaseGrantSpecLiveW`, `InvLeaseGrant.lean:195`, and `LeaseGrant.spec`'s E3).
+- **E's durability requirement (checked).** The map lives in the KV invariant over the committed log, cluster-level, not
+  a member's boot state:
+  - `kvInvOff γ γk` (`InvRequest.lean:1538`) holds `kvGrantDep γk L` (so `kvGrantIds`) over the log `L` of requested
+    entries; `γk.lp` is one name for the cluster ("One for the cluster, as `cret`", `InvRequest.lean:241-246`).
+  - `kvCongr` (`InvRequest.lean:1568-1573`) includes `γk.lp = γk'.lp` (and `rt`, `dep`, `clk`), and `kvInv_congr`
+    (`InvRequest.lean:1588`) shows the KV invariant reads only those cluster names.
+  - A restart keeps them: `restartNames` (`InvRestart.lean:1236`) requires `kvCongr ρ.rd.kv ρ'.rd.kv`, and
+    `kvInv_restartNames` (`InvRestart.lean:1259`) gives the restarted member the stopped one's `kvInvOff`: the restarted
+    member reuses the cluster's invariant, never allocates one.
+  - The invariant is allocated once per deployment: `clusterAllocN` (`examples/lib/etcdstart/AllocN.lean:267`, "what the
+    deployment's start allocates once"), its `clusterFacts` (`AllocN.lean:222-227`) holding `kvInv`; `kvInv_alloc_boot`
+    (`BuildAlloc.lean:160`) at the bootstrap log.
+  - `DistView` is a Lean value chosen by the deployment's start, never stored, unchanged across a restart
+    (`DistViewDef.lean:24-26`), and `Γ.kv` is the cluster's KV names (`DistViewDef.lean:28-30`).
+  So a restart cannot re-mint: the map and its token pool are the cluster invariant's, and a grant id is never
+  committed twice at `.revocable` (`kvGrantIds`, whose claim rights `idUnclaimed` are in the cluster's issued map
+  `γk.ids.issued`, also in `kvCongr`).
+- **Scope.** As the `g = 0` entry: no coverage for a client sending explicit lease ids at `.revocable` (E3's existing
+  scope). Same pre; strictly stronger post.
+- **Axioms.** None (the law stays a hypothesis of the workload's proofs).
+- **Decision.** approved, E #84 7550084672.
