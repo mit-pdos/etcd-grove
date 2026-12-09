@@ -387,6 +387,78 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   first loop's in-class refresh kept the reading), `C → v.2 + s ≤ x.m` (the piled delay is positive), the floor
   `C → floorOk` (r18), `hwall` as `_promote`'s. A per-epoch form of `epochMono_snoc` (pairwise growth of
   `segIn h ε ++ [x]` from the last entry, as `epochMono_snoc`'s body) is needed too.
+- r26 (2026-12-09, step 4 session "s4lease, r26"; coordinator-E's brief: r25 (3)'s items, `C` decided to include S3;
+  (B) not landed, so `NewServer*`, `SnapApplyIsServer`, the `applySnapshot` walk untouched; `ReadingCond` untouched;
+  `Promote.spec` at `2^62`): **items 1-3 done; one spec-reached definition changed (ledger 2026-12-09 r26).**
+  (0) **`C`'s definition (decided).** `C := xS3 ∧ xClass … ∧ no refresh overflowed its monotonic sum`: `Promote` records
+  its epoch's start only under S3 (the floor and the client guarantee are stated under S3 anyway, so the server loses
+  nothing). `C` is the caller's (`Promote`'s, after the swap), a parameter of the lemmas (`lessorTimeMuQ`,
+  `lessorTimeMuP_finish`), written in no spec-reached definition: nothing in the ledger.
+  (1) **The append core's variant** (`LessorTimeAppend.lean`). `xhist_append_coreR … R`: the caller's wand, which reads
+  `h1`'s entries under the invariant's `▷`, also gives `⌜R⌝`, which comes out (the core applies the wand before closing
+  the invariant, `▷ ⌜R⌝` stripped as timeless); `xhist_append_core` is it at `R := True`, its statement unchanged.
+  `segIn_pairwise_snoc` (`LessorTimeTie.lean`): `epochMono_snoc` at one epoch's segment.
+  (2) **`lessorTimeMuQ_repromote`** (`LessorTimeTie.lean`): the piled refresh's second `.promote` append on a done lease:
+  writes the record (`v0` to `v`) and appends `x` of `ε` anchored at the reading `a`. Premises beyond
+  `lessorTimeMuQ_promote`'s: `hdn : Dn id`, `hmba : mb ≤ a.mono` (the loops' clock bound), `hC3 : C → xS3`, `hv0 : C →
+  xvMono v0 ∧ v0.2 + s ≤ x.m` (the old record monotonic and the new expiry not earlier); no `xhistLb` (a done live lease
+  has a history). Growth: `promoteQ`'s done arm now says the last entry `z` is a `.promote` entry of `ε` with its reading
+  `≤ mb` under `C`; the core's wand reads `z`'s anchor and `entryOk`, `xAnchor_pairOkX` (as `xAnchor_pairOk`, with no
+  clock instance in scope) and `driftOk_of_pair_mono` give `driftOk z.a a`, the tie gives `z.m = v0.2 + s`, and
+  `reachBound_later_ge` gives `z.E ≤ x.E` under `C`; the floor is `hfl` as in `_promote`. **Found: the seal.** The
+  append is not a grant and not under the freeze, so the core asks it to refute a seal of its segment, which would be
+  `z`'s; nothing excluded one (a seal needs only the clock past `z.m` and `¬ leasesNoExpiry`; `Promote` holding the write
+  lock left no trace in the invariant, and the freeze holds one lease). **Fix (ledger 2026-12-09 r26):**
+  `lessorTimeInv`'s seal conjunct gains `x.kind = .promote → (Es k.2.1).isSome` (a seal of a `.promote` entry is of a
+  started epoch; `Promote` records its start only at its end). Kept: `xhist_new_core`, `sealStart_insert` (starts only
+  added: `lessorTimeMu_start`, `lessorTimeMuP_finish`), `NewLessorAlloc` (no seal); no minter is built yet, and
+  `Expired`'s seal post (§2.2) already has `epochStart` for a promoted segment, so the minter has what it asks. The
+  core passes the fact to its caller's seal refutation (`xhist_append_coreR`'s wand gains `sx.kind = .promote →
+  (Es0 x.ep).isSome`; `xhist_append_core` drops it). The fingerprints reaching `lessorRdInv` move.
+  **Open for the caller (`hv0`'s second half):** the piled refresh's expiry is at least the first loop's only if
+  `delay ≥ −(the time between the two readings)`. `promoteDelay`'s post allows a negative delay (r23: a negative
+  numerator), and the code's `rateDelay` is positive only when `remaining − baseWindow < 1s·expires/target`, which the
+  near-sorted order and the time passing between `Remaining()` calls do not obviously give. To check with `Promote`'s
+  proof (`pileInv`, r18): if it fails, `C` must also say "every piled expiry is at least its first", or (mono) must not
+  be asked of a piled segment.
+  (3) **`lessorTimeMuT_freeze`** (`LessorTimeTie.lean`): `Renew`'s freeze of a record without a monotonic reading (under
+  S3, primary): the record is not `forever` (the primacy conjunct), so the tie's second arm puts the last entry at `m ≥
+  2^62`, which no seal holds (a seal's entry is below `2^62`); the lease is frozen (`lessorTimeMuF`), with no sealed arm.
+  `lessorTimeMuT_peek` is unchanged (it keeps `xvMono v`).
+  (4) **Swap readiness** (plan only; no method edited). After the swap `lessorMu` holds `lessorTimeMuT γl M dc q`;
+  each method's lemma sequence, and what its caller must supply:
+  - **`Grant`** (`ls:286-316`), write lock. Primary (`le.demotec ≠ nil`): `lessorTimeMuT_grant` (`M.lookup id =
+    none`; it makes the history if the id had none) with the refresh's anchor (`leaseAnchor (some a)`), `lessorWg γl id ε` and `epochHalf γl ε` (the apply thread's, via `Grant.spec`'s
+    pre, §2.1), the TTL in `[0, 946080000]` (fix12's cap, `ls:286`), `0 ≤ startNano` (`nanoOf_pred_nonneg`), `hstrip`
+    and `hw` (`Lease.refresh.spec`'s r20/r23 posts at `extend = 0`). Not primary: `lessorTimeMuT_ended` (refutes
+    primacy from `epochEnded`) and `lessorTimeMuT_insert_forever`. Without S3: `lessorTimeMuT_update_noS3`.
+  - **`Renew`** (`ls:441-503`), first section under `RLock` (reads only: the read share), second under the write lock:
+    `lessorTimeMuT_notForever` (case (i)), then `lessorTimeMuT_peek` (monotonic record) or `lessorTimeMuT_freeze`
+    (no-mono record) before the re-check `ls:470`; the peek's sealed arm refuted by the re-check
+    (`xClockPast_lb`, `seal_notExpired_false`); then `lessorTimeMuT_renew` with `hv` from `refreshKeepLater`'s
+    `n.After(v)` (`after_wall_false`), `hlater`, `hm`, the stored TTL's bound (what `xClass` bounds at `Promote`; a
+    recovered lease's TTL needs the same bound, H4's premise) and `hstrip`. Without S3: `_update_noS3`.
+  - **`Revoke`** (`ls:331-370`): `lessorTimeMuT_delete` (the history stays).
+  - **`Demote`** (`ls:577-592`): `lessorTimeMuT_loose`, per lease `lessorTimeMuX_forever`, then `lessorTimeMuX_demote`
+    (to `dc = nil`); `epochEnded γl ε` persisted when it closes `demotec` (`ls:587-590`; §2.1's post, a ledger entry
+    with the methods).
+  - **`Recover`** (`ls:641-650`, `:861-870`): `lessorTimeMuT_ended` from `epochEnded γl ε` (§2.1's pre: the server's
+    `applySnapshot` passes `Demote`'s, a (B) file), then `lessorTimeMuX_forever` per recovered lease (or
+    `_insert_forever`) and `lessorTimeMuX_tight` (not primary).
+  - **`Promote`** (`ls:535-575`), write lock: `lessorTimeMuT_bump` (the apply thread's `epochHalf γl ε`; the new
+    `demotec` `c ≠ nil`), then the first loop per lease: `lessorTimeMuQ_hist`, the refresh's record write
+    (`lessorTimeMuQ_update`), `lessorTimeMuQ_promote` (its reading `a`, `x := promoteEntry (ε+1) a m t`, the floor
+    `hfl` from r18's `promote_floor_first_at`, `hw`/`hwall` from refresh's r20/r23 posts, `lessorWp γl id (ε+1)` from
+    `Promote.spec`'s pre, `mb' := a.mono`); the second loop per piled lease: `lessorTimeMuQ_repromote` (`hmba` from
+    the window's clock bound, `hfl` from `promote_floor_piled_at`, `hv0` from refresh's posts under `C`: see (2)'s open
+    point); then `lessorTimeMuQ_done` and `lessorTimeMuP_finish` with `C` (0) and the first reading's `(τs, ms)`
+    (`epochRec_start` with its `xAnchor`; an empty map records with no reading, r21 (2a)). `lessorTimeMu_startP`
+    (today's path, recording at the first reading) goes. The post exposes `(⌜C⌝ ∗ epochRec …) ∨ ⌜¬ C⌝` (a
+    `Promote.spec` ledger entry with the proof). Needs: the swap itself (`Recover`'s `epochEnded`, (B)).
+  - **`Checkpoint`**, **`Lookup`/`Leases`/`Remaining`**: no record write; the read share only.
+  - **`Expired`'s seal** (item 3 of the design, not built): mints under `RLock` with its reader share (the freeze at
+    `none` refutes a frozen lease), at a `.promote` entry only with the epoch's start (`epochStart` from its share's
+    `epochEsMuW`), as the r26 conjunct asks.
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact
