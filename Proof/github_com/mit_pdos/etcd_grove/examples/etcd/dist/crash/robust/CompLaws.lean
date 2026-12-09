@@ -68,21 +68,29 @@ abbrev compKBRows.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     P.cl.KBc Dl Dc ⊢ □ (∃ γm : GName, compRestD C id γm Dc)
 
-/-- **The run's keep slot across a crash** (I_comp_crash (g), lead-approved 2026-12-09): the slot `P.srvK` at its name
-`γs`, its token and the generation's `crashed` give what the crash law needs of the run: raft's durability with the
-WAL area's keep (`srvDurKeep`, `srvWalKeep`: `newRaftNode` ran; the born case goes through `rnDurK_crash.law`), or raft's
-state before `newRaftNode` with its arm's crash token (an image's boot, the state not yet moved into raft's invariant:
-`nodeCrash`), or the arm's crash token alone (a member not born whose raft never started: raft's initial state is in
-the member invariant's not-born arm, `compX.unborn`). A named law on the parameter `P`: discharged by whoever
-instantiates the custody `P.dirC` and the slot (proving-2's `CompRN`/`compK`, M5/F-C1: it stays a hypothesis of
-`I_comp_laws` until `specCaseComp (compK)` is proved). -/
+/-- **The run's keep slot across a crash** (I_comp_crash (g), lead-approved 2026-12-09): the slot `P.srvK` at the
+stores' slot name `n.γs`, its token and the generation's `crashed` give what the crash law needs of the run:
+- raft's durability with the WAL area's keep (`srvDurKeep`, `srvWalKeep`: `newRaftNode` ran; the born case goes through
+  `rnDurK_crash.law`);
+- raft's state before `newRaftNode` with its arm's crash token (an image's boot, the state not yet moved into raft's
+  invariant: `nodeCrash`), and (G1, lead-approved 2026-12-09, as `srvKeepAt`'s `.first false`) the WAL as far as
+  `NewServer` got: opened at the handle the store's one-shot `n.γhw` names, with the area's keep (`wal.Open`/`wal.Create`
+  run before `newRaftNode`, so the store may be in `walRepR`'s open arm, whose crash needs `walCrashWal`), or not opened
+  (a half of the one-shot unshot, which refutes the store's open arm, `walHdl_PS`);
+- the arm's crash token alone (a member not born whose raft never started: raft's initial state is in the member
+  invariant's not-born arm, `compX.unborn`).
+A named law on the parameter `P`: discharged by whoever instantiates the custody `P.dirC` and the slot (proving-2's
+`CompRN`/`compK`, M5/F-C1: it stays a hypothesis of `I_comp_laws` until `specCaseComp (compK)` is proved). G2 (the first
+start's WAL store forms, open): the not-born arms' WAL side follows them. -/
 abbrev compSrvCrash.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
-  ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (γs : GName),
+  ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF),
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ P.srvK L N γs -∗ token (GF := etcdDistGF) γs -∗ crashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
+    (⊢ P.srvK L N n.γs -∗ token (GF := etcdDistGF) n.γs -∗ crashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
       (∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ P.walA L h.toWalA⌝ ∗
           srvDurKeep γn id νk h ∗ srvWalKeep h) ∨
-        (∃ (S : RaftState) (x : CrashNames), raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x) ∨
+        (∃ (S : RaftState) (x : CrashNames), raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x ∗
+          ((∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ srvWalKeep h) ∨
+            Perennial.EtcdGrove.Robust.walHdlP n.γhw)) ∨
         (∃ x : CrashNames, nodeCrashTok C.γ.cl id x))
 
 /-- **The data side of a birth by the crash** (PLACEHOLDER, lead-approved as a hypothesis 2026-12-09; n2os's to
