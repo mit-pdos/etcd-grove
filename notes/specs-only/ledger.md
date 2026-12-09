@@ -8,6 +8,34 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-09: hNS H7 (p): `bootstrapContractK`'s WAL area is the witness's, `wal.bootResLeftKA kp.h.toWalA cfg` (decided, coordinator-E #84 7542353326, option (A))
+
+- **Spec.** `bootstrapContractK` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/FirstContractK.lean:146`), theorem A's
+  (`etcdBootCOff_holds`) first-start contract through `bootstrap.firstK.law`; its pre's `wal.bootResLeftK cfg`
+  (`KeepSlotRows.lean:72`).
+- **Defect.** `wal.bootResLeftK cfg`'s three cases each bind their own WAL area (`walAreaFreshK`, `walAreaBlankK`,
+  `walAreaUnnamedK`: `∃ a : WalA GF`), while the slot's row and the caller's witness are at `kp.h.toWalA` (`srvKPayEq`,
+  the row's `kr ph k → k.h.toWalA = h.toWalA`). Nothing ties code's `a` to `kp.h.toWalA`, which `WalA`'s instance fields
+  make unrecoverable from resources. Evidence (composition sketch, steps 8 and 12): `wal.Discard.spec`'s AUs act at code's
+  instances, `wal.Create.specSrv`'s rename AU on `walDirIsI (W := a.W) a.dir`, while the lent fragment is at
+  `(W := h.W) h.dir`; the success post's `srvKPayEq k kp` with `k.h = h'`, `h'.toWalA = a` (Create's post) needs
+  `a = kp.h.toWalA`.
+- **Before.** The pre holds `wal.bootResLeftK cfg ∗ …`.
+- **After.** New `wal.bootResLeftKA (a : WalA GF) cfg`: `bootResLeftK`'s three cases at the fixed area `a`
+  (`walAreaFreshAK a`, and new `walAreaBlankAK a`/`walAreaUnnamedAK a`, `walAreaBlankK`/`walAreaUnnamedK`'s bodies at
+  `a`); `wal.bootResLeftK cfg := ∃ a, wal.bootResLeftKA a cfg` (the name kept, its other users unchanged); the pre holds
+  `wal.bootResLeftKA kp.h.toWalA cfg`.
+- **Producers.** `wal_bootResLeftD_splitK` (`dist/crash/MemberSlotAlloc.lean:211`) already builds both from one `a` (the
+  slot's handle `WalH.mk a …`, `h.toWalA = a` by `rfl`): its post gives `bootResLeftKA h.toWalA cfg`;
+  `srvKeepFirst_alloc` (`:436`) the same at its exported `a := h.toWalA`; the consumer `MemberCrashBoot.lean:367/:496`
+  passes it with `kp.h.toWalA = a` from the key's `hkr`.
+- **Reach** (walker, 202 roots, `logs/h7/n4b/walk7.log`): `bootstrapContractK` and `bootResLeftK` are reached by
+  `etcdBootCOff_holds`, `etcd_dist.clusterStartDCC` and `bootstrap.firstK.law` only; not by `bootstrap.specDist` (over
+  `wal.bootResLeftD`, unchanged) nor any TopLevelRobustness spec. No axiom reaches them: **no axiom fingerprint moves**.
+  Theorem A's statement changes (the pre names the witness's area: it assumes no more of the caller, who already has it).
+- **Decision.** Option (A) (coordinator-E #84 7542353326). Option (B), a `⌜a = kp.h.toWalA⌝` threaded through
+  `bootResLeftK`'s existentials by a parameter, rejected (every mention edited for the same content).
+
 ## 2026-12-09: hNS H7 (n): `bootstrap.specDist` gains `bootNetOk` (decided, coordinator-E #84 7541221981, option 1)
 
 - **Spec.** `bootstrap.specDist` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapDist.lean`), the statement of the
