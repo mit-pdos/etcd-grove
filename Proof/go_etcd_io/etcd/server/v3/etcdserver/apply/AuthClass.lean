@@ -129,6 +129,35 @@ theorem classRes_of_permVerdict (M : auth.AuthMode)
     ipureintro
     exact Hp rfl
 
+section closed
+variable [sem : go.Semantics]
+
+/-- **The closed arm at `nil`** (readclose, 2026-12-09): a check's post `(⌜b⌝ ∗ closedErrIs err) ∨ P`
+at `err = nil` is `P` (`ErrAuthStoreClosed` is not `nil`, `auth.closedErrIs_nil`). -/
+theorem closedOr_nil (b : Prop) (P : IProp GF) :
+    iprop((⌜b⌝ ∗ auth.closedErrIs (GF := GF) GoInterface.nil) ∨ P) ⊢ P := by
+  unfold auth.closedErrIs
+  iintro (⟨-, %e, -, %He⟩ | HP)
+  · cases He
+  · iexact HP
+
+/-- `classRes_of_permVerdict` over a check's post with its closed arm (`closedOr_nil`). -/
+theorem classRes_of_permVerdictC (M : auth.AuthMode)
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (k e : GoString) (op : auth.PermType) :
+    iprop((⌜M.isOn = true⌝ ∗ auth.closedErrIs (GF := GF) GoInterface.nil) ∨
+      auth.permVerdict M info k e op GoInterface.nil) ⊢ classRes M info [(k, e, op)] := by
+  iintro H
+  iapply classRes_of_permVerdict
+  iapply (closedOr_nil (M.isOn = true) _) $$ H
+
+/-- The closed arm of a check's post when its condition fails (auth off: `M.isOn = false`). -/
+theorem closedOr_not (b : Prop) (hb : ¬ b) (Q P : IProp GF) : iprop((⌜b⌝ ∗ Q) ∨ P) ⊢ P := by
+  iintro (⟨%h, -⟩ | HP)
+  · exact absurd h hb
+  · iexact HP
+
+end closed
+
 theorem classRes_on (γa : auth.AuthNames) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (perms : List Perm3) : classRes (GF := GF) (.on γa) info perms = classOk γa info perms := rfl
 

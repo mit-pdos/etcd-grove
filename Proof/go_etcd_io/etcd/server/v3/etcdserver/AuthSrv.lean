@@ -314,7 +314,6 @@ theorem authCloser_of_inv (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)
   inext
   iintro %err ⟨%Herr, Ht⟩
   iapply HΦ
-  iframe
   isplitr
   · ipureintro; exact Herr
   iexists true; iexact Ht

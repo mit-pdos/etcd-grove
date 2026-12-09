@@ -82,6 +82,7 @@ theorem apply.authApplierV3.DeleteRange.wp_proof :
       · iframe HeI; ipureintro; simp
   | nil =>
   wp_auto
+  ihave #Hpw := apply.closedOr_nil _ _ $$ Hpw
   cases pk
   · wp_auto
     ihave #Hdc : apply.deleteClass (GF := GF) E.authMode info o $$ []
@@ -136,6 +137,7 @@ theorem apply.authApplierV3.DeleteRange.wp_proof :
       · iframe HeI; ipureintro; simp
   | nil =>
   wp_auto
+  ihave #Hpr := apply.closedOr_nil _ _ $$ Hpr
   ihave #Hdc : apply.deleteClass (GF := GF) E.authMode info o $$ []
   · rw [← hkey]
     iapply (apply.deleteClass_of_verdicts E.authMode info o esl e Hel.1 Hend hre)

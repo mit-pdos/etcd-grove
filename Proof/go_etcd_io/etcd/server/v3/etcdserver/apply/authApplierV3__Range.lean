@@ -83,6 +83,7 @@ theorem apply.authApplierV3.Range.wp_proof :
     iapply apply.chainClass_auth_rejected
   | nil =>
   wp_auto
+  ihave #Hpv := apply.closedOr_nil _ _ $$ Hpv
   ihave #Hrc' : apply.rangeClass (GF := GF) E.authMode info o $$ []
   · rw [← hkey]
     iapply (apply.rangeClass_of_verdict E.authMode info o esl e Hel.1 Hend hre) $$ Hpv

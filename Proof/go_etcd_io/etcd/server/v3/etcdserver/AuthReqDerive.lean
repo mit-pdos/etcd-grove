@@ -400,14 +400,22 @@ theorem authnStoreOk_of_authInv
     · iunfold auth.authRd; iframe
     iframe HnE
     iunfold auth.passwordChecked at Hck
-    icases Hck with (⟨%Hne, %e, #He⟩ | ⟨%He, Hrest⟩)
+    icases Hck with (⟨%Hne, (⟨%e, #He⟩ | #Hcl)⟩ | ⟨%He, Hrest⟩)
     · isplitl []
       · iapply EtcdGrove.apply.authErrOf_applyErrIs e err $$ [$Hpkg $He]
       · iunfold auth.passwordChecked
         ileft
         isplitr
         · ipureintro; exact Hne
-        · iexists e; iexact He
+        · ileft; iexists e; iexact He
+    · isplitl []
+      · ihave #Hae := auth.authErrIs_of_closed err $$ Hcl
+        iapply EtcdGrove.apply.authErrIs_applyErrIs err $$ [$Hpkg $Hae]
+      · iunfold auth.passwordChecked
+        ileft
+        isplitr
+        · ipureintro; exact Hne
+        · iright; iexact Hcl
     · subst He
       isplitl []
       · iapply applyErrIs_nil

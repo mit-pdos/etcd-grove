@@ -131,10 +131,11 @@ theorem EtcdServer.Authenticate.wp_proof
       -- (#84 part 2 (a2), (S2)) the store's error: an auth error variable's, `ErrAuthNotEnabled` only
       -- with auth off
       iunfold auth.passwordChecked at Hpc
-      icases Hpc with (⟨-, %e, #HaO⟩ | ⟨%Hn, -⟩)
-      rotate_left
-      · cases Hn
-      ihave #HaV := apply.authErrOf_authErrVarAnyIs e (GoInterface.ok cei) $$ Papkg HaO
+      ihave #HaV : authErrVarAnyIs (GF := GF) (GoInterface.ok cei) $$ [Hpc]
+      · icases Hpc with (⟨-, (⟨%e, #HaO⟩ | #Hcl)⟩ | ⟨%Hn, -⟩)
+        · iapply apply.authErrOf_authErrVarAnyIs e (GoInterface.ok cei) $$ Papkg HaO
+        · iapply apply.closedErr_authErrVarAnyIs (GoInterface.ok cei) $$ Papkg Hcl
+        · cases Hn
       ihave #HaI : authnErrIs (GF := GF) (GoInterface.ok cei) $$ []
       · unfold authnErrIs; iright; ileft; iexact HaV
       wp_auto

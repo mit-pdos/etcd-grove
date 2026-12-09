@@ -85,6 +85,7 @@ theorem isAuthStoreLeaseLb_off (st : GoInterface) (Pk : mvcc.KBReal → IProp GF
     iintro !> %err ⟨Ha, Hk, Hrd, #Herr, %Hoff, -⟩
     iapply HΦ
     iframe Ha Hk Hrd Herr
+    iright
     iunfold auth.permVerdictFrom
     ipureintro; exact Hoff rfl
   · iunfold apply.permCheck3 at HRng
@@ -95,6 +96,7 @@ theorem isAuthStoreLeaseLb_off (st : GoInterface) (Pk : mvcc.KBReal → IProp GF
     iintro !> %err ⟨Ha, Hk, He, Hrd, #Herr, %Hoff, -⟩
     iapply HΦ
     iframe Ha Hk He Hrd Herr
+    iright
     iunfold auth.permVerdictFrom
     ipureintro; exact Hoff rfl
 

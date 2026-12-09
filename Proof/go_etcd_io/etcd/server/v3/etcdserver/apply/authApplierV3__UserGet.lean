@@ -67,7 +67,7 @@ theorem apply.authApplierV3.UserGet.wp_proof :
       iexists _; iexact Hr
     ihave #Hug : iprop(∀ _ : err' = GoInterface.nil, ∃ n : GoString,
         apply.authUserGetIs r n ∗ apply.userGetClass E.authMode info n) $$ []
-    · iintro %_; iexists n; iframe Hr; iunfold apply.userGetClass; ileft; iexact Hadm
+    · iintro %_; iexists n; iframe Hr; iunfold apply.userGetClass; ileft; iapply (apply.closedOr_nil _ _) $$ Hadm
     iapply HΦ
     iframe Htt
     iframe Hug

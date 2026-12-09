@@ -166,12 +166,14 @@ instance authedOut_persistent (M : auth.AuthMode) (err : GoInterface) :
 /-! ## The server's auth fields -/
 
 /-- **`IsAdminPermitted(nil)`** on the store `st` (persistent; the premise the file header
-describes): the real method's answer, as `isAuthStore`'s clause for a non-`nil` auth info. -/
+describes): the real method's answer, as `isAuthStore`'s clause for a non-`nil` auth info (with
+its closed arm, readclose 2026-12-09). -/
 def adminNilOk (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) : IProp GF :=
   iprop(∃ ai : GoInterfaceOk, ⌜st = GoInterface.ok ai⌝ ∗
     □ ({{ RD }} (App (Val #(methods ai.ty go!"IsAdminPermitted" ai.v)) (Val #(null : Loc)))
       {{ (err : GoInterface), RET #err; RD ∗ applyErrIs err ∗
-          ⌜M.isOn = false → err = GoInterface.nil⌝ ∗ auth.adminVerdict M none err }}))
+          ⌜M.isOn = false → err = GoInterface.nil⌝ ∗
+          ((⌜M.isOn = true⌝ ∗ auth.closedErrIs err) ∨ auth.adminVerdict M none err) }}))
 
 instance adminNilOk_persistent (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) :
     Persistent (adminNilOk st RD M) := by

@@ -63,7 +63,7 @@ theorem apply.checkPutAuth.wp_proof
     iintro %_
     isplitl []
     · simp only [apply.putClass, apply.putPerms, txn.putOpOf.proj_key, txn.putOpOf.proj_base, Bool.false_eq_true, ↓reduceIte]
-      iapply (apply.classRes_of_permVerdict on info k [] .write) $$ Hv1
+      iapply (apply.classRes_of_permVerdictC on info k [] .write) $$ Hv1
     · simp only [txn.putOpOf.proj_leaseID]
       iapply Hlc; rfl
   wp_auto
@@ -83,8 +83,8 @@ theorem apply.checkPutAuth.wp_proof
     · simp only [apply.putClass, apply.putPerms, txn.putOpOf.proj_key, txn.putOpOf.proj_base, ↓reduceIte]
       iapply apply.classRes_cons
       isplitl []
-      · iapply (apply.classRes_of_permVerdict on info k [] .write) $$ Hv1
-      · iapply (apply.classRes_of_permVerdict on info k [] .read) $$ Hv3
+      · iapply (apply.classRes_of_permVerdictC on info k [] .write) $$ Hv1
+      · iapply (apply.classRes_of_permVerdictC on info k [] .read) $$ Hv3
     · simp only [txn.putOpOf.proj_leaseID]
       iapply Hlc; rfl
 

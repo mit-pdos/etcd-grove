@@ -88,7 +88,7 @@ def permCheck3Lb (ai : GoInterfaceOk) (m : GoString) (RD : IProp GF) (M : auth.A
     {{ a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗ ⌜sint.Z key.len < 2 ^ 63 - 1⌝ }}
       (App (App (App (Val #(methods ai.ty m ai.v)) (Val #a)) (Val #key)) (Val #re))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗
-        authApplyErrIs err ∗ auth.permVerdictFrom M n info k e op err }}))
+        authApplyErrIs err ∗ ((⌜M.isOn = true⌝ ∗ auth.closedErrIs err) ∨ auth.permVerdictFrom M n info k e op err) }}))
 
 /-- **The auth store's range check no older than a reader's lower bound `n`** (the read path's
 store: `IsRangePermitted.specLb`). -/
@@ -110,7 +110,7 @@ def permCheck3LbR (ai : GoInterfaceOk) (m : GoString) (RD : IProp GF) (M : auth.
     {{ a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗ ⌜sint.Z key.len < 2 ^ 63 - 1⌝ }}
       (App (App (App (Val #(methods ai.ty m ai.v)) (Val #a)) (Val #key)) (Val #re))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗
-        authApplyErrIs err ∗ auth.permVerdictFrom M n info k e op err ∗
+        authApplyErrIs err ∗ ((⌜M.isOn = true⌝ ∗ auth.closedErrIs err) ∨ auth.permVerdictFrom M n info k e op err) ∗
         auth.permRefusalM M n info k e op err }}))
 
 /-- **The auth store's range check no older than `n`, with why it refused** (the watch's check:
@@ -137,7 +137,8 @@ def permCheck3LbW (ai : GoInterfaceOk) (m : GoString) (RD : IProp GF) (M : auth.
     {{ a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗ ⌜sint.Z key.len < 2 ^ 63 - 1⌝ }}
       (App (App (App (Val #(methods ai.ty m ai.v)) (Val #a)) (Val #key)) (Val #re))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗
-        authApplyErrIs err ∗ auth.permVerdictFrom M n info k e op err ∗ W info k e err }}))
+        authApplyErrIs err ∗ ((⌜M.isOn = true⌝ ∗ auth.closedErrIs err) ∨ auth.permVerdictFrom M n info k e op err) ∗
+        W info k e err }}))
 
 /-- **The store's range check no older than `n`, with the refusal predicate `W`.** -/
 def isAuthStoreRangeLbW (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) (n : Nat)
@@ -290,6 +291,15 @@ theorem permVerdictFrom_isOn (M : auth.AuthMode) (n : Nat) (info : auth.AuthInfo
   | on γa => iintro -; ipureintro; intro h; cases h
   | any => iintro -; ipureintro; intro h; cases h
 
+/-- `permVerdictFrom_isOn` over a check's post with its closed arm (readclose, 2026-12-09). -/
+theorem permVerdictFromC_isOn (M : auth.AuthMode) (n : Nat) (info : auth.AuthInfo)
+    (k e : GoString) (op : auth.PermType) (err : GoInterface) :
+    iprop((⌜M.isOn = true⌝ ∗ auth.closedErrIs (GF := GF) err) ∨
+      auth.permVerdictFrom (GF := GF) M n info k e op err) ⊢ ⌜M.isOn = false → err = GoInterface.nil⌝ := by
+  iintro (⟨%h, -⟩ | H)
+  · ipureintro; intro h'; rw [h] at h'; cases h'
+  · iapply permVerdictFrom_isOn $$ H
+
 /-- A passed check's verdict no older than `n` gives the class of its one permission no older than
 `n` (G2's freeze, 2026-10-30). -/
 theorem classResFrom_of_permVerdictFrom (M : auth.AuthMode) (n : Nat) (info : auth.AuthInfo)
@@ -330,7 +340,8 @@ theorem rangeCheckFrom_of_isAuthStoreRangeLb (ai : GoInterfaceOk) (RD : IProp GF
   iframe Ha Hk He HRD Herr
   iintro %h
   subst h
-  iapply classResFrom_of_permVerdictFrom $$ Hv
+  iapply classResFrom_of_permVerdictFrom
+  iapply (closedOr_nil _ _) $$ Hv
 
 /-- **The store's range check outside the mode `on`, as a class no older than any `n`** (G2's
 freeze, 2026-10-30): `permCheck3`'s check, the class holding outside `on`. -/
@@ -384,7 +395,8 @@ theorem rangeCheckFromR_of_isAuthStoreRangeLbR (ai : GoInterfaceOk) (RD : IProp 
   iframe Ha Hk He HRD Herr Hr
   iintro %h
   subst h
-  iapply classResFrom_of_permVerdictFrom $$ Hv
+  iapply classResFrom_of_permVerdictFrom
+  iapply (closedOr_nil _ _) $$ Hv
 
 /-- `rangeCheckFrom_of_permCheck3` with the (trivial, outside `on`) refusal half. -/
 theorem rangeCheckFromR_of_permCheck3 (ai : GoInterfaceOk) (RD : IProp GF) (M : auth.AuthMode)
@@ -489,7 +501,7 @@ theorem apply.checkTxnReqs_lbW :
       (∀ _ : err = GoInterface.nil, apply.opsClass on info (txn.TxnOpW.toOps ops)) ∗
       (∀ _ : err = GoInterface.nil, ∃ L, ⌜apply.opsChecked ops L⌝ ∗ apply.verdictsFrom on n info L) ∗
       (∀ _ : err ≠ GoInterface.nil, ∃ x : apply.Perm3, ⌜apply.opsMay ops x⌝ ∗
-        auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err ∗ W info x.1 x.2.1 err) }} := by
+        ((⌜on.isOn = true⌝ ∗ auth.closedErrIs err) ∨ auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err) ∗ W info x.1 x.2.1 err) }} := by
   intro st le RD on n W ai info dq reqs ps ops
   wp_start as ⟨#Hst, Hai, Hrd, #Hreqs, #Hops, %Hro⟩
   ihave %Hsll := ownSlice_len _ _ _ $$ Hreqs
@@ -553,10 +565,11 @@ theorem apply.checkTxnReqs_lbW :
       wp_apply HRange $$ %ai %info %dq %ksl %esl %k %e %DFrac.discard %DFrac.discard [Hai Hrd]
         as %err ⟨Hai, -, -, Hrd, #HeI1, #Hpv1, Hw1⟩
       · iframe; iframe #; ipureintro; exact Hkb
-      ihave %Hoff := apply.permVerdictFrom_isOn on n info k e .read err $$ Hpv1
+      ihave %Hoff := apply.permVerdictFromC_isOn on n info k e .read err $$ Hpv1
       cases err with
       | nil =>
         wp_auto
+        ihave #Hpv1 := apply.closedOr_nil _ _ $$ Hpv1
         wp_for_post
         iframe
         iexists m + W64 1, p
@@ -634,7 +647,7 @@ abbrev apply.checkTxnPermission.specLb : Prop :=
       (∀ _ : err = GoInterface.nil, apply.txnClass on info t.toModel) ∗
       (∀ _ : err = GoInterface.nil, ∃ L, ⌜apply.txnChecked t L⌝ ∗ apply.verdictsFrom on n info L) ∗
       (∀ _ : err ≠ GoInterface.nil, ∃ x : apply.Perm3, ⌜apply.txnMay t x⌝ ∗
-        auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err) }}
+        ((⌜on.isOn = true⌝ ∗ auth.closedErrIs err) ∨ auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err)) }}
 
 /-- **`CheckTxnAuth` of a read-only transaction no older than a reader's lower bound**
 (`checkTxnPermission`'s). -/
@@ -651,7 +664,7 @@ abbrev apply.CheckTxnAuth.specLb : Prop :=
       (∀ _ : err = GoInterface.nil, apply.txnClass on info t.toModel) ∗
       (∀ _ : err = GoInterface.nil, ∃ L, ⌜apply.txnChecked t L⌝ ∗ apply.verdictsFrom on n info L) ∗
       (∀ _ : err ≠ GoInterface.nil, ∃ x : apply.Perm3, ⌜apply.txnMay t x⌝ ∗
-        auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err) }}
+        ((⌜on.isOn = true⌝ ∗ auth.closedErrIs err) ∨ auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err)) }}
 
 /-- **`checkTxnPermission` of a read-only transaction no older than a reader's lower bound** (the
 read path's `CheckTxnAuth`, see the file header), with the range check's refusal predicate `W`
@@ -671,7 +684,7 @@ abbrev apply.checkTxnPermission.specLbW : Prop :=
       (∀ _ : err = GoInterface.nil, apply.txnClass on info t.toModel) ∗
       (∀ _ : err = GoInterface.nil, ∃ L, ⌜apply.txnChecked t L⌝ ∗ apply.verdictsFrom on n info L) ∗
       (∀ _ : err ≠ GoInterface.nil, ∃ x : apply.Perm3, ⌜apply.txnMay t x⌝ ∗
-        auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err ∗ W info x.1 x.2.1 err) }}
+        ((⌜on.isOn = true⌝ ∗ auth.closedErrIs err) ∨ auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err) ∗ W info x.1 x.2.1 err) }}
 
 /-- **`CheckTxnAuth` of a read-only transaction no older than a reader's lower bound**
 (`checkTxnPermission`'s), with the range check's refusal predicate `W` (G4). -/
@@ -689,7 +702,7 @@ abbrev apply.CheckTxnAuth.specLbW : Prop :=
       (∀ _ : err = GoInterface.nil, apply.txnClass on info t.toModel) ∗
       (∀ _ : err = GoInterface.nil, ∃ L, ⌜apply.txnChecked t L⌝ ∗ apply.verdictsFrom on n info L) ∗
       (∀ _ : err ≠ GoInterface.nil, ∃ x : apply.Perm3, ⌜apply.txnMay t x⌝ ∗
-        auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err ∗ W info x.1 x.2.1 err) }}
+        ((⌜on.isOn = true⌝ ∗ auth.closedErrIs err) ∨ auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err) ∗ W info x.1 x.2.1 err) }}
 
 theorem apply.checkTxnPermission.wp_lbW :
     apply.checkTxnPermission.specLbW (GF := GF) (hG := hG) := by
@@ -752,10 +765,11 @@ theorem apply.checkTxnPermission.wp_lbW :
     wp_apply HRange $$ %ai %info %dq %ksl %esl %cm.key %e %DFrac.discard %DFrac.discard [Hai Hrd]
       as %err ⟨Hai, -, -, Hrd, #HeI7, #Hpv7, Hw7⟩
     · iframe; iframe #; ipureintro; exact Hkb
-    ihave %Hoff := apply.permVerdictFrom_isOn on n info cm.key e .read err $$ Hpv7
+    ihave %Hoff := apply.permVerdictFromC_isOn on n info cm.key e .read err $$ Hpv7
     cases err with
     | nil =>
       wp_auto
+      ihave #Hpv7 := apply.closedOr_nil _ _ $$ Hpv7
       wp_for_post
       iframe
       iexists m + W64 1, p

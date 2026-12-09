@@ -76,6 +76,7 @@ theorem apply.checkLeasePutsKeys.wp_proof (hK : lease.Lease.Keys.spec (GF := GF)
   cases err with
   | nil =>
     wp_auto
+    ihave #Hadm := apply.closedOr_nil _ _ $$ Hadm
     iapply HΦ; iframe Hai Hrd Hv; isplitl []
     · iapply authApplyErrIs_nil
     isplitl []
@@ -149,7 +150,7 @@ theorem apply.checkLeasePutsKeys.wp_proof (hK : lease.Lease.Keys.spec (GF := GF)
         simp only [keysPerms, List.map_append, List.map_cons, List.map_nil]
         iapply apply.classRes_app
         iframe Hcls
-        iapply (apply.classRes_of_permVerdict on info kx [] .write) $$ Hv2
+        iapply (apply.classRes_of_permVerdictC on info kx [] .write) $$ Hv2
     | ok e' =>
       wp_auto
       wp_for_post

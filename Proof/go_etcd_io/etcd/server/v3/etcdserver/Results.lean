@@ -1140,7 +1140,8 @@ theorem auth_range_op_permitted_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt 
 theorem auth_op_permitted_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : auth.authStore.isOpPermitted.specLb (GF := GF) :=
   auth.authStore.isOpPermitted.wp_lb auth_enabled_lb auth_revision_lb zap.wp_Uint64
     zap.wp_ByteString zap.wp_Error zap.Logger.wp_Warn zap.wp_String zap.Logger.wp_Error
-    auth.wp_hasRootRole auth.authStore.lockedReadTx.wp_lb auth_range_op_permitted_lb
+    auth.wp_hasRootRole auth.authStore.lockedReadTx.wp_lb auth.authStore.wp_unlockReadTx
+    auth_range_op_permitted_lb
 
 /-- **The read wrappers no older than a reader's lower bound** (the auth plan's E3j,
 `auth/FreshWrap.lean`): `IsRangePermitted` (the read path's check), `IsPutPermitted`,
@@ -1157,7 +1158,8 @@ theorem auth_delete_range_permitted_lb [ExtSemantics clockExt] [ClockSemOk] [Has
 /-- **`IsAdminPermitted` no older than a reader's lower bound** (the lease-src plan,
 `auth/FreshAdmin.lean`): the lease checks' admin check, every callee linked. -/
 theorem auth_admin_permitted_lb : auth.authStore.IsAdminPermitted.specLb (GF := GF) (hG := hG) :=
-  auth.authStore.IsAdminPermitted.wp_lb auth_enabled_lb auth_locked_read_tx_lb auth.wp_hasRootRole
+  auth.authStore.IsAdminPermitted.wp_lb auth_enabled_lb auth_locked_read_tx_lb
+    auth.authStore.wp_unlockReadTx auth.wp_hasRootRole
 
 /-- **The guards' store calls no older than a reader's lower bound** (auth-guard-completeness G1,
 `auth/FreshAdmin.lean`; since perheap C1a the one `AuthInfoFromCtx.spec`): `AuthInfoFromCtx` with why it gave no principal
@@ -1170,14 +1172,16 @@ theorem auth_ctx_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : aut
 theorem auth_op_permitted_lbR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : auth.authStore.isOpPermitted.specLbR (GF := GF) :=
   auth.authStore.isOpPermitted.wp_lbR auth_enabled_lb auth_revision_lb zap.wp_Uint64
     zap.wp_ByteString zap.wp_Error zap.Logger.wp_Warn zap.wp_String zap.Logger.wp_Error
-    auth.wp_hasRootRole auth.authStore.lockedReadTx.wp_lb auth_range_op_permitted_lb
+    auth.wp_hasRootRole auth.authStore.lockedReadTx.wp_lb auth.authStore.wp_unlockReadTx
+    auth_range_op_permitted_lb
 
 theorem auth_range_permitted_lbR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : auth.authStore.IsRangePermitted.specLbR (GF := GF) :=
   auth.authStore.IsRangePermitted.wp_lbR auth_op_permitted_lbR
 
 theorem auth_admin_permitted_lbO :
     auth.authStore.IsAdminPermitted.specLbO (GF := GF) (hG := hG) :=
-  auth.authStore.IsAdminPermitted.wp_lbO auth_enabled_lb auth_locked_read_tx_lb auth.wp_hasRootRole
+  auth.authStore.IsAdminPermitted.wp_lbO auth_enabled_lb auth_locked_read_tx_lb
+    auth.authStore.wp_unlockReadTx auth.wp_hasRootRole
 
 end readLb
 

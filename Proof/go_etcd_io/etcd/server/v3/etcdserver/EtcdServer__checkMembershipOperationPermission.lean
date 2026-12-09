@@ -87,6 +87,7 @@ theorem EtcdServer.checkMembershipOperationPermission.wp_proof
         (try wp_auto)
         wp_apply HAdmNil $$ [$HRD] as %err2 ⟨HRD, #Herr2, %Hoff, #Hv⟩
         (try wp_auto)
+        ihave #Hv := apply.closedOr_not _ (by simp [hon]) _ _ $$ Hv
         ihave #Hvar2 : authErrVarIs err2 $$ []
         · rw [Hoff hon]; iunfold authErrVarIs; ileft; ipureintro; rfl
         iapply HΦ
@@ -109,6 +110,7 @@ theorem EtcdServer.checkMembershipOperationPermission.wp_proof
         (try wp_auto)
         wp_apply HAdm $$ [$Hap $HRD] as %err2 ⟨-, HRD, #Herr2, %Hoff, #Hv⟩
         (try wp_auto)
+        ihave #Hv := apply.closedOr_not _ (by simp [hon]) _ _ $$ Hv
         ihave #Hvar2 : authErrVarIs err2 $$ []
         · rw [Hoff hon]; iunfold authErrVarIs; ileft; ipureintro; rfl
         iapply HΦ

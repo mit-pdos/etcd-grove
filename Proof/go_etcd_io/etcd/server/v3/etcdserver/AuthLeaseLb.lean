@@ -67,7 +67,8 @@ variable [sem : go.Semantics]
 
 
 /-- **`permCheck2` no older than a lower bound**: `IsPutPermitted(authInfo, key)`'s verdict at states
-no older than `n`, for a caller with the reader resource `RD`. -/
+no older than `n`, for a caller with the reader resource `RD`; or, with auth on, `ErrAuthStoreClosed`
+(readclose, 2026-12-09). -/
 def permCheck2Lb (ai : GoInterfaceOk) (m : GoString) (RD : IProp GF) (M : auth.AuthMode) (n : Nat)
     (op : auth.PermType) : IProp GF :=
   iprop(□ (∀ (a : Loc) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (dq : DFrac) (key : GoSlice) (k : List w8)
@@ -75,7 +76,7 @@ def permCheck2Lb (ai : GoInterfaceOk) (m : GoString) (RD : IProp GF) (M : auth.A
     {{ a ↦{dq} info ∗ key ↦*{dk} k ∗ RD ∗ ⌜sint.Z key.len < 2 ^ 63 - 1⌝ }}
       (App (App (Val #(methods ai.ty m ai.v)) (Val #a)) (Val #key))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ RD ∗ authApplyErrIs err ∗
-        auth.permVerdictFrom M n info k [] op err }}))
+        ((⌜M.isOn = true⌝ ∗ auth.closedErrIs err) ∨ auth.permVerdictFrom M n info k [] op err) }}))
 
 /-- **The auth store's methods the lease checks call, no older than a reader's lower bound `n`**
 (persistent): `IsAuthEnabled`, `Revision` and `IsAdminPermitted` with their verdicts at states no

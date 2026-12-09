@@ -268,7 +268,7 @@ theorem apply.checkTxnReqs_of
           isplitl []
           · ipureintro; rw [Ho]; simp only [txn.rangeOpOf.proj_base]; exact apply.authEnd_eq esl e Hel.1 Hend
           · rw [Ho]; simp only [txn.rangeOpOf.proj_key]
-            iapply (apply.classRes_of_permVerdict on info k e .read) $$ Hv1
+            iapply (apply.classRes_of_permVerdictC on info k e .read) $$ Hv1
       | ok e' =>
         wp_auto
         wp_for_post
@@ -360,7 +360,7 @@ theorem apply.checkTxnReqs_of
             isplitl []
             · ipureintro; rw [Ho]; simp only [txn.deleteOpOf.proj_base]; exact apply.authEnd_eq esl e Hel.1 Hend
             · rw [Ho]; simp only [txn.deleteOpOf.proj_key, txn.deleteOpOf.proj_base, Bool.false_eq_true, ↓reduceIte]
-              iapply (apply.classRes_of_permVerdict on info k e .write) $$ Hv3
+              iapply (apply.classRes_of_permVerdictC on info k e .write) $$ Hv3
         | ok e' =>
           wp_auto
           wp_for_post
@@ -408,8 +408,8 @@ theorem apply.checkTxnReqs_of
           · rw [Ho]; simp only [txn.deleteOpOf.proj_key, txn.deleteOpOf.proj_base, ↓reduceIte]
             iapply apply.classRes_cons
             isplitl []
-            · iapply (apply.classRes_of_permVerdict on info k e .write) $$ Hv5
-            · iapply (apply.classRes_of_permVerdict on info k e .read) $$ Hv4
+            · iapply (apply.classRes_of_permVerdictC on info k e .write) $$ Hv5
+            · iapply (apply.classRes_of_permVerdictC on info k e .read) $$ Hv4
       | ok e' =>
         wp_auto
         wp_for_post
@@ -533,7 +533,7 @@ theorem apply.checkTxnPermission_loeb
         rw [hsn, List.take_add_one, show t.cmps[sint.nat n]? = some cm from hcm, Option.toList_some]
         iapply (apply.cmpsClass_snoc on info _ cm e (by rw [Hce]; exact apply.authEnd_eq esl e Hel.1 Hend))
         iframe Hcc
-        iapply (apply.classRes_of_permVerdict on info cm.key e .read) $$ Hv7
+        iapply (apply.classRes_of_permVerdictC on info cm.key e .read) $$ Hv7
     | ok e' =>
       wp_auto
       wp_for_post

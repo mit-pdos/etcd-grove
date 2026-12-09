@@ -188,7 +188,7 @@ theorem apply.authApplierV3.Apply.wp_proof
       iframe HB
       iunfold apply.adminPass
       iintro %_
-      iexact Hadm
+      iapply (apply.closedOr_nil _ _) $$ Hadm
     · iright; iframe; ipureintro; first | rfl | (rw [hna] at h; exact h)
   | ok e =>
     wp_auto

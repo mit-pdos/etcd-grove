@@ -135,6 +135,26 @@ theorem closedErr_authErrVar :
   wp_auto
   iexact HΦ
 
+/-- **`ErrAuthStoreClosed`'s error is an auth error variable's** (`authErrVarAnyIs`, as
+`authErrOf_authErrVarAnyIs`; readclose, 2026-12-09). -/
+theorem closedErr_authErrVarAnyIs (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      auth.closedErrIs err -∗ authErrVarAnyIs err := by
+  iintro #Hpkg #Hc
+  ihave #Hv := closedErr_authErrVar $$ Hpkg
+  iunfold go_etcd_io.etcd.server.v3.auth.authErrVar at Hv
+  icases Hv with ⟨%e', #He', %Hl, -⟩
+  unfold auth.closedErrIs
+  icases Hc with ⟨%ei, #Hei, %Herr⟩
+  icombine He' Hei gives %Heq
+  cases Heq
+  iunfold authErrVarAnyIs
+  iright
+  iexists go_etcd_io.etcd.server.v3.auth.ErrAuthStoreClosed, e'
+  iframe He'
+  ipureintro
+  exact ⟨⟨by simp [go_etcd_io.etcd.server.v3.auth.authErrMsgs], Hl⟩, Herr⟩
+
 /-- An auth-store error is one `errors.Is` can take. -/
 theorem authErrIs_applyErrIs (err : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗

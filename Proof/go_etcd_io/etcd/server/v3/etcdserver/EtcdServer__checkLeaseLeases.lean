@@ -235,7 +235,7 @@ theorem EtcdServer.checkLeaseLeases.wp_proof
           rw [hsn, List.take_add_one, show ks[sint.nat k]? = some kx from Hkx, Option.toList_some]
           iapply BigSepL.bigSepL_snoc.2
           iframe Hkc
-          iexact Hv3
+          iapply (apply.closedOr_nil _ _) $$ Hv3
       | ok e3 =>
         (try wp_auto)
         wp_for_post
