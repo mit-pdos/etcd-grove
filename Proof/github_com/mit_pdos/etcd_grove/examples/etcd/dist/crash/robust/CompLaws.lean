@@ -138,7 +138,8 @@ theorem I_comp_first (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
     MemberDiskI.first.law (I_compD c d boot i P) c d boot i := by
   sorry
 
-/-- (2) boot's `.fresh` arm (`sorry`): allocate the stores over the rest (the WAL store at `walRepC`'s fresh arms
+/-- (2) boot's `.fresh` arm (`sorry`): allocate the stores over the rest (it must also give the keep's `N.c.R = n.a.R`, from
+`compDiskF`'s `N.c.R = a.R`) (the WAL store at `walRepC`'s fresh arms
 opened, `isDataStore` at `first`), `memberInvR` at the not-born arm, raft's arm; the code's custody. -/
 theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (P : CompP etcdDistGF) (L : GooseLocalGS etcdDistGF) (γm : GName) :
