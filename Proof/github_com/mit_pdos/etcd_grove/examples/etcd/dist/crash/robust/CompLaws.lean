@@ -351,7 +351,7 @@ theorem I_comp_restCrash_image (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   iintro Hdisk Hpr #Hcr Hrest Hic #Hos
   iunfold compDiskI at Hdisk
   icases Hdisk with ⟨%N, %a, %w, %d, %md, %hp, Hw, Ht, #Hai, Hidle, Hcar, Hsv, Hborn, Hri⟩
-  obtain ⟨hdd, hwa, hR, hgeo, habs⟩ := hp
+  obtain ⟨hdd, hwa, hR, hgeo, habs, hsl⟩ := hp
   obtain ⟨hne, hr, hia, hcl, hfit⟩ := hgeo
   have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
   have hsd : config.snapDirOf N.c.dd = joinPath N.c.dd [go!"member", go!"snap"] := by
@@ -384,7 +384,7 @@ theorem I_comp_restCrash_image (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
     iexists N, { a with W := W' }, WalAbs.made md' (c0 :: H) m, d, md
     isplitr
     · ipureintro
-      exact ⟨hdd, hWA _ _ a W' hwa hW, hR, ⟨hne, hr, hia, hcl, hfit⟩, habs⟩
+      exact ⟨hdd, hWA _ _ a W' hwa hW, hR, ⟨hne, hr, hia, hcl, hfit⟩, habs, hsl⟩
     isplitl [Hrep]; · iexact Hrep
     isplitl [Ht']; · iexact Ht'
     isplitl [Hai']; · iexact Hai'
