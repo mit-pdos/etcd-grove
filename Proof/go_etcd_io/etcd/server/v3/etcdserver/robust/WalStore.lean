@@ -180,13 +180,64 @@ theorem walFresh_update (γw : GName) (k1 k2 k : WalFresh) :
   unfold walFresh
   iapply dghostVar_update_halves (WalPhase.fresh k) γw _ _ $$ H1 H2
 
-/-- **The birth** (the first durable `Save`), with both halves. -/
-theorem walFresh_birth (γw : GName) (k1 k2 : WalFresh) (md : WalMeta) :
-    walFresh (GF := GF) γw (1 : Qp).half k1 ∗ walFresh γw (1 : Qp).half k2 ==∗ walSaved γw md := by
+/-! ### The generation's birth mark `walBornG`
+
+The member's lifecycle name `γwf` is life-long: its `walSaved γwf md` survives every later generation, so it never says
+that *this* generation's store is born, and never carries a per-run fact. The generation's birth mark is a second ghost
+name `γbn`, allocated at every boot (`CompRN.γbn`): the not-born arm of the store's lifecycle half holds the exclusive
+`walUnbornG γbn`, the born arm the persistent `walBornG γbn`; they exclude each other (`walBornG_unborn`). Only two
+points mint `walBornG`: the restart's allocation at an image (`walStoreR_alloc`, `walBornG_alloc`) and the birth
+(`walFresh_birth`, which spends `walUnbornG`). -/
+
+/-- **This generation's store is not born yet** (exclusive): the birth spends it. -/
+def walUnbornG (γbn : GName) : IProp GF := dghostVar γbn (DFrac.own 1) (0 : Nat)
+
+/-- **This generation's store is born** (persistent): minted at the birth or at a boot from an image. -/
+def walBornG (γbn : GName) : IProp GF := dghostVar γbn DFrac.discard (1 : Nat)
+
+instance walBornG_persistent (γbn : GName) : Persistent (walBornG (GF := GF) γbn) := by
+  unfold walBornG; infer_instance
+
+instance walBornG_timeless (γbn : GName) : Timeless (walBornG (GF := GF) γbn) := by
+  unfold walBornG; infer_instance
+
+instance walUnbornG_timeless (γbn : GName) : Timeless (walUnbornG (GF := GF) γbn) := by
+  unfold walUnbornG; infer_instance
+
+/-- **The exclusivity**: born and not born at the same generation's mark are contradictory. -/
+theorem walBornG_unborn (γbn : GName) : walBornG (GF := GF) γbn ∗ walUnbornG γbn ⊢ False := by
+  unfold walBornG walUnbornG
   iintro ⟨H1, H2⟩
-  unfold walFresh walSaved
+  icases dghostVar_agree γbn _ _ _ _ $$ H1 H2 with %h
+  exact absurd h (by decide)
+
+/-- Allocation at a fresh boot: a not-born mark at a new name. -/
+theorem walUnbornG_alloc : ⊢ |==> ∃ γbn, walUnbornG (GF := GF) γbn := by
+  unfold walUnbornG
+  iapply dghostVar_alloc (GF := GF) (0 : Nat)
+
+/-- Allocation at a boot from an image (the store born): a born mark at a new name. -/
+theorem walBornG_alloc : ⊢ |==> ∃ γbn, walBornG (GF := GF) γbn := by
+  imod dghostVar_alloc (GF := GF) (1 : Nat) with ⟨%γbn, H⟩
+  imod dghostVar_persist $$ H with H
+  imodintro
+  iexists γbn
+  unfold walBornG
+  iexact H
+
+/-- **The birth** (the first durable `Save`), with both halves; it also spends this generation's not-born mark for its
+birth mark. -/
+theorem walFresh_birth (γw γbn : GName) (k1 k2 : WalFresh) (md : WalMeta) :
+    walFresh (GF := GF) γw (1 : Qp).half k1 ∗ walFresh γw (1 : Qp).half k2 ∗ walUnbornG γbn ==∗
+      walSaved γw md ∗ walBornG γbn := by
+  iintro ⟨H1, H2, Hu⟩
+  unfold walFresh walSaved walUnbornG walBornG
   imod dghostVar_update_halves (WalPhase.saved md) γw _ _ $$ H1 H2 with ⟨H1, -⟩
-  iapply dghostVar_persist $$ H1
+  imod dghostVar_persist $$ H1 with H1
+  imod dghostVar_update (1 : Nat) γbn _ $$ Hu with Hu
+  imod dghostVar_persist $$ Hu with Hu
+  imodintro
+  iframe H1 Hu
 
 /-- Allocation: a fresh WAL's lifecycle, both halves. -/
 theorem walFresh_alloc (k : WalFresh) :

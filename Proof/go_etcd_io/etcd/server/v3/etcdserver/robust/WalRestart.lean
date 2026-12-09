@@ -208,13 +208,39 @@ theorem walRepC_closed (a : WalA GF) (md : WalMeta) (c : StorContents) (H : List
   obtain ⟨hfc, hcut, hpur⟩ := hf
   exact ⟨by simpa using hfc, hcut, hpur, hp⟩
 
+/-- **The WAL area's persistent invariants** (ruling (A), 2026-12-09): the area's WAL invariant at the generation's
+names `a.W` and the roots' shared invariant: `srvWalKeep`'s persistent part, at the area. With the area's crash token
+(`walClosedK`'s, before the handle is chosen) it is `srvWalKeep` (`srvWalKeep_of_area`). At a restart the crash makes
+them (`walInv_crash`, then `walBootCrash`: `MemberWalBoot.lean`'s `memberWal_crashBoot`). -/
+def walAreaInv (a : WalA GF) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iprop(WalFs.walInv (W := a.W) walCodec walSrvMr a.R a.jr a.r ∗ Fs.osSharedInv a.R)
+
+instance walAreaInv_persistent (a : WalA GF) : Persistent (walAreaInv a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  unfold walAreaInv; infer_instance
+
+/-- **The hand-off**: the area's invariants and its crash token are the run's `srvWalKeep` at a handle of the area. -/
+theorem srvWalKeep_of_area (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) :
+    walAreaInv a ∗ WalFs.walCrashTok (W := a.W) ⊢ srvWalKeep h := by
+  subst ha
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold walAreaInv srvWalKeep
+  iintro ⟨⟨#Hi, #Hs⟩, Ht⟩
+  iframe Hi Ht Hs
+
 /-- **The closed WAL during the restart** (the store's): at the pinned incarnation `iw` and read history `Hs`, the
 durable state named, its facts at `Hs` or, once the drop record is written (`dr`), at `walRestartHist Hs`; the
-abstract history against the same, its mark `|Hs|`. `walClosedC` less code's `walFilesH`, the incarnation pinned. -/
+abstract history against the same, its mark `|Hs|`. `walClosedC` less code's `walFilesH`, the incarnation pinned.
+(Ruling (A), 2026-12-09) It holds the area's exclusive crash token `walCrashTok a.W` until the handle is chosen
+(`walStoreR_handle` hands it to the run's `srvWalKeep`); the area's persistent invariants `walAreaInv a` are beside the
+store (not inside: the store's content is timeless), so the closed arm's crash runs `walInv_crash` itself
+(`walRepR_closed_crash`, `WalBornCrash.lean`). -/
 def walClosedK (a : WalA GF) (iw : Nat) (Hs : WalHist) (dr : Bool) (ic : w64 × w64) : WalAbs → IProp GF
   | .made md (c :: H) m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ (d : WalDur) (σ : StorContents),
         WalFs.walDiskAtI a.dir iw d ∗ WalFs.walNamed a.dir iw ∗ WalFs.walSyncedLb a.dir iw Hs.length ∗
+        WalFs.walCrashTok (W := a.W) ∗
         ⌜walFilesFactsC ic.1 ic.2 σ (if dr then walRestartHist Hs else Hs) d ∧ d.cut = 0 ∧ d.pur = 0 ∧
           md = walMetaEnc ic.1 ic.2 ∧ m = Hs.length ∧
           c :: H = walReadsOf (if dr then walRestartHist Hs else Hs)⌝)
@@ -227,16 +253,16 @@ instance walClosedK_timeless (a : WalA GF) (iw : Nat) (Hs : WalHist) (dr : Bool)
 
 /-- The closed state at a generation's start splits into the store's part and code's. -/
 theorem walClosedC_split (a : WalA GF) (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat) :
-    walClosedC a (.made md (c :: H) m) ⊢
+    walClosedC a (.made md (c :: H) m) ∗ WalFs.walCrashTok (W := a.W) ⊢
       ∃ (iw : Nat) (Hs : WalHist) (ic : w64 × w64), walClosedK a iw Hs false ic (.made md (c :: H) m) ∗
         walFilesH a := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   simp only [walClosedC, walClosedK]
-  iintro ⟨%i, %d, %σ, %id, %cid, %Hs, Hd, Hn, Hsy, Hh, %hf⟩
+  iintro ⟨⟨%i, %d, %σ, %id, %cid, %Hs, Hd, Hn, Hsy, Hh, %hf⟩, Ht⟩
   iexists i, Hs, (id, cid)
   iframe Hh
   iexists d, σ
-  iframe Hd Hn Hsy
+  iframe Hd Hn Hsy Ht
   ipureintro
   simpa using hf
 
@@ -273,17 +299,19 @@ def walRW (γw γk γhw : GName) (o : WalRPh) : IProp GF :=
 def walClosedRows (a : WalA GF) (o : WalRPh) : IProp GF := walClosedK a o.iw o.Hs o.dr o.ic o.w
 
 /-- **Allocating the restart's store** from the closed state at the generation's start (any mask): the store, code's
-witness at the closed state's pins, and code's `walFilesH`. -/
+witness at the closed state's pins, and code's `walFilesH`; and this generation's birth mark `walBornG` at a new name
+(the image's store is born), one of the two points that mint it. -/
 theorem walStoreR_alloc (a : WalA GF) (tok : IProp GF) (E : CoPset) (md : WalMeta) (c : StorContents)
     (H : List StorContents) (m : Nat) :
-    walClosedC a (.made md (c :: H) m) ⊢ |={E}=> ∃ (γw γk γhw : GName) (iw : Nat) (Hs : WalHist) (ic : w64 × w64),
+    walClosedC a (.made md (c :: H) m) ∗ WalFs.walCrashTok (W := a.W) ⊢ |={E}=> ∃ (γw γk γhw : GName) (iw : Nat) (Hs : WalHist) (ic : w64 × w64),
       walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ∗
-      walRW γw γk γhw ⟨.made md (c :: H) m, iw, Hs, false, ic⟩ ∗ walFilesH a := by
+      walRW γw γk γhw ⟨.made md (c :: H) m, iw, Hs, false, ic⟩ ∗ walFilesH a ∗ ∃ γbn, walBornG γbn := by
   iintro Hc
   icases walClosedC_split a md c H m $$ Hc with ⟨%iw, %Hs, %ic, HK, Hh⟩
   imod ghostVar_alloc (GF := GF) (WalAbs.made md (c :: H) m) with ⟨%γw, Hw⟩
   imod ghostVar_alloc (GF := GF) (iw, Hs, false, ic) with ⟨%γk, Hk⟩
   imod walHdl_alloc (GF := GF) with ⟨%γhw, Hp1, Hp2⟩
+  imod walBornG_alloc (GF := GF) with ⟨%γbn, #Hbn⟩
   icases (ghostVar_split_half γw 1 _).1 $$ Hw with ⟨Hw1, Hw2⟩
   icases (ghostVar_split_half γk 1 _).1 $$ Hk with ⟨Hk1, Hk2⟩
   imod inv_alloc walStoreN E iprop((∃ w : WalAbs, ghostVar γw (1 : Qp).half w ∗ walRepR a γk γhw w) ∨
@@ -298,6 +326,8 @@ theorem walStoreR_alloc (a : WalA GF) (tok : IProp GF) (E : CoPset) (md : WalMet
   iexists γw, γk, γhw, iw, Hs, ic
   unfold walStore walRW
   iframe Hinv Hh Hw2 Hk2 Hp2
+  iexists γbn
+  iexact Hbn
 
 /-- **The store gives B4-R's lens** (`srvFilesLent`) over the phases `WalRPh`: opened with code's witness at `o`
 (the token refuting the crashed arm, code's one-shot half the open arm), the rows at `o` out; put back at any `o'`,
@@ -360,14 +390,14 @@ theorem walClosedRows_unl (a : WalA GF) (o : WalRPh) :
   · simp only [walClosedK]; iintro H; iexfalso; iexact H
   · simp only [walClosedK]; iintro H; iexfalso; iexact H
   simp only [walClosedK]
-  iintro ⟨%d, %σ, Hd, Hn, #Hsy, %hf⟩
+  iintro ⟨%d, %σ, Hd, Hn, #Hsy, Ht, %hf⟩
   iexists d
   iframe Hd
   isplitr
   · ipureintro; exact ⟨σ, hf.1⟩
   iintro %u Hd
   iexists { d with unl := u }, σ
-  iframe Hd Hn Hsy
+  iframe Hd Hn Hsy Ht
   ipureintro; exact hf
 
 /-- **The closed rows' lens with the read pinned** (undropped, the read `σ` of the history): the facts at the pinned
@@ -385,7 +415,7 @@ theorem walClosedRows_unlF (a : WalA GF) (o : WalRPh) (σ : StorContents) (hdr :
   · simp only [walClosedK]; iintro H; iexfalso; iexact H
   · simp only [walClosedK]; iintro H; iexfalso; iexact H
   simp only [walClosedK, Bool.false_eq_true, ↓reduceIte]
-  iintro ⟨%d, %σ', Hd, Hn, #Hsy, %hf⟩
+  iintro ⟨%d, %σ', Hd, Hn, #Hsy, Ht, %hf⟩
   have he : σ' = σ := Option.some.inj (hf.1.2.1.symm.trans hσ)
   subst he
   iexists d
@@ -394,7 +424,7 @@ theorem walClosedRows_unlF (a : WalA GF) (o : WalRPh) (σ : StorContents) (hdr :
   · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1⟩
   iintro %u Hd
   iexists { d with unl := u }, σ'
-  iframe Hd Hn Hsy
+  iframe Hd Hn Hsy Ht
   ipureintro; exact hf
 
 /-- The facts the lens reads give `ReadAll`'s monotone commits. -/
@@ -420,7 +450,7 @@ theorem walClosedRows_drop (a : WalA GF) (o : WalRPh) (hdr : o.dr = false) :
   · simp only [walClosedK]; iintro H; iexfalso; iexact H
   · simp only [walClosedK]; iintro H; iexfalso; iexact H
   simp only [walClosedK, walAbsDrop]
-  iintro ⟨%d, %σ, Hd, #Hn, #Hsy, %hf⟩
+  iintro ⟨%d, %σ, Hd, #Hn, #Hsy, Ht, %hf⟩
   simp only [Bool.false_eq_true, ↓reduceIte] at hf
   obtain ⟨hfc, hcut, hpur, hmd, hm, hab⟩ := hf
   iexists d
@@ -430,7 +460,7 @@ theorem walClosedRows_drop (a : WalA GF) (o : WalRPh) (hdr : o.dr = false) :
   isplit
   · iintro Hd
     iexists d, σ
-    iframe Hd Hn Hsy
+    iframe Hd Hn Hsy Ht
     ipureintro
     simp only [Bool.false_eq_true, ↓reduceIte]
     exact ⟨hfc, hcut, hpur, hmd, hm, hab⟩
@@ -445,7 +475,7 @@ theorem walClosedRows_drop (a : WalA GF) (o : WalRPh) (hdr : o.dr = false) :
     cases hb : walNeedsDrop Hs <;>
       simp only [hb, Bool.false_eq_true, ↓reduceIte, List.cons_append] at hab' ⊢ <;>
       iexists { d with H := d.H ++ walDropOps (walPendDrop Hs) }, σ <;>
-      iframe Hd Hn Hsy <;>
+      iframe Hd Hn Hsy Ht <;>
       ipureintro <;>
       simp only [↓reduceIte] <;>
       exact ⟨hfc', hcut, hpur, hmd, hm, hab'⟩
