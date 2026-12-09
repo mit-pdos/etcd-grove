@@ -3,10 +3,11 @@
 7534433047 (r11 (a)) and 7534776374 (the floor under `lessorCfg`'s `minLeaseTTL ≤ MaxLeaseTTL` meanwhile);
 `notes/lease-stage-b.md` r13). Pure: no ghost state. Lean-first.
 
-- **The class** `xClass mt rr D T`: the lessor's `minLeaseTTL` `mt` in `[0, MaxLeaseTTL]` (the `lessorCfg` fact
+- **The class** `xClass mt rr D T Rm`: the lessor's `minLeaseTTL` `mt` in `[0, MaxLeaseTTL]` (the `lessorCfg` fact
   the server discharges after (β)), its revoke rate `rr` with a target `3·rr/4` in `[1, 10^9]` (`lessorCfg`'s
   `rr = 1000`, M5), the promotion's extension `D` in `[0, promoteDMax]` (the server's `leaseD`), and every live
-  lease's TTL (`T`: `xTtlTie`'s map, the TTL the refresh adds) in `[0, MaxLeaseTTL]`. The floor is stated under it
+  lease's added TTL (`addedTTL`: its `remainingTTL` in `Rm` when positive, else its TTL in `T`, `xTtlTie`'s map)
+  in `[0, MaxLeaseTTL]` (r16: so H4 is not needed for the floor). The floor is stated under it
   (`xClass → floorOk`, as the tie is under `xS3`): `Promote` records its epoch's start only in class.
 - **Bookkeeping** that reduces `xClass` to the configuration facts: `Grant`'s clamp keeps a TTL in
   `[mt, max MaxLeaseTTL mt]` (`grant_ttl_bound`); `xClass_of_cfg`. `Recover`'s TTLs are recorded as they are; their
@@ -43,14 +44,27 @@ open Clock
 /-- fix12's `MaxLeaseTTL` (`lessor.go`), 30 years of 365 days, in seconds. -/
 def maxLeaseTTLZ : Int := 946080000
 
-/-- **The floor's class** (#90 r13): the lessor's `minLeaseTTL` `mt` in `[0, MaxLeaseTTL]`, its revoke rate `rr` in
-`[2, 1333333333]` (so `Promote`'s target `3·rr/4` is in `[1, 10^9]` and `3·rr` does not wrap), the promotion's
-extension `D` (nanoseconds) in `[0, promoteDMax]`, and every live lease's TTL in `T` (seconds; the TTL the refresh
-adds) in `[0, MaxLeaseTTL]`. Under S3 an in-class lessor's leases all keep a monotonic reading through
-`Promote` (`inclass_keeps_mono`), so its sort orders them by their expiries' monotonic values, and the floor holds. -/
-def xClass (mt rr D : Int) (T : w64 → Option Int) : Prop :=
+/-- **The TTL a refresh adds** (`Lease.refresh`: the lease's `remainingTTL` when positive, else its `ttl`), in
+seconds (`Lease.refresh.spec`'s `if 0 < r then r else t`). -/
+def addedTTL (r t : Int) : Int := if 0 < r then r else t
+
+/-- `Lease.refresh.spec`'s added TTL, over words, is `addedTTL`'s. -/
+theorem addedTTL_sint (r t : w64) :
+    sint.Z (if 0 < sint.Z r then r else t) = addedTTL (sint.Z r) (sint.Z t) := by
+  unfold addedTTL; split <;> rfl
+
+/-- **The floor's class** (#90 r13; r16: per lease, the TTL the refresh adds): the lessor's `minLeaseTTL` `mt` in
+`[0, MaxLeaseTTL]`, its revoke rate `rr` in `[2, 1333333333]` (so `Promote`'s target `3·rr/4` is in `[1, 10^9]` and
+`3·rr` does not wrap), the promotion's extension `D` (nanoseconds) in `[0, promoteDMax]`, and for every live lease,
+its stored TTL in `T` and its `remainingTTL` in `Rm` (seconds), the TTL the refresh adds (`addedTTL`: the remaining
+TTL when positive) in `[0, MaxLeaseTTL]`. (r16: H4, `remainingTTL ↦ 0` in `leaseMeta`, is not needed for the floor:
+the class bounds the added TTL, which is what `Lease.refresh.spec`'s post is stated over.) Under S3 an in-class
+lessor's leases all keep a monotonic reading through `Promote` (`inclass_keeps_mono`), so its sort orders them by
+their expiries' monotonic values, and the floor holds. -/
+def xClass (mt rr D : Int) (T Rm : w64 → Option Int) : Prop :=
   (0 ≤ mt ∧ mt ≤ maxLeaseTTLZ) ∧ (2 ≤ rr ∧ rr ≤ 1333333333) ∧ (0 ≤ D ∧ D ≤ promoteDMax) ∧
-    ∀ (id : w64) (t : Int), T id = some t → 0 ≤ t ∧ t ≤ maxLeaseTTLZ
+    ∀ (id : w64) (t r : Int), T id = some t → Rm id = some r →
+      0 ≤ addedTTL r t ∧ addedTTL r t ≤ maxLeaseTTLZ
 
 /-- **`Grant`'s stored TTL** (`grantTTL`: the request raised to `minLeaseTTL`), the request within the cap
 (`Grant`'s check, fix12): in `[mt, max MaxLeaseTTL mt]`. -/
@@ -59,14 +73,18 @@ theorem grant_ttl_bound {mt ttl : Int} (ht : ttl ≤ maxLeaseTTLZ) :
   split <;> omega
 
 /-- **The class from the configuration**: with `mt`, `rr`, `D` in range, every TTL kept by the clamps (`Grant`'s,
-`grant_ttl_bound`; `Recover`'s, under its premise to come) is in class. -/
-theorem xClass_of_cfg {mt rr D : Int} {T : w64 → Option Int}
+`grant_ttl_bound`; `Recover`'s, under its premise to come) and every remaining TTL at most the cap (H4's
+`remainingTTL = 0`, or `Checkpoint`'s bound), every lease is in class. -/
+theorem xClass_of_cfg {mt rr D : Int} {T Rm : w64 → Option Int}
     (hm : 0 ≤ mt ∧ mt ≤ maxLeaseTTLZ) (hr : 2 ≤ rr ∧ rr ≤ 1333333333) (hD : 0 ≤ D ∧ D ≤ promoteDMax)
-    (hT : ∀ (id : w64) (t : Int), T id = some t → mt ≤ t ∧ t ≤ max maxLeaseTTLZ mt) : xClass mt rr D T := by
-  refine ⟨hm, hr, hD, fun id t h => ?_⟩
+    (hT : ∀ (id : w64) (t : Int), T id = some t → mt ≤ t ∧ t ≤ max maxLeaseTTLZ mt)
+    (hR : ∀ (id : w64) (r : Int), Rm id = some r → r ≤ maxLeaseTTLZ) : xClass mt rr D T Rm := by
+  refine ⟨hm, hr, hD, fun id t r h hr' => ?_⟩
   have := hT id t h
+  have := hR id r hr'
   have hmx : max maxLeaseTTLZ mt = maxLeaseTTLZ := by simp only [maxLeaseTTLZ] at *; omega
-  omega
+  unfold addedTTL
+  split <;> omega
 
 /-- `Promote`'s target `3·rr/4` (Go's `int` division) of an in-class rate is in `[1, 10^9]`. -/
 theorem class_target {rr : Int} (hr : 2 ≤ rr ∧ rr ≤ 1333333333) :

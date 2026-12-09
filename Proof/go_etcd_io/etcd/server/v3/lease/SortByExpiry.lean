@@ -270,6 +270,127 @@ theorem lease.sorter_byExpiryGap
     (Φ := fun (p : Loc × w64) => iprop(lsF go!"expiry" p.1 ↦{q} E p.2)) hp).1
   iexact Hex
 
+/-- **`leasesByExpiry` over the lent expiries, unkeyed** (`sorterGapSpec`'s `none` arm, at `sorterRE`): `Less`
+answers anything (it lends nothing to `Remaining`), `Swap` permutes the lent shares with the pointers. -/
+theorem lease.sorter_byExpiryRE
+    (hLen : lease.leasesByExpiry.Len.spec (GF := GF) (hG := hG))
+    (hLess : lease.leasesByExpiry.Less.spec (GF := GF) (hG := hG))
+    (hSwap : lease.leasesByExpiry.Swap.spec (GF := GF) (hG := hG))
+    (γl : GName) (sl : GoSlice) (ls0 : List (Loc × w64)) (hb : threadBound GF ≤ 2 ^ 30 - 1)
+    (q : DFrac) (E : w64 → _root_.Perennial.time.Time) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
+      ([∗list] p ∈ ls0.map Prod.fst, isLeaseObj γl p) ⊢
+      sorterAnySpec (interface.mk leasesByExpiry.ty #sl) (lease.sorterRE sl ls0 q E) := by
+  iintro ⟨#Hpkg, #Hls⟩
+  unfold sorterAnySpec lease.sorterRE
+  isplitr
+  · imodintro
+    iintro %l
+    iintro !> %Φ ⟨Hs, Ht, %Hp, Hex⟩ HΦ
+    wp_apply (hLen sl (l.map Prod.fst) (DFrac.own 1)) $$ [$Hs] as Hs
+    rw [List.length_map]
+    iapply HΦ
+    iframe
+    ipureintro; exact Hp
+  isplitr
+  · imodintro
+    iintro %l %i %j %a %b %Hij
+    iintro !> %Φ ⟨Hs, Ht, %Hp, Hex⟩ HΦ
+    obtain ⟨hi, hj, ha, hb'⟩ := Hij
+    ihave #Hl : [∗list] p ∈ l.map Prod.fst, isLeaseObj (GF := GF) γl p $$ [Hls]
+    · iapply (BigSepL.bigSepL_perm (PROP := IProp GF) (Φ := fun p => isLeaseObj (GF := GF) γl p)
+        (Hp.map Prod.fst)).2
+      iexact Hls
+    ihave Hnone := lease.expiryFrag_none_list (GF := GF) (l.map Prod.fst)
+    imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
+    wp_apply (hLess γl sl (l.map Prod.fst) (DFrac.own 1) i j a.1 b.1 (fun _ => none) clockMinReading)
+      $$ [$Hs $Hl $Ht $Hnone $Hmin0] as %r ⟨Hs, Ht, -, -⟩
+    · ipureintro
+      refine ⟨hb, hi, hj, ?_, ?_⟩
+      · rw [List.getElem?_map, ha]; rfl
+      · rw [List.getElem?_map, hb']; rfl
+    iapply HΦ
+    iframe
+    ipureintro; exact Hp
+  imodintro
+  iintro %l %i %j %a %b %Hij
+  iintro !> %Φ ⟨Hs, Ht, %Hp, Hex⟩ HΦ
+  obtain ⟨hi, hj, ha, hb'⟩ := Hij
+  have hp : l.Perm ((l.set (sint.nat i) b).set (sint.nat j) a) :=
+    slices.swap_perm l (sint.nat j) (sint.nat i) b a hb' ha
+  wp_apply (hSwap sl (l.map Prod.fst) i j a.1 b.1) $$ [$Hs] as Hs
+  · ipureintro
+    refine ⟨hi, hj, ?_, ?_⟩
+    · rw [List.getElem?_map, ha]; rfl
+    · rw [List.getElem?_map, hb']; rfl
+  iapply HΦ
+  rw [List.map_set, List.map_set]
+  iframe Hs Ht
+  isplitr
+  · ipureintro; exact hp.symm.trans Hp
+  iapply (BigSepL.bigSepL_perm (PROP := IProp GF)
+    (Φ := fun (p : Loc × w64) => iprop(lsF go!"expiry" p.1 ↦{q} E p.2)) hp).1
+  iexact Hex
+
+/-- The sorter is persistent in either arm. -/
+instance lease.sorterGapSpec_persistent {E : Type} (x : GoInterfaceOk) (R : List E → IProp GF)
+    (G : Option (sort.GapLess GF E)) : Persistent (sorterGapSpec x R G) := by
+  cases G <;> unfold sorterGapSpec <;> infer_instance
+
+/-! ### `Promote`'s sort: one sorter state, the premise decided classically (#90 r16) -/
+
+/-- **The keyed sort's premises** (`sorter_byExpiryGap`'s): the deployment premise `leasesNoExpiry` false, the clock
+under S3, and every lent expiry monotonic with a positive key at most `T0 + pileB` (the second loop's `pileRange`). -/
+def lease.promoteSortC (ls : List (Loc × w64)) (s : w64) (E : w64 → _root_.Perennial.time.Time) (T0 : Int) : Prop :=
+  ¬ leasesNoExpiry ∧ xS3 ∧
+    ∀ p ∈ ls, (E p.2).hasMono = true ∧ 0 < lease.expiryKey s E p ∧ lease.expiryKey s E p ≤ T0 + pileB
+
+open Classical in
+/-- `Promote`'s sort premise: keyed when `promoteSortC` holds, none otherwise. -/
+noncomputable def lease.promoteSortG (ls : List (Loc × w64)) (s : w64) (E : w64 → _root_.Perennial.time.Time)
+    (T0 : Int) : Option (sort.GapLess GF (Loc × w64)) :=
+  if lease.promoteSortC ls s E T0 then some (lease.expiryGap s E T0) else none
+
+/-- **`Promote`'s sorter**, either arm, over one state `sorterRE`. -/
+theorem lease.sorter_promote
+    (hLen : lease.leasesByExpiry.Len.spec (GF := GF) (hG := hG))
+    (hLess : lease.leasesByExpiry.Less.spec (GF := GF) (hG := hG))
+    (hSwap : lease.leasesByExpiry.Swap.spec (GF := GF) (hG := hG))
+    (γl : GName) (sl : GoSlice) (ls0 : List (Loc × w64)) (hb : threadBound GF ≤ 2 ^ 30 - 1)
+    (q : DFrac) (E : w64 → _root_.Perennial.time.Time) (s : w64) (T0 : Int) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
+      ([∗list] p ∈ ls0.map Prod.fst, isLeaseObj γl p) ∗
+      globalAddr _root_.Perennial.time.startNano ↦□ s ⊢
+      sorterGapSpec (interface.mk leasesByExpiry.ty #sl) (lease.sorterRE sl ls0 q E)
+        (lease.promoteSortG (GF := GF) ls0 s E T0) := by
+  iintro ⟨#Hpkg, #Hls, #Hs0⟩
+  by_cases hC : lease.promoteSortC ls0 s E T0
+  · rw [lease.promoteSortG, if_pos hC]
+    iapply (lease.sorter_byExpiryGap hLen hLess hSwap γl sl ls0 hb q E s T0 hC.1 hC.2.1
+      (fun p hp => ⟨(hC.2.2 p hp).1, Int.le_of_lt (hC.2.2 p hp).2.1⟩))
+    iframe Hpkg Hls Hs0
+  · rw [lease.promoteSortG, if_neg hC]
+    iapply (lease.sorter_byExpiryRE hLen hLess hSwap γl sl ls0 hb q E)
+    iframe Hpkg Hls
+
+/-- **What `Promote` gives its sort at the start**, either arm: the length bound, and a bound `m` of the clock at
+`T0 = m`. -/
+theorem lease.sortStart_promote (ls0 : List (Loc × w64)) (s : w64) (E : w64 → _root_.Perennial.time.Time) (m : w64)
+    (hlen : ls0.length ≤ 2 ^ 62) :
+    machineClockLb m ⊢ sortGapStart (lease.promoteSortG (GF := GF) ls0 s E (sint.Z m)) ls0 := by
+  iintro #Hm
+  by_cases hC : lease.promoteSortC ls0 s E (sint.Z m)
+  · rw [lease.promoteSortG, if_pos hC]
+    simp only [sortGapStart, lease.expiryGap, lease.clkAt]
+    isplitr
+    · ipureintro; exact hlen
+    iexists m
+    iframe Hm
+    ipureintro; exact Int.le_refl _
+  · rw [lease.promoteSortG, if_neg hC]
+    simp only [sortGapStart]
+    ipureintro; exact hlen
+
 end clock
 
 /-- The lent expiries' list at another function agreeing on its ids. -/
