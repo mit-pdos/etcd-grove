@@ -4,9 +4,6 @@
 §5 item 4): the file system's crash for a member not born (the data body before the backend's move), in the form a
 fresh disk's leftovers take (`compLeftRows`), with one `memberWal_crashBoot`:
 
-* `dataIdleSnap.law`: (temporary, the H7 lead's ruling 2026-12-09, option (B)) a fresh idle data directory at the new
-  generation, whose crashed tree names `member/snap`, holds that path's durable spine. To be discharged by
-  `dataBodyCrashAt`'s strengthened post (D11, option (A)).
 * `compCrash_dataLeftF`: from the run's WAL keep, a WAL row `Rw` and its crash (`hW`, the WAL area's pieces at the new
   names to the caller's leftovers `Out W'`), the crash, `osInv`, the crash rest, three credits and the data body before
   the move: `Out W'`, the data at rest (`dataBody_crash`), and the data directory's path claim with its call permission
@@ -42,33 +39,6 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [package_sem_b : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-/-- **The idle data directory's snapshot arm against the crashed tree** (the persistent tie D11's option (A) adds to
-`dataBodyCrashAt`'s post, `dataSnapIdleTie`; this copy is what `dataIdleSnap.law` gives until then): the crashed tree
-`V'` names no snapshot directory, or the data is born, or the data directory's `member/snap` is durable at `L'`. -/
-def dataSnapIdleTieH (L' : GooseLocalGS GF) (c : Perennial.EtcdGrove.Robust.DataN) (V' : Fs.Hist) (born : Bool) :
-    IProp GF :=
-  iprop(⌜∀ J, Fs.lookupH c.R V' (config.snapDirOf c.dd) ≠ some (.dir J)⌝ ∨ ⌜born = true⌝ ∨
-    ∃ jd js : Fs.Ino, ⌜(c.dd, jd) ∈ c.R⌝ ∗ osSpineDur (hG := ⟨G, atCtx L'⟩) jd [go!"member", go!"snap"] js)
-
-instance dataSnapIdleTieH_persistent (L' : GooseLocalGS GF) (c : Perennial.EtcdGrove.Robust.DataN) (V' : Fs.Hist)
-    (born : Bool) : Persistent (dataSnapIdleTieH (G := G) L' c V' born) := by
-  unfold dataSnapIdleTieH; infer_instance
-
-/-- **A crash's idle data directory is tied to the crashed tree's snapshot directory** (temporary named hypothesis,
-the H7 lead's ruling 2026-12-09, option (B); to be discharged by `dataBodyCrashAt`'s strengthened post, D11's option
-(A), which gives `dataSnapIdleTieH` directly). Why it is true: at `born = false`, `dataIdleFresh`'s arms without the
-snapshot directory hold the whole claims on the data directory (and on `member`) whose current entries say `member`
-(or `snap`) is absent; right after the crash, with nothing run at `L'`, the new generation's claims are those of the
-crashed tree `V'` (`crashRest`'s `treeLeft`, the shared invariant's coherence), so when `V'` names `member/snap` the
-idle is in its `member/snap` arm, which holds the spine (`dataMemberIdle`). -/
-abbrev dataIdleSnap.law : Prop :=
-  ∀ (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocalGS GF) (D : List Fs.Ino) (V' : Fs.Hist)
-    (c : Perennial.EtcdGrove.Robust.DataN) (cl : Perennial.EtcdGrove.Robust.DataCl GF) (born : Bool) (d' : DataAbs),
-    ⊢ Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D true V' -∗
-      Fs.osSharedInv (L := atCtx L') c.R -∗ Perennial.EtcdGrove.Robust.dataIdle L' c cl born d' ={⊤}=∗
-      Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D true V' ∗
-      Perennial.EtcdGrove.Robust.dataIdle L' c cl born d' ∗ dataSnapIdleTieH L' c V' born
-
 /-- **The data directory's row of a crash-made fresh disk** (`compLeftRows`' third row, at the WAL handle's roots and
 instances): the data directory's path claim, and its whole call permission or the durable spine `member/snap`. -/
 def compDdRow (L' : GooseLocalGS GF) (h : WalH GF) (dd : GoString) : IProp GF :=
@@ -83,7 +53,7 @@ view, lock and crash tokens, `walAreaOk`, the area's reservation, the area root'
 permission) go with the WAL row `Rw` to the caller's leftovers `Out W'` (`hW`: `memberWalArea_leftC`'s three forms, or
 area D's torn form); the data directory's call permission goes to the data body's crash (`dataBody_crash`) when the
 crashed tree names `member/snap` (`dataSnapNew`'s rights), and is kept otherwise; the tie of the idle's arm to the tree
-(`hIS`, `dataIdleSnap.law`) gives `compLeftRows`' third row (`compDdRow`) when the data is not born. -/
+(`dataSnapIdleTie`, D11's (A) in `dataBody_crash`'s post) gives `compLeftRows`' third row (`compDdRow`) when the data is not born. -/
 theorem compCrash_dataLeftF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf)
     (Q : Fs.OsState → Fs.OsState → Prop) (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
     (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (V' : Fs.Hist)
@@ -94,7 +64,6 @@ theorem compCrash_dataLeftF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
     (hfit : ∀ i, Fs.PathFits (snap.snapDBPath (config.snapDirOf c.dd) i))
     (hfs : ∃ cx, backend.theFs GF = some cx)
     (hrb : ReceiptBoundLe GF (2 ^ 62)) (henc : ∀ hs, (walSrvMr.encState hs).length < 2 ^ 32)
-    (hIS : dataIdleSnap.law (GF := GF))
     (Rw : IProp GF) (Out : WalFs.WalGS GF → IProp GF)
     (hW : ∀ W' : WalFs.WalGS GF, letI := h.ext; letI := h.semOk; letI := h.has;
       ⊢ WalFs.walCrashWal h.W W' -∗ WalFs.walUnlockedTok (W := W') -∗ WalFs.walCrashTok (W := W') -∗
@@ -212,8 +181,7 @@ theorem compCrash_dataLeftF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
       exact (List.mem_erase_of_ne hmJ).2 hb2
     imod Perennial.EtcdGrove.Robust.dataBody_crash ph Q L L' (D' ++ []) true V' _ c cl g d hA1 hfs hV2 hwfc hcov hlk
         hsd hfit hDf $$ Hrest Hcr Hshc Hc1 Hc2 Hc3 HJs Hkept Hsn HH Hb Hun
-      with ⟨%d', %born, %D2, %hdc, Hout, Hidle, Hcarry, Hrest⟩
-    imod hIS Q L L' (D2 ++ (D' ++ [])) V' c cl born d' $$ Hrest Hshc Hidle with ⟨Hrest, Hidle, #Htie⟩
+      with ⟨%d', %born, %D2, %hdc, Hout, Hidle, Hcarry, #Htie, Hrest⟩
     imodintro
     iexists W', d', born, D2 ++ (D' ++ [])
     isplitr; · ipureintro; exact hWR
@@ -227,7 +195,7 @@ theorem compCrash_dataLeftF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
       | true => simp only [↓reduceIte]; ipureintro; trivial
       | false =>
         simp only [Bool.false_eq_true, ↓reduceIte]
-        iunfold dataSnapIdleTieH at Htie
+        iunfold Perennial.EtcdGrove.Robust.dataSnapIdleTie at Htie
         icases Htie with (%hn | %hb | ⟨%jd', %js, %hjd', #Hsp⟩)
         · exact (hn J (by rw [hcR]; exact hJ)).elim
         · cases hb
@@ -254,7 +222,7 @@ theorem compCrash_dataLeftF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
       exact crashK.mem_bootRest_desc hwf hr hd hjne (.step _ _ _ .refl h1') hjm
     imod Perennial.EtcdGrove.Robust.dataBody_crash ph Q L L' (D' ++ []) true V' _ c cl g d hA1 hfs hV2 hwfc hcov hlk
         hsd hfit hDf $$ Hrest Hcr Hshc Hc1 Hc2 Hc3 Hall Hkept Hsn HH Hb Hun
-      with ⟨%d', %born, %D2, %hdc, Hout, Hidle, Hcarry, Hrest⟩
+      with ⟨%d', %born, %D2, %hdc, Hout, Hidle, Hcarry, -, Hrest⟩
     imodintro
     iexists W', d', born, D2 ++ (D' ++ [])
     isplitr; · ipureintro; exact hWR
