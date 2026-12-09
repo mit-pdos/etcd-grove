@@ -29286,3 +29286,39 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `ic.1 ≠ 1`, area D), reached from the pending crash (`walRepC_torn_crash`).
 - **Decision:** approved by the H7 lead and the coordinator (2026-12-09), outside theorem A's cone (checked with
   `etc/theorem-loc.py etcdBootCOff_holds`); implemented by H7-tornstore.
+### 2026-12-09 #92 H7-discard2: `wal.Discard.spec`'s error arms say nothing of `err`
+- **Spec:** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean`).
+- **Defect:** of `err` the two error arms say only `err ≠ nil`. One arm is `RemoveAll(dir.tmp)` failing, the other
+  `syncDir` failing. Neither says the error is one `fmt` can format (`fmtErrorOk`). `bootstrap` returns it up
+  (`bootstrap.go:96-100` at etcd `94728676f`), where it is formatted.
+- **Evidence:** `walDiscardF.law` (`BootFirstComp.lean`, MR10) and `bootFirstG.discard.law` (`BootFirstG.lean`) need
+  `fmtErrorOk err` on the error arm, and no client can derive it from the spec's post. The proof already has it:
+  `os.RemoveAll.specSubS` gives `fmtErrorOkOrNil err` (`wp_removeAllTmp`), and `syncDir.spec` gives `osErrKnown err`,
+  which at `err ≠ nil` is `errnoErr e` or `errnoPathErr err e` with `e ≠ 0`, both `fmtErrorOk` given `syscall`'s package
+  fact (`errnoErr_fmtErrorOk`, `os.errnoPathErr_fmtErrorOk`). Outside theorem A's logical cone (A's TCB and verified
+  functions name neither `Discard` nor its spec: `etc/theorem-loc.py etcdBootCOff_holds`), inside its import cone.
+  `SpecPlan/` has no `wal.Discard` spec to align with.
+- **Change:** both error arms gain `fmtErrorOk err` (persistent), beside `⌜err ≠ interface.nil⌝`. The proof
+  (`Proof/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean`) takes the instance `[syscall.Assumptions]`, which the
+  wal `Link`'s section has. No new axiom or `sorry`.
+- **Decision:** approved by H7 (2026-12-09).
+
+### 2026-12-09 #92 H7-discard2: `walDiscardF'.law` and `walDiscDirtyF.law`
+- **Law:** `walDiscardF.law` (`BootFirstComp.lean`, MR10).
+- **Defect:** (i) its post returns `Fd` on the error arms, which no client of `wal.Discard.spec` can give. `Fd` is
+  used only at `AU₂`'s commit, so it is captured in `AU₂`'s wand, and the spec returns that wand unconsumed when
+  `RemoveAll` or the fsync fails. (ii) Its error arm's `fmtErrorOk err` is not in `wal.Discard.spec`'s post (fixed:
+  entry above). (iii) At a `walWu` whose content is not clean (area D's torn files), the window between `AU₁` and
+  `AU₂` has no store phase: every phase holding a `.made` WAL wants it clean or named.
+- **Evidence:** H7-discard2's reports to H7 (2026-12-09). `bootFirstG.discard.law`'s client (`BtF`'s `hDis'`) drops `Fd`
+  on the error arm. `Unsaved` answers `(true, nil)` on area D (`d.H = []`, blank).
+- **Change:** (i) `walDiscardF'.law` (`BtFWalOps.lean`): `walDiscardF.law` with post `⌜err ≠ nil⌝ ∗ fmtErrorOk err ∨
+  ⌜err = nil⌝ ∗ Fd ∗ bootFs.walPartK cfg a ∗ ∃ i ic, walRWF … .none (some (i, true, ic))`, pending MR11 (proving-2's
+  text). (iii) the area-D window becomes the named open law `walDiscDirtyF.law` (`BtFWalOps.lean`), the coordinator's
+  ruling (b). At `walWu`'s probed arm at `ic.1 ≠ 1`, code's witness, `Fd` and `btfDiscUpd X Fd` give
+  `wal.Discard.spec`'s `AU₁` at `i` with some result `Q₁`, and `AU₂` from `Q₁` (no WAL at `i+2`, `Fd` and code's
+  witness checked at `.none`, `(0, 0)`). It is to be discharged by the torn-WAL store state (ruling (a), a separate
+  helper). `walDiscardF'_holds` proves `walDiscardF'.law` from `wal.Discard.spec` and `walDiscDirtyF.law`: the clean
+  contents' updates are `walDiscAUs` (`WalFreshDiscard.lean`; the store moves to the checked pin at `(i+1, (1, 0))`
+  at `AU₁`, gap 4's unnamed WAL, and to `.none` checked at `(i+2, (0, 0))` at `AU₂`).
+- **Decision:** (i) pending MR11; (iii) the coordinator's ruling (b), relayed by H7 2026-12-09.

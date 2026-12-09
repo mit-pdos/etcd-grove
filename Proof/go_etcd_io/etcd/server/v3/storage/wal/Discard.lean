@@ -34,6 +34,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DiscardSteps
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DiscardR
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DiscardS
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DiscardBack
+public import Proof.syscall.ErrorOk
+public import Proof.os.ErrnoPathErr
 
 @[expose] public section
 
@@ -65,6 +67,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [W : WalGS GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [os_sem : os.Assumptions]
+variable [syscall_sem : syscall.Assumptions]
 
 /-- **`Discard`'s abort when `RemoveAll(dir.tmp)` fails** (`create_abortTmp` with the merge's witness `w`, a
 WAL name of the area claim: the discarded `nm` is registered, not in it): `dir.tmp`'s claim (whatever it holds
@@ -112,6 +115,18 @@ theorem discard_abortTmp (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
   iframe HN Hcl Hsf
   rw [htc]
   iexact Hs
+
+/-- **A known `os` error that is not `nil` is one `fmt` formats** (`errnoErr e` or a `*PathError` of `e ≠ 0`), given
+`syscall`'s package fact. -/
+theorem osErrKnown_fmtErrorOk (err : GoInterface) (hne : err ≠ interface.nil) :
+    syscall.errnoOk (GF := GF) ⊢ osErrKnown (GF := GF) err -∗ fmtErrorOk (GF := GF) err := by
+  iintro #Hsys #Hk
+  unfold osErrKnown
+  icases Hk with (%h | ⟨%e, %he, (%h | #Hp)⟩)
+  · exact absurd h hne
+  · subst h
+    iapply (_root_.Perennial.errnoErr_fmtErrorOk e he) $$ Hsys
+  · iapply (os.errnoPathErr_fmtErrorOk err e he) $$ Hsys Hp
 
 -- (the proof term's instantiation at the end of the declaration exceeds the default budget)
 set_option maxHeartbeats 1000000 in
@@ -173,11 +188,12 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
   · unfold tmpAny; rw [hTt]; iframe
   -- `RemoveAll(dir.tmp)`
   wp_apply wp_removeAllTmp wp_RmSub r (tmpName nm) R jr qp _ (tmpName_nameOk hnmO)
-    $$ [Hp Ht Hperm] as %err ⟨Hp, Hperm, Ht, -⟩
+    $$ [Hp Ht Hperm] as %err ⟨Hp, Hperm, Ht, #Hok⟩
   · iframe; iframe #
   cases err
   case ok ei =>
     -- `RemoveAll` failed: nothing done, `nm.tmp` merged back
+    ihave #Hf := fmtErrorOkOrNil_ne (GoInterface.ok ei) (by intro h; cases h) $$ Hok
     icases Ht with ⟨%hT1, Ht, -⟩
     iapply wp_notCrashed_acc _ _ rfl
     iintro Hnc
@@ -190,6 +206,7 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     iapply HΦ
     iframe Hp Hperm
     ileft
+    iframe Hf
     iframe
     ipureintro; intro hc; cases hc
   all_goals (
@@ -244,17 +261,22 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     subst pd
     wp_apply wp_syncDir r R jr (DFrac.own qp) 1 (x + 1) $$ [Hp Hperm] as %serr ⟨Hp, Hperm, Hs⟩
     · iframe; iframe #
-    icases Hs with (⟨%hserr, -⟩ | ⟨%hserr, #Hc⟩)
+    icases Hs with (⟨%hserr, #Hek⟩ | ⟨%hserr, #Hc⟩)
     · -- the fsync failed: `AU₁` committed, `AU₂` back
       cases serr
       case nil => exact absurd rfl hserr
       try wp_auto
+      ihave #Hsys : syscall.errnoOk (GF := GF) $$ []
+      · iapply syscall.errnoOk_of_isPkgInit; iPkgInit
+      ihave #Hf := osErrKnown_fmtErrorOk _ hserr $$ Hsys Hek
       iapply HΦ
       iframe Hp Hperm
       iright
       iright
       isplitr
       · ipureintro; exact hserr
+      isplitr
+      · iexact Hf
       iexists d1
       iframe HQ1
       iintro HQ1
