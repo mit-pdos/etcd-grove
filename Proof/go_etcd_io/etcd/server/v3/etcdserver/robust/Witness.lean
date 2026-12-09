@@ -128,14 +128,15 @@ off the carry's tie before the birth consumes it). ((a′), H7-d11 2026-12-09) W
 not-born crash gave back (`dataUnbornOut`) and the next generation's birth mark (`walBootR.law`'s export). -/
 theorem dataBirth_boot (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' : DataAbs) (md : WalMeta)
     (b : DbFresh) (hk : phaseOk cl.C (.pending md) b) (hfs : ∃ cx, theFs GF = some cx) (E : CoPset)
-    (hE : ↑osShN ⊆ E) (γbn γpn : GName) :
+    (hE : ↑osShN ⊆ E) (γbn γpn γwt : GName) :
     ⊢ osSharedInv (L := atCtxD L') c.R -∗ dataIdle L' c cl false d' -∗ dataCarry L' c cl false d' -∗
       dataFresh (hG := ⟨G, atCtxD L'⟩) c.γf (1 : Qp).half b -∗ ghostMapAuth (GF := GF) c.γd 1 (∅ : GMap w64 Unit) -∗
       walBornG (GF := GF) γbn ={E}=∗
       ∃ D : backend.Data, ⌜d'.db = some D ∧ dbLive D⌝ ∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
-      iprop(∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn⌝ ∗
+      iprop(∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d' ∗
+        snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG cl g) ∗
         dataBorn c.γf ∗ (∃ x : Nat, monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
         ([∗map] i ↦ _Ds ∈ d'.snaps, snapSaved c.γd i) ∗
         ∃ J i0 : Ino, dataView g (.run false, J, i0) ∗
@@ -171,7 +172,7 @@ theorem dataBirth_boot (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
   · iunfold dataFresh; iexact Hfm
   -- the birth, then the boot
   imod (dataBirthCrash L' c cl d' md b0 hk hfs E hE) $$ Hsh Hidle Hcar Hfm Ha with ⟨Hidle, Hcar, -⟩
-  imod (dataBoot_born L' c cl d' D hdb E γbn γpn) $$ Hidle Hcar Hsh Hbn with Hst
+  imod (dataBoot_born L' c cl d' D hdb E γbn γpn γwt) $$ Hidle Hcar Hsh Hbn with Hst
   imodintro
   iexists D
   isplitr; · ipureintro; exact ⟨hdb, hD⟩

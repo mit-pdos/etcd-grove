@@ -138,14 +138,17 @@ data store of a new generation `g` at `run false` (the backend closed; `g` holds
 crash-side token `γt` (the caller's crash handler's), and code's halves of the open's and record's pins. Exported
 beside it: `dataBorn`, the floor's lower bound at most `D`'s index, and the received images' saved indices. The
 generation's birth mark `walBornG γbn` (the WAL store's, `walBootR.law`'s post; (a′), H7-d11 2026-12-09) names `g.γbn`:
-the raw directory's images are guarded by it before its invariant is allocated (`snapDirRaw_mono`). -/
+the raw directory's images are guarded by it before its invariant is allocated (`snapDirRaw_mono`). (MR9 check, applied
+by H7 2026-12-09) The allocation's restart prefix handle `snapDirPre` at the guarded images, which `bootRestartS`'s pre
+takes, is exported (it was dropped). -/
 theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAbs) (D : backend.Data)
-    (hdb : d.db = some D) (E : CoPset) (γbn γpn : GName) :
+    (hdb : d.db = some D) (E : CoPset) (γbn γpn γwt : GName) :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
       iprop(dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv (L := atCtxD L) c.R -∗
       walBornG γbn ={E}=∗
-      ∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn⌝ ∗
+      ∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d ∗
+        snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG cl g) ∗
         dataBorn c.γf ∗ (∃ x : Nat, monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
         ([∗map] i ↦ _Ds ∈ d.snaps, snapSaved c.γd i) ∗
         ∃ J i0 : Ino, dataView g (.run false, J, i0) ∗
@@ -173,7 +176,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   · iintro !> %i H; iframe Hbn H
   imod snapCrash.snapDirRaw_alloc (nec := nec) (atCtxD L) c.R (config.snapDirOf c.dd) c.γd
     (fun i D => iprop(walBornG γbn ∗ dataImg c cl i D)) (fun i => iprop(walBornG γbn ∗ cl.RmC i)) E
-    $$ Hkeep Hoi Hsi with ⟨Hkeep, -⟩
+    $$ Hkeep Hoi Hsi with ⟨Hkeep, Hpre⟩
   ihave Hcall : iprop(dataSnapCall L c) $$ [Hcp]
   · iunfold dataSnapCall
     isplitr; · ipureintro; exact hcall
@@ -239,7 +242,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   -- two roles share one, its whole value dropped
   imod ghostVar_alloc (GF := GF) ((i0, DirCl.whole ⟨∅, [], ∅⟩, (none : DataSub), D) : Ino × DirCl × DataSub × backend.Data)
     with ⟨%γdr, -⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt⟩
   -- the handles' registry
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hpr Hpk] with #Hreg
   · inext
@@ -298,13 +301,17 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   imodintro
   iexists γt, g
   iframe Htt Hborn Hsaved Ha2
-  isplitr; · ipureintro; exact ⟨rfl, rfl⟩
+  isplitr; · ipureintro; exact ⟨rfl, rfl, rfl⟩
   isplitr
   · iunfold isDataStore
     isplitr; · iexact Hst
     iunfold dataH
     isplitr; · iexact Hsi
     iexact Hreg
+  isplitl [Hpre]
+  · rw [show dataImgG c cl g = (fun i D => iprop(walBornG γbn ∗ dataImg c cl i D)) from rfl,
+      show dataRmG cl g = (fun i => iprop(walBornG γbn ∗ cl.RmC i)) from rfl]
+    iexact Hpre
   isplitr
   · iexists x
     iframe Hxlb

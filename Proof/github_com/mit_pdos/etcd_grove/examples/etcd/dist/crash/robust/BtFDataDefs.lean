@@ -14,6 +14,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRealize
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootFirstComp
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -44,7 +45,7 @@ store's lifecycle half (`compWalLife`) at the data store's names `g.γbn`, `g.γ
 `γwf`, and the member invariant over the components' exports at `dc`, `g`. Persistent (an `∃` over an `inv`). -/
 def memberInvX (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG) : IProp GF :=
   iprop(∃ (Cm : MemberCl) (id : w64) (γwf γt : GName),
-    ⌜X = compWalLife γwf g.γbn g.γpn⌝ ∗ memberInvR (compX Cm id dc g) C γwf dc.γf γt)
+    ⌜X = compWalLife γwf g.γbn g.γpn g.γwt⌝ ∗ memberInvR (compX Cm id dc g) C γwf dc.γf γt)
 
 instance memberInvX_persistent (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG) :
     Persistent (memberInvX (GF := GF) X C dc g) := by
@@ -78,8 +79,8 @@ instance walSaved_timeless' (γw : GName) (md : WalMeta) :
   unfold Perennial.EtcdGrove.Robust.walSaved; infer_instance
 
 /-- The store's pending mark is one resource at every phase that is not pending. -/
-theorem compPendK_notPend_eq (γpn : GName) (k k' : WalFresh) (hk : ∀ md, k ≠ .pending md)
-    (hk' : ∀ md, k' ≠ .pending md) : compPendK (GF := GF) γpn k = compPendK γpn k' := by
+theorem compPendK_notPend_eq (γpn γwt : GName) (k k' : WalFresh) (hk : ∀ md, k ≠ .pending md)
+    (hk' : ∀ md, k' ≠ .pending md) : compPendK (GF := GF) γpn γwt k = compPendK γpn γwt k' := by
   cases k with
   | pending md => exact absurd rfl (hk md)
   | _ => cases k' with
@@ -171,7 +172,7 @@ theorem dataDiscardUpd (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (c
         · iexact Hwf
         isplitl [Hun]
         · iexact Hun
-        rw [compPendK_notPend_eq g.γpn WalFresh.none (.unsaved md) (by intro _ h; cases h) (by intro _ h; cases h)]
+        rw [compPendK_notPend_eq g.γpn g.γwt WalFresh.none (.unsaved md) (by intro _ h; cases h) (by intro _ h; cases h)]
         iexact Hpk
       · imod Hs
         iexfalso
@@ -193,6 +194,164 @@ theorem dataDiscardUpd_disc (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : Data
       ghostVar g.γa (1 : Qp).half d -∗ X (.made md [] 0) ={WalFs.walAuMask \ ↑walStoreN}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half d ∗ X .none :=
   dataDiscardUpd X C dc cl g γt d _ hmE hdE hmd hdb hp md
+
+
+open Iris.Std Fs WalFs in
+/-- A namespace `nroot.@s` with `s` none of the file extension's, the WAL's and the WAL store's is inside `wal.Discard`'s
+commit mask `walAuMask \ ↑walStoreN`. -/
+theorem nroot_sub_disc (s : String) (h1 : s ≠ "osfs") (h2 : s ≠ "osfsShared") (h3 : s ≠ "walfs")
+    (h4 : s ≠ "robustWalStore") :
+    (↑(nroot.@s) : CoPset) ⊆ walAuMask \ ↑walStoreN := by
+  have h1' : (↑(nroot.@s) : CoPset) ## ↑osN := ndot_ne_disjoint nroot h1
+  have e2 : (↑(nroot.@s) : CoPset) ## ↑osShN := ndot_ne_disjoint nroot h2
+  have e3 : (↑(nroot.@s) : CoPset) ## ↑walN := ndot_ne_disjoint nroot h3
+  have e4 : (↑(nroot.@s) : CoPset) ## ↑walStoreN := ndot_ne_disjoint nroot h4
+  intro p hp
+  exact LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2
+    ⟨CoPset.mem_full, fun hn => h1' p ⟨hp, hn⟩⟩, fun hn => e2 p ⟨hp, hn⟩⟩, fun hn => e3 p ⟨hp, hn⟩⟩,
+    fun hn => e4 p ⟨hp, hn⟩⟩
+
+open Iris.Std Fs WalFs in
+/-- The member invariant's namespace is in `wal.Discard`'s commit mask (MR8′'s premise). -/
+theorem memberN_sub_disc : (↑memberN : CoPset) ⊆ walAuMask \ ↑walStoreN :=
+  nroot_sub_disc _ (by decide) (by decide) (by decide) (by decide)
+
+open Iris.Std Fs WalFs in
+/-- The data store's namespace is in `wal.Discard`'s commit mask. -/
+theorem dataN_sub_disc : (↑dataN : CoPset) ⊆ walAuMask \ ↑walStoreN :=
+  nroot_sub_disc _ (by decide) (by decide) (by decide) (by decide)
+
+theorem memberN_disj_dataN : (↑memberN : CoPset) ## (↑dataN : CoPset) := ndot_ne_disjoint nroot (by decide)
+
+/-- **`dataDiscardUpd` at `wal.Discard`'s commit mask**, its side conditions discharged. -/
+theorem dataDiscardUpd_disc' (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (hdb : d.db = none) (hp : d.pend = none) (md : WalMeta) :
+    memberInvX X C dc g ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ isDataStore dc cl g γt -∗
+      ghostVar g.γa (1 : Qp).half d -∗ X (.made md [] 0) ={WalFs.walAuMask \ ↑walStoreN}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half d ∗ X .none :=
+  dataDiscardUpd X C dc cl g γt d _ memberN_sub_disc dataN_sub_disc memberN_disj_dataN hdb hp md
+
+/-- **`dataDiscardUpdF.law`** (MR10's text) for any data side whose `Pm` is `memberInvX` and whose `Fx` is `btfFx R`. -/
+theorem dataDiscardUpdF_holds (S : BtFData GF) (R : DataAbs → IProp GF)
+    (hPm : ∀ X C dc g, S.Pm X C dc g = memberInvX X C dc g)
+    (hFx : ∀ cfg dc cl g γt d, S.Fx cfg dc cl g γt d = btfFx R dc cl g γt d) :
+    dataDiscardUpdF.law S := by
+  intro cfg X dc cl g γt d _ hdb
+  simp only [hPm, hFx, btfDiscUpd]
+  unfold btfFx dataCodeF
+  iintro #Hm %md Hnc ⟨#Hds, ⟨Hγ, Hrest⟩, %hpd, HR⟩ HX
+  imod dataDiscardUpd_disc' X cl.C dc cl g γt d hdb hpd.1 md $$ Hm Hnc Hds Hγ HX with ⟨Hnc, Hγ, HX⟩
+  imodintro
+  isplitl [Hnc]
+  · iexact Hnc
+  isplitr [HX]
+  · isplitr
+    · iexact Hds
+    isplitl [Hγ Hrest]
+    · isplitl [Hγ]
+      · iexact Hγ
+      · iexact Hrest
+    isplitr
+    · ipureintro; exact hpd
+    · iexact HR
+  · iexact HX
+
+/-- (W1 rev., H7-d11 2026-12-09) **The removal's unlink, the abstract ghost step** (in `removeBackendDurably`'s AU at
+the unlink, independent of the file-level claim): the data store's `.first` body at rest with a backend `D` moves to
+the window state `{d with db := none, pend := some D}` (a crash may still find the file), its lifecycle tie and payload
+kept at `d` (`dataFirstLife_lend`), with the half of the generation's not-written mark the WAL store lends at its
+not-pending phase `k` (`compPendK_lend`: the body's window token goes to the store). The file rows (`dataDirs`,
+`dataDbFirst`) are untouched here: the unlink's outcome on them is the claim-dependent step. -/
+theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (D : backend.Data)
+    (k : WalFresh) (hdb : d.db = some D) (hp : d.pend = none) (hnp : ∀ md, k ≠ .pending md) :
+    dataBodyAt c cl g d .first ∗ compPendK g.γpn g.γwt k ⊢
+      dataBodyAt c cl g { d with db := none, pend := some D } .first ∗ compPendK g.γpn g.γwt k := by
+  have hd : ({ { d with db := none, pend := some D } with db := some D, pend := none } : DataAbs) = d := by
+    cases d; simp_all
+  have hsnB : ∀ m, dataSnapsB (GF := GF) c g m { d with db := none, pend := some D } = dataSnapsB c g m d := by
+    intro m; cases d; rfl
+  simp only [dataBodyAt]
+  iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hl, ⟨%x, Hx, %hx⟩, Hdirs, Hdbf, Hsn, Hdb⟩, Hk⟩
+  obtain ⟨hft, hgone, hsn⟩ := htie
+  have hDd : D = Dd := by
+    rcases hft with ⟨h1, -⟩ | ⟨h1, -⟩
+    · rw [hdb] at h1; exact h1
+    · rw [hdb] at h1; cases h1
+  iunfold dataFirstLife at Hl
+  icases Hl with (⟨%hf, HKL, Ht⟩ | ⟨%D', %hw, -, -⟩)
+  · ihave ⟨Hk, Hh⟩ := compPendK_lend g.γpn g.γwt k hnp $$ [Hk Ht]
+    · isplitl [Hk]
+      · iexact Hk
+      · iexact Ht
+    isplitr [Hk]
+    · iexists blank, jd, cd, ms, n, Dd, b
+      isplitr
+      · ipureintro
+        exact ⟨.inr ⟨rfl, by rw [hDd]⟩, fun _ _ _ => .inl rfl, hsn⟩
+      isplitl [Hfr]
+      · iexact Hfr
+      isplitl [HKL Hh]
+      · iunfold dataFirstLife
+        iright
+        iexists D
+        isplitr
+        · ipureintro; exact ⟨rfl, rfl, by rw [hd]; exact hf⟩
+        rw [hd]
+        isplitl [HKL]
+        · iexact HKL
+        · iexact Hh
+      isplitl [Hx]
+      · iexists x
+        isplitl [Hx]
+        · iexact Hx
+        · ipureintro; exact ⟨hx.1, fun _ _ => by rw [hx.1]; exact Nat.zero_le _⟩
+      isplitl [Hdirs]
+      · iexact Hdirs
+      isplitl [Hdbf]
+      · iexact Hdbf
+      isplitl [Hsn]
+      · rw [hsnB]; iexact Hsn
+      · iexact Hdb
+    · iexact Hk
+  · iexfalso; ipureintro; rw [hw.2.1] at hp; cases hp
+
+/-- (W1 rev., H7-d11 2026-12-09) **The removal's return, the lifecycle step** (claim-independent): in the window
+(`dataWinTie`), with both lifecycle halves at the window's stage `b` and the WAL store's pending mark at a not-pending
+phase `k`, the lent half goes back to the store and the window token back to the rest arm (`compPendK_return`), the
+lifecycle moves to `absent`, the abstract state to nothing pending, the payload is dropped. -/
+theorem dataFirstLife_closeK (cl : DataCl GF) (g : DataG) (γf : GName) (d : DataAbs) (b : DbFresh) (D : backend.Data)
+    (k : WalFresh) (hw : dataWinTie cl.C d b D) (hnp : ∀ md, k ≠ .pending md) :
+    dataFirstLife cl g d b ∗ dataFresh γf (1 : Qp).half b ∗ dataFresh γf (1 : Qp).half b ∗ compPendK g.γpn g.γwt k ==∗
+      dataFirstLife cl g { d with pend := none } .absent ∗ dataFresh γf (1 : Qp).half .absent ∗
+        dataFresh γf (1 : Qp).half .absent ∗ compPendK g.γpn g.γwt k := by
+  iintro ⟨Hl, Hf1, Hf2, Hk⟩
+  iunfold dataFirstLife at Hl
+  icases Hl with (⟨%hf, -, -⟩ | ⟨%D', %hw', -, Hh⟩)
+  · iexfalso; ipureintro
+    obtain ⟨h1, h2, -⟩ := hw
+    cases b with
+    | absent => rw [hf.2] at h2; cases h2
+    | stage _ => have := hf.1; rw [h1] at this; cases this
+  · ihave ⟨Hk, Ht⟩ := compPendK_return g.γpn g.γwt k hnp $$ [Hk Hh]
+    · isplitl [Hk]
+      · iexact Hk
+      · iexact Hh
+    unfold dataFresh
+    imod dghostVar_update_halves (some DbFresh.absent : Option DbFresh) γf _ _ $$ Hf1 Hf2 with ⟨Hf1, Hf2⟩
+    imodintro
+    isplitl [Ht]
+    · iunfold dataFirstLife
+      ileft
+      isplitr
+      · ipureintro; exact ⟨hw'.1, rfl⟩
+      isplitr [Ht]
+      · iapply dataKBLeft_gone cl (by simp [hw'.1])
+      · iexact Ht
+    isplitl [Hf1]
+    · iexact Hf1
+    isplitl [Hf2]
+    · iexact Hf2
+    · iexact Hk
 
 end defs
 

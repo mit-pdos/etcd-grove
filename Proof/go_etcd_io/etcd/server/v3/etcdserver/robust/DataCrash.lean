@@ -571,7 +571,7 @@ theorem dataCarry_first (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g
   subst hxz
   unfold dataFirstLife
   iintro ⟨Hl, Hf, Hx, Hs⟩
-  icases Hl with (⟨%hfrt, HKL⟩ | ⟨%D, %hw, HKL, Hh⟩)
+  icases Hl with (⟨%hfrt, HKL, -⟩ | ⟨%D, %hw, HKL, Hh⟩)
   · ileft
     iapply dataCarry_fresh L L' c cl hc hfrt hsn 0 (fun _ _ => Nat.zero_le _) (fun _ => Nat.zero_le _) rfl
     isplitl [HKL]; · iapply dataKBLeft_out cl (first_db_out (firstTie_of_fresh hft hfrt) hc) $$ HKL

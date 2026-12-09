@@ -71,5 +71,28 @@ theorem raftState_lastTerm (γ : Cluster) (id : w64) (S : RaftState) :
     iexists Em
     iframe Hshares Hpers Hslot
   ipureintro; exact HlT
+
+/-- (2026-12-09, H7-restcrash, `I_comp_crash`'s not-born crash, coordinator-approved) **A node's durable commit index
+is within its durable log**: at least the base's index, at most the last index (`durPers_commit_bounds`). With an empty
+durable log at base `0` it is `0`: a member whose storage holds nothing synced is at `RaftState.init`. -/
+theorem raftState_commitLe (γ : Cluster) (id : w64) (S : RaftState) :
+    raftState (GF := GF) γ id S ⊢
+      raftState γ id S ∗
+        ⌜uint.Z S.base.index' ≤ uint.Z S.commit ∧ uint.Z S.commit ≤ plogLastIndexZ S.base S.ents⌝ := by
+  iintro Hstate
+  iunfold raftState at Hstate
+  iunfold ApiImpl.raftStateU at Hstate
+  icases Hstate with ⟨Hdur, #Hterm, #Hbudget⟩
+  iunfold ownDurGhost at Hdur
+  icases Hdur with ⟨%Em, Hshares, #Hpers, Hslot⟩
+  ihave %Hcb := durPers_commit_bounds _ id S Em $$ Hpers
+  isplitl [Hshares Hslot]
+  · iunfold raftState
+    iunfold ApiImpl.raftStateU
+    iframe Hterm Hbudget
+    iunfold ownDurGhost
+    iexists Em
+    iframe Hshares Hpers Hslot
+  ipureintro; exact Hcb
 end EtcdGrove
 end Perennial

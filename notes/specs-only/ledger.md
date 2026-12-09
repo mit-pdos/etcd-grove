@@ -29299,3 +29299,49 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   create-entry obligation and the `.opened → .moved` durable name come **from the fork's dir fsync (pending)**: exact Go
   line and hashes to follow. Nothing reverted; ties stay exact; no new work builds on `commitCreated`. SCAFFOLD's (E1) row
   and its DataRep definition-change note are marked accordingly.
+
+- **2026-12-09, W1 rev.: the lent half's marker is an exclusive token (H7-d11, approved by the H7 lead, ghost-only,
+  outside theorem A's cone).** Spec: `walPendLent` (`robust/WalStore.lean`), `DataG` (`robust/DataRep.lean`, new name
+  `γwt`), `dataFirstLife`'s rest arm, `compPendK` (`dist/crash/robust/CompRealize.lean`). Defect (in W1 itself, found
+  writing the unlink's lend): `walPendLent _ := True`, so at the unlink the store's not-pending `compPendK` may be at its
+  `walPendLent` disjunct with nothing refuting it: the data store at rest (code's `γa` half at `d.pend = none`) holds no
+  resource excluding "already lent", and the lend (`dataFirstLife_lend`'s `walNoPendH`) cannot be taken from the store.
+  Evidence: the in-AU step of `dataRemoveF.law` (`BootFirstComp.lean`), not provable over W1 as stated. Change:
+  `walPendLent γ := token γ`, at the data store's new per-generation name `g.γwt` (`compPendK γpn γwt k`); the rest arm
+  of `dataFirstLife` holds `token g.γwt`, the window arm does not. The lend refutes the store's `walPendLent` with the
+  body's token (`token_exclusive`) and swaps them (the store takes the token, the window the half); the close swaps them
+  back. The first start allocates the token into the rest arm. A crash drops both with the generation (no carry). No
+  `compKeep` tie (per-generation). Decision: approved by the H7 lead (2026-12-09).
+- **`compKBRows.law`: the registry `γm` untied to the client (H7-restcrash, 2026-12-09, coordinator-approved (b)).**
+  Law: `compKBRows.law C id P := ∀ L Dl Dc, P.cl.KBc Dl Dc ⊢ □ ∃ γm, compRestD C id γm Dc` (`CompLaws.lean`).
+  Defect: the `γm` it gives is unrelated to the `γm` that `bootRestartS` (MR9, `BootRestartComp.lean`) ties the data
+  client to by its premise `dataClAt cl γ γm` (`cl.RmC j = monoNatLbOwn γm (j+1)`, image certificate `srvImageM γ`): a
+  restart from the crash's `compRestD` at one `γm` cannot meet `dataClAt` at it (no injectivity of `monoNatLbOwn` in its
+  name to recover it). Evidence: MR9 check (H7-restcrash to the H7 lead, 2026-12-09); `dataClAt` at
+  `BootRestartComp.lean:102`. Change: `P.cl.KBc Dl Dc ⊢ □ ∃ γm, ⌜dataClAt P.cl C.γ γm⌝ ∗ compRestD C id γm Dc`;
+  `dataClAt` moves down, unchanged, to `RestartComp.lean` (which `CompLaws` imports; `BootRestartComp` imports it), and
+  the tie joins the law's SCAFFOLD rows. Owner of its discharge unchanged (M5, whoever instantiates `CompP.cl`).
+
+- **Supersedes "`compKBRows.law`: the registry `γm` untied to the client" (H7-restcrash, 2026-12-09, same day).** The
+  defect was not one: two names spelled `γm`. `compKBRows.law`/`compRestD`'s `γm` is the member's memory-storage registry
+  (`{C.γ with reg := γm}`, `slotProtoI`'s `memStorRegAuth`, fresh at every crash: `compRestD_crash`), while `dataClAt cl γ
+  γm`'s (MR9, `BootRestartComp.lean`) is the snapshot removal counter (`cl.RmC j = monoNatLbOwn γm (j+1)`, beside
+  `monoNatAuthOwn γm 1 cn`; `SlotRealize.lean`'s `slotImgRest` has the same two names apart, the registry being `γ.reg`).
+  The counter is fixed by `P.cl.RmC`, not by the law's witness, so tying the registry to it was wrong: reverted (the law
+  back to `□ ∃ γm, compRestD C id γm Dc`, `dataClAt` back in `BootRestartComp.lean`). Open, for the restart's owner: the
+  counter's authority across a crash (see the H7 report: the comp design keeps a floor `monoNatAuthOwn c.γix` in
+  `dataCarry`, not an authority on `cl.RmC`'s name).
+
+- **`walUnsavedLensF'.law` and `walWu` keeping code's Unsaved-time witness (H7-discard2, 2026-12-09; pending MR11, text
+  proving-2's).** Law: `walUnsavedLensF.law` (`BootFirstComp.lean`, MR8′) lends `walRWF … w p`. Defect: the old `walWu`
+  (now `walWuU`) produced that witness by unpinning code's pin (`walStoreF_unpinV`) at `Unsaved`'s return. That loses the
+  incarnation `i` that `wal.Discard`'s first update names (`walDiskAtI dir i d`). After unpinning, the store's content
+  is `walRepC a w` at some `i` no one knows, and at `w = .none` it may hold no WAL at all, so `walDiscardF.law` cannot
+  be proved over it. Evidence: H7-discard's report (PROGRESS.md, 2026-12-09, cd16eef1c1). Change: a new
+  lens, `walUnsavedLensF'.law` (`BtFWalOps.lean`): `T.Wu ⊢ ∃ w, ghostVar γw ½ w ∗ ⌜w.fresh? = some .none ∨ ∃ md,
+  w.fresh? = some (.unsaved md)⌝ ∗ (ghostVar γw ½ w -∗ T.Wu)`. `walWu` keeps the witness as `Unsaved` found it:
+  probed `walRWP … w i true ic`, or checked at `(1, 0)`, with `⌜ic.1 = 1 ∨ ∃ md, w = .made md [] 0⌝`, so the content
+  always holds the WAL at `i`. To carry that fact from `Exist`, `walExistOut`'s probed arm and `walExistQ` gain it
+  (`walFreshExist`: area D's probed `(0, 0)` content is a `.made` WAL), and `walRestAtN_view`'s ¬EFO arm says so.
+  `walUnsavedLensF.law` stays proved, over `walWuU` (`walUnsavedF_holdsU`, `walUnsavedLensF_holdsU`). It cannot be
+  proved over the new `walWu`: code's probed quarter is at `[t]`, not at `walRWF`'s `[]`. Decision: pending H7/MR11.

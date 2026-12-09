@@ -64,6 +64,10 @@ theorem compWalNone_of_freshA (a : WalA GF) (dir : GoString) :
   · iunfold walAreaFreshAK at Hk
     icases Hk with ⟨-, #Hok, -⟩
     iexact Hok
+  ihave #Hdd : WalFs.dirDurable a.r $$ [Hk]
+  · iunfold walAreaFreshAK at Hk
+    icases Hk with ⟨-, -, #Hdd, -⟩
+    iexact Hdd
   isplitl [Hab]
   · simp only [walRepC]
     iunfold WalFs.walAbsent at Hab
@@ -82,26 +86,27 @@ theorem compWalNone_of_freshA (a : WalA GF) (dir : GoString) :
   · iunfold Perennial.EtcdGrove.Robust.walAreaInv
     iunfold WalFs.walAreaOk at Hok
     icases Hok with ⟨#Hwi, -, #Hsh, -⟩
-    iframe Hwi Hsh
+    iframe Hwi Hsh Hdd
   iframe Hk Ht
 
 /-- **boot's `.fresh` arm, the WAL store** (H7-first, over walarm's `walBootF`): the WAL at rest at a fresh phase `k`
 not pending, with the store's lifecycle half, gives the WAL store over `walRepR ∗ compWalLife` (in `walRepR`'s fresh arm,
 the generation's not-born mark `walUnbornG` and its no-pending mark `walNoPendG` allocated here), its crash token, and
 code's WAL witness `walRWF … w none` (its half of the abstract state and of the handle's one-shot). The area's crash
-token goes into the store's fresh arm (P-C6 point 1). -/
-theorem compWalStore_first (a : WalA GF) (γwf : GName) (E : CoPset) (w : WalAbs) (k : WalFresh)
+token goes into the store's fresh arm (P-C6 point 1). (W1 rev.) At the data store's window token name `γwt` (`g.γwt`,
+`dataBootF`'s). -/
+theorem compWalStore_first (a : WalA GF) (γwf γwt : GName) (E : CoPset) (w : WalAbs) (k : WalFresh)
     (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md) :
     walRepC a w ∗ WalFs.walCrashTok (W := a.W) ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
       ∃ (γbn γpn γtw γw γk γhw : GName),
         walStore (L := hG.goose_localGS) walStoreN γw
-          (fun w => iprop(walRepR a γk γhw w ∗ compWalLife γwf γbn γpn w)) (token (GF := GF) γtw) ∗
+          (fun w => iprop(walRepR a γk γhw w ∗ compWalLife γwf γbn γpn γwt w)) (token (GF := GF) γtw) ∗
         token (GF := GF) γtw ∗ Perennial.EtcdGrove.Robust.walRWF γw γk γhw w none := by
   iintro ⟨Hc, Htk, Hf⟩
   imod walUnbornG_alloc (GF := GF) with ⟨%γbn, Hbn⟩
   imod walNoPendG_alloc (GF := GF) with ⟨%γpn, Hpn⟩
   imod token_alloc (GF := GF) with ⟨%γtw, Htw⟩
-  imod walBootF a (compWalLife γwf γbn γpn) (token (GF := GF) γtw) E w k hk $$ [Hc Htk Hf Hbn Hpn]
+  imod walBootF a (compWalLife γwf γbn γpn γwt) (token (GF := GF) γtw) E w k hk $$ [Hc Htk Hf Hbn Hpn]
     with ⟨%γw, %γk, %γhw, Hs, Hrw⟩
   · iframe Hc Htk
     unfold compWalLife
@@ -110,7 +115,7 @@ theorem compWalStore_first (a : WalA GF) (γwf : GName) (E : CoPset) (w : WalAbs
     iexists k
     isplitr; · ipureintro; exact hk
     iframe Hf Hbn
-    iapply compPendK_noPend γpn k hnp $$ Hpn
+    iapply compPendK_noPend γpn γwt k hnp $$ Hpn
   imodintro
   iexists γbn, γpn, γtw, γw, γk, γhw
   iframe Hs Htw Hrw

@@ -289,6 +289,9 @@ structure DataG where
   removal window of `removeBackendDurably` (the `.first` arm's window disjunct) holds half of `walNoPendG γpn`, lent by
   the WAL store's `compPendK`, which refutes the first `Save` (`walPendG γpn`) while the window is open -/
   γpn : GName
+  /-- (W1 rev., H7-d11, 2026-12-09) the removal window's token: in the `.first` arm's rest disjunct, or the WAL store's
+  `compPendK` (`walPendLent`) while the window holds the lent half; per generation, no tie -/
+  γwt : GName
 
 /-- **The client's parameters** (the member's, opaque to the component): its payload on the backend's two data (T10's
 image facts, today's `srvKBF k`), timeless as `BMode.crash` needs; the received images' certificate (today's
@@ -808,7 +811,7 @@ the payload at `d`; in `removeBackendDurably`'s window (its unlink to its return
 before the unlink, with the half of the generation's not-written mark the WAL store lent (`compPendK`'s `walPendLent`),
 which refutes the first `Save` while the window is open. -/
 def dataFirstLife (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFresh) : IProp GF :=
-  iprop((⌜freshTie cl.C d b⌝ ∗ dataKBLeft cl d) ∨
+  iprop((⌜freshTie cl.C d b⌝ ∗ dataKBLeft cl d ∗ token g.γwt) ∨
     (∃ D, ⌜dataWinTie cl.C d b D⌝ ∗ dataKBLeft cl { d with db := some D, pend := none } ∗ walNoPendH g.γpn))
 
 instance dataFirstLife_timeless (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFresh) :
@@ -823,16 +826,18 @@ not-written mark the WAL store lends (`compPendK`'s second half, its arm moved t
 theorem dataFirstLife_lend (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFresh) (D : backend.Data)
     (hdb : d.db = some D) (hp : d.pend = none) :
     dataFirstLife cl g d b ∗ walNoPendH g.γpn ⊢
-      dataFirstLife cl g { d with db := none, pend := some D } b := by
+      dataFirstLife cl g { d with db := none, pend := some D } b ∗ token g.γwt := by
   unfold dataFirstLife
-  iintro ⟨(⟨%hf, HKL⟩ | ⟨%D', %hw, -, Hh'⟩), Hh⟩
-  · iright
-    iexists D
-    have hd : ({ { d with db := none, pend := some D } with db := some D, pend := none } : DataAbs) = d := by
+  iintro ⟨(⟨%hf, HKL, Ht⟩ | ⟨%D', %hw, -, Hh'⟩), Hh⟩
+  · have hd : ({ { d with db := none, pend := some D } with db := some D, pend := none } : DataAbs) = d := by
       cases d; simp_all
-    isplitr
-    · ipureintro; exact ⟨rfl, rfl, by rw [hd]; exact hf⟩
-    rw [hd]; iframe HKL Hh
+    isplitr [Ht]
+    · iright
+      iexists D
+      isplitr
+      · ipureintro; exact ⟨rfl, rfl, by rw [hd]; exact hf⟩
+      rw [hd]; iframe HKL Hh
+    · iexact Ht
   · exfalso; rw [hw.1] at hdb; cases hdb
 
 /-- (W1, H7-d11 2026-12-09) **The removal's return closes the window** (`removeBackendDurably`'s commit: the unlink
@@ -842,11 +847,11 @@ not pending (the lent half refutes `.pending`, `walPendG_noPendH`), the lifecycl
 (`dataKBLeft`'s `∅` arm), and the lent half goes back to the WAL store. -/
 theorem dataFirstLife_close (cl : DataCl GF) (g : DataG) (γf : GName) (d : DataAbs) (b : DbFresh) (D : backend.Data)
     (hw : dataWinTie cl.C d b D) :
-    dataFirstLife cl g d b ∗ dataFresh γf (1 : Qp).half b ∗ dataFresh γf (1 : Qp).half b ==∗
+    dataFirstLife cl g d b ∗ dataFresh γf (1 : Qp).half b ∗ dataFresh γf (1 : Qp).half b ∗ token g.γwt ==∗
       dataFirstLife cl g { d with pend := none } .absent ∗ dataFresh γf (1 : Qp).half .absent ∗
         dataFresh γf (1 : Qp).half .absent ∗ walNoPendH g.γpn := by
   unfold dataFirstLife
-  iintro ⟨(⟨%hf, -⟩ | ⟨%D', %hw', -, Hh⟩), Hf1, Hf2⟩
+  iintro ⟨(⟨%hf, -⟩ | ⟨%D', %hw', -, Hh⟩), Hf1, Hf2, Ht⟩
   · exfalso
     obtain ⟨h1, h2, -⟩ := hw
     cases b with
@@ -859,7 +864,9 @@ theorem dataFirstLife_close (cl : DataCl GF) (g : DataG) (γf : GName) (d : Data
     ileft
     isplitr
     · ipureintro; exact ⟨hw'.1, rfl⟩
-    iapply dataKBLeft_gone cl (by simp [hw'.1])
+    isplitr [Ht]
+    · iapply dataKBLeft_gone cl (by simp [hw'.1])
+    · iexact Ht
 
 /-- (W1) At a not-pending phase the window's stage moves to `absent`: `phaseOk` holds there. -/
 theorem phaseOk_absent_notPend (C : CoupleCtx) (k : WalFresh) (hk : ∀ md, k ≠ .pending md) :
