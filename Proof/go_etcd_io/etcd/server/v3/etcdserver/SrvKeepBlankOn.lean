@@ -188,6 +188,21 @@ theorem dataKeepF_blankOn (h : WalH GF) (dd : GoString) (γc γo : GName) (R : R
       iframe Hcd Hms Hn
       ipureintro; exact ⟨hjd', hne, hcl, hlen, key n (Nat.le_refl _) (by omega) (by omega)⟩
 
+/-- (hNS H7, (d)+F1 amendment (t), the `e` flip's data row) **The data row raised to `blank || true`** at the flip,
+whatever the WAL row's flag (`dataKeepF_blankOn` at `false`), from the row's durable spine and code's shared
+invariant. -/
+theorem dataKeepF_raiseE (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo : GName) (R : Roots) (jd0 J : Ino)
+    (hE : ↑osShN ⊆ E) (hR : RootsOk h.R) (hjd : (dd, jd0) ∈ h.R) :
+    ⊢ (letI := h.ext; letI := h.semOk; letI := h.has; iprop(
+      osSharedInv R -∗ osSpineDur jd0 [go!"member", go!"snap"] J -∗ dataKeepF h dd blank true γc γo ={E}=∗
+        dataKeepF h dd (blank || true) true γc γo)) := by
+  cases blank
+  · exact dataKeepF_blankOn h dd γc γo R jd0 J hE hR hjd
+  · letI := h.ext; letI := h.semOk; letI := h.has
+    iintro - - H
+    imodintro
+    iexact H
+
 /-- (hNS H7, (d)+F1 amendment (t)) **From the backend's move on, the data row lowers to any flag** (`srvKeepAt`'s
 `.first` row holds it at `blank || e`): at `e = true` the db row is `True` and `dataLeftH` lowers by
 `dataLeftH_blankOff`. F0e's crash law reads the row at the WAL row's `blank`. -/

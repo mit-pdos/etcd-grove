@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-# `wal.Discard`'s two updates served from the WAL row's lend (hNS H7, step 8; 2026-12-09)
+# `wal.Discard`'s two updates and `wal.Create`'s rename served from the WAL row's lend (hNS H7, steps 8, 12; 2026-12-09)
 
 Bootstrap's first-start branch lends the WAL row once while the slot's `e` is false
 (`notes/n3/h7-composition-plan.md` §2.2, "one lend"), and serves `wal.Discard.spec`'s two updates from the lend
@@ -17,6 +17,7 @@ Defs tier: lemmas only.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalRowLend
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
 
 @[expose] public section
 
@@ -162,6 +163,65 @@ theorem walLent_discAU₂ (h : WalH GF) (γl γs : GName) (ic : Nat) (d1 : WalDu
       ileft; ipureintro; rfl
     imodintro
     iframe Hnc Ht Hs2
+
+/-- (hNS H7, step 12) **`wal.Create`'s rename from the lend** (`wal.Create.specSrv`'s plain update): with code's half
+of the token and of the state ghost at `(i, o)`, `o` one `Exist`'s `false` allows, the update giving the fresh WAL at
+the same incarnation, clean; its commit leaves the lend at `(i, some (walDurFresh md))` (a server's metadata:
+`walNoSaveD`) and gives code's halves back at that state, for the end update's cancel (`walNoSaveR_createEnd`). -/
+theorem walLent_createAU (h : WalH GF) (γl γs : GName) (i : Nat) (o : Option WalDur) (md : List w8)
+    (ho : wal.ExistFalseOk o) (hmd : ∃ id cid : w64, md = walMetaEnc id cid) :
+    (letI := h.ext; letI := h.semOk; letI := h.has
+    inv walLentN (walLentI h γl γs) ⊢ dghostVar γl (DFrac.own (1 : Qp).half) () -∗
+      ghostVar γs (1 : Qp).half (i, o) -∗
+      AU <{ ∃∃ (i' : Nat) (o' : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i' o' ∗ ⌜wal.ExistFalseOk o'⌝ }>
+        @ WalFs.walAuMask, ∅
+        <{ WalFs.walDiskAtI (W := h.W) h.dir i' (walDurFresh md) ∗ WalFs.walCleanI (W := h.W) h.dir i',
+          COMM dghostVar γl (DFrac.own (1 : Qp).half) () ∗
+            ghostVar γs (1 : Qp).half (i', some (walDurFresh md)) }>) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iintro #Hinv Ht Hs2
+  iauintro
+  unfold atomic_acc
+  imod walLent_acc h γl γs WalFs.walAuMask walLentN_sub_walAuMask $$ Hinv Ht with ⟨Hc, Ht, Hcl⟩
+  ihave ⟨Hc, Hs1, Hs2⟩ := walLentC_agree h γs i o $$ Hc Hs2
+  iunfold walLentCI at Hc
+  icases Hc with ⟨Hd, %hd, Hcln⟩
+  iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
+  iintro Hclose
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists i, o
+  isplitl [Hd]
+  · iframe Hd; ipureintro; exact ho
+  isplit
+  · iintro ⟨Hd, -⟩
+    imod Hclose with -
+    imod Hcl $$ [Hd Hs1 Hcln] with -
+    · iapply (walLentC_iff h γs).2
+      iexists i, o
+      iframe Hs1
+      iunfold walLentCI
+      iframe Hd Hcln
+      ipureintro; exact hd
+    imodintro
+    iframe Ht Hs2
+  · iintro ⟨Hd, #Hcln1⟩
+    imod Hclose with -
+    imod ghostVar_update_halves (GF := GF) (i, some (walDurFresh md)) γs _ _ $$ Hs1 Hs2 with ⟨Hs1, Hs2⟩
+    imod Hcl $$ [Hd Hs1] with -
+    · iapply (walLentC_iff h γs).2
+      iexists i, some (walDurFresh md)
+      iframe Hs1
+      iunfold walLentCI
+      iunfold WalFs.walDiskAtI at Hd
+      iframe Hd
+      isplitr
+      · ipureintro
+        intro d e
+        cases e
+        exact ⟨rfl, rfl, hmd, rfl, rfl⟩
+      iright; iexact Hcln1
+    imodintro
+    iframe Ht Hs2
 
 end disc
 
