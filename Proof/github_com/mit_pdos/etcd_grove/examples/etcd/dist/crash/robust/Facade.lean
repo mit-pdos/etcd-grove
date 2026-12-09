@@ -91,7 +91,9 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueE
 
 /-- **(3) crash**: a running generation's keep, a later credit, its `crashed`, the file extension's crash rest at
 the crash premise `Q`, the issue record's crash start and the next generation's file invariant give the member's disk
-at rest in the next generation, at some abstract state, with its protocol state. -/
+at rest in the next generation, at some abstract state, with its protocol state, at some ghost name (`γm'`: today's
+slot boots every generation with a fresh registry, which its crash law does not relate to the next generation's
+image's, `SlotRealize.lean`). -/
 abbrev MemberDiskI.crash.law (I : MemberDiskI GF) (Q : Fs.OsState → Fs.OsState → Prop) : Prop :=
   ∀ (L L' : GooseLocalGS GF) (V' : Fs.Hist) (γm : GName),
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
@@ -100,18 +102,21 @@ abbrev MemberDiskI.crash.law (I : MemberDiskI GF) (Q : Fs.OsState → Fs.OsState
       Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
       Fs.osInv (L := L') ={⊤}=∗
-      ∃ ds', I.disk γm L' ds' ∗ I.proto γm L' ds')
+      ∃ (γm' : GName) (ds' : MemberDur), I.disk γm' L' ds' ∗ I.proto γm' L' ds')
 
 /-- **(5) restCrash**: a disk at rest (no server ran on it in generation `L`) crosses a crash, as (3) does. Its disk
 and protocol state come under a later, at some ghost name and state: the generation slot holds them from the
 generation's start, when no credit is available to strip its later (the run's credits come at a program step,
 `wp_deploymentLit_lc`), so the crash handler's one credit is the law's (today's pre-boot case, `memberKeepP`'s
-`▷ memberGen`). -/
-abbrev MemberDiskI.restCrash.law (I : MemberDiskI GF) (Q : Fs.OsState → Fs.OsState → Prop) : Prop :=
+`▷ memberGen`). With the cluster's facts outside the later (`memberGenR`'s, persistent): the slot's crash law
+(`memberGenS_crash_law_holds`) takes them unlatered, and they are not timeless (invariants), so the one credit could not
+strip them as well (`SlotRealize.lean`). -/
+abbrev MemberDiskI.restCrash.law (I : MemberDiskI GF) (C : MemberCl) (Q : Fs.OsState → Fs.OsState → Prop) : Prop :=
   ∀ (L L' : GooseLocalGS GF) (V' : Fs.Hist),
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
     letI : HeapGS .hasLC GF := ⟨G, L⟩;
-    (⊢ ▷ (∃ (γm : GName) (ds : MemberDur), I.disk γm L ds ∗ I.proto γm L ds) -∗ £ 1 -∗
+    (⊢ etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
+      ▷ (∃ (γm : GName) (ds : MemberDur), I.disk γm (atCtx L) ds ∗ I.proto γm (atCtx L) ds) -∗ £ 1 -∗
       crashed (hC := L.goose_crashGS) -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
