@@ -16,6 +16,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robu
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrashImage
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrashClosed
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataCrash
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRestCrash
 
 @[expose] public section
 
@@ -281,11 +282,102 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
     MemberDiskI.crash.law (I_compD c d boot i P) etcdCQ := by
   sorry
 
-/-- **(5) restCrash** (`sorry`): the components at rest cross a crash (`walRepC`, `dataIdle`'s rows; the one credit
-strips the later). It keeps the disk's `compGeo` (the area at new names `{a with W := W'}`, the data names unchanged). -/
-theorem I_comp_restCrash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF) :
+/-- **(5) restCrash's `.image ws` arm** (H7-restcrash): the disk at rest at an image crosses the crash at the same image,
+credit-free (the law's credit strips the later before): the WAL area and the data directory by `compRestCrash_rowsI`
+(the WAL's closed files by the area's crash, the data directory raw), the image's data rows by `compRestD_crash` at a
+fresh registry `γm'` (the protocol state's registry), the WAL's crash image as is; the area at the next generation by
+`compWalA_crash.law`. -/
+theorem I_comp_restCrash_image (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+    (P : CompP etcdDistGF) (hWA : compWalA_crash.law P) (hRB : receiptBound etcdDistGF ≤ 2 ^ 62)
+    (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (hL : L.goose_go_local_context = lctx)
+    (hL' : L'.goose_go_local_context = lctx) (γm : GName) (ws : DiskImage) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
+    (⊢ compDiskI C cfg id P γm (atCtx L) ws -∗ slotProtoI (hG := ⟨G, atCtx L⟩) C id γm ws.S -∗
+      crashed (hC := L.goose_crashGS) -∗
+      Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
+      idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
+      Fs.osInv (L := L') ={⊤}=∗
+      ∃ (γm' : GName) (ds' : MemberDur), compDisk C cfg id P γm' L' ds' ∗
+        slotProto (hG := ⟨G, atCtx L'⟩) C id γm' ds') := by
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
+  simp only at hL hL'
+  subst lc lc'
+  have hrb : ReceiptBoundLe etcdDistGF (2 ^ 62) := ⟨hRB⟩
+  have hfs : ∃ cx, backend.theFs etcdDistGF = some cx := ⟨_, backend.theFs_eq etcdDistGF (ne := etcdFsNoErr)⟩
+  iintro Hdisk Hpr #Hcr Hrest Hic #Hos
+  iunfold compDiskI at Hdisk
+  icases Hdisk with ⟨%N, %a, %w, %d, %md, %hp, Hw, Ht, #Hai, Hidle, Hcar, Hsv, Hborn, Hri⟩
+  obtain ⟨hdd, hwa, hR, hgeo, habs⟩ := hp
+  obtain ⟨hne, hr, hia, hcl, hfit⟩ := hgeo
+  have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
+  have hsd : config.snapDirOf N.c.dd = joinPath N.c.dd [go!"member", go!"snap"] := by
+    rw [config.snapDirOf_cleanAbs (bootSnap.cleanAbs_of_cleanAbsPath hcl)]
+    simp [Fs.child, joinPath, List.append_assoc]
+  rcases w with _ | ⟨md', _ | ⟨c0, H⟩, m⟩
+  · simp [Perennial.EtcdGrove.Robust.absOf] at habs
+  · simp [Perennial.EtcdGrove.Robust.absOf] at habs
+  imod compRestCrash_rowsI ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ a hext etcdCQ
+      (fun _ _ h => h.2) (fun _ _ h => h.1) V' N.c P.cl d hR hne hr hia hsd
+      hfit hfs hrb walSrvMr_encState_lt md' c0 H m $$ Hai Hcr Hw Ht Hos Hrest Hidle Hcar
+    with ⟨%W', %D2, %hW, Hrep, Ht', Hai', Hidle', Hcar', -⟩
+  icases (compRestI_split (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) C id γm ws.σ ws.D ws.S).1 $$ Hri
+    with ⟨Hd, Hci⟩
+  imod compRestD_crash C id ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ γm ws.D $$ Hd Hic
+    with ⟨%γm', Hd', Hreg⟩
+  have hbn : Perennial.EtcdGrove.Robust.dataBorn (hG := ⟨G, atCtx (atCtx ⟨fl, lctx, nh, gs, th, cr⟩)⟩) N.c.γf ⊢
+      Perennial.EtcdGrove.Robust.dataBorn (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) N.c.γf := .rfl
+  ihave Hborn := hbn $$ Hborn
+  have hci : wal.crashImageR (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) C.γ.cl ws.S ws.σ ⊢
+      wal.crashImageR (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) C.γ.cl ws.S ws.σ := .rfl
+  ihave Hci := hci $$ Hci
+  iunfold slotProtoI at Hpr
+  icases Hpr with ⟨Hrs, Hv, -⟩
+  imodintro
+  iexists γm', MemberDur.image ws
+  simp only [compDisk, slotProto]
+  isplitl [Hrep Ht' Hai' Hidle' Hcar' Hsv Hborn Hd' Hci]
+  · iunfold compDiskI
+    iexists N, { a with W := W' }, WalAbs.made md' (c0 :: H) m, d, md
+    isplitr
+    · ipureintro
+      exact ⟨hdd, hWA _ _ a W' hwa hW, hR, ⟨hne, hr, hia, hcl, hfit⟩, habs⟩
+    isplitl [Hrep]; · iexact Hrep
+    isplitl [Ht']; · iexact Ht'
+    isplitl [Hai']; · iexact Hai'
+    isplitl [Hidle']; · iexact Hidle'
+    isplitl [Hcar']; · iexact Hcar'
+    isplitl [Hsv]; · iexact Hsv
+    isplitl [Hborn]; · iexact Hborn
+    iapply (compRestI_split (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) C id γm' ws.σ ws.D ws.S).2
+    isplitl [Hd']; · iexact Hd'
+    iexact Hci
+  iunfold slotProtoI
+  iframe Hrs Hv Hreg
+
+/-- **(5) restCrash** (H7-restcrash): the law's one credit strips the later (`lc_fupd_elim_later`); then, by the
+abstract state's case, the `.image ws` arm is `I_comp_restCrash_image` (proved, credit-free, over `compWalA_crash.law`
+and the receipt bound, as `I_comp_crash`); the `.fresh` arm (`sorry`) crosses the crash through `memberWal_crashLeft` to
+`compLeftRows` (open: the WAL's lifecycle at an unsaved WAL whose name a crash may lose, reported to the lead). It keeps
+the disk's `compGeo` (the area at new names `{a with W := W'}`, the data names unchanged). -/
+theorem I_comp_restCrash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
+    (hWA : compWalA_crash.law P) (hRB : receiptBound etcdDistGF ≤ 2 ^ 62) :
     MemberDiskI.restCrash.law (I_compD c d boot i P) (memberClD c d boot) etcdCQ := by
-  sorry
+  intro L L' V' hL hL'
+  iintro #Hcf Hg Hlc #Hcr Hrest Hic Hos
+  imod lc_fupd_elim_later (E := ⊤) $$ Hlc Hg with Hg
+  icases Hg with ⟨%γm, %ds, Hd, Hp⟩
+  cases ds with
+  | fresh => sorry
+  | image ws =>
+    have h1 : (I_compD c d boot i P).disk γm (atCtx L) (.image ws) ⊢
+        compDiskI (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P γm (atCtx L) ws := .rfl
+    have h2 : (I_compD c d boot i P).proto γm (atCtx L) (.image ws) ⊢
+        slotProtoI (hG := ⟨G, atCtx L⟩) (memberClD c d boot) (memberIdD d i) γm ws.S := .rfl
+    ihave Hd := h1 $$ Hd
+    ihave Hp := h2 $$ Hp
+    iapply (I_comp_restCrash_image (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P hWA hRB L L' V' hL hL'
+      γm ws) $$ Hd Hp Hcr Hrest Hic Hos
 
 /-- (4) newServer's `.fresh` arm (`sorry`; `NewServer`'s first-start arm at the component custody). -/
 theorem I_comp_newServer_fresh (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
@@ -359,7 +451,7 @@ theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → WalA
   first := I_comp_first c d boot i P Hd Hauth Hrb hWAF
   boot := I_comp_boot Wc Dc c d boot i P hW hD hM hok.1 hm hMF
   crash := I_comp_crash c d boot i P hS hKB hR hSB hWA (Nat.le_trans Hrb (by unfold etcdSteps; decide))
-  restCrash := I_comp_restCrash c d boot i P
+  restCrash := I_comp_restCrash c d boot i P hWA (Nat.le_trans Hrb (by unfold etcdSteps; decide))
   newServer := I_comp_newServer Wc Dc c d boot i P hNS
 
 end laws
