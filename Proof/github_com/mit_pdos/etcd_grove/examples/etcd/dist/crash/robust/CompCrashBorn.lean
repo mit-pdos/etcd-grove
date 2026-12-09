@@ -136,6 +136,60 @@ theorem compCrash_bornDur (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (id
 
 end small
 
+section gen
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **`compCrash_bornDur` across two generations**: raft's keep and crash at the crashed generation `L`, the lent
+residue (with the WAL directory's call permission's half) and the next generation's `walBornC` at `L'` (the history
+`walHistH` is the same at both, `walHistH_gen`; the crash view, the lock token and the synced mark name no
+generation). -/
+theorem compCrash_bornDurG (L L' : GooseLocalGS GF) (hR : rnDurK_crash.law (GF := GF) (hG := ⟨G, atCtx L⟩))
+    (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m : Nat)
+    (E : CoPset) (hE1 : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+    letI := srvStor (GF := GF) γn
+    (⊢ srvDurKeep (hG := ⟨G, atCtx L⟩) γn id νk h -∗ isCluster (GF := GF) γn.cl srvClusterN -∗ £ 1 -∗
+      crashed (hC := (atCtx L).goose_crashGS) -∗
+      (letI := h.ext; letI := h.semOk; letI := h.has
+        iprop(WalFs.walCrashWal h.W W' ∗ Perennial.EtcdGrove.Robust.walLentAt h md m ∗ WalFs.walUnlockedTok (W := W') ∗
+          Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.dir) (1 : Qp).half)) ={E}=∗
+      ∃ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist),
+        Perennial.EtcdGrove.Robust.walBornC (hG := ⟨G, atCtx L'⟩) h W' md m Hc ∗
+        ⌜walRead Hc = some σ ∧ StorageHoldsHF S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ⌝ ∗
+        raftState (GF := GF) γn.cl id S ∗ nodeVacant (GF := GF) γn.cl id ∗
+        walSnapCert (hG := ⟨G, atCtx L⟩) γn.cl σ ∗ isCommittedLogLb (GF := GF) γn.cl l) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  iintro Hk #Hcl Hlc #Hcr Hw
+  iunfold srvDurKeep at Hk
+  icases Hk with ⟨#Hinv, Htk, Hx, Hst⟩
+  ihave Hcb := Perennial.EtcdGrove.Robust.walRepR_born_crash (hG := ⟨G, atCtx L'⟩) h W' md m (E \ ↑rnDurKN) $$ Hw
+  imod hR γn id νk h E (fun Hc _ => Perennial.EtcdGrove.Robust.walBornC (hG := ⟨G, atCtx L'⟩) h W' md m Hc)
+      hE1 hE2 $$ Hinv Hcl Hlc Hcr Htk Hx [Hcb] with
+    (⟨%S, %σ, %l, %Hc, HΦ, HrS, Hvac, %hp, #Hsc, -, -, #Hl⟩ | Ht)
+  · iintro %Hs %n Hr #Hsy
+    ihave Hr := (walHistH_gen (G := G) L L' h Hs true).1 $$ Hr
+    imod Hcb $$ %Hs %n Hr Hsy with ⟨Hr, %j, %hj, Hf⟩
+    ihave Hr := (walHistH_gen (G := G) L L' h Hs true).2 $$ Hr
+    imodintro
+    iframe Hr
+    iexists j
+    isplitr
+    · ipureintro; exact hj
+    iintro %σ' %hr
+    iapply Hf $$ %σ' %hr
+  · imodintro
+    iexists S, σ, l, Hc
+    iframe HΦ HrS Hvac Hsc Hl
+    ipureintro; exact ⟨hp.2.2.2.2, hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1⟩
+  · imod memberCrash.rnTakenK_stop (hG := ⟨G, atCtx L⟩) γn id νk h E hE1 $$ Hinv Ht Hst with %hF
+    exact hF.elim
+
+end gen
+
 end Robust
 end etcd_dist
 end EtcdGrove
