@@ -203,7 +203,7 @@ theorem compCrash_dataLeftF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
         · rw [hcR] at hjd'
           obtain rfl := hroot jd' hjd'
           iunfold compDdRow
-          iexists jd
+          iexists jd'
           isplitl [Hpd]; · iexact Hpd
           iright; iexists js; iexact Hsp
     isplitr; · iexact Hshc
@@ -419,7 +419,7 @@ theorem compCrash_dataLeftM (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
       · rw [hcR] at hjd'
         obtain rfl := hroot jd' hjd'
         iunfold compDdRow
-        iexists jd
+        iexists jd'
         isplitl [Hpd]; · iexact Hpd
         iright; iexists js; iexact Hsp
   isplitr; · iexact Hshc
