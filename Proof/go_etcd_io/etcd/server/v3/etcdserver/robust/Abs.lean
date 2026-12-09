@@ -131,16 +131,16 @@ def phaseOk (C : CoupleCtx) : WalFresh → DbFresh → Prop
 
 /-! ## The member's abstract durable state -/
 
-/-- The durable part of an image the abstract state determines: the WAL's metadata and contents, the backend's data,
-the received images, and (R1-slot ruling (a), 2026-12-09) raft's durable state `S`, which the disk does not determine
-(`StorageHoldsHF S σ` leaves `S.commit` and `S`'s entries below `σ.base` free) but which the image's WAL rows and the
-protocol's `raftState` share: the abstract state is where disk and protocol state agree on it. The other
-protocol-level witnesses (the applied log, the membership) are `memberProto`'s, not the disk's. -/
+/-- The durable part of an image the abstract state determines: the WAL's contents `σ`, the backend's data `D`, and
+(R1-slot ruling (a), 2026-12-09) raft's durable state `S`, which the disk does not determine (`StorageHoldsHF S σ`
+leaves `S.commit` and `S`'s entries below `σ.base` free) but which the image's WAL rows and the protocol's
+`raftState` share: the abstract state is where disk and protocol state agree on it. (C2, approved 2026-12-09) Not the
+WAL's metadata nor the received images: they stay the components' state (`WalAbs.made md`, `DataAbs.snaps`); the
+member's id is pinned by the image's files row and the cluster id is no protocol fact, and a restart reads the one
+received image it opens through the certificates (`snapOk`, `imageOk_of_certs`). -/
 structure DiskImage where
-  md : WalMeta
   σ : StorContents
   D : backend.Data
-  snaps : GMap w64 backend.Data
   S : RaftState
 
 /-- **The member's abstract durable state** (§2.4): a first start, or an image. -/
@@ -151,8 +151,8 @@ inductive MemberDur where
 /-- The member's abstract state of its components', at raft's durable state `S` (the protocol side's: no component
 determines it, `DiskImage`). -/
 def absOf (S : RaftState) : WalAbs → DataAbs → MemberDur
-  | .made md H _, d => match H.getLast?, d.db with
-      | some σ, some D => .image ⟨md, σ, D, d.snaps, S⟩
+  | .made _ H _, d => match H.getLast?, d.db with
+      | some σ, some D => .image ⟨σ, D, S⟩
       | _, _ => .fresh
   | _, _ => .fresh
 

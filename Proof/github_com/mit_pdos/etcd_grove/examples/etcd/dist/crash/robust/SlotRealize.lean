@@ -113,8 +113,8 @@ def slotProtoI (C : MemberCl) (id : w64) (γm : GName) (S : RaftState) : IProp G
   letI : MemStorReg GF := ⟨γm⟩
   iprop(raftState C.γ.cl id S ∗ nodeVacant C.γ.cl id ∗ ∃ M : GMap Loc MemStorNamesRec, memStorRegAuth M)
 
-/-- The disk, by the abstract state's case: an image's at its records, data and raft state (its WAL metadata and
-received images are left free, R2: the components fill them). -/
+/-- The disk, by the abstract state's case: an image's at its records, data and raft state (C2: the abstract image
+has no more). -/
 def slotDisk (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (γm : GName) :
     MemberDur → IProp GF
   | .fresh => slotDiskF C cfg id
@@ -231,8 +231,7 @@ theorem memberGen_slot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   · ihave H := memberRestart_slot C cfg id $$ Hr
     icases H with ⟨%γm, %σ, %D, %S, Hd, Hp⟩
     iframe Hcf
-    -- the image's WAL metadata and received images: left free (R2, the components fill them)
-    iexists γm, MemberDur.image ⟨[], σ, D, ∅, S⟩
+    iexists γm, MemberDur.image ⟨σ, D, S⟩
     simp only [slotDisk, slotProto]
     iframe
 

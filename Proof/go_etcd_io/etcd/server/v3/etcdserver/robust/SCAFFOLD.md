@@ -88,6 +88,12 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
     with a lemma if cheap, and names any cluster guarantee that needs more in `proto`.
   - **C2 (M1/M2 exit criterion):** `walSaved md` ties the image's `w.md`, and `snapOk` ties `w.snaps`; otherwise the
     fields go from `DiskImage`. Until then `I_slot` leaves them free (R2).
+    **Resolved (C2, approved 2026-12-09): the fields go.** `DiskImage := {σ, D, S}`; `absOf` passes neither `md` nor
+    `d.snaps`. `md` stays in `WalAbs` (`walRep`, `walSaved`): the member id is pinned by the image's files row, the
+    cluster id is no protocol fact. `snaps` stays in `DataAbs` (`dataSnapsB`, `dataIdle`): a restart reads the one
+    image it opens through `snapOk`/`imageOk_of_certs`; its `GMap w64 backend.Data` against the snapshot map's
+    `GMap w64 Unit` is domain inclusion by `snapSaved` fragments (`dataSnapsB`), not a clash. Plan:
+    `/shared/tmp/zeldovich-coordinator/nomode-n3/logs/m0/c2-plan.md`.
   - **C3:** `SlotRealize`'s two `sorry`s (`I_slot_boot`, `I_slot_newServer`) are closed before the scaffold lands; then
     `etcdBootCOff_viaSlot` proves theorem A word for word through the facade.
   - Before any landing: the indirect-reach walk for the `wal.Create`/`wal.Discard` reshape (not a grep), the full
