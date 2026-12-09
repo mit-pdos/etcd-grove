@@ -26804,3 +26804,12 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `srvUberOn_kv`/`srvUberOn_adm` are stated at `srvApi.srvChan γA lw` (implicit `γA lw`). No Spec file changes; the kit
   (`srvUberOn_of_kit`) proves it as before (its callees are at any channel). The four axioms' fingerprints move with it (they
   move in layer C anyway).
+
+## 2026-12-09 — Route P for the lease's spent-claim record; revocable-lease restarts out of scope (coordinator-E #84 7543988172; proposal 7534392563)
+
+- **Spec:** the lease's `Pf` (spent-claim floor) in the d6 lease interface.
+- **Decision:** Route P replaces round 2's `Pf := srvOutK k`. The spent-claim record is the persistent token entry plus
+  `memberLessor m γl`, required only at `lm = .revocable`; `Pf` stays at its default, and (C)'s floor stays in place, unused.
+- **Evidence:** no deployment proved today restarts with revocable leases: `srvModeOk` (`MemberDir.lean:103-106`) excludes
+  `.revocable` at `.stopped`/`.crashed`, and theorem A runs at `lmOf d = .none`. P costs 50–120 lines against (i)'s 200–400.
+- **Scope line (STATUS, Known limitations):** revocable-lease restarts are not covered; (C)'s floor is the plan for when they are.
