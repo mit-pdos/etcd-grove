@@ -9,12 +9,16 @@ from the level token, the thread bound `NewClients` takes, `c` a valid rotation 
 the share `N`, parameters (class T's: `ltUpd γ ltEop` and `ltNodeShare γ`, `client/Shares.lean`).
 
 The strengthened form of the interim `Node.spec` (`Node.lean`), under its own name: `NodeMain`'s kind-11 arm calls
-`Node.spec` (interim, `sorry`) until `CacheOp`/`WriterOp` are proved. Proved in `Proof/.../NodeSvc.lean` from
+`Node.spec` (interim, `sorry`) until `CacheOp`/`WriterOp` are proved. Two premises (ledger 2026-12-09, "the cache's
+`renew`/`release` answer an empty value; `CacheOp.spec` and `Node.specSvc` take the clock tie and S3"): the share's
+view's clock is the clock extension's (`N Γ ⊢ ⌜clockTie Γ.kv⌝`, for the share's own view, existential in
+`ltNodePre`), and the clock meets S3 (`ClockStepSat ReadingCond`), which `CacheOp.spec` takes. Proved in `Proof/.../NodeSvc.lean` from
 `CacheOp.spec upd` and `WriterOp.spec upd`, so what is unproved is the operations' specs.
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.NodeDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ClockTie
 
 @[expose] public section
 
@@ -24,12 +28,13 @@ namespace Perennial
 namespace EtcdGrove
 namespace leasetiming
 
-open Iris Iris.BI Net client etcd_dist
+open Iris Iris.BI Net client etcd_dist Clock
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
@@ -41,6 +46,8 @@ variable [π : NetProtoGS] [ρ : RemoteGS]
 
 /-- See the file header. -/
 abbrev Node.specSvc (upd : LtUpd GF) (N : DistView → IProp GF) : Prop :=
+  (∀ Γ : DistView, N Γ ⊢ ⌜clockTie (hG := hG) Γ.kv⌝) →
+  ClockStepSat ReadingCond →
   ∀ (c caches : w64) (addr : GoString) (eps : GoSlice) (epsL : List GoString) (maxTTL : w64),
   0 ≤ sint.Z c → sint.Z c + epsL.length ≤ 2 ^ 63 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming ∗

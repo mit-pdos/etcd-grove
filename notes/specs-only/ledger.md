@@ -29915,3 +29915,28 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Axioms.** None (a law hypothesis of `cache.get.wp_proof`, like `ClientLaws.lean`'s; discharged at linking, which
   waits). **Decision.** Within coordinator-E's kind-11 permission (#90 7544910426 item 2); no `TopLevelRobustness`
   statement or axiom touched. The client-spec change itself is the coordinator's to schedule.
+
+## 2026-12-09: the cache's `renew`/`release` answer an empty value; `CacheOp.spec` and `Node.specSvc` take the clock tie and S3 (lease-timing, #90, P3; coordinator-E 7544910426 item 2, #84 7551496298 / 7552010811; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** (1) `cache.renew.spec`, `cache.release.spec` (`Spec/.../leasetiming/cache__renew.lean`,
+  `cache__release.lean`): the post gains `⌜o.Val' = go!""⌝`. (2) `CacheOp.spec upd N` (`CacheOp.lean`): after
+  `ltViewOk Γ`, the premises `clockTie Γ.kv` and `ClockStepSat ReadingCond` (as `cache.get.spec`/`put`/`renew`'s; the
+  section gains the clock extension's instances, which `clockTie` needs). (3) `Node.specSvc upd N`
+  (`NodeSvc.lean`): S3 (`ClockStepSat ReadingCond`) and the share's tie `∀ Γ, N Γ ⊢ ⌜clockTie Γ.kv⌝` (the view `Γ`
+  is the share's, existential in `ltNodePre`, so the tie is asked of the share, not of a view named outside it).
+- **Defect.** (1) `CacheOp` fires the slot update of a Renew or Release with the call's output (`baseStep` keeps the
+  state at a kind other than Get/Put, `baseStep_other`), which needs the output's encoding below `2^63` bytes; the posts
+  said nothing of the output, so a value of any length was allowed. `renew` and `release` answer `Output{}`,
+  `Output{Unknown: true}` or an `Ev` alone: the value is always empty. (2)/(3) `CacheOp`'s proof calls `get`, `put` and
+  `renew`, whose specs take the tie and S3 (ledger 2026-12-09, "the cache's specs take the clock tie and S3", which
+  deferred these two to when `CacheOp`'s proof needs them).
+- **Evidence.** `examples/etcd/dist/leasetiming/leasetiming.go`, `renew` and `release`'s returns; `NodeOps.lean`'s
+  `baseStep_other` (premise `hb`); `NodeSvc.lean`'s proof (it calls `CacheOp.spec` at the share's view).
+- **Change.** As in Spec. The tie premise of `Node.specSvc` is discharged at linking with the ruling's `clusterFacts`
+  fact (#84 7551496298), once the node share at class T's `ltNodeShare γ` carries it (or `ltNodeShare`'s view is fixed to
+  the cluster's names); S3 where the top level restricts the clock (`Clock.EnvAssumption`). Neither is left as a `Link`
+  hypothesis or a top-level premise (the ruling). `CacheOp.wp_proof` also takes `commitLeased.law` (`get`'s law
+  hypothesis, ledger 2026-12-09, "the leased `Commit`'s success names live leases").
+- **Axioms.** None. **Decision.** Within coordinator-E's kind-11 permission (#90 7544910426 item 2) and rulings
+  7551496298 / 7552010811; no `TopLevelRobustness` statement or axiom touched (`Node.specSvc` is not linked: `Node.spec`
+  stays the interim `sorry`).

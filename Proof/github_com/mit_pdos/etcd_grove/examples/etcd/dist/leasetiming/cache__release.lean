@@ -70,6 +70,8 @@ theorem cache.release.wp_proof
     wp_auto
     iapply HΦ
     iframe Hlt
+    isplitl; rotate_left
+    · ipureintro; rfl
     iunfold cacheRes
     iexists γn, cli, mref, ents', lp, eps, V
     iframe Hm
@@ -115,6 +117,8 @@ theorem cache.release.wp_proof
       wp_auto
       iapply HΦ
       iframe Hlt
+      isplitl; rotate_left
+      · ipureintro; rfl
       iunfold cacheRes
       iexists γn, cli, mref, ents', lp, eps, V
       iframe Hm Hall'
@@ -125,6 +129,8 @@ theorem cache.release.wp_proof
       wp_auto
       iapply HΦ
       iframe Hlt
+      isplitl; rotate_left
+      · ipureintro; rfl
       iunfold cacheRes
       iexists γn, cli, mref, ents', lp, eps, V
       iframe Hm Hall'

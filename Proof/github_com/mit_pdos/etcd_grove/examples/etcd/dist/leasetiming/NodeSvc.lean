@@ -36,6 +36,7 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
@@ -56,7 +57,7 @@ theorem Node.wp_proofSvc (upd : LtUpd GF) (N : DistView → IProp GF)
     (hCache : CacheOp.spec (GF := GF) (hG := hG) upd N)
     (hWriter : WriterOp.spec (GF := GF) (hG := hG) upd N) :
     Node.specSvc (GF := GF) (hG := hG) upd N := by
-  intro c caches addr eps epsL maxTTL hc0 hclen
+  intro hNtie hS3 c caches addr eps epsL maxTTL hc0 hclen
   wp_start as ⟨Hlt, #Heps, %htb, Hpre⟩
   iunfold ltNodePre at Hpre
   icases Hpre with ⟨%Γ, %Hp, #Hm, #Hsa, HN⟩
@@ -104,7 +105,8 @@ theorem Node.wp_proofSvc (upd : LtUpd GF) (N : DistView → IProp GF)
   ipersist cli
   wp_if_destruct
   · -- a cache machine
-    imod (hCache Γ addr _ _ cl hvok) $$ [HN] with ⟨%tok, #Hop, Hnew⟩
+    ihave ⟨HN, %htie⟩ := persistent_entails_left (hNtie Γ) $$ HN
+    imod (hCache Γ addr _ _ cl hvok htie hS3) $$ [HN] with ⟨%tok, #Hop, Hnew⟩
     · iframe #; iexact HN
     (try wp_auto)
     wp_apply (wp_Codec (upd Γ)) as %cd #Hcd

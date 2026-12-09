@@ -2,8 +2,9 @@
 
 `(*cache).release(in)` (`examples/etcd/dist/leasetiming`): the cache's Release, lease side. On the cache's resource
 (`cacheRes`), it drops the entry's ownership, then revokes its lease (`revoke.law`), handing the law the entry's revoke
-right; the resource is kept (the entry, no longer owned, holds no right). Its output is not constrained (the register
-model ignores a Release). The revocation's KV update comes from the nodes' invariant in `cacheRes` (ledger 2026-12-09,
+right; the resource is kept (the entry, no longer owned, holds no right). Its output's value is empty, and nothing
+else of it is constrained (the register model ignores a Release; `CacheOp` fires the slot update at the output: ledger
+2026-12-09, "the cache's `renew`/`release` answer an empty value"). The revocation's KV update comes from the nodes' invariant in `cacheRes` (ledger 2026-12-09,
 "lease-timing's tie records that ownership keys were created; the cache's resource holds R2's element"): the release
 first sets its R2 entry to `none` (`OwnOps.lean`, `ltOwn_release`), and builds from that `revoke.law`'s boxed update
 (`ltNode_revokeAu`). The cluster is auth off, in the revocable lease mode, with distinct lessor names.
@@ -43,7 +44,7 @@ abbrev cache.release.spec : Prop :=
       levelTok 0 ∗ cacheRes γ Γ c }}
     (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache.ty
       @!! go!"release")) (Val #x))
-  {{ (o : Output), RET #o; levelTok 0 ∗ cacheRes γ Γ c }}
+  {{ (o : Output), RET #o; levelTok 0 ∗ cacheRes γ Γ c ∗ ⌜o.Val' = go!""⌝ }}
 
 end spec
 
