@@ -56,7 +56,8 @@ def compMemOut (X : CompExports GF) (Cc : CoupleCtx) (γw γd : GName) : IProp G
 
 /-- **Open the keep at the crash** (plan lemma 1): the member invariant (one later credit: its content is not timeless,
 `raftState`), the WAL store and the data store (timeless contents, no credit) are opened with their crash tokens and
-closed at their crashed arms; their contents, the cluster's facts and the run's keep slot with its token come out. -/
+closed at their crashed arms; their contents, the cluster's facts, the ids row `compIdsK` (Q2) and the run's keep slot with
+its token come out. -/
 theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (P : CompP GF) (γm : GName) (L : GooseLocalGS GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
@@ -65,12 +66,13 @@ theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
       ∃ (N : CompN) (n : CompRN GF), ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
         compMemOut (compX C id N.c n.g) P.cl.C N.γwf N.c.γf ∗
         (∃ w : WalAbs, walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn w) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
+        compIdsK C id N.c.γd n.γbn L ∗
         (∃ (d : DataAbs) (ph : DataPh), dataBodyAt N.c P.cl n.g d ph) ∗ dataH N.c P.cl n.g ∗
         P.srvK L N n.γs ∗ token (GF := GF) n.γs := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iintro Hk Hlc #Hcr
   iunfold compKeep at Hk
-  icases Hk with ⟨#Hcf, %N, %n, %γt, %γtw, %γtm, %hN, #Hds, Htd, #Hws, #Hai, Htw, Hmi, Htm, Hsk, Hts⟩
+  icases Hk with ⟨#Hcf, %N, %n, %γt, %γtw, %γtm, %hN, #Hds, Htd, #Hws, #Hai, #Hids, Htw, Hmi, Htm, Hsk, Hts⟩
   -- the member invariant (one credit)
   iunfold memberInvR at Hmi
   imod inv_acc CoPset.subseteq_top $$ Hmi with ⟨Hi, Hclose⟩
@@ -127,6 +129,8 @@ theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   · iexact HW
   isplitr
   · iexact Hai
+  isplitr
+  · iexact Hids
   isplitl [HD]
   · iexact HD
   isplitr

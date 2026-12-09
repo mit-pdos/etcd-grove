@@ -85,7 +85,7 @@ theorem walAreaInv_shared (L : GooseLocalGS GF) (a : WalA GF) (hext : a.ext = Sf
   obtain rfl : semOk = Of := Subsingleton.elim _ _
   obtain rfl : has = Hf := Subsingleton.elim _ _
   unfold Perennial.EtcdGrove.Robust.walAreaInv
-  iintro ⟨-, #H⟩
+  iintro ⟨-, #H, -⟩
   iexact H
 
 /-- **The image's area and data rows across a crash at rest** (see the file header): from the area's invariants, the
@@ -247,7 +247,7 @@ theorem compWalBlank_of_blankA (C : Perennial.EtcdGrove.Robust.CoupleCtx) (b : P
   · iunfold Perennial.EtcdGrove.Robust.walAreaInv
     iunfold WalFs.walAreaOk at Hok
     icases Hok with ⟨#Hwi, -, #Hsh, -⟩
-    iframe Hwi Hsh
+    iframe Hwi Hsh Hdd
   isplitr [Ht]
   · iunfold walAreaBlankAK
     isplitr; · ipureintro; exact hp
@@ -280,7 +280,7 @@ theorem compWalNone_of_unnamedA (L : GooseLocalGS GF) (a : WalA GF) (dir : GoStr
   · iunfold Perennial.EtcdGrove.Robust.walAreaInv
     iunfold WalFs.walAreaOk at Hok
     icases Hok with ⟨#Hwi, -, #Hsh, -⟩
-    iframe Hwi Hsh
+    iframe Hwi Hsh Hdd
   isplitr [Ht]
   · iunfold walAreaUnnamedAK
     isplitr; · ipureintro; exact hp
@@ -360,7 +360,7 @@ theorem memberWal_crashTorn (L L' : GooseLocalGS GF) (h : WalH GF) (dir : GoStri
   · iunfold Perennial.EtcdGrove.Robust.walAreaInv
     iunfold WalFs.walAreaOk at Hok
     icases Hok with ⟨#Hwi, -, #Hsh2, -⟩
-    iframe Hwi Hsh2
+    iframe Hwi Hsh2 Hdur
   ipureintro; exact hfs
 
 end rest

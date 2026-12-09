@@ -350,7 +350,7 @@ theorem I_comp_restCrash_image (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   iintro Hdisk Hpr #Hcr Hrest Hic #Hos
   iunfold compDiskI at Hdisk
   icases Hdisk with ⟨%N, %a, %w, %d, %md, %hp, Hw, Ht, #Hai, Hidle, Hcar, Hsv, Hborn, Hri⟩
-  obtain ⟨hdd, hwa, hR, hgeo, habs⟩ := hp
+  obtain ⟨hdd, hwa, hR, hgeo, habs, hsl⟩ := hp
   obtain ⟨hne, hr, hia, hcl, hfit⟩ := hgeo
   have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
   have hsd : config.snapDirOf N.c.dd = joinPath N.c.dd [go!"member", go!"snap"] := by
@@ -383,7 +383,7 @@ theorem I_comp_restCrash_image (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
     iexists N, { a with W := W' }, WalAbs.made md' (c0 :: H) m, d, md
     isplitr
     · ipureintro
-      exact ⟨hdd, hWA _ _ a W' hwa hW, hR, ⟨hne, hr, hia, hcl, hfit⟩, habs⟩
+      exact ⟨hdd, hWA _ _ a W' hwa hW, hR, ⟨hne, hr, hia, hcl, hfit⟩, habs, hsl⟩
     isplitl [Hrep]; · iexact Hrep
     isplitl [Ht']; · iexact Ht'
     isplitl [Hai']; · iexact Hai'
@@ -641,7 +641,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       exact hne (congrArg Prod.fst (FromMathlib.inj_on_of_nodup_map hRok.2.1 hd' hr rfl))
     exact not_inAreaDir_desc hwf hr hd' hne' htd he (hD' i (by simpa using hi))
   iunfold Perennial.EtcdGrove.Robust.walAreaInv at Hai
-  icases Hai with ⟨-, #HshL⟩
+  icases Hai with ⟨-, #HshL, -⟩
   ihave #HshL2 : iprop(Fs.osSharedInv (L := atCtx ⟨fl, lctx, nh, gs, th, cr⟩) N.c.R) $$ []
   · rw [hR]; iexact HshL
   -- the data directory's rows at the new generation

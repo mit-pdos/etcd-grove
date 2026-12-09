@@ -1,0 +1,105 @@
+/- Lean-first (no Rocq counterpart).
+
+**`I_comp_crash`'s pieces, born and small** (H7-restcrash, 2026-12-09; plan
+`logs/h7/restcrash/comp-crash-plan.md`, steps 1-2):
+
+* `dataBorn_fresh`, `walClosedK_unborn`: the refutations the case split of `I_comp_crash` uses (the data body's phase
+  against the member's lifecycle; the WAL store's closed arm at a not-born state).
+* `compCrash_walLentCode`: a lent WAL's crash whose history comes back from the code (slot arm (ii)'s `walHistH` and
+  synced mark, with `walOkFrom`), not from raft's durability invariant.
+
+Defs tier: definitions and lemmas (no `wp_proof`).
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrash
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrashImage
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Robust
+
+open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+open Perennial.EtcdGrove.Robust (walRepR walRep walRepC WalAbs DataAbs DataPh WalFresh DbFresh WalMeta walSaved
+  dataFresh dataBorn)
+
+section small
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **Born refutes fresh, on the data side** (the lifecycle's one-shot: discarded at `none` against an owned `some b`). -/
+theorem dataBorn_fresh (γf : GName) (q : Qp) (b : DbFresh) :
+    dataBorn (GF := GF) γf ∗ dataFresh γf q b ⊢ False := by
+  iintro ⟨H1, H2⟩
+  unfold dataBorn dataFresh
+  icases dghostVar_agree γf _ _ _ _ $$ H1 H2 with %h
+  cases h
+
+/-- `walRestartHist` of the empty history. -/
+theorem walRestartHist_nil : walRestartHist ([] : WalHist) = [] := by
+  simp [walRestartHist, walNeedsDrop, walNeedsDropFrom]
+
+/-- **The WAL store's closed arm is born**: at a not-born state (`w.fresh? = some k`) it is `False` (its mark is the
+read history's length, and a not-born state with a `Save` has mark `0`, so the history is empty and reads nothing). -/
+theorem walClosedK_unborn (a : WalA GF) (iw : Nat) (Hs : WalHist) (dr : Bool) (ic : w64 × w64) (w : WalAbs)
+    (k : WalFresh) (hk : w.fresh? = some k) :
+    Perennial.EtcdGrove.Robust.walClosedK a iw Hs dr ic w ⊢ False := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · simp only [Perennial.EtcdGrove.Robust.walClosedK]; iintro H; iexact H
+  · simp only [Perennial.EtcdGrove.Robust.walClosedK]; iintro H; iexact H
+  · cases m with
+    | succ m => simp [WalAbs.fresh?] at hk
+    | zero =>
+      simp only [Perennial.EtcdGrove.Robust.walClosedK]
+      iintro ⟨%d, %σ, -, -, -, -, %hf⟩
+      obtain ⟨-, -, -, -, hm, hc⟩ := hf
+      have e : Hs = [] := List.eq_nil_of_length_eq_zero hm.symm
+      subst e
+      exfalso
+      cases dr <;> simp [walRestartHist_nil, Perennial.EtcdGrove.Robust.walReadsOf] at hc
+
+/-- **A lent WAL's crash with the history from the code** (slot arm (ii)'s open WAL, before `newRaftNode`): the lent
+residue `walRep_crash` leaves, the history `walHistH h Hs true` the code holds and its synced mark `m0`, with the crash
+facts of every prefix from `m0` on (`walOkFrom m0 Hs`), give the next generation's `walBornC` at a kept prefix
+`Hs.take j`, `m0 ≤ j`, which reads some `σ` (`walRepR_born_crash` fed directly). -/
+theorem compCrash_walLentCode (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m m0 : Nat) (Hs : WalHist)
+    (hok : Perennial.EtcdGrove.Robust.walOkFrom m0 Hs) (E : CoPset) :
+    letI := h.ext; letI := h.semOk; letI := h.has;
+    ⊢ WalFs.walCrashWal h.W W' -∗ Perennial.EtcdGrove.Robust.walLentAt h md m -∗ WalFs.walUnlockedTok (W := W') -∗
+      Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half -∗ walHistH h Hs true -∗
+      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc m0) ={E}=∗
+      ∃ (j : Nat) (σ : StorContents), ⌜m0 ≤ j ∧ j ≤ Hs.length ∧ walRead (Hs.take j) = some σ⌝ ∗
+        Perennial.EtcdGrove.Robust.walBornC h W' md m (Hs.take j) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iintro Hcs Hl Hu Hc HH #Hm
+  ihave Hb := Perennial.EtcdGrove.Robust.walRepR_born_crash h W' md m E $$ [Hcs Hl Hu Hc]
+  · iframe Hcs Hl Hu Hc
+  imod Hb $$ %Hs %m0 HH Hm with ⟨-, %j, %hj, Hf⟩
+  obtain ⟨hs, h1, h2, h3⟩ := hok j hj.1 hj.2
+  obtain ⟨σ, hσ⟩ := Option.isSome_iff_exists.1 hs
+  imodintro
+  iexists j, σ
+  isplitr
+  · ipureintro; exact ⟨hj.1, hj.2, hσ⟩
+  have hpre : walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧ walCommitMono (Hs.take j) ∧
+      walIdxLe (2 ^ 61 - 1) (Hs.take j) := ⟨hσ, h1, h2, h3⟩
+  iapply Hf $$ %σ %hpre
+
+end small
+
+end Robust
+end etcd_dist
+end EtcdGrove
+end Perennial
