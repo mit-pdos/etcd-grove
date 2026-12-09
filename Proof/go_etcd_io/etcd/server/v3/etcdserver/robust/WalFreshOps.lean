@@ -10,12 +10,16 @@ phase (ledger "the fresh arm's probed phase", 2026-12-09):
 - `walStoreF_probe`: from code's unpinned witness (`walRWF … none`, whose quarter at `walUnpinV` finds the store
   unpinned), the store moves to the probed phase at the incarnation its WAL at rest holds (`walRestAt`), so that code
   can name it to `Exist`, `Unsaved` and `Discard`; or the generation has crashed.
+- `wal.ValidSnapshotEntries.tornLawF.law`: an OPEN law (a hypothesis, never an axiom), the fresh store's analogue of
+  `tornLawL.law`: at area D's files `ValidSnapshotEntries` returns only index-0 snapshot pairs.
 
 Defs tier: definitions and lemmas only.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalCreateOps
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartWalOpenLent
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries
 
 @[expose] public section
 
@@ -123,6 +127,48 @@ theorem walStoreF_probe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless
   iexact Hkc
 
 end probe
+
+section tornF
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+
+/-- **`ValidSnapshotEntries` at area D's files, over lent rows** (OPEN law: a hypothesis, never an axiom; ledger
+"`wal.ValidSnapshotEntries.tornLawF.law`", 2026-12-09; SCAFFOLD's open-law table, beside `tornLawL`; for M5 with
+`h_tornLaw` and `tornLawL`). The fresh store's analogue of `tornLawL.law` (`WalRestartVse.lean`), its rows reading a
+WAL at the incarnation `iw` with the durable history empty (`walFilesFactsC id cid σ []`: area D, a pending birth's
+first `Save` written and not synced): `ValidSnapshotEntries` errs, or returns snapshot pairs all at index 0 (the base
+pair `walpb.Snapshot{}`); the files are given back.
+
+Why it is believed true (not proved; the W-SYNC argument): an unsynced snapshot record is the last non-zero op of the
+history, because `SaveSnapshot` holds `w.mu` from its write through its `sync` (`wal.go`, `SaveSnapshot`: `w.mu.Lock()`,
+`w.encoder.encode`, `w.sync()`; and `cut` under the same lock), and raft's `SaveSnap` precedes the next `Save`
+(`etcdserver/raft.go`, `Ready` handling); so with the durable history empty, a torn snapshot record has no state
+record after it to validate it, and VSE filters it (index above commit 0). The apply thread's `SaveSnapshot`
+(`CreateSnapshot`/`snapshot`) needs applied entries, which a blank durable WAL at a first start does not have.
+The general write-order form ("a state written after a snapshot record finds it durable") was retracted: it does not
+cover a state written before the snapshot record (`logs/h7/vse-wo/scope.md`: unsynced `Save(c1)`, `Save(c2 ≥ i)`, then
+`SaveSnapshot(i)`; a crash tears `c1`, and VSE returns `i`). The M5 choice between W-SYNC and the certified form
+(`snapSaved ∨ ≤ backend`) is recorded in the plan by the VSE helper. -/
+abbrev wal.ValidSnapshotEntries.tornLawF.law : Prop :=
+  ∀ [go.BasicIntoValInj] {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt RowsT RowsP : Ph → IProp GF)
+    (o : Ph) (lg : Loc) (a : WalA GF) (iw : Nat) (id cid : w64) (σ : StorContents) (qp : Qp) (dd : GoString),
+  a.dir = srvWalDirOf dd → WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
+  (↑Nk : CoPset) ⊆ WalFs.walAuMask →
+  walRowUnl RowsT a iw (fun d => walFilesFactsC id cid σ [] d) o →
+  (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+      walFilesH a ∗ Wt o ∗ srvFilesLent Nk Wt RowsT RowsP ∗ walAreaHeld a qp }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(a.dir)))
+  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+      walAreaHeld a qp ∗ walFilesH a ∗ Wt o ∗
+      (⌜err ≠ GoInterface.nil⌝ ∨
+       ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+         ⌜snaps ≠ [] ∧ ∀ s ∈ snaps, s.1 = W64 0⌝) }})
+
+end tornF
 
 end Robust
 end EtcdGrove
