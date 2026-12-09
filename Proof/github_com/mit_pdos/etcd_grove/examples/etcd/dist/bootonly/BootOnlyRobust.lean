@@ -1,30 +1,30 @@
 /- Lean-first (no Rocq counterpart).
 
-# `etcd/dist/bootonly`: the boot-only crash statement's proof (#92 M3)
+# `etcd/dist/bootonly`: the boot-only start over the member-disk facade (#92 M3)
 
-**PROTOTYPE (issue #92, M3; branch `robust-scaffold-m3/2026-12-09`, not for landing).** The skeleton of `etcd_robust`
-over the member-disk facade: `etcd_bootonly_robust.spec` (`Spec/.../dist/bootonly/TopLevelRobustness.lean`) proved
-from theorem A's open laws but `Serve` (`BootOnlyOpenLaws`), through a generic realization of the facade.
+The skeleton of `etcd_robust` over the member-disk facade: every member runs `server.MainBootOnly` (`bootOnlyProg`,
+`BootOnlyDefs.lean`) on a machine that may crash and restart, through a generic realization of the facade.
 
-**Named `BootOnlyRobust.lean`, not `TopLevelRobustness.lean`, while it rests on `sorry`s and open laws**:
-`etc/proof_roots.py` takes every `Proof/**/TopLevelRobustness.lean` as a root of the trust-base report. Renamed when
-they are discharged (`SCAFFOLD.md`, M3).
+These are ordinary theorems, not a top-level robustness statement: they rest on theorem A's open laws but `Serve`
+(`BootOnlyOpenLaws`), on the `sorry`s of the facade's realization (`SCAFFOLD.md`), and take the deployment class
+(`Hd`, `Hcls`) as premises. The top-level statement `etcd_bootonly_robust` (`Spec/.../bootonly/TopLevelRobustness.lean`)
+is held (coordinator-E, #84): `MainBootOnly` is to check `WellFormed` and the class in Go instead of taking them as
+premises; it comes with that change.
 
 - `member_bootonly_R`: `member_crash_boot_R` (`ThmA.lean`) for `bootOnlyProg`: the same generation slot, (2) `boot`
   and (4) `newServer` at the `NewServer` step, the same crash handler ((3) and (5)); the run is `MainBootOnly`'s, which
   returns after `NewServer` (its built server dropped), so no `Start`, no peer listener, no `Serve`.
 - `clusterStartBootOnly_R`, `etcdBootOnly_R`: `clusterStartDCC_R` and `etcdBootCOff_R` for `bootServers` and no stable
   machine, **over every realization `I` with `MemberDiskI.Laws`**.
-- `etcdBootOnly_viaSlot`: `etcdBootOnly_R` at today's slot, closed by `I_slot_laws` (its `sorry`, `I_slot_newServer`,
-  is `SCAFFOLD.md`'s). The component realization (`I_comp`, `I_comp_laws`) is to close it later instead.
-- `etcd_bootonly_robust_of_laws`: the statement, by `robust_of_dist_crash_adequacy_etcdNet` and
-  `etcdNetExts_robust_stall`.
+- `etcdBootOnly_viaSlot`: `etcdBootOnly_R` at today's slot, closed by `I_slot_laws`. The component realization
+  (`I_comp`, `I_comp_laws`) is to close it later instead.
 
 Listed in `etc/tier-linking.txt` (it applies `ThmA`'s and `SlotRealize`'s linking theorems and linked callees).
 -/
 module
 
-public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.TopLevelRobustness
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelRobustness
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.BootOnlyDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotRealize
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NetExtsCrash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.EnvTransfer
@@ -637,38 +637,6 @@ theorem etcdBootOnly_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go
 end bridge
 
 end Robust
-
-/-! ## The statement -/
-
-section top
-
-open Robustness
-
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdNetExts_hasClock etcdFsSemOk
-
-/-- **`etcd_bootonly_robust`, from theorem A's open laws but `Serve`** (`BootOnlyOpenLaws`): by the crash adequacy
-`robust_of_dist_crash_adequacy_etcdNet` at D4b's issue record (`etcdNetExtsStall`, the thread bound `etcdThreads`,
-every receipt bound up to `etcdSteps`, no stable machine) over `etcdBootOnly_viaSlot`, then
-`etcdNetExts_robust_stall` to `RobustWithAssumption etcdEnvAssumption` over the real extensions. Each member's
-`FsInit` from its `ServerStart`. Renamed to `TopLevelRobustness.lean` (`theorem etcd_bootonly_robust`) once its
-hypothesis and the `sorry`s under `I_slot_laws` are discharged (`SCAFFOLD.md`). -/
-theorem etcd_bootonly_robust_of_laws (hL : Robust.BootOnlyOpenLaws) : etcd_bootonly_robust.spec := by
-  intro _ _ _ _ _ d Hd Hcls boot Hbf Henv σs g Hσs HEnv Hbinlog Hfips
-  refine etcdNetExts_robust_stall ?_
-  have Hfs : ∀ m, m ∈ bootServers d σs ++ ([] : List (Expr × state)) →
-      Fs.FsInit (extLocal Fs.fsExt m.2.world) := by
-    intro m hm
-    simp only [List.append_nil, bootServers, List.mem_mapIdx] at hm
-    obtain ⟨i, hi, rfl⟩ := hm
-    have hi' : i < d.members.length := Hσs.1 ▸ hi
-    exact (Hσs.2 (d.members[i], σs[i]) (List.mem_iff_getElem.mpr
-      ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)).1
-  exact robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) d.addrs
-    (bootServers d σs) [] g etcdThreads etcdSteps 0 (Nat.zero_le _) Hd.addrs.1 Hd.addrs.2 Hfs
-    (fun _ hb => Robust.etcdBootOnly_viaSlot hL d Hd Hcls boot Hbf Henv σs Hσs HEnv Hbinlog Hfips hb)
-
-end top
 
 end etcd_dist
 end EtcdGrove

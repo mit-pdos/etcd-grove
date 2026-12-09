@@ -85,8 +85,58 @@ end pure
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
-variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+
+/-- (D8, 2026-12-09) **The claim on `db` at a boot, in two halves**: the idle's whole claim (`dataDbNameW`) splits into
+the body's half with the crash promise (`dataDbName`) and code's (`nameAtFQJ` on the backend path at `srvRowShare`,
+for `fileutil.Exist`, `newFileM`, `bkRecParts`' `bPathQ`, `fileAtID`), the snapshot directory's path from the durable
+spine at `discard` and the idle's call share. -/
+theorem dataDbName_share (L : GooseLocalGS GF) (c : DataN) (jd J i0 : Ino) (hjd : (c.dd, jd) ∈ c.R) :
+    ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+      iprop(osSharedInv (L := atCtxD L) c.R -∗ osSpineDur jd [go!"member", go!"snap"] J -∗ dataDbNameW J i0 -∗
+        dataSnapCall L c -∗ dataDbName J i0 ∗ onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro #Hsi #Hsp Hdn Hcall
+  iunfold dataDbNameW at Hdn
+  icases Hdn with ⟨%hfs, %h, %hcur, Hn, #Hnc⟩
+  obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := hfs
+  have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
+  subst hSc
+  obtain rfl : okc = Of := Subsingleton.elim _ _
+  obtain rfl : hasc = Hf := Subsingleton.elim _ _
+  have hsplit := osNames_frac (L := atCtxD L) J (.only [go!"db"]) (1 : Qp).half (1 : Qp).half h
+  rw [Qp.half_add_half] at hsplit
+  icases hsplit.1 $$ Hn with ⟨Hn1, Hn2⟩
+  iunfold dataSnapCall at Hcall
+  icases Hcall with ⟨%hpf, #Hinv, %qc, Hc⟩
+  obtain ⟨hRok, hfit, hsd⟩ := hpf
+  isplitl [Hn1]
+  · iunfold dataDbName
+    isplitr; · ipureintro; exact ⟨_, hcx⟩
+    iexists h
+    isplitl [Hn1]
+    · iexact Hn1
+    iexact Hnc
+  rw [onFs_some hcx]
+  iunfold nameAtFQJ
+  iexists c.R, config.snapDirOf c.dd, go!"db", DFrac.discard, qc, h
+  isplitr
+  · ipureintro; exact ⟨rfl, by unfold NameOk; decide, hcur, hfit⟩
+  iframe Hinv Hsi Hc
+  isplitr [Hn2]
+  · iunfold osPathS
+    iexists c.dd, jd, [go!"member", go!"snap"]
+    isplitr
+    · ipureintro
+      refine ⟨hRok, hjd, ?_, hsd⟩
+      intro x hx
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with rfl | rfl <;> (unfold NameOk; decide)
+    iapply osSpineDur_spine
+    iexact Hsp
+  unfold srvRowShare
+  iexact Hn2
 
 /-- **`dataBoot_born`**: at the next generation `L`, from the crash law's born output at `d` (`dataIdle … true d`,
 `dataCarry … true d`, which carries the client's payload at the backend's data `D`, D1), the generation's shared
@@ -102,15 +152,18 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       ∃ (γt : GName) (g : DataG),
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d ∗
         dataBorn c.γf ∗ (∃ x : Nat, monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
-        ([∗map] i ↦ _Ds ∈ d.snaps, snapSaved c.γd i))) := by
+        ([∗map] i ↦ _Ds ∈ d.snaps, snapSaved c.γd i) ∗
+        ∃ J i0 : Ino, onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro Hidle Hcarry #Hsi
   iunfold dataIdle at Hidle
   icases Hidle with ⟨%hpend, Hidle⟩
   isimp only [↓reduceIte] at Hidle
   iunfold dataIdleBorn at Hidle
-  icases Hidle with ⟨%jd, %J, %i0, %D', %hj, Hsp, Hdn, Hbk, Hkeep⟩
+  icases Hidle with ⟨%jd, %J, %i0, %D', %hj, #Hsp, Hdn, Hcall, Hbk, Hkeep⟩
   obtain ⟨hjd, hD'⟩ := hj
+  ihave Hdn2 := dataDbName_share L c jd J i0 hjd $$ Hsi Hsp Hdn Hcall
+  icases Hdn2 with ⟨Hdn, Hcode⟩
   rw [hdb] at hD'
   cases hD'
   iunfold dataCarry at Hcarry
@@ -217,9 +270,12 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     iunfold dataH
     isplitr; · iexact Hsi
     iexact Hreg
-  iexists x
-  iframe Hxlb
-  ipureintro; exact hxD
+  isplitr
+  · iexists x
+    iframe Hxlb
+    ipureintro; exact hxD
+  iexists J, i0
+  iexact Hcode
 
 end boot
 
