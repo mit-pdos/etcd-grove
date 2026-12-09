@@ -977,3 +977,11 @@ has to be built when the caller is.
   to the snapshot directory's invariant). `dataBoot_born` exports code's half: `∃ J i0, onFs (nameAtFQJ (backendPathOf
   c.dd) srvRowShare i0 J)` (`dataDbName_share`; the path from the durable spine, `osSpineDur_spine`). The tie of this
   `(J, i0)` to the body's is D9's view. Ledger "D8".
+- **D9, a visible view.** `DataG.γv`, the store's view `DataView := DataPh × Ino × Ino` in halves (`dataView g v`,
+  `ghostVar ½`; `dataView_agree`, `dataView_update`). The body's half is in every arm: `dataDbFirst` (`(first, _, _)`),
+  `dataDbOpened` (`(opened, _, i0)`), and beside the name's half in `dataDbNameV g ph J i0` (`moved`, `run o`, `ropen`:
+  `(ph, J, i0)`) and `dataRenNameV g j J i0 is` (`ren j`: `(ren j, J, is)`, the renamed inode). `dataBoot_born` gives
+  the client `dataView g (run false, J, i0)` with code's `nameAtFQJ … i0 J` at the same `(J, i0)`; a client step opens
+  the store, agrees with the body's half (arm and `(J, i0)`), and moves both halves with the body
+  (`dataRunOpen_split`'s continuation takes the body's half at `(run true, J, i0)`). `γk` left `run o`/`ropen` (D5's
+  pin at `some i0` was unmeetable after a recovery rename). Ledger "D9".

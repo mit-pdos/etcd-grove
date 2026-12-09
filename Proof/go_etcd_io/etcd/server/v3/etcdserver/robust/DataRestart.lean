@@ -153,7 +153,8 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d ∗
         dataBorn c.γf ∗ (∃ x : Nat, monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
         ([∗map] i ↦ _Ds ∈ d.snaps, snapSaved c.γd i) ∗
-        ∃ J i0 : Ino, onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
+        ∃ J i0 : Ino, dataView g (.run false, J, i0) ∗
+          onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro Hidle Hcarry #Hsi
   iunfold dataIdle at Hidle
@@ -212,7 +213,9 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   imod token_alloc (GF := GF) with ⟨%γt, Htt⟩
   imod ghostVar_alloc (GF := GF) d with ⟨%γa, Ha⟩
   icases ghostVar_split_half γa (1 : Qp) d $$ Ha with ⟨Ha1, Ha2⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa⟩
+  imod ghostVar_alloc (GF := GF) ((DataPh.run false, J, i0) : DataView) with ⟨%γv, Hv⟩
+  icases ghostVar_split_half γv (1 : Qp) ((DataPh.run false, J, i0) : DataView) $$ Hv with ⟨Hv1, Hv2⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv⟩
   -- the handles' registry
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hpr Hpk] with #Hreg
   · inext
@@ -232,7 +235,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Hx Hsp Hdn Hf HKB Hdb1 Hdb2 Htk HS Ha1] with #Hst
+    $$ [Hx Hsp Hdn Hv1 Hf HKB Hdb1 Hdb2 Htk HS Ha1] with #Hst
   · inext
     ileft
     iunfold dataRep
@@ -244,7 +247,12 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     isplitr
     · ipureintro
       exact ⟨⟨hdb, .inl ⟨hpend, rfl⟩⟩, hjd, hxD, hxD, hlive, hlive⟩
-    iframe Hborn Hx Hsp Hdn Hk
+    iframe Hborn Hx Hsp
+    isplitl [Hdn Hv1]
+    · iunfold dataDbNameV
+      iframe Hdn
+      iunfold dataView
+      iexact Hv1
     isplitl [Hf HKB Hdb1]
     · simp only [dataBkRun, Bool.false_eq_true, ↓reduceIte]
       isplitr; · ipureintro; trivial
@@ -275,7 +283,9 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     iframe Hxlb
     ipureintro; exact hxD
   iexists J, i0
-  iexact Hcode
+  iframe Hcode
+  iunfold dataView
+  iexact Hv2
 
 end boot
 
@@ -315,21 +325,27 @@ keep (`dataBkOpen`: the commit invariant's pin, its token and a credit), is the 
 state (the open changes no durable state). -/
 theorem dataRunOpen_split (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
     dataBodyAt c cl g d (.run false) ⊢
-      ∃ (i0 : Ino) (Dl : backend.Data), ⌜d.db = some Dl⌝ ∗ dataBkClosed g cl i0 Dl ∗
-        (dataBkOpen g i0 -∗ dataBodyAt c cl g d (.run true)) := by
+      ∃ (J i0 : Ino) (Dl : backend.Data), ⌜d.db = some Dl⌝ ∗ dataBkClosed g cl i0 Dl ∗
+        dataView g (.run false, J, i0) ∗
+        (dataBkOpen g i0 -∗ dataView g (.run true, J, i0) -∗ dataBodyAt c cl g d (.run true)) := by
   simp only [dataBodyAt]
-  iintro ⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, Hborn, Hx, Hsp, Hdn, Hbk, Hk, Hγ, Hsn⟩
+  iintro ⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, Hborn, Hx, Hsp, Hdn, Hbk, Hγ, Hsn⟩
+  iunfold dataDbNameV at Hdn
+  icases Hdn with ⟨Hdn, Hv⟩
   simp only [dataBkRun, Bool.false_eq_true, ↓reduceIte]
   icases Hbk with ⟨%he, Hcl⟩
   subst Dc
   obtain ⟨⟨h1, h2⟩, h3, h4, h5⟩ := htie
-  iexists i0, Dl
+  iexists J, i0, Dl
   isplitr; · ipureintro; exact h1
-  iframe Hcl
-  iintro Ho
+  iframe Hcl Hv
+  iintro Ho Hv
   iexists jd, J, i0, Dl, Dl, x
   isplitr; · ipureintro; exact ⟨⟨h1, h2⟩, h3, h4, h5⟩
-  iframe Hborn Hx Hsp Hdn Hk Hγ Hsn
+  iframe Hborn Hx Hsp Hγ Hsn
+  isplitl [Hdn Hv]
+  · iunfold dataDbNameV
+    iframe Hdn Hv
   try simp only [dataBkRun, ↓reduceIte]
   iexact Ho
 
