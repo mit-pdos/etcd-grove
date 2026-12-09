@@ -29505,3 +29505,29 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Perennial.** Nothing needed.
 - **Axioms.** None added. The two specs' texts change, so the deep fingerprints that reach them move.
 - **Decision.** Coordinator (s4lease brief, 2026-12-09): item 4's order, (2) and (3) as spec changes, ledger first.
+## 2026-12-09: `Lease.refresh.spec` says the new expiry is never the zero `Time` (under S3, `extend` and the TTL not negative); `time.Time.Add.monoSpec` says a stripped reading leaves positive seconds (lease-timing, #90, r20 item 1; branch `lease-s4lease/2026-12-08`)
+
+- **Spec.** `lease.Lease.refresh.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/Lease__refresh.lean`) and
+  `time.Time.Add.monoSpec` (`Spec/time/Time__AddMono.lean`). `SpecPlan/`'s `refresh` is a frame-only triple with no
+  clock fact: unchanged.
+- **Defect.** Too weak for `lessorTimeMuT`'s primacy conjunct (`notes/lease-stage-b.md` r19 (4), r20): under S3, while
+  the lessor is primary, no live lease's record may be `forever` (`Renew`'s case (i): a `forever` record it would
+  replace has no entry of the epoch). `Grant`'s primary arm and `Promote`'s refreshes must show their record is not
+  `forever`; `refresh.spec` said so only of an in-class refresh (its `hasMono` post), and an out-of-class one (a TTL
+  above `MaxLeaseTTL` from a large `minLeaseTTL`, or a large `extend`) may lose the monotonic reading, about which
+  `Add.monoSpec` said nothing.
+- **Evidence.** Go's `Add` (go1.27.3 `time.go`): a reading is lost only through `stripMono`, which puts `t.sec()`
+  (`wallToInternal` plus the seconds field, positive) in `ext`, followed in `addSec` by the saturated `ext + d`, not
+  negative for `d ≥ 0`. `Proof/time/AddMonoInterim.lean` proves it over Perennial's translation (`addSec_strong`:
+  Perennial's `addSec` proof with the extra post; `secOf_mono_pos`). With a negative `extend` or TTL the claim is
+  false in Go too (`ext` can reach 0), hence the premises.
+- **Change (as made).**
+  - `Add.monoSpec`'s pure post gains `∧ (t.hasMono = true → 0 ≤ sint.Z d → t'.hasMono = false → 0 < sint.Z t'.ext')`.
+  - `refresh.spec`'s post gains, last, `⌜ClockStepSat Clock.ReadingCond → 0 ≤ sint.Z d → 0 ≤ sint.Z (if 0 < sint.Z r
+    then r else t) → xv e' ≠ xv (zero_val Time)⌝` (`xv (zero_val Time)` is `lessorTimeMuT`'s `xvForever`).
+  Callers updated: `Lease.refresh`'s proof, `Add.monoSpec`'s users (the post's pattern), `lessor.Promote` (intro
+  pattern). `Grant` takes the fact with the swap.
+- **Perennial.** A general version (Perennial's `Time.addSec.spec`/`Time.Add.spec` stating the stripped `ext`)
+  belongs there; proposed in `notes/perennial-changes.md`. Local meanwhile.
+- **Axioms.** None added. The two specs' texts change, so the deep fingerprints that reach them move.
+- **Decision.** Coordinator (s4lease r20 brief, 2026-12-09): item 1's spec change, ledger first.

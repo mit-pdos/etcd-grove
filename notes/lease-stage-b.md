@@ -142,6 +142,37 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   `xhist_append_core` through `epochEsMu … (ε+1)`); `hv` (ii) (a no-mono record under S3: its wall past Go's window,
   which the tie's no-mono arm must record, against the new reading's wall from `refreshKeepLater`); the methods
   (Grant, Renew with the split, Demote, Revoke, Recover, Checkpoint, `NewLessor`); then `lessorMu`.
+- r20 (2026-12-09, step 4 session "s4lease, the swap's lessor side"; (B) not landed: `NewServer*`, `SnapApplyIsServer`,
+  the `applySnapshot` walk untouched; Q3 not done): **r19 (4)'s conjunct done, with its loose share and a spec change;
+  `lessorTimeMuT_promote` and `hv` (ii) not done.** (1) **The conjunct** (`LessorTimeTie.lean`): `lessorTimeMuX γl M dc
+  q Z` is `lessorTimeMuT`'s body plus `⌜xS3 → dc ≠ nil → ∀ id v, X id = some v → ¬ Z id → v ≠ xvForever⌝`; `lessorTimeMuT`
+  is `Z` empty, `lessorTimeMuF` has it with no `Z`. Chosen over a per-lease primacy flag (no change to `xTie`, and one
+  predicate serves both loops): `Demote`'s loop runs on `X` with `Z` the leases written `forever` so far
+  (`lessorTimeMuX_forever` adds the lease; `_demote` from any `Z`); `Promote`'s will enter the primary state with `Z`
+  every live lease and remove each at its refresh (the `.promote` append, item 2); `_tight` returns `lessorTimeMuT` when
+  no live lease is exempt or `dc = nil`, `_loose` the other way. `_delete`, `_hist`, `_update_noS3` (any `Z` to any
+  `Z'`) are on `X`; `_insert_forever` (non-primary `Grant`) takes `dc = nil`; `_grant` takes `xS3 → w ≠ xvForever`,
+  `_renew` `w ≠ xvForever` (from `after_forever_false`: `refreshKeepLater` writes `n` only if `n.After(e)`, and `forever`
+  is after no time with a monotonic reading); `_notForever` gives `Renew`'s case (i) refuted (`xS3 → dc ≠ nil → v ≠
+  xvForever`). (2) **The spec change** (ledger 2026-12-09, r20): `Lease.refresh.spec`'s post `+ ⌜ClockStepSat ReadingCond
+  → 0 ≤ extend → 0 ≤ ttl → xv e' ≠ xv (zero_val Time)⌝`, from `time.Time.Add.monoSpec`'s new `t.hasMono → 0 ≤ d →
+  ¬ t'.hasMono → 0 < ext'` (`AddMonoInterim.lean`: `addSec_strong`, Perennial's `addSec` proof with that post;
+  `secOf_mono_pos`). The premises are needed: with a negative `extend` or TTL Go's `Add` can land on `ext = 0`, the zero
+  `Time`'s words. So `Promote` with a negative `extend` cannot clear `Z`: out of class (`xClass` has `0 ≤ D`), for the
+  promote lemma to handle (an out-of-class epoch could keep `Z`, but the tight share is what `lessorMu` holds: a
+  decision for item 2). (3) **Item 3, `hv` (ii), found not to hold as planned.** "A no-mono record's wall is past Go's
+  window" is what the `addSec` strip gives (`wsec + dsec > 2^33 − 1`: Unix seconds `≥ 5907646592`, and `Renew`'s `n`
+  under S3 has seconds `< 4891363200 + 946080000 + 1`), but not the monotonic-overflow strip (`Add`'s `te` wraps, `d >
+  2^62` ns, with the wall seconds still in the window: a reading before 2011 and `d` between 146 and about 272 years,
+  out of class, from a large `extend`, a pile-up delay or a recovered TTL). Such a record is no-mono with its wall in
+  the window, a later `Renew`'s `n` can be `After` it, and its `.renew` entry (`m < 2^62`) would be below the tie's
+  last entry (`m ≥ 2^62`): `renew_ok`'s growth fails. So the tie's no-mono arm can record the wall bound only for
+  records whose writer's duration has `ext + d < 2^63`; for the others either `Renew`'s append needs another entry form
+  (a fresh segment) or the class must exclude them (fix12's cap covers `Grant`'s and `Renew`'s own TTLs, not
+  `Promote`'s `extend`/delay or recovered TTLs). Also needed for any form: `Add.monoSpec`/`refresh.spec` stating the
+  stripped expiry's seconds (the same `addSec_strong` route, one more post). A decision for coordinator-E; not started.
+  Left, in order: that decision; `lessorTimeMuT_promote` (the `.promote` appends, `Z` cleared per refresh, the start
+  only in class); `hv` (ii); the methods; `lessorMu`.
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact

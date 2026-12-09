@@ -5895,3 +5895,14 @@ directory `d/b` changes only the resolution of paths through `d/b`, which the ca
 (`osNames J (.except []) (own 1)`) already covers. **The general fix**, an `Fs` change designed and reviewed on its own
 (trusted-semantics-adjacent: the call log's `WholeG`): an empty-rmdir rule over a share of the parent's key plus the
 directory's whole names claim. Not proposed yet; this item proceeds without it.
+
+## `time.Time.addSec.spec`/`Add.spec`: what a stripped monotonic reading leaves (2026-12-09, #90 r20)
+
+**Needed by** `Lease.refresh.spec`'s "the new expiry is never the zero `Time`" (`lessorTimeMuT`'s primacy conjunct):
+Perennial's `addSec.spec` and `Add.spec` say only what a result *with* a monotonic reading is. Go's `stripMono` puts
+`t.sec()` (`wallToInternal` plus the seconds field) in `ext`, and `addSec` then adds `d` saturated, so for `d ≥ 0` a
+stripped result has `0 < ext`. Kept here: `Proof/time/AddMonoInterim.lean`'s `time.Time.addSec_strong` (Perennial's
+`addSec` proof with that post), `time.Time.secOf_mono_pos`, and `time.Time.Add.monoSpec`'s new conjunct. **The general
+fix**, to be proposed to Perennial separately: `addSec.spec`'s post stating the result's `ext` in both strip paths
+(`secOf t + d` saturated), and `Add.spec` the stripped result's seconds (which the expiry tie's no-mono arm would also
+read, note `lease-stage-b.md` r20 (3)).

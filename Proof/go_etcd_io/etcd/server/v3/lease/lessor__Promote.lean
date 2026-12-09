@@ -197,7 +197,7 @@ theorem lease.lessor.Promote.wp_proof
       iunfold lease.leaseMetaF at Hml
       icases Hml with ⟨#HID, #Httl, #Hrc, Hrem, ⟨%e, %oa0, Hexp, -, Hxe, -⟩, #HexG⟩
       wp_apply (hRefresh o d (Rm k) (Tw k) (DFrac.own 1) DFrac.discard e mτ (fun _ _ => iprop(True))) $$
-        [$Hpkg $Hrem $Httl $Hexp $HexG $Hmτ] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -, %Hr0a, -, %Hs3a, %Hin⟩
+        [$Hpkg $Hrem $Httl $Hexp $HexG $Hmτ] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -, %Hr0a, -, %Hs3a, %Hin, -⟩
       · iapply Clock.readAU_true
       -- (#90 r19) the bridge's fact of this lease: in class, a monotonic expiry with its key in range
       ihave ⟨-, #Hsa0⟩ := leaseAnchor_xAnchor (GF := GF) ra $$ Hra
