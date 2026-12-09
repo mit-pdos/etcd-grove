@@ -542,7 +542,8 @@ theorem bootstrapWALFromSnapshot.wp_filesLentG
           WalFs.walTornI a.dir iw))) ∗
         Wt o0 ∗ Sl ∗
         walAreaHeld a qp ∗ isMetaBackend bb.be' E View RT BL ∗ RT ∗
-        □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜uint.nat m.1 ≤ uint.nat σ.hs.Commit'⌝ ∗ (View m ={E,⊤}=∗ True)) ∗
+        □ (⌜Pt⌝ -∗ |={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜uint.nat m.1 ≤ uint.nat σ.hs.Commit'⌝ ∗
+          (View m ={E,⊤}=∗ True)) ∗
         isCI ci γ P ∗ ciRaftTerm γ rt ∗
         □ (∀ k : w64, ∀ t : w64, P k t rt -∗ P k t (rtMax rt σ.hs.Term')) }}
       (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bp))
@@ -573,10 +574,22 @@ theorem bootstrapWALFromSnapshot.wp_filesLentG
   iStructNamedPrefix Hbp "B"
   (try wp_auto)
   wp_apply (openWALFromSnapshot.wp_filesLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair
-      hRepairH hDrop hUnm Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 Post Pt hlent htor hrow ho hdrop hPd hstep
+      hRepairH hDrop hUnm Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 (fun w => iprop(Post w ∗ ⌜Pt⌝)) Pt hlent htor
+      hrow ho hdrop hPd
+      (fun w qp hpt => by
+        refine .trans (hstep w qp hpt) ?_
+        iintro >⟨Hnc, HP, HR⟩
+        imodintro
+        isplitl [Hnc]
+        · iexact Hnc
+        isplitl [HP]
+        · isplitl [HP]
+          · iexact HP
+          · ipureintro; exact hpt
+        · iexact HR)
       cfg bb.snapshot' sdq so qp hNk hU hD hN hA hC hP)
     $$ [Hsnap Hfh Hw Hheld]
-    as %w %hp %esl %sp' %mp ⟨%Hsp, Hsnap, Harea, Hmp, %σr, %esL, #Hhs, #Hesl, Hents, %hrd0, Hh⟩
+    as %w %hp %esl %sp' %mp ⟨%Hsp, Hsnap, Harea, Hmp, %σr, %esL, #Hhs, #Hesl, Hents, %hrd0, Hh, %hPt⟩
   · iframe Hlg Hsnap Hfh Hw Hheld Hor HSl
   subst Hsp
   have hrd : σr.hs = σ.hs ∧ σr.ents.map walEntUnwrap = σ.ents := by
@@ -591,7 +604,10 @@ theorem bootstrapWALFromSnapshot.wp_filesLentG
   wp_apply (hCU cfg «$r0_ptr» (DFrac.own 1) (bootstrappedWAL.mk cfg.Logger' true w hp esl bb.snapshot' mp) σ.hs
       bb.be' E View RT BL) $$ [«$r0» HRT] as ⟨Hbw, -, HRT⟩
   · simp only
-    iframe «$r0» HRT Hst Hbe Hacc
+    iframe «$r0» HRT Hst Hbe
+    iintro !>
+    iapply Hacc
+    ipureintro; exact hPt
   (try wp_auto)
   -- not forcing a new cluster: the log line
   rw [hF]
@@ -728,7 +744,6 @@ theorem bootstrapWALFromSnapshot.wp_tornLentG
           WalFs.walTornI a.dir iw))) ∗
         Wt o0 ∗ Sl ∗
         walAreaHeld a qp ∗ isMetaBackend bb.be' E View RT BL ∗ RT ∗
-        □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜uint.nat m.1 ≤ uint.nat σ.hs.Commit'⌝ ∗ (View m ={E,⊤}=∗ True)) ∗
         isCI ci γ P ∗ ciRaftTerm γ rt ∗
         □ (∀ k : w64, ∀ t : w64, P k t rt -∗ P k t (rtMax rt σ.hs.Term')) }}
       (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bp))
@@ -740,13 +755,18 @@ theorem bootstrapWALFromSnapshot.wp_tornLentG
     iright
     iapply htorn
     iexact HSl
-  iintro %Φ Hpre HΦ
+  iintro %Φ ⟨#Hpkg, #Hlg, Hbp, Hsnap, Hfh, #Hor, Hw, #HSl, Hheld, #Hbe, HRT, #HisCI, Hrt, #HPm⟩ HΦ
+  -- the View bound only after a successful `ReadAll` (`Pt`), which a torn incarnation never has
+  ihave #Hacc : iprop(□ (⌜False⌝ -∗ |={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜uint.nat m.1 ≤ uint.nat σ.hs.Commit'⌝ ∗
+      (View m ={E,⊤}=∗ True))) $$ []
+  · iintro !> %hf
+    exact hf.elim
   wp_apply (bootstrapWALFromSnapshot.wp_filesLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair
       hRepairH hDrop hUnm hCU hIDStrP hStr hU64 hGCh hGTh hSRT Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1
       (fun _ => iprop(False)) False hlent htor hrow ho hdrop hPd (fun _ _ h => h.elim) cfg bp bdq bb sdq so qp E
       View RT BL ci γ P rt hNk hF hU hD hN hA hC hP hci)
-    $$ [Hpre] as %bw %w %hp %esl %mp ⟨-, -, -, -, -, -, -, -, %σr, %esL, -, -, -, -, -, Hf⟩
-  · iexact Hpre
+    $$ [Hbp Hsnap Hfh Hw Hheld HRT Hrt] as %bw %w %hp %esl %mp ⟨-, -, -, -, -, -, -, -, %σr, %esL, -, -, -, -, -, Hf⟩
+  · iframe Hpkg Hlg Hbp Hsnap Hfh Hor Hw HSl Hheld Hbe HRT Hacc HisCI Hrt HPm
   iexfalso
   iexact Hf
 

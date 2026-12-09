@@ -590,7 +590,7 @@ theorem walHaveTornW
   ihave #Hlent := walStoreLentF a X γw γk γhw γnm γtw md i t ic hfr $$ Hs Ht
   iunfold walTornBk at Hbk
   icases Hbk with ⟨%bdq, %bb, %sdq, %so, %E, %View, %RT, %BL, %ci, %γ, %P, %rt, %hcf, Hbp, Hsnap, Hmb, HRT,
-    #Hview, Hci, Hrt, #HPm⟩
+    Hci, Hrt, #HPm⟩
   obtain ⟨hF, hU, hci⟩ := hcf
   have hD : a.dir = cfg.DedicatedWALDir' := by rw [had, hdd]
   have hN : a.dir ≠ [] := by

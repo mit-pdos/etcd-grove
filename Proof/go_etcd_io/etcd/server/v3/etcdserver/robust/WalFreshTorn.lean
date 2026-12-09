@@ -468,8 +468,6 @@ def walTornBk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bp : Loc) :
     ⌜cfg.ForceNewCluster' = false ∧ cfg.UnsafeNoFsync' = false ∧
       bb.ci' = interface.mkOk (go.GoType.PointerType consistentIndex.ty) #ci⌝ ∗
     bp ↦{bdq} bb ∗ snapOptCC bb.snapshot' sdq so ∗ isMetaBackend bb.be' E View RT BL ∗ RT ∗
-    □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜uint.nat m.1 ≤ uint.nat EtcdGrove.walFresh.hs.Commit'⌝ ∗
-      (View m ={E,⊤}=∗ True)) ∗
     isCI ci γ P ∗ ciRaftTerm γ rt ∗
     □ (∀ k : w64, ∀ t : w64, P k t rt -∗ P k t (rtMax rt EtcdGrove.walFresh.hs.Term')))
 
