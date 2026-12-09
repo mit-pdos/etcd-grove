@@ -29671,6 +29671,21 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision.** s4lease r26 (found while building item 2 of the brief, `lessorTimeMuQ_repromote`; the alternative, all
   `.promote` appends after the second loop, would carry every lease's anchor and floor fact to the end); for the
   coordinator's review.
+## 2026-12-09: the lessor's time invariant keeps each seal's persistent element (lease-timing, #90, r28 gap (a); branch `lease-s4lease/2026-12-08`)
+
+- **Spec.** No triple's text changes. The definition `lessorTimeInv` (`Proof/go_etcd_io/etcd/server/v3/lease/InvLessor.lean`,
+  read by `lessorRdInv`, so by every spec over `lessorInv`): its seal map's conjunct `[∗map] _k ↦ x ∈ Sl, xClockPast x.m ∗
+  ⌜…⌝` becomes `[∗map] k ↦ x ∈ Sl, k ↪[γt.sl]□ x ∗ xClockPast x.m ∗ ⌜…⌝`.
+- **Defect.** `Expired`'s seal mint (§2.1's post: `sealed γl id ε n y`) cannot answer a reader that finds its segment
+  already sealed (a second `Expired` of the same segment): the invariant held the seal map's authority, not its
+  elements, so no `(id, ε, n) ↪[γt.sl]□ y` could be handed out (note r27 (2a)).
+- **Evidence.** `sealed` is the persistent element (`InvLessor.lean`, `sealed`); `ghostMapAuth γt.sl 1 Sl` gives an
+  element only at an insert, so the minter that inserts keeps one copy in the invariant and returns the other.
+- **Change (as made).** The conjunct above. Kept by every writer: no proof inserts into `Sl` yet (`NewLessorAlloc`'s map is
+  empty; the other openers close with `Sl` unchanged).
+- **Perennial.** Nothing needed.
+- **Axioms.** None added. The definition's text changes, so the deep fingerprints that reach `lessorRdInv` move.
+- **Decision.** Coordinator's r28 (gap (a)).
 ## 2026-12-09: S3's `Clock.ReadingCond` bounds the monotonic reading below `2^60` (was `2^62`): the machine's uptime under about 36 years (lease-timing, #90, option 1 of 7541382655; branch `lease-s3tight/2026-12-09`)
 
 - **Spec.** The trusted environment assumption `GooseLang/Ext/Clock/EnvAssumption.lean` (`Clock.ReadingCond`, and

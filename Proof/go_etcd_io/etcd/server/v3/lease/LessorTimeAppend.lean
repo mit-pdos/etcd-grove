@@ -376,7 +376,7 @@ theorem xhist_append_coreR (γl : GName) (γt : LessorTimeNames) (H : GMap w64 G
         rw [EEs]; exact (HSlH _ sx Hnone).2 hp
       ihave Hsls := (BigSepM.bigSepM_later (PROP := IProp GF)).1 $$ Hsls
       icases (BigSepM.bigSepM_lookup_acc Hnone).1 $$ Hsls with ⟨Hs, -⟩
-      icases Hs with ⟨Hcp, Hsp⟩
+      icases Hs with ⟨-, Hcp, Hsp⟩
       ihave Hf : ▷ (False : IProp GF) $$ [Hns Hcp Hsp]
       · inext
         icases Hsp with %Hsp

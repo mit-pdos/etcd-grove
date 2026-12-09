@@ -457,6 +457,54 @@ theorem promote_floor_piled_at {s a : w64 × Nat} {ε : Nat} {D m t delay : Int}
     floorOk (s.2 : Rat) D (promoteEntry ε a m t) :=
   promote_entry_floor (driftOk_of_pair_mono hsa hp) rfl hm hns hdel
 
+/-! ### No refresh of `Promote` overflows its monotonic sum (#90 r28, gap (b) option (ii)) -/
+
+/-- **The server's rate gives a target of at least 746** (`targetExpiresPerSecond := 3·rr/4`, Go's `int` division):
+`rr ≥ 995` (the server's `rr = 1000`). -/
+theorem target_ge_746 {rr : Int} (hr : 995 ≤ rr) : 746 ≤ (3 * rr).tdiv 4 := by
+  have h := tdiv_bounds_pos (3 * rr) 4 (by omega)
+  omega
+
+/-- **A first-loop refresh's monotonic sum fits** (`refresh(extend)`: `a.mono − a.s + addDurationSat(D, ttl)`), the
+reading below `2^60` (S3, `readingCond_eq`), `startNano` non-negative, `D` and the TTL in class. -/
+theorem promote_no_overflow_first {mono s0 D t : Int} (hm : mono < 2 ^ 60) (hs0 : 0 ≤ s0) (hD0 : 0 ≤ D)
+    (hD : D ≤ promoteDMax) (ht0 : 0 ≤ t) (ht : t ≤ maxLeaseTTLZ) :
+    mono - s0 + addDurationSatZ D (ttlDurationZ t) < 2 ^ 63 := by
+  rw [inclass_sum hD0 hD ht0 ht]
+  simp only [promoteDMax, maxLeaseTTLZ] at *
+  omega
+
+/-- **A piled refresh's monotonic sum fits** (`refresh(addDurationSat(delay, D))` with `delay = promoteDelay(e,
+target, g)`, `ls:587-589`): with fewer than `2^42` leases counted (`e`; the receipt bound `64·|M| < receiptBound ≤
+2^48`), a target of at least 746 (`rr ≥ 995`, `target_ge_746`), the gap's negation below `2^60` (`−g ≤ τ_l − s`, the
+elapsed time since the start, `pile_gap`, under S3), the reading below `2^60`, `startNano` non-negative, `D` and the
+TTL in class: `a.mono − a.s + sum < 2^63`. The worst case at the target 746 is `2·(2^60 − 1) + 10^9·(2^42 − 1)/746 +
+promoteDMax + MaxLeaseTTL·10^9 = 9217427715786080008`, a margin of `5944321068695800` ns (about 69 days); at the
+server's 750 the margin is `37387012837081858` ns (1.18 years). The delay never saturates (`e/target ≤ 5895504706`). -/
+theorem promote_no_overflow_piled {mono s0 e tgt g D t : Int} (hm : mono < 2 ^ 60) (hs0 : 0 ≤ s0) (he0 : 0 ≤ e)
+    (he : e < 2 ^ 42) (htg : 746 ≤ tgt) (hg : -g < 2 ^ 60) (hD0 : 0 ≤ D) (hD : D ≤ promoteDMax) (ht0 : 0 ≤ t)
+    (ht : t ≤ maxLeaseTTLZ) :
+    mono - s0 + addDurationSatZ (addDurationSatZ (promoteDelayZ e tgt g) D) (ttlDurationZ t) < 2 ^ 63 := by
+  have hT : ttlDurationZ t = t * 1000000000 := by
+    simp only [ttlDurationZ, clampI64, maxI64, minI64, maxLeaseTTLZ] at *; omega
+  rw [hT]
+  -- the rate term: `q = 10^9·e / tgt`, `q·746 ≤ q·tgt ≤ 10^9·e`
+  have hq0 : 0 ≤ 1000000000 * e / tgt := Int.ediv_nonneg (by omega) (by omega)
+  have hq1 : 1000000000 * e / tgt * tgt ≤ 1000000000 * e := Int.ediv_mul_le _ (by omega)
+  have hq2 : 1000000000 * e / tgt * 746 ≤ 1000000000 * e / tgt * tgt := Int.mul_le_mul_of_nonneg_left htg hq0
+  have hr0 : 0 ≤ e / tgt := Int.ediv_nonneg (by omega) (by omega)
+  have hr1 : e / tgt * tgt ≤ e := Int.ediv_mul_le _ (by omega)
+  have hr2 : e / tgt * 746 ≤ e / tgt * tgt := Int.mul_le_mul_of_nonneg_left htg hr0
+  have hd := promoteDelayZ_bounds e tgt g (by omega)
+  have hdu : promoteDelayZ e tgt g ≤ 1000000000 * e / tgt - g + 1 := by
+    rcases hd with ⟨h1, -⟩ | ⟨-, h2, -⟩
+    · simp only [maxI64] at h1; omega
+    · exact h2
+  have h1 := addDurationSatZ_cases (promoteDelayZ e tgt g) D
+  have h2 := addDurationSatZ_cases (addDurationSatZ (promoteDelayZ e tgt g) D) (t * 1000000000)
+  simp only [promoteDMax, maxLeaseTTLZ, maxI64, minI64] at *
+  omega
+
 end lease
 end EtcdGrove
 end Perennial
