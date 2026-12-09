@@ -924,7 +924,7 @@ instance dataFloorT_timeless (c : DataN) (g : DataG) (x : Nat) : Timeless (dataF
   unfold dataFloorT dataTakeMark; infer_instance
 
 /-- The strict floor is a born arm's. -/
-theorem dataFloorA_T (c : DataN) (g : DataG) (x : Nat) : dataFloorA c x ⊢ dataFloorT c g x := by
+theorem dataFloorA_T (c : DataN) (g : DataG) (x : Nat) : dataFloorA (GF := GF) c x ⊢ dataFloorT (GF := GF) c g x := by
   unfold dataFloorA dataFloorT
   iintro ⟨Hx, %n, Hn, %hn⟩
   iframe Hx; iexists n; iframe Hn; ileft; ipureintro; exact hn
@@ -939,7 +939,7 @@ def gapL_revLost (c : DataN) (g : DataG) : Prop :=
 
 /-- A born arm's floor at a crash, over `gapL_revLost`: the strict floor. -/
 theorem dataFloorT_crash (c : DataN) (g : DataG) (x : Nat) (hgap : gapL_revLost (GF := GF) c g) :
-    dataFloorT c g x ⊢ dataFloorA c x := by
+    dataFloorT (GF := GF) c g x ⊢ dataFloorA (GF := GF) c x := by
   unfold dataFloorT dataFloorA
   iintro ⟨Hx, %n, Hn, Hor⟩
   icases Hor with (%hn | ⟨%j, %hj, #Hm⟩)
@@ -1671,7 +1671,7 @@ abbrev dataBodyCrashAt (ph : DataPh) : Prop :=
     config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"] →
     (∀ i, PathFits (snap.snapDBPath (config.snapDirOf c.dd) i)) →
     (∀ jd, (c.dd, jd) ∈ c.R → ∀ i ∈ D, ∀ j b, WalFs.TDesc V'.now jd j → V'.now.entry j b ≠ some (.file i)) →
-    gapL_revLost (GF := GF) c g →
+    gapL_revLost (GF := GF) (hG := ⟨G, atCtxD L⟩) c g →
     ⊢ crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) D tt V' -∗
       crashed (hC := (atCtxD L).goose_crashGS) -∗ osSharedInv (L := atCtxD L') c.R -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗
       ([∗list] j ∈ Js, osNames (L := atCtxD L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) -∗

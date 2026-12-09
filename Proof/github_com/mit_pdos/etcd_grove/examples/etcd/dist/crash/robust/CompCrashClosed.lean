@@ -246,7 +246,7 @@ theorem compCrash_dataClosed (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ex
     (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (V' : Fs.Hist)
     (c : Perennial.EtcdGrove.Robust.DataN) (cl : Perennial.EtcdGrove.Robust.DataCl GF)
     (g : Perennial.EtcdGrove.Robust.DataG) (d : DataAbs) (ph : DataPh) (hph : ph ≠ .first ∧ ph ≠ .opened)
-    (hgap : Perennial.EtcdGrove.Robust.gapL_revLost (GF := GF) c g)
+    (hgap : Perennial.EtcdGrove.Robust.gapL_revLost (GF := GF) (hG := ⟨G, atCtx L⟩) c g)
     (hcR : c.R = a.R) (hne : c.dd ≠ a.r) (hr : (a.r, a.jr) ∈ a.R) (hia : WalFs.InArea a.r a.dir go!"wal")
     (hsd : config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"])
     (hfit : ∀ i, Fs.PathFits (snap.snapDBPath (config.snapDirOf c.dd) i))
