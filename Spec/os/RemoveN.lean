@@ -53,7 +53,7 @@ abbrev os.Remove.specFileSncN : Prop :=
 
 /-- `specFileSncN` with `os`'s package fact and, in the post, the error one `fmt` formats
 (`fmtErrorOkOrNil`, as `Spec/os/Remove.lean`'s `specFileSnc`): what a caller returning `Remove`'s error
-needs (`fileutil.IsDirWriteable`'s probe of a WAL directory, `IsDirWriteable.specWal`, 2026-12-04). A
+needs (`fileutil.IsDirWriteable`'s probe of a WAL directory, 2026-12-04; `IsDirWriteable.spec` since hNS H7 N2-os item 5 rev. 9). A
 non-nil error is a `*PathError` of a nonzero errno (`os.errnoPathErr`: `unlink`'s when `rmdir` fails with
 `ENOTDIR`, `rmdir`'s otherwise), any errno a failed unlink of a present file may report, `ENOENT` included:
 what `errors.Is(err, os.ErrNotExist)` needs (`removeBackendDurably`, hNS H7, N3 rev. 3). -/

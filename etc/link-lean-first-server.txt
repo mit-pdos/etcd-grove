@@ -1245,9 +1245,10 @@ etcdserver_bootstrap: etcdserver_bootstrapSnapshot etcdserver_bootstrapBackend e
 etcdserver_openWALFromSnapshot: config_ServerConfig__WALDir zap_Logger__Fatal zap_Logger__Info zap_Error SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC =srvWalOpen_linked =srvWalReadAll_linked =srvWalClose_linked =srvWalRepair_linked =srvWalRepairHeld_linked =srvWalDrop_linked unmarshalWALMetadata
 etcdserver_bootstrapWALFromSnapshot: etcdserver_openWALFromSnapshot bootstrappedWAL__catchUpWithBackend types_ID__String_ptr zap_String zap_Uint64 zap_Logger__Info HardState__GetCommit HardState__GetTerm consistentIndex__SetRaftTerm
 etcdserver_bootstrapWALFromSnapshot+Torn: etcdserver_openWALFromSnapshot
-# (B1, 2026-12-04, option (A)) `bootstrapWalDirWriteable`, proved over `fileutil.IsDirWriteable.specWal` (the probe of a
-# WAL's directory, the WAL unlocked: `Proof/.../storage/wal/IsDirWriteableWal.lean`), the WAL Link's result, an `=` term
-etcdserver_bootstrapWalDirWriteable: =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteableWal~walSrvMr
+# (B1, 2026-12-04, option (A)) `bootstrapWalDirWriteable`, proved over the canonical `fileutil.IsDirWriteable.spec` (the
+# probe of a WAL's directory, the WAL unlocked, the WAL invariant lending the probe's steps: `Proof/.../storage/wal/
+# TouchLend.lean`, hNS H7 N2-os item 5 rev. 9), the WAL Link's result at every instance, an `=` term
+etcdserver_bootstrapWalDirWriteable: =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable
 etcdserver_bootClusterRowsR: ?
 etcdserver_bootClusterImageR: ?
 ConfState__String: ?

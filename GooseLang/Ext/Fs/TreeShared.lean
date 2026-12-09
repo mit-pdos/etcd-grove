@@ -174,6 +174,19 @@ theorem osNames_entsWrite (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : 
   ipureintro
   exact hh.2
 
+/-- (hNS H7, N2) A claim's names now are only its names. -/
+theorem osNames_restrictCur (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH)
+    (hE : ↑osShN ⊆ E) :
+    osSharedInv (L := L) R -∗ osNames (L := L) j N dq h ={E}=∗
+      osNames (L := L) j N dq h ∗ ⌜restrictN N h.cur = h.cur⌝ := by
+  iintro #Hsi H
+  imod osNames_hist' R j N dq h hE $$ Hsi H with ⟨H, %hh⟩
+  imodintro
+  iframe H
+  ipureintro
+  have := congrArg NamesH.cur hh.1
+  exact this
+
 /-- A claim under another key of the same names. -/
 theorem osNames_rekey (R : Roots) (j : Ino) (N N' : NameSet) (h : NamesH) (hN : N.Same N')
     (hE : ↑osShN ⊆ E) :
@@ -405,38 +418,39 @@ theorem wp_osRenameAbsentS (R : Roots) (d bs d' bt : GoString) (j j' : Ino) (N :
 
 /-- **`mkdir(2)`** of the free name `d/b`, by a call holding the whole call permission: the new
 directory `J` comes with a claim on all its names, empty, that no call begun before the `mkdir`
-can use (`hJ.next = x + 1`). -/
-theorem wp_osMkdirS (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH) (k s0 : Nat)
-    (hb : NameOk b) (hn : h.cur !! b = none) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E)
+can use (`hJ.next = x + 1`). The claim is on any names `N` holding `b` (hNS H7, N2-os item 1), its names
+after at `N` (`restrictN`). -/
+theorem wp_osMkdirS (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) (k s0 : Nat)
+    (hb : NameOk b) (hbN : N.Mem b) (hn : h.cur !! b = none) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E)
     (Φ : val → IProp GF) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
-      osNames (L := L) j (.only [b]) (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) 1 -∗
+      osNames (L := L) j N (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) 1 -∗
       (∀ e : w64, osCallPerm (L := L) (callKey R d) 1 -∗ osPathS (L := L) R d dq j -∗
-        ((⌜e ≠ 0⌝ ∗ osNames (L := L) j (.only [b]) (DFrac.own 1) h) ∨
+        ((⌜e ≠ 0⌝ ∗ osNames (L := L) j N (DFrac.own 1) h) ∨
          ∃ x J, osLogged (L := L) x (⟨.mkdir j b J, s0⟩ : LogEntry) ∗
-           osNames (L := L) j (.only [b]) (DFrac.own 1) (h.log x (⟨.mkdir j b J, s0⟩ : LogEntry) (<[b := .dir J]> h.cur)) ∗
+           osNames (L := L) j N (DFrac.own 1) (h.log x (⟨.mkdir j b J, s0⟩ : LogEntry) (restrictN N (<[b := .dir J]> h.cur))) ∗
            ∃ hJ, osNames (L := L) J (.except []) (DFrac.own 1) hJ ∗ ⌜hJ.cur = ∅ ∧ hJ.next = x + 1⌝) -∗
         Φ (#e)) -∗
       WP (ExternalOp fsExt.name "Mkdir" (Val (PairV (osTokV k) (#(child d b))))) @ s; E {{ Φ }} :=
-  wp_osMkdirS' R d b j dq h k s0 hb hn hE hE' Φ
+  wp_osMkdirS' R d b j N dq h k s0 hb hbN hn hE hE' Φ
 
 /-- **`mkdir(2)` under a guard**: `wp_osMkdirS` with a call holding `q` of the permission and the
 guard `t` (begun no later) the rest. -/
-theorem wp_osMkdirSG (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH)
-    (k s0 t sg : Nat) (pg : GoString) (q g : Qp) (hqg : q + g = 1) (hsg : sg ≤ s0) (hkg : callKey R pg = callKey R (child d b)) (hb : NameOk b)
+theorem wp_osMkdirSG (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH)
+    (k s0 t sg : Nat) (pg : GoString) (q g : Qp) (hqg : q + g = 1) (hsg : sg ≤ s0) (hkg : callKey R pg = callKey R (child d b)) (hb : NameOk b) (hbN : N.Mem b)
     (hn : h.cur !! b = none) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
-      osNames (L := L) j (.only [b]) (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) q -∗
+      osNames (L := L) j N (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) q -∗
       osGuardS (L := L) t sg pg g -∗
       (∀ e : w64, osCallPerm (L := L) (callKey R d) q -∗ osGuardS (L := L) t sg pg g -∗
         osPathS (L := L) R d dq j -∗
-        ((⌜e ≠ 0⌝ ∗ osNames (L := L) j (.only [b]) (DFrac.own 1) h) ∨
+        ((⌜e ≠ 0⌝ ∗ osNames (L := L) j N (DFrac.own 1) h) ∨
          ∃ x J, osLogged (L := L) x (⟨.mkdir j b J, s0⟩ : LogEntry) ∗
-           osNames (L := L) j (.only [b]) (DFrac.own 1) (h.log x (⟨.mkdir j b J, s0⟩ : LogEntry) (<[b := .dir J]> h.cur)) ∗
+           osNames (L := L) j N (DFrac.own 1) (h.log x (⟨.mkdir j b J, s0⟩ : LogEntry) (restrictN N (<[b := .dir J]> h.cur))) ∗
            ∃ hJ, osNames (L := L) J (.except []) (DFrac.own 1) hJ ∗ ⌜hJ.cur = ∅ ∧ hJ.next = x + 1⌝) -∗
         Φ (#e)) -∗
       WP (ExternalOp fsExt.name "Mkdir" (Val (PairV (osTokV k) (#(child d b))))) @ s; E {{ Φ }} :=
-  wp_osMkdirSG' R d b j dq h k s0 t sg pg q g hqg hsg hkg hb hn hE hE' Φ
+  wp_osMkdirSG' R d b j N dq h k s0 t sg pg q g hqg hsg hkg hb hbN hn hE hE' Φ
 
 /-- **`rmdir(2)`** of the directory `d/b` (inode `J`), empty (its whole claim, with no name), by a
 call holding the whole call permission. -/

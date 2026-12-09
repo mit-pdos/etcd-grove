@@ -397,13 +397,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem walNoSaveR_blankOff (h : WalH GF) (blank : Bool) : walNoSaveR h blank false ⊢ walNoSaveR h false false := by
   unfold walNoSaveR walNoSaveF0
   simp only [Bool.false_and, Bool.false_eq_true, ite_false]
-  iintro ⟨Hd, %i, %o, Hi, %hns, Hc, -⟩
-  iframe Hd
-  iexists i, o
-  iframe Hi Hc
-  isplitr
-  · ipureintro; exact hns
-  iright; iright; ipureintro; trivial
+  iintro ⟨Hd, (⟨%i, %o, Hi, %hns, Hc, -⟩ | ⟨-, Hl⟩)⟩
+  · iframe Hd
+    ileft
+    iexists i, o
+    iframe Hi Hc
+    isplitr
+    · ipureintro; exact hns
+    iright; iright; ipureintro; trivial
+  · iframe Hd
+    iright
+    iframe Hl
 
 /-- (hNS H7, F3; the lead's `dataKeepF_agree`) **The row's data claims are code's**, opened: given code's halves of
 the data and member directories' claims (`member`, `snap` naming `jm`, `js` in the view keeping every entry), its

@@ -4148,7 +4148,7 @@ theorem rafthttp.wp_NewRoundTripper :
 
 theorem wp_bootstrapWalDirWriteable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapWalDirWriteable.spec (GF := GF) (hG := hG) :=
-  bootstrapWalDirWriteable.wp_proof (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteableWal walSrvMr)
+  bootstrapWalDirWriteable.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable
 
 theorem wp_walMetaReadVarint :
     walMetaReadVarint.spec (GF := GF) (hG := hG) :=

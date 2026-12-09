@@ -173,6 +173,23 @@ theorem touchOut_tmpEnt (o : Option Node) :
     · ipureintro; intro J' hc; cases hc
     · unfold tmpEnt; iexact Ht
 
+/-- (hNS H7, N2-os item 5) What `IsDirWriteable.spec` gives back at `.touch` (`tmpEnt`): nothing, or its file
+whole. -/
+theorem tmpEnt_touchDisj (o : Option Node) :
+    tmpEnt (GF := GF) o ⊢ ⌜o = none⌝ ∨ ∃ i, ⌜o = some (.file i)⌝ ∗ trFile (GF := GF) i False := by
+  rcases o with _ | (i | J')
+  · iintro -
+    ileft; ipureintro; rfl
+  · unfold tmpEnt
+    iintro H
+    iright; iexists i
+    isplitr
+    · ipureintro; rfl
+    iexact H
+  · unfold tmpEnt
+    iintro H
+    icases H with ⟨⟩
+
 /-- A directory's claim merged from its `.only [b]` and `.except [b]` parts: each name's entry is the
 part's holding it. -/
 theorem merged_cur (hm hT hR : NamesH) (J : Ino) (b c : GoString)

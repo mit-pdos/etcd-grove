@@ -85,7 +85,9 @@ One entry per defect, newest first, in this format:
 
 - **Amendment (l): F1's encoding (n4b, 2026-12-08; decided).** The lend is `inv walLentN (P ∨ dghostVar γl
   (DFrac.own 1) ())`, with a `Unit` token in place of a cancelable invariant (no new camera; the deployment's functors
-  unchanged), and `walLentN := nroot .@ "srvKeep" .@ "walLent"`, disjoint from `srvKeepN`. Text (plan
+  unchanged), and `walLentN := nroot .@ "srvWalLent"`, disjoint from `srvKeepN`. (Corrected: first written
+  `nroot .@ "srvKeep" .@ "walLent"`, which is inside `↑srvKeepN`, so the lend could not be cancelled inside a slot
+  open; found by n4b before any Lean.) Text (plan
   `notes/n3/h7-composition-plan.md` §3):
   ```
   walLentI h γl := (∃ i o, walDirIsI h.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ walCleanI h.dir i))
@@ -95,6 +97,35 @@ One entry per defect, newest first, in this format:
     if e && blank then walNoSaveF1 h blank else (walNoSaveF0 h blank ∨ ∃ γl, walLentF h γl)
   ```
   - **Decision.** Approved, coordinator-E #84 7541023627.
+  - **Decision (namespace).** `walLentN := nroot .@ "srvWalLent"`, approved, coordinator-E #84 7541139073; with it
+    the premise `↑walLentN ⊆ E` on the proof-internal WAL crash lemmas (`walRow_fresh_crash`, `memberWal_crashLeft(R)`,
+    `memberAreas_crashLeftG(R)`; no theorem-A, `clusterStartDCC` or `TopLevelRobustness` statement reaches them,
+    `logs/h7/n4b/walk3.log`).
+- **Amendment (l2) = (o): the lent arm only at `blank = false` (n4b, 2026-12-09; decided).** Defect: with the
+  approved else-branch `walNoSaveF0 h blank ∨ ∃ γl, walLentF h γl`, a crash of a row lent at `blank = true` must give
+  `walNoSaveF h true` (the crash consumers `memberFirstCrashF0_law_holds`, `MemberFirstF0.lean:97`, and
+  `memberFirstCrashF0e_law_holds`, `MemberFirstF0e.lean:116`, through `walNoSaveR_F`), at the data row's same
+  `blank`; the lend's content (`∃ i o, walDirIsI ∗ ⌜noSave⌝ ∗ (⌜o = none⌝ ∨ walCleanI)`) gives `walNoSaveF0` only
+  through its arm `⌜blank = false⌝`, and at `blank = true` it needs `o.isSome ∗ walNamed`, which the lend does not keep
+  (and `Discard` falsifies). The plan never lends at `blank = true` (step 8 after F3's `blankOff`, step 12 after the
+  `e` flip, §4 R2). Proposed text (encoding, namespace and token unchanged):
+  ```
+  walNoSaveR h blank e := dirDurable h.r ∗
+    if e && blank then walNoSaveF1 h blank else (walNoSaveF0 h blank ∨ (⌜blank = false⌝ ∗ ∃ γl, walLentF h γl))
+  ```
+  `walRow_lend` takes `blank = false`. (Consequence line superseded below: `walNoSaveR_F` as a fancy update is
+  unprovable for the lent arm.)
+  - **Decision.** Approved as (o), coordinator-E #84 7541221981.
+  - **Correction of the consequences (lead decision, proof-internal; n4b, 2026-12-09).** The lend's content cannot be
+    taken out of `inv walLentN` at a crash (closing with the token needs `own 1`; the crash side holds the row's `½`),
+    so `walNoSaveR h blank e ={E}=∗ walNoSaveF h blank` is unprovable. Instead the WAL crash keep lemmas
+    (`walAbsent_crash_keep`, `walDiskAt_crash_clean_keep0`, `walNamed_crash_keep`) give the old resource back: the
+    crash opens the inv, applies them, closes with the old content. So: `walNoSaveF` gains the same lent arm
+    `(⌜blank = false⌝ ∗ ∃ γl, walLentF h γl)`; `walNoSaveR_F` stays a plain entailment; `memberFirst_walCrash` becomes a
+    fancy update with `↑walLentN ⊆ E`; the premise propagates to `memberWalArea_left`, `memberWal_crashLeft(R)` and
+    `memberAreas_crashLeftG(R)`. No reached statement moves: `walNoSaveF`, these lemmas and the `_law_holds` proofs are
+    reached by no statement of theorem A, `clusterStartDCC` or a `TopLevelRobustness` spec (`logs/h7/n4b/walk3.log`,
+    `walk4.log`, `walk5.log`); `walNoSaveF0` and `walNoSaveR` stay as approved.
 ## 2026-12-08: hNS H7 N8 rev. 8 (F2): `wal.Discard.spec`'s first update gives `walCleanI dir (ic+1)` (decided, coordinator-E #84 7533402654 (a))
 
 - **Spec.** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean:55-79`), `AU₁`.
@@ -593,6 +624,70 @@ One entry per defect, newest first, in this format:
   - (iii) "first `Save`" → "first `Save`/`SaveSnapshot`".
   - F5 cites `nonissues/etcd-wal-torn-tail-mid-sector.md` and `etcd-wal-torn-type-byte-unbootable.md`.
 - **Decision.** Pending coordinator-E's delta review.
+
+## 2026-12-08: hNS H7 N2-os item 3 rev. 9: `MkdirAll.specS` crash-aware at `.only [b]`, not at `N`
+
+- **Spec:** `os.MkdirAll.specS` (`Spec/os/MkdirAll.lean`), N2-os item 3 as approved in rev. 5 ("crash-aware and at `N`").
+- **Defect (scope):** under option (b) (#84 7505824086 item 2), `TouchDirAll.spec`'s `.absent` arm is only at
+  `N = .only [name]`, so `MkdirAll`'s only caller (`TouchDirAll`, via `CreateDirAll`) calls it at `.only [b]`. The
+  N-claim child `Lstat` (rev. 6's "either option" fixes) is needed only by a caller at `N ≠ .only [b]`; there is none.
+- **Before (rev. 5 text):** `osAUnc (osNames j N (own r) h) (fun o => mkOutN j N b h (own r) o ∗ mkNew o) Q`, `N.Mem b`,
+  no `mkNew` in the post.
+- **After:** `osNames j (.only [b]) (DFrac.own q) h ∗ osAUnc (osNames j (.only [b]) (DFrac.own r) h) (fun o =>
+  mkOutN j (.only [b]) b h (DFrac.own r) o ∗ mkNew o) Q` in the pre; the post `∃ o, ⌜err = nil → o.isSome⌝ ∗ Q o ∗
+  mkOutN j (.only [b]) b h (DFrac.own q) o` (no `mkNew`). `os.Mkdir.specS`/`specSnc` (item 2) are at `N` as approved.
+- **Evidence:** the H7 n2os helper (branch `nomode-n3-h7-n2os/2026-12-08`); `MkdirAll`'s failed-`Mkdir` arm lstats
+  `d/b` through the spine and a fraction of the `.only [b]` claim (`osPathS_child`), as before.
+- **Decision:** (e) accepted, coordinator-E #84 7533402654: rev. 5's name set N was never proved; generalize in place if a caller needs it.
+
+## 2026-12-08: hNS H7 N2-os item 5 rev. 9: `touchOk` admits no directory at `.touch`; `osNamesLend`'s step cannot carry a create
+
+- **Spec:** `touchOk` (`Proof/os/NamesLend.lean`), the steps `osNamesLend J N r (touchOk J) Ld` lends to the merged
+  `fileutil.IsDirWriteable.spec` (N2-os item 5, rev. 3-5).
+- **Defect 1 (too permissive):** `touchOk J h ent c` admits any `c` that agrees with `h.cur` off `.touch`, a directory
+  at `.touch` included. The WAL invariant, the lender `specWal`'s callers need, forbids a directory at any non-WAL
+  name of the WAL directory (`walOthers`: `tmpEnt (some (.dir _)) = False`), so it cannot lend such a step, and
+  `IsDirWriteable` never makes one (it writes and removes a file).
+- **Before:** `fun h ent c => (∀ s b, (ent s).op.Writes J b → b = go!".touch") ∧ ∀ b, b ≠ go!".touch" → c !! b = h.cur !! b`.
+- **After:** the same `∧ ∀ J', c !! go!".touch" ≠ some (.dir J')`.
+- **Decision:** (b), coordinator-E #84 7533990164.
+- **Defect 2 (found writing the proof, open):** `osNamesLend`'s step fixes the entry and the names before the step
+  (`∀ h ent c, … osAUnc (osNames j N (own r) h) (claimOut j N (own r) h ent c) …`, outcome `Option (Nat × Nat)`).
+  The probe's create, `os.WriteFile.specEmptySncN`, takes `osAUnc (osNames j N (own r) h) (crOutN j N b h (own r)) Q`,
+  whose outcome `Option (Nat × Nat × Ino)` carries the inode the step chooses (`crEnt j b i s`,
+  `<[b := .file i]> h.cur`): no `ent`, `c` fixed beforehand describes it, so the lender cannot be applied to the
+  create (the remove, `rmFileOutN`, is a `claimOut` with `logOut` beside it, and fits).
+- **Proposed change (defect 2):** quantify the lent step over its outcome, as `walTmp_osAUnc` does:
+  `□ ∀ (A : Type) (h : NamesH) (β : A → IProp GF) (hn : A → NamesH), ⌜∀ o, Ok h (hn o)⌝ -∗
+  (∀ o, β o -∗ osNames j N (own r) (hn o) ∗ β' o) -∗ Ld h -∗ osAUnc (osNames j N (own r) h) β (fun o => Ld (hn o) ∗ β' o)`
+  (`Ok` then a relation of histories), or a second clause for a create.
+- **Decision (defect 2):** (g) outcome-quantified osNamesLend, coordinator-E #84 7534089729.
+- **Defect 3 (found writing the WAL lender):** with (b)'s three conditions only, the WAL invariant cannot take a lent
+  step back: its crash argument (`brokenHist_pure` → `NonWalLog.crash` → `regionCrashed_cut`, `CutCommitPure.lean`)
+  needs the entry's call begun after the claim's last entry (`h.next ≤ e.start`), and one entry per step. The start is
+  the step's outcome (`crOutN`'s `⌜h.next ≤ s⌝`), so the caller cannot prove `⌜∀ o, Ok h (hn o)⌝` before the step.
+- **Change (defect 3):** (i) `Ok` checked at the commit, through the split: `⌜∀ o, β o ⊢ ⌜Ok h (hn o)⌝ ∗
+  osNames j N (own r) (hn o) ∗ β' o⌝` in place of the separate `⌜∀ o, Ok h (hn o)⌝`; (ii) `touchOk J h h' := h' = h ∨
+  ∃ x e c, h' = h.log x e c ∧ h.next ≤ e.start ∧ (writes only .touch) ∧ (cur agrees off .touch) ∧ (no directory at
+  .touch)`. A future multi-entry lender would need its own `Ok`, not a looser `touchOk`.
+- **Decision (defect 3):** (h), coordinator-E #84, reply to 7534329441.
+- **Defect 4 (found writing the WAL lender):** (h)'s `touchOk` gives `h.next ≤ e.start` but nothing on the log
+  index `x`. The WAL invariant keeps the claim coherent (`ClaimCoh`, `DirKeysOk`), and `claimCoh_log` needs
+  `h.next ≤ x` (the old entries below the new one: `ClaimCoh`'s `∀ xe ∈ ents, xe.1 < next`). The lender cannot get it
+  elsewhere: `osNames` carries no fact of its own, and `osNames_histCoh` opens `osSharedInv`, whose namespace `osShN`
+  is outside `osAuMask` (`osShN_sub_au`), so not openable inside the update. Both lent steps of `IsDirWriteable`
+  give it (`crOutN` and `rmFileOutN` carry `osLogged x (ent s)`, whose `⌜e.start ≤ x⌝` with `h.next ≤ s`).
+- **Change (defect 4):** `touchOk`'s log arm adds `e.start ≤ x` (`h.next ≤ e.start ∧ e.start ≤ x`).
+- **Decision (defect 4):** (i), coordinator-E #84, reply to 7534922225.
+- **Defect 5 (found writing the WAL lender, open):** the same coherence step, `claimCoh_log`, needs every name the
+  entry does not write unchanged (`∀ b, N.Mem b → ¬ e.op.Writes J b → c !! b = h.cur !! b`). `touchOk` gives that
+  only off `.touch` (`∀ b, b ≠ .touch → c !! b = h.cur !! b`): it admits an entry that does not write `.touch` and yet
+  changes what `.touch` names, after which the claim's history no longer explains its current names, and the WAL
+  invariant (`DirKeysOk`'s `ClaimCoh`) cannot be kept. Both lent steps write `.touch` (`crEnt`, `rmFileEnt`).
+- **Proposed change (defect 5):** replace the conjunct by `∀ b, ¬ e.op.Writes J b → c !! b = h.cur !! b` (with
+  "writes only `.touch`" it implies the old one; it is `claimCoh_log`'s premise).
+- **Decision (defect 5):** (j), approved by coordinator-E, #84 7541004325: the conjunct becomes
+  `∀ b, ¬ e.op.Writes J b → c !! b = h.cur !! b`.
 
 ## 2026-12-08: hNS H7 N2 B2: the slot's `.first` row keys `jd`/`jm` split at one name while `bootstrap` runs, merged back before it returns (proposed, after coordinator-E #84 7506347044 B; awaiting etcd-grove-03)
 
