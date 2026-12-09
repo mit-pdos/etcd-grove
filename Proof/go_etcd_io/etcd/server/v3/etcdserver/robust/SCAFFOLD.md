@@ -1296,11 +1296,6 @@ Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
 
 ## Follow-ups (not landing blockers)
 
-- **`DataAbs.snaps` (A-cone cleanup, D13 (1a), 2026-12-09):** since the recovery reads the image registry
-  (`dataRegAt`), `d.snaps` feeds only the data component's own invariants (`dataSnapsB`/`dataSnapsC`, `first`/`opened`'s
-  `d.snaps = ∅`, the crash outcomes' `d'.snaps = d.snaps`). Remove it with `DataAbs.snaps` (`Abs.lean`, theorem A's cone:
-  the coordinator's sketch first), or rewire it to the registry if M5's `SaveDBFrom` step needs it. Ledger "D13 (1a)".
-
 - **rafthttp API module (coordinator, 2026-12-09):** `SnapDirCrash`, `SnapDirSteps` and `SnapDirRaw` each
   `import all …rafthttp.Net` (allowed in `etc/import-all.txt`) to open the sealed `snapDirInvK`/`snapDirBody` for their
   crash and allocation facts. Converting the three to a rafthttp API module (`etc/api/rafthttp.txt`, the facts as
@@ -1308,13 +1303,19 @@ Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
 
 ### A-cone cleanup: one sketch when theorem A's cone is next opened (F12 or M5)
 
-Each item changes a definition in `robust/Abs.lean` (theorem A's cone), so none is done now; the list is kept here, in
+Each item changes a definition in theorem A's cone (`robust/Abs.lean`, or the keep slot's `SrvKeep.lean`), so none is
+done now; the list is kept here, in
 one place, to be taken as a single sketch to the coordinator (2026-12-09).
 
-- **Gap 4 (c): an unnamed blank WAL crashes to `.none`.** `walAbsCrash` (Abs.lean:51) maps `.made md H m` only to
-  `.made md (H.take j) j`. A crash after `wal.Create`'s rename but before its parent's fsync leaves `.made md [] 0`
-  with no durable name, which no Go reader tells from `.none`. Ruled (b) instead (`walExistF.law`'s false arm keeps
-  `w' = .none ∨ .made md [] 0`; `phaseOk` at `.unsaved` is the weaker obligation). (c) is the more honest abstraction.
+- **The abstract `.none` vs an unnamed or clean blank WAL on disk (gap 4 (c) and the lens corner, one question).**
+  Two sides. (1) `walAbsCrash` (Abs.lean:51) maps `.made md H m` only to `.made md (H.take j) j`: a crash after
+  `wal.Create`'s rename but before its parent's fsync leaves `.made md [] 0` with no durable name, which no Go reader
+  tells from `.none`. (2) The keep slot's `walNoSaveF0I` (SrvKeep.lean:77-80) has a third disjunct `⌜blank = false⌝`
+  with no name fact, so `walRep_crash` at `.none` (WalStoreCrash:120-160, `walDiskAt_crash_clean_keep0`) keeps a clean
+  blank WAL under abstract `.none`. Ruled meanwhile: gap 4 (b) (`walExistF.law`'s false arm keeps
+  `w' = .none ∨ .made md [] 0`; `phaseOk` at `.unsaved` is the weaker obligation) and lens option (a)
+  (`walUnsavedLensF.law` allows `w.fresh? = some .none`). One sketch: make `.none` mean "no WAL a reader sees" on both
+  sides; ledger entries "Gap 4" and the lens corner.
 - **W3: a `DbFresh.removing D` phase.** With `phaseOk k (.removing D) ↔ k unsaved`, `dataCarry`'s phase-blind
   `∀ k` clause holds across `removeBackendDurably`'s unlink-to-sync window with no custody. Ruled W1 instead (the
   generation's `walNoPendG` half lent to the data window, returned at the sync).
