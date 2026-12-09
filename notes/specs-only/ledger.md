@@ -29567,3 +29567,19 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   means past the first `Save`'s pending phase, whose `phaseOk` gives `dbLive`, `freshTie`'s stage). Named in SCAFFOLD.
   No definition reached by theorem A, `clusterStartDCC` or `member_crash_boot_R` changes (`etc/theorem-loc.py`, before
   and after). Decision: the coordinator's rulings on H7-dataB's sketch (2026-12-09), H7's approval of (2).
+### 2026-12-09 #92 H7-restcrash: (β′) the take token pins the boot floor (`dataTakeFree g x0`, halves of `γtk`)
+- **Spec:** `dataTakeFree`, `dataFloorT` (DataRep `section floorG`), `dataSnapTake` (DataRestartOpen), `dataRevTake`'s
+  `Rk` (BootRestartComp, proving-2's, applied by H7); no law text changes (`dataBootR.law`'s `RP.Dc` carries the token).
+- **Defect:** with the removal facts over the store's counter (`dataRmG c g j := walBornG ∗ lb c.γrm (j+1)`), the
+  revival's take must refute "j removed" from the store's counter `n ≤ x + 1`, i.e. needs the body's floor `x < j`; the
+  take's caller knows `idx D ≤ i < j` for its `D` but holds nothing that pins the body's `x` at the take ((α), the
+  abstract state's half, is inside the first open's output, which the spec hands only to the take's continuation).
+- **Change:** `γtk` holds `Option Nat × Nat` in halves: code's `dataTakeFree g x0 := dghostVar g.γtk (own ½) (none, x0)`
+  and, in `dataFloorT`'s untaken disjunct, the body's `dghostVar g.γtk (own ½) (none, x0) ∗ ⌜x ≤ x0⌝`. `dataBoot_born`
+  allocates it at the carry's floor (`x0 = x ≤ idx D`, exported). The take (inside the store's invariant, at
+  `⊤ ∖ ↑dataN`, `snapDir_takeQ_mask`) agrees the halves (`x ≤ x0 ≤ idx D ≤ i < j`, so `n ≤ j` refutes `j`'s removal),
+  raises `n` to `j + 1`, and discards both halves at `(some j, x0)` (the mark). Per-arm check (H7 lead, condition 1):
+  no step raises the floor before the take (every born-arm step passes `x` unchanged; the raise at the durable rename
+  comes after the take); the crash carries hold `dataFloorA` only, so each generation's `γtk` is fresh. First start:
+  its born arms need the body's half at `(none, 0)` from the (unproved) birth `moved → run` (an M5 item).
+- **Decision:** the H7 lead, (β′) approved 2026-12-09 at its level (coordinator informed); (α) and (β) refused.

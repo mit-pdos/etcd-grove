@@ -256,7 +256,7 @@ structure DataN where
   γf : GName
   /-- the consistent-index floor (`dbIdxLb`) -/
   γix : GName
-  /-- the snapshot images' removal counter (`cl.RmC j`, its lower bound at `j + 1`; MR11 item 5, (i) + F1, H7-restcrash
+  /-- the snapshot images' removal counter (`dataRmG`, its lower bound at `j + 1`; MR11 item 5, (i) + F1, H7-restcrash
   2026-12-09): allocated at the first start, held by the store's body with the floor (`dataFloorA`) -/
   γrm : GName
 
@@ -311,12 +311,11 @@ structure DataG where
 
 /-- **The client's parameters** (the member's, opaque to the component): its payload on the backend's two data (T10's
 image facts, today's `srvKBF k`), timeless as `BMode.crash` needs; the received images' certificate (today's
-`srvImageM γ`), the removal fact (today's `monoNatLbOwn γm (j + 1)`), and the consistent index of a backend's data
-(`metaIdxOf`). -/
+`srvImageM γ`), and the consistent index of a backend's data (`metaIdxOf`). (The removal fact is the component's own,
+`monoNatLbOwn c.γrm (j + 1)`, `dataRmG`: H7-restcrash 2026-12-09, (β′).) -/
 structure DataCl (GF : BundledGFunctors) where
   KBc : backend.Data → backend.Data → IProp GF
   imgC : w64 → backend.Data → IProp GF
-  RmC : w64 → IProp GF
   idx : backend.Data → Nat
   hKBt : ∀ Dl Dc, Timeless (KBc Dl Dc)
   /-- (D1, 2026-12-09) **The payload read at either of its data** (today's `srvKB_at`): what a crash keeps of the
@@ -894,14 +893,14 @@ def dataImgG (c : DataN) (cl : DataCl GF) (g : DataG) (i : w64) (D : backend.Dat
   iprop(walBornG g.γbn ∗ dataImg c cl i D)
 
 /-- ((a′)) The removal fact, guarded by the birth mark (a born client supplies it: `walBornG` is persistent). -/
-def dataRmG (cl : DataCl GF) (g : DataG) (i : w64) : IProp GF :=
-  iprop(walBornG g.γbn ∗ cl.RmC i)
+def dataRmG (c : DataN) (g : DataG) (i : w64) : IProp GF :=
+  iprop(walBornG g.γbn ∗ monoNatLbOwn c.γrm (uint.nat i + 1))
 
 /-- The snapshot directory's invariant at the token `γk` (`snapDirKeep`'s invariant, its token in the body), its images
 and removal facts guarded by the generation's birth mark ((a′)). -/
 def snapHandle (c : DataN) (cl : DataCl GF) (g : DataG) (γk : GName) : IProp GF :=
   iprop(∃ γl γh : GName,
-    inv snapDirN (snapDirInvK (config.snapDirOf c.dd) c.γd γk γl γh (dataImgG c cl g) (dataRmG cl g)))
+    inv snapDirN (snapDirInvK (config.snapDirOf c.dd) c.γd γk γl γh (dataImgG c cl g) (dataRmG c g)))
 
 instance snapHandle_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (γk : GName) :
     Persistent (snapHandle (GF := GF) c cl g γk) := by
@@ -1044,31 +1043,83 @@ theorem dataFloorA_lb (c : DataN) (x : Nat) : dataFloorA c x ⊢ dataFloorA c x 
   ihave #Hlb := monoNatLbOwn_get c.γix 1 x $$ Hx
   iframe Hx Hr Hlb
 
-/-- (gap (L)) **The generation's revival take, not yet made** (one-shot, `g.γtk` whole at `none`). -/
-def dataTakeFree (g : DataG) : IProp GF := dghostVar g.γtk (DFrac.own 1) (none : Option Nat)
+/-- (gap (L), (β′)) **The generation's revival take, not yet made, at the boot floor `x0`**: a half of `g.γtk` at
+`(none, x0)`. Code holds one half (from `dataBoot_born`), the body's floor (`dataFloorT`) the other, with its floor
+`x ≤ x0`: at the take, the halves' agreement bounds the body's floor by what code knows of `x0`. -/
+def dataTakeFree (g : DataG) (x0 : Nat) : IProp GF :=
+  dghostVar g.γtk (DFrac.own (1 : Qp).half) ((none, x0) : Option Nat × Nat)
 
-/-- (gap (L)) **The generation's revival take was made at `j`** (persistent: `g.γtk` discarded at `some j`). -/
-def dataTakeMark (g : DataG) (j : w64) : IProp GF := dghostVar g.γtk DFrac.discard (some (uint.nat j) : Option Nat)
+instance dataTakeFree_timeless (g : DataG) (x0 : Nat) : Timeless (dataTakeFree (GF := GF) g x0) := by
+  unfold dataTakeFree; infer_instance
+
+/-- (gap (L)) **The generation's revival take was made at `j`** (persistent: `g.γtk` discarded at `(some j, x0)`). -/
+def dataTakeMark (g : DataG) (j : w64) : IProp GF :=
+  iprop(∃ x0 : Nat, dghostVar g.γtk DFrac.discard ((some (uint.nat j), x0) : Option Nat × Nat))
 
 instance dataTakeMark_persistent (g : DataG) (j : w64) : Persistent (dataTakeMark (GF := GF) g j) := by
   unfold dataTakeMark; infer_instance
 
-/-- (gap (L), H7-restcrash 2026-12-09) **The born arms' floor**: `dataFloorA`'s, except that the removal counter may be
-past `x + 1`, at `j + 1`, once the generation's take is made at `j` (`dataTakeMark`): a revival's take raises the
-counter to `j + 1` (its removal fact) before its durable rename raises the floor to `j`. In that window a crash has no
-`dataFloorA` to carry (gap (L)); the crash law takes `gapL_revLost` for it (`dataFloorT_crash`). -/
+/-- (gap (L), H7-restcrash 2026-12-09; (β′)) **The born arms' floor**: `dataFloorA`'s, with the body's half of the take
+token at a boot floor `x0 ≥ x` while the take is not made; once the take is made at `j` (`dataTakeMark`), the removal
+counter may be past `x + 1`, at `j + 1`: a revival's take raises the counter to `j + 1` (its removal fact) before its
+durable rename raises the floor to `j`. In that window a crash has no `dataFloorA` to carry (gap (L)); the crash law
+takes `gapL_revLost` for it (`dataFloorT_crash`). -/
 def dataFloorT (c : DataN) (g : DataG) (x : Nat) : IProp GF :=
   iprop(monoNatAuthOwn c.γix 1 x ∗ ∃ n : Nat, monoNatAuthOwn c.γrm 1 n ∗
-    (⌜n ≤ x + 1⌝ ∨ ∃ j : w64, ⌜n = uint.nat j + 1⌝ ∗ dataTakeMark g j))
+    ((⌜n ≤ x + 1⌝ ∗ ∃ x0 : Nat, dataTakeFree g x0 ∗ ⌜x ≤ x0⌝) ∨
+      ∃ j : w64, ⌜n = uint.nat j + 1⌝ ∗ dataTakeMark g j))
 
 instance dataFloorT_timeless (c : DataN) (g : DataG) (x : Nat) : Timeless (dataFloorT (GF := GF) c g x) := by
-  unfold dataFloorT dataTakeMark; infer_instance
+  unfold dataFloorT dataTakeMark dataTakeFree; infer_instance
 
-/-- The strict floor is a born arm's. -/
-theorem dataFloorA_T (c : DataN) (g : DataG) (x : Nat) : dataFloorA (GF := GF) c x ⊢ dataFloorT (GF := GF) c g x := by
+/-- The strict floor, with the body's half of the take token at `x0 ≥ x`, is a born arm's. -/
+theorem dataFloorA_T (c : DataN) (g : DataG) (x x0 : Nat) (hx : x ≤ x0) :
+    dataFloorA (GF := GF) c x ∗ dataTakeFree (GF := GF) g x0 ⊢ dataFloorT (GF := GF) c g x := by
   unfold dataFloorA dataFloorT
-  iintro ⟨Hx, %n, Hn, %hn⟩
-  iframe Hx; iexists n; iframe Hn; ileft; ipureintro; exact hn
+  iintro ⟨⟨Hx, %n, Hn, %hn⟩, Ht⟩
+  iframe Hx; iexists n; iframe Hn; ileft
+  isplitr; · ipureintro; exact hn
+  iexists x0; iframe Ht; ipureintro; exact hx
+
+/-- (β′) **The take's opening of the floor**: with code's half of the take token at `x0`, the body's floor is untaken
+(a mark would disagree with the half), its token half at the same `x0`, and the removal counter at most `x0 + 1`. -/
+theorem dataFloorT_open (c : DataN) (g : DataG) (x x0 : Nat) :
+    dataFloorT (GF := GF) c g x ∗ dataTakeFree (GF := GF) g x0 ⊢
+      monoNatAuthOwn c.γix 1 x ∗ ⌜x ≤ x0⌝ ∗ (∃ n : Nat, monoNatAuthOwn c.γrm 1 n ∗ ⌜n ≤ x0 + 1⌝) ∗
+        dataTakeFree g x0 ∗ dataTakeFree g x0 := by
+  unfold dataFloorT
+  iintro ⟨⟨Hx, %n, Hn, Hor⟩, Ht⟩
+  icases Hor with (⟨%hn, %x1, Hb, %hx1⟩ | ⟨%j, %hj, Hm⟩)
+  · unfold dataTakeFree
+    icases dghostVar_agree g.γtk _ _ _ _ $$ Hb Ht with %hag
+    simp only [Prod.mk.injEq, true_and] at hag
+    subst hag
+    iframe Hx Hb Ht
+    isplitr; · ipureintro; exact hx1
+    iexists n; iframe Hn; ipureintro; omega
+  · unfold dataTakeMark dataTakeFree
+    icases Hm with ⟨%x1, Hm⟩
+    icases dghostVar_agree g.γtk _ _ _ _ $$ Hm Ht with %hag
+    simp at hag
+
+/-- (β′) **The take's closing of the floor**: both halves of the take token, the counter raised to `j + 1`, give the
+taken floor and the persistent mark. -/
+theorem dataFloorT_mark (c : DataN) (g : DataG) (x x0 : Nat) (j : w64) :
+    ⊢ monoNatAuthOwn (GF := GF) c.γix 1 x -∗ monoNatAuthOwn c.γrm 1 (uint.nat j + 1) -∗ dataTakeFree g x0 -∗
+      dataTakeFree g x0 ==∗ dataFloorT c g x ∗ dataTakeMark g j := by
+  iintro Hx Hn Ht1 Ht2
+  unfold dataTakeFree
+  imod dghostVar_update_halves (((some (uint.nat j)), x0) : Option Nat × Nat) g.γtk _ _ $$ Ht1 Ht2 with ⟨Ht1, Ht2⟩
+  imod dghostVar_persist g.γtk _ _ $$ Ht1 with #Hm
+  ihave #Hmk : iprop(dataTakeMark (GF := GF) g j) $$ []
+  · unfold dataTakeMark; iexists x0; iexact Hm
+  imodintro
+  isplitl [Hx Hn]
+  · unfold dataFloorT
+    iframe Hx; iexists (uint.nat j + 1); iframe Hn; iright; iexists j
+    isplitr; · ipureintro; rfl
+    iexact Hmk
+  iexact Hmk
 
 /-- **Gap (L)** (H7-restcrash 2026-12-09, ruled (ii′) by the coordinator; `SCAFFOLD.md`, M4 Bt-REV, OPEN):
 FALSE in reachable runs (crash between a revival's take and its durable rename); placeholder for (M′); never discharge.
@@ -1083,7 +1134,7 @@ theorem dataFloorT_crash (c : DataN) (g : DataG) (x : Nat) (hgap : gapL_revLost 
     dataFloorT (GF := GF) c g x ⊢ dataFloorA (GF := GF) c x := by
   unfold dataFloorT dataFloorA
   iintro ⟨Hx, %n, Hn, Hor⟩
-  icases Hor with (%hn | ⟨%j, %hj, #Hm⟩)
+  icases Hor with (⟨%hn, -⟩ | ⟨%j, %hj, #Hm⟩)
   · iframe Hx; iexists n; iframe Hn; ipureintro; exact hn
   · ihave #Hlb := hgap j $$ Hm
     icases monoNatLbOwn_valid c.γix 1 x (uint.nat j) $$ Hx Hlb with %hjx
@@ -1726,7 +1777,7 @@ def dataIdleBorn (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (o : Option 
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (jd J i0 : Ino) (D : backend.Data), ⌜(c.dd, jd) ∈ c.R ∧ o = some D⌝ ∗
     osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameW J i0 ∗ dataSnapCall L c ∗ dataBkLeft L i0 D ∗
-    snapCrash.snapDirRaw c.R (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC)
+    snapCrash.snapDirRaw c.R (config.snapDirOf c.dd) c.γd (dataImg c cl) (fun i : w64 => monoNatLbOwn c.γrm (uint.nat i + 1)))
 
 /-- **The data directory at rest after a crash, at the abstract state `d`** (2(a), the next generation's inputs):
 nothing pending; a fresh member's first-start leftovers, or a born member's image rows. -/

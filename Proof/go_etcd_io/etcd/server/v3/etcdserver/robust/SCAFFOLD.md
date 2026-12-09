@@ -157,6 +157,16 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   helper's `walBornG n`). Its docstring gives the discharge argument (born before the run: arm (ii) written first;
   born in the run: `Save` only after `newRaftNode`). Not yet a hypothesis of `I_comp_crash` (its premise's name is
   pending).
+- **M5 item: `dataBootR.law`'s `RP.Dc` carries `dataTakeFree g`** (gap (L), H7-restcrash, approved by the H7 lead
+  2026-12-09: the law's text unchanged). `dataBoot_born` hands the generation's one-shot take token to code in its post;
+  the M5 discharge of `dataBootR.law` must put it in its `Dc` instance (not drop it), since the revival's take
+  (`dataRevTake`/`dataSnapTake`) spends it to mark the take (`dataTakeMark`).
+- **M5/first-start item: the first generation's take token** ((β′), H7-restcrash 2026-12-09, accepted by the H7 lead).
+  The born arms' floor (`dataFloorT`) holds the body's half of `γtk` at `(none, x0)` with `x ≤ x0`. A restart's
+  `dataBoot_born` allocates it at the carry's floor; the first generation's `DataG` comes from the first boot
+  (`dataBootF`/`bootFirstS`, abstract), so its `γtk` must be allocated at `(none, 0)` (both halves) and the body's half
+  put in at the `moved → run` birth (unproved today; the pre-birth arms hold `dataFloorA` at `x = 0`); code's half is
+  then unused (a first start takes no snapshot).
 - **M5 item: the first `Save` establishes phaseOk's pending `D ≠ ∅`.** n2os's 2′, pending only. This is the
   server-side proof's obligation, from mvcc.New's and NewAuthStore's `ForceCommit` before raft.go:276, beside
   `compKBRows.law`. The other producer is `I_comp_first`'s boot path.
