@@ -8,6 +8,51 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-09: hNS H7 G-C1: `walNoSaveF0I`'s `walNamed` arm records the view named (decided, coordinator-E #84 7549400583, the fallback)
+
+- **Spec.** `walNoSaveF0` and `walNoSaveF0I` (`SrvKeep.lean:76-92`), the WAL row's second arm
+  `(⌜o.isSome ∧ blank = true⌝ ∗ walNamed h.dir i)`.
+- **Defect.** In case (C), when `Exist` answers `false`, the WAL row must be lent at `blank = false` (plan row 12;
+  `walNoSaveR_lend`, `WalRowLendR.lean:40`). `ExistFalseOk o` (`Exist.lean:35-36`) gives `o = none` or
+  `o = some d` with `d.named = false`, and nothing refutes the second arm against that.
+- **The proof-only lemma first tried is false.** `walNamed dir i ∗ walDirIsI dir i (some d) ⊢ ⌜d.named = true⌝`:
+  - A view only bounds the real WAL from below. `walDirIsI`'s `walOptLe o (M !! dir)` is `walDurLe`
+    (`GooseLang/Ext/AbsDisk/Specs.lean:178-196`), whose `named` conjunct runs one way (`d.named → d'.named`). The map
+    `M` is itself a lower bound of the real state (`walGhostI`'s `walMapLe G s.wal`, `Ghost.lean:2553-2557`).
+  - `Create` names only the real WAL: `wp_WalNamedLen` (`Specs.lean:1557-1563`) needs no program resource
+    (`Specs.lean:171-177`), so the view keeps `named = false`.
+  - `walNamed` is a fact of the real state (`walNamed_ghost`, `Ghost.lean:2857`).
+  - So the view `named = false` with the real WAL named, and `walNamed` held, is consistent with every invariant.
+- **Change (the approved fallback).** The arm becomes
+  `(⌜o.isSome ∧ blank = true ∧ ∀ d, o = some d → d.named = true⌝ ∗ walNamed h.dir i)`, in both `walNoSaveF0` and
+  `walNoSaveF0I`.
+  - New, proof-only (no axiom, no `sorry`): `WalFs.walDirIsI_raiseNamed`
+    (`Proof/go_etcd_io/etcd/server/v3/storage/wal/NamedRaise.lean`). With the WAL invariant open
+    (`↑walN ⊆ E`, `notCrashed`), `walNamed dir i ∗ walDirIsI dir i (some d)` becomes `walDirIsI dir i (some {d with
+    named := true})`: the program's map is set to the real one (`walGhostI_upd` at the same state) and the view's
+    other fields stay below it.
+- **Producers of the arm, and how each proves `⌜d.named⌝`.**
+  - The only fresh producer is dist's allocation, case (B): `wal_bootResLeftD_splitK`
+    (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/MemberSlotAlloc.lean`, the `(B)` arm). It raises
+    `walFilesRC_splitK`'s view (`BootLeft.lean:185-188`, which gives `walDiskAtI` and `walNamed` but no `named`) by
+    `walDirIsI_raiseNamed`, at the area's `walInv` (from `walAreaOk`), and allocates `γw` at the raised state.
+  - `memberFirst_walCrash` (`WalNoSaveCrash.lean:117-175`) does not produce the arm. It consumes it (and F1), and the
+    new generation's arm is made again by the allocation above.
+  - Every other lemma that opens the row (`WalRowLend`, `WalRowLendR`, `SrvKeepDbOff`, `SrvKeepFlip(E)`,
+    `E/BootFirstKWal`, `SrvKeepCreateEnd`) recloses the arm it opened, with its pure part as it was, or closes
+    another arm.
+- **The premises `splitK` gains.** These are proof-internal; no cone text changes:
+  - `(hE : ↑WalFs.walN ⊆ E)`;
+  - `notCrashed` in and out.
+  - `srvKeepFirst_alloc` passes both. `MemberCrashBoot` discharges them where it calls `srvKeepFirst_alloc`
+    (`MemberCrashBoot.lean`, the first-start arm, at the mask `⊤ ∖ memberGenN` of the generation slot's open; the new
+    `walN_sub_bootMask`), with the `notCrashed` that `wp_notCrashed_acc` gave at `NewServer`'s step (`:337-338`).
+- **Reach.** `walNoSaveF0I` is reached only from theorem A, DCC and `bootstrap.firstK.law`
+  (`logs/h7/n4b/walk-t4r4.log`: no `TopLevelRobustness` statement, no axiom). Expected fingerprints: tcb unchanged
+  (the approved 37 plus "gone urlHostOk"). The closures of A, DCC and firstK.law move.
+- **Decision.** Approved (coordinator-E #84 7549400583: the fallback, every producer proving it); noted as meeting
+  its condition (#84 7549709927).
+
 ## 2026-12-09: hNS H7 N8 rev. 9 (G-D2): `wal.Discard.spec`'s second update given the first's result (decided, coordinator-E #84 7549400583)
 
 - **Spec.** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean:57-80`): its pre's `AU₂`,
@@ -46,7 +91,7 @@ One entry per defect, newest first, in this format:
   F2′) are unchanged.
 - **Decision.** Approved (coordinator-E #84 7549400583).
 
-## 2026-12-09: hNS H7 N4 T4 rev. 4 (G-S7b, G-S13): the data row's state ghost `γdr` (decided, coordinator-E #84 7549400583)
+## 2026-12-09: hNS H7 N4 T4 rev. 4 (G-S7b, G-S13): the data row's state ghost `γdr`, with the `db` row's data (G3, G1) (decided, coordinator-E #84 7549400583, 7549709927)
 
 - **Spec.** `SrvKN` (`SrvKeep.lean:403-408`), `srvKeyF` (`:542-545`), `srvKeepAt`'s `.first` row (`:600-602`) and
   `srvFirstPend` (`:484`), `dataKeepF` (`:352-357`), `bootstrapContractK`'s pre (`FirstContractK.lean`, after the
@@ -113,7 +158,45 @@ One entry per defect, newest first, in this format:
     N8, B2's `DirCl` (which only gains an instance).
   - The plan's rows 1-3 (`notes/n3/h7-composition-plan.md`) now name the lend: the slot's half of `jd`/`jm`/`js`'s
     claim is lent through `osNamesLend` with code's `γdr` half as `Ld`.
-- **Decision.** Approved (coordinator-E #84 7549400583).
+- **Amendment (G3, G1 at a present `db`; coordinator-E #84 7549709927, option (i)).** The defect:
+  - Case (A) after a crash between steps 10 and 12 leaves `member/snap/db` (`dbOpenF`'s crash law gives `dbLeftK i
+    false`), and the restart allocates the row idle with that file.
+  - Step 10's `fileutil.Exist` then answers `true`, and `bootstrapBackend.spec`'s `D0`, fixed before the call
+    (`bootstrapBackend.lean:158`), must be the file's data, which code cannot pin.
+  - `existFree.law`/`existHolds.law` take the whole claim on the name, and code holds `½`.
+  - At the open's commit `openFileC hs db D0` needs `fileHoldsMDurC` (`ApiCrash.lean:369-374`), so the row's thread
+    part (`thrResS`). `dbKeepF`'s `(… ) ∨ True` cannot be refuted, and no first-start step takes the thread part.
+
+  Evidence: `logs/h7/n4b/composition-draft.md` §11. The change, in the same edit as `γdr`:
+  1. `γdr`'s state is `(jd, cd, ms, Dd)` (`Ino × DirCl × DataSub × bbolt.Data`). `dataKeepF` binds `Dd`, holds
+     `ghostVar γdr ½ (jd, cd, ms, Dd)` and passes `Dd` to `dataDbRow`. The contract's pre and `srvMemberDir`'s fresh arm
+     take `x : Ino × DirCl × DataSub × bbolt.Data`.
+  2. `dbIdle (blank : Bool) (D : bbolt.Data)`:
+     - `none ↦ ⌜D = ∅⌝`;
+     - a partial `init` (`initImgC`) at `D = ∅`;
+     - the database image at `D` itself (in place of its `∃ D`).
+  3. `dbKeepF (js hs n blank) (D : bbolt.Data)`: the thread part always held (`ghostVar γk ½ s ∗ thrResS s ∗ ⌜CsWf s⌝ ∗
+     dbIdle blank D s`, without `∨ True`). `dbKeepF_take`'s right arm goes.
+  4. `dataDbRow e ms n blank D γc γo γk`: its `dbKeepF` arm at `D`.
+  5. New law, proved from `os.Stat`'s specs (`os.Stat.wp_absentS` at any fraction, `os.Stat.wp_fileAnySW`) and
+     `fileutil.Exist.spec`, as `existNamed`, and linked through `_law_holds`: `bootstrapBackend.existHalf.law`, `Exist`
+     on a fraction of a claim holding the name's last component, whose `false` means the name is absent.
+  6. Step 10 instantiates `D0 := if hs.cur !! db = none then ∅ else Dd` and `xb := True`.
+
+  Options (ii) (lend the slot's half) and (iii) (`D0` existential in `bootstrapBackend.spec`) are rejected. (iii) does
+  not weaken theorem A (`D0` is not in `bootOkK`, `InvBoot.lean:373, 607-631`), but it does not remove the pin.
+  Reach: `dbIdle`/`dbKeepF`/`dataDbRow` are in the same cone as `dataKeepF` (A, DCC, firstK.law only). The new law,
+  `bootstrapBackend.spec` and `existFree.law` are reached by no root. Fingerprints: unchanged tcb (no axiom or `sorry`;
+  the law is proved).
+- **Added (n4b, found in the edit): `srvKPayEq` (`FirstContractK.lean:74-77`).**
+  - BEFORE: `… ∧ k.γw = kp.γw ∧ k.γk = kp.γk`.
+  - AFTER: `… ∧ k.γw = kp.γw ∧ k.γk = kp.γk ∧ k.γdr = kp.γdr`.
+  - Why: the contract's premise `∀ k, srvKPayEq k kp → ∀ ph, kr ph k` must hold at dist's
+    `kr := srvKeyF … γd γdr`, whose new conjunct `k.γdr = γdr` nothing else gives. This is the `γw` precedent: amendment
+    (α) added `k.γw = kp.γw` for the same reason.
+  - Reach: `bootstrapContractK`'s premise only (A, DCC, firstK.law). Decision: approved (coordinator-E #84 7549992486 →
+    7550025922, which also gives the standing OK for key-pinned ghosts' `srvKPayEq`/`srvKeyF` conjuncts and `srvKeepAt` ties).
+- **Decision.** Approved (coordinator-E #84 7549400583; the amendment #84 7549709927).
 
 ## 2026-12-09: hNS H7 N3 rev. 6 (G-S7): `dbDurOk` without `blank` (decided, coordinator-E #84 7548451827)
 

@@ -324,6 +324,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRestartBranch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistFree
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistHalf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistHolds
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistNamed
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapCluster
@@ -4198,6 +4199,10 @@ theorem wp_bootstrapWALFromSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt
 theorem wp_bootstrapWALFromSnapshotTorn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapWALFromSnapshot.specTorn (GF := GF) (hG := hG) :=
   bootstrapWALFromSnapshot.wp_proofTorn wp_openWALFromSnapshot
+
+theorem wp_bootstrapBackendExistHalf [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    bootstrapBackendExistHalf.spec (GF := GF) (hG := hG) :=
+  bootstrapBackendExistHalf.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
 
 theorem wp_bootstrapBackendExistNamed [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapBackendExistNamed.spec (GF := GF) (hG := hG) :=

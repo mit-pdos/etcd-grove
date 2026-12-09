@@ -77,15 +77,19 @@ def walNoSaveD (d : WalDur) : Prop :=
 def walNoSaveF0 (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
   iprop(∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗
     (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗ (⌜o = none ∧ blank = false⌝ ∨
-    (⌜o.isSome ∧ blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨ ⌜blank = false⌝))
+    (⌜o.isSome ∧ blank = true ∧ ∀ d, o = some d → d.named = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨
+    ⌜blank = false⌝))
 
 /-- (hNS H7, (d)+F1 amendment (α), 2026-12-09, coordinator-E #84 7542444690) `walNoSaveF0`'s body at the incarnation
-`i` and state `o` (the row's state ghost `γw` records them, `walNoSaveR`). -/
+`i` and state `o` (the row's state ghost `γw` records them, `walNoSaveR`). (hNS H7, G-C1; ledger "hNS H7 G-C1") Its
+`walNamed` arm records the state named (`d.named`): a view only bounds the real WAL from below, so `walNamed` alone does
+not refute `Exist`'s `false` on an unnamed view; dist's allocation raises the view (`WalFs.walDirIsI_raiseNamed`). -/
 def walNoSaveF0I (h : WalH GF) (blank : Bool) (i : Nat) (o : Option WalDur) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has
   iprop(WalFs.walDirIsI (W := h.W) h.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗
     (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗ (⌜o = none ∧ blank = false⌝ ∨
-    (⌜o.isSome ∧ blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨ ⌜blank = false⌝))
+    (⌜o.isSome ∧ blank = true ∧ ∀ d, o = some d → d.named = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨
+    ⌜blank = false⌝))
 
 theorem walNoSaveF0_iff (h : WalH GF) (blank : Bool) :
     walNoSaveF0 h blank ⊣⊢ ∃ i o, walNoSaveF0I h blank i o := by
@@ -212,6 +216,13 @@ def DirCl.hs : DirCl → List NamesH | .whole h => [h] | .split _ h1 h2 => [h1, 
 def DirCl.claims (_j : Ino) : DirCl → List (NameSet × NamesH)
   | .whole h => [(.except [], h)] | .split x h1 h2 => [(.only [x], h1), (.except [x], h2)]
 
+/-- (hNS H7, T4 rev. 4) For the data row's state ghost `γdr` (`dataKeepF`). -/
+instance DirCl.countable : Pos.Countable DirCl :=
+  .ofInjective (fun
+      | .whole h => Pos.Countable.encode ((0 : Nat), (default : GoString), h, h)
+      | .split x h1 h2 => Pos.Countable.encode ((1 : Nat), x, h1, h2))
+    (by rintro (⟨a⟩ | ⟨a, b, c⟩) (⟨d⟩ | ⟨d, e, f⟩) h <;> have h := Pos.encode_inj h <;> simp_all)
+
 /-- (B4 S9, 2026-12-04, `notes/etcd-crash-b4.md` §7 option (b)) **The data directory's claims below the directory
 `jd`**: the member directory `jm`'s claim and, below it, the snapshot directory `js`'s, each once the first start made
 the directory (a claim on a directory's names exists from its `Mkdir` on). (hNS H7, N2 B2) `jm`'s claims a `DirCl`
@@ -321,11 +332,12 @@ crash-aware form (`dbKeepF js hs n blank`, `DbKeep.lean`); nothing otherwise (fr
 crash-mode open's commit point and the `e` flip (`dbOpenF`, at the key's `γc`, `γo`). (T4 rev. 3, G-F2, coordinator-E
 #84 7547214090) The `dbKeepF` arm holds half of the backend file's one-shot `γk`, pending (code holds the other): the
 open's commit joins and shoots it (`dataDbRow_takeK`), and code's copy of the shot refutes the arm at the flip
-(`dataDbRow_openArm`). -/
-def dataDbRow (e : Bool) (ms : DataSub) (n : Nat) (blank : Bool) (γc γo γk : GName) : IProp GF :=
+(`dataDbRow_openArm`). (hNS H7, T4 rev. 4 (G3), coordinator-E #84 7549709927) The `dbKeepF` arm at the file's data
+`D`, which the data row's state ghost `γdr` records. -/
+def dataDbRow (e : Bool) (ms : DataSub) (n : Nat) (blank : Bool) (D : bbolt.Data) (γc γo γk : GName) : IProp GF :=
   match e, ms with
   | false, some (_, _, some (js, hs)) =>
-      iprop((⌜dbDurOk js hs n⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank ∗
+      iprop((⌜dbDurOk js hs n⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank D ∗
           -- (T4 rev. 3, G-F2, coordinator-E #84 7547214090) the backend file's one-shot pending: the open's commit
           -- shoots it, so the arm ends there
           dghostVar γk (DFrac.own (1 : Qp).half) (none : Option Ino)) ∨
@@ -348,13 +360,18 @@ halves (`crashRest_region'` takes a claim at any fraction). In `srvKeepAt`'s `.f
 file `member/snap/db` in the crash-aware form, moved out of the callee's `wal.bootResLeftK` (`snapLeftK`).
 (B4 S24) The sub-claims at `e` (`dataSubRow`): from the move on, the snapshot directory's claim without `db`.
 (hNS H7, N2 B2) The data and member directories' claims as `DirCl`s: whole, or split at one name while
-`bootstrap` runs (it merges them back before it returns). (hNS H7, N4 T4 rev. 2) At the slot key's one-shot `γc` and open token name `γo`, which the `db` row's `dbOpenF` holds. -/
-def dataKeepF (h : WalH GF) (dd : GoString) (blank e : Bool) (γc γo γk : GName) : IProp GF :=
+`bootstrap` runs (it merges them back before it returns). (hNS H7, N4 T4 rev. 2) At the slot key's one-shot `γc` and open token name `γo`, which the `db` row's `dbOpenF` holds.
+(hNS H7, N4 T4 rev. 4 (G-S7b, G-S13; G3), coordinator-E #84 7549400583, 7549709927) And half of the row's state
+ghost `γdr` at the row's state but the bound `n`, with the `db` row's data `Dd`: code holds the other half
+(`bootstrapContractK`'s pre), the lender state of every lent update on the data directory's claims, so that the row's
+claims agree with code's without `osSharedInv`. -/
+def dataKeepF (h : WalH GF) (dd : GoString) (blank e : Bool) (γc γo γk γdr : GName) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has
-  iprop(∃ (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat),
+  iprop(∃ (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : bbolt.Data),
     ⌜(dd, jd) ∈ h.R ∧ dd ≠ h.r ∧ cleanAbsPath dd ∧ dd.length < 4096 ∧ dataLeftH jd cd ms n blank⌝ ∗
     cd.own jd (1 : Qp).half ∗ dataSubRow e (1 : Qp).half ms ∗ osCommitLb n ∗
-    dataDbRow e ms n blank γc γo γk)
+    ghostVar γdr (1 : Qp).half (jd, cd, ms, Dd) ∗
+    dataDbRow e ms n blank Dd γc γo γk)
 
 end durDefs
 
@@ -406,6 +423,11 @@ structure SrvKN (GF : BundledGFunctors) where
   half in the row's `dbKeepF` arm, joined and shot at the open's inode `i0` by the open's commit, a copy in the slot's
   `e` arm), so that the flip refutes the `dbKeepF` arm and `Create`'s end finds the witness's `i0` code's -/
   γk : GName
+  /-- (hNS H7, T4 rev. 4 (G-S7b, G-S13; G3), coordinator-E #84 7549400583, 7549709927) the first start's data row's
+  state ghost: half in `dataKeepF` at the row's `(jd, cd, ms, Dd)`, half code's (`bootstrapContractK`'s pre,
+  `srvMemberDir`'s fresh arm); code's half is the lender state of every lent update on the data directory's claims
+  (`osNamesLend`'s `Ld`, N3's `osAUnc`), so the row's claims agree with code's without `osSharedInv` -/
+  γdr : GName
 
 end kn
 
@@ -481,7 +503,7 @@ recorded clean, the area facts): what a crash here needs to leave a first start'
 def srvFirstPend (k : SrvKN GF) (γd : GName) (dd : GoString) : IProp GF :=
   letI := k.h.ext; letI := k.h.semOk; letI := k.h.has
   iprop(dghostVar k.γi (DFrac.own (1 : Qp).half) false ∗ rnWalViewKF k.νk rnViewK0 true ∗
-    ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗ dataKeepF k.h dd true true k.γc k.γo k.γk ∗
+    ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗ dataKeepF k.h dd true true k.γc k.γo k.γk k.γdr ∗
     WalFs.dirDurable (W := k.h.W) k.h.r ∗ WalFs.walCleanI (W := k.h.W) k.h.dir k.h.γ.inc ∗
     ⌜WalFs.InArea k.h.r k.h.dir go!"wal" ∧ cleanAbsPath k.h.r ∧ k.h.Sio.path k.h.dir ∧ (k.h.r, k.h.jr) ∈ k.h.R⌝)
 
@@ -538,11 +560,12 @@ one `newRaftNode` allocates the durability at): dist fixes all three at the slot
 names the slot's witness after `bootstrap` (F3). (hNS H7, N4 T4 rev. 2, 2026-12-08) And the open's crashed-side token
 name `γo`, allocated with the slot. (hNS H7, (α), 2026-12-09) And the WAL row's state ghost `γw`. (hNS H7, (d)+F1
 amendments (u), (v″), 2026-12-09; coordinator-E #84 7543997377) And the backend file's one-shot `γk`, and the snapshot
-directory's map `γd` (the slot's: `srvKPayEq`'s caller's witness then has it). -/
+directory's map `γd` (the slot's: `srvKPayEq`'s caller's witness then has it). (hNS H7, T4 rev. 4) And the data row's
+state ghost `γdr`. -/
 def srvKeyF (ρ : ReqNames) (γ : SrvRaft) (γc γi γo : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames)
-    (γw γk γd : GName) :
+    (γw γk γd γdr : GName) :
     SrvKeepKey GF := fun _ k => k.ρo = ρ ∧ k.γ = γ ∧ k.γc = γc ∧ k.γi = γi ∧ k.γo = γo ∧ k.h.toWalA = a ∧
-      k.νk.sd = sd ∧ k.νk.x = x ∧ k.γw = γw ∧ k.γk = γk ∧ k.γd = γd
+      k.νk.sd = sd ∧ k.νk.x = x ∧ k.γw = γw ∧ k.γk = γk ∧ k.γd = γd ∧ k.γdr = γdr
 
 /-- **A restart's key**: the names the boot allocated from the image: the removal counter `γm` and the image's
 writer `ρo`. While the backend is closed and not yet opened (`.restart _ false`), its file is at the image's data
@@ -597,9 +620,11 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
             (∃ r : GName, k.γ = { γ with reg := r }) ∧ γ.snapLoc id = some k.γd⌝ ∗
         -- (hNS H7, N4 T4 rev. 2) the data row at the key's `γc`, `γo`
         -- (T4 rev. 3, G-F2) and at the key's `γk`
-        (∃ γc γo γk : GName, ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.γc = γc ∧ k.γo = γo ∧ k.γk = γk⌝ ∗
+        -- (hNS H7, T4 rev. 4) and at the key's `γdr`
+        (∃ γc γo γk γdr : GName, ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k →
+            k.γc = γc ∧ k.γo = γo ∧ k.γk = γk ∧ k.γdr = γdr⌝ ∗
           -- (hNS H7, (d)+F1 amendment (t), coordinator-E #84 7543997377) from the backend's move on, at `blank = true`
-          dataKeepF h dd (blank || e) e γc γo γk) ∗
+          dataKeepF h dd (blank || e) e γc γo γk γdr) ∗
         -- (hNS H4 (4b), 2026-12-08; G7 (A)) the key's witnesses are at this row's arm `x`
         raftState γ.cl id RaftState.init ∗
         (∃ x, nodeCrashTok γ.cl id x ∗ ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.νk.x = x⌝) ∗

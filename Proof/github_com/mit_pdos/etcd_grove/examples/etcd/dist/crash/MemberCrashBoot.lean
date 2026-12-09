@@ -56,6 +56,16 @@ namespace etcd_dist
 open Iris Iris.BI Iris.ProgramLogic Robustness Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcdstart
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
+/-- (hNS H7, G-C1) The WAL invariant's namespace is in the boot's mask (`srvKeepFirst_alloc`'s raise of the WAL
+row's view). -/
+theorem walN_sub_bootMask :
+    (↑WalFs.walN : CoPset) ⊆ ⊤ \ ↑memberCrash.memberGenN := by
+  unfold WalFs.walN memberCrash.memberGenN
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff]
+  exact ⟨CoPset.mem_full, fun h' => ndot_ne_disjoint nroot
+    (by decide : "walfs" ≠ "memberGenSlot") p ⟨hp, h'⟩⟩
+
 section lessorAlloc
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [GoLocalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [sem : go.Semantics]
@@ -377,9 +387,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               (fun a x γw => srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo a (fun _ => iprop(True)) x γw γbk γd)
               γc γo γbk (fun _ _ _ _ _ hk => ⟨hk.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.1, hk.2.2.1, hk.2.2.2.2.1,
                 hk.2.2.2.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.2.2.1, ⟨r, hk.2.1⟩, hk.2.2.2.2.2.2.2.2.2.2⟩)
-              Hsloc (⊤ \ ↑memberCrash.memberGenN))
-              $$ [Hlc2 Hwb Hrs Hv Hsdir Hγbkr]
-              with ⟨%x, %γph, %γt, %a, %γw, Hwbk, Hva, #Hkinv, Hph, Htkt, Hcw⟩
+              Hsloc (⊤ \ ↑memberCrash.memberGenN) walN_sub_bootMask)
+              $$ [Hlc2 Hnc Hwb Hrs Hv Hsdir Hγbkr]
+              with ⟨Hnc, %x, %γph, %γt, %a, %γw, Hwbk, Hva, #Hkinv, Hph, Htkt, Hcw⟩
             · iframe
             -- (B4 S8) the member's facts for the generation slot's booted arm (`memberSlotIds`)
             imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberCrash.memberGenN) idClusterN_sub_bootMask)

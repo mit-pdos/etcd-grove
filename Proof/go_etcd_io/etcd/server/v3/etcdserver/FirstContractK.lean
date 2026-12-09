@@ -70,10 +70,12 @@ area (the key `srvKeyF` pins it). (hNS H4 (4b), 2026-12-08; G7 (A)) And raft's a
 caller takes `kp.νk.x` the vacancy's arm, which `newRaftNode`'s allocation gives the names at the flip). (d6 (C),
 2026-12-08) And the payload's floors `γq`, `γpf`; (hNS H7, N4 T4 rev. 2, 2026-12-08) and the open's crashed-side
 token name `γo` (allocated with the slot); (hNS H7, (d)+F1 amendment (α), 2026-12-09) and the WAL row's state ghost
-`γw` (allocated with the slot); (hNS H7, (d)+F1 amendment (u)) and the backend file's one-shot `γk`. -/
+`γw` (allocated with the slot); (hNS H7, (d)+F1 amendment (u)) and the backend file's one-shot `γk`; (hNS H7, T4 rev. 4)
+and the data row's state ghost `γdr` (allocated with the slot). -/
 def srvKPayEq (k kp : SrvKN GF) : Prop :=
   k.γ = kp.γ ∧ k.ρo = kp.ρo ∧ k.νk.sd = kp.νk.sd ∧ k.νk.x = kp.νk.x ∧ k.γd = kp.γd ∧ k.γm = kp.γm ∧ k.γc = kp.γc ∧ k.γi = kp.γi ∧
-    k.γo = kp.γo ∧ k.h.toWalA = kp.h.toWalA ∧ k.γq = kp.γq ∧ k.γpf = kp.γpf ∧ k.γw = kp.γw ∧ k.γk = kp.γk
+    k.γo = kp.γo ∧ k.h.toWalA = kp.h.toWalA ∧ k.γq = kp.γq ∧ k.γpf = kp.γpf ∧ k.γw = kp.γw ∧ k.γk = kp.γk ∧
+    k.γdr = kp.γdr
 
 end witness
 
@@ -179,6 +181,9 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
         dghostVar kp.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗
         -- (hNS H7, (d)+F1 amendment (α), coordinator-E #84 7542444690) code's half of the WAL row's state ghost
         (∃ (i : Nat) (o : Option WalDur), ghostVar kp.γw (1 : Qp).half (WalRowSt.own i o)) ∗
+        -- (hNS H7, T4 rev. 4 (G-S7b, G-S13; G3), coordinator-E #84 7549400583, 7549709927) code's half of the data
+        -- row's state ghost
+        (∃ x : Fs.Ino × DirCl × DataSub × bbolt.Data, ghostVar kp.γdr (1 : Qp).half x) ∗
         -- (hNS H7, N4: `token γt`, F-N4-5 (a); allocated with the slot, N4 T4 rev. 2) the open's crashed-side token
         token γt ∗
         -- the crash-mode open: the payload's step law, the saved certificate predicate, the certificate law at every

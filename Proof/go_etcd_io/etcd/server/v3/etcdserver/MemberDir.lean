@@ -162,8 +162,9 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
       -- (hNS H7, (d)+F1 amendment (α), 2026-12-09) and the WAL row's state ghost `γw`, code's half of it
       -- (hNS H7, (d)+F1 amendments (u), (v″), coordinator-E #84 7543997377) and the backend file's one-shot `γk`,
       -- pending, and the snapshot map `γd`
-      iprop(∃ (γd γc γi γo : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames) (γw γk : GName),
-        ⌜kr = srvKeyF ρ γ γc γi γo a sd x γw γk γd ∧ γ.snapLoc id = some γd⌝ ∗
+      -- (hNS H7, T4 rev. 4, coordinator-E #84 7549400583, 7549709927) and the data row's state ghost `γdr`, code's half
+      iprop(∃ (γd γc γi γo : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames) (γw γk γdr : GName),
+        ⌜kr = srvKeyF ρ γ γc γi γo a sd x γw γk γd γdr ∧ γ.snapLoc id = some γd⌝ ∗
         -- (hNS H3, 2026-12-07) T3's one-shots, pending, their names the key's (allocated with the slot)
         dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ dghostVar γi (DFrac.own 1) false ∗
         -- (T4 rev. 3, G-F2, #84 7547214090) code's half of the backend file's one-shot (the slot's row holds the other)
@@ -171,6 +172,7 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
         -- (hNS H7, N4 T4 rev. 2, 2026-12-08) the backend open's crashed-side token, its name the key's (allocated
         -- with the slot; `bootstrapContractK`'s `token γt` at `γt = kp.γo`)
         token γo ∗ (∃ (i : Nat) (o : Option WalDur), ghostVar γw (1 : Qp).half (WalRowSt.own i o)) ∗
+        (∃ x : Fs.Ino × DirCl × DataSub × bbolt.Data, ghostVar γdr (1 : Qp).half x) ∗
         -- (hNS H7 (p′), coordinator-E #84 7542494279) the WAL area's rows at the key's area `a`
         ((walAreaFreshAK a (srvWalDirOf dd) ∗ dataAreaLeftK dd false) ∨
          (walAreaBlankAK a (srvWalDirOf dd) ∗ dataAreaLeftK dd true) ∨

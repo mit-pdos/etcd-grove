@@ -157,7 +157,7 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
         · ipureintro; exact himg I k hIk.1 hIk.2
         ileft
         isplitr
-        · ipureintro; exact hb.2
+        · ipureintro; exact hb.2.1
         iexact Hn'
       · icases WalFs.walDiskAt_crash_clean_keep0 h.W W' h.dir i d hd.1 $$ Hcs Hd Hcl with
           ⟨-, (⟨Ha, -⟩ | ⟨%I, %k, ⟨%hI, %hk⟩, Hd', #Hcl'⟩)⟩
