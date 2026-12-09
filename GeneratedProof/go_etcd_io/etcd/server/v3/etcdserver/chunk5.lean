@@ -124,6 +124,7 @@ noncomputable instance EtcdServer_typed_pointsto :
     "lessor" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"lessor" l) v.lessor' dq ∗
     "bemu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"bemu" l) v.bemu' dq ∗
     "be" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"be" l) v.be' dq ∗
+    "beClosed" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"beClosed" l) v.beClosed' dq ∗
     "beHooks" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"beHooks" l) v.beHooks' dq ∗
     "authStore" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"authStore" l) v.authStore' dq ∗
     "alarmStore" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"alarmStore" l) v.alarmStore' dq ∗
@@ -597,6 +598,22 @@ noncomputable instance EtcdServer_access_store_be (l : Loc) (v : go_etcd_io.etcd
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"be" l) v.be' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"be" l) be' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with be' := be' } : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance EtcdServer_access_load_beClosed (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"beClosed" l) v.beClosed' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"beClosed" l) v.beClosed' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance EtcdServer_access_store_beClosed (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (beClosed' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"beClosed" l) v.beClosed' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"beClosed" l) beClosed' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with beClosed' := beClosed' } : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
