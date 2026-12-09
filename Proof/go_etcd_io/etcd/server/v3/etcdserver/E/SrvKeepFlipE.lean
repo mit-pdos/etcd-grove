@@ -14,6 +14,7 @@ Defs tier: lemmas only.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.FileDur
 
 @[expose] public section
 
@@ -25,6 +26,175 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode Fs
+
+section restrict
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+/-! ### Restricting a claim's history at the flip: the crash shape and a name's crash outcome carry over -/
+
+/-- A history's entry after a crash depends on the kept entries writing that name only. -/
+theorem valAfter_congrK (h : NamesH) (j : Ino) (b : GoString) (K K' : Nat → Prop)
+    (hK : ∀ xe ∈ h.ents, xe.2.1.op.Writes j b → (K xe.1 ↔ K' xe.1)) :
+    h.valAfter j K b = h.valAfter j K' b := by
+  classical
+  unfold NamesH.valAfter
+  rw [List.filter_congr (q := fun xe => decide (K' xe.1 ∧ xe.2.1.op.Writes j b)) (fun xe hxe => by
+    by_cases hw : xe.2.1.op.Writes j b
+    · have := hK xe hxe hw
+      simp only [hw, and_true, decide_eq_decide]
+      exact this
+    · simp [hw])]
+
+/-- An entry writing a kept name is in the restriction, at its index. -/
+theorem restrict_ents_of (h : NamesH) (j : Ino) (M : NameSet) (xe : Nat × Fs.LogEntry × Ents) (hxe : xe ∈ h.ents)
+    (hw : ∃ b, M.Mem b ∧ xe.2.1.op.Writes j b) :
+    (xe.1, xe.2.1, restrictN M xe.2.2) ∈ (h.restrict j M).ents := by
+  classical
+  unfold NamesH.restrict
+  simp only [List.mem_map, List.mem_filter]
+  exact ⟨xe, ⟨hxe, decide_eq_true hw⟩, rfl⟩
+
+/-- The restriction's entries are the history's, at their indices. -/
+theorem restrict_ents_mem (h : NamesH) (j : Ino) (M : NameSet) (xe : Nat × Fs.LogEntry × Ents)
+    (hxe : xe ∈ (h.restrict j M).ents) :
+    ∃ xe0 ∈ h.ents, xe.1 = xe0.1 ∧ xe.2.1 = xe0.2.1 ∧ xe.2.2 = restrictN M xe0.2.2 := by
+  classical
+  unfold NamesH.restrict at hxe
+  simp only [List.mem_map, List.mem_filter] at hxe
+  obtain ⟨xe0, ⟨hm, -⟩, rfl⟩ := hxe
+  exact ⟨xe0, hm, rfl, rfl, rfl⟩
+
+/-- A restricted history reads its names as the history does. -/
+theorem valAfter_restrictIn (h : NamesH) (j : Ino) (M : NameSet) (K : Nat → Prop) (b : GoString)
+    (hb : M.Mem b) : (h.restrict j M).valAfter j K b = h.valAfter j K b := by
+  classical
+  unfold NamesH.valAfter NamesH.restrict
+  simp only [List.filter_map, Function.comp_def, List.filter_filter]
+  rw [List.filter_congr (q := fun xe => decide (K xe.1 ∧ xe.2.1.op.Writes j b))
+    (fun xe _ => by
+      by_cases hw : xe.2.1.op.Writes j b
+      · simp only [hw, and_true]
+        have hex : ∃ b, M.Mem b ∧ xe.2.1.op.Writes j b := ⟨b, hb, hw⟩
+        simp only [decide_eq_true hex, Bool.and_true]
+      · simp [hw])]
+  rw [List.getLast?_map]
+  cases (h.ents.filter (fun xe => decide (K xe.1 ∧ xe.2.1.op.Writes j b))).getLast? with
+  | none => simp [restrictN_lookup _ _ _ hb]
+  | some xe => simp [restrictN_lookup _ _ _ hb]
+
+/-- A restricted history has none of the other names. -/
+theorem valAfter_restrictOut (h : NamesH) (j : Ino) (M : NameSet) (K : Nat → Prop) (b : GoString)
+    (hb : ¬ M.Mem b) : (h.restrict j M).valAfter j K b = none := by
+  classical
+  unfold NamesH.valAfter
+  split
+  · rename_i xe hl
+    have hm := List.mem_of_getLast? hl
+    rw [List.mem_filter] at hm
+    obtain ⟨xe0, -, -, -, he⟩ := restrict_ents_mem h j M xe hm.1
+    rw [he]; exact restrictN_lookup_not _ _ _ hb
+  · simp only [NamesH.restrict]; exact restrictN_lookup_not _ _ _ hb
+
+/-- (T4 rev. 3, the flip) **A name's crash outcome carries to its restricted claim**. -/
+theorem crashLeaves_restrictIn {h : NamesH} {j : Ino} {b : GoString} {P : Option Node → Prop} {n : Nat}
+    (M : NameSet) (hb : M.Mem b) (hc : backend.CrashLeaves h j b P n) : backend.CrashLeaves (h.restrict j M) j b P n := by
+  classical
+  intro K hK
+  rw [valAfter_restrictIn h j M K b hb]
+  have e : h.valAfter j K b =
+      h.valAfter j (fun y => K y ∨ (y < n ∧ ∀ xe ∈ (h.restrict j M).ents, xe.1 ≠ y)) b := by
+    apply valAfter_congrK
+    intro xe hxe hw
+    have hr := restrict_ents_of h j M xe hxe ⟨b, hb, hw⟩
+    constructor
+    · exact fun hk => .inl hk
+    · rintro (hk | ⟨-, hne⟩)
+      · exact hk
+      · exact absurd rfl (hne (xe.1, xe.2.1, restrictN M xe.2.2) hr)
+  rw [e]
+  apply hc
+  intro xe hxe hlt
+  by_cases hex : ∃ xe' ∈ (h.restrict j M).ents, xe'.1 = xe.1
+  · obtain ⟨xe', hm, heq⟩ := hex
+    left; rw [← heq]; exact hK xe' hm (heq ▸ hlt)
+  · right; exact ⟨hlt, fun xe' hm heq => hex ⟨xe', hm, heq⟩⟩
+
+/-- (T4 rev. 3, the flip) **The data row's crash shape with the snapshot directory's claim restricted off `db`**: a
+crash keeping the restricted claims' entries reads every name as one keeping more of `hs`'s (its `db` entries), and
+`db` itself as absent. -/
+theorem dataLeftH_restrictDb (jd : Ino) (cd : DirCl) (jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH) (n : Nat)
+    (blank : Bool) (hH : dataLeftH jd cd (some (jm, cm, some (js, hs))) n blank) :
+    dataLeftH jd cd (some (jm, cm, some (js, hs.restrict js (.except [go!"db"])))) n blank := by
+  classical
+  intro K hK
+  generalize hhs' : hs.restrict js (.except [go!"db"]) = hs' at hK ⊢
+  let K' : Nat → Prop := fun y => K y ∨ (y < n ∧ ∀ c ∈ dataHs cd (some (jm, cm, some (js, hs'))), ∀ xe ∈ c.ents, xe.1 ≠ y)
+  have hKK : ∀ c ∈ dataHs cd (some (jm, cm, some (js, hs'))), ∀ xe ∈ c.ents, (K' xe.1 ↔ K xe.1) := by
+    intro c hc xe hxe
+    constructor
+    · rintro (hk | ⟨hlt, hne⟩)
+      · exact hk
+      · exact absurd rfl (hne c hc xe hxe)
+    · exact fun hk => .inl hk
+  have hP := hH K' (by
+    intro c hc y e E hin hy
+    by_cases hex : ∃ c' ∈ dataHs cd (some (jm, cm, some (js, hs'))), ∃ xe ∈ c'.ents, xe.1 = y
+    · obtain ⟨c', hc', xe, hxe, rfl⟩ := hex
+      exact .inl (hK c' hc' xe.1 xe.2.1 xe.2.2 hxe hy)
+    · exact .inr ⟨hy, fun c' hc' xe hxe heq => hex ⟨c', hc', xe, hxe, heq⟩⟩)
+  have hcd : ∀ c ∈ cd.hs, c ∈ dataHs cd (some (jm, cm, some (js, hs'))) := fun c hc => by simp [dataHs, hc]
+  have hcm : ∀ c ∈ cm.hs, c ∈ dataHs cd (some (jm, cm, some (js, hs'))) := fun c hc => by simp [dataHs, hc]
+  have hhs : hs' ∈ dataHs cd (some (jm, cm, some (js, hs'))) := by simp [dataHs]
+  have dirval : ∀ (j : Ino) (c : DirCl), (∀ h ∈ c.hs, h ∈ dataHs cd (some (jm, cm, some (js, hs')))) → c.val j K' = c.val j K := by
+    intro j c hc
+    funext b
+    cases c with
+    | whole h =>
+      exact valAfter_congrK h j b K' K (fun xe hxe _ => hKK h (hc h (by simp [DirCl.hs])) xe hxe)
+    | split x h1 h2 =>
+      simp only [DirCl.val]
+      split
+      · exact valAfter_congrK h1 j b K' K (fun xe hxe _ => hKK h1 (hc h1 (by simp [DirCl.hs])) xe hxe)
+      · exact valAfter_congrK h2 j b K' K (fun xe hxe _ => hKK h2 (hc h2 (by simp [DirCl.hs])) xe hxe)
+  have e1 := dirval jd cd hcd
+  have e2 := dirval jm cm hcm
+  have e3 : ∀ b, b ≠ go!"db" → hs.valAfter js K' b = hs'.valAfter js K b := by
+    intro b hb
+    have hmb : (NameSet.except [go!"db"]).Mem b := by simp [NameSet.Mem, hb]
+    rw [← hhs', valAfter_restrictIn hs js _ K b hmb]
+    apply valAfter_congrK
+    intro xe hxe hw
+    have hr := restrict_ents_of hs js _ xe hxe ⟨b, hmb, hw⟩
+    rw [hhs'] at hr
+    exact hKK hs' hhs (xe.1, xe.2.1, restrictN (.except [go!"db"]) xe.2.2) hr
+  have e4 : hs'.valAfter js K go!"db" = none := by
+    rw [← hhs']; exact valAfter_restrictOut hs js _ K _ (by simp [NameSet.Mem])
+  unfold dataLeftP at hP ⊢
+  rw [e1] at hP
+  obtain ⟨h1, h2, h3⟩ := hP
+  refine ⟨h1, h2, ?_⟩
+  rcases h3 with h3 | ⟨jm', cm', ss, hms, hmem, h4, h5, h6⟩
+  · exact .inl h3
+  · simp only [Option.some.injEq, Prod.mk.injEq] at hms
+    obtain ⟨rfl, rfl, rfl⟩ := hms
+    rw [e2] at h4 h5 h6
+    refine .inr ⟨_, _, some (js, hs'), rfl, hmem, h4, h5, ?_⟩
+    rcases h6 with h6 | ⟨js', hs0, hss, hsnap, h7, h8, h9, h10⟩
+    · exact .inl h6
+    · simp only [Option.some.injEq, Prod.mk.injEq] at hss
+      obtain ⟨rfl, rfl⟩ := hss
+      refine .inr ⟨_, hs', rfl, hsnap, ?_, ?_, .inl e4, ?_⟩
+      · intro b hb
+        by_cases hbd : b = go!"db"
+        · subst hbd; simp
+        · rw [← e3 b hbd] at hb; exact h7 b hb
+      · unfold touchP at h8 ⊢
+        rw [← e3 _ (by decide)]; exact h8
+      · intro b J' hm
+        by_cases hbd : b = go!"db"
+        · subst hbd; rw [e4]; simp
+        · rw [← e3 b hbd]; exact h10 b J' hm
+
+end restrict
 
 section shot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]

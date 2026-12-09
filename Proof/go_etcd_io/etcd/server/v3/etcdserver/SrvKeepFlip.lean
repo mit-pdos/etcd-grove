@@ -135,7 +135,7 @@ theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoStr
     imod later_exists_except0 $$ Hk0 with ⟨%k0, >%Hk0, Hsp, HKb, -, Htie⟩
     obtain ⟨hok0, hkey0, hk0h, -⟩ := Hk0
     have hx0 : k0.νk.x = x' := Hx' k0 _ hkey0
-    obtain ⟨hpc, hpo, -⟩ := Hpin k0 _ hkey0
+    obtain ⟨hpc, hpo, hpk⟩ := Hpin k0 _ hkey0
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := hkey0
     subst hk0h
     icases Htie with (⟨>%Hbl, >Hpend⟩ | ⟨>%Hbl, >#Hshot⟩)
@@ -192,7 +192,7 @@ theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoStr
       iright
       iunfold srvFirstPend
       simp only
-      rw [h4, hpc, hpo]
+      rw [h4, hpc, hpo, hpk]
       iframe Hγi Hwv Hγd Hdk Hdd Hcln
       ipureintro
       exact ⟨Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2.1⟩
