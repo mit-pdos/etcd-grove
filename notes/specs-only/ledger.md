@@ -257,6 +257,28 @@ One entry per defect, newest first, in this format:
   - Reach: `srvKeepAt`, `SrvKN`, `srvKeyF`, `srvKPayEq`, `bootstrapContractK`, `srvMemberDir` by theorem A,
     `clusterStartDCC` and `bootstrap.firstK.law` only; no axiom, no TopLevelRobustness spec (`logs/h7/n4b/walk14.log`).
   - Decision: approved (coordinator-E #84 7544528693).
+- **(S1) Step 12's callers: `bootstrapNewWAL.spec` and `bootstrapStorage.spec` over `wal.Create.specSrv`'s client**
+  (n4b, 2026-12-09; decided, coordinator-E #84 7545876412; packet `logs/h7/n4b/S1-packet.md`).
+  - Spec: `bootstrapNewWAL.spec`, `bootstrapStorage.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`).
+  - Defect: `bootstrap` reaches `wal.Create` only through `bootstrapStorage` → `bootstrapNewWAL`, whose specs fix
+    `specSrv`'s client inside `bootstrapNewWAL.wp_proof`: pre `bootFs.walPart` (the whole fresh area, disk fragment and
+    crash token), post `wal.bootOk` (`walOpenedH` + `walCrashTok`), `Q1 := walDiskAtI ∗ walCleanI`,
+    `Q2 := walHistH h [] true ∗ walCrashTok`. The crash-mode first start keeps the disk in the WAL lend's invariant and
+    gives `walHistH` to the keep slot (`srvKeepFirst_createEnd`), so its step 12 cannot be stated through either spec.
+  - Change: both specs generalized in place over `∀ (a : WalA GF) (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF)`
+    (after the `UnsafeNoFsync` premise; in `bootstrapStorage` only the `wl = nil` arm moves): pre
+    `bootFs.walPartK cfg a ∗ wal.createUs a bc.nodeID' cid Q1 Q2` in place of `bootFs.walPart cfg`, post
+    `wal.bootOkQ cfg bc.nodeID' cid bw.w' a Q2` in place of `wal.bootOk …`. New vocabulary (defs, `BootParts.lean`):
+    `bootFs.walPartK` (walPart at `walAreaFreshAK a`), `wal.createUs` (`specSrv`'s two updates, verbatim),
+    `wal.bootOkQ` (`∃ h, ⌜h.toWalA = a⌝ ∗ wal.bootOkL … h ∗ walAreaHeld a 1 ∗ Q2 h`); public laws
+    `bootFs.walPart_split` (the old `createSrv_pre`) and `wal.bootOkQ_plain`. Corollaries: `bootstrapNewWAL.spec_plain`
+    and `bootstrapStorage.spec_fresh` (the old texts verbatim; `bootstrap.wp_proof` and `wp_bootstrap` unchanged),
+    `bootstrapStorage.spec_restart` (`wl ≠ nil`; `bootstrapRestartBranch.lean`'s two uses), `spec_freshK` (step 12).
+  - Reach: neither spec is reached by any of the 202 roots (theorem A, `clusterStartDCC`, `bootstrap.firstK.law`,
+    `bootstrap.specDist`, every TopLevelRobustness spec, every axiom) at H7 `14990673fc` (`logs/h7/n4b/walk-s1b.log`).
+    Expected: no axiom fingerprint moves (the full `--check` exactly the approved 37 plus `gone http.urlHostOk`).
+  - Decision: approved as written (coordinator-E #84 7545876412), on the condition that the full tcb check after the
+    edit shows exactly that.
 ## 2026-12-08: hNS H7 N8 rev. 8 (F2): `wal.Discard.spec`'s first update gives `walCleanI dir (ic+1)` (decided, coordinator-E #84 7533402654 (a))
 
 - **Spec.** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean:55-79`), `AU₁`.
