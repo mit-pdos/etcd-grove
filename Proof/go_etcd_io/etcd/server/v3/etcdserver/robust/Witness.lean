@@ -12,7 +12,7 @@ case, which was proved over premises no born member can satisfy.
   `dataBirthCrash`'s `hk` with `dataBoot_born`'s `hdb`).
 - `dataBirth_boot`: `dataBirthCrash`'s output meets `dataBoot_born`'s premises (D7: the born carry's `dbLive`, which
   `dataBoot_born` reads to refute the torn `init`): a fresh member whose crash leaves its pending birth born boots its
-  data store at the next generation.
+  data store at the next generation (D8/D9: with code's share of `db`'s name and the store's view `dataView g (run false, J, i0)` tying it to the body's, `dataBoot_born`'s export).
 - `walAbsCrash_witness`: a WAL with an unsynced `Save` has both crash outcomes (unborn, born with its contents).
 
 Defs tier: no `wp_proof`.
@@ -110,7 +110,9 @@ theorem dataBirth_boot (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
       iprop(∃ (γt : GName) (g : DataG),
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d' ∗
         dataBorn c.γf ∗ (∃ x : Nat, monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
-        ([∗map] i ↦ _Ds ∈ d'.snaps, snapSaved c.γd i))) := by
+        ([∗map] i ↦ _Ds ∈ d'.snaps, snapSaved c.γd i) ∗
+        ∃ J i0 : Ino, dataView g (.run false, J, i0) ∗
+          onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
   iintro #Hsh Hidle Hcar Hfm
   -- the pure facts, read off the carry and the rows, which are then put back
