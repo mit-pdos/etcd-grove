@@ -111,6 +111,12 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   untouched). Exception to "one canonical spec per function", by E's ruling. **M5 exit criterion: `specCaseComp` is
   retired** (theorem A moves to the component custody and `specCase` is replaced or becomes it). Its exact text goes to
   E with M4's next merge request, before it is proved.
+- **M5 exit criterion: one canonical `NewServer` spec** (E, #84, approved by Upamanyu, 2026-12-09). At M5,
+  `NewServer.spec` over the components is the only spec, and `specCaseComp` is its case form. Every caller uses it:
+  dist, restart(N), auth, leaseN, putgetN, txnlinfaultsN, the k8s starts and `etcdstart`'s `Alloc*`. The 9 forms of
+  today (`spec`/`specCase`, `specG`, `specGAt`, `specGAtA`, `specR`, `specRAt`, `specC`, `specG_dist`) are deleted or
+  kept only as derived corollaries, and no new form goes in between. The caller checklist (one box per file) and any
+  form that cannot move, with its reason: pending (f2n7, read-only survey).
 - **Decision (d), approved by the coordinator (2026-12-09):** an image's rows are not in `memberInvR`'s born arm. The
   plan's `memberInv.imageFacts` had the same flaw. The rows are persistent, but they are about the crash's outcome
   (`D′`, `σ′`, `S′`) and the crashed generation's names (`ρo`, `γm`), not the birth's. They come per resource:

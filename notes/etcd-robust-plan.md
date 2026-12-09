@@ -535,6 +535,15 @@ Sizes are rough (lines of Lean, mostly moved or adapted), for one lead with help
 **M5. Theorem A closed for the first class.** (1)-(4) + `hServe` (its own track) into
 `etcdBootCOff_holds`; `etcd_robust` restricted to the first class. A one-member deployment with no
 workload is an instance and the natural intermediate check.
+- *Exit criteria* (#92/#84, 2026-12-09; the prototype's record is `Proof/go_etcd_io/etcd/server/v3/etcdserver/robust/SCAFFOLD.md`):
+  - **One canonical `NewServer` spec** (E, #84, approved by Upamanyu). `NewServer.spec` over the components is the
+    only spec, and `specCaseComp` is its case form. Every caller uses it: dist, restart(N), auth, leaseN, putgetN,
+    txnlinfaultsN, the k8s starts and `etcdstart`'s `Alloc*`. Today's forms (`spec`/`specCase`, `specG`, `specGAt`,
+    `specGAtA`, `specR`, `specRAt`, `specC`, `specG_dist`) are deleted or kept only as derived corollaries, and no new
+    form goes in between. The caller checklist and any form that cannot move, with its reason, are in `SCAFFOLD.md`.
+  - **`specCaseComp` retired** into that spec (F-C1 (ii)).
+  - **`compKBRows.law` discharged** by the running server, which keeps the data store's client payload's image facts
+    (decision (d)).
 
 **M6. The remaining classes.** Widen `imageOk`/`srvModeOk`: compaction progress, auth buckets, lease
 bucket and `pf`; the lease view's crash epoch; retire `Hexp` per #89. Start the graceful-restart part
