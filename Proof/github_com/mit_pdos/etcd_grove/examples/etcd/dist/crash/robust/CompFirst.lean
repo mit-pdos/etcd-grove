@@ -244,7 +244,7 @@ theorem compLife_alloc (L : GooseLocalGS GF) (cl : DataCl GF) (R : Fs.Roots) (rw
   isplitl [Hix]
   · iexists 0
     iframe Hix
-    ipureintro; intro D hD; simp [DataAbs.empty] at hD
+    ipureintro; exact ⟨fun D hD => by simp [DataAbs.empty] at hD, fun _ => Nat.zero_le _⟩
   iunfold dataSnapsC
   ileft
   iexists (∅ : GMap w64 backend.Data)
@@ -462,6 +462,7 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
           · rfl
           · intro md h; cases h
           · simp [phaseOk]
+        ihave Hrc := walRepCF_none P.cl.C DbFresh.absent a $$ Hrc
         iframe Hrc Hai Hw1 Hw2 Hdi Hdc Hdf
         isplitl [Hp Hkf Hw Hst Hcok Hrev Ht]
         · iunfold compRestF

@@ -192,7 +192,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   rw [hdb] at hD0
   cases hD0
   have hD : D ≠ ∅ := dbLive_ne hlive
-  have hxD := hx D hdb
+  have hxD := hx.1 D hdb
   ihave #Hxlb := monoNatLbOwn_get c.γix 1 x $$ Hx
   -- the closed file
   ihave Hf : iprop(bbolt.fileHoldsMDurS i0 D) $$ [Hbk]

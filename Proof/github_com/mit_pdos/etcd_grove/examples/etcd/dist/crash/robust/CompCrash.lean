@@ -586,7 +586,7 @@ theorem dataBodyAt_spine (L : GooseLocalGS GF) (c : Perennial.EtcdGrove.Robust.D
     · iexists jd, J
       isplitr; · ipureintro; exact hp.2.1
       iexact Hsp
-  | ropen =>
+  | ropen _ =>
     unfold dataBodyAt
     iintro ⟨%jd, %J, %i0, %Dl, %Dc, %x, %hp, Hb, Hx, #Hsp, Hr⟩
     isplitl [Hb Hx Hr]
@@ -681,7 +681,7 @@ theorem dataBodyAt_rootF (L : GooseLocalGS GF) (c : Perennial.EtcdGrove.Robust.D
     ipureintro; exact ⟨jd, hd.1⟩
   | moved => cases hph
   | run o => cases hph
-  | ropen => cases hph
+  | ropen _ => cases hph
   | ren j => cases hph
 
 /-- (D11, H7-d11 2026-12-09) **`compCrash_data` before the backend's move** (`.first`/`.opened`; the non-vacuity witness
