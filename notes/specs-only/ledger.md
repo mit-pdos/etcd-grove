@@ -26903,5 +26903,18 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   closes). Axioms whose statements mention `namesOnlyReq`/`namesOnlyOk`/`raftProto` (polarity at landing):
   `NewPeerHandler_dist.wp_proof`, `bootstrap.wp_proof_dist`, `etcdhttp.versionHandler.wp_proofRaft`,
   `etcdhttp.peerMemberPromoteHandler.ServeHTTP` (raft form), `goose_adequacy_start`.
-- **Decision.** Pending coordinator-E (#84). Open: whether `bootOk`'s new row is allowed under #92's pause
-  (`bootstrapContractK` states `bootOkK`).
+- **Revised (Phase A / Phase B, 2026-12-09, #84 7554076100).** Today's `NewServer` arms (`specG`, `specGAt`, `specGAtA`,
+  `specR`, `specC`) take `netHttpOk γn id` only; `peerAddrsOk γn` is in `rafthttp.memberNet` (`specCase`) alone. So:
+  - **Phase A (now):** `srvPeersOk cl cid tr` gains, in place of `srvPeerUrlsOk`, `srvPeerUrlsPlain cl := ∃ U,
+    membership.isRaftClusterU cl U ∗ ⌜∀ k us u, U k = some us → u ∈ us → types.plainPeerURL u⌝`, made in
+    `NewServer`/`NewServerR` from `#Hrcd` and the arms' `netDirOk dir`; `waitLeader`'s `nil` arm gains
+    `⌜∀ u ∈ urls, types.plainPeerURL u⌝`; `RenewHTTP.spec` stays an axiom, narrowed by the decided premise
+    `⌜∃ u, url = u ++ go!"/leases" ∧ types.plainPeerURL u⌝` (text 4); `promoteHTTPOk`, `namesOnlyReq` (POST-only form),
+    `raftProto`'s clause and the handler as above. Closes the `sorry`.
+  - **Phase B (deferred, after the one-triple):** `peerAddrsOk` reaches the request path through `memberNet`;
+    `srvPeersOk` takes the `γn` form (`srvPeerUrlsOk`), `waitLeader` gives `srvLeaderUrls`, `RenewHTTP.spec` takes
+    the protocol form and is proved over `ClientDo` (the axiom retired).
+- **Decision.** coordinator-E, #84 7554080062: (a) `bootOk`/`bootOkK`/`bootOkR`'s `#Hrcd` row yes, as a named exception to
+  #92's pause; (b) `namesOnlyReq`'s POST-only form; (c) step 1 as posted. #84 7554089587: Phase A now, Phase B after the
+  one-triple. Axiom texts (RenewHTTP's narrowing, the other four's polarity) to coordinator-E before the edit, then
+  Frans via 03; fingerprints on M6's list tagged "7(b) step 1" / "7(b)".
