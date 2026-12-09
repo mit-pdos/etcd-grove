@@ -20,6 +20,7 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | 8 `leaseCatchup` | the same with `Γ.kv.lm = .mono` and `Γ.ls` injective |
   | 9 `leaseExpiry` | the same at `.revocable` |
   | 10 `durable` | `durableShare eps` (N9a) |
+  | 11 `leaseTiming` | `∃ γ, ltOrchShare (fun _ => ltUpd γ kvEop) (fun _ => ltCtx γ ∗ ltLib γ ltInit) eps ns w.ops` (#90 P3) |
   | other | `True` |
 
 - `wlNodeShare w c addr eps`: client machine `c` of workload `w`, at `addr`, `eps` the members' client addresses
@@ -28,7 +29,8 @@ the boot's), under the net extension's registry `π` and the remote library's na
   cache's store of the writers' inputs, over the cache's extension of the KV state at a change list `γc`,
   `client/CacheStore.lean`; #84); `watch` `writerNodePre addr eps'` (the writer machine's share: `nodeWatchPre` without its
   machine-local and pure parts, `nodeWatchPre_of`); `auth` `authNodePre addr eps` (`client/AuthShares.lean`, at the endpoints unrotated, as
-  `NodeMain` hands them to `principalOp`; F7 S13, linked by `wp_NodeMainAuth`); other kinds `True` (they have no client machine: `NodeMain` returns).
+  `NodeMain` hands them to `principalOp`; F7 S13, linked by `wp_NodeMainAuth`); `leaseTiming`
+  `∃ γ, ltNodePreG (fun _ => ltUpd γ kvEop) addr eps'` (#90 P3); other kinds `True` (they have no client machine: `NodeMain` returns).
 - `orchShareF d j`, `nodeShareF d n`: those at the arguments the dispatch computes from the deployment (as M1's
   `orchShare`/`nodeShare`, `client/KvDefs.lean`), with their `_eq` laws.
 
@@ -51,6 +53,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Aut
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Orch
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Node
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.LtInv
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.StartDefs
 
 @[expose] public section
 
@@ -76,11 +80,12 @@ variable [GooseExts]
 /-- **What the dispatch needs of a workload** beyond its share, from a well-formed deployment
 (`wellFormed_wlPure`): its client machines fewer than `2 ^ 31` (`NodeMain`'s `Rotate`); watch's and cache's
 operation counts (`RunWatch`, `RunCache`: `len(nodes) * nops` within `int`); durable's client count not negative
-(`RunDurable`). -/
+(`RunDurable`); leaseTiming's operation count (`RunLeaseTiming.specSvc`: `len(nodes) * ops < 2 ^ 60`). -/
 def wlPure (w : Workload) : Prop :=
   0 ≤ sint.Z w.goNodeCount ∧ sint.Z w.goNodeCount < 2 ^ 31 ∧
   ((w.kind = W64 1 ∨ w.kind = W64 2) → 0 ≤ sint.Z w.ops ∧ sint.Z w.clients * sint.Z w.ops < 2 ^ 62) ∧
-  (w.kind = W64 10 → 0 ≤ sint.Z w.clients)
+  (w.kind = W64 10 → 0 ≤ sint.Z w.clients) ∧
+  (w.kind = W64 11 → 0 ≤ sint.Z w.ops ∧ sint.Z w.goNodeCount * sint.Z w.ops < 2 ^ 60)
 
 /-- **A well-formed deployment's workloads** satisfy `wlPure`: from their typed encodings and `BoundsOk`. -/
 theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (hm : w ∈ d.workloads) :
@@ -95,32 +100,32 @@ theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (h
     obtain ⟨hk, hc, ho⟩ := henc
     simp only [typed.Workload.BoundsOk] at hbw
     have hn : w.goNodeCount = w.clients := by simp [Workload.goNodeCount, hk]
-    refine ⟨by rw [hn]; omega, by rw [hn]; omega, fun h => ?_, fun h => ?_⟩
+    refine ⟨by rw [hn]; omega, by rw [hn]; omega, fun h => ?_, fun h => ?_, fun h => by rw [hk] at h; exact absurd h (by decide)⟩
     · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
     · rw [hk] at h; exact absurd h (by decide)
   | watch c o =>
     obtain ⟨hk, hc, ho⟩ := henc
     simp only [typed.Workload.BoundsOk] at hbw
     have hn : w.goNodeCount = w.clients := by simp [Workload.goNodeCount, hk]
-    refine ⟨by rw [hn]; omega, by rw [hn]; omega, fun _ => ⟨by omega, ?_⟩, fun h => ?_⟩
+    refine ⟨by rw [hn]; omega, by rw [hn]; omega, fun _ => ⟨by omega, ?_⟩, fun h => ?_, fun h => by rw [hk] at h; exact absurd h (by decide)⟩
     · rw [hc, ho]; exact_mod_cast hbw.2
     · rw [hk] at h; exact absurd h (by decide)
   | cache c o =>
     obtain ⟨hk, hc, ho⟩ := henc
     simp only [typed.Workload.BoundsOk] at hbw
     have hn : w.goNodeCount = w.clients := by simp [Workload.goNodeCount, hk]
-    refine ⟨by rw [hn]; omega, by rw [hn]; omega, fun _ => ⟨by omega, ?_⟩, fun h => ?_⟩
+    refine ⟨by rw [hn]; omega, by rw [hn]; omega, fun _ => ⟨by omega, ?_⟩, fun h => ?_, fun h => by rw [hk] at h; exact absurd h (by decide)⟩
     · rw [hc, ho]; exact_mod_cast hbw.2
     · rw [hk] at h; exact absurd h (by decide)
   | durable c =>
     obtain ⟨hk, hc⟩ := henc
     have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
-    refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun _ => by omega⟩
+    refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun _ => by omega, fun h => by rw [hk] at h; exact absurd h (by decide)⟩
     rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
   | auth =>
     have hk : w.kind = W64 5 := henc
     have hn : w.goNodeCount = W64 4 := by simp [Workload.goNodeCount, hk]
-    refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
+    refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_, fun h => by rw [hk] at h; exact absurd h (by decide)⟩
     · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
     · rw [hk] at h; exact absurd h (by decide)
   | leaseTiming c n o m =>
@@ -129,14 +134,15 @@ theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (h
     have hn : w.goNodeCount = w.clients + w.writers := by simp [Workload.goNodeCount, hk]
     have hs : sint.Z (w.clients + w.writers) = sint.Z w.clients + sint.Z w.writers := by
       have := hbw.1; have := hbw.2.1; word
-    refine ⟨by rw [hn, hs]; omega, by rw [hn, hs]; omega, fun h => ?_, fun h => ?_⟩
+    refine ⟨by rw [hn, hs]; omega, by rw [hn, hs]; omega, fun h => ?_, fun h => ?_, fun _ => ⟨by omega, ?_⟩⟩
     · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
     · rw [hk] at h; exact absurd h (by decide)
+    · rw [hn, hs, hc, hn', ho]; exact_mod_cast hbw.2.2.1
   | _ =>
     have hk := henc
     simp only [typed.Workload.Encodes] at hk
     have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
-    refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
+    refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_, fun h => by rw [hk] at h; exact absurd h (by decide)⟩
     · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
     · rw [hk] at h; exact absurd h (by decide)
 
@@ -178,6 +184,34 @@ theorem rotateL_plain {d : Deployment} (Hd : d.WellFormed) (c : Nat) :
   plainEndpoints_rotateL (members_plain Hd) c
 
 end pure
+
+/-! ## leaseTiming's masks -/
+
+/-- The pending-writes invariant's namespace is apart from the KV commit's (`kvEop`). -/
+theorem ltN_kvEop : (↑EtcdGrove.leasetiming.ltN : CoPset) ⊆ ⊤ \ kvEop := by
+  intro p hp
+  change p ∈ (↑(nroot.@"ltPend") : CoPset) at hp
+  simp only [kvEop, CoPset.in_diff, CoPset.in_union, not_or]
+  refine ⟨CoPset.mem_full, ?_, ?_⟩
+  · intro h
+    exact ndot_ne_disjoint nroot (show "ltPend" ≠ "raft_commit" by decide) p ⟨hp, h⟩
+  · intro h
+    exact ndot_ne_disjoint nroot (show "ltPend" ≠ "server_kv" by decide) p ⟨hp, h⟩
+
+/-- lintest's namespace is apart from the KV commit's and the pending-writes invariant's. -/
+theorem lintestN_ltEop :
+    (↑lintest.lintestN : CoPset) ⊆ ⊤ \ (kvEop ∪ ↑EtcdGrove.leasetiming.ltN) := by
+  intro p hp
+  change p ∈ (↑(nroot.@"lintest") : CoPset) at hp
+  simp only [kvEop, CoPset.in_diff, CoPset.in_union, not_or]
+  refine ⟨CoPset.mem_full, ⟨?_, ?_⟩, ?_⟩
+  · intro h
+    exact ndot_ne_disjoint nroot (show "lintest" ≠ "raft_commit" by decide) p ⟨hp, h⟩
+  · intro h
+    exact ndot_ne_disjoint nroot (show "lintest" ≠ "server_kv" by decide) p ⟨hp, h⟩
+  · intro h
+    change p ∈ (↑(nroot.@"ltPend") : CoPset) at h
+    exact ndot_ne_disjoint nroot (show "lintest" ≠ "ltPend" by decide) p ⟨hp, h⟩
 
 /-! ## The shares -/
 
@@ -222,6 +256,11 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   else if w.kind = W64 9 then
     leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps
   else if w.kind = W64 10 then durableShare (Gg := Gg) eps
+  else if w.kind = W64 11 then
+    iprop(∃ γ : EtcdGrove.leasetiming.LtNames, EtcdGrove.leasetiming.ltOrchShare (Gg := Gg)
+      (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ kvEop)
+      (fun _ => iprop(EtcdGrove.leasetiming.ltCtx (Gg := Gg) γ ∗
+        EtcdGrove.leasetiming.ltLib (Gg := Gg) γ github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ltInit)) eps ns w.ops)
   else iprop(True)
 
 /-- **Client machine `c`'s share in workload `w`** (see the file header), at the members' client addresses `eps`
@@ -234,6 +273,9 @@ def wlNodeShare (w : Workload) (c : w64) (addr : GoString) (eps : List GoString)
   else if w.kind = W64 2 then
     iprop(∃ γc : GName, kvNodePreT (Gg := Gg) cacheG (cacheT γc) c addr (rotateL eps (sint.nat c)))
   else if w.kind = W64 5 then authNodePre (Gg := Gg) addr eps
+  else if w.kind = W64 11 then
+    iprop(∃ γ : EtcdGrove.leasetiming.LtNames, EtcdGrove.leasetiming.ltNodePreG (Gg := Gg)
+      (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ kvEop) addr (rotateL eps (sint.nat c)))
   else iprop(True)
 
 /-! ### The arms (each a law, so that no caller unfolds the chain) -/
@@ -281,15 +323,19 @@ theorem wlShare_leaseExpiry (h : w.kind = W64 9) :
 theorem wlShare_durable (h : w.kind = W64 10) : wlShare (Gg := Gg) w eps ns = durableShare (Gg := Gg) eps := by
   unfold wlShare; rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
-/-- **`leaseTiming`'s orchestrator share: none yet** (kind 11; its proof, `notes/lease-timing-scw-proof.md`,
-will give it one). -/
-theorem wlShare_leaseTiming (h : w.kind = W64 11) : wlShare (Gg := Gg) w eps ns = iprop(True) := by
+/-- **`leaseTiming`'s orchestrator share** (kind 11, #90 P3): the start's view and the pending-writes invariant
+`ltCtx γ` with lintest's library state at the model's start. -/
+theorem wlShare_leaseTiming (h : w.kind = W64 11) : wlShare (Gg := Gg) w eps ns =
+    iprop(∃ γ : EtcdGrove.leasetiming.LtNames, EtcdGrove.leasetiming.ltOrchShare (Gg := Gg)
+      (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ kvEop)
+      (fun _ => iprop(EtcdGrove.leasetiming.ltCtx (Gg := Gg) γ ∗
+        EtcdGrove.leasetiming.ltLib (Gg := Gg) γ github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ltInit)) eps ns w.ops) := by
   unfold wlShare
-  rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide)]
+  rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
 theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = iprop(True) := by
   unfold wlShare
-  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide))]
+  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide))]
 
 variable {c : w64} {addr : GoString}
 
@@ -313,9 +359,17 @@ theorem wlNodeShare_auth (h : w.kind = W64 5) :
   unfold wlNodeShare
   rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
+theorem wlNodeShare_leaseTiming (h : w.kind = W64 11) :
+    wlNodeShare (Gg := Gg) w c addr eps =
+      iprop(∃ γ : EtcdGrove.leasetiming.LtNames, EtcdGrove.leasetiming.ltNodePreG (Gg := Gg)
+        (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ kvEop) addr (rotateL eps (sint.nat c))) := by
+  unfold wlNodeShare
+  rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide),
+    if_neg (by rw [h]; decide), if_pos h]
+
 theorem wlNodeShare_other (h0 : w.kind ≠ W64 0) (h1 : w.kind ≠ W64 1) (h2 : w.kind ≠ W64 2)
-    (h5 : w.kind ≠ W64 5) : wlNodeShare (Gg := Gg) w c addr eps = iprop(True) := by
-  unfold wlNodeShare; rw [if_neg h0, if_neg h1, if_neg h2, if_neg h5]
+    (h5 : w.kind ≠ W64 5) (h11 : w.kind ≠ W64 11) : wlNodeShare (Gg := Gg) w c addr eps = iprop(True) := by
+  unfold wlNodeShare; rw [if_neg h0, if_neg h1, if_neg h2, if_neg h5, if_neg h11]
 
 end arms
 

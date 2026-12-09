@@ -29666,3 +29666,23 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision.** Accepted: Upamanyu, relayed by coordinator-E (#90 7543894695, 2026-12-09: "S3's `ReadingCond`
   tightens from `mono < 2^62` to `mono < 2^60` ... the text exactly as in your post"). No `--update` of the
   fingerprints before M6's single review.
+
+## 2026-12-09: lease-timing's kind 11 gets its shares; `RunLeaseTiming.spec` retired for `specSvc` (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `wlShare`/`wlNodeShare` (kind 11, `client/Shares.lean`), `wlNodeShare_other` (premise `kind ≠ 11`),
+  `wlShare_leaseTiming` (its right side), `wlPure` (a kind-11 conjunct), `MainReady.wp_proof`'s callees (`hLT :
+  RunLeaseTiming.spec` → `RunLeaseTiming.specSvc`, and `Do.spec_svc` at leasetiming's `Input`/`Output`); the interim
+  `RunLeaseTiming.spec` (`Spec/.../dist/client/RunLeaseTiming.lean`) and its `sorry` proof removed.
+- **Defect.** The interim spec takes no share and its proof is `sorry`; the start gave kind 11 `True`.
+- **Evidence.** `ltDo_law` (`leasetiming/LtInv.lean`) proves `specSvc`'s premise `ltDo.law` at the slot update
+  `ltUpd γ kvEop`, from `Do.spec_svc`; `lt_start` (`leasetiming/StartDefs.lean`) gives the orchestrator's share and
+  the nodes' `svcAddr`s at one view.
+- **Change.** `wlShare` kind 11 := `∃ γ, ltOrchShare (fun _ => ltUpd γ kvEop) (fun _ => ltCtx γ ∗ ltLib γ ltInit) eps
+  ns w.ops`; `wlNodeShare` kind 11 := `∃ γ, ltNodePreG (fun _ => ltUpd γ kvEop) addr (rotateL eps c)` (the node's
+  `Node.spec` stays the interim one: its proof needs the base's other half, `lt_alloc`'s third conjunct, which the start
+  drops until the node is written); `wlPure` gains `w.kind = 11 → 0 ≤ ops ∧ goNodeCount * ops < 2^60` (from
+  `BoundsOk`'s `(c + w) * o < 2^60`); class T's start allocates the invariant (`lt_alloc`) and runs `lt_start` at
+  `c.view` (`ltViewOk`: auth off, `lmOf d = .revocable` with a kind-11 workload and no kind 8, `ls` injective,
+  `EtcdError` an `As` target); `MainReady`'s kind-11 arm applies `specSvc` with `ltDo_law`.
+- **Axioms.** None. **Decision.** Coordinator-E, #84 7544910426 item 2 (no ruling needed unless a
+  `TopLevelRobustness` statement or an axiom fingerprint moves).

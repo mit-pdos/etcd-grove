@@ -24,8 +24,10 @@ then by the deployment's class (`class_authOff`):
   `∃ γc, kvNodePreT cacheG (cacheT γc)`;
 - P: `pfx_start` (`kvPfx_alloc` over `pg/`, `du/`, `cw/` with compact's discipline `cwOk`; putget's and durable's
   `kvPfxShare`, compact's `compactShare` once the cluster's retention is `1`, `cretOf_compact`);
-- T: `leaseTiming`'s orchestrator and client machines get no share yet (`True`, `wlShare_leaseTiming`: its proof is
-  in progress, `notes/lease-timing-scw-proof.md`), the other workloads (`leaseRead`s) the lease arm.
+- T: `leaseTiming` (#90 P3): the pending-writes invariant `ltCtx γ` with lintest's library state (`lt_alloc`), then
+  `lt_start` at the start's view `c.view` (`ltViewOk`: `lmOf d = .revocable` with a kind-11 workload and no kind 8)
+  over the client machines' addresses (the slot map, their `svcAddr`s); the client machines' `ltNodePreG` (the base's
+  nodes' half is dropped until `leasetiming.Node` is proved); the other workloads (`leaseRead`s) the lease arm.
 The workloads' exclusive shares go to the orchestrators by kind (`distribute`: the kinds are distinct,
 `kinds_nodup`); every other workload of a class is a lease workload, whose share is persistent.
 
@@ -908,12 +910,48 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       · iexact Hlm
       · iexact HP
     · iapply BigSepL.bigSepL_nil.2; iempintro
-  · -- T: the leaseTiming workload `s` at `j`, no share yet; the others `leaseRead`s
-    have hT1 : ∀ [ρ : RemoteGS] (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [W64 11] →
-        iprop(True) ⊢ startShares (Gg := Gg) d boot (d.members.length + k) := by
-      intro ρ k x hx hk
-      obtain ⟨ns', -, he⟩ := startShares_orch' (Gg := Gg) Hd (boot := boot) hx
-      rw [he, wlShare_leaseTiming (List.mem_singleton.1 hk)]
+  · -- T: the leaseTiming workload `s` at `j` (#90 P3): the pending-writes invariant (`lt_alloc`) and the nodes'
+    -- service at the start's view (`lt_start`); the others `leaseRead`s
+    have hflat : d.nodes.flatten = ns := cls_flatten_single d.nodes j ns hns hnoth
+    have hnsnd : ns.Nodup := hflat ▸ hfnd
+    rw [hflat]
+    have h8 : d.hasKind (W64 8) = false := by
+      apply d.hasKind_false
+      intro x hx
+      obtain ⟨k, hk⟩ := List.getElem?_of_mem hx
+      by_cases hkj : k = j
+      · rw [hkj, hj] at hk
+        cases hk
+        rw [hsk]; decide
+      · rw [hoth k x hk hkj]; decide
+    have hlmT : lmOf d = .revocable := by
+      unfold lmOf
+      split
+      · rfl
+      split
+      · rfl
+      rw [if_neg (by rw [h8]; decide), if_pos ((d.hasKind_iff _).2 ⟨s, List.mem_of_getElem? hj, hsk⟩)]
+    have hΓ : EtcdGrove.leasetiming.ltViewOk c.view :=
+      ⟨rfl, by show c.γk.lm = _; rw [hlm]; exact hlmT, hinj.1, hAs⟩
+    imod (EtcdGrove.leasetiming.lt_alloc (Gg := Gg) ⊤) with ⟨%γ, #Hctx, Hlib, -⟩
+    imod (EtcdGrove.leasetiming.lt_start (Gg := Gg) (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ kvEop) (fun _ => iprop(EtcdGrove.leasetiming.ltCtx (Gg := Gg) γ ∗ EtcdGrove.leasetiming.ltLib (Gg := Gg) γ github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ltInit)) c.view hΓ eps ns s.ops hnsnd)
+      $$ Hreg Hn Hmem [Hlib] with ⟨%ρ, Ho, #Ha⟩
+    · iframe Hctx Hlib
+    have hT1 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [W64 11] →
+        wlShare (Gg := Gg) (ρ := ρ) s eps ns ⊢ startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + k) := by
+      intro k x hx hk
+      have hkj : k = j := by
+        refine Classical.byContradiction (fun hkj => ?_)
+        have h7 := hoth k x hx hkj
+        rw [List.mem_singleton.1 hk] at h7
+        exact absurd h7 (by decide)
+      subst hkj
+      rw [hj] at hx
+      cases hx
+      obtain ⟨ns', hns', he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ) Hd (boot := boot) hj
+      rw [hns] at hns'
+      cases hns'
+      rw [he]
     have hT2 : ∀ [ρ : RemoteGS] (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∉ [W64 11] →
         ([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a) ⊢
           startShares (Gg := Gg) d boot (d.members.length + k) := by
@@ -924,33 +962,35 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         cases hx
         exact hk (List.mem_singleton.2 hsk)
       exact hlease7 k x hx (hoth k x hx hkj)
-    have hX : ∀ (c' : Nat) (a : GoString), a ∈ ns →
-        iprop(True) ∗ iprop(True) ⊢ wlNodeShare (Gg := Gg) (ρ := ρ0) s (W64 c') a eps := by
-      intro c' a _
-      rw [wlNodeShare_other (by rw [hsk]; decide) (by rw [hsk]; decide) (by rw [hsk]; decide)
-        (by rw [hsk]; decide)]
-      iintro -
-      ipureintro
-      trivial
     imodintro
-    iexists ρ0
-    isplitl []
-    · iapply (distribute (·.kind) (fun _ => iprop(True))
+    iexists ρ
+    isplitl [Ho]
+    · iapply (distribute (·.kind) (fun _ => wlShare (Gg := Gg) (ρ := ρ) s eps ns)
         (iprop([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a)) d.workloads [W64 11] _
-        (by simp) hknd (hT1 (ρ := ρ0)) (hT2 (ρ := ρ0)))
+        (by simp) hknd hT1 (hT2 (ρ := ρ)))
       isplitl []
       · iexact Hlm
-      · iapply BigSepL.bigSepL_singleton.2
-        ipureintro
-        trivial
-    · iapply (nodes_of_sole (ρ := ρ0) boot hj hns hnoth iprop(True) (fun _ => iprop(True)) hX)
+      iapply BigSepL.bigSepL_singleton.2
+      rw [wlShare_leaseTiming hsk]
+      iexists γ
+      iexact Ho
+    · have hX : ∀ (c' : Nat) (a : GoString), a ∈ ns →
+          membersAt (Gg := Gg) eps c.view ∗ svcAddr (Gg := Gg) (ρ := ρ) (github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ltSvc (EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ kvEop)).toRSvc a ⊢
+            wlNodeShare (Gg := Gg) (ρ := ρ) s (W64 c') a eps := by
+        intro c' a _
+        rw [wlNodeShare_leaseTiming hsk]
+        iintro ⟨#Hm', #Ha'⟩
+        iexists γ
+        iapply (EtcdGrove.leasetiming.ltNodePreG_of (Gg := Gg) (ρ := ρ) (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ kvEop) c.view a _ ⟨hΓ, rotateL_plain Hd _, hV⟩)
+        isplitl []
+        · iapply (membersAt_sub c.view (fun a h => mem_rotateL h)) $$ Hm'
+        · iexact Ha'
+      iapply (nodes_of_sole (ρ := ρ) boot hj hns hnoth (membersAt (Gg := Gg) eps c.view)
+        (fun a => svcAddr (Gg := Gg) (ρ := ρ) (github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ltSvc (EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ kvEop)).toRSvc a) hX)
       imodintro
       isplitl []
-      · ipureintro; trivial
-      · have hTrue : (emp : IProp GF) ⊢ [∗list] a ∈ ns, iprop(True) :=
-          BigSepL.bigSepL_intro (fun _ _ _ => by iintro -; ipureintro; trivial)
-        iapply hTrue
-        iempintro
+      · iexact Hmem
+      · iexact Ha
 
 /-- **The full start** (see the file header): for a well-formed deployment with auth off at the bootstrap log
 `boot` (`BootFacts`) and a receipt budget of at most `2 ^ 60`, from the registry and every address of the deployment

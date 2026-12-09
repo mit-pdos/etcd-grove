@@ -179,8 +179,8 @@ theorem NodeMain.wp_proof
       iframe
     iapply HΦ; ipureintro; trivial
   by_cases hk11 : w.kind = W64 11
-  · -- leaseTiming: `leasetiming.Node` (no share yet: `wlNodeShare` of kind 11 is `True`)
-    rw [wlNodeShare_other hk0 hk1 hk2 hk5]
+  · -- leaseTiming: `leasetiming.Node` (its interim spec takes none of the share `ltNodePreG`, #90 P3)
+    rw [wlNodeShare_leaseTiming hk11]
     wp_start as ⟨%Hp, Hlt, #Heps, -⟩
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     wp_auto

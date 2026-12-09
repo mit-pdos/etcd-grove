@@ -3,9 +3,8 @@
 `leasetiming.Run` (`Spec/.../leasetiming/Run.lean`), then `Tally(h, caches).String()` for the note. Lean-first (no
 Rocq counterpart).
 
-The strengthened form of the interim `RunLeaseTiming.spec` (`RunLeaseTiming.lean`), under its own name, as
-`leasetiming.Node.specSvc` is of `Node.spec`: `MainReady`'s kind-11 arm calls the interim spec, and the start gives
-no share yet (`wlShare_leaseTiming`). Its premises and precondition are `Run.spec`'s: `ltDo.law` for the nodes'
+`MainReady`'s kind-11 arm calls it at the start's share (`wlShare_leaseTiming`, #90 P3; until 2026-12-09 it called
+an interim `RunLeaseTiming.spec`, with no share and a `sorry` proof). Its premises and precondition are `Run.spec`'s: `ltDo.law` for the nodes'
 service `ltSvc U` (`leasetiming/RunLaw.lean`), the masks and bounds, the nodes' `svcAddr`s, `mapCtx`, the library
 state at `ltM`'s initial state and the call resources. It returns (no panic: porcupine never finds the history not
 linearizable, and `Tally`'s type assertions hold).

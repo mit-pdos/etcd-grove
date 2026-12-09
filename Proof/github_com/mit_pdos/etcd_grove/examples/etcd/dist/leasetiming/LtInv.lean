@@ -1011,6 +1011,58 @@ theorem ltDo_law (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) (O := O
     simp only [ltS]; rw [ltM_step_box (hlc := HasLC.hasLC) (GF := GF), ltM_step_box (hlc := HasLC.hasLC) (GF := GF),
       ltStep_unk_eq s i o hu]
 
+/-- `Gen`'s key is one of `ltKeys`. -/
+theorem genIn_key {pfx : GoString} {nkeys caches maxTTL maxWait c : w64} {x : Input}
+    (h : genIn pfx nkeys caches maxTTL maxWait c x) : x.Key' ∈ ltKeys pfx nkeys := by
+  obtain ⟨-, ⟨i, h0, h1, hk⟩, -⟩ := h
+  rw [hk]
+  unfold ltKeys
+  refine List.mem_map.2 ⟨(sint.Z i).toNat, List.mem_range.2 (by omega), ?_⟩
+  have hw : W64 (((sint.Z i).toNat : Nat) : Int) = i := by
+    rw [Int.toNat_of_nonneg h0]
+    first | word | exact BitVec.ofInt_toInt | simp
+  rw [hw]
+
+/-- `Gen`'s inputs are boxed inputs over `ltKeys` (`ltDo_law`'s `hin`). -/
+theorem genOk_key (pfx : GoString) (nkeys caches maxTTL maxWait c : w64) (v : GoInterface) :
+    genOk (GF := GF) pfx nkeys caches maxTTL maxWait c v ⊢ ⌜∃ i, v = boxIn i ∧ i.Key' ∈ ltKeys pfx nkeys⌝ := by
+  unfold genOk
+  iintro %H
+  ipureintro
+  obtain ⟨x, hv, hg⟩ := H
+  exact ⟨x, hv, genIn_key hg⟩
+
+/-- **A node's call units as `ltDo.law`'s per-call resource** (with the invariant). -/
+theorem lt_calls (γ : LtNames) (a : GoString) : ∀ n : Nat,
+    ltCtx (Gg := hG.goose_globalGS) γ ∗ budUnits (Gg := hG.goose_globalGS) a (n * readTries) ⊢
+      EtcdGrove.perclient.calls
+        (iprop(ltCtx (Gg := hG.goose_globalGS) γ ∗ budUnits (Gg := hG.goose_globalGS) a readTries)) n
+  | 0 => by
+    iintro -
+    simp only [EtcdGrove.perclient.calls]
+    itrivial
+  | n + 1 => by
+    rw [Nat.succ_mul, EtcdGrove.perclient.calls_succ]
+    iintro ⟨#Hc, H⟩
+    ihave ⟨Hn, Hm⟩ := budUnits_split (Gg := hG.goose_globalGS) a readTries (n * readTries) $$ H
+    isplitl [Hm]
+    · iframe Hc Hm
+    · iapply (lt_calls γ a n)
+      iframe Hc Hn
+
+/-- `lt_calls` over the nodes. -/
+theorem lt_calls_list (γ : LtNames) (ns : List GoString) (n : Nat) :
+    ltCtx (Gg := hG.goose_globalGS) γ ∗ ([∗list] a ∈ ns, budUnits (Gg := hG.goose_globalGS) a (n * readTries)) ⊢
+      [∗list] a ∈ ns, EtcdGrove.perclient.calls
+        (iprop(ltCtx (Gg := hG.goose_globalGS) γ ∗ budUnits (Gg := hG.goose_globalGS) a readTries)) n := by
+  iintro ⟨#Hc, H⟩
+  iapply (BigSepL.bigSepL_impl (Ψ := fun _ a => EtcdGrove.perclient.calls
+    (iprop(ltCtx (Gg := hG.goose_globalGS) γ ∗ budUnits (Gg := hG.goose_globalGS) a readTries)) n)) $$ H
+  imodintro
+  iintro %k %a %_ Ha
+  iapply (lt_calls γ a n)
+  iframe Hc Ha
+
 end law
 
 end leasetiming

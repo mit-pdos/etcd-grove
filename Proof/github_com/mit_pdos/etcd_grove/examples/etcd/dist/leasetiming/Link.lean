@@ -2,7 +2,8 @@
 `examples/etcd/dist/leasetiming`'s linked results, the orchestrator's side (lease-timing, etcd-grove#90): `Run`
 over its callees' proofs (`RunPrefix`, `clampTTL`, `RunSized` with `Codec` over `enc`'s linked codec, `Attempt`,
 `Gen` over `strconv.Itoa`, `Model`), perclient's `History`, lintest's `CounterClock` and porcupine's
-`CheckOperationsVerbose`), `Tally` and `Counts.String`. Hand-written, as `enc`'s and `kvremote`'s (`etc/gen-link.py`
+`CheckOperationsVerbose`), `Tally` and `Counts.String`; remote's `Do.spec_svc` at the workload's `Input`/`Output`
+(`wp_Do_svc`, `RunLeaseTiming.specSvc`'s `ltDo.law` is proved from it, `ltDo_law`). Hand-written, as `enc`'s and `kvremote`'s (`etc/gen-link.py`
 has no mode for the dist workloads). The client machines' `Node` is not linked here: its proof is `sorry`
 (`notes/lease-timing-scw-proof.md`). Lean-first (no Rocq counterpart).
 -/
@@ -30,6 +31,8 @@ public import Proof.strconv.Itoa
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Link
 public import Proof.github_com.anishathalye.porcupine.Link
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Link
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Do
 
 @[expose] public section
 
@@ -86,6 +89,14 @@ theorem wp_Run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   Run.wp_proof (RunPrefix.wp_proof wp_clampTTL
     (RunSized.wp_proof wp_Codec wp_Attempt wp_Gen wp_Model EtcdGrove.perclient.wp_History
       EtcdGrove.lintest.wp_CounterClock EtcdGrove.porcupine.wp_CheckOperationsVerboseP))
+
+/-- **remote's `Do` with a service's slot update**, at the workload's `Input`/`Output`, linked. -/
+theorem wp_Do_svc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [π : NetProtoGS] [ρ : github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS] :
+    github_com.mit_pdos.etcd_grove.examples.lib.remote.Do.spec_svc (GF := GF) (hG := hG) (I := Input) (O := Output) :=
+  github_com.mit_pdos.etcd_grove.examples.lib.remote.Do.wp_proof_svc EtcdGrove.remote.wp_attempt
+    EtcdGrove.remote.wp_hang github_com.goose_lang.primitive.wp_NewProph
+    github_com.goose_lang.primitive.ProphId.wp_ResolveU64
 
 end linkedNet
 
