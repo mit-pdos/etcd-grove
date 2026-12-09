@@ -924,6 +924,251 @@ theorem lease.bigSepM_pairs {P : w64 → Loc → IProp GF} [∀ k v, Persistent 
   imodintro
   iexact H
 
+/-! ### The bridge: an in-class first loop meets the keyed sort's premises (#90 r19, r16 (d) (4)) -/
+
+/-- **A lease's `leaseMeta` at its TTL `t` and remaining TTL `r`, its expiry with a fact `P`** (#90 r19: `Promote`'s
+first loop, which records of each refreshed lease what the refresh's posts say of its expiry). -/
+def lease.leaseMetaF (γl : GName) (id : w64) (l : Loc) (r t : w64) (P : _root_.Perennial.time.Time → Prop) :
+    IProp GF :=
+  iprop(lsF go!"ID" l ↦□ id ∗ lsF go!"ttl" l ↦□ t ∗
+    (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c) ∗
+    lsF go!"remainingTTL" l ↦{DFrac.own 1} r ∗
+    (∃ (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor),
+      lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e ∗ leaseAnchor oa ∗ xexpFrag γl id 1 (xv e) ∗ ⌜P e⌝) ∗
+    sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l))
+
+/-- **What `Promote`'s first-loop refresh says of a lease's expiry `e`** (its start `s`, the extension `D`, the
+lease's remaining TTL `r` and TTL `t`, the loop's clock bound `m`): under S3 and the class (`D` and the added TTL in
+range, `xClass`'s per-lease part), `e` has a monotonic reading and its key `ext' + s` is in `(0, m + pileB]`. -/
+def lease.firstFact (s : w64) (D : Int) (r t : w64) (m : Int) (e : _root_.Perennial.time.Time) : Prop :=
+  xS3 → 0 ≤ D → D ≤ promoteDMax → 0 ≤ addedTTL (sint.Z r) (sint.Z t) →
+    addedTTL (sint.Z r) (sint.Z t) ≤ maxLeaseTTLZ →
+    e.hasMono = true ∧ 0 < sint.Z e.ext' + sint.Z s ∧ sint.Z e.ext' + sint.Z s ≤ m + pileB
+
+theorem lease.firstFact_le {s : w64} {D : Int} {r t : w64} {m m' : Int} {e : _root_.Perennial.time.Time}
+    (h : lease.firstFact s D r t m e) (hm : m ≤ m') : lease.firstFact s D r t m' e := by
+  intro hS h1 h2 h3 h4
+  obtain ⟨a, b, c⟩ := h hS h1 h2 h3 h4
+  exact ⟨a, b, by omega⟩
+
+/-- **The refresh's posts give the fact** (at the refresh's reading `a`, `startNano` `s`): the class's `hasMono`, the
+monotonic equation of the sum, the reading's positivity under S3 (`leaseAnchor_mono_lt`). -/
+theorem lease.firstFact_refresh {s : w64} {D : Int} {r t : w64} {m : w64} {e : _root_.Perennial.time.Time}
+    {a : Clock.ClockAnchor} (hs : a.s = s) (hm : sint.Z a.mono ≤ sint.Z m)
+    (hpos : xS3 → 0 < sint.Z a.mono)
+    (hin : xS3 → 0 ≤ D → D ≤ promoteDMax → 0 ≤ sint.Z (if 0 < sint.Z r then r else t) →
+      sint.Z (if 0 < sint.Z r then r else t) ≤ 946080000 → e.hasMono = true)
+    (hsum : xS3 → e.hasMono = true →
+      sint.Z e.ext' + sint.Z a.s =
+        sint.Z a.mono + addDurationSatZ D (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t)))) :
+    lease.firstFact s D r t (sint.Z m) e := by
+  intro hS hD0 hD1 ht0 ht1
+  rw [← addedTTL_sint] at ht0 ht1
+  have hmono := hin hS hD0 hD1 ht0 (by simpa [maxLeaseTTLZ] using ht1)
+  have hk := hsum hS hmono
+  rw [hs] at hk
+  obtain ⟨-, hk1, hk2⟩ := inclass_key (hpos hS) hm hD0 hD1 ht0 ht1 hk
+  exact ⟨hmono, by omega, by omega⟩
+
+/-- `leaseMeta` at its words, with no fact. -/
+theorem lease.leaseMeta_toF (γl : GName) (id : w64) (l : Loc) :
+    leaseMeta (GF := GF) γl id l 1 ⊢ ∃ rt : w64 × w64, lease.leaseMetaF γl id l rt.1 rt.2 (fun _ => True) := by
+  unfold leaseMeta lease.leaseMetaF
+  iintro ⟨#H1, ⟨%t, #Ht⟩, #H3, ⟨%r, Hr⟩, ⟨%e, %oa, He, #Ha, Hx⟩, #H6⟩
+  iexists (r, t)
+  iframe H1 Ht H3 Hr H6
+  iexists e, oa
+  iframe He Ha Hx
+
+/-- `leaseMetaF` forgets its words and fact. -/
+theorem lease.leaseMetaF_drop (γl : GName) (id : w64) (l : Loc) (r t : w64)
+    (P : _root_.Perennial.time.Time → Prop) :
+    lease.leaseMetaF (GF := GF) γl id l r t P ⊢ leaseMeta γl id l 1 := by
+  unfold leaseMeta lease.leaseMetaF
+  iintro ⟨#H1, #Ht, #H3, Hr, ⟨%e, %oa, He, #Ha, Hx, -⟩, #H6⟩
+  iframe H1 H3 H6
+  isplitr
+  · iexists t; iexact Ht
+  isplitl [Hr]
+  · iexists r; iexact Hr
+  iexists e, oa
+  iframe He Ha Hx
+
+theorem lease.leaseMetaF_mono (γl : GName) (id : w64) (l : Loc) (r t : w64)
+    {P Q : _root_.Perennial.time.Time → Prop} (h : ∀ e, P e → Q e) :
+    lease.leaseMetaF (GF := GF) γl id l r t P ⊢ lease.leaseMetaF γl id l r t Q := by
+  unfold lease.leaseMetaF
+  iintro ⟨#H1, #Ht, #H3, Hr, ⟨%e, %oa, He, #Ha, Hx, %Hp⟩, #H6⟩
+  iframe H1 Ht H3 Hr H6
+  iexists e, oa
+  iframe He Ha Hx
+  ipureintro; exact h e Hp
+
+/-- `leaseMetaF` is the lessor's half of `expiry` at some `e` meeting `P`, and `leaseMetaE` at `e`. -/
+theorem lease.leaseMetaF_E (γl : GName) (id : w64) (l : Loc) (r t : w64) (P : _root_.Perennial.time.Time → Prop) :
+    lease.leaseMetaF (GF := GF) γl id l r t P ⊢
+      ∃ e, ⌜P e⌝ ∗ lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e ∗ lease.leaseMetaE γl id l e := by
+  unfold lease.leaseMetaF lease.leaseMetaE
+  iintro ⟨#H1, #Ht, #H3, Hr, ⟨%e, %oa, He, #Ha, Hx, %Hp⟩, #H6⟩
+  iexists e
+  iframe He H1 H3 H6
+  isplitr
+  · ipureintro; exact Hp
+  isplitr
+  · iexists t; iexact Ht
+  isplitl [Hr]
+  · iexists r; iexact Hr
+  iexists oa
+  iframe Ha Hx
+
+/-- **A choice over a map**: one witness per key, as a function. -/
+theorem lease.bigSepM_choose {A : Type} (a0 : A) (Φ : w64 → Loc → A → IProp GF) : ∀ (M : GMap w64 Loc),
+    ([∗map] id ↦ l ∈ M, ∃ a, Φ id l a) ⊢ ∃ f : w64 → A, [∗map] id ↦ l ∈ M, Φ id l (f id) := by
+  intro M
+  induction M using GMap.map_ind with
+  | h0 =>
+    iintro -
+    iexists (fun _ => a0)
+    iapply BigSepM.bigSepM_empty.2; itrivial
+  | hins k v m hk ih =>
+    iintro H
+    icases (BigSepM.bigSepM_insert (Φ := fun i x => iprop(∃ a, Φ i x a)) hk).1 $$ H with ⟨⟨%a, Hv⟩, H⟩
+    icases ih $$ H with ⟨%f, H⟩
+    iexists (fun i => if i = k then a else f i)
+    iapply (BigSepM.bigSepM_insert (Φ := fun i x => Φ i x ((fun i => if i = k then a else f i) i)) hk).2
+    isplitl [Hv]
+    · dsimp only; rw [if_pos rfl]; iexact Hv
+    iapply (BigSepM.bigSepM_mono (PROP := IProp GF) (Φ := fun i x => Φ i x (f i))
+      (Ψ := fun i x => Φ i x ((fun i => if i = k then a else f i) i)) (fun {i x} hi => by
+        have hne : i ≠ k := by
+          intro e; subst e
+          have hi' : m.lookup i = some x := hi
+          rw [hk] at hi'; cases hi'
+        dsimp only; rw [if_neg hne]))
+    iexact H
+
+/-- **`Promote`'s first loop's start**: the leases' remaining TTLs and TTLs as functions of the id. -/
+theorem lease.leaseMetaF_init (γl : GName) (M : GMap w64 Loc) :
+    ([∗map] id ↦ l ∈ M, leaseMeta (GF := GF) γl id l 1) ⊢
+      ∃ Rm T : w64 → w64, [∗map] id ↦ l ∈ M, lease.leaseMetaF γl id l (Rm id) (T id) (fun _ => True) := by
+  iintro H
+  ihave H := (BigSepM.bigSepM_mono (PROP := IProp GF) (Φ := fun i x => leaseMeta (GF := GF) γl i x 1)
+    (Ψ := fun i x => iprop(∃ rt : w64 × w64, lease.leaseMetaF (GF := GF) γl i x rt.1 rt.2 (fun _ => True)))
+    (fun {i x} _ => lease.leaseMeta_toF γl i x)) $$ H
+  icases (lease.bigSepM_choose (W64 0, W64 0)
+    (fun i x (rt : w64 × w64) => lease.leaseMetaF (GF := GF) γl i x rt.1 rt.2 (fun _ => True)) M) $$ H
+    with ⟨%f, H⟩
+  iexists (fun i => (f i).1), (fun i => (f i).2)
+  iexact H
+
+/-- **The halves lent, with the facts** (`leaseMeta_lendE` from `leaseMetaF`s): each lent value meets its lease's
+fact. -/
+theorem lease.leaseMeta_lendP (γl : GName) (P : w64 → _root_.Perennial.time.Time → Prop) (ls : List (Loc × w64)) :
+    ∀ (M : GMap w64 Loc),
+    (ls.map Prod.snd).Nodup → (∀ (id : w64) (l : Loc), (l, id) ∈ ls ↔ M.lookup id = some l) →
+    ([∗map] id ↦ l ∈ M, ∃ e, ⌜P id e⌝ ∗ lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e ∗
+      lease.leaseMetaE (GF := GF) γl id l e) ⊢
+      ∃ E : w64 → _root_.Perennial.time.Time,
+        ([∗list] p ∈ ls, lsF go!"expiry" p.1 ↦{DFrac.own (1 : Qp).half} E p.2) ∗
+        ([∗map] id ↦ l ∈ M, lease.leaseMetaE γl id l (E id)) ∗ ⌜∀ p ∈ ls, P p.2 (E p.2)⌝ := by
+  induction ls with
+  | nil =>
+    intro M _ hp
+    iintro H
+    iexists (fun _ => (⟨W64 0, W64 0, null⟩ : _root_.Perennial.time.Time))
+    isplitr
+    · iapply (BigSepL.bigSepL_nil_intro (P := (iprop(True) : IProp GF))); itrivial
+    isplitl [H]
+    · iapply (BigSepM.bigSepM_mono (PROP := IProp GF)
+        (Φ := fun i x => iprop(∃ e, ⌜P i e⌝ ∗ lsF go!"expiry" x ↦{DFrac.own (1 : Qp).half} e ∗
+          lease.leaseMetaE (GF := GF) γl i x e))
+        (Ψ := fun i x => lease.leaseMetaE (GF := GF) γl i x ((fun _ => (⟨W64 0, W64 0, null⟩ :
+          _root_.Perennial.time.Time)) i))
+        (fun {k x} hk => absurd ((hp k x).2 hk) (by simp)))
+      iexact H
+    ipureintro; intro p hp; simp at hp
+  | cons p rest ih =>
+    intro M hnd hp
+    rw [List.map_cons, List.nodup_cons] at hnd
+    obtain ⟨hnot, hnd'⟩ := hnd
+    have hM : M.lookup p.2 = some p.1 := (hp p.2 p.1).1 List.mem_cons_self
+    have hp' : ∀ (id : w64) (l : Loc), (l, id) ∈ rest ↔ (M.delete p.2).lookup id = some l := by
+      intro id l
+      constructor
+      · intro hm
+        have hne : p.2 ≠ id := by
+          intro h
+          apply hnot
+          rw [h]
+          exact List.mem_map_of_mem (f := Prod.snd) hm
+        show (if p.2 = id then none else M.lookup id) = some l
+        rw [if_neg hne]
+        exact (hp id l).1 (List.mem_cons_of_mem _ hm)
+      · intro h
+        obtain ⟨hne, h⟩ := lease.lookup_delete_ne h
+        rcases List.mem_cons.1 ((hp id l).2 h) with he | hm
+        · exact absurd (congrArg Prod.snd he) hne
+        · exact hm
+    iintro H
+    icases (BigSepM.bigSepM_delete (Φ := fun i x => iprop(∃ e, ⌜P i e⌝ ∗
+      lsF go!"expiry" x ↦{DFrac.own (1 : Qp).half} e ∗ lease.leaseMetaE (GF := GF) γl i x e)) hM).1 $$ H
+      with ⟨⟨%e, %Hpe, Hexp, Hpm⟩, H⟩
+    icases (ih (M.delete p.2) hnd' hp') $$ H with ⟨%E, Hl, Hm, %HE⟩
+    have hE' : ∀ q ∈ rest, (fun id => if id = p.2 then e else E id) q.2 = E q.2 := by
+      intro q hq
+      have hne : q.2 ≠ p.2 := by
+        intro h
+        apply hnot
+        rw [← h]
+        exact List.mem_map_of_mem (f := Prod.snd) hq
+      simp only [if_neg hne]
+    iexists (fun id => if id = p.2 then e else E id)
+    isplitl [Hexp Hl]
+    · ihave Hl := lease.expiry_list_congr (GF := GF) (DFrac.own (1 : Qp).half) E
+        (fun id => if id = p.2 then e else E id) rest hE' $$ Hl
+      ihave Hexp : lsF go!"expiry" p.1 ↦{DFrac.own (1 : Qp).half} (if p.2 = p.2 then e else E p.2) $$ [Hexp]
+      · rw [if_pos rfl]; iexact Hexp
+      iapply (BigSepL.bigSepL_cons (Φ := fun _ (x : Loc × w64) =>
+        iprop(lsF go!"expiry" x.1 ↦{DFrac.own (1 : Qp).half} (if x.2 = p.2 then e else E x.2)))
+        (x := p) (xs := rest)).2
+      isplitl [Hexp]
+      · iexact Hexp
+      iexact Hl
+    isplitl [Hpm Hm]
+    · iapply (BigSepM.bigSepM_delete (Φ := fun i x => lease.leaseMetaE (GF := GF) γl i x
+        (if i = p.2 then e else E i)) hM).2
+      isplitl [Hpm]
+      · rw [if_pos rfl]; iexact Hpm
+      iapply (BigSepM.bigSepM_mono (PROP := IProp GF)
+        (Φ := fun i x => lease.leaseMetaE (GF := GF) γl i x (E i))
+        (Ψ := fun i x => lease.leaseMetaE (GF := GF) γl i x (if i = p.2 then e else E i))
+        (fun {k x} hk => by rw [if_neg (lease.lookup_delete_ne hk).1]))
+      iexact Hm
+    ipureintro
+    intro q hq
+    rcases List.mem_cons.1 hq with rfl | hq
+    · simp only [if_pos rfl]; exact Hpe
+    · rw [hE' q hq]; exact HE q hq
+
+/-- **The bridge** (#90 r16 (d) (4)): after `Promote`'s first loop, with every lent expiry meeting its lease's first
+fact at the sort's start `T0`, S3, `leasesNoExpiry` false, and the class (the extension and every lease's added TTL in
+range), the keyed sort's premises hold. -/
+theorem lease.promote_bridge {ls : List (Loc × w64)} {s : w64} {E : w64 → _root_.Perennial.time.Time}
+    {T0 D : Int} {Rm T : w64 → w64} (hF : ∀ p ∈ ls, lease.firstFact s D (Rm p.2) (T p.2) T0 (E p.2))
+    (hne : ¬ leasesNoExpiry) (hS : xS3) (hD0 : 0 ≤ D) (hD1 : D ≤ promoteDMax)
+    (hC : ∀ p ∈ ls, 0 ≤ addedTTL (sint.Z (Rm p.2)) (sint.Z (T p.2)) ∧
+      addedTTL (sint.Z (Rm p.2)) (sint.Z (T p.2)) ≤ maxLeaseTTLZ) :
+    lease.promoteSortC ls s E T0 :=
+  ⟨hne, hS, fun p hp => hF p hp hS hD0 hD1 (hC p hp).1 (hC p hp).2⟩
+
+/-- **The bridge from `xClass`** (the class over the leases' TTLs and remaining TTLs as maps). -/
+theorem lease.promote_bridge_class {ls : List (Loc × w64)} {s : w64} {E : w64 → _root_.Perennial.time.Time}
+    {T0 D mt rr : Int} {Rm T : w64 → w64} (hF : ∀ p ∈ ls, lease.firstFact s D (Rm p.2) (T p.2) T0 (E p.2))
+    (hne : ¬ leasesNoExpiry) (hS : xS3)
+    (hC : xClass mt rr D (fun id => some (sint.Z (T id))) (fun id => some (sint.Z (Rm id)))) :
+    lease.promoteSortC ls s E T0 :=
+  lease.promote_bridge hF hne hS hC.2.2.1.1 hC.2.2.1.2 (fun p _ => hC.2.2.2 p.2 _ _ rfl rfl)
+
 end lemmas
 
 end EtcdGrove

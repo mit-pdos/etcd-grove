@@ -68,6 +68,19 @@ theorem promote_swap (γd γt : GName) (dc c : GoChan) :
   imodintro
   iexact Hv
 
+/-- A key of `keys.take (p + 1)` other than the `p`-th is one of `keys.take p` (`Promote`'s first loop). -/
+theorem lease.take_step_mem {ks : List w64} {p : Int} {k id : w64} (hk : ks[p.toNat]? = some k)
+    (h : id ∈ ks.take (p + 1).toNat) (hne : id ≠ k) : id ∈ ks.take p.toNat := by
+  rcases Int.lt_or_le p 0 with hp | hp
+  · have h0 : (p + 1).toNat = 0 := by omega
+    rw [h0] at h; simp at h
+  · have h1 : (p + 1).toNat = p.toNat + 1 := by omega
+    rw [h1, List.take_add_one, hk] at h
+    simp only [List.mem_append, Option.toList_some, List.mem_singleton] at h
+    rcases h with h | h
+    · exact h
+    · exact absurd h hne
+
 theorem lease.lessor.Promote.wp_proof
     (hUL : lease.lessor.unsafeLeases.spec (GF := GF) (hG := hG))
     (hSort : sort.«Sort».gapLessSpec (GF := GF) (hG := hG))
@@ -133,11 +146,18 @@ theorem lease.lessor.Promote.wp_proof
     -- every lease refreshed, registered with the notifier, its checkpoint scheduled; (#90 r17) a bound of the clock
     -- threaded through the refreshes (each reads at or after it)
     imod (machineClockLb_min (L := hG.goose_localGS)) with #HminA
+    -- (#90 r19) `startNano`'s value `s0` (the keys' offset), and the leases' remaining TTLs and TTLs by id, for the
+    -- bridge: each refreshed lease's expiry meets its first fact (`firstFact`)
+    ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
+    · iPkgInit
+    ihave ⟨%s0, %mono0, #Hs0, #Hlb0, -⟩ := _root_.Perennial.time.isPkgInit_startNano $$ Htime
+    icases (lease.leaseMetaF_init (GF := GF) γl M) $$ Hmeta with ⟨%Rm, %Tw, Hmeta⟩
     wp_func_lits
     wp_bind (App (App (Val (map.forRange _ _)) _) _)
-    iapply wp_map_for_range (K := w64) (V := Loc) (fun (_keys : List w64) (p : Int) =>
+    iapply wp_map_for_range (K := w64) (V := Loc) (fun (ks : List w64) (p : Int) =>
         iprop(∃ (x : Loc) (mτ : w64), "l" ∷ l_ptr ↦ x ∗
-          "Hmeta" ∷ ([∗map] id ↦ l ∈ M, leaseMeta (GF := GF) γl id l 1) ∗
+          "Hmeta" ∷ ([∗map] id ↦ l ∈ M, lease.leaseMetaF (GF := GF) γl id l (Rm id) (Tw id)
+            (fun e => id ∈ ks.take p.toNat → lease.firstFact s0 (sint.Z d) (Rm id) (Tw id) (sint.Z mτ) e)) ∗
           "Htm" ∷ ((⌜p = 0⌝ ∗ lessorTimeMuFresh (GF := GF) γl M (ε + 1)) ∨
             (lessorTimeMu γl M chan.nil 1 ∗ promoteStarted γl (ε + 1) (sint.Z d) mτ)) ∗
           "Hnp" ∷ lF go!"leaseExpiredNotifier" lp ↦ np ∗ "Hnot" ∷ notifierAt np 1 ∗
@@ -145,9 +165,16 @@ theorem lease.lessor.Promote.wp_proof
           "Hh" ∷ (∃ (h' : GoSlice) (hx' : List (Loc × w64)), lF go!"leaseCheckpointHeap" lp ↦ h' ∗
             queueAt h' hx' 1) ∗
           "Hclk" ∷ machineClockLb mτ)) $$ HM
-    iintro %keys -
+    iintro %keys %Hkeys
     isplitl [l Hmeta Htm Hnp Hnot Hcp Hh Hhq]
-    · iexists _, clockMinReading; iframe
+    · iexists _, clockMinReading
+      iframe l
+      isplitl [Hmeta]
+      · iapply (BigSepM.bigSepM_mono (PROP := IProp GF)
+          (Φ := fun i x => lease.leaseMetaF (GF := GF) γl i x (Rm i) (Tw i) (fun _ => True))
+          (fun {i x} _ => lease.leaseMetaF_mono γl i x _ _ (fun _ _ h => by simp at h)))
+        iexact Hmeta
+      iframe
       -- (#90 r18) and, once started, the start kept (`promoteStarted`, at the loop's clock bound)
       isplitl [Htm]
       · ileft; isplitr
@@ -158,19 +185,27 @@ theorem lease.lessor.Promote.wp_proof
       iexact HminA
     isplitr
     · imodintro
-      iintro %p %k %o ⟨-, %Ho⟩ HP
+      iintro %p %k %o ⟨%Hkp, %Ho⟩ HP
       icases HP with ⟨%x0, %mτ, HP⟩
       iNamed HP
       icases Hh with ⟨%h1, %hx1, Hh, Hhq⟩
       ihave #Hmτ := Hclk
       wp_auto
-      icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) Ho).1 $$ Hmeta
-        with ⟨Hml, Hmeta⟩
-      iunfold leaseMeta at Hml
-      icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -, Hxe⟩, #HexG⟩
-      wp_apply (hRefresh o d r t (DFrac.own 1) DFrac.discard e mτ (fun _ _ => iprop(True))) $$
-        [$Hpkg $Hrem $Httl $Hexp $HexG $Hmτ] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -, %Hr0a, -, %Hs3a, -⟩
+      icases (BigSepM.bigSepM_delete (Φ := fun i x => lease.leaseMetaF (GF := GF) γl i x (Rm i) (Tw i)
+          (fun e => i ∈ keys.take p.toNat → lease.firstFact s0 (sint.Z d) (Rm i) (Tw i) (sint.Z mτ) e)) Ho).1 $$
+        Hmeta with ⟨Hml, Hmeta⟩
+      iunfold lease.leaseMetaF at Hml
+      icases Hml with ⟨#HID, #Httl, #Hrc, Hrem, ⟨%e, %oa0, Hexp, -, Hxe, -⟩, #HexG⟩
+      wp_apply (hRefresh o d (Rm k) (Tw k) (DFrac.own 1) DFrac.discard e mτ (fun _ _ => iprop(True))) $$
+        [$Hpkg $Hrem $Httl $Hexp $HexG $Hmτ] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -, %Hr0a, -, %Hs3a, %Hin⟩
       · iapply Clock.readAU_true
+      -- (#90 r19) the bridge's fact of this lease: in class, a monotonic expiry with its key in range
+      ihave ⟨-, #Hsa0⟩ := leaseAnchor_xAnchor (GF := GF) ra $$ Hra
+      icombine Hs0 Hsa0 gives %Hs0a
+      ihave %Hpos := leaseAnchor_mono_lt (GF := GF) ra $$ Hra
+      have Hff : lease.firstFact s0 (sint.Z d) (Rm k) (Tw k) (sint.Z ra.mono) e' :=
+        lease.firstFact_refresh (m := ra.mono) Hs0a.symm (Int.le_refl _) (fun hS => (Hpos (hS _)).1)
+          (fun hS => Hin (hS _)) (fun hS hm => (Hs3a (hS _) hm).1)
       ihave ⟨#Hmra, -, -⟩ := leaseAnchor_some_elim (GF := GF) ra $$ Hra
       -- (#90 r11 item 1) the epoch's start, at the first reading; (#90 r18) kept, at or before this reading
       ihave Htm : iprop(lessorTimeMuFresh (GF := GF) γl M (ε + 1) ∨
@@ -188,7 +223,7 @@ theorem lease.lessor.Promote.wp_proof
       ihave %Hpair1 := xAnchor_pairOk (GF := GF) sa1 (ra.mono, ra.τ) $$ [$Hsxa1 $Hxa]
       have _Hfloor1 : xS3 → e'.hasMono = true → 0 ≤ sint.Z d →
           floorOk (sa1.2 : Rat) (sint.Z d) (promoteEntry (ε + 1) (ra.mono, ra.τ) (sint.Z e'.ext' + sint.Z ra.s)
-            (sint.Z (if 0 < sint.Z r then r else t))) := fun hS hmono hD0 =>
+            (sint.Z (if 0 < sint.Z (Rm k) then Rm k else Tw k))) := fun hS hmono hD0 =>
         promote_floor_first_at hD0 (sint_range64 d).2 (Hpair1 hS) Hsa1.1 (Hs3a (hS _) hmono).1
           (Hs3a (hS _) hmono).2
       -- (milestone 2d) the lessor's record of the expiry follows it
@@ -204,7 +239,7 @@ theorem lease.lessor.Promote.wp_proof
       wp_apply (hReg np «$r0_ptr» _ (W64 0) Mn) $$ [$Hpkg $Hnot id time index] as Hnot
       · ileft; iunfold lwtAt; iframe; iframe #
       (try wp_auto)
-      wp_apply (hSched lp o func.nil h1 hx1 k r t (DFrac.own 1) (DFrac.own 1) DFrac.discard) $$
+      wp_apply (hSched lp o func.nil h1 hx1 k (Rm k) (Tw k) (DFrac.own 1) (DFrac.own 1) DFrac.discard) $$
         [$Hpkg $Hcfg $Hcp $Hh $Hhq $HID $Hrem $Httl] as ⟨Hcp, Hh, Hrem, -⟩
       (try wp_auto)
       unfold forMapPostcondition
@@ -215,17 +250,38 @@ theorem lease.lessor.Promote.wp_proof
       · iexact Hmra
       iexists o, ra.mono
       iframe
-      iapply Hmeta
-      iunfold leaseMeta
-      iframe HID Hrc HexG
-      isplitr
-      · iexists t; iexact Httl
-      isplitl [Hrem]
-      · iexists r; iexact Hrem
-      iexists e', (some ra); iframe Hexp Hxe; iexact Hra
+      iapply (BigSepM.bigSepM_delete (Φ := fun i x => lease.leaseMetaF (GF := GF) γl i x (Rm i) (Tw i)
+        (fun e => i ∈ keys.take (p + 1).toNat → lease.firstFact s0 (sint.Z d) (Rm i) (Tw i) (sint.Z ra.mono) e))
+        Ho).2
+      isplitl [Hrem Hexp Hxe]
+      · iunfold lease.leaseMetaF
+        iframe HID Httl Hrc HexG Hrem
+        iexists e', (some ra); iframe Hexp Hxe Hra
+        ipureintro; intro _; exact Hff
+      iapply (BigSepM.bigSepM_mono (PROP := IProp GF)
+        (Φ := fun i x => lease.leaseMetaF (GF := GF) γl i x (Rm i) (Tw i)
+          (fun e => i ∈ keys.take p.toNat → lease.firstFact s0 (sint.Z d) (Rm i) (Tw i) (sint.Z mτ) e))
+        (fun {i x} hi => lease.leaseMetaF_mono γl i x _ _ (fun e h hm =>
+          lease.firstFact_le (h (lease.take_step_mem Hkp hm (lease.lookup_delete_ne hi).1)) Hr0a)))
+      iexact Hmeta
     iintro HP HM
     icases HP with ⟨%x0, %mT, HP⟩
     iNamed HP
+    -- (#90 r19) every lease refreshed: each lease's expiry meets its first fact at the loop's last bound `mT`
+    have Hmem : ∀ (i : w64) (x : Loc), M.lookup i = some x →
+        i ∈ keys.take ((GMap.size M : Nat) : Int).toNat := by
+      intro i x hi
+      have h1 : ((GMap.size M : Nat) : Int).toNat = keys.length := by have := Hkeys.2.1; omega
+      rw [h1, List.take_of_length_le (Nat.le_refl _)]
+      exact (Hkeys.1 i).2 (Option.isSome_iff_exists.2 ⟨x, hi⟩)
+    ihave Hmeta := BigSepM.bigSepM_mono (PROP := IProp GF)
+      (Φ := fun i x => lease.leaseMetaF (GF := GF) γl i x (Rm i) (Tw i)
+        (fun e => i ∈ keys.take ((GMap.size M : Nat) : Int).toNat →
+          lease.firstFact s0 (sint.Z d) (Rm i) (Tw i) (sint.Z mT) e))
+      (Ψ := fun i x => iprop(∃ e, ⌜lease.firstFact s0 (sint.Z d) (Rm i) (Tw i) (sint.Z mT) e⌝ ∗
+        lsF go!"expiry" x ↦{DFrac.own (1 : Qp).half} e ∗ lease.leaseMetaE (GF := GF) γl i x e))
+      (fun {i x} hi => (lease.leaseMetaF_mono γl i x _ _ (fun e h => h (Hmem i x hi))).trans
+        (lease.leaseMetaF_E γl i x _ _ _)) $$ Hmeta
     -- (#90 r18) the epoch started, unless the map is empty
     ihave Htm : iprop(lessorTimeMu (GF := GF) γl M chan.nil 1 ∗
         (⌜GMap.size M = 0⌝ ∨ promoteStarted γl (ε + 1) (sint.Z d) mT)) $$ [Htm]
@@ -247,6 +303,14 @@ theorem lease.lessor.Promote.wp_proof
       simp only [hlt, _root_.decide_true]
       (try wp_auto)
       imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
+      ihave Hmeta := BigSepM.bigSepM_mono (PROP := IProp GF)
+        (Φ := fun i x => iprop(∃ e, ⌜lease.firstFact s0 (sint.Z d) (Rm i) (Tw i) (sint.Z mT) e⌝ ∗
+          lsF go!"expiry" x ↦{DFrac.own (1 : Qp).half} e ∗ lease.leaseMetaE (GF := GF) γl i x e))
+        (Ψ := fun i x => leaseMeta (GF := GF) γl i x 1)
+        (fun {i x} _ => by
+          iintro ⟨%e, -, H⟩
+          iapply (lease.leaseMeta_splitE (GF := GF) γl i x).2
+          iexists e; iexact H) $$ Hmeta
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
           Hmeta Hbl Hgv Hhist Htm]
       · iframe #
@@ -296,11 +360,16 @@ theorem lease.lessor.Promote.wp_proof
     -- (#90 r16) the lessor's halves of the leases' expiries lent to the sort (`leaseMeta_lendE`); the sort keyed
     -- when its premises hold (`promoteSortC`, decided classically), one sorter state either way (`sorter_promote`);
     -- (#90 r17) the sort's start `T0` the first loop's last clock bound
-    icases (lease.leaseMeta_lendE (GF := GF) γl ls M Hnd Hpairs) $$ Hmeta with ⟨%E, Hex, HmE⟩
+    icases (lease.leaseMeta_lendP (GF := GF) γl
+      (fun i e => lease.firstFact s0 (sint.Z d) (Rm i) (Tw i) (sint.Z mT) e) ls M Hnd Hpairs) $$ Hmeta
+      with ⟨%E, Hex, HmE, %HfE⟩
+    -- (#90 r19) **the bridge**: in class (`xClass` over the leases' TTLs and remaining TTLs), under S3 and with
+    -- `leasesNoExpiry` false, the keyed sort's premises hold (for the swap's start record, made only in class)
+    have _Hbridge : ∀ mt rr : Int, ¬ leasesNoExpiry → xS3 →
+        xClass mt rr (sint.Z d) (fun id => some (sint.Z (Tw id))) (fun id => some (sint.Z (Rm id))) →
+        lease.promoteSortC ls s0 E (sint.Z mT) := fun _ _ hne hS hC =>
+      lease.promote_bridge_class HfE hne hS hC
     ihave #HmT := Hclk
-    ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
-    · iPkgInit
-    ihave ⟨%s0, %mono0, #Hs0, #Hlb0, -⟩ := _root_.Perennial.time.isPkgInit_startNano $$ Htime
     ihave #Hsorter := lease.sorter_promote hLen hLess hSwap γl sl ls Hb (DFrac.own (1 : Qp).half) E s0
       (sint.Z mT) $$ [$Hpkg $HobjsF $Hs0]
     ihave Hstart := lease.sortStart_promote (GF := GF) ls s0 E mT hlen62 $$ HmT
