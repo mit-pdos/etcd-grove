@@ -137,9 +137,10 @@ instance walPhase_countable : Pos.Countable WalPhase :=
   .ofInjective (fun
       | .fresh .none => Pos.Countable.encode ((0 : Nat), ([] : List w8))
       | .fresh (.unsaved md) => Pos.Countable.encode ((1 : Nat), md)
+      | .fresh (.pending md) => Pos.Countable.encode ((3 : Nat), md)
       | .saved md => Pos.Countable.encode ((2 : Nat), md))
     (by
-      rintro ((_ | _) | _) ((_ | _) | _) h <;> have h := Pos.encode_inj h <;> simp_all)
+      rintro ((_ | _ | _) | _) ((_ | _ | _) | _) h <;> have h := Pos.encode_inj h <;> simp_all)
 
 /-- A share of the fresh WAL's lifecycle state. -/
 def walFresh (γw : GName) (q : Qp) (k : WalFresh) : IProp GF := dghostVar γw (DFrac.own q) (WalPhase.fresh k)
