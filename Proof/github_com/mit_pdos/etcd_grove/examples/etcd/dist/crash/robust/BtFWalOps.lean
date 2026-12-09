@@ -28,6 +28,27 @@ namespace Robust
 open Iris Iris.BI Iris.ProofMode backend storage go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 open Perennial.EtcdGrove.Robust
 
+section paths
+variable [GooseExts]
+
+/-- **`wal.Discard`'s temporary directory fits** (`dir.tmp`, a premise of `wal.Discard.spec`): the WAL directory
+`r/wal` of an area whose directory fits (`WalA.fits`) gives `r/wal.tmp` (its last component 7 bytes). -/
+theorem pathFits_walTmp {r dir : GoString} (hin : WalFs.InArea r dir go!"wal") (hf : Fs.DirFits dir) :
+    Fs.PathFits (dir ++ go!".tmp") := by
+  have e1 : dir = Fs.child r go!"wal" := by rw [hin.2]; simp [Fs.child]; rfl
+  have e2 : dir ++ go!".tmp" = Fs.child r (go!"wal" ++ go!".tmp") := by rw [e1]; simp [Fs.child]
+  have hw : Fs.WinOk r := fun q hq hl =>
+    hf.2 q (hq.trans (by rw [e1]; exact (List.prefix_append _ _).isInfix)) hl
+  have hb : (go!"wal" ++ go!".tmp").length = 7 := by first | rfl | decide | simp
+  have hl := hf.1
+  rw [e1] at hl
+  simp only [Fs.child, List.length_append, List.length_cons] at hl
+  have hw3 : (go!"wal").length = 3 := by first | rfl | decide | simp
+  rw [e2]
+  exact Fs.pathFits_child hw (by omega) (by omega)
+
+end paths
+
 section exist
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
