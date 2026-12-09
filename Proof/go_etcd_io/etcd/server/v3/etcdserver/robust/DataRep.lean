@@ -253,6 +253,9 @@ structure DataCl (GF : BundledGFunctors) where
   RmC : w64 → IProp GF
   idx : backend.Data → Nat
   hKBt : ∀ Dl Dc, Timeless (KBc Dl Dc)
+  /-- (D1, 2026-12-09) **The payload read at either of its data** (today's `srvKB_at`): what a crash keeps of the
+  payload at the backend the crash leaves (`dataCarry`'s born arm). -/
+  KBat : ∀ (Dl Dc D : backend.Data), D = Dl ∨ D = Dc → KBc Dl Dc ⊢ KBc D D
   /-- the member's lifecycle context (`phaseOk`'s, `freshTie`'s) -/
   C : CoupleCtx
 
@@ -868,12 +871,13 @@ def dataIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (born : Bool) (d
 /-- **What a crash carries to the next generation's component, outside the file system**: the lifecycle's half
 (fresh, with a stage `b'` tied to the crash outcome `d'` that keeps every phase the half's stage `b` kept, which the
 member, holding the other half, moves the lifecycle to (M2: the component cannot move it alone); or born, as
-`dataIdle`'s arm), the index floor's authority below
+`dataIdle`'s arm, with the client's payload at the backend the crash left (D1, 2026-12-09: `cl.KBc D D` at `d'.db =
+some D`, what a restart's `run false` body and `imageOk_of_certs` read)), the index floor's authority below
 every backend `d'` holds, and the received images' data (`γs`'s authority over `d'.snaps`, each saved; before
 `member/snap` is made, none). -/
 def dataCarry (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (born : Bool) (d' : DataAbs) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop((if born then dataBorn c.γf else ∃ b, dataFresh c.γf (1 : Qp).half b ∗
+  iprop((if born then iprop(dataBorn c.γf ∗ ∃ D, ⌜d'.db = some D⌝ ∗ cl.KBc D D) else ∃ b, dataFresh c.γf (1 : Qp).half b ∗
       ⌜∃ b', freshTie cl.C d' b' ∧ ∀ k, phaseOk cl.C k b → phaseOk cl.C k b'⌝) ∗
     (∃ x : Nat, monoNatAuthOwn c.γix 1 x ∗ ⌜∀ D, d'.db = some D → x ≤ cl.idx D⌝) ∗
     dataSnapsC c d')

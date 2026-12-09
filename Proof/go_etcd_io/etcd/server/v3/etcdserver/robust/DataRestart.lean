@@ -8,8 +8,8 @@ the open's keep; the recovery rename's abstract step, `dataRecoverAbs`, and its 
 image fact at the end (`dataImageOk`, `imageOk_of_certs` keeping the payload). Defs tier: no Go call is proved here.
 
 Findings for the lead (`robust/SCAFFOLD.md`, section "M4-B"):
-- the crash law drops the client's payload `KBc` (`dataBk_crash`, `dataBody_crash_run`'s closed arm), so a restart's
-  `run false` body and `imageOk_of_certs` need it from the caller: `dataBoot_born` takes it;
+- the crash law dropped the client's payload `KBc` (D1, 2026-12-09: now carried, `dataCarry`'s born arm at the
+  backend the crash left; `dataBoot_born` takes it from there);
 - `γdb` and `γk` cannot be fixed for the component's life: the crash carries neither half of `γdb` nor the shot `γk`,
   and a recovery rename moves `db` to a new inode (D2, 2026-12-09: both are now `DataG`'s, per generation);
 - `run false`'s file is `fileHoldsMDur`, which the crash-mode `Open` cannot take (`fileHoldsMDurC`); the crash leaves
@@ -86,7 +86,8 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
 /-- **`dataBoot_born`**: at the next generation `L`, from the crash law's born output at `d` (`dataIdle … true d`,
-`dataCarry … true d`), the generation's shared invariant, the client's payload at the backend's data `D` and `D ≠ ∅`
+`dataCarry … true d`, which carries the client's payload at the backend's data `D`, D1), the generation's shared
+invariant and `D ≠ ∅`
 (a born backend is an image, `bkPayload`'s `members` bucket; it refutes `dataBkLeft`'s torn-`init` arm), allocate the
 data store of a new generation `g` at `run false` (the backend closed; `g` holds the payload pair `γdb` and the shot `γk`, D2), its
 crash-side token `γt` (the caller's crash handler's), and code's halves of the open's and record's pins. Exported
@@ -94,14 +95,14 @@ beside it: `dataBorn`, the floor's lower bound at most `D`'s index, and the rece
 theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAbs) (D : backend.Data)
     (hdb : d.db = some D) (hD : D ≠ ∅) (E : CoPset) :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-      iprop(dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv (L := atCtxD L) c.R -∗ cl.KBc D D ={E}=∗
+      iprop(dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv (L := atCtxD L) c.R ={E}=∗
       ∃ (γt : GName) (g : DataG),
         isDataStore c cl g γt ∗ token γt ∗
         dataPinNone (GName × Ino) g.γpk ∗ dataPinNone (Ino × backend.Data) g.γpr ∗
         dataBorn c.γf ∗ (∃ x : Nat, monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
         ([∗map] i ↦ _Ds ∈ d.snaps, snapSaved c.γd i))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro Hidle Hcarry #Hsi HKB
+  iintro Hidle Hcarry #Hsi
   iunfold dataIdle at Hidle
   icases Hidle with ⟨%hpend, Hidle⟩
   isimp only [↓reduceIte] at Hidle
@@ -112,7 +113,9 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   cases hD'
   iunfold dataCarry at Hcarry
   isimp only [↓reduceIte] at Hcarry
-  icases Hcarry with ⟨#Hborn, ⟨%x, Hx, %hx⟩, HsC⟩
+  icases Hcarry with ⟨⟨#Hborn, %D0, %hD0, HKB⟩, ⟨%x, Hx, %hx⟩, HsC⟩
+  rw [hdb] at hD0
+  cases hD0
   have hxD := hx D hdb
   ihave #Hxlb := monoNatLbOwn_get c.γix 1 x $$ Hx
   -- the closed file

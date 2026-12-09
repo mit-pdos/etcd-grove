@@ -614,3 +614,7 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
   (per generation): a crash carries neither (the carry holds no half of `γdb`, no shot), and a recovery rename moves `db`
   to a new inode. `dataKB`, `dataBkClosed`, `bkHandle` and `dataDbFirst` take `g`. `DataN.regen` is gone: `dataBoot_born`
   allocates both into its `g` and returns `isDataStore c cl g γt` at the same `c`.
+- **D1, done.** `DataCl` gains `KBat : KBc Dl Dc ⊢ KBc D D` for `D ∈ {Dl, Dc}` (today's `srvKB_at`); `dataCarry`'s born
+  arm carries `∃ D, ⌜d'.db = some D⌝ ∗ cl.KBc D D`. `dataBk_crash` keeps the payload at the data the crash left (`KBat`),
+  `dataBody_crash_run`'s closed arm keeps `KBc Dl Dl`; `dataCarry_born` takes it. `dataBoot_born` no longer takes
+  `cl.KBc D D` from the caller (it reads it off the carry). The fresh arms (`opened`, `moved`) drop it, as before.

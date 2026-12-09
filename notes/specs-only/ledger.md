@@ -28733,4 +28733,8 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   recovery rename moves `db` to a new inode, so every restart had to re-allocate them (`DataN.regen`). Evidence:
   `dataBoot_born` (M4-B). Change: both fields move to `DataG` (per generation); `dataKB`, `dataBkClosed`, `bkHandle`,
   `dataDbFirst` take `g`; `DataN.regen` deleted.
+- **D1 (the crash drops the client's payload).** Defect: `dataBody_crash` carried no `cl.KBc` to the next generation
+  (`dataBk_crash`, the closed arm), but a restart needs it for the `run false` body and for `imageOk_of_certs`. Evidence:
+  `dataBoot_born` had to take `cl.KBc D D` from its caller. Change: `DataCl.KBat` (the payload read at either data);
+  `dataCarry`'s born arm carries `cl.KBc D D` at `d'.db = some D`; `dataBk_crash`, `dataCarry_born` and the run arm keep it.
 - **Decision:** prototype on the scaffold branch for #92 M4 (lead, 2026-12-09).
