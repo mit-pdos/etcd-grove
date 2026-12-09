@@ -1040,6 +1040,6 @@ the keep slot's rows replaced by any WAL lens (`bootRestartG.lens`: `hlent`, `wa
 `bootWalPostG … PostH`) and `bootstrapBackend.specRestartAtM` (`hBack`) at generic mode parameters (`Fx md0 i0 Qu0
 Qc0 Qs Kp c2 s2 bmJ QuJ QcJ QrJ`), its laws in the pre; the WAL files form `bootFwL Wt Sl o0` ignores the open's
 frame (lead's decision). The record's path row comes from a path law (`bootPathLaw … Qk`, returned in the post). Crash mode only (`hmd0`, `hbmJ`: the opens' tags their inodes), posts at `some i0`/`some i1`.
-**`sorry`s (statement-first, for the lead's review):** the two theorems' proofs. Open hypothesis: the torn tail on the
+Both proved (no `sorry`, no `axiom`; built on the VM, 2026-12-09). Open hypothesis: the torn tail on the
 lent files `bootRestartG.tornTail.law` (when `nt` is false), the WAL helper's at the store. The post has no torn
 revival disjunct (R15b): `specRestartAtM`'s torn arm holds no backend rows, so it cannot build `bootOkRK`.
