@@ -233,7 +233,8 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   icases ghostVar_split_half γa (1 : Qp) d $$ Ha with ⟨Ha1, Ha2⟩
   imod ghostVar_alloc (GF := GF) ((DataPh.run false, J, i0) : DataView) with ⟨%γv, Hv⟩
   icases ghostVar_split_half γv (1 : Qp) ((DataPh.run false, J, i0) : DataView) $$ Hv with ⟨Hv1, Hv2⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv⟩
+  -- (H7-d11) `γdr`: no born body mentions the first start's row state; any name
+  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γk'⟩
   -- the handles' registry
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hpr Hpk] with #Hreg
   · inext

@@ -504,6 +504,10 @@ theorem compCrash_data (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
   imod compCrash_tree L L' h hext Q hQ V' c jd J hcR hd hne hr hia hsd hfs hrb henc $$ Hk Hcr Hos Hrest Hsp
     with ⟨%W', %D', %Js, Hw, #Hsh', HJs, Hkept, Hsn, %hp, Hrest⟩
   obtain ⟨hV2, hwf, hcov, hlk, hD⟩ := hp
+  have hpm : ph.preMove = false := by cases ph <;> simp_all [DataPh.preMove]
+  ihave Hkept : iprop(if ph.preMove then iprop(True) else
+      snapCrash.snapDirKept (hG := ⟨G, atCtx L⟩) c.R V' (config.snapDirOf c.dd)) $$ [Hkept]
+  · simp only [hpm, Bool.false_eq_true, ↓reduceIte]; iexact Hkept
   imod Perennial.EtcdGrove.Robust.dataBody_crash ph Q L L' (D' ++ []) true V' Js c cl g d hA1 hfs hV2 hwf hcov hlk
       hsd hfit hD $$ Hrest Hcr Hsh' Hc1 Hc2 Hc3 HJs Hkept Hsn HH Hb
     with ⟨%d', %born, %D2, %hdc, Hidle, Hcarry, Hrest⟩
