@@ -430,6 +430,14 @@ Defs tier (callee specs and `bootstrap.walHandleStepK.law` are hypotheses); reac
 - `walStoreR_handle`: the closed→open step (`walHandleStepK.law`) from the dropped phase; the one-shot shot, the store
   becomes `walStore walStoreN γw (walRep h) tok` (`inv_iff`), at the same abstract state, with `wal.restartOkL`. **Premise
   `walSyncedLb a.dir o.iw |o.Hs|`**: the closed state does not carry the synced mark (third gap, n4b informed).
-- Not done: `openWALFromSnapshot`/`bootstrapWALFromSnapshot` over the store (B4-R's composites are at the concrete
-  `RowPh`/`srvRowsT`; the four primitives and the step are what a re-composition needs); the closed state's crash law
-  is n4b's (`walRep_crash`).
+- **Composites, done (no `sorry`)**: `robust/WalRestartBoot.lean` copies B4-R's `openWALFromSnapshot.wp_filesLent` and
+  `bootstrapWALFromSnapshot.wp_filesLent` generalized (`…wp_filesLentG`): any lens (`Ph`, `Wt`, `RowsT`, `RowsP`,
+  phases `o0 ≤ o1`) with its three facts as hypotheses (`hrow`, `hdrop`, `hPd`), the lent rows from a persistent `Sl`
+  (`hlent`), the handle step a hypothesis `hstep` with result `Post w`. `robust/WalRestartBootOps.lean`:
+  `openWALFromSnapshot.wp_storeR`, `bootstrapWALFromSnapshot.wp_storeR` at the store (`walStoreR_lent`,
+  `walClosedRows_unlF`, `walClosedRows_drop`, `walStoreR_openStep` = `walStoreR_handle` in `hstep`'s shape); post
+  `walOpenPost` (the handle `h` chosen, the store at `walRep h`, the caller's half at `o.drop.w`, `wal.restartOkL`).
+  Premise: the synced mark `walSyncedLb a.dir o.iw |o.Hs|` (beside the store in the pre), the closed state's gap.
+- The closed state pins the member and cluster ids (`WalRPh.ic`, `walClosedK … ic`), so the composites' fixed
+  `walFilesFactsC id cid σ` reads come from the store (`walClosedRows_unlF`; `σ` from `walRead o.Hs`).
+- The closed state's crash law is n4b's (`walRep_crash`).
