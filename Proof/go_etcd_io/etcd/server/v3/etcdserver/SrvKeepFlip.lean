@@ -42,10 +42,10 @@ durability's names `νk` at the arm `x` and the hook `sd`, the row at `.first tr
 the loop's view half at `rnViewK0`, the empty snapshot map, the data row, the WAL area's persistent pieces); code gets
 its phase half back at `.first true true true`. -/
 theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (γd γc γi γo : GName)
-    (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames) (γw : GName) (Kb Kbc : SrvKN GF → IProp GF) (γph γt : GName)
+    (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames) (γw γk : GName) (Kb Kbc : SrvKN GF → IProp GF) (γph γt : GName)
     (k : SrvKN GF) (hka : k.h.toWalA = a) (hKb : srvRenodeKbLaw Kb) :
     ⊢ srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init Kb Kbc
-        (srvKeyF ρ γ γc γi γo a sd x γw) γph γt hG.goose_localGS -∗
+        (srvKeyF ρ γ γc γi γo a sd x γw γk γd) γph γt hG.goose_localGS -∗
       srvKeepPh γph (1 : Qp).half (.first false false true) -∗
       dghostVar γc DFrac.discard (some (srvOpenKey k)) -∗
       dghostVar γi (DFrac.own (1 : Qp).half) false -∗
@@ -63,7 +63,7 @@ theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoStr
   · iintro Hnc
     iauintro
     unfold atomic_acc
-    imod srvKeepInv_acc γ id dd γd RaftState.init Kb Kbc (srvKeyF ρ γ γc γi γo a sd x γw) γph γt hG.goose_localGS
+    imod srvKeepInv_acc γ id dd γd RaftState.init Kb Kbc (srvKeyF ρ γ γc γi γo a sd x γw γk γd) γph γt hG.goose_localGS
       (⊤ \ ↑srvClusterN) hN $$ Hinv Hnc with ⟨Hnc, Hb, Hcl⟩
     iunfold srvKeepBody at Hb
     icases Hb with ⟨Hlc, Hb⟩
@@ -115,7 +115,7 @@ theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoStr
       imodintro
       iframe Hph Hγi Hnc
   · iintro ⟨Hph, Hγi⟩ Hnc
-    imod srvKeepInv_acc γ id dd γd RaftState.init Kb Kbc (srvKeyF ρ γ γc γi γo a sd x γw) γph γt hG.goose_localGS
+    imod srvKeepInv_acc γ id dd γd RaftState.init Kb Kbc (srvKeyF ρ γ γc γi γo a sd x γw γk γd) γph γt hG.goose_localGS
       ⊤ (fun _ _ => CoPset.mem_full) $$ Hinv Hnc with ⟨Hnc, Hb, Hcl⟩
     iunfold srvKeepBody at Hb
     icases Hb with ⟨Hlc, Hb⟩
@@ -131,11 +131,11 @@ theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoStr
     imod later_exists_except0 $$ Hdk with ⟨%γo', >%Hpin, Hdk⟩
     icases Hrest with ⟨Htok, Hγd, Hk0⟩
     imod later_exists_except0 $$ Htok with ⟨%x', Htok, >%Hx'⟩
-    imod later_exists_except0 $$ Hk0 with ⟨%k0, >%Hk0, Hsp, HKb, Htie⟩
+    imod later_exists_except0 $$ Hk0 with ⟨%k0, >%Hk0, Hsp, HKb, -, Htie⟩
     obtain ⟨hok0, hkey0, hk0h⟩ := Hk0
     have hx0 : k0.νk.x = x' := Hx' k0 _ hkey0
     obtain ⟨hpc, hpo⟩ := Hpin k0 _ hkey0
-    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := hkey0
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := hkey0
     subst hk0h
     icases Htie with (⟨>%Hbl, >Hpend⟩ | ⟨>%Hbl, >#Hshot⟩)
     · iexfalso
@@ -176,7 +176,7 @@ theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoStr
       iexists { k0 with νk := νk }
       isplitr
       · ipureintro
-        exact ⟨hok0, h1, h2, h3, h4, h5, h6, Hνk.2.1, Hνk.1, h9⟩
+        exact ⟨hok0, h1, h2, h3, h4, h5, h6, Hνk.2.1, Hνk.1, h9, h10, h11⟩
       isplitl [Hwk Htok Htk Hstop]
       · iunfold srvDurKeep
         simp only

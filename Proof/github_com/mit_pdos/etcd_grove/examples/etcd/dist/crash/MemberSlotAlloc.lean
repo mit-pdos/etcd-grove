@@ -495,7 +495,7 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     isplitl [Hns]
     · iexists γw; iframe Hns; ipureintro; exact fun k ph hk => (hkr _ _ _ ph k hk).2.2.2.2
     isplitl [Hdk]
-    · iexists γc, γo; iframe Hdk; ipureintro
+    · iexists γc, γo; rw [Bool.or_false]; iframe Hdk; ipureintro
       exact fun k ph hk => ⟨(hkr _ _ _ ph k hk).2.2.1, (hkr _ _ _ ph k hk).2.2.2.1⟩
     iexists x; iframe Hct; ipureintro; exact fun k ph hk => (hkr _ _ _ ph k hk).2.1
   imodintro

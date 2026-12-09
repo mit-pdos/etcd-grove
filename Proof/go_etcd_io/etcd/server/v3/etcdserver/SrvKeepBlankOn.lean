@@ -188,4 +188,20 @@ theorem dataKeepF_blankOn (h : WalH GF) (dd : GoString) (γc γo : GName) (R : R
       iframe Hcd Hms Hn
       ipureintro; exact ⟨hjd', hne, hcl, hlen, key n (Nat.le_refl _) (by omega) (by omega)⟩
 
+/-- (hNS H7, (d)+F1 amendment (t)) **From the backend's move on, the data row lowers to any flag** (`srvKeepAt`'s
+`.first` row holds it at `blank || e`): at `e = true` the db row is `True` and `dataLeftH` lowers by
+`dataLeftH_blankOff`. F0e's crash law reads the row at the WAL row's `blank`. -/
+theorem dataKeepF_eLower (h : WalH GF) (dd : GoString) (b : Bool) (γc γo : GName) :
+    dataKeepF h dd true true γc γo ⊢ dataKeepF h dd b true γc γo := by
+  cases b
+  · letI := h.ext; letI := h.semOk; letI := h.has
+    unfold dataKeepF
+    iintro ⟨%jd, %cd, %ms, %n, ⟨%hjd, %hne, %hcl, %hlen, %hH⟩, Hcd, Hms, #Hn, -⟩
+    iexists jd, cd, ms, n
+    iframe Hcd Hms Hn
+    isplitr
+    · ipureintro; exact ⟨hjd, hne, hcl, hlen, dataLeftH_blankOff jd cd ms n n true (Nat.le_refl n) hH⟩
+    unfold dataDbRow; simp only []; ipureintro; trivial
+  · iintro H; iexact H
+
 end blankOn

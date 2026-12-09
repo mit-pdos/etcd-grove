@@ -91,7 +91,7 @@ theorem memberFirstCrashF0_law_holds (C : etcd_dist.MemberCl)
     iframe Hids
     iexact Hk
   | false =>
-  simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte]
+  simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte, Bool.or_false]
   icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, ⟨%γc, %γo, -, Hdk⟩, Hrs, ⟨%x, Htok, -⟩, Hγd, -⟩
   -- (hNS H4 (4b)) the row's form of the WAL row
   icases Hrow with ⟨%γwr, -, Hrow⟩

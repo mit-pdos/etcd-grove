@@ -395,6 +395,10 @@ structure SrvKN (GF : BundledGFunctors) where
   (`walNoSaveR`'s `γw`, `WalRowSt`): half the row's, half code's (`bootstrapContractK`'s pre); allocated by dist with
   the slot -/
   γw : GName
+  /-- (hNS H7, (d)+F1 amendment (u), 2026-12-09; coordinator-E #84 7543997377) one-shot: the first start's opened
+  backend file (`dghostVar γk (own 1) none` code's from the slot's allocation; shot at the `e` flip at the open's inode
+  `i0`, a copy in the slot's `e` arm), so that `Create`'s end finds the witness's `i0` code's -/
+  γk : GName
 
 end kn
 
@@ -525,11 +529,13 @@ raft's names `γ` (the registry included: `srvDurKeep k.γ` reads it, `srvKNOk` 
 no ghost variable can record: `srvKN_eq_of_openKey` needs it beside `γc`'s shot) and raft's snapshot hook `sd` (the
 one `newRaftNode` allocates the durability at): dist fixes all three at the slot's allocation, so that the gen arm
 names the slot's witness after `bootstrap` (F3). (hNS H7, N4 T4 rev. 2, 2026-12-08) And the open's crashed-side token
-name `γo`, allocated with the slot. (hNS H7, (α), 2026-12-09) And the WAL row's state ghost `γw`. -/
+name `γo`, allocated with the slot. (hNS H7, (α), 2026-12-09) And the WAL row's state ghost `γw`. (hNS H7, (d)+F1
+amendments (u), (v″), 2026-12-09; coordinator-E #84 7543997377) And the backend file's one-shot `γk`, and the snapshot
+directory's map `γd` (the slot's: `srvKPayEq`'s caller's witness then has it). -/
 def srvKeyF (ρ : ReqNames) (γ : SrvRaft) (γc γi γo : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames)
-    (γw : GName) :
+    (γw γk γd : GName) :
     SrvKeepKey GF := fun _ k => k.ρo = ρ ∧ k.γ = γ ∧ k.γc = γc ∧ k.γi = γi ∧ k.γo = γo ∧ k.h.toWalA = a ∧
-      k.νk.sd = sd ∧ k.νk.x = x ∧ k.γw = γw
+      k.νk.sd = sd ∧ k.νk.x = x ∧ k.γw = γw ∧ k.γk = γk ∧ k.γd = γd
 
 /-- **A restart's key**: the names the boot allocated from the image: the removal counter `γm` and the image's
 writer `ρo`. While the backend is closed and not yet opened (`.restart _ false`), its file is at the image's data
@@ -579,13 +585,16 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
         (∃ γw : GName, ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.γw = γw⌝ ∗ walNoSaveR h blank e γw) ∗
         -- (hNS H7, N4 T4 rev. 2) the data row at the key's `γc`, `γo`
         (∃ γc γo : GName, ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.γc = γc ∧ k.γo = γo⌝ ∗
-          dataKeepF h dd blank e γc γo) ∗
+          -- (hNS H7, (d)+F1 amendment (t), coordinator-E #84 7543997377) from the backend's move on, at `blank = true`
+          dataKeepF h dd (blank || e) e γc γo) ∗
         -- (hNS H4 (4b), 2026-12-08; G7 (A)) the key's witnesses are at this row's arm `x`
         raftState γ.cl id RaftState.init ∗
         (∃ x, nodeCrashTok γ.cl id x ∗ ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.νk.x = x⌝) ∗
         ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
         (if e then ∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k ∧ k.h = h⌝ ∗
             osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k ∗
+            -- (hNS H7, (d)+F1 amendment (u)) the backend file's one-shot, shot at the witness's `i0`
+            dghostVar k.γk DFrac.discard (some k.i0) ∗
             -- (hF0e, #84 7467838421 T2) the tie of the WAL row's `blank` to `wal.Create`'s one-shot
             ((⌜blank = false⌝ ∗ dghostVar k.γc (DFrac.own 1) (none : Option SrvOpenKeyT)) ∨
              (⌜blank = true⌝ ∗ dghostVar k.γc DFrac.discard (some (srvOpenKey k))))

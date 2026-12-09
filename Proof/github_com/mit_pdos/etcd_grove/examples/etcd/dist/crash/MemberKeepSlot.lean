@@ -94,8 +94,8 @@ def memberKeepFOf (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
     ⌜memberKrOk C.γk kr⌝ ∗ memberSlotIds C id γd L ∗ srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr ph)
 
 theorem memberKrOk_keyF {γk : KVNames} {ρ : ReqNames} (γ : SrvRaft) (γc γi γo : GName) (a : WalA GF)
-    (sd : w64 → IProp GF) (x : CrashNames) (γw : GName) (h : etcd_dist.memberNmOk γk ρ) :
-    memberKrOk (GF := GF) γk (srvKeyF ρ γ γc γi γo a sd x γw) := by
+    (sd : w64 → IProp GF) (x : CrashNames) (γw γbk γd : GName) (h : etcd_dist.memberNmOk γk ρ) :
+    memberKrOk (GF := GF) γk (srvKeyF ρ γ γc γi γo a sd x γw γbk γd) := by
   intro _ k hk; unfold srvKeyF at hk; rw [hk.1]; exact h
 
 theorem memberKrOk_keyR {γk : KVNames} {ρo : ReqNames} (γm : GName) (D : backend.Data)
