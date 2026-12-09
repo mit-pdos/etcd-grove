@@ -886,6 +886,13 @@ theorem phaseOk_absent_notPend (C : CoupleCtx) (k : WalFresh) (hk : ∀ md, k �
   | unsaved _ => trivial
   | pending md => exact absurd rfl (hk md)
 
+end rows2
+
+/-! The index floor, the removal counter and the take mark: ghost state only, over `AllG` (no `HeapGS`), so that a
+crash's carry (at the next generation's context) and the body's (at this one's) name the same resources. -/
+section floorG
+variable {GF : BundledGFunctors} [AllG GF]
+
 /-- **The index floor's authority with the removal counter's** (MR11 item 5, (i) + F1, H7-restcrash 2026-12-09, ledger
 "the snapshot-removal counter `γrm`"): the floor `x`'s authority and the removal counter's at some `n ≤ x + 1`, so that
 every bound on the floor (`x ≤ cl.idx D`) bounds the counter by `cl.idx D + 1`. Interim: nothing raises the counter
@@ -947,6 +954,14 @@ theorem dataFloorT_crash (c : DataN) (g : DataG) (x : Nat) (hgap : gapL_revLost 
   · ihave #Hlb := hgap j $$ Hm
     icases monoNatLbOwn_valid c.γix 1 x (uint.nat j) $$ Hx Hlb with %hjx
     iframe Hx; iexists n; iframe Hn; ipureintro; omega
+
+end floorG
+
+section rows2b
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- **The component's body at the abstract state `d`, in the sub-state `ph`** (see the file header): today's rows with
 every invariant moved to the handles (P4), the lifecycle's half (`dataFresh` while fresh, `dataBorn` once born) and the
@@ -1058,7 +1073,7 @@ theorem dataCodeF_x (c : DataN) (g : DataG) (d : DataAbs) :
     iframe Hr
     ipureintro; exact hx
 
-end rows2
+end rows2b
 
 /-! ## Masks -/
 
@@ -1671,7 +1686,7 @@ abbrev dataBodyCrashAt (ph : DataPh) : Prop :=
     config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"] →
     (∀ i, PathFits (snap.snapDBPath (config.snapDirOf c.dd) i)) →
     (∀ jd, (c.dd, jd) ∈ c.R → ∀ i ∈ D, ∀ j b, WalFs.TDesc V'.now jd j → V'.now.entry j b ≠ some (.file i)) →
-    gapL_revLost (GF := GF) (hG := ⟨G, atCtxD L⟩) c g →
+    gapL_revLost (GF := GF) c g →
     ⊢ crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) D tt V' -∗
       crashed (hC := (atCtxD L).goose_crashGS) -∗ osSharedInv (L := atCtxD L') c.R -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗
       ([∗list] j ∈ Js, osNames (L := atCtxD L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) -∗

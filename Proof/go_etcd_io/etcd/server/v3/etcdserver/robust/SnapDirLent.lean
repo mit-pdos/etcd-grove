@@ -24,15 +24,12 @@ namespace Robust
 open Iris Iris.BI Iris.ProofMode
 
 section floor
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
-variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+variable {GF : BundledGFunctors} [AllG GF]
 
 /-- **The floor and the removal counter raised together** (`dataRmAdvance`'s ghost step): the floor to `x'` and the
 counter past `j` (at most `x' + 1`, since `j ≤ x'`), with the counter's lower bound past `j` (the removal fact). -/
 theorem dataFloorA_raise (c : DataN) (x x' : Nat) (j : w64) (hx : x ≤ x') (hj : uint.nat j ≤ x') :
-    ⊢ dataFloorA c x ==∗ dataFloorA c x' ∗ monoNatLbOwn c.γrm (uint.nat j + 1) := by
+    ⊢ dataFloorA (GF := GF) c x ==∗ dataFloorA (GF := GF) c x' ∗ monoNatLbOwn c.γrm (uint.nat j + 1) := by
   unfold dataFloorA
   iintro ⟨Hix, %n, Hn, %hn⟩
   imod mono_nat_own_update (GF := GF) x' hx $$ Hix with ⟨Hix, -⟩

@@ -332,7 +332,7 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
     (d : DataAbs) (ph : DataPh)
     (hN : N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a)
     (hsl : C.γ.snapLoc id = some N.c.γd) (hγ : γn.cl = C.γ.cl) (ha : h.toWalA = n.a) (hb : w.born)
-    (hgap : Perennial.EtcdGrove.Robust.gapL_revLost (GF := GF) (hG := ⟨G, atCtx L⟩) N.c n.g) :
+    (hgap : Perennial.EtcdGrove.Robust.gapL_revLost (GF := GF) N.c n.g) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⊢ memberCrash.memberClusterFacts (hG := ⟨G, atCtx L⟩) C -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
       Fs.osInv (L := atCtx L') -∗
