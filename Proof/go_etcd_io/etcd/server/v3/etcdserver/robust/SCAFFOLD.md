@@ -66,6 +66,14 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
     `disk_crash` (from `diskIdle`) has the same shape.
   - **F3: one `NewServer` law over `MemberDur`** (R7 resolved): realized as a match of today's two arms (`hNSF`,
     `hNSC`); `code` carries the custody's names (`γph`, `γt`, `kr`, the one-shots) privately.
+- **Coordinator's rulings on the M0 packet (2026-12-09; posted to E with the packet, E may revise):**
+  - **F4** ((3) returns `∃ γm'`), **F5** ((5) takes `clusterFacts` unlatered), **F6** (laws only under `StartOk`):
+    accepted.
+  - **R1-slot: option (a).** `MemberDur.image` carries raft's durable state `S` and the snapshot map;
+    `proto γm L (.image w) := raftState γ.cl id w.S ∗ nodeVacant ∗ the snapshot map at w ∗ the registry`; disk and proto
+    agree through the abstract value. `raftState` leaves `I_slot`'s disk at an image.
+  - **R2:** `md`/`snaps` stay in the image; the components fill them, `I_slot` may leave them free.
+  - **R3:** (2) `boot` takes a persistent `isPkgInit` premise.
 
 ## `Abs.lean` (pure): no `sorry`
 
