@@ -563,6 +563,11 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
   - **`btfKeep.law`, code's rows with no removal** (H7-d11, 2026-12-09; ledger 2026-12-09): named hypothesis of
     `hNoWal_none` (`BtFDataDefs.lean`): `R0 dc x d ⊢ R dc d`. Non-vacuity: `btfKeep_lit` at `btfR0lit`/`btfRlit`.
     Producer of `R0`: hSS (and `dataBootF`); the open's real `R`: **witness with hSS**.
+  - (H7-data2 2026-12-09, H7's ruling) `btfRmRows.law` and `btfKeep.law` stay named laws: **owed by the author of the
+    data side's snapshot step and open rows** (`bootFirstG.snap.law` has no instance; `S.Fsn`, `S.Fd` and the open's
+    `R` under `hBEx`/`hPre`/`hOpen`/`hPath`/`hIc` are undefined). The wiring is `bootFirstS_holds_btf` (BtFDataDefs):
+    `bootFirstS_holds` with `hRm := dataRemoveF_holds_nf`, taking these laws, `walUnsavedLensF.law` and
+    `removeBackendDurably.spec` in `hRm`'s place.
   - ~~`hNoWalNamed.pending`~~ (H7-d11, 2026-12-09; GONE, H7-data2 2026-12-09): `hNoWal_none` is restated at
     `hNoWal`'s current text (`w'` either of `Exist`'s states, `ic.2 = 0`, the tie's WAL arm the store's named mark
     `∃ i, walNamedMark γnm i`) and refutes that arm with `walCheckedF_noMark` (`WalFreshOps.lean`, its `Timeless`
