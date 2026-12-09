@@ -29563,3 +29563,12 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     Change: (i) `S.Fxh … bkl ⊢ S.Fxh2 … bkl` (the data frame across `IsDirWriteable`), and (ii)
     `S.Fxh2 … bkl ⊢ walTornBk cfg bkl` (`wp_tornLentG`'s backend part, at the first start's empty contents).
     Owned by the data side (the dataRemoveF successor). Decision: approved by H7 (sketch S4, (b)).
+
+- **2026-12-09, the data side's `Fxh`/`Fxh2` as `btfTornFx L`; `walTornDataBridge.law` proved (H7-data2).** Spec:
+  `btfTornFx`, `walTornDataBridge_holds` (`robust/BtFDataDefs.lean`); no existing text changes. Observation: `S.Fxh`
+  and `S.Fxh2` are used only by `walTornF.law` and `walHaveErrF.law`, whose paths end in `Fatal`. So the data side's
+  frame need hold nothing past the probe but `wp_tornLentG`'s backend part. Change: the data side takes `Fxh = Fxh2 =
+  btfTornFx L := walTornBk cfg bkl ∗ L …` (the probe touches no data). `walTornDataBridge.law` then holds for every
+  `L`. The obligation left is the data side's backend step (`walTornF_holds`' `hHB`): `bootstrapBackend(cfg, true)` from
+  `Fx0` gives `walTornBk`, including the commit view `≤ walFresh`'s commit `0` (a backend at a first start holds no
+  applied entry). Decision: per the H7 lead's task 3 (2026-12-09).

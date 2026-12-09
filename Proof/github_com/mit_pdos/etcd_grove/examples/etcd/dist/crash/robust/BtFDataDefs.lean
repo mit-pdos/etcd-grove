@@ -1601,6 +1601,7 @@ theorem walTornDataBridge_holds (S : BtFData GF)
     walTornDataBridge.law S := by
   intro cfg dc cl g γt d bkl _
   rw [hFxh, hFxh2]
+  unfold btfTornFx
   refine ⟨?_, ?_⟩
   · iintro H
     iexact H
