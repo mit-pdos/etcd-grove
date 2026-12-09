@@ -111,6 +111,29 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   untouched). Exception to "one canonical spec per function", by E's ruling. **M5 exit criterion: `specCaseComp` is
   retired** (theorem A moves to the component custody and `specCase` is replaced or becomes it). Its exact text goes to
   E with M4's next merge request, before it is proved.
+- **Decision (d), approved by the coordinator (2026-12-09):** an image's rows are not in `memberInvR`'s born arm. The
+  plan's `memberInv.imageFacts` had the same flaw. The rows are persistent, but they are about the crash's outcome
+  (`D′`, `σ′`, `S′`) and the crashed generation's names (`ρo`, `γm`), not the birth's. They come per resource:
+  - `compRestI` splits (`compRestI_split`, `CompRealize.lean`) into `compRestD` (the data rows) and `wal.crashImageR`;
+  - the data rows ride the data store's client payload: `compKBRows.law P` (`CompLaws.lean`) is
+    `P.cl.KBc Dl Dc ⊢ □ ∃ γm, compRestD C id γm Dc`, used at the `KBc D D` that `dataCarry` keeps across the crash (D1);
+  - the S/σ row is `rnDurK_crash.law`'s post, through (c);
+  - `memberInvR` is unchanged.
+
+  `I_comp_crash` is assembled from D1 and (c) once both land.
+  **M5 exit criterion: `compKBRows.law` is discharged.** That is the running server's obligation: it keeps `KBc`'s image
+  facts true at each backend commit, as `srvKBF` in `srvKeepInv` does today. It is owned by whoever instantiates
+  `CompP.cl`.
+- **Decision (c), approved by the coordinator (2026-12-09): the WAL's history is lent to its client** (coupling note
+  §3.1; this supersedes "walRep alone owns walHistH"). During a run the WAL store's born arm holds the pure facts,
+  `walSyncedLb` and a lent marker, while raft's `rnDurInvK` (unchanged, so theorem A's cone is untouched) owns
+  `walHistH`.
+  - A crash gets the history back through `rnDurK_crash.law`'s callback. `w′` is recomputed from its prefix `Hc`, with
+    `walAbsCrash w w′` a lemma in `WalBornCrash.lean` (n4, after n4b's closed-arm commit).
+  - n4's check: nothing reads the store's `H` during a run beyond `walFresh`/`walSaved`.
+  - The flip also removes a double spend at a restart. `walStoreR_handle` folded `walHandleStepK.law`'s `walHistH`
+    into the born arm, while theorem A's restart chain routes the same resource to the server's `.handle` row
+    (`InvCrashImage.lean:873`, `srvWalRow_filesHandle`). Under the flip, `walStoreR_handle` returns it to its caller.
 
 ## `Abs.lean` (pure): no `sorry`
 

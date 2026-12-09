@@ -120,6 +120,58 @@ def compRestI (C : MemberCl) (id : w64) (γm : GName) (σ : StorContents) (D : b
       confAt C.γ.cl (uint.nat i) m ∗ confRowW C.γ.cl i D m ∗
       wal.crashImageR C.γ.cl S σ)
 
+/-- **An image's data rows** (`compRestI` less the WAL's crash image, decision (d), coordinator-approved 2026-12-09):
+the rows about the backend's durable data `D` and the crashed generation's names `ρo`, at the registry `γm`. A crash
+gets them from the data store's client payload (`compKBRows.law`, `CompLaws.lean`: `P.cl.KBc D D`, kept across the crash
+by `dataCarry`), not from the member invariant (they are about the crash's outcome, not the birth's). -/
+def compRestD (C : MemberCl) (id : w64) (γm : GName) (D : backend.Data) : IProp GF :=
+  iprop(∃ ρo : ReqNames, ⌜memberNmOk C.γk ρo⌝ ∗ etcdstart.memberRestartFacts { C.γ with reg := γm } ρo id ∗
+    ∃ (i : w64) (A : List EntryModel) (m : Membership),
+      ⌜ρo.rd.raft.raft = { C.γ with reg := γm } ∧ ρo.rd.kv.c0 = W64 0⌝ ∗ srvRLogLb ρo.rd.raft A ∗
+      ⌜uint.Z i = uint.Z ρo.rd.raft.ai0 + A.length ∧
+        (imageRestAt ρo.rd.kv C.γ.boot i (ρo.rd.raft.pre ++ A) D ∨
+          (i = W64 0 ∧ D.lookup go!"alarm" = none ∧
+            imageRestAt ρo.rd.kv C.γ.boot i (ρo.rd.raft.pre ++ A) (D.insert go!"alarm" ∅))) ∧
+        imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A)⌝ ∗
+      (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u) ∗
+      (⌜i = W64 0⌝ ∨ srvCIPair C.γ.cl i (metaTermOf D)) ∗
+      confAt C.γ.cl (uint.nat i) m ∗ confRowW C.γ.cl i D m)
+
+/-- **`compRestI` splits** into the data rows and the WAL's crash image against raft's durable state (which a crash
+gets from `rnDurK_crash.law`'s post, decision (c)). -/
+theorem compRestI_split (C : MemberCl) (id : w64) (γm : GName) (σ : StorContents) (D : backend.Data)
+    (S : RaftState) :
+    compRestI (GF := GF) C id γm σ D S ⊣⊢ compRestD (GF := GF) C id γm D ∗ wal.crashImageR (GF := GF) C.γ.cl S σ := by
+  unfold compRestI compRestD
+  constructor
+  · iintro ⟨%ρo, %Hk, Hrf, %i, %A, %m, %Hr, Hlb, %Hi, Hmv, Hci, Hca, Hcw, Hw⟩
+    isplitr [Hw]
+    · iexists ρo
+      isplitr; · ipureintro; exact Hk
+      isplitl [Hrf]; · iexact Hrf
+      iexists i, A, m
+      isplitr; · ipureintro; exact Hr
+      isplitl [Hlb]; · iexact Hlb
+      isplitr; · ipureintro; exact Hi
+      isplitl [Hmv]; · iexact Hmv
+      isplitl [Hci]; · iexact Hci
+      isplitl [Hca]; · iexact Hca
+      iexact Hcw
+    iexact Hw
+  · iintro ⟨⟨%ρo, %Hk, Hrf, %i, %A, %m, %Hr, Hlb, %Hi, Hmv, Hci, Hca, Hcw⟩, Hw⟩
+    iexists ρo
+    isplitr; · ipureintro; exact Hk
+    isplitl [Hrf]; · iexact Hrf
+    iexists i, A, m
+    isplitr; · ipureintro; exact Hr
+    isplitl [Hlb]; · iexact Hlb
+    isplitr; · ipureintro; exact Hi
+    isplitl [Hmv]; · iexact Hmv
+    isplitl [Hci]; · iexact Hci
+    isplitl [Hca]; · iexact Hca
+    isplitl [Hcw]; · iexact Hcw
+    iexact Hw
+
 /-- **The components' exports to the member invariant** (`CompExports`, coupling revision §§3.1-3.2): the WAL's
 lifecycle (`walFresh`, `walSaved`), the data's (`dataFresh`, `dataBorn`), the born state's data-side certificates
 (`dataBornCertsAt` at some snapshot index: provisional, the WAL side is to supply the index the first `Save`'s records

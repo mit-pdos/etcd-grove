@@ -57,6 +57,16 @@ abbrev compRP (Wc : WalA etcdDistGF → GName → GName → GName → WalAbs →
   Wc := Wc
   Dc := Dc
 
+/-- **The data rows ride the data store's client payload** (decision (d), coordinator-approved 2026-12-09): the
+payload on a backend's data gives, persistently, the image's data rows `compRestD` at that data, at some registry. A
+named law on the parameter `P`: discharging it is the running server's obligation (it keeps `KBc`'s image facts true
+at each backend commit; today `srvKBF` in `srvKeepInv`), owned by whoever instantiates `CompP.cl` (M5). `I_comp_crash`
+uses it at `KBc D D`, which `dataCarry` keeps across the crash (D1). -/
+abbrev compKBRows.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF) (Dl Dc : backend.Data),
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    P.cl.KBc Dl Dc ⊢ □ (∃ γm : GName, compRestD C id γm Dc)
+
 /-- **(1) first** (`sorry`): the start's share and the machine's file start give the components at rest at
 `.fresh` (no WAL, no data directory: `walRepC`'s `none`, `dataIdleFresh`'s `member`-less arm), the lifecycles
 allocated at `(.none, .absent)`, the first start's non-area rows and `slotProto .fresh`. -/
