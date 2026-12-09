@@ -42,23 +42,6 @@ macro "wp_take_receipt" " as " H:ident : tactic => `(tactic| (
   iintro $H:ident -
   iapply wp_value'))
 
-section preceipt
-open Iris Iris.BI Iris.ProgramLogic
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : GooseLocalGS GF]
-variable [GoSemanticsFunctions] [go.PreSemantics]
-
-/-- `wp_go_step_preceipt` with an empty evaluation context (use after `wp_bind`). -/
-theorem wp_go_step_preceipt' (i : GoInstruction) (v : val) (e : Expr)
-    [go.IsGoStepPureDet i v e] {s : Stuckness} {E : CoPset} (Φ : val → IProp GF) (m : Nat)
-    (hv : v.isPanic = false) :
-    ⧖ m ∗ ▷ (⧗ 1 -∗ ⧖ (m + 1) -∗ £ 1 -∗ WP e @ s; E {{ Φ }})
-    ⊢ WP (App (Val (GoInstruction i)) (Val v)) @ s; E {{ Φ }} :=
-  wp_go_step_preceipt i v e Φ [] m hv
-
-end preceipt
-
 set_option hygiene false in
 /-- Step to the next function or method resolution and take it, raising the persistent time
 receipt `H : ⧖ m` (in the intuitionistic context) to `⧖ (m + 1)`, still named `H` (D19b stage 5,
