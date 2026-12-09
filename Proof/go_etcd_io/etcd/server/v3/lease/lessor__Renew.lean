@@ -181,7 +181,7 @@ theorem lease.lessor.Renew.wp_proof
     wp_if_destruct
     · -- expired: wait for the revocation, the demotion or the stop
       iunfold lessorStopRecv at Hstr
-      icases Hstr with ⟨%sc, %γts, #Hsc, #Hsr⟩
+      icases Hstr with ⟨⟨%sc, %γts, #Hsc, #Hsr⟩, -⟩
       iunfold revokeRecv at Hrr
       icases Hrr with ⟨%γtr, #Hrr⟩
       iunfold onceRecv at Hrr Hdr Hsr
@@ -274,7 +274,7 @@ theorem lease.lessor.Renew.wp_proof
       iright; ileft
       iexists enp; iframe Henp; (try (ipureintro; rfl))
     subst dc2
-    simp only [eq_self, decide_true, Bool.not_true]
+    simp only [eq_self, _root_.decide_true, Bool.not_true]
     (try wp_auto)
     wp_apply (wp_map_lookup1 LeaseID.ty (go.GoType.PointerType Lease.ty) lm M id) $$ HM as HM
     cases hM' : M.lookup id with
@@ -342,7 +342,7 @@ theorem lease.lessor.Renew.wp_proof
           iunfold lessorExtra; iexists dc, np, h, hx, bl; iframe; iframe Hstr'
         (try wp_auto)
         iunfold lessorStopRecv at Hstr
-        icases Hstr with ⟨%sc, %γts, #Hsc, #Hsr⟩
+        icases Hstr with ⟨⟨%sc, %γts, #Hsc, #Hsr⟩, -⟩
         iunfold revokeRecv at Hrr2
         icases Hrr2 with ⟨%γtr, #Hrr2⟩
         iunfold onceRecv at Hrr2 Hdr Hsr
