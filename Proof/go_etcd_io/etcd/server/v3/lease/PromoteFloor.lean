@@ -102,6 +102,29 @@ theorem inclass_rem_bounds {a τ D t : Int} (ha : 0 < a) (haτ : a ≤ τ) (hτ 
   simp only [promoteDMax, maxLeaseTTLZ] at *
   omega
 
+/-- The bound of an in-class `Remaining()` above (`inclass_rem_bounds`). -/
+def pileB : Int := promoteDMax + maxLeaseTTLZ * 1000000000
+
+/-- **An in-class lease's key** (its first-loop refresh, `Lease.refresh.spec`'s monotonic equation: `ext' + s =
+a + addDurationSatZ D (ttlDurationZ t)`): `a + D + t·10^9`, in `(0, T0 + pileB]` for a reading `0 < a ≤ T0`. -/
+theorem inclass_key {a T0 D t K : Int} (ha : 0 < a) (haT : a ≤ T0) (hD0 : 0 ≤ D) (hD : D ≤ promoteDMax)
+    (ht0 : 0 ≤ t) (ht : t ≤ maxLeaseTTLZ) (hK : K = a + addDurationSatZ D (ttlDurationZ t)) :
+    K = a + D + t * 1000000000 ∧ 0 < K ∧ K ≤ T0 + pileB := by
+  rw [inclass_sum hD0 hD ht0 ht] at hK
+  simp only [pileB]
+  refine ⟨by omega, by omega, ?_⟩
+  rw [hK]
+  have : D + t * 1000000000 ≤ promoteDMax + maxLeaseTTLZ * 1000000000 := by
+    simp only [promoteDMax, maxLeaseTTLZ] at *; omega
+  omega
+
+/-- **`leasesByExpiry.Less`'s answer over the keys** (`Remaining()` of `a` read at `u`, then of `b` at `v ≥ u`, each
+the key less its reading, `inclass_rem`): `true` (`rem_a < rem_b`) orders the keys, `false` within `v − u` (the
+premise `sorterGapSpec … (some g)` takes). -/
+theorem less_keys {Ka Kb u v : Int} (huv : u ≤ v) :
+    (Ka - u < Kb - v → Ka ≤ Kb) ∧ (¬ (Ka - u < Kb - v) → Kb ≤ Ka + (v - u)) := by
+  constructor <;> intro h <;> omega
+
 /-! ### Words -/
 
 theorem sint_range64 (x : w64) : -9223372036854775808 ≤ sint.Z x ∧ sint.Z x ≤ 9223372036854775807 := by
@@ -240,9 +263,6 @@ refresh), the sort begun at the clock bound `T0` (after every first-loop reading
 near-sorted within `T1 − T0` (`wp_gapLess`), the epoch's start `s`. After `n` leases, at the clock bound `τ`: the
 window's base `bw` is the `Remaining()` of a lease `b ≤ n` read at `τ_b ∈ [T1, τ]`, the window is `pileWin`, and
 `0 ≤ expires ≤ n`. -/
-
-/-- The bound of an in-class `Remaining()` above (`inclass_rem_bounds`). -/
-def pileB : Int := promoteDMax + maxLeaseTTLZ * 1000000000
 
 /-- **The loop's ranges, in class**: the epoch's start `1 ≤ s ≤ T0`, every key in `(0, T0 + pileB]` (a first-loop
 reading at most `T0` plus an in-class sum). -/
