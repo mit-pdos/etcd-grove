@@ -104,6 +104,9 @@ durable WAL with no `Save`. After the first durable `Save` the WAL exports the p
 inductive WalFresh where
   | none
   | unsaved (md : WalMeta)
+  /-- **A pending birth** (risk (a), adopted 2026-12-09): a first `Save` written, none synced. A crash may leave the
+  WAL unsaved or born (`walAbsCrash_unborn`), so from the write on the member must hold what the born state needs. -/
+  | pending (md : WalMeta)
 
 /-- **The backend's lifecycle before the member's birth** (§3.2): no usable `db`, or a stage `D` of it. After the
 birth the data component exports the persistent `dataBorn` instead. -/
@@ -123,6 +126,7 @@ def phaseOk (C : CoupleCtx) : WalFresh → DbFresh → Prop
   | .none, .absent => True
   | .none, .stage D => C.preCreate D
   | .unsaved _, _ => True
+  | .pending _, b => ∃ D, b = .stage D
 
 /-! ## The member's abstract durable state -/
 
@@ -252,8 +256,12 @@ theorem walAbsCrash_noSave {md : WalMeta} {m : Nat} {w' : WalAbs} (h : walAbsCra
 /-! ## The phase's transitions (the first start, §2.6's table), pure -/
 
 /-- `removeBackendDurably`: any WAL phase with no backend. -/
-theorem phaseOk_removeBackend (C : CoupleCtx) (k : WalFresh) : phaseOk C k .absent := by
-  cases k <;> trivial
+theorem phaseOk_removeBackend (C : CoupleCtx) (k : WalFresh) (hk : ∀ md, k ≠ .pending md) :
+    phaseOk C k .absent := by
+  cases k with
+  | none => trivial
+  | unsaved md => trivial
+  | pending md => exact absurd rfl (hk md)
 
 /-- `wal.Discard` (`unsaved → none`) with no backend. -/
 theorem phaseOk_discard (C : CoupleCtx) (md : WalMeta) (_h : phaseOk C (.unsaved md) .absent) :
@@ -275,17 +283,64 @@ theorem phaseOk_commit_unsaved (C : CoupleCtx) (md : WalMeta) (b b' : DbFresh) (
 def WalAbs.fresh? : WalAbs → Option WalFresh
   | .none => some .none
   | .made md [] _ => some (.unsaved md)
-  | .made _ (_ :: _) _ => .none
+  | .made md (_ :: _) 0 => some (.pending md)
+  | .made _ (_ :: _) (_ + 1) => .none
+
+/-- Born: a `Save` is synced. -/
+def WalAbs.born : WalAbs → Prop
+  | .made _ (_ :: _) (_ + 1) => True
+  | _ => False
+
+/-- **A pending birth crashes to unsaved or born.** -/
+theorem walAbsCrash_pending {w w' : WalAbs} {md : WalMeta} (h : walAbsCrash w w') (hk : w.fresh? = some (.pending md)) :
+    w'.fresh? = some (.unsaved md) ∨ w'.born := by
+  cases w with
+  | none => cases hk
+  | made md' H m =>
+    cases H with
+    | nil => simp [WalAbs.fresh?] at hk
+    | cons σ H =>
+      cases m with
+      | succ m => simp [WalAbs.fresh?] at hk
+      | zero =>
+        simp only [WalAbs.fresh?, Option.some.injEq, WalFresh.pending.injEq] at hk
+        subst hk
+        rcases walAbsCrash_unborn h with rfl | ⟨j, hj, -, rfl⟩
+        · exact .inl rfl
+        · obtain ⟨j', rfl⟩ : ∃ j', j = j' + 1 := ⟨j - 1, by omega⟩
+          exact .inr (by simp [WalAbs.born, List.take])
+
+/-- **Born stays born** across a crash. -/
+theorem walAbsCrash_born {w w' : WalAbs} (h : walAbsCrash w w') (hb : w.born) : w'.born := by
+  cases w with
+  | none => cases hb
+  | made md H m =>
+    cases H with
+    | nil => cases hb
+    | cons σ H =>
+      cases m with
+      | zero => cases hb
+      | succ m =>
+        obtain ⟨j, hmj, hj, rfl⟩ := h
+        obtain ⟨j', rfl⟩ : ∃ j', j = j' + 1 := ⟨j - 1, by omega⟩
+        simp [WalAbs.born, List.take]
 
 /-- A crash keeps a fresh WAL's phase (no `Save` written; with one written, `walAbsCrash_unborn` applies). -/
-theorem walAbsCrash_fresh {w w' : WalAbs} {k : WalFresh} (h : walAbsCrash w w') (hk : w.fresh? = some k) :
-    w'.fresh? = some k := by
+theorem walAbsCrash_fresh {w w' : WalAbs} {k : WalFresh} (h : walAbsCrash w w') (hk : w.fresh? = some k)
+    (hnp : ∀ md, k ≠ .pending md) : w'.fresh? = some k := by
   cases w with
   | none => subst h; exact hk
   | made md H m =>
     cases H with
     | nil => rw [walAbsCrash_noSave h]; exact hk
-    | cons _ _ => cases hk
+    | cons σ H =>
+      cases m with
+      | zero => simp only [WalAbs.fresh?, Option.some.injEq] at hk; exact absurd hk.symm (hnp md)
+      | succ m => cases hk
+
+/-- The first `Save`'s write (`unsaved → pending`) needs a backend, which the image restarts from. -/
+theorem phaseOk_firstWrite (C : CoupleCtx) (md : WalMeta) {D : backend.Data} : phaseOk C (.pending md) (.stage D) :=
+  ⟨D, rfl⟩
 
 end abs
 

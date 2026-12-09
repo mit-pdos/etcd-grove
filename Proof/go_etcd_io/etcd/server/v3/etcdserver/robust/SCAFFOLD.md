@@ -25,7 +25,10 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   is op-granular (`made md H m`: a crash keeps a prefix `j`, `m ≤ j ≤ |H|`), and a fresh WAL can be **born by the
   crash** (`walAbsCrash_unborn`). Consequence for the design: the birth is not one sync-time transition; the fresh
   WAL's crash law gives `walFresh ∨ born at a prefix`, and the member invariant's not-born arm must be ready to be born
-  from the first `Save`'s write on (a pending birth). Reported to the coordinator.
+  from the first `Save`'s write on (a pending birth). Reported to the coordinator; **adopted as a design finding**
+  (2026-12-09): `WalFresh.pending md` (a first `Save` written, none synced), `phaseOk (.pending _) b := ∃ D, b = .stage D`
+  (a backend the image restarts from), `walAbsCrash_pending` (pending crashes to unsaved or born), `walAbsCrash_born`;
+  `MemberInv.lean`'s `memberInvR` holds, at a pending birth, the born state's data-side certificates (`bornCerts`).
 - **Risk (b) (n2os): no joiners in the dist example (`server.go:119`, `NewCluster: true`), but an initial member can
   receive an image before its first durable `Save`** (the peer handler runs beside the first Ready), and a fresh
   restart leaves the `.snap.db` file unread (`bootstrap.go:251-275,288-306,330-335`). The data component's rep admits
@@ -55,3 +58,8 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
 ## `Abs.lean` (pure): no `sorry`
 
 ## `Facade.lean` (statements only): no `sorry`; law (1) `first` and (4) `newServer` are n4's (`NewServerFacade.lean`, `ThmA.lean`)
+
+## `MemberInv.lean` (statements only): no `sorry`
+
+`memberInvR`: the member invariant of the coupling revision §4.1 with the pending birth, generic over the components'
+exports `CompExports` (realized by `WalStore`/`DataRep`).
