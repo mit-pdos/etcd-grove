@@ -715,6 +715,26 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
     refresh, `lessorTimeMuT_renew` with `m := if xvMono w then w.2 + a.s else 2^62`, `hw` from P2/P3 or
     `lessorTimeMuT_notForever`, `hlater` from `after_mono_lt`, `hstrip` vacuous (`w` monotonic), `c := 0`
     (`epochLb γl 0`: a lemma from `monoNatLbOwn` at 0 to add).
+- r34 (2026-12-09, step 4 session "s4lease, the swap", cont., on `lease-s4lease-swap2-wip/2026-12-09`): **r33 (3)(a) done:
+  the tie's TTL cap** (ledger 2026-12-09 r34, first entry). (1) `xTtlCap dc M T` (`InvLessor`): `xS3 → dc ≠ nil → ∀ id t,
+  (M id).isSome → T id = some t → 0 ≤ t ≤ 946080000`, the second component of the pure conjunct `HPF` of
+  `lessorTimeMuX`, `lessorTimeMuF`, `lessorTimeMuP`, `lessorTimeMuQ` (`HPF.1` at the old uses). Under S3 (as the
+  primacy conjunct; what `Renew` reads) and over live leases only (`T` may keep a revoked lease's TTL). Two choices
+  beyond r33's suggestion, both looser: the `xS3 →` guard and the `(M id).isSome` guard.
+  (2) `LessorTimeTie.lean`: `xTtlCap_nil`/`_delete`/`_insert`/`_at`; `xTtlsCapped M` (persistent: each live lease's
+  `l.ttl ↦□ tw` with `xS3 → tw` in the cap) and `xTtlTie_cap`; readers `lessorTimeMuT_ttl`, `lessorTimeMuF_ttl`.
+  `lessorTimeMuT_grant`/`_grantMint` take `htw : xS3 → 0 ≤ tw ≤ 946080000` (`Grant` passes its `ht0`, `ht1`);
+  `lessorTimeMuT_bump` takes `xTtlsCapped M` (what `Promote` must build from `xClass`'s per-lease part; unused
+  yet); `_insert_forever` (dc nil), `_demote`, `_recover`, `_alloc` (nil: `xTtlCap_nil`), `_delete` (a submap).
+  (3) **H4 investigated, its chain written (ledger 2026-12-09 r34, second entry), NOT applied.** Dischargeable
+  everywhere, no `Link` hypothesis, no top-level premise: `Checkpoint`'s `rem = 0` goes up `isApplyLessor`'s
+  `Checkpoint` clause (`apply/Contracts.lean`, `LessorDerive`), `applierV3backend.LeaseCheckpoint`'s premise and
+  `apply.reqFacts`'s `LeaseCheckpoint` case (`apply/Chain.lean`), which nothing produces: every dispatcher refutes
+  the arm (`rqOk … .leaseCheckpoint = False`). The recovered records' `rem = 0` is already in
+  `imageLeasesAt_recs`/`imageLeasesOn_recs` (server); mvccfull's `leaseRecsOk` gains it. No `client/foreign`
+  caller exists. Size: `leaseMeta*` are destructured in about 20 lease files (`⟨%r, Hrem⟩`, `iexists _; iexact
+  Hrem`: `Checkpoint`, `Promote`, `Renew`, `Grant`, `NewLessorGhost`, `LessorRecoverLemmas`, `LessorMuFrac`,
+  `SortByExpiry`, `initAndRecover`); with `↦ W64 0` (no `∃`) these become `Hrem` / `iexact Hrem`.
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact
