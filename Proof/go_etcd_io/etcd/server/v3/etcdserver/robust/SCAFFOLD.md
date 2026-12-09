@@ -1028,7 +1028,7 @@ has to be built when the caller is.
 
 | Law (file) | Real caller today | Witness / owner / reason |
 |---|---|---|
-| `dataBody_crash` and `_first`/`_opened`/`_moved`/`_run`/`_ropen`/`_ren` (DataCrash) | no caller (`I_comp_crash`, `sorry`) | **`compCrash_data`** (H7-crashbody, `CompCrash.lean`, cc10ca226d; builds green) for `ph ∉ {first, opened}`: `dataBodyCrashAt`'s premises from a real member's keep pieces (`srvWalKeep h` through `compCrash_tree`/`memberWal_crashBoot`, the body's spine through `dataBodyAt_spine`). Vacuous on the born case before n2os's reshape (4e1ffd714e, merged). **Gap at `.first`, `.opened`**: `snapDirKept` cannot be built from the body, since those phases have no durable spine. Reported to the lead by H7-crashbody; owner: the lead's ruling, then H7-crashbody / n2os. Also covers `dataStore_crash` |
+| `dataBody_crash` and `_first`/`_opened`/`_moved`/`_run`/`_ropen`/`_ren` (DataCrash) | no caller (`I_comp_crash`, `sorry`) | **`compCrash_data`** (H7-crashbody, `CompCrash.lean`, cc10ca226d; builds green) for `ph ∉ {first, opened}`: `dataBodyCrashAt`'s premises from a real member's keep pieces (`srvWalKeep h` through `compCrash_tree`/`memberWal_crashBoot`, the body's spine through `dataBodyAt_spine`). Vacuous on the born case before n2os's reshape (4e1ffd714e, merged). **`.first`, `.opened` (D11, H7-d11 2026-12-09): `compCrash_dataF`** (`CompCrash.lean`, built from `compCrash_treeF`, the tree's crash without the spine, both arms of `dataSnapNew`, and `dataBodyAt_rootF`): `dataBodyCrashAt` takes no `snapDirKept` there (`DataPh.preMove`); the crash cases build restcrash's one-shot `dataKeptW` from the body's claims (`dataKeptOnce`). Also covers `dataStore_crash` |
 | `dataSnap_crash` (DataCrash) | `dataBody_crash_first`/`_opened`/`_moved`/`_run`/`_ropen`/`_ren` (proved) | premises built by the proved callers from `dataBodyCrashAt`'s, so its non-vacuity is `dataBody_crash`'s (above). Its pure premises (`hDs`, `hDt`) hold at `Dx = []` |
 | `dataBk_crash` (DataCrash) | `dataBody_crash_moved`/`_run` (proved) | as `dataSnap_crash` |
 | `dataRec_crash` (DataCrash) | `dataBody_crash_opened`/`_ropen` (proved) | as `dataSnap_crash` |
@@ -1080,6 +1080,14 @@ has to be built when the caller is.
   specs that they delete none: only `TrimClusterFromBackend` deletes a bucket, `cluster`, and nothing calls it);
   (iii) the restart open (`run false → ropen → run true`) and the recovery rename (`ren j`, the received image `Ds`):
   `dbLive` of the image's data, from the image certificate (a snapshot is a backend's copy: `meta` included).
+
+- **D11 (H7-d11, 2026-12-09; ledger "H7-d11").** `dataBodyCrashAt` takes `snapDirKept` only past the backend's move
+  (`if ph.preMove then True else …`); `.first`/`.opened` gain `⌜d.snaps = ∅⌝`. Their crash cases cross the snapshot
+  directory with `snapDir_crashRaw_at` over `dataKeptW`, built by `dataKeptOnce` from the region crash's returned claim
+  halves: `dataLeftHA` at `K = True` (`dataLeftHA_all`) pins the current `member`/`snap` to the row's `jm`/`js`
+  (no remove-and-recreate can leave another directory there), read off the shared history by `osClaims_valAll`
+  (`namesOf_valAfter_all`: `valAfter` at every entry kept is the current entry). No law, no `sorry`. Also: `DataG.γdr`
+  (per generation, `dataDirs` at `½`), `dataDbFirst`'s `γk` at `½`, `dataCodeF` (code's halves at `first`, P-C6).
 
 ### M4 Bt-DATA's requests D8-D10 (n2os, 2026-12-09; proving-2's "D7-D9", branch `robust-m4-bt-data2` `538e34ea06`)
 

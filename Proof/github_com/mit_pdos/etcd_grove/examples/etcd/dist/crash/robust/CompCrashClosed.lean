@@ -276,6 +276,10 @@ theorem compCrash_dataClosed (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ex
       $$ Hai Hcr Hk Hos Hrest Hsp
     with ⟨%W', %w', %D', %Js, %hW, Hrep, Hct, Hai', Hcp, #Hsh', HJs, Hkept, Hsn, %hp, Hrest⟩
   obtain ⟨hV2, hwf, hcov, hlk, hD⟩ := hp
+  have hpm : ph.preMove = false := by cases ph <;> simp_all [DataPh.preMove]
+  ihave Hkept : iprop(if ph.preMove then iprop(True) else
+      snapCrash.snapDirKept (hG := ⟨G, atCtx L⟩) c.R V' (config.snapDirOf c.dd)) $$ [Hkept]
+  · simp only [hpm, Bool.false_eq_true, ↓reduceIte]; iexact Hkept
   imod Perennial.EtcdGrove.Robust.dataBody_crash ph Q L L' (D' ++ []) true V' Js c cl g d hA1 hfs hV2 hwf hcov hlk
       hsd hfit hD $$ Hrest Hcr Hsh' Hc1 Hc2 Hc3 HJs Hkept Hsn HH Hb
     with ⟨%d', %born, %D2, %hdc, Hidle, Hcarry, Hrest⟩
