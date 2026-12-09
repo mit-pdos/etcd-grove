@@ -220,6 +220,43 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   refresh to `Promote`'s end, keeps the conditional floor and (mono) as briefed, and covers (2)'s (a) (an empty map
   records at the end with no reading). Not done: (2)-(4) of the brief (class-conditional growth, `lessorTimeMuT_promote`,
   `hv` (ii)), all of which depend on where the class is decided.
+- r22 (2026-12-09, step 4 session "s4lease, r22"; ruling (A) of 7541024087: the class decided at `Promote`'s end; (B)
+  not landed, so `NewServer*`, `SnapApplyIsServer`, the `applySnapshot` walk untouched): **items 1-3 of the brief done as
+  lemmas on `le.mu`'s time share; item 4 (`Renew`'s `hv` (ii)) and `Promote`'s own proof not yet moved.**
+  (1) **Class-conditional growth** (ledger 2026-12-09 r22; the one definition a spec reaches that changed):
+  `xhistOk`'s `epochMono h` is `epochMonoS Es h` (`InvLessor.lean`: growth within a segment of a started epoch only).
+  `xhist_append_core` takes `le.mu`'s half of the starts' authority `Es0` instead of `epochStartO` and asks growth and
+  the floor only at `Es0`'s start of the entry's epoch (`epochMonoS_snoc`, `epochMonoS_insert`, `segIn_below`,
+  `LessorTimeAppend.lean`); `Grant`'s and `Renew`'s appends pass it (`renew_ok`/`grant_ok` unchanged: their growth is
+  unconditional, stronger). (2) **(A), the decision** (`LessorTimeTie.lean`, section `promoteEnd`): `lessorTimeMuP γl M dc
+  ε C τs D` is `le.mu`'s whole share at `Promote`'s end before the decision (every live lease's `.promote` entry
+  appended: the ties at `ε`, the primacy conjunct, no start of `ε` yet, and per history `promoteFacts ε C τs D`: under
+  `C` its segment of `ε` grows and is floored at `(τs, D)`); `lessorTimeMuP_finish` decides `C` classically and returns
+  `lessorTimeMuT … 1 ∗ ((⌜C⌝ ∗ epochRec γl ε τs ms D) ∨ ⌜¬ C⌝)`. `epochRec` is the recorded start without the reading
+  (`epochStart_rec`, `epochRec_start` with an `xAnchor`): an empty map records it with no reading (r21 (2a)), its
+  floor vacuous. `xhists_startP` (`LessorTimeAppend.lean`) is `xhists_start` for histories that already have entries of
+  `ε`. `C` is the caller's; by coordinator-E's correction (2026-12-09, after the Go analysis
+  `nonissues/etcd-lease-promote-pile-nomono-renew.md` on `lease-nomono-pile/2026-12-09`) it is `xClass … ∧` **no refresh
+  overflowed its monotonic sum** (`ext + d < 2^63`): every record lands in the tie's mono arm, or in its no-mono arm with
+  its wall past Go's window (the `addSec` strip, a reading in 2100 plus a 93-year delay: harmless, under S3 no `Renew`
+  is `After` it), not "every refresh kept its reading", which that analysis shows cannot be discharged. The lemmas take
+  `C` abstractly and the append takes either arm (`hxm`), so nothing built changes; the floor of a wall-stripped entry
+  (`m ≥ 2^62`) is the caller's `C → floorOk`. (3) **The appends** (`lessorTimeMuQ γl M dc ε C τs D Dn`: the same share with the leases `Dn`
+  done, the others with no entry of `ε`, every live lease with a history): `lessorTimeMuQ_promote` appends one lease's
+  `.promote` entry (anchor `xAnchor a`, payload `Wp γl id ε`, at the record's `ext' + s` or `≥ 2^62`, its TTL; r18's
+  floor fact as `C → floorOk τs D x`; the r20 post `xS3 → v ≠ forever` clears it from the primacy conjunct: `Z` is the
+  not-done set); `lessorTimeMuQ_done` gives `lessorTimeMuP` once every live lease is done. **Left, in order:** the
+  T-bump into `lessorTimeMuQ … (fun _ => False)` (from `lessorTimeMuT` at `ε − 1`: create every live lease's history
+  first, `lessorTimeMuT_hist`; mint the new epoch's primacy element, which needs the time invariant to bound `Ee` by
+  the epoch, not stated today; the loops' record writes on not-done leases, `lessorTimeMuQ_update`); `Promote`'s proof
+  on `Q`/`P` (its start no longer recorded at the first refresh; `C := xClass … ∧` the refreshes' `hasMono`; the post
+  exposing `(⌜C⌝ ∗ epochRec …) ∨ ⌜¬ C⌝`, a spec change, ledger first; the server's floor lemma takes the one named
+  hypothesis "no piled refresh overflowed its monotonic sum"); `Lease.refresh.spec` stating a stripped expiry's
+  seconds (the r20 `addSec_strong` route; a spec change, ledger first), so that `Promote` can tell the two strips apart;
+  item 4, `Renew`'s `hv` (ii): in a started epoch a live non-`forever` record is monotonic or has its wall past Go's
+  window (a new conjunct, kept by `Grant` and `Renew` with the class's TTL bounds): the first is no case, the second is
+  vacuous under S3 (`now < wallLimitSec`); in an unstarted epoch `Renew` appends with no growth or floor asked (the
+  core's `Es0` mode does it); then the methods and `lessorMu`.
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact

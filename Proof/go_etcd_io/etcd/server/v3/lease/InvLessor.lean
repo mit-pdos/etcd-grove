@@ -847,10 +847,16 @@ instance xPayload_persistent (γl : GName) (id : w64) (x : XEntry) :
     Persistent (xPayload (GF := GF) γl id x) := by
   unfold xPayload; split <;> infer_instance
 
-/-- **A lease's history's facts** (pure: (mono) and L1 at every started epoch; per entry: its bound its
-anchor's, the anchor a reading of this boot, the payload). -/
+/-- (#90 r22, ruling (A) of 7541024087) **(mono) at the started epochs**: within a segment of an epoch whose start
+`Es` records, the entries only grow (`epochMono`'s, per epoch). An epoch with no recorded start (an out-of-class
+promotion, decided at `Promote`'s end) asks nothing: its floor is vacuous too, and no client guarantee reads it. -/
+def epochMonoS (Es : GMap Nat (Rat × Int × Int)) (h : List XEntry) : Prop :=
+  ∀ (ε : Nat) (S : Rat × Int × Int), Es.lookup ε = some S → (segIn h ε).Pairwise (fun x y => x.E ≤ y.E)
+
+/-- **A lease's history's facts** (pure: (mono) and L1 at every started epoch, `epochMonoS`, `epochFloor`; per
+entry: its bound its anchor's, the anchor a reading of this boot, the payload). -/
 def xhistOk (γl : GName) (id : w64) (h : List XEntry) (Es : GMap Nat (Rat × Int × Int)) : IProp GF :=
-  iprop(⌜epochMono h ∧ ∀ (ε : Nat) (τs : Rat) (ms D : Int), Es.lookup ε = some (τs, ms, D) →
+  iprop(⌜epochMonoS Es h ∧ ∀ (ε : Nat) (τs : Rat) (ms D : Int), Es.lookup ε = some (τs, ms, D) →
       epochFloor h ε τs D⌝ ∗
     [∗list] x ∈ h, ⌜entryOk x⌝ ∗ xAnchor x.a ∗ xPayload γl id x)
 

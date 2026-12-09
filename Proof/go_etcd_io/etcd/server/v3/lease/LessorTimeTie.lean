@@ -1008,11 +1008,11 @@ theorem lessorTimeMuT_grant (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
     with ⟨Hb, Hhs⟩
   iunfold xhistMu at Hb
   icases Hb with ⟨-, %h1, Hm, %Hφ1⟩
-  imod (xhist_append_core γl γt H id γh h1 (grantEntry ε (a.mono, a.τ) m (sint.Z tw)) E hE hid none (Or.inl rfl) none)
-    $$ [$Hri $Hp $Hxh $Hm $Hfz] with ⟨Hxh, Hm, #Hlb, Hfz⟩
-  · isplitr
-    · simp only [epochStartO]; itrivial
-    isplitl []
+  iunfold epochEsMu at Hes
+  icases Hes with ⟨%Es0, Hes, %HEs0⟩
+  imod (xhist_append_core γl γt H id γh h1 (grantEntry ε (a.mono, a.τ) m (sint.Z tw)) E hE hid none (Or.inl rfl) Es0)
+    $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes] with ⟨Hxh, Hm, #Hlb, Hfz, Hes⟩
+  · isplitl []
     · iintro Hl
       isplitl [Hl]
       · iexact Hl
@@ -1022,9 +1022,11 @@ theorem lessorTimeMuT_grant (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
       · rw [xPayload_grant γl id (grantEntry ε (a.mono, a.τ) m (sint.Z tw)) rfl]; iexact Hwg
       ipureintro
       have g := grant_ok h1 ε (a.mono, a.τ) m (sint.Z tw)
-      exact ⟨g.1, g.2.1, fun τs _ D _ => g.2.2 τs D⟩
+      exact ⟨g.1, fun _ _ => g.2.1, fun τs _ D _ => g.2.2 τs D⟩
     iintro %_ %sx %hk
     exact (hk rfl).elim
+  ihave Hes : epochEsMu (GF := GF) γt 1 (ε + 1) $$ [Hes]
+  · iunfold epochEsMu; iexists Es0; iframe Hes; ipureintro; exact HEs0
   imod (ghost_map_insert (GF := GF) (γ := γt.xe) id w hX) $$ HX with ⟨HX, Hx⟩
   ihave HT := xTtlTie_insert (GF := GF) M T id l tw hM $$ [$HT $Htw]
   ihave Hhs := xhists_mono_del (GF := GF) γt.xh H id _
@@ -1275,12 +1277,12 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
   · exact absurd hF hvF
   · exact absurd hv hnm
   -- `y`: the history's last entry, of `ε`, at `v`'s monotonic value, with the lease's TTL
+  iunfold epochEsMu at Hes
+  icases Hes with ⟨%Es0, Hes, %HEs0⟩
   imod (xhist_append_core γl γt H id γh h1 (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)) E hE hid (some id)
-      (Or.inr ⟨rfl, fun _ => ⟨y, hy, hyep⟩⟩) none)
-    $$ [$Hri $Hp $Hxh $Hm $Hfz] with ⟨Hxh, Hm, #Hlb, Hfz⟩
-  · isplitr
-    · simp only [epochStartO]; itrivial
-    isplitl []
+      (Or.inr ⟨rfl, fun _ => ⟨y, hy, hyep⟩⟩) Es0)
+    $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes] with ⟨Hxh, Hm, #Hlb, Hfz, Hes⟩
+  · isplitl []
     · iintro Hl
       icases (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
           xPayload γl id y)) (List.mem_of_getLast? hy)) $$ Hl with ⟨⟨%hyE, #Hya, #Hyp⟩, Hacc⟩
@@ -1299,9 +1301,11 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
       · rw [xPayload_renew γl id (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)) rfl]; itrivial
       ipureintro
       have g := renew_ok (a := (a.mono, a.τ)) (m := m) (t := sint.Z tw) hy hyep hyt hyE (by omega)
-      exact ⟨g.1, g.2.1, fun τs _ D _ => g.2.2 τs D⟩
+      exact ⟨g.1, fun _ _ => g.2.1, fun τs _ D _ => g.2.2 τs D⟩
     iintro %hf
     cases hf
+  ihave Hes : epochEsMu (GF := GF) γt 1 (ε + 1) $$ [Hes]
+  · iunfold epochEsMu; iexists Es0; iframe Hes; ipureintro; exact HEs0
   imod (ghost_map_update (GF := GF) (γ := γt.xe) w) $$ HX Hx with ⟨HX, Hx⟩
   ihave Hhs := xhists_mono_del (GF := GF) γt.xh H id _
     (fun k => xTieAt (sint.Z a.s) ε (dc ≠ chan.nil) ((T.lookup k).getD 0) ((X.insert id w).lookup k)) 1
@@ -1348,6 +1352,363 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
 end iris
 
 /-! ### `Promote`'s epoch start, recorded by its first loop (#90 r18) -/
+
+section promoteEnd
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
+
+/-- (#90 r22, ruling (A) of 7541024087) **The epoch `ε`'s start is recorded** at `(τs, ms, D)` (persistent): the time
+invariant's `Es` has it, so every history's segment of `ε` grows (`epochMonoS`) and, if promoted, is floored at it
+(`epochFloor`). `epochStart` is this with the start's reading (`epochStart_rec`, `epochRec_start`); a `Promote` over
+an empty map, which reads no clock, records it with none (r21 (2a)): its floor is vacuous (no `.promote` entry of
+`ε`), its growth is what the client guarantee reads. -/
+def epochRec (γl : GName) (ε : Nat) (τs : Rat) (ms D : Int) : IProp GF :=
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ ε ↪[γt.es]□ (τs, ms, D))
+
+instance epochRec_persistent (γl : GName) (ε : Nat) (τs : Rat) (ms D : Int) :
+    Persistent (epochRec (GF := GF) γl ε τs ms D) := by
+  unfold epochRec; infer_instance
+
+theorem epochStart_rec (γl : GName) (ε : Nat) (τs : Rat) (ms D : Int) :
+    epochStart (GF := GF) γl ε τs ms D ⊢ epochRec γl ε τs ms D := by
+  unfold epochStart epochRec
+  iintro ⟨%γt, #Hp, #He, -⟩
+  iexists γt; iframe Hp He
+
+theorem epochRec_start (γl : GName) (ε : Nat) (τs : Rat) (ms D : Int) (a : w64 × Nat)
+    (ha : (a.2 : Rat) = τs ∧ sint.Z a.1 = ms) :
+    epochRec (GF := GF) γl ε τs ms D ∗ xAnchor a ⊢ epochStart γl ε τs ms D := by
+  unfold epochStart epochRec
+  iintro ⟨⟨%γt, #Hp, #He⟩, #Ha⟩
+  iexists γt; iframe Hp He
+  iexists a; iframe Ha; ipureintro; exact ha
+
+/-- (#90 r22) **What `Promote` gives a history for its epoch `ε`'s start**, if the class `C` is decided true at its
+end: its segment of `ε` grows and is floored at `(τs, D)`. (A history whose segment of `ε` is a single `.promote`
+entry grows trivially; its floor is r18's per-refresh fact.) -/
+def promoteFacts (ε : Nat) (C : Prop) (τs : Rat) (D : Int) (h : List XEntry) : Prop :=
+  C → (segIn h ε).Pairwise (fun x y => x.E ≤ y.E) ∧ epochFloor h ε τs D
+
+/-- (#90 r22, ruling (A)) **`le.mu`'s whole time share at `Promote`'s end, before the class is decided**: as
+`lessorTimeMuT … 1` at the new epoch `ε` and the new `demotec` `dc`, every lease's `.promote` entry appended (the
+ties at `ε`), with no start of `ε` recorded yet (`epochEsMu … ε`), and every history's `promoteFacts` at the class
+`C` and the candidate start `(τs, D)`. `lessorTimeMuP_finish` decides `C`. -/
+def lessorTimeMuP (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Nat) (C : Prop) (τs : Rat) (D : Int) :
+    IProp GF :=
+  iprop(∃ (γt : LessorTimeNames) (X : GMap w64 (w64 × w64)) (H : GMap w64 GName) (s : w64)
+      (T : GMap w64 Int),
+    lessorPinT γl γt ∗
+    monoNatAuthOwn γt.ep (1 : Qp).half ε ∗ ghostMapAuth γt.xe 1 X ∗
+    ⌜∀ id : w64, (X.lookup id).isSome = (M.lookup id).isSome⌝ ∗
+    ghostMapAuth γt.xh (1 : Qp).half H ∗
+    ([∗map] id ↦ γh ∈ H, xhistMu γt.xh
+      (fun h => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id) h ∧
+        promoteFacts ε C τs D h) id γh 1) ∗
+    ⌜∀ (id : w64) (v : w64 × w64), X.lookup id = some v → v ≠ xvForever → (H.lookup id).isSome⌝ ∗
+    ⌜xS3 → dc ≠ chan.nil → ∀ (id : w64) (v : w64 × w64), X.lookup id = some v → v ≠ xvForever⌝ ∗
+    xTtlTie M T ∗
+    globalAddr _root_.Perennial.time.startNano ↦□ s ∗ primTie γt ε dc 1 ∗
+    dghostVar γt.fz (DFrac.own (1 : Qp).half) (none : Option w64) ∗ epochEsMu γt 1 ε)
+
+/-- (#90 r22, ruling (A) of 7541024087) **`Promote`'s end decides the class**: classically on `C` (the caller's:
+`xClass` and every refresh kept its monotonic reading), the epoch `ε`'s start `(τs, ms, D)` is recorded in the time
+invariant (`epochRec`), or nothing is; either way `le.mu`'s tight share comes back. Over an empty map the caller has
+no reading and records the start all the same (r21 (2a)); with a reading it adds the anchor (`epochRec_start`). -/
+theorem lessorTimeMuP_finish (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Nat) (C : Prop) (τs : Rat)
+    (ms D : Int) (E : CoPset) (hE : ↑lessorTimeN ⊆ E) :
+    lessorRdInv (GF := GF) γl ∗ lessorTimeMuP γl M dc ε C τs D ⊢
+      |={E}=> lessorTimeMuT γl M dc 1 ∗ ((⌜C⌝ ∗ epochRec γl ε τs ms D) ∨ ⌜¬ C⌝) := by
+  unfold lessorRdInv lessorTimeMuP
+  iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, ⟨%γt, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs,
+    Hpt, Hfz, Hes⟩⟩
+  ihave %Eγ := lessorPinR_T γl γr γt $$ [$HpR $Hp]
+  subst Eγ
+  iunfold epochEsMu at Hes
+  icases Hes with ⟨%Es, Hes, %HEs⟩
+  ihave Hhs := xhists_mono (GF := GF) (lrnTime γr).xh H
+    (fun id h => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id) h ∧
+      promoteFacts ε C τs D h)
+    (fun id h => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id) h ∧
+      promoteFacts ε C τs D h) 1 (fun _ _ h => h) $$ Hhs
+  by_cases hC : C
+  · iinv Hti with Hb Hclose
+    all_goals (try exact hE)
+    iunfold lessorTimeInv at Hb
+    icases Hb with ⟨%H', %Sl, %Ee, %Es', %f, >Hxh', >Hsl, >Hee, >Hes', >Hfz', Hbs, >%HSlH, Hsls⟩
+    icases ghostMapAuth_agree_k (lrnTime γr).xh (1 : Qp).half (1 : Qp).half H H' $$ [$Hxh $Hxh'] with
+      ⟨%EH, Hxh, Hxh'⟩
+    subst EH
+    icases ghostMapAuth_agree_k (lrnTime γr).es (1 : Qp).half (1 : Qp).half Es Es' $$ [$Hes $Hes'] with
+      ⟨%EE, Hes, Hes'⟩
+    subst EE
+    have hgf := (ghostMapAuth_fractional (GF := GF) (lrnTime γr).es Es).fractional (1 : Qp).half (1 : Qp).half
+    rw [Qp.half_add_half] at hgf
+    ihave Hfull := hgf.2 $$ [$Hes $Hes']
+    have hfresh : Es.lookup ε = none := by
+      cases h : Es.lookup ε with
+      | none => rfl
+      | some S => exact absurd (HEs ε S h) (Nat.lt_irrefl ε)
+    imod (ghost_map_insert_persist (GF := GF) (γ := (lrnTime γr).es) ε (τs, ms, D) hfresh) $$ Hfull
+      with ⟨Hfull, #Hst⟩
+    icases ((ghostMapAuth_fractional (GF := GF) (lrnTime γr).es (Es.insert ε (τs, ms, D))).fractional
+        (1 : Qp).half (1 : Qp).half).1 $$ [Hfull] with ⟨Hes, Hes'⟩
+    · rw [Qp.half_add_half]; iexact Hfull
+    ihave Hbs := (BigSepM.bigSepM_later (PROP := IProp GF)).1 $$ Hbs
+    imod (xhists_startP γl (lrnTime γr).xh ε (τs, ms, D) Es
+      (fun id h => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id) h ∧
+        promoteFacts ε C τs D h)
+      (fun i h => sealOk (fun ε n => Sl.lookup (i, ε, n)) h ∧ fzOk f i h (fun ε n => Sl.lookup (i, ε, n))) _ H
+      (fun _ _ hφ => hφ.2 hC))
+      $$ [$Hhs $Hbs] with ⟨Hhs, Hbs⟩
+    imod Hclose $$ [Hxh' Hsl Hee Hes' Hfz' Hbs Hsls] with -
+    · inext
+      iunfold lessorTimeInv
+      iexists H, Sl, Ee, Es.insert ε (τs, ms, D), f
+      iframe Hxh' Hsl Hee Hes' Hfz' Hbs Hsls
+      ipureintro; exact HSlH
+    imodintro
+    isplitl [Hep HX Hxh Hhs HT Hpt Hfz Hes]
+    · iunfold lessorTimeMuT; iunfold lessorTimeMuX
+      iexists (lrnTime γr), ε, X, H, s, T
+      iframe Hp Hep HX Hxh HT Hs Hpt Hfz
+      isplitr
+      · ipureintro; exact HXM
+      isplitl [Hhs]
+      · iapply (xhists_mono (GF := GF) (lrnTime γr).xh H
+          (fun id h => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id) h ∧
+            promoteFacts ε C τs D h)
+          (fun id => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id)) 1
+          (fun _ _ hl => hl.1))
+        iexact Hhs
+      isplitr
+      · ipureintro; exact HXH
+      isplitr
+      · ipureintro; exact fun hS hdc id v hv _ => HPF hS hdc id v hv
+      iunfold epochEsMu
+      iexists Es.insert ε (τs, ms, D)
+      iframe Hes
+      ipureintro
+      intro k S hk
+      by_cases hkε : ε = k
+      · omega
+      · rw [GMap.lookup_insert_ne _ _ hkε] at hk; exact Nat.lt_succ_of_lt (HEs k S hk)
+    · ileft
+      isplitr
+      · ipureintro; exact hC
+      iunfold epochRec; iexists (lrnTime γr); iframe Hp Hst
+  · imodintro
+    isplitl [Hep HX Hxh Hhs HT Hpt Hfz Hes]
+    · iunfold lessorTimeMuT; iunfold lessorTimeMuX
+      iexists (lrnTime γr), ε, X, H, s, T
+      iframe Hp Hep HX Hxh HT Hs Hpt Hfz
+      isplitr
+      · ipureintro; exact HXM
+      isplitl [Hhs]
+      · iapply (xhists_mono (GF := GF) (lrnTime γr).xh H
+          (fun id h => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id) h ∧
+            promoteFacts ε C τs D h)
+          (fun id => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id)) 1
+          (fun _ _ hl => hl.1))
+        iexact Hhs
+      isplitr
+      · ipureintro; exact HXH
+      isplitr
+      · ipureintro; exact fun hS hdc id v hv _ => HPF hS hdc id v hv
+      iunfold epochEsMu
+      iexists Es
+      iframe Hes
+      ipureintro
+      intro k S hk; exact Nat.lt_succ_of_lt (HEs k S hk)
+    · iright; ipureintro; exact hC
+
+/-- (#90 r22) A `.promote` entry appended to a history with no entry of its epoch is the epoch's whole segment. -/
+theorem segIn_snoc_below {h : List XEntry} {x : XEntry} (hb : epochBelow x.ep h) (hk : x.kind ≠ .grant) :
+    segIn (h ++ [x]) x.ep = [x] := by
+  have he : segIn h x.ep = [] := segIn_below hb
+  simp only [segIn] at he ⊢
+  rw [entriesIn_snoc_eq, lastSeg_snoc, if_neg hk, he]; rfl
+
+/-- (#90 r22) No entry of `ε`, no last entry of `ε`. -/
+theorem lastInEpoch_below {h : List XEntry} {ε : Nat} (hb : epochBelow ε h) : lastInEpoch h ε = none := by
+  have he : entriesIn h ε = [] :=
+    List.filter_eq_nil_iff.2 (fun y hy => by simpa using (Nat.ne_of_lt (hb y hy)))
+  simp [lastInEpoch, he]
+
+theorem xPayload_promote (γl : GName) (id : w64) (x : XEntry) (hk : x.kind = .promote) :
+    xPayload (GF := GF) γl id x = lessorWp γl id x.ep := by
+  unfold xPayload; rw [hk]
+
+/-- (#90 r22) **A history's state during `Promote`'s appends**: once the lease is done (`dn`, its `.promote` entry
+appended), the tie at the new epoch `ε` and `promoteFacts`; before, no entry of `ε`. -/
+def promoteQ (s : Int) (ε : Nat) (pr : Prop) (t : Int) (ov : Option (w64 × w64)) (C : Prop) (τs : Rat) (D : Int)
+    (dn : Prop) (h : List XEntry) : Prop :=
+  (dn → xTieAt s ε pr t ov h ∧ promoteFacts ε C τs D h) ∧ (¬ dn → epochBelow ε h)
+
+/-- (#90 r22, item 3) **`le.mu`'s whole time share during `Promote`'s `.promote` appends**: as `lessorTimeMuP`, with
+the leases `Dn` done (their entries appended: the ties at `ε`, `promoteFacts`, the primacy conjunct), the others with
+no entry of `ε` yet; every live lease has a history. -/
+def lessorTimeMuQ (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Nat) (C : Prop) (τs : Rat) (D : Int)
+    (Dn : w64 → Prop) : IProp GF :=
+  iprop(∃ (γt : LessorTimeNames) (X : GMap w64 (w64 × w64)) (H : GMap w64 GName) (s : w64)
+      (T : GMap w64 Int),
+    lessorPinT γl γt ∗
+    monoNatAuthOwn γt.ep (1 : Qp).half ε ∗ ghostMapAuth γt.xe 1 X ∗
+    ⌜∀ id : w64, (X.lookup id).isSome = (M.lookup id).isSome⌝ ∗
+    ghostMapAuth γt.xh (1 : Qp).half H ∗
+    ([∗map] id ↦ γh ∈ H, xhistMu γt.xh
+      (promoteQ (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id) C τs D (Dn id)) id γh 1) ∗
+    ⌜∀ id : w64, (X.lookup id).isSome → (H.lookup id).isSome⌝ ∗
+    ⌜xS3 → dc ≠ chan.nil → ∀ (id : w64) (v : w64 × w64), X.lookup id = some v → Dn id → v ≠ xvForever⌝ ∗
+    xTtlTie M T ∗
+    globalAddr _root_.Perennial.time.startNano ↦□ s ∗ primTie γt ε dc 1 ∗
+    dghostVar γt.fz (DFrac.own (1 : Qp).half) (none : Option w64) ∗ epochEsMu γt 1 ε)
+
+/-- (#90 r22, item 3) **A lease's `.promote` append**: the live lease `id`, not done, with its record `v` (the
+lessor's refreshed expiry), gets the entry `x` of the epoch `ε`: anchored at its refresh's reading `a`, payload
+`Wp γl id ε`, at `v`'s monotonic value (or an unreachable one without it), with its TTL; r18's per-refresh floor fact
+as `C → floorOk` (the class decided at the end), and the r20 post (`≠ forever` under S3) clears it from the primacy
+conjunct. No start of `ε` is recorded yet, so the invariant asks neither growth nor the floor; no seal of `ε` exists
+(no entry of `ε`). -/
+theorem lessorTimeMuQ_promote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Nat) (C : Prop) (τs : Rat)
+    (D : Int) (Dn : w64 → Prop) (id : w64) (l : Loc) (tw s0 : w64) (v : w64 × w64) (a : w64 × Nat) (x : XEntry)
+    (E : CoPset) (hE : ↑lessorTimeN ⊆ E) (hdn : ¬ Dn id) (hMl : M.lookup id = some l) (hdc : dc ≠ chan.nil)
+    (hxe : x.ep = ε) (hxk : x.kind = .promote) (hxok : entryOk x) (hxa : x.a = a) (hxt : x.t = sint.Z tw)
+    (hxm : if xvMono v then x.m = sint.Z v.2 + sint.Z s0 else 2 ^ 62 ≤ x.m)
+    (hfl : C → floorOk τs D x) (hw : xS3 → v ≠ xvForever) :
+    lessorRdInv (GF := GF) γl ∗ lessorTimeMuQ γl M dc ε C τs D Dn ∗ xexpFrag γl id 1 v ∗
+      lsF go!"ttl" l ↦□ tw ∗ globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗ xAnchor a ∗ lessorWp γl id ε ⊢
+      |={E}=> lessorTimeMuQ γl M dc ε C τs D (fun k => k = id ∨ Dn k) ∗ xexpFrag γl id 1 v ∗
+        ∃ h : List XEntry, xhistLb γl id (h ++ [x]) := by
+  iintro ⟨#Hri, Hmu, Hx, #Htw, #Hs0, #Hax, #Hwp⟩
+  iunfold lessorTimeMuQ at Hmu
+  icases Hmu with ⟨%γt, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs, Hpt, Hfz, Hes⟩
+  icombine Hs Hs0 gives %Es
+  subst Es
+  iunfold xexpFrag at Hx
+  icases Hx with ⟨%γt', #Hp', Hx⟩
+  ihave %E' := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+  subst E'
+  icombine HX Hx gives %Hl
+  obtain ⟨γh, hid⟩ := Option.isSome_iff_exists.mp (HXH id (by rw [Hl]; rfl))
+  icases (xTtlTie_lookup (GF := GF) M T id l tw hMl) $$ [$HT $Htw] with ⟨HT, %HTt⟩
+  icases (BigSepM.bigSepM_delete
+    (Φ := fun i y => xhistMu (GF := GF) γt.xh
+      (promoteQ (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup i).getD 0) (X.lookup i) C τs D (Dn i)) i y 1) hid).1
+      $$ Hhs with ⟨Hb, Hhs⟩
+  iunfold xhistMu at Hb
+  icases Hb with ⟨#He, %h1, Hm, %Hq⟩
+  have hb : epochBelow ε h1 := Hq.2 hdn
+  iunfold epochEsMu at Hes
+  icases Hes with ⟨%Es0, Hes, %HEs0⟩
+  have hfresh : Es0.lookup ε = none := by
+    cases h : Es0.lookup ε with
+    | none => rfl
+    | some S => exact absurd (HEs0 ε S h) (Nat.lt_irrefl ε)
+  imod (xhist_append_core γl γt H id γh h1 x E hE hid none (Or.inl rfl) Es0)
+    $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes] with ⟨Hxh, Hm, #Hlb, Hfz, Hes⟩
+  · isplitl []
+    · iintro Hl
+      isplitl [Hl]
+      · iexact Hl
+      isplitr
+      · rw [hxa]; iexact Hax
+      isplitr
+      · rw [xPayload_promote γl id x hxk, hxe]; iexact Hwp
+      ipureintro
+      refine ⟨hxok, fun S hS => ?_, fun τs' ms' D' hS => ?_⟩
+      · rw [hxe, hfresh] at hS; cases hS
+      · rw [hxe, hfresh] at hS; cases hS
+    iintro %_ %sx %_ %hl
+    rw [hxe, lastInEpoch_below hb] at hl
+    cases hl
+  ihave Hes : epochEsMu (GF := GF) γt 1 ε $$ [Hes]
+  · iunfold epochEsMu; iexists Es0; iframe Hes; ipureintro; exact HEs0
+  have hxg : x.kind ≠ .grant := by rw [hxk]; intro h; cases h
+  have hseg : segIn (h1 ++ [x]) ε = [x] := by rw [← hxe]; exact segIn_snoc_below (hxe ▸ hb) hxg
+  ihave Hhs := xhists_mono_del (GF := GF) γt.xh H id _
+    (fun k => promoteQ (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup k).getD 0) (X.lookup k) C τs D (k = id ∨ Dn k)) 1
+    (fun k l hne hk => ⟨fun hd => hk.1 (hd.resolve_left (Ne.symm hne)),
+      fun hnd => hk.2 (fun h => hnd (Or.inr h))⟩) $$ Hhs
+  imodintro
+  isplitl [Hep HX Hxh Hhs Hm HT Hpt Hfz Hes]
+  · iunfold lessorTimeMuQ
+    iexists γt, X, H, s, T
+    iframe Hp Hep HX Hxh HT Hs Hpt Hfz Hes
+    isplitr
+    · ipureintro; exact HXM
+    isplitl [Hhs Hm]
+    · iapply (BigSepM.bigSepM_delete
+        (Φ := fun i y => xhistMu (GF := GF) γt.xh
+          (promoteQ (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup i).getD 0) (X.lookup i) C τs D (i = id ∨ Dn i)) i y 1)
+          hid).2
+      iframe Hhs
+      iunfold xhistMu
+      iframe He
+      iexists h1 ++ [x]
+      isplitl [Hm]
+      · iexact Hm
+      ipureintro
+      refine ⟨fun _ => ⟨⟨fun v' hv' => ?_, epochBelow_snoc (fun y hy => Nat.lt_succ_of_lt (hb y hy)) hxe⟩,
+        fun hC => ⟨by rw [hseg]; exact List.pairwise_singleton _ _, fun _ y hy => ?_⟩⟩,
+        fun hnd => absurd (Or.inl rfl) hnd⟩
+      · rw [Hl] at hv'; cases hv'
+        exact xTie_snoc h1 x hdc hxe hxm (by rw [HTt]; exact hxt)
+      · rw [hseg, List.mem_singleton] at hy; subst hy; exact hfl hC
+    isplitr
+    · ipureintro; exact HXH
+    ipureintro
+    intro hS hdc' k v' hkv hd
+    rcases hd with rfl | hd
+    · rw [Hl] at hkv; cases hkv; exact hw hS
+    · exact HPF hS hdc' k v' hkv hd
+  isplitl [Hx]
+  · iunfold xexpFrag; iexists γt; iframe Hp Hx
+  iexists h1
+  iunfold xhistLb
+  iexists γt, γh; iframe Hp He Hlb
+
+/-- (#90 r22, item 3) **Every live lease done**: `Promote`'s appends end in `lessorTimeMuP`, which
+`lessorTimeMuP_finish` decides the class over (the leases not live have no entry of `ε`). -/
+theorem lessorTimeMuQ_done (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Nat) (C : Prop) (τs : Rat) (D : Int)
+    (Dn : w64 → Prop) (hall : ∀ id, (M.lookup id).isSome → Dn id) :
+    lessorTimeMuQ (GF := GF) γl M dc ε C τs D Dn ⊢ lessorTimeMuP γl M dc ε C τs D := by
+  unfold lessorTimeMuQ lessorTimeMuP
+  iintro ⟨%γt, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs, Hpt, Hfz, Hes⟩
+  have hdn : ∀ id v, X.lookup id = some v → Dn id := fun id v hv =>
+    hall id (by rw [← HXM id, hv]; rfl)
+  have hmono : ∀ (k : w64) (h : List XEntry),
+      promoteQ (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup k).getD 0) (X.lookup k) C τs D (Dn k) h →
+      xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup k).getD 0) (X.lookup k) h ∧ promoteFacts ε C τs D h := by
+    intro k h hk
+    by_cases hd : Dn k
+    · exact hk.1 hd
+    · have hb := hk.2 hd
+      have hX : X.lookup k = none := by
+        cases h' : X.lookup k with
+        | none => rfl
+        | some v => exact absurd (hdn k v h') hd
+      refine ⟨by rw [hX]; exact xTieAt_none h (fun y hy => Nat.lt_succ_of_lt (hb y hy)), fun _ => ?_⟩
+      exact ⟨by rw [segIn_below hb]; exact List.Pairwise.nil, epochFloor_below hb τs D⟩
+  iexists γt, X, H, s, T
+  iframe Hp Hep HX Hxh HT Hs Hpt Hfz Hes
+  isplitr
+  · ipureintro; exact HXM
+  isplitl [Hhs]
+  · iapply (xhists_mono (GF := GF) γt.xh H
+      (fun id => promoteQ (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id) C τs D (Dn id))
+      (fun id h => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id) h ∧
+        promoteFacts ε C τs D h) 1 hmono)
+    iexact Hhs
+  isplitr
+  · ipureintro; intro id v hv _; exact HXH id (by rw [hv]; rfl)
+  ipureintro
+  intro hS hdc id v hv
+  exact HPF hS hdc id v hv (hdn id v hv)
+
+end promoteEnd
 
 section promoteStart
 variable [GooseExts] [GooseSemantics] [GooseInterp]

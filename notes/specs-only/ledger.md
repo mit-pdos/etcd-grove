@@ -29551,3 +29551,22 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Perennial.** Nothing needed.
 - **Axioms.** None added. The two statements' texts change, so the deep fingerprints that reach them move.
 - **Decision.** Coordinator (s4lease r21 brief, 2026-12-09): item 2's open point, `0 ≤ extend` in place, ledger first.
+
+## 2026-12-09: the lessor's time invariant asks (mono) only at epochs with a recorded start (lease-timing, #90, r22, ruling (A) of 7541024087; branch `lease-s4lease/2026-12-08`)
+
+- **Spec.** No triple's text changes. The definition `xhistOk` (`Proof/go_etcd_io/etcd/server/v3/lease/InvLessor.lean`),
+  read by `lessorTimeInv`, so by `lessorRdInv` and every spec over `lessorInv`: its growth conjunct `epochMono h`
+  becomes `epochMonoS Es h` (within a segment of an epoch whose start `Es` records, the entries grow).
+- **Defect.** `epochMono` at every epoch is false for a run the lessor's code allows: a piled refresh in `Promote` can
+  lose its monotonic reading inside the class (note r21 (3): a delay past `2^62` ns, a wall reading before 2011), and a
+  later `Renew` then appends an entry below it (`hv` (ii)). Under ruling (A) such an epoch records no start (`Promote`
+  decides the class at its end: `xClass` and no refresh overflowed its monotonic sum, coordinator-E's correction of
+  2026-12-09), so asking its growth asks too much.
+- **Evidence.** (mono) is read only in the client guarantee's `c' = ε` arms, in epochs whose start the server holds
+  (note r21 (2)); the floor (`epochFloor`) was already asked only at recorded starts.
+- **Change (as made).** `epochMonoS Es h := ∀ ε S, Es.lookup ε = some S → (segIn h ε).Pairwise (·.E ≤ ·.E)`;
+  `xhistOk`'s first conjunct is it. `xhist_append_core` takes `le.mu`'s half of the starts' authority (`Es0`) instead
+  of the caller's `epochStartO`, and asks growth and the floor only at `Es0`'s start of the entry's epoch.
+- **Perennial.** Nothing needed.
+- **Axioms.** None added. `xhistOk`'s text changes, so the deep fingerprints that reach `lessorRdInv` move.
+- **Decision.** Coordinator-E, ruling (A) (7541024087): growth required only for epochs with a recorded start.
