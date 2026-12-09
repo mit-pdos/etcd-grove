@@ -29486,3 +29486,21 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `compWalStore_first` takes `compDiskF`'s `walRepCF` (`walRepCF_boot`). `walDiscDirtyF.law`'s end pin is `(0,1)`
   (discard2's text, applied by H7-gnm2). `walStoreF_unpinV` (no caller) removed: a checked pin's pure mark state
   cannot rebuild the unpinned arm.
+
+- **2026-12-09, H7-discard2 task 3 (the Torn steps over `walWh`; sketch approved by H7).**
+  - *`walWh` (BtFWalOps; our instantiation of `BtFWal.Wh`, no law text changes).* Defect: `walWh` held code's
+    probed witness at any `w` (`.none` or blank `.made`) and no torn record. `wp_tornLentG` needs both the files at
+    the incarnation and `walTornI`, so no Torn step could be proved over it. Evidence: U1 (`wal.Unsaved.spec`, VSE
+    series `daa654d02d`) gives `(false, nil)` on a view with nothing saved only at a torn incarnation. `walExistOut`'s
+    probed arm gives `ic.1 = 1 ∨ w = .made md [] 0`, and `Wh` has `ic.1 ≠ 1`.
+    Change: `walWh` becomes `∃ md i ic, ⌜ic.1 ≠ 1⌝ ∗ walRWP … (.made md [] 0) i true ic ∗ walTornI a.dir i`, beside
+    the same area and store pieces. The old text stays as `walWe` (`Unsaved`'s error arm: U1 says nothing there).
+    `walFreshUnsaved` (WalFreshOps) carries U1's disjunct in its post. For that, `walUnsQ`'s view fact holds also
+    at a blank `.made` (`walPhC_viewU`, `walRestAtN_viewH`).
+    Decision: approved by H7 (sketch S1).
+  - *`walTornDataBridge.law` (BtFWalOps; new open law, the data side's; never an axiom).* Defect: `walTornF.law`
+    joins the WAL side's frames to the data side's, and the data side's `Fxh`/`Fxh2` are not ours.
+    `bootstrapWALFromSnapshot.wp_tornLentG` needs the backend's record and consistent index from the data frame.
+    Change: (i) `S.Fxh … bkl ⊢ S.Fxh2 … bkl` (the data frame across `IsDirWriteable`), and (ii)
+    `S.Fxh2 … bkl ⊢ walTornBk cfg bkl` (`wp_tornLentG`'s backend part, at the first start's empty contents).
+    Owned by the data side (the dataRemoveF successor). Decision: approved by H7 (sketch S4, (b)).

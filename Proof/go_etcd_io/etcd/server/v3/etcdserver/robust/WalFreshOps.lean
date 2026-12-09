@@ -1231,6 +1231,137 @@ theorem walPhC_view (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) (
       iexact Hc
   · simp only [walPhC]; iintro H; iexfalso; iexact H
 
+/-- (H7-discard2, task 3) **`walRestAtN`'s view with the facts of a blank `.made` WAL**: the directory's fragment,
+at a `.made md [] 0` a WAL with nothing saved (its clean arm's `walNoSaveD`, or area D's files, whose server history is
+empty), and the content back. -/
+theorem walRestAtN_viewH (a : WalA GF) (i : Nat) (w : WalAbs) :
+    walRestAtN a i w ⊢ ∃ o : Option WalDur, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(WalFs.walDirIsI a.dir i o ∗
+        ⌜(∃ md, w = .made md [] 0) → ∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗
+        (WalFs.walDirIsI a.dir i o -∗ walRestAtN a i w))) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · simp only [walRestAtN, walRestAt]
+    iintro ⟨%o, Hd, %hns, #Hcl⟩
+    iexists o
+    isplitl [Hd]
+    · iexact Hd
+    isplitr
+    · ipureintro; rintro ⟨md, h⟩; cases h
+    iintro Hd
+    iexists o
+    iframe Hd Hcl
+    ipureintro; exact hns
+  · simp only [walRestAtN, walNilAtN]
+    iintro ⟨%hm, (⟨%d, Hd, #Hcl, %hd⟩ | ⟨%σ, %id, %cid, Hk, %hmd⟩)⟩
+    · iexists some d
+      iunfold WalFs.walDiskAtI at Hd
+      isplitl [Hd]
+      · iexact Hd
+      isplitr
+      · ipureintro; intro _; exact ⟨d, rfl, hd.1.1, hd.1.2.1, hd.1.2.2.2.2⟩
+      iintro Hd
+      isplitr
+      · ipureintro; exact hm
+      ileft
+      iexists d
+      iframe Hcl
+      isplitl [Hd]
+      · iunfold WalFs.walDiskAtI; iexact Hd
+      ipureintro; exact hd
+    · unfold walFilesKN
+      icases Hk with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+      iexists some d
+      iunfold WalFs.walDiskAtI at Hd
+      isplitl [Hd]
+      · iexact Hd
+      isplitr
+      · ipureintro
+        intro _
+        exact ⟨d, rfl, by simpa [walSrvHist] using hf.1.1, hf.2.1, hf.2.2.1⟩
+      iintro Hd
+      isplitr
+      · ipureintro; exact hm
+      iright
+      iexists σ, id, cid
+      isplitl [Hd]
+      · iexists d
+        isplitl [Hd]
+        · iunfold WalFs.walDiskAtI; iexact Hd
+        iframe Hn Hsy
+        ipureintro; exact hf
+      ipureintro; exact hmd
+  · simp only [walRestAtN]; iintro H; iexfalso; iexact H
+
+/-- (H7-discard2, task 3) **`walPhC_view` with the facts of a blank `.made` WAL**: at a checked or probed `v`, the view
+holds a WAL with nothing saved at `ic.1 = 1` (as `walPhC_view`) and also at any `.made md [] 0` (`walRestAtN_viewH`,
+`walRestDN_view`, a checked pin's `walCheckedW`). -/
+theorem walPhC_viewU (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) (w : WalAbs) (hb : v.2.2.1 = true) :
+    walPhC a v w ⊢ ∃ o : Option WalDur, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(WalFs.walDirIsI a.dir v.1 o ∗
+        ⌜(v.2.2.2.1 = W64 1 ∨ ∃ md, w = .made md [] 0) →
+          ∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗
+        (WalFs.walDirIsI a.dir v.1 o -∗ walPhC a v w))) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  by_cases h1 : v.2.2.2.1 = W64 1
+  · iintro Hc
+    icases walPhC_view a v w hb $$ Hc with ⟨%o, Hd, %hf, Hback⟩
+    iexists o
+    isplitl [Hd]
+    · iexact Hd
+    isplitr
+    · ipureintro; intro _; exact hf h1
+    iexact Hback
+  obtain ⟨i, Hs, b, ic⟩ := v
+  simp only at hb h1 ⊢
+  subst hb
+  rcases Hs with _ | ⟨t, _ | ⟨t2, Hs⟩⟩
+  · simp only [walPhC, walFreshPin]
+    iintro ⟨%o, Hd, %ho, #Hcl⟩
+    iexists o
+    isplitl [Hd]
+    · iexact Hd
+    isplitr
+    · ipureintro
+      rintro (h | ⟨md, hm⟩)
+      · exact absurd h h1
+      · obtain ⟨hcw, -, hns, -⟩ := ho
+        rcases hcw with h | ⟨md', d, -, rfl, -⟩
+        · rw [h] at hm; cases hm
+        · exact ⟨d, rfl, (hns d rfl).1, (hns d rfl).2.1, (hns d rfl).2.2.2.2⟩
+    iintro Hd
+    iexists o
+    iframe Hd Hcl
+    ipureintro; exact ho
+  · simp only [walPhC, walProbeC]
+    rw [if_neg h1]
+    by_cases h2 : ic.2 = W64 2
+    · rw [if_pos h2]
+      iintro Hc
+      icases walRestDN_view a i w $$ Hc with ⟨%d, Hd, %hd, Hback⟩
+      iexists some d
+      iunfold WalFs.walDiskAtI at Hd
+      isplitl [Hd]
+      · iexact Hd
+      isplitr
+      · ipureintro; intro _; exact ⟨d, rfl, hd.2.1.1, hd.2.1.2.1, hd.2.1.2.2.2.2⟩
+      iintro Hd
+      iapply Hback
+      iunfold WalFs.walDiskAtI; iexact Hd
+    rw [if_neg h2]
+    iintro Hc
+    icases walRestAtN_viewH a i w $$ Hc with ⟨%o, Hd, %hm, Hback⟩
+    iexists o
+    isplitl [Hd]
+    · iexact Hd
+    isplitr
+    · ipureintro
+      rintro (h | h)
+      · exact absurd h h1
+      · exact hm h
+    iexact Hback
+  · simp only [walPhC]; iintro H; iexfalso; iexact H
+
 /-- **The content's cleanliness** at `ic.1 = 1` (a checked pin on a WAL, or a named clean probe). -/
 theorem walPhC_clean (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) (w : WalAbs) (hb : v.2.2.1 = true) :
     walPhC a v w ⊢ walPhC a v w ∗ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -1283,11 +1414,12 @@ theorem walPhC_clean (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) 
     iintro H
     iframe H
 
-/-- What `Unsaved`'s update hands back: code's pieces, and at `ic.1 = 1` a WAL with nothing saved. -/
+/-- What `Unsaved`'s update hands back: code's pieces, and at `ic.1 = 1` or a blank `.made` a WAL with nothing saved. -/
 def walUnsQ (γw γk γhw : GName) (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) (o : Option WalDur) :
     IProp GF :=
   iprop(ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v ∗
-    ⌜v.2.2.2.1 = W64 1 → ∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0⌝)
+    ⌜(v.2.2.2.1 = W64 1 ∨ ∃ md, w = .made md [] 0) →
+      ∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0⌝)
 
 /-- **`wal.Unsaved(lg, dir)` on the fresh store** at code's checked or probed value `v` (`bootstrap.go:85`): the
 update reads the content's view (`walPhC_view`); at `ic.1 = 1` the content is clean (`walPhC_clean`), so with the file
@@ -1305,7 +1437,10 @@ theorem walFreshUnsaved
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Unsaved)) (Val #lg)) (Val #dir))
     {{ (b : Bool) (err : GoInterface), RET (PairV #b #err); walAreaFreshAK a dir ∗
         ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v ∗
-        ⌜v.2.2.2.1 = W64 1 → b = true ∧ err = GoInterface.nil⌝ }} := by
+        ⌜v.2.2.2.1 = W64 1 → b = true ∧ err = GoInterface.nil⌝ ∗
+        -- (U1, H7-discard2 task 3) `(false, nil)` at a blank `.made` only at an incarnation recorded torn
+        (⌜b = false → err = GoInterface.nil → (∃ md, w = .made md [] 0) → False⌝ ∨
+          WalFs.walTornI (W := a.W) a.dir v.1) }} := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, #Hlg, Hak, Hg, Hhp, Hk, #Hs⟩ HΦ
   iapply (wp_notCrashed_acc _ _ rfl)
@@ -1339,7 +1474,7 @@ theorem walFreshUnsaved
     imod walStoreF_acc a X (token γtw) γw γk γhw γnm w v WalFs.walAuMask walStoreN_sub_walAuMask hfr hv
       $$ [Hs Hg Hhp Hk Hnc] with ⟨Hnc, Hg, Hhp, Hk, Hc, Hclose⟩
     · iframe Hs Hg Hhp Hk Hnc
-    icases walPhC_view a v w hb $$ Hc with ⟨%o, Hd, %hf, Hback⟩
+    icases walPhC_viewU a v w hb $$ Hc with ⟨%o, Hd, %hf, Hback⟩
     iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
     iintro Hmc
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
@@ -1363,7 +1498,7 @@ theorem walFreshUnsaved
       ipureintro; exact hf
   wp_apply (hUn lg a.R a.jr a.r a.dir go!"wal" (1 : Qp) (walUnsQ γw γk γhw w v) v.1
       (decide (v.2.2.2.1 = W64 1)) hia hnm hca a.fits)
-    $$ [Hpath Hres Hcp Htok Hau Hif] as %b %err ⟨Hpath, Hres, Hcp, Htok, %o, HQ, -, %hcl, -⟩
+    $$ [Hpath Hres Hcp Htok Hau Hif] as %b %err ⟨Hpath, Hres, Hcp, Htok, %o, HQ, -, %hcl, #Hu1⟩
   · iframe; iframe #
   iapply HΦ
   unfold walUnsQ
@@ -1373,11 +1508,17 @@ theorem walFreshUnsaved
   · iunfold walAreaFreshAK
     iframe Hpath Hres Hcp Htok Hao Hdd
     ipureintro; exact ⟨rfl, hia, hca, hsp⟩
-  ipureintro
-  intro h1
-  rcases hcl (by simpa using h1) (hf h1) with h | h
-  · exact h
-  · exact absurd (@Fs.FsNoErr.on a.ext _ hne) h
+  isplitr [Hu1]
+  · ipureintro
+    intro h1
+    rcases hcl (by simpa using h1) (hf (Or.inl h1)) with h | h
+    · exact h
+    · exact absurd (@Fs.FsNoErr.on a.ext _ hne) h
+  icases Hu1 with (%hu | #Ht)
+  · ileft; ipureintro
+    intro hb' he hm
+    exact hu hb' he (hf (Or.inr hm))
+  · iright; iexact Ht
 
 end unsaved
 
