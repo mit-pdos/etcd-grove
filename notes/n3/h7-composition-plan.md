@@ -193,12 +193,46 @@ Defs tier unless marked.
    - Create's end (row to `walNoSaveF1`, Q-D 1).
 5. `walLentF_cancel_any`, for error returns: the same, closing the row at whatever the cinv holds (`walNoSaveF0` at
    `blank = false`, arm 3).
+   **F1 under encoding (b), statements only (n4b, 2026-12-08; to write once ruling (l) comes; items 1-5 above are
+   the cinv version):**
+   - Defs: `walLentN := nroot .@ "srvKeep" .@ "walLent"` (disjoint from `srvKeepN`);
+     `walLentI h γl := (∃ i o, walDirIsI h.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ walCleanI h.dir i))
+     ∨ dghostVar γl (own 1) ()`; `walLentF h γl := dghostVar γl (own ½) () ∗ inv walLentN (walLentI h γl)`;
+     `walNoSaveR h blank e := dirDurable h.r ∗ if e && blank then walNoSaveF1 h blank else (walNoSaveF0 h blank ∨ ∃ γl,
+     walLentF h γl)`. No new camera: `dghostVar` on `Unit`, `inv` only.
+   - (2) `memberFirst_walCrash_lent`: `walLentF h γl ={⊤ ∖ ↑srvKeepN}=∗ <walNoSaveF0's crash content at blank = false>`,
+     the same conclusion as `memberFirst_walCrash` (`WalNoSaveCrash.lean:53`); proof: open `inv walLentN`; the right arm
+     is excluded by the row's `½` (`own 1` with `own ½` is invalid), so the left arm gives `walNoSaveF0`'s content at
+     arm 3. It needs the crash to be allowed to open `walLentN`: check that `srvKeepInv_crash`'s mask contains it.
+   - (3) `walRow_lend`: `walNoSaveF0 h blank ={E}=∗ ∃ γl, walLentF h γl ∗ dghostVar γl (own ½) ()` (allocate
+     `dghostVar γl (own 1) ()`, split, put the WAL disk content in the invariant's left arm): the row keeps `walLentF`,
+     code keeps the other `½` as its key. No `notCrashed` needed (a ghost allocation and an `inv` allocation).
+   - (3') `walLent_acc`: code's `dghostVar γl (own ½) ()` and `walLentF`'s `inv` give, at a plain AU (mask ⊇ `↑walLentN`),
+     `∃ i o, walDirIsI h.dir i o ∗ …` with its closing wand (`inv_acc`; the key shows the left arm holds while the
+     token is out).
+   - (4) `walLentF_cancel`: inside a slot open, the row's `walLentF h γl` and code's `½` give back the left arm's
+     content (open `inv`, swap in `dghostVar γl (own 1) ()`, joined from both halves, close): then the row is closed
+     at `walNoSaveF0` (Discard's AU₂, at `walAbsentI`) or `walNoSaveF1` (Create's end, Q-D 1).
+   - (5) `walLentF_cancel_any`: the same at an error return, the row closed at `walNoSaveF0 h false` (arm 3), whatever
+     the content is.
 6. (F2) `wal.Discard.spec` AU₁ revised: `walCleanI dir ic ∗ AU₁ … COMM walCleanI dir (ic+1) -∗ Q₁`, and its proof's
    commit through `walTornAuth_mint`. WAL package (`Proof/.../storage/wal/Discard*.lean`), proof tier, 100-200 lines,
    plus the `interface/` diff.
 7. `srvKeepFirst_blankOff` (F3): inside the slot at `.first false false false`, the row's `blank := false` at `dbDurOk`'s first disjunct, with
    `dataKeepF`/`dbKeepF` at `blank := false`. Needs `dbKeepF`'s `blank` monotonicity in the false direction, true by
    `dbGoodI` (`DbKeep.lean:41`), because `blank = false` admits only more shapes only when `db` is absent. (`blank` is the row's existential, not the phase: §4 R2.)
+   **Design (b), done (n4b, 2026-12-08; `Proof/go_etcd_io/etcd/server/v3/etcdserver/SrvKeepDbOff.lean`, defs tier, no row text change):** pin by agreement,
+   redone at each slot open. `dataKeepF_agree` (code's halves of `jd`'s and `jm`'s `DirCl` claims naming `member`,
+   `snap` as `jm`, `js` in the all-kept view, code's half of `js`'s claim, `(dd, jd) ∈ h.R` with `RootsOk h.R`: the
+   row's `jd`, `ms = some (jm, cm, some (js, hsc))`; through `osNames_overlap`, TODO: move beside `NamesCoh`).
+   Step 7 in two lemmas, both at the row's `h` instances (the composition converts code's halves by `theFs_eq`):
+   - `dataKeepF_dbRemoved`: the row at `blank = true` (case (B)) gives its `½` of `js`'s claim for N3's AU and takes
+     back the outcome's claim `rmOutH js i hsc o` (`rmFileOutN_claim`), keeping `dataLeftH`, `dbDurOk` (second
+     disjunct above `n`) and the `db` state's tie. The state is **not** reset here, as first planned: a crash dropping
+     the unlink still finds the file, which the tie needs the state for.
+   - `dataKeepF_blankOff`: after the `Fsync`, given code's `½` at `hsc` with `hsc.cur !! db = none` and `hsc.next ≤ n'`
+     (`osCommitLb n'`, N3's post): bound `max n n'`, `dbDurOk`'s first disjunct, the `db` state a fresh `none`
+     (`dbKeepF_blankOff`), `blank := false`. With `walNoSaveR_blankOff` (`walNoSaveF0`'s third arm) for the WAL row.
 8. `srvKeepFirst_createEnd` (Q-D 1): the combined update of step 12's end AU. It goes from
    `walLentF γl ∗ cinv_own γl ½ ∗ dghostVar γc (own 1) none ∗ srvKeepPh ½ (.first false false true) ∗ (O2)` to
    `walNoSaveF1 h' ∗ dghostVar γc discard (some (srvOpenKey k')) ∗ srvKeepPh ½ (.first false false true)`. It is the

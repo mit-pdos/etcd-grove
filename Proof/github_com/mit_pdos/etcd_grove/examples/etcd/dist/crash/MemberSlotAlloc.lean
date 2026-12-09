@@ -164,7 +164,7 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
       icases snapLeft_pure js hs blank $$ Hsl with ⟨Hsl, %hsp⟩
       -- (B4 S14) `db`'s file into the slot's `db` row
       icases snapLeft_splitDb js hs blank $$ Hsl with ⟨Hsl, Hdb⟩
-      imod dbKeepF_alloc (G := hG.goose_globalGS) hG.goose_localGS js hs blank hjs.2 E $$ Hdb with Hrow
+      imod dbKeepF_alloc (G := hG.goose_globalGS) hG.goose_localGS js hs blank hjs.2.1 E $$ Hdb with Hrow
       imodintro
       isplitl [Ht Hn1 Ht2 Hs1 Hsl]
       · iframe Ht; isplitr
@@ -183,7 +183,7 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
         intro K _
         have e1 : (DirCl.whole hd).val jd K = fun b => hd.cur !! b := funext (hsd K)
         have e2 : (DirCl.whole hm).val jm K = fun b => hm.cur !! b := funext (hjm.2 K)
-        have e3 : ∀ b, hs.valAfter js K b = hs.cur !! b := hjs.2 K
+        have e3 : ∀ b, hs.valAfter js K b = hs.cur !! b := hjs.2.1 K
         obtain ⟨hn3, ht3, hdb, hnd⟩ := hsp
         unfold dataLeftP; rw [e1]
         refine ⟨hn, ht, .inr ⟨jm, .whole hm, some (js, hs), rfl, hjm.1, ?_⟩⟩
@@ -198,7 +198,8 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
         isplitl [Hn2]
         · unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hn2
         · iexact Hs2
-      simp only [dataDbRow]; ileft; iexact Hrow
+      simp only [dataDbRow]; ileft; iframe Hrow
+      ipureintro; left; intro xe hxe; rw [hjs.2.2] at hxe; cases hxe
 
 /-- **The WAL's slot over a first start's settled leftovers, the slot's rows split out** (B4 S3, 2026-12-04; until
 then `wal_bootResLeftD_splitK`, from the fresh areas `wal.bootRes`; B4 S10: from the settled `wal.bootResLeftD0`,

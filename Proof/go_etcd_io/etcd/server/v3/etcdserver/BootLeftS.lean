@@ -125,11 +125,13 @@ theorem snapLeft0_left (js : Fs.Ino) (hs : Fs.NamesH) (blank : Bool) :
       iapply dbLeftK_left $$ H
   ipureintro; exact hnd
 
-/-- `memberLeft`, the snapshot directory's claim settled; (hNS H7, N4 (d)) its `db` as `dbLeftK` (`snapLeft0`). -/
+/-- `memberLeft`, the snapshot directory's claim settled; (hNS H7, N4 (d)) its `db` as `dbLeftK` (`snapLeft0`).
+(hNS H7, N3 rev. 5, 2026-12-08) The claim is a new generation's, nothing logged (`namesOf` at an empty log), so the
+slot's `db` row starts at `dbDurOk` (no entry writes `db`). -/
 def memberLeft0 (hm : Fs.NamesH) (blank : Bool) : IProp GF :=
   iprop(⌜namesIn hm [go!".touch", go!"snap"]⌝ ∗ touchLeft hm ∗
     (⌜hm.cur !! go!"snap" = none ∧ blank = false⌝ ∨
-     ∃ (js : Fs.Ino) (hs : Fs.NamesH), ⌜hm.cur !! go!"snap" = some (.dir js) ∧ namesSettled js hs⌝ ∗
+     ∃ (js : Fs.Ino) (hs : Fs.NamesH), ⌜hm.cur !! go!"snap" = some (.dir js) ∧ namesSettled js hs ∧ hs.ents = []⌝ ∗
        Fs.osNames js (.except []) (DFrac.own 1) hs ∗ snapLeft0 js hs blank))
 
 /-- `dataLeft`, the member directory's claim (and below it the snapshot directory's) settled. -/
