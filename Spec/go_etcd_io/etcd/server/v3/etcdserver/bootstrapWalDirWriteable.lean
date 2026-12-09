@@ -11,10 +11,11 @@ Why it is true of Go: `.touch` is not a WAL segment name (`*.wal`) nor the lock 
 (`walDiskAtI`: the segments and their bytes) records only the WAL's names, and a successful call removes the
 `.touch` it wrote (a failed one may leave it, which no reader of the WAL looks at: `readWALNames` keeps only
 `.wal` names). Proved (2026-12-04, option (A)) in
-`Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapWalDirWriteable.lean`, over the WAL-level
-`fileutil.IsDirWriteable.specWal` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/IsDirWriteableWal.lean`: the probe's
-create and remove committed inside the `os` calls' updates with the WAL invariant open), linked in the server's link
-over the WAL Link's result. Lean-first.
+`Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapWalDirWriteable.lean`, over the canonical
+`fileutil.IsDirWriteable.spec` with the WAL invariant as the lender of the probe's steps (`WalFs.walTouch_lend`,
+`Proof/go_etcd_io/etcd/server/v3/storage/wal/TouchLend.lean`: the probe's create and remove committed inside the `os`
+calls' updates with the WAL invariant open; hNS H7, N2-os item 5 rev. 9), linked in the server's link over the WAL
+Link's result. Lean-first.
 -/
 module
 

@@ -59,17 +59,26 @@ private theorem touchCr_ok (J i : Ino) (h : NamesH) (x s : Nat) (hs : h.next ≤
     · simp only [crEnt, MetaOp.slots, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hw
       exact hw.2
     · cases hw
-  · intro b hb; rw [GMap.lookup_insert_ne _ _ (touch_ne hb)]
+  · intro b hnw
+    by_cases hb : b = go!".touch"
+    · subst hb
+      exact absurd (Or.inl (by simp [crEnt, MetaOp.slots])) hnw
+    · rw [GMap.lookup_insert_ne _ _ (touch_ne hb)]
   · intro J'; rw [GMap.lookup_insert]; simp
 
 private theorem touchRm_ok (J i : Ino) (N : NameSet) (h : NamesH) (x s : Nat) (hs : h.next ≤ s) (hsx : s ≤ x)
     (hc : restrictN N h.cur = h.cur) (hN : N.Mem go!".touch") :
     touchOk J h (touchRmH J N i h (some (x, s))) := by
-  refine Or.inr ⟨x, rmFileEnt J go!".touch" i s, _, rfl, hs, hsx, ?_, touchRm_agree hc, ?_⟩
+  refine Or.inr ⟨x, rmFileEnt J go!".touch" i s, _, rfl, hs, hsx, ?_, ?_, ?_⟩
   · rintro b (hw | ⟨j0, b0, hw⟩)
     · simp only [rmFileEnt, MetaOp.slots, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hw
       exact hw.2
     · cases hw
+  · intro b hnw
+    by_cases hb : b = go!".touch"
+    · subst hb
+      exact absurd (Or.inl (by simp [rmFileEnt, MetaOp.slots])) hnw
+    · exact touchRm_agree hc b hb
   · intro J'; rw [touchRm_none hN]; simp
 
 end pure

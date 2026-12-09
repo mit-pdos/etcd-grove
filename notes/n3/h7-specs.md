@@ -358,7 +358,7 @@ The slot's `.first` row holds half of each data-directory claim, keyed `(jd, .ex
 needs the whole claim, so the callee takes code's fraction `q` and a lender for the rest `r`. The lender opens the
 slot at the step (crash-aware, `osAUnc`), admits only the probe's steps, and takes the claim back at the outcome.
 
-### Vocabulary (defs tier, new `Proof/os/NamesLend.lean`; unchanged from rev. 1 but `osNamesLendMk`, now exact; rev. 9: `osNamesLend` outcome-quantified, (g) coordinator-E #84 7534089729, `Ok` checked at the commit, (h) #84 reply to 7534329441, and `touchOk` one entry begun after the claim's last with logged after its start, no directory at `.touch`, (b) #84 7533990164, (h) and (i) #84 reply to 7534922225; `namesOut` deleted)
+### Vocabulary (defs tier, new `Proof/os/NamesLend.lean`; unchanged from rev. 1 but `osNamesLendMk`, now exact; rev. 9: `osNamesLend` outcome-quantified, (g) coordinator-E #84 7534089729, `Ok` checked at the commit, (h) #84 reply to 7534329441, and `touchOk` one entry begun after the claim's last with logged after its start, no directory at `.touch`, (b) #84 7533990164, (h), (i) #84 reply to 7534922225 and (j) #84 7541004325; `namesOut` deleted)
 ```lean
 /-- (hNS H7, N2; (g), (h)) **The fraction `r` of the claim `(j, N)`, lent by `Ld`**: for every step, of outcomes `A`,
 whose outcome `o` gives that `Ok` admits it (checked at the commit, through the split), the claim back at a history
@@ -371,12 +371,12 @@ def osNamesLend (j : Ino) (N : NameSet) (r : Qp) (Ok : NamesH → NamesH → Pro
     ⌜∀ o, β o ⊢ iprop(⌜Ok h (hn o)⌝ ∗ osNames j N (DFrac.own r) (hn o) ∗ β' o)⌝ -∗ Ld h -∗
     osAUnc (osNames j N (DFrac.own r) h) β (fun o => iprop(Ld (hn o) ∗ β' o)))
 
-/-- (rev. 9, (b), (h), (i)) A probe's step on `J`, from `h` to `h'`: nothing logged, or one entry begun after the claim's
-last (`h.next ≤ e.start`) and logged after its start (`e.start ≤ x`), writing only `.touch`, the names off `.touch` unchanged, no directory at `.touch`. A lender
+/-- (rev. 9, (b), (h), (i), (j)) A probe's step on `J`, from `h` to `h'`: nothing logged, or one entry begun after the claim's
+last (`h.next ≤ e.start`) and logged after its start (`e.start ≤ x`), writing only `.touch`, the names it does not write unchanged, no directory at `.touch`. A lender
 of steps logging several entries needs its own `Ok`. -/
 def touchOk (J : Ino) : NamesH → NamesH → Prop :=
   fun h h' => h' = h ∨ ∃ (x : Nat) (e : LogEntry) (c : Ents), h' = h.log x e c ∧ h.next ≤ e.start ∧ e.start ≤ x ∧
-    (∀ b, e.op.Writes J b → b = go!".touch") ∧ (∀ b, b ≠ go!".touch" → c !! b = h.cur !! b) ∧
+    (∀ b, e.op.Writes J b → b = go!".touch") ∧ (∀ b, ¬ e.op.Writes J b → c !! b = h.cur !! b) ∧
     ∀ J', c !! go!".touch" ≠ some (.dir J')
 
 /-- The claim `(j, N)`'s history after a `mkdir` of `J` at `b` (`mkOut`'s). -/
