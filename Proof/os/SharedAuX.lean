@@ -210,6 +210,58 @@ theorem osAUncX_mask_weaken {X A : Type} (α : X → IProp GF) (β Q : X → A �
     imodintro
     iexact HQ
 
+/-- **One crash-guarded invariant around an `osAUncX`** (#92 R1, the n-deep nesting: apply once per invariant). The
+invariant `inv N (B ∨ crashed ∗ tok)` is opened with the token the outer opening lends, the inner update opened with the
+same token (returned at once); the step `hStep` turns the body and the inner precondition into the outer one, and back
+on an abort, or the outer postcondition into the body and the inner postcondition on a commit. The body must be
+timeless (the invariant is opened without a later credit). -/
+theorem osAUncX_layer {X Y A : Type} (N : Namespace) (B tok : IProp GF) [Timeless B] [Timeless tok]
+    (αi : X → IProp GF) (βi Q : X → A → IProp GF) (α : Y → IProp GF) (β : Y → A → IProp GF) (Mi M : CoPset)
+    (hN : (↑N : CoPset) ⊆ M) (hMi : Mi ⊆ M \ ↑N)
+    (hStep : ∀ x, B ∗ αi x ⊢ ∃ y, α y ∗ ((α y -∗ B ∗ αi x) ∧ (∀ o, β y o ==∗ B ∗ βi x o))) :
+    ⊢ inv N iprop(B ∨ crashed ∗ tok) -∗ osAUncX (L := L) αi βi Q Mi -∗
+      osAUncX (L := L) α β (fun _ o => iprop(∃ x, Q x o)) M := by
+  iintro #Hinv Hc
+  iapply osAUncX_coiter α β (fun _ o => iprop(∃ x, Q x o)) (osAUncX (L := L) αi βi Q Mi) M $$ [] Hc
+  iintro !> Hc
+  unfold osAUncXPre
+  iintro Hnc
+  imod inv_acc hN $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (HB | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  imod (fupd_mask_subseteq hMi) with Hmc
+  ihave Hacc := osAUncX_unfold _ _ _ Mi $$ Hc
+  unfold osAUncXPre
+  imod Hacc $$ Hnc with ⟨%x, Hα, Hnc, Hcl⟩
+  icases hStep x $$ [HB Hα] with ⟨%y, Ho, Hback⟩
+  · iframe HB Hα
+  imodintro
+  iexists y
+  iframe Ho Hnc
+  isplit
+  · iintro Ho
+    icases Hback with ⟨Hb, -⟩
+    icases Hb $$ Ho with ⟨HB, Hα⟩
+    icases Hcl with ⟨Hab, -⟩
+    imod Hab $$ Hα with Hc
+    imod Hmc with -
+    imod Hclose $$ [HB] with -
+    · inext; ileft; iexact HB
+    imodintro
+    iexact Hc
+  · iintro %o Hβ
+    icases Hback with ⟨-, Hf⟩
+    imod Hf $$ %o Hβ with ⟨HB, Hβi⟩
+    icases Hcl with ⟨-, Hco⟩
+    imod Hco $$ %o Hβi with HQ
+    imod Hmc with -
+    imod Hclose $$ [HB] with -
+    · inext; ileft; iexact HB
+    imodintro
+    iexists x
+    iexact HQ
+
 end aux
 
 end Fs

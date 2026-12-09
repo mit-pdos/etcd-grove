@@ -132,11 +132,27 @@ specs' existing proofs (which stay proved).
   Discard), `walFresh_birth` (the halves persisted to `walSaved`), `walFresh_alloc`. The history resources are the
   existing `walHistH`/`walSyncedLb`/`walSnapRec`.
 
-Not done (next): the store's crash law at the Iris level (`walFresh ∨ born at a prefix`: from `walInv_crash`,
-`walHistH_crash`, `walHistAbs_crash`); the lifecycle operations' component specs over `walFresh` (Create, Discard,
-the first durable `Save`) by `walStore_nest` from the reshaped layer-1 specs; `walRep`'s `none` arm across `Discard`
-of a WAL with saves (today's `walNoSaveD` admits only `Discard` of a WAL with nothing saved, which is all bootstrap
-does).
+- **The store's crash law, proved** (`robust/WalStoreCrash.lean`, `walRep_crash`): from the crash view, `walRep h w` and
+  the new generation's lock token and call permission's half, `∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC a' w'` at the next
+  generation's area (`walRepC`: the closed forms, `walFilesC` for a saved WAL). A fresh WAL stays fresh; a pending birth
+  (`made md (c :: H) 0`) is born or not by the crash; a saved WAL keeps a prefix at least its synced one. Built over
+  `walAbsent_crash_keep`, `walDiskAt_crash_clean_keep0`/`_clean_named_keep`, `walHistH_crash_blank_clean`,
+  `walHistH_crash`. `walRep`'s saved arm now also carries a server's metadata and the history's per-prefix commit facts
+  (`walHistOk`, what `walHistH_crash`'s callback needs), its `made md []` arm `m = 0`.
+- **The n-deep layer in the tree:** `osAUncX_layer` (`SharedAuX.lean`), the toy's `osAUnc_layer` with binders, proved.
+- **The WAL tester's `Create` client** (`WalTester/.../wal/Boot.lean`, `create_fresh`) gives `walCreateU`'s accessor.
+- **Top-level reach (checked 2026-12-09):** the reshaped texts are in the statements of `wal.Create.spec`,
+  `wal.Discard.spec`, `wal.Create.specSrv`, and through `wal.createUs` of `bootstrapNewWAL.spec` and
+  `bootstrapStorage.spec`; no top-level statement (theorem A's, `clusterStartDCC`'s, any `TopLevelRobustness`) names
+  them: those take `bootstrap.specCrashContract`/`bootstrap.firstK.law`, whose statements do not. `specSrv` is an open
+  premise (`h_wal_Create_Srv`) of the server Link's `links_pending` theorems (`wp_bootstrap*`), as before the reshape.
+
+Not done (next): the lifecycle operations' component specs over `walFresh` (`osAUncX_layer` with the store as the
+layer). Open design point: layer 1 fixes the incarnation outside the update (`wal.Discard.spec`'s `ic`; `Create`'s
+`i` is in its `∃∃`), while `walRep`'s incarnation is existential, so the component must either export the incarnation
+(a persistent or fractional fragment) or `wal.Discard.spec`'s `AU₁` bind `ic` in its `∃∃` (a second layer-1 change).
+`walRep`'s `none` arm across `Discard` of a WAL with saves (today's `walNoSaveD` admits only `Discard` of a WAL with
+nothing saved, which is all bootstrap does).
 
 Design findings: (a) above (born by crash; adopted); `Create`'s client update used to be opened only at the commit,
 after the rename's opening had returned the token, so R1's correction also moved where it is opened.
