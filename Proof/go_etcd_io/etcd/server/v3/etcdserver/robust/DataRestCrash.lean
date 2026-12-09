@@ -287,6 +287,19 @@ theorem dataIdleFresh_crash12 (Q : OsState → OsState → Prop) (L L' : GooseLo
   iframe Ht2
   ileft; iframe Hjd Hjm; ipureintro; exact ⟨by rw [namesOf_except_cur', eM]; exact hs0.1, hs0.2.1, hs0.2.2⟩
 
+/-- The fresh idle rows name the data directory's root. -/
+theorem dataIdleFresh_root (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (o : Option backend.Data) :
+    dataIdleFresh L c cl o ⊢ ⌜∃ jd, (c.dd, jd) ∈ c.R⌝ ∗ dataIdleFresh L c cl o := by
+  iintro H
+  iunfold dataIdleFresh at H
+  icases H with ⟨%jd, %h, %blank, %hjd, %hn, Ht, Hm⟩
+  isplitr; · ipureintro; exact ⟨jd, hjd.1⟩
+  iunfold dataIdleFresh
+  iexists jd, h, blank
+  isplitr; · ipureintro; exact hjd
+  isplitr; · ipureintro; exact hn
+  iframe Ht Hm
+
 end restCrash
 
 end Robust
