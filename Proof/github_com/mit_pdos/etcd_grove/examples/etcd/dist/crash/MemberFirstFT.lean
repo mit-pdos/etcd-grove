@@ -185,7 +185,7 @@ theorem memberFirstCrashFTP_law_holds (C : etcd_dist.MemberCl)
   ihave Hdbl : dbLeftK (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) i0 true $$ [Hfile]
   · iunfold dbLeftK
     icases Hfile with (Hf | ⟨-, Hf⟩)
-    · iright; iexists D'; iframe Hf; ipureintro; exact Or.inl rfl
+    · iright; iexists D'; iright; iframe Hf; ipureintro; rfl
     · ileft; iexact Hf
   have hDw : ∀ i ∈ [i0], ¬ WalFs.InAreaDir V'.now jr i := by
     intro i hi

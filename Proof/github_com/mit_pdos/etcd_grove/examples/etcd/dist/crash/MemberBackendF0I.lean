@@ -46,13 +46,16 @@ variable [sem : go.Semantics]
 empty data or the meta bucket alone. -/
 theorem srvKBF_tie_dbLeft (L L' : GooseLocalGS GF) (k : SrvKN GF) (blank : Bool) (D : Data) (i : Ino) :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩; srvKBF k D D) -∗ srvCreateTie k blank -∗
-      bbolt.fileHoldsMDur (hG := ⟨G, etcd_dist.atCtx L'⟩) i D -∗ dbLeftK (hG := ⟨G, etcd_dist.atCtx L'⟩) i blank := by
+      bbolt.fileHoldsMDurC (hG := ⟨G, etcd_dist.atCtx L'⟩) i D -∗ dbLeftK (hG := ⟨G, etcd_dist.atCtx L'⟩) i blank := by
   iintro HK Ht Hf
   unfold dbLeftK
   iright
   iexists D
-  iframe Hf
   cases blank
+  rotate_left
+  · iright; isplitr; · ipureintro; rfl
+    iapply bbolt.fileHoldsMDurC_dur (hG := ⟨G, etcd_dist.atCtx L'⟩) i D $$ Hf
+  ileft; iframe Hf
   · unfold srvCreateTie
     icases Ht with (⟨-, Hc⟩ | ⟨%h, -⟩)
     rotate_left
@@ -61,10 +64,9 @@ theorem srvKBF_tie_dbLeft (L L' : GooseLocalGS GF) (k : SrvKN GF) (blank : Bool)
     icases HK with (⟨⟨%key, #Hk⟩, -⟩ | ⟨-, (%hp | ⟨⟨%key, #Hk⟩, -⟩)⟩)
     · ihave %he := dghostVar_agree k.γc _ _ _ _ $$ Hc Hk
       cases he
-    · ipureintro; right; exact hp.1
+    · ipureintro; exact hp.1
     · ihave %he := dghostVar_agree k.γc _ _ _ _ $$ Hc Hk
       cases he
-  · ipureintro; left; rfl
 
 /-- (hNS H7, N4 T4 rev. 2, 2026-12-08; etcd-grove-03 #84 7515997593, §2's last part) **The law (O4) at the payload
 `srvKBF kp`** (`bootstrapContractK`'s `srvOpenLeftLaw`, dist's discharge): at any new generation, a crash's file under
@@ -167,7 +169,6 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
     unfold bbolt.fileHoldsMDurCI
     icases Hf' with (Hf' | ⟨-, Hi⟩)
     · iright
-      ihave Hf' := bbolt.fileHoldsMDurC_dur (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D' $$ Hf'
       iapply srvKBF_tie_dbLeft L L' k blank D' k.i0 $$ HK Ht Hf'
     · ileft; iexact Hi
   · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
@@ -179,7 +180,6 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
     isplitr; · ipureintro; exact hdb
     iframe Hrest
     iright
-    ihave Hf' := bbolt.fileHoldsMDurC_dur (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 Dn $$ Hf'
     iapply srvKBF_tie_dbLeft L L' k blank Dn k.i0 $$ HK Ht Hf'
 
 /-- (hF0e S3d, 2026-12-06) **`memberBackendF0.law` at `KeepB`'s body over `srvKBF`** (`KeepB` with `srvKBF` in

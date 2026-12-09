@@ -64,17 +64,43 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 bbolt's crash record gives it (`bbolt.fileInitC`), never as `initLeft`'s bytes. What the keep slot's `db` row admits
 (`dbGoodI`); the deployment's first generation has no `db`, and every later one has the previous slot's crash's
 (`dbKeepF_crash`, the backend keep's), so the settled leftovers (`snapLeft0`) carry it. Entails `dbLeft`
-(`dbLeftK_left`), which is unchanged. -/
+(`dbLeftK_left`), which is unchanged. (hNS H7, N4 (d) rev. 2, 2026-12-08, proposed) At `blank = false` its image is
+settled (`fileHoldsMDurC`: no sync cut, the crash sizes known, not empty), what the crash-mode `Open` takes
+(`dbLeftK_open`); at `blank = true` any durable image (`fileHoldsMDur`), which only `removeBackendDurably` sees. -/
 def dbLeftK (i : Fs.Ino) (blank : Bool) : IProp GF :=
   iprop(bbolt.fileInitC i ∨
-    ∃ D : bbolt.Data, bbolt.fileHoldsMDur i D ∗
-      ⌜blank = true ∨ D = ∅ ∨ D = (∅ : bbolt.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅⌝)
+    ∃ D : bbolt.Data,
+      (bbolt.fileHoldsMDurC i D ∗
+        ⌜D = ∅ ∨ D = (∅ : bbolt.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅⌝) ∨
+      (⌜blank = true⌝ ∗ bbolt.fileHoldsMDur i D))
 
 theorem dbLeftK_left (i : Fs.Ino) (blank : Bool) : dbLeftK (GF := GF) i blank ⊢ dbLeft i blank := by
   unfold dbLeftK dbLeft
-  iintro (H | H)
+  iintro (H | ⟨%D, (⟨H, %hD⟩ | ⟨%hb, H⟩)⟩)
   · iright; ileft; iexact H
-  · iright; iright; iexact H
+  · iright; iright; iexists D
+    -- `bbolt.fileHoldsMDurC_dur`'s steps (its section takes `go.Semantics`, which this one has not)
+    unfold bbolt.fileHoldsMDurC bbolt.fileHoldsMDur
+    icases H with ⟨%m, %bs, Hm, Hb, %h, Hr⟩
+    obtain ⟨h1, h2, h3, h4, -, -, -, h7, h8⟩ := h
+    isplitl [Hm Hb Hr]
+    · iexists m, bs
+      iframe Hm Hb Hr
+      ipureintro; exact ⟨h1, h2, h3, h4, h7, h8⟩
+    ipureintro; exact Or.inr hD
+  · iright; iright; iexists D; iframe H; ipureintro; exact Or.inl hb
+
+/-- (hNS H7, N4 (d) rev. 2) **A non-blank leftover is what the crash-mode `Open` takes**: a settled database of the
+first start's data (`fileHoldsMDurCI`'s first arm) or a partly initialized one at the empty data. -/
+theorem dbLeftK_open (i : Fs.Ino) : dbLeftK (GF := GF) i false ⊢ ∃ D : bbolt.Data, bbolt.fileHoldsMDurCI i D ∗
+    ⌜D = ∅ ∨ D = (∅ : bbolt.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅⌝ := by
+  unfold dbLeftK bbolt.fileHoldsMDurCI
+  iintro (H | ⟨%D, (⟨H, %hD⟩ | ⟨%hb, -⟩)⟩)
+  · iexists ∅; isplitl [H]
+    · iright; iframe H; ipureintro; rfl
+    ipureintro; exact Or.inl rfl
+  · iexists D; iframe %hD; ileft; iexact H
+  · cases hb
 
 /-- (hNS H7, N4 (d)) **`snapLeft` with `db` as `dbLeftK`** (the settled leftovers' snapshot directory). -/
 def snapLeft0 (js : Fs.Ino) (hs : Fs.NamesH) (blank : Bool) : IProp GF :=

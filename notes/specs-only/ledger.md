@@ -598,7 +598,7 @@ One entry per defect, newest first, in this format:
   own field, `OpenHold.inv Nb qo r Q` (`openPrem`'s `.inv` adds `Nb.Mem b`), so `openHold`/`openOut`/`Open.spec` keep
   their binders and the caller holder (`.caller`) stays at `.only [b]`. Every other caller at `N := .only [b]`.
 
-## 2026-12-08: hNS H7 N4 rev. 2: `newFileM`'s closing wand takes `Open`'s post outcome, not the commit's (proposed, found at the proof by H7-n4; Decision: pending)
+## 2026-12-08: hNS H7 N4 rev. 2: `newFileM`'s closing wand takes `Open`'s post outcome, not the commit's (found at the proof by H7-n4; (b1) accepted)
 
 - **Spec.** `newFileM`'s crash arm (`B/InvNew.lean`, text of `notes/n3/h7-n4-specs.md` §1.2, entry "hNS H7 N4: the
   crash-mode backend open names or creates its file").
@@ -616,7 +616,7 @@ One entry per defect, newest first, in this format:
   none => emp) -∗ Qo (oc, x.2)`; `newOutM`'s `∃ oc, Qo (oc, i0)` unchanged. A caller needing `oc = x.1` equates them
   from its two shares of the claim (`osNames_agree`). Alternative: `Open.spec`'s `Q` sees the outcome (`Q γ oc i` in
   `openGot`), a second change to `Open.spec`.
-- **Decision.** Pending (H7 lead to coordinator-E).
+- **Decision.** (b1) accepted, coordinator-E #84 7533402654.
 
 ## 2026-12-08: hNS H7 N4: `bootstrapBackend.spec`'s first-start arm in any open mode (decided in part, coordinator-E #84 7505824086)
 - **Spec.** `bootstrapBackend.spec`, arm `haveWAL = false`; `bootBackendRows` (the path row a defaulted parameter `Hp`).
