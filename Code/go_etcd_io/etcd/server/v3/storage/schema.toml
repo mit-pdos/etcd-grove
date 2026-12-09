@@ -92,7 +92,11 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   "UnsafeReadLeasePrimaryClaim", "ReadLeasePrimaryClaim",
   # (lease timing S5 stage B, #90, 2026-12-07) the claim record's write (lease.go), with its body, for
   # `EtcdServer.ApplyLeasePrimary`: proved over its caller's put triple of the batch transaction
-  "UnsafeUpdateLeasePrimaryClaim"]
+  "UnsafeUpdateLeasePrimaryClaim",
+  # (cluster-writers, 2026-12-08) the cluster version's and the downgrade record's saves (membership.go),
+  # with their bodies, for `RaftCluster.SetVersion`/`SetDowngradeInfo`: proved over the backend's batch-tx
+  # specs and (the downgrade record) the encoding/json model's `Marshal` of a `*version.DowngradeInfo`
+  "membershipBackend.MustSaveClusterVersionToBackend", "membershipBackend.MustSaveDowngradeToBackend"]
 # (etcd-grove#32, 2026-11-23) the `init` function trusted: a model that does nothing
 # (TrustedCode/go_etcd_io/etcd/server/v3/storage/schema.lean; until then names-only, the axiom `initFuncsOk`)
 trusted = ["init.0"]

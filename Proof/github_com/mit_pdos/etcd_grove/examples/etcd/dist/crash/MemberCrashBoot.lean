@@ -356,7 +356,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           · -- (P4-22, P4-24) a first start: the keep slot at `.first false false false`, the key `srvKeyF ρ γ γc γi a True`
             iunfold etcdstart.memberBoot at Hmb
             icases Hmb with ⟨%Hρb, %Hnsn, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
-              Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+              Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
             icases (lc_split (n := 2) (m := 3)).1 $$ Hlc3 with ⟨Hlc2, Hlr⟩
             icases (lc_split (n := 2) (m := 1)).1 $$ Hlr with ⟨-, Hl1⟩
             -- (hNS H3, 2026-12-07) T3's one-shots, pending, their names the key's (`srvKeyF ρ γ γc γi a sd`)
@@ -537,7 +537,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                       Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
                       CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
                     (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
-            iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hreg Hwa Hva Hph Hlh Hls Hγa Hγc Hγi]
+            iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hlw Hreg Hwa Hva Hph Hlh Hls Hγa Hγc Hγi]
             · iunfold bootPremiseDistK at Hbp
               subst hcfgv
               -- (P4-30) framed one by one (a bare `iframe` on this context does not finish); the bundles by their
@@ -632,7 +632,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 isplitr
                 · iexact Hpmint
                 iexact Hrdctx
-              isplitl [Hidx Hcokm Hrev Hnk]
+              isplitl [Hidx Hcokm Hrev Hnk Hlw]
               · iapply (MemberDir.kvMember_intro ρ E₀ hc0' hch' hlog' hNx)
                 isplitr
                 · (try simp only [kvInvM_false])
@@ -643,7 +643,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 · iexact Hcokm
                 isplitl [Hrev]
                 · iexact Hrev
-                iexact Hnk
+                isplitl [Hnk]
+                · iexact Hnk
+                iexact Hlw
               isplitl [Hlh Hls]
               · iapply (lease.lessorFresh_intro γl)
                 isplitl [Hlh]
@@ -776,7 +778,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             -- (B4 S8) the member's facts for the generation slot's booted arm (`memberSlotIds`), from the restart's
             iunfold memberRestartBoot at Hrb
             icases Hrb with ⟨%Hρb, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hkvs,
-              Hcokm, Hrev, Hrd, #Hkvinv⟩
+              Hcokm, Hrev, Hrd, Hlw, #Hkvinv⟩
             imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberCrash.memberGenN) idClusterN_sub_bootMask)
               $$ Hidc Hidk with %Hpok
             ihave #Hsids : memberCrash.memberSlotIds (memberClD c d boot) (memberIdD d i) γd'
@@ -981,7 +983,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                     ((memBoot c.γ.boot).lookup f).map apply.MemberM.peerURLs = some (dirD d f)
                 rw [Hvs]; exact Hpdir'
               · exact Hrt
-            iapply wpNS2 $$ [Htok Hids Hwtok Hkvs Hcokm Hrev Hrd Hrest Hva Hph Hlh Hls Hγa]
+            iapply wpNS2 $$ [Htok Hids Hwtok Hkvs Hcokm Hrev Hrd Hlw Hrest Hva Hph Hlh Hls Hγa]
             · subst hcfgv
               isplitr
               · iapply (MemberDir.envOk_intro HEnvOff Htb Hrb48 Henv.underQuota Henv.disk)
@@ -1059,7 +1061,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 isplitr
                 · iexact Hpmint
                 iexact Hrdctx
-              isplitl [Hkvs Hcokm Hrev Hrd]
+              isplitl [Hkvs Hcokm Hrev Hrd Hlw]
               · iapply (MemberDir.kvMember_intro ρ E₀ hc0' hch' hlog' hNx)
                 isplitr
                 · (try simp only [kvInvM_false])
@@ -1070,7 +1072,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 · iexact Hcokm
                 isplitl [Hrev]
                 · iexact Hrev
-                iexact Hrd
+                isplitl [Hrd]
+                · iexact Hrd
+                iexact Hlw
               isplitl [Hlh Hls]
               · iapply (lease.lessorFresh_intro γl)
                 isplitl [Hlh]

@@ -32,19 +32,23 @@ record is `notes/decisions.md`; the Rocq development's notes are on branch `main
 
 ## Theorem A's open laws (`etcdBootCOff_holds`, `Proof/.../dist/crash/EtcdBootCOff.lean`)
 
-The named laws theorem A still takes as hypotheses (none is an axiom; no top-level statement takes them), with what
-discharges each:
-- `hF0e` (`memberCrash.memberFirstCrashF0e.law`): hf0e's track (S3).
-- `hR` (`memberCrash.memberFirstCrashR.law`): B4-R.
-- `hNSF`, `hNSC` (`NewServer.arm.law` at `(gen, fresh)`, `(gen, crashed)`): hNS H6 and H8.
-- `hServe` (`Serve_dist.specCanon`): the Serve one-spec work.
-- `hBK` (`bootstrap.firstK.law`, `dist/BootFirstK.lean`; hNS H3, 2026-12-07, coordinator-E #84 7469560227 Q1): the
-  first start's crash-mode contract `bootstrapContractK` at the dist shape; discharged by **H7** (the contract proved
-  from `bootstrap`'s cores, with #85's `isMemberBootstrapped` over the network). Open points for H7 recorded in the
-  ledger entry and `FirstContractK.lean`'s header: F5 (`wal.Unsaved`'s `false`/error answers on a blank WAL), Q4 (the
-  name `db`'s claim split: `bootOkK`'s crash `Hpath` gives code `srvRowShare` while `KeepB`'s `srvDbName` holds the
-  claim whole, as for B4-R's `bootOkRK`), and F3 (the slot's witness identified with the post's from `srvOpenKey`,
-  H4).
+**Plan of record since 2026-12-09: `notes/etcd-robust-plan.md` (issue #92).** Theorem A will be restated over a sealed
+member-disk interface with four laws: first generation, boot, crash, and one `NewServer.spec` over
+`MemberDur = fresh | image`. That restatement is M0, which needs a ruling before its statement edit. Below the
+interface sit two storage components: the WAL directory and the data directory with the backend. The milestones are
+M0-M7 (§4); M1's first check is R1, whether the components' updates nest under two crash tokens.
+
+Until M0, theorem A still takes these named laws as hypotheses. None is an axiom, and no top-level statement takes them.
+- `hF0e` (`memberCrash.memberFirstCrashF0e.law`), `hNSF`/`hNSC` (`NewServer.arm.law`) and `hBK`
+  (`bootstrap.firstK.law`, hNS H3):
+  - they are retired with the keep slot as theorem A's surface (plan §3, "Retire");
+  - their content becomes M1-M3 (the first start, closed first as `etcd_bootonly_robust`);
+  - H6/H8 are paused.
+  - H7, which was to discharge `hBK`, is frozen at `nomode-n3-h7/2026-12-08` `8fb9ef9a07`. It holds B1 (the lent
+    `TouchDirAll.spec`) and step lemmas 5-10, all proved, with the trust base unchanged against `lean` apart from its
+    37 approved fingerprint moves. It is not landed as `hBK`; its lemmas are M1/M2 material.
+- `hR` (`memberCrash.memberFirstCrashR.law`): M4 (the restart). B4-R's remaining keep-form steps are paused.
+- `hServe` (`Serve_dist.specCanon`): the Serve one-spec work, independent of the plan.
 (`hCrashC` is proved: the server Link's `wp_bootstrapCrashContract`.)
 
 ## No-mode N3 m5a: one KV invariant, the auth setting a deployment fact (2026-12-06, branch `nomode-n3-5a-req/2026-12-06`)
@@ -545,6 +549,10 @@ K-c (the claimed part's ⅛ of `γ.rbk`, `rbClaimC` ⅝), `rbPartF`'s ¼ and `ne
 
 ## Known limitations
 
+- **The server's certificate is alarm-free** (`kv_log_plain_on`: `γk.ch0 = apply.alarmChain true false false`, no capped or
+  corrupt layer): no theorem covers a server running with a NOSPACE or CORRUPT alarm set. It also masks a model defect: the
+  model's capped step passes every txn through (`KVModelDefs.lean:411-427`) where Go rejects one that costs (`capped.go:37-41`);
+  `notes/specs-only/ledger.md`, "2026-12-08, model defect", to fix when the certificate covers an alarmed server.
 - **The Antithesis harness runs with proposal forwarding disabled** (#33 S4, the owner's decision, 2026-11-23; `notes/antithesis-s4-design.md` §7): `examples/raft/antithesis`'s `raft.Config` sets `DisableProposalForwarding: true`, because raft's proved `raft.Step` covers only local `MsgProp`s (`From = 0 ∨ From = id`). The model check loses essentially nothing (the binding checks nothing of `prop` messages). To undo: widen `raft.Step`/`RawNode.Step` to a network `MsgProp` carrying the proposal resources and fix `ProposeEnd`'s forward arm (§7's option (a)); tracked by #44.
 - **Two file extensions coexist, until real bbolt is ported** (the user's decision, 2026-11-12: merge now): the main tree's `os`, `syscall`, `golang.org/x/sys/unix`, `io/fs` and `internal/*` (their trusted models, translations, `Spec`, `Proof`) are the first extension's, `osFsExt` (`GooseLang/Ext/OsFs`, path-keyed, unsynced bytes arbitrary), which real bbolt's proof (`Proof/go_etcd_io/bbolt`) uses; the per-byte extension `fsExt` (`GooseLang/Ext/Fs`, the one reviewed in `notes/axiom-review/fs-v2*.md`, `fs-final.md`, `fs-lean-merge.md`) has its own copies in the part `LinuxFs/`, with the programs proved over it (minibolt, crashlog, walfs). Both are trust base. The port of real bbolt onto `fsExt` is on branch `bbolt-port-wip` (`notes/bbolt-port-plan.md`, its implementation log says where it stands); then the part becomes the main tree's `os` and `GooseLang/Ext/OsFs` goes. (The merge review's finding 1, `os.Rename`'s axiom beside a model, does not arise: the main tree's `os.Rename` is names-only again, as on `lean`, and the part has no `os.Rename` axiom; it returns with the port.)
 - **The page-cut rule's environment** (`GooseLang/Ext/Fs/Impl.lean`'s header, "Page cuts"; `notes/axiom-review/fs-config/README.md`): every page of a `pwrite`'s source can be faulted in, and no allocation fails in the write path; both assumed from the kernel source (a memory-cgroup OOM or an `ENOMEM` after a short copy cuts mid-page), not measured.
@@ -6589,6 +6597,36 @@ lock that both `lean-check` and `etc/timed-build.py`/`lake build` respect (Lake 
 own), so that the server's rebuild waits for the build or vice versa; or have `lean-check` detect
 a running `lake build` in the worktree and refuse (or only elaborate against the `.olean`s as
 they are, reporting the stale imports instead of rebuilding them).
+
+## Build performance (2026-12-09, branch `perf/2026-12-09`)
+
+Off lean `de0fbcadab`. Three proofs of bbolt's commit path and `os`, none touched by an active branch:
+
+- `Tx.writeMeta` (43s of CPU in the base cold build, 29s of it the kernel's check of the one theorem): bisected by
+  truncating the proof, all of the kernel's time was the non-crash branch's `WriteAt` precondition, closed by a bare
+  `iframe` (the same bullet in the crash branch was cheap). Framing the six resources by name (`iframe Hfo Hsl Hfd Hm
+  Hxs Hc`) gives a term the kernel checks in under a second.
+- `Tx.write_ext_gen` (`Commit/WriteExtRun.lean`, 66s): five `omega` calls in the chunk step, each run twice (one per
+  chunk-size branch), read the whole loop context; now `omega_only [...]` over the facts they use (`Hcs`, `Hwlt`,
+  `hcin'`, `hsz3e`, the size bounds).
+- `os.File.ReadAt` (38s): `readat_tail`'s `hcl'` (expanded twice) ran `omega` over the loop context (20s of a
+  profile); now `omega_only [hkl, hdrop, hcl, hxl, hk]`, the goal read off a `trace_state`.
+
+Paired single-file runs on the VM (`lean -j4`, base and branch alternating, two rounds, user CPU): `writeMeta` 33.4s
+-> 4.8s, `WriteExtRun` 49.1s -> 36.3s, `File__ReadAt` 28.2s -> 17.9s: 111s -> 59s.
+
+Cold timed builds on the VM (`etc/timed-build.py`, 40 jobs, artifact cache off, root and every package cleaned),
+base then branch: wall 34m25s -> 41m25s, CPU 19h43m -> 23h02m, but the modules this branch does not touch took 16.9%
+more CPU in the second build (19.69h -> 23.01h: up to four other builds on the VM), so those numbers measure the VM;
+the three modules 147s -> 91s of CPU in them. Fingerprint identical (322 axioms, 138271 definitions, 8850 roots).
+
+Profiled, not changed: `raftNode.start` (85s; 26s in 87 `wp_auto` steps, 15s kernel), `NewTraceWith` (103s; spread
+over its case splits, 10s kernel), antithesis `State.OnDisk` (113s; 23s `instantiateMVars`, 16s kernel: a split into
+lemmas), `watchGRPCStream.run` (79s; 15s kernel), `StatusResponse__PbModelSize` (72s; already joined, its time in
+`first` alternatives and `wp_join`), `DeleteRangeResponse__PbModelSize` (39s; the element loop is proved once per
+`Header`/`Deleted` case: a `wp_join` after `Deleted` would halve it), `Encoding.Decode` (51s; ~15s in `word` calls
+over the whole context), `serverWatchStream.sendLoop` (its profile ran to 4.6 GB). Left: a bare `iframe` whose term
+is costly for the kernel may be elsewhere too (the kernel's share is 15-30% in the proofs above).
 
 ## Build performance (2026-12-08, branch `perf/2026-12-08`)
 

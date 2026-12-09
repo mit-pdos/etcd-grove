@@ -49,7 +49,7 @@ theorem apply.newQuotaApplierV3.wp_proof
   iapply HΦ
   isplitr
   · iexists p; iframe applierV3; ipureintro; rfl
-  iintro !> %E %c #Hbase
+  iintro !> %E %Ch %c #Hbase
   ihave #Hb := Hbase
   iunfold apply.applierSpec at Hb
   icases Hb with ⟨%bi, %Hbi, #Ht⟩
@@ -68,7 +68,7 @@ theorem apply.newQuotaApplierV3.wp_proof
     iintro %r %rq %o %log %F %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hPut E c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hPut E Ch c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iunfold apply.quotaIs
     iframe #
@@ -84,7 +84,8 @@ theorem apply.newQuotaApplierV3.wp_proof
     iunfold apply.deletePre at Hpre
     icases Hpre with ⟨%Hk, #Hcp, #Hr, Hm, %Tw, %Hwt⟩
     ihave #Hcp := apply.certPre_quota _ _ _ _ $$ Hcp
-    icases apply.mPre_split_chain _ _ _ _ _ _ _ _ $$ Hm with ⟨Hkv, Hres⟩
+    icases apply.mPreK_split_chain _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hkv, Hres⟩
+    ihave Hkv := apply.mPreRestK_quota _ _ _ _ _ _ _ _ $$ Hkv
     ihave Hres := apply.chainRes_quota_out c p (.ok bi) info $$ applierV3 Hres
     iapply HDel $$ %r %rq %o %log %F %Pre %Q %Post %info [Htt Hkv Hres]
     · iframe Htt
@@ -93,7 +94,7 @@ theorem apply.newQuotaApplierV3.wp_proof
       isplitr
       · ipureintro; exact Hk
       isplitl
-      · iapply apply.mPre_of_rest
+      · iapply apply.mPreK_of_rest
         iframe
       iexists Tw; ipureintro; exact Hwt
     inext
@@ -157,7 +158,7 @@ theorem apply.newQuotaApplierV3.wp_proof
     iintro %r %skip %rq %t %log %F %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hTxn E c (.ok bi) p r skip rq t log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hTxn E Ch c (.ok bi) p r skip rq t log F Pre Q Post info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iunfold apply.quotaIs
     iframe #
@@ -173,7 +174,8 @@ theorem apply.newQuotaApplierV3.wp_proof
     iunfold apply.revokePre at Hpre
     icases Hpre with ⟨%Hk, #Hcp, #Hr, Hm, Hrr, %Hwr⟩
     ihave #Hcp := apply.certPre_quota _ _ _ _ $$ Hcp
-    icases apply.mPre_split_chain _ _ _ _ _ _ _ _ $$ Hm with ⟨Hkv, Hres⟩
+    icases apply.mPreK_split_chain _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hkv, Hres⟩
+    ihave Hkv := apply.mPreRestK_quota _ _ _ _ _ _ _ _ $$ Hkv
     ihave Hres := apply.chainRes_quota_out c p (.ok bi) info $$ applierV3 Hres
     iapply HRev $$ %r %rq %id %log %T %rs %Pre %Q %Post %info [Htt Hkv Hres Hrr]
     · iframe Htt
@@ -182,7 +184,7 @@ theorem apply.newQuotaApplierV3.wp_proof
       isplitr
       · ipureintro; exact Hk
       isplitl
-      · iapply apply.mPre_of_rest
+      · iapply apply.mPreK_of_rest
         iframe
       ipureintro; exact Hwr
     inext
@@ -207,7 +209,7 @@ theorem apply.newQuotaApplierV3.wp_proof
     iintro %r %rq %g %log %T %rs %U %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
-    iapply (hLG E c (.ok bi) p r rq g log T rs U Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hLG E Ch c (.ok bi) p r rq g log T rs U Pre Q Post info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iunfold apply.quotaIs
     iframe #

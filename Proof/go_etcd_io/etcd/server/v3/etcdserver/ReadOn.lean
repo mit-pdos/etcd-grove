@@ -55,6 +55,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The deposits' state function in the auth mode `on`**: the model's whole state `kvModelSt`, in both
 modes (#90, 2026-12-07, ledger of that date: until then the lease-free `kvStOff` at `false`). -/
@@ -376,6 +377,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 
 /-- Every comparison list has its checked reads (each range end as the model's). -/
@@ -473,6 +475,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 
 theorem authFloorAt_off (γr : ReadNames) (c : w64) (m : Nat) :
@@ -705,6 +708,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- Firing every registered read update at the state of `L`'s mode-`on` model, the KV authority's
 half agreeing (`kv_fire_reads`'s). -/
@@ -890,7 +894,7 @@ theorem readCompose_on (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 
 /-- The server's range check at a reader's lower bound, from the built part's store fact. -/
 theorem srvAuthLb_of_uberBase (s : Loc) (ua : GoInterface) (E : apply.AEnv GF) :
-    srvUberBase (GF := GF) s ua E ⊢ srvAuthLb s E := by
+    srvUberBase (GF := GF) s ua E (srvApi.srvChan γA lw) ⊢ srvAuthLb s E := by
   iintro #Hb
   iunfold srvUberBase at Hb
   icases Hb with ⟨%au, %le, #Hauf, -, -, #HLb, -⟩

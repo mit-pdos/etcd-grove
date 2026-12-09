@@ -95,6 +95,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **`applySnapshot`'s post from its walk** (S8d): the server's view, the applier, the KV's
 resources and the rest buckets at the snapshot's backend. The names `γ'`, `TM'`, `E'`, `st'` are
@@ -121,11 +122,13 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     (hFS : EtcdServer.ForceSnapshot.spec (GF := GF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
     (Hp : mvcc.api.persistent.law (GF := GF))
+    (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (s ep : Loc) (sv : SnapshotM)
     (hcsz : storage.csIdCount sv.Metadata'.ConfState' ≤ storage.csIdMax) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (ss hk : Loc) (d : mvcc.KBReal) (D : backend.Data)
     (hP : ciKeys d.P ∧ storage.hooksParams d.P) (hmbd : d.P.has mvcc.membersBI) (halb : d.P.has mvcc.alarmBI)
+    (hclb : d.P.has mvcc.clusterBI)
     (al ast lp cl : Loc) (x : apply.ApplyKV) (A : List EntryModel)
     (hlp : mvcc.leaseParams d.P)
     (γp : WTNames) (γt : GName)
@@ -179,7 +182,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   iunfold snapWalkPost at Hw
   icases Hw with ⟨%d', %π0, %g, %up', %opts', %L, %spc, %jf, %γcf, %w0, %RD0, %up, %lg, %ua,
     %Hpure, #HB, #HhkAt', #HbhF', #HSC, -, -, #HCI', #HhkS, -, -, #Hro', #Hwa, #Hlga, Hwok,
-    #HplRO, Hat, Hab, Hgv, Hbmr, HlvF, Hbea, Hγt, Haub, Hclb, Hleb, Hlo, Hlrd, Hlrv, HLt1, HLt2, HEv,
+    #HplRO, Hat, Hab, Hgv, Hbmr, HlvF, Hbea, HlhW, HubW, Hγt, Haub, Hclb, Hleb, Hlo, Hlrd, Hlrv, HLt1, HLt2, HEv,
     #HRqs, Hrdat, #Haus, Hrt, Hrb, Hrn, Hcm, Hbo, Hpl', HmO, HmB, HwSt, HcrO, HWtn, Htl, Hlgr, Hai, Hatt,
     Hds, Hms, Hcsa, Hcso, Hpath, #Hbf, Halb, HRD2, Hube, Hua, Hra, Hauar, HckN, HokN, HRD0, -⟩
   obtain ⟨hP', hcm', hm0, hbr', hcov, hgnn, ho1, ho2, ho3, ho4, ho5, ho6, ho7, -, -, -, ho11, ho12⟩ :=
@@ -187,7 +190,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   -- the store's handle (the server's store invariant's)
   ihave #Hsrv3 := Hsrv
   iunfold isServerM at Hsrv3
-  icases Hsrv3 with ⟨-, -, -, #Hat3, -⟩
+  icases Hsrv3 with ⟨-, -, -, -, #Hat3, -⟩
   iunfold srvAtomicsM at Hat3
   icases Hat3 with ⟨-, -, #Hkvi⟩
   ihave ⟨#HkS, -⟩ := srvKVInvsM_kvStoreInvW s E γr $$ Hkvi
@@ -201,6 +204,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hgnn
     (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk $$ []
   · iframe #
+<<<<<<< ours
   -- step 3: the new applier's options; (lease stage B, ruling 1 (b)) the new environment's `srvLpFix`, for `leLend`
   ihave #Hs5 := Hsrv'
   iunfold isServerM at Hs5
@@ -209,8 +213,33 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   icases Hf5 with ⟨-, -, -, -, -, %Henv5, -⟩
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix5⟩ := Henv5
   ihave #Hbo' := snap_backendOptsOk (γL := γL) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
+||||||| base
+  -- step 3: the new applier's options
+  ihave #Hbo' := snap_backendOptsOk (γL := γL) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
+=======
+  -- step 3: the new applier's options
+  ihave #HsrvA := Hsrv
+  iunfold isServerM at HsrvA
+  icases HsrvA with ⟨%HρA, -, -, ⟨%vA, HfA⟩, -⟩
+  iunfold srvFieldsAtM at HfA
+  icases HfA with ⟨-, -, -, -, -, %HenvA, -⟩
+  -- (d6 round (B) B2) the store's builders at the new names' channel (`envAus_tie_link`): the new applier's options
+  ihave ⟨#HwTieP, %HwOkP⟩ := srvKVInvsM_winTie s E γr $$ Hkvi
+  ihave #HsrvLp := Hsrv
+  iunfold isServerM at HsrvLp
+  icases HsrvLp with ⟨-, -, #HlpS, -⟩
+  iunfold srvLatePub at HlpS
+  icases HlpS with ⟨%nmS, #HnmS, %HnmSf⟩
+  ihave #HCIi := HCI'
+  iunfold isServerCI at HCIi
+  icases HCIi with ⟨-, -, #HinvN, -⟩
+  ihave #HausN := (haveI := HwOkP.1; haveI := HwOkP.2.1; haveI := HwOkP.2.2.1; haveI := HwOkP.2.2.2;
+    srvApi.envAus_tie_link Hp Hr E _ HenvA.2.2.1.2.1 (snapγ γ π0 d'.γB) TRow.triv γr.raft.raft ρ.lw nmS HnmSf.1
+      (by rw [HenvA.2.2.1.2.2]; simp only [ReqNames.raft, HρA])) $$ [$HkS $HwTieP $HinvN $HnmS]
+  ihave #Hbo' := snap_backendOptsOk (γL := γL) (Ch := srvApi.srvChan (snapγ γ π0 d'.γB) ρ.lw) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
+>>>>>>> theirs
     s γ ci TM E ρ γr π0 d'.γB d.P d' (mvcc.api.mvccW d'.gx) g opts' lg al ast lp cl rfl hgnn
-    (by rw [hP']; exact hlp) (by rw [hP']; exact halb)
+    (by rw [hP']; exact hlp) (by rw [hP']; exact halb) (by rw [hP']; exact ⟨hmbd, hclb⟩)
     ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ hfix5 $$ []
   · iframe #
   -- step 4: the applier state
@@ -239,15 +268,15 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   -- (auth-lease S4 item 7b) no lessor window, the default window token (`srvEnvOk`)
   ihave #HsrvW := Hsrv
   iunfold isServerM at HsrvW
-  icases HsrvW with ⟨-, -, ⟨%vW, HfW⟩, -⟩
+  icases HsrvW with ⟨-, -, -, ⟨%vW, HfW⟩, -⟩
   iunfold srvFieldsAtM at HfW
   icases HfW with ⟨-, -, -, -, -, %HenvW, -⟩
   ihave HKV' := snap_applyKV (γL := γL) s γ ci E ρ γr π0 d.P d' g up' opts' w0 RD0 al ast lp cl x A'
       (srvIds E (appliedTableM γr A').ids) (kvAuth γr.kv A') hxl hnl
       ⟨HenvW.2.2.1.1, HenvW.2.2.1.2.1⟩ $$
-      [Huo' Hua HwSt HcrO HWtn HmO HmB HtkL HrQL Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl' Hrt HlvF Hra Hauar
+      [Huo' Hua HwSt HcrO HWtn HmO HmB HtkL HrQL HlhW HubW Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl' Hrt HlvF Hra Hauar
         Hwok HRD0]
-  · iframe #; iframe Huo' Hua HwSt HcrO HWtn HmO HmB HtkL HrQL Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl'
+  · iframe #; iframe Huo' Hua HwSt HcrO HWtn HmO HmB HtkL HrQL HlhW HubW Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl'
       Hrt HlvF Hra Hauar Hwok HRD0
   imod HKV' with ⟨%x', %Hx', HKV'⟩
   -- step 5: the rest buckets

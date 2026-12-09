@@ -39,7 +39,7 @@ theorem apply.applierV3backend.ClusterVersionSet.wp_proof
     (hZS : zap.String.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.ClusterVersionSet.spec (GF := GF) (hG := hG) := by
-  intro E p r v3 log Pre Q Post ver rs info
+  intro E Ch p r v3 log Pre Q Post ver rs info
   wp_start as ⟨#Hb, #Hr, %Hvalid, Hpre, HFSt, HRO⟩
   icases apply.mPreV_split $$ Hpre with ⟨%cr, %B, Hsw, Hcs, Hwt, Hrt, Htie, Hres, Hkv⟩
   iunfold apply.backendIs at Hb

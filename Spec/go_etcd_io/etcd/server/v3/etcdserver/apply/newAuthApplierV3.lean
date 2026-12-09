@@ -40,10 +40,10 @@ abbrev apply.newAuthApplierV3.spec : Prop :=
       □ (∀ E : AEnv GF,
         apply.isAuthStore st E.Pk E.f E.BkTie E.RD E.authMode E.RW -∗ apply.isApplyLessor le E.γ E.Pk E.f E.BkTie E.RO E.RW -∗
         apply.authIs E p base) ∗
-      □ (∀ (E : AEnv GF) (c : apply.Chain),
+      □ (∀ (E : AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain),
         apply.isAuthStore st E.Pk E.f E.BkTie E.RD E.authMode E.RW -∗ apply.isApplyLessor le E.γ E.Pk E.f E.BkTie E.RO E.RW -∗
-        apply.applierSpec E c base -∗
-        apply.applierSpec E (.auth E.authOn c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p)) }}
+        apply.applierSpec E Ch c base -∗
+        apply.applierSpec E Ch (.auth E.authOn c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p)) }}
 
 end spec
 

@@ -2527,6 +2527,9 @@ thread's view `isServer` has them the read side's). -/
 structure ReqNames where
   wait : GName
   rd : ReadNames
+  /-- (d6 round (B) B2, coordinator-E #84 7523789479, (F)) the server's late slot: `srvLink`'s `γw`, allocated before
+  `bootstrap` (half in the protocol's link, half with the server until it publishes the names its link needs) -/
+  lw : GName
 
 /-- The raft contract's names: the read names' (2026-10-14, unit T1: until then a field). -/
 abbrev ReqNames.raft (ρ : ReqNames) : ServerRaftNames := ρ.rd.raft

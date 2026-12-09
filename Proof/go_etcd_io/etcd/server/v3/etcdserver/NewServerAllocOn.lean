@@ -322,7 +322,7 @@ theorem srvMemberBootOn_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id :
           -- (no-mode N3 m5a) the deployment's auth setting the cluster's
           ρ.rd.kv.au = γk.au⌝ ∗
         kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ idShare ρ.ids ∗
-        srvReadNamesFreshNK ρ.rd ∗ idWaitTok ρ.ids := by
+        srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ∗ idWaitTok ρ.ids := by
   iintro #Hkv Hp Hwt
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γsl, Hsl⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γpd, Hpend⟩
@@ -333,10 +333,11 @@ theorem srvMemberBootOn_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id :
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := mvcc.Log) with ⟨%γl, Hl⟩
   imod ghostVar_alloc (GF := GF) false with ⟨%γp, Hpd⟩
   imod ghostVar_alloc (GF := GF) γk.log0.length with ⟨%γhi, Hhi⟩
+  imod dghostVar_alloc (GF := GF) (none : Option SrvLate) with ⟨%γlw, Hlw⟩
   imodintro
   iexists ⟨0, ⟨cursor, γa, γc, γn, γl, γp, ⟨γ, [], W64 0⟩,
     ⟨γk.st, γk.c0, γk.ch0, γk.log0, cok, γhi,
-      ⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, 0, γk.ids.fs, γpd, γk.ids.gen⟩, γk.hist, γk.rlog, γk.cret, γk.lm, γk.gps, γk.wlg, γk.au, γk.lp, γk.rt, γk.clk, γk.dep⟩⟩⟩
+      ⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, 0, γk.ids.fs, γpd, γk.ids.gen⟩, γk.hist, γk.rlog, γk.cret, γk.lm, γk.gps, γk.wlg, γk.au, γk.lp, γk.rt, γk.clk, γk.dep⟩⟩, γlw⟩
   isplitr
   · ipureintro
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
@@ -352,11 +353,14 @@ theorem srvMemberBootOn_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id :
   isplitl [Hp Hsl Hpend]
   · iunfold idShare
     iframe Hp Hsl Hpend
-  isplitr [Hwt]
+  isplitr [Hwt Hlw]
   · iunfold srvReadNamesFreshNK
     iframe Hcursor Ha Hc Hl Hpd Hhi
     iexists _
     iexact Hn
+  isplitl [Hlw]
+  · iunfold srvLateFresh
+    iexact Hlw
   iexact Hwt
 
 end alloc

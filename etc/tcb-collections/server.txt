@@ -24,12 +24,12 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.wp_proof 8860908498766295094
-axiom EtcdServer.monitorClusterVersions.wp_proof 11443285007314039034
-axiom EtcdServer.monitorStorageVersion.wp_proof 4954455174459022860
-axiom EtcdServer.rangeStream.wp_proof 11562843668026771205
+axiom EtcdServer.leaseTimeToLive.wp_proof 12646408872373830806
+axiom EtcdServer.monitorClusterVersions.wp_proof 16247533699988521197
+axiom EtcdServer.monitorStorageVersion.wp_proof 15811913944235710403
+axiom EtcdServer.rangeStream.wp_proof 3120610567138618849
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
-axiom NewRaftLoggerZap.wp_proof 15046001657683527278
+axiom NewRaftLoggerZap.wp_proof 7308638612163059999
 axiom RangeRequest.String.wp_proof 1657697191162851352
 axiom auth.NewAuthStore.wp_proof 13838527782884531335
 axiom auth.authStore.AuthInfoFromTLS.wp_proof 1249759941698737011
@@ -74,11 +74,11 @@ axiom httputil.GracefulClose.wp_proof 13738052599773721365
 axiom io.MultiReader.wp_proof 13137531589146561780
 axiom io.Pipe.wp_proof 4041067848499441607
 axiom io.PipeWriter.CloseWithError.wp_proof 12704926842037801738
-axiom lease.Lease.expired.wp_proof 13997319687542096884
+axiom lease.Lease.expired.wp_proof 17234712924840690881
 axiom leasehttp.ClientDo.wp_proof 13387259773877863089
-axiom leasehttp.RenewHTTP.wp_proof 3371243805109482168
+axiom leasehttp.RenewHTTP.wp_proof 10255708500708150181
 axiom leasehttp.transportErr_notLeaseNotFound 14147404758620025619
-axiom membership.RaftCluster.String.wp_proof 8151535898527038796
+axiom membership.RaftCluster.String.wp_proof 7734393114491404861
 axiom probing.NewHandler.wp_proof 4580372456325579737
 axiom probing.NewProber.wp_proof 14417265646789244327
 axiom prometheus.CounterVec.WithLabelValues.wp_proof 6477393383372360701
@@ -102,12 +102,12 @@ axiom snap.Snapshotter.DBFilePath.wp_proof 2741064716733378348
 axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof 4407692516470843014
 axiom snap.Snapshotter.SaveDBFrom.wp_proof 10898940954875257931
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 6840325273723041564
+axiom storage.NewBackendQuota.wp_proof 5756648702955237909
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
 axiom transport.NewTimeoutTransport.wp_proof 15643159601675183211
-axiom txn.WarnOfExpensiveRequest.wp_proof 3227814155030869965
-axiom txn.WarnOfFailedRequest.wp_proof 14663476891314426051
+axiom txn.WarnOfExpensiveRequest.wp_proof 4310702436971285992
+axiom txn.WarnOfFailedRequest.wp_proof 13574858460290115118
 axiom types.NewURLs.wp_proof 7871495194403947367
 axiom v3rpc.wp_WithTimeout_weak 15043480583654001299
 axiom zap.Stack.wp_proof 12502106071609812221

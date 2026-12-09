@@ -29,6 +29,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- The auth buckets are tracked rest buckets. -/
 theorem authBkts_rest (n : GoString) (h : auth.authBkts n) : n ∈ restBuckets := by
@@ -71,7 +72,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   icases Hmi with ⟨%hobs, ⟨%u, #Him⟩, #Hrow⟩
   obtain ⟨hci, hterm, hrest, hre, hcl⟩ := hobs
   iunfold isServerM at Hsrv
-  icases Hsrv with ⟨-, -, -, Hat, -, -⟩
+  icases Hsrv with ⟨-, -, -, -, Hat, -, -⟩
   iunfold srvAtomicsM at Hat
   icases Hat with ⟨-, -, Hki⟩
   ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hki

@@ -42,9 +42,9 @@ abbrev apply.NewUberApplier.spec : Prop :=
     (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.NewUberApplier)) (Val #opts))
   {{ (ua : GoInterface), RET #ua; T ∗ ∃ p : Loc,
       ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗
-      ∀ E : AEnv GF, apply.backendOptsOk E opts -∗ apply.lpOk E opts.LeasePrimary' -∗
-        apply.uberIs E p opts ∗ ∃ ns cr : Bool, ⌜z = true → ns = false ∧ cr = false⌝ ∗
-          apply.uberOwn E p (apply.alarmChain E.authOn ns cr) }}
+      ∀ (E : AEnv GF) (Ch : apply.KChan GF), apply.backendOptsOk E Ch opts -∗ apply.lpOk E opts.LeasePrimary' -∗
+        apply.uberIs E Ch p opts ∗ ∃ ns cr : Bool, ⌜z = true → ns = false ∧ cr = false⌝ ∗
+          apply.uberOwn E Ch p (apply.alarmChain E.authOn ns cr) }}
 
 end spec
 

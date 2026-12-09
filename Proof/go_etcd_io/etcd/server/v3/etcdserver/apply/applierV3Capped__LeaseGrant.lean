@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.applierV3Capped.LeaseGrant.wp_proof :
     apply.applierV3Capped.LeaseGrant.spec (GF := GF) (hG := hG) := by
-  intro E c inner p r rq g log T rs U Pre Q Post info
+  intro E Ch c inner p r rq g log T rs U Pre Q Post info
   wp_start as ⟨-, -, Htt, Hgp⟩
   iunfold apply.grantPre at Hgp
   icases Hgp with ⟨%Hrq, -, -, HltT, HRO, Hpre, -, HU, -, HLE⟩

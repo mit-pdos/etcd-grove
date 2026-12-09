@@ -65,7 +65,7 @@ theorem srvUberOn_of_kit (hk : uberKitM (GF := GF) (hG := hG)) (s : Loc) :
   obtain ⟨hK, hAd, hRange, hDel, hPut, hTxn, hRev, hUA, hRA, hUGR, hRGP, hAE, hAD, hUD, hUC, hURR, hRD, hRRP, hAu, hApplyL, hApply⟩ := hk
   iintro #Hpkg
   iunfold srvUberOn
-  iintro !> %E %γa %ua %hM #Hb
+  iintro !> %E %γa %ua %γA %lw %hM #Hb
   isplitl
   · iintro %γc
     ihave ⟨%stl, #Hf, #HL⟩ := srv_uberKVL_on hRange hDel hPut hTxn hRev s ua E γa hM γc $$ [$Hpkg $Hb]

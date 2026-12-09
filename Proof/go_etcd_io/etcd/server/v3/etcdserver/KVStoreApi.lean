@@ -444,7 +444,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 abbrev AEnvA (G : BundledGFunctors) := apply.AEnv G
 
-abbrev envAus (E : AEnvA GF) : IProp GF := apply.envAus E
+abbrev envAus (E : AEnvA GF) (Ch : apply.KChan GF) : IProp GF := apply.envAus E Ch
 abbrev kvBk (E : AEnvA GF) : IProp GF := apply.kvBk E
 abbrev leasesLiveA (E : AEnvA GF) (s : List EtcdKv) : IProp GF := apply.leasesLive E s
 abbrev kvOwnA (E : AEnvA GF) (log : mvcc.Log) : IProp GF := apply.kvOwn E log

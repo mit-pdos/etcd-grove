@@ -569,10 +569,11 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
         omega_only [hdisC s hs, Hom2w, Hom2z, Hom2a, Hom2b, hsz3, hsz3', hclen, Hcs]) $$ Hpool
       ihave Hro2 : oAnyZ (GF := GF) K.p sz3 (4096 * c.1.toNat + w + cs) (c.2.2.length - w - cs)
         $$ [Hro2]
-      · iapply oAnyZ_congr K.p om2.size sz3 _ _ (by omega); iexact Hro2
+      · iapply oAnyZ_congr K.p om2.size sz3 _ _
+          (by omega_only [hsz3, hsz3', Hom2a, Hom2b, Hom2w, Hom2z, Hcs, Hwlt, hclen, hcin']); iexact Hro2
       have hysl2 : (ys.drop (min (4096 * c.1.toNat + w) sz3 - min (4096 * c.1.toNat + w) om2.size)).length =
           min (4096 * c.1.toNat + w + cs) sz3 - min (4096 * c.1.toNat + w) sz3 := by
-        simp only [List.length_drop]; omega
+        simp only [List.length_drop]; omega_only [hyl, hsz3, hsz3', Hom2a, Hom2b, Hom2w, Hcs, Hwlt]
       cases err with
       | ok ei =>
         have hyd : ysd.length = w := by
@@ -686,7 +687,7 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
         rw [hmo] at hysl2 ⊢
         generalize Hys2 : ys.drop (4096 * c.1.toNat + w - min (4096 * c.1.toNat + w) om2.size) =
           ys2 at hys hysl2 ⊢
-        have hyl2 : ys2.length = cs := by rw [hysl2]; omega
+        have hyl2 : ys2.length = cs := by rw [hysl2]; omega_only [hsz3e, Hcs, Hwlt]
         try wp_auto
         iunfold cAny at Hrc1
         icases Hrc1 with ⟨%vf, Hc⟩
@@ -694,7 +695,7 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
         · rw [hyl2]; iexact Hc
         have hbm : om3.maps !! b = some l := by
           rw [hm3.2, Hom2m, hmaps]; exact GMap.lookup_singleton_eq b l
-        have hyl' : 4096 * c.1.toNat + w + ys2.length ≤ l := by rw [hyl2]; omega
+        have hyl' : 4096 * c.1.toNat + w + ys2.length ≤ l := by rw [hyl2]; omega_only [hcin', Hcs, Hwlt]
         icases bMetaP_osMeta _ K.p C _ om3 $$ Hm with ⟨%qm, Hm, Hmb⟩
         iapply cellsR_agree_bytes _ rfl K.p (DFrac.own qm) om3 b l hbm
           (DFrac.own 1) (by simp) _ ys2 (4096 * c.1.toNat + w) vf hyl' $$ Hos Hm Hyc Hc
@@ -726,7 +727,7 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
           iframe
         have hremv2 : W64 ((c.2.2.length - w : Nat) : Int) - W64 ((cs : Nat) : Int) =
             W64 ((c.2.2.length - (w + cs) : Nat) : Int) :=
-          wr_rem_sub c.2.2.length w cs (by omega)
+          wr_rem_sub c.2.2.length w cs (by omega_only [Hcs, Hwlt])
         rw [hremv2]
         wp_if_destruct
         · -- the page is written

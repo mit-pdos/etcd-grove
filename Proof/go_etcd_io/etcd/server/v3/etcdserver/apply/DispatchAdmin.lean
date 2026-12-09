@@ -127,15 +127,15 @@ receipt (the admin step's cost, E2l) and `W`; (C1's A2) with `v3`, the request's
 and the thread's token, in place of `kvOwn ∗ cPre v3 E.P E.f …`; the token and a reader token of
 the backend back.) -/
 abbrev apply.uberApplier.dispatch.adminSpec : Prop :=
-  ∀ (E : apply.AEnv GF) (p : Loc) (opts : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions) (c : apply.Chain) (a : GoInterface)
+  ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (p : Loc) (opts : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions) (c : apply.Chain) (a : GoInterface)
     (r : Loc) (rq : apply.IRRModel) (skip v3 : Bool) (log : mvcc.Log) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (W : IProp GF) (γa : auth.AuthNames)
-    (hs : List auth.AuthState) (Own : auth.AuthNames → List auth.AuthState → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E p opts ∗
+    (hs : List auth.AuthState) (Own : auth.AuthNames → List auth.AuthState → IProp GF) (T : List w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
       apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
-      structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E c a ∗
+      structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E Ch c a ∗
       apply.applierAdmin E c a W Own ∗
-      apply.kvOwnPre v3 E log Pre Q Post ∗ apply.applyTok E ∗
+      apply.kvOwnPre v3 E Ch c rq log T (fun _ => True) Pre Q Post ∗ apply.applyTok E ∗
       ⌜E.authMode = .on γa ∧ apply.adminKindOk rq ∧ apply.dispatchOk E.authOn rq ∧
         receiptBound GF ≤ 2 ^ 48⌝ ∗ ⌜c.authOn = E.authOn⌝ ∗
       Own γa hs ∗ ⧗ 1 ∗ apply.adminWTs E ∗ W ∗ (if v3 then apply.adminExtra E γa rq hs Pre else iprop(True)) }}
@@ -369,7 +369,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
     (hWFR : txn.WarnOfFailedRequest.spec (GF := GF) (hG := hG))
     (hWL : apply.warnLend.law (GF := GF) (hG := hG)) :
     apply.uberApplier.dispatch.adminSpec (GF := GF) (hG := hG) := by
-  intro E p opts c a r rq skip v3 log Pre Q Post info W γa hh Own
+  intro E Ch p opts c a r rq skip v3 log Pre Q Post info W γa hh Own T
   wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, #Hadm, Hkv, Htt, %Hok, %HcE, Hown, Hrc, Hwb, HW, Hx⟩
   imod machineClockLb_min with #Hmclk
   obtain ⟨Hmode, Hadmk, Hdok, Hrb⟩ := Hok
@@ -495,7 +495,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
     (try wp_auto)
     ok_path_nil
     iapply HΦ
-    icases apply.kvOwnPre_kvOwn false E log Pre Q Post $$ Hkv with ⟨Hkv, Hrt, Hc⟩
+    icases apply.kvOwnPre_kvOwn false E _ _ _ log _ Pre Q Post $$ Hkv with ⟨Hkv, Hrt, Hc⟩
     ihave Hres := apply.chainResAny_of _ _ _ $$ Hres
     iframe Htt Hrt Hres Ha HW
     iexists (Outcome.applied log false), True
@@ -512,7 +512,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
     simp only [apply.adminDone, Bool.false_eq_true, ↓reduceIte]
     iexact Hown
   (try wp_auto)
-  icases apply.kvOwnPre_mPre E c (GoInterface.ok ai) info log Pre Q Post $$ [Hkv Hres] with ⟨Hm, Hrt⟩
+  icases apply.kvOwnPre_mPre E _ c (GoInterface.ok ai) info _ log _ Pre Q Post (apply.closeOk_admin _ _ _ _ _ Hadmk) $$ [Hkv Hres] with ⟨Hm, Hrt⟩
   · iframe Hkv Hres
   ihave Hx : apply.adminExtra E γa rq hh Pre $$ [Hx]
   · simp only [↓reduceIte]; iexact Hx

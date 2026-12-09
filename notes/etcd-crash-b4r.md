@@ -1,5 +1,7 @@
 # B4-R: a crash in a restarted member's `NewServer` before `newRaftNode` (design, 2026-12-04)
 
+**Superseded 2026-12-09** as the approach to theorem A's boot-time laws by `notes/etcd-robust-plan.md` (issue #92; `notes/decisions.md`, "`etcd_robust`: a sealed member-disk interface over two storage components"). Its proved lemmas are reused as component internals there.
+
 Agent B4R-1 of etcd-grove-03. Branch `etcd-crash-b4r/2026-12-04` (off `etcd-crash-b4/2026-12-04` `46575a463e`).
 **Design only, no Lean.** Go: the etcd pin `d60ae0595` (clone `/shared/tmp/b4go/etcd`; paths under `server/`).
 `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`. Read with `etcd-crash-b4.md` (§3.4, F2)

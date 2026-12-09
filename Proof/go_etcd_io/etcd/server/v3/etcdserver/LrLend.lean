@@ -28,6 +28,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName}
 
 /-- **`apply.lrOwn E` lent from the apply loop's resources** at the server's current backend `d`, from the server's
 lease fields (`srvFieldsAt`'s, `srvFieldsAtM`'s) and `srvLpFix`. -/
@@ -98,25 +99,26 @@ theorem srvLrOwn_lendOff (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI →
   iapply srvLrOwn_lend_core s E d v.lessor v.memberID hd hfix
   iframe Hcl Hlp Hlok Hmid Hlead
 
-/-- **The apply thread's pool of readers, reader token and quarter of `E.γbe`, lent from its part of `s.be`**
-(`srvBeOwn_pool` with `srvBeOwn_frag`'s quarter). -/
+/-- **The apply thread's pool of readers, reader token, link halves and quarter of `E.γbe`, lent from its part of
+`s.be`** (`srvBeOwn_poolL` with `srvBeOwn_frag`'s quarter; the link halves, the lend flag's half and the unbumped
+witness, are d6 round (B)'s). -/
 theorem srvBeOwn_poolQ (s : Loc) (E : apply.AEnv GF) :
-    srvBeOwn (GF := GF) s E ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeRO d ∗
-      backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗
+    srvBeOwn (GF := GF) s E lw ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeRO d ∗
+      backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ lendHalf lw false ∗ unbumpWit lw ∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
-      (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗
-        dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗ srvBeOwn s E) := by
+      (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗ lendHalf lw false -∗ unbumpWit lw -∗
+        dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗ srvBeOwn s E lw) := by
   iintro H
   iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, HrQ⟩
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, HrQ, Hlh, Hub⟩
   iexists d
   isplitr
   · ipureintro; exact Hd
-  iframe Hro Hpl Hrt Hg
-  iintro Hpl Hrt Hg
+  iframe Hro Hpl Hrt Hg Hlh Hub
+  iintro Hpl Hrt Hlh Hub Hg
   iunfold srvBeOwn
   iexists d
-  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh HrQ
+  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh HrQ Hlh Hub
   ipureintro; exact Hd
 
 end lend

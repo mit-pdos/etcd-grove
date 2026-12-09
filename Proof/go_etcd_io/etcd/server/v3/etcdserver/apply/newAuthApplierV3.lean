@@ -70,7 +70,7 @@ theorem apply.newAuthApplierV3.wp_proof
     isplitl
     · iexists st; iframe #
     · iexists le; iframe #
-  iintro !> %E %c #Hst #Hle #Hbase
+  iintro !> %E %Ch %c #Hst #Hle #Hbase
   ihave #Hb := Hbase
   iunfold apply.applierSpec at Hb
   icases Hb with ⟨%bi, %Hbi, #Ht⟩
@@ -95,7 +95,7 @@ theorem apply.newAuthApplierV3.wp_proof
     iintro %r %rq %o %log %F %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hPut E c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hPut E Ch c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
@@ -104,7 +104,7 @@ theorem apply.newAuthApplierV3.wp_proof
     iintro %r %rq %o %log %F %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hDel E c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hDel E Ch c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
@@ -113,7 +113,7 @@ theorem apply.newAuthApplierV3.wp_proof
     iintro %r %rq %o %log %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
-    iapply (hRange E c (.ok bi) p r rq o log info) $$ [Hpre Htt] HΦ'
+    iapply (hRange E Ch c (.ok bi) p r rq o log info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
@@ -122,7 +122,7 @@ theorem apply.newAuthApplierV3.wp_proof
     iintro %r %skip %rq %t %log %F %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hTxn E c (.ok bi) p r skip rq t log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hTxn E Ch c (.ok bi) p r skip rq t log F Pre Q Post info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
@@ -131,7 +131,7 @@ theorem apply.newAuthApplierV3.wp_proof
     iintro %r %rq %id %log %T %rs %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
-    iapply (hRev E c (.ok bi) p r rq id log T rs Pre Q Post info) $$ [Hpre Htt]
+    iapply (hRev E Ch c (.ok bi) p r rq id log T rs Pre Q Post info) $$ [Hpre Htt]
     · iframe Hpre Htt
       iframe #
     inext
@@ -200,7 +200,7 @@ theorem apply.newAuthApplierV3.wp_proof
     case inr.inr.inr.inr.inr.inr.inr.inl =>
       icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
       simp [apply.reqFacts]
-      iapply (hUG E c (.ok bi) p r log Pre Q Post info) $$ [HR Hm Htt]
+      iapply (hUG E Ch c (.ok bi) p r log Pre Q Post info) $$ [HR Hm Htt]
       · iframe HR Hm Htt
         iframe #
       inext
@@ -211,7 +211,7 @@ theorem apply.newAuthApplierV3.wp_proof
     case inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inl =>
       icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
       simp [apply.reqFacts]
-      iapply (hRG E c (.ok bi) p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
+      iapply (hRG E Ch c (.ok bi) p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe HR Hm Htt
       iframe #
     all_goals
@@ -336,7 +336,7 @@ theorem apply.newAuthApplierV3.wp_proof
     iintro %r %rq %skip %v3 %af %A %B
     imodintro
     iintro %Φ' Hpre HΦ'
-    iapply (hApply E c (.ok bi) p r rq skip v3 af A B) $$ [Hpre] HΦ'
+    iapply (hApply E Ch c (.ok bi) p r rq skip v3 af A B) $$ [Hpre] HΦ'
     iframe Hpre
     iframe #
   · -- `Compaction`: the inner applier's (promoted; the auth layer checks nothing)

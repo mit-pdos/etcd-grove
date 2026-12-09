@@ -40,10 +40,10 @@ theorem apply.uberKVL_of_base
     (hPut : apply.authApplierV3.Put.specL (GF := GF) (hG := hG))
     (hTxn : apply.authApplierV3.Txn.specL (GF := GF) (hG := hG))
     (hRev : apply.authApplierV3.LeaseRevoke.specL (GF := GF) (hG := hG))
-    (ua : GoInterface) (E : apply.AEnv GF) (au le : GoInterface) (L : List auth.AuthState → IProp GF) :
+    (ua : GoInterface) (E : apply.AEnv GF) {Ch : apply.KChan GF} (au le : GoInterface) (L : List auth.AuthState → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      apply.uberBaseAuth ua E au le ∗ apply.isAuthStoreL au E.RD E.authMode L ⊢
-      apply.uberKVL ua E (.quota .backend) L := by
+      apply.uberBaseAuth ua E Ch au le ∗ apply.isAuthStoreL au E.RD E.authMode L ⊢
+      apply.uberKVL ua E Ch (.quota .backend) L := by
   iintro ⟨#Hpkg, #Hb, #HsL⟩
   iunfold apply.uberBaseAuth at Hb
   icases Hb with ⟨%p, %opts, %Hpo, #Hu⟩

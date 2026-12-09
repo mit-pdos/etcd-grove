@@ -94,7 +94,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
       (fun _ => by rw [hgps]; exact List.mem_singleton_self _)
       (fun _ => ⟨by rw [hgp, hgps]; exact List.mem_singleton_self _,
         by rw [hgps]; exact (by simp)⟩)) $$ Hkv Hclk Hpik Hkfk H0k Hp [Hwn]
-    with ⟨%ρ, %Hρ, #Hkvρ, Hnk, Hmem⟩
+    with ⟨%ρ, %Hρ, #Hkvρ, Hnk, Hlw, Hmem⟩
   · rw [hwn]; iexact Hwn
   obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, -, hkr', hklg', hwn', hfs', hinc',
     hgen', hkcg, hau'⟩ := Hρ
@@ -122,7 +122,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
     show kvModelSt ρ.rd.kv (bootEntries γ.boot) = kvModelSt γk (bootEntries γ.boot) by
       unfold kvModelSt kvLeases kvModel kvFold; rw [hc0', hch', hlog']]
   rw [hcok]
-  iframe Hnb Hsrl Hcl' Hpi' Hkf' Hpm Hrc Hsh Hidx Hcok Hrev Hnk Hkvρ Hwt Hetcd Hsd Hreg
+  iframe Hnb Hsrl Hcl' Hpi' Hkf' Hpm Hrc Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hwt Hetcd Hsd Hreg
   isplitr
   · ipureintro
     exact ⟨rfl, by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog],

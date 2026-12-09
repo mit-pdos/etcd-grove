@@ -66,9 +66,9 @@ theorem apply.uberApplier.restoreAlarms.wp_proof
       isplitr
       · ipureintro; intro h; cases h
       isplitr
-      · iintro !> %E #Hb
+      · iintro !> %E %Ch #Hb
         simp only [apply.alarmChain, ↓reduceIte]
-        iapply Ha2 $$ %E %_ (Ha1 $$ %E %_ Hb)
+        iapply Ha2 $$ %E %Ch %_ (Ha1 $$ %E %Ch %_ Hb)
       iunfold apply.alarmShape
       iexists a1
       simp only [apply.cappedShape, apply.corruptShape]
@@ -84,9 +84,9 @@ theorem apply.uberApplier.restoreAlarms.wp_proof
       isplitr
       · ipureintro; intro h; cases h
       isplitr
-      · iintro !> %E #Hb
+      · iintro !> %E %Ch #Hb
         simp only [apply.alarmChain, ↓reduceIte, Bool.false_eq_true]
-        iapply Ha1 $$ %E %_ Hb
+        iapply Ha1 $$ %E %Ch %_ Hb
       iunfold apply.alarmShape
       iexists a1
       simp only [apply.cappedShape, apply.corruptShape]
@@ -109,9 +109,9 @@ theorem apply.uberApplier.restoreAlarms.wp_proof
       isplitr
       · ipureintro; intro h; cases h
       isplitr
-      · iintro !> %E #Hb
+      · iintro !> %E %Ch #Hb
         simp only [apply.alarmChain, ↓reduceIte, Bool.false_eq_true]
-        iapply Ha2 $$ %E %_ Hb
+        iapply Ha2 $$ %E %Ch %_ Hb
       iunfold apply.alarmShape
       iexists base
       simp only [apply.cappedShape, apply.corruptShape]
@@ -127,7 +127,7 @@ theorem apply.uberApplier.restoreAlarms.wp_proof
       isplitr
       · ipureintro; intro _; exact ⟨rfl, rfl⟩
       isplitr
-      · iintro !> %E #Hb
+      · iintro !> %E %Ch #Hb
         simp only [apply.alarmChain, ↓reduceIte, Bool.false_eq_true]
         iexact Hb
       iunfold apply.alarmShape

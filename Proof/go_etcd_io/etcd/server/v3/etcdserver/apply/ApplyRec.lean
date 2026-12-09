@@ -37,10 +37,15 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 names** (strict M1, 2026-11-06): for a backend `B` of the tie, a write-back and a reader token of
 `B` (`bkWT`, `bkRT`) and, with `v3`, the hook's run at `B`'s batch lock (`hookRun (E.Pk B) E.f`)
 and the caller's update; the tie given back. What `specRec`'s caller adds to the applier state
-for `uberApplier.Apply`'s `kvOwnPre` (the server: at its tie's backend `d`). -/
-def apply.bkToks (v3 : Bool) (E : AEnv GF) (Pre Q Post : IProp GF) : IProp GF :=
+for `uberApplier.Apply`'s `kvOwnPre` (the server: at its tie's backend `d`). (d6 round (B) B1, 2026-12-08) The
+caller's update is the KV writer's close of `csContractK Ch c rq log` (`kvOwnPre`'s contract). -/
+def apply.bkToks (v3 : Bool) (E : AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain) (rq : IRRModel) (log : mvcc.Log)
+    (T : List w64) (X : Outcome → Prop) (Pre Q Post : IProp GF) : IProp GF :=
   iprop(∀ B : mvcc.KBReal, E.BkTie B -∗ E.BkTie B ∗ apply.bkWT B ∗ apply.bkRT B ∗
-    (if v3 then iprop(mvcc.api.hookRun (E.Pk B) E.f Pre Q ∗ (Q ={⊤}=∗ E.Pk B ∗ Post))
+    (if v3 then iprop(mvcc.api.hookRun (E.Pk B) E.f Pre Q ∗
+       (Q -∗ ∃ x : Ch.X, Ch.I x ∗ (((Ch.I x ∗ ⌜apply.closeOk c rq log E.lg T X log⌝) ∨ ∃ pend, Ch.O pend x ∗
+         ⌜apply.closeOk c rq log E.lg T X (mvcc.commitLog log pend)⌝)
+         ={⊤}=∗ E.Pk B ∗ Post)))
      else iprop(True)))
 
 /-- **The applier's contract, with what an entry does to the KV** (`Apply.spec` at the
@@ -52,7 +57,7 @@ the reader's resource `RD` of the wait, `waitOk`, given back; or
 side effects, `noSideEffect`); an outcome waived for want of a waiter (`ApplyOut.waived`: not
 applied, or a transaction's ranges not run) comes with what `IsRegistered`'s `false` told the
 caller about the id (`G ot id`: to one that knew the id registered, that the registration is
-gone; the request path's unit 4d), applies it through the `UberApplier` `ua` (`applierFor ua E`).
+gone; the request path's unit 4d), applies it through the `UberApplier` `ua` (`applierFor ua E Ch`).
 * **The server's protocol** (as before unit 2): for `v3` (`ApplyBoth`) the entry's writes to the
   backend happen in **one** critical section of the batch lock of the tie's backend `B`
   (`LockInsideApply` ... `Unlock`), or not at all: in the first case the applier takes the lock
@@ -60,7 +65,7 @@ gone; the request path's unit 4d), applies it through the `UberApplier` `ua` (`a
   update `Q ={⊤}=∗ E.Pk B ∗ Post`) and unlocks; in the second it writes nothing, and the caller keeps
   `Pre`. Without `v3` (`ApplyV2storeOnly`) it writes nothing to the backend. The result is `nil` or
   has a readable `Err` (`resultErrOk`), the id is `rq`'s.
-* **The KV** (unit 2): the apply thread's applier state `applyKV E ua x` goes to `x'` by
+* **The KV** (unit 2): the apply thread's applier state `applyKV E Ch ua x` goes to `x'` by
   `applyStep rq v3 x x' out`, the result `applyResultIs`. (Strict M1, 2026-11-06: the backend's
   tokens at the tie's backend, `bkToks`, in place of mvcc's `storeWT`; the reader token given back,
   `bkRTOf E`; the floor `kvLogLb E.γs F` in place of mvcc's `idxCert`; the thread's token taken and
@@ -69,14 +74,14 @@ gone; the request path's unit 4d), applies it through the `UberApplier` `ua` (`a
   moves. The rest state's premise `restReqOk`, `dispatch`'s. (Lease timing S5 stage B, ledger 2026-12-07) The apply
 thread's claim half and the lease-primary resource, `uberApplier.Apply.spec`'s. -/
 abbrev apply.Apply.specRec : Prop :=
-  ∀ (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : AEnv GF)
+  ∀ (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : AEnv GF) (Ch : apply.KChan GF)
     (Pre Q Post : IProp GF) (x : apply.ApplyKV) (rq : IRRModel) (id : w64) (RD : IProp GF)
     (K G : Option GName → w64 → IProp GF) (ot : Option GName) (F : mvcc.Log) (rs : apply.RestM)
     (T U : List w64) (cl : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      apply.applierFor ua E ∗ waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
-      apply.bkToks v3 E Pre Q Post ∗ Pre ∗
-      apply.applyKV E ua x ∗ apply.certPreV v3 E x.chain rq x.log ∗
+      apply.applierFor ua E Ch ∗ waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
+      apply.bkToks v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post ∗ Pre ∗
+      apply.applyKV E Ch ua x ∗ apply.certPreV v3 E x.chain rq x.log ∗
       ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq ∧
         apply.dispatchOk E.authOn rq ∧ (v3 = true → apply.cmpAdmit x.log rq) ∧
         apply.restReqOk rq rs⌝ ∗
@@ -91,7 +96,7 @@ abbrev apply.Apply.specRec : Prop :=
   {{ (ar : Loc) (id' : w64), RET (PairV #ar #id'); apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ RD ∗ E.FS ∗ apply.applyTok E ∗ apply.bkRTOf E ∗
       apply.resultErrOk ar ∗ apply.resTrace ar ∗
       ⌜id' = id⌝ ∗
-      ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV E ua x' ∗
+      ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV E Ch ua x' ∗
         apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
         apply.ltHalf E (apply.revokeIdsA rq v3 out (apply.grantIdsA rq v3 out T)) ∗
         apply.everOwn E (apply.grantIdsA rq v3 out U) ∗ apply.revokeOwn E rq ∗
@@ -113,8 +118,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 /-- **The applier state with the tie's backend's tokens is `uberApplier.Apply`'s** (`kvOwnPre`). -/
-theorem apply.kvOwnPre_of_toks (v3 : Bool) (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF) :
-    apply.kvOwn E log ∗ apply.bkToks v3 E Pre Q Post ∗ Pre ⊢ apply.kvOwnPre v3 E log Pre Q Post := by
+theorem apply.kvOwnPre_of_toks (v3 : Bool) (E : AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain) (rq : IRRModel)
+    (log : mvcc.Log) (T : List w64) {X : Outcome → Prop} (Pre Q Post : IProp GF) :
+    apply.kvOwn E log ∗ apply.bkToks v3 E Ch c rq log T X Pre Q Post ∗ Pre ⊢
+      apply.kvOwnPre v3 E Ch c rq log T X Pre Q Post := by
   iintro ⟨Hk, Ht, HPre⟩
   iunfold apply.kvOwn at Hk
   icases Hk with ⟨Hw, Hbk, Hll, Hrd⟩
@@ -127,9 +134,9 @@ theorem apply.kvOwnPre_of_toks (v3 : Bool) (E : AEnv GF) (log : mvcc.Log) (Pre Q
   iexists B
   iframe Hmb Htk Hhk Htie Hwt Hrt
   cases v3
-  · simp only [apply.cPre, Bool.false_eq_true, ↓reduceIte]
+  · simp only [apply.cPreK, Bool.false_eq_true, ↓reduceIte]
     iexact HPre
-  · simp only [apply.cPre, ↓reduceIte, srvApi.csContractA]
+  · simp only [apply.cPreK, ↓reduceIte, apply.csContractK]
     iframe HPre Hc
 
 omit package_sem in
@@ -148,7 +155,7 @@ theorem apply.v3Gate (b : Bool) (X : IProp GF) [Persistent X] : X ⊢ □ (⌜b 
 theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
     (hUA : apply.uberApplier.Apply.spec (GF := GF) (hG := hG)) :
     apply.Apply.specRec (GF := GF) (hG := hG) := by
-  intro lg e m ua w v3 E Pre Q Post x rq id RD K G ot F rs T U cl
+  intro lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot F rs T U cl
   wp_start_folded as ⟨#Hfor, #Hwok, HRD, HK, #Hlg, #He, Htoks, HPre, Hkv, #Hcp, %Hprem, %Hwin, #Hcpr,
     #Hgp, HLt, HEv, #HGf, Hrv, Htt, #HF, HFS, HSp, HRO, Hcl, Hlr, Hlw⟩
   obtain ⟨Hdec, Hid, Hrq, Hdk, Hca, Hrr⟩ := Hprem
@@ -161,15 +168,15 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
   subst Hua
   have := apply.mkOk_ptr_inj _ _ _ Hua'
   subst this
-  ihave Hkp := apply.kvOwnPre_of_toks v3 E x.log Pre Q Post $$ [Hkv Htoks HPre]
+  ihave Hkp := apply.kvOwnPre_of_toks v3 E Ch x.chain rq x.log T Pre Q Post $$ [Hkv Htoks HPre]
   · iframe Hkv Htoks HPre
   wp_apply (hA lg e m (interface.mkOk (go.GoType.PointerType uberApplier.ty) #p) w v3 rq id RD K G ot
-      iprop(apply.uberOwn E p x.chain ∗ apply.kvOwnPre v3 E x.log Pre Q Post ∗ apply.applyTok E ∗ E.FS ∗
+      iprop(apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post ∗ apply.applyTok E ∗ E.FS ∗
         (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗ apply.cmpOwn E x.crev ∗
         apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.revokeOwn E rq ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗
         apply.lpWT E rq)
       (fun sk ar => iprop(apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
-        apply.uberOwn E p x'.chain ∗ apply.kvOwn E x'.log ∗
+        apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗
         apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
         apply.ltHalf E (apply.revokeIdsA rq v3 out (apply.grantIdsA rq v3 out T)) ∗
         apply.everOwn E (apply.grantIdsA rq v3 out U) ∗ apply.revokeOwn E rq ∗
@@ -190,7 +197,7 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
     · ipureintro; rfl
     iintro !> %r %sk
     wp_start_folded as ⟨#Hwr, %Hskt, Hown, Hkp, Htt, HFS, HSp, HRO, Hco, HLt, HEv, Hrv, Hcl, Hlr, Hlw⟩
-    wp_apply (hUA E p opts x r rq sk v3 F Pre Q Post rs T U cl)
+    wp_apply (hUA E Ch p opts x r rq sk v3 F Pre Q Post rs T U cl)
         $$ [Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw] as %ar HQ
     · iframe # Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw
       isplitr
@@ -222,7 +229,7 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
     · iright; iexact HG
   · obtain ⟨Har, hns⟩ := Hnil
     subst Har
-    icases apply.kvOwnPre_kvOwn v3 E x.log Pre Q Post $$ Hkp with ⟨Hkv, Hrt, HPre⟩
+    icases apply.kvOwnPre_kvOwn v3 E _ _ _ x.log _ Pre Q Post $$ Hkp with ⟨Hkv, Hrt, HPre⟩
     iapply HΦ
     rw [apply.claimNext_other (apply.not_leasePrimary_noSide Hrq hns)]
     iframe Hcl Hlr HRD HFS Htt Hrt

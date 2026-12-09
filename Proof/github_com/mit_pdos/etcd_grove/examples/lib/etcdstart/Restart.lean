@@ -124,7 +124,7 @@ theorem memberBoot_restartFacts (γ : SrvRaft) (ctxs : List (List w8)) (ρ : Req
   iintro H
   iunfold memberBoot at H
   icases H with ⟨%Hρ, %Hnsn, Hnb, #Hsrl, #Hidc, #Hpfxi, #Hkf, #Hnz, #Hpm, #Hrc, Hsh, Hwt, Hfr, Hcok, Hrev,
-    Hrdf, #Hkv, Hreg, Hsd⟩
+    Hrdf, Hlw, #Hkv, Hreg, Hsd⟩
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := Hρ
   isplitr
   · iunfold memberRestartFacts
@@ -176,7 +176,7 @@ def memberRestartBoot (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
     srvApi.newServerStoreFreshA E₀.γs ∗
     ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
     ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
-    srvReadNamesFreshNK ρ.rd ∗ kvInv ρ.rd.raft ρ.rd.kv)
+    srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ∗ kvInv ρ.rd.raft ρ.rd.kv)
 
 open Iris.ProofMode in
 /-- **A registered key's prefix is good** (the claims' invariant: every key of the keys' map has a
@@ -206,18 +206,19 @@ theorem idKeyFact_pfxOk {X : Type} [Pos.Countable X] (issued cnt wn fs gen : GNa
 /-- **A restarted incarnation's names** (restart S7.4, `memberRestartFacts_alloc`): the stopped
 incarnation's `ρ` with new read names' rows (`applied`, `committed`, `notifier`, `logs`, `pend`), a
 new certificate map `cok` and applied height `hi`, and the ids at a new incarnation number `inc`
-with new slot and pending maps (`slot`, `ipend`). -/
-def restartReqNames (ρ : ReqNames) (cursor applied committed notifier logs pend cok hi slot ipend : GName)
+with new slot and pending maps (`slot`, `ipend`). (d6 round (B) B2) With a new late slot `lw` (the stopped incarnation's
+is published). -/
+def restartReqNames (ρ : ReqNames) (lw cursor applied committed notifier logs pend cok hi slot ipend : GName)
     (inc : Nat) : ReqNames :=
   let ids : IdNames := ⟨ρ.ids.issued, ρ.ids.cnt, slot, ρ.ids.pfx, ρ.ids.wn, inc, ρ.ids.fs, ipend, ρ.ids.gen⟩
   let kv : KVNames := ⟨ρ.rd.kv.st, ρ.rd.kv.c0, ρ.rd.kv.ch0, ρ.rd.kv.log0, cok, hi, ids, ρ.rd.kv.hist,
     ρ.rd.kv.rlog, ρ.rd.kv.cret, ρ.rd.kv.lm, ρ.rd.kv.gps, ρ.rd.kv.wlg, ρ.rd.kv.au,
     ρ.rd.kv.lp, ρ.rd.kv.rt, ρ.rd.kv.clk, ρ.rd.kv.dep⟩
-  ⟨ρ.wait, ⟨cursor, applied, committed, notifier, logs, pend, ρ.rd.raft, kv⟩⟩
+  ⟨ρ.wait, ⟨cursor, applied, committed, notifier, logs, pend, ρ.rd.raft, kv⟩, lw⟩
 
 theorem restartReqNames_restartNames (ρ : ReqNames)
-    (cursor applied committed notifier logs pend cok hi slot ipend : GName) (inc : Nat) :
-    restartNames ρ (restartReqNames ρ cursor applied committed notifier logs pend cok hi slot ipend inc) :=
+    (lw cursor applied committed notifier logs pend cok hi slot ipend : GName) (inc : Nat) :
+    restartNames ρ (restartReqNames ρ lw cursor applied committed notifier logs pend cok hi slot ipend inc) :=
   ⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Iff.rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩
 
 open Iris.ProofMode in
@@ -254,17 +255,18 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := mvcc.Log) with ⟨%γl, Hl⟩
   imod ghostVar_alloc (GF := GF) false with ⟨%γp, Hpd⟩
   imod ghostVar_alloc (GF := GF) ρ.rd.kv.log0.length with ⟨%γhi, Hhi⟩
-  have hR := restartReqNames_restartNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc
+  imod dghostVar_alloc (GF := GF) (none : Option SrvLate) with ⟨%γlw, Hlw⟩
+  have hR := restartReqNames_restartNames ρ γlw cursor γa γc γn γl γp cok γhi γsl γpd inc
   imodintro
-  iexists restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc,
-    env₀ γm γs rev (srvApi.kvNx (restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc).rd),
+  iexists restartReqNames ρ γlw cursor γa γc γn γl γp cok γhi γsl γpd inc,
+    env₀ γm γs rev (srvApi.kvNx (restartReqNames ρ γlw cursor γa γc γn γl γp cok γhi γsl γpd inc).rd),
     (fun _ => srvFloorFacts γs.slog)
   isplitr
   · ipureintro; exact ⟨hR, rfl⟩
   iunfold memberRestartBoot
   obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16⟩ := hR.2.1.symm
   rw [kvInvOn_congr _ _ _ ⟨c1, c2, c3, c4, c5, c6, rfl, c9, c10, c12, c8, c7, rfl, c11, c13, c14, c15, c16⟩, hR.1,
-    srvPropMint_congr _ (restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc).ids ρ.ids rfl]
+    srvPropMint_congr _ (restartReqNames ρ γlw cursor γa γc γn γl γp cok γhi γsl γpd inc).ids ρ.ids rfl]
   simp only [restartReqNames, env₀, ReqNames.ids, ReqNames.kv, IdNames.key]
   isplitr
   · ipureintro
@@ -279,10 +281,13 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
     iframe Hk Hsl Hpend
   isplitl [Hwt]
   · iexact Hwt
-  iunfold srvReadNamesFreshNK
-  iframe Hcursor Ha Hc Hl Hpd Hhi
-  iexists _
-  iexact Hn
+  isplitl [Hcursor Ha Hc Hl Hpd Hhi Hn]
+  · iunfold srvReadNamesFreshNK
+    iframe Hcursor Ha Hc Hl Hpd Hhi
+    iexists _
+    iexact Hn
+  iunfold srvLateFresh
+  iexact Hlw
 
 end restartAlloc
 

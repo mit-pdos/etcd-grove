@@ -377,21 +377,24 @@ begin whose payload is the end of exactly the lease's deletions (`auBegin γ σ�
   bucket (`restRevoke`).
 (Revoke-open, from `lean`) The lessor in the revocable mode (`lease.lessorRevocable`, persistent).
 (Auth-lease S4 item 7b, the applier at a window, 2026-11-17) In a lessor window `w`, as `lease.lessor.Revoke.spec`:
-the owner's resource at `w`, the window dropping the lease's items, the end under the window's witness. -/
+the owner's resource at `w`, the window dropping the lease's items, the end under the window's witness.
+((R-a), d6 round (B), 2026-12-08) In `lease.lessor.Revoke.spec`'s (S) shape: `Pre ∗ hookRun (Pk B) f Pre Q` in place of
+`csContractA`, the end update taking the hook's `Q` and giving the batch lock's invariant back with `Y`
+(`… -∗ Q -∗ auEnd γ σ₀ dels (|={⊤}=> Pk B ∗ Y)`), no `Post`: the caller closes inside the end, after the commit. -/
 def revokeClause (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) : IProp GF :=
   iprop(□ (∀ (id : w64) (σ₀ : MvccState) (L : List w64) (rs : RestM) (q : Qp) (B : mvcc.KBReal)
-      (Pre Q Post Y : IProp GF) (w : Option lease.LWin),
+      (Pre Q Y : IProp GF) (w : Option lease.LWin),
     {{ mvcc.api.mvccReaders γ 1 ∗
         (∃ rd : GoFunc, lease.rdOwn (mvccLeases γ) rd ∗ mvccDeleter rd γ) ∗
         lease.lessorRevocable (mvccLeases γ) ∗
-        mvccBackend γ q B (Pk B) ∗ hookIs B f ∗ BT B ∗ csContractA (Pk B) f Pre Q Post ∗
+        mvccBackend γ q B (Pk B) ∗ hookIs B f ∗ BT B ∗ Pre ∗ mvcc.api.hookRun (Pk B) f Pre Q ∗
         ⌜σ₀.pending = none ∧ (mvcc.stateAfter σ₀.log).length ≤ 2 ^ 62 ∧ MvccReachable σ₀ ∧
           σ₀.log.length + 3 ≤ 2 ^ 63⌝ ∗
         (if decide (id ∈ L) then
           auBegin γ σ₀ iprop(lease.winWit (mvccLeases γ) w (mvcc.leaseItemsOf (mvcc.stateAfter
               (mvcc.commitLog σ₀.log (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id)))) -∗
-            auEnd γ σ₀ (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id) Y)
+            Q -∗ auEnd γ σ₀ (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id) iprop(|={⊤}=> Pk B ∗ Y))
         else iprop(True)) ∗
         lease.leaseOwnW (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log)) w ∗
         ⌜lease.winDrops w (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log))
@@ -407,7 +410,7 @@ def revokeClause (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IPro
             lease.leaseOwnW (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log)) w ∗
             lease.leaseRevokers (mvccLeases γ) L ∗ txn.leasesKnown L (mvcc.stateAfter σ₀.log) ∗
             RO rs) ∨
-         (⌜id ∈ L ∧ err = GoInterface.nil⌝ ∗ Y ∗ Post ∗
+         (⌜id ∈ L ∧ err = GoInterface.nil⌝ ∗ Y ∗
             lease.leaseOwnW (mvccLeases γ) (L.filter (· != id)) (mvcc.leaseItemsOf (mvcc.stateAfter
               (revokeLog σ₀.log id))) w ∗
             lease.leaseRevokers (mvccLeases γ) (L.filter (· != id)) ∗

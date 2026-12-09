@@ -60,7 +60,7 @@ theorem newServerMode.wp_proof
   iunfold bootPremise at Hboot
   iunfold memberBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
-    Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+    Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
   obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau⟩ := Hρ
   -- the imports' package facts
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
@@ -105,7 +105,7 @@ theorem newServerMode.wp_proof
       -- (2026-11-03, the whole-`bootOk` review) `bootstrap`'s configuration conditions, from the
       -- literal, and the write budget
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir name HnL⟩ HwbN)
-    $$ [Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hreg Hsdir Hfresh] as %srv %err Hres
+    $$ [Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hfresh] as %srv %err Hres
   · iframe
     iframe #
     isplitr
@@ -190,7 +190,7 @@ theorem newServerMode.wp_proofAt
   iunfold bootPremise at Hboot
   iunfold memberBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
-    Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+    Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
   obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau⟩ := Hρ
   -- the imports' package facts
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
@@ -235,7 +235,7 @@ theorem newServerMode.wp_proofAt
       -- (2026-11-03, the whole-`bootOk` review) `bootstrap`'s configuration conditions, from the
       -- literal, and the write budget
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir name HnL⟩ HwbN)
-    $$ [Hlslot Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hreg Hsdir Hfresh] as %srv %err Hres
+    $$ [Hlslot Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hfresh] as %srv %err Hres
   · isplitl [Hlslot]; · iexact Hlslot
     iframe
     iframe #
@@ -328,7 +328,7 @@ theorem newServerMode.wp_proofF
   iunfold bootPremiseF at Hboot
   iunfold memberBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
-    Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+    Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
   obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau⟩ := Hρ
   -- the imports' package facts
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
@@ -380,7 +380,7 @@ theorem newServerMode.wp_proofF
       -- (2026-11-03, the whole-`bootOk` review) `bootstrap`'s configuration conditions, from the
       -- literal, and the write budget
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir name HnL⟩ HwbN)
-    $$ [Ha HR Hl Hslot Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hreg Hsdir Hfresh] as %srv %err ⟨HR, Hres⟩
+    $$ [Ha HR Hl Hslot Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hfresh] as %srv %err ⟨HR, Hres⟩
   · isplitl [Ha]
     · iexact Ha
     isplitl [Hl Hslot]
@@ -478,7 +478,7 @@ theorem newServerMode.wp_proofRestart
   imod (memberRestartFacts_alloc hne γ ρ id) $$ Hrfs with ⟨%ρ', %E₀, %Φs, ⟨%Hρ', -⟩, Hmb⟩
   iunfold memberRestartBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hidx, Hcok, Hrev,
-    Hnk, #Hkvinv⟩
+    Hnk, Hlw, #Hkvinv⟩
   obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau⟩ := Hρ
   -- the stopped member's image, at its witnesses
   ihave Himg := memberRestartRes_boot _ _ _ _ _ $$ Hrr
@@ -520,7 +520,7 @@ theorem newServerMode.wp_proofRestart
       ⟨rfl, by word, by word⟩
       (lease.bootCfg_of_run hslg (fun h => absurd h (by decide)))
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl (srvWalDirOf_lit _) HwbN)
-    $$ [Ha Htok Himg Hids Hwtok Hidx Hcok Hrev Hnk] as %srv %err Hres
+    $$ [Ha Htok Himg Hids Hwtok Hidx Hcok Hrev Hnk Hlw] as %srv %err Hres
   · isplitl [Ha]
     · iexact Ha
     iframe

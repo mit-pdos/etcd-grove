@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.applierV3Capped.Put.wp_proof :
     apply.applierV3Capped.Put.spec (GF := GF) (hG := hG) := by
-  intro E c inner p r rq o log F Pre Q Post info
+  intro E Ch c inner p r rq o log F Pre Q Post info
   wp_start as ⟨-, -, Hpre, #HF, Htt⟩
   ihave Hai : (go_etcd_io.etcd.server.v3.etcdserver.apply.applyInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -37,8 +37,9 @@ theorem apply.applierV3Capped.Put.wp_proof :
   icases applyErrVars_noSpace $$ Hev with ⟨%eN, #HeN, #HeI⟩
   iunfold apply.putPre at Hpre
   icases Hpre with ⟨%Hk, -, %T, -, -, Hm⟩
-  icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
-  ihave Hm := apply.mPreRest_of_at _ _ _ _ _ _ $$ Hm
+  icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
+  ihave Hm := apply.mPreRest_of_at _ _ _ _ _ _ _ _ _ (apply.closeOk_rejected _ _ _ _ _ .noSpace (by decide)
+    (by simp only [apply.chainStep, Hk.2.1, apply.cappedRejects, ↓reduceIte])) $$ Hm
   icases apply.mPreRest_reject _ _ _ _ _ $$ Hm with ⟨Hkv, HPre⟩
   ihave Hkv := apply.kvOwn_rejected E log rq .noSpace (by decide) $$ Hkv
   wp_auto

@@ -41,6 +41,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The stopped backend's image at the writer's state, generic** (`snapImageG`'s analogue for the
 stop): `mvccImage_stop.law` at the update the store invariant and the writer's half `wSt γs log c`
@@ -92,6 +93,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The stopped lock's meta keys and tracked buckets** (see the file header): with the frozen
 protocol at the apply thread's state `st` (`freezeY`, the stop's commit stored `ciEff γA st.k = ai`)
@@ -207,7 +209,7 @@ theorem stop_imageAt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPr
   icases Hmi with ⟨%hobs, ⟨%u, #Him⟩, #Hrow⟩
   obtain ⟨hci, hterm, hrest, hre⟩ := hobs
   iunfold isServerM at Hsrv
-  icases Hsrv with ⟨-, -, -, Hat, -, -⟩
+  icases Hsrv with ⟨-, -, -, -, Hat, -, -⟩
   iunfold srvAtomicsM at Hat
   icases Hat with ⟨-, -, Hki⟩
   ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hki

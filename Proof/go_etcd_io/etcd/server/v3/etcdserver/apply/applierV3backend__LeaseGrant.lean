@@ -31,7 +31,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem apply.applierV3backend.LeaseGrant.wp_proof
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.LeaseGrant.spec (GF := GF) (hG := hG) := by
-  intro E p r rq g log T rs U Pre Q Post info
+  intro E Ch p r rq g log T rs U Pre Q Post info
   -- `lean`'s proof (the lease-grant stage's triple) with the backend's tokens (`mPreW_split`,
   -- `mPostW_backend`, `threadTok`, `newHeader`'s `E.Nx`)
   wp_start as ⟨#Hb, Htt, Hgp⟩
@@ -169,7 +169,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
     wp_auto
     wp_apply HTTL as %tt -
     iapply wp_fupd
-    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hh, Hhf, Hrev, Hnx, Hlbh, %Hlen, #Hhpb⟩
+    wp_apply (hHdr E Ch p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hh, Hhf, Hrev, Hnx, Hlbh, %Hlen, #Hhpb⟩
     ipersist ID
     ipersist TTL
     ipersist Error

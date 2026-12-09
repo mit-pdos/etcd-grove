@@ -33,6 +33,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **Step 3: the new applier's options' contracts** at `E' = snapE …` (persistent).
 
@@ -84,6 +85,7 @@ theorem snap_backendOptsOk {γL : GName}
     (opts' : apply.ApplierOptions) (lg : Loc) (al ast lp cl : Loc)
     (hγB : d'.γB = γB) (hgnn : g ≠ func.nil)
     (hlp : mvcc.leaseParams d'.P) (halb : d'.P.has mvcc.alarmBI)
+    (hclb : d'.P.has mvcc.membersBI ∧ d'.P.has mvcc.clusterBI)
     (hopts : opts'.Logger' = lg ∧ opts'.KV' = E.kv ∧
       opts'.AlarmStore' = al ∧ opts'.AuthStore' = auth.authIface ast ∧
       opts'.Lessor' = lease.lessorIface lp ∧ opts'.Cluster' = cl ∧
@@ -94,14 +96,14 @@ theorem snap_backendOptsOk {γL : GName}
       d'.be γL)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr ∗ srvLgAddr s ↦□ lg ∗
-      isServerCI s (snapγ γ π0 γB) ci γr.raft.raft.cl ∗
+      isServerCI s (snapγ γ π0 γB) ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
       backend.isBackend d'.γB d'.P W (batchLockInv (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P)) d'.be ∗
       backend.plHookRO γB g ∗
-      □ mvcc.api.isMvcc E.kv E.γ ∗ apply.envAus E ∗
+      □ mvcc.api.isMvcc E.kv E.γ ∗ apply.envAus E Ch ∗
       alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
       lease.lessorCfg lp ∗ (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
       lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ⊢
-    apply.backendOptsOk (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl d'.be γL)
+    apply.backendOptsOk (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl d'.be γL) Ch
       opts' := by
   subst hγB
   obtain ⟨Hu1, Hu2, Hu3, Hu4, Hu5, Hu6, Hu7, Hu8, Hu9⟩ := hopts
@@ -133,14 +135,14 @@ theorem snap_backendOptsOk {γL : GName}
   · iapply snap_isAlarmStore al ast lp cl d' W _ g hgnn halb
     iframe HalA HB Hhook
   isplitr
-  · iapply snap_isCluster _ al ast lp cl d' W _ g hgnn
+  · iapply snap_isCluster _ al ast lp cl d' W _ g hgnn hclb
     iframe HclA HB Hhook Hvcn
   isplitr
   · iapply snap_isRaftStatus hMID hLead hTerm s γ ci TM E ρ γr $$ [$Hpkg $HS]
   isplitr
   · iapply snap_isSnapshotServer hFS s γ ci TM E ρ γr $$ [$Hpkg $HS]
   isplitr
-  · iapply snap_isConsistentIndexer hCIg s _ ci _ $$ [$Hpkg $HCI]
+  · iapply snap_isConsistentIndexer hCIg s _ ci _ γr.raft.raft ρ.lw $$ [$Hpkg $HCI]
   · -- (lease stage B, ruling 1 (b)) `E.LE`'s lending, the server's (`srvLpFix`)
     iapply (srvLpFix.leLend hfix)
 

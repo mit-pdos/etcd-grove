@@ -32,8 +32,8 @@ it is), so it comes back frozen (`apply.adminRespRo`: `Header`, `Enabled`, `Auth
 read-only, both levels' hidden cells in protobuf's invariant), what `dispatch`'s deferred `proto.Size` is lent
 (#81 R-W D9 extended to `AuthStatus`, ledger 2026-12-05). -/
 abbrev apply.applierV3backend.AuthStatus.spec : Prop :=
-  ∀ (E : AEnv GF) (p : Loc) (log : mvcc.Log),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.backendIs E p ∗
+  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (p : Loc) (log : mvcc.Log),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.backendIs E Ch p ∗
       apply.applyTok E ∗ apply.kvOwn E log }}
     (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"AuthStatus")) (Val #()))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); apply.applyTok E ∗ apply.kvOwn E log ∗ applyErrIs err ∗

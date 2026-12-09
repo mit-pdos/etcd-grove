@@ -50,12 +50,12 @@ theorem apply.uberAuthStepsL_of_base
     (hAu : apply.applierV3backend.Authenticate.specX (GF := GF) (hG := hG))
     (hApplyL : apply.authApplierV3.Apply.specL (GF := GF) (hG := hG))
     (hApply : apply.applierV3backend.Apply.spec (GF := GF) (hG := hG))
-    (ua : GoInterface) (E : apply.AEnv GF) (au le : GoInterface)
+    (ua : GoInterface) (E : apply.AEnv GF) {Ch : apply.KChan GF} (au le : GoInterface)
     (X : List auth.AuthState → IProp GF) (W : IProp GF) (L : List auth.AuthState → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      apply.uberBaseAuth ua E au le ∗ apply.isAuthStoreL au E.RD E.authMode L ∗
+      apply.uberBaseAuth ua E Ch au le ∗ apply.isAuthStoreL au E.RD E.authMode L ∗
       (□ ∀ B : mvcc.KBReal, apply.isAuthStepsX au (E.Pk B) E.f E.authMode X W (apply.bkWTFor E) E.RD) ⊢
-      apply.uberAuthStepsL ua E W (fun γa h => iprop(auth.authOwnFu γa h ∗ X h)) L := by
+      apply.uberAuthStepsL ua E Ch W (fun γa h => iprop(auth.authOwnFu γa h ∗ X h)) L := by
   iintro ⟨#Hpkg, #Hb, #HsL, #Hsteps⟩
   iunfold apply.uberBaseAuth at Hb
   icases Hb with ⟨%p, %opts, %Hpo, #Hu⟩

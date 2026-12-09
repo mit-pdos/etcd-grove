@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.applierV3backend.DowngradeInfoSet.wp_proof :
     apply.applierV3backend.DowngradeInfoSet.spec (GF := GF) (hG := hG) := by
-  intro E p r v3 log Pre Q Post info
+  intro E Ch p r v3 log Pre Q Post info
   wp_start as ⟨#Hb, ⟨%dm, #Hr⟩, HRW, Hpre⟩
   icases apply.mPreV_split $$ Hpre with ⟨%cr, %B, Hsw, Hcs, Hwt, Hrt, Htie, Hres, Hkv⟩
   iunfold apply.backendIs at Hb

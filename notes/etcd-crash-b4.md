@@ -1,5 +1,7 @@
 # B4: a crash inside a member's first `NewServer` (design, 2026-12-04)
 
+**Superseded 2026-12-09** as the approach to theorem A's boot-time laws by `notes/etcd-robust-plan.md` (issue #92; `notes/decisions.md`, "`etcd_robust`: a sealed member-disk interface over two storage components"). Its proved lemmas are reused as component internals there.
+
 Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean `2c2543cd3f`). **Design only, no Lean.**
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
