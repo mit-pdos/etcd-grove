@@ -149,7 +149,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       ∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d ∗
         snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG cl g) ∗
-        dataBorn c.γf ∗ dataTakeFree g ∗ (∃ x : Nat, monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
+        dataBorn c.γf ∗ (∃ x : Nat, dataTakeFree g x ∗ monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
         ([∗map] i ↦ _Ds ∈ d.snaps, snapSaved c.γd i) ∗
         ∃ J i0 : Ino, dataView g (.run false, J, i0) ∗
           onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
@@ -242,11 +242,16 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   -- two roles share one, its whole value dropped
   imod ghostVar_alloc (GF := GF) ((i0, DirCl.whole ⟨∅, [], ∅⟩, (none : DataSub), D) : Ino × DirCl × DataSub × backend.Data)
     with ⟨%γdr, -⟩
-  -- (gap (L), H7-restcrash 2026-12-09) `γtk`: the generation's revival take, not yet made (`dataTakeFree`), code's
-  imod dghostVar_alloc (GF := GF) (none : Option Nat) with ⟨%γtk, Htf⟩
+  -- (gap (L), H7-restcrash 2026-12-09, (β′)) `γtk`: the generation's revival take, not yet made, at the boot floor `x`
+  -- (`dataTakeFree`): a half in the body's floor, a half code's
+  imod dghostVar_alloc (GF := GF) (((none : Option Nat), x) : Option Nat × Nat) with ⟨%γtk, Htf⟩
+  icases dghostVar_split γtk (((none : Option Nat), x) : Option Nat × Nat) (DFrac.own (1 : Qp).half)
+    (DFrac.own (1 : Qp).half) $$ [Htf] with ⟨Htb, Htf⟩
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact Htf
   let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk⟩
   -- the born arm's floor (`dataFloorT`) from the carry's strict one
-  icases dataFloorA_T c g x $$ Hx with Hx
+  icases dataFloorA_T c g x x (Nat.le_refl x) $$ [Hx Htb] with Hx
+  · iframe Hx; iunfold dataTakeFree; iexact Htb
   -- the handles' registry
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hpr Hpk] with #Hreg
   · inext
@@ -316,10 +321,10 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   · rw [show dataImgG c cl g = (fun i D => iprop(walBornG γbn ∗ dataImg c cl i D)) from rfl,
       show dataRmG cl g = (fun i => iprop(walBornG γbn ∗ cl.RmC i)) from rfl]
     iexact Hpre
-  isplitl [Htf]; · iunfold dataTakeFree; iexact Htf
-  isplitr
+  isplitl [Htf]
   · iexists x
     iframe Hxlb
+    isplitl [Htf]; · iunfold dataTakeFree; iexact Htf
     ipureintro; exact hxD
   iexists J, i0
   iframe Hcode
