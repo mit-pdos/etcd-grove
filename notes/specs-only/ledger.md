@@ -28873,3 +28873,29 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   have `member` or `member/snap` absent). `compFirstRows` is unchanged (left disjunct); `compLeft_split` outputs the same
   disjunction.
 - **Decision:** approved by the coordinator through the H7 lead (2026-12-09); implemented by H7-restcrash.
+
+### 2026-12-09 #92 H7-restcrash: the unnamed window of an unsaved WAL ((b), replaces (a); robust scaffold)
+- **Spec:** `compDiskF` (`CompRealize.lean`, the disk at a first-start state): its WAL at rest `walRepC a w`, whose
+  `.made md []` closed arm holds `walDiskAtI ∗ walCleanI` but not `WalFs.walNamed a.dir i`.
+- **Defect:** the `.fresh` crash of an unsaved WAL (`k = unsaved md`) needs the name durable to keep the WAL
+  (`memberWal_crashLeft` at `blank = true`, area B, `walDiskAt_crash_clean_named_keep`); without it a crash may drop the
+  name, and the next start sees no WAL (`k' = none`), which `phaseOk C .none b` must then admit for the backend left.
+  Proposal (a) (2026-12-09, `walNamed` in `walRepC`'s arm) has no producer: `walStoreF_rename` (`WalCreateOps.lean:125`)
+  commits `.made md [] 0` at the rename, from `walCreateX` (`CreateU.lean:37`: `walDiskAtI ∗ walCleanI` only), and
+  `walNamed` comes only at `walCreateEnd` (`CreateU.lean:82`), after the parent's fsync.
+- **Evidence (etcd `94728676f`):** `server/storage/wal/wal.go`: `Create` (:131) syncs the temporary directory (:217),
+  renames it (:227), and fsyncs the parent (:269) "to persist the rename"; a power loss between :227 and :269 may lose
+  the rename. `server/etcdserver/bootstrap.go`: the next start checks `haveWAL` (:76), discards an `Unsaved` WAL (:89)
+  after `removeBackendDurably` (:93/:288), then `bootstrapBackend` (:102/:308-319); the backend's first durable commit
+  (`ForceCommit`) is in `NewServer` after `Create` returns, so throughout the unnamed window the backend is at the stage
+  a WAL `none` admits.
+- **Change ((b), coordinator's ruling relayed by the H7 lead 2026-12-09):** `compDiskF` holds `walRepCF P.cl.C b a w`:
+  `walRepC` with, in the `.made md []` closed arm, `WalFs.walNamed a.dir i ∨ ⌜phaseOk C .none b⌝` at the arm's own
+  incarnation `i` (so `k = unsaved md → walNamed a.dir i ∨ phaseOk C .none b`; the files' arm `walFilesC` holds
+  `walNamed` already); `walRepCF_C` forgets it. Producers: at the rest crash (`I_comp_restCrash`'s `.fresh`), from the
+  previous disk's; at the first start, `w = .none` (`walRepCF_none`); on a running node (for `I_comp_crash`'s `.fresh`,
+  `sorry`), the `phaseOk .none` half from the phase before the rename (`walStoreF_rename`, from `.none`) and the
+  `walNamed` half from `walStoreF_createEnd` (`CreateU.lean:82`; the open arm `walRep` holds it, `WalStore.lean:378`).
+  The running carrier of the `phaseOk .none` half through the window (the member invariant's `b`, which the store does
+  not see) is open, with `I_comp_crash`.
+- **Decision:** approved (coordinator via the H7 lead, 2026-12-09); implemented by H7-restcrash.

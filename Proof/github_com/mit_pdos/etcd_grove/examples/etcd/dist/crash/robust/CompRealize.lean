@@ -337,6 +337,41 @@ directory's rows (`dataBootF`'s). -/
 def compLeftAK (a : WalA GF) (dd : GoString) : IProp GF :=
   iprop(walAreaFreshAK a (srvWalDirOf dd) ∨ walAreaBlankAK a (srvWalDirOf dd) ∨ walAreaUnnamedAK a (srvWalDirOf dd))
 
+/-- **The WAL at rest at a fresh disk, with the unnamed window tied to the backend** ((b), coordinator's ruling
+2026-12-09 replacing (a); ledger "the unnamed window of an unsaved WAL"): `walRepC a w`, and at an unsaved WAL
+(`w = made md []`, `k = unsaved md`) in its closed form, the WAL's incarnation `i` named durably (`WalFs.walNamed a.dir
+i`: `Create`'s parent fsync done, `walCreateEnd`, `CreateU.lean:82`) or the backend still at a phase `.none` admits
+(`phaseOk C .none b`: `Create`'s rename done, its parent fsync not, wal.go:227/:269, and `NewServer` commits the backend
+only after `Create` returns, bootstrap.go:102/:308-319). The files' form (`walFilesC`) holds `walNamed` already. Other
+phases: `walRepC` unchanged. -/
+def walRepCF (C : CoupleCtx) (b : DbFresh) (a : WalA GF) : WalAbs → IProp GF
+  | .none => walRepC a .none
+  | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
+          ⌜walNoSaveD d ∧ d.metadata = md⌝ ∗ (WalFs.walNamed a.dir i ∨ ⌜phaseOk C .none b⌝)) ∨
+        (∃ (σ : StorContents) (id cid : w64), walFilesC a id cid σ [] true ∗ ⌜md = walMetaEnc id cid⌝)))
+  | .made md (c :: H) m => walRepC a (.made md (c :: H) m)
+
+/-- `walRepCF` forgets to `walRepC`. -/
+theorem walRepCF_C (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (w : WalAbs) :
+    walRepCF C b a w ⊢ walRepC a w := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · exact .rfl
+  · simp only [walRepCF, walRepC]
+    iintro ⟨%hm, (⟨%i, %d, Hd, #Hcl, %hf, -⟩ | H2)⟩
+    · isplitr
+      · ipureintro; exact hm
+      ileft; iexists i, d; iframe Hd Hcl; ipureintro; exact hf
+    · isplitr
+      · ipureintro; exact hm
+      iright; iexact H2
+  · exact .rfl
+
+/-- At a WAL that is not an unsaved one, `walRepCF` is `walRepC`; at `.none`, definitionally. -/
+theorem walRepCF_none (C : CoupleCtx) (b : DbFresh) (a : WalA GF) :
+    walRepC a .none ⊢ walRepCF C b a .none := .rfl
+
 /-- **(P) The pending mark refutes a not-born phase before the first `Save`'s write** (`walPendG`'s exclusivity at
 `compWalLifeU`): the phase is `.pending`. -/
 theorem compWalLifeU_pend (γwf γbn γpn : GName) (w : WalAbs) :
@@ -426,14 +461,15 @@ the keep carries for the crash). (Ruling (A), H7-walarm 2026-12-09) The area's i
 `memberWal_crashLeft`); no crash token: the closed arm `walClosedK` is `False` at a fresh `w`, and the token is the
 run's (`srvWalKeep`) once the area is opened. (Gap 2, the H7 lead's ruling 2026-12-09) And a "first, not yet booted"
 arm: the first start's exclusive area rows `compFirstRows` (`I_comp_first` gives them, for the first `NewServer`'s
-`wal.Create`), or nothing (a `.fresh` disk a crash made; the crash's leftovers form is P-C6's open point 3). -/
+`wal.Create`), or nothing (a `.fresh` disk a crash made; the crash's leftovers form is P-C6's open point 3). ((b), 2026-12-09) The WAL at rest as
+`walRepCF`: an unsaved WAL is named durably, or the backend is at a phase `.none` admits. -/
 def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF)
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(∃ (N : CompN) (a : WalA GF) (w : WalAbs) (d : DataAbs) (k : WalFresh) (b : DbFresh),
     ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ compGeo N.c a ∧ absOf RaftState.init w d = .fresh ∧ w.fresh? = some k ∧
       (∀ md, k ≠ .pending md) ∧ phaseOk P.cl.C k b⌝ ∗
-    walRepC a w ∗ Perennial.EtcdGrove.Robust.walAreaInv a ∗
+    walRepCF P.cl.C b a w ∗ Perennial.EtcdGrove.Robust.walAreaInv a ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
     dataIdle L N.c P.cl false d ∗ dataCarry L N.c P.cl false d ∗ dataFresh N.c.γf (1 : Qp).half b ∗
