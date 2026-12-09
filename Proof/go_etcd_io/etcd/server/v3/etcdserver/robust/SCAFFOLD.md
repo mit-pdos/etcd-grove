@@ -142,6 +142,15 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
     M5 nobody touches it.
 - **M5 item: `compSrvCrash.law` stays a hypothesis of `I_comp_laws`** until `specCaseComp (compK)` is proved (M5/F-C1;
   proving-2's P-C2 rev. 2).
+  - Gap 1 (coordinator-approved 2026-12-09): its arm (i) carries `⌜h.toWalA = n.a⌝ ∗ walHdlS n.γhw h` (arm (ii)'s
+    shape). `walHdlS` is persistent; the custody moves it from `compK.run` into the slot's durable arm when it writes
+    the slot at `newRaftNode` (moved, not duplicated). **Note for proving-2:** its `SW'` write right surrenders
+    `walHdlS` there.
+- **M5 item: `compSrvBorn.law`** (gap 2, ruled (b) 2026-12-09), beside `compSrvCrash.law`, owned by the slot's owner:
+  `compSrvCrash.law` without arm (iii), under the generation's birth mark (placeholder premise `Born L n`, the WAL
+  helper's `walBornG n`). Its docstring gives the discharge argument (born before the run: arm (ii) written first;
+  born in the run: `Save` only after `newRaftNode`). Not yet a hypothesis of `I_comp_crash` (its premise's name is
+  pending).
 - **M5 item: the first `Save` establishes phaseOk's pending `D ≠ ∅`.** n2os's 2′, pending only. This is the
   server-side proof's obligation, from mvcc.New's and NewAuthStore's `ForceCommit` before raft.go:276, beside
   `compKBRows.law`. The other producer is `I_comp_first`'s boot path.
@@ -176,6 +185,9 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   **M5 exit criterion: `compKBRows.law` is discharged.** That is the running server's obligation: it keeps `KBc`'s image
   facts true at each backend commit, as `srvKBF` in `srvKeepInv` does today. It is owned by whoever instantiates
   `CompP.cl`.
+  **M5 exit criterion (gap 3, coordinator-approved 2026-12-09): `compWalA_crash.law` is discharged** (a hypothesis of
+  `I_comp_crash`/`I_comp_laws`): the area `a` at the crash's new WAL names `W'` on the same roots is the member's area at
+  the next generation. Owned by whoever instantiates `CompP`.
   **M5 exit criterion (D1b, 2026-12-09): the pending phase's `D ≠ ∅` is established.** `phaseOk C (.pending md) b`
   is now `∃ D, b = .stage D ∧ D ≠ ∅` (Abs.lean). Producers: the first `Save`'s write (`unsaved → pending`,
   `raft.go:276`), from `mvcc.New`'s committed buckets (`NewStore`'s `ForceCommit`, `mvcc/kvstore.go:119-125`, and
@@ -857,3 +869,10 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
   helper's report (arm (i) of `compSrvCrash.law` names no handle, arm (iii) is not refutable for a born member, no law
   gives `P.walA` at the next generation). The two allowed named sorries (`walRepR_born_crash`, `walRepR_closed_crash`)
   are not introduced yet.
+  - (later, 2026-12-09) The two named sorries are in `CompCrash.lean`: `walRepR_closed_crash` (the closed arm across a
+    crash, without `walInv`: `walClosedK`, `crashed`, the shared mode, the crash rest ⊢ new names `W'` on the same roots,
+    the area's files taken, `walRepC` at a `walAbsCrash` successor) and `walRepR_born_crash` (inside
+    `rnDurK_crash.law`'s callback: the born `walRep`, raft's lent `walHistH h Hs` and the prefix's `walFilesC` ⊢
+    `walHistH` back and `walRepC` at `walAbsOfHist md (Hs.take j) j`, a `walAbsCrash` successor; its premises clash
+    under today's `walRep` until n4b's lent disjunct). The WAL helper proves them. Proved beside them: `compCrash_walOpen`
+    (the open arm at the run's handle: `walHdl_PS`/`walHdl_SS`, then `walRep_crash`).
