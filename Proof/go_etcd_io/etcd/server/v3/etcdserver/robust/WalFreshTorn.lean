@@ -456,20 +456,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-open go_etcd_io.etcd.server.v3.etcdserver.cindex in
-/-- **`bootstrapWALFromSnapshot.wp_tornLentG`'s backend part** at the record `bp`, at the first start's empty
-contents (`walFresh`): the configuration's flags, the bootstrapped backend's record and snapshot, its metadata
-backend with the commit's view, and the consistent index with its raft term. What the data side's frame after the
-directory probe gives (`walTornDataBridge.law`). -/
-def walTornBk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bp : Loc) : IProp GF :=
-  iprop(∃ (bdq : DFrac) (bb : bootstrappedBackend) (sdq : DFrac) (so : Option SnapC) (E : CoPset)
-      (View : MetaCI → IProp GF) (RT BL : IProp GF) (ci : Loc) (γ : CINames) (P : w64 → w64 → w64 → IProp GF)
-      (rt : w64),
-    ⌜cfg.ForceNewCluster' = false ∧ cfg.UnsafeNoFsync' = false ∧
-      bb.ci' = interface.mkOk (go.GoType.PointerType consistentIndex.ty) #ci⌝ ∗
-    bp ↦{bdq} bb ∗ snapOptCC bb.snapshot' sdq so ∗ isMetaBackend bb.be' E View RT BL ∗ RT ∗
-    isCI ci γ P ∗ ciRaftTerm γ rt ∗
-    □ (∀ k : w64, ∀ t : w64, P k t rt -∗ P k t (rtMax rt EtcdGrove.walFresh.hs.Term')))
+/-- **`bootstrapWALFromSnapshot.wp_tornLentG`'s backend part** at the record `bp` (H7-data2 2026-12-09, shrunk:
+ledger "`walTornBk` shrunk to what precedes the Fatal"): the bootstrapped backend's record and its snapshot, all that
+`bootstrapWALFromSnapshot` reads before `openWALFromSnapshot` `Fatal`s on a torn incarnation. What the data side's
+frame after the directory probe gives (`walTornDataBridge.law`), from either success arm of the backend's open. -/
+def walTornBk (_cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bp : Loc) : IProp GF :=
+  iprop(∃ (bdq : DFrac) (bb : bootstrappedBackend) (sdq : DFrac) (so : Option SnapC),
+    bp ↦{bdq} bb ∗ snapOptCC bb.snapshot' sdq so)
 
 end bk
 

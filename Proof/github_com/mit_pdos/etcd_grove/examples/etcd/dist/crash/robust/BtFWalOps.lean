@@ -554,15 +554,9 @@ theorem walHaveTornW
       [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (GF := GF) walSrvP walSrvMr)
     (hUnm : unmarshalWALMetadata.spec (GF := GF) (hG := hG))
-    (hCU : bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG))
-    (hIDStrP : types.ID.String_ptr.spec (GF := GF) (hG := hG))
-    (hStr : zap.String.spec (GF := GF) (hG := hG))
-    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
-    (hGCh : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))
-    (hGTh : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG))
-    (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG))
     [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
-    (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName) (bp : Loc) :
+    (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName) (bp : Loc)
+    (hU : cfg.UnsafeNoFsync' = false) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         walWh cfg a X γw γk γhw γnm γtw ∗ walTornBk cfg bp }}
       (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bp))
@@ -589,9 +583,7 @@ theorem walHaveTornW
   obtain ⟨hia, hca, hP⟩ := hfa
   ihave #Hlent := walStoreLentF a X γw γk γhw γnm γtw md i t ic hfr $$ Hs Ht
   iunfold walTornBk at Hbk
-  icases Hbk with ⟨%bdq, %bb, %sdq, %so, %E, %View, %RT, %BL, %ci, %γ, %P, %rt, %hcf, Hbp, Hsnap, Hmb, HRT,
-    Hci, Hrt, #HPm⟩
-  obtain ⟨hF, hU, hci⟩ := hcf
+  icases Hbk with ⟨%bdq, %bb, %sdq, %so, Hbp, Hsnap⟩
   have hD : a.dir = cfg.DedicatedWALDir' := by rw [had, hdd]
   have hN : a.dir ≠ [] := by
     obtain ⟨-, hd⟩ := hia
@@ -601,7 +593,7 @@ theorem walHaveTornW
       | simp at h
       | (have := congrArg List.length h; simp at this)
   wp_apply (EtcdGrove.bootstrapWALFromSnapshot.wp_tornLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose
-      hRepair hRepairH hDrop hUnm hCU hIDStrP hStr hU64 hGCh hGTh hSRT
+      hRepair hRepairH hDrop hUnm
       walStoreN (walTWt γw γk γhw md i t ic) (walTRows a γnm md i t ic) walTRowsP
       iprop(srvFilesLent walStoreN (walTWt γw γk γhw md i t ic) (walTRows a γnm md i t ic) walTRowsP ∗
         WalFs.walTornI (W := a.W) a.dir i)
@@ -612,8 +604,8 @@ theorem walHaveTornW
       (walTRows_drop a γnm md i t ic .handle hic)
       (by iintro H; iexact H)
       (by iintro ⟨-, #H⟩; iexact H)
-      cfg bp bdq bb sdq so 1 E View RT BL ci γ P rt walStoreN_sub_walAuMask hF hU hD hN hia hca hP hci)
-    $$ [Hbp Hsnap Hfh Hw Hheld Hmb HRT Hci Hrt] as %bw %err Hf
+      cfg bp bdq bb sdq so 1 walStoreN_sub_walAuMask hU hD hN hia hca hP)
+    $$ [Hbp Hsnap Hfh Hw Hheld] as %bw %err Hf
   · iframe; iframe #
     try (iintro !>; iright; iexact Ht)
   iexfalso
@@ -629,7 +621,6 @@ abbrev walTornDataBridge.law (S : BtFData GF) : Prop :=
     (d : DataAbs) (bkl : Loc), dc.dd = cfg.DataDir' →
     (S.Fxh cfg dc cl g γt d bkl ⊢ S.Fxh2 cfg dc cl g γt d bkl) ∧ (S.Fxh2 cfg dc cl g γt d bkl ⊢ walTornBk cfg bkl)
 
-open go_etcd_io.etcd.server.v3.etcdserver.cindex in
 /-- **`walTornF.law`** at a WAL side whose `Wh`, `Wh1`, `Wh2` are `walWh`: the backend step from the data side
 (`hHB`, over `walWh_vse`), the directory probe (`walHaveDirW`) and `bootstrapWALFromSnapshot` (`walHaveTornW`) with
 the data side's `walTornDataBridge.law`. -/
@@ -656,13 +647,6 @@ theorem walTornF_holds
       [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (GF := GF) walSrvP walSrvMr)
     (hUnm : unmarshalWALMetadata.spec (GF := GF) (hG := hG))
-    (hCU : bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG))
-    (hIDStrP : types.ID.String_ptr.spec (GF := GF) (hG := hG))
-    (hStr : zap.String.spec (GF := GF) (hG := hG))
-    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
-    (hGCh : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))
-    (hGTh : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG))
-    (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG))
     (hW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG))
     [inj : go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
@@ -673,12 +657,13 @@ theorem walTornF_holds
       [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
       (d : DataAbs),
       a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' → dc.dd = cfg.DataDir' →
+      cfg.UnsafeNoFsync' = false →
       bootFirstG.haveBackend.law cfg iprop(T.Wh cfg a X γw γk γhw γnm γtw ∗ S.Fx0 cfg dc cl g γt d)
         (fun bkl => iprop(T.Wh1 cfg a X γw γk γhw γnm γtw bkl ∗ S.Fxh cfg dc cl g γt d bkl)))
     (hBr : walTornDataBridge.law S) :
     walTornF.law S T := by
-  intro cfg a X _ γw γk γhw γnm γtw dc cl g γt d had hdd hdc
-  refine ⟨hHB cfg a X γw γk γhw γnm γtw dc cl g γt d had hdd hdc, ?_, ?_⟩
+  intro cfg a X _ γw γk γhw γnm γtw dc cl g γt d had hdd hdc hU
+  refine ⟨hHB cfg a X γw γk γhw γnm γtw dc cl g γt d had hdd hdc hU, ?_, ?_⟩
   · intro bkl
     simp only [hWh1, hWh2]
     iintro %Φ ⟨#Hpkg, Hw, HF⟩ HΦ
@@ -692,8 +677,8 @@ theorem walTornF_holds
     simp only [hWh2]
     iintro %Φ ⟨#Hpkg, #Hlg, Hw, HF⟩ HΦ
     ihave HF := (hBr cfg dc cl g γt d bkl hdc).2 $$ HF
-    wp_apply (walHaveTornW hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair hRepairH hDrop hUnm hCU
-        hIDStrP hStr hU64 hGCh hGTh hSRT cfg a X γw γk γhw γnm γtw bkl) $$ [Hw HF] as %bw %err Hf
+    wp_apply (walHaveTornW hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair hRepairH hDrop hUnm
+        cfg a X γw γk γhw γnm γtw bkl hU) $$ [Hw HF] as %bw %err Hf
     · iframe Hw HF
       iexact Hlg
     iexfalso
