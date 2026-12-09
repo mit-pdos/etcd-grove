@@ -230,6 +230,33 @@ One entry per defect, newest first, in this format:
   - Reach: `srvKeepAt`, `dataKeepF`, `srvKeyF`, `srvKPayEq`, `bootstrapContractK`, `SrvKN` by `bootstrap.firstK.law`,
     theorem A and `clusterStartDCC` only; no axiom, no TopLevelRobustness spec (`logs/h7/n4b/walk12.log`).
   - Decision: approved, all three (coordinator-E #84 7543997377).
+- **Amendments (x1), (x3r), (x4): item 8's post under a generic key** (n4b, 2026-12-09; decided, coordinator-E #84
+  7544528693; audit: `notes/n3/h7-composition-plan.md` §2.3).
+  - Spec: `srvKeepAt`'s `.first` rows (`SrvKeep.lean`); `srvKeepFirst_alloc` (`MemberSlotAlloc.lean`).
+  - Defect: `bootstrap.firstK.law` is generic in `kr` (`BootFirstK.lean:49`). Of the key, the proof knows only
+    `∀ k, srvKPayEq k kp → ∀ ph, kr ph k`; it knows nothing of `srvKeyF`. So:
+    - the post's `srvKNOk` of a witness built from `kp` needs `kp.γ`'s shape and `γ.snapLoc id = some kp.γd`, which
+      nothing gives;
+    - `kp.γk = k0.γk`, needed to read the row witness's `i0` off γk, has no tie;
+    - after `Create`'s end the row's witness `{k0 with h := h', cid}` needs `kr (.first false false true)` of it, which a
+      generic `kr` gives only through `srvKPayEq … kp`. `ρo`, `sd`, `γm`, `γi`, `γq`, `γpf` are untied, and `srvKeyF`
+      cannot tie `γm`, `γq`, `γpf`.
+  - Change, in `srvKeepAt`'s `.first` row:
+    - **(x1)** In the `n = false` row, `(∃ γk, ⌜∀ k ph, kr ph k → k.γk = γk⌝)`: the tie (u) names ("tied like γc"),
+      within (u).
+    - **(x3r)** In the `n = false` row, `⌜∀ k ph, kr ph k → (∃ r, k.γ = {γ with reg := r}) ∧ γ.snapLoc id = some k.γd⌝`.
+      It is set at `srvKeepFirst_alloc`, which gains the hypothesis `γ.snapLoc id = some γd`, from `srvKeyF`'s `k.γ`,
+      `k.γd` and memberBoot's `Hsloc` (`MemberCrashBoot.lean:367-372`). It is in place of a contract premise, so
+      (v″) and the (p) pre are unchanged.
+    - **(x4)** In the `e` arm, at its witness `k`, `⌜∀ (h' : WalH GF) (c : w64) ph, h'.toWalA = k.h.toWalA →
+      kr ph {k with h := h', cid := c}⌝`. It is set by the `e` flip from `hkr`: code's witness has `srvKPayEq k kp`,
+      which a rehandle keeps.
+    - (x2), γk at `(i0, J)`, is dropped: the post's witness takes `J`, `jd` from the row's.
+  - Post: `k := {kp with h := h', cid, i0 := k0.i0, J := k0.J, jd := k0.jd, γb := γB.db}`; every conjunct's source is
+    in §2.3. One open check: `Create`'s `id` is the contract's.
+  - Reach: `srvKeepAt`, `SrvKN`, `srvKeyF`, `srvKPayEq`, `bootstrapContractK`, `srvMemberDir` by theorem A,
+    `clusterStartDCC` and `bootstrap.firstK.law` only; no axiom, no TopLevelRobustness spec (`logs/h7/n4b/walk14.log`).
+  - Decision: approved (coordinator-E #84 7544528693).
 ## 2026-12-08: hNS H7 N8 rev. 8 (F2): `wal.Discard.spec`'s first update gives `walCleanI dir (ic+1)` (decided, coordinator-E #84 7533402654 (a))
 
 - **Spec.** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean:55-79`), `AU₁`.
