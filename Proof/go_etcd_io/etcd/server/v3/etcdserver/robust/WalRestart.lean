@@ -659,6 +659,10 @@ def walUnpinC (a : WalA GF) (γnm : GName) (w : WalAbs) : IProp GF :=
   iprop((walNoNamedG γnm ∗ walRepC a w) ∨
     (∃ i : Nat, walMintedAt a γnm i ∗ walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝))
 
+instance walFilesH_timeless' (a : WalA GF) : Timeless (walFilesH a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  unfold walFilesH; infer_instance
+
 instance walRepC_timeless (a : WalA GF) (w : WalAbs) : Timeless (walRepC a w) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> simp only [walRepC] <;> infer_instance
@@ -701,10 +705,6 @@ def walFreshK (a : WalA GF) (γk γhw γnm : GName) (w : WalAbs) : IProp GF :=
        walNmC a γnm (i, ([] : WalHist), b, ic) w) ∨
      (∃ (i : Nat) (ic : w64 × w64) (b : Bool) (t : WalOp), ghostVar γk (1 : Qp).half (i, [t], b, ic) ∗
        ghostVar γk (1 : Qp).half.half (i, [t], b, ic) ∗ walProbeC a i b ic w ∗ walNmC a γnm (i, [t], b, ic) w)))
-
-instance walFilesH_timeless' (a : WalA GF) : Timeless (walFilesH a) := by
-  letI := a.ext; letI := a.semOk; letI := a.has
-  unfold walFilesH; infer_instance
 
 instance walFreshK_timeless (a : WalA GF) (γk γhw γnm : GName) (w : WalAbs) :
     Timeless (walFreshK a γk γhw γnm w) := by
@@ -967,11 +967,11 @@ theorem walStoreR_alloc (a : WalA GF) (tok : IProp GF) (E : CoPset) (md : WalMet
 
 /-- (#92 H7-gnm) **The unpinned content at `walBootF`**: the boot's content and the unminted mark give the unpinned
 arm and the tie: the first disjunct's fact `P`, or, on a durably named blank WAL, the mark minted. -/
-theorem walUnpinC_mint (a : WalA GF) (γnm : GName) (w : WalAbs) (P : Prop) :
+theorem walUnpinC_mint (a : WalA GF) (γnm : GName) (w : WalAbs) (P : Prop) (E : CoPset) :
     ((walRepC a w ∗ ⌜P⌝) ∨
       (∃ i : Nat, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walNamed a.dir i) ∗
         walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝)) ∗ walNoNamedG γnm ⊢
-      |==> walUnpinC a γnm w ∗ (⌜P⌝ ∨ ∃ i : Nat, walNamedMark γnm i) := by
+      |={E}=> walUnpinC a γnm w ∗ (⌜P⌝ ∨ ∃ i : Nat, walNamedMark γnm i) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro ⟨Hc, Hnn⟩
   icases Hc with (⟨Hc, %hP⟩ | ⟨%i, #Hn, Hc, %hm⟩)
@@ -1009,7 +1009,7 @@ theorem walBootF (a : WalA GF) (Q : WalAbs → IProp GF) (tok : IProp GF) (E : C
   imod ghostVar_alloc (GF := GF) walUnpinV with ⟨%γk, Hk⟩
   imod walHdl_alloc (GF := GF) with ⟨%γhw, Hp1, Hp2⟩
   imod walNoNamedG_alloc (GF := GF) with ⟨%γnm, Hnn⟩
-  imod walUnpinC_mint a γnm w P $$ [Hc Hnn] with ⟨Hc, Htie⟩
+  imod walUnpinC_mint a γnm w P E $$ [Hc Hnn] with ⟨Hc, Htie⟩
   · iframe Hc Hnn
   icases (ghostVar_split_half γw 1 _).1 $$ Hw with ⟨Hw1, Hw2⟩
   icases (ghostVar_split_half γk 1 _).1 $$ Hk with ⟨Hk2, Hk⟩
