@@ -560,7 +560,7 @@ theorem walProbeC_viewN (a : WalA GF) (i : Nat) (ic : w64 × w64) (w : WalAbs)
       iunfold WalFs.walDiskAtI at Hd
       iframe Hd
       isplitr
-      · ipureintro; exact ⟨walNotEFO_named h.2, Or.inl rfl, Or.inl rfl⟩
+      · ipureintro; exact ⟨walNotEFO_named h.2, (by first | trivial | exact Or.inl rfl), (by first | trivial | exact Or.inl rfl)⟩
       iintro Hd
       iexists d
       iframe Hcl
@@ -574,7 +574,7 @@ theorem walProbeC_viewN (a : WalA GF) (i : Nat) (ic : w64 × w64) (w : WalAbs)
       iunfold WalFs.walDiskAtI at Hd
       iframe Hd
       isplitr
-      · ipureintro; exact ⟨walNotEFO_named h.2.2, Or.inr ⟨md, rfl⟩, Or.inl rfl⟩
+      · ipureintro; exact ⟨walNotEFO_named h.2.2, (by first | trivial | exact Or.inr ⟨md, rfl⟩), (by first | trivial | exact Or.inl rfl)⟩
       iintro Hd
       isplitr
       · ipureintro; rfl
@@ -858,7 +858,11 @@ theorem walFreshExist
         ihave Hc := Hback $$ Hd
         imod Hclose $$ [Hw' HQ Hp' Ht Hk2 Hk4 Hc Hm] with -
         · inext; ileft; iexists w
-          iframe Hw' HQ
+          isplitl [Hw']
+          · iexact Hw'
+          isplitr [HQ]
+          rotate_left
+          · iexact HQ
           unfold walRepR
           iright; iright
           unfold walFreshK
@@ -877,7 +881,11 @@ theorem walFreshExist
         ihave Hc := Hback $$ Hd
         imod Hclose $$ [Hw' HQ Hp' Ht Hk2 Hk4 Hc Hm] with -
         · inext; ileft; iexists w
-          iframe Hw' HQ
+          isplitl [Hw']
+          · iexact Hw'
+          isplitr [HQ]
+          rotate_left
+          · iexact HQ
           unfold walRepR
           iright; iright
           unfold walFreshK
