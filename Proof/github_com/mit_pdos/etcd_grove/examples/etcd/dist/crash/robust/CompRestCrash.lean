@@ -212,6 +212,84 @@ theorem walRestRow_crash (Lx : GooseLocalGS GF) (h : WalH GF) (blank : Bool) (i 
       · ipureintro; exact hb
       iexact Hn'
 
+/-- A blank WAL's files' facts are `walNoSaveD`'s, at the files' metadata. -/
+theorem walNoSaveD_of_facts {d : WalDur} {id cid : w64} {σ : StorContents}
+    (hf : walFilesFactsC id cid σ [] d) (hc : d.cut = 0) (hp : d.pur = 0) :
+    walNoSaveD d ∧ d.metadata = walMetaEnc id cid :=
+  ⟨⟨by simpa [walSrvHist] using hf.1, hc, ⟨id, cid, hf.2.2.2.2.2.1⟩, hf.2.2.2.2.2.2.1, hp⟩, hf.2.2.2.2.2.1⟩
+
+/-- **A crash-left blank named WAL area is the WAL at rest at an unsaved WAL** (case (B), for `compDiskF` at a disk a
+crash made, H7-restcrash 2026-12-09): `walRepCF`'s closed arm at the WAL's metadata, named (its left disjunct), the
+area's invariants, its exclusive rows (`walAreaBlankAK`, `compLeftRows`'s) and its crash token. -/
+theorem compWalBlank_of_blankA (C : Perennial.EtcdGrove.Robust.CoupleCtx) (b : Perennial.EtcdGrove.Robust.DbFresh)
+    (L : GooseLocalGS GF) (a : WalA GF) (dir : GoString) :
+    walAreaBlankA (hG := ⟨G, L⟩) a dir ⊢
+      ∃ md : WalMeta, walRepCF (hG := ⟨G, L⟩) C b a (.made md [] 0) ∗
+        Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, L⟩) a ∗ walAreaBlankAK (hG := ⟨G, L⟩) a dir ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro Ha
+  iunfold walAreaBlankA at Ha
+  icases Ha with ⟨%hp, ⟨#Hok, #Hdd, Hpath, Hres, Hcp, Ht⟩, %id, %cid, Hf⟩
+  icases walFilesRC_splitK a id cid walFresh [] $$ Hf with ⟨HK, %i, %d, Hd, #Hn, #Hcl, %hf⟩
+  obtain ⟨hnd, -⟩ := walNoSaveD_of_facts hf.1 hf.2.1 hf.2.2
+  iexists d.metadata
+  isplitl [Hd]
+  · simp only [walRepCF]
+    isplitr; · ipureintro; simp
+    ileft; iexists i, d
+    isplitl [Hd]; · iexact Hd
+    isplitr; · iexact Hcl
+    isplitr; · ipureintro; exact ⟨hnd, rfl⟩
+    ileft; iexact Hn
+  isplitr [Ht HK Hpath Hres Hcp]
+  · iunfold Perennial.EtcdGrove.Robust.walAreaInv
+    iunfold WalFs.walAreaOk at Hok
+    icases Hok with ⟨#Hwi, -, #Hsh, -⟩
+    iframe Hwi Hsh
+  isplitr [Ht]
+  · iunfold walAreaBlankAK
+    isplitr; · ipureintro; exact hp
+    isplitl [Hpath Hres Hcp]; · iframe Hok Hdd Hpath Hres Hcp
+    iexists id, cid; iexact HK
+  iexact Ht
+
+/-- **A crash-left blank unnamed WAL area is the WAL at rest at `.none`** (case (C)): `walRepC`'s `.none` arm at the
+present WAL (nothing saved, clean), the area's invariants, its exclusive rows (`walAreaUnnamedAK`) and its crash token. -/
+theorem compWalNone_of_unnamedA (L : GooseLocalGS GF) (a : WalA GF) (dir : GoString) :
+    walAreaUnnamedA (hG := ⟨G, L⟩) a dir ⊢
+      walRepC (hG := ⟨G, L⟩) a .none ∗
+        Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, L⟩) a ∗ walAreaUnnamedAK (hG := ⟨G, L⟩) a dir ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro Ha
+  iunfold walAreaUnnamedA at Ha
+  icases Ha with ⟨%hp, ⟨#Hok, #Hdd, Hpath, Hres, Hcp, Ht⟩, %id, %cid, %i, %d, Hd, Hu, Hc, %hf, #Hcl⟩
+  obtain ⟨hnd, -⟩ := walNoSaveD_of_facts hf.1 hf.2.1 hf.2.2
+  isplitl [Hd]
+  · simp only [walRepC]
+    iexists i, some d
+    iunfold WalFs.walDiskAtI at Hd
+    isplitl [Hd]; · iexact Hd
+    isplitr
+    · ipureintro; intro d' hd'; cases hd'; exact hnd
+    iright; iexact Hcl
+  isplitr [Ht Hu Hc Hpath Hres Hcp]
+  · iunfold Perennial.EtcdGrove.Robust.walAreaInv
+    iunfold WalFs.walAreaOk at Hok
+    icases Hok with ⟨#Hwi, -, #Hsh, -⟩
+    iframe Hwi Hsh
+  isplitr [Ht]
+  · iunfold walAreaUnnamedAK
+    isplitr; · ipureintro; exact hp
+    isplitl [Hpath Hres Hcp]; · iframe Hok Hdd Hpath Hres Hcp
+    iexists id, cid, i, d
+    iframe Hu Hc Hcl
+    ipureintro; exact hf
+  iexact Ht
+
 end rest
 
 end Robust
