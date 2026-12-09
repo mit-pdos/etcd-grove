@@ -361,3 +361,11 @@ update (`kvAu1`'s mask `⊤ ∖ kvEop`) with this invariant open, so the slot up
 node can fire it only for register keys), R2 inside `ltNodeBody` (a ghost map at `LtNodeNames.o`), the KV-model lemmas
 that keep the tie (revocation, expiry, the workload's transactions), the lease right `kvLeaseRight` from the share, then
 the operations.
+
+Session 3 (2026-12-09): `ltUpd` carries `i.Key' ∈ ltRegKeys`; the tie excludes lease `0` from the table (a revocation of
+`0` would delete the register keys); `TieLemmas.lean` gives the KV steps that keep the tie (revocation, grant, a put of a
+register key at lease 0, commits and transactions of other keys); `NodeRight.lean` gives the lease right
+`kvLeaseRight Γ.kv` from the node's share. R2 is to be keyed by a fresh index, not by the register key (a stale owner and
+a new owner of one key coexist), each entry `(L, k, v, X)` with its promise `validUntilK L X` and either the ownership
+branch (`L` live, `own/k` with lease `L`, the base's value `v`, and a per-lease token that the owner's own `Revoke`
+captures) or the time branch (`realTimeLbK X`, reached at `L`'s expiry through the deposit's evidence).
