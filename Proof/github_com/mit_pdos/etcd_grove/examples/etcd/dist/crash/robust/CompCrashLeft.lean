@@ -229,12 +229,12 @@ theorem compCrash_dataLeftF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
         simp only [Bool.false_eq_true, ↓reduceIte]
         iunfold dataSnapIdleTieH at Htie
         icases Htie with (%hn | %hb | ⟨%jd', %js, %hjd', #Hsp⟩)
-        · exact absurd (hcR ▸ hJ) (hn J)
+        · exact (hn J (by rw [hcR]; exact hJ)).elim
         · cases hb
         · rw [hcR] at hjd'
           obtain rfl := hroot jd' hjd'
           iunfold compDdRow
-          iexists jd'
+          iexists jd
           isplitl [Hpd]; · iexact Hpd
           iright; iexists js; iexact Hsp
     isplitr; · iexact Hshc
