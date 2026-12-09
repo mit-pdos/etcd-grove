@@ -29753,3 +29753,25 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Evidence.** `leasetiming.go`'s `Gen` (line 652), `WriterOp`'s and `put`'s transactions; `txn.Commit.spec`.
 - **Change.** As in Spec. No statement outside `leasetiming/` changes (`MainReady` passes `genOk_key` as before).
 - **Axioms.** None. **Decision.** Coordinator-E, #90 7544910426 item 2.
+
+## 2026-12-09: lease-timing's `grantPromise.law` names ordinal `0` (lease-timing, #90, P3; coordinator-E #84 7549290249; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `grantPromise.law` (`leasetiming/ClientLaws.lean`): the success arm's `∃ g : Nat, (… validUntil Γ m.id g …) ∗
+  revokeTok Γ m.id g` becomes the same at `g = 0` (`validUntil Γ m.id 0 …`, `revokeTok Γ m.id 0`); the law already takes
+  `Γ.kv.lm = .revocable`. Docstring updated. `keepAliveOnce.law` and `revoke.law` are unchanged (they speak of the `g`
+  the caller names; the workload names `0`).
+- **Reason.** The per-lease exclusive token for the owner's own `Revoke`. `revoke.law`'s update is boxed and told
+  nothing, so at the revocation's commit the nodes' invariant (R2) learns that no ownership-branch entry of `L` remains
+  only from an exclusive token `T L`, kept by an exchange pool against `revokeTok Γ L g`. With `g` an existential, a
+  second claim of `L` at another ordinal (the id granted twice) could not be exchanged; at `g = 0` the pool is keyed by
+  the id alone (`T L` ↔ `revokeTok Γ L 0`). `notes/lease-timing-scw-proof.md`, Phase 5, "R2's per-lease token".
+- **Discharge at the dist link.** `kvGrantIds_nodup` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/GrantFresh.lean:246`:
+  at `.revocable` the log's grant ids are distinct, so a grant's ordinal among its id's grants is `0`), which holds of
+  our deployment through the gRPC registration `R := m.2 = 0` (`etcdLeaseGrantSpecLiveW`,
+  `Proof/go_etcd_io/etcd/client/v3/InvLeaseGrant.lean:195`) and `LeaseGrant.spec`'s E3 premise
+  (`ρ.rd.kv.lm = .revocable → id0 = W64 0`; Upamanyu, 2026-11-04: generated ids only at `.revocable`), which clientv3's
+  `Grant` (sending `ID: 0`) proves. No new client-side obligation.
+- **Scope.** No coverage for a client sending explicit lease ids at `.revocable`: consistent with E3, an existing
+  user-approved scope (dropping E3 would break `kvGrantIds` well beyond this law), not a new limit.
+- **Axioms.** None (the law stays a hypothesis of the workload's proofs).
+- **Decision.** approved, E #84 7549290249.
