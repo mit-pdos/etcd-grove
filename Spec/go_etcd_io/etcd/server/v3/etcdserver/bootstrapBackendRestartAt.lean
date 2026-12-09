@@ -203,25 +203,25 @@ def bootIcLaw (cl : Cluster) (P : BParams) (md : BMode HasLC.hasLC GF) : IProp G
 open's frame") **The frame an open's output holds in the mode `md`** (`storage.openOutM`'s `Qc`): `True` in plain mode
 (its output holds none), `Qc` in crash mode. The index of `specRestartAtM`'s files form: what
 `ValidSnapshotEntries` may read the WAL's rows through while the open's output holds code's witness. -/
-def openFrameM (md : BMode HasLC.hasLC GF) (Qc : IProp GF) : IProp GF :=
+def openFrameM (md : BModeF HasLC.hasLC GF) (Qc : IProp GF) : IProp GF :=
   match md with
   | .plain => iprop(True)
-  | .crash _ _ _ _ _ _ _ _ _ => Qc
+  | .crash _ _ _ _ _ _ _ _ => Qc
 
 /-- **The mode-specific part of `RecoverSnapshotBackend`'s bundle** (`rsbRecPreM`'s last row), for the snapshot of
 index `j` over the data `Dj`, the old backend `γo` opened at the tag `t`: the backend path's claim at code's
 fraction `c2` in a directory `J`, the update at the rename's commit (after `Close`'s witness), and the continuation
 giving the new open's file input in the mode `bm is` of the renamed inode, for the new backend's `P W Pk`. -/
 def bkRecParts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (j : w64) (Dj : Data) (γo : BNames)
-    (t : Option Fs.Ino) (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BMode HasLC.hasLC GF) (Qc : IProp GF)
-    (Qr : Fs.Ino → IProp GF) (P : BParams) (W Pk : BNames → IProp GF) : IProp GF :=
+    (t : Option Fs.Ino) (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (P : BParams) (W Pk : BNames → IProp GF) : IProp GF :=
   iprop(∃ J : Fs.Ino, bPathQ γo.db (config.backendPathOf cfg.DataDir') c2 J ∗
     (recClosedM γo t -∗
       renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) (config.backendPathOf cfg.DataDir') γo.db none s2 J
         (fun i => onFs (bbolt.fileHoldsMDurS i Dj)) Qr) ∗
     (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
       renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) (config.backendPathOf cfg.DataDir') -∗
-      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' Dj Qc P W Pk (bm is)))
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' Dj Qc Qo P W Pk (bm is)))
 
 /-- (B4-R R4, 2026-12-06, ledger "`bootstrapBackend.specRestartAtM`") **`bootstrapBackend`'s restart arm with the
 backend's opens in any mode**: `specRestartAt`'s with
@@ -259,8 +259,12 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     -- the open modes: the first open's file input, mode, frame and stopped frame; the caller's recovery resource;
     -- the snapshot opens' path fractions and mode families over their pair index and data
-    (Fx : IProp GF) (md0 : BMode HasLC.hasLC GF) (Qc0 Qs Kp : IProp GF) (c2 : Qp) (s2 : Option Qp)
-    (bmJ : w64 → Data → Fs.Ino → BMode HasLC.hasLC GF) (QcJ : w64 → IProp GF) (QrJ : w64 → Data → Fs.Ino → IProp GF),
+    -- (hNS H7, N4) the first open's mode without the inode, at the kept file's inode `i0` (the open's output pinned
+    -- to it), its update's input `Qu0`; the snapshot opens' update input and output `QuJ`, `QcJ`
+    (Fx : IProp GF) (md0 : BModeF HasLC.hasLC GF) (i0 : Fs.Ino) (Qu0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qc0 Qs Kp : IProp GF)
+    (c2 : Qp) (s2 : Option Qp)
+    (bmJ : w64 → Data → Fs.Ino → BModeF HasLC.hasLC GF) (QuJ QcJ : w64 → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+    (QrJ : w64 → Data → Fs.Ino → IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
   bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
   (nt = false → D ≠ ∅ ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧ storage.snapOpensOk) →
@@ -278,15 +282,16 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
         ms.1 = σ.base.index' ∧ (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms)⌝ ∗
       Fx ∗
       (Fx -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
-        newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc0 P W Pk md0) ∗
-      bootIcLaw cl (bootP (storage.openLimit cfg)) md0 ∗
-      □ (∀ (j : w64) (Dj : Data) (is : Fs.Ino), bootIcLaw cl (bootP (storage.openLimit cfg)) (bmJ j Dj is)) ∗
+        newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qu0 (fun x => iprop(⌜x.2 = i0⌝ ∗ Qc0))
+          P W Pk md0) ∗
+      □ (∀ i : Fs.Ino, bootIcLaw cl (bootP (storage.openLimit cfg)) (md0.at i)) ∗
+      □ (∀ (j : w64) (Dj : Data) (is i : Fs.Ino), bootIcLaw cl (bootP (storage.openLimit cfg)) ((bmJ j Dj is).at i)) ∗
       □ (Qc0 -∗ |NC={⊤}=> Qs) ∗ Kp ∗
       □ (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
-          ⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ Kp -∗ tagIno γo.db md0.tagOf -∗
-          openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' Qs md0 -∗
-          bkRecParts cfg σ.base.index' Ds γo md0.tagOf c2 s2 (bmJ σ.base.index' Ds) (QcJ σ.base.index')
-            (QrJ σ.base.index' Ds) P W Pk) ∗
+          ⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
+          openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
+          bkRecParts cfg σ.base.index' Ds γo (md0.at i0).tagOf c2 s2 (bmJ σ.base.index' Ds) (QuJ σ.base.index')
+            (QcJ σ.base.index') (QrJ σ.base.index' Ds) P W Pk) ∗
       (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
       -- (R14, G-R13a) the files at the first open's frame, and at the stopped one
       Fw (openFrameM md0 Qc0) a id cid σ Hs ∗
@@ -302,9 +307,9 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
           snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
           ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair cl j (metaTermOf Dj)) ∗
           (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
-            Kp -∗ tagIno γo.db md0.tagOf -∗
-              openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' Qs md0 -∗
-            bkRecParts cfg j Dj γo md0.tagOf c2 s2 (bmJ j Dj) (QcJ j) (QrJ j Dj) P W Pk)) ∗
+            Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
+              openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
+            bkRecParts cfg j Dj γo (md0.at i0).tagOf c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk)) ∗
       Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
   {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
@@ -318,21 +323,22 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
           ((⌜uint.Z σ.base.index' ≤ uint.Z m0.1 ∧ Dn = D ∧ γA.m0 = m0⌝ ∗ Kp ∗
               bootBackendRowsRX cfg bk γA cil d cl
                 (openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-                  (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) cfg.UnsafeNoFsync' Qc0 md0)
+                  (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) cfg.UnsafeNoFsync' (fun _ => Qc0) i0
+                  md0)
                 (Lk := Lk) ∗
-              bootBackendNewM cl N γA d Dn md0.tagOf (Ir := Ir) ∗
+              bootBackendNewM cl N γA d Dn (md0.at i0).tagOf (Ir := Ir) ∗
               (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
                 snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') Ds R')) ∨
            (⌜uint.Z m0.1 < uint.Z σ.base.index' ∧ Dn = Ds ∧ γA.m0 = ms⌝ ∗ R' ∗
               renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index')
                 (config.backendPathOf cfg.DataDir') ∗
-              ∃ is : Fs.Ino,
+              ∃ is i1 : Fs.Ino,
                 bootBackendRowsRX cfg bk γA cil d cl
                   (openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
                     (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) cfg.UnsafeNoFsync'
-                    (QcJ σ.base.index') (bmJ σ.base.index' Ds is))
+                    (QcJ σ.base.index') i1 (bmJ σ.base.index' Ds is))
                   (Lk := Lk) ∗
-                bootBackendNewM cl N γA d Dn (bmJ σ.base.index' Ds is).tagOf (Ir := Ir)))) ∨
+                bootBackendNewM cl N γA d Dn ((bmJ σ.base.index' Ds is).at i1).tagOf (Ir := Ir)))) ∨
       (⌜err = GoInterface.nil ∧ nt = false⌝ ∗ walAreaHeld a qp ∗ FwT a id cid σ Hs ∗
         ∃ (bk : bootstrappedBackend) (s : w64 × w64), bkl ↦ bk ∗ ⌜uint.Z σ.base.index' < uint.Z s.1⌝ ∗
           ∃ co : Option CSC, ownSnapCC bk.snapshot' (DFrac.own 1) ⟨none, some ⟨co, some s.1, some s.2, []⟩, []⟩) }}
