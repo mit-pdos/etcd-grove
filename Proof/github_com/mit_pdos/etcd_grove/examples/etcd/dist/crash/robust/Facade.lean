@@ -64,11 +64,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **What a generation of member `id` starts from**, over the interface (in place of `memberGen`'s
 `memberFirstL ∨ memberRestart`): the cluster's persistent facts, and the member's disk and protocol state at one
-abstract state. One case. -/
+abstract state. One case. At the generation taken at the statement's Go context (`atCtx L`), as the laws are: a
+`CrashBootWp` generation's own context is `lctx` only up to `atCtx`. -/
 def memberGenR (I : MemberDiskI GF) (C : MemberCl) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS .hasLC GF := ⟨G, atCtx L⟩
   iprop(etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen ∗
-    ∃ (γm : GName) (ds : MemberDur), I.disk γm L ds ∗ I.proto γm L ds)
+    ∃ (γm : GName) (ds : MemberDur), I.disk γm (atCtx L) ds ∗ I.proto γm (atCtx L) ds)
 
 /-- `memberPc`'s shape over the interface: the generation's start and its empty package state. -/
 def memberPcR (I : MemberDiskI GF) (C : MemberCl) (L : GooseLocalGS GF) : IProp GF :=
@@ -76,11 +77,13 @@ def memberPcR (I : MemberDiskI GF) (C : MemberCl) (L : GooseLocalGS GF) : IProp 
   iprop(memberGenR I C L ∗ ownGoState ∅)
 
 /-- **(2) boot**: at a program step of generation `L` (its later credits and `notCrashed`), the disk and protocol
-state become the boot program's side and the run's keep. The mask leaves the generation slot's namespace out. -/
+state become the boot program's side and the run's keep. The mask leaves the generation slot's namespace out. Four
+credits: today's restart slot takes four (`srvKeepRestart_alloc`), a first start's two; the run's six
+(`wp_deploymentLit_lc`) also pay the slot's later and its booted arm's credit. -/
 abbrev MemberDiskI.boot.law (I : MemberDiskI GF) : Prop :=
   ∀ (L : GooseLocalGS GF) (γm : GName) (ds : MemberDur),
     letI : HeapGS .hasLC GF := ⟨G, atCtx L⟩;
-    (⊢ I.disk γm L ds -∗ I.proto γm L ds -∗ £ 5 -∗ notCrashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
+    (⊢ I.disk γm L ds -∗ I.proto γm L ds -∗ £ 4 -∗ notCrashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
       notCrashed (hC := L.goose_crashGS) ∗ I.code γm L ds ∗ I.keep γm L)
 
 section crash
@@ -99,16 +102,21 @@ abbrev MemberDiskI.crash.law (I : MemberDiskI GF) (Q : Fs.OsState → Fs.OsState
       Fs.osInv (L := L') ={⊤}=∗
       ∃ ds', I.disk γm L' ds' ∗ I.proto γm L' ds')
 
-/-- **(5) restCrash**: a disk at rest (no server ran on it in generation `L`) crosses a crash, as (3) does. -/
+/-- **(5) restCrash**: a disk at rest (no server ran on it in generation `L`) crosses a crash, as (3) does. Its disk
+and protocol state come under a later, at some ghost name and state: the generation slot holds them from the
+generation's start, when no credit is available to strip its later (the run's credits come at a program step,
+`wp_deploymentLit_lc`), so the crash handler's one credit is the law's (today's pre-boot case, `memberKeepP`'s
+`▷ memberGen`). -/
 abbrev MemberDiskI.restCrash.law (I : MemberDiskI GF) (Q : Fs.OsState → Fs.OsState → Prop) : Prop :=
-  ∀ (L L' : GooseLocalGS GF) (V' : Fs.Hist) (γm : GName) (ds : MemberDur),
+  ∀ (L L' : GooseLocalGS GF) (V' : Fs.Hist),
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
     letI : HeapGS .hasLC GF := ⟨G, L⟩;
-    (⊢ I.disk γm L ds -∗ I.proto γm L ds -∗ £ 1 -∗ crashed (hC := L.goose_crashGS) -∗
+    (⊢ ▷ (∃ (γm : GName) (ds : MemberDur), I.disk γm L ds ∗ I.proto γm L ds) -∗ £ 1 -∗
+      crashed (hC := L.goose_crashGS) -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
       Fs.osInv (L := L') ={⊤}=∗
-      ∃ ds', I.disk γm L' ds' ∗ I.proto γm L' ds')
+      ∃ (γm : GName) (ds' : MemberDur), I.disk γm L' ds' ∗ I.proto γm L' ds')
 
 end crash
 
