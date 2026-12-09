@@ -393,3 +393,39 @@ ownership-branch entry of `L` holds `T L`, i.e. if `T L` is unique per lease id.
   at `Γ.kv.lm = .revocable` the success names the ordinal `0` (`validUntil Γ m.id 0 …`, `revokeTok Γ m.id 0`) instead of
   `∃ g`; the law's discharge at the dist link has it from `kvGrantIds`. With it, every `g` above is `0` and the pool
   needs no ordinal. Stopped here for the coordinator (#90).
+
+**Session 6 (2026-12-09): the ordinal change made; the exchange pool is still unsound; R2 stopped again.** The approved
+change is in (`grantPromise.law` at `g = 0`, ledger 2026-12-09, "`grantPromise.law` names ordinal `0`", E #84
+7549290249). Writing R2 on it showed that the exchange pool does not close the hazard: it only removed the ordinal.
+The pool's claim "at the revocation's commit the pool holds `T L`" fails, because a second claim of `L` after the
+release is allowed by the laws:
+
+1. Cache A acquires `L`: `Grant` gives `revokeTok Γ L 0`. At the claim, the pool takes the token and A's entry takes
+   `T L` (`own/k` with lease `L`, the ownership branch).
+2. A releases `L`: the entry is deleted, `T L` goes back to the pool, and A gets `revokeTok Γ L 0` and passes it to
+   `Revoke` (`revoke.law` consumes it) with the update `U := □ kvAu1 Γ.kv (kvOpStep (.leaseRevoke L)) Q`. `U` is
+   persistent and is told nothing.
+3. Before `U` fires, `L` leaves the table (its expiry: the deposit fires with `expiryEvK`). Then a `Grant` succeeds
+   with id `L`, and `grantPromise.law` gives a fresh `revokeTok Γ L 0`. Nothing in the three laws says that a consumed
+   token is never minted again. A server model that keeps the tokens `Revoke` consumes and hands them back on a re-grant
+   satisfies all three laws.
+4. Cache B claims `L`: it swaps its `revokeTok` for `T L`, puts `own/k'` with lease `L`, and its entry is in the
+   ownership branch.
+5. `U` fires and the revocation deletes `own/k'`. The invariant cannot be re-established, and `U` owns nothing that
+   could refute step 4. In that model B's later cached reads of `k'` are stale, so **no invariant can prove `CacheOp`
+   from the laws as they stand**. Moving `T L` into a "released" slot for good does not help either: B's claim in step 4
+   then has no `T L` and no contradiction.
+
+Real etcd excludes step 3: at `.revocable`, `L` is never granted twice (`kvGrantIds_nodup`). The laws must expose that
+fact as a resource that **no law consumes**. Options, for the coordinator:
+
+- **(b), preferred.** At `.revocable`, `grantPromise.law`'s success also mints an exclusive per-id token that no law
+  consumes (`grantOnce Γ m.id`, a new ghost name of the view), discharged at the dist link from the same
+  `kvGrantIds_nodup` as `g = 0`. The nodes' invariant keeps it forever for every claimed `L`, so a second claim of `L`
+  meets it (`False`). The pool then needs no `T L` exchange: the claimed map `L ↦ owned | released` is enough, and at
+  `U`'s commit a `released` slot means that no entry has lease `L`. The cache keeps `revokeTok Γ L 0` in its own
+  resource (`ownedRes`, as now) and gives it to `Revoke`.
+- **(d).** `revoke.law`'s update is told, at its commit, that the id's live grant is the caller's (`kvAu1G … G`). This
+  needs server-side tracking of incarnations, which is heavier.
+
+Not written: R2, the cache's operations, `CacheOp`'s proof, the link (all wait on this).
