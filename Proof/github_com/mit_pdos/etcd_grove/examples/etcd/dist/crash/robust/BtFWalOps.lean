@@ -312,7 +312,7 @@ abbrev walDiscDirtyF.law : Prop :=
       Fd -∗ btfDiscUpd X Fd -∗
       ∃ Q₁ : WalDur → IProp GF,
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-         iprop(osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI a.dir i d)
+         iprop(Fs.osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI a.dir i d)
           (fun d (_ : Unit) => iprop(WalFs.walDiskAtI a.dir (i + 1) { d with named := false } ∗
             □ (WalFs.walCleanI a.dir i -∗ WalFs.walCleanI a.dir (i + 1))))
           (fun d _ => Q₁ d) WalFs.walAuMask ∗
@@ -341,7 +341,7 @@ theorem walDiscardF_holds
   -- code's witness gives the two updates, at the incarnation `i`
   ihave Haus : iprop(∃ Q₁ : WalDur → IProp GF,
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-       iprop(osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI a.dir i d)
+       iprop(Fs.osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI a.dir i d)
         (fun d (_ : Unit) => iprop(WalFs.walDiskAtI a.dir (i + 1) { d with named := false } ∗
           □ (WalFs.walCleanI a.dir i -∗ WalFs.walCleanI a.dir (i + 1))))
         (fun d _ => Q₁ d) WalFs.walAuMask ∗
@@ -370,7 +370,8 @@ theorem walDiscardF_holds
   icases Haus with ⟨%Q₁, Hau1, Hau2⟩
   wp_apply (walFreshDiscardG hDis a γw γk γhw i Q₁ cfg.Logger' (srvWalDirOf cfg.DataDir') Fd hne)
     $$ [Hak Hau1 Hau2] as %err Hq
-  · iframe Hak Hau1 Hau2 Hpkg Hlg
+  · iframe Hak Hau1 Hau2
+    try iexact Hlg
   iapply HΦ
   icases Hq with (⟨%he, #Hf⟩ | ⟨%he, Hak, HFd, Hr⟩)
   · ileft; iframe Hf; ipureintro; exact he
