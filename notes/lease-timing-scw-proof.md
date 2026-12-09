@@ -575,3 +575,32 @@ d.ext`); otherwise `t0 := time.Now()` (keep `t0.ext = mono0 − s`, `realTimeLb 
 Commit arm: `client.isKvL`, `txnPlainL`; `Succeeded` gives `L ∈ σ.leases.ids` from `¬txnRefusedAt`, `rangeVal` the
 `kvVal`); then `guaranteed`'s new post and `deadlineOk a d (promiseUntil τ0 ttl)` from the anchor (`d.ext + s = mono0 +
 ttl·777777000`, `0.777777 ≤ 0.9/1.1`). Then `renew`, then `CacheOp.wp_proof`.
+
+**Session 12 (2026-12-09): `get` proved; the leased `Commit`'s success does not name live leases (a law).** One law
+added (ledger first); no spec edited, no axiom, no new `sorry`.
+- **Finding.** Session 11's plan had `Succeeded` give `L ∈ σ.leases.ids` from `¬txnRefusedAt`; it does not:
+  `txnRefusedAt` is `PathsIgnOk` only, and `txn.Commit.spec`'s success post says nothing of `PathsLeaseOk`, though
+  `kvOpStep` commits only with it and etcd answers a dead lease with `ErrLeaseNotFound`. So a success could leave the
+  acquisition uncommitted, and `get` could not claim R2's element. Ledger 2026-12-09, "the leased `Commit`'s success
+  names live leases": proposed change to `txn.Commit.spec`'s success post (`PathsLeaseOk` of the taken branch), the
+  coordinator's to schedule; meanwhile `CommitLaw.lean`'s `commitLeased.law` (the leased arm at `wl = none`, `dup =
+  false`, a success post with the verdict, the responses, `Q σ` and `PathsLeaseOk`) is `get`'s hypothesis, as
+  `ClientLaws.lean`'s laws are.
+- **`CacheTxn.lean`** (`4638a9ba28`): `aTxn k L` (`CreateRevision(k/own) = 0`, Then the put of `k/own` at `L` and the
+  get of `k`, Else the get of `k`) with `aTxn_wire`, `_ok` (plain, in the model, writing, `txnPlainL`), `_size`,
+  `_guard`, `aTxn_then` (the response at `1` is `k`'s value: the put of `k/own` leaves `k`, `findKey_putKv_other`),
+  `aTxn_else` (at `0`); `keyGet_resp`; `ltOpsAt_two` (takes the slice literal's list, `[op1, zero].set 1 op2`),
+  `ltOptsAt_one`. `CacheDefs.deadlineOk_grant` (`d.ext + s − mono = ttl·777777000` is covered by `promiseUntil τ ttl`).
+- **`cache.get.wp_proof`** (`cache__get.lean`, `067f8d2cb2`): owned and `Before` true, the cached read (the clock
+  read's update `cachedRead_readAU`; the entry kept); otherwise (not owned, or past the deadline) the acquisition, a
+  hygiene-off tactic macro `lt_get_acq` run at both places (a `wp_bind` of the condition does not work: the inner
+  WP does not get the local variables' points-tos): `t0` (the anchor, `machineClockLb_min`, `readAU_reading`),
+  `Grant` (`grantPromise.law`, `oτ = some τ0`; `kvLeaseRight_of_ltNode`), the Txn at `commitLeased.law` with
+  `ltNode_acqAu`; refused, the read output; applied, the element (`m.id ≠ 0` and `PathsLeaseOk`), the deadline from
+  `guaranteed`'s monotonic post (S3's window: `sec < wallLimitSec`, `mono < 2^62`) and `deadlineOk_grant`.
+
+**Next:** `renew` (`keepAliveOnce.law`; the panic branch `r.TTL ≤ 0 ∧ Before` refuted from `grantEnded` with the
+entry's `revokeTok` against `validUntil … X` and `deadlineOk_reach`, as `put`'s; `d.After(e.deadline)` keeps the
+larger deadline, whose `deadlineOk` is the new promise's from `t0`'s anchor, `deadlineOk_grant`), then
+`CacheOp.wp_proof` with `clockTie`/S3 in `CacheOp.spec`/`Node.specSvc` (ledger first). Linking waits (the clock tie
+after the swap; `commitLeased.law` to discharge from a strengthened `txn.Commit.spec`).
