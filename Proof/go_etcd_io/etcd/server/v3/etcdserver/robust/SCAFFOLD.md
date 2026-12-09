@@ -541,6 +541,9 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
     `walUnbornG γbn` (exclusive) in `compWalLife`'s not-born arm `compWalLifeU` and `walBornG γbn` (persistent) in its
     born arm; `walBornG_unborn`/`compWalLifeU_born` refute the pair. Minted only by `walStoreR_alloc` (image path) and
     `walFresh_birth` (which spends `walUnbornG`). `walBootR.law`'s post binds `γbn` (H7-walarm, 2026-12-09).
+    (W1 rev., H7-d11 2026-12-09) `walBootR.law` and `dataBootR.law` also take the removal window's token name `γwt`
+    (an input: `I_comp_boot_image_X` allocates it and drops the token), the store's payload at `compWalLife … γwt`,
+    and `dataBootR.law`'s post gains `g.γwt = γwt`.
   - **walRepR's fresh arm and `walBootF`** (H7-walarm, 2026-12-09, `WalRestart.lean`): a third arm `walFreshK a γk γhw w`
     (`w.fresh? = some k`, the WAL at rest `walRepC a w`, the store's half of the handle's one-shot unshot, the pins'
     name `γk` owned whole). Refuted by code's restart witness (`walFreshK_pins`, its γk half) and by a chosen handle
@@ -1050,7 +1053,7 @@ has to be built when the caller is.
 | `dataBirthCrash` (DataCrash) | no caller (`I_comp_crash`, `sorry`; `dataBirthCrash.law` is gone) | **`dataBirth_boot`** (its premises at a pending birth, through to the boot). Pure `hk`: `freshTie_phase_witness C (.pending md)`. The spatial premises are `dataBody_crash`'s fresh output, so they wait on that row; `hk` at the real state needs a producer of a pending birth with `dbLive D` (D7 producer (i), below) |
 | `freshTie_crash`, `freshTie_crashK` (DataRep) | `freshTie_crashK`: `dataCarry_fresh`'s callers (proved). `freshTie_crash`: no caller | **`freshTie_phase_witness`** (every phase, commit in flight at `.pending`) |
 | `freshTie_commit`, `freshTie_sync` (DataRep) | no caller (the first start's commits, M5) | pure, and the premises are the commit's own shape. Not needed until the caller exists |
-| `dataBoot_born` (DataRestart) | no caller: `dataBootR.law` (RestartComp) is a hypothesis of `I_comp_boot_image_X`, not discharged | **`dataBirth_boot`** (the born carry with `dbLive D`). The earlier gap (`dataBootR.law` had no `D ≠ ∅` and the born carry did not keep it) is closed by D7: the carry keeps `dbLive D`, and `dataBoot_born` no longer takes `hD`, so it can discharge `dataBootR.law` at a generic `P` |
+| `dataBoot_born` (DataRestart) | no caller: `dataBootR.law` (RestartComp) is a hypothesis of `I_comp_boot_image_X`, not discharged | **`dataBirth_boot`** (the born carry with `dbLive D`). The earlier gap (`dataBootR.law` had no `D ≠ ∅` and the born carry did not keep it) is closed by D7: the carry keeps `dbLive D`, and `dataBoot_born` no longer takes `hD`, so it can discharge `dataBootR.law` at a generic `P` (W1 rev., 2026-12-09: both take `γwt`, `dataBoot_born`'s post `g.γwt = γwt` by construction, as `γbn`/`γpn`) |
 | D7's `dbLive D` (the `meta` bucket; Abs) kept by `phaseOk`'s pending arm, `freshTie`, the born carry and the born bodies (`run o`, `ropen`, `ren j`) | `dataBoot_born` (through `dbLive_ne`, refuting the torn `init`); `dataBirthCrash`, `dataCarry_born` and the born bodies' crash cases pass it on | the carry side: **`dataBirth_boot`**, with `dbLive` taken from `phaseOk`'s pending arm (`freshTie_phase_witness`'s `witnessData_live`). The producers: **none yet**. (i) The first `Save`'s write (`unsaved → pending`, `phaseOk_firstWrite`: `dbLive` of the committed backend, from `mvcc.NewStore`'s `meta` bucket and `ForceCommit`). Owner: M5 (its exit criterion). (ii) Every commit into a born store (`run true`'s `Dl`/`Dc` moves): `dbLive` preserved, "no commit deletes `meta`". Owner: n2os, through the backend commit spec or the server transactions' specs. (iii) The restart open (`run false → ropen → run true`) and the recovery rename (`ren j`): `dbLive` of the image's data, from the image certificate. Owner: M4-B (the restart open's component spec) |
 | D8's code share of `db`'s name (`nameAtFQJ (backendPathOf c.dd) srvRowShare i0 J`, exported by `dataBoot_born`) and the idle's `dataDbNameW`/`dataSnapCall` | `dataBoot_born` (exports the share); `dataBirthCrash` (builds the born idle, call share included); `dataSnapOpen` (splits `dataSnapCall` off the crash handler's permission) | the boot side: **`dataBirth_boot`** (at D8: the born idle `dataBirthCrash` builds meets `dataBoot_born`'s premises, and the share is in the post). The idle's `dataSnapCall` at a real crash: from `dataSnapOpen`'s split, so it is witnessed with `dataBody_crash` (above): `compCrash_data`, and `compCrash_dataF` at `.first`/`.opened` (D11), at every phase. D9's tie of the exported `(J, i0)` to the body's (`dataView g (run false, J, i0)`, n2os 0f12dfbfbb, merged): **`dataBirth_boot`**, whose post carries the view with the share |
 | `walRep_crash`, `walHistH_crashK`, `walFilesK_C` (WalStoreCrash) | `compCrash_walOpen` (CompCrash, proved) | **`compCrash_walOpen`** (H7-walarm, 42fa3e4b63, merged): the crash view comes from `memberWal_crash` on `srvK`'s arm (i), and the store's `walRepR` from `compCrash_open` |
@@ -1341,6 +1344,12 @@ No `sorry`, no `axiom`; defs tier; `lake build` of `BootRestartComp` passes on t
   `import all …rafthttp.Net` (allowed in `etc/import-all.txt`) to open the sealed `snapDirInvK`/`snapDirBody` for their
   crash and allocation facts. Converting the three to a rafthttp API module (`etc/api/rafthttp.txt`, the facts as
   laws there) is a fair cleanup, deferred.
+- **The window token's allocation at the first boot (W1 rev., H7-d11 2026-12-09):** `dataFirstLife`'s rest arm holds
+  `token g.γwt` (the removal window's token, `DataG.γwt`), and the WAL store's payload is at the same name
+  (`compWalStore_first … γwt`). Nothing builds the `.first` arm yet: `dataBootF` (`DataBootF.lean`, an untracked local
+  draft, not in the tree) must allocate the token (`token_alloc`), put it in the rest arm, and pass its name to
+  `compWalStore_first`. The restart allocates a fresh `γwt` for both stores and drops the token (`I_comp_boot_image_X`;
+  no window at a restart).
 
 ### A-cone cleanup: one sketch when theorem A's cone is next opened (F12 or M5)
 
