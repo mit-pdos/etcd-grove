@@ -29268,6 +29268,83 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `walUnsavedLensF.law` stays proved, over `walWuU` (`walUnsavedF_holdsU`, `walUnsavedLensF_holdsU`). It cannot be
   proved over the new `walWu`: code's probed quarter is at `[t]`, not at `walRWF`'s `[]`. Decision: pending H7/MR11.
 
+### 2026-12-09 #92 H7-tornstore: the store state of an unnamed torn WAL (refines H7-walarm's store-side decision)
+- **Spec:** `walRepC` (`robust/WalStoreCrash.lean`) at `.none` and `.made md [] m`; `walRepCF` (`CompRealize.lean`) at
+  `.made md [] m`; `walRestAt .none` (`robust/WalRestart.lean`); the fresh store's phases (`walFreshK`, `walPhC`).
+- **Defect:** no store state holds a WAL that is unnamed and not clean, so `wal.Discard`'s window on area D's torn WAL
+  (after `AU₁`'s rename to `dir.tmp`, incarnation `i + 1`, `{d with named := false}`, no `walCleanI`) has no content, and
+  `walDiscDirtyF.law` (H7-discard2) cannot be discharged. Reachable: `bootstrap` (`bootstrap.go:76-101` at etcd
+  `94728676f`) calls `Unsaved` on a crash-left torn WAL, which may answer `(true, nil)` (the reader accepts
+  `io.ErrUnexpectedEOF`, the kept history is empty), then `removeBackendDurably` and `Discard`.
+- **Refinement of the approved entry ("H7-walarm", decision: "`walRepC .none`'s `some` arm to 'clean, or unnamed'"):**
+  the window itself cannot sit at `.none`. Moving the store from `.made md [] 0` to `.none` changes the payload
+  (`btfDiscUpd X Fd`: `X (.made md [] 0)` to `X .none`), which needs `notCrashed`; `AU₁` is an `osAUncX`, whose opening
+  hands `notCrashed` back before the commit (`osAUncXPre`), so only `AU₂` (crash-aware, given `notCrashed`) can move
+  the payload. The clean instance agrees: `walPhC_discWin` keeps `w` and `walDiscAU2` runs the payload's update. So:
+  * `walRepC`'s `.made md [] m` arm gains a third disjunct, **unnamed, not clean**: `∃ i d, walDiskAtI a.dir i d ∗
+    ⌜walNoSaveD d ∧ d.metadata = md ∧ d.named = false⌝` (the window at `w = .made md [] 0`); `walRepCF`'s same arm the
+    same disjunct with `⌜phaseOk C .none b⌝` (in the window the backend is removed durably, `b = absent`); arm 1's
+    `walNamed ∨ phaseOk` unchanged (`hNoWal` reads it);
+  * `walRepC .none`'s `some` arm is loosened as approved: `⌜o = none⌝ ∨ walCleanI a.dir i ∨ ⌜∀ d, o = some d →
+    d.named = false⌝` (and `walRestAt .none` with it): the state a crash of the unnamed WAL leaves (dropped, or kept at
+    incarnation `0` still unnamed with nothing saved: `walDiskAt_crash_blank_keep`), whose own crash returns to it;
+  * the fresh store gets a window phase (code's pin at a two-op history, `b = true`, which `walUnpinV` never takes)
+    whose content is the unnamed torn WAL at `i + 1` at `w = .made md [] 0`; `walFreshK_rest` gives the new disjunct.
+- **Evidence:** `SharedAuX.lean:31` (`osAUncXPre`); `DiscardCrash.lean:62` (`walDiskAt_crash_blank_keep`);
+  `Discard.lean` (`AU₁`'s post `walDiskAtI dir (ic + 1) {d with named := false}`); `SrvKeep.lean:73` (`walNoSaveD` does
+  not mention `named`).
+- **Producer (witness row):** `Discard`'s rename at the located-unsaved phase without clean (`walWu`'s probed arm at
+  `ic.1 ≠ 1`, area D), reached from the pending crash (`walRepC_torn_crash`).
+- **Decision:** approved by the H7 lead and the coordinator (2026-12-09), outside theorem A's cone (checked with
+  `etc/theorem-loc.py etcdBootCOff_holds`); implemented by H7-tornstore.
+- **Narrowed (the H7 lead's ruling, 2026-12-09, after the cascade below):** neither `walRepC` arm changes, nor
+  `walRepCF`. The window is the **checked pin at the tag `(2, 1)`** (`walFreshPin`'s third disjunct `⌜walWinTag ic w o⌝`:
+  `ic = (2, 1)`, `w = .made md [] 0`, an unnamed view; `Exist`'s pins are at `ic.1 ∈ {0, 1}`; `ic.2 = 1`: a pin `Discard` made, the γnm fix (A)), produced by `Discard`'s
+  rename (`walDiscAU1D`) and consumed by its fsync (`walDiscAU2D`), so `walDiscDirtyF.law` is proved
+  (`walDiscDirtyF_holds`). The window's crash goes to a local target `walNoneT` (`walRepC .none`'s body with the unnamed
+  disjunct; `walUnnTornAt_crash`), not to `walRepC .none`: `walFreshK_rest`'s conclusion gains the window's disjunct
+  (no caller; `I_comp_crash`'s `.fresh` is `sorry`). `walStoreF_unpinV` gains the premise that a checked pin is not at
+  the tag (both callers are at `(1, 0)` or probed). **Cascade, open (task (i)):** loosening `walRepC .none` would make the
+  window's crash a restart's `none`, whose next boot reaches a dirty `Discard` at `w = .none` (Go: the window crashes, the
+  unnamed torn WAL is kept, `Exist` = true, `Unsaved` = `(true, nil)`, `Discard` again), through `walRestAt`,
+  `walRestAtN_view`'s checked pin, `Exist`'s pin at `(1, 0)` and discard2's clean `walPhC_discView`/`walPhC_clean`; it needs
+  a pin tag for a WAL not known clean and the `.none` case of `walWu`/`walDiscDirtyF.law`. SCAFFOLD's rows say so.
+### 2026-12-09 #92 H7-discard2: `wal.Discard.spec`'s error arms say nothing of `err`
+- **Spec:** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean`).
+- **Defect:** of `err` the two error arms say only `err ≠ nil`. One arm is `RemoveAll(dir.tmp)` failing, the other
+  `syncDir` failing. Neither says the error is one `fmt` can format (`fmtErrorOk`). `bootstrap` returns it up
+  (`bootstrap.go:96-100` at etcd `94728676f`), where it is formatted.
+- **Evidence:** `walDiscardF.law` (`BootFirstComp.lean`, MR10) and `bootFirstG.discard.law` (`BootFirstG.lean`) need
+  `fmtErrorOk err` on the error arm, and no client can derive it from the spec's post. The proof already has it:
+  `os.RemoveAll.specSubS` gives `fmtErrorOkOrNil err` (`wp_removeAllTmp`), and `syncDir.spec` gives `osErrKnown err`,
+  which at `err ≠ nil` is `errnoErr e` or `errnoPathErr err e` with `e ≠ 0`, both `fmtErrorOk` given `syscall`'s package
+  fact (`errnoErr_fmtErrorOk`, `os.errnoPathErr_fmtErrorOk`). Outside theorem A's logical cone (A's TCB and verified
+  functions name neither `Discard` nor its spec: `etc/theorem-loc.py etcdBootCOff_holds`), inside its import cone.
+  `SpecPlan/` has no `wal.Discard` spec to align with.
+- **Change:** both error arms gain `fmtErrorOk err` (persistent), beside `⌜err ≠ interface.nil⌝`. The proof
+  (`Proof/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean`) takes the instance `[syscall.Assumptions]`, which the
+  wal `Link`'s section has. No new axiom or `sorry`.
+- **Decision:** approved by H7 (2026-12-09).
+
+### 2026-12-09 #92 H7-discard2: `walDiscardF'.law` and `walDiscDirtyF.law`
+- **Law:** `walDiscardF.law` (`BootFirstComp.lean`, MR10).
+- **Defect:** (i) its post returns `Fd` on the error arms, which no client of `wal.Discard.spec` can give. `Fd` is
+  used only at `AU₂`'s commit, so it is captured in `AU₂`'s wand, and the spec returns that wand unconsumed when
+  `RemoveAll` or the fsync fails. (ii) Its error arm's `fmtErrorOk err` is not in `wal.Discard.spec`'s post (fixed:
+  entry above). (iii) At a `walWu` whose content is not clean (area D's torn files), the window between `AU₁` and
+  `AU₂` has no store phase: every phase holding a `.made` WAL wants it clean or named.
+- **Evidence:** H7-discard2's reports to H7 (2026-12-09). `bootFirstG.discard.law`'s client (`BtF`'s `hDis'`) drops `Fd`
+  on the error arm. `Unsaved` answers `(true, nil)` on area D (`d.H = []`, blank).
+- **Change:** (i) `walDiscardF'.law` (`BtFWalOps.lean`): `walDiscardF.law` with post `⌜err ≠ nil⌝ ∗ fmtErrorOk err ∨
+  ⌜err = nil⌝ ∗ Fd ∗ bootFs.walPartK cfg a ∗ ∃ i ic, walRWF … .none (some (i, true, ic))`, pending MR11 (proving-2's
+  text). (iii) the area-D window becomes the named open law `walDiscDirtyF.law` (`BtFWalOps.lean`), the coordinator's
+  ruling (b). At `walWu`'s probed arm at `ic.1 ≠ 1`, code's witness, `Fd` and `btfDiscUpd X Fd` give
+  `wal.Discard.spec`'s `AU₁` at `i` with some result `Q₁`, and `AU₂` from `Q₁` (no WAL at `i+2`, `Fd` and code's
+  witness checked at `.none`, `(0, 0)`). It is to be discharged by the torn-WAL store state (ruling (a), a separate
+  helper). `walDiscardF'_holds` proves `walDiscardF'.law` from `wal.Discard.spec` and `walDiscDirtyF.law`: the clean
+  contents' updates are `walDiscAUs` (`WalFreshDiscard.lean`; the store moves to the checked pin at `(i+1, (1, 0))`
+  at `AU₁`, gap 4's unnamed WAL, and to `.none` checked at `(i+2, (0, 0))` at `AU₂`).
+- **Decision:** (i) pending MR11; (iii) the coordinator's ruling (b), relayed by H7 2026-12-09.
 - **2026-12-09, the claim split (a): half of the first start's `db` claim is code's (H7-d11; approved by the coordinator, via the H7 lead).**
   Spec: `dataSubRowA`/`dataDirs` (`robust/DataRep.lean`), `dataClA_claims` (`robust/DataCrash.lean`). Defect: the body's
   `.first` arm held the snapshot directory's claim `osNames js (.only [db]) 1` whole, so `removeBackendDurably.spec`
@@ -29281,6 +29358,45 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   needing the whole claim joins the halves. `.moved` (`e = true`) is unchanged. Decision: approved (a), the coordinator
   via the H7 lead (2026-12-09).
 
+- **MR11 landed (l2 88b76ba9a5; H7-discard2, 2026-12-09).** `walUnsavedLensF.law` and `walDiscardF.law`
+  (`BootFirstComp.lean`) now have the texts of the two entries above ("`walUnsavedLensF'.law` and `walWu`…",
+  "#92 H7-discard2: `walDiscardF'.law` and `walDiscDirtyF.law`"). The primed copies in `BtFWalOps.lean` are retired:
+  `walUnsavedLensF_holds` and `walDiscardF_holds` prove the real laws. The old lens's instance is deleted (`walWuU`,
+  `walUnsavedF_holdsU`, `walUnsavedLensF_holdsU`), since its law is gone. `walDiscDirtyF.law` stays the open law
+  (ruling (b)).
+
+- **2026-12-09, #92 H7-gnm: the store's named mark `γnm` and Discard's pins tagged `ic.2 = 1` (fix (A); approved by the
+  coordinator, MR12 and its addendum agreed by proving-2, relayed by the H7 lead).**
+  Spec: `compK`'s `.fresh` custody tie (`RestartComp.lean`), `BtFData.ok`'s `hFd`/`hNoWal`, `btfKit`, `walExistF.law`'s
+  false arm (`BootFirstComp.lean`, proving-2's texts, applied by H7); `walFreshK`/`walRepR`/`CompRN`/`walBootF`
+  (`robust/WalRestart.lean`, `CompRealize.lean`), `walExistOut` (`WalFreshOps.lean`), Discard's pins
+  (`WalFreshDiscard.lean`, `WalFreshDiscardDirty.lean`) and `walDiscDirtyF.law`'s end pin (`BtFWalOps.lean`, discard2's,
+  not proving-2's).
+  Defect: the tie `∃ i, WalFs.walNamed a.dir i` cannot be refuted at `Exist`'s false checked pin: a view is a lower bound
+  (`walOptLe`), a crash cannot raise `named`, and the store forgets `walNamed` (`walRepCF_C`). The fix first proposed
+  (the brief's `walCheckedF_noMark` for every checked pin) is false: on a durably named blank WAL the mark is minted
+  at `walBootF`, then `Exist` true, `Unsaved (true, nil)`, `Discard`, whose pins `(i+1, (1,0))` and `(i+2, (0,0))` are
+  checked pins with the mark minted; `Exist`'s false pins are `walPinIc o ∈ {(0,0), (1,0)}`, the same values, so
+  `hNoWal` (∀ i ic) would have to hold after a Discard, where nothing gives the pre-image.
+  Evidence: `bootstrap.go:76-101` at etcd `94728676f`; `walDiscAU1`/`walDiscAU2` (`WalFreshDiscard.lean`); `walPinIc`
+  (`WalFreshOps.lean`). Nothing reads `ic.2` at a checked pin (checked by H7-gnm: `walFreshPin`'s `true` arm reads
+  `ic.1` and `walWinTag`'s whole `ic`; `walStoreF_rename` reads no `ic`; `walPhC_discView` reads `ic.1`; `walPinIc`
+  only produces; the `ic.2` readers are the renamed pin, the torn probe `walProbeC … false` and the restart pins `o.ic`).
+  Change: a per-generation `dghostVar` name `γnm` (`walNoNamedG γ := dghostVar γ (own 1) 0`, `walNamedMark γ i :=
+  dghostVar γ discard (i+1)`), allocated at `walBootF`, minted there when the boot's content is durably named
+  (`walRepCF` arm 1's `walNamed`, or area D's `walFilesK`); the probe raises the view when minted, so `Exist`'s false
+  pin is reached only unminted. The store's checked arm holds `walNoNamedG γnm ∨ ⌜ic.2 = W64 1⌝`; Discard's pins move
+  to `(1,1)`/`(0,1)` (the dirty window is `(2,1)`, `walWinTag`), so `ic.2 = 1` means "a pin made by Discard".
+  `walCheckedF_noMark (hic : ic.2 = W64 0)`: the checked pin, the store, a mark and `notCrashed` give `False`. The tie
+  becomes `∃ i, walNamedMark γnm i` (MR12); `hNoWal` and `walExistF.law`'s false arm gain `⌜ic.2 = W64 0⌝`.
+  Decision: (A) approved by the coordinator ((C), freezing `γnm` at `Exist`'s false, rejected); MR12 and the addendum
+  agreed by proving-2.
+  Applied (H7-gnm2, 2026-12-09): the mark state lives in `walFreshK`'s arms (`walUnpinC`: `walNoNamedG`, or minted at a
+  durably named blank `.made` WAL; `walNmC` on the pinned/probed arms); a minted store probes to `(1,0)` (`walRestNC`)
+  or `(0,2)` (area D's files, `walRestDN`, `walProbeC`'s new tag), so `Exist`'s false arm is reached only unminted;
+  `compWalStore_first` takes `compDiskF`'s `walRepCF` (`walRepCF_boot`). `walDiscDirtyF.law`'s end pin is `(0,1)`
+  (discard2's text, applied by H7-gnm2). `walStoreF_unpinV` (no caller) removed: a checked pin's pure mark state
+  cannot rebuild the unpinned arm.
 - **2026-12-09, `dataRemoveF`'s data side: `btfFx0` indexed by code's row state, `btfRmRows.law`, and `btfFx` without touch-only (H7-d11; (P) and (iii) approved by the H7 lead, the law's text by the coordinator).**
   Spec: `btfFx`, new `btfFx0`, `btfRmRows.law`, `dataCodeFo` (`robust/BtFDataDefs.lean`), new `dataCodeFx` with
   `dataCodeF_x` (`robust/DataRep.lean`; `dataCodeF` unchanged). Defects: (1) a law on `R0` over `R0 d ∗ ghostVar g.γdr ½ x`
@@ -29370,3 +29486,33 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `dataN` and the directory's invariant is sealed (no `import all`). The removal fact is over `c.γrm` (`dataRmD`), so
   `dataClAt` loses its third conjunct and `bootRevTake`'s caller its counter (proving-2's file, applied by H7).
 - **Decision:** the coordinator via the H7 lead (2026-12-09).
+- **2026-12-09, `hNoWal_none` over `walCheckedF_noMark`; `hNoWalNamed.pending` removed (H7-data2; the H7 lead's brief).**
+  Spec: `hNoWal_none`, `hNoWalNamed.pending` (`robust/BtFDataDefs.lean`), `walCheckedF_noMark` (`robust/WalFreshOps.lean`).
+  Defect: `hNoWal_none` was stated at `hNoWal`'s old text (`.none` only, the tie's arm `∃ i, walNamed a.dir i`) over the
+  open hypothesis `hNoWalNamed.pending`; `hNoWal` (BootFirstComp.lean, after γnm fix (A)) now takes `w'` general, `ic.2 = 0`
+  and the tie's arm `∃ i, walNamedMark γnm i`, which `walCheckedF_noMark` refutes. Its `[∀ w, Timeless (Q w)]` binder
+  did not hold of `hNoWal`'s `X`. Change: `hNoWal_none` restated at `hNoWal`'s text, proved with `walCheckedF_noMark`;
+  `hNoWalNamed.pending` deleted (and its SCAFFOLD row); `walCheckedF_noMark` weakened, no `Timeless` of `Q` or `tok` (the
+  store's body is destructed under the later; only the store's half, `walRepR` and `crashed`, all timeless, are stripped,
+  by except-0). No definition reached by theorem A changes (`etc/theorem-loc.py etcdBootCOff_holds --list-tcb`).
+  Decision: per the H7 lead's brief (2026-12-09).
+
+- **2026-12-09, `btfRmRows.law` gains the spec's pure premises; `dataRemoveF_holds` over `FsNoErr` (H7-data2; the H7
+  lead's conditions on `hne`).** Spec: `btfRmRows.law`, `btfR0lit` (`robust/BtFDataDefs.lean`). Defect: `btfRmRows.law`
+  promised `removeBackendDurably.spec`'s separating pre but not its pure premises, `Fs.DirFits cfg.DataDir'` and `db`'s
+  name in the claim's `cur` being nothing or a file (the spec has no arm for a directory there), so `dataRemoveF_holds`
+  could not call the spec. Change: the law's RHS gains `⌜Fs.DirFits dc.dd ∧ (h.cur !! db = none ∨ ∃ i, h.cur !! db =
+  some (.file i))⌝`, the literal witness `btfR0lit` with it (`btfRmRows_lit`, `btfKeep_lit` still proved); hSS (the
+  producer of `R0`) owes both (the data directory's path fits, as everywhere at the boot; `member/snap` holds only the
+  backend file `db`). **`hne`**: `dataRemoveF_holds` takes `hne : Fs.FsNoErr` (not a field of `btfFx0`), and
+  `dataRemoveF_holds_nf` discharges it from `backend.FsNoErrAll`, the premise `bootFirstS_holds'` already takes (`hnf`,
+  `etcdFsNoErr`), as `bootFirstS_holds'`'s own `hfe` is derived: no new premise up the chain (theorem A's TCB,
+  `etc/theorem-loc.py etcdBootCOff_holds --list-tcb`, reaches none of these names). The case `hne` excludes:
+  `removeBackendDurably.spec`'s post is `err = nil ∨ ¬FsNoErrOn (backendPathsOf …)`, and in the file case
+  `⌜FsNoErrOn⌝ -∗ ∃ n, osCommitLb n ∗ ⌜the unlink is below n⌝`; `err = nil ∧ ¬FsNoErrOn` leaves the unlink not
+  durable (or, in Go, `os.Remove`'s `ENOENT` at a `db` that exists, mapped to `nil`), which the close after the sync
+  needs. Only a file-system fault produces it: without one, `os.Remove` of an existing `db` succeeds and the directory's
+  `Fsync` commits it; at a `db` that is absent, `nil` without effect is the Go code's intent (`ErrNotExist` → `nil`),
+  and the proof handles it (the close at the bound `0`, code's claim writing no `db`). So that arm is spec looseness at a
+  fault, not reachable Go behavior absent one: this note, no `nonissues/` entry. Decision: per the H7 lead's conditions
+  (2026-12-09).

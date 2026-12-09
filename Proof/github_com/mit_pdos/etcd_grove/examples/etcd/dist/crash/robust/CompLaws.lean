@@ -98,7 +98,7 @@ store's restart representation `walRepR` at the generation's heap; the clients' 
 (opaque). At it `compKeepX`/`compCodeX` are `compKeep`/`compCode` (`rfl`). -/
 abbrev compRP (Wc : WalA etcdDistGF → GName → GName → GName → WalAbs → IProp etcdDistGF)
     (Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF) : RestartP where
-  Rw L a γk γhw := walRepR (hG := ⟨G, atCtx L⟩) a γk γhw
+  Rw L a γk γhw γnm := walRepR (hG := ⟨G, atCtx L⟩) a γk γhw γnm
   Wc := Wc
   Dc := Dc
 
@@ -240,8 +240,9 @@ abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
     ρ.rd.kv.au = false → d.pend = none →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ (⌜d.db = none ∨ ∃ D, d.db = some D ∧ Perennial.EtcdGrove.bkImage.bkPreImage D⌝ ∨
-          (letI := n.a.ext; letI := n.a.semOk; letI := n.a.has; letI := n.a.W
-           iprop(∃ i : Nat, WalFs.walNamed n.a.dir i))) -∗
+          -- (#92 H7-gnm, fix (A), applied by H7 2026-12-09) the WAL disjunct: the store's named mark (`walBootF`
+          -- mints it on a durably named blank WAL), which `Exist`'s `false` pin refutes (`walCheckedF_noMark`)
+          iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark n.γnm i)) -∗
       compLeftAK n.a N.c.dd -∗ nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id -∗
       nodeVacant C.γ.cl id -∗
       ghostMapAuth r 1 (∅ : GMap Loc MemStorNamesRec) -∗
