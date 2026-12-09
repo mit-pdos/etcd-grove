@@ -120,7 +120,7 @@ bucket alone: both outcomes `preCreate` (`freshTie_commit`'s premise). After `wa
 def freshTie (C : CoupleCtx) (d : DataAbs) : DbFresh → Prop
   | .absent => d.db = none ∧ d.pend = none
   | .stage D => d.db.isSome ∧ d.dbOut D ∧ (C.preCreate D → ∀ D', d.dbOut D' → C.preCreate D') ∧
-      (D ≠ ∅ → ∀ D', d.dbOut D' → D' ≠ ∅)
+      (dbLive D → ∀ D', d.dbOut D' → dbLive D')
 
 /-- **A crash keeps the lifecycle's tie and the phase** (decision 3): the crash outcome `d'` is at rest, so at the stage
 of its `db` (or still `absent`). -/
@@ -194,7 +194,7 @@ theorem freshTie_crashK {C : CoupleCtx} {d d' : DataAbs} {b : DbFresh} (h : fres
 (`CreateMetaBucket`'s, the only commit while the WAL is `.none`; see `freshTie`). -/
 theorem freshTie_commit {C : CoupleCtx} {d d₁ : DataAbs} {D Dn : backend.Data} (h : freshTie C d (.stage D))
     (hs : d₁.db.isSome) (hD : d₁.dbOut D) (hsub : ∀ X, d₁.dbOut X → d.dbOut X ∨ X = Dn)
-    (hpc : C.preCreate D → C.preCreate Dn) (hne : D ≠ ∅ → Dn ≠ ∅) : freshTie C d₁ (.stage D) := by
+    (hpc : C.preCreate D → C.preCreate Dn) (hne : dbLive D → dbLive Dn) : freshTie C d₁ (.stage D) := by
   obtain ⟨-, -, hcl, hne0⟩ := h
   refine ⟨hs, hD, fun hp X hX => ?_, fun hD0 X hX => ?_⟩
   · rcases hsub X hX with hX | rfl
@@ -208,7 +208,7 @@ theorem freshTie_commit {C : CoupleCtx} {d d₁ : DataAbs} {D Dn : backend.Data}
 the old stage `D` and a pre-`wal.Create` `D` committed to a pre-`wal.Create` `Dn`. -/
 theorem freshTie_sync {C : CoupleCtx} {d₂ : DataAbs} {D Dn : backend.Data} {k : WalFresh}
     (h : d₂.db = some Dn) (hr : d₂.pend = none) (hpc : C.preCreate D → C.preCreate Dn)
-    (hne : D ≠ ∅ → Dn ≠ ∅)
+    (hne : dbLive D → dbLive Dn)
     (hk : phaseOk C k (.stage D)) : freshTie C d₂ (.stage Dn) ∧ phaseOk C k (.stage Dn) := by
   refine ⟨⟨by rw [h]; rfl, .inl h, fun hp X hX => ?_, fun hp X hX => ?_⟩, ?_⟩
   · rcases hX with hX | hX
@@ -664,17 +664,19 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbName J i0 ∗ dataBkOpen g i0 ∗
       dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γdb (1 : Qp).half (Dl, Dc) ∗ dataSnapsB c g true d)
   | .run o => iprop(∃ (jd J i0 : Ino) (Dl Dc : backend.Data) (x : Nat),
-      ⌜dataDbTie d Dl Dc ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc⌝ ∗ dataBorn c.γf ∗ monoNatAuthOwn c.γix 1 x ∗
+      ⌜dataDbTie d Dl Dc ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc ∧ dbLive Dl ∧ dbLive Dc⌝ ∗ dataBorn c.γf ∗
+      monoNatAuthOwn c.γix 1 x ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbName J i0 ∗
       dataBkRun c cl g o i0 Dl Dc ∗
       dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γdb (1 : Qp).half (Dl, Dc) ∗ dataSnapsB c g true d)
   | .ropen => iprop(∃ (jd J i0 : Ino) (Dl Dc : backend.Data) (x : Nat),
-      ⌜dataDbTie d Dl Dc ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc⌝ ∗ dataBorn c.γf ∗ monoNatAuthOwn c.γix 1 x ∗
+      ⌜dataDbTie d Dl Dc ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc ∧ dbLive Dl ∧ dbLive Dc⌝ ∗ dataBorn c.γf ∗
+      monoNatAuthOwn c.γix 1 x ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbName J i0 ∗ dataBkROpen g i0 ∗
       dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γdb (1 : Qp).half (Dl, Dc) ∗ dataSnapsB c g true d)
   | .ren _ => iprop(∃ (jd J i0 is : Ino) (Ka Kb Dn Ds : backend.Data) (x : Nat),
       ⌜d.db = some Dn ∧ d.pend = some Ds ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dn ∧ x ≤ cl.idx Ds ∧
-        (Dn = Ka ∨ Dn = Kb) ∧ (Ds = Ka ∨ Ds = Kb)⌝ ∗ dataBorn c.γf ∗ monoNatAuthOwn c.γix 1 x ∗
+        (Dn = Ka ∨ Dn = Kb) ∧ (Ds = Ka ∨ Ds = Kb) ∧ dbLive Dn ∧ dbLive Ds⌝ ∗ dataBorn c.γf ∗ monoNatAuthOwn c.γix 1 x ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataRenName J i0 is ∗ bbolt.fileHoldsMDurC i0 Dn ∗ bbolt.fileHoldsMDurC is Ds ∗
       cl.KBc Ka Kb ∗ dataSnapsB c g true d)
 
@@ -1123,7 +1125,7 @@ every backend `d'` holds, and the received images' data (`γs`'s authority over 
 `member/snap` is made, none). -/
 def dataCarry (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (born : Bool) (d' : DataAbs) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop((if born then iprop(dataBorn c.γf ∗ ∃ D, ⌜d'.db = some D⌝ ∗ cl.KBc D D) else
+  iprop((if born then iprop(dataBorn c.γf ∗ ∃ D, ⌜d'.db = some D ∧ dbLive D⌝ ∗ cl.KBc D D) else
       iprop((∃ b, dataFresh c.γf (1 : Qp).half b ∗
         ⌜∃ b', freshTie cl.C d' b' ∧ ∀ k, phaseOk cl.C k b → phaseOk cl.C k b'⌝) ∗ dataKBLeft cl d')) ∗
     (∃ x : Nat, monoNatAuthOwn c.γix 1 x ∗ ⌜∀ D, d'.db = some D → x ≤ cl.idx D⌝) ∗
