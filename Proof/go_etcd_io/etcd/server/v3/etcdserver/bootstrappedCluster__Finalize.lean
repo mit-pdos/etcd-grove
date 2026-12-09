@@ -7,7 +7,8 @@ backend's data becomes `bootGo.withMemBkts D`, the readers' view and compaction 
 `BootFinalize.lean`), then the cluster's lock made (`rcLockInv_boot`, `sync.init_Mutex`: half the
 members to the lock, the other half the apply thread's `clusterMem`; the local id read-only, a peer
 by `bootGo.membersOk`; the members at most `2^62`, by `bootGo.initMapOk`), `Members()` under it and
-`ValidateMaxLearnerConfig`. The rows `Hmembers`/`Hisc` come from the law `bootClusterRows.spec`.
+`ValidateMaxLearnerConfig`. The row `Hmembers` and the cluster not nil (`Hclnn`) come from the law
+`bootClusterRows.spec` (cluster-writers, 2026-12-08: until then also the trusted rows `Hisc`).
 (Bootstrap restart S4-B, 2026-12-02) The restart (`s.wal.haveWAL`): no `SetID`; `SetBackend` as above;
 `Recover` on the cluster not yet shared (`Recover.specFolded`'s owned case, PROPOSED), with the membership
 buckets' idle part (split off the whole, `rbOwnIn_split_compl`) and one of the constructor's reader slots
@@ -270,7 +271,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       · iunfold membership.clusterMem; iexists ms; iexact HmemA
       ihave #Hcc : membership.clusterCid (GF := GF) bc.cl' (bootGo.cid U cfg.InitialClusterToken') $$ []
       · iunfold membership.clusterCid; iexact Hcid
-      icases (hRows cfg U bc.cl' Hok) $$ [HcM] with ⟨HcM, #Hmembers, #Hisc⟩
+      icases (hRows cfg U bc.cl' Hok) $$ [HcM] with ⟨HcM, #Hmembers, %Hclnn⟩
       · isplitr
         · iexact Hrc
         isplitr
@@ -300,7 +301,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       isplitr
       · iexact Hmembers
       isplitr
-      · iexact Hisc
+      · ipureintro; exact Hclnn
       isplitl [HclBe]
       · iexact HclBe
       iexact HcM

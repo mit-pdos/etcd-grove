@@ -15,6 +15,7 @@ Follow-up: factor the shared tail of the two proofs.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClusterLaws
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.clusterRestLaw
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.KVBuild
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerShared
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuiltRestart
@@ -262,7 +263,9 @@ theorem NewServer.wp_proofRG
     -- (2026-11-01, J8a-5) the alarm store's `Get` with no alarm, for the uber-applier's construction
     (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
     -- (R-D1, 2026-11-04) the error paths' `b.Close()` (until then `bootOk`'s `#Hclose`)
-    (hBSC : bootstrappedServer.Close.spec (GF := GF) (hG := hG)) :
+    (hBSC : bootstrappedServer.Close.spec (GF := GF) (hG := hG))
+    -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
+    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG)) :
     NewServer.specRAt (GF := GF) (hG := hG) := by
   haveI := Hp.1
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i₀ A₀ D₀ mb₀ M γl γa HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl
@@ -603,13 +606,9 @@ theorem NewServer.wp_proofRG
   ihave #Hpmem0 : isPkgInit (PROP := IProp GF)
     pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
-  irename Hisc => HiscR
-  ihave %Hclnn := clusterApplyRest_nn bc.cl' $$ HiscR
   ihave #Hclok := clusterOk_of hRCV bc.cl' $$ []
   · iframe #
   ihave #Hcvm := clusterVersionMono_ex hRCV bc.cl' Hclnn $$ []
-  · iframe #
-  ihave #Hisc := clusterApplyOk_of hRCV h37 bc.cl' cid $$ []
   · iframe #
   -- (premise fixes 5) the Key bucket's size bound, proved
   ihave #Hsz := mvcc.keySized_at (GF := GF) d.P
@@ -804,6 +803,16 @@ theorem NewServer.wp_proofRG
   wp_apply h18 $$ [Hvcn] as Hvcn
   · iframe Hrc; iframe Hvcn
   ipersist Hvcn
+  -- (cluster-writers, 2026-12-08) the cluster's apply contract (`clusterApplyOk`), proved of the writers' specs
+  -- (`hClR`) and the field's notifier (until then of `bootOkR`'s trusted `Hisc`)
+  ihave #Hpsch0 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
+  · iPkgInit
+  ihave #Hclg0 := Hclg
+  icases Hclg0 with ⟨%lgc0, #Hclgf0, #Hlgcz0⟩
+  ihave #HiscR := hClR bc.cl' cid lgc0 Hclnn $$ []
+  · iframe #
+  ihave #Hisc := clusterApplyOk_of hRCV h37 bc.cl' cid _ $$ []
+  · iframe #
   (try wp_auto)
   -- `lgMu`'s readers (`Logger()`)
   ipersist lg
@@ -2776,7 +2785,7 @@ theorem NewServer.wp_proofRG
           iframe HalA HBs Hhooks
         isplitr
         · iapply snap_isCluster M alst astl lp bc.cl' ({ d with cm := true } : mvcc.KBReal)
-            (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) hook Hhknn
+            (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) hook Hhknn ⟨HmB, HcB⟩
           iframe Hisc HBs Hhooks
           iexists _; iexact Hvcn
         isplitr
@@ -3238,14 +3247,16 @@ theorem NewServer.wp_proofRAt
     -- (2026-11-01, J8a-5) the alarm store's `Get` with no alarm, for the uber-applier's construction
     (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
     -- (R-D1, 2026-11-04) the error paths' `b.Close()` (until then `bootOk`'s `#Hclose`)
-    (hBSC : bootstrappedServer.Close.spec (GF := GF) (hG := hG)) :
+    (hBSC : bootstrappedServer.Close.spec (GF := GF) (hG := hG))
+    -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
+    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG)) :
     NewServer.specRAt (GF := GF) (hG := hG) :=
   NewServer.wp_proofRG h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19
     h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hCR
     hSR h27 h28 h29 h31 h32 h33 h34 h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48
     h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72
     h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90
-    h91 h92 h93 h94 h95 hAG hBSC
+    h91 h92 h93 h94 h95 hAG hBSC hClR
 
 
 /-- **`NewServer.specR`'s proof as the linker takes it** (restart S6 B2, 2026-11-14, a form): the
@@ -3383,14 +3394,16 @@ theorem NewServer.wp_proofR
     -- (2026-11-01, J8a-5) the alarm store's `Get` with no alarm, for the uber-applier's construction
     (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
     -- (R-D1, 2026-11-04) the error paths' `b.Close()` (until then `bootOk`'s `#Hclose`)
-    (hBSC : bootstrappedServer.Close.spec (GF := GF) (hG := hG)) :
+    (hBSC : bootstrappedServer.Close.spec (GF := GF) (hG := hG))
+    -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
+    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG)) :
     NewServer.specR (GF := GF) (hG := hG) :=
   NewServer.specR_of_RAt <| NewServer.wp_proofRG h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19
     h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hCR
     hSR h27 h28 h29 h31 h32 h33 h34 h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48
     h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72
     h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90
-    h91 h92 h93 h94 h95 hAG hBSC
+    h91 h92 h93 h94 h95 hAG hBSC hClR
 
 end proof
 

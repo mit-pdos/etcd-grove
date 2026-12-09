@@ -64,7 +64,11 @@ translate = ["!*",
   "RaftCluster.Recover", "RaftCluster.UnsafeLoad",
   # (#85, 2026-12-04) the cluster built from the remote peers' members (`getClusterFromRemotePeers`'s
   # `NewClusterFromMembers(lg, id, membs)`, no option), proved
-  "NewClusterFromMembers"]
+  "NewClusterFromMembers",
+  # (cluster-writers, 2026-12-08, coordinator-E #84 7525570448) the cluster's remaining writers, which
+  # the apply thread calls (`apply.isClusterRest`'s rows): the version, a member's attributes, the
+  # downgrade info, with their bodies, proved (until then names only, the rows trusted)
+  "RaftCluster.SetVersion", "RaftCluster.UpdateAttributes", "RaftCluster.SetDowngradeInfo"]
 imports = ["!*", "models.lab/jsoncodec", "errors", "path", "sort", "sync", "go.uber.org/zap", "go.etcd.io/raft/v3/raftpb", "encoding/json", "go.etcd.io/etcd/client/pkg/v3/types", "github.com/Masterminds/semver/v3", "go.etcd.io/etcd/pkg/v3/notify", "go.etcd.io/etcd/server/v3/etcdserver/version",
   # (metric-vecs, 2026-11-19) `ClusterVersionMetrics`' translated initializer
   "github.com/prometheus/client_golang/prometheus",

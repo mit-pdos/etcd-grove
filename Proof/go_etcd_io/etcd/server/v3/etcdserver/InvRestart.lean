@@ -862,7 +862,9 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- `SetDowngradeInfo`, the cluster not nil); its `Version`/`ID` rows, the lessor's contract
     -- (`lease.clusterOk`, until then `Hclok`) and the monotone `Version()` (`clusterVersionMono`,
     -- until then `Hcvm`) are proved of `Hrc` (the lock's version slot) and `Hcid`: `ClusterLaws.lean`
-    "#Hisc" ∷ clusterApplyRest bc.cl' ∗
+    -- (cluster-writers, 2026-12-08, coordinator-E #84 7525570448) the rows themselves no longer here:
+    -- proved (`clusterApplyRest_of`, `ClusterLaws.lean`, of the writers' specs); only the cluster not nil
+    "%Hclnn" ∷ ⌜bc.cl' ≠ null⌝ ∗
     "HclBe" ∷ clusterBeOn bc.cl' d.be ∗
     -- [R2c] the cluster's in-memory members, recovered from the backend's buckets (`Finalize`'s `cl.Recover`), the image's
     -- members at its committed log `L` (`bkRestAt`), in place of the boot log's
