@@ -158,6 +158,141 @@ instance snapDirRaw_timeless (R : Roots) (sd : GoString) (γd : GName) (img : w6
   unfold snapDirRaw
   infer_instance
 
+/-! ### The raw directory of a member not born (H7-d11, (a′), 2026-12-09)
+
+Before the member is born the directory's images are refuted (the client's `img` and `Rm` are guarded by the
+generation's birth mark, which the holder of the unborn mark refutes): its maps are empty and the snapshot map's
+authority `ghostMapAuth γd 1 ∅` can be taken out, for `compX.unborn` (`slotProtoF`'s map at a not-born crash), leaving
+`snapDirRawNA`, the raw form less the authority, with no image. The next Mkdir (or a boot) joins it back. -/
+
+/-- **The raw directory of a member not born, less the snapshot map's authority** (sealed): the directory's claim,
+the leftover probe file, and every index's name free (`E = M = ∅`: `F` covers every index). -/
+@[no_expose] def snapDirRawNA (R : Roots) (sd : GoString) : IProp GF :=
+  iprop(∃ (J : Ino) (h : NamesH) (F : GMap w64 Unit), dirR R sd J h ∗ snapTouchOwn h ∗ ⌜∀ i, F !! i ≠ none⌝ ∗
+    [∗map] i ↦ _x ∈ F, freeG iprop(emp) (rootsIs R) (snap.snapDBPath sd i))
+
+instance snapDirRawNA_timeless (R : Roots) (sd : GoString) : Timeless (snapDirRawNA (GF := GF) R sd) := by
+  haveI : ∀ j cs dq j', Timeless (osSpine (GF := GF) j cs dq j') := osSpine_timelessR
+  haveI : ∀ R p dq j, Timeless (osPathS (GF := GF) R p dq j) := fun R p dq j => by
+    unfold osPathS; infer_instance
+  haveI : ∀ h, Timeless (snapTouchOwn (GF := GF) h) := snapTouchOwn_timeless
+  haveI : ∀ J h, Timeless (dirR (GF := GF) R sd J h) := fun J h => by
+    unfold dirR; infer_instance
+  haveI : ∀ p, Timeless (freeG (GF := GF) iprop(emp) (rootsIs R) p) := fun p => by
+    unfold freeG nameCrash rootsIs; infer_instance
+  unfold snapDirRawNA
+  infer_instance
+
+/-- A big separating conjunction whose every element is refuted is over the empty map. -/
+theorem bigSepM_empty_of_refute {V : Type} (M : GMap w64 V) (Φ : w64 → V → IProp GF) :
+    ⊢ □ (∀ i x, Φ i x -∗ False) -∗ ([∗map] i ↦ x ∈ M, Φ i x) -∗ ⌜M = ∅⌝ := by
+  by_cases hall : ∀ k, M !! k = none
+  · iintro _ _
+    ipureintro; exact (GMap.lookup_empty_iff _).1 hall
+  · obtain ⟨k, hk⟩ := Classical.not_forall.1 hall
+    cases hkv : M !! k with
+    | none => exact absurd hkv hk
+    | some x =>
+      iintro #Hf HM
+      ihave Hx := (BigSepM.bigSepM_lookup (Φ := Φ) (m := M) (i := k) (x := x) hkv) $$ HM
+      iexfalso
+      iapply Hf $$ Hx
+
+/-- **The raw directory's images changed** along persistent implications (a born generation's raw directory re-guarded
+at the next generation's birth mark). -/
+theorem snapDirRaw_mono (R : Roots) (sd : GoString) (γd : GName) (img img' : w64 → Data → IProp GF)
+    (Rm Rm' : w64 → IProp GF) :
+    ⊢ □ (∀ i D, img i D -∗ img' i D) -∗ □ (∀ i, Rm i -∗ Rm' i) -∗ snapDirRaw R sd γd img Rm -∗
+      snapDirRaw R sd γd img' Rm' := by
+  iintro #Himg #HRm' Hraw
+  iunfold snapDirRaw at Hraw
+  icases Hraw with ⟨%J, %h, Hd, Htouch, Hb⟩
+  iunfold snapDirRaw
+  iexists J, h
+  iframe Hd Htouch
+  iunfold bodyG at Hb
+  icases Hb with ⟨%M, %E, %F, Ha, %hMF, HM, HF, #HEs, #HRm⟩
+  iunfold bodyG
+  iexists M, E, F
+  iframe Ha HF HEs
+  isplitr
+  · ipureintro; exact hMF
+  isplitl [HM]
+  · iapply BigSepM.bigSepM_impl (Ψ := fun i Dt => fileOldG iprop(emp) (rootsIs R) sd img' E i Dt) $$ HM []
+    iintro !> %i %Dt %_ Hf
+    iunfold fileOldG at Hf
+    icases Hf with ⟨Hf, #Hi⟩
+    iunfold fileOldG
+    iframe Hf
+    iintro !>
+    iapply Himg $$ Hi
+  iintro !> %i %hi
+  iapply HRm'
+  iapply HRm $$ %i %hi
+
+/-- **A not-born raw directory gives the snapshot map's authority back**: with the images and removal facts refuted,
+the maps are empty (`M` from the images, `E` from `E ∖ M → Rm`), and the raw form splits into `snapDirRawNA` and
+`ghostMapAuth γd 1 ∅`. -/
+theorem snapDirRaw_splitNA (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm : w64 → IProp GF) :
+    ⊢ □ (∀ i D, img i D -∗ False) -∗ □ (∀ i, Rm i -∗ False) -∗ snapDirRaw R sd γd img Rm -∗
+      snapDirRawNA R sd ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit) := by
+  iintro #Hni #Hnr Hraw
+  iunfold snapDirRaw at Hraw
+  icases Hraw with ⟨%J, %h, Hd, Htouch, Hb⟩
+  iunfold bodyG at Hb
+  icases Hb with ⟨%M, %E, %F, Ha, %hMF, HM, HF, #HEs, #HRm⟩
+  ihave %hM := bigSepM_empty_of_refute M (fun i Dt => fileOldG iprop(emp) (rootsIs R) sd img E i Dt) $$ [] HM
+  · iintro !> %i %Dt Hf
+    iunfold fileOldG at Hf
+    icases Hf with ⟨-, #Hi⟩
+    iapply Hni $$ Hi
+  subst hM
+  have hE : E = ∅ ∨ ∃ k, E !! k ≠ none := by
+    by_cases hall : ∀ k, E !! k = none
+    · exact .inl ((GMap.lookup_empty_iff _).1 hall)
+    · exact .inr (Classical.not_forall.1 hall)
+  rcases hE with hE | ⟨k, hk⟩
+  · subst hE
+    iframe Ha
+    iunfold snapDirRawNA
+    iexists J, h, F
+    iframe Hd Htouch HF
+    ipureintro
+    intro i
+    exact (hMF i).2 ⟨GMap.lookup_empty i, GMap.lookup_empty i⟩
+  · iexfalso
+    iapply Hnr
+    have hk' : E !! k ≠ none ∧ (∅ : GMap w64 Data) !! k = none := ⟨hk, GMap.lookup_empty k⟩
+    iapply HRm $$ %k %hk'
+
+/-- **The snapshot map's authority joined back into a not-born raw directory** (the next Mkdir, or a boot): at any
+images, since its maps are empty. -/
+theorem snapDirRaw_joinNA (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm : w64 → IProp GF) :
+    ⊢ snapDirRawNA R sd -∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit) -∗ snapDirRaw R sd γd img Rm := by
+  iintro Hna Ha
+  iunfold snapDirRawNA at Hna
+  icases Hna with ⟨%J, %h, %F, Hd, Htouch, %hF, HF⟩
+  iunfold snapDirRaw
+  iexists J, h
+  iframe Hd Htouch
+  iunfold bodyG
+  iexists ∅, ∅, F
+  iframe Ha HF
+  isplitr
+  · ipureintro
+    intro i
+    exact ⟨fun _ => ⟨GMap.lookup_empty i, GMap.lookup_empty i⟩, fun _ => hF i⟩
+  isplitr
+  · iapply BigSepM.bigSepM_empty.2
+    iempintro
+  isplitr
+  · iintro !> %i %hi
+    exact absurd (GMap.lookup_empty i) hi
+  iintro !> %i %hi
+  exact absurd (GMap.lookup_empty i) hi.1
+
 /-- The wand giving the old files' roots (`Sh R0`) the crash's roots `R`: `crashRest_roots` for `osSharedInv`,
 the pin for the raw form. -/
 def shEq (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (tt : Bool) (V' : Hist) (R : Roots)

@@ -556,6 +556,13 @@ workload is an instance and the natural intermediate check.
 bucket and `pf`; the lease view's crash epoch; retire `Hexp` per #89. Start the graceful-restart part
 now, in parallel: it does not depend on M0-M5.
 
+- *Deployment constraint (2026-12-09, coordinator; `nonissues/etcd-old-backend-close-swallows-confstate.md`):* a
+  live install's old backend `Close` commits through the shared `BackendHooks` and can take a later conf change's
+  `ConfState` into the nameless old file, so the new backend's stored `ConfState` lags. `confRowW`
+  (`InvCrashImage.lean:161-163`) would then be false at such an image. Today no proof asserts it after a live install
+  and the dist deployment issues no membership change. **If `etcd_robust`'s deployment ever admits membership
+  changes together with live installs, this blocks it:** weaken `confRowW`'s stored-`ConfState` clause (in the
+  run-time commit certificate's proof) or fix the fork first.
 **M7. `EtcdBootCBad`** if not yet proved (each program checks the deployment and returns; small).
 
 **Tracks**

@@ -71,9 +71,10 @@ include walpb_sem raftpb_sem
 chosen (`walHdlS`) at the pinned incarnation and metadata, the store at `walRep h`, the caller's half at the dropped
 abstract state, the reopened WAL's history (walarm step 2: the caller hands it to raft), and the run's `srvWalKeep h`
 (P-C3: the area's crash token, handed over from the closed rows, with the area's invariants). -/
-def walRestartPostH (γw γhw : GName) (tok : IProp GF) (o : WalRPh) (md : WalMeta) (h : WalH GF) : IProp GF :=
+def walRestartPostH (X : WalAbs → IProp GF) (γw γhw : GName) (tok : IProp GF) (o : WalRPh) (md : WalMeta) (h : WalH GF) : IProp GF :=
   iprop(walHdlS γhw h ∗ ⌜h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2⌝ ∗
-    walStore (L := hG.goose_localGS) walStoreN γw (walRep h) tok ∗ ghostVar γw (1 : Qp).half o.drop.w ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRep h w ∗ X w)) tok ∗
+    ghostVar γw (1 : Qp).half o.drop.w ∗
     walHistH h (walRestartHist o.Hs) true ∗ srvWalKeep h)
 
 /-- **The restart store's instance of `bootRestartG.lens`** at the undropped closed phase `o` (`o.w` a saved WAL,
@@ -81,26 +82,28 @@ def walRestartPostH (γw γhw : GName) (tok : IProp GF) (o : WalRPh) (md : WalMe
 `0 < bootLen ≤ σ.commit`) and `walReadFacts σ`. -/
 theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
     [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
-    (γw γk γhw : GName) (tok : IProp GF) [Timeless tok]
+    (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (hX : walDropStable X) (γw γk γhw : GName) (tok : IProp GF)
+    [Timeless tok]
     (o : WalRPh) (σ : StorContents) (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat)
     (ho : o.w = .made md (c :: H) m) (hdr : o.dr = false) (hσ : walRead o.Hs = some σ) (hc : 0 < σ.commit)
     (hrf : walReadFacts σ) (hdir : a.dir = cfg.DedicatedWALDir') :
-    bootRestartG.lens (GF := GF) (hG := hG) walStoreN (walRW γw γk γhw) (walClosedRows a) (fun _ => iprop(True))
-      iprop(walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ∗ walAreaInv a) a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop
-      (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostH γw γhw tok o md)) where
-  hlent := by iintro ⟨#Hst, -⟩; iapply walStoreR_lent a γw γk γhw tok $$ Hst
+    bootRestartG.lens (GF := GF) (hG := hG) walStoreN (walRW γw γk γhw) (walClosedRowsX a X) (fun _ => iprop(True))
+      iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) tok ∗
+        walAreaInv a) a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop
+      (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostH X γw γhw tok o md)) where
+  hlent := by iintro ⟨#Hst, -⟩; iapply walStoreR_lent a X γw γk γhw tok $$ Hst
   hNk := walStoreN_sub_walAuMask
-  hrowAt := walClosedRows_at a o σ hσ hc
-  hrow := walClosedRows_unlF a o σ hdr hσ
+  hrowAt := walClosedRowsX_at a X o σ hσ hc
+  hrow := walClosedRowsX_unlF a X o σ hdr hσ
   ho := trivial
-  hdrop := walClosedRows_drop a o hdr
+  hdrop := walClosedRowsX_drop a X hX o hdr
   hPd := by iintro Hp; iexact Hp
   hnp := fun _ hd => walClosed_newestPair hd
   hstep := by
     intro w qp
     letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
     iintro Hpre
-    imod walStoreR_openStep hStep cfg a γw γk γhw tok o σ md c H m ho hσ hrf hdir w qp $$ Hpre
+    imod walStoreR_openStep hStep cfg a X γw γk γhw tok o σ md c H m ho hσ hrf hdir w qp $$ Hpre
       with ⟨Hnc, Hp, Hrest⟩
     iunfold walOpenPost at Hp
     icases Hp with ⟨%h, %σ', #HS, %hh, Hst, Hg, HH, Hkeep, Hok⟩

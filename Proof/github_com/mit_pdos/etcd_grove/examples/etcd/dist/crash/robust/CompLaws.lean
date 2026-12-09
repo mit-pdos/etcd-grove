@@ -34,6 +34,35 @@ open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 open Perennial.EtcdGrove.Robust (walRepR MemberDur DiskImage WalAbs DataAbs DataN DataG dataIdle dataCarry dataFresh
   dataBorn dataBornCertsAt)
 
+/-! ## `dataFirstKB.law`'s witness at dist's payload ((D), n2os, 2026-12-09) -/
+
+section firstKB
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **`dataFirstKB.law` at dist's payload** (its non-vacuity witness; the M5 discharge's shape): a client whose payload
+is `srvKBF kp` and whose `wal.Create` one-shot is `kp.γc` meets the law, by `srvKBF`'s case split (as
+`memberCrash.srvKBF_openLeftLaw`'s, `MemberBackendF0I.lean:99`): its two `γc`-shot branches contradict the pending token
+(`srvOpenPending_shot`), the third is `bkPreImage` on both data. -/
+theorem dataFirstKB_srvKBF (L : GooseLocalGS GF) (cl : Perennial.EtcdGrove.Robust.DataCl GF) (kp : SrvKN GF)
+    (hK : ∀ Dl Dn, cl.KBc Dl Dn =
+      (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩; bkImage.srvKBF kp Dl Dn))
+    (hc : cl.γc = kp.γc) :
+    (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩; Perennial.EtcdGrove.Robust.dataFirstKB.law cl) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+  intro Dl Dn
+  rw [hK Dl Dn, hc]
+  unfold bkImage.srvKBF
+  iintro ⟨(⟨⟨%key, #Hk⟩, -⟩ | ⟨-, (%hp | ⟨⟨%key, #Hk⟩, -⟩)⟩), Hc⟩
+  · iexfalso; iapply srvOpenPending_shot kp.γc key $$ [Hc]; iframe Hc Hk
+  · ipureintro; exact hp
+  · iexfalso; iapply srvOpenPending_shot kp.γc key $$ [Hc]; iframe Hc Hk
+
+end firstKB
+
 /-! ## `I_comp`'s laws (the `sorry`s' owners in `SCAFFOLD.md`, "I_comp") -/
 
 section laws
@@ -196,15 +225,19 @@ point 2: they stay in `memberInvR`'s not-born arm; `newRaftNode` opens it). Owne
 (proving-2's `compK`). -/
 abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (P : CompP etcdDistGF) : Prop :=
-  ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (ρ : ReqNames) (r : GName) (w : WalAbs),
+  ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (ρ : ReqNames) (r : GName) (w : WalAbs)
+    (d : DataAbs),
     N.c.dd = cfg.DataDir' → memberNmOk C.γk ρ → ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ →
-    ρ.rd.kv.au = false →
+    ρ.rd.kv.au = false → d.pend = none →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ compLeftAK n.a N.c.dd -∗ nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id -∗
+    (⊢ (⌜d.db = none ∨ ∃ D, d.db = some D ∧ Perennial.EtcdGrove.bkImage.bkPreImage D⌝ ∨
+          (letI := n.a.ext; letI := n.a.semOk; letI := n.a.has; letI := n.a.W
+           iprop(∃ i : Nat, WalFs.walNamed n.a.dir i))) -∗
+      compLeftAK n.a N.c.dd -∗ nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id -∗
       nodeVacant C.γ.cl id -∗
       ghostMapAuth r 1 (∅ : GMap Loc MemStorNamesRec) -∗
       Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw w none -∗
-      Perennial.EtcdGrove.Robust.dataCodeF N.c n.g
+      Perennial.EtcdGrove.Robust.dataCodeF N.c n.g d
       ={⊤ \ ↑memberRobustN}=∗
       ∃ γs : GName, P.srvK L N γs ∗ token (GF := etcdDistGF) γs ∗
         P.dirC L N { n with γs := γs } ρ (.fresh C.ctxs))

@@ -61,6 +61,19 @@ def walRepC (a : WalA GF) : WalAbs → IProp GF
       iprop(∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist), walFilesK a id cid i σ Hs false ∗
         walFilesH a ∗ ⌜md = walMetaEnc id cid ∧ m = Hs.length ∧ c :: H = walReadsOf Hs⌝)
 
+/-- (Area D, #92 H7, 2026-12-09; ledger "Area D") **The WAL area `a`, whose WAL directory is `dir`, holding a named
+blank WAL that may be torn**, without its crash token: the area's exclusive rows only (`walAreaBlankAK`'s body without
+`walFilesRK`). The WAL's files are `walRepC`'s `[]` arm 2 (`walFilesK … [] false ∗ walFilesH`, not clean), which holds
+the lock token and the WAL directory's half call permission. What a pending birth's crash leaves when its first `Save`
+wrote its frames and did not sync them (`wal.go:1489` at etcd `94728676f`); Go's next `bootstrap` finds it with `Exist`
+`true` and `Unsaved` `true` (a torn last record, `unsaved.go`) and discards it (`bootstrap.go:76-101`). -/
+def walAreaTornAK (a : WalA GF) (dir : GoString) : IProp GF :=
+  iprop(⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+     iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
+      Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
+      Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)))
+
 theorem walRead_nil : walRead [] = some EtcdGrove.walFresh := by
   first | rfl | simp [walRead, walLive, walFoldChkFrom]
 
@@ -68,19 +81,6 @@ theorem walImg_nil {E : Type} {I : List (WalOpG E)} (h : walImg ([] : List (WalO
   obtain ⟨j, -, hj, hI | ⟨_, _, _, hh, _⟩⟩ := h
   · simp at hj; subst hj; simpa using hI
   · simp at hh
-
-/-- **Closed files at rest are files a crash left** (`walFilesK_RT`, `walFilesRT_walFilesC`). -/
-theorem walFilesK_C (a : WalA GF) (id cid : w64) (i : Nat) (σ : StorContents) (Hs : WalHist) :
-    walFilesK a id cid i σ Hs false ∗ walFilesH a ⊢ walFilesC a id cid σ Hs true := by
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  unfold walFilesK walFilesH
-  iintro ⟨⟨%d, Hd, Hn, -, %hf⟩, Hu, Hc⟩
-  iapply walFilesRT_walFilesC
-  unfold walFilesRT
-  iexists i, d
-  iframe Hd Hn Hu Hc
-  ipureintro
-  simpa using hf
 
 /-- **The history across a crash, at the kept files' form** (`walHistH_crash` at `walFilesK`): `walHistH`'s
 `pur = 0` makes the files a crash leaves `walFilesK`'s at the new generation's incarnation `0`, synced to the prefix
@@ -286,6 +286,62 @@ theorem walRep_crash (h : WalH GF) (W' : WalFs.WalGS GF) (w : WalAbs) :
       ipureintro
       rw [e]
       exact ⟨hid, hm, hab⟩
+
+/-- (Area D) **A torn blank WAL's closed files cross a crash**: the files of `walRepC`'s `[]` arm 2 at the area `a`
+(`walFilesK … [] false`), the crash view and the new generation's code-held part `walFilesH` give that arm's content at
+the new generation's names `{a with W := W'}`, at its first incarnation (`walFilesK_crash` at the synced mark `0`: the
+empty history's prefixes are empty). -/
+theorem walFilesK_nil_crash (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMeta) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
+      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝) ∗
+      walFilesH { a with W := W' } ⊢
+      ∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK { a with W := W' } id cid i σ [] false ∗
+        walFilesH { a with W := W' } ∗ ⌜md = walMetaEnc id cid⌝ := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro ⟨Hcs, ⟨%i, %σ, %id, %cid, Hk, %hmd⟩, Hh⟩
+  iunfold walFilesK at Hk
+  icases Hk with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+  obtain ⟨⟨hH, hr, hcl, hmono, hidx, hmd', hsz, hes⟩, -, hpur⟩ := hf
+  icases walFilesK_crash a W' i d 0 id cid hmd' hsz hes hpur $$ [Hcs Hd Hsy Hn] with ⟨-, %j, %hj, Hw⟩
+  · iframe Hcs Hd Hsy Hn
+  simp only [Bool.false_eq_true, ite_false] at hH hr hcl hmono hidx
+  have ht : (walSrvHist d.H).take j = [] := by rw [hH]; exact List.take_nil
+  rw [ht]
+  have hp := And.intro hr (And.intro hcl (And.intro hmono hidx))
+  ihave Hk := Hw $$ %σ %hp
+  iexists 0, σ, id, cid
+  iframe Hk Hh
+  ipureintro; exact hmd
+
+/-- (Area D) `walFilesK_nil_crash` as `walRepC`'s `[]` arm at the new generation. -/
+theorem walRepC_torn_crash (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMeta) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
+      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝) ∗
+      walFilesH { a with W := W' } ⊢
+      walRepC { a with W := W' } (.made md [] 0) := by
+  iintro H
+  ihave H := walFilesK_nil_crash a W' md $$ H
+  simp only [walRepC]
+  isplitr
+  · ipureintro; trivial
+  iright
+  iexact H
+
+/-- (Area D) **The torn blank WAL's area rows at the new generation** (a fold): the area's exclusive rows a crash
+boot gives at the new generation's names `W'` are `walAreaTornAK` there. -/
+theorem walAreaTornAK_crash (a : WalA GF) (W' : WalFs.WalGS GF) (dir : GoString)
+    (hp : a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := W'
+     iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
+       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
+       Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)) ⊢
+      walAreaTornAK { a with W := W' } dir := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro H
+  unfold walAreaTornAK
+  isplitr
+  · ipureintro; exact hp
+  iexact H
 
 end crash
 
