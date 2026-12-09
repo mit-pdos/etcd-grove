@@ -204,6 +204,14 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   - The flip also removes a double spend at a restart. `walStoreR_handle` folded `walHandleStepK.law`'s `walHistH`
     into the born arm, while theorem A's restart chain routes the same resource to the server's `.handle` row
     (`InvCrashImage.lean:873`, `srvWalRow_filesHandle`). Under the flip, `walStoreR_handle` returns it to its caller.
+  - **Done (walarm step 2, 2026-12-09).** `walRep h`'s born arm is `walLentAt h md m ∨ closed`. The lent arm,
+    `walLentAt`, is the lent marker: `walSyncedLb … m` and `h.md = md ∧ ∃ id cid, md = walMetaEnc id cid`, with no
+    `walHistH` and no claim on the current history. `WalStore`'s docstring states finding A: while the history is lent,
+    the store's `w` keeps the value it had when it lent it. `walRep_crash` hands a lent arm back, with the crash view
+    and the next generation's tokens, as its second disjunct; `walRepR_born_crash` (`WalBornCrash.lean`) crashes it.
+    `walStoreR_handle` now returns `walHistH h (walRestartHist o.Hs) true` in its post, as does `walOpenPost`
+    (`WalRestartBootOps`), and builds the lent arm. `rnDurInvK` and theorem A's cone are unchanged: the WAL store
+    modules' importers are the robust prototype modules only (`etc/importers.py`).
 
 ## `Abs.lean` (pure): no `sorry`
 
@@ -314,7 +322,7 @@ nothing saved, which is all bootstrap does).
 Design findings: (a) above (born by crash; adopted); `Create`'s client update used to be opened only at the commit,
 after the rename's opening had returned the token, so R1's correction also moved where it is opened.
 
-## Item 6: `SlotRealize.lean` (n4): today's slot realizes the facade; `sorry`: (4) `newServer` ((2) `boot` proved, real2)
+## Item 6: `SlotRealize.lean` (n4, n4b): today's slot realizes the facade; no `sorry` ((2) `boot` real2, (4) `newServer` ns)
 
 `I_slot C cfg id KeepB KeepBc : MemberDiskI` from today's pieces:
 - `disk`: `.fresh` = `memberFirstL` less proto's rows (`slotDiskF`); `.image w` = `memberRestart` less proto's rows, at
@@ -347,16 +355,19 @@ Proved (no `sorry`, axioms `propext`/`choice`/`Quot.sound` only, over their hypo
   and `code`'s `slotDirOf` needs the arm), then `srvKeepFirst_alloc` / `srvCrashImage_splitK` + `srvKeepRestart_alloc`,
   `idKeyFact_pfxOk`, the one-shots; the masks at `⊤ \ memberRobustN` through the components' namespaces
   (`walN_sub_robustMask`, `idClusterN_sub_robustMask`), so F9 (`memberRobustN := memberGenN`, approved) was not
-  needed. `hboot` is unused (kept until the merge with `I_slot_newServer`); the marshalling from `wp_MarshalBoot` and
-  `BootFacts`' wire facts (F8's `StartOk`).
-(real2, 2026-12-09: re-proved after R1-slot (a) and R3; `etcdBootCOff_R` 107 axioms, no `sorryAx`; `etcdBootCOff_viaSlot`
-those and `sorryAx`.)
-`sorry` (statements over the hypotheses that discharge them, in their docstrings):
-- (4) `I_slot_newServer`: `lessorSlot_allocH`, `auth.namesFresh_alloc`, `hBK` (`bootPremiseDistK_of_firstK`) / `hCrashC`
-  (`crashLawFacts_dist`), `hNSF`/`hNSC`, the post into `memberBuiltLK true` (today's step past the slot's closing).
-The bridge `etcdBootCOff_viaSlot`: theorem A's statement word for word, proved by `etcdBootCOff_R` at `I_slot` and
-`I_slot_laws` over A's own hypotheses (`hcrash` from `hF0e`/`hR` as A builds it; `memberFirst_of_share_law_holds`,
-`memberGen_boot_law_holds`, `wp_MarshalBootConfChange`; `hNSF`/`hNSC`/`hBK`/`hCrashC`).
+  needed. The marshalling from `wp_MarshalBoot` and `BootFacts`' wire facts (F8's `StartOk`); `hboot` (P3's boot law)
+  dropped from `I_slot_boot`, `I_slot_laws` and the bridge (ns).
+- (4) `I_slot_newServer` (ns, C3, 2026-12-09, n4b): by `code`'s directory state (`slotDirOf`: `.fresh` at `C.ctxs`, or
+  `.crashed w`), `slotNS_fresh` / `slotNS_crashed` (`SlotNewServer.lean`, linking: it uses `MemberCrashBoot`'s
+  `lessorSlot_allocH`, `crashLawFacts_dist`): today's `member_crash_boot` NewServer step past the slot's closing,
+  transplanted onto `code`'s rows (`srvMemberDir (.gen …)`, `srvRaftLogInv`, `srvReqIds`, `kvMember` go to the arm
+  law's precondition as they are): `lessorSlot_allocH`, `auth.namesFresh_alloc`, `hBK` (`bootPremiseDistK_of_firstK`,
+  at `code`'s key `kr`) / `hCrashC` (`crashLawFacts_dist`; `srvModeOk` from `code`), `hNSF`/`hNSC`, the post into
+  `memberBuiltLK true`.
+The bridge `etcdBootCOff_viaSlot`: theorem A's statement word for word (unchanged), proved by `etcdBootCOff_R` at
+`I_slot` and `I_slot_laws` over A's own hypotheses (`hcrash` from `hF0e`/`hR` as A builds it;
+`memberFirst_of_share_law_holds`, `wp_MarshalBootConfChange`; `hNSF`/`hNSC`/`hBK`/`hCrashC`; `Hd`, `Hcls`, `Hfips`,
+`hb`, `Hp`'s `EtcdEnv`). AXIOMS_LINE
 
 Facade changes this needed (all in `Facade.lean`/`NewServerFacade.lean`/`ThmA.lean`; ThmA still sorry-free):
 - **(3) `crash` returns `∃ γm' ds'`** (was: the same `γm`). Today's boot takes a fresh registry each generation and the
