@@ -139,6 +139,57 @@ theorem auBegin_pre (W : IProp GF) (γ : MvccName) (σ₀ : MvccState) (X : IPro
   iapply (auBegin_wand γ σ₀ X) $$ Hau
   iintro HX -; iexact HX
 
+/-- **An end update's payload, weakened** (the inner update's commit; moved from the apply package's
+`KVBuild.lean`, (S), 2026-12-08, so that the lessor's `Revoke` clause can use it). -/
+theorem auEnd_wand (γ : MvccName) (σ₀ : MvccState) (pend : List mvcc.Change) (Y Y' : IProp GF) :
+    srvApi.auEnd γ σ₀ pend Y ⊢ (Y -∗ Y') -∗ srvApi.auEnd γ σ₀ pend Y' := by
+  iintro Hau Hw
+  iunfold srvApi.auEnd at Hau
+  iunfold srvApi.auEnd
+  iauintro
+  ihave Hacc := aupd_aacc $$ Hau
+  unfold atomic_acc
+  imod Hacc with Hacc
+  isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
+  icases Hacc with ⟨%x, Hx, Hcl⟩
+  imodintro
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists x
+  iframe Hx
+  isplit
+  · iintro Hx
+    icases Hcl with ⟨Hab, -⟩
+    imod Hab $$ Hx with Hau
+    imodintro
+    iframe Hau Hw
+  · iintro Hx
+    icases Hcl with ⟨-, Hco⟩
+    isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hco
+    imod Hco $$ Hx with Hin
+    imodintro
+    iauintro
+    ihave Hacc := aupd_aacc $$ Hin
+    unfold atomic_acc
+    imod Hacc with Hacc
+    isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
+    icases Hacc with ⟨%y, Hy, Hcl⟩
+    imodintro
+    isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+    iexists y
+    iframe Hy
+    isplit
+    · iintro Hy
+      icases Hcl with ⟨Hab, -⟩
+      imod Hab $$ Hy with Hin
+      imodintro
+      iframe Hin Hw
+    · iintro Hy
+      icases Hcl with ⟨-, Hco⟩
+      isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hco
+      imod Hco $$ Hy with HY
+      imodintro
+      iapply Hw $$ HY
+
 end lemmas
 
 end srvApi

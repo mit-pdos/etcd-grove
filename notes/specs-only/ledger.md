@@ -25783,6 +25783,62 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   backend's bytes relate to the raft prefix, so the relation must be minted at each commit. Coordinator-E #84,
   2026-12-08 (parts 1-3 of a5, proof-only; the frontend half, the movers' `lkStep` at axiom-reached text and `stq` ⅛,
   waits on its own entry). Part 3 (the rows) built here; parts 1-2 not, see d6 §13.12.8.
+
+## 2026-12-08 — d6 a5: `stq` ¼ → ⅛ (the apply thread's share of the KV mirror `γs.st`; the freed eighth to the server's link; branch `d6-a5b/2026-12-08`)
+
+- **Spec.** Untrusted, server-internal text; the value at which four axioms are instantiated moves, not their text.
+  Before/after:
+  - `InvApplier.lean:744`, `srvEnvOk`'s window clause: `E.stq = (1 : Qp).half.half` → `E.stq = (1 : Qp).half.half.half`;
+  - the server's `apply.AEnv` literals, `stq := (1 : Qp).half.half` → `stq := (1 : Qp).half.half.half`
+    (`NewServerR.lean:1857`, `NewServer.lean:1737` and their restatements in the same proofs);
+  - the hypotheses `hq : E.stq = (1 : Qp).half.half` → `(1 : Qp).half.half.half` of `WinTieApply.lean:58/104/145`
+    (`envAus_tie`, `kvOwn_push`, `applyKV_push`), `SnapApplyKV.lean:52`, `SnapApplyWalk.lean:710`,
+    `EtcdServer__applyEntryNormal.lean:620`.
+  - the tie's builders `au_end_tie` and `au_restore_tie` (`WinTie.lean`), which update `γs.st` and so need all of it:
+    today the store invariant's ½, the tie's ¼ (`winTieBody`) and the apply thread's ¼; after, the apply thread's ⅛
+    and the eighth the link holds (`ixLinkAt`'s `ghostVar nm.γs.st ⅛`, in `consInv … (srvLink γ γw)`).
+- **Reach.** `apply.AEnv.stq` and `wStQ` are in the meaning of four §13.7 axioms: `EtcdServer.leaseTimeToLive.wp_proof`,
+  `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`
+  (d6 §13.12.8's scan). They quantify over the environment `E` (its `stq` a field, `wStQ E.γs E.stq` read at it), so
+  the change moves the value the server instantiates them at, not what they claim: none of `apply.AEnv`, `wStQ`,
+  `envAus`, `winTieBody`/`winTieInv`/`winTieRes`, `kvStoreInvG` changes. `srvEnvOk`, the literals and the six
+  hypotheses are reached by no axiom (§13.12.7).
+- **Defect.** The link's eighth of `γs.st` (B2, `ixLinkAt`) has to come from somewhere: the store invariant's ½ and
+  the tie's ¼ are axiom-reached text (`kvStoreInvG`, `winTieBody`: option (b) would change the four axioms' deep
+  fingerprints), the apply thread's share is a field value.
+- **Evidence.** d6 §13.12.8, "Why parts 1-2 stop".
+- **Change.** As above.
+- **Decision.** coordinator-E #84, 2026-12-08: (a).
+- **Status (2026-12-08, `d6-a5b/2026-12-08`): not built.** The change alone cannot be green: `envAus_tie`'s end builder
+  at `hq : E.stq = ⅛` holds ½ + ¼ + ⅛ of `γs.st` and must update it, so it needs the link's eighth, i.e. part 2
+  (`au_end_tie` opening `consInv … (srvLink γ γw)`), and part 2 needs the entry in flight (`pending = true`) to put the
+  link in its pending disjunct, which nothing the end builder receives (`apply.envAus`, axiom-reached) can show
+  (d6 §13.12.9). The edits wait for coordinator-E's ruling on that channel.
+
+## 2026-12-08 — d6 a5 P1: the apply thread's ghost channel in `envAus` (branch `d6-a5b/2026-12-08`; coordinator-E #84, P1)
+
+- **Spec (proposed by the ruling).** Untrusted text in the meaning of four §13.7 axioms (`EtcdServer.leaseTimeToLive.wp_proof`,
+  `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`): a new
+  `apply.AEnv` field (`Fl : IProp GF := True`), taken by `envAus`' end builder beside `E.Wt w` and returned in its post
+  (`auEnd … iprop(wStQ … ∗ E.Wt w ∗ E.Fl)`), the appliers carrying it to the end builder as they carry `E.Wt`; at the
+  server the apply thread's `applyThread` half at `pending = true`, elsewhere `True`. The axioms quantify over `E`, so
+  no claim about Go changes; their deep fingerprints would move (`apply.AEnv`, `apply.envAus`).
+- **Defect it was to fix.** The bump in `au_end_tie` must put the server's link in its pending disjunct, which needs
+  `pending = true` (d6 §13.12.9, finding 2).
+- **Evidence against it** (d6 §13.12.10, findings 3 and 4). (3) The end builder runs inside the commit update the
+  applier passes to txn **as a precondition of the call** (`txn.Put.spec`: `txn.csA … ∗ txn.putAUW …`; likewise
+  `txnBeginAUW`, `delAUW`, `mvccDeleter`), over resources the applier holds at the call
+  (`applierV3backend__Put.lean:126-130`, `applierV3backend__Txn.lean:105-118`); the hook's output `Q`, where the half at
+  `pending = true` is, goes only to `csA`'s wand. So a channel can carry only what the apply thread holds before the
+  hook, and no such resource can refute the pre-hook state at the bump. (4) `Txn.End.contract`'s update
+  `|={⊤}=> P ∗ Z` is independent of the commit's `Q`, so the server's close (`writes_done`) is not ordered after the bump
+  in the logic either.
+- **Change.** None. No definition edited; the main baseline untouched (fingerprints before: `/shared/tmp/coord-03/fp-a5-before.txt`;
+  no after, nothing built).
+- **Decision.** Back to coordinator-E: (S) order the steps in txn's write specs and `Txn.End.contract` (commit update from
+  the hook's output; `End`'s update from the commit's post), then P1 as ruled; or (W) widen `ixLinkOk` to the two
+  unordered states and exclude them at quiescence by a token (P2 plus a debt state).
+- **`stq` ⅛ (the entry above)** stays not built: it lands with part 2, which this blocks.
 ## 2026-12-08: hNS H4 (4b): the first start's key and `.first false` row pin raft's arm `x` (G7, option (A)); the row holds `walNoSaveF`'s opened arm at `e ∧ blank` (Q-D: `walNoSaveF0`/`walNoSaveF1`)
 
 - **Spec.** `srvKeyF`, `walNoSaveF` (split into new `walNoSaveF0`/`walNoSaveF1`, new row form `walNoSaveR`) and
@@ -25937,3 +25993,128 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     cluster buckets in the backend's table (their callers have it).
 - **Decision.** Approved by coordinator-E (#84 7525570448) for the notifier and `Hisc`; the table premise recorded
   here for E's review with the fingerprint report.
+## 2026-12-08 — d6 (S): txn/mvcc write specs ordered: hook, commit, End (branch `d6-a5b/2026-12-08`; coordinator-E #84)
+
+- **Spec.** `txn.csA`, `txn.putAUW`/`putAU`, `txn.delAUW`/`delAU`, `txn.txnBeginAUW`/`txnBeginAU`
+  (`Proof/.../etcdserver/txn/ApiVocab.lean`); `txn.Put.spec`, `txn.Txn.specSole`, `txn.DeleteRange.spec`
+  (`Spec/.../etcdserver/txn/{Put,Txn,DeleteRange}.lean`); `lease.lessor.Revoke.spec` (`Spec/.../lease/lessor__Revoke.lean`);
+  `mvcc.api.Txn.End.contract` (`Spec/.../storage/mvcc/Api.lean`); `mvcc.api.mvccTxn_leaseDelete.law`
+  (`Spec/.../storage/mvcc/EtcdBackend.lean`, proved); the internal `mvcc.txnEndPreH`, `mvcc.txnEndXPost`
+  (`Proof/.../mvcc/Api/TxnSteps.lean`), `mvcc.metricsTxnWrite.End.spec`, `mvcc.storeTxnWrite.End.spec`,
+  `mvcc.watchableStoreTxnWrite.End.spec`. Unchanged: `mvccDeleter`, `srvApi.csContractA` (and the apply package's
+  `revokeClause` over it), `KV.Put`/`KV.DeleteRange`/`KV.Compact`/`KV.Restore` contracts. SpecPlan's counterparts:
+  not edited (they state the old order; to converge when the plan is next revised).
+- **Defect.** The specs leave the order of the hook, the commit and `End`'s `Unlock` open, so they claim less than Go
+  does: txn's write specs take the commit update as a precondition beside the critical section's closing wand
+  `Q ={⊤}=∗ P ∗ Post`, and `Txn.End.contract` takes the caller's update `|={⊤}=> P ∗ Z` independently of the commit's
+  `Q`. In Go the hook runs under the batch lock before the commit, and `End`'s `Unlock` after it
+  (`storeTxnWrite__End.lean` fires the step `Hcb` at :76/:209 before the update at :102/:233).
+- **Evidence.** `notes/etcd-dist-d6.md` §13.12.10, findings 3 (everything the end builder gets is captured before the
+  hook) and 4 (the server's close is not ordered after the bump). Sizing `/shared/tmp/coord-03/d6-S-sizing.md` §1.
+- **Change (before → after)** (§1's text):
+  - `txn.csA P f Pre Q Post := Pre ∗ hookRun P f Pre Q ∗ (Q ={⊤}=∗ P ∗ Post)` →
+    `txn.csA P f Pre Q := Pre ∗ hookRun P f Pre Q`.
+  - `putAUW γ w o L I R` → `putAUW γ w o L I P Q R`; its last conjunct
+    `winWit … -∗ commitAU γ σ₀ (putPend o σ₀) (R σ₀)` → `winWit … -∗ Q -∗ commitAU γ σ₀ (putPend o σ₀) (|={⊤}=> P ∗ R σ₀)`.
+    `delAUW γ w o I R` → `delAUW γ w o I P Q R`: `∀ ok, winWit … -∗ Q -∗ commitAU γ σ₀ (delPend o σ₀ ok) (|={⊤}=> P ∗ R σ₀ ok)`.
+    `txnBeginAUW γ w log t Qw` → `txnBeginAUW γ w log t P Q Qw`: `winWit … -∗ Q -∗ commitAU γ σ (txnChs log t) (|={⊤}=> P ∗ Qw σ)`.
+    The abbrevs `putAU`/`delAU`/`txnBeginAU` follow.
+  - `txn.Put.spec`, `txn.Txn.specSole`, `txn.DeleteRange.spec`: the binder `Post` removed; `csA P f Pre Q Post` →
+    `csA P f Pre Q`; the AUW calls take `P Q`; posts: Put `Post ∗ R σ₀` → `R σ₀`; Txn `Post ∗ ∃ σw, …` → `∃ σw, …`;
+    DeleteRange's `Post ∗` dropped.
+  - `lease.lessor.Revoke.spec`: the binder `Post` removed; `csContractA P f Pre Q Post` → `Pre ∗ mvcc.api.hookRun P f Pre Q`;
+    the begin update's payload `winWit … -∗ auEnd γ σ₀ dels Y` → `winWit … -∗ Q -∗ auEnd γ σ₀ dels (|={⊤}=> P ∗ Y)`; the
+    live arm's `Y ∗ Post ∗ …` → `Y ∗ …`.
+  - `Txn.End.contract`'s write arm `mvccBackend γ q B P ∗ (|={⊤}=> P ∗ Z) ∗ AU …` →
+    `mvccBackend γ q B P ∗ (Q -∗ |={⊤}=> P ∗ Z) ∗ AU …`; its post `mvccBackend γ q B P ∗ Q ∗ Z` → `mvccBackend γ q B P ∗ Z`.
+  - `mvccTxn_leaseDelete.law`: `(|={⊤}=> Pk ∗ Z)` → `(Q -∗ |={⊤}=> Pk ∗ Z)`; `… ∗ Q ∗ Z -∗ Ψ #()` → `… ∗ Z -∗ Ψ #()`.
+  - Internal: `txnEndPreH γ kind (Zu := True)` → `txnEndPreH γ kind (R := True) (Zu := True)`, write arm
+    `∃ P, hookP γ P ∗ (R -∗ |={⊤}=> P ∗ Zu) ∗ …`; `txnEndXPost kind G R (Zu := True)` → `txnEndXPost kind G (Zu := True)`,
+    write arm `G ∗ R ∗ Zu` → `G ∗ Zu`; `metricsTxnWrite.End.spec`'s pre `txnEndPreH γ kind Zu` → `txnEndPreH γ kind R Zu`,
+    post `txnEndXPost kind G R Zu` → `txnEndXPost kind G Zu`; `storeTxnWrite.End.spec` and
+    `watchableStoreTxnWrite.End.spec`: `(|={⊤}=> P ∗ Zu)` → `(R -∗ |={⊤}=> P ∗ Zu)`, post `G ∗ R ∗ Zu` → `G ∗ Zu`.
+  - The new forms are more general for clients: the old update `U` is `fun q => U ∗ q` with `Z := Q ∗ Z₀`; txn
+    instantiates `Q := |={⊤}=> P ∗ R σ₀`, the update the identity, `Z := R σ₀` (`txn.end_write`). The appliers fold
+    `csContractA`'s `Post` into txn's `R` (`(… ) ∗ Post`) and run its closing wand inside the commit's payload; the
+    apply package's `revokeClause_of_lessorInv` does the same with `Y ∗ Post`.
+- **Exported statements whose text changed:** `txn_runTxn` (`Proof/.../etcdserver/txn/Results.lean`: the binder `Post` gone, `csA P f Pre Q`,
+  `txnBeginAU γ log t P Q Qw`, the write arm `∃ σw, …` without `Post`). Statements unchanged in text, changed through
+  the definitions above: `mvcc_metricsTxnWrite_End_frozen` (`mvcc/Results.lean`: `metricsTxnWrite.End.specR`, its post's
+  `txnEndXPost kind G R` now `G ∗ R`, was `G ∗ R ∗ True`), mvcc's `Link.lean` `wp_End`s of `metricsTxnWrite`,
+  `storeTxnWrite`, `watchableStoreTxnWrite`, `ApiResults.lean`'s `mvccApi_metricsTxnWrite_End_wp_api`,
+  `mvccApi_watchableStoreTxnWrite_End_wp_api` (`Txn.End.contract`), `mvccApi_mvccTxn_leaseDelete_law_holds`, txn's
+  `Link.lean` `wp_Put`/`wp_Txn`/`wp_DeleteRange`, and `lease.lessor.wp_Revoke` in mvccfull's and the server's
+  `Link.lean`. No `Link`/`Results` text changed but `txn/Results.lean`.
+- **Decision.** coordinator-E #84, 2026-12-08 (implement (S) as sized).
+
+## 2026-12-08 — d6 (C): the lease's `pf` floor interface (4b) (branch `d6-C/2026-12-08`; coordinator-E #84 7518699000)
+
+- **Spec.** No Spec file. Lean-first definitions of dist/crash and etcdserver: `SrvKN` (`SrvKeep.lean`), `srvKPayEq`
+  (`FirstContractK.lean`), `srvKB`, `KeepB` (`dist/crash/BackendKeep.lean`), `memberImageRowsR`
+  (`dist/crash/BackendImage.lean`), `SrvRowsB` (`InvCrashImage.lean`), `srvKBWF`, `srvKBC` (`dist/crash/CrashImageK.lean`),
+  `srvICF` (`dist/crash/KBStep.lean`), `srvRecMode` (`dist/crash/RecPreK.lean`), `srvBeHooked`, `srvFieldsAt`,
+  `isServer` (`InvApplier.lean`), `srvFieldsAtM` (`FieldsOn.lean`), `isServerM` (`AppliedOn.lean`). None is mentioned by
+  an axiom (scan `etc/tcb-collections/d6-C-pf.txt`, no `mention` line before or after).
+- **Defect.** The lease's step 4 (`notes/lease-stage-b.md` §"One promotion per claim", r4, N1 on `lease-s5b`) needs, from
+  etcd-grove-03's side: the persisted-index floor `pf_m` (a monoNat) whose authority the backend's crash payload holds,
+  at most the stored index of each data; raised at the sync (`kbSyncI`'s output `Out D := monoNatLbOwn pf_m (idx D)`,
+  which `ForceCommit`'s `bSynced` hands out); a handle in the server's view turning `bSynced γB D` into that bound; and
+  `pf ≤ idx D` at the restart's data. None exists: `srvKB` has no such authority, `kbSyncI`'s outputs are `True`
+  (`srvKBWF_sync`, `srvRecMode`), and `bSynced` has no consumer in the server. The plan's 4b (`d6-2b-3b4-plan.md` §3)
+  adds the stored-index floor `γq` (lower bounds in the payload, the relational `srvICF`) beside it.
+- **Change (before → after)** (`idx D` abbreviates `uint.nat (metaIdxOf D)`):
+  - `SrvKN`: fields `γ … γc γi` → `γ … γc γi γq γpf` (two `GName`s: `γq` the stored-index floor, whose authority is
+    4a′'s `metaTMR` `Q`; `γpf` the persisted-index floor `pf_m`).
+  - `srvKPayEq k kp := k.γ = kp.γ ∧ … ∧ k.h.toWalA = kp.h.toWalA` → the same `∧ k.γq = kp.γq ∧ k.γpf = kp.γpf` (the
+    payload reads both, so the caller fixes them before `bootstrap`, as `γm`).
+  - `srvKB k Dl Dn := bkPayload k.γ k.ρo Dl Dn ∗ (∃ c, monoNatAuthOwn k.γm 1 c ∗ ⌜c ≤ idx Dl + 1 ∧ c ≤ idx Dn + 1⌝) ∗
+    (∃ γf f, ⌜k.νk.sd = srvSnapSd k.γd γf⌝ ∗ monoNatAuthOwn γf 1 f ∗ ⌜f ≤ idx Dl ∧ f ≤ idx Dn⌝)` → the same
+    `∗ (monoNatLbOwn k.γq (idx Dl) ∗ monoNatLbOwn k.γq (idx Dn)) ∗
+    (∃ pf, monoNatAuthOwn k.γpf 1 pf ∗ ⌜pf ≤ idx Dl ∧ pf ≤ idx Dn⌝)`.
+  - `KeepB L k := ∃ γ P W Pk IC Out gic gout γt, ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk k.i0 (srvKBF k) IC Out gic gout γt ∗
+    token γt ∗ £ 1 ∗ srvDbName k` → `∃ γ P W Pk IC gic gout γt, … cmtInvKc γ P W Pk k.i0 (srvKBF k) IC (srvOutK k) gic gout γt
+    ∗ …`, with `srvOutK k D := monoNatLbOwn k.γpf (idx D)` (new): the keep's backend synced at `D` has `pf ≥ idx D`.
+  - `memberImageRowsR k dd σ i A D m := bkImg … ∗ backend.fileHolds … ∗ (∃ c, snapRowB2 … ∗ monoNatAuthOwn k.γm 1 c)` →
+    the same `∗ (∃ pf, monoNatAuthOwn k.γpf 1 pf ∗ ⌜pf ≤ uint.nat i⌝)`: the restart's `pf ≤ idx D`, T10's output
+    (`memberBackend_phase2` from `srvKB` at `(D, D)`; `crashImage_ofR` does not carry it further, see "Left").
+  - `SrvRowsB`: fields `ρo γm γf Dn … γhw` → `… γhw γq γpf`.
+  - `srvKBWF γ ρo γm γf γr D0 Dl Dn := (srvRetired γr ∨ bkPayload γ ρo Dl Dn ∗ ⌜idx D0 ≤ idx Dl ∧ idx D0 ≤ idx Dn⌝) ∗
+    (∃ c, monoNatAuthOwn γm 1 c ∗ ⌜c ≤ idx D0 + 1⌝) ∗ (∃ f, monoNatAuthOwn γf 1 f ∗ ⌜f ≤ idx D0⌝)` →
+    `srvKBWF γ ρo γm γf γq γpf γr D0 Dl Dn := (srvRetired γr ∨ bkPayload γ ρo Dl Dn ∗ ⌜idx D0 ≤ idx Dl ∧ idx D0 ≤ idx Dn⌝ ∗
+    monoNatLbOwn γq (idx Dl) ∗ monoNatLbOwn γq (idx Dn)) ∗ (∃ c, …) ∗ (∃ f, …) ∗ monoNatLbOwn γq (idx D0) ∗
+    (∃ pf, monoNatAuthOwn γpf 1 pf)`.
+  - `srvKBC γm γf D := (∃ c, …) ∗ (∃ f, …)` → `srvKBC γm γf γq γpf D := (∃ c, …) ∗ (∃ f, …) ∗ monoNatLbOwn γq (idx D) ∗
+    (∃ pf, monoNatAuthOwn γpf 1 pf)`.
+  - `srvICF γ ρo γr D0 S := srvRetired γr ∨ □ bkImgAny γ ρo S ∗ ⌜idx D0 ≤ idx S⌝` →
+    `srvICF γ ρo γr γq D0 Dn S := srvRetired γr ∨ □ bkImgAny γ ρo S ∗ ⌜idx D0 ≤ idx S ∧ idx Dn ≤ idx S⌝ ∗
+    monoNatLbOwn γq (idx S)` (the mode's certificate `fun _ S => srvICF … D0 S` → `fun Dn S => srvICF … D0 Dn S`).
+  - `srvRecMode γ B gic gout is := .crash is (srvKBWF γ B.ρo B.γm B.γf B.γr1 B.Dn) (fun _ S => srvICF γ B.ρo B.γr1 B.Dn S)
+    (fun _ => True) …` → `.crash is (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr1 B.Dn)
+    (fun Dn S => srvICF γ B.ρo B.γr1 B.γq B.Dn Dn S) (fun D => monoNatLbOwn B.γpf (idx D)) …`.
+  - `srvBeHooked s γ ci cl E := ∃ B bh lgh gx, ⌜…⌝ ∗ … ∗ backend.isBackend B.γB …` →
+    `srvBeHooked s γ ci cl E (Pf : Data → IProp GF := fun _ => True) := ∃ B bh lgh gx, ⌜…⌝ ∗ … ∗ backend.isBackend B.γB … ∗
+    □ (∀ D, backend.bSynced B.γB D -∗ ▷ Pf D)`; `srvFieldsAt`, `srvFieldsAtM`, `isServer`, `isServerM` gain the same
+    defaulted `Pf`, passed down. Every mention is at the default (Spec files included: text unchanged).
+- **Laws proved** (new): `srvKB_step : kbStepI (srvKB k) (srvICK k)` with `srvICK k Dn S := □ bkImgAny k.γ k.ρo S ∗
+  ⌜idx Dn ≤ idx S⌝ ∗ monoNatLbOwn k.γq (idx S)`; `srvKB_sync : kbSyncI (srvKB k) (srvOutK k)`; `srvKBF_sync :
+  kbSyncI (srvKBF k) (srvOutK k)` (the boot window's data are at index 0); `srvKBWF_sync` at
+  `Out D := monoNatLbOwn γpf (idx D)` (was `True`); `srvKBWF_step` at the relational `srvICF`.
+- **Open laws whose text grows** (statements unchanged; they grow through the definitions above):
+  - `hBK` (`bootstrap.firstK.law`, through `bootstrapContractK`'s `srvKPayEq`): before, the witness agrees with `kp` on
+    `γ ρo νk.sd νk.x γd γm γc γi h.toWalA`; after, also on `γq γpf`.
+  - `hNSF`, `hNSC` (`NewServer.arm.law` at `memberKbOf … KeepB`, `memberKbcOf … KeepBc`), `hR` (`memberFirstCrashR.law`),
+    `hF0e` (`memberFirstCrashF0e.law`), all at `KeepB`/`KeepBc`: before, the open keep's commit invariant at some output
+    `Out` and the payload `srvKB` as above; after, at the output `srvOutK k` (`monoNatLbOwn k.γpf (idx D)`), with the
+    payload's two added conjuncts (the `γq` lower bounds at both data, the `γpf` authority at most both data's index).
+  - None takes `srvKBWF`, `srvKBC`, `srvICF` or `SrvRowsB` in its text (the restart slot's rows `srvKeepRF` are not yet in
+    `srvKeepAt`); the recovery lemmas over them (`srvRecLawK`, `srvRsbRecPreK`, `srvRecBundleK`) are used by no proof.
+- **Lemma premises added** (leaf lemmas, used by no proof): the `.recover` rename now takes the stored index's lower
+  bound at the snapshot's index from code, `monoNatLbOwn B.γq (idx Ds)` (`srvBkRow_renameStep(S)`, `srvRenStepLent`,
+  `srvRecLent`, `srvRsbRecPreK`, `srvRecBundleK`, `srvRecLawK` at `Dj`), and moves the payload by `srvKBWF_move` rather
+  than the step law (the rename is not a commit: the certificate's `idx Dn ≤ idx Ds` is not available there).
+- **Left.** (1) `srvKBWF`'s `pf` has no bound (see its docstring): the rows' backends give the sync output, not the
+  restart bound. (2) `pf` is not carried past `memberImageRowsR` into the crash image (`srvCrashImageAt(K)`, which
+  `srvMemberDir`'s crashed case names, so `NewServer.arm.law`'s text); the restart rows allocate a fresh `γpf`.
+  (3) `srvBeHooked`'s `Pf` is the default everywhere: a real instance needs the NewServer and applySnapshot specs to state
+  `isServer(M)` at `Pf := srvOutK k` (Spec files; the lease's step 4). (4) 4a′ (the `γq` authority in `metaTMR`) not done.
+- **Decision.** coordinator-E #84 7518699000 (cut (C)); `/shared/tmp/coord-03/d6-r2-cuts.md` §3.
