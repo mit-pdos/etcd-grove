@@ -123,6 +123,77 @@ theorem dataKeepF_rmLend (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo �
     ileft
     iexact Hdb
 
+/-- (hNS H7, step 7's F3, T4 rev. 4) **`blank := false` from code's half of `γdr`**, inside a slot open (no
+`osSharedInv`: the row's claim is code's by `γdr`): code's `hsc` has no `db`, is coherent (`HistCoh`, read by code off
+its own half) and below a committed `n'`; the row (later) at any `blank` goes to `blank = false` at the bound `max n n'`
+with a fresh `db` row at `∅`, both halves of `γdr` at `∅`. Code's `γc` refutes the row's `dbOpenF` arm. -/
+theorem dataKeepF_blankOffG (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γk γdr : GName) (jd jm js : Ino)
+    (cd cm : DirCl) (hsc : NamesH) (Dd : bbolt.Data) (n' : Nat) (E : CoPset)
+    (hcoh : HistCoh hsc js (.except [])) (hdb : hsc.cur !! go!"db" = none) (hnx : hsc.next ≤ n') :
+    ⊢ (letI := h.ext; letI := h.semOk; letI := h.has; iprop(
+      ▷ dataKeepF h dd blank false γc γo γk γdr -∗ osCommitLb n' -∗
+      ghostVar γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, hsc)) : DataSub), Dd) -∗
+      dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ={E}=∗
+      ▷ dataKeepF h dd false false γc γo γk γdr ∗
+      ghostVar γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, hsc)) : DataSub), (∅ : bbolt.Data)) ∗
+      dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT))) := by
+  try simp only []
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iintro Hrow #Hn' Hx0 Hc
+  unfold dataKeepF
+  imod later_exists_except0 $$ Hrow with ⟨%jd', Hrow⟩
+  imod later_exists_except0 $$ Hrow with ⟨%cd', Hrow⟩
+  imod later_exists_except0 $$ Hrow with ⟨%ms, Hrow⟩
+  imod later_exists_except0 $$ Hrow with ⟨%n, Hrow⟩
+  imod later_exists_except0 $$ Hrow with ⟨%Dd', Hrow⟩
+  icases Hrow with ⟨>%hp, Hcd, Hms, Hn, >Hdr, Hdb⟩
+  icases ghostVar_agree _ _ _ _ _ $$ Hx0 Hdr with %heq
+  simp only [Prod.mk.injEq] at heq
+  obtain ⟨rfl, rfl, rfl, rfl⟩ := heq
+  simp only [dataDbRow]
+  ihave Hdb := later_or.1 $$ Hdb
+  icases Hdb with (Hdb | Hop)
+  rotate_left
+  · icases Hop with ⟨-, Hop⟩
+    unfold dbOpenF
+    imod later_exists_except0 $$ Hop with ⟨%i0, Hop⟩
+    imod later_exists_except0 $$ Hop with ⟨%D, Hop⟩
+    imod later_exists_except0 $$ Hop with ⟨%KB, Hop⟩
+    icases Hop with ⟨-, -, -, -, >Hc', -⟩
+    iexfalso
+    ihave %Hv := dghostVar_valid_2 γc (none : Option SrvOpenKeyT) (DFrac.own 1) none (DFrac.own 1) $$ Hc Hc'
+    exact absurd Hv.1 (dfrac_own_one_op_invalid _)
+  imod ghostVar_update_halves ((jd, cd, (some (jm, cm, some (js, hsc)) : DataSub), (∅ : bbolt.Data))) γdr _ _
+    $$ Hx0 Hdr with ⟨Hx0, Hdr⟩
+  have hall : ∀ xe ∈ hsc.ents, xe.1 < max n n' := fun xe hxe => by
+    have := hcoh.1 xe hxe; omega
+  have hnone : ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ hsc.ents → y < max n n' → K y) →
+      hsc.valAfter js K go!"db" = none := by
+    intro K hK
+    rw [hcoh.2 K (fun xe hxe => hK xe.1 xe.2.1 xe.2.2 hxe (hall xe hxe)) _ (by simp [NameSet.Mem]), hdb]
+  imod dbKeepF_blankOff js hsc (max n n') hnone with Hdb'
+  imodintro
+  iframe Hc
+  isplitr [Hx0]
+  rotate_left
+  · iexact Hx0
+  inext
+  icases Hdb with ⟨-, -, Hk⟩
+  iexists jd, cd, some (jm, cm, some (js, hsc)), max n n', ∅
+  simp only [dataDbRow]
+  iframe Hcd Hms Hdr
+  isplitr
+  · ipureintro
+    exact ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1,
+      dataLeftH_blankOff jd cd _ n _ blank (Nat.le_max_left n n') hp.2.2.2.2⟩
+  isplitr [Hdb' Hk]
+  · rcases Nat.le_total n n' with hle | hle
+    · rw [Nat.max_eq_right hle]; iexact Hn'
+    · rw [Nat.max_eq_left hle]; iexact Hn
+  ileft
+  iframe Hdb' Hk
+  ipureintro; left; intro xe hxe _; exact hall xe hxe
+
 end row
 
 section au
@@ -193,6 +264,79 @@ theorem bootFirstK_rmAU (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) 
     imodintro
     dsimp only
     iframe Hph Hx0 Hc
+
+/-- (hNS H7, steps 7-8, plan §2.1 rows 7-8; T4 rev. 4) **After N3's unlink: `blank := false` and the WAL row lent for
+`Discard`'s first update**, in one slot open (the lend needs the row at `blank = false`, which only this open knows):
+the data row by `dataKeepF_blankOffG` (code's `γdr` half at the unlink's outcome, `db` gone and committed at `n'`), the
+WAL row by `walNoSaveR_blankOff` and then lent at code's state `(i, o)` (`walRow_lend`): code gets `γw`'s half at the
+lend, half of the token, a copy of the lend's invariant (at its own handle `kp.h`: the lend reads only the area) and half
+of the lend's state ghost `γs` at `(i, o)`. -/
+theorem srvKeepFirst_blankOffLend (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+    (kr : SrvKeepKey GF) (γph γt : GName) (kp : SrvKN GF) (hkr : ∀ k, srvKPayEq k kp → ∀ ph, kr ph k)
+    (jd jm js : Ino) (cd cm : DirCl) (hsc : NamesH) (Dd : bbolt.Data) (n' : Nat) (i : Nat) (o : Option WalDur)
+    (E : CoPset) (hE : ↑srvKeepN ⊆ E)
+    (hcoh : HistCoh hsc js (.except [])) (hdb : hsc.cur !! go!"db" = none) (hnx : hsc.next ≤ n') :
+    ⊢ srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init Kb Kbc kr γph γt
+        hG.goose_localGS -∗
+      srvKeepPh γph (1 : Qp).half (.first false false false) -∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+      ghostVar kp.γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, hsc)) : DataSub), Dd) -∗
+      dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) -∗ osCommitLb n' -∗
+      ghostVar kp.γw (1 : Qp).half (WalRowSt.own i o) ={E}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ srvKeepPh γph (1 : Qp).half (.first false false false) ∗
+      ghostVar kp.γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, hsc)) : DataSub), (∅ : bbolt.Data)) ∗
+      dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗
+      ∃ γl γs, ghostVar kp.γw (1 : Qp).half (WalRowSt.lent γl) ∗ dghostVar γl (DFrac.own (1 : Qp).half) () ∗
+        inv walLentN (walLentI kp.h γl γs) ∗ ghostVar γs (1 : Qp).half (i, o) := by
+  iintro #Hinv Hph Hnc Hx0 Hc #Hn' Hw
+  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp hkr E hE
+    $$ Hinv Hph Hnc with ⟨Hnc, Hph, %h, %blank, %hh, Hrow, Hdk, Hcl⟩
+  obtain ⟨hha, -⟩ := hh
+  have hamb := (‹HasExt fsExt›).sem_eq
+  obtain ⟨⟨ext, semOk, has, Wg, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γh, md, γhh⟩ := h
+  have hS := hamb.symm.trans has.sem_eq
+  clear hamb
+  subst hS
+  let hL : WalH GF := ⟨⟨_, semOk, has, Wg, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γh, md, γhh⟩
+  imod dataKeepF_blankOffG hL dd blank kp.γc kp.γo kp.γk kp.γdr jd jm js cd cm hsc Dd n' (E \ ↑srvKeepN)
+    hcoh hdb hnx $$ Hdk Hn' Hx0 Hc with ⟨Hdk, Hx0, Hc⟩
+  iunfold walNoSaveR at Hrow
+  simp only [Bool.false_and, Bool.false_eq_true, ite_false]
+  icases Hrow with ⟨Hdd, Hrow⟩
+  icases Hrow with (Hown | Hlent)
+  rotate_left
+  · icases Hlent with ⟨-, Hlent⟩
+    imod later_exists_except0 $$ Hlent with ⟨%γl, Hlent⟩
+    imod later_exists_except0 $$ Hlent with ⟨%γs, Hlent⟩
+    icases Hlent with ⟨-, >Hw1⟩
+    iexfalso
+    icases ghostVar_agree _ _ _ _ _ $$ Hw1 Hw with %Heq
+    cases Heq
+  imod later_exists_except0 $$ Hown with ⟨%i1, Hown⟩
+  imod later_exists_except0 $$ Hown with ⟨%o1, Hown⟩
+  icases Hown with ⟨Hf, >Hw1⟩
+  icases ghostVar_agree _ _ _ _ _ $$ Hw1 Hw with %Heq
+  cases Heq
+  ihave Hci : ▷ walLentCI hL i o $$ [Hf]
+  · inext; iapply walNoSaveF0I_CI; iexact Hf
+  icases Hci with >Hci
+  imod walRow_lend hL kp.γw i o (E \ ↑srvKeepN) $$ Hci Hw1 Hw with ⟨%γl, %γs, HF, Hw1, Hw2, Ht, #Hli, Hs⟩
+  imod Hcl $$ %false [Hdd HF Hw1] Hdk with -
+  · inext
+    iunfold walNoSaveR
+    simp only [Bool.false_and, Bool.false_eq_true, ite_false]
+    iframe Hdd
+    iright
+    isplitr
+    · ipureintro; trivial
+    iexists γl, γs
+    iframe HF Hw1
+  imodintro
+  iframe Hnc Hph Hx0 Hc
+  iexists γl, γs
+  iframe Hw2 Ht Hs
+  rw [← walLentI_toWalA (h1 := hL) hha]
+  iexact Hli
 
 end au
 
