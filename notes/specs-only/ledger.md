@@ -8,6 +8,50 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-09: hNS H7 N4 T4 rev. 3 (G-F2): the `γk` one-shot pins the `db` row's arm (decided, coordinator-E #84 7547214090)
+
+- **Spec.** `bootstrapContractK`'s pre (`FirstContractK.lean:178`), `srvMemberDir`'s `.gen`/`.fresh` arm
+  (`MemberDir.lean:169`), `dataDbRow`/`dataKeepF`/`srvKeepAt`/`srvFirstPend` (`SrvKeep.lean`), `srvKeepFirst_eArm`
+  (`SrvKeepCreateEnd.lean`), and dist's slot allocation (`MemberCrashBoot.lean:368`, `MemberSlotAlloc.lean`).
+- **Defect (G-F2).** After the crash-mode open's commit point, the `e` flip (`srvKeepFirst_flipE`) has to read the row's
+  `db` arm as `dbOpenF`. But `dataDbRow false`'s two arms (`dbKeepF`, `dbOpenF`) carry no pin that code can refute the
+  first with. Before the commit, code's `γc own 1` excludes `dbOpenF`. After it, `γc` and `token γt` are in the row,
+  and code holds only persistent records (`cmtInvKc`, `bkRecAt`), `kp.γk own 1 none` and its `osNames` halves. None of
+  these excludes `dbKeepF`, whose `γk` is existential. T4 rev. 2 assumed the flip takes the token from `dbOpenF`
+  without refuting the other arm.
+- **(A), a proof-only refutation, is infeasible** (n4b, `logs/h7/n4b/composition-draft.md` §5.1):
+  - The chain of what bbolt holds on `i0`: `recInv` (`storage/backend/InvNew.lean:201-205`) → `cmtBodyK`
+    (`InvBackend.lean:2300-2305`) → `dbCrashKeep` (`CrashLaws.lean:65`) → `bbolt.boltCrashRec`.
+  - `boltCrashRec` is `@[no_expose]` in bbolt's API module (`Spec/go_etcd_io/bbolt/ApiCrash.lean:66`;
+    `etc/api/bbolt.txt:21,36`). Under it: private `cRecDef` (`:53-56`) → `csInvIR` (`Proof/os/CrashStIR.lean:40-52`),
+    whose open arm holds `invResS (some (i0, s))`.
+  - The `dbKeepF` arm (`DbKeep.lean:96-99`) holds `invResS (i0, s')` too. `invResS` is `osMeta i0 ½` (idle) plus bytes
+    (`Proof/os/CrashSt.lean:496-505`), and `½ + ½` is valid, so the two do not conflict.
+  - A contradiction needs the row's `thrResS`, which `dbKeepF`'s lent disjunct (`∨ True`, `:99`) lacks.
+    `cmtBodyK`'s `recClosed ∗ token γt` arm (`:2305`) holds nothing on `i0` at all.
+  - Even the non-lent case needs a new law out of bbolt's sealed API.
+- **Change (B), the texts:**
+  1. `FirstContractK.lean:178`: `dghostVar kp.γk (DFrac.own 1) (none : Option Fs.Ino) ∗` →
+     `dghostVar kp.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗` (code's half).
+  2. `MemberDir.lean:169`: the same `own 1` → `own (1 : Qp).half`.
+  3. `dataDbRow (e) (ms) (n) (blank) (γc γo γk : GName)`: the `false, some (_, _, some (js, hs))` arm becomes
+     `(⌜dbDurOk js hs n blank⌝ ∗ dbKeepF … js hs n blank ∗ dghostVar γk (DFrac.own (1 : Qp).half) (none : Option Ino)) ∨
+     (⌜blank = false⌝ ∗ dbOpenF js hs n γc γo)`.
+  4. `dataKeepF h dd blank e (γc γo γk : GName)`, passing `γk` to `dataDbRow`.
+  5. `srvKeepAt .first`: `(∃ γc γo γk : GName, ⌜∀ k ph, kr ph k → k.γc = γc ∧ k.γo = γo ∧ k.γk = γk⌝ ∗
+     dataKeepF h dd (blank || e) e γc γo γk)`.
+  6. `srvFirstPend`: `dataKeepF k.h dd true true k.γc k.γo k.γk`.
+  7. `srvKeepFirst_eArm` takes `dghostVar kp.γk DFrac.discard (some k.i0)` in place of `dghostVar kp.γk (DFrac.own 1)
+     none`. The shot moves to the open's commit (step 10), which joins code's half with the row's.
+  8. dist: `γbk`'s allocation is split. One half goes into the row (`srvKeepFirst_alloc`), the other to `srvMemberDir`.
+- **Proof.** At the open's commit (inside `newFileM`'s `osAUnc`), code takes the row's `dbKeepF` arm, joins `γk`'s
+  halves, shoots it at `i0` and closes the row at `dbOpenF`. At the flip, code's discarded shot refutes the `dbKeepF`
+  arm (own ½ `none` against discard `some i0`).
+- **Reach.** `srvKeepAt`, `dataKeepF`, `dataDbRow`, `bootstrapContractK`, `srvMemberDir`: theorem A, `clusterStartDCC`
+  and `bootstrap.firstK.law` only. No TLR, no axiom (walker, H7 f53a637cfc, `logs/h7/n4b/walk16.log`; re-run on the
+  edit). Expected fingerprints: none move (exactly the 37 of `notes/n3/h7-moved-axioms.md`).
+- **Decision.** Approved as T4 rev. 3 (coordinator-E #84 7547214090).
+
 ## 2026-12-09: hNS H7 (p): `bootstrapContractK`'s WAL area is the witness's, `wal.bootResLeftKA kp.h.toWalA cfg` (decided, coordinator-E #84 7542353326, option (A))
 
 - **Spec.** `bootstrapContractK` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/FirstContractK.lean:146`), theorem A's
