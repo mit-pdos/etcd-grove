@@ -897,6 +897,15 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
     `walRepR_born_crash` (the callback `rnDurK_crash.law` takes, at `walBornC`) and `walRepR_closed_crash` (crash view as
     premise, until (A)) in `WalBornCrash.lean`, which `CompCrash` imports. `compCrash_walOpen` (proved: the open arm at
     the run's handle, `walHdl_PS`/`walHdl_SS`, then `walRep_crash`'s two cases) is `walRep_crash`'s witness.
+  - (later, 2026-12-09) Plan lemmas 2 and 4 proved in `CompCrash.lean`, no `sorry`: `compCrash_tree` (the WAL area's
+    and tree's crash from `srvWalKeep h` via `memberWal_crashBoot`, the snapshot directory's claim left whole for
+    `dataSnapNew`, `Js` = the boot rest without `J`, `snapDirKept` from the body's spine), `dataBodyAt_spine` and
+    `compCrash_data` (`dataBody_crash` at three credits): the non-vacuity witness of n2os's reshaped `dataBodyCrashAt`
+    for a member past its first open (`ph ∉ {first, opened}`). Open: (a) for `.first`/`.opened` the body holds no
+    durable spine, so no caller can give `snapDirKept` (nor, before `member/snap` exists, anything it claims); (b) the
+    pure geometry `compCrash_tree` takes (`c.dd ≠ h.r`, `(h.r, h.jr) ∈ h.R`, `InArea h.r h.dir "wal"`, `snapDirOf`'s
+    `joinPath` form, `PathFits` of the snapshot files, `theFs = some`, `h.ext = Sf`, the receipt and encoding bounds)
+    has no source in `compKeep` yet.
 - **`dataBodyCrashAt` reshaped (n2os with H7-crashbody, 2026-12-09).** The crash handler cannot give both `Js`'s whole
   claims on `jd`/`jm` and `dataSnapNew`'s `snapDirOwnRaw`, whose path owns `jd`'s `.only [member]` and `jm`'s
   `.only [snap]` (`NamesCoh.disj`). Now `dataSnapNew`'s directory arm is the directory's whole claim and `dataSnapOwnJ`
