@@ -88,7 +88,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
   imod token_alloc (GF := etcdDistGF) with ⟨%γh, Htkh⟩
   imod token_alloc (GF := etcdDistGF) with ⟨%γb, Htkb⟩
   imod inv_alloc Robust.memberRobustN ⊤ (iprop(Robust.memberGenR I (memberClD c d boot) ⟨fl, lctx, nh, gs, th, cr⟩ ∨
-    (£ 1 ∗ token (GF := etcdDistGF) γb ∗ ∃ γm : GName, I.keep γm ⟨fl, lctx, nh, gs, th, cr⟩) ∨
+    (£ Robust.crashCredits ∗ token (GF := etcdDistGF) γb ∗ ∃ γm : GName, I.keep γm ⟨fl, lctx, nh, gs, th, cr⟩) ∨
     (crashed (hC := cr) ∗ token (GF := etcdDistGF) γh))) $$ [Hg] with #Hslot
   · inext; ileft; iunfold Robust.memberGenR; iframe Hcf Hg
   imodintro
@@ -106,13 +106,13 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
     · iframe
     wp_bind (deploymentLit d)
     -- (P4-21, B4R-10) the literal's six later credits, for the generation slot's opening at `NewServer`
-    iapply wp_deploymentLit_lc
+    iapply wp_deploymentLit_lc10
     iintro %v #Hrepr Hlc4
     -- what `MainLogger`'s run takes of the generation: its address facts, the cluster's facts, the generation slot
     let Rg : IProp etcdDistGF := iprop(memberDistFacts (GF := etcdDistGF) c d boot i ∗
       memberCrash.memberClusterFacts (GF := etcdDistGF) (memberClD c d boot) ∗
       Robust.memberGenSlotR I (memberClD c d boot) γh γb ⟨fl, lctx, nh, gs, th, cr⟩ ∗
-      token (GF := etcdDistGF) γb ∗ £ 6)
+      token (GF := etcdDistGF) γb ∗ £ 10)
     have hML : ∀ (lg : Loc) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config), d.WellFormed →
         {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
             zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗ Rg }}
@@ -202,11 +202,11 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
         iunfold Robust.memberGenSlotR at Hslot'
         iinv Hslot' with Hs Hclose
         icases Hs with (Hg | ⟨-, Htkb2, -⟩ | ⟨Hcr, -⟩)
-        · icases (lc_split (n := 5) (m := 1)).1 $$ Hlc4 with ⟨Hlc5, Hl1⟩
+        · icases (lc_split (n := 9) (m := 1)).1 $$ Hlc4 with ⟨Hlc5, Hl1⟩
           imod lc_fupd_elim_later (E := ⊤ \ ↑Robust.memberRobustN) $$ Hl1 Hg with Hg
           iunfold Robust.memberGenR at Hg
           icases Hg with ⟨-, %γm, %ds, Hd, Hp⟩
-          icases (lc_split (n := 4) (m := 1)).1 $$ Hlc5 with ⟨Hlc4', Hl1'⟩
+          icases (lc_split (n := 4) (m := 5)).1 $$ Hlc5 with ⟨Hlc4', Hl1'⟩
           ihave #Hpp : isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto $$ []
           · iPkgInit
           imod (hLaws.boot ⟨fl, lctx, nh, gs, th, cr⟩ γm ds) $$ Hpp Hcfe [] Hd Hp Hlc4' Hnc with ⟨Hnc, Hcode, Hkeep⟩
@@ -300,10 +300,14 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
     · iexact Hdf
   · -- booted: the slot's credit strips the later, then (3) with the handler's credit
     imod Hl1 with Hl1
+    -- (F10) the slot's deposit: one strips the later, four go to (3) with the handler's credit
+    icases (lc_split (n := 1) (m := 4)).1 $$ Hl1 with ⟨Hl1, Hl4⟩
     imod lc_fupd_elim_later (E := ⊤ \ ↑Robust.memberRobustN) $$ Hl1 Hb with Hb
     icases Hb with ⟨%γm, Hk⟩
     imod Hclose $$ [Htkh] with -
     · inext; iright; iright; iframe Hcr Htkh
+    ihave Hlc : £ Robust.crashCredits $$ [Hlc Hl4]
+    · iapply (lc_split (n := 1) (m := 4)).2; iframe
     imod (hCR ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γm rfl rfl) $$
       Hk Hlc Hcr Hrest Hic Hosi with ⟨%γm', %ds', Hd', Hp'⟩
     imodintro

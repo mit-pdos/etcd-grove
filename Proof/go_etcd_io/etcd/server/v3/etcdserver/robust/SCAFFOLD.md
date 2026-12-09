@@ -117,6 +117,24 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   today (`spec`/`specCase`, `specG`, `specGAt`, `specGAtA`, `specR`, `specRAt`, `specC`, `specG_dist`) are deleted or
   kept only as derived corollaries, and no new form goes in between. The caller checklist (one box per file) and any
   form that cannot move, with its reason: pending (f2n7, read-only survey).
+- **F10, approved by the coordinator and ratified by E (#84, 2026-12-09): (3) crash's pre gives `£ crashCredits` = 5,
+  was `£ 1`.**
+  - The demand is 5, the born case's: `dataBody_crash` 3, `rnDurK_crash.law` 1, and opening `memberInvR` 1. `k` is
+    defined once, as `Facade.crashCredits`.
+  - The adequacy's crash step gives £1 (`CrashBootWpGT`). Theorem A′'s proof deposits the rest in the generation
+    slot's booted arm (`memberGenSlotR`: `£ crashCredits ∗ token γb ∗ keep`) at the `NewServer` step.
+  - The deposit comes from the deployment literal's **proved** supply: `wp_deploymentLit_lc10` (`DeploymentLit.lean`)
+    gives £10 for **every** `d`, from pure steps of the literal's fixed structure, not of its slices.
+    `wp_deploymentLit_lc` (£6) is now its corollary.
+  - The split is 1 (strips `memberGen`'s later) + 4 (2) `boot` + 5 the slot. The guard `crashCredits_supply :
+    5 + crashCredits = 10 := rfl` fails if the demand changes without the supply following.
+  - At the crash, the slot's £5 is 1 (strips the slot's later) + 4. With the handler's £1 that makes `£ crashCredits`
+    for (3).
+  - `I_slot_crash` drops the 4 extra.
+  - (5) restCrash is unchanged.
+  - Axioms unchanged: `etcdBootCOff_R` 107, `etcdBootOnly_R` 27, `etcdBootCOff_viaSlot` 107 + C3's `sorryAx`.
+  - Theorem A's statement is untouched. The edits are in `DeploymentLit` (a new lemma), `Facade`, `NewServerFacade`,
+    `ThmA`, `BootOnlyRobust` and `SlotRealize`.
 - **Decision (d), approved by the coordinator (2026-12-09):** an image's rows are not in `memberInvR`'s born arm. The
   plan's `memberInv.imageFacts` had the same flaw. The rows are persistent, but they are about the crash's outcome
   (`D′`, `σ′`, `S′`) and the crashed generation's names (`ρo`, `γm`), not the birth's. They come per resource:

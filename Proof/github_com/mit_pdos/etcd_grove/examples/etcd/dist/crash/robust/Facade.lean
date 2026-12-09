@@ -97,6 +97,17 @@ abbrev MemberDiskI.boot.law (I : MemberDiskI GF) (C : MemberCl) (id : w64) : Pro
 section crash
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 
+/-- **(F10, #92 2026-12-09) The crash law's later credits**: the adequacy's crash step gives one (`CrashBootWpGT`), and
+theorem A''s proof deposits four more in the generation slot's booted arm at the `NewServer` step, from the deployment
+literal's pure steps (`wp_deploymentLit_lc10`); the components' crash needs five (the data handles' three,
+`dataBody_crash`; raft's durable invariant's one, `rnDurK_crash.law`; the member invariant's one). -/
+abbrev crashCredits : Nat := 5
+
+/-- (F10) The supply's guard: the deployment literal's ten credits (`wp_deploymentLit_lc10`, proved for every
+deployment) cover the boot's five (one strips `memberGen`'s later, four for (2) `boot`) and the slot's deposit
+`crashCredits`. A change to the demand is the one edit above; this fails until the literal's supply follows. -/
+theorem crashCredits_supply : 5 + crashCredits = 10 := rfl
+
 /-- **(3) crash**: a running generation's keep, a later credit, its `crashed`, the file extension's crash rest at
 the crash premise `Q`, the issue record's crash start and the next generation's file invariant give the member's disk
 at rest in the next generation, at some abstract state, with its protocol state, at some ghost name (`γm'`: today's
@@ -126,7 +137,7 @@ abbrev MemberDiskI.crash.law (I : MemberDiskI GF) (Q : Fs.OsState → Fs.OsState
   ∀ (L L' : GooseLocalGS GF) (V' : Fs.Hist) (γm : GName),
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
     letI : HeapGS .hasLC GF := ⟨G, L⟩;
-    (⊢ I.keep γm L -∗ £ 1 -∗ crashed (hC := L.goose_crashGS) -∗
+    (⊢ I.keep γm L -∗ £ crashCredits -∗ crashed (hC := L.goose_crashGS) -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
       Fs.osInv (L := L') ={⊤}=∗

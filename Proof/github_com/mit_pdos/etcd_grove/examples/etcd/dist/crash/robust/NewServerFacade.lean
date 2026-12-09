@@ -61,7 +61,7 @@ the crash handler opens it with its token `γh` and `crashed`, and leaves both. 
 def memberGenSlotR (I : MemberDiskI GF) (C : MemberCl) (γh γb : GName) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   inv memberRobustN iprop(memberGenR I C L ∨
-    (£ 1 ∗ token (GF := GF) γb ∗ ∃ γm : GName, I.keep γm L) ∨
+    (£ crashCredits ∗ token (GF := GF) γb ∗ ∃ γm : GName, I.keep γm L) ∨
     (crashed (hC := L.goose_crashGS) ∗ token (GF := GF) γh))
 
 end defs
