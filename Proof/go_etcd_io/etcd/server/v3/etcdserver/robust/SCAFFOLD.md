@@ -115,8 +115,29 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   `NewServer.spec` over the components is the only spec, and `specCaseComp` is its case form. Every caller uses it:
   dist, restart(N), auth, leaseN, putgetN, txnlinfaultsN, the k8s starts and `etcdstart`'s `Alloc*`. The 9 forms of
   today (`spec`/`specCase`, `specG`, `specGAt`, `specGAtA`, `specR`, `specRAt`, `specC`, `specG_dist`) are deleted or
-  kept only as derived corollaries, and no new form goes in between. The caller checklist (one box per file) and any
-  form that cannot move, with its reason: pending (f2n7, read-only survey).
+  kept only as derived corollaries, and no new form goes in between.
+  - **The caller checklist** is `NEWSERVER-CALLERS.md`, beside this file (f2n7, read-only, at `2fca7d3a12`). It has 26
+    Lean files (25 without SpecPlan) and the Link list, one box each.
+  - restartN, leaseN, putgetN, txnlinfaultsN and the k8s starts reach `NewServer` only through `etcdstart`'s
+    `newServerMode`, so porting that file moves them all.
+  - **Forms that cannot move as stated:**
+    - `specGAtA`, `specGAt`, `specG`, `specG_dist`: their post is the first start's `srvBuiltG ∗ srvBuildGap` at
+      `at₀ = 0` with `lease.srvInv`, while `specCase` gives `srvBuiltS` (`at₀` existential) with `srvInvAt`; the
+      conversions go one way. `GAtA` stays as the core lemma behind `wp_proof_fresh`. `G`, `GAt` and `G_dist` can go
+      once their callers consume `specCase (solo, fresh)`.
+    - `specRAt`: its pre takes only `bootstrapAtR`, weaker than `specCase`'s contract, so it is strictly stronger. It
+      stays as the core lemma behind `wp_proof_stopped`, made internal.
+  - **Movable:** `specR` is a corollary of `specCase (solo, stopped)`. `specC` has no user and can be deleted.
+  - **`specCaseComp`** is not a corollary of `NewServer.spec`. Its route is a custody constructor
+    (`SrvCustody.comp K`), so that it becomes `specCase (.comp K) ds`.
+  - **Needs a ruling before anyone touches it:** theorem A (`EtcdBootCOff` :91/:98) and `clusterStartDCC`
+    (`ClusterStartCC` :134/:139) name `NewServer.arm.law` (that is, `specCase`) at `.gen`. Retiring `.gen`, or
+    switching `hNSF`/`hNSC` to the component custody, changes theorem A's statement.
+- **M5 item: `compSrvCrash.law` stays a hypothesis of `I_comp_laws`** until `specCaseComp (compK)` is proved (M5/F-C1;
+  proving-2's P-C2 rev. 2).
+- **M5 item: the first `Save` establishes phaseOk's pending `D ≠ ∅`.** n2os's 2′, pending only. This is the
+  server-side proof's obligation, from mvcc.New's and NewAuthStore's `ForceCommit` before raft.go:276, beside
+  `compKBRows.law`. The other producer is `I_comp_first`'s boot path.
 - **F10, approved by the coordinator and ratified by E (#84, 2026-12-09): (3) crash's pre gives `£ crashCredits` = 5,
   was `£ 1`.**
   - The demand is 5, the born case's: `dataBody_crash` 3, `rnDurK_crash.law` 1, and opening `memberInvR` 1. `k` is
