@@ -1177,3 +1177,11 @@ Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
   `specRestartAtM` quantifies), and the store's closed rows give no `□ (walTornI … -∗ False)` (a crash can tear).
   For the lead: CORE's `bootFwL` must pin (as `bootFwLP`), and the store instance needs `nt = false` with the torn law
   (as B4-R's `CrashContractK`) or a not-torn fact in `walClosedK`.
+- (round 2b, 4e7282dfbc; lead's decision (1)) `bootFwL` (`BootRestartG.lean`, now WAL3's) pins the lens's `a id cid σ
+  Hs`; `bootFwLP` is gone. `lens_storeR` takes a persistent extra `Sx` in `Sl`. `bootRestartS.backend.law` is at the
+  pinned form with `Sl := store ∗ walAreaInv a ∗ walNotTorn a o.iw`, and is proved by `bootRestartS.backend_of` (the
+  callee laws are hypotheses). **Open gap:** `bootRestartS`'s pre takes `walNotTorn a o.iw`, which no store gives.
+  Torn files are reachable in the model (`notes/axiom-review/w1-typebytes-design.md` §29, §3). From them `bootstrap`
+  `Fatal`s: `ReadAll` fails at the `Type`-0 record, as `bootstrapWALFromSnapshot.specTorn` shows (proved). So the
+  `nt = false` route needs only two things: a lent `tornLaw` (`?` law) for `Tk := snapSaved`, and `tornTail.law` at
+  the store, which is the lent `specTorn` and should be provable.
