@@ -29873,3 +29873,21 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   too. `CacheOp.spec`/`Node.specSvc` take both when `CacheOp`'s proof needs them (not yet).
 - **Axioms.** None. **Decision.** Within coordinator-E's kind-11 permission (#90 7544910426 item 2) and ruling
   7551496298; no `TopLevelRobustness` statement or axiom touched.
+
+## 2026-12-09: `guaranteed.spec` states the deadline's monotonic reading (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `guaranteed.spec` (`Spec/.../leasetiming/guaranteed.lean`): its post also says, at `ok`, that a `t0`
+  carrying a monotonic reading, whose wall clock stays in Go's window after the deadline's seconds and whose reading
+  does not wrap (`uint.Z t0.wallSec + sint.Z ttl * 777777000 / 10⁹ + 1 ≤ 2^33 − 1`, `sint.Z t0.ext' + sint.Z ttl *
+  777777000 < 2^63`), gives a deadline `d` carrying one, at `sint.Z d.ext' = sint.Z t0.ext' + sint.Z ttl * 777777000`
+  (`ttl·10⁹ − ttl·10⁹/10⁶·marginPpm`, `marginPpm = 222223`, without overflow for `ttl ≤ MaxLeaseTTL`).
+- **Defect.** The post said only `ok`'s range and `d = t0` when not `ok` (Perennial's `time.Time.Add.spec` says no more
+  of `Add`'s result). The cache's `get` keeps `d` as an owned entry's deadline and must show `deadlineOk a d X` against
+  the grant's promise `X = promiseUntil τ0 ttl` (`CacheDefs.lean`): that needs `d`'s reading from `t0`'s.
+- **Evidence.** The spec's own docstring (it named this as stage B's item 2); `cache.get`'s proof plan
+  (`notes/lease-timing-scw-proof.md`, Phase 5, "Session 10"). Margin: `0.777777 ≤ 0.9/1.1`.
+- **Change.** As in Spec; the proof takes `time.Time.Add.monoSpec` (`Spec/time/Time__AddMono.lean`, proved:
+  `Proof/time/AddMonoInterim.lean`) in place of `time.Time.Add.spec`. `guaranteed` is not linked yet (the cache's `Node`
+  is not), so no `Link` changes.
+- **Axioms.** None. **Decision.** Within coordinator-E's kind-11 permission (#90 7544910426 item 2); no
+  `TopLevelRobustness` statement or axiom touched.
