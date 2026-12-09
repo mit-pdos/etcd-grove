@@ -30611,3 +30611,20 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
   - **Callers:** a caller with no half (`updateLeadership`'s, `LessorOk`'s) passes `none` and is unchanged.
   - **Decision:** taken (r32; §2.1's planned form).
 
+
+## 2026-12-09 — #90 the swap (r33): `Lease.refreshKeepLater.spec` gains `refresh`'s S3 posts at `extend = 0`
+
+- **Spec:** `lease.Lease.refreshKeepLater.spec`, post (over the new reading's time `n`, stored or not; `tt` the TTL
+  added, `if 0 < r then r else t`):
+  - before: `… ∗ ⌜n.hasMono → n.ext' = a.mono − a.s + W64 (ttlDurationZ tt)⌝`
+  - after: that, and under `ClockStepSat ReadingCond`: (1) `n.hasMono → n.ext' + a.s = a.mono + ttlDurationZ tt ∧
+    ttlDurationZ tt < maxI64` (the sum exact, not saturated); (2) `0 ≤ tt ≤ 946080000 → n.hasMono` (in the cap it
+    keeps the reading); (3) `0 ≤ tt → xv n ≠ xv zero` (not `forever`); (4) `0 ≤ tt → ¬ n.hasMono → a.mono − a.s +
+    ttlDurationZ tt < 2^63 → 59453308800 + 2^33 ≤ n.ext'` (the wall strip).
+- **Defect:** `Renew`'s append (`lessorTimeMuT_renew`) needs the new record's facts under S3 (`hw`, `hlater`,
+  `hstrip`): the spec had only the `ext'` equation, so the tie could not be kept (note r32 (4)).
+- **Evidence:** `refreshKeepLater` computes `n` exactly as `refresh(0)` does (`Now().Add(ttlDuration(rem))`); the
+  posts are `Lease.refresh.spec`'s r20/r23 and 2026-12-09 posts with `extend = 0`.
+- **Change:** proved as `refresh`'s (the integer lemmas moved to the defs module `RefreshArith.lean`, names
+  unchanged); the read now runs at `startNano`'s reading's bound (`time.isPkgInit_startNano`), as `refresh`'s.
+- **Decision:** taken (coordinator, r32 (4)'s decision, #90).
