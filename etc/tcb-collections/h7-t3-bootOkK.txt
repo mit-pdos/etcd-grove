@@ -11,3 +11,11 @@ nomention bootOkK
 nomention srvRestartDirsQ
 nomention snapDirOwnQ
 nomention snapFreeAllQ
+# The reach recorded at H7 352b9d15d6 (coordinator-E's option (a), 2026-12-09; the boot axioms reach `bootOkK` and
+# `dataHalfK` through the unfolded match, as above; an axiom newly reaching one of these names fails the check):
+mention bootstrap.wp_proofOne bootOkK
+mention bootstrap.wp_proofOne dataHalfK
+mention bootstrap.wp_proofUnserved bootOkK
+mention bootstrap.wp_proofUnserved dataHalfK
+mention bootstrap.wp_proof_dist bootOkK
+mention bootstrap.wp_proof_dist dataHalfK
