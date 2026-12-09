@@ -799,3 +799,13 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
   carry it. `dataDbLeftAt`'s `blank` arm holds `fileHoldsMDurS` (was `fileHoldsMDur`): `dbKeepF_crashD` and the
   `opened`/`moved` crashes give it (`fileHoldsMDurC_S`). `dataBirthCrash` (DataCrash.lean, proved: `dataBirthCrash.law`'s
   discharge, premise `phaseOk (.pending md) b`, no `bornCerts`) and its helper `osSpineDur_settled_cons`.
+- **I_comp_crash's body, started (H7-crashbody, branch `robust-scaffold-crashbody/2026-12-09`; plan
+  `logs/m0/crashbody-plan.md`).** `dataBirthCrash.law` and `hDB` are gone from `CompLaws.lean` (n2os's proved
+  `dataBirthCrash` is imported). New defs module `CompCrash.lean` (between RestartComp and CompLaws), no `sorry`:
+  `compCrash_open` (plan lemma 1: `memberInvR` opened at one credit, the WAL and data stores at their tokens, all closed at
+  their crashed arms; out: `compMemOut`, the store's `walRepR ∗ compWalLife`, the data body and `dataH`, `P.srvK` with its
+  token) and `compCrash_life` (the member's arm against `compWalLife`: not born with both `walFresh` halves at
+  `w.fresh?`, or born with `w.born`). `I_comp_crash` stays `sorry`: its assembly needs the law decisions listed in the
+  helper's report (arm (i) of `compSrvCrash.law` names no handle, arm (iii) is not refutable for a born member, no law
+  gives `P.walA` at the next generation). The two allowed named sorries (`walRepR_born_crash`, `walRepR_closed_crash`)
+  are not introduced yet.

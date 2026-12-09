@@ -128,6 +128,70 @@ theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
 
 end open_
 
+section life
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **The member's lifecycle against the WAL store's** (the case split of plan lemma 5): the member invariant's arm and
+the store's lifecycle half `compWalLife` agree. Not born: both halves of `walFresh` at the store's phase `w.fresh?`,
+the member's data half, its pending certificates and the not-born protocol state. Born: the store's `w` born, and the
+persistent exports. (The mixed cases are refuted by `walFresh_saved`.) -/
+theorem compCrash_life (C : MemberCl) (id : w64) (N : CompN) (P : CompP GF) (w : WalAbs) :
+    compMemOut (compX (GF := GF) C id N.c) P.cl.C N.γwf N.c.γf ∗ compWalLife N.γwf w ⊢
+      (∃ (k : WalFresh) (b : DbFresh), ⌜w.fresh? = some k ∧ phaseOk P.cl.C k b⌝ ∗
+          Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
+          Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗ dataFresh N.c.γf (1 : Qp).half b ∗
+          pendingCerts (compX C id N.c) N.γwf N.c.γf k ∗ (compX C id N.c).unborn) ∨
+        (∃ md, ⌜w.born⌝ ∗ walSaved N.γwf md ∗ dataBorn N.c.γf) := by
+  unfold compMemOut compWalLife compX
+  dsimp only
+  iintro ⟨Hm, Hl⟩
+  icases Hm with (⟨%k, %b, Hf1, Hd, %hk, Hpc, Hu⟩ | ⟨%md, Hs, Hb⟩)
+  · icases Hl with (⟨%k', %hk', Hf2⟩ | ⟨%md, %hb, #Hs⟩)
+    · ihave Hf1 : Perennial.EtcdGrove.Robust.walFresh (GF := GF) N.γwf (1 : Qp).half k $$ [Hf1]
+      · iexact Hf1
+      ihave %he := Perennial.EtcdGrove.Robust.walFresh_agree N.γwf k k' $$ [Hf1 Hf2]
+      · isplitl [Hf1]
+        · iexact Hf1
+        · iexact Hf2
+      · subst he
+        ileft
+        iexists k, b
+        isplitr
+        · ipureintro; exact ⟨hk', hk⟩
+        isplitl [Hf1]
+        · iexact Hf1
+        isplitl [Hf2]
+        · iexact Hf2
+        isplitl [Hd]
+        · iexact Hd
+        isplitl [Hpc]
+        · iexact Hpc
+        iexact Hu
+    · iexfalso
+      iapply Perennial.EtcdGrove.Robust.walFresh_saved N.γwf (1 : Qp).half k md
+      isplitl [Hf1]
+      · iexact Hf1
+      · iexact Hs
+  · icases Hl with (⟨%k', %hk', Hf2⟩ | ⟨%md', %hb, -⟩)
+    · iexfalso
+      iapply Perennial.EtcdGrove.Robust.walFresh_saved N.γwf (1 : Qp).half k' md
+      isplitl [Hf2]
+      · iexact Hf2
+      · iexact Hs
+    · iright
+      iexists md
+      isplitr
+      · ipureintro; exact hb
+      isplitl [Hs]
+      · iexact Hs
+      · iexact Hb
+
+end life
+
 end Robust
 end etcd_dist
 end EtcdGrove
