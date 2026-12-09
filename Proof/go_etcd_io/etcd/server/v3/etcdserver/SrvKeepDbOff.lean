@@ -526,8 +526,9 @@ theorem dataKeepF_dbRemoved (h : WalH GF) (dd : GoString) (γc γo γk γdr : GN
 /-- (hNS H7, F3 (b), at N3's `Fsync`) **`blank := false` once `db` is gone and committed**: code's half of the
 snapshot directory's claim `hsc` has no `db` and every entry below a committed `n'` (the unlink's index, N3's post).
 The bound moves to `max n n'`, every `db` write is below it (`dbDurOk`'s first disjunct), and the `db` row's state is
-a fresh `none`. (hNS H7, T4 rev. 4) Code's half of the row's state ghost `γdr` moves with the row: its data `∅`. -/
-theorem dataKeepF_blankOff (h : WalH GF) (dd : GoString) (γc γo γk γdr : GName) (R : Roots) (jd jm js : Ino)
+a fresh `none`. (hNS H7, T4 rev. 4) Code's half of the row's state ghost `γdr` moves with the row: its data `∅`. At any
+`blank` (N3 rev. 6: case (C) reaches step 7 at `blank = false`), code's pending `γc` refuting the row's `dbOpenF` arm. -/
+theorem dataKeepF_blankOff (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γk γdr : GName) (R : Roots) (jd jm js : Ino)
     (cdc cmc : DirCl) (hsc : NamesH) (n' : Nat) (x0 : Ino × DirCl × DataSub × bbolt.Data) {E : CoPset}
     (hE : ↑osShN ⊆ E) (hR : RootsOk h.R)
     (hjd : (dd, jd) ∈ h.R)
@@ -535,16 +536,17 @@ theorem dataKeepF_blankOff (h : WalH GF) (dd : GoString) (γc γo γk γdr : GNa
     (hjs : cmc.val jm (fun _ => True) go!"snap" = some (.dir js))
     (hdb : hsc.cur !! go!"db" = none) (hnx : hsc.next ≤ n') :
     ⊢ (letI := h.ext; letI := h.semOk; letI := h.has; iprop(
-      osSharedInv R -∗ osCommitLb n' -∗ dataKeepF h dd true false γc γo γk γdr -∗ DirCl.own jd (1 : Qp).half cdc -∗
+      osSharedInv R -∗ osCommitLb n' -∗ dataKeepF h dd blank false γc γo γk γdr -∗ DirCl.own jd (1 : Qp).half cdc -∗
       DirCl.own jm (1 : Qp).half cmc -∗ osNames js (.except []) (DFrac.own (1 : Qp).half) hsc -∗
-      ghostVar γdr (1 : Qp).half x0 ={E}=∗
+      ghostVar γdr (1 : Qp).half x0 -∗ dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ={E}=∗
+      dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗
       DirCl.own jd (1 : Qp).half cdc ∗ DirCl.own jm (1 : Qp).half cmc ∗
       osNames js (.except []) (DFrac.own (1 : Qp).half) hsc ∗ dataKeepF h dd false false γc γo γk γdr ∗
       ∃ (cd cm : DirCl), ghostVar γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, hsc)) : DataSub), (∅ : bbolt.Data)))) := by
   try simp only []
   letI := h.ext; letI := h.semOk; letI := h.has
-  iintro #Hsi #Hn' Hrow Hcdc Hcmc Hs Hx0
-  imod dataKeepF_agree h dd true γc γo γk γdr R jd jm js cdc cmc hsc hE hR hjd hjm hjs $$ Hsi Hrow Hcdc Hcmc Hs
+  iintro #Hsi #Hn' Hrow Hcdc Hcmc Hs Hx0 Hc
+  imod dataKeepF_agree h dd blank γc γo γk γdr R jd jm js cdc cmc hsc hE hR hjd hjm hjs $$ Hsi Hrow Hcdc Hcmc Hs
     with ⟨%cd, %cm, %n, %Dd, %hp, Hcd, Hcm, Hsr, #Hn, Hdr, Hdb, Hcdc, Hcmc, Hs⟩
   imod ghostVar_update_halves ((jd, cd, (some (jm, cm, some (js, hsc)) : DataSub), (∅ : bbolt.Data))) γdr _ _
     $$ Hx0 Hdr with ⟨Hx0, Hdr⟩
@@ -555,19 +557,23 @@ theorem dataKeepF_blankOff (h : WalH GF) (dd : GoString) (γc γo γk γdr : GNa
       hsc.valAfter js K go!"db" = none := by
     intro K hK
     rw [hcoh.2 K (fun xe hxe => hK xe.1 xe.2.1 xe.2.2 hxe (hall xe hxe)) _ (by simp [NameSet.Mem]), hdb]
-  icases Hdb with (⟨-, -, Hk⟩ | ⟨%hb, -⟩)
+  icases Hdb with (⟨-, -, Hk⟩ | ⟨-, Hop⟩)
   rotate_left
-  · cases hb
+  · unfold dbOpenF
+    icases Hop with ⟨%i0, %D, %KB, -, -, -, -, Hc', -⟩
+    iexfalso
+    ihave %Hv := dghostVar_valid_2 γc (none : Option SrvOpenKeyT) (DFrac.own 1) none (DFrac.own 1) $$ Hc Hc'
+    exact absurd Hv.1 (dfrac_own_one_op_invalid _)
   imod dbKeepF_blankOff js hsc (max n n') hnone with Hdb
   imodintro
-  iframe Hcdc Hcmc Hs
+  iframe Hc Hcdc Hcmc Hs
   isplitr [Hx0]
   rotate_left
   · iexists cd, cm; iexact Hx0
   iapply dataKeepF_close h dd false γc γo γk γdr jd jm js cd cm hsc (max n n') ∅ hjd
   isplitr
   · ipureintro
-    exact ⟨hp.1, hp.2.1, hp.2.2.1, dataLeftH_blankOff jd cd _ n _ true (Nat.le_max_left n n') hp.2.2.2⟩
+    exact ⟨hp.1, hp.2.1, hp.2.2.1, dataLeftH_blankOff jd cd _ n _ blank (Nat.le_max_left n n') hp.2.2.2⟩
   iframe Hcd Hcm Hsr Hdr
   isplitr
   · rcases Nat.le_total n n' with hle | hle
