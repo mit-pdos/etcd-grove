@@ -188,8 +188,8 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   **M5 exit criterion (gap 3, coordinator-approved 2026-12-09): `compWalA_crash.law` is discharged** (a hypothesis of
   `I_comp_crash`/`I_comp_laws`): the area `a` at the crash's new WAL names `W'` on the same roots is the member's area at
   the next generation. Owned by whoever instantiates `CompP`.
-  **M5 exit criterion (D1b, 2026-12-09): the pending phase's `D ≠ ∅` is established.** `phaseOk C (.pending md) b`
-  is now `∃ D, b = .stage D ∧ D ≠ ∅` (Abs.lean). Producers: the first `Save`'s write (`unsaved → pending`,
+  **M5 exit criterion (D1b, 2026-12-09; D7: `dbLive`): the pending phase's `dbLive D` is established.** `phaseOk C
+  (.pending md) b` is now `∃ D, b = .stage D ∧ dbLive D` (Abs.lean; D1b had `D ≠ ∅`). Producers: the first `Save`'s write (`unsaved → pending`,
   `raft.go:276`), from `mvcc.New`'s committed buckets (`NewStore`'s `ForceCommit`, `mvcc/kvstore.go:119-125`, and
   `NewAuthStore`'s, `auth/store.go:1007`, both before `Start`, `server.go:367-531`): a server-side obligation, as
   `compKBRows.law`; and I_comp_first's boot path. Only "WAL unsaved, backend `∅`" is real (`CreateMetaBucket` is
