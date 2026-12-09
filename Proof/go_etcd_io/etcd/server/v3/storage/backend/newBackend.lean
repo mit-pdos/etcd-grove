@@ -117,7 +117,7 @@ private theorem bbolt.kvGlue_Open
       as %db %err ⟨Hbo, Hpath, Hcp, %oc, Hcr, Hres⟩
     · iframe %Hok'
       ipureintro; exact dbNs_osN _
-    icases Hres with (⟨%He, %γ, %i, %hnc, #Hdb, #Hino, ⟨Hst, Hcl, Hwr, Hsy⟩, -⟩ | %Hbad)
+    icases Hres with (⟨%He, %γ, %i, %hnc, #Hdb, #Hino, ⟨Hst, Hcl, Hwr, Hsy⟩⟩ | %Hbad)
     rotate_left
     · exact (Hbad.2 hnd).elim (absurd hne) (absurd hfit)
     obtain ⟨hns, hl0, hci, -⟩ := hnc
@@ -591,7 +591,7 @@ private theorem bbolt.kvGlue_OpenC
       dsimp only [osCrOutO]
       iexfalso; iexact Ho
     | none =>
-    icases Hres with (⟨%He, %γ, %i, %hg, #Hdb, #Hino, ⟨Hst, Hcl, Hwr, -, #Hri, HQc⟩, -⟩ | %Hbad)
+    icases Hres with (⟨%He, %γ, %i, %hg, #Hdb, #Hino, ⟨Hst, Hcl, Hwr, -, #Hri, HQc⟩⟩ | %Hbad)
     rotate_left
     · exact (Hbad.2 (fun J hJ => by rw [hcur] at hJ; cases hJ)).elim (absurd hne) (absurd hfit)
     obtain ⟨hns, hl0, hci⟩ := hg
