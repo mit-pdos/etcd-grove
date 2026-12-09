@@ -215,6 +215,37 @@ walfs`; `srvKeepN`, `walLentN` are `nroot.@"srvKeep"`, `nroot.@"srvWalLent"`: in
 - **15 success post.** `∃ k h`, `k := k'`, `h := h'`: `srvKPayEq`, `k.h = h`, `srvKNOk`, `kr (.first false false true) k'`
   (the key's `∀ k, srvKPayEq k kp → kr ph k`), `γc`'s shot, the phase half.
 
+### 2.2 Item 8's stop and the packet for E (n4b, 2026-12-09)
+
+**The stop.** Create's end AU is at `WalFs.walAuMask = ((⊤ \ osN) \ osShN) \ walN`. Q-D 1's blank flip must also flip the
+data row (`dataKeepF h dd false true → … true true`). `dataKeepF_blankOn` (`SrvKeepBlankOn.lean`) proves that flip from
+the row's spine, but it needs `osNames_overlap` (`↑osShN ⊆ E`) when the row's `cd`/`cm` is `.whole`. Nothing in the row
+pins the shape, so item 8 is unprovable at that mask from the row as it stands.
+
+**(C) Consumers of the data row at `e = true`:**
+- `srvKeepFirst_lendN` (passes it to `srvFirstPend` at `true true`, after refuting `blank = false`).
+- `srvFirstPend` (`dataKeepF k.h dd true true`).
+- `memberFirstCrashF0e_law_holds` (`memberAreas_crashLeftG … blank true`: the data at the WAL row's `blank`, the
+  leftovers' case).
+- `MemberFirstFT` (through `srvFirstPend`, `true`).
+
+None needs the data flag to equal the WAL's flag except F0e, which can lower `true` to `false` by the pure
+`dataLeftH_blankOff`.
+
+**Proposed text (A″)**, in `srvKeepAt`'s `.first` row: `dataKeepF h dd (blank || e) e γc γo`. From the backend's move on,
+the data row is at `true`.
+- The e flip (`srvKeepFirst_flipE`, at ⊤) raises it by `dataKeepF_blankOn`, with the spine from `bootstrapSnapshot`
+  and code's `osSharedInv`.
+- Item 8 then moves only the WAL row.
+
+**(u)** The row's e-arm witness `k0` is unpinned between the e flip and Create's end. The post needs `k.i0` = code's
+open inode. Proposed: a one-shot `γk` (`SrvKN` field, pinned by `srvKeyF` and `srvKPayEq`, allocated with the slot,
+pending in the contract's pre beside `γc`). The e flip shoots it to `some k0.i0`, and the e-arm holds
+`dghostVar k.γk DFrac.discard (some k.i0)`.
+
+**(v)** The post's `srvKPayEq k kp ∧ srvKNOk γ id dd k` forces `γ.snapLoc id = some kp.γd`. The contract has
+`γ.snapLoc id = some γd` for its own `γd`, and nothing equates `kp.γd` with `γd`. Proposed: the premise `kp.γd = γd`.
+
 ## 3. Missing lemmas (statements in outline)
 
 Defs tier unless marked.
