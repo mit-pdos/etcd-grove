@@ -54,6 +54,7 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
   (try wp_auto)
   wp_apply (hPrim lp dc _) $$ [$Hpkg $Hdc] as Hdc
   ihave #Hstr' := Hstr
+  icases Hstr' with ⟨Hstr', -⟩
   iunfold lessorStopRecv at Hstr'
   icases Hstr' with ⟨%sc, %γts, #Hsc, #Hsr⟩
   iunfold onceRecv at Hsr

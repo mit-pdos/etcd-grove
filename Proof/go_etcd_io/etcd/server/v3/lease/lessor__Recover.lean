@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Recover
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__initAndRecover
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorRecoverLemmas
 public import Proof.go_etcd_io.etcd.server.v3.lease.NotifCell
+public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeTie
 
 @[expose] public section
 
@@ -30,8 +31,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 theorem lease.lessor.Recover.wp_proof
     (hIR : lease.lessor.initAndRecover.spec (GF := GF) (hG := hG)) :
     lease.lessor.Recover.spec (GF := GF) (hG := hG) := by
-  intro lp γl oldbe d W Pk qo S r rd rd0 L I mono recs U reqOf Lr hS hLp hrecs hmono hU hrq hLr hrem0
-  wp_start as ⟨#Hinv, #Hcfg, #Hmode, HUo, #Hrq, Hbo, Hown, Hrvk, Hro, #Hgr, #HB, Ho, Htoks, Hrb⟩
+  intro lp γl oldbe d W Pk qo S r rd rd0 L I mono recs U reqOf Lr ε hS hLp hrecs hmono hU hrq hLr hrem0
+  wp_start as ⟨#Hinv, #Hcfg, #Hmode, HUo, #Hrq, Hbo, Hown, Hrvk, Hro, #Hgr, #HB, Ho, Htoks, Hrb, Heh, #Hee⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hinv' := Hinv
@@ -139,9 +140,13 @@ theorem lease.lessor.Recover.wp_proof
   icases ptsto_halves_split _ _ $$ Hrdw with ⟨Hrdw, Hrdf⟩
   imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
   -- (milestone 2d) the old leases' expiry records go, the recovered leases' are made
-  imod (lessorTimeMu_recover (GF := GF) γl _ (recMap (recs.zip ls)) dc) $$ [$Htm $Hmold $Hmetas] with ⟨Htm, Hmetas⟩
+  -- (#90 r36) not primary: the epoch ended (`lessorTimeMuT_ended`), then the records under the ties
+  ihave ⟨⟨Htm, Heh, -⟩, %hdcn⟩ := BI.persistent_entails_left (lessorTimeMuT_ended (GF := GF) γl M dc ε)
+    $$ [$Htm $Heh $Hee]
+  subst hdcn
+  imod (lessorTimeMuT_recover (GF := GF) γl _ (recMap (recs.zip ls))) $$ [$Htm $Hmold $Hmetas] with ⟨Htm, Hmetas⟩
   ihave Hx : lessorExtra lp γl (recMap (recs.zip ls)) 1 $$ [Hdc Hnp Hnot Hh Hhq Hcp Hmetas Hbl Hdt Htm]
-  · iunfold lessorExtra; iexists dc, np, h', hx', _; iframe; iframe Hstr
+  · iunfold lessorExtra; iexists chan.nil, np, h', hx', _; iframe; iframe Hstr
   wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM' Himw HI' Hrdf Ha Hg Hx Hhist]
   · iframe #
     inext
@@ -162,6 +167,8 @@ theorem lease.lessor.Recover.wp_proof
   · iunfold lessorBeOn; iexact Hb
   isplitl [Hrdw]
   · iunfold rdOwn; iexists lp; iframe Hpin Hrdw
+  isplitl [Heh]
+  · iexact Heh
   isplitl [Hrb]
   · rw [show (go!"lease" : GoString) = mvcc.leaseName from rfl]; iexact Hrb
   iexists i, ls, mt
