@@ -26083,3 +26083,53 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (3) `srvBeHooked`'s `Pf` is the default everywhere: a real instance needs the NewServer and applySnapshot specs to state
   `isServer(M)` at `Pf := srvOutK k` (Spec files; the lease's step 4). (4) 4a′ (the `γq` authority in `metaTMR`) not done.
 - **Decision.** coordinator-E #84 7518699000 (cut (C)); `/shared/tmp/coord-03/d6-r2-cuts.md` §3.
+
+## 2026-12-09 — P1 leasehttp (#90, E #84 7544910426): the handler's request knowledge, and what option 1 still waits for (branch `lease-p1http/2026-12-09`)
+
+Continues "2026-12-05 — no names-only request reaches `/leases/internal`" (the four texts, decided: coordinator-E #89
+7439345772), whose texts stay as decided there: `namesOnlyReq` gains `R.path ≠ go!"/leases/internal"` (the path
+exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the `leaseTTLReqOk` clause,
+`promoteHTTPOk` gains `types.plainPeerURL url`, `RenewHTTP.spec` gains `url = u ++ go!"/leases" ∧ types.plainPeerURL u`.
+
+- **Specs.**
+  - `leasehttp.leaseHandler.ServeHTTP.spec`: gains `□ (H.proto a).req R γk` (the request knowledge `http.handlerFor`
+    already hands every handler; `leasehttp.leaseRoute` passes it). Done on this branch.
+  - (proposed, not built) `leasehttp.leaseProtoOk P` gains two clauses at `POST /leases/internal`: the handler's,
+    `P.req R γk ⊢ ⌜leaseTTLReqOk R.body⌝`, and the client's (`TimeToLiveHTTP`, whose request stops being names-only
+    once `namesOnlyReq` excludes the path), header keys among `http.namesOnlyHdrKeys` and `leaseTTLReqOk R.body` give
+    `⊢ P.req R γk`; `raftProto_leaseProtoOk` proves both from `raftProto`'s new conjunct; `TimeToLiveHTTP.wp_proof`
+    takes its `P.req` from the client's clause instead of `namesOnlyOk`. `NewPeerHandler_dist` passes
+    `raftProto_leaseProtoOk` as today (no new argument).
+  - (proposed, not built) `leaseTTLReqOk w := ∃ c : EtcdPb.LeaseIntReqC, w = EtcdPb.leaseIntReqEnc c ∧
+    EtcdPb.leaseIntReqUfValid c ∧ c.ttlReq.isSome` (`api/rafthttp/Stream.lean`, beside `leaseTTLBodyOk`; the
+    `UfValid` conjunct so that `UnmarshalPb`'s uniqueness clause gives the handler's decoded `c` back, as for
+    `leaseTTLBodyOk`).
+
+  SpecPlan: none.
+- **Defect.** The handler's `none` arm (`leaseHandler__ServeHTTP.lean`, `c.ttlReq = none`) is a `sorry`: its spec had no
+  request knowledge, and the protocol none to give (`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`).
+- **Blocker found (2026-12-09), for all four decided texts and for `RenewHTTP`'s proof.** Each needs, at the two
+  forwarding loops (`EtcdServer.LeaseRenew`, `EtcdServer.PromoteMember`), a fact of the leader's peer URLs that no
+  spec gives today:
+  - the path texts (`RenewHTTP.spec`'s and `promoteHTTPOk`'s premises) need `∀ u ∈ urls, types.plainPeerURL u` of
+    `waitLeader`'s `leader.PeerURLs`; `EtcdServer.waitLeader.spec`'s post gives the member and its URL slice only;
+  - `RenewHTTP` proved over `ClientDo` (whose one form is at a protocol: (b′), #89 7439683810) needs more: each
+    `u = "http://" ++ h` with `httpProtoAt h (raftProto (netRh γn))`, i.e. `u ∈ γn.dir k` for some `k` and
+    `peerAddrsOk γn` on the request path (today only inside `rafthttp.memberNet`, `NewServer`'s premise; not in
+    `srvReqFieldsAt` or `srvPeerRt`);
+  - the narrowing of `namesOnlyReq` alone is unsound without the first fact: `RenewHTTP`'s axiom and the contract
+    `promoteHTTPOk` admit any URL, so a program could send their names-only `POST` to `/leases/internal` of a raft
+    address whose `req` would then claim `leaseTTLReqOk` (the nonissue's very request);
+  - where the fact comes from: `membership.isRaftCluster c := ∃ U, isRaftClusterU c U` hides `U`; `Member`'s post
+    gives `U id = some pus` (T4). Carrying `∀ k us, U k = some us → ∀ u ∈ us, types.plainPeerURL u` in
+    `isRaftCluster` (or `U`'s agreement with `γn.dir`, the 2026-12-05 entry's "internal fact") needs it at its two
+    producers, `bootstrappedCluster.Finalize`'s first start (`U` from the initial cluster's URLs map,
+    `bootGo.membersOk`) and its restart (`memUrls mem'` of the backend image: `committed_peerURLs`, the boot log's,
+    through bootstrap's restart premises). That is T5's `peerAddrsOk`/`srvPeersOk` work (`notes/ttlhttp-plan.md`).
+- **Alternative noted, not taken.** Perennial's `structFieldRef_step` (a FIXME in `Perennial/Golang/Defn/PostLang.lean`)
+  computes a field address through `nil` without panicking, so the handler's `lreq.LeaseTimeToLiveRequest.ID` is a
+  stuck load, not Go's nil-pointer panic. With that semantics fixed to panic, the `none` arm is a panic, which
+  `http.handlerDone` already admits (`v.isPanic = true`): the `sorry` would close with no protocol change (a general
+  Perennial change, `CLAUDE.md` "Changes to Perennial"; option 1 was chosen instead, #89 7439197748).
+- **Decision.** ServeHTTP's request knowledge: no trusted text moves (a proved spec's premise, from `handlerFor`).
+  The rest: pending coordinator-E, on the blocker (P1 handoff, `/home/ubuntu/.claude-F/jobs/1c86e1ff/tmp/p1http-handoff.md`).

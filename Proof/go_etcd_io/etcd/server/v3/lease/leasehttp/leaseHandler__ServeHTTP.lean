@@ -301,7 +301,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
     (hSec : time.Duration.Seconds.spec (GF := GF) (hG := hG)) :
     leasehttp.leaseHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro H a γl h wi r R γk rd Hhost Hpath Hproto
-  iintro #Hpkg #Hh #HR Hbody Hw Hhd %hfl Htok
+  iintro #Hpkg #Hh #HR #Hrq Hbody Hw Hhd %hfl Htok
   iunfold leasehttp.leaseHandlerOk at Hh
   icases Hh with ⟨%hv, %lp, #Hhv, %Hl, #Hinv, #Hpool, #Hwc, %Hb⟩
   rw [method_unfold (t := go.GoType.PointerType leaseHandler.ty) (m := go!"ServeHTTP")]

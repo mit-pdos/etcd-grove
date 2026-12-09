@@ -61,7 +61,7 @@ theorem leasehttp.leaseRoute (hServe : leasehttp.leaseHandler.ServeHTTP.spec (GF
   have hlp : leasehttp.leasePath R := by
     unfold leasehttp.leasePath; rw [hpath]; exact hp
   ihave Hb := http.reqBody_fixed H a R γk rd (hP R hlp).1 $$ Hbody
-  iapply (hServe H a γl h wi r R γk rd Hr.1 hlp hP) $$ Hpkg Hh Hra Hb Hw Hhd %Hfl Hlt
+  iapply (hServe H a γl h wi r R γk rd Hr.1 hlp hP) $$ Hpkg Hh Hra Hreq Hb Hw Hhd %Hfl Hlt
 
 theorem EtcdServer.LeaseHandler.wp_proof
     (hNew : leasehttp.NewHandler.spec (GF := GF) (hG := hG))
