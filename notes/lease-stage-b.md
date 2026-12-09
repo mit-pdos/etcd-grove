@@ -552,6 +552,53 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   promoted-segment arm of §2.1 (`firstInEpoch` a `.promote` entry) needs the anchor, which either the conjunct carries
   for a non-empty `Promote` (the caller of `lessorTimeMuP_finish` has the reading) or the post weakens to `epochRec`;
   also `firstInEpoch`/payload facts are not yet in the post (the history's `xhistOk` has them; a later lemma).
+- r29 (2026-12-09, step 4 session "s4lease, r29"; coordinator's brief: merge `lease-srvghost`, §2.1's seal post with
+  `epochStart` for a non-empty `Promote`, the server ghost's lessor hypotheses; (B) not landed, so `NewServer*`,
+  `SnapApplyIsServer`, the `applySnapshot` walk untouched; `Promote.spec` unchanged): **items 1-3 done; three
+  spec-reached definitions changed (ledger 2026-12-09 r29).**
+  (0) **The merge.** `origin/lease-srvghost/2026-12-09` (`LeaseTimeGhost.lean`, note r28-srv) merged clean; STATUS's
+  line back to ten entries (r20's moved to `status-history.md`).
+  (1) **The start's reading per `.promote` entry** (`xStartA`, in `xhistOk`): a `.promote` entry of an epoch whose start
+  `Es` records has that start at a reading of this boot (`xAnchor a`, `a`'s values the start's), or the start is not
+  recorded yet. `Promote` appends its `.promote` entries before it records the start, with the start's reading in
+  hand: `lessorTimeMuP_finish` now takes the first reading's `xAnchor a` (`ha`: its values the start's) and gives
+  `epochStart` (was `epochRec`); `xhists_startP` takes `startAnch S` and anchors every `.promote` entry of the epoch.
+  Over an empty map `Promote` appends nothing: `lessorTimeMuQ_finish0` (from `lessorTimeMuQ` with no lease done, `M`
+  empty) records the start with no reading, every history having no entry of the epoch (`xhists_start`); after any
+  record, a `.promote` append of the epoch is refused (`xhist_append_core(R)`'s new premise `x.kind = .promote →
+  Es0.lookup x.ep = none`, which `Promote`'s appends meet: no start yet). So **an epoch promoted over an empty map has
+  no `.promote` entry**, and a `.promote` entry's epoch, once recorded, is anchored.
+  (2) **No epoch starts with a `.renew`** (`epochFirstOk`, in `xhistOk`'s pure part): `xhist_append_core(R)`'s premise
+  `x.kind = .renew → ∃ y ∈ h1, y.ep = x.ep` (`Renew`'s, from its freeze, `hfz`). Hence a segment's first entry is a
+  `.grant` or the epoch's first, a `.promote` (`segFirst_kind`, from `lastSeg_head`).
+  (3) **`lessorTimeMuT_seal`'s post** gains `∃ τs ms D x0, epochRec γl ε τs ms D ∗ ⌜segFirst h ε = some x0 ∧ (x0.kind
+  = .grant ∨ (x0.kind = .promote ∧ firstInEpoch h ε = some x0)) ∧ (promotedIn h ε → floorOk τs D x)⌝` (pure, from
+  `xhistOk`; `seal_facts`). **`lessorTimeMuT_sealP`** (one later credit `£ 1`, section `sealPost` at `HasLC.hasLC`):
+  §2.1's post with the payloads: the segment's first entry `x0` is a `.promote` (the epoch's first) with `□ lessorWp γl
+  id ε`, `epochStart γl ε τs ms D` and `floorOk τs D x`, or a `.grant` with `□ lessorWg γl id ε`. The payload and the
+  anchor are under the invariant's `▷`, hence the credit (`xhist_entry_read`: an entry of a lower bound, its payload,
+  and for a `.promote` entry of a recorded epoch its `epochStart`). The arm is the **sealed segment's** first entry,
+  not `firstInEpoch` as §2.1 wrote: they differ only for a re-grant of the id in the epoch, where the segment is what
+  the seal and the floor are about.
+  (4) **`renewTok` names its segment** (`renewTok γl id ε n x`: `x ∈ segAt h ε n`; `segAt`, new: the entries of `ε`
+  with `n` grants up to them; `segAt_cur`: the current one is `segIn`; `segAt_mem_prefix`: an entry stays in its
+  segment). `grantMint`/`renewMint` give the segment of the append (`segIdx (h ++ [x]) ε`). **`sealOk` keeps the
+  seal's bound over its segment** (`∀ z ∈ segAt h ε n, z.E ≤ x.E`), old segments too: minted from `epochMonoS` at the
+  started epoch (`seal_facts`), kept by every append (an append to a sealed segment is refuted already; a grant starts
+  segment `segIdx + 1`, above every seal). **`renewTok_le_seal`**: `lessorRdInv ∗ sealed γl id ε n xs ∗ renewTok γl id
+  ε n x ⊢ |={E}=> ⌜x.E ≤ xs.E⌝` (`lessorTimeN ⊆ E`). That is `closeOkK_of_seal`'s `hseg` at the sealed segment.
+  (5) **The server ghost's other hypotheses** (`LeaseTimeGhost.lean`, no users): `promiseOkK`'s token arm takes the
+  segment (`∃ γl n x`), `promiseOkK_renew` takes `n`; `closeOkK_of_seal` takes the seal's segment `n`, `hseg` over
+  segment `n` only, and **`hinc`** (no refresh token of the epoch in another segment, `n' ≠ n` → `False`). `hinc` is
+  not the lessor's: two segments of one epoch mean the id was granted in the epoch after being live at its start or
+  granted in it before, which only the server's grant-once fact refutes (r28-srv (6); the grant stamps `gs` already
+  assume it). `hgr` (the grant promise at most the seal): the lessor's part is `renewTok_le_seal` at the segment's
+  `.grant` token (`grantMint`: `promiseUntil τ0 t ≤ g.E` for every send time before the reading), the server's is
+  tying its stamp `τ0` and `ttlK` to that token (grant-once again for the segment). **The older-epoch disjunction:**
+  the lessor gives (`lessorTimeMuT_sealP`) either a promoted segment (`□ Wp`, `epochStart γl ε τs ms D`, `floorOk τs D
+  xs`) or a granted one (`□ Wg`): the first arm's `promoRecK Γ cε τs γl'` is the server's record made at `Promote`'s
+  first reading (the start's: `epochStart`'s anchor), with `D = Γ.D`; the second is `hno`'s `Wg` against the older
+  promise's witness. Both are the server's to wire (step 4, with `promoTok`).
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact
