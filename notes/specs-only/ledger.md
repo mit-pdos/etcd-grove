@@ -29299,3 +29299,13 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `dataCodeF` without `dataJsTouchOnly` (`dataCodeF_o`: `dataCodeF ⊢ dataCodeFo`); no consumer of `S.Fx` (`hNoWal`,
   `hBEx`, `hPre`, `hOpen`, `dataDiscardUpdF`, `dataRemoveF`'s post) uses touch-only, and `BtFDataDefs` is in no cone
   (`etc/tier-check.py --tier`: cone 0). Decision: approved, the H7 lead and the coordinator (2026-12-09).
+
+- **2026-12-09, `btfKeep.law` and `hNoWal_none` (H7-d11; approved by the H7 lead).** Spec: `btfKeep.law`, `btfRlit`,
+  `hNoWalNamed.pending`, `hNoWal_none` (`robust/BtFDataDefs.lean`). Defect: `hNoWal` (MR11's text) turns `S.Fx0` into
+  `S.Fx` with no removal: code's rows `R0` must give the open's `R` (no law said so), and the tie's `walNamed` arm must be
+  refuted by the WAL side, a fact not yet proved and not vouched for as MR11 states it (`walNamed` is per incarnation and
+  persistent; the tie names any incarnation, not `walRWF`'s). Change: `btfKeep.law R0 R := ∀ dc x d, R0 dc x d ⊢ R dc d`
+  (scaffolding until hSS and the open), its literal witness at `btfRlit` widened to `(∃ x, btfR0lit dc x d) ∨ removed
+  rows` (witnessing both laws); the `walNamed` arm as the explicit open hypothesis `hNoWalNamed.pending` (at `.none` only;
+  escalated to the coordinator: proving-2 the tie at `walRWF`'s incarnation, proving-3 the refutation). Decision:
+  approved, the H7 lead (2026-12-09).
