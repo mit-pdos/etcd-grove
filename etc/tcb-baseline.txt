@@ -1,10 +1,10 @@
 # This repository's part of the proofs' trust base (etc/tcb-report.py --check --update).
 axiom Client.Close.wp_proof 18181775933652848737
 axiom DescribeConfChange.wp_proof 2594649078510371886
-axiom EtcdServer.leaseTimeToLive.wp_proof 10052151698719699551
-axiom EtcdServer.monitorClusterVersions.wp_proof 16701079490721855171
-axiom EtcdServer.monitorStorageVersion.wp_proof 11285337626323308797
-axiom EtcdServer.rangeStream.wp_proof 3741385665918807476
+axiom EtcdServer.leaseTimeToLive.wp_proof 12646408872373830806
+axiom EtcdServer.monitorClusterVersions.wp_proof 16247533699988521197
+axiom EtcdServer.monitorStorageVersion.wp_proof 15811913944235710403
+axiom EtcdServer.rangeStream.wp_proof 3120610567138618849
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom NewRaftLoggerZap.wp_proof 7308638612163059999
 axiom Perennial.context.WithCancel.wp_proofValBg 15788235323919990298
@@ -98,9 +98,9 @@ axiom dataDirAbsent 9693417785279362440
 axiom dataDirFresh 17186240341461054813
 axiom dataDirsApart 3467063195919918155
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 4194782300965991779
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 6619432431043301606
 axiom etcd_dist.RequestProgress_dist.wp_proof 15288659726566802593
-axiom etcd_dist.Serve_dist.wp_proof 4301911571321817031
+axiom etcd_dist.Serve_dist.wp_proof 5819727293352506777
 axiom etcd_dist.Watch_dist.wp_proof 16205152857844989111
 axiom etcd_dist.authd.Auth_AuthEnable_dist.wp_proof 6975220261277573137
 axiom etcd_dist.authd.Auth_RoleAdd_dist.wp_proof 4160975107300551456
@@ -117,7 +117,7 @@ axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 5808741967955368259
 axiom etcd_dist.authd.New_user_dist.wp_proof 14412430443941085715
 axiom etcd_dist.authd.Txn_CommitOn_dist.wp_proof 15513883427712788144
 axiom etcd_dist.authd.WatchOn_dist.wp_proof 6933466433919636703
-axiom etcd_noRefusal 9404851360956935927
+axiom etcd_noRefusal 8953635054015527465
 axiom fmt.ErrorfStrs.wp_proof 17440813791844089820
 axiom fmt.Sscanf.wp_proof 11889587505916394951
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
