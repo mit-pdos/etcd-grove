@@ -35,6 +35,15 @@ One entry per defect, newest first, in this format:
   Theorem A's statement changes (the pre names the witness's area: it assumes no more of the caller, who already has it).
 - **Decision.** Option (A) (coordinator-E #84 7542353326). Option (B), a `⌜a = kp.h.toWalA⌝` threaded through
   `bootResLeftK`'s existentials by a parameter, rejected (every mention edited for the same content).
+- **Amendment (p′): `srvMemberDir`'s first-start arm at the key's area (n4b, 2026-12-09; decided, coordinator-E #84
+  7542494279, as part of (p)).** `srvMemberDir`'s `.gen …, .fresh` arm (`MemberDir.lean:161`, theorem A's `hNSF` through
+  `NewServer.arm.law → NewServer.specCase`) pins the key's area `a` (`kr = srvKeyF ρ γ γc γi γo a sd x`) but holds its
+  WAL rows existentially (`walAreaFreshK`/`BlankK`/`UnnamedK`, each `∃ a'`); `NewServer`'s first-start arm builds
+  `bootstrapContractK`'s pre from them, which under (p) is at `kp.h.toWalA = a`. **After:** the three disjuncts at `a`
+  (`walAreaFreshAK a`, `walAreaBlankAK a`, `walAreaUnnamedAK a`, each `∗ dataAreaLeftK dd _`): `bootResLeftKA a`'s body
+  without its tie. Reach (`logs/h7/n4b/walk10.log`): `srvMemberDir` by `etcdBootCOff_holds` and `clusterStartDCC` only,
+  `NewServer.spec` by no root; no axiom, no TopLevelRobustness spec. The dist producer (`srvKeepFirst_alloc`) has the
+  rows at the slot's area already (`wal_bootResLeftD_splitK`'s `h.toWalA = a`).
 
 ## 2026-12-09: hNS H7 (n): `bootstrap.specDist` gains `bootNetOk` (decided, coordinator-E #84 7541221981, option 1)
 
@@ -154,6 +163,37 @@ One entry per defect, newest first, in this format:
     `memberAreas_crashLeftG(R)`. No reached statement moves: `walNoSaveF`, these lemmas and the `_law_holds` proofs are
     reached by no statement of theorem A, `clusterStartDCC` or a `TopLevelRobustness` spec (`logs/h7/n4b/walk3.log`,
     `walk4.log`, `walk5.log`); `walNoSaveF0` and `walNoSaveR` stay as approved.
+- **Amendment (q) → (α): the WAL row's state ghost `γw`, a key name (n4b, 2026-12-09; decided, coordinator-E #84
+  7542353326 for (q), superseded by #84 7542444690 placement (α)).** Defects (the composition sketch of steps 5-12,
+  `notes/n3/h7-composition-plan.md` §2.1): (q) after a plain AU code closes `inv walLentN` with the content (it holds only
+  `½` of the token), so nothing pins the state it set for the next, crash-aware AU, whose pre names a fixed incarnation
+  and state (`wal.Create.specSrv`'s end AU, `walDiskAtI a.dir i fresh`; `wal.Discard.spec`'s `AU₂`); (r) `wal.Exist`,
+  `wal.Unsaved` and `wal.Discard` take the incarnation `ic` as a spec binder, fixed by code before any AU, but the row's
+  `walNoSaveF0` holds `∃ i o` and code's pieces name no incarnation (and the rename's `wal.ExistFalseOk o` needs `o`);
+  (s) the row's lent arm `∃ γl, walLentF h γl` cannot be matched with code's `γl` at the cancel (different names do not
+  compare; the row's `inv` copy is under the slot's `▷`). **Text:**
+  - `inductive WalRowSt | own (i : Nat) (o : Option WalDur) | lent (γl : GName)`; `SrvKN` gains `γw : GName`,
+    `srvKPayEq` gains `k.γw = kp.γw`, `srvKeyF` takes `γw` (the key fixes it, as `γc`/`γo`).
+  - The row (`srvKeepAt`'s `.first false`) holds `∃ γw, ⌜∀ k ph, kr ph k → k.γw = γw⌝ ∗ walNoSaveR h blank e γw`, with
+    `walNoSaveR h blank e γw := dirDurable h.r ∗ if e && blank then walNoSaveF1 h blank else
+    ((∃ i o, walNoSaveF0I h blank i o ∗ ghostVar γw ½ (.own i o)) ∨
+     (⌜blank = false⌝ ∗ ∃ γl γs, walLentF h γl γs ∗ ghostVar γw ½ (.lent γl)))`
+    (`walNoSaveF0I`: `walNoSaveF0`'s body at fixed `i o`; `walNoSaveF0 h blank = ∃ i o, walNoSaveF0I h blank i o`).
+  - `walLentI h γl γs := (∃ i o, walDirIsI h.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗
+    (⌜o = none⌝ ∨ walCleanI h.dir i) ∗ ghostVar γs ½ (i, o)) ∨ dghostVar γl (own 1) ()`; `walLentF h γl γs :=
+    dghostVar γl ½ () ∗ inv walLentN (walLentI h γl γs)`; `walNoSaveF`'s lent arm `∃ γl γs, walLentF h γl γs`.
+  - Code holds the other half of `γw` from `bootstrapContractK`'s pre (`∃ i o, ghostVar kp.γw ½ (.own i o)`), dist
+    allocating it with the slot (`srvKeepFirst_alloc`; `srvMemberDir`'s first-start arm carries it, as `γc`). At a lend
+    both halves go to `.lent γl` and code gets `γs`'s other half; at the cancel back to `.own i o` at the agreed state.
+  - **Clean in the sketch** (§2.1): masks (`walAuMask = ⊤ \ osfs \ osfsShared \ walfs`; `srvKeepN`, `walLentN`
+    disjoint from these and from each other); `notCrashed` (inside the crash-aware AUs, and before any step by Perennial's
+    `wp_notCrashed_acc`, so the lend and the cancels on the error paths open the slot); the slot's `▷` (timeless rows by
+    `later_exists_except0`; the row's `inv` copy dropped for code's); the end AU's `h'`/`k'` (`h'.γ.inc = i`, `h'.md`,
+    `walCleanI i` by `Q1 i`; `k' := {k with h := h', cid}`, `srvKPayEq k' kp`, `Kb k'` by (O2), `γc` shot at
+    `srvOpenKey k'`). Left to the Lean (stop if one fails): `Create`'s `id` is the slot's; `srvWalKeep` and `dataKeepF`
+    read only `toWalA` across `h → h'`.
+  - Reach: `SrvKN`, `srvKPayEq`, `walLentI`, `walLentF`, `walNoSaveR` by theorem A, `clusterStartDCC` and
+    `bootstrap.firstK.law` only; no axiom, no TopLevelRobustness spec (`logs/h7/n4b/walk8.log`, `walk9.log`).
 ## 2026-12-08: hNS H7 N8 rev. 8 (F2): `wal.Discard.spec`'s first update gives `walCleanI dir (ic+1)` (decided, coordinator-E #84 7533402654 (a))
 
 - **Spec.** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean:55-79`), `AU₁`.

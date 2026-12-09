@@ -174,6 +174,47 @@ outstanding at an error return is not allowed**: steps 8 and 12 must cancel the 
 `Create` have no early return between their AU₁/rename and AU₂/end except `Discard`'s error after AU₁, which needs
 `walLentF_cancel_any` (below).
 
+### 2.1 Steps 5-12 and the success post under (p)+(p′) and γw (n4b, 2026-12-09; ledger "hNS H7 (p)", "(d) + F1" (α))
+
+Notation: `S` = the slot (`srvKeepInv`, `srvKeepN`), `L` = its generation (`hG.goose_localGS = {L with …}`, so the
+specs' `notCrashed (hC := hG.goose_localGS.goose_crashGS)` is `L`'s), `a = kp.h.toWalA` (code's area by (p)), `γw = kp.γw`.
+Code holds `ghostVar γw ½ (.own i o)` from the pre. "Open S" = `srvKeepInv_acc` with `notCrashed` (inside a crash-aware
+AU: the AU's; elsewhere: `wp_notCrashed_acc` before the next step), `▷` stripped by `later_exists_except0` (the rows used
+are timeless; the row's `inv walLentN` copy is dropped, code has its own). Masks: `walAuMask = ⊤ \ osfs \ osfsShared \
+walfs`; `srvKeepN`, `walLentN` are `nroot.@"srvKeep"`, `nroot.@"srvWalLent"`: in `walAuMask`, disjoint.
+
+- **5 `Exist` (C, ic := i from code's γw half).** In the AU: open S, the row's arm is `.own` (code's `.own i o` agrees:
+  not lent, not `walNoSaveF1` since `e = false`); `walNoSaveF0I h blank i o` gives `walDirIsI dir i o`; commit unchanged,
+  close. `Q o` records `o` (with the row's pure facts: `walNoSaveD`, clean, the `blank` tie), which code keeps as pure
+  facts: the row cannot move without code's half.
+- **6 `Unsaved` (C, (B) only, `cl := true`).** As 5; `walCleanI dir i` from the row (persistent copy) at step 5.
+- **7 N3 + F3.** Unchanged (no WAL row).
+- **8 `Discard` ((B), `ic := i`).** Lend (open S at `wp_notCrashed_acc`, `blank = false` after F3): `walNoSaveF0I h false i o
+  ↦ walLentF h γl γs` with `ghostVar γs` allocated at `(i, o)` (inv's ½ and code's ½), both γw halves `.own i o ↦ .lent
+  γl`. AU₁ (P): `walLent_acc` (mask `walAuMask → walAuMask \ walLentN`), γs agrees `(i, some d)`, give `walDiskAtI dir i d`,
+  get `walDiskAtI dir (i+1) {d with named := false}`, update both γs halves to `(i+1, some d')`, close the inv (`noSave`
+  kept: `d'` is `d` unnamed; `walCleanI (i+1)` by F2's COMM). AU₂ (C): open S, cancel (`walLentF_cancel`: row's `½ γl`
+  (γl agreed by γw) and code's `½`, content with γs agreeing `(i+1, some d')`), give `walDiskAtI (i+1) d'`, get
+  `walAbsentI (i+2)`; the row back to `.own (i+2) none` (both γw halves), `walNoSaveF0I h false (i+2) none`. Errors: before
+  AU₁ / after AU₁ without AU₂: cancel at `wp_notCrashed_acc` (state in γs), row `.own` at γs's state: `walNoSaveF0I` holds
+  at `blank = false` (arm 3) for any `o` with `noSave` and clean.
+- **10 the `e` flip.** Unchanged (no WAL row).
+- **12 `Create`.** Lend as in 8 (at `.own i o`, `blank = false`). `walAreaFreshAK a dir` from code's pieces at `a` (item 9:
+  `bootResLeftKA a` case (A) directly; (B) after Discard and (C): `walAreaBlankAK`/`UnnamedAK`'s pieces less the blank
+  WAL's, now absent or unnamed; `osCallPerm (callKey a.R a.r) 1` from its halves). Rename (P): `walLent_acc`, γs agrees,
+  `⌜ExistFalseOk o⌝` from the facts code recorded (5, 8): (A) `none`, (B) `none` after `Discard`, (C) the unnamed blank
+  (`H = []`, `named = false`); get `walDiskAtI i' fresh ∗ walCleanI i'`; both γs halves `(i', some fresh)`; close;
+  `Q1 i' := walCleanI dir i' ∗ ghostVar γs ½ (i', some fresh)`. End AU (C, at `i'`, `h'` with `h'.toWalA = a`, `h'.γ.inc
+  = i'`, `h'.md = walMetaEnc id cid`): open S, cancel (γs agrees `(i', some fresh)`): `walDiskAtI a.dir i' fresh`; commit:
+  `walHistH h' [] true`; row: `walNoSaveR h' true true γw = dirDurable ∗ walNoSaveF1 h' true` (`walHistH h' [] true ∗
+  walCleanI h'.dir i' ∗ ⌜blank ∧ h'.md = walMetaEnc id cid⌝`); `blank := true`; the row's `h ↦ h'` (`srvWalKeep`,
+  `dataKeepF`: `toWalA` fields only, to check in Lean); `k' := {k with h := h', cid}`: `srvKPayEq k' kp` (cid free,
+  `toWalA` by (p)), `srvKNOk` (`h'.md = walMetaEnc id k'.cid`: `Create`'s `id` is the slot's, to check), `Kb k'` by (O2),
+  `γc`: `own 1 none ↦ discard (some (srvOpenKey k'))`, a copy to code; the tie `⌜blank = true⌝ ∗ shot`. Code's γw half
+  is dropped (the row's `walNoSaveF1` arm holds none).
+- **15 success post.** `∃ k h`, `k := k'`, `h := h'`: `srvKPayEq`, `k.h = h`, `srvKNOk`, `kr (.first false false true) k'`
+  (the key's `∀ k, srvKPayEq k kp → kr ph k`), `γc`'s shot, the phase half.
+
 ## 3. Missing lemmas (statements in outline)
 
 Defs tier unless marked.
