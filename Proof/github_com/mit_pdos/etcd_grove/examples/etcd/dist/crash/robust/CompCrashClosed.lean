@@ -284,7 +284,7 @@ theorem compCrash_dataClosed (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ex
   · simp only [hpm, Bool.false_eq_true, ↓reduceIte]; iexact Hkept
   imod Perennial.EtcdGrove.Robust.dataBody_crash ph Q L L' (D' ++ []) true V' Js c cl g d hA1 hfs hV2 hwf hcov hlk
       hsd hfit hD $$ Hrest Hcr Hsh' Hc1 Hc2 Hc3 HJs Hkept Hsn HH Hb Hun
-    with ⟨%d', %born, %D2, %hdc, Hout, Hidle, Hcarry, Hrest⟩
+    with ⟨%d', %born, %D2, %hdc, Hout, Hidle, Hcarry, #Htie, Hrest⟩
   imodintro
   iexists W', w', d', born, D2 ++ (D' ++ [])
   isplitr; · ipureintro; exact hW
