@@ -884,3 +884,17 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
     `walHistH` back and `walRepC` at `walAbsOfHist md (Hs.take j) j`, a `walAbsCrash` successor; its premises clash
     under today's `walRep` until n4b's lent disjunct). The WAL helper proves them. Proved beside them: `compCrash_walOpen`
     (the open arm at the run's handle: `walHdl_PS`/`walHdl_SS`, then `walRep_crash`).
+
+## M4 Bt-WAL (branch `robust-m4-bt-wal2/2026-12-09`): the synced mark from the closed arm; the probes at the store
+
+No `sorry`, no `axiom`; defs tier; built on the VM.
+- (1) `walStoreR_handle`, `walStoreR_openStep`, `openWALFromSnapshot.wp_storeR`, `bootstrapWALFromSnapshot.wp_storeR`
+  no longer take the synced mark `walSyncedLb a.dir o.iw |o.Hs|`: `walStoreR_handle` reads it from `walClosedK`'s closed
+  arm (walarm step 1); the composites' `Sl` is the store alone (`hlent := walStoreR_lent …`). On top of walarm step 2
+  (the handle step returns `walHistH h (walRestartHist o.Hs) true`).
+- (2) `robust/WalRestartProbes.lean`: `walClosedRows_at a o σ (hσ : walRead o.Hs = some σ) (hc : 0 < σ.commit)`, the
+  lens fact `walRowAt (walClosedRows a) a o.iw o` (any drop bit; `0 < σ.commit` is `walFilesFactsC_not_blank`'s, from the
+  restart contract's `0 < bootLen ≤ σ.commit`); `wal.Exist.wp_storeR` (`true`), `wal.Unsaved.wp_storeR` (`false`),
+  `bootstrapWalDirWriteable.wp_storeR`: the `.wp_filesLent` forms at `walStoreR_lent`'s lens, pre
+  `walRW γw γk γhw o ∗ walStore walStoreN γw (walRepR a γk γhw) tok ∗ walFilesH a ∗ walAreaHeld a qp` (plus the package
+  init, `zapLoggerOk lg` for `Unsaved`), code's witness back at `o`.
