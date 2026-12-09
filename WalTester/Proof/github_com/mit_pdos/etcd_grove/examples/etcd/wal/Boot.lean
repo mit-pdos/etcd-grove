@@ -80,31 +80,37 @@ private theorem create_fresh [W : WalGS GF] (P : WalPbIn GF) (Mr : WalEnc.WalMar
   · iframe Hpkg Hlg Hmp Hok Hdd Hp Hres Hperm Htok Hau
     isplitr
     · -- the plain update of `i` is the rename update at `i' = i`; the commit's `walCleanI` dropped
+      -- (#92 R1: `walCreateU`'s accessor, the token unused, the abort giving the plain update back)
       iintro !> Hau
-      unfold walCreateU
-      iauintro
-      unfold atomic_acc
+      unfold walCreateU osAUncXPre
+      iintro Hnc
       ihave Hacc := aupd_aacc $$ Hau
       unfold atomic_acc
       imod Hacc with Hacc
-      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
-      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-      icases Hacc with ⟨%o, ⟨Hd, %hpv⟩, Hcl⟩
+      isimp only [texist_cons, texist_nil] at Hacc
+      icases Hacc with ⟨%o, Hab0, Hcl⟩
       imodintro
-      iexists i, o
-      iframe Hd
-      isplitr
-      · ipureintro; exact hpv
+      iexists (i, o)
+      iframe Hnc
+      isplitl [Hab0]
+      · irevert Hab0
+        dsimp only [Std.Tele.app]
+        iintro Hab0
+        iexact Hab0
       isplit
-      · iintro ⟨Hd, -⟩
+      · iintro Hα
         icases Hcl with ⟨Hab, -⟩
         iapply Hab
-        iframe Hd
-        ipureintro; exact hpv
-      · iintro ⟨Hd, -⟩
+        irevert Hα
+        dsimp only [Std.Tele.app]
+        iintro Hα
+        iexact Hα
+      · iintro %_ ⟨Hd, -⟩
         icases Hcl with ⟨-, Hco⟩
+        isimp only [tforall_nil, Std.Tele.app, ULift.down] at Hco
         imod Hco $$ Hd with HQ
         imodintro
+        dsimp only
         iframe HQ
         ipureintro; rfl
     · -- the end update: `Q1 i'` and the token back at its commit
