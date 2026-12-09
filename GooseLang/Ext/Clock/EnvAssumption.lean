@@ -27,10 +27,13 @@ restrictions (`ClockReadingOk`, `clockSemStall`, Perennial `clock-hist/2026-12-0
   only when `mono ≠ 0` and the wall clock's seconds are in Go's window, `time.wallMonoWindow`, 1885 to 2157:
   Perennial's `time.Now.spec`; a `Time` without one is compared by the wall clock, which the semantics leaves
   arbitrary):
-  - the monotonic value is positive and below `2^62` nanoseconds. It is `CLOCK_MONOTONIC`, the time since
-    the machine booted, so this says the machine has run less than about 146 years. The bound keeps the
+  - the monotonic value is positive and below `2^60` nanoseconds. It is `CLOCK_MONOTONIC`, the time since
+    the machine booted, so this says the machine has run less than about 36 years. The bound keeps the
     lease cache's deadline in `int64`: the deadline is the reading plus at most `ttl · 777777000` ns with
-    `ttl ≤ 10⁹` s (about `7.8·10¹⁷`), and `Time.Add` keeps the monotonic reading only if that sum fits.
+    `ttl ≤ 10⁹` s (about `7.8·10¹⁷`), and `Time.Add` keeps the monotonic reading only if that sum fits;
+    and it keeps `Promote`'s piled-up expiries in `int64` (fewer than `2^42` leases at its sort, refreshed
+    at 750 a second, on top of a reading and the loop's elapsed time each below `2^60`). Tightened from
+    `2^62` (about 146 years) on 2026-12-09 (#90 7543894695).
   - the wall clock's seconds are in Go's window and **before 2125** (`wallLimitSec`, 2125-01-01T00:00:00Z
     in seconds since the Unix epoch). The cache's deadline `t0.Add(ttl · 777777000 ns)` lies up to about 24.7
     years after the reading, and Go's `Time.Add` keeps the monotonic reading only while the wall seconds it
@@ -40,7 +43,7 @@ restrictions (`ClockReadingOk`, `clockSemStall`, Perennial `clock-hist/2026-12-0
 A thread step that is not a reading, and every crash, satisfy it (`Robustness.ExtStepAssumption`; the crash
 part is `True`): it constrains only the values a reading returns (and its model-only real time), never
 which program steps are taken. Its sanity facts (`EnvFacts.lean`): a perfect clock satisfies it, and from
-every state a reading it allows exists, as long as the boot's monotonic clock stays below `2^62` ns and the
+every state a reading it allows exists, as long as the boot's monotonic clock stays below `2^60` ns and the
 wall clock before 2125.
 
 What it excludes, and its evidence (measured on configuration C, cited, or assumed): `examples/clockdrift/doc.go`
@@ -71,13 +74,14 @@ def wallLimitSec : Int := 4891363200
 /-- **S3's condition on a reading** `(sec, nsec, mono, real)` (the wall clock, the monotonic value, its real
 time in whole nanoseconds), after the boot's previous reading `prev` (monotonic value and real time; `none` for
 the boot's first): `(mono, real)` is within the drift bound of `prev` (`driftOk`, ρ = 10%); `mono` is in
-`(0, 2^62)` nanoseconds (the machine's uptime, `CLOCK_MONOTONIC`); and the wall clock's seconds `sec` are in Go's
-window (`time.wallMonoWindow`) and before 2125 (`wallLimitSec`), so that `time.Now` keeps the monotonic reading,
-and so does `Time.Add` of the lease cache's deadline. In the form of S2's restrictions (`ClockStepSat`, `clockSemStall`). -/
+`(0, 2^60)` nanoseconds (the machine's uptime, `CLOCK_MONOTONIC`: under 36 years); and the wall clock's seconds
+`sec` are in Go's window (`time.wallMonoWindow`) and before 2125 (`wallLimitSec`), so that `time.Now` keeps the
+monotonic reading, and so does `Time.Add` of the lease cache's deadline. In the form of S2's restrictions
+(`ClockStepSat`, `clockSemStall`). -/
 def ReadingCond (prev : Option (w64 × Nat)) : ClockRead → Prop
   | (sec, _nsec, mono, real) =>
     (∀ p, prev = some p → driftOk p (mono, real)) ∧
-    0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62 ∧ time.wallMonoWindow sec ∧ sint.Z sec < wallLimitSec
+    0 < sint.Z mono ∧ sint.Z mono < 2 ^ 60 ∧ time.wallMonoWindow sec ∧ sint.Z sec < wallLimitSec
 
 /-- **A reading step is allowed**: from the machine's clock state `s` to `s'`, with the result `e'`: the reading
 `(sec, nsec, mono)` that `e'` returns, at the real time `real` that `s'` records with it (`s'.last`), satisfies
@@ -102,11 +106,11 @@ def EnvAssumption [ElemExt clockExt] : Assumption :=
 
 end env
 
-/-- `ReadingCond` is the form S3 was approved in (2026-12-07, #90 7510106289), with the reading's components as
-projections. -/
+/-- `ReadingCond` is the form S3 was approved in (2026-12-07, #90 7510106289; its monotonic bound tightened from
+`2^62` to `2^60` on 2026-12-09, #90 7543894695), with the reading's components as projections. -/
 theorem readingCond_eq : ∀ (prev : Option (w64 × Nat)) (x : ClockRead), ReadingCond prev x ↔
     ((∀ p, prev = some p → driftOk p (x.2.2.1, x.2.2.2)) ∧
-      0 < sint.Z x.2.2.1 ∧ sint.Z x.2.2.1 < 2 ^ 62 ∧ time.wallMonoWindow x.1 ∧ sint.Z x.1 < wallLimitSec)
+      0 < sint.Z x.2.2.1 ∧ sint.Z x.2.2.1 < 2 ^ 60 ∧ time.wallMonoWindow x.1 ∧ sint.Z x.1 < wallLimitSec)
   | _, (_, _, _, _) => Iff.rfl
 
 end Clock
