@@ -889,6 +889,9 @@ yet (the raise, at the durable rename, is open). -/
 def dataFloorA (c : DataN) (x : Nat) : IProp GF :=
   iprop(monoNatAuthOwn c.γix 1 x ∗ ∃ n : Nat, monoNatAuthOwn c.γrm 1 n ∗ ⌜n ≤ x + 1⌝)
 
+instance dataFloorA_timeless (c : DataN) (x : Nat) : Timeless (dataFloorA (GF := GF) c x) := by
+  unfold dataFloorA; infer_instance
+
 /-- The floor's lower bound, the authority kept. -/
 theorem dataFloorA_lb (c : DataN) (x : Nat) : dataFloorA c x ⊢ dataFloorA c x ∗ monoNatLbOwn c.γix x := by
   unfold dataFloorA
