@@ -30,9 +30,11 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- The claim `existHalf` takes and gives back: the name `p = d/b`, the directory side of the path, a share of its call
-permission, and the fraction `q` of the claim `N ∋ b` at the history `h`, whose `b` is no directory. -/
-def bootstrapBackend.existHalfPre (p : GoString) (N : Fs.NameSet) (q : Qp) (h : Fs.NamesH) : IProp GF :=
-  backend.onFs iprop(∃ (R : Fs.Roots) (d b : GoString) (dq : DFrac) (j : Fs.Ino) (qc : Qp),
+permission, and the fraction `q` of the claim `N ∋ b` of the directory `j` at the history `h`, whose `b` is no
+directory. (hNS H7 step 10, 2026-12-09) The directory `j` is a parameter, not under `∃`: the caller keeps knowing which
+directory's claim it gets back (step 10 hands it to the open's update, beside the slot's half of the same claim). -/
+def bootstrapBackend.existHalfPre (p : GoString) (N : Fs.NameSet) (j : Fs.Ino) (q : Qp) (h : Fs.NamesH) : IProp GF :=
+  backend.onFs iprop(∃ (R : Fs.Roots) (d b : GoString) (dq : DFrac) (qc : Qp),
     ⌜p = Fs.child d b ∧ NameOk b ∧ N.Mem b ∧ Fs.PathFits p ∧ ∀ J, h.cur !! b ≠ some (.dir J)⌝ ∗
     Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osPathS R d dq j ∗ Fs.osCallPerm (Fs.callKey R d) qc ∗
     Fs.osNames j N (DFrac.own q) h)
@@ -41,11 +43,11 @@ def bootstrapBackend.existHalfPre (p : GoString) (N : Fs.NameSet) (q : Qp) (h : 
 only if the name holds nothing (at any split `d/b` of `p` with `b` a name: §11.3's text had no `NameOk b`, without
 which a split whose `b` holds a `/` would make the post false). -/
 abbrev bootstrapBackend.existHalf.law : Prop :=
-  ∀ (p : GoString) (N : Fs.NameSet) (q : Qp) (h : Fs.NamesH),
+  ∀ (p : GoString) (N : Fs.NameSet) (j : Fs.Ino) (q : Qp) (h : Fs.NamesH),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
-      bootstrapBackend.existHalfPre p N q h }}
+      bootstrapBackend.existHalfPre p N j q h }}
     (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #p))
-  {{ (x : Bool), RET #x; bootstrapBackend.existHalfPre p N q h ∗
+  {{ (x : Bool), RET #x; bootstrapBackend.existHalfPre p N j q h ∗
       ⌜x = false → ∀ (d b : GoString), p = Fs.child d b → NameOk b → h.cur !! b = none⌝ }}
 
 /-- **`bootstrapBackend.existHalf.law`**, named for the server's link. -/

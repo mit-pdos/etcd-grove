@@ -111,7 +111,10 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
     -- (T4 rev. 3, G-F2, #84 7547214090) the row's half of the backend file's one-shot, into the `dbKeepF` arm
     dataLeft0 (GF := GF) hd blank ⊢ dghostVar γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) -∗
       |={E}=> dataLeftK hd blank ∗
-      ∃ (ms : DataSub) (D : bbolt.Data), ⌜dataLeftH jd (.whole hd) ms 0 blank⌝ ∗ dataSubClaims (1 : Qp).half ms ∗
+      ∃ (ms : DataSub) (D : bbolt.Data), ⌜dataLeftH jd (.whole hd) ms 0 blank⌝ ∗
+        -- (hNS H7, G-S7c (a)) the snapshot claim, if any, has no logged entry (`memberLeft0`'s `hs.ents = []`)
+        ⌜∀ (jm : Fs.Ino) (cm : DirCl) (js : Fs.Ino) (hs : Fs.NamesH), ms = some (jm, cm, some (js, hs)) → hs.ents = []⌝ ∗
+        dataSubClaims (1 : Qp).half ms ∗
         dataDbRow false ms 0 blank D γc γo γk := by
   unfold dataLeft0 dataLeftK
   iintro ⟨%hn, Ht, Hm⟩ Hk
@@ -130,6 +133,8 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
       have e1 : (DirCl.whole hd).val jd K = fun b => hd.cur !! b := funext (hsd K)
       unfold dataLeftP; rw [e1]
       exact ⟨hn, ht, .inl hm0⟩
+    isplitr
+    · ipureintro; intro _ _ _ _ hx; cases hx
     isplitr
     · unfold dataSubClaims; ipureintro; trivial
     simp only [dataDbRow]; ipureintro; trivial
@@ -160,6 +165,8 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
         refine ⟨hn, ht, .inr ⟨jm, .whole hm, none, rfl, hjm.1, ?_⟩⟩
         rw [e2]
         exact ⟨hn2, ht2, .inl hs0⟩
+      isplitr
+      · ipureintro; intro _ _ _ _ hx; cases hx
       isplitl [Hn2]
       · simp only [dataSubClaims]; unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hn2
       simp only [dataDbRow]; ipureintro; trivial
@@ -196,6 +203,8 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
         · have e3' : hs.valAfter js K = fun b => hs.cur !! b := funext e3
           rw [e3']; exact ht3
         · rw [e3]; exact hdb
+      isplitr
+      · ipureintro; intro _ _ _ _ hx; cases hx; exact hjs.2.2
       isplitl [Hn2 Hs2]
       · simp only [dataSubClaims]
         isplitl [Hn2]
@@ -226,7 +235,8 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
             (∃ (i : Nat) (o : Option WalDur), ghostVar γw (1 : Qp).half (WalRowSt.own i o)) ∗
           -- (hNS H7, T4 rev. 4) the data row at a fresh state ghost `γdr`, code's half of it
           ∃ γdr : GName, dataKeepF h cfg.DataDir' blank false γc γo γk γdr ∗
-            (∃ x : Fs.Ino × DirCl × DataSub × bbolt.Data, ghostVar γdr (1 : Qp).half x) := by
+            -- (G-S7c (a)) its snapshot claim written only at `.touch` (none logged)
+            (∃ x : Fs.Ino × DirCl × DataSub × bbolt.Data, ⌜dataJsTouchOnly x⌝ ∗ ghostVar γdr (1 : Qp).half x) := by
   iintro Hb Hk Hnc
   iunfold wal.bootResLeftD0 at Hb
   icases Hb with ⟨%hw, Ha⟩
@@ -240,7 +250,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     letI := a.ext; letI := a.semOk; letI := a.has
     icases Hd with ⟨#Hosi, #Hsh, #Habv, Hdp, Hdcp, Hdn, Hdl⟩
     icases osNames_halves jd _ nh $$ Hdn with ⟨Hdn1, Hdn2⟩
-    imod dataLeft0_splitK jd nh false γc γo γk hd.2.2.2.2 E $$ Hdl Hk with ⟨Hdl, %ms, %Dd, %hms, Hms, Hrow⟩
+    imod dataLeft0_splitK jd nh false γc γo γk hd.2.2.2.2 E $$ Hdl Hk with ⟨Hdl, %ms, %Dd, %hms, %hnil, Hms, Hrow⟩
     imod (ghostVar_alloc (GF := GF) ((jd, DirCl.whole nh, ms, Dd) : Fs.Ino × DirCl × DataSub × bbolt.Data))
       with ⟨%γdr, Hdr⟩
     icases (ghostVar_split_half (GF := GF) γdr 1 _).1 $$ Hdr with ⟨Hdr1, Hdr2⟩
@@ -305,7 +315,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         iexists γdr
         isplitr [Hdr2]
         rotate_left
-        · iexists _; iexact Hdr2
+        · iexists _; iframe Hdr2; ipureintro; exact dataJsTouchOnly_of_nil _ hnil
         iunfold dataKeepF
         iexists jd, .whole nh, ms, 0, Dd
         simp only [dataSubRow_false]
@@ -322,7 +332,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     letI := a.ext; letI := a.semOk; letI := a.has
     icases Hd with ⟨#Hosi, #Hsh, #Habv, Hdp, Hdcp, Hdn, Hdl⟩
     icases osNames_halves jd _ nh $$ Hdn with ⟨Hdn1, Hdn2⟩
-    imod dataLeft0_splitK jd nh true γc γo γk hd.2.2.2.2 E $$ Hdl Hk with ⟨Hdl, %ms, %Dd, %hms, Hms, Hrow⟩
+    imod dataLeft0_splitK jd nh true γc γo γk hd.2.2.2.2 E $$ Hdl Hk with ⟨Hdl, %ms, %Dd, %hms, %hnil, Hms, Hrow⟩
     imod (ghostVar_alloc (GF := GF) ((jd, DirCl.whole nh, ms, Dd) : Fs.Ino × DirCl × DataSub × bbolt.Data))
       with ⟨%γdr, Hdr⟩
     icases (ghostVar_split_half (GF := GF) γdr 1 _).1 $$ Hdr with ⟨Hdr1, Hdr2⟩
@@ -400,7 +410,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         iexists γdr
         isplitr [Hdr2]
         rotate_left
-        · iexists _; iexact Hdr2
+        · iexists _; iframe Hdr2; ipureintro; exact dataJsTouchOnly_of_nil _ hnil
         iunfold dataKeepF
         iexists jd, .whole nh, ms, 0, Dd
         simp only [dataSubRow_false]
@@ -416,7 +426,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     letI := a.ext; letI := a.semOk; letI := a.has
     icases Hd with ⟨#Hosi, #Hsh, #Habv, Hdp, Hdcp, Hdn, Hdl⟩
     icases osNames_halves jd _ nh $$ Hdn with ⟨Hdn1, Hdn2⟩
-    imod dataLeft0_splitK jd nh false γc γo γk hd.2.2.2.2 E $$ Hdl Hk with ⟨Hdl, %ms, %Dd, %hms, Hms, Hrow⟩
+    imod dataLeft0_splitK jd nh false γc γo γk hd.2.2.2.2 E $$ Hdl Hk with ⟨Hdl, %ms, %Dd, %hms, %hnil, Hms, Hrow⟩
     imod (ghostVar_alloc (GF := GF) ((jd, DirCl.whole nh, ms, Dd) : Fs.Ino × DirCl × DataSub × bbolt.Data))
       with ⟨%γdr, Hdr⟩
     icases (ghostVar_split_half (GF := GF) γdr 1 _).1 $$ Hdr with ⟨Hdr1, Hdr2⟩
@@ -487,7 +497,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         iexists γdr
         isplitr [Hdr2]
         rotate_left
-        · iexists _; iexact Hdr2
+        · iexists _; iframe Hdr2; ipureintro; exact dataJsTouchOnly_of_nil _ hnil
         iunfold dataKeepF
         iexists jd, .whole nh, ms, 0, Dd
         simp only [dataSubRow_false]
@@ -522,8 +532,9 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
           RaftState.init Kb Kbc (kr a x γw γdr) γph γt hG.goose_localGS ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗ token (GF := GF) γt ∗
         (∃ (i : Nat) (o : Option WalDur), ghostVar γw (1 : Qp).half (WalRowSt.own i o)) ∗
-        -- (hNS H7, T4 rev. 4) code's half of the data row's state ghost
-        (∃ x : Fs.Ino × DirCl × DataSub × bbolt.Data, ghostVar γdr (1 : Qp).half x) := by
+        -- (hNS H7, T4 rev. 4) code's half of the data row's state ghost; (G-S7c (a)) its snapshot claim written only at
+        -- `.touch`
+        (∃ x : Fs.Ino × DirCl × DataSub × bbolt.Data, ⌜dataJsTouchOnly x⌝ ∗ ghostVar γdr (1 : Qp).half x) := by
   iintro ⟨Hlc, Hnc, Hb, Hrs, Hv, Hm, Hk⟩
   imod wal_bootResLeftD_splitK (GF := GF) cfg γc γo γk E hE $$ Hb Hk Hnc with ⟨Hnc, %a, Hb, %h, %blank, %ha, %hdir, Hwk, %γw, Hns, Hcw, %γdr, Hdk, Hcdr⟩
   subst ha

@@ -37,14 +37,14 @@ theorem bootstrapBackendExistHalf.wp_proof
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.spec (GF := GF) (hG := hG)) :
     bootstrapBackendExistHalf.spec (GF := GF) (hG := hG) := by
-  intro p N q h
+  intro p N j q h
   rcases hfs : backend.theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [bootstrapBackend.existHalfPre, backend.onFs_none hfs]
     iintro %Φ ⟨-, H⟩ -
     iexfalso; iexact H
   simp only [bootstrapBackend.existHalfPre, backend.onFs_some hfs]
   iintro %Φ ⟨-, H⟩ HΦ
-  icases H with ⟨%R, %d, %b, %dq, %j, %qc, ⟨%hp, %hb, %hN, %hfit, %hnd⟩, #Hinv, #Hsi, Hpath, Hperm, Hn⟩
+  icases H with ⟨%R, %d, %b, %dq, %qc, ⟨%hp, %hb, %hN, %hfit, %hnd⟩, #Hinv, #Hsi, Hpath, Hperm, Hn⟩
   subst hp
   have hne : FsNoErrAt (child d b) := fsNoErrAt_of_all hfit
   -- what `Stat` leaves: the pieces, and an answer `nil` only if the name holds something
@@ -76,7 +76,7 @@ theorem bootstrapBackendExistHalf.wp_proof
   · iframe Hpath Hperm Hn; iframe #
   iapply HΦ
   isplitl [Hpath Hperm Hn]
-  · iexists R, d, b, dq, j, qc
+  · iexists R, d, b, dq, qc
     iframe Hpath Hperm Hn
     iframe #
     ipureintro; exact ⟨rfl, hb, hN, hfit, hnd⟩
