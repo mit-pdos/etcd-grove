@@ -133,7 +133,7 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
           dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d')) := by
   iintro #Hp Hbm Hbo #Hro' #Hs' Hrt' HoN Hlc
   iunfold bemuP at Hbm
-  icases Hbm with ⟨%d1, Hbe1, Hg1, -, Hop1⟩
+  icases Hbm with ⟨%d1, %c1, Hbe1, Hg1, -, Hcl1, Hop1⟩
   iunfold srvBeOwnLent at Hbo
   icases Hbo with ⟨%d, %Hd, Hbe2, Hg2, #Hro, Hpl, Hrtd, Hlv, -, Hlh, Hub⟩
   icombine Hg1 Hg2 gives %Hag
@@ -142,9 +142,10 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
   have hγ : d1.γB = d.γB := congrArg Prod.fst Hk1
   -- (2026-12-05, `/version`'s item 1) the old backend's `bemu` share: open, since the live flag is
   -- still `false` (the apply thread's, `srvBeOwn`)
-  icases Hop1 with (Hop1 | #Hlv1)
+  cases c1
   rotate_left
   · iexfalso
+    ihave #Hlv1 := Hop1
     ihave %Hf := dghostVar_agree E.γlv false (DFrac.own 1) true DFrac.discard $$ Hlv Hlv1
     cases Hf
   ihave Hop1 : backend.bOpen d.γB backend.rdOpen $$ [Hop1]
@@ -193,9 +194,10 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
   icases (typedPointsto_half_split (srvBeAddr s) (srvBeIface d'.be) 1).1 $$ Hbe with ⟨Hb1, Hb2⟩
   iframe Hb2 HgA
   iunfold bemuP
-  iexists d'
-  iframe Hb1 Hgm Hro'
-  ileft; rw [bemuP_QpMul_one]; iexact HoN
+  iexists d', false
+  iframe Hb1 Hgm Hro' Hcl1
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  rw [bemuP_QpMul_one]; iexact HoN
 
 end lemmas
 

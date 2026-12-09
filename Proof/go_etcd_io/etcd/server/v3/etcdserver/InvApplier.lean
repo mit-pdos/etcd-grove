@@ -71,6 +71,10 @@ abbrev srvWAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"w" s
 abbrev srvUberApplyAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"uberApply" s
 abbrev srvBemuAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"bemu" s
 abbrev srvBeAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"be" s
+
+/-- `s.beClosed` (readclose, 2026-12-09, #84 7556515091): set by `Cleanup` under `bemu`'s write side
+once it closed the backend; `readBackend` reads it under the read side (`bemuP`). -/
+abbrev srvBeClosedAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"beClosed" s
 abbrev srvLessorAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"lessor" s
 abbrev srvFirstCommitAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"firstCommitInTerm" s
 abbrev srvAlarmStoreAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"alarmStore" s

@@ -73,14 +73,17 @@ theorem EtcdServer.Cleanup.wp_proof
   -- flag is still `false`; with it the census gives the backend's whole open token
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 Hbm with Hbm
   iunfold bemuP at Hbm
-  icases Hbm with ⟨%d1, Hbe1, Hg1, #Hro1, Hop1⟩
+  icases Hbm with ⟨%d1, %c1, Hbe1, Hg1, #Hro1, Hcl1, Hop1⟩
   ihave %Hk := dghostVar_agree γbe (bkKey d1) _ (bkKey d) _ $$ Hg1 Hγbe
   have hγ : d1.γB = d.γB := congrArg Prod.fst Hk
-  icases Hop1 with (Hop1 | #Hlv1)
+  cases c1
   rotate_left
   · iexfalso
+    ihave #Hlv1 := Hop1
     ihave %Hf := dghostVar_agree γlv false (DFrac.own 1) true DFrac.discard $$ Hlv Hlv1
     cases Hf
+  -- (readclose) `s.beClosed = true`, under the write side
+  (try wp_auto)
   ihave HoB : backend.bOpen d.γB backend.rdOpen $$ [Hop1]
   · iExactEq Hop1; rw [bemuP_QpMul_one, hγ]
   imod Hopen $$ [Hcl Hrds Hmb HoB] with ⟨Hopen, Hmb⟩
@@ -93,12 +96,12 @@ theorem EtcdServer.Cleanup.wp_proof
   -- the backend closed: the live flag `true` for good, `bemuP`'s closed case
   imod dghostVar_update true γlv false $$ Hlv with Hlv
   imod dghostVar_persist γlv 1 true $$ Hlv with #Hlv
-  wp_apply sync.RWMutex.wp_Unlock $$ [$Hbl Hbe1 Hg1] as Hbr
+  wp_apply sync.RWMutex.wp_Unlock $$ [$Hbl Hbe1 Hg1 Hcl1] as Hbr
   · iframe #; inext
     iunfold bemuP
-    iexists d1
-    iframe Hbe1 Hg1 Hro1
-    iright; iexact Hlv
+    iexists d1, true
+    iframe Hbe1 Hg1 Hro1 Hlv
+    iExactEq Hcl1; rfl
   (try wp_auto)
   -- `s.compactor.Stop()`, if any
   iunfold compactorOk at Hcpok

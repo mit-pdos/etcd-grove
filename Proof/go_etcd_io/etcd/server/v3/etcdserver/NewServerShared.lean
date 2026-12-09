@@ -175,37 +175,45 @@ instance bemuP_fractional (s : Loc) (γbe γlv : GName) : Fractional (bemuP (GF 
         rw [show QpMul (r1 + r2) backend.rdOpen = QpMul r1 backend.rdOpen + QpMul r2 backend.rdOpen from
           Subtype.ext (by simp only [QpMul]; show (r1.val + r2.val) * _ = _; grind)]
         exact backend.bOpen_add γB _ _
+    have hcl : ∀ (c : Bool) (r1 r2 : Qp),
+        (srvBeClosedAddr s ↦{DFrac.own (r1 + r2)} c : IProp GF) ⊣⊢
+          srvBeClosedAddr s ↦{DFrac.own r1} c ∗ srvBeClosedAddr s ↦{DFrac.own r2} c := fun c r1 r2 =>
+      (fractional_of_dfractional
+        (fun dq => typedPointsto (GF := GF) (srvBeClosedAddr s) c dq)).fractional r1 r2
     unfold bemuP
     constructor
-    · iintro ⟨%d, Hp, Hg, #Hro, Hop⟩
+    · iintro ⟨%d, %c, Hp, Hg, #Hro, Hc, Hop⟩
       icases (hpt d.be p q).1 $$ Hp with ⟨Hp1, Hp2⟩
       icases (hgv (bkKey d) p q).1 $$ Hg with ⟨Hg1, Hg2⟩
-      icases Hop with (Hop | #Hlv)
+      icases (hcl c p q).1 $$ Hc with ⟨Hc1, Hc2⟩
+      cases c
       · icases (hop d.γB p q).1 $$ Hop with ⟨Ho1, Ho2⟩
-        isplitl [Hp1 Hg1 Ho1]
-        · iexists d; iframe Hp1 Hg1 Hro; ileft; iexact Ho1
-        · iexists d; iframe Hp2 Hg2 Hro; ileft; iexact Ho2
-      · isplitl [Hp1 Hg1]
-        · iexists d; iframe Hp1 Hg1 Hro; iright; iexact Hlv
-        · iexists d; iframe Hp2 Hg2 Hro; iright; iexact Hlv
-    · iintro ⟨⟨%d, Hp1, Hg1, #Hro, Ho1⟩, ⟨%d', Hp2, Hg2, -, Ho2⟩⟩
+        isplitl [Hp1 Hg1 Hc1 Ho1]
+        · iexists d, false; iframe Hp1 Hg1 Hro Hc1 Ho1
+        · iexists d, false; iframe Hp2 Hg2 Hro Hc2 Ho2
+      · ihave #Hlv := Hop
+        isplitl [Hp1 Hg1 Hc1]
+        · iexists d, true; iframe Hp1 Hg1 Hro Hc1 Hlv
+        · iexists d, true; iframe Hp2 Hg2 Hro Hc2 Hlv
+    · iintro ⟨⟨%d, %c, Hp1, Hg1, #Hro, Hc1, Ho1⟩, ⟨%d', %c', Hp2, Hg2, -, Hc2, Ho2⟩⟩
       ihave %Hk := dghostVar_agree γbe (bkKey d) _ (bkKey d') _ $$ Hg1 Hg2
       have hbe : d'.be = d.be := (congrArg Prod.snd Hk).symm
       have hγ : d'.γB = d.γB := (congrArg Prod.fst Hk).symm
+      icombine Hc1 Hc2 gives %Hcc
+      subst Hcc
       rw [← Hk] at *
       rw [hbe, hγ]
-      iexists d
+      iexists d, c
       iframe Hro
       isplitl [Hp1 Hp2]
       · iapply (hpt d.be p q).2; iframe Hp1 Hp2
       isplitl [Hg1 Hg2]
       · iapply (hgv (bkKey d) p q).2; iframe Hg1 Hg2
-      -- (a closed part makes the whole closed: the open part's share is dropped)
-      icases Ho1 with (Ho1 | #Hlv) <;> icases Ho2 with (Ho2 | #Hlv2)
-      · ileft; iapply (hop d.γB p q).2; iframe Ho1 Ho2
-      · iright; iexact Hlv2
-      · iright; iexact Hlv
-      · iright; iexact Hlv
+      isplitl [Hc1 Hc2]
+      · iapply (hcl c p q).2; iframe Hc1 Hc2
+      cases c
+      · iapply (hop d.γB p q).2; iframe Ho1 Ho2
+      · iexact Ho1
 
 /-- **The auth history's tie to the log, allocated** (H5): the auth store's cap at its two boot
 states, and the log's empty lower bound, give the tie at the empty log (`srvHist []`). -/

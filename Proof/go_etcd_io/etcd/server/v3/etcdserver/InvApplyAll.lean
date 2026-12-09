@@ -90,11 +90,13 @@ variable at its key `bkKey d`, as `srvBeOwn`.) (2026-12-05, `/version`'s item 1,
 `bkRPool_intro`'s), for a reader's read transaction (`StorageVersion`'s, stage C); or, once `Cleanup` closed `d`
 under the write side, the closed case: the live flag `γlv` at `true` (persistent), which a part of the flag at
 `false` refutes (the apply thread holds it whole until the stop, `srvBeOwn`; stage C lends parts to `StorageVersion`'s
-callers). The option B of coordinator-E's #85 7434609142. -/
+callers). The option B of coordinator-E's #85 7434609142. (readclose, 2026-12-09, #84
+7556515091) And `s.beClosed` at the fraction, `c`: the open case at `false`, the closed case at `true`
+(`Cleanup` sets it under the write side), so that a reader of the flag (`readBackend`) knows which. -/
 def bemuP (s : Loc) (γbe γlv : GName) (q : Qp) : IProp GF :=
-  iprop(∃ d : mvcc.KBReal, srvBeAddr s ↦{DFrac.own q.half} srvBeIface d.be ∗
-    dghostVar γbe (DFrac.own q.half) (bkKey d) ∗ srvBeRO d ∗
-    (backend.bOpen d.γB (QpMul q backend.rdOpen) ∨ dghostVar γlv DFrac.discard true))
+  iprop(∃ (d : mvcc.KBReal) (c : Bool), srvBeAddr s ↦{DFrac.own q.half} srvBeIface d.be ∗
+    dghostVar γbe (DFrac.own q.half) (bkKey d) ∗ srvBeRO d ∗ srvBeClosedAddr s ↦{DFrac.own q} c ∗
+    (if c then dghostVar γlv DFrac.discard true else backend.bOpen d.γB (QpMul q backend.rdOpen)))
 
 /-- **What the server's messages carry over the network** (D21 M2, 2026-10-19; the network's
 payload, `NetPayload`; 2026-10-27: the node API's): persistently, the protocol facts

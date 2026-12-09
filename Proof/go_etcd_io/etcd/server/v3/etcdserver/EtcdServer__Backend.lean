@@ -37,10 +37,10 @@ theorem EtcdServer.Backend.wp_proof : EtcdServer.Backend.spec (GF := GF) (hG := 
   (try wp_auto)
   wp_apply sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hlk, HP⟩
   iunfold bemuP at HP
-  icases HP with ⟨%d, Hb, Hg, #Hro, Hop⟩
+  icases HP with ⟨%d, %c, Hb, Hg, #Hro, Hc, Hop⟩
   (try wp_auto)
-  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hb Hg Hop] as Hrd
-  · inext; iunfold bemuP; iexists d; iframe Hb Hg Hro Hop
+  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hb Hg Hc Hop] as Hrd
+  · inext; iunfold bemuP; iexists d, c; iframe Hb Hg Hro Hc Hop
   iapply HΦ
   iunfold srvBemuReaderAt
   iframe Hrd

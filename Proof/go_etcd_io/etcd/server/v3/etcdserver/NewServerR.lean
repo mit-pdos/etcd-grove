@@ -1968,9 +1968,9 @@ theorem NewServer.wp_proofRG
   icases (typedPointsto_dfractional (GF := GF) (srvBeAddr s) (srvBeIface d.be)).dfractional
       (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) |>.1 $$ [be] with ⟨be, beA⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact be
-  imod sync.init_RWMutex (bemuP s γbe γlv) (E := ⊤) (srvBemuAddr s) $$ [be Hγbm HoB] bemu with Hbmslots
-  · inext; iunfold bemuP; iexists ({ d with cm := true } : mvcc.KBReal)
-    iframe be Hγbm
+  imod sync.init_RWMutex (bemuP s γbe γlv) (E := ⊤) (srvBemuAddr s) $$ [be Hγbm HoB beClosed] bemu with Hbmslots
+  · inext; iunfold bemuP; iexists ({ d with cm := true } : mvcc.KBReal), false
+    iframe be Hγbm beClosed
     isplitr [HoB]
     · iunfold srvBeRO
       iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)
@@ -1984,7 +1984,8 @@ theorem NewServer.wp_proofRG
       · iExactEq HnoC; rfl
       ipureintro; exact ⟨HmB, HmrB⟩
     -- (2026-12-05, `/version`'s item 1) `bemu`'s open share, the pool's freed one (`boot_storage`'s)
-    ileft; iExactEq HoB; rw [bemuP_QpMul_one]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    iExactEq HoB; rw [bemuP_QpMul_one]
   icases replicate_take1 _ _ hM1 $$ Hbmslots with ⟨Hbmr, Hbmslots⟩
   -- (D19g (b)) `v3rpc.Server`'s reader slot of `bemu`
   icases replicate_take1 _ _ (by omega) $$ Hbmslots with ⟨Hbmr2, Hbmslots⟩
