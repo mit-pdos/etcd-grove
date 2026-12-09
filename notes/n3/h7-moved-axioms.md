@@ -122,3 +122,11 @@ lists above, and "gone from the trust base: opaque http.urlHostOk". Nothing else
 | `snap.Snapshotter.SaveDBFrom.wp_proof` | 10898940954875257931 | 8614128688119559688 |
 | `transport.NewTimeoutTransport.wp_proof` | 15643159601675183211 | 14892602460902598400 |
 | `types.NewURLs.wp_proof` | 7871495194403947367 | 12086854144772096467 |
+
+**N4/T4 and N2 B2 (n4b, 2026-12-08).** No fingerprint moved by N4/T4 or N2 B2: at `nomode-n3-h7-n4b` c4056f070e (H7
+f661ac4a7b-era head with F2/N7, n4's (c2) b18bb0cbff and n2os 88fa0cbfc4 merged), `TCB_CACHE= etc/tcb-report.py --check`
+after a full VM build gives exactly the 37 CHANGED of the combined table above, every "after" value identical. No axiom
+mentions `SrvKN`, `srvKeyF`, `srvKeepAt`, `dataKeepF`, `dataDbRow`, `DataSub`, `dataSubClaims`, `dbOpenF`,
+`srvOpenLeftLaw`, `bkRecTok`, `DirCl` or `srvMemberDir` (a scratch `nomention` collection over all 10316 roots), and no
+`TopLevelRobustness` statement names them (or `bootstrapContractK`, `dbLeftK`, `NewServer.spec`); theorem A's statement
+changes through `hNSF` as ledger "hNS H7 (d) + F1" records.
