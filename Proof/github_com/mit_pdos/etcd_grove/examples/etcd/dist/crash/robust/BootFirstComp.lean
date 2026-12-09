@@ -150,6 +150,13 @@ structure BtFWal (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] where
   We2 : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName →
     Loc → IProp GF
 
+/-- **The payload's update at `wal.Discard`'s commit** (gap 6, #92 7563495989; mask per #92 7563938717 (B)): from a
+blank WAL back to `none`, as a fancy update at the mask `wal.Discard`'s store commit fires at (`walAuMask` less the
+store's own `walStoreN`), so that the member's half of `walFresh`, inside `inv memberN` (`memberN` is disjoint from
+both), can be taken and put back within it. -/
+abbrev btfDiscUpd (X : WalAbs → IProp GF) : IProp GF :=
+  iprop(∀ md : WalMeta, X (.made md [] 0) ={WalFs.walAuMask \ ↑walStoreN}=∗ X .none)
+
 /-- **`removeBackendDurably` on the fresh data store, joint with the WAL side** (named hypothesis `dataRemoveF.law`;
 the data helper's, #92 7563300177, the removal window between the unlink and the sync: the generation's
 `walNoPendG` half-lent from the WAL store's `compPendK` to the window and returned at the sync, the store's phase read
@@ -164,16 +171,16 @@ abbrev dataRemoveF.law (S : BtFData GF) (T : BtFWal GF) : Prop :=
     bootFirstG.rmBackend.law cfg
       iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ∗
         S.Pm X cl.C dc g ∗ T.Wu cfg a X γw γk γhw γtw ∗ S.Fx0 cfg dc cl g γt d)
-      iprop(T.Wu cfg a X γw γk γhw γtw ∗ ∃ d' : DataAbs, S.Fx cfg dc cl g γt d')
+      iprop(T.Wu cfg a X γw γk γhw γtw ∗ ∃ d' : DataAbs, ⌜d'.db = none⌝ ∗ S.Fx cfg dc cl g γt d')
 
 /-- **The payload's update at `Discard`'s commit** (named hypothesis `dataDiscardUpdF.law`, the data helper's; #92
 7563495989, gap 6): after the removal (the backend `.absent`), the member's fact and the open's input give the update
 `wal.Discard`'s commit runs on the store's payload, from a blank WAL back to `none`. -/
 abbrev dataDiscardUpdF.law (S : BtFData GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (X : WalAbs → IProp GF) (dc : DataN) (cl : DataCl GF)
-    (g : DataG) (γt : GName) (d : DataAbs), dc.dd = cfg.DataDir' →
+    (g : DataG) (γt : GName) (d : DataAbs), dc.dd = cfg.DataDir' → d.db = none →
     S.Pm X cl.C dc g ∗ S.Fx cfg dc cl g γt d ⊢
-      |={⊤}=> ((∀ md : WalMeta, X (.made md [] 0) ==∗ X .none) ∗ S.Fx cfg dc cl g γt d)
+      |={⊤}=> (btfDiscUpd X ∗ S.Fx cfg dc cl g γt d)
 
 /-- **The WAL store's first-start laws** (named hypotheses `walExistF.law`, `walUnsavedF.law`, `walDiscardF.law`,
 `walUnsavedLensF.law`; proving-3's WAL helper's, #92 7562496710), on the store at its fresh arm with code's unpinned
@@ -274,7 +281,7 @@ abbrev walDiscardF.law (T : BtFWal GF) : Prop :=
     -- (#92 7563550892, gap 7) the area's row for the data directory
     (∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
-        T.Wu cfg a X γw γk γhw γtw ∗ (∀ md : WalMeta, X (.made md [] 0) ==∗ X .none) }}
+        T.Wu cfg a X γw γk γhw γtw ∗ btfDiscUpd X }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #cfg.Logger'))
         (Val #cfg.DedicatedWALDir'))
     {{ (err : GoInterface), RET #err;
@@ -513,15 +520,15 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
   have hRm' : bootFirstG.rmBackend.law cfg
       iprop(T.Wu cfg a X γw γk γhw γtw ∗ btfKit S a X γw γk γhw γtw dc cl g ∗ S.Fx0 cfg dc cl g γt d)
       iprop((T.Wu cfg a X γw γk γhw γtw ∗ btfKit S a X γw γk γhw γtw dc cl g ∗
-        (∀ md : WalMeta, X (.made md [] 0) ==∗ X .none)) ∗ ∃ d' : DataAbs, S.Fx cfg dc cl g γt d') := by
+        btfDiscUpd X) ∗ ∃ d' : DataAbs, S.Fx cfg dc cl g γt d') := by
     unfold btfKit
     iintro %Φ ⟨Hp, Hz, Hwu, ⟨Hu, #Hs, #Hai, #Hpm⟩, Hx0⟩ HΦ
     iapply wp_fupd
     wp_apply (hRm cfg a X γw γk γhw γtw dc cl g γt d Hadir Hwd hdd) $$ [Hp Hz Hwu Hx0] as %err Hq
     · iframe Hp Hz Hs Hpm Hwu Hx0
-    icases Hq with (⟨%Hne, Hf⟩ | ⟨%Heq, Hwu, %d', Hx⟩)
+    icases Hq with (⟨%Hne, Hf⟩ | ⟨%Heq, Hwu, %d', %hd', Hx⟩)
     · imodintro; iapply HΦ; ileft; iframe Hf; ipureintro; exact Hne
-    · imod (hDU cfg X dc cl g γt d' hdd) $$ [Hx] with ⟨Hup, Hx⟩
+    · imod (hDU cfg X dc cl g γt d' hdd hd') $$ [Hx] with ⟨Hup, Hx⟩
       · iframe Hpm Hx
       imodintro; iapply HΦ; iright
       isplitr
@@ -563,7 +570,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
       ipureintro; exact Hb
   have hDis' : bootFirstG.discard.law (κ := DataAbs) cfg
       iprop((T.Wu cfg a X γw γk γhw γtw ∗ btfKit S a X γw γk γhw γtw dc cl g ∗
-        (∀ md : WalMeta, X (.made md [] 0) ==∗ X .none)) ∗ ∃ d' : DataAbs, S.Fx cfg dc cl g γt d')
+        btfDiscUpd X) ∗ ∃ d' : DataAbs, S.Fx cfg dc cl g γt d')
       (S.Fx cfg dc cl g γt) a (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken')
       (fun i' => walRWF γw γk γhw (.made (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken')) [] 0)
         (some (i', false, (bootGo.id cfg U, bootGo.cid U cfg.InitialClusterToken'))))
