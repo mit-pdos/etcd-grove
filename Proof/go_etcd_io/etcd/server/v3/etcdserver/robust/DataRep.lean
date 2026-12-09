@@ -963,6 +963,32 @@ def dataCodeF (c : DataN) (g : DataG) (d : DataAbs) : IProp GF :=
       osCallPerm (callKey c.R c.dd) 1 ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
       ∃ x : Ino × DirCl × DataSub × backend.Data, ⌜dataJsTouchOnly x ∧ x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x)
 
+/-- ((P), H7-d11 2026-12-09) **`dataCodeF` at code's row state `x`** (its `∃ x` opened: `dataCodeF_x`), so that the
+first start's code rows (`btfFx0`'s `R0`) can be stated at the row `γdr` names. -/
+def dataCodeFx (c : DataN) (g : DataG) (d : DataAbs) (x : Ino × DirCl × DataSub × backend.Data) : IProp GF :=
+  iprop(ghostVar g.γa (1 : Qp).half d ∗
+    ∃ (jd J i0 : Ino), dataView g (.first, J, i0) ∗ osPathS c.R c.dd (DFrac.own 1) jd ∗
+      osCallPerm (callKey c.R c.dd) 1 ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
+      ⌜dataJsTouchOnly x ∧ x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x)
+
+theorem dataCodeF_x (c : DataN) (g : DataG) (d : DataAbs) :
+    dataCodeF (GF := GF) c g d ⊣⊢ ∃ x : Ino × DirCl × DataSub × backend.Data, dataCodeFx (GF := GF) c g d x := by
+  unfold dataCodeF dataCodeFx
+  constructor
+  · iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %x, %hx, Hr⟩
+    iexists x
+    iframe Ha
+    iexists jd, J, i0
+    iframe Hv Hp Hc Hk Hr
+    ipureintro; exact hx
+  · iintro ⟨%x, Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, Hr⟩
+    iframe Ha
+    iexists jd, J, i0
+    iframe Hv Hp Hc Hk
+    iexists x
+    iframe Hr
+    ipureintro; exact hx
+
 end rows2
 
 /-! ## Masks -/
