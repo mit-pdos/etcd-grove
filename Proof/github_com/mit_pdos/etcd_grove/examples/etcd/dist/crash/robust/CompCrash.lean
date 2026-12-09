@@ -19,6 +19,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalReads
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalBornCrash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberWalBoot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.TreeSplitK
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataCrash
 
 @[expose] public section
 
@@ -379,6 +380,130 @@ theorem compCrash_tree (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
   iexact Hrest
 
 end tree
+
+section data
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [Sf : ExtSemantics Fs.fsExt] [Of : Fs.FsSemOk] [Hf : HasExt Fs.fsExt] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [package_sem_b : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+
+/-- **The data body's durable spine** (persistent, read off the body, which is kept): past the first start's open
+(`.moved`, and the born sub-states), the data directory is a root `jd` of the component's roots and `jd/member/snap` is a
+durable spine to some `J` (`compCrash_tree`'s input). The first start's `.first`/`.opened` hold no spine. -/
+theorem dataBodyAt_spine (L : GooseLocalGS GF) (c : Perennial.EtcdGrove.Robust.DataN)
+    (cl : Perennial.EtcdGrove.Robust.DataCl GF) (g : Perennial.EtcdGrove.Robust.DataG) (d : DataAbs) (ph : DataPh)
+    (hph : ph ≠ .first ∧ ph ≠ .opened) :
+    dataBodyAt (hG := ⟨G, atCtx L⟩) c cl g d ph ⊢ dataBodyAt (hG := ⟨G, atCtx L⟩) c cl g d ph ∗
+      ∃ jd J, ⌜(c.dd, jd) ∈ c.R⌝ ∗ osSpineDur (hG := ⟨G, atCtx L⟩) jd [go!"member", go!"snap"] J := by
+  cases ph with
+  | first => exact absurd rfl hph.1
+  | opened => exact absurd rfl hph.2
+  | moved =>
+    unfold dataBodyAt
+    iintro ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J, %i0, %Dl, %Dc, %b, %x, %hp, Hf, Hx, Hd, #Hsp, Hr⟩
+    iunfold Perennial.EtcdGrove.Robust.dataDirs at Hd
+    icases Hd with ⟨%hd, Hd⟩
+    isplitl [Hf Hx Hd Hr]
+    · iexists blank, jd, cd, ms, n, Dd, J, i0, Dl, Dc, b, x
+      isplitr; · ipureintro; exact hp
+      isplitl [Hf]; · iexact Hf
+      isplitl [Hx]; · iexact Hx
+      isplitl [Hd]
+      · iunfold Perennial.EtcdGrove.Robust.dataDirs
+        isplitr; · ipureintro; exact hd
+        iexact Hd
+      isplitr; · iexact Hsp
+      iexact Hr
+    · iexists jd, J
+      isplitr; · ipureintro; exact hd.1
+      iexact Hsp
+  | run o =>
+    unfold dataBodyAt
+    iintro ⟨%jd, %J, %i0, %Dl, %Dc, %x, %hp, Hb, Hx, #Hsp, Hr⟩
+    isplitl [Hb Hx Hr]
+    · iexists jd, J, i0, Dl, Dc, x
+      isplitr; · ipureintro; exact hp
+      isplitl [Hb]; · iexact Hb
+      isplitl [Hx]; · iexact Hx
+      isplitr; · iexact Hsp
+      iexact Hr
+    · iexists jd, J
+      isplitr; · ipureintro; exact hp.2.1
+      iexact Hsp
+  | ropen =>
+    unfold dataBodyAt
+    iintro ⟨%jd, %J, %i0, %Dl, %Dc, %x, %hp, Hb, Hx, #Hsp, Hr⟩
+    isplitl [Hb Hx Hr]
+    · iexists jd, J, i0, Dl, Dc, x
+      isplitr; · ipureintro; exact hp
+      isplitl [Hb]; · iexact Hb
+      isplitl [Hx]; · iexact Hx
+      isplitr; · iexact Hsp
+      iexact Hr
+    · iexists jd, J
+      isplitr; · ipureintro; exact hp.2.1
+      iexact Hsp
+  | ren j =>
+    unfold dataBodyAt
+    iintro ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %hp, Hb, Hx, #Hsp, Hr⟩
+    isplitl [Hb Hx Hr]
+    · iexists jd, J, i0, is, Ka, Kb, Dn, Ds, x
+      isplitr; · ipureintro; exact hp
+      isplitl [Hb]; · iexact Hb
+      isplitl [Hx]; · iexact Hx
+      isplitr; · iexact Hsp
+      iexact Hr
+    · iexists jd, J
+      isplitr; · ipureintro; exact hp.2.2.1
+      iexact Hsp
+
+/-- **The components' file-system crash and the data body's** (plan lemmas 2 and 4 composed; the non-vacuity witness
+of `dataBodyCrashAt`, built from what `compCrash_open` gives a member past its first open): the body's spine
+(`dataBodyAt_spine`), the tree's crash (`compCrash_tree`) and `dataBody_crash` at three credits. Out: the WAL's crash
+view for `compCrash_walOpen`, and the data directory at rest at a `dataAbsCrash` successor, carried. -/
+theorem compCrash_data (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf)
+    (Q : Fs.OsState → Fs.OsState → Prop) (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
+    (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (V' : Fs.Hist)
+    (c : Perennial.EtcdGrove.Robust.DataN) (cl : Perennial.EtcdGrove.Robust.DataCl GF)
+    (g : Perennial.EtcdGrove.Robust.DataG) (d : DataAbs) (ph : DataPh) (hph : ph ≠ .first ∧ ph ≠ .opened)
+    (hcR : c.R = h.R) (hne : c.dd ≠ h.r) (hr : (h.r, h.jr) ∈ h.R) (hia : WalFs.InArea h.r h.dir go!"wal")
+    (hsd : config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"])
+    (hfit : ∀ i, Fs.PathFits (snap.snapDBPath (config.snapDirOf c.dd) i))
+    (hfs : ∃ cx, backend.theFs GF = some cx)
+    (hrb : ReceiptBoundLe GF (2 ^ 62)) (henc : ∀ hs, (walSrvMr.encState hs).length < 2 ^ 32) :
+    ⊢ srvWalKeep (hG := ⟨G, atCtx L⟩) h -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
+      Fs.osInv (L := atCtx L') -∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
+      £ 1 -∗ £ 1 -∗ £ 1 -∗
+      dataH (hG := ⟨G, atCtx L⟩) c cl g -∗ dataBodyAt (hG := ⟨G, atCtx L⟩) c cl g d ph ={⊤}=∗
+      ∃ (W' : WalFs.WalGS GF) (d' : DataAbs) (born : Bool) (D2 : List Fs.Ino),
+        (letI := h.ext; letI := h.semOk; letI := h.has;
+          iprop(WalFs.walCrashWal h.W W' ∗ WalFs.walUnlockedTok (W := W') ∗
+            Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.dir) 1)) ∗
+        ⌜Perennial.EtcdGrove.Robust.dataAbsCrash d d'⌝ ∗ Perennial.EtcdGrove.Robust.dataIdle L' c cl born d' ∗
+        Perennial.EtcdGrove.Robust.dataCarry L' c cl born d' ∗
+        Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D2 true V' := by
+  iintro Hk #Hcr #Hos Hrest Hc1 Hc2 Hc3 #HH Hb
+  icases dataBodyAt_spine L c cl g d ph hph $$ Hb with ⟨Hb, %jd, %J, %hd, #Hsp⟩
+  rw [hcR] at hd
+  imod compCrash_tree L L' h hext Q hQ V' c jd J hcR hd hne hr hia hsd hfs hrb henc $$ Hk Hcr Hos Hrest Hsp
+    with ⟨%W', %D', %Js, Hw, #Hsh', HJs, Hkept, Hsn, %hp, Hrest⟩
+  obtain ⟨hV2, hwf, hcov, hlk, hD⟩ := hp
+  imod Perennial.EtcdGrove.Robust.dataBody_crash ph Q L L' (D' ++ []) true V' Js c cl g d hA1 hfs hV2 hwf hcov hlk
+      hsd hfit hD $$ Hrest Hcr Hsh' Hc1 Hc2 Hc3 HJs Hkept Hsn HH Hb
+    with ⟨%d', %born, %D2, %hdc, Hidle, Hcarry, Hrest⟩
+  imodintro
+  iexists W', d', born, D2 ++ (D' ++ [])
+  isplitl [Hw]; · iexact Hw
+  isplitr; · ipureintro; exact hdc
+  isplitl [Hidle]; · iexact Hidle
+  isplitl [Hcarry]; · iexact Hcarry
+  iexact Hrest
+
+end data
 
 
 end Robust
