@@ -379,7 +379,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
     have Hrdy : (H.proto a).rhdr R hs' ∧ http.respHdrsOk hs' := by
       rcases Hhs' with rfl | rfl
       · exact ⟨Hrh0, http.respHdrsOk_nil⟩
-      · refine ⟨(Hproto R Hpath).2.2.2.2.2.2 _ Hrh0, ?_⟩
+      · refine ⟨(Hproto R Hpath).2.2.2.2.2.2.1 _ Hrh0, ?_⟩
         exact http.respHdrsOk_hdrSet _ _ _ http.respHdrsOk_nil (by decide) (by decide)
     icases Hres with (⟨%Herr, #HEe⟩ | ⟨%Herr, #HEe⟩)
     · -- the body read whole: the `switch` on the path

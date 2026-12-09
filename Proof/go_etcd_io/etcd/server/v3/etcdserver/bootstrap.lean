@@ -346,7 +346,7 @@ theorem bootstrap.wp_proof
   · iexact Hraft
   isplitl [Hvcn HclBe Hmem]
   · iunfold bootClusterDone
-    iframe Hvcn HclBe Hmem Hcl Hrc Hcid Hclg Hmembers
+    iframe Hvcn HclBe Hmem Hcl Hrc Hrcd Hcid Hclg Hmembers
     try (ipureintro; exact Hclnn)
   isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
   · iunfold bootBackendRows

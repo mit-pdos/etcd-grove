@@ -255,6 +255,38 @@ theorem memMap_some [GooseExts] (U : BootURLs) (t : GoString) (k : w64) (mm : ap
   · simp at h1
   · exact h1
 
+/-- (lease 7(b), 2026-12-09) The first member with id `k` of a list whose ids are distinct is the one. -/
+theorem find?_id_of_nodup (l : List apply.MemberM) (k : w64) (mm : apply.MemberM)
+    (hnd : (l.map (·.id)).Nodup) (hm : mm ∈ l) (hid : mm.id = k) :
+    l.find? (fun m => decide (m.id = k)) = some mm := by
+  induction l with
+  | nil => cases hm
+  | cons a l ih =>
+    rw [List.map_cons, List.nodup_cons] at hnd
+    rcases List.mem_cons.1 hm with rfl | hm'
+    · simp [hid]
+    · have hne : a.id ≠ k := by
+        intro h; apply hnd.1; rw [h, ← hid]; exact List.mem_map_of_mem hm'
+      rw [List.find?_cons]
+      simp only [hne, decide_false]
+      exact ih hnd.2 hm'
+
+/-- (lease 7(b), 2026-12-09) **A new cluster's members' peer URLs are the directory's** (`srvClusterDir`'s pure
+part at `Finalize`'s first start): the lock invariant's `U` is `memUrls (memMap U t)`. -/
+theorem memUrls_memMap_dir [GooseExts] (U : BootURLs) (t : GoString) (hnd : (ps U t).Nodup) :
+    ∀ k us, membership.memUrls (memMap U t) k = some us → us = dir U t k := by
+  intro k us h
+  unfold membership.memUrls at h
+  cases hm : memMap U t !! k with
+  | none => rw [hm] at h; cases h
+  | some mm =>
+    rw [hm] at h
+    simp only [Option.map_some, Option.some.injEq] at h
+    obtain ⟨hmem, hid⟩ := memMap_some U t k mm hm
+    unfold dir
+    rw [find?_id_of_nodup (members U t) k mm hnd hmem hid]
+    exact h.symm
+
 /-- (#84 (ii), 2026-12-05) **The members of a new cluster are voters** (`memberOf`'s `IsLearner` is
 `false`): what the cluster's lock invariant (`rcLockInv_boot`'s `allVoters`) takes at `Finalize`. -/
 theorem memMap_voters [GooseExts] (U : BootURLs) (t : GoString) :
@@ -431,6 +463,8 @@ not nil.) -/
 def bootClusterDone (U : BootURLs) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c be : Loc) :
     IProp GF :=
   iprop("#Hcl" ∷ rnClusterOk c ∗ "#Hrc" ∷ membership.isRaftCluster c ∗
+    -- (lease 7(b), 2026-12-09) the members' peer URLs the directory's
+    "#Hrcd" ∷ srvClusterDir c (bootGo.dir U cfg.InitialClusterToken') ∗
     "#Hcid" ∷ membership.clusterCid c (bootGo.cid U cfg.InitialClusterToken') ∗
     "#Hclg" ∷ (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
     "Hvcn" ∷ (∃ v : Loc, membership.rcVersionChangedAddr c ↦ v) ∗
@@ -654,7 +688,7 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
   rw [hmem]
   iunfold srvMembersDir at Hmembers
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hsdo Hsfree Hc Hlok Hreg Hrauth Hmlock Hlog0 Hend Hsnone
-    Hfresh Hpeers Hctx Hcl Hrc Hcid Hclg Hvcn Hrms Hmembers HclBe Hmem HisCI HbtEnd
+    Hfresh Hpeers Hctx Hcl Hrc Hrcd Hcid Hclg Hvcn Hrms Hmembers HclBe Hmem HisCI HbtEnd
     Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt Hnew Hlate Hpath Hbfile Hsmeta HrDirs
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr

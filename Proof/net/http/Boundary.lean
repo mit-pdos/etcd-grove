@@ -50,7 +50,8 @@ The model (the note's points 1-6):
 * (renewhttp-fix, 2026-12-03) **Every registered protocol admits etcd's names-only clients' requests**
   (`Proto.namesOnlyOk`): `leasehttp.RenewHTTP` and the other names-only peer clients may send to any URL,
   with no protocol fact of its host, so a server's handler is promised `req` of their requests only if
-  every protocol admits them (`namesOnlyReq`; `notes/axiom-review/renewhttp-anyurl.md`).
+  every protocol admits them (`namesOnlyReq`; `notes/axiom-review/renewhttp-anyurl.md`). (lease 7(b), 2026-12-09)
+  A `POST` to `/leases/internal` only with a time-to-live request in its body (`leaseTTLReqOk`, `LeaseIntBody.lean`).
 * (2026-10-24, D42, rafthttp stage 7b) **A request's body is fixed or streamed.** A fixed body's
   bytes are the request's (`HReq.body`, from `NewRequest`'s reader at its bytes). A streamed body
   is a reader whose bytes the client does not hold (rafthttp's snapshot: the envelope, then the
@@ -90,6 +91,7 @@ public import Perennial.Ghost.DGhostVar
 public import Proof.unicode.utf8.Valid
 public import Perennial.Proof.errors.Base
 public import GooseLang.Ext.Fs.World
+public import Proof.net.http.LeaseIntBody
 
 @[expose] public section
 
@@ -224,9 +226,15 @@ protocol must admit these requests (`Proto.namesOnlyOk`). (F2 of #84 S3's axiom 
 coordinator-E, #84 7397025787) Also a `PRI`: real grpc sends the HTTP/2 client preface (`PRI * HTTP/2.0`) at
 `DialContext` to any address it is given, an HTTP one included, which grpc's model (connecting lazily) does not
 model; Go's net/http server hands that request to the handler (`examples/axiomcx/grpcpri/`,
-`notes/axiom-review/grpc-preface-anyaddr.md`), so every protocol must admit it too. -/
+`notes/axiom-review/grpc-preface-anyaddr.md`), so every protocol must admit it too. (lease 7(b) Phase A,
+2026-12-09, coordinator-E #84 7554378994) A `POST` to `/leases/internal` only with a body that decodes to a
+`LeaseInternalRequest` with its `LeaseTimeToLiveRequest` set (`leaseTTLReqOk`, `LeaseIntBody.lean`): what etcd's
+one sender of it, `TimeToLiveHTTP` (`leaseTimeToLive`'s follower arm), always sends, and what raft's protocol asks
+(`raftProto`'s lease clause), so that no names-only sender (`RenewHTTP`, `promoteMemberHTTP`'s empty body) can
+make the lease handler dereference a nil request (`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`). -/
 def namesOnlyReq (R : HReq) : Prop :=
-  (R.meth = go!"POST" ∨ R.meth = go!"GET" ∨ R.meth = go!"PRI") ∧ ∀ kv ∈ R.hdr, kv.1 ∈ namesOnlyHdrKeys
+  (R.meth = go!"POST" ∨ R.meth = go!"GET" ∨ R.meth = go!"PRI") ∧ (∀ kv ∈ R.hdr, kv.1 ∈ namesOnlyHdrKeys) ∧
+    (R.meth = go!"POST" ∧ R.path = go!"/leases/internal" → leaseTTLReqOk R.body)
 
 /-- (renewhttp-fix, 2026-12-03) **A protocol admits the names-only clients' requests** at any path: none
 is streamed (each is sent with a fixed body), and the request knowledge of each holds with no premise.

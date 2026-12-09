@@ -56,6 +56,7 @@ public import Spec.go_uber_org.zap.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.TransportFull
 public import Perennial.Ghost.GhostMap
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.URLs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerUrls
 public import Proof.go_etcd_io.etcd.server.v3.storage.InvOpen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
@@ -434,6 +435,9 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- invariant now holds the cluster's version slot (`rcVerSlot`: `c.version` nil, or read-only and
     -- known); at boot `NewCluster` leaves it nil (`rcLockInv_boot`)
     "#Hcl" ∷ rnClusterOk bc.cl' ∗ "#Hrc" ∷ membership.isRaftCluster bc.cl' ∗
+    -- (lease 7(b), 2026-12-09, coordinator-E #84 7554080062: an exception to #92's pause) the members' peer
+    -- URLs the directory's (`srvClusterDir`): the request path's plain leader URLs
+    "#Hrcd" ∷ srvClusterDir bc.cl' dir ∗
     "#Hcid" ∷ membership.clusterCid bc.cl' cid ∗ "%Hid" ∷ ⌜bc.nodeID' = id⌝ ∗
     -- (D43 M5e, 2026-10-26, the user's decision) its logger, read-only, a zap logger (sweep
     -- repairs 1, L4: until then only not nil) (`NewClusterFromURLsMap` sets `lg` from the
