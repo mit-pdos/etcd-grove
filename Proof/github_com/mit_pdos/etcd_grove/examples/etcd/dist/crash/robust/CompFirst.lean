@@ -87,22 +87,23 @@ theorem compWalNone_of_freshA (a : WalA GF) (dir : GoString) :
 
 /-- **boot's `.fresh` arm, the WAL store** (H7-first, over walarm's `walBootF`): the WAL at rest at a fresh phase `k`
 not pending, with the store's lifecycle half, gives the WAL store over `walRepR ∗ compWalLife` (in `walRepR`'s fresh arm,
-the generation's not-born mark `walUnbornG` and its no-pending mark `walNoPendG` allocated here), its crash token, the
-caller's half of the abstract state and code's half of the handle's one-shot. -/
+the generation's not-born mark `walUnbornG` and its no-pending mark `walNoPendG` allocated here), its crash token, and
+code's WAL witness `walRWF … w none` (its half of the abstract state and of the handle's one-shot). The area's crash
+token goes into the store's fresh arm (P-C6 point 1). -/
 theorem compWalStore_first (a : WalA GF) (γwf : GName) (E : CoPset) (w : WalAbs) (k : WalFresh)
     (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md) :
-    walRepC a w ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
+    walRepC a w ∗ WalFs.walCrashTok (W := a.W) ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
       ∃ (γbn γpn γtw γw γk γhw : GName),
         walStore (L := hG.goose_localGS) walStoreN γw
           (fun w => iprop(walRepR a γk γhw w ∗ compWalLife γwf γbn γpn w)) (token (GF := GF) γtw) ∗
-        token (GF := GF) γtw ∗ ghostVar γw (1 : Qp).half w ∗ walHdlP γhw := by
-  iintro ⟨Hc, Hf⟩
+        token (GF := GF) γtw ∗ Perennial.EtcdGrove.Robust.walRWF γw γk γhw w none := by
+  iintro ⟨Hc, Htk, Hf⟩
   imod walUnbornG_alloc (GF := GF) with ⟨%γbn, Hbn⟩
   imod walNoPendG_alloc (GF := GF) with ⟨%γpn, Hpn⟩
   imod token_alloc (GF := GF) with ⟨%γtw, Htw⟩
-  imod walBootF a (compWalLife γwf γbn γpn) (token (GF := GF) γtw) E w k hk $$ [Hc Hf Hbn Hpn]
-    with ⟨%γw, %γk, %γhw, Hs, Hw, Hp⟩
-  · iframe Hc
+  imod walBootF a (compWalLife γwf γbn γpn) (token (GF := GF) γtw) E w k hk $$ [Hc Htk Hf Hbn Hpn]
+    with ⟨%γw, %γk, %γhw, Hs, Hrw⟩
+  · iframe Hc Htk
     unfold compWalLife
     ileft
     unfold compWalLifeU
@@ -114,7 +115,7 @@ theorem compWalStore_first (a : WalA GF) (γwf : GName) (E : CoPset) (w : WalAbs
     | _ => unfold compPendK; iexact Hpn
   imodintro
   iexists γbn, γpn, γtw, γw, γk, γhw
-  iframe Hs Htw Hw Hp
+  iframe Hs Htw Hrw
 
 end wal
 
