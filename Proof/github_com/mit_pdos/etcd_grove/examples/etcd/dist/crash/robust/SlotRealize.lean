@@ -20,7 +20,7 @@ its laws from today's laws, and the bridge back to theorem A.
 * Laws: (1) `first` from `memberFirst_of_share.law`, (3) `crash` from `memberKeepS_of_srvKeepInv` and today's crash
   law `memberGen_crash.law` (at `memberKeepS`, which A's `hcrash` is: P6 from `hF0e`, `hR` and the proved
   F/FTP/backend laws), (5) `restCrash` from the same crash law at `memberKeepS`'s pre-boot arm: **proved** over those
-  laws. (2) `boot` and (4) `newServer`: `sorry`, slot- and code-level, each with what of today's discharges it (below).
+  laws. (2) `boot`: proved (`slot_boot`, per arm). (4) `newServer`: `sorry`, code-level, with what of today's discharges it.
 * `etcdBootCOff_viaSlot`: theorem A's statement, proved by `etcdBootCOff_R` at `I_slot` and `I_slot_laws` (so A's
   hypotheses are exactly what the interface's laws need of today's slot, plus the two `sorry`s).
 
@@ -427,24 +427,297 @@ theorem I_slot_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
   · iexact Hd
   iexact Hp
 
-/-- **(2) boot: `sorry` (slot-level).** What discharges it, today's pieces in `member_crash_boot`'s `NewServer` step
-(`MemberCrashBoot.lean`, the first arm and the restart arm): `slot_memberGen` back to `memberGen`, then P3's boot
-`hboot` (`memberGen_boot_law_holds`, proved; its `bootMarshal` from `bootMarshal_of_spec` at `wp_MarshalBoot` and
-the law's `isPkgInit proto`), then per arm: first
-start, `memberBoot`'s rows, T3's one-shots, the backend open's token and file one-shot (`dghostVar_alloc`,
-`token_alloc`), `srvKeepFirst_alloc` (2 credits), `idKeyFact_pfxOk` for `memberSlotIds`; restart, `srvCrashImage_splitK`
-and `srvKeepRestart_alloc` (4 credits); in both, the rows left are `code`'s (`srvMemberDir (.gen …)` with the key
-`srvKeyF ρ …`/`srvKeyR ρo γm D`, `srvReqIds_intro`, `MemberDir.kvMember_intro`). The masks: today's at
-`⊤ \ ↑memberGenN`, here `⊤ \ ↑memberRobustN` (the components' namespaces are disjoint from both). -/
+/-- The WAL invariant's namespace is in (2)'s mask (`srvKeepFirst_alloc`'s). -/
+theorem walN_sub_robustMask : (↑WalFs.walN : CoPset) ⊆ ⊤ \ ↑memberRobustN := by
+  unfold WalFs.walN memberRobustN
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff]
+  exact ⟨CoPset.mem_full, fun h' => ndot_ne_disjoint nroot
+    (by decide : "walfs" ≠ "etcdMemberRobust") p ⟨hp, h'⟩⟩
+
+/-- The identifier cluster's namespace is in (2)'s mask (`idKeyFact_pfxOk`'s, `memberRestartFacts_alloc`'s). -/
+theorem idClusterN_sub_robustMask : (↑idClusterN : CoPset) ⊆ ⊤ \ ↑memberRobustN := by
+  unfold idClusterN memberRobustN
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff]
+  exact ⟨CoPset.mem_full, fun h' => ndot_ne_disjoint nroot
+    (by decide : "idutil_cluster" ≠ "etcdMemberRobust") p ⟨hp, h'⟩⟩
+
+open etcdstart in
+/-- **(2) boot at `I_slot`**, over the bootstrap log's marshalling (from the protobuf package's initialization). By
+the abstract state's case, today's `member_crash_boot` `NewServer` step up to the generation slot's closing
+(`MemberCrashBoot.lean`), with P3's boot (`memberGen_boot_law_holds`) inlined per arm (its post's disjunction does not
+say which arm, which `code`'s `slotDirOf` needs):
+- `.fresh`: `slot_memberFirstL`, `memberBoot_of_sliceK`, T3's one-shots, the backend open's token and file one-shot,
+  `srvKeepFirst_alloc` (2 credits), `idKeyFact_pfxOk` for `memberSlotIds`;
+- `.image w`: `slot_memberRestart`, `memberRestartFacts_alloc`, `srvCrashImage_splitK`, `srvKeepRestart_alloc` (4
+  credits), `idKeyFact_pfxOk`.
+In both the keep is the slot's booted arm's and the rows left are `code`'s (`srvMemberDir (.gen …)` at the key
+`srvKeyF ρ …`/`srvKeyR ρo γm D`, `srvReqIds_intro`, `MemberDir.kvMember_intro`). -/
+theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+    (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
+    (Hcok : memberClOk C)
+    (hm : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto ⊢
+        bootMarshal (GF := etcdDistGF) C.ps C.ctxs C.bl) :
+    MemberDiskI.boot.law (I_slot C cfg id KeepB KeepBc) C id := by
+  intro L γm ds
+  have hmL := hm L
+  try simp only at hmL
+  have ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau⟩ := Hcok
+  have γmv : mvcc.api.MvccName := Classical.choice mvcc.api.mvccApi_names_nonempty_law_holds.1
+  cases ds with
+  | fresh =>
+    simp only [slotDisk, slotProto]
+    letI hG : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
+    iintro #Hpp #Hcf #Hnbg Hd Hp Hlc4 Hnc
+    ihave #Hm : bootMarshal (GF := etcdDistGF) C.ps C.ctxs C.bl $$ []
+    · iapply hmL; iexact Hpp
+    ihave Hfl := slot_memberFirstL (hG := hG) C cfg id γm $$ [Hd Hp]
+    · isplitl [Hd]
+      · iexact Hd
+      iexact Hp
+    iunfold memberFirstL at Hfl
+    icases Hfl with ⟨%n, %x, %γs, %cok, %rev, %reg, %Hx, Hsl, Hwb⟩
+    imod (memberBoot_of_sliceK C.γ C.ps C.ctxs C.bl reg C.issued C.cnt C.wn C.fs C.gen C.γk
+        (fun _ => srvFloorFacts (GF := etcdDistGF) γs.slog) id γmv γs cok rev x Hx hiss hwn hfs hgen hc0 hch hlog hcau
+        hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n
+        (⊤ \ ↑memberRobustN)) $$ Hm Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
+    have Hkc : memberNmOk C.γk ρ := Hρ.2.2.2.2.2
+    iunfold memberBoot at Hmb
+    icases Hmb with ⟨%Hρb, %Hnsn, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
+      Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+    icases (lc_split (n := 2) (m := 2)).1 $$ Hlc4 with ⟨Hlc2, -⟩
+    imod (dghostVar_alloc (GF := etcdDistGF) (none : Option SrvOpenKeyT)) with ⟨%γc, Hγc⟩
+    imod (dghostVar_alloc (GF := etcdDistGF) false) with ⟨%γi, Hγi⟩
+    imod (token_alloc (GF := etcdDistGF)) with ⟨%γo, Hγo⟩
+    imod (dghostVar_alloc (GF := etcdDistGF) (none : Option Fs.Ino)) with ⟨%γbk, Hγbk⟩
+    icases dghostVar_split γbk (none : Option Fs.Ino) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)
+      $$ [Hγbk] with ⟨Hγbk, Hγbkr⟩
+    · rw [DFrac.op_own, Qp.half_add_half]; iexact Hγbk
+    imod (srvKeepFirst_alloc cfg { C.γ with reg := reg } id γd
+      (memberCrash.memberKbOf id KeepB L) (memberCrash.memberKbcOf id KeepBc L)
+      (fun a x γw γdr => srvKeyF ρ { C.γ with reg := reg } γc γi γo a (fun _ => iprop(True)) x γw γbk γd γdr)
+      γc γo γbk (fun _ _ _ _ _ _ hk => ⟨hk.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.1, hk.2.2.1, hk.2.2.2.2.1,
+        hk.2.2.2.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.2.2.1, ⟨reg, hk.2.1⟩, hk.2.2.2.2.2.2.2.2.2.2.1,
+        hk.2.2.2.2.2.2.2.2.2.2.2⟩)
+      Hsloc (⊤ \ ↑memberRobustN) walN_sub_robustMask)
+      $$ [Hlc2 Hnc Hwb Hrs Hv Hsdir Hγbkr]
+      with ⟨Hnc, %xa, %γph, %γt, %a, %γw, %γdr, Hwbk, Hva, #Hkinv, Hph, Htkt, Hcw, Hcdr⟩
+    · iframe
+    imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask)
+      $$ Hidc Hidk with %Hpok
+    ihave #Hsids : memberCrash.memberSlotIds C id γd L $$ []
+    · iunfold memberCrash.memberSlotIds
+      isplitr
+      · ipureintro
+        refine ⟨Hsloc, ?_⟩
+        rw [← Hρb.2.2.2.2.1]; exact Hpok
+      isplitr
+      · rw [show C.gen = ρ.ids.gen from (Hkc.2.trans Hcok.2.2.2.1).symm, ← Hρb.2.2.2.2.1]
+        iexact Hpfxi
+      iexact Hnbg
+    iunfold wal.bootResLeftKA at Hwbk
+    icases Hwbk with ⟨-, Hwa⟩
+    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
+    imodintro
+    iframe Hnc
+    isplitr [Htkt]
+    · iunfold slotCode
+      iexists reg, γph, γt,
+        srvKeyF ρ { C.γ with reg := reg } γc γi γo a (fun _ => iprop(True)) xa γw γbk γd γdr,
+        DirState.fresh C.ctxs, ρ, env₀ γmv γs rev (srvApi.kvNx ρ.rd)
+      isplitr
+      · ipureintro
+        exact ⟨rfl, Hkc, trivial, hraft, hrau⟩
+      isplitl [Hwa Hva Hph Hnb Hreg Hγc Hγi Hγbk Hγo Hcw Hcdr]
+      · simp only [srvMemberDir]
+        iexists γd, γc, γi, γo, a, (fun _ => iprop(True)), xa, γw, γbk, γdr
+        isplitr
+        · ipureintro; exact ⟨rfl, Hsloc⟩
+        isplitl [Hγc]
+        · iexact Hγc
+        isplitl [Hγi]
+        · iexact Hγi
+        isplitl [Hγbk]
+        · iexact Hγbk
+        isplitl [Hγo]
+        · iexact Hγo
+        isplitl [Hcw]
+        · iexact Hcw
+        isplitl [Hcdr]
+        · iexact Hcdr
+        isplitl [Hwa]
+        · iExactEq Hwa; rfl
+        isplitl [Hva]
+        · iexact Hva
+        isplitr
+        · iExactEq Hkinv; rfl
+        isplitl [Hph]
+        · iexact Hph
+        isplitl [Hnb]
+        · iExactEq Hnb; rfl
+        iunfold memStorRegAuth; iExactEq Hreg; rfl
+      isplitr
+      · iexact Hsrl
+      isplitl [Hids Hwtok]
+      · iapply (srvReqIds_intro ρ _ id hpfx)
+        isplitr
+        · iexact Hidc
+        isplitr
+        · iexact Hpfxi
+        isplitr
+        · iexact Hidk
+        isplitr
+        · iexact HNZ0
+        isplitl [Hids]
+        · iexact Hids
+        isplitl [Hwtok]
+        · iexact Hwtok
+        isplitr
+        · iexact Hpmint
+        iexact Hrdctx
+      iapply (MemberDir.kvMember_intro ρ _ hc0' hch' hlog' hNx)
+      isplitr
+      · (try simp only [kvInvM_false])
+        iexact Hkvinv
+      isplitl [Hidx]
+      · iexact Hidx
+      isplitl [Hcokm]
+      · iexact Hcokm
+      isplitl [Hrev]
+      · iexact Hrev
+      isplitl [Hnk]
+      · iexact Hnk
+      iexact Hlw
+    · iunfold slotKeep
+      isplitr
+      · iunfold memberCrash.memberClusterFacts
+        iexact Hcf
+      iexists reg, γd, RaftState.init,
+        srvKeyF ρ { C.γ with reg := reg } γc γi γo a (fun _ => iprop(True)) xa γw γbk γd γdr, γph, γt
+      iframe Htkt Hsids
+      isplitr
+      · ipureintro; exact memberCrash.memberKrOk_keyF _ γc γi γo a _ xa γw γbk γd γdr Hkc
+      iExactEq Hkinv; rfl
+  | image w =>
+    simp only [slotDisk, slotProto]
+    letI hG : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
+    iintro #Hpp #Hcf #Hnbg Hd Hp Hlc4 Hnc
+    ihave Hr := slot_memberRestart (hG := hG) C cfg id γm w.σ w.D w.S $$ [Hd Hp]
+    · isplitl [Hd]
+      · iexact Hd
+      iexact Hp
+    iunfold memberRestart at Hr
+    icases Hr with ⟨%ρo, %γ', ⟨%Hγ', %Hkc⟩, #Hrf, Himg⟩
+    obtain ⟨r, rfl⟩ := Hγ'
+    imod (memberRestartFacts_alloc mvcc.api.mvccApi_names_nonempty_law_holds { C.γ with reg := r } ρo id
+        (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask) $$ Hrf with ⟨%ρ, %E₀, %Φs, ⟨%Hrn, %Hgn⟩, Hrb⟩
+    have Hkc' : memberNmOk C.γk ρ := ⟨kvCongr_trans Hrn.2.1.symm Hkc.1, Hgn.trans Hkc.2⟩
+    iunfold srvCrashImage at Himg
+    icases Himg with ⟨%S, %σ, %ix, %A, %D, %mb, %Mi, Himg⟩
+    imod srvCrashImage_splitK _ ρo id _ S σ ix A D mb Mi (⊤ \ ↑memberRobustN) $$ Himg
+      with ⟨%γm', %γd', %x, %Hsl, Hrest, Hva, Hrs, Hct, Hsk⟩
+    imod (srvKeepRestart_alloc { C.γ with reg := r } id cfg.DataDir' γd' S
+      (memberCrash.memberKbOf id KeepB L) (memberCrash.memberKbcOf id KeepBc L)
+      (srvKeyR ρo γm' D) ρo γm' γd' D x (⊤ \ ↑memberRobustN) Hsl (srvKeyR_at ρo γm' D _))
+      $$ [Hlc4 Hrs Hct Hsk] with ⟨%γph, %γt, #Hkinv, Hph, Htkt⟩
+    · iframe
+    iunfold memberRestartBoot at Hrb
+    icases Hrb with ⟨%Hρb, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hkvs,
+      Hcokm, Hrev, Hrd, Hlw, #Hkvinv⟩
+    imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask)
+      $$ Hidc Hidk with %Hpok
+    ihave #Hsids : memberCrash.memberSlotIds C id γd' L $$ []
+    · iunfold memberCrash.memberSlotIds
+      isplitr
+      · ipureintro
+        refine ⟨Hsl, ?_⟩
+        rw [← Hρb.2.2.2.2.1]; exact Hpok
+      isplitr
+      · rw [show C.gen = ρ.ids.gen from (Hkc'.2.trans Hcok.2.2.2.1).symm, ← Hρb.2.2.2.2.1]
+        iexact Hpfxi
+      iexact Hnbg
+    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
+    imodintro
+    iframe Hnc
+    isplitr [Htkt]
+    · iunfold slotCode
+      iexists r, γph, γt, srvKeyR ρo γm' D, DirState.crashed ⟨ρo, S, σ, ix, A, D, mb, Mi⟩, ρ, E₀
+      isplitr
+      · ipureintro
+        refine ⟨trivial, Hkc', ⟨hrau, ?_⟩, hraft, hrau⟩
+        have h := lease.bootCfg_lm (lease.bootCfg_of_run (on := false) hslg (fun h => absurd h (by decide)))
+        rw [h]; decide
+      isplitl [Hrest Hva Hph]
+      · simp only [srvMemberDir]
+        isplitr
+        · ipureintro; exact ⟨Hrn, Hnsn⟩
+        iexists γm', γd'
+        isplitr
+        · ipureintro; exact ⟨rfl, Hsl⟩
+        isplitl [Hrest]
+        · iExactEq Hrest; rfl
+        isplitl [Hva]
+        · iexists x; iexact Hva
+        isplitr
+        · iExactEq Hkinv; rfl
+        iexact Hph
+      isplitr
+      · iexact Hsrl
+      isplitl [Hids Hwtok]
+      · iapply (srvReqIds_intro ρ E₀ id hpfx)
+        isplitr
+        · iexact Hidc
+        isplitr
+        · iexact Hpfxi
+        isplitr
+        · iexact Hidk
+        isplitr
+        · iexact HNZ0
+        isplitl [Hids]
+        · iexact Hids
+        isplitl [Hwtok]
+        · iexact Hwtok
+        isplitr
+        · iexact Hpmint
+        iexact Hrdctx
+      iapply (MemberDir.kvMember_intro ρ E₀ hc0' hch' hlog' hNx)
+      isplitr
+      · (try simp only [kvInvM_false])
+        iexact Hkvinv
+      isplitl [Hkvs]
+      · iexact Hkvs
+      isplitl [Hcokm]
+      · iexact Hcokm
+      isplitl [Hrev]
+      · iexact Hrev
+      isplitl [Hrd]
+      · iexact Hrd
+      iexact Hlw
+    · iunfold slotKeep
+      isplitr
+      · iunfold memberCrash.memberClusterFacts
+        iexact Hcf
+      iexists r, γd', S, srvKeyR ρo γm' D, γph, γt
+      iframe Htkt Hsids
+      isplitr
+      · ipureintro; exact memberCrash.memberKrOk_keyR γm' D Hkc
+      iExactEq Hkinv; rfl
+
+/-- **(2) boot, proved** (`slot_boot` at member `i`), its marshalling from `wp_MarshalBoot` and the bootstrap log's
+wire facts (`bootMarshal_of_spec`). `hboot` is no longer used (P3's boot inlined per arm in `slot_boot`); kept until
+the merge with `I_slot_newServer`'s branch. -/
 theorem I_slot_boot (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
-    (Hcok : memberClOk (memberClD c d boot))
-    (hboot : ∀ L : GooseLocalGS etcdDistGF, memberGen_boot.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+    (Hcok : memberClOk (memberClD c d boot)) (Hbf : BootFacts d boot)
+    (_hboot : ∀ L : GooseLocalGS etcdDistGF, memberGen_boot.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
       (memberClD c d boot) (memberCfgD d i) (memberIdD d i))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
-    MemberDiskI.boot.law (I_slotD c d boot i KeepB KeepBc) (memberClD c d boot) (memberIdD d i) := by
-  sorry
+    MemberDiskI.boot.law (I_slotD c d boot i KeepB KeepBc) (memberClD c d boot) (memberIdD d i) :=
+  slot_boot (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc Hcok
+    (fun L => bootMarshal_of_spec (hG := ⟨G, atCtx L⟩) (wp_MarshalBoot L) _ _ _ Hbf.wire)
 
 /-- **(4) newServer: `sorry` (code-level).** What discharges it, today's `NewServer` step past the slot's closing
 (`member_crash_boot`, both arms): a fresh lessor name and its slot (`lessorSlot_allocH`), fresh auth names
@@ -506,7 +779,7 @@ theorem I_slot_laws (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
     MemberDiskI.Laws (I_slotD c d boot i KeepB KeepBc) c d boot i where
   first := I_slot_first c d boot i KeepB KeepBc hFirst
-  boot := I_slot_boot c d boot i KeepB KeepBc hok.1 hboot wp_MarshalBoot
+  boot := I_slot_boot c d boot i KeepB KeepBc hok.1 hok.2.2 hboot wp_MarshalBoot
   crash := I_slot_crash c d boot i KeepB KeepBc hcrash
   restCrash := I_slot_restCrash c d boot i KeepB KeepBc hcrash
   newServer := I_slot_newServer c d boot i KeepB KeepBc hok.1 hok.2.1 Hd Hcls hok.2.2 Henv Hfips hb hNSF hNSC hBK

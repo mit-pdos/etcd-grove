@@ -183,7 +183,7 @@ nothing saved, which is all bootstrap does).
 Design findings: (a) above (born by crash; adopted); `Create`'s client update used to be opened only at the commit,
 after the rename's opening had returned the token, so R1's correction also moved where it is opened.
 
-## Item 6: `SlotRealize.lean` (n4): today's slot realizes the facade; `sorry`: (2) `boot`, (4) `newServer`
+## Item 6: `SlotRealize.lean` (n4): today's slot realizes the facade; `sorry`: (4) `newServer` ((2) `boot` proved, real2)
 
 `I_slot C cfg id KeepB KeepBc : MemberDiskI` from today's pieces:
 - `disk`: `.fresh` = `memberFirstL` less proto's rows (`slotDiskF`); `.image w` = `memberRestart` less proto's rows, at
@@ -210,11 +210,17 @@ Proved (no `sorry`, axioms `propext`/`choice`/`Quot.sound` only, over their hypo
 - (1) `I_slot_first` from `memberFirst_of_share.law`;
 - (3) `I_slot_crash` from `memberKeepS_of_srvKeepInv` and A's `hcrash` (`memberGen_crash.law` at `memberKeepS`);
 - (5) `I_slot_restCrash` from the same `hcrash` at `memberKeepS`'s pre-boot arm.
+- (2) `I_slot_boot` (real2, C3, 2026-12-09; axioms `propext`/`choice`/`Quot.sound`): `slot_boot` at member `i`, by the
+  abstract state's case, today's `member_crash_boot` NewServer step up to the slot's closing, with P3's boot inlined per
+  arm (`memberBoot_of_sliceK` / `memberRestartFacts_alloc`: `memberGen_boot.law`'s post is an unindexed disjunction,
+  and `code`'s `slotDirOf` needs the arm), then `srvKeepFirst_alloc` / `srvCrashImage_splitK` + `srvKeepRestart_alloc`,
+  `idKeyFact_pfxOk`, the one-shots; the masks at `⊤ \ memberRobustN` through the components' namespaces
+  (`walN_sub_robustMask`, `idClusterN_sub_robustMask`), so F9 (`memberRobustN := memberGenN`, approved) was not
+  needed. `hboot` is unused (kept until the merge with `I_slot_newServer`); the marshalling from `wp_MarshalBoot` and
+  `BootFacts`' wire facts (F8's `StartOk`).
 (real2, 2026-12-09: re-proved after R1-slot (a) and R3; `etcdBootCOff_R` 107 axioms, no `sorryAx`; `etcdBootCOff_viaSlot`
 those and `sorryAx`.)
 `sorry` (statements over the hypotheses that discharge them, in their docstrings):
-- (2) `I_slot_boot`: `memberGen_boot_law_holds`, `srvKeepFirst_alloc`/`srvKeepRestart_alloc`, `srvCrashImage_splitK`,
-  `idKeyFact_pfxOk`, the one-shots' allocation (today's `member_crash_boot` NewServer step, up to the slot's closing);
 - (4) `I_slot_newServer`: `lessorSlot_allocH`, `auth.namesFresh_alloc`, `hBK` (`bootPremiseDistK_of_firstK`) / `hCrashC`
   (`crashLawFacts_dist`), `hNSF`/`hNSC`, the post into `memberBuiltLK true` (today's step past the slot's closing).
 The bridge `etcdBootCOff_viaSlot`: theorem A's statement word for word, proved by `etcdBootCOff_R` at `I_slot` and
