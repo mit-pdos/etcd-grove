@@ -29243,6 +29243,17 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   counter's authority across a crash (see the H7 report: the comp design keeps a floor `monoNatAuthOwn c.γix` in
   `dataCarry`, not an authority on `cl.RmC`'s name).
 
+- **2026-12-09, (A): the body crash's snapshot-directory tie `dataSnapIdleTie` (H7-d11, approved by the H7 lead).**
+  Spec: `dataBodyCrashAt`'s post (`robust/DataRep.lean`). Defect: the post did not tie the returned idle's arm to
+  `dataSnapNew`'s: when the crashed tree resolves `member/snap` (its right arm, `dataSnapOwnJ` consumed by the body's
+  crash), restcrash's `compCrash_dataLeft` must give `compLeftRows`' data-directory row (`osCallPerm dd 1 ∨ osSpineDur jd
+  [member, snap] js`), and had neither (named hypothesis `dataIdleSnap.law` meanwhile). Evidence: restcrash's
+  `compCrash_dataLeft`, via the H7 lead (2026-12-09). Change: the post gains, before `crashRest`, the persistent
+  `dataSnapIdleTie L' c V' born := ⌜∀ J, lookupH c.R V' (snapDirOf c.dd) ≠ some (.dir J)⌝ ∨ ⌜born = true⌝ ∨
+  ∃ jd js, ⌜(c.dd, jd) ∈ c.R⌝ ∗ osSpineDur jd [member, snap] js`: born arms (`run`, `ropen`, `ren`) the middle; the
+  snapshot directory present (`opened`, `moved`, `first` with `member/snap` kept) the spine `dataSnapOpen` gives; `first`
+  with `member` or `member/snap` lost the first, by `lookupH_snap_dir` (the converse of the premise `hlk`, from
+  `lookup_joinPath`). Callers' patterns take the conjunct. Decision: approved by the H7 lead (2026-12-09).
 - **`walUnsavedLensF'.law` and `walWu` keeping code's Unsaved-time witness (H7-discard2, 2026-12-09; pending MR11, text
   proving-2's).** Law: `walUnsavedLensF.law` (`BootFirstComp.lean`, MR8′) lends `walRWF … w p`. Defect: the old `walWu`
   (now `walWuU`) produced that witness by unpinning code's pin (`walStoreF_unpinV`) at `Unsaved`'s return. That loses the
@@ -29293,3 +29304,15 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   contents' updates are `walDiscAUs` (`WalFreshDiscard.lean`; the store moves to the checked pin at `(i+1, (1, 0))`
   at `AU₁`, gap 4's unnamed WAL, and to `.none` checked at `(i+2, (0, 0))` at `AU₂`).
 - **Decision:** (i) pending MR11; (iii) the coordinator's ruling (b), relayed by H7 2026-12-09.
+- **2026-12-09, the claim split (a): half of the first start's `db` claim is code's (H7-d11; approved by the coordinator, via the H7 lead).**
+  Spec: `dataSubRowA`/`dataDirs` (`robust/DataRep.lean`), `dataClA_claims` (`robust/DataCrash.lean`). Defect: the body's
+  `.first` arm held the snapshot directory's claim `osNames js (.only [db]) 1` whole, so `removeBackendDurably.spec`
+  (N3), which takes code's share `q` of the claim beside the AU's `r` (`q + r = 1`), had no share for code: `dataRemoveF.law`
+  was unprovable. Evidence: `removeBackendDurably.spec`'s pre (`Spec/.../etcdserver/removeBackendDurably.lean`); the crash
+  already used half (`dataClA_claims` halved it, `crashRest_region'`), as the slot does (`dataLeft0_crashG`, `dataSubRow e ½`).
+  Change: `dataSubRowA e q qs ms` takes the `db` claim's fraction `qs` apart from the directories' `q`; the body's
+  `dataDirs` holds `dataSubRowA e 1 ½ ms` (the member directory's claim stays whole); `dataClA_claims` takes it, halves
+  the directories' claims and no longer halves `js`'s. Code's half goes in `S.Fx0`'s rows (`R0`, MR11); the split is made
+  where the row gains `member/snap` (the boot from a crash that left it, `dataBootF`; the first start's `hSS`), and a step
+  needing the whole claim joins the halves. `.moved` (`e = true`) is unchanged. Decision: approved (a), the coordinator
+  via the H7 lead (2026-12-09).
