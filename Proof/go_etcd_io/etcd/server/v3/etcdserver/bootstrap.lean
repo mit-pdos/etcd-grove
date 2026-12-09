@@ -10,6 +10,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackendLaws
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapCluster
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapStorage
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Finalize
@@ -52,6 +53,7 @@ variable [MemStorReg GF]
 theorem bootstrap.wp_proof
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hBack : bootstrapBackend.spec (GF := GF) (hG := hG))
+    (hExF : bootstrapBackend.existFree.law (GF := GF) (hG := hG))
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
     (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG))
@@ -198,7 +200,7 @@ theorem bootstrap.wp_proof
   wp_apply (hExist cfg) $$ [Hwa] as Hwp
   · iframe #; iunfold bootFs.walPart; iframe Hwa; ipureintro; exact Hwd
   -- `bootstrapBackend(cfg, false)`
-  wp_apply (bootstrapBackend.spec_fresh hBack cfg N γ.cl Lk Ir Hlen Hcok Hwb Hdb) $$ [Hfg Hvoff Hff HLB HIr]
+  wp_apply (bootstrapBackend.spec_fresh hBack hExF cfg N γ.cl Lk Ir Hlen Hcok Hwb Hdb) $$ [Hfg Hvoff Hff HLB HIr]
     as %bkl %berr ⟨%Hberr, %bk, %γA, %cil, %d, %D, Hbk, %Hbk0, Hrows, Hnew, Hwbt⟩
   · iframe Hfg Hvoff Hff Htp HLB HIr; iframe #
   subst Hberr
@@ -224,7 +226,7 @@ theorem bootstrap.wp_proof
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
     wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
-      d.be) $$ [Hopen]
+      d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
     iapply HΦ; ileft; ipureintro; exact Hne
   subst Heq
@@ -268,7 +270,7 @@ theorem bootstrap.wp_proof
     · rw [← hstob]; iexact Hbk
     ipersist Hbk
     wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
-      d.be) $$ [Hopen]
+      d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
     iapply HΦ; ileft; ipureintro; exact Hne
   subst Heq

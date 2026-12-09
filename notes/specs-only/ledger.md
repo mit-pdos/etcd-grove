@@ -239,6 +239,41 @@ One entry per defect, newest first, in this format:
   (`BackendKeep:430`). `srvOpenLeftLaw`/`dbOpenF_crash` conclude `dbLeftK … false` (etcd-grove-03: confirmed).
   **Condition (etcd-grove-03):** if (c2) makes either law need a new premise (such as `blank = false`), stop before
   the edit.
+- **(b1) through the restart path ((k)): approved with `ocDur`** (coordinator-E #84 7541023627). The (b1) wand and
+  its consequences down the restart path: `BModeF` (the mode without the inode, `.at i0`); `newFileM`/`newOutM`/
+  `openOutM`/`openPre` at `BModeF` with `Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp` and the posts at `∃ i0`;
+  `backend.ocDur` (the create's commit `osCommitted y`, `emp` when the file was found) names the wand's `match`.
+  `backend.New`, `backend.newBackend`, `storage.newBackend`, `OpenBackend`, `OpenSnapshotBackend`,
+  `RecoverSnapshotBackend`, `recoverSnapshot.specAtM` and `bootstrapBackend.specRestartAtM` (the kept file's inode
+  `i0`, the open's output pinned to it, `□ ∀ i, bootIcLaw … (md0.at i)`, the snapshot opens' `QuJ QcJ` and `∃ is i1`)
+  each stay one canonical spec, generalized in place; `recoverSnapshot.spec` and `specT` stay its instances, their text
+  unchanged. Theorem A, `clusterStartDCC` and the TopLevelRobustness statements reach only `bootIcLaw`/`kbIcM`, whose
+  definitions do not change (scan on H7 `97ee610aef`).
+- **(b1) built through the crash contracts** (n4, 2026-12-09). `bootstrapCrashContractK`'s laws (target text, not
+  proved; no root reaches them): `srvBootMd0`/`srvBootMd1` are `BModeF`, the certificate laws `□ ∀ i, bootIcLaw … (md.at
+  i)`, `srvOpen0Law`'s file input at the commit output "witness and a quarter of the claim" and the open output
+  `⌜x.2 = B.i0⌝ ∗` the old frame, `srvRecLaw` at `openOutM … (fun _ => …) B.i0 md0` and `bkRecParts … (fun _ => md1)`.
+  dist/crash's `srvOpen0Lent`/`srvOpen1Lent` (and `srvRecLent`, `srvRsbRecPreK`, `srvRecLawK`, `srvRecMode`) follow.
+  **Defect in the approved plan, fixed in the proofs:** the plan's "`.inv none 1`" (`qo = none`, `r = 1`) needs
+  `osLogLb h.next` outside the update, which a lent open's entailment cannot produce (only `osNames_next`, an update,
+  gives it). The lent opens take code's half in quarters instead: `qo = some ¼` (the caller's part), and `¼` kept in
+  the update to agree with the rows' history, joined with the rows' `½` (`r = ¾`); the commit returns `½` to the rows
+  and `¼` in `Qc` (`crashK.srvCodeQc`), which the closing wand joins with `osCrOutO`'s `¼`. No spec reached by theorem
+  A, `clusterStartDCC` or a TopLevelRobustness statement changes.
+- **`bootstrappedBackend.Close.spec` at the mode tag `t`** (approved design `notes/n3/h7-n4-specs.md` §7; lead's
+  directive after (k)): the binder `t` and `isStopChansM … t`; at `t = none` the old statement. Callers pass `none`.
+- **Step (4), the first-start arm, built** (n4, 2026-12-09; entry "`bootstrapBackend.spec`'s first-start arm in any
+  open mode" below). The arm as decided: `Fx`, `mf`, `D0`, `Qc0 Qo0`, `xb`, `Exist`'s premise, the post at `∃ i0` with
+  `bootBackendRows … (Hp := openOutM … Qo0 i0 mf)`, `bootBackendNewM … (mf.at i0).tagOf`, and the error arm
+  `err ≠ nil ∧ xb` (`Validate` on an existing file; the deferred `Close` at the tag). `bootstrapBackend.wp_proof`'s first
+  start runs the restart's `beExist` block (`Size`, `SizeInUse`, the log line, `Validate` through `bootMetaAt_gate`).
+  `spec_fresh` keeps its statement, derived at `.plain`, `Fx := fileFree`, `D0 := ∅`, `xb := False`, with
+  `existFree.law` (discharged in the server Link by the proved `wp_bootstrapBackendExistFree`; `bootstrap.wp_proof`
+  takes it as `hExF`). Moved, names and text unchanged: `bootIcLaw` and `bootBackendNewM` from
+  `bootstrapBackendRestartAt` into the spec's module; `BootBackendLaws` imports the spec's vocabulary instead of the
+  spec (the spec names `bootP`, from `BootKB`, which imports `BootBackendLaws`). Theorem A and `clusterStartDCC`
+  reach none of the changed definitions (direct statement reach: only `isStopChans`, `isStopChansM`, `kbIcM`,
+  `bootIcLaw`).
 - **(c2) built** (n4 branch, `b18bb0cbff`, 2026-12-08; decision: (c2), coordinator-E #84 7533402654). The split arm as
   above: `dbLeftK` (`BootLeftS.lean`), `dbGoodI`'s image arm and the row's `dbIdle` (`DbKeep.lean`) take the settled
   file (`fileHoldsMDurC`, with `D = ∅` or meta-only) at either `blank`, and any durable image (`fileHoldsMDur`) only

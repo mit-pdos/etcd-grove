@@ -58,7 +58,7 @@ theorem storage.OpenSnapshotBackend.wp_proof
     (wp_syncDir : storage.syncDir.spec (GF := GF) (hG := hG))
     (wp_OpenBackend : storage.OpenBackend.spec (GF := GF) (hG := hG)) :
     storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' c2 s2 J bm Qc Qr hdd hmo hc2
+  intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' c2 s2 J bm Qc Qo Qr hdd hmo hc2
   wp_start as ⟨#Hss, Hmdp, Hsm, Hhd, Hpo, Hpre, Hst, Hkn⟩
   iunfold snapHeld at Hhd
   icases Hhd with ⟨Hf, HR'⟩
@@ -158,13 +158,13 @@ theorem storage.OpenSnapshotBackend.wp_proof
     ihave Hnf := Hkn $$ %is Hf Hdur2
     -- ((M1)) the open at the renamed inode's mode
     ihave Hpre := Hpre $$ %is
-    wp_apply (wp_OpenBackend cfg _ P D W Pk K (bm is) Qc) $$ [$Hpkg $Hnf $Hpre] as %b %γ ⟨Hnew, #Hhka, #Hbf, Hout⟩
+    wp_apply (wp_OpenBackend cfg _ P D W Pk K (bm is) Qc Qo) $$ [$Hpkg $Hnf $Hpre] as %b %γ %i0 ⟨Hnew, #Hhka, #Hbf, Hout⟩
     iapply HΦ
     iframe Hmdp Hsm
     ileft
     isplitr
     · ipureintro; rfl
-    iexists is, b, γ
+    iexists is, b, γ, i0
     iframe Hnew Hhka Hout Hbf HR' Hdur
     ipureintro; rfl
   · obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by

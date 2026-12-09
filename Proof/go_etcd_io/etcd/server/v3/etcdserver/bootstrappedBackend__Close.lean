@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem bootstrappedBackend.Close.wp_proof
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG)) :
     bootstrappedBackend.Close.spec (GF := GF) (hG := hG) := by
-  intro s bk γ P W Pk be
+  intro s bk γ P W Pk be t
   wp_start as ⟨Hs, %Hbe, #HB, #HSC, Hopen⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF)
     pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
@@ -39,7 +39,7 @@ theorem bootstrappedBackend.Close.wp_proof
   wp_auto
   rw [Hbe]
   wp_auto
-  wp_apply hClose γ P W Pk be iprop(True) iprop(True) $$ [Hopen] as %err -
+  wp_apply hClose γ P W Pk be iprop(True) iprop(True) t $$ [Hopen] as %err -
   · iframe Hopen; iframe #
     isplitr
     · itrivial

@@ -70,13 +70,14 @@ the backend's mode `md`, as `backend.New.spec`: at `.plain` the text as before, 
 in crash mode `New.spec`'s crash file and post, `notes/axiom-review/openbackend-crash.md`.) -/
 abbrev storage.OpenBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
-    (D : Data) (W Pk K : BNames → IProp GF) (md : BMode HasLC.hasLC GF) (Qc : IProp GF),
+    (D : Data) (W Pk K : BNames → IProp GF) (md : BModeF HasLC.hasLC GF)
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
-      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk md ∗ openPre cfg h P D W Pk K md }}
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗ openPre cfg h P D W Pk K md }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenBackend)) (Val #cfg)) (Val #h))
-  {{ (b : Loc) (γ : BNames),
+  {{ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
       RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b);
-      newPostKM γ P W Pk K b D md.tagOf ∗ hooksAt b h ∗
+      newPostKM γ P W Pk K b D (md.at i0).tagOf ∗ hooksAt b h ∗
       -- (2026-11-04, R2b-3c part 2, the user's approval) the backend's file is the configuration's
       -- backend path
       bFile γ (config.backendPathOf cfg.DataDir') ∗
@@ -84,7 +85,7 @@ abbrev storage.OpenBackend.spec : Prop :=
       -- commit invariant, `Qc` and the name's directory side (`openOutM`); plain, (S5, 2026-11-18) the claim on
       -- its name, `backend.New`'s (`bPath`; B4-R N1, 2026-12-05: in `openOutM`, as crash mode leaves it in the
       -- caller's invariant)
-      openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qc md }}
+      openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 md }}
 
 end spec
 
