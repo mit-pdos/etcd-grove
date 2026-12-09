@@ -328,4 +328,7 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/(Server|
 # paid (`lease.itemCostRcpt`): `Attach` takes the new map's cost below `receiptBound GF` and `receiptBound GF ≤ 2^62`,
 # which mvcc's writer gives from `string(key)`'s receipt and the store's bound (`isStore`'s `≤ 2^48`); restore
 # (mvcc-internal) takes the bound with the lessor, from `NewStoreR`'s `ReceiptBoundLe` and `store.Restore`'s `isStore`.
-spec-receipt ^Spec/go_etcd_io/etcd/server/v3/(lease/lessor__Attach|storage/mvcc/store__restore)\.lean$
+# owner: the lessor's `itemCost` budget ((C′))
+spec-receipt ^Spec/go_etcd_io/etcd/server/v3/lease/lessor__Attach\.lean$
+# owner: the store's `ReceiptBoundLe` ((C′))
+spec-receipt ^Spec/go_etcd_io/etcd/server/v3/storage/mvcc/store__restore\.lean$
