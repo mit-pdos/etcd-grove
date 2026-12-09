@@ -67,6 +67,10 @@ def setB (st : Base) (k v : GoString) : Base := fun k' => if k' = k then v else 
 only (`ltUpd`'s key fact). -/
 def ltRegKeys : List GoString := ltKeys go!"lt/" (W64 3)
 
+/-- **An input the slot update is for**: its key is a register key and its value at most 256 bytes (`Gen`'s), so that
+its Put fits a request and the value it leaves fits a reply (`ltUpd`'s fact). -/
+def ltInOk (i : Input) : Prop := i.Key' ∈ ltRegKeys ∧ i.Val'.length ≤ 256
+
 /-- The base a history of writes reaches. -/
 def baseOf (w : List (GoString × GoString)) : Base :=
   w.foldl (fun st p => setB st p.1 p.2) (fun _ => [])
@@ -412,7 +416,7 @@ def ltLin (γ : LtNames) (Eop : CoPset) (i : Input) (Φ : Output → IProp GF) :
 
 /-- **The slot update of the nodes' service** (see the file header): `Node.specSvc`'s `upd` is `fun _ => ltUpd γ Eop`. -/
 def ltUpd (γ : LtNames) (Eop : CoPset) (i : Input) (Φ : Output → IProp GF) : IProp GF :=
-  iprop(⌜i.Key' ∈ ltRegKeys⌝ ∗ if ltIsWrite i then ltLin γ Eop i Φ else iprop(□ ltLin γ Eop i Φ))
+  iprop(⌜ltInOk i⌝ ∗ if ltIsWrite i then ltLin γ Eop i Φ else iprop(□ ltLin γ Eop i Φ))
 
 /-- lintest's update for `boxIn i` (the `▷` stripped): `ltDo.law`'s, with the continuation `K` of the committed
 output. -/
@@ -585,7 +589,7 @@ theorem lt_commit (hbox : ltBoxStep) (γ : LtNames) (Eapp E : CoPset) (hsub : �
 
 /-- **The orchestrator's choice** for `Do` (see the file header). -/
 theorem lt_choice {Eop : CoPset} (hbox : ltBoxStep) (hE : (↑ltN : CoPset) ⊆ ⊤ \ Eop) (γ : LtNames) (ks : List GoString)
-    (i : Input) (hkey : i.Key' ∈ ltRegKeys) (K : GoInterface → IProp GF) :
+    (i : Input) (hkey : ltInOk i) (K : GoInterface → IProp GF) :
     ⊢ ltCtx (GF := GF) γ -∗ ▷ ltAU γ (Eop ∪ ↑ltN) ks i K -∗
       ∀ (known : Bool) (bs : List w8), £ 1 -∗ |={⊤}=> if known then
         (∃ Φb : Output → IProp GF, ltUpd γ Eop i Φb ∗
@@ -956,7 +960,8 @@ include package_sem in
 carries the invariant and its node's `readTries` call units. -/
 theorem ltDo_law (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) (O := Output))
     {Eop : CoPset} (hE : (↑ltN : CoPset) ⊆ ⊤ \ Eop) (γ : LtNames) (ks : List GoString)
-    (inOk : w64 → GoInterface → IProp GF) (hin : ∀ c x, inOk c x ⊢ ⌜∃ i, x = boxIn i ∧ i.Key' ∈ ks⌝)
+    (inOk : w64 → GoInterface → IProp GF)
+    (hin : ∀ c x, inOk c x ⊢ ⌜∃ i, x = boxIn i ∧ i.Key' ∈ ks ∧ i.Val'.length ≤ 256⌝)
     (hks : ∀ k ∈ ks, k ∈ ltRegKeys) (maxTTL : w64) :
     ltDo.law (ltUpd (Gg := hG.goose_globalGS) γ Eop) ks inOk (ltLib (Gg := hG.goose_globalGS) γ)
       (Eop ∪ ↑ltN)
@@ -967,8 +972,8 @@ theorem ltDo_law (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) (O := O
   imodintro
   iintro %Φ' ⟨Hin, Htt, #Hctx, Hbud⟩ HAU
   ihave %Hx := hin c x $$ Hin
-  obtain ⟨i, rfl, hk⟩ := Hx
-  ihave Hch := lt_choice (Gg := hG.goose_globalGS) (ltM_step_box (hlc := HasLC.hasLC) (GF := GF)) hE γ ks i (hks _ hk)
+  obtain ⟨i, rfl, hk, hv⟩ := Hx
+  ihave Hch := lt_choice (Gg := hG.goose_globalGS) (ltM_step_box (hlc := HasLC.hasLC) (GF := GF)) hE γ ks i ⟨hks _ hk, hv⟩
     (fun o => iprop(∀ o' : GoInterface,
       (⌜∀ s, (ltS (GF := GF) ks).M.step s (boxIn i, o') = (ltS (GF := GF) ks).M.step s (boxIn i, o)⌝ ∗
         (ltS (GF := GF) ks).ioOk (boxIn i) o' ∗ perclient.applyTok) -∗ Φ' #o'))
@@ -994,7 +999,7 @@ theorem ltDo_law (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) (O := O
         unfold ltUpd
         rw [if_neg (by rw [hw]; decide)]
         isplitr
-        · ipureintro; exact hks _ hk
+        · ipureintro; exact ⟨hks _ hk, hv⟩
         imodintro
         iexact Hn
       · simp only [ltSvc, hw, ↓reduceIte]
@@ -1028,7 +1033,7 @@ theorem ltDo_law (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) (O := O
 /-- `Gen`'s key is one of `ltKeys`. -/
 theorem genIn_key {pfx : GoString} {nkeys caches maxTTL maxWait c : w64} {x : Input}
     (h : genIn pfx nkeys caches maxTTL maxWait c x) : x.Key' ∈ ltKeys pfx nkeys := by
-  obtain ⟨-, ⟨i, h0, h1, hk⟩, -⟩ := h
+  obtain ⟨-, ⟨i, h0, h1, hk⟩, -, -⟩ := h
   rw [hk]
   unfold ltKeys
   refine List.mem_map.2 ⟨(sint.Z i).toNat, List.mem_range.2 (by omega), ?_⟩
@@ -1039,12 +1044,13 @@ theorem genIn_key {pfx : GoString} {nkeys caches maxTTL maxWait c : w64} {x : In
 
 /-- `Gen`'s inputs are boxed inputs over `ltKeys` (`ltDo_law`'s `hin`). -/
 theorem genOk_key (pfx : GoString) (nkeys caches maxTTL maxWait c : w64) (v : GoInterface) :
-    genOk (GF := GF) pfx nkeys caches maxTTL maxWait c v ⊢ ⌜∃ i, v = boxIn i ∧ i.Key' ∈ ltKeys pfx nkeys⌝ := by
+    genOk (GF := GF) pfx nkeys caches maxTTL maxWait c v ⊢
+      ⌜∃ i, v = boxIn i ∧ i.Key' ∈ ltKeys pfx nkeys ∧ i.Val'.length ≤ 256⌝ := by
   unfold genOk
   iintro %H
   ipureintro
   obtain ⟨x, hv, hg⟩ := H
-  exact ⟨x, hv, genIn_key hg⟩
+  exact ⟨x, hv, genIn_key hg, hg.2.2.1⟩
 
 /-- **A node's call units as `ltDo.law`'s per-call resource** (with the invariant). -/
 theorem lt_calls (γ : LtNames) (a : GoString) : ∀ n : Nat,

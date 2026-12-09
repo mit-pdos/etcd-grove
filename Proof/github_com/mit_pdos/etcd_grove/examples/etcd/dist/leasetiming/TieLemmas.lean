@@ -10,8 +10,8 @@ across a KV step (`kvOpStep`), pure:
 - `ltTie_of_regs`: a step that keeps every register key's key-value and adds no lease `0` keeps the tie;
 - `ltTie_commit_other`: a commit of changes to keys that are not register keys keeps it (the cache's acquisition
   puts `own/k`);
-- `ltTie_commit_put`: a commit of a put of `v` to `k` with no lease ties the base set at `k` (`setB st k v`: the
-  guarded `Put`s of the writer and of the owner);
+- `ltTie_commit_put`: a commit of a put of `v` (at most 256 bytes) to `k` with no lease ties the base set at `k`
+  (`setB st k v`: the guarded `Put`s of the writer and of the owner);
 - `ltTie_revoke`: a revocation (the owner's `Revoke`, or the lessor's expiry, which revokes) keeps it: the register
   keys carry no lease, and the revoked lease is not `0`;
 - `ltTie_grant`: a grant keeps it (`leaseGrantOk`: its id is not `0`);
@@ -67,7 +67,7 @@ theorem ltTie_commit_other {σ : KVState} {st : Base} (h : ltTie σ st) (cs : Li
   exact hcs c hc (hck ▸ hk)
 
 /-- **A commit of a put of `v` to `k` with no lease ties the base set at `k`.** -/
-theorem ltTie_commit_put {σ : KVState} {st : Base} (h : ltTie σ st) (k v : GoString) :
+theorem ltTie_commit_put {σ : KVState} {st : Base} (h : ltTie σ st) (k v : GoString) (hv : v.length ≤ 256) :
     ltTie (σ.commit [.put k v (W64 0)]) (setB st k v) := by
   refine ⟨by rw [KVState.commit_leases]; exact h.1, fun k' hk' => ?_⟩
   unfold kvAt
@@ -76,7 +76,7 @@ theorem ltTie_commit_put {σ : KVState} {st : Base} (h : ltTie σ st) (k v : GoS
   by_cases hkk : k' = k
   · subst hkk
     rw [mvcc.findKey_putKv_self_eq σ.kvs_sorted, setB_at]
-    refine ⟨?_, ?_⟩
+    refine ⟨?_, ?_, hv⟩
     · split <;> rfl
     · intro kv hkv
       split at hkv <;> (cases hkv; rfl)
@@ -101,7 +101,7 @@ theorem ltTie_revoke {σ : KVState} {st : Base} (h : ltTie σ st) (id : w64) :
       obtain ⟨v, hv, hvk⟩ := List.mem_map.1 hin
       have hv' := List.mem_filter.1 hv
       have hf : mvcc.findKey k σ.kvs = some v := (mvcc.findKey_iff_sorted σ.kvs_sorted k v).2 ⟨hv'.1, hvk⟩
-      have h0 := (h.2 k hk).2 v hf
+      have h0 := (h.2 k hk).2.1 v hf
       have hvl : v.lease = id := by simpa using hv'.2
       exact hid0 (hvl ▸ h0)
     · intro hm

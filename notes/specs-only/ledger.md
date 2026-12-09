@@ -29739,3 +29739,17 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `ltTie_commit_put`, `ltTie_commit_other`, `ltTie_txn_other`), and the lease right `kvLeaseRight Γ.kv` follows from the
   node's share (`leasetiming/NodeRight.lean`, `kvLeaseRight_of_ltNode`).
 - **Axioms.** None. **Decision.** Coordinator-E, #90 7544910426 item 2.
+
+## 2026-12-09: lease-timing's inputs carry their value's size: `genIn`, `ltUpd`, `ltTie` bound values by 256 bytes (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `genIn` (`leasetiming/RunDefs.lean`, `Gen.spec`'s post through `genOk`: a conjunct `x.Val'.length ≤ 256`);
+  `ltUpd` (`LtInv.lean`: its fact is `ltInOk i := i.Key' ∈ ltRegKeys ∧ i.Val'.length ≤ 256`, was the key alone);
+  `lt_choice` (premise `hkey : ltInOk i`), `ltDo_law` (`hin` gives the bound too; `genOk_key` proves it); `ltTie`
+  (`NodeInv.lean`: every register key's base value is at most 256 bytes); `ltTie_commit_put` (premise on `v`).
+- **Defect.** A node's Put sends `in.Val` in a transaction, whose spec (`txn.Commit.spec`) needs `txnSizeOk` (at most
+  `2^30` bytes on the wire), and a Get answers the KV's value in an `Output` whose encoding must fit a slice (`baseStep`'s
+  `outputBytes` bound); nothing bounded an input's value. `Gen`'s values are `"v" + Itoa(c) + "-" + Itoa(r)`, at most
+  134 bytes (`fmtInt_length_le`).
+- **Evidence.** `leasetiming.go`'s `Gen` (line 652), `WriterOp`'s and `put`'s transactions; `txn.Commit.spec`.
+- **Change.** As in Spec. No statement outside `leasetiming/` changes (`MainReady` passes `genOk_key` as before).
+- **Axioms.** None. **Decision.** Coordinator-E, #90 7544910426 item 2.

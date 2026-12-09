@@ -369,3 +369,27 @@ register key at lease 0, commits and transactions of other keys); `NodeRight.lea
 a new owner of one key coexist), each entry `(L, k, v, X)` with its promise `validUntilK L X` and either the ownership
 branch (`L` live, `own/k` with lease `L`, the base's value `v`, and a per-lease token that the owner's own `Revoke`
 captures) or the time branch (`realTimeLbK X`, reached at `L`'s expiry through the deposit's evidence).
+
+**R2's per-lease token (session 4, 2026-12-09): needs a client-law change; not written.** The owner's own `Revoke`
+(`revoke.law`) gives its update (`□ kvAu1`, boxed, persistent) no evidence, so at the revocation's commit the nodes'
+invariant must know that no entry of lease `L` is in the ownership branch. The update can learn it only from an
+exclusive token `T L` it finds (through a small invariant the cache fills before calling `Revoke`), and only if every
+ownership-branch entry of `L` holds `T L`, i.e. if `T L` is unique per lease id. Where `T L` comes from:
+
+- not from the grant: `kvLeaseRight`'s grant update (`grantPromise.law`'s premise) has the fixed result `True`, so
+  nothing minted at the grant's commit reaches the caller;
+- not from `revokeTok Γ L g` directly: `revoke.law` consumes it, so an entry cannot hold it while the cache passes it;
+- design chosen (sound, no change to `revoke.law`): `T L` (a fragment of a ghost map at `LtNodeNames`, keyed by the
+  lease id) is minted at the first acquisition that attaches lease `L` (the `own/k` put's commit, whose one-shot update
+  the cache builds while it holds `revokeTok Γ L g`), by an **exchange pool** in the invariant: for each claimed `L`, its
+  recorded ordinal `g_L` and exactly one of `T L` and `revokeTok Γ L g_L`. A claim gives `revokeTok` and takes `T L` into
+  the new entry (an entry holds `T L` in both of its branches, so at most one entry per id); a release deletes the entry
+  (getting `T L`), exchanges it back for `revokeTok Γ L g_L`, deposits nothing else, and calls `Revoke`: at the
+  revocation's commit the pool holds `T L`, so no entry of `L` exists. A second claim of a claimed `L` with the same `g`
+  meets the pool's `revokeTok` (exclusive: `False`) or takes `T L` back (allowed).
+- **The gap**: a claim of `L` with an ordinal `g ≠ g_L` (two grants of the id `L`) cannot proceed. It is the re-grant
+  hazard ("Per-grant rights", open). Closing it needs the fact that an id is granted once at `.revocable`
+  (`kvGrantIds_nodup`, `GrantFresh.lean`) in a client law. **Proposed change** (to `grantPromise.law`, `ClientLaws.lean`):
+  at `Γ.kv.lm = .revocable` the success names the ordinal `0` (`validUntil Γ m.id 0 …`, `revokeTok Γ m.id 0`) instead of
+  `∃ g`; the law's discharge at the dist link has it from `kvGrantIds`. With it, every `g` above is `0` and the pool
+  needs no ordinal. Stopped here for the coordinator (#90).
