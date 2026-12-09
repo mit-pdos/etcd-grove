@@ -1162,10 +1162,13 @@ Statements: `/shared/tmp/ps2/m4/bt/data.md`, which has a "D8/D9 round" section.
   - `dataBody_ropen_run`: the body side of `dataOpenDone_step`.
 
 **`sorry`s:**
-- `dataRecLaw`: not written (the slot analogue `srvRecLent` is several hundred lines: `renStep`'s rename update over
-  the snapshot directory's file, `recClosedM` from the stopped commit invariant, `fileAtID`, and the second
-  `newFileM`, which is `dataOpenGlue` again at `(J, is)`). It needs `dataRen_step` (`ropen → ren j`, then the second open `ren j → ropen` at `(J, is)`),
-  a premise `hDs : dbLive Ds`, and D9b.
+- `dataRecLaw`: **proved** (DATA-REC, 2026-12-09, over D12′): `dataRen_step` (`ropen → ren j`, the rename's
+  `renStep` update: `cmtKc_take` of the stale open's file and payload, `γdb` whole at `(D, Ds)`), `dataRen_done`
+  (`ren j → run false` at `dataRecD d j`, the first opening of the second open's update, `osAUnc_preStep`), `dataRecOpen`
+  (the second `newFileM`, `dataOpen0G`/`dataOpenGlueG` at `(dataRecD d j, J, is, Ds, γo1)`). It rests on one `sorry`,
+  `dataBkROpen_tok` (**D9b**): the body's `ropen` record token is the client's `γo`. Its statement (client view
+  `(.ropen, J, i0)`, pin `(i0, D, γo)`, `dataBkROpen g i0` give `token γo` and back) is what `DataPh.ropen γo`'s arm
+  `dataBkROpen g i0 γo` gives directly; it is false of today's arm, hence a `sorry` and not a law.
 - `dataPostRun`: proved except for one inner `sorry`, **D9b**. The body's `dataBkROpen` holds `token γo'`, pinned at
   `(i0, D', γo')`. Nothing ties `γo'` to the client's `γo`, but `run true`'s pin must match `bkHandle (γo, i0)`.
   Proposal: the view carries the token name at `ropen`.
