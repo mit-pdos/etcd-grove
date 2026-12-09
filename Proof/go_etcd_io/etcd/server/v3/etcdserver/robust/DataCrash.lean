@@ -1657,7 +1657,7 @@ theorem dataBody_crash_run (o : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.ru
 
 /-- (D5) `ropen`: as `run true`, the open's record's crash (`dataRec_crash`, keeping the payload) in place of the commit
 invariant's. -/
-theorem dataBody_crash_ropen : dataBodyCrashAt (GF := GF) (G := G) .ropen := by
+theorem dataBody_crash_ropen (γo : GName) : dataBodyCrashAt (GF := GF) (G := G) (.ropen γo) := by
   intro Q L L' D tt V' Js c cl g d hQ hfs hV2 hw hJs hlk hsd hfit hD
   obtain ⟨⟨Sc, okc, hasc, nec⟩, -⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
@@ -1686,7 +1686,7 @@ theorem dataBody_crash_ropen : dataBodyCrashAt (GF := GF) (G := G) .ropen := by
   ihave Hfile : iprop(|={⊤}=> ∃ D' : backend.Data, ⌜D' = Dl ∨ D' = Dc⌝ ∗ dataBkLeft L' i0 D' ∗ cl.KBc D' D' ∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: D) tt V') $$ [Hbk Hγ Hr Hc1]
   · iunfold dataBkROpen at Hbk
-    icases Hbk with ⟨%Dd, %γo, #Hpin, Htok, Hl1, Hl2⟩
+    icases Hbk with ⟨%Dd, #Hpin, Htok, Hl1, Hl2⟩
     imod dataRec_crash Q L L' D tt V' c cl g i0 J Dd Dl Dc γo hQ nec hdb hi0
         $$ Hc1 Hl1 Hl2 Hcr HH Hpin Htok Hγ Hr with ⟨%D', %hD', Hf, HK, Hr⟩
     imodintro
@@ -1846,7 +1846,7 @@ theorem dataBody_crash (ph : DataPh) : dataBodyCrashAt (GF := GF) (G := G) ph :=
   | opened => exact dataBody_crash_opened
   | moved => exact dataBody_crash_moved
   | run o => exact dataBody_crash_run o
-  | ropen => exact dataBody_crash_ropen
+  | ropen γo => exact dataBody_crash_ropen γo
   | ren j => exact dataBody_crash_ren j
 
 /-! ### A crash that leaves a pending birth born (D1b, `dataBirthCrash`) -/

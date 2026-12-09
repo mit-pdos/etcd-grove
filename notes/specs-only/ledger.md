@@ -28831,6 +28831,17 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   so no new window; `dataAbsCrash` unchanged. The current open's law stays client-input on l2 (D10/F11 apart).
   Rejected: D12 (a payload name per open with a registry of retired halves), which changed six of proving-2's
   definitions.
+- **D9b (n2os, 2026-12-09; proving-2's request via the H7 lead).** `DataPh.ropen` becomes `DataPh.ropen (γo : GName)`,
+  the open's token name, carried by the view (D9's `DataView`). **Defect:** at `ropen` the body's `dataBkROpen` held
+  `token γo'` with the record's pin `(i0, D', γo')`, `γo'` bound inside the body; nothing tied it to the client's `γo`,
+  which `run true`'s pin `(γo, i0)` must match (`bkHandle (γo, i0)`): `dataOpenDone`'s token was unprovable
+  (proving-2's `dataBkROpen_tok`). **Change:** `dataBkROpen g i0 γo := ∃ D, dataPinK g.γpr (i0, D, γo) ∗ token γo ∗ £ 1
+  ∗ £ 1`; the arm `| .ropen γo => … dataDbNameV g (.ropen γo) J i0 ∗ dataBkROpen g i0 γo …`; the client's witness
+  `dataROpenW` holds `dataView g (.ropen γo, J, i0)`, so `dataView_agree` gives the body's `γo` equal to the client's.
+  `DataPh.code` carries the name (`Nat × w64 × GName`). Rejected: a separate half-pair with the client (a second ghost
+  name and agreement lemma for the same fact). Proving-2's choice (1), in their `DataRestartOpen.lean`: `dataBody_ropen_run`
+  takes the token from the body (its input is the commit invariant's pin and a credit), and `dataOpenDone`'s token
+  `sorry` is gone.
 - **Decision:** prototype on the scaffold branch for #92 M4 (lead, 2026-12-09).
 
 ### 2026-12-09 #92 H7-d11: D11 (snapDirKept before the backend's move), `dataCodeF`, `γdr` per generation (robust scaffold)

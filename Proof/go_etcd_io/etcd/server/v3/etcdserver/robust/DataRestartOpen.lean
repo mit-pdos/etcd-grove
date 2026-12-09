@@ -93,10 +93,10 @@ def dataFx (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl
   iprop(dataClientR cfg c cl g γt d J i0 ∗ dataOpenIn g cl IC Out gic gout γo)
 
 /-- **The client's witness of an open in flight**: the store, the abstract state's half, the view's half at
-`(.ropen, J, i0)` (D9), the open's record pinned at `(i0, D, γo)`. -/
+`(.ropen γo, J, i0)` (D9, D9b), the open's record pinned at `(i0, D, γo)`. -/
 def dataROpenW (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data)
     (γo : GName) : IProp GF :=
-  iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.ropen, J, i0) ∗
+  iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.ropen γo, J, i0) ∗
     dataPinK g.γpr (i0, D, γo))
 
 /-- **The first open's update output** (`specRestartAtM`'s `Qu0`; `srvCodeQc`'s analogue): the witness and a quarter of
@@ -264,12 +264,12 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
     iframe H1 H2 H3 H5 H6 H7
     iunfold dataDbNameV
     iframe Hdn Hv
-  | ropen =>
+  | ropen γo =>
     simp only [dataBodyAt]
     iintro ⟨%jd, %J, %i0, %Dl, %Dc, %x, %h, H1, H2, H3, Hdn, H5, H6, H7⟩
     iunfold dataDbNameV at Hdn
     icases Hdn with ⟨Hdn, Hv⟩
-    iexists (DataPh.ropen, J, i0)
+    iexists (DataPh.ropen γo, J, i0)
     iframe Hv
     isplitr; · ipureintro; rfl
     iintro Hv
@@ -330,18 +330,21 @@ theorem dataStore_viewStep (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName
   imodintro
   iframe Hnc Hv Ha HB
 
-/-- **`dataOpenDone_step` at the body** (`ropen` → run true): the open's commit invariant pinned at `(γt', i0)`, its
-token and a credit replace the record's pin and token (dropped, superseded); the body's view lent and taken back at
-`(.run true, J, i0)` once it is known to be `(.ropen, J, i0)`. -/
-theorem dataBody_ropen_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (J i0 : Ino) (γt' : GName) :
-    dataBodyAt c cl g d .ropen ∗ iprop(dataPinK g.γpk (γt', i0) ∗ token γt' ∗ £ 1) ⊢
-      ∃ v0 : DataView, dataView g v0 ∗ (⌜v0 = (DataPh.ropen, J, i0)⌝ -∗ dataView g (DataPh.run true, J, i0) -∗
+/-- **`dataOpenDone_step` at the body** (`ropen γo` → run true): the open's commit invariant pinned at `(γo, i0)` and a
+credit replace the record's pin (dropped, superseded); (D9b) the token `γo` is the body's own, the record's
+(`dataBkROpen g i0 γo`), now the commit invariant's; the body's view lent and taken back at `(.run true, J, i0)` once it
+is known to be `(.ropen γo, J, i0)`. -/
+theorem dataBody_ropen_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (J i0 : Ino) (γo : GName) :
+    dataBodyAt c cl g d (.ropen γo) ∗ iprop(dataPinK g.γpk (γo, i0) ∗ £ 1) ⊢
+      ∃ v0 : DataView, dataView g v0 ∗ (⌜v0 = (DataPh.ropen γo, J, i0)⌝ -∗ dataView g (DataPh.run true, J, i0) -∗
         dataBodyAt c cl g d (DataPh.run true, J, i0).1 ∗ iprop(True)) := by
   simp only [dataBodyAt]
-  iintro ⟨⟨%jd, %J', %i1, %Dl, %Dc, %x, %htie, Hborn, Hx, Hsp, Hdn, -, Hγ, Hsn⟩, #Hpin, Ht, Hlc⟩
+  iintro ⟨⟨%jd, %J', %i1, %Dl, %Dc, %x, %htie, Hborn, Hx, Hsp, Hdn, Hbk, Hγ, Hsn⟩, #Hpin, Hlc⟩
   iunfold dataDbNameV at Hdn
   icases Hdn with ⟨Hdn, Hv⟩
-  iexists (DataPh.ropen, J', i1)
+  iunfold dataBkROpen at Hbk
+  icases Hbk with ⟨%D0, -, Ht, -, -⟩
+  iexists (DataPh.ropen γo, J', i1)
   iframe Hv
   iintro %he Hv
   simp only [Prod.mk.injEq] at he
@@ -354,7 +357,7 @@ theorem dataBody_ropen_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
   · iunfold dataDbNameV; iframe Hdn Hv
   simp only [dataBkRun, ↓reduceIte]
   iunfold dataBkOpen
-  iexists γt'
+  iexists γo
   iframe Hpin Ht Hlc
 
 
@@ -697,15 +700,11 @@ theorem dataPostRun (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : 
     icases Hs with ⟨-, HH⟩
     iexact HH
   imod dataPin_addPk c cl g (γo, i0) $$ Hl1 HH Hbk with #Hpin
-  -- (gap D9b) the record's token: the body's `dataBkROpen` holds `token γo'` with the pin `(i0, D', γo')` at some key of
-  -- the registry, and nothing ties `γo'` to the client's `γo` (the view is `(ph, J, i0)`): the commit invariant's pin
-  -- `(γo, i0)` needs the body's token at `γo`
-  ihave Ht : token γo $$ []
-  · sorry
-  imod dataStore_viewStep c cl g γt d (DataPh.ropen, J, i0) (DataPh.run true, J, i0)
-    iprop(dataPinK g.γpk (γo, i0) ∗ token γo ∗ £ 1) iprop(True)
-    (dataBody_ropen_run c cl g d J i0 γo) $$ Hs Hv Ha [Ht Hl2] Hnc with ⟨Hnc, Hv, Ha, -⟩
-  · iframe Hpin Ht Hl2
+  -- (D9b) the record's token is the body's: the view `(.ropen γo, J, i0)` names it
+  imod dataStore_viewStep c cl g γt d (DataPh.ropen γo, J, i0) (DataPh.run true, J, i0)
+    iprop(dataPinK g.γpk (γo, i0) ∗ £ 1) iprop(True)
+    (dataBody_ropen_run c cl g d J i0 γo) $$ Hs Hv Ha [Hl2] Hnc with ⟨Hnc, Hv, Ha, -⟩
+  · iframe Hpin Hl2
   imodintro
   iframe Hnc
   iunfold dataRunC
