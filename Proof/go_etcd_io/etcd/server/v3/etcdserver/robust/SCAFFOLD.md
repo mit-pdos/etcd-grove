@@ -92,6 +92,14 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
     `etcdBootCOff_viaSlot` proves theorem A word for word through the facade.
   - Before any landing: the indirect-reach walk for the `wal.Create`/`wal.Discard` reshape (not a grep), the full
     `etc/gates.sh` and `tcb-report --check`.
+- **Indirect-reach walk of the `wal.Create`/`wal.Discard` reshape (E's condition; n2os 2026-12-09,
+  `logs/m0/tcb-reshape-delta.md`): the reshape moves no axiom.** Full `tcb-report --check` at H7's merge onto the lean
+  base (`77f6acaeca`) and at the scaffold (`c052d1d38e`): the same 37 CHANGED axioms and `http.urlHostOk` gone in both
+  (H7's E-approved set, `notes/n3/h7-moved-axioms.md`), with identical after-fingerprints; all 315 axioms' deep
+  fingerprints equal across the two runs' `tcb.json`. The `bootstrap.wp_proof*` axioms do not reach the reshaped
+  definitions (`wp_proof_dist` 5529443738525021954 in both). The reshape changes statements only of the specs
+  `wal.Create.spec`/`specSrv`/`wal.Discard.spec` (and `createUs`, `bootstrapNewWAL.spec`, `bootstrapStorage.spec`),
+  which no axiom or top-level statement reaches. Re-measuring the 37 against current lean is for the landing packet.
 
 ## `Abs.lean` (pure): no `sorry`
 
@@ -327,18 +335,38 @@ its token's name (`γps`), the crash-mode open's record at `(i0, D)` with token 
 handle (a later credit), never inside an `osAUnc`-shaped update. Per-generation names in `DataG`.
 
 Sorries:
-- `dataDbFirst_timeless`, the `js` case (DataRep): `dbKeepF`'s body is timeless. Believable: ghost variables,
-  `metaRes`/`invBytes` (file-extension points-to), `dbStOk`'s `□ ∀ … dbGoodI` and `dbIdle`, all under matches on the
-  file state `s` that instance search does not split; the other two cases are proved.
-- `dataBody_crash` (DataRep): the body's crash law, a crash outcome `d'` of `d` at rest (`dataIdle`), the lifecycle
-  and the floor carried (`dataCarry`). Discharged per sub-state by `dbKeepF_crash` (DbKeep.lean), `bkRecTok_crash`
-  (InvNew.lean, the record from `recHandle`), the backend keeps' first phase (BackendKeep.lean, the commit invariant
-  from `bkHandle`), `fileHoldsMDurS_crash` (FileDur.lean), `snapDir_crash_law_holds` (from `snapHandle`).
-  **Strengthenings to review:** (i) `dbKeepF_crash` concludes `dbLeftK i blank`, which forgets the data; `dataIdle`
-  needs the file at `d.db`'s data (believable: `dbIdle` ties an idle state to `durSt m bs` with `boltImage bs D`, and
-  `durSt_crashed` makes the crash file `bs`); (ii) the settled form at every `D` (`dbLeftK` gives it only at
-  `blank = false`; believable by `bbolt.fileHoldsMDurS_crash`); (iii) the images while fresh: today's
-  `snapDir_crash_law_holds` at the component's certificate, unchanged by route (A).
+- (data2, 2026-12-09) `dataDbFirst_timeless` is proved: `dbKeepF`'s pieces by cases on the file state
+  (`dbGoodI_timelessR`, `dbStOk_timelessR`, `thrResS_timelessR`, `dbIdle_timelessR`, `dbKeepF_timelessR`).
+- `dataBody_crash` (DataRep; data2: split by sub-state, the dispatcher proved): four `sorry`s.
+  - `dataBody_crash_opened`: **hF0e's content** (`memberFirstCrashF0e.law`, unproved) under route (A)'s split claim
+    (the snapshot directory's names other than `db` the invariant's): the crash-mode open's record (`bkRecTok_crash`,
+    from `recHandle` at the pinned `(i0, D)`), the token `g.γo`. Left as a `sorry` (lead, 2(b)).
+  - `dataBody_crash_first`/`_moved`/`_run`: not yet discharged. The pieces: the `db` row's crash keeping its data
+    (`dbKeepF_crashD`, proved, data3), `dataLeft0_crashG`'s steps (DataLeftCrash.lean) at route (A)'s claims
+    (`dataSubRowA`, not `dataSubRow`: a variant is needed), `snapDir_crash_law_holds` (from `snapHandle`; it also takes
+    the new generation's `snapDirOwnRaw`/`snapSlot`s, which `dataBodyCrashAt` does not give yet), the backend keep's
+    crash over `cmtInvKc` (from `bkHandle`) and `fileHoldsMDurS_crash` for `run`.
+  - The statement (data3, the lead's 2(a)): `dataIdle L c cl born d'` is the next generation's inputs, `⌜d'.pend = none⌝`
+    and, fresh, `dataIdleFresh` (`dataLeft0`'s shape at the whole claims, route (A): on `member/snap` only `db`, at the
+    abstract `db` via `dataSnapDbIdle`: no file, `init`'s leftover at `∅`, or `dataDbLeftAt` at the data, unsettled at
+    `blank = true` (2(ii)), with `snapDirKeep`), or, born, `dataIdleBorn` (`srvCrashImageAt`'s data rows: the spine,
+    `dataDbName`, the file settled at the data (`dataBkLeft`: `fileHoldsMDurS ∨ fileHoldsMDurC`), `snapDirKeep`).
+    `dataCarry … born d'` carries the lifecycle as `dataIdle`'s arm, the floor, and `γs`'s authority over `d'.snaps`.
+    `dataBodyCrashAt` takes the crash's facts (`theFs`, `V'.2 = []`, `TreeWf c.R V'.now`, the files `D` none under the
+    data directory) and the new generation's whole claims on the directories under it (`Js`, as `dataLeft0_crash`'s
+    `bootRest`).
+- (data3) `dbKeepF_crashD` (proved, 2(i)): `dbKeepF`'s crash leaves the file at the row's data (`dataDbLeftAt`), or,
+  in `dbIdle`'s `init` arm (`Dk = ∅`), `fileInitC`: both arms of `dbIdle` have `m.lo = m.hi = bs.length`
+  (`initImgC_size`), so `durSt_crashed` makes the crash file `bs`. `dbIdle`, `dbKeepF`, `srvKeepAt` unchanged.
+- (data3) `freshTie C d` (decision 3): `absent` is `db = none ∧ pend = none`; `stage D` is `db.isSome ∧ dbOut D ∧
+  (C.preCreate D → every crash outcome preCreate)`; `freshTie_crash` (a crash keeps the tie and `phaseOk C k`),
+  `freshTie_commit` (a commit keeps `stage D` when a `preCreate` `D` commits to a `preCreate` `Dn`), `freshTie_sync`
+  (at rest the stage moves to `Dn`, `phaseOk` with it), all proved. Two changes to the proposal: the `isSome` conjunct
+  (without it a pending commit over `db = none` crashes to `absent`, which `phaseOk C (.pending _)` refuses), and the
+  closure one-sided from the stage (the proposed `∀ D', dbOut D' → preCreate D → preCreate D'`, from which a sync's
+  new stage could not be re-derived); a commit keeps the old stage until its sync. `C` is `DataCl.C`. Go: while the WAL
+  is `.none` the only backend write is `bootstrapBackend`'s `CreateMetaBucket` (`bootstrap.go:319`, before
+  `bootstrapNewWAL`'s `wal.Create`; `maybeDefragBackend` commits it and keeps the data).
 - `dataSnapLent_rebuild` (DataLent, private): B2 from the lent `bootstrapSnapshot`'s post at `sn = none`. Believable:
   `bootSnap.snapDir_carve` (BootSnapCarve.lean:321) gives `fileFree`/`snapFreeAll` and the remainder that
   `bootstrapSnapshot.lean`'s fresh arm turns into `snapDirOwn`; sizing `logs/h7/n2os/carve-sketch.md`.
@@ -346,5 +374,7 @@ Sorries:
 `ImageOk.lean`: no sorry (`imageOk_of_snapDur`, `imageOk_of_certs`; the latter takes etcdserver's `Assumptions`).
 
 Design points: P1, P2 (adopted in `Abs.lean`), P3 (`blank`/`γc` to the coupling), P4 above; F1-F4 of `ImageOk.lean`'s
-header. `freshTie`'s `stage D` is a crash outcome (`dbOut D`): at a pending commit the lifecycle's stage and the crash's
-backend may differ, which `phaseOk`'s `preCreate` at `.none` must tolerate (to check with the coupling).
+header. `freshTie`'s `stage D` is a crash outcome (`dbOut D`); at a pending commit the crash's backend may differ from
+the stage, which `freshTie`'s `preCreate` closure covers (`freshTie_crash`, data3).
+
+(data2's blockers paragraph superseded by the lead's decisions 2(a)/(i)/(ii)/(b) and 3, done in data3 above.)
