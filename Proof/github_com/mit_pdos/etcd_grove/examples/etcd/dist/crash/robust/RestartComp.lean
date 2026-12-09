@@ -23,6 +23,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRealize
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.RestartLaws
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServer
 
 @[expose] public section
 
@@ -221,6 +222,68 @@ theorem I_comp_newServer_image_X (RP : RestartP) (c : ClusterNames) (d : Deploym
   hNS w L γm cv lg hL hT
 
 end laws
+
+
+/-! ## `NewServer.specCaseComp` (F-C1 option (ii), E-approved 2026-12-09: DRAFT TEXT, statement only)
+
+A transitional variant of `NewServer.specCase` beside it (its retirement is an M5 exit criterion): the same triple at
+a **component custody** in place of `SrvCustody`. Word for word `specCase` but four rows, each the component
+custody's (`CompCustody`), and the loop's keep mode fixed at `true` (`rnWalTokLM true`, `SrvCustody.keeps (.gen ..)`):
+- `srvMemberDir κ γ ρ id dd ds` ↦ `K.dir γ ρ id dd ds` (the stores' client sides at the directory state: at `.crashed w`
+  the WAL store's half at its saved state and the data store's at `run false`, the image's names);
+- `MemberDir.bootContract κ R cfg U γ id N dir ds` ↦ `K.boot R cfg U γ id N dir ds` (persistent: `bootstrap`'s branch
+  at `ds` over the stores; at `.crashed`, the restart branch over M4-A's `bootstrapWALFromSnapshot` and M4-B's open);
+- `srvDirRun κ γ id dd γrn` ↦ `K.run γ id dd γrn`, `srvDirErr κ` ↦ `K.err`.
+`I_comp`'s `P.dirC` is `K.dir`'s instance at the member's names. -/
+
+section specComp
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **A component custody** (F-C1 (ii)): the four rows `NewServer.specCase` reads of `SrvCustody`. -/
+structure CompCustody (GF : BundledGFunctors) where
+  dir : SrvRaft → ReqNames → w64 → GoString → DirState → IProp GF
+  boot : IProp GF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
+    (w64 → List GoString) → DirState → IProp GF
+  run : SrvRaft → w64 → GoString → RNNames GF → IProp GF
+  err : IProp GF
+
+/-- **`NewServer(cfg)` at a component custody** (DRAFT for E; F-C1 (ii)): `NewServer.specCase` with `K`'s rows. -/
+abbrev NewServer.specCaseComp (K : CompCustody GF) (ds : DirState) : Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64) (ρ : ReqNames)
+    (E₀ : apply.AEnv GF) (N : Nat) (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode) (γl : GName)
+    (γa : auth.AuthNames) (R : IProp GF),
+  srvModeOk ds ρ.rd.kv →
+  {{ "#Henv" ∷ MemberDir.envOk ∗
+     "#Hcfg" ∷ MemberDir.cfgOk cfg U γ id dir ρ m N ∗
+     "#Hboot" ∷ K.boot R cfg U γ id N dir ds ∗
+     "Htok" ∷ threadTok ∗
+     "Hdir" ∷ K.dir γ ρ id cfg.DataDir' ds ∗
+     "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
+     "Hids" ∷ srvReqIds ρ E₀ id ∗
+     "Hkv" ∷ MemberDir.kvMember ρ E₀ ∗
+     "Hlease" ∷ lease.lessorFresh γl ∗
+     "Hauth" ∷ auth.namesFresh γa ∗
+     "Hnet" ∷ rafthttp.memberNet γn (srvNet γ) γ.vs id dir ∗ "HR" ∷ R }}
+    (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.NewServer)) (Val #cfg))
+  {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err); R ∗ (
+      (⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok ∗ K.err) ∨
+      ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
+        ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (γrn : RNNames GF)
+          (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64) (A' : List EntryModel) (D' : backend.Data),
+          ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧ dsStart ds A' D'⌝ ∗
+          MemberDir.srvBuiltS γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
+            (rnWalTokLM true γrn (srvRAddr srv)) ∗
+          MemberDir.srvServed srv E cfg ∗
+          MemberDir.netUp γn srv id τ ∗
+          MemberDir.srvLeaseRun srv E m γ.vs ds D' ∗
+          srvStop.keep srv cfg E γrn γk ∗
+          K.run γ id cfg.DataDir' γrn) }}
+
+end specComp
 
 end Robust
 end etcd_dist

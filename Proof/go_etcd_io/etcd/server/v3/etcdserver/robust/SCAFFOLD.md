@@ -476,3 +476,4 @@ no realization record (`I_comp` is proving-3's). Proved over named hypotheses:
   `dataIdle … true ∗ dataCarry … true` → `isDataStore`), `memBootR.law` (member level: the image rows, proto and the
   birth's exports → `memberInvR` born, raft's crash token, code's rows; `slot_boot`'s `.image` arm without the keep
   slot), `newServerR.law` (F-C1). `RestartLaws.lean` no longer imports the linking `SlotRealize`.
+  (round 3) `NewServer.specCaseComp` (F-C1 (ii), draft text for E, statement only) and `CompCustody` in `RestartComp.lean`.
