@@ -28794,4 +28794,13 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (was `D ≠ ∅`, D1b); the born carry keeps `⌜dbLive D⌝`; the born bodies (`run`, `ropen`, `ren`) keep it of their data;
   `dataBoot_born` drops its `D ≠ ∅` premise. Unwritten producers (the restart open, `Save`'s commits into a born
   store) carry the obligation as noted in SCAFFOLD.md.
+- **D8 (code's share of `db`'s name; proving-2's request "D7", M4 Bt-DATA `538e34ea06`).** Defect: the body's
+  `dataDbName` holds the whole claim on `db` of the snapshot directory, but the restart's Go calls on the backend path
+  (`fileutil.Exist`, `newFileM`, `bkRecParts`' `bPathQ`, `fileAtID`) take `nameAtFQJ path srvRowShare i0 J` from code
+  (`DataRestartOpen.lean`'s `dataClientR`), as the slot world's rows did (`srvRowShare`, `bkNameFQ`). Change: the body's
+  `dataDbName` at `½` (`srvRowShare`) with the crash promise; the idle (born, and the fresh idle's kept arm) holds the
+  whole claim (`dataDbNameW`, with its current entry) and the snapshot path's call share (`dataSnapCall`: `osInv`, a share
+  of `osCallPerm` at the snapshot directory's key, `RootsOk`, the path facts), split from the crash handler's whole call
+  permission by `dataSnapOpen`; `dataBoot_born` splits the claim, the body keeping `½` with the promise, code getting
+  `nameAtFQJ (backendPathOf dd) srvRowShare i0 J` (the snapshot directory's path from the durable spine at `discard`).
 - **Decision:** prototype on the scaffold branch for #92 M4 (lead, 2026-12-09).
