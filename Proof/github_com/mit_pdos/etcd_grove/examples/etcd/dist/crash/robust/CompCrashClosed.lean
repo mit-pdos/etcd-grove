@@ -50,17 +50,16 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [package_sem_b : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- **The area's invariants out of `walAreaOk`** (the new disk's `walAreaInv a'`, from what `walBootCrash` gives at the
-new generation): `walAreaOk` holds the WAL invariant and the roots' shared invariant. -/
+new generation): `walAreaOk` holds the WAL invariant and the roots' shared invariant; (Q3) the area root's durability
+at the new names is the old copy carried across the crash (`dirDurable_crash_keep`). -/
 theorem walAreaInv_of_ok (L : GooseLocalGS GF) (a : WalA GF) :
     letI := a.ext; letI := a.semOk; letI := a.has
-    WalFs.walAreaOk (L := atCtx L) (W := a.W) walCodec walSrvMr a.R a.jr a.r ⊢
+    WalFs.walAreaOk (L := atCtx L) (W := a.W) walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable (W := a.W) a.r ⊢
       Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, atCtx L⟩) a := by
   letI := a.ext; letI := a.semOk; letI := a.has
   unfold WalFs.walAreaOk Perennial.EtcdGrove.Robust.walAreaInv
-  iintro ⟨#Hi, -, #Hs, -⟩
-  isplitr
-  · iexact Hi
-  · iexact Hs
+  iintro ⟨⟨#Hi, -, #Hs, -⟩, #Hd⟩
+  iframe Hi Hs Hd
 
 /-- **The components' file-system crash with the WAL store closed** (plan item (Y), route (α)): `compCrash_tree` with
 `srvWalKeep h` replaced by its pieces at the closed store, the area's invariants `walAreaInv a` and the closed arm
@@ -125,7 +124,7 @@ theorem compCrash_treeClosed (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ex
   simp only [Perennial.EtcdGrove.Robust.walClosedK]
   icases Hk with ⟨%d, %σ, Hd, #Hn, #Hsy, Ht, %hf⟩
   iunfold Perennial.EtcdGrove.Robust.walAreaInv at Hai
-  icases Hai with ⟨#Hinv, #Hsh⟩
+  icases Hai with ⟨#Hinv, #Hsh, #Hdd⟩
   imod Fs.osSharedInv_rootsOk (L := atCtx L) R (E := ⊤) (by simp) $$ Hsh with %hRok
   -- the data directory's spine, read before the WAL area's crash (as `compCrash_tree`)
   imod memberCrash.osSpineDur_crash Q (atCtx L) (atCtx L') [] false V' R ⊤ (by simp) [go!"member", go!"snap"] jd J
@@ -150,6 +149,7 @@ theorem compCrash_treeClosed (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ex
   imod WalFs.walInv_crash walCodec walCodec_ok walSrvMr Q hQ ⟨G.gooseAllG⟩ (atCtx L) (atCtx L') W R jr r V' []
     (by simp) ⊤ (by simp) (by simp) $$ Hinv Hcr Ht Hsh Hrest
     with ⟨%W', %s', %D', Hcw, %hp, Hst, -, Hu, Hct', Hbf, Hrest⟩
+  icases WalFs.dirDurable_crash_keep W W' r $$ Hcw Hdd with ⟨Hcw, #Hdd'⟩
   obtain ⟨hWR, -, -, hbd, hdr, hwf0, hx, hfr, hD'0⟩ := hp
   imod Fs.crashRest_treeS' Q (atCtx L) (atCtx L') (D' ++ []) V' R ⊤ (by simp) $$ Hsh Hrest
     with ⟨%hV2, Hsh', Hrest⟩
@@ -188,7 +188,7 @@ theorem compCrash_treeClosed (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ex
   isplitl [Hct']; · iexact Hct'
   isplitr
   · iapply walAreaInv_of_ok L' ⟨_, semOk, has, W', Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩
-    iexact Hok'
+    iframe Hok' Hdd'
   isplitl [Hc2]; · iexact Hc2
   rw [hcR]
   isplitr; · iexact Hsh1

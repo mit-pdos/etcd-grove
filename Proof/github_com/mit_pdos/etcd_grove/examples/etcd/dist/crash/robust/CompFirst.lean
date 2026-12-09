@@ -64,6 +64,10 @@ theorem compWalNone_of_freshA (a : WalA GF) (dir : GoString) :
   · iunfold walAreaFreshAK at Hk
     icases Hk with ⟨-, #Hok, -⟩
     iexact Hok
+  ihave #Hdd : WalFs.dirDurable a.r $$ [Hk]
+  · iunfold walAreaFreshAK at Hk
+    icases Hk with ⟨-, -, #Hdd, -⟩
+    iexact Hdd
   isplitl [Hab]
   · simp only [walRepC]
     iunfold WalFs.walAbsent at Hab
@@ -82,7 +86,7 @@ theorem compWalNone_of_freshA (a : WalA GF) (dir : GoString) :
   · iunfold Perennial.EtcdGrove.Robust.walAreaInv
     iunfold WalFs.walAreaOk at Hok
     icases Hok with ⟨#Hwi, -, #Hsh, -⟩
-    iframe Hwi Hsh
+    iframe Hwi Hsh Hdd
   iframe Hk Ht
 
 /-- **boot's `.fresh` arm, the WAL store** (H7-first, over walarm's `walBootF`): the WAL at rest at a fresh phase `k`

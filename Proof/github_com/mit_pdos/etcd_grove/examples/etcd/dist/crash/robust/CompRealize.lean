@@ -532,7 +532,8 @@ def compDiskI (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     (γm : GName) (L : GooseLocalGS GF) (ws : DiskImage) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(∃ (N : CompN) (a : WalA GF) (w : WalAbs) (d : DataAbs) (md : List w8),
-    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ compGeo N.c a ∧ absOf ws.S w d = .image ws⌝ ∗
+    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ compGeo N.c a ∧ absOf ws.S w d = .image ws ∧
+      C.γ.snapLoc id = some N.c.γd⌝ ∗
     walRepC a w ∗ (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) ∗
       Perennial.EtcdGrove.Robust.walAreaInv a ∗
     dataIdle L N.c P.cl true d ∗ dataCarry L N.c P.cl true d ∗
@@ -544,6 +545,22 @@ def compDisk (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     (γm : GName) (L : GooseLocalGS GF) : MemberDur → IProp GF
   | .fresh => compDiskF C cfg id P L
   | .image ws => compDiskI C cfg id P γm L ws
+
+/-- **The keep's ids row** (Q2, coordinator-approved 2026-12-09, H7-restcrash): a not-born crash regenerates the first
+start's rows `compRestF` (as B4-F0, `MemberFirstF0.lean`) from the member's prefix's facts (`idPfxOk`, the prefix's
+invariant `idPfxInv`, `idPfxInv_crash`) and its node's boot fact (`nodeBootG`), as `memberSlotIds`; the snapshot
+location's tie `C.γ.snapLoc id = some γd` (at the data component's `γd`) in every case (the coordinator, 2026-12-09: what a
+restart's `bootRestartS` takes; an image's boot reads it off `compDiskI`); a born generation (the WAL store's birth mark `walBornG γbn`, which refutes the not-born crash's
+`walUnbornG`) needs none, so an image's boot gives its birth mark instead. Persistent. -/
+def compIdsK (C : MemberCl) (id : w64) (γd γbn : GName) (L : GooseLocalGS GF) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  iprop(⌜C.γ.snapLoc id = some γd⌝ ∗ (Perennial.EtcdGrove.Robust.walBornG γbn ∨
+    (⌜idPfxOk (idPfxOf (W16 (uint.Z id)))⌝ ∗ idPfxInv C.gen (idPfxOf (W16 (uint.Z id))) ∗
+      nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl)))
+
+instance compIdsK_persistent (C : MemberCl) (id : w64) (γd γbn : GName) (L : GooseLocalGS GF) :
+    Persistent (compIdsK (GF := GF) C id γd γbn L) := by
+  unfold compIdsK; infer_instance
 
 /-- **The keep**: the cluster's facts, and the running generation's stores at their names `n` (P-C2) with their crash
 tokens (the data store `isDataStore` at `n.g`, the WAL store `walStore` at `n.γw` over `walRepR n.a n.γk n.γhw` (P-C1:
@@ -564,7 +581,7 @@ def compKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
       ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
       isDataStore N.c P.cl n.g γt ∗ token (GF := GF) γt ∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn w))
-        (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ token (GF := GF) γtw ∗
+        (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ compIdsK C id N.c.γd n.γbn L ∗ token (GF := GF) γtw ∗
       memberInvR (compX C id N.c n.g) P.cl.C N.γwf N.c.γf γtm ∗ token (GF := GF) γtm ∗
       P.srvK L N n.γs ∗ token (GF := GF) n.γs)
 
