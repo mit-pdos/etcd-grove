@@ -134,6 +134,46 @@ theorem osNames_merge (R : Roots) (j : Ino) (N N' N'' : NameSet) (h h' : NamesH)
           h''.next = max h.next h'.next⌝ :=
   osNames_merge' R j N N' N'' h h' hN hE
 
+/-- (hNS H7, N2 B2) A directory's whole claim split at one name. -/
+theorem osNames_splitAt (R : Roots) (j : Ino) (x : GoString) (h : NamesH) (hE : ↑osShN ⊆ E) :
+    osSharedInv (L := L) R -∗ osNames (L := L) j (.except []) (DFrac.own 1) h ={E}=∗
+      osNames (L := L) j (.only [x]) (DFrac.own 1) (h.restrict j (.only [x])) ∗
+      osNames (L := L) j (.except [x]) (DFrac.own 1) (h.restrict j (.except [x])) := by
+  have e1 : (NameSet.except []).inter [x] = .only [x] := by simp [NameSet.inter]
+  have e2 : (NameSet.except []).diff [x] = .except [x] := rfl
+  rw [← e1, ← e2]
+  exact osNames_split R j (.except []) [x] h hE
+
+/-- (hNS H7, N2 B2) Its converse. -/
+theorem osNames_mergeAt (R : Roots) (j : Ino) (x : GoString) (h1 h2 : NamesH) (hE : ↑osShN ⊆ E) :
+    osSharedInv (L := L) R -∗ osNames (L := L) j (.only [x]) (DFrac.own 1) h1 -∗
+      osNames (L := L) j (.except [x]) (DFrac.own 1) h2 ={E}=∗
+      ∃ h, osNames (L := L) j (.except []) (DFrac.own 1) h ∗
+        ⌜h.restrict j (.only [x]) = h1 ∧ h.restrict j (.except [x]) = h2 ∧
+          h.next = max h1.next h2.next⌝ := by
+  iintro #Hsi H1 H2
+  imod osNames_hist' R j _ _ h1 hE $$ Hsi H1 with ⟨H1, %hr1⟩
+  imod osNames_hist' R j _ _ h2 hE $$ Hsi H2 with ⟨H2, %hr2⟩
+  imod osNames_merge R j (.only [x]) (.except [x]) (.except []) h1 h2
+    (fun b => by by_cases hb : b = x <;> simp [NameSet.Mem, hb]) hE $$ Hsi H1 H2 with ⟨%h, H, %hm⟩
+  imodintro
+  iexists h
+  iframe H
+  ipureintro
+  exact ⟨hm.1.trans hr1.1, hm.2.1.trans hr2.1, hm.2.2⟩
+
+/-- (hNS H7, N2 B2) Every entry of a claim's history writes one of its names. -/
+theorem osNames_entsWrite (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH)
+    (hE : ↑osShN ⊆ E) :
+    osSharedInv (L := L) R -∗ osNames (L := L) j N dq h ={E}=∗
+      osNames (L := L) j N dq h ∗ ⌜∀ xe ∈ h.ents, ∃ b, N.Mem b ∧ xe.2.1.op.Writes j b⌝ := by
+  iintro #Hsi H
+  imod osNames_hist' R j N dq h hE $$ Hsi H with ⟨H, %hh⟩
+  imodintro
+  iframe H
+  ipureintro
+  exact hh.2
+
 /-- A claim under another key of the same names. -/
 theorem osNames_rekey (R : Roots) (j : Ino) (N N' : NameSet) (h : NamesH) (hN : N.Same N')
     (hE : ↑osShN ⊆ E) :

@@ -91,7 +91,7 @@ theorem wp_createSeg
           [go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty]))
           (Val #(child dir b))) (Val #false))
     {{ (lf : Loc) (err : GoInterface), RET (PairV #lf #err);
-        osPathS R dir dq j ∗ osCallPerm (callKey R dir) qc ∗ ∃ o, crOut j b h (DFrac.own 1) o ∗ crMeta o ∗
+        osPathS R dir dq j ∗ osCallPerm (callKey R dir) qc ∗ ∃ o, crOut j (.only [b]) b h (DFrac.own 1) o ∗ crMeta o ∗
         ((⌜err = interface.nil⌝ ∗ ∃ (f : Loc) (fd : w64) (i : Ino) (lo lk : Option Bool),
             ⌜0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
             fileutil.lockedFile lf f ∗ os.ownFile f fd (child dir b) (DFrac.own 1) ∗
@@ -103,7 +103,7 @@ theorem wp_createSeg
   · iPkgInit
   obtain ⟨hfl, hcr, htr⟩ := walOpenFlag_create
   let A : Option (Nat × Nat × Ino) → Bool → IProp GF := fun o _ =>
-    iprop(osPathS R dir dq j ∗ osCallPerm (callKey R dir) qc ∗ crOut j b h (DFrac.own 1) o ∗ crMeta o)
+    iprop(osPathS R dir dq j ∗ osCallPerm (callKey R dir) qc ∗ crOut j (.only [b]) b h (DFrac.own 1) o ∗ crMeta o)
   have hnd : ∀ J, h.cur !! b ≠ some (.dir J) := by
     intro J hJ; rw [hcur] at hJ; cases hJ
   have hT : fileutil.OpenTriple
@@ -115,9 +115,9 @@ theorem wp_createSeg
     icases (osNames_join j _ _ _ h (Qp.half_add_half 1)).2 $$ Hn with ⟨Hn, Hr⟩
     ihave Hau := osAUnc_triv (A := Option (Nat × Nat × Ino))
       (osNames (GF := GF) j (.only [b]) (DFrac.own (1 : Qp).half) h)
-      (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hr
-    iapply wp_open dir b (wal.walOpenFlag false) (W32 384) R j dq h (some (1 : Qp).half) (1 : Qp).half
-      qc (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr (by decide) hb hnd
+      (fun o => iprop(crOut j (.only [b]) b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hr
+    iapply wp_open dir b (wal.walOpenFlag false) (W32 384) R j (.only [b]) dq h (some (1 : Qp).half) (1 : Qp).half
+      qc (fun o => iprop(crOut j (.only [b]) b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr (by decide) hb (by simp [NameSet.Mem]) hnd
       (Qp.half_add_half 1) $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn $Hau]
     inext
     iintro %f %err ⟨Hp, Hperm, %o, ⟨Ho1, Hm⟩, Ho2, Hr⟩
@@ -175,7 +175,7 @@ theorem segClaim_back {E : CoPset} (R : Roots) (J : Ino) (b : GoString) (hJ : Na
     (o : Option (Nat × Nat × Ino)) (hJe : hJ.cur = ∅) (hE : ↑osShN ⊆ E) :
     osSharedInv (GF := GF) R -∗
       osNames J ((NameSet.except []).diff [b]) (DFrac.own 1) (hJ.restrict J ((NameSet.except []).diff [b])) -∗
-      crOut J b (hJ.restrict J ((NameSet.except []).inter [b])) (DFrac.own 1) o ={E}=∗
+      crOut J (.only [b]) b (hJ.restrict J ((NameSet.except []).inter [b])) (DFrac.own 1) o ={E}=∗
       ∃ hJ' : NamesH, ⌜FilesOnly hJ'.cur ∧ ∀ c, c ≠ b → hJ'.cur !! c = none⌝ ∗
         osNames J (.except []) (DFrac.own 1) hJ' := by
   iintro #Hsi HD Ho
