@@ -106,9 +106,11 @@ theorem dataDbTie_out {d : DataAbs} {Dl Dc : backend.Data} (h : dataDbTie d Dl D
 
 /-- The `db` row's data `Dd` of a first start before the open (`∅` for no file and for an interrupted `init`,
 `dbIdle`) is the abstract `db`, `none` read as `∅`; nothing pending, or (M2, 2026-12-09) the removal of the backend
-pending (`removeBackendDurably`'s unlink, before its sync: the data `∅`). Received images are admitted (route (A)). -/
+pending (`removeBackendDurably`'s unlink, before its sync: the data `∅`). Received images are admitted (route (A)).
+(W1, H7-d11 2026-12-09) Or `removeBackendDurably`'s window (from its unlink to its return): no `db`, the row's data
+`Dd` pending (a crash keeping the unlink leaves no `db`, one losing it the file at `Dd`, `dataAbsCrash`). -/
 def dataFirstTie (d : DataAbs) (Dd : backend.Data) : Prop :=
-  d.db.getD ∅ = Dd ∧ (d.pend = none ∨ d.pend = some ∅)
+  (d.db.getD ∅ = Dd ∧ (d.pend = none ∨ d.pend = some ∅)) ∨ (d.db = none ∧ d.pend = some Dd)
 
 /-- **The lifecycle's tie to the abstract state** while fresh (decision 3, 2026-12-09): `absent` is no usable `db` and
 nothing pending; `stage D` a usable `db` with `D` a backend a crash can leave, and, if `D` is a pre-`wal.Create`
@@ -354,6 +356,46 @@ noncomputable instance DataPh.countable : Pos.Countable DataPh :=
 /-- (D9, 2026-12-09) **The store's visible view**: its sub-state and, for a born store, the snapshot directory `J` and
 the backend file `i0` its name `db` names (`ren j`: the renamed image's inode). -/
 abbrev DataView := DataPh × Ino × Ino
+
+/-- (W1) **The removal window's tie**: no `db`, the backend `D` pending (its unlink not durable), and the lifecycle's
+tie at the state before the unlink. -/
+def dataWinTie (C : CoupleCtx) (d : DataAbs) (b : DbFresh) (D : backend.Data) : Prop :=
+  d.db = none ∧ d.pend = some D ∧ freshTie C { d with db := some D, pend := none } b
+
+/-- (W1) **A crash in the removal window** keeps the lifecycle's tie for every phase but the pending one: the outcome
+with no `db` at `absent` (which `phaseOk` admits at `.none` and `.unsaved`), the one at `D` at the window's stage. -/
+theorem freshTie_crashW {C : CoupleCtx} {d d' : DataAbs} {b : DbFresh} {D : backend.Data}
+    (h : dataWinTie C d b D) (hc : dataAbsCrash d d') :
+    ∃ b', freshTie C d' b' ∧ ∀ k, phaseOk C k b → (∀ md, k ≠ .pending md) → phaseOk C k b' := by
+  obtain ⟨h1, h2, h3⟩ := h
+  rcases hc with rfl | ⟨X, hX, rfl⟩
+  · refine ⟨.absent, ⟨h1, rfl⟩, fun k _ hk => ?_⟩
+    cases k with
+    | none => trivial
+    | unsaved _ => trivial
+    | pending md => exact absurd rfl (hk md)
+  · rw [h2] at hX; cases hX
+    exact ⟨b, h3, fun _ hk _ => hk⟩
+
+/-- (W1) A crash outcome of the window is the state before the unlink, or has no `db`. -/
+theorem winTie_out {C : CoupleCtx} {d d' : DataAbs} {b : DbFresh} {D : backend.Data}
+    (h : dataWinTie C d b D) (hc : dataAbsCrash d d') :
+    d' = { d with db := some D, pend := none } ∨ d'.db = none := by
+  obtain ⟨h1, h2, -⟩ := h
+  rcases hc with rfl | ⟨X, hX, rfl⟩
+  · exact .inr h1
+  · rw [h2] at hX; cases hX; exact .inl rfl
+
+/-- (W1) Outside the window the first start's tie is its first disjunct: a lifecycle tie refutes the window's. -/
+theorem firstTie_of_fresh {C : CoupleCtx} {d : DataAbs} {Dd : backend.Data} {b : DbFresh}
+    (h : dataFirstTie d Dd) (hf : freshTie C d b) :
+    d.db.getD ∅ = Dd ∧ (d.pend = none ∨ d.pend = some ∅) := by
+  rcases h with h | ⟨h1, h2⟩
+  · exact h
+  · exfalso
+    cases b with
+    | absent => rw [hf.2] at h2; cases h2
+    | stage D => have := hf.1; rw [h1] at this; cases this
 
 section kbleft
 variable [GooseExts] {GF : BundledGFunctors}
@@ -782,6 +824,19 @@ instance dataH_persistent (c : DataN) (cl : DataCl GF) (g : DataG) : Persistent 
 
 /-! ## The body (timeless) -/
 
+/-- (W1, H7-d11 2026-12-09) **`first`'s lifecycle tie and payload**: at rest (or `init`'s write pending), the tie and
+the payload at `d`; in `removeBackendDurably`'s window (its unlink to its return: `dataWinTie`), both at the state
+before the unlink, with the half of the generation's not-written mark the WAL store lent (`compPendK`'s `walPendLent`),
+which refutes the first `Save` while the window is open. -/
+def dataFirstLife (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFresh) : IProp GF :=
+  iprop((⌜freshTie cl.C d b⌝ ∗ dataKBLeft cl d) ∨
+    (∃ D, ⌜dataWinTie cl.C d b D⌝ ∗ dataKBLeft cl { d with db := some D, pend := none } ∗ walNoPendH g.γpn))
+
+instance dataFirstLife_timeless (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFresh) :
+    Timeless (dataFirstLife (GF := GF) cl g d b) := by
+  haveI := fun d => dataKBLeft_timeless (GF := GF) cl d
+  unfold dataFirstLife walNoPendH; infer_instance
+
 /-- **The component's body at the abstract state `d`, in the sub-state `ph`** (see the file header): today's rows with
 every invariant moved to the handles (P4), the lifecycle's half (`dataFresh` while fresh, `dataBorn` once born) and the
 index floor's authority. (D12', 2026-12-09) The payload pair `γdb` is accounted for in every arm: half in the open
@@ -791,8 +846,8 @@ half at `(Ka, Kb)`), and in `run false` half in the body and half in `dataBkClos
 where no open is current refutes itself (`dataBody_noPayload`). -/
 def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh → IProp GF
   | .first => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data) (b : DbFresh),
-      ⌜dataFirstTie d Dd ∧ dataGoneTie jd cd ms n d ∧ freshTie cl.C d b ∧ d.snaps = ∅⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
-      dataKBLeft cl d ∗
+      ⌜dataFirstTie d Dd ∧ dataGoneTie jd cd ms n d ∧ d.snaps = ∅⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
+      dataFirstLife cl g d b ∗
       (∃ x : Nat, monoNatAuthOwn c.γix 1 x ∗ ⌜x = 0 ∧ ∀ D, (d.db.getD ∅ = D ∨ d.pend = some D) → x ≤ cl.idx D⌝) ∗
       dataDirs c g false blank jd cd ms n Dd ∗ dataDbFirst c g blank ms n Dd ∗ dataSnapsB c g (DataSub.snapMade ms) d ∗
       ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p)
@@ -1055,6 +1110,7 @@ instance dataBodyAt_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataA
   haveI := fun j cs j' => osSpineDur_timeless (GF := GF) j cs j'
   haveI := fun blank ms n Dd => dataDbFirst_timeless (GF := GF) c g blank ms n Dd
   haveI := dataKBLeft_timeless (GF := GF) cl d
+  haveI := fun b => dataFirstLife_timeless (GF := GF) cl g d b
   cases ph <;> simp only [dataBodyAt] <;> infer_instance
 
 end timeless
