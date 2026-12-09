@@ -63,3 +63,22 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
 
 `memberInvR`: the member invariant of the coupling revision §4.1 with the pending birth, generic over the components'
 exports `CompExports` (realized by `WalStore`/`DataRep`).
+
+## `NewServerFacade.lean`, `ThmA.lean` (n4): no `sorry`
+
+Theorem A restated over the facade, **proved with no `sorry` above it**: `etcdBootCOff_R` (`#print axioms`: theorem
+A's trust-boundary set, 106 entries, no `sorryAx`; `logs/m0/thma-axioms.log`). Its hypotheses: for every protocol
+registry, bootstrap log, names and member, a realization `I` of `MemberDiskI` with `Laws` (1)-(5), and `hServe` (as
+theorem A's). `hF0e`, `hR`, `hNSF`, `hNSC`, `hBK`, `hCrashC`, `wp_MarshalBoot` and the `KeepB`/`KeepBc` binders are gone
+from the statement: the realization of (2)/(4) discharges what they did (NewServer's `specCase` rows: `bootContract`,
+`srvReqIds`, `memberSliceK`, the lessor's and auth's allocation, `bootMarshal`). `member_crash_boot_R` and
+`clusterStartDCC_R` are the restated per-member and cluster compositions; theorem A on `lean` is untouched.
+
+- Law (4) `newServer`: `I.code γm L ds` (with the run's persistent start facts) gives `MainLogger.nsStepC`, the
+  NewServer step obligation `member_crash_boot` discharges.
+- Facade changes found by the composition: (2) `boot` takes `£ 4` (of the run's 6: one strips the slot's later at the
+  NewServer step, one goes into the booted arm); (5) `restCrash` takes `▷ (∃ γm ds, disk ∗ proto)` at the statement's
+  context (the generation slot holds `memberGenR` from the start, when no credit is available) and returns `∃ γm ds'`.
+- Risk for the realization (not yet tried): today's `memberSliceK` carries component ghost names (store names, `cok`,
+  `rev`, the idWait token). Under the rule that `proto` is protocol-level, they must be allocated by (2) or live in
+  `disk`/`code`; if they must persist across crashes, they travel in `disk` (a finding if so).
