@@ -159,7 +159,7 @@ theorem lease.lessor.Promote.wp_proof
   wp_auto
   ihave #Hcfg' := Hcfg
   iunfold lessorCfg at Hcfg'
-  icases Hcfg' with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, -, -, -, -, -, -, -, #Hrr, %Hrr0⟩
+  icases Hcfg' with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, -, -, -, -, -, -, -, -, #Hrr, %Hrr0⟩
   wp_apply (wp_map_len_lt lm M (DFrac.own 1)) $$ [$HM] as ⟨HM, %Hmlt⟩
   (try wp_auto)
   by_cases hlt : sint.Z (W64 (GMap.size M)) < sint.Z rr

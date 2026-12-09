@@ -389,7 +389,7 @@ theorem NewServer.wp_proofGAtA_keeps
     netDirOk dir →
     peerURLsDir dir id U.peer →
     etcdURLsFit U.peer → etcdURLsFit U.client →
-    raftNode.bootCfg cfg → rafthttp.bootCfg dir γ.vs →
+    raftNode.bootCfg cfg → lease.minTTLCfg cfg → rafthttp.bootCfg dir γ.vs →
     cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
     lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
     bootCfgOk cfg → bootCfgFresh cfg U → N + 7 + bootWB ≤ backend.wbInit →
@@ -456,7 +456,7 @@ theorem NewServer.wp_proofGAtA_keeps
             srvStop.keep srv cfg E γrn γk) }} := by
   haveI := Hp.1
   intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
-    Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb
+    Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb
   -- (2026-11-04, the lease-expiry plan's Part C) what the construction takes of the lease slot
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   replace Hbnd : threadBound GF ≤ 2 ^ 28 := Hbnd
@@ -747,13 +747,16 @@ theorem NewServer.wp_proofGAtA_keeps
   · iPkgInit
   ihave #Hmapkg : isPkgInit (PROP := IProp GF) pkg_id.math $$ []
   · iPkgInit
-  wp_apply h22 $$ [$minTTL] as %secs minTTL
-  wp_apply h23 as %ceil -
+  wp_apply h22 $$ [$minTTL] as %secs ⟨minTTL, %Hsecs⟩
+  wp_apply h23 as %ceil %Hceil
   (try wp_auto)
-  -- `int64(math.Ceil(...))`: some `int64`, the truncation when it fits (`wp_float64_to_int64`, unused yet)
+  -- `int64(math.Ceil(...))`: the truncation, which fits (`wp_float64_to_int64`)
   -- (`Float64Semantics.convert_float64_to_integer`; until 2026-11-10 the repository's own
   -- `Float64ToInt64Semantics`, which contradicted it: premise fixes 1)
-  wp_apply wp_float64_to_int64 as %minTTLsecs -
+  wp_apply wp_float64_to_int64 as %minTTLsecs %Hmts
+  -- (2026-12-09, coordinator-E #84 7553499780) the lessor's minimum at most `MaxLeaseTTL`:
+  -- `minTTLsecs = ⌈minTTL/1s⌉ ≤ ⌈9e18/1e9⌉` (`lease.minTTLCfg`, `ieee754.float64Trunc_ceil_seconds`)
+  have Hmtb : sint.Z minTTLsecs ≤ 9000000000 := lease.minTTLsecs_le cfg Hmtc Hsecs Hceil Hmts
   (try wp_auto)
   ihave #Hfg' := Hfg
   iunfold isFeatureGate at Hfg'
@@ -864,7 +867,7 @@ theorem NewServer.wp_proofGAtA_keeps
     rw [hLe]; simp [backend.bktEnts]
   wp_apply (h24 cfg.Logger' _ _ d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (1 : Qp).half
       (srvGrantGuard ρ.rd.kv.lg ρ.rd.kv.au) (fun _ => True) (backend.rbData d.P D) (decide (m = .mono))
-      [] (fun _ => W64 0) [] γl trivial HlP hrecs (by simp) (List.Perm.refl _))
+      [] (fun _ => W64 0) [] γl trivial HlP hrecs (by simp) (List.Perm.refl _) Hmtb)
     $$ [Hopen Hwl Hrbo Hlslot]
     as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, -, #Hlexp, #Hlgd, Hlrd, Hlown, HlWt, HlEv, Hlrvk, Hro, HleOn, #Hlbe, Hlstop, -, -⟩
   · iframe HB Hclok
@@ -3214,11 +3217,11 @@ theorem NewServer.wp_proofGAtA
     -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
     (hClR : clusterRestLaw.spec (GF := GF) (hG := hG)) :
     NewServer.specGAtA (GF := GF) (hG := hG) := by
-  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb
+  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb
   letI : MemStorReg GF := ⟨γ.reg⟩
   wp_start_folded
   iapply (NewServer.wp_proofGAtA_keeps h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR
-      cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb) $$ [Hpre]
+      cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb) $$ [Hpre]
   · iexact Hpre
   iintro !> %srv %err ⟨HR, Hpost⟩
   iapply HΦ
@@ -3386,13 +3389,13 @@ theorem NewServer.wp_proofGAt
     -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
     (hClR : clusterRestLaw.spec (GF := GF) (hG := hG)) :
     NewServer.specGAt (GF := GF) (hG := hG) := by
-  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb
+  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb
   letI : MemStorReg GF := ⟨γ.reg⟩
   wp_start_folded
   have hA : ⊢ |==> ∃ γa : auth.AuthNames, srvAuthNamesFresh (GF := GF) γa := srvAuthNamesFresh_alloc
   imod hA with ⟨%γa, Ha⟩
   iapply (NewServer.wp_proofGAtA h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR
-      cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa iprop(emp) HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb) $$ [Ha Hpre]
+      cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa iprop(emp) HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb) $$ [Ha Hpre]
   · isplitl [Ha]
     · iexact Ha
     -- (2026-11-27) `bootstrap`'s contract at the empty frame (`bootstrapContractF_of`)
@@ -3570,7 +3573,7 @@ theorem NewServer.wp_proofG
     -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
     (hClR : clusterRestLaw.spec (GF := GF) (hG := hG)) :
     NewServer.specG (GF := GF) (hG := hG) := by
-  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb
+  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb
   letI : MemStorReg GF := ⟨γ.reg⟩
   wp_start_folded as Hpre
   -- at this section's instances (the WP's `fupd`), not `GooseGlobalGS`'s
@@ -3579,7 +3582,7 @@ theorem NewServer.wp_proofG
     lease.lessorSlot_alloc (Gg := hG.goose_globalGS) ⊤ []
   imod hA with ⟨%γl, -, Hl, Hslot⟩
   wp_apply (NewServer.wp_proofGAt h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR
-      cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb) $$ [Hl Hslot Hpre]
+      cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb) $$ [Hl Hslot Hpre]
     as %srv %err Hpost
   · isplitl [Hl Hslot]
     · ihave Hls : ghostMapAuth (GF := GF) γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl

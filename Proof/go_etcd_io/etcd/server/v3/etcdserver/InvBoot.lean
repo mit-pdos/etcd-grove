@@ -64,6 +64,7 @@ public import Code.net.http
 public import Proof.unicode.utf8.Valid
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RaftNodeApi
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCfgApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalDir
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalLayoutFits
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Defs

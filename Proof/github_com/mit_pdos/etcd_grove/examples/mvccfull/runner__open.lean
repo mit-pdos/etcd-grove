@@ -125,7 +125,9 @@ theorem runner.open.wp_proof
   wp_apply (wp_NewLessor lg _ _ (mvccfull.rcKB γB bnb gx (limOf cfg)) (mvccW gx) iprop(True)
       (1 : Qp).half (fun _ => iprop(True)) (· = leaseName)
       (backend.rbData (mvccfull.rcP (limOf cfg)) D) false recs (fun _ => W64 3600)
-      (leasesAfter ks ops n) rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2]))
+      (leasesAfter ks ops n) rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2])
+      -- (2026-12-09) the literal's `MinLeaseTTL: 1` at most `MaxLeaseTTL`
+      (by dsimp only; decide))
     $$ [Hnoh Hwb1 Hrbn]
     as %l ⟨Hnoh, Hrbn, %lp, %γl, %Hl, #Hlinv, #Hmode, #Hlcfg, -, -, #Hguard, Hlrds, Hlown, -, Hever,
       Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -⟩

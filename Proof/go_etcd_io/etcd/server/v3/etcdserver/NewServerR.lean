@@ -272,7 +272,7 @@ theorem NewServer.wp_proofRG
     NewServer.specRAt (GF := GF) (hG := hG) := by
   haveI := Hp.1
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i₀ A₀ D₀ mb₀ M γl γa HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl
-    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hfnc
+    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
     Hdwd Hbwb
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   -- (m5a) the lease premise at the deployment's auth setting (`Hau`), the lessor's grant guard's key
@@ -861,13 +861,16 @@ theorem NewServer.wp_proofRG
   · iPkgInit
   ihave #Hmapkg : isPkgInit (PROP := IProp GF) pkg_id.math $$ []
   · iPkgInit
-  wp_apply h22 $$ [$minTTL] as %secs minTTL
-  wp_apply h23 as %ceil -
+  wp_apply h22 $$ [$minTTL] as %secs ⟨minTTL, %Hsecs⟩
+  wp_apply h23 as %ceil %Hceil
   (try wp_auto)
-  -- `int64(math.Ceil(...))`: some `int64`, the truncation when it fits (`wp_float64_to_int64`, unused yet)
+  -- `int64(math.Ceil(...))`: the truncation, which fits (`wp_float64_to_int64`)
   -- (`Float64Semantics.convert_float64_to_integer`; until 2026-11-10 the repository's own
   -- `Float64ToInt64Semantics`, which contradicted it: premise fixes 1)
-  wp_apply wp_float64_to_int64 as %minTTLsecs -
+  wp_apply wp_float64_to_int64 as %minTTLsecs %Hmts
+  -- (2026-12-09, coordinator-E #84 7553499780) the lessor's minimum at most `MaxLeaseTTL`:
+  -- `minTTLsecs = ⌈minTTL/1s⌉ ≤ ⌈9e18/1e9⌉` (`lease.minTTLCfg`, `ieee754.float64Trunc_ceil_seconds`)
+  have Hmtb : sint.Z minTTLsecs ≤ 9000000000 := lease.minTTLsecs_le cfg Hmtc Hsecs Hceil Hmts
   (try wp_auto)
   ihave #Hfg' := Hfg
   iunfold isFeatureGate at Hfg'
@@ -973,7 +976,8 @@ theorem NewServer.wp_proofRG
   have HbkR : bkRestAtNAL (appliedTableM ρ.rd A) ρ.rd.kv.c0 ρ.rd.raft.raft.boot (ρ.rd.raft.pre ++ A) D := by
     rw [appliedTableM_true, HρRaft]; simp only [List.nil_append]
     rw [restartNames_bkRestAtNAL HrN]; exact Himg.2.2.1
-  obtain ⟨recs, hrecs, hperm, -, hge⟩ :=
+  -- (2026-12-09) and the records' TTLs at most `maxLeaseTTL` (`hrecB`, for the lessor's floor)
+  obtain ⟨recs, hrecs, hperm, -, hge, hrecB⟩ :=
     imageLeasesAtT_recs (appliedTableM_nodup ρ.rd A) (imageLeasesAtT_of_NAL d HbkR)
   have hreq := tableReq_le_recs (appliedTableM ρ.rd A) recs (appliedTableM_nodup ρ.rd A) hperm hge
   imod restart_noGrant ρ.rd A (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hng
@@ -985,7 +989,7 @@ theorem NewServer.wp_proofRG
   wp_apply (h24 cfg.Logger' _ _ d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (1 : Qp).half
       (srvGrantGuard ρ.rd.kv.lg ρ.rd.kv.au) (fun _ => True) (backend.rbData d.P D) (decide (m = .mono))
       recs (tableReq (appliedTableM ρ.rd A)) (appliedTableM ρ.rd A).ids γl trivial HlP hrecs hreq
-      hperm.symm)
+      hperm.symm Hmtb)
     $$ [Hopen Hwl Hrbo Hlslot]
     as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, -, #Hlexp, #Hlgd, Hlrd, Hlown, HlWt, HlEv,
       Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩⟩

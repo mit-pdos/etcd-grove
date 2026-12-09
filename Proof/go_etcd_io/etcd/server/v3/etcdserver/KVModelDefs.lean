@@ -298,13 +298,16 @@ abbrev LeaseTable := List (w64 × w64)
 /-- The live leases' ids. -/
 def LeaseTable.ids (ls : LeaseTable) : List w64 := ls.map Prod.fst
 
-/-- **The records' TTLs `f` at least the table's** (the lease-expiry plan's S2–S4, Q-S6 (A-ii),
-2026-11-05): each live lease's record TTL at least the TTL its grant requested (the table's, the
-request's `TTL`), as the lessor's `grantTTL` makes it (`lease.grantTTL_ge`). (Review r1 F14: until
-then `leaseTTLsAbove`; its one-request form is `apply.grantTTLOk`, which `grantPost` and the
-chain's specs take.) -/
+/-- **The records' TTLs `f` at least the table's, and at most `MaxLeaseTTL`** (the lease-expiry plan's
+S2–S4, Q-S6 (A-ii), 2026-11-05): each live lease's record TTL at least the TTL its grant requested (the
+table's, the request's `TTL`), as the lessor's `grantTTL` makes it (`lease.grantTTL_ge`). (Review r1 F14:
+until then `leaseTTLsAbove`; its one-request form is `apply.grantTTLOk`, which `grantPost` and the
+chain's specs take.) (2026-12-09, coordinator-E #84 7553499780, design (a): two-sided, generalized in
+place) And at most `maxLeaseTTL`: the record is `grantTTL mt req` of the granting member's
+`minLeaseTTL` `mt ≤ MaxLeaseTTL` (`lease.lessorCfg`) and an accepted request `req ≤ MaxLeaseTTL`
+(`leaseGrantOk`); `Recover` reads the records back unchanged (`lessor.go:808-834` raises in memory only). -/
 def leaseTTLsGeReq (T : LeaseTable) (f : w64 → w64) : Prop :=
-  ∀ p ∈ T, sint.Z p.2 ≤ sint.Z (f p.1)
+  ∀ p ∈ T, sint.Z p.2 ≤ sint.Z (f p.1) ∧ sint.Z (f p.1) ≤ maxLeaseTTL
 
 theorem leaseTTLsGeReq_nil (f : w64 → w64) : leaseTTLsGeReq [] f := fun _ h => absurd h List.not_mem_nil
 
@@ -319,9 +322,6 @@ theorem leaseTTLsGeReq_sub {T T' : LeaseTable} {f : w64 → w64} (h : leaseTTLsG
 theorem leaseTTLsGeReq_congr {T : LeaseTable} {f f' : w64 → w64} (h : leaseTTLsGeReq T f)
     (he : ∀ id ∈ T.ids, f' id = f id) : leaseTTLsGeReq T f' := fun p hp => by
   rw [he p.1 (List.mem_map.2 ⟨p, hp, rfl⟩)]; exact h p hp
-
-/-- `lessor.Grant`'s maximum TTL (`MaxLeaseTTL`, `lessor.go`). -/
-def maxLeaseTTL : Int := 9000000000
 
 /-- **A grant of `id` with TTL `ttl` succeeds at the table `lt`** (unit T3, L3a, 2026-10-26;
 `lessor.Grant`): the id is not `NoLease` (`ErrLeaseNotFound`), the TTL at most `MaxLeaseTTL`

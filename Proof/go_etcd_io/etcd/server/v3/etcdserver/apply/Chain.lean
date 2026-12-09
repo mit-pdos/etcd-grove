@@ -576,9 +576,13 @@ def grantRest (t : w64) (rq : IRRModel) (v3 : Bool) (o : Outcome) (r : RestM) : 
 
 /-- **The record's TTL `t` at least the grant's request** (the lease-expiry plan's S2–S4, Q-S6
 (A-ii), 2026-11-05): what `dispatch`'s and `Apply`'s posts say of the TTL `grantRest` puts
-(`lease.grantTTL_ge`); vacuous for a request with no grant field. -/
+(`lease.grantTTL_ge`); vacuous for a request with no grant field. (2026-12-09, coordinator-E #84
+7553499780) And at most the larger of the request and `maxLeaseTTL`: an applied grant's `t` is
+`grantTTL mt ttl` with `mt ≤ MaxLeaseTTL` (`lease.lessorCfg`) and `ttl ≤ MaxLeaseTTL`, so `t ≤
+maxLeaseTTL`; a rejected one's `t` is the request's own (`grantTTLW`), which this relative form allows. -/
 def grantTTLOk (rq : IRRModel) (t : w64) : Prop :=
-  ∀ g : LeaseGrantModel, rq.leaseGrant = some g → sint.Z g.ttl ≤ sint.Z t
+  ∀ g : LeaseGrantModel, rq.leaseGrant = some g →
+    sint.Z g.ttl ≤ sint.Z t ∧ sint.Z t ≤ max (sint.Z g.ttl) maxLeaseTTL
 
 /-- A TTL `grantTTLOk` holds of: the request's own (`0` with no grant field). -/
 def grantTTLW (rq : IRRModel) : w64 :=
@@ -587,11 +591,12 @@ def grantTTLW (rq : IRRModel) : w64 :=
   | none => W64 0
 
 theorem grantTTLOk_w (rq : IRRModel) : grantTTLOk rq (grantTTLW rq) := by
-  intro g hg; unfold grantTTLW; rw [hg]; exact Int.le_refl _
+  intro g hg; unfold grantTTLW; rw [hg]; exact ⟨Int.le_refl _, Int.le_max_left _ _⟩
 
 theorem grantTTLOk_of (rq : IRRModel) (g : LeaseGrantModel) (t : w64) (hg : rq.leaseGrant = some g)
-    (h : sint.Z g.ttl ≤ sint.Z t) : grantTTLOk rq t := by
-  intro g' hg'; rw [hg] at hg'; cases hg'; exact h
+    (h : sint.Z g.ttl ≤ sint.Z t) (h' : sint.Z t ≤ max (sint.Z g.ttl) maxLeaseTTL) :
+    grantTTLOk rq t := by
+  intro g' hg'; rw [hg] at hg'; cases hg'; exact ⟨h, h'⟩
 
 theorem grantIds_rejected (rq : IRRModel) (v3 : Bool) (e : RejectKind) (L : List w64) :
     grantIds rq v3 (.rejected e) L = L := by

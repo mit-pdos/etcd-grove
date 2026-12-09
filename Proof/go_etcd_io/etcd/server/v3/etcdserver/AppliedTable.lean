@@ -183,7 +183,9 @@ theorem dispatchTable_ttls (c : apply.Chain) (rq : apply.IRRModel) (v3 : Bool) (
           intro p hp
           rcases List.mem_append.1 hp with hp | hp
           · exact hlt p hp
-          · simp at hp; subst hp; simp only; rw [hf]; exact htt g hgl
+          · simp at hp; subst hp; simp only; rw [hf]
+            obtain ⟨h1, h2⟩ := htt g hgl
+            exact ⟨h1, by rw [Int.max_eq_right hc.2.2.1] at h2; exact h2⟩
         | rejected e =>
           have hc : ¬ (apply.grantGoes c rq = true ∧ leaseGrantOk lt g.id g.ttl) :=
             fun hc => by obtain ⟨l, ns, he⟩ := h.2 hc; cases he

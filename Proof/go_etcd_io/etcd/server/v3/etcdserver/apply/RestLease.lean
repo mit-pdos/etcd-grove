@@ -22,6 +22,11 @@ noncomputable section
 
 namespace Perennial
 namespace EtcdGrove
+
+/-- `lessor.Grant`'s maximum TTL (`MaxLeaseTTL`, `lessor.go`). (2026-12-09: moved here from
+`KVModelDefs`, unchanged, for `apply.grantTTLOk` and `isApplyLessor`.) -/
+def maxLeaseTTL : Int := 9000000000
+
 namespace apply
 
 /-- **A lease's key in the `lease` bucket**: its id as 8 big-endian bytes. -/

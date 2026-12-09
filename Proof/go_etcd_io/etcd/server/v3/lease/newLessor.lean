@@ -43,7 +43,7 @@ theorem lease.newLessor.wp_proofAt
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     lease.newLessor.specAt (GF := GF) (hG := hG) := by
-  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl hS hlp hrecs hrq hLr
+  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl hS hlp hrecs hrq hLr hmt
   wp_start as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, %Htb, Hhalf, #Hslot⟩
   ihave Hli : (leaseInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -111,6 +111,8 @@ theorem lease.newLessor.wp_proofAt
   · iunfold lessorCfg
     iexists cfg.MinLeaseTTL', cfg.CheckpointPersist', cl, ci, lg, rr
     iframe minLeaseTTL checkpointPersist cluster Hcl checkpointInterval lg leaseRevokeRate
+    isplitr
+    · ipureintro; exact hmt
     isplitl [Hlg]
     · icases Hlg with (%Hn | #Hz)
       · ileft; ipureintro; exact Hn
@@ -176,7 +178,7 @@ theorem lease.newLessor.wp_proof
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     lease.newLessor.spec (GF := GF) (hG := hG) := by
-  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr hS hlp hrecs hrq hLr
+  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr hS hlp hrecs hrq hLr hmt
   wp_start_folded as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, %Htb⟩
   -- a fresh lessor name, its slot holding half of its authority at `∅`
   imod (ghost_map_alloc_empty (GF := GF) (K := Bool) (V := LessorGV)) with ⟨%γl, Ha⟩
@@ -187,7 +189,7 @@ theorem lease.newLessor.wp_proof
   ihave #Hslot : lessorSlot (GF := GF) γl $$ []
   · iunfold lessorSlot; iexact Hs
   wp_apply (lease.newLessor.wp_proofAt hNE hIR hRun hBT hLI hUP hUL hID hName hSafe lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl
-      hS hlp hrecs hrq hLr) $$ [$Hpkg $Hlg $Hcl $HB $Ho $Htoks $Hrb $HGA $Ha1 $Hslot]
+      hS hlp hrecs hrq hLr hmt) $$ [$Hpkg $Hlg $Hcl $HB $Ho $Htoks $Hrb $HGA $Ha1 $Hslot]
     as %lp Hpost
   · ipureintro; exact ⟨Hrate, Htb⟩
   icases Hpost with ⟨Ho, Hrb, Hpost⟩

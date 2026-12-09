@@ -170,7 +170,8 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
       icases HGr with ⟨#HGall, -⟩
       iunfold srvReqs at HRq2
       -- the image's records (`imageLeasesAt_recs`) and their TTLs
-      obtain ⟨recs, hbe, hperm', -, hge⟩ := imageLeasesAtT_recs (appliedTableM_nodup γr A') hleaseI
+      -- (2026-12-09) and the records' TTLs at most `maxLeaseTTL` (`hrecB`, for the lessor's floor)
+      obtain ⟨recs, hbe, hperm', -, hge, hrecB⟩ := imageLeasesAtT_recs (appliedTableM_nodup γr A') hleaseI
       obtain ⟨f, hfT, hfb⟩ := hleaseI
       have hnT' : (appliedTableM γr A').ids.Nodup := appliedTableM_nodup γr A'
       have hmodes : E.lm = .mono ∨ E.lm = .revocable := by

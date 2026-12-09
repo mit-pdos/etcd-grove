@@ -121,7 +121,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
       isplitl [HRO]
       · iexists g.ttl
         isplitr
-        · ipureintro; exact apply.grantTTLOk_of rq g _ Hg (Int.le_refl _)
+        · ipureintro; exact apply.grantTTLOk_of rq g _ Hg (Int.le_refl _) (Int.le_max_left _ _)
         rw [apply.grantRest_rejected]; iexact HRO
       iunfold apply.grantAnswer
       rw [Hg]
@@ -199,7 +199,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
     isplitl [HRO]
     · iexists t
       isplitr
-      · ipureintro; exact apply.grantTTLOk_of rq g t Hg Htge
+      · ipureintro; exact apply.grantTTLOk_of rq g t Hg Htge.1 (Int.le_trans Htge.2 (Int.le_max_right _ _))
       rw [apply.grantRest_applied t rq g log false rs Hk Hg]; iexact HRO
     iunfold apply.grantAnswer
     rw [Hg]
