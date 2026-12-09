@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.WalLayoutFits
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WalAreas
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.FsExts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberSplit
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberDirLaws
 
 @[expose] public section
 
@@ -457,6 +458,88 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
         ipureintro; exact hγd
     · iexact Hgs
   · iframe Hpeers Haddr Hnbg
+
+
+/-- **boot's `.fresh` arm, code's rows** (H7-first; `slot_boot`'s `.fresh` arm's `memberBoot_of_sliceK` step): the
+first start's non-area rows `compRestF` and its protocol state `slotProtoF` (the registry at `γm`) give `compCode`'s rows
+`srvRaftLogInv`, `srvReqIds`, `kvMember` at request names `ρ` that agree with the cluster's, raft's names the member's
+at the registry `γm`, auth off; and give back the protocol state with the node's boot token (`memberBoot` frames them
+through: P-C6 point 2 keeps `raftState init` and the snapshot map for `memberInvR`'s not-born arm, the vacancy and the
+registry for the custody). -/
+theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv : mvcc.api.MvccName)
+    (L : GooseLocalGS etcdDistGF) (γm : GName) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    (⊢ bootMarshal (GF := etcdDistGF) C.ps C.ctxs C.bl -∗
+      etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
+      compRestF C id -∗ slotProtoF C id γm ={⊤ \ ↑memberRobustN}=∗
+      ∃ (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF),
+        ⌜memberNmOk C.γk ρ ∧ ρ.rd.raft = ⟨{ C.γ with reg := γm }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
+        srvRaftLogInv ρ.rd.raft ∗ srvReqIds ρ E₀ id ∗ MemberDir.kvMember ρ E₀ ∗
+        nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id ∗ slotProtoF C id γm) := by
+  have ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau⟩ := Hcok
+  letI hG : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iintro #Hm #Hcf Hr Hp
+  iunfold compRestF at Hr
+  icases Hr with ⟨%n, %x, %γs, %cok, %rev, %Hx, ⟨Hkey, Hkf, #Hnbg⟩, Hwt, ⟨Hst, Hcok', Hrev'⟩, Ht⟩
+  iunfold slotProtoF at Hp
+  icases Hp with ⟨Hrs, Hv, Hsd, Hreg⟩
+  imod (memberBoot_of_sliceK C.γ C.ps C.ctxs C.bl γm C.issued C.cnt C.wn C.fs C.gen C.γk
+      (fun _ => srvFloorFacts (GF := etcdDistGF) γs.slog) id γmv γs cok rev x Hx hiss hwn hfs hgen hc0 hch hlog hcau
+      hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n
+      (⊤ \ ↑memberRobustN)) $$ Hm Hcf [Hkey Hkf Hrs Hv Hsd Hwt Hst Hcok' Hrev' Hreg Ht] with ⟨%ρ, %Hρ, Hmb⟩
+  · iunfold memberSliceK
+    iframe Hkey Hkf Hnbg Hrs Hv Hsd Hwt Hst Hcok' Hrev' Hreg Ht
+  have Hkc : memberNmOk C.γk ρ := Hρ.2.2.2.2.2
+  iunfold memberBoot at Hmb
+  icases Hmb with ⟨%Hρb, %-, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
+    Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+  obtain ⟨hraft, hc0', hch', hlog', hpfx, -, hNx, -, hrau⟩ := Hρb
+  imodintro
+  iexists ρ, env₀ γmv γs rev (srvApi.kvNx ρ.rd)
+  isplitr
+  · ipureintro; exact ⟨Hkc, hraft, hrau⟩
+  isplitr
+  · iexact Hsrl
+  isplitl [Hids Hwtok]
+  · iapply (srvReqIds_intro ρ _ id hpfx)
+    isplitr
+    · iexact Hidc
+    isplitr
+    · iexact Hpfxi
+    isplitr
+    · iexact Hidk
+    isplitr
+    · iexact HNZ0
+    isplitl [Hids]
+    · iexact Hids
+    isplitl [Hwtok]
+    · iexact Hwtok
+    isplitr
+    · iexact Hpmint
+    iexact Hrdctx
+  isplitl [Hidx Hcokm Hrev Hnk Hlw]
+  · iapply (MemberDir.kvMember_intro ρ _ hc0' hch' hlog' hNx)
+    isplitr
+    · (try simp only [kvInvM_false])
+      iexact Hkvinv
+    isplitl [Hidx]
+    · iexact Hidx
+    isplitl [Hcokm]
+    · iexact Hcokm
+    isplitl [Hrev]
+    · iexact Hrev
+    isplitl [Hnk]
+    · iexact Hnk
+    iexact Hlw
+  isplitl [Hnb]
+  · iexact Hnb
+  iunfold slotProtoF
+  iframe Hrs Hv
+  isplitl [Hsdir]
+  · iexists γd
+    iframe Hsdir
+    ipureintro; exact Hsloc
+  iExactEq Hreg; rfl
 
 end first
 
