@@ -267,7 +267,9 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (cw : w64) (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
     -- (claim tie step 4, A3) the image's claim key's number the claim of its log (`specSnapM`'s `hcl`)
     (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A') :
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
+    -- (#90 r48) the apply thread's claim the applied log's (`srvRestRpM`'s half, which the caller lends)
+    (hcwA : cw = srvClaimM γr A) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
        (dghostVar E.γcl (DFrac.own (1 : Qp).half) cw ∗ E.LE cw) ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
@@ -801,9 +803,15 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- (#90 r47, ledger 2026-12-09 r47) the claim only moves forward: the image's claim is at least the apply thread's
   -- (`cw`, the claim of the applied log `A`, a prefix of the image's `A'`: the snapshot's index is at least the applied
   -- one, and the claim grows along the log without wrapping), so the epoch, at most `cw`, is at most the image's claim.
-  -- 03's 6(c): the walk does not yet take `cw = srvClaimM γr A` with `A` a prefix of `A'` (no new hypothesis here).
+  -- (#90 r48) `cw = srvClaimM γr A` (`hcwA`), `A <+: A'` (`hAA'`), `A'` shorter than `2^64` (`hiA`):
+  -- `kvClaim_mono_prefix`.
   have hcw : uint.nat cw ≤ uint.nat (srvClaimM γr A') := by
-    · fail "r47 gap (6(c)): the snapshot's claim is at least the applied claim `cw` (`cw = srvClaimM γr A`, `A <+: A'`)"
+    have hlen : A'.length < 2 ^ 64 := by
+      have hb : uint.Z sv.Metadata'.Index' < 2 ^ 64 := by word
+      have h0 : 0 ≤ uint.Z γr.raft.ai0 := by word
+      omega
+    have := kvClaim_mono_prefix γr.kv A A' hAA' hlen
+    rw [hcwA]; unfold srvClaimM; word
   -- (#90 r36) the epoch half back into `E.LE`
   ihave Hle : E.LE (srvClaimM γr A') $$ [HehE]
   · rw [hfixE.le]

@@ -590,6 +590,33 @@ theorem kvClaim_le_length (γk : KVNames) (L : List EntryModel) (h : L.length < 
   rw [h0] at this
   omega
 
+/-- (#90 r48) **The claim only grows**, without wrapping while it stays below `2^64` (`claimAfter_le`'s other side). -/
+theorem claimAfter_ge (c₀ c : w64) (L : List EntryModel) (h : uint.Z c + L.length < 2 ^ 64) :
+    uint.Z c ≤ uint.Z (claimAfter c₀ c L) := by
+  induction L generalizing c with
+  | nil => simp [claimAfter]
+  | cons m L ih =>
+    have hfold : claimAfter c₀ c (m :: L) = claimAfter c₀ (claimStep c₀ c m) L := rfl
+    simp only [List.length_cons] at h
+    rw [hfold]
+    rcases claimStep_cases c₀ c m with hs | hs <;> rw [hs]
+    · exact ih c (by omega)
+    · have e : uint.Z (c + W64 1) = uint.Z c + 1 := by word
+      have := ih (c + W64 1) (by omega)
+      omega
+
+/-- (#90 r48) **The claim of a log is at most the claim of a longer one** (a prefix), the longer one shorter than
+`2^64`: the claim counts `LeasePrimary` entries and cannot wrap. -/
+theorem kvClaim_mono_prefix (γk : KVNames) (A A' : List EntryModel) (hp : A <+: A') (h : A'.length < 2 ^ 64) :
+    uint.Z (kvClaim γk A) ≤ uint.Z (kvClaim γk A') := by
+  obtain ⟨B, rfl⟩ := hp
+  simp only [List.length_append] at h
+  have hA := kvClaim_le_length γk A (by omega)
+  have e : kvClaim γk (A ++ B) = claimAfter γk.c0 (kvClaim γk A) B := by
+    unfold kvClaim claimAfter; rw [List.foldl_append]
+  rw [e]
+  exact claimAfter_ge γk.c0 (kvClaim γk A) B (by omega)
+
 /-- The model reads only the start values `c0`, `ch0`, `log0`. -/
 theorem kvFold_congr (γk γk' : KVNames) (h0 : γk.c0 = γk'.c0) (h1 : γk.ch0 = γk'.ch0)
     (h2 : γk.log0 = γk'.log0) : kvFold γk = kvFold γk' := by
