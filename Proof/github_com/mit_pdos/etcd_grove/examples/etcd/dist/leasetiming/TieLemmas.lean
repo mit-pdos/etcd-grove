@@ -164,6 +164,42 @@ theorem kvOpStep_txn_put (σ : KVState) (t : TxnModel) (k v : GoString) (l : w64
     simp [txn.srvOp]
   · left; rfl
 
+/-- A one-digit decimal: `FormatInt(n, 10)` of `n < 10` is its digit. -/
+theorem fmtInt_digit (n : Nat) (hn : n < 10) : fmtInt (W64 (n : Int)) (W64 10) = [W8 (48 + (n : Int))] := by
+  unfold fmtInt
+  have hz : ¬ sint.Z (W64 (n : Int)) < 0 := by
+    have : sint.Z (W64 (n : Int)) = n := by
+      rw [sint.Z, BitVec.toInt_eq_toNat_of_lt (by simp; omega)]
+      simp; omega
+    omega
+  rw [if_neg hz, internal.strconv.fmtUint_eq_of _ _ (by decide) [n] (by simp; omega) (by simp) (by simp)
+    (by simp [internal.strconv.digitsVal]; omega)]
+  simp [internal.strconv.digitChar, hn]
+
+/-- **Every register key ends in a digit** (`lt/k0` .. `lt/k2`). -/
+theorem ltRegKeys_last {k : GoString} (h : k ∈ ltRegKeys) : ∃ n : Nat, n < 3 ∧ k.getLast? = some (W8 (48 + (n : Int))) := by
+  unfold ltRegKeys ltKeys at h
+  obtain ⟨n, hn, rfl⟩ := List.mem_map.1 h
+  have hn3 : n < 3 := by
+    simp at hn
+    have : sint.Z (3#64) = 3 := by decide
+    omega
+  refine ⟨n, hn3, ?_⟩
+  rw [fmtInt_digit n (by omega)]
+  simp
+
+/-- **No ownership key is a register key** (`own(k)`, `k + "/own"`, ends in `n`). -/
+theorem own_notMem_ltRegKeys (k : GoString) : k ++ go!"/own" ∉ ltRegKeys := by
+  intro h
+  obtain ⟨n, hn, hl⟩ := ltRegKeys_last h
+  have hl' : (k ++ go!"/own").getLast? = some (W8 110) := by
+    rw [List.getLast?_append]
+    rfl
+  rw [hl'] at hl
+  have := congrArg (fun o => o.map BitVec.toNat) hl
+  simp [W8] at this
+  omega
+
 end pure
 
 end leasetiming
