@@ -753,6 +753,23 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   are not discharged:** the image's TTLs are bounded only by 03's 6(c); an interim `Link` hypothesis would reach the
   top-level results (every `Results`/dist theorem uses `wp_applySnapshot`/`wp_NewServerR`), the brief's STOP. `Promote`
   not started. Handoff "r38".
+- r39 (2026-12-09, the swap, cont., on `lease-s4lease-swap2-wip/2026-12-09`): **`Promote` not proved; two findings, one
+  fixed.** (1) **`hSC : xS3 → C` is not dischargeable**: a piled `.promote` entry's floor needs the keyed sort
+  (`promoteSortC`), which needs `¬ leasesNoExpiry`, a deployment premise `Promote` cannot exclude. Fixed (ledger 2026-12-09
+  r39, proposed): the started conjunct's `R` is `xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ nil`, `hSC : xS3 → ¬ leasesNoExpiry → C`, so
+  `C := xS3 ∧ ¬ leasesNoExpiry` works (each entry's floor proved under it); its one other reader, `Renew`'s
+  `lessorTimeMuT_wall`, is replaced by freezing every no-mono record under S3 (`lessorTimeMuT_freeze`; after the
+  refresh `lessorTimeMuT_renew` when `After`, whose `hv` is `after_wall_false`'s contrapositive, else unfreeze).
+  (2) **The `Promote.spec` premises do not trace to program constants (STOP)**: `minLeaseTTL` is the server's
+  `int64(math.Ceil(minTTL.Seconds()))`, a float conversion Perennial leaves unconstrained (`wp_float64_to_int64`), so
+  `0 ≤ mt ≤ MaxLeaseTTL` is not provable at `NewServer` (it would be a `NewServer.spec` premise, i.e. the dist `Link`s');
+  `D ≤ promoteDMax` is `leaseD x` of the configured `LeasePromoteExtension`, bounded only by `bootCfgOk`'s
+  `leaseExtOk` (`≤ 0 ∨ ≥ 3`), a deployment premise; `rr` is the default `1000` (the server sets no rate: provable);
+  `receiptBound ≤ 2^48` is `NewServer.spec`'s (`Hrb`, passed to `lessorOk_of_lessorInv` today as `≤ 2^62`). So
+  `Promote.spec` was not changed. Plan for the proof (handoff "r39"): the bump at the first loop's first iteration
+  (where the reading `a` fixes `τs := a.2`), `lessorTimeMuQ_update`/`_hist`/`_promote` per lease, `mb` the loops'
+  clock bound, `_repromote` per piled lease with `hv0` from `promoteLoop_piled_ge_first` (needs `firstFact` to carry
+  the first reading `a1 ≤ m` and the exact sum), `_done`, `lessorTimeMuP_finish`/`lessorTimeMuQ_finish0`.
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact
