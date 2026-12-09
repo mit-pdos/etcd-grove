@@ -171,6 +171,11 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   receives the WAL snapshot's file already held (`snapHeld … Ds R'` in its pre): the member-level take that produces it
   must be the data store's `dataSnapTake` (DataRestartOpen), spending code's `dataTakeFree g x0` and marking the take
   (`dataTakeMark g j`), so that the store's removal counter, not a member-side one, records the removal.
+- **M5/Bt-REV follow-up (deferred by the H7 lead 2026-12-09): narrow gap (L) to the window.** Raise the floor to `j` at
+  the durable rename (`dataRen_done`, `ren j → run`, with `idx Ds = j` and the take's mark; a `dataFloorT_raise` in
+  DataRep's floorG), and split `dataFloorT_crash`'s marked case on `j ≤ x`, so that `gapL_revLost` is used only for a
+  crash between the take and the rename. Needs the mark threaded to `dataRen_done` (the torn path's `dataRevTake`; the
+  recover case's upstream take, the M5 item above).
 - **M5 item: the first `Save` establishes phaseOk's pending `D ≠ ∅`.** n2os's 2′, pending only. This is the
   server-side proof's obligation, from mvcc.New's and NewAuthStore's `ForceCommit` before raft.go:276, beside
   `compKBRows.law`. The other producer is `I_comp_first`'s boot path.
