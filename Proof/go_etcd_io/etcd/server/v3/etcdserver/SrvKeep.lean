@@ -229,6 +229,23 @@ the directory (a claim on a directory's names exists from its `Mkdir` on). (hNS 
 (`js` stays whole: nothing runs a spine below it). -/
 abbrev DataSub := Option (Ino × DirCl × Option (Ino × NamesH))
 
+/-- (hNS H7, G-S7c (a), coordinator-E #84 7551321537; `notes/specs-only/ledger.md`) **The data row's snapshot-directory
+claim has written only `.touch`**: at a state `(jd, cd, ms, Dd)` of the data row's state ghost `γdr`, every logged
+entry of the snapshot directory `js`'s claim writes no name but `.touch`. Code's pure fact on its `γdr` half at the
+first start's contract (true at allocation: `memberLeft0`'s `hs.ents = []`); step 7 bounds `db`'s crash outcome with it
+when `bootstrapSnapshot` found the directory (`sn = some`; at `sn = none`, its post's C1 (a) bound instead). -/
+def dataJsTouchOnly (x : Ino × DirCl × DataSub × bbolt.Data) : Prop :=
+  ∀ (jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH), x.2.2.1 = some (jm, cm, some (js, hs)) →
+    ∀ xe ∈ hs.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes js b → False
+
+/-- `dataJsTouchOnly` from a snapshot claim with no logged entry (allocation). -/
+theorem dataJsTouchOnly_of_nil (x : Ino × DirCl × DataSub × bbolt.Data)
+    (h : ∀ (jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH), x.2.2.1 = some (jm, cm, some (js, hs)) → hs.ents = []) :
+    dataJsTouchOnly x := by
+  intro jm cm js hs hx xe hxe
+  rw [h jm cm js hs hx] at hxe
+  cases hxe
+
 /-- The histories of the data directory's claims (`jd`'s, then those of `DataSub`). -/
 def dataHs (cd : DirCl) : DataSub → List NamesH
   | none => cd.hs

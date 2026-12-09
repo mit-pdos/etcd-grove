@@ -172,7 +172,8 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
         -- (hNS H7, N4 T4 rev. 2, 2026-12-08) the backend open's crashed-side token, its name the key's (allocated
         -- with the slot; `bootstrapContractK`'s `token γt` at `γt = kp.γo`)
         token γo ∗ (∃ (i : Nat) (o : Option WalDur), ghostVar γw (1 : Qp).half (WalRowSt.own i o)) ∗
-        (∃ x : Fs.Ino × DirCl × DataSub × bbolt.Data, ghostVar γdr (1 : Qp).half x) ∗
+        -- (G-S7c (a), coordinator-E #84 7551321537) code's `γdr` half, its snapshot claim written only at `.touch`
+        (∃ x : Fs.Ino × DirCl × DataSub × bbolt.Data, ⌜dataJsTouchOnly x⌝ ∗ ghostVar γdr (1 : Qp).half x) ∗
         -- (hNS H7 (p′), coordinator-E #84 7542494279) the WAL area's rows at the key's area `a`
         ((walAreaFreshAK a (srvWalDirOf dd) ∗ dataAreaLeftK dd false) ∨
          (walAreaBlankAK a (srvWalDirOf dd) ∗ dataAreaLeftK dd true) ∨

@@ -182,8 +182,8 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
         -- (hNS H7, (d)+F1 amendment (α), coordinator-E #84 7542444690) code's half of the WAL row's state ghost
         (∃ (i : Nat) (o : Option WalDur), ghostVar kp.γw (1 : Qp).half (WalRowSt.own i o)) ∗
         -- (hNS H7, T4 rev. 4 (G-S7b, G-S13; G3), coordinator-E #84 7549400583, 7549709927) code's half of the data
-        -- row's state ghost
-        (∃ x : Fs.Ino × DirCl × DataSub × bbolt.Data, ghostVar kp.γdr (1 : Qp).half x) ∗
+        -- row's state ghost; (G-S7c (a), coordinator-E #84 7551321537) its snapshot claim has written only `.touch`
+        (∃ x : Fs.Ino × DirCl × DataSub × bbolt.Data, ⌜dataJsTouchOnly x⌝ ∗ ghostVar kp.γdr (1 : Qp).half x) ∗
         -- (hNS H7, N4: `token γt`, F-N4-5 (a); allocated with the slot, N4 T4 rev. 2) the open's crashed-side token
         token γt ∗
         -- the crash-mode open: the payload's step law, the saved certificate predicate, the certificate law at every

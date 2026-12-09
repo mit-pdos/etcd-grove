@@ -203,6 +203,37 @@ One entry per defect, newest first, in this format:
     (α) added `k.γw = kp.γw` for the same reason.
   - Reach: `bootstrapContractK`'s premise only (A, DCC, firstK.law). Decision: approved (coordinator-E #84 7549992486 →
     7550025922, which also gives the standing OK for key-pinned ghosts' `srvKPayEq`/`srvKeyF` conjuncts and `srvKeepAt` ties).
+- **G-S7c: `dataJsTouchOnly` (T4 rev. 4 amendment; coordinator-E #84 7551321537, with n2os's C1 (a)).**
+  - **Defect.** Step 7 (`removeBackendDurably`, then F3) needs `db`'s crash outcome bounded by code's committed point.
+    The slot's `dataLeftH` only says a crash finds `db` absent or a file, and the row's `dbDurOk` is a disjunction
+    (`DbKeep.lean:63-64`), so a pending non-`.touch` write to the snapshot directory `js` is not excluded.
+    - When `sn = none`, C1 (a) (the `.lent` post of `bootstrapSnapshot`: every non-`.touch` writer of `hs` is below
+      `n`) covers this, the creating mkdir included.
+    - When `sn = some`, the fact exists only at allocation (`memberLeft0`'s `hs.ents = []`, `BootLeftS.lean:134`).
+    - Evidence: `logs/h7/n4b/composition-draft.md` §12 (§12.3 C1a.txt, §12.7, §12.8).
+  - **Text.** New def beside `DataSub` (`SrvKeep.lean`):
+    `dataJsTouchOnly x := ∀ jm cm js hs, x.2.2.1 = some (jm, cm, some (js, hs)) → ∀ xe ∈ hs.ents, ∀ b,
+    b ≠ go!".touch" → xe.2.1.op.Writes js b → False`.
+    - `bootstrapContractK`'s pre (`FirstContractK.lean`, code's `γdr` half): BEFORE `(∃ x, ghostVar kp.γdr ½ x)`,
+      AFTER `(∃ x, ⌜dataJsTouchOnly x⌝ ∗ ghostVar kp.γdr ½ x)`.
+    - `srvMemberDir`'s fresh arm (`MemberDir.lean`): the same change at `γdr`.
+  - **Scope.** The pin is claimed at the contract's pre only. It is not in the slot's text (`dataKeepF`, `srvKeepAt`,
+    the keys), so no row keeps it. Code chooses `bootstrapSnapshot`'s `Ld` per arm, knowing `sn`:
+    - `sn = some (js0, hs0)`: `Ld J h := ghostVar γdr ½ x_h ∗ ⌜J = js0 → touch-only h⌝`, re-established by `touchOk`
+      (`NamesLend.lean:34-38, 46-49, 70`).
+    - `sn = none`: no pin. The new directory's mkdir writes all its names (`TreeCut.lean:57-58`; `mkHalf`'s
+      `hJ.next = x+1`, `NamesLend.lean:56-60`), so code uses C1 (a)'s bound instead.
+  - **Truth at allocation.** `dataLeft0_splitK` (`MemberSlotAlloc.lean`) outputs
+    `⌜∀ jm cm js hs, ms = some (jm, cm, some (js, hs)) → hs.ents = []⌝`, from `memberLeft0`'s `hs.ents = []`. The
+    pin is vacuous when `snap` is absent. `wal_bootResLeftD_splitK` and `srvKeepFirst_alloc` carry it, and
+    `MemberCrashBoot` discharges the contract's and `srvMemberDir`'s pre with it.
+  - **Reach.** `bootstrapContractK` and `srvMemberDir` reach theorem A, `clusterStartDCC` and `bootstrap.firstK.law`
+    (walk-t4r4-2; re-walked after the edit). No TLR and no axiom. Expected fingerprints: the 37 rows plus "gone urlHostOk".
+  - **Decision.** Approved: coordinator-E #84 7551321537. It replaces §12.1's `dataNoDbW` and §12.1c's `dataDbSettled`.
+  - **OPEN.**
+    1. The proof of `bootstrapSnapshot`'s `.lent` arm with C1 (a).
+    2. B2's `RemoveMatchFile` variant (it logs nothing on `js`).
+    3. `h_etcdserver_bootstrapSnapshot` (R6) stays an open hypothesis of the Link.
 - **Decision.** Approved (coordinator-E #84 7549400583; the amendment #84 7549709927).
 
 ## 2026-12-09: hNS H7 N3 rev. 6 (G-S7): `dbDurOk` without `blank` (decided, coordinator-E #84 7548451827)
