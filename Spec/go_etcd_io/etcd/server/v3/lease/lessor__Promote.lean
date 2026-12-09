@@ -57,12 +57,15 @@ write lock), in which its `.promote` history entries go. Ghost state only.
 (Lease stage B step 4, #90 r7 option (P1), coordinator-E #84 7532176176, ledger 2026-12-08) And the payload of
 those entries (`notes/lease-stage-b.md` §2.1): `Wp γl id (ε + 1)` of every lease it extends, persistent. Stated of
 every id (`∀ id`), as the server's `Wp` is trivial (`srvWPins`); §2.1's live-list form (`leaseLiveList γl L ∗
-[∗list] id ∈ L, □ Wp γl id n`) replaces it when the server's `Wp` gets content. -/
+[∗list] id ∈ L, □ Wp γl id n`) replaces it when the server's `Wp` gets content.
+(Lease stage B step 4, #90 r21, ledger 2026-12-09) The extension is not negative (`0 ≤ d`; the server passes
+`LeasePromoteExtensionOrDefault()`, positive): each refresh's new expiry is then never the zero `Time`
+(`Lease.refresh.spec`'s r20 post), which the primacy conjunct of the lessor's time share needs at the epoch's end. -/
 abbrev lease.lessor.Promote.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (d : _root_.Perennial.time.Duration) (ε : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
       lessorCfg lp ∗ levelTok lessorLvl ∗ epochHalf γl ε ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
-      ⌜receiptBound GF ≤ 2 ^ 62⌝ ∗ □ (∀ id : w64, lessorWp γl id (ε + 1)) }}
+      ⌜receiptBound GF ≤ 2 ^ 62⌝ ∗ ⌜0 ≤ sint.Z d⌝ ∗ □ (∀ id : w64, lessorWp γl id (ε + 1)) }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Promote")) (Val #d))
   {{ RET #(); levelTok lessorLvl ∗ epochHalf γl (ε + 1) }}
 

@@ -110,7 +110,7 @@ theorem lessorOk_of_lessorInv
   · ipureintro; rfl
   isplitr
   · -- (ruling 1) the apply thread's epoch half names its own lessor name `γe`: `Promote` at it
-    iintro !> %d %γe %ε %Φ !> ⟨Htt, Hep⟩ HΦ
+    iintro !> %d %γe %ε %Φ !> ⟨Htt, Hep, %Hd0⟩ HΦ
     iunfold lessorEpoch at Hep
     icases Hep with ⟨%lp', %Hl', #Hinv', Heh, #Hpins⟩
     have hlp : lp' = lp := by
@@ -120,7 +120,7 @@ theorem lessorOk_of_lessorInv
     icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨H0, Htt⟩
     ihave #HWp := srvWPins_wp γe (ε + 1) $$ Hpins
     iapply (hPromote lp' γe d ε) $$ [H0 Heh]
-    · iframe #; iframe H0 Heh; ipureintro; exact ⟨hb, hr⟩
+    · iframe #; iframe H0 Heh; ipureintro; exact ⟨hb, hr, Hd0⟩
     inext
     iintro ⟨H0, Heh⟩
     iapply HΦ

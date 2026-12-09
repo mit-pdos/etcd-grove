@@ -55,6 +55,7 @@ theorem EtcdServer.leasePromote.wp_proof
   (try wp_auto)
   ihave #HP := HPromote $$ %(config.leaseD x) %γl %ε
   wp_apply HP $$ [$Htk $Hep] as ⟨Htk, Hep⟩
+  · ipureintro; exact Int.le_of_lt (config.leaseD_pos x)
   (try wp_auto)
   wp_apply (srvClaimMine_wp_store s γcl index) $$ []
   · iframe #

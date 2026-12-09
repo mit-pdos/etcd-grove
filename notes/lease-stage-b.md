@@ -173,6 +173,53 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   stripped expiry's seconds (the same `addSec_strong` route, one more post). A decision for coordinator-E; not started.
   Left, in order: that decision; `lessorTimeMuT_promote` (the `.promote` appends, `Z` cleared per refresh, the start
   only in class); `hv` (ii); the methods; `lessorMu`.
+- r21 (2026-12-09, step 4 session "s4lease, r21"; coordinator-E's brief: item 2's open point `0 ≤ extend`; item 3's
+  `hv` (ii) excluded by class, growth required only in epochs with a recorded start; (B) not landed, so `NewServer*`,
+  `SnapApplyIsServer`, the `applySnapshot` walk untouched): **(1) done; the client-guarantee check holds with two
+  conditions; the exclusion by class does not hold as stated: stopped before (2)-(4).** (1) **`Promote.spec` takes
+  `0 ≤ extend`** (ledger 2026-12-09, r21): its pre `+ ⌜0 ≤ sint.Z d⌝`, and the server's contract `lessorOk`'s `Promote`
+  triple the same (`lessorOk_of_lessorInv` passes it, `EtcdServer.leasePromote` gives it from `config.leaseD_pos`;
+  `leasePromote` is not a (B) file). So `Promote` can always clear `Z` (r20 (2)).
+  (2) **The check (r5 §4, r13): the client guarantee needs (mono) only in epochs it also needs the start of, provided
+  two things.** (mono) is used only in §4's `c' = ε` arms (the stamp arm and a renewal: `x.E ≤ xs.E`, from the grant's
+  or the renewal's entry to the seal, inside the current segment of the revoking member's epoch `ε`); the `c' < ε` arm
+  uses L1 alone (`epochFloor_last`), which already needs `ε`'s start. `ε` there is an epoch this lessor promoted (a
+  `renewTok` or a primary `Grant`'s entry needs `dc ≠ nil`, which only `Promote` sets; epoch 0 has none), so the
+  server, which must discharge `xClass` at every `Promote` for (iii) anyway (r13: the open pieces `mt`, `rr`, `D`,
+  `Recover`'s TTLs), would hold the start of every epoch it revokes in, and (mono) conditional on a recorded start costs
+  the guarantee nothing. The two conditions: (a) **an empty-map `Promote` must record its start too.** It reads no clock
+  (its loops run over no lease), so today it records nothing (`lessorTimeMuFresh_weak`), yet its epoch gets `.grant` and
+  `.renew` entries whose promises need (mono). Its floor is vacuous (no lease's segment of `ε` starts with `.promote`),
+  so a start with no anchor (any `(τs, ms, D)`, no `epochStart`) or a separate class mark would do; `epochStart`
+  as defined needs an `xAnchor`. (b) `Promote`'s post must give the server the start (or the mark) for the `c' = ε`
+  arms, not only for (iii).
+  (3) **Found: "in an in-class epoch every lease keeps its monotonic reading" is false for a piled refresh.**
+  `inclass_keeps_mono` and the bridge cover the first loop's `refresh(extend)` only. The second loop's piled lease is
+  refreshed by `addDurationSat(delay, extend)`, and the class bounds neither part of `delay` (`promoteDelayZ`,
+  `pile_floor`/`pile_gap`): `10^9·expires/target`, unbounded with the lease count (`expires ≤ n`; saturated to
+  `MaxInt64` past `9.2·10^9·target` leases), and `−(remaining − baseWindow) ≤ (T1 − T0) + (τ_l − τ_b)`, the time the
+  sort and the loop took, which under S3 is bounded only by `mono < 2^62`. `Lease.refresh.spec`'s `hasMono` post needs
+  its argument `≤ promoteDMax`, so the piled refresh's `hasMono` is a premise in `promoteLoop_floor_piled` (r18), not a
+  fact. With `d > 2^62` (`ext + d` wraps) and the reading's wall before 2011 (`wall + d` still in Go's window; S3
+  allows it, its wall and monotonic bounds are separate), the piled expiry loses its reading with its wall in the
+  window: exactly r20 (3)'s case, inside the class. A later `Renew` whose `n` has wall more than about 116 years later
+  (S3 allows a stepped wall clock) is `After` it, and its `.renew` entry is below the no-mono entry (`m ≥ 2^62`):
+  growth fails in a started epoch, so `hv` (ii) is neither refuted nor vacuous there. Pathological (146 years of uptime,
+  or billions of leases, and a wall clock stepped by a century), but not excluded by `xClass` or S3.
+  **Options** (a decision for coordinator-E; none started): (A) decide the class after the second loop: record `ε`'s
+  start at the end of `Promote`, only when `xClass` holds and every refresh kept its monotonic reading (an observed
+  fact per refresh, `e'.hasMono`); `xhists_start` then meets histories with one `.promote` entry of `ε` each (growth
+  trivial; the floor from r18's per-refresh facts, carried to the end in the loops' invariants); with the tie's new
+  conjunct "started epoch and primary → no live record without a monotonic reading", `Grant` (fix12's cap, `mt` in
+  class) and `Renew` keep it if the class also bounds the stored TTLs (`xClass` bounds the added TTL, `remainingTTL`
+  when positive, not `l.ttl` that `Renew` adds; `xClass_of_cfg`'s `hT` has the bound). (B) bound the piled duration in
+  the class: needs a lease-count bound and a bound on the loop's elapsed time; the latter is not a configuration fact.
+  (C) growth only after `.grant`/`.renew` entries (what (mono)'s users read), and `Renew`'s floor after a no-mono entry
+  proved directly from the drift to the epoch's start (needs the start's anchor at `Renew`, and still fails when the
+  stripped entry's reading is near the start). (A) looks smallest: it moves r13 (b)'s decision point from the first
+  refresh to `Promote`'s end, keeps the conditional floor and (mono) as briefed, and covers (2)'s (a) (an empty map
+  records at the end with no reading). Not done: (2)-(4) of the brief (class-conditional growth, `lessorTimeMuT_promote`,
+  `hv` (ii)), all of which depend on where the class is decided.
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact

@@ -29531,3 +29531,23 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   belongs there; proposed in `notes/perennial-changes.md`. Local meanwhile.
 - **Axioms.** None added. The two specs' texts change, so the deep fingerprints that reach them move.
 - **Decision.** Coordinator (s4lease r20 brief, 2026-12-09): item 1's spec change, ledger first.
+## 2026-12-09: `lessor.Promote.spec` takes a non-negative extension (`0 ≤ extend`), and so does the server's lessor contract `lessorOk` (lease-timing, #90, r21 item 1; branch `lease-s4lease/2026-12-08`)
+
+- **Spec.** `lease.lessor.Promote.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Promote.lean`) and the server's
+  contract `lessorOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvApplier.lean`, its `Promote` triple).
+  `SpecPlan/`'s `Promote` is a frame-only triple over `isLessor` (no clock fact): unchanged.
+- **Defect.** Too weak a premise for the swap's `lessorTimeMuT_promote` (`notes/lease-stage-b.md` r20 (2), r21):
+  `Promote` enters the primary state with every live lease exempt from the primacy conjunct (`lessorTimeMuX`'s `Z`) and
+  clears each at its refresh from `Lease.refresh.spec`'s r20 post (the new expiry is not the zero `Time`), which holds
+  only for `0 ≤ extend` (with a negative `extend` Go's `Add` can land on `ext = 0`, the zero `Time`'s words). With
+  `extend` unconstrained an epoch could end `Promote` with a loose share, which `lessorMu` does not hold.
+- **Evidence.** Every caller passes a positive extension: the server's only call, `EtcdServer.leasePromote`
+  (`lease_primary.go`), passes `LeasePromoteExtensionOrDefault()`, the configured value if positive and one second
+  otherwise (`config.leaseD`, `leaseD_pos`).
+- **Change (as made).**
+  - `Promote.spec`'s pre gains `⌜0 ≤ sint.Z d⌝` (after `receiptBound`'s).
+  - `lessorOk`'s `Promote` triple's pre gains `⌜0 ≤ sint.Z d⌝`; `lessorOk_of_lessorInv` passes it on;
+    `EtcdServer.leasePromote`'s proof gives it from `config.leaseD_pos`.
+- **Perennial.** Nothing needed.
+- **Axioms.** None added. The two statements' texts change, so the deep fingerprints that reach them move.
+- **Decision.** Coordinator (s4lease r21 brief, 2026-12-09): item 2's open point, `0 ≤ extend` in place, ledger first.
