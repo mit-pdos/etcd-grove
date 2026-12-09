@@ -94,7 +94,7 @@ variable [sem : go.Semantics]
 `2^60` bytes), the file system's invariants (the above-root one included), a spine to `d` and its call permission at
 some fractions, and the claim on its name `.touch` whole, which names nothing or a regular file with any contents,
 given whole (`trFile i False`: what a crash between an earlier `IsDirWriteable`'s `WriteFile` and `Remove` leaves).
-What `TouchDirAll(d)` takes (`fileutil.TouchDirAll.specExisting`) and, on success, gives back with `.touch` naming
+What `TouchDirAll(d)` takes (`fileutil.TouchDirAll.spec` (`.dir`)) and, on success, gives back with `.touch` naming
 nothing. (A `.touch` directory is not covered: nothing creates one.) -/
 def bootFs.restartDir (d : GoString) : IProp GF :=
   backend.onFs iprop(∃ (R : Fs.Roots) (J : Fs.Ino) (dq : DFrac) (hJ : Fs.NamesH) (qc : Qp),

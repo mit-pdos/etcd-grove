@@ -821,7 +821,7 @@ EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarm
 # `newestSnapshotEntry` takes (`=` callee)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex"]
 # (B1 bridge, 2026-12-04) the WAL Link's results at the file extension's instances, which the restart's
-# callees take as terms (`=_root_.Perennial.EtcdGrove.walfs.*`: `TouchDirAll.specExisting`, `IsDirWriteable`,
+# callees take as terms (`=_root_.Perennial.EtcdGrove.walfs.*`: `TouchDirAll.spec` (`.dir`), `IsDirWriteable`,
 # `wal.Exist`, `wal.Unsaved`), and the WAL decoder's environment (`wal_decEnvSupply`, `wal.Unsaved`'s premise)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.Link",
                               "Proof.go_etcd_io.etcd.server.v3.storage.wal.DecEnvSupply"]

@@ -47,7 +47,7 @@ call permission at some fractions, and the claim on its name `.touch` whole, nam
 `IsDirWriteable(d)` takes (`IsDirWriteable.spec`) and, on success, gives back. (Not covered: a leftover
 probe file, which a crash between `IsDirWriteable`'s `WriteFile` and `Remove` leaves; `IsDirWriteable.spec`
 covers it since hNS H7 N2-os item 5 (`specFile` folded in), so a later widening can take `.touch` absent or a
-file, as `TouchDirAll.specExisting` does.) -/
+file, as `TouchDirAll.spec` (`.dir`) does.) -/
 def bootFs.memberProbe (d : GoString) : IProp GF :=
   backend.onFs iprop(∃ (R : Fs.Roots) (J : Fs.Ino) (dq : DFrac) (hJ : Fs.NamesH) (qc : Qp),
     ⌜d.length < 2 ^ 60 ∧ hJ.cur !! go!".touch" = none⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗

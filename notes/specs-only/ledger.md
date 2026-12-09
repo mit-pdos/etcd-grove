@@ -8,6 +8,31 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-09: hNS H7 N2 B1: the lent `fileutil.TouchDirAll.spec` lands, `specExisting` folded in and deleted (approved text; H7 lead relaying coordinator-E's ruling of 2026-12-09)
+
+- **Spec.** `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/TouchDirAll.lean`: `TouchAt` (`.absent jp parent name` |
+  `.dir J`), `TouchAt.ino`, `TouchAt.base`, `tmpSubQ` and the one `fileutil.TouchDirAll.spec`, verbatim from
+  `notes/n3/h7-specs.md` §N2 "`fileutil.TouchDirAll.spec` …: one spec, `specExisting` folded in" with rev. 7's
+  `.absent` premise `N = .only [name]` (§N2 "Rev. 7 (option (b))"). `Spec/.../fileutil/TouchDirAllExisting.lean`
+  (`specExisting`) is deleted.
+- **Decisions it carries out.** Entry "hNS H7 N2" (rev. 2, #84 7503842210), "N2 rev. 3" (#84 7504372591: `.absent`'s
+  spine at `own`), "hNS H7 rev. 4" (#84 7504721482: no adapter corollaries, every caller migrated), "N2 rev. 6"
+  (decided #84 7505824086 item 2, option (b)), "N2 rev. 7" (`.absent` at `N = .only [name]`) and "N2 B2"
+  (#84 7516156641: the texts of rev. 7 stand). B1 started on the H7 lead's relay of coordinator-E's ruling
+  (2026-12-09): proofs only at the callers; any caller `.spec` statement change, or any fingerprint beyond the
+  approved 37 plus "gone `urlHostOk`", is a stop.
+- **Callers migrated (proofs only; no statement of theirs changes).** `CreateDirAll.wp_proof` (`.absent`, the caller
+  lending itself the other halves, `osNamesLendMk_own`), `BootFsLaws`'s `bootFs.touchData_law_holds` and
+  `bootFsTouchData.wp_proof` (`.dir` at `(j, .except [])`), `BootRestartFs`'s `bootFs.restartDir_touch` (`.dir` at
+  `(J, .only [.touch])`), `bootstrapRestartBranch` (its `hTouch` hypotheses now `TouchDirAll.spec`), the fresh arm of
+  `bootstrapSnapshot.wp_proof` (`.absent` at `(jm, .only [snap])`, self-lent; `bootstrapSnapshot.spec` itself is
+  untouched: C1 and B2 pend), the WAL `Link` (generated) and `etc/link-lean-first-server.txt`
+  (`wp_TouchDirAllExisting` → `wp_TouchDirAll`). `SnapDirTouchAll.lean`'s `fileutil.TouchDirAll.wp_gen` (a proof
+  lemma over the Go body, not a spec) keeps its statement; only its import moves.
+- **Proof.** `TouchDirAll.wp_proof` covers both arms (the old `wp_proofExisting` merged in, `TouchDirAllExisting.lean`
+  deleted). `wp_existAnc` takes any fraction of the `.only [name]` claim (a lemma of the proof's defs module).
+- **Decision.** Approved text (the entries above); no new axiom or `sorry`.
+
 ## 2026-12-09: hNS H7 G-C1: `walNoSaveF0I`'s `walNamed` arm records the view named (decided, coordinator-E #84 7549400583, the fallback)
 
 - **Spec.** `walNoSaveF0` and `walNoSaveF0I` (`SrvKeep.lean:76-92`), the WAL row's second arm

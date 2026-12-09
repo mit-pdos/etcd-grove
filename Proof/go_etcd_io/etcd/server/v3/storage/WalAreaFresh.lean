@@ -29,7 +29,7 @@ none of which names an entry. What a faithful `bootstrap` makes the backend's an
 (`bootOk`'s `Hpath`, `Hsfree`: their claims are in this root's tree, `config.backendPathOf d`). Allocated with
 the WAL area (`etcdWalAreasInit`). (2026-11-23, claim #34, approved by the owner via the coordinator) Also the
 dispenser of the call permission above the roots (`Fs.osAboveInv`, persistent, the mode switch's): `bootstrap`'s
-`TouchDirAll(DataDir)` syncs the root's parent, above the roots (`TouchDirAll.specExisting`); and `d` shorter
+`TouchDirAll(DataDir)` syncs the root's parent, above the roots (`TouchDirAll.spec` (`.dir`)); and `d` shorter
 than `PATH_MAX` (4096 bytes: `IsDirWriteable`'s `filepath.Join` bound; the members' `memberDataDir`s are, by
 their WAL directories' `Fs.DirFits`).
 -/
