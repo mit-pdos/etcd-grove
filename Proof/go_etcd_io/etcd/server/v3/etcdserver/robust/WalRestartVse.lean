@@ -13,10 +13,11 @@
   success post `walNewestPair snaps = some (basePair σ)` would hold for every `σ`. (2) `nt = true` refutes
   `ValidSnapshotEntries`' torn arm, which needs `□ (walTornI a.dir iw -∗ False)`; the store's closed rows
   (`walClosedK`, from `walRepC`'s saved arm) do not carry it, and a crash can tear (`walFilesRT`).
-- `bootFwLP`: `bootFwL` with the lens's pins (`a id cid σ Hs`) and the not-torn fact; at it
-  `wal.ValidSnapshotEntries.specFilesAt_lent` (the `nt = true` files form over the lens) and
-  `bootRestartG.backendP_of` (`specRestartAtM true` at `bootFwLP`, from the two callee laws
-  `recoverSnapshot.wp_proofAtM`/`bootstrapBackend.wp_proofRestartAtM` take, as hypotheses).
+- (lead's decision (1)) `bootFwL` (BootRestartG.lean) now pins the lens's `a id cid σ Hs`; the not-torn fact
+  `walNotTorn a iw` rides in the lent rows' `Sl`. `wal.ValidSnapshotEntries.specFilesAt_lent` (the `nt = true` files
+  form over the lens), `specFilesAt_storeR` (the store) and `bootRestartG.backend_ofS` (`specRestartAtM true` at the
+  store's `bootFwL`, the callee laws of `recoverSnapshot.wp_proofAtM`/`bootstrapBackend.wp_proofRestartAtM` as
+  hypotheses).
 
 Defs tier: callee specs are hypotheses.
 -/
@@ -129,49 +130,48 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
-/-- **`bootFwL` pinned and not torn**: the files form at the lens's area, ids, read and history only (the pins), with
-the not-torn fact at the lens's incarnation (which `nt = true` needs: `ValidSnapshotEntries`' torn arm refuted). -/
-def bootFwLP {Ph : Type} (Wt : Ph → IProp GF) (Sl : IProp GF) (o0 : Ph) (a0 : WalA GF) (id0 cid0 : w64)
-    (σ0 : StorContents) (Hs0 : WalHist) (iw : Nat) :
-    IProp GF → WalA GF → w64 → w64 → StorContents → WalHist → IProp GF :=
-  fun Q a id cid σ Hs => iprop(⌜a = a0 ∧ id = id0 ∧ cid = cid0 ∧ σ = σ0 ∧ Hs = Hs0⌝ ∗ bootFwL Wt Sl o0 Q a id cid σ Hs ∗
-    (letI := a0.ext; letI := a0.semOk; letI := a0.has; letI := a0.W
-     iprop(□ (WalFs.walTornI a0.dir iw -∗ False))))
+/-- **The not-torn fact** at the area's incarnation `iw` (`walFilesR`'s): what `nt = true` needs of the files
+(`ValidSnapshotEntries`' torn arm refuted). Not given by the store's closed rows (`walClosedK`): see the file header. -/
+def walNotTorn (a : WalA GF) (iw : Nat) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(□ (WalFs.walTornI a.dir iw -∗ False))
 
-/-- **`specFilesAt true` at `bootFwLP` over the lens**: from the lens's `hlent` and its read fact `hrow` at `o0` (the
-files' facts at the pinned `id cid σ Hs`, nothing purged). The torn outcome is never given. -/
+instance walNotTorn_persistent (a : WalA GF) (iw : Nat) : Persistent (walNotTorn (GF := GF) a iw) := by
+  unfold walNotTorn; infer_instance
+
+/-- **`specFilesAt true` at the pinned `bootFwL` over the lens**: from the lens's `hlent` and its read fact `hrow` at
+`o0` (the files' facts at the pinned `id cid σ Hs`, nothing purged), and the not-torn fact in the lent rows' `Sl`
+(`hNt`). The torn outcome is never given. -/
 theorem wal.ValidSnapshotEntries.specFilesAt_lent
     (hVSE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.ValidSnapshotEntries.spec (GF := GF) walSrvMr)
     {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt RowsT RowsP : Ph → IProp GF) (Sl : IProp GF)
     [Persistent Sl] (o0 : Ph) (a0 : WalA GF) (id0 cid0 : w64) (σ0 : StorContents) (Hs0 : WalHist) (iw : Nat)
-    (hlent : Sl ⊢ srvFilesLent Nk Wt RowsT RowsP) (hNk : (↑Nk : CoPset) ⊆ WalFs.walAuMask)
+    (hlent : Sl ⊢ srvFilesLent Nk Wt RowsT RowsP) (hNt : Sl ⊢ walNotTorn a0 iw)
+    (hNk : (↑Nk : CoPset) ⊆ WalFs.walAuMask)
     (hrow : walRowUnl RowsT a0 iw (fun d => walFilesFactsC id0 cid0 σ0 Hs0 d ∧ d.cut = 0 ∧ d.pur = 0) o0)
     (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Phd : GoString → IProp GF)
     (Tk : w64 → IProp GF) :
     wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) true
-      (bootFwLP Wt Sl o0 a0 id0 cid0 σ0 Hs0 iw) FwT Phd Tk := by
+      (bootFwL Wt Sl o0 a0 id0 cid0 σ0 Hs0) FwT Phd Tk := by
   intro _inj lg a id cid σ Hs qp dd beExist γA γB P bl be Q _ hia hca hpf
   iintro %Φ ⟨#Hpkg, #Hzap, Hf, HQ, Harea, -, -⟩ HΦ
-  iunfold bootFwLP at Hf
-  icases Hf with ⟨%hp, Hf, #Hnt⟩
-  obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hp
   iunfold bootFwL at Hf
-  icases Hf with ⟨Hw, #HSl, Hfh⟩
+  icases Hf with ⟨%hp, Hw, #HSl, Hfh⟩
+  obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hp
   ihave #Hl := hlent $$ HSl
+  ihave #Hnt := hNt $$ HSl
+  iunfold walNotTorn at Hnt
   wp_apply (wal.ValidSnapshotEntries.wp_filesLent hVSE Nk Wt RowsT RowsP lg a iw _ qp o0 hia hca hpf hNk hrow)
     $$ [Hfh Harea Hw] as %sl %err ⟨Hfh, Harea, Hw, %x, %hx, Hr⟩
   · iframe; iframe #
   obtain ⟨d, rfl, hd⟩ := hx
   iapply HΦ
   iframe Harea HQ
-  ihave Hf : bootFwLP Wt Sl o0 a id cid σ Hs iw Q a id cid σ Hs $$ [Hw Hfh]
-  · iunfold bootFwLP
-    isplitr
-    · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-    isplitl
-    · iunfold bootFwL; iframe Hw HSl Hfh
-    · iexact Hnt
+  ihave Hf : bootFwL Wt Sl o0 a id cid σ Hs Q a id cid σ Hs $$ [Hw Hfh]
+  · iunfold bootFwL
+    iframe Hw HSl Hfh
+    ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   iunfold vseOutL at Hr
   icases Hr with (%hne | ⟨%d', %ps, %hd', #Hsl, Hs⟩)
   · ileft; iframe Hf; ipureintro; exact hne
@@ -193,9 +193,8 @@ theorem wal.ValidSnapshotEntries.specFilesAt_lent
   ipureintro; exact hnp.symm
 
 /-- **The restart store's instance** of `specFilesAt_lent`: the lens of `bootRestartG.lens_storeR` (code's witness
-`walRW`, the rows `walClosedRowsX a X`, `Sl :=` the store with the area's invariants), at the undropped phase `o` and
-its history's read `σ`; the pins are `o.ic` and `o.Hs`. The not-torn fact is the files form's (`bootFwLP`): the
-store does not give it. -/
+`walRW`, the rows `walClosedRowsX a X`, `Sl :=` the store, the area's invariants and the not-torn fact
+`walNotTorn a o.iw`), at the undropped phase `o` and its history's read `σ`; the pins are `o.ic` and `o.Hs`. -/
 theorem wal.ValidSnapshotEntries.specFilesAt_storeR
     (hVSE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.ValidSnapshotEntries.spec (GF := GF) walSrvMr)
@@ -204,18 +203,19 @@ theorem wal.ValidSnapshotEntries.specFilesAt_storeR
     (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Phd : GoString → IProp GF)
     (Tk : w64 → IProp GF) :
     wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) true
-      (bootFwLP (walRW γw γk γhw)
+      (bootFwL (walRW γw γk γhw)
         iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) tok ∗
-          walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs o.iw) FwT Phd Tk :=
+          walAreaInv a ∗ walNotTorn a o.iw) o a o.ic.1 o.ic.2 σ o.Hs) FwT Phd Tk :=
   wal.ValidSnapshotEntries.specFilesAt_lent hVSE walStoreN (walRW γw γk γhw) (walClosedRowsX a X)
     (fun _ => iprop(True)) _ o a o.ic.1 o.ic.2 σ o.Hs o.iw
-    (by iintro ⟨#Hst, -⟩; iapply walStoreR_lent a X γw γk γhw tok $$ Hst) walStoreN_sub_walAuMask
+    (by iintro ⟨#Hst, -⟩; iapply walStoreR_lent a X γw γk γhw tok $$ Hst)
+    (by iintro ⟨-, -, #Hn⟩; iexact Hn) walStoreN_sub_walAuMask
     (walClosedRowsX_unlF a X o σ hdr hσ) FwT Phd Tk
 
-/-- **`bootstrapBackend`'s restart arm at `bootFwLP`** (the shape of `bootRestartS.backend.law` that holds): from the
-two callee laws as hypotheses (`hRS`: `recoverSnapshot.wp_proofAtM` at its callees; `hBB`:
+/-- **`bootstrapBackend`'s restart arm at the store's pinned files form** (`bootRestartS.backend.law`'s instance): from
+the two callee laws as hypotheses (`hRS`: `recoverSnapshot.wp_proofAtM` at its callees; `hBB`:
 `bootstrapBackend.wp_proofRestartAtM` at its callees) and `ValidSnapshotEntries`' spec. -/
-theorem bootRestartG.backendP_of [MemStorReg GF]
+theorem bootRestartG.backend_ofS [MemStorReg GF]
     (hVSE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.ValidSnapshotEntries.spec (GF := GF) walSrvMr)
     (hRS : ∀ Fw FwT Phd Tk, wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) true Fw FwT Phd Tk →
@@ -227,9 +227,9 @@ theorem bootRestartG.backendP_of [MemStorReg GF]
     (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Phd : GoString → IProp GF)
     (Tk : w64 → IProp GF) :
     bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) true
-      (bootFwLP (walRW γw γk γhw)
+      (bootFwL (walRW γw γk γhw)
         iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) tok ∗
-          walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs o.iw) FwT Phd Tk :=
+          walAreaInv a ∗ walNotTorn a o.iw) o a o.ic.1 o.ic.2 σ o.Hs) FwT Phd Tk :=
   hBB _ _ _ _ (hRS _ _ _ _
     (wal.ValidSnapshotEntries.specFilesAt_storeR hVSE a X γw γk γhw tok o σ hdr hσ FwT Phd Tk))
 
