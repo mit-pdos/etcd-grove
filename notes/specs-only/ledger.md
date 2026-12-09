@@ -26855,3 +26855,30 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   success post gain `txn.txnReadonly t = false → txn.PathsLeaseOk σ.kvs σ.leases.ids (t.branch m.succeeded)` (in the spec,
   `t := txnWireOf b.model`). Strictly stronger post, generalized in place (no new variant).
 - **Decision:** approved, coordinator-E #84 7554780481.
+
+## 2026-12-09 — the Linux file extension's `Fsync` of a file no longer commits the file's creation (`commitCreated` dropped); bbolt's `openDur`, the fdatasync/`os.File.Sync` commit riders and etcdapi's `dbNameCrash_created` go with it (branch `fsdir-fix/2026-12-09`; the PI's ruling, 2026-12-09)
+
+- **Spec:** the trusted `Fsync` step of `GooseLang/Ext/Fs/Impl.lean` (`OsState.commitCreated`, `CreatesFile`;
+  `examples/osfs/semantics/meta_file_fsync.go`); built on it: `FsyncCommit.lean` (`osCreatedAt(O)`, `osCommittedO`,
+  `wp_fsyncCommitW`), `TreeCommit.osCommitted`, `TreeSharedCrash.crashRest_regionX'`, `Ghost`'s `γcs`;
+  `syscall.Fdatasync.spec`, `syscall.Fdatasync.specCrashILARC` (`Spec/os/CrashStILR.lean`), bbolt's `fdatasync.spec` and
+  `Open.spec`'s `openDur` (`Spec/go_etcd_io/bbolt/ApiOpen.lean`); etcdapi's `dbNameCrash` (`SrvInv.lean`) and
+  `dbNameCrash_created` (`SrvLaws.lean`). SpecPlan: bbolt's `BoltSt.named` already says a new file's name is not durable
+  until the caller syncs the directory; no change there.
+- **Defect:** the trusted semantics promise more than the documented interface: fsync(2), "Calling fsync() does not
+  necessarily ensure that the entry in the directory containing the file has also reached disk. For that an explicit
+  fsync() on a file descriptor for the directory is also needed." The promise was justified by measurement on
+  configuration C (`notes/axiom-review/fs-newname/results.md`), which the PI ruled insufficient: "if fsync explicitly says
+  that's not guaranteed, then our specs should not guarantee it. you should treat it as a bug and fix it."
+- **Evidence:** the fsync(2) man page (Linux man-pages, NOTES/DESCRIPTION); scope `/shared/tmp/zeldovich-proving-3/fsdir/scope.md`.
+  Users of the promise: bbolt `Open` (never syncs the directory: library, the caller's job), the examples etcdapi and netscw
+  (`Server` opens `dir/db` and never syncs `dir`: a bug in our examples, fixed by a `syncDir` after `bolt.Open`). etcd's
+  first boot does not need it: `wal.Create`'s `Fsync(pdir)`, after `bootstrapBackend` created `db`, commits every logged
+  operation (`DirSync`, commit-all, kept as a configuration-C assumption by the PI's "only disclaimed" decision, 2026-12-09).
+- **Change (before → after):** `Fsync` success: `(st.setFile …).commitCreated d.ino` → `st.setFile …` (data and size only).
+  `FsyncCommit.lean`, `osCommitted`, `γcs`, `crashRest_regionX'` deleted. `syscall.Fdatasync.spec`,
+  `Fdatasync.specCrashILARC`, `fdatasync.spec`: the `osCreatedAtO i xo` pre and `osCommittedO xo` post dropped (weaker post).
+  `bbolt.Open.spec`: `openDur` dropped (weaker post). etcdapi: `dbNameCrash` loses its `X` list; `Server`'s `syncDir(d.Dir)`
+  after `bolt.Open` gives the name's durability (`osCommitLb`).
+- **Decision:** the PI, 2026-12-09 (relayed by the coordinator); scope of the fix "only disclaimed" (`DirSync` commit-all
+  and journal order stay).
