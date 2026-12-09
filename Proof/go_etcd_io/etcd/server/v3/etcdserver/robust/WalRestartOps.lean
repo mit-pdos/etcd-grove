@@ -200,9 +200,10 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
   icases ghostVar_agree γw _ _ _ _ $$ Hw Hw' with %hw
   subst hw
   iunfold walRepR at Hrep
-  icases Hrep with (⟨%iw, %Hs, %dr, %ic, Hk', HK, Hp'⟩ | ⟨%h, #HS, -, -⟩)
+  icases Hrep with (⟨%iw, %Hs, %dr, %ic, Hk', HK, Hp'⟩ | ⟨%h, #HS, -, -⟩ | Hf)
   rotate_left
   · iexfalso; iapply walHdl_PS $$ [Hp HS]; iframe Hp HS
+  · iexfalso; iapply walFreshK_pins a γk γhw _ _ $$ [Hk Hf]; iframe Hk Hf
   icases ghostVar_agree γk _ _ _ _ $$ Hk Hk' with %hk
   simp only [Prod.mk.injEq] at hk
   obtain ⟨hiw, hHs, hdr', hic⟩ := hk
@@ -247,7 +248,7 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
   · inext; ileft; iexists o.w
     iframe Hw'
     iunfold walRepR
-    iright
+    iright; ileft
     iexists h
     iframe HS Hrep
     ipureintro; exact ha
@@ -260,8 +261,10 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
     · iintro (⟨%w1, Hg, Hr⟩ | Hc)
       · ileft; iexists w1; iframe Hg
         iunfold walRepR at Hr
-        icases Hr with (⟨%iw1, %Hs1, %dr1, %ic1, -, -, Hp1⟩ | ⟨%h1, #HS1, %ha1, Hr⟩)
+        icases Hr with (⟨%iw1, %Hs1, %dr1, %ic1, -, -, Hp1⟩ | ⟨%h1, #HS1, %ha1, Hr⟩ | Hf)
         · iexfalso; iapply walHdl_PS $$ [Hp1 HS]; iframe Hp1 HS
+        rotate_left
+        · iexfalso; iapply walFreshK_shot a γk γhw _ h $$ [HS Hf]; iframe HS Hf
         icases walHdl_SS γhw h h1 (ha.trans ha1.symm) $$ [HS HS1] with %e
         · iframe HS HS1
         subst e
@@ -270,7 +273,7 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
     · iintro (⟨%w1, Hg, Hr⟩ | Hc)
       · ileft; iexists w1; iframe Hg
         iunfold walRepR
-        iright; iexists h; iframe HS Hr
+        iright; ileft; iexists h; iframe HS Hr
         ipureintro; exact ha
       · iright; iexact Hc
   imodintro

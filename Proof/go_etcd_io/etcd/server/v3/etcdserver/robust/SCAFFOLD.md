@@ -535,6 +535,13 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
     `walUnbornG γbn` (exclusive) in `compWalLife`'s not-born arm `compWalLifeU` and `walBornG γbn` (persistent) in its
     born arm; `walBornG_unborn`/`compWalLifeU_born` refute the pair. Minted only by `walStoreR_alloc` (image path) and
     `walFresh_birth` (which spends `walUnbornG`). `walBootR.law`'s post binds `γbn` (H7-walarm, 2026-12-09).
+  - **walRepR's fresh arm and `walBootF`** (H7-walarm, 2026-12-09, `WalRestart.lean`): a third arm `walFreshK a γk γhw w`
+    (`w.fresh? = some k`, the WAL at rest `walRepC a w`, the store's half of the handle's one-shot unshot, the pins'
+    name `γk` owned whole). Refuted by code's restart witness (`walFreshK_pins`, its γk half) and by a chosen handle
+    (`walFreshK_shot`); its crash is `walRepC`'s at rest (`walFreshK_rest`). `walBootF a Q tok E w k hk : walRepC a w ∗
+    Q w ⊢ |={E}=> ∃ γw γk γhw, walStore walStoreN γw (walRepR a γk γhw ∗ Q) tok ∗ ghostVar γw ½ w ∗ walHdlP γhw` (a
+    theorem). Witness: the first start's boot (`compDiskF`'s `walRepC a w` at a fresh `w`, the first helper's
+    `I_comp_boot_fresh`).
   - **(P) walPendG** (H7-walarm, 2026-12-09): the generation's pending mark at `CompRN.γpn` (fresh at every boot):
     `walNoPendG γpn` (exclusive) until the first `Save`'s write, `walPendG γpn` (persistent) after; minted ONLY by
     `walFresh_pend` (the lifecycle to `.pending`), kept by the birth (it coexists with `walBornG`). `compWalLifeU` holds
