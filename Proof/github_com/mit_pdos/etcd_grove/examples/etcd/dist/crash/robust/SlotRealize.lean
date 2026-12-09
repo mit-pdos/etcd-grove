@@ -279,22 +279,25 @@ def slotKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
       srvKeepInv (lctx := lctx) { C.γ with reg := r } id cfg.DataDir' γd Sr (memberCrash.memberKbOf id KeepB L)
         (memberCrash.memberKbcOf id KeepBc L) kr γph γt L ∗ token (GF := GF) γt)
 
-/-- The directory state `NewServer` sees at an abstract state: a first start's at `.fresh`, a crash image's at an
-image. -/
-def slotDirOf : MemberDur → DirState → Prop
-  | .fresh, .fresh _ => True
+/-- The directory state `NewServer` sees at an abstract state: a first start's at `.fresh`, at the cluster's peers'
+contexts `ctxs` (C3: `bootstrap`'s first-start contract is at the cluster's contexts), a crash image's at an image. -/
+def slotDirOf (ctxs : List (List w8)) : MemberDur → DirState → Prop
+  | .fresh, .fresh cs => cs = ctxs
   | .image _, .crashed _ => True
   | _, _ => False
 
 /-- **The boot program's side** (`NewServer.specCase`'s rows that the slot and the boot fed): the generation's
 custody's data directory at the keep slot's names, raft's log invariant, the request ids and the KV member, at request
-names whose KV names agree with the cluster's, the directory state's mode. -/
+names whose KV names agree with the cluster's, the directory state's mode. (C3) And the two facts of the request names
+`NewServer`'s step reads that `memberNmOk` does not give: raft's names are the member's (`memberBoot`'s and
+`memberRestartBoot`'s first conjunct, at the registry `r`) and auth off (`ρ.rd.kv.au = false`, both boots'). -/
 def slotCode (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) (γm : GName) (L : GooseLocalGS GF) (ds : MemberDur) :
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(∃ (r γph γt : GName) (kr : SrvKeepKey GF) (dsd : DirState) (ρ : ReqNames) (E₀ : apply.AEnv GF),
-    ⌜slotDirOf ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv⌝ ∗
+    ⌜slotDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
+      ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
     srvMemberDir (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
         (memberCrash.memberKbOf id KeepB) (memberCrash.memberKbcOf id KeepBc))
       { C.γ with reg := r } ρ id cfg.DataDir' dsd ∗
@@ -453,6 +456,9 @@ theorem I_slot_newServer (c : ClusterNames) (d : Deployment) (boot : List LogEnt
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (Hcok : memberClOk (memberClD c d boot))
     (Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot)
+    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hNSF : ∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ctxs : List (List w8)),
       NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
@@ -475,6 +481,9 @@ the two `sorry`s above, over the hypotheses that discharge them. -/
 theorem I_slot_laws (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (hok : MemberDiskI.StartOk c d boot)
+    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hFirst : memberFirst_of_share.law c d boot i)
     (hcrash : slotCrashLaw c d boot i KeepB KeepBc)
     (hboot : ∀ L : GooseLocalGS etcdDistGF, memberGen_boot.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
@@ -500,7 +509,8 @@ theorem I_slot_laws (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (
   boot := I_slot_boot c d boot i KeepB KeepBc hok.1 hboot wp_MarshalBoot
   crash := I_slot_crash c d boot i KeepB KeepBc hcrash
   restCrash := I_slot_restCrash c d boot i KeepB KeepBc hcrash
-  newServer := I_slot_newServer c d boot i KeepB KeepBc hok.1 hok.2 hNSF hNSC hBK hCrashC
+  newServer := I_slot_newServer c d boot i KeepB KeepBc hok.1 hok.2.1 Hd Hcls hok.2.2 Henv Hfips hb hNSF hNSC hBK
+    hCrashC
 
 end laws
 
@@ -570,6 +580,7 @@ theorem etcdBootCOff_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
   intro G hb hF0e hR hNSF hNSC hServe hCrashC hBK
+  have Henv : EtcdEnv d := by obtain ⟨_, _, Henv, -⟩ := id Hp; exact Henv
   have hrb62 : ReceiptBoundLe etcdDistGF (2 ^ 62) := ⟨by unfold etcdSteps at hb; omega⟩
   have hcrash : ∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
       memberGen_crash.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
@@ -589,7 +600,7 @@ theorem etcdBootCOff_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go
       (bkImage.memberBackend_law_KeepB _ _) (bkImage.memberBackend_law_KeepBc _ _)
   exact etcdBootCOff_R d Hd Hcls σs σc σn Hp Hfips Hmux hb
     (fun _ boot c i => I_slotD c d boot i (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
-    (fun boot c i hok => I_slot_laws c d boot i _ _ hok
+    (fun boot c i hok => I_slot_laws c d boot i _ _ hok Hd Hcls Henv Hfips hb
       (memberFirst_of_share_law_holds Hd Hcls.1 hb c boot i) (hcrash boot c i)
       (fun L => memberGen_boot_law_holds (hG := ⟨G, atCtx L⟩) _ _ _)
       (fun L => _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange (hG := ⟨G, atCtx L⟩))

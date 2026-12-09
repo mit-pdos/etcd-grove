@@ -397,10 +397,10 @@ theorem clusterStartDCC_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   · ipureintro
     intro i m env hm hE hB
     exact member_crash_boot_R d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv env hE hB Hfips Hmux c i m hm Hcok (I c i)
-      (hLaws c i ⟨Hcok, Hγb⟩) hServe
+      (hLaws c i ⟨Hcok, Hγb, Hbf⟩) hServe
   iapply (BigSepL.bigSepL_mono (fun {i m} hm => ?_)) $$ Hms
   iintro Hsh %L %σ %hL %hth %hS Hfs Hgs
-  iapply ((hLaws c i ⟨Hcok, Hγb⟩).first L m σ hL hm hS) $$ Hsh Hfs Hgs
+  iapply ((hLaws c i ⟨Hcok, Hγb, Hbf⟩).first L m σ hL hm hS) $$ Hsh Hfs Hgs
 
 set_option maxHeartbeats 1600000 in
 /-- **A over the interface** (theorem A, `etcdBootCOff_holds`, restated): `EtcdBootCAt`'s body for the first class,

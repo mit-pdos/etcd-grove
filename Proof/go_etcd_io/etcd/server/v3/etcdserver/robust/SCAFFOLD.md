@@ -74,6 +74,13 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
     agree through the abstract value. `raftState` leaves `I_slot`'s disk at an image.
   - **R2:** `md`/`snaps` stay in the image; the components fill them, `I_slot` may leave them free.
   - **R3:** (2) `boot` takes a persistent `isPkgInit` premise.
+- **Facade changes C3 forces (batched for E; n4b, `robust-scaffold-ns/2026-12-09`):**
+  - **F8: `StartOk` gains `BootFacts d boot`** (`NewServerFacade.lean`; `clusterStartDCC_R`'s two tuples
+    `⟨Hcok, Hγb, Hbf⟩`). A persistent, protocol-level premise the caller already holds: `clusterStartDCC_R` takes it, and
+    A's `BootPremises` gives it at the start's log. Sound: like F6, it only restricts the names the laws are asked at
+    to the ones the start returns, and it says nothing about any resource. (4) `newServer` reads it at the law's `boot`:
+    the first start's `bootstrap` contract (`bootPremiseDistK_of_firstK`'s log, `hblen`) and the restart's deployment
+    facts (`crashLawFacts_dist`).
 - **E approved M0 (#84 7554249665)**: F1-F6, P4, R1-slot (a), R2, R3, and theorem A' (`etcdBootCOff_R`) as the
   statement theorem A moves to; next to Frans via 03. Conditions:
   - **C1:** `Facade.lean`'s docstring says why (3)'s unconstrained `∃ γm' ds'` is sound (`proto` holds the member's
@@ -188,7 +195,13 @@ after the rename's opening had returned the token, so R1's correction also moved
 - `keep`: the generation slot's booted arm (cluster's facts, `memberSlotIds`, `srvKeepInv` at a fresh registry, its
   crash token);
 - `code`: `specCase`'s rows at the generation's custody (`srvMemberDir (.gen …) … dsd`, `srvRaftLogInv`, `srvReqIds`,
-  `kvMember`, `slotDirOf ds dsd`, `memberNmOk`, `srvModeOk`).
+  `kvMember`, `slotDirOf C.ctxs ds dsd`, `memberNmOk`, `srvModeOk`, and (C3, n4b) `ρ.rd.raft = ⟨{C.γ with reg := r}, [],
+  0⟩`, `ρ.rd.kv.au = false`). Realization-side, not facade. (4) reads all three additions: `slotDirOf`'s fresh case
+  pins the contexts to the cluster's (`bootstrap`'s first-start contract is at `distCtxs d`); raft's names feed
+  `cfgOk_intro`; auth off feeds `cfgOk` and the post (`srvModeOk` gives it only at `.crashed`). (2) gives them per arm:
+  `memberBoot`'s and `memberRestartBoot`'s pure conjuncts (`hraft`, `au`) and the first start's `nodeBoot` at
+  `C.ctxs`. `I_slot_newServer` also takes A's own `Hd`, `Hcls`, `Henv` (from `Hp`), `Hfips` and `hb`, threaded through
+  `I_slot_laws`.
 
 Proved (no `sorry`, axioms `propext`/`choice`/`Quot.sound` only, over their hypotheses):
 - the splits, both ways: `memberFirstL_slot`/`slot_memberFirstL`, `srvCrashImageAt_slot`/`slot_srvCrashImageAt`,
