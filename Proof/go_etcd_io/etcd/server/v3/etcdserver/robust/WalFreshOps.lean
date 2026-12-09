@@ -560,7 +560,7 @@ theorem walProbeC_viewN (a : WalA GF) (i : Nat) (ic : w64 × w64) (w : WalAbs)
       iunfold WalFs.walDiskAtI at Hd
       iframe Hd
       isplitr
-      · ipureintro; exact ⟨walNotEFO_named h.2, (by first | trivial | exact Or.inl rfl), (by first | trivial | exact Or.inl rfl)⟩
+      · ipureintro; exact ⟨walNotEFO_named h.2, (by first | exact Or.inl trivial | simp | exact Or.inl rfl), (by first | exact Or.inl trivial | simp | exact Or.inl rfl)⟩
       iintro Hd
       iexists d
       iframe Hcl
@@ -574,7 +574,7 @@ theorem walProbeC_viewN (a : WalA GF) (i : Nat) (ic : w64 × w64) (w : WalAbs)
       iunfold WalFs.walDiskAtI at Hd
       iframe Hd
       isplitr
-      · ipureintro; exact ⟨walNotEFO_named h.2.2, (by first | trivial | exact Or.inr ⟨md, rfl⟩), (by first | trivial | exact Or.inl rfl)⟩
+      · ipureintro; exact ⟨walNotEFO_named h.2.2, (by first | exact Or.inr ⟨md, rfl⟩ | simp), (by first | exact Or.inl trivial | simp | exact Or.inl rfl)⟩
       iintro Hd
       isplitr
       · ipureintro; rfl
