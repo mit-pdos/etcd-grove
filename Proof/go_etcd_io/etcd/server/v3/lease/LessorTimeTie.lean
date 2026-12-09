@@ -72,6 +72,14 @@ theorem after_forever_false (n e : _root_.Perennial.time.Time) (he : e.hasMono =
   refine ⟨by omega, fun h => ?_⟩
   rw [h] at hpos; omega
 
+/-- (#90 r33) **`After` between two times with a monotonic reading compares them** (`Renew`'s `hlater`: the kept
+or replaced record's monotonic value is not below the old one's). -/
+theorem after_mono_lt (n e : _root_.Perennial.time.Time) (hn : n.hasMono = true) (he : e.hasMono = true)
+    (h : _root_.Perennial.time.Time.after n e = true) : sint.Z e.ext' < sint.Z n.ext' := by
+  simp only [_root_.Perennial.time.Time.after, _root_.Perennial.time.Time.before, hn, he, Bool.and_self,
+    ↓reduceIte, decide_eq_true_eq] at h
+  exact h
+
 /-- **`Promote`'s loosened tie** (between its epoch bump and the lease's `.promote` entry): as `xTie`, the third
 arm's entry of an epoch `≤ ε` and the primacy dropped. -/
 def xTieLoose (s : Int) (ε : Nat) (t : Int) (v : w64 × w64) (h : List XEntry) : Prop :=
