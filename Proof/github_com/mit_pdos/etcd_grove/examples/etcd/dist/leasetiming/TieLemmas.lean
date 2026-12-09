@@ -1,0 +1,171 @@
+/-
+Lean-first (no Rocq counterpart).
+
+# The KV steps that keep the lease-timing nodes' tie (#90, P3)
+
+`notes/lease-timing-scw-proof.md`, "Phase 5". The nodes' invariant (`NodeInv.lean`) ties the base to the KV state
+(`ltTie σ st`: every register key's value is the base's, with no lease; no lease of the table is `0`). What keeps it
+across a KV step (`kvOpStep`), pure:
+
+- `ltTie_of_regs`: a step that keeps every register key's key-value and adds no lease `0` keeps the tie;
+- `ltTie_commit_other`: a commit of changes to keys that are not register keys keeps it (the cache's acquisition
+  puts `own/k`);
+- `ltTie_commit_put`: a commit of a put of `v` to `k` with no lease ties the base set at `k` (`setB st k v`: the
+  guarded `Put`s of the writer and of the owner);
+- `ltTie_revoke`: a revocation (the owner's `Revoke`, or the lessor's expiry, which revokes) keeps it: the register
+  keys carry no lease, and the revoked lease is not `0`;
+- `ltTie_grant`: a grant keeps it (`leaseGrantOk`: its id is not `0`);
+- `ltTie_txn_other`, `srvOps_keys_other`: a transaction whose run changes no register key keeps it (its chosen
+  branch's operations are gets and puts of other keys);
+- `kvOpStep_txn_put`: a transaction whose chosen branch is one put either changes nothing or commits that put.
+
+Defs tier.
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.NodeInv
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WinLemmas
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LeaseItems
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace leasetiming
+
+open go_etcd_io.etcd.server.v3.etcdserver etcd_dist
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming
+
+section pure
+variable [GooseExts]
+
+/-- A commit's current key-values: its changes applied at the next revision. -/
+theorem findKey_commit (σ : KVState) (cs : List mvcc.Change) (k : GoString) :
+    mvcc.findKey k (σ.commit cs).kvs =
+      mvcc.findKey k (mvcc.applyChanges (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs cs) := by
+  by_cases h : cs = []
+  · subst h; rw [KVState.commit_nil]; rfl
+  · rw [KVState.commit_kvs σ cs h]
+
+/-- **A step that keeps every register key's key-value and adds no lease `0` keeps the tie.** -/
+theorem ltTie_of_regs {σ σ' : KVState} {st : Base} (h : ltTie σ st)
+    (hk : ∀ k ∈ ltRegKeys, kvAt σ' k = kvAt σ k) (hl : W64 0 ∉ σ'.leases.ids) : ltTie σ' st :=
+  ⟨hl, fun k hr => by rw [hk k hr]; exact h.2 k hr⟩
+
+/-- **A commit of changes to other keys keeps the tie.** -/
+theorem ltTie_commit_other {σ : KVState} {st : Base} (h : ltTie σ st) (cs : List mvcc.Change)
+    (hcs : ∀ c ∈ cs, c.key ∉ ltRegKeys) : ltTie (σ.commit cs) st := by
+  refine ltTie_of_regs h (fun k hk => ?_) (by rw [KVState.commit_leases]; exact h.1)
+  unfold kvAt
+  rw [findKey_commit, txn.findKey_applyChanges_other _ k cs _ σ.kvs_sorted]
+  intro hm
+  obtain ⟨c, hc, hck⟩ := List.mem_map.1 hm
+  exact hcs c hc (hck ▸ hk)
+
+/-- **A commit of a put of `v` to `k` with no lease ties the base set at `k`.** -/
+theorem ltTie_commit_put {σ : KVState} {st : Base} (h : ltTie σ st) (k v : GoString) :
+    ltTie (σ.commit [.put k v (W64 0)]) (setB st k v) := by
+  refine ⟨by rw [KVState.commit_leases]; exact h.1, fun k' hk' => ?_⟩
+  unfold kvAt
+  rw [findKey_commit]
+  simp only [mvcc.applyChanges, List.foldl_cons, List.foldl_nil, mvcc.applyChange]
+  by_cases hkk : k' = k
+  · subst hkk
+    rw [mvcc.findKey_putKv_self_eq σ.kvs_sorted, setB_at]
+    refine ⟨?_, ?_⟩
+    · split <;> rfl
+    · intro kv hkv
+      split at hkv <;> (cases hkv; rfl)
+  · rw [mvcc.findKey_putKv_other σ.kvs_sorted _ k' k v _ (Ne.symm hkk), setB_ne _ _ hkk]
+    exact h.2 k' hk'
+
+/-- **A revocation keeps the tie** (see the file header). -/
+theorem ltTie_revoke {σ : KVState} {st : Base} (h : ltTie σ st) (id : w64) :
+    ltTie (kvOpStep (.leaseRevoke id) σ) st := by
+  simp only [kvOpStep]
+  split
+  · rename_i hid
+    have hid0 : id ≠ W64 0 := fun e => h.1 (e ▸ hid)
+    refine ltTie_of_regs h (fun k hk => ?_) ?_
+    · show mvcc.findKey k (σ.commit (revokeChanges σ.kvs id)).kvs = mvcc.findKey k σ.kvs
+      rw [findKey_commit]
+      have hm : revokeChanges σ.kvs id = ((σ.kvs.filter (fun v => v.lease = id)).map EtcdKv.key).map .del := by
+        unfold revokeChanges; rw [List.map_map]; rfl
+      rw [hm]
+      apply mvcc.findKey_applyChanges_dels
+      intro hin
+      obtain ⟨v, hv, hvk⟩ := List.mem_map.1 hin
+      have hv' := List.mem_filter.1 hv
+      have hf : mvcc.findKey k σ.kvs = some v := (mvcc.findKey_iff_sorted σ.kvs_sorted k v).2 ⟨hv'.1, hvk⟩
+      have h0 := (h.2 k hk).2 v hf
+      have hvl : v.lease = id := by simpa using hv'.2
+      exact hid0 (hvl ▸ h0)
+    · intro hm
+      obtain ⟨p, hp, hp0⟩ := List.mem_map.1 hm
+      exact h.1 (List.mem_map.2 ⟨p, (List.mem_filter.1 hp).1, hp0⟩)
+  · exact h
+
+/-- **A grant keeps the tie.** -/
+theorem ltTie_grant {σ : KVState} {st : Base} (h : ltTie σ st) (id ttl : w64) :
+    ltTie (kvOpStep (.leaseGrant id ttl) σ) st := by
+  simp only [kvOpStep]
+  split
+  · rename_i hok
+    refine ltTie_of_regs h (fun k _ => rfl) ?_
+    intro hm
+    obtain ⟨p, hp, hp0⟩ := List.mem_map.1 hm
+    rcases List.mem_append.1 hp with hp | hp
+    · exact h.1 (List.mem_map.2 ⟨p, hp, hp0⟩)
+    · rw [List.mem_singleton] at hp
+      subst hp
+      exact hok.1 hp0
+  · exact h
+
+/-- **A transaction whose run changes no register key keeps the tie.** -/
+theorem ltTie_txn_other {σ : KVState} {st : Base} (h : ltTie σ st) (t : TxnModel)
+    (ht : ∀ c ∈ (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1, c.key ∉ ltRegKeys) :
+    ltTie (kvOpStep (.txn t) σ) st := by
+  simp only [kvOpStep]
+  split
+  · exact ltTie_commit_other h _ ht
+  · exact h
+
+/-- **A run of gets and puts of other keys changes no register key.** -/
+theorem srvOps_keys_other (s0 : List EtcdKv) (r : w64) :
+    ∀ (ops : List TxnOp) (s : List EtcdKv),
+      (∀ op ∈ ops, (∃ o, op = .get o) ∨ (∃ k v l, op = .put k v l ∧ k ∉ ltRegKeys)) →
+      ∀ c ∈ (txn.srvOps s0 r s ops).1, c.key ∉ ltRegKeys
+  | [], s, _ => by simp [txn.srvOps_nil]
+  | op :: ops, s, hops => by
+    rw [txn.srvOps_cons]
+    intro c hc
+    rcases List.mem_append.1 hc with hc | hc
+    · rcases hops op (List.mem_cons_self ..) with ⟨o, rfl⟩ | ⟨k, v, l, rfl, hk⟩
+      · simp [txn.srvOp] at hc
+      · simp only [txn.srvOp, List.mem_singleton] at hc
+        subst hc
+        exact hk
+    · exact srvOps_keys_other s0 r ops _ (fun op' h' => hops op' (List.mem_cons_of_mem _ h')) c hc
+
+/-- **A transaction whose chosen branch is one put** changes nothing or commits that put. -/
+theorem kvOpStep_txn_put (σ : KVState) (t : TxnModel) (k v : GoString) (l : w64)
+    (hb : t.branch (txn.txnOk σ.kvs t) = [.put k v l]) :
+    kvOpStep (.txn t) σ = σ ∨ kvOpStep (.txn t) σ = σ.commit [.put k v l] := by
+  simp only [kvOpStep]
+  split
+  · right
+    congr 1
+    simp only [txn.srvRunTxn]
+    rw [hb, txn.srvOps_cons, txn.srvOps_nil]
+    simp [txn.srvOp]
+  · left; rfl
+
+end pure
+
+end leasetiming
+end EtcdGrove
+end Perennial

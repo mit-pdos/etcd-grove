@@ -29724,3 +29724,18 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Change.** `ltUpd γ Eop i Φ := ⌜i.Key' ∈ ltRegKeys⌝ ∗ (if ltIsWrite i then ltLin … else □ ltLin …)` (a read's is still
   persistent). The orchestrator's side proves it from `hin`.
 - **Axioms.** None. **Decision.** Coordinator-E, #90 7544910426 item 2.
+
+## 2026-12-09: lease-timing's tie excludes lease `0` from the table (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `ltTie` (`leasetiming/NodeInv.lean`: a conjunct `W64 0 ∉ σ.leases.ids`), `ltTie_empty` and `ltNodeShare_alloc`
+  (premise `σ.leases = []`; `Start.lean`'s T arm passes it from `kvFold_boot`); `kvAt` is `mvcc.findKey k σ.kvs` (the same
+  function, unfolded).
+- **Defect.** A revocation of a lease in the table deletes every key attached to it (`revokeChanges`); the register keys
+  carry lease `0`, so a table holding `0` would let a revocation (the lessor's expiry, which the nodes do not control)
+  delete them, and the tie could not be kept across `kvOpStep (.leaseRevoke 0)`.
+- **Evidence.** `kvOpStep`'s revocation arm, `revokeChanges` (`KVModelDefs.lean`); grants add only `id ≠ 0`
+  (`leaseGrantOk`); the boot state's table is empty (`kvFold_boot`).
+- **Change.** As in Spec; the steps that keep the tie are `leasetiming/TieLemmas.lean`'s (`ltTie_revoke`, `ltTie_grant`,
+  `ltTie_commit_put`, `ltTie_commit_other`, `ltTie_txn_other`), and the lease right `kvLeaseRight Γ.kv` follows from the
+  node's share (`leasetiming/NodeRight.lean`, `kvLeaseRight_of_ltNode`).
+- **Axioms.** None. **Decision.** Coordinator-E, #90 7544910426 item 2.

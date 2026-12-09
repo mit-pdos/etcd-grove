@@ -936,8 +936,11 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       ⟨rfl, by show c.γk.lm = _; rw [hlm]; exact hlmT, hinj.1, hAs⟩
     imod (EtcdGrove.leasetiming.lt_alloc (Gg := Gg) ⊤) with ⟨%γ, #Hctx, Hlib, Hb⟩
     -- the nodes' invariant: the clients' KV half at the boot state (no key) and the base's other half
+    have hleases : (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))).leases = [] := by
+      show (kvFold c.γk _).2.2 = []
+      rw [kvFold_boot c.γk (distPs d) _ hbl]
     imod (EtcdGrove.leasetiming.ltNodeShare_alloc (Gg := Gg) γ c.view c.γk rfl
-        (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) hkvs ⊤) $$ Hetcd Hb with #HNs
+        (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) hkvs hleases ⊤) $$ Hetcd Hb with #HNs
     imod (EtcdGrove.leasetiming.lt_start (Gg := Gg) (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ EtcdGrove.leasetiming.ltEop) (fun _ => iprop(EtcdGrove.leasetiming.ltCtx (Gg := Gg) γ ∗ EtcdGrove.leasetiming.ltLib (Gg := Gg) γ github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ltInit)) c.view hΓ eps ns s.ops hnsnd)
       $$ Hreg Hn Hmem [Hlib] with ⟨%ρ, Ho, #Ha⟩
     · iframe Hctx Hlib
