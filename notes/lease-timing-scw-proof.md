@@ -494,3 +494,25 @@ cache's resource holds R2's element".
 Next: specs and proofs of `(*cache).get`/`put` (none exist; `get`'s Txn model as `WriterOp`'s `wTxn`, with
 `OpPut(own, "", WithLease(L))` and `OpGet(k)`), `renew`, `release`, then `CacheOp.wp_proof`, NodeMain's kind-11 arm,
 `Node.spec`'s `sorry`, and the Link. The cached read waits on (i).
+
+**Session 9 (2026-12-09): the cache's specs; two blockers.** Ledger 2026-12-09, "the cache's specs take the clock tie
+and S3".
+- **Specs.** `cache.get.spec`, `cache.put.spec` (new): `cacheRes γ Γ c` and the slot update `ltUpd γ ltEop i Φ` (Get
+  `Kind 0`, Put `Kind 1`), post `levelTok 0 ∗ cacheRes ∗ (Φ o ∨ ⌜o = unkOutput⌝)`, the shape `svcOp` asks of `CacheOp`.
+  Premises: `ltViewOk Γ`, `clockTie Γ.kv`, `ClockStepSat ReadingCond`. `renew`'s spec takes the last two as well; `renew`
+  and `release` take `ltViewOk` (`ctx()` needs its `errors.AsTarget`). `cacheRes` holds `ltClient` (the KV client).
+- **The clock tie needs the `AllG` field too.** `realTimeLbK γk` is at `⟨inferInstance, γk.clk⟩`; the extension's
+  `ownRealTime` at `gooseClockGlobalGS`, whose `allG` is not definitionally `inferInstance` (built: `rfl` fails after
+  rewriting the name). `clockTie` is the structure equation; `ownRealTime_K` is then a rewrite (`ClockTie.lean`). The
+  ruling's `clusterFacts` fact (`γk.clk = timeName`, #84 7551496298) must therefore also fix `allG`, or `realTimeLbK` be
+  restated at the extension's `allG`.
+- **`(*Client).Revoke` and `(*Client).Grant` are not translated.** The cache calls them as promoted methods of the
+  embedded `Lease` (`c.cli.Revoke`, `c.cli.Grant`); the etcd project's goose filter (`Code/go_etcd_io/etcd/client/v3.toml`,
+  line 336) lists `Client.KeepAliveOnce` only, so `Client.TypeAssumptions` has no `ptr_Revoke_unfold`/`ptr_Grant_unfold`.
+  `release`'s proof (WIP branch `lease-p3lt-wip/2026-12-09`) is written up to that call. Fix: add `"Client.Grant",
+  "Client.Revoke"` there and regenerate (`etc/goose.py --project etcd`), as `4d4f3dca7c` did for `KeepAliveOnce`; then
+  `release` closes with `Client.TypeAssumptions.ptr_Revoke_unfold.method_unfold` and `revoke.law`.
+- **Still to do for `get`/`put`/`renew`:** `guaranteed.spec` says nothing of the deadline's monotonic reading (needs
+  `Time.Add.monoSpec`: a spec change, for `deadlineOk`); `ltNode_ownPutAu` must also return, on a refusal whose Else read
+  shows `own/k` lost, the expiry evidence (`realTimeLbK Γ.kv X` for the cache's `validUntil`), for `put`'s panic branch;
+  `Time.Before` is Perennial's `Time.wp_Before`.
