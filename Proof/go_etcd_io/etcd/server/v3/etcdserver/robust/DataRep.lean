@@ -30,6 +30,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.BootCrashSub
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRaw
 public import Proof.os.SharedAuX
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalStore
 
 @[expose] public section
 
@@ -278,6 +279,10 @@ structure DataG where
   /-- (H7-d11, 2026-12-09) the first start's row state `(jd, cd, ms, Dd)`, half in the body (`dataDirs`), half code's
   (`dataCodeF`): per generation, allocated by `dataBootF` (was `DataN.γdr`, life-long, whole in the body) -/
   γdr : GName
+  /-- ((a′), H7-d11, 2026-12-09) the generation's birth mark, the WAL store's `n.γbn` (`walBornG`/`walUnbornG`): the
+  snapshot directory's images and removal facts are guarded by `walBornG γbn` (`snapHandle`), so before the birth the
+  holder of `walUnbornG γbn` refutes them (`dataBody_crash`'s not-born output) -/
+  γbn : GName
 
 /-- **The client's parameters** (the member's, opaque to the component): its payload on the backend's two data (T10's
 image facts, today's `srvKBF k`), timeless as `BMode.crash` needs; the received images' certificate (today's
@@ -561,6 +566,22 @@ instance dataPin_persistent {A : Type} [Pos.Countable A] (γp : GName) (x : A) :
 def dataPinNone (A : Type) [Pos.Countable A] (γp : GName) : IProp GF :=
   dghostVar γp (DFrac.own (1 : Qp).half) (none : Option A)
 
+/-- ((a′), H7-d11 2026-12-09) **What the body's crash borrows before the birth** (`first`, `opened`, `moved`: the
+fresh store's phases, whose crash leaves the member not born, `born = false`): the generation's unborn mark
+(`compWalLife`'s unborn arm's, through the comp crash), which refutes the snapshot directory's images. -/
+def dataUnbornIn (g : DataG) : DataPh → IProp GF
+  | .first | .opened | .moved => walUnbornG g.γbn
+  | _ => iprop(emp)
+
+/-- ((a′), H7-d11 2026-12-09) **What the body's crash gives back before the birth**: the unborn mark, and the snapshot
+map's authority (whole, empty) to the holder of the snapshot directory's pin receipt (`compX.unborn`'s right arm: the
+directory was made, its maps empty, the images refuted); without the directory the body's unset pin refutes the
+receipt. -/
+def dataUnbornOut (c : DataN) (g : DataG) : DataPh → IProp GF
+  | .first | .opened | .moved =>
+    iprop(walUnbornG g.γbn ∗ ∀ γk : GName, dataPin g.γps γk -∗ ghostMapAuth c.γd 1 (∅ : GMap w64 Unit))
+  | _ => iprop(emp)
+
 /-- (D4, 2026-12-09) **A registry's pin** (persistent): `x` registered at some key of the registry `γ`, so its handle
 is in the registry for good (`dataReg_lookup`). One per open: an open registers its own (`dataReg_add`). -/
 def dataPinK {A : Type} [Pos.Countable A] (γ : GName) (x : A) : IProp GF := iprop(∃ k : Nat, k ↪[γ]□ x)
@@ -696,12 +717,24 @@ def dataBkRun (c : DataN) (cl : DataCl GF) (g : DataG) (o : Bool) (i0 : Ino) (Dl
 
 /-! ### The handles (P4) -/
 
-/-- The snapshot directory's invariant at the token `γk` (`snapDirKeep`'s invariant, its token in the body). -/
-def snapHandle (c : DataN) (cl : DataCl GF) (γk : GName) : IProp GF :=
-  iprop(∃ γl γh : GName, inv snapDirN (snapDirInvK (config.snapDirOf c.dd) c.γd γk γl γh (dataImg c cl) cl.RmC))
+/-- ((a′), H7-d11 2026-12-09) **A received image's certificate, guarded by the generation's birth mark**: an image is
+saved only by a born generation (`SaveDBFrom`'s obligation, M5), so before the birth the holder of `walUnbornG g.γbn`
+refutes every image (the directory's maps are empty, `snapCrash.snapDirRaw_splitNA`). -/
+def dataImgG (c : DataN) (cl : DataCl GF) (g : DataG) (i : w64) (D : backend.Data) : IProp GF :=
+  iprop(walBornG g.γbn ∗ dataImg c cl i D)
 
-instance snapHandle_persistent (c : DataN) (cl : DataCl GF) (γk : GName) :
-    Persistent (snapHandle (GF := GF) c cl γk) := by
+/-- ((a′)) The removal fact, guarded by the birth mark (a born client supplies it: `walBornG` is persistent). -/
+def dataRmG (cl : DataCl GF) (g : DataG) (i : w64) : IProp GF :=
+  iprop(walBornG g.γbn ∗ cl.RmC i)
+
+/-- The snapshot directory's invariant at the token `γk` (`snapDirKeep`'s invariant, its token in the body), its images
+and removal facts guarded by the generation's birth mark ((a′)). -/
+def snapHandle (c : DataN) (cl : DataCl GF) (g : DataG) (γk : GName) : IProp GF :=
+  iprop(∃ γl γh : GName,
+    inv snapDirN (snapDirInvK (config.snapDirOf c.dd) c.γd γk γl γh (dataImgG c cl g) (dataRmG cl g)))
+
+instance snapHandle_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (γk : GName) :
+    Persistent (snapHandle (GF := GF) c cl g γk) := by
   unfold snapHandle; infer_instance
 
 /-- The crash-mode open's record at `(i0, D)`, its token `γo` (`bkRecTok`'s record; `x = (i0, D, γo)`). -/
@@ -731,7 +764,7 @@ def pinSlot {A : Type} [Pos.Countable A] (γp : GName) (H : A → IProp GF) : IP
 opens' records and of the backends' commit invariants, a pin per open. Opened only to read or add a handle (a later
 credit), never inside an `osAUnc`-shaped update. -/
 def dataHB (c : DataN) (cl : DataCl GF) (g : DataG) : IProp GF :=
-  iprop(pinSlot g.γps (snapHandle c cl) ∗ dataReg g.γpr (recHandle c cl g) ∗ dataReg g.γpk (bkHandle c cl g))
+  iprop(pinSlot g.γps (snapHandle c cl g) ∗ dataReg g.γpr (recHandle c cl g) ∗ dataReg g.γpk (bkHandle c cl g))
 
 /-- The handles' namespace. -/
 def dataHN : Namespace := nroot.@"robustDataH"
@@ -1255,7 +1288,8 @@ def dataSnapCall (L : GooseLocalGS GF) (c : DataN) : IProp GF :=
 absent, with the whole claims on the data and member directories (`jd` at `h`, `jm` at `hm`), or present at `js`: the
 two directories' claims but on the path (`.except [member]`, `.except [snap]`: the path's claims are the snapshot
 directory's invariant's, the reshape of 2026-12-09), the path durable, the claim on `db` and the snapshot directory
-held raw at the roots (`snapCrash.snapDirRaw`: restcrash option 1, 2026-12-09; until then its invariant `snapDirKeep`,
+held raw at the roots less the snapshot map's authority (`snapCrash.snapDirRawNA`, (a′) H7-d11 2026-12-09: the
+authority back in `compX.unborn`, the maps empty; restcrash option 1's `snapDirRaw` before; its invariant `snapDirKeep`,
 which a crash at rest cannot open without a second later credit). -/
 def dataMemberIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (jd : Ino) (h : NamesH) (jm : Ino)
     (hm : NamesH) (blank : Bool) (o : Option backend.Data) : IProp GF :=
@@ -1268,7 +1302,7 @@ def dataMemberIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (jd : Ino)
          osNames (L := atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm') ∗
        osSpineDur jd [go!"member", go!"snap"] js ∗ dataSnapCall L c ∗
        osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ dataSnapDbIdle L hs blank o ∗
-       snapCrash.snapDirRaw c.R (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC))
+       snapCrash.snapDirRawNA c.R (config.snapDirOf c.dd)))
 
 /-- **The data directory at rest for a fresh member** (the next generation's first-start input, `dataLeft0` at the
 whole claim on the data directory `jd`, route (A)), at the abstract `db` `o`; the claims in the arms (`dataMemberIdle`). -/
@@ -1362,9 +1396,11 @@ abbrev dataBodyCrashAt (ph : DataPh) : Prop :=
       ([∗list] j ∈ Js, osNames (L := atCtxD L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) -∗
       (if ph.preMove then iprop(True) else snapCrash.snapDirKept (hG := ⟨G, atCtxD L⟩) c.R V' (config.snapDirOf c.dd)) -∗
       dataSnapNew L' c V' -∗
-      dataH (hG := ⟨G, atCtxD L⟩) c cl g -∗ dataBodyAt (hG := ⟨G, atCtxD L⟩) c cl g d ph ={⊤}=∗
-      ∃ (d' : DataAbs) (born : Bool) (D' : List Ino), ⌜dataAbsCrash d d'⌝ ∗ dataIdle L' c cl born d' ∗
-        dataCarry L' c cl born d' ∗
+      dataH (hG := ⟨G, atCtxD L⟩) c cl g -∗ dataBodyAt (hG := ⟨G, atCtxD L⟩) c cl g d ph -∗
+      dataUnbornIn (hG := ⟨G, atCtxD L⟩) g ph ={⊤}=∗
+      ∃ (d' : DataAbs) (born : Bool) (D' : List Ino), ⌜dataAbsCrash d d'⌝ ∗
+        dataUnbornOut (hG := ⟨G, atCtxD L⟩) c g ph ∗
+        dataIdle L' c cl born d' ∗ dataCarry L' c cl born d' ∗
         crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (D' ++ D) tt V'
 
 end crash

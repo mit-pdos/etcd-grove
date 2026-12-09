@@ -144,19 +144,22 @@ invariant (the carry's `dbLive D`, D7, 2026-12-09: until then a premise `D ≠ �
 arm), allocate the
 data store of a new generation `g` at `run false` (the backend closed; `g` holds the payload pair `γdb` and the shot `γk`, D2), its
 crash-side token `γt` (the caller's crash handler's), and code's halves of the open's and record's pins. Exported
-beside it: `dataBorn`, the floor's lower bound at most `D`'s index, and the received images' saved indices. -/
+beside it: `dataBorn`, the floor's lower bound at most `D`'s index, and the received images' saved indices. The
+generation's birth mark `walBornG γbn` (the WAL store's, `walBootR.law`'s post; (a′), H7-d11 2026-12-09) names `g.γbn`:
+the raw directory's images are guarded by it before its invariant is allocated (`snapDirRaw_mono`). -/
 theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAbs) (D : backend.Data)
-    (hdb : d.db = some D) (E : CoPset) :
+    (hdb : d.db = some D) (E : CoPset) (γbn : GName) :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-      iprop(dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv (L := atCtxD L) c.R ={E}=∗
-      ∃ (γt : GName) (g : DataG),
+      iprop(dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv (L := atCtxD L) c.R -∗
+      walBornG γbn ={E}=∗
+      ∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn⌝ ∗
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d ∗
         dataBorn c.γf ∗ (∃ x : Nat, monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
         ([∗map] i ↦ _Ds ∈ d.snaps, snapSaved c.γd i) ∗
         ∃ J i0 : Ino, dataView g (.run false, J, i0) ∗
           onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro Hidle Hcarry #Hsi
+  iintro Hidle Hcarry #Hsi #Hbn
   iunfold dataIdle at Hidle
   icases Hidle with ⟨%hpend, Hidle⟩
   isimp only [↓reduceIte] at Hidle
@@ -171,7 +174,13 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   subst hSc
   iunfold dataSnapCall at Hcall
   icases Hcall with ⟨%hcall, #Hoi, Hcp⟩
-  imod snapCrash.snapDirRaw_alloc (nec := nec) (atCtxD L) c.R (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC E
+  -- ((a′)) the images guarded by the generation's birth mark
+  ihave Hkeep := snapCrash.snapDirRaw_mono c.R (config.snapDirOf c.dd) c.γd (dataImg c cl)
+    (fun i D => iprop(walBornG γbn ∗ dataImg c cl i D)) cl.RmC (fun i => iprop(walBornG γbn ∗ cl.RmC i)) $$ [] [] Hkeep
+  · iintro !> %i %D0 H; iframe Hbn H
+  · iintro !> %i H; iframe Hbn H
+  imod snapCrash.snapDirRaw_alloc (nec := nec) (atCtxD L) c.R (config.snapDirOf c.dd) c.γd
+    (fun i D => iprop(walBornG γbn ∗ dataImg c cl i D)) (fun i => iprop(walBornG γbn ∗ cl.RmC i)) E
     $$ Hkeep Hoi Hsi with ⟨Hkeep, -⟩
   ihave Hcall : iprop(dataSnapCall L c) $$ [Hcp]
   · iunfold dataSnapCall
@@ -238,7 +247,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   -- two roles share one, its whole value dropped
   imod ghostVar_alloc (GF := GF) ((i0, DirCl.whole ⟨∅, [], ∅⟩, (none : DataSub), D) : Ino × DirCl × DataSub × backend.Data)
     with ⟨%γdr, -⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn⟩
   -- the handles' registry
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hpr Hpk] with #Hreg
   · inext
@@ -248,6 +257,8 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       isplitr
       · iunfold dataPin; iexact Hps
       iunfold snapHandle; iexists γl, γh
+      rw [show dataImgG c cl g = (fun i D => iprop(walBornG γbn ∗ dataImg c cl i D)) from rfl,
+        show dataRmG cl g = (fun i => iprop(walBornG γbn ∗ cl.RmC i)) from rfl]
       iexact Hinv
     isplitl [Hpr]
     · iunfold dataReg; iexists 0, ∅; iframe Hpr
@@ -295,6 +306,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   imodintro
   iexists γt, g
   iframe Htt Hborn Hsaved Ha2
+  isplitr; · ipureintro; rfl
   isplitr
   · iunfold isDataStore
     isplitr; · iexact Hst

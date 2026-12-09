@@ -201,15 +201,19 @@ theorem compRestI_split (C : MemberCl) (id : w64) (γm : GName) (σ : StorConten
 lifecycle (`walFresh`, `walSaved`), the data's (`dataFresh`, `dataBorn`), the born state's data-side certificates
 (`dataBornCertsAt` at some snapshot index: provisional, the WAL side is to supply the index the first `Save`'s records
 name), and raft's initial durable state for a member not born with its (empty) snapshot map (I_comp_crash: a
-crash of a member not born gives `slotProtoF`'s map back from here). -/
-def compX (C : MemberCl) (id : w64) (c : DataN) : CompExports GF where
+crash of a member not born gives `slotProtoF`'s map back from here): at rest the map's authority, whole and empty; while
+the generation `g`'s snapshot directory holds it (from its `Mkdir` on, the directory's invariant), the receipt of the
+directory's pin (`dataPin g.γps γk`, persistent), with which the body's crash gives the authority back
+(`dataUnbornOut`, (a′) H7-d11 2026-12-09). -/
+def compX (C : MemberCl) (id : w64) (c : DataN) (g : Perennial.EtcdGrove.Robust.DataG) : CompExports GF where
   walFresh γ q k := Perennial.EtcdGrove.Robust.walFresh γ q k
   walSaved γ md := walSaved γ md
   dataFresh γ q b := dataFresh γ q b
   dataBorn γ := dataBorn γ
   bornCerts _ _ := iprop(∃ j : w64, dataBornCertsAt c.γd c.γix j)
   unborn := iprop(raftState C.γ.cl id RaftState.init ∗
-    ∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit))
+    ∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗
+      (ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∨ ∃ γk : GName, Perennial.EtcdGrove.Robust.dataPin g.γps γk))
 
 /-- (item (5), H7-d11 2026-12-09; SCAFFOLD's witness table) **One authority on the member's snapshot map**: the
 not-born arm's resource `compX.unborn` and the data body's images before `member/snap` is made (`dataSnapsB … false`)
@@ -223,7 +227,7 @@ theorem compX_unborn_snapsB (C : MemberCl) (id : w64) (c0 : Perennial.EtcdGrove.
       ∃ (c : Perennial.EtcdGrove.Robust.DataN) (g : Perennial.EtcdGrove.Robust.DataG),
         ⌜c.γd = c0.γd ∧ c.R = c0.R ∧ c.dd = c0.dd⌝ ∗
         Perennial.EtcdGrove.Robust.dataPinNone GName g.γps ∗
-        Perennial.EtcdGrove.Robust.dataSnapsB c g false DataAbs.empty ∗ (compX C id c).unborn := by
+        Perennial.EtcdGrove.Robust.dataSnapsB c g false DataAbs.empty ∗ (compX C id c g).unborn := by
   iintro Hr Hd
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := backend.Data) with ⟨%γs, Hs⟩
   imod dghostVar_alloc (GF := GF) (none : Option GName) with ⟨%γps, Hp⟩
@@ -243,7 +247,7 @@ theorem compX_unborn_snapsB (C : MemberCl) (id : w64) (c0 : Perennial.EtcdGrove.
   iframe Hr
   iexists c0.γd
   isplitr; · ipureintro; exact hd
-  iexact Hd
+  ileft; iexact Hd
 
 /-- **The generation's pending mark at a not-born phase** ((P)): at `.pending` (the first `Save` written in this
 generation) the persistent `walPendG γpn`; before it the exclusive `walNoPendG γpn` (`walFresh_pend` spends it). -/
@@ -533,7 +537,7 @@ def compKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
       isDataStore N.c P.cl n.g γt ∗ token (GF := GF) γt ∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn w))
         (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ token (GF := GF) γtw ∗
-      memberInvR (compX C id N.c) P.cl.C N.γwf N.c.γf γtm ∗ token (GF := GF) γtm ∗
+      memberInvR (compX C id N.c n.g) P.cl.C N.γwf N.c.γf γtm ∗ token (GF := GF) γtm ∗
       P.srvK L N n.γs ∗ token (GF := GF) n.γs)
 
 /-- **The boot program's side** (`slotCode`'s shape at the component handles): the two stores, the data directory's
