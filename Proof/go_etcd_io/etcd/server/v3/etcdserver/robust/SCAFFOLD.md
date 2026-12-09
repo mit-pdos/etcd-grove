@@ -1292,3 +1292,4 @@ Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
   - pending proving-3 WAL helper: `walExistF.law T` (Exist on the fresh store: false → checked pin; true → `T.Wt`),
     `walUnsavedF.law T` (`T.Wt` → (true, nil), `T.Wu`), `walDiscardF.law T` (`T.Wu` → err, or the false arm's state);
   - data side (n2os or ours): `BtFData.ok S`, `dataRemoveF.law S`.
+- walExistF.law, first stated with only the #false post, was false (named-WAL disjuncts force true, proving-3 #92 7562534622); restated in the two-arm form.
