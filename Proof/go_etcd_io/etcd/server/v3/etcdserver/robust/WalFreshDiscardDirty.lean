@@ -7,7 +7,7 @@ at etcd `94728676f`. The clean contents' updates are `WalFreshDiscard.lean`'s.
 
 - `walPhC_probeView`: the probed content's WAL at `i` (nothing saved, the state's metadata), and the content back.
 - `walPhC_win`: **the window** (after `AU₁`'s rename, before `AU₂`'s fsync): the checked pin at the window's tag
-  `(i+1, (2, 0))` (`walWinTag`) over the renamed WAL, unnamed and not known clean. The abstract state stays
+  `(i+1, (2, 1))` (`walWinTag`) over the renamed WAL, unnamed and not known clean. The abstract state stays
   `.made md [] 0`: moving it to `none` changes the payload (`btfDiscUpd`), which needs `notCrashed`, and `AU₁`'s
   `osAUncX` hands it back before its commit (`osAUncXPre`); `AU₂` moves it, as at a clean content (`walDiscAU2`).
   The window's crash is `walNoneT` (`walFreshPin_restW`, `walUnnTornAt_crash`).
@@ -84,12 +84,12 @@ theorem walPhC_probeView (a : WalA GF) (i : Nat) (t : WalOp) (ic : w64 × w64) (
     ipureintro; exact hmd
 
 /-- **The window's content** (after `Discard`'s rename, before its fsync, at a content not known clean): the checked
-pin at the window's tag `(j, (2, 0))` (`walWinTag`) over the renamed WAL, unnamed (`wal.ExistFalseOk`), nothing saved,
+pin at the window's tag `(j, (2, 1))` (`walWinTag`) over the renamed WAL, unnamed (`wal.ExistFalseOk`), nothing saved,
 of the state's metadata; no cleanliness asked. -/
 theorem walPhC_win (a : WalA GF) (j : Nat) (md : WalMeta) (d : WalDur) (hd : walNoSaveD d ∧ d.metadata = md) :
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
      WalFs.walDiskAtI a.dir j { d with named := false }) ⊢
-      walPhC a (j, [], true, (W64 2, W64 0)) (.made md [] 0) := by
+      walPhC a (j, [], true, (W64 2, W64 1)) (.made md [] 0) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   simp only [walPhC, walFreshPin]
   iintro Hd
@@ -109,10 +109,10 @@ theorem walPhC_win (a : WalA GF) (j : Nat) (md : WalMeta) (d : WalDur) (hd : wal
 /-- **The window's WAL** (`AU₂`'s view): the WAL at `j` the window's checked pin holds (a `.made` state's pin has a
 WAL, `walCheckedW`), and the content back. -/
 theorem walPhC_winView (a : WalA GF) (j : Nat) (md : WalMeta) :
-    walPhC a (j, [], true, (W64 2, W64 0)) (.made md [] 0) ⊢ (letI := a.ext; letI := a.semOk; letI := a.has;
+    walPhC a (j, [], true, (W64 2, W64 1)) (.made md [] 0) ⊢ (letI := a.ext; letI := a.semOk; letI := a.has;
       letI := a.W
       iprop(∃ d : WalDur, WalFs.walDiskAtI a.dir j d ∗
-        (WalFs.walDiskAtI a.dir j d -∗ walPhC a (j, [], true, (W64 2, W64 0)) (.made md [] 0)))) := by
+        (WalFs.walDiskAtI a.dir j d -∗ walPhC a (j, [], true, (W64 2, W64 1)) (.made md [] 0)))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   simp only [walPhC, walFreshPin]
   iintro ⟨%o, Hd, %ho, #Hcl⟩
@@ -130,7 +130,7 @@ theorem walPhC_winView (a : WalA GF) (j : Nat) (md : WalMeta) :
 
 /-- **`Discard`'s first update on the store at a content not known clean** (`wal.Discard.spec`'s `AU₁`, an `osAUncX`),
 from code's probed witness at `ic.1 ≠ 1` and a `.made md [] 0` state: the WAL at `i` renamed away, unnamed at `i + 1`;
-the store moved to the window (`walPhC_win`, the checked pin at `(i+1, (2, 0))`, the state unchanged); code's witness
+the store moved to the window (`walPhC_win`, the checked pin at `(i+1, (2, 1))`, the state unchanged); code's witness
 there, and the frame `R` carried through. -/
 theorem walDiscAU1D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γtw : GName)
     (md : WalMeta) (i : Nat) (t : WalOp) (ic : w64 × w64) (h1 : ic.1 ≠ W64 1) (R : IProp GF) :
@@ -141,7 +141,7 @@ theorem walDiscAU1D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
        osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI a.dir i d)
         (fun d (_ : Unit) => iprop(WalFs.walDiskAtI a.dir (i + 1) { d with named := false } ∗
           □ (WalFs.walCleanI a.dir i -∗ WalFs.walCleanI a.dir (i + 1))))
-        (fun _ _ => iprop(walRWF γw γk γhw (.made md [] 0) (some (i + 1, true, (W64 2, W64 0))) ∗ R))
+        (fun _ _ => iprop(walRWF γw γk γhw (.made md [] 0) (some (i + 1, true, (W64 2, W64 1))) ∗ R))
         WalFs.walAuMask) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hs Hc HR
@@ -173,7 +173,7 @@ theorem walDiscAU1D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
     iframe HR Hg Hp Hk
   · iintro %o ⟨Hd, -⟩
     imod Hmc with -
-    imod Hcl $$ %(i + 1, ([] : WalHist), true, (W64 2, W64 0)) %(WalAbs.made md [] 0)
+    imod Hcl $$ %(i + 1, ([] : WalHist), true, (W64 2, W64 1)) %(WalAbs.made md [] 0)
       %⟨WalFresh.unsaved md, rfl⟩ [Hd] HX with ⟨Hg, Hp, Hk⟩
     · iapply walPhC_win a (i + 1) md d hd
       iexact Hd
@@ -184,13 +184,13 @@ theorem walDiscAU1D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
     ipureintro; exact ⟨WalFresh.unsaved md, rfl⟩
 
 /-- **`Discard`'s second update on the store from the window** (`wal.Discard.spec`'s `AU₂`, crash-aware): from code's
-witness at the window's pin `(i+1, (2, 0))`, no WAL at `i+2`; the payload's update (`btfDiscUpd`'s body, at
+witness at the window's pin `(i+1, (2, 1))`, no WAL at `i+2`; the payload's update (`btfDiscUpd`'s body, at
 `walAuMask ∖ walStoreN`, borrowing `notCrashed` and the frame `Fd`) takes the state from `.made md [] 0` to `none`; the
 store checked at `(i+2, (0, 0))` (`walPhC_discEnd`). -/
 theorem walDiscAU2D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γtw : GName)
     (md : WalMeta) (i : Nat) (Fd : IProp GF) :
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ⊢
-      walRWF γw γk γhw (.made md [] 0) (some (i + 1, true, (W64 2, W64 0))) -∗
+      walRWF γw γk γhw (.made md [] 0) (some (i + 1, true, (W64 2, W64 1))) -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ Fd -∗
       (∀ md : WalMeta, notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ Fd -∗ X (.made md [] 0)
         ={WalFs.walAuMask \ ↑walStoreN}=∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Fd ∗ X .none) -∗
@@ -204,7 +204,7 @@ theorem walDiscAU2D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
   icases Hr with ⟨Hg, Hp, %hfr, Hk⟩
   iauintro
   unfold atomic_acc
-  imod walStoreF_accW a X (token γtw) γw γk γhw (.made md [] 0) (i + 1, [], true, (W64 2, W64 0)) WalFs.walAuMask
+  imod walStoreF_accW a X (token γtw) γw γk γhw (.made md [] 0) (i + 1, [], true, (W64 2, W64 1)) WalFs.walAuMask
     walStoreN_sub_walAuMask hfr (by simp) $$ [Hs Hg Hp Hk Hnc] with ⟨Hnc, Hc, HX, Hcl⟩
   · iframe Hs Hg Hp Hk Hnc
   icases walPhC_winView a (i + 1) md $$ Hc with ⟨%d, Hd, Hback⟩
@@ -217,7 +217,7 @@ theorem walDiscAU2D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
   · iintro Hd
     imod Hmc with -
     ihave Hc := Hback $$ Hd
-    imod Hcl $$ %(i + 1, ([] : WalHist), true, (W64 2, W64 0)) %(WalAbs.made md [] 0) %hfr Hc HX
+    imod Hcl $$ %(i + 1, ([] : WalHist), true, (W64 2, W64 1)) %(WalAbs.made md [] 0) %hfr Hc HX
       with ⟨Hg, Hp, Hk⟩
     imodintro
     iframe Hnc HFd Hu Hg Hp Hk

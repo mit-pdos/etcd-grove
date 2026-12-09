@@ -3,7 +3,7 @@
 **PROTOTYPE (issue #92; H7-tornstore, 2026-12-09; ledger "#92 H7-tornstore").** `walDiscDirtyF.law` (H7-discard2's
 hypothesis of `walDiscardF'_holds`, `BtFWalOps.lean`) proved from the WAL store's window state for a torn unnamed WAL
 (`WalFreshDiscardDirty.lean`): `Discard`'s first update moves the store to the window (the checked pin at the tag
-`(i+1, (2, 0))`, `walDiscAU1D`), carrying the frame `Fd` and the payload's update; the second fires the payload's update
+`(i+1, (2, 1))`, `walDiscAU1D`), carrying the frame `Fd` and the payload's update; the second fires the payload's update
 and checks the store at `.none`, `i + 2` (`walDiscAU2D`).
 
 Defs tier: definitions and lemmas only.
@@ -44,7 +44,7 @@ theorem walDiscDirtyF_holds : walDiscDirtyF.law (GF := GF) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro ⟨#Hs, -⟩ Hc HFd Hu
   iexists (fun _ : WalDur =>
-    iprop(walRWF γw γk γhw (.made md [] 0) (some (i + 1, true, (W64 2, W64 0))) ∗ (Fd ∗ btfDiscUpd X Fd)))
+    iprop(walRWF γw γk γhw (.made md [] 0) (some (i + 1, true, (W64 2, W64 1))) ∗ (Fd ∗ btfDiscUpd X Fd)))
   isplitl [Hc HFd Hu]
   · ihave HR : iprop(Fd ∗ btfDiscUpd X Fd) $$ [HFd Hu]
     · isplitl [HFd]

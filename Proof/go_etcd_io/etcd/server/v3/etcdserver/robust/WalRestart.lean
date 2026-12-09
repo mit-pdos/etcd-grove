@@ -521,12 +521,13 @@ view is a WAL of its metadata (the unnamed WAL `Exist` answered `false` on). -/
 def walCheckedW (w : WalAbs) (o : Option WalDur) : Prop :=
   w = .none ∨ ∃ md d, w = .made md [] 0 ∧ o = some d ∧ d.metadata = md
 
-/-- (H7-tornstore, 2026-12-09; ledger "#92 H7-tornstore") **The window's tag**: `ic = (2, 0)`, a `.made md [] 0` state
+/-- (H7-tornstore, 2026-12-09; ledger "#92 H7-tornstore") **The window's tag**: `ic = (2, 1)`, a `.made md [] 0` state
 and an unnamed WAL. The checked pin at this tag is `wal.Discard`'s window on area D's torn WAL (after `AU₁`'s rename),
-the one checked content that is not clean; no other step pins `(2, 0)` (`Exist`'s pins are at `ic.1 ∈ {0, 1}`,
-`walPinIc`). Its crash is `walNoneT`, not `walRepC` (`walFreshPin_win_crash`). -/
+the one checked content that is not clean; no other step pins `(2, 1)` (`Exist`'s pins are at `ic.1 ∈ {0, 1}`,
+`walPinIc`); `ic.2 = 1` marks a pin made by `Discard` (the γnm fix (A), 2026-12-09: the WAL `Discard` renames may be
+durably named, so the store's checked arm need not hold `walNoNamedG` there). Its crash is `walNoneT`, not `walRepC` (`walFreshPin_win_crash`). -/
 def walWinTag (ic : w64 × w64) (w : WalAbs) (o : Option WalDur) : Prop :=
-  ic = (W64 2, W64 0) ∧ (∃ md, w = .made md [] 0) ∧ ∃ d, o = some d ∧ d.named = false
+  ic = (W64 2, W64 1) ∧ (∃ md, w = .made md [] 0) ∧ ∃ d, o = some d ∧ d.named = false
 
 /-- **The fresh arm's pinned content** (walarm, `wal.Create`'s store step, 2026-12-09) at the incarnation `i`:
 - `b = true`, **checked**, at `w = .none`, or (gap 4, ruling (b), ledger 2026-12-09) at `w = .made md [] 0` with the
@@ -641,7 +642,7 @@ theorem walFreshK_shot (a : WalA GF) (γk γhw : GName) (w : WalAbs) (h : WalH G
 /-- **The pinned content is the WAL at rest**: checked, `walRepC a .none`; renamed, `walRepC`'s closed disjunct at
 `made md [] 0` (`walDurFresh` has nothing saved). -/
 theorem walFreshPin_rest (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs)
-    (h2 : b = true → ic ≠ (W64 2, W64 0)) :
+    (h2 : b = true → ic ≠ (W64 2, W64 1)) :
     walFreshPin (GF := GF) a i b ic w ⊢ walRepC a w := by
   letI := a.ext; letI := a.semOk; letI := a.has
   cases b

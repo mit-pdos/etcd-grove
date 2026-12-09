@@ -930,7 +930,7 @@ the store give code's unpinned witness back, the store moved to its unpinned arm
 theorem walStoreF_unpinV (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (Q w)] (tok : IProp GF) [Timeless tok]
     (γw γk γhw : GName) (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) (E : CoPset)
     (hE : (↑walStoreN : CoPset) ⊆ E) (hfr : ∃ k : WalFresh, w.fresh? = some k) (hv : v.2.1.length ≤ 1)
-    (hv2 : v.2.1 = [] → v.2.2.1 = true → v.2.2.2 ≠ (W64 2, W64 0)) :
+    (hv2 : v.2.1 = [] → v.2.2.1 = true → v.2.2.2 ≠ (W64 2, W64 1)) :
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ Q w)) tok ∗
       ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v ∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢ |={E}=>
