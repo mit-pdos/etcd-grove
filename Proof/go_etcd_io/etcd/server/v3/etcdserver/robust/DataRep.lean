@@ -256,7 +256,7 @@ structure DataN where
   γf : GName
   /-- the consistent-index floor (`dbIdxLb`) -/
   γix : GName
-  /-- the snapshot images' removal counter (`cl.RmC j`, its lower bound at `j + 1`; MR11 item 5, (i) + F1, H7-restcrash
+  /-- the snapshot images' removal counter (`dataRmG`, its lower bound at `j + 1`; MR11 item 5, (i) + F1, H7-restcrash
   2026-12-09): allocated at the first start, held by the store's body with the floor (`dataFloorA`) -/
   γrm : GName
 
@@ -302,12 +302,11 @@ structure DataG where
 
 /-- **The client's parameters** (the member's, opaque to the component): its payload on the backend's two data (T10's
 image facts, today's `srvKBF k`), timeless as `BMode.crash` needs; the received images' certificate (today's
-`srvImageM γ`), the removal fact (today's `monoNatLbOwn γm (j + 1)`), and the consistent index of a backend's data
-(`metaIdxOf`). -/
+`srvImageM γ`), and the consistent index of a backend's data (`metaIdxOf`). (The removal fact is the component's own,
+`monoNatLbOwn c.γrm (j + 1)`, `dataRmG`: H7-restcrash 2026-12-09, (β′).) -/
 structure DataCl (GF : BundledGFunctors) where
   KBc : backend.Data → backend.Data → IProp GF
   imgC : w64 → backend.Data → IProp GF
-  RmC : w64 → IProp GF
   idx : backend.Data → Nat
   hKBt : ∀ Dl Dc, Timeless (KBc Dl Dc)
   /-- (D1, 2026-12-09) **The payload read at either of its data** (today's `srvKB_at`): what a crash keeps of the
@@ -762,14 +761,14 @@ def dataImgG (c : DataN) (cl : DataCl GF) (g : DataG) (i : w64) (D : backend.Dat
   iprop(walBornG g.γbn ∗ dataImg c cl i D)
 
 /-- ((a′)) The removal fact, guarded by the birth mark (a born client supplies it: `walBornG` is persistent). -/
-def dataRmG (cl : DataCl GF) (g : DataG) (i : w64) : IProp GF :=
-  iprop(walBornG g.γbn ∗ cl.RmC i)
+def dataRmG (c : DataN) (g : DataG) (i : w64) : IProp GF :=
+  iprop(walBornG g.γbn ∗ monoNatLbOwn c.γrm (uint.nat i + 1))
 
 /-- The snapshot directory's invariant at the token `γk` (`snapDirKeep`'s invariant, its token in the body), its images
 and removal facts guarded by the generation's birth mark ((a′)). -/
 def snapHandle (c : DataN) (cl : DataCl GF) (g : DataG) (γk : GName) : IProp GF :=
   iprop(∃ γl γh : GName,
-    inv snapDirN (snapDirInvK (config.snapDirOf c.dd) c.γd γk γl γh (dataImgG c cl g) (dataRmG cl g)))
+    inv snapDirN (snapDirInvK (config.snapDirOf c.dd) c.γd γk γl γh (dataImgG c cl g) (dataRmG c g)))
 
 instance snapHandle_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (γk : GName) :
     Persistent (snapHandle (GF := GF) c cl g γk) := by
@@ -1636,7 +1635,7 @@ def dataIdleBorn (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (o : Option 
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (jd J i0 : Ino) (D : backend.Data), ⌜(c.dd, jd) ∈ c.R ∧ o = some D⌝ ∗
     osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameW J i0 ∗ dataSnapCall L c ∗ dataBkLeft L i0 D ∗
-    snapCrash.snapDirRaw c.R (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC)
+    snapCrash.snapDirRaw c.R (config.snapDirOf c.dd) c.γd (dataImg c cl) (fun i : w64 => monoNatLbOwn c.γrm (uint.nat i + 1)))
 
 /-- **The data directory at rest after a crash, at the abstract state `d`** (2(a), the next generation's inputs):
 nothing pending; a fresh member's first-start leftovers, or a born member's image rows. -/
