@@ -52,6 +52,20 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Status.** Open as a Perennial change only (moving the two specs and proofs beside `Mul64`'s, on a branch off
   Perennial's `lean`); nothing here depends on it.
 
+### `time.Now.spec` does not relate the result's `wall` to the reading's seconds; `addMonoOk`'s margin at 1885 (2026-12-09, #90 r13 (e) item 2)
+
+- **Gap.** Perennial's `time.Now.spec` gives the reading's `sec` with "in Go's window ⇒ the result has a monotonic
+  reading", but not what the result's seconds field is (`t.wallSec = sec + unixToInternal − wallToInternal`), which a
+  caller of `t.Add` needs for `Add`'s keep direction (`addMonoOk` is stated over `t.wallSec`). `addMonoOk` also asks
+  `1 ≤ wallSec + d/10^9` (a borrow's margin), which fails for a reading at 1885-01-01 (`wallSec = 0`) and `0 ≤ d <
+  1 s`, where Go keeps the reading (no borrow for a non-negative `d`).
+- **Workaround here.** None needed in Perennial: `time.Now.atomicSpec` (`Spec/time/NowAtomic.lean`) states the
+  packing, proved over the translation's `wall` (`now_wall_bits`, `now_wall_sec`, `Proof/time/NowAtomic.lean`);
+  `time.Time.Add.monoSpec` states the keep direction for `0 ≤ d` without the borrow's margin, proved from Perennial's
+  `addSec.spec` (`Proof/time/AddMonoInterim.lean`).
+- **Proposed.** `time.Now.spec`'s post gains `t.hasMono = true → uint.Z t.wallSec = sint.Z sec + 2682288000`;
+  `addMonoOk`'s lower margin only for a negative `d`. **Status.** Not proposed yet.
+
 ### `time.Time.Add`'s spec says nothing of the monotonic reading (2026-12-06, #90 S5 stage B)
 
 - **Gap.** `time.Time.Add.spec` (`Perennial/Spec/time/Time__Add.lean`) returns "some `Time`". The lessor's

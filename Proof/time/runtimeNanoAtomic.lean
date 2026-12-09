@@ -31,7 +31,7 @@ theorem time.runtimeNano.atomic_wp_proof
   intro r Q
   wp_start as ⟨#Hlb, HAU⟩
   wp_auto
-  wp_apply (wp_now r Q) $$ [$Hlb $HAU] as %sec %nsec %mono ⟨%-, %Hle, #Hlb', ⟨%τ', HQ⟩⟩
+  wp_apply (wp_now r Q) $$ [$Hlb $HAU] as %sec %nsec %mono ⟨%-, %Hle, %-, #Hlb', ⟨%τ', HQ⟩⟩
   wp_if_destruct
   · wp_end
     isplitr

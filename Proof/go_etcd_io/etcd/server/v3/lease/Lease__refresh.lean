@@ -102,7 +102,7 @@ theorem lease.Lease.refresh.wp_proof
   -- the clock read: the caller's update, and the reading noted
   wp_apply (hNow mono0
       (fun τ' mono => iprop(Q τ' mono ∗ Clock.bootReading (mono, τ') ∗ realTimeLb τ')))
-      $$ [$Htime $Hlb0 HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hb, #Hτ⟩, #Hlb, %Hr0, #Hs, %Hmono⟩
+      $$ [$Htime $Hlb0 HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hb, #Hτ⟩, #Hlb, %Hr0, #Hs, %Hmono, %sec, %Hwin, %Hws, %HSn⟩
   · iapply Clock.readAU_reading
     iapply readAU_from_min
     iexact HAU
@@ -110,6 +110,7 @@ theorem lease.Lease.refresh.wp_proof
   subst Hss
   (try wp_auto)
   wp_apply hAdd as %e' %Hadd
+  obtain ⟨Hadd, Hkeep⟩ := Hadd
   (try wp_auto)
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold leaseExpiry at HR
@@ -138,13 +139,36 @@ theorem lease.Lease.refresh.wp_proof
     intro h
     obtain ⟨h1, h2, -⟩ := Hadd h
     rw [h2, Hmono h1, sint_W64_ttlDurationZ]
+  isplitr
+  · ipureintro
+    intro hS h
+    obtain ⟨h1, -, h3⟩ := Hadd h
+    rw [sint_W64_ttlDurationZ] at h3
+    obtain ⟨hp, hm⟩ := HS3 hS
+    exact refresh_nowrap (addDurationSatZ_range _ _) h3 (Hmono h1) hs0
+      (startNano_lt_reading Hs0eq Hr0 hp) hm
+  -- (#90, 2026-12-09) an in-class refresh keeps the reading (`inclass_keeps_mono`)
   ipureintro
-  intro hS h
-  obtain ⟨h1, -, h3⟩ := Hadd h
-  rw [sint_W64_ttlDurationZ] at h3
-  obtain ⟨hp, hm⟩ := HS3 hS
-  exact refresh_nowrap (addDurationSatZ_range _ _) h3 (Hmono h1) hs0
-    (startNano_lt_reading Hs0eq Hr0 hp) hm
+  intro hS hd0 hdD ht0 ht
+  obtain ⟨hwin, hwl, hp, hm⟩ := HSn hS
+  have hm0 : mono ≠ W64 0 := by
+    intro h0; rw [h0] at hp; exact absurd hp (by decide)
+  have hnm : now.hasMono = true := Hwin hm0 hwin
+  have hsm := startNano_lt_reading Hs0eq Hr0 hp
+  have hext : sint.Z now.ext' = sint.Z mono - sint.Z s := by
+    rw [Hmono hnm]; word
+  have hws := Hws hnm
+  have hw0 : -2682288000 ≤ sint.Z sec := hwin.1
+  simp only [Clock.wallLimitSec] at hwl
+  obtain ⟨hk0, hk1, hk2, hk3⟩ := inclass_keeps_mono (wsec := uint.Z now.wallSec)
+    (ext := sint.Z now.ext') (by omega) (by omega) (by omega) (by omega) hd0 hdD ht0 ht
+  have hdd := sint_W64_range (addDurationSatZ_range (sint.Z d)
+    (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))))
+  apply Hkeep hnm
+  all_goals
+    (try rw [sint_W64_ttlDurationZ])
+    (try rw [hdd])
+    omega
 
 end proof
 

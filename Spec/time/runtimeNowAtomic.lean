@@ -7,7 +7,7 @@ read with a linearization point (etcd-grove#90, S5; `notes/lease-timing-s5.md` �
 module
 
 public import Perennial.Proof.time
-public import GooseLang.Ext.Clock.RealTime
+public import GooseLang.Ext.Clock.EnvAssumption
 
 @[expose] public section
 
@@ -33,6 +33,8 @@ abbrev time.runtimeNow.atomicSpec : Prop :=
     (App (Val (@! time.runtimeNow)) (Val #()))
   {{ (sec : w64) (nsec : w32) (mono : w64), RET (PairV (PairV #sec #nsec) #mono);
       ⌜0 ≤ sint.Z nsec ∧ sint.Z nsec < 1000000000⌝ ∗ ⌜sint.Z r ≤ sint.Z mono⌝ ∗
+      ⌜ClockStepSat ReadingCond → time.wallMonoWindow sec ∧ sint.Z sec < wallLimitSec ∧
+        0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝ ∗
       machineClockLb mono ∗ ∃ τ' : Nat, Q τ' mono }}
 
 end spec

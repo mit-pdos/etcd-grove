@@ -37,7 +37,10 @@ in nanoseconds, saturated at the `int64` bounds (`addDurationSatZ`, `ttlDuration
 ledger, #90 option (b)) Under S3's restriction of the clock (`ClockStepSat ReadingCond`), a new expiry with a
 monotonic reading is, as an integer, the reading plus that sum (its monotonic value `ext' + s` is `a.mono + S`), and
 the sum is not saturated (`S < MaxInt64`): Go's `Time.Add` strips the reading when `ext + S` overflows, and `ext =
-mono − startNano ≥ 1`. So a saturated sum leaves the expiry without a monotonic reading. -/
+mono − startNano ≥ 1`. So a saturated sum leaves the expiry without a monotonic reading. (#90, 2026-12-09, ledger)
+Under S3, an in-class refresh keeps the reading: with `0 ≤ extend ≤ promoteDMax` and the TTL added in `[0,
+946080000]` (fix12's `MaxLeaseTTL`), the new expiry has a monotonic reading (`inclass_keeps_mono`: S3's wall clock is
+before 2125, so the expiry's stays in Go's window, and `ext + sum < 2^63`). -/
 abbrev lease.Lease.refresh.spec : Prop :=
   ∀ (l : Loc) (d : _root_.Perennial.time.Duration) (r t : w64) (dq1 dq2 : DFrac)
     (e : _root_.Perennial.time.Time) (Q : Nat → w64 → IProp GF),
@@ -55,7 +58,10 @@ abbrev lease.Lease.refresh.spec : Prop :=
         ⌜ClockStepSat Clock.ReadingCond → e'.hasMono = true →
           sint.Z e'.ext' + sint.Z a.s = sint.Z a.mono +
               addDurationSatZ (sint.Z d) (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))) ∧
-            addDurationSatZ (sint.Z d) (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))) < maxI64⌝ }}
+            addDurationSatZ (sint.Z d) (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))) < maxI64⌝ ∗
+        ⌜ClockStepSat Clock.ReadingCond → 0 ≤ sint.Z d → sint.Z d ≤ promoteDMax →
+          0 ≤ sint.Z (if 0 < sint.Z r then r else t) → sint.Z (if 0 < sint.Z r then r else t) ≤ 946080000 →
+          e'.hasMono = true⌝ }}
 
 end spec
 

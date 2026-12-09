@@ -43,6 +43,11 @@ theorem time.now.atomic_wp_proof :
   · ipureintro; exact Hn
   isplitr
   · ipureintro; exact Hle
+  isplitr
+  · ipureintro
+    intro hS
+    have h := (readingCond_eq _ _).1 (HR _ hS)
+    exact ⟨h.2.2.2.1, h.2.2.2.2, h.2.1, h.2.2.1⟩
   iexists τ'
   iexact HQ
 
