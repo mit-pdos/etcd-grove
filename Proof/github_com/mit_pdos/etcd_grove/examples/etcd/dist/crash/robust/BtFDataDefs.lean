@@ -1,0 +1,204 @@
+/- Lean-first (no Rocq counterpart).
+
+**The data side of the first start's composition** (H7-d11, 2026-12-09; #92, the H7 lead's plan of 2026-12-09): the
+fields of `BtFData` (`BootFirstComp.lean`, proving-2's) that the data helper's laws mention, and the laws' proofs over
+them, ahead of the full instance (the open's rows, `R`, stay a parameter until the first open lands):
+* `memberInvX` (T1 (a)): the member's persistent fact at the WAL store's payload `X` (`S.Pm`);
+* `btfFx` (`S.Fx`) and `btfD0` (`S.D0`): the open's input, with its pre-image tie;
+* `btfFx_pre` (`hPre`): the pre-image at the open's input;
+* `dataDiscardUpd` ((A)/(B)/(C), coordinator-approved 2026-12-09, the borrowed form, mask-parametric): `wal.Discard`'s
+  payload update, from a blank WAL back to `.none`, after the removal (`d.db = none`, nothing pending).
+
+Defs tier: definitions and lemmas, no proof of a Go function. Outside theorem A's cone (nothing in it imports this). -/
+module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRealize
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Robust
+
+open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+open Iris.ProofMode
+open Perennial.EtcdGrove.Robust
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+
+/-- **The member's persistent fact at the WAL store's payload `X`** (T1 (a), H7-d11 2026-12-09; `S.Pm`): `X` is the
+store's lifecycle half (`compWalLife`) at the data store's names `g.γbn`, `g.γpn` and some member lifecycle name
+`γwf`, and the member invariant over the components' exports at `dc`, `g`. Persistent (an `∃` over an `inv`). -/
+def memberInvX (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG) : IProp GF :=
+  iprop(∃ (Cm : MemberCl) (id : w64) (γwf γt : GName),
+    ⌜X = compWalLife γwf g.γbn g.γpn⌝ ∗ memberInvR (compX Cm id dc g) C γwf dc.γf γt)
+
+instance memberInvX_persistent (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG) :
+    Persistent (memberInvX (GF := GF) X C dc g) := by
+  unfold memberInvX memberInvR; infer_instance
+
+/-- **The open's data** (`S.D0`): the abstract backend, `none` read as `∅` (the database the open creates). -/
+def btfD0 (d : DataAbs) : backend.Data := d.db.getD ∅
+
+/-- **The open's input** (`S.Fx`), at the data state `d`: the store, code's side at `first` (`dataCodeF`), nothing
+pending and the pre-image tie (no backend, or one before `wal.Create`'s: what the open may find, `bkPreImage`), and the
+open's rows `R` (a parameter until the first open lands). -/
+def btfFx (R : DataAbs → IProp GF) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) : IProp GF :=
+  iprop(isDataStore dc cl g γt ∗ dataCodeF dc g d ∗
+    ⌜d.pend = none ∧ (d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D)⌝ ∗ R d)
+
+/-- **`hPre`**: the pre-image at the open's input (`∅` at no backend, `bkPreImage`'s left arm). -/
+theorem btfFx_pre (R : DataAbs → IProp GF) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) :
+    btfFx R dc cl g γt d ⊢ ⌜bkImage.bkPreImage (btfD0 d)⌝ := by
+  unfold btfFx
+  iintro ⟨-, -, %h, -⟩
+  ipureintro
+  obtain ⟨-, h | ⟨D, hD, hp⟩⟩ := h
+  · simp only [btfD0, h, Option.getD_none]; exact .inl rfl
+  · simp only [btfD0, hD, Option.getD_some]; exact hp
+
+local instance : Inhabited WalFresh := ⟨.none⟩
+local instance : Inhabited DbFresh := ⟨.absent⟩
+
+instance walSaved_timeless' (γw : GName) (md : WalMeta) :
+    Timeless (Perennial.EtcdGrove.Robust.walSaved (GF := GF) γw md) := by
+  unfold Perennial.EtcdGrove.Robust.walSaved; infer_instance
+
+/-- The store's pending mark is one resource at every phase that is not pending. -/
+theorem compPendK_notPend_eq (γpn : GName) (k k' : WalFresh) (hk : ∀ md, k ≠ .pending md)
+    (hk' : ∀ md, k' ≠ .pending md) : compPendK (GF := GF) γpn k = compPendK γpn k' := by
+  cases k with
+  | pending md => exact absurd rfl (hk md)
+  | _ => cases k' with
+    | pending md => exact absurd rfl (hk' md)
+    | _ => rfl
+
+/-- `dataBody_absent`, keeping its resources. -/
+theorem dataBody_absent_keep (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph : Perennial.EtcdGrove.Robust.DataPh)
+    (b : DbFresh) (hdb : d.db = none) (hp : d.pend = none) :
+    dataBodyAt c cl g d ph ∗ dataFresh c.γf (1 : Qp).half b ⊢
+      (dataBodyAt c cl g d ph ∗ dataFresh c.γf (1 : Qp).half b) ∗ ⌜b = .absent⌝ :=
+  persistent_entails_left (dataBody_absent c cl g d ph b hdb hp)
+
+/-- **`wal.Discard`'s payload update after the removal** ((A)/(B)/(C), the borrowed form, mask-parametric): at no backend
+and nothing pending (the removal's post, `dataFirstLife_close`), the member's fact, the store, `notCrashed` and code's
+half of the data state (borrowed from `S.Fx` and given back) move the WAL store's payload from a blank WAL back to `.none`:
+the store's lifecycle half and the member's from `unsaved md` to `.none` (`walFresh_update`), the member's arm at the
+data rep's stage, which is `absent` (`dataBody_absent`), where `phaseOk .none .absent` holds. The generation's marks
+(`walUnbornG`, `compPendK`'s halves) do not move (`.none` and `.unsaved` are both not pending). Only the timeless parts
+of the member invariant's content are taken out of their later (no credit). -/
+theorem dataDiscardUpd (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (E : CoPset) (hmE : ↑memberN ⊆ E) (hdE : ↑dataN ⊆ E)
+    (hmd : ↑memberN ## (↑dataN : CoPset)) (hdb : d.db = none) (hp : d.pend = none) (md : WalMeta) :
+    memberInvX X C dc g ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ isDataStore dc cl g γt -∗
+      ghostVar g.γa (1 : Qp).half d -∗ X (.made md [] 0) ={E}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half d ∗ X .none := by
+  unfold memberInvX memberInvR compX
+  dsimp only
+  iintro ⟨%Cm, %id, %γwf, %γt', %hX, #Hmi⟩ Hnc #Hds Hγ HX
+  subst hX
+  unfold compWalLife compWalLifeU
+  icases HX with (⟨%k, %hk, Hwf, Hun, Hpk⟩ | ⟨%md', %hb, -, -⟩)
+  · obtain rfl : k = .unsaved md := by simp only [WalAbs.fresh?, Option.some.injEq] at hk; exact hk.symm
+    unfold isDataStore
+    icases Hds with ⟨#Hinv, -⟩
+    iinv Hinv with Hr Hclose
+    imod Hr
+    icases Hr with (Hr | ⟨Hcr, -⟩)
+    · iunfold dataRep at Hr
+      icases Hr with ⟨%d0, Hγ0, %ph, Hb⟩
+      icases ghostVar_agree g.γa _ _ _ _ $$ Hγ Hγ0 with %hd
+      subst hd
+      iinv Hmi with Hm Hcm
+      icases Hm with (⟨%k', %b, Hwm, Hdm, Hrest⟩ | ⟨%md2, Hs, -⟩ | ⟨Hcr, -⟩)
+      · imod Hwm
+        imod Hdm
+        icases dataBody_absent_keep dc cl g d ph b hdb hp $$ [Hb Hdm] with ⟨⟨Hb, Hdm⟩, %hab⟩
+        · isplitl [Hb]
+          · iexact Hb
+          · iexact Hdm
+        subst hab
+        imod Perennial.EtcdGrove.Robust.walFresh_update γwf _ _ .none $$ [Hwf Hwm] with ⟨Hwf, Hwm⟩
+        · isplitl [Hwf]
+          · iexact Hwf
+          · iexact Hwm
+        imod Hcm $$ [Hwm Hdm Hrest] with -
+        · inext
+          icases Hrest with ⟨-, -, Hu⟩
+          ileft
+          iexists WalFresh.none, DbFresh.absent
+          isplitl [Hwm]
+          · iexact Hwm
+          isplitl [Hdm]
+          · iexact Hdm
+          isplitr [Hu]
+          · ipureintro; simp [phaseOk]
+          isplitr [Hu]
+          · simp only [pendingCerts]; iempintro
+          · iexact Hu
+        imod Hclose $$ [Hγ0 Hb] with -
+        · inext
+          ileft
+          iunfold dataRep
+          iexists d
+          isplitl [Hγ0]
+          · iexact Hγ0
+          iexists ph
+          iexact Hb
+        imodintro
+        isplitl [Hnc]
+        · iexact Hnc
+        isplitl [Hγ]
+        · iexact Hγ
+        ileft
+        iexists WalFresh.none
+        isplitr
+        · ipureintro; rfl
+        isplitl [Hwf]
+        · iexact Hwf
+        isplitl [Hun]
+        · iexact Hun
+        rw [compPendK_notPend_eq g.γpn WalFresh.none (.unsaved md) (by intro _ h; cases h) (by intro _ h; cases h)]
+        iexact Hpk
+      · imod Hs
+        iexfalso
+        unfold Perennial.EtcdGrove.Robust.walFresh Perennial.EtcdGrove.Robust.walSaved
+        icases dghostVar_agree γwf _ _ _ _ $$ Hwf Hs with %h
+        cases h
+      · imod Hcr
+        iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+    · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  · iexfalso; ipureintro; simp [WalAbs.born] at hb
+
+/-- **`dataDiscardUpd` at `wal.Discard`'s commit mask** (B): `walAuMask \ ↑walStoreN`, given the member's and the
+data store's namespaces inside it. -/
+theorem dataDiscardUpd_disc (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (hmE : ↑memberN ⊆ WalFs.walAuMask \ ↑walStoreN)
+    (hdE : ↑dataN ⊆ WalFs.walAuMask \ ↑walStoreN)
+    (hmd : ↑memberN ## (↑dataN : CoPset)) (hdb : d.db = none) (hp : d.pend = none) (md : WalMeta) :
+    memberInvX X C dc g ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ isDataStore dc cl g γt -∗
+      ghostVar g.γa (1 : Qp).half d -∗ X (.made md [] 0) ={WalFs.walAuMask \ ↑walStoreN}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half d ∗ X .none :=
+  dataDiscardUpd X C dc cl g γt d _ hmE hdE hmd hdb hp md
+
+end defs
+
+end Robust
+end etcd_dist
+end EtcdGrove
+end Perennial
+
+end

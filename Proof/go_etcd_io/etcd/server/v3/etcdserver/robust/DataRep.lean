@@ -1145,6 +1145,49 @@ instance dataBodyAt_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataA
   haveI := fun b => dataFirstLife_timeless (GF := GF) cl g d b
   cases ph <;> simp only [dataBodyAt] <;> infer_instance
 
+/-- ((C), H7-d11 2026-12-09) **At no backend and nothing pending, the lifecycle is `absent`**: every sub-state but
+`first` ties a backend (`dataDbTie`, `ren`'s `d.db = some Dn`), and `first` at rest ties `absent` (`freshTie` at
+`db = none`; the removal window has its backend pending). With the body's half, a half of the lifecycle at `b` is at
+`absent`: what `wal.Discard`'s payload update reads after the removal (`dataDiscardUpd`). -/
+theorem dataBody_absent (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph : DataPh) (b : DbFresh)
+    (hdb : d.db = none) (hp : d.pend = none) :
+    dataBodyAt c cl g d ph ∗ dataFresh c.γf (1 : Qp).half b ⊢ ⌜b = .absent⌝ := by
+  cases ph with
+  | first =>
+    simp only [dataBodyAt]
+    iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %b0, -, Hfr, Hl, -⟩, Hf⟩
+    unfold dataFresh
+    icases dghostVar_agree c.γf _ _ _ _ $$ Hfr Hf with %he
+    simp only [Option.some.injEq] at he
+    subst he
+    unfold dataFirstLife
+    icases Hl with (⟨%hf, -⟩ | ⟨%D, %hw, -⟩)
+    · ipureintro
+      cases b0 with
+      | absent => rfl
+      | stage D => have := hf.1; simp [hdb] at this
+    · ipureintro; exfalso; rw [hw.2.1] at hp; cases hp
+  | opened =>
+    simp only [dataBodyAt]
+    iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b0, %x, %htie, -⟩, -⟩
+    ipureintro; exfalso; have := htie.1.1; rw [hdb] at this; cases this
+  | moved =>
+    simp only [dataBodyAt]
+    iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %J, %i0, %Dl, %Dc, %b0, %x, %htie, -⟩, -⟩
+    ipureintro; exfalso; have := htie.1.1; rw [hdb] at this; cases this
+  | run o =>
+    simp only [dataBodyAt]
+    iintro ⟨⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, -⟩, -⟩
+    ipureintro; exfalso; have := htie.1.1; rw [hdb] at this; cases this
+  | ropen γo =>
+    simp only [dataBodyAt]
+    iintro ⟨⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, -⟩, -⟩
+    ipureintro; exfalso; have := htie.1.1; rw [hdb] at this; cases this
+  | ren j =>
+    simp only [dataBodyAt]
+    iintro ⟨⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %htie, -⟩, -⟩
+    ipureintro; exfalso; have := htie.1; rw [hdb] at this; cases this
+
 end timeless
 
 /-! ## The store (P4) -/
