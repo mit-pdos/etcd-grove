@@ -28739,4 +28739,7 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `dataCarry`'s born arm carries `cl.KBc D D` at `d'.db = some D`; `dataBk_crash`, `dataCarry_born` and the run arm keep it.
 - **D3 (the closed backend's file form).** Defect: `dataBkClosed` held `fileHoldsMDur`, which the crash-mode `Open` cannot
   take (it takes `fileHoldsMDurC`/`S`). Change: `fileHoldsMDurS` (what the crash leaves and `Close` gives back).
+- **D6 (the abstract state is not observable).** Defect: `dataRep` was `∃ d ph, dataBodyAt …`, so no client update could
+  agree with the store's abstract state (the recovery's `db := snaps[j]` as an `osAUncX` step). Change: `DataG.γa`, a
+  `ghostVar γa ½ d` in `dataRep` (the client's half from `dataBoot_born`), and `dataStore_nest` (R1's nesting).
 - **Decision:** prototype on the scaffold branch for #92 M4 (lead, 2026-12-09).

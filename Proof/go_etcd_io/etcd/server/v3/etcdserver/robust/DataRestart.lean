@@ -98,7 +98,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
       iprop(dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv (L := atCtxD L) c.R ={E}=∗
       ∃ (γt : GName) (g : DataG),
-        isDataStore c cl g γt ∗ token γt ∗
+        isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d ∗
         dataPinNone (GName × Ino) g.γpk ∗ dataPinNone (Ino × backend.Data) g.γpr ∗
         dataBorn c.γf ∗ (∃ x : Nat, monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
         ([∗map] i ↦ _Ds ∈ d.snaps, snapSaved c.γd i))) := by
@@ -161,7 +161,9 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hpk
   imod token_alloc (GF := GF) with ⟨%γo, -⟩
   imod token_alloc (GF := GF) with ⟨%γt, Htt⟩
-  let g : DataG := ⟨γps, γpr, γpk, γo, γk', γdb⟩
+  imod ghostVar_alloc (GF := GF) d with ⟨%γa, Ha⟩
+  icases ghostVar_split_half γa (1 : Qp) d $$ Ha with ⟨Ha1, Ha2⟩
+  let g : DataG := ⟨γps, γpr, γpk, γo, γk', γdb, γa⟩
   -- the handles' registry
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hpr1 Hpk1] with #Hreg
   · inext
@@ -177,11 +179,13 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     · iunfold pinSlot; ileft; iunfold dataPinNone; iexact Hpk1
   -- the store
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Hx Hsp Hdn Hf HKB Hdb1 Hdb2 Htk HS] with #Hst
+    $$ [Hx Hsp Hdn Hf HKB Hdb1 Hdb2 Htk HS Ha1] with #Hst
   · inext
     ileft
     iunfold dataRep
-    iexists d, (.run false)
+    iexists d
+    isplitl [Ha1]; · iexact Ha1
+    iexists (.run false)
     simp only [dataBodyAt]
     iexists jd, J, i0, D, D, x
     isplitr
@@ -206,7 +210,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     ipureintro; exact hS
   imodintro
   iexists γt, g
-  iframe Htt Hborn Hsaved
+  iframe Htt Hborn Hsaved Ha2
   isplitr
   · iunfold isDataStore
     isplitr; · iexact Hst

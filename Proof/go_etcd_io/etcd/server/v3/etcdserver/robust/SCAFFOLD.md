@@ -622,3 +622,8 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
   gives back and the crash-mode `Open` takes; was `fileHoldsMDur`). The run arm's crash weakens it (`fileHoldsMDurS_dur`)
   before `fileHoldsMDurS_crash`; `dataBoot_born` builds it from `dataBkLeft` (`S`, or `C` by `fileHoldsMDurC_S`, the torn
   arm refuted by `D ≠ ∅`).
+- **D6, done.** `DataG.γa`: the store's abstract state in halves, as the WAL store's `γw`. `dataRep` is
+  `∃ d, ghostVar g.γa ½ d ∗ ∃ ph, dataBodyAt c cl g d ph` (timeless, `dataRep_timeless`; `DataAbs` countable). The client
+  holds the other half: `dataBoot_born` returns `ghostVar g.γa ½ d`. `dataStore_nest` (`walStore_nest`'s proof over
+  `isDataStore`): an `osAUncX` client update over `g.γa` nests in an `os` step's, R1's shape. The crash law is unchanged
+  (it takes the body).

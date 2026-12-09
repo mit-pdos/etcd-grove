@@ -28,6 +28,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.BootCrashSub
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirCrash
+public import Proof.os.SharedAuX
 
 @[expose] public section
 
@@ -207,6 +208,14 @@ theorem freshTie_sync {C : CoupleCtx} {d₂ : DataAbs} {D Dn : backend.Data} {k 
 
 end ties
 
+/-- (D6) The data directory's abstract state is countable (for the store's ghost variable `γa`). -/
+instance dataAbs_countable [GooseExts] : Pos.Countable DataAbs :=
+  .ofInjective (fun d => Pos.Countable.encode (d.db, d.pend, d.snaps))
+    (by
+      rintro ⟨_, _, _⟩ ⟨_, _, _⟩ h
+      have h := Pos.encode_inj h
+      simp_all)
+
 /-! ## The component's names and its client's parameters -/
 
 /-- **The names fixed for the component's life** (one per member, across generations: global ghost). -/
@@ -242,6 +251,9 @@ structure DataG where
   /-- (D2) the payload's pair `(Dl, Dc)`, half in the payload, half in the representation: per generation, as a crash
   carries neither half -/
   γdb : GName
+  /-- (D6, 2026-12-09) the store's abstract state `DataAbs`, half in the representation, half the client's (as the WAL
+  store's `γw`): what an `osAUncX` client update over the abstract state agrees with (`dataStore_nest`) -/
+  γa : GName
 
 /-- **The client's parameters** (the member's, opaque to the component): its payload on the backend's two data (T10's
 image facts, today's `srvKBF k`), timeless as `BMode.crash` needs; the received images' certificate (today's
@@ -532,9 +544,10 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
       dataBkRun c cl g o i0 Dl Dc ∗
       dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γdb (1 : Qp).half (Dl, Dc) ∗ dataSnapsB c g true d)
 
-/-- **The component's representation** (private): the body at some state and sub-state. -/
+/-- **The component's representation** (private): the abstract state's authoritative half (D6: the client holds the
+other, `walStore`'s shape) and the body at that state, at some sub-state. -/
 def dataRep (c : DataN) (cl : DataCl GF) (g : DataG) : IProp GF :=
-  iprop(∃ (d : DataAbs) (ph : DataPh), dataBodyAt c cl g d ph)
+  iprop(∃ d : DataAbs, ghostVar g.γa (1 : Qp).half d ∗ ∃ ph : DataPh, dataBodyAt c cl g d ph)
 
 end rows2
 
@@ -708,6 +721,74 @@ def isDataStore (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) : IProp G
 instance isDataStore_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) :
     Persistent (isDataStore (GF := GF) c cl g γt) := by
   unfold isDataStore; infer_instance
+
+instance dataRep_timeless (c : DataN) (cl : DataCl GF) (g : DataG) : Timeless (dataRep (GF := GF) c cl g) := by
+  unfold dataRep; infer_instance
+
+open Iris.ProgramLogic Iris.Std in
+/-- (D6, 2026-12-09) **Nesting at an `os` step** (`walStore_nest` for the data store, R1's shape): the store opened with
+the token the `os` step's opening lends, the client's update over the abstract state's half `g.γa` opened inside with
+the same token (returned at once), both closed at the step's abort or commit; the body at the client's states `wa x`
+(abort) and `wb x o` (commit) is what the `os` step's resources rebuild (`hRep`). -/
+theorem dataStore_nest {X Y A : Type} (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
+    (wa : X → DataAbs) (wb : X → A → DataAbs) (Qc : X → A → IProp GF) (Mc M : CoPset)
+    (αos : Y → IProp GF) (βos : Y → A → IProp GF)
+    (hNc : (↑dataN : CoPset) ⊆ M) (hMc : Mc ⊆ M \ ↑dataN)
+    (hRep : ∀ x, (∃ ph : DataPh, dataBodyAt (GF := GF) c cl g (wa x) ph) ⊢
+      ∃ y, αos y ∗ ((αos y -∗ ∃ ph : DataPh, dataBodyAt c cl g (wa x) ph) ∧
+        (∀ o, βos y o -∗ ∃ ph : DataPh, dataBodyAt c cl g (wb x o) ph))) :
+    ⊢ isDataStore c cl g γt -∗
+      osAUncX (L := hG.goose_localGS) (fun x => ghostVar g.γa (1 : Qp).half (wa x))
+        (fun x o => ghostVar g.γa (1 : Qp).half (wb x o)) Qc Mc -∗
+      osAUncX (L := hG.goose_localGS) αos βos (fun _ o => iprop(∃ x, Qc x o)) M := by
+  iintro #Hs Hc
+  iunfold isDataStore at Hs
+  icases Hs with ⟨#Hinv, -⟩
+  iapply osAUncX_coiter αos βos (fun _ o => iprop(∃ x, Qc x o))
+    (osAUncX (L := hG.goose_localGS) (fun x => ghostVar g.γa (1 : Qp).half (wa x))
+      (fun x o => ghostVar g.γa (1 : Qp).half (wb x o)) Qc Mc) M $$ [] Hc
+  iintro !> Hc
+  unfold osAUncXPre
+  iintro Hnc
+  imod inv_acc hNc $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (Hrep | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold dataRep at Hrep
+  icases Hrep with ⟨%c0, Hw, Hrep⟩
+  imod (fupd_mask_subseteq hMc) with Hmc
+  ihave Hacc := osAUncX_unfold _ _ _ Mc $$ Hc
+  unfold osAUncXPre
+  imod Hacc $$ Hnc with ⟨%x, Hα, Hnc, Hcl⟩
+  icases ghostVar_agree g.γa _ _ _ _ $$ Hα Hw with %hc
+  subst hc
+  icases hRep x $$ Hrep with ⟨%y, Hos, Hback⟩
+  imodintro
+  iexists y
+  iframe Hos Hnc
+  isplit
+  · iintro Hos
+    icases Hback with ⟨Hb, -⟩
+    ihave Hrep := Hb $$ Hos
+    icases Hcl with ⟨Hab, -⟩
+    imod Hab $$ Hα with Hc
+    imod Hmc with -
+    imod Hclose $$ [Hw Hrep] with -
+    · inext; ileft; iunfold dataRep; iexists (wa x); iframe Hw Hrep
+    imodintro
+    iexact Hc
+  · iintro %o Hβ
+    icases Hback with ⟨-, Hf⟩
+    ihave Hrep := Hf $$ %o Hβ
+    imod ghostVar_update_halves (wb x o) g.γa _ _ $$ Hα Hw with ⟨Hα, Hw⟩
+    icases Hcl with ⟨-, Hco⟩
+    imod Hco $$ %o Hα with HQ
+    imod Hmc with -
+    imod Hclose $$ [Hw Hrep] with -
+    · inext; ileft; iunfold dataRep; iexists (wb x o); iframe Hw Hrep
+    imodintro
+    iexists x
+    iexact HQ
 
 end store
 
