@@ -338,7 +338,137 @@ theorem srvKeepFirst_blankOffLend (γ : SrvRaft) (id : w64) (dd : GoString) (γd
   rw [← walLentI_toWalA (h1 := hL) hha]
   iexact Hli
 
+/-- (hNS H7, step 12's lend, composition draft §12.2) **The WAL row lent for `Create`'s rename where no Discard ran**
+(case (A): no WAL, `o = none`; case (C) with `Exist = false`: an unnamed blank, the view's `d.named = false`): at
+code's state `(i, o)` the row's `walNoSaveF0I`'s second arm (a named blank, `blank = true`) is refuted by `o`, so the
+row is at `blank = false` and is lent (`walRow_lend`), in a slot open before the backend's move. Code gets `γw`'s half
+at the lend, half of the token, the lend's invariant at its handle `kp.h` and half of `γs` at `(i, o)`. -/
+theorem srvKeepFirst_lendF0 (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+    (kr : SrvKeepKey GF) (γph γt : GName) (kp : SrvKN GF) (hkr : ∀ k, srvKPayEq k kp → ∀ ph, kr ph k)
+    (i : Nat) (o : Option WalDur) (ho : ∀ d, o = some d → d.named = false) (E : CoPset) (hE : ↑srvKeepN ⊆ E) :
+    ⊢ srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init Kb Kbc kr γph γt
+        hG.goose_localGS -∗
+      srvKeepPh γph (1 : Qp).half (.first false false false) -∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+      ghostVar kp.γw (1 : Qp).half (WalRowSt.own i o) ={E}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ srvKeepPh γph (1 : Qp).half (.first false false false) ∗
+      ∃ γl γs, ghostVar kp.γw (1 : Qp).half (WalRowSt.lent γl) ∗ dghostVar γl (DFrac.own (1 : Qp).half) () ∗
+        inv walLentN (walLentI kp.h γl γs) ∗ ghostVar γs (1 : Qp).half (i, o) := by
+  iintro #Hinv Hph Hnc Hw
+  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp hkr E hE
+    $$ Hinv Hph Hnc with ⟨Hnc, Hph, %h, %blank, %hh, Hrow, Hdk, Hcl⟩
+  obtain ⟨hha, -⟩ := hh
+  iunfold walNoSaveR at Hrow
+  simp only [Bool.false_and, Bool.false_eq_true, ite_false]
+  icases Hrow with ⟨Hdd, Hrow⟩
+  icases Hrow with (Hown | Hlent)
+  rotate_left
+  · icases Hlent with ⟨-, Hlent⟩
+    imod later_exists_except0 $$ Hlent with ⟨%γl, Hlent⟩
+    imod later_exists_except0 $$ Hlent with ⟨%γs, Hlent⟩
+    icases Hlent with ⟨-, >Hw1⟩
+    iexfalso
+    icases ghostVar_agree _ _ _ _ _ $$ Hw1 Hw with %Heq
+    cases Heq
+  imod later_exists_except0 $$ Hown with ⟨%i1, Hown⟩
+  imod later_exists_except0 $$ Hown with ⟨%o1, Hown⟩
+  icases Hown with ⟨Hf, >Hw1⟩
+  icases ghostVar_agree _ _ _ _ _ $$ Hw1 Hw with %Heq
+  cases Heq
+  ihave Hb : ▷ (⌜blank = false⌝ ∗ walLentCI h i o) $$ [Hf]
+  · inext
+    iunfold walNoSaveF0I at Hf
+    icases Hf with ⟨Hd, %hd, Hc, Harm⟩
+    isplitr [Hd Hc]
+    · icases Harm with (%ha | ⟨%ha, -⟩ | %ha)
+      · ipureintro; exact ha.2
+      · exfalso
+        obtain ⟨hs, -, hn⟩ := ha
+        obtain ⟨d, rfl⟩ := Option.isSome_iff_exists.1 hs
+        have h1 := hn d rfl
+        rw [ho d rfl] at h1
+        cases h1
+      · ipureintro; exact ha
+    iunfold walLentCI
+    iframe Hd Hc
+    ipureintro; exact hd
+  icases Hb with ⟨>%hb, >Hci⟩
+  subst hb
+  imod walRow_lend h kp.γw i o (E \ ↑srvKeepN) $$ Hci Hw1 Hw with ⟨%γl, %γs, HF, Hw1, Hw2, Ht, #Hli, Hs⟩
+  imod Hcl $$ %false [Hdd HF Hw1] Hdk with -
+  · inext
+    iunfold walNoSaveR
+    simp only [Bool.false_and, Bool.false_eq_true, ite_false]
+    iframe Hdd
+    iright
+    isplitr
+    · ipureintro; trivial
+    iexists γl, γs
+    iframe HF Hw1
+  imodintro
+  iframe Hnc Hph
+  iexists γl, γs
+  iframe Hw2 Ht Hs
+  rw [← walLentI_toWalA hha]
+  iexact Hli
+
 end au
+
+section step5
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+
+/-- (hNS H7, step 5, plan §2 row 5; G2) **`wal.Exist(cfg.WALDir())` on a first start, the slot read**: at the slot's
+WAL area `a` (`kp`'s) and code's state `(i, o)` of the WAL row (code's half of `γw`), `Exist`'s crash-aware update is
+the slot's (`bootFirstK_existAU`, committed unchanged); the answer `b` is tied to `o`: `false` only on `ExistFalseOk o`,
+and (G2) `false` on `o = none`, since the file system does not fail on the WAL directory (`FsNoErrAt a.dir`, from the
+area's I/O set: `a.cov`, `a.sat`, `a.satL`, the directory by path `hpath`, `a.fits`, as `bootFs.walExist_law_holds`).
+The area's pieces, the phase half and `γw`'s half come back. -/
+theorem bootFirstK_step5
+    (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
+      wal.Exist.spec (GF := GF) walCodec walSrvMr)
+    (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+    (kr : SrvKeepKey GF) (γph γt : GName) (kp : SrvKN GF) (hkr : ∀ k, srvKPayEq k kp → ∀ ph, kr ph k)
+    (a : WalA GF) (hka : kp.h.toWalA = a) (hin : WalFs.InArea a.r a.dir go!"wal") (hpath : a.Sio.path a.dir)
+    (qp : Qp) (i : Nat) (o : Option WalDur) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has
+         iprop(WalFs.walAreaOk (W := a.W) walCodec walSrvMr a.R a.jr a.r ∗ osPathS a.R a.r (DFrac.own qp) a.jr ∗
+          WalFs.walAreaRes (W := a.W) a.jr ∗ osCallPerm (callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok (W := a.W))) ∗
+        srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init Kb Kbc kr γph γt
+          hG.goose_localGS ∗
+        srvKeepPh γph (1 : Qp).half (.first false false false) ∗
+        ghostVar kp.γw (1 : Qp).half (WalRowSt.own i o) }}
+      (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #a.dir))
+    {{ (b : Bool), RET #b;
+        (letI := a.ext; letI := a.semOk; letI := a.has
+         iprop(osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes (W := a.W) a.jr ∗ osCallPerm (callKey a.R a.r) 1 ∗
+          WalFs.walUnlockedTok (W := a.W))) ∗
+        srvKeepPh γph (1 : Qp).half (.first false false false) ∗ ghostVar kp.γw (1 : Qp).half (WalRowSt.own i o) ∗
+        ⌜(b = false → wal.ExistFalseOk o) ∧ (o = none → b = false)⌝ }} := by
+  have hne : @Fs.FsNoErrAt a.ext a.dir :=
+    ⟨⟨a.Sio, a.cov, a.sat, a.satL, fun p hp => hp ▸ hpath⟩,
+      ⟨by have := a.fits.1; omega, a.fits.2⟩⟩
+  have hnm : NameOk go!"wal" := by unfold NameOk; decide
+  iintro %Φ ⟨#Hpkg, ⟨#Hok, Hp, Hres, Hperm, Hu⟩, #Hinv, Hph, Hw⟩ HΦ
+  ihave Hau := bootFirstK_existAU γ id dd γd Kb Kbc kr γph γt kp hkr a hka i o $$ Hinv Hph Hw
+  wp_apply (@hEx a.ext a.semOk a.has a.W a.R a.jr a.r a.dir go!"wal" qp
+      (fun o' => iprop(⌜o' = o⌝ ∗ srvKeepPh γph (1 : Qp).half (.first false false false) ∗
+        ghostVar kp.γw (1 : Qp).half (WalRowSt.own i o))) i hin hnm)
+    $$ [Hp Hres Hperm Hu Hau] as %b ⟨Hp, Hres, Hperm, Hu, %o', ⟨%ho, Hph, Hw⟩, %hf, %hn⟩
+  · iframe; iframe #
+  subst ho
+  iapply HΦ
+  iframe Hp Hres Hperm Hu Hph Hw
+  ipureintro
+  exact ⟨hf, fun h0 => hn h0 hne⟩
+
+end step5
 
 end EtcdGrove
 end Perennial
