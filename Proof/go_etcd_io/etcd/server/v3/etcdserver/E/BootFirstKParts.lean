@@ -15,6 +15,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeepCreateEnd
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapStorage
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Finalize
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DataHalves
 
 @[expose] public section
 
