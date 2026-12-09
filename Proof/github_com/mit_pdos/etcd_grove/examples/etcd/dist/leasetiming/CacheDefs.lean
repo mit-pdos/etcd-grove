@@ -67,6 +67,19 @@ theorem deadlineOk_reach {a : ClockAnchor} {d : time.Time} {X : Rat} {mono : w64
   unfold rho at h1 hX
   grind
 
+/-- **A granted deadline is covered by the grant's promise** (`get`'s acquisition): the deadline `guaranteed(t0, ttl)`,
+`ttl·777777000` ns past the anchor's reading on the clock, is reached by real time `τ0 + ttl·777777000/(1 − ρ)` at the
+clock's slowest, before the promise `promiseUntil τ0 ttl = τ0 + ttl·10⁹/(1 + ρ)` (`0.777777 ≤ 0.9/1.1`). -/
+theorem deadlineOk_grant {a : ClockAnchor} {d : time.Time} {ttl : w64} (hm : d.hasMono = true)
+    (hd : sint.Z d.ext' + sint.Z a.s - sint.Z a.mono = sint.Z ttl * 777777000) (ht : 0 ≤ sint.Z ttl) :
+    deadlineOk a d (etcd_dist.promiseUntil (a.τ : Rat) ttl) := by
+  refine ⟨hm, ?_⟩
+  rw [hd]
+  unfold etcd_dist.promiseUntil rho
+  have ht' : (0 : Rat) ≤ (sint.Z ttl : Rat) := by exact_mod_cast ht
+  push_cast
+  grind
+
 end pure
 
 section defs

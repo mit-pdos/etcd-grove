@@ -467,8 +467,10 @@ theorem ltOpsAt_one (sl : GoSlice) (v1 : go_etcd_io.etcd.client.v3.Op) (o1 : OpF
   · simp at Hv
 
 /-- **Two operations** (a `Then(op1, op2)`'s variadic slice). -/
-theorem ltOpsAt_two (sl : GoSlice) (v1 v2 : go_etcd_io.etcd.client.v3.Op) (o1 o2 : OpFull) :
-    sl ↦*□ [v1, v2] ∗ opFullAt (GF := GF) v1 o1 ∗ opFullAt v2 o2 ⊢ opsAt sl [o1, o2] := by
+theorem ltOpsAt_two (sl : GoSlice) (vs : List go_etcd_io.etcd.client.v3.Op) (v1 v2 : go_etcd_io.etcd.client.v3.Op)
+    (o1 o2 : OpFull) (hvs : vs = [v1, v2]) :
+    sl ↦*□ vs ∗ opFullAt (GF := GF) v1 o1 ∗ opFullAt v2 o2 ⊢ opsAt sl [o1, o2] := by
+  subst hvs
   iintro ⟨#Hsl, #H1, #H2⟩
   iunfold opsAt
   iexists [v1, v2]
