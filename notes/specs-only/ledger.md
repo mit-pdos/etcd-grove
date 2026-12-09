@@ -29099,3 +29099,18 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `.removing D` constructor of `DbFresh`, the unlink and the sync one lifecycle step with `phaseOk` at it): cleaner, no
   borrowed token, but `DbFresh`/`phaseOk` are in theorem A's cone (`Abs.lean`); listed in SCAFFOLD's "A-cone cleanup"
   (l2 e49b59b65f). Decision: W1 approved by the coordinator via the H7 lead (2026-12-09).
+
+- **2026-12-09, the floor before the birth: `x = 0` in the not-born forms (H7-d11, (iii), coordinator-accepted via the
+  H7 lead).** Spec: `dataBodyAt`'s `first`/`opened`/`moved` arms and `dataCarry`'s floor (`robust/DataRep.lean`).
+  Defect: W1's removal window has a crash outcome with no backend, where `dataCarry` needs `x ≤ cl.idx ∅`; `first` only
+  states `x ≤ cl.idx D` of the backends it can leave (`cl.idx` abstract), so the window's floor was not derivable.
+  Evidence: `logs/h7/d11/notpend.md`, "The floor at the window's db gone outcome under F12". Change: the not-born arms
+  carry `⌜x = 0⌝` and `dataCarry`'s floor gains `born = false → x = 0`; established at the first start's allocation
+  (`CompFirst.lean`, `mono_nat_own_alloc 0`), carried unchanged by the not-born crash. F12 (the first Ready's committed
+  entries applied, the backend committing index ≥ 1, before the first `Save` syncs) raises the BACKEND's index, not
+  `γix`: the floor says every backend a crash can leave has index ≥ `x`, which a higher backend index keeps, so `x = 0`
+  is compatible with F12. This is structural, not a convention: it is enforced by the not-born arms' `⌜x = 0⌝`, so any
+  raise of `γix` before the birth would have to re-prove those arms with `x > 0`, which fails. M5 must not raise `γix`
+  before the birth: it moves only in born-generation steps (the lower bounds' consumers, `dataBoot_born`'s export,
+  `bornCerts`' `snapOk` and an image's removal, are all born-side). No law consumes it (no witness row). Decision:
+  accepted by the coordinator via the H7 lead (2026-12-09).
