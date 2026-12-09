@@ -181,7 +181,7 @@ theorem recover_locks (γl : GName) (γr : LessorRdNames) (mt : w64) (x : w64 ×
     · iexists c; iframe Hrc Hrr
     isplitl [Hrem]
     · iexists _; iexact Hrem
-    iexists _, none; iframe Hexp; iapply leaseAnchor_none_intro
+    iexists none; iframe Hexp; iapply leaseAnchor_none_intro
   isplitl [HiS' Hsm']
   · iunfold leaseItemsOwn
     iexists sm, ∅

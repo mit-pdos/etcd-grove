@@ -2015,13 +2015,14 @@ def notifierAt (np : Loc) (q : Qp) : IProp GF :=
 its expiry): its `ID` and `ttl`
 (read-only once granted), its `revokec` (read-only), its `remainingTTL` and the lessor's half
 of `expiry`; its `expiryMu` guards the other half; (prove-ps2-renew, 2026-11-21) `revokec` a
-close-once channel (`revokeRecv`). -/
+close-once channel (`revokeRecv`). (#90 r31, the swap) Its expiry is `forever` (the zero `Time`, what
+`initAndRecover` writes): the lessor's time share records it at `forever`, which needs no history. -/
 def leaseMeta0 (id : w64) (l : Loc) (q : Qp) : IProp GF :=
   iprop(lsF go!"ID" l ↦□ id ∗ (∃ t : w64, lsF go!"ttl" l ↦□ t) ∗
     (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c) ∗
     (∃ r : w64, lsF go!"remainingTTL" l ↦{DFrac.own q} r) ∗
-    (∃ (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor),
-      lsF go!"expiry" l ↦{DFrac.own q.half} e ∗ leaseAnchor oa) ∗
+    (∃ oa : Option Clock.ClockAnchor,
+      lsF go!"expiry" l ↦{DFrac.own q.half} (zero_val _root_.Perennial.time.Time) ∗ leaseAnchor oa) ∗
     sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l))
 
 /-- **A live lease's state under the lessor `γl`'s `le.mu`** (`leaseMeta0`, the lease's own state, before the
@@ -2656,10 +2657,10 @@ theorem xe_record_all (γl : GName) (γt : LessorTimeNames) (M' : GMap w64 Loc) 
       rw [h2, hk] at h1
       simpa using h1
     iunfold leaseMeta0 at Hv
-    icases Hv with ⟨#HID, Ht, Hc, Hr, ⟨%e, %oa, He, Ha⟩, #Hg⟩
-    imod (ghost_map_insert (GF := GF) (γ := γt.xe) k (xv e) hk') $$ HX with ⟨HX, Hx⟩
+    icases Hv with ⟨#HID, Ht, Hc, Hr, ⟨%oa, He, Ha⟩, #Hg⟩
+    imod (ghost_map_insert (GF := GF) (γ := γt.xe) k (xv (zero_val _root_.Perennial.time.Time)) hk') $$ HX with ⟨HX, Hx⟩
     imodintro
-    iexists X'.insert k (xv e)
+    iexists X'.insert k (xv (zero_val _root_.Perennial.time.Time))
     iframe HX
     isplitr
     · ipureintro
@@ -2671,7 +2672,7 @@ theorem xe_record_all (γl : GName) (γt : LessorTimeNames) (M' : GMap w64 Loc) 
     iframe Hm
     iunfold leaseMeta
     iframe HID Ht Hc Hr Hg
-    iexists e, oa
+    iexists (zero_val _root_.Perennial.time.Time), oa
     iframe He Ha
     iunfold xexpFrag
     iexists γt; iframe Hp Hx

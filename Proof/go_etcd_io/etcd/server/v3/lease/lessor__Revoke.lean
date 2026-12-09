@@ -19,6 +19,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.SoleWriter
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LeaseItems
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BucketLemmas
 public import Batteries.Data.List.Perm
+public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeTie
 
 @[expose] public section
 
@@ -374,7 +375,7 @@ theorem lease.lessor.Revoke.wp_proof
       iunfold leaseMeta at Hml
       icases Hml with ⟨#HID, -, -, -, ⟨%e, %oa, -, -, Hxe⟩, -⟩
       -- (milestone 2d) the lease's record goes with it
-      imod (lessorTimeMu_delete (GF := GF) _ C4 dc id (xv e)) $$ [$Htm $Hxe] with Htm
+      imod (lessorTimeMuT_delete (GF := GF) _ C4 dc id (xv e)) $$ [$Htm $Hxe] with Htm
       iunfold lessorBeOn at Hbeon
       icombine Hbl Hbeon gives %Hbb
       subst Hbb

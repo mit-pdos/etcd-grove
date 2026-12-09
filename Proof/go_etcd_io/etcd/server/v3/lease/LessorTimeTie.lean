@@ -2887,6 +2887,138 @@ theorem lessorTimeMuT_sealP (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv
 
 end sealPost
 
+/-! ### The share at `NewLessor` (#90 r31, the swap): every recovered lease at `forever` -/
+
+section alloc
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
+
+/-- **The recovered leases' records, at `forever`, with their TTLs** (as `xe_record_all`; `leaseMeta0`'s expiry is
+the zero `Time`): each new record is `forever`, and the TTL map `T` holds each lease's `ttl`. -/
+theorem xe_record_allT (γl : GName) (γt : LessorTimeNames) (M' : GMap w64 Loc) :
+    ∀ X : GMap w64 (w64 × w64), (∀ id, (M'.lookup id).isSome → X.lookup id = none) →
+      lessorPinT (GF := GF) γl γt ∗ ghostMapAuth γt.xe 1 X ∗ ([∗map] id ↦ l ∈ M', leaseMeta0 id l 1) ⊢
+      |==> ∃ (X' : GMap w64 (w64 × w64)) (T : GMap w64 Int), ghostMapAuth γt.xe 1 X' ∗
+        ⌜∀ id, (X'.lookup id).isSome = ((X.lookup id).isSome || (M'.lookup id).isSome)⌝ ∗
+        ⌜∀ id v, X'.lookup id = some v → X.lookup id = some v ∨ v = xvForever⌝ ∗
+        xTtlTie M' T ∗ [∗map] id ↦ l ∈ M', leaseMeta γl id l 1 := by
+  induction M' using GMap.map_ind with
+  | h0 =>
+    intro X _
+    iintro ⟨-, HX, -⟩
+    imodintro
+    iexists X, ∅
+    iframe HX
+    isplitr
+    · ipureintro; intro id; simp
+    isplitr
+    · ipureintro; intro id v h; exact Or.inl h
+    isplitr
+    · iunfold xTtlTie; iapply BigSepM.bigSepM_empty.2; itrivial
+    · iapply BigSepM.bigSepM_empty.2; itrivial
+  | hins k v m hk ih =>
+    intro X hX
+    iintro ⟨#Hp, HX, Hm⟩
+    icases (BigSepM.bigSepM_insert (Φ := fun i x => leaseMeta0 (GF := GF) i x 1) hk).1 $$ Hm with ⟨Hv, Hm⟩
+    have hX' : ∀ id, (m.lookup id).isSome → X.lookup id = none := fun id h => by
+      apply hX id
+      by_cases hki : k = id
+      · subst hki; simp [GMap.lookup_insert]
+      · rw [GMap.lookup_insert_ne _ _ hki]; exact h
+    imod (ih X hX') $$ [HX Hm] with ⟨%X', %T, HX, %HX', %HXv, HT, Hm⟩
+    · iframe Hp HX Hm
+    have hk' : X'.lookup k = none := by
+      have h1 := HX' k
+      have h2 : X.lookup k = none := hX k (by simp [GMap.lookup_insert])
+      rw [h2, hk] at h1
+      simpa using h1
+    iunfold leaseMeta0 at Hv
+    icases Hv with ⟨#HID, ⟨%t, #Ht⟩, Hc, Hr, ⟨%oa, He, Ha⟩, #Hg⟩
+    imod (ghost_map_insert (GF := GF) (γ := γt.xe) k (xv (zero_val _root_.Perennial.time.Time)) hk') $$ HX
+      with ⟨HX, Hx⟩
+    ihave HT := xTtlTie_insert m T k v t hk $$ [$HT $Ht]
+    imodintro
+    iexists X'.insert k (xv (zero_val _root_.Perennial.time.Time)), T.insert k (sint.Z t)
+    iframe HX HT
+    isplitr
+    · ipureintro
+      intro id
+      by_cases hki : k = id
+      · subst hki; simp [GMap.lookup_insert]
+      · rw [GMap.lookup_insert_ne _ _ hki, GMap.lookup_insert_ne _ _ hki]; exact HX' id
+    isplitr
+    · ipureintro
+      intro id w hw
+      by_cases hki : k = id
+      · subst hki; rw [GMap.lookup_insert] at hw; simp at hw; exact Or.inr hw.symm
+      · rw [GMap.lookup_insert_ne _ _ hki] at hw; exact HXv id w hw
+    iapply (BigSepM.bigSepM_insert (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) hk).2
+    iframe Hm
+    iunfold leaseMeta
+    iframe HID Hc Hr Hg
+    isplitr
+    · iexists t; iexact Ht
+    iexists (zero_val _root_.Perennial.time.Time), oa
+    iframe He Ha
+    iunfold xexpFrag
+    iexists γt; iframe Hp Hx
+
+/-- **`NewLessor`'s time share** (`lessorTimeMu_alloc` with the ties): the epoch `0`, not primary (`demotec` nil, the
+epoch's primacy element persisted: `primTie`), no history, every recovered lease at `forever`, `startNano`'s value,
+the freeze's half at `none`, no start. -/
+theorem lessorTimeMuT_alloc (γl : GName) (γt : LessorTimeNames) (M' : GMap w64 Loc) (s : w64) :
+    lessorPinT (GF := GF) γl γt ∗ monoNatAuthOwn γt.ep (1 : Qp).half 0 ∗
+      ghostMapAuth γt.xe 1 (∅ : GMap w64 (w64 × w64)) ∗ ghostMapAuth γt.xh (1 : Qp).half (∅ : GMap w64 GName) ∗
+      ghostMapAuth γt.es (1 : Qp).half (∅ : GMap Nat (Rat × Int × Int)) ∗
+      ghostMapAuth γt.ee (1 : Qp).half ((∅ : GMap Nat Unit).insert 0 ()) ∗ (0 ↪[γt.ee]□ ()) ∗
+      dghostVar γt.fz (DFrac.own (1 : Qp).half) (none : Option w64) ∗
+      globalAddr _root_.Perennial.time.startNano ↦□ s ∗
+      ([∗map] id ↦ l ∈ M', leaseMeta0 id l 1) ⊢
+      |==> (lessorTimeMuT γl M' chan.nil 1 ∗ [∗map] id ↦ l ∈ M', leaseMeta γl id l 1) := by
+  iintro ⟨#Hp, Hep, HX, Hxh, Hes, Hee, #Hee0, Hfz, #Hs, Hnew⟩
+  imod (xe_record_allT γl γt M' ∅ (fun _ _ => rfl)) $$ [HX Hnew] with ⟨%X2, %T, HX, %HX2, %HXv, #HT, Hnew⟩
+  · iframe Hp HX Hnew
+  imodintro
+  iframe Hnew
+  iunfold lessorTimeMuT
+  iunfold lessorTimeMuX
+  iexists γt, 0, X2, ∅, s, T
+  iframe Hp Hep HX Hxh HT Hs Hfz
+  isplitr
+  · ipureintro; intro id; rw [HX2 id]; simp
+  isplitr
+  · iapply (BigSepM.bigSepM_empty (PROP := IProp GF)).2; itrivial
+  isplitr
+  · ipureintro; intro id v hv hne
+    rcases HXv id v hv with h | h
+    · simp at h
+    · exact absurd h hne
+  isplitr
+  · ipureintro; intro _ hdc; exact absurd rfl hdc
+  isplitr
+  · iapply primTie_nil_intro; iexact Hee0
+  iunfold epochEsMuW
+  iexists ∅
+  iframe Hes
+  isplitr
+  · ipureintro; intro k S hk; simp at hk
+  isplitr
+  · ipureintro; intro S hS; simp at hS
+  isplitl [Hee]
+  · iunfold epochEeMu
+    iexists (∅ : GMap Nat Unit).insert 0 ()
+    iframe Hee
+    ipureintro; intro k u hk
+    by_cases h0 : (0 : Nat) = k
+    · omega
+    · rw [GMap.lookup_insert_ne _ _ h0] at hk; simp at hk
+  iunfold epochStartedIf; ileft; ipureintro; intro h; exact h.2 rfl
+
+end alloc
+
 end lease
 end EtcdGrove
 end Perennial
