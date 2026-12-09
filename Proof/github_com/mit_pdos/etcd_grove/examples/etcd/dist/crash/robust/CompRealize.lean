@@ -352,7 +352,7 @@ def walRepCF (C : CoupleCtx) (b : DbFresh) (a : WalA GF) : WalAbs → IProp GF
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
           ⌜walNoSaveD d ∧ d.metadata = md⌝ ∗ (WalFs.walNamed a.dir i ∨ ⌜phaseOk C .none b⌝)) ∨
-        (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ walFilesH a ∗
+        (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗
           ⌜md = walMetaEnc id cid⌝)))
   | .made md (c :: H) m => walRepC a (.made md (c :: H) m)
 
@@ -360,8 +360,7 @@ def walRepCF (C : CoupleCtx) (b : DbFresh) (a : WalA GF) : WalAbs → IProp GF
 `b'` (the disjunct carries no `phaseOk`): `walFilesK_nil_crash`. -/
 theorem walRepCF_torn_crash (C : CoupleCtx) (b' : DbFresh) (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMeta) :
     (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
-      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝) ∗
-      walFilesH { a with W := W' } ⊢
+      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝) ⊢
       walRepCF C b' { a with W := W' } (.made md [] 0) := by
   iintro H
   ihave H := Perennial.EtcdGrove.Robust.walFilesK_nil_crash a W' md $$ H

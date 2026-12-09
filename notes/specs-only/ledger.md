@@ -29042,3 +29042,18 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     keeping the class; `mvcc.New`'s commits (`server.go:367`) come after `wal.Create` (`bootstrap.go:871`), where `γc`
     is shot.
   Decision: approved by the coordinator via the H7 lead (2026-12-09); owner of the law's discharge: M5.
+  - Amendment (2026-12-09, approved by the H7 lead): `walFilesH` moves from the store to code at area D. `walRepC`'s
+    `[]` arm 2 and `walRepCF`'s right disjunct drop it (`walFilesK … [] false ∗ ⌜md = …⌝`); `walAreaTornAK` gains
+    `walFilesH a`; `walRepC_ofK` exports it at `Hc = []` (`walHRest`), and `walBornC` carries it. Defect: `Exist`,
+    `Unsaved` and `Discard` need the lock token and the WAL directory's call permission in code's hands across a
+    non-atomic call, which the store's unpinned fresh arm cannot lend; the restart side gives them to code the same way
+    (`walClosedC_split`). Robust-only (`WalStoreCrash`, `WalBornCrash`, `CompRealize`); no law text changes; outside
+    theorem A's cone (importers checked).
+- **`walFreshPin`'s checked phase is two-way: checked or probed (#92 H7, H7-discard, 2026-12-09).** Spec: `walFreshPin`
+  at `b = true` (robust, `WalRestart.lean`). Defect: `Exist`, `Unsaved` and `Discard` fix the WAL's incarnation `ic`
+  up front, which code cannot name at the unpinned fresh arm (`walRWF … none`); and at a named blank WAL (`Exist`
+  `true`) the pinned checked content (`w = .none`) is false. Change: `walExistF`'s first step pins the store at the
+  incarnation `walRepC` holds, and `b = true` becomes **checked** (as before) or **probed**: `w = .made md [] 0` with
+  `walRepC`'s `[]` content at the pinned incarnation; `walFreshPin_rest` unchanged in statement; `wal.Create`'s rename
+  refutes probed by `γw`'s agreement with code's `.none`. `walRWF`'s signature unchanged. Robust-only; outside theorem
+  A's cone (20 importers of `WalRestart.lean`, all under `robust/`). Decision: approved by the H7 lead (2026-12-09).
