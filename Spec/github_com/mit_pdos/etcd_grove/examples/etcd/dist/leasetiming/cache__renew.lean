@@ -45,15 +45,15 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- See the file header. -/
 abbrev cache.renew.spec : Prop :=
-  ∀ [π : NetProtoGS] (c : Loc) (Γ : DistView) (x : Input),
+  ∀ [π : NetProtoGS] (γ : LtNames) (c : Loc) (Γ : DistView) (x : Input),
   Γ.kv.lm = .revocable →
   Γ.auth = false →
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming ∗
-      levelTok 0 ∗ cacheRes Γ c }}
+      levelTok 0 ∗ cacheRes γ Γ c }}
     (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache.ty
       @!! go!"renew")) (Val #x))
-  {{ (o : Output), RET #o; levelTok 0 ∗ cacheRes Γ c }}
+  {{ (o : Output), RET #o; levelTok 0 ∗ cacheRes γ Γ c }}
 
 end spec
 

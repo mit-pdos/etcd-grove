@@ -3,10 +3,10 @@
 `(*cache).release(in)` (`examples/etcd/dist/leasetiming`): the cache's Release, lease side. On the cache's resource
 (`cacheRes`), it drops the entry's ownership, then revokes its lease (`revoke.law`), handing the law the entry's revoke
 right; the resource is kept (the entry, no longer owned, holds no right). Its output is not constrained (the register
-model ignores a Release). The caller supplies the revocation's KV update for every lease, `□ kvAu1 Γ.kv (kvOpStep
-(.leaseRevoke L)) Q`: **blocked** (client KV updates unsatisfiable at auth off/`.revocable`, #90); it is to come from
-the workload's invariant's KV half (R2: the owner dropped ownership before its `Revoke`). The cluster is auth off, in
-the revocable lease mode, with distinct lessor names.
+model ignores a Release). The revocation's KV update comes from the nodes' invariant in `cacheRes` (ledger 2026-12-09,
+"lease-timing's tie records that ownership keys were created; the cache's resource holds R2's element"): the release
+first sets its R2 entry to `none` (`OwnOps.lean`, `ltOwn_release`), and builds from that `revoke.law`'s boxed update
+(`ltNode_revokeAu`). The cluster is auth off, in the revocable lease mode, with distinct lessor names.
 -/
 module
 
@@ -37,15 +37,15 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- See the file header. -/
 abbrev cache.release.spec : Prop :=
-  ∀ [π : NetProtoGS] (c : Loc) (Γ : DistView) (x : Input) (Q : w64 → KVState → IProp GF),
+  ∀ [π : NetProtoGS] (γ : LtNames) (c : Loc) (Γ : DistView) (x : Input),
   Γ.kv.lm = .revocable →
   Γ.auth = false →
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming ∗
-      levelTok 0 ∗ cacheRes Γ c ∗ □ (∀ L : w64, kvAu1 Γ.kv (kvOpStep (.leaseRevoke L)) (Q L)) }}
+      levelTok 0 ∗ cacheRes γ Γ c }}
     (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache.ty
       @!! go!"release")) (Val #x))
-  {{ (o : Output), RET #o; levelTok 0 ∗ cacheRes Γ c }}
+  {{ (o : Output), RET #o; levelTok 0 ∗ cacheRes γ Γ c }}
 
 end spec
 

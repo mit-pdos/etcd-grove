@@ -29817,3 +29817,29 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   scope). Same pre; strictly stronger post.
 - **Axioms.** None (the law stays a hypothesis of the workload's proofs).
 - **Decision.** approved, E #84 7550084672.
+
+## 2026-12-09: lease-timing's tie records that ownership keys were created; the cache's resource holds R2's element (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** (1) `ltTie` (`leasetiming/NodeInv.lean`) gains a third conjunct `ownCr σ`: every ownership key `k ++ "/own"`
+  present in the store has a create revision other than `0`. (2) `CacheDefs.lean`: `ownedRes γn Γ k L v d` holds
+  `revokeTok Γ L 0` (the ordinal is `0` at `.revocable`, ledger "`grantPromise.law` names ordinal `0`"; its `∃ g` is
+  dropped), R2's element `L ↪[γn.o] some (k, v)` (the entry's key and cached value), and the promise `validUntil Γ L 0 X`
+  with its anchor; `entryRes γn Γ k e` takes the entry's key; `cacheRes γ Γ c` holds `∃ γn, inv ltNodeN (ltNodeBody γ γn
+  Γ)` (the node's share opened once) beside the fields. (3) `cache.renew.spec`/`cache.release.spec` take `γ`
+  (`cacheRes γ Γ c`); `cache.release.spec` drops its caller's update `□ ∀ L, kvAu1 … (Q L)`: the release builds the update
+  `revoke.law` takes from the invariant in `cacheRes` (`OwnOps.lean`, `ltOwn_release`, `ltNode_revokeAu`).
+- **Defect.** (1) An acquisition's guard `CreateRevision(k/own) = 0` also holds for an ownership key present with create
+  revision `0`; the leased put then keeps that revision, so the new entry's ownership branch (`ownAt`: `k/own` created,
+  which the writers' guard needs to fail) could not be established. Real stores never hold such a key; the tie now says
+  so for ownership keys. (2) R2 (session 7) keeps the owned entries' elements with the owner; the cache's resource did not
+  hold them, nor the invariant they belong to, nor did `ownedRes` name ordinal `0`. (3) The caller's update in
+  `cache.release.spec` was the blocked placeholder of session 1 (no client KV update was satisfiable then); after R2 only
+  the owner can build it (from its released entry), so the caller cannot supply it.
+- **Evidence.** (1) `kvOpStep`'s txn arm and `putKv` (an existing key keeps its `createRev`); every put creates a key at
+  the next revision, which `kvRoom` keeps above `0`; the boot store is empty; the steps that keep `ownCr` are
+  `TieLemmas.lean`'s and `OwnOps.lean`'s `acq_commit`. (2) `notes/lease-timing-scw-proof.md`, Phase 5, "Session 7",
+  "Session 8". (3) `revoke.law` (`ClientLaws.lean`).
+- **Change.** As in Spec. No proof used the old forms (`cache.renew`/`cache.release` have no proofs yet; `CacheOp.spec`
+  does not mention `cacheRes`). `ltTie_txn_other` (unused) is removed; `ltTie_commit_other` takes `ownCr` of its result.
+- **Axioms.** None. **Decision.** Within coordinator-E's kind-11 permission (#90 7544910426 item 2): the workload's own
+  defs and specs, no `TopLevelRobustness` statement or axiom touched.

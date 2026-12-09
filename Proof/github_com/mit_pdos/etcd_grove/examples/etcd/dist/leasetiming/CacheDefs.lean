@@ -10,12 +10,14 @@ auth off/`.revocable` (#90)** and is not here.
   `t0` read: the boot's reading `(a.mono, a.τ)`, `startNano` `a.s`), no later on the clock than the clock can
   reach by real time `X` at its slowest rate: `a.τ + (d.ext + a.s − a.mono)/(1 − ρ) ≤ X`. Then a later reading
   `mono' < d.ext + a.s` at real time `τ'` has `τ' < X` (S3's pairwise drift between the anchor and that reading).
-- `ownedRes Γ L d`: an owned entry's lease side: for some grant `g` of `L` (the one the entry's acquisition got; the
-  Go entry does not record it), its revoke right, and a promise `validUntil Γ L g X` with an anchor and `deadlineOk`.
-  `validUntil`/`revokeTok` stay abstract.
-- `entryRes Γ e`: the entry `e` (a `*entry`) owned, and `ownedRes` when its `owned` is set.
-- `cacheRes Γ c`: the cache `c`'s fields (read-only), its map owned, every entry's `entryRes`, and the client: a lease
-  client of the cluster's endpoints (`leaseClientAtL … (fun _ => True)`).
+- `ownedRes γn Γ k L v d`: an owned entry's lease side (ledger 2026-12-09, "lease-timing's tie records that ownership
+  keys were created; the cache's resource holds R2's element"): the revoke right of `L`'s grant (ordinal `0` at
+  `.revocable`), R2's element `L ↪[γn.o] some (k, v)` (`NodeInv.lean`: the entry's key `k` and cached value `v`), and a
+  promise `validUntil Γ L 0 X` with an anchor and `deadlineOk`. `validUntil`/`revokeTok` stay abstract.
+- `entryRes γn Γ k e`: the entry `e` (a `*entry`) of key `k` owned, and `ownedRes` when its `owned` is set.
+- `cacheRes γ Γ c`: the nodes' invariant at some `γn` (the node's share `ltNodeShare γ Γ` opened once), the cache `c`'s
+  fields (read-only), its map owned, every entry's `entryRes`, and the client: a lease client of the cluster's endpoints
+  (`leaseClientAtL … (fun _ => True)`).
 
 Defs tier.
 -/
@@ -23,6 +25,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ClientLaws
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.NodeInv
 
 @[expose] public section
 
@@ -69,19 +72,22 @@ instance cacheAnchor_persistent (a : ClockAnchor) : Persistent (cacheAnchor (GF 
   unfold cacheAnchor; infer_instance
 
 /-- **An owned entry's lease side** (see the file header). -/
-def ownedRes (Γ : DistView) (L : w64) (d : time.Time) : IProp GF :=
-  iprop(∃ g : Nat, revokeTok Γ L g ∗ ∃ (X : Rat) (a : ClockAnchor), validUntil Γ L g X ∗ cacheAnchor a ∗
-    ⌜deadlineOk a d X⌝)
+def ownedRes (γn : LtNodeNames) (Γ : DistView) (k : GoString) (L : w64) (v : GoString) (d : time.Time) :
+    IProp GF :=
+  iprop(revokeTok Γ L 0 ∗ L ↪[γn.o] (some (k, v) : Option (GoString × GoString)) ∗
+    ∃ (X : Rat) (a : ClockAnchor), validUntil Γ L 0 X ∗ cacheAnchor a ∗ ⌜deadlineOk a d X⌝)
 
 /-- **The entry `e`, with its lease side when owned.** -/
-def entryRes (Γ : DistView) (e : Loc) : IProp GF :=
-  iprop(∃ v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.entry, e ↦ v ∗ if v.owned' then ownedRes Γ v.lease' v.deadline' else True)
+def entryRes (γn : LtNodeNames) (Γ : DistView) (k : GoString) (e : Loc) : IProp GF :=
+  iprop(∃ v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.entry, e ↦ v ∗
+    if v.owned' then ownedRes γn Γ k v.lease' v.val' v.deadline' else True)
 
 /-- **The cache machine's system `c`, lease side** (`tok sys`'s skeleton; see the file header). -/
-def cacheRes [π : NetProtoGS] (Γ : DistView) (c : Loc) : IProp GF :=
-  iprop(∃ (cli mref : Loc) (ents : GMap GoString Loc) (lp : Loc) (eps : List GoString) (V : WEnv GF),
+def cacheRes [π : NetProtoGS] (γ : LtNames) (Γ : DistView) (c : Loc) : IProp GF :=
+  iprop(∃ (γn : LtNodeNames) (cli mref : Loc) (ents : GMap GoString Loc) (lp : Loc) (eps : List GoString)
+    (V : WEnv GF), inv ltNodeN (ltNodeBody γ γn Γ) ∗
     structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache go!"cli" c ↦□ cli ∗ structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache go!"ents" c ↦□ mref ∗
-    mref ↦$ ents ∗ ([∗map] _k ↦ e ∈ ents, entryRes Γ e) ∗
+    mref ↦$ ents ∗ ([∗map] k ↦ e ∈ ents, entryRes γn Γ k e) ∗
     leaseClientAtL cli lp eps V Γ (fun _ => True))
 
 end defs
