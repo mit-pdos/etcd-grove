@@ -24,7 +24,7 @@ updates the cache's operations fire on the nodes' invariant:
 - `realTimeAuthK`, `ltNode_cachedRead`: the cached read, fired where the clock reads (`wp_clockNowAU`'s update, with the
   real time's authority): real time below the owner's promise `X` refutes the expiry branch, so the ownership branch
   gives the base's `k` = the cached value. Its caller needs the clock extension's authority at the KV names' clock
-  `Γ.kv.clk` (not yet a fact of the view) and a `time.Now` spec in that atomic form.
+  `Γ.kv.clk` (not yet a fact of the view); the atomic read is `Spec/time/NowAtomic.lean`'s (`Clock.readAU`).
 
 Defs tier.
 -/

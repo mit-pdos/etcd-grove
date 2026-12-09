@@ -462,3 +462,35 @@ Still to write, in this order:
 4. **The cached read.** The clock reads before the deadline (`deadlineOk`), so real time is below the cache's `X`, so
    `expiryEvK` is refuted (it gives `realTimeLbK X`), so `ownAt` holds and `st k = v`.
 5. **`renew`.** It changes only the cache's `X`.
+
+**Session 8 (2026-12-09): the cache's updates on R2, at the invariant.** All in the new defs module `OwnOps.lean`, built;
+no proof of a Go function yet. Ledger 2026-12-09, "lease-timing's tie records that ownership keys were created; the
+cache's resource holds R2's element".
+- **`ownCr` in the tie.** The acquisition's guard `CreateRevision(k/own) = 0` also holds for an `own/k` present with
+  create revision `0`, and the leased put keeps that revision, so its ownership branch (which asks `k/own` created)
+  could not be built. `ltTie` now says every ownership key present was created; every step keeps it (puts of register
+  keys touch no ownership key; revocations only delete; the acquisition's put creates `own/k` at `rev + 1 ≠ 0` by
+  `kvRoom`).
+- **Release and the owner's `Revoke`.** `ltOwn_release` sets the owner's entry to `none` (a fupd on the invariant) and
+  keeps `L ↪[γn.o]□ none`. From it, `ltNode_revokeAu` gives `□ kvAu1 Γ.kv (kvOpStep (.leaseRevoke L)) (fun _ => True)`
+  (`revoke.law`'s update): the tie by `ltTie_revoke`, the other entries by `ownAt_revoke_other`.
+- **Acquisition.** `ltNode_acqAu` is the `get` Txn's one-shot update: `If(CreateRevision(k/own) = 0).Then(Put(k/own, v0,
+  WithLease(L)), Get(k)).Else(Get(k))`. Its result is the Get's slot update at `kvVal σ k`, with output `acqOut` (Ev 2
+  or 3), and, when the guard held and `L` was live, the element `L ↪[γn.o] some (k, kvVal σ k)`. `ltOwn_claim` inserts
+  the entry with the cache's `grantedOnce`; `kvOpStep_acq` and `acq_commit` are the pure part. Its premises, which the
+  cache's proof must discharge: `L ≠ 0` (the grant's), and the guard's meaning (`txnOk` → `own/k` absent or uncreated).
+- **Owner's Put.** `ltNode_ownPutAu` is the Txn `If(LeaseValue(k/own) = L).Then(Put(k, v)).Else(Get(k/own))`. The owner
+  passes its element in and gets it back at `cond ok v vo`. Premise: `txnOk` → `own/k` present with lease `L`.
+- **Cached read.** `ltNode_cachedRead`: at real time `τ < X`, given `validUntilK Γ.kv L X` and the clock's authority at
+  the KV names' clock (`realTimeAuthK Γ.kv τ`), the expiry branch is refuted, so `st k = v` and the Get's slot update
+  fires at `cachedOut v`. **Open:** (i) `Γ.kv.clk` is not known to be the clock extension's `timeName`
+  (`InvRequest.lean`, `realTimeLbK`'s docstring: "§10"); a view fact, or the start allocating `γk.clk` as the
+  extension's, is needed. (ii) The cache's `time.Now()` must fire the update inside the reading: `Spec/time/NowAtomic.lean`
+  (the caller's `Clock.readAU`, with the real time's authority) is that spec.
+- **The cache's resource.** `ownedRes γn Γ k L v d` holds `revokeTok Γ L 0`, the element `L ↪[γn.o] some (k, v)`, and
+  `validUntil Γ L 0 X` with its anchor. `entryRes` takes the key, and `cacheRes γ Γ c` holds `∃ γn, inv ltNodeN
+  (ltNodeBody γ γn Γ)`. `cache.release.spec` no longer takes a caller's update.
+
+Next: specs and proofs of `(*cache).get`/`put` (none exist; `get`'s Txn model as `WriterOp`'s `wTxn`, with
+`OpPut(own, "", WithLease(L))` and `OpGet(k)`), `renew`, `release`, then `CacheOp.wp_proof`, NodeMain's kind-11 arm,
+`Node.spec`'s `sorry`, and the Link. The cached read waits on (i).
