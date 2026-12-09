@@ -16,6 +16,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeepCreateEnd
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapStorage
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Finalize
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DataHalves
+public import GooseLang.Ext.Fs.TreeSharedRoots
 
 @[expose] public section
 
@@ -168,6 +169,41 @@ theorem bootFirstK_step15_wal (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
   iexists 1
   rw [Hha]
   iexact Hheld
+
+/-- (hNS H7, N4 T4 rev. 3, 2026-12-09) **`dataAreaLeftK` at the WAL area's roots and instances**: the data
+directory's leftovers (`BootLeftS.lean`'s `dataAreaLeftK`, whose instances and roots are its own) at `a`'s. -/
+def dataAreaLeftKA (a : WalA GF) (d : GoString) (blank : Bool) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iprop(∃ (j : Fs.Ino) (h : Fs.NamesH), ⌜cleanAbsPath d ∧ d.length < 4096⌝ ∗
+    Fs.osInv ∗ Fs.osSharedInv a.R ∗ Fs.osAboveInv ∗ Fs.osPathS a.R d (DFrac.own 1) j ∗
+    Fs.osCallPerm (Fs.callKey a.R d) 1 ∗ Fs.osNames j (.except []) (DFrac.own (1 : Qp).half) h ∗ dataLeftK h blank)
+
+/-- (hNS H7, N4 T4 rev. 3, 2026-12-09; `srvKeepFirst_flipE`'s path input) **The data directory's leftovers at the WAL
+area's roots**, at the step of any expression that is not a value: `dataAreaLeftK`'s instances are the program's
+(`HasExt.sem_eq`, as are `a`'s) and its roots `a.R`'s (`Fs.wp_osSharedAgree`, against the area's `osSharedInv a.R`,
+`walAreaOk`'s in each arm of `wal.bootResLeftKA`). -/
+theorem wp_dataAreaLeftK_atArea (a : WalA GF) (d : GoString) (blank : Bool) (e : Expr) (he : toVal e = none)
+    (s : Stuckness) (E : CoPset) (hE : ↑Fs.osShN ⊆ E) (Φ : val → IProp GF) :
+    ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; Fs.osSharedInv a.R) -∗ dataAreaLeftK d blank -∗
+      (dataAreaLeftKA a d blank -∗ WP e @ s; E {{ Φ }}) -∗ WP e @ s; E {{ Φ }} := by
+  have hamb := (‹HasExt fsExt›).sem_eq
+  obtain ⟨ext, semOk, has, Wg, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩ := a
+  have hS := hamb.symm.trans has.sem_eq
+  subst hS
+  iintro #Hsh Hd HΦ
+  iunfold dataAreaLeftK at Hd
+  icases Hd with ⟨%S, %ok, %has', %R', %j, %h, %hp, Hd⟩
+  have hS' := hamb.symm.trans has'.sem_eq
+  subst hS'
+  icases Hd with ⟨Hi, #Hsh', Ha, Hp, Hc, Hn, Hl⟩
+  iapply Fs.wp_osSharedAgree (L := hG.goose_localGS) R R' e he hE Φ $$ Hsh Hsh'
+  iintro %hR
+  subst hR
+  iapply HΦ
+  iunfold dataAreaLeftKA
+  iexists j, h
+  iframe Hi Hsh Ha Hp Hc Hn Hl
+  ipureintro; exact hp
 
 end parts
 
