@@ -28867,3 +28867,41 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   directory's invariant is allocated (`dataSnapsB … true` pins it, and `bodyG`/`snapDirInvK` hold `ghostMapAuth γd 1 E`),
   which is already before birth (`.opened`; `.first` once `member/snap` is made). No proved step takes the authority
   yet (no lemma moves `false` to `true`); the shape of `compX.unborn` after it is open (SCAFFOLD, "item (5)").
+
+### 2026-12-09 #92 H7-restcrash: `compLeftRows`' call permission at a crash-made disk with `member/snap` ((α), robust scaffold)
+- **Spec:** `compLeftRows` (`CompRealize.lean`, `compDiskF`'s crash-made leftovers), as extended the same day with the data
+  directory's `osPathS a.R dd 1 jd ∗ osCallPerm (callKey a.R dd) 1` (H7 lead's ruling, `dataBootF` one form for both disks).
+- **Defect:** at a crash-made fresh disk whose `member/snap` exists, `dataIdleFresh`'s third arm (`dataMemberIdle`) already
+  holds the shares of that key's call permission: `dd` is a root, so `callKey c.R (snapDirOf dd) = callKey c.R dd`, and
+  `dataSnapOpen` splits the new generation's whole permission between `dataSnapCall` and the share inside
+  `snapCrash.snapDirRaw`. `compLeftRows` cannot also hold the whole permission (fractions above 1).
+- **Evidence:** `DataCrash.dataSnapOpen` (the split, `osCallPerm_split` at `½ + ½`); `DataRep.dataSnapCall`'s docstring;
+  the first start never meets it (its data directory is empty, `I_comp_first`).
+- **Change ((α), coordinator-approved 2026-12-09):** the permission in `compLeftRows` becomes
+  `osCallPerm (callKey a.R dd) 1 ∨ ∃ js, osSpineDur jd [member, snap] js`: whole when `member/snap` is absent; otherwise the
+  durable spine as the persistent witness that the data directory is in `dataIdleFresh`'s third arm, where `dataBootF`
+  reassembles the permission from `dataSnapCall` and `snapDirRaw` (the spine refutes the other two arms, whose claims
+  have `member` or `member/snap` absent). `compFirstRows` is unchanged (left disjunct); `compLeft_split` outputs the same
+  disjunction.
+- **Decision:** approved by the coordinator through the H7 lead (2026-12-09); implemented by H7-restcrash.
+
+### 2026-12-09 #92 H7-walarm: `wal.Discard.spec` without the clean premise (the fresh arm's probes)
+- **Spec:** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean`).
+- **Defect:** the pre takes `walCleanI dir ic` (persistent), and `AU₁`'s post gives `walCleanI dir (ic + 1)`. A WAL whose
+  first `Save` was written but not synced (the lifecycle pending), crashed to the empty prefix, is unsaved
+  (`walAbsCrash_pending`'s left disjunct) with a torn record's bytes in its files: not clean (the torn authority's clean
+  entry needs a zeroed layout, `walDiskAt_crash_clean_keep0`'s `d.H = []`). `bootstrap` (`bootstrap.go:76-101` at the
+  pin) calls `wal.Unsaved` on it, which may answer `(true, nil)` (the reader accepts `io.ErrUnexpectedEOF`; `Unsaved.spec`
+  allows `true` on any blank history, and the kept history is empty), then `removeBackendDurably` and `wal.Discard`.
+  No caller can give the premise there, so `Discard` has no spec for a reachable Go call.
+- **Evidence:** in `Discard`'s proof the clean token is used only to mint `walCleanI dir (ic + 1)` for `AU₁`'s post (`discAU`,
+  `walTailsRes_cleanLook`/`walTailsRes_mintClean`, hNS H7 F2); the rename does not use it. The A-cone check (walarm
+  2026-12-09, at l2 474b20e563): `wal.Discard.spec` is used only by its proof and `wal.wp_Discard` (wal `Link`); no other
+  spec, law, axiom or `interface/` file mentions it.
+- **Proposed change (coordinator's form, one canonical spec, no mode flag):** drop the premise `walCleanI dir ic`; in
+  `AU₁`'s post replace `walCleanI dir (ic + 1)` by `□ (walCleanI dir ic -∗ walCleanI dir (ic + 1))` (a clean caller applies
+  it, a dirty one ignores it). Fallback, only if the wand cannot be proved (the mint needing the clean layout during the
+  AU, not at its end): a `cl : Bool` flag, with the reason recorded here.
+- **Decision:** approved by the coordinator via the H7 lead (2026-12-09), no E review given the A-cone check; the store
+  side loosens `walRepC .none`'s `some` arm to "clean, or unnamed" with its crash proved, and the dirty unnamed WAL gets a
+  witness row (producer: `Discard`'s rename at the located-unsaved phase without clean, reached from the pending crash).

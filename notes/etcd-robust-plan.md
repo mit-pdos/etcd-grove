@@ -513,6 +513,13 @@ Sizes are rough (lines of Lean, mostly moved or adapted), for one lead with help
   commit/`removeBackendDurably` over `dataAbs`. `bootstrapSnapshot`'s `.lent` proof and the
   `RemoveMatchFile` variant (the coordinator's item (1)) are done here, privately.
 - *Check:* as M1, for inodes, `DirCl`, name histories, `γk`, `γo`.
+- *Gap found 2026-12-09 (H7/n2os, coordinator ruling): the run-time reopen.* A running member's data store
+  needs a phase for a live snapshot install: `applySnapshot` renames the received `.snap.db` over `db`, opens the
+  new backend, and the stale backend's `Close` commits after the rename (`srvICF`'s retired arm,
+  `crash/KBStep.lean:66-69`). Its crash cases: after the rename, before the old `Close`; after the old `Close`.
+  D12′'s "one `γdb` per generation" covers only bootstrap recovery until this lands; the take-back of the stale
+  payload is expected to be D12′'s `cmtKc_take` applied in the run phase. Sketch first (Go order at the pin,
+  phases, crash cases), then the coordinator.
 
 **M3. First closed result: `etcd_bootonly_robust` (1 week after M1+M2).**
 - A one-member machine whose program is `NewServer(cfg)` and return (a ten-line Go example,

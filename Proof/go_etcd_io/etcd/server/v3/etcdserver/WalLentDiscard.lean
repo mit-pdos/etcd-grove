@@ -6,7 +6,8 @@ Bootstrap's first-start branch lends the WAL row once while the slot's `e` is fa
 (`notes/n3/h7-composition-plan.md` §2.2, "one lend"), and serves `wal.Discard.spec`'s two updates from the lend
 invariant alone, without opening the keep slot:
 * `AU₁` (plain): the content from `(ic, some d)` to `(ic+1, some {d with named := false})`, the clean fact at
-  `ic+1` from the update's post (F2′, coordinator-E #84 7544113385);
+  `ic+1` from the update's post's wand applied to the content's clean fact at `ic` (F2′, coordinator-E #84
+  7544113385; ledger 2026-12-09 #92 H7-walarm);
 * `AU₂` (crash-aware): the content to `(ic+2, none)`.
 
 Code's half of the lend's state ghost `γs` follows the content, so that the cancel at the next slot opening finds
@@ -48,7 +49,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- (hNS H7, step 8) **`wal.Discard`'s first update from the lend**: with code's half of the token and of the
 state ghost at `(ic, some d0)`, the plain update renaming the WAL away; its commit leaves the lend at
-`(ic+1, some {d0 with named := false})`, clean by the update's post (F2′), and gives code's halves back at that
+`(ic+1, some {d0 with named := false})`, clean by the update's post's wand on the content's clean fact (F2′), and gives code's halves back at that
 state. -/
 theorem walLent_discAU₁ (h : WalH GF) (γl γs : GName) (ic : Nat) (d0 : WalDur) :
     (letI := h.ext; letI := h.semOk; letI := h.has
@@ -56,7 +57,7 @@ theorem walLent_discAU₁ (h : WalH GF) (γl γs : GName) (ic : Nat) (d0 : WalDu
       ghostVar γs (1 : Qp).half (ic, some d0) -∗
       AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir ic d }> @ WalFs.walAuMask, ∅
         <{ WalFs.walDiskAtI (W := h.W) h.dir (ic + 1) { d with named := false } ∗
-            WalFs.walCleanI (W := h.W) h.dir (ic + 1),
+            □ (WalFs.walCleanI (W := h.W) h.dir ic -∗ WalFs.walCleanI (W := h.W) h.dir (ic + 1)),
           COMM dghostVar γl (DFrac.own (1 : Qp).half) () ∗
             ghostVar γs (1 : Qp).half (ic + 1, some { d with named := false }) }>) := by
   letI := h.ext; letI := h.semOk; letI := h.has
@@ -86,7 +87,10 @@ theorem walLent_discAU₁ (h : WalH GF) (γl γs : GName) (ic : Nat) (d0 : WalDu
       ipureintro; exact hd
     imodintro
     iframe Ht Hs2
-  · iintro ⟨Hd, #Hcln1⟩
+  · iintro ⟨Hd, #Hw⟩
+    icases Hcln with (%e | #Hc0)
+    · cases e
+    ihave #Hcln1 := Hw $$ Hc0
     imod Hclose with -
     imod ghostVar_update_halves (GF := GF) (ic + 1, some { d0 with named := false }) γs _ _ $$ Hs1 Hs2
       with ⟨Hs1, Hs2⟩

@@ -9,7 +9,8 @@
 * `RemoveAll`'s error: nothing done, `dir.tmp` merged back (`discard_abortTmp`, as `Create`'s
   `create_abortTmp` with the merge's witness `b`: `nm` is registered, not in the area claim);
 * **U'** (`walInv_discardU`), the cleanup's pin (`walInv_pinClean`), **R** (`discAU`, `os.Rename.specDirSnc`:
-  `AU₁` at the rename's commit, given `walCleanI dir (ic + 1)` minted there, hNS H7 F2; the rename cannot fail under `FsNoErrOn`);
+  `AU₁` at the rename's commit, its post's wand `□ (walCleanI dir ic -∗ walCleanI dir (ic + 1))` from the bump's
+  record of the retired incarnation, hNS H7 F2, ledger 2026-12-09 #92 H7-walarm; the rename cannot fail under `FsNoErrOn`);
 * the parent's fsync (`syncDir`): its error leaves `AU₂` and `AU₁`'s result with the caller (N8 rev. 9: `AU₂` given `Q₁`); its `nil` gives `osCommitLb` past
   the rename, **S** (`walInv_discardS`: `AU₂`) and the area back (`walInv_discardBack`).
 Lean-first.
@@ -125,7 +126,7 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     wal.Discard.spec (GF := GF) Mr := by
   classical
   intro lg R jr r dir nm qp ic Q₁ Q₂ hin hnmO hdl _hr hnoerr
-  wp_start as ⟨#Hzap, #Hok, #Hdd, Hp, Hres, Hperm, Hu, #Hcln, Hau1, Hau2⟩
+  wp_start as ⟨#Hzap, #Hok, #Hdd, Hp, Hres, Hperm, Hu, Hau1, Hau2⟩
   ihave #Hdeps := isPkgInit_unfold_deps pkg_id.go_etcd_io.etcd.server.v3.storage.wal $$ Hpkg
   isimp only [isPkgInitDeps] at Hdeps
   icases Hdeps with ⟨#Hbin, #Herrs, #Hfmt, -, -, #Hsync, #Hproto, #Hfu, -, -, -, -, #Hos, #Htime, -, #Hfp, #Hzp, -, -, -, -, -, -, -⟩
@@ -203,7 +204,7 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     iintro Hnc
     imod walInv_discardU walCodec Mr R jr r (child r nm) nm (tmpName nm) Wn hT1 ic
       (fun d => iprop(walDiskAtI (W := W) (child r nm) (ic + 1) { d with named := false } ∗
-        walCleanI (W := W) (child r nm) (ic + 1))) Q₁ hin htn
+        □ (walCleanI (W := W) (child r nm) ic -∗ walCleanI (W := W) (child r nm) (ic + 1)))) Q₁ hin htn
       $$ Hinv Hsi Hnc Hau1 Hu Hsf Ht
       with ⟨Hnc, Hau1, %hC, %J, Hu, Hnf, Hsf, HC, %hU⟩
     obtain ⟨hnmW, hCt, hJ⟩ := hU
@@ -216,7 +217,7 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
       $$ Hinv Hsi Hnc Hu HC with ⟨Hnc, Hpin, HC⟩
     imod osNames_next R jr _ _ _ CoPset.subseteq_top $$ Hsi HC with ⟨HC, #HlbC⟩
     ihave HA := discAU walCodec Mr R jr r (child r nm) nm (tmpName nm) (.only [nm, tmpName nm]) hC J
-      hC.next ic Q₁ hin hne hN1 hN2 hJ ht0 (Nat.le_refl _) htn (tmpName_areaSlot hnm) $$ Hinv Hcln [Hpin Hau1]
+      hC.next ic Q₁ hin hne hN1 hN2 hJ ht0 (Nat.le_refl _) htn (tmpName_areaSlot hnm) $$ Hinv [Hpin Hau1]
     · unfold discP; iframe
     iframe Hnc
     imodintro
