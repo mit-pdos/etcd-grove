@@ -30948,3 +30948,277 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
   left at its known errors.
 - **Decision:** decided (#90, the coordinator's r47 brief: the claim parameter of `E.LE`, the no-wrap from the applied
   index).
+
+## 2026-12-09: lease-timing's kind 11 gets its shares; `RunLeaseTiming.spec` retired for `specSvc` (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `wlShare`/`wlNodeShare` (kind 11, `client/Shares.lean`), `wlNodeShare_other` (premise `kind ≠ 11`),
+  `wlShare_leaseTiming` (its right side), `wlPure` (a kind-11 conjunct), `MainReady.wp_proof`'s callees (`hLT :
+  RunLeaseTiming.spec` → `RunLeaseTiming.specSvc`, and `Do.spec_svc` at leasetiming's `Input`/`Output`); the interim
+  `RunLeaseTiming.spec` (`Spec/.../dist/client/RunLeaseTiming.lean`) and its `sorry` proof removed.
+- **Defect.** The interim spec takes no share and its proof is `sorry`; the start gave kind 11 `True`.
+- **Evidence.** `ltDo_law` (`leasetiming/LtInv.lean`) proves `specSvc`'s premise `ltDo.law` at the slot update
+  `ltUpd γ kvEop`, from `Do.spec_svc`; `lt_start` (`leasetiming/StartDefs.lean`) gives the orchestrator's share and
+  the nodes' `svcAddr`s at one view.
+- **Change.** `wlShare` kind 11 := `∃ γ, ltOrchShare (fun _ => ltUpd γ kvEop) (fun _ => ltCtx γ ∗ ltLib γ ltInit) eps
+  ns w.ops`; `wlNodeShare` kind 11 := `∃ γ, ltNodePreG (fun _ => ltUpd γ kvEop) addr (rotateL eps c)` (the node's
+  `Node.spec` stays the interim one: its proof needs the base's other half, `lt_alloc`'s third conjunct, which the start
+  drops until the node is written); `wlPure` gains `w.kind = 11 → 0 ≤ ops ∧ goNodeCount * ops < 2^60` (from
+  `BoundsOk`'s `(c + w) * o < 2^60`); class T's start allocates the invariant (`lt_alloc`) and runs `lt_start` at
+  `c.view` (`ltViewOk`: auth off, `lmOf d = .revocable` with a kind-11 workload and no kind 8, `ls` injective,
+  `EtcdError` an `As` target); `MainReady`'s kind-11 arm applies `specSvc` with `ltDo_law`.
+- **Axioms.** None. **Decision.** Coordinator-E, #84 7544910426 item 2 (no ruling needed unless a
+  `TopLevelRobustness` statement or an axiom fingerprint moves).
+
+## 2026-12-09: lease-timing's nodes get the base's other half: the node invariant `ltNodeShare` in kind 11's node share, the slot update at `ltEop` (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `ltNodePre`/`ltNodePreG` (`leasetiming/NodeDefs.lean`, `StartDefs.lean`: a parameter `N : DistView → IProp`,
+  the node's persistent share at the view, `∗ N Γ`), `Node.specSvc upd N`, `CacheOp.spec upd N`, `WriterOp.spec upd N`
+  (premise `N Γ`); `wlShare`/`wlNodeShare` kind 11 (`client/Shares.lean`: the slot update `ltUpd γ ltEop`, was
+  `ltUpd γ kvEop`; the node's `N := ltNodeShare γ`), `wlShare_leaseTiming`, `wlNodeShare_leaseTiming`,
+  `lintestN_ltEop` (the set `ltEop ∪ ltN`); new defs `leasetiming/NodeInv.lean` (`ltNodeN`, `ltEop`, `ltNodeShare`,
+  `ltNodeShare_alloc`).
+- **Defect.** Class T's start dropped the base's nodes' half (`lt_alloc`'s third conjunct), so no node could fire
+  the slot update `ltUpd` (`ltLin`'s atomic update is over `ltBase`, whose other half is the orchestrator's `ltCtx`):
+  `CacheOp`/`WriterOp` were unprovable at any `upd` the start gives. And the node's firing happens inside the KV's
+  atomic update (mask `(⊤ ∖ srvRaftN) ∖ kvN`), with its own invariant open: `ltUpd`'s mask must leave that invariant
+  out too (`kvEop` did not).
+- **Evidence.** `ltLin`'s definition (`LtInv.lean`); `txn.Commit.spec`'s update masks (`Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`).
+- **Change.** `ltNodeShare γ Γ := ∃ γn, inv ltNodeN (ltNodeBody γ γn Γ)` (persistent): the clients' KV half
+  `etcdKV Γ.kv σ` (whole, as `kvHalfInv`'s: no other workload of a T deployment writes the KV) and the base's other half
+  `ltBase γ st`, tied (`ltTie σ st`: every register key's value in `σ` is the base's, with no lease); the node-side
+  ownership ghost (R2) is to be added inside `ltNodeBody` (the share's statement does not change). Class T's start
+  allocates it from the start's `etcdKV` at the boot state (`σ.kvs = []`) and `lt_alloc`'s base half
+  (`ltNodeShare_alloc`), at `c.view`. `ltEop := ↑srvRaftN ∪ ↑kvN ∪ ↑ltNodeN`; `ltN` and lintest's namespace are apart
+  from it (`ltN_ltEop`, `lintestN_ltEop`).
+- **Axioms.** None. **Decision.** Coordinator-E, #90 7544910426 item 2 (the kind-11 wiring; no ruling needed unless a
+  `TopLevelRobustness` statement or an axiom fingerprint moves).
+
+## 2026-12-09: lease-timing's slot update carries its key: `ltUpd` gives `i.Key' ∈ ltRegKeys` (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `ltUpd` (`leasetiming/LtInv.lean`, the nodes' service's slot update, kind 11's `upd`), `lt_choice` (premise
+  `hkey`), `ltDo_law` (premise `hks : ∀ k ∈ ks, k ∈ ltRegKeys`; `MainReady` passes it, `ks` being `ltRegKeys`); `ltRegKeys`
+  moves from `NodeInv.lean` to `LtInv.lean`, unchanged.
+- **Defect.** A node firing the slot update must keep the nodes' tie (`ltTie`: every register key's KV value is the
+  base's), and the tie is only over the register keys: a node handed `ltUpd γ Eop i Φ` for an input whose key is not a
+  register key (`lt/k0/own`) could not fire it at its KV commit. Every input the orchestrator sends is over `Gen`'s keys
+  (`genOk_key`), which are the register keys, but `ltUpd` did not say so.
+- **Evidence.** `ltNodeBody`'s tie (`NodeInv.lean`), `baseStep` (a Put sets `i.Key'`).
+- **Change.** `ltUpd γ Eop i Φ := ⌜i.Key' ∈ ltRegKeys⌝ ∗ (if ltIsWrite i then ltLin … else □ ltLin …)` (a read's is still
+  persistent). The orchestrator's side proves it from `hin`.
+- **Axioms.** None. **Decision.** Coordinator-E, #90 7544910426 item 2.
+
+## 2026-12-09: lease-timing's tie excludes lease `0` from the table (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `ltTie` (`leasetiming/NodeInv.lean`: a conjunct `W64 0 ∉ σ.leases.ids`), `ltTie_empty` and `ltNodeShare_alloc`
+  (premise `σ.leases = []`; `Start.lean`'s T arm passes it from `kvFold_boot`); `kvAt` is `mvcc.findKey k σ.kvs` (the same
+  function, unfolded).
+- **Defect.** A revocation of a lease in the table deletes every key attached to it (`revokeChanges`); the register keys
+  carry lease `0`, so a table holding `0` would let a revocation (the lessor's expiry, which the nodes do not control)
+  delete them, and the tie could not be kept across `kvOpStep (.leaseRevoke 0)`.
+- **Evidence.** `kvOpStep`'s revocation arm, `revokeChanges` (`KVModelDefs.lean`); grants add only `id ≠ 0`
+  (`leaseGrantOk`); the boot state's table is empty (`kvFold_boot`).
+- **Change.** As in Spec; the steps that keep the tie are `leasetiming/TieLemmas.lean`'s (`ltTie_revoke`, `ltTie_grant`,
+  `ltTie_commit_put`, `ltTie_commit_other`, `ltTie_txn_other`), and the lease right `kvLeaseRight Γ.kv` follows from the
+  node's share (`leasetiming/NodeRight.lean`, `kvLeaseRight_of_ltNode`).
+- **Axioms.** None. **Decision.** Coordinator-E, #90 7544910426 item 2.
+
+## 2026-12-09: lease-timing's inputs carry their value's size: `genIn`, `ltUpd`, `ltTie` bound values by 256 bytes (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `genIn` (`leasetiming/RunDefs.lean`, `Gen.spec`'s post through `genOk`: a conjunct `x.Val'.length ≤ 256`);
+  `ltUpd` (`LtInv.lean`: its fact is `ltInOk i := i.Key' ∈ ltRegKeys ∧ i.Val'.length ≤ 256`, was the key alone);
+  `lt_choice` (premise `hkey : ltInOk i`), `ltDo_law` (`hin` gives the bound too; `genOk_key` proves it); `ltTie`
+  (`NodeInv.lean`: every register key's base value is at most 256 bytes); `ltTie_commit_put` (premise on `v`).
+- **Defect.** A node's Put sends `in.Val` in a transaction, whose spec (`txn.Commit.spec`) needs `txnSizeOk` (at most
+  `2^30` bytes on the wire), and a Get answers the KV's value in an `Output` whose encoding must fit a slice (`baseStep`'s
+  `outputBytes` bound); nothing bounded an input's value. `Gen`'s values are `"v" + Itoa(c) + "-" + Itoa(r)`, at most
+  134 bytes (`fmtInt_length_le`).
+- **Evidence.** `leasetiming.go`'s `Gen` (line 652), `WriterOp`'s and `put`'s transactions; `txn.Commit.spec`.
+- **Change.** As in Spec. No statement outside `leasetiming/` changes (`MainReady` passes `genOk_key` as before).
+- **Axioms.** None. **Decision.** Coordinator-E, #90 7544910426 item 2.
+
+## 2026-12-09: lease-timing's `grantPromise.law` names ordinal `0` (lease-timing, #90, P3; coordinator-E #84 7549290249; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `grantPromise.law` (`leasetiming/ClientLaws.lean`): the success arm's `∃ g : Nat, (… validUntil Γ m.id g …) ∗
+  revokeTok Γ m.id g` becomes the same at `g = 0` (`validUntil Γ m.id 0 …`, `revokeTok Γ m.id 0`); the law already takes
+  `Γ.kv.lm = .revocable`. Docstring updated. `keepAliveOnce.law` and `revoke.law` are unchanged (they speak of the `g`
+  the caller names; the workload names `0`).
+- **Reason.** The per-lease exclusive token for the owner's own `Revoke`. `revoke.law`'s update is boxed and told
+  nothing, so at the revocation's commit the nodes' invariant (R2) learns that no ownership-branch entry of `L` remains
+  only from an exclusive token `T L`, kept by an exchange pool against `revokeTok Γ L g`. With `g` an existential, a
+  second claim of `L` at another ordinal (the id granted twice) could not be exchanged; at `g = 0` the pool is keyed by
+  the id alone (`T L` ↔ `revokeTok Γ L 0`). `notes/lease-timing-scw-proof.md`, Phase 5, "R2's per-lease token".
+- **Discharge at the dist link.** `kvGrantIds_nodup` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/GrantFresh.lean:246`:
+  at `.revocable` the log's grant ids are distinct, so a grant's ordinal among its id's grants is `0`), which holds of
+  our deployment through the gRPC registration `R := m.2 = 0` (`etcdLeaseGrantSpecLiveW`,
+  `Proof/go_etcd_io/etcd/client/v3/InvLeaseGrant.lean:195`) and `LeaseGrant.spec`'s E3 premise
+  (`ρ.rd.kv.lm = .revocable → id0 = W64 0`; Upamanyu, 2026-11-04: generated ids only at `.revocable`), which clientv3's
+  `Grant` (sending `ID: 0`) proves. No new client-side obligation.
+- **Scope.** No coverage for a client sending explicit lease ids at `.revocable`: consistent with E3, an existing
+  user-approved scope (dropping E3 would break `kvGrantIds` well beyond this law), not a new limit.
+- **Axioms.** None (the law stays a hypothesis of the workload's proofs).
+- **Decision.** approved, E #84 7549290249.
+
+## 2026-12-09: lease-timing's `grantPromise.law` mints `grantedOnce` (lease-timing, #90, P3; coordinator-E #84 7550084672; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `grantPromise.law` (`leasetiming/ClientLaws.lean`): the success arm (at `.revocable`, which the law already
+  takes) gives, beside `revokeTok Γ m.id 0`, the new `grantedOnce Γ m.id`. New definition `grantedOnce Γ L`
+  (`dist/LeaseValidUntil.lean`, opaque-free): `∃ γl, L ↪[Γ.kv.lp]□ γl ∗ token γl`, an exclusive token at the name of
+  lease `L`'s promise list (`validUntilK`'s, `InvRequest.lean:1392`: the ghost map `γk.lp`'s element at `L`, inserted
+  once per id, at the grant). Law `grantedOnce_excl : grantedOnce Γ L ∗ grantedOnce Γ L ⊢ False`, **proved**
+  (`ghostMapElem_agree` on the two `γl`, then `token_exclusive`). No law consumes it. No `DistView`/`KVNames` field is
+  added (a field would change every axiom fingerprint that mentions the view); the token's camera (`Excl Unit`) is not
+  the promise list's (mono-list), so the two share the name without interfering.
+- **Why.** The re-grant sequence (`notes/lease-timing-scw-proof.md`, Phase 5, "Session 6"): A releases `L` and hands
+  `Revoke` its boxed update `U`; `L` expires; a later `Grant` returns `L` with a fresh `revokeTok Γ L 0` (nothing in the
+  three laws excludes it); B claims `L` and puts `own/k'`; `U` fires and deletes it. No invariant can refute the second
+  claim from the laws as they stood. With `grantedOnce`, the nodes' invariant keeps the token of every `L` it has ever
+  claimed, so a second claim of `L` meets it (`False`).
+- **Discharge at the dist link.** Minted at the grant's commit, inside the KV invariant beside `kvGrantIds`
+  (`InvRequest.lean:947`), from the fresh `idUnclaimed` claim: the grant id is fresh (`kvGrantIds_nodup`,
+  `GrantFresh.lean:246`), so `L ∉ dom γk.lp` and the invariant inserts `L ↪[γk.lp]□ γl` with a fresh `γl` (the promise
+  list `validUntilK` needs anyway), allocating `token γl` with it; the same registration chain as the `g = 0` entry
+  (`R := m.2 = 0`, `etcdLeaseGrantSpecLiveW`, `InvLeaseGrant.lean:195`, and `LeaseGrant.spec`'s E3).
+- **E's durability requirement (checked).** The map lives in the KV invariant over the committed log, cluster-level, not
+  a member's boot state:
+  - `kvInvOff γ γk` (`InvRequest.lean:1538`) holds `kvGrantDep γk L` (so `kvGrantIds`) over the log `L` of requested
+    entries; `γk.lp` is one name for the cluster ("One for the cluster, as `cret`", `InvRequest.lean:241-246`).
+  - `kvCongr` (`InvRequest.lean:1568-1573`) includes `γk.lp = γk'.lp` (and `rt`, `dep`, `clk`), and `kvInv_congr`
+    (`InvRequest.lean:1588`) shows the KV invariant reads only those cluster names.
+  - A restart keeps them: `restartNames` (`InvRestart.lean:1236`) requires `kvCongr ρ.rd.kv ρ'.rd.kv`, and
+    `kvInv_restartNames` (`InvRestart.lean:1259`) gives the restarted member the stopped one's `kvInvOff`: the restarted
+    member reuses the cluster's invariant, never allocates one.
+  - The invariant is allocated once per deployment: `clusterAllocN` (`examples/lib/etcdstart/AllocN.lean:267`, "what the
+    deployment's start allocates once"), its `clusterFacts` (`AllocN.lean:222-227`) holding `kvInv`; `kvInv_alloc_boot`
+    (`BuildAlloc.lean:160`) at the bootstrap log.
+  - `DistView` is a Lean value chosen by the deployment's start, never stored, unchanged across a restart
+    (`DistViewDef.lean:24-26`), and `Γ.kv` is the cluster's KV names (`DistViewDef.lean:28-30`).
+  So a restart cannot re-mint: the map and its token pool are the cluster invariant's, and a grant id is never
+  committed twice at `.revocable` (`kvGrantIds`, whose claim rights `idUnclaimed` are in the cluster's issued map
+  `γk.ids.issued`, also in `kvCongr`).
+- **Scope.** As the `g = 0` entry: no coverage for a client sending explicit lease ids at `.revocable` (E3's existing
+  scope). Same pre; strictly stronger post.
+- **Axioms.** None (the law stays a hypothesis of the workload's proofs).
+- **Decision.** approved, E #84 7550084672.
+
+## 2026-12-09: lease-timing's tie records that ownership keys were created; the cache's resource holds R2's element (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** (1) `ltTie` (`leasetiming/NodeInv.lean`) gains a third conjunct `ownCr σ`: every ownership key `k ++ "/own"`
+  present in the store has a create revision other than `0`. (2) `CacheDefs.lean`: `ownedRes γn Γ k L v d` holds
+  `revokeTok Γ L 0` (the ordinal is `0` at `.revocable`, ledger "`grantPromise.law` names ordinal `0`"; its `∃ g` is
+  dropped), R2's element `L ↪[γn.o] some (k, v)` (the entry's key and cached value), and the promise `validUntil Γ L 0 X`
+  with its anchor; `entryRes γn Γ k e` takes the entry's key; `cacheRes γ Γ c` holds `∃ γn, inv ltNodeN (ltNodeBody γ γn
+  Γ)` (the node's share opened once) beside the fields. (3) `cache.renew.spec`/`cache.release.spec` take `γ`
+  (`cacheRes γ Γ c`); `cache.release.spec` drops its caller's update `□ ∀ L, kvAu1 … (Q L)`: the release builds the update
+  `revoke.law` takes from the invariant in `cacheRes` (`OwnOps.lean`, `ltOwn_release`, `ltNode_revokeAu`).
+- **Defect.** (1) An acquisition's guard `CreateRevision(k/own) = 0` also holds for an ownership key present with create
+  revision `0`; the leased put then keeps that revision, so the new entry's ownership branch (`ownAt`: `k/own` created,
+  which the writers' guard needs to fail) could not be established. Real stores never hold such a key; the tie now says
+  so for ownership keys. (2) R2 (session 7) keeps the owned entries' elements with the owner; the cache's resource did not
+  hold them, nor the invariant they belong to, nor did `ownedRes` name ordinal `0`. (3) The caller's update in
+  `cache.release.spec` was the blocked placeholder of session 1 (no client KV update was satisfiable then); after R2 only
+  the owner can build it (from its released entry), so the caller cannot supply it.
+- **Evidence.** (1) `kvOpStep`'s txn arm and `putKv` (an existing key keeps its `createRev`); every put creates a key at
+  the next revision, which `kvRoom` keeps above `0`; the boot store is empty; the steps that keep `ownCr` are
+  `TieLemmas.lean`'s and `OwnOps.lean`'s `acq_commit`. (2) `notes/lease-timing-scw-proof.md`, Phase 5, "Session 7",
+  "Session 8". (3) `revoke.law` (`ClientLaws.lean`).
+- **Change.** As in Spec. No proof used the old forms (`cache.renew`/`cache.release` have no proofs yet; `CacheOp.spec`
+  does not mention `cacheRes`). `ltTie_txn_other` (unused) is removed; `ltTie_commit_other` takes `ownCr` of its result.
+- **Axioms.** None. **Decision.** Within coordinator-E's kind-11 permission (#90 7544910426 item 2): the workload's own
+  defs and specs, no `TopLevelRobustness` statement or axiom touched.
+
+## 2026-12-09: the cache's specs take the clock tie and S3; the cache's resource holds the machine's client (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** (1) New `cache.get.spec`, `cache.put.spec` (`Spec/.../leasetiming/cache__get.lean`, `cache__put.lean`): on
+  `cacheRes γ Γ c` and the slot update `ltUpd γ ltEop i Φ` of a Get (`i.Kind' = 0`) or a Put (`= 1`), the resource kept
+  and `Φ o` or the unknown output (`svcOp`'s two arms). They, and `cache.renew.spec`, take two pure premises: the **clock
+  tie** `clockTie Γ.kv` (`leasetiming/ClockTie.lean`: the clock extension's real-time ghost state
+  `gooseClockGlobalGS` is `⟨inferInstance, Γ.kv.clk⟩`, the one `realTimeLbK` is stated at) and **S3**
+  (`ClockStepSat ReadingCond`, the drift bound between two readings of a boot, `Clock.readingDrift`). (2) `cacheRes`
+  gains `ltClient Γ eps V cli` (the machine's client facts, `NodeDefs.lean`), from which the KV calls' `kvClientAt`
+  comes (`kvClient_of_new`, as `WriterOp`'s). (3) `cache.renew.spec`/`cache.release.spec` take `ltViewOk Γ` in place
+  of its first three conjuncts: its fourth (`errors.AsTarget` of `EtcdError`) is `ctx()`'s premise, which both call.
+- **Defect.** The cached read (`get`'s `time.Now().Before(e.deadline)`) and the panic branches of `put` (`ownLost` and
+  `Before`) and `renew` (TTL `≤ 0` and `Before`) are refuted only by comparing the server's expiry evidence
+  (`expiryEvK Γ.kv L`, at `realTimeLbK`, i.e. at `Γ.kv.clk`) with the real time the cache's clock read gives (the
+  extension's `ownRealTime` at `gooseClockGlobalGS`), and the deadline's reading with the anchor's (S3's drift). Nothing
+  ties the two clock names; and S3 is a restriction of the clock's semantics, not an instance fact. `cacheRes` had the
+  lease client only: `get`/`put` call `Txn`, which needs the KV client.
+- **Evidence.** `OwnOps.lean`'s `ltNode_cachedRead` (needs `realTimeAuthK Γ.kv τ`); `InvRequest.lean` (`KVNames.clk`
+  defaults to `0`, "§10"). Built: `clk = timeName` alone is not enough: `realTimeAuth gooseClockGlobalGS τ` and
+  `realTimeAuth ⟨inferInstance, timeName⟩ τ` are not definitionally equal (the `AllG` field), so the tie is the
+  structure's equation; with it `ownRealTime_K` (`ClockTie.lean`) is a rewrite.
+- **Change.** As in Spec. Coordinator-E's ruling (#84 7551496298): `clusterAllocN` will choose `γk.clk :=
+  gooseClockGlobalGS.timeName` with the equation in `clusterFacts` (after (B) lands); the premise is discharged from
+  `clusterFacts` at linking, never left as a `Link` hypothesis or a top-level premise. **Open for that ruling:** the fact
+  must also fix the `AllG` field (the structure equation above, or `realTimeLbK` restated at `gooseClockGlobalGS`'s
+  `allG`). S3 is discharged where the top level restricts the clock (`Clock.EnvAssumption`); until then it is a premise
+  too. `CacheOp.spec`/`Node.specSvc` take both when `CacheOp`'s proof needs them (not yet).
+- **Axioms.** None. **Decision.** Within coordinator-E's kind-11 permission (#90 7544910426 item 2) and ruling
+  7551496298; no `TopLevelRobustness` statement or axiom touched.
+
+## 2026-12-09: `guaranteed.spec` states the deadline's monotonic reading (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `guaranteed.spec` (`Spec/.../leasetiming/guaranteed.lean`): its post also says, at `ok`, that a `t0`
+  carrying a monotonic reading, whose wall clock stays in Go's window after the deadline's seconds and whose reading
+  does not wrap (`uint.Z t0.wallSec + sint.Z ttl * 777777000 / 10⁹ + 1 ≤ 2^33 − 1`, `sint.Z t0.ext' + sint.Z ttl *
+  777777000 < 2^63`), gives a deadline `d` carrying one, at `sint.Z d.ext' = sint.Z t0.ext' + sint.Z ttl * 777777000`
+  (`ttl·10⁹ − ttl·10⁹/10⁶·marginPpm`, `marginPpm = 222223`, without overflow for `ttl ≤ MaxLeaseTTL`).
+- **Defect.** The post said only `ok`'s range and `d = t0` when not `ok` (Perennial's `time.Time.Add.spec` says no more
+  of `Add`'s result). The cache's `get` keeps `d` as an owned entry's deadline and must show `deadlineOk a d X` against
+  the grant's promise `X = promiseUntil τ0 ttl` (`CacheDefs.lean`): that needs `d`'s reading from `t0`'s.
+- **Evidence.** The spec's own docstring (it named this as stage B's item 2); `cache.get`'s proof plan
+  (`notes/lease-timing-scw-proof.md`, Phase 5, "Session 10"). Margin: `0.777777 ≤ 0.9/1.1`.
+- **Change.** As in Spec; the proof takes `time.Time.Add.monoSpec` (`Spec/time/Time__AddMono.lean`, proved:
+  `Proof/time/AddMonoInterim.lean`) in place of `time.Time.Add.spec`. `guaranteed` is not linked yet (the cache's `Node`
+  is not), so no `Link` changes.
+- **Axioms.** None. **Decision.** Within coordinator-E's kind-11 permission (#90 7544910426 item 2); no
+  `TopLevelRobustness` statement or axiom touched.
+
+## 2026-12-09: the leased `Commit`'s success names live leases (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `txn.Commit.spec` (`Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`), the success post, as seen from its
+  leased arm (ledger 2026-12-08). Not edited: the workload's proof takes the strengthened statement as a law,
+  `leasetiming.commitLeased.law` (`Proof/.../leasetiming/CommitLaw.lean`): the leased arm's pre at `wl = none`,
+  `dup = false`; a success post with only the verdict, the responses and `Q σ`, plus `txn.PathsLeaseOk σ.kvs
+  σ.leases.ids (branch m.succeeded)`.
+- **Defect.** The success post says the verdict and responses are the run's at `σ` and the transaction was refused
+  neither at `σ` (`txnRefusedAt`: `PathsIgnOk` only) nor by the handler's check, but not that its puts' leases were live
+  (`PathsLeaseOk`). `kvOpStep` commits a transaction only with both, so a success reply is allowed of a leased
+  transaction whose lease was gone, the update having committed nothing. etcd answers that case with
+  `ErrLeaseNotFound` (`checkTxn`, the put check's `checkLease`), an error. The cache's `get` sets its entry owned on
+  `Succeeded` and must then hold R2's element of the lease, which the acquisition's update (`ltNode_acqAu`) gives only
+  when the lease was live.
+- **Evidence.** `kvOpStep`'s `.txn` arm (`KVModelDefs.lean`); the server's `txn.Txn.spec` states `PathsLeaseOk` of an
+  applied transaction (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/Txn.lean`, auth-lease S3a2); `cache.get`
+  (`examples/etcd/dist/leasetiming/leasetiming.go`, the `!r.Succeeded` test and after).
+- **Proposed change.** `txn.Commit.spec`'s success post gains `⌜txn.txnReadonly (txnWireOf b.model) = false →
+  txn.PathsLeaseOk σ.kvs σ.leases.ids ((txnWireOf b.model).branch m.succeeded)⌝`, carried from the server's apply
+  through `KVServiceV`'s reply; then `commitLeased.law` follows from the spec and the law goes.
+- **Axioms.** None (a law hypothesis of `cache.get.wp_proof`, like `ClientLaws.lean`'s; discharged at linking, which
+  waits). **Decision.** Within coordinator-E's kind-11 permission (#90 7544910426 item 2); no `TopLevelRobustness`
+  statement or axiom touched. The client-spec change itself is the coordinator's to schedule.
+
+## 2026-12-09: the cache's `renew`/`release` answer an empty value; `CacheOp.spec` and `Node.specSvc` take the clock tie and S3 (lease-timing, #90, P3; coordinator-E 7544910426 item 2, #84 7551496298 / 7552010811; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** (1) `cache.renew.spec`, `cache.release.spec` (`Spec/.../leasetiming/cache__renew.lean`,
+  `cache__release.lean`): the post gains `⌜o.Val' = go!""⌝`. (2) `CacheOp.spec upd N` (`CacheOp.lean`): after
+  `ltViewOk Γ`, the premises `clockTie Γ.kv` and `ClockStepSat ReadingCond` (as `cache.get.spec`/`put`/`renew`'s; the
+  section gains the clock extension's instances, which `clockTie` needs). (3) `Node.specSvc upd N`
+  (`NodeSvc.lean`): S3 (`ClockStepSat ReadingCond`) and the share's tie `∀ Γ, N Γ ⊢ ⌜clockTie Γ.kv⌝` (the view `Γ`
+  is the share's, existential in `ltNodePre`, so the tie is asked of the share, not of a view named outside it).
+- **Defect.** (1) `CacheOp` fires the slot update of a Renew or Release with the call's output (`baseStep` keeps the
+  state at a kind other than Get/Put, `baseStep_other`), which needs the output's encoding below `2^63` bytes; the posts
+  said nothing of the output, so a value of any length was allowed. `renew` and `release` answer `Output{}`,
+  `Output{Unknown: true}` or an `Ev` alone: the value is always empty. (2)/(3) `CacheOp`'s proof calls `get`, `put` and
+  `renew`, whose specs take the tie and S3 (ledger 2026-12-09, "the cache's specs take the clock tie and S3", which
+  deferred these two to when `CacheOp`'s proof needs them).
+- **Evidence.** `examples/etcd/dist/leasetiming/leasetiming.go`, `renew` and `release`'s returns; `NodeOps.lean`'s
+  `baseStep_other` (premise `hb`); `NodeSvc.lean`'s proof (it calls `CacheOp.spec` at the share's view).
+- **Change.** As in Spec. The tie premise of `Node.specSvc` is discharged at linking with the ruling's `clusterFacts`
+  fact (#84 7551496298), once the node share at class T's `ltNodeShare γ` carries it (or `ltNodeShare`'s view is fixed to
+  the cluster's names); S3 where the top level restricts the clock (`Clock.EnvAssumption`). Neither is left as a `Link`
+  hypothesis or a top-level premise (the ruling). `CacheOp.wp_proof` also takes `commitLeased.law` (`get`'s law
+  hypothesis, ledger 2026-12-09, "the leased `Commit`'s success names live leases").
+- **Axioms.** None. **Decision.** Within coordinator-E's kind-11 permission (#90 7544910426 item 2) and rulings
+  7551496298 / 7552010811; no `TopLevelRobustness` statement or axiom touched (`Node.specSvc` is not linked: `Node.spec`
+  stays the interim `sorry`).

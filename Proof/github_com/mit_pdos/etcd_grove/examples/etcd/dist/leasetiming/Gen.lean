@@ -92,11 +92,11 @@ theorem Gen.wp_proof (wp_uniform : uniform.spec (GF := GF) (hG := hG))
   all_goals (try wp_auto)
   all_goals wp_apply wp_Itoa as %ks %Hks
   all_goals (try wp_auto)
-  all_goals wp_apply wp_Itoa as %cs %_
+  all_goals wp_apply wp_Itoa as %cs %Hcs
   all_goals (try wp_auto)
   all_goals wp_apply github_com.goose_lang.primitive.wp_RandomUint64 as %rnd _
   all_goals (try wp_auto)
-  all_goals wp_apply wp_Itoa as %rs %_
+  all_goals wp_apply wp_Itoa as %rs %Hrs
   all_goals (try wp_auto)
   all_goals wp_apply wp_uniform m (by word) as %t %Ht
   all_goals (try wp_auto)
@@ -108,7 +108,10 @@ theorem Gen.wp_proof (wp_uniform : uniform.spec (GF := GF) (hG := hG))
   all_goals ipureintro
   all_goals refine ⟨_, rfl, ?_⟩
   all_goals unfold genIn kindOk
-  all_goals refine ⟨?_, ⟨i, by word, by word, by simp only [Hks]⟩, by word, by word, by word, by word⟩
+  all_goals refine ⟨?_, ⟨i, by word, by word, by simp only [Hks]⟩, ?_, by word, by word, by word, by word⟩
+  all_goals try (have h1 : cs.length ≤ 66 := by rw [Hcs]; exact fmtInt_length_le _ _
+                 have h2 : rs.length ≤ 66 := by rw [Hrs]; exact fmtInt_length_le _ _
+                 first | omega | (simp only [List.length_append]; omega) | (simp; omega))
   all_goals simp only [decide_eq_true_eq]
   all_goals split
   all_goals word

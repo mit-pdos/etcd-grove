@@ -349,3 +349,282 @@ proofs (the node's invariant).
   (`NodeDefs.lean`: `Γ.auth = false ∧ Γ.kv.lm = .revocable ∧ …`), used by `ltNodePre`/`ltOrchShare` and the client
   laws, and the class's `lmOf d`: those change, the law does not. Provable; no change to the law.
 Verdict: no rephrasing needed.
+
+## Phase 5 (2026-12-09, P3): the nodes' invariant in the share
+
+`leasetiming/NodeInv.lean` (ledger 2026-12-09, "lease-timing's nodes get the base's other half"): `ltNodeShare γ Γ`, an
+invariant at `ltNodeN` holding the clients' KV half `etcdKV Γ.kv σ`, the base's other half `ltBase γ st` (`LtInv.lean`)
+and `ltTie σ st` (every register key: the base's value, no lease). The node fires the slot update inside the KV's atomic
+update (`kvAu1`'s mask `⊤ ∖ kvEop`) with this invariant open, so the slot update is `ltUpd γ ltEop`,
+`ltEop = srvRaftN ∪ kvN ∪ ltNodeN`. Class T's start allocates it (`ltNodeShare_alloc`) and every node's share carries it
+(`ltNodePreG upd N`, `N := ltNodeShare γ`); `CacheOp.spec`/`WriterOp.spec` take `N Γ`. Next: `ltUpd`'s key premise (a
+node can fire it only for register keys), R2 inside `ltNodeBody` (a ghost map at `LtNodeNames.o`), the KV-model lemmas
+that keep the tie (revocation, expiry, the workload's transactions), the lease right `kvLeaseRight` from the share, then
+the operations.
+
+Session 3 (2026-12-09): `ltUpd` carries `i.Key' ∈ ltRegKeys`; the tie excludes lease `0` from the table (a revocation of
+`0` would delete the register keys); `TieLemmas.lean` gives the KV steps that keep the tie (revocation, grant, a put of a
+register key at lease 0, commits and transactions of other keys); `NodeRight.lean` gives the lease right
+`kvLeaseRight Γ.kv` from the node's share. R2 is to be keyed by a fresh index, not by the register key (a stale owner and
+a new owner of one key coexist), each entry `(L, k, v, X)` with its promise `validUntilK L X` and either the ownership
+branch (`L` live, `own/k` with lease `L`, the base's value `v`, and a per-lease token that the owner's own `Revoke`
+captures) or the time branch (`realTimeLbK X`, reached at `L`'s expiry through the deposit's evidence).
+
+**R2's per-lease token (session 4, 2026-12-09): needs a client-law change; not written.** The owner's own `Revoke`
+(`revoke.law`) gives its update (`□ kvAu1`, boxed, persistent) no evidence, so at the revocation's commit the nodes'
+invariant must know that no entry of lease `L` is in the ownership branch. The update can learn it only from an
+exclusive token `T L` it finds (through a small invariant the cache fills before calling `Revoke`), and only if every
+ownership-branch entry of `L` holds `T L`, i.e. if `T L` is unique per lease id. Where `T L` comes from:
+
+- not from the grant: `kvLeaseRight`'s grant update (`grantPromise.law`'s premise) has the fixed result `True`, so
+  nothing minted at the grant's commit reaches the caller;
+- not from `revokeTok Γ L g` directly: `revoke.law` consumes it, so an entry cannot hold it while the cache passes it;
+- design chosen (sound, no change to `revoke.law`): `T L` (a fragment of a ghost map at `LtNodeNames`, keyed by the
+  lease id) is minted at the first acquisition that attaches lease `L` (the `own/k` put's commit, whose one-shot update
+  the cache builds while it holds `revokeTok Γ L g`), by an **exchange pool** in the invariant: for each claimed `L`, its
+  recorded ordinal `g_L` and exactly one of `T L` and `revokeTok Γ L g_L`. A claim gives `revokeTok` and takes `T L` into
+  the new entry (an entry holds `T L` in both of its branches, so at most one entry per id); a release deletes the entry
+  (getting `T L`), exchanges it back for `revokeTok Γ L g_L`, deposits nothing else, and calls `Revoke`: at the
+  revocation's commit the pool holds `T L`, so no entry of `L` exists. A second claim of a claimed `L` with the same `g`
+  meets the pool's `revokeTok` (exclusive: `False`) or takes `T L` back (allowed).
+- **The gap**: a claim of `L` with an ordinal `g ≠ g_L` (two grants of the id `L`) cannot proceed. It is the re-grant
+  hazard ("Per-grant rights", open). Closing it needs the fact that an id is granted once at `.revocable`
+  (`kvGrantIds_nodup`, `GrantFresh.lean`) in a client law. **Proposed change** (to `grantPromise.law`, `ClientLaws.lean`):
+  at `Γ.kv.lm = .revocable` the success names the ordinal `0` (`validUntil Γ m.id 0 …`, `revokeTok Γ m.id 0`) instead of
+  `∃ g`; the law's discharge at the dist link has it from `kvGrantIds`. With it, every `g` above is `0` and the pool
+  needs no ordinal. Stopped here for the coordinator (#90).
+
+**Session 6 (2026-12-09): the ordinal change made; the exchange pool is still unsound; R2 stopped again.** The approved
+change is in (`grantPromise.law` at `g = 0`, ledger 2026-12-09, "`grantPromise.law` names ordinal `0`", E #84
+7549290249). Writing R2 on it showed that the exchange pool does not close the hazard: it only removed the ordinal.
+The pool's claim "at the revocation's commit the pool holds `T L`" fails, because a second claim of `L` after the
+release is allowed by the laws:
+
+1. Cache A acquires `L`: `Grant` gives `revokeTok Γ L 0`. At the claim, the pool takes the token and A's entry takes
+   `T L` (`own/k` with lease `L`, the ownership branch).
+2. A releases `L`: the entry is deleted, `T L` goes back to the pool, and A gets `revokeTok Γ L 0` and passes it to
+   `Revoke` (`revoke.law` consumes it) with the update `U := □ kvAu1 Γ.kv (kvOpStep (.leaseRevoke L)) Q`. `U` is
+   persistent and is told nothing.
+3. Before `U` fires, `L` leaves the table (its expiry: the deposit fires with `expiryEvK`). Then a `Grant` succeeds
+   with id `L`, and `grantPromise.law` gives a fresh `revokeTok Γ L 0`. Nothing in the three laws says that a consumed
+   token is never minted again. A server model that keeps the tokens `Revoke` consumes and hands them back on a re-grant
+   satisfies all three laws.
+4. Cache B claims `L`: it swaps its `revokeTok` for `T L`, puts `own/k'` with lease `L`, and its entry is in the
+   ownership branch.
+5. `U` fires and the revocation deletes `own/k'`. The invariant cannot be re-established, and `U` owns nothing that
+   could refute step 4. In that model B's later cached reads of `k'` are stale, so **no invariant can prove `CacheOp`
+   from the laws as they stand**. Moving `T L` into a "released" slot for good does not help either: B's claim in step 4
+   then has no `T L` and no contradiction.
+
+Real etcd excludes step 3: at `.revocable`, `L` is never granted twice (`kvGrantIds_nodup`). The laws must expose that
+fact as a resource that **no law consumes**. Options, for the coordinator:
+
+- **(b), preferred.** At `.revocable`, `grantPromise.law`'s success also mints an exclusive per-id token that no law
+  consumes (`grantOnce Γ m.id`, a new ghost name of the view), discharged at the dist link from the same
+  `kvGrantIds_nodup` as `g = 0`. The nodes' invariant keeps it forever for every claimed `L`, so a second claim of `L`
+  meets it (`False`). The pool then needs no `T L` exchange: the claimed map `L ↦ owned | released` is enough, and at
+  `U`'s commit a `released` slot means that no entry has lease `L`. The cache keeps `revokeTok Γ L 0` in its own
+  resource (`ownedRes`, as now) and gives it to `Revoke`.
+- **(d).** `revoke.law`'s update is told, at its commit, that the id's live grant is the caller's (`kvAu1G … G`). This
+  needs server-side tracking of incarnations, which is heavier.
+
+Not written: R2, the cache's operations, `CacheOp`'s proof, the link (all wait on this).
+
+**Session 7 (2026-12-09): (b) made, and R2 written.** Coordinator-E approved (b) (#84 7550084672; ledger 2026-12-09,
+"lease-timing's `grantPromise.law` mints `grantedOnce`"). At `.revocable`, `grantPromise.law`'s success also gives
+`grantedOnce Γ m.id := ∃ γl, m.id ↪[Γ.kv.lp]□ γl ∗ token γl`. This is an exclusive token at the name of the lease's
+promise list, and its exclusivity (`grantedOnce_excl`) is proved. It adds no view field, so no axiom's fingerprint
+moves. The ledger entry records why a restart cannot mint it again: the map is the cluster KV invariant's.
+
+R2 is now in `ltNodeBody` (`NodeInv.lean`), as `ltOwn γn Γ σ st`:
+- the claimed leases' map `γn.o : w64 → Option (k, v)`, with its authority in the invariant;
+- per claimed `L`, its `grantedOnce` (so a second claim of `L` is `False`);
+- per owned entry `L ↦ some (k, v)`, either `ownAt σ st L k v` (`L` live, `k/own` created with lease `L`, the base's
+  `k` is `v`) or `expiryEvK Γ.kv L`. The entries are keyed by lease, not by key, so a stale owner and a new owner of
+  one key coexist.
+
+The steps that already fire on the invariant keep R2:
+- grants (`ownAt_grant`);
+- the deposited revocation, whose expiry evidence moves `L`'s entries to the time branch (`ltOwn_expire`,
+  `ownAt_revoke_other`);
+- reads and the other kinds;
+- the writer's guarded Put (`ownAt_put1`): `CreateRevision(k/own) = 0` fails while an ownership branch of `k` holds,
+  because `ownAt` asks `k/own` to be created. `ltNode_putAu` takes the guard as a premise (`wTxn_guard`).
+
+Still to write, in this order:
+1. **The owner's `Revoke` update.** The cache first sets its entry to `none` and keeps `L ↪[γn.o]□ none`; the boxed
+   `kvAu1` it gives `revoke.law` then keeps R2 by `ownAt_revoke_other`, with `L`'s own entry `none`.
+2. **The acquisition.** The `get` Txn's leased `own/k` put commits only if `k/own` is absent and `L` is live
+   (`PathsLeaseOk`). There, `ghost_map_insert` adds `L ↦ some (k, v)`, with `grantedOnce` from the cache
+   (`grantedOnce_excl` excludes `L` being in the map already).
+3. **The owner's Put.** `LeaseValue(k/own) = L` excludes another lease's ownership branch of `k`. The cache passes its
+   element into the update, which sets the entry's `v`.
+4. **The cached read.** The clock reads before the deadline (`deadlineOk`), so real time is below the cache's `X`, so
+   `expiryEvK` is refuted (it gives `realTimeLbK X`), so `ownAt` holds and `st k = v`.
+5. **`renew`.** It changes only the cache's `X`.
+
+**Session 8 (2026-12-09): the cache's updates on R2, at the invariant.** All in the new defs module `OwnOps.lean`, built;
+no proof of a Go function yet. Ledger 2026-12-09, "lease-timing's tie records that ownership keys were created; the
+cache's resource holds R2's element".
+- **`ownCr` in the tie.** The acquisition's guard `CreateRevision(k/own) = 0` also holds for an `own/k` present with
+  create revision `0`, and the leased put keeps that revision, so its ownership branch (which asks `k/own` created)
+  could not be built. `ltTie` now says every ownership key present was created; every step keeps it (puts of register
+  keys touch no ownership key; revocations only delete; the acquisition's put creates `own/k` at `rev + 1 ≠ 0` by
+  `kvRoom`).
+- **Release and the owner's `Revoke`.** `ltOwn_release` sets the owner's entry to `none` (a fupd on the invariant) and
+  keeps `L ↪[γn.o]□ none`. From it, `ltNode_revokeAu` gives `□ kvAu1 Γ.kv (kvOpStep (.leaseRevoke L)) (fun _ => True)`
+  (`revoke.law`'s update): the tie by `ltTie_revoke`, the other entries by `ownAt_revoke_other`.
+- **Acquisition.** `ltNode_acqAu` is the `get` Txn's one-shot update: `If(CreateRevision(k/own) = 0).Then(Put(k/own, v0,
+  WithLease(L)), Get(k)).Else(Get(k))`. Its result is the Get's slot update at `kvVal σ k`, with output `acqOut` (Ev 2
+  or 3), and, when the guard held and `L` was live, the element `L ↪[γn.o] some (k, kvVal σ k)`. `ltOwn_claim` inserts
+  the entry with the cache's `grantedOnce`; `kvOpStep_acq` and `acq_commit` are the pure part. Its premises, which the
+  cache's proof must discharge: `L ≠ 0` (the grant's), and the guard's meaning (`txnOk` → `own/k` absent or uncreated).
+- **Owner's Put.** `ltNode_ownPutAu` is the Txn `If(LeaseValue(k/own) = L).Then(Put(k, v)).Else(Get(k/own))`. The owner
+  passes its element in and gets it back at `cond ok v vo`. Premise: `txnOk` → `own/k` present with lease `L`.
+- **Cached read.** `ltNode_cachedRead`: at real time `τ < X`, given `validUntilK Γ.kv L X` and the clock's authority at
+  the KV names' clock (`realTimeAuthK Γ.kv τ`), the expiry branch is refuted, so `st k = v` and the Get's slot update
+  fires at `cachedOut v`. **Open:** (i) `Γ.kv.clk` is not known to be the clock extension's `timeName`
+  (`InvRequest.lean`, `realTimeLbK`'s docstring: "§10"); a view fact, or the start allocating `γk.clk` as the
+  extension's, is needed. (ii) The cache's `time.Now()` must fire the update inside the reading: `Spec/time/NowAtomic.lean`
+  (the caller's `Clock.readAU`, with the real time's authority) is that spec.
+- **The cache's resource.** `ownedRes γn Γ k L v d` holds `revokeTok Γ L 0`, the element `L ↪[γn.o] some (k, v)`, and
+  `validUntil Γ L 0 X` with its anchor. `entryRes` takes the key, and `cacheRes γ Γ c` holds `∃ γn, inv ltNodeN
+  (ltNodeBody γ γn Γ)`. `cache.release.spec` no longer takes a caller's update.
+
+Next: specs and proofs of `(*cache).get`/`put` (none exist; `get`'s Txn model as `WriterOp`'s `wTxn`, with
+`OpPut(own, "", WithLease(L))` and `OpGet(k)`), `renew`, `release`, then `CacheOp.wp_proof`, NodeMain's kind-11 arm,
+`Node.spec`'s `sorry`, and the Link. The cached read waits on (i).
+
+**Session 9 (2026-12-09): the cache's specs; two blockers.** Ledger 2026-12-09, "the cache's specs take the clock tie
+and S3".
+- **Specs.** `cache.get.spec`, `cache.put.spec` (new): `cacheRes γ Γ c` and the slot update `ltUpd γ ltEop i Φ` (Get
+  `Kind 0`, Put `Kind 1`), post `levelTok 0 ∗ cacheRes ∗ (Φ o ∨ ⌜o = unkOutput⌝)`, the shape `svcOp` asks of `CacheOp`.
+  Premises: `ltViewOk Γ`, `clockTie Γ.kv`, `ClockStepSat ReadingCond`. `renew`'s spec takes the last two as well; `renew`
+  and `release` take `ltViewOk` (`ctx()` needs its `errors.AsTarget`). `cacheRes` holds `ltClient` (the KV client).
+- **The clock tie needs the `AllG` field too.** `realTimeLbK γk` is at `⟨inferInstance, γk.clk⟩`; the extension's
+  `ownRealTime` at `gooseClockGlobalGS`, whose `allG` is not definitionally `inferInstance` (built: `rfl` fails after
+  rewriting the name). `clockTie` is the structure equation; `ownRealTime_K` is then a rewrite (`ClockTie.lean`). The
+  ruling's `clusterFacts` fact (`γk.clk = timeName`, #84 7551496298) must therefore also fix `allG`, or `realTimeLbK` be
+  restated at the extension's `allG`.
+- **`(*Client).Revoke` and `(*Client).Grant` are not translated.** The cache calls them as promoted methods of the
+  embedded `Lease` (`c.cli.Revoke`, `c.cli.Grant`); the etcd project's goose filter (`Code/go_etcd_io/etcd/client/v3.toml`,
+  line 336) lists `Client.KeepAliveOnce` only, so `Client.TypeAssumptions` has no `ptr_Revoke_unfold`/`ptr_Grant_unfold`.
+  `release`'s proof (WIP branch `lease-p3lt-wip/2026-12-09`) is written up to that call. Fix: add `"Client.Grant",
+  "Client.Revoke"` there and regenerate (`etc/goose.py --project etcd`), as `4d4f3dca7c` did for `KeepAliveOnce`; then
+  `release` closes with `Client.TypeAssumptions.ptr_Revoke_unfold.method_unfold` and `revoke.law`.
+- **Still to do for `get`/`put`/`renew`:** `guaranteed.spec` says nothing of the deadline's monotonic reading (needs
+  `Time.Add.monoSpec`: a spec change, for `deadlineOk`); `ltNode_ownPutAu` must also return, on a refusal whose Else read
+  shows `own/k` lost, the expiry evidence (`realTimeLbK Γ.kv X` for the cache's `validUntil`), for `put`'s panic branch;
+  `Time.Before` is Perennial's `Time.wp_Before`.
+
+**Session 10 (2026-12-09): `Grant`/`Revoke` translated; `release` proved; `put`'s pieces.** No spec changed.
+- **The translation.** The goose filter gains `"Client.Grant", "Client.Revoke"` (coordinator-E #84 7552010811);
+  `etc/goose.py --project etcd` adds exactly the four `MethodUnfold` rules of `Client.TypeAssumptions` (`Grant_unfold`,
+  `Revoke_unfold` and their `ptr_` forms: 12 added lines of `client/v3/chunk1.lean`, no other generated text changed);
+  `etc/goose.py --check` clean. Their bodies dispatch through the `Lease` field to `*lessor`'s `Grant`/`Revoke`, whose
+  laws are `grantPromise.law`/`revoke.law` (`ClientLaws.lean`): no callee spec is missing.
+- **`cache.release.wp_proof`** (session 9's WIP, `86ab055b2c`) builds unchanged on the translation.
+- **`ltNode_ownPutAu`** (OwnOps): its COMM also gives `⌜txnOk = false⌝ -∗ ⌜∃ kv, kvAt σ (k/own) = some kv ∧ kv.lease =
+  L⌝ ∨ expiryEvK Γ.kv L` (R2's entry of `L` at the state it fired at). Its guard premise `hg` (and `ownAt_oput_other`'s)
+  widened to `kvAt σ (k/own) = none ∨ ∃ kv, … ∧ kv.lease = L`: `cmpHolds` compares a missing key as `zeroKv` (lease
+  `0`), so `LeaseValue(k/own) = L` holds of an absent `k/own` when `L = 0`, and `ownedRes` records no `L ≠ 0`. (The
+  absent case is harmless: no other lease's ownership branch is of `k` then.)
+- **`CacheDefs.deadlineOk_reach`**: `deadlineOk a d X`, `driftOk (a.mono, a.τ) (mono, τ')` and `mono < d.ext + a.s` give
+  `τ' < X`.
+- **`put`'s proof, the plan** (not written): the Txn `oTxn k v L := {cmps := [compareM (cmpKeyM .lease (k/own)) .eq (.num
+  L)], thenOps := [.put k v 0], elseOps := [.get (opGetModel (k/own) [])]}` (`txnWireOf` maps the get to `rangeWireOf`;
+  `LeaseValue.spec`, `Compare.spec` with the `LeaseID`-typed operand, `txn.Then/Else.spec_plain`, the plain write arm of
+  `txn.Commit.spec` as `WriterOp`'s); the guard lemma as `wTxn_guard` (the `.lease` target; the empty selection at
+  `zeroKv`); the Else get's response from `opRespRel false (.get (rangeWireOf o)) (.range (rangeSel s (rangeWireOf o))
+  n) m` with `wire_rangeSel`, `wire_rangeKvsOk`, `wire_fastKeysOnly` (`ServerKVGetDefs`) and `opGetModel`'s fields
+  (`op_simps`, as `concurrency.keyOp_fields`): its key-values are `σ.kvs.filter (key = k/own)`, so `ownLostOf` true
+  refutes `kvAt σ (k/own)` at `L`, leaving `expiryEvK`; with the entry's `validUntil Γ L 0 X` it gives `realTimeLbK
+  Γ.kv X`. Then `time.Now.atomicSpec` at `machineClockLb a.mono` (the anchor) with `readAU_reading` and an update
+  that reads `X ≤ τ'` (`realTimeLbK_lb`, `clockTie`) and `a.τ ≤ τ'` (`realTimeLb_valid`); `Time.wp_Before` true gives
+  `mono − s < d.ext` (`startNano`'s `↦□` agree: `icombine … gives`), `readingDrift` + `driftOk_of_pair` the drift
+  bound, and `deadlineOk_reach` `τ' < X`: the panic branch is refuted. Txn model facts still to prove: `txnModelIn` of
+  the wire get (`wire_fields`, `wire_not_cutEarly`), `txnSizeOk` (`txnSizeOk_of_bounds`).
+
+**Session 11 (2026-12-09): `put` proved; `guaranteed.spec`'s monotonic reading; the cached read's update.** One spec
+changed (ledger first).
+- **`CacheTxn.lean`** (defs; `a999980bf1`): `WriterOp`'s Txn lemmas moved here unchanged; `oTxn k v L` (the
+  `.lease` compare on `k/own`, Then `put k v 0`, Else the get of `k/own`) with `oTxn_wire`, `_ok`, `_size`, `_guard`
+  (`txnOk` true gives `kvAt σ own = none ∨ … lease = L`), `oTxn_else` (the Else reply is a range at 0, and `ownLostOf`
+  true refutes an `own` key at `L`), `keyGet_sel`/`keyGet_kvs` (a key get selects `σ.kvs.filter (key = k)`),
+  `baseStep_put_zero`.
+- **`cache.put.wp_proof`** (`cache__put.lean`; `00c486ceac`): not owned, the zero output (`ltNode_fireKeep`); owned,
+  `ltNode_ownPutAu` around the Txn (ctx, OpGet, OpPut, LeaseValue, Compare with the `LeaseID` operand, Txn/If/Then/Else
+  plain, the plain write arm of Commit); error, the unknown output and the entry dropped; applied, `ownedRes` rebuilt at
+  the new value; refused, `oTxn_else`, and when `ownLost` is true the expiry evidence against `validUntil` gives
+  `realTimeLbK Γ.kv X`, `time.Now.atomicSpec` at the anchor's reading gives `X ≤ τ'` and `a.τ ≤ τ'`, S3's
+  `readingDrift` the drift bound, and `deadlineOk_reach` `τ' < X`: `Before` is false, the panic is unreachable. Axioms:
+  Lean's three and the pre-existing `promSrvMetrics`.
+- **`guaranteed.spec`** (`6e5eacc0e7`; ledger 2026-12-09): at `ok`, a `t0` with a monotonic reading (wall clock in Go's
+  window, no wrap) gives `d.hasMono` and `sint.Z d.ext' = sint.Z t0.ext' + sint.Z ttl * 777777000`; the proof takes
+  `time.Time.Add.monoSpec` (`Time.wp_ptr_Add_mono`, `guaranteed_dur`: the duration's `int64` arithmetic exact for
+  `ttl ≤ MaxLeaseTTL`). Not linked yet, so no `Link` change.
+- **`CacheRead.cachedRead_readAU`** (defs; `b11b9a2c6b`): for an owned entry (`L ↪[γn.o] some (k, v)`, `validUntilK Γ.kv
+  L X`, `cacheAnchor a`, `deadlineOk a d X`), the `Clock.readAU a.mono` update that keeps the element and, at a reading
+  `mono < d.ext + a.s`, fires `ltNode_cachedRead` (S3's drift, `deadlineOk_reach`, `ownRealTime_K`): `get`'s cached
+  read is `time.Now.atomicSpec` with this update (plus `readAU_reading`), then `Before` true gives the premise.
+
+**Next:** `get` (`cache__get.lean`): the cached read through `cachedRead_readAU` (`Before`'s true arm gives `mono − s <
+d.ext`); otherwise `t0 := time.Now()` (keep `t0.ext = mono0 − s`, `realTimeLb τ0`, and `bootReading`); `Grant` through
+`Client.TypeAssumptions.ptr_Grant_unfold` and `grantPromise.law` at `oτ = some τ0` (`kvLeaseRight` from `NodeRight`):
+`validUntil Γ m.id 0 (promiseUntil τ0 ttl)`, `revokeTok`, `m.id ≠ 0`; the acquisition Txn at `ltNode_acqAu` (leased
+Commit arm: `client.isKvL`, `txnPlainL`; `Succeeded` gives `L ∈ σ.leases.ids` from `¬txnRefusedAt`, `rangeVal` the
+`kvVal`); then `guaranteed`'s new post and `deadlineOk a d (promiseUntil τ0 ttl)` from the anchor (`d.ext + s = mono0 +
+ttl·777777000`, `0.777777 ≤ 0.9/1.1`). Then `renew`, then `CacheOp.wp_proof`.
+
+**Session 12 (2026-12-09): `get` proved; the leased `Commit`'s success does not name live leases (a law).** One law
+added (ledger first); no spec edited, no axiom, no new `sorry`.
+- **Finding.** Session 11's plan had `Succeeded` give `L ∈ σ.leases.ids` from `¬txnRefusedAt`; it does not:
+  `txnRefusedAt` is `PathsIgnOk` only, and `txn.Commit.spec`'s success post says nothing of `PathsLeaseOk`, though
+  `kvOpStep` commits only with it and etcd answers a dead lease with `ErrLeaseNotFound`. So a success could leave the
+  acquisition uncommitted, and `get` could not claim R2's element. Ledger 2026-12-09, "the leased `Commit`'s success
+  names live leases": proposed change to `txn.Commit.spec`'s success post (`PathsLeaseOk` of the taken branch), the
+  coordinator's to schedule; meanwhile `CommitLaw.lean`'s `commitLeased.law` (the leased arm at `wl = none`, `dup =
+  false`, a success post with the verdict, the responses, `Q σ` and `PathsLeaseOk`) is `get`'s hypothesis, as
+  `ClientLaws.lean`'s laws are.
+- **`CacheTxn.lean`** (`4638a9ba28`): `aTxn k L` (`CreateRevision(k/own) = 0`, Then the put of `k/own` at `L` and the
+  get of `k`, Else the get of `k`) with `aTxn_wire`, `_ok` (plain, in the model, writing, `txnPlainL`), `_size`,
+  `_guard`, `aTxn_then` (the response at `1` is `k`'s value: the put of `k/own` leaves `k`, `findKey_putKv_other`),
+  `aTxn_else` (at `0`); `keyGet_resp`; `ltOpsAt_two` (takes the slice literal's list, `[op1, zero].set 1 op2`),
+  `ltOptsAt_one`. `CacheDefs.deadlineOk_grant` (`d.ext + s − mono = ttl·777777000` is covered by `promiseUntil τ ttl`).
+- **`cache.get.wp_proof`** (`cache__get.lean`, `067f8d2cb2`): owned and `Before` true, the cached read (the clock
+  read's update `cachedRead_readAU`; the entry kept); otherwise (not owned, or past the deadline) the acquisition, a
+  hygiene-off tactic macro `lt_get_acq` run at both places (a `wp_bind` of the condition does not work: the inner
+  WP does not get the local variables' points-tos): `t0` (the anchor, `machineClockLb_min`, `readAU_reading`),
+  `Grant` (`grantPromise.law`, `oτ = some τ0`; `kvLeaseRight_of_ltNode`), the Txn at `commitLeased.law` with
+  `ltNode_acqAu`; refused, the read output; applied, the element (`m.id ≠ 0` and `PathsLeaseOk`), the deadline from
+  `guaranteed`'s monotonic post (S3's window: `sec < wallLimitSec`, `mono < 2^62`) and `deadlineOk_grant`.
+
+**Next:** `renew` (`keepAliveOnce.law`; the panic branch `r.TTL ≤ 0 ∧ Before` refuted from `grantEnded` with the
+entry's `revokeTok` against `validUntil … X` and `deadlineOk_reach`, as `put`'s; `d.After(e.deadline)` keeps the
+larger deadline, whose `deadlineOk` is the new promise's from `t0`'s anchor, `deadlineOk_grant`), then
+`CacheOp.wp_proof` with `clockTie`/S3 in `CacheOp.spec`/`Node.specSvc` (ledger first). Linking waits (the clock tie
+after the swap; `commitLeased.law` to discharge from a strengthened `txn.Commit.spec`).
+
+**Session 13 (2026-12-09): `renew` and `CacheOp` proved.** Ledger 2026-12-09, "the cache's `renew`/`release` answer an
+empty value; `CacheOp.spec` and `Node.specSvc` take the clock tie and S3"; no axiom, no new `sorry`.
+- **`cache.renew.wp_proof`** (`cache__renew.lean`): not owned, the zero output; owned, `t0` (kept as an anchor,
+  `readAU_reading`), `KeepAliveOnce` (`ptr_KeepAliveOnce_unfold`, `keepAliveOnce.law` at `τ0` and grant `0`). No reply:
+  dropped, unknown. TTL `≤ 0`: dropped; `grantEnded` with the entry's `revokeTok` gives `realTimeLb n`, `X ≤ n`; the
+  `time.Now()` read's update gives `n ≤ τ'` and `a.τ ≤ τ'` (`realTimeLb_valid`), `readingDrift` and `deadlineOk_reach`
+  make `Before` false. TTL `> 0`: the success arm's `validUntil Γ L g' X'` is the entry's (`validUntil` unfolds to the
+  per-id `validUntilK`); `guaranteed` not `ok` drops; else `After` (EtcdGrove's pointer spec, any boolean): true, the
+  new deadline with the new promise and the anchor `t0` (`deadlineOk_grant`, as `get`'s); false, the entry kept. The
+  `r != nil` test needs `decide (resp = null) = false` simplified by hand before `wp_auto` goes on.
+- **Specs.** `renew`/`release` posts gain `o.Val' = ""` (`CacheOp` fires the slot update at their output, which needs
+  `baseStep_other`'s size bound). `CacheOp.spec` takes `clockTie Γ.kv` and S3; `Node.specSvc` takes S3 and the share's
+  tie `∀ Γ, N Γ ⊢ ⌜clockTie Γ.kv⌝` (its `Γ` is the share's, existential in `ltNodePre`).
+- **`CacheOp.wp_proof`** (`leasetiming/CacheOp.lean`): `tok sys := ∃ c, ⌜sys = c⌝ ∗ levelTok 0 ∗ |==> cacheRes γ Γ c`
+  (the update lets the fresh cache's field points-tos be persisted, `iStructNamedPrefix` then `ipersist`, which needs
+  an update goal); the lease client from `isNewClient`'s `Lease` field (`leaseClientAtL_of_members`). Get/Put through
+  their specs; Renew/Release under `wp_fupd`, then `ltNode_fireKeep` at the output (`baseStep_other_empty`); Idle and
+  the rest at the zero output. Callees: `cache.get/put/renew/release.spec`, `idle.spec`.
+
+**Next:** linking (not this session's): `Node.spec`'s `sorry` from `Node.wp_proofSvc` with `CacheOp.wp_proof` and
+`WriterOp.wp_proof`, NodeMain's kind-11 arm; it must discharge the tie (`ltNodeShare` carrying `clusterFacts`' clock
+equation, which must fix `allG` too), S3 (`Clock.EnvAssumption`), and `commitLeased.law` (from a strengthened
+`txn.Commit.spec`, the coordinator's).

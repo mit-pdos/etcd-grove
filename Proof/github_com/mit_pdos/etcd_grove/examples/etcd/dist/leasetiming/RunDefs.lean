@@ -6,7 +6,7 @@ Lean-first (no Rocq counterpart).
 `genIn pfx nkeys caches maxTTL maxWait c x`: the input `x` is one `Gen(pfx, nkeys, caches, maxTTL, maxWait)` makes for
 machine `c` (`examples/etcd/dist/leasetiming`): its kind among the machine's kinds (a cache's `KGet` .. `KIdle`, 0..4; a
 writer's Get, Put or Idle: `Gen` remaps a writer's `KRenew` to `KIdle`), its key `pfx + "k" + Itoa(i)` with
-`0 ≤ i < max 1 nkeys`, its TTL in `[1, clampTTL maxTTL]` and its wait in `[0, max 0 maxWait]`. `genOk` is the boxed
+`0 ≤ i < max 1 nkeys`, its value at most 256 bytes (`"v" + Itoa(c) + "-" + Itoa(r)`), its TTL in `[1, clampTTL maxTTL]` and its wait in `[0, max 0 maxWait]`. `genOk` is the boxed
 form, `perclient`'s `inOk` for `Gen`'s closure (`genSpecId`).
 -/
 module
@@ -38,6 +38,7 @@ def genIn (pfx : GoString) (nkeys caches maxTTL maxWait c : w64) (x : Input) : P
   kindOk (decide (sint.Z c < sint.Z caches)) x.Kind' ∧
   (∃ i : w64, 0 ≤ sint.Z i ∧ sint.Z i < max 1 (sint.Z nkeys) ∧
     x.Key' = pfx ++ go!"k" ++ fmtInt i (W64 10)) ∧
+  x.Val'.length ≤ 256 ∧
   1 ≤ sint.Z x.TTL' ∧ sint.Z x.TTL' ≤ max 1 (min (sint.Z maxTTL) 946080000) ∧
   0 ≤ sint.Z x.Wait' ∧ sint.Z x.Wait' ≤ max 0 (sint.Z maxWait)
 

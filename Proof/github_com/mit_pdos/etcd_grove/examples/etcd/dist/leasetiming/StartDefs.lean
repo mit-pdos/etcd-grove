@@ -14,8 +14,9 @@ persistent registration of the address's protocol, so the node's `∃ Γ` and th
 `K Γ`: the share's KV-dependent part (the library state at `ltM`'s initial state, what the pending-writes invariant
 needs), a parameter until the KV ruling (#90).
 
-Not yet used: `wlShare`/`wlNodeShare` (`client/Shares.lean`) have no kind-11 arm (`True`); adding one is a change to
-those shared definitions, held for the coordinator (the "Phase 4" section says which).
+Used by `wlShare`/`wlNodeShare`'s kind-11 arms (`client/Shares.lean`, #90 P3) at `upd := fun _ => ltUpd γ ltEop`,
+`K := fun _ => ltCtx γ ∗ ltLib γ ltInit` and the node side's share `N := ltNodeShare γ` (`NodeInv.lean`); class T's
+start (`dist/Start.lean`) runs `lt_start` and `ltNodeShare_alloc` at `c.view`.
 -/
 module
 
@@ -49,9 +50,9 @@ def ltOrchShare (upd : LtUpd GF) (K : DistView → IProp GF) (eps ns : List GoSt
       budUnits (Gg := Gg) a (sint.nat nops * readTries)) ∗ K Γ)
 
 /-- **A client machine's share**, `ltNodePre` at the global ghost state (`wlNodeShare`'s arms are). -/
-def ltNodePreG (upd : LtUpd GF) (addr : GoString) (eps : List GoString) : IProp GF :=
+def ltNodePreG (upd : LtUpd GF) (N : DistView → IProp GF) (addr : GoString) (eps : List GoString) : IProp GF :=
   iprop(∃ Γ : DistView, ⌜ltViewOk Γ ∧ plainEndpoints eps ∧ Nonempty (WEnv GF)⌝ ∗
-    membersAt (Gg := Gg) eps Γ ∗ svcAddr (Gg := Gg) (ltSvc (upd Γ)).toRSvc addr)
+    membersAt (Gg := Gg) eps Γ ∗ svcAddr (Gg := Gg) (ltSvc (upd Γ)).toRSvc addr ∗ N Γ)
 
 end shares
 
@@ -64,6 +65,7 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+omit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions] in
 /-- **Class T's start** (see the file header): from the registry, the client machines' addresses unset, the members
 at `Γ` and the KV part `K Γ`, the orchestrator's share at `Γ` and every node's `svcAddr` at the same `Γ`. -/
 theorem lt_start (upd : LtUpd GF) (K : DistView → IProp GF) (Γ : DistView) (hΓ : ltViewOk Γ)
@@ -93,12 +95,13 @@ theorem lt_start (upd : LtUpd GF) (K : DistView → IProp GF) (Γ : DistView) (h
     · iexact Hu
   · unfold svcAddr; iexact Ha
 
-/-- A node's share from the start's `Γ`: its `svcAddr` there and the members. -/
-theorem ltNodePreG_of [ρ : RemoteGS] (upd : LtUpd GF) (Γ : DistView) (addr : GoString) (eps : List GoString)
-    (h : ltViewOk Γ ∧ plainEndpoints eps ∧ Nonempty (WEnv GF)) :
-    membersAt (Gg := Gg) eps Γ ∗ svcAddr (Gg := Gg) (ltSvc (upd Γ)).toRSvc addr ⊢
-      ltNodePreG (Gg := Gg) upd addr eps := by
-  iintro ⟨Hm, Ha⟩
+omit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions] in
+/-- A node's share from the start's `Γ`: its `svcAddr` there, the members and the node side's share `N Γ`. -/
+theorem ltNodePreG_of [ρ : RemoteGS] (upd : LtUpd GF) (N : DistView → IProp GF) (Γ : DistView) (addr : GoString)
+    (eps : List GoString) (h : ltViewOk Γ ∧ plainEndpoints eps ∧ Nonempty (WEnv GF)) :
+    membersAt (Gg := Gg) eps Γ ∗ svcAddr (Gg := Gg) (ltSvc (upd Γ)).toRSvc addr ∗ N Γ ⊢
+      ltNodePreG (Gg := Gg) upd N addr eps := by
+  iintro ⟨Hm, Ha, HN⟩
   iunfold ltNodePreG
   iexists Γ
   iframe

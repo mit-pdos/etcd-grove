@@ -9,13 +9,14 @@ whose slot update `upd` is a parameter until the node's invariant can define it 
 - `ltClient Γ eps V cl`: what `NewClients` gives a machine of its client `cl` of the endpoints `eps`, with the start's
   address facts of them (`membersAt`): what the operations' proofs build their client facts from (`leaseClientAtL`,
   `kvClientAt`).
-- `ltNodePre upd addr eps`: a machine's share of the start, as kvremote's `kvNodePre`: for some view `Γ` of the
+- `ltNodePre upd N addr eps`: a machine's share of the start, as kvremote's `kvNodePre`: for some view `Γ` of the
   cluster (auth off, revocable lease mode, the members' lessor names distinct), its endpoints members of `Γ`
-  (`membersAt`) and its address serving `ltSvc (upd Γ)` (`svcAddr`); the pure facts `NewClients` and the client's
+  (`membersAt`), its address serving `ltSvc (upd Γ)` (`svcAddr`) and the node side's share `N Γ` at the same view
+  (class T's: the nodes' invariant `ltNodeShare γ Γ`, `NodeInv.lean`); the pure facts `NewClients` and the client's
   calls take (plain endpoints, `EtcdError` an `errors.As` target, a watch environment).
 - `newCacheAt cl c m`: `Node`'s fresh cache, `&cache{cli: cl, ents: make(map)}`.
 
-The operations' facts are `CacheOp.spec upd` and `WriterOp.spec upd` (`Spec/.../leasetiming/{CacheOp,WriterOp}.lean`).
+The operations' facts are `CacheOp.spec upd N` and `WriterOp.spec upd N` (`Spec/.../leasetiming/{CacheOp,WriterOp}.lean`).
 -/
 module
 
@@ -71,10 +72,10 @@ instance ltClient_persistent (Γ : DistView) (eps : List GoString) (V : WEnv GF)
   unfold ltClient; infer_instance
 
 /-- **A machine's share** (see the file header), at the global ghost state only. -/
-def ltNodePre (upd : LtUpd GF) (addr : GoString) (eps : List GoString) : IProp GF :=
+def ltNodePre (upd : LtUpd GF) (N : DistView → IProp GF) (addr : GoString) (eps : List GoString) : IProp GF :=
   iprop(∃ Γ : DistView, ⌜ltViewOk Γ ∧ plainEndpoints eps ∧ Nonempty (WEnv GF)⌝ ∗
     membersAt (Gg := hG.goose_globalGS) eps Γ ∗
-    svcAddr (Gg := hG.goose_globalGS) (ltSvc (upd Γ)).toRSvc addr)
+    svcAddr (Gg := hG.goose_globalGS) (ltSvc (upd Γ)).toRSvc addr ∗ N Γ)
 
 /-- **`Node`'s fresh cache** (see the file header). -/
 def newCacheAt (cl c : Loc) (m : GoMap) : IProp GF :=
