@@ -1294,6 +1294,22 @@ Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
   crash and allocation facts. Converting the three to a rafthttp API module (`etc/api/rafthttp.txt`, the facts as
   laws there) is a fair cleanup, deferred.
 
+### A-cone cleanup: one sketch when theorem A's cone is next opened (F12 or M5)
+
+Each item changes a definition in `robust/Abs.lean` (theorem A's cone), so none is done now; the list is kept here, in
+one place, to be taken as a single sketch to the coordinator (2026-12-09).
+
+- **Gap 4 (c): an unnamed blank WAL crashes to `.none`.** `walAbsCrash` (Abs.lean:51) maps `.made md H m` only to
+  `.made md (H.take j) j`. A crash after `wal.Create`'s rename but before its parent's fsync leaves `.made md [] 0`
+  with no durable name, which no Go reader tells from `.none`. Ruled (b) instead (`walExistF.law`'s false arm keeps
+  `w' = .none ∨ .made md [] 0`; `phaseOk` at `.unsaved` is the weaker obligation). (c) is the more honest abstraction.
+- **W3: a `DbFresh.removing D` phase.** With `phaseOk k (.removing D) ↔ k unsaved`, `dataCarry`'s phase-blind
+  `∀ k` clause holds across `removeBackendDurably`'s unlink-to-sync window with no custody. Ruled W1 instead (the
+  generation's `walNoPendG` half lent to the data window, returned at the sync).
+- **`DataAbs.snaps`.** After D13 (1a) the recovery reads the γs registry (`dataRegAt`), and `d.snaps` feeds only the
+  data component's own invariants (`dataSnapsB/C`, `.first`/`.opened`'s `d.snaps = ∅`, the crash's
+  `d'.snaps = d.snaps`). Remove the field, `noSnaps` and `dataAbsCrash_snaps` together with those uses.
+
 ## M4 BtF (FCORE, branch robust-m4-btf/2026-12-09; notes /shared/tmp/ps2/m4/bt/fcore.md)
 - `robust/BootFirstG.lean`: `bootstrap.wp_firstG`, `bootstrap`'s first-start branch over generic file-system laws
   (`bootFirstG.touchD/touchM/snap/walExist/unsaved/rmBackend/discard/backendExist.law`, WT-1's
