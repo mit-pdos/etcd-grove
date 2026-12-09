@@ -91,9 +91,19 @@ One entry per defect, newest first, in this format:
   walNoSaveR h blank e := dirDurable h.r ∗
     if e && blank then walNoSaveF1 h blank else (walNoSaveF0 h blank ∨ (⌜blank = false⌝ ∗ ∃ γl, walLentF h γl))
   ```
-  `walRow_lend` takes `blank = false`; `walNoSaveR_F` becomes `walNoSaveR h blank e ={E}=∗ walNoSaveF h blank` with
-  `↑walLentN ⊆ E` (proof-internal: its two uses are in `_law_holds` proofs whose law gives `|={⊤}=>`).
+  `walRow_lend` takes `blank = false`. (Consequence line superseded below: `walNoSaveR_F` as a fancy update is
+  unprovable for the lent arm.)
   - **Decision.** Approved as (o), coordinator-E #84 7541221981.
+  - **Correction of the consequences (lead decision, proof-internal; n4b, 2026-12-09).** The lend's content cannot be
+    taken out of `inv walLentN` at a crash (closing with the token needs `own 1`; the crash side holds the row's `½`),
+    so `walNoSaveR h blank e ={E}=∗ walNoSaveF h blank` is unprovable. Instead the WAL crash keep lemmas
+    (`walAbsent_crash_keep`, `walDiskAt_crash_clean_keep0`, `walNamed_crash_keep`) give the old resource back: the
+    crash opens the inv, applies them, closes with the old content. So: `walNoSaveF` gains the same lent arm
+    `(⌜blank = false⌝ ∗ ∃ γl, walLentF h γl)`; `walNoSaveR_F` stays a plain entailment; `memberFirst_walCrash` becomes a
+    fancy update with `↑walLentN ⊆ E`; the premise propagates to `memberWalArea_left`, `memberWal_crashLeft(R)` and
+    `memberAreas_crashLeftG(R)`. No reached statement moves: `walNoSaveF`, these lemmas and the `_law_holds` proofs are
+    reached by no statement of theorem A, `clusterStartDCC` or a `TopLevelRobustness` spec (`logs/h7/n4b/walk3.log`,
+    `walk4.log`, `walk5.log`); `walNoSaveF0` and `walNoSaveR` stay as approved.
 ## 2026-12-08: hNS H7 N8 rev. 8 (F2): `wal.Discard.spec`'s first update gives `walCleanI dir (ic+1)` (decided, coordinator-E #84 7533402654 (a))
 
 - **Spec.** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean:55-79`), `AU₁`.
