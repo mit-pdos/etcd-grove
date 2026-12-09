@@ -120,6 +120,16 @@ init, init's empty database, or the meta bucket alone; `dbLeft`'s `blank = false
 structure CoupleCtx where
   preCreate : backend.Data → Prop
 
+/-- (D7, 2026-12-09) **A live backend**: its `meta` bucket present. `mvcc.NewStore` creates it and commits durably
+(`mvcc/kvstore.go:119-125`) before the first `Save`; no commit deletes it (the only bucket deletion is
+`TrimClusterFromBackend`'s of `cluster`, uncalled; defrag copies every bucket). Implies a non-empty backend
+(`dbLive_ne`), which refutes a crash's torn `init` (`fileHoldsMDurCI`). -/
+def dbLive (D : backend.Data) : Prop := (D !! go!"meta").isSome
+
+theorem dbLive_ne {D : backend.Data} (h : dbLive D) : D ≠ ∅ := by
+  rintro rfl
+  simp [dbLive] at h
+
 /-- **The pure lifecycle relation** the member invariant keeps until the birth (§4.1): a backend left with no WAL is
 a pre-`wal.Create` stage. The contents' relation (WAL records, backend data, received images) is carried by the
 components' certificates, not here (§4.2), and read once at restart (`imageOk_of_certs`). -/
@@ -130,7 +140,7 @@ def phaseOk (C : CoupleCtx) : WalFresh → DbFresh → Prop
   /- (D1b, 2026-12-09) at a pending birth the backend is not empty: `NewServer` commits `mvcc.New`'s and the auth
   store's buckets durably (`ForceCommit`, `mvcc/kvstore.go:119-125`, `auth/store.go:1007`) before `Start` reaches the
   first `Save` (`raft.go:276`); only `unsaved` can meet a durably empty backend (the batched `CreateMetaBucket`). -/
-  | .pending _, b => ∃ D, b = .stage D ∧ D ≠ ∅
+  | .pending _, b => ∃ D, b = .stage D ∧ dbLive D
 
 /-! ## The member's abstract durable state -/
 
@@ -347,9 +357,9 @@ theorem walAbsCrash_fresh {w w' : WalAbs} {k : WalFresh} (h : walAbsCrash w w') 
       | zero => simp only [WalAbs.fresh?, Option.some.injEq] at hk; exact absurd hk.symm (hnp md)
       | succ m => cases hk
 
-/-- The first `Save`'s write (`unsaved → pending`) needs a non-empty backend (D1b: `mvcc.New`'s committed buckets),
+/-- The first `Save`'s write (`unsaved → pending`) needs a live backend (D1b, D7: `mvcc.New`'s committed `meta` bucket),
 which the image restarts from. -/
-theorem phaseOk_firstWrite (C : CoupleCtx) (md : WalMeta) {D : backend.Data} (hD : D ≠ ∅) :
+theorem phaseOk_firstWrite (C : CoupleCtx) (md : WalMeta) {D : backend.Data} (hD : dbLive D) :
     phaseOk C (.pending md) (.stage D) :=
   ⟨D, rfl, hD⟩
 

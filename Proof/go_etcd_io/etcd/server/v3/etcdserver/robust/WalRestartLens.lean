@@ -2,7 +2,7 @@
 
 **PROTOTYPE (issue #92, M4 Bt's WAL helper; branch `robust-m4-bt-wal2/2026-12-09`, not for landing).** The restart
 store's instance of CORE's generic WAL lens (`bootRestartG.lens`, `BootRestartG.lean`): `Wt := walRW γw γk γhw`,
-`RowsT := walClosedRows a`, `RowsP := True`, `Sl :=` the store, phases `o0 = o` (undropped) and `o1 = o.drop`, the
+`RowsT := walClosedRows a`, `RowsP := True`, `Sl :=` the store with the area's invariants `walAreaInv a`, phases `o0 = o` (undropped) and `o1 = o.drop`, the
 member and cluster ids the pinned `o.ic`.
 
 - `walClosed_newestPair`: the files' newest valid snapshot pair, at cut `0`, is `σ`'s base (`hnp`; the pure core of
@@ -69,11 +69,12 @@ include walpb_sem raftpb_sem
 
 /-- **What the handle step leaves of the restart's store for the caller** (`bootWalPostG`'s `PostH`): the handle `h`
 chosen (`walHdlS`) at the pinned incarnation and metadata, the store at `walRep h`, the caller's half at the dropped
-abstract state, and the reopened WAL's history (walarm step 2: the caller hands it to raft). -/
+abstract state, the reopened WAL's history (walarm step 2: the caller hands it to raft), and the run's `srvWalKeep h`
+(P-C3: the area's crash token, handed over from the closed rows, with the area's invariants). -/
 def walRestartPostH (γw γhw : GName) (tok : IProp GF) (o : WalRPh) (md : WalMeta) (h : WalH GF) : IProp GF :=
   iprop(walHdlS γhw h ∗ ⌜h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2⌝ ∗
     walStore (L := hG.goose_localGS) walStoreN γw (walRep h) tok ∗ ghostVar γw (1 : Qp).half o.drop.w ∗
-    walHistH h (walRestartHist o.Hs) true)
+    walHistH h (walRestartHist o.Hs) true ∗ srvWalKeep h)
 
 /-- **The restart store's instance of `bootRestartG.lens`** at the undropped closed phase `o` (`o.w` a saved WAL,
 `o.dr = false`), its history's read `σ` with a positive commit (`0 < σ.commit`, the restart contract's
@@ -85,9 +86,9 @@ theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF
     (ho : o.w = .made md (c :: H) m) (hdr : o.dr = false) (hσ : walRead o.Hs = some σ) (hc : 0 < σ.commit)
     (hrf : walReadFacts σ) (hdir : a.dir = cfg.DedicatedWALDir') :
     bootRestartG.lens (GF := GF) (hG := hG) walStoreN (walRW γw γk γhw) (walClosedRows a) (fun _ => iprop(True))
-      (walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok) a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop
+      iprop(walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ∗ walAreaInv a) a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop
       (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostH γw γhw tok o md)) where
-  hlent := walStoreR_lent a γw γk γhw tok
+  hlent := by iintro ⟨#Hst, -⟩; iapply walStoreR_lent a γw γk γhw tok $$ Hst
   hNk := walStoreN_sub_walAuMask
   hrowAt := walClosedRows_at a o σ hσ hc
   hrow := walClosedRows_unlF a o σ hdr hσ
@@ -102,7 +103,7 @@ theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF
     imod walStoreR_openStep hStep cfg a γw γk γhw tok o σ md c H m ho hσ hrf hdir w qp $$ Hpre
       with ⟨Hnc, Hp, Hrest⟩
     iunfold walOpenPost at Hp
-    icases Hp with ⟨%h, %σ', #HS, %hh, Hst, Hg, HH, Hok⟩
+    icases Hp with ⟨%h, %σ', #HS, %hh, Hst, Hg, HH, Hkeep, Hok⟩
     obtain ⟨ha, hinc, hmd, hmd', hσ'⟩ := hh
     have he : σ' = σ := Option.some.inj (hσ'.symm.trans hσ)
     subst he
@@ -110,7 +111,7 @@ theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF
     iframe Hnc Hrest
     unfold bootWalPostG walRestartPostH
     iexists h
-    iframe Hok HS Hst Hg HH
+    iframe Hok HS Hst Hg HH Hkeep
     ipureintro
     exact ⟨ha, hinc, hmd, hmd'⟩
 
