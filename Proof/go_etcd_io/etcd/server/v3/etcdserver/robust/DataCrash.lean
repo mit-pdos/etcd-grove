@@ -1306,6 +1306,7 @@ theorem dataBody_crash_run (o : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.ru
       icases Hcl with ⟨Hf, HK⟩
       iunfold dataKB at HK
       icases HK with ⟨-, HK⟩
+      ihave Hf := bbolt.fileHoldsMDurS_dur (hG := ⟨G, atCtxD L⟩) i0 Dl $$ Hf
       icases fileHoldsMDurS_crash Q (atCtxD L) (atCtxD L') D tt V' i0 hi0 ⟨J, go!"db", hdb⟩ Dl $$ Hr Hf
         with ⟨Hf, Hr⟩
       imodintro

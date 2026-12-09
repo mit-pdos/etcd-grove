@@ -12,8 +12,9 @@ Findings for the lead (`robust/SCAFFOLD.md`, section "M4-B"):
   backend the crash left; `dataBoot_born` takes it from there);
 - `γdb` and `γk` cannot be fixed for the component's life: the crash carries neither half of `γdb` nor the shot `γk`,
   and a recovery rename moves `db` to a new inode (D2, 2026-12-09: both are now `DataG`'s, per generation);
-- `run false`'s file is `fileHoldsMDur`, which the crash-mode `Open` cannot take (`fileHoldsMDurC`); the crash leaves
-  `dataBkLeft` (`S ∨ CI`), so `dataBoot_born` takes `D ≠ ∅` to refute the torn-`init` arm;
+- `run false`'s file was `fileHoldsMDur`, which the crash-mode `Open` cannot take (D3, 2026-12-09: now
+  `fileHoldsMDurS`); the crash leaves `dataBkLeft` (`S ∨ CI`), so `dataBoot_born` takes `D ≠ ∅` to refute the torn-`init`
+  arm (the settled arm `C` gives `S`, `fileHoldsMDurC_S`);
 - `run false` holds no half of the `γpk` pin, so the open cannot set it: `dataBoot_born` hands that half to the caller;
 - `DataPh` has no sub-state for a restart open in flight (the crash-mode open's record from its commit point to the
   commit invariant, `bkOpenRow`) nor for the recovery's stopped/renamed backend (`bkRenRow`); without them the
@@ -119,13 +120,13 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   have hxD := hx D hdb
   ihave #Hxlb := monoNatLbOwn_get c.γix 1 x $$ Hx
   -- the closed file
-  ihave Hf : iprop(bbolt.fileHoldsMDur i0 D) $$ [Hbk]
+  ihave Hf : iprop(bbolt.fileHoldsMDurS i0 D) $$ [Hbk]
   · iunfold dataBkLeft at Hbk
     icases Hbk with (Hs | Hci)
-    · iapply bbolt.fileHoldsMDurS_dur $$ Hs
+    · iexact Hs
     iunfold bbolt.fileHoldsMDurCI at Hci
     icases Hci with (Hc | ⟨%h0, -⟩)
-    · iapply bbolt.fileHoldsMDurC_dur $$ Hc
+    · iapply bbolt.fileHoldsMDurC_S $$ Hc
     · iexfalso; ipureintro; exact hD h0
   -- the snapshot directory's invariant and token
   iunfold snapDirKeep at Hkeep

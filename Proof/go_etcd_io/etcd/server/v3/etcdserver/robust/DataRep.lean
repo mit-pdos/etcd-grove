@@ -413,10 +413,11 @@ def dataDbOpened (c : DataN) (g : DataG) (ms : DataSub) (n : Nat) (i0 : Ino) (D 
 def dataBkOpen (g : DataG) (i0 : Ino) : IProp GF :=
   iprop(∃ γt : GName, dataPin g.γpk (γt, i0) ∗ token γt ∗ £ 1)
 
-/-- **The backend's keep, closed** (`KeepBc`'s content): the durable file `Close` left, at the payload's pair
-`(Dn, Dn)`. -/
+/-- **The backend's keep, closed** (`KeepBc`'s content): the durable file `Close` left, settled (`fileHoldsMDurS`:
+what a crash leaves, `fileHoldsMDurS_crash`, and what the crash-mode `Open` takes; D3, 2026-12-09, was
+`fileHoldsMDur`), at the payload's pair `(Dn, Dn)`. -/
 def dataBkClosed (g : DataG) (cl : DataCl GF) (i0 : Ino) (Dn : backend.Data) : IProp GF :=
-  iprop(fileHoldsMDur i0 Dn ∗ dataKB g cl Dn Dn)
+  iprop(fileHoldsMDurS i0 Dn ∗ dataKB g cl Dn Dn)
 
 /-- **The received images**, the body's part: before the snapshot directory exists, its map empty and its pin unset;
 from its `Mkdir` on (route (A): at a first start too), the invariant's pin at its token's name and the token, and the
@@ -666,7 +667,7 @@ instance dataDbOpened_timeless (c : DataN) (g : DataG) (ms : DataSub) (n : Nat) 
 instance dataBkClosed_timeless (g : DataG) (cl : DataCl GF) (i0 : Ino) (Dn : backend.Data) :
     Timeless (dataBkClosed (GF := GF) g cl i0 Dn) := by
   haveI := cl.hKBt Dn Dn
-  unfold dataBkClosed bbolt.fileHoldsMDur; infer_instance
+  unfold dataBkClosed bbolt.fileHoldsMDurS; infer_instance
 
 /-- **The body is timeless in every sub-state** (R1's condition for the store invariant's content; P4). -/
 instance dataBkRun_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (o : Bool) (i0 : Ino) (Dl Dc : backend.Data) :

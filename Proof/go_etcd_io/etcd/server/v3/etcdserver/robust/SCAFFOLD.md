@@ -618,3 +618,7 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
   arm carries `∃ D, ⌜d'.db = some D⌝ ∗ cl.KBc D D`. `dataBk_crash` keeps the payload at the data the crash left (`KBat`),
   `dataBody_crash_run`'s closed arm keeps `KBc Dl Dl`; `dataCarry_born` takes it. `dataBoot_born` no longer takes
   `cl.KBc D D` from the caller (it reads it off the carry). The fresh arms (`opened`, `moved`) drop it, as before.
+- **D3, done.** `dataBkClosed` holds `fileHoldsMDurS` (settled: what a crash leaves, `fileHoldsMDurS_crash`, what `Close`
+  gives back and the crash-mode `Open` takes; was `fileHoldsMDur`). The run arm's crash weakens it (`fileHoldsMDurS_dur`)
+  before `fileHoldsMDurS_crash`; `dataBoot_born` builds it from `dataBkLeft` (`S`, or `C` by `fileHoldsMDurC_S`, the torn
+  arm refuted by `D ≠ ∅`).
