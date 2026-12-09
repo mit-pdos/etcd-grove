@@ -374,14 +374,17 @@ theorem runner.restore.wp_proof
       intro x hx; have := (hrecs3 x hx).1
       have h36 : sint.Z (W64 3600) = 3600 := by decide
       simp only []; rw [h36]; exact this
+    -- (#90 r36) the lessor's epoch, ended (`lessorEpochOff`), lent to `Recover` and given back
+    iunfold lessorEpochOff at Hoff1
+    icases Hoff1 with ⟨%εo, Heh1, #Hee1⟩
     wp_apply (wp_Recover v1.lp (mvccLeases v1.ι.kv) v1.bk.be (mvccfull.rcKB γB bnb gx (limOf cfg))
         (mvccW gx) iprop(True) (1 : Qp).half (· = leaseName)
         (backend.rbData (mvccfull.rcP (limOf cfg)) D) rd rd0 (leasesAfter ks ops v1.ops)
         (pendItems (σOf ks ops v1.ops).log []) false recs v1.U (fun _ => W64 3600)
-        (leasesAfter ks ops v0.ops) rfl (mvccfull.rcP_lease _) hrecs1 (fun h => absurd h (by decide))
+        (leasesAfter ks ops v0.ops) εo rfl (mvccfull.rcP_lease _) hrecs1 (fun h => absurd h (by decide))
         hUL hreq (by rw [hL']) (fun x hx => (hrecs3 x hx).2))
-      $$ [HEv HbeOn HlOwn HlRevk HrdOwn Hnoh Hwb2' Hrbn]
-      as ⟨HbeOn, HlOwn, HEv, #HreqN, HlRevk, HrdOwn, Hnoh, Hrbn, -⟩
+      $$ [HEv HbeOn HlOwn HlRevk HrdOwn Hnoh Hwb2' Hrbn Heh1]
+      as ⟨HbeOn, HlOwn, HEv, #HreqN, HlRevk, HrdOwn, Hnoh, Heh1, Hrbn, -⟩
     · iframe #; iframe
       simp only [mvccfull.rcKB_P, mvccfull.rcKB_γB, mvccfull.rcKB_be, mvccfull.rcKB_gx]
       iexact Hnisb
@@ -611,6 +614,8 @@ theorem runner.restore.wp_proof
     iunfold hookOk at HhookOk1
     icases HhookOk1 with ⟨%Hf1, #Hf1run⟩
     ihave Hrbn' := backend.rbOwnIn_part γB _ _ $$ Hrbn
+    ihave Hoff1 : lessorEpochOff (mvccLeases v1.ι.kv) $$ [Heh1]
+    · iunfold lessorEpochOff; iexists εo; iframe Heh1 Hee1
     ihave Hc1n : memCore ks γ.h ops 1 mp1 γ.m1 f1
         ⟨vb'.path, v1.lp, v1.kv, v0.ops, mvccfull.rcKB γB bnb gx (limOf cfg), v1.ι, U', b4⟩ qw1 nw1
         (sint.Z cfg.Ops').toNat $$ [Hpath1 Hbe1 Hle1 Hkv1 Hrev1 Hcmp1 Hlf1 Hlsln Hlcapn Hret1 Hσw1

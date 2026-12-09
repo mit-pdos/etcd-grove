@@ -372,8 +372,8 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     iapply HΦ
     iframe
     iunfold apply.bkRT; iframe
-  · wp_apply (hD s E.γcl E.lg lon l) $$ []
-    · iframe #
+  · wp_apply (hD s E.γcl E.lg lon l none) $$ [] as -
+    all_goals try (first | (iframe #; done) | (iframe #; simp only [lessorEpochO]; itrivial) | (simp only [lessorEpochO]; itrivial))
     (try wp_auto)
     ihave Hep : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) $$ [Hep]
     · iunfold srvLessorEpoch; iexists l, ε; iframe Hl Hep

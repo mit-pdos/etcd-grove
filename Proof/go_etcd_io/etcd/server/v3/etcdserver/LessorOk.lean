@@ -132,10 +132,40 @@ theorem lessorOk_of_lessorInv
     iframe Hinv' Heh Hpins
     ipureintro; rfl
   isplitr
-  · iintro !> %Φ !> - HΦ
-    wp_apply (hDemote lp γl none) as -
-    · iframe #; simp only [lease.epochHalfO]; itrivial
-    iapply HΦ; itrivial
+  · -- (#90 r36) with the apply thread's epoch half (`some`): `Demote` at its name, the epoch ended
+    iintro !> %oγ %Φ !> Hep HΦ
+    cases oγ with
+    | none =>
+      wp_apply (hDemote lp γl none) as -
+      · iframe #; simp only [lease.epochHalfO]; itrivial
+      iapply HΦ
+      isplitr
+      · simp only [lessorEpochO]; itrivial
+      iintro %γl' %ε' %Hn
+      cases Hn
+    | some p =>
+      obtain ⟨γe, ε⟩ := p
+      simp only [lessorEpochO]
+      iunfold lessorEpoch at Hep
+      icases Hep with ⟨%lp', %Hl', #Hinv', Heh, #Hpins⟩
+      have hlp : lp' = lp := by
+        simp only [lease.lessorIface, interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at Hl'
+        exact (go.intoVal_inj Hl'.2).symm
+      subst hlp
+      wp_apply (hDemote lp' γe (some ε)) $$ [Heh] as ⟨Heh, Hend⟩
+      · iframe #; simp only [lease.epochHalfO]; iexact Heh
+      simp only [lease.epochHalfO]
+      iapply HΦ
+      isplitl [Heh]
+      · iunfold lessorEpoch
+        iexists lp'
+        iframe Hinv' Heh Hpins
+        ipureintro; rfl
+      iintro %γl' %ε' %Hs
+      simp only [Option.some.injEq, Prod.mk.injEq] at Hs
+      obtain ⟨rfl, rfl⟩ := Hs
+      iapply Hend
+      ipureintro; rfl
   isplitr
   · iintro !> %Φ !> - HΦ
     iapply (hExp lp (srvGrantGuard lg on)) $$ []

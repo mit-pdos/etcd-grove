@@ -714,8 +714,26 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   iclear HlokC
   -- (lease-fix7, 2026-12-08) `s.leaseDemote()`: every restore demotes the lessor first (its claim `0`), then
   -- loads the image's claim
-  wp_apply (hLD s E.γcl E.lg ρ.kv.au (lease.lessorIface lp)) $$ []
-  · iframe HlciC Hlpf HlokL
+  -- (#90 r36, ledger 2026-12-09 r36) with the apply thread's half of the lessor's epoch (`E.LE`, the server's
+  -- `srvLessorEpoch`, `srvEnvOk`'s `srvLpFix`), lent: the epoch ends (`epochEnded`), what `Recover` takes
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hfixE⟩ := HenvW.2.2.2
+  ihave Hle : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) $$ [Hle]
+  · rw [← hfixE.le]; iexact Hle
+  iunfold srvLessorEpoch at Hle
+  icases Hle with ⟨%lE, %εE, #HlE, HepE⟩
+  ihave %HlEq := typedPointsto_agree_wand _ _ _ _ _ $$ HlE Hlpf
+  subst HlEq
+  ihave HepE : lessorEpochO (lease.lessorIface lp) (some (mvcc.api.mvccLeases E.γ, εE)) $$ [HepE]
+  · iExactEq HepE; rfl
+  wp_apply (hLD s E.γcl E.lg ρ.kv.au (lease.lessorIface lp) (some (mvcc.api.mvccLeases E.γ, εE))) $$ [HepE]
+    as ⟨HepE, HendE⟩
+  · iframe HlciC Hlpf HlokL HepE
+  ihave #HeeE : lease.epochEnded (GF := GF) (mvcc.api.mvccLeases E.γ) εE $$ [HendE]
+  · iapply HendE; ipureintro; rfl
+  ihave HepE : lessorEpoch (GF := GF) (lease.lessorIface lp) (mvcc.api.mvccLeases E.γ) εE $$ [HepE]
+  · iExactEq HepE; rfl
+  iunfold lessorEpoch at HepE
+  icases HepE with ⟨%lpE, %HlpE, #HinvE, HehE, #HpinsE⟩
   (try wp_auto)
   -- (the claim tie's ghost) the claim loaded is the claim of the image's log `A'` (its stored index, `hmeta`, `hiA`)
   ihave #HokPC : backend.okOpen (GF := GF) d'.γB 0 (backend.okData d'.P D) $$ []
@@ -772,14 +790,24 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
         · itrivial
   wp_apply hLR lp (mvccLeases E.γ) d.be d' (mvcc.api.mvccW d'.gx)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) (1 : Qp).half
-      (fun _ => True) (backend.rbData d.P D) _ rd0 Ll _ mono recs U reqOf Lr
+      (fun _ => True) (backend.rbData d.P D) _ rd0 Ll _ mono recs U reqOf Lr εE
       trivial (by rw [hP']; exact hlpw) hbe0 hmonoL hULL hreq hperm hrem
-    $$ [HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR]
-    as ⟨HnLe, HlOwn, HEvP, #HRq', HlRv, Hro, HnOh, HnRB, -⟩
+    $$ [HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR HehE]
+    as ⟨HnLe, HlOwn, HEvP, #HRq', HlRv, Hro, HnOh, HehE, HnRB, -⟩
   · -- (2026-11-02, the backend-auth-split stage) at every bucket (`rbOwn` is `rbPart ⊤`): the
     -- lessor, first on the new backend, gives its tracked buckets idle (`rbOwnIn ⊤`)
     iunfold backend.rbOwn at HnRB
-    rw [hP']; iframe #; iframe HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR
+    rw [hP']; iframe #; iframe HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR HehE
+  -- (#90 r36) the epoch half back into `E.LE`
+  ihave Hle : E.LE $$ [HehE]
+  · rw [hfixE.le]
+    iunfold srvLessorEpoch
+    iexists lease.lessorIface lp, εE
+    iframe Hlpf
+    iunfold lessorEpoch
+    iexists lpE
+    iframe HinvE HehE HpinsE
+    ipureintro; exact HlpE
   ipersist s
   ihave HnRB : backend.rbOwnIn d'.γB (fun _ => True)
       ((backend.rbData d.P D).insert go!"lease" (((backend.rbData d.P D).lookup go!"lease").getD ∅))

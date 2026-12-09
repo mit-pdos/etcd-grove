@@ -30695,3 +30695,40 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
     conjunct (`3600 ≤ … ∧ x.2.2 = 0`), `runner.open`/`runner.restore` pass `(hrecs3 x hx).2`;
   - lease-internal (defs, not spec-reached): `leaseMetaE` at `W64 0`; `leaseMetaF_init` states its `Rm` is `0`
     (`⌜∀ id, Rm id = W64 0⌝`), `leaseMetaF_drop`/`leaseMetaF_E`/`leaseMetaF_forever` take `r = W64 0`.
+
+## 2026-12-09 — #90 the swap (r36): `lessor.Recover.spec` takes the ended epoch; `lessorOk`'s `Demote` and `leaseDemote` lend the epoch half
+
+- **Spec:** `lessor.Recover.spec`, before → after (§2.1 of `notes/lease-stage-b.md`):
+  - before: `∀ … (Lr : List w64), … {{ … ∗ backend.rbPart d.γB S r }} … {{ … ∗ backend.bOpen d.γB qo ∗ … }}`
+  - after: `∀ … (Lr : List w64) (ε : Nat), … {{ … ∗ backend.rbPart d.γB S r ∗ epochHalf γl ε ∗ epochEnded γl ε }} …
+    {{ … ∗ backend.bOpen d.γB qo ∗ epochHalf γl ε ∗ … }}`
+  - **Defect:** after the swap `le.mu` holds the time share `lessorTimeMuT γl M dc 1`, whose recovery lemma
+    (`lessorTimeMuT_recover`) writes every recovered lease's record `forever` and is stated at `demotec = nil` (not
+    primary: a primary share keeps its leases' records non-`forever` under S3). Nothing in `Recover`'s pre says the
+    lessor is not primary.
+  - **Evidence:** `lessorTimeMuT_ended` (`epochHalf γl ε ∗ epochEnded γl ε` refutes primacy) is the only way to get
+    `dc = nil` from the share; `Recover` does not touch `demotec` (`lessor.go:600-609`).
+  - **Change:** as above; the proof takes `dc = nil` from `lessorTimeMuT_ended` (kept: `BI.persistent_entails_left`),
+    then `lessorTimeMuT_recover`.
+  - **Callers:** mvccfull's `runner.restore` passes its writer's `lessorEpochOff` (`∃ ε, epochHalf ∗ epochEnded`,
+    mvccfull never promotes) and puts it back; `EtcdServer.applySnapshot`'s walk (`applySnapshot_walk`) gets it from
+    `leaseDemote`, called just before (lease-fix7: every restore demotes first), with `E.LE`'s half (below). No
+    `Link` hypothesis, no top-level premise.
+  - **Decision:** taken (§2.1's planned form; coordinator's r36 brief).
+- **Definition (spec-reached):** `lessorOk`'s `Demote` triple, before → after:
+  - before: `□ ({{ True }} Demote {{ True }})`
+  - after: `□ (∀ oγ : Option (GName × Nat), {{ lessorEpochO l oγ }} Demote {{ lessorEpochO l oγ ∗ ∀ γl ε, ⌜oγ = some
+    (γl, ε)⌝ -∗ lease.epochEnded γl ε }})`, with `lessorEpochO l none = True`, `lessorEpochO l (some (γl, ε)) =
+    lessorEpoch l γl ε` (new, `InvApplier.lean`).
+  - **Why:** the walk holds the apply thread's epoch half only as `E.LE` (`srvLessorEpoch`, i.e. `lessorEpoch` at the
+    store's lessor name); `Demote.spec`'s `epochEnded` must reach it through the interface. `lessorEpoch` names its
+    `γl` and holds `lessorInv lp γl` of the interface's `lp`, so the producer (`lessorOk_of_lessorInv`) calls
+    `Demote.spec` at that name.
+- **Spec:** `EtcdServer.leaseDemote.spec`, before → after:
+  - before: `∀ s γcl lg on l, {{ … ∗ lessorOk lg on l }} … {{ True }}`
+  - after: `∀ s γcl lg on l (oγ : Option (GName × Nat)), {{ … ∗ lessorOk lg on l ∗ lessorEpochO l oγ }} …
+    {{ lessorEpochO l oγ ∗ ∀ γl ε, ⌜oγ = some (γl, ε)⌝ -∗ lease.epochEnded γl ε }}`
+  - **Callers:** `run` (`updateLeadership`'s arm), `loadLeaseClaim`, `ApplyLeasePrimary` pass `none` (unchanged);
+    the `applySnapshot` walk passes `some (mvccLeases E.γ, ε)` from `E.LE` (`srvEnvOk`'s `srvLpFix`), and puts
+    `E.LE` back after `Recover`. No caller gains a premise.
+  - **Decision:** taken (r32's item 7: "`leaseDemote`/`updateLeadership` may pass `some ε` to get `epochEnded`").
