@@ -29210,3 +29210,13 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   create-entry obligation and the `.opened → .moved` durable name come **from the fork's dir fsync (pending)**: exact Go
   line and hashes to follow. Nothing reverted; ties stay exact; no new work builds on `commitCreated`. SCAFFOLD's (E1) row
   and its DataRep definition-change note are marked accordingly.
+
+- **Supersedes "`compKBRows.law`: the registry `γm` untied to the client" (H7-restcrash, 2026-12-09, same day).** The
+  defect was not one: two names spelled `γm`. `compKBRows.law`/`compRestD`'s `γm` is the member's memory-storage registry
+  (`{C.γ with reg := γm}`, `slotProtoI`'s `memStorRegAuth`, fresh at every crash: `compRestD_crash`), while `dataClAt cl γ
+  γm`'s (MR9, `BootRestartComp.lean`) is the snapshot removal counter (`cl.RmC j = monoNatLbOwn γm (j+1)`, beside
+  `monoNatAuthOwn γm 1 cn`; `SlotRealize.lean`'s `slotImgRest` has the same two names apart, the registry being `γ.reg`).
+  The counter is fixed by `P.cl.RmC`, not by the law's witness, so tying the registry to it was wrong: reverted (the law
+  back to `□ ∃ γm, compRestD C id γm Dc`, `dataClAt` back in `BootRestartComp.lean`). Open, for the restart's owner: the
+  counter's authority across a crash (see the H7 report: the comp design keeps a floor `monoNatAuthOwn c.γix` in
+  `dataCarry`, not an authority on `cl.RmC`'s name).
