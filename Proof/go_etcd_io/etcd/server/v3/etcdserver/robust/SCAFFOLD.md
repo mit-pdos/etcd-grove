@@ -585,9 +585,17 @@ Defs tier (callee specs and `bootstrap.walHandleStepK.law` are hypotheses); reac
 - `walStoreR_handle`: the closed→open step (`walHandleStepK.law`) from the dropped phase; the one-shot shot, the store
   becomes `walStore walStoreN γw (walRep h) tok` (`inv_iff`), at the same abstract state, with `wal.restartOkL`. **Premise
   `walSyncedLb a.dir o.iw |o.Hs|`**: the closed state does not carry the synced mark (third gap, n4b informed).
-- Not done: `openWALFromSnapshot`/`bootstrapWALFromSnapshot` over the store (B4-R's composites are at the concrete
-  `RowPh`/`srvRowsT`; the four primitives and the step are what a re-composition needs); the closed state's crash law
-  is n4b's (`walRep_crash`).
+- **Composites, done (no `sorry`)**: `robust/WalRestartBoot.lean` copies B4-R's `openWALFromSnapshot.wp_filesLent` and
+  `bootstrapWALFromSnapshot.wp_filesLent` generalized (`…wp_filesLentG`): any lens (`Ph`, `Wt`, `RowsT`, `RowsP`,
+  phases `o0 ≤ o1`) with its three facts as hypotheses (`hrow`, `hdrop`, `hPd`), the lent rows from a persistent `Sl`
+  (`hlent`), the handle step a hypothesis `hstep` with result `Post w`. `robust/WalRestartBootOps.lean`:
+  `openWALFromSnapshot.wp_storeR`, `bootstrapWALFromSnapshot.wp_storeR` at the store (`walStoreR_lent`,
+  `walClosedRows_unlF`, `walClosedRows_drop`, `walStoreR_openStep` = `walStoreR_handle` in `hstep`'s shape); post
+  `walOpenPost` (the handle `h` chosen, the store at `walRep h`, the caller's half at `o.drop.w`, `wal.restartOkL`).
+  Premise: the synced mark `walSyncedLb a.dir o.iw |o.Hs|` (beside the store in the pre), the closed state's gap.
+- The closed state pins the member and cluster ids (`WalRPh.ic`, `walClosedK … ic`), so the composites' fixed
+  `walFilesFactsC id cid σ` reads come from the store (`walClosedRows_unlF`; `σ` from `walRead o.Hs`).
+- The closed state's crash law is n4b's (`walRep_crash`).
 - (round 2) `RestartComp.lean` (no `sorry`): `I_comp_boot_image_X`, `I_comp_newServer_image_X`, `I_comp`'s `.image`
   arms with the WAL store at a restart's form (`compKeepX`/`compCodeX`, P-C1: `walRepR a γk γhw` for `walRep h`, no handle
   at a restart boot), over four open laws: `walBootR.law` (M4-A: `walRepC` → the restart store), `dataBootR.law` (M4-B:
@@ -649,3 +657,18 @@ so the law should be `… ={⊤ \ memberRobustN}=∗ notCrashed ∗ ∃ x, dataK
 registered at `γm`). `dataC` is then code's: the pin halves, `dataBorn`, the floor's lower bound, the saved images;
 the closed backend and the payload's half are in the store's body, not the client's.
   (round 3) `NewServer.specCaseComp` (F-C1 (ii), draft text for E, statement only) and `CompCustody` in `RestartComp.lean`.
+**`memBootImg.law` proved** (n4, branch `robust-scaffold-membootimg/2026-12-09`), `CompImgPieces.lean` (defs, no
+`sorry`; axioms `propext`/`choice`/`Quot.sound`):
+- `compImgPieces C id S`: any store pieces `S`, with `I_comp`'s member-level pieces:
+  - `rows` = `compRestI`;
+  - `memK` = the cluster's facts, the id facts (`memberSlotIds` minus the snapshot location) and raft's crash token;
+  - `memC` = the image rows, raft's state at `w.S`, the armed vacancy, the registry at `γm`, and `slotCode`'s rows minus
+    the custody, at raft names `{C.γ with reg := γm}`.
+- `memBootImg_law_holds C id S (Hcok : memberClOk C)`. It uses `memberRestartFacts_alloc`, `nodeVacant_arm` (the raft
+  part of `srvCrashImage_splitK`; the other rows are in `compRestI`, so no new split lemma is needed) and
+  `idKeyFact_pfxOk`.
+- Provisional, as `compKeep`/`compCode`: the crash names of `memK`'s token and `memC`'s vacancy are separate `∃`s. The
+  two credits go unused.
+- Tiers: the law's statement names SlotRealize's `slotProtoI`, and the proof uses `idClusterN_sub_robustMask`. So the
+  fix to RestartLaws' defs→linking import has to move those (and `walN_sub_robustMask`) into a defs module.
+  (round 4) `compK`, `bootRestartK.law`, `compPK`; `newServerR_of_specCaseComp` **`sorry`** (listed: the port of `member_crash_boot`'s restart-arm glue over `specCaseComp` at `compK`; believable: today's same glue is proved over `hNSC`).
