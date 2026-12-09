@@ -176,21 +176,33 @@ abbrev compWalA_crash.law (P : CompP etcdDistGF) : Prop :=
   ∀ (L L' : GooseLocalGS etcdDistGF) (a : WalA etcdDistGF) (W' : WalFs.WalGS etcdDistGF),
     P.walA L a → W'.roots = a.R → P.walA L' { a with W := W' }
 
+/-- **The first start's boot log marshals** (`slot_boot`'s `hm`, the H7 lead's ruling 2026-12-09): at every
+generation's heap, `proto.Marshal`'s contract gives the boot log's marshalling. `I_slot_laws`' caller supplies it. -/
+abbrev compBootMarshal.law (C : MemberCl) : Prop :=
+  ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto ⊢
+      bootMarshal (GF := etcdDistGF) C.ps C.ctxs C.bl
+
 /-- **The first start's custody** (gap 3, the H7 lead's ruling 2026-12-09: `memBootF`'s custody half, a law on `P` on
-the M5 list beside its image-arm twin's custody rows in `memBootR.law`): at a first start's boot, the rows the custody
-takes (PROVISIONAL, P-C6 `logs/h7/first/P-C6.md`: the first start's exclusive area rows or nothing, the vacancy, the
-registry at `r`, code's half of the WAL store's abstract state and of the handle's one-shot, the data store's client
-side `DcF` at its names) give the run's keep slot `P.srvK` at a name `γs` it allocates, with its token, and the
-directory's custody `P.dirC` at `.fresh` at the cluster's contexts. Owned by whoever instantiates the custody
-(proving-2's `compK`, P-C6: today its `.fresh` arm is `False`). -/
-abbrev memBootFK.law (DcF : DataN → DataG → GName → IProp etcdDistGF) (C : MemberCl)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP etcdDistGF) : Prop :=
+the M5 list beside its image-arm twin's custody rows in `memBootR.law`; P-C6 accepted 2026-12-09 with its three
+rulings): at a first start's boot, the rows the custody's `.fresh` arm takes give the run's keep slot `P.srvK` at a name
+`γs` it allocates, with its token, and the directory's custody `P.dirC` at `.fresh` at the cluster's contexts, at code's
+request names `ρ` (raft's at the registry `r`). The rows: the disk's leftovers (`compDiskF`'s last disjunct: the first
+start's exclusive area rows, or what a crash left), the node's boot token, the vacancy, the registry at `r`, empty,
+code's WAL witness at the fresh phase before `Create` (`walRWF … none`: its half of the store's abstract state and of
+the handle's one-shot) and the data store's client side `dataCodeF`. Not `raftState init` nor the snapshot map (P-C6
+point 2: they stay in `memberInvR`'s not-born arm; `newRaftNode` opens it). Owned by whoever instantiates the custody
+(proving-2's `compK`). -/
+abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+    (P : CompP etcdDistGF) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (ρ : ReqNames) (r : GName) (w : WalAbs),
     N.c.dd = cfg.DataDir' → memberNmOk C.γk ρ → ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ →
+    ρ.rd.kv.au = false →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ (compFirstRows n.a N.c.dd ∨ emp) -∗ nodeVacant C.γ.cl id -∗
+    (⊢ (compFirstRows n.a N.c.dd ∨ emp) -∗ nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id -∗ nodeVacant C.γ.cl id -∗
       ghostMapAuth r 1 (∅ : GMap Loc MemStorNamesRec) -∗
-      ghostVar n.γw (1 : Qp).half w -∗ Perennial.EtcdGrove.Robust.walHdlP n.γhw -∗ DcF N.c n.g n.γs
+      Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw w none -∗
+      Perennial.EtcdGrove.Robust.dataCodeF N.c n.g
       ={⊤ \ ↑memberRobustN}=∗
       ∃ γs : GName, P.srvK L N γs ∗ token (GF := etcdDistGF) γs ∗
         P.dirC L N { n with γs := γs } ρ (.fresh C.ctxs))
@@ -211,8 +223,8 @@ theorem I_comp_first (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
 `compGeo N.c n.a`, from `compDiskF`'s `N.c.R = a.R` and `compGeo N.c a`) (the WAL store at `walRepC`'s fresh arms
 opened, `isDataStore` at `first`), `memberInvR` at the not-born arm, raft's arm; the code's custody. -/
 theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
-    (P : CompP etcdDistGF) (DcF : DataN → DataG → GName → IProp etcdDistGF) (Hcok : memberClOk C)
-    (hMF : memBootFK.law DcF C cfg id P) (L : GooseLocalGS etcdDistGF) (γm : GName) :
+    (P : CompP etcdDistGF) (Hcok : memberClOk C) (hm : compBootMarshal.law C)
+    (hMF : memBootFK.law C cfg id P) (L : GooseLocalGS etcdDistGF) (γm : GName) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto -∗
       etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
@@ -245,12 +257,12 @@ theorem I_comp_boot (Wc : WalA etcdDistGF → GName → GName → GName → WalA
     (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
     (hW : walBootR.law (compRP Wc Dc)) (hD : dataBootR.law (compRP Wc Dc) P)
     (hM : memBootR.law (compRP Wc Dc) (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P)
-    (DcF : DataN → DataG → GName → IProp etcdDistGF) (Hcok : memberClOk (memberClD c d boot))
-    (hMF : memBootFK.law DcF (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P) :
+    (Hcok : memberClOk (memberClD c d boot)) (hm : compBootMarshal.law (memberClD c d boot))
+    (hMF : memBootFK.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P) :
     MemberDiskI.boot.law (I_compD c d boot i P) (memberClD c d boot) (memberIdD d i) := by
   intro L γm ds
   cases ds with
-  | fresh => exact I_comp_boot_fresh _ _ _ P DcF Hcok hMF L γm
+  | fresh => exact I_comp_boot_fresh _ _ _ P Hcok hm hMF L γm
   | image w => exact I_comp_boot_image Wc Dc _ _ _ P hW hD hM w L γm
 
 /-- **(3) crash** (`sorry`): the stores' crash laws (`walRep_crash`, `dataBody_crash`) under the keep's tokens, the
@@ -337,15 +349,15 @@ theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → WalA
     (hKB : compKBRows.law (memberClD c d boot) (memberIdD d i) P)
     (hR : ∀ L : GooseLocalGS etcdDistGF, rnDurK_crash.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hSB : compSrvBorn.law (memberClD c d boot) (memberIdD d i) P)
-    (hWA : compWalA_crash.law P) (hRB : receiptBound etcdDistGF ≤ 2 ^ 62)
+    (hWA : compWalA_crash.law P)
     (hok : MemberDiskI.StartOk c d boot) (Hd : d.WellFormed) (Hauth : d.cfg.auth = false)
     (Hrb : receiptBound etcdDistGF ≤ etcdSteps) (hWAF : compWalA_first.law (memberCfgD d i) P)
-    (DcF : DataN → DataG → GName → IProp etcdDistGF)
-    (hMF : memBootFK.law DcF (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P) :
+    (hm : compBootMarshal.law (memberClD c d boot))
+    (hMF : memBootFK.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P) :
     MemberDiskI.Laws (I_compD c d boot i P) c d boot i where
   first := I_comp_first c d boot i P Hd Hauth Hrb hWAF
-  boot := I_comp_boot Wc Dc c d boot i P hW hD hM DcF hok.1 hMF
-  crash := I_comp_crash c d boot i P hS hKB hR hSB hWA hRB
+  boot := I_comp_boot Wc Dc c d boot i P hW hD hM hok.1 hm hMF
+  crash := I_comp_crash c d boot i P hS hKB hR hSB hWA (Nat.le_trans Hrb (by unfold etcdSteps; decide))
   restCrash := I_comp_restCrash c d boot i P
   newServer := I_comp_newServer Wc Dc c d boot i P hNS
 
