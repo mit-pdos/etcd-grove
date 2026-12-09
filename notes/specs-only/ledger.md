@@ -79,6 +79,21 @@ One entry per defect, newest first, in this format:
     the premise `↑walLentN ⊆ E` on the proof-internal WAL crash lemmas (`walRow_fresh_crash`, `memberWal_crashLeft(R)`,
     `memberAreas_crashLeftG(R)`; no theorem-A, `clusterStartDCC` or `TopLevelRobustness` statement reaches them,
     `logs/h7/n4b/walk3.log`).
+- **Amendment (l2): the lent arm only at `blank = false` (proposed, n4b, 2026-12-09; awaiting E).** Defect: with the
+  approved else-branch `walNoSaveF0 h blank ∨ ∃ γl, walLentF h γl`, a crash of a row lent at `blank = true` must give
+  `walNoSaveF h true` (the crash consumers `memberFirstCrashF0_law_holds`, `MemberFirstF0.lean:97`, and
+  `memberFirstCrashF0e_law_holds`, `MemberFirstF0e.lean:116`, through `walNoSaveR_F`), at the data row's same
+  `blank`; the lend's content (`∃ i o, walDirIsI ∗ ⌜noSave⌝ ∗ (⌜o = none⌝ ∨ walCleanI)`) gives `walNoSaveF0` only
+  through its arm `⌜blank = false⌝`, and at `blank = true` it needs `o.isSome ∗ walNamed`, which the lend does not keep
+  (and `Discard` falsifies). The plan never lends at `blank = true` (step 8 after F3's `blankOff`, step 12 after the
+  `e` flip, §4 R2). Proposed text (encoding, namespace and token unchanged):
+  ```
+  walNoSaveR h blank e := dirDurable h.r ∗
+    if e && blank then walNoSaveF1 h blank else (walNoSaveF0 h blank ∨ (⌜blank = false⌝ ∗ ∃ γl, walLentF h γl))
+  ```
+  `walRow_lend` takes `blank = false`; `walNoSaveR_F` becomes `walNoSaveR h blank e ={E}=∗ walNoSaveF h blank` with
+  `↑walLentN ⊆ E` (proof-internal: its two uses are in `_law_holds` proofs whose law gives `|={⊤}=>`).
+  - **Decision.** Pending.
 ## 2026-12-08: hNS H7 N8 rev. 8 (F2): `wal.Discard.spec`'s first update gives `walCleanI dir (ic+1)` (decided, coordinator-E #84 7533402654 (a))
 
 - **Spec.** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean:55-79`), `AU₁`.
