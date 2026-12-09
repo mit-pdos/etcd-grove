@@ -448,18 +448,54 @@ theorem walRestAt_raise (a : WalA GF) (i : Nat) (w : WalAbs) (E : CoPset) (hE : 
       ipureintro; exact h
   · simp only [walRestAt]; iintro ⟨-, -, H⟩; iexfalso; iexact H
 
+/-- (Exist's commit on a view it cannot answer `false` on, not area D) **The WAL at rest at `i`, named and clean**: a
+WAL with nothing saved whose view is named (`¬ wal.ExistFalseOk`), clean; at `none` or `made md [] 0` (its metadata). What
+`Unsaved` answers `(true, nil)` on at a clean incarnation, the file system not failing. -/
+def walRestNC (a : WalA GF) (i : Nat) : WalAbs → IProp GF
+  | .none => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗ ⌜walNoSaveD d ∧ d.named = true⌝)
+  | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(⌜m = 0⌝ ∗ ∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
+        ⌜walNoSaveD d ∧ d.metadata = md ∧ d.named = true⌝)
+  | .made _ (_ :: _) _ => iprop(False)
+
+instance walRestNC_timeless (a : WalA GF) (i : Nat) (w : WalAbs) : Timeless (walRestNC a i w) := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> simp only [walRestNC] <;> infer_instance
+
+theorem walRestNC_rest (a : WalA GF) (i : Nat) (w : WalAbs) : walRestNC a i w ⊢ walRestAtN a i w := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · simp only [walRestNC, walRestAtN, walRestAt]
+    iintro ⟨%d, Hd, #Hcl, %h⟩
+    iexists some d
+    iunfold WalFs.walDiskAtI at Hd
+    iframe Hd
+    isplitr
+    · ipureintro; intro d' hd'; cases hd'; exact h.1
+    iright; iexact Hcl
+  · simp only [walRestNC, walRestAtN, walNilAtN]
+    iintro ⟨%hm, %d, Hd, #Hcl, %h⟩
+    isplitr; · ipureintro; exact hm
+    ileft; iexists d; iframe Hd Hcl
+    ipureintro; exact ⟨h.1, h.2.1⟩
+  · simp only [walRestNC]; iintro H; iexfalso; iexact H
+
 /-- **The probed phase's content** (ledger "the fresh arm's probed phase", 2026-12-09): `b = true`, the WAL at rest at
-the incarnation `i` with area D's view raised to named (`walRestAtN`); `b = false`, **torn**: the area D files (`walRepC`'s `[]` arm 2) at `(i, ic)` and the
+the incarnation `i` with area D's view raised to named (`walRestAtN`), or, at `ic.1 = 1` (after `Exist`'s update on a view
+it cannot answer `false` on, not area D), named and clean (`walRestNC`); `b = false`, **torn**: the area D files (`walRepC`'s `[]` arm 2) at `(i, ic)` and the
 abstract state `made (walMetaEnc ic) [] 0` (WT-1, `nonissues/etcd-wal-torn-type-byte-unbootable.md`). -/
 def walProbeC (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs) : IProp GF :=
   match b with
-  | true => walRestAtN a i w
+  | true => if ic.1 = W64 1 then walRestNC a i w else walRestAtN a i w
   | false => iprop(⌜w = .made (walMetaEnc ic.1 ic.2) [] 0⌝ ∗ ∃ σ : StorContents, walFilesK a ic.1 ic.2 i σ [] false)
 
 instance walProbeC_timeless (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs) :
     Timeless (walProbeC a i b ic w) := by
   letI := a.ext; letI := a.semOk; letI := a.has
-  cases b <;> simp only [walProbeC] <;> infer_instance
+  cases b
+  · simp only [walProbeC]; infer_instance
+  · simp only [walProbeC]; split <;> infer_instance
 
 /-- **The probed content is the WAL at rest at `i`** (`walRestAt`). -/
 theorem walProbeC_rest (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs) :
@@ -471,7 +507,10 @@ theorem walProbeC_rest (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w :
     simp only [walRestAt, walNilAt]
     isplitr; · ipureintro; simp
     iright; iexists σ, ic.1, ic.2; iframe Hk; ipureintro; rfl
-  · simp only [walProbeC]; exact walRestAtN_rest a i w
+  · simp only [walProbeC]
+    split
+    · exact (walRestNC_rest a i w).trans (walRestAtN_rest a i w)
+    · exact walRestAtN_rest a i w
 
 /-- (Gap 4, ruling (b)) **The abstract states a checked pin admits, with the view `o`**: no WAL, or an unsaved one whose
 view is a WAL of its metadata (the unnamed WAL `Exist` answered `false` on). -/
@@ -481,14 +520,16 @@ def walCheckedW (w : WalAbs) (o : Option WalDur) : Prop :=
 /-- **The fresh arm's pinned content** (walarm, `wal.Create`'s store step, 2026-12-09) at the incarnation `i`:
 - `b = true`, **checked**, at `w = .none`, or (gap 4, ruling (b), ledger 2026-12-09) at `w = .made md [] 0` with the
   view the unnamed WAL of metadata `md`: the directory's fragment at `i` holds no WAL or `Exist`'s `false` view
-  (`wal.ExistFalseOk`), nothing saved, clean if any: `Create`'s rename may run;
+  (`wal.ExistFalseOk`), nothing saved, clean if any: `Create`'s rename may run; at `ic.1 = 1` there is a WAL (`o ≠ none`:
+  `Exist`'s update pins so when its view is a WAL, which `Exist` may still answer `true` on);
 - `b = false`, **renamed**, at `w = .made (walMetaEnc ic.1 ic.2) [] 0`: `Create`'s rename committed, the fresh WAL
   `walDurFresh` at `i`, clean: `Create`'s end update may run. -/
 def walFreshPin (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   match b with
   | true => iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗
-      ⌜walCheckedW w o ∧ wal.ExistFalseOk o ∧ ∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i))
+      ⌜walCheckedW w o ∧ wal.ExistFalseOk o ∧ (∀ d, o = some d → walNoSaveD d) ∧ (ic.1 = W64 1 → o ≠ none)⌝ ∗
+      (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i))
   | false => iprop(⌜w = .made (walMetaEnc ic.1 ic.2) [] 0⌝ ∗
       WalFs.walDiskAtI a.dir i (walDurFresh (walMetaEnc ic.1 ic.2)) ∗ WalFs.walCleanI a.dir i)
 
@@ -604,7 +645,7 @@ theorem walFreshPin_rest (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w
     exact ⟨⟨rfl, rfl, ⟨ic.1, ic.2, rfl⟩, rfl, rfl⟩, rfl⟩
   · simp only [walFreshPin]
     iintro ⟨%o, Hd, %ho, Hcl⟩
-    obtain ⟨hw, -, hns⟩ := ho
+    obtain ⟨hw, -, hns, -⟩ := ho
     rcases hw with rfl | ⟨md, d, rfl, rfl, hmd⟩
     · unfold walRepC
       dsimp only
