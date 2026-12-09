@@ -181,20 +181,20 @@ theorem walDiscAU1D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
   · iintro Hd
     imod Hmc with -
     ihave Hc := Hback $$ Hd
-    imod Hcl $$ %(i, [t], true, ic) %(WalAbs.made md [] 0) %⟨WalFresh.unsaved md, rfl⟩ Hc Hm HX with ⟨Hg, Hp, Hk⟩
+    imod Hcl $$ %(i, [t], true, ic) %(WalAbs.made md [] 0) %(⟨WalFresh.unsaved md, rfl⟩ : ∃ k : WalFresh, (WalAbs.made md [] 0).fresh? = some k) Hc Hm HX with ⟨Hg, Hp, Hk⟩
     imodintro
+    try dsimp only
     iframe HR Hg Hp Hk
   · iintro %o ⟨Hd, -⟩
     imod Hmc with -
     imod Hcl $$ %(i + 1, ([] : WalHist), true, (W64 2, W64 1)) %(WalAbs.made md [] 0)
-      %⟨WalFresh.unsaved md, rfl⟩ [Hd] [] HX with ⟨Hg, Hp, Hk⟩
+      %(⟨WalFresh.unsaved md, rfl⟩ : ∃ k : WalFresh, (WalAbs.made md [] 0).fresh? = some k) [Hd] [] HX with ⟨Hg, Hp, Hk⟩
     · iapply walPhC_win a (i + 1) md d hd
       iexact Hd
     · iapply walNmC_pin1 a γnm (i + 1) true (W64 2, W64 1) (WalAbs.made md [] 0) (Or.inr rfl)
     imodintro
-    iframe HR
     simp only [walRWF]
-    iframe Hg Hp Hk
+    iframe HR Hg Hp Hk
     ipureintro; exact ⟨WalFresh.unsaved md, rfl⟩
 
 /-- **`Discard`'s second update on the store from the window** (`wal.Discard.spec`'s `AU₂`, crash-aware): from code's
@@ -209,9 +209,9 @@ theorem walDiscAU2D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
       (∀ md : WalMeta, notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ Fd -∗ X (.made md [] 0)
         ={WalFs.walAuMask \ ↑walStoreN}=∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Fd ∗ X .none) -∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-       AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI a.dir (i + 1) d' }> @ WalFs.walAuMask, ∅
+       iprop(AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI a.dir (i + 1) d' }> @ WalFs.walAuMask, ∅
         <{ WalFs.walAbsentI a.dir (i + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
-          (Fd ∗ walRWF γw γk γhw .none (some (i + 2, true, (W64 0, W64 1)))) }>) := by
+          (Fd ∗ walRWF γw γk γhw .none (some (i + 2, true, (W64 0, W64 1)))) }>)) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hs Hr Hnc HFd Hu
   iunfold walRWF at Hr
@@ -238,7 +238,7 @@ theorem walDiscAU2D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
   · iintro Hd
     imod Hmc with -
     imod Hu $$ %md Hnc HFd HX with ⟨Hnc, HFd, HX⟩
-    imod Hcl $$ %(i + 2, ([] : WalHist), true, (W64 0, W64 1)) %WalAbs.none %⟨WalFresh.none, rfl⟩ [Hd] [] HX
+    imod Hcl $$ %(i + 2, ([] : WalHist), true, (W64 0, W64 1)) %(WalAbs.none) %(⟨WalFresh.none, rfl⟩ : ∃ k : WalFresh, WalAbs.none.fresh? = some k) [Hd] [] HX
       with ⟨Hg, Hp, Hk⟩
     · iapply walPhC_discEnd a i; iexact Hd
     · iapply walNmC_pin1 a γnm (i + 2) true (W64 0, W64 1) WalAbs.none (Or.inr rfl)
