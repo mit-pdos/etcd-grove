@@ -140,7 +140,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
     (hCtx : http.ReqContextCtx_spec (GF := GF)) :
     leasehttp.leaseHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro X H a h wi r R γk rd Hhost Hpath Hproto
-  iintro #Hpkg #Hh #HR Hbody Hw Hhd %hfl Htok
+  iintro #Hpkg #Hh #HR #Hrq Hbody Hw Hhd %hfl Htok
   iunfold leasehttp.leaseHandlerOk at Hh
   icases Hh with ⟨%hv, #Hhv, #Hwc, #Hrf, #Htf⟩
   rw [method_unfold (t := go.GoType.PointerType leaseHandler.ty) (m := go!"ServeHTTP")]

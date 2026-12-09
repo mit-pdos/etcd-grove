@@ -24,7 +24,9 @@ the field.
 no: the handler's proof (`Proof/go_etcd_io/etcd/server/v3/lease/leasehttp/leaseHandler__ServeHTTP.lean`,
 #85) cannot reach the dereference's panic either way: Perennial computes a field's address through a
 nil pointer without panicking (its `structFieldRef_step`, a FIXME in `Perennial/Golang/Defn/PostLang.lean`),
-so the load after it is stuck, not a panic. The proof needs the protocol to say that a member's
+so the load after it is stuck, not a panic. Fixing that (Perennial's P2, deferred: `notes/perennial-changes.md`) would not help: the dereference
+would then be a Go runtime panic, and Perennial's runtime panics are stuck (`wp_PanicOp`), not a panic value
+the handler's spec admits. The proof needs the protocol to say that a member's
 `/leases/internal` request carries the field (as the raft protocol says of a member's `X-PeerURLs`,
 `etcd-rafthttp-addremote-bad-peerurls-panic.md`); until then that case is a `sorry`.
 

@@ -71,7 +71,7 @@ theorem leasehttp.leaseRoute (hServe : leasehttp.leaseHandler.ServeHTTP.spec (GF
   have hlp : leasehttp.leasePath R := by
     unfold leasehttp.leasePath; rw [hpath]; exact hp
   ihave Hb := http.reqBody_fixed H a R γk rd (hP R hlp).1 $$ Hbody
-  ihave Hwp := (hServe X H a h wi r R γk rd Hr.1 hlp hP) $$ Hpkg Hh Hra Hb Hw Hhd %Hfl Hlt
+  ihave Hwp := (hServe X H a h wi r R γk rd Hr.1 hlp hP) $$ Hpkg Hh Hra Hreq Hb Hw Hhd %Hfl Hlt
   iapply wp_wand $$ Hwp
   iintro %v ⟨HX, Hd⟩
   iframe Hd
