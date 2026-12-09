@@ -312,6 +312,22 @@ One entry per defect, newest first, in this format:
     TopLevelRobustness spec. The WAL package's interface is regenerated.
   - **Decision.** F2′ approved (coordinator-E #84 7544113385).
 
+## 2026-12-09: hNS H7 composition: `bootstrap.specFirstK` (decided, coordinator-E #84 7547097146)
+
+- **Spec.** New `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapFirstK.lean`, `bootstrap.specFirstK`, as in
+  `logs/h7/n4b/composition-draft.md` §1.1: `∀ [ThreadBoundLe] [ReceiptBoundLe] cfg U γ N X L γph γt kr KbL KbcL,
+  (letI := X.ext; backend.FsNoErrAll) → ⟨bootstrap.spec's premises minus UnsafeNoFsync⟩ → ⊢ isPkgInit -∗
+  (∃ H, bootNetOk H cfg U) -∗ bootstrapContractK emp cfg U γ (bootGo.id cfg U) (bootGo.ctxs …) N (bootGo.dir …) X L γph
+  γt kr KbL KbcL` (`specCrashContract`'s shape; `bootNetOk` persistent, outside the triple).
+- **Linking.** `BootFirstKLinked.lean`: `firstK_law_of_specFirstK`, then `firstK_law_holds` over the server Link's
+  `wp_bootstrapFirstK` (conditional on `h_wal_Create_Srv` and `bootstrapSnapshot`, R6); `bootNetOk` from `bootRTOk`
+  by `etcd_dist.bootNetOk_of_bootRTOk` (`dist/BootDist.lean:81`). `firstK.law` gains `(letI := X.ext;
+  backend.FsNoErrAll) →` (the 2026-12-08 F3 entry above), discharged at `MemberCrashBoot.lean:417`.
+- **Decision.** Approved as in §1.1; `firstK.law`'s `FsNoErrAll` hypothesis re-confirmed (coordinator-E #84 7547097146).
+- **Convergence item (after H7 lands; does not hold H7).** `bootstrap` now has four specs: `spec`, `specDist`,
+  `specCrashContract`, `specFirstK`. Coordinator-E wants one crash-aware canonical spec, with the plain and dist forms
+  as corollaries. Open.
+
 ## 2026-12-08: hNS H7 composition: F3, `[backend.FsNoErrAll]` on `bootstrap.firstK.law`, N7 (decided, coordinator-E #84 7533402654 (a))
 
 - **F3.** `bootstrap` flips the row's `blank` to `false` right after `removeBackendDurably`'s success (its `dbDurOk`
@@ -323,8 +339,12 @@ One entry per defect, newest first, in this format:
   does not cover (`r`, the backend path, `member/snap`); `fsNoErrAt_of_all` (`RootClaim.lean:236`) gives it.
   `hBK` becomes weaker (theorem A stronger). **Condition (coordinator-E):** theorem A's proof discharges it, from
   `etcdFsNoErr` (`examples/lib/etcdstart/FsExts.lean:162`) / dist's crash context `c.ne`
-  (`CrashImageKRFHolds.lean:474`), and it is not a further open hypothesis. Discharging line: (to be filled in when
-  built). The class is unchanged; it goes on no axiom (33 axioms already mention it, fingerprints unmoved).
+  (`CrashImageKRFHolds.lean:474`), and it is not a further open hypothesis. Discharging line: `MemberCrashBoot.lean:417` passes
+  `etcdFsNoErr` (`examples/lib/etcdstart/FsExts.lean:162`) directly: under its local instances (`:78-79`),
+  `(⟨inferInstance, inferInstance, inferInstance⟩ : SrvKeepCtx).ext = etcdFsSemStall` by `rfl` (checked on the VM,
+  2026-12-09, `logs/h7/n4b/fsrfl.log`); the `c.ne` fallback is not needed. Re-confirmed by coordinator-E #84 7547097146.
+  No axiom names `bootstrap.firstK.law`: no axiom reaches `bootstrapContractK`, which the law names (walker, all 202
+  roots, `logs/h7/n4b/walk16.log`, H7 f53a637cfc). The class is unchanged; it goes on no axiom (33 axioms already mention it, fingerprints unmoved).
 - **N7.** `bootstrappedCluster.Finalize.spec` generalized in place to the backend's tag `tg` (today's callers at
   `tg := none`), with `bootNewPostIn` (`BootFinalizeR.lean:80`) re-indexed. `newPostKM` unchanged (T3 frozen).
 - **Decision.** As above (coordinator-E #84 7533402654 (a)).
