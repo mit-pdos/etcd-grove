@@ -262,6 +262,8 @@ abbrev walTornF.law (S : BtFData GF) (T : BtFWal GF) : Prop :=
     [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
     (d : DataAbs),
     a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' → dc.dd = cfg.DataDir' →
+    -- (#92, H7 2026-12-09, applied by H7) the torn path's one config fact (openWALFromSnapshot's SetUnsafeNoFsync)
+    cfg.UnsafeNoFsync' = false →
     bootFirstG.haveBackend.law cfg iprop(T.Wh cfg a X γw γk γhw γnm γtw ∗ S.Fx0 cfg dc cl g γt d)
       (fun bkl => iprop(T.Wh1 cfg a X γw γk γhw γnm γtw bkl ∗ S.Fxh cfg dc cl g γt d bkl)) ∧
     bootFirstG.haveDirW.law cfg (fun bkl => iprop(T.Wh1 cfg a X γw γk γhw γnm γtw bkl ∗ S.Fxh cfg dc cl g γt d bkl))
@@ -278,6 +280,8 @@ abbrev walHaveErrF.law (S : BtFData GF) (T : BtFWal GF) : Prop :=
     [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
     (d : DataAbs),
     a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' → dc.dd = cfg.DataDir' →
+    -- (#92, H7 2026-12-09, applied by H7) the torn path's one config fact (openWALFromSnapshot's SetUnsafeNoFsync)
+    cfg.UnsafeNoFsync' = false →
     bootFirstG.haveBackend.law cfg iprop(T.We cfg a X γw γk γhw γnm γtw ∗ S.Fx0 cfg dc cl g γt d)
       (fun bkl => iprop(T.We1 cfg a X γw γk γhw γnm γtw bkl ∗ S.Fxh cfg dc cl g γt d bkl)) ∧
     bootFirstG.haveDirW.law cfg (fun bkl => iprop(T.We1 cfg a X γw γk γhw γnm γtw bkl ∗ S.Fxh cfg dc cl g γt d bkl))
@@ -525,8 +529,8 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
   have hTM := bootFirstG.touchM.frame cfg _ _ _ iprop(walRWF γw γk γhw w none ∗ btfKit S a X γw γk γhw γnm γtw dc cl g d)
     (hS.hTM cfg dc cl g γt a d hdd)
   have hSS := hS.hSS cfg dc cl g γt d hdd
-  have hTo := hTorn cfg a X γw γk γhw γnm γtw dc cl g γt d Hadir Hwd hdd
-  have hEr := hHErr cfg a X γw γk γhw γnm γtw dc cl g γt d Hadir Hwd hdd
+  have hTo := hTorn cfg a X γw γk γhw γnm γtw dc cl g γt d Hadir Hwd hdd hnf
+  have hEr := hHErr cfg a X γw γk γhw γnm γtw dc cl g γt d Hadir Hwd hdd hnf
   have hHB := bootFirstG.haveBackend.or cfg _ _ _ _ hTo.1 hEr.1
   have hDW := bootFirstG.haveDirW.or cfg _ _ _ _ hTo.2.1 hEr.2.1
   have hHT := bootFirstG.haveTorn.or cfg _ _ hTo.2.2 hEr.2.2
