@@ -299,17 +299,19 @@ def walRW (γw γk γhw : GName) (o : WalRPh) : IProp GF :=
 def walClosedRows (a : WalA GF) (o : WalRPh) : IProp GF := walClosedK a o.iw o.Hs o.dr o.ic o.w
 
 /-- **Allocating the restart's store** from the closed state at the generation's start (any mask): the store, code's
-witness at the closed state's pins, and code's `walFilesH`. -/
+witness at the closed state's pins, and code's `walFilesH`; and this generation's birth mark `walBornG` at a new name
+(the image's store is born), one of the two points that mint it. -/
 theorem walStoreR_alloc (a : WalA GF) (tok : IProp GF) (E : CoPset) (md : WalMeta) (c : StorContents)
     (H : List StorContents) (m : Nat) :
     walClosedC a (.made md (c :: H) m) ∗ WalFs.walCrashTok (W := a.W) ⊢ |={E}=> ∃ (γw γk γhw : GName) (iw : Nat) (Hs : WalHist) (ic : w64 × w64),
       walStore (L := hG.goose_localGS) walStoreN γw (walRepR a γk γhw) tok ∗
-      walRW γw γk γhw ⟨.made md (c :: H) m, iw, Hs, false, ic⟩ ∗ walFilesH a := by
+      walRW γw γk γhw ⟨.made md (c :: H) m, iw, Hs, false, ic⟩ ∗ walFilesH a ∗ ∃ γbn, walBornG γbn := by
   iintro Hc
   icases walClosedC_split a md c H m $$ Hc with ⟨%iw, %Hs, %ic, HK, Hh⟩
   imod ghostVar_alloc (GF := GF) (WalAbs.made md (c :: H) m) with ⟨%γw, Hw⟩
   imod ghostVar_alloc (GF := GF) (iw, Hs, false, ic) with ⟨%γk, Hk⟩
   imod walHdl_alloc (GF := GF) with ⟨%γhw, Hp1, Hp2⟩
+  imod walBornG_alloc (GF := GF) with ⟨%γbn, #Hbn⟩
   icases (ghostVar_split_half γw 1 _).1 $$ Hw with ⟨Hw1, Hw2⟩
   icases (ghostVar_split_half γk 1 _).1 $$ Hk with ⟨Hk1, Hk2⟩
   imod inv_alloc walStoreN E iprop((∃ w : WalAbs, ghostVar γw (1 : Qp).half w ∗ walRepR a γk γhw w) ∨
@@ -324,6 +326,8 @@ theorem walStoreR_alloc (a : WalA GF) (tok : IProp GF) (E : CoPset) (md : WalMet
   iexists γw, γk, γhw, iw, Hs, ic
   unfold walStore walRW
   iframe Hinv Hh Hw2 Hk2 Hp2
+  iexists γbn
+  iexact Hbn
 
 /-- **The store gives B4-R's lens** (`srvFilesLent`) over the phases `WalRPh`: opened with code's witness at `o`
 (the token refuting the crashed arm, code's one-shot half the open arm), the rows at `o` out; put back at any `o'`,
