@@ -367,7 +367,8 @@ theorem walDiscardF_holds
   icases Haus with ⟨%Q₁, Hau1, Hau2⟩
   wp_apply (walFreshDiscardG hDis a γw γk γhw i Q₁ cfg.Logger' (srvWalDirOf cfg.DataDir') Fd hne)
     $$ [Hak Hau1 Hau2] as %err Hq
-  · iframe Hak Hau1 Hau2 Hpkg Hlg
+  · iframe Hak Hau1 Hau2
+    try iexact Hlg
   iapply HΦ
   icases Hq with (⟨%he, #Hf⟩ | ⟨%he, Hak, HFd, Hr⟩)
   · ileft; iframe Hf; ipureintro; exact he
