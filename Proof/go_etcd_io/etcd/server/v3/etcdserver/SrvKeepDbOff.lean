@@ -332,5 +332,219 @@ theorem roots_root_unique (R : Roots) (hR : RootsOk R) (p : GoString) (j j' : In
 
 end pure
 
+
+/-! ## The row's `db` steps -/
+
+section steps
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- The unlink's claim, as `rmOutH` names it. -/
+theorem rmFileOutN_claim [go.BasicIntoValInj] (js i : Ino) (hs : NamesH) (dq : DFrac) (o : Option (Nat × Nat)) :
+    rmFileOutN (GF := GF) js (.except []) go!"db" i hs dq o ⊢ osNames js (.except []) dq (rmOutH js i hs o) := by
+  unfold rmFileOutN
+  rcases o with _ | ⟨x, s⟩
+  · iintro ⟨-, H⟩; simp only [claimOut, rmOutH]; iexact H
+  · iintro ⟨-, H⟩; simp only [claimOut, rmOutH]; iexact H
+
+/-- The unlink moves the `db` row's claim. -/
+theorem dbKeepF_rmOut (js i : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (o : Option (Nat × Nat)) :
+    dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank ⊢
+      dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js (rmOutH js i hs o) n blank := by
+  unfold dbKeepF
+  iintro ⟨%γk, %st, Hv, Hi, Hok, %ht, Hth⟩
+  iexists γk, st
+  iframe Hv Hi Hok Hth
+  ipureintro; exact dbTie_rmOut js i hs n o st ht
+
+/-- (F3) **`db` gone from every crash below `n`: the `db` row at `blank = false`**, a fresh state `none`. -/
+theorem dbKeepF_blankOff (js : Ino) (hs : NamesH) (n : Nat)
+    (hnone : ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y) → hs.valAfter js K go!"db" = none) :
+    ⊢ |==> dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n false := by
+  imod ghostVar_alloc (GF := GF) (none : CState) with ⟨%γk, Hv⟩
+  icases (ghostVar_split_half γk (1 : Qp) (none : CState)).1 $$ Hv with ⟨Hv1, Hv2⟩
+  imodintro
+  unfold dbKeepF
+  iexists γk, none
+  iframe Hv1
+  simp only [invResS, dbStOk, thrResS, dbIdle, CsWf]
+  isplitr
+  · iempintro
+  isplitr
+  · ipureintro; trivial
+  isplitr
+  · ipureintro
+    intro K hK i hv
+    rw [hnone K hK] at hv; cases hv
+  ileft
+  iframe Hv2
+  isplitr
+  · iempintro
+  isplitr <;> ipureintro <;> trivial
+
+end steps
+
+/-! ## The slot row's `db` steps (`.first false`, `e = false`) -/
+
+section row
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- (F3) **The WAL row at `blank := false`** (before the `e` flip): `walNoSaveF0`'s third arm. -/
+theorem walNoSaveR_blankOff (h : WalH GF) (blank : Bool) : walNoSaveR h blank false ⊢ walNoSaveR h false false := by
+  unfold walNoSaveR walNoSaveF0
+  simp only [Bool.false_and, Bool.false_eq_true, ite_false]
+  iintro ⟨Hd, %i, %o, Hi, %hns, Hc, -⟩
+  iframe Hd
+  iexists i, o
+  iframe Hi Hc
+  isplitr
+  · ipureintro; exact hns
+  iright; iright; ipureintro; trivial
+
+/-- (hNS H7, F3; the lead's `dataKeepF_agree`) **The row's data claims are code's**, opened: given code's halves of
+the data and member directories' claims (`member`, `snap` naming `jm`, `js` in the view keeping every entry), its
+half of the snapshot directory's, and the data directory's root `jd`, the row's existentials are code's. -/
+theorem dataKeepF_agree (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo : GName) (R : Roots) (jd jm js : Ino)
+    (cdc cmc : DirCl) (hsc : NamesH) {E : CoPset} (hE : ↑osShN ⊆ E) (hR : RootsOk h.R) (hjd : (dd, jd) ∈ h.R)
+    (hjm : cdc.val jd (fun _ => True) go!"member" = some (.dir jm))
+    (hjs : cmc.val jm (fun _ => True) go!"snap" = some (.dir js)) :
+    ⊢ (letI := h.ext; letI := h.semOk; letI := h.has; iprop(
+      osSharedInv R -∗ dataKeepF h dd blank false γc γo -∗ DirCl.own jd (1 : Qp).half cdc -∗
+      DirCl.own jm (1 : Qp).half cmc -∗ osNames js (.except []) (DFrac.own (1 : Qp).half) hsc ={E}=∗
+      ∃ (cd cm : DirCl) (n : Nat),
+        ⌜dd ≠ h.r ∧ cleanAbsPath dd ∧ dd.length < 4096 ∧ dataLeftH jd cd (some (jm, cm, some (js, hsc))) n blank⌝ ∗
+        DirCl.own jd (1 : Qp).half cd ∗ DirCl.own jm (1 : Qp).half cm ∗
+        osNames js (.except []) (DFrac.own (1 : Qp).half) hsc ∗ osCommitLb n ∗
+        ((⌜dbDurOk js hsc n blank⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hsc n blank) ∨
+          (⌜blank = false⌝ ∗ dbOpenF js hsc n γc γo)) ∗
+        DirCl.own jd (1 : Qp).half cdc ∗ DirCl.own jm (1 : Qp).half cmc ∗
+        osNames js (.except []) (DFrac.own (1 : Qp).half) hsc)) := by
+  try simp only []
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold dataKeepF
+  iintro #Hsi Hrow Hcdc Hcmc Hs
+  icases Hrow with ⟨%jd', %cd, %ms, %n, ⟨%hjd', %hne, %hcl, %hlen, %hH⟩, Hcd, Hms, #Hn, Hdb⟩
+  have hj := roots_root_unique h.R hR dd jd' jd hjd' hjd
+  subst hj
+  rw [dataSubRow_false]
+  imod dataRow_agree R jd' jm js cd cdc cmc hsc ms n blank hE hH hjm hjs $$ Hsi Hcd Hms Hcdc Hcmc Hs
+    with ⟨%hms, Hcd, Hms, Hcdc, Hcmc, Hs⟩
+  obtain ⟨cm, rfl⟩ := hms
+  simp only [dataSubClaims, dataDbRow]
+  icases Hms with ⟨Hcm, Hsr⟩
+  imodintro
+  iexists cd, cm, n
+  iframe Hcd Hcm Hsr Hn Hdb Hcdc Hcmc Hs
+  ipureintro; exact ⟨hne, hcl, hlen, hH⟩
+
+/-- (hNS H7, F3) **Closing the row** at the claims `cd`, `cm`, `hs`. -/
+theorem dataKeepF_close (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo : GName) (jd jm js : Ino)
+    (cd cm : DirCl) (hs : NamesH) (n : Nat) (hjd : (dd, jd) ∈ h.R) :
+    ⊢ (letI := h.ext; letI := h.semOk; letI := h.has; iprop(
+    ⌜dd ≠ h.r ∧ cleanAbsPath dd ∧ dd.length < 4096 ∧ dataLeftH jd cd (some (jm, cm, some (js, hs))) n blank⌝ ∗
+      DirCl.own jd (1 : Qp).half cd ∗ DirCl.own jm (1 : Qp).half cm ∗
+      osNames js (.except []) (DFrac.own (1 : Qp).half) hs ∗ osCommitLb n ∗
+      ((⌜dbDurOk js hs n blank⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank) ∨
+        (⌜blank = false⌝ ∗ dbOpenF js hs n γc γo)) -∗
+    dataKeepF h dd blank false γc γo)) := by
+  try simp only []
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold dataKeepF
+  iintro ⟨⟨%hne, %hcl, %hlen, %hH⟩, Hcd, Hcm, Hs, #Hn, Hdb⟩
+  iexists jd, cd, some (jm, cm, some (js, hs)), n
+  rw [dataSubRow_false]
+  simp only [dataSubClaims, dataDbRow]
+  iframe Hcd Hcm Hs Hn Hdb
+  ipureintro; exact ⟨hjd, hne, hcl, hlen, hH⟩
+
+/-- (hNS H7, F3 (b), step 7) **At N3's unlink, the row's half of the snapshot directory's claim for the AU**: the
+row at `blank = true` (the Discard case (B)) gives its half `hsc` (code's, by agreement), and takes back the unlink's
+outcome: the claim `rmOutH`, `dbDurOk` (its second disjunct above `n`), the `db` row's tie and the data directory's
+shape kept. The `db` state is not reset here (a crash dropping the unlink still finds the file): `blankOff` does it
+once the unlink is committed. -/
+theorem dataKeepF_dbRemoved (h : WalH GF) (dd : GoString) (γc γo : GName) (R : Roots) (jd jm js i : Ino)
+    (cdc cmc : DirCl) (hsc : NamesH) {E : CoPset} (hE : ↑osShN ⊆ E) (hR : RootsOk h.R) (hjd : (dd, jd) ∈ h.R)
+    (hjm : cdc.val jd (fun _ => True) go!"member" = some (.dir jm))
+    (hjs : cmc.val jm (fun _ => True) go!"snap" = some (.dir js)) :
+    ⊢ (letI := h.ext; letI := h.semOk; letI := h.has; iprop(
+      osSharedInv R -∗ dataKeepF h dd true false γc γo -∗ DirCl.own jd (1 : Qp).half cdc -∗
+      DirCl.own jm (1 : Qp).half cmc -∗ osNames js (.except []) (DFrac.own (1 : Qp).half) hsc ={E}=∗
+      DirCl.own jd (1 : Qp).half cdc ∗ DirCl.own jm (1 : Qp).half cmc ∗
+      osNames js (.except []) (DFrac.own (1 : Qp).half) hsc ∗ osNames js (.except []) (DFrac.own (1 : Qp).half) hsc ∗
+      (∀ o, osNames js (.except []) (DFrac.own (1 : Qp).half) (rmOutH js i hsc o) -∗
+        dataKeepF h dd true false γc γo))) := by
+  try simp only []
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iintro #Hsi Hrow Hcdc Hcmc Hs
+  imod dataKeepF_agree h dd true γc γo R jd jm js cdc cmc hsc hE hR hjd hjm hjs $$ Hsi Hrow Hcdc Hcmc Hs
+    with ⟨%cd, %cm, %n, %hp, Hcd, Hcm, Hsr, #Hn, Hdb, Hcdc, Hcmc, Hs⟩
+  icases Hdb with (⟨%hok, Hdb⟩ | ⟨%hb, -⟩)
+  rotate_left
+  · cases hb
+  imodintro
+  iframe Hcdc Hcmc Hs Hsr
+  iintro %o Hsr
+  iapply dataKeepF_close h dd true γc γo jd jm js cd cm (rmOutH js i hsc o) n hjd
+  iframe Hcd Hcm Hsr Hn
+  isplitr
+  · ipureintro; exact ⟨hp.1, hp.2.1, hp.2.2.1, dataLeftH_rmOut jd cd jm cm js i hsc n true o hp.2.2.2⟩
+  ileft
+  isplitr
+  · ipureintro; exact dbDurOk_rmOut js i hsc n o hok
+  iapply dbKeepF_rmOut js i hsc n true o
+  iexact Hdb
+
+/-- (hNS H7, F3 (b), at N3's `Fsync`) **`blank := false` once `db` is gone and committed**: code's half of the
+snapshot directory's claim `hsc` has no `db` and every entry below a committed `n'` (the unlink's index, N3's post).
+The bound moves to `max n n'`, every `db` write is below it (`dbDurOk`'s first disjunct), and the `db` row's state is
+a fresh `none`. -/
+theorem dataKeepF_blankOff (h : WalH GF) (dd : GoString) (γc γo : GName) (R : Roots) (jd jm js : Ino)
+    (cdc cmc : DirCl) (hsc : NamesH) (n' : Nat) {E : CoPset} (hE : ↑osShN ⊆ E) (hR : RootsOk h.R)
+    (hjd : (dd, jd) ∈ h.R)
+    (hjm : cdc.val jd (fun _ => True) go!"member" = some (.dir jm))
+    (hjs : cmc.val jm (fun _ => True) go!"snap" = some (.dir js))
+    (hdb : hsc.cur !! go!"db" = none) (hnx : hsc.next ≤ n') :
+    ⊢ (letI := h.ext; letI := h.semOk; letI := h.has; iprop(
+      osSharedInv R -∗ osCommitLb n' -∗ dataKeepF h dd true false γc γo -∗ DirCl.own jd (1 : Qp).half cdc -∗
+      DirCl.own jm (1 : Qp).half cmc -∗ osNames js (.except []) (DFrac.own (1 : Qp).half) hsc ={E}=∗
+      DirCl.own jd (1 : Qp).half cdc ∗ DirCl.own jm (1 : Qp).half cmc ∗
+      osNames js (.except []) (DFrac.own (1 : Qp).half) hsc ∗ dataKeepF h dd false false γc γo)) := by
+  try simp only []
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iintro #Hsi #Hn' Hrow Hcdc Hcmc Hs
+  imod dataKeepF_agree h dd true γc γo R jd jm js cdc cmc hsc hE hR hjd hjm hjs $$ Hsi Hrow Hcdc Hcmc Hs
+    with ⟨%cd, %cm, %n, %hp, Hcd, Hcm, Hsr, #Hn, Hdb, Hcdc, Hcmc, Hs⟩
+  imod osNames_histCoh R js (.except []) _ hsc hE $$ Hsi Hs with ⟨Hs, %hcoh⟩
+  have hall : ∀ xe ∈ hsc.ents, xe.1 < max n n' := fun xe hxe => by
+    have := hcoh.1 xe hxe; omega
+  have hnone : ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ hsc.ents → y < max n n' → K y) →
+      hsc.valAfter js K go!"db" = none := by
+    intro K hK
+    rw [hcoh.2 K (fun xe hxe => hK xe.1 xe.2.1 xe.2.2 hxe (hall xe hxe)) _ (by simp [NameSet.Mem]), hdb]
+  icases Hdb with (- | ⟨%hb, -⟩)
+  rotate_left
+  · cases hb
+  imod dbKeepF_blankOff js hsc (max n n') hnone with Hdb
+  imodintro
+  iframe Hcdc Hcmc Hs
+  iapply dataKeepF_close h dd false γc γo jd jm js cd cm hsc (max n n') hjd
+  isplitr
+  · ipureintro
+    exact ⟨hp.1, hp.2.1, hp.2.2.1, dataLeftH_blankOff jd cd _ n _ true (Nat.le_max_left n n') hp.2.2.2⟩
+  iframe Hcd Hcm Hsr
+  isplitr
+  · rcases Nat.le_total n n' with hle | hle
+    · rw [Nat.max_eq_right hle]; iexact Hn'
+    · rw [Nat.max_eq_left hle]; iexact Hn
+  ileft
+  iframe Hdb
+  ipureintro; left; intro xe hxe _; exact hall xe hxe
+
+end row
+
 end EtcdGrove
 end Perennial

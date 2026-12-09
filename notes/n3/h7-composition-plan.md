@@ -199,6 +199,18 @@ Defs tier unless marked.
 7. `srvKeepFirst_blankOff` (F3): inside the slot at `.first false false false`, the row's `blank := false` at `dbDurOk`'s first disjunct, with
    `dataKeepF`/`dbKeepF` at `blank := false`. Needs `dbKeepF`'s `blank` monotonicity in the false direction, true by
    `dbGoodI` (`DbKeep.lean:41`), because `blank = false` admits only more shapes only when `db` is absent. (`blank` is the row's existential, not the phase: §4 R2.)
+   **Design (b), done (n4b, 2026-12-08; `Proof/go_etcd_io/etcd/server/v3/etcdserver/SrvKeepDbOff.lean`, defs tier, no row text change):** pin by agreement,
+   redone at each slot open. `dataKeepF_agree` (code's halves of `jd`'s and `jm`'s `DirCl` claims naming `member`,
+   `snap` as `jm`, `js` in the all-kept view, code's half of `js`'s claim, `(dd, jd) ∈ h.R` with `RootsOk h.R`: the
+   row's `jd`, `ms = some (jm, cm, some (js, hsc))`; through `osNames_overlap`, TODO: move beside `NamesCoh`).
+   Step 7 in two lemmas, both at the row's `h` instances (the composition converts code's halves by `theFs_eq`):
+   - `dataKeepF_dbRemoved`: the row at `blank = true` (case (B)) gives its `½` of `js`'s claim for N3's AU and takes
+     back the outcome's claim `rmOutH js i hsc o` (`rmFileOutN_claim`), keeping `dataLeftH`, `dbDurOk` (second
+     disjunct above `n`) and the `db` state's tie. The state is **not** reset here, as first planned: a crash dropping
+     the unlink still finds the file, which the tie needs the state for.
+   - `dataKeepF_blankOff`: after the `Fsync`, given code's `½` at `hsc` with `hsc.cur !! db = none` and `hsc.next ≤ n'`
+     (`osCommitLb n'`, N3's post): bound `max n n'`, `dbDurOk`'s first disjunct, the `db` state a fresh `none`
+     (`dbKeepF_blankOff`), `blank := false`. With `walNoSaveR_blankOff` (`walNoSaveF0`'s third arm) for the WAL row.
 8. `srvKeepFirst_createEnd` (Q-D 1): the combined update of step 12's end AU. It goes from
    `walLentF γl ∗ cinv_own γl ½ ∗ dghostVar γc (own 1) none ∗ srvKeepPh ½ (.first false false true) ∗ (O2)` to
    `walNoSaveF1 h' ∗ dghostVar γc discard (some (srvOpenKey k')) ∗ srvKeepPh ½ (.first false false true)`. It is the
