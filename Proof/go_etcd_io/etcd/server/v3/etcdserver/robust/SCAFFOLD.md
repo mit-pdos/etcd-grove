@@ -905,6 +905,12 @@ No `sorry`, no `axiom`; defs tier; built on the VM.
   `bootstrapWalDirWriteable.wp_storeR`: the `.wp_filesLent` forms at `walStoreR_lent`'s lens, pre
   `walRW γw γk γhw o ∗ walStore walStoreN γw (walRepR a γk γhw) tok ∗ walFilesH a ∗ walAreaHeld a qp` (plus the package
   init, `zapLoggerOk lg` for `Unsaved`), code's witness back at `o`.
+- (3) `robust/WalRestartLens.lean`: `bootRestartG.lens_storeR` (CORE's `bootRestartG.lens` at the store: `Wt := walRW`,
+  `RowsT := walClosedRows a`, `RowsP := True`, `Sl :=` the store, `o0 = o`, `o1 = o.drop`, ids `o.ic`; `PostW :=
+  bootWalPostG … (walRestartPostH γw γhw tok o md)`, `walRestartPostH` = `walHdlS`, the pinned inc/md, the store at
+  `walRep h`, the caller's half at `o.drop.w`, `walHistH h (walRestartHist o.Hs) true`). Premises: `o.w` saved, `o.dr =
+  false`, `walRead o.Hs = some σ`, `0 < σ.commit`, `walReadFacts σ`, `a.dir = cfg.DedicatedWALDir'`, `walHandleStepK.law`.
+  `hnp` is `walClosed_newestPair` (pure, from `walFilesFacts_base_cut0`).
 
 ## M4 Bt-CORE (branch `robust-m4-bt-core/2026-12-09`): `bootstrap`'s restart branch over a generic lens, `BootRestartG.lean`
 
