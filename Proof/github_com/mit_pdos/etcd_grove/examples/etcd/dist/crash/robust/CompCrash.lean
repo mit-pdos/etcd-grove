@@ -196,14 +196,18 @@ one-shot shot at `h` (`walHdlS`, from the run's keep slot, arms (i) and (ii) of 
 `h.toWalA = a`, and the WAL's crash view at the new names `W'` (`memberWal_crash`'s, with the lock token and the WAL
 directory's call permission's half) crash the store's representation to `walRepC` at a `walAbsCrash` successor:
 `walRepR`'s closed arm is refuted by the shot one-shot (`walHdl_PS`), its open arm's handle is `h` (`walHdl_SS`), and
-`walRep_crash` does the rest. For a born `w` while the history is lent to raft (decision (c)) the store's born arm
-is `walRepR_born_crash`'s instead. -/
+`walRep_crash` does the rest: the closed representation at a `walAbsCrash` successor, or, for the born open arm whose
+history is lent to raft (decision (c)), the lent arm handed back with the crash view (`walRepR_born_crash`'s input,
+inside `rnDurK_crash.law`'s callback). -/
 theorem compCrash_walOpen (a : WalA GF) (γk γhw : GName) (h : WalH GF) (ha : h.toWalA = a) (W' : WalFs.WalGS GF)
     (w : WalAbs) :
     letI := h.ext; letI := h.semOk; letI := h.has
     Perennial.EtcdGrove.Robust.walHdlS γhw h ∗ walRepR a γk γhw w ∗ WalFs.walCrashWal h.W W' ∗
       WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ⊢
-      ∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC { h.toWalA with W := W' } w' := by
+      (∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC { h.toWalA with W := W' } w') ∨
+      (∃ (md : WalMeta) (m : Nat), ⌜∃ c H, w = .made md (c :: H) m⌝ ∗
+        Perennial.EtcdGrove.Robust.walLentAt h md m ∗ WalFs.walCrashWal h.W W' ∗ WalFs.walUnlockedTok (W := W') ∗
+        Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro ⟨#Hs, Hr, Hcw, Hu, Hc⟩
   iunfold walRepR at Hr
