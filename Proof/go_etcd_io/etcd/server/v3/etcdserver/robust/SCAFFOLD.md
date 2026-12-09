@@ -1435,3 +1435,9 @@ one place, to be taken as a single sketch to the coordinator (2026-12-09).
   - `hNoWal` takes the WAL store's invariant and `S.Pm` and concludes under `|NC={⊤}=>` (the `walNamed` arm refuted
     against the store's checked fresh state); FCORE's Exist step runs under `wp_ncfupd_post`. Its `.made md [] 0`
     case waits on coordinator-E's member-invariant ruling (with F12), on proving-3's side.
+- **MR11 (#92 7565228978, items 1-3):**
+  - `hNoWal` takes compK `.fresh`'s tie at its own area `a` (`hFd`'s premise text); `btfKit` gains `d` and carries the
+    tie (persistent) from `hFd`'s use to Exist's false arm.
+  - `walUnsavedLensF.law` exposes only code's half `ghostVar γw ½ w` (after `Unsaved` → true the store is probed, not
+    pinned).
+  - `walDiscardF.law` returns `Fd` only on success (on an error the update, holding `Fd`, comes back unconsumed).
