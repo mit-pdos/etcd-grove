@@ -628,3 +628,41 @@ empty value; `CacheOp.spec` and `Node.specSvc` take the clock tie and S3"; no ax
 `WriterOp.wp_proof`, NodeMain's kind-11 arm; it must discharge the tie (`ltNodeShare` carrying `clusterFacts`' clock
 equation, which must fix `allG` too), S3 (`Clock.EnvAssumption`), and `commitLeased.law` (from a strengthened
 `txn.Commit.spec`, the coordinator's).
+
+**Session 14 (2026-12-09): linking started and stopped at the clock tie and S3.** On the swap's WIP branch
+`lease-s4lease-swap2-wip/2026-12-09`: `lease-p3lt` merged (`adb5534305`, no conflicts); every `leasetiming` module, `NodeMain`,
+`MainReady`, `RunLeaseTimingSvc` and `Start` build unchanged over the swap's specs (VM, 14527 jobs). No spec change, no
+axiom, no new `sorry`; `Node.spec`'s `sorry` stays, NodeMain's kind-11 arm still calls it.
+- **The clock tie is not provable at `clusterAllocN`, nor anywhere in a WP proof.** `clockTie Γ.kv` is the equation
+  `gooseClockGlobalGS = ⟨inferInstance, γk.clk⟩`. `clusterAllocN` could choose `γk.clk := gooseClockGlobalGS.timeName`,
+  but the `allG` half needs `(extGlobalGS clockExt).allG = gooseAllG`, and nothing gives it: Perennial's `goose_init`
+  (`GooseLang/Adequacy.lean`) allocates the extensions' global ghost state `hFG` existentially from
+  `Exts.global_init exts _ hPre.goosePreGExts`, and the clock's `global_init` returns `⟨hPre, γ⟩` at the extension's own
+  `PreG` (`AllG GF`), a field of `GooseGpreS` separate from `goosePreGAllG`. `Hwp` learns only `gooseInvGS = Hinv`.
+  Two `AllG GF` can differ (`ElemG`'s slot `τ`), so the equation is not provable and cannot be assumed. Options, for
+  the coordinator:
+  1. **A general Perennial change**: the extensions' ghost state is allocated from the one `AllG` (as Perennial's "one
+     `AllG`" decision did for the receipts and threads), e.g. `goose_init` gives `Hwp` that each extension's `PreG`
+     instance is `goosePreGAllG` where its `PreG` is `AllG`, or the clock's `ClockGlobalGS` takes `gooseAllG` instead of
+     carrying its own. Then the structure equation holds at `clusterAllocN` with `γk.clk := timeName`, as ruled.
+  2. **Local, a mirror** (no Perennial change; a spec change, ledger first): `clusterAllocN` allocates `γk.clk` fresh
+     at `gooseAllG` with the invariant `∃ n, monoNatAuth γk.clk n ∗ realTimeLb n` (in `clusterFacts`). `realTimeLbK γk
+     X` then gives the extension's `realTimeLb n`, `X ≤ n`, by opening it, and the server makes `realTimeLbK` from a
+     reading's `realTimeLb` by bumping it. The cache's `clockTie` premise becomes that invariant (from `ltNodeShare` or
+     `cacheRes`), `ownRealTime_K` goes, `ltNode_cachedRead` and `realTimeLbK_lb` are restated over `ownRealTime`
+     (a mask disjoint from `ltEop`).
+  3. Restating `realTimeLbK` at the extension's `allG` (q143's fallback) puts the clock's instances in every section
+     that names `kvInv`: the whole server.
+- **S3 has no source on this branch.** `ClockStepSat ReadingCond` holds only for a clock semantics restricted by
+  `ReadingCond`; every etcd top-level statement is under `etcdEnvAssumption` over the real clock semantics
+  (`etcdClockEnvAssumption`, `lib/etcdstart/ClockEnv.lean`, is S5's draft), and no transfer to a clock-stalled semantics
+  exists (the files' is `lib/etcdstart/EnvTransfer.lean`'s `etcdFsExtsStall`). The server's members do not get S3 either: they never
+  take it, their posts are conditional on it (`xS3`, `⌜ClockStepSat … → …⌝`, classical splits). The cache cannot do
+  that: its `put`/`renew` panic refutations need the drift. So S3 reaches `NodeMain` only with S5's statement change
+  and a clock stall transfer; `NodeMain`'s section also lacks the clock's instances (`[ExtSemantics clockExt]
+  [ClockSemOk] [HasExt clockExt]`).
+- **`commitLeased.law`**: not reached (linking stopped before it); it stays `cache.get.wp_proof`'s law hypothesis.
+
+**Next:** once the coordinator rules on the tie (option 1 or 2) and S3's route: NodeMain's kind-11 arm at
+`Node.specSvc` (`gen-link.py` for the dist client's link), the tie from `ltNodeShare`, S3 from the statement, and
+`Node.spec`'s `sorry` deleted once `commitLeased.law` is a consequence of `txn.Commit.spec` (03's `txn-leaseok`, #91).
