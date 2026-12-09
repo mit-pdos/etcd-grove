@@ -26954,3 +26954,25 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   (fun r e => iprop(mbErrTree e ∗ (∀ x, ioEOF x -∗ ⌜e = x⌝ -∗ E r e)))` (stronger; go1.27.3 `request.go:1233-1271`;
   `notes/axiom-review/http-maxbytes-eof.md`, `examples/axiomcx/maxbytes/eof_test.go`). New theorem
   `http.bodyReader_readerOkUntilEOF`. The handler's `none` arm is proved: the `sorry` is closed.
+## 2026-12-09 — `txn.Commit.spec`'s success says the taken path's leases were live (`PathsLeaseOk`), threaded from `txnAppliedOk` (branch `txn-leaseok/2026-12-09`; coordinator-E #84 7554780481)
+
+- **Spec:** `txn.Commit.spec` (`Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`), the client's `Txn().Commit()`; with it the
+  reply vocabulary it is proved through: `v3rpc.txnAppliedAns` (`Proof/.../api/v3rpc/ServerKV.lean`), `client.txnReplied`,
+  `txnStOk`, `txnStOkV` (`Proof/go_etcd_io/etcd/client/v3/KVService.lean`). SpecPlan: no counterpart stating the lease.
+- **Defect:** the success post says the transaction was refused neither at `σ` (`¬ txnRefusedAt t σ`, which is `PathsIgnOk`
+  only: `KVRefused.lean:30-31`) nor by the handler's check (`txnRefusal t = none`), but not that every put of the taken path
+  named no lease or a live one of `σ`'s table. etcd answers a dead lease with `ErrLeaseNotFound` (`checkTxn` → `checkPut` →
+  `checkLease`, `server/etcdserver/txn/put.go:71-86`, `txn.go:201-227`), and the KV model commits a writing transaction only
+  under both guards (`kvOpStep (.txn t)`, `KVModelDefs.lean:1113-1114`), so a caller of `Commit` cannot today conclude the
+  commit was the model's step (the lease half is lost).
+- **Evidence:** the server's apply side establishes it: `txnAppliedOk` (`InvRead.lean:265-268`, auth-lease S3b D7: `l ≠ x.log →
+  PathsLeaseOk (stateAfter x.log) lt.ids (t'.branch (txnOk …))` at the `lt` of `Q (kvStateOf x.log lt)`), proved by
+  `EtcdServer.Txn.wp_proof` (`txnLeaseLive_of_tie`, `ReqOn.lean:1293`); it is dropped at the handler level, `txnAppliedAns`
+  (`ServerKV.lean:281`), and so in `txnReplied` (`KVService.lean:346`). When the run changes nothing (`l = x.log`) the taken path
+  has no put (each put is a change, `srvOp`, `TxnRun.lean:131-142`), so the fact holds unconditionally.
+- **Change (before → after):** `txnAppliedAns`'s and `txnReplied`'s lease clause `⌜E.authOn = false ∨ γw.kv.lm = .none → lt =
+  []⌝` → `⌜(E.authOn = false ∨ γw.kv.lm = .none → lt = []) ∧ (l ≠ x.log → txn.PathsLeaseOk (mvcc.stateAfter x.log) lt.ids
+  (t'.branch (txn.txnOk (mvcc.stateAfter x.log) t')))⌝` (as `txnAppliedOk`'s). `txnStOkV`/`txnStOk` and `txn.Commit.spec`'s
+  success post gain `txn.txnReadonly t = false → txn.PathsLeaseOk σ.kvs σ.leases.ids (t.branch m.succeeded)` (in the spec,
+  `t := txnWireOf b.model`). Strictly stronger post, generalized in place (no new variant).
+- **Decision:** approved, coordinator-E #84 7554780481.
