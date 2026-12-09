@@ -812,3 +812,13 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
   outcome keeping `db` or taking the pending image, `dataAbsCrash`'s two arms). `dataBody_crash` proves both cases
   (`dataBody_crash_ropen`, `dataBody_crash_ren`), no `sorry`, no axiom. The steps into them (the open's commit point,
   the rename) are the restart open's spec's, not done here.
+- **I_comp_crash's body, started (H7-crashbody, branch `robust-scaffold-crashbody/2026-12-09`; plan
+  `logs/m0/crashbody-plan.md`).** `dataBirthCrash.law` and `hDB` are gone from `CompLaws.lean` (n2os's proved
+  `dataBirthCrash` is imported). New defs module `CompCrash.lean` (between RestartComp and CompLaws), no `sorry`:
+  `compCrash_open` (plan lemma 1: `memberInvR` opened at one credit, the WAL and data stores at their tokens, all closed at
+  their crashed arms; out: `compMemOut`, the store's `walRepR ∗ compWalLife`, the data body and `dataH`, `P.srvK` with its
+  token) and `compCrash_life` (the member's arm against `compWalLife`: not born with both `walFresh` halves at
+  `w.fresh?`, or born with `w.born`). `I_comp_crash` stays `sorry`: its assembly needs the law decisions listed in the
+  helper's report (arm (i) of `compSrvCrash.law` names no handle, arm (iii) is not refutable for a born member, no law
+  gives `P.walA` at the next generation). The two allowed named sorries (`walRepR_born_crash`, `walRepR_closed_crash`)
+  are not introduced yet.
