@@ -7,6 +7,12 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
 
 ## Corrections to the plan found while building
 
+- **Live-install phase gap (H7/n2os, 2026-12-09; coordinator: placed in M2):** the data store has no phase for a
+  run-time reopen. `applySnapshot` (live install in `run true`) renames first, opens the new backend, then the old
+  backend's `Close` commits (`srvICF`'s `srvRetired` arm). So D12′'s one-`γdb`-per-generation holds for bootstrap
+  recovery only, and F11 (ii)'s tied update must not step `d` in the retired arm. Crash cases to cover: after the
+  rename before the old `Close`; after it. Sketch pending (fresh data helper). Plan: `notes/etcd-robust-plan.md`, M2.
+
 - **R1 (n4b, 2026-12-09; adopted by the coordinator):** a component's operation spec takes the caller's update in
   `osAUnc` shape (the token lent at each opening and returned before the step), not the plan §2.3's
   `notCrashed -∗ AU … COMM notCrashed ∗ Q` (which holds the exclusive token across the step and so cannot be opened
