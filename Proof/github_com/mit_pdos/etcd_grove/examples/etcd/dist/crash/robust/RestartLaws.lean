@@ -33,7 +33,7 @@ Proved: `restart_boot` ((2) at `.image w`) and `restart_newServer` ((4) at `.ima
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotRealize
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotDefs
 
 @[expose] public section
 

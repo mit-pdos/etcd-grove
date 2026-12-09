@@ -29,6 +29,7 @@ Findings (R1-R4) are in `SCAFFOLD.md`'s section "Item 6".
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.ThmA
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotDefs
 
 @[expose] public section
 
@@ -68,13 +69,6 @@ def slotDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     (idPfxTok C.gen (idPfxOf (W16 (uint.Z id))) ∨ idPfxInv C.gen (idPfxOf (W16 (uint.Z id)))) ∗
     wal.bootResLeftD0 cfg)
 
-/-- **A first start's protocol state**: raft's initial durable state, the vacancy, the snapshot map (empty) and the
-registry (empty, at `γm`). -/
-def slotProtoF (C : MemberCl) (id : w64) (γm : GName) : IProp GF :=
-  iprop(raftState C.γ.cl id RaftState.init ∗ nodeVacant C.γ.cl id ∗
-    (∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit)) ∗
-    ghostMapAuth γm 1 (∅ : GMap Loc MemStorNamesRec))
-
 /-- `srvCrashImageAt`'s rows but raft's durable state, the vacancy and the registry (copied in its order). -/
 def slotImgRest (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
     (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership) : IProp GF :=
@@ -106,24 +100,12 @@ def slotDiskI (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     ∃ (i : w64) (A : List EntryModel) (m : Membership),
       slotImgRest { C.γ with reg := γm } ρo id cfg.DataDir' S σ i A D m)
 
-/-- **An image's protocol state** (R1-slot ruling (a)): raft's durable state at the abstract image's `S`, the vacancy
-and the registry (at `γm`). Not the snapshot map: at an image it is inside `snapDirKeep`'s invariant (R1-slot's
-remaining half, `SCAFFOLD.md`). -/
-def slotProtoI (C : MemberCl) (id : w64) (γm : GName) (S : RaftState) : IProp GF :=
-  letI : MemStorReg GF := ⟨γm⟩
-  iprop(raftState C.γ.cl id S ∗ nodeVacant C.γ.cl id ∗ ∃ M : GMap Loc MemStorNamesRec, memStorRegAuth M)
-
 /-- The disk, by the abstract state's case: an image's at its records, data and raft state (C2: the abstract image
 has no more). -/
 def slotDisk (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (γm : GName) :
     MemberDur → IProp GF
   | .fresh => slotDiskF C cfg id
   | .image w => slotDiskI C cfg id γm w.σ w.D w.S
-
-/-- The protocol state, by the abstract state's case. -/
-def slotProto (C : MemberCl) (id : w64) (γm : GName) : MemberDur → IProp GF
-  | .fresh => slotProtoF C id γm
-  | .image w => slotProtoI C id γm w.S
 
 /-- **`memberFirstL` splits into a first start's disk and protocol state** (and back, `slot_memberFirstL`), at its
 registry name. -/
@@ -278,13 +260,6 @@ def slotKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
       srvKeepInv (lctx := lctx) { C.γ with reg := r } id cfg.DataDir' γd Sr (memberCrash.memberKbOf id KeepB L)
         (memberCrash.memberKbcOf id KeepBc L) kr γph γt L ∗ token (GF := GF) γt)
 
-/-- The directory state `NewServer` sees at an abstract state: a first start's at `.fresh`, at the cluster's peers'
-contexts `ctxs` (C3: `bootstrap`'s first-start contract is at the cluster's contexts), a crash image's at an image. -/
-def slotDirOf (ctxs : List (List w8)) : MemberDur → DirState → Prop
-  | .fresh, .fresh cs => cs = ctxs
-  | .image _, .crashed _ => True
-  | _, _ => False
-
 /-- **The boot program's side** (`NewServer.specCase`'s rows that the slot and the boot fed): the generation's
 custody's data directory at the keep slot's names, raft's log invariant, the request ids and the KV member, at request
 names whose KV names agree with the cluster's, the directory state's mode. (C3) And the two facts of the request names
@@ -425,22 +400,6 @@ theorem I_slot_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
   isplitl [Hd]
   · iexact Hd
   iexact Hp
-
-/-- The WAL invariant's namespace is in (2)'s mask (`srvKeepFirst_alloc`'s). -/
-theorem walN_sub_robustMask : (↑WalFs.walN : CoPset) ⊆ ⊤ \ ↑memberRobustN := by
-  unfold WalFs.walN memberRobustN
-  intro p hp
-  rw [Iris.Std.LawfulSet.mem_diff]
-  exact ⟨CoPset.mem_full, fun h' => ndot_ne_disjoint nroot
-    (by decide : "walfs" ≠ "etcdMemberRobust") p ⟨hp, h'⟩⟩
-
-/-- The identifier cluster's namespace is in (2)'s mask (`idKeyFact_pfxOk`'s, `memberRestartFacts_alloc`'s). -/
-theorem idClusterN_sub_robustMask : (↑idClusterN : CoPset) ⊆ ⊤ \ ↑memberRobustN := by
-  unfold idClusterN memberRobustN
-  intro p hp
-  rw [Iris.Std.LawfulSet.mem_diff]
-  exact ⟨CoPset.mem_full, fun h' => ndot_ne_disjoint nroot
-    (by decide : "idutil_cluster" ≠ "etcdMemberRobust") p ⟨hp, h'⟩⟩
 
 open etcdstart in
 /-- **(2) boot at `I_slot`**, over the bootstrap log's marshalling (from the protobuf package's initialization). By

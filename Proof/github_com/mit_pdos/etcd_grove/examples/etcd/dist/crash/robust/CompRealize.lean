@@ -16,8 +16,8 @@ realization M3 moves theorem A' to. Statements only: its five laws are `sorry` (
     `dataCarry … true`), the birth's persistent exports (`walSaved`, `dataBorn`), and today's non-area rows of an image
     (`compRestI`: `slotDiskI` less its file and snapshot-directory rows).
 * `proto`: as `I_slot`'s (R1-slot (a)): raft's durable state at `init` / `w.S`, the vacancy, the snapshot map at
-  `.fresh`, the registry at `γm` (`compProto`, a copy of `slotProto`: this module does not import the linking
-  `SlotRealize`).
+  `.fresh`, the registry at `γm` (`slotProto`, from the defs
+  module `SlotDefs`, which `SlotRealize` also imports).
 * `keep γm L`: the cluster's facts, the running generation's stores (`isDataStore`, `walStore` over `walRep`) with their
   crash tokens, the member invariant `memberInvR` (`compX`) with its crash token, and raft's arm crash token.
 * `code γm L ds`: `slotCode`'s shape at the component handles: the two stores, and the data directory's custody over
@@ -33,6 +33,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.NewServerFacade
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.MemberInv
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRep
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalStoreCrash
 
@@ -116,17 +117,6 @@ def compRestI (C : MemberCl) (id : w64) (γm : GName) (σ : StorContents) (D : b
       confAt C.γ.cl (uint.nat i) m ∗ confRowW C.γ.cl i D m ∗
       wal.crashImageR C.γ.cl S σ)
 
-/-- **The protocol state** (`slotProto`'s, R1-slot (a)): at `.fresh` raft's initial durable state, the vacancy, the
-snapshot map (empty) and the registry (empty, at `γm`); at `.image w` raft's durable state `w.S`, the vacancy and the
-registry (the snapshot map at an image is in `snapDirKeep`'s invariant, inside the data component's rest). -/
-def compProto (C : MemberCl) (id : w64) (γm : GName) : MemberDur → IProp GF
-  | .fresh => iprop(raftState C.γ.cl id RaftState.init ∗ nodeVacant C.γ.cl id ∗
-      (∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit)) ∗
-      ghostMapAuth γm 1 (∅ : GMap Loc MemStorNamesRec))
-  | .image w =>
-      letI : MemStorReg GF := ⟨γm⟩
-      iprop(raftState C.γ.cl id w.S ∗ nodeVacant C.γ.cl id ∗ ∃ M : GMap Loc MemStorNamesRec, memStorRegAuth M)
-
 /-- **The components' exports to the member invariant** (`CompExports`, coupling revision §§3.1-3.2): the WAL's
 lifecycle (`walFresh`, `walSaved`), the data's (`dataFresh`, `dataBorn`), the born state's data-side certificates
 (`dataBornCertsAt` at some snapshot index: provisional, the WAL side is to supply the index the first `Save`'s records
@@ -196,12 +186,6 @@ def compKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
       memberInvR (compX C id N.c) P.cl.C N.γwf N.c.γf γtm ∗ token (GF := GF) γtm ∗
       nodeCrashTok C.γ.cl id x)
 
-/-- The directory state `NewServer` sees at an abstract state (`slotDirOf`'s). -/
-def compDirOf (ctxs : List (List w8)) : MemberDur → DirState → Prop
-  | .fresh, .fresh cs => cs = ctxs
-  | .image _, .crashed _ => True
-  | _, _ => False
-
 /-- **The boot program's side** (`slotCode`'s shape at the component handles): the two stores, the data directory's
 custody over them (`P.dirC`), raft's log invariant, the request ids and the KV member, at request names whose KV names
 agree with the cluster's, raft's names the member's (at the registry `r`), auth off, the directory state's mode. -/
@@ -210,7 +194,7 @@ def compCode (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(∃ (N : CompN) (g : DataG) (h : WalH GF) (γwa γt γtw r : GName) (dsd : DirState) (ρ : ReqNames)
       (E₀ : apply.AEnv GF),
-    ⌜N.c.dd = cfg.DataDir' ∧ compDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
+    ⌜N.c.dd = cfg.DataDir' ∧ slotDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
       ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
     isDataStore N.c P.cl g γt ∗ walStore (L := atCtx L) walStoreN γwa (walRep h) (token (GF := GF) γtw) ∗
     P.dirC L N ρ dsd ∗
@@ -220,7 +204,7 @@ def compCode (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
 abbrev I_comp (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF) :
     MemberDiskI GF where
   disk γm L ds := compDisk C cfg id P γm L ds
-  proto γm L ds := compProto (hG := ⟨G, atCtx L⟩) C id γm ds
+  proto γm L ds := slotProto (hG := ⟨G, atCtx L⟩) C id γm ds
   keep := compKeep C cfg id P
   code := compCode C cfg id P
 
@@ -249,7 +233,7 @@ abbrev I_compD (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : N
 
 /-- **(1) first** (`sorry`): the start's share and the machine's file start give the components at rest at
 `.fresh` (no WAL, no data directory: `walRepC`'s `none`, `dataIdleFresh`'s `member`-less arm), the lifecycles
-allocated at `(.none, .absent)`, the first start's non-area rows and `compProto .fresh`. -/
+allocated at `(.none, .absent)`, the first start's non-area rows and `slotProto .fresh`. -/
 theorem I_comp_first (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF) :
     MemberDiskI.first.law (I_compD c d boot i P) c d boot i := by
   sorry
