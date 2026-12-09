@@ -79,6 +79,10 @@ theorem ltNot_putPanics (k v : GoString) : ¬ (opPutModel k v []).putPanics := b
 theorem keyGet_exact (k : GoString) : (opGetModel k []).getExact := by
   simp [OpFull.getExact, op_simps]
 
+/-- `OpGet(k)` in a transaction. -/
+theorem keyGet_txnOpOf (k : GoString) : txnOpOf (opGetModel k []) = some (.get (opGetModel k [])) :=
+  concurrency.keyOp_txnOpOf k
+
 /-- **The owner's guarded Put's transaction** (`put`): `k/own` carries `L`, then the put of `k`, else the get of
 `k/own`. -/
 def oTxn (k v : GoString) (L : w64) : TxnModel :=
