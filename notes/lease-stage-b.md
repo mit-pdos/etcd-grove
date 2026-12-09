@@ -313,6 +313,37 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   `Grant` (in class: its record is monotonic) and `Renew` (its record is monotonic, `hm`). Then `lessorTimeMuT_renew`
   with `¬ xvMono v`: started, the wall past the window refutes `n.After(v)` for the reading `n` under S3
   (`wallLimitSec`); unstarted, the core asks neither growth nor floor (`Es0.lookup ε = none`).
+- r24 (2026-12-09, step 4 session "s4lease, r24"; coordinator-E 7541424901 (receipt plumbing allowed, `ReadingCond`
+  untouched) and 7541382655 (64 per lease); (B) not landed, so `NewServer*`, `SnapApplyIsServer`, the `applySnapshot`
+  walk untouched): **item 1 done, 71 receipts per lease; item 2 (a) done; item 2 (b) and the discharge of `hv` (ii)
+  not built; item 3 not started.**
+  (1) **The receipt plumbing** (ledger 2026-12-09 r24). `Proof/ReceiptTactics.lean`: `wp_tick H` (any pure Go
+  instruction: resolutions, `StructFieldRef`, `GoZeroVal`, `CompositeLiteral` and its expansion's `StructFieldSet`
+  and `Convert`), `wp_tick_load`/`_loadp`/`_store`/`_alloc H Hl` (typed loads, stores and allocations of `Loc`, `Bool`,
+  `GoFunc`, `w64`: the first, internal step taken with `wp_go_step_preceipt'` and `isGoStep_det_internal`, the rest as
+  Perennial's `IntoValTyped` instances do: `wp_{load,store,alloc}_heap_tick`, `wp_load_w64_tick`,
+  `wp_alloc_w64_tick`), `wp_to_instr`. Not claimed: `time.Time` loads and stores, struct allocations, map loads, the
+  map and heap operations' insides. Use with `wp_apply +noauto` (plain `wp_apply` runs `wp_auto` after the call and
+  eats the next instructions). `refresh.spec`: `⧖ m` in, `⧖ (m + 20)` out; `RegisterOrUpdate.spec`: `⧖ (m + 25)` (its
+  paths claim 25, 25, 26). `Promote`'s first loop: `⧖ (64·p)` in its invariant from `preceipt_zero`, 26 of its own
+  per iteration, so **71 per lease, above the target 64**; after the loop `Hk64 : 64·|M| < receiptBound`
+  (`preceipt_lt`), from which the sort's `hlen62` is now derived. `Promote.spec`'s premise stays `≤ 2^62`; with (B),
+  `Spec/go_etcd_io/etcd/server/v3/lease/lessor__Promote.lean:68` (`receiptBound GF ≤ 2 ^ 62` → `2 ^ 48`),
+  `LessorOk.lean:100` (`hr`, the same) and the two `NewServer` call sites (`NewServer.lean:1272-1274`,
+  `NewServerR.lean:1409-1411`: pass `Hrb` instead of the weakened `Hr62`) give `|M| < 2^42` at the sort.
+  `lessor__Promote.lean` needs `maxHeartbeats 1000000` (the ticks pushed it past the default).
+  (2) **`hv` (ii), part (a)**: `xTie`'s no-mono arm gains `pr → x.ep = ε` (`xTie_snoc_nomono` takes it,
+  `xTie_unprimary` takes `¬ pr'`, `xTie_primary` the last entry's epoch); nothing else changed. **Not built: (b)**, the
+  started-epoch conjunct. What it needs, found while sizing it: `Es0` lives inside `epochEsMu`'s existential, so the
+  conjunct "`xS3` → `Es0` has `ε` → every live non-`forever` record without a monotonic reading has its wall past
+  Go's window" needs `Es0` lifted into `lessorTimeMuX` (every lemma that opens the share changes its pattern), and
+  `Grant` and `Renew` keep it only with bounds on the TTLs they add (`Grant`: fix12's cap; `Renew`: the stored
+  `l.ttl`, which `xClass` bounds only at `Promote`): their lemmas gain a premise "a record without a monotonic
+  reading has its wall past the window", discharged from `refresh.spec`'s r23 post with "no overflow of the
+  monotonic sum" at those TTLs. Then `lessorTimeMuT_renew` with `¬ xvMono v`: started, refuted by `n.After(v)` under
+  S3; unstarted, the core's `Es0` mode asks neither growth nor floor, and (a) gives the freeze mode's last entry of
+  `ε`.
+  (3) **Item 3** (the piled refresh's second `.promote` append, `lessorTimeMuQ_repromote`): not started.
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact

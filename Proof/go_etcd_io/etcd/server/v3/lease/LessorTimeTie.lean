@@ -84,10 +84,12 @@ theorem after_forever_false (n e : _root_.Perennial.time.Time) (he : e.hasMono =
 have one, the lessor is primary (`pr`), and `h`'s last entry is of the current epoch `ε`, at the monotonic value
 `ext' + s` (`s` the `startNano`), with the lease's TTL `t`. (#90 r19, ruling Q1 of #84 7532176176) Under S3
 (`xS3`, the hypothesis `Remaining.spec` takes): without it the tie is vacuous, and a writer that cannot keep it
-splits on `xS3` classically (`lessorTimeMuT_update_noS3`). -/
+splits on `xS3` classically (`lessorTimeMuT_update_noS3`). (#90 r24, note r23 (4) (a)) In the second arm, while
+primary the last entry is of the current epoch too (it was written by a primary `Grant`, `Promote` or `Renew` of `ε`):
+what `Renew`'s append in the freeze mode asks of a record without a monotonic reading. -/
 def xTie (s : Int) (ε : Nat) (pr : Prop) (t : Int) (v : w64 × w64) (h : List XEntry) : Prop :=
   xS3 → v = xvForever ∨
-  (¬ xvMono v ∧ ∃ x, h.getLast? = some x ∧ 2 ^ 62 ≤ x.m) ∨
+  (¬ xvMono v ∧ ∃ x, h.getLast? = some x ∧ 2 ^ 62 ≤ x.m ∧ (pr → x.ep = ε)) ∨
   (xvMono v ∧ pr ∧ ∃ x, h.getLast? = some x ∧ x.ep = ε ∧ x.m = sint.Z v.2 + s ∧ x.t = t)
 
 /-- **The tie at a lease's record** `ov` (the expiry map's lookup: none for a lease not live); (#90 r11 item 2) and
@@ -131,10 +133,11 @@ theorem xTie_snoc_mono {s : Int} {ε : Nat} {pr : Prop} {t : Int} {v : w64 × w6
     xTie s ε pr t v (h ++ [x]) :=
   fun _ => Or.inr (Or.inr ⟨hv, hpr, x, by simp, hep, hm, ht⟩)
 
-/-- **An entry appended with an expiry without a monotonic reading**: unreachable. -/
+/-- **An entry appended with an expiry without a monotonic reading**: unreachable; of the current epoch while
+primary. -/
 theorem xTie_snoc_nomono {s : Int} {ε : Nat} {pr : Prop} {t : Int} {v : w64 × w64} (h : List XEntry) (x : XEntry)
-    (hv : ¬ xvMono v) (hm : 2 ^ 62 ≤ x.m) : xTie s ε pr t v (h ++ [x]) :=
-  fun _ => Or.inr (Or.inl ⟨hv, x, by simp, hm⟩)
+    (hv : ¬ xvMono v) (hm : 2 ^ 62 ≤ x.m) (hep : pr → x.ep = ε) : xTie s ε pr t v (h ++ [x]) :=
+  fun _ => Or.inr (Or.inl ⟨hv, x, by simp, hm, hep⟩)
 
 /-- **A written expiry and its appended entry**: `m` is the expiry's monotonic value if it has one, an
 unreachable value otherwise (`notes/lease-stage-b.md` §1.2). -/
@@ -143,43 +146,44 @@ theorem xTie_snoc {s : Int} {ε : Nat} {pr : Prop} {t : Int} {v : w64 × w64} (h
     xTie s ε pr t v (h ++ [x]) := by
   by_cases hv : xvMono v
   · rw [if_pos hv] at hm; exact xTie_snoc_mono h x hv hpr hep hm ht
-  · rw [if_neg hv] at hm; exact xTie_snoc_nomono h x hv hm
+  · rw [if_neg hv] at hm; exact xTie_snoc_nomono h x hv hm (fun _ => hep)
 
 /-- The tie does not need primacy once the lessor's expiries are all `forever` or without a monotonic reading
 (`Demote` leaves the primary state after writing `forever` everywhere). -/
 theorem xTie_unprimary {s : Int} {ε : Nat} {pr pr' : Prop} {t : Int} {v : w64 × w64} {h : List XEntry}
-    (ht : xTie s ε pr t v h) (hv : ¬ xvMono v) : xTie s ε pr' t v h := by
+    (ht : xTie s ε pr t v h) (hv : ¬ xvMono v) (hp : ¬ pr') : xTie s ε pr' t v h := by
   intro hS
-  rcases ht hS with ht | ht | ⟨hm, -⟩
+  rcases ht hS with ht | ⟨hnm, x, hx, hxm, -⟩ | ⟨hm, -⟩
   · exact Or.inl ht
-  · exact Or.inr (Or.inl ht)
+  · exact Or.inr (Or.inl ⟨hnm, x, hx, hxm, fun h => absurd h hp⟩)
   · exact absurd hm hv
 
-/-- Primacy gained keeps the tie (`Promote`'s fresh `demotec`). -/
+/-- Primacy gained keeps the tie (`Promote`'s fresh `demotec`), a record without a monotonic reading if its last
+entry is of the epoch. -/
 theorem xTie_primary {s : Int} {ε : Nat} {pr pr' : Prop} {t : Int} {v : w64 × w64} {h : List XEntry}
-    (ht : xTie s ε pr t v h) (hp : pr') : xTie s ε pr' t v h := by
+    (ht : xTie s ε pr t v h) (hp : pr') (hep : ∀ x, h.getLast? = some x → x.ep = ε) : xTie s ε pr' t v h := by
   intro hS
-  rcases ht hS with ht | ht | ⟨hm, -, hx⟩
+  rcases ht hS with ht | ⟨hnm, x, hx, hxm, -⟩ | ⟨hm, -, hx⟩
   · exact Or.inl ht
-  · exact Or.inr (Or.inl ht)
+  · exact Or.inr (Or.inl ⟨hnm, x, hx, hxm, fun _ => hep x hx⟩)
   · exact Or.inr (Or.inr ⟨hm, hp, hx⟩)
 
 /-- **`Promote`'s bump loosens the tie**: an entry of `ε` is of an epoch `≤ ε + 1`. -/
 theorem xTie_bump {s : Int} {ε : Nat} {pr : Prop} {t : Int} {v : w64 × w64} {h : List XEntry}
     (ht : xTie s ε pr t v h) : xTieLoose s (ε + 1) t v h := by
   intro hS
-  rcases ht hS with ht | ht | ⟨hm, -, x, hl, hep, hxm, hxt⟩
+  rcases ht hS with ht | ⟨hnm, x, hx, hxm, -⟩ | ⟨hm, -, x, hl, hep, hxm, hxt⟩
   · exact Or.inl ht
-  · exact Or.inr (Or.inl ht)
+  · exact Or.inr (Or.inl ⟨hnm, x, hx, hxm⟩)
   · exact Or.inr (Or.inr ⟨hm, x, hl, by omega, hxm, hxt⟩)
 
 /-- A tie is a loosened one at the same epoch. -/
 theorem xTie_loose {s : Int} {ε : Nat} {pr : Prop} {t : Int} {v : w64 × w64} {h : List XEntry}
     (ht : xTie s ε pr t v h) : xTieLoose s ε t v h := by
   intro hS
-  rcases ht hS with ht | ht | ⟨hm, -, x, hl, hep, hxm, hxt⟩
+  rcases ht hS with ht | ⟨hnm, x, hx, hxm, -⟩ | ⟨hm, -, x, hl, hep, hxm, hxt⟩
   · exact Or.inl ht
-  · exact Or.inr (Or.inl ht)
+  · exact Or.inr (Or.inl ⟨hnm, x, hx, hxm⟩)
   · exact Or.inr (Or.inr ⟨hm, x, hl, by omega, hxm, hxt⟩)
 
 /-- **The tie at a lease's record after a write to another lease's record** (insert, update or delete at
