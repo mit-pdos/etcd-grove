@@ -293,6 +293,13 @@ def pileInv {E : Type} (K : E → Int) (l : List E) (s T1 tgt : Int) (n : Nat) (
   (∃ (b : Nat) (xb : E) (τb : Int), b ≤ n ∧ l[b]? = some xb ∧ T1 ≤ τb ∧ τb ≤ τ ∧ sint.Z bw = K xb - τb) ∧
   pileWin s τ (sint.Z bw) (sint.Z nw) (sint.Z ex) tgt ∧ 0 ≤ sint.Z ex ∧ sint.Z ex ≤ n
 
+/-- `pileInv` at a later clock bound (#90 r17: the piled refresh's reading). -/
+theorem pileInv_later {E : Type} {K : E → Int} {l : List E} {s T1 tgt : Int} {n : Nat} {τ τ' : Int}
+    {bw nw ex : w64} (h : τ ≤ τ') (hi : pileInv K l s T1 tgt n τ bw nw ex) :
+    pileInv K l s T1 tgt n τ' bw nw ex := by
+  obtain ⟨⟨b, xb, τb, h1, h2, h3, h4, h5⟩, hw, he⟩ := hi
+  exact ⟨⟨b, xb, τb, h1, h2, h3, Int.le_trans h4 h, h5⟩, pileWin_later h hw, he⟩
+
 theorem sint_W64_small (z : Int) (h0 : 0 ≤ z) (h1 : z < 4611686018427387904) : sint.Z (W64 z) = z := by
   simp only [sint.Z, W64, BitVec.toInt_ofInt]
   rw [Int.bmod_eq_of_le] <;> omega

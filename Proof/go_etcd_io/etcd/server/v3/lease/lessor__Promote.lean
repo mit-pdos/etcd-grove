@@ -277,7 +277,7 @@ theorem lease.lessor.Promote.wp_proof
       (sint.Z mT) $$ [$Hpkg $HobjsF $Hs0]
     ihave Hstart := lease.sortStart_promote (GF := GF) ls s0 E mT hlen62 $$ HmT
     wp_apply (hSort (Loc × w64) _ (lease.sorterRE sl ls (DFrac.own (1 : Qp).half) E) ls
-        (lease.promoteSortG ls s0 E (sint.Z mT))) $$ [Hsl Htt Hex Hstart] as %ls' ⟨HR, -⟩
+        (lease.promoteSortG ls s0 E (sint.Z mT))) $$ [Hsl Htt Hex Hstart] as %ls' ⟨HR, Hout⟩
     · iframe #
       unfold lease.sorterRE
       iframe
@@ -285,6 +285,8 @@ theorem lease.lessor.Promote.wp_proof
       exact List.Perm.refl ls
     unfold lease.sorterRE
     icases HR with ⟨Hsl, Htt, %Hp, Hex⟩
+    -- (#90 r17) the sort's end `T1` and the bound `mS` after it; under the keyed premise, the output near-sorted
+    imod (lease.sortOut_promote (GF := GF) ls ls' s0 E (sint.Z mT)) $$ Hout with ⟨%T1, %mS, #HmS, %HT1⟩
     have Hlen' : ls'.length = GMap.size M := by rw [← Hlen]; exact Hp.length_eq
     ihave #Hobjs' : [∗list] x ∈ ls', isLeaseObj (GF := GF) γl x.1 $$ [Hobjs]
     · iapply (BigSepL.bigSepL_perm (PROP := IProp GF) (Φ := fun (x : Loc × w64) => isLeaseObj (GF := GF) γl x.1)
@@ -314,15 +316,15 @@ theorem lease.lessor.Promote.wp_proof
     icases (BigSepL.bigSepL_lookup_acc (Φ := fun _ (p : Loc × w64) =>
         iprop(lsF go!"expiry" p.1 ↦{DFrac.own (1 : Qp).half} E p.2)) Ha0).1 $$ Hex with ⟨Hfa, Hex⟩
     ihave Hfa := (lease.expiryFrag_some (GF := GF) a0.1 (DFrac.own (1 : Qp).half) (E a0.2)).2 $$ Hfa
-    wp_apply (hRem γl a0.1 (some (DFrac.own (1 : Qp).half, E a0.2)) none mT _ (.inl rfl))
-      $$ [$HmT $Hpkg $Ho0 $Htt $Hfa] as %rem0 ⟨Htt, Hfa, %ea0, %Hea0, -, -, #Hat0⟩
+    wp_apply (hRem γl a0.1 (some (DFrac.own (1 : Qp).half, E a0.2)) none mS _ (.inl rfl))
+      $$ [$HmS $Hpkg $Ho0 $Htt $Hfa] as %rem0 ⟨Htt, Hfa, %ea0, %Hea0, -, -, #Hat0⟩
     · isplitr
       · ipureintro; exact Hb
       iapply leaseAnchor_none_intro
     ihave Hfa := (lease.expiryFrag_some (GF := GF) a0.1 (DFrac.own (1 : Qp).half) (E a0.2)).1 $$ Hfa
     ihave Hex := Hex $$ Hfa
     rw [list_set_lookup_self ls' 0 a0 Ha0]
-    ihave ⟨%mτ0, #Hmτ0, -, -⟩ := lease.remainingAt_clk (GF := GF) ea0 mT rem0 s0 $$ [$Hs0 $HmT $Hat0]
+    ihave ⟨%mτ0, #Hmτ0, -, -⟩ := lease.remainingAt_clk (GF := GF) ea0 mS rem0 s0 $$ [$Hs0 $HmS $Hat0]
     (try wp_auto)
     ipersist targetExpiresPerSecond
     -- the pass over the sorted leases

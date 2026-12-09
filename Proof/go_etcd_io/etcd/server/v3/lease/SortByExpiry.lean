@@ -413,6 +413,45 @@ theorem lease.remainingAt_clk (e : _root_.Perennial.time.Time) (r d s0 : w64) :
     ipureintro
     exact ⟨h1, fun _ hS hm => ⟨h2 hS hm, h3 hS hm⟩⟩
 
+/-- **What `Promote`'s sort gives back**, either arm (#90 r17): a bound `m` of the clock and, under the keyed premise,
+the sort's end `T1 ∈ [T0, m]` with its output near-sorted by the keys within `T1 − T0`. -/
+theorem lease.sortOut_promote (ls ls' : List (Loc × w64)) (s : w64) (E : w64 → _root_.Perennial.time.Time)
+    (T0 : Int) :
+    sortGapOut (lease.promoteSortG (GF := GF) ls s E T0) ls ls' ⊢
+      |==> ∃ (T1 : Int) (m : w64), machineClockLb m ∗ ⌜lease.promoteSortC ls s E T0 → T0 ≤ T1 ∧
+        T1 ≤ sint.Z m ∧ sortGap.nearSorted (lease.expiryKey s E) (T1 - T0) ls'⌝ := by
+  by_cases hC : lease.promoteSortC ls s E T0
+  · rw [lease.promoteSortG, if_pos hC]
+    simp only [sortGapOut, lease.expiryGap, lease.clkAt]
+    iintro ⟨-, %T1, ⟨%m, #Hm, %hm⟩, %h⟩
+    imodintro
+    iexists T1, m
+    iframe Hm
+    ipureintro
+    intro _
+    exact ⟨h.1, hm, h.2⟩
+  · rw [lease.promoteSortG, if_neg hC]
+    iintro -
+    imod (machineClockLb_min (L := hG.goose_localGS)) with #Hm
+    imodintro
+    iexists T0, clockMinReading
+    iframe Hm
+    ipureintro
+    intro h
+    exact absurd h hC
+
+/-- **A `Remaining()` of a sorted lease, under the keyed premise** (#90 r17): its reading `m` in `(0, 2^62)` and its
+result exactly the lease's key less `m` (`inclass_rem`). -/
+theorem lease.promote_rem_exact {ls : List (Loc × w64)} {s : w64} {E : w64 → _root_.Perennial.time.Time}
+    {T0 : Int} {a : Loc × w64} {m rem : w64} (hC : lease.promoteSortC ls s E T0) (ha : a ∈ ls)
+    (h : ¬ leasesNoExpiry → xS3 → (E a.2).hasMono = true → (0 < sint.Z m ∧ sint.Z m < 2 ^ 62) ∧
+      sint.Z rem = max (sint.Z (E a.2).ext' + sint.Z s - sint.Z m) minI64) :
+    0 < sint.Z m ∧ sint.Z m < 2 ^ 62 ∧ sint.Z rem = lease.expiryKey s E a - sint.Z m := by
+  obtain ⟨hne, hS, hall⟩ := hC
+  obtain ⟨hm, hk0, -⟩ := hall a ha
+  obtain ⟨⟨h1, h2⟩, h3⟩ := h hne hS hm
+  exact ⟨h1, h2, inclass_rem (K := lease.expiryKey s E a) hk0 h2 h3⟩
+
 /-- A lent share, as the points-to. -/
 theorem lease.expiryFrag_some (l : Loc) (q : DFrac) (e : _root_.Perennial.time.Time) :
     expiryFrag (GF := GF) l (some (q, e)) ⊣⊢ lsF go!"expiry" l ↦{q} e := .rfl
