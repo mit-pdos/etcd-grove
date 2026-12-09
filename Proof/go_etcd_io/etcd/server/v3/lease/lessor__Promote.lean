@@ -371,7 +371,7 @@ theorem lease.lessor.Promote.wp_proof
         rw [if_pos hv]
         refine promote_floor_first_at Hd0 (sint_range64 d).2 (Hpair hS) Hsa.1 ?_ hns
         rw [Hs0a]; exact hm
-      have hw : xS3 → xv e' ≠ xvForever := fun hS => Hnf (hS _) Hd0 (hcapk hS).1
+      have hw : xS3 → xv e' ≠ xvForever := fun hS => Hnf (hS _) (hcapk hS).1
       have hwall : (xS3 ∧ ¬ leasesNoExpiry) → xS3 → xv e' ≠ xvForever → ¬ xvMono (xv e') → xWall (xv e') :=
         fun hC _ _ hnv => absurd ((xvMono_xv e').2 (Hin (hC.1 _) Hd0 HdM (hcapk hC.1).1 (hcapk hC.1).2)) hnv
       ihave #Hwk := HWp $$ %k
@@ -789,7 +789,8 @@ theorem lease.lessor.Promote.wp_proof
       have hcapt : xS3 → 0 ≤ sint.Z t ∧ sint.Z t ≤ 946080000 := by rw [Etw1]; exact Htwc
       have hR0 : (if 0 < sint.Z (W64 0) then (W64 0) else t) = t := if_neg (by decide)
       have hdaZ : sint.Z da = addDurationSatZ (sint.Z dl) (sint.Z d) := by rw [Hda, sint_W64_addDurationSatZ]
-      rw [hR0, hdaZ] at Hs3a Hnf Hwl
+      rw [hR0] at Hnf
+      rw [hR0, hdaZ] at Hs3a Hwl
       obtain ⟨S, hSdef⟩ : ∃ S : Int,
           addDurationSatZ (addDurationSatZ (sint.Z dl) (sint.Z d)) (ttlDurationZ (sint.Z t)) = S := ⟨_, rfl⟩
       rw [hSdef] at Hs3a Hwl
@@ -870,16 +871,11 @@ theorem lease.lessor.Promote.wp_proof
         by_cases hv : xvMono (xv e')
         · rw [if_pos hv, if_pos hv]
         · rw [if_neg hv, if_neg hv]; omega
-      -- (#90 r42) the record not `forever`, and without a monotonic reading its wall past Go's window: the refresh's
-      -- posts take a non-negative extension, `addDurationSat(delay, extend)`; a negative one (a delay below `−extend`,
-      -- possible when the loop has run longer than the extension) is NOT covered (r42 gap, `notes/lease-stage-b.md`)
-      have hw : xS3 → xv e' ≠ xvForever := by
-        intro hS hF
-        by_cases hv : xvMono (xv e')
-        · rw [hF] at hv; exact xvMono_forever hv
-        · by_cases hda0 : 0 ≤ addDurationSatZ (sint.Z dl) (sint.Z d)
-          · exact Hnf (hS _) hda0 (hcapt hS).1 hF
-          · fail "r42 gap: Lease.refresh.spec's `≠ forever` post takes `0 ≤ d`; here `d = addDurationSat(delay, extend) < 0`"
+      -- (#90 r42, r43) the record not `forever` (the refresh's post, for every extension); without a monotonic reading
+      -- its wall past Go's window: the refresh's post takes a non-negative extension, `addDurationSat(delay, extend)`;
+      -- a negative one (a delay below `−extend`, possible when the loop has run longer than the extension) is NOT
+      -- covered (r42 gap, `notes/lease-stage-b.md`)
+      have hw : xS3 → xv e' ≠ xvForever := fun hS => Hnf (hS _) (hcapt hS).1
       have hwall : (xS3 ∧ ¬ leasesNoExpiry) → xS3 → xv e' ≠ xvForever → ¬ xvMono (xv e') → xWall (xv e') := by
         intro hC hS _ hnv
         have hnm : e'.hasMono = false := by

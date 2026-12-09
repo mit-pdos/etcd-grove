@@ -4,9 +4,9 @@ lessor's `refresh`, `expiry = Now().Add(extend + TTL)`, to its anchor, `notes/le
 Perennial's `time.Time.Add.spec` says only "some `Time`". Go's `Add`: when `t` carries a monotonic reading,
 `te := t.ext + int64(d)` and, unless that wraps (`d < 0 ∧ te > t.ext` or `d > 0 ∧ te < t.ext`), `t.ext = te`,
 else `stripMono`; `addSec` may also strip it (the wall seconds field); nothing sets the flag. So a result that
-carries one comes from a `t` that carries one, at `t.ext + d`. (#90 r20) A result that lost `t`'s reading, `d`
-not negative, has positive seconds since year 1 in `ext` (`stripMono` puts `t.sec()` there, at least
-`wallToInternal`, and `addSec` adds `d`'s seconds, saturated): never the zero `Time`'s words. Proved over Perennial's translation
+carries one comes from a `t` that carries one, at `t.ext + d`. (#90 r20, r43: any `d`) A result that lost `t`'s
+reading has positive seconds since year 1 in `ext` (`stripMono` puts `t.sec()` there, at least `wallToInternal`, and
+`addSec` adds `d`'s seconds, at least `-9223372037`, saturated): never the zero `Time`'s words. Proved over Perennial's translation
 (`Proof/time/AddMonoInterim.lean`; an interim axiom until 2026-12-08, `notes/perennial-changes.md`).
 Lean-first.
 -/
@@ -49,7 +49,7 @@ abbrev time.Time.Add.monoSpec : Prop :=
           (t.hasMono = true → 0 ≤ sint.Z d →
             uint.Z t.wallSec + sint.Z d / 1000000000 + 1 ≤ 2 ^ 33 - 1 →
             sint.Z t.ext' + sint.Z d < 2 ^ 63 → t'.hasMono = true) ∧
-          (t.hasMono = true → 0 ≤ sint.Z d → t'.hasMono = false → 0 < sint.Z t'.ext') ∧
+          (t.hasMono = true → t'.hasMono = false → 0 < sint.Z t'.ext') ∧
           (t.hasMono = true → 0 ≤ sint.Z d → t'.hasMono = false → sint.Z t.ext' + sint.Z d < 2 ^ 63 →
             59453308800 + 2 ^ 33 ≤ sint.Z t'.ext')⌝ }}
 

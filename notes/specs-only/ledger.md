@@ -30822,3 +30822,22 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
   literal's `0`), which `newLessor` defaults to `1000` (`lessor.go`, `if cfg.leaseRevokeRate == 0`). No `Link`, dist
   `Results` or `TopLevelRobustness` premise changes: every new premise is discharged at its caller.
 - **Decision:** proposed (lease-timing session r41; within r40's decided direction).
+
+### 2026-12-09 — #90 the swap (r43): `Time.Add.monoSpec`'s and `Lease.refresh.spec`'s "not `forever`" posts for every extension
+
+- **Specs**, before → after (each a strictly stronger post: a premise dropped):
+  - `time.Time.Add.monoSpec` (`Spec/time/Time__AddMono.lean`), third conjunct: `t.hasMono = true → 0 ≤ sint.Z d →
+    t'.hasMono = false → 0 < sint.Z t'.ext'` → `t.hasMono = true → t'.hasMono = false → 0 < sint.Z t'.ext'`.
+  - `lease.Lease.refresh.spec`, the r20 post: `ClockStepSat Clock.ReadingCond → 0 ≤ sint.Z d → 0 ≤ sint.Z (if 0 < sint.Z
+    r then r else t) → xv e' ≠ xv (zero_val Time)` → the same without `0 ≤ sint.Z d`.
+  - (proof-internal, not a spec) `time.Time.addSec_strong`'s positivity post takes `-59453308800 < sint.Z d` instead
+    of `0 ≤ sint.Z d`.
+- **Defect:** `Promote`'s piled refresh extends by `addDurationSat(delay, extend)`, negative when the loop ran longer
+  than `extend` past the start (`pile_floor`: `delay`'s only lower bound), and `lessorTimeMuQ_repromote` asks its
+  record not `forever` under S3 (r42 gap, `hw`).
+- **Evidence:** Go's `Add` (`time/time.go`): from a `t` with a monotonic reading, a result without one went through
+  `stripMono`, which puts `t.sec()` (at least `wallToInternal = 59453308800`, year 1885) in `ext`, then `addSec`
+  adds the duration's seconds, at least `-9223372037` (`d/1e9` and the nanoseconds' carry): no wrap, and the sum stays
+  positive; or `addSec` kept it and `Add`'s `te` check stripped it (`ext = t'.sec() > 0`). Proved
+  (`Proof/time/AddMonoInterim.lean`, `Proof/.../lease/Lease__refresh.lean`).
+- **Decision:** decided (#90, coordinator's r43 brief, option (a)).

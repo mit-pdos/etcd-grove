@@ -133,18 +133,16 @@ theorem lease.Lease.refreshKeepLater.wp_proof
       omega
   have P3 : ClockStepSat Clock.ReadingCond → 0 ≤ sint.Z (if 0 < sint.Z r then r else t) →
       xv ne ≠ xv (zero_val _root_.Perennial.time.Time) := by
-    intro hS ht0
+    intro hS _
     obtain ⟨hwin, -, hp, -⟩ := HSn hS
     have hm0 : mono ≠ W64 0 := by
       intro h0; rw [h0] at hp; exact absurd hp (by decide)
     have hnm : now.hasMono = true := Hwin hm0 hwin
-    have hdn : 0 ≤ ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t)) := by
-      simp only [ttlDurationZ, clampI64, maxI64, minI64]; omega
     intro hF
     have hw : ne.wall' = W64 0 := congrArg Prod.fst hF
     have hx : ne.ext' = W64 0 := congrArg Prod.snd hF
     cases hc : ne.hasMono
-    · have := Hpos hnm (by rw [sint_W64_ttlDurationZ]; exact hdn) hc
+    · have := Hpos hnm hc
       rw [hx] at this; exact absurd this (by decide)
     · simp only [_root_.Perennial.time.Time.hasMono, hw] at hc
       exact absurd hc (by decide)

@@ -217,7 +217,7 @@ theorem lease.lessor.Grant.wp_proof
       iframe Hexp Hra
       ipureintro
       refine Or.inr ⟨hdcP, ra, rfl, fun hS ht => ?_, fun hS ht hn hsum => ?_⟩
-      · exact p5 (hS _) (by simp) (by simpa using ht)
+      · exact p5 (hS _) (by simpa using ht)
       · have hm : e'.hasMono = false := by
           cases hb : e'.hasMono
           · rfl

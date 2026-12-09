@@ -42,7 +42,7 @@ Under S3, an in-class refresh keeps the reading: with `0 ≤ extend ≤ promoteD
 946080000]` (fix12's `MaxLeaseTTL`), the new expiry has a monotonic reading (`inclass_keeps_mono`: S3's wall clock is
 before 2125, so the expiry's stays in Go's window, and `ext + sum < 2^63`). (#90 r17, ledger) For a bound `r0` of the
 clock the caller holds (`machineClockLb r0`), the reading is at least `r0` (`Promote`'s piled refresh: its reading
-after the window's). (#90 r20, ledger 2026-12-09) Under S3, with `extend` and the TTL added not negative, the new
+after the window's). (#90 r20, ledger 2026-12-09; r43: any `extend`) Under S3, with the TTL added not negative, the new
 expiry's words are never the zero `Time`'s (`forever`): with a monotonic reading its wall word has the flag, without
 one its seconds since year 1 are positive (`Time.Add.monoSpec`). What `lessorTimeMuT`'s primacy conjunct takes of
 `Grant`'s and `Promote`'s refreshes. (#90 r23, ledger) Under S3, with `extend` and the TTL added not negative, a new
@@ -74,7 +74,7 @@ abbrev lease.Lease.refresh.spec : Prop :=
         ⌜ClockStepSat Clock.ReadingCond → 0 ≤ sint.Z d → sint.Z d ≤ promoteDMax →
           0 ≤ sint.Z (if 0 < sint.Z r then r else t) → sint.Z (if 0 < sint.Z r then r else t) ≤ 946080000 →
           e'.hasMono = true⌝ ∗
-        ⌜ClockStepSat Clock.ReadingCond → 0 ≤ sint.Z d → 0 ≤ sint.Z (if 0 < sint.Z r then r else t) →
+        ⌜ClockStepSat Clock.ReadingCond → 0 ≤ sint.Z (if 0 < sint.Z r then r else t) →
           xv e' ≠ xv (zero_val _root_.Perennial.time.Time)⌝ ∗
         ⌜ClockStepSat Clock.ReadingCond → 0 ≤ sint.Z d → 0 ≤ sint.Z (if 0 < sint.Z r then r else t) →
           e'.hasMono = false →
