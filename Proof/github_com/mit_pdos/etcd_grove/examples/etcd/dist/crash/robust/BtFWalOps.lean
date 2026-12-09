@@ -39,11 +39,11 @@ theorem pathFits_walTmp {r dir : GoString} (hin : WalFs.InArea r dir go!"wal") (
   have e2 : dir ++ go!".tmp" = Fs.child r (go!"wal" ++ go!".tmp") := by rw [e1]; simp [Fs.child]
   have hw : Fs.WinOk r := fun q hq hl =>
     hf.2 q (hq.trans (by rw [e1]; exact (List.prefix_append _ _).isInfix)) hl
-  have hb : (go!"wal" ++ go!".tmp").length = 7 := by first | rfl | decide | simp
+  have hb : (go!"wal" ++ go!".tmp").length = 7 := by rfl
   have hl := hf.1
   rw [e1] at hl
   simp only [Fs.child, List.length_append, List.length_cons] at hl
-  have hw3 : (go!"wal").length = 3 := by first | rfl | decide | simp
+  have hw3 : (go!"wal").length = 3 := by rfl
   rw [e2]
   exact Fs.pathFits_child hw (by omega) (by omega)
 
