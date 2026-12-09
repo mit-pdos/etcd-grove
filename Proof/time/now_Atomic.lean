@@ -47,7 +47,8 @@ theorem time.now.atomic_wp_proof :
   · ipureintro
     intro hS
     have h := (readingCond_eq _ _).1 (HR _ hS)
-    exact ⟨h.2.2.2.1, h.2.2.2.2, h.2.1, h.2.2.1⟩
+    have h2 : sint.Z mono < 2 ^ 60 := h.2.2.1
+    exact ⟨h.2.2.2.1, h.2.2.2.2, h.2.1, by omega⟩
   iexists τ'
   iexact HQ
 

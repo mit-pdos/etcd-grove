@@ -8,11 +8,11 @@ About `Clock.EnvAssumption` (`EnvAssumption.lean`, etcd-grove#90 S3):
 * **It constrains only readings' values.** A thread step that is no reading (no `TakesExtStep` of the
   clock's `"now"`), and every crash, satisfy it (`extReading_of_noReading`, `envAssumption_crash`).
 * **A perfect clock satisfies it** (`readingOk_perfect`): a reading whose monotonic value advanced by exactly
-  the real time since the boot's previous one, in `(0, 2^62)`, with its wall clock in Go's window and before
+  the real time since the boot's previous one, in `(0, 2^60)`, with its wall clock in Go's window and before
   2125.
 * **From every state a reading it allows exists** (`reading_exists`), with the real time it picks, as long as
-  the boot's monotonic clock stays below `2^62` ns (about 146 years of uptime) and the wall clock before 2125:
-  the boot's first reading always; a later one whenever its previous value is positive and stays below `2^62`
+  the boot's monotonic clock stays below `2^60` ns (about 36 years of uptime) and the wall clock before 2125:
+  the boot's first reading always; a later one whenever its previous value is positive and stays below `2^60`
   when advanced by a whole number `n` of nanoseconds at least the real time elapsed since it. So it forbids no
   program step: only, from such a state, the readings outside the bound.
 * **The pure core of a transfer** (`histOk_pair`): the drift bound between consecutive readings of a boot
@@ -189,11 +189,11 @@ theorem readingOk_iff (s s' : ClockLocal) (e' : Expr) : ReadingOk s s' e' ↔ Cl
   Iff.rfl
 
 /-- **A perfect clock's reading is allowed**: advanced by exactly the real time since the boot's previous
-reading (if any), in `(0, 2^62)`, with the wall clock in Go's window and before 2125. -/
+reading (if any), in `(0, 2^60)`, with the wall clock in Go's window and before 2125. -/
 theorem readingOk_perfect {s s' : ClockLocal} {sec : w64} {nsec : w32} {mono : w64}
     (hd : ∀ x y, s.last = some x → s'.last = some y →
       x.2 ≤ y.2 ∧ sint.Z y.1 - sint.Z x.1 = (y.2 : Int) - (x.2 : Int))
-    (hp : 0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62) (hw : time.wallMonoWindow sec)
+    (hp : 0 < sint.Z mono ∧ sint.Z mono < 2 ^ 60) (hw : time.wallMonoWindow sec)
     (hl : sint.Z sec < wallLimitSec) :
     ReadingOk s s' (Val (PairV (PairV #sec #nsec) #mono)) := by
   intro sec' nsec' mono' real he hs'
@@ -227,12 +227,12 @@ theorem sint_add_nat {x : w64} {n : Nat} (hx : 0 ≤ sint.Z x) (h : sint.Z x + n
 
 /-- **From every state, a reading the assumption allows exists** (it forbids no program step): S2's step
 of `"now"` from the machine's clock state `s` and the clocks' shared state `g` that satisfies `ReadingOk`,
-as long as the boot's monotonic clock stays below `2^62` ns and the wall clock before 2125. The boot's first
+as long as the boot's monotonic clock stays below `2^60` ns and the wall clock before 2125. The boot's first
 reading always (the value 1, the current real time, the wall clock at the Unix epoch); a later one, its
 previous value `v` positive, advanced by any whole number `n` of nanoseconds at least the real time elapsed
-since it (a perfect clock), if that stays below `2^62`. -/
+since it (a perfect clock), if that stays below `2^60`. -/
 theorem reading_exists (h : GMap Loc (NonAtomic val)) (s : ClockLocal) (g : ClockGlobal) (n : Nat)
-    (hs : ∀ v τ, s.last = some (v, τ) → g.now ≤ τ + n ∧ 0 < sint.Z v ∧ sint.Z v + n < 2 ^ 62) :
+    (hs : ∀ v τ, s.last = some (v, τ) → g.now ≤ τ + n ∧ 0 < sint.Z v ∧ sint.Z v + n < 2 ^ 60) :
     ∃ e' s' g', ClockStep "now" #() h s g e' h s' g' ∧ ReadingOk s s' e' := by
   have hw0 : time.wallMonoWindow (W64 0) := by unfold time.wallMonoWindow; decide
   have hl0 : sint.Z (W64 0) < wallLimitSec := by unfold wallLimitSec; decide

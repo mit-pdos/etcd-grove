@@ -109,6 +109,19 @@ func TestDriftSuspend(t *testing.T) {
 		float64(m1)/1e9, b-(m1+m2)/2)
 }
 
+// TestUptimeBound checks S3's uptime bound on this machine: CLOCK_MONOTONIC
+// is positive and below MaxMonoNs = 2^60 ns (Lean: `Clock.ReadingCond`'s
+// `0 < sint.Z mono ∧ sint.Z mono < 2 ^ 60`), and logs the margin in years.
+func TestUptimeBound(t *testing.T) {
+	m := now(unix.CLOCK_MONOTONIC)
+	if !(0 < m && m < MaxMonoNs) {
+		t.Fatalf("CLOCK_MONOTONIC = %d ns outside (0, 2^60)", m)
+	}
+	const year = 365.25 * 24 * 3600 * 1e9
+	t.Logf("CLOCK_MONOTONIC = %d ns = %.4f years; bound 2^60 ns = %.2f years",
+		m, float64(m)/year, float64(MaxMonoNs)/year)
+}
+
 // TestDriftChrony records chronyd's estimate of the oscillator's error
 // against its NTP reference (read-only `chronyc -n tracking`), if chronyc is
 // installed and chronyd runs: "Frequency" is the raw clock's rate error that

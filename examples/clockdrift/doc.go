@@ -157,7 +157,46 @@
 // chronyd's driver range = the kernel's ADJ_TICK range), still assumed for
 // the other clauses; costly for leases (a 10 s lease needs a 1 s margin).
 // rho stays a named constant either way, so a statement over it is reused.
+//
+// # The uptime bound (Upamanyu, etcd-grove#90 7543894695, 2026-12-09)
+//
+// Decision: every reading's CLOCK_MONOTONIC value is positive and below 2^60
+// ns, about 36.5 years (tightened from 2^62, about 146 years).
+//
+// Lean: `Clock.ReadingCond`'s `0 < sint.Z mono ∧ sint.Z mono < 2 ^ 60`
+// (GooseLang/Ext/Clock/EnvAssumption.lean); its sanity fact
+// `Clock.reading_exists` (EnvFacts.lean) allows a reading from every state
+// whose boot's clock stays below the bound. Go: MaxMonoNs below.
+//
+// Why: Go keeps the monotonic reading in a time.Time only when it is nonzero
+// (time.Now), and the lease code's arithmetic on it must stay in int64: the
+// lease cache's deadline (a reading plus at most ~7.8e17 ns), and lessor.Promote's
+// piled-up expiries (fewer than 2^42 leases refreshed at 750/s, ~5.86e18 ns, on
+// top of a reading and the loop's elapsed time, each below 2^60: ~9.19e18 <
+// 2^63, etcd-grove#90 7541382655).
+//
+// Allowed: any machine up for less than ~36.5 years since its boot, with
+// CLOCK_MONOTONIC counting from (near) zero at boot.
+//
+// Excluded:
+//   - a machine up for 36.5 years or more without a reboot: assumed.
+//   - a CLOCK_MONOTONIC far from the time since boot: a time namespace
+//     (time_namespaces(7)) with a CLOCK_MONOTONIC offset at or past 2^60 ns,
+//     or one making it non-positive. The robustness harness runs machines as
+//     network namespaces only (examples/lib/robust), with no time namespace
+//     offset. Assumed.
+//
+// Evidence: cited, clock_gettime(2): on Linux, CLOCK_MONOTONIC's "unspecified
+// point in the past" is the system's boot, and it does not count suspended
+// time (so it is at most the uptime). Measured on C (TestUptimeBound,
+// 2026-12-09; up since 2026-11-06, results.md): CLOCK_MONOTONIC =
+// 2822426978951655 ns = 0.089 years, CLOCK_BOOTTIME 360 ns ahead (no
+// suspension); the bound is 36.53 years.
 package clockdrift
+
+// MaxMonoNs is S3's uptime bound, 2^60 ns (Lean: `Clock.ReadingCond`):
+// every CLOCK_MONOTONIC reading is in (0, MaxMonoNs).
+const MaxMonoNs int64 = 1 << 60
 
 // RhoPPM is the decided value of the Lean constant `rho`, in ppm (10%).
 const RhoPPM = 100000.0

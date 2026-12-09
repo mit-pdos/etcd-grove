@@ -29644,3 +29644,25 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision.** Coordinator-E (7541424901: "the receipt plumbing (`⧖` conjuncts, `receiptBound ≤ 2^48`) can proceed,
   since it moves no trusted text. Ledger first."); `Promote.spec`'s premise stays `≤ 2^62` until (B) lands (the
   server's call sites), the bound derived as `64·|M| < receiptBound`.
+
+## 2026-12-09: S3's `Clock.ReadingCond` bounds the monotonic reading below `2^60` (was `2^62`): the machine's uptime under about 36 years (lease-timing, #90, option 1 of 7541382655; branch `lease-s3tight/2026-12-09`)
+
+- **Spec.** The trusted environment assumption `GooseLang/Ext/Clock/EnvAssumption.lean` (`Clock.ReadingCond`, and
+  `readingCond_eq`, which restates it), with its sanity facts in `GooseLang/Ext/Clock/EnvFacts.lean`
+  (`readingOk_perfect`, `reading_exists`), and the extension's semantics example `examples/clockdrift/doc.go`.
+- **Defect.** Too weak for `Promote`'s arithmetic: with fewer than 2^42 leases at its sort (the receipt bound,
+  `64·|M| < 2^48`), the pile-up of refreshed expiries at `rr = 1000` (2^42/750 s ≈ 5.864·10¹⁸ ns) on top of a reading
+  and the loop's elapsed time below `2^62` each overflows `int64`; below `2^60` each, the total is about
+  9.186·10¹⁸ < 2^63 (7541382655; the run it excludes: `nonissues/etcd-lease-promote-pile-nomono-renew.md`).
+- **Evidence.** The count of 7541382655 (read off `Code/go_etcd_io/etcd/server/v3/lease.lean`).
+- **Change.** `ReadingCond`'s `sint.Z mono < 2 ^ 62` becomes `sint.Z mono < 2 ^ 60`; its docstring's `(0, 2^62)`
+  becomes `(0, 2^60)`, the uptime "under 36 years" (was "about 146 years"). Restated because they state
+  `ReadingCond` (an iff) or must establish it: `readingCond_eq`, `readingOk_perfect`'s premise, `reading_exists`'s
+  premise. Left at `2^62` (a reading below `2^60` is below `2^62`; only their proofs change): `readingCond_mono`,
+  `read_mono_pos`, `Spec/time/{now_Atomic,runtimeNowAtomic,NowAtomic}`, `leaseAnchor_mono_lt`, `Remaining.spec`'s
+  range, and every lease fact downstream (the tie's markers, `PromoteFloor`, `SortByExpiry`). A consumer needing
+  `< 2^60` reads it off `ReadingCond` (`readingCond_eq`) from `ClockStepSat ReadingCond`/`xS3`.
+- **Axioms.** None added. `ReadingCond`'s text changes, so every fingerprint reaching it moves (M6's list).
+- **Decision.** Accepted: Upamanyu, relayed by coordinator-E (#90 7543894695, 2026-12-09: "S3's `ReadingCond`
+  tightens from `mono < 2^62` to `mono < 2^60` ... the text exactly as in your post"). No `--update` of the
+  fingerprints before M6's single review.

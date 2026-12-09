@@ -70,10 +70,11 @@ theorem pairOk_of_hists {p : Option (w64 × Nat)} {l1 l2 : List ClockRead} {x y 
   · exact histOk_clockPairOk (histOk_of_chain c2) i j x y (key_mem_append t hi hix) hjy
   · exact histOk_clockPairOk (histOk_of_chain c1) i j x y hix (key_mem_append t hj hjy)
 
-/-- **A reading S3 allows has a positive monotonic value, below `2^62`.** -/
+/-- **A reading S3 allows has a positive monotonic value, below `2^62`.** (S3 bounds it by `2^60` since
+2026-12-09, #90 7543894695; this states the weaker bound its users take: `< 2^60` is `readingCond_eq`'s.) -/
 theorem readingCond_mono {p : Option (w64 × Nat)} {x : ClockRead} (h : ReadingCond p x) :
     0 < sint.Z x.2.2.1 ∧ sint.Z x.2.2.1 < 2 ^ 62 :=
-  ⟨((readingCond_eq _ _).1 h).2.1, ((readingCond_eq _ _).1 h).2.2.1⟩
+  ⟨((readingCond_eq _ _).1 h).2.1, by have := ((readingCond_eq _ _).1 h).2.2.1; omega⟩
 
 /-- **At a read** (`readAU`'s fact `R prev (sec, nsec, mono, τ')` for every restriction of the semantics), under S3's
 restriction, the monotonic value is positive and below `2^62`. -/
