@@ -1135,3 +1135,16 @@ Statements: `/shared/tmp/ps2/m4/bt/data.md`, which has a "D8/D9 round" section.
   `(i0, D', γo')`. Nothing ties `γo'` to the client's `γo`, but `run true`'s pin must match `bkHandle (γo, i0)`.
   Proposal: the view carries the token name at `ropen`.
 - `dataKBStep.law`: stated, unused (D10).
+
+## M4 Bt-ASM (branch `robust-m4-bt-asm/2026-12-09`): `compK`'s `Bt` over the stores, `BootRestartComp.lean`
+
+Defs tier, no `sorry` of its own, no `axiom`; `lake build` of the module passes on the VM. `bootRestartS R cfg U γ id N
+dir w := bootRestartS.kept … ∗ bootRestartS.recover …` (`bootstrapCrashContractK`'s two cases with the slot's rows
+replaced by the WAL store `walStore walStoreN γw (walRepR a γk γhw) (token γtw)` with `walAreaInv a`, code's witness
+`walRW γw γk γhw o`, and the data client's side `dataClientR`/`dataOpenIn`/`dataKp`; the stores' names bound inside the
+`□ ∀`), and `bootRestartS_holds hC hStep hEx hBack : bootRestartK.law (fun … => bootRestartS …)`, from
+`bootstrap.wp_restartKeptG`/`wp_restartRecoverG` at `bootRestartG.lens_storeR` (nt = true, take vacuous) and DATA's
+modes. Hypotheses: `bootRestartG.callees`, `walHandleStepK.law`, `existNamed.law`, `bootRestartS.backend.law`
+(`specRestartAtM` at `bootFwL` of the store). It reaches DATA's `sorry`s (`dataOpenGlue`, `dataRecLaw`, D9b).
+Open for the lead (`/shared/tmp/ps2/m4/bt/asm.md`): `compKeepX`/`compCodeX`'s WAL rep is `RP.Rw … ∗ compWalLife …`, the
+lens's is `walRepR` exactly; `hBack` needs `recoverSnapshot.specAtM` at `bootFwL`; P-C4 (what `compK.dir` must hold).

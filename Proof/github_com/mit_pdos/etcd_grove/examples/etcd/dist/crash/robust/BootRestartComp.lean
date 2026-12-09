@@ -113,7 +113,7 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
           (∃ h : WalH GF, bootOkRK cfg γ id N dir σ o.Hs i L D M b (some i0) (hw := some h) ∗
             ⌜h.toWalA = a⌝ ∗ walRestartPostH γw γhw (token γtw) o md h) ∗
-          dataKeptK dc cl g γt d i0 D γo ∗
+          dataKeptK dc cl g γt d J i0 D γo ∗
           monoNatAuthOwn γm 1 cn ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }})
@@ -180,7 +180,7 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
           (∃ (is i1 : Fs.Ino) (h : WalH GF), bootOkRK cfg γ id N dir σ o.Hs j Ls Ds M b (some i1) (hw := some h) ∗
             ⌜h.toWalA = a⌝ ∗ walRestartPostH γw γhw (token γtw) o md h) ∗
-          R' ∗ dataRecK dc cl g γt d γo1 j ∗
+          R' ∗ dataRecK dc cl g γt d J γo1 j ∗
           monoNatAuthOwn γm 1 cn ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }})
@@ -265,7 +265,7 @@ theorem bootRestartS.kept_holds
     _ (walRestartPostH γw γhw (token γtw) o md) hL (fun _ => .rfl)
     (dataFx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo) (dataMd g cl IC0 Out0 gic0 gout0 γo) i0
     (dataQu0 dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo)
-    iprop(True) (dataKeptK dc cl g γt d i0 D γo) srvRowShare (some srvRowShare)
+    iprop(True) (dataKeptK dc cl g γt d J i0 D γo) srvRowShare (some srvRowShare)
     (fun _ _ _ => dataMd g cl IC0 Out0 gic0 gout0 γo) (fun _ _ => iprop(True)) (fun _ _ => iprop(True))
     (fun _ _ _ => iprop(True)) srvRowShare_fracRest (dataMd_tagOf g cl IC0 Out0 gic0 gout0 γo i0)
     (dataFx_exist hEx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo D)
@@ -362,7 +362,7 @@ theorem bootRestartS.recover_holds
     _ (walRestartPostH γw γhw (token γtw) o md) hL (fun _ => .rfl)
     (dataFx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo) (dataMd g cl IC0 Out0 gic0 gout0 γo) i0
     (dataQu0 dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo)
-    (dataKp g cl IC1 Out1 gic1 gout1 γo1) (dataRecK dc cl g γt d γo1 j) srvRowShare (some srvRowShare)
+    (dataKp g cl IC1 Out1 gic1 gout1 γo1) (dataRecK dc cl g γt d J γo1 j) srvRowShare (some srvRowShare)
     (fun _ _ _ => dataMd g cl IC1 Out1 gic1 gout1 γo1) (fun j => dataQuJ dc cl g γt d J γo1 j)
     (fun j => dataQcJ cfg dc cl g γt d J γo1 j) (fun j Ds => dataQrJ dc cl g γt d j Ds)
     srvRowShare_fracRest (dataMd_tagOf g cl IC0 Out0 gic0 gout0 γo i0)
