@@ -272,6 +272,97 @@ theorem lease.sorter_byExpiryGap
 
 end clock
 
+/-- The lent expiries' list at another function agreeing on its ids. -/
+theorem lease.expiry_list_congr (q : DFrac) (E E' : w64 → _root_.Perennial.time.Time) (ls : List (Loc × w64))
+    (h : ∀ p ∈ ls, E' p.2 = E p.2) :
+    ([∗list] p ∈ ls, (lsF go!"expiry" p.1 ↦{q} E p.2 : IProp GF)) ⊢
+      [∗list] p ∈ ls, lsF go!"expiry" p.1 ↦{q} E' p.2 := by
+  apply BigSepL.bigSepL_mono
+  intro k x hk
+  rw [h x (List.mem_of_getElem? hk)]
+  all_goals exact .rfl
+
+/-- **The lessor's halves of the leases' expiries, lent** (`Promote`'s sort, §2.2): from the lock's `leaseMeta`s
+over the map `M`, listed by `ls` (its pairs, ids distinct), each lease's half of `expiry` at `E id`, and the
+way back. -/
+theorem lease.leaseMeta_lend (γl : GName) (ls : List (Loc × w64)) : ∀ (M : GMap w64 Loc),
+    (ls.map Prod.snd).Nodup → (∀ (id : w64) (l : Loc), (l, id) ∈ ls ↔ M.lookup id = some l) →
+    ([∗map] id ↦ l ∈ M, leaseMeta (GF := GF) γl id l 1) ⊢
+      ∃ E : w64 → _root_.Perennial.time.Time,
+        ([∗list] p ∈ ls, lsF go!"expiry" p.1 ↦{DFrac.own (1 : Qp).half} E p.2) ∗
+        (([∗list] p ∈ ls, lsF go!"expiry" p.1 ↦{DFrac.own (1 : Qp).half} E p.2) -∗
+          [∗map] id ↦ l ∈ M, leaseMeta γl id l 1) := by
+  induction ls with
+  | nil =>
+    intro M _ _
+    iintro H
+    iexists (fun _ => (⟨W64 0, W64 0, null⟩ : _root_.Perennial.time.Time))
+    isplitr
+    · iapply (BigSepL.bigSepL_nil_intro (P := (iprop(True) : IProp GF))); itrivial
+    iintro -
+    iexact H
+  | cons p rest ih =>
+    intro M hnd hp
+    rw [List.map_cons, List.nodup_cons] at hnd
+    obtain ⟨hnot, hnd'⟩ := hnd
+    have hM : M.lookup p.2 = some p.1 := (hp p.2 p.1).1 List.mem_cons_self
+    have hp' : ∀ (id : w64) (l : Loc), (l, id) ∈ rest ↔ (M.delete p.2).lookup id = some l := by
+      intro id l
+      constructor
+      · intro hm
+        have hne : p.2 ≠ id := by
+          intro h
+          apply hnot
+          rw [h]
+          exact List.mem_map_of_mem (f := Prod.snd) hm
+        show (if p.2 = id then none else M.lookup id) = some l
+        rw [if_neg hne]
+        exact (hp id l).1 (List.mem_cons_of_mem _ hm)
+      · intro h
+        change (if p.2 = id then none else M.lookup id) = some l at h
+        split at h
+        · cases h
+        · rename_i hne
+          rcases List.mem_cons.1 ((hp id l).2 h) with he | hm
+          · exact absurd (congrArg Prod.snd he).symm hne
+          · exact hm
+    iintro H
+    icases (BigSepM.bigSepM_delete (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) hM).1 $$ H with ⟨Hp, H⟩
+    icases (ih (M.delete p.2) hnd' hp') $$ H with ⟨%E, Hl, Hw⟩
+    iunfold leaseMeta at Hp
+    icases Hp with ⟨#HID, Ht, Hc, Hr, ⟨%e, %oa, Hexp, Han, Hxe⟩, #Hg⟩
+    have hE' : ∀ q ∈ rest, (fun id => if id = p.2 then e else E id) q.2 = E q.2 := by
+      intro q hq
+      have hne : q.2 ≠ p.2 := by
+        intro h
+        apply hnot
+        rw [← h]
+        exact List.mem_map_of_mem (f := Prod.snd) hq
+      simp only [if_neg hne]
+    iexists (fun id => if id = p.2 then e else E id)
+    isplitl [Hexp Hl]
+    · ihave Hl := lease.expiry_list_congr (GF := GF) (DFrac.own (1 : Qp).half) E
+        (fun id => if id = p.2 then e else E id) rest hE' $$ Hl
+      ihave Hexp : lsF go!"expiry" p.1 ↦{DFrac.own (1 : Qp).half} (if p.2 = p.2 then e else E p.2) $$ [Hexp]
+      · rw [if_pos rfl]; iexact Hexp
+      iapply (BigSepL.bigSepL_cons (Φ := fun _ (x : Loc × w64) => iprop(lsF go!"expiry" x.1 ↦{DFrac.own (1 : Qp).half} (if x.2 = p.2 then e else E x.2))) (x := p) (xs := rest)).2
+      isplitl [Hexp]
+      · iexact Hexp
+      iexact Hl
+    iintro Hl2
+    icases (BigSepL.bigSepL_cons (Φ := fun _ (x : Loc × w64) => iprop(lsF go!"expiry" x.1 ↦{DFrac.own (1 : Qp).half} (if x.2 = p.2 then e else E x.2))) (x := p) (xs := rest)).1 $$ Hl2 with ⟨Hexp, Hl2⟩
+    ihave Hexp : lsF go!"expiry" p.1 ↦{DFrac.own (1 : Qp).half} e $$ [Hexp]
+    · rw [if_pos rfl]; iexact Hexp
+    ihave Hl2 := lease.expiry_list_congr (GF := GF) (DFrac.own (1 : Qp).half)
+      (fun id => if id = p.2 then e else E id) E rest (fun q hq => (hE' q hq).symm) $$ Hl2
+    ihave H := Hw $$ Hl2
+    iapply (BigSepM.bigSepM_delete (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) hM).2
+    iframe H
+    iunfold leaseMeta
+    iframe HID Hg Ht Hc Hr
+    iexists e, oa
+    iframe
+
 /-- The `ID` facts of the lock's `leaseMeta`s (persistent). -/
 theorem lease.leaseMeta_ids (γl : GName) (M : GMap w64 Loc) (q : Qp) :
     ([∗map] id ↦ l ∈ M, leaseMeta (GF := GF) γl id l q) ⊢
