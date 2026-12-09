@@ -8,6 +8,28 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-09: hNS H7 (n): `bootstrap.specDist` gains `bootNetOk` (decided, coordinator-E #84 7541221981, option 1)
+
+- **Spec.** `bootstrap.specDist` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapDist.lean`), the statement of the
+  interim axiom `bootstrap.wp_proof_dist`, which copies `bootstrap.spec` at `etcd_safe`'s shape.
+- **Defect.** N5 (`473a24bd2e`) gave `bootstrap.spec` (`bootstrap.lean:91`) the precondition's last conjunct
+  `(∃ H : http.HttpNet GF, bootNetOk H cfg U)`, after `Lk.B ∗ (∀ γB : backend.BNames, Ir γB)`; its dist copy was not
+  changed. Evidence: `python3 etc/dist-axiom-diff.py --check` fails, `bootstrap.wp_proof_dist: unlisted difference from
+  bootstrap.spec: <<< ) ∗ ( ∃ H : http.HttpNet GF , bootNetOk H cfg U ||| >>>`.
+- **Before.** specDist's precondition ends `… srvTermPos γ.cl ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}`.
+- **After.** It ends `… Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) }}`, the
+  conjunct and its comment exactly `bootstrap.spec`'s, so that the gate shows no difference and its allow file is
+  unchanged.
+- **Why a conjunct and not a derivation inside the axiom.** specDist's `bootRTOk` gives, at one `γn`, the other peers'
+  registration `httpProtoAtG a (raftProto (netRh γn))` and `noProxyEnv` (so `bootNetOk`'s `httpProtoAt` and, at
+  `raftHttpNet (netRh γn)`, `membersOk` by `raftHttpNet_membersOk`), but not `http.urlHostOk a` of the other peers'
+  URLs, which `bootNetOk` asks for. The dist callers discharge the conjunct from `bootRTOk` (`addrProto`'s `addrTok`:
+  `Net.addrOk a`, then `addrOk_plainHostPort`), with no new premise.
+- **Strengthens** the axiom's precondition (it assumes less); `bootstrap.wp_proof_dist`'s fingerprint moves (approved
+  in the ruling); no other axiom.
+- **Decision.** Option 1 (coordinator-E #84 7541221981). Option 2 (a `dev` line in the gate's allow file) rejected: its
+  reason is false; `cluster-writers` (`5ab5428967`) does not carry the conjunct (#84 7541220580).
+
 ## 2026-12-08: hNS H7 (d) + F1: theorem A's `hNSF` changes through `NewServer.spec`'s `srvMemberDir`: T4, N2 B2, and the WAL row's lent arm (decided, coordinator-E #84 7533402654, etcd-grove-03 #84 7533420741)
 
 - **Specs/defs.** `NewServer.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean:617`, `"Hdir" ∷ srvMemberDir …`),
