@@ -205,10 +205,10 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
   ihave HK : walClosedK a o.iw o.Hs o.dr o.ic (.made md (c :: H) m) $$ [HK]
   · rw [← ho]; iexact HK
   iunfold walClosedK at HK
-  icases HK with ⟨%d, %σ, Hd, #Hn, %hf⟩
+  icases HK with ⟨%d, %σ, Hd, #Hn, -, %hf⟩
   rw [hdr] at hf
   simp only [↓reduceIte] at hf
-  obtain ⟨hfc, hcut, hpur, hmd, hm, hab, hok⟩ := hf
+  obtain ⟨hfc, hcut, hpur, hmd, hm, hab⟩ := hf
   have hread : walRead o.Hs = some σ := by rw [← walRead_restartHist]; exact hfc.2.1
   imod hStep cfg a o.ic.1 o.ic.2 o.iw w σ o.Hs qp (E \ ↑walStoreN) hdir (hrf σ hread)
     $$ [Hd Hwf Hpur Hlen Hcp Hpath Hres] with ⟨%h, HH, %hh, Hok, Hrest⟩
@@ -227,9 +227,13 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
     rw [ho]
     simp only [walRep]
     iintro #Hsy1 HH
+    ileft
     iexists walRestartHist o.Hs
     iframe HH Hsy1
     ipureintro
+    have hok : walOkFrom m (walRestartHist o.Hs) := by
+      rw [hm]
+      exact walOkFrom_restartHist (by rw [hfc.2.1]; rfl) hfc.2.2.1 hfc.2.2.2.1 hfc.2.2.2.2.1
     exact ⟨hhmd.trans hmd.symm, ⟨o.ic.1, o.ic.2, hmd⟩, hm ▸ walRestartHist_length_ge o.Hs, hab, hok⟩
   ihave #Hsy1 : WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m $$ []
   · subst ha

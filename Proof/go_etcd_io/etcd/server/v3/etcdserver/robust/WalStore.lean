@@ -13,8 +13,8 @@ nesting lemma is generic in the client's view of the state (`wa`/`wb`).
   abort and `Rep (wb x o)` on a commit), give the `os` step's `osAUncX`. Proved (no `sorry`): the toy of R1
   (`logs/h7/n4b/r1-R1.lean`) with binders.
 - `walRep h`: the representation over the WAL handle `h`'s pieces (`walNoSaveF0I`/`walNoSaveF1` for `none` and a
-  WAL with no `Save`, `walHistH`/`walSyncedLb` against the op-granular abstract history `walHistAbs` otherwise), timeless;
-  its crash prefixes are `walAbsCrash`'s (`walHistAbs_crash`); the masks (`walStoreN` inside `WalFs.walAuMask`).
+  WAL with no `Save`; otherwise the open WAL's `walHistH`/`walSyncedLb`, or its closed files `walFilesK`, against the
+  op-granular abstract history `walReadsOf Hs`, finding B), timeless; the masks (`walStoreN` inside `WalFs.walAuMask`).
 - The lifecycle as exported (coupling note §3.1): `walFresh` halves, the persistent `walSaved`, `walFresh_saved`,
   the birth `walFresh_birth`.
 
@@ -23,6 +23,7 @@ Defs tier: definitions and lemmas only.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.Abs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalReads
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
 public import Proof.os.SharedAuX
 public import Perennial.Ghost.GhostVar
@@ -223,6 +224,18 @@ theorem walStore_clientMask : WalFs.walAuMask \ ↑walStoreN ⊆ WalFs.walAuMask
 
 /-! ## The representation over today's WAL pieces -/
 
+section okFrom
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+
+/-- **The crash facts of the prefixes from the synced mark `m` on** (what `walHistH_crash`'s continuation asks of the
+prefix a crash keeps, `m ≤ j ≤ |Hs|`): each reads, its commit is within its last index, its commits are monotone, its
+indices within raft's room. Only from the mark on: raft's invariant guarantees no more (`CrashReadsHold`; finding B). -/
+def walOkFrom (m : Nat) (Hs : WalHist) : Prop :=
+  ∀ j, m ≤ j → j ≤ Hs.length → (walRead (Hs.take j)).isSome ∧ walCommitLe (Hs.take j) ∧
+    walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)
+
+end okFrom
+
 section rep
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -230,32 +243,29 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **A WAL history against the abstract one** (`WalAbs.made`'s `H`): one abstract entry per operation, the `j`-th
-the contents the prefix `j` reads back as (`walRead`). -/
-def walHistAbs (Hs : WalHist) (H : List StorContents) : Prop :=
-  H.length = Hs.length ∧ ∀ j, 1 ≤ j → j ≤ Hs.length → walRead (Hs.take j) = H[j - 1]?
-
-/-- The commit facts a crash's prefix needs (`walHistH_crash`'s callback), of every prefix of the history. -/
-def walHistOk (Hs : WalHist) : Prop :=
-  ∀ j, j ≤ Hs.length → walCommitLe (Hs.take j) ∧ walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)
-
 /-- **The WAL's representation over the handle `h`'s pieces.**
 - `none`: the directory's fragment at some incarnation and state, holding no WAL or one with nothing saved, named or
   not (`walNoSaveF0I h false`: before `Create`'s success, after `Discard`'s rename);
 - `made md [] 0`: a WAL with nothing saved, named, closed (`walNoSaveF0I h true` at `some d`) or open as `h`
   (`walNoSaveF1 h true`), with the metadata `md`;
-- `made md H m`, `H` non-empty: the open WAL `h`'s history `Hs` (`walHistH`, sized), `H` its abstract history
-  (`walHistAbs`), and its synced mark `m` (`walSyncedLb`), with a server's metadata `md` and the history's commit
-  facts (`walHistOk`, what a crash's prefix needs). -/
+- `made md H m`, `H` non-empty, the abstract history `H` that of a WAL history `Hs` (`H = walReadsOf Hs`, finding B),
+  with a server's metadata `md`:
+  - open: `h`'s history `Hs` (`walHistH`, sized) and its synced mark `m` (`walSyncedLb`), the crash facts of the
+    prefixes from `m` on (`walOkFrom`);
+  - closed (n4b's closed disjunct, 2026-12-09): the files `walFilesK` at an incarnation `i` (named, synced to `|Hs|`,
+    nothing purged, the files' facts at `Hs`), at rest (`m = |Hs|`). The lock token and the call permission's half are
+    not here: the crash law takes the next generation's (`walRep_crash`). -/
 def walRep (h : WalH GF) : WalAbs → IProp GF
   | .none => iprop(∃ (i : Nat) (o : Option WalDur), walNoSaveF0I h false i o)
   | .made md [] m =>
       iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), walNoSaveF0I h true i (some d) ∗ ⌜d.metadata = md⌝) ∨
         (walNoSaveF1 h true ∗ ⌜h.md = md⌝)))
   | .made md (c :: H) m => letI := h.ext; letI := h.semOk; letI := h.has
-      iprop(∃ Hs : WalHist, walHistH h Hs true ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m ∗
-        ⌜h.md = md ∧ (∃ id cid : w64, md = walMetaEnc id cid) ∧ m ≤ Hs.length ∧ walHistAbs Hs (c :: H) ∧
-          walHistOk Hs⌝)
+      iprop((∃ Hs : WalHist, walHistH h Hs true ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m ∗
+          ⌜h.md = md ∧ (∃ id cid : w64, md = walMetaEnc id cid) ∧ m ≤ Hs.length ∧ c :: H = walReadsOf Hs ∧
+            walOkFrom m Hs⌝) ∨
+        (∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist), walFilesK h.toWalA id cid i σ Hs false ∗
+          ⌜h.md = md ∧ md = walMetaEnc id cid ∧ m = Hs.length ∧ c :: H = walReadsOf Hs⌝))
 
 instance walCleanI_timeless_r (Wg : WalFs.WalGS GF) [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (dir : GoString) (i : Nat) : Timeless (WalFs.walCleanI (W := Wg) dir i) := by
@@ -273,24 +283,6 @@ instance walNoSaveF1_timeless (h : WalH GF) (blank : Bool) : Timeless (walNoSave
 instance walRep_timeless (h : WalH GF) (w : WalAbs) : Timeless (walRep h w) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> unfold walRep <;> infer_instance
-
-/-- A prefix of a history is one of the abstract history's prefix. -/
-theorem walHistAbs_take {Hs : WalHist} {H : List StorContents} (h : walHistAbs Hs H) (j : Nat) :
-    walHistAbs (Hs.take j) (H.take j) := by
-  refine ⟨by simp [List.length_take, h.1], ?_⟩
-  intro j' h1 h2
-  simp only [List.length_take] at h2
-  have h2a : j' ≤ j := by omega
-  have h2b : j' ≤ Hs.length := by omega
-  rw [List.take_take, Nat.min_eq_left h2a, h.2 j' h1 h2b, List.getElem?_take]
-  simp [show j' - 1 < j by omega]
-
-/-- **A crash's prefix of the representation is a `walAbsCrash` successor's**: the prefix `j` a crash keeps
-(`walHistH_crash`: `n ≤ j ≤ |Hs|`) is the abstract crash to `made md (H.take j) j`, whose history the prefix's is. -/
-theorem walHistAbs_crash {Hs : WalHist} {H : List StorContents} {md : WalMeta} {n j : Nat}
-    (h : walHistAbs Hs H) (hnj : n ≤ j) (hj : j ≤ Hs.length) :
-    walAbsCrash (.made md H n) (.made md (H.take j) j) ∧ walHistAbs (Hs.take j) (H.take j) :=
-  ⟨⟨j, hnj, h.1 ▸ hj, rfl⟩, walHistAbs_take h j⟩
 
 end rep
 
