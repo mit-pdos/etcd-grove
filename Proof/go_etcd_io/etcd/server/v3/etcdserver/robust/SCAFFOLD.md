@@ -29,11 +29,23 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   (2026-12-09): `WalFresh.pending md` (a first `Save` written, none synced), `phaseOk (.pending _) b := ∃ D, b = .stage D`
   (a backend the image restarts from), `walAbsCrash_pending` (pending crashes to unsaved or born), `walAbsCrash_born`;
   `MemberInv.lean`'s `memberInvR` holds, at a pending birth, the born state's data-side certificates (`bornCerts`).
-- **Risk (b) (n2os): no joiners in the dist example (`server.go:119`, `NewCluster: true`), but an initial member can
-  receive an image before its first durable `Save`** (the peer handler runs beside the first Ready), and a fresh
-  restart leaves the `.snap.db` file unread (`bootstrap.go:251-275,288-306,330-335`). The data component's rep admits
-  uncertified `.snap.db` files while fresh. Today's first-start leftovers shape (`dataLeftP`/`snapLeft`,
-  `SrvKeep.lean:264`, `BootLeft.lean:85`) allows only `.touch` and `db` in `member/snap`: reported as a finding.
+- **Risk (b) (n2os), settled on `lean` 3cacfd5ce8: evidence for the redesign** (`logs/h7/n2os/riskb-classification.txt`).
+  No false axiom or premise. An initial member of the dist example (no joiners: `server.go:119`, `NewCluster: true`)
+  cannot receive a `MsgSnap` before its first durable `Save`, but only by causality across machines: a leader sends
+  one only once the member's `Next-1` is compacted (`raft.go:637-685`), only the member's own messages lower `Next` or
+  unpause its probe (`progress.go:175-181,211,252`; `raft.go:835,1627`), and a non-leader sends only after its Ready's
+  `Save` (etcd `raft.go:276,314-341`); the thresholds give no protection (`deploy.go:131-132`: both may be 1). On the
+  Lean side the proved first-start crash laws exclude a `.snap.db` by ownership: `srvFirstPend` (`SrvKeep.lean:336`)
+  holds member/snap's names until `γi` (`dataSubClaims`, `dataLeftP`), and the receiver writes only through
+  `SaveDBFrom`, whose `snapDirInvH` comes from `snapDir_init` (`rafthttp/Net.lean:763`), which consumes them. So
+  **`hNSF` is true of Go but unprovable in the keep-slot vocabulary**: today's pre-`γi` ownership of the snapshot
+  names conflicts with handing `snapDirInvH` to `Transport.Start` at `NewServer` (the solo first start does,
+  `NewServer.lean:1410-1417`). **The data component's rep admits uncertified `.snap.db` files while fresh**, which
+  sidesteps it (a fresh restart leaves them unread: `bootstrap.go:251-275,288-306,330-335`).
+  - Side observation (unverified): `srvDirRun (gen)` (`MemberDir.lean:186-191`) puts the slot at `.restart true true`
+    (`γi` shot) at `NewServer`'s return, but a first start has done no `Save` then and `srvFirstPend` keeps `γi`
+    pending until it: `hNSF`'s fresh post looks stale (since hF0e). Retired under #92; check it before anyone proves
+    `hNSF`.
 - **Risk (e) (n2os): every image deletion passes the durable index floor** (`snapshotter.go:63-66`; `server.go:2142-
   2164`, `:1123` after `backend.go:71,74`; `purgeFile` spares `.snap.db`), so `snapOk` is stable.
 - **Risk (d):** `rnDurK_save_law_holds` (`InvWalCrashSteps.lean:171`) and `walSaveH_law_holds` (`:979`) are proved;
