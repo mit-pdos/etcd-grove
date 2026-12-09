@@ -1017,7 +1017,7 @@ theorem dataRmAU [go.BasicIntoValInj] (c : DataN) (cl : DataCl GF) (g : DataG) (
 
 /-- (F3, route (A)) **`blank := false` and a larger bound keep route (A)'s shape** (`dataLeftH_blankOff` at
 `dataLeftPA`). -/
-theorem dataLeftHA_blankOff (jd : Fs.Ino) (cd : Fs.DirCl) (ms : DataSub) (n n' : Nat) (blank : Bool) (hn : n ≤ n')
+theorem dataLeftHA_blankOff (jd : Fs.Ino) (cd : DirCl) (ms : DataSub) (n n' : Nat) (blank : Bool) (hn : n ≤ n')
     (hH : dataLeftHA jd cd ms n blank) : dataLeftHA jd cd ms n' false := by
   intro K hK
   obtain ⟨h1, h2, h3⟩ := hH K (fun c hc y e E hm hy => hK c hc y e E hm (by omega))
@@ -1042,7 +1042,8 @@ open Fs in
 theorem rmOutHo_gone (js i : Ino) (hs : NamesH) (x s N : Nat) (hx : x < N) (K : Nat → Prop)
     (hK : ∀ y e E, (y, e, E) ∈ (rmOutHo js i hs (some (x, s))).ents → y < N → K y) :
     (rmOutHo js i hs (some (x, s))).valAfter js K go!"db" = none := by
-  have hKx : K x := hK x _ _ (by simp [rmOutHo, NamesH.log]) hx
+  have hKx : K x := hK x (rmFileEnt js go!"db" i s) (restrictN (.only [go!"db"]) (GMap.delete go!"db" hs.cur))
+    (by simp [rmOutHo, NamesH.log]) hx
   have hw : (rmFileEnt js go!"db" i s).op.Writes js go!"db" := .inl (by simp [rmFileEnt, MetaOp.slots])
   simp only [rmOutHo]
   rw [NamesH.valAfter_log_last' _ _ _ _ _ _ _ hKx hw, restrictN_lookup _ _ _ (by simp [NameSet.Mem])]
@@ -1052,6 +1053,52 @@ theorem dataSnapsB_close (c : DataN) (g : DataG) (d : DataAbs) :
     dataSnapsB (GF := GF) c g true { d with db := none, pend := none } = dataSnapsB c g true d := by
   rcases d with ⟨db, pd, sn⟩
   rfl
+
+/-- (H7-data2 2026-12-09) **The removal's close, the lifecycle**: from the body's lifecycle at rest or in the window,
+both halves (the body's at `b`, the member's at `bm`) to `absent` at no backend and nothing pending; the window's lent
+half back to the WAL store (`compPendK_return`). -/
+theorem dataFirstLife_closeAll (cl : DataCl GF) (g : DataG) (γf : GName) (d1 : DataAbs) (b bm : DbFresh)
+    (k : WalFresh) (hnp : ∀ md, k ≠ .pending md) :
+    dataFirstLife cl g d1 b ∗ compPendK g.γpn g.γwt k ∗ dataFresh γf (1 : Qp).half b ∗
+        dataFresh γf (1 : Qp).half bm ==∗
+      dataFirstLife cl g { d1 with db := none, pend := none } .absent ∗ compPendK g.γpn g.γwt k ∗
+        dataFresh γf (1 : Qp).half .absent ∗ dataFresh γf (1 : Qp).half .absent := by
+  iintro ⟨Hl, Hk, Hfr, Hm⟩
+  ihave Hkt : iprop(compPendK g.γpn g.γwt k ∗ token g.γwt) $$ [Hl Hk]
+  · iunfold dataFirstLife at Hl
+    icases Hl with (⟨-, -, Ht⟩ | ⟨%D', -, -, Hh⟩)
+    · isplitl [Hk]
+      · iexact Hk
+      · iexact Ht
+    · iapply compPendK_return g.γpn g.γwt k hnp
+      isplitl [Hk]
+      · iexact Hk
+      · iexact Hh
+  icases Hkt with ⟨Hk, Ht⟩
+  unfold dataFresh
+  imod dghostVar_update_halves (some DbFresh.absent : Option DbFresh) γf _ _ $$ Hfr Hm with ⟨Hfr, Hm⟩
+  imodintro
+  isplitl [Ht]
+  · iunfold dataFirstLife
+    ileft
+    isplitr
+    · ipureintro; exact ⟨rfl, rfl⟩
+    isplitr [Ht]
+    · iapply dataKBLeft_gone cl rfl
+    · iexact Ht
+  isplitl [Hk]
+  · iexact Hk
+  isplitl [Hfr]
+  · iexact Hfr
+  · iexact Hm
+
+theorem walFresh_agreeK (γ : GName) (q1 q2 : Qp) (k1 k2 : WalFresh) :
+    ⊢ Perennial.EtcdGrove.Robust.walFresh (GF := GF) γ q1 k1 -∗ Perennial.EtcdGrove.Robust.walFresh γ q2 k2 -∗
+      ⌜k1 = k2⌝ := by
+  iintro H1 H2
+  unfold Perennial.EtcdGrove.Robust.walFresh
+  icases dghostVar_agree γ _ _ _ _ $$ H1 H2 with %h
+  ipureintro; exact WalPhase.fresh.inj h
 
 open Fs in
 /-- (H7-data2 2026-12-09; `dataRemoveF.law`'s step 2) **The removal's close in the body**: the `.first` body at `d1`
@@ -1087,47 +1134,14 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
     fun K hK => hnone K (fun y e E hm hy => hK y e E hm (Nat.lt_of_lt_of_le hy (Nat.le_max_right n N)))
   imod dbKeepF_blankOff J h1 (max n N) hnone' with Hkf
   -- the lifecycle: both halves to `absent`; the window's lent half back
-  ihave Hlk : iprop(|==> dataFirstLife cl g { d1 with db := none, pend := none } .absent ∗ compPendK g.γpn g.γwt k ∗
-      dataFresh c.γf (1 : Qp).half .absent ∗ dataFresh c.γf (1 : Qp).half .absent) $$ [Hl Hk Hfr Hm]
-  · iunfold dataFirstLife at Hl
-    icases Hl with (⟨-, -, Ht⟩ | ⟨%D', -, -, Hh⟩)
-    · unfold dataFresh
-      imod dghostVar_update_halves (some DbFresh.absent : Option DbFresh) c.γf _ _ $$ Hfr Hm with ⟨Hfr, Hm⟩
-      imodintro
-      isplitl [Ht]
-      · iunfold dataFirstLife
-        ileft
-        isplitr
-        · ipureintro; exact ⟨rfl, rfl⟩
-        isplitr [Ht]
-        · iapply dataKBLeft_gone cl rfl
-        · iexact Ht
-      isplitl [Hk]
-      · iexact Hk
-      isplitl [Hfr]
-      · iexact Hfr
-      · iexact Hm
-    · ihave ⟨Hk, Ht⟩ := compPendK_return g.γpn g.γwt k hnp $$ [Hk Hh]
-      · isplitl [Hk]
-        · iexact Hk
-        · iexact Hh
-      unfold dataFresh
-      imod dghostVar_update_halves (some DbFresh.absent : Option DbFresh) c.γf _ _ $$ Hfr Hm with ⟨Hfr, Hm⟩
-      imodintro
-      isplitl [Ht]
-      · iunfold dataFirstLife
-        ileft
-        isplitr
-        · ipureintro; exact ⟨rfl, rfl⟩
-        isplitr [Ht]
-        · iapply dataKBLeft_gone cl rfl
-        · iexact Ht
-      isplitl [Hk]
-      · iexact Hk
-      isplitl [Hfr]
-      · iexact Hfr
-      · iexact Hm
-  imod Hlk with ⟨Hl, Hk, Hfr, Hm⟩
+  imod dataFirstLife_closeAll cl g c.γf d1 b bm k hnp $$ [Hl Hk Hfr Hm] with ⟨Hl, Hk, Hfr, Hm⟩
+  · isplitl [Hl]
+    · iexact Hl
+    isplitl [Hk]
+    · iexact Hk
+    isplitl [Hfr]
+    · iexact Hfr
+    · iexact Hm
   imodintro
   isplitl [Hfr Hl Hfl Hcd Hsr Hdr Hkf Hγk Hv Hsn Hdb]
   · iexists false, jd, cd, (some (jm, cm, some (J, h1)) : DataSub), max n N, (∅ : backend.Data), DbFresh.absent
@@ -1259,9 +1273,7 @@ theorem dataCloseRm (X : WalAbs → IProp GF) (c : DataN) (cl : DataCl GF) (g : 
     iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   imod Hwm
   imod Hdm
-  unfold Perennial.EtcdGrove.Robust.walFresh
-  icases dghostVar_agree γwf _ _ _ _ $$ Hwm Hwf with %hkm
-  have hkm' : km = k := WalPhase.fresh.inj hkm
+  icases walFresh_agreeK γwf _ _ _ _ $$ Hwm Hwf with %hkm
   subst km
   imod dataFirst_closeRm c cl g d1 x1 jm cm J h1 N k bm hx hnp hnone $$ [Hb Hx Hdm Hpk] with ⟨Hb, Hx, Hpk, Hdm⟩
   · isplitl [Hb]
