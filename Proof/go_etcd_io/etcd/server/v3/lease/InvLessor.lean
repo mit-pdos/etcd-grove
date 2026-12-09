@@ -880,7 +880,9 @@ minter, holding a reader's share, refutes the freeze). (#90 r11 item 1) The star
 `le.mu` (`epochEsMu`), which bounds its epochs by the current one, so that `Promote` can record its new epoch's start
 (`lessorTimeMu_start`). (#90 r23) The primacy elements' authority `Ee` is halved with `le.mu` likewise
 (`epochEeMu`, inside `epochEsMu`), which bounds its keys by the current epoch, so that `Promote` can mint its new
-epoch's element (`lessorTimeMuT_bump`). -/
+epoch's element (`lessorTimeMuT_bump`). (#90 r26) A seal of a `.promote` entry is of an epoch whose start is
+recorded (`Es`): `Promote` records its epoch's start only at its end, under the write lock, so its second
+`.promote` append to a lease (the piled refresh, `lessorTimeMuQ_repromote`) refutes a seal of the first. -/
 def lessorTimeInv (γl : GName) (γt : LessorTimeNames) : IProp GF :=
   iprop(∃ (H : GMap w64 GName) (Sl : GMap (w64 × Nat × Nat) XEntry) (Ee : GMap Nat Unit)
       (Es : GMap Nat (Rat × Int × Int)) (f : Option w64),
@@ -888,7 +890,8 @@ def lessorTimeInv (γl : GName) (γt : LessorTimeNames) : IProp GF :=
     ghostMapAuth γt.es (1 : Qp).half Es ∗ dghostVar γt.fz (DFrac.own (1 : Qp).half) f ∗
     ([∗map] id ↦ γh ∈ H, ∃ h : List XEntry, monoListAuthOwn γh (1 : Qp).half h ∗ xhistOk γl id h Es ∗
       ⌜sealOk (fun ε n => Sl.lookup (id, ε, n)) h ∧ fzOk f id h (fun ε n => Sl.lookup (id, ε, n))⌝) ∗
-    ⌜∀ (k : w64 × Nat × Nat) (x : XEntry), Sl.lookup k = some x → (H.lookup k.1).isSome⌝ ∗
+    ⌜∀ (k : w64 × Nat × Nat) (x : XEntry), Sl.lookup k = some x →
+      (H.lookup k.1).isSome ∧ (x.kind = .promote → (Es.lookup k.2.1).isSome)⌝ ∗
     ([∗map] _k ↦ x ∈ Sl, xClockPast x.m ∗ ⌜¬ leasesNoExpiry ∧ x.m < 2 ^ 62⌝))
 
 /-- The words of an expiry the time ghost records (`xe`): its wall and monotonic words, what `IsZero`, `hasMono`

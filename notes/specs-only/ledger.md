@@ -29644,3 +29644,30 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision.** Coordinator-E (7541424901: "the receipt plumbing (`⧖` conjuncts, `receiptBound ≤ 2^48`) can proceed,
   since it moves no trusted text. Ledger first."); `Promote.spec`'s premise stays `≤ 2^62` until (B) lands (the
   server's call sites), the bound derived as `64·|M| < receiptBound`.
+
+## 2026-12-09: the lessor's time invariant asks a seal of a `.promote` entry to be at a started epoch (lease-timing, #90, r26 item 2; branch `lease-s4lease/2026-12-08`)
+
+- **Spec.** No triple's text changes. The definition `lessorTimeInv` (`Proof/go_etcd_io/etcd/server/v3/lease/InvLessor.lean`,
+  read by `lessorRdInv`, so by every spec over `lessorInv`): its seal conjunct `∀ k x, Sl k = some x → (H k.1).isSome`
+  gains `∧ (x.kind = .promote → (Es k.2.1).isSome)`: a seal whose entry is a `.promote` entry is of an epoch whose start
+  is recorded.
+- **Defect.** `Promote`'s piled refresh appends a second `.promote` entry to a lease whose first-loop `.promote` entry
+  `z` is already in the history (`lessorTimeMuQ_repromote`, note r26). That append, not a grant and not under the
+  freeze, must refute a seal of its segment, which would be `z`'s; nothing in the invariant excluded it: a seal needs
+  only the clock past `z.m` and `¬ leasesNoExpiry`, and `Promote` holding the write lock leaves no trace in the
+  invariant (the freeze holds one lease, and `Promote`'s loops hold many done leases at once).
+- **Evidence.** Seals are minted by `Expired`'s reader under `RLock` (§5, `revokeExpiredLease`); `Promote` holds the
+  write lock from its bump to its end, and records its epoch's start only at its end (`lessorTimeMuP_finish`), so no
+  seal of a `.promote` entry of the epoch can be minted while the epoch has no start. `Expired`'s seal post (§2.2)
+  already gives `epochStart` for a segment that starts with a `.promote` entry, so the minter has the start this asks
+  for (a segment holding a `.promote` entry starts with one: `Promote`'s entries precede any grant of the epoch).
+- **Change (as made).** `lessorTimeInv`'s seal conjunct as above. Kept by every writer: the histories' names grow
+  (`xhist_new_core`), starts are only added (`sealStart_insert`: `lessorTimeMu_start`, `lessorTimeMuP_finish`), seals
+  are not minted yet (no minter is built); `NewLessorAlloc` has no seal. The append core (`xhist_append_coreR`) passes
+  the conjunct's fact to its caller's seal refutation, whose wand gains the premise `sx.kind = .promote →
+  (Es0 x.ep).isSome` (`xhist_append_core` drops it for its callers).
+- **Perennial.** Nothing needed.
+- **Axioms.** None added. The definition's text changes, so the deep fingerprints that reach `lessorRdInv` move.
+- **Decision.** s4lease r26 (found while building item 2 of the brief, `lessorTimeMuQ_repromote`; the alternative, all
+  `.promote` appends after the second loop, would carry every lease's anchor and floor fact to the end); for the
+  coordinator's review.
