@@ -376,28 +376,7 @@ def compPK (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etc
   dirC L _ ρ dsd := iprop(∃ n : CompRN etcdDistGF,
     (compK (hG := ⟨G, atCtx L⟩) n (rows L) (Bt L)).dir ρ.rd.raft.raft ρ id dd dsd)
 
-/-- **(4)'s image arm from `NewServer.specCaseComp`** (`sorry`, listed: the port of `member_crash_boot`'s restart-arm
-glue, `MemberCrashBoot.lean` ~845-1180: `lessorSlot_allocH`, `auth.namesFresh_alloc`, `crashLawFacts_dist` and `Hbgo.go`
-for `bootRestartK.law`'s call shape, `envOk_intro`, `cfgOk_intro`, `netHttpOk_of_facts`/`memberNet_intro`, then the post
-into `memberBuiltLK true` with `K.run` for `srvDirRun`). Over `hSC` (`specCaseComp` at `compK`, the proof's case) and
-`hBt` (`bootRestartK.law`), and A's deployment facts as `I_slot_newServer`. -/
-theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deployment) (boot : List LogEntry)
-    (i : Nat) (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
-    (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
-    (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
-      SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
-    (Hcok : memberClOk (memberClD c d boot))
-    (Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot)
-    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
-    (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
-    (hb : receiptBound etcdDistGF ≤ etcdSteps)
-    (hSC : ∀ (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) (w : DirImage),
-      NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-        (compK (hG := ⟨G, atCtx L⟩) n (rows L) (Bt L)) (.crashed w))
-    (hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (Bt L)) :
-    newServerR.law RP c d boot i
-      (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt) := by
-  sorry
+-- `newServerR_of_specCaseComp` (M4-C2): proved in `RestartGlue.lean`.
 
 end nsK
 

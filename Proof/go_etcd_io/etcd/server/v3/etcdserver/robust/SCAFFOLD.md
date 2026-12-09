@@ -648,4 +648,8 @@ the closed backend and the payload's half are in the store's body, not the clien
   two credits go unused.
 - Tiers: the law's statement names SlotRealize's `slotProtoI`, and the proof uses `idClusterN_sub_robustMask`. So the
   fix to RestartLaws' defs→linking import has to move those (and `walN_sub_robustMask`) into a defs module.
-  (round 4) `compK`, `bootRestartK.law`, `compPK`; `newServerR_of_specCaseComp` **`sorry`** (listed: the port of `member_crash_boot`'s restart-arm glue over `specCaseComp` at `compK`; believable: today's same glue is proved over `hNSC`).
+  (round 4) `compK`, `bootRestartK.law`, `compPK`. (C2) `newServerR_of_specCaseComp` **proved**, in `robust/RestartGlue.lean`
+  (defs, no `sorry`): `member_crash_boot`'s restart-arm glue over `hSC` (`specCaseComp` at `compK n`, `γ := ρ.rd.raft.raft`),
+  `hBt` for `#Hboot`, `compCodeX`'s rows for the ids/KV/raft log; the lease mode `.none` from `memberClOk` through
+  `memberNmOk`'s `kvCongr`; `K.run` dropped. Proposal P-C2 (CompRN into CompRealize, `CompP.dirC` takes `n : CompRN`,
+  compKeep/compCode bind `n` for `g a γk γhw γwa`) sent to proving-3: makes code's stores and `compK`'s custody share names.
