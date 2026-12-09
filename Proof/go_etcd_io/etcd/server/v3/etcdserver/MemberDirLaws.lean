@@ -107,10 +107,10 @@ theorem kvMember_intro (ρ : ReqNames) (E₀ : apply.AEnv GF)
     (hlog : ρ.rd.kv.log0 = [[], []]) (hNx : E₀.Nx = srvApi.kvNx ρ.rd) :
     kvInv ρ.rd.raft ρ.rd.kv ∗ srvApi.newServerStoreFreshA E₀.γs ∗
         ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
-        srvReadNamesFreshNK ρ.rd ⊢
+        srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ⊢
       kvMember (GF := GF) ρ E₀ := by
   unfold kvMember kvFresh
-  iintro ⟨#Hinv, Hkvs, Hcok, Hrev, Hrd⟩
+  iintro ⟨#Hinv, Hkvs, Hcok, Hrev, Hrd, Hlw⟩
   isplitr
   · ipureintro
     exact ⟨hc0, hch, hlog, hNx⟩

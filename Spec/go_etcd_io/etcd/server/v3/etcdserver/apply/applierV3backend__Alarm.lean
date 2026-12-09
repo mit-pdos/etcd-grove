@@ -28,9 +28,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 /-- **`a.Alarm(ar)`**: `GET` reads the alarm store; `ACTIVATE` (of an alarm other than `NONE`) and `DEACTIVATE` write it (a critical section, or none) and move the alarm gauge; any other action returns `nil, nil`. -/
 abbrev apply.applierV3backend.Alarm.spec : Prop :=
-  ∀ (E : AEnv GF) (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF)
+  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.backendIs E p ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.backendIs E Ch p ∗
       ((∃ am : AlarmModel, apply.alarmRequestIs r am) ∗ E.RW) ∗
       apply.mPreW E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post }}
     (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"Alarm")) (Val #r))

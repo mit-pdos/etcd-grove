@@ -109,6 +109,9 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
     -- (T10s3b-13, 2026-11-27: the fork's keep guard reverted, boot fix (D); from 2026-11-24 to then
     -- strict, with `st.pending = false`, for the guard's read)
     (hle : uint.Z (ciEff γ st.k) ≤ uint.Z sv.Metadata'.Index')
+    -- (d6 round (B) B2, Finding 12, E #84 7533705744) the processed-through index at most the snapshot's (`applyAll`'s
+    -- `loopOk γ st ai` with `hi`, `hle`): the link's counter moves from `st.p` to the snapshot's index at the restore
+    (hp : uint.Z st.p ≤ uint.Z sv.Metadata'.Index')
     (al ast lp cl : Loc) (x : apply.ApplyKV) (A : List EntryModel)
     -- (R2d'a swap batch 2, 2026-11-06) the rest buckets' image `r0`: any, at `A`'s table
     -- (`srvRestRp`; until then the model of `A`, `srvRest E γr A`, its instance `srvRestRp_model`)
@@ -166,6 +169,9 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
     -- (the lease-expiry plan's S2–S4, review r1 F1, 2026-11-05) in either auth mode, the image's log
     -- extends the applied one (until then the `on` arm's alone, `snapAuthImgM`)
     (hAA' : A <+: A')
+    -- (d6 round (B) B2, Finding 13; PROPOSED, pending E) the image's committed log ends at the snapshot's index (the
+    -- snapshot's facts' `len`): the server's link re-forms at it after the restore
+    (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
     (hA' : snapRestImgM γr d.P D A' ∧
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
     -- (the lease-expiry plan's S2–S4, 2026-11-05: until then the bucket empty, at a cluster that
@@ -221,7 +227,7 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
        storage.isBackendHooks hk
          ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh ∗
        applyThread γ st ∗ applyBackend γ ci b ∗
-       srvApplyKVM s E ρ.wait x (kvAuth γr.kv A) ∗ srvRestRpM E γr A r0 ∗
+       srvApplyKVM s E ρ.wait γ ρ.lw x (kvAuth γr.kv A) ∗ srvRestRpM E γr A r0 ∗
        -- (S2–S4, review r1 F1) in either auth mode, the image's log committed (until then the `on`
        -- arm's alone, `snapAuthResM`)
        srvRLogLb γr.raft A' ∗

@@ -37,15 +37,15 @@ variable [sem : go.Semantics]
 persistent; E2v: the triples themselves, for the authority family `Own`, rather than the store's
 `isAuthStepsX` they come from, `uberAuthSteps_of_stepsX`): `uberIs` and
 the base applier's admin triples with the store's write resource `W`. -/
-def apply.uberAuthSteps (ua : GoInterface) (E : apply.AEnv GF) (W : IProp GF) (Own : auth.AuthNames → List auth.AuthState → IProp GF) :
+def apply.uberAuthSteps (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) (W : IProp GF) (Own : auth.AuthNames → List auth.AuthState → IProp GF) :
     IProp GF :=
   iprop(∃ (p : Loc) (opts : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions),
-    ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗ apply.uberIs E p opts ∗
+    ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗ apply.uberIs E Ch p opts ∗
     ∃ base : GoInterface, structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
       apply.applierAdmin E (apply.baseChain E.authOn) base W Own)
 
-instance apply.uberAuthSteps_persistent (ua : GoInterface) (E : apply.AEnv GF) (W : IProp GF)
-    (Own : auth.AuthNames → List auth.AuthState → IProp GF) : Persistent (apply.uberAuthSteps ua E W Own) := by
+instance apply.uberAuthSteps_persistent (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) (W : IProp GF)
+    (Own : auth.AuthNames → List auth.AuthState → IProp GF) : Persistent (apply.uberAuthSteps ua E Ch W Own) := by
   unfold apply.uberAuthSteps; infer_instance
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
@@ -59,14 +59,15 @@ uber-applier's admin step facts, the authority with its fuel, a time receipt and
 contract at `kvBk`'s backend in place of the hook's triple, `Pre` and `applyKV`; the thread's token
 in and back with a reader token of the backend.) -/
 abbrev apply.Apply.adminSpec : Prop :=
-  ∀ (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF)
+  ∀ (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
     (Pre Q Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
     (K G : Option GName → w64 → IProp GF) (ot : Option GName) (W : IProp GF)
-    (γa : auth.AuthNames) (hs : List auth.AuthState) (Own : auth.AuthNames → List auth.AuthState → IProp GF),
+    (γa : auth.AuthNames) (hs : List auth.AuthState) (Own : auth.AuthNames → List auth.AuthState → IProp GF)
+    (T : List w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      apply.uberAuthSteps ua E W Own ∗ waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
+      apply.uberAuthSteps ua E Ch W Own ∗ waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
       (∃ p : Loc, ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗
-        apply.uberOwn E p x.chain ∗ apply.kvOwnPre v3 E x.log Pre Q Post ∗ apply.cmpOwn E x.crev) ∗
+        apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post ∗ apply.cmpOwn E x.crev) ∗
       apply.applyTok E ∗
       ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
         apply.dispatchOk E.authOn rq ∧ E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48⌝ ∗
@@ -76,7 +77,7 @@ abbrev apply.Apply.adminSpec : Prop :=
   {{ (ar : Loc) (id' : w64), RET (PairV #ar #id'); apply.applyTok E ∗ apply.bkRTOf E ∗
       RD ∗ apply.resultErrOk ar ∗ apply.resTrace ar ∗
       ⌜id' = id⌝ ∗
-      ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (k : Prop), apply.applyKV E ua x' ∗ apply.cPost v3 Pre Post k ∗
+      ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (k : Prop), apply.applyKV E Ch ua x' ∗ apply.cPost v3 Pre Post k ∗
         ⌜apply.applyStep rq v3 x x' out⌝ ∗
         apply.applyResultIs rq v3 x.log ar out ∗ apply.applyAuthRes E.authMode x.chain rq v3 out ∗
         (⌜out.waived = false⌝ ∨ G ot id) ∗ W ∗ apply.adminOut Own γa E.authMode hs rq v3 ar k out }}
@@ -106,12 +107,12 @@ theorem apply.uberAuthSteps_of_stepsX
     (hRD : apply.applierV3backend.RoleDelete.fuelSpecX (GF := GF) (hG := hG))
     (hRRP : apply.applierV3backend.RoleRevokePermission.fuelSpecX (GF := GF) (hG := hG))
     (hAu : apply.applierV3backend.Authenticate.specX (GF := GF) (hG := hG))
-    (E : apply.AEnv GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p : Loc)
+    (E : apply.AEnv GF) {Ch : apply.KChan GF} (X : List auth.AuthState → IProp GF) (W : IProp GF) (p : Loc)
     (opts : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      apply.uberIs E p opts ∗
+      apply.uberIs E Ch p opts ∗
         (□ ∀ B : mvcc.KBReal, apply.isAuthStepsX opts.AuthStore' (E.Pk B) E.f E.authMode X W (apply.bkWTFor E) E.RD) ⊢
-      apply.uberAuthSteps (interface.mkOk (go.GoType.PointerType uberApplier.ty) #p) E W
+      apply.uberAuthSteps (interface.mkOk (go.GoType.PointerType uberApplier.ty) #p) E Ch W
         (fun γa h => iprop(auth.authOwnFu γa h ∗ X h)) := by
   iintro ⟨#Hpkg, #Hu, #Hst⟩
   iunfold apply.uberAuthSteps
@@ -125,7 +126,7 @@ theorem apply.uberAuthSteps_of_stepsX
 set_option hygiene false in
 /-- The call `uberApply.Apply(wrapper, v3)` through its admin triple and the postcondition. -/
 local macro "call_tail_admin" : tactic => `(tactic| (
-  wp_apply (hUA E p opts x «$r0_ptr» rq sk v3 Pre Q Post W γa hs Own)
+  wp_apply (hUA E Ch p opts x «$r0_ptr» rq sk v3 Pre Q Post W γa hs Own)
       $$ [Hown Hkv Htt Ho Hrc Hwb HW Hx] as %ar ⟨Htt, Hrt, %x', %out, %k, Hown, Hkv, HPP, %Hst, Htr, Hres, #Hauth, HW, Hdone⟩
   · iframe # Hown Hkv Htt Ho Hrc Hwb HW Hx
     isplitr
@@ -163,7 +164,7 @@ theorem apply.Apply.wp_admin
     (hNSE : apply.noSideEffect.spec (GF := GF) (hG := hG))
     (hUA : apply.uberApplier.Apply.adminSpec (GF := GF) (hG := hG)) :
     apply.Apply.adminSpec (GF := GF) (hG := hG) := by
-  intro lg e m ua w v3 E Pre Q Post x rq id RD K G ot W γa hs Own
+  intro lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot W γa hs Own T
   wp_start as ⟨#Hfor, #Hwok, HRD, HK, #Hlg, #He, Hkv, Htt, %Hprem, Ho, Hrc, Hwb, HW, Hx⟩
   obtain ⟨Hdec, Hid, Hadm, Hdk, Hmode, Hrb⟩ := Hprem
   ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
@@ -263,7 +264,7 @@ theorem apply.Apply.wp_admin
       · iright; iexact HG
       call_tail_admin
     · wp_auto
-      ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn v3 E x.log Pre Q Post $$ Hkv
+      ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn v3 E _ _ _ x.log _ Pre Q Post $$ Hkv
       iapply HΦ
       iframe Htt Hrt HRD
       isplitr

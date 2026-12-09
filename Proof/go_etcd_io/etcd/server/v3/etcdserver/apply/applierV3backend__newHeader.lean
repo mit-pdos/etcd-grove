@@ -31,7 +31,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem apply.applierV3backend.newHeader.wp_proof
     (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG)) :
     apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG) := by
-  intro E p log c
+  intro E Ch p log c
   -- ours' proof (`KV.Rev.contract` at `envAus`'s read update) with `lean`'s stronger post (2.11a:
   -- `hdrFields`, the `Revision` the log's last, `E.Nx log` in place of `certOk`, from `envAus`'s
   -- writer facts)

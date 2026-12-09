@@ -89,7 +89,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
       (if v3 then iprop(
         isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗
         entryRegd ρ.wait ρ.ids m ot ∗ entryAt e m ∗ applyThread γ st ∗ applyBackend γ ci b ∗
-        srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait x sa ∗ srvWT E ∗
+        srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗ srvWT E ∗
         srvFS s ∗ srvAppliedOwn γr v ∗
         appliedLogAt γr v x.log ∗ committedAtLeast γr m.index ∗
         kvAppliedM γr.raft γr.kv A x sa ∗ srvRestM E γr A ∗
@@ -104,7 +104,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
         srvTokRights E (ciEff γ st.k))
       else iprop(
         isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThread γ st ∗
-        applyBackend γ ci b ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait x sa ∗
+        applyBackend γ ci b ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗
         srvWT E ∗ srvFS s ∗
         committedAtLeast γr m.index ∗ srvRestRpM E γr A₀ r ∗ srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝ ∗
         ⌜st.pending = false ∧ entryOkM E.lm x m ∧ m.typ = W32 0 ∧
@@ -116,7 +116,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
   {{ RET #(); applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvFS s ∗
       (if v3 then iprop(
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (sa' : auth.AuthState),
-          srvApplyKVM s E ρ.wait x' sa' ∗ ⌜entryStep m true x x' out⌝ ∗
+          srvApplyKVM s E ρ.wait γ ρ.lw x' sa' ∗ ⌜entryStep m true x x' out⌝ ∗
           entryDelivered ρ.wait m ot out ∗ srvAppliedPre γr v m.index x'.log ∗
           kvAppliedM γr.raft γr.kv (A ++ [m]) x' sa' ∗
           srvRestM E γr (A ++ [m])) ∗
@@ -124,7 +124,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
           ∃ eff : w64, applyThread γ ⟨m.index, m.index, eff, false⟩) ∗
         srvTokRights E m.index)
       else iprop(
-        (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), srvApplyKVM s E ρ.wait x' sa ∗
+        (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), srvApplyKVM s E ρ.wait γ ρ.lw x' sa ∗
           ⌜entryStep m false x x' out⌝) ∗
         srvRestRpM E γr A₀ (restEntryV2 m r) ∗ applyThread γ st)) }}
 

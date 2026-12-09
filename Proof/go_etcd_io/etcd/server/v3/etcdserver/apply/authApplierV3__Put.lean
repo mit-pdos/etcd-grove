@@ -30,15 +30,15 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem apply.authApplierV3.Put.wp_proof
     (hPut : apply.checkPutAuth.spec (GF := GF) (hG := hG)) :
     apply.authApplierV3.Put.spec (GF := GF) (hG := hG) := by
-  intro E c inner p r rq o log F Pre Q Post info
+  intro E Ch c inner p r rq o log F Pre Q Post info
   wp_start as ⟨#Hauth, #Hinner, Hpre, #HF, Htt⟩
   iunfold apply.authIs at Hauth
   icases Hauth with ⟨#Happ, ⟨%st, #Hasf, #Hst⟩, ⟨%le, #Hlef, #Hle⟩, -⟩
   iunfold apply.putPre at Hpre
   icases Hpre with ⟨%Hk, #Hr, %T, %Hwt, #Hcp, Hm⟩
   ihave #Hcp := apply.certPreT_auth E E.authOn c rq log T $$ Hcp
-  icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
-  ihave ⟨Hard, Hu, Hkv⟩ := apply.mPreRestAt_lend E log T Pre Q Post $$ Hm
+  icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
+  ihave ⟨Hard, Hu, Hkv⟩ := apply.mPreRestAt_lend E Ch _ _ log T Pre Q Post $$ Hm
   ihave ⟨Hinfo, Hres⟩ := apply.chainRes_auth_out c p inner info $$ Happ Hres
   ihave #Hin := Hinner
   iunfold apply.applierSpec at Hin
@@ -61,7 +61,8 @@ theorem apply.authApplierV3.Put.wp_proof
     isplitl
     rotate_left
     · iapply apply.traceRes_null
-    ihave Hkv := apply.mPreRest_of_at _ _ _ _ _ _ $$ Hkv
+    ihave Hkv := apply.mPreRest_of_at _ _ _ _ _ _ _ _ _
+      (apply.closeOk_rejected _ _ _ _ _ .auth (by decide) (by simp only [apply.chainStep, hk, true_or, ↓reduceIte]; exact Or.inl ⟨Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h), trivial⟩)) $$ Hkv
     icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
     iapply apply.auth_reject_kvPostF E E.authOn c p (.ok bi) info rq log F _ _ Pre Q Post hk (Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h)) $$ Happ [] Hkv Hinfo
       Hres Hcs
@@ -76,6 +77,7 @@ theorem apply.authApplierV3.Put.wp_proof
   ihave #Hrl := apply.reqLeaseClass_put E.authMode info _ rq o Hk.1 Hk.2.1 $$ Hlk
   iunfold apply.chainResAny at Hres
   icases Hres with ⟨%info', Hres⟩
+  ihave Hkv := apply.mPreRestAt_auth _ _ _ _ _ _ _ _ _ _ $$ Hkv
   wp_apply HI $$ %r %rq %o %log %F %Pre %Q %Post %info' [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
   · iframe Htt
     iunfold apply.putPre

@@ -18,6 +18,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseApply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPair
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLink
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__ConsistentIndex
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__UnsafeConsistentIndex
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__SetConsistentIndex
@@ -209,27 +210,6 @@ loaded if it was 0. -/
 def stLoaded (γ : ApplyNames) (st : ApplyState) : ApplyState :=
   if st.k = W64 0 then { st with k := γ.m0.1 } else st
 
-/-- The post-lock hook's contract (persistent). (keepfix (c), 2026-11-28, row A of `keepfix-c-AB.md` /
-`keepfix-c-design.md` rev 2, approved) Of the cluster `cl`: the caller also holds the raft term's mirror (given
-back), a loaded state, and the triple predicate of the applying pair at the current raft term. -/
-def hookSpec (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (f : val) : IProp GF :=
-  iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface),
-    {{ batchLockInv γ TM ∗ applyThread γ st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
-        ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
-          uint.Z (ciEff γ st.k) < uint.Z i ∧
-          -- (keepfix) the state loaded: the hook's `UnsafeConsistentIndex` loads only a 0 index
-          stLoaded γ st = st⌝ ∗
-        -- (keepfix) the predicate of the triple the hook stores: the applying pair at the current raft term
-        -- (step 1: certificate-free, `srvCITriple0`; step 2: `srvCITriple`)
-        □ srvCITriple0 cl i t rt }}
-      (App (Val f) (Val #()))
-    {{ RET #(); hookDone γ TM ∗ applyThread γ { st with k := i, pending := true } ∗
-        ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b }})
-
-instance hookSpec_persistent (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (f : val) :
-    Persistent (hookSpec (GF := GF) γ ci cl TM f) := by
-  unfold hookSpec; infer_instance
-
 /-- Loading keeps the effective consistent index (restart3 A1: the merge's window guard). -/
 theorem stLoaded_ciEff (γ : ApplyNames) (st : ApplyState) : ciEff γ (stLoaded γ st).k = ciEff γ st.k := by
   unfold stLoaded
@@ -364,10 +344,11 @@ theorem wp_ci_getAt (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG :=
 it was 0. -/
 theorem wp_ci_unsafeGet (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := GF) (hG := hG))
     (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (rt : w64)
-    (st : ApplyState) (hp : st.pending = false) :
+    (st : ApplyState) (hp : st.pending = false) (Lk : TLink GF := TLink.triv)
+    (hM : lkMoveK γ Lk iprop(True) := by exact lkMoveK_triv _) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw) ∗ applyThread γ st ∗ applyBackend γ ci b ∗
+      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThread γ st ∗ applyBackend γ ci b ∗
       ciRaftTerm γ.ci rt ∗ (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt) ∗
       token γ.pend) -∗
       (applyThread γ (stLoaded γ st) ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ token γ.pend -∗
@@ -387,7 +368,7 @@ theorem wp_ci_unsafeGet (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := 
   ihave HM : (iprop(True) : IProp GF) $$ []
   · itrivial
   iapply ci_get_au P γ ci b rt st hp
-    (fun v => iprop((token γ.pend ∗ metaSlot γB Pb bl) -∗ Φ v)) $$ Hinv HP0 Hst HM
+    (fun v => iprop((token γ.pend ∗ metaSlot γB Pb bl) -∗ Φ v)) Lk iprop(True) hM $$ Hinv HP0 Hst HM
   iintro Hst - Hown Hrt ⟨Htok, Hslot⟩
   iapply HΦ
   iframe Hst Hrt Htok
@@ -439,21 +420,21 @@ the entry `i = p + 1`: its writes are now in flight. -/
 theorem wp_ci_hookSet (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG))
     (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (ci : Loc) (st : ApplyState) (i t rt : w64)
     (hp : st.pending = false) (hi : i = st.p + 1) (hlt : uint.Z st.p < uint.Z i)
-    (Lk : TLink GF := TLink.triv)
-    (hL : lkStep γ Lk iprop(True) st { st with k := i, pending := true } := by exact lkStep_triv _ _ _ _) :
+    (Lk : TLink GF) (R : IProp GF)
+    (hL : R ∗ consLk γ Lk st ⊢ |==> (R ∗ consLk γ Lk { st with k := i, pending := true })) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
       isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThread γ st ∗ token γ.pend ∗
-      ciRaftTerm γ.ci rt ∗ (⌜i = W64 0⌝ ∨ □ P i t rt)) -∗
-      (applyThread γ { st with k := i, pending := true } -∗ ciRaftTerm γ.ci rt -∗ Φ #()) -∗
+      ciRaftTerm γ.ci rt ∗ (⌜i = W64 0⌝ ∨ □ P i t rt) ∗ R) -∗
+      (applyThread γ { st with k := i, pending := true } -∗ ciRaftTerm γ.ci rt -∗ R -∗ Φ #()) -∗
       WP (App (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"SetConsistentIndex"))
         (Val #i)) (Val #t)) {{ Φ }} := by
-  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Htok, Hrt, #HP⟩ HΦ
-  iapply (hS ci γ.ci P i t rt) $$ [Hrt] [HΦ Hst Htok]
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Htok, Hrt, #HP, HR⟩ HΦ
+  iapply (hS ci γ.ci P i t rt) $$ [Hrt] [HΦ Hst Htok HR]
   · iframe Hpkg Hci Hrt HP
-  iapply hook_set_au γ st i _ hp hi hlt Lk hL $$ Hinv Hst Htok
-  iintro Hst
-  iapply HΦ $$ Hst
+  iapply hook_set_auR γ st i _ hp hi hlt Lk R hL $$ Hinv Hst Htok HR
+  iintro Hst HR Hrt
+  iapply HΦ $$ Hst Hrt HR
 
 /-- The deferred `ci.SetConsistentIndex(i, t)` of `applyEntryNormal`, outside the batch lock,
 for a processed entry `i` above `ci`. -/
@@ -512,6 +493,37 @@ end derived
 end metaRd
 
 end defs
+
+section hook
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- The post-lock hook's contract (persistent). (keepfix (c), 2026-11-28, row A of `keepfix-c-AB.md` /
+`keepfix-c-design.md` rev 2, approved) Of the cluster `cl`: the caller also holds the raft term's mirror (given
+back), a loaded state, and the triple predicate of the applying pair at the current raft term. -/
+def hookSpec (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (γw : GName) (f : val) : IProp GF :=
+  iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface),
+    {{ batchLockInv γ TM ∗ applyThread γ st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
+        lendHalf γw false ∗
+        ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
+          uint.Z (ciEff γ st.k) < uint.Z i ∧
+          -- (keepfix) the state loaded: the hook's `UnsafeConsistentIndex` loads only a 0 index
+          stLoaded γ st = st⌝ ∗
+        -- (keepfix) the predicate of the triple the hook stores: the applying pair at the current raft term
+        -- (step 1: certificate-free, `srvCITriple0`; step 2: `srvCITriple`)
+        □ srvCITriple0 cl i t rt }}
+      (App (Val f) (Val #()))
+    {{ RET #(); hookDone γ TM ∗ applyThread γ { st with k := i, pending := true } ∗
+        ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false }})
+
+instance hookSpec_persistent (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (γw : GName)
+    (f : val) : Persistent (hookSpec (GF := GF) γ ci cl TM γw f) := by
+  unfold hookSpec; infer_instance
+
+end hook
 
 end EtcdGrove
 end Perennial

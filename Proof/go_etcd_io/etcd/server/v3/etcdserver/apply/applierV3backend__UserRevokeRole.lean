@@ -31,7 +31,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem apply.applierV3backend.UserRevokeRole.wp_proof
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.UserRevokeRole.spec (GF := GF) (hG := hG) := by
-  intro E p r log Pre Q Post info
+  intro E Ch p r log Pre Q Post info
   wp_start as ⟨#Hb, ⟨⟨#Hr, HRW⟩, %Hadm⟩, Htt, Hpre⟩
   icases apply.mPreW_split $$ Hpre with ⟨%cr, %B, Hsw, Hcs, Hwt, Hrt, Htie, Hres, Hkv⟩
   ihave #Hb' := Hb
@@ -60,7 +60,7 @@ theorem apply.applierV3backend.UserRevokeRole.wp_proof
     iunfold apply.respHdrOk at Hhdr
     icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
     · exact absurd Hn Hif
-    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
+    wp_apply (hHdr E Ch p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
     iapply HΦ
     isplitl [Htt]
     · iexact Htt

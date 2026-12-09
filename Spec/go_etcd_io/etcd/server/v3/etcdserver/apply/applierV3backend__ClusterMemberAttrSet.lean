@@ -29,10 +29,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 /-- **`a.ClusterMemberAttrSet(r, shouldApplyV3)`** of a member of the rest state's `mem` (the cluster's `UpdateAttributes` panics on an id neither a member nor removed; the cluster-rows stage, 2026-11-02): the cluster's `UpdateAttributes` with the member's name and client URLs (a critical section, or none). (T10 step 2) Its no-lock
 outcome's fact: the rest state unchanged (`mPostV`'s `φ`). -/
 abbrev apply.applierV3backend.ClusterMemberAttrSet.spec : Prop :=
-  ∀ (E : AEnv GF) (p r : Loc) (v3 : Bool) (log : mvcc.Log) (Pre Q Post : IProp GF)
+  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (p r : Loc) (v3 : Bool) (log : mvcc.Log) (Pre Q Post : IProp GF)
     (mm : MemberAttrModel) (rs : apply.RestM)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.backendIs E p ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.backendIs E Ch p ∗
       apply.memberAttrSetIs r mm ∗ ⌜(rs.mem.lookup mm.memberID).isSome = true⌝ ∗
       apply.mPreV v3 E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post ∗
       E.RO rs }}

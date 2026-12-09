@@ -131,6 +131,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The member's data directory `dd` in state `ds`, held per `κ`** (DRAFT, §2.1's cases over today's pieces):
 - `solo, fresh ctxs`: `specGAtA`'s `Hwdf` less its WAL-directory tie (in `MemberDir.cfgOk`), `Hnboot` (raft's sealed
@@ -206,6 +207,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 namespace MemberDir
 
@@ -277,7 +279,9 @@ def kvFresh (γr : ReadNames) (E₀ : apply.AEnv GF) : IProp GF :=
 def kvMember (ρ : ReqNames) (E₀ : apply.AEnv GF) : IProp GF :=
   iprop(⌜ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧ ρ.rd.kv.log0 = [[], []] ∧
       E₀.Nx = srvApi.kvNx ρ.rd⌝ ∗
-    kvInv ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀)
+    kvInv ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀ ∗
+    -- (d6 round (B) B2) the server's late slot, fresh (`srvLateFresh`)
+    srvLateFresh ρ)
 
 /-! The lessor's name (§2.5) and the auth names (§2.6) are their owners' sealed `lease.lessorFresh` and
 `auth.namesFresh` (M1, `LessorFresh.lean`, `NamesFresh.lean`). -/

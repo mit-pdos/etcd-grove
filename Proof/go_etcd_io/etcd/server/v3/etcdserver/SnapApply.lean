@@ -34,6 +34,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The apply thread certifies a longer committed log at once** (D22 receiver epochs, S8d, W4):
 from its KV ghost state at the raft log `A` and the KV log `l`, a committed raft log `A'` extending
@@ -121,12 +122,12 @@ thread's half of `s.be` and quarter of the ghost variable at `d'`. (2026-12-05, 
 open share swaps with them: the new backend's in (one of its pool's), the old one's out (for its `Close`), with the
 live flag that refutes the old share's closed case, given back. -/
 theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBReal) :
-    srvWTPool E γp ⊢ bemuP s E.γbe E.γlv 1 -∗ srvBeOwnLent s E -∗ srvBeRO d' -∗ srvWTStockInv γp.cnt d' -∗
+    srvWTPool E γp ⊢ bemuP s E.γbe E.γlv 1 -∗ srvBeOwnLent s E lw -∗ srvBeRO d' -∗ srvWTStockInv γp.cnt d' -∗
       apply.bkRT d' -∗ backend.bOpen d'.γB backend.rdOpen -∗ £ 1 -∗
       |={⊤}=> ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeAddr s ↦ srvBeIface d.be ∗
         (∃ d2 : mvcc.KBReal, ⌜bkKey d2 = bkKey d⌝ ∗ apply.bkRT d2) ∗ apply.bkRT d ∗ srvBeRO d ∗
         backend.bkRPool d.γB d.P d.be ∗ backend.bOpen d.γB backend.rdOpen ∗
-        dghostVar E.γlv (DFrac.own 1) false ∗
+        dghostVar E.γlv (DFrac.own 1) false ∗ lendHalf lw false ∗ unbumpWit lw ∗
         (srvBeAddr s ↦ srvBeIface d'.be -∗ bemuP s E.γbe E.γlv 1 ∗
           srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
           dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d')) := by
@@ -134,7 +135,7 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
   iunfold bemuP at Hbm
   icases Hbm with ⟨%d1, Hbe1, Hg1, -, Hop1⟩
   iunfold srvBeOwnLent at Hbo
-  icases Hbo with ⟨%d, %Hd, Hbe2, Hg2, #Hro, Hpl, Hrtd, Hlv, -⟩
+  icases Hbo with ⟨%d, %Hd, Hbe2, Hg2, #Hro, Hpl, Hrtd, Hlv, -, Hlh, Hub⟩
   icombine Hg1 Hg2 gives %Hag
   obtain ⟨-, Hk1⟩ := Hag
   have hbe : d1.be = d.be := congrArg Prod.snd Hk1
@@ -181,7 +182,7 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
     ileft; iexact Hrt'
   imodintro
   iexists d
-  iframe Hbe Hro Hpl Hop1 Hlv
+  iframe Hbe Hro Hpl Hop1 Hlv Hlh Hub
   isplitr
   · ipureintro; exact Hd
   isplitl [Hrt]

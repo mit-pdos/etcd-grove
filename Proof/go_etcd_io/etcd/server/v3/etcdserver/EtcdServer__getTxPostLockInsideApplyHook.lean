@@ -23,16 +23,17 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.cindex go_
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
     (hA : consistentIndex.ConsistentApplyingIndex.spec (GF := GF) (hG := hG))
     (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := GF) (hG := hG))
     (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG)) :
     EtcdServer.getTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG) := by
-  intro s γ ci cl TM
+  intro s γ ci cl TM γr γw
   wp_start as #Hsrv
   wp_alloc_auto
   wp_pures
@@ -44,7 +45,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
   · ipureintro; simp [func.nil]
   iunfold hookSpec
   iintro %st %i %t %rt %b
-  wp_start as ⟨HL, Hst, Happ, Hrt, Hbe, %Hpre, #HP⟩
+  wp_start as ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #HP⟩
   obtain ⟨hp, hi, hlt, hce, hld⟩ := Hpre
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
   · iPkgInit
@@ -56,8 +57,9 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
   -- the batch lock's token, which the load's unlocked reads hold (`applyMeta`)
   iunfold batchLockInv at HL
   icases HL with ⟨%mm, Hmt, HTM, Htok, #Hreg⟩
-  wp_apply_core (wp_ci_unsafeGet (Rw := TRow.triv) hU (srvCIP cl γ.reg γ.dn) γ ci b rt st hp)
-      $$ [Hst Hbe Hrt Htok] [HΦ Hmt HTM Happ applyingIdx applyingTerm]
+  wp_apply_core (wp_ci_unsafeGet (Rw := TRow.triv) hU (srvCIP cl γ.reg γ.dn) γ ci b rt st hp (srvLink γr γw)
+      (lkMoveK_srvLink γ γr γw))
+      $$ [Hst Hbe Hrt Htok] [HΦ Hmt HTM Happ Hlh applyingIdx applyingTerm]
   · iframe Hcipkg Hci Hinv Hst Hbe Hrt Htok
     -- (keepfix, route (i)) the state is loaded: no load of a non-zero index
     ileft; ipureintro; exact stLoaded_self_k0 γ st hld
@@ -68,14 +70,15 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
   · have hlst : (stLoaded γ st).pending = false ∧ i = (stLoaded γ st).p + 1 := by
       unfold stLoaded; split <;> exact ⟨hp, hi⟩
     wp_apply_core (wp_ci_hookSet (Rw := TRow.triv) hS (srvCIP cl γ.reg γ.dn) γ ci (stLoaded γ st) i t rt hlst.1
-        hlst.2 (by unfold stLoaded; split <;> exact hlt)) $$ [Hst Htok Hrt] [HΦ Hmt HTM Happ Hbe]
-    · iframe Hcipkg Hci Hinv Hst Htok Hrt
+        hlst.2 (by unfold stLoaded; split <;> exact hlt) (srvLink γr γw) (lendHalf γw false)
+        (lkStepR_srvLink_hook γ γr γw (stLoaded γ st) i)) $$ [Hst Htok Hrt Hlh] [HΦ Hmt HTM Happ Hbe]
+    · iframe Hcipkg Hci Hinv Hst Htok Hrt Hlh
       -- (keepfix (c)) the applying triple's predicate, the caller's
       iright; imodintro; iapply (srvCIP_of_triple0 cl γ.reg γ.dn i t rt); iexact HP
-    iintro Hst Hrt
+    iintro Hst Hrt Hlh
     (try wp_auto)
     iapply HΦ
-    iframe Happ Hbe Hrt
+    iframe Happ Hbe Hrt Hlh
     isplitl [Hmt HTM]
     · iunfold hookDone; iexists mm; iframe; iexact Hreg
     have hw : { stLoaded γ st with k := i, pending := true } = { st with k := i, pending := true } := by

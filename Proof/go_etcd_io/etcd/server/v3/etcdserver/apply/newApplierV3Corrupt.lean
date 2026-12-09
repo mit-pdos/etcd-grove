@@ -55,7 +55,7 @@ theorem apply.newApplierV3Corrupt.wp_proof
   iapply HΦ
   isplitr
   · iunfold apply.corruptIs; iexact applierV3
-  iintro !> %E %c #Hbase
+  iintro !> %E %Ch %c #Hbase
   ihave #Hb := Hbase
   iunfold apply.applierSpec at Hb
   icases Hb with ⟨%bi, %Hbi, #Ht⟩
@@ -74,7 +74,7 @@ theorem apply.newApplierV3Corrupt.wp_proof
     iintro %r %rq %o %log %F %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hPut E c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hPut E Ch c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iunfold apply.corruptIs
     iframe #
@@ -84,7 +84,7 @@ theorem apply.newApplierV3Corrupt.wp_proof
     iintro %r %rq %o %log %F %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hDel E c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hDel E Ch c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iunfold apply.corruptIs
     iframe #
@@ -104,7 +104,7 @@ theorem apply.newApplierV3Corrupt.wp_proof
     iintro %r %skip %rq %t %log %F %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hTxn E c (.ok bi) p r skip rq t log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hTxn E Ch c (.ok bi) p r skip rq t log F Pre Q Post info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iunfold apply.corruptIs
     iframe #
@@ -114,7 +114,7 @@ theorem apply.newApplierV3Corrupt.wp_proof
     iintro %r %rq %id %log %T %rs %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
-    iapply (hRev E c (.ok bi) p r rq id log T rs Pre Q Post info) $$ [Hpre Htt]
+    iapply (hRev E Ch c (.ok bi) p r rq id log T rs Pre Q Post info) $$ [Hpre Htt]
     · iframe Hpre Htt
       iunfold apply.corruptIs
       iframe #

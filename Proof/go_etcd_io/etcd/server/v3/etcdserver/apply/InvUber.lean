@@ -4,12 +4,12 @@ the shared vocabulary of their specs. Lean-first (no Rocq counterpart); plan: `n
 "The server's apply" (unit 2).
 
 **The uber-applier** (`*uberApplier` `p`): its fields `lg`, `alarmStore`, `warningApplyDuration`
-and `applyV3base` are written once by `NewUberApplier` (`uberIs E p opts`, persistent: the
-options' contracts `backendOptsOk E opts` and the base chain's applier `applierSpec E baseChain`);
-its `applyV3` is the apply thread's (`uberOwn E p c`: the field and `applierSpec E c`), which
+and `applyV3base` are written once by `NewUberApplier` (`uberIs E Ch p opts`, persistent: the
+options' contracts `backendOptsOk E Ch opts` and the base chain's applier `applierSpec E Ch baseChain`);
+its `applyV3` is the apply thread's (`uberOwn E Ch p c`: the field and `applierSpec E Ch c`), which
 `restoreAlarms` rewrites with the chain the alarms ask for (`alarmChain on ns cr`, for whatever the
-alarm store answers). `applierFor ua E` is the persistent part at the `UberApplier` interface
-value `ua`; `applyKV E ua x` the apply thread's part with its KV resources (`kvOwn E x.log`), at
+alarm store answers). `applierFor ua E Ch` is the persistent part at the `UberApplier` interface
+value `ua`; `applyKV E Ch ua x` the apply thread's part with its KV resources (`kvOwn E x.log`), at
 `x : ApplyKV` (the committed log and the current chain).
 
 **What `dispatch` does with a request** (`dispatchStep c rq v3 log o`, by `dispatchKind rq`): the
@@ -220,66 +220,66 @@ instance applyAuthRes_persistent (M : auth.AuthMode) (c : Chain) (rq : IRRModel)
 `applierSpec` at `E` with any lease window `w` in place of `E.win`. The uber-applier's facts
 (`baseAuth`, `uberIs`, `uberOwn`) hold this, so that the server's apply thread can move its
 applier state between windows (F4: one window per entry) without re-deriving them: they read
-`E.win` nowhere else. `applierSpecW_at` gives `applierSpec E c a` back. -/
-def applierSpecW (E : AEnv GF) (c : Chain) (a : GoInterface) : IProp GF :=
-  iprop(□ ∀ w : Option lease.LWin, applierSpec { E with win := w } c a)
+`E.win` nowhere else. `applierSpecW_at` gives `applierSpec E Ch c a` back. -/
+def applierSpecW (E : AEnv GF) (Ch : apply.KChan GF) (c : Chain) (a : GoInterface) : IProp GF :=
+  iprop(□ ∀ w : Option lease.LWin, applierSpec { E with win := w } Ch c a)
 
-instance applierSpecW_persistent (E : AEnv GF) (c : Chain) (a : GoInterface) :
-    Persistent (applierSpecW E c a) := by
+instance applierSpecW_persistent (E : AEnv GF) (Ch : apply.KChan GF) (c : Chain) (a : GoInterface) :
+    Persistent (applierSpecW E Ch c a) := by
   unfold applierSpecW; infer_instance
 
-theorem applierSpecW_at (E : AEnv GF) (c : Chain) (a : GoInterface) :
-    applierSpecW E c a ⊢ applierSpec E c a := by
+theorem applierSpecW_at (E : AEnv GF) {Ch : apply.KChan GF} (c : Chain) (a : GoInterface) :
+    applierSpecW E Ch c a ⊢ applierSpec E Ch c a := by
   iintro #H
   iunfold applierSpecW at H
   ihave H' := H $$ %E.win
   iexact H'
 
 /-- `applierSpecW` does not read `E.win`. -/
-theorem applierSpecW_win (E : AEnv GF) (w : Option lease.LWin) (c : Chain) (a : GoInterface) :
-    applierSpecW { E with win := w } c a ⊣⊢ applierSpecW E c a := .rfl
+theorem applierSpecW_win (E : AEnv GF) {Ch : apply.KChan GF} (w : Option lease.LWin) (c : Chain) (a : GoInterface) :
+    applierSpecW { E with win := w } Ch c a ⊣⊢ applierSpecW E Ch c a := .rfl
 
 /-- `applierSpec` at equal chains (to move between `E.authOn` and `{ E with win := w }.authOn`, which the proof
 mode does not unify). -/
-theorem applierSpec_congr {E : AEnv GF} {c c' : Chain} (a : GoInterface) (h : c = c') :
-    applierSpec E c a ⊢ applierSpec E c' a := by
+theorem applierSpec_congr {E : AEnv GF} {Ch : apply.KChan GF} {c c' : Chain} (a : GoInterface) (h : c = c') :
+    applierSpec E Ch c a ⊢ applierSpec E Ch c' a := by
   subst h; exact .rfl
 
 /-- `backendOptsOk` does not read `E.win`. -/
-theorem backendOptsOk_win (E : AEnv GF) (w : Option lease.LWin) (opts : ApplierOptions) :
-    backendOptsOk E opts ⊢ backendOptsOk { E with win := w } opts := .rfl
+theorem backendOptsOk_win (E : AEnv GF) {Ch : apply.KChan GF} (w : Option lease.LWin) (opts : ApplierOptions) :
+    backendOptsOk E Ch opts ⊢ backendOptsOk { E with win := w } Ch opts := .rfl
 
 /-- **The base applier `a`'s auth layer** (the auth plan's E3k, 2026-10-27; persistent): an
 `*authApplierV3` `pa` (`authIs`) over an applier of the quota-over-backend chain, its `as` and
 `lessor` fields the options' auth store and lessor: what its KV triples at the latest state
 (`applierKVL_auth`, E2y) are built from (`uberKVL_of_base`). -/
-def baseAuth (E : AEnv GF) (opts : ApplierOptions) (a : GoInterface) : IProp GF :=
+def baseAuth (E : AEnv GF) (Ch : apply.KChan GF) (opts : ApplierOptions) (a : GoInterface) : IProp GF :=
   iprop(∃ (pa : Loc) (inner : GoInterface),
     ⌜a = interface.mkOk (go.GoType.PointerType authApplierV3.ty) #pa⌝ ∗ authIs E pa inner ∗
-    applierSpecW E (.quota .backend) inner ∗
+    applierSpecW E Ch (.quota .backend) inner ∗
     structFieldRef authApplierV3 go!"as" pa ↦□ opts.AuthStore' ∗
     structFieldRef authApplierV3 go!"lessor" pa ↦□ opts.Lessor')
 
-instance baseAuth_persistent (E : AEnv GF) (opts : ApplierOptions) (a : GoInterface) :
-    Persistent (baseAuth E opts a) := by
+instance baseAuth_persistent (E : AEnv GF) (Ch : apply.KChan GF) (opts : ApplierOptions) (a : GoInterface) :
+    Persistent (baseAuth E Ch opts a) := by
   unfold baseAuth; infer_instance
 
 /-- **The `*uberApplier` `p`, persistently**: the fields `NewUberApplier` wrote from the options
 `opts` (whose contracts hold in `E`), the base chain's applier (`newApplierV3`'s). -/
-def uberIs (E : AEnv GF) (p : Loc) (opts : ApplierOptions) : IProp GF :=
-  iprop(⌜p ≠ null⌝ ∗ backendOptsOk E opts ∗
+def uberIs (E : AEnv GF) (Ch : apply.KChan GF) (p : Loc) (opts : ApplierOptions) : IProp GF :=
+  iprop(⌜p ≠ null⌝ ∗ backendOptsOk E Ch opts ∗
     structFieldRef uberApplier go!"lg" p ↦□ opts.Logger' ∗
     structFieldRef uberApplier go!"alarmStore" p ↦□ opts.AlarmStore' ∗
     structFieldRef uberApplier go!"warningApplyDuration" p ↦□ opts.WarningApplyDuration' ∗
     ∃ base : GoInterface, structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
-      applierSpecW E (baseChain E.authOn) base ∗
+      applierSpecW E Ch (baseChain E.authOn) base ∗
       -- (the auth plan's E2m) its shape, for its admin triples (`applierAdmin_baseX`)
       baseShape opts base ∗
       -- (the auth plan's E3k) its auth layer, for its KV triples at the latest state
-      baseAuth E opts base)
+      baseAuth E Ch opts base)
 
-instance uberIs_persistent (E : AEnv GF) (p : Loc) (opts : ApplierOptions) :
-    Persistent (uberIs E p opts) := by
+instance uberIs_persistent (E : AEnv GF) (Ch : apply.KChan GF) (p : Loc) (opts : ApplierOptions) :
+    Persistent (uberIs E Ch p opts) := by
   unfold uberIs; infer_instance
 
 /-- **The current applier's shape** (the auth plan's E2o, 2026-10-26; persistent): the chain
@@ -297,27 +297,27 @@ instance uberShape_persistent (E : AEnv GF) (p : Loc) (c : Chain) (a : GoInterfa
 
 /-- **The uber-applier `p`'s current applier**, the apply thread's: its `applyV3` field, an
 applier of the chain `c`, with its shape (`uberShape`). -/
-def uberOwn (E : AEnv GF) (p : Loc) (c : Chain) : IProp GF :=
-  iprop(∃ a : GoInterface, structFieldRef uberApplier go!"applyV3" p ↦ a ∗ applierSpecW E c a ∗
+def uberOwn (E : AEnv GF) (Ch : apply.KChan GF) (p : Loc) (c : Chain) : IProp GF :=
+  iprop(∃ a : GoInterface, structFieldRef uberApplier go!"applyV3" p ↦ a ∗ applierSpecW E Ch c a ∗
     ⌜c.authOn = E.authOn⌝ ∗ uberShape E p c a)
 
 /-- **The `UberApplier` `ua`** (`apply.Apply`'s, the server's `uberApply`): an `*uberApplier`
 in the environment `E` (persistent). The server's contract for its applier (`InvApplier.lean`),
 whose batch lock's invariant and hook are `E.P` and `E.f`. -/
-def applierFor (ua : GoInterface) (E : AEnv GF) : IProp GF :=
+def applierFor (ua : GoInterface) (E : AEnv GF) (Ch : apply.KChan GF) : IProp GF :=
   iprop(∃ (p : Loc) (opts : ApplierOptions),
-    ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗ uberIs E p opts)
+    ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗ uberIs E Ch p opts)
 
-instance applierFor_persistent (ua : GoInterface) (E : AEnv GF) :
-    Persistent (applierFor ua E) := by
+instance applierFor_persistent (ua : GoInterface) (E : AEnv GF) (Ch : apply.KChan GF) :
+    Persistent (applierFor ua E Ch) := by
   unfold applierFor; infer_instance
 
 /-- **The apply thread's applier state** at `x`: the `UberApplier` `ua`'s current chain
 `x.chain`, the KV resources at the committed log `x.log`, and the compaction resources at
 `x.crev` (`cmpOwn`; M2's apply side, A1). -/
-def applyKV (E : AEnv GF) (ua : GoInterface) (x : ApplyKV) : IProp GF :=
+def applyKV (E : AEnv GF) (Ch : apply.KChan GF) (ua : GoInterface) (x : ApplyKV) : IProp GF :=
   iprop(∃ p : Loc, ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗
-    uberOwn E p x.chain ∗ kvOwn E x.log ∗ cmpOwn E x.crev)
+    uberOwn E Ch p x.chain ∗ kvOwn E x.log ∗ cmpOwn E x.crev)
 
 /-! ## The results -/
 

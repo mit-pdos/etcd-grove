@@ -365,6 +365,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **A member returned by `Members()`, its URLs the directory's** (D21 M2, 2026-10-19): owned
 (`membership.memberIs`'s fields), with id `id`, its peer URLs `dir id`. -/
@@ -445,6 +446,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- (R2b-3d stage 5c) **The transport's stop right, from the apply thread's resources** (at the
 shutdown: the rest is dropped). -/
@@ -515,12 +517,12 @@ lent** (2026-11-02, the backend-auth-split stage: for `applyConfChange`, which t
 thread's own of the tie's backend `d`, in `srvBeOwn`; until then mvcc's `storeRT`, in the sole
 writer's `writerOwn`.) -/
 theorem srvApplyKV_ua_rt_pool (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV) :
-    srvApplyKV (GF := GF) s E γw x ⊢ ∃ (ua : GoInterface) (d : mvcc.KBReal),
+    srvApplyKV (GF := GF) s E γw γA lw x ⊢ ∃ (ua : GoInterface) (d : mvcc.KBReal),
       ⌜E.BkTie = srvBkTie d⌝ ∗
-      srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E ∗ apply.bkRT d ∗
+      srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗ apply.bkRT d ∗
       backend.bkRPool d.γB d.P d.be ∗ srvBeRO d ∗
       (srvUberApplyAddr s ↦ ua -∗ apply.bkRT d -∗ backend.bkRPool d.γB d.P d.be -∗
-        srvApplyKV s E γw x) := by
+        srvApplyKV s E γw γA lw x) := by
   iintro H
   iunfold srvApplyKV at H
   icases H with ⟨%ua, Hua, #Hap, Hkv, Hbo, Hrest⟩
@@ -550,7 +552,7 @@ member writes, whose restated contracts take it in place of `mvcc.hookOk`): the 
 `hookIs` of the tie's backend (`kvBk`), kept. -/
 theorem applyKV_hookRO (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV)
     (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d) :
-    apply.applyKV (GF := GF) E ua x ⊢ apply.applyKV E ua x ∗ backend.plHookRO d.γB E.f := by
+    apply.applyKV (GF := GF) E Ch ua x ⊢ apply.applyKV E Ch ua x ∗ backend.plHookRO d.γB E.f := by
   iintro Hkv
   iunfold apply.applyKV at Hkv
   icases Hkv with ⟨%p, %Hpe, Huo, Hko, Hcmp⟩
@@ -579,7 +581,7 @@ theorem applyKV_hookRO (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV
 /-- The frozen hook (`applyKV_hookRO`) at the apply thread's window. -/
 theorem srvApplyKVW_hookRO (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV)
     (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d) :
-    srvApplyKVW (GF := GF) E ua x ⊢ srvApplyKVW E ua x ∗ backend.plHookRO d.γB E.f := by
+    srvApplyKVW (GF := GF) E Ch ua x ⊢ srvApplyKVW E Ch ua x ∗ backend.plHookRO d.γB E.f := by
   iintro H
   iunfold srvApplyKVW at H
   icases H with ⟨%wn, %Hwn, H⟩
@@ -593,7 +595,7 @@ theorem srvApplyKVW_hookRO (E : apply.AEnv GF) (ua : GoInterface) (x : apply.App
 /-- The frozen hook (`applyKV_hookRO`), from the apply thread's applier state. -/
 theorem srvApplyKV_hookRO (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d) :
-    srvApplyKV (GF := GF) s E γw x ⊢ srvApplyKV s E γw x ∗ backend.plHookRO d.γB E.f := by
+    srvApplyKV (GF := GF) s E γw γA lw x ⊢ srvApplyKV s E γw γA lw x ∗ backend.plHookRO d.γB E.f := by
   iintro H
   iunfold srvApplyKV at H
   icases H with ⟨%ua, Hua, #Hap, Hkv, Hrest⟩
@@ -612,10 +614,10 @@ theorem srvApplyKV_hookRO (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply
 /-- **The uber-applier and the apply thread's reader token, lent** (for a normal entry's `Apply`,
 which takes the token in `kvOwnPre` and gives it back as `apply.bkRTOf E`, `bkRTOf_srv`). -/
 theorem srvApplyKV_ua_rt (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV) :
-    srvApplyKV (GF := GF) s E γw x ⊢ ∃ (ua : GoInterface) (d : mvcc.KBReal),
+    srvApplyKV (GF := GF) s E γw γA lw x ⊢ ∃ (ua : GoInterface) (d : mvcc.KBReal),
       ⌜E.BkTie = srvBkTie d⌝ ∗
-      srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E ∗ apply.bkRT d ∗
-      (srvUberApplyAddr s ↦ ua -∗ apply.bkRT d -∗ srvApplyKV s E γw x) := by
+      srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗ apply.bkRT d ∗
+      (srvUberApplyAddr s ↦ ua -∗ apply.bkRT d -∗ srvApplyKV s E γw γA lw x) := by
   iintro H
   icases srvApplyKV_ua_rt_pool s E γw x $$ H with ⟨%ua, %d, %Hd, Hua, #Hap, Hrt, Hpl, -, Hk⟩
   iexists ua, d

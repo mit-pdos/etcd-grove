@@ -39,7 +39,7 @@ theorem apply.applierV3backend.Txn.wp_proof
     (hTODO : context.TODO.spec (GF := GF) (hG := hG))
     (hTxn : txn.Txn.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.Txn.spec (GF := GF) (hG := hG) := by
-  intro E p r skip rq t log F Pre Q Post info
+  intro E Ch p r skip rq t log F Pre Q Post info
   wp_start as ⟨#Hb, Hpre, #HF, Htt⟩
   iunfold apply.applyTok at Htt
   icases Htt with Hmr
@@ -80,8 +80,9 @@ theorem apply.applierV3backend.Txn.wp_proof
     dsimp only
     iframe Hw
     ipureintro; rfl
-  -- ((S)) the hook for txn's `csA`; the closing wand runs on the commit's result, with `Post` in `Qw`
-  iunfold srvApi.csContractA at Hcs
+  -- ((S)) the hook for txn's `csA`; the closing wand runs on the commit's result, with `Post` in `Qw`; (d6 round (B)
+  -- B1) the KV writer's close: the channel's input to the end builder, its output and the outcome (α) back
+  iunfold apply.csContractK at Hcs
   icases Hcs with ⟨HPre, Htr, Hupd⟩
   -- the write updates, given once the checks passed
   ihave Hwand : iprop(if txn.txnReadonly t then iprop(True) else
@@ -107,22 +108,32 @@ theorem apply.applierV3backend.Txn.wp_proof
       · rw [← txn.pendItems_commitLog]; simp only [srvApi.stAt] at *; iexact Hwit
       iapply apply.commitAU_of_auEnd
       iunfold apply.certPreT at Hcp
+      have hstepT : apply.chainStep apply.backendStep .backend rq log (apply.Outcome.applied (mvcc.commitLog log
+          (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.1) false) := by
+        simp only [apply.chainStep]; unfold apply.backendStep; rw [hk]
+        exact ⟨t, ht, Or.inr ⟨rfl, fun h => (by rw [hro] at h; cases h), hig.1⟩⟩
       ihave Hnx := Hcp $$ %(apply.Outcome.applied (mvcc.commitLog log
           (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.1) false) %(by
-        refine ⟨?_, ?_⟩
-        · simp only [apply.chainStep]; unfold apply.backendStep; rw [hk]
-          exact ⟨t, ht, Or.inr ⟨rfl, fun h => (by rw [hro] at h; cases h), hig.1⟩⟩
-        · simp only [apply.leaseExactL, hk]
-          intro t' ht'; rw [ht] at ht'; cases ht'
-          exact ⟨fun _ => hig.2, fun _ h => by cases h⟩)
+        refine ⟨hstepT, ?_⟩
+        simp only [apply.leaseExactL, hk]
+        intro t' ht'; rw [ht] at ht'; cases ht'
+        exact ⟨fun _ => hig.2, fun _ h => by cases h⟩)
       simp only [apply.Outcome.logAfter]
       icases Hnx with ⟨Hnx, HnxT⟩
-      ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx [HnxT]
+      icases Hupd $$ HQ with ⟨%x, Hx, Hcl⟩
+      ihave He := HauE $$ %log %c %_ %E.win %x Hw HWt Hx Hnx [HnxT]
         %(fun _ => apply.txnWinTgt E.win rq t log L Hwt ht hk hro hig) Hwit'
       · iintro -; iexact HnxT
       iapply srvApi.auEnd_wand $$ He
-      iintro HY
-      imod Hupd $$ HQ with ⟨HP, HPost⟩
+      iintro ⟨Hw, HWt, Ho⟩
+      ihave HY : iprop(srvApi.wStQ E.γs E.stq (mvcc.commitLog log (txn.txnChs log t)) c ∗ E.Wt E.win) $$ [Hw HWt]
+      · iframe Hw HWt
+      imod Hcl $$ [Ho] with ⟨HP, HPost⟩
+      · iright; iexists (txn.txnChs log t); iframe Ho; ipureintro
+        refine ⟨_, hstepT, trivial, fun _ => ?_, rfl⟩
+        simp only [apply.leaseExactL, hk]
+        intro t' ht'; rw [ht] at ht'; cases ht'
+        exact ⟨fun _ => hig.2, fun _ h => by cases h⟩
       imodintro
       isplitl [HP]
       · iexact HP
