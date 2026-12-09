@@ -540,10 +540,15 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
     `walFresh_pend` (the lifecycle to `.pending`), kept by the birth (it coexists with `walBornG`). `compWalLifeU` holds
     `compPendK γpn k`; `walPendG_noPend`, `compWalLifeU_pend` refute the pair; `compWalLife_mark` reads
     `walBornG γbn ∨ walPendG γpn` off a pending or born store, `compSrvBorn.law`'s premise.
-  - **(B3) The lent history's custody** (H7-walarm, 2026-12-09): `compSrvCrash.law`/`compSrvBorn.law`'s arm (ii) with the
-    WAL open carries `walHistH h Hs true`, the history `walStoreR_handle` lent to the code at `wal.Open`. At
-    `newRaftNode` the transition (ii) → (i) moves it into `rnDurInvK` (inside `srvDurKeep`), never into both; proving-2's
-    write right `SW'` surrenders it there.
+  - **(B3, P-C5) The lent history's custody** (H7-walarm, 2026-12-09): `compSrvCrash.law`/`compSrvBorn.law`'s arm (ii)
+    with the WAL open carries `∃ Hs m0, walHistH h Hs true ∗ walSyncedLb h.dir h.γ.inc m0 ∗ ⌜walOkFrom m0 Hs⌝` (the pure
+    tie: a crash keeps a prefix at least the synced mark, and the born arm rebuilds from its read facts). Producers:
+    `bootRestartG.lens_storeR`'s `walRestartPostH` (`Hs := walRestartHist o.Hs`, `m0 := |o.Hs|`) and the fresh
+    `wal.Create` path. At `newRaftNode` the transition (ii) → (i) moves it into `rnDurInvK` (inside `srvDurKeep`), never
+    into both; proving-2's write right `SW'` surrenders it there.
+  - **(B4) Arm (ii)'s raft state is the closed WAL's** (H7-walarm, 2026-12-09): arm (ii) carries
+    `⌜∀ σ0, walRead n.o.Hs = some σ0 → StorageHoldsHF S σ0⌝` (no new `CompRN` field), under the discharge's named
+    premises `ForceNewCluster' = false` and backend-not-ahead; the Go citations are in `compSrvCrash.law`'s docstring.
   - Ruling (A), **applied by H7-walarm** (2026-12-09; proving-2 rebases onto it):
     - `walBootR.law`'s pre also takes `walCrashTok a.W` and `walAreaInv a`; its post gains `walAreaInv a`.
       The proof passes the token to `walStoreR_alloc`, which keeps it in the closed arm `walClosedK`.
