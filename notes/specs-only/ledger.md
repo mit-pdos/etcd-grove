@@ -26857,7 +26857,8 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `time.Duration.Seconds.spec` and `ieee754.float64Trunc_ceil_seconds` (`Perennial/Golang/Theory/FloatRound.lean:603`).
 - **Change (before → after).**
   - `leaseTTLsGeReq T f`: `∀ p ∈ T, sint.Z p.2 ≤ sint.Z (f p.1)` → `∀ p ∈ T, sint.Z p.2 ≤ sint.Z (f p.1) ∧ sint.Z (f p.1) ≤
-    maxLeaseTTL` (the name kept, one definition; `maxLeaseTTL` moved above it in the file, unchanged).
+    maxLeaseTTL` (the name kept, one definition; `maxLeaseTTL` moved, unchanged, to `apply/RestLease.lean`, below
+    `apply.grantTTLOk` and `isApplyLessor`, which `KVModelDefs` imports).
   - `apply.grantTTLOk rq t`: `∀ g, rq.leaseGrant = some g → sint.Z g.ttl ≤ sint.Z t` → `… → sint.Z g.ttl ≤ sint.Z t ∧ sint.Z t
     ≤ max (sint.Z g.ttl) maxLeaseTTL` (relative, so a rejected grant's `t = g.ttl` meets it; an applied grant has `g.ttl ≤
     maxLeaseTTL`, `leaseGrantOk`, so `t ≤ maxLeaseTTL`). `grantTTLOk_of` takes the upper bound too.
@@ -26878,5 +26879,7 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     `EtcdServer__applySnapshot.lean` and `NewServerR.lean`.
   No axiom text and no `TopLevelRobustness` statement changes. Deep fingerprints expected to move (sizing §4):
   `etcd_dist.Serve_dist`, `etcd_dist.NewPeerHandler_dist`, `EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream`.
+  Built (2026-12-09): those four and a fifth, `bootstrap.wp_proofRestart` (`bootstrapRestartContract → imageRestAt →
+  bkRestAtNAL → leaseTTLsGeReq`), which the sizing did not list.
 - **Decision.** Coordinator-E #84 7553499780: design (a), generalized in place; `B = maxLeaseTTL`; no `KVNames` field, no
   change to `bootCfgOk`.
