@@ -695,6 +695,7 @@ theorem walTornF_holds
     wp_apply (walHaveTornW hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair hRepairH hDrop hUnm hCU
         hIDStrP hStr hU64 hGCh hGTh hSRT cfg a X γw γk γhw γnm γtw bkl) $$ [Hw HF] as %bw %err Hf
     · iframe Hw HF
+      iexact Hlg
     iexfalso
     iexact Hf
 
