@@ -605,3 +605,4 @@ the closed backend and the payload's half are in the store's body, not the clien
   two credits go unused.
 - Tiers: the law's statement names SlotRealize's `slotProtoI`, and the proof uses `idClusterN_sub_robustMask`. So the
   fix to RestartLaws' defs→linking import has to move those (and `walN_sub_robustMask`) into a defs module.
+  (round 4) `compK`, `bootRestartK.law`, `compPK`; `newServerR_of_specCaseComp` **`sorry`** (listed: the port of `member_crash_boot`'s restart-arm glue over `specCaseComp` at `compK`; believable: today's same glue is proved over `hNSC`).
