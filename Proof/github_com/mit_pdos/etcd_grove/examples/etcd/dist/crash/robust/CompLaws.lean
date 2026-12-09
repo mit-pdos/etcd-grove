@@ -4,7 +4,7 @@
 (`CompRealize.lean`'s realization), after `RestartComp.lean`: (2) boot's and (4) newServer's `.image w` arms are its
 `I_comp_boot_image_X`/`I_comp_newServer_image_X` at `compRP` (P-C1: the keep's and code's WAL store over `walRepR`), so
 `I_comp_laws` takes `RestartComp.lean`'s four named restart laws; (2)/(4)'s `.fresh` arms and (3) are `sorry`, and
-(5)'s `.fresh` arm has one `sorry` inside (owners in `SCAFFOLD.md`, "I_comp").
+(5) is proved (owners in `SCAFFOLD.md`, "I_comp").
 
 Defs tier: definitions and laws (no `wp_proof`).
 -/
@@ -436,8 +436,9 @@ theorem dataCarry_gen (L L' : GooseLocalGS etcdDistGF) (c : Perennial.EtcdGrove.
   backend at a `.none` phase, at `blank = false`, to case (A) or (C), `k' = none`; named, at `blank = true`, to case (B),
   `k' = unsaved md'` (`compWalBlank_of_blankA`). The files' arm (a Save written, not synced: torn possible) crosses by
   `memberWal_crashTorn` to the same arm, `k' = unsaved md`, the area's rows in `walAreaTornAK` (area D).
-- **The data.** `dataIdleFresh_crash12` (arms 1-2); its third arm (`member/snap` present: `snapDirRawNA`, D11) is `sorry`
-  (`hData3` below).
+- **The data.** `dataIdleFresh_crash12` (arms 1-2, the data directory's whole call permission kept) and
+  `dataIdleFresh_crash3` (`member/snap` present: the permission to the snapshot directory, the durable spine kept,
+  compLeftRows' (α) right arm).
 - **The rows.** The data directory's path claim and whole call permission come from the new generation's shared mode and
   `memberWal_crashLeftR`'s permissions; the lifecycle half moves `k → k'`; the rest is ghost, carried. -/
 theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
@@ -634,16 +635,55 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   icases Hai with ⟨-, #HshL⟩
   ihave #HshL2 : iprop(Fs.osSharedInv (L := atCtx ⟨fl, lctx, nh, gs, th, cr⟩) N.c.R) $$ []
   · rw [hR]; iexact HshL
-  imod Perennial.EtcdGrove.Robust.dataIdleFresh_crash12 etcdCQ ⟨fl, lctx, nh, gs, th, cr⟩
-      ⟨fl', lctx, nh', gs', th', cr'⟩ (D' ++ []) true V' (WalFs.bootRest V'.now jr) N.c P.cl d.db hV2
-      (by rw [hR]; exact hwf) hJs hDd $$ Hrest HshL2 HJs Hidle
-    with (⟨%D2, Hidle', Hrest⟩ | -)
-  rotate_right
-  · sorry -- hData3: `member/snap` present (the made idle arm, `snapDirRawNA`, D11)
   -- the data directory's rows at the new generation
   imod Fs.osPathS_root (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) R N.c.dd jd (DFrac.own 1) hrd (by simp) $$ Hsh'
     with Hpath
   icases permRest_take (atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) R r N.c.dd jd hRok hrd hne $$ Hperms with ⟨Hcp, -⟩
+  ihave #HshN : iprop(Fs.osSharedInv (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) N.c.R) $$ []
+  · rw [hR]; iexact Hsh'
+  have hsd : config.snapDirOf N.c.dd = joinPath N.c.dd [go!"member", go!"snap"] := by
+    rw [config.snapDirOf_cleanAbs (bootSnap.cleanAbs_of_cleanAbsPath hcl)]
+    simp [Fs.child, joinPath, List.append_assoc]
+  have hfs : ∃ cx, backend.theFs etcdDistGF = some cx := ⟨_, backend.theFs_eq etcdDistGF (ne := etcdFsNoErr)⟩
+  -- the data directory: arms 1-2 keep the whole call permission, arm 3 (the spine durable) gives it to the
+  -- snapshot directory and keeps the spine (compLeftRows' (α))
+  ihave Hdata : iprop(|={⊤}=> ∃ D2 : List Fs.Ino,
+      Perennial.EtcdGrove.Robust.dataIdleFresh ⟨fl', lctx, nh', gs', th', cr'⟩ N.c P.cl d.db ∗
+      Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx ⟨fl, lctx, nh, gs, th, cr⟩)) (Fs.gooseOsGS (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩))
+        (D2 ++ (D' ++ [])) true V' ∗
+      (Fs.osCallPerm (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) (Fs.callKey R N.c.dd) 1 ∨
+        ∃ js : Fs.Ino, osSpineDur (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) jd [go!"member", go!"snap"] js))
+      $$ [Hrest HJs Hidle Hcp]
+  · imod Perennial.EtcdGrove.Robust.dataIdleFresh_crash12 etcdCQ ⟨fl, lctx, nh, gs, th, cr⟩
+        ⟨fl', lctx, nh', gs', th', cr'⟩ (D' ++ []) true V' (WalFs.bootRest V'.now jr) N.c P.cl d.db hV2
+        (by rw [hR]; exact hwf) hJs hDd $$ Hrest HshL2 HJs Hidle
+      with (⟨%D2, Hidle', Hrest⟩ | ⟨Hrest, HJs, %jd2, %js, %hs, %blank, ⟨%hrd2, %hss⟩, #Hsp, Hdbn, Hdbi, Hna⟩)
+    · imodintro
+      iexists D2
+      iframe Hidle' Hrest
+      ileft; iexact Hcp
+    have hrd2' := hrd2
+    rw [hR] at hrd2'
+    have ejd : jd = jd2 := (congrArg Prod.snd (FromMathlib.inj_on_of_nodup_map hRok.1 hrd2' hrd rfl)).symm
+    subst ejd
+    have hkey : Fs.callKey N.c.R (config.snapDirOf N.c.dd) = Fs.callKey R N.c.dd := by
+      rw [hsd, hR]; exact Fs.callKey_joinPath hRok hrd _
+    ihave Hown : Perennial.EtcdGrove.Robust.dataSnapOwnJ ⟨fl', lctx, nh', gs', th', cr'⟩ N.c $$ [Hcp]
+    · iunfold Perennial.EtcdGrove.Robust.dataSnapOwnJ
+      iframe Hos
+      rw [hkey]; iexact Hcp
+    have hJs3 : ∀ jm J, V'.now.entry jd go!"member" = some (.dir jm) → V'.now.entry jm go!"snap" = some (.dir J) →
+        jd ∈ WalFs.bootRest V'.now jr ∧ jm ∈ WalFs.bootRest V'.now jr ∧ J ∈ WalFs.bootRest V'.now jr :=
+      fun jm J h1 h2 => crashK.spine_bootRest hwf hr hrd hjne h1 h2
+    imod Perennial.EtcdGrove.Robust.dataIdleFresh_crash3 etcdCQ ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ (D' ++ []) true V'
+        (WalFs.bootRest V'.now jr) N.c P.cl d.db jd js hs blank hrd2 hss hfs hV2 (by rw [hR]; exact hwf) hJs3 hsd hfit
+        (hDd jd hrd2) $$ Hrest HshL2 HshN HJs Hown Hsp Hdbn Hdbi Hna
+      with ⟨%D3, Hidle', #Hsp', Hrest⟩
+    imodintro
+    iexists D3
+    iframe Hidle' Hrest
+    iright; iexists js; iexact Hsp'
+  imod Hdata with ⟨%D2, Hidle', Hrest, Hperm⟩
   -- the lifecycle half to `k'`
   iunfold Perennial.EtcdGrove.Robust.walFresh at Hf1 Hf2
   imod dghostVar_update_halves (Perennial.EtcdGrove.Robust.WalPhase.fresh k') N.γwf _ _ $$ Hf1 Hf2 with ⟨Hf1, Hf2⟩
@@ -682,13 +722,13 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
     isplitl [Hak']; · iexact Hak'
     iexists jd
     iframe Hpath
-    ileft; iexact Hcp
+    iexact Hperm
   iexact Hpr
 
 /-- **(5) restCrash** (H7-restcrash): the law's one credit strips the later (`lc_fupd_elim_later`); then, by the
 abstract state's case, the `.image ws` arm is `I_comp_restCrash_image` (proved, credit-free, over `compWalA_crash.law`
 and the receipt bound, as `I_comp_crash`); the `.fresh` arm is `I_comp_restCrash_fresh` (through `memberWal_crashLeftR`
-or, torn, `memberWal_crashTorn`, to `compLeftRows`; one `sorry` inside it, `hData3`). It keeps the disk's `compGeo` (the area at new names
+or, torn, `memberWal_crashTorn`, to `compLeftRows`; the data by `dataIdleFresh_crash12`/`_crash3`). It keeps the disk's `compGeo` (the area at new names
 `{a with W := W'}`, the data names unchanged). -/
 theorem I_comp_restCrash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
     (hWA : compWalA_crash.law P) (hRB : receiptBound etcdDistGF ≤ 2 ^ 62) :
