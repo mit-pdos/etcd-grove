@@ -1177,6 +1177,67 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
 
 end iris
 
+/-! ### `Promote`'s epoch start, recorded by its first loop (#90 r18) -/
+
+section promoteStart
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+
+/-- **`Promote`'s epoch `ε` started** (#90 r18; persistent), by its first loop's first refresh, at the reading `s`
+(`epochStart`, with the handover bound `D`): a reading of this boot, real time past it, at or before the clock bound
+`m`, and, under S3, at least 1 (the second loop's `pileRange`). -/
+def promoteStarted (γl : GName) (ε : Nat) (D : Int) (m : w64) : IProp GF :=
+  iprop(∃ s : w64 × Nat, epochStart γl ε (s.2 : Rat) (sint.Z s.1) D ∗ xAnchor s ∗ realTimeLb s.2 ∗
+    ⌜sint.Z s.1 ≤ sint.Z m ∧ (xS3 → 1 ≤ sint.Z s.1)⌝)
+
+instance promoteStarted_persistent (γl : GName) (ε : Nat) (D : Int) (m : w64) :
+    Persistent (promoteStarted (GF := GF) γl ε D m) := by
+  unfold promoteStarted; infer_instance
+
+/-- `promoteStarted` at a later clock bound. -/
+theorem promoteStarted_le (γl : GName) (ε : Nat) (D : Int) {m m' : w64} (h : sint.Z m ≤ sint.Z m') :
+    promoteStarted (GF := GF) γl ε D m ⊢ promoteStarted γl ε D m' := by
+  unfold promoteStarted
+  iintro ⟨%s, #Hs, #Hx, #Hr, %hs⟩
+  iexists s
+  iframe Hs Hx Hr
+  ipureintro
+  exact ⟨Int.le_trans hs.1 h, hs.2⟩
+
+/-- **`Promote`'s first loop at a refresh's reading `a`** (#90 r18; as `lessorTimeMu_startO`, keeping the start):
+the start of `ε` recorded at `a` if the share is still fresh (`lessorTimeMu_start`), else the start already
+recorded, at or before the refresh's bound `m ≤ a.mono`. -/
+theorem lessorTimeMu_startP (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Nat) (D : Int)
+    (a : Clock.ClockAnchor) (m : w64) (hm : sint.Z m ≤ sint.Z a.mono) (E : CoPset) (hE : ↑lessorTimeN ⊆ E) :
+    lessorRdInv (GF := GF) γl ∗ leaseAnchor (some a) ∗
+      (lessorTimeMuFresh γl M ε ∨ (lessorTimeMu γl M dc 1 ∗ promoteStarted γl ε D m)) ⊢
+      |={E}=> lessorTimeMu γl M dc 1 ∗ promoteStarted γl ε D a.mono := by
+  iintro ⟨#Hri, #Ha, Htm⟩
+  icases Htm with (Htm | ⟨Htm, #Hst⟩)
+  · ihave ⟨#Hxa, -⟩ := leaseAnchor_xAnchor (GF := GF) a $$ Ha
+    ihave ⟨-, #Hrt, -⟩ := leaseAnchor_some_elim (GF := GF) a $$ Ha
+    ihave %Hpos := leaseAnchor_mono_lt (GF := GF) a $$ Ha
+    imod (lessorTimeMu_start γl M dc ε (a.τ : Rat) (sint.Z a.mono) D (a.mono, a.τ) ⟨rfl, rfl⟩ E hE)
+      $$ [$Hri $Hxa $Htm] with ⟨Htm, #Hst⟩
+    imodintro
+    iframe Htm
+    iunfold promoteStarted
+    iexists (a.mono, a.τ)
+    dsimp only
+    iframe Hst Hxa Hrt
+    ipureintro
+    exact ⟨Int.le_refl _, fun hS => by have := (Hpos (hS _)).1; omega⟩
+  · imodintro
+    iframe Htm
+    iapply promoteStarted_le γl ε D hm
+    iexact Hst
+
+end promoteStart
+
 end lease
 end EtcdGrove
 end Perennial
