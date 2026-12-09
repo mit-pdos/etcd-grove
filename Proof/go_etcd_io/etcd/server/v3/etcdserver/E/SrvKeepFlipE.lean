@@ -258,6 +258,32 @@ theorem dataDbRow_openArm (jm : Ino) (hm : DirCl) (js : Ino) (hs : NamesH) (n : 
     iframe Hk Hs
   · iexact Hop
 
+/-- (T4 rev. 3, the `e` flip) **A path that is a root names the root's directory**: `osPathS R dd dq j` with
+`(dd, jd0) ∈ R` gives `j = jd0` (the roots are well-formed: no root is under another, so the path's root is `dd`
+itself and it has no components). Code's data-directory path (`dataAreaLeftK`'s, at the WAL area's roots by
+`Fs.wp_osSharedAgree`) against the slot row's root. -/
+theorem osPathS_rootIno (R : Roots) (dd : GoString) (dq : DFrac) (j jd0 : Ino) (hjd : (dd, jd0) ∈ R) :
+    ⊢ osPathS (GF := GF) R dd dq j -∗ ⌜j = jd0⌝ ∗ osPathS (GF := GF) R dd dq j := by
+  unfold osPathS
+  iintro ⟨%r, %j0, %cs, %hp, Hs⟩
+  obtain ⟨hR, hr, hcs, hpe⟩ := hp
+  have hrd : r = dd := Classical.byContradiction fun hne =>
+    (hR.2.2 (r, j0) hr).2 (dd, jd0) hjd hne (by rw [hpe]; exact isUnder_joinPath r cs)
+  subst hrd
+  have hcs0 : cs = [] := joinPath_inj hcs (by simp) (hpe.symm.trans (by simp [joinPath]))
+  subst hcs0
+  have hj0 := roots_root_unique R hR r j0 jd0 hr hjd
+  subst hj0
+  simp only [osSpine]
+  icases Hs with %hj
+  isplitr
+  · ipureintro; exact hj.symm
+  iexists r, j0, []
+  isplitr
+  · ipureintro; exact ⟨hR, hr, hcs, hpe⟩
+  simp only [osSpine]
+  ipureintro; exact hj
+
 /-- (T4 rev. 3, the `e` flip, the data row) **The data row at the backend's move**: the row before it
 (`dataKeepF h dd blank false`), with the slot's durable spine `member/snap` from the data directory's root `jd0`
 (`dd`'s) to `J`, code's copy of `γk`'s shot at `i0` and code's half of the snapshot directory's claim `hs`: `blank`
