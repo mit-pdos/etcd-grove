@@ -402,7 +402,7 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
-  · -- leaseTiming: `RunLeaseTiming.specSvc` at the start's share (#90 P3): the nodes' service at `ltUpd γ kvEop`,
+  · -- leaseTiming: `RunLeaseTiming.specSvc` at the start's share (#90 P3): the nodes' service at `ltUpd γ ltEop`,
     -- `ltDo.law` from `Do.spec_svc` (`ltDo_law`), each call with the invariant and its node's `readTries` units
     rw [wlShare_leaseTiming hk]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
@@ -431,11 +431,11 @@ theorem MainReady.wp_proof
       icases BigSepL.bigSepL_sep_eqv.1 $$ Hns with ⟨Hsa, Hbud⟩
       ihave Hcalls := EtcdGrove.leasetiming.lt_calls_list γ ns (sint.nat w.ops) $$ [Hbud]
       · iframe Hctx Hbud
-      wp_apply (hLT (EtcdGrove.leasetiming.ltUpd (Gg := hG.goose_globalGS) γ kvEop) (EtcdGrove.leasetiming.ltLib (Gg := hG.goose_globalGS) γ)
-        (kvEop ∪ ↑EtcdGrove.leasetiming.ltN)
+      wp_apply (hLT (EtcdGrove.leasetiming.ltUpd (Gg := hG.goose_globalGS) γ EtcdGrove.leasetiming.ltEop) (EtcdGrove.leasetiming.ltLib (Gg := hG.goose_globalGS) γ)
+        (EtcdGrove.leasetiming.ltEop ∪ ↑EtcdGrove.leasetiming.ltN)
         (fun a => iprop(EtcdGrove.leasetiming.ltCtx (Gg := hG.goose_globalGS) γ ∗ budUnits (Gg := hG.goose_globalGS) a readTries))
         nodes ns w.clients w.ops w.maxTTL
-        (EtcdGrove.leasetiming.ltDo_law hDo ltN_kvEop γ _ _ (fun c x => EtcdGrove.leasetiming.genOk_key _ _ _ _ _ c x) w.maxTTL)
+        (EtcdGrove.leasetiming.ltDo_law hDo EtcdGrove.leasetiming.ltN_ltEop γ _ _ (fun c x => EtcdGrove.leasetiming.genOk_key _ _ _ _ _ c x) w.maxTTL)
         lintestN_ltEop hrb' hlen31 hops hmul') $$ [Hsa Hlib Hcalls] as %r -
       · iframe #; iframe
       iapply HΦ; ipureintro; trivial

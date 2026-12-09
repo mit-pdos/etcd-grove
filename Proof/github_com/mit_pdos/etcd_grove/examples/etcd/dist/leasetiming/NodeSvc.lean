@@ -45,7 +45,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
 
-theorem Node.wp_proofSvc (upd : LtUpd GF)
+theorem Node.wp_proofSvc (upd : LtUpd GF) (N : DistView → IProp GF)
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_NewClients : etcdstart.NewClients.spec (GF := GF) (hG := hG))
     (wp_Rotate : Rotate.spec (GF := GF) (hG := hG))
@@ -53,13 +53,13 @@ theorem Node.wp_proofSvc (upd : LtUpd GF)
     (wp_Attempt : Attempt.spec (GF := GF) (hG := hG))
     (wp_ServeClient : github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient.spec
       (GF := GF) (hG := hG) (I := Input) (O := Output))
-    (hCache : CacheOp.spec (GF := GF) (hG := hG) upd)
-    (hWriter : WriterOp.spec (GF := GF) (hG := hG) upd) :
-    Node.specSvc (GF := GF) (hG := hG) upd := by
+    (hCache : CacheOp.spec (GF := GF) (hG := hG) upd N)
+    (hWriter : WriterOp.spec (GF := GF) (hG := hG) upd N) :
+    Node.specSvc (GF := GF) (hG := hG) upd N := by
   intro c caches addr eps epsL maxTTL hc0 hclen
   wp_start as ⟨Hlt, #Heps, %htb, Hpre⟩
   iunfold ltNodePre at Hpre
-  icases Hpre with ⟨%Γ, %Hp, #Hm, #Hsa⟩
+  icases Hpre with ⟨%Γ, %Hp, #Hm, #Hsa, HN⟩
   obtain ⟨hvok, hpl, hV⟩ := Hp
   ihave #Hrp : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote $$ []
@@ -104,8 +104,8 @@ theorem Node.wp_proofSvc (upd : LtUpd GF)
   ipersist cli
   wp_if_destruct
   · -- a cache machine
-    imod (hCache Γ addr _ _ cl hvok) $$ [] with ⟨%tok, #Hop, Hnew⟩
-    · iframe #
+    imod (hCache Γ addr _ _ cl hvok) $$ [HN] with ⟨%tok, #Hop, Hnew⟩
+    · iframe #; iexact HN
     (try wp_auto)
     wp_apply (wp_Codec (upd Γ)) as %cd #Hcd
     iunfold doCodecOk at Hcd
@@ -124,8 +124,8 @@ theorem Node.wp_proofSvc (upd : LtUpd GF)
     iunfold newCacheAt
     iframe
   · -- a writer machine
-    imod (hWriter Γ addr _ _ cl hvok) $$ [] with ⟨%tok, #Hop, Hnew⟩
-    · iframe #
+    imod (hWriter Γ addr _ _ cl hvok) $$ [HN] with ⟨%tok, #Hop, Hnew⟩
+    · iframe #; iexact HN
     (try wp_auto)
     wp_apply (wp_Codec (upd Γ)) as %cd #Hcd
     iunfold doCodecOk at Hcd

@@ -1,7 +1,8 @@
 /- Lean-first (no Rocq counterpart).
 
 `CacheOp(sys, input)` (`examples/etcd/dist/leasetiming`): a cache machine's operation, as `remote`'s far operation
-(`svcOp`) of the machines' service `ltSvc (upd Γ)`, at the slot update `upd` (a parameter: `NodeDefs.lean`). For a
+(`svcOp`) of the machines' service `ltSvc (upd Γ)`, at the slot update `upd` (a parameter: `NodeDefs.lean`), with the node side's share `N Γ` (`ltNodePre`'s; class T's
+`ltNodeShare γ`, `NodeInv.lean`). For a
 view `Γ` meeting the client laws' premises (`ltViewOk`) and a client `cl` of it (`ltClient`), after an update, some
 resource `tok` of the cache's system (`cacheRes`'s, with the node's invariant's fragments: to be defined with the
 proof) such that `CacheOp` is the service's operation over `tok`, and `Node`'s fresh cache with the level token is
@@ -36,11 +37,11 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
 
 /-- See the file header. -/
-abbrev CacheOp.spec (upd : LtUpd GF) : Prop :=
+abbrev CacheOp.spec (upd : LtUpd GF) (N : DistView → IProp GF) : Prop :=
   ∀ (Γ : DistView) (a : GoString) (eps : List GoString) (V : WEnv GF) (cl : Loc),
   ltViewOk Γ →
   isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming ∗
-      ltClient Γ eps V cl ⊢
+      ltClient Γ eps V cl ∗ N Γ ⊢
     |={⊤}=> ∃ tok : GoInterface → IProp GF,
       svcOp (ltSvc (upd Γ)).toRSvc a tok
         (functions github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.CacheOp []) ∗

@@ -20,7 +20,7 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | 8 `leaseCatchup` | the same with `Γ.kv.lm = .mono` and `Γ.ls` injective |
   | 9 `leaseExpiry` | the same at `.revocable` |
   | 10 `durable` | `durableShare eps` (N9a) |
-  | 11 `leaseTiming` | `∃ γ, ltOrchShare (fun _ => ltUpd γ kvEop) (fun _ => ltCtx γ ∗ ltLib γ ltInit) eps ns w.ops` (#90 P3) |
+  | 11 `leaseTiming` | `∃ γ, ltOrchShare (fun _ => ltUpd γ ltEop) (fun _ => ltCtx γ ∗ ltLib γ ltInit) eps ns w.ops` (#90 P3) |
   | other | `True` |
 
 - `wlNodeShare w c addr eps`: client machine `c` of workload `w`, at `addr`, `eps` the members' client addresses
@@ -30,7 +30,7 @@ the boot's), under the net extension's registry `π` and the remote library's na
   `client/CacheStore.lean`; #84); `watch` `writerNodePre addr eps'` (the writer machine's share: `nodeWatchPre` without its
   machine-local and pure parts, `nodeWatchPre_of`); `auth` `authNodePre addr eps` (`client/AuthShares.lean`, at the endpoints unrotated, as
   `NodeMain` hands them to `principalOp`; F7 S13, linked by `wp_NodeMainAuth`); `leaseTiming`
-  `∃ γ, ltNodePreG (fun _ => ltUpd γ kvEop) addr eps'` (#90 P3); other kinds `True` (they have no client machine: `NodeMain` returns).
+  `∃ γ, ltNodePreG (fun _ => ltUpd γ ltEop) (ltNodeShare γ) addr eps'` (#90 P3; the nodes' invariant, `NodeInv.lean`); other kinds `True` (they have no client machine: `NodeMain` returns).
 - `orchShareF d j`, `nodeShareF d n`: those at the arguments the dispatch computes from the deployment (as M1's
   `orchShare`/`nodeShare`, `client/KvDefs.lean`), with their `_eq` laws.
 
@@ -55,6 +55,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Or
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Node
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.LtInv
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.StartDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.NodeInv
 
 @[expose] public section
 
@@ -198,17 +199,21 @@ theorem ltN_kvEop : (↑EtcdGrove.leasetiming.ltN : CoPset) ⊆ ⊤ \ kvEop := b
   · intro h
     exact ndot_ne_disjoint nroot (show "ltPend" ≠ "server_kv" by decide) p ⟨hp, h⟩
 
-/-- lintest's namespace is apart from the KV commit's and the pending-writes invariant's. -/
+/-- lintest's namespace is apart from the nodes' mask (`ltEop`: the KV commit's and the nodes' invariant's) and the
+pending-writes invariant's. -/
 theorem lintestN_ltEop :
-    (↑lintest.lintestN : CoPset) ⊆ ⊤ \ (kvEop ∪ ↑EtcdGrove.leasetiming.ltN) := by
+    (↑lintest.lintestN : CoPset) ⊆ ⊤ \ (EtcdGrove.leasetiming.ltEop ∪ ↑EtcdGrove.leasetiming.ltN) := by
   intro p hp
   change p ∈ (↑(nroot.@"lintest") : CoPset) at hp
-  simp only [kvEop, CoPset.in_diff, CoPset.in_union, not_or]
-  refine ⟨CoPset.mem_full, ⟨?_, ?_⟩, ?_⟩
+  simp only [EtcdGrove.leasetiming.ltEop, CoPset.in_diff, CoPset.in_union, not_or]
+  refine ⟨CoPset.mem_full, ⟨⟨?_, ?_⟩, ?_⟩, ?_⟩
   · intro h
     exact ndot_ne_disjoint nroot (show "lintest" ≠ "raft_commit" by decide) p ⟨hp, h⟩
   · intro h
     exact ndot_ne_disjoint nroot (show "lintest" ≠ "server_kv" by decide) p ⟨hp, h⟩
+  · intro h
+    change p ∈ (↑(nroot.@"ltNode") : CoPset) at h
+    exact ndot_ne_disjoint nroot (show "lintest" ≠ "ltNode" by decide) p ⟨hp, h⟩
   · intro h
     change p ∈ (↑(nroot.@"ltPend") : CoPset) at h
     exact ndot_ne_disjoint nroot (show "lintest" ≠ "ltPend" by decide) p ⟨hp, h⟩
@@ -258,7 +263,7 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   else if w.kind = W64 10 then durableShare (Gg := Gg) eps
   else if w.kind = W64 11 then
     iprop(∃ γ : EtcdGrove.leasetiming.LtNames, EtcdGrove.leasetiming.ltOrchShare (Gg := Gg)
-      (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ kvEop)
+      (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ EtcdGrove.leasetiming.ltEop)
       (fun _ => iprop(EtcdGrove.leasetiming.ltCtx (Gg := Gg) γ ∗
         EtcdGrove.leasetiming.ltLib (Gg := Gg) γ github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ltInit)) eps ns w.ops)
   else iprop(True)
@@ -275,7 +280,8 @@ def wlNodeShare (w : Workload) (c : w64) (addr : GoString) (eps : List GoString)
   else if w.kind = W64 5 then authNodePre (Gg := Gg) addr eps
   else if w.kind = W64 11 then
     iprop(∃ γ : EtcdGrove.leasetiming.LtNames, EtcdGrove.leasetiming.ltNodePreG (Gg := Gg)
-      (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ kvEop) addr (rotateL eps (sint.nat c)))
+      (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ EtcdGrove.leasetiming.ltEop)
+      (EtcdGrove.leasetiming.ltNodeShare (Gg := Gg) γ) addr (rotateL eps (sint.nat c)))
   else iprop(True)
 
 /-! ### The arms (each a law, so that no caller unfolds the chain) -/
@@ -327,7 +333,7 @@ theorem wlShare_durable (h : w.kind = W64 10) : wlShare (Gg := Gg) w eps ns = du
 `ltCtx γ` with lintest's library state at the model's start. -/
 theorem wlShare_leaseTiming (h : w.kind = W64 11) : wlShare (Gg := Gg) w eps ns =
     iprop(∃ γ : EtcdGrove.leasetiming.LtNames, EtcdGrove.leasetiming.ltOrchShare (Gg := Gg)
-      (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ kvEop)
+      (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ EtcdGrove.leasetiming.ltEop)
       (fun _ => iprop(EtcdGrove.leasetiming.ltCtx (Gg := Gg) γ ∗
         EtcdGrove.leasetiming.ltLib (Gg := Gg) γ github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ltInit)) eps ns w.ops) := by
   unfold wlShare
@@ -362,7 +368,8 @@ theorem wlNodeShare_auth (h : w.kind = W64 5) :
 theorem wlNodeShare_leaseTiming (h : w.kind = W64 11) :
     wlNodeShare (Gg := Gg) w c addr eps =
       iprop(∃ γ : EtcdGrove.leasetiming.LtNames, EtcdGrove.leasetiming.ltNodePreG (Gg := Gg)
-        (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ kvEop) addr (rotateL eps (sint.nat c))) := by
+        (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ EtcdGrove.leasetiming.ltEop)
+      (EtcdGrove.leasetiming.ltNodeShare (Gg := Gg) γ) addr (rotateL eps (sint.nat c))) := by
   unfold wlNodeShare
   rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide),
     if_neg (by rw [h]; decide), if_pos h]

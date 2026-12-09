@@ -29686,3 +29686,27 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `EtcdError` an `As` target); `MainReady`'s kind-11 arm applies `specSvc` with `ltDo_law`.
 - **Axioms.** None. **Decision.** Coordinator-E, #84 7544910426 item 2 (no ruling needed unless a
   `TopLevelRobustness` statement or an axiom fingerprint moves).
+
+## 2026-12-09: lease-timing's nodes get the base's other half: the node invariant `ltNodeShare` in kind 11's node share, the slot update at `ltEop` (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `ltNodePre`/`ltNodePreG` (`leasetiming/NodeDefs.lean`, `StartDefs.lean`: a parameter `N : DistView → IProp`,
+  the node's persistent share at the view, `∗ N Γ`), `Node.specSvc upd N`, `CacheOp.spec upd N`, `WriterOp.spec upd N`
+  (premise `N Γ`); `wlShare`/`wlNodeShare` kind 11 (`client/Shares.lean`: the slot update `ltUpd γ ltEop`, was
+  `ltUpd γ kvEop`; the node's `N := ltNodeShare γ`), `wlShare_leaseTiming`, `wlNodeShare_leaseTiming`,
+  `lintestN_ltEop` (the set `ltEop ∪ ltN`); new defs `leasetiming/NodeInv.lean` (`ltNodeN`, `ltEop`, `ltNodeShare`,
+  `ltNodeShare_alloc`).
+- **Defect.** Class T's start dropped the base's nodes' half (`lt_alloc`'s third conjunct), so no node could fire
+  the slot update `ltUpd` (`ltLin`'s atomic update is over `ltBase`, whose other half is the orchestrator's `ltCtx`):
+  `CacheOp`/`WriterOp` were unprovable at any `upd` the start gives. And the node's firing happens inside the KV's
+  atomic update (mask `(⊤ ∖ srvRaftN) ∖ kvN`), with its own invariant open: `ltUpd`'s mask must leave that invariant
+  out too (`kvEop` did not).
+- **Evidence.** `ltLin`'s definition (`LtInv.lean`); `txn.Commit.spec`'s update masks (`Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`).
+- **Change.** `ltNodeShare γ Γ := ∃ γn, inv ltNodeN (ltNodeBody γ γn Γ)` (persistent): the clients' KV half
+  `etcdKV Γ.kv σ` (whole, as `kvHalfInv`'s: no other workload of a T deployment writes the KV) and the base's other half
+  `ltBase γ st`, tied (`ltTie σ st`: every register key's value in `σ` is the base's, with no lease); the node-side
+  ownership ghost (R2) is to be added inside `ltNodeBody` (the share's statement does not change). Class T's start
+  allocates it from the start's `etcdKV` at the boot state (`σ.kvs = []`) and `lt_alloc`'s base half
+  (`ltNodeShare_alloc`), at `c.view`. `ltEop := ↑srvRaftN ∪ ↑kvN ∪ ↑ltNodeN`; `ltN` and lintest's namespace are apart
+  from it (`ltN_ltEop`, `lintestN_ltEop`).
+- **Axioms.** None. **Decision.** Coordinator-E, #90 7544910426 item 2 (the kind-11 wiring; no ruling needed unless a
+  `TopLevelRobustness` statement or an axiom fingerprint moves).

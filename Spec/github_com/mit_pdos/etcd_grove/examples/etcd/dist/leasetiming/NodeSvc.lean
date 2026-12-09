@@ -4,12 +4,12 @@
 machine `c`, a cache machine if `c < caches`, else a writer, listening at `addr`, with a client of the members' client
 endpoints `eps` (rotated by `c`). It is safe (it never returns in Go once its client is made; the post claims nothing),
 from the level token, the thread bound `NewClients` takes, `c` a valid rotation index (`Rotate`'s premise: `0 ≤ c`,
-`c + len(eps) ≤ 2⁶³`), and the machine's share `ltNodePre upd addr eps` (`NodeDefs.lean`: a view `Γ`, `membersAt`,
-`svcAddr (ltSvc (upd Γ)) addr`), at the slot update `upd` of the machines' service, a parameter (its content waits
-on the node's invariant, #90).
+`c + len(eps) ≤ 2⁶³`), and the machine's share `ltNodePre upd N addr eps` (`NodeDefs.lean`: a view `Γ`, `membersAt`,
+`svcAddr (ltSvc (upd Γ)) addr`, the node side's share `N Γ`), at the slot update `upd` of the machines' service and
+the share `N`, parameters (class T's: `ltUpd γ ltEop` and `ltNodeShare γ`, `client/Shares.lean`).
 
 The strengthened form of the interim `Node.spec` (`Node.lean`), under its own name: `NodeMain`'s kind-11 arm calls
-`Node.spec`, and the start gives no share yet (class T's shares are `True`). Proved in `Proof/.../NodeSvc.lean` from
+`Node.spec` (interim, `sorry`) until `CacheOp`/`WriterOp` are proved. Proved in `Proof/.../NodeSvc.lean` from
 `CacheOp.spec upd` and `WriterOp.spec upd`, so what is unproved is the operations' specs.
 -/
 module
@@ -40,11 +40,11 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
 
 /-- See the file header. -/
-abbrev Node.specSvc (upd : LtUpd GF) : Prop :=
+abbrev Node.specSvc (upd : LtUpd GF) (N : DistView → IProp GF) : Prop :=
   ∀ (c caches : w64) (addr : GoString) (eps : GoSlice) (epsL : List GoString) (maxTTL : w64),
   0 ≤ sint.Z c → sint.Z c + epsL.length ≤ 2 ^ 63 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming ∗
-      levelTok 0 ∗ eps ↦*□ epsL ∗ ⌜threadBound GF ≤ 2 ^ 30⌝ ∗ ltNodePre upd addr epsL }}
+      levelTok 0 ∗ eps ↦*□ epsL ∗ ⌜threadBound GF ≤ 2 ^ 30⌝ ∗ ltNodePre upd N addr epsL }}
     (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Node))
       (Val #c)) (Val #caches)) (Val #addr)) (Val #eps)) (Val #maxTTL))
   {{ RET #(); True }}
