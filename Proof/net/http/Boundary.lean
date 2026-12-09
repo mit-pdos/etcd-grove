@@ -1333,7 +1333,10 @@ def MaxBytesReader_spec : Prop :=
       {{ (lr : GoInterfaceOk), RET #(GoInterface.ok lr);
           ∃ S' : List w8 → IProp GF,
             ⌜∀ r, S' r ⊢ ⌜r.length ≤ sint.nat n⌝⌝ ∗
-            io.readerOkOut io.scratchOut lr S' (fun _ e => mbErrTree e) ∗ S' [] ∗
+            -- (lease 7(b), 2026-12-09, coordinator-E #84 7554579585) an `io.EOF` of `lr` after `r` is the wrapped
+            -- reader's after the same `r`
+            io.readerOkOut io.scratchOut lr S'
+              (fun r e => iprop(mbErrTree e ∗ (∀ x, ioEOF x -∗ ⌜e = x⌝ -∗ E r e))) ∗ S' [] ∗
             □ (∀ r, S' r -∗ ∃ (r' : List w8) (hs' : List (GoString × GoString)),
               ⌜r <+: r'⌝ ∗ (S r' ∨ F r') ∗ respHdrs wr hs' ∗
               ⌜hs' = hs ∨ hs' = hdrSet hs go!"Connection" go!"close"⌝) }}
@@ -2082,6 +2085,57 @@ theorem bodyReader_readerOkUntil (hR : bodyRead_spec (GF := GF)) (ri : GoInterfa
       icases Hs with (⟨-, Hs⟩ | ⟨-, Hs⟩)
       · ileft; iexact Hs
       · iright; iexact Hs
+  ipureintro; exact Hty
+
+/-- (lease 7(b), 2026-12-09) **`bodyReader_readerOkUntil`, its `EOF` at the whole body**: the same contract with
+the error predicate also saying that an `EOF` (`e`) comes only once all of `R.body` is read (`bodyRead_spec`'s
+`err = e → r ++ ys = R.body`): what `MaxBytesReader_spec`'s `EOF` clause passes on to a handler that reads a body
+whole. -/
+theorem bodyReader_readerOkUntilEOF (hR : bodyRead_spec (GF := GF)) (ri : GoInterfaceOk) (R : HReq)
+    (e : GoInterface) :
+    ioEOF e ⊢ readerOkUntil (GF := GF) io.keepOut ri (bodyReader (GoInterface.ok ri) R)
+      (fun r => iprop(bodyReader (GoInterface.ok ri) R r ∨ bodyFailed (GoInterface.ok ri) R r))
+      (fun r err => iprop(mbErrTree err ∗ ⌜err = e → r = R.body⌝)) := by
+  iintro #He
+  unfold readerOkUntil
+  imodintro
+  iintro %r %p %xs %Φ
+  imodintro
+  iintro ⟨Hs, Hp⟩ HΦ
+  iapply (hR _ ri R r p xs e rfl) $$ [$Hs $Hp $He]
+  inext
+  iintro %n %err ⟨%ys, %Hys, Hp, Hs, #Herr, %Hty⟩
+  iapply HΦ
+  iexists ys, _
+  iframe Hp
+  isplitr
+  · ipureintro; exact ⟨Hys.1, Hys.2, rfl⟩
+  ihave %Hwhole : ⌜err = e → r ++ ys = R.body⌝ $$ [Hs]
+  · icases Hs with (⟨%Hb, -⟩ | ⟨%Hf, -⟩)
+    · ipureintro; exact Hb.2.2
+    · ipureintro; intro h; exact absurd h Hf.2
+  isplitl [Hs]
+  · by_cases hn : err = GoInterface.nil
+    · ileft
+      icases Hs with (⟨-, Hs⟩ | ⟨%Hf, -⟩)
+      · iframe Hs; ipureintro; exact hn
+      · exact absurd hn Hf.1
+    · iright
+      isplitr
+      · ipureintro; exact hn
+      icases Hs with (⟨-, Hs⟩ | ⟨-, Hs⟩)
+      · ileft; iexact Hs
+      · iright; iexact Hs
+  isplitr
+  · iunfold io.errAt
+    iunfold io.errAt at Herr
+    icases Herr with (%Hn | #Ht)
+    · ileft; ipureintro; exact Hn
+    · iright
+      imodintro
+      isplitr
+      · iexact Ht
+      · ipureintro; exact Hwhole
   ipureintro; exact Hty
 
 /-- (#88 F1) A streamed request body that has yielded a byte is read by `io.Copy` only through `Read`
