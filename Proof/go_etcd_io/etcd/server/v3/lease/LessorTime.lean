@@ -595,6 +595,39 @@ reaches `m`. With the anchor a reading of the boot, `E ≤ τ_y` for every later
 (`reachBound_le`, under the drift bound). -/
 def entryOk (x : XEntry) : Prop := x.E = reachBound x.a x.m
 
+/-- (#90 r45, H1) **An anchor's bound against another reading of the boot, whichever came first**: for a reading
+`y` within the drift bound of the anchor `a` (`clockPairOk`, either order) with `m ≤ v_y`, the moment `a` says the
+clock reaches `m` is at most the later of the two readings' real times. If `a` came first, `reachBound_le`; if `y`
+did, the clock had not gone back (`v_y ≤ v_a`, the lower drift bound), so `m ≤ v_a` and the bound is at most `τ_a`.
+(No order of the readings is needed: the seal's reading and an entry's anchor are two persistent facts.) -/
+theorem reachBound_le_max {a y : w64 × Nat} {m : Int} (hp : clockPairOk a y) (hm : m ≤ sint.Z y.1) :
+    reachBound a m ≤ ((max a.2 y.2 : Nat) : Rat) := by
+  rcases hp with ⟨hτ, hd⟩ | ⟨hτ, hd⟩
+  · have h1 := reachBound_le hd hm
+    have h2 : (y.2 : Rat) ≤ ((max a.2 y.2 : Nat) : Rat) := by exact_mod_cast Nat.le_max_right _ _
+    exact Rat.le_trans h1 h2
+  · unfold driftOk at hd
+    obtain ⟨h1, -⟩ := hd
+    have hq : (0 : Rat) ≤ (a.2 : Rat) - (y.2 : Rat) := by
+      have : (y.2 : Rat) ≤ (a.2 : Rat) := by exact_mod_cast hτ
+      grind
+    have hge : (0 : Rat) ≤ ((sint.Z a.1 - sint.Z y.1 : Int) : Rat) := by
+      unfold rho at h1; grind
+    have hge' : 0 ≤ sint.Z a.1 - sint.Z y.1 := by exact_mod_cast hge
+    have hma : ((m - sint.Z a.1 : Int) : Rat) ≤ 0 := by
+      have : m - sint.Z a.1 ≤ 0 := by omega
+      exact_mod_cast this
+    have h2 : (a.2 : Rat) ≤ ((max a.2 y.2 : Nat) : Rat) := by exact_mod_cast Nat.le_max_left _ _
+    unfold reachBound
+    unfold rho
+    grind
+
+/-- (#90 r45, H1) **An entry's bound against a reading of the boot**: `x.E ≤ max τ_a τ_y` for a reading `y` past the
+entry's deadline (`x.m ≤ v_y`), within the drift bound of its anchor (`reachBound_le_max`). -/
+theorem entry_reach_le {x : XEntry} {y : w64 × Nat} (hx : entryOk x) (hp : clockPairOk x.a y)
+    (hm : x.m ≤ sint.Z y.1) : x.E ≤ ((max x.a.2 y.2 : Nat) : Rat) := by
+  rw [hx]; exact reachBound_le_max hp hm
+
 /-- **The keep case's anchor** (`refreshKeepLater` keeps the old expiry `m`): the old anchor `o` or the new
 reading `a`, whichever gives the larger bound of the same deadline `m`. -/
 def keepAnchor (o a : w64 × Nat) (m : Int) : w64 × Nat :=

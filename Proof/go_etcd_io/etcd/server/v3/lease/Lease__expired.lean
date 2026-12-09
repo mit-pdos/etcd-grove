@@ -71,20 +71,28 @@ theorem lease.Lease.expired.wp_proof
         iapply remainingLb_pos hpos $$ Hlbd
     isplitr
     · ipureintro; intro _; exact hNE
-    · iright; iexists τn; iframe Hτ
+    · iright; iexists τn
+      isplitr
+      · iexact Hτ
       isplitr
       · ipureintro; exact fun h => HE (xS3.intro h)
       -- (#90 r44) the reading: `remainingAt` at a result `≤ 0`
       iunfold remainingAt at Hat
-      icases Hat with (%hN | ⟨%s, %mono, #Hs, #Hm, -, %H62, %Hd⟩)
+      icases Hat with (%hN | ⟨%s, %mono, #Hs, #Hm, -, %H62, %Hd, #Hrd⟩)
       · exact absurd hN hNE
-      iexists s, mono; iframe Hs Hm
-      ipureintro
-      intro hS hm
-      have h1 := Hd hS hm
-      have h2 := (H62 hS hm).2
-      have h3 := Int.le_max_left (sint.Z e.ext' + sint.Z s - sint.Z mono) minI64
-      exact ⟨by omega, h2⟩
+      iexists s, mono
+      isplitr
+      · iexact Hs
+      isplitr
+      · iexact Hm
+      isplitr
+      · ipureintro
+        intro hS hm
+        have h1 := Hd hS hm
+        have h2 := (H62 hS hm).2
+        have h3 := Int.le_max_left (sint.Z e.ext' + sint.Z s - sint.Z mono) minI64
+        exact ⟨by omega, h2⟩
+      iexact Hrd
 
 end proof
 

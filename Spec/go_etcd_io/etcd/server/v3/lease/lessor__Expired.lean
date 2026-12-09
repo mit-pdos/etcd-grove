@@ -43,7 +43,9 @@ pool's, so `Lease.expired` borrows the lease's expiry slot with the loan, `lease
   with one later credit (`£ 1`) for a caller's lower bound `c` of the lessor's epoch (`epochLb γl c`): unless
   S3 fails or the record has no monotonic reading (not refuted yet: note r44), the lease's segment of an epoch
   `ε ≥ c` is sealed (`sealed`, persistent: no entry follows it in `ε`'s segment) at its last entry `x` of `ε`,
-  the record's monotonic value (`x.m = e.ext + startNano`), with the history `h` it is the last entry of; and the
+  the record's monotonic value (`x.m = e.ext + startNano`), with the history `h` it is the last entry of, real time
+  `τn` past the entry's real-time bound (`x.E ≤ τn`: #90 r45, ledger 2026-12-09 r45, H1, by the entry's anchor and
+  `expired()`'s reading, both readings of this boot, `entry_reach_le`); and the
   segment's first entry `x0` is the epoch's first, a `.promote` (the lease was live when `ε` began: `□ lessorWp`,
   the epoch's recorded start `epochStart` with its reading, and the seal at least the start's floor), or a
   `.grant` of `ε` (`□ lessorWg`). -/
@@ -60,7 +62,7 @@ abbrev lease.lessor.Expired.spec : Prop :=
           realTimeLb τn ∗ ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗
           (⌜¬ xS3 ∨ e.hasMono = false⌝ ∨
             ∃ (ε : Nat) (x : XEntry) (h : List XEntry), ⌜c ≤ ε⌝ ∗ sealed γl id ε (segIdx h ε) x ∗
-              xhistLb γl id h ∗ ⌜lastInEpoch h ε = some x⌝ ∗
+              xhistLb γl id h ∗ ⌜lastInEpoch h ε = some x⌝ ∗ ⌜x.E ≤ (τn : Rat)⌝ ∗
               (∃ s0 : w64, globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗
                 ⌜x.m = sint.Z e.ext' + sint.Z s0⌝) ∗
               ∃ x0 : XEntry, ⌜segFirst h ε = some x0⌝ ∗

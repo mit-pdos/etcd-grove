@@ -30866,3 +30866,26 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
   gap, is open). The server's §10 closure has to wait for it; recorded in note r44.
 - **Evidence:** `ls:498-503` (`Expired` under `RLock`); the mint `lessorTimeMuT_sealP` (r29, proved).
 - **Decision:** decided (#90, the swap's r32 item 6; the coordinator's r44 brief).
+
+### 2026-12-09 — #90 the swap (r45): `lessor.Expired.spec`'s seal gains `x.E ≤ τn` (H1); `Lease.expired.spec`'s reading as a boot reading
+
+- **Specs**, before → after:
+  - `lease.Lease.expired.spec`, the true arm's reading `∃ s mono, startNano ↦□ s ∗ machineClockLb mono ∗ ⌜…⌝` → the same
+    `∗ (⌜e.hasMono = false⌝ ∨ ∃ τm : Nat, realTimeLb τm ∗ Clock.bootReading (mono, τm))` (stronger post: for a monotonic
+    expiry, the reading is one of this boot, at a real time reached). From `remainingAt`, which gains the same disjunct
+    (a defs change: `Lease.Remaining.spec`'s text is unchanged, its post stronger; `remainingAt` now takes
+    `[ClockSemOk]`).
+  - `lease.lessor.Expired.spec`, the seal arm `… ∗ ⌜lastInEpoch h ε = some x⌝ ∗ …` → `… ∗ ⌜lastInEpoch h ε = some x⌝ ∗
+    ⌜x.E ≤ (τn : Rat)⌝ ∗ …` (stronger post: r44's difference (2) from §2.1 closed). The arm's `τn` is now the larger of
+    `Lease.expired`'s `τn`, the reading's real time and the entry's anchor's (all reached), so the `realExpiry`
+    conjunct is unchanged in meaning.
+  - Defs: `xAnchor a` (an entry's anchor, `InvLessor.lean`) gains `realTimeLb a.2` (every maker is
+    `leaseAnchor_xAnchor`, whose `anchorAt` has it).
+- **Defect:** §2.1's seal post promised `x.E ≤ τn`; r44 left it out for want of the entry's anchor against the reading.
+- **How (H1):** no order of the two readings is needed: `reachBound_le_max` (`LessorTime.lean`): for an anchor `a` and a
+  reading `y` within the drift bound in either order with `m ≤ v_y`, `reachBound a m ≤ max τ_a τ_y` (if `y` was first,
+  `v_y ≤ v_a`, so the bound is at most `τ_a`); `entry_reach_le` for an entry. So §1.2's "the invariant keeps
+  `machineClockLb x.a.1`" is not needed: `realTimeLb x.a.2` is, and `xAnchor` carries it.
+- **Evidence:** `lessor.Expired.seal` (proof file) over `lessorTimeMuT_sealP` (which, with `xhist_entry_read`, now hands
+  out the sealed entry's `entryOk` and `xAnchor` from the same credit's opening).
+- **Decision:** decided (#90, the coordinator's r45 brief, gap 1).

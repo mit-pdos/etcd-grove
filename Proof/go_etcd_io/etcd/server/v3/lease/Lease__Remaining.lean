@@ -85,12 +85,14 @@ theorem lease.Lease.Remaining.wp_proof
     · iunfold remainingLb; iright; iexists s0; iframe Hs0; ipureintro
       intro _ hm
       rw [hnm] at hm; cases hm
-    iunfold remainingAt; iright; iexists s0, r; iframe Hs0 Hr0; ipureintro
-    refine ⟨Int.le_refl _, ?_, ?_⟩
-    · intro _ hm
-      rw [hnm] at hm; cases hm
-    · intro _ hm
-      rw [hnm] at hm; cases hm
+    iunfold remainingAt; iright; iexists s0, r; iframe Hs0 Hr0
+    isplitr
+    · ipureintro; exact Int.le_refl _
+    isplitr
+    · ipureintro; intro _ hm; rw [hnm] at hm; cases hm
+    isplitr
+    · ipureintro; intro _ hm; rw [hnm] at hm; cases hm
+    ileft; ipureintro; exact hnm
   · -- the expiry set: the time until it, a clock read
     by_cases hNE : leasesNoExpiry
     · -- under the premise: positive
@@ -164,13 +166,18 @@ theorem lease.Lease.Remaining.wp_proof
         · iapply leaseAnchor_some_intro
           iframe Hlbm Hτ Hs Hb
         ihave %HS3 := leaseAnchor_mono_lt ⟨mono, τ', s⟩ $$ Han
-        ipureintro
-        refine ⟨by omega, fun hS _ => HS3 (show ClockStepSat Clock.ReadingCond from hS _), ?_⟩
-        intro hS hm
-        subst Hss
-        obtain ⟨hp, -⟩ := HS3 (show ClockStepSat Clock.ReadingCond from hS _)
-        obtain ⟨hs, hlt⟩ := startNano_lt_nanoOf Hs0eq (show sint.Z mono0 ≤ sint.Z mono by omega)
-        rw [Hd hm, until_exact hs hlt, Clock.nanoOf_pos hp]
+        isplitr
+        · ipureintro; omega
+        isplitr
+        · ipureintro; exact fun hS _ => HS3 (show ClockStepSat Clock.ReadingCond from hS _)
+        isplitr
+        · ipureintro
+          intro hS hm
+          subst Hss
+          obtain ⟨hp, -⟩ := HS3 (show ClockStepSat Clock.ReadingCond from hS _)
+          obtain ⟨hs, hlt⟩ := startNano_lt_nanoOf Hs0eq (show sint.Z mono0 ≤ sint.Z mono by omega)
+          rw [Hd hm, until_exact hs hlt, Clock.nanoOf_pos hp]
+        iright; iexists τ'; iframe Hτ Hb
       iapply wp_fupd
       wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot
       · inext; iunfold leaseExpiry; iexists e; iexact He

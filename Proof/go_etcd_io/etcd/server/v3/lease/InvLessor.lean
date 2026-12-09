@@ -983,17 +983,19 @@ instance lessorTimePins_persistent (γl : GName) (W : GName → List w64 → Nat
   unfold lessorTimePins; infer_instance
 
 /-- **An entry's anchor is a reading of this boot** (persistent), at the clock's semantics it was read at
-(as `leaseAnchor`). -/
+(as `leaseAnchor`); (#90 r45, H1) with real time past the reading's (`realTimeLb a.2`), so that a later reading
+`y` of the boot bounds the entry's `E` (`entry_reach_le`: `x.E ≤ max τ_a τ_y`, whichever came first). -/
 def xAnchor (a : w64 × Nat) : IProp GF :=
   BIBase.exists fun (S : ExtSemantics clockExt) => BIBase.exists fun (_ : @ClockSemOk S) =>
-    BIBase.exists fun (hX : HasExt clockExt) => Clock.bootReading (GF := GF) a
+    BIBase.exists fun (hX : HasExt clockExt) =>
+      iprop(Clock.bootReading (GF := GF) a ∗ realTimeLb (G := hG.goose_globalGS) a.2)
 
 instance xAnchor_persistent (a : w64 × Nat) : Persistent (xAnchor (GF := GF) a) := by
   unfold xAnchor
   refine BI.exists_persistent (h := fun S => ?_) _
   refine BI.exists_persistent (h := fun hok => ?_) _
   refine BI.exists_persistent (h := fun hX => ?_) _
-  exact Clock.bootReading_persistent (hG := hG) a
+  infer_instance
 
 /-- **The epoch `ε` of the lessor `γl` started** at the reading `(ms, τs)`, with the handover bound `D`
 (nanoseconds; persistent). (#90 r16, r13 (e) (3)) The start is a reading of this boot (`xAnchor`), so an entry's
@@ -1849,10 +1851,10 @@ theorem leaseAnchor_xAnchor (a : Clock.ClockAnchor) :
     leaseAnchor (GF := GF) (some a) ⊢
       xAnchor (a.mono, a.τ) ∗ globalAddr _root_.Perennial.time.startNano ↦□ a.s := by
   simp only [leaseAnchor, anchorAt, xAnchor]
-  iintro ⟨%S, %hok, %hX, -, -, #Hs, #Hb⟩
+  iintro ⟨%S, %hok, %hX, -, #Hτ, #Hs, #Hb⟩
   iframe Hs
   iexists S, hok, hX
-  iexact Hb
+  iframe Hb Hτ
 
 theorem leaseAnchor_some_elim [S : ExtSemantics clockExt] [ClockSemOk] [hXl : HasExt clockExt] (a : Clock.ClockAnchor) :
     leaseAnchor (GF := GF) (some a) ⊢ machineClockLb a.mono ∗ realTimeLb a.τ ∗

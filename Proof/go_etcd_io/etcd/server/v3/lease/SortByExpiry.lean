@@ -401,7 +401,7 @@ theorem lease.remainingAt_clk (e : _root_.Perennial.time.Time) (r d s0 : w64) :
           sint.Z d = max (sint.Z e.ext' + sint.Z s0 - sint.Z m) minI64⌝ := by
   iintro ⟨#Hs0, #Hr, #Hat⟩
   iunfold remainingAt at Hat
-  icases Hat with (%Hne | ⟨%s, %mono, #Hs, #Hm, %h1, %h2, %h3⟩)
+  icases Hat with (%Hne | ⟨%s, %mono, #Hs, #Hm, %h1, %h2, %h3, -⟩)
   · iexists r
     iframe Hr
     ipureintro

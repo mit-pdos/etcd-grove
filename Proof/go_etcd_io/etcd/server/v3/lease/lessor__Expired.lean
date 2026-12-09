@@ -46,13 +46,14 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
       ((⌜ex = false⌝ ∗ notExpiredLb e r) ∨ ∃ τn : Nat, realTimeLb τn ∗
         ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗
         ∃ s mono : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗ machineClockLb mono ∗
-          ⌜xS3 → e.hasMono = true → sint.Z e.ext' + sint.Z s ≤ sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝) ⊢
+          ⌜xS3 → e.hasMono = true → sint.Z e.ext' + sint.Z s ≤ sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝ ∗
+          (⌜e.hasMono = false⌝ ∨ ∃ τm : Nat, realTimeLb τm ∗ Clock.bootReading (GF := GF) (mono, τm))) ⊢
       |={⊤}=> lessorTimeMuT γl M dc q ∗ xexpFrag γl id q (xv e) ∗
         (⌜ex = false⌝ ∨ ∃ τn : Nat, realTimeLb τn ∗
           ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗
           (⌜¬ xS3 ∨ e.hasMono = false⌝ ∨
             ∃ (ε : Nat) (x : XEntry) (h : List XEntry), ⌜c ≤ ε⌝ ∗ sealed γl id ε (segIdx h ε) x ∗
-              xhistLb γl id h ∗ ⌜lastInEpoch h ε = some x⌝ ∗
+              xhistLb γl id h ∗ ⌜lastInEpoch h ε = some x⌝ ∗ ⌜x.E ≤ (τn : Rat)⌝ ∗
               (∃ s0 : w64, globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗
                 ⌜x.m = sint.Z e.ext' + sint.Z s0⌝) ∗
               ∃ x0 : XEntry, ⌜segFirst h ε = some x0⌝ ∗
@@ -61,7 +62,7 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
                     □ lessorWp γl id ε ∗ epochStart γl ε τs ms D) ∨
                   (⌜x0.kind = .grant⌝ ∗ □ lessorWg γl id ε)))) := by
   iintro ⟨#Hri, Hlc, Hmu, Hx, #Hc, Hreal⟩
-  icases Hreal with (⟨%Hf, -⟩ | ⟨%τn, #Hτ, %Hτn, %s, %mono, #Hs, #Hm, %Hmn⟩)
+  icases Hreal with (⟨%Hf, -⟩ | ⟨%τn, #Hτ, %Hτn, %s, %mono, #Hs, #Hm, %Hmn, Hrd⟩)
   · imodintro; iframe Hmu Hx; ileft; ipureintro; exact Hf
   cases ex
   · imodintro; iframe Hmu Hx; ileft; ipureintro; rfl
@@ -79,16 +80,39 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
     ileft; ipureintro; exact Or.inr hm0
   have hm : e.hasMono = true := by simpa using hm0
   obtain ⟨h1, h2⟩ := Hmn hS hm
+  icases Hrd with (%hnm | ⟨%τm, #Hτm, #Hbm⟩)
+  · rw [hnm] at hm; cases hm
   ihave #Hcp : xClockPast (GF := GF) (sint.Z (xv e).2 + sint.Z s) $$ []
   · iunfold xClockPast; iexists ‹ExtSemantics clockExt›, ‹ClockSemOk›, ‹HasExt clockExt›, mono; iframe Hm; ipureintro; exact h1
   imod (lessorTimeMuT_sealP γl M dc q q id (xv e) s c ⊤ (fun _ _ => CoPset.mem_full) hS ((xvMono_xv e).2 hm)
       hnx (show sint.Z e.ext' + sint.Z s < 2 ^ 62 by omega)) $$ [$Hri $Hlc $Hmu $Hx $Hc $Hs $Hcp] with
-    ⟨Hmu, Hx, %ε, %x, %h, %hcε, #Hsl, #Hlb, %hl, %τs, %ms, %D, %x0, -, %hf, Harm⟩
+    ⟨Hmu, Hx, %ε, %x, %h, %hcε, #Hsl, #Hlb, %hl, %hxE, #Hxa, %τs, %ms, %D, %x0, -, %hf, Harm⟩
+  -- (#90 r45, H1) the entry's bound: its anchor and `expired()`'s reading, two readings of this boot within the
+  -- drift bound of each other under S3, the reading past the entry's deadline (`entry_reach_le`)
+  ihave #Hba := xAnchor_reading (GF := GF) x.a $$ Hxa
+  ihave #Hτa := xAnchor_realTime (GF := GF) x.a $$ Hxa
+  ihave %Hpair := Clock.readingDrift x.a (mono, τm) $$ [Hba Hbm]
+  · isplitl [Hba]
+    · iexact Hba
+    · iexact Hbm
+  have hl2 : x.m = sint.Z e.ext' + sint.Z s := hl.2
+  have hxm : x.m ≤ sint.Z (mono, τm).1 := by simp only; omega
+  have hxE' := entry_reach_le hxE (Hpair (hS _)) hxm
+  have hmax : max τn (max x.a.2 τm) = τn ∨ max τn (max x.a.2 τm) = x.a.2 ∨ max τn (max x.a.2 τm) = τm := by
+    omega
+  ihave #Hτ' : realTimeLb (G := hG.goose_globalGS) (max τn (max x.a.2 τm)) $$ []
+  · rcases hmax with e1 | e1 | e1 <;> rw [e1]
+    · iexact Hτ
+    · iexact Hτa
+    · iexact Hτm
+  have hle1 : (τn : Rat) ≤ ((max τn (max x.a.2 τm) : Nat) : Rat) := by exact_mod_cast Nat.le_max_left _ _
+  have hle2 : ((max x.a.2 τm : Nat) : Rat) ≤ ((max τn (max x.a.2 τm) : Nat) : Rat) := by
+    exact_mod_cast Nat.le_max_right _ _
   imodintro
   iframe Hmu Hx
-  iright; iexists τn; iframe Hτ
+  iright; iexists (max τn (max x.a.2 τm)); iframe Hτ'
   isplitr
-  · ipureintro; exact Hτn
+  · ipureintro; intro hS' E hE; exact Rat.le_trans (Hτn hS' E hE) hle1
   iright
   iexists ε, x, h
   iframe Hsl Hlb
@@ -96,6 +120,8 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
   · ipureintro; exact hcε
   isplitr
   · ipureintro; exact hl.1
+  isplitr
+  · ipureintro; exact Rat.le_trans hxE' hle2
   isplitr
   · iexists s; iframe Hs; ipureintro; exact hl.2
   iexists x0

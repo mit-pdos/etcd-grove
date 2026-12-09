@@ -1022,7 +1022,7 @@ the anchor was read at, so with no instance of the clock in scope). -/
 theorem xAnchor_mono_lt (a : w64 × Nat) :
     xAnchor (GF := GF) a ⊢ ⌜xS3 → 0 < sint.Z a.1 ∧ sint.Z a.1 < 2 ^ 62⌝ := by
   unfold xAnchor
-  iintro ⟨%S, %hok, %hX, #Hb⟩
+  iintro ⟨%S, %hok, %hX, #Hb, -⟩
   letI := S; haveI := hok; haveI := hX
   iunfold Clock.bootReading at Hb
   icases Hb with ⟨%l, -, %hl, %hc⟩
@@ -2746,7 +2746,16 @@ theorem promoteStarted_le (γl : GName) (ε : Nat) (D : Int) {m m' : w64} (h : s
 theorem xAnchor_reading (a : w64 × Nat) : xAnchor (GF := GF) a ⊢ Clock.bootReading a := by
   have hXl : HasExt clockExt := inferInstance
   unfold xAnchor
-  iintro ⟨%S', %hok', %hX', H⟩
+  iintro ⟨%S', %hok', %hX', H, -⟩
+  have e : S' = _ := hX'.sem_eq.symm.trans hXl.sem_eq
+  subst e
+  iexact H
+
+/-- (#90 r45, H1) **Real time is past an entry's anchor's reading**, at the ambient clock semantics. -/
+theorem xAnchor_realTime (a : w64 × Nat) : xAnchor (GF := GF) a ⊢ realTimeLb (G := hG.goose_globalGS) a.2 := by
+  have hXl : HasExt clockExt := inferInstance
+  unfold xAnchor
+  iintro ⟨%S', %hok', %hX', -, H⟩
   have e : S' = _ := hX'.sem_eq.symm.trans hXl.sem_eq
   subst e
   iexact H
@@ -2810,7 +2819,7 @@ theorem xAnchor_pairOkX (x y : w64 × Nat) :
     xAnchor (GF := GF) x ∗ xAnchor y ⊢ ⌜xS3 → Clock.clockPairOk x y⌝ := by
   iintro ⟨#Hx, #Hy⟩
   iunfold xAnchor at Hx
-  icases Hx with ⟨%S, %hok, %hX, #Hbx⟩
+  icases Hx with ⟨%S, %hok, %hX, #Hbx, -⟩
   letI := S; haveI := hok; haveI := hX
   ihave #Hby := xAnchor_reading y $$ Hy
   ihave %Hd := Clock.readingDrift x y $$ [Hbx Hby]
@@ -2982,11 +2991,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 /-- (#90 r29) **An entry of the history, read from the time invariant** (a later credit strips the invariant's `▷`):
 its payload (`Wp` for a `.promote` entry, `Wg` for a `.grant`), and, for a `.promote` entry of an epoch whose start
-is recorded at `(τs, ms, D)`, the start's reading (`xStartA`): `epochStart`. -/
-theorem xhist_entry_read (γl : GName) (id : w64) (h : List XEntry) (x : XEntry) (τs : Rat) (ms D : Int)
-    (E : CoPset) (hE : ↑lessorTimeN ⊆ E) (hx : x ∈ h) :
+is recorded at `(τs, ms, D)`, the start's reading (`xStartA`): `epochStart`; (#90 r45) and, in the same opening, a
+second entry `y`'s bound and anchor (`entryOk`, `xAnchor`: the seal's `x.E ≤ τn`). -/
+theorem xhist_entry_read (γl : GName) (id : w64) (h : List XEntry) (x y : XEntry) (τs : Rat) (ms D : Int)
+    (E : CoPset) (hE : ↑lessorTimeN ⊆ E) (hx : x ∈ h) (hy : y ∈ h) :
     lessorRdInv (GF := GF) γl ∗ £ 1 ∗ xhistLb γl id h ∗ epochRec γl x.ep τs ms D ⊢
-      |={E}=> xPayload γl id x ∗ (⌜x.kind ≠ .promote⌝ ∨ epochStart γl x.ep τs ms D) := by
+      |={E}=> ⌜entryOk y⌝ ∗ xAnchor y.a ∗ xPayload γl id x ∗
+        (⌜x.kind ≠ .promote⌝ ∨ epochStart γl x.ep τs ms D) := by
   unfold lessorRdInv xhistLb epochRec
   iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, Hlc, ⟨%γt, %γh, #Hp, #He, #Hlb⟩, ⟨%γt2, #Hp2, #HS⟩⟩
   ihave %Eγ := lessorPinR_T γl γr γt $$ [$HpR $Hp]
@@ -3005,12 +3016,17 @@ theorem xhist_entry_read (γl : GName) (id : w64) (h : List XEntry) (x : XEntry)
   icases Hb with ⟨%hc, Hi, Hok, %Hslf⟩
   ihave %Hpre := mono_list_auth_lb_valid γh _ hc h $$ Hi Hlb
   have hxc : x ∈ hc := Hpre.2.subset hx
+  have hyc : y ∈ hc := Hpre.2.subset hy
   iunfold xhistOk at Hok
   icases Hok with ⟨%Hok1, Hl, Hsa⟩
   icases (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
       xPayload γl id y)) hxc) $$ Hl with ⟨⟨%hxE, #Hxa, #Hxp⟩, Hlacc⟩
   ihave Hl := Hlacc $$ []
   · iframe Hxa Hxp; ipureintro; exact hxE
+  icases (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
+      xPayload γl id y)) hyc) $$ Hl with ⟨⟨%hyE, #Hya, #Hyp⟩, Hlacc⟩
+  ihave Hl := Hlacc $$ []
+  · iframe Hya Hyp; ipureintro; exact hyE
   icases (BigSepL.bigSepL_mem_acc (Φ := fun y => xStartA (GF := GF) Es y) hxc) $$ Hsa with ⟨#Hxs, Hsacc⟩
   ihave Hsa := Hsacc $$ Hxs
   ihave Hbs := Hacc $$ [Hi Hl Hsa]
@@ -3024,7 +3040,9 @@ theorem xhist_entry_read (γl : GName) (id : w64) (h : List XEntry) (x : XEntry)
     iframe Hxh Hsl Hee Hes Hfz Hbs Hsls
     ipureintro; exact HSlH
   imodintro
-  iframe Hxp
+  isplitr
+  · ipureintro; exact hyE
+  iframe Hya Hxp
   iunfold xStartA at Hxs
   icases Hxs with (%hn | ⟨%τs', %ms', %D', %a, %ha, #Ha⟩)
   · rcases hn with hn | hn
@@ -3050,7 +3068,7 @@ theorem lessorTimeMuT_sealP (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv
         globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗ xClockPast (sint.Z v.2 + sint.Z s0) ⊢
       |={E}=> lessorTimeMuT γl M dc q ∗ xexpFrag γl id qv v ∗
         ∃ (ε : Nat) (x : XEntry) (h : List XEntry), ⌜c ≤ ε⌝ ∗ sealed γl id ε (segIdx h ε) x ∗ xhistLb γl id h ∗
-          ⌜lastInEpoch h ε = some x ∧ x.m = sint.Z v.2 + sint.Z s0⌝ ∗
+          ⌜lastInEpoch h ε = some x ∧ x.m = sint.Z v.2 + sint.Z s0⌝ ∗ ⌜entryOk x⌝ ∗ xAnchor x.a ∗
           ∃ (τs : Rat) (ms D : Int) (x0 : XEntry), epochRec γl ε τs ms D ∗ ⌜segFirst h ε = some x0⌝ ∗
             ((⌜x0.kind = .promote ∧ firstInEpoch h ε = some x0 ∧ floorOk τs D x⌝ ∗ □ lessorWp γl id ε ∗
                 epochStart γl ε τs ms D) ∨
@@ -3065,15 +3083,19 @@ theorem lessorTimeMuT_sealP (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv
   have hx0e : x0.ep = ε := by simpa using hme.2
   ihave #Hrec' : epochRec (GF := GF) γl x0.ep τs ms D $$ []
   · rw [hx0e]; iexact Hrec
-  imod (xhist_entry_read γl id h x0 τs ms D E hE hx0h) $$ [$Hri $Hlc $Hlb $Hrec'] with ⟨#Hpl, Hst⟩
+  have hxh : x ∈ h := (List.mem_filter.1 (List.mem_of_getLast? hl.1)).1
+  imod (xhist_entry_read γl id h x0 x τs ms D E hE hx0h hxh) $$ [$Hri $Hlc $Hlb $Hrec'] with
+    ⟨%hxE, #Hxa, #Hpl, Hst⟩
   imodintro
   iframe Hmu Hx
   iexists ε, x, h
-  iframe Hsl Hlb
+  iframe Hsl Hlb Hxa
   isplitr
   · ipureintro; exact hcε
   isplitr
   · ipureintro; exact hl
+  isplitr
+  · ipureintro; exact hxE
   iexists τs, ms, D, x0
   iframe Hrec
   isplitr
