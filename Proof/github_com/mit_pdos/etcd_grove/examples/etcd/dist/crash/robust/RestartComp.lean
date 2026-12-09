@@ -351,13 +351,14 @@ abbrev ImgRowsK (GF : BundledGFunctors) := SrvRaft → ReqNames → w64 → GoSt
 - `dir` at `.crashed w`: the restart names, the vacancy, code's WAL witness at the restart's phase with code's
   `walFilesH` (M4-A, `walStoreR_alloc`), code's halves of the data store's two pins (M4-B, `dataBoot_born`), and the
   member's image rows `rows`;
-- (P-C6, 2026-12-09, proving-3's rulings 7561178370; shaped to `memBootFK.law` at ef884709ef, which it discharges row
-  for row, `memBootFK_compPK`) `dir` at `.fresh cs`, a start before the member's birth: the disk's leftovers
-  `compFirstRows n.a c.dd ∨ emp` (`compDiskF`'s last disjunct: the first start's exclusive area rows, or nothing; it
-  becomes `compFirstRows ∨ compLeftRows`, `wal.bootResLeftKA`'s three cases, once proving-3's at-rest crash edit lands,
-  ruling 3), raft's boot token at the contexts `cs` and the vacancy, the registry at `γ.reg`, empty, code's WAL witness at
-  the fresh phase `walRWF … w none` (`walBootF`'s client output; the store's fresh arm holds the WAL at rest and, ruling
-  1, the area's crash token, lent at `wal.Create`), the data store's code side at `first` (`dataCodeF c n.g`,
+- (P-C6, 2026-12-09, proving-3's rulings 7561178370; shaped to `memBootFK.law` as corrected at ef7e1c715a, #92
+  7561551716, which it discharges row for row, `memBootFK_compPK`) `dir` at `.fresh cs`, a start before the member's
+  birth: the WAL area's leftovers `compLeftAK n.a c.dd` (`wal.bootResLeftKA`'s three WAL cases, ruling 3: no WAL,
+  `Create`'s blank WAL, or one whose name may not be durable; without the area's crash token, which the store's fresh
+  arm holds, ruling 1, nor the data directory's path claim and call permission, which are `dataCodeF`'s),
+  raft's boot token at the contexts `cs` and the vacancy, the registry at `γ.reg`, empty, code's WAL witness at the
+  fresh phase `walRWF … w none` (`walBootF`'s client output; the store's fresh arm holds the WAL at rest and the crash
+  token, lent at `wal.Create`), the data store's code side at `first` (`dataCodeF c n.g`,
   `dataBootF`'s client output), and the keep slot's writer `SW n.γs`. Raft's initial state and the snapshot map are not
   here (ruling 2): they stay in `memberInvR`'s not-born arm, and `newRaftNode`'s step takes them through the invariant;
 - at `.stopped`: `False` (no run of the components keeps a stopped image);
@@ -385,7 +386,7 @@ def compK (c : DataN) (n : CompRN GF) (rows : ImgRowsK GF)
         rows γ ρ id dd w ∗ SW n.γs)
     | .fresh cs =>
         letI : MemStorReg GF := ⟨γ.reg⟩
-        iprop((compFirstRows n.a c.dd ∨ emp) ∗
+        iprop(compLeftAK n.a c.dd ∗
           nodeBoot γ.cl srvClusterN γ.vs cs id ∗ nodeVacant γ.cl id ∗
           memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
           (∃ w : WalAbs, Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw w none) ∗
