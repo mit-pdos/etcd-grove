@@ -557,8 +557,9 @@ no realization record (`I_comp` is proving-3's). Proved over named hypotheses:
   `idKeyFact_pfxOk`.
 - Provisional, as `compKeep`/`compCode`: the crash names of `memK`'s token and `memC`'s vacancy are separate `∃`s. The
   two credits go unused.
-- Tiers: the law's statement names SlotRealize's `slotProtoI`, and the proof uses `idClusterN_sub_robustMask`. So the
-  fix to RestartLaws' defs→linking import has to move those (and `walN_sub_robustMask`) into a defs module.
+- Tiers: done. `slotProtoI` and the mask lemmas moved to the defs module `SlotDefs.lean` (H7, 0adbeb6082).
+  `memBootImg_law_holds` takes `mvcc.api.names_nonempty.law` as a hypothesis in place of the linked
+  `mvccApi_names_nonempty_law_holds` (62048e8d3e). `compImgPieces` sets `protoI := slotProtoI`.
 ## SCAFFOLD-wal-restart (M4-A, branch `robust-m4-wal/2026-12-09`): the WAL's restart operations over the store
 
 `robust/WalRestart.lean`, `robust/WalRestartOps.lean`. **No `sorry`, no `axiom`**; built on the VM over `0e1fa37c99`.
@@ -669,6 +670,7 @@ the closed backend and the payload's half are in the store's body, not the clien
   `idKeyFact_pfxOk`.
 - Provisional, as `compKeep`/`compCode`: the crash names of `memK`'s token and `memC`'s vacancy are separate `∃`s. The
   two credits go unused.
-- Tiers: the law's statement names SlotRealize's `slotProtoI`, and the proof uses `idClusterN_sub_robustMask`. So the
-  fix to RestartLaws' defs→linking import has to move those (and `walN_sub_robustMask`) into a defs module.
+- Tiers: done. `slotProtoI` and the mask lemmas moved to the defs module `SlotDefs.lean` (H7, 0adbeb6082).
+  `memBootImg_law_holds` takes `mvcc.api.names_nonempty.law` as a hypothesis in place of the linked
+  `mvccApi_names_nonempty_law_holds` (62048e8d3e). `compImgPieces` sets `protoI := slotProtoI`.
   (round 4) `compK`, `bootRestartK.law`, `compPK`; `newServerR_of_specCaseComp` **`sorry`** (listed: the port of `member_crash_boot`'s restart-arm glue over `specCaseComp` at `compK`; believable: today's same glue is proved over `hNSC`).
