@@ -1329,9 +1329,36 @@ one place, to be taken as a single sketch to the coordinator (2026-12-09).
     `T.Wh ∗ S.Fx0` → bootstrapBackend(true) → `T.Wh1 ∗ S.Fxh` → IsDirWriteable → `T.Wh2 ∗ S.Fxh2` →
     bootstrapWALFromSnapshot does not return; `S.Fxh2` = wp_filesLentG's data-side pre; no `bkPreImage` on `Fx0`, F12),
     `walDiscardF.law T` (`T.Wu` → err, or the false arm's state);
-  - data side (n2os or ours): `BtFData.ok S`, `dataRemoveF.law S`.
+  - data side (n2os or ours): `BtFData.ok S`, `dataRemoveF.law S T`, `dataDiscardUpdF.law S` (MR8 below).
 - walExistF.law, first stated with only the #false post, was false (named-WAL disjuncts force true, proving-3 #92 7562534622); restated in the two-arm form.
 - op 2 (`walUnsavedF.law`), first stated one-armed, was false at WT-1 (#92 7562655228); restated two-armed, WT-1's arm
   ending in `Fatal` (`walTornF.law`); then made joint over `(S, T)` (the backend step needs `S.Fx0`).
 - `walExistF.law` gains the premise `(letI := a.ext; Fs.FsNoErr)` (#92 7563038108: Unsaved's (true,nil) at a clean
   blank WAL and Discard need it; the WAL helper carries it in `Wt`/`Wu`/`Wh`).
+- **MR8 (branch robust-m4-btf2/2026-12-09, on proving-3's `h7-l2-next`; both theorems still proved, no sorry/axiom):**
+  - **The removal window (#92 7563300177):** `dataRemoveF.law S T` is joint with the WAL side:
+    `rmBackend.law cfg (walStore … ∗ S.Pm X cl.C dc g ∗ T.Wu … ∗ S.Fx0 … d) (T.Wu … ∗ ∃ d', S.Fx … d')`.
+    `S.Pm : (WalAbs → IProp) → CoupleCtx → DataN → DataG → IProp` is a new `BtFData` field (persistent,
+    `BtFData.ok.hPm`), `memberInvX` once compK `.fresh` carries it; BtF's pre takes `□ S.Pm X cl.C dc g`. The
+    `walStore` it needs is BtF's pre's own (persistent) conjunct: nothing added. New WAL lens `walUnsavedLensF.law T`
+    (`Wu ⊢ ∃ w p, walRWF … w p ∗ ⌜w.fresh? = some .none ∨ ∃ md, w.fresh? = some (.unsaved md)⌝ ∗ (walRWF … w p -∗ Wu)`,
+    `.none` admitted #92 7563530235), the data helper's premise for `dataRemoveF.law` (not a hypothesis of
+    `bootFirstS_holds`).
+  - **Gap 4 (#92 7563300177):** `walExistF.law`'s false arm is `∃ w' i ic, ⌜w' = .none ∨ ∃ md, w' = .made md [] 0⌝ ∗
+    walRWF … w' (some (i, true, ic))`; BtF's `Create` client text is `∀ w0 md, ⌜w0 = .none ∨ ∃ md0, w0 = .made md0 [] 0⌝
+    -∗ X w0 ==∗ X (.made md [] 0)`; `walCreateUsF` takes `w0` (proving-3's `walStoreF_rename` from any checked `w0`).
+  - **`hNoWal` (#92 7563300177):** joint with the WAL's false output:
+    `∀ … d w' i ic, … → (w' = .none ∨ …) → walPartK cfg a ∗ walRWF … w' (some (i,true,ic)) ∗ S.Fx0 … d ⊢ |==> walPartK cfg a
+    ∗ walRWF … ∗ S.Fx … d`. The data side's `Fd Fsn Fx0 Fx D0 Qc0 Qo0 xb Qk Fxh Fxh2` take the data state `d` (compK
+    `.fresh`'s `∃ d`, `dataCodeF dc g d`, threaded from BtF's pre); `hPre` is `S.Fx … d ⊢ ⌜bkPreImage (S.D0 … d)⌝`.
+    FCORE's open is indexed (`{κ}`: `Fx D0 Qc0 Qo0 xb Qk : κ → …`, `Exist`'s false and `Discard`'s success give
+    `∃ k, Fx k`, post `∃ k, Qk k i0`); BtF's post is `∃ d', S.Qk … d' i0`.
+  - **Unsaved's error arm (#92 7563477428):** `bootFirstG.unsaved.law` is three-armed (`(true,nil)` → `Fu`,
+    `(false,nil)` → `Fh`, `err ≠ nil` → `Fe`); FCORE runs the `haveWAL` path on `Fh ∨ Fe` (`haveBackend/haveDirW/
+    haveTorn.or`). New `BtFWal` fields `We We1 We2` and the named hypothesis `walHaveErrF.law S T` (walTornF's shape from
+    `We`, sharing `S.Fxh/Fxh2`): **open named hypothesis until M5 (#92 7563477428)**.
+  - **Gap 6 (#92 7563495989):** `walDiscardF.law`'s pre gains `(∀ md, X (.made md [] 0) ==∗ X .none)`; BtF obtains it
+    after the removal from the new data law `dataDiscardUpdF.law S`:
+    `S.Pm X cl.C dc g ∗ S.Fx … d ⊢ |={⊤}=> (∀ md, X (.made md [] 0) ==∗ X .none) ∗ S.Fx … d`.
+  - **Gap 7 (#92 7563550892):** `walExistF.law` and `walDiscardF.law` take `(∃ jd, (cfg.DataDir', jd) ∈ a.R ∧
+    cfg.DataDir' ≠ a.r)`, and BtF's pure premises gain it (the glue: `memberAreasFresh`/`compLeft_split`).

@@ -20,8 +20,10 @@ piece of the file system the plain proof takes whole replaced by a generic resou
   mode crash-tagged), and CORE's path law `bootPathLaw` (`BootRestartG.lean`) at every inode, giving the record's
   path row and a rest `Qk i0`.
 
-Post: `bootOkK` at the open's crash-mode tag `some i0` and the created WAL `h` (its six rows lent), `Q2 h`, `Qk i0`
-and `Fr`. Defs tier: every callee spec is a hypothesis. Status: SCAFFOLD.md, "M4 BtF-CORE".
+Post: `bootOkK` at the open's crash-mode tag `some i0` and the created WAL `h` (its six rows lent), `Q2 h`, `Qk k i0`
+at some index `k` and `Fr`. (#92 7563300177) The open's parameters are indexed by `κ` (the data state the open finds;
+the two paths reach `∃ k, Fx k`), each `Fx k` giving the pre-image of `D0 k`. (#92 7563477428) `Unsaved` is
+three-armed; its `(false, nil)` and error arms both run the `haveWAL` path, on `Fh ∨ Fe`. Defs tier: every callee spec is a hypothesis. Status: SCAFFOLD.md, "M4 BtF-CORE".
 -/
 module
 
@@ -85,22 +87,24 @@ abbrev bootFirstG.snap.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
 `a` without its disk fragment and crash token, `bootFs.walPartK`, and `wal.Create.specSrv`'s client updates `Q1`, `Q2`
 at the member's metadata) and the backend open's file input `Fx`; or `true` (a named blank WAL a crashed earlier
 attempt left), `Ft`. -/
-abbrev bootFirstG.walExist.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fw Fx0 Fx Ft : IProp GF)
-    (a : WalA GF) (id cid : w64) (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF) : Prop :=
+abbrev bootFirstG.walExist.law {κ : Type} (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (Fw Fx0 : IProp GF) (Fx : κ → IProp GF) (Ft : IProp GF) (a : WalA GF) (id cid : w64) (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ Fw ∗ Fx0 }}
     (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #cfg.DedicatedWALDir'))
   {{ (b : Bool), RET #b;
-      ⌜b = false⌝ ∗ bootFs.walPartK cfg a ∗ wal.createUs a id cid Q1 Q2 ∗ Fx ∨ ⌜b = true⌝ ∗ Ft }}
+      ⌜b = false⌝ ∗ bootFs.walPartK cfg a ∗ wal.createUs a id cid Q1 Q2 ∗ (∃ k, Fx k) ∨ ⌜b = true⌝ ∗ Ft }}
 
-/-- **`wal.Unsaved(cfg.Logger, cfg.WALDir())` on `Ft`**, two arms (proving-3 #92 7562655228): the blank WAL holds
-nothing a `Save` wrote, `(true, nil)`, and `Fu`; or (WT-1, `nonissues/etcd-wal-torn-type-byte-unbootable.md`: a state
-frame whose type byte is torn to 0) `false` or an error, and `Fh`, the `haveWAL` path's resources. -/
-abbrev bootFirstG.unsaved.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Ft Fu Fh : IProp GF) : Prop :=
+/-- **`wal.Unsaved(cfg.Logger, cfg.WALDir())` on `Ft`**, three arms (proving-3 #92 7562655228, 7563477428): the blank
+WAL holds nothing a `Save` wrote, `(true, nil)`, and `Fu`; or (WT-1, `nonissues/etcd-wal-torn-type-byte-unbootable.md`:
+a state frame whose type byte is torn to 0) `(false, nil)` and `Fh`; or an error (a bad tail that need not be torn),
+and `Fe`. Go keeps the WAL on both of the last two (bootstrap.go:89-101): the `haveWAL` path's resources. -/
+abbrev bootFirstG.unsaved.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Ft Fu Fh Fe : IProp GF) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ Ft }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Unsaved)) (Val #cfg.Logger'))
       (Val #cfg.DedicatedWALDir'))
   {{ (b : Bool) (err : GoInterface), RET (PairV #b #err);
-      ⌜b = true ∧ err = GoInterface.nil⌝ ∗ Fu ∨ ⌜b = false ∨ err ≠ GoInterface.nil⌝ ∗ Fh }}
+      ⌜b = true ∧ err = GoInterface.nil⌝ ∗ Fu ∨ ⌜b = false ∧ err = GoInterface.nil⌝ ∗ Fh ∨
+      ⌜err ≠ GoInterface.nil⌝ ∗ Fe }}
 
 /-- **The `haveWAL` path on WT-1's disk, its backend**: `bootstrapBackend(cfg, true)` on `Fh`: an error, or `Fh1` at the
 record `bkl`. -/
@@ -136,14 +140,15 @@ abbrev bootFirstG.rmBackend.law (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
 
 /-- **`wal.Discard(cfg.Logger, cfg.WALDir())` on `Fv`**: an error, or the first start's state `walExist.law`'s `false`
 arm gives (the WAL discarded: `bootstrapStorage`'s inputs at the area `a`, `Create`'s client, the open's input `Fx`). -/
-abbrev bootFirstG.discard.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fv Fx : IProp GF) (a : WalA GF)
+abbrev bootFirstG.discard.law {κ : Type} (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fv : IProp GF)
+    (Fx : κ → IProp GF) (a : WalA GF)
     (id cid : w64) (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ Fv }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #cfg.Logger'))
       (Val #cfg.DedicatedWALDir'))
   {{ (err : GoInterface), RET #err;
       ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∨
-      ⌜err = interface.nil⌝ ∗ bootFs.walPartK cfg a ∗ wal.createUs a id cid Q1 Q2 ∗ Fx }}
+      ⌜err = interface.nil⌝ ∗ bootFs.walPartK cfg a ∗ wal.createUs a id cid Q1 Q2 ∗ (∃ k, Fx k) }}
 
 /-- **`fileutil.Exist(cfg.BackendPath())` on the open's file input `Fx`** (`bootstrapBackend.spec`'s first-start
 premise, verbatim). -/
@@ -281,23 +286,26 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     -- the file system
-    (F0 Fw Fsn Fx0 Fx Fr Ft Fu Fv Fh : IProp GF) (Fh1 Fh2 : Loc → IProp GF)
+    {κ : Type} (F0 Fw Fsn Fx0 : IProp GF) (Fx : κ → IProp GF) (Fr Ft Fu Fv Fh : IProp GF) (Fh1 Fh2 : Loc → IProp GF)
     (hTD : bootFirstG.touchD.law cfg F0) (hTM : bootFirstG.touchM.law cfg F0 Fw Fsn)
     (hSS : bootFirstG.snap.law cfg Fsn Fx0 Fr)
     -- the WAL
     (a : WalA GF) (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF)
     (hEx : bootFirstG.walExist.law cfg Fw Fx0 Fx Ft a (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') Q1 Q2)
     -- a named blank WAL: `Unsaved` → `true`, the backend removed durably, the WAL discarded
-    (hUn : bootFirstG.unsaved.law cfg Ft Fu Fh)
+    (Fe : IProp GF) (hUn : bootFirstG.unsaved.law cfg Ft Fu Fh Fe)
     -- WT-1 (`Unsaved` not `(true, nil)`): the `haveWAL` path, which ends in `Fatal`
-    (hHB : bootFirstG.haveBackend.law cfg Fh Fh1) (hDW : bootFirstG.haveDirW.law cfg Fh1 Fh2)
+    (hHB : bootFirstG.haveBackend.law cfg iprop(Fh ∨ Fe) Fh1) (hDW : bootFirstG.haveDirW.law cfg Fh1 Fh2)
     (hTorn : bootFirstG.haveTorn.law cfg Fh2)
     (hRm : bootFirstG.rmBackend.law cfg Fu Fv)
     (hDis : bootFirstG.discard.law cfg Fv Fx a (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') Q1 Q2)
     -- the backend's open
-    (mf : BModeF HasLC.hasLC GF) (D0 : backend.Data) (Qc0 Qo0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
-    (xb : Prop) (Qk : Fs.Ino → IProp GF)
-    (hBEx : bootFirstG.backendExist.law cfg Fx D0 xb)
+    -- (#92 7563300177) indexed by `κ` (the data state the open finds: `removeBackendDurably`'s path reaches another one
+    -- than `Exist`'s `false`), each index's pre-image a consequence of its input `Fx k`
+    (mf : BModeF HasLC.hasLC GF) (D0 : κ → backend.Data)
+    (Qc0 Qo0 : κ → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (xb : κ → Prop) (Qk : κ → Fs.Ino → IProp GF)
+    (hBEx : ∀ k, bootFirstG.backendExist.law cfg (Fx k) (D0 k) (xb k))
+    (hPre : ∀ k, Fx k ⊢ ⌜bkImage.bkPreImage (D0 k)⌝)
     (hmd : ∀ i : Fs.Ino, (mf.at i).tagOf = some i)
     -- `bootstrap.spec`'s premises
     (Hnf : cfg.UnsafeNoFsync' = false) (Hidr : bootGo.idRaftOk cfg U) (Hune : bootGo.urlsNe U)
@@ -308,17 +316,16 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     (Hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken')
     (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk ∧
-          bkImage.bkPreImage D0⌝ ∗
+        ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
         F0 ∗
         -- the backend open's wand and certificate law (`bootstrapBackend.spec`'s first-start arm) and the path law
-        (Fx -∗ ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
-          backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D0 Qc0 Qo0 P W Pk mf) ∗
+        (∀ k, Fx k -∗ ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
+          backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' (D0 k) (Qc0 k) (Qo0 k) P W Pk mf) ∗
         □ (∀ i0 : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (mf.at i0)) ∗
-        (∀ i0 : Fs.Ino, bootPathLaw cfg Qo0 i0 mf (Qk i0)) ∗
+        (∀ k (i0 : Fs.Ino), bootPathLaw cfg (Qo0 k) i0 mf (Qk k i0)) ∗
         srvTermPos γ.cl ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
         (∃ H : http.HttpNet GF, bootNetOk H cfg U) }}
       (App (Val (@! bootstrap)) (Val #cfg))
@@ -327,13 +334,13 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
           ∃ (i0 : Fs.Ino) (h : WalH GF),
             bootOkK cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
               (bootGo.dir U cfg.InitialClusterToken') b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
-            ⌜h.toWalA = a⌝ ∗ Q2 h ∗ Qk i0 ∗ Fr }} := by
+            ⌜h.toWalA = a⌝ ∗ Q2 h ∗ (∃ k, Qk k i0) ∗ Fr }} := by
   have hClus := bootstrapCluster.spec_fresh hC.hClus
   have hRaft := bootstrapRaft.spec_fresh hC.hRaft
   have hStor := bootstrapStorage.spec_freshK hC.hStor
   wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, HF0, Hopen, #Hic, #Hpl, #Htp, HLB, HIr, #Hnet⟩
   icases Hnet with ⟨%Hn, #Hnet⟩
-  obtain ⟨Hcok, Hfresh, Hwb, Hdb, Hpre⟩ := Hpure
+  obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
   wp_auto
   ipersist cfg
   ihave #Hcf := cfg
@@ -451,9 +458,19 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     · iframe DedicatedWALDirF
     wp_apply hUn $$ [HFt] as %ub %uerr Hu
     · iframe HFt; try iframe #
-    icases Hu with (⟨%Hub, HFu⟩ | ⟨%Hub, HFh⟩)
+    icases Hu with (⟨%Hub, HFu⟩ | Hhe)
     rotate_right
-    · -- WT-1: `Unsaved` not `(true, nil)`: the `haveWAL` path, which does not return
+    · -- WT-1 (`(false, nil)`) or an error (#92 7563477428): Go keeps the WAL, the `haveWAL` path, which does not
+      -- return
+      ihave Hhe : iprop(⌜ub = false ∨ uerr ≠ GoInterface.nil⌝ ∗ (Fh ∨ Fe)) $$ [Hhe]
+      · icases Hhe with (⟨%Hub, HFh⟩ | ⟨%Hub, HFe⟩)
+        · isplitr
+          · ipureintro; exact Or.inl Hub.1
+          ileft; iexact HFh
+        · isplitr
+          · ipureintro; exact Or.inr Hub
+          iright; iexact HFe
+      icases Hhe with ⟨%Hub, HFh⟩
       try wp_auto
       wp_join at next with [unsaved uerr]
       · cases uerr with
@@ -560,7 +577,11 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     subst Heq
     wp_auto
     -- `bootstrapBackend(cfg, false)`: the first-start arm at the open mode `mf`
-    have hBk := hC.hBack cfg false none N γ.cl Lk Ir Fx mf D0 Qc0 Qo0 xb Hlen Hcok Hwb Hdb (fun _ => hBEx)
+    icases HFx with ⟨%k, HFx⟩
+    icases persistent_entails_left (hPre k) $$ HFx with ⟨HFx, %Hpre⟩
+    ispecialize Hopen $$ %k
+    have hBk := hC.hBack cfg false none N γ.cl Lk Ir (Fx k) mf (D0 k) (Qc0 k) (Qo0 k) (xb k) Hlen Hcok Hwb Hdb
+      (fun _ => hBEx k)
     simp only at hBk
     wp_apply hBk
       $$ [Hfg Hvoff HFx Hopen HLB HIr] as %bkl %berr Hb
@@ -582,7 +603,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     iNamed Hrows
     -- the record's path row from the open's output (`bootPathLaw`), with the open's tag
     icases bootBackendNewM_tagIno γ.cl N γA d D (some i0) Ir $$ Hnew with ⟨Hnew, #Htag⟩
-    ihave HpL := Hpl $$ %i0
+    ihave HpL := Hpl $$ %k %i0
     iunfold bootPathLaw at HpL
     ihave Hpp := HpL $$ %d.γB %d.P %(fun _ => mvcc.api.mvccW d.gx)
       %(fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) [Hpath] [Htag]
@@ -684,6 +705,8 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     iunfold wal.bootOkQ at Hwal
     icases Hwal with ⟨%h, %Hha, HwL, Harea, HQ2⟩
     iexists i0, h
+    ihave HQk : iprop(∃ k, Qk k i0) $$ [HQk]
+    · iexists k; iexact HQk
     iframe HQ2 HQk HFr
     isplitl
     rotate_left
@@ -726,7 +749,11 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   subst Hb
   wp_auto
   -- `bootstrapBackend(cfg, false)`: the first-start arm at the open mode `mf`
-  have hBk := hC.hBack cfg false none N γ.cl Lk Ir Fx mf D0 Qc0 Qo0 xb Hlen Hcok Hwb Hdb (fun _ => hBEx)
+  icases HFx with ⟨%k, HFx⟩
+  icases persistent_entails_left (hPre k) $$ HFx with ⟨HFx, %Hpre⟩
+  ispecialize Hopen $$ %k
+  have hBk := hC.hBack cfg false none N γ.cl Lk Ir (Fx k) mf (D0 k) (Qc0 k) (Qo0 k) (xb k) Hlen Hcok Hwb Hdb
+    (fun _ => hBEx k)
   simp only at hBk
   wp_apply hBk
     $$ [Hfg Hvoff HFx Hopen HLB HIr] as %bkl %berr Hb
@@ -748,7 +775,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   iNamed Hrows
   -- the record's path row from the open's output (`bootPathLaw`), with the open's tag
   icases bootBackendNewM_tagIno γ.cl N γA d D (some i0) Ir $$ Hnew with ⟨Hnew, #Htag⟩
-  ihave HpL := Hpl $$ %i0
+  ihave HpL := Hpl $$ %k %i0
   iunfold bootPathLaw at HpL
   ihave Hpp := HpL $$ %d.γB %d.P %(fun _ => mvcc.api.mvccW d.gx)
     %(fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) [Hpath] [Htag]
@@ -850,6 +877,8 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   iunfold wal.bootOkQ at Hwal
   icases Hwal with ⟨%h, %Hha, HwL, Harea, HQ2⟩
   iexists i0, h
+  ihave HQk : iprop(∃ k, Qk k i0) $$ [HQk]
+  · iexists k; iexact HQk
   iframe HQ2 HQk HFr
   isplitl
   rotate_left
