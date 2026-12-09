@@ -546,7 +546,7 @@ def lessorTimeMuF (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : w64) : IP
     xTtlTie M T ∗
     globalAddr _root_.Perennial.time.startNano ↦□ s ∗ primTie γt ε dc 1 ∗
     dghostVar γt.fz (DFrac.own (1 : Qp).half) (some id) ∗
-      epochEsMuW γt 1 ε (xWallOk X) (xS3 ∧ dc ≠ chan.nil))
+      epochEsMuW γt 1 ε (xWallOk X) (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil))
 
 /-- **The loose share from the tight one**: any leases exempt. -/
 theorem lessorTimeMuT_loose (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : Qp) (Z : w64 → Prop) :
@@ -766,7 +766,7 @@ theorem lessorTimeMuX_demote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (Z :
     (fun k => xTieAt (sint.Z s) ε (chan.nil ≠ chan.nil) ((T.lookup k).getD 0) (X.lookup k)) 1 ?_ $$ Hhs
   · intro k l hk; exact ⟨fun v hv => (by rw [hf k v hv]; exact xTie_forever _ _ _ _ l), hk.2⟩
   imod (primTie_end γt ε dc) $$ Hpt with #Hpt
-  ihave Hes := epochEsMuW_weakR (GF := GF) γt 1 ε _ (xS3 ∧ chan.nil ≠ chan.nil) (fun h => absurd rfl h.2) $$ Hes
+  ihave Hes := epochEsMuW_weakR (GF := GF) γt 1 ε _ (xS3 ∧ ¬ leasesNoExpiry ∧ chan.nil ≠ chan.nil) (fun h => absurd rfl h.2.2) $$ Hes
   imodintro
   iframe Hm
   iexists γt, ε, X, H, s, T
@@ -1104,7 +1104,7 @@ theorem lessorTimeMuT_grant (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
       exact ⟨g.1, fun _ _ => g.2.1, fun τs _ D _ => g.2.2 τs D⟩
     iintro %_ %sx %hk
     exact (hk rfl).elim
-  ihave Hes : epochEsMuW (GF := GF) γt 1 ε (xWallOk (X.insert id w)) (xS3 ∧ dc ≠ chan.nil) $$ [Hes HeeM]
+  ihave Hes : epochEsMuW (GF := GF) γt 1 ε (xWallOk (X.insert id w)) (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil) $$ [Hes HeeM]
   · iunfold epochEsMuW; iexists Es0; iframe Hes HeeM Hst; ipureintro
     exact ⟨HEs0, fun S hS => xWallOn_insert (HW0 S hS) (fun hS3 _ _ hnm => hwall hS3 hnm)⟩
   imod (ghost_map_insert (GF := GF) (γ := γt.xe) id w hX) $$ HX with ⟨HX, Hx⟩
@@ -1551,7 +1551,7 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
           rw [hnone] at h'; cases h'
     iintro %hf
     cases hf
-  ihave Hes : epochEsMuW (GF := GF) γt 1 ε (xWallOk (X.insert id w)) (xS3 ∧ dc ≠ chan.nil) $$ [Hes HeeM]
+  ihave Hes : epochEsMuW (GF := GF) γt 1 ε (xWallOk (X.insert id w)) (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil) $$ [Hes HeeM]
   · iunfold epochEsMuW; iexists Es0; iframe Hes HeeM Hst; ipureintro
     exact ⟨HEs0, fun S hS => xWallOn_insert (HW0 S hS) (fun hS3 _ _ hnm => hwall hS3 hnm)⟩
   imod (ghost_map_update (GF := GF) (γ := γt.xe) w) $$ HX Hx with ⟨HX, Hx⟩
@@ -1832,10 +1832,10 @@ theorem lessorTimeMuT_seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv 
   have hym0 : y.m = sint.Z v.2 + sint.Z s0 := by rw [hym, E5]
   have hlast : lastInEpoch h1 ε = some y := by rw [← hyε]; exact lastInEpoch_of_getLast hy
   -- the epoch is started (under S3, while primary)
-  icases epochEsMuW_started (GF := GF) γt q ε (xWallOk X) (xS3 ∧ dc ≠ chan.nil) $$ Hes with ⟨Hes, #Hst⟩
+  icases epochEsMuW_started (GF := GF) γt q ε (xWallOk X) (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil) $$ Hes with ⟨Hes, #Hst⟩
   iunfold epochStartedIf at Hst
   icases Hst with (%Hn | ⟨%S, #HS⟩)
-  · exfalso; exact Hn ⟨hS, hdc⟩
+  · exfalso; exact Hn ⟨hS, hnx, hdc⟩
   obtain ⟨τs, ms, D⟩ := S
   -- the time invariant
   iunfold lessorRdInv at Hri
@@ -2057,11 +2057,11 @@ def lessorTimeMuP (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Nat) (C :
 `xClass` and every refresh kept its monotonic reading), the epoch `ε`'s start `(τs, ms, D)` is recorded in the time
 invariant (`epochRec`), or nothing is; either way `le.mu`'s tight share comes back. Over an empty map the caller has
 no reading and records the start all the same (r21 (2a)); with a reading it adds the anchor (`epochRec_start`).
-(#90 r28) The caller proves `C` under S3 (`hSC`), so the share it gives back has the epoch started under S3 while
+(#90 r28) The caller proves `C` under S3 with leases expiring (`hSC`; #90 r39), so the share it gives back has the epoch started under S3 while
 primary (`epochStartedIf`). -/
 theorem lessorTimeMuP_finish (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Nat) (C : Prop) (τs : Rat)
     (ms D : Int) (a : w64 × Nat) (ha : (a.2 : Rat) = τs ∧ sint.Z a.1 = ms) (E : CoPset) (hE : ↑lessorTimeN ⊆ E)
-    (hSC : xS3 → C) :
+    (hSC : xS3 → ¬ leasesNoExpiry → C) :
     lessorRdInv (GF := GF) γl ∗ xAnchor a ∗ lessorTimeMuP γl M dc ε C τs D ⊢
       |={E}=> lessorTimeMuT γl M dc 1 ∗ ((⌜C⌝ ∗ epochStart γl ε τs ms D) ∨ ⌜¬ C⌝) := by
   unfold lessorRdInv lessorTimeMuP
@@ -2132,7 +2132,7 @@ theorem lessorTimeMuP_finish (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε 
       · ipureintro; exact HXH
       isplitr
       · ipureintro; exact ⟨fun hS hdc id v hv _ => HPF.1 hS hdc id v hv, HPF.2⟩
-      ihave #Hsi : epochStartedIf (GF := GF) (lrnTime γr) ε (xS3 ∧ dc ≠ chan.nil) $$ []
+      ihave #Hsi : epochStartedIf (GF := GF) (lrnTime γr) ε (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil) $$ []
       · iunfold epochStartedIf; iright; iexists (τs, ms, D); iexact Hst
       iunfold epochEsMuW
       iexists Es.insert ε (τs, ms, D)
@@ -2165,8 +2165,8 @@ theorem lessorTimeMuP_finish (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε 
       · ipureintro; exact HXH
       isplitr
       · ipureintro; exact ⟨fun hS hdc id v hv _ => HPF.1 hS hdc id v hv, HPF.2⟩
-      ihave #Hsi : epochStartedIf (GF := GF) (lrnTime γr) ε (xS3 ∧ dc ≠ chan.nil) $$ []
-      · iunfold epochStartedIf; ileft; ipureintro; exact fun h => hC (hSC h.1)
+      ihave #Hsi : epochStartedIf (GF := GF) (lrnTime γr) ε (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil) $$ []
+      · iunfold epochStartedIf; ileft; ipureintro; exact fun h => hC (hSC h.1 h.2.1)
       iunfold epochEsMuW
       iexists Es
       iframe Hes HeeM Hsi
@@ -2463,7 +2463,7 @@ theorem lessorTimeMuQ_finish0 (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε
     · ipureintro; intro id v hv; rw [hX id] at hv; cases hv
     isplitr
     · ipureintro; exact ⟨fun _ _ id v hv => (by rw [hX id] at hv; cases hv), HPF.2⟩
-    ihave #Hsi : epochStartedIf (GF := GF) (lrnTime γr) ε (xS3 ∧ dc ≠ chan.nil) $$ []
+    ihave #Hsi : epochStartedIf (GF := GF) (lrnTime γr) ε (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil) $$ []
     · iunfold epochStartedIf; iright; iexists (τs, ms, D); iexact Hst
     iunfold epochEsMuW
     iexists Es.insert ε (τs, ms, D)
@@ -3266,7 +3266,7 @@ theorem lessorTimeMuT_alloc (γl : GName) (γt : LessorTimeNames) (M' : GMap w64
     by_cases h0 : (0 : Nat) = k
     · omega
     · rw [GMap.lookup_insert_ne _ _ h0] at hk; simp at hk
-  iunfold epochStartedIf; ileft; ipureintro; intro h; exact h.2 rfl
+  iunfold epochStartedIf; ileft; ipureintro; intro h; exact h.2.2 rfl
 
 end alloc
 
@@ -3283,7 +3283,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 window**: it is not `forever` (the primacy conjunct), the current epoch is started (`epochStartedIf`), and a started
 epoch's records keep `xWallOk`. So `Renew`'s `refreshKeepLater` keeps it (`after_wall_false`). -/
 theorem lessorTimeMuT_wall (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : w64) (v : w64 × w64)
-    (hS : xS3) (hdc : dc ≠ chan.nil) (hv : ¬ xvMono v) :
+    (hS : xS3) (hdc : dc ≠ chan.nil) (hv : ¬ xvMono v) (hnx : ¬ leasesNoExpiry) :
     lessorTimeMuT (GF := GF) γl M dc 1 ∗ xexpFrag γl id 1 v ⊢
       lessorTimeMuT γl M dc 1 ∗ xexpFrag γl id 1 v ∗ ⌜xWall v⌝ := by
   unfold lessorTimeMuT lessorTimeMuX xexpFrag
@@ -3296,10 +3296,10 @@ theorem lessorTimeMuT_wall (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : 
   ihave #Hst2 := Hst
   iunfold epochStartedIf at Hst2
   icases Hst2 with (%Hn | ⟨%S, #HS⟩)
-  · exfalso; exact Hn ⟨hS, hdc⟩
+  · exfalso; exact Hn ⟨hS, hnx, hdc⟩
   ihave %HSl := ghost_map_lookup $$ Hes HS
   have hW : xWall v := HW0 S HSl hS id v Hl trivial (HPF.1 hS hdc id v Hl (fun h => h)) hv
-  ihave Hes : epochEsMuW (GF := GF) γt 1 ε (xWallOk X) (xS3 ∧ dc ≠ chan.nil) $$ [Hes HeeM]
+  ihave Hes : epochEsMuW (GF := GF) γt 1 ε (xWallOk X) (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil) $$ [Hes HeeM]
   · iunfold epochEsMuW; iexists Es0; iframe Hes HeeM Hst; ipureintro; exact ⟨HEs0, HW0⟩
   isplitl [Hep HX Hxh Hhs HT Hpt Hfz Hes]
   · iexists γt, ε, X, H, s, T

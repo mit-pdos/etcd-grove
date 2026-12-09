@@ -30754,3 +30754,25 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
     image's records): not discharged** until 6(c) (`KVTableTTL`) lands, `imageLeasesAtT_recs`'s TTL function being
     unbounded on this branch. No interim hypothesis is added: one on the server `Link`'s `wp_applySnapshot`/`wp_NewServerR` would reach `Results`, the dist `Link`s and `TopLevelRobustness` (the brief's STOP); the two proofs fail on this WIP branch until 6(c) merges.
   - **Decision:** taken (coordinator's r38 brief and its correction).
+
+### 2026-12-09 — #90 the swap (r39): the started-epoch conjunct asks `¬ leasesNoExpiry`; `Renew` freezes every no-mono record
+
+- **Spec-reached definition:** `lessorTimeMuX` (`InvLessor.lean`, through `lessorTimeMuT` in `lessorExtra`, `lessorMu`,
+  `lessorInv`), before → after: its `epochEsMuW … (xWallOk X) R` at `R := xS3 ∧ dc ≠ nil` → `R := xS3 ∧ ¬ leasesNoExpiry ∧
+  dc ≠ nil` (`epochStartedIf`: under S3, while primary, **and with leases expiring**, the current epoch has a recorded
+  start).
+  - **Defect (found writing `Promote`'s proof):** `lessorTimeMuP_finish` must establish the conjunct, so it takes `hSC : xS3
+    → C`, and `C` (the class under which every `.promote` entry meets the epoch's floor) cannot be proved from S3 alone: a
+    piled refresh's floor (`promoteLoop_floor_piled`) needs the keyed sort (`promoteSortC`), whose first premise is
+    `¬ leasesNoExpiry` (under `leasesNoExpiry` `Remaining()`'s value is unconstrained, so a piled delay, and the piled
+    expiry, are arbitrary). `leasesNoExpiry` is a deployment premise (opaque; kvremote's deployments with `needsNoExpiry`
+    take it), so `Promote` cannot exclude it.
+  - **Evidence:** the conjunct's only reader is `Expired`'s seal mint (`lessorTimeMuT_seal`), which has `¬ leasesNoExpiry`
+    (`Lease.expired`'s true arm); the r36 reader `lessorTimeMuT_wall` (`Renew`) did not, and is replaced (below).
+  - **Change:** `lessorTimeMuP_finish`'s `hSC : xS3 → ¬ leasesNoExpiry → C`; `lessorTimeMuT_wall` takes `hnx : ¬
+    leasesNoExpiry` (no caller left). `Renew`'s mode before its re-check: under S3 a record without a monotonic reading is
+    frozen (`lessorTimeMuT_freeze`, which asks no start), not read with `lessorTimeMuT_wall`; after the refresh, a frozen
+    no-mono record is replaced only when the refresh is `After` it, so its wall is not past Go's window
+    (`after_wall_false`), which `lessorTimeMuT_renew`'s `hv` asks; else kept and unfrozen (`lessorTimeMuF_unfreeze`).
+    No spec changes; no caller outside the lease package.
+  - **Decision:** proposed (r39); applied on the WIP branch, for the coordinator to confirm.

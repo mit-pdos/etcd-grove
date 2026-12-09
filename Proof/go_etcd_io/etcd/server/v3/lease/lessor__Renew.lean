@@ -322,10 +322,10 @@ theorem lease.lessor.Renew.wp_proof
       -- (no seal of its segment until the append), or sealed, and the clock past its monotonic value: the
       -- re-check runs at that bound (`xClockPast_lb`, the `▷` stripped with the credit), which refutes the seal
       ihave Hmode : |={⊤}=> xexpFrag (GF := GF) γl id 1 (xv e) ∗ ∃ r1 : w64, machineClockLb r1 ∗
-          ((lessorTimeMuT γl M dc 1 ∗ (⌜¬ (xS3 ∧ xvMono (xv e))⌝ ∨ ∃ s : w64,
+          ((lessorTimeMuT γl M dc 1 ∗ (⌜¬ xS3⌝ ∨ ∃ s : w64,
               globalAddr _root_.Perennial.time.startNano ↦□ s ∗
               ⌜xvMono (xv e) ∧ sint.Z e.ext' + sint.Z s ≤ sint.Z r1 ∧ ¬ leasesNoExpiry⌝)) ∨
-            (⌜xS3 ∧ xvMono (xv e)⌝ ∗ lessorTimeMuF γl M dc id)) $$ [Htm Hxe Hlc1]
+            (⌜xS3⌝ ∗ lessorTimeMuF γl M dc id)) $$ [Htm Hxe Hlc1]
       · by_cases hSm : xS3 ∧ xvMono (xv e)
         · imod (lessorTimeMuT_peek (GF := GF) γl M dc id (xv e) ⊤ (fun _ _ => CoPset.mem_full) hSm.1 hSm.2)
             $$ [$Hrdi $Htm $Hxe] with ⟨Hxe, (⟨Htm, %s, #Hs, Hlat⟩ | Hf)⟩
@@ -350,16 +350,29 @@ theorem lease.lessor.Renew.wp_proof
             iright
             iframe Hf
             ipureintro
-            exact hSm
-        · imodintro
-          iframe Hxe
-          iexists clockMinReading
-          iframe Hmin0
-          ileft
-          iframe Htm
-          ileft
-          ipureintro
-          exact hSm
+            exact hSm.1
+        · by_cases hS0 : xS3
+          · -- (#90 r39) under S3 a record without a monotonic reading is frozen too (`lessorTimeMuT_freeze`):
+            -- no start of the epoch is needed (`lessorTimeMuT_wall` asked one, which `leasesNoExpiry` withholds)
+            imod (lessorTimeMuT_freeze (GF := GF) γl M dc id (xv e) ⊤ (fun _ _ => CoPset.mem_full) hS0 hdc
+              (fun h => hSm ⟨hS0, h⟩)) $$ [$Hrdi $Htm $Hxe] with ⟨Hxe, Hf⟩
+            imodintro
+            iframe Hxe
+            iexists clockMinReading
+            iframe Hmin0
+            iright
+            iframe Hf
+            ipureintro
+            exact hS0
+          · imodintro
+            iframe Hxe
+            iexists clockMinReading
+            iframe Hmin0
+            ileft
+            iframe Htm
+            ileft
+            ipureintro
+            exact hS0
       iapply fupd_wp
       imod Hmode with ⟨Hxe, %r1, #Hr1, Hmode⟩
       imodintro
@@ -487,21 +500,14 @@ theorem lease.lessor.Renew.wp_proof
         · icases Hmode with (⟨Htm, -⟩ | ⟨%hSm, -⟩)
           · iapply (lessorTimeMuT_update_noS3 (GF := GF) γl M dc id _ _ ⊤ (fun _ _ => CoPset.mem_full) hS)
               $$ [$Hrdi $Htm $Hxe]
-          · exact absurd hSm.1 hS
+          · exact absurd hSm hS
         icases Hmode with (⟨Htm, Hsd⟩ | ⟨%hSm, Hf⟩)
         · icases (lessorTimeMuT_ttl (GF := GF) γl M dc 1 id l' t hS hdc hM') $$ [$Htm $Httl] with ⟨Htm, %Htc⟩
           have hn : ne.hasMono = true := by
             refine Hp3 ?_ Htc.1 Htc.2
             exact hS _
           icases Hsd with (%hnm | ⟨%s, #Hs, %Hsl⟩)
-          · -- no monotonic record: kept
-            have hvm : ¬ xvMono (xv e) := fun h => hnm ⟨hS, h⟩
-            icases (lessorTimeMuT_wall (GF := GF) γl M dc id (xv e) hS hdc hvm) $$ [$Htm $Hxe]
-              with ⟨Htm, Hxe, %hW⟩
-            have he : e.hasMono = false := Bool.eq_false_iff.mpr (fun h => hvm ((xvMono_xv e).mpr h))
-            simp only [after_wall_false ne e hn he hW, Bool.false_eq_true, ↓reduceIte]
-            imodintro
-            iframe
+          · exact absurd hS hnm
           · -- sealed: the re-check, at a bound past the seal's value, found the lease not expired
             ihave #HnE := remainingLb_pos (GF := GF) hd2 $$ HLb
             iexfalso
@@ -511,18 +517,6 @@ theorem lease.lessor.Renew.wp_proof
           have hn : ne.hasMono = true := by
             refine Hp3 ?_ Htc.1 Htc.2
             exact hS _
-          have he : e.hasMono = true := (xvMono_xv e).mp hSm.2
-          have hwm : xvMono (xv (if _root_.Perennial.time.Time.after ne e then ne else e)) := by
-            rw [xvMono_xv]; split <;> assumption
-          have hw : xv (if _root_.Perennial.time.Time.after ne e then ne else e) ≠ xvForever :=
-            fun h => xvMono_forever (h ▸ hwm)
-          have hlater : xvMono (xv e) → sint.Z (xv e).2 + sint.Z ra.s ≤
-              sint.Z (if _root_.Perennial.time.Time.after ne e then ne else e).ext' + sint.Z ra.s := by
-            intro _
-            show sint.Z e.ext' + sint.Z ra.s ≤ _
-            split
-            · next hc => have := after_mono_lt ne e hn he hc; omega
-            · omega
           ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
           · iPkgInit
           ihave ⟨%s0, %mono0, #Hs0, -, %Hs0eq⟩ := _root_.Perennial.time.isPkgInit_startNano $$ Htime
@@ -531,15 +525,50 @@ theorem lease.lessor.Renew.wp_proof
           icases (leaseAnchor_xAnchor (GF := GF) ra) $$ Hra2 with ⟨-, #Hsa⟩
           icombine Hs0 Hsa gives %Es
           rw [Es] at hs0
-          imod (epochLb_zero (GF := GF) γl) $$ Hrdi with #Hc0
-          imod (lessorTimeMuT_renew (GF := GF) γl M dc id l' t (xv e)
-              (xv (if _root_.Perennial.time.Time.after ne e then ne else e)) ra
-              (sint.Z (if _root_.Perennial.time.Time.after ne e then ne else e).ext' + sint.Z ra.s) ⊤
-              (fun _ _ => CoPset.mem_full) hM' hdc hS (fun h => absurd hSm.2 h) hw hlater
-              (by rw [if_pos hwm]; rfl) (sint.Z t) Htc.1 Htc.2 hs0 (fun _ h => absurd hwm h) 0)
-            $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc0] with ⟨Htm, Hxe, -⟩
-          imodintro
-          iframe
+          by_cases hem : xvMono (xv e)
+          · have he : e.hasMono = true := (xvMono_xv e).mp hem
+            have hwm : xvMono (xv (if _root_.Perennial.time.Time.after ne e then ne else e)) := by
+              rw [xvMono_xv]; split <;> assumption
+            have hw : xv (if _root_.Perennial.time.Time.after ne e then ne else e) ≠ xvForever :=
+              fun h => xvMono_forever (h ▸ hwm)
+            have hlater : xvMono (xv e) → sint.Z (xv e).2 + sint.Z ra.s ≤
+                sint.Z (if _root_.Perennial.time.Time.after ne e then ne else e).ext' + sint.Z ra.s := by
+              intro _
+              show sint.Z e.ext' + sint.Z ra.s ≤ _
+              split
+              · next hc => have := after_mono_lt ne e hn he hc; omega
+              · omega
+            imod (epochLb_zero (GF := GF) γl) $$ Hrdi with #Hc0
+            imod (lessorTimeMuT_renew (GF := GF) γl M dc id l' t (xv e)
+                (xv (if _root_.Perennial.time.Time.after ne e then ne else e)) ra
+                (sint.Z (if _root_.Perennial.time.Time.after ne e then ne else e).ext' + sint.Z ra.s) ⊤
+                (fun _ _ => CoPset.mem_full) hM' hdc hS (fun h => absurd hem h) hw hlater
+                (by rw [if_pos hwm]; rfl) (sint.Z t) Htc.1 Htc.2 hs0 (fun _ h => absurd hwm h) 0)
+              $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc0] with ⟨Htm, Hxe, -⟩
+            imodintro
+            iframe
+          · -- (#90 r39) frozen without a monotonic reading: replaced only when the refresh is `After` it, so its wall
+            -- is not past Go's window (`after_wall_false`), as `lessorTimeMuT_renew` asks; else kept, unfrozen
+            have he : e.hasMono = false := Bool.eq_false_iff.mpr (fun h => hem ((xvMono_xv e).mpr h))
+            by_cases haf : _root_.Perennial.time.Time.after ne e = true
+            · have hW : ¬ xWall (xv e) := fun hW => by rw [after_wall_false ne e hn he hW] at haf; cases haf
+              have hwm : xvMono (xv (if _root_.Perennial.time.Time.after ne e then ne else e)) := by
+                rw [if_pos haf, xvMono_xv]; exact hn
+              have hw : xv (if _root_.Perennial.time.Time.after ne e then ne else e) ≠ xvForever :=
+                fun h => xvMono_forever (h ▸ hwm)
+              imod (epochLb_zero (GF := GF) γl) $$ Hrdi with #Hc0
+              imod (lessorTimeMuT_renew (GF := GF) γl M dc id l' t (xv e)
+                  (xv (if _root_.Perennial.time.Time.after ne e then ne else e)) ra
+                  (sint.Z (if _root_.Perennial.time.Time.after ne e then ne else e).ext' + sint.Z ra.s) ⊤
+                  (fun _ _ => CoPset.mem_full) hM' hdc hS (fun _ => hW) hw (fun h => absurd h hem)
+                  (by rw [if_pos hwm]; rfl) (sint.Z t) Htc.1 Htc.2 hs0 (fun _ h => absurd hwm h) 0)
+                $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc0] with ⟨Htm, Hxe, -⟩
+              imodintro
+              iframe
+            · rw [if_neg haf]
+              imod (lessorTimeMuF_unfreeze (GF := GF) γl M dc id ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hrdi $Hf] with Htm
+              imodintro
+              iframe
       iapply fupd_wp
       imod Hupd with ⟨Htm, Hxe⟩
       imodintro

@@ -1258,7 +1258,7 @@ instance xTtlTie_persistent (M : GMap w64 Loc) (T : GMap w64 Int) : Persistent (
   unfold xTtlTie xTtlAt; infer_instance
 
 /-- (#90 r28, gap (b) option (ii)) **If `R`, the epoch `ε` has a recorded start** (persistent): its start's element
-`ε ↪[γt.es]□ S`. In `lessorTimeMuX` at `R := xS3 ∧ dc ≠ nil`: under S3, while primary, the current epoch is
+`ε ↪[γt.es]□ S`. In `lessorTimeMuX` at `R := xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ nil`: under S3, while primary (leases expiring; #90 r39), the current epoch is
 started (`Promote` records its start under S3 always, proving its class itself), which `Expired`'s seal of a
 `.promote` entry asks (`lessorTimeInv`'s r26 conjunct). -/
 def epochStartedIf (γt : LessorTimeNames) (ε : Nat) (R : Prop) : IProp GF :=
@@ -1312,7 +1312,7 @@ def lessorTimeMuX (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : Qp) (Z : w
     xTtlTie M T ∗
     globalAddr _root_.Perennial.time.startNano ↦□ s ∗ primTie γt ε dc q ∗
     dghostVar γt.fz (DFrac.own q.half) (none : Option w64) ∗
-      epochEsMuW γt q ε (xWallOk X) (xS3 ∧ dc ≠ chan.nil))
+      epochEsMuW γt q ε (xWallOk X) (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil))
 
 /-- **`le.mu`'s share `q` of the lessor's time ghost, with the ties** (`lessorTimeMuX`, no lease exempt). To replace
 `lessorTimeMu` in `lessorMu` once every writer keeps it (`notes/STATUS.md`). -/
