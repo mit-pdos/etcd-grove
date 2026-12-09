@@ -965,3 +965,15 @@ has to be built when the caller is.
   specs that they delete none: only `TrimClusterFromBackend` deletes a bucket, `cluster`, and nothing calls it);
   (iii) the restart open (`run false → ropen → run true`) and the recovery rename (`ren j`, the received image `Ds`):
   `dbLive` of the image's data, from the image certificate (a snapshot is a backend's copy: `meta` included).
+
+### M4 Bt-DATA's requests D8-D10 (n2os, 2026-12-09; proving-2's "D7-D9", branch `robust-m4-bt-data2` `538e34ea06`)
+
+- **D8, code's share of `db`'s name.** The body's `dataDbName J i0` (`move`, `run o`, `ropen`) and `dataRenName`
+  (`ren j`) hold half the claim (`srvRowShare`) with the crash promise; the other half is code's, `nameAtFQJ
+  (backendPathOf c.dd) srvRowShare i0 J`, the input of `fileutil.Exist`, `newFileM`, `bkRecParts`' `bPathQ` and
+  `fileAtID`. At rest the idle holds the whole claim with its entry (`dataDbNameW`) and the snapshot directory's call
+  share (`dataSnapCall`: `osInv`, a share of `osCallPerm` at `callKey c.R (snapDirOf c.dd)`, `RootsOk`, `PathFits`,
+  the path `dd/member/snap`), which `dataSnapOpen` splits off the crash handler's whole permission (half; the other half
+  to the snapshot directory's invariant). `dataBoot_born` exports code's half: `∃ J i0, onFs (nameAtFQJ (backendPathOf
+  c.dd) srvRowShare i0 J)` (`dataDbName_share`; the path from the durable spine, `osSpineDur_spine`). The tie of this
+  `(J, i0)` to the body's is D9's view. Ledger "D8".

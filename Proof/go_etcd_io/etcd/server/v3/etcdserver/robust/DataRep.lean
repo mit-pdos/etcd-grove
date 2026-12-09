@@ -356,15 +356,23 @@ def dataImg (c : DataN) (cl : DataCl GF) (i : w64) (D : backend.Data) : IProp GF
   iprop(ghostMapElem c.γs i DFrac.discard D ∗ cl.imgC i D)
 
 /-- **The name `db` of the snapshot directory `J` names the backend file `i0`, across a crash**: `srvDbName`'s
-content at the whole claim (the component owns it; today's half is code's). -/
+content, the body's share (D8, 2026-12-09: half, `srvRowShare`; code holds the other half, `nameAtFQJ`, for the Go
+calls on the backend path; until then the whole claim). -/
 def dataDbName (J i0 : Ino) : IProp GF :=
-  iprop(⌜∃ c, theFs GF = some c⌝ ∗ ∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own 1) h ∗
+  iprop(⌜∃ c, theFs GF = some c⌝ ∗ ∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗
     nameCrash h J go!"db" (durNamed i0))
 
+/-- (D8) **The name `db` at rest, whole** (the idle's: before a store holds the body's half and code the other):
+the whole claim, its current entry the backend file `i0`, and the crash promise. -/
+def dataDbNameW (J i0 : Ino) : IProp GF :=
+  iprop(⌜∃ c, theFs GF = some c⌝ ∗ ∃ h : NamesH, ⌜h.cur !! go!"db" = some (.file i0)⌝ ∗
+    osNames J (.only [go!"db"]) (DFrac.own 1) h ∗ nameCrash h J go!"db" (durNamed i0))
+
 /-- (D5) **The name `db` during the recovery's rename**: the old backend file `i0` or the received image's `is`, across a
-crash (`bkRenNameF`'s claim and promise, `durOldNew`, at the whole claim; the shared invariant is `dataH`'s). -/
+crash (`bkRenNameF`'s claim and promise, `durOldNew`, at the body's half, D8: code's half is the rename's `bkRecParts`
+row; the shared invariant is `dataH`'s). -/
 def dataRenName (J i0 is : Ino) : IProp GF :=
-  iprop(⌜∃ c, theFs GF = some c⌝ ∗ ∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own 1) h ∗
+  iprop(⌜∃ c, theFs GF = some c⌝ ∗ ∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗
     nameCrash h J go!"db" (durOldNew i0 is))
 
 /-! ### The snapshot directory's claim in a fresh row (route (A)) -/
@@ -746,6 +754,9 @@ instance dataPinNone_timeless (A : Type) [Pos.Countable A] (γp : GName) :
 instance dataDbName_timeless (J i0 : Ino) : Timeless (dataDbName (GF := GF) J i0) := by
   unfold dataDbName nameCrash; infer_instance
 
+instance dataDbNameW_timeless (J i0 : Ino) : Timeless (dataDbNameW (GF := GF) J i0) := by
+  unfold dataDbNameW nameCrash; infer_instance
+
 instance dataBkROpen_timeless (g : DataG) (i0 : Ino) : Timeless (dataBkROpen (GF := GF) g i0) := by
   unfold dataBkROpen; infer_instance
 
@@ -778,6 +789,20 @@ theorem osSpineDur_timeless (j : Ino) (cs : List GoString) (j' : Ino) : Timeless
 
 instance (j : Ino) (cs : List GoString) (j' : Ino) : Timeless (osSpineDur (GF := GF) j cs j') :=
   osSpineDur_timeless j cs j'
+
+/-- (D8) A durable spine is a spine at `discard` (the path's rows, without the crash promises). -/
+theorem osSpineDur_spine (j : Ino) (cs : List GoString) (j' : Ino) :
+    osSpineDur (GF := GF) j cs j' ⊢ osSpine j cs DFrac.discard j' := by
+  induction cs generalizing j with
+  | nil => simp only [osSpineDur, osSpine]; exact .rfl
+  | cons x cs ih =>
+    simp only [osSpineDur, osSpine]
+    iintro ⟨%h, %J, Hn, %hc, -, Hs⟩
+    iexists h, J
+    iframe Hn
+    isplitr; · ipureintro; exact hc
+    iapply ih
+    iexact Hs
 
 /-! ### `dbKeepF`'s pieces, by cases on the file state -/
 
@@ -1067,6 +1092,17 @@ def dataSnapDbIdle (L : GooseLocalGS GF) (hs : NamesH) (blank : Bool) (o : Optio
       ((⌜o.getD ∅ = ∅⌝ ∗ bbolt.fileInitC (hG := ⟨G, atCtxD L⟩) i) ∨
         dataDbLeftAt (atCtxD L) i blank (o.getD ∅)))
 
+/-- (D8, 2026-12-09) **The snapshot directory's path rights at rest** (beside the idle's whole claim on `db`, for code's
+share of it at a boot, `nameAtFQJ`): the file system's invariant, a share of the call permission at the snapshot
+directory's key (the crash handler's whole one split by `dataSnapOpen`, the other share the snapshot directory's
+invariant's), and the path's facts (the roots well formed, the backend path's length, the snapshot directory's path
+`dd/member/snap`). -/
+def dataSnapCall (L : GooseLocalGS GF) (c : DataN) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(⌜RootsOk c.R ∧ PathFits (config.backendPathOf c.dd) ∧
+      config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"]⌝ ∗
+    osInv (L := atCtxD L) ∗ ∃ qc : Qp, osCallPerm (L := atCtxD L) (callKey c.R (config.snapDirOf c.dd)) qc)
+
 /-- **The member directory at rest for a fresh member** (`dataIdleFresh`'s `member` arm): the probe, and `member/snap`
 absent, with the whole claims on the data and member directories (`jd` at `h`, `jm` at `hm`), or present at `js`: the
 two directories' claims but on the path (`.except [member]`, `.except [snap]`: the path's claims are the snapshot
@@ -1081,7 +1117,7 @@ def dataMemberIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (jd : Ino)
      ∃ (js : Ino) (hs : NamesH), ⌜hm.cur !! go!"snap" = some (.dir js) ∧ namesSettled js hs⌝ ∗
        (∃ hd' hm' : NamesH, osNames (L := atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd' ∗
          osNames (L := atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm') ∗
-       osSpineDur jd [go!"member", go!"snap"] js ∗
+       osSpineDur jd [go!"member", go!"snap"] js ∗ dataSnapCall L c ∗
        osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ dataSnapDbIdle L hs blank o ∗
        snapDirKeep (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC))
 
@@ -1108,7 +1144,7 @@ its name `db` at the backend file `i0`, the file at the abstract `db`, the snaps
 def dataIdleBorn (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (o : Option backend.Data) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (jd J i0 : Ino) (D : backend.Data), ⌜(c.dd, jd) ∈ c.R ∧ o = some D⌝ ∗
-    osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbName J i0 ∗ dataBkLeft L i0 D ∗
+    osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameW J i0 ∗ dataSnapCall L c ∗ dataBkLeft L i0 D ∗
     snapDirKeep (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC)
 
 /-- **The data directory at rest after a crash, at the abstract state `d`** (2(a), the next generation's inputs):
