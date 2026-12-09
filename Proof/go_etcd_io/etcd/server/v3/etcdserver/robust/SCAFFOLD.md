@@ -1159,3 +1159,21 @@ modes. Hypotheses: `bootRestartG.callees`, `walHandleStepK.law`, `existNamed.law
 (`specRestartAtM` at `bootFwL` of the store). It reaches DATA's `sorry`s (`dataOpenGlue`, `dataRecLaw`, D9b).
 Open for the lead (`/shared/tmp/ps2/m4/bt/asm.md`): `compKeepX`/`compCodeX`'s WAL rep is `RP.Rw … ∗ compWalLife …`, the
 lens's is `walRepR` exactly; `hBack` needs `recoverSnapshot.specAtM` at `bootFwL`; P-C4 (what `compK.dir` must hold).
+
+## M4 Bt-WAL3 (branch `robust-m4-bt-wal2/2026-12-09`, round 2): the store's extra body; `ValidSnapshotEntries` over lent rows
+
+No `sorry`, no `axiom`; defs tier; `lake build` of `WalRestartVse`, `WalRestartLens`, `BootRestartComp` passes on the VM.
+Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
+- (a) The restart store's representation is `fun w => walRepR a γk γhw w ∗ X w` (`X` timeless, `walDropStable X`: kept by
+  `walAbsDrop`; `compWalLife_dropStable` in `BootRestartComp.lean`), after the handle `fun w => walRep h w ∗ X w`; rows
+  `walClosedRowsX a X`. All of `walStoreR_lent`, the `.wp_storeR` ops and probes, `walStoreR_handle`/`openStep`,
+  `walOpenPost`, `walRestartPostH`, `bootRestartG.lens_storeR`, `bootRestartS` (binding `X`) restated; the old names
+  replaced. Covers `walRepR`'s fresh arm (walarm 605e0dca0a, merged).
+- (b) `robust/WalRestartVse.lean`: `wal.ValidSnapshotEntries.wp_filesLent` (generic lens, the spec's post verbatim,
+  torn arm included), `bootFwLP` (`bootFwL` pinned at the lens's `a id cid σ Hs` and not torn),
+  `wal.ValidSnapshotEntries.specFilesAt_lent`/`specFilesAt_storeR` (`specFilesAt true` at `bootFwLP`), and
+  `bootRestartG.backendP_of` (`specRestartAtM true` at `bootFwLP`, the callee laws as hypotheses).
+  **`bootRestartS.backend.law` as stated (at `bootFwL`, `nt = true`) is not provable**: `bootFwL` ignores `σ` (which
+  `specRestartAtM` quantifies), and the store's closed rows give no `□ (walTornI … -∗ False)` (a crash can tear).
+  For the lead: CORE's `bootFwL` must pin (as `bootFwLP`), and the store instance needs `nt = false` with the torn law
+  (as B4-R's `CrashContractK`) or a not-torn fact in `walClosedK`.
