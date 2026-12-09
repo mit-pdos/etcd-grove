@@ -73,7 +73,7 @@ def compKeepX (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.co
   letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop(memberCrash.memberClusterFacts C ∗
     ∃ (N : CompN) (n : CompRN etcdDistGF) (γt γtw γtm : GName),
-      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn⌝ ∗
+      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
       isDataStore N.c P.cl n.g γt ∗ token (GF := etcdDistGF) γt ∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(RP.Rw L n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn w))
         (token (GF := etcdDistGF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ token (GF := etcdDistGF) γtw ∗
@@ -119,11 +119,11 @@ abbrev walBootR.law (RP : RestartP) : Prop :=
 and `notCrashed` give `isDataStore` with its token and the client's side; the generation's birth mark `walBornG γbn`
 (`walBootR.law`'s export) names the store's guard `g.γbn` ((a′), H7-d11 2026-12-09). -/
 abbrev dataBootR.law (RP : RestartP) (P : CompP etcdDistGF) : Prop :=
-  ∀ (L : GooseLocalGS etcdDistGF) (c : DataN) (d : DataAbs) (γbn : GName),
+  ∀ (L : GooseLocalGS etcdDistGF) (c : DataN) (d : DataAbs) (γbn γpn : GName),
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ dataIdle L c P.cl true d -∗ dataCarry L c P.cl true d -∗ £ 1 -∗ notCrashed (hC := L.goose_crashGS) -∗
       Perennial.EtcdGrove.Robust.walBornG γbn ={⊤ \ ↑memberRobustN}=∗
-      notCrashed (hC := L.goose_crashGS) ∗ ∃ (g : DataG) (γt : GName), ⌜g.γbn = γbn⌝ ∗
+      notCrashed (hC := L.goose_crashGS) ∗ ∃ (g : DataG) (γt : GName), ⌜g.γbn = γbn ∧ g.γpn = γpn⌝ ∗
         isDataStore c P.cl g γt ∗ token (GF := etcdDistGF) γt ∗ RP.Dc c g γt d)
 
 /-- **(member level) The member's boot at an image** (`slot_boot`'s `.image` arm without the keep slot, plus the
@@ -172,7 +172,7 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
   icases (lc_split (n := 1) (m := 2)).1 $$ Hl3 with ⟨Hl1', Hl2⟩
   imod (hW L a wa N.γwf md) $$ Hwr Hct Hai Hws Hl1 Hnc
     with ⟨Hnc, -, %γk, %γhw, %γwa, %γtw, %γbn, %γpn, %o, #Hwst, Htw, Hwc, #Hbn⟩
-  imod (hD L N.c da γbn) $$ Hdi Hdc Hl1' Hnc Hbn with ⟨Hnc, %g, %γt, %hgbn, #Hdst, Htt, Hdcl⟩
+  imod (hD L N.c da γbn γpn) $$ Hdi Hdc Hl1' Hnc Hbn with ⟨Hnc, %g, %γt, %hgbn, #Hdst, Htt, Hdcl⟩
   -- the stores' names (P-C2); the slot's name `γs` is the member boot's (`memBootR.law` allocates it)
   let n0 : CompRN etcdDistGF := ⟨a, γwa, γk, γhw, o, g, γwa, γbn, γpn⟩
   imod (hM L γm w N n0 wa da md γt hdd habs) $$ Hpp Hcf Hnb Hrest Hp Hws Hdb Hwc Hdcl Hl2

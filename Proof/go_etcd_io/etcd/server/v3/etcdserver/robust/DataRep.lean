@@ -106,9 +106,11 @@ theorem dataDbTie_out {d : DataAbs} {Dl Dc : backend.Data} (h : dataDbTie d Dl D
 
 /-- The `db` row's data `Dd` of a first start before the open (`∅` for no file and for an interrupted `init`,
 `dbIdle`) is the abstract `db`, `none` read as `∅`; nothing pending, or (M2, 2026-12-09) the removal of the backend
-pending (`removeBackendDurably`'s unlink, before its sync: the data `∅`). Received images are admitted (route (A)). -/
+pending (`removeBackendDurably`'s unlink, before its sync: the data `∅`). Received images are admitted (route (A)).
+(W1, H7-d11 2026-12-09) Or `removeBackendDurably`'s window (from its unlink to its return): no `db`, the row's data
+`Dd` pending (a crash keeping the unlink leaves no `db`, one losing it the file at `Dd`, `dataAbsCrash`). -/
 def dataFirstTie (d : DataAbs) (Dd : backend.Data) : Prop :=
-  d.db.getD ∅ = Dd ∧ (d.pend = none ∨ d.pend = some ∅)
+  (d.db.getD ∅ = Dd ∧ (d.pend = none ∨ d.pend = some ∅)) ∨ (d.db = none ∧ d.pend = some Dd)
 
 /-- **The lifecycle's tie to the abstract state** while fresh (decision 3, 2026-12-09): `absent` is no usable `db` and
 nothing pending; `stage D` a usable `db` with `D` a backend a crash can leave, and, if `D` is a pre-`wal.Create`
@@ -283,6 +285,10 @@ structure DataG where
   snapshot directory's images and removal facts are guarded by `walBornG γbn` (`snapHandle`), so before the birth the
   holder of `walUnbornG γbn` refutes them (`dataBody_crash`'s not-born output) -/
   γbn : GName
+  /-- (W1, H7-d11, 2026-12-09) the generation's pending mark, the WAL store's `n.γpn` (`walNoPendG`/`walPendG`): the
+  removal window of `removeBackendDurably` (the `.first` arm's window disjunct) holds half of `walNoPendG γpn`, lent by
+  the WAL store's `compPendK`, which refutes the first `Save` (`walPendG γpn`) while the window is open -/
+  γpn : GName
 
 /-- **The client's parameters** (the member's, opaque to the component): its payload on the backend's two data (T10's
 image facts, today's `srvKBF k`), timeless as `BMode.crash` needs; the received images' certificate (today's
@@ -346,6 +352,46 @@ noncomputable instance DataPh.countable : Pos.Countable DataPh :=
 /-- (D9, 2026-12-09) **The store's visible view**: its sub-state and, for a born store, the snapshot directory `J` and
 the backend file `i0` its name `db` names (`ren j`: the renamed image's inode). -/
 abbrev DataView := DataPh × Ino × Ino
+
+/-- (W1) **The removal window's tie**: no `db`, the backend `D` pending (its unlink not durable), and the lifecycle's
+tie at the state before the unlink. -/
+def dataWinTie (C : CoupleCtx) (d : DataAbs) (b : DbFresh) (D : backend.Data) : Prop :=
+  d.db = none ∧ d.pend = some D ∧ freshTie C { d with db := some D, pend := none } b
+
+/-- (W1) **A crash in the removal window** keeps the lifecycle's tie for every phase but the pending one: the outcome
+with no `db` at `absent` (which `phaseOk` admits at `.none` and `.unsaved`), the one at `D` at the window's stage. -/
+theorem freshTie_crashW {C : CoupleCtx} {d d' : DataAbs} {b : DbFresh} {D : backend.Data}
+    (h : dataWinTie C d b D) (hc : dataAbsCrash d d') :
+    ∃ b', freshTie C d' b' ∧ ∀ k, phaseOk C k b → (∀ md, k ≠ .pending md) → phaseOk C k b' := by
+  obtain ⟨h1, h2, h3⟩ := h
+  rcases hc with rfl | ⟨X, hX, rfl⟩
+  · refine ⟨.absent, ⟨h1, rfl⟩, fun k _ hk => ?_⟩
+    cases k with
+    | none => trivial
+    | unsaved _ => trivial
+    | pending md => exact absurd rfl (hk md)
+  · rw [h2] at hX; cases hX
+    exact ⟨b, h3, fun _ hk _ => hk⟩
+
+/-- (W1) A crash outcome of the window is the state before the unlink, or has no `db`. -/
+theorem winTie_out {C : CoupleCtx} {d d' : DataAbs} {b : DbFresh} {D : backend.Data}
+    (h : dataWinTie C d b D) (hc : dataAbsCrash d d') :
+    d' = { d with db := some D, pend := none } ∨ d'.db = none := by
+  obtain ⟨h1, h2, -⟩ := h
+  rcases hc with rfl | ⟨X, hX, rfl⟩
+  · exact .inr h1
+  · rw [h2] at hX; cases hX; exact .inl rfl
+
+/-- (W1) Outside the window the first start's tie is its first disjunct: a lifecycle tie refutes the window's. -/
+theorem firstTie_of_fresh {C : CoupleCtx} {d : DataAbs} {Dd : backend.Data} {b : DbFresh}
+    (h : dataFirstTie d Dd) (hf : freshTie C d b) :
+    d.db.getD ∅ = Dd ∧ (d.pend = none ∨ d.pend = some ∅) := by
+  rcases h with h | ⟨h1, h2⟩
+  · exact h
+  · exfalso
+    cases b with
+    | absent => rw [hf.2] at h2; cases h2
+    | stage D => have := hf.1; rw [h1] at this; cases this
 
 section kbleft
 variable [GooseExts] {GF : BundledGFunctors}
@@ -757,6 +803,72 @@ instance dataH_persistent (c : DataN) (cl : DataCl GF) (g : DataG) : Persistent 
 
 /-! ## The body (timeless) -/
 
+/-- (W1, H7-d11 2026-12-09) **`first`'s lifecycle tie and payload**: at rest (or `init`'s write pending), the tie and
+the payload at `d`; in `removeBackendDurably`'s window (its unlink to its return: `dataWinTie`), both at the state
+before the unlink, with the half of the generation's not-written mark the WAL store lent (`compPendK`'s `walPendLent`),
+which refutes the first `Save` while the window is open. -/
+def dataFirstLife (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFresh) : IProp GF :=
+  iprop((⌜freshTie cl.C d b⌝ ∗ dataKBLeft cl d) ∨
+    (∃ D, ⌜dataWinTie cl.C d b D⌝ ∗ dataKBLeft cl { d with db := some D, pend := none } ∗ walNoPendH g.γpn))
+
+instance dataFirstLife_timeless (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFresh) :
+    Timeless (dataFirstLife (GF := GF) cl g d b) := by
+  haveI := fun d => dataKBLeft_timeless (GF := GF) cl d
+  unfold dataFirstLife walNoPendH; infer_instance
+
+/-- (W1, H7-d11 2026-12-09) **The removal's unlink opens the window** (ghost side of `removeBackendDurably`'s AU at
+the unlink): at rest with a backend `D`, the lifecycle tie and payload at `d` become the window's at
+`{d with db := none, pend := some D}` (a crash may still find the file at `D`), with the half of the generation's
+not-written mark the WAL store lends (`compPendK`'s second half, its arm moved to `walPendLent`). -/
+theorem dataFirstLife_lend (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFresh) (D : backend.Data)
+    (hdb : d.db = some D) (hp : d.pend = none) :
+    dataFirstLife cl g d b ∗ walNoPendH g.γpn ⊢
+      dataFirstLife cl g { d with db := none, pend := some D } b := by
+  unfold dataFirstLife
+  iintro ⟨(⟨%hf, HKL⟩ | ⟨%D', %hw, -, Hh'⟩), Hh⟩
+  · iright
+    iexists D
+    have hd : ({ { d with db := none, pend := some D } with db := some D, pend := none } : DataAbs) = d := by
+      cases d; simp_all
+    isplitr
+    · ipureintro; exact ⟨rfl, rfl, by rw [hd]; exact hf⟩
+    rw [hd]; iframe HKL Hh
+  · exfalso; rw [hw.1] at hdb; cases hdb
+
+/-- (W1, H7-d11 2026-12-09) **The removal's return closes the window** (`removeBackendDurably`'s commit: the unlink
+durable): with both lifecycle halves (the member's from `memberInvR`) at the window's stage `b` and the WAL phase `k`
+not pending (the lent half refutes `.pending`, `walPendG_noPendH`), the lifecycle moves to `absent` (`phaseOk C k
+.absent` at `.none` and `.unsaved`), the abstract state to no `db` and nothing pending, the payload is dropped
+(`dataKBLeft`'s `∅` arm), and the lent half goes back to the WAL store. -/
+theorem dataFirstLife_close (cl : DataCl GF) (g : DataG) (γf : GName) (d : DataAbs) (b : DbFresh) (D : backend.Data)
+    (hw : dataWinTie cl.C d b D) :
+    dataFirstLife cl g d b ∗ dataFresh γf (1 : Qp).half b ∗ dataFresh γf (1 : Qp).half b ==∗
+      dataFirstLife cl g { d with pend := none } .absent ∗ dataFresh γf (1 : Qp).half .absent ∗
+        dataFresh γf (1 : Qp).half .absent ∗ walNoPendH g.γpn := by
+  unfold dataFirstLife
+  iintro ⟨(⟨%hf, -⟩ | ⟨%D', %hw', -, Hh⟩), Hf1, Hf2⟩
+  · exfalso
+    obtain ⟨h1, h2, -⟩ := hw
+    cases b with
+    | absent => rw [hf.2] at h2; cases h2
+    | stage _ => have := hf.1; rw [h1] at this; cases this
+  · unfold dataFresh
+    imod dghostVar_update_halves (some DbFresh.absent : Option DbFresh) γf _ _ $$ Hf1 Hf2 with ⟨Hf1, Hf2⟩
+    imodintro
+    iframe Hf1 Hf2 Hh
+    ileft
+    isplitr
+    · ipureintro; exact ⟨hw'.1, rfl⟩
+    iapply dataKBLeft_gone cl (by simp [hw'.1])
+
+/-- (W1) At a not-pending phase the window's stage moves to `absent`: `phaseOk` holds there. -/
+theorem phaseOk_absent_notPend (C : CoupleCtx) (k : WalFresh) (hk : ∀ md, k ≠ .pending md) :
+    phaseOk C k .absent := by
+  cases k with
+  | none => trivial
+  | unsaved _ => trivial
+  | pending md => exact absurd rfl (hk md)
+
 /-- **The component's body at the abstract state `d`, in the sub-state `ph`** (see the file header): today's rows with
 every invariant moved to the handles (P4), the lifecycle's half (`dataFresh` while fresh, `dataBorn` once born) and the
 index floor's authority. (D12', 2026-12-09) The payload pair `γdb` is accounted for in every arm: half in the open
@@ -766,20 +878,20 @@ half at `(Ka, Kb)`), and in `run false` half in the body and half in `dataBkClos
 where no open is current refutes itself (`dataBody_noPayload`). -/
 def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh → IProp GF
   | .first => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data) (b : DbFresh),
-      ⌜dataFirstTie d Dd ∧ dataGoneTie jd cd ms n d ∧ freshTie cl.C d b ∧ d.snaps = ∅⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
-      dataKBLeft cl d ∗
-      (∃ x : Nat, monoNatAuthOwn c.γix 1 x ∗ ⌜∀ D, (d.db.getD ∅ = D ∨ d.pend = some D) → x ≤ cl.idx D⌝) ∗
+      ⌜dataFirstTie d Dd ∧ dataGoneTie jd cd ms n d ∧ d.snaps = ∅⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
+      dataFirstLife cl g d b ∗
+      (∃ x : Nat, monoNatAuthOwn c.γix 1 x ∗ ⌜x = 0 ∧ ∀ D, (d.db.getD ∅ = D ∨ d.pend = some D) → x ≤ cl.idx D⌝) ∗
       dataDirs c g false blank jd cd ms n Dd ∗ dataDbFirst c g blank ms n Dd ∗ dataSnapsB c g (DataSub.snapMade ms) d ∗
       ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p)
   | .opened => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (i0 : Ino) (Dl Dc : backend.Data) (b : DbFresh) (x : Nat),
-      ⌜dataDbTie d Dl Dc ∧ dataGoneTie jd cd ms n d ∧ freshTie cl.C d b ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc ∧
+      ⌜dataDbTie d Dl Dc ∧ dataGoneTie jd cd ms n d ∧ freshTie cl.C d b ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc ∧ x = 0 ∧
         d.snaps = ∅⌝ ∗
       dataFresh c.γf (1 : Qp).half b ∗ monoNatAuthOwn c.γix 1 x ∗ dataDirs c g false blank jd cd ms n Dd ∗
       dataDbOpened c g ms n i0 Dd ∗ ghostVar g.γdb (1 : Qp).half (Dl, Dc) ∗ dataSnapsB c g true d)
   | .moved => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (J i0 : Ino) (Dl Dc : backend.Data) (b : DbFresh) (x : Nat),
-      ⌜dataDbTie d Dl Dc ∧ freshTie cl.C d b ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
+      ⌜dataDbTie d Dl Dc ∧ freshTie cl.C d b ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc ∧ x = 0⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
       monoNatAuthOwn c.γix 1 x ∗ dataDirs c g true blank jd cd ms n Dd ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g .moved J i0 ∗ dataBkOpen g i0 ∗
       dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γdb (1 : Qp).half (Dl, Dc) ∗ dataSnapsB c g true d)
@@ -1030,6 +1142,7 @@ instance dataBodyAt_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataA
   haveI := fun j cs j' => osSpineDur_timeless (GF := GF) j cs j'
   haveI := fun blank ms n Dd => dataDbFirst_timeless (GF := GF) c g blank ms n Dd
   haveI := dataKBLeft_timeless (GF := GF) cl d
+  haveI := fun b => dataFirstLife_timeless (GF := GF) cl g d b
   cases ph <;> simp only [dataBodyAt] <;> infer_instance
 
 end timeless
@@ -1321,15 +1434,44 @@ member, holding the other half, moves the lifecycle to (M2: the component cannot
 `dataIdle`'s arm, with the client's payload at the backend the crash left (D1, 2026-12-09: `cl.KBc D D` at `d'.db =
 some D`, what a restart's `run false` body and `imageOk_of_certs` read)), the index floor's authority below
 every backend `d'` holds (and below `∅`'s while `d'` has no backend, the database a first start's open creates:
-H7-d11 2026-12-09, `first`'s floor; kept since a crash never drops a backend, `dataAbsCrash`), and the received images' data (`γs`'s authority over `d'.snaps`, each saved; before
+H7-d11 2026-12-09, `first`'s floor; kept since a crash never drops a backend, `dataAbsCrash`), and before the birth at
+`0` ((iii), H7-d11 2026-12-09, ledger "the floor before the birth": the floor is not raised before the birth), and the received images' data (`γs`'s authority over `d'.snaps`, each saved; before
 `member/snap` is made, none). -/
 def dataCarry (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (born : Bool) (d' : DataAbs) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop((if born then iprop(dataBorn c.γf ∗ ∃ D, ⌜d'.db = some D ∧ dbLive D⌝ ∗ cl.KBc D D) else
       iprop((∃ b, dataFresh c.γf (1 : Qp).half b ∗
         ⌜∃ b', freshTie cl.C d' b' ∧ ∀ k, phaseOk cl.C k b → phaseOk cl.C k b'⌝) ∗ dataKBLeft cl d')) ∗
-    (∃ x : Nat, monoNatAuthOwn c.γix 1 x ∗ ⌜(∀ D, d'.db = some D → x ≤ cl.idx D) ∧ (d'.db = none → x ≤ cl.idx ∅)⌝) ∗
+    (∃ x : Nat, monoNatAuthOwn c.γix 1 x ∗
+      ⌜(∀ D, d'.db = some D → x ≤ cl.idx D) ∧ (d'.db = none → x ≤ cl.idx ∅) ∧ (born = false → x = 0)⌝) ∗
     dataSnapsC c d')
+
+/-- (W1, H7-d11 2026-12-09) **What a crash in `removeBackendDurably`'s window carries** (the `.first` arm's window
+disjunct, from the unlink to the return): `dataCarry`'s not-born arm with the phase clause for the not-pending phases
+only, and the lent half of the generation's not-written mark `walNoPendH g.γpn`, with which the comp crash refutes the
+pending phase (`walPendG_noPendH` against the WAL store's `compPendK`) and moves the lifecycle to `b'` with the
+member's half (`dataCarryWin_norm`), giving `dataCarry`. -/
+def dataCarryWin (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g : DataG) (d' : DataAbs) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop((∃ b, dataFresh c.γf (1 : Qp).half b ∗
+        ⌜∃ b', freshTie cl.C d' b' ∧ ∀ k, phaseOk cl.C k b → (∀ md, k ≠ .pending md) → phaseOk cl.C k b'⌝) ∗
+    walNoPendH g.γpn ∗ dataKBLeft cl d' ∗
+    (∃ x : Nat, monoNatAuthOwn c.γix 1 x ∗
+      ⌜(∀ D, d'.db = some D → x ≤ cl.idx D) ∧ (d'.db = none → x ≤ cl.idx ∅) ∧ x = 0⌝) ∗
+    dataSnapsC c d')
+
+/-- (W1) **The body's crash carry at the sub-state `ph`**: `dataCarry`, and at `first` also a crash in the removal
+window (`dataCarryWin`, not born). -/
+def dataCarryAt (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g : DataG) (ph : DataPh) (born : Bool)
+    (d' : DataAbs) : IProp GF :=
+  match ph with
+  | .first => iprop(dataCarry L c cl born d' ∨ (⌜born = false⌝ ∗ dataCarryWin L c cl g d'))
+  | _ => dataCarry L c cl born d'
+
+theorem dataCarryAt_ne_first (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g : DataG) (ph : DataPh)
+    (born : Bool) (d' : DataAbs) (h : ph ≠ .first) :
+    dataCarryAt L c cl g ph born d' ⊢ dataCarry L c cl born d' := by
+  cases ph <;> first | exact absurd rfl h | exact .rfl
 
 /-- (reshape, 2026-12-09) **The new generation's file-system rights for the snapshot directory**: the file system's
 invariant and the whole call permission at its path's key. -/
@@ -1379,7 +1521,7 @@ abbrev dataBodyCrashAt (ph : DataPh) : Prop :=
       dataUnbornIn (hG := ⟨G, atCtxD L⟩) g ph ={⊤}=∗
       ∃ (d' : DataAbs) (born : Bool) (D' : List Ino), ⌜dataAbsCrash d d'⌝ ∗
         dataUnbornOut (hG := ⟨G, atCtxD L⟩) c g ph ∗
-        dataIdle L' c cl born d' ∗ dataCarry L' c cl born d' ∗
+        dataIdle L' c cl born d' ∗ dataCarryAt L' c cl g ph born d' ∗
         crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (D' ++ D) tt V'
 
 end crash

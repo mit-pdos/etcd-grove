@@ -29118,6 +29118,40 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   as `srvBkRow_renameStep` does (`KBStep.lean`:211-234: "the floor's lower bound at `Ds`'s index, code's"), since the
   image certificate carries no `γq`. Decision: approved by the coordinator via the H7 lead (2026-12-09); proving-2
   accepted.
+
+- **2026-12-09, W1: `removeBackendDurably`'s window and the generation's not-written mark (H7-d11, coordinator-approved
+  via the H7 lead).** Spec: `compPendK` (`dist/crash/robust/CompRealize.lean`), `walNoPendH`/`walPendLent`
+  (`robust/WalStore.lean`), and to come the data store's `.first` window disjunct and its crash output
+  (`robust/DataRep.lean`, `robust/DataCrash.lean`). Defect: `removeBackendDurably.spec` gives one AU at the unlink and
+  the commit at its return; a crash between them leaves `db` at `D` or gone, of different liveness, so no one stage `b'`
+  meets `dataCarry`'s phase-blind `∀ k, phaseOk k b → phaseOk k b'` (`absent` fails at `k = .none` for a live `D`'s
+  preCreate-free stage, `stage D` at `k = .pending` when the outcome is gone). The window needs `k ≠ .pending` while it
+  is open. Evidence: `notes` of the H7 track, `logs/h7/d11/notpend.md` ("Open", "W1 checked"). Change (W1): the store's
+  `compPendK γpn k` at a not-pending `k` is `walNoPendH γpn ∗ (walNoPendH γpn ∨ walPendLent γpn)` (halves of
+  `walNoPendG`); the data window holds the lent half from the unlink to the return, so `walFresh_pend` (which spends the
+  whole `walNoPendG`) cannot fire in it (`walNoPendH_noPend`), and the crash refutes `k = .pending` with the half
+  against `walPendG` (`walPendG_noPendH`). `compWalLifeU_pend` re-proved over the kept half; `compWalLife_mark`
+  unchanged. Rejected: W2 (the carry's clause `∀ k, phaseOk k b → (∃ md, k = .unsaved md) ∨ phaseOk k b'`): the data
+  store produces it alone and cannot exclude `k = .pending md` at `b = stage D`, `dbLive D`, crash outcome `db` gone
+  (neither disjunct holds), nor `k = .none`, without a custody fact from the WAL side: W2 needs W1's token anyway. W3 (a
+  `.removing D` constructor of `DbFresh`, the unlink and the sync one lifecycle step with `phaseOk` at it): cleaner, no
+  borrowed token, but `DbFresh`/`phaseOk` are in theorem A's cone (`Abs.lean`); listed in SCAFFOLD's "A-cone cleanup"
+  (l2 e49b59b65f). Decision: W1 approved by the coordinator via the H7 lead (2026-12-09).
+
+- **2026-12-09, the floor before the birth: `x = 0` in the not-born forms (H7-d11, (iii), coordinator-accepted via the
+  H7 lead).** Spec: `dataBodyAt`'s `first`/`opened`/`moved` arms and `dataCarry`'s floor (`robust/DataRep.lean`).
+  Defect: W1's removal window has a crash outcome with no backend, where `dataCarry` needs `x ≤ cl.idx ∅`; `first` only
+  states `x ≤ cl.idx D` of the backends it can leave (`cl.idx` abstract), so the window's floor was not derivable.
+  Evidence: `logs/h7/d11/notpend.md`, "The floor at the window's db gone outcome under F12". Change: the not-born arms
+  carry `⌜x = 0⌝` and `dataCarry`'s floor gains `born = false → x = 0`; established at the first start's allocation
+  (`CompFirst.lean`, `mono_nat_own_alloc 0`), carried unchanged by the not-born crash. F12 (the first Ready's committed
+  entries applied, the backend committing index ≥ 1, before the first `Save` syncs) raises the BACKEND's index, not
+  `γix`: the floor says every backend a crash can leave has index ≥ `x`, which a higher backend index keeps, so `x = 0`
+  is compatible with F12. This is structural, not a convention: it is enforced by the not-born arms' `⌜x = 0⌝`, so any
+  raise of `γix` before the birth would have to re-prove those arms with `x > 0`, which fails. M5 must not raise `γix`
+  before the birth: it moves only in born-generation steps (the lower bounds' consumers, `dataBoot_born`'s export,
+  `bornCerts`' `snapOk` and an image's removal, are all born-side). No law consumes it (no witness row). Decision:
+  accepted by the coordinator via the H7 lead (2026-12-09).
 - **D13 (2)/(3): the revival's take over the data store, and the client's image law (n2os, 2026-12-09).** Spec:
   `dataSnapTake`, `dataImgG_parts`, `dataImgRec.law` (`robust/DataRestartOpen.lean`), witness `dataImgRec_srvImageM`
   (`dist/crash/robust/CompLaws.lean`). (2): `snapDir_take` at the store's `snapHandle` (the invariant at the body's
