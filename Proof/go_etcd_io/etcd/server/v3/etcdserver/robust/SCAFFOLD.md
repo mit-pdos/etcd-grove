@@ -245,7 +245,26 @@ specs' existing proofs (which stay proved).
   `Discard`'s rename); `made md [] m` ↦ `walNoSaveF0I h true` at `some d` (closed) or `walNoSaveF1 h true` (open);
   `made md H m`, `H ≠ []` ↦ `walHistH h Hs true ∗ walSyncedLb … m` with `walHistAbs Hs H` (one abstract entry per
   operation, `H[j-1] = walRead (Hs.take j)`). `walHistAbs_crash`: the prefix `walHistH_crash` keeps (`m ≤ j ≤ |Hs|`) is
-  `walAbsCrash`'s `made md (H.take j) j`, its history the prefix's.
+  `walAbsCrash`'s `made md (H.take j) j`, its history the prefix's. **(Superseded by the closed-arm commit, walarm
+  2026-12-09, below: `walHistAbs`/`walHistOk` are gone.)**
+- **The closed-arm commit (walarm, 2026-12-09; n4b's agreed design, finding B).** `walRep h`'s born arm
+  `.made md (c :: H) m` is `open ∨ closed`:
+  - open: `walHistH h Hs true ∗ walSyncedLb … m`, `c :: H = walReadsOf Hs` (finding B, replaces `walHistAbs`), and
+    `walOkFrom m Hs` (`WalStore.lean`: the crash facts, read/commit-le/mono/idx, of the prefixes from the mark on,
+    replacing `walHistOk`'s every prefix: raft guarantees no more, `CrashReadsHold`);
+  - closed: `walFilesK h.toWalA id cid i σ Hs false` (at incarnation `i`: named, `walSyncedLb … i |Hs|`, `cut = pur = 0`,
+    the files' facts with `walRead Hs = some σ`), `m = |Hs|`, `c :: H = walReadsOf Hs`. No lock token or call
+    permission: the crash law takes the next generation's.
+  - `walRepC`'s saved arm: `walFilesK a id cid i σ Hs false ∗ walFilesH a`, `m = |Hs|`, `c :: H = walReadsOf Hs`.
+  - `walRepC_closed` (`WalRestart.lean`, proved): `walRepC a (made md (c::H) m) ⊢ walClosedC a …`; the law
+    `walRepC_closed.law` is gone. `walClosedC`/`walClosedK` now carry `walSyncedLb … |Hs|` (the third gap, so the
+    closed arm's crash needs no premise) and finding B's `c :: H = walReadsOf …` in place of `walHistAbs`/`walHistOk`.
+  - `walRep_crash`'s closed case: the whole history survives (`walFilesK_crash` at the mark `|Hs|`), `w' = w`. Its open
+    case now goes through `walHistH_crashK` (`WalStoreCrash.lean`: `walHistH_crash` at `walFilesK`, incarnation `0`,
+    synced to the prefix), so the next generation is `walRepC`'s strengthened arm.
+  - `walHistOk` was not kept in the closed forms (the lead's design had it): after the lent crash (step 3) the callback
+    of `rnDurK_crash.law` gives the facts of the kept prefix only, not of its prefixes, so a `walRepC` demanding
+    `walHistOk` could not be built there.
 - **Masks:** `walStoreN` inside `WalFs.walAuMask` (disjoint from `osN`, `osShN`, `walN`), and disjoint from `walLentN`.
 - **The lifecycle as exported** (coupling note §3.1): `walFresh γw q k` (halves of a `dghostVar` over `WalPhase`) and the
   persistent `walSaved γw md`; `walFresh_saved` (born refutes fresh), `walFresh_agree`, `walFresh_update` (Create,

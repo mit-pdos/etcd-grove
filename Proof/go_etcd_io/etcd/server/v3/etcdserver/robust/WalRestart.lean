@@ -24,6 +24,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalStoreCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartWalOpenLent
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartWalDropLent
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CrashCoreLaws
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashPure
 import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
 import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
 
@@ -50,54 +51,71 @@ def walAbsDrop (Hs : WalHist) : WalAbs → WalAbs
   | .made md H m => .made md (if walNeedsDrop Hs then H ++ H.getLast?.toList else H) m
   | .none => .none
 
-theorem walHistAbs_restartHist {Hs : WalHist} {c : StorContents} {H : List StorContents}
-    (h : walHistAbs Hs (c :: H)) :
-    walHistAbs (walRestartHist Hs)
-      (if walNeedsDrop Hs then (c :: H) ++ (c :: H).getLast?.toList else c :: H) := by
-  have hrd := walRead_restartHist Hs
-  cases hd : walNeedsDrop Hs
-  · simp only [walRestartHist, hd, Bool.false_eq_true, ↓reduceIte]; exact h
-  simp only [walRestartHist, hd, ↓reduceIte] at hrd ⊢
-  obtain ⟨hl, hr⟩ := h
-  have hL : (c :: H).getLast?.toList.length = 1 := by simp
-  refine ⟨?_, ?_⟩
-  · rw [List.length_append, List.length_append, hL, hl, List.length_singleton]
-  intro j h1 h2
-  simp only [List.length_append, List.length_singleton] at h2
-  rcases Nat.lt_or_ge j (Hs.length + 1) with hj | hj
-  · rw [List.take_append_of_le_length (by omega), hr j h1 (by omega),
-      List.getElem?_append_left (by omega)]
-  · have hjj : j = Hs.length + 1 := by omega
-    subst hjj
-    have hlast := hr Hs.length (by simp only [List.length_cons] at hl; omega) (Nat.le_refl _)
-    rw [List.take_of_length_le (Nat.le_refl _)] at hlast
-    rw [List.take_of_length_le (by simp), hrd, hlast, Nat.add_sub_cancel,
-      List.getElem?_append_right (Nat.le_of_eq hl), ← hl, Nat.sub_self, List.getLast?_eq_getElem?]
-    simp
-
-/-- `walHistOk` survives the drop record. -/
-theorem walHistOk_restartHist {Hs : WalHist} (h : walHistOk Hs) : walHistOk (walRestartHist Hs) := by
-  have hall := h Hs.length (Nat.le_refl _)
-  rw [List.take_of_length_le (Nat.le_refl _)] at hall
-  obtain ⟨hcl, hmo, hix⟩ := hall
-  intro j hj
-  cases hd : walNeedsDrop Hs
-  · simp only [walRestartHist, hd, Bool.false_eq_true, ↓reduceIte] at hj ⊢; exact h j hj
-  have e : Hs ++ [WalOpG.drop (walLastHS Hs)] = walRestartHist Hs := by
-    simp [walRestartHist, hd]
-  simp only [walRestartHist, hd, ↓reduceIte, List.length_append, List.length_singleton] at hj ⊢
-  rcases Nat.lt_or_ge j (Hs.length + 1) with hj' | hj'
-  · rw [List.take_append_of_le_length (by omega)]
-    exact h j (by omega)
-  · have hjj : j = Hs.length + 1 := by omega
-    subst hjj
-    rw [List.take_of_length_le (by simp), e]
-    exact ⟨(walCommitLe_restartHist Hs).2 hcl, walCommitMono_restartHist hmo, walIdxLe_restartHist.2 hix⟩
-
 theorem walRestartHist_length_ge (Hs : WalHist) : Hs.length ≤ (walRestartHist Hs).length := by
   unfold walRestartHist; split <;> simp
 
+theorem walRestartHist_take (Hs : WalHist) : (walRestartHist Hs).take Hs.length = Hs := by
+  unfold walRestartHist; split <;> simp
+
+theorem walRestartHist_length_le (Hs : WalHist) : (walRestartHist Hs).length ≤ Hs.length + 1 := by
+  unfold walRestartHist; split <;> simp
+
 end pure
+
+section pureR
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+
+/-- **The drop record's abstract history** (finding B's form): when a drop is pending, one entry appended, the last
+one's contents (`walRead_restartHist`). -/
+theorem walReadsOf_restartHist {Hs : WalHist} {σ : StorContents} (hne : Hs ≠ []) (hσ : walRead Hs = some σ) :
+    walReadsOf (walRestartHist Hs) =
+      if walNeedsDrop Hs then walReadsOf Hs ++ (walReadsOf Hs).getLast?.toList else walReadsOf Hs := by
+  cases hd : walNeedsDrop Hs
+  · simp only [walRestartHist, hd, Bool.false_eq_true, ↓reduceIte]
+  simp only [↓reduceIte]
+  have hpos : 0 < Hs.length := List.length_pos_iff.mpr hne
+  have hlast : (walReadsOf Hs).getLast? = some σ := by
+    rw [List.getLast?_eq_getElem?, walReadsOf_length, walReadsOf_getElem?,
+      ite_eq_left_of_eq_true _ _ (eq_true (by omega)), Nat.sub_add_cancel hpos, List.take_of_length_le (Nat.le_refl _),
+      hσ]
+    rfl
+  rw [hlast]
+  have e : walRestartHist Hs = Hs ++ [WalOpG.drop (walLastHS Hs)] := by simp [walRestartHist, hd]
+  have hR := walRead_restartHist Hs
+  rw [e] at hR ⊢
+  apply List.ext_getElem?
+  intro i
+  rw [walReadsOf_getElem?, List.length_append, List.length_singleton]
+  rcases Nat.lt_or_ge i Hs.length with hi | hi
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true (by omega)),
+      List.getElem?_append_left (by rw [walReadsOf_length]; exact hi), walReadsOf_getElem?,
+      ite_eq_left_of_eq_true _ _ (eq_true hi), List.take_append_of_le_length (by omega)]
+  · rw [List.getElem?_append_right (by rw [walReadsOf_length]; exact hi), walReadsOf_length]
+    rcases Nat.lt_or_ge i (Hs.length + 1) with hi' | hi'
+    · have hii : i = Hs.length := by omega
+      subst hii
+      rw [ite_eq_left_of_eq_true _ _ (eq_true hi'), Nat.sub_self, List.take_of_length_le (by simp), hR, hσ]
+      rfl
+    · rw [ite_eq_right_of_eq_false _ _ (eq_false (by omega)), List.getElem?_eq_none (by simp; omega)]
+
+/-- **The crash facts after the drop record**, from the files' facts at the dropped history: the prefixes from the
+read history's length on are the read history and the dropped one. -/
+theorem walOkFrom_restartHist {Hs : WalHist}
+    (hr : (walRead (walRestartHist Hs)).isSome) (hcl : walCommitLe (walRestartHist Hs))
+    (hmo : walCommitMono (walRestartHist Hs)) (hix : walIdxLe (2 ^ 61 - 1) (walRestartHist Hs)) :
+    walOkFrom Hs.length (walRestartHist Hs) := by
+  intro j h1 h2
+  rcases Nat.lt_or_ge j (walRestartHist Hs).length with hj | hj
+  · have hjj : j = Hs.length := by have := walRestartHist_length_le Hs; omega
+    subst hjj
+    have hmo' := walCommitMono_take hmo Hs.length
+    rw [walRestartHist_take] at hmo' ⊢
+    rw [walRead_restartHist] at hr
+    exact ⟨hr, (walCommitLe_restartHist Hs).1 hcl, hmo', walIdxLe_restartHist.1 hix⟩
+  · rw [List.take_of_length_le hj]
+    exact ⟨hr, hcl, hmo, hix⟩
+
+end pureR
 
 /-! ## The handle's one-shot, in halves -/
 
@@ -165,51 +183,30 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **The closed saved WAL a crash leaves** (a local copy of the disjunct n4b adds to `walRep`'s non-empty arm and
-`walRepC`'s saved arm, #92 7557804750, with `walFilesC` unfolded), **plus `d.cut = 0 ∧ d.pur = 0`**, which
-`walFilesC` does not carry and the open handle needs (`walHistH`, `walFilesK`): a gap of the disjunct, reported.
-`walClosedC_files` forgets it. Only the non-empty arm (`made md [] m` is not a restart). -/
+/-- **The closed saved WAL a crash leaves**: `walRepC`'s saved arm (n4b's closed disjunct, finding B's abstract history
+`walReadsOf Hs`) with `walFilesK` unfolded (`walRepC_closed`): named, synced to `|Hs|`, nothing purged. Only the non-empty arm (`made md [] m` is not a restart). -/
 def walClosedC (a : WalA GF) : WalAbs → IProp GF
   | .made md (c :: H) m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ (i : Nat) (d : WalDur) (σ : StorContents) (id cid : w64) (Hs : WalHist),
-        WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗ walFilesH a ∗
+        WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗ WalFs.walSyncedLb a.dir i Hs.length ∗ walFilesH a ∗
         ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0 ∧ md = walMetaEnc id cid ∧ m = Hs.length ∧
-          walHistAbs Hs (c :: H) ∧ walHistOk Hs⌝)
+          c :: H = walReadsOf Hs⌝)
   | _ => iprop(False)
 
-/-- The local copy is the proposed disjunct and the two facts. -/
-theorem walClosedC_files (a : WalA GF) (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat) :
-    walClosedC a (.made md (c :: H) m) ⊢
-      ∃ (Hs : WalHist) (σ : StorContents) (id cid : w64), walFilesC a id cid σ Hs true ∗
-        ⌜md = walMetaEnc id cid ∧ m = Hs.length ∧ walHistAbs Hs (c :: H) ∧ walHistOk Hs⌝ := by
+/-- **`walRepC`'s saved arm is the restart's closed state** (n4b's closed-arm commit, 2026-12-09: until then the
+statement `walRepC_closed.law`, false of the saved arm without `walFilesK`'s `cut = pur = 0`). -/
+theorem walRepC_closed (a : WalA GF) (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat) :
+    walRepC a (.made md (c :: H) m) ⊢ walClosedC a (.made md (c :: H) m) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  simp only [walClosedC]
-  iintro ⟨%i, %d, %σ, %id, %cid, %Hs, Hd, Hn, Hh, %hf⟩
-  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8⟩, -, -, hmd, hm, hab, hok⟩ := hf
-  iexists Hs, σ, id, cid
-  unfold walFilesH
-  icases Hh with ⟨Hu, Hc⟩
-  isplitl [Hd Hn Hu Hc]
-  · unfold walFilesC
-    iexists i, d
-    iframe Hd Hn Hu Hc
-    ipureintro; exact ⟨h1, h2, h3, h4, h5, h6, h7, fun _ => h8⟩
-  · ipureintro; exact ⟨hmd, hm, hab, hok⟩
-
-/-- **The gap between n4b's closed state and the restart's, as one statement** (NOT true of today's `walRepC`, whose
-saved arm's `walFilesC` lacks `d.cut = 0 ∧ d.pur = 0` and `walHistOk Hs`; true once the saved arm carries them,
-which n4b is adding: `walFilesC_crash` leaves `cut ≤ min pur _` and a WAL the server opened has `pur = 0`,
-`walHistH`). The synced mark `walSyncedLb … |Hs|` is the third missing fact; the closed→open step takes it as a premise
-(`walStoreR_handle`'s `hsy`), so it is not needed here. -/
-abbrev walRepC_closed.law (a : WalA GF) : Prop :=
-  ∀ (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat),
-    walRepC a (.made md (c :: H) m) ⊢ walClosedC a (.made md (c :: H) m)
-
-/-- `walRepC`'s saved arm gives the restart's closed state, under the gap's statement. -/
-theorem walClosedC_of_walRepC (a : WalA GF) (hlaw : walRepC_closed.law a) (md : WalMeta) (c : StorContents)
-    (H : List StorContents) (m : Nat) :
-    walRepC a (.made md (c :: H) m) ⊢ walClosedC a (.made md (c :: H) m) :=
-  hlaw md c H m
+  simp only [walRepC, walClosedC]
+  iintro ⟨%i, %σ, %id, %cid, %Hs, HK, Hh, %hp⟩
+  iunfold walFilesK at HK
+  icases HK with ⟨%d, Hd, Hn, Hsy, %hf⟩
+  iexists i, d, σ, id, cid, Hs
+  iframe Hd Hn Hsy Hh
+  ipureintro
+  obtain ⟨hfc, hcut, hpur⟩ := hf
+  exact ⟨by simpa using hfc, hcut, hpur, hp⟩
 
 /-- **The closed WAL during the restart** (the store's): at the pinned incarnation `iw` and read history `Hs`, the
 durable state named, its facts at `Hs` or, once the drop record is written (`dr`), at `walRestartHist Hs`; the
@@ -217,11 +214,10 @@ abstract history against the same, its mark `|Hs|`. `walClosedC` less code's `wa
 def walClosedK (a : WalA GF) (iw : Nat) (Hs : WalHist) (dr : Bool) (ic : w64 × w64) : WalAbs → IProp GF
   | .made md (c :: H) m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ (d : WalDur) (σ : StorContents),
-        WalFs.walDiskAtI a.dir iw d ∗ WalFs.walNamed a.dir iw ∗
+        WalFs.walDiskAtI a.dir iw d ∗ WalFs.walNamed a.dir iw ∗ WalFs.walSyncedLb a.dir iw Hs.length ∗
         ⌜walFilesFactsC ic.1 ic.2 σ (if dr then walRestartHist Hs else Hs) d ∧ d.cut = 0 ∧ d.pur = 0 ∧
           md = walMetaEnc ic.1 ic.2 ∧ m = Hs.length ∧
-          walHistAbs (if dr then walRestartHist Hs else Hs) (c :: H) ∧
-          walHistOk (if dr then walRestartHist Hs else Hs)⌝)
+          c :: H = walReadsOf (if dr then walRestartHist Hs else Hs)⌝)
   | _ => iprop(False)
 
 instance walClosedK_timeless (a : WalA GF) (iw : Nat) (Hs : WalHist) (dr : Bool) (ic : w64 × w64) (w : WalAbs) :
@@ -236,11 +232,11 @@ theorem walClosedC_split (a : WalA GF) (md : WalMeta) (c : StorContents) (H : Li
         walFilesH a := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   simp only [walClosedC, walClosedK]
-  iintro ⟨%i, %d, %σ, %id, %cid, %Hs, Hd, Hn, Hh, %hf⟩
+  iintro ⟨%i, %d, %σ, %id, %cid, %Hs, Hd, Hn, Hsy, Hh, %hf⟩
   iexists i, Hs, (id, cid)
   iframe Hh
   iexists d, σ
-  iframe Hd Hn
+  iframe Hd Hn Hsy
   ipureintro
   simpa using hf
 
@@ -364,14 +360,14 @@ theorem walClosedRows_unl (a : WalA GF) (o : WalRPh) :
   · simp only [walClosedK]; iintro H; iexfalso; iexact H
   · simp only [walClosedK]; iintro H; iexfalso; iexact H
   simp only [walClosedK]
-  iintro ⟨%d, %σ, Hd, Hn, %hf⟩
+  iintro ⟨%d, %σ, Hd, Hn, #Hsy, %hf⟩
   iexists d
   iframe Hd
   isplitr
   · ipureintro; exact ⟨σ, hf.1⟩
   iintro %u Hd
   iexists { d with unl := u }, σ
-  iframe Hd Hn
+  iframe Hd Hn Hsy
   ipureintro; exact hf
 
 /-- **The closed rows' lens with the read pinned** (undropped, the read `σ` of the history): the facts at the pinned
@@ -389,7 +385,7 @@ theorem walClosedRows_unlF (a : WalA GF) (o : WalRPh) (σ : StorContents) (hdr :
   · simp only [walClosedK]; iintro H; iexfalso; iexact H
   · simp only [walClosedK]; iintro H; iexfalso; iexact H
   simp only [walClosedK, Bool.false_eq_true, ↓reduceIte]
-  iintro ⟨%d, %σ', Hd, Hn, %hf⟩
+  iintro ⟨%d, %σ', Hd, Hn, #Hsy, %hf⟩
   have he : σ' = σ := Option.some.inj (hf.1.2.1.symm.trans hσ)
   subst he
   iexists d
@@ -398,7 +394,7 @@ theorem walClosedRows_unlF (a : WalA GF) (o : WalRPh) (σ : StorContents) (hdr :
   · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1⟩
   iintro %u Hd
   iexists { d with unl := u }, σ'
-  iframe Hd Hn
+  iframe Hd Hn Hsy
   ipureintro; exact hf
 
 /-- The facts the lens reads give `ReadAll`'s monotone commits. -/
@@ -424,9 +420,9 @@ theorem walClosedRows_drop (a : WalA GF) (o : WalRPh) (hdr : o.dr = false) :
   · simp only [walClosedK]; iintro H; iexfalso; iexact H
   · simp only [walClosedK]; iintro H; iexfalso; iexact H
   simp only [walClosedK, walAbsDrop]
-  iintro ⟨%d, %σ, Hd, #Hn, %hf⟩
+  iintro ⟨%d, %σ, Hd, #Hn, #Hsy, %hf⟩
   simp only [Bool.false_eq_true, ↓reduceIte] at hf
-  obtain ⟨hfc, hcut, hpur, hmd, hm, hab, hok⟩ := hf
+  obtain ⟨hfc, hcut, hpur, hmd, hm, hab⟩ := hf
   iexists d
   iframe Hd
   isplitr
@@ -434,22 +430,25 @@ theorem walClosedRows_drop (a : WalA GF) (o : WalRPh) (hdr : o.dr = false) :
   isplit
   · iintro Hd
     iexists d, σ
-    iframe Hd Hn
+    iframe Hd Hn Hsy
     ipureintro
     simp only [Bool.false_eq_true, ↓reduceIte]
-    exact ⟨hfc, hcut, hpur, hmd, hm, hab, hok⟩
+    exact ⟨hfc, hcut, hpur, hmd, hm, hab⟩
   · iintro Hd
-    have hab' := walHistAbs_restartHist hab
-    have hok' := walHistOk_restartHist hok
+    have hne : Hs ≠ [] := by
+      intro he; subst he; simp [walReadsOf] at hab
+    have hab' : (if walNeedsDrop Hs then (c :: H) ++ (c :: H).getLast?.toList else c :: H) =
+        walReadsOf (walRestartHist Hs) := by
+      rw [hab]; exact (walReadsOf_restartHist hne hfc.2.1).symm
     have hfc' := walFilesFactsC_restartHist hfc (walSrvHist_dropOps hfc.1) (d' := { d with H := d.H ++ walDropOps (walPendDrop Hs) })
       rfl hfc.2.2.2.2.2.2.1 (walEntsSized_dropOps hfc.2.2.2.2.2.2.2 _)
     cases hb : walNeedsDrop Hs <;>
-      simp only [hb, Bool.false_eq_true, ↓reduceIte, List.cons_append, walClosedK] at hab' ⊢ <;>
+      simp only [hb, Bool.false_eq_true, ↓reduceIte, List.cons_append] at hab' ⊢ <;>
       iexists { d with H := d.H ++ walDropOps (walPendDrop Hs) }, σ <;>
-      iframe Hd Hn <;>
+      iframe Hd Hn Hsy <;>
       ipureintro <;>
       simp only [↓reduceIte] <;>
-      exact ⟨hfc', hcut, hpur, hmd, hm, hab', hok'⟩
+      exact ⟨hfc', hcut, hpur, hmd, hm, hab'⟩
 
 end rep
 
