@@ -160,7 +160,10 @@ theorem wal.WAL.RecordSnapshotDrop.wp_storeR
 /-- **The closed→open step** (`bootstrap.walHandleStepK.law`) over the restart's store, after the drop record
 (`o.dr = true`): the reopened WAL code holds and the closed rows become the open handle `h` (chosen, `walHdlS`), and
 the store is `walStore walStoreN γw (walRep h) tok`, at the same abstract state, so the running server's operations
-(n4b's) apply. Premise `hsy`: the synced mark at `|o.Hs|` (the closed state's gap: `walFilesC` does not carry it). -/
+(n4b's) apply. The reopened WAL's history `walHistH h (walRestartHist o.Hs) true` is returned to the caller (decision
+(c): it goes on to the server's `.handle` row and raft's durability invariant, `InvCrashImage.lean`'s
+`srvWalRow_filesHandle`), and the store's born arm is the lent one (`walLentAt`, at the mark `m = |o.Hs|`), so the
+history is not spent twice. Premise `hsy`: the synced mark at `|o.Hs|` (also in the closed rows now, `walClosedK`). -/
 theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
     [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
     (γw γk γhw : GName) (tok : IProp GF) [Timeless tok] (o : WalRPh) (md : WalMeta) (c : StorContents)
@@ -180,7 +183,7 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
       ∃ (h : WalH GF) (σ : StorContents), walHdlS γhw h ∗
         ⌜h.toWalA = a ∧ h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2 ∧ walRead o.Hs = some σ⌝ ∗
         walStore (L := hG.goose_localGS) walStoreN γw (walRep h) tok ∗ ghostVar γw (1 : Qp).half o.w ∗
-        wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs ∗
+        walHistH h (walRestartHist o.Hs) true ∗ wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs ∗
         (Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
           WalFs.walAreaRes a.jr)) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -222,24 +225,20 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
   obtain ⟨ha, hinc, hhmd⟩ := hh
   imod walHdl_shoot γhw h $$ [Hp Hp'] with #HS
   · iframe Hp Hp'
-  have hrep : ⊢ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m -∗ walHistH h (walRestartHist o.Hs) true -∗
-      walRep h o.w := by
+  have hrep : ⊢ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m -∗ walRep h o.w := by
     rw [ho]
     simp only [walRep]
-    iintro #Hsy1 HH
+    iintro #Hsy1
     ileft
-    iexists walRestartHist o.Hs
-    iframe HH Hsy1
+    unfold walLentAt
+    iframe Hsy1
     ipureintro
-    have hok : walOkFrom m (walRestartHist o.Hs) := by
-      rw [hm]
-      exact walOkFrom_restartHist (by rw [hfc.2.1]; rfl) hfc.2.2.1 hfc.2.2.2.1 hfc.2.2.2.2.1
-    exact ⟨hhmd.trans hmd.symm, ⟨o.ic.1, o.ic.2, hmd⟩, hm ▸ walRestartHist_length_ge o.Hs, hab, hok⟩
+    exact ⟨hhmd.trans hmd.symm, o.ic.1, o.ic.2, hmd⟩
   ihave #Hsy1 : WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m $$ []
   · subst ha
     rw [hinc, hm]
     iexact Hsy0
-  ihave Hrep := hrep $$ Hsy1 HH
+  ihave Hrep := hrep $$ Hsy1
   imod Hclose $$ [Hw' Hrep] with -
   · inext; ileft; iexists o.w
     iframe Hw'
@@ -273,7 +272,7 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
   imodintro
   iframe Hnc Hw
   iexists h, σ
-  iframe HS Hok Hrest
+  iframe HS HH Hok Hrest
   isplitr
   · ipureintro; exact ⟨ha, hinc, hhmd.trans hmd.symm, hmd, hread⟩
   iexact Hinv'
