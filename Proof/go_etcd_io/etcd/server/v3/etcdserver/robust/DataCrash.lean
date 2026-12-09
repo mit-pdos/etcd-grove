@@ -459,7 +459,7 @@ theorem dataCarry_fresh (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) {d
     (hc : dataAbsCrash d d') (hft : freshTie cl.C d b) (hsn : d'.snaps = d.snaps) (x : Nat)
     (hx : ∀ D, d'.db = some D → x ≤ cl.idx D) (hx0 : d'.db = none → x ≤ cl.idx ∅) (hxz : x = 0) :
     (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-     iprop(dataKBLeft cl d' ∗ dataFresh c.γf (1 : Qp).half b ∗ monoNatAuthOwn c.γix 1 x ∗ dataSnapsC c d)) ⊢
+     iprop(dataKBLeft cl d' ∗ dataFresh c.γf (1 : Qp).half b ∗ dataFloorA c x ∗ dataSnapsC c d)) ⊢
       dataCarry L' c cl false d' := by
   unfold dataCarry dataSnapsC dataFresh snapSaved
   simp only [Bool.false_eq_true, ↓reduceIte]
@@ -481,7 +481,7 @@ theorem dataCarry_fresh (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) {d
 theorem dataCarry_born (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) {d d' : DataAbs} {D : backend.Data}
     (hsn : d'.snaps = d.snaps) (hdb : d'.db = some D) (hlive : dbLive D) (x : Nat) (hx : ∀ D, d'.db = some D → x ≤ cl.idx D) :
     (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-     iprop(dataBorn c.γf ∗ cl.KBc D D ∗ monoNatAuthOwn c.γix 1 x ∗ dataSnapsC c d)) ⊢
+     iprop(dataBorn c.γf ∗ cl.KBc D D ∗ dataFloorA c x ∗ dataSnapsC c d)) ⊢
       dataCarry L' c cl true d' := by
   unfold dataCarry dataSnapsC dataBorn snapSaved
   simp only [↓reduceIte]
@@ -502,7 +502,7 @@ theorem dataCarryWin_of (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g
     (hsn : d'.snaps = d.snaps) :
     (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
      iprop(dataKBLeft cl { d with db := some D, pend := none } ∗ walNoPendH g.γpn ∗
-       dataFresh c.γf (1 : Qp).half b ∗ monoNatAuthOwn c.γix 1 0 ∗ dataSnapsC c d)) ⊢
+       dataFresh c.γf (1 : Qp).half b ∗ dataFloorA c 0 ∗ dataSnapsC c d)) ⊢
       dataCarryWin L' c cl g d' := by
   unfold dataCarryWin dataSnapsC dataFresh snapSaved walNoPendH
   iintro ⟨HKL, Hh, Hf, Hx, Hs⟩
@@ -581,7 +581,7 @@ theorem dataCarry_first (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g
     {b : DbFresh} {Dd : backend.Data} (hc : dataAbsCrash d d') (hft : dataFirstTie d Dd)
     (hsn : d'.snaps = d.snaps) (x : Nat) (hxz : x = 0) :
     (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-     iprop(dataFirstLife cl g d b ∗ dataFresh c.γf (1 : Qp).half b ∗ monoNatAuthOwn c.γix 1 x ∗ dataSnapsC c d)) ⊢
+     iprop(dataFirstLife cl g d b ∗ dataFresh c.γf (1 : Qp).half b ∗ dataFloorA c x ∗ dataSnapsC c d)) ⊢
       iprop(dataCarry L' c cl false d' ∨ (⌜false = false⌝ ∗ dataCarryWin L' c cl g d')) := by
   subst hxz
   unfold dataFirstLife
