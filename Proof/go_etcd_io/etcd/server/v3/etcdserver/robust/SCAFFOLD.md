@@ -584,27 +584,46 @@ running) and `memberInvR` (at `compX`). Theorem A' and the facade are unchanged:
   `I_comp_boot` and `I_comp_newServer` are proved from their two arms (by `cases ds`); `I_comp_laws` assembles the
   five laws.
 
+### `I_comp_crash`: the restart's raft state is the closed WAL's (ruling B4, coordinator 2026-12-09)
+
+The claim "nothing writes raft's durable state before `newRaftNode` on a restart" is false as stated. Go at the etcd
+pin `94728676f8`, `server/etcdserver/bootstrap.go` (H7-walarm's check):
+- **Repair and the snapshot-drop record** (`openWALFromSnapshot`, 824–863: `wal.Repair` 845, `w.RecordSnapshotDrop`
+  854) write, but leave raft's state as read unchanged: the repaired tail was unreadable, and the drop record keeps
+  `c::H` (`walReadsOf_restartHist`, `WalRestart.lean`). `bootstrapRaftFromWAL` (623–631) only reads (a `MemoryStorage`,
+  895–907).
+- **`catchUpWithBackend`** (759–819, called at 682) writes when the backend's consistent index is above the WAL's commit
+  (`Save` + `Sync`, 793–799; or `SaveSnapshot` at `ci` + `Save` + `Sync`, 803–811). Excluded by the restart contract's
+  existing premise `σ.b ≤ i ∧ i ≤ σ.commit` (backend not ahead; `InvCrashImage.lean`, F2), under which
+  `RestartWalBootLent.lean` already calls it as a no-op.
+- **`ForceNewCluster`** (inline in `bootstrapWALFromSnapshot`, 688–707) appends conf-change entries before
+  `newRaftNode` (`AppendAndCommitEntries`, 934–944: `w.Save(&HardState{}, ents)`). Unreachable in our deployments:
+  `examples/etcd/dist/server/server.go:133–159` (and `etcdstart`'s `common.go:88`, `auth.go:24`) never set it; in Lean
+  `(memberCfgD d i).ForceNewCluster' = false` by `rfl` (`memberDirCfg` is `zeroValDef` with the directories set), and
+  the restart proofs already take it (`hF`).
+
+The tie: `S = S0`, derived from `walClosedK`'s `Hs`/`dr`/`w` (through `walRead`/`walReadsOf`), with no new `CompRN` field;
+its premises are named, `ForceNewCluster' = false` (discharged by `rfl` at `memberCfgD`) and backend-not-ahead (the
+existing premise, discharged at `bootstrapAtR_of_crash`). No premise of theorem A.
+
 ## M3: the boot-only crash theorem (n4, branch `robust-scaffold-m3/2026-12-09`): no `sorry` of its own
 
 The facade's skeleton as a `Robust` instance. Go: `server.MainBootOnly(d, i)` (`examples/etcd/dist/server/server.go`:
 `MainDeploymentLogger`'s and `MainLogger`'s checks, `ConfigOf`, then `NewServer`, and it returns), translated (project
 `putget-dist`). Lean (`examples/etcd/dist/bootonly/`):
-- `Spec/.../TopLevelRobustness.lean`: `etcd_bootonly_robust.spec`. For a deployment of theorem A's class (`Hd`, `Hcls`),
-  `etcd_robust.spec`'s member premises, every member running `bootOnlyProg` and crashing, no stable machine, it states
-  `RobustWithAssumption etcdEnvAssumption (bootServers d σs) [] g etcdThreads etcdSteps`.
-- `Proof/.../TopLevelDefs.lean`: `bootOnlyProg`, `bootServers`.
-- `Proof/.../BootOnlyRobust.lean` (in `etc/tier-linking.txt`) contains:
+- **The top-level statement is held** (coordinator-E, #84, 2026-12-09): `Spec/.../bootonly/TopLevelRobustness.lean`
+  (`etcd_bootonly_robust.spec`) and `etcd_bootonly_robust_of_laws` are not in the first landing. Two convention fixes
+  come first, on a follow-up branch for Upamanyu's review: (1) no deployment premises (`Hd : d.WellFormed`, `Hcls`):
+  `MainBootOnly` checks `WellFormed` and the class in Go and returns otherwise, with a Go non-vacuity test that the
+  shipped class passes the check and reaches `NewServer`; (2) the statement's header in the present tense, and the
+  proof stays an ordinary theorem under `Proof/` (not a `TopLevelRobustness` proof) until it is closed.
+- `Proof/.../BootOnlyDefs.lean`: `bootOnlyProg`, `bootServers`.
+- `Proof/.../BootOnlyRobust.lean` (in `etc/tier-linking.txt`; its theorems listed in `Results.lean`) contains:
   - `member_bootonly_R`, `clusterStartBootOnly_R` and `etcdBootOnly_R`: ThmA's three for `bootOnlyProg`, **over every
     realization `I` with `MemberDiskI.Laws`**, with no `hServe`.
-  - `Robust.etcdBootOnly_viaSlot`: the same at `I_slotD`, closed by `I_slot_laws`, so its `sorry` is
-    `I_slot_newServer`, this file's item 6. `I_comp`/`I_comp_laws` replace it later.
-  - `etcd_bootonly_robust_of_laws (hL : Robust.BootOnlyOpenLaws) : etcd_bootonly_robust.spec`, through
-    `robust_of_dist_crash_adequacy_etcdNet` and `etcdNetExts_robust_stall`. `BootOnlyOpenLaws` is theorem A's open
-    laws but `hServe` (`hF0e`, `hR`, `hNSF`, `hNSC`, `hCrashC`, `hBK`), word for word. They are hypotheses, as in A,
-    not new `sorry`s.
-- **Layout deviation:** the proof file is `BootOnlyRobust.lean`, not `TopLevelRobustness.lean`. `etc/proof_roots.py`'s
-  `ROOT_FILES` would make the latter a trust-base root, and only under `Proof/`: the Spec file is not one. It is renamed
-  `TopLevelRobustness.lean` (`theorem etcd_bootonly_robust`) when its open laws and `sorry`s are discharged.
+  - `Robust.etcdBootOnly_viaSlot`: the same at `I_slotD`, closed by `I_slot_laws`. `I_comp`/`I_comp_laws` replace it
+    later. Its hypothesis `BootOnlyOpenLaws` is theorem A's open laws but `hServe` (`hF0e`, `hR`, `hNSF`, `hNSC`,
+    `hCrashC`, `hBK`), word for word: hypotheses, as in A, not new `sorry`s.
 - **Stuck goroutines:** after `MainBootOnly` returns, raft's goroutines stay blocked on channels. They are not stuck:
   `NoPanics`'s `RealNotStuck` is "a value or a step" (Perennial `BoundedLang.lean:230`), and a blocked channel operation
   retries (Perennial `Golang/Defn/Chan.lean`).
