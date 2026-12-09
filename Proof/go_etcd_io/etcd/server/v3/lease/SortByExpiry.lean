@@ -1042,17 +1042,22 @@ def lease.leaseMetaF (γl : GName) (id : w64) (l : Loc) (r t : w64) (P : _root_.
 
 /-- **What `Promote`'s first-loop refresh says of a lease's expiry `e`** (its start `s`, the extension `D`, the
 lease's remaining TTL `r` and TTL `t`, the loop's clock bound `m`): under S3 and the class (`D` and the added TTL in
-range, `xClass`'s per-lease part), `e` has a monotonic reading and its key `ext' + s` is in `(0, m + pileB]`. -/
+range, `xClass`'s per-lease part), `e` has a monotonic reading and its key `ext' + s` is in `(0, m + pileB]`;
+(#90 r42) and it is the refresh's reading `a1 ≤ m` plus the unsaturated sum (what a piled refresh's growth over it
+needs, `promoteLoop_piled_ge_first`). -/
 def lease.firstFact (s : w64) (D : Int) (r t : w64) (m : Int) (e : _root_.Perennial.time.Time) : Prop :=
   xS3 → 0 ≤ D → D ≤ promoteDMax → 0 ≤ addedTTL (sint.Z r) (sint.Z t) →
     addedTTL (sint.Z r) (sint.Z t) ≤ maxLeaseTTLZ →
-    e.hasMono = true ∧ 0 < sint.Z e.ext' + sint.Z s ∧ sint.Z e.ext' + sint.Z s ≤ m + pileB
+    e.hasMono = true ∧ 0 < sint.Z e.ext' + sint.Z s ∧ sint.Z e.ext' + sint.Z s ≤ m + pileB ∧
+    ∃ a1 : Int, a1 ≤ m ∧
+      sint.Z e.ext' + sint.Z s = a1 + addDurationSatZ D (ttlDurationZ (addedTTL (sint.Z r) (sint.Z t))) ∧
+      addDurationSatZ D (ttlDurationZ (addedTTL (sint.Z r) (sint.Z t))) < maxI64
 
 theorem lease.firstFact_le {s : w64} {D : Int} {r t : w64} {m m' : Int} {e : _root_.Perennial.time.Time}
     (h : lease.firstFact s D r t m e) (hm : m ≤ m') : lease.firstFact s D r t m' e := by
   intro hS h1 h2 h3 h4
-  obtain ⟨a, b, c⟩ := h hS h1 h2 h3 h4
-  exact ⟨a, b, by omega⟩
+  obtain ⟨a, b, c, a1, ha1, hs, hn⟩ := h hS h1 h2 h3 h4
+  exact ⟨a, b, by omega, a1, by omega, hs, hn⟩
 
 /-- **The refresh's posts give the fact** (at the refresh's reading `a`, `startNano` `s`): the class's `hasMono`, the
 monotonic equation of the sum, the reading's positivity under S3 (`leaseAnchor_mono_lt`). -/
@@ -1063,15 +1068,17 @@ theorem lease.firstFact_refresh {s : w64} {D : Int} {r t : w64} {m : w64} {e : _
       sint.Z (if 0 < sint.Z r then r else t) ≤ 946080000 → e.hasMono = true)
     (hsum : xS3 → e.hasMono = true →
       sint.Z e.ext' + sint.Z a.s =
-        sint.Z a.mono + addDurationSatZ D (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t)))) :
+        sint.Z a.mono + addDurationSatZ D (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))) ∧
+      addDurationSatZ D (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))) < maxI64) :
     lease.firstFact s D r t (sint.Z m) e := by
   intro hS hD0 hD1 ht0 ht1
   rw [← addedTTL_sint] at ht0 ht1
   have hmono := hin hS hD0 hD1 ht0 (by simpa [maxLeaseTTLZ] using ht1)
-  have hk := hsum hS hmono
+  obtain ⟨hk, hns⟩ := hsum hS hmono
   rw [hs] at hk
   obtain ⟨-, hk1, hk2⟩ := inclass_key (hpos hS) hm hD0 hD1 ht0 ht1 hk
-  exact ⟨hmono, by omega, by omega⟩
+  exact ⟨hmono, by omega, by omega, sint.Z a.mono, hm, by rw [← addedTTL_sint]; exact hk,
+    by rw [← addedTTL_sint]; exact hns⟩
 
 /-- `leaseMeta` at its words (its remaining TTL `0`, #90 r35 H4), with no fact. -/
 theorem lease.leaseMeta_toF (γl : GName) (id : w64) (l : Loc) :
@@ -1269,7 +1276,7 @@ theorem lease.promote_bridge {ls : List (Loc × w64)} {s : w64} {E : w64 → _ro
     (hC : ∀ p ∈ ls, 0 ≤ addedTTL (sint.Z (Rm p.2)) (sint.Z (T p.2)) ∧
       addedTTL (sint.Z (Rm p.2)) (sint.Z (T p.2)) ≤ maxLeaseTTLZ) :
     lease.promoteSortC ls s E T0 :=
-  ⟨hne, hS, fun p hp => hF p hp hS hD0 hD1 (hC p hp).1 (hC p hp).2⟩
+  ⟨hne, hS, fun p hp => let h := hF p hp hS hD0 hD1 (hC p hp).1 (hC p hp).2; ⟨h.1, h.2.1, h.2.2.1⟩⟩
 
 /-- **The bridge from `xClass`** (the class over the leases' TTLs and remaining TTLs as maps). -/
 theorem lease.promote_bridge_class {ls : List (Loc × w64)} {s : w64} {E : w64 → _root_.Perennial.time.Time}
