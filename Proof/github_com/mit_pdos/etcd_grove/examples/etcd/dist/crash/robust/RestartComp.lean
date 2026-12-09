@@ -306,9 +306,7 @@ def CompCustody.ofSrv (κ : SrvCustody GF) : CompCustody GF where
   err := srvDirErr κ
   keeps := κ.keeps
 
-/-- **`specCase` is `specCaseComp` at the slot custody's rows**: nothing of `specCase` is outside `specCaseComp`.
-`specCase`'s defining lemma until M5 (E, #84 7559884512: `specCaseComp` is `specCase`'s in-place generalization, not a
-second spec; at M5 `specCase κ ds := specCaseComp (CompCustody.ofSrv κ) ds` literally, and then `ofSrv` goes). -/
+/-- **`specCase` is `specCaseComp` at the slot custody's rows**: nothing of `specCase` is outside `specCaseComp`. -/
 theorem specCase_iff_specCaseComp (κ : SrvCustody GF) (ds : DirState) :
     NewServer.specCase (GF := GF) (hG := hG) κ ds ↔ NewServer.specCaseComp (CompCustody.ofSrv κ) ds :=
   Iff.rfl
