@@ -972,7 +972,7 @@ def dataCodeFx (c : DataN) (g : DataG) (d : DataAbs) (x : Ino × DirCl × DataSu
       ⌜dataJsTouchOnly x ∧ x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x)
 
 theorem dataCodeF_x (c : DataN) (g : DataG) (d : DataAbs) :
-    dataCodeF c g d ⊣⊢ ∃ x, dataCodeFx c g d x := by
+    dataCodeF (GF := GF) c g d ⊣⊢ ∃ x : Ino × DirCl × DataSub × backend.Data, dataCodeFx (GF := GF) c g d x := by
   unfold dataCodeF dataCodeFx
   constructor
   · iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %x, %hx, Hr⟩
