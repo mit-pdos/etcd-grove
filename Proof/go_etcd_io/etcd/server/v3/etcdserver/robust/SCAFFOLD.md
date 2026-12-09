@@ -535,6 +535,15 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
     `walUnbornG γbn` (exclusive) in `compWalLife`'s not-born arm `compWalLifeU` and `walBornG γbn` (persistent) in its
     born arm; `walBornG_unborn`/`compWalLifeU_born` refute the pair. Minted only by `walStoreR_alloc` (image path) and
     `walFresh_birth` (which spends `walUnbornG`). `walBootR.law`'s post binds `γbn` (H7-walarm, 2026-12-09).
+  - **(P) walPendG** (H7-walarm, 2026-12-09): the generation's pending mark at `CompRN.γpn` (fresh at every boot):
+    `walNoPendG γpn` (exclusive) until the first `Save`'s write, `walPendG γpn` (persistent) after; minted ONLY by
+    `walFresh_pend` (the lifecycle to `.pending`), kept by the birth (it coexists with `walBornG`). `compWalLifeU` holds
+    `compPendK γpn k`; `walPendG_noPend`, `compWalLifeU_pend` refute the pair; `compWalLife_mark` reads
+    `walBornG γbn ∨ walPendG γpn` off a pending or born store, `compSrvBorn.law`'s premise.
+  - **(B3) The lent history's custody** (H7-walarm, 2026-12-09): `compSrvCrash.law`/`compSrvBorn.law`'s arm (ii) with the
+    WAL open carries `walHistH h Hs true`, the history `walStoreR_handle` lent to the code at `wal.Open`. At
+    `newRaftNode` the transition (ii) → (i) moves it into `rnDurInvK` (inside `srvDurKeep`), never into both; proving-2's
+    write right `SW'` surrenders it there.
   - Ruling (A), **applied by H7-walarm** (2026-12-09; proving-2 rebases onto it):
     - `walBootR.law`'s pre also takes `walCrashTok a.W` and `walAreaInv a`; its post gains `walAreaInv a`.
       The proof passes the token to `walStoreR_alloc`, which keeps it in the closed arm `walClosedK`.

@@ -81,7 +81,10 @@ stores' slot name `n.γs`, its token and the generation's `crashed` give what th
 - raft's state before `newRaftNode` with its arm's crash token (an image's boot, the state not yet moved into raft's
   invariant: `nodeCrash`), and (G1, lead-approved 2026-12-09, as `srvKeepAt`'s `.first false`) the WAL as far as
   `NewServer` got: opened at the handle the store's one-shot `n.γhw` names, with the area's keep (`wal.Open`/`wal.Create`
-  run before `newRaftNode`, so the store may be in `walRepR`'s open arm, whose crash needs `walCrashWal`), or not opened
+  run before `newRaftNode`, so the store may be in `walRepR`'s open arm, whose crash needs `walCrashWal`; (B3,
+  2026-12-09) with the history `walHistH h Hs true` the store lent to the code at `wal.Open` (`walStoreR_handle`'s
+  post): at `newRaftNode` the custody's transition (ii) → (i) moves it into raft's `rnDurInvK`, never into both
+  (proving-2's write right `SW'` surrenders it there), so arm (i) holds it inside `srvDurKeep`), or not opened
   (a half of the one-shot unshot, which refutes the store's open arm, `walHdl_PS`);
 - the arm's crash token alone (a member not born whose raft never started: raft's initial state is in the member
   invariant's not-born arm, `compX.unborn`).
@@ -96,7 +99,8 @@ abbrev compSrvCrash.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop 
           ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗
           srvDurKeep γn id νk h ∗ srvWalKeep h) ∨
         (∃ (S : RaftState) (x : CrashNames), raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x ∗
-          ((∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ srvWalKeep h) ∨
+          ((∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ srvWalKeep h ∗
+              ∃ Hs : WalHist, walHistH h Hs true) ∨
             Perennial.EtcdGrove.Robust.walHdlP n.γhw)) ∨
         (∃ x : CrashNames, nodeCrashTok C.γ.cl id x))
 
@@ -104,23 +108,30 @@ abbrev compSrvCrash.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop 
 `compSrvCrash.law`, with arm (iii) (the crash token alone, a member whose raft never started) dropped, under the
 generation's birth mark `walBornG n.γbn` (the WAL helper's per-generation mark, 42fa3e4b63: minted only by
 `walFresh_birth` and `walStoreR_alloc`, exclusive with `compWalLife`'s not-born arm's `walUnbornG`; `N.γwf`'s `walSaved`
-is life-long and cannot be the premise). The mark is given back. A
+is life-long and cannot be the premise), or ((P), 2026-12-09) its pending mark `walPendG n.γpn` (minted only by
+`walFresh_pend`, the first `Save`'s write; it coexists with `walBornG`; `compWalLife_mark` reads either off the store's
+lifecycle half at a pending or born phase). The mark is given back. A
 named law on the parameter `P`, owned by the slot's owner (M5, beside `compSrvCrash.law`); its discharge follows the two
 ways a member is born:
 - born before this run: the boot came from an image and gave raft's durable state `raftState` to the code, which writes
   arm (ii) first (before anything that could crash past it);
 - born in this run: the birth is the first `Save`'s sync, and `Save` is called only by raft's node after `newRaftNode`,
-  so the code has already written arm (ii) or (i). -/
+  so the code has already written arm (ii) or (i);
+- pending: raft's node wrote the first `Save`, so it runs after `newRaftNode`: the code has already written arm (i) or
+  (ii).
+(B3, 2026-12-09) Arm (ii)'s WAL-open case carries the history `walHistH h Hs true` as `compSrvCrash.law`'s does. -/
 abbrev compSrvBorn.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF),
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ Perennial.EtcdGrove.Robust.walBornG n.γbn -∗ P.srvK L N n.γs -∗ token (GF := etcdDistGF) n.γs -∗
-      crashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗ Perennial.EtcdGrove.Robust.walBornG n.γbn ∗
+    (⊢ (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨ Perennial.EtcdGrove.Robust.walPendG n.γpn) -∗ P.srvK L N n.γs -∗
+      token (GF := etcdDistGF) n.γs -∗ crashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
+      (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨ Perennial.EtcdGrove.Robust.walPendG n.γpn) ∗
       ((∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ P.walA L h.toWalA⌝ ∗
           ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗
           srvDurKeep γn id νk h ∗ srvWalKeep h) ∨
         (∃ (S : RaftState) (x : CrashNames), raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x ∗
-          ((∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ srvWalKeep h) ∨
+          ((∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ srvWalKeep h ∗
+              ∃ Hs : WalHist, walHistH h Hs true) ∨
             Perennial.EtcdGrove.Robust.walHdlP n.γhw))))
 
 /-- **The member's WAL area at the next generation** (gap 3, coordinator-approved 2026-12-09, a law on `P`): the area
