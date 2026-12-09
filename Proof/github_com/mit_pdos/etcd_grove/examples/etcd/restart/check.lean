@@ -207,7 +207,7 @@ theorem check.wp_proof
   iunfold srvServeStock at Hstk
   icases Hstk with ⟨#Hb, Hpool⟩
   have h1p : 1 ≤ srvRevokePoolN := by unfold srvRevokePoolN backend.rdPoolN; omega
-  icases bigSepL_replicate_one _ h1p $$ Hpool with ⟨⟨Hmr, -⟩, -⟩
+  icases bigSepL_replicate_one _ h1p $$ Hpool with ⟨⟨Hmr, Hbmr⟩, -⟩
   icases bigSepL_replicate_one _ etcdstart.one_le_memberReadN $$ Hrds with ⟨Hrr, -⟩
   imod monoNatLbOwn_0 (GF := GF) ρ.rd.committed with #Hc0
   iunfold srvGoRes at Hgo
@@ -218,9 +218,9 @@ theorem check.wp_proof
   imod srvRevokeBuilt_innerBorrow s E ⊤ (fun _ _ => CoPset.mem_full) $$ [Hlc1 H2]
     with ⟨⟨-, HRD⟩, -⟩
   · iframe Hlc1 H2; iexact Hb
-  ihave Hcall : srvRdCall s E ρ.rd (W64 0) $$ [Hmr Hlgr Hrr HRD]
+  ihave Hcall : srvRdCall s E ρ.rd (W64 0) $$ [Hmr Hlgr Hrr HRD Hbmr]
   · iunfold srvRdCall
-    iframe Hmr Hlgr Hrr HRD
+    iframe Hmr Hlgr Hrr HRD Hbmr
     iunfold committedAtLeast; ileft
     iExactEq Hc0; rfl
   -- the read deposit: `restart1`'s read update

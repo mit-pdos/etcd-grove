@@ -145,15 +145,51 @@ def srvReadLR (s : Loc) : IProp GF :=
   iprop(srvLgReader s ∗ (∃ n : Loc, srvLeaderChangedAddr s ↦□ n ∗ notifyReader n) ∗
     (∃ n : Loc, srvFirstCommitAddr s ↦□ n ∗ notifyReader n))
 
+/-- `s.bemu`'s lock invariant at fraction `q`: `s.be` at half the fraction, holding the real
+backend `d`, the current backend's ghost variable `γbe` at `d` at half the fraction, and
+`d`'s persistent facts (`srvBeRO`). (D22 receiver epochs, S7b, 2026-10-23: the other half of `s.be`
+and a quarter of `γbe` are the apply thread's, `srvBeOwn`, a quarter of `γbe` the write budget's,
+`srvWTPool`; `applySnapshot` holds all of them to swap the backend. Until then (D19i part 2) the
+other half of `s.be` was `↦□`, `NewServer`'s, so the backend was known for good, which
+`applySnapshot`'s store refutes.) (Strict M1, 2026-11-06: the backend a `mvcc.KBReal`, the ghost
+variable at its key `bkKey d`, as `srvBeOwn`.) (2026-12-05, `/version`'s item 1, coordinator-E #85 7428312886 and
+7434353006) And `d`'s open share at the fraction (`bOpen d.γB (QpMul q rdOpen)`, one of the backend's pool's shares,
+`bkRPool_intro`'s), for a reader's read transaction (`StorageVersion`'s, stage C); or, once `Cleanup` closed `d`
+under the write side, the closed case: the live flag `γlv` at `true` (persistent), which a part of the flag at
+`false` refutes (the apply thread holds it whole until the stop, `srvBeOwn`; stage C lends parts to `StorageVersion`'s
+callers). The option B of coordinator-E's #85 7434609142. (readclose, 2026-12-09, #84
+7556515091) And `s.beClosed` at the fraction, `c`: the open case at `false`, the closed case at `true`
+(`Cleanup` sets it under the write side), so that a reader of the flag (`readBackend`) knows which. -/
+def bemuP (s : Loc) (γbe γlv : GName) (q : Qp) : IProp GF :=
+  iprop(∃ (d : mvcc.KBReal) (c : Bool), srvBeAddr s ↦{DFrac.own q.half} srvBeIface d.be ∗
+    dghostVar γbe (DFrac.own q.half) (bkKey d) ∗ srvBeRO d ∗ srvBeClosedAddr s ↦{DFrac.own q} c ∗
+    (if c then dghostVar γlv DFrac.discard true else backend.bOpen d.γB (QpMul q backend.rdOpen)))
+
+/-- `bemuP 1`'s open share is one whole pool share (`QpMul 1 rdOpen = rdOpen`). -/
+theorem bemuP_QpMul_one (q : Qp) : QpMul 1 q = q :=
+  Subtype.ext (by simp only [QpMul]; show (1 : Qp).val * q.val = q.val; grind)
+
+/-- **A reader slot of `s.bemu`** at its lock invariant over the current backend's ghost variable
+`γbe` (D22 receiver epochs, S7b: the apply thread's, for `Backend` and, for `applySnapshot`, the
+lock's write side; the storage-version monitor's, `srvSVRes`). (2026-12-05) And the live flag `γlv`. -/
+def srvBemuReaderAt (s : Loc) (γbe γlv : GName) : IProp GF :=
+  sync.ownRWMutex (srvBemuAddr s) (bemuP s γbe γlv)
+
+/-- **A reader slot of `s.bemu`** (for `Backend`: the quota checks' and `v3rpc.Server`'s), at
+some current backend's ghost variable. -/
+def srvBemuReader (s : Loc) : IProp GF :=
+  iprop(∃ γbe γlv : GName, srvBemuReaderAt s γbe γlv)
+
 /-- **A read call's resources** (see the file header; strict M1: the draft's `srvRdCallA`): the
 thread's token, (the reader tokens of mvcc's API, 2026-11-06: where `lean` held a store reader,
 `mvcc.storeReader`) a reader token of the store (`mvccReaders E.γ 1`: `KV.Rev`, `KV.Range`,
 `KV.Read` each borrow one), a reader slot of `s.lgMu`, the committed index `c` the caller knew of, (2026-10-13, unit 4a) a reader slot
 of the read loop's lock (`srvReadReader`), and (2026-10-14, unit A2) the auth store's reader
-resource (`E.RD`: `AuthInfoFromCtx`, the permission checks). -/
+resource (`E.RD`: `AuthInfoFromCtx`, the permission checks), and (readclose, 2026-12-09, #84 7556515091)
+a reader slot of `s.bemu` (`srvBemuReader`: the store reads run under it, `readBackend`). -/
 def srvRdCall (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) : IProp GF :=
   iprop(mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ committedAtLeast γr c ∗
-    srvReadReader s γr ∗ E.RD)
+    srvReadReader s γr ∗ E.RD ∗ srvBemuReader s)
 
 end defs
 
@@ -313,7 +349,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 theorem srvRdCall_rd (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) :
     srvRdCall s E γr c ⊢ E.RD ∗ (E.RD -∗ srvRdCall s E γr c) := by
   unfold srvRdCall
-  iintro ⟨Hmr, Hlr, Hc, Hrr, Hrd⟩
+  iintro ⟨Hmr, Hlr, Hc, Hrr, Hrd, Hbr⟩
   iframe Hrd
   iintro Hrd
   iframe

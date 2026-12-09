@@ -66,22 +66,33 @@ typing makes this true of every Go error: `deadlineExceededError` is a field-les
 only value is `deadlineExceededError{}`. The model does not type interface values, and `togRPCError`
 compares the error with `context.DeadlineExceeded`, so the fact is stated. It was accepted by the
 coordinator under the user's approval of the same typing class (2026-11-23), and review was
-requested on #31. -/
+requested on #31.
+
+(readclose, 2026-12-09, #84 7556515091) Since the fork's `dd036f082` its reads take a reader slot of
+`s.bemu` (`srvBemuReader`, given back) and may also fail with `etcdserver/errors`' `ErrStopped`.
+Why it is true of Go (`v3_server.go` at `dd036f082`): `rangeStream` calls `txn.Range` and
+`txn.Count` only through `rangeOpen` and `countOpen`, each of which is `readBackend`: `s.bemu.RLock()`,
+then `ErrStopped` (its value, returned as it is) if `s.beClosed`, else the read, with `RUnlock`
+deferred. So each chunk's read holds `bemu` as a reader only for that read, and no lock is held
+across `Send`; the slot is back when it returns. Its other paths are unchanged, and `ErrStopped` is a
+leaf `errors.New` error (`applyErrIs`, as `Compact` returns it). -/
 abbrev EtcdServer.rangeStream.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (t : Loc) (te : Bool) (r : Loc) (o : OpFull)
     (rs : GoInterface) (Ψ : Loc → IProp GF) (Ξ : Loc → GoInterface → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗
-      mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ mvcc.txnCtx ctx cd ∗
+      mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ srvBemuReader s ∗ mvcc.txnCtx ctx cd ∗
       traceutil.ctxTraceIs ctx (some t) ∗ traceutil.ownTrace t te ∗
       rangeRequestOwn r o ∗ ⌜txn.validSortTarget o⌝ ∗
       rangeSendOk rs Ψ Ξ ∗ □ (∀ resp : Loc, rangeChunkIs o resp -∗ Ψ resp) }}
     (App (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"rangeStream"))
       (Val #(GoInterface.ok ctx))) (Val #r)) (Val #rs))
-  {{ (err : GoInterface), RET #err; mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
+  {{ (err : GoInterface), RET #err; mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ srvBemuReader s ∗
       (∃ te' : Bool, traceutil.ownTrace t te') ∗ rangeRequestBack r ∗
-      (⌜err = GoInterface.nil⌝ ∨ (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ rangeReadErr err) ∨
+      (⌜err = GoInterface.nil⌝ ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
+          (rangeReadErr err ∨ globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped ↦□ err)) ∨
         ∃ resp : Loc, Ξ resp err) }}
 
 end spec

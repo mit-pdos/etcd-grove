@@ -52,9 +52,9 @@ set_option hygiene false in
 caller's chunks carry (`rangeStreamPassed`, persistent). -/
 local macro "rs_get" : tactic => `(tactic| (
   wp_auto
-  wp_apply (hRS ctx2 _ trc false r o _ Ψ Ξ) $$ [Hmr Hlr Hown0 HK Hlim Hrev]
-    as %errv ⟨Hmr, Hlr, -, Hback, Hres⟩
-  · iframe # Hmr Hlr Hown0
+  wp_apply (hRS ctx2 _ trc false r o _ Ψ Ξ) $$ [Hmr Hlr Hbr Hown0 HK Hlim Hrev]
+    as %errv ⟨Hmr, Hlr, Hbr, -, Hback, Hres⟩
+  · iframe # Hmr Hlr Hbr Hown0
     isplitl [HK Hlim Hrev]
     · iunfold rangeRequestOwn
       isplitr
@@ -70,7 +70,7 @@ local macro "rs_get" : tactic => `(tactic| (
   (try wp_auto)
   iapply HΦ'
   iexists errv
-  iframe err Hmr Hlr Hback
+  iframe err Hmr Hlr Hbr Hback
   iexact Hres))
 
 set_option hygiene false in
@@ -88,15 +88,15 @@ local macro "rs_why" : tactic => `(tactic| (
 set_option hygiene false in
 /-- From `doSerialize`'s result on: its error, or `rangeStream`'s. -/
 local macro "rs_out" : tactic => `(tactic| (
-  icases Hds with ⟨Hard, (⟨%Hs0, -, %errv, err, Hmr, Hlr, Hback, Hres⟩ |
+  icases Hds with ⟨Hard, (⟨%Hs0, -, %errv, err, Hmr, Hlr, Hbr, Hback, Hres⟩ |
     ⟨%Hs0, #HsE, HsW0, Hg⟩)⟩
   · subst Hs0
     wp_auto
     wp_apply HEnd
     (try wp_auto)
     iapply HΦ
-    isplitl [Hmr Hlr Hrr Hard]
-    · iunfold srvRdCall; iframe Hmr Hlr Hcal Hrr Hard
+    isplitl [Hmr Hlr Hrr Hard Hbr]
+    · iunfold srvRdCall; iframe Hmr Hlr Hcal Hrr Hard Hbr
     iframe Hback
     icases Hres with (%He | ⟨%He, #HeE, #HeR⟩ | HΞ)
     · ileft; ipureintro; exact He
@@ -104,21 +104,24 @@ local macro "rs_out" : tactic => `(tactic| (
       iframe HeE
       isplitr
       · ipureintro; exact He
-      iapply rangeWhyOut_of_rangeReadErr $$ HeR
+      icases HeR with (#HeR | #HeS)
+      · iapply rangeWhyOut_of_rangeReadErr $$ HeR
+      · iapply rangeWhyOut_read s E.authMode n tok o _
+        iunfold readErrIs; iright; iright; ileft; iexact HeS
     · iright; iright; iexact HΞ
   · cases serr with
     | nil => exact absurd rfl Hs0
     | ok sei =>
       rs_why
       ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
-      icases Hg with (⟨⟨err, Hmr, Hlr, HK, Hlim, Hrev⟩, -⟩ |
-        ⟨%errv, err, Hmr, Hlr, Hback, -⟩)
+      icases Hg with (⟨⟨err, Hmr, Hlr, Hbr, HK, Hlim, Hrev⟩, -⟩ |
+        ⟨%errv, err, Hmr, Hlr, Hbr, Hback, -⟩)
       · wp_auto
         wp_apply HEnd
         (try wp_auto)
         iapply HΦ
-        isplitl [Hmr Hlr Hrr Hard]
-        · iunfold srvRdCall; iframe Hmr Hlr Hcal Hrr Hard
+        isplitl [Hmr Hlr Hrr Hard Hbr]
+        · iunfold srvRdCall; iframe Hmr Hlr Hcal Hrr Hard Hbr
         isplitl [HK Hlim Hrev]
         · iunfold rangeRequestBack
           iexists ksl, rev0, limit
@@ -130,8 +133,8 @@ local macro "rs_out" : tactic => `(tactic| (
         wp_apply HEnd
         (try wp_auto)
         iapply HΦ
-        isplitl [Hmr Hlr Hrr Hard]
-        · iunfold srvRdCall; iframe Hmr Hlr Hcal Hrr Hard
+        isplitl [Hmr Hlr Hrr Hard Hbr]
+        · iunfold srvRdCall; iframe Hmr Hlr Hcal Hrr Hard Hbr
         iframe Hback
         iright; ileft
         iframe HsE1 HsW
@@ -169,7 +172,7 @@ theorem EtcdServer.RangeStream.wp_proof
     #Hlgn, #Hwad, #Hterm, -, #Hainv, #Hkvi, -⟩
   ihave #HlgnO := zapLoggerOk_orNil _ $$ Hlgn
   iunfold srvRdCall at Hcall
-  icases Hcall with ⟨Hmr, Hlr, #Hcal, Hrr, Hard⟩
+  icases Hcall with ⟨Hmr, Hlr, #Hcal, Hrr, Hard, Hbr⟩
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, ⟨-, -, -, ⟨%tr, #Htr⟩, -⟩, -⟩
@@ -333,8 +336,8 @@ theorem EtcdServer.RangeStream.wp_proof
     wp_apply HEnd
     (try wp_auto)
     iapply HΦ
-    isplitl [Hmr Hlr Hrr Hard]
-    · iunfold srvRdCall; iframe Hmr Hlr Hcal Hrr Hard
+    isplitl [Hmr Hlr Hrr Hard Hbr]
+    · iunfold srvRdCall; iframe Hmr Hlr Hcal Hrr Hard Hbr
     isplitl [HK Hlim Hrev]
     · iunfold rangeRequestBack
       iexists ksl, rev0, limit
@@ -373,20 +376,21 @@ theorem EtcdServer.RangeStream.wp_proof
   have hDS := hDS s E ρ γr
   have hRS := hRS s E ρ γr
   wp_apply (hDS ctx2 _ tok _ _
-    iprop(err_ptr ↦ GoInterface.nil ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
+    iprop(err_ptr ↦ GoInterface.nil ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ srvBemuReader s ∗
       structFieldRef etcdserverpb.RangeRequest go!"Key" r ↦ ksl ∗
       structFieldRef etcdserverpb.RangeRequest go!"Limit" r ↦ limit ∗
       structFieldRef etcdserverpb.RangeRequest go!"Revision" r ↦ rev0)
     iprop(∃ errv : GoInterface, err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
-      rangeRequestBack r ∗
-      (⌜errv = GoInterface.nil⌝ ∨ (⌜errv ≠ GoInterface.nil⌝ ∗ applyErrIs errv ∗ rangeReadErr errv) ∨
+      srvBemuReader s ∗ rangeRequestBack r ∗
+      (⌜errv = GoInterface.nil⌝ ∨ (⌜errv ≠ GoInterface.nil⌝ ∗ applyErrIs errv ∗
+        (rangeReadErr errv ∨ globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped ↦□ errv)) ∨
         ∃ resp : Loc, Ξ resp errv))
     (fun info => apply.rangeClassFrom E.authMode n info o)
     (fun info err => auth.permRefusalM E.authMode n info o.key e .read err) trc false n)
-      $$ [err Hmr Hlr HK Hlim Hrev Hown0 Hard] as %serr Hds
+      $$ [err Hmr Hlr Hbr HK Hlim Hrev Hown0 Hard] as %serr Hds
   · iframe #
     isplitr
-    · iintro %a %info %dq !> %Φ' ⟨Ha, Hard, ⟨err, Hmr, Hlr, HK, Hlim, Hrev⟩⟩ HΦ'
+    · iintro %a %info %dq !> %Φ' ⟨Ha, Hard, ⟨err, Hmr, Hlr, Hbr, HK, Hlim, Hrev⟩⟩ HΦ'
       wp_auto
       rw [Haui]
       (try wp_auto)
@@ -397,7 +401,7 @@ theorem EtcdServer.RangeStream.wp_proof
       iintro %perr ⟨Ha, -, -, Hard, #HpE0, #Hpv, #Hpr⟩
       wp_auto
       iapply HΦ'
-      iframe Ha Hard HpE0 err Hmr Hlr HK Hlim Hrev
+      iframe Ha Hard HpE0 err Hmr Hlr Hbr HK Hlim Hrev
       isplitr
       · iintro %Hpn
         subst Hpn
@@ -408,12 +412,12 @@ theorem EtcdServer.RangeStream.wp_proof
         · ipureintro; rw [Ho]; simp only [txn.rangeOpOf.proj_base]
           exact apply.authEndOf_of_eq _ _ (apply.authEnd_eq esl e Hel.1 Hend)
         · rw [Ho, hM]; simp only [txn.rangeOpOf.proj_key]
-          iexact Hpv
+          iapply apply.closedOr_nil _ _ $$ Hpv
       · iintro %_
         rw [Ho, hM]; simp only [txn.rangeOpOf.proj_key]
         iexact Hpr
     isplitr
-    · iintro !> %Φ' ⟨⟨err, Hmr, Hlr, HK, Hlim, Hrev⟩, Hown0, %infoc, #Hcls, #Hib⟩ HΦ'
+    · iintro !> %Φ' ⟨⟨err, Hmr, Hlr, Hbr, HK, Hlim, Hrev⟩, Hown0, %infoc, #Hcls, #Hib⟩ HΦ'
       ihave #HC : rangeStreamPassed ρ.kv.au s E n tok o $$ []
       · iunfold rangeStreamPassed
         iexists infoc, n

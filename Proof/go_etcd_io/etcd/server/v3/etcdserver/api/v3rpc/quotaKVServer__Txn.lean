@@ -43,14 +43,12 @@ theorem v3rpc.quotaKVServer.Txn.wp_proof
   cases err with
   | ok ei => cases Herr
   | nil =>
-    iunfold v3rpc.quotaRd at Hqr
-    icases Hqr with ⟨Hlg, Hbm⟩
     wp_auto
     iunfold grpcHandlerOkMd at Hh
-    wp_apply Hh $$ %m %Φ' %Ψe %ci %cd %r [HS Hlg HSpec] as %resp %err' ⟨⟨HS, Hlg⟩, Hres, Hd, #Hse⟩
+    -- (readclose, 2026-12-09, #84 7558660165) the check's readers lent whole to the inner call
+    wp_apply Hh $$ %m %Φ' %Ψe %ci %cd %r [HS Hqr HSpec] as %resp %err' ⟨⟨HS, Hqr⟩, Hres, Hd, #Hse⟩
     · iframe; iframe #
     iapply HΦ
-    iunfold v3rpc.quotaRd
     iframe
     iframe Hse
 

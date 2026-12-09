@@ -9,6 +9,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Txn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVRead
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__doSerialize
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__readBackend
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__KV
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequest
@@ -173,8 +174,8 @@ set_option hygiene false in
 local macro "txn_close_err" : tactic => `(tactic| (
   iapply HΦ
   iframe Hlt
-  isplitl [Hsr Hlr Hrr Hard]
-  · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+  isplitl [Hsr Hlr Hrr Hard Hbr]
+  · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard Hbr
   (try rw [hro]); (try simp only [↓reduceIte])
   iframe Hcred
   iright
@@ -190,8 +191,8 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
   (try wp_auto)
   wp_apply (hDS ctx2 _ tok _ _
     iprop(resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ GoInterface.nil ∗
-      mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s)
-    iprop(∃ (respv : Loc) (errv : GoInterface) (log : mvcc.Log), resp_ptr ↦ respv ∗
+      mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ srvBemuReader s)
+    iprop(((∃ (respv : Loc) (errv : GoInterface) (log : mvcc.Log), resp_ptr ↦ respv ∗
       err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
       srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
       ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log⌝ ∗
@@ -203,10 +204,14 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
          txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv) ∗ txn.txnRespRt respv) ∨
        (txn.txnRangeErr errv ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " errv ∗ txn.roTxnRespRd respv ∗
          txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv))) ∗
-      (∃ te, traceutil.ownTrace trc te)) (fun info => txnClassFrom (.on γa) nA info t)
+      (∃ te, traceutil.ownTrace trc te)) ∗ srvBemuReader s) ∨
+      (∃ errv : GoInterface, resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ errv ∗
+        mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ srvBemuReader s ∗
+        globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped ↦□ errv ∗
+        (∃ te, traceutil.ownTrace trc te))) (fun info => txnClassFrom (.on γa) nA info t)
       (fun info err => iprop(∃ x : apply.Perm3, ⌜apply.txnMay tw x⌝ ∗
         auth.permRefusalM (.on γa) nA info x.1 x.2.1 .read err)) trc false n)
-      $$ [resp err Hsr Hlr Hown0 Hard] as %serr Hds
+      $$ [resp err Hsr Hlr Hbr Hown0 Hard] as %serr Hds
   · iframe #
     isplitr
     · iintro %a %info %dq !> %Φ' ⟨Ha, Hard, HGc⟩ HΦ'
@@ -230,82 +235,124 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
         ihave ⟨%x, %hx, -, Hw⟩ := Hrf $$ %hne
         iexists x; iframe Hw; ipureintro; exact hx
     isplitr
-    · iintro !> %Φ' ⟨⟨Hresp, Herr, Hsr, Hlr⟩, Hown0, -⟩ HΦ'
+    · iintro !> %Φ' ⟨⟨Hresp, Herr, Hsr, Hlr, Hbr⟩, Hown0, -⟩ HΦ'
       wp_auto
-      wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
-      · iframe #; iframe Hlr
-      (try wp_auto)
-      rw [Hfi]
-      (try wp_auto)
-      wp_apply HEn $$ [] as %en -
-      · ipureintro; exact HKs _ (by simp [serverFeatures])
-      (try wp_auto)
-      wp_apply hKV s w.kv $$ []
-      · iframe #
-      (try wp_auto)
-      -- (the `lean` merge, R6) `txn.Txn` over mvcc's API, at the store invariant's read update
-      -- from the read's floor `logR`, with the call's reader token
-      irename Hsr => Hmr
-      ihave HAU := srvApi.au_read (Nx := E.Nx) (Cp := E.Cp) HpL HrL E.kv E.γ E.γs logR $$ HkS HcR
-      wp_apply (hTxn.2 ctx2 _ w.lg r en w.kv w.lessor false E.γ t (some trc) false
-          (srvApi.kvReadAtG E.Nx E.Cp E.γs logR)) $$ [Hmr Hown0 HAU]
-        as %respv %trv %errv ⟨Hmr, %σ, Hq, -, Hres⟩
-      · iframe # Hmr
-        isplitl [Hown0]
-        · simp only [traceutil.ownTraceOpt]; iexact Hown0
+      -- (readclose, 2026-12-09) `txn.Txn` under `readBackend`, or `ErrStopped`
+      wp_apply (hRB s _
+          iprop(resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ GoInterface.nil ∗
+            mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ traceutil.ownTrace trc false)
+          iprop(∃ (respv : Loc) (errv : GoInterface) (log : mvcc.Log), resp_ptr ↦ respv ∗
+      err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
+      srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
+      ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log⌝ ∗
+      ((⌜respv = null ∧ errv ≠ GoInterface.nil⌝ ∗ txn.checkRoErrIs errv) ∨
+       (⌜errv = GoInterface.nil⌝ ∗
+         txn.txnResponseIs false (W64 (log.length : Int)) (mvcc.stateAfter log) respv (W64 ((log.length : Int) - 1)) t
+           (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
+           (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
+         txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv) ∗ txn.txnRespRt respv) ∨
+       (txn.txnRangeErr errv ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " errv ∗ txn.roTxnRespRd respv ∗
+         txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv))) ∗
+      (∃ te, traceutil.ownTrace trc te)))
+        $$ [Hbr Hresp Herr Hsr Hlr Hown0] as %serr ⟨Hbr, Hrb⟩
+      · iframe # Hbr
+        isplitl [Hresp Herr Hsr Hlr Hown0]
+        · iframe Hresp Herr Hsr Hlr Hown0
+        iintro !> %Φr ⟨Hresp, Herr, Hsr, Hlr, Hown0⟩ HΦr
+        wp_auto
+        wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
+        · iframe #; iframe Hlr
+        (try wp_auto)
+        rw [Hfi]
+        (try wp_auto)
+        wp_apply HEn $$ [] as %en -
+        · ipureintro; exact HKs _ (by simp [serverFeatures])
+        (try wp_auto)
+        wp_apply hKV s w.kv $$ []
+        · iframe #
+        (try wp_auto)
+        -- (the `lean` merge, R6) `txn.Txn` over mvcc's API, at the store invariant's read update
+        -- from the read's floor `logR`, with the call's reader token
+        irename Hsr => Hmr
+        ihave HAU := srvApi.au_read (Nx := E.Nx) (Cp := E.Cp) HpL HrL E.kv E.γ E.γs logR $$ HkS HcR
+        wp_apply (hTxn.2 ctx2 _ w.lg r en w.kv w.lessor false E.γ t (some trc) false
+            (srvApi.kvReadAtG E.Nx E.Cp E.γs logR)) $$ [Hmr Hown0 HAU]
+          as %respv %trv %errv ⟨Hmr, %σ, Hq, -, Hres⟩
+        · iframe # Hmr
+          isplitl [Hown0]
+          · simp only [traceutil.ownTraceOpt]; iexact Hown0
+          isplitr
+          · ipureintro; exact ⟨hro, Hg⟩
+          iunfold srvApi.auRead at HAU
+          iexact HAU
+        iunfold srvApi.kvReadAtG at Hq
+        icases Hq with ⟨%Hpre, #Hcert, #Hcok, #Hrc, -, %Hσ⟩
+        have Hwf := (mvcc.api.reach_logWf σ Hσ.1).1
+        have Hst2 : 2 ≤ σ.log.length := by
+          have := (srvApi.reach_prefix σ Hσ.1).1.length_le
+          simpa [mvcc.api.mvccStart] using this
+        have hrev : (W64 (σ.rev : Int) : w64) = W64 ((σ.log.length : Int) - 1) := by
+          rw [mvcc.api.MvccState.rev]
+          show W64 ((σ.log.length - 1 : Nat) : Int) = W64 ((σ.log.length : Int) - 1)
+          congr 1
+          omega
+        irevert Hres
+        rw [hrev]
+        iintro Hres
+        ihave Hsr : iprop(mvcc.api.mvccReaders E.γ 1) $$ [Hmr]
+        · iexact Hmr
+        iapply HΦr
+        iexists respv, errv, σ.log
+        iframe Hresp Herr Hsr Hlr Hcert Hcok Hrc
         isplitr
-        · ipureintro; exact ⟨hro, Hg⟩
-        iunfold srvApi.auRead at HAU
-        iexact HAU
-      iunfold srvApi.kvReadAtG at Hq
-      icases Hq with ⟨%Hpre, #Hcert, #Hcok, #Hrc, -, %Hσ⟩
-      have Hwf := (mvcc.api.reach_logWf σ Hσ.1).1
-      have Hst2 : 2 ≤ σ.log.length := by
-        have := (srvApi.reach_prefix σ Hσ.1).1.length_le
-        simpa [mvcc.api.mvccStart] using this
-      have hrev : (W64 (σ.rev : Int) : w64) = W64 ((σ.log.length : Int) - 1) := by
-        rw [mvcc.api.MvccState.rev]
-        show W64 ((σ.log.length - 1 : Nat) : Int) = W64 ((σ.log.length : Int) - 1)
-        congr 1
-        omega
-      irevert Hres
-      rw [hrev]
-      iintro Hres
-      ihave Hsr : iprop(mvcc.api.mvccReaders E.γ 1) $$ [Hmr]
-      · iexact Hmr
-      iapply HΦ'
-      iexists respv, errv, σ.log
-      iframe Hresp Herr Hsr Hlr Hcert Hcok Hrc
-      isplitr
-      · ipureintro
-        refine ⟨Hpre, by have := Hσ.2; omega, ?_, Hwf⟩
-        intro h; rw [h] at Hst2; simp at Hst2
-      icases Hres with (⟨%H1, #Hce, %t', %te', Hown, %Hteq⟩ | ⟨%H2, Hown, %Hteq, #Hr, Hh, #Hrtc⟩ |
-        ⟨-, Hown, %Hteq, #He, #HeA, #Hrd, Hh⟩)
-      · have htv := Hteq trc (by simp) (by simp)
-        subst htv
-        isplitr [Hown]
-        rotate_left
-        · iexists te'; iexact Hown
-        ileft; iframe Hce; ipureintro; exact ⟨H1.1, H1.2.2⟩
-      · have htv := Hteq trc (by simp) (by simp)
-        subst htv
-        isplitr [Hown]
-        rotate_left
-        · iexact Hown
-        iright; ileft
-        isplitr
-        · ipureintro; exact H2.1
-        isplitl []
-        · simp only [txn.srvRunTxn]; iexact Hr
-        iframe Hrtc
-        iexact Hh
-      · have htv := Hteq trc (by simp) (by simp)
-        subst htv
-        isplitr [Hown]
-        rotate_left
-        · iexact Hown
-        iright; iright; iframe He HeA Hrd Hh
+        · ipureintro
+          refine ⟨Hpre, by have := Hσ.2; omega, ?_, Hwf⟩
+          intro h; rw [h] at Hst2; simp at Hst2
+        icases Hres with (⟨%H1, #Hce, %t', %te', Hown, %Hteq⟩ | ⟨%H2, Hown, %Hteq, #Hr, Hh, #Hrtc⟩ |
+          ⟨-, Hown, %Hteq, #He, #HeA, #Hrd, Hh⟩)
+        · have htv := Hteq trc (by simp) (by simp)
+          subst htv
+          isplitr [Hown]
+          rotate_left
+          · iexists te'; iexact Hown
+          ileft; iframe Hce; ipureintro; exact ⟨H1.1, H1.2.2⟩
+        · have htv := Hteq trc (by simp) (by simp)
+          subst htv
+          isplitr [Hown]
+          rotate_left
+          · iexact Hown
+          iright; ileft
+          isplitr
+          · ipureintro; exact H2.1
+          isplitl []
+          · simp only [txn.srvRunTxn]; iexact Hr
+          iframe Hrtc
+          iexact Hh
+        · have htv := Hteq trc (by simp) (by simp)
+          subst htv
+          isplitr [Hown]
+          rotate_left
+          · iexact Hown
+          iright; iright; iframe He HeA Hrd Hh
+      icases Hrb with (⟨%Hs, HQ⟩ | ⟨#Hstop, Hresp, Herr, Hsr, Hlr, Hown0⟩)
+      · subst Hs
+        (try wp_auto)
+        iapply HΦ'
+        ileft
+        isplitl [HQ]
+        · simp only [txn.srvRunTxn, ne_eq]
+          iexact HQ
+        iexact Hbr
+      · ihave ⟨%eStop, #HeStop, -⟩ := errVarLeaf_get _ $$ HStop
+        icombine HeStop Hstop gives %Heq
+        subst Heq
+        (try wp_auto)
+        iapply HΦ'
+        iright
+        iexists _
+        iframe Hresp Herr Hsr Hlr Hbr Hstop
+        iexists false
+        iexact Hown0
     iframe
   -- the return, joined (`wp_join`): every case gives the returned pair, the response and error
   -- cells as the deferred closure reads them, what `WarnOfExpensiveReadOnlyTxnRequest` needs of
@@ -316,7 +363,8 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
       □ (⌜respv = null⌝ ∨ txn.txnRespShow respv ∗
         txn.sizeOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnResponse.ty) #respv) P) ∗
       (P -∗ srvLgReader s -∗ Φ (PairV #rr #re)))) at (exceptionDo _) with [-defer trace]
-  · icases Hds with ⟨Hard, (⟨%Hs0, #Hcls, %respv, %errv, %log, resp, err, Hsr, Hlr, #Hcert, #Hcok, #Hrc, %Hlog, Hres, Hown⟩ |
+  · icases Hds with ⟨Hard, (⟨%Hs0, #Hcls, (⟨⟨%respv, %errv, %log, resp, err, Hsr, Hlr, #Hcert, #Hcok, #Hrc, %Hlog, Hres, Hown⟩, Hbr⟩ |
+        ⟨%errv, resp, err, Hsr, Hlr, Hbr, #Hstop, Hown⟩)⟩ |
       ⟨%Hs0, #HsE, HsW, Hg⟩)⟩
     · subst Hs0
       wp_auto_lc 6
@@ -370,8 +418,8 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
           ipureintro; exact Hn
         iapply HΦ
         iframe Hlt
-        isplitl [Hsr Hlr Hrr Hard]
-        · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+        isplitl [Hsr Hlr Hrr Hard Hbr]
+        · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard Hbr
         (try rw [hro]); (try simp only [↓reduceIte])
         iframe Hcred
         ileft
@@ -400,6 +448,20 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
         · iexact HQf
         simp only [txn.srvRunTxn]
         iexact Hr
+    · -- (readclose, 2026-12-09) `ErrStopped` from `readBackend`: no response, the read's error
+      subst Hs0
+      ihave ⟨%eStop, #HeStop, #HeE⟩ := errVarLeaf_get _ $$ HStop
+      icombine HeStop Hstop gives %Heq
+      subst Heq
+      wp_auto
+      ihave #HrdE : readErrIs (GF := GF) (GoInterface.ok eStop) $$ []
+      · iunfold readErrIs; iright; iright; ileft; iexact HeStop
+      ihave #HeW : txnWhyOut (GF := GF) s E.authMode n tok t (GoInterface.ok eStop) $$ []
+      · unfold txnWhyOut; iright; ileft; iexact HrdE
+      ihave #HeR : txnRoErrIs (GF := GF) (GoInterface.ok eStop) $$ []
+      · unfold txnRoErrIs; iright; ileft; iexact HrdE
+      txn_ret_null
+      txn_close_err
     · cases serr with
       | nil => exact absurd rfl Hs0
       | ok sei =>
@@ -414,8 +476,9 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
           (by intro h; cases h) $$ HsW
         ihave #HeW : txnWhyOut (GF := GF) s E.authMode n tok t (GoInterface.ok sei) $$ []
         · unfold txnWhyOut; ileft; iexact HsW1
-        icases Hg with (⟨⟨resp, err, Hsr, Hlr⟩, Hown0⟩ |
-          ⟨%respv, %errv, %log, resp, err, Hsr, Hlr, -, -, -, -, Hres, Hown⟩)
+        icases Hg with (⟨⟨resp, err, Hsr, Hlr, Hbr⟩, Hown0⟩ |
+          (⟨⟨%respv, %errv, %log, resp, err, Hsr, Hlr, -, -, -, -, Hres, Hown⟩, Hbr⟩ |
+            ⟨%errv, resp, err, Hsr, Hlr, Hbr, -, Hown⟩))
         · wp_auto
           ihave Hown : iprop(∃ te, traceutil.ownTrace trc te) $$ [Hown0]
           · iexists false; iexact Hown0
@@ -441,6 +504,9 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
               txn_close_err
             · txn_ret_rd
               txn_close_err
+        · wp_auto
+          txn_ret_null
+          txn_close_err
   iintro Hj
   imod Hj with ⟨%rr, %re, %respv, %errv, %P, %Hv, «$res0», «$res1», resp, err, Hlr, Hown, HP, #Hw, Hfin⟩
   subst Hv
@@ -490,7 +556,8 @@ theorem EtcdServer.Txn.wp_proof
     (hWV : context.WithValue.spec (GF := GF) (hG := hG))
     (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     (hSize : proto.Size.spec (GF := GF) (hG := hG))
-    (hLb : apply.CheckTxnAuth.specLbW (GF := GF) (hG := hG)) :
+    (hLb : apply.CheckTxnAuth.specLbW (GF := GF) (hG := hG))
+    (hRB : EtcdServer.readBackend.spec (GF := GF) (hG := hG)) :
     EtcdServer.Txn.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr wl c ctx cd tok r t Q Qr ot te F n
   wp_start as ⟨#Hsrv, #Hrd, Hlt, Hcred, Hcall, #Hctx, #Hlib, #HtokC, #Hspc, #Hct, Hto, #HrtU, %Hro2, %Hdpt, #HF, Hnp⟩
@@ -525,7 +592,7 @@ theorem EtcdServer.Txn.wp_proof
   ihave ⟨%log₀, #Hc0, %HL0⟩ := kvLogLb_join E.γs log₀' F $$ [$Hc0' $HF]
   have Hl0 : 2 ≤ log₀.length := Nat.le_trans Hl0'.1 HL0.1.length_le
   iunfold srvRdCall at Hcall
-  icases Hcall with ⟨Hmr, Hlr, #Hcal, Hrr, Hard⟩
+  icases Hcall with ⟨Hmr, Hlr, #Hcal, Hrr, Hard, Hbr⟩
   ihave Hsr : iprop(mvcc.api.mvccReaders E.γ 1) $$ [Hmr]
   · iexact Hmr
   ihave #Hsrv' := Hsrv
@@ -542,7 +609,7 @@ theorem EtcdServer.Txn.wp_proof
   iunfold isReadNotify at HisRead'
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hinit with ⟨-, ⟨⟨%hist, #Hhist, %Hhl⟩, -, -, ⟨%tr, #Htr⟩, ⟨-, -, -, -, -, -, -, -, -, %Hleaf⟩⟩, -⟩
+  icases Hinit with ⟨-, ⟨⟨%hist, #Hhist, %Hhl⟩, -, -, ⟨%tr, #Htr⟩, ⟨-, -, #HStop, -, -, -, -, -, -, %Hleaf⟩⟩, -⟩
   ihave #HCtxE := applyErrIs_of_isCtxErr $$ Hpkg
   ihave #Papply : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply $$ []
   · iPkgInit
@@ -813,8 +880,8 @@ theorem EtcdServer.Txn.wp_proof
         (try wp_auto)
         iapply HΦ
         iframe Hlt
-        isplitl [Hsr Hlr Hrr Hard]
-        · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+        isplitl [Hsr Hlr Hrr Hard Hbr]
+        · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard Hbr
         ileft
         isplitr
         · ipureintro; exact ⟨by first | rfl | trivial, Hprn⟩
@@ -857,8 +924,8 @@ theorem EtcdServer.Txn.wp_proof
             (try wp_auto)
             iapply HΦ
             iframe Hlt
-            isplitl [Hsr Hlr Hrr Hard]
-            · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+            isplitl [Hsr Hlr Hrr Hard Hbr]
+            · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard Hbr
             simp only [Bool.false_eq_true, ↓reduceIte]
             iright
             isplitr
@@ -873,8 +940,8 @@ theorem EtcdServer.Txn.wp_proof
             (try wp_auto)
             iapply HΦ
             iframe Hlt
-            isplitl [Hsr Hlr Hrr Hard]
-            · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+            isplitl [Hsr Hlr Hrr Hard Hbr]
+            · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard Hbr
             simp only [Bool.false_eq_true, ↓reduceIte]
             iright
             isplitr
@@ -1046,8 +1113,8 @@ theorem EtcdServer.Txn.wp_proof
         (try wp_auto)
         iapply HΦ
         iframe Hlt
-        isplitl [Hsr Hlr Hrr Hard]
-        · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+        isplitl [Hsr Hlr Hrr Hard Hbr]
+        · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard Hbr
         simp only [Bool.false_eq_true, ↓reduceIte]
         ileft
         isplitr
@@ -1097,8 +1164,8 @@ theorem EtcdServer.Txn.wp_proof
             (try wp_auto)
             iapply HΦ
             iframe Hlt
-            isplitl [Hsr Hlr Hrr Hard]
-            · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+            isplitl [Hsr Hlr Hrr Hard Hbr]
+            · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard Hbr
             simp only [Bool.false_eq_true, ↓reduceIte]
             iright
             isplitr
@@ -1113,8 +1180,8 @@ theorem EtcdServer.Txn.wp_proof
             (try wp_auto)
             iapply HΦ
             iframe Hlt
-            isplitl [Hsr Hlr Hrr Hard]
-            · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+            isplitl [Hsr Hlr Hrr Hard Hbr]
+            · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard Hbr
             simp only [Bool.false_eq_true, ↓reduceIte]
             iright
             isplitr
@@ -1273,8 +1340,8 @@ theorem EtcdServer.Txn.wp_proof
       (try wp_auto)
       iapply HΦ
       iframe Hlt
-      isplitl [Hsr Hlr Hrr Hard]
-      · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+      isplitl [Hsr Hlr Hrr Hard Hbr]
+      · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard Hbr
       (try rw [hro]); (try simp only [↓reduceIte])
       iframe Hcred
       iright

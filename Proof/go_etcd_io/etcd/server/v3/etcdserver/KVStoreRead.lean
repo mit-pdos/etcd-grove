@@ -44,7 +44,7 @@ def srvFloorFactsA (slog : GName) (_id : w64) (_d : List w8) (γf : GName) : IPr
 store's reader slot. -/
 def srvRdCallA (s : Loc) (E : AEnvA GF) (γr : ReadNames) (c : w64) : IProp GF :=
   iprop(mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ committedAtLeast γr c ∗
-    srvReadReader s γr ∗ E.RD)
+    srvReadReader s γr ∗ E.RD ∗ srvBemuReader s)
 
 /-- **A successful `Range`'s outcome, restated** (`rangeReadOkM`; xreview §5): the log read is a
 floor, the model of a committed raft log, well formed, with its receipt (from `kvReadAt`), read

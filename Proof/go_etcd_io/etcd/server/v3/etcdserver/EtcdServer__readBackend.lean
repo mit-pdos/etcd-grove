@@ -69,6 +69,7 @@ theorem EtcdServer.readBackend.wp_proof : EtcdServer.readBackend.spec (GF := GF)
     · iunfold srvBemuReader; iexists γbe, γlv; iunfold srvBemuReaderAt; iexact Hrd
     ileft
     iframe HQ
+    ipureintro; rfl
   · -- closed: `ErrStopped`, `read` not run
     (try wp_auto)
     wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hb Hg Hc Hop] as Hrd

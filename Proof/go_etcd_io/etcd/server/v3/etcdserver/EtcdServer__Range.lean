@@ -30,6 +30,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveReadO
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__String
 public import Spec.google_golang_org.protobuf.proto.Size
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.Range
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__rangeOpen
 public import Spec.strconv.FormatBool
 public import Spec.time.Duration__Seconds
 public import Spec.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
@@ -297,17 +298,21 @@ read at the model (no-mode N3 m5a: at either auth setting; until then also `rang
 local macro "range_tailOn" : tactic => `(tactic| (
   wp_apply (hDS ctx2 _ tok _ _
     iprop(resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ GoInterface.nil ∗
-      mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s)
-    iprop(∃ (respv : Loc) (errv : GoInterface) (log : mvcc.Log) (crev : Int), resp_ptr ↦ respv ∗
-      err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
+      mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ srvBemuReader s)
+    iprop((∃ (respv : Loc) (errv : GoInterface) (log : mvcc.Log) (crev : Int), resp_ptr ↦ respv ∗
+      err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ srvBemuReader s ∗
       srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗ E.Cp crev ∗
       ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log ∧ -1 ≤ crev ∧
         crev ≤ (log.length : Int) - 1⌝ ∗
       txn.rangeResult respv errv log (W64 ((log.length : Int) - 1)) crev o true ∗
-      txn.rangeHdr respv errv ∗ txn.rangeRtIf respv errv ∗ (∃ te, traceutil.ownTrace trc te))
+      txn.rangeHdr respv errv ∗ txn.rangeRtIf respv errv ∗ (∃ te, traceutil.ownTrace trc te)) ∨
+      (∃ errv : GoInterface, resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ errv ∗
+        mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ srvBemuReader s ∗
+        globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped ↦□ errv ∗
+        (∃ te, traceutil.ownTrace trc te)))
     (fun info => apply.rangeClassFrom E.authMode nA info o)
     (fun info err => auth.permRefusalM E.authMode nA info o.key e .read err) trc false n)
-      $$ [resp err Hsr Hlr Hown0 Hard] as %serr Hds
+      $$ [resp err Hsr Hlr Hbr Hown0 Hard] as %serr Hds
   · iframe #
     isplitr
     · iintro %a %info %dq !> %Φ' ⟨Ha, Hard, HGc⟩ HΦ'
@@ -333,27 +338,22 @@ local macro "range_tailOn" : tactic => `(tactic| (
         · ipureintro; rw [Ho]; simp only [txn.rangeOpOf.proj_base]
           exact apply.authEndOf_of_eq _ _ (apply.authEnd_eq esl e Hel.1 Hend)
         · rw [Ho, hM]; simp only [txn.rangeOpOf.proj_key]
-          iexact Hpv
+          iapply apply.closedOr_nil _ _ $$ Hpv
       · iintro %_
         rw [Ho, hM]; simp only [txn.rangeOpOf.proj_key]
         iexact Hpr
     isplitr
-    · iintro !> %Φ' ⟨⟨Hresp, Herr, Hsr, Hlr⟩, Hown0, -⟩ HΦ'
+    · iintro !> %Φ' ⟨⟨Hresp, Herr, Hsr, Hlr, Hbr⟩, Hown0, -⟩ HΦ'
       wp_auto
-      wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
-      · iframe #; iframe Hlr
-      (try wp_auto)
-      wp_apply hKV s w.kv $$ []
-      · iframe #
-      (try wp_auto)
-      -- (the `lean` merge, R6) `txn.Range` over mvcc's API, at the store invariant's read
-      -- update from the read's floor `logR`, with the call's reader token
+      -- (readclose, 2026-12-09) `resp, err = s.rangeOpen(ctx, r, true)`: (the `lean` merge, R6)
+      -- `txn.Range` over mvcc's API, at the store invariant's read update from the read's floor
+      -- `logR`, with the call's reader token, under `readBackend` (or `ErrStopped`)
       irename Hsr => Hmr
       ihave HAU := srvApi.au_read (Nx := E.Nx) (Cp := E.Cp) HpL HrL E.kv E.γ E.γs logR $$ HkS HcR
-      wp_apply (hRange ctx2 _ false w.lg w.kv E.γ r o true (some trc) false
-          (srvApi.kvReadAtG E.Nx E.Cp E.γs logR)) $$ [Hmr Hown0 HAU]
-        as %respv %trv %errv ⟨Hmr, %Htrv, Hown, %Hteq, %σ, Hq, -, #Hres, Hhdr, #Hrti, -⟩
-      · iframe # Hmr
+      wp_apply (hRO s w.lg w.kv ctx2 _ false E.γ r o true (some trc) false
+          (srvApi.kvReadAtG E.Nx E.Cp E.γs logR)) $$ [Hmr Hlr Hbr Hown0 HAU]
+        as %respv %errv ⟨Hmr, Hlr, Hbr, HrO⟩
+      · iframe # Hmr Hlr Hbr
         isplitl [Hown0]
         · simp only [traceutil.ownTraceOpt]; iexact Hown0
         simp only [Bool.false_eq_true, ↓reduceIte]
@@ -363,6 +363,20 @@ local macro "range_tailOn" : tactic => `(tactic| (
         · ipureintro; exact Hvst
         iunfold srvApi.auRead at HAU
         iexact HAU
+      icases HrO with (⟨%trv, %Htrv, Hown, %Hteq, %σ, Hq, -, #Hres, Hhdr, #Hrti, -⟩ |
+        ⟨%Hrn, #Hstop, Hown0, -⟩)
+      rotate_left
+      · -- `ErrStopped`: the backend closed, the read not run
+        subst Hrn
+        (try wp_auto)
+        iapply HΦ'
+        iright
+        iexists errv
+        iframe Hresp Herr Hmr Hlr Hbr Hstop
+        iexists false
+        simp only [traceutil.ownTraceOpt]
+        iexact Hown0
+      (try wp_auto)
       iunfold srvApi.kvReadAtG at Hq
       icases Hq with ⟨%Hpre, #Hcert, #Hrok, #Hrc, #Hcp, %Hσ⟩
       have Hwf := (mvcc.api.reach_logWf σ Hσ.1).1
@@ -377,11 +391,12 @@ local macro "range_tailOn" : tactic => `(tactic| (
       ihave #Hres' : txn.rangeResult respv errv σ.log (W64 ((σ.log.length : Int) - 1)) σ.crev o true
         $$ []
       · rw [← hrev]; iexact Hres
-      have htv := Hteq trc rfl rfl
+      have htv := Hteq trc rfl (by trivial)
       subst htv
       ihave Hsr : iprop(mvcc.api.mvccReaders E.γ 1) $$ [Hmr]
       · iexact Hmr
       iapply HΦ'
+      ileft
       iexists respv, errv, σ.log, σ.crev
       iframe Hres' Hcert Hrok Hrc Hcp Hrti
       iframe
@@ -393,7 +408,8 @@ local macro "range_tailOn" : tactic => `(tactic| (
         omega
       intro h; rw [h] at Hst2; simp at Hst2
     iframe
-  icases Hds with ⟨Hard, (⟨%Hs0, ⟨%infoc, #Hcls, #Hib⟩, %respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, #Hrti, Hown⟩ |
+  icases Hds with ⟨Hard, (⟨%Hs0, ⟨%infoc, #Hcls, #Hib⟩, (⟨%respv, %errv, %log, %crev, resp, err, Hsr, Hlr, Hbr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, #Hrti, Hown⟩ |
+      ⟨%errv, resp, err, Hsr, Hlr, Hbr, #Hstop, Hown⟩)⟩ |
     ⟨%Hs0, #HsE, HsW, Hg⟩)⟩
   · subst Hs0
     ihave #Hshow := rangeResult_show _ _ _ _ _ _ _ $$ Hres
@@ -422,8 +438,8 @@ local macro "range_tailOn" : tactic => `(tactic| (
         Hcert Hrok Hrc Hcp HrlL [] Hres
       · iexact HQf
       iapply HΦ
-      isplitl [Hsr Hlr Hrr Hard]
-      · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+      isplitl [Hsr Hlr Hrr Hard Hbr]
+      · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard Hbr
       iright
       ihave #HeW := rangeWhyOut_of_result s E.authMode n tok o respv ei log _ crev $$ Hres
       iframe HeE HeO HeW
@@ -444,8 +460,8 @@ local macro "range_tailOn" : tactic => `(tactic| (
       range_defer
       ihave %Hrn1 := rangeResult_nil_ne _ _ _ _ _ _ $$ Hres
       iapply HΦ
-      isplitl [Hsr Hlr Hrr Hard]
-      · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+      isplitl [Hsr Hlr Hrr Hard Hbr]
+      · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard Hbr
       ileft
       isplitr
       · ipureintro; exact ⟨rfl, Hrn1⟩
@@ -481,6 +497,32 @@ local macro "range_tailOn" : tactic => `(tactic| (
       icases Hrti with (%He | #Hrt)
       · exact absurd rfl He
       iexact Hrt
+  · -- (readclose, 2026-12-09) `ErrStopped` from `rangeOpen`: no response, the read's error
+    subst Hs0
+    ihave ⟨%eStop, #HeStop, #HaStop⟩ := errVarLeaf_get _ $$ HStop
+    icombine HeStop Hstop gives %Heq
+    subst Heq
+    wp_auto
+    wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
+    · iframe #; iframe Hlr
+    (try wp_auto)
+    wp_apply (hWarn _ _ _ _ null _ iprop(True)) $$ []
+    · isplitr; · iexact Hlgn
+      isplitr; · iexact Hstr
+      isplitr; · itrivial
+      ileft; ipureintro; rfl
+    (try wp_auto)
+    range_defer_c
+    iapply HΦ
+    isplitl [Hsr Hlr Hrr Hard Hbr]
+    · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard Hbr
+    iright
+    ihave #HrdE : readErrIs (GF := GF) (GoInterface.ok eStop) $$ []
+    · iunfold readErrIs; iright; iright; ileft; iexact HeStop
+    ihave #HrO := rangeErrOut_read E γr c F o Q _ $$ HrdE
+    ihave #HrW := rangeWhyOut_read s E.authMode n tok o _ $$ HrdE
+    iframe HaStop HrO HrW
+    ipureintro; exact ⟨rfl, by intro h; cases h⟩
   · cases serr with
     | nil => exact absurd rfl Hs0
     | ok sei =>
@@ -491,8 +533,9 @@ local macro "range_tailOn" : tactic => `(tactic| (
         (by intro h; cases h) $$ HsW
       ihave #HsW : rangeWhyOut (GF := GF) s E.authMode n tok o (GoInterface.ok sei) $$ []
       · unfold rangeWhyOut; ileft; iexact HsW1
-      icases Hg with (⟨⟨resp, err, Hsr, Hlr⟩, Hown0⟩ |
-        ⟨%respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, #Hrti, Hown⟩)
+      icases Hg with (⟨⟨resp, err, Hsr, Hlr, Hbr⟩, Hown0⟩ |
+        (⟨%respv, %errv, %log, %crev, resp, err, Hsr, Hlr, Hbr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, #Hrti, Hown⟩ |
+          ⟨%errv, resp, err, Hsr, Hlr, Hbr, -, Hown⟩))
       · wp_auto
         ihave Hown : iprop(∃ te, traceutil.ownTrace trc te) $$ [Hown0]
         · iexists false; iexact Hown0
@@ -507,8 +550,8 @@ local macro "range_tailOn" : tactic => `(tactic| (
         (try wp_auto)
         range_defer_c
         iapply HΦ
-        isplitl [Hsr Hlr Hrr Hard]
-        · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+        isplitl [Hsr Hlr Hrr Hard Hbr]
+        · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard Hbr
         iright
         ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
         ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
@@ -518,8 +561,27 @@ local macro "range_tailOn" : tactic => `(tactic| (
         wp_auto
         range_defer
         iapply HΦ
-        isplitl [Hsr Hlr Hrr Hard]
-        · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+        isplitl [Hsr Hlr Hrr Hard Hbr]
+        · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard Hbr
+        iright
+        ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
+        ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
+        iframe HsE1 HsO HsW
+        ipureintro; exact ⟨rfl, by intro h; cases h⟩
+      · wp_auto
+        wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
+        · iframe #; iframe Hlr
+        (try wp_auto)
+        wp_apply (hWarn _ _ _ _ null _ iprop(True)) $$ []
+        · isplitr; · iexact Hlgn
+          isplitr; · iexact Hstr
+          isplitr; · itrivial
+          ileft; ipureintro; rfl
+        (try wp_auto)
+        range_defer_c
+        iapply HΦ
+        isplitl [Hsr Hlr Hrr Hard Hbr]
+        · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard Hbr
         iright
         ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
         ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
@@ -549,8 +611,7 @@ theorem EtcdServer.Range.wp_proof
     (hSec : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hWL : prometheus.HistogramVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hStep : traceutil.Trace.Step.spec (GF := GF) (hG := hG))
-    (hKV : EtcdServer.KV.spec (GF := GF) (hG := hG))
-    (hRange : txn.Range.spec (GF := GF) (hG := hG))
+    (hRO : EtcdServer.rangeOpen.spec (GF := GF) (hG := hG))
     (HpL : mvcc.api.persistent.law (GF := GF)) (HrL : mvcc.api.mvccState_reachable.law (GF := GF))
     (hDS : EtcdServer.doSerialize.spec (GF := GF) (hG := hG))
     (hRStr : RangeRequest.String.spec (GF := GF) (hG := hG))
@@ -579,12 +640,12 @@ theorem EtcdServer.Range.wp_proof
   ihave ⟨%log₀, #Hc0, %HL0⟩ := kvLogLb_join E.γs log₀' F $$ [$Hc0' $HF]
   have Hl0 : 2 ≤ log₀.length := Nat.le_trans Hl0'.1 HL0.1.length_le
   iunfold srvRdCall at Hcall
-  icases Hcall with ⟨Hmr, Hlr, #Hcal, Hrr, Hard⟩
+  icases Hcall with ⟨Hmr, Hlr, #Hcal, Hrr, Hard, Hbr⟩
   ihave Hsr : iprop(mvcc.api.mvccReaders E.γ 1) $$ [Hmr]
   · iexact Hmr
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hinit with ⟨-, ⟨⟨%hist, #Hhist, %Hhl⟩, -, -, ⟨%tr, #Htr⟩, ⟨-, -, -, -, -, -, -, -, -, %Hleaf⟩⟩, -⟩
+  icases Hinit with ⟨-, ⟨⟨%hist, #Hhist, %Hhl⟩, -, -, ⟨%tr, #Htr⟩, ⟨-, -, #HStop, -, -, -, -, -, -, %Hleaf⟩⟩, -⟩
   ihave #HCtxE := applyErrIs_of_isCtxErr $$ Hpkg
   ihave #Papply : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply $$ []
   · iPkgInit
@@ -836,8 +897,8 @@ theorem EtcdServer.Range.wp_proof
     (try wp_auto)
     range_defer_c
     iapply HΦ
-    isplitl [Hsr Hlr Hrr Hard]
-    · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+    isplitl [Hsr Hlr Hrr Hard Hbr]
+    · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard Hbr
     iright
     ihave #HrO := rangeErrOut_read E γr c F o Q _ $$ HrdE
     ihave #HrW := rangeWhyOut_read s E.authMode n tok o _ $$ HrdE

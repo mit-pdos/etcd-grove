@@ -64,8 +64,13 @@ theorem EtcdServer.countOpen.wp_proof
   ihave #Ptxn : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn $$ []
   · iPkgInit
   wp_auto
+  ipersist s
+  ipersist ctx
+  ipersist key
+  ipersist rangeEnd
+  ipersist revision
   wp_apply (hRB s _
-      iprop(n_ptr ↦ (W64 0) ∗ err_ptr ↦ GoInterface.nil ∗ mvcc.api.mvccReaders γ 1 ∗
+      iprop(n_ptr ↦ (zero_val w64) ∗ err_ptr ↦ GoInterface.nil ∗ mvcc.api.mvccReaders γ 1 ∗
         srvLgReader s ∗ traceutil.ownTraceOpt ot te ∗ txn.readAU γ Q)
       iprop(∃ (nv : w64) (errv : GoInterface), n_ptr ↦ nv ∗ err_ptr ↦ errv ∗
         mvcc.api.mvccReaders γ 1 ∗ srvLgReader s ∗ ∃ σ : MvccState, Q σ ∗ ⌜txn.Reach σ⌝ ∗
