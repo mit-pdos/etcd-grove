@@ -8,6 +8,30 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-09: hNS H7 G-S7c item 2: `fileutil.RemoveMatchFile.spec` generalized to a directory whose present names `mf` rejects (the coordinator's (a′), relayed by the H7 lead, 2026-12-09)
+
+- **Spec.** `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/RemoveMatchFile.lean`. BEFORE: the claim `(j, .except [])` at
+  `h` holding nothing, `∀ b, h.cur !! b = none` (so `ReadDir` reads no name and `matchFunc` is never called). AFTER: no
+  pure premise; the pre adds `□ (∀ s, ⌜(h.cur !! s).isSome⌝ -∗ {{ True }} mf #s {{ (b : Bool), RET #b; ⌜b = false⌝ }})`:
+  every present name is one `matchFunc` rejects, so nothing is removed and the claim comes back at `h` unchanged. The
+  post is unchanged.
+- **Defect it fixes.** G-S7c OPEN item 2: `bootstrapSnapshot.spec`'s `.lent` arm at `sn = some (js, hs)` (a `member/snap`
+  left by a crashed first start) runs the three `RemoveMatchFile`s on a directory whose `db` may be a file
+  (`bootSnapPre`); the old pre refuses it. One canonical spec, weakened (no variant).
+- **Form chosen, and why not the general one.** The general form ("removes exactly the names `mf` accepts, the others
+  unchanged") needs `os.Remove` of each accepted name under the claim (an `osAUnc` step per name, the removal's
+  history and crash outcome in the post, the error collection), well past the ~250 lines the coordinator set; no
+  caller needs it today. The restricted form keeps the old proof's shape plus a loop that calls `mf` on each listed
+  name and takes its `false`.
+- **SpecPlan.** `SpecPlan/Spec/` has no `RemoveMatchFile` spec: nothing to converge with.
+- **Callers** (`etc/importers.py --uses RemoveMatchFile`): only `bootstrapSnapshot.wp_proof` (rewritten for `.lent` in the
+  same series); at an empty claim the new premise is vacuous (`⌜(h.cur !! s).isSome⌝` false), so no new premise reaches
+  a caller's statement. Importer cone: 168 modules.
+- **Reach.** `RemoveMatchFile` is in no `--list-tcb` of `etcdBootCOff_holds`, `clusterStartDCC`, `member_crash_boot_R`
+  (before the change; after: rerun with the series).
+- **Decision.** Approved: the coordinator's (a′), relayed by the H7 lead, 2026-12-09 (restricted form, by the 250-line
+  condition).
+
 ## 2026-12-09: hNS H7 N2 B2-lent: `bootstrapSnapshot.spec`'s `.lent` mode lands (approved text with C1 (a); the coordinator's Q1 ruling (a), relayed by the H7 lead, 2026-12-09)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`: `BootSnapMode` (`.restart γd img Rm` |
