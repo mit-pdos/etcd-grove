@@ -109,11 +109,14 @@ protocol state `proto` must hand over. It holds the member's exclusive `raftStat
 `.fresh`, the image's `w.S` at `.image w`; `SlotRealize.lean`), and a crash law gets that fragment only from the keep it
 consumes. Raft's ghost state gives no way to forge a second one or to move one back:
 - `raftState` holds the id's durable shares (`durShares … ½`, its vote/acknowledgement/campaign authorities) whose
-  other half is in the id's slot invariant (`slotBody`), so two fragments of one id are contradictory;
-- its `durPers γ id S E` ties `S` to the entered maps `E`, which only grow (their persistent fragments are issued), so
-  a member whose `S` moved past `init` cannot present `raftState … init`, i.e. cannot come back `.fresh`.
-No lemma here: both facts are about raft's sealed `raftState` (`InvNode.lean`, `@[no_expose]`); stating them needs a new
-law in raft's API module (`Spec/go_etcd_io/raft/v3/Api.lean`, `etc/api/raft.txt`), outside this prototype.
+  other half is in the id's slot invariant (`slotBody`), so two fragments of one id are contradictory: raft's law
+  `raftState_excl` (`Proof/go_etcd_io/raft/v3/RaftStateExcl.lean`, importable; and `raftState_excl_top` at `⊤`);
+  hence `proto` at `.fresh` (`raftState … init`) and any other fragment of the id are contradictory;
+- a member whose `S` moved past `init` cannot come back `.fresh`: raft's API mints a `raftState` only at the
+  allocations (`cluster_alloc*`, `joinAuth_join`, once per id), and its steps move `S` forward (`readyEnter*`,
+  `readyCrashEnter`), so a crash law can present `raftState … init` only by forging one, which the sealing of
+  `raftState` (`InvNode.lean`, `@[no_expose]`) rules out (a sealing argument, approved by coordinator-E 2026-12-09; as
+  a theorem it would need a persistent lower bound on `raftState`, not stated).
 No other cluster guarantee needs more in `proto`: raft's safety rests on `raftState` (the votes and acknowledgements a
 restart must not forget) and `nodeVacant` (one running node per id), both in `proto`; the KV image's agreement with the
 cluster is persistent (`memberRestartFacts`' `kvInv`, `srvRLogLb`, the pure `imageRestAt`), which need no exclusive
