@@ -29242,3 +29242,15 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   back to `□ ∃ γm, compRestD C id γm Dc`, `dataClAt` back in `BootRestartComp.lean`). Open, for the restart's owner: the
   counter's authority across a crash (see the H7 report: the comp design keeps a floor `monoNatAuthOwn c.γix` in
   `dataCarry`, not an authority on `cl.RmC`'s name).
+
+- **2026-12-09, (A): the body crash's snapshot-directory tie `dataSnapIdleTie` (H7-d11, approved by the H7 lead).**
+  Spec: `dataBodyCrashAt`'s post (`robust/DataRep.lean`). Defect: the post did not tie the returned idle's arm to
+  `dataSnapNew`'s: when the crashed tree resolves `member/snap` (its right arm, `dataSnapOwnJ` consumed by the body's
+  crash), restcrash's `compCrash_dataLeft` must give `compLeftRows`' data-directory row (`osCallPerm dd 1 ∨ osSpineDur jd
+  [member, snap] js`), and had neither (named hypothesis `dataIdleSnap.law` meanwhile). Evidence: restcrash's
+  `compCrash_dataLeft`, via the H7 lead (2026-12-09). Change: the post gains, before `crashRest`, the persistent
+  `dataSnapIdleTie L' c V' born := ⌜∀ J, lookupH c.R V' (snapDirOf c.dd) ≠ some (.dir J)⌝ ∨ ⌜born = true⌝ ∨
+  ∃ jd js, ⌜(c.dd, jd) ∈ c.R⌝ ∗ osSpineDur jd [member, snap] js`: born arms (`run`, `ropen`, `ren`) the middle; the
+  snapshot directory present (`opened`, `moved`, `first` with `member/snap` kept) the spine `dataSnapOpen` gives; `first`
+  with `member` or `member/snap` lost the first, by `lookupH_snap_dir` (the converse of the premise `hlk`, from
+  `lookup_joinPath`). Callers' patterns take the conjunct. Decision: approved by the H7 lead (2026-12-09).
