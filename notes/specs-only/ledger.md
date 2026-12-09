@@ -28837,3 +28837,31 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   directory's invariant is allocated (`dataSnapsB … true` pins it, and `bodyG`/`snapDirInvK` hold `ghostMapAuth γd 1 E`),
   which is already before birth (`.opened`; `.first` once `member/snap` is made). No proved step takes the authority
   yet (no lemma moves `false` to `true`); the shape of `compX.unborn` after it is open (SCAFFOLD, "item (5)").
+- **D11's `⌜d.snaps = ∅⌝` and item (5)'s option (a): no image before birth (H7 lead's Go check, 2026-12-09; pins etcd
+  `94728676f`, raft `d2c16c558`).** Evidence that no `MsgSnap`/`SaveDBFrom` reaches a member not born:
+  (1) a leader sends a snapshot only to a peer with `pr.RecentActive` (raft.go:666-670), which `becomeLeader` → `reset`
+  clears for every peer (:812-822) and only that peer's `MsgAppResp` (:1398) or `MsgHeartbeatResp` (:1595), the leader
+  itself (:969) or an `AddNode` sets again (after `AddNode` the first send is a `MsgApp`, the probe paused until the node
+  answers); (2) a follower or candidate sends only after `storage.Save` returns (etcd raft.go:341 after :276), and its
+  first `Save` is synced (wal.go:1513 `MustSync`); (3) not compaction: the configuration allows `SnapCount = CatchUp = 1`
+  (deployment.go:404, DeploymentDefs.lean:67); (4) a member that crashed while pending is fresh again (`wal.Unsaved` →
+  `removeBackendDurably` + `Discard`, bootstrap.go:76-100); (5) `dist` has no joiners (static, `NewCluster: true`,
+  server.go:119). Conditions the invariant rests on: (i) the phase flips `.unsaved` → `.saved` no later than the first
+  `Save`'s return; (ii) the receiver checks nothing (rafthttp's `snapshotHandler` calls `SaveDBFrom`, http.go:279, before
+  `Process`), so it rests on the net extension's closed world: every connection exists only through a deployment
+  thread's `DialStep`/`AcceptStep` (D13, `Perennial.Net.NetGlobal.init`, GooseLang/Ext/Net/Impl.lean:393, :156-166;
+  assumed in examples/net/semantics/doc.go:194-195), and every deployment thread dialing a peer address is a member. The last is a named proof obligation, **"dist clients
+  dial only `Endpoints ∪ Nodes`"** (M5, from the client programs' specs; SCAFFOLD's witness table): `Endpoints` are the
+  members' client addresses (examples/etcd/dist/deployment/deployment.go:145-151), the orchestrators' await dials
+  `Endpoints` and `Nodes` (run.go:268), and `WellFormed`'s `d.addrs.Nodup` makes no peer address a client or node address.
+  A no-WAL first start reopens a leftover backend as it is (etcd `94728676f` bootstrap.go: `haveWAL` :76, the removal
+  only on an unsaved WAL, `wal.Unsaved` :89, `removeBackendDurably` :93/:288; `bootstrapBackend` :102/:308-319).
+  **Decision:** (a) adopted (coordinator, via the H7 lead, 2026-12-09).
+- **`dataCarry`'s floor at `0` without a backend (H7-d11, for `dataBootF`).** Defect: the carry's floor was `∃ x` with
+  `x` below every backend `d'` holds, so at `d'.db = none` nothing gave `first`'s `monoNatAuthOwn c.γix 1 0`. Change: the
+  floor's fact gains `d'.db = none → x = 0`. Kept by every producer: `first`/`opened`'s crash at `0`; the other fresh
+  arms at a tie (`dataDbTie`: a backend, which `dataAbsCrash` never drops, `tie_none`); born carries have a backend.
+- **`dataSnapsB … false` at any images' map (H7-d11, for `dataBootF`).** Defect: before `member/snap` is made the
+  body held `ghostMapAuth c.γs 1 ∅`, but a carry from an earlier generation (`dataSnapsC`'s made arm) holds `γs` at some
+  `S`. Change: `∃ S, ghostMapAuth c.γs 1 S` (no image, `d.snaps = ∅`, either way); `dataSnapsB_carry` goes to
+  `dataSnapsC`'s first arm.
