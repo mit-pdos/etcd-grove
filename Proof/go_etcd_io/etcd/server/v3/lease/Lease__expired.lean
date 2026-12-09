@@ -38,7 +38,7 @@ theorem lease.Lease.expired.wp_proof
   icases Hml with ⟨#HID, #Ht, #Hrc, Hr, ⟨He, #Hanc⟩, #Hg⟩
   wp_auto
   wp_apply (hRem γl l (some (DFrac.own q.half, e)) oa r T hT) $$ [$Hpkg $Hlo $Htt He $Hanc $Hr0]
-    as %d ⟨Htt, He, %e', %Htie, Hrem, #Hlbd, -⟩
+    as %d ⟨Htt, He, %e', %Htie, Hrem, #Hlbd, #Hat⟩
   · isplitr
     · ipureintro; exact Hb
     simp only [expiryFrag]; iexact He
@@ -63,9 +63,28 @@ theorem lease.Lease.expired.wp_proof
     · ileft; isplitr
       · ipureintro; simp; omega
       iapply remainingLb_pos Hpos $$ Hlbd
-  · isplitr
+  · by_cases hpos : 0 < sint.Z d
+    · isplitr
+      · ipureintro; intro hb; simp at hb; omega
+      · ileft; isplitr
+        · ipureintro; simp; omega
+        iapply remainingLb_pos hpos $$ Hlbd
+    isplitr
     · ipureintro; intro _; exact hNE
-    · iright; iexists τn; iframe Hτ; ipureintro; exact fun h => HE (xS3.intro h)
+    · iright; iexists τn; iframe Hτ
+      isplitr
+      · ipureintro; exact fun h => HE (xS3.intro h)
+      -- (#90 r44) the reading: `remainingAt` at a result `≤ 0`
+      iunfold remainingAt at Hat
+      icases Hat with (%hN | ⟨%s, %mono, #Hs, #Hm, -, %H62, %Hd⟩)
+      · exact absurd hN hNE
+      iexists s, mono; iframe Hs Hm
+      ipureintro
+      intro hS hm
+      have h1 := Hd hS hm
+      have h2 := (H62 hS hm).2
+      have h3 := Int.le_max_left (sint.Z e.ext' + sint.Z s - sint.Z mono) minI64
+      exact ⟨by omega, h2⟩
 
 end proof
 

@@ -17,6 +17,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposerLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOpsB
+public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeTie
 
 @[expose] public section
 
@@ -53,8 +54,9 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   icases Hlok with ⟨%li, %Hli, -, -, -, %lp, %γl, %Hlp', #Hinv, #Hpool, %Hbound⟩
   subst Hli Hlp'
   -- a later credit, for the reader slot's borrow below
-  -- (#90, ledger 2026-12-08) and one for the expiry revocation's commit, which fires the lease's deposit
-  wp_auto_lc 2
+  -- (#90, ledger 2026-12-08) and one for the expiry revocation's commit, which fires the lease's deposit;
+  -- (#90 r44) and one for `Expired`'s seal mint
+  wp_auto_lc 3
   -- `claim := s.leaseClaimMine.Load()`
   wp_apply (srvClaimMine_wp_load s E.γcl) $$ [] as %claim -
   · iframe #
@@ -83,6 +85,8 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
     with ⟨Hrdo, Hloan⟩
   · iframe #; iframe
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 Hrdo with Hrdo
+  -- (#90 r44) `Expired`'s epoch bound: `0` (the claim's epoch is not tied to the lessor's yet: note r44)
+  imod (lease.epochLb_zero (GF := GF) γl) $$ Hrdi with #Hc0
   imodintro
   iunfold lease.lessorRdOf at Hrdo
   icases Hrdo with ⟨%lp', #Hpin', Hrd⟩
@@ -91,8 +95,8 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   -- `Expired` takes the loan too: its `expired()` borrows the lease's expiry slot with it (the thread's
   -- one level-0 token is the lessor pool's; `notes/lease-fix5-race.md`, "Levels")
   (try wp_auto)
-  wp_apply (hExp lp γl lid m) $$ [$Hrd $Hloan] as %ex ⟨Hrd, Hloan, -, -⟩
-  · iframe Hinv Hmlb
+  wp_apply (hExp lp γl lid m 0) $$ [$Hrd $Hloan $Hlc3] as %ex ⟨Hrd, Hloan, -, -⟩
+  · iframe Hinv Hmlb Hc0
     ipureintro; exact Hbound
   -- the slot back, for the level token
   iapply fupd_wp

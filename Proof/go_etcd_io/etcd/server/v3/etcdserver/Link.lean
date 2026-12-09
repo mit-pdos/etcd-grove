@@ -2000,10 +2000,6 @@ theorem lease.Lease.wp_expired [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     lease.Lease.expired.spec (GF := GF) (hG := hG) :=
   lease.Lease.expired.wp_proof lease.Lease.wp_Remaining
 
-theorem lease.lessor.wp_Expired [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    lease.lessor.Expired.spec (GF := GF) (hG := hG) :=
-  lease.lessor.Expired.wp_proof lease.Lease.wp_expired
-
 theorem auth.authStore.wp_WithRoot :
     auth.authStore.WithRoot.spec (GF := GF) (hG := hG) :=
   auth.authStore.WithRoot.wp_proof
@@ -3998,6 +3994,10 @@ theorem v3alarm.wp_NewAlarmStore [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
 theorem EtcdServer.wp_restoreAlarms [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG) :=
   EtcdServer.restoreAlarms.wp_proof schema.wp_NewAlarmBackend v3alarm.wp_NewAlarmStore
+
+theorem lease.lessor.wp_Expired [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    lease.lessor.Expired.spec (GF := GF) (hG := hG) :=
+  lease.lessor.Expired.wp_proof lease.Lease.wp_expired
 
 theorem EtcdServer.wp_revokeExpiredLease [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.revokeExpiredLease.spec (GF := GF) (hG := hG) :=

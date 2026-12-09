@@ -1446,10 +1446,12 @@ theorem lessorTimeMuF_unfreeze (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (i
 
 /-- **A seal's clock bound**, under the program's clock (`HasExt clockExt`): a reading `r` past `m`, as
 `Lease.Remaining`/`Lease.expired` take it (`machineClockLb r`). -/
-theorem xClockPast_lb [HasExt clockExt] (m : Int) :
+theorem xClockPast_lb [hXg : HasExt clockExt] (m : Int) :
     xClockPast (GF := GF) m ⊢ ∃ r : w64, machineClockLb r ∗ ⌜m ≤ sint.Z r⌝ := by
   unfold xClockPast
-  iintro ⟨%hX, %r, #H, %h⟩
+  iintro ⟨%S', %hok, %hX, %r, #H, %h⟩
+  have e := hX.sem_eq.symm.trans hXg.sem_eq
+  subst e
   iexists r
   isplitl []
   · iexact H
@@ -3336,8 +3338,8 @@ as `Lease.Remaining` takes it in a proof with the clock's instances (`Renew`'s r
 theorem xClockPast_lbAt [S : ExtSemantics clockExt] [ClockSemOk] [hXl : HasExt clockExt] (m : Int) :
     xClockPast (GF := GF) m ⊢ ∃ r : w64, machineClockLb r ∗ ⌜m ≤ sint.Z r⌝ := by
   unfold xClockPast
-  iintro ⟨%hX, %r, #H, %h⟩
-  have e : _ = S := hX.sem_eq.symm.trans hXl.sem_eq
+  iintro ⟨%S', %hok, %hX, %r, #H, %h⟩
+  have e : S' = S := hX.sem_eq.symm.trans hXl.sem_eq
   subst e
   iexists r
   isplitl []

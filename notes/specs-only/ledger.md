@@ -30841,3 +30841,28 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
   positive; or `addSec` kept it and `Add`'s `te` check stripped it (`ext = t'.sec() > 0`). Proved
   (`Proof/time/AddMonoInterim.lean`, `Proof/.../lease/Lease__refresh.lean`).
 - **Decision:** decided (#90, coordinator's r43 brief, option (a)).
+
+### 2026-12-09 — #90 the swap (r44): `lessor.Expired.spec`'s seal (§2.1, M1), and `Lease.expired.spec`'s reading
+
+- **Specs**, before → after:
+  - `lease.Lease.expired.spec`, the true arm `∃ τn, realTimeLb τn ∗ ⌜S3 → realExpiry … ≤ τn⌝` → the same `∗ ∃ s mono : w64,
+    startNano ↦□ s ∗ machineClockLb mono ∗ ⌜xS3 → e.hasMono = true → sint.Z e.ext' + sint.Z s ≤ sint.Z mono ∧ sint.Z
+    mono < 2^62⌝` (stronger post: the reading that found the lease expired; `remainingAt` at a result `≤ 0`). Its one
+    user that reads the arm is `lessor.Expired`; `findExpiredLeases` drops it.
+  - `lease.lessor.Expired.spec`: stated at `HeapGS HasLC.hasLC GF` (was any `HasLC`: the credit); pre `+= epochLb γl c ∗
+    £ 1` (`c` a new argument); the true arm `+= (⌜¬ xS3 ∨ e.hasMono = false⌝ ∨ ∃ ε x h, ⌜c ≤ ε⌝ ∗ sealed γl id ε (segIdx
+    h ε) x ∗ xhistLb γl id h ∗ ⌜lastInEpoch h ε = some x⌝ ∗ (∃ s0, startNano ↦□ s0 ∗ ⌜x.m = e.ext' + s0⌝) ∗ ∃ x0,
+    ⌜segFirst h ε = some x0⌝ ∗ ((∃ τs ms D, ⌜x0.kind = .promote ∧ firstInEpoch h ε = some x0 ∧ floorOk τs D x⌝ ∗ □
+    lessorWp γl id ε ∗ epochStart γl ε τs ms D) ∨ (⌜x0.kind = .grant⌝ ∗ □ lessorWg γl id ε)))`.
+- **Defect:** an `Expired` reading gave no fact about promises minted later (§2.1's entry, M1): the server's §10
+  `sorry` at `revokeExpiredLease` needs the seal.
+- **Differences from §2.1's text:** (1) the seal is of the sealed **segment** (`segIdx`, `segFirst`: r29 (3)); (2) the
+  `realTimeLb τn ∗ ⌜x.E ≤ τn⌝` conjunct is not given: it needs the entry's anchor against the reading's real time
+  (H1's `reachBound_le`, not built), and `Lease.expired`'s reading as a boot reading; the existing `realExpiry`
+  conjunct is kept; (3) the seal is conditional on S3 and on the lease's record having a monotonic reading: a record
+  without one (`forever` included) under S3 is not refuted. Refuting it needs `time.Until.atomicSpec`'s wall branch
+  (`Sub(Now())` for a `t` without a monotonic reading: today the spec says nothing of it) and, for every such record,
+  its wall past the readings' window (`xWall`: today only of a started epoch's records under `C`, and `hwall`, the r42
+  gap, is open). The server's §10 closure has to wait for it; recorded in note r44.
+- **Evidence:** `ls:498-503` (`Expired` under `RLock`); the mint `lessorTimeMuT_sealP` (r29, proved).
+- **Decision:** decided (#90, the swap's r32 item 6; the coordinator's r44 brief).

@@ -5,13 +5,16 @@ Lean-first (no Rocq counterpart).
 `Lookup`'s steps (the read lock, the map's lookup, `lessorMu` back) with `l.expired()` inside the lock:
 the lock's share of the lease's `leaseMeta` (out of `lessorExtra`) lent to `Lease.expired.spec`, which
 borrows the lease's expiry slot with the caller's loan of the lessor's reader pool (`leaseSlotRight`'s
-second case; lease-timing 2026-12-08, `notes/lease-fix5-race.md`, "Levels").
+second case; lease-timing 2026-12-08, `notes/lease-fix5-race.md`, "Levels"). (#90 r44) When `expired()` is true,
+the seal, minted before the unlock with the lock's share of the time ghost (`lessor.Expired.seal`, over
+`lessorTimeMuT_sealP`).
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Expired
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__expired
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorLemmas
+public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeTie
 
 @[expose] public section
 
@@ -28,15 +31,93 @@ section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
+
+/-- (#90 r44) **`Expired`'s seal** (the spec's last conjunct), from `Lease.expired`'s post at the result `ex`, the
+lock's share `q` of the time ghost and of the lease's record `xv e`, the caller's `epochLb γl c` and credit: a
+false result needs nothing; a true one under S3 with a monotonic record mints (`lessorTimeMuT_sealP`), the clock
+past the record by the reading `expired()` made (`xClockPast`). -/
+theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : Qp) (id : w64) (c : Nat)
+    (ex : Bool) (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor) (r : w64)
+    (hex : ex = true → ¬ leasesNoExpiry) :
+    lessorRdInv (GF := GF) γl ∗ £ 1 ∗ lessorTimeMuT γl M dc q ∗ xexpFrag γl id q (xv e) ∗ epochLb γl c ∗
+      ((⌜ex = false⌝ ∗ notExpiredLb e r) ∨ ∃ τn : Nat, realTimeLb τn ∗
+        ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗
+        ∃ s mono : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗ machineClockLb mono ∗
+          ⌜xS3 → e.hasMono = true → sint.Z e.ext' + sint.Z s ≤ sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝) ⊢
+      |={⊤}=> lessorTimeMuT γl M dc q ∗ xexpFrag γl id q (xv e) ∗
+        (⌜ex = false⌝ ∨ ∃ τn : Nat, realTimeLb τn ∗
+          ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗
+          (⌜¬ xS3 ∨ e.hasMono = false⌝ ∨
+            ∃ (ε : Nat) (x : XEntry) (h : List XEntry), ⌜c ≤ ε⌝ ∗ sealed γl id ε (segIdx h ε) x ∗
+              xhistLb γl id h ∗ ⌜lastInEpoch h ε = some x⌝ ∗
+              (∃ s0 : w64, globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗
+                ⌜x.m = sint.Z e.ext' + sint.Z s0⌝) ∗
+              ∃ x0 : XEntry, ⌜segFirst h ε = some x0⌝ ∗
+                ((∃ (τs : Rat) (ms D : Int),
+                    ⌜x0.kind = .promote ∧ firstInEpoch h ε = some x0 ∧ floorOk τs D x⌝ ∗
+                    □ lessorWp γl id ε ∗ epochStart γl ε τs ms D) ∨
+                  (⌜x0.kind = .grant⌝ ∗ □ lessorWg γl id ε)))) := by
+  iintro ⟨#Hri, Hlc, Hmu, Hx, #Hc, Hreal⟩
+  icases Hreal with (⟨%Hf, -⟩ | ⟨%τn, #Hτ, %Hτn, %s, %mono, #Hs, #Hm, %Hmn⟩)
+  · imodintro; iframe Hmu Hx; ileft; ipureintro; exact Hf
+  cases ex
+  · imodintro; iframe Hmu Hx; ileft; ipureintro; rfl
+  have hnx := hex rfl
+  by_cases hS0 : ¬ xS3
+  · imodintro; iframe Hmu Hx; iright; iexists τn; iframe Hτ
+    isplitr
+    · ipureintro; exact Hτn
+    ileft; ipureintro; exact Or.inl hS0
+  have hS : xS3 := Classical.not_not.mp hS0
+  by_cases hm0 : e.hasMono = false
+  · imodintro; iframe Hmu Hx; iright; iexists τn; iframe Hτ
+    isplitr
+    · ipureintro; exact Hτn
+    ileft; ipureintro; exact Or.inr hm0
+  have hm : e.hasMono = true := by simpa using hm0
+  obtain ⟨h1, h2⟩ := Hmn hS hm
+  ihave #Hcp : xClockPast (GF := GF) (sint.Z (xv e).2 + sint.Z s) $$ []
+  · iunfold xClockPast; iexists ‹ExtSemantics clockExt›, ‹ClockSemOk›, ‹HasExt clockExt›, mono; iframe Hm; ipureintro; exact h1
+  imod (lessorTimeMuT_sealP γl M dc q q id (xv e) s c ⊤ (fun _ _ => CoPset.mem_full) hS ((xvMono_xv e).2 hm)
+      hnx (show sint.Z e.ext' + sint.Z s < 2 ^ 62 by omega)) $$ [$Hri $Hlc $Hmu $Hx $Hc $Hs $Hcp] with
+    ⟨Hmu, Hx, %ε, %x, %h, %hcε, #Hsl, #Hlb, %hl, %τs, %ms, %D, %x0, -, %hf, Harm⟩
+  imodintro
+  iframe Hmu Hx
+  iright; iexists τn; iframe Hτ
+  isplitr
+  · ipureintro; exact Hτn
+  iright
+  iexists ε, x, h
+  iframe Hsl Hlb
+  isplitr
+  · ipureintro; exact hcε
+  isplitr
+  · ipureintro; exact hl.1
+  isplitr
+  · iexists s; iframe Hs; ipureintro; exact hl.2
+  iexists x0
+  isplitr
+  · ipureintro; exact hf
+  icases Harm with (⟨%hk, #Hw, #Hst⟩ | ⟨%hk, #Hw⟩)
+  · ileft; iexists τs, ms, D
+    isplitr
+    · ipureintro; exact hk
+    isplitr
+    · imodintro; iexact Hw
+    iexact Hst
+  · iright
+    isplitr
+    · ipureintro; exact hk
+    imodintro; iexact Hw
 
 theorem lease.lessor.Expired.wp_proof
     (hExp : lease.Lease.expired.spec (GF := GF) (hG := hG)) :
     lease.lessor.Expired.spec (GF := GF) (hG := hG) := by
-  intro lp γl id m
-  wp_start as ⟨#Hinv, Hrd, #Hlb, Hloan, %Hbound⟩
+  intro lp γl id m c
+  wp_start as ⟨#Hinv, Hrd, #Hlb, Hloan, %Hbound, #Hc, Hlc⟩
   iunfold lessorInv at Hinv
   icases Hinv with ⟨%Hlp, #Hpin, #Hmu, #Hrdi⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -82,7 +163,7 @@ theorem lease.lessor.Expired.wp_proof
     icases Hlo' with ⟨%Hnn, -⟩
     -- the lock's share of the lease's metadata, lent to `expired()`
     iunfold lessorExtra at Hx
-    icases Hx with ⟨%dc, %np, %h, %hx, %b, Hdc, Hnp, Hns, Hh, Hq, Hcp, Hmetas, Hb, Hdt, Hstr⟩
+    icases Hx with ⟨%dc, %np, %h, %hx, %b, Hdc, Hnp, Hns, Hh, Hq, Hcp, Hmetas, Hb, Hdt, Hstr, Htm⟩
     icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) γl i x _) hM).1 $$ Hmetas
       with ⟨Hml, Hmetas⟩
     icases (leaseMeta_at γl id l _).1 $$ Hml with ⟨%e, %oa, Hml, Hxe⟩
@@ -97,12 +178,17 @@ theorem lease.lessor.Expired.wp_proof
       wp_apply (hExp γl l id _ e oa clockMinReading (lessorLoan γl) (.inr rfl)) $$ [$Hmin0 $Hpkg $Hlo $Hml $Hloan]
         as %ex ⟨Hml, Hloan, %Hex, Hreal⟩
       · ipureintro; exact Hbound
+      -- (#90 r44) the seal, under the lock
+      iapply fupd_wp
+      imod (lessor.Expired.seal γl M dc _ id c ex e oa clockMinReading Hex) $$ [$Hrdi $Hlc $Htm $Hxe $Hc $Hreal]
+        with ⟨Htm, Hxe, Hres⟩
+      imodintro
       (try wp_auto)
       ihave Hml := (leaseMeta_at γl id l _).2 $$ [Hml Hxe]
       · iexists e, oa; iframe Hml Hxe
       ihave Hmetas := Hmetas $$ Hml
       wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hns Hh Hq Hcp Hmetas Hb
-          Hdt Hstr Hhl] as Hrd
+          Hdt Hstr Htm Hhl] as Hrd
       · inext
         iunfold lessorMu
         iexists lm, im, M, I', rd0, L'
@@ -110,7 +196,7 @@ theorem lease.lessor.Expired.wp_proof
         isplitr
         · ipureintro; exact HL
         iframe Hsz Hls
-        isplitl [Hdc Hnp Hns Hh Hq Hcp Hmetas Hb Hdt Hstr]
+        isplitl [Hdc Hnp Hns Hh Hq Hcp Hmetas Hb Hdt Hstr Htm]
         · iunfold lessorExtra; iexists dc, np, h, hx, b; iframe
         iexists γr, hs; iframe Hpr Hhl; ipureintro; exact ⟨Tq, Hlast⟩
       iapply HΦ
@@ -118,7 +204,7 @@ theorem lease.lessor.Expired.wp_proof
       iframe Hrd Hloan
       isplitr
       · ipureintro; exact Hex
-      icases Hreal with (⟨%Hf, -⟩ | ⟨%τn, #Hτ, %Hτn⟩)
+      icases Hres with (%Hf | ⟨%τn, #Hτ, %Hτn, Hseal⟩)
       · ileft; ipureintro; exact Hf
       iright
       iexists l
@@ -130,13 +216,15 @@ theorem lease.lessor.Expired.wp_proof
         ipureintro; exact ⟨Hm, hM⟩
       iexists τn, e, oa
       iframe Hτ
-      ipureintro; exact Hτn
+      isplitr
+      · ipureintro; exact Hτn
+      iexact Hseal
     all_goals
       ihave Hml := (leaseMeta_at γl id l _).2 $$ [Hml Hxe]
       · iexists e, oa; iframe Hml Hxe
       ihave Hmetas := Hmetas $$ Hml
       wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hns Hh Hq Hcp Hmetas Hb
-          Hdt Hstr Hhl] as Hrd
+          Hdt Hstr Htm Hhl] as Hrd
       · inext
         iunfold lessorMu
         iexists lm, im, M, I', rd0, L'
@@ -144,7 +232,7 @@ theorem lease.lessor.Expired.wp_proof
         isplitr
         · ipureintro; exact HL
         iframe Hsz Hls
-        isplitl [Hdc Hnp Hns Hh Hq Hcp Hmetas Hb Hdt Hstr]
+        isplitl [Hdc Hnp Hns Hh Hq Hcp Hmetas Hb Hdt Hstr Htm]
         · iunfold lessorExtra; iexists dc, np, h, hx, b; iframe
         iexists γr, hs; iframe Hpr Hhl; ipureintro; exact ⟨Tq, Hlast⟩
       iapply HΦ

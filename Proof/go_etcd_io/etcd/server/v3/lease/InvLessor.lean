@@ -1007,13 +1007,19 @@ instance epochStart_persistent (γl : GName) (ε : Nat) (τs : Rat) (ms D : Int)
     Persistent (epochStart (GF := GF) γl ε τs ms D) := by
   unfold epochStart; infer_instance
 
-/-- **This boot's clock has passed `m`** (persistent): a bound `v ≥ m` of it. -/
+/-- **This boot's clock has passed `m`** (persistent): a bound `v ≥ m` of it. (#90 r44) At the program's semantics of
+the clock, whichever it is (`S`, with `ClockSemOk` and the `HasExt` that pins it, as `xS3`): until r44 the `HasExt`
+was at the instance in scope here, `clock_semantics`, so a proof at a generic semantics (every lessor proof) could
+not make one (`Expired`'s seal mint, the first maker, found it). -/
 def xClockPast (m : Int) : IProp GF :=
-  BIBase.exists fun (hX : HasExt clockExt) => BIBase.exists fun (v : w64) =>
-    iprop(machineClockLb v ∗ ⌜m ≤ sint.Z v⌝)
+  BIBase.exists fun (S : ExtSemantics clockExt) => BIBase.exists fun (_ : @ClockSemOk S) =>
+    BIBase.exists fun (hX : @HasExt _ _ _ clockExt S _) => BIBase.exists fun (v : w64) =>
+      iprop(machineClockLb v ∗ ⌜m ≤ sint.Z v⌝)
 
 instance xClockPast_persistent (m : Int) : Persistent (xClockPast (GF := GF) m) := by
   unfold xClockPast
+  refine BI.exists_persistent (h := fun S => ?_) _
+  refine BI.exists_persistent (h := fun hok => ?_) _
   refine BI.exists_persistent (h := fun hX => ?_) _
   infer_instance
 
