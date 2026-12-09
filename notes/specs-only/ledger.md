@@ -30628,3 +30628,57 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
 - **Change:** proved as `refresh`'s (the integer lemmas moved to the defs module `RefreshArith.lean`, names
   unchanged); the read now runs at `startNano`'s reading's bound (`time.isPkgInit_startNano`), as `refresh`'s.
 - **Decision:** taken (coordinator, r32 (4)'s decision, #90).
+
+## 2026-12-09 — #90 the swap (r34): the time tie's TTL cap (`xTtlCap`, in `lessorTimeMuX`/`F`/`P`/`Q`)
+
+- **Definition (spec-reached through `lessorInv`, `lessorMu`'s time share):** the tie's pure conjunct `HPF` gains a
+  second component `xTtlCap dc M T`: under S3, while primary (`demotec ≠ nil`), every live lease's TTL in `T`
+  (`xTtlTie`'s map, each its `l.ttl ↦□`) is in `[0, 946080000]` (fix12's `MaxLeaseTTL`).
+  - before: `⌜xS3 → dc ≠ nil → ∀ id v, X id = some v → ¬ Z id → v ≠ forever⌝`;
+  - after: `⌜(that) ∧ xTtlCap dc M T⌝`, `xTtlCap dc M T := xS3 → dc ≠ nil → ∀ id t, (M id).isSome → T id = some t →
+    0 ≤ t ∧ t ≤ 946080000`. The same in `lessorTimeMuP`, `lessorTimeMuQ` (`Promote`'s shares).
+  - **Defect:** `Renew`'s append (`lessorTimeMuT_renew`) asks the added TTL in the cap (its `ht0`, `ht`: the
+    refresh's monotonic sum must not saturate, and a stripped reading's wall must be past Go's window,
+    `refresh_wall`). `Renew` re-reads only the lease's `l.ttl`, which nothing bounded: the cap check is `Grant`'s,
+    and a recovered lease's TTL is the backend's (note r32 (4)).
+  - **Evidence:** `lessorTimeMuT_renew`'s premises; `Lease.refresh.spec`'s r23 posts hold only in the cap.
+  - **Change:** kept by every writer: `Grant` (primary: its TTL `grantTTL mt ttl`, in the cap by its check and
+    `lessorMtTie`; not primary: vacuous), `Revoke`/`Demote`/`Recover`/`NewLessor` (a submap, or `demotec` nil),
+    `Promote` (`lessorTimeMuT_bump` takes, per live lease, `l.ttl ↦□ tw` with `xS3 → 0 ≤ tw ≤ 946080000`, which
+    `Promote` gets from `xClass`'s per-lease part: the coordinator's decision, r33). Read by `lessorTimeMuT_ttl`.
+    Under S3 only, as the primacy conjunct: what `Renew` reads (its append is under S3), and no more for `Promote`.
+  - **Callers:** none gains a premise here; `Promote`'s premise is its own entry (with `Promote`'s swap).
+  - **Decision:** taken (coordinator, r33's decision on r32 (4): the bound in the tie over `T`, not in `leaseMeta`).
+
+## 2026-12-09 — #90 the swap (r34): H4, a live lease's `remainingTTL` is `0` (planned; NOT applied yet)
+
+- **Definition (spec-reached through `lessorInv`):** `leaseMeta0`, `leaseMeta`, `leaseMetaAt` (`InvLessor.lean`) hold
+  `remainingTTL ↦{q} W64 0` in place of `∃ r, remainingTTL ↦{q} r` (§1.2 [H4], planned since r2).
+- **Spec:** `lease.lessor.Checkpoint.spec`, pre `+= ⌜rem = W64 0⌝`.
+- **Spec:** `lease.lessor.Recover.spec`, `lease.NewLessor.spec` (and `lessor.initAndRecover`'s), premise `+= ∀ x ∈ recs,
+  x.2.2 = W64 0` (each recovered record's remaining TTL).
+- **Defect:** `Renew`'s refresh adds `if 0 < r then r else t` (`Lease.refreshKeepLater.spec`, `r` the lease's
+  `remainingTTL`). The tie's cap (`xTtlCap`, above) bounds `t` only; with `r` free, `lessorTimeMuT_renew`'s `ht0`/`ht`
+  cannot be met. `Checkpoint` writes any `rem`; a recovered record carries the backend's.
+- **Evidence (the discharge chain, read 2026-12-09, r34):**
+  - `Checkpoint`'s `rem = 0`: its only caller is `isApplyLessor`'s `Checkpoint` clause (`apply/Contracts.lean`, derived in
+    `apply/LessorDerive.lean`), which gains `⌜rem = W64 0⌝`; its only user `applierV3backend.LeaseCheckpoint` gains the
+    premise `∀ cm ∈ cms, cm.remainingTTL = W64 0` beside `cms.length ≤ 1`, carried by `apply.reqFacts`'s
+    `LeaseCheckpoint` case (`apply/Chain.lean`), which the auth applier forwards whole. No proof produces that case:
+    every dispatcher (`uberApplier.dispatch`, `DispatchKVL`, `DispatchAdmin`) refutes the `LeaseCheckpoint` arm by
+    its kind (`rqOk … .leaseCheckpoint = False`, `apply/Chain.lean`: the proposers never propose a checkpoint; the
+    deployment has no checkpointer). So the chain ends there: no `Link` hypothesis, no top-level premise.
+  - The recovered records' `rem = 0`: the server's images already give it. `imageLeasesAt_recs`
+    (`etcdserver/ImageLeases.lean`) and `imageLeasesOn_recs` (`RestartLeasesOn.lean`) state `∀ x ∈ recs, x.2.2 =
+    W64 0` (the image's lease bucket is `restLeasesWith`'s, each record `leaseEnc id (f id) 0`, `Grant`'s write):
+    `EtcdServer.applySnapshot` (`SnapApplyWalk`), `NewServer`/`NewServerR`/`NewServerRAt` (`NewServerRFacts`,
+    `LessorApplyReal`, `SnapRO`) pass it. mvccfull's `runner.open`/`runner.restore` read `leaseRecsOk`
+    (`examples/mvccfull/LogModel.lean`), which gains the conjunct (its writes are `Grant`'s, `leaseEnc id t 0`).
+    The dist member (`examples/etcd/dist/MemberLessor.lean`) goes through `NewServer`'s. (No `client/foreign`
+    caller of `Recover`/`NewLessor` exists.)
+  - Not false in the covered deployments: with checkpointing on, a persisted checkpoint writes `rem ≠ 0`; the
+    deployment class has no checkpointer and `rqOk` refuses the request kind.
+- **Change:** as above; the lessor's own writers keep `0`: `NewLease`/`Grant` write `0`, `Renew`'s clear is dead
+  (`0 < 0` false), `Recover`/`initAndRecover` write the record's.
+- **Callers:** none gains a premise of its proved spec beyond the applier's (`LeaseCheckpoint`, discharged as above).
+- **Decision:** taken (coordinator, r33: H4 needed, ledger first).

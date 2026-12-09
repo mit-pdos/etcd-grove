@@ -1268,6 +1268,13 @@ instance epochStartedIf_persistent (γt : LessorTimeNames) (ε : Nat) (R : Prop)
     Persistent (epochStartedIf (GF := GF) γt ε R) := by
   unfold epochStartedIf; infer_instance
 
+/-- (#90 r34, the coordinator's decision of r33) **Under S3, while primary, every live lease's TTL is in fix12's cap**
+`[0, 946080000]` (`MaxLeaseTTL`), over the tie's TTL map `T`: what `Renew`'s append reads (`lessorTimeMuT_ttl`).
+`Grant` keeps it (its cap check, `lessorMtTie`), `Promote` establishes it (`xClass`'s per-lease part). -/
+def xTtlCap (dc : GoChan) (M : GMap w64 Loc) (T : GMap w64 Int) : Prop :=
+  xS3 → dc ≠ chan.nil → ∀ (id : w64) (t : Int), (M.lookup id).isSome → T.lookup id = some t →
+    0 ≤ t ∧ t ≤ 946080000
+
 /-- (#90 r24 item 2 (b)) **`le.mu`'s share `q` of the epochs' starts, at the current epoch `ε`, with `P` if `ε` has a
 recorded start**: `epochEsMu γt q (ε + 1)` whose starts `Es` are named, so that a fact of `le.mu`'s (`P`: in
 `lessorTimeMuX`, `xWallOk` of its records) can be conditional on `ε`'s start. (#90 r28) With `epochStartedIf … R`: the
@@ -1300,7 +1307,8 @@ def lessorTimeMuX (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : Qp) (Z : w
     ([∗map] id ↦ γh ∈ H, xhistMu γt.xh
       (xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id)) id γh q) ∗
     ⌜∀ (id : w64) (v : w64 × w64), X.lookup id = some v → v ≠ xvForever → (H.lookup id).isSome⌝ ∗
-    ⌜xS3 → dc ≠ chan.nil → ∀ (id : w64) (v : w64 × w64), X.lookup id = some v → ¬ Z id → v ≠ xvForever⌝ ∗
+    ⌜(xS3 → dc ≠ chan.nil → ∀ (id : w64) (v : w64 × w64), X.lookup id = some v → ¬ Z id → v ≠ xvForever) ∧
+      xTtlCap dc M T⌝ ∗
     xTtlTie M T ∗
     globalAddr _root_.Perennial.time.startNano ↦□ s ∗ primTie γt ε dc q ∗
     dghostVar γt.fz (DFrac.own q.half) (none : Option w64) ∗
