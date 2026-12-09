@@ -336,6 +336,9 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+-- (P-C6) the data store's code side `dataCodeF` is stated over the file extension and the backend's assumptions
+variable [backend_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 -- `CompRN` (the stores' names) moved to `CompRealize.lean` (P-C2).
 
@@ -344,27 +347,55 @@ file rows: the image's KV, configuration and log facts at the writer's names; a 
 of `srvCrashImageRest` is written, `memBootR.law`'s output). -/
 abbrev ImgRowsK (GF : BundledGFunctors) := SrvRaft → ReqNames → w64 → GoString → DirImage → IProp GF
 
-/-- **The component custody at the stores' restart names `n`** (F-C1 (ii)'s `K`):
+/-- **The component custody at the stores' names `n`** (F-C1 (ii)'s `K`):
 - `dir` at `.crashed w`: the restart names, the vacancy, code's WAL witness at the restart's phase with code's
   `walFilesH` (M4-A, `walStoreR_alloc`), code's halves of the data store's two pins (M4-B, `dataBoot_born`), and the
-  member's image rows `rows`; at `.fresh`/`.stopped`: `False` (the restart custody only);
-- `boot`: the restart branch's contract `Bt` (persistent; `bootRestartK.law` says it holds);
-- `run`: the WAL handle shot (the analogue of `srvDirRun`'s phase `.restart true true`); `err`: nothing; keep mode on.
+  member's image rows `rows`;
+- (P-C6, 2026-12-09, proving-3's rulings 7561178370; shaped to `memBootFK.law` at ef884709ef, which it discharges row
+  for row, `memBootFK_compPK`) `dir` at `.fresh cs`, a start before the member's birth: the disk's leftovers
+  `compFirstRows n.a c.dd ∨ emp` (`compDiskF`'s last disjunct: the first start's exclusive area rows, or nothing; it
+  becomes `compFirstRows ∨ compLeftRows`, `wal.bootResLeftKA`'s three cases, once proving-3's at-rest crash edit lands,
+  ruling 3), raft's boot token at the contexts `cs` and the vacancy, the registry at `γ.reg`, empty, code's WAL witness at
+  the fresh phase `walRWF … w none` (`walBootF`'s client output; the store's fresh arm holds the WAL at rest and, ruling
+  1, the area's crash token, lent at `wal.Create`), the data store's code side at `first` (`dataCodeF c n.g`,
+  `dataBootF`'s client output), and the keep slot's writer `SW n.γs`. Raft's initial state and the snapshot map are not
+  here (ruling 2): they stay in `memberInvR`'s not-born arm, and `newRaftNode`'s step takes them through the invariant;
+- at `.stopped`: `False` (no run of the components keeps a stopped image);
+- `boot`: the restart branch's contract `Bt` at `.crashed` (persistent; `bootRestartK.law` says it holds), the first-start
+  branch's `BtF` at `.fresh` (P-C6; `bootFirstK.law`);
+- `run`: the WAL handle shot (the analogue of `srvDirRun`'s phase `.restart true true`); `err`: nothing; keep mode on
+  (the first start shoots the handle at `wal.Create`, as the restart does at `wal.Open`).
 (P-C2 rev. 2) raft's durable-state slot `CompP.srvK … n.γs`: `dir` holds code's writer at its "before `newRaftNode`" arm
 (`SW n.γs`), `run` the slot written at its "raft's durable keep" arm (`SW' n.γs`), as `srvMemberDir (.gen …)` writes
 `srvDurKeep` into `srvKeepAt`; both parameters until `NewServer`'s component case is proved (which discharges
-`compSrvCrash.law` there). -/
-def compK (n : CompRN GF) (rows : ImgRowsK GF)
+`compSrvCrash.law` there).
+(P-C6) **The data store's life-long names `c` are a parameter** (`compPK` passes the member's `N.c`): `dataCodeF` is at
+the `DataN`, which the per-generation names `CompRN` do not carry (`CompRealize.lean`'s, not ours; `CompP.dirC` takes the
+life-long `CompN` beside `n`, so the custody is built per `N`), and copying `c` into `CompRN` would put a life-long name
+in every generation's names. -/
+def compK (c : DataN) (n : CompRN GF) (rows : ImgRowsK GF)
     (Bt : IProp GF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
-      (w64 → List GoString) → DirImage → IProp GF) (SW SW' : GName → IProp GF) : CompCustody GF where
+      (w64 → List GoString) → DirImage → IProp GF)
+    (BtF : IProp GF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
+      (w64 → List GoString) → List (List w8) → IProp GF)
+    (SW SW' : GName → IProp GF) : CompCustody GF where
   dir γ ρ id dd ds := match ds with
     | .crashed w => iprop(⌜restartNames w.ρo ρ ∧ ¬ clusterNoSnap γ.cl⌝ ∗ (∃ x, nodeVacantA γ.cl id x) ∗
         Perennial.EtcdGrove.Robust.walRW n.γw n.γk n.γhw n.o ∗ walFilesH n.a ∗
         rows γ ρ id dd w ∗ SW n.γs)
-    | _ => iprop(False)
+    | .fresh cs =>
+        letI : MemStorReg GF := ⟨γ.reg⟩
+        iprop((compFirstRows n.a c.dd ∨ emp) ∗
+          nodeBoot γ.cl srvClusterN γ.vs cs id ∗ nodeVacant γ.cl id ∗
+          memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
+          (∃ w : WalAbs, Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw w none) ∗
+          Perennial.EtcdGrove.Robust.dataCodeF c n.g ∗
+          SW n.γs)
+    | .stopped _ => iprop(False)
   boot R cfg U γ id N dir ds := match ds with
     | .crashed w => Bt R cfg U γ id N dir w
-    | _ => iprop(False)
+    | .fresh cs => BtF R cfg U γ id N dir cs
+    | .stopped _ => iprop(False)
   run _ _ _ _ := iprop((∃ h : WalH GF, Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝) ∗ SW' n.γs)
   err := iprop(True)
   keeps := true
@@ -378,6 +409,17 @@ abbrev bootRestartK.law
       (w64 → List GoString) → DirImage → IProp GF) : Prop :=
   ∀ R cfg U γ id N dir w, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
     Bt R cfg U γ id N dir w
+
+/-- (P-C6) **`bootstrap`'s first-start branch over the stores holds** (hypothesis, `bootRestartK.law`'s twin): its
+contract `BtF` at every call shape and contexts `cs`, from the server package's initialization. `BtF` is the
+first-start branch's triple of `bootstrap cfg` over `compK`'s `.fresh` `dir` (`bootstrapBackend` fresh,
+`bootstrapCluster` new, `bootstrapNewWAL`'s `wal.Create` at the store's fresh arm); it stays a hypothesis until its
+CORE-style proof. -/
+abbrev bootFirstK.law
+    (BtF : IProp GF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
+      (w64 → List GoString) → List (List w8) → IProp GF) : Prop :=
+  ∀ R cfg U γ id N dir cs, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
+    BtF R cfg U γ id N dir cs
 
 end compK
 
@@ -399,16 +441,20 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
 
 /-- **The member's parameters with the custody `compK`** (`CompP.dirC` at some restart names `n`, at raft's names
-`ρ.rd.raft.raft`, member `id`'s data directory `dd`). -/
+`ρ.rd.raft.raft`, member `id`'s data directory `dd`; (P-C6) the data store's names `N.c`, the first-start branch's
+contract `BtF`). -/
 def compPK (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (id : w64)
     (dd : GoString) (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
+    (BtF : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
+      SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
     (srvK : GooseLocalGS etcdDistGF → CompN → GName → IProp etcdDistGF)
     (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF) : CompP etcdDistGF where
   cl := cl
   walA := walA
-  dirC L _ n ρ dsd := (compK (hG := ⟨G, atCtx L⟩) n (rows L) (Bt L) (SW L) (SW' L)).dir ρ.rd.raft.raft ρ id dd dsd
+  dirC L N n ρ dsd :=
+    (compK (hG := ⟨G, atCtx L⟩) N.c n (rows L) (Bt L) (BtF L) (SW L) (SW' L)).dir ρ.rd.raft.raft ρ id dd dsd
   srvK := srvK
 
 -- `newServerR_of_specCaseComp` (M4-C2): proved in `RestartGlue.lean`.
