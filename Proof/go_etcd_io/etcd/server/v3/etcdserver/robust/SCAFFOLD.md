@@ -180,9 +180,11 @@ after the rename's opening had returned the token, so R1's correction also moved
 
 `I_slot C cfg id KeepB KeepBc : MemberDiskI` from today's pieces:
 - `disk`: `.fresh` = `memberFirstL` less proto's rows (`slotDiskF`); `.image w` = `memberRestart` less proto's rows, at
-  the image's records `w.σ` and data `w.D` (`slotDiskI`: the restart's facts and `srvCrashImageAt`'s other rows);
+  the image's records `w.σ`, data `w.D` and raft state `w.S` (`slotDiskI`: the restart's facts and `srvCrashImageAt`'s
+  other rows, `slotImgRest` at `w.S`);
 - `proto`: `.fresh` = `raftState RaftState.init`, `nodeVacant`, the (empty) snapshot map, the (empty) registry at `γm`;
-  `.image _` = `nodeVacant` and the registry at `γm` (not `raftState`: R1);
+  `.image w` = `raftState w.S`, `nodeVacant` and the registry at `γm` (R1-slot ruling (a), real2; the snapshot map at an
+  image stays in the disk: R1-slot's remaining half below);
 - `keep`: the generation slot's booted arm (cluster's facts, `memberSlotIds`, `srvKeepInv` at a fresh registry, its
   crash token);
 - `code`: `specCase`'s rows at the generation's custody (`srvMemberDir (.gen …) … dsd`, `srvRaftLogInv`, `srvReqIds`,
@@ -195,6 +197,8 @@ Proved (no `sorry`, axioms `propext`/`choice`/`Quot.sound` only, over their hypo
 - (1) `I_slot_first` from `memberFirst_of_share.law`;
 - (3) `I_slot_crash` from `memberKeepS_of_srvKeepInv` and A's `hcrash` (`memberGen_crash.law` at `memberKeepS`);
 - (5) `I_slot_restCrash` from the same `hcrash` at `memberKeepS`'s pre-boot arm.
+(real2, 2026-12-09: re-proved after R1-slot (a) and R3; `etcdBootCOff_R` 107 axioms, no `sorryAx`; `etcdBootCOff_viaSlot`
+those and `sorryAx`.)
 `sorry` (statements over the hypotheses that discharge them, in their docstrings):
 - (2) `I_slot_boot`: `memberGen_boot_law_holds`, `srvKeepFirst_alloc`/`srvKeepRestart_alloc`, `srvCrashImage_splitK`,
   `idKeyFact_pfxOk`, the one-shots' allocation (today's `member_crash_boot` NewServer step, up to the slot's closing);
@@ -223,6 +227,18 @@ Findings:
   should be in proto). Same for the snapshot map at an image: it is inside `snapDirKeep` (a file-level invariant).
 - **R2 (the abstract image is not read off today's image).** `I_slot`'s disk at `.image w` is tied to `w.σ`, `w.D`; the
   WAL metadata `w.md` and received images `w.snaps` appear nowhere in `srvCrashImageAt` (`memberGen_slot` picks `[]`/`∅`).
+- **R1-slot, done (real2).** `DiskImage` (`Abs.lean`) gained `S : RaftState`; `absOf` takes it as an argument (no
+  component determines it; `absOf_fresh_of_noSave` for every `S`). `proto (.image w)` holds `raftState … w.S`,
+  `slotImgRest` is taken at `w.S`, `memberRestart_slot` picks `w.S` from `srvCrashImageAt`'s `∃ S`.
+  **Remaining half (the snapshot map at an image): not moved, STOP per the ruling's limit.** Its authority
+  `ghostMapAuth γd 1 E` (`E : GMap w64 Unit`, the type `slotProtoF`'s empty map has) is inside `snapDirBody`, inside
+  `snapDirInvK`'s invariant, which `snapDirKeep` (`rafthttp/Net.lean`, `@[no_expose]` bodies) owns, and A reaches all
+  three. Moving it to proto would take: `snapDirBody` holding half the authority (`ghostMapAuth γd ½ E`), the other half
+  outside the invariant (in the keep while running, in `srvCrashImageAt`'s snapshot row at rest), the receiver's
+  insert opening both (agreement then update), and `srvCrashImageAt`'s row carrying `E` so that `w.snaps`'s type would
+  be the map's `GMap w64 Unit` (today it is `GMap w64 backend.Data`: C2 decides whether it stays).
+- **R3, done (real2).** (2) `boot.law` takes `isPkgInit proto` (persistent, first premise); `member_crash_boot_R` gets it
+  by `iPkgInit` at the NewServer step. Was:
 - **R3 ((2) has no package-initialization premise).** Today's boot (`memberGen_boot.law`) takes `bootMarshal`, which
   needs `isPkgInit proto` (`bootMarshal_of_spec`); the generation has it at the NewServer step, but `boot.law` cannot
   name it. Fix: a persistent premise of `boot.law` (as `newServer.law`'s start facts), or the first start's

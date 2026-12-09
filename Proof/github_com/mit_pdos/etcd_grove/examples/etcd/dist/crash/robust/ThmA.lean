@@ -207,7 +207,9 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
           iunfold Robust.memberGenR at Hg
           icases Hg with ⟨-, %γm, %ds, Hd, Hp⟩
           icases (lc_split (n := 4) (m := 1)).1 $$ Hlc5 with ⟨Hlc4', Hl1'⟩
-          imod (hLaws.boot ⟨fl, lctx, nh, gs, th, cr⟩ γm ds) $$ Hd Hp Hlc4' Hnc with ⟨Hnc, Hcode, Hkeep⟩
+          ihave #Hpp : isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto $$ []
+          · iPkgInit
+          imod (hLaws.boot ⟨fl, lctx, nh, gs, th, cr⟩ γm ds) $$ Hpp Hd Hp Hlc4' Hnc with ⟨Hnc, Hcode, Hkeep⟩
           imod Hclose $$ [Hl1' Htkb Hkeep] with -
           · inext; iright; ileft
             iframe Hl1' Htkb
