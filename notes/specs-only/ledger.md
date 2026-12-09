@@ -29415,3 +29415,25 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   the first loop (the proof knows each `hasMono`), no floor otherwise: using it at the server needs (a)'s invariant.
 - **Axioms.** None.
 - **Decision.** Pending (coordinator-E). Nothing is built on the locality lemma.
+
+## 2026-12-09: `leasesByExpiry.Less.spec` answers over the leases' expiries, lent by the caller (lease-timing, #90, stage B step 4: §2.2's `Less` premise, r13 (e) (1))
+
+- **Spec.** `lease.leasesByExpiry.Less.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/leasesByExpiry__Less.lean`).
+- **Defect.** The post says nothing of the answer `r` (`sl ↦*{dq} ls ∗ levelTok leaseLvl`), so `Promote`'s sort cannot
+  take `sort.«Sort».gapLessSpec`'s `some g` arm (`notes/lease-stage-b.md` §2.2): `Less(i, j)`'s answer must order the
+  two leases' expiries up to the gap between its two clock readings (`less_keys`, `PromoteFloor.lean`).
+- **Evidence.** `leasesByExpiry.Less` is `le[i].Remaining() < le[j].Remaining()` (`lease.go`), evaluated left to right;
+  `Remaining.spec`'s `remainingAt` gives each result's exact value from its expiry, at a reading at least the bound
+  passed in, so the second call can be passed the first's reading.
+- **Change (before → after).** Pre `+ ([∗list] k ↦ x ∈ ls, expiryFrag x (oe k)) ∗ machineClockLb t` (any lent shares
+  of the leases' `expiry`, by index, `oe : Nat → Option (DFrac × Time)`; `oe := fun _ => none` lends nothing, the old
+  pre; and a bound `t` of the clock). Post `+ ([∗list] k ↦ x ∈ ls, expiryFrag x (oe k)) ∗ ∃ ea eb, ⌜∀ p, oe i = some
+  p → p.2 = ea⌝ ∗ ⌜∀ p, oe j = some p → p.2 = eb⌝ ∗ (⌜leasesNoExpiry⌝ ∨ ∃ sa sb u v da db, startNano ↦□ sa ∗ startNano
+  ↦□ sb ∗ machineClockLb v ∗ ⌜t ≤ u ≤ v ∧ r = decide (da < db) ∧ (xS3 → ea.hasMono → da = max (ea.ext' + sa − u)
+  MinInt64) ∧ (xS3 → eb.hasMono → db = max (eb.ext' + sb − v) MinInt64)⌝)` (each `Remaining()`'s `remainingAt`, the
+  second's bound the first's reading).
+- **Who loses what.** The caller gives a clock bound (`machineClockLb_min` gives one) and the list of lent shares
+  (`[∗list]` of `True` at `oe := fun _ => none`). The post is stronger. Callers: `sorter_byExpiry` (`SortByExpiry.lean`,
+  for `Leases` and `Promote`), and the new keyed sorter `sorter_byExpiryGap`.
+- **Axioms.** None. The spec's text changes, so the deep fingerprints that reach it move.
+- **Decision.** coordinator-E #84 7534433047 (r11 (a)) and the step-4 plan (r13 (e) (1)); this session's brief.

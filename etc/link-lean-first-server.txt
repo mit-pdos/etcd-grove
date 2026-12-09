@@ -206,7 +206,7 @@ lease_lessor__Leases: lease_lessor__unsafeLeases =EtcdGrove.sort.«Sort».wp_any
 # (prove-ps2-promote, 2026-11-21) Promote: a fresh demotec swapped into `demoteOuter`, every lease refreshed and
 # registered, and with `leaseRevokeRate` or more leases the sort of `leasesByExpiry` and `Remaining()` of each
 lease_promoteDelay:
-lease_lessor__Promote: lease_lessor__unsafeLeases =EtcdGrove.sort.«Sort».wp_anyLess lease_leasesByExpiry__Len lease_leasesByExpiry__Less lease_leasesByExpiry__Swap lease_Lease__Remaining lease_Lease__refresh lease_promoteDelay lease_addDurationSat lease_LeaseExpiredNotifier__RegisterOrUpdate lease_lessor__scheduleCheckpointIfNeeded
+lease_lessor__Promote: lease_lessor__unsafeLeases =EtcdGrove.sort.«Sort».wp_gapLess lease_leasesByExpiry__Len lease_leasesByExpiry__Less lease_leasesByExpiry__Swap lease_Lease__Remaining lease_Lease__refresh lease_promoteDelay lease_addDurationSat lease_LeaseExpiredNotifier__RegisterOrUpdate lease_lessor__scheduleCheckpointIfNeeded
 schema_bucket__ID:
 schema_bucket__Name:
 schema_bucket__IsSafeRangeBucket:

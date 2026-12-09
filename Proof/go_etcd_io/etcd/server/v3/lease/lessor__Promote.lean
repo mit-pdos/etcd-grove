@@ -69,7 +69,7 @@ theorem promote_swap (γd γt : GName) (dc c : GoChan) :
 
 theorem lease.lessor.Promote.wp_proof
     (hUL : lease.lessor.unsafeLeases.spec (GF := GF) (hG := hG))
-    (hSort : sort.«Sort».anyLessSpec (GF := GF) (hG := hG))
+    (hSort : sort.«Sort».gapLessSpec (GF := GF) (hG := hG))
     (hLen : lease.leasesByExpiry.Len.spec (GF := GF) (hG := hG))
     (hLess : lease.leasesByExpiry.Less.spec (GF := GF) (hG := hG))
     (hSwap : lease.leasesByExpiry.Swap.spec (GF := GF) (hG := hG))
@@ -254,7 +254,7 @@ theorem lease.lessor.Promote.wp_proof
     ihave #HobjsF : [∗list] p ∈ ls.map Prod.fst, isLeaseObj (GF := GF) γl p $$ [Hobjs]
     · rw [BigSepL.bigSepL_map]; iexact Hobjs
     ihave #Hsorter := lease.sorter_byExpiry hLen hLess hSwap γl sl ls Hb $$ [$Hpkg $HobjsF]
-    wp_apply (hSort (Loc × w64) _ (lease.sorterR sl ls) ls) $$ [Hsl Htt] as %ls' HR
+    wp_apply (hSort (Loc × w64) _ (lease.sorterR sl ls) ls none) $$ [Hsl Htt] as %ls' HR
     · iframe #
       unfold lease.sorterR
       iframe
