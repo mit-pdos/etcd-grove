@@ -76,11 +76,11 @@ it. Reading during or after mvcc's own `Close` is allowed (it touches no backend
 
 ## Fix
 
-Fixed on the goosed fork (2026-12-09), not yet upstream: upamanyus/etcd `0fc9cac3c`, branch
-`goose-lean-readclose/2026-12-09` on the pin `94728676f` (and `40f589921`, branch
+Fixed on the goosed fork (2026-12-09), not yet upstream: upamanyus/etcd `dd036f082`, branch
+`goose-lean-readclose/2026-12-09` on the pin `94728676f` (and `23ae37ac3`, branch
 `goose-lean-readclose-lease/2026-12-09`, the same commit on `e1c6e849a`). The server's store reads
 (`Range`, `RangeStream`'s chunks and count, the read-only `Txn`, `Compact`'s `ForceCommit`,
-`StorageVersion`, `Defragment`) run under `bemu` as readers and fail with `ErrStopped` once `Cleanup`
+`StorageVersion`, `Defragment`, `UpdateStorageVersion`) run under `bemu` as readers and fail with `ErrStopped` once `Cleanup`
 set `beClosed` and closed the backend under its write lock. The auth store's checks hold `beMu` as
 readers while they read the backend and fail with `ErrAuthStoreClosed` (mapped to `ErrGRPCStopped`)
 once `Close` set `closed`, which also covers the auth store's variant below. The reproduction is in

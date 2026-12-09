@@ -26821,7 +26821,7 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   - auth: `authStore.lockedReadTx`, `Close`, `isOpPermitted`, `IsAdminPermitted`, `CheckPassword`, and the new `unlockReadTx`.
   - v3rpc's error map.
 - **Defect (of the Go code, not a spec):** a read that starts after `Cleanup` closed the backend dereferences its nil read transaction. Today the proof avoids it by a census: every store reader token and auth reader comes back before `Cleanup` (the stop request returns the serving stocks' tokens after `GracefulStop`). Go does not guarantee that census: a removed member's self-stop, and `embed`'s fallback to `grpc.Server.Stop`. So the auth-on graceful stop (M6, #92) has no proof without a premise. The user decided (#84, 2026-12-09): fix it in the fork, no premise.
-- **Evidence:** `issues/etcd-read-after-backend-close-panic.md` (5 of 5 panics at `94728676f`). The fork fix is upamanyus/etcd `0fc9cac3c` (`40f589921` on lease-s4lease's `e1c6e849a`). The design is in `/shared/tmp/ps2/readclose/DESIGN.md`.
+- **Evidence:** `issues/etcd-read-after-backend-close-panic.md` (5 of 5 panics at `94728676f`). The fork fix is upamanyus/etcd `dd036f082` (`23ae37ac3` on lease-s4lease's `e1c6e849a`). The design is in `/shared/tmp/ps2/readclose/DESIGN.md`.
 - **Proposed changes (exact texts go in the pre-edit packet):**
   - **`bemuP`** (defs) gains `s.beClosed`: `↦{q} false` with the open share, `↦{q} true` with the live flag.
   - **The new `readBackend`:**
