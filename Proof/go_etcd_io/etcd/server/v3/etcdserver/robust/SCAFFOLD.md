@@ -130,9 +130,10 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   - **Movable:** `specR` is a corollary of `specCase (solo, stopped)`. `specC` has no user and can be deleted.
   - **`specCaseComp`** is not a corollary of `NewServer.spec`. Its route is a custody constructor
     (`SrvCustody.comp K`), so that it becomes `specCase (.comp K) ds`.
-  - **Needs a ruling before anyone touches it:** theorem A (`EtcdBootCOff` :91/:98) and `clusterStartDCC`
-    (`ClusterStartCC` :134/:139) name `NewServer.arm.law` (that is, `specCase`) at `.gen`. Retiring `.gen`, or
-    switching `hNSF`/`hNSC` to the component custody, changes theorem A's statement.
+  - **M5's crux (coordinator, 2026-12-09: not before M5).** Theorem A (`EtcdBootCOff` :91/:98) and `clusterStartDCC`
+    (`ClusterStartCC` :134/:139) name `NewServer.arm.law` (that is, `specCase`) at `.gen`. That custody retires, together
+    with `hNSF`/`hNSC`, in the M5 step "theorem A moves to A′ over `I_comp`", which E approved in principle at M0. Until
+    M5 nobody touches it.
 - **M5 item: `compSrvCrash.law` stays a hypothesis of `I_comp_laws`** until `specCaseComp (compK)` is proved (M5/F-C1;
   proving-2's P-C2 rev. 2).
 - **M5 item: the first `Save` establishes phaseOk's pending `D ≠ ∅`.** n2os's 2′, pending only. This is the
