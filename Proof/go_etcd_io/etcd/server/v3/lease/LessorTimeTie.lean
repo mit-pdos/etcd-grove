@@ -43,16 +43,8 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.lease
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 
-/-- **The expiry words `v` carry a monotonic reading**: the wall word's `hasMonotonic` flag (`Time.hasMono`). -/
-def xvMono (v : w64 × w64) : Prop := v.1 &&& W64 9223372036854775808 ≠ W64 0
-
-instance (v : w64 × w64) : Decidable (xvMono v) := by unfold xvMono; infer_instance
-
 theorem xvMono_xv (e : _root_.Perennial.time.Time) : xvMono (xv e) ↔ e.hasMono = true := by
   unfold xvMono xv _root_.Perennial.time.Time.hasMono; simp
-
-/-- The words of the zero time, `forever` (`IsZero`). -/
-def xvForever : w64 × w64 := xv (zero_val _root_.Perennial.time.Time)
 
 /-- `forever` has no monotonic reading. -/
 theorem xvMono_forever : ¬ xvMono xvForever := by
@@ -80,24 +72,6 @@ theorem after_forever_false (n e : _root_.Perennial.time.Time) (he : e.hasMono =
   refine ⟨by omega, fun h => ?_⟩
   rw [h] at hpos; omega
 
-/-- **The expiry tie at one live lease** (`notes/lease-stage-b.md` §1.2 [M3.3]): its expiry words `v` are
-`forever`; or they have no monotonic reading and the history `h`'s last entry is unreachable (`m ≥ 2^62`); or they
-have one, the lessor is primary (`pr`), and `h`'s last entry is of the current epoch `ε`, at the monotonic value
-`ext' + s` (`s` the `startNano`), with the lease's TTL `t`. (#90 r19, ruling Q1 of #84 7532176176) Under S3
-(`xS3`, the hypothesis `Remaining.spec` takes): without it the tie is vacuous, and a writer that cannot keep it
-splits on `xS3` classically (`lessorTimeMuT_update_noS3`). (#90 r24, note r23 (4) (a)) In the second arm, while
-primary the last entry is of the current epoch too (it was written by a primary `Grant`, `Promote` or `Renew` of `ε`):
-what `Renew`'s append in the freeze mode asks of a record without a monotonic reading. -/
-def xTie (s : Int) (ε : Nat) (pr : Prop) (t : Int) (v : w64 × w64) (h : List XEntry) : Prop :=
-  xS3 → v = xvForever ∨
-  (¬ xvMono v ∧ ∃ x, h.getLast? = some x ∧ 2 ^ 62 ≤ x.m ∧ (pr → x.ep = ε)) ∨
-  (xvMono v ∧ pr ∧ ∃ x, h.getLast? = some x ∧ x.ep = ε ∧ x.m = sint.Z v.2 + s ∧ x.t = t)
-
-/-- **The tie at a lease's record** `ov` (the expiry map's lookup: none for a lease not live); (#90 r11 item 2) and
-the history's epoch bound, its entries all of an epoch `≤ ε` (`epochBelow`), live or not. -/
-def xTieAt (s : Int) (ε : Nat) (pr : Prop) (t : Int) (ov : Option (w64 × w64)) (h : List XEntry) : Prop :=
-  (∀ v, ov = some v → xTie s ε pr t v h) ∧ epochBelow (ε + 1) h
-
 /-- **`Promote`'s loosened tie** (between its epoch bump and the lease's `.promote` entry): as `xTie`, the third
 arm's entry of an epoch `≤ ε` and the primacy dropped. -/
 def xTieLoose (s : Int) (ε : Nat) (t : Int) (v : w64 × w64) (h : List XEntry) : Prop :=
@@ -117,21 +91,6 @@ lease's TTL `t`. Anchoring at the larger of the two makes the entry grow over `y
 abbrev renewEntry (ε : Nat) (y : XEntry) (a : w64 × Nat) (m t : Int) : XEntry :=
   { ep := ε, kind := .renew, m := m, E := Clock.reachBound (keepAnchor y.a a m) m, a := keepAnchor y.a a m,
     t := t }
-
-/-- (#90 r24 item 2 (b)) **A record's wall is past Go's window**: its seconds since year 1 (the `ext` word of a time
-without a monotonic reading) at least `wallToInternal + 2^33` (Unix seconds `≥ 5907646592`, after 2157): what
-`addSec`'s strip leaves (`Lease.refresh.spec`'s r23 post, when the monotonic sum did not overflow). No time with a
-monotonic reading is `After` it (`after_wall_false`), so `Renew` never replaces it. -/
-def xWall (v : w64 × w64) : Prop := 59453308800 + 2 ^ 33 ≤ sint.Z v.2
-
-/-- (#90 r24 item 2 (b)) **Under S3, every record of the leases `Z` without a monotonic reading has its wall past Go's
-window** (`forever` aside). What `le.mu` keeps of a started epoch (`epochEsMuW`), and `Promote`'s appends of the
-leases done, under the class. -/
-def xWallOn (Z : w64 → Prop) (X : GMap w64 (w64 × w64)) : Prop :=
-  xS3 → ∀ (id : w64) (v : w64 × w64), X.lookup id = some v → Z id → v ≠ xvForever → ¬ xvMono v → xWall v
-
-/-- `xWallOn` for every lease. -/
-abbrev xWallOk (X : GMap w64 (w64 × w64)) : Prop := xWallOn (fun _ => True) X
 
 end defs
 
@@ -406,12 +365,6 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
-/-- **The primacy tie** (`notes/lease-stage-b.md` §1.2 [M3.1]): while the lessor is primary (`demotec ≠ nil`)
-`le.mu` owns the epoch `ε`'s primacy element (its share `q`), so `epochEnded γl ε` is refuted under the write lock;
-once it is not, `ε` has ended. -/
-def primTie (γt : LessorTimeNames) (ε : Nat) (dc : GoChan) (q : Qp) : IProp GF :=
-  if dc = chan.nil then iprop(ε ↪[γt.ee]□ ()) else iprop(ε ↪[γt.ee]{#q} ())
-
 theorem primTie_nil_intro (γt : LessorTimeNames) (ε : Nat) (q : Qp) :
     (ε ↪[γt.ee]□ () : IProp GF) ⊢ primTie γt ε chan.nil q := by
   unfold primTie; rw [if_pos rfl]
@@ -429,15 +382,6 @@ theorem primTie_end (γt : LessorTimeNames) (ε : Nat) (dc : GoChan) :
   · iintro H
     imod (ghostMapElem_persist (GF := GF) ε γt.ee (DFrac.own 1) ()) $$ H with #H
     imodintro; iexact H
-
-/-- One live lease's TTL in `T`: its `l.ttl` (persistent). -/
-def xTtlAt (T : GMap w64 Int) (id : w64) (l : Loc) : IProp GF :=
-  iprop(∃ tw : w64, lsF go!"ttl" l ↦□ tw ∗ ⌜T.lookup id = some (sint.Z tw)⌝)
-
-/-- **The leases' TTLs** `T`: each live lease's is its `l.ttl` (`leaseMeta`'s, persistent), what the tie's entries'
-`t` is (`Renew`'s floor: the renewed entry has the TTL of the entry before it). -/
-def xTtlTie (M : GMap w64 Loc) (T : GMap w64 Int) : IProp GF :=
-  iprop([∗map] id ↦ l ∈ M, xTtlAt (GF := GF) T id l)
 
 theorem xTtlTie_lookup (M : GMap w64 Loc) (T : GMap w64 Int) (id : w64) (l : Loc) (tw : w64)
     (hM : M.lookup id = some l) :
@@ -478,26 +422,6 @@ theorem xTtlTie_insert (M : GMap w64 Loc) (T : GMap w64 Int) (id : w64) (l : Loc
   iintro ⟨%tw', #H1, %HT1⟩
   iexists tw'; iframe H1; ipureintro; rw [GMap.lookup_insert_ne _ _ hne]; exact HT1
 
-/-- (#90 r28, gap (b) option (ii)) **If `R`, the epoch `ε` has a recorded start** (persistent): its start's element
-`ε ↪[γt.es]□ S`. In `lessorTimeMuX` at `R := xS3 ∧ dc ≠ nil`: under S3, while primary, the current epoch is
-started (`Promote` records its start under S3 always, proving its class itself), which `Expired`'s seal of a
-`.promote` entry asks (`lessorTimeInv`'s r26 conjunct). -/
-def epochStartedIf (γt : LessorTimeNames) (ε : Nat) (R : Prop) : IProp GF :=
-  iprop(⌜¬ R⌝ ∨ ∃ S : Rat × Int × Int, ε ↪[γt.es]□ S)
-
-instance epochStartedIf_persistent (γt : LessorTimeNames) (ε : Nat) (R : Prop) :
-    Persistent (epochStartedIf (GF := GF) γt ε R) := by
-  unfold epochStartedIf; infer_instance
-
-/-- (#90 r24 item 2 (b)) **`le.mu`'s share `q` of the epochs' starts, at the current epoch `ε`, with `P` if `ε` has a
-recorded start**: `epochEsMu γt q (ε + 1)` whose starts `Es` are named, so that a fact of `le.mu`'s (`P`: in
-`lessorTimeMuX`, `xWallOk` of its records) can be conditional on `ε`'s start. (#90 r28) With `epochStartedIf … R`: the
-start is recorded if `R`. -/
-def epochEsMuW (γt : LessorTimeNames) (q : Qp) (ε : Nat) (P R : Prop) : IProp GF :=
-  iprop(∃ Es : GMap Nat (Rat × Int × Int), ghostMapAuth γt.es q.half Es ∗
-    ⌜∀ (k : Nat) (S : Rat × Int × Int), Es.lookup k = some S → k < ε + 1⌝ ∗
-    ⌜∀ S : Rat × Int × Int, Es.lookup ε = some S → P⌝ ∗ epochEeMu γt q (ε + 1) ∗ epochStartedIf γt ε R)
-
 theorem epochEsMuW_mono {R : Prop} (γt : LessorTimeNames) (q : Qp) (ε : Nat) (P P' : Prop) (h : P → P') :
     epochEsMuW (GF := GF) γt q ε P R ⊢ epochEsMuW γt q ε P' R := by
   unfold epochEsMuW
@@ -518,70 +442,6 @@ theorem epochEsMuW_weakR {P : Prop} (γt : LessorTimeNames) (q : Qp) (ε : Nat) 
   · ileft; ipureintro; exact fun hR' => Hn (h hR')
   · iright; iexact Hst
 
-instance epochEsMuW_fractional (γt : LessorTimeNames) (ε : Nat) (P R : Prop) :
-    Fractional (fun q => epochEsMuW (GF := GF) γt q ε P R) where
-  fractional q1 q2 := by
-    unfold epochEsMuW
-    have hs := fun (Es : GMap Nat (Rat × Int × Int)) =>
-      (ghostMapAuth_fractional (GF := GF) γt.es Es).fractional q1.half q2.half
-    have he := (epochEeMu_fractional (GF := GF) γt (ε + 1)).fractional q1 q2
-    refine ⟨?_, ?_⟩
-    · iintro ⟨%Es, Ha, %HEs, %HP, He, #Hst⟩
-      rw [Qp_half_add]
-      icases (hs Es).1 $$ Ha with ⟨Ha1, Ha2⟩
-      icases he.1 $$ He with ⟨He1, He2⟩
-      isplitl [Ha1 He1]
-      · iexists Es; iframe Ha1 He1 Hst; ipureintro; exact ⟨HEs, HP⟩
-      · iexists Es; iframe Ha2 He2 Hst; ipureintro; exact ⟨HEs, HP⟩
-    · iintro ⟨⟨%Es, Ha1, %HEs, %HP, He1, #Hst⟩, ⟨%Es', Ha2, -, -, He2, -⟩⟩
-      icases ghostMapAuth_agree_k γt.es q1.half q2.half Es Es' $$ [$Ha1 $Ha2] with ⟨%E, Ha1, Ha2⟩
-      subst E
-      iexists Es
-      rw [Qp_half_add]
-      isplitl [Ha1 Ha2]
-      · iapply (hs Es).2; iframe
-      isplitr
-      · ipureintro; exact HEs
-      isplitr
-      · ipureintro; exact HP
-      isplitl [He1 He2]
-      · iapply he.2; iframe
-      iexact Hst
-
-/-- **`le.mu`'s share `q` of the lessor's time ghost, with the ties, the leases `Z` exempt from the primacy
-conjunct** (#90 r20; `notes/lease-stage-b.md` §1.2): as `lessorTimeMu`, and every history's property is the expiry
-tie at the lease's record (`xTieAt`, at `startNano` `s`, the epoch `ε`, the primacy `dc ≠ nil` and the lease's TTL in
-`T`), every live lease whose expiry is not `forever` has a history, **under S3, while primary, no live lease outside
-`Z` has the expiry `forever`** (what `Renew` reads: a `forever` record it would replace has no entry of the epoch),
-the live leases' TTLs (`xTtlTie`), and the primacy tie. `Z` is the loose share's (`Demote`'s loop, which writes
-`forever` lease by lease before it leaves the primary state, and `Promote`'s, which enters it with every record
-`forever` and refreshes them one by one); `lessorTimeMuT` is `Z` empty. (#90 r24 item 2 (b)) **If the current epoch
-has a recorded start, every record without a monotonic reading has its wall past Go's window** under S3
-(`epochEsMuW … (xWallOk X)`): `Promote`'s end records the start only under its class, which gives it
-(`lessorTimeMuP_finish`); `Grant` and `Renew` keep it for TTLs in fix12's cap; `Renew` reads it (its `hv`). (#90 r28)
-**Under S3, while primary, the current epoch is started** (`epochStartedIf`, inside `epochEsMuW`): `Promote`
-proves its class under S3 itself (`lessorTimeMuP_finish`'s `xS3 → C`); `Expired`'s seal mint reads it. -/
-def lessorTimeMuX (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : Qp) (Z : w64 → Prop) : IProp GF :=
-  iprop(∃ (γt : LessorTimeNames) (ε : Nat) (X : GMap w64 (w64 × w64)) (H : GMap w64 GName) (s : w64)
-      (T : GMap w64 Int),
-    lessorPinT γl γt ∗
-    monoNatAuthOwn γt.ep q.half ε ∗ ghostMapAuth γt.xe q X ∗
-    ⌜∀ id : w64, (X.lookup id).isSome = (M.lookup id).isSome⌝ ∗
-    ghostMapAuth γt.xh q.half H ∗
-    ([∗map] id ↦ γh ∈ H, xhistMu γt.xh
-      (xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id)) id γh q) ∗
-    ⌜∀ (id : w64) (v : w64 × w64), X.lookup id = some v → v ≠ xvForever → (H.lookup id).isSome⌝ ∗
-    ⌜xS3 → dc ≠ chan.nil → ∀ (id : w64) (v : w64 × w64), X.lookup id = some v → ¬ Z id → v ≠ xvForever⌝ ∗
-    xTtlTie M T ∗
-    globalAddr _root_.Perennial.time.startNano ↦□ s ∗ primTie γt ε dc q ∗
-    dghostVar γt.fz (DFrac.own q.half) (none : Option w64) ∗
-      epochEsMuW γt q ε (xWallOk X) (xS3 ∧ dc ≠ chan.nil))
-
-/-- **`le.mu`'s share `q` of the lessor's time ghost, with the ties** (`lessorTimeMuX`, no lease exempt). To replace
-`lessorTimeMu` in `lessorMu` once every writer keeps it (`notes/STATUS.md`). -/
-def lessorTimeMuT (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : Qp) : IProp GF :=
-  lessorTimeMuX γl M dc q (fun _ => False)
-
 /-- **`le.mu`'s whole time share, the lease `id` frozen** (`Renew`, from before its re-check to its append): as
 `lessorTimeMuT … 1`, its half of the freeze at `some id` (the time invariant keeps `id`'s current segment unsealed,
 `fzOk`). -/
@@ -600,146 +460,6 @@ def lessorTimeMuF (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : w64) : IP
     globalAddr _root_.Perennial.time.startNano ↦□ s ∗ primTie γt ε dc 1 ∗
     dghostVar γt.fz (DFrac.own (1 : Qp).half) (some id) ∗
       epochEsMuW γt 1 ε (xWallOk X) (xS3 ∧ dc ≠ chan.nil))
-
-/-! ### `lessorTimeMuT` is fractional (the swap into `lessorMu`, whose `lessorExtra` splits under the read lock) -/
-
-instance xTtlTie_persistent (M : GMap w64 Loc) (T : GMap w64 Int) : Persistent (xTtlTie (GF := GF) M T) := by
-  unfold xTtlTie xTtlAt; infer_instance
-
-/-- Two TTL maps of the same live leases agree on them (their `l.ttl`s, `↦□`). -/
-theorem xTtlTie_agree (T1 T2 : GMap w64 Int) (M : GMap w64 Loc) :
-    xTtlTie (GF := GF) M T1 ∗ xTtlTie M T2 ⊢
-      ⌜∀ id : w64, (M.lookup id).isSome → T1.lookup id = T2.lookup id⌝ := by
-  induction M using GMap.map_ind with
-  | h0 =>
-    iintro -
-    ipureintro; intro id h; simp at h
-  | hins k v m hk ih =>
-    unfold xTtlTie at ih ⊢
-    iintro ⟨H1, H2⟩
-    icases (BigSepM.bigSepM_insert (Φ := fun i l => xTtlAt (GF := GF) T1 i l) hk).1 $$ H1 with ⟨Ha1, H1⟩
-    icases (BigSepM.bigSepM_insert (Φ := fun i l => xTtlAt (GF := GF) T2 i l) hk).1 $$ H2 with ⟨Ha2, H2⟩
-    iunfold xTtlAt at Ha1 Ha2
-    icases Ha1 with ⟨%t1, #Ht1, %HT1⟩
-    icases Ha2 with ⟨%t2, #Ht2, %HT2⟩
-    icombine Ht1 Ht2 gives %E
-    subst E
-    ihave %Hr := ih $$ [$H1 $H2]
-    ipureintro
-    intro id hid
-    by_cases hki : k = id
-    · subst hki; rw [HT1, HT2]
-    · rw [GMap.lookup_insert_ne _ _ hki] at hid; exact Hr id hid
-
-/-- The primacy tie splits: the epoch's primacy element (`q`), or its persisted form. -/
-instance primTie_fractional (γt : LessorTimeNames) (ε : Nat) (dc : GoChan) :
-    Fractional (fun q => primTie (GF := GF) γt ε dc q) where
-  fractional q1 q2 := by
-    unfold primTie
-    by_cases hdc : dc = chan.nil
-    · simp only [if_pos hdc]
-      refine ⟨?_, ?_⟩
-      · iintro #H
-        isplitl []
-        · iexact H
-        · iexact H
-      · iintro ⟨#H, -⟩
-        iexact H
-    · simp only [if_neg hdc]
-      exact (ghostMapElem_fractional (GF := GF) ε γt.ee ()).fractional q1 q2
-
-/-- **`le.mu`'s time share with the ties splits** (what `lessorExtra`'s splitting under the read lock needs once
-`lessorTimeMuT` replaces `lessorTimeMu` in it): as `lessorTimeMu`'s, the epoch, the expiry map's and the histories'
-authorities at agreeing values, the primacy element and the freeze's half; `startNano`'s value agrees (`↦□`); the
-TTL maps agree on the live leases (`xTtlTie_agree`), the only ones whose tie reads them (a lease not live has no
-record). -/
-instance lessorTimeMuX_fractional (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (Z : w64 → Prop) :
-    Fractional (fun q => lessorTimeMuX (GF := GF) γl M dc q Z) where
-  fractional q1 q2 := by
-    unfold lessorTimeMuX
-    have hf := fun (γ : GName) (n : Nat) =>
-      (monoNatAuthOwn_fractional (GF := GF) γ n).fractional q1.half q2.half
-    have hx := fun (γ : GName) (X : GMap w64 (w64 × w64)) =>
-      (ghostMapAuth_fractional (GF := GF) γ X).fractional q1 q2
-    have hh := fun (γ : GName) (H : GMap w64 GName) =>
-      (ghostMapAuth_fractional (GF := GF) γ H).fractional q1.half q2.half
-    have hm := fun (γx : GName) (H : GMap w64 GName) (Φ : w64 → List XEntry → Prop) =>
-      (fractional_bigSepM (PROP := IProp GF) (m := H)
-        (Ψ := fun id γh q => xhistMu (GF := GF) γx (Φ id) id γh q)).fractional q1 q2
-    have hp := fun (γt : LessorTimeNames) (ε : Nat) =>
-      (primTie_fractional (GF := GF) γt ε dc).fractional q1 q2
-    have hz := fun (γ : GName) =>
-      (dghostVar_fractional (GF := GF) γ (none : Option w64)).fractional q1.half q2.half
-    have he := fun (γt : LessorTimeNames) (ε : Nat) (P R : Prop) =>
-      (epochEsMuW_fractional (GF := GF) γt ε P R).fractional q1 q2
-    refine ⟨?_, ?_⟩
-    · iintro ⟨%γt, %ε, %X, %H, %s, %T, #Hp, Ha, HX, %HXM, Hxh, Hhs, %HXH, %HPF, #HT, #Hs, Hpt, Hfz, Hes⟩
-      rw [Qp_half_add]
-      icases (hf γt.ep ε).1 $$ Ha with ⟨Ha1, Ha2⟩
-      icases (hx γt.xe X).1 $$ HX with ⟨HX1, HX2⟩
-      icases (hh γt.xh H).1 $$ Hxh with ⟨Hxh1, Hxh2⟩
-      icases (hm γt.xh H (fun i => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup i).getD 0) (X.lookup i))).1
-        $$ Hhs with ⟨Hhs1, Hhs2⟩
-      icases (hp γt ε).1 $$ Hpt with ⟨Hpt1, Hpt2⟩
-      icases (hz γt.fz).1 $$ Hfz with ⟨Hfz1, Hfz2⟩
-      icases (he γt ε (xWallOk X) (xS3 ∧ dc ≠ chan.nil)).1 $$ Hes with ⟨Hes1, Hes2⟩
-      isplitl [Ha1 HX1 Hxh1 Hhs1 Hpt1 Hfz1 Hes1]
-      · iexists γt, ε, X, H, s, T
-        iframe Hp Ha1 HX1 Hxh1 Hhs1 HT Hs Hpt1 Hfz1 Hes1
-        ipureintro; exact ⟨HXM, HXH, HPF⟩
-      · iexists γt, ε, X, H, s, T
-        iframe Hp Ha2 HX2 Hxh2 Hhs2 HT Hs Hpt2 Hfz2 Hes2
-        ipureintro; exact ⟨HXM, HXH, HPF⟩
-    · iintro ⟨⟨%γt, %ε, %X, %H, %s, %T, #Hp, Ha1, HX1, %HXM, Hxh1, Hhs1, %HXH, %HPF, #HT, #Hs, Hpt1, Hfz1, Hes1⟩,
-        ⟨%γt', %ε', %X', %H', %s', %T', #Hp', Ha2, HX2, -, Hxh2, Hhs2, -, -, #HT', #Hs', Hpt2, Hfz2, Hes2⟩⟩
-      ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
-      subst E
-      ihave %E2 := monoNatAuthOwn_agree γt.ep q1.half q2.half ε ε' $$ Ha1 Ha2
-      obtain ⟨-, rfl⟩ := E2
-      icases ghostMapAuth_agree_k γt.xe q1 q2 X X' $$ [$HX1 $HX2] with ⟨%E3, HX1, HX2⟩
-      subst E3
-      icases ghostMapAuth_agree_k γt.xh q1.half q2.half H H' $$ [$Hxh1 $Hxh2] with ⟨%E4, Hxh1, Hxh2⟩
-      subst E4
-      icombine Hs Hs' gives %E5
-      subst E5
-      ihave %HTT := xTtlTie_agree T T' M $$ [$HT $HT']
-      ihave Hhs2 := xhists_mono (GF := GF) γt.xh H
-        (fun k => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T'.lookup k).getD 0) (X.lookup k))
-        (fun k => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup k).getD 0) (X.lookup k)) q2 ?_ $$ Hhs2
-      · intro k l hk
-        refine ⟨fun v hv => ?_, hk.2⟩
-        have hMk : (M.lookup k).isSome := by rw [← HXM k, hv]; rfl
-        rw [HTT k hMk]; exact hk.1 v hv
-      iexists γt, ε, X, H, s, T
-      iframe Hp HT Hs
-      isplitl [Ha1 Ha2]
-      · rw [Qp_half_add]
-        iapply (hf γt.ep ε).2; iframe
-      isplitl [HX1 HX2]
-      · iapply (hx γt.xe X).2; iframe
-      isplitr
-      · ipureintro; exact HXM
-      isplitl [Hxh1 Hxh2]
-      · rw [Qp_half_add]
-        iapply (hh γt.xh H).2; iframe
-      isplitl [Hhs1 Hhs2]
-      · iapply (hm γt.xh H
-          (fun i => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup i).getD 0) (X.lookup i))).2
-        iframe
-      isplitr
-      · ipureintro; exact HXH
-      isplitr
-      · ipureintro; exact HPF
-      isplitl [Hpt1 Hpt2]
-      · iapply (hp γt ε).2; iframe
-      isplitl [Hfz1 Hfz2]
-      · rw [Qp_half_add]
-        iapply (hz γt.fz).2; iframe
-      iapply (he γt ε (xWallOk X) (xS3 ∧ dc ≠ chan.nil)).2; iframe
-
-instance lessorTimeMuT_fractional (γl : GName) (M : GMap w64 Loc) (dc : GoChan) :
-    Fractional (fun q => lessorTimeMuT (GF := GF) γl M dc q) :=
-  lessorTimeMuX_fractional γl M dc (fun _ => False)
 
 /-- **The loose share from the tight one**: any leases exempt. -/
 theorem lessorTimeMuT_loose (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : Qp) (Z : w64 → Prop) :

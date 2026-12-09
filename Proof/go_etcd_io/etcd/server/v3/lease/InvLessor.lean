@@ -32,6 +32,7 @@ public import Spec.go_uber_org.zap.Defs
 public import GooseLang.Ext.Clock.RealTime
 public import Perennial.Ghost.MonoNat
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTime
+public import GooseLang.Ext.Clock.EnvAssumption
 
 @[expose] public section
 
@@ -1174,6 +1175,145 @@ instance lessorRdInv_persistent (γl : GName) : Persistent (lessorRdInv (GF := G
 
 end defs
 
+/-! ### The expiry tie's definitions (moved from `LessorTimeTie.lean` and `LeaseRealTime.lean` with the swap,
+#90 r31: `lessorExtra` names `lessorTimeMuT`) -/
+
+section tieDefs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+
+/-- **S3, the clock's step restriction, as one proposition** (lease timing stage B, r7; coordinator-E #84
+7532176176 Q1): every reading of the program's clock satisfies `Clock.ReadingCond` (`ClockStepSat`), stated
+without the clock's instances in scope, for every semantics of the clock the program has (`HasExt` pins it,
+`HasExt.sem_eq`: at the instances in scope it is `ClockStepSat ReadingCond`, `xS3_iff`). The one hypothesis
+`Remaining`'s and `expired`'s posts (`remainingOf`, `remainingAt`) and the expiry tie are conditional on. -/
+def xS3 : Prop :=
+  ∀ (S : ExtSemantics clockExt) [ClockSemOk] [HasExt clockExt], ClockStepSat Clock.ReadingCond
+
+/-- **The expiry words `v` carry a monotonic reading**: the wall word's `hasMonotonic` flag (`Time.hasMono`). -/
+def xvMono (v : w64 × w64) : Prop := v.1 &&& W64 9223372036854775808 ≠ W64 0
+
+instance (v : w64 × w64) : Decidable (xvMono v) := by unfold xvMono; infer_instance
+
+/-- The words of the zero time, `forever` (`IsZero`). -/
+def xvForever : w64 × w64 := xv (zero_val _root_.Perennial.time.Time)
+
+/-- **The expiry tie at one live lease** (`notes/lease-stage-b.md` §1.2 [M3.3]): its expiry words `v` are
+`forever`; or they have no monotonic reading and the history `h`'s last entry is unreachable (`m ≥ 2^62`); or they
+have one, the lessor is primary (`pr`), and `h`'s last entry is of the current epoch `ε`, at the monotonic value
+`ext' + s` (`s` the `startNano`), with the lease's TTL `t`. (#90 r19, ruling Q1 of #84 7532176176) Under S3
+(`xS3`, the hypothesis `Remaining.spec` takes): without it the tie is vacuous, and a writer that cannot keep it
+splits on `xS3` classically (`lessorTimeMuT_update_noS3`). (#90 r24, note r23 (4) (a)) In the second arm, while
+primary the last entry is of the current epoch too (it was written by a primary `Grant`, `Promote` or `Renew` of `ε`):
+what `Renew`'s append in the freeze mode asks of a record without a monotonic reading. -/
+def xTie (s : Int) (ε : Nat) (pr : Prop) (t : Int) (v : w64 × w64) (h : List XEntry) : Prop :=
+  xS3 → v = xvForever ∨
+  (¬ xvMono v ∧ ∃ x, h.getLast? = some x ∧ 2 ^ 62 ≤ x.m ∧ (pr → x.ep = ε)) ∨
+  (xvMono v ∧ pr ∧ ∃ x, h.getLast? = some x ∧ x.ep = ε ∧ x.m = sint.Z v.2 + s ∧ x.t = t)
+
+/-- **The tie at a lease's record** `ov` (the expiry map's lookup: none for a lease not live); (#90 r11 item 2) and
+the history's epoch bound, its entries all of an epoch `≤ ε` (`epochBelow`), live or not. -/
+def xTieAt (s : Int) (ε : Nat) (pr : Prop) (t : Int) (ov : Option (w64 × w64)) (h : List XEntry) : Prop :=
+  (∀ v, ov = some v → xTie s ε pr t v h) ∧ epochBelow (ε + 1) h
+
+/-- (#90 r24 item 2 (b)) **A record's wall is past Go's window**: its seconds since year 1 (the `ext` word of a time
+without a monotonic reading) at least `wallToInternal + 2^33` (Unix seconds `≥ 5907646592`, after 2157): what
+`addSec`'s strip leaves (`Lease.refresh.spec`'s r23 post, when the monotonic sum did not overflow). No time with a
+monotonic reading is `After` it (`after_wall_false`), so `Renew` never replaces it. -/
+def xWall (v : w64 × w64) : Prop := 59453308800 + 2 ^ 33 ≤ sint.Z v.2
+
+/-- (#90 r24 item 2 (b)) **Under S3, every record of the leases `Z` without a monotonic reading has its wall past Go's
+window** (`forever` aside). What `le.mu` keeps of a started epoch (`epochEsMuW`), and `Promote`'s appends of the
+leases done, under the class. -/
+def xWallOn (Z : w64 → Prop) (X : GMap w64 (w64 × w64)) : Prop :=
+  xS3 → ∀ (id : w64) (v : w64 × w64), X.lookup id = some v → Z id → v ≠ xvForever → ¬ xvMono v → xWall v
+
+/-- `xWallOn` for every lease. -/
+abbrev xWallOk (X : GMap w64 (w64 × w64)) : Prop := xWallOn (fun _ => True) X
+
+end tieDefs
+
+section tieIris
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
+
+/-- **The primacy tie** (`notes/lease-stage-b.md` §1.2 [M3.1]): while the lessor is primary (`demotec ≠ nil`)
+`le.mu` owns the epoch `ε`'s primacy element (its share `q`), so `epochEnded γl ε` is refuted under the write lock;
+once it is not, `ε` has ended. -/
+def primTie (γt : LessorTimeNames) (ε : Nat) (dc : GoChan) (q : Qp) : IProp GF :=
+  if dc = chan.nil then iprop(ε ↪[γt.ee]□ ()) else iprop(ε ↪[γt.ee]{#q} ())
+
+/-- One live lease's TTL in `T`: its `l.ttl` (persistent). -/
+def xTtlAt (T : GMap w64 Int) (id : w64) (l : Loc) : IProp GF :=
+  iprop(∃ tw : w64, lsF go!"ttl" l ↦□ tw ∗ ⌜T.lookup id = some (sint.Z tw)⌝)
+
+/-- **The leases' TTLs** `T`: each live lease's is its `l.ttl` (`leaseMeta`'s, persistent), what the tie's entries'
+`t` is (`Renew`'s floor: the renewed entry has the TTL of the entry before it). -/
+def xTtlTie (M : GMap w64 Loc) (T : GMap w64 Int) : IProp GF :=
+  iprop([∗map] id ↦ l ∈ M, xTtlAt (GF := GF) T id l)
+
+instance xTtlTie_persistent (M : GMap w64 Loc) (T : GMap w64 Int) : Persistent (xTtlTie (GF := GF) M T) := by
+  unfold xTtlTie xTtlAt; infer_instance
+
+/-- (#90 r28, gap (b) option (ii)) **If `R`, the epoch `ε` has a recorded start** (persistent): its start's element
+`ε ↪[γt.es]□ S`. In `lessorTimeMuX` at `R := xS3 ∧ dc ≠ nil`: under S3, while primary, the current epoch is
+started (`Promote` records its start under S3 always, proving its class itself), which `Expired`'s seal of a
+`.promote` entry asks (`lessorTimeInv`'s r26 conjunct). -/
+def epochStartedIf (γt : LessorTimeNames) (ε : Nat) (R : Prop) : IProp GF :=
+  iprop(⌜¬ R⌝ ∨ ∃ S : Rat × Int × Int, ε ↪[γt.es]□ S)
+
+instance epochStartedIf_persistent (γt : LessorTimeNames) (ε : Nat) (R : Prop) :
+    Persistent (epochStartedIf (GF := GF) γt ε R) := by
+  unfold epochStartedIf; infer_instance
+
+/-- (#90 r24 item 2 (b)) **`le.mu`'s share `q` of the epochs' starts, at the current epoch `ε`, with `P` if `ε` has a
+recorded start**: `epochEsMu γt q (ε + 1)` whose starts `Es` are named, so that a fact of `le.mu`'s (`P`: in
+`lessorTimeMuX`, `xWallOk` of its records) can be conditional on `ε`'s start. (#90 r28) With `epochStartedIf … R`: the
+start is recorded if `R`. -/
+def epochEsMuW (γt : LessorTimeNames) (q : Qp) (ε : Nat) (P R : Prop) : IProp GF :=
+  iprop(∃ Es : GMap Nat (Rat × Int × Int), ghostMapAuth γt.es q.half Es ∗
+    ⌜∀ (k : Nat) (S : Rat × Int × Int), Es.lookup k = some S → k < ε + 1⌝ ∗
+    ⌜∀ S : Rat × Int × Int, Es.lookup ε = some S → P⌝ ∗ epochEeMu γt q (ε + 1) ∗ epochStartedIf γt ε R)
+
+/-- **`le.mu`'s share `q` of the lessor's time ghost, with the ties, the leases `Z` exempt from the primacy
+conjunct** (#90 r20; `notes/lease-stage-b.md` §1.2): as `lessorTimeMu`, and every history's property is the expiry
+tie at the lease's record (`xTieAt`, at `startNano` `s`, the epoch `ε`, the primacy `dc ≠ nil` and the lease's TTL in
+`T`), every live lease whose expiry is not `forever` has a history, **under S3, while primary, no live lease outside
+`Z` has the expiry `forever`** (what `Renew` reads: a `forever` record it would replace has no entry of the epoch),
+the live leases' TTLs (`xTtlTie`), and the primacy tie. `Z` is the loose share's (`Demote`'s loop, which writes
+`forever` lease by lease before it leaves the primary state, and `Promote`'s, which enters it with every record
+`forever` and refreshes them one by one); `lessorTimeMuT` is `Z` empty. (#90 r24 item 2 (b)) **If the current epoch
+has a recorded start, every record without a monotonic reading has its wall past Go's window** under S3
+(`epochEsMuW … (xWallOk X)`): `Promote`'s end records the start only under its class, which gives it
+(`lessorTimeMuP_finish`); `Grant` and `Renew` keep it for TTLs in fix12's cap; `Renew` reads it (its `hv`). (#90 r28)
+**Under S3, while primary, the current epoch is started** (`epochStartedIf`, inside `epochEsMuW`): `Promote`
+proves its class under S3 itself (`lessorTimeMuP_finish`'s `xS3 → C`); `Expired`'s seal mint reads it. -/
+def lessorTimeMuX (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : Qp) (Z : w64 → Prop) : IProp GF :=
+  iprop(∃ (γt : LessorTimeNames) (ε : Nat) (X : GMap w64 (w64 × w64)) (H : GMap w64 GName) (s : w64)
+      (T : GMap w64 Int),
+    lessorPinT γl γt ∗
+    monoNatAuthOwn γt.ep q.half ε ∗ ghostMapAuth γt.xe q X ∗
+    ⌜∀ id : w64, (X.lookup id).isSome = (M.lookup id).isSome⌝ ∗
+    ghostMapAuth γt.xh q.half H ∗
+    ([∗map] id ↦ γh ∈ H, xhistMu γt.xh
+      (xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id)) id γh q) ∗
+    ⌜∀ (id : w64) (v : w64 × w64), X.lookup id = some v → v ≠ xvForever → (H.lookup id).isSome⌝ ∗
+    ⌜xS3 → dc ≠ chan.nil → ∀ (id : w64) (v : w64 × w64), X.lookup id = some v → ¬ Z id → v ≠ xvForever⌝ ∗
+    xTtlTie M T ∗
+    globalAddr _root_.Perennial.time.startNano ↦□ s ∗ primTie γt ε dc q ∗
+    dghostVar γt.fz (DFrac.own q.half) (none : Option w64) ∗
+      epochEsMuW γt q ε (xWallOk X) (xS3 ∧ dc ≠ chan.nil))
+
+/-- **`le.mu`'s share `q` of the lessor's time ghost, with the ties** (`lessorTimeMuX`, no lease exempt). To replace
+`lessorTimeMu` in `lessorMu` once every writer keeps it (`notes/STATUS.md`). -/
+def lessorTimeMuT (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : Qp) : IProp GF :=
+  lessorTimeMuX γl M dc q (fun _ => False)
+
+end tieIris
+
+
 section defsHF
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -2023,7 +2163,7 @@ def lessorExtra (lp : Loc) (γl : GName) (M : GMap w64 Loc) (q : Qp) : IProp GF 
     lF go!"leaseCheckpointHeap" lp ↦{DFrac.own q} h ∗ queueAt h hx q ∗
     lF go!"cp" lp ↦{DFrac.own q} func.nil ∗
     ([∗map] id ↦ l ∈ M, leaseMeta γl id l q) ∗
-    lF go!"b" lp ↦{DFrac.own q.half} b ∗ demoteTie γl q dc ∗ lessorStopRecv lp ∗ lessorTimeMu γl M dc q)
+    lF go!"b" lp ↦{DFrac.own q.half} b ∗ demoteTie γl q dc ∗ lessorStopRecv lp ∗ lessorTimeMuT γl M dc q)
 
 /-- **What `le.mu` guards** at fraction `q`: the lease map `M` (whose domain is the live set
 `L`; the lessor's share of it, `q/2`, and of the ghost map's authority), half of the item map

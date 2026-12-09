@@ -175,14 +175,6 @@ theorem expiryFrag_agree (l : Loc) (oe : Option (DFrac × _root_.Perennial.time.
     · iexact Hf
     iexact He
 
-/-- **S3, the clock's step restriction, as one proposition** (lease timing stage B, r7; coordinator-E #84
-7532176176 Q1): every reading of the program's clock satisfies `Clock.ReadingCond` (`ClockStepSat`), stated
-without the clock's instances in scope, for every semantics of the clock the program has (`HasExt` pins it,
-`HasExt.sem_eq`: at the instances in scope it is `ClockStepSat ReadingCond`, `xS3_iff`). The one hypothesis
-`Remaining`'s and `expired`'s posts (`remainingOf`, `remainingAt`) and the expiry tie are conditional on. -/
-def xS3 : Prop :=
-  ∀ (S : ExtSemantics clockExt) [ClockSemOk] [HasExt clockExt], ClockStepSat ReadingCond
-
 theorem xS3_iff [S : ExtSemantics clockExt] [ClockSemOk] [hX : HasExt clockExt] :
     xS3 ↔ ClockStepSat ReadingCond := by
   constructor

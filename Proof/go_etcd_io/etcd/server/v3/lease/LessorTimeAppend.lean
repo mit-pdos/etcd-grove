@@ -298,18 +298,6 @@ theorem xhistInvs_mono_del (γl : GName) (Es : GMap Nat (Rat × Int × Int)) (H 
     ipureintro
     exact hPQ k h hne Hp)
 
-theorem xhistMu_mono (γx : GName) (φ ψ : List XEntry → Prop) (id : w64) (γh : GName) (q : Qp)
-    (h : ∀ l, φ l → ψ l) : xhistMu (GF := GF) γx φ id γh q ⊢ xhistMu γx ψ id γh q := by
-  unfold xhistMu
-  iintro ⟨#He, %l, Ha, %Hφ⟩
-  iframe He; iexists l; iframe Ha; ipureintro; exact h l Hφ
-
-theorem xhists_mono (γx : GName) (H : GMap w64 GName) (Φ Ψ : w64 → List XEntry → Prop) (q : Qp)
-    (h : ∀ id l, Φ id l → Ψ id l) :
-    ([∗map] id ↦ γh ∈ H, xhistMu (GF := GF) γx (Φ id) id γh q) ⊢
-      [∗map] id ↦ γh ∈ H, xhistMu γx (Ψ id) id γh q :=
-  BigSepM.bigSepM_mono_of_forall (fun {k x} => xhistMu_mono γx (Φ k) (Ψ k) k x q (h k))
-
 /-- `xhists_mono` on the histories but `id`'s. -/
 theorem xhists_mono_del (γx : GName) (H : GMap w64 GName) (id : w64) (Φ Ψ : w64 → List XEntry → Prop) (q : Qp)
     (h : ∀ k l, id ≠ k → Φ k l → Ψ k l) :
