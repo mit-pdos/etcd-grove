@@ -70,7 +70,7 @@ abbrev apply.uberApplier.dispatch.spec : Prop :=
       apply.revokeOwn E rq ∗
       ⌜c.authOn = E.authOn⌝ ∗ srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
       E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ ⌜apply.restReqOk rq rs⌝ ∗ E.RO rs ∗
-      apply.cmpOwn E crev ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq }}
+      apply.cmpOwn E crev ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq cl v3 }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c a ∗ E.FS ∗
       apply.cmpOwn E (apply.dispatchCrev c rq v3 crev) ∗

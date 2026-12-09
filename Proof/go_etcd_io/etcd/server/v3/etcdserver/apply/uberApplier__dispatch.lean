@@ -771,7 +771,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     -- (lease stage B, ruling 1 (b)) the lessor-epoch resource `E.LE` lent out of `claimHalf` for the grant
     iunfold apply.claimHalf at Hcl
     icases Hcl with ⟨Hcl1, Hck, Hpk, Hokn, HLE⟩
-    wp_apply HGrant $$ %lLG %rq %x %log %T %(apply.restAfter rq true rs) %U %Pre %Q %Post %info
+    wp_apply HGrant $$ %lLG %rq %x %log %T %(apply.restAfter rq true rs) %U %cl %Pre %Q %Post %info
       [Htt HLt HRO Hmp HEv HLE] as %resp %err ⟨Htt, %o, Hpost⟩
     · iframe Htt
       iunfold apply.grantPre
@@ -1058,8 +1058,11 @@ theorem apply.uberApplier.dispatch.wp_proof
     -- (fix8) the second write-back token, for `ApplyLeasePrimary`'s `ForceCommit` (`lpWT`, at the tie's `B`)
     iunfold apply.lpWT at Hlw
     rw [if_pos hk] at *
+    -- (#90 r47) and the claim's successor does not wrap (`lpWT`'s, dispatched with `v3`)
+    icases Hlw with ⟨Hlw, %Hnw⟩
     ihave ⟨Htie, Hwt2⟩ := apply.bkWTFor_at E B $$ [$Htie $Hlw]
-    wp_apply HALP $$ [$Hcl $Hlr $Htie $Hhk $Hwt $Hwt2 $Hrt $Hcs] as ⟨HP, Hcl, Hlr, Htie, Hrt⟩
+    wp_apply HALP $$ [Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs] as ⟨HP, Hcl, Hlr, Htie, Hrt⟩
+    · iframe Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs; ipureintro; exact Hnw rfl
     ihave ⟨Htie, Hrt⟩ := apply.bkRTOf_intro E B $$ [$Htie $Hrt]
     ihave Hkv : apply.kvOwn E log $$ [Hst Hmb Htok Htie HLl HRD]
     · iunfold apply.kvOwn

@@ -552,6 +552,44 @@ theorem not_revokeSkipped_of_nonwrite {c₀ c : w64} {e : EntryModel}
 theorem kvClaim_snoc (γk : KVNames) (L : List EntryModel) (e : EntryModel) :
     kvClaim γk (L ++ [e]) = claimStep γk.c0 (kvClaim γk L) e := claimAfter_snoc _ _ _ _
 
+/-- (#90 r47) **A step moves the claim by at most one**: `claimStep` is `c` or `c + 1`. -/
+theorem claimStep_cases (c₀ c : w64) (m : EntryModel) :
+    claimStep c₀ c m = c ∨ claimStep c₀ c m = c + W64 1 := by
+  unfold claimStep
+  split
+  · split
+    · split
+      · exact Or.inr rfl
+      · exact Or.inl rfl
+    · exact Or.inl rfl
+  · exact Or.inl rfl
+
+/-- (#90 r47, ledger 2026-12-09 r47) **The claim grows by at most one per entry**, without wrapping while it stays
+below `2^64`: the claim counts `LeasePrimary` entries. -/
+theorem claimAfter_le (c₀ c : w64) (L : List EntryModel) (h : uint.Z c + L.length < 2 ^ 64) :
+    uint.Z (claimAfter c₀ c L) ≤ uint.Z c + L.length := by
+  induction L generalizing c with
+  | nil => simp [claimAfter]
+  | cons m L ih =>
+    have hfold : claimAfter c₀ c (m :: L) = claimAfter c₀ (claimStep c₀ c m) L := rfl
+    simp only [List.length_cons] at h
+    rw [hfold, List.length_cons]
+    rcases claimStep_cases c₀ c m with hs | hs <;> rw [hs]
+    · have := ih c (by omega)
+      omega
+    · have e : uint.Z (c + W64 1) = uint.Z c + 1 := by word
+      have := ih (c + W64 1) (by omega)
+      omega
+
+/-- (#90 r47) **The claim of a log is at most its length** (`claimAfter_le` from no claim). -/
+theorem kvClaim_le_length (γk : KVNames) (L : List EntryModel) (h : L.length < 2 ^ 64) :
+    uint.Z (kvClaim γk L) ≤ L.length := by
+  have h0 : uint.Z (W64 0) = 0 := by word
+  have := claimAfter_le γk.c0 (W64 0) L (by rw [h0]; omega)
+  unfold kvClaim
+  rw [h0] at this
+  omega
+
 /-- The model reads only the start values `c0`, `ch0`, `log0`. -/
 theorem kvFold_congr (γk γk' : KVNames) (h0 : γk.c0 = γk'.c0) (h1 : γk.ch0 = γk'.ch0)
     (h2 : γk.log0 = γk'.log0) : kvFold γk = kvFold γk' := by

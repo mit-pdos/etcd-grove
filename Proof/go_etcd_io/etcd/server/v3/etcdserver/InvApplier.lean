@@ -882,9 +882,13 @@ def srvLR (s : Loc) (γcl γbe γlv : GName) (lg : Bool) (B : mvcc.KBReal) : IPr
 lessor field `l` and `lessorEpoch l γl ε` at some `ε`, at the lessor's name `γl`; the server's `E.LE` at the store's lessor
 name `mvcc.api.mvccLeases E.γ` (`srvLpFix`: the name `isApplyLessor`'s clauses use), which the apply thread keeps in its
 `apply.claimHalf`. (#90 r46, ledger 2026-12-09 r46) With the lessor's reader pool at that name (`lease.lessorRdPool`),
-which `leasePromote` puts in the own claim's tie (`claimMineTie`) for `revokeExpiredLease`. -/
-def srvLessorEpoch (s : Loc) (γl : GName) : IProp GF :=
-  iprop(∃ (l : GoInterface) (ε : Nat), srvLessorAddr s ↦□ l ∗ lessorEpoch l γl ε ∗ lease.lessorRdPool γl)
+which `leasePromote` puts in the own claim's tie (`claimMineTie`) for `revokeExpiredLease`. (#90 r47, ledger 2026-12-09
+r47) At the apply thread's latest claim `c` (`apply.claimHalf`'s), which bounds the epoch: `ε ≤ uint.nat c` (a promotion
+happens at a claim and raises the epoch to it, `Demote` keeps it, claims only grow, a restart starts at `0`), so that
+`ApplyLeasePrimary`'s promotion at the next claim `c + 1` raises the epoch to exactly that claim. -/
+def srvLessorEpoch (s : Loc) (γl : GName) (c : w64) : IProp GF :=
+  iprop(∃ (l : GoInterface) (ε : Nat), srvLessorAddr s ↦□ l ∗ lessorEpoch l γl ε ∗ lease.lessorRdPool γl ∗
+    ⌜ε ≤ uint.nat c⌝)
 
 /-- (the claim tie's ghost) **The environment's lease-primary resource is the server's** (`srvEnvOk`'s); (lease stage
 B, ruling 1, ledger 2026-12-08) and its lessor-epoch resource (`E.LE`, in `apply.claimHalf`) the server's
@@ -892,27 +896,31 @@ B, ruling 1, ledger 2026-12-08) and its lessor-epoch resource (`E.LE`, in `apply
 def srvLpFix (s : Loc) (E : apply.AEnv GF) : Prop :=
   (E.LR, E.LE) = (srvLR s E.γcl E.γbe E.γlv E.lg, srvLessorEpoch s (mvcc.api.mvccLeases E.γ))
 
-/-- `srvLessorEpoch` from the lessor field, the lessor's invariant and its epoch half. -/
-theorem srvLessorEpoch_intro (s lp : Loc) (γl : GName) (ε : Nat) :
+/-- `srvLessorEpoch` from the lessor field, the lessor's invariant and its epoch half, at a claim `c` at least the
+epoch. -/
+theorem srvLessorEpoch_intro (s lp : Loc) (γl : GName) (ε : Nat) (c : w64) (hc : ε ≤ uint.nat c) :
     srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorInv (GF := GF) lp γl ∗ lease.epochHalf γl ε ∗
-      srvWPins γl ∗ lease.lessorRdPool γl ⊢ srvLessorEpoch s γl := by
+      srvWPins γl ∗ lease.lessorRdPool γl ⊢ srvLessorEpoch s γl c := by
   iintro ⟨#Hl, #Hinv, Heh, #Hpins, #Hpool⟩
   iunfold srvLessorEpoch
   iexists lease.lessorIface lp, ε
   iframe Hl Hpool
-  iunfold lessorEpoch
-  iexists lp
-  iframe Hinv Heh Hpins
-  ipureintro; rfl
+  isplitl
+  · iunfold lessorEpoch
+    iexists lp
+    iframe Hinv Heh Hpins
+    ipureintro; rfl
+  · ipureintro; exact hc
 
 /-- (Ruling 1 (b)) **The server's lessor-epoch resource lends its half** (`apply.leLend`'s body at `srvLessorEpoch`): the
-half at its epoch, `Wg` of every id there (`srvWPins_wg`), and back from the half at any epoch. -/
+half at its epoch, `Wg` of every id there (`srvWPins_wg`), and back from the half at that epoch (#90 r47: which keeps
+the claim's bound). -/
 theorem srvLeLend (s : Loc) (γl : GName) :
-    ⊢ □ (srvLessorEpoch (GF := GF) s γl -∗ ∃ ε : Nat, lease.epochHalf γl ε ∗
-      (∀ id : w64, lease.lessorWg γl id ε) ∗ ∀ ε' : Nat, lease.epochHalf γl ε' -∗ srvLessorEpoch s γl) := by
-  iintro !> Hse
+    ⊢ □ (∀ c : w64, srvLessorEpoch (GF := GF) s γl c -∗ ∃ ε : Nat, lease.epochHalf γl ε ∗
+      (∀ id : w64, lease.lessorWg γl id ε) ∗ (lease.epochHalf γl ε -∗ srvLessorEpoch s γl c)) := by
+  iintro !> %c Hse
   iunfold srvLessorEpoch at Hse
-  icases Hse with ⟨%l, %ε, #Hl, Hep, #Hpool⟩
+  icases Hse with ⟨%l, %ε, #Hl, Hep, #Hpool, %Hc⟩
   iunfold lessorEpoch at Hep
   icases Hep with ⟨%lp, %Hlp, #Hinv, Heh, #Hpins⟩
   iexists ε
@@ -920,14 +928,16 @@ theorem srvLeLend (s : Loc) (γl : GName) :
   isplitr
   · iintro %id
     iapply srvWPins_wg γl id ε $$ Hpins
-  iintro %ε' Heh'
+  iintro Heh'
   iunfold srvLessorEpoch
-  iexists l, ε'
+  iexists l, ε
   iframe Hl Hpool
-  iunfold lessorEpoch
-  iexists lp
-  iframe Hinv Heh' Hpins
-  ipureintro; exact Hlp
+  isplitl
+  · iunfold lessorEpoch
+    iexists lp
+    iframe Hinv Heh' Hpins
+    ipureintro; exact Hlp
+  · ipureintro; exact Hc
 
 theorem srvLpFix.lr {s : Loc} {E : apply.AEnv GF} (h : srvLpFix s E) : E.LR = srvLR s E.γcl E.γbe E.γlv E.lg :=
   (Prod.mk.inj h).1

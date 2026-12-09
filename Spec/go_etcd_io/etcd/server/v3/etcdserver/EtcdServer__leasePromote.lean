@@ -35,13 +35,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 With the apply thread's half of the lessor's epoch at `ε` (`lessorEpoch`), which the promotion moves to `ε + 1`.
 (#90 r46, the coordinator's option (i), ledger 2026-12-09 r46) To a ghost `n > ε` at least the claim `index`
 (`Promote(n)`), with the lessor's reader pool: the stored claim is then tied to the lessor's epoch (`claimMineTie`).
-`n = uint.nat index` once the caller keeps its epoch at most its claim (ledger r46). -/
+(#90 r47, ledger 2026-12-09 r47) The ghost is the claim itself, `n = uint.nat index` (the caller keeps its epoch at most
+its claim, `srvLessorEpoch`): the lessor's epoch after the promotion is the claim number. -/
 abbrev EtcdServer.leasePromote.spec : Prop :=
-  ∀ (s : Loc) (γcl : GName) (lg on : Bool) (l : GoInterface) (index : w64) (γl : GName) (ε n : Nat),
+  ∀ (s : Loc) (γcl : GName) (lg on : Bool) (l : GoInterface) (index : w64) (γl : GName) (ε : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl ∗ srvLeaseConfInv s ∗ srvLessorAddr s ↦□ l ∗ lessorOk lg on l ∗
-      threadTok ∗ lessorEpoch l γl ε ∗ ⌜ε < n ∧ uint.nat index ≤ n⌝ ∗ lease.lessorRdPool γl }}
+      threadTok ∗ lessorEpoch l γl ε ∗ ⌜ε < uint.nat index⌝ ∗ lease.lessorRdPool γl }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leasePromote")) (Val #index))
-  {{ RET #(); threadTok ∗ lessorEpoch l γl n }}
+  {{ RET #(); threadTok ∗ lessorEpoch l γl (uint.nat index) }}
 
 end spec
 

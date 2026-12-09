@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.quotaApplierV3.LeaseGrant.wp_proof :
     apply.quotaApplierV3.LeaseGrant.spec (GF := GF) (hG := hG) := by
-  intro E Ch c inner p r rq g log T rs U Pre Q Post info
+  intro E Ch c inner p r rq g log T rs U cl Pre Q Post info
   -- `lean`'s proof (the grant triple) with `mPreW`/`mPostW` and `threadTok`
   wp_start as ⟨#Hq, #Hin, Htt, Hgp⟩
   iunfold apply.grantPre at Hgp
@@ -52,7 +52,7 @@ theorem apply.quotaApplierV3.LeaseGrant.wp_proof :
     iright; iright; ipureintro; rfl
   subst Hok
   ihave Hres := apply.chainRes_quota_out c p (.ok bi) info $$ Hf Hres
-  wp_apply HGrant $$ %r %rq %g %log %T %rs %U %Pre %Q %Post %info [Htt HltT HRO Hm Hres HU HUf HLE]
+  wp_apply HGrant $$ %r %rq %g %log %T %rs %U %cl %Pre %Q %Post %info [Htt HltT HRO Hm Hres HU HUf HLE]
     as %resp %err ⟨Htt, %o, Hpost⟩
   · iframe Htt
     iunfold apply.grantPre

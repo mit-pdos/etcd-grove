@@ -141,7 +141,7 @@ theorem apply.newAuthApplierV3.wp_proof
   isplitr
   · -- `LeaseGrant` (the lease-grant stage, 2.11): the inner applier's (promoted)
     imodintro
-    iintro %r %rq %g %log %T %rs %U %Pre %Q %Post %info
+    iintro %r %rq %g %log %T %rs %U %cl %Pre %Q %Post %info
     imodintro
     -- `lean`'s promoted grant over `mPreW`/`mPostW` and `threadTok`
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
@@ -154,7 +154,7 @@ theorem apply.newAuthApplierV3.wp_proof
     ihave ⟨Hi, Hres⟩ := apply.chainRes_auth_out c p (.ok bi) info $$ applierV3 Hres
     iunfold apply.chainResAny at Hres
     icases Hres with ⟨%info', Hres⟩
-    iapply HGrant $$ %r %rq %g %log %T %rs %U %Pre %Q %Post %info' [Htt HltT HRO Hkv Hres HU HUf HLE]
+    iapply HGrant $$ %r %rq %g %log %T %rs %U %cl %Pre %Q %Post %info' [Htt HltT HRO Hkv Hres HU HUf HLE]
     · iframe Htt
       iunfold apply.grantPre
       iframe HltT HRO Hr Hgr Hsp HU HUf HLE

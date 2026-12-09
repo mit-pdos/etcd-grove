@@ -30918,3 +30918,33 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
   `leaseDemote` stores 0.
 - **Decision:** decided (#90, the coordinator's r46 brief, option (i)); the `uint.nat index ≤ n` premise in place of
   `n = uint.nat index` is this session's, for the reason above (recorded in note r46).
+
+### 2026-12-09 — #90 the swap (r47): the apply thread keeps its lessor epoch at most its claim; `leasePromote` at `n = index`
+
+- **Specs**, before → after:
+  - `EtcdServer.leasePromote.spec`: `∀ … γl ε n`, pre `⌜ε < n ∧ uint.nat index ≤ n⌝`, post `lessorEpoch l γl n` →
+    `∀ … γl ε`, pre `⌜ε < uint.nat index⌝`, post `lessorEpoch l γl (uint.nat index)` (r46's interim premise replaced, as
+    r46's entry said it would be: the lessor's epoch after a promotion is the claim exactly).
+  - `EtcdServer.ApplyLeasePrimary.spec`: `srvLessorEpoch s γl` in pre and post → `srvLessorEpoch s γl c` in the pre,
+    `srvLessorEpoch s γl (c + 1)` in the post; pre `+ ⌜uint.Z c + 1 < 2 ^ 64⌝` (the new claim does not wrap).
+  - `apply.uberApplier.dispatch.spec`, `apply.uberApplier.Apply.spec` (and `ApplyRec`'s, `applyEntryNormal`'s
+    `Apply_specRec_win`): `apply.lpWT E rq` → `apply.lpWT E rq cl v3`.
+  - The four `LeaseGrant` specs (`applierV3backend`, `quotaApplierV3`, `applierV3Capped`, `applierV3Corrupt`) and the chain's
+    grant triple: `∀ … (cl : w64)`, `grantPre … cl`, `grantPost … cl` (the lessor-epoch resource at the claim).
+  - Defs: `AEnv.LE : IProp` → `w64 → IProp` (the apply thread's lessor-epoch resource at its latest claim);
+    `claimHalf E c` holds `E.LE c`; `leLend E` at every claim `c`, given back at the same epoch (was: at any epoch; its one
+    user, the grant, gives it back at the same); `srvLessorEpoch s γl` → `srvLessorEpoch s γl c`, `+ ⌜ε ≤ uint.nat c⌝`
+    (`srvLessorEpoch_intro` takes it); `lpOk`'s `ApplyLeasePrimary` triple `+ ⌜uint.Z cl + 1 < 2 ^ 64⌝`; `lpWT E rq cl v3`:
+    a lease-primary request's write-back token `∗ ⌜v3 = true → uint.Z cl + 1 < 2 ^ 64⌝`; `grantPre`/`grantPost` take `cl`.
+- **Defect:** r46: the lessor's epoch after a promotion at claim `c` was `max (ε+1) c`, so `promiseOkK`'s numbering by
+  claim and the lessor's by epoch agreed only when `ε < c`, which nothing kept.
+- **Why it holds:** a promotion happens at a claim (`n = uint.nat (c+1)`, `ε ≤ uint.nat c < n`); `Demote` keeps the
+  epoch while the claim grows; the claim moves only forward (a snapshot's claim is at least the applied one, 6(c));
+  a restart starts at epoch 0. No wrap: the claim counts applied `LeasePrimary` entries, so the claim before entry `m`
+  is at most the applied log's length (`kvClaim_le_length`), and `uint.Z m.index = ai0 + |A| + 1 < 2^64`
+  (`applyEntryNormal.specOn`'s premises); a replay (`v3 = false`) applies no claim.
+- **Evidence:** `ApplyLeasePrimary` (promotes at `uint.nat (c+1)`), `leasePromote`, `dispatch`'s lease-primary arm,
+  `applyEntryNormal` (the bound), `NewServer` (epoch 0). The snapshot path (`SnapApplyWalk:799`, `NewServerR:1009`) is
+  left at its known errors.
+- **Decision:** decided (#90, the coordinator's r47 brief: the claim parameter of `E.LE`, the no-wrap from the applied
+  index).

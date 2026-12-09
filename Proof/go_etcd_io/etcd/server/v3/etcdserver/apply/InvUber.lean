@@ -466,12 +466,13 @@ of the backend's open-value keys' flag, at some value (`E.γok`, the backend's `
 takes and gives back raised. (Lease timing stage B step 4, #84 7519754546, ledger 2026-12-08) The `γck` share is
 `⅜` (`claimFrac38`) and the parked `⅛` (`claimPark`), a separate conjunct; `claimHalf_split` reads them as the
 old `½`. (Lease stage B, #90 ruling 1, ledger 2026-12-08) And the environment's lessor-epoch resource `E.LE` (the
-server's half of its lessor's epoch, `srvLessorEpoch`), which the promotion moves. -/
+server's half of its lessor's epoch, `srvLessorEpoch`), which the promotion moves; (#90 r47, ledger 2026-12-09 r47) at the
+claim `c` (the server's: the epoch at most `c`). -/
 def claimHalf (E : AEnv GF) (c : w64) : IProp GF :=
   iprop(dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗ dghostVar E.γck (DFrac.own claimFrac38) c ∗
-    claimPark E c ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ E.LE)
+    claimPark E c ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ E.LE c)
 
-instance claimHalf_timeless (E : AEnv GF) (c : w64) [Timeless E.LE] : Timeless (claimHalf E c) := by
+instance claimHalf_timeless (E : AEnv GF) (c : w64) [Timeless (E.LE c)] : Timeless (claimHalf E c) := by
   unfold claimHalf claimPark; infer_instance
 
 /-- `⅜ + ⅛ = ½`. -/
@@ -498,7 +499,7 @@ theorem claimPark_join (E : AEnv GF) (c : w64) :
 /-- **`claimHalf` at the old `½` of `γck`**: the `⅜` and the parked `⅛` together. -/
 theorem claimHalf_split (E : AEnv GF) (c : w64) :
     claimHalf E c ⊣⊢ dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗
-      dghostVar E.γck (DFrac.own (1 : Qp).half) c ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ E.LE := by
+      dghostVar E.γck (DFrac.own (1 : Qp).half) c ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ E.LE c := by
   unfold claimHalf
   constructor
   · iintro ⟨Hcl, Hck, Hpk, Hok, Hle⟩
@@ -525,14 +526,15 @@ theorem lrOwn_win (E : AEnv GF) (w : Option lease.LWin) : lrOwn { E with win := 
 `cl`, answers whether a claim other than `0` is `cl` (the latest applied claim); `ApplyLeasePrimary(member)`, with the
 half at `cl`, the batch lock's critical-section contract at the tie's backend `B` (its hook, a write-back token and
 its reader token, as `kvOwnPre` holds them), takes the lock (`Post`) and moves the claim to `cl + 1`. Both borrow
-`lrOwn E` and give it back. -/
+`lrOwn E` and give it back. (#90 r47, ledger 2026-12-09 r47) `ApplyLeasePrimary` at a claim whose successor does
+not wrap (`lpWT`'s). -/
 def lpOk (E : AEnv GF) (lp : GoInterface) : IProp GF :=
   iprop(∃ li : GoInterfaceOk, ⌜lp = GoInterface.ok li⌝ ∗
     □ (∀ (claim cl : w64),
       {{ claimHalf E cl ∗ lrOwn E }} (App (Val #(methods li.ty go!"LeaseClaimCurrent" li.v)) (Val #claim))
       {{ (b : Bool), RET #b; ⌜claim ≠ W64 0 → b = decide (claim = cl)⌝ ∗ claimHalf E cl ∗ lrOwn E }}) ∗
     □ (∀ (member cl : w64) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-      {{ claimHalf E cl ∗ lrOwn E ∗ E.BkTie B ∗ mvcc.api.hookIs B E.f ∗ bkWT B ∗ bkWT B ∗ bkRT B ∗
+      {{ ⌜uint.Z cl + 1 < 2 ^ 64⌝ ∗ claimHalf E cl ∗ lrOwn E ∗ E.BkTie B ∗ mvcc.api.hookIs B E.f ∗ bkWT B ∗ bkWT B ∗ bkRT B ∗
           srvApi.csContractA (E.Pk B) E.f Pre Q Post }}
         (App (Val #(methods li.ty go!"ApplyLeasePrimary" li.v)) (Val #member))
       {{ RET #(); Post ∗ claimHalf E (cl + W64 1) ∗ lrOwn E ∗ E.BkTie B ∗ bkRT B }}))

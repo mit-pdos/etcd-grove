@@ -269,7 +269,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-       (dghostVar E.γcl (DFrac.own (1 : Qp).half) cw ∗ E.LE) ∗
+       (dghostVar E.γcl (DFrac.own (1 : Qp).half) cw ∗ E.LE cw) ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
        ciRaftTerm γ.ci rt ∗ □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
        isServerM s γ ci TM E ρ γr ∗
@@ -354,7 +354,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
         (Val #ap))
     {{ RET #(); snapWalkPost s ep sv γ ci E ρ γr d D A A' x ss (config.backendPathOf cfg.DataDir') hk γt γn t c rs idm lp al ast cl memI
         quota wad Lr recs U reqOf ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q ∗
-        ciRaftTerm γ.ci rt ∗ (dghostVar E.γcl (DFrac.own (1 : Qp).half) (srvClaimM γr A') ∗ E.LE) }} := by
+        ciRaftTerm γ.ci rt ∗ (dghostVar E.γcl (DFrac.own (1 : Qp).half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) }} := by
   wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
@@ -717,10 +717,10 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- (#90 r36, ledger 2026-12-09 r36) with the apply thread's half of the lessor's epoch (`E.LE`, the server's
   -- `srvLessorEpoch`, `srvEnvOk`'s `srvLpFix`), lent: the epoch ends (`epochEnded`), what `Recover` takes
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hfixE⟩ := HenvW.2.2.2
-  ihave Hle : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) $$ [Hle]
+  ihave Hle : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) cw $$ [Hle]
   · rw [← hfixE.le]; iexact Hle
   iunfold srvLessorEpoch at Hle
-  icases Hle with ⟨%lE, %εE, #HlE, HepE, #HpoolE⟩
+  icases Hle with ⟨%lE, %εE, #HlE, HepE, #HpoolE, %HεE⟩
   ihave %HlEq := typedPointsto_agree_wand _ _ _ _ _ $$ HlE Hlpf
   subst HlEq
   ihave HepE : lessorEpochO (lease.lessorIface lp) (some (mvcc.api.mvccLeases E.γ, εE)) $$ [HepE]
@@ -798,16 +798,24 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     -- lessor, first on the new backend, gives its tracked buckets idle (`rbOwnIn ⊤`)
     iunfold backend.rbOwn at HnRB
     rw [hP']; iframe #; iframe HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR HehE
+  -- (#90 r47, ledger 2026-12-09 r47) the claim only moves forward: the image's claim is at least the apply thread's
+  -- (`cw`, the claim of the applied log `A`, a prefix of the image's `A'`: the snapshot's index is at least the applied
+  -- one, and the claim grows along the log without wrapping), so the epoch, at most `cw`, is at most the image's claim.
+  -- 03's 6(c): the walk does not yet take `cw = srvClaimM γr A` with `A` a prefix of `A'` (no new hypothesis here).
+  have hcw : uint.nat cw ≤ uint.nat (srvClaimM γr A') := by
+    · fail "r47 gap (6(c)): the snapshot's claim is at least the applied claim `cw` (`cw = srvClaimM γr A`, `A <+: A'`)"
   -- (#90 r36) the epoch half back into `E.LE`
-  ihave Hle : E.LE $$ [HehE]
+  ihave Hle : E.LE (srvClaimM γr A') $$ [HehE]
   · rw [hfixE.le]
     iunfold srvLessorEpoch
     iexists lease.lessorIface lp, εE
     iframe Hlpf HpoolE
-    iunfold lessorEpoch
-    iexists lpE
-    iframe HinvE HehE HpinsE
-    ipureintro; exact HlpE
+    isplitl
+    · iunfold lessorEpoch
+      iexists lpE
+      iframe HinvE HehE HpinsE
+      ipureintro; exact HlpE
+    · ipureintro; omega
   ipersist s
   ihave HnRB : backend.rbOwnIn d'.γB (fun _ => True)
       ((backend.rbData d.P D).insert go!"lease" (((backend.rbData d.P D).lookup go!"lease").getD ∅))

@@ -36,8 +36,10 @@ theorem EtcdServer.leasePromote.wp_proof
     (hD : config.ServerConfig.LeasePromoteExtensionOrDefault.spec (GF := GF) (hG := hG))
     (hK : EtcdServer.kickLeasePrimary.spec (GF := GF) (hG := hG)) :
     EtcdServer.leasePromote.spec (GF := GF) (hG := hG) := by
-  intro s γcl lg on l index γl ε n
-  wp_start as ⟨#Hci, #Hcf, #Hlf, #Hlok, Htk, Hep, %Hn, #Hpool⟩
+  intro s γcl lg on l index γl ε
+  wp_start as ⟨#Hci, #Hcf, #Hlf, #Hlok, Htk, Hep, %Hn0, #Hpool⟩
+  -- (#90 r47) the promotion is to the claim itself
+  have Hn : ε < uint.nat index ∧ uint.nat index ≤ uint.nat index := ⟨Hn0, Nat.le_refl _⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hcfg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config $$ []
@@ -54,16 +56,16 @@ theorem EtcdServer.leasePromote.wp_proof
   wp_apply (hD _ x)
   · iframe #
   (try wp_auto)
-  ihave #HP := HPromote $$ %(config.leaseD x) %γl %ε %n
+  ihave #HP := HPromote $$ %(config.leaseD x) %γl %ε %(uint.nat index)
   wp_apply HP $$ [$Htk $Hep] as ⟨Htk, Hep⟩
   · isplitr
     · ipureintro; exact Hn.1
     ipureintro; exact config.leaseD_range x Hxok
   (try wp_auto)
-  -- (#90 r46) the claim stored is tied to the lessor's epoch: `Promote` raised it to `n ≥ index`
+  -- (#90 r46) the claim stored is tied to the lessor's epoch: `Promote` raised it to `index`
   iunfold lessorEpoch at Hep
   icases Hep with ⟨%lp, %Hlp, #Hinv, Heh, #Hpins⟩
-  ihave ⟨Heh, #Hlb⟩ := lease.epochHalf_lb γl n (uint.nat index) Hn.2 $$ Heh
+  ihave ⟨Heh, #Hlb⟩ := lease.epochHalf_lb γl (uint.nat index) (uint.nat index) Hn.2 $$ Heh
   ihave #Htie : claimMineTie (GF := GF) s index $$ []
   · iunfold claimMineTie
     iright

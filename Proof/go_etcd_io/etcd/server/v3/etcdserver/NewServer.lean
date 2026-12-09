@@ -2851,7 +2851,7 @@ theorem NewServer.wp_proofGAtA_keeps
           isplitl [HokO]
           · iexists 0; iunfold backend.okOwn at HokO; first | iexact HokO | (iExactEq HokO; rfl)
           -- (ruling 1) the apply thread's half of the lessor's epoch, `NewLessor`'s at `0`
-          · iapply (srvLessorEpoch_intro s lp (mvcc.api.mvccLeases γm) 0); rw [Hγl]; iframe lessor Hlinv Hleh Hlpins HlPool
+          · iapply (srvLessorEpoch_intro s lp (mvcc.api.mvccLeases γm) 0 _ (Nat.zero_le _)); rw [Hγl]; iframe lessor Hlinv Hleh Hlpins HlPool
         iapply srvRestB_init _ _ hpre
         rw [restModel_nil]
         dsimp only

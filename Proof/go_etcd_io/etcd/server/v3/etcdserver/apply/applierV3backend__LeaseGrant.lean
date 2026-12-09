@@ -31,7 +31,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem apply.applierV3backend.LeaseGrant.wp_proof
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.LeaseGrant.spec (GF := GF) (hG := hG) := by
-  intro E Ch p r rq g log T rs U Pre Q Post info
+  intro E Ch p r rq g log T rs U cl Pre Q Post info
   -- `lean`'s proof (the lease-grant stage's triple) with the backend's tokens (`mPreW_split`,
   -- `mPostW_backend`, `threadTok`, `newHeader`'s `E.Nx`)
   wp_start as ⟨#Hb, Htt, Hgp⟩
@@ -56,7 +56,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   iunfold apply.isApplyLessor at Hle
   -- (lease stage B, ruling 1 (b)) the lessor's epoch half and the grant's payload out of `E.LE` (`leLend`)
   iunfold apply.leLend at Hlend
-  icases Hlend $$ HLE with ⟨%ε, Heh, #Hwg, Hback⟩
+  icases Hlend $$ %cl HLE with ⟨%ε, Heh, #Hwg, Hback⟩
   ihave #Hwg1 := Hwg $$ %g.id
   ihave Hpay : iprop(lease.epochEnded (mvcc.api.mvccLeases E.γ) ε ∨ □ lease.lessorWg (mvcc.api.mvccLeases E.γ) g.id ε) $$ []
   · iright; imodintro; iexact Hwg1
@@ -70,7 +70,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   wp_auto
   wp_apply HGrant $$ [$Hcs $HRO $Hown $Hrvk $Hwt $Hrt $Htie $Hgr $HU $HUf $Heh $Hpay] as %l %err
     ⟨Hrt, Htie, #HeI, Heh, Hres'⟩
-  ihave HLE := Hback $$ %ε Heh
+  ihave HLE := Hback $$ Heh
   icases Hres' with (⟨%Hne, #HlE, HPre, Hown, Hrvk, HRO, HU⟩ |
     ⟨%Hok, HPost, Hown, Hrvk, #Hlease, #Hlf, HU, #Hreq, ⟨%t, #Hlt, %Htge, HRO⟩⟩)
   · ihave HPP : iprop(Post ∨ (Pre ∗ ⌜∃ e, Outcome.rejected .backend = .rejected e⌝)) $$ [HPre]

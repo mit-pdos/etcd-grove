@@ -76,7 +76,7 @@ theorem srv_lpOk
     rw [hfix.lr]
     iunfold srvLR
     iframe Hlf Hbr Htt Hkey
-  · iintro !> %member %cl' %B %Pre %Q %Post %Φ' !> ⟨Hch, Hlr, Htie, #Hhk, Hwt, Hwt2, Hrt, Hcs⟩ HΦ'
+  · iintro !> %member %cl' %B %Pre %Q %Post %Φ' !> ⟨%Hnw, Hch, Hlr, Htie, #Hhk, Hwt, Hwt2, Hrt, Hcs⟩ HΦ'
     iunfold apply.lrOwn at Hlr
     icases Hlr with ⟨%B', Htie', HLR⟩
     rw [hfix.lr]
@@ -92,11 +92,11 @@ theorem srv_lpOk
     iunfold apply.claimHalf at Hch
     icases Hch with ⟨Hch, Hck, Hpk, Hok, Hle⟩
     -- (ruling 1) the apply thread's epoch half, the server's (`srvLpFix`)
-    ihave Hle : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) $$ [Hle]
+    ihave Hle : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) cl' $$ [Hle]
     · rw [← hfix.le]; iexact Hle
     iapply (hALP s γ ci cl E member B0 (DFrac.own (1 : Qp).half.half) cl' Pre Q Post)
       $$ [Hch Hck Hpk Hok Hbr Htt Hle Hkey Hwt Hwt2 Hrt Hcs] [HΦ']
-    · iframe Hpkg Hbh Hlf Hch Hck Hpk Hok Hbr Htt Hle Hkey Hhk' Hwt Hwt2 Hrt Hcs
+    · iframe Hpkg Hbh Hlf Hch Hck Hpk Hok Hbr Htt Hle Hkey Hhk' Hwt Hwt2 Hrt Hcs %Hnw
       isplitr
       · ipureintro; exact hfnn
       first | (rw [hTie]; iunfold srvBkTie; ipureintro; rfl) | (iunfold srvBkTie; ipureintro; rfl)
