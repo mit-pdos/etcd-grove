@@ -550,14 +550,15 @@ invariant with its crash token, and the run's keep slot `P.srvK` at `n.γs` with
 `srvDurKeep`). (The H7 lead's ruling 2026-12-09) The data component's roots are the WAL area's, `N.c.R = n.a.R`
 (this generation's custody: one machine, one root set; the crash's tree step needs it), from the disk (`compDiskI`/
 `compDiskF`). ((a′), H7-d11 2026-12-09) The data store's guard is the WAL store's birth mark, `n.g.γbn = n.γbn` (the
-not-born crash hands `compWalLife`'s `walUnbornG n.γbn` to the data body as `dataUnbornIn n.g`). Provisional: `keep`
+not-born crash hands `compWalLife`'s `walUnbornG n.γbn` to the data body as `dataUnbornIn n.g`); (W1, 2026-12-09) its
+removal window's lent half is the WAL store's pending mark's, `n.g.γpn = n.γpn`. Provisional: `keep`
 and `code` name the stores separately (both `∃`); M3 ties them (a pin at `γm`). -/
 def compKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF)
     (γm : GName) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(memberCrash.memberClusterFacts C ∗
     ∃ (N : CompN) (n : CompRN GF) (γt γtw γtm : GName),
-      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn⌝ ∗
+      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
       isDataStore N.c P.cl n.g γt ∗ token (GF := GF) γt ∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn w))
         (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ token (GF := GF) γtw ∗

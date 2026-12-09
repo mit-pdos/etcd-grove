@@ -283,6 +283,10 @@ structure DataG where
   snapshot directory's images and removal facts are guarded by `walBornG γbn` (`snapHandle`), so before the birth the
   holder of `walUnbornG γbn` refutes them (`dataBody_crash`'s not-born output) -/
   γbn : GName
+  /-- (W1, H7-d11, 2026-12-09) the generation's pending mark, the WAL store's `n.γpn` (`walNoPendG`/`walPendG`): the
+  removal window of `removeBackendDurably` (the `.first` arm's window disjunct) holds half of `walNoPendG γpn`, lent by
+  the WAL store's `compPendK`, which refutes the first `Save` (`walPendG γpn`) while the window is open -/
+  γpn : GName
 
 /-- **The client's parameters** (the member's, opaque to the component): its payload on the backend's two data (T10's
 image facts, today's `srvKBF k`), timeless as `BMode.crash` needs; the received images' certificate (today's
