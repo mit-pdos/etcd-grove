@@ -77,7 +77,8 @@ variable [sem : go.Semantics]
 - `ErrUserEmpty`: the auth info `nil` or its user name empty;
 - `ErrUserNotFound`: a named user absent at such a state;
 - `ErrPermissionDenied`: a named user present at such a state, without the root role;
-- `ErrAuthStoreClosed` (`closedErrIs`): `Close` had run (readclose, 2026-12-09, #84 7557209781). -/
+- `ErrAuthStoreClosed` (`closedErrIs`) for a named user: `Close` had run before the read (readclose,
+  2026-12-09, #84 7557209781). -/
 def adminRefusalFrom (γa : AuthNames) (n : Nat) (oinfo : Option go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (err : GoInterface) : IProp GF :=
   iprop((∃ (i : Nat) (sf : AuthState), authStateAt γa i sf ∗ ⌜n ≤ i ∧ sf.enabled = true⌝) ∗
@@ -86,8 +87,8 @@ def adminRefusalFrom (γa : AuthNames) (n : Nat) (oinfo : Option go_etcd_io.etcd
        ((authErrOf .userNotFound err ∗ ∃ (j : Nat) (su : AuthState), authStateAt γa j su ∗
            ⌜n ≤ j ∧ su.users !! info.Username' = none⌝) ∨
         (authErrOf .permissionDenied err ∗ ∃ (j : Nat) (su : AuthState) (u : User),
-           authStateAt γa j su ∗ ⌜n ≤ j ∧ su.users !! info.Username' = some u ∧ ¬ isRoot u⌝)))) ∨
-     closedErrIs err))
+           authStateAt γa j su ∗ ⌜n ≤ j ∧ su.users !! info.Username' = some u ∧ ¬ isRoot u⌝) ∨
+        closedErrIs err))))
 
 instance adminRefusalFrom_persistent (γa : AuthNames) (n : Nat)
     (oinfo : Option go_etcd_io.etcd.server.v3.auth.AuthInfo) (err : GoInterface) :

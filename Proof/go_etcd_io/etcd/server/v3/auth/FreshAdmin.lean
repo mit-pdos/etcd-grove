@@ -23,6 +23,7 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.ReadLb
 public import Proof.go_etcd_io.etcd.server.v3.auth.VerdictLemmas
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__IsAdminPermitted
 public import Spec.go_etcd_io.etcd.server.v3.auth.hasRootRole
+public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__unlockReadTx
 
 @[expose] public section
 
@@ -162,6 +163,31 @@ theorem adminVerdictFromO_empty (M : AuthMode) (n : Nat)
       · iexists j, st; iframe #; ipureintro; exact ⟨Hb.1, Hb.2.symm⟩
       · ileft; iframe He; ipureintro; exact h
 
+/-- `lockedReadTx` found the store closed: `ErrAuthStoreClosed` (readclose, 2026-12-09), a refusal
+(`adminRefusalFrom`'s closed arm) of a named user with auth enabled. -/
+theorem adminVerdictFromO_closed (M : AuthMode) (n : Nat)
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (err : GoInterface) (hname : info.Username' ≠ []) :
+    enabledVerdictFrom (GF := GF) M n true ⊢ closedErrIs err -∗ adminVerdictFromO M n (some info) err := by
+  cases M with
+  | offN _ => unfold enabledVerdictFrom; iintro %H; cases H
+  | any => unfold adminVerdictFromO; iintro - -; itrivial
+  | on γa =>
+    unfold enabledVerdictFrom adminVerdictFromO
+    iintro ⟨%j, %st, #Hst, %Hb⟩ #Hc
+    ihave #Hc' := Hc
+    iunfold closedErrIs at Hc'
+    icases Hc' with ⟨%e, -, %He⟩
+    subst He
+    isplitr
+    · iexists j, st; iframe #; ipureintro; exact ⟨Hb.1, fun h' => by cases h'⟩
+    · iintro %_
+      unfold adminRefusalFrom
+      isplitr
+      · iexists j, st; iframe #; ipureintro; exact ⟨Hb.1, Hb.2.symm⟩
+      · iright; iexists info; isplitr
+        · ipureintro; exact ⟨rfl, hname⟩
+        · iright; iright; iexact Hc
+
 /-- `tx.UnsafeGetUser(authInfo.Username) == nil`: `ErrUserNotFound`. -/
 theorem adminVerdictFromO_noUser (M : AuthMode) (n : Nat)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (err : GoInterface) (sta : AuthState)
@@ -206,7 +232,7 @@ theorem adminVerdictFromO_notRoot (M : AuthMode) (n : Nat)
       · iexists i, sf; iframe #; ipureintro; exact ⟨Hb.1, Hb.2.symm⟩
       · iright; iexists info; isplitr
         · ipureintro; exact ⟨rfl, hname⟩
-        · iright; iframe He; iexists j, sta, roles; iframe Hsu; ipureintro; exact ⟨Hj, hu, hn⟩
+        · iright; ileft; iframe He; iexists j, sta, roles; iframe Hsu; ipureintro; exact ⟨Hj, hu, hn⟩
 
 /-- A named user with the root role at a state no older than `n`: a pass. -/
 theorem adminVerdictFromO_root (M : AuthMode) (n : Nat)
@@ -271,6 +297,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 theorem auth.authStore.IsAdminPermitted.wp_lbO
     (h_IsAuthEnabled : auth.authStore.IsAuthEnabled.specLb (GF := GF))
     (h_lockedReadTx : auth.authStore.lockedReadTx.specLb (GF := GF) (hG := hG))
+    (h_unlockReadTx : auth.authStore.unlockReadTx.spec (GF := GF) (hG := hG))
     (h_hasRootRole : auth.hasRootRole.spec (GF := GF) (hG := hG)) :
     auth.authStore.IsAdminPermitted.specLbO (GF := GF) (hG := hG) := by
   intro st R M n a oinfo dq
@@ -357,7 +384,27 @@ theorem auth.authStore.IsAdminPermitted.wp_lbO
           (fun i h => by cases h; exact Hif)) $$ Hev HoUE
     have hname : info.Username' ≠ [] := Hif
     ihave #Hev' := enabledVerdictFrom_verdict M n true $$ Hev
-    wp_apply (h_lockedReadTx st R M n) $$ [$Hinv $Hbr $HR $Hlb $Hev'] as %tx ⟨Hbr, Htx⟩
+    wp_apply (h_lockedReadTx st R M n) $$ [$Hinv $Hbr $HR $Hlb $Hev'] as %tx %err Hrt
+    icases Hrt with (⟨#Hcl, Hbr, HR⟩ | ⟨%Herr, Hheld, Htx⟩)
+    · -- closed: `ErrAuthStoreClosed`
+      ihave #Hcl' := Hcl
+      iunfold closedErrIs at Hcl'
+      icases Hcl' with ⟨%ecl, -, %Hecl⟩
+      subst Hecl
+      (try wp_auto)
+      ihave Ha : a ↦{dq} info $$ [Username Revision]
+      · iapply typedPointsto_combine a info dq Hann
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      iapply HΦ
+      iunfold authRd
+      iframe
+      isplitl [Ha]
+      · iunfold authInfoAt; iexact Ha
+      isplitl []
+      · iapply authErrIs_of_closed $$ Hcl
+      · iapply (adminVerdictFromO_closed M n info (GoInterface.ok ecl) hname) $$ Hev Hcl
+    subst Herr
     iunfold authReadTxLockedFrom at Htx
     icases Htx with ⟨%ti, %Hti, Htx⟩
     subst Hti
@@ -380,10 +427,8 @@ theorem auth.authStore.IsAdminPermitted.wp_lbO
     wp_if_destruct
     · ihave %Hnone := userOut_null v.atUsers info.Username' $$ Hu
       (try wp_auto)
-      wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-      iapply HRU $$ Htok
-      inext
-      iintro HR
+      wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+      · iunfold rUnlockOk; iintro !>; iapply HRU
       (try wp_auto)
       iapply HΦ
       iunfold authRd
@@ -405,10 +450,8 @@ theorem auth.authStore.IsAdminPermitted.wp_lbO
     cases root
     · have hn : ¬ isRoot roles := by rw [← Hur.2.1]; exact of_decide_eq_false Hroot.symm
       (try wp_auto)
-      wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-      iapply HRU $$ Htok
-      inext
-      iintro HR
+      wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+      · iunfold rUnlockOk; iintro !>; iapply HRU
       (try wp_auto)
       iapply HΦ
       iunfold authRd
@@ -425,10 +468,8 @@ theorem auth.authStore.IsAdminPermitted.wp_lbO
           (fun h => by cases h) hname Hur.1 hn) $$ Hev Hsnap HoPD
     · have hroot : isRoot roles := by rw [← Hur.2.1]; exact of_decide_eq_true Hroot.symm
       (try wp_auto)
-      wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-      iapply HRU $$ Htok
-      inext
-      iintro HR
+      wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+      · iunfold rUnlockOk; iintro !>; iapply HRU
       (try wp_auto)
       iapply HΦ
       iunfold authRd
@@ -443,11 +484,12 @@ theorem auth.authStore.IsAdminPermitted.wp_lbO
 theorem auth.authStore.IsAdminPermitted.wp_lb
     (h_IsAuthEnabled : auth.authStore.IsAuthEnabled.specLb (GF := GF))
     (h_lockedReadTx : auth.authStore.lockedReadTx.specLb (GF := GF) (hG := hG))
+    (h_unlockReadTx : auth.authStore.unlockReadTx.spec (GF := GF) (hG := hG))
     (h_hasRootRole : auth.hasRootRole.spec (GF := GF) (hG := hG)) :
     auth.authStore.IsAdminPermitted.specLb (GF := GF) (hG := hG) := by
   intro st R M n a info dq
   iintro %Φ ⟨#Hpkg, #Hinv, Hrd, Ha, #Hlb⟩ HΦ
-  iapply (auth.authStore.IsAdminPermitted.wp_lbO h_IsAuthEnabled h_lockedReadTx h_hasRootRole
+  iapply (auth.authStore.IsAdminPermitted.wp_lbO h_IsAuthEnabled h_lockedReadTx h_unlockReadTx h_hasRootRole
     st R M n a (some info) dq) $$ [Hrd Ha]
   · iunfold authInfoAt; iframe; iframe #
   iintro !> %err ⟨Hrd, Ha, #He, #Hv⟩

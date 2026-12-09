@@ -605,11 +605,26 @@ theorem permRefusalM_noUser (M : AuthMode) (n : Nat) (info : AuthInfo) (key rang
     iintro ⟨%i, %sf, #Hsf, %Hb⟩ ⟨%j, %sr, #Hsr, %Hr⟩ ⟨%ju, #Hsu, %Hju⟩ #He %_
     isplitr
     · iexists i, sf; iframe Hsf; ipureintro; exact ⟨Hb.1, Hb.2.symm⟩
-    · iright; iright; iframe He; iexists j, ju, ju, sr, sta, sta; iframe Hsr Hsu; ipureintro
+    · iright; iright; ileft; iframe He; iexists j, ju, ju, sr, sta, sta; iframe Hsr Hsu; ipureintro
       refine ⟨Hr.1, Hju, Hju, h0, by rw [← Hr.2]; exact hcur, fun u hu' => ?_⟩
       have hu'' : sta.users !! info.Username' = some u := hu'
       rw [hu] at hu''; cases hu''
   | _ => unfold permRefusalM; iintro - - - -; itrivial
+
+/-- `lockedReadTx` found the store closed: `ErrAuthStoreClosed` (readclose, 2026-12-09), with auth
+enabled. -/
+theorem permRefusalM_closed (M : AuthMode) (n : Nat) (info : AuthInfo) (key rangeEnd : GoString)
+    (op : PermType) (err : GoInterface) :
+    enabledVerdictFrom (GF := GF) M n true ⊢ closedErrIs err -∗
+      permRefusalM M n info key rangeEnd op err := by
+  cases M with
+  | on γa =>
+    unfold enabledVerdictFrom permRefusalM permRefusalFrom
+    iintro ⟨%i, %sf, #Hsf, %Hb⟩ #Hc %_
+    isplitr
+    · iexists i, sf; iframe Hsf; ipureintro; exact ⟨Hb.1, Hb.2.symm⟩
+    · iright; iright; iright; iexact Hc
+  | _ => unfold permRefusalM; iintro - -; itrivial
 
 theorem permRefusalM_cache_refused (M : AuthMode) (n : Nat) (info : AuthInfo)
     (key rangeEnd : GoString) (pt : go_etcd_io.etcd.api.v3.authpb.Permission_Type)
@@ -626,7 +641,7 @@ theorem permRefusalM_cache_refused (M : AuthMode) (n : Nat) (info : AuthInfo)
     iintro ⟨%i, %sf, #Hsf, %Hb⟩ ⟨%j, %sr, #Hsr, %Hr⟩ ⟨%ju, #Hsu, %Hju⟩ ⟨%k, %sc, #Hsc, %Hc⟩ #He %_
     isplitr
     · iexists i, sf; iframe Hsf; ipureintro; exact ⟨Hb.1, Hb.2.symm⟩
-    · iright; iright; iframe He; iexists j, ju, k, sr, sta, sc; iframe Hsr Hsu Hsc; ipureintro
+    · iright; iright; ileft; iframe He; iexists j, ju, k, sr, sta, sc; iframe Hsr Hsu Hsc; ipureintro
       refine ⟨Hr.1, Hju, Hc.1, h0, by rw [← Hr.2]; exact hcur, fun u hu' => ?_⟩
       have hu'' : sta.users !! info.Username' = some u := hu'
       rw [hu] at hu''; cases hu''
@@ -752,7 +767,7 @@ def auth.authStore.isOpPermitted.specLb : Prop :=
     (App (App (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"isOpPermitted")) (Val #info.Username')) (Val #info.Revision')) (Val #key)) (Val #re))
       (Val #pt))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authErrIs err ∗
-      permVerdictFrom M n info k e (permOp pt) err }}
+      (closedErrIs err ∨ permVerdictFrom M n info k e (permOp pt) err) }}
 
 /-- `isOpPermitted.specLb` with the refusal half, each error tied to its case (`permRefusalM`;
 auth-guard-completeness, `isWatchPermitted`). -/
@@ -764,7 +779,8 @@ def auth.authStore.isOpPermitted.specLbR : Prop :=
     (App (App (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"isOpPermitted")) (Val #info.Username')) (Val #info.Revision')) (Val #key)) (Val #re))
       (Val #pt))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authErrIs err ∗
-      permVerdictFrom M n info k e (permOp pt) err ∗ permRefusalM M n info k e (permOp pt) err }}
+      (closedErrIs err ∨ permVerdictFrom M n info k e (permOp pt) err) ∗
+      permRefusalM M n info k e (permOp pt) err }}
 
 theorem auth.authStore.isOpPermitted.wp_lbR
     (h_IsAuthEnabled : auth.authStore.IsAuthEnabled.specLb (GF := GF))
@@ -777,6 +793,7 @@ theorem auth.authStore.isOpPermitted.wp_lbR
     (h_Error : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (h_hasRootRole : auth.hasRootRole.spec (GF := GF) (hG := hG))
     (h_lockedReadTx : auth.authStore.lockedReadTx.specLb (GF := GF) (hG := hG))
+    (h_unlockReadTx : auth.authStore.unlockReadTx.spec (GF := GF) (hG := hG))
     (h_isRangeOpPermitted : auth.authStore.isRangeOpPermitted.specLb (GF := GF)) :
     auth.authStore.isOpPermitted.specLbR (GF := GF) := by
   intro st R M n info key re k e dk de pt
@@ -818,7 +835,7 @@ theorem auth.authStore.isOpPermitted.wp_lbR
     isplitl []
     · iunfold authErrIs; ileft; ipureintro; rfl
     isplitl []
-    · iapply permVerdictFrom_of_disabled M n info k e (permOp pt) $$ Hev
+    · iright; iapply permVerdictFrom_of_disabled M n info k e (permOp pt) $$ Hev
     · iapply (permRefusalM_nil M n info k e (permOp pt))
   wp_auto
   wp_if_destruct
@@ -832,7 +849,7 @@ theorem auth.authStore.isOpPermitted.wp_lbR
       iframe HeUEa
       ipureintro; simp
     isplitl []
-    · iapply (permVerdictFrom_rev0 M n info k e (permOp pt) (GoInterface.ok eUE) (fun h => by cases h)
+    · iright; iapply (permVerdictFrom_rev0 M n info k e (permOp pt) (GoInterface.ok eUE) (fun h => by cases h)
         (by rw [Hif]; word)) $$ Hev
     · iapply (permRefusalM_rev0 M n info k e (permOp pt) (GoInterface.ok eUE) (by rw [Hif]; word)) $$ Hev HoUE
   have h0 : uint.nat info.Revision' ≠ 0 := fun h => Hif (by word)
@@ -862,12 +879,28 @@ theorem auth.authStore.isOpPermitted.wp_lbR
       iframe HeORa
       ipureintro; simp
     isplitl []
-    · iapply (permVerdictFrom_oldRev M n info k e (permOp pt) (GoInterface.ok eOR) cur
+    · iright; iapply (permVerdictFrom_oldRev M n info k e (permOp pt) (GoInterface.ok eOR) cur
         (fun h => by cases h) (by word)) $$ Hev Hrv
     · iapply (permRefusalM_oldRev M n info k e (permOp pt) (GoInterface.ok eOR) cur h0 (by word)) $$ Hev Hrv HoOR
   have hcur : uint.nat cur ≤ uint.nat info.Revision' := by word
   ihave #Hev' := enabledVerdictFrom_verdict M n true $$ Hev
-  wp_apply (h_lockedReadTx st R M n) $$ [$Hinv $Hbr $HR $Hlb $Hev'] as %tx ⟨Hbr, Htx⟩
+  wp_apply (h_lockedReadTx st R M n) $$ [$Hinv $Hbr $HR $Hlb $Hev'] as %tx %err Hrt
+  icases Hrt with (⟨#Hcl, Hbr, HR⟩ | ⟨%Herr, Hheld, Htx⟩)
+  · -- closed: `ErrAuthStoreClosed`
+    ihave #Hcl' := Hcl
+    iunfold closedErrIs at Hcl'
+    icases Hcl' with ⟨%ecl, -, %Hecl⟩
+    subst Hecl
+    wp_auto
+    iapply HΦ
+    iunfold authRd
+    iframe
+    isplitl []
+    · iapply authErrIs_of_closed $$ Hcl
+    isplitl []
+    · ileft; iexact Hcl
+    · iapply (permRefusalM_closed M n info k e (permOp pt) (GoInterface.ok ecl)) $$ Hev Hcl
+  subst Herr
   iunfold authReadTxLockedFrom at Htx
   icases Htx with ⟨%ti, %Hti, Htx⟩
   subst Hti
@@ -895,10 +928,8 @@ theorem auth.authStore.isOpPermitted.wp_lbR
     wp_apply h_Error
     · iexact Hlgnn
     (try wp_auto)
-    wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-    iapply HRU $$ Htok
-    inext
-    iintro HR
+    wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+    · iunfold rUnlockOk; iintro !>; iapply HRU
     (try wp_auto)
     iapply HΦ
     iunfold authRd
@@ -910,7 +941,7 @@ theorem auth.authStore.isOpPermitted.wp_lbR
       iframe HePDa
       ipureintro; simp
     isplitl []
-    · iapply (permVerdictFrom_noUser M n info k e (permOp pt) (GoInterface.ok ePD) v.atUsers
+    · iright; iapply (permVerdictFrom_noUser M n info k e (permOp pt) (GoInterface.ok ePD) v.atUsers
         (fun h => by cases h) Hnone) $$ Hev Hsnap
     · iapply (permRefusalM_noUser M n info k e (permOp pt) (GoInterface.ok ePD) cur v.atUsers h0 hcur Hnone) $$ Hev Hrv Hsnap HoPD
   ihave Hu' := userOut_some u v.atUsers info.Username' Hif $$ Hu
@@ -925,10 +956,8 @@ theorem auth.authStore.isOpPermitted.wp_lbR
     · ipureintro; exact ⟨Hpt, Hlen⟩
     cases okr
     · (try wp_auto)
-      wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-      iapply HRU $$ Htok
-      inext
-      iintro HR
+      wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+      · iunfold rUnlockOk; iintro !>; iapply HRU
       (try wp_auto)
       iapply HΦ
       iunfold authRd
@@ -940,14 +969,12 @@ theorem auth.authStore.isOpPermitted.wp_lbR
         iframe HePDa
         ipureintro; simp
       isplitl []
-      · iapply (permVerdictFrom_cache_refused M n info k e pt (GoInterface.ok ePD) v.atUsers roles
+      · iright; iapply (permVerdictFrom_cache_refused M n info k e pt (GoInterface.ok ePD) v.atUsers roles
           (fun h => by cases h) Hur.1 hn) $$ Hev Hsnap Hcv
       · iapply (permRefusalM_cache_refused M n info k e pt (GoInterface.ok ePD) cur v.atUsers roles h0 hcur Hur.1 hn) $$ Hev Hrv Hsnap Hcv HoPD
     · (try wp_auto)
-      wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-      iapply HRU $$ Htok
-      inext
-      iintro HR
+      wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+      · iunfold rUnlockOk; iintro !>; iapply HRU
       (try wp_auto)
       iapply HΦ
       iunfold authRd
@@ -955,14 +982,12 @@ theorem auth.authStore.isOpPermitted.wp_lbR
       isplitl []
       · iunfold authErrIs; ileft; ipureintro; rfl
       isplitl []
-      · iapply (permVerdictFrom_cache_pass M n info k e pt cur v.atUsers roles h0 hcur Hur.1) $$ Hrv Hsnap Hcv
+      · iright; iapply (permVerdictFrom_cache_pass M n info k e pt cur v.atUsers roles h0 hcur Hur.1) $$ Hrv Hsnap Hcv
       · iapply (permRefusalM_nil M n info k e (permOp pt))
   · have hroot : isRoot roles := by rw [← Hur.2.1]; exact of_decide_eq_true Hroot.symm
     (try wp_auto)
-    wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-    iapply HRU $$ Htok
-    inext
-    iintro HR
+    wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+    · iunfold rUnlockOk; iintro !>; iapply HRU
     (try wp_auto)
     iapply HΦ
     iunfold authRd
@@ -970,7 +995,7 @@ theorem auth.authStore.isOpPermitted.wp_lbR
     isplitl []
     · iunfold authErrIs; ileft; ipureintro; rfl
     isplitl []
-    · iapply (permVerdictFrom_root M n info k e (permOp pt) cur v.atUsers roles h0 hcur Hur.1 hroot) $$ Hrv Hsnap
+    · iright; iapply (permVerdictFrom_root M n info k e (permOp pt) cur v.atUsers roles h0 hcur Hur.1 hroot) $$ Hrv Hsnap
     · iapply (permRefusalM_nil M n info k e (permOp pt))
 
 /-- `specLb`, of `specLbR` (the refusal half dropped). -/
@@ -985,12 +1010,13 @@ theorem auth.authStore.isOpPermitted.wp_lb
     (h_Error : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (h_hasRootRole : auth.hasRootRole.spec (GF := GF) (hG := hG))
     (h_lockedReadTx : auth.authStore.lockedReadTx.specLb (GF := GF) (hG := hG))
+    (h_unlockReadTx : auth.authStore.unlockReadTx.spec (GF := GF) (hG := hG))
     (h_isRangeOpPermitted : auth.authStore.isRangeOpPermitted.specLb (GF := GF)) :
     auth.authStore.isOpPermitted.specLb (GF := GF) := by
   intro st R M n info key re k e dk de pt
   iintro %Φ Hpre HΦ
   iapply (auth.authStore.isOpPermitted.wp_lbR h_IsAuthEnabled h_Revision h_Uint64 h_ByteString
-    h_ZError h_Warn h_String h_Error h_hasRootRole h_lockedReadTx h_isRangeOpPermitted
+    h_ZError h_Warn h_String h_Error h_hasRootRole h_lockedReadTx h_unlockReadTx h_isRangeOpPermitted
     st R M n info key re k e dk de pt) $$ Hpre
   iintro !> %err ⟨Hrd, Hk, He, Herr, Hv, -⟩
   iapply HΦ
