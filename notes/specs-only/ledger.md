@@ -347,6 +347,17 @@ One entry per defect, newest first, in this format:
   h7-n4-specs:317). Allocation: `memberLeft0`'s snapshot claim gains `hs.ents = []` (a new generation's claim,
   `namesOf` at an empty log, `DataLeftCrash`), so `dbWritesBelow js hs 0` holds vacuously (`MemberSlotAlloc`); the
   crash consumer (`dataLeft0_crashG`'s `db` step) drops the conjunct.
+- **Note (reach of `memberLeft0`'s `hs.ents = []`, outside the approved text; n4b, 2026-12-08).** A walk of the
+  statements (definitions unfolded, `logs/h7/n4b/walk2.log`) finds theorem A reaching it: `etcdBootCOff_holds →
+  memberCrash.memberFirstCrashR.law → memberKeepRF → etcd_dist.memberGen → memberFirstL → wal.bootResLeftD0 →
+  memberAreasLeft0 → dataAreaLeftA0 → dataLeft0 → memberLeft0`, and `clusterStartDCC → memberPcD → memberPc →
+  memberGen → …` likewise. So it moves theorem A's statement (the first-start leftovers `memberGen` names: a crash
+  law producing them must now also give an empty-logged snapshot claim, which every producer has, `namesOf` at an
+  empty log). No `TopLevelRobustness` statement reaches it (`etcd_robust`, `etcd_robust_nocrash`, `k8s_robust_nocrash`,
+  `k8s_authz_robust`, `mvccfull_robust`: none), and no axiom fingerprint moved. Pending: coordinator-E's ruling as an
+  amendment (raised by the H7 lead). `dbDurOk` itself reaches theorem A through `bootstrap.firstK.law →
+  bootstrapContractK → srvKeepInv → srvKeepAt → dataKeepF → dataDbRow` and `NewServer.arm.law` (`srvMemberDir`), as
+  the approved N3 rev. 5 text implies.
 
 ## 2026-12-08: hNS H7 N6 rev. 5: `walCreateEnd` without `b` (pre and post `emp`); `wal.Create.specFresh` deleted in H7's change, `WalTester`'s `Boot` on the canonical spec (proposed, after coordinator-E #84 7505085606; awaiting OK)
 
