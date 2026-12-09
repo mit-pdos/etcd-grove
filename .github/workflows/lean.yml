@@ -27,9 +27,12 @@ permissions:
 jobs:
   build:
     runs-on: coqdev
-    # A full build from nothing (Perennial and Iris included) is well under an
-    # hour on the runner; three hours means something hung.
-    timeout-minutes: 180
+    # A full build from nothing (Perennial and Iris included) took 3h15m on the
+    # runner on 2026-12-08 (75003 jobs; 2h55m on 2026-12-03), past the old
+    # three-hour limit. Six hours leaves room to grow; the Build step's own
+    # limit below is shorter, so the report and the dependency cache are still
+    # saved when it is the build that runs out of time.
+    timeout-minutes: 360
 
     # `bash` selects `bash --noprofile --norc -eo pipefail {0}`; the default
     # shell has no pipefail.
@@ -146,6 +149,7 @@ jobs:
         # `timed-build.py` is `lake build`, recording each module compile's
         # timing for the report below.
         id: build
+        timeout-minutes: 330
         run: ./etc/timed-build.py
       - name: Build report
         # Pass or fail (time, parallelism over time, critical path); also on
