@@ -112,7 +112,7 @@ theorem memberFirstCrashF0e_law_holds (C : etcd_dist.MemberCl)
   iunfold memberKeepF0e at Hk
   icases Hk with ⟨#Hcf, Hlc2, %r, %γd, %Sr, %kr, %s, %hkr, #Hids, Hk⟩
   simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte]
-  icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, ⟨%γc0, %γo0, -, Hdk⟩, Hrs, ⟨%x, Htok, -⟩, Hγd, ⟨%k, %hk, #Hsp, HKb, -, Htie⟩⟩
+  icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, -, ⟨%γc0, %γo0, -, Hdk⟩, Hrs, ⟨%x, Htok, -⟩, Hγd, ⟨%k, %hk, #Hsp, HKb, -, Htie⟩⟩
   -- (hNS H4 (4b)) the row's form of the WAL row
   icases Hrow with ⟨%γwr, -, Hrow⟩
   ihave Hrow := walNoSaveR_F h blank _ γwr $$ Hrow
@@ -120,7 +120,7 @@ theorem memberFirstCrashF0e_law_holds (C : etcd_dist.MemberCl)
   simp only [Bool.or_true]
   ihave Hdk := dataKeepF_eLower h cfg.DataDir' blank γc0 γo0 $$ Hdk
   obtain ⟨hdir, hin, hcl, hsio, hr, -⟩ := hp
-  obtain ⟨hkOk, -, hkh⟩ := hk
+  obtain ⟨hkOk, -, hkh, -⟩ := hk
   have hkjd : (cfg.DataDir', k.jd) ∈ h.R := hkh ▸ hkOk.2.2.2.2.2.1
   subst hkh
   -- the WAL area's file-system instance is the program's (`HasExt`'s `sem_eq`)

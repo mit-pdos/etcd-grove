@@ -74,7 +74,7 @@ theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoStr
     simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte]
     icases Hat with ⟨Hpu, Hat⟩
     imod later_exists_except0 $$ Hat with ⟨%h, Hat⟩
-    imod later_exists_except0 $$ Hat with ⟨%blank, Hp, Hwk, Hrow, Hdk, Hrs, Hrest⟩
+    imod later_exists_except0 $$ Hat with ⟨%blank, Hp, Hwk, Hrow, Htie, Hdk, Hrs, Hrest⟩
     iapply fupd_mask_intro (show (∅ : CoPset) ⊆ (⊤ \ ↑srvClusterN) \ ↑srvKeepN from
       Iris.Std.LawfulSet.empty_subset)
     iintro Hclm
@@ -86,7 +86,7 @@ theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoStr
     isplit
     · iintro ⟨Hrs, -⟩
       imod Hclm with -
-      imod Hcl $$ [Hlc Hph' Hpu Hp Hwk Hrow Hdk Hrs Hrest] with -
+      imod Hcl $$ [Hlc Hph' Hpu Hp Hwk Hrow Htie Hdk Hrs Hrest] with -
       · inext
         iunfold srvKeepBody
         unfold srvKeepPh
@@ -96,12 +96,12 @@ theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoStr
         simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte]
         iframe Hpu
         iexists h, blank
-        iframe Hp Hwk Hrow Hdk Hrs Hrest
+        iframe Hp Hwk Hrow Htie Hdk Hrs Hrest
       imodintro
       iframe Hph Hγi Hnc
     · iintro Hrs
       imod Hclm with -
-      imod Hcl $$ [Hlc Hph' Hpu Hp Hwk Hrow Hdk Hrs Hrest] with -
+      imod Hcl $$ [Hlc Hph' Hpu Hp Hwk Hrow Htie Hdk Hrs Hrest] with -
       · inext
         iunfold srvKeepBody
         unfold srvKeepPh
@@ -111,7 +111,7 @@ theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoStr
         simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte]
         iframe Hpu
         iexists h, blank
-        iframe Hp Hwk Hrow Hdk Hrs Hrest
+        iframe Hp Hwk Hrow Htie Hdk Hrs Hrest
       imodintro
       iframe Hph Hγi Hnc
   · iintro ⟨Hph, Hγi⟩ Hnc
@@ -126,13 +126,13 @@ theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoStr
     simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte]
     icases Hat with ⟨-, Hat⟩
     imod later_exists_except0 $$ Hat with ⟨%h, Hat⟩
-    imod later_exists_except0 $$ Hat with ⟨%blank, >%Hp, Hwk, Hrow, Hdk, Hrs, Hrest⟩
+    imod later_exists_except0 $$ Hat with ⟨%blank, >%Hp, Hwk, Hrow, -, Hdk, Hrs, Hrest⟩
     imod later_exists_except0 $$ Hdk with ⟨%γc', Hdk⟩
     imod later_exists_except0 $$ Hdk with ⟨%γo', >%Hpin, Hdk⟩
     icases Hrest with ⟨Htok, Hγd, Hk0⟩
     imod later_exists_except0 $$ Htok with ⟨%x', Htok, >%Hx'⟩
     imod later_exists_except0 $$ Hk0 with ⟨%k0, >%Hk0, Hsp, HKb, -, Htie⟩
-    obtain ⟨hok0, hkey0, hk0h⟩ := Hk0
+    obtain ⟨hok0, hkey0, hk0h, -⟩ := Hk0
     have hx0 : k0.νk.x = x' := Hx' k0 _ hkey0
     obtain ⟨hpc, hpo⟩ := Hpin k0 _ hkey0
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := hkey0

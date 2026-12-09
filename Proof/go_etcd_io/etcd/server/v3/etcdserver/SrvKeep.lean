@@ -583,6 +583,11 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
           ∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.h.toWalA = h.toWalA⌝ ∗ srvWalKeep h ∗
         -- (hNS H7, (d)+F1 (α)) the WAL row at the key's state ghost `γw`
         (∃ γw : GName, ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.γw = γw⌝ ∗ walNoSaveR h blank e γw) ∗
+        -- (hNS H7, (d)+F1 amendments (x1), (x3r), coordinator-E #84 7544528693) the key's witnesses at one backend
+        -- file one-shot `γk`, at raft's names `γ` up to the registry, and at a snapshot map the cluster names
+        ⌜(∃ γk : GName, ∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.γk = γk) ∧
+          ∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k →
+            (∃ r : GName, k.γ = { γ with reg := r }) ∧ γ.snapLoc id = some k.γd⌝ ∗
         -- (hNS H7, N4 T4 rev. 2) the data row at the key's `γc`, `γo`
         (∃ γc γo : GName, ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.γc = γc ∧ k.γo = γo⌝ ∗
           -- (hNS H7, (d)+F1 amendment (t), coordinator-E #84 7543997377) from the backend's move on, at `blank = true`
@@ -591,7 +596,9 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
         raftState γ.cl id RaftState.init ∗
         (∃ x, nodeCrashTok γ.cl id x ∗ ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.νk.x = x⌝) ∗
         ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
-        (if e then ∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k ∧ k.h = h⌝ ∗
+        (if e then ∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k ∧ k.h = h ∧
+            -- (hNS H7, (d)+F1 amendment (x4), coordinator-E #84 7544528693) the key holds of the witness rehandled
+            ∀ (h' : WalH GF) (c : w64) (ph : SrvKeepPh), h'.toWalA = k.h.toWalA → kr ph { k with h := h', cid := c }⌝ ∗
             osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k ∗
             -- (hNS H7, (d)+F1 amendment (u)) the backend file's one-shot, shot at the witness's `i0`
             dghostVar k.γk DFrac.discard (some k.i0) ∗

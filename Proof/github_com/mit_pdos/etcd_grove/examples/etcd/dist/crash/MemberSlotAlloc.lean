@@ -462,8 +462,11 @@ WAL's `wal.bootResLeftKA` at the slot's area, the armed vacancy `nodeVacantA`), 
 phase, and the slot's crash token (the crash handler's: `memberKeepS_of_srvKeepInv`). -/
 theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (γd : GName) (Kb Kbc : SrvKN GF → IProp GF) (kr : WalA GF → CrashNames → GName → SrvKeepKey GF)
-    (γc γo : GName)
-    (hkr : ∀ a x γw ph k, kr a x γw ph k → k.h.toWalA = a ∧ k.νk.x = x ∧ k.γc = γc ∧ k.γo = γo ∧ k.γw = γw)
+    (γc γo γk : GName)
+    (hkr : ∀ a x γw ph k, kr a x γw ph k → k.h.toWalA = a ∧ k.νk.x = x ∧ k.γc = γc ∧ k.γo = γo ∧ k.γw = γw ∧
+      k.γk = γk ∧ (∃ r : GName, k.γ = { γ with reg := r }) ∧ k.γd = γd)
+    -- (hNS H7, (d)+F1 amendment (x3r), coordinator-E #84 7544528693) the slot's snapshot map is the cluster's
+    (hsl : γ.snapLoc id = some γd)
     (E : CoPset) :
     £ 2 ∗ wal.bootResLeftD0 (GF := GF) cfg ∗ raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id ∗
       ghostMapAuth γd 1 (∅ : GMap w64 Unit) ⊢ |={E}=>
@@ -493,7 +496,12 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       obtain ⟨h1, h2, h3, h4, h5⟩ := hdir
       exact ⟨h1, h2, h3, h4, h5, fun k ph hk => (hkr _ _ _ ph k hk).1⟩
     isplitl [Hns]
-    · iexists γw; iframe Hns; ipureintro; exact fun k ph hk => (hkr _ _ _ ph k hk).2.2.2.2
+    · iexists γw; iframe Hns; ipureintro; exact fun k ph hk => (hkr _ _ _ ph k hk).2.2.2.2.1
+    isplitr
+    · ipureintro
+      refine ⟨⟨γk, fun k ph hk => (hkr _ _ _ ph k hk).2.2.2.2.2.1⟩, fun k ph hk => ?_⟩
+      obtain ⟨-, -, -, -, -, -, hγ, hd⟩ := hkr _ _ _ ph k hk
+      exact ⟨hγ, hd ▸ hsl⟩
     isplitl [Hdk]
     · iexists γc, γo; rw [Bool.or_false]; iframe Hdk; ipureintro
       exact fun k ph hk => ⟨(hkr _ _ _ ph k hk).2.2.1, (hkr _ _ _ ph k hk).2.2.2.1⟩

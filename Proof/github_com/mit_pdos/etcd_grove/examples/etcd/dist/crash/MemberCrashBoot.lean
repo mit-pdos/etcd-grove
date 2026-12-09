@@ -370,8 +370,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, nh, gs, th, cr⟩)
               (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, nh, gs, th, cr⟩)
               (fun a x γw => srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo a (fun _ => iprop(True)) x γw γbk γd)
-              γc γo (fun _ _ _ _ _ hk => ⟨hk.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.1, hk.2.2.1, hk.2.2.2.2.1, hk.2.2.2.2.2.2.2.2.1⟩)
-              (⊤ \ ↑memberCrash.memberGenN))
+              γc γo γbk (fun _ _ _ _ _ hk => ⟨hk.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.1, hk.2.2.1, hk.2.2.2.2.1,
+                hk.2.2.2.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.2.2.1, ⟨r, hk.2.1⟩, hk.2.2.2.2.2.2.2.2.2.2⟩)
+              Hsloc (⊤ \ ↑memberCrash.memberGenN))
               $$ [Hlc2 Hwb Hrs Hv Hsdir]
               with ⟨%x, %γph, %γt, %a, %γw, Hwbk, Hva, #Hkinv, Hph, Htkt, Hcw⟩
             · iframe
