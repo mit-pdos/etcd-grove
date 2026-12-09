@@ -406,22 +406,26 @@ theorem memBootFK_compPK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
     (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF)
     (hSWA : compSWAlloc.law srvK SW) :
     memBootFK.law C cfg id (compPK cl walA id dd rows Bt BtF srvK SW SW') := by
-  intro L N n ρ r w hdd hnm hraft hau
+  intro L N n ρ r w d hdd hnm hraft hau hpend
   -- (the kernel note above) the generation split into its fields before the update
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
-  iintro Hrows Hnb Hnv Hreg Hwf Hdc
+  iintro Htie Hrows Hnb Hnv Hreg Hwf Hdc
   imod (hSWA ⟨fl, lc, nh, gs, th, cr⟩ N) with ⟨%γs, Hk, Ht, Hsw⟩
   imodintro
   iexists γs
   simp only [compPK, compK]
   rw [hraft]
   iframe Hk Ht
-  iframe Hrows Hnb Hnv Hdc Hsw
+  iframe Hrows Hnb Hnv Hsw
   isplitl [Hreg]
   · unfold memStorRegAuth
     iexact Hreg
-  iexists w
-  iexact Hwf
+  isplitl [Hwf]
+  · iexists w
+    iexact Hwf
+  iexists d
+  iframe Hdc Htie
+  ipureintro; exact hpend
 
 end nsK
 

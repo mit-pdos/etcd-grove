@@ -28990,3 +28990,16 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   Laws whose statements change only by `compX`'s argument: `memBootR.law`, `memBootFK.law` (and the defs `compKeep`,
   `compKeepX`, `compMemOut`'s uses). No law premise or post gains a resource besides the persistent `walBornG γbn`
   above. Decision: approved by the H7 lead (2026-12-09).
+- **`dataCodeF` at the crash's `d`, `memBootFK.law`'s tie premise (H7-d11, 2026-12-09; the coordinator's revision,
+  posted to proving-2).** Defect: `dataCodeF c g` held code's half of the abstract state at `DataAbs.empty`, but a
+  fresh disk after a crash may carry a leftover backend (`dataBootF` general in `d`); a bare `∀ d` in `memBootFK.law`
+  would ask code's boot to handle a live backend with no WAL, which no execution reaches. Change: `dataCodeF c g d`
+  (`ghostVar g.γa ½ d`); `memBootFK.law` takes `d`, `d.pend = none` and `⌜d.db = none ∨ ∃ D, d.db = some D ∧
+  bkPreImage D⌝ ∨ ∃ i, WalFs.walNamed n.a.dir i` (persistent); `compK`'s `.fresh` row carries the same at its `∃ d`.
+  Evidence: the caller (`I_comp_boot_fresh`, `compDiskF`) has `d.pend = none` from `dataIdle`; at `k = .none` and in
+  `walRepCF`'s unnamed window `phaseOk C .none b`, which with `dataCarry`'s `freshTie C d b'` gives the tie
+  (`CoupleCtx.preCreate := bkPreImage`); at a named unsaved WAL (Blank, area D's torn WAL: `walFilesK` holds
+  `walNamed`) the backend may be live (`NewServer`'s `ForceCommit` before the first `Save`), and Go runs
+  `wal.Unsaved` → true, `removeBackendDurably`, `Discard` before the first start (bootstrap.go:76-101 at 94728676f),
+  so code needs no tie there. `memBootFK_compPK` (proving-2's RestartGlue) adapted, applied by H7 (proving-2 may
+  object). Decision: the coordinator, via the H7 lead (2026-12-09).
