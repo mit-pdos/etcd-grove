@@ -29589,3 +29589,26 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   old fact. Reach: `etcdBootCOff_holds`, `clusterStartDCC` and `member_crash_boot_R` import neither `WalRestartBoot`
   nor `WalFreshTorn` (`etc/importers.py`: 12 importers, leaves `BootRestartComp`, `BtFDataDefs`, `BtFWalDirty`).
   Decision: option (i), the coordinator via the H7 lead (2026-12-09).
+
+- **2026-12-09, `walTornBk` shrunk to what precedes the Fatal; `wp_tornLentG`'s pre weakened in place; `walTornF.law`/
+  `walHaveErrF.law` gain `cfg.UnsafeNoFsync' = false`; `btfTornOpen.law` (H7-data2; option (2) and (a), the H7 lead's
+  rulings, (a) posted to proving-2 on #92 as applied by H7).** Spec: `walTornBk` (`robust/WalFreshTorn.lean`),
+  `bootstrapWALFromSnapshot.wp_tornLentG` (`robust/WalRestartBoot.lean`), `walTornF.law`, `walHaveErrF.law`
+  (`robust/BootFirstComp.lean`), `btfTornOpen.law` (new, `robust/BtFDataDefs.lean`). Defect: the torn-capable backend
+  spec (`bootstrapBackend.specRestartAtM`, nt=false) has a success arm for torn files that gives only `bkl ↦ bk` and a
+  snapshot, not `isMetaBackend`/`RT`/`isCI`/`ciRaftTerm`/the P-mono law. `walTornBk` demanded them, though on the torn
+  path `bootstrapWALFromSnapshot` reaches `openWALFromSnapshot`'s `Fatal` (bootstrap.go:866) before `catchUpWithBackend`
+  and `SetRaftTerm`, their only users. Its flags conjunct made any law producing it from the data side false for a `cfg`
+  with `UnsafeNoFsync = true`, since nothing in that pre constrains `cfg`. Change: `walTornBk cfg bp := ∃ bdq bb sdq so,
+  bp ↦{bdq} bb ∗ snapOptCC bb.snapshot' sdq so`. `wp_tornLentG`'s pre is that, the WAL files and the lens; its proof is
+  `wp_filesLentG`'s prefix up to `openWALFromSnapshot.wp_filesLentG` at `Pt := False` (no copy of the open loop). The
+  unused callee hypotheses and backend parameters are dropped. The one config fact the prefix needs,
+  `cfg.UnsafeNoFsync' = false` (`openWALFromSnapshot`'s `SetUnsafeNoFsync` between `Open` and `ReadAll`; `ForceNewCluster`
+  is read only after `catchUp`), becomes a premise of `walTornF.law` and `walHaveErrF.law`. `bootFirstS_holds`
+  discharges it from `Hcok` (`bootCfgOk`'s last conjunct). `btfTornOpen.law R0 L` is the data half of `walTornF.law`'s
+  first conjunct (`hHB`): `walWh ∗ btfFx0 R0` through `bootstrapBackend(cfg, true)` gives an error or `walWh ∗
+  btfTornFx L`. Unproved, not known false: both success arms of `specRestartAtM` produce the shrunk `walTornBk`. It
+  stands for the `.first` open lend (a store arm lending the whole `db` claim and a crash-mode open; DataRestartOpen's
+  D7/D8-style gaps) and `specRestartAtM`'s other premises (`bootCfgOk` beyond the flag, the budget, `dbOpensOk`, the
+  snap directory's torn input and revival take). Reach: theorem A imports none of these modules. Decision: H7's
+  rulings (2026-12-09).
