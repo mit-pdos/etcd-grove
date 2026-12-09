@@ -1,18 +1,18 @@
 /- Lean-first (no Rocq counterpart).
 
 **PROTOTYPE (issue #92, M0 scaffolding; branch `robust-scaffold/2026-12-09`, not for landing until coordinator-E,
-and Frans through 03, have ruled on its texts).** The pure layer of `notes/etcd-robust-plan.md` §§2.3-2.4: the two
-storage components' abstract states, their crash relations, the member's coupling `couple` and its abstract durable
-state `MemberDur`, with every pure lemma proved (no `sorry` in this file).
+and Frans through 03, have ruled on its texts).** The pure layer of `notes/etcd-robust-plan.md` §§2.3-2.4 as revised by
+`/shared/tmp/zeldovich-proving-3/etcd-robust-coupling.md` (2026-12-09), every lemma proved (no `sorry` here):
 
-- `WalAbs`: the WAL directory (§2.3). `saved` carries the synced contents `σ` and the batch a `Save` has written but
-  not yet synced (`pend`): a crash keeps either (a torn `Save` reads back as none, the fork's fix; a whole unsynced one
-  may survive). That is the plan's `walReadCrash` made concrete at batch granularity.
-- `DataAbs`: the data directory with the backend (§2.3): the durable backend `db` (`none`: no usable `db`), and the
-  received images present, by index.
-- `couple`: the pure relation the member keeps between them (§2.4), over two facts the data component owns
-  (`CoupleCtx`: which data is a pre-`wal.Create` stage of the constructors' schema, and a backend's consistent
-  index), so that this file names no file-level or mvcc definition.
+- `WalAbs`, `walAbsCrash`: the WAL component's internal vocabulary (its `walRep`'s abstract state), op-granular: a
+  crash keeps any prefix of the written `Save`s at least the synced one (risk (a): a first `Save` may be born by the
+  crash).
+- `DataAbs`, `dataAbsCrash`: the data component's internal vocabulary (n2os's P1/P2): the durable backend, an unsynced
+  commit (a crash keeps either), the durable received images (a `GMap`, so ghost-storable).
+- `WalFresh`, `DbFresh`, `phaseOk`: the member's lifecycle phase until its birth (the first durable `Save`), the only
+  pure relation between the components (coupling revision §4.1). The contents' relation is carried by the
+  components' certificates and read once at restart (`imageOk_of_certs`, not here).
+- `MemberDur`, `DiskImage`, `absOf`: the member's abstract durable state, what boot reads.
 -/
 module
 
@@ -37,67 +37,92 @@ variable [GooseExts]
 /-- The WAL's metadata (`wal.Create`'s `metadata` bytes: the member and cluster ids). -/
 abbrev WalMeta := List w8
 
-/-- **The WAL directory's abstract state** (§2.3). `none`: no WAL a restart reads (`wal.Exist` may answer either way,
-and if `true`, `wal.Unsaved` answers `true`); `unsaved md`: a durable WAL with no `Save` (`Exist` and `Unsaved` both
-`true`); `saved md σ pend`: a WAL whose synced records read back as `σ`, with `pend` the written, unsynced batch. -/
+/-- **The WAL directory's abstract state** (§2.3, made op-granular by risk (a) of the coupling revision, n4b
+2026-12-09: a whole unsynced `Save` may survive a crash, `GooseLang/Ext/AbsDisk/Impl.lean:115-119,197-200`,
+`WalRecsH.lean:173-182`). `none`: no WAL a restart reads. `made md H m`: a WAL created with metadata `md`; `H` lists
+the contents a restart reads after each `Save` record written since (`H[j-1]` at prefix `j`, no `Save` at prefix
+`0`); `m ≤ |H|` is the sync mark. A crash keeps a prefix `j` with `m ≤ j ≤ |H|`. -/
 inductive WalAbs where
   | none
-  | unsaved (md : WalMeta)
-  | saved (md : WalMeta) (σ : StorContents) (pend : Option StorContents)
+  | made (md : WalMeta) (H : List StorContents) (m : Nat)
 
-/-- **What a crash does to the WAL's abstract state**: nothing, but that the pending batch is either kept or lost. -/
+/-- **What a crash does to the WAL's abstract state**: a prefix at least the synced one survives, synced. -/
 def walAbsCrash : WalAbs → WalAbs → Prop
   | .none, w' => w' = .none
-  | .unsaved md, w' => w' = .unsaved md
-  | .saved md σ p, w' => w' = .saved md σ .none ∨ ∃ σp, p = some σp ∧ w' = .saved md σp .none
+  | .made md H m, w' => ∃ j, m ≤ j ∧ j ≤ H.length ∧ w' = .made md (H.take j) j
 
-/-- At rest: no pending batch. -/
-def WalAbs.rest : WalAbs → Prop
-  | .saved _ _ p => p = .none
+/-- Well-formed: the mark is within the history. -/
+def WalAbs.wf : WalAbs → Prop
+  | .made _ H m => m ≤ H.length
   | _ => True
 
-/-- The contents a restart reads (`ReadAll`), if any. -/
+/-- At rest: everything written is synced. -/
+def WalAbs.rest : WalAbs → Prop
+  | .made _ H m => m = H.length
+  | _ => True
+
+/-- The contents a restart reads (`ReadAll`), if a `Save` is there. -/
 def WalAbs.contents? : WalAbs → Option StorContents
-  | .saved _ σ _ => some σ
+  | .made _ H _ => H.getLast?
   | _ => .none
 
 /-! ## The data directory's abstract state -/
 
-/-- **The data directory's abstract state** (§2.3): the durable backend (`none`: absent, or only bbolt's own init
-leftovers) and the received images present (`member/snap/<i>.snap.db`), by index. -/
+/-- **The data directory's abstract state** (§2.3; n2os's P1/P2, 2026-12-09): the durable backend `db` (`none`:
+absent, or only bbolt's own init leftovers), a backend commit written but not yet synced (`pend`: between
+`writeMeta`'s write and its `fdatasync`, `tx.go:615-624`, a crash keeps either; the WAL's `pend` situation), and the
+received images whose files are durable (`member/snap/<i>.snap.db` after the directory's sync; files still pending,
+`SaveDBFrom`'s before its sync and `ReleaseSnapDBs`' removals before theirs, stay inside the component's
+representation). `snaps` is a `GMap`, so that the state can be held in a ghost variable. -/
 structure DataAbs where
   db : Option backend.Data
-  snaps : Nat → Option backend.Data
+  pend : Option backend.Data
+  snaps : GMap w64 backend.Data
 
 /-- No received image. -/
-def DataAbs.noSnaps (d : DataAbs) : Prop := ∀ i, d.snaps i = .none
+def DataAbs.noSnaps (d : DataAbs) : Prop := ∀ i, d.snaps !! i = .none
 
 /-- The empty data directory. -/
-def DataAbs.empty : DataAbs := ⟨.none, fun _ => .none⟩
+def DataAbs.empty : DataAbs := ⟨.none, .none, ∅⟩
 
-/-- **What a crash does to the data directory's abstract state**: nothing (commits are atomic, `BoltCrashDb`; a
-rename in flight is resolved inside the component). -/
-def dataAbsCrash (d d' : DataAbs) : Prop := d' = d
+/-- The backends a crash may leave: the durable one, or the pending commit's. -/
+def DataAbs.dbOut (d : DataAbs) (D : backend.Data) : Prop := d.db = some D ∨ d.pend = some D
 
-/-! ## The coupling -/
+/-- At rest: no pending commit. -/
+def DataAbs.rest (d : DataAbs) : Prop := d.pend = .none
 
-/-- The two facts of the data component the coupling is stated over. -/
+/-- **What a crash does to the data directory's abstract state**: the pending commit, if any, is kept or lost
+(commits are otherwise atomic, `BoltCrashDb`; a received image's rename in flight is resolved inside the
+component). -/
+def dataAbsCrash (d d' : DataAbs) : Prop :=
+  d' = { d with pend := .none } ∨ ∃ D, d.pend = some D ∧ d' = { d with db := some D, pend := .none }
+
+/-! ## The member's lifecycle phase (the coupling revision, §4.1) -/
+
+/-- **The WAL's lifecycle while no `Save` is durable** (`etcd-robust-coupling.md` §3.1): no WAL a restart reads, or a
+durable WAL with no `Save`. After the first durable `Save` the WAL exports the persistent `walSaved` instead. -/
+inductive WalFresh where
+  | none
+  | unsaved (md : WalMeta)
+
+/-- **The backend's lifecycle before the member's birth** (§3.2): no usable `db`, or a stage `D` of it. After the
+birth the data component exports the persistent `dataBorn` instead. -/
+inductive DbFresh where
+  | absent
+  | stage (D : backend.Data)
+
+/-- The one fact of the data component the phase is stated over (R3, narrowed by §7 (a): an interrupted bbolt
+init, init's empty database, or the meta bucket alone; `dbLeft`'s `blank = false` cases). -/
 structure CoupleCtx where
-  /-- `D` is a stage of the constructors' schema before `wal.Create` returned (R3). -/
   preCreate : backend.Data → Prop
-  /-- `D`'s consistent index. -/
-  ci : backend.Data → Nat
 
-/-- A WAL contents' live snapshot record above the backend's index has its image among the received ones. -/
-def snapRows (C : CoupleCtx) (σ : StorContents) (d : DataAbs) : Prop :=
-  ∀ s D, σ.snap = some s → d.db = some D → C.ci D < uint.nat s.Metadata'.Index' →
-    ∃ Di, d.snaps (uint.nat s.Metadata'.Index') = some Di
-
-/-- **The member's coupling of its two components** (§2.4). -/
-def couple (C : CoupleCtx) : WalAbs → DataAbs → Prop
-  | .none, d => d.noSnaps ∧ ∀ D, d.db = some D → C.preCreate D
-  | .unsaved _, d => d.noSnaps
-  | .saved _ σ p, d => (∃ D, d.db = some D) ∧ snapRows C σ d ∧ ∀ σp, p = some σp → snapRows C σp d
+/-- **The pure lifecycle relation** the member invariant keeps until the birth (§4.1): a backend left with no WAL is
+a pre-`wal.Create` stage. The contents' relation (WAL records, backend data, received images) is carried by the
+components' certificates, not here (§4.2), and read once at restart (`imageOk_of_certs`). -/
+def phaseOk (C : CoupleCtx) : WalFresh → DbFresh → Prop
+  | .none, .absent => True
+  | .none, .stage D => C.preCreate D
+  | .unsaved _, _ => True
 
 /-! ## The member's abstract durable state -/
 
@@ -108,18 +133,18 @@ structure DiskImage where
   md : WalMeta
   σ : StorContents
   D : backend.Data
-  snaps : Nat → Option backend.Data
+  snaps : GMap w64 backend.Data
 
 /-- **The member's abstract durable state** (§2.4): a first start, or an image. -/
 inductive MemberDur where
   | fresh
   | image (w : DiskImage)
 
-/-- The member's abstract state of its components' (at rest). -/
+/-- The member's abstract state of its components'. -/
 def absOf : WalAbs → DataAbs → MemberDur
-  | .saved md σ _, d => match d.db with
-      | some D => .image ⟨md, σ, D, d.snaps⟩
-      | .none => .fresh
+  | .made md H _, d => match H.getLast?, d.db with
+      | some σ, some D => .image ⟨md, σ, D, d.snaps⟩
+      | _, _ => .fresh
   | _, _ => .fresh
 
 /-! ## Pure lemmas -/
@@ -127,134 +152,140 @@ def absOf : WalAbs → DataAbs → MemberDur
 theorem walAbsCrash_rest {w w' : WalAbs} (h : walAbsCrash w w') : w'.rest := by
   cases w with
   | none => subst h; trivial
-  | unsaved md => subst h; trivial
-  | saved md σ p =>
-    rcases h with rfl | ⟨σp, -, rfl⟩ <;> rfl
+  | made md H m =>
+    obtain ⟨j, -, hj, rfl⟩ := h
+    simp only [WalAbs.rest, List.length_take]; omega
+
+theorem walAbsCrash_wf {w w' : WalAbs} (h : walAbsCrash w w') : w'.wf := by
+  cases w with
+  | none => subst h; trivial
+  | made md H m =>
+    obtain ⟨j, -, hj, rfl⟩ := h
+    simp only [WalAbs.wf, List.length_take]; omega
 
 /-- A crash of a WAL at rest changes nothing. -/
 theorem walAbsCrash_of_rest {w w' : WalAbs} (hr : w.rest) (h : walAbsCrash w w') : w' = w := by
   cases w with
   | none => exact h
-  | unsaved md => exact h
-  | saved md σ p =>
-    simp only [WalAbs.rest] at hr; subst hr
-    rcases h with rfl | ⟨σp, hp, -⟩
-    · rfl
-    · cases hp
+  | made md H m =>
+    simp only [WalAbs.rest] at hr
+    obtain ⟨j, hmj, hj, rfl⟩ := h
+    have : j = H.length := by omega
+    subst this; simp [hr]
 
 /-- **Crash idempotence**: a second crash changes nothing. -/
 theorem walAbsCrash_idem {w w' w'' : WalAbs} (h : walAbsCrash w w') (h' : walAbsCrash w' w'') : w'' = w' :=
   walAbsCrash_of_rest (walAbsCrash_rest h) h'
 
-/-- Every WAL may crash (the relation is total). -/
-theorem walAbsCrash_total (w : WalAbs) : ∃ w', walAbsCrash w w' := by
+/-- A well-formed WAL may crash (the relation is total on well-formed states). -/
+theorem walAbsCrash_total {w : WalAbs} (hw : w.wf) : ∃ w', walAbsCrash w w' := by
   cases w with
   | none => exact ⟨_, rfl⟩
-  | unsaved md => exact ⟨_, rfl⟩
-  | saved md σ p => exact ⟨_, .inl rfl⟩
+  | made md H m => exact ⟨_, H.length, hw, Nat.le_refl _, rfl⟩
 
-/-- A crash keeps the WAL's kind and metadata. -/
 theorem walAbsCrash_none {w' : WalAbs} : walAbsCrash .none w' ↔ w' = .none := Iff.rfl
 
-theorem walAbsCrash_unsaved {md : WalMeta} {w' : WalAbs} : walAbsCrash (.unsaved md) w' ↔ w' = .unsaved md :=
-  Iff.rfl
+/-- A crash keeps the metadata and a prefix of the history containing the synced part. -/
+theorem walAbsCrash_made {md : WalMeta} {H : List StorContents} {m : Nat} {w' : WalAbs} :
+    walAbsCrash (.made md H m) w' ↔ ∃ j, m ≤ j ∧ j ≤ H.length ∧ w' = .made md (H.take j) j := Iff.rfl
 
-/-- What a crash keeps of a saved WAL: the synced contents, or the pending batch's. -/
-theorem walAbsCrash_saved {md : WalMeta} {σ : StorContents} {p : Option StorContents} {w' : WalAbs} :
-    walAbsCrash (.saved md σ p) w' ↔ ∃ σ', (σ' = σ ∨ p = some σ') ∧ w' = .saved md σ' .none := by
-  constructor
-  · rintro (rfl | ⟨σp, hp, rfl⟩)
-    · exact ⟨σ, .inl rfl, rfl⟩
-    · exact ⟨σp, .inr hp, rfl⟩
-  · rintro ⟨σ', (rfl | hp), rfl⟩
-    · exact .inl rfl
-    · exact .inr ⟨σ', hp, rfl⟩
+/-- **Born by the crash** (risk (a)): a created WAL with no synced `Save` and some written one crashes to no `Save`
+or to a prefix with one. -/
+theorem walAbsCrash_unborn {md : WalMeta} {H : List StorContents} {w' : WalAbs} (h : walAbsCrash (.made md H 0) w') :
+    w' = .made md [] 0 ∨ ∃ j, 0 < j ∧ j ≤ H.length ∧ w' = .made md (H.take j) j := by
+  obtain ⟨j, -, hj, rfl⟩ := h
+  rcases Nat.eq_zero_or_pos j with rfl | hpos
+  · exact .inl (by simp)
+  · exact .inr ⟨j, hpos, hj, rfl⟩
 
-theorem dataAbsCrash_idem {d d' d'' : DataAbs} (h : dataAbsCrash d d') (h' : dataAbsCrash d' d'') : d'' = d' := h'
+theorem dataAbsCrash_rest {d d' : DataAbs} (h : dataAbsCrash d d') : d'.rest := by
+  rcases h with rfl | ⟨D, -, rfl⟩ <;> rfl
 
-/-- **The coupling survives a crash** (§2.4's `couple_crash`). -/
-theorem couple_crash (C : CoupleCtx) {w w' : WalAbs} {d d' : DataAbs} (hc : couple C w d)
-    (hw : walAbsCrash w w') (hd : dataAbsCrash d d') : couple C w' d' := by
-  subst hd
-  cases w with
-  | none => subst hw; exact hc
-  | unsaved md => subst hw; exact hc
-  | saved md σ p =>
-    obtain ⟨hdb, hσ, hp⟩ := hc
-    rcases hw with rfl | ⟨σp, hσp, rfl⟩
-    · exact ⟨hdb, hσ, fun _ h => by cases h⟩
-    · exact ⟨hdb, hp σp hσp, fun _ h => by cases h⟩
+theorem dataAbsCrash_of_rest {d d' : DataAbs} (hr : d.rest) (h : dataAbsCrash d d') : d' = d := by
+  rcases h with rfl | ⟨D, hD, -⟩
+  · cases d; simp only [DataAbs.rest] at hr; subst hr; rfl
+  · simp only [DataAbs.rest] at hr; rw [hr] at hD; cases hD
 
-/-- **The first-start collapse**: a WAL with no `Save` is, before and after any crash, a fresh member. -/
-theorem absOf_fresh_of_not_saved {w : WalAbs} (hw : ∀ md σ p, w ≠ .saved md σ p) (d : DataAbs) :
-    absOf w d = .fresh := by
+/-- **Crash idempotence** for the data directory. -/
+theorem dataAbsCrash_idem {d d' d'' : DataAbs} (h : dataAbsCrash d d') (h' : dataAbsCrash d' d'') : d'' = d' :=
+  dataAbsCrash_of_rest (dataAbsCrash_rest h) h'
+
+theorem dataAbsCrash_total (d : DataAbs) : ∃ d', dataAbsCrash d d' := ⟨_, .inl rfl⟩
+
+/-- A crash keeps the received images, and leaves a backend a crash of `d` may leave. -/
+theorem dataAbsCrash_snaps {d d' : DataAbs} (h : dataAbsCrash d d') : d'.snaps = d.snaps := by
+  rcases h with rfl | ⟨D, -, rfl⟩ <;> rfl
+
+theorem dataAbsCrash_dbOut {d d' : DataAbs} (h : dataAbsCrash d d') {D : backend.Data} (hD : d'.dbOut D) :
+    d.dbOut D := by
+  rcases h with rfl | ⟨D', hD', rfl⟩
+  · rcases hD with h | h
+    · exact .inl h
+    · cases h
+  · rcases hD with h | h
+    · cases h; exact .inr hD'
+    · cases h
+
+theorem dataAbsCrash_db_some {d d' : DataAbs} (h : dataAbsCrash d d') (hd : ∃ D, d.db = some D) :
+    ∃ D, d'.db = some D := by
+  rcases h with rfl | ⟨D', -, rfl⟩
+  · exact hd
+  · exact ⟨D', rfl⟩
+
+theorem noSnaps_crash {d d' : DataAbs} (h : dataAbsCrash d d') (hs : d.noSnaps) : d'.noSnaps := by
+  intro i; rw [dataAbsCrash_snaps h]; exact hs i
+
+/-- **The first-start collapse**: a WAL with no `Save` record is a fresh member. -/
+theorem absOf_fresh_of_noSave {w : WalAbs} (hw : w.contents? = .none) (d : DataAbs) : absOf w d = .fresh := by
   cases w with
   | none => rfl
-  | unsaved md => rfl
-  | saved md σ p => exact absurd rfl (hw md σ p)
+  | made md H m =>
+    simp only [WalAbs.contents?] at hw
+    simp [absOf, hw]
 
-theorem absOf_crash_fresh {w w' : WalAbs} (hw : ∀ md σ p, w ≠ .saved md σ p) (h : walAbsCrash w w') (d : DataAbs) :
-    absOf w' d = .fresh := by
-  cases w with
-  | none => subst h; rfl
-  | unsaved md => subst h; rfl
-  | saved md σ p => exact absurd rfl (hw md σ p)
+/-- A WAL whose history is empty stays so across a crash (no `Save` was written). -/
+theorem walAbsCrash_noSave {md : WalMeta} {m : Nat} {w' : WalAbs} (h : walAbsCrash (.made md [] m) w') :
+    w' = .made md [] 0 := by
+  obtain ⟨j, -, hj, rfl⟩ := h
+  simp at hj; subst hj; rfl
 
-/-- A coupled saved WAL has a backend: its abstract state is an image. -/
-theorem absOf_saved {C : CoupleCtx} {md : WalMeta} {σ : StorContents} {p : Option StorContents} {d : DataAbs}
-    (hc : couple C (.saved md σ p) d) : ∃ D, d.db = some D ∧ absOf (.saved md σ p) d = .image ⟨md, σ, D, d.snaps⟩ := by
-  obtain ⟨⟨D, hD⟩, -, -⟩ := hc
-  exact ⟨D, hD, by simp [absOf, hD]⟩
+/-! ## The phase's transitions (the first start, §2.6's table), pure -/
 
-/-- **What a crash does to the member's abstract state**: a fresh member stays fresh; an image keeps its metadata,
-backend and received images, its WAL contents being the synced ones or the pending batch's. -/
-theorem absOf_crash {C : CoupleCtx} {w w' : WalAbs} {d d' : DataAbs} (hc : couple C w d)
-    (hw : walAbsCrash w w') (hd : dataAbsCrash d d') :
-    (absOf w d = .fresh ∧ absOf w' d' = .fresh) ∨
-    ∃ md σ p σ' D, w = .saved md σ p ∧ (σ' = σ ∨ p = some σ') ∧ d.db = some D ∧ d' = d ∧
-      absOf w d = .image ⟨md, σ, D, d.snaps⟩ ∧ absOf w' d' = .image ⟨md, σ', D, d.snaps⟩ := by
-  subst hd
-  cases w with
-  | none => subst hw; exact .inl ⟨rfl, rfl⟩
-  | unsaved md => subst hw; exact .inl ⟨rfl, rfl⟩
-  | saved md σ p =>
-    obtain ⟨⟨D, hD⟩, -, -⟩ := hc
-    obtain ⟨σ', hσ', rfl⟩ := walAbsCrash_saved.1 hw
-    exact .inr ⟨md, σ, p, σ', D, rfl, hσ', hD, rfl, by simp [absOf, hD], by simp [absOf, hD]⟩
-
-/-! ## The first start's transitions (§2.6's table), pure -/
-
-/-- `removeBackendDurably` on a WAL without `Save`: the coupling holds for any WAL without `Save`. -/
-theorem couple_removeBackend (C : CoupleCtx) {w : WalAbs} {d : DataAbs} (hw : ∀ md σ p, w ≠ .saved md σ p)
-    (hs : d.noSnaps) : couple C w { d with db := .none } := by
-  cases w with
-  | none => exact ⟨hs, fun _ h => by cases h⟩
-  | unsaved md => exact hs
-  | saved md σ p => exact absurd rfl (hw md σ p)
+/-- `removeBackendDurably`: any WAL phase with no backend. -/
+theorem phaseOk_removeBackend (C : CoupleCtx) (k : WalFresh) : phaseOk C k .absent := by
+  cases k <;> trivial
 
 /-- `wal.Discard` (`unsaved → none`) with no backend. -/
-theorem couple_discard (C : CoupleCtx) {md : WalMeta} {d : DataAbs} (hc : couple C (.unsaved md) d)
-    (hdb : d.db = .none) : couple C .none d :=
-  ⟨hc, fun _ h => by rw [hdb] at h; cases h⟩
+theorem phaseOk_discard (C : CoupleCtx) (md : WalMeta) (_h : phaseOk C (.unsaved md) .absent) :
+    phaseOk C .none .absent := trivial
 
 /-- `bootstrapBackend` with no WAL: the backend opened or created is a pre-`Create` stage. -/
-theorem couple_openBackend (C : CoupleCtx) {d : DataAbs} {D₀ : backend.Data} (hc : couple C .none d)
-    (hD : C.preCreate D₀) : couple C .none { d with db := some D₀ } :=
-  ⟨hc.1, fun _ h => by cases h; exact hD⟩
+theorem phaseOk_openBackend (C : CoupleCtx) {D₀ : backend.Data} (hD : C.preCreate D₀) :
+    phaseOk C .none (.stage D₀) := hD
 
 /-- `wal.Create` (`none → unsaved`): asks nothing of the backend. -/
-theorem couple_create (C : CoupleCtx) {d : DataAbs} (md : WalMeta) (hc : couple C .none d) :
-    couple C (.unsaved md) d := hc.1
+theorem phaseOk_create (C : CoupleCtx) (md : WalMeta) (b : DbFresh) : phaseOk C (.unsaved md) b := by
+  cases b <;> trivial
 
-/-- A commit before the first `Save`: an unsaved WAL asks nothing of the backend. -/
-theorem couple_commit_unsaved (C : CoupleCtx) {md : WalMeta} {d : DataAbs} (D' : backend.Data)
-    (hc : couple C (.unsaved md) d) : couple C (.unsaved md) { d with db := some D' } := hc
+/-- A commit before the birth: an unsaved WAL asks nothing of the backend. -/
+theorem phaseOk_commit_unsaved (C : CoupleCtx) (md : WalMeta) (b b' : DbFresh) (_h : phaseOk C (.unsaved md) b) :
+    phaseOk C (.unsaved md) b' := phaseOk_create C md b'
 
-/-- The first `Save` (`unsaved → saved`): the backend exists, and the first contents carry no snapshot record. -/
-theorem couple_firstSave (C : CoupleCtx) {md : WalMeta} {d : DataAbs} {σ : StorContents} {D : backend.Data}
-    (hc : couple C (.unsaved md) d) (hD : d.db = some D) (hσ : σ.snap = .none) :
-    couple C (.saved md σ .none) d :=
-  ⟨⟨D, hD⟩, (fun _ _ h _ _ => by simp [hσ] at h : snapRows C σ d), fun _ h => by cases h⟩
+/-- The WAL's phase of its abstract state, while no `Save` record is written. -/
+def WalAbs.fresh? : WalAbs → Option WalFresh
+  | .none => some .none
+  | .made md [] _ => some (.unsaved md)
+  | .made _ (_ :: _) _ => .none
+
+/-- A crash keeps a fresh WAL's phase (no `Save` written; with one written, `walAbsCrash_unborn` applies). -/
+theorem walAbsCrash_fresh {w w' : WalAbs} {k : WalFresh} (h : walAbsCrash w w') (hk : w.fresh? = some k) :
+    w'.fresh? = some k := by
+  cases w with
+  | none => subst h; exact hk
+  | made md H m =>
+    cases H with
+    | nil => rw [walAbsCrash_noSave h]; exact hk
+    | cons _ _ => cases hk
 
 end abs
 

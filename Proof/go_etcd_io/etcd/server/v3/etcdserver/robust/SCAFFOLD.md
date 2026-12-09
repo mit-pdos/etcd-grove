@@ -14,10 +14,30 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   `walStore_nest` (toy: `logs/h7/n4b/r1-R1.lean`, no `sorry`). Conditions: the component invariant's content timeless
   (or `£`), its namespace disjoint from `walN`/`osN`/`osShN`. `wal.Create`'s and `wal.Discard`'s rename updates
   (`walCreateU`, Discard's AU₁), plain today, are reshaped to `osAUnc` form.
-- **`WalAbs.saved` carries the pending batch** (`Abs.lean`): a crash keeps the synced contents or the written,
-  unsynced batch; the plan's `walReadCrash` at batch granularity.
-- **Pending (coordinator, 2026-12-09):** the coupling may become an iProp CSL coupling (as xv6iris's log layer), the
-  plan's §§2.3-2.5 under revision; `couple`/`couple_crash` in `Abs.lean` are provisional.
+- **The coupling revision adopted** (`/shared/tmp/zeldovich-proving-3/etcd-robust-coupling.md`, coordinator
+  2026-12-09): contents are coupled by resources (each component's persistent certificates and lower bounds, kept as
+  opaque payloads in its own crash invariant: WAL `walFresh`/`walSaved`/history; data `dataFresh`/`dataBorn`/
+  `dbIdxLb`/`snapOk`), and only the pure lifecycle `phaseOk` stays in the member invariant until the birth (the first
+  durable `Save`). `imageOk` is derived once at restart (`imageOk_of_certs`). The plan's `couple`/`couple_crash` are
+  gone; `osAUnc` is for lifecycle operations only.
+- **Risk (a) (n4b): a whole unsynced `Save`, the first included, may survive a crash** (`GooseLang/Ext/AbsDisk/
+  Impl.lean:115-119,197-200`; per-byte `GooseLang/Ext/Fs/Impl.lean:184-201`; `WalRecsH.lean:173-182`). So `WalAbs`
+  is op-granular (`made md H m`: a crash keeps a prefix `j`, `m ≤ j ≤ |H|`), and a fresh WAL can be **born by the
+  crash** (`walAbsCrash_unborn`). Consequence for the design: the birth is not one sync-time transition; the fresh
+  WAL's crash law gives `walFresh ∨ born at a prefix`, and the member invariant's not-born arm must be ready to be born
+  from the first `Save`'s write on (a pending birth). Reported to the coordinator.
+- **Risk (b) (n2os): no joiners in the dist example (`server.go:119`, `NewCluster: true`), but an initial member can
+  receive an image before its first durable `Save`** (the peer handler runs beside the first Ready), and a fresh
+  restart leaves the `.snap.db` file unread (`bootstrap.go:251-275,288-306,330-335`). The data component's rep admits
+  uncertified `.snap.db` files while fresh. Today's first-start leftovers shape (`dataLeftP`/`snapLeft`,
+  `SrvKeep.lean:264`, `BootLeft.lean:85`) allows only `.touch` and `db` in `member/snap`: reported as a finding.
+- **Risk (e) (n2os): every image deletion passes the durable index floor** (`snapshotter.go:63-66`; `server.go:2142-
+  2164`, `:1123` after `backend.go:71,74`; `purgeFile` spares `.snap.db`), so `snapOk` is stable.
+- **Risk (d):** `rnDurK_save_law_holds` (`InvWalCrashSteps.lean:171`) and `walSaveH_law_holds` (`:979`) are proved;
+  `kbStep.law`/`kbSync.law` are realized by the proved `srvKB_step`/`srvKB_sync` (`BackendKeep.lean:134,162`).
+- **P4 (n2os), decided:** a component invariant's body holds only timeless content; persistent handles (invariants such
+  as `cmtInvKc`, `snapDirKeep`, `osSharedInv`) sit in the component's persistent handle beside the invariant, pinned by
+  one-shot or saved-pred names where the body refers to them (R1's nesting needs the body timeless).
 - **Facade deviations from the plan §2.5** (n4's map of theorem A's proof, `logs/m0/thmA-map.md`; accepted by the
   coordinator for the scaffold, 2026-12-09):
   - **F1: (2) `boot` consumes `proto` with `disk`; (3) `crash` and (5) `restCrash` give both back.** Reason: today the
@@ -33,3 +53,5 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
     `hNSC`); `code` carries the custody's names (`γph`, `γt`, `kr`, the one-shots) privately.
 
 ## `Abs.lean` (pure): no `sorry`
+
+## `Facade.lean` (statements only): no `sorry`; law (1) `first` and (4) `newServer` are n4's (`NewServerFacade.lean`, `ThmA.lean`)

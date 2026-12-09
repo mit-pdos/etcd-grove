@@ -1,0 +1,120 @@
+/- Lean-first (no Rocq counterpart).
+
+**PROTOTYPE (issue #92, M0; branch `robust-scaffold/2026-12-09`, not for landing until coordinator-E, and Frans
+through 03, have ruled on its texts).** The sealed member-disk interface (`notes/etcd-robust-plan.md` §2.5), as
+statements: what theorem A's restatement (`ThmA.lean`) sees of a member's durable state, and nothing else.
+
+The interface is a record of predicates (`MemberDiskI`), each at a generation `L`, over a member's ghost name `γm` and
+its abstract durable state `ds : MemberDur` (`robust/Abs.lean`):
+- `disk γm L ds`: the member's disk at rest in generation `L` (no server runs on it);
+- `proto γm L ds`: the protocol side of the state (raft's durable state and vacancy at `ds`, the member's slice for a
+  first start, the image facts for an image);
+- `keep γm L`: what a running generation keeps for a crash (the components' crash invariants and tokens);
+- `code γm L ds`: the boot program's side, which `NewServer` consumes.
+
+Its laws (`MemberDiskI.Laws`), each a `Prop` the realization proves:
+1. `first`: the first generation, from the start's share and the machine's file start resources;
+2. `boot`: a booting generation turns its disk and protocol state into `code ∗ keep` (at a program step: the credits
+   and `notCrashed`);
+3. `crash`: a running generation's `keep` crosses a crash to a disk at rest in the next generation;
+4. `newServer`: the one `NewServer` triple over `code` (stated in `NewServerFacade.lean`);
+5. `restCrash`: a disk at rest crosses a crash (a crash before (2) ran). **Not in the plan's four** (found by the map of
+   theorem A's proof, `logs/m0/thmA-map.md` F2: today's `hR` covers it with the generation slot's unbooted arm).
+
+Deviation from the plan (F1): (2) consumes `proto` with `disk` (today the slot receives raft's state and vacancy at boot),
+and (3)/(5) give both back.
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberGen
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.Abs
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Robust
+
+open Iris Iris.BI go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+open Perennial.EtcdGrove.Robust (MemberDur)
+
+section iface
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+
+/-- **The member-disk interface**: four predicates at a generation, over the member's ghost name and its abstract
+durable state. A realization is a value of this record with its `Laws`. -/
+structure MemberDiskI (GF : BundledGFunctors) where
+  disk : GName → GooseLocalGS GF → MemberDur → IProp GF
+  proto : GName → GooseLocalGS GF → MemberDur → IProp GF
+  keep : GName → GooseLocalGS GF → IProp GF
+  code : GName → GooseLocalGS GF → MemberDur → IProp GF
+
+/-- The namespace of the generation slot (today's `memberCrash.memberGenN`), outside every law's mask. -/
+abbrev memberRobustN : Namespace := nroot .@ "etcdMemberRobust"
+
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **What a generation of member `id` starts from**, over the interface (in place of `memberGen`'s
+`memberFirstL ∨ memberRestart`): the cluster's persistent facts, and the member's disk and protocol state at one
+abstract state. One case. -/
+def memberGenR (I : MemberDiskI GF) (C : MemberCl) (L : GooseLocalGS GF) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, atCtx L⟩
+  iprop(etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen ∗
+    ∃ (γm : GName) (ds : MemberDur), I.disk γm L ds ∗ I.proto γm L ds)
+
+/-- `memberPc`'s shape over the interface: the generation's start and its empty package state. -/
+def memberPcR (I : MemberDiskI GF) (C : MemberCl) (L : GooseLocalGS GF) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, atCtx L⟩
+  iprop(memberGenR I C L ∗ ownGoState ∅)
+
+/-- **(2) boot**: at a program step of generation `L` (its later credits and `notCrashed`), the disk and protocol
+state become the boot program's side and the run's keep. The mask leaves the generation slot's namespace out. -/
+abbrev MemberDiskI.boot.law (I : MemberDiskI GF) : Prop :=
+  ∀ (L : GooseLocalGS GF) (γm : GName) (ds : MemberDur),
+    letI : HeapGS .hasLC GF := ⟨G, atCtx L⟩;
+    (⊢ I.disk γm L ds -∗ I.proto γm L ds -∗ £ 5 -∗ notCrashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
+      notCrashed (hC := L.goose_crashGS) ∗ I.code γm L ds ∗ I.keep γm L)
+
+section crash
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
+
+/-- **(3) crash**: a running generation's keep, a later credit, its `crashed`, the file extension's crash rest at
+the crash premise `Q`, the issue record's crash start and the next generation's file invariant give the member's disk
+at rest in the next generation, at some abstract state, with its protocol state. -/
+abbrev MemberDiskI.crash.law (I : MemberDiskI GF) (Q : Fs.OsState → Fs.OsState → Prop) : Prop :=
+  ∀ (L L' : GooseLocalGS GF) (V' : Fs.Hist) (γm : GName),
+    L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
+    letI : HeapGS .hasLC GF := ⟨G, L⟩;
+    (⊢ I.keep γm L -∗ £ 1 -∗ crashed (hC := L.goose_crashGS) -∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
+      idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
+      Fs.osInv (L := L') ={⊤}=∗
+      ∃ ds', I.disk γm L' ds' ∗ I.proto γm L' ds')
+
+/-- **(5) restCrash**: a disk at rest (no server ran on it in generation `L`) crosses a crash, as (3) does. -/
+abbrev MemberDiskI.restCrash.law (I : MemberDiskI GF) (Q : Fs.OsState → Fs.OsState → Prop) : Prop :=
+  ∀ (L L' : GooseLocalGS GF) (V' : Fs.Hist) (γm : GName) (ds : MemberDur),
+    L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
+    letI : HeapGS .hasLC GF := ⟨G, L⟩;
+    (⊢ I.disk γm L ds -∗ I.proto γm L ds -∗ £ 1 -∗ crashed (hC := L.goose_crashGS) -∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
+      idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
+      Fs.osInv (L := L') ={⊤}=∗
+      ∃ ds', I.disk γm L' ds' ∗ I.proto γm L' ds')
+
+end crash
+
+end iface
+
+end Robust
+end etcd_dist
+end EtcdGrove
+end Perennial
