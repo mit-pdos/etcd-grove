@@ -133,8 +133,9 @@ theorem lessorOk_of_lessorInv
     ipureintro; rfl
   isplitr
   · iintro !> %Φ !> - HΦ
-    iapply (hDemote lp γl) $$ [] HΦ
-    iframe #
+    wp_apply (hDemote lp γl none) as -
+    · iframe #; simp only [lease.epochHalfO]; itrivial
+    iapply HΦ; itrivial
   isplitr
   · iintro !> %Φ !> - HΦ
     iapply (hExp lp (srvGrantGuard lg on)) $$ []

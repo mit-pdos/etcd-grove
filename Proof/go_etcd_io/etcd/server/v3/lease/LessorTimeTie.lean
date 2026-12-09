@@ -688,6 +688,56 @@ theorem lessorTimeMuT_ended (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε :
       with %Hv
     exact (dfrac_own_one_op_invalid _ Hv.1).elim
 
+/-- (#90 r32) **More leases exempt** (`Demote`'s loop: every lease exempt from the primacy conjunct while it writes
+`forever` lease by lease). -/
+theorem lessorTimeMuX_widen (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : Qp) (Z Z' : w64 → Prop)
+    (h : ∀ k, Z k → Z' k) :
+    lessorTimeMuX (GF := GF) γl M dc q Z ⊢ lessorTimeMuX γl M dc q Z' := by
+  unfold lessorTimeMuX
+  iintro ⟨%γt, %ε, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs, Hpt, Hfz, Hes⟩
+  iexists γt, ε, X, H, s, T
+  iframe Hp Hep HX Hxh Hhs HT Hs Hpt Hfz Hes
+  ipureintro
+  exact ⟨HXM, HXH, fun hS hdc id v hv hZ => HPF hS hdc id v hv (fun hz => hZ (h id hz))⟩
+
+theorem primTie_nil_elim (γt : LessorTimeNames) (ε : Nat) (q : Qp) :
+    primTie (GF := GF) γt ε chan.nil q ⊢ ε ↪[γt.ee]□ () := by
+  unfold primTie; rw [if_pos rfl]
+
+/-- (#90 r32) **Not primary, the epoch ended** (`Demote`'s post, §2.1): with `demotec` nil, the apply thread's epoch
+half at `ε` gives `epochEnded γl ε` (the primacy element is persistent). -/
+theorem lessorTimeMuT_nil_ended (γl : GName) (M : GMap w64 Loc) (ε : Nat) :
+    lessorTimeMuT (GF := GF) γl M chan.nil 1 ∗ epochHalf γl ε ⊢
+      lessorTimeMuT γl M chan.nil 1 ∗ epochHalf γl ε ∗ epochEnded γl ε := by
+  unfold lessorTimeMuT lessorTimeMuX
+  iintro ⟨⟨%γt, %ε0, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs, Hpt, Hfz, Hes⟩, Hhalf⟩
+  iunfold epochHalf at Hhalf
+  icases Hhalf with ⟨%γt1, #Hp1, Ha⟩
+  ihave %E1 := lessorPinT_agree γl γt γt1 $$ [$Hp $Hp1]
+  subst E1
+  ihave %Eε := monoNatAuthOwn_agree γt.ep (1 : Qp).half (1 : Qp).half ε0 ε $$ Hep Ha
+  obtain ⟨-, hε⟩ := Eε
+  subst hε
+  ihave #Hee := primTie_nil_elim (GF := GF) γt ε0 1 $$ Hpt
+  isplitl [Hep HX Hxh Hhs HT Hfz Hes]
+  · iexists γt, ε0, X, H, s, T
+    iframe Hp Hep HX Hxh Hhs HT Hs Hfz Hes
+    isplitr
+    · ipureintro; exact HXM
+    isplitr
+    · ipureintro; exact HXH
+    isplitr
+    · ipureintro; exact HPF
+    iapply primTie_nil_intro
+    iexact Hee
+  isplitl [Ha]
+  · iunfold epochHalf; iexists γt; iframe Hp Ha
+  iunfold epochEnded; iexists γt; iframe Hp Hee
+
+theorem epochHalfO_some (γl : GName) (ε : Nat) : epochHalfO (GF := GF) γl (some ε) ⊢ epochHalf γl ε := .rfl
+
+theorem epochHalfO_some_intro (γl : GName) (ε : Nat) : epochHalf (GF := GF) γl ε ⊢ epochHalfO γl (some ε) := .rfl
+
 /-! ### The appends: `Grant` (primary) and `Renew` -/
 
 /-- **The lease `id` has a history** under the ties (made empty if it had none: a lease without one has the

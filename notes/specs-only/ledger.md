@@ -1850,7 +1850,7 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Proposed (the real change).** The model's state gains the latest claim (an entry index), set by a `LeasePrimary`
   entry applied (`ConsistentApplyingIndex`), and a claimed revocation's outcome is the skip unless its claim is the
   latest; `revokeKindOk` then drops the claim-0 conjunct. Notes: `notes/lease-timing-s5.md` §10.
-- **Decision.** Interim, pending coordinator-E's review of the model extension (S5 stage B report).
+- **Decision.** Approved: coordinator-E, mit-pdos/etcd-grove#84 7555789595 (2026-12-09): `EtcdPb.IrrC` and `IRRModel` each gain `leasePrimary`/`leaseRevokeClaim`, `irrUfNoHdrIs` the `LeasePrimary` row. Checked against the fork's `api/etcdserverpb/raft_internal.proto` at the pin `e1c6e849aa`: `uint64 lease_revoke_claim = 12` (line 48; model `varF 12`, wire type 0, `PbInternalRaftRequestWire.lean:214`) and `LeasePrimaryRequest lease_primary = 13` (line 52; model `Wire.optF 13 … .len`, wire type 2, `:215`); `LeasePrimaryRequest`'s `uint64 member_id = 1` (line 89; model `varF 1`, `PbLeasePrimaryRequestWire.lean:45`). All match.
 ## 2026-12-07: the `Serve_dist`-cone lease change set (#90 7469105213; shared with stage B)
 
 - **Scope.** Three changes in `Serve_dist`'s cone, approved by coordinator-E (#90 7469105213): (1) leased Txns
@@ -30587,3 +30587,27 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
 - **Evidence:** no deployment proved today restarts with revocable leases: `srvModeOk` (`MemberDir.lean:103-106`) excludes
   `.revocable` at `.stopped`/`.crashed`, and theorem A runs at `lmOf d = .none`. P costs 50–120 lines against (i)'s 200–400.
 - **Scope line (STATUS, Known limitations):** revocable-lease restarts are not covered; (C)'s floor is the plan for when they are.
+
+## 2026-12-09 — #90 the swap (r32): `lessorExtra`'s `minLeaseTTL` tie; `lessor.Demote.spec` gives `epochEnded`
+
+- **Definition (spec-reached through `lessorInv`):** `lessorExtra` gains `lessorMtTie lp dc` (beside `lessorStopRecv lp`):
+  `demotec` nil, or `minLeaseTTL ↦□ mt` with `0 ≤ mt ≤ 946080000` (fix12's `MaxLeaseTTL`).
+  - **Defect:** a primary `Grant` refreshes with the TTL `grantTTL mt ttl`. The time invariant's tie and wall bound
+    (`lessorTimeMuT_grant`'s `0 ≤ tt ≤ 946080000`) need that TTL in the cap. The request is checked against the cap,
+    but `minLeaseTTL` is not: no fact bounds it (`lessorCfg` has none). With `mt` above about `2^62` ns, the
+    refresh's monotonic sum overflows. Go then strips the reading, and the record's wall can be inside Go's window.
+    So the invariant cannot be kept for an unbounded `mt`.
+  - **Evidence:** `Lease.refresh.spec`'s r23/r24 posts hold only for TTLs in the cap (`refresh_wall`).
+  - **Change:** the bound is kept only while primary, and `Promote` records it when it sets `demotec`. Its class
+    `xClass` (coordinator-approved premise, r28 (0)) has `0 ≤ mt ≤ maxLeaseTTLZ` as its first conjunct. No caller
+    gains a premise: `NewLessor` and `Demote` set `demotec` to nil.
+  - **Decision:** taken (r32), within the swap's `lessorExtra` change.
+- **Spec:** `lessor.Demote.spec`, before → after (§2.1 of `notes/lease-stage-b.md`):
+  - before: `∀ lp γl, {{ isPkgInit ∗ lessorInv lp γl }} … {{ True }}`
+  - after: `∀ lp γl (oε : Option Nat), {{ isPkgInit ∗ lessorInv lp γl ∗ epochHalfO γl oε }} … {{ epochHalfO γl oε ∗
+    (∀ ε, ⌜oε = some ε⌝ -∗ epochEnded γl ε) }}`
+  - **Why:** a later non-primary `Grant`, and `Recover`, take `epochEnded γl ε` for the apply thread's epoch. `Demote`
+    is where it holds: `demotec` is nil afterwards, and the primacy element is persistent (`lessorTimeMuT_nil_ended`).
+  - **Callers:** a caller with no half (`updateLeadership`'s, `LessorOk`'s) passes `none` and is unchanged.
+  - **Decision:** taken (r32; §2.1's planned form).
+
