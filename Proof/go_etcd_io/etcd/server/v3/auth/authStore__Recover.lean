@@ -158,7 +158,7 @@ theorem auth.authStore.Recover.wp_proof
     · iexact HA
     inext
     iintro HA
-    ihave Htpa : tpAdmin st M $$ [HA]
+    ihave Htpa : tpAdmin st M $$ [HA Hcla]
     · rw [tpAdmin_ne_off _ _ HMon]; isplitr [Hcla] <;> first | iexact Hcla | (iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #)
     (try wp_auto)
     wp_join_done

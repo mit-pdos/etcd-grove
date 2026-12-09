@@ -321,9 +321,13 @@ theorem isAuthStore_of_authInv
     iframe
     isplitl []
     · iapply authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
+    icases Hv with (⟨%Hon, #Hcl⟩ | #Hv)
+    · isplitl []
+      · ipureintro; intro h; rw [Hon] at h; cases h
+      · ileft; iframe Hcl; try (ipureintro; exact Hon)
     isplitl []
     · iapply permVerdict_isOn M info k [] .write err $$ Hv
-    · iexact Hv
+    · iright; iexact Hv
   isplitr
   · iunfold permCheck3
     iintro !> %a %info %dq %key %re %k %e %dk %de %Φ !> ⟨Ha, Hk, He, Hrd, %Hlen⟩ HΦ
@@ -334,9 +338,13 @@ theorem isAuthStore_of_authInv
     iframe
     isplitl []
     · iapply authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
+    icases Hv with (⟨%Hon, #Hcl⟩ | #Hv)
+    · isplitl []
+      · ipureintro; intro h; rw [Hon] at h; cases h
+      · ileft; iframe Hcl; try (ipureintro; exact Hon)
     isplitl []
     · iapply permVerdict_isOn M info k e .read err $$ Hv
-    · iexact Hv
+    · iright; iexact Hv
   isplitr
   · iunfold permCheck3
     iintro !> %a %info %dq %key %re %k %e %dk %de %Φ !> ⟨Ha, Hk, He, Hrd, %Hlen⟩ HΦ
@@ -347,9 +355,13 @@ theorem isAuthStore_of_authInv
     iframe
     isplitl []
     · iapply authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
+    icases Hv with (⟨%Hon, #Hcl⟩ | #Hv)
+    · isplitl []
+      · ipureintro; intro h; rw [Hon] at h; cases h
+      · ileft; iframe Hcl; try (ipureintro; exact Hon)
     isplitl []
     · iapply permVerdict_isOn M info k e .write err $$ Hv
-    · iexact Hv
+    · iright; iexact Hv
   isplitr
   · iintro !> %a %info %dq %Φ !> ⟨Ha, Hrd⟩ HΦ
     ihave Ha' : auth.authInfoAt a dq (some info) $$ [Ha]
@@ -362,9 +374,13 @@ theorem isAuthStore_of_authInv
     iframe
     isplitl []
     · iapply authErrIs_applyErrIs err $$ [$Hpkg $Herr]
+    icases Hv with (⟨%Hon, #Hcl⟩ | #Hv)
+    · isplitl []
+      · ipureintro; intro h; rw [Hon] at h; cases h
+      · ileft; iframe Hcl; try (ipureintro; exact Hon)
     isplitl []
     · iapply adminVerdict_isOn M (some info) err $$ Hv
-    · iexact Hv
+    · iright; iexact Hv
   isplitr
   · iintro !> %Φ !> Hrd HΦ
     iunfold auth.authRd at Hrd
@@ -394,9 +410,13 @@ theorem isAuthStore_of_authInv
   iframe
   isplitl []
   · iapply authErrIs_applyErrIs err $$ [$Hpkg $Herr]
+  icases Hv with (⟨%Hon, #Hcl⟩ | #Hv)
+  · isplitl []
+    · ipureintro; intro h; rw [Hon] at h; cases h
+    · ileft; iframe Hcl; try (ipureintro; exact Hon)
   isplitl []
   · iapply adminVerdict_isOn M none err $$ Hv
-  · iexact Hv
+  · iright; iexact Hv
 
 /-- **`isAuthStoreAdmin` in the mode `on`** (the auth plan's E2i): vacuous (`adminAdmitted`), so
 of any store `st`, its interface's methods unconstrained. -/
