@@ -291,6 +291,13 @@ def compLeftRows (a : WalA GF) (dd : GoString) : IProp GF :=
     (letI := a.ext; letI := a.semOk; letI := a.has
      iprop(∃ jd : Fs.Ino, Fs.osPathS a.R dd (DFrac.own 1) jd ∗ Fs.osCallPerm (Fs.callKey a.R dd) 1)))
 
+/-- **The WAL area's leftovers for the custody** (the H7 lead's ruling 2026-12-09, `memBootFK.law`'s first premise): the
+area's exclusive rows at a fresh disk, whichever way it was made (a first start's `walAreaFreshAK`, or what a crash
+left), without the area's crash token (the boot gives it to the WAL store's fresh arm, P-C6 point 1) or the data
+directory's rows (`dataBootF`'s). -/
+def compLeftAK (a : WalA GF) (dd : GoString) : IProp GF :=
+  iprop(walAreaFreshAK a (srvWalDirOf dd) ∨ walAreaBlankAK a (srvWalDirOf dd) ∨ walAreaUnnamedAK a (srvWalDirOf dd))
+
 /-- **(P) The pending mark refutes a not-born phase before the first `Save`'s write** (`walPendG`'s exclusivity at
 `compWalLifeU`): the phase is `.pending`. -/
 theorem compWalLifeU_pend (γwf γbn γpn : GName) (w : WalAbs) :
