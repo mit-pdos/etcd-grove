@@ -531,6 +531,7 @@ EtcdServer__DeleteRange: EtcdServer__raftRequest DeleteRangeRequest__GetKey Dele
 txn_Range: @
 txn_Txn: @
 txn_IsTxnReadonly: @
+txn_Count: @
 txn_IsTxnSerializable: @
 apply_CheckTxnAuth: @
 mvcc_store__Rev: @
@@ -575,6 +576,11 @@ firstOpLease: RequestOp__GetRequest PutRequest__GetLease
 # doSerialize, Range and Txn (both branches), unit 3b.
 EtcdServer__doSerialize: traceutil_Get EtcdServer__AuthInfoFromCtx traceutil_Trace__Step
 EtcdServer__Range: traceutil_Tracer__Start trace_WithAttributes attribute_String attribute_Int64 attribute_Bool RangeRequest__GetKey RangeRequest__GetRangeEnd RangeRequest__GetRevision RangeRequest__GetLimit RangeRequest__GetCountOnly RangeRequest__GetKeysOnly EtcdServer__Logger traceutil_EnsureTrace txn_WarnOfExpensiveReadOnlyRangeRequest traceutil_Trace__AddField traceutil_Trace__LogIfLong strconv_FormatBool time_Duration__Seconds prometheus_HistogramVec__WithLabelValues traceutil_Trace__Step EtcdServer__KV txn_Range =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer__doSerialize etcdserverpb_RangeRequest__String proto_Size
+# (readclose, 2026-12-09, #84 7556515091) the store reads under `bemu` once `Cleanup` may have
+# closed the backend (`readBackend`: `ErrStopped` after it), and `Range`/`rangeStream`'s reads.
+EtcdServer__readBackend:
+EtcdServer__rangeOpen: EtcdServer__Logger EtcdServer__KV txn_Range EtcdServer__readBackend
+EtcdServer__countOpen: EtcdServer__Logger EtcdServer__KV txn_Count EtcdServer__readBackend
 # auth-mediation M3 (2026-11-21): the streamed range over the trust boundary `rangeStream` (names
 # only, `axiom … .wp_proof`; option (B) of the user's choice, reviewed in
 # notes/axiom-review/rangestream.md) and `doSerialize`.

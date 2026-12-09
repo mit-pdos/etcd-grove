@@ -186,15 +186,15 @@ instance bemuP_fractional (s : Loc) (γbe γlv : GName) : Fractional (bemuP (GF 
       icases (hpt d.be p q).1 $$ Hp with ⟨Hp1, Hp2⟩
       icases (hgv (bkKey d) p q).1 $$ Hg with ⟨Hg1, Hg2⟩
       icases (hcl c p q).1 $$ Hc with ⟨Hc1, Hc2⟩
-      cases c
+      cases c <;> simp only [Bool.false_eq_true, ↓reduceIte]
       · icases (hop d.γB p q).1 $$ Hop with ⟨Ho1, Ho2⟩
         isplitl [Hp1 Hg1 Hc1 Ho1]
-        · iexists d, false; iframe Hp1 Hg1 Hro Hc1 Ho1
-        · iexists d, false; iframe Hp2 Hg2 Hro Hc2 Ho2
+        · iexists d, false; simp only [Bool.false_eq_true, ↓reduceIte]; iframe Hp1 Hg1 Hro Hc1 Ho1
+        · iexists d, false; simp only [Bool.false_eq_true, ↓reduceIte]; iframe Hp2 Hg2 Hro Hc2 Ho2
       · ihave #Hlv := Hop
         isplitl [Hp1 Hg1 Hc1]
-        · iexists d, true; iframe Hp1 Hg1 Hro Hc1 Hlv
-        · iexists d, true; iframe Hp2 Hg2 Hro Hc2 Hlv
+        · iexists d, true; simp only [Bool.false_eq_true, ↓reduceIte]; iframe Hp1 Hg1 Hro Hc1 Hlv
+        · iexists d, true; simp only [Bool.false_eq_true, ↓reduceIte]; iframe Hp2 Hg2 Hro Hc2 Hlv
     · iintro ⟨⟨%d, %c, Hp1, Hg1, #Hro, Hc1, Ho1⟩, ⟨%d', %c', Hp2, Hg2, -, Hc2, Ho2⟩⟩
       ihave %Hk := dghostVar_agree γbe (bkKey d) _ (bkKey d') _ $$ Hg1 Hg2
       have hbe : d'.be = d.be := (congrArg Prod.snd Hk).symm
@@ -211,7 +211,7 @@ instance bemuP_fractional (s : Loc) (γbe γlv : GName) : Fractional (bemuP (GF 
       · iapply (hgv (bkKey d) p q).2; iframe Hg1 Hg2
       isplitl [Hc1 Hc2]
       · iapply (hcl c p q).2; iframe Hc1 Hc2
-      cases c
+      cases c <;> simp only [Bool.false_eq_true, ↓reduceIte]
       · iapply (hop d.γB p q).2; iframe Ho1 Ho2
       · iexact Ho1
 

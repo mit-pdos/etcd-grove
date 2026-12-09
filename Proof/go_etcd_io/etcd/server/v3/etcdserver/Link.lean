@@ -108,6 +108,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__checkLeaseT
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__checkLeaseTimeToLiveKeys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__checkMembershipOperationPermission
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__compactRaftLog
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__countOpen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__createMergedSnapshotMessage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__doSerialize
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ensureLeadership
@@ -132,7 +133,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__publishV3
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__purgeFile
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftStatus
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__rangeOpen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__rangeStream
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__readBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__requireAuthInfo
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__restoreAlarms
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__revokeExpiredLeases
@@ -3836,6 +3839,18 @@ theorem EtcdServer.wp_UserRevokeRole :
 theorem EtcdServer.wp_Watchable :
     EtcdServer.Watchable.spec (GF := GF) (hG := hG) :=
   EtcdServer.Watchable.wp_proof EtcdServer.wp_KV
+
+theorem EtcdServer.wp_readBackend :
+    EtcdServer.readBackend.spec (GF := GF) (hG := hG) :=
+  EtcdServer.readBackend.wp_proof
+
+theorem EtcdServer.wp_countOpen [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdServer.countOpen.spec (GF := GF) (hG := hG) :=
+  EtcdServer.countOpen.wp_proof EtcdServer.wp_Logger EtcdServer.wp_KV txn.wp_Count EtcdServer.wp_readBackend
+
+theorem EtcdServer.wp_rangeOpen [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdServer.rangeOpen.spec (GF := GF) (hG := hG) :=
+  EtcdServer.rangeOpen.wp_proof EtcdServer.wp_Logger EtcdServer.wp_KV txn.wp_Range EtcdServer.wp_readBackend
 
 theorem EtcdServer.wp_requireAuthInfo :
     EtcdServer.requireAuthInfo.spec (GF := GF) (hG := hG) :=

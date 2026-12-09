@@ -76,20 +76,23 @@ theorem EtcdServer.Cleanup.wp_proof
   icases Hbm with ⟨%d1, %c1, Hbe1, Hg1, #Hro1, Hcl1, Hop1⟩
   ihave %Hk := dghostVar_agree γbe (bkKey d1) _ (bkKey d) _ $$ Hg1 Hγbe
   have hγ : d1.γB = d.γB := congrArg Prod.fst Hk
+  have hbe : d1.be = d.be := congrArg Prod.snd Hk
   cases c1
   rotate_left
   · iexfalso
+    simp only [↓reduceIte]
     ihave #Hlv1 := Hop1
     ihave %Hf := dghostVar_agree γlv false (DFrac.own 1) true DFrac.discard $$ Hlv Hlv1
     cases Hf
   -- (readclose) `s.beClosed = true`, under the write side
   (try wp_auto)
   ihave HoB : backend.bOpen d.γB backend.rdOpen $$ [Hop1]
-  · iExactEq Hop1; rw [bemuP_QpMul_one, hγ]
+  · iExactEq Hop1; simp only [Bool.false_eq_true, ↓reduceIte]; rw [bemuP_QpMul_one, hγ]
   imod Hopen $$ [Hcl Hrds Hmb HoB] with ⟨Hopen, Hmb⟩
   · iframe Hcl Hrds Hmb HoB
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
+  rw [hbe]
   wp_apply (hBC d.γB d.P W Pk d.be X Y tg) $$ [$Hopen $HX] as %berr ⟨HY, %D, Hsv, Hres⟩
   · iframe #
   (try wp_auto)
@@ -100,8 +103,9 @@ theorem EtcdServer.Cleanup.wp_proof
   · iframe #; inext
     iunfold bemuP
     iexists d1, true
-    iframe Hbe1 Hg1 Hro1 Hlv
-    iExactEq Hcl1; rfl
+    simp only [↓reduceIte]
+    iframe Hg1 Hro1 Hlv Hcl1
+    rw [hbe]; iexact Hbe1
   (try wp_auto)
   -- `s.compactor.Stop()`, if any
   iunfold compactorOk at Hcpok

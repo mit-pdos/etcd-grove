@@ -145,11 +145,12 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
   cases c1
   rotate_left
   · iexfalso
+    simp only [↓reduceIte]
     ihave #Hlv1 := Hop1
     ihave %Hf := dghostVar_agree E.γlv false (DFrac.own 1) true DFrac.discard $$ Hlv Hlv1
     cases Hf
   ihave Hop1 : backend.bOpen d.γB backend.rdOpen $$ [Hop1]
-  · iExactEq Hop1; rw [bemuP_QpMul_one, hγ]
+  · iExactEq Hop1; simp only [Bool.false_eq_true, ↓reduceIte]; rw [bemuP_QpMul_one, hγ]
   rw [hbe]
   icombine Hbe1 Hbe2 as Hbe
   unfold srvWTPool
