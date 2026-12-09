@@ -74,6 +74,24 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
     agree through the abstract value. `raftState` leaves `I_slot`'s disk at an image.
   - **R2:** `md`/`snaps` stay in the image; the components fill them, `I_slot` may leave them free.
   - **R3:** (2) `boot` takes a persistent `isPkgInit` premise.
+- **Facade changes C3 forces (batched for E; n4b, `robust-scaffold-ns/2026-12-09`):**
+  - **F8: `StartOk` gains `BootFacts d boot`** (`NewServerFacade.lean`; `clusterStartDCC_R`'s two tuples
+    `⟨Hcok, Hγb, Hbf⟩`). A persistent, protocol-level premise the caller already holds: `clusterStartDCC_R` takes it, and
+    A's `BootPremises` gives it at the start's log. Sound: like F6, it only restricts the names the laws are asked at
+    to the ones the start returns, and it says nothing about any resource. (4) `newServer` reads it at the law's `boot`:
+    the first start's `bootstrap` contract (`bootPremiseDistK_of_firstK`'s log, `hblen`) and the restart's deployment
+    facts (`crashLawFacts_dist`).
+- **E approved M0 (#84 7554249665)**: F1-F6, P4, R1-slot (a), R2, R3, and theorem A' (`etcdBootCOff_R`) as the
+  statement theorem A moves to; next to Frans via 03. Conditions:
+  - **C1:** `Facade.lean`'s docstring says why (3)'s unconstrained `∃ γm' ds'` is sound (`proto` holds the member's
+    exclusive `raftState` fragment, `init` at `.fresh`, `w.S` at `.image`: a member past `init` cannot come back fresh),
+    with a lemma if cheap, and names any cluster guarantee that needs more in `proto`.
+  - **C2 (M1/M2 exit criterion):** `walSaved md` ties the image's `w.md`, and `snapOk` ties `w.snaps`; otherwise the
+    fields go from `DiskImage`. Until then `I_slot` leaves them free (R2).
+  - **C3:** `SlotRealize`'s two `sorry`s (`I_slot_boot`, `I_slot_newServer`) are closed before the scaffold lands; then
+    `etcdBootCOff_viaSlot` proves theorem A word for word through the facade.
+  - Before any landing: the indirect-reach walk for the `wal.Create`/`wal.Discard` reshape (not a grep), the full
+    `etc/gates.sh` and `tcb-report --check`.
 
 ## `Abs.lean` (pure): no `sorry`
 
@@ -140,26 +158,50 @@ specs' existing proofs (which stay proved).
   Discard), `walFresh_birth` (the halves persisted to `walSaved`), `walFresh_alloc`. The history resources are the
   existing `walHistH`/`walSyncedLb`/`walSnapRec`.
 
-Not done (next): the store's crash law at the Iris level (`walFresh ∨ born at a prefix`: from `walInv_crash`,
-`walHistH_crash`, `walHistAbs_crash`); the lifecycle operations' component specs over `walFresh` (Create, Discard,
-the first durable `Save`) by `walStore_nest` from the reshaped layer-1 specs; `walRep`'s `none` arm across `Discard`
-of a WAL with saves (today's `walNoSaveD` admits only `Discard` of a WAL with nothing saved, which is all bootstrap
-does).
+- **The store's crash law, proved** (`robust/WalStoreCrash.lean`, `walRep_crash`): from the crash view, `walRep h w` and
+  the new generation's lock token and call permission's half, `∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC a' w'` at the next
+  generation's area (`walRepC`: the closed forms, `walFilesC` for a saved WAL). A fresh WAL stays fresh; a pending birth
+  (`made md (c :: H) 0`) is born or not by the crash; a saved WAL keeps a prefix at least its synced one. Built over
+  `walAbsent_crash_keep`, `walDiskAt_crash_clean_keep0`/`_clean_named_keep`, `walHistH_crash_blank_clean`,
+  `walHistH_crash`. `walRep`'s saved arm now also carries a server's metadata and the history's per-prefix commit facts
+  (`walHistOk`, what `walHistH_crash`'s callback needs), its `made md []` arm `m = 0`.
+- **The n-deep layer in the tree:** `osAUncX_layer` (`SharedAuX.lean`), the toy's `osAUnc_layer` with binders, proved.
+- **The WAL tester's `Create` client** (`WalTester/.../wal/Boot.lean`, `create_fresh`) gives `walCreateU`'s accessor.
+- **Top-level reach (checked 2026-12-09):** the reshaped texts are in the statements of `wal.Create.spec`,
+  `wal.Discard.spec`, `wal.Create.specSrv`, and through `wal.createUs` of `bootstrapNewWAL.spec` and
+  `bootstrapStorage.spec`; no top-level statement (theorem A's, `clusterStartDCC`'s, any `TopLevelRobustness`) names
+  them: those take `bootstrap.specCrashContract`/`bootstrap.firstK.law`, whose statements do not. `specSrv` is an open
+  premise (`h_wal_Create_Srv`) of the server Link's `links_pending` theorems (`wp_bootstrap*`), as before the reshape.
+
+Not done (next): the lifecycle operations' component specs over `walFresh` (`osAUncX_layer` with the store as the
+layer). Open design point: layer 1 fixes the incarnation outside the update (`wal.Discard.spec`'s `ic`; `Create`'s
+`i` is in its `∃∃`), while `walRep`'s incarnation is existential, so the component must either export the incarnation
+(a persistent or fractional fragment) or `wal.Discard.spec`'s `AU₁` bind `ic` in its `∃∃` (a second layer-1 change).
+`walRep`'s `none` arm across `Discard` of a WAL with saves (today's `walNoSaveD` admits only `Discard` of a WAL with
+nothing saved, which is all bootstrap does).
 
 Design findings: (a) above (born by crash; adopted); `Create`'s client update used to be opened only at the commit,
 after the rename's opening had returned the token, so R1's correction also moved where it is opened.
 
-## Item 6: `SlotRealize.lean` (n4): today's slot realizes the facade; `sorry`: (2) `boot`, (4) `newServer`
+## Item 6: `SlotRealize.lean` (n4): today's slot realizes the facade; `sorry`: (4) `newServer` ((2) `boot` proved, real2)
 
 `I_slot C cfg id KeepB KeepBc : MemberDiskI` from today's pieces:
 - `disk`: `.fresh` = `memberFirstL` less proto's rows (`slotDiskF`); `.image w` = `memberRestart` less proto's rows, at
-  the image's records `w.σ` and data `w.D` (`slotDiskI`: the restart's facts and `srvCrashImageAt`'s other rows);
+  the image's records `w.σ`, data `w.D` and raft state `w.S` (`slotDiskI`: the restart's facts and `srvCrashImageAt`'s
+  other rows, `slotImgRest` at `w.S`);
 - `proto`: `.fresh` = `raftState RaftState.init`, `nodeVacant`, the (empty) snapshot map, the (empty) registry at `γm`;
-  `.image _` = `nodeVacant` and the registry at `γm` (not `raftState`: R1);
+  `.image w` = `raftState w.S`, `nodeVacant` and the registry at `γm` (R1-slot ruling (a), real2; the snapshot map at an
+  image stays in the disk: R1-slot's remaining half below);
 - `keep`: the generation slot's booted arm (cluster's facts, `memberSlotIds`, `srvKeepInv` at a fresh registry, its
   crash token);
 - `code`: `specCase`'s rows at the generation's custody (`srvMemberDir (.gen …) … dsd`, `srvRaftLogInv`, `srvReqIds`,
-  `kvMember`, `slotDirOf ds dsd`, `memberNmOk`, `srvModeOk`).
+  `kvMember`, `slotDirOf C.ctxs ds dsd`, `memberNmOk`, `srvModeOk`, and (C3, n4b) `ρ.rd.raft = ⟨{C.γ with reg := r}, [],
+  0⟩`, `ρ.rd.kv.au = false`). Realization-side, not facade. (4) reads all three additions: `slotDirOf`'s fresh case
+  pins the contexts to the cluster's (`bootstrap`'s first-start contract is at `distCtxs d`); raft's names feed
+  `cfgOk_intro`; auth off feeds `cfgOk` and the post (`srvModeOk` gives it only at `.crashed`). (2) gives them per arm:
+  `memberBoot`'s and `memberRestartBoot`'s pure conjuncts (`hraft`, `au`) and the first start's `nodeBoot` at
+  `C.ctxs`. `I_slot_newServer` also takes A's own `Hd`, `Hcls`, `Henv` (from `Hp`), `Hfips` and `hb`, threaded through
+  `I_slot_laws`.
 
 Proved (no `sorry`, axioms `propext`/`choice`/`Quot.sound` only, over their hypotheses):
 - the splits, both ways: `memberFirstL_slot`/`slot_memberFirstL`, `srvCrashImageAt_slot`/`slot_srvCrashImageAt`,
@@ -168,9 +210,17 @@ Proved (no `sorry`, axioms `propext`/`choice`/`Quot.sound` only, over their hypo
 - (1) `I_slot_first` from `memberFirst_of_share.law`;
 - (3) `I_slot_crash` from `memberKeepS_of_srvKeepInv` and A's `hcrash` (`memberGen_crash.law` at `memberKeepS`);
 - (5) `I_slot_restCrash` from the same `hcrash` at `memberKeepS`'s pre-boot arm.
+- (2) `I_slot_boot` (real2, C3, 2026-12-09; axioms `propext`/`choice`/`Quot.sound`): `slot_boot` at member `i`, by the
+  abstract state's case, today's `member_crash_boot` NewServer step up to the slot's closing, with P3's boot inlined per
+  arm (`memberBoot_of_sliceK` / `memberRestartFacts_alloc`: `memberGen_boot.law`'s post is an unindexed disjunction,
+  and `code`'s `slotDirOf` needs the arm), then `srvKeepFirst_alloc` / `srvCrashImage_splitK` + `srvKeepRestart_alloc`,
+  `idKeyFact_pfxOk`, the one-shots; the masks at `⊤ \ memberRobustN` through the components' namespaces
+  (`walN_sub_robustMask`, `idClusterN_sub_robustMask`), so F9 (`memberRobustN := memberGenN`, approved) was not
+  needed. `hboot` is unused (kept until the merge with `I_slot_newServer`); the marshalling from `wp_MarshalBoot` and
+  `BootFacts`' wire facts (F8's `StartOk`).
+(real2, 2026-12-09: re-proved after R1-slot (a) and R3; `etcdBootCOff_R` 107 axioms, no `sorryAx`; `etcdBootCOff_viaSlot`
+those and `sorryAx`.)
 `sorry` (statements over the hypotheses that discharge them, in their docstrings):
-- (2) `I_slot_boot`: `memberGen_boot_law_holds`, `srvKeepFirst_alloc`/`srvKeepRestart_alloc`, `srvCrashImage_splitK`,
-  `idKeyFact_pfxOk`, the one-shots' allocation (today's `member_crash_boot` NewServer step, up to the slot's closing);
 - (4) `I_slot_newServer`: `lessorSlot_allocH`, `auth.namesFresh_alloc`, `hBK` (`bootPremiseDistK_of_firstK`) / `hCrashC`
   (`crashLawFacts_dist`), `hNSF`/`hNSC`, the post into `memberBuiltLK true` (today's step past the slot's closing).
 The bridge `etcdBootCOff_viaSlot`: theorem A's statement word for word, proved by `etcdBootCOff_R` at `I_slot` and
@@ -196,6 +246,23 @@ Findings:
   should be in proto). Same for the snapshot map at an image: it is inside `snapDirKeep` (a file-level invariant).
 - **R2 (the abstract image is not read off today's image).** `I_slot`'s disk at `.image w` is tied to `w.σ`, `w.D`; the
   WAL metadata `w.md` and received images `w.snaps` appear nowhere in `srvCrashImageAt` (`memberGen_slot` picks `[]`/`∅`).
+- **R1-slot, done (real2).** `DiskImage` (`Abs.lean`) gained `S : RaftState`; `absOf` takes it as an argument (no
+  component determines it; `absOf_fresh_of_noSave` for every `S`). `proto (.image w)` holds `raftState … w.S`,
+  `slotImgRest` is taken at `w.S`, `memberRestart_slot` picks `w.S` from `srvCrashImageAt`'s `∃ S`.
+  **Remaining half (the snapshot map at an image): not moved, STOP per the ruling's limit.** Its authority
+  `ghostMapAuth γd 1 E` (`E : GMap w64 Unit`, the type `slotProtoF`'s empty map has) is inside `snapDirBody`, inside
+  `snapDirInvK`'s invariant, which `snapDirKeep` (`rafthttp/Net.lean`, `@[no_expose]` bodies) owns, and A reaches all
+  three. Moving it to proto would take: `snapDirBody` holding half the authority (`ghostMapAuth γd ½ E`), the other half
+  outside the invariant (in the keep while running, in `srvCrashImageAt`'s snapshot row at rest), the receiver's
+  insert opening both (agreement then update), and `srvCrashImageAt`'s row carrying `E` so that `w.snaps`'s type would
+  be the map's `GMap w64 Unit` (today it is `GMap w64 backend.Data`: C2 decides whether it stays).
+- **F7 (real2, post-approval, for E to ratify):** (2) `boot.law I C id` takes two more persistent premises,
+  `etcdstart.clusterFacts C…` and `nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl`: today's boot consumes `memberGen`
+  (the cluster's facts) and the keep holds `memberClusterFacts` and `memberSlotIds` (the boot fact), which an image's
+  disk does not hold (nor can: `memberRestart` lacks them). `member_crash_boot_R` passes the slot's `memberGenR` facts
+  and `memberDistFacts`' `nodeBootG`; `Laws.boot` is asked at `memberClD c d bl`, `memberIdD d i`.
+- **R3, done (real2).** (2) `boot.law` takes `isPkgInit proto` (persistent, first premise); `member_crash_boot_R` gets it
+  by `iPkgInit` at the NewServer step. Was:
 - **R3 ((2) has no package-initialization premise).** Today's boot (`memberGen_boot.law`) takes `bootMarshal`, which
   needs `isPkgInit proto` (`bootMarshal_of_spec`); the generation has it at the NewServer step, but `boot.law` cannot
   name it. Fix: a persistent premise of `boot.law` (as `newServer.law`'s start facts), or the first start's

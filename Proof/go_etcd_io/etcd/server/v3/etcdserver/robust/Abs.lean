@@ -17,6 +17,7 @@ and Frans through 03, have ruled on its texts).** The pure layer of `notes/etcd-
 module
 
 public import Proof.go_etcd_io.raft.v3.NodeApiVocabCore
+public import Proof.go_etcd_io.raft.v3.Protocol.RaftState
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 
 @[expose] public section
@@ -131,23 +132,27 @@ def phaseOk (C : CoupleCtx) : WalFresh → DbFresh → Prop
 /-! ## The member's abstract durable state -/
 
 /-- The durable part of an image the abstract state determines: the WAL's metadata and contents, the backend's data,
-the received images. The protocol-level witnesses (raft's state, the applied log, the membership) are `memberProto`'s,
-not the disk's. -/
+the received images, and (R1-slot ruling (a), 2026-12-09) raft's durable state `S`, which the disk does not determine
+(`StorageHoldsHF S σ` leaves `S.commit` and `S`'s entries below `σ.base` free) but which the image's WAL rows and the
+protocol's `raftState` share: the abstract state is where disk and protocol state agree on it. The other
+protocol-level witnesses (the applied log, the membership) are `memberProto`'s, not the disk's. -/
 structure DiskImage where
   md : WalMeta
   σ : StorContents
   D : backend.Data
   snaps : GMap w64 backend.Data
+  S : RaftState
 
 /-- **The member's abstract durable state** (§2.4): a first start, or an image. -/
 inductive MemberDur where
   | fresh
   | image (w : DiskImage)
 
-/-- The member's abstract state of its components'. -/
-def absOf : WalAbs → DataAbs → MemberDur
+/-- The member's abstract state of its components', at raft's durable state `S` (the protocol side's: no component
+determines it, `DiskImage`). -/
+def absOf (S : RaftState) : WalAbs → DataAbs → MemberDur
   | .made md H _, d => match H.getLast?, d.db with
-      | some σ, some D => .image ⟨md, σ, D, d.snaps⟩
+      | some σ, some D => .image ⟨md, σ, D, d.snaps, S⟩
       | _, _ => .fresh
   | _, _ => .fresh
 
@@ -240,7 +245,8 @@ theorem noSnaps_crash {d d' : DataAbs} (h : dataAbsCrash d d') (hs : d.noSnaps) 
   intro i; rw [dataAbsCrash_snaps h]; exact hs i
 
 /-- **The first-start collapse**: a WAL with no `Save` record is a fresh member. -/
-theorem absOf_fresh_of_noSave {w : WalAbs} (hw : w.contents? = .none) (d : DataAbs) : absOf w d = .fresh := by
+theorem absOf_fresh_of_noSave {w : WalAbs} (hw : w.contents? = .none) (d : DataAbs) (S : RaftState) :
+    absOf S w d = .fresh := by
   cases w with
   | none => rfl
   | made md H m =>

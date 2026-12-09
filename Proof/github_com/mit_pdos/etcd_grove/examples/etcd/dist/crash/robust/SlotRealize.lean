@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-**PROTOTYPE (issue #92, M0 item 6; branch `robust-scaffold-real/2026-12-09`, not for landing).** Today's slot realizes
+**PROTOTYPE (issue #92, M0 item 6; branches `robust-scaffold-real{,2}/2026-12-09`, not for landing).** Today's slot realizes
 the member-disk interface (`Facade.lean`, `NewServerFacade.lean`): `I_slot`, the interface built from today's pieces,
 its laws from today's laws, and the bridge back to theorem A.
 
@@ -8,11 +8,11 @@ its laws from today's laws, and the bridge back to theorem A.
   - `disk` at `.fresh`: `memberFirstL` less proto's rows (`slotDiskF`: the incarnation key's claims entry, key fact
     and wait token, the node's boot token, the store's fresh names and the certificate and revisions' maps, the prefix's
     token or invariant, the areas' leftovers `wal.bootResLeftD0`); at `.image _`: `memberRestart` less proto's rows
-    (`slotDiskI`: the restart's facts and `srvCrashImageAt`'s rows but the vacancy and the registry, at the registry
-    name `γm`);
+    (`slotDiskI`: the restart's facts and `srvCrashImageAt`'s rows but raft's durable state, the vacancy and the
+    registry, at the registry name `γm` and the abstract image's `w.σ`, `w.D`, `w.S`);
   - `proto`: at `.fresh`, raft's durable state `RaftState.init`, the vacancy, the snapshot map and the registry (at
-    `γm`); at `.image _`, the vacancy and the registry (at `γm`) only: raft's durable state stays in the disk, see
-    finding (R1) below;
+    `γm`); at `.image w`, raft's durable state `w.S`, the vacancy and the registry (at `γm`) (R1-slot ruling (a): disk
+    and proto agree on `S` through `w`); the snapshot map at an image stays in the disk (inside `snapDirKeep`);
   - `keep`: the generation slot's booted arm (`memberGenSlot`'s): the cluster's facts, the member's facts
     `memberSlotIds`, the keep slot `srvKeepInv` at a fresh registry and its crash token;
   - `code`: `NewServer.specCase`'s rows at the generation's custody (`srvMemberDir (.gen …)`, `srvRaftLogInv`,
@@ -20,7 +20,7 @@ its laws from today's laws, and the bridge back to theorem A.
 * Laws: (1) `first` from `memberFirst_of_share.law`, (3) `crash` from `memberKeepS_of_srvKeepInv` and today's crash
   law `memberGen_crash.law` (at `memberKeepS`, which A's `hcrash` is: P6 from `hF0e`, `hR` and the proved
   F/FTP/backend laws), (5) `restCrash` from the same crash law at `memberKeepS`'s pre-boot arm: **proved** over those
-  laws. (2) `boot` and (4) `newServer`: `sorry`, slot- and code-level, each with what of today's discharges it (below).
+  laws. (2) `boot`: proved (`slot_boot`, per arm). (4) `newServer`: `sorry`, code-level, with what of today's discharges it.
 * `etcdBootCOff_viaSlot`: theorem A's statement, proved by `etcdBootCOff_R` at `I_slot` and `I_slot_laws` (so A's
   hypotheses are exactly what the interface's laws need of today's slot, plus the two `sorry`s).
 
@@ -75,11 +75,10 @@ def slotProtoF (C : MemberCl) (id : w64) (γm : GName) : IProp GF :=
     (∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit)) ∗
     ghostMapAuth γm 1 (∅ : GMap Loc MemStorNamesRec))
 
-/-- `srvCrashImageAt`'s rows but the vacancy and the registry (copied in its order). -/
+/-- `srvCrashImageAt`'s rows but raft's durable state, the vacancy and the registry (copied in its order). -/
 def slotImgRest (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
     (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership) : IProp GF :=
-  iprop(raftState γ.cl id S ∗
-    ⌜ρ.rd.raft.raft = γ ∧ ρ.rd.kv.c0 = W64 0⌝ ∗ srvRLogLb ρ.rd.raft A ∗
+  iprop(⌜ρ.rd.raft.raft = γ ∧ ρ.rd.kv.c0 = W64 0⌝ ∗ srvRLogLb ρ.rd.raft A ∗
     ⌜uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
       (imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∨
         (i = W64 0 ∧ D.lookup go!"alarm" = none ∧
@@ -99,30 +98,32 @@ def slotImgRest (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : R
       monoNatAuthOwn γm 1 c))
 
 /-- **An image's disk** (`memberRestart` less proto's rows), at the registry name `γm` of the image's writer and the
-WAL's records `σ` and backend data `D` of the abstract image: the restart's facts and the image's rows but the vacancy
-and the registry. -/
+WAL's records `σ`, backend data `D` and raft's durable state `S` of the abstract image: the restart's facts and the
+image's rows but raft's durable state, the vacancy and the registry. -/
 def slotDiskI (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (γm : GName)
-    (σ : StorContents) (D : backend.Data) : IProp GF :=
+    (σ : StorContents) (D : backend.Data) (S : RaftState) : IProp GF :=
   iprop(∃ ρo : ReqNames, ⌜memberNmOk C.γk ρo⌝ ∗ etcdstart.memberRestartFacts { C.γ with reg := γm } ρo id ∗
-    ∃ (S : RaftState) (i : w64) (A : List EntryModel) (m : Membership),
+    ∃ (i : w64) (A : List EntryModel) (m : Membership),
       slotImgRest { C.γ with reg := γm } ρo id cfg.DataDir' S σ i A D m)
 
-/-- **An image's protocol state**: the vacancy and the registry (at `γm`). Not raft's durable state (R1). -/
-def slotProtoI (C : MemberCl) (id : w64) (γm : GName) : IProp GF :=
+/-- **An image's protocol state** (R1-slot ruling (a)): raft's durable state at the abstract image's `S`, the vacancy
+and the registry (at `γm`). Not the snapshot map: at an image it is inside `snapDirKeep`'s invariant (R1-slot's
+remaining half, `SCAFFOLD.md`). -/
+def slotProtoI (C : MemberCl) (id : w64) (γm : GName) (S : RaftState) : IProp GF :=
   letI : MemStorReg GF := ⟨γm⟩
-  iprop(nodeVacant C.γ.cl id ∗ ∃ M : GMap Loc MemStorNamesRec, memStorRegAuth M)
+  iprop(raftState C.γ.cl id S ∗ nodeVacant C.γ.cl id ∗ ∃ M : GMap Loc MemStorNamesRec, memStorRegAuth M)
 
-/-- The disk, by the abstract state's case: an image's at its records and data (its WAL metadata and received images
-are not read off today's image, R2). -/
+/-- The disk, by the abstract state's case: an image's at its records, data and raft state (its WAL metadata and
+received images are left free, R2: the components fill them). -/
 def slotDisk (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (γm : GName) :
     MemberDur → IProp GF
   | .fresh => slotDiskF C cfg id
-  | .image w => slotDiskI C cfg id γm w.σ w.D
+  | .image w => slotDiskI C cfg id γm w.σ w.D w.S
 
 /-- The protocol state, by the abstract state's case. -/
 def slotProto (C : MemberCl) (id : w64) (γm : GName) : MemberDur → IProp GF
   | .fresh => slotProtoF C id γm
-  | .image _ => slotProtoI C id γm
+  | .image w => slotProtoI C id γm w.S
 
 /-- **`memberFirstL` splits into a first start's disk and protocol state** (and back, `slot_memberFirstL`), at its
 registry name. -/
@@ -163,7 +164,7 @@ theorem srvCrashImageAt_slot (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
     (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
     (M : GMap Loc MemStorNamesRec) :
     srvCrashImageAt (GF := GF) γ ρ id dd S σ i A D m M ⊢
-      nodeVacant γ.cl id ∗ (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
+      raftState γ.cl id S ∗ nodeVacant γ.cl id ∗ (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
         slotImgRest γ ρ id dd S σ i A D m := by
   unfold srvCrashImageAt slotImgRest
   iintro ⟨Hnv, Hrs, Hp1, Hlb, Hp2, Hu, Hci, Hca, Hcw, Hwi, Hreg, Hfs, Hsn⟩
@@ -172,38 +173,39 @@ theorem srvCrashImageAt_slot (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
 theorem slot_srvCrashImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
     (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
     (M : GMap Loc MemStorNamesRec) :
-    nodeVacant γ.cl id ∗ (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
+    raftState γ.cl id S ∗ nodeVacant γ.cl id ∗ (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
         slotImgRest γ ρ id dd S σ i A D m ⊢
       srvCrashImageAt (GF := GF) γ ρ id dd S σ i A D m M := by
   unfold srvCrashImageAt slotImgRest
-  iintro ⟨Hnv, Hreg, Hrs, Hp1, Hlb, Hp2, Hu, Hci, Hca, Hcw, Hwi, Hfs, Hsn⟩
+  iintro ⟨Hrs, Hnv, Hreg, Hp1, Hlb, Hp2, Hu, Hci, Hca, Hcw, Hwi, Hfs, Hsn⟩
   iframe
 
 /-- **`memberRestart` splits** into an image's disk and protocol state, at the image's registry name. -/
 theorem memberRestart_slot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) :
     memberRestart (GF := GF) C id cfg.DataDir' ⊢
-      ∃ (γm : GName) (σ : StorContents) (D : backend.Data), slotDiskI C cfg id γm σ D ∗ slotProtoI C id γm := by
+      ∃ (γm : GName) (σ : StorContents) (D : backend.Data) (S : RaftState),
+        slotDiskI C cfg id γm σ D S ∗ slotProtoI C id γm S := by
   unfold memberRestart srvCrashImage slotDiskI slotProtoI
   iintro ⟨%ρo, %γ', %Hγ, #Hrf, %S, %σ, %i, %A, %D, %m, %M, Himg⟩
   obtain ⟨⟨r, rfl⟩, Hnm⟩ := Hγ
   ihave H := srvCrashImageAt_slot _ _ _ _ _ _ _ _ _ _ _ $$ Himg
-  icases H with ⟨Hnv, Hreg, Hrest⟩
-  iexists r, σ, D
+  icases H with ⟨Hrs, Hnv, Hreg, Hrest⟩
+  iexists r, σ, D, S
   isplitl [Hrest]
   · iexists ρo
     isplitr
     · ipureintro; exact Hnm
     isplitr
     · iexact Hrf
-    iexists S, i, A, m
+    iexists i, A, m
     iexact Hrest
   · iframe
 
 theorem slot_memberRestart (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
-    (γm : GName) (σ : StorContents) (D : backend.Data) :
-    slotDiskI (GF := GF) C cfg id γm σ D ∗ slotProtoI C id γm ⊢ memberRestart C id cfg.DataDir' := by
+    (γm : GName) (σ : StorContents) (D : backend.Data) (S : RaftState) :
+    slotDiskI (GF := GF) C cfg id γm σ D S ∗ slotProtoI C id γm S ⊢ memberRestart C id cfg.DataDir' := by
   unfold memberRestart srvCrashImage slotDiskI slotProtoI
-  iintro ⟨⟨%ρo, %Hnm, #Hrf, %S, %i, %A, %m, Hrest⟩, Hnv, %M, Hreg⟩
+  iintro ⟨⟨%ρo, %Hnm, #Hrf, %i, %A, %m, Hrest⟩, Hrs, Hnv, %M, Hreg⟩
   iexists ρo, { C.γ with reg := γm }
   isplitr
   · ipureintro; exact ⟨⟨γm, rfl⟩, Hnm⟩
@@ -227,10 +229,10 @@ theorem memberGen_slot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
     simp only [slotDisk, slotProto]
     iframe
   · ihave H := memberRestart_slot C cfg id $$ Hr
-    icases H with ⟨%γm, %σ, %D, Hd, Hp⟩
+    icases H with ⟨%γm, %σ, %D, %S, Hd, Hp⟩
     iframe Hcf
-    -- the image's WAL metadata and received images: not read off today's image (R2)
-    iexists γm, MemberDur.image ⟨[], σ, D, ∅⟩
+    -- the image's WAL metadata and received images: left free (R2, the components fill them)
+    iexists γm, MemberDur.image ⟨[], σ, D, ∅, S⟩
     simp only [slotDisk, slotProto]
     iframe
 
@@ -277,22 +279,25 @@ def slotKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
       srvKeepInv (lctx := lctx) { C.γ with reg := r } id cfg.DataDir' γd Sr (memberCrash.memberKbOf id KeepB L)
         (memberCrash.memberKbcOf id KeepBc L) kr γph γt L ∗ token (GF := GF) γt)
 
-/-- The directory state `NewServer` sees at an abstract state: a first start's at `.fresh`, a crash image's at an
-image. -/
-def slotDirOf : MemberDur → DirState → Prop
-  | .fresh, .fresh _ => True
+/-- The directory state `NewServer` sees at an abstract state: a first start's at `.fresh`, at the cluster's peers'
+contexts `ctxs` (C3: `bootstrap`'s first-start contract is at the cluster's contexts), a crash image's at an image. -/
+def slotDirOf (ctxs : List (List w8)) : MemberDur → DirState → Prop
+  | .fresh, .fresh cs => cs = ctxs
   | .image _, .crashed _ => True
   | _, _ => False
 
 /-- **The boot program's side** (`NewServer.specCase`'s rows that the slot and the boot fed): the generation's
 custody's data directory at the keep slot's names, raft's log invariant, the request ids and the KV member, at request
-names whose KV names agree with the cluster's, the directory state's mode. -/
+names whose KV names agree with the cluster's, the directory state's mode. (C3) And the two facts of the request names
+`NewServer`'s step reads that `memberNmOk` does not give: raft's names are the member's (`memberBoot`'s and
+`memberRestartBoot`'s first conjunct, at the registry `r`) and auth off (`ρ.rd.kv.au = false`, both boots'). -/
 def slotCode (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) (γm : GName) (L : GooseLocalGS GF) (ds : MemberDur) :
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(∃ (r γph γt : GName) (kr : SrvKeepKey GF) (dsd : DirState) (ρ : ReqNames) (E₀ : apply.AEnv GF),
-    ⌜slotDirOf ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv⌝ ∗
+    ⌜slotDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
+      ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
     srvMemberDir (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
         (memberCrash.memberKbOf id KeepB) (memberCrash.memberKbcOf id KeepBc))
       { C.γ with reg := r } ρ id cfg.DataDir' dsd ∗
@@ -422,24 +427,297 @@ theorem I_slot_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
   · iexact Hd
   iexact Hp
 
-/-- **(2) boot: `sorry` (slot-level).** What discharges it, today's pieces in `member_crash_boot`'s `NewServer` step
-(`MemberCrashBoot.lean`, the first arm and the restart arm): `slot_memberGen` back to `memberGen`, then P3's boot
-`hboot` (`memberGen_boot_law_holds`, proved; **R3**: it takes `bootMarshal`, which `bootMarshal_of_spec` gives from
-`wp_MarshalBoot` and `isPkgInit proto`, and the law (2) has no package-initialization premise), then per arm: first
-start, `memberBoot`'s rows, T3's one-shots, the backend open's token and file one-shot (`dghostVar_alloc`,
-`token_alloc`), `srvKeepFirst_alloc` (2 credits), `idKeyFact_pfxOk` for `memberSlotIds`; restart, `srvCrashImage_splitK`
-and `srvKeepRestart_alloc` (4 credits); in both, the rows left are `code`'s (`srvMemberDir (.gen …)` with the key
-`srvKeyF ρ …`/`srvKeyR ρo γm D`, `srvReqIds_intro`, `MemberDir.kvMember_intro`). The masks: today's at
-`⊤ \ ↑memberGenN`, here `⊤ \ ↑memberRobustN` (the components' namespaces are disjoint from both). -/
+/-- The WAL invariant's namespace is in (2)'s mask (`srvKeepFirst_alloc`'s). -/
+theorem walN_sub_robustMask : (↑WalFs.walN : CoPset) ⊆ ⊤ \ ↑memberRobustN := by
+  unfold WalFs.walN memberRobustN
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff]
+  exact ⟨CoPset.mem_full, fun h' => ndot_ne_disjoint nroot
+    (by decide : "walfs" ≠ "etcdMemberRobust") p ⟨hp, h'⟩⟩
+
+/-- The identifier cluster's namespace is in (2)'s mask (`idKeyFact_pfxOk`'s, `memberRestartFacts_alloc`'s). -/
+theorem idClusterN_sub_robustMask : (↑idClusterN : CoPset) ⊆ ⊤ \ ↑memberRobustN := by
+  unfold idClusterN memberRobustN
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff]
+  exact ⟨CoPset.mem_full, fun h' => ndot_ne_disjoint nroot
+    (by decide : "idutil_cluster" ≠ "etcdMemberRobust") p ⟨hp, h'⟩⟩
+
+open etcdstart in
+/-- **(2) boot at `I_slot`**, over the bootstrap log's marshalling (from the protobuf package's initialization). By
+the abstract state's case, today's `member_crash_boot` `NewServer` step up to the generation slot's closing
+(`MemberCrashBoot.lean`), with P3's boot (`memberGen_boot_law_holds`) inlined per arm (its post's disjunction does not
+say which arm, which `code`'s `slotDirOf` needs):
+- `.fresh`: `slot_memberFirstL`, `memberBoot_of_sliceK`, T3's one-shots, the backend open's token and file one-shot,
+  `srvKeepFirst_alloc` (2 credits), `idKeyFact_pfxOk` for `memberSlotIds`;
+- `.image w`: `slot_memberRestart`, `memberRestartFacts_alloc`, `srvCrashImage_splitK`, `srvKeepRestart_alloc` (4
+  credits), `idKeyFact_pfxOk`.
+In both the keep is the slot's booted arm's and the rows left are `code`'s (`srvMemberDir (.gen …)` at the key
+`srvKeyF ρ …`/`srvKeyR ρo γm D`, `srvReqIds_intro`, `MemberDir.kvMember_intro`). -/
+theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+    (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
+    (Hcok : memberClOk C)
+    (hm : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto ⊢
+        bootMarshal (GF := etcdDistGF) C.ps C.ctxs C.bl) :
+    MemberDiskI.boot.law (I_slot C cfg id KeepB KeepBc) C id := by
+  intro L γm ds
+  have hmL := hm L
+  try simp only at hmL
+  have ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau⟩ := Hcok
+  have γmv : mvcc.api.MvccName := Classical.choice mvcc.api.mvccApi_names_nonempty_law_holds.1
+  cases ds with
+  | fresh =>
+    simp only [slotDisk, slotProto]
+    letI hG : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
+    iintro #Hpp #Hcf #Hnbg Hd Hp Hlc4 Hnc
+    ihave #Hm : bootMarshal (GF := etcdDistGF) C.ps C.ctxs C.bl $$ []
+    · iapply hmL; iexact Hpp
+    ihave Hfl := slot_memberFirstL (hG := hG) C cfg id γm $$ [Hd Hp]
+    · isplitl [Hd]
+      · iexact Hd
+      iexact Hp
+    iunfold memberFirstL at Hfl
+    icases Hfl with ⟨%n, %x, %γs, %cok, %rev, %reg, %Hx, Hsl, Hwb⟩
+    imod (memberBoot_of_sliceK C.γ C.ps C.ctxs C.bl reg C.issued C.cnt C.wn C.fs C.gen C.γk
+        (fun _ => srvFloorFacts (GF := etcdDistGF) γs.slog) id γmv γs cok rev x Hx hiss hwn hfs hgen hc0 hch hlog hcau
+        hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n
+        (⊤ \ ↑memberRobustN)) $$ Hm Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
+    have Hkc : memberNmOk C.γk ρ := Hρ.2.2.2.2.2
+    iunfold memberBoot at Hmb
+    icases Hmb with ⟨%Hρb, %Hnsn, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
+      Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+    icases (lc_split (n := 2) (m := 2)).1 $$ Hlc4 with ⟨Hlc2, -⟩
+    imod (dghostVar_alloc (GF := etcdDistGF) (none : Option SrvOpenKeyT)) with ⟨%γc, Hγc⟩
+    imod (dghostVar_alloc (GF := etcdDistGF) false) with ⟨%γi, Hγi⟩
+    imod (token_alloc (GF := etcdDistGF)) with ⟨%γo, Hγo⟩
+    imod (dghostVar_alloc (GF := etcdDistGF) (none : Option Fs.Ino)) with ⟨%γbk, Hγbk⟩
+    icases dghostVar_split γbk (none : Option Fs.Ino) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)
+      $$ [Hγbk] with ⟨Hγbk, Hγbkr⟩
+    · rw [DFrac.op_own, Qp.half_add_half]; iexact Hγbk
+    imod (srvKeepFirst_alloc cfg { C.γ with reg := reg } id γd
+      (memberCrash.memberKbOf id KeepB L) (memberCrash.memberKbcOf id KeepBc L)
+      (fun a x γw γdr => srvKeyF ρ { C.γ with reg := reg } γc γi γo a (fun _ => iprop(True)) x γw γbk γd γdr)
+      γc γo γbk (fun _ _ _ _ _ _ hk => ⟨hk.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.1, hk.2.2.1, hk.2.2.2.2.1,
+        hk.2.2.2.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.2.2.1, ⟨reg, hk.2.1⟩, hk.2.2.2.2.2.2.2.2.2.2.1,
+        hk.2.2.2.2.2.2.2.2.2.2.2⟩)
+      Hsloc (⊤ \ ↑memberRobustN) walN_sub_robustMask)
+      $$ [Hlc2 Hnc Hwb Hrs Hv Hsdir Hγbkr]
+      with ⟨Hnc, %xa, %γph, %γt, %a, %γw, %γdr, Hwbk, Hva, #Hkinv, Hph, Htkt, Hcw, Hcdr⟩
+    · iframe
+    imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask)
+      $$ Hidc Hidk with %Hpok
+    ihave #Hsids : memberCrash.memberSlotIds C id γd L $$ []
+    · iunfold memberCrash.memberSlotIds
+      isplitr
+      · ipureintro
+        refine ⟨Hsloc, ?_⟩
+        rw [← Hρb.2.2.2.2.1]; exact Hpok
+      isplitr
+      · rw [show C.gen = ρ.ids.gen from (Hkc.2.trans Hcok.2.2.2.1).symm, ← Hρb.2.2.2.2.1]
+        iexact Hpfxi
+      iexact Hnbg
+    iunfold wal.bootResLeftKA at Hwbk
+    icases Hwbk with ⟨-, Hwa⟩
+    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
+    imodintro
+    iframe Hnc
+    isplitr [Htkt]
+    · iunfold slotCode
+      iexists reg, γph, γt,
+        srvKeyF ρ { C.γ with reg := reg } γc γi γo a (fun _ => iprop(True)) xa γw γbk γd γdr,
+        DirState.fresh C.ctxs, ρ, env₀ γmv γs rev (srvApi.kvNx ρ.rd)
+      isplitr
+      · ipureintro
+        exact ⟨rfl, Hkc, trivial, hraft, hrau⟩
+      isplitl [Hwa Hva Hph Hnb Hreg Hγc Hγi Hγbk Hγo Hcw Hcdr]
+      · simp only [srvMemberDir]
+        iexists γd, γc, γi, γo, a, (fun _ => iprop(True)), xa, γw, γbk, γdr
+        isplitr
+        · ipureintro; exact ⟨rfl, Hsloc⟩
+        isplitl [Hγc]
+        · iexact Hγc
+        isplitl [Hγi]
+        · iexact Hγi
+        isplitl [Hγbk]
+        · iexact Hγbk
+        isplitl [Hγo]
+        · iexact Hγo
+        isplitl [Hcw]
+        · iexact Hcw
+        isplitl [Hcdr]
+        · iexact Hcdr
+        isplitl [Hwa]
+        · iExactEq Hwa; rfl
+        isplitl [Hva]
+        · iexact Hva
+        isplitr
+        · iExactEq Hkinv; rfl
+        isplitl [Hph]
+        · iexact Hph
+        isplitl [Hnb]
+        · iExactEq Hnb; rfl
+        iunfold memStorRegAuth; iExactEq Hreg; rfl
+      isplitr
+      · iexact Hsrl
+      isplitl [Hids Hwtok]
+      · iapply (srvReqIds_intro ρ _ id hpfx)
+        isplitr
+        · iexact Hidc
+        isplitr
+        · iexact Hpfxi
+        isplitr
+        · iexact Hidk
+        isplitr
+        · iexact HNZ0
+        isplitl [Hids]
+        · iexact Hids
+        isplitl [Hwtok]
+        · iexact Hwtok
+        isplitr
+        · iexact Hpmint
+        iexact Hrdctx
+      iapply (MemberDir.kvMember_intro ρ _ hc0' hch' hlog' hNx)
+      isplitr
+      · (try simp only [kvInvM_false])
+        iexact Hkvinv
+      isplitl [Hidx]
+      · iexact Hidx
+      isplitl [Hcokm]
+      · iexact Hcokm
+      isplitl [Hrev]
+      · iexact Hrev
+      isplitl [Hnk]
+      · iexact Hnk
+      iexact Hlw
+    · iunfold slotKeep
+      isplitr
+      · iunfold memberCrash.memberClusterFacts
+        iexact Hcf
+      iexists reg, γd, RaftState.init,
+        srvKeyF ρ { C.γ with reg := reg } γc γi γo a (fun _ => iprop(True)) xa γw γbk γd γdr, γph, γt
+      iframe Htkt Hsids
+      isplitr
+      · ipureintro; exact memberCrash.memberKrOk_keyF _ γc γi γo a _ xa γw γbk γd γdr Hkc
+      iExactEq Hkinv; rfl
+  | image w =>
+    simp only [slotDisk, slotProto]
+    letI hG : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
+    iintro #Hpp #Hcf #Hnbg Hd Hp Hlc4 Hnc
+    ihave Hr := slot_memberRestart (hG := hG) C cfg id γm w.σ w.D w.S $$ [Hd Hp]
+    · isplitl [Hd]
+      · iexact Hd
+      iexact Hp
+    iunfold memberRestart at Hr
+    icases Hr with ⟨%ρo, %γ', ⟨%Hγ', %Hkc⟩, #Hrf, Himg⟩
+    obtain ⟨r, rfl⟩ := Hγ'
+    imod (memberRestartFacts_alloc mvcc.api.mvccApi_names_nonempty_law_holds { C.γ with reg := r } ρo id
+        (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask) $$ Hrf with ⟨%ρ, %E₀, %Φs, ⟨%Hrn, %Hgn⟩, Hrb⟩
+    have Hkc' : memberNmOk C.γk ρ := ⟨kvCongr_trans Hrn.2.1.symm Hkc.1, Hgn.trans Hkc.2⟩
+    iunfold srvCrashImage at Himg
+    icases Himg with ⟨%S, %σ, %ix, %A, %D, %mb, %Mi, Himg⟩
+    imod srvCrashImage_splitK _ ρo id _ S σ ix A D mb Mi (⊤ \ ↑memberRobustN) $$ Himg
+      with ⟨%γm', %γd', %x, %Hsl, Hrest, Hva, Hrs, Hct, Hsk⟩
+    imod (srvKeepRestart_alloc { C.γ with reg := r } id cfg.DataDir' γd' S
+      (memberCrash.memberKbOf id KeepB L) (memberCrash.memberKbcOf id KeepBc L)
+      (srvKeyR ρo γm' D) ρo γm' γd' D x (⊤ \ ↑memberRobustN) Hsl (srvKeyR_at ρo γm' D _))
+      $$ [Hlc4 Hrs Hct Hsk] with ⟨%γph, %γt, #Hkinv, Hph, Htkt⟩
+    · iframe
+    iunfold memberRestartBoot at Hrb
+    icases Hrb with ⟨%Hρb, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hkvs,
+      Hcokm, Hrev, Hrd, Hlw, #Hkvinv⟩
+    imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask)
+      $$ Hidc Hidk with %Hpok
+    ihave #Hsids : memberCrash.memberSlotIds C id γd' L $$ []
+    · iunfold memberCrash.memberSlotIds
+      isplitr
+      · ipureintro
+        refine ⟨Hsl, ?_⟩
+        rw [← Hρb.2.2.2.2.1]; exact Hpok
+      isplitr
+      · rw [show C.gen = ρ.ids.gen from (Hkc'.2.trans Hcok.2.2.2.1).symm, ← Hρb.2.2.2.2.1]
+        iexact Hpfxi
+      iexact Hnbg
+    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
+    imodintro
+    iframe Hnc
+    isplitr [Htkt]
+    · iunfold slotCode
+      iexists r, γph, γt, srvKeyR ρo γm' D, DirState.crashed ⟨ρo, S, σ, ix, A, D, mb, Mi⟩, ρ, E₀
+      isplitr
+      · ipureintro
+        refine ⟨trivial, Hkc', ⟨hrau, ?_⟩, hraft, hrau⟩
+        have h := lease.bootCfg_lm (lease.bootCfg_of_run (on := false) hslg (fun h => absurd h (by decide)))
+        rw [h]; decide
+      isplitl [Hrest Hva Hph]
+      · simp only [srvMemberDir]
+        isplitr
+        · ipureintro; exact ⟨Hrn, Hnsn⟩
+        iexists γm', γd'
+        isplitr
+        · ipureintro; exact ⟨rfl, Hsl⟩
+        isplitl [Hrest]
+        · iExactEq Hrest; rfl
+        isplitl [Hva]
+        · iexists x; iexact Hva
+        isplitr
+        · iExactEq Hkinv; rfl
+        iexact Hph
+      isplitr
+      · iexact Hsrl
+      isplitl [Hids Hwtok]
+      · iapply (srvReqIds_intro ρ E₀ id hpfx)
+        isplitr
+        · iexact Hidc
+        isplitr
+        · iexact Hpfxi
+        isplitr
+        · iexact Hidk
+        isplitr
+        · iexact HNZ0
+        isplitl [Hids]
+        · iexact Hids
+        isplitl [Hwtok]
+        · iexact Hwtok
+        isplitr
+        · iexact Hpmint
+        iexact Hrdctx
+      iapply (MemberDir.kvMember_intro ρ E₀ hc0' hch' hlog' hNx)
+      isplitr
+      · (try simp only [kvInvM_false])
+        iexact Hkvinv
+      isplitl [Hkvs]
+      · iexact Hkvs
+      isplitl [Hcokm]
+      · iexact Hcokm
+      isplitl [Hrev]
+      · iexact Hrev
+      isplitl [Hrd]
+      · iexact Hrd
+      iexact Hlw
+    · iunfold slotKeep
+      isplitr
+      · iunfold memberCrash.memberClusterFacts
+        iexact Hcf
+      iexists r, γd', S, srvKeyR ρo γm' D, γph, γt
+      iframe Htkt Hsids
+      isplitr
+      · ipureintro; exact memberCrash.memberKrOk_keyR γm' D Hkc
+      iExactEq Hkinv; rfl
+
+/-- **(2) boot, proved** (`slot_boot` at member `i`), its marshalling from `wp_MarshalBoot` and the bootstrap log's
+wire facts (`bootMarshal_of_spec`). `hboot` is no longer used (P3's boot inlined per arm in `slot_boot`); kept until
+the merge with `I_slot_newServer`'s branch. -/
 theorem I_slot_boot (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
-    (Hcok : memberClOk (memberClD c d boot))
-    (hboot : ∀ L : GooseLocalGS etcdDistGF, memberGen_boot.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+    (Hcok : memberClOk (memberClD c d boot)) (Hbf : BootFacts d boot)
+    (_hboot : ∀ L : GooseLocalGS etcdDistGF, memberGen_boot.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
       (memberClD c d boot) (memberCfgD d i) (memberIdD d i))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
-    MemberDiskI.boot.law (I_slotD c d boot i KeepB KeepBc) := by
-  sorry
+    MemberDiskI.boot.law (I_slotD c d boot i KeepB KeepBc) (memberClD c d boot) (memberIdD d i) :=
+  slot_boot (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc Hcok
+    (fun L => bootMarshal_of_spec (hG := ⟨G, atCtx L⟩) (wp_MarshalBoot L) _ _ _ Hbf.wire)
 
 /-- **(4) newServer: `sorry` (code-level).** What discharges it, today's `NewServer` step past the slot's closing
 (`member_crash_boot`, both arms): a fresh lessor name and its slot (`lessorSlot_allocH`), fresh auth names
@@ -451,6 +729,9 @@ theorem I_slot_newServer (c : ClusterNames) (d : Deployment) (boot : List LogEnt
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (Hcok : memberClOk (memberClD c d boot))
     (Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot)
+    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hNSF : ∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ctxs : List (List w8)),
       NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
@@ -473,6 +754,9 @@ the two `sorry`s above, over the hypotheses that discharge them. -/
 theorem I_slot_laws (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (hok : MemberDiskI.StartOk c d boot)
+    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hFirst : memberFirst_of_share.law c d boot i)
     (hcrash : slotCrashLaw c d boot i KeepB KeepBc)
     (hboot : ∀ L : GooseLocalGS etcdDistGF, memberGen_boot.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
@@ -495,10 +779,11 @@ theorem I_slot_laws (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
     MemberDiskI.Laws (I_slotD c d boot i KeepB KeepBc) c d boot i where
   first := I_slot_first c d boot i KeepB KeepBc hFirst
-  boot := I_slot_boot c d boot i KeepB KeepBc hok.1 hboot wp_MarshalBoot
+  boot := I_slot_boot c d boot i KeepB KeepBc hok.1 hok.2.2 hboot wp_MarshalBoot
   crash := I_slot_crash c d boot i KeepB KeepBc hcrash
   restCrash := I_slot_restCrash c d boot i KeepB KeepBc hcrash
-  newServer := I_slot_newServer c d boot i KeepB KeepBc hok.1 hok.2 hNSF hNSC hBK hCrashC
+  newServer := I_slot_newServer c d boot i KeepB KeepBc hok.1 hok.2.1 Hd Hcls hok.2.2 Henv Hfips hb hNSF hNSC hBK
+    hCrashC
 
 end laws
 
@@ -568,6 +853,7 @@ theorem etcdBootCOff_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
   intro G hb hF0e hR hNSF hNSC hServe hCrashC hBK
+  have Henv : EtcdEnv d := by obtain ⟨_, _, Henv, -⟩ := id Hp; exact Henv
   have hrb62 : ReceiptBoundLe etcdDistGF (2 ^ 62) := ⟨by unfold etcdSteps at hb; omega⟩
   have hcrash : ∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
       memberGen_crash.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
@@ -587,7 +873,7 @@ theorem etcdBootCOff_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go
       (bkImage.memberBackend_law_KeepB _ _) (bkImage.memberBackend_law_KeepBc _ _)
   exact etcdBootCOff_R d Hd Hcls σs σc σn Hp Hfips Hmux hb
     (fun _ boot c i => I_slotD c d boot i (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
-    (fun boot c i hok => I_slot_laws c d boot i _ _ hok
+    (fun boot c i hok => I_slot_laws c d boot i _ _ hok Hd Hcls Henv Hfips hb
       (memberFirst_of_share_law_holds Hd Hcls.1 hb c boot i) (hcrash boot c i)
       (fun L => memberGen_boot_law_holds (hG := ⟨G, atCtx L⟩) _ _ _)
       (fun L => _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange (hG := ⟨G, atCtx L⟩))

@@ -79,11 +79,19 @@ def memberPcR (I : MemberDiskI GF) (C : MemberCl) (L : GooseLocalGS GF) : IProp 
 /-- **(2) boot**: at a program step of generation `L` (its later credits and `notCrashed`), the disk and protocol
 state become the boot program's side and the run's keep. The mask leaves the generation slot's namespace out. Four
 credits: today's restart slot takes four (`srvKeepRestart_alloc`), a first start's two; the run's six
-(`wp_deploymentLit_lc`) also pay the slot's later and its booted arm's credit. -/
-abbrev MemberDiskI.boot.law (I : MemberDiskI GF) : Prop :=
+(`wp_deploymentLit_lc`) also pay the slot's later and its booted arm's credit. (R3 ruling, 2026-12-09) With the
+protobuf package's initialization (persistent; the program's, at the step): today's boot marshals the bootstrap log
+(`bootMarshal_of_spec`), as `newServer.law` takes the run's start facts. (F7, 2026-12-09) And the member's start
+facts (persistent, the generation slot's `memberGenR` and the run's `memberDistFacts`): the cluster's facts at `C` and
+the node's boot fact at `id`, which today's boot (`memberGen`) and keep (`memberClusterFacts`, `memberSlotIds`) hold and
+an image's disk does not. -/
+abbrev MemberDiskI.boot.law (I : MemberDiskI GF) (C : MemberCl) (id : w64) : Prop :=
   ∀ (L : GooseLocalGS GF) (γm : GName) (ds : MemberDur),
     letI : HeapGS .hasLC GF := ⟨G, atCtx L⟩;
-    (⊢ I.disk γm L ds -∗ I.proto γm L ds -∗ £ 4 -∗ notCrashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
+    (⊢ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto -∗
+      etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
+      nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl -∗
+      I.disk γm L ds -∗ I.proto γm L ds -∗ £ 4 -∗ notCrashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
       notCrashed (hC := L.goose_crashGS) ∗ I.code γm L ds ∗ I.keep γm L)
 
 section crash
@@ -93,7 +101,24 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueE
 the crash premise `Q`, the issue record's crash start and the next generation's file invariant give the member's disk
 at rest in the next generation, at some abstract state, with its protocol state, at some ghost name (`γm'`: today's
 slot boots every generation with a fresh registry, which its crash law does not relate to the next generation's
-image's, `SlotRealize.lean`). -/
+image's, `SlotRealize.lean`).
+
+**Why `∃ γm' ds'` unconstrained is sound** (M0 condition C1). Nothing above the facade reads `ds'`: theorem A'
+(`ThmA.lean`) only carries `disk ∗ proto` to the next generation's (2) `boot`, and what constrains the state is the
+protocol state `proto` must hand over. It holds the member's exclusive `raftState γ.cl id S` (`RaftState.init` at
+`.fresh`, the image's `w.S` at `.image w`; `SlotRealize.lean`), and a crash law gets that fragment only from the keep it
+consumes. Raft's ghost state gives no way to forge a second one or to move one back:
+- `raftState` holds the id's durable shares (`durShares … ½`, its vote/acknowledgement/campaign authorities) whose
+  other half is in the id's slot invariant (`slotBody`), so two fragments of one id are contradictory;
+- its `durPers γ id S E` ties `S` to the entered maps `E`, which only grow (their persistent fragments are issued), so
+  a member whose `S` moved past `init` cannot present `raftState … init`, i.e. cannot come back `.fresh`.
+No lemma here: both facts are about raft's sealed `raftState` (`InvNode.lean`, `@[no_expose]`); stating them needs a new
+law in raft's API module (`Spec/go_etcd_io/raft/v3/Api.lean`, `etc/api/raft.txt`), outside this prototype.
+No other cluster guarantee needs more in `proto`: raft's safety rests on `raftState` (the votes and acknowledgements a
+restart must not forget) and `nodeVacant` (one running node per id), both in `proto`; the KV image's agreement with the
+cluster is persistent (`memberRestartFacts`' `kvInv`, `srvRLogLb`, the pure `imageRestAt`), which need no exclusive
+resource; the snapshot map and the registry are member-local (the snapshot map at an image stays in the disk, inside
+`snapDirKeep`'s invariant). -/
 abbrev MemberDiskI.crash.law (I : MemberDiskI GF) (Q : Fs.OsState → Fs.OsState → Prop) : Prop :=
   ∀ (L L' : GooseLocalGS GF) (V' : Fs.Hist) (γm : GName),
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →

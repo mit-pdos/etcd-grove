@@ -116,9 +116,13 @@ abbrev MemberDiskI.newServer.law [GoGlobalContext] [lctx : GoLocalContext] [sem 
 /-- **What the start gives of the names** the laws are required at (item 6, `SlotRealize.lean` R4): the member's
 cluster names' pure relations (`memberClOk`) and the cluster's bootstrap log and conf-change rule. `clusterStartDCC`
 derives both from the start (`ClusterOk`); today's boot (`memberGen_boot.law`) and `NewServer`'s first arm take them, so
-the laws are asked only at names that have them. -/
+the laws are asked only at names that have them. (F8, C3) And the bootstrap log's facts `BootFacts d boot` (a persistent,
+protocol-level premise the caller already holds: `clusterStartDCC_R` takes it, and A's `BootPremises` gives it), which
+`NewServer`'s step reads at the law's `boot` (`bootstrap`'s first-start contract's log, the crash contract's deployment
+facts `crashLawFacts_dist`). -/
 def MemberDiskI.StartOk (c : ClusterNames) (d : Deployment) (boot : List LogEntry) : Prop :=
-  memberClOk (memberClD c d boot) ∧ c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot
+  memberClOk (memberClD c d boot) ∧ (c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot) ∧
+    BootFacts d boot
 
 /-- **The interface's laws for member `i`** of a deployment `d` at the start's names `c` and bootstrap log `boot`:
 (1) `first`, (2) `boot`, (3) `crash` and (5) `restCrash` at the deployment's crash premise `etcdCQ`, (4) `newServer`. -/
@@ -130,7 +134,7 @@ structure MemberDiskI.Laws [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : Prop where
   first : MemberDiskI.first.law I c d bl i
-  boot : MemberDiskI.boot.law I
+  boot : MemberDiskI.boot.law I (memberClD c d bl) (memberIdD d i)
   crash : MemberDiskI.crash.law I etcdCQ
   restCrash : MemberDiskI.restCrash.law I (memberClD c d bl) etcdCQ
   newServer : MemberDiskI.newServer.law I c d bl i
