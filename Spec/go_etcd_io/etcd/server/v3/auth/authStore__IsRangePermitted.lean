@@ -24,7 +24,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- `as.IsRangePermitted(authInfo, key, rangeEnd)`: `isOpPermitted` of the caller's user and revision
 (the key's length below `2^63 - 1`: `NewBytesAffinePoint`'s `make`), with the mode's verdict on
-a read of the range `[key, rangeEnd)` (`permVerdict`; the auth plan's S3). -/
+a read of the range `[key, rangeEnd)` (`permVerdict`; the auth plan's S3).
+
+(readclose, 2026-12-09, #84 7557209781) Or `ErrAuthStoreClosed` (`closedErrIs`), once `Close` ran: the
+verdict's other arm (the verdicts stay heap-free). -/
 
 abbrev auth.authStore.IsRangePermitted.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode) (a : Loc) (info : AuthInfo) (dq : DFrac) (key re : GoSlice) (k e : List w8) (dk de : DFrac),
@@ -32,7 +35,7 @@ abbrev auth.authStore.IsRangePermitted.spec : Prop :=
       ⌜sint.Z key.len < 2 ^ 63 - 1⌝ }}
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsRangePermitted")) (Val #a)) (Val #key)) (Val #re))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authErrIs err ∗
-      permVerdict M info k e .read err }}
+      (closedErrIs err ∨ permVerdict M info k e .read err) }}
 
 end spec
 

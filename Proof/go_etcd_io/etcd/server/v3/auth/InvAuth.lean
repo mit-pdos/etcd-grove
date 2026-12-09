@@ -3234,6 +3234,12 @@ def closedErrIs (err : GoInterface) : IProp GF :=
 instance closedErrIs_persistent (err : GoInterface) : Persistent (closedErrIs (GF := GF) err) := by
   unfold closedErrIs; infer_instance
 
+/-- `ErrAuthStoreClosed` is not `nil`: a check that answered `nil` did not take the closed arm. -/
+theorem closedErrIs_nil : closedErrIs (GF := GF) GoInterface.nil ⊢ False := by
+  unfold closedErrIs
+  iintro ⟨%e, -, %He⟩
+  cases He
+
 /-- **A permission check's reader resource**: a slot of each lock and the backend's `R`. -/
 def authRd (st : Loc) (R : IProp GF) (M : AuthMode) : IProp GF :=
   iprop(enabledRd st M ∗ cacheRd st M ∗ beRd st R M ∗ R)
@@ -3562,6 +3568,15 @@ def authErrIs (err : GoInterface) : IProp GF :=
 
 instance authErrIs_persistent (err : GoInterface) : Persistent (authErrIs (GF := GF) err) := by
   unfold authErrIs; infer_instance
+
+/-- `ErrAuthStoreClosed` is one of the request side's errors. -/
+theorem authErrIs_of_closed (err : GoInterface) : closedErrIs (GF := GF) err ⊢ authErrIs err := by
+  unfold closedErrIs authErrIs
+  iintro ⟨%e, #He, %Heq⟩
+  iright
+  iexists ErrAuthStoreClosed, e
+  iframe He
+  ipureintro; simp [Heq]
 
 /-- The permission types the request side passes (`Permission_READ`, `Permission_WRITE`). -/
 def permTypOk (pt : go_etcd_io.etcd.api.v3.authpb.Permission_Type) : Prop :=

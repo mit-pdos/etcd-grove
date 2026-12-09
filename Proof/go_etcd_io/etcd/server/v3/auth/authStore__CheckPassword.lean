@@ -8,6 +8,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__CheckPassword
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__IsAuthEnabled
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__lockedReadTx
+public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__unlockReadTx
 public import Spec.golang_org.x.crypto.bcrypt.CompareHashAndPassword
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Logger__Info
@@ -34,6 +35,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 theorem auth.authStore.CheckPassword.wp_proof
     (h_IsAuthEnabled : auth.authStore.IsAuthEnabled.spec (GF := GF) (hG := hG))
     (h_lockedReadTx : auth.authStore.lockedReadTx.spec (GF := GF) (hG := hG))
+    (h_unlockReadTx : auth.authStore.unlockReadTx.spec (GF := GF) (hG := hG))
     (h_Compare : bcrypt.CompareHashAndPassword.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
@@ -60,6 +62,7 @@ theorem auth.authStore.CheckPassword.wp_proof
     ileft
     isplitr
     · ipureintro; simp
+    ileft
     iexists .authNotEnabled
     iunfold authErrOf
     iexists eNE
@@ -68,7 +71,23 @@ theorem auth.authStore.CheckPassword.wp_proof
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR $Hev] as %tx ⟨Hbr, Htx⟩
+  wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR $Hev] as %tx %err Hrt
+  icases Hrt with (⟨#Hcl, Hbr, HR⟩ | ⟨%Herr, Hheld, Htx⟩)
+  · -- closed: `ErrAuthStoreClosed`
+    ihave #Hcl' := Hcl
+    iunfold closedErrIs at Hcl'
+    icases Hcl' with ⟨%ecl, -, %Hecl⟩
+    subst Hecl
+    (try wp_auto)
+    ihave #HnE := auth.notEnabled_of_closed M (GoInterface.ok ecl) $$ Hpkg Hcl
+    iapply HΦ
+    iframe Hen Hbr HR HnE
+    iunfold passwordChecked
+    ileft
+    isplitr
+    · ipureintro; simp
+    iright; iexact Hcl
+  subst Herr
   iunfold authReadTxLocked at Htx
   icases Htx with ⟨%ti, %Hti, Htx⟩
   subst Hti
@@ -86,10 +105,8 @@ theorem auth.authStore.CheckPassword.wp_proof
   wp_if_destruct
   · -- no such user
     (try wp_auto)
-    wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-    iapply HRU $$ Htok
-    inext
-    iintro HR
+    wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+    · iunfold rUnlockOk; iintro !>; iapply HRU
     (try wp_auto)
     ihave #HaE : auth.authErrOf .authFailed (GoInterface.ok eAF) $$ []
     · iunfold authErrOf; iexists eAF; simp only [AuthErr.var]; iframe HeAF
@@ -103,6 +120,7 @@ theorem auth.authStore.CheckPassword.wp_proof
     ileft
     isplitr
     · ipureintro; simp
+    ileft
     iexists .authFailed
     iunfold authErrOf
     iexists eAF
@@ -127,10 +145,8 @@ theorem auth.authStore.CheckPassword.wp_proof
     inext
     iintro %rev ⟨Htok, %Hrev⟩
     (try wp_auto)
-    wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-    iapply HRU $$ Htok
-    inext
-    iintro HR
+    wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+    · iunfold rUnlockOk; iintro !>; iapply HRU
     (try wp_auto)
     wp_apply wp_string_to_bytes password as %psl ⟨Hpsl, -⟩
     wp_apply (h_Compare pw psl ur.password password DFrac.discard (DFrac.own 1))
@@ -162,6 +178,7 @@ theorem auth.authStore.CheckPassword.wp_proof
       ileft
       isplitr
       · ipureintro; simp
+      ileft
       iexists .authFailed
       iunfold authErrOf
       iexists eAF
@@ -192,10 +209,8 @@ theorem auth.authStore.CheckPassword.wp_proof
     rotate_left
     · -- a no-password user
       (try wp_auto)
-      wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-      iapply HRU $$ Htok
-      inext
-      iintro HR
+      wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+      · iunfold rUnlockOk; iintro !>; iapply HRU
       (try wp_auto)
       ihave #HaE : auth.authErrOf .noPasswordUser (GoInterface.ok eNP) $$ []
       · iunfold authErrOf; iexists eNP; simp only [AuthErr.var]; iframe HeNP
@@ -209,6 +224,7 @@ theorem auth.authStore.CheckPassword.wp_proof
       ileft
       isplitr
       · ipureintro; simp
+      ileft
       iexists .noPasswordUser
       iunfold authErrOf
       iexists eNP
@@ -220,10 +236,8 @@ theorem auth.authStore.CheckPassword.wp_proof
     inext
     iintro %rev ⟨Htok, %Hrev⟩
     (try wp_auto)
-    wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-    iapply HRU $$ Htok
-    inext
-    iintro HR
+    wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+    · iunfold rUnlockOk; iintro !>; iapply HRU
     (try wp_auto)
     wp_apply wp_string_to_bytes password as %psl ⟨Hpsl, -⟩
     wp_apply (h_Compare pw psl ur.password password DFrac.discard (DFrac.own 1))
@@ -255,6 +269,7 @@ theorem auth.authStore.CheckPassword.wp_proof
       ileft
       isplitr
       · ipureintro; simp
+      ileft
       iexists .authFailed
       iunfold authErrOf
       iexists eAF

@@ -9,6 +9,7 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.VerdictLemmas
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__IsAuthEnabled
 public import Spec.go_etcd_io.etcd.server.v3.auth.hasRootRole
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__lockedReadTx
+public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__unlockReadTx
 
 @[expose] public section
 
@@ -31,6 +32,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 theorem auth.authStore.IsAdminPermitted.wp_proof
     (h_IsAuthEnabled : auth.authStore.IsAuthEnabled.spec (GF := GF) (hG := hG))
     (h_lockedReadTx : auth.authStore.lockedReadTx.spec (GF := GF) (hG := hG))
+    (h_unlockReadTx : auth.authStore.unlockReadTx.spec (GF := GF) (hG := hG))
     (h_hasRootRole : auth.hasRootRole.spec (GF := GF) (hG := hG)) :
     auth.authStore.IsAdminPermitted.spec (GF := GF) (hG := hG) := by
   intro st R M a ai dq
@@ -63,7 +65,7 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
     iframe
     isplitl []
     · iunfold authErrIs; ileft; ipureintro; rfl
-    · iapply adminVerdict_of_disabled M ai $$ Hev
+    · iright; iapply adminVerdict_of_disabled M ai $$ Hev
   wp_auto
   cases ai with
   | none =>
@@ -82,7 +84,7 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
       iexists ErrUserEmpty, eUE
       iframe HeUEa
       ipureintro; simp
-    · iapply (adminVerdict_noPrincipal M none (GoInterface.ok eUE) (fun h => by cases h)
+    · iright; iapply (adminVerdict_noPrincipal M none (GoInterface.ok eUE) (fun h => by cases h)
         (fun _ h => by cases h)) $$ Hev
   | some info =>
     iunfold authInfoAt at Ha
@@ -107,10 +109,30 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
         iexists ErrUserEmpty, eUE
         iframe HeUEa
         ipureintro; simp
-      · iapply (adminVerdict_noPrincipal M (some info) (GoInterface.ok eUE) (fun h => by cases h)
+      · iright; iapply (adminVerdict_noPrincipal M (some info) (GoInterface.ok eUE) (fun h => by cases h)
           (fun i h => by cases h; exact Hif)) $$ Hev
     have hname : info.Username' ≠ [] := Hif
-    wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR $Hev] as %tx ⟨Hbr, Htx⟩
+    wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR $Hev] as %tx %err Hrt
+    icases Hrt with (⟨#Hcl, Hbr, HR⟩ | ⟨%Herr, Hheld, Htx⟩)
+    · -- closed: `ErrAuthStoreClosed`
+      ihave #Hcl' := Hcl
+      iunfold closedErrIs at Hcl'
+      icases Hcl' with ⟨%ecl, -, %Hecl⟩
+      subst Hecl
+      (try wp_auto)
+      ihave Ha : a ↦{dq} info $$ [Username Revision]
+      · iapply typedPointsto_combine a info dq Hann
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      iapply HΦ
+      iunfold authRd
+      iframe
+      isplitl [Ha]
+      · iunfold authInfoAt; iexact Ha
+      isplitl []
+      · iapply authErrIs_of_closed $$ Hcl
+      · ileft; iexact Hcl
+    subst Herr
     iunfold authReadTxLocked at Htx
     icases Htx with ⟨%ti, %Hti, Htx⟩
     subst Hti
@@ -133,10 +155,8 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
     wp_if_destruct
     · ihave %Hnone := userOut_null v.atUsers info.Username' $$ Hu
       (try wp_auto)
-      wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-      iapply HRU $$ Htok
-      inext
-      iintro HR
+      wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+      · iunfold rUnlockOk; iintro !>; iapply HRU
       (try wp_auto)
       iapply HΦ
       iunfold authRd
@@ -149,7 +169,7 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
         iexists ErrUserNotFound, eUNF
         iframe HeUNFa
         ipureintro; simp
-      · iapply (adminVerdict_noUser M info (GoInterface.ok eUNF) v.atUsers (fun h => by cases h)
+      · iright; iapply (adminVerdict_noUser M info (GoInterface.ok eUNF) v.atUsers (fun h => by cases h)
           Hnone) $$ Hev Hsnap
     ihave Hu' := userOut_some u v.atUsers info.Username' Hif $$ Hu
     icases Hu' with ⟨%roles, %ur, %Hur, Hu⟩
@@ -158,10 +178,8 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
     cases root
     · have hn : ¬ isRoot roles := by rw [← Hur.2.1]; exact of_decide_eq_false Hroot.symm
       (try wp_auto)
-      wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-      iapply HRU $$ Htok
-      inext
-      iintro HR
+      wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+      · iunfold rUnlockOk; iintro !>; iapply HRU
       (try wp_auto)
       iapply HΦ
       iunfold authRd
@@ -174,14 +192,12 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
         iexists ErrPermissionDenied, ePD
         iframe HePDa
         ipureintro; simp
-      · iapply (adminVerdict_notRoot M info (GoInterface.ok ePD) v.atUsers roles (fun h => by cases h)
+      · iright; iapply (adminVerdict_notRoot M info (GoInterface.ok ePD) v.atUsers roles (fun h => by cases h)
           Hur.1 hn) $$ Hev Hsnap
     · have hroot : isRoot roles := by rw [← Hur.2.1]; exact of_decide_eq_true Hroot.symm
       (try wp_auto)
-      wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-      iapply HRU $$ Htok
-      inext
-      iintro HR
+      wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+      · iunfold rUnlockOk; iintro !>; iapply HRU
       (try wp_auto)
       iapply HΦ
       iunfold authRd
@@ -190,7 +206,7 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
       · iunfold authInfoAt; iexact Ha
       isplitl []
       · iunfold authErrIs; ileft; ipureintro; rfl
-      · iapply (adminVerdict_root M info v.atUsers roles hname Hur.1 hroot) $$ Hsnap
+      · iright; iapply (adminVerdict_root M info v.atUsers roles hname Hur.1 hroot) $$ Hsnap
 
 end proof
 

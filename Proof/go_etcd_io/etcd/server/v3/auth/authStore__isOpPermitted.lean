@@ -11,6 +11,7 @@ public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__Revision
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__isRangeOpPermitted
 public import Spec.go_etcd_io.etcd.server.v3.auth.hasRootRole
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__lockedReadTx
+public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__unlockReadTx
 public import Spec.go_uber_org.zap.Uint64
 public import Spec.go_uber_org.zap.ByteString
 public import Spec.go_uber_org.zap.Error
@@ -47,6 +48,7 @@ theorem auth.authStore.isOpPermitted.wp_proof
     (h_Error : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (h_hasRootRole : auth.hasRootRole.spec (GF := GF) (hG := hG))
     (h_lockedReadTx : auth.authStore.lockedReadTx.spec (GF := GF) (hG := hG))
+    (h_unlockReadTx : auth.authStore.unlockReadTx.spec (GF := GF) (hG := hG))
     (h_isRangeOpPermitted : auth.authStore.isRangeOpPermitted.spec (GF := GF) (hG := hG)) :
     auth.authStore.isOpPermitted.spec (GF := GF) (hG := hG) := by
   intro st R M info key re k e dk de pt
@@ -81,7 +83,7 @@ theorem auth.authStore.isOpPermitted.wp_proof
     iframe
     isplitl []
     · iunfold authErrIs; ileft; ipureintro; rfl
-    · iapply permVerdict_of_disabled M info k e (permOp pt) $$ Hev
+    · iright; iapply permVerdict_of_disabled M info k e (permOp pt) $$ Hev
   wp_auto
   wp_if_destruct
   · iapply HΦ
@@ -93,7 +95,7 @@ theorem auth.authStore.isOpPermitted.wp_proof
       iexists ErrUserEmpty, eUE
       iframe HeUEa
       ipureintro; simp
-    · iapply (permVerdict_rev0 M info k e (permOp pt) (GoInterface.ok eUE) (fun h => by cases h)
+    · iright; iapply (permVerdict_rev0 M info k e (permOp pt) (GoInterface.ok eUE) (fun h => by cases h)
         (by rw [Hif]; word)) $$ Hev
   have h0 : uint.nat info.Revision' ≠ 0 := fun h => Hif (by word)
   wp_apply (h_Revision st R M none) $$ [$Hinv] as %cur ⟨-, #Hrv, -⟩
@@ -122,10 +124,24 @@ theorem auth.authStore.isOpPermitted.wp_proof
       iexists ErrAuthOldRevision, eOR
       iframe HeORa
       ipureintro; simp
-    · iapply (permVerdict_oldRev M info k e (permOp pt) (GoInterface.ok eOR) cur
+    · iright; iapply (permVerdict_oldRev M info k e (permOp pt) (GoInterface.ok eOR) cur
         (fun h => by cases h) (by word)) $$ Hev Hrv
   have hcur : uint.nat cur ≤ uint.nat info.Revision' := by word
-  wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR $Hev] as %tx ⟨Hbr, Htx⟩
+  wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR $Hev] as %tx %err Hrt
+  icases Hrt with (⟨#Hcl, Hbr, HR⟩ | ⟨%Herr, Hheld, Htx⟩)
+  · -- closed: `ErrAuthStoreClosed`
+    ihave #Hcl' := Hcl
+    iunfold closedErrIs at Hcl'
+    icases Hcl' with ⟨%ecl, -, %Hecl⟩
+    subst Hecl
+    wp_auto
+    iapply HΦ
+    iunfold authRd
+    iframe
+    isplitl []
+    · iapply authErrIs_of_closed $$ Hcl
+    · ileft; iexact Hcl
+  subst Herr
   iunfold authReadTxLocked at Htx
   icases Htx with ⟨%ti, %Hti, Htx⟩
   subst Hti
@@ -153,10 +169,8 @@ theorem auth.authStore.isOpPermitted.wp_proof
     wp_apply h_Error
     · iexact Hlgnn
     (try wp_auto)
-    wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-    iapply HRU $$ Htok
-    inext
-    iintro HR
+    wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+    · iunfold rUnlockOk; iintro !>; iapply HRU
     (try wp_auto)
     iapply HΦ
     iunfold authRd
@@ -167,7 +181,7 @@ theorem auth.authStore.isOpPermitted.wp_proof
       iexists ErrPermissionDenied, ePD
       iframe HePDa
       ipureintro; simp
-    · iapply (permVerdict_noUser M info k e (permOp pt) (GoInterface.ok ePD) v.atUsers
+    · iright; iapply (permVerdict_noUser M info k e (permOp pt) (GoInterface.ok ePD) v.atUsers
         (fun h => by cases h) Hnone) $$ Hev Hsnap
   ihave Hu' := userOut_some u v.atUsers info.Username' Hif $$ Hu
   icases Hu' with ⟨%roles, %ur, %Hur, Hu⟩
@@ -181,10 +195,8 @@ theorem auth.authStore.isOpPermitted.wp_proof
     · ipureintro; exact ⟨Hpt, Hlen⟩
     cases okr
     · (try wp_auto)
-      wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-      iapply HRU $$ Htok
-      inext
-      iintro HR
+      wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+      · iunfold rUnlockOk; iintro !>; iapply HRU
       (try wp_auto)
       iapply HΦ
       iunfold authRd
@@ -195,33 +207,29 @@ theorem auth.authStore.isOpPermitted.wp_proof
         iexists ErrPermissionDenied, ePD
         iframe HePDa
         ipureintro; simp
-      · iapply (permVerdict_cache_refused M info k e pt (GoInterface.ok ePD) v.atUsers roles
+      · iright; iapply (permVerdict_cache_refused M info k e pt (GoInterface.ok ePD) v.atUsers roles
           (fun h => by cases h) Hur.1 hn) $$ Hev Hsnap Hcv
     · (try wp_auto)
-      wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-      iapply HRU $$ Htok
-      inext
-      iintro HR
+      wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+      · iunfold rUnlockOk; iintro !>; iapply HRU
       (try wp_auto)
       iapply HΦ
       iunfold authRd
       iframe
       isplitl []
       · iunfold authErrIs; ileft; ipureintro; rfl
-      · iapply (permVerdict_cache_pass M info k e pt cur v.atUsers roles h0 hcur Hur.1) $$ Hrv Hsnap Hcv
+      · iright; iapply (permVerdict_cache_pass M info k e pt cur v.atUsers roles h0 hcur Hur.1) $$ Hrv Hsnap Hcv
   · have hroot : isRoot roles := by rw [← Hur.2.1]; exact of_decide_eq_true Hroot.symm
     (try wp_auto)
-    wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
-    iapply HRU $$ Htok
-    inext
-    iintro HR
+    wp_apply (h_unlockReadTx st R M ti (Hs v)) $$ [$Hinv $Hheld $Htok] as ⟨Hbr, HR⟩
+    · iunfold rUnlockOk; iintro !>; iapply HRU
     (try wp_auto)
     iapply HΦ
     iunfold authRd
     iframe
     isplitl []
     · iunfold authErrIs; ileft; ipureintro; rfl
-    · iapply (permVerdict_root M info k e (permOp pt) cur v.atUsers roles h0 hcur Hur.1 hroot) $$ Hrv Hsnap
+    · iright; iapply (permVerdict_root M info k e (permOp pt) cur v.atUsers roles h0 hcur Hur.1 hroot) $$ Hrv Hsnap
 
 end proof
 

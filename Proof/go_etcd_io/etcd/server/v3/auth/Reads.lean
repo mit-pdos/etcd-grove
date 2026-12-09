@@ -62,7 +62,8 @@ def roleListOut (sta : AuthState) (resp : Loc) (err : GoInterface) : IProp GF :=
     resp ↦ v ∗ v.Roles' ↦* names ∗ ⌜rolesListed names sta⌝)
 
 /-- **`CheckPassword`'s answer** for `username` in the mode `M`: an error, one of the package's
-(`authErrOf`; C1's A4, 2026-10-29: the server returns it as its own); or no error, auth
+(`authErrOf`; C1's A4, 2026-10-29: the server returns it as its own) or `ErrAuthStoreClosed`
+(`closedErrIs`: the store closed, readclose 2026-12-09); or no error, auth
 enabled at some recorded state (`enabledVerdict`), the user in a recorded state and `rev` the
 revision of a recorded state not earlier than it (the locked read transaction's view, `authViewSnap`:
 its users' bucket and its `auth` bucket; 2026-11-16, the second refutation's fix: until then one
@@ -72,7 +73,7 @@ Nothing about the password: bcrypt's answer is the trust boundary (`bcrypt.Compa
 D-AU6). -/
 def passwordChecked (M : AuthMode) (username : GoString) (rev : w64) (err : GoInterface) :
     IProp GF :=
-  iprop((⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, authErrOf e err) ∨
+  iprop((⌜err ≠ GoInterface.nil⌝ ∗ ((∃ e : AuthErr, authErrOf e err) ∨ closedErrIs err)) ∨
     (⌜err = GoInterface.nil⌝ ∗ enabledVerdict M true ∗
     ∃ v : BkView, authViewSnap M v ∗
       ⌜uint.nat rev = v.atAuth.revision ∧ (v.atUsers.users.lookup username).isSome⌝))
@@ -181,6 +182,43 @@ theorem auth.notEnabled_of_authErr_ne (M : auth.AuthMode) (e : auth.AuthErr) (he
     · exact ⟨go!"auth: authentication failed, invalid user ID or password", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
     · exact absurd rfl he
   exact auth.notEnabled_of_authErr M e m hmem hm err
+
+/-- **`ErrAuthStoreClosed` says nothing about auth being off** (readclose, 2026-12-09): it is not
+`ErrAuthNotEnabled` (their message cells differ), so `notEnabled` holds of it in every mode. -/
+theorem auth.notEnabled_of_closed (M : auth.AuthMode) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      auth.closedErrIs err -∗ auth.notEnabled M err := by
+  iintro #Hpkg #Hc
+  unfold auth.notEnabled
+  iintro !> #Hne
+  iexfalso
+  ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HVC⟩
+  ihave #Hc1 := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs)
+    (show (go_etcd_io.etcd.server.v3.auth.ErrAuthStoreClosed, go!"auth: auth store is closed") ∈
+      go_etcd_io.etcd.server.v3.auth.authErrMsgs by
+        simp [go_etcd_io.etcd.server.v3.auth.authErrMsgs]) $$ HVC
+  ihave #Hc2 := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs)
+    (show (auth.AuthErr.authNotEnabled.var, go!"auth: authentication is not enabled") ∈
+      go_etcd_io.etcd.server.v3.auth.authErrMsgs by
+        simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs]) $$ HVC
+  ihave #Hap := EtcdGrove.errVarApart_of _ _ go!"auth: auth store is closed"
+    go!"auth: authentication is not enabled" (by decide) $$ Hc1 Hc2
+  iunfold EtcdGrove.errVarApart at Hap
+  icases Hap with ⟨%e1, %e2, #Hg1, #Hg2, %Hne'⟩
+  iunfold auth.closedErrIs at Hc
+  icases Hc with ⟨%ei, #Hei, %Hei'⟩
+  iunfold auth.authErrOf at Hne
+  icases Hne with ⟨%ej, #Hej, %Hej'⟩
+  icombine Hg1 Hei gives %Heq1
+  icombine Hg2 Hej gives %Heq2
+  subst Hei'
+  injection Hej' with Hij
+  injection Heq1 with Heq1
+  injection Heq2 with Heq2
+  ipureintro
+  exact Hne' (by rw [Heq1, Heq2, Hij])
 
 end apart
 

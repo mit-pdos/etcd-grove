@@ -43,7 +43,9 @@ theorem auth.authStore.IsDeleteRangePermitted.wp_proof
     iframe
   iapply HΦ
   iframe
-  iapply permVerdict_permOp_write M info k e err $$ Hv
+  icases Hv with (#Hcl | #Hv)
+  · ileft; iexact Hcl
+  · iright; iapply permVerdict_permOp_write M info k e err $$ Hv
 
 end proof
 

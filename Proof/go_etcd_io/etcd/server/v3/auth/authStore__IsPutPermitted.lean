@@ -45,7 +45,9 @@ theorem auth.authStore.IsPutPermitted.wp_proof
     iframe
   iapply HΦ
   iframe
-  iapply permVerdict_permOp_write M info k [] err $$ Hv
+  icases Hv with (#Hcl | #Hv)
+  · ileft; iexact Hcl
+  · iright; iapply permVerdict_permOp_write M info k [] err $$ Hv
 
 end proof
 

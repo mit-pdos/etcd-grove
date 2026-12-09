@@ -140,7 +140,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 - `ErrAuthOldRevision`: a non-zero revision below the revision of such a state (`Revision()`'s read);
 - `ErrPermissionDenied`: a non-zero revision no lower than the revision read (a state no older than
   `n`), and the user absent, or without the root role and refused by Go's verdict (`coversX`, every
-  request), at such states (the user's and the cache's). -/
+  request), at such states (the user's and the cache's);
+- `ErrAuthStoreClosed` (`closedErrIs`): `Close` had run (readclose, 2026-12-09, #84 7557209781). -/
 def permRefusalFrom (γa : AuthNames) (n : Nat) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (key rangeEnd : GoString) (op : PermType) (err : GoInterface) : IProp GF :=
   iprop((∃ (i : Nat) (sf : AuthState), authStateAt γa i sf ∗ ⌜n ≤ i ∧ sf.enabled = true⌝) ∗
@@ -152,7 +153,8 @@ def permRefusalFrom (γa : AuthNames) (n : Nat) (info : go_etcd_io.etcd.server.v
         ⌜n ≤ j ∧ n ≤ ju ∧ n ≤ jc ∧ uint.nat info.Revision' ≠ 0 ∧
           sr.revision ≤ uint.nat info.Revision' ∧
           ∀ u, su.users !! info.Username' = some u → ¬ isRoot u ∧
-            ∀ u', sc.users !! info.Username' = some u' → coversX sc u' op key rangeEnd = false⌝)))
+            ∀ u', sc.users !! info.Username' = some u' → coversX sc u' op key rangeEnd = false⌝) ∨
+     closedErrIs err))
 
 instance permRefusalFrom_persistent (γa : AuthNames) (n : Nat)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (key rangeEnd : GoString) (op : PermType)

@@ -26,7 +26,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 (the callers pass an `AuthInfo`'s fields): `nil` or one of the package's errors, with the mode's
 verdict (`permVerdict`: in `off` `nil`; in `on γa`, if it passed a recorded state that permitted
 the operation and one whose revision admitted the token, if it refused the view of recorded states
-in which it refuses; the auth plan's S3); the slices and the reader resource kept. -/
+in which it refuses; the auth plan's S3); the slices and the reader resource kept.
+
+(readclose, 2026-12-09, #84 7557209781) Or `ErrAuthStoreClosed` (`closedErrIs`), once `Close` ran: the
+verdict's other arm (the verdicts stay heap-free). -/
 
 abbrev auth.authStore.isOpPermitted.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode) (info : AuthInfo) (key re : GoSlice) (k e : List w8)
@@ -36,7 +39,7 @@ abbrev auth.authStore.isOpPermitted.spec : Prop :=
     (App (App (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"isOpPermitted")) (Val #info.Username')) (Val #info.Revision')) (Val #key)) (Val #re))
       (Val #pt))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authErrIs err ∗
-      permVerdict M info k e (permOp pt) err }}
+      (closedErrIs err ∨ permVerdict M info k e (permOp pt) err) }}
 
 end spec
 
