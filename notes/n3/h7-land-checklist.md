@@ -20,3 +20,9 @@ Before the H7 land request (`etc/land.sh` from the H7 worktree), in order:
 6. The land request names #90 7504984964 and lists every moved hash (old → new) with its approval, and the removal of
    the opaque `http.urlHostOk` from `etc/tcb-baseline.txt`.
 7. STATUS: the H7 entry; `notes/n3/h7-specs.md` superseded sections; delete merged helper branches and worktrees.
+8. (2026-12-09) Landing order and gates: `bootstrap.specDist`'s `∃ H, bootNetOk H cfg U` approved by Frans (#84 7551598797,
+   via 03), the last external gate. H7 lands after lease-timing's ceilpin and 03's (B): when ready, merge `lean` then,
+   re-measure the full `tcb-report --check` row by row (the 37 may move where (B) touched them; table in
+   `h7-moved-axioms.md`, old = lean then), send the table to the coordinator for E, then steps 3-7. Open items recorded at
+   landing (ledger + STATUS): the `.lent` bootstrapSnapshot arm's proof, B2 (`RemoveMatchFile` variant), and
+   `h_etcdserver_bootstrapSnapshot` / `h_wal_Create_Srv` (R6).
