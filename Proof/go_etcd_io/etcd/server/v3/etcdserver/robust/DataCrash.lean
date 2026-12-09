@@ -116,6 +116,22 @@ theorem walk_two {m : Tree} {j J : Ino} {a b : GoString} (h : walk m (.dir j) [a
     | file _ => simp [walk] at h
   · cases h
 
+/-- ((A), 2026-12-09) **A resolved snapshot directory is `member/snap` under the data directory**: the converse of
+`dataBodyCrashAt`'s premise naming it (`lookup_joinPath`, `walk_two`). -/
+theorem lookupH_snap_dir {R : Roots} {V : Hist} {dd : GoString} {jd J : Ino} (hR : RootsOk R) (hrd : (dd, jd) ∈ R)
+    (h : lookupH R V (joinPath dd [go!"member", go!"snap"]) = some (.dir J)) :
+    ∃ jm, V.now.entry jd go!"member" = some (.dir jm) ∧ V.now.entry jm go!"snap" = some (.dir J) := by
+  have hok : ∀ x ∈ [go!"member", go!"snap"], NameOk x := by
+    intro x hx
+    rcases List.mem_cons.1 hx with rfl | hx
+    · unfold NameOk; decide
+    rcases List.mem_cons.1 hx with rfl | hx
+    · unfold NameOk; decide
+    · cases hx
+  unfold lookupH at h
+  rw [lookup_joinPath (st := Hist.st R V) hR hrd hok, histSt_tree] at h
+  exact walk_two h
+
 /-- (M2) **The backend's crash outcomes** at the record's pair: the durable data, or the pending commit's. -/
 theorem bk_out {d : DataAbs} {Dl Dc D' : backend.Data} (h : dataDbTie d Dl Dc) (hD : D' = Dl ∨ D' = Dc) :
     ∃ d', dataAbsCrash d d' ∧ d'.pend = none ∧ d'.db = some D' ∧ d'.snaps = d.snaps := by
@@ -1161,6 +1177,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
   simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb Hun
+  imod osSharedInv_rootsOk (L := atCtxD L') c.R (E := ⊤) (by simp) $$ Hsi' with %hRok
   icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, HKL, ⟨%x, Hix, %hfl⟩, Hdirs, Hdb, Hsnaps, -⟩
   obtain ⟨hft, hgone, -⟩ := htie
   obtain ⟨hxz, -⟩ := hfl
@@ -1215,6 +1232,11 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
     isplitl [Hfr Hix HsC HKL]
     · iapply dataCarry_first L L' c cl g hc hft hsn x hxz
       iframe HKL Hfr Hix HsC
+    isplitr
+    · unfold dataSnapIdleTie; ileft; ipureintro; intro J hJ
+      rw [hsd] at hJ
+      obtain ⟨jm', h1, -⟩ := lookupH_snap_dir hRok hrd hJ
+      rw [eD, hmn] at h1; cases h1
     iexact Hr
   have hem : V'.now.entry jd go!"member" = some (.dir jm) := by rw [eD]; exact hmem
   have hjm : jm ≠ jd := named_ne_root hw hrd hem
@@ -1261,6 +1283,14 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
     isplitl [Hfr Hix HsC HKL]
     · iapply dataCarry_first L L' c cl g hc hft hsn x hxz
       iframe HKL Hfr Hix HsC
+    isplitr
+    · unfold dataSnapIdleTie; ileft; ipureintro; intro J hJ
+      rw [hsd] at hJ
+      obtain ⟨jm', h1, h2⟩ := lookupH_snap_dir hRok hrd hJ
+      rw [hem] at h1
+      simp only [Option.some.injEq, Node.dir.injEq] at h1
+      subst h1
+      rw [eM, hsn0] at h2; cases h2
     rw [List.append_assoc]; iexact Hr
   -- `member/snap` kept, at `js`
   have hes : V'.now.entry jm go!"snap" = some (.dir js) := by rw [eM]; exact hsnap
@@ -1419,6 +1449,10 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
   · iapply dataCarry_first L L' c cl g hc hft hsn x hxz
     iframe HKL Hfr Hix
     iunfold dataSnapsC; ileft; iexact HsC
+  isplitr
+  · unfold dataSnapIdleTie; iright; iright; iexists jd, js
+    isplitr; · ipureintro; exact hrd
+    iexact Hsp'
   simp only [List.append_assoc]; iexact Hr
 
 /-- `opened` (ps2-f0e, 2026-12-09): the crash-mode open's record from its commit point to the backend's move. Not hF0e's
@@ -1436,6 +1470,7 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
   subst hSc
   simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb Hun
+  imod osSharedInv_rootsOk (L := atCtxD L') c.R (E := ⊤) (by simp) $$ Hsi' with %hRok
   icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b, %x, %htie, Hfr, Hix, Hdirs, Hop, Hγ, Hsnaps⟩
   obtain ⟨hdbt, hgone, hfrt, hx1, hx2, hxz, -⟩ := htie
   have hx : x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc := ⟨hx1, hx2⟩
@@ -1488,6 +1523,11 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
     · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (tie_floor hdbt hx hc) (fun h => absurd h (tie_none hdbt hc)) hxz
       isplitl []; · iapply dataKBLeft_gone cl hz'
       iframe Hfr Hix HsC
+    isplitr
+    · unfold dataSnapIdleTie; ileft; ipureintro; intro J hJ
+      rw [hsd] at hJ
+      obtain ⟨jm', h1, -⟩ := lookupH_snap_dir hRok hrd hJ
+      rw [eD, hmn] at h1; cases h1
     iexact Hr
   have hem : V'.now.entry jd go!"member" = some (.dir jm) := by rw [eD]; exact hmem
   have hjm : jm ≠ jd := named_ne_root hw hrd hem
@@ -1532,6 +1572,14 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
     · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (tie_floor hdbt hx hc) (fun h => absurd h (tie_none hdbt hc)) hxz
       isplitl []; · iapply dataKBLeft_gone cl hz'
       iframe Hfr Hix HsC
+    isplitr
+    · unfold dataSnapIdleTie; ileft; ipureintro; intro J hJ
+      rw [hsd] at hJ
+      obtain ⟨jm', h1, h2⟩ := lookupH_snap_dir hRok hrd hJ
+      rw [hem] at h1
+      simp only [Option.some.injEq, Node.dir.injEq] at h1
+      subst h1
+      rw [eM, hsn0] at h2; cases h2
     rw [List.append_assoc]; iexact Hr
   -- `member/snap` kept, at `js`
   have hes : V'.now.entry jm go!"snap" = some (.dir js) := by rw [eM]; exact hsnap
@@ -1656,6 +1704,10 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
   · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (tie_floor hdbt hx hc) (fun h => absurd h (tie_none hdbt hc)) hxz
     isplitl [HKL]; · iexact HKL
     iframe Hfr Hix HsC
+  isplitr
+  · unfold dataSnapIdleTie; iright; iright; iexists jd, js
+    isplitr; · ipureintro; exact hrd
+    iexact Hsp'
   simp only [List.append_assoc]; iexact Hr
 
 /-- `moved`: the backend keep's crash over `cmtInvKc` (`bkHandle` at the pinned `(γt, i0)`), the name `db`
@@ -1826,6 +1878,10 @@ theorem dataBody_crash_moved : dataBodyCrashAt (GF := GF) (G := G) .moved := by
   · iapply dataCarry_fresh L L' c cl hc hfrt hsn x (floor_out hx hD' hdd) (fun h => by rw [hdd] at h; cases h) hxz
     isplitl [HKc]; · iapply dataKBLeft_some cl hdd $$ HKc
     iframe Hfr Hix HsC
+  isplitr
+  · unfold dataSnapIdleTie; iright; iright; iexists jd, J
+    isplitr; · ipureintro; exact hrd
+    iexact Hsp'
   simp only [List.append_assoc, List.cons_append]; iexact Hr
 
 /-- `run o`: as `moved` at `o = true`; at `o = false` the closed file (`fileHoldsMDurS_crash`). -/
@@ -1926,6 +1982,8 @@ theorem dataBody_crash_run (o : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.ru
   isplitl [Hborn HKc Hix HsC]
   · iapply dataCarry_born L L' c cl hsn hdd (by rcases hD' with rfl | rfl <;> assumption) x (floor_out hx hD' hdd)
     iframe Hborn HKc Hix HsC
+  isplitr
+  · unfold dataSnapIdleTie; iright; ileft; ipureintro; rfl
   simp only [List.append_assoc, List.singleton_append]; iexact Hr
 
 /-- (D5) `ropen`: as `run true`, the open's record's crash (`dataRec_crash`, keeping the payload) in place of the commit
@@ -2013,6 +2071,8 @@ theorem dataBody_crash_ropen (γo : GName) : dataBodyCrashAt (GF := GF) (G := G)
   isplitl [Hborn HKc Hix HsC]
   · iapply dataCarry_born L L' c cl hsn hdd (by rcases hD' with rfl | rfl <;> assumption) x (floor_out hx hD' hdd)
     iframe Hborn HKc Hix HsC
+  isplitr
+  · unfold dataSnapIdleTie; iright; ileft; ipureintro; rfl
   simp only [List.append_assoc, List.singleton_append]; iexact Hr
 
 /-- (D5) `ren j`: the recovery's rename; the name `db`'s promise (`durOldNew`) leaves the old file or the image's, each
@@ -2112,6 +2172,8 @@ theorem dataBody_crash_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.ren
   isplitl [Hborn HKc Hix HsC]
   · iapply dataCarry_born L L' c cl hsn hdd hlD x (fun D0 h0 => by rw [hdd] at h0; cases h0; exact hxD)
     iframe Hborn HKc Hix HsC
+  isplitr
+  · unfold dataSnapIdleTie; iright; ileft; ipureintro; rfl
   simp only [List.append_assoc, List.singleton_append]; iexact Hr
 
 /-- **The body's crash law** (`dataStore_crash`'s core, private), by sub-state. -/

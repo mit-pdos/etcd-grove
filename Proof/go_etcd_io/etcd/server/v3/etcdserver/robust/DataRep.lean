@@ -1541,6 +1541,17 @@ def dataSnapNew (L' : GooseLocalGS GF) (c : DataN) (V' : Hist) : IProp GF :=
     ∃ J, ⌜lookupH c.R V' (config.snapDirOf c.dd) = some (.dir J)⌝ ∗ dataSnapOwnJ L' c ∗
       osNames (L := atCtxD L') J (.except []) (DFrac.own 1) (namesOf V' J (.except [])))
 
+/-- ((A), 2026-12-09, approved by the H7 lead) **The returned idle's tie to the snapshot directory**: when the crashed tree
+resolves the snapshot directory, either the member is born (its idle row is the born one) or the new generation holds
+the data directory's durable spine to it, `member/snap` (the row `compLeftRows` gives restcrash's `compCrash_dataLeft`). -/
+def dataSnapIdleTie (L' : GooseLocalGS GF) (c : DataN) (V' : Hist) (born : Bool) : IProp GF :=
+  iprop(⌜∀ J, lookupH c.R V' (config.snapDirOf c.dd) ≠ some (.dir J)⌝ ∨ ⌜born = true⌝ ∨
+    ∃ jd js, ⌜(c.dd, jd) ∈ c.R⌝ ∗ osSpineDur (hG := ⟨G, atCtxD L'⟩) jd [go!"member", go!"snap"] js)
+
+instance dataSnapIdleTie_persistent (L' : GooseLocalGS GF) (c : DataN) (V' : Hist) (born : Bool) :
+    Persistent (dataSnapIdleTie L' c V' born) := by
+  unfold dataSnapIdleTie; infer_instance
+
 /-- **The body's crash law at the sub-state `ph`** (the statement `dataBody_crash` collects, `DataCrash.lean`): a crash
 of the generation `L` leaves, at the next `L'`, the data directory at rest at some crash outcome `d'` of `d`
 (`dataAbsCrash`), the lifecycle, floor and images carried (`dataCarry`), the file system's crash frame extended by the
@@ -1571,7 +1582,7 @@ abbrev dataBodyCrashAt (ph : DataPh) : Prop :=
       dataUnbornIn (hG := ⟨G, atCtxD L⟩) g ph ={⊤}=∗
       ∃ (d' : DataAbs) (born : Bool) (D' : List Ino), ⌜dataAbsCrash d d'⌝ ∗
         dataUnbornOut (hG := ⟨G, atCtxD L⟩) c g ph ∗
-        dataIdle L' c cl born d' ∗ dataCarryAt L' c cl g ph born d' ∗
+        dataIdle L' c cl born d' ∗ dataCarryAt L' c cl g ph born d' ∗ dataSnapIdleTie L' c V' born ∗
         crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (D' ++ D) tt V'
 
 end crash
