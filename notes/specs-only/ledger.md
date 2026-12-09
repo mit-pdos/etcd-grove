@@ -55,6 +55,15 @@ One entry per defect, newest first, in this format:
   proofs (proofs only).
 - **Open.** `.lent`'s `sn = some` arm (a leftover `member/snap`) needs `RemoveMatchFile` on a directory whose `db` may be
   a file: ledger G-S7c OPEN item 2 (a `RemoveMatchFile` variant); decision pending with the H7 lead.
+- **Amendment A1 (2026-12-09, approved by the coordinator, relayed by the H7 lead) to the approved `.lent` text**
+  (594e1e3e4c, e00f329c98, 9010ed6ca5, whose revisions coordinator-E reviewed, #84 7503842210 and 7504372591; to be
+  mentioned to coordinator-E when l2 goes to E). In the post's pure conjunct, BEFORE `hm'.next ≤ n`; AFTER
+  `(sn = none → hm'.next ≤ n) ∧ (∀ p, sn = some p → hm' = hm)`; `Fs.osCommitLb n` stays in both arms. Why: at
+  `sn = some` the call is `TouchDirAll`'s `.dir js0` arm, whose post exports no commit bound and holds no claim of the
+  member directory (Go's `syncDir` of the parent is not in the spec, and the file system's documented semantics give no
+  other source), so `hm'.next ≤ n` with `osCommitLb n` had no proof; the `.dir` call never touches the member claim, so
+  the caller gets it back at `hm` unchanged. A caller at `sn = some` (the robust store's `dataDirs`) keeps its own
+  commit bound on the member claim.
 - **Decision.** Approved (see Approval).
 
 ## 2026-12-09: hNS H7 N2 B1: the lent `fileutil.TouchDirAll.spec` lands, `specExisting` folded in and deleted (approved text; H7 lead relaying coordinator-E's ruling of 2026-12-09)
