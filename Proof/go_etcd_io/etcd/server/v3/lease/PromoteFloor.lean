@@ -93,6 +93,15 @@ theorem class_target {rr : Int} (hr : 2 ≤ rr ∧ rr ≤ 1333333333) :
   simp only [maxI64]
   omega
 
+/-- **`Promote`'s target over words** (`targetExpiresPerSecond := (3 * le.leaseRevokeRate) / 4`, Go's `int`
+division), of an in-class rate: in `[1, 10^9]`. -/
+theorem target_word {rr : w64} (h1 : 2 ≤ sint.Z rr) (h2 : sint.Z rr ≤ 1333333333) :
+    1 ≤ sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4)) ∧ sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4)) ≤ 1000000000 := by
+  have hm : sint.Z (W64 3 * rr) = 3 * sint.Z rr := by word
+  have h4 : sint.Z (W64 4) = 4 := by decide
+  rw [sint_sdiv_nonneg _ _ (by omega) (by omega), hm, h4]
+  omega
+
 /-! ### The in-class arithmetic -/
 
 /-- **An in-class refresh adds exactly** `D + t·10^9` (no saturation). -/

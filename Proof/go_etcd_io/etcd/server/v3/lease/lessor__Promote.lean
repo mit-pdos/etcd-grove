@@ -324,7 +324,9 @@ theorem lease.lessor.Promote.wp_proof
     ihave Hfa := (lease.expiryFrag_some (GF := GF) a0.1 (DFrac.own (1 : Qp).half) (E a0.2)).1 $$ Hfa
     ihave Hex := Hex $$ Hfa
     rw [list_set_lookup_self ls' 0 a0 Ha0]
-    ihave ⟨%mτ0, #Hmτ0, -, -⟩ := lease.remainingAt_clk (GF := GF) ea0 mS rem0 s0 $$ [$Hs0 $HmS $Hat0]
+    ihave ⟨%mτ0, #Hmτ0, %HmSτ0, %Hrf0⟩ := lease.remainingAt_clk (GF := GF) ea0 mS rem0 s0 $$ [$Hs0 $HmS $Hat0]
+    have Hea0' : E a0.2 = ea0 := Hea0 _ rfl
+    rw [← Hea0'] at Hrf0
     (try wp_auto)
     ipersist targetExpiresPerSecond
     -- the pass over the sorted leases
@@ -334,17 +336,20 @@ theorem lease.lessor.Promote.wp_proof
         "Hh" ∷ (∃ (h' : GoSlice) (hx' : List (Loc × w64)), lF go!"leaseCheckpointHeap" lp ↦ h' ∗
           queueAt h' hx' 1) ∗
         "%Hn" ∷ ⌜0 ≤ sint.Z n⌝ ∗
+        "%Hpi" ∷ ⌜lease.promoteLoopInv ls ls' s0 E (sint.Z mT) T1 rr (sint.nat n) (sint.Z mτ) bw nw ex⌝ ∗
         "#Hclk" ∷ machineClockLb mτ ∗
         "Hex" ∷ ([∗list] p ∈ ls'.drop (sint.nat n), lsF go!"expiry" p.1 ↦{DFrac.own (1 : Qp).half} E p.2) ∗
         "HmP" ∷ ([∗map] id ↦ l ∈ M, lease.pendMeta (GF := GF) γl ls' E (sint.nat n) id l))
         $$ [i baseWindow nextWindow expires l Hh Hhq Hex HmP]
-    · iexists W64 0, _, _, _, _, mτ0
+    · iexists W64 0, rem0, rem0 + W64 1000000000, W64 0, _, mτ0
       rw [show sint.nat (W64 0) = 0 by decide, List.drop_zero]
       iframe
       isplitl [Hh Hhq]
       · iexists h1, hx1; iframe
       isplitr
       · ipureintro; word
+      isplitr
+      · ipureintro; exact lease.promoteLoop_init Hp HT1 Ha0 HmSτ0 Hrf0
       iexact Hmτ0
     wp_for IH
     wp_if_destruct
@@ -374,7 +379,12 @@ theorem lease.lessor.Promote.wp_proof
         · ipureintro; exact Hb
         iapply leaseAnchor_none_intro
       ihave Hha := (lease.expiryFrag_some (GF := GF) a.1 (DFrac.own (1 : Qp).half) (E a.2)).1 $$ Hfa
-      ihave ⟨%mτ', #Hmτ', -, -⟩ := lease.remainingAt_clk (GF := GF) ea mτ rem s0 $$ [$Hs0 $Hclk $Hat]
+      ihave ⟨%mτ', #Hmτ', %Hττ', %Hrf⟩ := lease.remainingAt_clk (GF := GF) ea mτ rem s0 $$ [$Hs0 $Hclk $Hat]
+      have Hea' : E a.2 = ea := Hea _ rfl
+      rw [← Hea'] at Hrf
+      have hn62 : ((sint.nat n : Nat) : Int) < 2 ^ 62 := by
+        have : (sint.nat n : Int) = sint.Z n := by show ((sint.Z n).toNat : Int) = _; omega
+        omega
       -- the lease back to `leaseMeta`, at the lent value
       ihave Hml := (lease.leaseMeta_splitE (GF := GF) γl a.2 a.1).2 $$ [Hha HpE]
       · iexists (E a.2); iframe
@@ -389,7 +399,10 @@ theorem lease.lessor.Promote.wp_proof
         iframe
         isplitr
         · ipureintro; word
+        isplitr
+        · ipureintro; exact lease.promoteLoop_newwin Hp (fun h => (HT1 h).1) Hpi Ha Hττ' Hrf
         iexact Hmτ'
+      have Hw1 : ¬ sint.Z nw < sint.Z rem := Hif
       wp_if_destruct
       · -- within the window's target
         ihave HmP := Hw $$ Hml
@@ -400,11 +413,14 @@ theorem lease.lessor.Promote.wp_proof
         iframe
         isplitr
         · ipureintro; word
+        isplitr
+        · ipureintro; exact lease.promoteLoop_count Hpi Hττ' hn62
         iexact Hmτ'
       (try wp_auto)
       -- piled up: `delay := promoteDelay(expires, target, remaining - baseWindow)` (lease-fix10: in
       -- integers), then the same refresh, by `addDurationSat(delay, extend)`
-      wp_apply hPD as %dl -
+      have Hw2 : ¬ sint.Z (ex + W64 1) ≤ sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4)) := Hif
+      wp_apply hPD as %dl %Hdl
       (try wp_auto)
       wp_apply hADS as %da -
       (try wp_auto)
@@ -413,7 +429,7 @@ theorem lease.lessor.Promote.wp_proof
       icases Hh with ⟨%h2, %hx2, Hh, Hhq⟩
       -- (#90 r17) read at or after the window's reading
       wp_apply (hRefresh a.1 _ r t (DFrac.own 1) DFrac.discard e mτ' (fun _ _ => iprop(True))) $$
-        [$Hpkg $Hrem $Httl $Hexp $HexG $Hmτ'] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
+        [$Hpkg $Hrem $Httl $Hexp $HexG $Hmτ'] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -, %Hr0a, -⟩
       · iapply Clock.readAU_true
       ihave ⟨#Hmra, -, -⟩ := leaseAnchor_some_elim (GF := GF) ra $$ Hra
       -- (milestone 2d) the lessor's record of the expiry follows it
@@ -445,6 +461,9 @@ theorem lease.lessor.Promote.wp_proof
       iframe
       isplitr
       · ipureintro; word
+      isplitr
+      · ipureintro
+        exact lease.promoteLoop_pile Hp (fun h => ⟨(HT1 h).1, (HT1 h).2.2⟩) Hpi Ha Hττ' Hrf hn62 Hw1 Hw2 Hdl Hr0a
       iexact Hmra
     · -- the pass done: every lease back to `leaseMeta`; unlock (deferred) and return
       replace Hif : ¬ sint.Z n < sint.Z sl.len := by

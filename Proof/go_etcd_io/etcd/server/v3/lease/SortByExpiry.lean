@@ -456,6 +456,87 @@ theorem lease.promote_rem_exact {ls : List (Loc × w64)} {s : w64} {E : w64 → 
 theorem lease.expiryFrag_some (l : Loc) (q : DFrac) (e : _root_.Perennial.time.Time) :
     expiryFrag (GF := GF) l (some (q, e)) ⊣⊢ lsF go!"expiry" l ↦{q} e := .rfl
 
+/-! ### `Promote`'s second loop, its pure invariant (#90 r18) -/
+
+/-- The keyed premise's ranges, over the sort's output (`pileRange`), at an epoch start `1 ≤ sE ≤ T0`. -/
+theorem lease.pileRange_of_sortC {ls ls' : List (Loc × w64)} {s : w64} {E : w64 → _root_.Perennial.time.Time}
+    {T0 sE : Int} (hC : lease.promoteSortC ls s E T0) (hp : ls'.Perm ls) (h1 : 1 ≤ sE) (h2 : sE ≤ T0) :
+    pileRange (lease.expiryKey s E) ls' sE T0 :=
+  ⟨h1, h2, fun x hx => ⟨(hC.2.2 x (hp.mem_iff.1 hx)).2.1, (hC.2.2 x (hp.mem_iff.1 hx)).2.2⟩⟩
+
+/-- **The second loop's pure invariant** (`Promote`, `ls:573-593`; #90 r18), after `n` leases at the clock bound `τ`:
+for every epoch start `1 ≤ sE ≤ T0`, under the keyed premise (`promoteSortC`, the sort's start `T0`) and an in-class
+revoke rate `rr` (`xClass`'s), `pileInv` over the sorted leases' keys, the sort's end `T1`, the target `3·rr/4`'s word. -/
+def lease.promoteLoopInv (ls ls' : List (Loc × w64)) (s : w64) (E : w64 → _root_.Perennial.time.Time)
+    (T0 T1 : Int) (rr : w64) (n : Nat) (τ : Int) (bw nw ex : w64) : Prop :=
+  ∀ sE : Int, 1 ≤ sE → sE ≤ T0 → lease.promoteSortC ls s E T0 → 2 ≤ sint.Z rr → sint.Z rr ≤ 1333333333 →
+    pileInv (lease.expiryKey s E) ls' sE T1 (sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4))) n τ bw nw ex
+
+/-- What `remainingAt_clk` gives of a lent expiry's `Remaining()` at the reading `m`. -/
+abbrev lease.remFact (s : w64) (e : _root_.Perennial.time.Time) (m rem : w64) : Prop :=
+  ¬ leasesNoExpiry → xS3 → e.hasMono = true → (0 < sint.Z m ∧ sint.Z m < 2 ^ 62) ∧
+    sint.Z rem = max (sint.Z e.ext' + sint.Z s - sint.Z m) minI64
+
+/-- **Before the loop** (`baseWindow := leases[0].Remaining()`, read at `τ0`, after the sort's end). -/
+theorem lease.promoteLoop_init {ls ls' : List (Loc × w64)} {s : w64} {E : w64 → _root_.Perennial.time.Time}
+    {T0 T1 : Int} {rr : w64} {a0 : Loc × w64} {mS τ0 rem0 : w64} (hp : ls'.Perm ls)
+    (hT : lease.promoteSortC ls s E T0 → T0 ≤ T1 ∧ T1 ≤ sint.Z mS ∧
+      sortGap.nearSorted (lease.expiryKey s E) (T1 - T0) ls')
+    (ha : ls'[0]? = some a0) (hτ : sint.Z mS ≤ sint.Z τ0) (hrem : lease.remFact s (E a0.2) τ0 rem0) :
+    lease.promoteLoopInv ls ls' s E T0 T1 rr 0 (sint.Z τ0) rem0 (rem0 + W64 1000000000) (W64 0) := by
+  intro sE h1 h2 hC _ _
+  obtain ⟨hT01, hT1m, -⟩ := hT hC
+  obtain ⟨-, -, hr⟩ := lease.promote_rem_exact hC (hp.mem_iff.1 (List.mem_of_getElem? ha)) hrem
+  exact pileInv_init ha (lease.pileRange_of_sortC hC hp h1 h2) hT01 (Int.le_trans hT1m hτ) hr
+
+/-- **A new window** (`remaining > nextWindow`). -/
+theorem lease.promoteLoop_newwin {ls ls' : List (Loc × w64)} {s : w64} {E : w64 → _root_.Perennial.time.Time}
+    {T0 T1 : Int} {rr : w64} {n : Nat} {τ : Int} {bw nw ex : w64} {a : Loc × w64} {m rem : w64}
+    (hp : ls'.Perm ls) (hT : lease.promoteSortC ls s E T0 → T0 ≤ T1)
+    (hI : lease.promoteLoopInv ls ls' s E T0 T1 rr n τ bw nw ex) (ha : ls'[n]? = some a) (hτ : τ ≤ sint.Z m)
+    (hrem : lease.remFact s (E a.2) m rem) :
+    lease.promoteLoopInv ls ls' s E T0 T1 rr (n + 1) (sint.Z m) rem (rem + W64 1000000000) (W64 1) := by
+  intro sE h1 h2 hC hr1 hr2
+  obtain ⟨-, -, hr⟩ := lease.promote_rem_exact hC (hp.mem_iff.1 (List.mem_of_getElem? ha)) hrem
+  exact pileInv_newwin (hI sE h1 h2 hC hr1 hr2) ha (lease.pileRange_of_sortC hC hp h1 h2) (hT hC) hτ hr
+
+/-- **A lease within the window's target** (`expires++`, `expires ≤ target`). -/
+theorem lease.promoteLoop_count {ls ls' : List (Loc × w64)} {s : w64} {E : w64 → _root_.Perennial.time.Time}
+    {T0 T1 : Int} {rr : w64} {n : Nat} {τ τl : Int} {bw nw ex : w64}
+    (hI : lease.promoteLoopInv ls ls' s E T0 T1 rr n τ bw nw ex) (hτ : τ ≤ τl) (hn : (n : Int) < 2 ^ 62) :
+    lease.promoteLoopInv ls ls' s E T0 T1 rr (n + 1) τl bw nw (ex + W64 1) := by
+  intro sE h1 h2 hC hr1 hr2
+  exact (pileInv_count (hI sE h1 h2 hC hr1 hr2) (target_word hr1 hr2).1 hτ hn).2
+
+/-- **A piled lease** (`expires++` past the target, `delay := promoteDelay(expires, target, remaining −
+baseWindow)`, `nextWindow = baseWindow + delay`), the invariant at the piled refresh's reading `τr`. -/
+theorem lease.promoteLoop_pile {ls ls' : List (Loc × w64)} {s : w64} {E : w64 → _root_.Perennial.time.Time}
+    {T0 T1 : Int} {rr : w64} {n : Nat} {τ τr : Int} {bw nw ex : w64} {a : Loc × w64} {m rem dl : w64}
+    (hp : ls'.Perm ls)
+    (hT : lease.promoteSortC ls s E T0 → T0 ≤ T1 ∧ sortGap.nearSorted (lease.expiryKey s E) (T1 - T0) ls')
+    (hI : lease.promoteLoopInv ls ls' s E T0 T1 rr n τ bw nw ex) (ha : ls'[n]? = some a) (hτ : τ ≤ sint.Z m)
+    (hrem : lease.remFact s (E a.2) m rem) (hn : (n : Int) < 2 ^ 62)
+    (hwin : ¬ sint.Z nw < sint.Z rem)
+    (hpile : ¬ sint.Z (ex + W64 1) ≤ sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4)))
+    (hdl : 0 ≤ sint.Z (ex + W64 1) → 1 ≤ sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4)) ∧
+        sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4)) ≤ 9223372036 →
+      sint.Z dl = promoteDelayZ (sint.Z (ex + W64 1)) (sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4)))
+        (sint.Z (rem - bw)))
+    (hτr : sint.Z m ≤ τr) :
+    lease.promoteLoopInv ls ls' s E T0 T1 rr (n + 1) τr bw (bw + dl) (ex + W64 1) := by
+  intro sE h1 h2 hC hr1 hr2
+  obtain ⟨hT01, hnear⟩ := hT hC
+  have hinv := hI sE h1 h2 hC hr1 hr2
+  have htg := target_word hr1 hr2
+  obtain ⟨-, hm62, hr⟩ := lease.promote_rem_exact hC (hp.mem_iff.1 (List.mem_of_getElem? ha)) hrem
+  have hx1 := (pileInv_count hinv htg.1 hτ hn).1
+  have hex := hinv.2.2.1
+  rw [hx1] at hpile hdl
+  have hdl' := hdl (by omega) ⟨htg.1, by omega⟩
+  obtain ⟨-, -, -, hI'⟩ := pileInv_pile hinv ha hnear (lease.pileRange_of_sortC hC hp h1 h2) hT01 hτ hm62 hn hr
+    (by omega) htg.1 htg.2 (by omega) hdl'
+  exact pileInv_later hτr hI'
+
 end clock
 
 /-- The lent expiries' list at another function agreeing on its ids. -/
