@@ -168,10 +168,12 @@ open backend storage in
 /-- (PENDING, H7-d11 2026-12-09; escalated by the H7 lead to the coordinator: proving-2, the tie at `walRWF`'s
 incarnation; proving-3, the refutation at matching incarnations) **The WAL side's refutation of a named WAL at
 `wal.Exist`'s checked `false` pin** (`hNoWal`'s `walNamed` arm at `.none`). Not vouched for as stated: `walNamed` is
-persistent and per incarnation, and the tie names any `j`, not `walRWF`'s `i`. A hypothesis of `hNoWal_none` only. -/
+persistent and per incarnation, and the tie names any `j`, not `walRWF`'s `i`. A hypothesis of `hNoWal_none` only.
+(H7 2026-12-09: `γnm` threaded mechanically after γnm fix (A); stale against `hNoWal`'s new tie (`walNamedMark γnm`,
+`ic.2 = 0`), which `walCheckedF_noMark` refutes: restating `hNoWal_none` over it is the data successor's task.) -/
 abbrev hNoWalNamed.pending : Prop :=
-  ∀ (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γtw : GName) (i : Nat) (ic : w64 × w64),
-    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ∗
+  ∀ (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γnm γtw : GName) (i : Nat) (ic : w64 × w64),
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ∗
       walRWF γw γk γhw .none (some (i, true, ic)) ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(∃ i : Nat, WalFs.walNamed a.dir i)) ⊢ |NC={⊤}=> ⌜False⌝
@@ -185,16 +187,16 @@ theorem hNoWal_none (S : BtFData GF) (R0 : DataN → Fs.Ino × DirCl × DataSub 
     (hFx0 : ∀ cfg dc cl g γt d, S.Fx0 cfg dc cl g γt d = btfFx0 R0 dc cl g γt d)
     (hFx : ∀ cfg dc cl g γt d, S.Fx cfg dc cl g γt d = btfFx R dc cl g γt d)
     (hK : btfKeep.law R0 R) (hN : hNoWalNamed.pending (GF := GF)) :
-    ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γtw : GName) (d : DataAbs) (i : Nat)
+    ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γnm γtw : GName) (d : DataAbs) (i : Nat)
       (ic : w64 × w64), dc.dd = cfg.DataDir' → a.dir = srvWalDirOf cfg.DataDir' →
-    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ∗
       S.Pm X cl.C dc g ∗
       (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
          iprop(∃ i : Nat, WalFs.walNamed a.dir i))) ∗
       bootFs.walPartK cfg a ∗ walRWF γw γk γhw .none (some (i, true, ic)) ∗ S.Fx0 cfg dc cl g γt d ⊢
       |NC={⊤}=> (bootFs.walPartK cfg a ∗ walRWF γw γk γhw .none (some (i, true, ic)) ∗ S.Fx cfg dc cl g γt d) := by
-  intro cfg dc cl g γt a X γw γk γhw γtw d i ic hdd hdir
+  intro cfg dc cl g γt a X γw γk γhw γnm γtw d i ic hdd hdir
   rw [hFx0, hFx]
   unfold btfFx0 btfFx ncfupd
   iintro ⟨Hws, -, Htie, Hpart, Hrw, Hds, %x, Hcx, %hp, HR0⟩ Hnc
@@ -214,7 +216,7 @@ theorem hNoWal_none (S : BtFData GF) (R0 : DataN → Fs.Ino × DirCl × DataSub 
     · ipureintro; exact ⟨hp.1, ht⟩
     iapply hK; iexact HR0
   · ihave Hf : iprop(|NC={⊤}=> ⌜False⌝) $$ [Hws Hrw Hn]
-    · iapply (hN a X γw γk γhw γtw i ic)
+    · iapply (hN a X γw γk γhw γnm γtw i ic)
       isplitl [Hws]
       · iexact Hws
       isplitl [Hrw]
