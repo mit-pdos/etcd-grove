@@ -81,7 +81,7 @@ theorem compCrash_treeClosed (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ex
     (iw : Nat) (Hs : WalHist) (dr : Bool) (ic : w64 × w64) (w : WalAbs) :
     ⊢ Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, atCtx L⟩) a -∗
       crashed (hC := (atCtx L).goose_crashGS) -∗
-      Perennial.EtcdGrove.Robust.walClosedK (hG := ⟨G, atCtx L⟩) a iw Hs dr ic w -∗
+      Perennial.EtcdGrove.Robust.walClosedK a iw Hs dr ic w -∗
       Fs.osInv (L := atCtx L') -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       osSpineDur (hG := ⟨G, atCtx L⟩) jd [go!"member", go!"snap"] J ={⊤}=∗
@@ -254,7 +254,7 @@ theorem compCrash_dataClosed (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ex
     (iw : Nat) (Hs : WalHist) (dr : Bool) (ic : w64 × w64) (w : WalAbs) :
     ⊢ Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, atCtx L⟩) a -∗
       crashed (hC := (atCtx L).goose_crashGS) -∗
-      Perennial.EtcdGrove.Robust.walClosedK (hG := ⟨G, atCtx L⟩) a iw Hs dr ic w -∗
+      Perennial.EtcdGrove.Robust.walClosedK a iw Hs dr ic w -∗
       Fs.osInv (L := atCtx L') -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       £ 1 -∗ £ 1 -∗ £ 1 -∗
