@@ -106,6 +106,11 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   definitions (`wp_proof_dist` 5529443738525021954 in both). The reshape changes statements only of the specs
   `wal.Create.spec`/`specSrv`/`wal.Discard.spec` (and `createUs`, `bootstrapNewWAL.spec`, `bootstrapStorage.spec`),
   which no axiom or top-level statement reaches. Re-measuring the 37 against current lean is for the landing packet.
+- **F-C1 (ii), approved by E (#84, 2026-12-09):** `NewServer.specCaseComp`, beside `specCase`, as a **transitional
+  variant** of `NewServer`'s case spec at the component custody (so theorem A's text, which reaches `specCase`, is
+  untouched). Exception to "one canonical spec per function", by E's ruling. **M5 exit criterion: `specCaseComp` is
+  retired** (theorem A moves to the component custody and `specCase` is replaced or becomes it). Its exact text goes to
+  E with M4's next merge request, before it is proved.
 
 ## `Abs.lean` (pure): no `sorry`
 
