@@ -1268,6 +1268,44 @@ theorem lessorTimeMuT_freeze (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id 
     iframe Hp Hep HX Hxh Hhs HT Hs Hpt Hfz Hes
     ipureintro; exact ⟨HXM, HXH, fun hS hdc k u hu => HPF hS hdc k u hu (fun h => h)⟩
 
+/-- (#90 r33) **The freeze lifted with no append** (`Renew`'s re-check finding the lease expired under the write lock,
+after `lessorTimeMuT_peek`'s or `_freeze`'s freeze): the invariant's half of the freeze goes back to `none`, where
+`fzOk` is trivial. -/
+theorem lessorTimeMuF_unfreeze (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : w64) (E : CoPset)
+    (hE : ↑lessorTimeN ⊆ E) :
+    lessorRdInv (GF := GF) γl ∗ lessorTimeMuF γl M dc id ⊢ |={E}=> lessorTimeMuT γl M dc 1 := by
+  iintro ⟨#Hri, Hmu⟩
+  iunfold lessorTimeMuF at Hmu
+  icases Hmu with ⟨%γt, %ε, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs, Hpt, Hfz, Hes⟩
+  iunfold lessorRdInv at Hri
+  icases Hri with ⟨%γr, #HpR, -, -, #Hti⟩
+  ihave %Eγ := lessorPinR_T γl γr γt $$ [$HpR $Hp]
+  subst Eγ
+  iinv Hti with Hb Hclose
+  all_goals (try exact hE)
+  iunfold lessorTimeInv at Hb
+  icases Hb with ⟨%H', %Sl, %Ee, %Es, %f, >Hxh', >Hsl, >Hee, >HesI, >Hfz', Hbs, >%HSlH, Hsls⟩
+  ihave %Ef := dghostVar_agree (GF := GF) (lrnTime γr).fz (some id) _ f _ $$ Hfz Hfz'
+  subst Ef
+  imod (dghostVar_update_halves (GF := GF) (none : Option w64) (lrnTime γr).fz (some id) (some id)) $$ Hfz Hfz'
+    with ⟨Hfz, Hfz'⟩
+  imod Hclose $$ [Hxh' Hsl Hee HesI Hfz' Hbs Hsls] with -
+  · inext
+    ihave Hbs := xhistInvs_mono (GF := GF) γl Es H'
+      (fun i h => sealOk (fun ε n => Sl.lookup (i, ε, n)) h ∧ fzOk (some id) i h (fun ε n => Sl.lookup (i, ε, n)))
+      (fun i h => sealOk (fun ε n => Sl.lookup (i, ε, n)) h ∧ fzOk none i h (fun ε n => Sl.lookup (i, ε, n)))
+      (fun i l hp => ⟨hp.1, fzOk_none i l _⟩) $$ Hbs
+    iunfold lessorTimeInv
+    iexists H', Sl, Ee, Es, none
+    iframe Hxh' Hsl Hee HesI Hfz' Hbs Hsls
+    ipureintro; exact HSlH
+  imodintro
+  iunfold lessorTimeMuT
+  iunfold lessorTimeMuX
+  iexists (lrnTime γr), ε, X, H, s, T
+  iframe Hp Hep HX Hxh Hhs HT Hs Hpt Hfz Hes
+  ipureintro; exact ⟨HXM, HXH, fun hS hdc k u hu _ => HPF hS hdc k u hu⟩
+
 /-- **A seal's clock bound**, under the program's clock (`HasExt clockExt`): a reading `r` past `m`, as
 `Lease.Remaining`/`Lease.expired` take it (`machineClockLb r`). -/
 theorem xClockPast_lb [HasExt clockExt] (m : Int) :
