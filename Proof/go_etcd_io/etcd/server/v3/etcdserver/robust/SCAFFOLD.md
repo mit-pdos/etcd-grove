@@ -1289,7 +1289,8 @@ Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
   both arms (no WAL; named blank WAL: Unsaved two-armed, WT-1 to `Fatal`, removeBackendDurably, Discard) through
   backend, cluster, storage, Finalize, raft, `bootOkK (some i0)` (`bootOkK_of_partsF`).
 - `dist/crash/robust/BootFirstComp.lean`: `bootFirstS S T` (compK's `BtF`), `bootFirstS_holds : bootFirstK.law …`.
-  **sorry** (listed): the instantiation, in progress. Named hypotheses (open):
+  **proved** (no sorry), over the named hypotheses (open), and `hnf : backend.FsNoErrAll` (from `etcdFsNoErr`;
+  `hcS ▸ cx.ne`, CompCrash:290) with BtF's new pure premise `a.ext = ‹ExtSemantics Fs.fsExt›` (`compLeft_split`'s):
   - pending proving-3 WAL helper: `walExistF.law T` (Exist on the fresh store: false → checked pin; true → `T.Wt`),
     `walUnsavedF.law T` (`T.Wt` → (true, nil), `T.Wu`; or false/error, `T.Wh`), `walTornF.law S T` (joint with the data side, #92 7562868393/7562874649:
     `T.Wh ∗ S.Fx0` → bootstrapBackend(true) → `T.Wh1 ∗ S.Fxh` → IsDirWriteable → `T.Wh2 ∗ S.Fxh2` →
@@ -1299,3 +1300,5 @@ Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
 - walExistF.law, first stated with only the #false post, was false (named-WAL disjuncts force true, proving-3 #92 7562534622); restated in the two-arm form.
 - op 2 (`walUnsavedF.law`), first stated one-armed, was false at WT-1 (#92 7562655228); restated two-armed, WT-1's arm
   ending in `Fatal` (`walTornF.law`); then made joint over `(S, T)` (the backend step needs `S.Fx0`).
+- `walExistF.law` gains the premise `(letI := a.ext; Fs.FsNoErr)` (#92 7563038108: Unsaved's (true,nil) at a clean
+  blank WAL and Discard need it; the WAL helper carries it in `Wt`/`Wu`/`Wh`).
