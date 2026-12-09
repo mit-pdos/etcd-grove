@@ -63,7 +63,6 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
 
-set_option maxHeartbeats 6400000 in
 /-- **(4)'s image arm from `NewServer.specCaseComp`** (M4-C2): `newServerR.law` at `compPK`, over `hSC`
 (`specCaseComp` at `compK`, the restart's case), `hBt` (`bootRestartK.law`) and A's deployment facts. -/
 theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deployment) (boot : List LogEntry)
@@ -71,6 +70,8 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
+    (srvK : GooseLocalGS etcdDistGF → CompN → GName → IProp etcdDistGF)
+    (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF)
     (Hcok : memberClOk (memberClD c d boot))
     (Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot)
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
@@ -78,25 +79,29 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hSC : ∀ (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) (w : DirImage),
       NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-        (compK (hG := ⟨G, atCtx L⟩) n (rows L) (Bt L)) (.crashed w))
+        (compK (hG := ⟨G, atCtx L⟩) n (rows L) (Bt L) (SW L) (SW' L)) (.crashed w))
     (hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (Bt L)) :
     newServerR.law RP c d boot i
-      (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt) := by
+      (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt srvK SW SW') := by
   intro w L γm cv lg hL h3 HEnvOff
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  -- (as `member_crash_boot`) the generation destructured and its context `lctx`, so that the heap instance is a
+  -- literal: at `⟨G, atCtx L⟩` with `L` a variable, the kernel's check of the lessor allocation's update against the
+  -- goal's (the local instance `gooseInvGS`) ran out of memory (bisected, 2026-12-09)
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  simp only at hL
+  subst lc
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
   iintro #Hpkg #Hzlg #Hcfg #Hdf #Hcf Hcode
   iunfold server.MainLogger.nsStepC
   iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
   iunfold compCodeX at Hcode
-  icases Hcode with ⟨%N, %g, %a, %γk, %γhw, %γwa, %γt, %γtw, %r, %dsd, %ρ, %E₀, %hpure, #Hdst, #Hwst, Hdir,
-    #Hsrl, Hids, Hkv⟩
+  icases Hcode with ⟨%N, %n, %γt, %γtw, %r, %dsd, %ρ, %E₀, %hpure, #Hdst, #Hwst, Hdir, #Hsrl, Hids, Hkv⟩
   obtain ⟨hNdd, hsd, hnm, hmode, hraft, hrau⟩ := hpure
   cases dsd with
   | fresh cs => exact absurd hsd (by simp [slotDirOf])
   | stopped w' => exact absurd hsd (by simp [slotDirOf])
   | crashed w' =>
   iunfold compPK at Hdir
-  icases Hdir with ⟨%n, Hdir⟩
   iunfold compK at Hdir
   icases Hdir with ⟨%Hrn, Hdr⟩
   obtain ⟨Hrno, Hnsn⟩ := Hrn
@@ -201,7 +206,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
           Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
           CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
         (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) from rfl]
-  have wpNS2 := hSC L n w' (memberCfg
+  have wpNS2 := hSC ⟨fl, lctx, nh, gs, th, cr⟩ n w' (memberCfg
         { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
           Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
           Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
@@ -260,7 +265,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     isplitr
     · -- `bootstrap`'s restart branch (`compK`'s `boot` at `.crashed w'`), from `bootRestartK.law`
       simp only [compK]
-      iapply (hBt L)
+      iapply (hBt ⟨fl, lctx, nh, gs, th, cr⟩)
       iexact Pesrv
     isplitl [Htok]
     · iexact Htok

@@ -25,7 +25,8 @@ namespace etcd_dist
 namespace Robust
 
 open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
-open Perennial.EtcdGrove.Robust (walRepR MemberDur DiskImage WalAbs DataAbs DataN DataG)
+open Perennial.EtcdGrove.Robust (walRepR MemberDur DiskImage WalAbs DataAbs DataN DataG dataIdle dataCarry dataFresh
+  dataBorn dataBornCertsAt)
 
 /-! ## `I_comp`'s laws (the `sorry`s' owners in `SCAFFOLD.md`, "I_comp") -/
 
@@ -56,6 +57,49 @@ abbrev compRP (Wc : WalA etcdDistGF → GName → GName → GName → WalAbs →
   Rw L a γk γhw := walRepR (hG := ⟨G, atCtx L⟩) a γk γhw
   Wc := Wc
   Dc := Dc
+
+/-- **The data rows ride the data store's client payload** (decision (d), coordinator-approved 2026-12-09): the
+payload on a backend's data gives, persistently, the image's data rows `compRestD` at that data, at some registry. A
+named law on the parameter `P`: discharging it is the running server's obligation (it keeps `KBc`'s image facts true
+at each backend commit; today `srvKBF` in `srvKeepInv`), owned by whoever instantiates `CompP.cl` (M5). `I_comp_crash`
+uses it at `KBc D D`, which `dataCarry` keeps across the crash (D1). -/
+abbrev compKBRows.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF) (Dl Dc : backend.Data),
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    P.cl.KBc Dl Dc ⊢ □ (∃ γm : GName, compRestD C id γm Dc)
+
+/-- **The run's keep slot across a crash** (I_comp_crash (g), lead-approved 2026-12-09): the slot `P.srvK` at its name
+`γs`, its token and the generation's `crashed` give what the crash law needs of the run: raft's durability with the
+WAL area's keep (`srvDurKeep`, `srvWalKeep`: `newRaftNode` ran; the born case goes through `rnDurK_crash.law`), or raft's
+state before `newRaftNode` with its arm's crash token (an image's boot, the state not yet moved into raft's invariant:
+`nodeCrash`), or the arm's crash token alone (a member not born whose raft never started: raft's initial state is in
+the member invariant's not-born arm, `compX.unborn`). A named law on the parameter `P`: discharged by whoever
+instantiates the custody `P.dirC` and the slot (proving-2's `CompRN`/`compK`, M5/F-C1: it stays a hypothesis of
+`I_comp_laws` until `specCaseComp (compK)` is proved). -/
+abbrev compSrvCrash.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (γs : GName),
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    (⊢ P.srvK L N γs -∗ token (GF := etcdDistGF) γs -∗ crashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
+      (∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ P.walA L h.toWalA⌝ ∗
+          srvDurKeep γn id νk h ∗ srvWalKeep h) ∨
+        (∃ (S : RaftState) (x : CrashNames), raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x) ∨
+        (∃ x : CrashNames, nodeCrashTok C.γ.cl id x))
+
+/-- **The data side of a birth by the crash** (PLACEHOLDER, lead-approved as a hypothesis 2026-12-09; n2os's to
+discharge, its final form from n2os's D1b): a pending birth (`phaseOk (.pending md) b`: the first `Save` written, none
+synced) that the crash turns into a birth (the WAL keeps the `Save`). Go reaches it: the first `Save` written, not
+synced, a crash, a restart that reads WAL and backend as an image. The data store crashed fresh (`dataIdle … false`,
+`dataCarry … false`) at the backend `D`; with the member's half of the data lifecycle and the born state's
+certificates, it becomes the born data at rest (`dataIdle … true`, `dataCarry … true`, `dataBorn`), so `compDiskI`
+stays as it is. Not provable as stated (n2os, 2026-12-09): the fresh carry has no payload `KBc` (D1b adds it), and a
+durably empty backend (bbolt's init, `D = ∅`) is reachable after the first `Save` (the meta bucket's commit is batched),
+which the born rows refute; n2os is settling it (a `placed` stage of `DbFresh`, option (A)). -/
+abbrev dataBirthCrash.law (P : CompP etcdDistGF) : Prop :=
+  ∀ (L' : GooseLocalGS etcdDistGF) (c : DataN) (d' : DataAbs) (D : backend.Data),
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L'⟩;
+    (⊢ dataIdle L' c P.cl false d' -∗ dataCarry L' c P.cl false d' -∗ dataFresh c.γf (1 : Qp).half (.stage D) -∗
+      (∃ j : w64, dataBornCertsAt c.γd c.γix j) -∗ ⌜d'.db = some D⌝ ={⊤ \ ↑memberRobustN}=∗
+      dataIdle L' c P.cl true d' ∗ dataCarry L' c P.cl true d' ∗ dataBorn c.γf)
 
 /-- **(1) first** (`sorry`): the start's share and the machine's file start give the components at rest at
 `.fresh` (no WAL, no data directory: `walRepC`'s `none`, `dataIdleFresh`'s `member`-less arm), the lifecycles
@@ -107,9 +151,16 @@ theorem I_comp_boot (Wc : WalA etcdDistGF → GName → GName → GName → WalA
   | image w => exact I_comp_boot_image Wc Dc _ _ _ P hW hD hM w L γm
 
 /-- **(3) crash** (`sorry`): the stores' crash laws (`walRep_crash`, `dataBody_crash`) under the keep's tokens, the
-member invariant's crash (its not-born arm's halves, or the birth's persistent exports), raft's (`nodeCrash`), at the
-abstract state the components' outcomes give (`absOf`). -/
-theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF) :
+member invariant's crash (its not-born arm's halves, or the birth's persistent exports), raft's (the run's keep slot,
+`compSrvCrash.law`: `rnDurK_crash.law` with `WalBornCrash` for a born member, `nodeCrash` otherwise), at the abstract
+state the components' outcomes give (`absOf`). Over the named laws `compSrvCrash.law`, `compKBRows.law` (the data rows of
+an image), `rnDurK_crash.law` and `dataBirthCrash.law` (a birth by the crash); its credits are the law's
+`£ crashCredits` (F10). -/
+theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
+    (hS : compSrvCrash.law (memberClD c d boot) (memberIdD d i) P)
+    (hKB : compKBRows.law (memberClD c d boot) (memberIdD d i) P)
+    (hR : ∀ L : GooseLocalGS etcdDistGF, rnDurK_crash.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hDB : dataBirthCrash.law P) :
     MemberDiskI.crash.law (I_compD c d boot i P) etcdCQ := by
   sorry
 
@@ -177,11 +228,15 @@ theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → WalA
     (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
     (hW : walBootR.law (compRP Wc Dc)) (hD : dataBootR.law (compRP Wc Dc) P)
     (hM : memBootR.law (compRP Wc Dc) (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P)
-    (hNS : newServerR.law (compRP Wc Dc) c d boot i P) :
+    (hNS : newServerR.law (compRP Wc Dc) c d boot i P)
+    (hS : compSrvCrash.law (memberClD c d boot) (memberIdD d i) P)
+    (hKB : compKBRows.law (memberClD c d boot) (memberIdD d i) P)
+    (hR : ∀ L : GooseLocalGS etcdDistGF, rnDurK_crash.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hDB : dataBirthCrash.law P) :
     MemberDiskI.Laws (I_compD c d boot i P) c d boot i where
   first := I_comp_first c d boot i P
   boot := I_comp_boot Wc Dc c d boot i P hW hD hM
-  crash := I_comp_crash c d boot i P
+  crash := I_comp_crash c d boot i P hS hKB hR hDB
   restCrash := I_comp_restCrash c d boot i P
   newServer := I_comp_newServer Wc Dc c d boot i P hNS
 

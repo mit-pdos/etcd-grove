@@ -387,6 +387,8 @@ theorem I_slot_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
   intro L L' V' γm hL hL'
   simp only [I_slotD, I_slot]
   iintro Hk Hlc #Hcr Hrest Hic Hosi
+  -- (F10) today's crash law takes one credit; the other four are dropped
+  icases (lc_split (n := 1) (m := 4)).1 $$ Hlc with ⟨Hlc, -⟩
   iunfold slotKeep at Hk
   icases Hk with ⟨#Hcf, %r, %γd, %Sr, %kr, %γph, %γt, %hkr, #Hids, #Hinv, Htk⟩
   imod (memberCrash.memberKeepS_of_srvKeepInv (memberClD c d boot) (memberCfgD d i) (memberIdD d i) r γd Sr
