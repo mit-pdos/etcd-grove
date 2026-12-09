@@ -29169,3 +29169,10 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   create-entry obligation and the `.opened → .moved` durable name (beside `srvKeepFirst_flipE`'s `durNamed` hypothesis,
   `SrvKeepFlipE.lean:438`). SCAFFOLD's row "(E1) `db`'s creation entry". Owner: M5.
 
+- **Supersedes "M5 obligation (E1)" (H7, 2026-12-09, PI ruling).** `fsync(2)` does not guarantee a file's directory
+  entry is durable, so the Fs model's `OsState.commitCreated` at a file `fsync` is a bug in our semantics; a separate lead
+  removes it (scope, Fs fix, `issues/` entry, re-proofs). E1's obligation is then false in the model. Instead, the fork adds
+  an explicit `member/snap` directory fsync after `OpenBackend` ((D)'s shape, Go doing the sync); `dataGoneTie`'s
+  create-entry obligation and the `.opened → .moved` durable name come **from the fork's dir fsync (pending)**: exact Go
+  line and hashes to follow. Nothing reverted; ties stay exact; no new work builds on `commitCreated`. SCAFFOLD's (E1) row
+  and its DataRep definition-change note are marked accordingly.
