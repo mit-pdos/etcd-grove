@@ -13,7 +13,7 @@ Defs tier: lemmas only.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeepBlankOn
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.FileDur
 
 @[expose] public section
@@ -257,6 +257,84 @@ theorem dataDbRow_openArm (jm : Ino) (hm : DirCl) (js : Ino) (hs : NamesH) (n : 
     iapply dbK_pending_shot γk _ i0
     iframe Hk Hs
   · iexact Hop
+
+/-- (T4 rev. 3, the `e` flip, the data row) **The data row at the backend's move**: the row before it
+(`dataKeepF h dd blank false`), with the slot's durable spine `member/snap` from the data directory's root `jd0`
+(`dd`'s) to `J`, code's copy of `γk`'s shot at `i0` and code's half of the snapshot directory's claim `hs`: `blank`
+is `false` and the `db` row is `dbOpenF` (`dataDbRow_openArm`), which comes out; the claim on `J`, joined, is split at
+`db`: the row keeps half of `.except [db]` (`dataSubRow true`, its crash shape by `dataLeftH_restrictDb`), code gets the
+other half and the whole `.only [db]`. -/
+theorem dataKeepF_flipE (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γk : GName) (R : Roots) (jd0 J : Ino)
+    (hs : NamesH) (i0 : Ino) {E : CoPset} (hE : ↑osShN ⊆ E) (hR : RootsOk h.R) (hjd : (dd, jd0) ∈ h.R) :
+    ⊢ (letI := h.ext; letI := h.semOk; letI := h.has; iprop(
+      osSharedInv R -∗ osSpineDur jd0 [go!"member", go!"snap"] J -∗ dghostVar γk DFrac.discard (some i0) -∗
+      osNames J (.except []) (DFrac.own (1 : Qp).half) hs -∗ dataKeepF h dd blank false γc γo γk ={E}=∗
+        ⌜blank = false⌝ ∗ (∃ n, dbOpenF J hs n γc γo) ∗ dataKeepF h dd false true γc γo γk ∗
+        osNames J (.except [go!"db"]) (DFrac.own (1 : Qp).half) (hs.restrict J (.except [go!"db"])) ∗
+        osNames J (.only [go!"db"]) (DFrac.own 1) (hs.restrict J (.only [go!"db"])))) := by
+  try simp only []
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold dataKeepF
+  simp only [osSpineDur]
+  iintro #Hsi #Hsp #Hk Hsc Hrow
+  icases Hrow with ⟨%jd, %cd, %ms, %n, ⟨%hjd', %hne, %hcl, %hlen, %hH⟩, Hcd, Hms, #Hn, Hdb⟩
+  have hj := roots_root_unique h.R hR dd jd jd0 hjd' hjd
+  subst hj
+  icases Hsp with ⟨%hm, %J1, #Hm, %-, #Hcm, %hs1, %J2, #Hs1, %-, #Hcs, %hJ⟩
+  subst J2
+  imod DirCl.spine_agree R jd _ cd go!"member" hm hE $$ Hsi Hm Hcd with ⟨⟨%hmIn, %hvm⟩, Hcd⟩
+  unfold backend.nameCrash
+  icases Hcm with ⟨%n1, #Hn1, %hc1⟩
+  icases Hcs with ⟨%n2, #Hn2, %hc2⟩
+  have hJ1 : cd.val jd (fun _ => True) go!"member" = some (.dir J1) := by
+    rw [hvm]; exact hc1 _ (fun _ _ _ => trivial)
+  obtain ⟨-, -, hP⟩ := hH (fun _ => True) (fun _ _ _ _ _ _ _ => trivial)
+  rcases hP with ⟨hn0, -⟩ | ⟨jm, cm, ss, hms, hjm, -, -, hss⟩
+  · rw [hJ1] at hn0; cases hn0
+  rw [hJ1] at hjm
+  cases hjm
+  subst hms
+  rcases ss with _ | ⟨js, hsr⟩
+  · -- no `snap` in the row: the spine's durable `snap` refutes it
+    simp only [dataSubRow, dataSubClaims]
+    imod DirCl.spine_agree R J1 _ cm go!"snap" hs1 hE $$ Hsi Hs1 Hms with ⟨⟨%-, %hvs⟩, -⟩
+    exfalso
+    have hJ2 : cm.val J1 (fun _ => True) go!"snap" = some (.dir J) := by
+      rw [hvs]; exact hc2 _ (fun _ _ _ => trivial)
+    rcases hss with ⟨hn0, -⟩ | ⟨_, _, hss, -⟩
+    · rw [hJ2] at hn0; cases hn0
+    · cases hss
+  simp only [dataSubRow, dataSubClaims]
+  icases Hms with ⟨Hcmo, Hsr⟩
+  imod DirCl.spine_agree R J1 _ cm go!"snap" hs1 hE $$ Hsi Hs1 Hcmo with ⟨⟨%-, %hvs⟩, Hcmo⟩
+  have hJ2 : cm.val J1 (fun _ => True) go!"snap" = some (.dir J) := by
+    rw [hvs]; exact hc2 _ (fun _ _ _ => trivial)
+  rcases hss with ⟨hn0, -⟩ | ⟨js', hs', hss, hjs, -⟩
+  · rw [hJ2] at hn0; cases hn0
+  simp only [Option.some.injEq, Prod.mk.injEq] at hss
+  obtain ⟨rfl, rfl⟩ := hss
+  rw [hJ2] at hjs
+  cases hjs
+  ihave %Heq := osNames_agree _ _ _ _ _ _ $$ Hsr Hsc
+  subst Heq
+  ihave ⟨%hb, Hop⟩ := dataDbRow_openArm J1 cm J hsr n blank γc γo γk i0 $$ Hk Hdb
+  subst hb
+  ihave Hw := (osNames_join J (.except []) (1 : Qp).half (1 : Qp).half hsr (Qp.half_add_half 1)).1 $$ [Hsr Hsc]
+  · iframe Hsr Hsc
+  imod osNames_splitAt R J go!"db" hsr hE $$ Hsi Hw with ⟨Hon, Hex⟩
+  ihave ⟨Hex1, Hex2⟩ := (osNames_join J (.except [go!"db"]) (1 : Qp).half (1 : Qp).half _ (Qp.half_add_half 1)).2 $$ Hex
+  imodintro
+  isplitr
+  · ipureintro; rfl
+  isplitl [Hop]
+  · iexists n; iexact Hop
+  iframe Hex2 Hon
+  iexists jd, cd, some (J1, cm, some (J, hsr.restrict J (.except [go!"db"]))), n
+  isplitr
+  · ipureintro; exact ⟨hjd', hne, hcl, hlen, dataLeftH_restrictDb jd cd J1 cm J hsr n false hH⟩
+  iframe Hcd Hn
+  simp only [dataDbRow]
+  iframe Hcmo Hex1
 
 end shot
 
