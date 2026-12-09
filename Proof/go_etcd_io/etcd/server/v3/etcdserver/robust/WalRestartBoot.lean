@@ -578,7 +578,8 @@ theorem bootstrapWALFromSnapshot.wp_filesLentG
       hrow ho hdrop hPd
       (fun w qp hpt => by
         refine .trans (hstep w qp hpt) ?_
-        iintro >⟨Hnc, HP, HR⟩
+        iintro H
+        imod H with ⟨Hnc, HP, HR⟩
         imodintro
         isplitl [Hnc]
         · iexact Hnc
@@ -766,7 +767,7 @@ theorem bootstrapWALFromSnapshot.wp_tornLentG
       (fun _ => iprop(False)) False hlent htor hrow ho hdrop hPd (fun _ _ h => h.elim) cfg bp bdq bb sdq so qp E
       View RT BL ci γ P rt hNk hF hU hD hN hA hC hP hci)
     $$ [Hbp Hsnap Hfh Hw Hheld HRT Hrt] as %bw %w %hp %esl %mp ⟨-, -, -, -, -, -, -, -, %σr, %esL, -, -, -, -, -, Hf⟩
-  · iframe Hpkg Hlg Hbp Hsnap Hfh Hor Hw HSl Hheld Hbe HRT Hacc HisCI Hrt HPm
+  · iframe; iframe #
   iexfalso
   iexact Hf
 

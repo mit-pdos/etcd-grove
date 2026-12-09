@@ -474,6 +474,9 @@ theorem bootRestartG.walFromSnap_wp (hC : bootRestartG.callees (GF := GF) (hG :=
   · simp only [snapOptCC]
     iframe Hbk Hsnap Hfh Hw Harea Hslot Hat Hrt
     iframe Hzap Hmb Hopen HisCI Hmono HSl Hor
+    -- the View bound's guard at `Pt = True`
+    iintro !> -
+    ipureintro; trivial
   ihave Hnew := Hback $$ Hslot
   ihave Hrt : ciRaftTerm γA.ci σ.hs.Term' $$ [Hrt]
   · rw [rtMax_zero_left]; iexact Hrt

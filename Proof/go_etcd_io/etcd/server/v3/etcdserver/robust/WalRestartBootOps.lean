@@ -239,10 +239,12 @@ theorem bootstrapWALFromSnapshot.wp_storeR
     (fun w qp _ => hstep w qp)
     cfg bp bdq bb sdq so qp E View RT BL ci γ P rt walStoreN_sub_walAuMask hF hU hD hN hA hC hP hci)
     $$ [Hbp Hsnap Hfh Hw HSl Hheld HRT Hrt] as %bw %w %hp %esl %mp Hq
-  · iframe Hpkg Hlg Hbp Hsnap Hfh Hor Hw HSl Hheld Hbe HRT HisCI Hrt HPm
-    iintro !> %_
-    iexact Hacc
-  iapply HΦ
+  · iframe; iframe #
+    iintro !> -
+    ipureintro; trivial
+  ihave HΦ' := HΦ $$ %bw %w %hp %esl %mp
+  iapply HΦ'
+  simp only [walSrvP]
   iexact Hq
 
 end lent
