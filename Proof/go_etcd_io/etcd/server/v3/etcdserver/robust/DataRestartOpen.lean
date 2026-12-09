@@ -230,21 +230,149 @@ theorem dataFx_exist (hEx : bootstrapBackend.existNamed.law (GF := GF) (hG := hG
     iframe Hs Ha Hb Hn Hin
   ipureintro; intro h; cases h
 
+/-- **The first open's update over the store** (the rep glue `dataOpen0` needs; what is left once D7/D8 land): for
+every claim `h` on `db` of `J` naming `i0` and code's quarter of it, an `osAUnc` over the rest of the claim (`¾`: the
+body's half, D7, and code's other quarter), the file as a crash leaves it and the payload at `(D, D)`, whose commit hands
+back the record's handoff and the claim, and leaves code `dataQu0` (the witness at `ropen`, D8, and the quarter). The
+store's side of `crashK.srvOpen0Lent`'s `osAUnc_coiter` (the rows opened at `.settled`, closed at `.open0`). -/
+def dataOpenUpdG (path : GoString) (J i0 : Fs.Ino) (D : backend.Data) (KB : backend.Data → backend.Data → IProp GF)
+    (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo : GName)
+    (Qu : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) : IProp GF :=
+  onFs iprop(∀ (h : Fs.NamesH) (P : BParams) (W Pk : BNames → IProp GF),
+    ⌜h.cur !! go!"db" = some (.file i0)⌝ -∗ Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.quarter) h -∗
+    Fs.osAUnc iprop(Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.threeQuarters) h ∗ bbolt.openFileC h go!"db" D ∗
+        KB D D)
+      (fun x : Option (Nat × Nat × Fs.Ino) × Fs.Ino => iprop(⌜crIno go!"db" h x.1 x.2⌝ ∗
+        bkRecAt x.2 D KB IC Out gic gout γo P W Pk ∗
+        crOut J (.only [go!"db"]) go!"db" h (DFrac.own Qp.threeQuarters) x.1))
+      Qu ((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN))
+
+/-- `dataOpenUpdG` at the store (the payload `dataKB g cl`, the update's output `dataQu0`). -/
+def dataOpenUpd (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (IC : backend.Data → backend.Data → IProp GF)
+    (Out : backend.Data → IProp GF) (gic gout γo : GName) : IProp GF :=
+  dataOpenUpdG (dataBkPath cfg) J i0 D (dataKB g cl) IC Out gic gout γo (dataQu0 c cl g γt d J i0 D γo)
+
+private theorem srvRowShare_quarters' : srvRowShare = Qp.quarter + Qp.quarter :=
+  Subtype.ext (by simp only [srvRowShare, Qp.val_half, Qp.val_one, Qp.val_add, Qp.val_quarter]; grind)
+
+/-- **The first open's file input from code's half of the claim and the store's update** (the rep-independent part of
+`dataOpen0`; `crashK.srvOpen0Lent` without the rows): code keeps half of the directory's side for the closing wand,
+splits its half of the claim in quarters (the caller's part `qo = some ¼` and the update's), and the closing wand joins
+the update's quarter (returned in `dataQu0`) with the caller's part back into `nameAtFQJ … srvRowShare i0 J`. -/
+theorem dataOpen0_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (IC : backend.Data → backend.Data → IProp GF)
+    (Out : backend.Data → IProp GF) (gic gout γo : GName) (dsn : GoString)
+    (hnf : cfg.UnsafeNoFsync' = false) (hdst : dataBkPath cfg = child dsn go!"db") :
+    onFs (nameAtFQJ (dataBkPath cfg) srvRowShare i0 J) ∗ kbStepI (dataKB g cl) IC ∗ kbSyncI (dataKB g cl) Out ∗
+      savedPredOwn gic DFrac.discard (fun p : backend.Data × backend.Data => IC p.1 p.2) ∗
+      savedPredOwn gout DFrac.discard Out ∗ dataOpenUpd cfg c cl g γt d J i0 D IC Out gic gout γo ⊢
+    ∀ (P : BParams) (W Pk : BNames → IProp GF),
+      newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D (dataQu0 c cl g γt d J i0 D γo)
+        (fun x => iprop(⌜x.2 = i0⌝ ∗ dataQc0 cfg c cl g γt d J i0 D γo)) P W Pk (dataMd g cl IC Out gic gout γo) := by
+  rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [onFs_none hfs]
+    iintro ⟨Hf, -⟩
+    iexfalso; iexact Hf
+  letI := S; letI := ok; letI := has
+  have hdb : NameOk go!"db" := by unfold NameOk; decide
+  have hsplit : ∀ hh : NamesH, osNames (L := hG.goose_localGS) J (.only [go!"db"]) (DFrac.own srvRowShare) hh ⊣⊢
+      osNames (L := hG.goose_localGS) J (.only [go!"db"]) (DFrac.own Qp.quarter) hh ∗
+        osNames (L := hG.goose_localGS) J (.only [go!"db"]) (DFrac.own Qp.quarter) hh := by
+    intro hh
+    rw [srvRowShare_quarters']
+    exact osNames_frac (L := hG.goose_localGS) J (.only [go!"db"]) Qp.quarter Qp.quarter hh
+  iintro ⟨Hn0, Hstep, Hsync, Hsv, Hso, Hupd⟩ %P %W %Pk
+  simp only [newFileM, dataMd, nameAtFQJ, dataQc0, dataOpenUpd, dataOpenUpdG, onFs_some hfs]
+  icases Hn0 with ⟨%R, %dr, %b, %dq, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hc, Hn⟩
+  obtain ⟨hpath, hb, hi, hfit⟩ := hp
+  have hbdb : b = go!"db" := by
+    have h1 := congrArg baseOf (hpath.symm.trans hdst)
+    rwa [Fs.baseOf_child' _ _ hb, Fs.baseOf_child' _ _ hdb] at h1
+  subst hbdb
+  icases osPathS_dfracHalf R dr dq J $$ Hp with ⟨Hp, Hp2⟩
+  icases (osCallPerm_halves (callKey R dr) qc).1 $$ Hc with ⟨Hc, Hc2⟩
+  icases (hsplit h).1 $$ Hn with ⟨Hn, Hq⟩
+  isplitr
+  · ipureintro; exact hnf
+  isplitr [Hstep Hsync Hsv Hso]
+  rotate_left
+  · iframe Hstep Hsync Hsv Hso
+  iexists J, go!"db", NameSet.only [go!"db"], h, some Qp.quarter, Qp.threeQuarters
+  simp only [osCrOwn, osCrSplit]
+  isplitr
+  · ipureintro
+    exact ⟨by simp [NameSet.Mem], Qp.quarter_add_threeQuarters, fun J hJ => by simp [hi] at hJ⟩
+  isplitl [Hp Hc]
+  · iunfold nameDirF
+    iexists R, dr, dfracHalf dq, qc.half
+    iframe Hinv Hsh Hp Hc
+    ipureintro; exact ⟨hpath, hb, hfit⟩
+  isplitl [Hq]
+  · iexact Hq
+  isplitl [Hupd Hn]
+  · iapply Hupd $$ %h %P %W %Pk %hi Hn
+  iintro %x %oc
+  rcases oc with _ | ⟨y, s, i⟩
+  · simp only [osCrOutO, crOut, ocDur]
+    iintro %hcr HQ Hout -
+    iunfold dataQu0 at HQ
+    isimp only [onFs_some hfs] at HQ
+    icases HQ with ⟨HW, %h', Hq'⟩
+    have hx : x.2 = i0 := by
+      simp only [crIno] at hcr
+      rw [hi] at hcr
+      injection hcr with hcr
+      injection hcr with hcr
+      exact hcr.symm
+    icases osNames_agree J (.only [go!"db"]) _ _ h' h $$ Hq' Hout with %hh
+    subst hh
+    ihave Hn := (hsplit h').2 $$ [Hq' Hout]
+    · iframe Hq' Hout
+    isplitr
+    · ipureintro; exact hx
+    iframe HW
+    iexists R, dr, go!"db", dfracHalf dq, qc.half, h'
+    iframe Hinv Hsh Hp2 Hc2 Hn
+    ipureintro; exact ⟨hpath, hb, hi, hfit⟩
+  · simp only [osCrOutO, crOut]
+    iintro - - ⟨%hc, -⟩ -
+    exact absurd (hi.symm.trans hc.1) (Option.some_ne_none _)
+
+/-- **The rep glue of the first open** (D7, D8): the store, the abstract state's half, the birth, the open's token and
+credits give the store's update `dataOpenUpd`: opened at `notCrashed`, the body at `run false` at `d` (D8: known to be
+there) joins its half of the claim (D7) with code's quarter, lends the closed file (`dataBkClosed`'s `fileHoldsMDurS`
+as `openFileC`'s settled arm) and the payload `dataKB g cl D D`; the abort closes it unchanged, the commit at `ropen`
+with the record's pin registered (`dataReg_add` on `g.γpr`, a credit) and its token and two credits. -/
+theorem dataOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (IC : backend.Data → backend.Data → IProp GF)
+    (Out : backend.Data → IProp GF) (gic gout γo : GName) (hdb : d.db = some D) :
+    isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗ dataBorn c.γf ∗ token γo ∗ £ 3 ⊢
+      dataOpenUpd cfg c cl g γt d J i0 D IC Out gic gout γo := by
+  sorry
+
 /-- **The first open's file input from the store** (law (L1); `specRestartAtM`'s `Fx -∗ ∀ P W Pk, newFileM … md0`;
-`crashK.srvOpen0Lent`'s analogue): the store's body at `run false` at `d` (the closed file at `i0`, `dataBkClosed`) is
-lent to the crash-mode open through the store invariant (`dataStore_nest`'s shape, inside `newFileM`'s `osAUnc`); the
-commit moves the body to `ropen` (the record pinned at `(i0, D, γo)` with the token and two credits) and leaves code the
-witness. Needs D7 (the body's half of the claim) and D8 (the body at `run false` known to the client). -/
+`crashK.srvOpen0Lent`'s analogue): `dataOpen0_of` over the glue `dataOpenGlue`. -/
 theorem dataOpen0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
     (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (IC : backend.Data → backend.Data → IProp GF)
-    (Out : backend.Data → IProp GF) (gic gout γo : GName)
-    (hnf : cfg.UnsafeNoFsync' = false) (hdb : d.db = some D) :
+    (Out : backend.Data → IProp GF) (gic gout γo : GName) (dsn : GoString)
+    (hnf : cfg.UnsafeNoFsync' = false) (hdst : dataBkPath cfg = child dsn go!"db") (hdb : d.db = some D) :
     dataFx cfg c cl g γt d J i0 IC Out gic gout γo ⊢
       ∀ (P : BParams) (W Pk : BNames → IProp GF),
         newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D (dataQu0 c cl g γt d J i0 D γo)
           (fun x => iprop(⌜x.2 = i0⌝ ∗ dataQc0 cfg c cl g γt d J i0 D γo)) P W Pk
           (dataMd g cl IC Out gic gout γo) := by
-  sorry
+  iintro Hfx
+  iunfold dataFx at Hfx
+  icases Hfx with ⟨Hcl, Hin⟩
+  iunfold dataClientR at Hcl
+  icases Hcl with ⟨Hs, Ha, Hb, Hn⟩
+  iunfold dataOpenIn at Hin
+  icases Hin with ⟨Ht, Hlc, Hstep, Hsync, Hsv, Hso⟩
+  ihave Hupd := dataOpenGlue cfg c cl g γt d J i0 D IC Out gic gout γo hdb $$ [Hs Ha Hb Ht Hlc]
+  · iframe Hs Ha Hb Ht Hlc
+  iapply dataOpen0_of cfg c cl g γt d J i0 D IC Out gic gout γo dsn hnf hdst
+  iframe Hn Hstep Hsync Hsv Hso Hupd
 
 /-- **The old backend's stop** (law (L2); `specRestartAtM`'s `□ (Qc0 -∗ |NC={⊤}=> Qs)` at `Qs := Qc0`;
 `crashK.srvStopLent`'s analogue): the identity. The store needs no stopped sub-state: `ropen`'s record crash law
@@ -419,7 +547,8 @@ theorem dataRestartModes_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data)
     (IC0 IC1 : backend.Data → backend.Data → IProp GF) (Out0 Out1 : backend.Data → IProp GF)
     (gic0 gout0 γo gic1 gout1 γo1 : GName) (j : w64) (Ds : backend.Data)
-    (hnf : cfg.UnsafeNoFsync' = false) (hdb : d.db = some D) (hj : d.snaps !! j = some Ds) :
+    (dsn : GoString) (hnf : cfg.UnsafeNoFsync' = false) (hdst : dataBkPath cfg = child dsn go!"db")
+    (hdb : d.db = some D) (hj : d.snaps !! j = some Ds) :
     dataClientR cfg c cl g γt d J i0 ∗ dataOpenIn g cl IC0 Out0 gic0 gout0 γo ∗
       dataKp g cl IC1 Out1 gic1 gout1 γo1 ∗
       (□ ∀ i : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) (.crash i cl.KBc IC0 Out0 gic0 gout0 γo rfl cl.hKBt)) ∗
@@ -436,7 +565,7 @@ theorem dataRestartModes_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   · iunfold dataFx; iframe Hc Hin
   isplitr
   · iintro Hfx
-    iapply dataOpen0 cfg c cl g γt d J i0 D IC0 Out0 gic0 gout0 γo hnf hdb $$ Hfx
+    iapply dataOpen0 cfg c cl g γt d J i0 D IC0 Out0 gic0 gout0 γo dsn hnf hdst hdb $$ Hfx
   iintro !> %j' %Dj %is %i
   iapply HI1
 
