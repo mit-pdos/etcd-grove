@@ -113,7 +113,7 @@ theorem walRep_crash (h : WalH GF) (W' : WalFs.WalGS GF) (w : WalAbs) :
     WalFs.walCrashWal h.W W' ∗ walRep h w ∗ WalFs.walUnlockedTok (W := W') ∗
       Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ⊢
       (∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC { h.toWalA with W := W' } w') ∨
-      (∃ (md : WalMeta) (m : Nat), ⌜∃ c H, w = .made md (c :: H) m⌝ ∗ walLentAt h md m ∗
+      (∃ (md : WalMeta) (m : Nat), ⌜∃ H, w = .made md H m⌝ ∗ walLentAt h md m ∗
         WalFs.walCrashWal h.W W' ∗ WalFs.walUnlockedTok (W := W') ∗
         Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half) := by
   letI := h.ext; letI := h.semOk; letI := h.has
@@ -171,16 +171,17 @@ theorem walRep_crash (h : WalH GF) (W' : WalFs.WalGS GF) (w : WalAbs) :
     unfold walRep
     icases Hr with ⟨%hm, Hr⟩
     subst hm
-    ileft
-    iexists WalAbs.made md [] 0
-    isplitr
-    · ipureintro; exact ⟨0, Nat.le_refl _, Nat.le_refl _, rfl⟩
-    unfold walRepC
-    dsimp only
-    isplitr
-    · ipureintro; rfl
-    icases Hr with (⟨%i, %d, Hr, %hmd⟩ | ⟨Hr, %hmd⟩)
+    icases Hr with (Hr | Hr | Hl)
     · -- closed: named and clean
+      icases Hr with ⟨%i, %d, Hr, %hmd⟩
+      ileft
+      iexists WalAbs.made md [] 0
+      isplitr
+      · ipureintro; exact ⟨0, Nat.le_refl _, Nat.le_refl _, rfl⟩
+      unfold walRepC
+      dsimp only
+      isplitr
+      · ipureintro; rfl
       iunfold walNoSaveF0I at Hr
       icases Hr with ⟨Hd, %hD, Hcl, Harm⟩
       icases Hcl with (%he | #Hcl)
@@ -207,6 +208,15 @@ theorem walRep_crash (h : WalH GF) (W' : WalFs.WalGS GF) (w : WalAbs) :
       have hk0 : k = 0 := Nat.le_zero.mp (Nat.le_trans hk (Nat.min_le_right _ _))
       exact ⟨⟨rfl, hk0, hm, hs, Nat.min_zero _⟩, hmd⟩
     · -- open as `h` at the empty history
+      icases Hr with ⟨Hr, %hmd⟩
+      ileft
+      iexists WalAbs.made md [] 0
+      isplitr
+      · ipureintro; exact ⟨0, Nat.le_refl _, Nat.le_refl _, rfl⟩
+      unfold walRepC
+      dsimp only
+      isplitr
+      · ipureintro; rfl
       iunfold walNoSaveF1 at Hr
       icases Hr with ⟨HH, #Hcl, %hb⟩
       icases walHistH_crash_blank_clean h W' $$ [Hcs HH Hcl] with ⟨-, %d', Hd', %hd', -, #Hcl'⟩
@@ -220,6 +230,12 @@ theorem walRep_crash (h : WalH GF) (W' : WalFs.WalGS GF) (w : WalAbs) :
       obtain ⟨hH, hcut, hm, hs, hp⟩ := hd'
       obtain ⟨-, id, cid, hid⟩ := hb
       exact ⟨⟨hH, hcut, ⟨id, cid, hm.trans hid⟩, hs, hp⟩, hm.trans hmd⟩
+    · -- open, its history lent since `Create`: as the born lent arm
+      iright
+      iexists md, 0
+      isplitr
+      · ipureintro; exact ⟨[], rfl⟩
+      iframe Hl Hcs Hu Hc
   · -- `made md (c :: H) m`
     unfold walRep
     icases Hr with (Hl | ⟨%i, %σ, %id, %cid, %Hs, HK, %hr⟩)
@@ -227,7 +243,7 @@ theorem walRep_crash (h : WalH GF) (W' : WalFs.WalGS GF) (w : WalAbs) :
       iright
       iexists md, m
       isplitr
-      · ipureintro; exact ⟨c, H, rfl⟩
+      · ipureintro; exact ⟨c :: H, rfl⟩
       iframe Hl Hcs Hu Hc
     · -- closed: the whole history kept (synced to its end)
       obtain ⟨-, hid, hm, hab⟩ := hr

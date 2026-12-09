@@ -187,8 +187,8 @@ abbrev compBootMarshal.law (C : MemberCl) : Prop :=
 the M5 list beside its image-arm twin's custody rows in `memBootR.law`; P-C6 accepted 2026-12-09 with its three
 rulings): at a first start's boot, the rows the custody's `.fresh` arm takes give the run's keep slot `P.srvK` at a name
 `γs` it allocates, with its token, and the directory's custody `P.dirC` at `.fresh` at the cluster's contexts, at code's
-request names `ρ` (raft's at the registry `r`). The rows: the disk's leftovers (`compDiskF`'s last disjunct: the first
-start's exclusive area rows, or what a crash left), the node's boot token, the vacancy, the registry at `r`, empty,
+request names `ρ` (raft's at the registry `r`). The rows: the WAL area's leftovers `compLeftAK` (`compDiskF`'s last
+disjunct less the area's crash token, which the boot gives the WAL store, and the data directory's rows, `dataBootF`'s), the node's boot token, the vacancy, the registry at `r`, empty,
 code's WAL witness at the fresh phase before `Create` (`walRWF … none`: its half of the store's abstract state and of
 the handle's one-shot) and the data store's client side `dataCodeF`. Not `raftState init` nor the snapshot map (P-C6
 point 2: they stay in `memberInvR`'s not-born arm; `newRaftNode` opens it). Owned by whoever instantiates the custody
@@ -199,7 +199,8 @@ abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
     N.c.dd = cfg.DataDir' → memberNmOk C.γk ρ → ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ →
     ρ.rd.kv.au = false →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ (compFirstRows n.a N.c.dd ∨ emp) -∗ nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id -∗ nodeVacant C.γ.cl id -∗
+    (⊢ compLeftAK n.a N.c.dd -∗ nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id -∗
+      nodeVacant C.γ.cl id -∗
       ghostMapAuth r 1 (∅ : GMap Loc MemStorNamesRec) -∗
       Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw w none -∗
       Perennial.EtcdGrove.Robust.dataCodeF N.c n.g

@@ -40,6 +40,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robu
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRep
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalStoreCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
 
 @[expose] public section
 
@@ -275,6 +276,23 @@ def compFirstRows (a : WalA GF) (dd : GoString) : IProp GF :=
      iprop(WalFs.walCrashTok (W := a.W) ∗
        ∃ jd : Fs.Ino, Fs.osPathS a.R dd (DFrac.own 1) jd ∗ Fs.osCallPerm (Fs.callKey a.R dd) 1)))
 
+/-- **A crash-made fresh disk's area rows** (P-C6 point 3, the H7 lead's ruling 2026-12-09, from the coordinator's;
+H7-restcrash): the WAL area's crash token and its exclusive rows in a first start's leftovers' three forms (fresh, blank
+named, blank unnamed): `wal.bootResLeftKA`'s WAL half with the token, as the slot's twin holds it
+(`MemberSlotAlloc.lean:230`; the data side is `dataIdle`'s, so `dataAreaLeftK` stays out). What a crash of a fresh
+member leaves (`memberWal_crashLeft`, at `I_comp_crash`'s and `I_comp_restCrash`'s fresh cases), and what P-C6's
+`.fresh` boot at a crash-made disk takes. -/
+def compLeftRows (a : WalA GF) (dd : GoString) : IProp GF :=
+  iprop((letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) ∗
+    (walAreaFreshAK a (srvWalDirOf dd) ∨ walAreaBlankAK a (srvWalDirOf dd) ∨ walAreaUnnamedAK a (srvWalDirOf dd)))
+
+/-- **The WAL area's leftovers for the custody** (the H7 lead's ruling 2026-12-09, `memBootFK.law`'s first premise): the
+area's exclusive rows at a fresh disk, whichever way it was made (a first start's `walAreaFreshAK`, or what a crash
+left), without the area's crash token (the boot gives it to the WAL store's fresh arm, P-C6 point 1) or the data
+directory's rows (`dataBootF`'s). -/
+def compLeftAK (a : WalA GF) (dd : GoString) : IProp GF :=
+  iprop(walAreaFreshAK a (srvWalDirOf dd) ∨ walAreaBlankAK a (srvWalDirOf dd) ∨ walAreaUnnamedAK a (srvWalDirOf dd))
+
 /-- **(P) The pending mark refutes a not-born phase before the first `Save`'s write** (`walPendG`'s exclusivity at
 `compWalLifeU`): the phase is `.pending`. -/
 theorem compWalLifeU_pend (γwf γbn γpn : GName) (w : WalAbs) :
@@ -375,7 +393,7 @@ def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
     dataIdle L N.c P.cl false d ∗ dataCarry L N.c P.cl false d ∗ dataFresh N.c.γf (1 : Qp).half b ∗
-    compRestF C id ∗ (compFirstRows a N.c.dd ∨ emp))
+    compRestF C id ∗ (compFirstRows a N.c.dd ∨ compLeftRows a N.c.dd))
 
 /-- **The disk at an image `ws`**: the components at rest with `absOf ws.S … = .image ws` (the WAL's saved arm, the
 data at rest for a born member), the birth's persistent exports, and the image's non-area rows at `ws`. The data
