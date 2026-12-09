@@ -17,6 +17,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robu
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrashClosed
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataCrash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRestCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRestartOpen
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapTakeRestart
 
 @[expose] public section
 
@@ -62,6 +64,42 @@ theorem dataFirstKB_srvKBF (L : GooseLocalGS GF) (cl : Perennial.EtcdGrove.Robus
   · iexfalso; iapply srvOpenPending_shot kp.γc key $$ [Hc]; iframe Hc Hk
 
 end firstKB
+
+/-! ## `dataImgRec.law`'s witness at dist's image certificate (D13 (3), n2os, 2026-12-09) -/
+
+section imgRec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [go_etcd_io.raft.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **`dataImgRec.law` at dist's image certificate** (its non-vacuity witness; the M5 discharge's shape): a client whose
+certificate is `srvImageM γ` and whose index is the stored consistent index `metaIdxOf` meets the law: the certificate
+stores `j` under the `meta` bucket's consistent-index key (`srvImageM_meta`'s `metaIs`), so the bucket is there and
+`metaIdxOf_encMeta` reads `j`. -/
+theorem dataImgRec_srvImageM (L : GooseLocalGS GF) (cl : Perennial.EtcdGrove.Robust.DataCl GF) (γ : SrvRaft)
+    (hI : ∀ j D, cl.imgC j D = (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩; srvImageM γ j D))
+    (hx : ∀ D, cl.idx D = uint.nat (bkImage.metaIdxOf D)) :
+    (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩; Perennial.EtcdGrove.Robust.dataImgRec.law cl) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+  intro j Dj hj0
+  rw [hI j Dj]
+  iintro H
+  ihave ⟨%hm, -⟩ := srvImageM_meta γ j Dj $$ H
+  ipureintro
+  have h1 := hm.1
+  refine ⟨?_, by rw [hx Dj, bkImage.metaIdxOf_encMeta h1]⟩
+  unfold encMeta at h1
+  simp only [hj0, ↓reduceIte] at h1
+  unfold Perennial.EtcdGrove.Robust.dbLive
+  unfold backend.dget at h1
+  rcases hD : Dj.lookup go_etcd_io.etcd.server.v3.storage.schema.metaName with _ | m
+  · rw [hD] at h1; simp at h1
+  · have : (Dj !! go!"meta") = some m := hD
+    rw [this]; rfl
+
+end imgRec
 
 /-! ## `I_comp`'s laws (the `sorry`s' owners in `SCAFFOLD.md`, "I_comp") -/
 
