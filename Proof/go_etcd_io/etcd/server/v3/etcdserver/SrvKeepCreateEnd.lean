@@ -340,6 +340,47 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
     iexact Hshot
 
 
+/-- (hNS H7, (d)+F1 amendment (x4)) **A witness of the caller's payload stays one when rehandled** at the same WAL
+area: the key `kr`, which holds of every witness of `kp`'s payload, holds of the rehandled witness. -/
+theorem srvKPayEq_rehandle {k kp : SrvKN GF} (hk : srvKPayEq k kp) (h' : WalH GF) (c : w64)
+    (ha : h'.toWalA = k.h.toWalA) : srvKPayEq { k with h := h', cid := c } kp := by
+  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14⟩ := hk
+  exact ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, ha.trans e10, e11, e12, e13, e14⟩
+
+/-- (hNS H7, (d)+F1 amendments (u), (x4), the `e` flip's part on the amended row) **The slot's `e` arm at the flip**,
+for a witness `k` of the caller's payload `kp` over the row's WAL `h`, at `blank = false`: the backend file's one-shot
+`γk` shot at the witness's `i0` (a copy for code), `γc`'s pending token into the tie, and (x4) from the key's hypothesis
+`hkr`. The rest of the flip (the `db` row's move, the data row raised by `dataKeepF_raiseE`, `Kb k` by (O1)) is
+`srvKeepFirst_flipE`'s (h7-n4-specs §4.2). -/
+theorem srvKeepFirst_eArm (γ : SrvRaft) (id : w64) (dd : GoString) (Kb : SrvKN GF → IProp GF) (kr : SrvKeepKey GF)
+    (kp : SrvKN GF) (hkr : ∀ k : SrvKN GF, srvKPayEq k kp → ∀ ph, kr ph k) (k : SrvKN GF) (hk : srvKPayEq k kp)
+    (hok : srvKNOk γ id dd k) (h : WalH GF) (hkh : k.h = h) :
+    ⊢ osSpineDur k.jd [go!"member", go!"snap"] k.J -∗ Kb k -∗ dghostVar kp.γk (DFrac.own 1) (none : Option Ino) -∗
+      dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) ==∗
+      dghostVar kp.γk DFrac.discard (some k.i0) ∗
+      ∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first false false true) k ∧ k.h = h ∧
+          ∀ (h' : WalH GF) (c : w64) (ph : SrvKeepPh), h'.toWalA = k.h.toWalA → kr ph { k with h := h', cid := c }⌝ ∗
+        osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k ∗ dghostVar k.γk DFrac.discard (some k.i0) ∗
+        ((⌜false = false⌝ ∗ dghostVar k.γc (DFrac.own 1) (none : Option SrvOpenKeyT)) ∨
+         (⌜false = true⌝ ∗ dghostVar k.γc DFrac.discard (some (srvOpenKey k)))) := by
+  iintro Hsp HKb Hk Hc
+  imod dghostVar_update (some k.i0) kp.γk (none : Option Ino) $$ Hk with Hk
+  imod dghostVar_persist kp.γk 1 _ $$ Hk with #Hk
+  imodintro
+  have ek : k.γk = kp.γk := hk.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have ec : k.γc = kp.γc := hk.2.2.2.2.2.2.1
+  iframe Hk
+  iexists k
+  iframe Hsp HKb
+  isplitr
+  · ipureintro
+    exact ⟨hok, hkr k hk _, hkh, fun h' c ph ha => hkr _ (srvKPayEq_rehandle hk h' c ha) ph⟩
+  rw [ek, ec]
+  iframe Hk
+  ileft
+  iframe Hc
+  ipureintro; rfl
+
 end createEnd
 
 end EtcdGrove
