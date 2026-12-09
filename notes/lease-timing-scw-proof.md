@@ -604,3 +604,27 @@ entry's `revokeTok` against `validUntil … X` and `deadlineOk_reach`, as `put`'
 larger deadline, whose `deadlineOk` is the new promise's from `t0`'s anchor, `deadlineOk_grant`), then
 `CacheOp.wp_proof` with `clockTie`/S3 in `CacheOp.spec`/`Node.specSvc` (ledger first). Linking waits (the clock tie
 after the swap; `commitLeased.law` to discharge from a strengthened `txn.Commit.spec`).
+
+**Session 13 (2026-12-09): `renew` and `CacheOp` proved.** Ledger 2026-12-09, "the cache's `renew`/`release` answer an
+empty value; `CacheOp.spec` and `Node.specSvc` take the clock tie and S3"; no axiom, no new `sorry`.
+- **`cache.renew.wp_proof`** (`cache__renew.lean`): not owned, the zero output; owned, `t0` (kept as an anchor,
+  `readAU_reading`), `KeepAliveOnce` (`ptr_KeepAliveOnce_unfold`, `keepAliveOnce.law` at `τ0` and grant `0`). No reply:
+  dropped, unknown. TTL `≤ 0`: dropped; `grantEnded` with the entry's `revokeTok` gives `realTimeLb n`, `X ≤ n`; the
+  `time.Now()` read's update gives `n ≤ τ'` and `a.τ ≤ τ'` (`realTimeLb_valid`), `readingDrift` and `deadlineOk_reach`
+  make `Before` false. TTL `> 0`: the success arm's `validUntil Γ L g' X'` is the entry's (`validUntil` unfolds to the
+  per-id `validUntilK`); `guaranteed` not `ok` drops; else `After` (EtcdGrove's pointer spec, any boolean): true, the
+  new deadline with the new promise and the anchor `t0` (`deadlineOk_grant`, as `get`'s); false, the entry kept. The
+  `r != nil` test needs `decide (resp = null) = false` simplified by hand before `wp_auto` goes on.
+- **Specs.** `renew`/`release` posts gain `o.Val' = ""` (`CacheOp` fires the slot update at their output, which needs
+  `baseStep_other`'s size bound). `CacheOp.spec` takes `clockTie Γ.kv` and S3; `Node.specSvc` takes S3 and the share's
+  tie `∀ Γ, N Γ ⊢ ⌜clockTie Γ.kv⌝` (its `Γ` is the share's, existential in `ltNodePre`).
+- **`CacheOp.wp_proof`** (`leasetiming/CacheOp.lean`): `tok sys := ∃ c, ⌜sys = c⌝ ∗ levelTok 0 ∗ |==> cacheRes γ Γ c`
+  (the update lets the fresh cache's field points-tos be persisted, `iStructNamedPrefix` then `ipersist`, which needs
+  an update goal); the lease client from `isNewClient`'s `Lease` field (`leaseClientAtL_of_members`). Get/Put through
+  their specs; Renew/Release under `wp_fupd`, then `ltNode_fireKeep` at the output (`baseStep_other_empty`); Idle and
+  the rest at the zero output. Callees: `cache.get/put/renew/release.spec`, `idle.spec`.
+
+**Next:** linking (not this session's): `Node.spec`'s `sorry` from `Node.wp_proofSvc` with `CacheOp.wp_proof` and
+`WriterOp.wp_proof`, NodeMain's kind-11 arm; it must discharge the tie (`ltNodeShare` carrying `clusterFacts`' clock
+equation, which must fix `allG` too), S3 (`Clock.EnvAssumption`), and `commitLeased.law` (from a strengthened
+`txn.Commit.spec`, the coordinator's).
