@@ -483,7 +483,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       icases Ha with ⟨%hpa, ⟨-, #Hd, -, -, -⟩, -⟩
       iframe Hd; ipureintro; exact hpa
     · iunfold Perennial.EtcdGrove.Robust.walAreaTornAK at Ha
-      icases Ha with ⟨%hpa, ⟨-, #Hd, -, -, -⟩⟩
+      icases Ha with ⟨%hpa, ⟨-, #Hd, -, -, -⟩, -⟩
       iframe Hd; ipureintro; exact hpa
   icases Hdur with ⟨%hpa, #Hdur⟩
   -- the WAL area as a handle's (`memberWal_crashLeftR` reads only its area)
