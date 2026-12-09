@@ -521,19 +521,28 @@ view is a WAL of its metadata (the unnamed WAL `Exist` answered `false` on). -/
 def walCheckedW (w : WalAbs) (o : Option WalDur) : Prop :=
   w = .none ∨ ∃ md d, w = .made md [] 0 ∧ o = some d ∧ d.metadata = md
 
+/-- (H7-tornstore, 2026-12-09; ledger "#92 H7-tornstore") **The window's tag**: `ic = (2, 0)`, a `.made md [] 0` state
+and an unnamed WAL. The checked pin at this tag is `wal.Discard`'s window on area D's torn WAL (after `AU₁`'s rename),
+the one checked content that is not clean; no other step pins `(2, 0)` (`Exist`'s pins are at `ic.1 ∈ {0, 1}`,
+`walPinIc`). Its crash is `walNoneT`, not `walRepC` (`walFreshPin_win_crash`). -/
+def walWinTag (ic : w64 × w64) (w : WalAbs) (o : Option WalDur) : Prop :=
+  ic = (W64 2, W64 0) ∧ (∃ md, w = .made md [] 0) ∧ ∃ d, o = some d ∧ d.named = false
+
 /-- **The fresh arm's pinned content** (walarm, `wal.Create`'s store step, 2026-12-09) at the incarnation `i`:
 - `b = true`, **checked**, at `w = .none`, or (gap 4, ruling (b), ledger 2026-12-09) at `w = .made md [] 0` with the
   view the unnamed WAL of metadata `md`: the directory's fragment at `i` holds no WAL or `Exist`'s `false` view
   (`wal.ExistFalseOk`), nothing saved, clean if any: `Create`'s rename may run; at `ic.1 = 1` there is a WAL (`o ≠ none`:
   `Exist`'s update pins so when its view is a WAL, which `Exist` may still answer `true` on);
 - `b = false`, **renamed**, at `w = .made (walMetaEnc ic.1 ic.2) [] 0`: `Create`'s rename committed, the fresh WAL
-  `walDurFresh` at `i`, clean: `Create`'s end update may run. -/
+  `walDurFresh` at `i`, clean: `Create`'s end update may run.
+(H7-tornstore, 2026-12-09) At `b = true` the WAL may also be unnamed and not clean at the window's tag (`walWinTag`):
+`Discard`'s window on a torn WAL. -/
 def walFreshPin (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   match b with
   | true => iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗
       ⌜walCheckedW w o ∧ wal.ExistFalseOk o ∧ (∀ d, o = some d → walNoSaveD d) ∧ (ic.1 = W64 1 → o ≠ none)⌝ ∗
-      (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i))
+      (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i ∨ ⌜walWinTag ic w o⌝))
   | false => iprop(⌜w = .made (walMetaEnc ic.1 ic.2) [] 0⌝ ∗
       WalFs.walDiskAtI a.dir i (walDurFresh (walMetaEnc ic.1 ic.2)) ∗ WalFs.walCleanI a.dir i)
 
@@ -631,7 +640,8 @@ theorem walFreshK_shot (a : WalA GF) (γk γhw : GName) (w : WalAbs) (h : WalH G
 
 /-- **The pinned content is the WAL at rest**: checked, `walRepC a .none`; renamed, `walRepC`'s closed disjunct at
 `made md [] 0` (`walDurFresh` has nothing saved). -/
-theorem walFreshPin_rest (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs) :
+theorem walFreshPin_rest (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs)
+    (h2 : b = true → ic ≠ (W64 2, W64 0)) :
     walFreshPin (GF := GF) a i b ic w ⊢ walRepC a w := by
   letI := a.ext; letI := a.semOk; letI := a.has
   cases b
@@ -654,40 +664,108 @@ theorem walFreshPin_rest (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w
     · unfold walRepC
       dsimp only
       iexists i, o
-      iframe Hd Hcl
-      ipureintro; exact hns
+      iframe Hd
+      isplitr
+      · ipureintro; exact hns
+      icases Hcl with (%hn | #Hcl | %ht)
+      · ileft; ipureintro; exact hn
+      · iright; iexact Hcl
+      · obtain ⟨-, ⟨md, hmd⟩, -⟩ := ht
+        cases hmd
     · unfold walRepC
       dsimp only
       isplitr
       · ipureintro; rfl
       ileft
-      icases Hcl with (%hn | Hcl)
+      icases Hcl with (%hn | Hcl | %ht)
       · cases hn
+      rotate_left
+      · exact absurd ht.1 (h2 rfl)
       iexists i, d
       iframe Hcl
       isplitl [Hd]
       · iunfold WalFs.walDiskAtI; iexact Hd
       ipureintro; exact ⟨hns d rfl, hmd⟩
 
+/-- (H7-tornstore, 2026-12-09; ledger "#92 H7-tornstore") **The pinned content is the WAL at rest, or `Discard`'s window**
+(`walFreshPin_rest` without its premise): at the window's tag (`walWinTag`) the unnamed WAL with nothing saved at the
+pin's incarnation (`walUnnTornAt`), whose crash is `walNoneT` (`walUnnTornAt_crash`), not `walRepC`. -/
+theorem walFreshPin_restW (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs) :
+    walFreshPin (GF := GF) a i b ic w ⊢
+      walRepC a w ∨ ∃ md : WalMeta, ⌜w = .made md [] 0⌝ ∗ walUnnTornAt a i md := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  cases b
+  · iintro H
+    ileft
+    iapply walFreshPin_rest a i false ic w (fun h => by cases h) $$ H
+  · simp only [walFreshPin]
+    iintro ⟨%o, Hd, %ho, Hcl⟩
+    obtain ⟨hw, -, hns, -⟩ := ho
+    rcases hw with rfl | ⟨md, d, rfl, rfl, hmd⟩
+    · ileft
+      unfold walRepC
+      dsimp only
+      iexists i, o
+      iframe Hd
+      isplitr
+      · ipureintro; exact hns
+      icases Hcl with (%hn | #Hcl | %ht)
+      · ileft; ipureintro; exact hn
+      · iright; iexact Hcl
+      · obtain ⟨-, ⟨md, hmd⟩, -⟩ := ht
+        cases hmd
+    · icases Hcl with (%hn | #Hcl | %ht)
+      · cases hn
+      · ileft
+        unfold walRepC
+        dsimp only
+        isplitr
+        · ipureintro; rfl
+        ileft
+        iexists i, d
+        iframe Hcl
+        isplitl [Hd]
+        · iunfold WalFs.walDiskAtI; iexact Hd
+        ipureintro; exact ⟨hns d rfl, hmd⟩
+      · iright
+        iexists md
+        isplitr
+        · ipureintro; rfl
+        iunfold walUnnTornAt
+        obtain ⟨-, -, d', hd', hn⟩ := ht
+        cases hd'
+        iexists d
+        isplitl [Hd]
+        · iunfold WalFs.walDiskAtI; iexact Hd
+        ipureintro; exact ⟨hns d rfl, hmd, hn⟩
+
 /-- **The fresh arm's WAL at rest** (its crash is `walRepC`'s at rest): `walRepC a w` at a fresh phase, and the area's
-crash token (P-C6 point 1), in either phase. -/
+crash token (P-C6 point 1), in either phase; (H7-tornstore) or, at the checked pin's window tag, `Discard`'s window on a
+torn WAL (`walUnnTornAt`, crash `walUnnTornAt_crash`). -/
 theorem walFreshK_rest (a : WalA GF) (γk γhw : GName) (w : WalAbs) :
     walFreshK (GF := GF) a γk γhw w ⊢
-      ∃ k : WalFresh, ⌜w.fresh? = some k⌝ ∗ walRepC a w ∗ WalFs.walCrashTok (W := a.W) := by
+      ∃ k : WalFresh, ⌜w.fresh? = some k⌝ ∗
+        (walRepC a w ∨ ∃ (i : Nat) (md : WalMeta), ⌜w = .made md [] 0⌝ ∗ walUnnTornAt a i md) ∗
+        WalFs.walCrashTok (W := a.W) := by
   unfold walFreshK
   iintro ⟨%k, %hk, -, Ht, (⟨Hc, -, -⟩ | ⟨%i, %b, %ic, -, -, Hc⟩ | ⟨%i, %ic, %b, %t, -, -, Hc⟩)⟩
   · iexists k
-    iframe Hc Ht
-    ipureintro; exact hk
+    iframe Ht
+    isplitr
+    · ipureintro; exact hk
+    ileft; iexact Hc
   · iexists k
     iframe Ht
     isplitr
     · ipureintro; exact hk
-    iapply walFreshPin_rest a i b ic w $$ Hc
+    icases walFreshPin_restW a i b ic w $$ Hc with (Hc | ⟨%md, Hc⟩)
+    · ileft; iexact Hc
+    · iright; iexists i, md; iexact Hc
   · iexists k
     iframe Ht
     isplitr
     · ipureintro; exact hk
+    ileft
     iapply (walRepC_restAt a w k hk).2
     iexists i; iapply walProbeC_rest a i b ic w $$ Hc
 

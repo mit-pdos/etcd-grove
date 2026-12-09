@@ -29286,6 +29286,18 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `ic.1 ≠ 1`, area D), reached from the pending crash (`walRepC_torn_crash`).
 - **Decision:** approved by the H7 lead and the coordinator (2026-12-09), outside theorem A's cone (checked with
   `etc/theorem-loc.py etcdBootCOff_holds`); implemented by H7-tornstore.
+- **Narrowed (the H7 lead's ruling, 2026-12-09, after the cascade below):** neither `walRepC` arm changes, nor
+  `walRepCF`. The window is the **checked pin at the tag `(2, 0)`** (`walFreshPin`'s third disjunct `⌜walWinTag ic w o⌝`:
+  `ic = (2, 0)`, `w = .made md [] 0`, an unnamed view; `Exist`'s pins are at `ic.1 ∈ {0, 1}`), produced by `Discard`'s
+  rename (`walDiscAU1D`) and consumed by its fsync (`walDiscAU2D`), so `walDiscDirtyF.law` is proved
+  (`walDiscDirtyF_holds`). The window's crash goes to a local target `walNoneT` (`walRepC .none`'s body with the unnamed
+  disjunct; `walUnnTornAt_crash`), not to `walRepC .none`: `walFreshK_rest`'s conclusion gains the window's disjunct
+  (no caller; `I_comp_crash`'s `.fresh` is `sorry`). `walStoreF_unpinV` gains the premise that a checked pin is not at
+  the tag (both callers are at `(1, 0)` or probed). **Cascade, open (task (i)):** loosening `walRepC .none` would make the
+  window's crash a restart's `none`, whose next boot reaches a dirty `Discard` at `w = .none` (Go: the window crashes, the
+  unnamed torn WAL is kept, `Exist` = true, `Unsaved` = `(true, nil)`, `Discard` again), through `walRestAt`,
+  `walRestAtN_view`'s checked pin, `Exist`'s pin at `(1, 0)` and discard2's clean `walPhC_discView`/`walPhC_clean`; it needs
+  a pin tag for a WAL not known clean and the `.none` case of `walWu`/`walDiscDirtyF.law`. SCAFFOLD's rows say so.
 ### 2026-12-09 #92 H7-discard2: `wal.Discard.spec`'s error arms say nothing of `err`
 - **Spec:** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean`).
 - **Defect:** of `err` the two error arms say only `err ≠ nil`. One arm is `RemoveAll(dir.tmp)` failing, the other

@@ -166,7 +166,7 @@ theorem walUnsavedF_holdsU
     iintro Hnc
     by_cases hb : b = true ∧ err = GoInterface.nil
     · imod walStoreF_unpinV a X (token γtw) γw γk γhw w (i, [t], true, ic) ⊤ (fun _ _ => CoPset.mem_full) hfr
-        (by simp) $$ [Hs Hg Hhp Hk Hnc] with ⟨Hnc, Hw⟩
+        (by simp) (fun h => by simp at h) $$ [Hs Hg Hhp Hk Hnc] with ⟨Hnc, Hw⟩
       · iframe Hs Hg Hhp Hk Hnc
       imodintro
       iframe Hnc
@@ -231,7 +231,7 @@ theorem walUnsavedF_holdsU
     iintro Hnc
     have hb : b = true ∧ err = GoInterface.nil := hbt rfl
     imod walStoreF_unpinV a X (token γtw) γw γk γhw w (i, [], true, (W64 1, W64 0)) ⊤ (fun _ _ => CoPset.mem_full)
-      hfr (by simp) $$ [Hs Hg Hhp Hk Hnc] with ⟨Hnc, Hw⟩
+      hfr (by simp) (fun _ _ h => absurd h (by decide)) $$ [Hs Hg Hhp Hk Hnc] with ⟨Hnc, Hw⟩
     · iframe Hs Hg Hhp Hk Hnc
     imodintro
     iframe Hnc

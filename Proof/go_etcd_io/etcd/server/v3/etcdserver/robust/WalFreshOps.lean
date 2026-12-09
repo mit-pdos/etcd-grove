@@ -295,8 +295,12 @@ theorem walRestAtN_view (a : WalA GF) (i : Nat) (w : WalAbs) :
     · iintro %ic %hh
       obtain ⟨he, hic⟩ := hh
       simp only [walFreshPin]
-      iexists o; iframe Hd Hcl
-      ipureintro; exact ⟨Or.inl rfl, he, hns, hic⟩
+      iexists o; iframe Hd
+      isplitr
+      · ipureintro; exact ⟨Or.inl rfl, he, hns, hic⟩
+      icases Hcl with (%hn | #Hcl)
+      · ileft; ipureintro; exact hn
+      · iright; ileft; iexact Hcl
     · iintro %hne
       ileft
       cases o with
@@ -330,7 +334,7 @@ theorem walRestAtN_view (a : WalA GF) (i : Nat) (w : WalAbs) :
         iexists some d; iframe Hd
         isplitr
         · ipureintro; exact ⟨Or.inr ⟨md, d, rfl, rfl, hd.2⟩, he, fun d' h' => by cases h'; exact hd.1, fun _ => by simp⟩
-        iright; iexact Hcl
+        iright; ileft; iexact Hcl
       · iintro %hne
         ileft
         iapply walRestNC_made_intro a i md 0 rfl d ⟨hd.1, hd.2, walNamed_of_notEFO hne hd.1⟩
@@ -881,14 +885,19 @@ theorem walPhC_clean (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) 
     rcases Hs with _ | ⟨t, _ | ⟨t2, Hs⟩⟩
     · simp only [walPhC, walFreshPin]
       iintro ⟨%o, Hd, %ho, #Hcl⟩
-      icases Hcl with (%hn | #Hcl)
+      icases Hcl with (%hn | #Hcl | %ht)
       · exact absurd hn (ho.2.2.2 h1)
+      rotate_left
+      · exfalso
+        obtain ⟨hic, -⟩ := ht
+        subst hic
+        exact absurd h1 (by decide)
       isplitl [Hd]
       · iexists o
         iframe Hd
         isplitr
         · ipureintro; exact ho
-        iright; iexact Hcl
+        iright; ileft; iexact Hcl
       iexact Hcl
     · simp only [walPhC, walProbeC]
       rw [if_pos h1]
@@ -920,7 +929,8 @@ the store give code's unpinned witness back, the store moved to its unpinned arm
 (`walFreshPin_rest`, `walProbeC_rest`). -/
 theorem walStoreF_unpinV (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (Q w)] (tok : IProp GF) [Timeless tok]
     (γw γk γhw : GName) (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) (E : CoPset)
-    (hE : (↑walStoreN : CoPset) ⊆ E) (hfr : ∃ k : WalFresh, w.fresh? = some k) (hv : v.2.1.length ≤ 1) :
+    (hE : (↑walStoreN : CoPset) ⊆ E) (hfr : ∃ k : WalFresh, w.fresh? = some k) (hv : v.2.1.length ≤ 1)
+    (hv2 : v.2.1 = [] → v.2.2.1 = true → v.2.2.2 ≠ (W64 2, W64 0)) :
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ Q w)) tok ∗
       ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v ∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢ |={E}=>
@@ -946,7 +956,7 @@ theorem walStoreF_unpinV (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeles
     simp [walUnpinV] at hv
   · icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
     subst he
-    ihave Hc := walFreshPin_rest a i' b ic' w $$ Hc
+    ihave Hc := walFreshPin_rest a i' b ic' w (fun hb => hv2 rfl hb) $$ Hc
     ihave Hk3 := (ghostVar_split_half γk (1 : Qp).half _).2 $$ [Hk4 Hk]
     · isplitl [Hk4]
       · iexact Hk4

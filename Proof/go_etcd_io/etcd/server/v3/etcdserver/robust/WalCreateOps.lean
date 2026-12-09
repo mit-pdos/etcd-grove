@@ -54,7 +54,7 @@ theorem walFreshPin_true (a : WalA GF) (i : Nat) (ic : w64 × w64) (w : WalAbs) 
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗
         ⌜walCheckedW w o ∧ wal.ExistFalseOk o ∧ (∀ d, o = some d → walNoSaveD d) ∧ (ic.1 = W64 1 → o ≠ none)⌝ ∗
-        (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i))) := by
+        (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i ∨ ⌜walWinTag ic w o⌝))) := by
   unfold walFreshPin; exact .rfl
 
 theorem walFreshPin_false (a : WalA GF) (i : Nat) (ic : w64 × w64) (w : WalAbs) :
