@@ -250,12 +250,13 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
 /-- (B4 S14, 2026-12-04; `notes/etcd-crash-b4.md` S13's wiring) **The `db` row of the data row**: before the backend's
 move (`e = false`), once the snapshot directory `js` is made (`ms`'s claim `hs`), the file `db`'s state in the
 crash-aware form (`dbKeepF js hs n blank`, `DbKeep.lean`); nothing otherwise (from the move on, the backend's keep
-`Kb` holds it). (hNS H7, N4 T4 rev. 2, 2026-12-08) Or, at `blank = false`, the first start's opened `db` between the
+`Kb` holds it), with its durability condition (`dbDurOk`; hNS H7, N3 rev. 5, coordinator-E #84 7505383888: the
+`dbKeepF` arm only, h7-n4-specs). (hNS H7, N4 T4 rev. 2, 2026-12-08) Or, at `blank = false`, the first start's opened `db` between the
 crash-mode open's commit point and the `e` flip (`dbOpenF`, at the key's `γc`, `γo`). -/
 def dataDbRow (e : Bool) (ms : DataSub) (n : Nat) (blank : Bool) (γc γo : GName) : IProp GF :=
   match e, ms with
   | false, some (_, _, some (js, hs)) =>
-      iprop(dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank ∨
+      iprop((⌜dbDurOk js hs n blank⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank) ∨
         (⌜blank = false⌝ ∗ dbOpenF js hs n γc γo))
   | _, _ => iprop(True)
 

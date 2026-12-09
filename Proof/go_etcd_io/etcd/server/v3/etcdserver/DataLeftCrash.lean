@@ -564,7 +564,9 @@ theorem dataLeft0_crashG (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
   iframe Ht2
   iright; iexists js, namesOf V' js (.except [])
   isplitr [Ht3 Hjs Hdbl]
-  · ipureintro; exact ⟨hsnapC, namesOf_nil_settled V' hV2 js _⟩
+  · ipureintro
+    refine ⟨hsnapC, namesOf_nil_settled V' hV2 js _, ?_⟩
+    simp [Fs.namesOf, hV2]
   iframe Hjs
   unfold snapLeft0
   isplitr [Ht3 Hdbl]
@@ -601,9 +603,10 @@ theorem dbStep_false (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q st s
     ileft; ipureintro; rw [eS]; exact hdn
   have hent : V'.now.entry js go!"db" = some (.file i) := by rw [eS]; exact hdi
   have hdbe : dataDbRow (hG := ⟨G, L⟩) false (some (jm, hm, some (js, hs))) n blank γc γo ⊢
-      dbKeepF (G := G) (L := L) js hs n blank ∨ (⌜blank = false⌝ ∗ dbOpenF (hG := ⟨G, L⟩) js hs n γc γo) := by
+      (⌜dbDurOk js hs n blank⌝ ∗ dbKeepF (G := G) (L := L) js hs n blank) ∨
+        (⌜blank = false⌝ ∗ dbOpenF (hG := ⟨G, L⟩) js hs n γc γo) := by
     unfold dataDbRow; exact .rfl
-  icases hdbe $$ Hdb with (Hdb | ⟨%hb, Hdb⟩)
+  icases hdbe $$ Hdb with (⟨-, Hdb⟩ | ⟨%hb, Hdb⟩)
   · icases dbKeepF_crash Q L L' (Dt ++ D) true V' js hs n blank K i hK hent hdi (fun hm' => hnot i hm' hent)
       $$ Hr Hdb with ⟨Hdbl, Hr⟩
     imodintro
