@@ -841,3 +841,12 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
   helper's report (arm (i) of `compSrvCrash.law` names no handle, arm (iii) is not refutable for a born member, no law
   gives `P.walA` at the next generation). The two allowed named sorries (`walRepR_born_crash`, `walRepR_closed_crash`)
   are not introduced yet.
+- **`dataBodyCrashAt` reshaped (n2os with H7-crashbody, 2026-12-09).** The crash handler cannot give both `Js`'s whole
+  claims on `jd`/`jm` and `dataSnapNew`'s `snapDirOwnRaw`, whose path owns `jd`'s `.only [member]` and `jm`'s
+  `.only [snap]` (`NamesCoh.disj`). Now `dataSnapNew`'s directory arm is the directory's whole claim and `dataSnapOwnJ`
+  (`osInv`, the whole call permission at `callKey c.R sd`), with two new pure premises (`snapDirOf c.dd = joinPath c.dd
+  [member, snap]`, `PathFits` of the snapshot files); `dataSnapOpen` splits the path's claims out of `Js`, makes them
+  durable (`osNames_fresh_dur`, the halves the path at `½`) and calls `snapDir_split` for the slots, `db`'s claim and
+  `snapDirOwnRaw`. The fresh idle's `member/snap`-kept arm holds `jd` at `.except [member]`, `jm` at `.except [snap]` and the
+  durable spine (the claims moved into `dataIdleFresh`/`dataMemberIdle`'s arms); `dataBirthCrash` takes the spine from
+  there. `dataBody_crash` stays proved. Witness: H7-crashbody's lemmas 2 and 4 (from a born member's keep), pending.

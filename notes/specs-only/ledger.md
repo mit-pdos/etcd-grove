@@ -28771,4 +28771,12 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   store's closed backend and `run true`, so the restart open (crash-mode open's record to commit invariant, `bkOpenRow`)
   and the `.recover` rename (`bkRenRow`) could not be specs over `isDataStore`. Change: `DataPh.ropen`, `DataPh.ren j`,
   their bodies and crash cases (`dataBody_crash_ropen`/`_ren`).
+- **dataBodyCrashAt's premises unsatisfiable together** (found by H7-crashbody). Defect: `Js`'s whole claims on `jd`,
+  `jm` and `dataSnapNew`'s `snapDirOwnRaw` (its `osPathS` owns `jd`'s `.only [member]`, `jm`'s `.only [snap]`) cannot both
+  be given (`NamesCoh.disj`); the fresh idle's kept arm had the same clash (whole `jd` with the snapshot invariant).
+  Change: `dataSnapNew` takes the directory's whole claim and `dataSnapOwnJ`; premises `snapDirOf = joinPath dd
+  [member, snap]`, `PathFits`; `dataSnapOpen` builds the path, slots and `snapDirOwnRaw` inside; the fresh idle's kept arm
+  at `.except [member]`/`.except [snap]` with the durable spine. Chosen over making the caller split the path (option (a)):
+  the durable spine needs the whole claims at `namesOf V'` (`osNames_fresh_dur`), and the slots need the path
+  (`snapDir_split`).
 - **Decision:** prototype on the scaffold branch for #92 M4 (lead, 2026-12-09).

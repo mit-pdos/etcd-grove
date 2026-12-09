@@ -1065,27 +1065,34 @@ def dataSnapDbIdle (L : GooseLocalGS GF) (hs : NamesH) (blank : Bool) (o : Optio
       ((⌜o.getD ∅ = ∅⌝ ∗ bbolt.fileInitC (hG := ⟨G, atCtxD L⟩) i) ∨
         dataDbLeftAt (atCtxD L) i blank (o.getD ∅)))
 
-/-- **The member directory's leftovers at the abstract `db` `o`** (`memberLeft0`, route (A)): on the snapshot
-directory only the name `db` claimed (its other names are the snapshot directory's invariant's, `snapDirKeep`, kept
-across the crash). -/
-def dataMemberIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (hm : NamesH) (blank : Bool)
-    (o : Option backend.Data) : IProp GF :=
+/-- **The member directory at rest for a fresh member** (`dataIdleFresh`'s `member` arm): the probe, and `member/snap`
+absent, with the whole claims on the data and member directories (`jd` at `h`, `jm` at `hm`), or present at `js`: the
+two directories' claims but on the path (`.except [member]`, `.except [snap]`: the path's claims are the snapshot
+directory's invariant's, the reshape of 2026-12-09), the path durable, the claim on `db` and the snapshot directory's
+invariant. -/
+def dataMemberIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (jd : Ino) (h : NamesH) (jm : Ino)
+    (hm : NamesH) (blank : Bool) (o : Option backend.Data) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(⌜namesIn hm [go!".touch", go!"snap"]⌝ ∗ touchLeft hm ∗
-    (⌜hm.cur !! go!"snap" = none ∧ blank = false ∧ o.getD ∅ = ∅⌝ ∨
+    ((osNames (L := atCtxD L) jd (.except []) (DFrac.own 1) h ∗ osNames (L := atCtxD L) jm (.except []) (DFrac.own 1) hm ∗
+      ⌜hm.cur !! go!"snap" = none ∧ blank = false ∧ o.getD ∅ = ∅⌝) ∨
      ∃ (js : Ino) (hs : NamesH), ⌜hm.cur !! go!"snap" = some (.dir js) ∧ namesSettled js hs⌝ ∗
+       (∃ hd' hm' : NamesH, osNames (L := atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd' ∗
+         osNames (L := atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm') ∗
+       osSpineDur jd [go!"member", go!"snap"] js ∗
        osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ dataSnapDbIdle L hs blank o ∗
        snapDirKeep (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC))
 
 /-- **The data directory at rest for a fresh member** (the next generation's first-start input, `dataLeft0` at the
-whole claim on the data directory `jd`, route (A)), at the abstract `db` `o`. -/
+whole claim on the data directory `jd`, route (A)), at the abstract `db` `o`; the claims in the arms (`dataMemberIdle`). -/
 def dataIdleFresh (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (o : Option backend.Data) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (jd : Ino) (h : NamesH) (blank : Bool), ⌜(c.dd, jd) ∈ c.R ∧ namesSettled jd h⌝ ∗
-    osNames (L := atCtxD L) jd (.except []) (DFrac.own 1) h ∗ ⌜namesIn h [go!".touch", go!"member"]⌝ ∗ touchLeft h ∗
-    (⌜h.cur !! go!"member" = none ∧ blank = false ∧ o.getD ∅ = ∅⌝ ∨
+    ⌜namesIn h [go!".touch", go!"member"]⌝ ∗ touchLeft h ∗
+    ((osNames (L := atCtxD L) jd (.except []) (DFrac.own 1) h ∗
+      ⌜h.cur !! go!"member" = none ∧ blank = false ∧ o.getD ∅ = ∅⌝) ∨
      ∃ (jm : Ino) (hm : NamesH), ⌜h.cur !! go!"member" = some (.dir jm) ∧ namesSettled jm hm⌝ ∗
-       osNames (L := atCtxD L) jm (.except []) (DFrac.own 1) hm ∗ dataMemberIdle L c cl hm blank o))
+       dataMemberIdle L c cl jd h jm hm blank o))
 
 /-- **The backend file left by a born member's crash**: settled (`fileHoldsMDurS`, a closed file's crash,
 `fileHoldsMDurS_crash`), or what bbolt's crash leaves of an open one (`fileHoldsMDurCI`, `backend.dbCrash`: settled, or
@@ -1122,17 +1129,23 @@ def dataCarry (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (born : Bool) (
     (∃ x : Nat, monoNatAuthOwn c.γix 1 x ∗ ⌜∀ D, d'.db = some D → x ≤ cl.idx D⌝) ∗
     dataSnapsC c d')
 
+/-- (reshape, 2026-12-09) **The new generation's file-system rights for the snapshot directory**: the file system's
+invariant and the whole call permission at its path's key. -/
+def dataSnapOwnJ (L' : GooseLocalGS GF) (c : DataN) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
+  iprop(osInv (L := atCtxD L') ∗ osCallPerm (L := atCtxD L') (callKey c.R (config.snapDirOf c.dd)) 1)
+
 /-- **The new generation's claims on the snapshot directory** (M2, the lead's interface call, 2026-12-09: inputs of the
 component's crash law from the crash handler): when the crashed tree resolves the snapshot directory to `J`, the
-snapshot directory's invariant's claims (`snapDirOwnRaw`, the names but `snapDirNames`; a `snapSlot` per index) and the
-component's claim on the name `db`, each whole at the crashed history. -/
+directory's whole claim at the crashed history and the rights `dataSnapOwnJ`. (Reshape, 2026-12-09, with the crashbody
+helper: until then the snapshot directory's invariant's claims, `snapDirOwnRaw` with its path, the slots and the claim on
+`db`; the path's claims are `Js`'s, which no caller can give twice (`NamesCoh.disj`): the body's crash law splits them
+out, `dataSnapOpen`.) -/
 def dataSnapNew (L' : GooseLocalGS GF) (c : DataN) (V' : Hist) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
   iprop(⌜∀ J, lookupH c.R V' (config.snapDirOf c.dd) ≠ some (.dir J)⌝ ∨
-    ∃ J, ⌜lookupH c.R V' (config.snapDirOf c.dd) = some (.dir J)⌝ ∗
-      snap.snapDirOwnRaw (config.snapDirOf c.dd) J V' ∗
-      ([∗list] i ∈ snap.allW64, snapCrash.snapSlot (config.snapDirOf c.dd) J V' i) ∗
-      osNames (L := atCtxD L') J (.only [go!"db"]) (DFrac.own 1) (namesOf V' J (.only [go!"db"])))
+    ∃ J, ⌜lookupH c.R V' (config.snapDirOf c.dd) = some (.dir J)⌝ ∗ dataSnapOwnJ L' c ∗
+      osNames (L := atCtxD L') J (.except []) (DFrac.own 1) (namesOf V' J (.except [])))
 
 /-- **The body's crash law at the sub-state `ph`** (the statement `dataBody_crash` collects, `DataCrash.lean`): a crash
 of the generation `L` leaves, at the next `L'`, the data directory at rest at some crash outcome `d'` of `d`
@@ -1151,6 +1164,8 @@ abbrev dataBodyCrashAt (ph : DataPh) : Prop :=
     (∀ jd, (c.dd, jd) ∈ c.R → jd ∈ Js ∧ ∀ jm, V'.now.entry jd go!"member" = some (.dir jm) → jm ∈ Js) →
     (∀ jd jm J, (c.dd, jd) ∈ c.R → V'.now.entry jd go!"member" = some (.dir jm) →
       V'.now.entry jm go!"snap" = some (.dir J) → lookupH c.R V' (config.snapDirOf c.dd) = some (.dir J)) →
+    config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"] →
+    (∀ i, PathFits (snap.snapDBPath (config.snapDirOf c.dd) i)) →
     (∀ jd, (c.dd, jd) ∈ c.R → ∀ i ∈ D, ∀ j b, WalFs.TDesc V'.now jd j → V'.now.entry j b ≠ some (.file i)) →
     ⊢ crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) D tt V' -∗
       crashed (hC := (atCtxD L).goose_crashGS) -∗ osSharedInv (L := atCtxD L') c.R -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗
