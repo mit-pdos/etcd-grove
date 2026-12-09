@@ -1069,3 +1069,22 @@ half of the claim and the store's update `dataOpenUpd`: `srvOpen0Lent`'s code si
 - `dataPostRun`: `dataPostRun_of` once `dataKeptK` carries D9's `PhW g .ropen` and the backend file's shot.
 - `dataKBStep.law` (stated, unused): superseded by D10's step law.
 
+### M4 Bt-DATA's requests D8-D10 (n2os, 2026-12-09; proving-2's "D7-D9", branch `robust-m4-bt-data2` `538e34ea06`)
+
+- **D8, code's share of `db`'s name.** The body's `dataDbName J i0` (`move`, `run o`, `ropen`) and `dataRenName`
+  (`ren j`) hold half the claim (`srvRowShare`) with the crash promise; the other half is code's, `nameAtFQJ
+  (backendPathOf c.dd) srvRowShare i0 J`, the input of `fileutil.Exist`, `newFileM`, `bkRecParts`' `bPathQ` and
+  `fileAtID`. At rest the idle holds the whole claim with its entry (`dataDbNameW`) and the snapshot directory's call
+  share (`dataSnapCall`: `osInv`, a share of `osCallPerm` at `callKey c.R (snapDirOf c.dd)`, `RootsOk`, `PathFits`,
+  the path `dd/member/snap`), which `dataSnapOpen` splits off the crash handler's whole permission (half; the other half
+  to the snapshot directory's invariant). `dataBoot_born` exports code's half: `∃ J i0, onFs (nameAtFQJ (backendPathOf
+  c.dd) srvRowShare i0 J)` (`dataDbName_share`; the path from the durable spine, `osSpineDur_spine`). The tie of this
+  `(J, i0)` to the body's is D9's view. Ledger "D8".
+- **D9, a visible view.** `DataG.γv`, the store's view `DataView := DataPh × Ino × Ino` in halves (`dataView g v`,
+  `ghostVar ½`; `dataView_agree`, `dataView_update`). The body's half is in every arm: `dataDbFirst` (`(first, _, _)`),
+  `dataDbOpened` (`(opened, _, i0)`), and beside the name's half in `dataDbNameV g ph J i0` (`moved`, `run o`, `ropen`:
+  `(ph, J, i0)`) and `dataRenNameV g j J i0 is` (`ren j`: `(ren j, J, is)`, the renamed inode). `dataBoot_born` gives
+  the client `dataView g (run false, J, i0)` with code's `nameAtFQJ … i0 J` at the same `(J, i0)`; a client step opens
+  the store, agrees with the body's half (arm and `(J, i0)`), and moves both halves with the body
+  (`dataRunOpen_split`'s continuation takes the body's half at `(run true, J, i0)`). `γk` left `run o`/`ropen` (D5's
+  pin at `some i0` was unmeetable after a recovery rename). Ledger "D9".
