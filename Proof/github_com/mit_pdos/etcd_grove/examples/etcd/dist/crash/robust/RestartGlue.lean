@@ -64,7 +64,10 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
 
 /-- **(4)'s image arm from `NewServer.specCaseComp`** (M4-C2): `newServerR.law` at `compPK`, over `hSC`
-(`specCaseComp` at `compK`, the restart's case), `hBt` (`bootRestartK.law`) and A's deployment facts. -/
+(`specCaseComp` at `compK`, the restart's case), `hBt` (`bootRestartK.law`) and A's deployment facts.
+Kernel note, for the next editor: split the heap context `L` into its fields before `imod lessorSlot_allocR` (as
+`member_crash_boot` does). With `L` a variable at `hG := ⟨G, atCtx L⟩`, the kernel's check of that update's term ran
+out of memory (342 GB on the VM, bisected); split, the file checks in about 2 seconds. -/
 theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deployment) (boot : List LogEntry)
     (i : Nat) (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
