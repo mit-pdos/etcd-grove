@@ -110,6 +110,27 @@ theorem wTxn_size (k v : GoString) (hk : k.length ≤ 2 ^ 20) (hv : v.length ≤
   · intro o ho; simp [wTxn, txnWireOf] at ho
   · simp [TxnModel.nodes, wTxn, txnWireOf, opWire, TxnOp.nodes]
 
+/-- **The writer's guard** (`CreateRevision(k/own) = 0`): when it holds, `k/own` is absent or uncreated (R2's
+ownership branches have it created). -/
+theorem wTxn_guard (σ : KVState) (k v : GoString) (h : txn.txnOk σ.kvs (txnWireOf (wTxn k v)) = true) :
+    ∀ kv, kvAt σ (k ++ go!"/own") = some kv → kv.createRev = W64 0 := by
+  intro kv hkv
+  rw [wTxn_wire] at h
+  unfold kvAt at hkv
+  have hm : kv ∈ σ.kvs.filter (fun w => inRange (k ++ go!"/own") [] w.key) :=
+    List.mem_filter.2 ⟨mvcc.findKey_mem hkv, by simp [inRange, mvcc.findKey_key hkv]⟩
+  have hne : σ.kvs.filter (fun w => inRange (k ++ go!"/own") [] w.key) ≠ [] := List.ne_nil_of_mem hm
+  simp only [txn.txnOk, wTxn, List.all_cons, List.all_nil, Bool.and_true, cmpHolds, compareM, cmpKeyM] at h
+  rw [if_neg hne, List.all_eq_true] at h
+  have h1 := h kv hm
+  simp only [cmpKv, CmpOp.holds, int64Cmp, cmpSign] at h1
+  by_cases hb : kv.createRev = W64 0
+  · exact hb
+  · exfalso
+    by_cases ha : sint.Z kv.createRev < sint.Z (W64 0)
+    · rw [decide_eq_true ha] at h1; simp at h1
+    · rw [decide_eq_false ha, decide_eq_false hb] at h1; simp at h1
+
 theorem ltRegKeys_length {k : GoString} (h : k ∈ ltRegKeys) : k.length ≤ 70 := by
   unfold ltRegKeys ltKeys at h
   obtain ⟨n, -, rfl⟩ := List.mem_map.1 h
@@ -352,7 +373,7 @@ theorem WriterOp.wp_proof (γ : LtNames)
     have hk0' : i.Kind' ≠ W64 0 := by rw [hk1]; decide
     simp only [ltIsWrite, hk0', decide_false, Bool.not_false, ↓reduceIte]
     ihave Hau := ltNode_putAu γ γn Γ i hk1 hin (txnWireOf (wTxn i.Key' i.Val')) (by rw [wTxn_wire]; rfl)
-      (by rw [wTxn_wire]; rfl) Φ $$ Hinv Hupd
+      (by rw [wTxn_wire]; rfl) (fun σ h => wTxn_guard σ i.Key' i.Val' h) Φ $$ Hinv Hupd
     wp_apply (wp_ctx hAs) as %pctx %pcd %pcancel ⟨#Hpcancel, #Hpctx, #Hpce⟩
     (try wp_auto)
     wp_apply (wp_OpPut i.Key' i.Val' slice.nil []) as %op1 #Hop1

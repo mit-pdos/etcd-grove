@@ -109,6 +109,34 @@ theorem ltTie_put1 {σ : KVState} {st : Base} (h : ltTie σ st) (t : TxnModel) (
   · simpa using h
   · simpa using ltTie_commit_put h k v hv
 
+/-- **R2 across a writer's guarded Put that applied** (`CreateRevision(k/own) = 0`): no ownership branch is of `k`
+(its `k/own` is created), and the others keep theirs (the put changes the register key `k` only). -/
+theorem ownAt_put1 {σ : KVState} {st : Base} (t : TxnModel) (k v : GoString)
+    (ht : t.thenOps = [.put k v (W64 0)]) (he : t.elseOps = []) (hk : k ∈ ltRegKeys)
+    (hok : txn.txnOk σ.kvs t = true)
+    (hg : ∀ kv, kvAt σ (k ++ go!"/own") = some kv → kv.createRev = W64 0)
+    {L : w64} {k' v' : GoString} (h : ownAt σ st L k' v') :
+    ownAt (kvOpStep (.txn t) σ) (setB st k v) L k' v' := by
+  rw [kvOpStep_put1 σ t k v ht he]
+  simp only [hok, ↓reduceIte]
+  obtain ⟨hl, ⟨kv, hkv, hkl, hc⟩, hs⟩ := h
+  by_cases hkk : k' = k
+  · subst hkk; exact absurd (hg kv hkv) hc
+  · refine ⟨by rw [KVState.commit_leases]; exact hl, ⟨kv, ?_, hkl, hc⟩, by rw [setB_ne _ _ hkk]; exact hs⟩
+    have hne : k ≠ k' ++ go!"/own" := fun e => own_notMem_ltRegKeys k' (e ▸ hk)
+    unfold kvAt at hkv ⊢
+    rw [findKey_commit]
+    simp only [mvcc.applyChanges, List.foldl_cons, List.foldl_nil, mvcc.applyChange]
+    rw [mvcc.findKey_putKv_other σ.kvs_sorted _ (k' ++ go!"/own") k v _ hne]
+    exact hkv
+
+/-- R2 across that Put when its guard failed: nothing changed. -/
+theorem ownAt_put1_false {σ : KVState} {st : Base} (t : TxnModel) (k v : GoString)
+    (ht : t.thenOps = [.put k v (W64 0)]) (he : t.elseOps = []) (hok : txn.txnOk σ.kvs t = false)
+    {L : w64} {k' v' : GoString} (h : ownAt σ st L k' v') : ownAt (kvOpStep (.txn t) σ) st L k' v' := by
+  rw [kvOpStep_put1 σ t k v ht he]
+  simpa [hok] using h
+
 /-- `baseOf` of a write appended is the base set. -/
 theorem baseOf_snoc (w : List (GoString × GoString)) (k v : GoString) :
     baseOf (w ++ [(k, v)]) = setB (baseOf w) k v := by
@@ -161,6 +189,8 @@ theorem ltBase_put (E : CoPset) (γ : LtNames) (st : Base) (k v : GoString) :
 /-- **The guarded Put's update** (see the file header). -/
 theorem ltNode_putAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : Input) (hk1 : i.Kind' = W64 1)
     (hin : ltInOk i) (t : TxnModel) (ht : t.thenOps = [.put i.Key' i.Val' (W64 0)]) (he : t.elseOps = [])
+    (hg : ∀ σ : KVState, txn.txnOk σ.kvs t = true →
+      ∀ kv, kvAt σ (i.Key' ++ go!"/own") = some kv → kv.createRev = W64 0)
     (Φ : Output → IProp GF) :
     inv ltNodeN (ltNodeBody (GF := GF) γ γn Γ) ⊢ ltLin γ ltEop i Φ -∗
       AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
@@ -173,7 +203,7 @@ theorem ltNode_putAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : Inp
   unfold atomic_acc
   iinv Hinv with >Hi Hclose
   iunfold ltNodeBody at Hi
-  icases Hi with ⟨%σ, %st, Hσ, Hb, %Ht⟩
+  icases Hi with ⟨%σ, %st, Hσ, Hb, %Ht, Ho⟩
   ihave HL := aupd_aacc $$ HL
   unfold atomic_acc
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at HL
@@ -190,11 +220,11 @@ theorem ltNode_putAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : Inp
     iintro Hσ
     icases HL with ⟨HL, -⟩
     imod HL $$ Hb0 with HL
-    imod Hclose $$ [Hσ Hb] with -
+    imod Hclose $$ [Hσ Hb Ho] with -
     · inext
       unfold ltNodeBody
       iexists σ, st0
-      iframe Hσ Hb
+      iframe Hσ Hb Ho
       ipureintro; exact Ht
     imodintro
     iexact HL
@@ -206,13 +236,16 @@ theorem ltNode_putAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : Inp
       · iframe Hb0
         ipureintro
         simpa using baseStep_put st0 i hk1 false
-      imod Hclose $$ [Hσ Hb] with -
+      imod Hclose $$ [Hσ Hb Ho] with -
       · inext
         unfold ltNodeBody
         iexists kvOpStep (.txn t) σ, st0
         iframe Hσ Hb
-        ipureintro
-        simpa [hok] using ltTie_put1 Ht t i.Key' i.Val' ht he hin.2
+        isplitr
+        · ipureintro
+          simpa [hok] using ltTie_put1 Ht t i.Key' i.Val' ht he hin.2
+        · iapply ltOwn_mono γn Γ σ _ st0 st0
+            (fun L k v h => ownAt_put1_false t i.Key' i.Val' ht he hok h) $$ Ho
       imodintro
       iexact HΦ
     · imod ltBase_put (GF := GF) ∅ γ st0 i.Key' i.Val' $$ [Hb Hb0] with ⟨Hb, Hb0⟩
@@ -221,13 +254,16 @@ theorem ltNode_putAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : Inp
       · iframe Hb0
         ipureintro
         simpa using baseStep_put st0 i hk1 true
-      imod Hclose $$ [Hσ Hb] with -
+      imod Hclose $$ [Hσ Hb Ho] with -
       · inext
         unfold ltNodeBody
         iexists kvOpStep (.txn t) σ, setB st0 i.Key' i.Val'
         iframe Hσ Hb
-        ipureintro
-        simpa [hok] using ltTie_put1 Ht t i.Key' i.Val' ht he hin.2
+        isplitr
+        · ipureintro
+          simpa [hok] using ltTie_put1 Ht t i.Key' i.Val' ht he hin.2
+        · iapply ltOwn_mono γn Γ σ _ st0 _
+            (fun L k v h => ownAt_put1 t i.Key' i.Val' ht he hin.1 hok (hg σ hok) h) $$ Ho
       imodintro
       iexact HΦ
 
@@ -247,7 +283,7 @@ theorem ltNode_readAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : In
   unfold atomic_acc
   iinv Hinv with >Hi Hclose
   iunfold ltNodeBody at Hi
-  icases Hi with ⟨%σ, %st, Hσ, Hb, %Ht⟩
+  icases Hi with ⟨%σ, %st, Hσ, Hb, %Ht, Ho⟩
   ihave HL' := aupd_aacc $$ HL
   unfold atomic_acc
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at HL'
@@ -263,11 +299,11 @@ theorem ltNode_readAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : In
   · iintro Hσ
     icases HL' with ⟨HL', -⟩
     imod HL' $$ Hb0 with -
-    imod Hclose $$ [Hσ Hb] with -
+    imod Hclose $$ [Hσ Hb Ho] with -
     · inext
       unfold ltNodeBody
       iexists σ, st0
-      iframe Hσ Hb
+      iframe Hσ Hb Ho
       ipureintro; exact Ht
     imodintro
     itrivial
@@ -284,11 +320,11 @@ theorem ltNode_readAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : In
       ileft
       rw [← hv]
       iexact HΦ
-    imod Hclose $$ [Hσ Hb] with -
+    imod Hclose $$ [Hσ Hb Ho] with -
     · inext
       unfold ltNodeBody
       iexists σ, st0
-      iframe Hσ Hb
+      iframe Hσ Hb Ho
       ipureintro; exact Ht
     imodintro
     imodintro
@@ -322,7 +358,7 @@ theorem ltNode_fireKeep (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : 
   iintro #Hinv HL
   iinv Hinv with >Hi Hclose
   iunfold ltNodeBody at Hi
-  icases Hi with ⟨%σ, %st, Hσ, Hb, %Ht⟩
+  icases Hi with ⟨%σ, %st, Hσ, Hb, %Ht, Ho⟩
   imod (fupd_mask_subseteq hsub) with Hback
   ihave HL := aupd_aacc $$ HL
   unfold atomic_acc
@@ -336,11 +372,11 @@ theorem ltNode_fireKeep (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : 
   · iframe Hb0
     ipureintro; exact hb st0
   imod Hback with -
-  imod Hclose $$ [Hσ Hb] with -
+  imod Hclose $$ [Hσ Hb Ho] with -
   · inext
     unfold ltNodeBody
     iexists σ, st0
-    iframe Hσ Hb
+    iframe Hσ Hb Ho
     ipureintro; exact Ht
   imodintro
   iexact HΦ

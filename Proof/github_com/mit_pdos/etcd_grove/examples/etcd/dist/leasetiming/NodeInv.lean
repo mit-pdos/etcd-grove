@@ -16,8 +16,13 @@ invariant of the nodes, beside the clients' KV half:
   `NoLease` (`0`: a revocation of `0` would delete the register keys; grants never add it, `leaseGrantOk`). The KV
   steps that keep it are `TieLemmas.lean`'s.
 - `ltNodeBody γ γn Γ`: the clients' KV half `etcdKV Γ.kv σ` (whole: no other workload of a T deployment writes the KV;
-  as `kvHalfInv`'s), the base's other half `ltBase γ st`, `ltTie σ st`. `γn` names the node side's own ghost state (the
-  ownership of cached entries, R2: not yet; `LtNodeNames` is to grow, the share's statement does not change).
+  as `kvHalfInv`'s), the base's other half `ltBase γ st`, `ltTie σ st`, and R2, `ltOwn γn Γ σ st` (session 7,
+  2026-12-09; `notes/lease-timing-scw-proof.md`, Phase 5): the claimed leases' map `γn.o : w64 → Option (k, v)`, its
+  authority here; per claimed `L` its `grantedOnce Γ L` (`grantPromise.law`'s, kept forever, so `L` is claimed at most
+  once), and per owned entry `L ↦ some (k, v)` its ownership branch `ownAt σ st L k v` (`L` live, `k/own` created with
+  lease `L`, the base's `k` is `v`) or `L`'s expiry evidence `expiryEvK Γ.kv L`. The owner cache holds the element.
+  `ltOwn_mono`, `ltOwn_expire`: R2 across a step that keeps every ownership branch, and across `L`'s revocation told the
+  evidence.
 - `ltNodeShare γ Γ`: `∃ γn, inv ltNodeN (ltNodeBody γ γn Γ)`, persistent: the node's share's part `N Γ`
   (`ltNodePre`), what `CacheOp`/`WriterOp` fire the slot update from.
 - `ltNodeShare_alloc`: class T's start allocates it from the start's KV half at the boot state (no key) and the base
@@ -30,6 +35,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.LtInv
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DistViewDef
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseValidUntil
 
 @[expose] public section
 
@@ -91,6 +97,11 @@ def ltTie (σ : KVState) (st : Base) : Prop :=
   W64 0 ∉ σ.leases.ids ∧ ∀ k ∈ ltRegKeys, st k = ((kvAt σ k).map EtcdKv.value).getD [] ∧
     (∀ kv, kvAt σ k = some kv → kv.lease = W64 0) ∧ (st k).length ≤ 256
 
+/-- **An entry's ownership branch** (R2): lease `L` is live, the ownership key `k/own` carries it (created, so the
+writers' guard `CreateRevision(k/own) = 0` fails), and the base's value of `k` is the cached `v`. -/
+def ownAt (σ : KVState) (st : Base) (L : w64) (k v : GoString) : Prop :=
+  L ∈ σ.leases.ids ∧ (∃ kv, kvAt σ (k ++ go!"/own") = some kv ∧ kv.lease = L ∧ kv.createRev ≠ W64 0) ∧ st k = v
+
 /-- At an empty store with no lease, the empty base is tied. -/
 theorem ltTie_empty (σ : KVState) (h : σ.kvs = []) (hl : σ.leases = []) : ltTie σ (baseOf []) := by
   refine ⟨by simp [hl, LeaseTable.ids], fun k _ => ?_⟩
@@ -100,9 +111,12 @@ end pure
 
 /-! ## The invariant -/
 
-/-- The node side's ghost names (see the file header: to grow with R2). -/
+/-- The node side's ghost names: `o`, the claimed leases' map (R2). -/
 structure LtNodeNames where
   o : GName
+
+/-- R2's map: a claimed lease id to its owned entry `(k, v)` (`some`) or `none` once released. -/
+abbrev OwnMap := GMap w64 (Option (GoString × GoString))
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -113,9 +127,67 @@ include Gg
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+/-- **R2, one claimed lease** `L`: its grant-once token, kept forever (a second claim of `L` meets it), and, while the
+entry is owned (`some (k, v)`), its ownership branch or the lease's expiry evidence (every promise of `L` is past). -/
+def ltOwnEnt (Γ : DistView) (σ : KVState) (st : Base) (L : w64) (o : Option (GoString × GoString)) : IProp GF :=
+  iprop(grantedOnce Γ L ∗ match o with
+    | none => True
+    | some kv => ⌜ownAt σ st L kv.1 kv.2⌝ ∨ expiryEvK Γ.kv L)
+
+/-- **R2**: the claimed leases' map `γn.o`, its authority here, the owner cache holding the element of an owned
+entry. -/
+def ltOwn (γn : LtNodeNames) (Γ : DistView) (σ : KVState) (st : Base) : IProp GF :=
+  iprop(∃ M : OwnMap, ghostMapAuth γn.o 1 M ∗ [∗map] L ↦ o ∈ M, ltOwnEnt Γ σ st L o)
+
+omit raftAsm in
+/-- **R2 is kept by a step that keeps every ownership branch.** -/
+theorem ltOwn_mono (γn : LtNodeNames) (Γ : DistView) (σ σ' : KVState) (st st' : Base)
+    (h : ∀ L k v, ownAt σ st L k v → ownAt σ' st' L k v) :
+    ltOwn (GF := GF) γn Γ σ st ⊢ ltOwn γn Γ σ' st' := by
+  unfold ltOwn
+  iintro ⟨%M, Ha, Hm⟩
+  iexists M
+  iframe Ha
+  iapply (BigSepM.bigSepM_mono_of_forall ?_) $$ Hm
+  intro L o
+  unfold ltOwnEnt
+  iintro ⟨Hg, Ho⟩
+  iframe Hg
+  cases o with
+  | none => itrivial
+  | some kv =>
+    icases Ho with (%Ho | Ho)
+    · ileft; ipureintro; exact h L kv.1 kv.2 Ho
+    · iright; iexact Ho
+
+omit raftAsm in
+/-- **R2 across a revocation of `id` told the expiry evidence**: the entries of `id` take the evidence, the others keep
+their branch. -/
+theorem ltOwn_expire (γn : LtNodeNames) (Γ : DistView) (σ σ' : KVState) (st : Base) (id : w64)
+    (h : ∀ L k v, L ≠ id → ownAt σ st L k v → ownAt σ' st L k v) :
+    expiryEvK (GF := GF) Γ.kv id ⊢ ltOwn γn Γ σ st -∗ ltOwn γn Γ σ' st := by
+  unfold ltOwn
+  iintro #He ⟨%M, Ha, Hm⟩
+  iexists M
+  iframe Ha
+  iapply (BigSepM.bigSepM_impl) $$ Hm
+  imodintro
+  iintro %L %o %- Hent
+  unfold ltOwnEnt
+  icases Hent with ⟨Hg, Ho⟩
+  iframe Hg
+  cases o with
+  | none => itrivial
+  | some kv =>
+    by_cases hL : L = id
+    · subst hL; iright; iexact He
+    · icases Ho with (%Ho | Ho)
+      · ileft; ipureintro; exact h L kv.1 kv.2 hL Ho
+      · iright; iexact Ho
+
 /-- **The nodes' invariant's contents** (see the file header). -/
-def ltNodeBody (γ : LtNames) (_γn : LtNodeNames) (Γ : DistView) : IProp GF :=
-  iprop(∃ (σ : KVState) (st : Base), etcdKV Γ.kv σ ∗ ltBase γ st ∗ ⌜ltTie σ st⌝)
+def ltNodeBody (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) : IProp GF :=
+  iprop(∃ (σ : KVState) (st : Base), etcdKV Γ.kv σ ∗ ltBase γ st ∗ ⌜ltTie σ st⌝ ∗ ltOwn γn Γ σ st)
 
 /-- **The node's share at the view `Γ`** (persistent; see the file header). -/
 def ltNodeShare (γ : LtNames) (Γ : DistView) : IProp GF :=
@@ -132,14 +204,21 @@ theorem ltNodeShare_alloc (γ : LtNames) (Γ : DistView) (γk : KVNames) (hk : �
   subst hk
   iintro Hk Hb
   unfold ltNodeShare
-  iexists ⟨0⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Option (GoString × GoString)) with ⟨%o, Ho⟩
+  iexists ⟨o⟩
   iapply inv_alloc ltNodeN E
   inext
   unfold ltNodeBody
   iexists σ, baseOf []
   iframe Hk Hb
-  ipureintro
-  exact ltTie_empty σ hσ hl
+  isplitr
+  · ipureintro
+    exact ltTie_empty σ hσ hl
+  · unfold ltOwn
+    iexists ∅
+    iframe Ho
+    iapply (BigSepM.bigSepM_empty_intro (P := iprop(True)))
+    try itrivial
 
 end defs
 

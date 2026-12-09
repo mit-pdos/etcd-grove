@@ -164,6 +164,46 @@ theorem kvOpStep_txn_put (σ : KVState) (t : TxnModel) (k v : GoString) (l : w64
     simp [txn.srvOp]
   · left; rfl
 
+/-- **A grant keeps every ownership branch** (R2): the keys stay, the table grows. -/
+theorem ownAt_grant {σ : KVState} {st : Base} {L : w64} {k v : GoString} (h : ownAt σ st L k v) (id ttl : w64) :
+    ownAt (kvOpStep (.leaseGrant id ttl) σ) st L k v := by
+  simp only [kvOpStep]
+  split
+  · obtain ⟨hl, hk, hs⟩ := h
+    refine ⟨?_, hk, hs⟩
+    simp only [LeaseTable.ids, List.map_append, List.mem_append] at hl ⊢
+    exact Or.inl hl
+  · exact h
+
+/-- **A revocation of another lease keeps an ownership branch** (R2): `L` stays in the table, and the revocation
+deletes only the keys of the revoked lease. -/
+theorem ownAt_revoke_other {σ : KVState} {st : Base} {L : w64} {k v : GoString} (id : w64) (hL : L ≠ id)
+    (h : ownAt σ st L k v) : ownAt (kvOpStep (.leaseRevoke id) σ) st L k v := by
+  obtain ⟨hl, ⟨kv, hkv, hkl, hc⟩, hs⟩ := h
+  simp only [kvOpStep]
+  split
+  · refine ⟨?_, ⟨kv, ?_, hkl, hc⟩, hs⟩
+    · simp only [LeaseTable.ids, List.mem_map, List.mem_filter] at hl ⊢
+      obtain ⟨p, hp, hpL⟩ := hl
+      exact ⟨p, ⟨hp, by simp [hpL, hL]⟩, hpL⟩
+    · show mvcc.findKey (k ++ go!"/own") (σ.commit (revokeChanges σ.kvs id)).kvs = some kv
+      rw [findKey_commit]
+      have hm : revokeChanges σ.kvs id = ((σ.kvs.filter (fun v => v.lease = id)).map EtcdKv.key).map .del := by
+        unfold revokeChanges; rw [List.map_map]; rfl
+      rw [hm, mvcc.findKey_applyChanges_dels]
+      · exact hkv
+      · intro hin
+        obtain ⟨w, hw, hwk⟩ := List.mem_map.1 hin
+        have hw' := List.mem_filter.1 hw
+        have hf : mvcc.findKey (k ++ go!"/own") σ.kvs = some w :=
+          (mvcc.findKey_iff_sorted σ.kvs_sorted _ w).2 ⟨hw'.1, hwk⟩
+        have hwl : w.lease = id := by simpa using hw'.2
+        have : w = kv := by
+          have := hkv; unfold kvAt at this; rw [hf] at this; exact Option.some.inj this
+        subst this
+        exact hL (hkl ▸ hwl)
+  · exact ⟨hl, ⟨kv, hkv, hkl, hc⟩, hs⟩
+
 /-- A one-digit decimal: `FormatInt(n, 10)` of `n < 10` is its digit. -/
 theorem fmtInt_digit (n : Nat) (hn : n < 10) : fmtInt (W64 (n : Int)) (W64 10) = [W8 (48 + (n : Int))] := by
   unfold fmtInt
