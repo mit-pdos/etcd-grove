@@ -315,10 +315,20 @@ H7-restcrash): the WAL area's crash token and its exclusive rows in a first star
 named, blank unnamed): `wal.bootResLeftKA`'s WAL half with the token, as the slot's twin holds it
 (`MemberSlotAlloc.lean:230`; the data side is `dataIdle`'s, so `dataAreaLeftK` stays out). What a crash of a fresh
 member leaves (`memberWal_crashLeft`, at `I_comp_crash`'s and `I_comp_restCrash`'s fresh cases), and what P-C6's
-`.fresh` boot at a crash-made disk takes. -/
+`.fresh` boot at a crash-made disk takes. With them, as `compFirstRows`, the data directory `dd`'s path claim and call
+permission (the H7 lead's ruling 2026-12-09, so that `dataBootF` has one form for both disks): after a crash, `dd` a
+root, the claim from the new generation's shared mode (`Fs.osPathS_root`) and the permission from `memberWal_crashLeft`'s
+call permissions of every root but the area's. ((α), coordinator-approved 2026-12-09, ledger "compLeftRows' call
+permission") The permission whole only while `member/snap` is absent; once it exists, `dataIdleFresh`'s third arm holds
+its shares (`dataSnapCall`, `snapDirRaw`: `dd` is a root, so the snapshot directory's key is `dd`'s), and this row holds
+the durable spine `member/snap` instead, the witness that the data directory is in that arm, where `dataBootF`
+reassembles the permission. -/
 def compLeftRows (a : WalA GF) (dd : GoString) : IProp GF :=
   iprop((letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) ∗
-    (walAreaFreshAK a (srvWalDirOf dd) ∨ walAreaBlankAK a (srvWalDirOf dd) ∨ walAreaUnnamedAK a (srvWalDirOf dd)))
+    (walAreaFreshAK a (srvWalDirOf dd) ∨ walAreaBlankAK a (srvWalDirOf dd) ∨ walAreaUnnamedAK a (srvWalDirOf dd)) ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has
+     iprop(∃ jd : Fs.Ino, Fs.osPathS a.R dd (DFrac.own 1) jd ∗
+       (Fs.osCallPerm (Fs.callKey a.R dd) 1 ∨ ∃ js : Fs.Ino, osSpineDur jd [go!"member", go!"snap"] js))))
 
 /-- **The WAL area's leftovers for the custody** (the H7 lead's ruling 2026-12-09, `memBootFK.law`'s first premise): the
 area's exclusive rows at a fresh disk, whichever way it was made (a first start's `walAreaFreshAK`, or what a crash
