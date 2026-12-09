@@ -407,8 +407,9 @@ def compK (c : DataN) (n : CompRN GF) (rows : ImgRowsK GF)
           (∃ w : WalAbs, Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw w none) ∗
           (∃ d : DataAbs, ⌜d.pend = none⌝ ∗
             (⌜d.db = none ∨ ∃ D, d.db = some D ∧ Perennial.EtcdGrove.bkImage.bkPreImage D⌝ ∨
-              (letI := n.a.ext; letI := n.a.semOk; letI := n.a.has; letI := n.a.W
-               iprop(∃ i : Nat, WalFs.walNamed n.a.dir i))) ∗
+              -- (#92 H7-gnm, fix (A), applied by H7 2026-12-09) the WAL disjunct: the store's named mark (`walBootF`
+              -- mints it on a durably named blank WAL), which `Exist`'s `false` pin refutes (`walCheckedF_noMark`)
+              iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark n.γnm i)) ∗
             Perennial.EtcdGrove.Robust.dataCodeF c n.g d) ∗
           SW n.γs)
     | .stopped _ => iprop(False)
