@@ -1807,3 +1807,76 @@ the lease specs, and the server's call sites in (B)'s files after (B). Compared 
 wall clock, kind (1)'s wall-clock facts, the two-class key) and (c) (the floor only when every lease is monotonic
 after the first loop), (a) is the only option that makes the floor hold for every lease the lessor holds. Its cost is
 mostly mechanical; its one real dependency is (a1).
+
+## r28-srv: step 3, the server-side ghost (2026-12-09, session "srvghost", branch `lease-srvghost/2026-12-09` off `lease-s4lease/2026-12-08`)
+
+New module `Proof/go_etcd_io/etcd/server/v3/etcdserver/LeaseTimeGhost.lean` (defs tier, no users; no spec reaches it, so
+no fingerprint moves). It follows §1.3, §3 and §4, with these choices:
+
+(0) **No `KVNames.lt` yet.** Adding the field changes `KVNames`, which every server spec reaches. Until step 4 the
+definitions take a bundle `LeaseTimeK` (`kv : KVNames`, `lt : LeaseTimeNames`, `D : Int`, `mt : w64`): `D`
+(`bootCfgOk`'s) and the cluster's minimum TTL `mt` (§6, point 3) are parameters, as §6 point 1 asks ("out of
+`KVNames`"). Step 4 either keeps the bundle (built from `γk`, `γk.lt` and the boot's `D`/`mt`) or replaces `Γ.lt` by
+`γk.lt`.
+
+(1) **Promise lists of events, with closes (a change of design).** §4 builds `promisesPastUpTo` (and, through it,
+`expiryEvK`) by opening `promiseInvK`, `promoInvK` and the lessor's time invariant for each promise. But both are
+persistent wands with **no update** (`expiryEvK` is spec-reached, its `□ ∀ X, validUntilK -∗ realTimeLbK` fixed), and
+they must also cover promises made *after* the reading: renewals acknowledged late under an older claim (ledger
+2026-12-08, (iii)), which only the invariants bound. So the bound cannot be re-derived at use time. Instead, the
+per-id list (`γk.lp`) holds events `PEv := Bool × w64 × Rat`: a promise `(false, c, X)` or a **close** `(true, c, τn)`,
+"every promise under a claim `≤ c` is at most `τn`", and every lower bound handed out carries `pevOk` (no promise
+above a close it is under; prefix-closed). Then `promisesPastUpTo_of_closed : closedK γk id c τn ⊢ promisesPastUpTo γk
+id c` needs no invariant: the close's and the promise's lower bounds are ordered, and the longer one carries `pevOk`.
+The work moves to the **appends** (`pev_append`): a close checks every promise already there (its justification
+`closeOkK`, a persistent wand at `⊤ ∖ promiseN`, is §4's case analysis), and a promise appended after a close is
+checked against it (the close's `closeOkK` applied to the promise's `promiseOkK`). The invariant keeps each event's
+justification (`pevOkK`), which is not timeless: **the appends take a later credit `£ 1`** (`lc_fupd_elim_later`).
+`validUntilUnderK` (the ledger's pair form) becomes `(false, c, X) ∈ ps ∧ pevOk ps` over these lists.
+
+(2) **`validUntilKP`/`expiryEvKP`.** The ledger's step-4 forms of `validUntilK`/`expiryEvK` (`∃ c, validUntilUnderK`),
+defined beside them under new names (the current ones, over `List Rat`, are spec-reached). Step 4 redefines
+`validUntilK := validUntilKP`'s body (a ledger entry; `etcd_dist.validUntil` follows), and `expiryEvKP_of_commit`
+then states `expiryEvK`.
+
+(3) **The lessor's facts as hypotheses** (`closeOkK_of_seal`; brief: no edits to the lessor files):
+- `hseg : □ ∀ x, renewTok γl id ε x -∗ |={⊤∖promiseN}=> ⌜x.E ≤ xs.E⌝`: every refresh token of the sealed epoch is
+  at most the seal. From `lessorTimeInv`'s `sealOk` and `epochMonoS` at the seal's segment, **if** the token is in
+  that segment: at `.revocable` the id is granted once, so its history has one segment per epoch, but the lessor
+  ghost does not know it (a re-grant starts a new segment after the seal, whose token is not bounded). Step 4 needs
+  either the server's grant-once fact passed to the lessor's lemma, or `renewTok` to name its segment (§4, r5's "what
+  this asks of the server side": per-incarnation promises).
+- `hgr`: the grant promise of the sealed epoch is at most the seal (the segment's `.grant` entry, `Grant`'s post, and
+  (mono)); the `.promote` first entry case is refuted by `Wp` against the stamp's grant (§4, second bullet).
+- the older-epoch case as a disjunction: the segment promoted (`ε`'s record `promoRecK Γ cε τs γl'`, `floorOk τs D
+  xs` from L1, and the TTL agreement `ttlK Γ id t -∗ ⌜xs.t = sint.Z t⌝`), or no older promise exists (`Wg` against the
+  promise's witness). r27 (2)'s two gaps are exactly where these come from: the seal's element (a) and the start of a
+  promoted epoch (b).
+- `ε ↪[eo]□ some γl`, the seal's lessor as the epoch's owner.
+
+(4) **`promiseClaim.law γk Ok`** (an `abbrev … .law : Prop`): a promise `(c, X)` is witnessed by a committed prefix `P`
+with `kvClaim P = c`, the lease live at `P`, and log facts `Ok P`. `expiryEvKP_of_commit` takes `hgone : ∀ P, L₀ ++
+[e] <+: P → Ok P → id ∉ (kvLeases γk P).ids` ("revoked by `e`, never granted again", the ledger's (b)): the
+contradiction must be pure, since `expiryEvK` has no update, so the witness carries `Ok` (step 4: the prefix's grant
+ids distinct, from `kvGrantIds`, which the minter holds). And `hmono : ∀ P <+: L₀, kvClaim P ≤ c`: `kvClaim` is a
+`w64` count, monotone only below `2^64` claims (a step-bound fact, step 4's).
+
+(5) **`eo` keyed by `Nat`** (the lessor's epochs), `pr` by the claim (`w64`); `srvW`'s epoch `ε = uint.nat (kvClaim
+P)` ([L-b]). `srvWp`'s "the prefix ends with `ε`'s entry" is `lastIsClaim` (latest claim `ε`, the one before `ε − 1`);
+`srvWg`'s `claimPrefix P ε` is an existential prefix `Pc <+: P` with `lastIsClaim Pc ε`.
+
+(6) **`ttlK Γ id t`**: at a committed prefix the lease is live with requested TTL `tr`, and `t = grantTTL mt tr`.
+Agreement of two `ttlK`s of one id needs the id granted once (step 4, with (3)'s first point).
+
+(7) **`promiseUntilK`** has `etcd_dist.promiseUntil`'s value in the lessor mints' form (`τ0 + ((t·10⁹ : Int) : Rat)/(1+ρ)`;
+`etcd_dist`'s module is an example's, which the server must not import). Step 4 states one in terms of the other.
+
+Built: `pev_pair`, `pev_against`, `pev_append`, `promiseK_mint`, `closedK_mint`, `promisesPastUpTo_mint`,
+`promisesPastUpTo_of_closed`, `expiryEvKP_of_commit`, `stampOkK_mono`, `stampOkK_rec`, `srvW_mono`, `srv_wvLaw`,
+`promiseOkK_renew` (§3's `renewMint`: the promise justified; minting is `promiseK_mint`), `promiseOkK_grant` (§3's
+`grantMint`, `0 ≤ D`), `closeOkK_of_seal`.
+
+Not built here (step 4's, beside the wiring): `promoTok` and its spend (the `eo` authority's home is not chosen: the
+cluster invariant of §1.3, with the claim arm); the record's creation inside `Promote`'s clock read and the
+registration inside `leaseFreshRead`'s (both need the clock's `ownRealTime` at the `readAU`); `ttlK`'s agreement;
+`promiseClaim.law`'s proof.
