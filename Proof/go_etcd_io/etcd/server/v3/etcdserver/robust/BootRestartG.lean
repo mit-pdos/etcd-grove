@@ -232,6 +232,226 @@ def bootRestartG.tornTail.law {Ph : Type} (Wt : Ph → IProp GF) (Sl : IProp GF)
     (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bp))
   {{ (bw : Loc) (err : GoInterface), RET (PairV #bw #err); False }}
 
+
+/-! ### Helpers: the plain branch's leaf lemmas at the open's tag and over the lens -/
+
+/-- (copy of `isStopChansM_tagIno`, `bootstrapBackend.lean`, a proof module) **The open's stop channels hold its inode
+tag.** -/
+theorem bootRestartG.isStopChansM_tagIno (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino) :
+    isStopChansM (GF := GF) γ P W Pk b t ⊢ tagIno γ.db t := by
+  unfold isStopChansM isStopChansAtM bModeTag
+  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
+  iexact Ht
+
+/-- **`bootBackendRowsRX` with the raft-term mirror at `t`** (`bootBackendRowsRAt` with the path row `Hp`). -/
+def bootBackendRowsRAtX (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
+    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (t : w64) (Hp : IProp GF)
+    (Lk : TLink GF := TLink.triv) : IProp GF :=
+  iprop("%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
+    "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
+    "#Hcons" ∷ inv applyN (consInv γA TRow.triv Lk) ∗
+    "#Hbh" ∷ (∃ lgh : Loc, storage.isBackendHooks bk.beHooks'
+      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩
+      lgh) ∗
+    "Hthr" ∷ (∃ k : w64, applyThread γA ⟨k, γA.m0.1, W64 0, false⟩ ∗ ⌜k = γA.m0.1 ∨ k = W64 0⌝ ∗
+      ciLoadSup cl γA ⟨k, γA.m0.1, W64 0, false⟩) ∗
+    "Happ" ∷ ciApplying cil (W64 0) (W64 0) ∗ "Hown" ∷ ciOwner cil bk.be' ∗
+    "Hrt" ∷ ciRaftTerm γA.ci t ∗
+    "HmetaB" ∷ (metaSlot d.γB d.P d.be -∗ applyMeta γA bk.be') ∗
+    "#HbootM" ∷ bootMetaAt γA d.γB d.P d.be bk.be' ∗
+    "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls⌝ ∗
+    "#HmetaSnap" ∷ □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
+        backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
+        backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
+        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir')) b -∗ metaSlot γB P b -∗
+          applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
+    "%Hbe" ∷ ⌜bk.be' = interface.mkOk
+        (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be ∧
+      mvcc.bridgeParams d.P ∧ ciKeys d.P ∧ storage.hooksParams d.P ∧
+      d.P.Wf ∧ d.P.limit = storage.openLimit cfg ∧
+      mvcc.leaseParams d.P ∧
+      d.P.has mvcc.alarmBI ∧ d.P.has mvcc.authBI ∧ d.P.has mvcc.authUsersBI ∧
+      d.P.has mvcc.authRolesBI ∧
+      d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI ∧ d.P.has mvcc.clusterBI⌝ ∗
+    "#HhkAt" ∷ backend.hooksAt d.be (storage.hooksIface bk.beHooks') ∗
+    "Hlate" ∷ mvcc.api.mvccWReg d.gx ∗
+    "Hpath" ∷ Hp ∗
+    "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir'))
+
+/-- `bootBackendRowsRAtX`'s pure part (as `bootBackendRowsRAt_pure`). -/
+theorem bootBackendRowsRAtX_pure (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
+    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (t : w64) (Hp : IProp GF) (Lk : TLink GF) :
+    bootBackendRowsRAtX (GF := GF) cfg bk γA cil d cl t Hp Lk ⊢
+      bootBackendRowsRAtX cfg bk γA cil d cl t Hp Lk ∗
+      ⌜bk.be' = interface.mkOk
+          (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be ∧
+        d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI ∧ d.P.has mvcc.clusterBI⌝ := by
+  iintro H
+  iunfold bootBackendRowsRAtX at H
+  iNamed H
+  isplitl
+  · iunfold bootBackendRowsRAtX
+    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HmetaSnap HhkAt Hbfile
+    ipureintro; exact ⟨Hci, HγB, Hbe⟩
+  · ipureintro
+    exact ⟨Hbe.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
+
+/-- `bootBackendRowsRAtX` is monotone in its path row. -/
+theorem bootBackendRowsRAtX_mono (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
+    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (t : w64) (Hp Hp' : IProp GF) (Lk : TLink GF) :
+    (Hp -∗ Hp') ∗ bootBackendRowsRAtX (GF := GF) cfg bk γA cil d cl t Hp Lk ⊢
+      bootBackendRowsRAtX cfg bk γA cil d cl t Hp' Lk := by
+  unfold bootBackendRowsRAtX
+  iintro ⟨Hw, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, H16, H17, H18⟩
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H18
+  iapply Hw
+  iexact H17
+
+/-- `bootBackendNew_metaSlot` at the open's tag. -/
+theorem bootBackendNewM_metaSlot (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
+    (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF) :
+    bootBackendNewM (GF := GF) cl N γA d D tg Ir ⊢
+      metaSlot d.γB d.P d.be ∗ (metaSlot d.γB d.P d.be -∗ bootBackendNewM cl N γA d D tg Ir) := by
+  iintro Hn
+  iunfold bootBackendNewM at Hn
+  iunfold backend.newPostKM at Hn
+  icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl⟩
+  iunfold bootLeft at HK
+  icases HK with ⟨Hwb, HO⟩
+  icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HRd with ⟨HRd, Hslot⟩
+  icases (backend.bOpen_one_shares d.γB).1 $$ HO with ⟨HOh, HOs⟩
+  icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HOs with ⟨HOs, HO1⟩
+  isplitl [Hslot HO1]
+  · iunfold metaSlot
+    isplitl [Hslot]
+    · iexact Hslot
+    · iexact HO1
+  iintro Hm
+  iunfold metaSlot at Hm
+  icases Hm with ⟨Hslot, HO1⟩
+  ihave HRd := (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).2 $$ [HRd Hslot]
+  · isplitl [HRd]
+    · iexact HRd
+    · iexact Hslot
+  ihave HOs := (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).2 $$ [HOs HO1]
+  · isplitl [HOs]
+    · iexact HOs
+    · iexact HO1
+  ihave HO := (backend.bOpen_one_shares d.γB).2 $$ [HOh HOs]
+  · isplitl [HOh]
+    · iexact HOh
+    · iexact HOs
+  iunfold bootBackendNewM
+  iunfold backend.newPostKM
+  iframe HB HSC HV HH HRB HRd HDl HFk HSr HCl
+  iunfold bootLeft
+  iframe Hwb HO
+
+include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem in
+/-- **The restart's WAL from the backend's snapshot, over the lens** (`bootRestart.walFromSnap_wp` with
+`bootstrapWALFromSnapshot.wp_filesLentG` for `bootstrapWALFromSnapshot.spec`, the backend's rows at a path row `Hp`
+and its post at a tag `tg`): the read's fact in place of `walReopened`, the handle step's `PostW`. -/
+theorem bootRestartG.walFromSnap_wp (hC : bootRestartG.callees (GF := GF) (hG := hG)) [inj : go.BasicIntoValInj]
+    {RPh : Type} [LE RPh] [Std.IsPreorder RPh] (Nk : Namespace) (Wt RowsT RowsP : RPh → IProp GF)
+    (Sl : IProp GF) [Persistent Sl] (a : WalA GF) (id cid : w64) (iw : Nat) (σ : StorContents) (Hs : WalHist)
+    (o0 o1 : RPh) (PostW : Loc → IProp GF)
+    (hL : bootRestartG.lens (GF := GF) (hG := hG) Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 PostW)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bkl : Loc) (bk : bootstrappedBackend) (co : Option CSC)
+    (qp : Qp) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (N : Nat) (Dn : backend.Data)
+    (tg : Option Fs.Ino) (Hp : IProp GF)
+    (hf : cfg.ForceNewCluster' = false) (hns : cfg.UnsafeNoFsync' = false) (hdir : a.dir = cfg.DedicatedWALDir')
+    (hdne : a.dir ≠ []) (hle : uint.nat γA.m0.1 ≤ uint.nat σ.hs.Commit') (Lk : TLink GF)
+    (Ir : backend.BNames → IProp GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        bkl ↦ bk ∗ ownSnapCC bk.snapshot' (DFrac.own 1) ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩ ∗
+        Wt o0 ∗ Sl ∗ walFilesH a ∗ walAreaHeld a qp ∗
+        bootBackendRowsRX cfg bk γA cil d cl Hp Lk ∗ bootBackendNewM cl N γA d Dn tg Ir }}
+      (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bkl))
+    {{ (bw w hp : Loc) (esl : GoSlice) (mp : Loc), RET (PairV #bw #(GoInterface.nil));
+        bw ↦ bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp ∗ bkl ↦ bk ∗
+        ownSnapCC bk.snapshot' (DFrac.own 1) ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩ ∗
+        bootBackendRowsRAtX cfg bk γA cil d cl σ.hs.Term' Hp Lk ∗ bootBackendNewM cl N γA d Dn tg Ir ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+         iprop(Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
+           WalFs.walAreaRes a.jr)) ∗
+        mp ↦ snapshotMetadata.mk id cid ∗ hsOpt hp σ.hs ∗
+        ∃ (σr : StorContents) (esL : List Loc), walSrvP.hsIn hp σr.hs ∗ esl ↦*□ esL ∗
+          WalFs.walEntsIn walSrvP esL σr.ents ∗
+          ⌜σr.hs = σ.hs ∧ σr.ents.map walEntUnwrap = σ.ents⌝ ∗
+          ⌜∃ d : WalDur, (walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0) ∧
+            WalEnc.walReadAllOk (d.H.map WalOpG.toM) d.cut (basePair σ) σr⌝ ∗
+          PostW w }} := by
+  iintro %Φ ⟨#Hpkg, #Hzap, Hbk, Hsnap, Hw, #HSl, Hfh, Harea, Hrows, Hnew⟩ HΦ
+  icases walAreaHeld_facts a qp $$ Harea with ⟨Harea, %har⟩
+  obtain ⟨hia, hca, hpf⟩ := har
+  iunfold bootBackendRowsRX at Hrows
+  iNamed Hrows
+  icases Hthr with ⟨%k, Hat, %hk, #Hsup⟩
+  have hs : bootWinSt γA ⟨k, γA.m0.1, W64 0, false⟩ := ⟨rfl, hk.symm⟩
+  ihave #Hmb := bootMetaAt_gate γA d.γB d.P d.be bk.be' ⟨k, γA.m0.1, W64 0, false⟩ hs (Lk := Lk) $$ Hcons HbootM
+  ihave #Hopen := pureMeta_open_le (GF := GF) γA.m0 σ.hs.Commit' hle (⊤ \ ↑applyN)
+  ihave #Hmono : iprop(□ (∀ k : w64, ∀ t : w64, srvCIP (GF := GF) cl γA.reg γA.dn k t (W64 0) -∗
+      srvCIP cl γA.reg γA.dn k t (rtMax (W64 0) σ.hs.Term'))) $$ []
+  · iintro !> %k' %t Hp
+    iapply srvCIP_rt0_mono $$ Hp
+  icases bootBackendNewM_metaSlot cl N γA d Dn tg Ir $$ Hnew with ⟨Hslot, Hback⟩
+  have hpair : snapPairOf (Option.map SnapC.model
+      (some (⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩ : SnapC))) = basePair σ := rfl
+  ihave #Hor : (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(□ (⌜∀ d : WalDur, (walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0) →
+        some (snapPairOf ((some (⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩ : SnapC)).map
+          SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨
+        WalFs.walTornI a.dir iw))) $$ []
+  · iintro !>; ileft; ipureintro; intro d hd; rw [hpair]; exact hL.hnp d hd
+  wp_apply (bootstrapWALFromSnapshot.wp_filesLentG hC.hWALDir hC.hFatal hC.hInfo hC.hErr hC.hGI hC.hGT hC.hOpen
+      hC.hReadAll hC.hWClose hC.hRepair hC.hRepairH hC.hDrop hC.hUnm hC.hCU hC.hIDStrP hC.hStr hC.hUint64 hC.hGCh
+      hC.hGTh hC.hSRT Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 PostW hL.hlent hL.hrow hL.ho hL.hdrop hL.hPd
+      hL.hstep cfg bkl (DFrac.own 1) bk (DFrac.own 1)
+      (some ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩) qp (⊤ \ ↑applyN)
+      (pureMeta γA.m0) iprop(metaSlot d.γB d.P d.be ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
+      iprop(iprop(token γA.pend ∗ metaSlot d.γB d.P d.be) ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
+      cil γA.ci (srvCIP cl γA.reg γA.dn) (W64 0) hL.hNk hf hns hdir hdne hia hca hpf Hci)
+    $$ [Hbk Hsnap Hfh Hw Harea Hslot Hat Hrt]
+    as %bw %w %hp %esl %mp ⟨Hbw, Hbk, Hsnap, ⟨Hslot, Hat⟩, Hrt, Hpr, Hmp, Hhs, Hrest⟩
+  · simp only [snapOptCC]
+    iframe Hbk Hsnap Hfh Hw Harea Hslot Hat Hrt
+    iframe Hzap Hmb Hopen HisCI Hmono HSl Hor
+  ihave Hnew := Hback $$ Hslot
+  ihave Hrt : ciRaftTerm γA.ci σ.hs.Term' $$ [Hrt]
+  · rw [rtMax_zero_left]; iexact Hrt
+  iapply HΦ
+  isplitl [Hbw]
+  · iexact Hbw
+  isplitl [Hbk]
+  · iexact Hbk
+  isplitl [Hsnap]
+  · simp only [snapOptCC]; iexact Hsnap
+  isplitl [Hat Hrt Happ Hown HmetaB Hlate Hpath]
+  · iunfold bootBackendRowsRAtX
+    isplitr
+    · ipureintro; exact Hci
+    iframe HisCI HbtEnd Hcons Hbh Happ Hown Hrt HmetaB HbootM HmetaSnap HhkAt Hlate Hpath Hbfile
+    isplitl [Hat]
+    · iexists k
+      iframe Hat Hsup
+      ipureintro; exact hk
+    isplitr
+    · ipureintro; exact HγB
+    ipureintro; exact Hbe
+  isplitl [Hnew]
+  · iexact Hnew
+  isplitl [Hpr]
+  · iexact Hpr
+  isplitl [Hmp]
+  · iexact Hmp
+  isplitl [Hhs]
+  · iexact Hhs
+  iExactEq Hrest
+  rfl
+
 include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem in
 /-- **The restart branch, the backend kept** (`bootstrapCrashContractK.kept` over a lens and an open mode; see the
 file header). Its premises: `specRestartBranchAt`'s (the raft names, the contract's pure first case, G13), the lens
