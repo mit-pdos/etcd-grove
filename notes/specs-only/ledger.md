@@ -29267,3 +29267,16 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (`walFreshExist`: area D's probed `(0, 0)` content is a `.made` WAL), and `walRestAtN_view`'s ¬EFO arm says so.
   `walUnsavedLensF.law` stays proved, over `walWuU` (`walUnsavedF_holdsU`, `walUnsavedLensF_holdsU`). It cannot be
   proved over the new `walWu`: code's probed quarter is at `[t]`, not at `walRWF`'s `[]`. Decision: pending H7/MR11.
+
+- **2026-12-09, the claim split (a): half of the first start's `db` claim is code's (H7-d11; approved by the coordinator, via the H7 lead).**
+  Spec: `dataSubRowA`/`dataDirs` (`robust/DataRep.lean`), `dataClA_claims` (`robust/DataCrash.lean`). Defect: the body's
+  `.first` arm held the snapshot directory's claim `osNames js (.only [db]) 1` whole, so `removeBackendDurably.spec`
+  (N3), which takes code's share `q` of the claim beside the AU's `r` (`q + r = 1`), had no share for code: `dataRemoveF.law`
+  was unprovable. Evidence: `removeBackendDurably.spec`'s pre (`Spec/.../etcdserver/removeBackendDurably.lean`); the crash
+  already used half (`dataClA_claims` halved it, `crashRest_region'`), as the slot does (`dataLeft0_crashG`, `dataSubRow e ½`).
+  Change: `dataSubRowA e q qs ms` takes the `db` claim's fraction `qs` apart from the directories' `q`; the body's
+  `dataDirs` holds `dataSubRowA e 1 ½ ms` (the member directory's claim stays whole); `dataClA_claims` takes it, halves
+  the directories' claims and no longer halves `js`'s. Code's half goes in `S.Fx0`'s rows (`R0`, MR11); the split is made
+  where the row gains `member/snap` (the boot from a crash that left it, `dataBootF`; the first start's `hSS`), and a step
+  needing the whole claim joins the halves. `.moved` (`e = true`) is unchanged. Decision: approved (a), the coordinator
+  via the H7 lead (2026-12-09).
