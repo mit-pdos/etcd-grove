@@ -28,6 +28,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.BootCrashSub
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRaw
 public import Proof.os.SharedAuX
 
 @[expose] public section
@@ -1167,8 +1168,9 @@ def dataSnapCall (L : GooseLocalGS GF) (c : DataN) : IProp GF :=
 /-- **The member directory at rest for a fresh member** (`dataIdleFresh`'s `member` arm): the probe, and `member/snap`
 absent, with the whole claims on the data and member directories (`jd` at `h`, `jm` at `hm`), or present at `js`: the
 two directories' claims but on the path (`.except [member]`, `.except [snap]`: the path's claims are the snapshot
-directory's invariant's, the reshape of 2026-12-09), the path durable, the claim on `db` and the snapshot directory's
-invariant. -/
+directory's invariant's, the reshape of 2026-12-09), the path durable, the claim on `db` and the snapshot directory
+held raw at the roots (`snapCrash.snapDirRaw`: restcrash option 1, 2026-12-09; until then its invariant `snapDirKeep`,
+which a crash at rest cannot open without a second later credit). -/
 def dataMemberIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (jd : Ino) (h : NamesH) (jm : Ino)
     (hm : NamesH) (blank : Bool) (o : Option backend.Data) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -1180,7 +1182,7 @@ def dataMemberIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (jd : Ino)
          osNames (L := atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm') ∗
        osSpineDur jd [go!"member", go!"snap"] js ∗ dataSnapCall L c ∗
        osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ dataSnapDbIdle L hs blank o ∗
-       snapDirKeep (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC))
+       snapCrash.snapDirRaw c.R (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC))
 
 /-- **The data directory at rest for a fresh member** (the next generation's first-start input, `dataLeft0` at the
 whole claim on the data directory `jd`, route (A)), at the abstract `db` `o`; the claims in the arms (`dataMemberIdle`). -/
@@ -1201,12 +1203,13 @@ def dataBkLeft (L : GooseLocalGS GF) (i0 : Ino) (D : backend.Data) : IProp GF :=
   iprop(bbolt.fileHoldsMDurS (hG := ⟨G, atCtxD L⟩) i0 D ∨ bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L⟩) i0 D)
 
 /-- **The data directory at rest for a born member** (`srvCrashImageAt`'s data rows): the spine `member/snap` durable,
-its name `db` at the backend file `i0`, the file at the abstract `db`, the snapshot directory's invariant. -/
+its name `db` at the backend file `i0`, the file at the abstract `db`, the snapshot directory raw at the roots
+(`snapCrash.snapDirRaw`, restcrash option 1; the next generation's boot allocates its invariant, `snapDirRaw_alloc`). -/
 def dataIdleBorn (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (o : Option backend.Data) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (jd J i0 : Ino) (D : backend.Data), ⌜(c.dd, jd) ∈ c.R ∧ o = some D⌝ ∗
     osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameW J i0 ∗ dataSnapCall L c ∗ dataBkLeft L i0 D ∗
-    snapDirKeep (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC)
+    snapCrash.snapDirRaw c.R (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC)
 
 /-- **The data directory at rest after a crash, at the abstract state `d`** (2(a), the next generation's inputs):
 nothing pending; a fresh member's first-start leftovers, or a born member's image rows. -/
