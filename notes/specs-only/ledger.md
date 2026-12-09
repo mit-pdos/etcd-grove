@@ -29316,3 +29316,10 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   where the row gains `member/snap` (the boot from a crash that left it, `dataBootF`; the first start's `hSS`), and a step
   needing the whole claim joins the halves. `.moved` (`e = true`) is unchanged. Decision: approved (a), the coordinator
   via the H7 lead (2026-12-09).
+
+- **MR11 landed (l2 88b76ba9a5; H7-discard2, 2026-12-09).** `walUnsavedLensF.law` and `walDiscardF.law`
+  (`BootFirstComp.lean`) now have the texts of the two entries above ("`walUnsavedLensF'.law` and `walWu`…",
+  "#92 H7-discard2: `walDiscardF'.law` and `walDiscDirtyF.law`"). The primed copies in `BtFWalOps.lean` are retired:
+  `walUnsavedLensF_holds` and `walDiscardF_holds` prove the real laws. The old lens's instance is deleted (`walWuU`,
+  `walUnsavedF_holdsU`, `walUnsavedLensF_holdsU`), since its law is gone. `walDiscDirtyF.law` stays the open law
+  (ruling (b)).
