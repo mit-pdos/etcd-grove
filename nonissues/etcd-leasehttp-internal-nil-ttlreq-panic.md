@@ -56,3 +56,11 @@ Found by code reading (2026-12-04); no test. A test would POST an empty body to 
 memory address or nil pointer dereference` and the client's `EOF`. The fix would be to answer `400` when
 `lreq.LeaseTimeToLiveRequest == nil`. Upstream search 2026-12-04: not done (agents do not report
 upstream; the user decides).
+
+**Resolved in the proof (2026-12-09, lease 7(b) Phase A, branch `lease-7b/2026-12-09`).** The `sorry` is gone:
+`http.namesOnlyReq` admits a names-only `POST /leases/internal` only with a time-to-live request in its body
+(`leaseTTLReqOk`, `Proof/net/http/LeaseIntBody.lean`), `raftProto.req` asks it (`raftLeaseReqOk`), `RenewHTTP` and
+`promoteMemberHTTP` are sent only to plain peer URLs (paths `/leases`, `/members/promote/<id>`), and
+`MaxBytesReader_spec`'s `EOF` clause gives the handler that the bytes it decoded are the request's body
+(`notes/axiom-review/http-maxbytes-eof.md`). The Go behavior above is unchanged: a program that is not an etcd
+member can still send such a body; the proof's theorems assume the deployment's senders.
