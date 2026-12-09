@@ -3217,6 +3217,15 @@ backend while the transaction is in use. -/
 def beHeld (st : Loc) (R : IProp GF) (M : AuthMode) : IProp GF :=
   iprop(sync.ownRWMutexRLocked (aF go!"beMu" st) (beP st R M) ∗ beP st R M sync.rfrac ∗ rdTicketM M)
 
+/-- **`ti`'s `RUnlock()` turns the held token `T` back into `R`** (persistent; readclose): what
+`unlockReadTx` takes of the transaction (`authTxReadsV`'s and `authTxReads`' second clause). -/
+def rUnlockOk (ti : GoInterfaceOk) (T R : IProp GF) : IProp GF :=
+  iprop(□ {{ T }} (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #())) {{ RET #(); R }})
+
+instance rUnlockOk_persistent (ti : GoInterfaceOk) (T R : IProp GF) :
+    Persistent (rUnlockOk (GF := GF) ti T R) := by
+  unfold rUnlockOk; infer_instance
+
 /-- **`err` is `ErrAuthStoreClosed`'s value** (persistent; readclose, 2026-12-09): what
 `lockedReadTx` returns once `Close` has run. -/
 def closedErrIs (err : GoInterface) : IProp GF :=

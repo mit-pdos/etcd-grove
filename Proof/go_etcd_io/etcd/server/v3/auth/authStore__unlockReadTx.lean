@@ -32,6 +32,7 @@ theorem auth.authStore.unlockReadTx.wp_proof :
   · iPkgInit
   iunfold beHeld at Hh
   icases Hh with ⟨Hlk, HP, Htk⟩
+  iunfold rUnlockOk at HRU
   (try wp_auto)
   wp_apply HRU $$ Htok as HR
   (try wp_auto)

@@ -30,8 +30,7 @@ slot (`beRd`). -/
 abbrev auth.authStore.unlockReadTx.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode) (ti : GoInterfaceOk) (T : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      beHeld st R M ∗ T ∗
-      □ {{ T }} (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #())) {{ RET #(); R }} }}
+      beHeld st R M ∗ T ∗ rUnlockOk ti T R }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"unlockReadTx")) (Val #(GoInterface.ok ti)))
   {{ RET #(); beRd st R M ∗ R }}
 
