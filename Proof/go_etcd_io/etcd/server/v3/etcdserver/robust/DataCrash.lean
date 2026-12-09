@@ -295,7 +295,7 @@ theorem dataHB_snap (c : DataN) (cl : DataCl GF) (g : DataG) (γk : GName) :
 
 /-- The backend's commit invariant at its pin, read from the registry (a later credit). -/
 theorem dataHB_bk (c : DataN) (cl : DataCl GF) (g : DataG) (y : GName × Ino) :
-    ⊢ £ 1 -∗ dataH c cl g -∗ dataPin g.γpk y ={⊤}=∗ bkHandle c cl y := by
+    ⊢ £ 1 -∗ dataH c cl g -∗ dataPin g.γpk y ={⊤}=∗ bkHandle c cl g y := by
   iintro Hc #HH #Hpin
   iunfold dataH at HH
   icases HH with ⟨-, #Hreg⟩
@@ -455,7 +455,7 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll)
     (hent : V'.now.entry J go!"db" = some (.file i0)) (hi : i0 ∉ Dx) :
     ⊢ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗ dataH (hG := ⟨G, atCtxD L⟩) c cl g -∗
-      dataBkOpen (hG := ⟨G, atCtxD L⟩) g i0 -∗ ghostVar (GF := GF) c.γdb (1 : Qp).half (Dl, Dc) -∗
+      dataBkOpen (hG := ⟨G, atCtxD L⟩) g i0 -∗ ghostVar (GF := GF) g.γdb (1 : Qp).half (Dl, Dc) -∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
       ∃ D' : backend.Data, ⌜D' = Dl ∨ D' = Dc⌝ ∗ bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i0 D' ∗
         crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: Dx) tt V' := by
@@ -467,8 +467,8 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   imod dataHB_bk c cl g (γt, i0) $$ Hc HH Hpin with #Hbk
   iunfold bkHandle at Hbk
   icases Hbk with ⟨%γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, #Hinv⟩
-  ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : backend.Data, dbCrashKeep γb.db i0 Dl Dn ∗ dataKB c cl Dl Dn) ∨
-      (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ dataKB c cl Dl Dn))) $$ [Htok Hlc]
+  ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : backend.Data, dbCrashKeep γb.db i0 Dl Dn ∗ dataKB g cl Dl Dn) ∨
+      (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ dataKB g cl Dl Dn))) $$ [Htok Hlc]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
     iinv Hinv with Hb Hclose
@@ -539,7 +539,7 @@ theorem dataRec_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     (hent : V'.now.entry J go!"db" = some (.file i0)) (hi : i0 ∉ Dx) :
     ⊢ £ 1 -∗ £ 1 -∗ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗ dataH (hG := ⟨G, atCtxD L⟩) c cl g -∗
       dataPin (hG := ⟨G, atCtxD L⟩) g.γpr (i0, Dd) -∗ token (GF := GF) g.γo -∗
-      ghostVar (GF := GF) c.γdb (1 : Qp).half (Dl, Dc) -∗
+      ghostVar (GF := GF) g.γdb (1 : Qp).half (Dl, Dc) -∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
       ∃ D' : backend.Data, ⌜D' = Dl ∨ D' = Dc⌝ ∗ bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i0 D' ∗
         crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: Dx) tt V' := by
@@ -549,7 +549,7 @@ theorem dataRec_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   imod dataHB_rec c cl g (i0, Dd) $$ Hc HH Hpin with #Hrh
   iunfold recHandle at Hrh
   icases Hrh with ⟨%IC, %Out, %gic, %gout, %P, %W, %Pk, #Hra⟩
-  imod backend.bkRecTok_crash i0 Dd (dataKB c cl) g.γo $$ [Htok Hl1 Hl2] with Hbody
+  imod backend.bkRecTok_crash i0 Dd (dataKB g cl) g.γo $$ [Htok Hl1 Hl2] with Hbody
   · iframe Hcr Hl1 Hl2
     iunfold backend.bkRecTok
     iexists IC, Out, gic, gout, P, W, Pk

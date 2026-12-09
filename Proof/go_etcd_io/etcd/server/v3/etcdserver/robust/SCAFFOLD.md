@@ -605,3 +605,12 @@ so the law should be `… ={⊤ \ memberRobustN}=∗ notCrashed ∗ ∃ x, dataK
 registered at `γm`). `dataC` is then code's: the pin halves, `dataBorn`, the floor's lower bound, the saved images;
 the closed backend and the payload's half are in the store's body, not the client's.
   (round 3) `NewServer.specCaseComp` (F-C1 (ii), draft text for E, statement only) and `CompCustody` in `RestartComp.lean`.
+
+## M4-B's requests D1-D6 (n2os, branch `robust-scaffold-data5/2026-12-09`): the data component's rep
+
+The six changes M4-B asked of `DataRep.lean`/`DataCrash.lean` (section above, items 1-6), one commit each; `dataBody_crash`
+stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#92 M4-B data rep D1-D6".
+- **D2, done.** `γk` (the backend file's one-shot) and `γdb` (the payload pair) moved from `DataN` (life-long) to `DataG`
+  (per generation): a crash carries neither (the carry holds no half of `γdb`, no shot), and a recovery rename moves `db`
+  to a new inode. `dataKB`, `dataBkClosed`, `bkHandle` and `dataDbFirst` take `g`. `DataN.regen` is gone: `dataBoot_born`
+  allocates both into its `g` and returns `isDataStore c cl g γt` at the same `c`.

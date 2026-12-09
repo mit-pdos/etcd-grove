@@ -11,7 +11,7 @@ Findings for the lead (`robust/SCAFFOLD.md`, section "M4-B"):
 - the crash law drops the client's payload `KBc` (`dataBk_crash`, `dataBody_crash_run`'s closed arm), so a restart's
   `run false` body and `imageOk_of_certs` need it from the caller: `dataBoot_born` takes it;
 - `γdb` and `γk` cannot be fixed for the component's life: the crash carries neither half of `γdb` nor the shot `γk`,
-  and a recovery rename moves `db` to a new inode; `dataBoot_born` re-allocates both (`DataN.regen`);
+  and a recovery rename moves `db` to a new inode (D2, 2026-12-09: both are now `DataG`'s, per generation);
 - `run false`'s file is `fileHoldsMDur`, which the crash-mode `Open` cannot take (`fileHoldsMDurC`); the crash leaves
   `dataBkLeft` (`S ∨ CI`), so `dataBoot_born` takes `D ≠ ∅` to refute the torn-`init` arm;
 - `run false` holds no half of the `γpk` pin, so the open cannot set it: `dataBoot_born` hands that half to the caller;
@@ -76,23 +76,6 @@ theorem dataRecoverAbs_rest {d d' : DataAbs} {j : w64} (h : dataRecoverAbs d j =
 
 end pure
 
-/-- **The component's names with a new payload pair `γdb` and backend file shot `γk`** (see the file header: neither
-survives a crash in the component's carry). -/
-def DataN.regen (c : DataN) (γdb γk : GName) : DataN := { c with γdb := γdb, γk := γk }
-
-section regen
-variable (c : DataN) (a b : GName)
-theorem DataN.regen_R : (c.regen a b).R = c.R := rfl
-theorem DataN.regen_dd : (c.regen a b).dd = c.dd := rfl
-theorem DataN.regen_γd : (c.regen a b).γd = c.γd := rfl
-theorem DataN.regen_γs : (c.regen a b).γs = c.γs := rfl
-theorem DataN.regen_γf : (c.regen a b).γf = c.γf := rfl
-theorem DataN.regen_γix : (c.regen a b).γix = c.γix := rfl
-theorem DataN.regen_γk : (c.regen a b).γk = b := rfl
-theorem DataN.regen_γdb : (c.regen a b).γdb = a := rfl
-theorem dataImg_regen [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {GF : BundledGFunctors}
-    [HeapGS HasLC.hasLC GF] (cl : DataCl GF) : dataImg (c.regen a b) cl = dataImg c cl := rfl
-end regen
 
 /-! ## The born store at a restart -/
 
@@ -105,15 +88,15 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 /-- **`dataBoot_born`**: at the next generation `L`, from the crash law's born output at `d` (`dataIdle … true d`,
 `dataCarry … true d`), the generation's shared invariant, the client's payload at the backend's data `D` and `D ≠ ∅`
 (a born backend is an image, `bkPayload`'s `members` bucket; it refutes `dataBkLeft`'s torn-`init` arm), allocate the
-data store of a new generation `g` at `run false` (the backend closed, at the regenerated names `c.regen γdb γk`), its
+data store of a new generation `g` at `run false` (the backend closed; `g` holds the payload pair `γdb` and the shot `γk`, D2), its
 crash-side token `γt` (the caller's crash handler's), and code's halves of the open's and record's pins. Exported
 beside it: `dataBorn`, the floor's lower bound at most `D`'s index, and the received images' saved indices. -/
 theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAbs) (D : backend.Data)
     (hdb : d.db = some D) (hD : D ≠ ∅) (E : CoPset) :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
       iprop(dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv (L := atCtxD L) c.R -∗ cl.KBc D D ={E}=∗
-      ∃ (γdb γk γt : GName) (g : DataG),
-        isDataStore (c.regen γdb γk) cl g γt ∗ token γt ∗
+      ∃ (γt : GName) (g : DataG),
+        isDataStore c cl g γt ∗ token γt ∗
         dataPinNone (GName × Ino) g.γpk ∗ dataPinNone (Ino × backend.Data) g.γpr ∗
         dataBorn c.γf ∗ (∃ x : Nat, monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
         ([∗map] i ↦ _Ds ∈ d.snaps, snapSaved c.γd i))) := by
@@ -174,9 +157,9 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hpk
   imod token_alloc (GF := GF) with ⟨%γo, -⟩
   imod token_alloc (GF := GF) with ⟨%γt, Htt⟩
-  let g : DataG := ⟨γps, γpr, γpk, γo⟩
+  let g : DataG := ⟨γps, γpr, γpk, γo, γk', γdb⟩
   -- the handles' registry
-  imod inv_alloc dataHN E (dataHB (c.regen γdb γk') cl g) $$ [Hpr1 Hpk1] with #Hreg
+  imod inv_alloc dataHN E (dataHB c cl g) $$ [Hpr1 Hpk1] with #Hreg
   · inext
     iunfold dataHB
     isplitr
@@ -184,19 +167,18 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       isplitr
       · iunfold dataPin; iexact Hps
       iunfold snapHandle; iexists γl, γh
-      simp only [DataN.regen_dd, DataN.regen_γd, dataImg_regen]; iexact Hinv
+      iexact Hinv
     isplitl [Hpr1]
     · iunfold pinSlot; ileft; iunfold dataPinNone; iexact Hpr1
     · iunfold pinSlot; ileft; iunfold dataPinNone; iexact Hpk1
   -- the store
-  imod inv_alloc dataN E iprop(dataRep (c.regen γdb γk') cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
+  imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
     $$ [Hx Hsp Hdn Hf HKB Hdb1 Hdb2 Htk HS] with #Hst
   · inext
     ileft
     iunfold dataRep
     iexists d, (.run false)
-    simp only [dataBodyAt, DataN.regen_dd, DataN.regen_R, DataN.regen_γf, DataN.regen_γix, DataN.regen_γk,
-      DataN.regen_γdb]
+    simp only [dataBodyAt]
     iexists jd, J, i0, D, D, x
     isplitr
     · ipureintro
@@ -208,11 +190,10 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       iunfold dataBkClosed
       iframe Hf
       iunfold dataKB
-      simp only [DataN.regen_γdb]
       iframe Hdb1 HKB
     isplitl [Hdb2]
     · iexact Hdb2
-    simp only [dataSnapsB, ↓reduceIte, DataN.regen_γs, DataN.regen_γd]
+    simp only [dataSnapsB, ↓reduceIte]
     iexists γk
     isplitr; · iunfold dataPin; iexact Hps
     iframe Htk
@@ -220,13 +201,12 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     iframe HS Hsaved
     ipureintro; exact hS
   imodintro
-  iexists γdb, γk', γt, g
+  iexists γt, g
   iframe Htt Hborn Hsaved
   isplitr
   · iunfold isDataStore
     isplitr; · iexact Hst
     iunfold dataH
-    simp only [DataN.regen_R]
     isplitr; · iexact Hsi
     iexact Hreg
   isplitl [Hpk2]
@@ -251,7 +231,7 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 `dataBoot_born`) and the commit invariant `bkHandle c cl x` the open made set the registry's slot at `x`; the pin is
 what `run true`'s `dataBkOpen` holds. The registry is opened with a later credit, outside any `osAUnc` update. -/
 theorem dataPin_setPk (c : DataN) (cl : DataCl GF) (g : DataG) (x : GName × Ino) :
-    ⊢ £ 1 -∗ dataH c cl g -∗ dataPinNone (GName × Ino) g.γpk -∗ bkHandle c cl x ={⊤}=∗ dataPin g.γpk x := by
+    ⊢ £ 1 -∗ dataH c cl g -∗ dataPinNone (GName × Ino) g.γpk -∗ bkHandle c cl g x ={⊤}=∗ dataPin g.γpk x := by
   iintro Hc #HH Hmine #Hbk
   iunfold dataH at HH
   icases HH with ⟨-, #Hreg⟩
@@ -287,7 +267,7 @@ keep (`dataBkOpen`: the commit invariant's pin, its token and a credit), is the 
 state (the open changes no durable state). -/
 theorem dataRunOpen_split (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
     dataBodyAt c cl g d (.run false) ⊢
-      ∃ (i0 : Ino) (Dl : backend.Data), ⌜d.db = some Dl⌝ ∗ dataBkClosed c cl i0 Dl ∗
+      ∃ (i0 : Ino) (Dl : backend.Data), ⌜d.db = some Dl⌝ ∗ dataBkClosed g cl i0 Dl ∗
         (dataBkOpen g i0 -∗ dataBodyAt c cl g d (.run true)) := by
   simp only [dataBodyAt]
   iintro ⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, Hborn, Hx, Hsp, Hdn, Hbk, Hk, Hγ, Hsn⟩
