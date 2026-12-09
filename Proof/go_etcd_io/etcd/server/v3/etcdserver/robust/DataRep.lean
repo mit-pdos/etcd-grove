@@ -28,6 +28,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.BootCrashSub
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRaw
 public import Proof.os.SharedAuX
 
 @[expose] public section
@@ -705,12 +706,17 @@ instance dataH_persistent (c : DataN) (cl : DataCl GF) (g : DataG) : Persistent 
 
 /-- **The component's body at the abstract state `d`, in the sub-state `ph`** (see the file header): today's rows with
 every invariant moved to the handles (P4), the lifecycle's half (`dataFresh` while fresh, `dataBorn` once born) and the
-index floor's authority. -/
+index floor's authority. (D12', 2026-12-09) The payload pair `γdb` is accounted for in every arm: half in the open
+arms (`opened`, `moved`, `run`, `ropen`; the other half the open's payload `dataKB`), whole in `first` (before any open)
+and in `ren j` (the old open's payload taken back at the stop before the rename, `cmtKc_take`: its `KBc Ka Kb` and its
+half at `(Ka, Kb)`), and in `run false` half in the body and half in `dataBkClosed`'s `dataKB`. So a payload law fired
+where no open is current refutes itself (`dataBody_noPayload`). -/
 def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh → IProp GF
   | .first => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data) (b : DbFresh),
       ⌜dataFirstTie d Dd ∧ dataGoneTie jd cd ms n d ∧ freshTie cl.C d b⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
       dataKBLeft cl d ∗ monoNatAuthOwn c.γix 1 0 ∗
-      dataDirs c false blank jd cd ms n Dd ∗ dataDbFirst c g blank ms n Dd ∗ dataSnapsB c g (DataSub.snapMade ms) d)
+      dataDirs c false blank jd cd ms n Dd ∗ dataDbFirst c g blank ms n Dd ∗ dataSnapsB c g (DataSub.snapMade ms) d ∗
+      ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p)
   | .opened => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (i0 : Ino) (Dl Dc : backend.Data) (b : DbFresh) (x : Nat),
       ⌜dataDbTie d Dl Dc ∧ dataGoneTie jd cd ms n d ∧ freshTie cl.C d b ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc⌝ ∗
@@ -735,12 +741,49 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
       ⌜d.db = some Dn ∧ d.pend = some Ds ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dn ∧ x ≤ cl.idx Ds ∧
         (Dn = Ka ∨ Dn = Kb) ∧ (Ds = Ka ∨ Ds = Kb) ∧ dbLive Dn ∧ dbLive Ds⌝ ∗ dataBorn c.γf ∗ monoNatAuthOwn c.γix 1 x ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataRenNameV g j J i0 is ∗ bbolt.fileHoldsMDurC i0 Dn ∗ bbolt.fileHoldsMDurC is Ds ∗
-      cl.KBc Ka Kb ∗ dataSnapsB c g true d)
+      cl.KBc Ka Kb ∗ dataSnapsB c g true d ∗ ghostVar g.γdb 1 (Ka, Kb))
 
 /-- **The component's representation** (private): the abstract state's authoritative half (D6: the client holds the
 other, `walStore`'s shape) and the body at that state, at some sub-state. -/
 def dataRep (c : DataN) (cl : DataCl GF) (g : DataG) : IProp GF :=
   iprop(∃ d : DataAbs, ghostVar g.γa (1 : Qp).half d ∗ ∃ ph : DataPh, dataBodyAt c cl g d ph)
+
+/-- (D12') **No payload outside the body where no open is current**: at `first` and `ren j` the body holds `γdb`
+whole, so a payload's half beside it is refuted (what makes a payload law total over the body's sub-states). -/
+theorem dataBody_noPayload (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph : DataPh)
+    (hph : ph = .first ∨ ∃ j, ph = .ren j) (p : backend.Data × backend.Data) :
+    dataBodyAt c cl g d ph ∗ ghostVar g.γdb (1 : Qp).half p ⊢ False := by
+  have hq : ∀ (p1 p2 : backend.Data × backend.Data), ghostVar (GF := GF) g.γdb 1 p1 ∗ ghostVar g.γdb (1 : Qp).half p2 ⊢ False := by
+    intro p1 p2
+    iintro ⟨H1, H2⟩
+    ihave %h := ghostVar_valid_2 g.γdb p1 1 p2 (1 : Qp).half $$ H1 H2
+    exfalso
+    have h1 := h.1
+    rw [Qp.le_iff] at h1
+    simp only [Qp.val_add, Qp.val_half, Qp.val_one] at h1
+    grind
+  rcases hph with rfl | ⟨j, rfl⟩
+  · simp only [dataBodyAt]
+    iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, -, -, -, -, -, -, -, %p1, H1⟩, H2⟩
+    iapply hq p1 p $$ [$H1 $H2]
+  · simp only [dataBodyAt]
+    iintro ⟨⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, -, -, -, -, -, -, -, -, -, H1⟩, H2⟩
+    iapply hq (Ka, Kb) p $$ [$H1 $H2]
+
+/-- (H7-d11, 2026-12-09; P-C6, for `compK.dir`'s `.fresh` arm) **Code's side of a data store allocated at `first`**
+(`dataBootF`'s client output, `memBootFK.law`'s `DcF`): what the first `NewServer`'s data steps take, the halves the
+store's body does not hold: the abstract state's half at `DataAbs.empty` (`dataStore_nest`'s, D6), the view's half
+at `first` (D9), the data directory's path at the root `jd` and its whole call permission (`compFirstRows`' data rows;
+`bootstrap`'s `Mkdir`s of `member` and `member/snap` and the backend's open go through them), half of the backend
+file's one-shot `g.γk` unshot (the main tree's `dataDbRow` split: the open's commit joins and shoots it) and half of the
+first start's row state `c.γdr` at `jd` (code's half, the lender state of the lent updates on the data directory's
+claims, as `bootstrapContractK`'s pre; `dataJsTouchOnly`, as `MemberSlotAlloc`'s). The body's `dataDirs`/`dataDbFirst`
+hold the other halves of `γdr`/`γk` from `dataBootF`'s proof on (today whole: halved with it). -/
+def dataCodeF (c : DataN) (g : DataG) : IProp GF :=
+  iprop(ghostVar g.γa (1 : Qp).half DataAbs.empty ∗
+    ∃ (jd J i0 : Ino), dataView g (.first, J, i0) ∗ osPathS c.R c.dd (DFrac.own 1) jd ∗
+      osCallPerm (callKey c.R c.dd) 1 ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
+      ∃ x : Ino × DirCl × DataSub × backend.Data, ⌜dataJsTouchOnly x ∧ x.1 = jd⌝ ∗ ghostVar c.γdr (1 : Qp).half x)
 
 end rows2
 
@@ -1167,8 +1210,9 @@ def dataSnapCall (L : GooseLocalGS GF) (c : DataN) : IProp GF :=
 /-- **The member directory at rest for a fresh member** (`dataIdleFresh`'s `member` arm): the probe, and `member/snap`
 absent, with the whole claims on the data and member directories (`jd` at `h`, `jm` at `hm`), or present at `js`: the
 two directories' claims but on the path (`.except [member]`, `.except [snap]`: the path's claims are the snapshot
-directory's invariant's, the reshape of 2026-12-09), the path durable, the claim on `db` and the snapshot directory's
-invariant. -/
+directory's invariant's, the reshape of 2026-12-09), the path durable, the claim on `db` and the snapshot directory
+held raw at the roots (`snapCrash.snapDirRaw`: restcrash option 1, 2026-12-09; until then its invariant `snapDirKeep`,
+which a crash at rest cannot open without a second later credit). -/
 def dataMemberIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (jd : Ino) (h : NamesH) (jm : Ino)
     (hm : NamesH) (blank : Bool) (o : Option backend.Data) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -1180,7 +1224,7 @@ def dataMemberIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (jd : Ino)
          osNames (L := atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm') ∗
        osSpineDur jd [go!"member", go!"snap"] js ∗ dataSnapCall L c ∗
        osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ dataSnapDbIdle L hs blank o ∗
-       snapDirKeep (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC))
+       snapCrash.snapDirRaw c.R (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC))
 
 /-- **The data directory at rest for a fresh member** (the next generation's first-start input, `dataLeft0` at the
 whole claim on the data directory `jd`, route (A)), at the abstract `db` `o`; the claims in the arms (`dataMemberIdle`). -/
@@ -1201,12 +1245,13 @@ def dataBkLeft (L : GooseLocalGS GF) (i0 : Ino) (D : backend.Data) : IProp GF :=
   iprop(bbolt.fileHoldsMDurS (hG := ⟨G, atCtxD L⟩) i0 D ∨ bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L⟩) i0 D)
 
 /-- **The data directory at rest for a born member** (`srvCrashImageAt`'s data rows): the spine `member/snap` durable,
-its name `db` at the backend file `i0`, the file at the abstract `db`, the snapshot directory's invariant. -/
+its name `db` at the backend file `i0`, the file at the abstract `db`, the snapshot directory raw at the roots
+(`snapCrash.snapDirRaw`, restcrash option 1; the next generation's boot allocates its invariant, `snapDirRaw_alloc`). -/
 def dataIdleBorn (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (o : Option backend.Data) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (jd J i0 : Ino) (D : backend.Data), ⌜(c.dd, jd) ∈ c.R ∧ o = some D⌝ ∗
     osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameW J i0 ∗ dataSnapCall L c ∗ dataBkLeft L i0 D ∗
-    snapDirKeep (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC)
+    snapCrash.snapDirRaw c.R (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC)
 
 /-- **The data directory at rest after a crash, at the abstract state `d`** (2(a), the next generation's inputs):
 nothing pending; a fresh member's first-start leftovers, or a born member's image rows. -/

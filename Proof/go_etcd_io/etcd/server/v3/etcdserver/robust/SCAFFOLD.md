@@ -479,7 +479,7 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
     `compRP Wc Dc := ⟨walRepR at L, Wc, Dc⟩`, and `compKeepX`/`compCodeX` are definitionally `compKeep`/`compCode` there.
   - `I_comp_laws Wc Dc … hW hD hM hNS` takes the four named restart laws (`walBootR`, `dataBootR`, `memBootR`,
     `newServerR`).
-  - The `sorry`s left are `first`, `boot_fresh`, `crash`, `restCrash` and `newServer_fresh`.
+  - The `sorry`s left are `boot_fresh`, `crash`, `restCrash` and `newServer_fresh`.
 - **Design decision (c), coordinator-approved: the WAL's history is lent to its client.** This supersedes "walRep
   alone owns walHistH". During a run the WAL store's born arm does not own `walHistH`: it keeps the pure facts,
   `walSyncedLb` and a lent marker, and raft's `rnDurInvK` (unchanged; theorem A's cone untouched) owns it. A crash gets
@@ -535,6 +535,29 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
     `walUnbornG γbn` (exclusive) in `compWalLife`'s not-born arm `compWalLifeU` and `walBornG γbn` (persistent) in its
     born arm; `walBornG_unborn`/`compWalLifeU_born` refute the pair. Minted only by `walStoreR_alloc` (image path) and
     `walFresh_birth` (which spends `walUnbornG`). `walBootR.law`'s post binds `γbn` (H7-walarm, 2026-12-09).
+  - **walRepR's fresh arm and `walBootF`** (H7-walarm, 2026-12-09, `WalRestart.lean`): a third arm `walFreshK a γk γhw w`
+    (`w.fresh? = some k`, the WAL at rest `walRepC a w`, the store's half of the handle's one-shot unshot, the pins'
+    name `γk` owned whole). Refuted by code's restart witness (`walFreshK_pins`, its γk half) and by a chosen handle
+    (`walFreshK_shot`); its crash is `walRepC`'s at rest (`walFreshK_rest`). `walBootF a Q tok E w k hk : walRepC a w ∗
+    Q w ⊢ |={E}=> ∃ γw γk γhw, walStore walStoreN γw (walRepR a γk γhw ∗ Q) tok ∗ ghostVar γw ½ w ∗ walHdlP γhw` (a
+    theorem). Witness: the first start's boot (`compDiskF`'s `walRepC a w` at a fresh `w`, the first helper's
+    `I_comp_boot_fresh`).
+  - **The fresh arm's crash token and phases; `wal.Create`'s store step** (H7-walarm, 2026-12-09; P-C6 point 1 and H7's
+    rulings (a)-(c) on the Create design; `WalRestart.lean`, `WalCreateOps.lean`). `walFreshK` holds the area's
+    `walCrashTok a.W` (lent at `Create`'s end to `srvWalKeep h`; `walFreshK_rest` returns it at rest; `walBootF` takes it)
+    and one of two phases matching code's witness `walRWF γw γk γhw w p` (pinned at 605e0dca0a): **unpinned** (`p = none`:
+    `walRepC a w`, `γk` whole) or **pinned** (`p = some (i, b, ic)`: `γk` ½ + ¼ at `(i, [], b, ic)`, code's ¼, and
+    `walFreshPin a i b ic w`: checked `b = true` at `none`, the directory at `i` with `wal.ExistFalseOk`; renamed
+    `b = false` at `made md [] 0`, `walDurFresh md` at `i`, clean). Code's ¼ is its `ExistFalseOk` evidence (option (2)).
+    `walFreshK_pins` keeps its statement (a restart half against `γk` whole or ¾). `walRep`'s `made md [] 0` case gains
+    the lent arm `walLentAt h md 0` (ruling (a)): **the history is lent from `Create` on** (B3's `walHistH h [] true` is
+    code's), so `walRep_crash`/`compCrash_walOpen`'s lent disjunct is `∃ H, w = made md H m` (was `c :: H`;
+    `walRepR_born_crash` covers `[]`). Theorems: `walBootFC` (a checked first start), `walStoreF_rename` (the store
+    serves `walCreateX … ExistFalseOk`, `Q1 i := walRWF … (made md [] 0) (some (i, false, (id, cid)))`), and
+    `walStoreF_createEnd` (the end `AU` at `Q2 h := walCreatedF γw γhw h md`: `walHdlS γhw h`, `γw` ½, `srvWalKeep h`,
+    B3 at `Hs = []`, `m0 = 0`). Witness: the first start's `bootstrapNewWAL` (the first helper's
+    `I_comp_newServer_fresh`); the later fresh generations' checked phase is the follow-up (the fresh arm's
+    `Exist`/`Unsaved`/`Discard` probes).
   - **(P) walPendG** (H7-walarm, 2026-12-09): the generation's pending mark at `CompRN.γpn` (fresh at every boot):
     `walNoPendG γpn` (exclusive) until the first `Save`'s write, `walPendG γpn` (persistent) after; minted ONLY by
     `walFresh_pend` (the lifecycle to `.pending`), kept by the birth (it coexists with `walBornG`). `compWalLifeU` holds
@@ -587,7 +610,7 @@ running) and `memberInvR` (at `compX`). Theorem A' and the facade are unchanged:
 - **`sorry`s and owners:**
   | lemma | arm | owner |
   |---|---|---|
-  | `I_comp_first` | `.fresh` (the start) | n4b (WAL `none`) + n2os (data `first` at no directory) |
+  | `I_comp_first` | `.fresh` (the start) | **proved** (H7-first, `CompFirst.lean`'s `I_comp_first_X`, over `compWalA_first.law`) |
   | `I_comp_boot_fresh` | (2) `.fresh` | n4b (WAL fresh side) + n2os (data `first`, `isDataStore`'s allocation) |
   | `I_comp_boot_image` | (2) `.image w` | proving-2 (`RestartLaws.lean`) |
   | `I_comp_crash` | (3) | n4 (assembly, branch `robust-scaffold-crash`), over n2os's `dataBody_crash`/`dataBirthCrash.law`, n4b's closed crash, n4's `WalBornCrash` |
@@ -1032,7 +1055,18 @@ has to be built when the caller is.
 | `I_slot_first`, `I_slot_boot`, `I_slot_crash`, `I_slot_restCrash`, `I_slot_newServer` (SlotRealize) | `I_slot_laws` → `etcdBootCOff_viaSlot` (proved, theorem A's statement word for word) | **the bridge itself**: A's hypotheses are exactly the laws' inputs, and A is applied at the deployments its callers start (`TopLevelRobustness`). Non-vacuity is A's, the same as before the scaffold |
 | `Abs.lean`'s pure lemmas (`walAbsCrash_*`, `dataAbsCrash_*`, `phaseOk_*`, `absOf_*`, `noSnaps_crash`) | the crash laws above | not needed: the premises are the relation (`walAbsCrash`, `dataAbsCrash`) and its well-formedness, satisfiable by `walAbsCrash_total`/`dataAbsCrash_total`. `walAbsCrash_witness` shows a born outcome exists. `phaseOk_firstWrite`'s `dbLive D`: `witnessData_live` |
 | `WalReads.lean` (`walReadsOf_*`, `walAbsOfHist_*`) | `walRep_crash`, `walOkFrom_restartHist` | not needed: pure, premises `n ≤ j ≤ |Hs|` and `Hs ≠ []`, met at `Hs = [σ]` |
-| `compWalNone_of_freshA`, `compGeo_intro`, `compDataIdle_fresh`, `compLife_alloc` (CompFirst; H7-first, building blocks of `I_comp_first`) | no caller (`I_comp_first`, `sorry`) | premises are the first start's own: `walAreaFreshA` and the data directory's whole empty claim are `memberAreasFresh0`'s (`walAreasFresh_boot`, the share's `fsStartResG`), the pure geometry its facts and `dirFits_memberDataDir`; `compLife_alloc` takes none. **none yet** as a composed caller: blocked on the `compDiskF`/`walRepR` gaps (H7-first's report). Owner: the lead's ruling, then H7-first |
+| `compWalNone_of_freshA`, `compGeo_intro`, `compDataIdle_fresh`, `compLife_alloc`, `compWalAreas_upd`, `osNames_walA` (CompFirst; H7-first) | `I_comp_first_X` (proved) | the proved caller builds every premise from the first start's own resources: `walAreaFreshA` and the data directory's whole empty claim from `memberAreasFresh0` (`compWalAreas_upd` over the share's `fsStartResG` and `ServerStart`'s `FsInit`/`etcdWalAreasInit`), the geometry from those facts and `dirFits_memberDataDir`; `compLife_alloc` takes none |
+| `I_comp_first_X` (CompFirst; H7-first, 2026-12-09) = `I_comp_first` (CompLaws) | `I_comp_laws` (no caller yet; `I_slot_laws`'s twin) | premises `Hd`, `Hauth`, `Hrb` are A′'s own (`Hd`, `Hcls.1`, `hb`, as `I_slot_laws` gets them at `SlotRealize.lean:848`); `compWalA_first.law` is named (below). Its output `compDiskF` at its first arm is the witness owed to `compCrash_open`/`walRepR_closed_crashA`'s `walAreaInv a` (now produced). **Open**: `compWalA_first.law` |
+| `compWalA_first.law` (CompFirst; gap 3, M5 list, beside `compWalA_crash.law`) | `I_comp_first_X` | a law on `P`: at every generation, an area whose root is a root and whose directory is `srvWalDirOf cfg.DataDir'` is `P.walA`. Satisfiable at the `P` M5 builds iff `P.walA` is the area's geometry, which `compWalA_crash.law` also asks. **none yet**. Owner: M5 (whoever instantiates `CompP`) |
+| `compWalStore_first`, `compMemberInv_first`, `compCodeRows_first` (CompFirst; H7-first, boot's `.fresh` building blocks) | no caller (`I_comp_boot_fresh`, `sorry`) | premises are `compDiskF`'s at `I_comp_first_X`'s output: `walRepC a .none` and a `walFresh` half at `k = .none` (not pending), the other half and `dataFresh ½ .absent` at `phaseOk` (proved there), and `compX.unborn` = `slotProtoF`'s `raftState init` and snapshot map; `compCodeRows_first`'s `compRestF`/`slotProtoF` are `I_comp_first_X`'s output, `bootMarshal` the slot's `hm` law (as `slot_boot`), `memberClOk` A's `hok.1`; it gives `slotProtoF` back whole (`memberBoot` frames it). **none yet** as a composed caller; `I_comp_boot_fresh` waits on `dataBootF` (the data helper) and P-C6 |
+| `memBootFK.law` (CompLaws; gap 3, `memBootF`'s custody half, finalized 2026-12-09 after P-C6's rulings) | `I_comp_boot_fresh` (`sorry`) | premises: the disk's leftovers (`compFirstRows ∨ compLeftRows`, `compDiskF`'s last disjunct), `nodeBoot` and the registry and vacancy (`compCodeRows_first`'s returned `slotProtoF`), `walRWF … none` (`compWalStore_first`'s `ghostVar γw ½ w ∗ walHdlP γhw`), `dataCodeF` (`dataBootF`'s output). Not `raftState init`/the snapshot map (P-C6 point 2). **none yet**: proving-2's `compK` `.fresh` arm (P-C6) is its discharge. Owner: proving-2 |
+| `compBootMarshal.law` (CompLaws; `slot_boot`'s `hm`, the lead's ruling 2026-12-09) | `I_comp_boot_fresh` | the same law `I_slot_laws`' caller supplies (`SlotRealize.lean`'s `hm`); not new content |
+| `snapCrash.snapDir_crashRaw` (SnapDirRaw; H7-restcrash, 66568cfe1e) | `dataSnap_crash`, `dataBody_crash_first`'s inline case (DataCrash, proved, since 66db726e5c) | as `dataSnap_crash` (its callers build every premise; the pinned claims `dirOwnRawR`/`slotR` from `dataSnapOpen`'s `snapDir_splitR`) |
+| `snapCrash.snapDir_crashRaw_at` (SnapDirRaw; H7-restcrash; `KeptOnce`, a one-shot wand, in place of `snapDirKeptF`) | none yet: D11's `.first`/`.opened` crash case (D11 helper, branch `robust-scaffold-d11`) | **D11's `.first`/`.opened` crash case** when written: the D11 helper confirmed (2026-12-09) it discharges `KeptOnce` from the region crash's claim halves on `jd`'s `member` and `jm`'s `snap`, `osSharedInv` at `L` (`osPathS_lookup`) and `dataLeftHA` (the entries at every `K`). Owner: the D11 helper |
+| `snapCrash.snapDirRaw_crash` (SnapDirRaw; credit-free) | none yet: `I_comp_restCrash` (`sorry`; CompRestCrash, H7-restcrash) | the idle's `snapDirRaw` (`dataMemberIdle`/`dataIdleBorn`, built by the crash cases above) and the rest crash's inputs. **Witness: `I_comp_restCrash`** when written. Owner: H7-restcrash |
+| `snapCrash.snapDirRaw_alloc` (SnapDirRaw) | `dataBoot_born` (DataRestart, proved) | as `dataBoot_born` (`dataBirth_boot`) |
+| `compLeftRows` (CompRealize; compDiskF's second arm, P-C6 point 3, H7-restcrash 2026-12-09: was `emp`) | producers: `I_comp_crash`'s and `I_comp_restCrash`'s fresh cases (`sorry`), through `memberWal_crashLeft` (MemberWalBoot, proved) and `compWalNone_of_freshA`; consumer: P-C6's `.fresh` boot at a crash-made disk (`memBootFK.law`'s premise, `I_comp_boot_fresh`) | **none yet**: the producers are the witness when written (`memberWal_crashLeft`'s output at `L'` holds the token and one of the three area forms). Owners: H7-restcrash (restCrash's fresh case), I_comp_crash's owner, P-C6 (proving-2) for the consumer |
+| `I_comp_newServer_fresh` (CompLaws) | `I_comp_laws` | **stays `sorry`, not proved vacuously** (the H7 lead, 2026-12-09): at today's `compPK` its `.fresh` premise is `False`, so any proof would be vacuous. Waits on P-C6 |
 - **D7, done (lead's option (1), 2026-12-09).** A born store's backend is live, `dbLive D` (`Abs.lean`: the `meta`
   bucket present; `dbLive_ne : dbLive D → D ≠ ∅`, all `dataBoot_born` uses, to refute the torn `init`). `phaseOk`'s pending
   arm and `freshTie` are at `dbLive` (were `D ≠ ∅`, D1b); the born carry keeps `⌜d'.db = some D ∧ dbLive D⌝`; the born
@@ -1136,3 +1170,20 @@ Statements: `/shared/tmp/ps2/m4/bt/data.md`, which has a "D8/D9 round" section.
   `(i0, D', γo')`. Nothing ties `γo'` to the client's `γo`, but `run true`'s pin must match `bkHandle (γo, i0)`.
   Proposal: the view carries the token name at `ropen`.
 - `dataKBStep.law`: stated, unused (D10).
+
+## M4 Bt-ASM (branch `robust-m4-bt-asm/2026-12-09`): `compK`'s `Bt` over the stores, `BootRestartComp.lean`
+
+Defs tier, no `sorry` of its own, no `axiom`; `lake build` of the module passes on the VM. `bootRestartS R cfg U γ id N
+dir w := bootRestartS.kept … ∗ bootRestartS.recover …` (`bootstrapCrashContractK`'s two cases with the slot's rows
+replaced by the WAL store `walStore walStoreN γw (walRepR a γk γhw) (token γtw)` with `walAreaInv a`, code's witness
+`walRW γw γk γhw o`, and the data client's side `dataClientR`/`dataOpenIn`/`dataKp`; the stores' names bound inside the
+`□ ∀`), and `bootRestartS_holds hC hStep hEx hBack : bootRestartK.law (fun … => bootRestartS …)`, from
+`bootstrap.wp_restartKeptG`/`wp_restartRecoverG` at `bootRestartG.lens_storeR` (nt = true, take vacuous) and DATA's
+modes. Hypotheses: `bootRestartG.callees`, `walHandleStepK.law`, `existNamed.law`, `bootRestartS.backend.law`
+(`specRestartAtM` at `bootFwL` of the store). It reaches DATA's `sorry`s (`dataOpenGlue`, `dataRecLaw`, D9b).
+Open for the lead (`/shared/tmp/ps2/m4/bt/asm.md`): `compKeepX`/`compCodeX`'s WAL rep is `RP.Rw … ∗ compWalLife …`, the
+lens's is `walRepR` exactly; `hBack` needs `recoverSnapshot.specAtM` at `bootFwL`; P-C4 (what `compK.dir` must hold).
+- **D12' (2026-12-09).** One payload pair `γdb` per generation, accounted for in every arm: half in the open arms,
+  whole in `first` and `ren j` (the old payload and file taken back at the rename's update, `cmtKc_take` with `ropen`'s
+  token), half in `run false`'s `dataBkClosed`. `dataBody_noPayload`: a payload half at `first`/`ren` is refuted. The
+  producer of `first` (`dataBootF`) allocates `γdb` whole; `dataRecLaw`'s rename update supplies `ren`'s. Ledger "D12'".

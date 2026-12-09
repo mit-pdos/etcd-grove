@@ -28812,4 +28812,23 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   and `dataDbNameV`/`dataRenNameV` beside the name's half; `ren j` at the renamed inode), the client's from
   `dataBoot_born` at `(run false, J, i0)`, the `(J, i0)` of code's `nameAtFQJ`; `dataView_agree`/`dataView_update`.
   `γk` leaves `run o` and `ropen` (kept by `opened`/`moved`, the first start's one-shot).
+- **D12' (n2os, 2026-12-09; approved by the H7 lead and within the coordinator's D12 ruling).** `dataBodyAt`'s `first`
+  and `ren j` arms hold the payload pair `γdb` whole (`first`: `∃ p, ghostVar g.γdb 1 p`; `ren j`: `ghostVar g.γdb 1
+  (Ka, Kb)`, beside the old payload's `KBc Ka Kb`). **Defect:** `ren j` held no `γdb` half while the first open's
+  record kept its payload (`dataKB`: a `γdb` half) through the stop, and the second open needs a half for its own
+  payload: three halves (`dataRecLaw`'s `dataKp` unprovable), and a payload law fired at `ren`/`first` could neither
+  step `γdb` nor refute itself (D10/F11's (ii)). **Change:** one `γdb` per generation; at the rename's update the old
+  file and payload are taken out of the stopped commit invariant's closed arm with the body's token `γo`
+  (`cmtKc_take`, InvNew.lean:306, already proved: no edit in theorem A's cone), so `ren j` holds both halves; each
+  open gives one half to its payload. `dataBody_noPayload` (proved): at `first`/`ren j` a payload's half is refuted.
+  **Evidence (pinned etcd, `.lake/go-src/etcd` d60ae05):** `RecoverSnapshotBackend` (server/storage/backend.go:113-125)
+  calls `oldbe.Close()` (:123) before `OpenSnapshotBackend` (:124), whose `os.Rename(snapPath, cfg.BackendPath())` is
+  at :71; `backend.Close` (server/storage/backend/backend.go:484-490) closes `stopc` and waits on `donec`, which the run
+  loop closes (`defer`, :467) after `batchTx.CommitAndStop()` (:474), then closes bbolt's DB (bbolt refuses `Begin`
+  after `Close`): the stale backend commits nothing after the rename. The skip path (:118-121) keeps `oldbe` running
+  (`ropen → run true`, no rename). Crash windows: between `Close` and the rename the body is at `ropen` (the record's
+  crash law covers the closed arm, unchanged); the take is at the rename's commit point, together with `ropen → ren j`,
+  so no new window; `dataAbsCrash` unchanged. The current open's law stays client-input on l2 (D10/F11 apart).
+  Rejected: D12 (a payload name per open with a registry of retired halves), which changed six of proving-2's
+  definitions.
 - **Decision:** prototype on the scaffold branch for #92 M4 (lead, 2026-12-09).

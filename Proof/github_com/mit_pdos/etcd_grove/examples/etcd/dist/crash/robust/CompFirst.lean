@@ -18,6 +18,11 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRealize
 public import Proof.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackendLemmas
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalLayoutFits
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WalAreas
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.FsExts
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberSplit
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberDirLaws
 
 @[expose] public section
 
@@ -32,7 +37,7 @@ namespace etcd_dist
 namespace Robust
 
 open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
-open Perennial.EtcdGrove.Robust (WalAbs DataAbs DataN DataCl WalFresh DbFresh phaseOk freshTie walRepC dataFresh
+open Perennial.EtcdGrove.Robust (walBootF walUnbornG_alloc walNoPendG_alloc walRepR walHdlP walStoreN walStore WalAbs DataAbs DataN DataCl WalFresh DbFresh phaseOk freshTie walRepC dataFresh
   dataIdle dataIdleFresh dataCarry dataKBLeft dataSnapsC)
 
 /-! ## The WAL area at a first start -/
@@ -80,7 +85,70 @@ theorem compWalNone_of_freshA (a : WalA GF) (dir : GoString) :
     iframe Hwi Hsh
   iframe Hk Ht
 
+/-- **boot's `.fresh` arm, the WAL store** (H7-first, over walarm's `walBootF`): the WAL at rest at a fresh phase `k`
+not pending, with the store's lifecycle half, gives the WAL store over `walRepR ∗ compWalLife` (in `walRepR`'s fresh arm,
+the generation's not-born mark `walUnbornG` and its no-pending mark `walNoPendG` allocated here), its crash token, the
+caller's half of the abstract state and code's half of the handle's one-shot. -/
+theorem compWalStore_first (a : WalA GF) (γwf : GName) (E : CoPset) (w : WalAbs) (k : WalFresh)
+    (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md) :
+    walRepC a w ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
+      ∃ (γbn γpn γtw γw γk γhw : GName),
+        walStore (L := hG.goose_localGS) walStoreN γw
+          (fun w => iprop(walRepR a γk γhw w ∗ compWalLife γwf γbn γpn w)) (token (GF := GF) γtw) ∗
+        token (GF := GF) γtw ∗ ghostVar γw (1 : Qp).half w ∗ walHdlP γhw := by
+  iintro ⟨Hc, Hf⟩
+  imod walUnbornG_alloc (GF := GF) with ⟨%γbn, Hbn⟩
+  imod walNoPendG_alloc (GF := GF) with ⟨%γpn, Hpn⟩
+  imod token_alloc (GF := GF) with ⟨%γtw, Htw⟩
+  imod walBootF a (compWalLife γwf γbn γpn) (token (GF := GF) γtw) E w k hk $$ [Hc Hf Hbn Hpn]
+    with ⟨%γw, %γk, %γhw, Hs, Hw, Hp⟩
+  · iframe Hc
+    unfold compWalLife
+    ileft
+    unfold compWalLifeU
+    iexists k
+    isplitr; · ipureintro; exact hk
+    iframe Hf Hbn
+    cases k with
+    | pending md => exact absurd rfl (hnp md)
+    | _ => unfold compPendK; iexact Hpn
+  imodintro
+  iexists γbn, γpn, γtw, γw, γk, γhw
+  iframe Hs Htw Hw Hp
+
 end wal
+
+section minv
+attribute [local instance] GooseGlobalGS.gooseInvGS
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- **boot's `.fresh` arm, the member invariant** (H7-first): the member's two lifecycle halves at a `phaseOk` phase
+not pending and the not-born protocol state allocate `memberInvR` at its not-born arm, with its crash token. -/
+theorem compMemberInv_first (X : CompExports GF) (C : Perennial.EtcdGrove.Robust.CoupleCtx) (γw γd : GName) (E : CoPset) (k : WalFresh)
+    (b : DbFresh) (hph : phaseOk C k b) (hnp : ∀ md, k ≠ .pending md) :
+    X.walFresh γw (1 : Qp).half k ∗ X.dataFresh γd (1 : Qp).half b ∗ X.unborn ⊢ |={E}=>
+      ∃ γt : GName, memberInvR X C γw γd γt ∗ token (GF := GF) γt := by
+  iintro ⟨Hw, Hd, Hu⟩
+  imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
+  unfold memberInvR
+  imod inv_alloc memberN E iprop(
+    (∃ (k : WalFresh) (b : DbFresh), X.walFresh γw (1 : Qp).half k ∗ X.dataFresh γd (1 : Qp).half b ∗
+        ⌜phaseOk C k b⌝ ∗ pendingCerts X γw γd k ∗ X.unborn) ∨
+    (∃ md, X.walSaved γw md ∗ X.dataBorn γd) ∨
+    (crashed ∗ token (GF := GF) γt)) $$ [Hw Hd Hu] with Hinv
+  · inext; ileft
+    iexists k, b
+    iframe Hw Hd Hu
+    isplitr; · ipureintro; exact hph
+    cases k with
+    | pending md => exact absurd rfl (hnp md)
+    | _ => unfold pendingCerts; iempintro
+  imodintro
+  iexists γt
+  iframe Hinv Ht
+
+end minv
 
 /-! ## The geometry -/
 
@@ -187,6 +255,293 @@ theorem compLife_alloc (L : GooseLocalGS GF) (cl : DataCl GF) (R : Fs.Roots) (rw
   iempintro
 
 end data
+
+/-! ## The file-extension instances of an area -/
+
+section bridge
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [Sf : ExtSemantics Fs.fsExt] [Of : Fs.FsSemOk] [Hf : HasExt Fs.fsExt]
+variable {GF : BundledGFunctors}
+
+/-- A names claim at a WAL area's file-extension instances is the claim at the program's (the same, by
+`HasExt.sem_eq`; as `CrashImageKRFHolds.lean`'s `osInv_walA`). -/
+theorem osNames_walA [GoGlobalContext] [G : GooseGlobalGS HasLC.hasLC GF] (a : WalA GF) (h : a.ext = Sf)
+    (L : GooseLocalGS GF) (j : Fs.Ino) (hn : Fs.NamesH) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; Fs.osNames (L := L) j (.except []) (DFrac.own 1) hn) ⊢
+      Fs.osNames (L := L) j (.except []) (DFrac.own 1) hn := by
+  cases a
+  simp only at h
+  subst h
+  exact .rfl
+
+end bridge
+
+/-! ## (1) first -/
+
+section first
+
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
+  GooseGlobalGS.gooseInvGS etcdFsSemOk
+
+open etcdstart github_com.mit_pdos.etcd_grove.examples.etcd.dist
+
+/-- **The machine's fresh areas from its file start resources** (`MemberFirstShare.lean`'s `walAreas_upd`, copied: that
+module is a linking one, which this defs module cannot import). -/
+theorem compWalAreas_upd [GoGlobalContext] [go.BasicIntoValInj] {GF : BundledGFunctors} [hG : HeapGS .hasLC GF]
+    [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (hPre : AbsDiskGpreS GF)
+    (hsat : Fs.FsStepSat (Fs.NoIoErr allIo)) (hsatL : Fs.FsStepSat (Fs.NoMapLockErr allIo))
+    (hsatM : Fs.FsStepSat (Fs.NoFileMax allIo))
+    (st : Fs.OsState) (hfs : Fs.FsInit st)
+    (Ds : List GoString) (hDs : Ds.Nodup) (hW : etcdWalAreasInit st Ds)
+    (hF : ∀ d ∈ Ds, Fs.DirFits (srvWalDirOf d))
+    (hrb : ReceiptBoundLe GF (2 ^ 62)) :
+    ⊢ Fs.osInv (L := hG.goose_localGS) -∗
+      Fs.osShared (L := hG.goose_localGS) st.fs.roots (st.fs.treeDur, []) ={⊤}=∗
+      [∗list] d ∈ Ds, memberAreasFresh0 (GF := GF) d := by
+  have hR : Fs.RootsOk st.fs.roots := hfs.2.2.2.1
+  have htw : Fs.TreeWf st.fs.roots st.fs.treeDur := hfs.2.2.2.2.1
+  iintro #Hinv Ht
+  unfold Fs.osShared
+  icases Ht with ⟨#Hsh, #Hab, Hperms, #-, Hall⟩
+  unfold Fs.osCallPerms
+  have hmemJ : ∀ j : Fs.Ino, (∃ r, (r, j) ∈ st.fs.roots) →
+      j ∈ (GMap.toList (Fs.Hist.now (st.fs.treeDur, []))).map (·.1) := by
+    rintro j ⟨r, hrj⟩
+    have hj : j ∈ st.fs.treeDur := htw.1 j (Fs.Reach.root _ _ hrj)
+    cases hl : st.fs.treeDur !! j with
+    | none => have := (GMap.mem_iff _ _).1 hj; rw [hl] at this; cases this
+    | some x => exact List.mem_map.2 ⟨(j, x), (GMap.mem_toList _ _ _).2 hl, rfl⟩
+  have hmemM : ∀ r j, (r, j) ∈ st.fs.roots → GMap.delete [] (Fs.permMap st.fs.roots) !! r = some () := by
+    intro r j hrj
+    have hne : ([] : GoString) ≠ r := by
+      obtain ⟨cs, hcs, -, hrc⟩ := (hR.2.2 _ hrj).1
+      intro h0
+      rw [← h0] at hrc
+      cases cs with
+      | nil => exact hcs rfl
+      | cons c cs => simp [joinPath] at hrc
+    rw [GMap.lookup_delete_ne _ hne]
+    exact Fs.permMap_lookup st.fs.roots _ (.inr ⟨j, hrj⟩)
+  iapply (walAreasFresh_boot hPre hsat hsatL hsatM st.fs.roots (st.fs.treeDur, []) rfl hR hrb Ds
+    ((GMap.toList (Fs.Hist.now (st.fs.treeDur, []))).map (·.1)) (GMap.delete [] (Fs.permMap st.fs.roots))
+    hDs (fun d hd => (hW d hd).1) hF
+    (fun d hd => by
+      obtain ⟨j, hrj, hsl⟩ := (hW d hd).2.1
+      exact ⟨j, hrj, hmemJ j ⟨_, hrj⟩, hsl⟩)
+    (fun d hd => by
+      obtain ⟨j, hrj, he⟩ := (hW d hd).2.2
+      exact ⟨j, hrj, hmemJ j ⟨_, hrj⟩, he⟩)
+    (fun d hd => by
+      obtain ⟨j, hrj, -⟩ := (hW d hd).2.1
+      exact hmemM _ j hrj)
+    (fun d hd => by
+      obtain ⟨j, hrj, -⟩ := (hW d hd).2.2
+      exact hmemM _ j hrj)) $$ Hinv Hsh Hab Hall Hperms
+
+variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+  [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+  [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
+  [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+
+/-- **The first start's WAL area is the member's** (gap 3, the H7 lead's ruling 2026-12-09: a law on `P`, on the M5
+list beside its crash twin `compWalA_crash.law`): an area whose root is a root and whose WAL directory is the
+configuration's (`memberAreasFresh0`'s, at the start) is `P.walA` at every generation. Owned by whoever instantiates
+`CompP` (M5). -/
+abbrev compWalA_first.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (P : CompP etcdDistGF) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF) (a : WalA etcdDistGF), (a.r, a.jr) ∈ a.R → a.dir = srvWalDirOf cfg.DataDir' →
+    P.walA L a
+
+include lctx in
+set_option maxHeartbeats 1600000 in
+/-- **(1) first at `I_comp`** (`memberFirst_of_share_law_holds`'s route, P3): the start's share and the machine's file
+start give the components at rest at `.fresh` (`compDiskF`, its first-not-yet-booted arm with the area's exclusive rows,
+gap 2) and the first start's protocol state (`slotProtoF`), at a well-formed deployment with auth off and a receipt
+bound up to `etcdSteps` (gap 4: A′'s `Hd`, `Hcls.1`, `Hrb`), over `compWalA_first.law`. -/
+theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
+    (Hd : d.WellFormed) (Hauth : d.cfg.auth = false) (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
+    (hWA : compWalA_first.law (memberCfgD d i) P) :
+    MemberDiskI.first.law (I_comp (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P) c d boot i := by
+  intro L m σ hL hm Hσ
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  simp only at hL
+  subst lc
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
+  have hrb : ReceiptBoundLe etcdDistGF (2 ^ 62) := ⟨by unfold etcdSteps at Hrb; omega⟩
+  obtain ⟨-, -, -, -, hnames⟩ := Hd.members
+  have hnl : m.name.length ≤ 200 := by
+    have := hnames m (List.mem_of_getElem? hm); unfold typed.maxNameLen at this; exact this
+  have hgetD : d.members.getD i ⟨go!"", go!"", go!""⟩ = m := by
+    rw [List.getD_eq_getElem?_getD, hm]; rfl
+  have hidmem : d.ids.getD i (W64 0) ∈ d.ids := by
+    rw [ids_getD d i m hm]; exact List.mem_of_getElem? (ids_getElem? d i m hm)
+  obtain ⟨Hpfxnd, -, -⟩ := idPfxsOf_ok d.ids Hd.idsLow.1 Hd.idsLow.2
+  have Hx : xsOf d.ids c.idx (idPfxOf (W16 (uint.Z (d.ids.getD i (W64 0))))) =
+      (c.idx (d.ids.getD i (W64 0))).slog :=
+    xsOf_at _ _ Hpfxnd _ hidmem
+  have hdd : (memberCfgD d i).DataDir' = memberDataDir m.name := by simp only [memberCfgD, memberDirCfg, hgetD]
+  unfold memberShareD memberPcRD memberPcR memberGenR memberDistFacts
+  rw [Hauth]
+  iintro Hshare Hfs Hgs
+  icases Hshare with ⟨%cret, %-, #Hcf, #Hpeers, Hslice, #Haddr, -⟩
+  unfold Net.fsStartResG
+  icases Hfs with ⟨#Hos, -, Htree⟩
+  imod (compWalAreas_upd (hG := hG) ⟨etcdDistGF_allG⟩ etcdFsExts_sat etcdFsExts_satL etcdFsExts_satM
+    (extLocal Fs.fsExt σ.world) Hσ.1 [memberDataDir m.name] (List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩)
+    Hσ.2 (fun dd hdd => by
+      rw [List.mem_singleton.1 hdd]
+      exact dirFits_srvWalDirOf_memberDataDir m.name hnl) hrb) $$ Hos Htree with Hareas
+  icases BigSepL.bigSepL_cons.1 $$ Hareas with ⟨Hwa, -⟩
+  iunfold memberAreasFresh0 at Hwa
+  icases Hwa with ⟨%a, %hrR, Hfa, %jd, %hn, %hp, Hdd⟩
+  obtain ⟨hdR, hrne, hca, -, he, hs⟩ := hp
+  icases walAreaFreshA_facts a _ $$ Hfa with ⟨%hfa, Hfa⟩
+  obtain ⟨hdir, hin, -, -⟩ := hfa
+  icases compWalNone_of_freshA a _ $$ Hfa with ⟨Hrc, #Hai, Hak, Htok⟩
+  have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
+  icases Hdd with ⟨-, -, -, Hpath, Hcp, Hnm⟩
+  ihave Hnm := osNames_walA a hext _ jd hn $$ Hnm
+  -- the slice
+  simp only [memberClD, memberClOf, memberIdD, clusterFactsOf, memberSliceOf]
+  iunfold etcdstart.memberSlice at Hslice
+  icases Hslice with ⟨⟨Hp, Hkf, ⟨#Hnbg, Hrs, Hv⟩, %γd, %hγd, Hsd⟩, Hw, ⟨Hst, Hcok, Hrev, Hreg⟩, Ht⟩
+  -- the lifecycles
+  imod (compLife_alloc (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) P.cl a.R a.r (memberDataDir m.name) γd γd)
+    with ⟨%N, %hN, Hw1, Hw2, Hdf, Hdc⟩
+  obtain ⟨hNR, -, hNdd, -, -⟩ := hN
+  ihave Hdi := compDataIdle_fresh (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) N.c P.cl jd hn (by rw [hNR, hNdd]; exact hdR) hs
+    he $$ Hnm
+  imodintro
+  isplitr []
+  · isplitr [Hgs]
+    · isplitl []
+      · iexact Hcf
+      iexists c.reg (d.ids.getD i (W64 0)), Perennial.EtcdGrove.Robust.MemberDur.fresh
+      simp only [compDisk, slotProto]
+      isplitl [Hrc Hak Htok Hpath Hcp Hw1 Hw2 Hdf Hdc Hdi Hp Hkf Hw Hst Hcok Hrev Ht]
+      · iunfold compDiskF
+        iexists N, a, WalAbs.none, DataAbs.empty, WalFresh.none, DbFresh.absent
+        isplitr
+        · ipureintro
+          refine And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_
+            (And.intro ?_ ?_))))))
+          · rw [hNdd, hdd]
+          · exact hWA _ a hrR (by rw [hdd]; exact hdir)
+          · exact hNR
+          · exact compGeo_intro N.c a (by rw [hNdd]; exact hrne) hrR hin (by rw [hNdd]; exact hca)
+              (by rw [hNdd]; exact dirFits_memberDataDir m.name hnl)
+          · rfl
+          · rfl
+          · intro md h; cases h
+          · simp [phaseOk]
+        iframe Hrc Hai Hw1 Hw2 Hdi Hdc Hdf
+        isplitl [Hp Hkf Hw Hst Hcok Hrev Ht]
+        · iunfold compRestF
+          iexists 0, xsOf d.ids c.idx (idPfxOf (W16 (uint.Z (d.ids.getD i (W64 0))))),
+            c.idx (d.ids.getD i (W64 0)), c.cok (d.ids.getD i (W64 0)), c.rev (d.ids.getD i (W64 0))
+          isplitr
+          · ipureintro; exact Hx
+          iframe Hp Hkf Hnbg Hw Hst Hcok Hrev
+          ileft; iexact Ht
+        ileft
+        iunfold compFirstRows
+        rw [hNdd]
+        iframe Hak Htok
+        iexists jd
+        iframe Hpath Hcp
+      · iunfold slotProtoF
+        iframe Hrs Hv Hreg
+        iexists γd
+        iframe Hsd
+        ipureintro; exact hγd
+    · iexact Hgs
+  · iframe Hpeers Haddr Hnbg
+
+
+/-- **boot's `.fresh` arm, code's rows** (H7-first; `slot_boot`'s `.fresh` arm's `memberBoot_of_sliceK` step): the
+first start's non-area rows `compRestF` and its protocol state `slotProtoF` (the registry at `γm`) give `compCode`'s rows
+`srvRaftLogInv`, `srvReqIds`, `kvMember` at request names `ρ` that agree with the cluster's, raft's names the member's
+at the registry `γm`, auth off; and give back the protocol state with the node's boot token (`memberBoot` frames them
+through: P-C6 point 2 keeps `raftState init` and the snapshot map for `memberInvR`'s not-born arm, the vacancy and the
+registry for the custody). -/
+theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv : mvcc.api.MvccName)
+    (L : GooseLocalGS etcdDistGF) (γm : GName) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    (⊢ bootMarshal (GF := etcdDistGF) C.ps C.ctxs C.bl -∗
+      etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
+      compRestF C id -∗ slotProtoF C id γm ={⊤ \ ↑memberRobustN}=∗
+      ∃ (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF),
+        ⌜memberNmOk C.γk ρ ∧ ρ.rd.raft = ⟨{ C.γ with reg := γm }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
+        srvRaftLogInv ρ.rd.raft ∗ srvReqIds ρ E₀ id ∗ MemberDir.kvMember ρ E₀ ∗
+        nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id ∗ slotProtoF C id γm) := by
+  have ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau⟩ := Hcok
+  letI hG : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iintro #Hm #Hcf Hr Hp
+  iunfold compRestF at Hr
+  icases Hr with ⟨%n, %x, %γs, %cok, %rev, %Hx, ⟨Hkey, Hkf, #Hnbg⟩, Hwt, ⟨Hst, Hcok', Hrev'⟩, Ht⟩
+  iunfold slotProtoF at Hp
+  icases Hp with ⟨Hrs, Hv, Hsd, Hreg⟩
+  imod (memberBoot_of_sliceK C.γ C.ps C.ctxs C.bl γm C.issued C.cnt C.wn C.fs C.gen C.γk
+      (fun _ => srvFloorFacts (GF := etcdDistGF) γs.slog) id γmv γs cok rev x Hx hiss hwn hfs hgen hc0 hch hlog hcau
+      hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n
+      (⊤ \ ↑memberRobustN)) $$ Hm Hcf [Hkey Hkf Hrs Hv Hsd Hwt Hst Hcok' Hrev' Hreg Ht] with ⟨%ρ, %Hρ, Hmb⟩
+  · iunfold memberSliceK
+    iframe Hkey Hkf Hnbg Hrs Hv Hsd Hwt Hst Hcok' Hrev' Hreg Ht
+  have Hkc : memberNmOk C.γk ρ := Hρ.2.2.2.2.2
+  iunfold memberBoot at Hmb
+  icases Hmb with ⟨%Hρb, %-, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
+    Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+  obtain ⟨hraft, hc0', hch', hlog', hpfx, -, hNx, -, hrau⟩ := Hρb
+  imodintro
+  iexists ρ, env₀ γmv γs rev (srvApi.kvNx ρ.rd)
+  isplitr
+  · ipureintro; exact ⟨Hkc, hraft, hrau⟩
+  isplitr
+  · iexact Hsrl
+  isplitl [Hids Hwtok]
+  · iapply (srvReqIds_intro ρ _ id hpfx)
+    isplitr
+    · iexact Hidc
+    isplitr
+    · iexact Hpfxi
+    isplitr
+    · iexact Hidk
+    isplitr
+    · iexact HNZ0
+    isplitl [Hids]
+    · iexact Hids
+    isplitl [Hwtok]
+    · iexact Hwtok
+    isplitr
+    · iexact Hpmint
+    iexact Hrdctx
+  isplitl [Hidx Hcokm Hrev Hnk Hlw]
+  · iapply (MemberDir.kvMember_intro ρ _ hc0' hch' hlog' hNx)
+    isplitr
+    · (try simp only [kvInvM_false])
+      iexact Hkvinv
+    isplitl [Hidx]
+    · iexact Hidx
+    isplitl [Hcokm]
+    · iexact Hcokm
+    isplitl [Hrev]
+    · iexact Hrev
+    isplitl [Hnk]
+    · iexact Hnk
+    iexact Hlw
+  isplitl [Hnb]
+  · iexact Hnb
+  iunfold slotProtoF
+  iframe Hrs Hv
+  isplitl [Hsdir]
+  · iexists γd
+    iframe Hsdir
+    ipureintro; exact Hsloc
+  iExactEq Hreg; rfl
+
+end first
 
 end Robust
 end etcd_dist

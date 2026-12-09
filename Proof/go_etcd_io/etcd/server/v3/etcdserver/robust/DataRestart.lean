@@ -163,6 +163,24 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   iunfold dataIdleBorn at Hidle
   icases Hidle with ⟨%jd, %J, %i0, %D', %hj, #Hsp, Hdn, Hcall, Hbk, Hkeep⟩
   obtain ⟨hjd, hD'⟩ := hj
+  -- the snapshot directory's invariant, allocated from its raw form (restcrash option 1)
+  iunfold dataDbNameW at Hdn
+  icases Hdn with ⟨%hfs, Hdn⟩
+  obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := hfs
+  have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
+  subst hSc
+  iunfold dataSnapCall at Hcall
+  icases Hcall with ⟨%hcall, #Hoi, Hcp⟩
+  imod snapCrash.snapDirRaw_alloc (nec := nec) (atCtxD L) c.R (config.snapDirOf c.dd) c.γd (dataImg c cl) cl.RmC E
+    $$ Hkeep Hoi Hsi with ⟨Hkeep, -⟩
+  ihave Hcall : iprop(dataSnapCall L c) $$ [Hcp]
+  · iunfold dataSnapCall
+    isplitr; · ipureintro; exact hcall
+    iframe Hoi Hcp
+  ihave Hdn : iprop(dataDbNameW J i0) $$ [Hdn]
+  · iunfold dataDbNameW
+    isplitr; · ipureintro; exact ⟨_, hcx⟩
+    iexact Hdn
   ihave Hdn2 := dataDbName_share L c jd J i0 hjd $$ Hsi Hsp Hdn Hcall
   icases Hdn2 with ⟨Hdn, Hcode⟩
   rw [hdb] at hD'

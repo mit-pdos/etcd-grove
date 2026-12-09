@@ -25,6 +25,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartWalOpenLent
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartWalDropLent
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CrashCoreLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashPure
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
 import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
 import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
 
@@ -266,14 +267,129 @@ theorem walClosedC_split (a : WalA GF) (md : WalMeta) (c : StorContents) (H : Li
   ipureintro
   simpa using hf
 
+/-- **The fresh arm's pinned content** (walarm, `wal.Create`'s store step, 2026-12-09) at the incarnation `i`:
+- `b = true`, **checked**, at `w = .none`: the directory's fragment at `i` holds no WAL or `Exist`'s `false` view
+  (`wal.ExistFalseOk`), nothing saved, clean if any: `Create`'s rename may run;
+- `b = false`, **renamed**, at `w = .made (walMetaEnc ic.1 ic.2) [] 0`: `Create`'s rename committed, the fresh WAL
+  `walDurFresh` at `i`, clean: `Create`'s end update may run. -/
+def walFreshPin (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  match b with
+  | true => iprop(⌜w = .none⌝ ∗ ∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗
+      ⌜wal.ExistFalseOk o ∧ ∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i))
+  | false => iprop(⌜w = .made (walMetaEnc ic.1 ic.2) [] 0⌝ ∗
+      WalFs.walDiskAtI a.dir i (walDurFresh (walMetaEnc ic.1 ic.2)) ∗ WalFs.walCleanI a.dir i)
+
+instance walFreshPin_timeless (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs) :
+    Timeless (walFreshPin a i b ic w) := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  cases b <;> simp only [walFreshPin] <;> infer_instance
+
+/-- **The WAL fresh and not opened** (walBootF, 2026-12-09): at a fresh phase (`w.fresh? = some k`: no WAL, a WAL with
+nothing saved, a pending birth), the store's half of the handle's one-shot unshot (`compSrvCrash.law`'s "not opened";
+`wal.Create` shoots it) and (P-C6 point 1, ruled 2026-12-09 on #92) the area's crash token `walCrashTok a.W`, as the
+closed arm holds it (ruling (A)): the store keeps it until `wal.Create`'s end lends it to the run's `srvWalKeep`. And one
+of two phases, matching code's witness `walRWF` (walarm, approved by H7 2026-12-09):
+- **unpinned** (code's `walRWF … none`, from `walBootF`): the WAL at rest `walRepC a w`, and the restart pins' name `γk`
+  owned whole; a restart witness of code's (`γk`'s half) is refuted by the whole (`walFreshK_pins`);
+- **pinned** (code's `walRWF … (some (i, b, ic))`): three quarters of `γk` at `(i, [], b, ic)` (a half and a quarter;
+  code holds the last quarter) and the pinned content `walFreshPin a i b ic w` (checked at `b = true`, renamed at
+  `b = false`); a restart witness's half is refuted by the three quarters (`walFreshK_pins`). The pinned content is
+  the WAL at rest too (`walFreshPin_rest`), so a crash in either phase returns `walRepC a w` (`walFreshK_rest`). -/
+def walFreshK (a : WalA GF) (γk γhw : GName) (w : WalAbs) : IProp GF :=
+  iprop(∃ k : WalFresh, ⌜w.fresh? = some k⌝ ∗ walHdlP γhw ∗ WalFs.walCrashTok (W := a.W) ∗
+    ((∃ v : Nat × WalHist × Bool × (w64 × w64), walRepC a w ∗ ghostVar γk 1 v) ∨
+     (∃ (i : Nat) (b : Bool) (ic : w64 × w64), ghostVar γk (1 : Qp).half (i, ([] : WalHist), b, ic) ∗
+       ghostVar γk (1 : Qp).half.half (i, ([] : WalHist), b, ic) ∗ walFreshPin a i b ic w)))
+
+instance walFilesH_timeless' (a : WalA GF) : Timeless (walFilesH a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  unfold walFilesH; infer_instance
+
+instance walRepC_timeless (a : WalA GF) (w : WalAbs) : Timeless (walRepC a w) := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> simp only [walRepC] <;> infer_instance
+
+instance walFreshK_timeless (a : WalA GF) (γk γhw : GName) (w : WalAbs) : Timeless (walFreshK a γk γhw w) := by
+  unfold walFreshK; infer_instance
+
 /-- **The restart's representation** (see the file header). -/
 def walRepR (a : WalA GF) (γk γhw : GName) (w : WalAbs) : IProp GF :=
   iprop((∃ (iw : Nat) (Hs : WalHist) (dr : Bool) (ic : w64 × w64), ghostVar γk (1 : Qp).half (iw, Hs, dr, ic) ∗
       walClosedK a iw Hs dr ic w ∗ walHdlP γhw) ∨
-    (∃ h : WalH GF, walHdlS γhw h ∗ ⌜h.toWalA = a⌝ ∗ walRep h w))
+    (∃ h : WalH GF, walHdlS γhw h ∗ ⌜h.toWalA = a⌝ ∗ walRep h w) ∨
+    walFreshK a γk γhw w)
 
 instance walRepR_timeless (a : WalA GF) (γk γhw : GName) (w : WalAbs) : Timeless (walRepR a γk γhw w) := by
   unfold walRepR; infer_instance
+
+/-- **The fresh arm refutes code's restart witness**: the restart pins' half against the unpinned arm's whole, or
+against the pinned arm's three quarters. -/
+theorem walFreshK_pins (a : WalA GF) (γk γhw : GName) (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) :
+    ghostVar (GF := GF) γk (1 : Qp).half v ∗ walFreshK a γk γhw w ⊢ False := by
+  unfold walFreshK
+  iintro ⟨Hk, ⟨%k, -, -, -, (⟨%v', -, Hk'⟩ | ⟨%i, %b, %ic, Hk2, Hk4, -⟩)⟩⟩
+  · icases ghostVar_valid_2 γk _ _ _ _ $$ Hk' Hk with %hq
+    exact absurd hq.1 (Qp_one_add_not_le _)
+  · icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
+    subst he
+    ihave Hk1 := (ghostVar_split_half γk 1 _).2 $$ [Hk Hk2]
+    · isplitl [Hk]
+      · iexact Hk
+      · iexact Hk2
+    icases ghostVar_valid_2 γk _ _ _ _ $$ Hk1 Hk4 with %hq
+    exact absurd hq.1 (Qp_one_add_not_le _)
+
+/-- **The fresh arm refutes a chosen handle** (its half of the one-shot unshot). -/
+theorem walFreshK_shot (a : WalA GF) (γk γhw : GName) (w : WalAbs) (h : WalH GF) :
+    walHdlS (GF := GF) γhw h ∗ walFreshK a γk γhw w ⊢ False := by
+  unfold walFreshK
+  iintro ⟨#HS, ⟨%k, -, Hp, -, -⟩⟩
+  iapply walHdl_PS γhw h
+  iframe Hp HS
+
+/-- **The pinned content is the WAL at rest**: checked, `walRepC a .none`; renamed, `walRepC`'s closed disjunct at
+`made md [] 0` (`walDurFresh` has nothing saved). -/
+theorem walFreshPin_rest (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs) :
+    walFreshPin (GF := GF) a i b ic w ⊢ walRepC a w := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  cases b
+  · simp only [walFreshPin]
+    iintro ⟨%hw, Hd, #Hcl⟩
+    subst hw
+    unfold walRepC
+    dsimp only
+    isplitr
+    · ipureintro; rfl
+    ileft
+    iexists i, walDurFresh (walMetaEnc ic.1 ic.2)
+    iframe Hd Hcl
+    ipureintro
+    exact ⟨⟨rfl, rfl, ⟨ic.1, ic.2, rfl⟩, rfl, rfl⟩, rfl⟩
+  · simp only [walFreshPin]
+    iintro ⟨%hw, %o, Hd, %ho, Hcl⟩
+    subst hw
+    unfold walRepC
+    dsimp only
+    iexists i, o
+    iframe Hd Hcl
+    ipureintro; exact ho.2
+
+/-- **The fresh arm's WAL at rest** (its crash is `walRepC`'s at rest): `walRepC a w` at a fresh phase, and the area's
+crash token (P-C6 point 1), in either phase. -/
+theorem walFreshK_rest (a : WalA GF) (γk γhw : GName) (w : WalAbs) :
+    walFreshK (GF := GF) a γk γhw w ⊢
+      ∃ k : WalFresh, ⌜w.fresh? = some k⌝ ∗ walRepC a w ∗ WalFs.walCrashTok (W := a.W) := by
+  unfold walFreshK
+  iintro ⟨%k, %hk, -, Ht, (⟨%v, Hc, -⟩ | ⟨%i, %b, %ic, -, -, Hc⟩)⟩
+  · iexists k
+    iframe Hc Ht
+    ipureintro; exact hk
+  · iexists k
+    iframe Ht
+    isplitr
+    · ipureintro; exact hk
+    iapply walFreshPin_rest a i b ic w $$ Hc
 
 /-- **The restart's phase**: the abstract state and the pins (any two phases are ordered: the lens's own updates
 say what moves). -/
@@ -294,6 +410,25 @@ instance : Std.IsPreorder WalRPh where
 handle's one-shot. -/
 def walRW (γw γk γhw : GName) (o : WalRPh) : IProp GF :=
   iprop(ghostVar γw (1 : Qp).half o.w ∗ ghostVar γk (1 : Qp).half (o.iw, o.Hs, o.dr, o.ic) ∗ walHdlP γhw)
+
+/-- **Code's witness at the fresh phase** (walarm, 2026-12-09; the fresh counterpart of `walRW`, what `wal.Create`'s
+store step consumes): code's half of the abstract state at a fresh phase `w` (`w.fresh? = some k`) and code's half of
+the handle's one-shot, unshot; and, at a pinned phase `p = some (i, b, ic)`, code's quarter of the restart pins' name
+`γk` at `(i, [], b, ic)` (the store's fresh arm holds the other three quarters there, so no restart witness of code's,
+a half, can meet it). The phases:
+- `p = none` (from `walBootF` on): no pin; the store's fresh arm owns `γk` whole and the WAL at rest (`walRepC a w`).
+- `p = some (i, true, ic)`, at `w = .none`: **checked** (`Create` may run): the store's directory fragment at the
+  incarnation `i` holds no WAL or `Exist`'s `false` view (`wal.ExistFalseOk`), from `Exist`'s `false` or `Discard`'s
+  rename (`bootstrap.go:76-101`), or at a first start with no WAL.
+- `p = some (i, false, (id, cid))`, at `w = .made (walMetaEnc id cid) [] 0`: **renamed** (`Create`'s rename committed,
+  its end update pending): the store holds the fresh WAL `walDurFresh` at the incarnation `i`, clean.
+`Create`'s end update shoots the one-shot with code's half and the store's, and the witness becomes the open arm's
+(`walHdlS`, code's half of `γw`). -/
+def walRWF (γw γk γhw : GName) (w : WalAbs) (p : Option (Nat × Bool × (w64 × w64))) : IProp GF :=
+  iprop(ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ⌜∃ k : WalFresh, w.fresh? = some k⌝ ∗
+    match p with
+    | none => iprop(True)
+    | some (i, b, ic) => ghostVar γk (1 : Qp).half.half (i, ([] : WalHist), b, ic))
 
 /-- The lent rows at the phase `o`. -/
 def walClosedRows (a : WalA GF) (o : WalRPh) : IProp GF := walClosedK a o.iw o.Hs o.dr o.ic o.w
@@ -329,6 +464,42 @@ theorem walStoreR_alloc (a : WalA GF) (tok : IProp GF) (E : CoPset) (md : WalMet
   iexists γbn
   iexact Hbn
 
+
+/-- **walBootF: allocating the WAL store at a fresh WAL** (2026-12-09, a theorem): the WAL at rest at a fresh phase
+and the store's payload `Q w` give the store over `walRepR a γk γhw ∗ Q` in its fresh arm (`walFreshK`), the caller's
+half of the abstract state, and code's half of the handle's one-shot (which `wal.Create` shoots with the store's): code's
+witness `walRWF … w none`, the unpinned phase. (P-C6 point 1) The area's crash token goes into the fresh arm. -/
+theorem walBootF (a : WalA GF) (Q : WalAbs → IProp GF) (tok : IProp GF) (E : CoPset) (w : WalAbs) (k : WalFresh)
+    (hk : w.fresh? = some k) :
+    walRepC a w ∗ WalFs.walCrashTok (W := a.W) ∗ Q w ⊢ |={E}=> ∃ (γw γk γhw : GName),
+      walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ Q w)) tok ∗
+      walRWF γw γk γhw w none := by
+  iintro ⟨Hc, Ht, HQ⟩
+  imod ghostVar_alloc (GF := GF) w with ⟨%γw, Hw⟩
+  imod ghostVar_alloc (GF := GF) ((0, [], false, (W64 0, W64 0)) : Nat × WalHist × Bool × (w64 × w64))
+    with ⟨%γk, Hk⟩
+  imod walHdl_alloc (GF := GF) with ⟨%γhw, Hp1, Hp2⟩
+  icases (ghostVar_split_half γw 1 _).1 $$ Hw with ⟨Hw1, Hw2⟩
+  imod inv_alloc walStoreN E iprop((∃ w : WalAbs, ghostVar γw (1 : Qp).half w ∗
+      iprop(walRepR a γk γhw w ∗ Q w)) ∨ crashed ∗ tok) $$ [Hw1 Hk Hc Hp1 HQ Ht] with Hinv
+  · inext; ileft; iexists w
+    iframe Hw1 HQ
+    unfold walRepR
+    iright; iright
+    unfold walFreshK
+    iexists k
+    iframe Hp1 Ht
+    isplitr
+    · ipureintro; exact hk
+    ileft
+    iexists ((0, [], false, (W64 0, W64 0)) : Nat × WalHist × Bool × (w64 × w64))
+    iframe Hc Hk
+  imodintro
+  iexists γw, γk, γhw
+  unfold walStore walRWF
+  iframe Hinv Hw2 Hp2
+  ipureintro; exact ⟨⟨k, hk⟩, trivial⟩
+
 /-- **The store gives B4-R's lens** (`srvFilesLent`) over the phases `WalRPh`: opened with code's witness at `o`
 (the token refuting the crashed arm, code's one-shot half the open arm), the rows at `o` out; put back at any `o'`,
 the store's and code's halves updated together. -/
@@ -349,9 +520,10 @@ theorem walStoreR_lent (a : WalA GF) (γw γk γhw : GName) (tok : IProp GF) [Ti
   icases ghostVar_agree γw _ _ _ _ $$ Hw Hw' with %hw
   subst hw
   unfold walRepR
-  icases Hrep with (⟨%iw, %Hs, %dr, %ic, Hk', HK, Hp'⟩ | ⟨%h, #Hs, -, -⟩)
+  icases Hrep with (⟨%iw, %Hs, %dr, %ic, Hk', HK, Hp'⟩ | ⟨%h, #Hs, -, -⟩ | Hf)
   rotate_left
   · iexfalso; iapply walHdl_PS $$ [Hp Hs]; iframe Hp Hs
+  · iexfalso; iapply walFreshK_pins a γk γhw _ _ $$ [Hk Hf]; iframe Hk Hf
   icases ghostVar_agree γk _ _ _ _ $$ Hk Hk' with %hk
   simp only [Prod.mk.injEq] at hk
   obtain ⟨rfl, rfl, rfl, rfl⟩ := hk

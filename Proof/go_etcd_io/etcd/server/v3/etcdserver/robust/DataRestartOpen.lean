@@ -175,7 +175,7 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
   cases ph with
   | first =>
     simp only [dataBodyAt]
-    iintro ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %h, H1, H2, H3, H4, Hdb, H6⟩
+    iintro ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %h, H1, H2, H3, H4, Hdb, H6, H7⟩
     rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
     · isimp only [dataDbFirst] at Hdb
       icases Hdb with ⟨%hD, Hk, %J, %i0, Hv⟩
@@ -185,7 +185,7 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
       iintro Hv
       iexists blank, jd, cd, none, n, Dd, b
       isplitr; · ipureintro; exact h
-      iframe H1 H2 H3 H4 H6
+      iframe H1 H2 H3 H4 H6 H7
       simp only [dataDbFirst]
       iframe Hk
       isplitr; · ipureintro; exact hD
@@ -198,7 +198,7 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
       iintro Hv
       iexists blank, jd, cd, (some (jm, cm, none)), n, Dd, b
       isplitr; · ipureintro; exact h
-      iframe H1 H2 H3 H4 H6
+      iframe H1 H2 H3 H4 H6 H7
       simp only [dataDbFirst]
       iframe Hk
       isplitr; · ipureintro; exact hD
@@ -211,7 +211,7 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
       iintro Hv
       iexists blank, jd, cd, (some (jm, cm, some (js, hs))), n, Dd, b
       isplitr; · ipureintro; exact h
-      iframe H1 H2 H3 H4 H6
+      iframe H1 H2 H3 H4 H6 H7
       simp only [dataDbFirst]
       iframe Hf Hk
       isplitr; · ipureintro; exact hD
@@ -280,7 +280,7 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
     iframe Hdn Hv
   | ren j =>
     simp only [dataBodyAt]
-    iintro ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %h, H1, H2, H3, Hdn, H5, H6, H7, H8⟩
+    iintro ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %h, H1, H2, H3, Hdn, H5, H6, H7, H8, H9⟩
     iunfold dataRenNameV at Hdn
     icases Hdn with ⟨Hdn, Hv⟩
     iexists (DataPh.ren j, J, is)
@@ -289,7 +289,7 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
     iintro Hv
     iexists jd, J, i0, is, Ka, Kb, Dn, Ds, x
     isplitr; · ipureintro; exact h
-    iframe H1 H2 H3 H5 H6 H7 H8
+    iframe H1 H2 H3 H5 H6 H7 H8 H9
     iunfold dataRenNameV
     iframe Hdn Hv
 
