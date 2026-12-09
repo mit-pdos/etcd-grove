@@ -40,7 +40,7 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 /-- **`walDiscDirtyF.law` holds** (H7-tornstore): `Q₁` is code's witness at the window's pin with the frame and the
 payload's update (`walDiscAU1D`); `AU₂` from it is `walDiscAU2D`. -/
 theorem walDiscDirtyF_holds : walDiscDirtyF.law (GF := GF) := by
-  intro a X _ γw γk γhw γtw Fd md i t ic h1
+  intro a X _ γw γk γhw γnm γtw Fd md i t ic h1
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro ⟨#Hs, -⟩ Hc HFd Hu
   iexists (fun _ : WalDur =>
@@ -50,9 +50,9 @@ theorem walDiscDirtyF_holds : walDiscDirtyF.law (GF := GF) := by
     · isplitl [HFd]
       · iexact HFd
       · iexact Hu
-    iapply walDiscAU1D a X γw γk γhw γtw md i t ic h1 iprop(Fd ∗ btfDiscUpd X Fd) $$ Hs Hc HR
+    iapply walDiscAU1D a X γw γk γhw γnm γtw md i t ic h1 iprop(Fd ∗ btfDiscUpd X Fd) $$ Hs Hc HR
   · iintro %d ⟨Hr, HFd, Hu⟩ Hnc
-    iapply walDiscAU2D a X γw γk γhw γtw md i Fd $$ Hs Hr Hnc HFd Hu
+    iapply walDiscAU2D a X γw γk γhw γnm γtw md i Fd $$ Hs Hr Hnc HFd Hu
 
 end dirty
 
