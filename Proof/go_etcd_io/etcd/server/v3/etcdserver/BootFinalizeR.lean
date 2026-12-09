@@ -76,10 +76,10 @@ and `Recover` hand the idle part back), so that a restart's `bootstrap` can read
 (`buildConfStateFromV3store`, whose read takes them idle). `bootNewPostIn_newPostK` forgets the idleness. (mrm-noax,
 2026-12-05, coordinator-E #50 7433436655) The claim tokens but the members buckets': `Finalize` gives those apart
 (the first start's, or the restart's made permanent, `rbNoClaim`, for `Recover`'s and `buildConfStateFromV3store`'s
-reads). -/
+reads). (hNS H7, N7) At the backend's mode tag `tg` (`newPostKM`'s; the plain constructor's `none`). -/
 def bootNewPostIn (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc)
-    (D : backend.Data) : IProp GF :=
-  iprop(backend.isBackend γ P (W γ) (Pk γ) b ∗ backend.isStopChansM γ P (W γ) (Pk γ) b none ∗ K γ ∗
+    (D : backend.Data) (tg : Option Fs.Ino) : IProp GF :=
+  iprop(backend.isBackend γ P (W γ) (Pk γ) b ∗ backend.isStopChansM γ P (W γ) (Pk γ) b tg ∗ K γ ∗
     backend.bViewC γ 1 (backend.vData P (D, ⟨∅, W64 0⟩)) true ∗ backend.plHook γ func.nil ∗
     backend.rbOwnIn γ (fun _ => True) (backend.rbData P D) ∗
     ([∗list] _x ∈ List.replicate backend.rdSlotsN (), backend.rdTok γ P b) ∗
@@ -87,11 +87,10 @@ def bootNewPostIn (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.
     backend.rbClaimToks γ P (fun n => ¬ membership.memberBkts n))
 
 theorem bootNewPostIn_newPostK (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.BNames → IProp GF)
-    (b : Loc) (D : backend.Data) :
-    bootNewPostIn (GF := GF) γ P W Pk K b D ∗ backend.rbClaimToks γ P membership.memberBkts ⊢
-      backend.newPostK γ P W Pk K b D := by
+    (b : Loc) (D : backend.Data) (tg : Option Fs.Ino) :
+    bootNewPostIn (GF := GF) γ P W Pk K b D tg ∗ backend.rbClaimToks γ P membership.memberBkts ⊢
+      backend.newPostKM γ P W Pk K b D tg := by
   iunfold bootNewPostIn
-  iunfold backend.newPostK
   iunfold backend.newPostKM
   iintro ⟨⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11⟩, HM⟩
   ihave H11 := (backend.rbClaimToks_split γ P membership.memberBkts (fun n => ¬ membership.memberBkts n)
