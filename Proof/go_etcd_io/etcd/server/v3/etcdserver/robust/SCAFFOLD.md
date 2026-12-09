@@ -221,6 +221,13 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
     - `walRepR_closed_crash a W' iw Hs dr ic w`: `walCrashWal a.W W' ∗ walClosedK a iw Hs dr ic w ∗ walUnlockedTok W' ∗
       osCallPerm ½ ⊢ ∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC {a with W := W'} w'`. Its crash view has no source in the keep
       today: the closed arm holds no `walCrashTok`, and nothing holds `walInv a.W`. That is the (A) ruling, next.
+  - **Ruling (A), WAL side (walarm, 2026-12-09)**: `walClosedK` holds the area's exclusive `walCrashTok a.W`; the
+    persistent `walAreaInv a` (`walInv a.W ∗ osSharedInv a.R`, `WalRestart.lean`) is beside the store, not in it (the
+    store's content is timeless). `walStoreR_alloc`/`walClosedC_split` take the token beside `walClosedC`;
+    `walStoreR_handle` takes `walAreaInv a` and moves the token into the run's `srvWalKeep h` in its post
+    (`srvWalKeep_of_area`; the open arm `walRep h` holds no token). `walRepR_closed_crashA` (`WalBornCrash.lean`) crashes the
+    closed arm with `walInv_crash` itself: no crash view as premise; `walRepR_closed_crash` (view as premise) stays, over
+    the shared core `walClosed_crash_core`.
 
 ## `Abs.lean` (pure): no `sorry`
 
