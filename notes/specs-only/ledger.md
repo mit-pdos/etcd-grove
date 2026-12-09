@@ -106,6 +106,17 @@ One entry per defect, newest first, in this format:
   (`BackendKeep:430`). `srvOpenLeftLaw`/`dbOpenF_crash` conclude `dbLeftK … false` (etcd-grove-03: confirmed).
   **Condition (etcd-grove-03):** if (c2) makes either law need a new premise (such as `blank = false`), stop before
   the edit.
+- **(c2) built** (n4 branch, `b18bb0cbff`, 2026-12-08; decision: (c2), coordinator-E #84 7533402654). The split arm as
+  above: `dbLeftK` (`BootLeftS.lean`), `dbGoodI`'s image arm and the row's `dbIdle` (`DbKeep.lean`) take the settled
+  file (`fileHoldsMDurC`, with `D = ∅` or meta-only) at either `blank`, and any durable image (`fileHoldsMDur`) only
+  at `blank = true`. `dbKeepF_take` gives back, at `blank = false`, what `Open`'s `openFileC` takes (`dbLeftK_open`:
+  `fileHoldsMDurCI`), and at `blank = true` the raw durable file for `removeBackendDurably`'s unlink (its pre needs
+  only names). Why the split: the whole case `C` (c1) breaks `memberBackendF.law`'s `KeepBc` prover, whose image at
+  `blank = true` is any durable file. No new premise on `srvOpenLeftLaw`/`dbOpenF_crash` (input `fileHoldsMDurCI`,
+  output at `false`): the condition holds. **Dependency:** in case (B) the row is at `blank = false` (so the take
+  gives `openFileC`'s input) only through F3 (`bootstrap` flips `blank` after `removeBackendDurably`'s `dbDurOk`;
+  entry "hNS H7 composition: F3" above). Fingerprints: exactly the 37 of `notes/n3/h7-moved-axioms.md` at their
+  values, and `http.urlHostOk` gone; no new axiom or `sorry`.
 - **(e)** N2-os item 3 rev. 9: `os.MkdirAll.specS` crash-aware at `.only [b]`. Rev. 5's name set `N` **was never
   proved**; generalize in place if a caller ever needs it. (Entry "N2-os item 3 rev. 9", n2os branch.)
 
