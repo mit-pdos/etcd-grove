@@ -28767,4 +28767,8 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   record's token `γo` was per generation, but a restart opens the backend more than once (the crash-mode open, the
   recovery's open of the renamed snapshot). Change: registries (`dataReg`, pins `dataPinK`), the token in the record's
   pinned value; `dataPin_addPk`; no pin half held by code or bodies.
+- **D5 (no sub-state for a restart open or the recovery's rename).** Defect: `DataPh` had no phase between a born
+  store's closed backend and `run true`, so the restart open (crash-mode open's record to commit invariant, `bkOpenRow`)
+  and the `.recover` rename (`bkRenRow`) could not be specs over `isDataStore`. Change: `DataPh.ropen`, `DataPh.ren j`,
+  their bodies and crash cases (`dataBody_crash_ropen`/`_ren`).
 - **Decision:** prototype on the scaffold branch for #92 M4 (lead, 2026-12-09).

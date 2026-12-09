@@ -19,7 +19,8 @@ Findings for the lead (`robust/SCAFFOLD.md`, section "M4-B"):
   pin per open, `dataPin_addPk` registers the open's handle; `dataBoot_born` hands out no pin half);
 - `DataPh` has no sub-state for a restart open in flight (the crash-mode open's record from its commit point to the
   commit invariant, `bkOpenRow`) nor for the recovery's stopped/renamed backend (`bkRenRow`); without them the
-  restart open cannot be a component spec over `isDataStore`.
+  restart open cannot be a component spec over `isDataStore` (D5, 2026-12-09: `DataPh.ropen` and `DataPh.ren j`, with
+  their crash cases in `dataBody_crash`).
 -/
 module
 

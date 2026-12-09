@@ -296,6 +296,13 @@ inductive DataPh
   | opened
   | moved
   | run (o : Bool)
+  /-- (D5, 2026-12-09) born, a restart's crash-mode open in flight: from the open's commit point (its record pinned)
+  to its commit invariant (`run true`); `bkOpenRow`'s content (the restart's `open0`, and `open1 j` after the
+  recovery's rename) -/
+  | ropen
+  /-- (D5) born, the recovery's rename of the received image `j` onto `db`: the old backend stopped (closed, settled)
+  and the image's file settled, `db` naming the old file or the new after a crash; `bkRenRow`'s content (`renamed j`) -/
+  | ren (j : w64)
 
 section kbleft
 variable [GooseExts] {GF : BundledGFunctors}
@@ -353,6 +360,12 @@ content at the whole claim (the component owns it; today's half is code's). -/
 def dataDbName (J i0 : Ino) : IProp GF :=
   iprop(⌜∃ c, theFs GF = some c⌝ ∗ ∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own 1) h ∗
     nameCrash h J go!"db" (durNamed i0))
+
+/-- (D5) **The name `db` during the recovery's rename**: the old backend file `i0` or the received image's `is`, across a
+crash (`bkRenNameF`'s claim and promise, `durOldNew`, at the whole claim; the shared invariant is `dataH`'s). -/
+def dataRenName (J i0 is : Ino) : IProp GF :=
+  iprop(⌜∃ c, theFs GF = some c⌝ ∗ ∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own 1) h ∗
+    nameCrash h J go!"db" (durOldNew i0 is))
 
 /-! ### The snapshot directory's claim in a fresh row (route (A)) -/
 
@@ -531,6 +544,12 @@ def dataDbOpened (c : DataN) (g : DataG) (ms : DataSub) (n : Nat) (i0 : Ino) (D 
 def dataBkOpen (g : DataG) (i0 : Ino) : IProp GF :=
   iprop(∃ γt : GName, dataPinK g.γpk (γt, i0) ∗ token γt ∗ £ 1)
 
+/-- (D5) **A restart's crash-mode open in flight**, the body's part: the open's record pinned at `(i0, D, γo)` (a
+handle, registered by the open at its commit point), its token, two later credits for the record's crash law
+(`bkOpenRow`'s). -/
+def dataBkROpen (g : DataG) (i0 : Ino) : IProp GF :=
+  iprop(∃ (D : backend.Data) (γo : GName), dataPinK g.γpr (i0, D, γo) ∗ token γo ∗ £ 1 ∗ £ 1)
+
 /-- **The backend's keep, closed** (`KeepBc`'s content): the durable file `Close` left, settled (`fileHoldsMDurS`:
 what a crash leaves, `fileHoldsMDurS_crash`, and what the crash-mode `Open` takes; D3, 2026-12-09, was
 `fileHoldsMDur`), at the payload's pair `(Dn, Dn)`. -/
@@ -649,6 +668,15 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbName J i0 ∗
       dataBkRun c cl g o i0 Dl Dc ∗
       dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γdb (1 : Qp).half (Dl, Dc) ∗ dataSnapsB c g true d)
+  | .ropen => iprop(∃ (jd J i0 : Ino) (Dl Dc : backend.Data) (x : Nat),
+      ⌜dataDbTie d Dl Dc ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc⌝ ∗ dataBorn c.γf ∗ monoNatAuthOwn c.γix 1 x ∗
+      osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbName J i0 ∗ dataBkROpen g i0 ∗
+      dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γdb (1 : Qp).half (Dl, Dc) ∗ dataSnapsB c g true d)
+  | .ren _ => iprop(∃ (jd J i0 is : Ino) (Ka Kb Dn Ds : backend.Data) (x : Nat),
+      ⌜d.db = some Dn ∧ d.pend = some Ds ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dn ∧ x ≤ cl.idx Ds ∧
+        (Dn = Ka ∨ Dn = Kb) ∧ (Ds = Ka ∨ Ds = Kb)⌝ ∗ dataBorn c.γf ∗ monoNatAuthOwn c.γix 1 x ∗
+      osSpineDur jd [go!"member", go!"snap"] J ∗ dataRenName J i0 is ∗ bbolt.fileHoldsMDurC i0 Dn ∗ bbolt.fileHoldsMDurC is Ds ∗
+      cl.KBc Ka Kb ∗ dataSnapsB c g true d)
 
 /-- **The component's representation** (private): the abstract state's authoritative half (D6: the client holds the
 other, `walStore`'s shape) and the body at that state, at some sub-state. -/
@@ -715,6 +743,12 @@ instance dataPinNone_timeless (A : Type) [Pos.Countable A] (γp : GName) :
 
 instance dataDbName_timeless (J i0 : Ino) : Timeless (dataDbName (GF := GF) J i0) := by
   unfold dataDbName nameCrash; infer_instance
+
+instance dataBkROpen_timeless (g : DataG) (i0 : Ino) : Timeless (dataBkROpen (GF := GF) g i0) := by
+  unfold dataBkROpen; infer_instance
+
+instance dataRenName_timeless (J i0 is : Ino) : Timeless (dataRenName (GF := GF) J i0 is) := by
+  unfold dataRenName nameCrash; infer_instance
 
 instance dataBkOpen_timeless (g : DataG) (i0 : Ino) : Timeless (dataBkOpen (GF := GF) g i0) := by
   unfold dataBkOpen; infer_instance
@@ -800,6 +834,9 @@ instance dataBodyAt_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataA
   haveI := fun o i0 Dl Dc => dataBkRun_timeless (GF := GF) c cl g o i0 Dl Dc
   haveI := fun ms n i0 D => dataDbOpened_timeless (GF := GF) c g ms n i0 D
   haveI := fun i0 => dataBkOpen_timeless (GF := GF) g i0
+  haveI := fun i0 => dataBkROpen_timeless (GF := GF) g i0
+  haveI := fun J i0 is => dataRenName_timeless (GF := GF) J i0 is
+  haveI := cl.hKBt
   haveI := fun J i0 => dataDbName_timeless (GF := GF) J i0
   haveI := fun made => dataSnapsB_timeless (GF := GF) c g made d
   haveI := fun e blank jd cd ms n Dd => dataDirs_timeless (GF := GF) c e blank jd cd ms n Dd

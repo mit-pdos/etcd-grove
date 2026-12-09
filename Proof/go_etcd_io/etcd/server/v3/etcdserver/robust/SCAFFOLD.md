@@ -805,3 +805,10 @@ stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#9
   (`recHandle` at `(i0, D, γo)`, `DataG.γo` gone): a token per open. The `first`/`opened` bodies hold no pin half;
   `dataPin_setPk` is `dataPin_addPk` (registers the open's commit invariant, no code half); `dataBoot_born` allocates
   empty registries and hands out no pin half (RestartComp's `compK` row drops the two `dataPinNone`).
+- **D5, done.** Two born sub-states: `DataPh.ropen` (a restart's crash-mode open in flight, `bkOpenRow`'s content:
+  `dataBkROpen`, the record pinned at `(i0, D, γo)` with its token and two credits; crash by `dataRec_crash`, keeping the
+  payload) and `DataPh.ren j` (the recovery's rename, `bkRenRow`'s content: `dataRenName`, `db` at the old file or the
+  image's under `durOldNew`, both files `fileHoldsMDurC`, the payload `KBc Ka Kb` covering both; crash to the abstract
+  outcome keeping `db` or taking the pending image, `dataAbsCrash`'s two arms). `dataBody_crash` proves both cases
+  (`dataBody_crash_ropen`, `dataBody_crash_ren`), no `sorry`, no axiom. The steps into them (the open's commit point,
+  the rename) are the restart open's spec's, not done here.
