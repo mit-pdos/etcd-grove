@@ -599,6 +599,18 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   xs`) or a granted one (`□ Wg`): the first arm's `promoRecK Γ cε τs γl'` is the server's record made at `Promote`'s
   first reading (the start's: `epochStart`'s anchor), with `D = Γ.D`; the second is `hno`'s `Wg` against the older
   promise's witness. Both are the server's to wire (step 4, with `promoTok`).
+- r30 (2026-12-09, step 4 session "s4lease, the swap", after (B) landed on `lean` as `ace9b41a06`): **step 1, the
+  merge of (B), not finished; the swap not started.** On `lease-s4lease-swap-wip/2026-12-09` (`d41ca5b39b`, unbuilt;
+  `lease-s4lease/2026-12-08` untouched). (B) threads the KV channel `Ch` (`srvApi.srvChan γA ρ.lw`) through the
+  applier's contracts, gives `srvEnvOk` the raft names and late slot (`stq` ⅛, `NxT := srvNxT`), `srvBeOwn` the link
+  halves (`lendHalf lw`, `unbumpWit lw`), and moves `hook_pre` into each arm with the verdict `X` and the identity fact
+  `hid` (`hookClose_srv`). Our stage-B server text (the lease fields of `AEnv`, `srvLpCtx`, `srvGoResLp`, the claim
+  lend, the claim and skipped-revocation arms) is combined with it: 146 of 149 hunks resolved, the three left are our
+  new applier/dispatch arms (`SnapApplyPost`, `apply/DispatchKVL`, `apply/uberApplier__dispatch`), to port onto `Ch` as
+  (B) changed the neighbouring grant arm. Nothing of the lessor's specs changed; the swap's plan is still r26 (4) with
+  r28 (0)'s `Promote` premises (`xClass`, `rr ≥ 995`, `receiptBound ≤ 2^48`), r29's `Promote` items and `Expired`'s
+  `£ 1`; Q3 (`Demote`'s `epochEnded`, `Recover`'s pre from `applySnapshot`) is now unblocked by (B) on `lean`. Exact
+  state and next steps: handoff "r30 (the swap)".
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact
