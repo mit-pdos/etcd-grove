@@ -16,6 +16,7 @@ public import Spec.go_uber_org.zap.Duration
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Time__Add
 public import Proof.go_etcd_io.etcd.server.v3.lease.QueueLemmas
+import Proof.FloatToInt
 
 @[expose] public section
 
@@ -75,7 +76,7 @@ theorem lease.lessor.scheduleCheckpointIfNeeded.wp_proof [ExtSemantics clockExt]
   wp_method_call
   wp_auto
   wp_apply hSec as %f -
-  wp_apply wp_ArbitraryInt as %x -
+  wp_apply wp_float64_to_int64 as %x -
   try wp_auto
   by_cases Hgt : sint.Z x < sint.Z (if 0 < sint.Z r then r else t)
   all_goals first | simp only [decide_eq_true Hgt] | simp only [decide_eq_false Hgt]
