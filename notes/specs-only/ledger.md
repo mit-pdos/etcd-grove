@@ -29242,3 +29242,17 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   back to `□ ∃ γm, compRestD C id γm Dc`, `dataClAt` back in `BootRestartComp.lean`). Open, for the restart's owner: the
   counter's authority across a crash (see the H7 report: the comp design keeps a floor `monoNatAuthOwn c.γix` in
   `dataCarry`, not an authority on `cl.RmC`'s name).
+
+- **`walUnsavedLensF'.law` and `walWu` keeping code's Unsaved-time witness (H7-discard2, 2026-12-09; pending MR11, text
+  proving-2's).** Law: `walUnsavedLensF.law` (`BootFirstComp.lean`, MR8′) lends `walRWF … w p`. Defect: the old `walWu`
+  (now `walWuU`) produced that witness by unpinning code's pin (`walStoreF_unpinV`) at `Unsaved`'s return. That loses the
+  incarnation `i` that `wal.Discard`'s first update names (`walDiskAtI dir i d`). After unpinning, the store's content
+  is `walRepC a w` at some `i` no one knows, and at `w = .none` it may hold no WAL at all, so `walDiscardF.law` cannot
+  be proved over it. Evidence: H7-discard's report (PROGRESS.md, 2026-12-09, cd16eef1c1). Change: a new
+  lens, `walUnsavedLensF'.law` (`BtFWalOps.lean`): `T.Wu ⊢ ∃ w, ghostVar γw ½ w ∗ ⌜w.fresh? = some .none ∨ ∃ md,
+  w.fresh? = some (.unsaved md)⌝ ∗ (ghostVar γw ½ w -∗ T.Wu)`. `walWu` keeps the witness as `Unsaved` found it:
+  probed `walRWP … w i true ic`, or checked at `(1, 0)`, with `⌜ic.1 = 1 ∨ ∃ md, w = .made md [] 0⌝`, so the content
+  always holds the WAL at `i`. To carry that fact from `Exist`, `walExistOut`'s probed arm and `walExistQ` gain it
+  (`walFreshExist`: area D's probed `(0, 0)` content is a `.made` WAL), and `walRestAtN_view`'s ¬EFO arm says so.
+  `walUnsavedLensF.law` stays proved, over `walWuU` (`walUnsavedF_holdsU`, `walUnsavedLensF_holdsU`). It cannot be
+  proved over the new `walWu`: code's probed quarter is at `[t]`, not at `walRWF`'s `[]`. Decision: pending H7/MR11.

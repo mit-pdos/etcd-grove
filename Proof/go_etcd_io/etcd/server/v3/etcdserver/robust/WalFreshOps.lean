@@ -279,7 +279,7 @@ theorem walRestAtN_view (a : WalA GF) (i : Nat) (w : WalAbs) :
         iprop(WalFs.walDirIsI a.dir i o ∗
           (WalFs.walDirIsI a.dir i o -∗ walRestAtN a i w ∧
             (∀ ic : w64 × w64, ⌜wal.ExistFalseOk o ∧ (ic.1 = W64 1 → o ≠ none)⌝ -∗ walFreshPin a i true ic w) ∧
-            (⌜¬ wal.ExistFalseOk o⌝ -∗ walRestNC a i w ∨ walRestAtN a i w)))) := by
+            (⌜¬ wal.ExistFalseOk o⌝ -∗ walRestNC a i w ∨ (⌜∃ md, w = .made md [] 0⌝ ∗ walRestAtN a i w))))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
   · simp only [walRestAtN, walRestAt]
@@ -369,6 +369,7 @@ theorem walRestAtN_view (a : WalA GF) (i : Nat) (w : WalAbs) :
           cases hnm
       · iintro -
         iright
+        isplitr; · ipureintro; exact ⟨md, rfl⟩
         simp only [walRestAtN, walNilAtN]
         isplitr; · ipureintro; simp
         iright; iexists σ, id, cid
@@ -387,7 +388,8 @@ theorem walRestAtN_view (a : WalA GF) (i : Nat) (w : WalAbs) :
 def walExistQ (γw γk γhw : GName) (w : WalAbs) (i : Nat) (o : Option WalDur) : IProp GF :=
   iprop(ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ⌜w = .none ∨ ∃ md, w = .made md [] 0⌝ ∗
     ((⌜wal.ExistFalseOk o⌝ ∗ ghostVar γk (1 : Qp).half.half (i, ([] : WalHist), true, walPinIc o)) ∨
-     (⌜¬ wal.ExistFalseOk o⌝ ∗ ∃ (t : WalOp) (ic : w64 × w64), ghostVar γk (1 : Qp).half.half (i, [t], true, ic))))
+     (⌜¬ wal.ExistFalseOk o⌝ ∗ ∃ (t : WalOp) (ic : w64 × w64), ⌜ic.1 = W64 1 ∨ ∃ md, w = .made md [] 0⌝ ∗
+      ghostVar γk (1 : Qp).half.half (i, [t], true, ic))))
 
 /-- **`Exist`'s answer on the fresh store** (after `wal.Exist`): the fresh phase's shape and, at the incarnation `i`
 the probe named, `false` at the checked pin (`walRWF … (some (i, true, 0))`), or `true` at the probed phase or the
@@ -395,7 +397,7 @@ checked pin (`Exist` may answer `true` on a view it could answer `false` on). -/
 def walExistOut (γw γk γhw : GName) (w : WalAbs) (b : Bool) : IProp GF :=
   iprop(⌜w = .none ∨ ∃ md, w = .made md [] 0⌝ ∗ ∃ (i : Nat) (ic : w64 × w64),
     (⌜b = false⌝ ∗ walRWF γw γk γhw w (some (i, true, ic))) ∨
-    (⌜b = true⌝ ∗ (walRWP γw γk γhw w i true ic ∨
+    (⌜b = true⌝ ∗ ((⌜ic.1 = W64 1 ∨ ∃ md, w = .made md [] 0⌝ ∗ walRWP γw γk γhw w i true ic) ∨
       (⌜ic = (W64 1, W64 0)⌝ ∗ walRWF γw γk γhw w (some (i, true, ic))))))
 
 /-- **`wal.Exist(dir)` on the fresh store** (`bootstrap.go:76`): the probe (`walStoreF_probe`, with the step's
@@ -570,8 +572,11 @@ theorem walFreshExist
           isplitr
           · ipureintro; exact hE
           iexists t, (W64 1, W64 0)
+          isplitr
+          · ipureintro; exact Or.inl rfl
           iexact Hkc
         · -- area D: the probed phase as it was
+          icases Hc with ⟨%hmd, Hc⟩
           imod Hclose $$ [Hw' HQ Hp' Ht Hk2 Hk4 Hc] with -
           · inext; ileft; iexists w
             iframe Hw' HQ
@@ -597,6 +602,8 @@ theorem walFreshExist
           isplitr
           · ipureintro; exact hE
           iexists t, (W64 0, W64 0)
+          isplitr
+          · ipureintro; exact Or.inr hmd
           iexact Hk
   wp_apply (hEx a.R a.jr a.r a.dir go!"wal" (1 : Qp) (walExistQ γw γk γhw w i) i hia hnm)
     $$ [Hpath Hres Hcp Htok Hau] as %b ⟨Hpath, Hres, Hcp, Htok, %o, HQ, %hb, %hnb⟩
@@ -607,7 +614,7 @@ theorem walFreshExist
     iframe Hpath Hres Hcp Htok Hao Hdd
     ipureintro; exact ⟨rfl, hia, hca, hsp⟩
   unfold walExistQ walExistOut
-  icases HQ with ⟨Hg, Hhp, %hw, (⟨%hE, Hkc⟩ | ⟨%hnE, %t', %ic, Hkc⟩)⟩
+  icases HQ with ⟨Hg, Hhp, %hw, (⟨%hE, Hkc⟩ | ⟨%hnE, %t', %ic, %hic, Hkc⟩)⟩
   · isplitr
     · ipureintro; exact hw
     iexists i, walPinIc o
@@ -643,6 +650,8 @@ theorem walFreshExist
       isplitr
       · ipureintro; rfl
       ileft
+      isplitr
+      · ipureintro; exact hic
       unfold walRWP
       iframe Hg Hhp
       isplitr
