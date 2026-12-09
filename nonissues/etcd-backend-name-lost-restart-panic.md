@@ -1,8 +1,8 @@
 ---
 upstream: none
-checked: 2026-11-09
+checked: 2026-12-09
 links: []
-blocks-proof: yes
+blocks-proof: no
 ---
 
 # etcd: a crash that loses the first boot's backend file after a local snapshot makes the restart panic
@@ -24,24 +24,22 @@ The restart then panics instead of recovering from the WAL: `recoverSnapshot`
 until an operator intervenes. Before the first local snapshot the restart replays the WAL from
 index `0`, as `bbolt-create-dir-not-synced.md` says; after it, it does not.
 
-**Why not an issue:** on the file systems etcd is deployed on, journaled ext4 (`data=ordered`) and
-xfs, the first `fdatasync` of a newly created file commits the directory entry that created it, so
-the name survives with the first commit (`bolt.Open`'s `init` syncs before `Open` returns), and the
-crash above does not happen. Found by code reading (the second crash pass of the specs-only branch,
-`notes/specs-only/verify/repair5-crash.md`, G-a), no test: it needs a crash simulation that drops
-unsynced directory entries.
+**Why not an issue:** it relies on behavior `fsync(2)` disclaims (a file's fsync making its directory
+entry durable); not observed on C (ext4's `fdatasync` of the new file commits the journal transaction that
+created its name: measured for bbolt's `Open`, `bbolt-create-dir-not-synced.md`). Under C's directory-sync
+model (a directory's fsync commits every earlier metadata change) `wal.Create`'s fsync of `member/` also makes
+the name durable, but fsync(2) promises that only for `member/`'s own entries. Fixed in the goosed fork
+(2026-12-09, `upamanyus/etcd` `ffcd2bf` on `goose-lean-unsaved-crc/2026-12-09`, pending the pin bump):
+`bootstrapBackend` fsyncs `member/snap` right after `OpenBackend` creates the file (`syncBackendDir`). Found
+by code reading; no test fails on C, and a fault-injecting file system needs `/dev`.
 
 ## Proof
 
-yes, pending a decision: the specs now state the file's possible loss (4a's `Backend.beOpenUpd` puts
-`none` in the revert list of a file it creates, so `beFile_crash` and `beCrash` may give no file),
-which makes 2e's `disk_crash` unrealizable for a member's files after a local snapshot (no restartable
-`diskState` exists: `bootstrap` panics). Options (`repair5-crash.md`, New decisions): an environment
-premise that a created file's name is durable at its first sync (the ext4/xfs fact; OsFs's crash
-rule would need that variant, and 4c's `BoltSt.named` would become true at `Open`'s `init` sync,
-which revisits the A11 F1 decision); a scope restriction (no crash before the backend's directory is
-synced: in practice almost every crash of a member that never received a snapshot); or a fork fix
-(sync `member/snap` after `OpenBackend` creates the file).
+no, with the fork fix: `bootstrapBackend`'s own directory sync commits the create's entry, so a crash after it
+keeps `member/snap/db` without any promise of a file's fsync (`bootstrapBackend*`'s proofs take the call over
+the retranslation at the fix). Before 2026-12-09 it was `yes, pending a decision` (the specs stated the file's
+possible loss; options in `notes/specs-only/verify/repair5-crash.md`, New decisions; the fork fix was the
+third).
 
 ## Notes
 
