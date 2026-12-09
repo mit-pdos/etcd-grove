@@ -498,13 +498,15 @@ def dataRenNameV (g : DataG) (j : w64) (J i0 is : Ino) : IProp GF :=
 `dataSubClaims`, but on `js` only the name `db` (before the backend's move, `e = false`) or nothing (after it, when
 `dataDbName` holds `db`): every other name of `member/snap` (`.touch`, the `<i>.snap.db` names, temporaries) is the
 snapshot directory's invariant's (`snap.snapDirOwn`'s `.except snapDirNames` and `snapFreeAll`'s), allocated when the
-first start makes the directory, so that received images may land while the member is fresh. -/
-def dataSubRowA (e : Bool) (q : Qp) (ms : DataSub) : IProp GF :=
+first start makes the directory, so that received images may land while the member is fresh. The claim on `db` at
+its own fraction `qs` (the claim split (a), 2026-12-09: the body holds half, code the other, `removeBackendDurably`'s
+share `q`). -/
+def dataSubRowA (e : Bool) (q qs : Qp) (ms : DataSub) : IProp GF :=
   match ms with
   | none => iprop(True)
   | some (jm, cm, none) => cm.own jm q
   | some (jm, cm, some (js, hs)) =>
-      iprop(cm.own jm q ∗ if e then iprop(True) else osNames js (.only [go!"db"]) (DFrac.own q) hs)
+      iprop(cm.own jm q ∗ if e then iprop(True) else osNames js (.only [go!"db"]) (DFrac.own qs) hs)
 
 end rows
 
@@ -566,11 +568,12 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- **The claims of a first start's directories** (`dataKeepF`'s body without its `db` row, route (A)'s
 `dataSubRowA`): the data directory `dd` a root `jd` of `R` other than the WAL root, the claims in `dataLeftHA`'s shape
-at the commit bound `n` (at some `blank`: the coupling's), the commit bound, the row state `(jd, cd, ms, Dd)` whole. -/
+at the commit bound `n` (at some `blank`: the coupling's), the commit bound, the row state `(jd, cd, ms, Dd)` whole;
+half of the claim on `member/snap/db` (the claim split (a), 2026-12-09: the other half code's, `S.Fx0`'s rows). -/
 def dataDirs (c : DataN) (g : DataG) (e blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data) :
     IProp GF :=
   iprop(⌜(c.dd, jd) ∈ c.R ∧ c.dd ≠ c.rw ∧ cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧ dataLeftHA jd cd ms n blank⌝ ∗
-    cd.own jd 1 ∗ dataSubRowA e 1 ms ∗ osCommitLb n ∗ ghostVar g.γdr (1 : Qp).half (jd, cd, ms, Dd))
+    cd.own jd 1 ∗ dataSubRowA e 1 (1 : Qp).half ms ∗ osCommitLb n ∗ ghostVar g.γdr (1 : Qp).half (jd, cd, ms, Dd))
 
 /-- **The first start's `db` row before the open** (`dataDbRow`'s first arm): once the snapshot directory `js` is
 made, the file `db` in the crash-aware form at the data `Dd` with its durability condition and the backend file's
@@ -1047,7 +1050,7 @@ instance dataSnapsB_timeless (c : DataN) (g : DataG) (made : Bool) (d : DataAbs)
     Timeless (dataSnapsB (GF := GF) c g made d) := by
   unfold dataSnapsB snapSaved; cases made <;> simp only [Bool.false_eq_true, ite_false, ite_true] <;> infer_instance
 
-instance dataSubRowA_timeless (e : Bool) (q : Qp) (ms : DataSub) : Timeless (dataSubRowA (GF := GF) e q ms) := by
+instance dataSubRowA_timeless (e : Bool) (q qs : Qp) (ms : DataSub) : Timeless (dataSubRowA (GF := GF) e q qs ms) := by
   unfold dataSubRowA DirCl.own
   rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩ <;> try cases e
   all_goals (simp only [Bool.false_eq_true, ite_false, ite_true]; infer_instance)
