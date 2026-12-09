@@ -12,6 +12,7 @@ Defs tier: lemmas only.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
+public import Spec.os.RemoveN
 
 @[expose] public section
 
@@ -167,6 +168,169 @@ theorem dataRow_agree (R : Roots) (jd jm js : Ino) (cd cdc cmc : DirCl) (hsc : N
   ipureintro; exact ⟨cm, rfl⟩
 
 end agree
+
+/-! ## The unlink of `db` in the row's claim: pure facts -/
+
+section pure
+variable [GooseExts]
+
+/-- `valAfter` of a claim with an entry logged that the crash drops or that does not write the name: as before. -/
+theorem NamesH.valAfter_log_skip' (h : NamesH) (x : Nat) (e : Fs.LogEntry) (c : Ents) (j : Ino) (K : Nat → Prop)
+    (b : GoString) (hn : ¬ (K x ∧ e.op.Writes j b)) : (h.log x e c).valAfter j K b = h.valAfter j K b := by
+  classical
+  unfold NamesH.valAfter NamesH.log
+  simp [List.filter_append, hn]
+
+/-- `valAfter` of a claim with an entry logged that the crash keeps and that writes the name: the entry's. -/
+theorem NamesH.valAfter_log_last' (h : NamesH) (x : Nat) (e : Fs.LogEntry) (c : Ents) (j : Ino) (K : Nat → Prop)
+    (b : GoString) (hK : K x) (hw : e.op.Writes j b) : (h.log x e c).valAfter j K b = c !! b := by
+  classical
+  unfold NamesH.valAfter NamesH.log
+  simp [List.filter_append, hK, hw]
+
+/-- The row's claim on `js` after the unlink's outcome `o` (`rmFileOutN`'s `claimOut`, at the names `.except []`). -/
+def rmOutH (js : Ino) (i : Ino) (hs : NamesH) : Option (Nat × Nat) → NamesH
+  | none => hs
+  | some (x, s) => hs.log x (rmFileEnt js go!"db" i s) (restrictN (.except []) (GMap.delete go!"db" hs.cur))
+
+/-- After the unlink, each name of `js` holds what it held, or `db` nothing. -/
+theorem rmOutH_valAfter (js i : Ino) (hs : NamesH) (o : Option (Nat × Nat)) (K : Nat → Prop) (b : GoString) :
+    (rmOutH js i hs o).valAfter js K b = hs.valAfter js K b ∨
+      (b = go!"db" ∧ (rmOutH js i hs o).valAfter js K b = none) := by
+  rcases o with _ | ⟨x, s⟩
+  · left; rfl
+  simp only [rmOutH]
+  by_cases hw : (rmFileEnt js go!"db" i s).op.Writes js b
+  · have hb : b = go!"db" := by
+      rcases hw with hw | ⟨j0, b0, hw⟩
+      · simp [rmFileEnt, MetaOp.slots] at hw; exact hw
+      · simp [rmFileEnt] at hw
+    subst hb
+    by_cases hK : K x
+    · right; refine ⟨rfl, ?_⟩
+      rw [NamesH.valAfter_log_last' _ _ _ _ _ _ _ hK hw, restrictN_lookup _ _ _ (by simp [NameSet.Mem])]
+      exact GMap.lookup_delete_eq _ _
+    · left; exact NamesH.valAfter_log_skip' _ _ _ _ _ _ _ (fun h => hK h.1)
+  · left; exact NamesH.valAfter_log_skip' _ _ _ _ _ _ _ (fun h => hw h.2)
+
+/-- The unlink's entries are the claim's, and one more. -/
+theorem rmOutH_ents (js i : Ino) (hs : NamesH) (o : Option (Nat × Nat)) :
+    ∀ xe ∈ hs.ents, xe ∈ (rmOutH js i hs o).ents := by
+  intro xe hxe
+  rcases o with _ | ⟨x, s⟩
+  · exact hxe
+  · simp [rmOutH, NamesH.log, hxe]
+
+/-- The unlink's new entries write `db` only as an unlink. -/
+theorem rmOutH_ents_new (js i : Ino) (hs : NamesH) (o : Option (Nat × Nat)) :
+    ∀ xe ∈ (rmOutH js i hs o).ents, xe ∈ hs.ents ∨ xe.2.1.op = .remove js go!"db" (.file i) := by
+  intro xe hxe
+  rcases o with _ | ⟨x, s⟩
+  · exact .inl hxe
+  simp only [rmOutH, NamesH.log, List.mem_append, List.mem_singleton] at hxe
+  rcases hxe with hxe | rfl
+  · exact .inl hxe
+  · exact .inr rfl
+
+/-- (hNS H7, N3 rev. 5) **The unlink keeps `dbDurOk` at `blank = true`**: an unlink above `n` is the second
+disjunct's. -/
+theorem dbDurOk_rmOut (js i : Ino) (hs : NamesH) (n : Nat) (o : Option (Nat × Nat))
+    (hok : dbDurOk js hs n true) : dbDurOk js (rmOutH js i hs o) n true := by
+  right
+  refine ⟨rfl, ?_⟩
+  intro xe hxe _ hn
+  rcases rmOutH_ents_new js i hs o xe hxe with hold | hop
+  · rcases hok with hb | ⟨-, hu⟩
+    · exact absurd (hb xe hold ‹_›) (by omega)
+    · exact hu xe hold ‹_› hn
+  · exact ⟨i, hop⟩
+
+/-- **The unlink keeps the state's tie**: a crash keeping the unlink finds no `db`; one dropping it, the old. -/
+theorem dbTie_rmOut (js i : Ino) (hs : NamesH) (n : Nat) (o : Option (Nat × Nat)) (st : CState)
+    (ht : dbTie js hs n st) : dbTie js (rmOutH js i hs o) n st := by
+  intro K hK i' hv
+  have hK' : ∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y :=
+    fun y e E hm hy => hK y e E (rmOutH_ents js i hs o _ hm) hy
+  rcases rmOutH_valAfter js i hs o K go!"db" with he | ⟨-, he⟩
+  · rw [he] at hv; exact ht K hK' i' hv
+  · rw [he] at hv; cases hv
+
+/-- **The unlink keeps the data directory's shape** (`dataLeftH`): `db` is the only name it moves, and to nothing,
+which `dataLeftP` admits. -/
+theorem dataLeftH_rmOut (jd : Ino) (cd : DirCl) (jm : Ino) (cm : DirCl) (js i : Ino) (hs : NamesH) (n : Nat)
+    (blank : Bool) (o : Option (Nat × Nat)) (hH : dataLeftH jd cd (some (jm, cm, some (js, hs))) n blank) :
+    dataLeftH jd cd (some (jm, cm, some (js, rmOutH js i hs o))) n blank := by
+  intro K hK
+  have hK' : ∀ c ∈ dataHs cd (some (jm, cm, some (js, hs))), ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y := by
+    intro c hc y e E hm hy
+    simp only [dataHs, List.mem_append, List.mem_singleton] at hc
+    rcases hc with (hc | hc) | hc
+    · exact hK c (by simp [dataHs, hc]) y e E hm hy
+    · exact hK c (by simp [dataHs, hc]) y e E hm hy
+    · rw [hc] at hm
+      exact hK (rmOutH js i hs o) (by simp [dataHs]) y e E (rmOutH_ents js i hs o _ hm) hy
+  obtain ⟨h1, h2, h3⟩ := hH K hK'
+  refine ⟨h1, h2, ?_⟩
+  rcases h3 with h3 | ⟨jm', cm', ss, hms, hjm, h4, h5, h6⟩
+  · exact .inl h3
+  simp only [Option.some.injEq, Prod.mk.injEq] at hms
+  obtain ⟨rfl, rfl, rfl⟩ := hms
+  refine .inr ⟨jm, cm, _, rfl, hjm, h4, h5, ?_⟩
+  rcases h6 with h6 | ⟨js', hs', hss, hjs, h7, h8, h9, h10⟩
+  · exact .inl h6
+  simp only [Option.some.injEq, Prod.mk.injEq] at hss
+  obtain ⟨rfl, rfl⟩ := hss
+  have hv := rmOutH_valAfter js i hs o K
+  refine .inr ⟨js, _, rfl, hjs, ?_, ?_, ?_, ?_⟩
+  · intro b hb
+    rcases hv b with he | ⟨rfl, -⟩
+    · rw [he] at hb; exact h7 b hb
+    · simp
+  · have ht : (rmOutH js i hs o).valAfter js K go!".touch" = hs.valAfter js K go!".touch" := by
+      rcases hv go!".touch" with he | ⟨hb, -⟩
+      · exact he
+      · exact absurd hb (by decide)
+    unfold touchP at h8 ⊢; rw [ht]; exact h8
+  · rcases hv go!"db" with he | ⟨-, he⟩
+    · rw [he]; exact h9
+    · exact .inl he
+  · intro b J' hb
+    rcases hv b with he | ⟨-, he⟩
+    · rw [he]; exact h10 b J' hb
+    · rw [he]; simp
+
+/-- (F3) **`blank := false` and a larger bound keep the data directory's shape**: `blank = false` admits more
+(`dataLeftP`'s absent arms), and a crash keeping the entries below a larger bound keeps those below `n`. -/
+theorem dataLeftH_blankOff (jd : Ino) (cd : DirCl) (ms : DataSub) (n n' : Nat) (blank : Bool) (hn : n ≤ n')
+    (hH : dataLeftH jd cd ms n blank) : dataLeftH jd cd ms n' false := by
+  intro K hK
+  obtain ⟨h1, h2, h3⟩ := hH K (fun c hc y e E hm hy => hK c hc y e E hm (by omega))
+  refine ⟨h1, h2, ?_⟩
+  rcases h3 with ⟨h3, -⟩ | ⟨jm, cm, ss, hms, hjm, h4, h5, h6⟩
+  · exact .inl ⟨h3, rfl⟩
+  refine .inr ⟨jm, cm, ss, hms, hjm, h4, h5, ?_⟩
+  rcases h6 with ⟨h6, -⟩ | h6
+  · exact .inl ⟨h6, rfl⟩
+  · exact .inr h6
+
+/-- Roots name each path once. -/
+theorem roots_root_unique (R : Roots) (hR : RootsOk R) (p : GoString) (j j' : Ino) (hj : (p, j) ∈ R)
+    (hj' : (p, j') ∈ R) : j = j' := by
+  obtain ⟨hnd, -, -⟩ := hR
+  revert hj hj' hnd
+  induction R with
+  | nil => intro hj; cases hj
+  | cons a R ih =>
+    intro hj hj' hnd
+    simp only [List.map_cons, List.nodup_cons, List.mem_map] at hnd
+    simp only [List.mem_cons] at hj hj'
+    rcases hj with rfl | hj <;> rcases hj' with he | hj'
+    · simp only [Prod.mk.injEq] at he; exact he.2.symm
+    · exact absurd ⟨_, hj', rfl⟩ hnd.1
+    · subst he; exact absurd ⟨_, hj, rfl⟩ hnd.1
+    · exact ih hj hj' hnd.2
+
+end pure
 
 end EtcdGrove
 end Perennial
