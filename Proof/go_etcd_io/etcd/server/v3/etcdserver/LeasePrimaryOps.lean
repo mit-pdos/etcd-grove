@@ -49,7 +49,7 @@ theorem srvClaimLatest_wp_load (s : Loc) (γcl : GName) (h : Option w64) :
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
   inext
-  icases Hi with ⟨%pl, %m, %c, Hp, #Hpo, Hg, Hm⟩
+  icases Hi with ⟨%pl, %m, %c, Hp, #Hpo, Hg, Hm, #Ht⟩
   ihave %Hag : ⌜∀ cl, h = some cl → c = cl⌝ $$ [Hg Hh]
   · cases h with
     | none => ipureintro; intro cl hc; cases hc
@@ -62,7 +62,7 @@ theorem srvClaimLatest_wp_load (s : Loc) (γcl : GName) (h : Option w64) :
   iintro Hp
   imod Hmask with -
   imod Hclose $$ [Hp Hm Hg] with -
-  · inext; iexists pl, m, c; iframe Hp Hm Hg Hpo
+  · inext; iexists pl, m, c; iframe Hp Hm Hg Hpo Ht
   imodintro
   (try wp_auto)
   iapply HΦ
@@ -70,13 +70,14 @@ theorem srvClaimLatest_wp_load (s : Loc) (γcl : GName) (h : Option w64) :
   iframe Hpo Hh
   ipureintro; exact Hag
 
-/-- **`Store` into `leaseClaimMine`** (any value: this slice ties it to nothing). -/
+/-- **`Store` into `leaseClaimMine`** of a value tied to the lessor's epoch (`claimMineTie`: #90 r46). -/
 theorem srvClaimMine_wp_store (s : Loc) (γcl : GName) (v : w64) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s γcl }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s γcl ∗
+        claimMineTie s v }}
       (App (Val ((srvClaimMineAddr s) @!! go.GoType.PointerType
           _root_.Perennial.sync.atomic.Uint64.ty @!! go!"Store")) (Val #v))
     {{ RET #(); True }} := by
-  iintro %Φ ⟨#Hpkg, #Hci⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hci, #Ht⟩ HΦ
   ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit
   iunfold srvLeaseClaimInv at Hci
@@ -87,13 +88,13 @@ theorem srvClaimMine_wp_store (s : Loc) (γcl : GName) (v : w64) :
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
   inext
-  icases Hi with ⟨%pl, %m, %c, Hp, #Hpo, Hg, Hm⟩
+  icases Hi with ⟨%pl, %m, %c, Hp, #Hpo, Hg, Hm, -⟩
   iexists m
   iframe Hm
   iintro Hm
   imod Hmask with -
   imod Hclose $$ [Hp Hm Hg] with -
-  · inext; iexists pl, v, c; iframe Hp Hm Hg Hpo
+  · inext; iexists pl, v, c; iframe Hp Hm Hg Hpo Ht
   imodintro
   (try wp_auto)
   iapply HΦ; itrivial
@@ -117,24 +118,24 @@ theorem srvClaimLatest_wp_store (s : Loc) (γcl : GName) (p : Loc) (c c' : w64) 
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
   inext
-  icases Hi with ⟨%pl, %m, %c0, Hpl, -, Hg, Hm⟩
+  icases Hi with ⟨%pl, %m, %c0, Hpl, -, Hg, Hm, #Ht⟩
   iexists pl
   iframe Hpl
   iintro Hpl
   imod Hmask with -
   imod dghostVar_update_halves c' _ _ _ $$ Hg Hh with ⟨Hg, Hh⟩
   imod Hclose $$ [Hpl Hm Hg] with -
-  · inext; iexists p, m, c'; iframe Hpl Hm Hg Hp
+  · inext; iexists p, m, c'; iframe Hpl Hm Hg Hp Ht
   imodintro
   (try wp_auto)
   iapply HΦ $$ Hh
 
-/-- **`Load` of `leaseClaimMine`**: some value. -/
+/-- **`Load` of `leaseClaimMine`**: some value, tied to the lessor's epoch (`claimMineTie`: #90 r46). -/
 theorem srvClaimMine_wp_load (s : Loc) (γcl : GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s γcl }}
       (App (Val ((srvClaimMineAddr s) @!! go.GoType.PointerType
           _root_.Perennial.sync.atomic.Uint64.ty @!! go!"Load")) (Val #()))
-    {{ (m : w64), RET #m; True }} := by
+    {{ (m : w64), RET #m; claimMineTie s m }} := by
   iintro %Φ ⟨#Hpkg, #Hci⟩ HΦ
   ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit
@@ -146,16 +147,16 @@ theorem srvClaimMine_wp_load (s : Loc) (γcl : GName) :
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
   inext
-  icases Hi with ⟨%pl, %m, %c, Hp, #Hpo, Hg, Hm⟩
+  icases Hi with ⟨%pl, %m, %c, Hp, #Hpo, Hg, Hm, #Ht⟩
   iexists m
   iframe Hm
   iintro Hm
   imod Hmask with -
   imod Hclose $$ [Hp Hm Hg] with -
-  · inext; iexists pl, m, c; iframe Hp Hm Hg Hpo
+  · inext; iexists pl, m, c; iframe Hp Hm Hg Hpo Ht
   imodintro
   (try wp_auto)
-  iapply HΦ; itrivial
+  iapply HΦ; iexact Ht
 
 /-- **`Load` of `leaseConf`**: nil, or a read-only confirmation whose `done` is a close-once channel
 (its token stays in the invariant). -/

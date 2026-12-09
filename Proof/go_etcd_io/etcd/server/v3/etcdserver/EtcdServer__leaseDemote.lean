@@ -46,6 +46,8 @@ theorem EtcdServer.leaseDemote.wp_proof :
   (try wp_auto)
   wp_apply (srvClaimMine_wp_store s γcl (W64 0)) $$ []
   · iframe #
+    -- (#90 r46) the own claim `0`: its tie holds trivially
+    iunfold claimMineTie; ileft; ipureintro; rfl
   (try wp_auto)
   ihave #HD := HDemote $$ %oγ
   wp_apply HD $$ [$Hep] as ⟨Hep, Hend⟩

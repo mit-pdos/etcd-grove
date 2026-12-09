@@ -51,14 +51,14 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   · iPkgInit
   ihave ⟨⟨%eNP, #HNP, #HNPe, -⟩, -⟩ := leaseErrsB $$ Hlp
   iunfold lessorOk at Hlok
-  icases Hlok with ⟨%li, %Hli, -, -, -, %lp, %γl, %Hlp', #Hinv, #Hpool, %Hbound⟩
+  icases Hlok with ⟨%li, %Hli, -, -, -, %lp, %γl0, %Hlp', -, -, %Hbound⟩
   subst Hli Hlp'
   -- a later credit, for the reader slot's borrow below
   -- (#90, ledger 2026-12-08) and one for the expiry revocation's commit, which fires the lease's deposit;
   -- (#90 r44) and one for `Expired`'s seal mint
   wp_auto_lc 3
   -- `claim := s.leaseClaimMine.Load()`
-  wp_apply (srvClaimMine_wp_load s E.γcl) $$ [] as %claim -
+  wp_apply (srvClaimMine_wp_load s E.γcl) $$ [] as %claim #Htie
   · iframe #
   (try wp_auto)
   wp_if_destruct
@@ -72,6 +72,16 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   -- (#90, from `lease-kvswitch`) the claim is not 0: the revocation is an expiry one (`reqPropOkL`'s second form)
   have Hclaim0 : claim ≠ W64 0 := by
     intro h; apply Hif; first | exact h | (subst h; rfl) | simp [h]
+  -- (#90 r46, ledger 2026-12-09 r46) the own claim's tie: the server's lessor (`lessorOk`'s, by the field), at the
+  -- tie's name `γl`, with its reader pool, its epoch at least the claim
+  iunfold claimMineTie at Htie
+  icases Htie with (%Hz | ⟨%lpT, %γl, #HlT, #Hinv, #Hpool, #HcLb⟩)
+  · exact absurd Hz Hclaim0
+  ihave %HlEq := typedPointsto_agree_wand _ _ _ _ _ $$ Hla HlT
+  have hlpT : lp = lpT := by
+    simp only [lease.lessorIface, interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at HlEq
+    exact go.intoVal_inj HlEq.2
+  subst hlpT
   -- `if !s.lessor.Expired(lease.LeaseID(lid)) { return nil }` (lease-fix5): a reader of the lessor at
   -- a lower bound `m`, its slot borrowed from the pool with the thread's level 0 (`levelTok 0`, the
   -- spec's) for the call, the borrow's later stripped by the credit
@@ -85,8 +95,6 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
     with ⟨Hrdo, Hloan⟩
   · iframe #; iframe
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 Hrdo with Hrdo
-  -- (#90 r44) `Expired`'s epoch bound: `0` (the claim's epoch is not tied to the lessor's yet: note r44)
-  imod (lease.epochLb_zero (GF := GF) γl) $$ Hrdi with #Hc0
   imodintro
   iunfold lease.lessorRdOf at Hrdo
   icases Hrdo with ⟨%lp', #Hpin', Hrd⟩
@@ -95,8 +103,9 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   -- `Expired` takes the loan too: its `expired()` borrows the lease's expiry slot with it (the thread's
   -- one level-0 token is the lessor pool's; `notes/lease-fix5-race.md`, "Levels")
   (try wp_auto)
-  wp_apply (hExp lp γl lid m 0) $$ [$Hrd $Hloan $Hlc3] as %ex ⟨Hrd, Hloan, -, -⟩
-  · iframe Hinv Hmlb Hc0
+  -- (#90 r46) `Expired`'s epoch bound: the claim (the tie's `epochLb`)
+  wp_apply (hExp lp γl lid m (uint.nat claim)) $$ [$Hrd $Hloan $Hlc3] as %ex ⟨Hrd, Hloan, -, -⟩
+  · iframe Hinv Hmlb HcLb
     ipureintro; exact Hbound
   -- the slot back, for the level token
   iapply fupd_wp

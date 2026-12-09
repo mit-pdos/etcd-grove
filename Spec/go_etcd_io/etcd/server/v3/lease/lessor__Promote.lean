@@ -65,14 +65,16 @@ every id (`∀ id`), as the server's `Wp` is trivial (`srvWPins`); §2.1's live-
 (#90 r41, ledger 2026-12-09 r41) And at most `promoteDMax` (the server's `config.leaseD_range` under `leaseExtOk`),
 with `receiptBound GF ≤ 2 ^ 48` (the server's; until then `2 ^ 62`), and (through `lessorCfg`) a revoke rate in
 `[995, 1333333333]`: the floor class (`xClass`) and the piled refreshes' no-overflow bound
-(`promote_no_overflow_piled`: fewer than `2^42` leases, a target of at least 746). -/
+(`promote_no_overflow_piled`: fewer than `2^42` leases, a target of at least 746).
+(#90 r46, the coordinator's option (i), ledger 2026-12-09 r46) The new epoch is a ghost argument `n > ε`, not `ε + 1`:
+the server passes its claim number, so that the lessor's epochs are the claims (`notes/lease-stage-b.md` §1.2). -/
 abbrev lease.lessor.Promote.spec : Prop :=
-  ∀ (lp : Loc) (γl : GName) (d : _root_.Perennial.time.Duration) (ε : Nat),
+  ∀ (lp : Loc) (γl : GName) (d : _root_.Perennial.time.Duration) (ε n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
-      lessorCfg lp ∗ levelTok lessorLvl ∗ epochHalf γl ε ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
-      ⌜receiptBound GF ≤ 2 ^ 48⌝ ∗ ⌜0 ≤ sint.Z d⌝ ∗ ⌜sint.Z d ≤ promoteDMax⌝ ∗ □ (∀ id : w64, lessorWp γl id (ε + 1)) }}
+      lessorCfg lp ∗ levelTok lessorLvl ∗ epochHalf γl ε ∗ ⌜ε < n⌝ ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
+      ⌜receiptBound GF ≤ 2 ^ 48⌝ ∗ ⌜0 ≤ sint.Z d⌝ ∗ ⌜sint.Z d ≤ promoteDMax⌝ ∗ □ (∀ id : w64, lessorWp γl id n) }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Promote")) (Val #d))
-  {{ RET #(); levelTok lessorLvl ∗ epochHalf γl (ε + 1) }}
+  {{ RET #(); levelTok lessorLvl ∗ epochHalf γl n }}
 
 end spec
 

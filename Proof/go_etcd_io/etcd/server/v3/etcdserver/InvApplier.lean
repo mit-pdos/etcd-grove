@@ -717,7 +717,7 @@ theorem srvWPins_wg (γl : GName) (id : w64) (ε : Nat) : srvWPins (GF := GF) γ
 /-- (Lease stage B, #90 ruling 1, ledger 2026-12-08) **The apply thread's half of the lessor `l`'s epoch**, at `ε`
 (exclusive): `l` is the real lessor at `lp`, of ghost name `γl` (`lease.lessorInv`), and the half `lease.epochHalf γl ε`.
 It names its `γl` (`lessorOk`'s is existential, and nothing ties a lessor's location to one name), so `lessorOk`'s
-`Promote` triple takes it whole and moves it to `ε + 1` (`lease.lessor.Promote.spec`). (Ruling 1 (b)) With the server's
+`Promote` triple takes it whole and moves it to `ε + 1` (`lease.lessor.Promote.spec`; since r46 to the ghost `n > ε` it is given). (Ruling 1 (b)) With the server's
 trivial pins (`srvWPins`), from which the grant's payload `Wg` (`srvLeLend`). -/
 def lessorEpoch (l : GoInterface) (γl : GName) (ε : Nat) : IProp GF :=
   iprop(∃ lp : Loc, ⌜l = lease.lessorIface lp⌝ ∗ lease.lessorInv lp γl ∗ lease.epochHalf γl ε ∗ srvWPins γl)
@@ -748,12 +748,14 @@ the lessor's lock and of the lease's with a thread token's level 0. (Lease stage
 (Lease stage B step 4, #90 r21, ledger 2026-12-09) And a non-negative extension (`lease.lessor.Promote.spec`'s);
 (#90 r41, ledger 2026-12-09 r41) at most `config.leaseDMax` (`lease.promoteDMax`; `leasePromote`'s `config.leaseD_range`).
 (#90 r36, ledger 2026-12-09 r36) `Demote` lends the apply thread's epoch half when the caller has it (`lessorEpochO`),
-and then that epoch ended (`lease.lessor.Demote.spec`'s `epochEnded`): what `applySnapshot` gives `Recover`. -/
+and then that epoch ended (`lease.lessor.Demote.spec`'s `epochEnded`): what `applySnapshot` gives `Recover`.
+(#90 r46, ledger 2026-12-09 r46) `Promote` moves the epoch to a ghost `n > ε` (the claim number), not `ε + 1`. -/
 def lessorOk (lg on : Bool) (l : GoInterface) : IProp GF :=
   iprop(∃ li : GoInterfaceOk, ⌜l = GoInterface.ok li⌝ ∗
-    □ (∀ (d : w64) (γl : GName) (ε : Nat),
-      {{ threadTok ∗ lessorEpoch l γl ε ∗ ⌜0 ≤ sint.Z d ∧ sint.Z d ≤ config.leaseDMax⌝ }} (App (Val #(methods li.ty go!"Promote" li.v)) (Val #d))
-      {{ RET #(); threadTok ∗ lessorEpoch l γl (ε + 1) }}) ∗
+    □ (∀ (d : w64) (γl : GName) (ε n : Nat),
+      {{ threadTok ∗ lessorEpoch l γl ε ∗ ⌜ε < n⌝ ∗ ⌜0 ≤ sint.Z d ∧ sint.Z d ≤ config.leaseDMax⌝ }}
+        (App (Val #(methods li.ty go!"Promote" li.v)) (Val #d))
+      {{ RET #(); threadTok ∗ lessorEpoch l γl n }}) ∗
     □ (∀ oγ : Option (GName × Nat), {{ lessorEpochO l oγ }} (App (Val #(methods li.ty go!"Demote" li.v)) (Val #()))
       {{ RET #(); lessorEpochO l oγ ∗ ∀ (γl : GName) (ε : Nat), ⌜oγ = some (γl, ε)⌝ -∗ lease.epochEnded γl ε }}) ∗
     □ ({{ True }} (App (Val #(methods li.ty go!"ExpiredLeasesC" li.v)) (Val #()))
@@ -879,9 +881,10 @@ def srvLR (s : Loc) (γcl γbe γlv : GName) (lg : Bool) (B : mvcc.KBReal) : IPr
 /-- (Lease stage B, #90 ruling 1, ledger 2026-12-08) **The apply thread's half of the server's lessor's epoch**: the
 lessor field `l` and `lessorEpoch l γl ε` at some `ε`, at the lessor's name `γl`; the server's `E.LE` at the store's lessor
 name `mvcc.api.mvccLeases E.γ` (`srvLpFix`: the name `isApplyLessor`'s clauses use), which the apply thread keeps in its
-`apply.claimHalf`. -/
+`apply.claimHalf`. (#90 r46, ledger 2026-12-09 r46) With the lessor's reader pool at that name (`lease.lessorRdPool`),
+which `leasePromote` puts in the own claim's tie (`claimMineTie`) for `revokeExpiredLease`. -/
 def srvLessorEpoch (s : Loc) (γl : GName) : IProp GF :=
-  iprop(∃ (l : GoInterface) (ε : Nat), srvLessorAddr s ↦□ l ∗ lessorEpoch l γl ε)
+  iprop(∃ (l : GoInterface) (ε : Nat), srvLessorAddr s ↦□ l ∗ lessorEpoch l γl ε ∗ lease.lessorRdPool γl)
 
 /-- (the claim tie's ghost) **The environment's lease-primary resource is the server's** (`srvEnvOk`'s); (lease stage
 B, ruling 1, ledger 2026-12-08) and its lessor-epoch resource (`E.LE`, in `apply.claimHalf`) the server's
@@ -892,11 +895,11 @@ def srvLpFix (s : Loc) (E : apply.AEnv GF) : Prop :=
 /-- `srvLessorEpoch` from the lessor field, the lessor's invariant and its epoch half. -/
 theorem srvLessorEpoch_intro (s lp : Loc) (γl : GName) (ε : Nat) :
     srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorInv (GF := GF) lp γl ∗ lease.epochHalf γl ε ∗
-      srvWPins γl ⊢ srvLessorEpoch s γl := by
-  iintro ⟨#Hl, #Hinv, Heh, #Hpins⟩
+      srvWPins γl ∗ lease.lessorRdPool γl ⊢ srvLessorEpoch s γl := by
+  iintro ⟨#Hl, #Hinv, Heh, #Hpins, #Hpool⟩
   iunfold srvLessorEpoch
   iexists lease.lessorIface lp, ε
-  iframe Hl
+  iframe Hl Hpool
   iunfold lessorEpoch
   iexists lp
   iframe Hinv Heh Hpins
@@ -909,7 +912,7 @@ theorem srvLeLend (s : Loc) (γl : GName) :
       (∀ id : w64, lease.lessorWg γl id ε) ∗ ∀ ε' : Nat, lease.epochHalf γl ε' -∗ srvLessorEpoch s γl) := by
   iintro !> Hse
   iunfold srvLessorEpoch at Hse
-  icases Hse with ⟨%l, %ε, #Hl, Hep⟩
+  icases Hse with ⟨%l, %ε, #Hl, Hep, #Hpool⟩
   iunfold lessorEpoch at Hep
   icases Hep with ⟨%lp, %Hlp, #Hinv, Heh, #Hpins⟩
   iexists ε
@@ -920,7 +923,7 @@ theorem srvLeLend (s : Loc) (γl : GName) :
   iintro %ε' Heh'
   iunfold srvLessorEpoch
   iexists l, ε'
-  iframe Hl
+  iframe Hl Hpool
   iunfold lessorEpoch
   iexists lp
   iframe Hinv Heh' Hpins

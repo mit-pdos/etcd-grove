@@ -720,7 +720,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave Hle : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) $$ [Hle]
   · rw [← hfixE.le]; iexact Hle
   iunfold srvLessorEpoch at Hle
-  icases Hle with ⟨%lE, %εE, #HlE, HepE⟩
+  icases Hle with ⟨%lE, %εE, #HlE, HepE, #HpoolE⟩
   ihave %HlEq := typedPointsto_agree_wand _ _ _ _ _ $$ HlE Hlpf
   subst HlEq
   ihave HepE : lessorEpochO (lease.lessorIface lp) (some (mvcc.api.mvccLeases E.γ, εE)) $$ [HepE]
@@ -803,7 +803,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · rw [hfixE.le]
     iunfold srvLessorEpoch
     iexists lease.lessorIface lp, εE
-    iframe Hlpf
+    iframe Hlpf HpoolE
     iunfold lessorEpoch
     iexists lpE
     iframe HinvE HehE HpinsE

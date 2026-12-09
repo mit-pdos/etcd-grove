@@ -30889,3 +30889,32 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
 - **Evidence:** `lessor.Expired.seal` (proof file) over `lessorTimeMuT_sealP` (which, with `xhist_entry_read`, now hands
   out the sealed entry's `entryOk` and `xAnchor` from the same credit's opening).
 - **Decision:** decided (#90, the coordinator's r45 brief, gap 1).
+
+### 2026-12-09 — #90 the swap (r46): `Promote(n)` raises the lessor's epoch to a ghost `n > ε`; the own claim tied to the lessor's epoch
+
+- **Specs**, before → after:
+  - `lease.lessor.Promote.spec`: `∀ lp γl d ε`, pre `epochHalf γl ε ∗ … ∗ □ (∀ id, lessorWp γl id (ε + 1))`, post
+    `epochHalf γl (ε + 1)` → `∀ lp γl d ε n`, pre `epochHalf γl ε ∗ ⌜ε < n⌝ ∗ … ∗ □ (∀ id, lessorWp γl id n)`, post
+    `epochHalf γl n` (the coordinator's option (i): the epoch is the claim number, not a counter; §1.2's plan).
+  - `lessorOk`'s `Promote` triple (InvApplier): `∀ d γl ε`, `lessorEpoch l γl ε` → `lessorEpoch l γl (ε + 1)` →
+    `∀ d γl ε n`, pre `+ ⌜ε < n⌝`, post `lessorEpoch l γl n`.
+  - `EtcdServer.leasePromote.spec`: `∀ … γl ε`, post `lessorEpoch l γl (ε + 1)` → `∀ … γl ε n`, pre `+ ⌜ε < n ∧
+    uint.nat index ≤ n⌝ ∗ lease.lessorRdPool γl`, post `lessorEpoch l γl n`. Not `n = uint.nat index`: the caller
+    (`ApplyLeasePrimary`, `index` the new claim `c + 1`) does not know `ε < c + 1` (nothing ties the apply thread's
+    epoch half to its claim half yet, `srvLessorEpoch` holds no claim), so it passes `n = max (ε + 1) (uint.nat (c+1))`;
+    the store's tie needs only `uint.nat index ≤ n`. Once the apply thread keeps `ε ≤ uint.nat c` (and `c + 1` does not
+    wrap) the premise becomes `n = uint.nat index`. The pool: what the claim tie hands `revokeExpiredLease`.
+  - Defs: `srvLeaseClaimInv`'s invariant gains `claimMineTie s m` for `leaseClaimMine`'s `m`: `m = 0` or `∃ lp γl, s.lessor
+    ↦□ lessorIface lp ∗ lessorInv lp γl ∗ lessorRdPool γl ∗ epochLb γl (uint.nat m)` (the lessor's `γl` named in the tie
+    itself: `lessorOk`'s is existential and nothing maps a lessor's location to one name, so the reader takes the
+    lessor's invariant and reader pool from the tie, not from `lessorOk`). `srvClaimMine_wp_store v` takes
+    `claimMineTie s v`, `srvClaimMine_wp_load` returns `claimMineTie s m`. `srvLessorEpoch s γl` gains
+    `lease.lessorRdPool γl` (`srvLessorEpoch_intro` takes it).
+  - `lessorTimeMuT_bump` (LessorTimeTie) takes `n` with `ε < n` in place of `ε + 1`.
+- **Defect:** `revokeExpiredLease` passed `c = 0` to `lessor.Expired` (r44): the lessor's epoch was a counter and the
+  server's ghost numbers epochs by claim (`promiseOkK`), so the own claim said nothing of the lessor's epoch.
+- **Evidence:** `revokeExpiredLease` (the claim loaded, not 0, gives `epochLb γl (uint.nat claim)` at the tie's lessor,
+  passed to `Expired` as `c`); `leasePromote` (the store after `Promote(n)`: `epochLb γl n`, lowered to `index`);
+  `leaseDemote` stores 0.
+- **Decision:** decided (#90, the coordinator's r46 brief, option (i)); the `uint.nat index ≤ n` premise in place of
+  `n = uint.nat index` is this session's, for the reason above (recorded in note r46).

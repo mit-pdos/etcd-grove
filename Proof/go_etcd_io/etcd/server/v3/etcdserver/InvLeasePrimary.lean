@@ -97,6 +97,28 @@ instance claimPtrAt_persistent (p : Loc) (c : w64) : Persistent (claimPtrAt (GF 
 else `0` (nil). -/
 def claimOf (n : w64) (ok : Bool) : w64 := if ok then n else W64 0
 
+end defs
+
+section defsClaim
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [lease_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
+
+/-- (#90 r46, the coordinator's option (i), ledger 2026-12-09 r46) **The own claim `m` and the lessor's epoch**
+(persistent): `m = 0` (demoted), or the server's lessor field holds a lessor `lp` of some name `γl`, with its reader
+pool, whose epoch has reached the claim (`epochLb γl (uint.nat m)`): `leasePromote` stores its claim after `Promote`
+raised the epoch to at least it. The name is the tie's own (`lessorOk`'s is existential, and nothing maps a lessor's
+location to one name), so a reader of the claim (`revokeExpiredLease`) takes the lessor's invariant and pool from here. -/
+def claimMineTie (s : Loc) (m : w64) : IProp GF :=
+  iprop(⌜m = W64 0⌝ ∨ ∃ (lp : Loc) (γl : GName),
+    structFieldRef EtcdServer go!"lessor" s ↦□ lease.lessorIface lp ∗ lease.lessorInv lp γl ∗
+      lease.lessorRdPool γl ∗ lease.epochLb γl (uint.nat m))
+
+instance claimMineTie_persistent (s : Loc) (m : w64) : Persistent (claimMineTie (GF := GF) s m) := by
+  unfold claimMineTie; infer_instance
+
 /-- **The server's claim fields** (persistent, from `NewServer`): `leaseClaimLatest` and
 `leaseClaimMine` in an invariant, and `leasePrimaryMu` a lock (its invariant `True` in this slice: the next
 slice's ties `leaseClaimMine` to the lessor's promotion under it); and the configuration's
@@ -109,13 +131,21 @@ def srvLeaseClaimInv (s : Loc) (γcl : GName) : IProp GF :=
   iprop(inv srvLeasePrimaryN iprop(∃ (pl : Loc) (m c : w64),
       sync.atomic.ownPointer (T' := leaseClaim) (srvClaimLatestAddr s) (DFrac.own 1) pl ∗ claimPtrAt pl c ∗
       dghostVar γcl (DFrac.own (1 : Qp).half) c ∗
-      sync.atomic.ownUint64 (srvClaimMineAddr s) (DFrac.own 1) m) ∗
+      sync.atomic.ownUint64 (srvClaimMineAddr s) (DFrac.own 1) m ∗ claimMineTie s m) ∗
     sync.isMutex (srvLeasePrimaryMuAddr s) iprop(True) ∗
     ∃ x : w64, srvLeaseExtAddr s ↦□ x ∗ ⌜config.leaseExtOk x⌝)
 
 instance srvLeaseClaimInv_persistent (s : Loc) (γcl : GName) :
     Persistent (srvLeaseClaimInv (GF := GF) s γcl) := by
   unfold srvLeaseClaimInv; infer_instance
+
+end defsClaim
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
 
 /-- (the claim tie's ghost) **The caller's optional half of the claim**: `LeaseClaimCurrent`'s (the apply
 thread's `dispatch` lends its half, `some cl`; `confirmLeaseClaim` has none). -/

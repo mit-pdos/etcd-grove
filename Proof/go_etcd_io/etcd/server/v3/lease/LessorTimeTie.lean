@@ -2613,15 +2613,16 @@ theorem lessorTimeMuQ_mb (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Na
   ipureintro; exact ⟨HXM, HXH, HPF⟩
 
 /-- (#90 r23) **`Promote`'s epoch bump on the tight share** (ruling (A); as `lessorTimeMu_bump`): under the write
-lock, with the apply thread's half at `ε`, the epoch moves to `ε + 1`; the old epoch's primacy element is persisted
+lock, with the apply thread's half at `ε`, the epoch moves to `ε + 1` ((#90 r46, ledger 2026-12-09 r46) to any `n > ε`:
+the server's claim number); the old epoch's primacy element is persisted
 (`epochEnded`: the old `demotec` is closed, or was nil), the new epoch's is minted (no one minted it before:
 `epochEeMu`), the new `demotec` `dc'` makes the lessor primary, and every history, all of an epoch `≤ ε`, is not
 done (`lessorTimeMuQ … (fun _ => False)`). -/
-theorem lessorTimeMuT_bump (γl : GName) (M : GMap w64 Loc) (dc dc' : GoChan) (ε : Nat) (C : Prop) (τs : Rat)
+theorem lessorTimeMuT_bump (γl : GName) (M : GMap w64 Loc) (dc dc' : GoChan) (ε n : Nat) (hn : ε < n) (C : Prop) (τs : Rat)
     (D : Int) (mb : Int) (E : CoPset) (hE : ↑lessorTimeN ⊆ E) (hdc' : dc' ≠ chan.nil) :
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuT γl M dc 1 ∗ epochHalf γl ε ∗ xTtlsCapped M ⊢
-      |={E}=> lessorTimeMuQ γl M dc' (ε + 1) C τs D mb (fun _ => False) ∗ epochHalf γl (ε + 1) ∗
-        epochLb γl (ε + 1) ∗ epochEnded γl ε := by
+      |={E}=> lessorTimeMuQ γl M dc' n C τs D mb (fun _ => False) ∗ epochHalf γl n ∗
+        epochLb γl n ∗ epochEnded γl ε := by
   unfold lessorRdInv
   iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, Hmu, Hh, #Hcap⟩
   iunfold lessorTimeMuT at Hmu; iunfold lessorTimeMuX at Hmu
@@ -2636,12 +2637,12 @@ theorem lessorTimeMuT_bump (γl : GName) (M : GMap w64 Loc) (dc dc' : GoChan) (�
   ihave %E2 := monoNatAuthOwn_agree (lrnTime γr).ep (1 : Qp).half (1 : Qp).half ε0 ε $$ Hep Ha
   obtain ⟨-, rfl⟩ := E2
   have hf := (monoNatAuthOwn_fractional (GF := GF) (lrnTime γr).ep ε0).fractional (1 : Qp).half (1 : Qp).half
-  have hf' := (monoNatAuthOwn_fractional (GF := GF) (lrnTime γr).ep (ε0 + 1)).fractional (1 : Qp).half
+  have hf' := (monoNatAuthOwn_fractional (GF := GF) (lrnTime γr).ep n).fractional (1 : Qp).half
     (1 : Qp).half
   rw [Qp.half_add_half] at hf hf'
   ihave Hfull := hf.2 $$ [Hep Ha]
   · iframe Hep Ha
-  ihave Hup := mono_nat_own_update (GF := GF) (γ := (lrnTime γr).ep) (ε0 + 1) (by omega) $$ Hfull
+  ihave Hup := mono_nat_own_update (GF := GF) (γ := (lrnTime γr).ep) n (by omega) $$ Hfull
   imod Hup with ⟨Hfull, #Hlb⟩
   icases hf'.1 $$ Hfull with ⟨H1, H2⟩
   imod (primTie_end (lrnTime γr) ε0 dc) $$ Hpt with #Hend
@@ -2659,24 +2660,24 @@ theorem lessorTimeMuT_bump (γl : GName) (M : GMap w64 Loc) (dc dc' : GoChan) (�
   have hgf := (ghostMapAuth_fractional (GF := GF) (lrnTime γr).ee Ee).fractional (1 : Qp).half (1 : Qp).half
   rw [Qp.half_add_half] at hgf
   ihave Heef := hgf.2 $$ [$HeeM $Hee']
-  have hfresh : Ee.lookup (ε0 + 1) = none := by
-    cases h : Ee.lookup (ε0 + 1) with
+  have hfresh : Ee.lookup n = none := by
+    cases h : Ee.lookup n with
     | none => rfl
-    | some u => exact absurd (HEe (ε0 + 1) u h) (Nat.lt_irrefl _)
-  imod (ghost_map_insert (GF := GF) (γ := (lrnTime γr).ee) (ε0 + 1) () hfresh) $$ Heef with ⟨Heef, Hel⟩
-  icases ((ghostMapAuth_fractional (GF := GF) (lrnTime γr).ee (Ee.insert (ε0 + 1) ())).fractional
+    | some u => have := HEe n u h; omega
+  imod (ghost_map_insert (GF := GF) (γ := (lrnTime γr).ee) n () hfresh) $$ Heef with ⟨Heef, Hel⟩
+  icases ((ghostMapAuth_fractional (GF := GF) (lrnTime γr).ee (Ee.insert n ())).fractional
       (1 : Qp).half (1 : Qp).half).1 $$ [Heef] with ⟨HeeM, Hee'⟩
   · rw [Qp.half_add_half]; iexact Heef
   imod Hclose $$ [Hxh' Hsl Hee' Hes' Hfz' Hbs Hsls] with -
   · inext
     iunfold lessorTimeInv
-    iexists H', Sl, Ee.insert (ε0 + 1) (), Es', f
+    iexists H', Sl, Ee.insert n (), Es', f
     iframe Hxh' Hsl Hee' Hes' Hfz' Hbs Hsls
     ipureintro; exact HSlH
   ihave Hhs := xhists_mono (GF := GF) (lrnTime γr).xh H
     (fun id => xTieAt (sint.Z s) ε0 (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id))
-    (fun id => promoteQ (sint.Z s) (ε0 + 1) (dc' ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id) C τs D mb False) 1
-    (fun _ _ hk => ⟨fun hf => hf.elim, fun _ => hk.2⟩) $$ Hhs
+    (fun id => promoteQ (sint.Z s) n (dc' ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id) C τs D mb False) 1
+    (fun _ _ hk => ⟨fun hf => hf.elim, fun _ x hx => by have := hk.2 x hx; omega⟩) $$ Hhs
   imodintro
   isplitl [H1 HX Hxh Hhs Hel Hfz Hes HeeM]
   · iunfold lessorTimeMuQ
@@ -2694,17 +2695,17 @@ theorem lessorTimeMuT_bump (γl : GName) (M : GMap w64 Loc) (dc dc' : GoChan) (�
     iexists Es
     iframe Hes
     isplitr
-    · ipureintro; exact HEs
+    · ipureintro; intro k S hk; have := HEs k S hk; omega
     isplitr
     · ipureintro; exact fun _ _ _ _ _ hf => hf.elim
     iunfold epochEeMu
-    iexists Ee.insert (ε0 + 1) ()
+    iexists Ee.insert n ()
     iframe HeeM
     ipureintro
     intro k u hk
-    by_cases hk1 : ε0 + 1 = k
+    by_cases hk1 : n = k
     · omega
-    · rw [GMap.lookup_insert_ne _ _ hk1] at hk; exact Nat.lt_succ_of_lt (HEe k u hk)
+    · rw [GMap.lookup_insert_ne _ _ hk1] at hk; have := HEe k u hk; omega
   isplitl [H2]
   · iunfold epochHalf; iexists (lrnTime γr); iframe Hp H2
   isplitr
@@ -3354,6 +3355,19 @@ theorem epochLb_zero (γl : GName) : lessorRdInv (GF := GF) γl ⊢ |==> epochLb
   iframe H0
   iunfold lessorPinT
   iexists γr; iframe HpR; ipureintro; rfl
+
+/-- (#90 r46) **The epoch half's lower bounds**: with the apply thread's half at `ε`, the epoch has reached every
+`k ≤ ε` (`leasePromote`'s tie of its stored claim, `k` the claim and `ε` the epoch `Promote` raised to). -/
+theorem epochHalf_lb (γl : GName) (ε k : Nat) (h : k ≤ ε) :
+    epochHalf (GF := GF) γl ε ⊢ epochHalf γl ε ∗ epochLb γl k := by
+  iintro Heh
+  iunfold epochHalf at Heh
+  icases Heh with ⟨%γt, #Hp, Ha⟩
+  ihave #Hlb := monoNatLbOwn_get (GF := GF) γt.ep (1 : Qp).half ε $$ Ha
+  ihave #Hk := monoNatLbOwn_le (GF := GF) (γ := γt.ep) k h $$ Hlb
+  isplitl [Ha]
+  · iunfold epochHalf; iexists γt; iframe Hp Ha
+  · iunfold epochLb; iexists γt; iframe Hp Hk
 
 /-- (#90 r36) `xClockPast_lb` at the clock's semantics in scope (the one `HasExt` pins, `HasExt.sem_eq`): the bound
 as `Lease.Remaining` takes it in a proof with the clock's instances (`Renew`'s re-check). -/

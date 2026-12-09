@@ -1306,7 +1306,7 @@ theorem NewServer.wp_proofGAtA_keeps
   imod (inv_alloc srvLeasePrimaryN ⊤ iprop(∃ (pl : Loc) (m c : w64),
       sync.atomic.ownPointer (T' := leaseClaim) (srvClaimLatestAddr s) (DFrac.own 1) pl ∗ claimPtrAt pl c ∗
       dghostVar γcl (DFrac.own (1 : Qp).half) c ∗
-      sync.atomic.ownUint64 (srvClaimMineAddr s) (DFrac.own 1) m)) $$ [leaseClaimLatest leaseClaimMine HclI]
+      sync.atomic.ownUint64 (srvClaimMineAddr s) (DFrac.own 1) m ∗ claimMineTie s m)) $$ [leaseClaimLatest leaseClaimMine HclI]
     with #Hlcinv
   · inext; iexists null, W64 0, W64 0
     isplitl [leaseClaimLatest]
@@ -1315,8 +1315,11 @@ theorem NewServer.wp_proofGAtA_keeps
     isplitr
     · iunfold claimPtrAt; ileft; ipureintro; exact ⟨rfl, rfl⟩
     iframe HclI
-    rw [sync.atomic.ownUint64_unseal]; unfold sync.atomic.ownUint64Def
-    iExactEq leaseClaimMine; first | rfl | simp
+    isplitl [leaseClaimMine]
+    · rw [sync.atomic.ownUint64_unseal]; unfold sync.atomic.ownUint64Def
+      iExactEq leaseClaimMine; first | rfl | simp
+    -- (#90 r46) the own claim `0`: its tie holds trivially
+    iunfold claimMineTie; ileft; ipureintro; rfl
   imod sync.init_Mutex iprop(True) ⊤ _ $$ leasePrimaryMu [] with #Hlpm
   · inext; itrivial
   ipersist LeasePromoteExtensionS
@@ -2848,7 +2851,7 @@ theorem NewServer.wp_proofGAtA_keeps
           isplitl [HokO]
           · iexists 0; iunfold backend.okOwn at HokO; first | iexact HokO | (iExactEq HokO; rfl)
           -- (ruling 1) the apply thread's half of the lessor's epoch, `NewLessor`'s at `0`
-          · iapply (srvLessorEpoch_intro s lp (mvcc.api.mvccLeases γm) 0); rw [Hγl]; iframe lessor Hlinv Hleh Hlpins
+          · iapply (srvLessorEpoch_intro s lp (mvcc.api.mvccLeases γm) 0); rw [Hγl]; iframe lessor Hlinv Hleh Hlpins HlPool
         iapply srvRestB_init _ _ hpre
         rw [restModel_nil]
         dsimp only

@@ -138,7 +138,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   icases Hlf with ⟨%l, %id, %lon, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
   -- (ruling 1) the apply thread's epoch half, at the lessor field's `l`
   iunfold srvLessorEpoch at Hep
-  icases Hep with ⟨%l', %ε, #Hl', Hep⟩
+  icases Hep with ⟨%l', %ε, #Hl', Hep, #Hpool⟩
   icombine Hl Hl' gives %Hll
   subst Hll
   -- the server's backend contract (`srvBeHooked`): `d` is the environment's backend
@@ -364,11 +364,14 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
       iintro !> - %D
       itrivial
     (try wp_auto)
-    wp_apply (hP s E.γcl E.lg lon l _ (mvcc.api.mvccLeases E.γ) ε) $$ [Htt Hep] as ⟨Htt, Hep⟩
-    · iframe #; iframe Htt Hep
+    -- (#90 r46) `Promote(n)` to a claim-sized epoch: `n` above the epoch and at least the claim (the apply thread does
+    -- not yet keep its epoch at most its claim, ledger r46, so not the claim itself)
+    wp_apply (hP s E.γcl E.lg lon l (prev + W64 1) (mvcc.api.mvccLeases E.γ) ε
+        (max (ε + 1) (uint.nat (prev + W64 1)))) $$ [Htt Hep] as ⟨Htt, Hep⟩
+    · iframe #; iframe Htt Hep; ipureintro; omega
     (try wp_auto)
     ihave Hep : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) $$ [Hep]
-    · iunfold srvLessorEpoch; iexists l, ε + 1; iframe Hl Hep
+    · iunfold srvLessorEpoch; iexists l, max (ε + 1) (uint.nat (prev + W64 1)); iframe Hl Hep Hpool
     iapply HΦ
     iframe
     iunfold apply.bkRT; iframe
@@ -376,7 +379,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     all_goals try (first | (iframe #; done) | (iframe #; simp only [lessorEpochO]; itrivial) | (simp only [lessorEpochO]; itrivial))
     (try wp_auto)
     ihave Hep : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) $$ [Hep]
-    · iunfold srvLessorEpoch; iexists l, ε; iframe Hl Hep
+    · iunfold srvLessorEpoch; iexists l, ε; iframe Hl Hep Hpool
     iapply HΦ
     iframe
     iunfold apply.bkRT; iframe
