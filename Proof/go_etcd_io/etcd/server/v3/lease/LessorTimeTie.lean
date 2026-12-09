@@ -40,7 +40,7 @@ namespace lease
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.lease
 
 section defs
-variable [GooseExts]
+variable [GooseExts] [GooseSemantics] [GooseInterp]
 
 /-- **The expiry words `v` carry a monotonic reading**: the wall word's `hasMonotonic` flag (`Time.hasMono`). -/
 def xvMono (v : w64 × w64) : Prop := v.1 &&& W64 9223372036854775808 ≠ W64 0
@@ -61,9 +61,11 @@ theorem xvMono_forever : ¬ xvMono xvForever := by
 /-- **The expiry tie at one live lease** (`notes/lease-stage-b.md` §1.2 [M3.3]): its expiry words `v` are
 `forever`; or they have no monotonic reading and the history `h`'s last entry is unreachable (`m ≥ 2^62`); or they
 have one, the lessor is primary (`pr`), and `h`'s last entry is of the current epoch `ε`, at the monotonic value
-`ext' + s` (`s` the `startNano`), with the lease's TTL `t`. -/
+`ext' + s` (`s` the `startNano`), with the lease's TTL `t`. (#90 r19, ruling Q1 of #84 7532176176) Under S3
+(`xS3`, the hypothesis `Remaining.spec` takes): without it the tie is vacuous, and a writer that cannot keep it
+splits on `xS3` classically (`lessorTimeMuT_update_noS3`). -/
 def xTie (s : Int) (ε : Nat) (pr : Prop) (t : Int) (v : w64 × w64) (h : List XEntry) : Prop :=
-  v = xvForever ∨
+  xS3 → v = xvForever ∨
   (¬ xvMono v ∧ ∃ x, h.getLast? = some x ∧ 2 ^ 62 ≤ x.m) ∨
   (xvMono v ∧ pr ∧ ∃ x, h.getLast? = some x ∧ x.ep = ε ∧ x.m = sint.Z v.2 + s ∧ x.t = t)
 
@@ -75,7 +77,7 @@ def xTieAt (s : Int) (ε : Nat) (pr : Prop) (t : Int) (ov : Option (w64 × w64))
 /-- **`Promote`'s loosened tie** (between its epoch bump and the lease's `.promote` entry): as `xTie`, the third
 arm's entry of an epoch `≤ ε` and the primacy dropped. -/
 def xTieLoose (s : Int) (ε : Nat) (t : Int) (v : w64 × w64) (h : List XEntry) : Prop :=
-  v = xvForever ∨
+  xS3 → v = xvForever ∨
   (¬ xvMono v ∧ ∃ x, h.getLast? = some x ∧ 2 ^ 62 ≤ x.m) ∨
   (xvMono v ∧ ∃ x, h.getLast? = some x ∧ x.ep ≤ ε ∧ x.m = sint.Z v.2 + s ∧ x.t = t)
 
@@ -95,23 +97,23 @@ abbrev renewEntry (ε : Nat) (y : XEntry) (a : w64 × Nat) (m t : Int) : XEntry 
 end defs
 
 section lemmas
-variable [GooseExts]
+variable [GooseExts] [GooseSemantics] [GooseInterp]
 
 /-- `forever` keeps the tie (`Demote`, `Recover`, `NewLessor`, a non-primary `Grant`). -/
 theorem xTie_forever (s : Int) (ε : Nat) (pr : Prop) (t : Int) (h : List XEntry) : xTie s ε pr t xvForever h :=
-  Or.inl rfl
+  fun _ => Or.inl rfl
 
 /-- **An entry appended with a monotonic expiry** (`Grant` primary, `Renew`): of the current epoch, the lessor
 primary, at the expiry's monotonic value, with the lease's TTL. -/
 theorem xTie_snoc_mono {s : Int} {ε : Nat} {pr : Prop} {t : Int} {v : w64 × w64} (h : List XEntry) (x : XEntry)
     (hv : xvMono v) (hpr : pr) (hep : x.ep = ε) (hm : x.m = sint.Z v.2 + s) (ht : x.t = t) :
     xTie s ε pr t v (h ++ [x]) :=
-  Or.inr (Or.inr ⟨hv, hpr, x, by simp, hep, hm, ht⟩)
+  fun _ => Or.inr (Or.inr ⟨hv, hpr, x, by simp, hep, hm, ht⟩)
 
 /-- **An entry appended with an expiry without a monotonic reading**: unreachable. -/
 theorem xTie_snoc_nomono {s : Int} {ε : Nat} {pr : Prop} {t : Int} {v : w64 × w64} (h : List XEntry) (x : XEntry)
     (hv : ¬ xvMono v) (hm : 2 ^ 62 ≤ x.m) : xTie s ε pr t v (h ++ [x]) :=
-  Or.inr (Or.inl ⟨hv, x, by simp, hm⟩)
+  fun _ => Or.inr (Or.inl ⟨hv, x, by simp, hm⟩)
 
 /-- **A written expiry and its appended entry**: `m` is the expiry's monotonic value if it has one, an
 unreachable value otherwise (`notes/lease-stage-b.md` §1.2). -/
@@ -126,7 +128,8 @@ theorem xTie_snoc {s : Int} {ε : Nat} {pr : Prop} {t : Int} {v : w64 × w64} (h
 (`Demote` leaves the primary state after writing `forever` everywhere). -/
 theorem xTie_unprimary {s : Int} {ε : Nat} {pr pr' : Prop} {t : Int} {v : w64 × w64} {h : List XEntry}
     (ht : xTie s ε pr t v h) (hv : ¬ xvMono v) : xTie s ε pr' t v h := by
-  rcases ht with ht | ht | ⟨hm, -⟩
+  intro hS
+  rcases ht hS with ht | ht | ⟨hm, -⟩
   · exact Or.inl ht
   · exact Or.inr (Or.inl ht)
   · exact absurd hm hv
@@ -134,7 +137,8 @@ theorem xTie_unprimary {s : Int} {ε : Nat} {pr pr' : Prop} {t : Int} {v : w64 �
 /-- Primacy gained keeps the tie (`Promote`'s fresh `demotec`). -/
 theorem xTie_primary {s : Int} {ε : Nat} {pr pr' : Prop} {t : Int} {v : w64 × w64} {h : List XEntry}
     (ht : xTie s ε pr t v h) (hp : pr') : xTie s ε pr' t v h := by
-  rcases ht with ht | ht | ⟨hm, -, hx⟩
+  intro hS
+  rcases ht hS with ht | ht | ⟨hm, -, hx⟩
   · exact Or.inl ht
   · exact Or.inr (Or.inl ht)
   · exact Or.inr (Or.inr ⟨hm, hp, hx⟩)
@@ -142,7 +146,8 @@ theorem xTie_primary {s : Int} {ε : Nat} {pr pr' : Prop} {t : Int} {v : w64 × 
 /-- **`Promote`'s bump loosens the tie**: an entry of `ε` is of an epoch `≤ ε + 1`. -/
 theorem xTie_bump {s : Int} {ε : Nat} {pr : Prop} {t : Int} {v : w64 × w64} {h : List XEntry}
     (ht : xTie s ε pr t v h) : xTieLoose s (ε + 1) t v h := by
-  rcases ht with ht | ht | ⟨hm, -, x, hl, hep, hxm, hxt⟩
+  intro hS
+  rcases ht hS with ht | ht | ⟨hm, -, x, hl, hep, hxm, hxt⟩
   · exact Or.inl ht
   · exact Or.inr (Or.inl ht)
   · exact Or.inr (Or.inr ⟨hm, x, hl, by omega, hxm, hxt⟩)
@@ -150,7 +155,8 @@ theorem xTie_bump {s : Int} {ε : Nat} {pr : Prop} {t : Int} {v : w64 × w64} {h
 /-- A tie is a loosened one at the same epoch. -/
 theorem xTie_loose {s : Int} {ε : Nat} {pr : Prop} {t : Int} {v : w64 × w64} {h : List XEntry}
     (ht : xTie s ε pr t v h) : xTieLoose s ε t v h := by
-  rcases ht with ht | ht | ⟨hm, -, x, hl, hep, hxm, hxt⟩
+  intro hS
+  rcases ht hS with ht | ht | ⟨hm, -, x, hl, hep, hxm, hxt⟩
   · exact Or.inl ht
   · exact Or.inr (Or.inl ht)
   · exact Or.inr (Or.inr ⟨hm, x, hl, by omega, hxm, hxt⟩)
@@ -765,6 +771,50 @@ theorem lessorTimeMuT_hist (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : 
     iunfold xhistLb
     iexists γt, γh; iframe Hp He Hlb
 
+/-- **Without S3, any record write keeps the ties** (#90 r19; ruling Q1 of #84 7532176176: a writer splits on `xS3`
+classically, and without it the tie is vacuous). The lease gets a history first if it had none
+(`lessorTimeMuT_hist`: a record that is not `forever` has one). -/
+theorem lessorTimeMuT_update_noS3 (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : w64) (v w : w64 × w64)
+    (E : CoPset) (hE : ↑lessorTimeN ⊆ E) (hS : ¬ xS3) :
+    lessorRdInv (GF := GF) γl ∗ lessorTimeMuT γl M dc 1 ∗ xexpFrag γl id 1 v ⊢
+      |={E}=> lessorTimeMuT γl M dc 1 ∗ xexpFrag γl id 1 w := by
+  iintro ⟨#Hri, Hmu, Hx⟩
+  imod (lessorTimeMuT_hist γl M dc id E hE) $$ [$Hri $Hmu] with ⟨Hmu, #Hlb0⟩
+  iunfold lessorTimeMuT at Hmu
+  icases Hmu with ⟨%γt, %ε, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, HT, #Hs, Hpt, Hfz, Hes⟩
+  iunfold xhistLb at Hlb0
+  icases Hlb0 with ⟨%γt0, %γh, #Hp0, #He0, -⟩
+  ihave %E0 := lessorPinT_agree γl γt γt0 $$ [$Hp $Hp0]
+  subst E0
+  ihave %hid := ghost_map_lookup $$ Hxh He0
+  iunfold xexpFrag at Hx
+  icases Hx with ⟨%γt', #Hp', Hx⟩
+  ihave %E' := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+  subst E'
+  icombine HX Hx gives %Hl
+  imod (ghost_map_update (GF := GF) (γ := γt.xe) w) $$ HX Hx with ⟨HX, Hx⟩
+  ihave Hhs := xhists_mono (GF := GF) γt.xh H _
+    (fun k => xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup k).getD 0) ((X.insert id w).lookup k)) 1
+    ?_ $$ Hhs
+  · intro k l hk
+    by_cases hik : id = k
+    · subst hik; exact xTieAt_insert_eq X id _ l (fun h => absurd h hS) hk.2
+    · exact xTieAt_insert_ne X id k _ l hik hk
+  imodintro
+  isplitl [Hep HX Hxh Hhs HT Hpt Hfz Hes]
+  · iunfold lessorTimeMuT
+    iexists γt, ε, X.insert id w, H, s, T
+    iframe Hp Hep HX Hxh Hhs HT Hs Hpt Hfz Hes
+    ipureintro
+    refine ⟨fun k => ?_, fun k u hku hne => ?_⟩
+    · by_cases hk : id = k
+      · subst hk; rw [← HXM id, Hl]; simp
+      · rw [GMap.lookup_insert_ne _ _ hk]; exact HXM k
+    · by_cases hik : id = k
+      · subst hik; simp [hid]
+      · rw [GMap.lookup_insert_ne _ _ hik] at hku; exact HXH k u hku hne
+  · iunfold xexpFrag; iexists γt; iframe Hp Hx
+
 /-- **An anchor's monotonic value is below `2^62`**, under S3's restriction of the clock (`ClockStepSat
 ReadingCond`: the anchor is a reading of this boot, and S3's condition holds of every reading, `readingCond_mono`).
 What `renewNoWrap` asks of a refresh's reading (`Grant`'s and `Renew`'s entries' `m = mono + ttl·10⁹`). -/
@@ -914,7 +964,7 @@ is false, after a step: `Renew`'s re-check, at that bound of the clock, refutes 
 lease is frozen (`lessorTimeMuF`): no seal of that segment can be minted until the append (`lessorTimeMuT_renew`)
 lifts the freeze. -/
 theorem lessorTimeMuT_peek (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : w64) (v : w64 × w64) (E : CoPset)
-    (hE : ↑lessorTimeN ⊆ E) (hv : xvMono v) :
+    (hE : ↑lessorTimeN ⊆ E) (hS : xS3) (hv : xvMono v) :
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuT γl M dc 1 ∗ xexpFrag γl id 1 v ⊢
       |={E}=> xexpFrag γl id 1 v ∗
         ((lessorTimeMuT γl M dc 1 ∗ ∃ s : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗
@@ -936,7 +986,7 @@ theorem lessorTimeMuT_peek (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : 
     with ⟨Hb, Hacc⟩
   iunfold xhistMu at Hb
   icases Hb with ⟨#He, %h1, Hm, %Htie⟩
-  rcases Htie.1 v Hl with hF | ⟨hnm, -⟩ | ⟨-, -, y, hy, -, hym, -⟩
+  rcases Htie.1 v Hl hS with hF | ⟨hnm, -⟩ | ⟨-, -, y, hy, -, hym, -⟩
   · exact absurd hF hvF
   · exact absurd hv hnm
   -- the time invariant
@@ -1073,7 +1123,7 @@ lifts the freeze. The post gives the entry,
 whose bound is at least `a`'s (`keepAnchor_ge_new`: `Renew`'s promise). -/
 theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : w64) (l : Loc) (tw : w64)
     (v w : w64 × w64) (a : Clock.ClockAnchor) (m : Int) (E : CoPset) (hE : ↑lessorTimeN ⊆ E)
-    (hMl : M.lookup id = some l) (hdc : dc ≠ chan.nil) (hv : xvMono v)
+    (hMl : M.lookup id = some l) (hdc : dc ≠ chan.nil) (hS : xS3) (hv : xvMono v)
     (hlater : sint.Z v.2 + sint.Z a.s ≤ m)
     (hm : if xvMono w then m = sint.Z w.2 + sint.Z a.s else 2 ^ 62 ≤ m) :
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuF γl M dc id ∗ xexpFrag γl id 1 v ∗ lsF go!"ttl" l ↦□ tw ∗
@@ -1102,7 +1152,7 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
     with ⟨Hb, Hhs⟩
   iunfold xhistMu at Hb
   icases Hb with ⟨#He, %h1, Hm, %Htie⟩
-  have Hty := Htie.1 v Hl
+  have Hty := Htie.1 v Hl hS
   simp only [HTt, Option.getD_some] at Hty
   rcases Hty with hF | ⟨hnm, -⟩ | ⟨-, -, y, hy, hyep, hym, hyt⟩
   · exact absurd hF hvF
