@@ -1118,7 +1118,8 @@ Statements: `/shared/tmp/ps2/m4/bt/data.md`, which has a "D8/D9 round" section.
 
 **Proved:**
 - the modes and laws: `dataMd_tagOf`, `kbIcLaw_dataKB`, `dataIcLaw`, `dataFx_exist`, `dataStop`;
-- the first open: `dataOpen0_of`, and `dataOpen0` (over `dataOpenGlue`);
+- the first open: `dataOpen0_of`, `dataOpenGlue` (the store's step `run false → ropen` inside `newFileM`'s `osAUnc`,
+  the record's pin registered; premise `hfs`: the program has the file extension), `dataOpen0`;
 - the path laws: `dataBPathQ`, `dataPathLaw0`, `dataPathLawJ`;
 - the bundle and posts: `dataPostRec` (over `dataPostRun`), `srvRowShare_fracRest`, `dataRestartModes_of`;
 - the body steps:
@@ -1127,9 +1128,9 @@ Statements: `/shared/tmp/ps2/m4/bt/data.md`, which has a "D8/D9 round" section.
   - `dataBody_ropen_run`: the body side of `dataOpenDone_step`.
 
 **`sorry`s:**
-- `dataOpenGlue`: `run false → ropen`, inside `newFileM`'s `osAUnc`. D8/D9 are available, but the os-step glue is not
-  written yet. D10's kb laws are client inputs meanwhile.
-- `dataRecLaw`: not written. It needs `dataRen_step` (`ropen → ren j`, then the second open `ren j → ropen` at `(J, is)`),
+- `dataRecLaw`: not written (the slot analogue `srvRecLent` is several hundred lines: `renStep`'s rename update over
+  the snapshot directory's file, `recClosedM` from the stopped commit invariant, `fileAtID`, and the second
+  `newFileM`, which is `dataOpenGlue` again at `(J, is)`). It needs `dataRen_step` (`ropen → ren j`, then the second open `ren j → ropen` at `(J, is)`),
   a premise `hDs : dbLive Ds`, and D9b.
 - `dataPostRun`: proved except for one inner `sorry`, **D9b**. The body's `dataBkROpen` holds `token γo'`, pinned at
   `(i0, D', γo')`. Nothing ties `γo'` to the client's `γo`, but `run true`'s pin must match `bkHandle (γo, i0)`.
