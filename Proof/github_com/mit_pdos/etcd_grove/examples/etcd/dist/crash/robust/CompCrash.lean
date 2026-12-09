@@ -253,7 +253,7 @@ theorem compCrash_tree (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
     (Q : Fs.OsState → Fs.OsState → Prop) (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist)
     (c : Perennial.EtcdGrove.Robust.DataN) (jd J : Fs.Ino) (hcR : c.R = h.R) (hd : (c.dd, jd) ∈ h.R)
     (hne : c.dd ≠ h.r) (hr : (h.r, h.jr) ∈ h.R) (hia : WalFs.InArea h.r h.dir go!"wal")
-    (hsd : config.snapDirOf c.dd = Fs.joinPath c.dd [go!"member", go!"snap"])
+    (hsd : config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"])
     (hfs : ∃ cx, backend.theFs GF = some cx)
     (hrb : ReceiptBoundLe GF (2 ^ 62)) (henc : ∀ hs, (walSrvMr.encState hs).length < 2 ^ 32) :
     ⊢ srvWalKeep (hG := ⟨G, atCtx L⟩) h -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
@@ -277,7 +277,7 @@ theorem compCrash_tree (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
         Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) (D' ++ []) true V' := by
   obtain ⟨cx, hcx⟩ := hfs
   have hcS : cx.S = Sf := cx.has.sem_eq.symm.trans Hf.sem_eq
-  have hnf : @Fs.FsNoErrAll Sf := hcS ▸ cx.ne
+  have hnf : @backend.FsNoErrAll Sf := hcS ▸ cx.ne
   have hfsA := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := hnf)
   have hkept : snapCrash.snapDirKept (hG := ⟨G, atCtx L⟩) c.R V' (config.snapDirOf c.dd) =
       snapCrash.snapDirKeptF (hG := ⟨G, atCtx L⟩) c.R V' (config.snapDirOf c.dd) :=
@@ -341,10 +341,10 @@ theorem compCrash_tree (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
   · simp only [Perennial.EtcdGrove.Robust.dataSnapNew, Perennial.EtcdGrove.Robust.dataSnapOwnJ]
     iright
     iexists J
-    isplitr; · ipureintro; rw [← hcR]; exact hJ
+    isplitr; · ipureintro; rw [hcR]; exact hJ
     isplitl [Hcs]
     · isplitr; · iexact Hos
-      rw [← hcR]; iexact Hcs
+      rw [hcR]; iexact Hcs
     iexact HJ
   isplitr
   · ipureintro
@@ -374,7 +374,7 @@ theorem compCrash_tree (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
       obtain rfl := hroot jd' hjd'
       rw [List.append_nil] at hi
       obtain ⟨J0, b0, a0, he0, hj0⟩ := hD' i hi
-      obtain ⟨rfl, -⟩ := hwf.2.2.2.2 j b J0 b0 i hx he0
+      obtain ⟨rfl, -⟩ := hwf.2.2.2.2 j b J0 b0 _ hx he0
       exact EtcdGrove.tDesc_two_roots hwf hr hd hjne hdesc (.step _ _ _ .refl hj0)
   iexact Hrest
 
