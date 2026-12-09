@@ -22,8 +22,8 @@ Its premises are `etcd_robust.spec`'s for the members: the deployment's bootstra
 members' start states and the initial-state assumptions on their environment.
 
 Its proof is `etcd_bootonly_robust_of_laws` (`Proof/.../dist/bootonly/BootOnlyRobust.lean`), from theorem A's open
-laws but `Serve` (`Robust.BootOnlyOpenLaws`), over the facade realization's `sorry` (`I_slot_newServer`,
-`SCAFFOLD.md`). The statement is closed when that proof file becomes `TopLevelRobustness.lean`, with
+laws but `Serve` (`Robust.BootOnlyOpenLaws`), a hypothesis, with no `sorry`. The statement is closed when that
+hypothesis is discharged and the proof file becomes `TopLevelRobustness.lean`, with
 `theorem etcd_bootonly_robust : etcd_bootonly_robust.spec`.
 -/
 module

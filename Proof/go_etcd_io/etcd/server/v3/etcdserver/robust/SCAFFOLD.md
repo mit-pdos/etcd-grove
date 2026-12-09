@@ -635,8 +635,9 @@ translated (project `putget-dist`). Lean (`examples/etcd/dist/bootonly/`):
   - `etcd_bootonly_robust_of_laws (hL : Robust.BootOnlyOpenLaws) : etcd_bootonly_robust.spec`: by the deployment's case
     (as `etcd_safe_of_boot`): of the class, `etcdBootOnly_viaSlot` at its addresses; otherwise no address and each
     member's generations by `crashBootBad_of_wp` over `bootOnlyBadWp`. An ordinary theorem, not a `TopLevelRobustness`
-    proof: it becomes `theorem etcd_bootonly_robust` in `Proof/.../bootonly/TopLevelRobustness.lean` when `hL` and the
-    `sorry`s under `I_slot_laws` are discharged.
+    proof: it becomes `theorem etcd_bootonly_robust` in `Proof/.../bootonly/TopLevelRobustness.lean` when `hL` is
+    discharged. No `sorry` (`#print axioms`, VM 2026-12-09: the trust-boundary axioms only; `bootOnlyClass.wp_proof`:
+    none).
 - **Stuck goroutines:** after `MainBootOnly` returns, raft's goroutines stay blocked on channels. They are not stuck:
   `NoPanics`'s `RealNotStuck` is "a value or a step" (Perennial `BoundedLang.lean:230`), and a blocked channel operation
   retries (Perennial `Golang/Defn/Chan.lean`).

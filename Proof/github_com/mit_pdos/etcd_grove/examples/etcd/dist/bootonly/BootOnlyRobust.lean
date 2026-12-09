@@ -5,10 +5,11 @@
 The skeleton of `etcd_robust` over the member-disk facade: every member runs `server.MainBootOnly` (`bootOnlyProg`,
 `BootOnlyDefs.lean`) on a machine that may crash and restart, through a generic realization of the facade.
 `etcd_bootonly_robust.spec` (`Spec/.../dist/bootonly/TopLevelRobustness.lean`) is proved from theorem A's open laws
-but `Serve` (`BootOnlyOpenLaws`), over the `sorry`s of the facade's realization (`SCAFFOLD.md`).
+but `Serve` (`BootOnlyOpenLaws`), a hypothesis; no `sorry` (`#print axioms etcd_bootonly_robust_of_laws`: the
+trust-boundary axioms only, 2026-12-09).
 
-Named `BootOnlyRobust.lean`, not `TopLevelRobustness.lean`, while it rests on them: `etc/proof_roots.py` takes every
-`Proof/**/TopLevelRobustness.lean` as a root of the trust-base report. Renamed when they are discharged.
+Named `BootOnlyRobust.lean`, not `TopLevelRobustness.lean`, while it rests on that hypothesis: `etc/proof_roots.py`
+takes every `Proof/**/TopLevelRobustness.lean` as a root of the trust-base report. Renamed when it is discharged.
 
 - `member_bootonly_R`: `member_crash_boot_R` (`ThmA.lean`) for `bootOnlyProg`: the same generation slot, (2) `boot`
   and (4) `newServer` at the `NewServer` step, the same crash handler ((3) and (5)); the run is `MainBootOnly`'s, which
@@ -736,8 +737,8 @@ every receipt bound up to `etcdSteps`, no stable machine), then `etcdNetExts_rob
 - well formed and of theorem A's class: at its addresses, over `etcdBootOnly_viaSlot`;
 - otherwise: at no address, each member's program returning in every generation (`bootOnlyBadWp`,
   `crashBootBad_of_wp`).
-Renamed to `TopLevelRobustness.lean` (`theorem etcd_bootonly_robust`) once its hypothesis and the `sorry`s under
-`I_slot_laws` are discharged (`SCAFFOLD.md`). -/
+Renamed to `TopLevelRobustness.lean` (`theorem etcd_bootonly_robust`) once its hypothesis is discharged
+(`SCAFFOLD.md`). -/
 theorem etcd_bootonly_robust_of_laws (hL : Robust.BootOnlyOpenLaws) : etcd_bootonly_robust.spec := by
   intro _ _ _ _ _ d boot Hbf Henv σs g Hσs HEnv Hbinlog Hfips
   refine etcdNetExts_robust_stall ?_
