@@ -69,19 +69,6 @@ theorem walImg_nil {E : Type} {I : List (WalOpG E)} (h : walImg ([] : List (WalO
   · simp at hj; subst hj; simpa using hI
   · simp at hh
 
-/-- **Closed files at rest are files a crash left** (`walFilesK_RT`, `walFilesRT_walFilesC`). -/
-theorem walFilesK_C (a : WalA GF) (id cid : w64) (i : Nat) (σ : StorContents) (Hs : WalHist) :
-    walFilesK a id cid i σ Hs false ∗ walFilesH a ⊢ walFilesC a id cid σ Hs true := by
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  unfold walFilesK walFilesH
-  iintro ⟨⟨%d, Hd, Hn, -, %hf⟩, Hu, Hc⟩
-  iapply walFilesRT_walFilesC
-  unfold walFilesRT
-  iexists i, d
-  iframe Hd Hn Hu Hc
-  ipureintro
-  simpa using hf
-
 /-- **The history across a crash, at the kept files' form** (`walHistH_crash` at `walFilesK`): `walHistH`'s
 `pur = 0` makes the files a crash leaves `walFilesK`'s at the new generation's incarnation `0`, synced to the prefix
 (`walFilesK_crash`). -/
