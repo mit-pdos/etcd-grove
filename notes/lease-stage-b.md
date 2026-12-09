@@ -87,6 +87,28 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   post (dropped today), the refresh's `r0 ≤ a.mono` (dropped today); then the first loop's start (`1 ≤ ms ≤ T0`,
   from `lessorTimeMu_startO`'s reading) and the per-lease floor (`promote_floor_piled`/`_first`, with the drift's
   real-time order).
+- r18 (2026-12-09, step 4 session "s4lease, item 4"): **r17's item 4 done; no spec changed.** (1) **The second
+  loop's pure invariant** `promoteLoopInv ls ls' s E T0 T1 rr n τ bw nw ex` (`SortByExpiry.lean`): for every epoch
+  start `1 ≤ sE ≤ T0`, under `promoteSortC ls s E T0` and an in-class rate `2 ≤ rr ≤ 1333333333`, `pileInv` over the
+  keys at the target's word `sdiv (3·rr) 4` (`target_word`: in `[1, 10^9]`). Its steps `promoteLoop_init`/`_newwin`/
+  `_count`/`_pile` take what `Promote` has: `remainingAt_clk`'s fact (`remFact`), the branch conditions (`wp_if_destruct`
+  leaves them plain in these two `if`s: `¬ nw < rem`, `¬ ex + 1 ≤ tgt`), `promoteDelay`'s post, the refresh's
+  `r0 ≤ a.mono` (the piled refresh's reading after the window's). (2) **The epoch's start**: the first loop's
+  invariant holds `(⌜p = 0⌝ ∗ lessorTimeMuFresh) ∨ (lessorTimeMu ∗ promoteStarted γl (ε+1) D mτ)` (`LessorTimeTie.lean`:
+  `promoteStarted` is the start `s`'s `epochStart`, `xAnchor`, `realTimeLb`, `s.mono ≤ mτ` and `xS3 → 1 ≤ s.mono`;
+  `lessorTimeMu_startP` records or keeps it at each refresh); after the loop, with a lease in the map, the start `sa`
+  with `sa.mono ≤ mT` (the sort's start `T0`). (3) **The floor per refresh**: `promoteEntry ε a m t` (the `.promote`
+  entry: anchored at the refresh's reading, `E = reachBound a m`); `driftOk_of_pair_mono` (`PromoteFloor.lean`) gets
+  the drift bound from the start to a reading whose monotonic value is at least the start's from the pair bound alone
+  (`ρ < 1`: a reading earlier in real time but not in monotonic value would break the pair bound), so **no `readAU`
+  wrapper with `realTimeLb_valid` is needed**; `xAnchor_pairOk` (`Clock.readingDrift` of two `xAnchor`s, under S3).
+  `Promote` derives per first-loop refresh `xS3 → e'.hasMono → 0 ≤ extend → floorOk τs D (promoteEntry …)`
+  (`promote_floor_first_at`) and per piled refresh `xS3 → e'.hasMono → promoteSortC → rate in class → floorOk …`
+  (`promoteLoop_floor_piled`, `pileInv_pile`'s delay fact at the refresh's reading). These are `have`s for now: the
+  swap (r13 (b)) appends the entries and consumes them. Left: the swap (the `.promote` appends, the start recorded
+  only in class), "in class → `promoteSortC`" from the first loop (r16 (d) (4)'s bridge: each in-class refresh keeps
+  `hasMono` with key `a + D + t·10^9`, `a ≤ T0`), and a refresh whose expiry loses its monotonic reading (no floor
+  fact; out of class).
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact
