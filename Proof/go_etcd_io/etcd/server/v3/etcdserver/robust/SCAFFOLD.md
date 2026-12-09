@@ -1417,3 +1417,11 @@ one place, to be taken as a single sketch to the coordinator (2026-12-09).
     `walDiscardF.law`'s pre and `dataDiscardUpdF.law`'s post): a bare `==∗` cannot take the member's half of
     `walFresh` out of `inv memberN`; the mask is the one `wal.Discard`'s store commit fires at (`DiscardR`: `walAuMask`,
     with `walStoreN` open), which `memberN` is disjoint from.
+- **MR10 (#92 7564003783 (C), 7564015274):**
+  - (C) `btfDiscUpd X Fd := ∀ md, notCrashed -∗ Fd -∗ X (.made md [] 0) ={walAuMask ∖ ↑walStoreN}=∗ notCrashed ∗ Fd ∗
+    X .none` borrows the data side's frame and the crash token at the commit; `walDiscardF.law` is generic in `Fd`
+    (pre `… ∗ Fd ∗ btfDiscUpd X Fd`, post `Fd ∗ …`); `dataDiscardUpdF.law`: `S.Pm X cl.C dc g ⊢ btfDiscUpd X (S.Fx … d)`
+    at `d.db = none`.
+  - `hNoWal` takes the WAL store's invariant and `S.Pm` and concludes under `|NC={⊤}=>` (the `walNamed` arm refuted
+    against the store's checked fresh state); FCORE's Exist step runs under `wp_ncfupd_post`. Its `.made md [] 0`
+    case waits on coordinator-E's member-invariant ruling (with F12), on proving-3's side.

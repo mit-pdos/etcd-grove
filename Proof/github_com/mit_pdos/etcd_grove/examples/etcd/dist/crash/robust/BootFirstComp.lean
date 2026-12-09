@@ -103,12 +103,15 @@ structure BtFData.ok (S : BtFData GF) : Prop where
     bootFirstG.snap.law cfg (S.Fsn cfg dc cl g γt d) (S.Fx0 cfg dc cl g γt d) (S.Fr cfg dc cl g γt)
   /-- no WAL, or one whose name is not durable (`wal.Exist`'s `false`), joint with the WAL side's output (#92
   7563300177: the custody's tie `tie ∨ walNamed` is decided by refuting `walNamed` with the WAL's `false` output):
-  the backend file's side is the open's input at the same state `d` -/
-  hNoWal : ∀ cfg dc cl g γt (a : WalA GF) (γw γk γhw : GName) (d : DataAbs) (w' : WalAbs) (i : Nat)
-      (ic : w64 × w64), dc.dd = cfg.DataDir' → a.dir = srvWalDirOf cfg.DataDir' →
+  the backend file's side is the open's input at the same state `d`. (#92 7564015274) With the WAL store's invariant
+  (the checked fresh state refutes `walNamed`) and the member's fact, under the crash token's update. -/
+  hNoWal : ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γtw : GName) (d : DataAbs) (w' : WalAbs)
+      (i : Nat) (ic : w64 × w64), dc.dd = cfg.DataDir' → a.dir = srvWalDirOf cfg.DataDir' →
       (w' = .none ∨ ∃ md, w' = .made md [] 0) →
-    bootFs.walPartK cfg a ∗ walRWF γw γk γhw w' (some (i, true, ic)) ∗ S.Fx0 cfg dc cl g γt d ⊢
-      |==> (bootFs.walPartK cfg a ∗ walRWF γw γk γhw w' (some (i, true, ic)) ∗ S.Fx cfg dc cl g γt d)
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) (token γtw) ∗
+      S.Pm X cl.C dc g ∗
+      bootFs.walPartK cfg a ∗ walRWF γw γk γhw w' (some (i, true, ic)) ∗ S.Fx0 cfg dc cl g γt d ⊢
+      |NC={⊤}=> (bootFs.walPartK cfg a ∗ walRWF γw γk γhw w' (some (i, true, ic)) ∗ S.Fx cfg dc cl g γt d)
   hBEx : ∀ cfg dc cl g γt (d : DataAbs), dc.dd = cfg.DataDir' →
     bootFirstG.backendExist.law cfg (S.Fx cfg dc cl g γt d) (S.D0 cfg dc cl g γt d) (S.xb cfg dc cl g γt d)
   /-- (#92 7563300177) the pre-image at the open's input (no longer at every name: `D0` is code's data) -/
@@ -153,9 +156,12 @@ structure BtFWal (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] where
 /-- **The payload's update at `wal.Discard`'s commit** (gap 6, #92 7563495989; mask per #92 7563938717 (B)): from a
 blank WAL back to `none`, as a fancy update at the mask `wal.Discard`'s store commit fires at (`walAuMask` less the
 store's own `walStoreN`), so that the member's half of `walFresh`, inside `inv memberN` (`memberN` is disjoint from
-both), can be taken and put back within it. -/
-abbrev btfDiscUpd (X : WalAbs → IProp GF) : IProp GF :=
-  iprop(∀ md : WalMeta, X (.made md [] 0) ={WalFs.walAuMask \ ↑walStoreN}=∗ X .none)
+both), can be taken and put back within it. (C, #92 7564003783) It borrows the frame `Fd` (the data side's `S.Fx`,
+whose code half reads the backend `.absent`) and the generation's `notCrashed` (the commit's accessor's), and gives
+both back. -/
+abbrev btfDiscUpd (X : WalAbs → IProp GF) (Fd : IProp GF) : IProp GF :=
+  iprop(∀ md : WalMeta, notCrashed -∗ Fd -∗ X (.made md [] 0) ={WalFs.walAuMask \ ↑walStoreN}=∗
+    notCrashed ∗ Fd ∗ X .none)
 
 /-- **`removeBackendDurably` on the fresh data store, joint with the WAL side** (named hypothesis `dataRemoveF.law`;
 the data helper's, #92 7563300177, the removal window between the unlink and the sync: the generation's
@@ -179,8 +185,7 @@ abbrev dataRemoveF.law (S : BtFData GF) (T : BtFWal GF) : Prop :=
 abbrev dataDiscardUpdF.law (S : BtFData GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (X : WalAbs → IProp GF) (dc : DataN) (cl : DataCl GF)
     (g : DataG) (γt : GName) (d : DataAbs), dc.dd = cfg.DataDir' → d.db = none →
-    S.Pm X cl.C dc g ∗ S.Fx cfg dc cl g γt d ⊢
-      |={⊤}=> (btfDiscUpd X ∗ S.Fx cfg dc cl g γt d)
+    S.Pm X cl.C dc g ⊢ btfDiscUpd X (S.Fx cfg dc cl g γt d)
 
 /-- **The WAL store's first-start laws** (named hypotheses `walExistF.law`, `walUnsavedF.law`, `walDiscardF.law`,
 `walUnsavedLensF.law`; proving-3's WAL helper's, #92 7562496710), on the store at its fresh arm with code's unpinned
@@ -276,18 +281,18 @@ abbrev walHaveErrF.law (S : BtFData GF) (T : BtFWal GF) : Prop :=
 /-- `hDis` (see `walExistF.law`; gap 6, #92 7563495989: the payload's update back to `none` at the commit). -/
 abbrev walDiscardF.law (T : BtFWal GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
-    [∀ w, Timeless (X w)] (γw γk γhw γtw : GName),
+    [∀ w, Timeless (X w)] (γw γk γhw γtw : GName) (Fd : IProp GF),
     a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
     -- (#92 7563550892, gap 7) the area's row for the data directory
     (∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
-        T.Wu cfg a X γw γk γhw γtw ∗ btfDiscUpd X }}
+        T.Wu cfg a X γw γk γhw γtw ∗ Fd ∗ btfDiscUpd X Fd }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #cfg.Logger'))
         (Val #cfg.DedicatedWALDir'))
-    {{ (err : GoInterface), RET #err;
-        ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∨
+    {{ (err : GoInterface), RET #err; Fd ∗
+        (⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∨
         ⌜err = interface.nil⌝ ∗ bootFs.walPartK cfg a ∗
-          (∃ (i : Nat) (ic : w64 × w64), walRWF γw γk γhw .none (some (i, true, ic))) }}
+          (∃ (i : Nat) (ic : w64 × w64), walRWF γw γk γhw .none (some (i, true, ic)))) }}
 
 /-- **What the WAL store's side carries through the first start** beside code's witness: `Create`'s client text (gap
 4: from `.none` or an unnamed `.made md0 [] 0`), the store's and the area's invariants and the member's fact `Pm`. -/
@@ -519,8 +524,8 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
   -- `removeBackendDurably`, joint with the WAL side; then the payload's update for `Discard` (gap 6)
   have hRm' : bootFirstG.rmBackend.law cfg
       iprop(T.Wu cfg a X γw γk γhw γtw ∗ btfKit S a X γw γk γhw γtw dc cl g ∗ S.Fx0 cfg dc cl g γt d)
-      iprop((T.Wu cfg a X γw γk γhw γtw ∗ btfKit S a X γw γk γhw γtw dc cl g ∗
-        btfDiscUpd X) ∗ ∃ d' : DataAbs, S.Fx cfg dc cl g γt d') := by
+      iprop((T.Wu cfg a X γw γk γhw γtw ∗ btfKit S a X γw γk γhw γtw dc cl g) ∗
+        ∃ d' : DataAbs, ⌜d'.db = none⌝ ∗ S.Fx cfg dc cl g γt d') := by
     unfold btfKit
     iintro %Φ ⟨Hp, Hz, Hwu, ⟨Hu, #Hs, #Hai, #Hpm⟩, Hx0⟩ HΦ
     iapply wp_fupd
@@ -528,14 +533,12 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
     · iframe Hp Hz Hs Hpm Hwu Hx0
     icases Hq with (⟨%Hne, Hf⟩ | ⟨%Heq, Hwu, %d', %hd', Hx⟩)
     · imodintro; iapply HΦ; ileft; iframe Hf; ipureintro; exact Hne
-    · imod (hDU cfg X dc cl g γt d' hdd hd') $$ [Hx] with ⟨Hup, Hx⟩
-      · iframe Hpm Hx
-      imodintro; iapply HΦ; iright
+    · imodintro; iapply HΦ; iright
       isplitr
       · ipureintro; exact Heq
-      isplitl [Hwu Hu Hup]
-      · iframe Hwu Hu Hs Hai Hpm Hup
-      · iexists d'; iexact Hx
+      isplitl [Hwu Hu]
+      · iframe Hwu Hu Hs Hai Hpm
+      · iexists d'; iframe Hx; ipureintro; exact hd'
   -- `wal.Exist` at the store: `false` pins the checked phase (`createUs`), `true` keeps the kit
   have hEx' : bootFirstG.walExist.law (κ := DataAbs) cfg
       iprop(compLeftAK a dc.dd ∗ iprop(walRWF γw γk γhw w none ∗ btfKit S a X γw γk γhw γtw dc cl g))
@@ -547,13 +550,16 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
       (fun h => walCreatedF γw γhw h (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken'))) := by
     unfold btfKit
     iintro %Φ ⟨#Hwp, ⟨Hl, Hw, Hu, #Hs, #Hai, #Hpm⟩, Hx0⟩ HΦ
-    iapply wp_fupd
+    iapply wp_ncfupd_post _ _ rfl
     wp_apply (hEx cfg a X γw γk γhw γtw w Hadir Hwd hRr hfe) $$ [Hl Hw] as %b Hq
     · rw [hdd]; iframe Hl Hw Hs Hai
     icases Hq with (⟨%Hb, Hpk, %w', %i, %ic, %hw', Hc⟩ | ⟨%Hb, Ht⟩)
-    · imod (hS.hNoWal cfg dc cl g γt a γw γk γhw d w' i ic hdd Hadir hw') $$ [Hpk Hc Hx0] with ⟨Hpk, Hc, Hx⟩
-      · iframe Hpk Hc Hx0
-      imodintro
+    · iapply ncfupd_bind
+      isplitl [Hpk Hc Hx0]
+      · iapply (hS.hNoWal cfg dc cl g γt a X γw γk γhw γtw d w' i ic hdd Hadir hw')
+        iframe Hs Hpm Hpk Hc Hx0
+      iintro ⟨Hpk, Hc, Hx⟩
+      iapply ncfupd_ret
       iapply HΦ
       ileft
       iframe Hpk
@@ -563,32 +569,35 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
       · iapply walCreateUsF a X γw γk γhw γtw w' hw' i ic (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken')
         iframe Hs Hai Hc Hu
       · iexists d; iexact Hx
-    · imodintro
+    · iapply ncfupd_ret
       iapply HΦ
       iright
       iframe Ht Hu Hs Hai Hpm Hx0
       ipureintro; exact Hb
   have hDis' : bootFirstG.discard.law (κ := DataAbs) cfg
-      iprop((T.Wu cfg a X γw γk γhw γtw ∗ btfKit S a X γw γk γhw γtw dc cl g ∗
-        btfDiscUpd X) ∗ ∃ d' : DataAbs, S.Fx cfg dc cl g γt d')
+      iprop((T.Wu cfg a X γw γk γhw γtw ∗ btfKit S a X γw γk γhw γtw dc cl g) ∗
+        ∃ d' : DataAbs, ⌜d'.db = none⌝ ∗ S.Fx cfg dc cl g γt d')
       (S.Fx cfg dc cl g γt) a (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken')
       (fun i' => walRWF γw γk γhw (.made (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken')) [] 0)
         (some (i', false, (bootGo.id cfg U, bootGo.cid U cfg.InitialClusterToken'))))
       (fun h => walCreatedF γw γhw h (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken'))) := by
     unfold btfKit
-    iintro %Φ ⟨#Hwp, Hz, ⟨Hwu, ⟨Hu, #Hs, #Hai, #Hpm⟩, Hup⟩, Hx⟩ HΦ
-    wp_apply (hDis cfg a X γw γk γhw γtw Hadir Hwd hRr) $$ [Hz Hwu Hup] as %err Hq
-    · iframe Hz Hwu Hup
+    iintro %Φ ⟨#Hwp, Hz, ⟨Hwu, ⟨Hu, #Hs, #Hai, #Hpm⟩⟩, %d', %hd', Hx⟩ HΦ
+    ihave Hup := hDU cfg X dc cl g γt d' hdd hd' $$ Hpm
+    wp_apply (hDis cfg a X γw γk γhw γtw (S.Fx cfg dc cl g γt d') Hadir Hwd hRr) $$ [Hz Hwu Hx Hup] as %err ⟨Hx, Hq⟩
+    · iframe Hz Hwu Hx Hup
     iapply HΦ
     icases Hq with (⟨%Hne, Hf⟩ | ⟨%Heq, Hpk, %i, %ic, Hc⟩)
     · ileft; iframe Hf; ipureintro; exact Hne
     · iright
-      iframe Hpk Hx
+      iframe Hpk
       isplitr
       · ipureintro; exact Heq
-      iapply walCreateUsF a X γw γk γhw γtw .none (Or.inl rfl) i ic (bootGo.id cfg U)
-        (bootGo.cid U cfg.InitialClusterToken')
-      iframe Hs Hai Hc Hu
+      isplitl [Hc Hu]
+      · iapply walCreateUsF a X γw γk γhw γtw .none (Or.inl rfl) i ic (bootGo.id cfg U)
+          (bootGo.cid U cfg.InitialClusterToken')
+        iframe Hs Hai Hc Hu
+      · iexists d'; iexact Hx
   have hcore := bootstrap.wp_firstG (κ := DataAbs) hC cfg U γ N TLink.triv (fun _ => iprop(True))
     _ _ _ _ _ _ _ _ _ _ _ _ hTD hTM hSS a _ _ hEx' _ hUn' hHB hDW hHT hRm' hDis'
     (S.mf cfg dc cl g γt) (S.D0 cfg dc cl g γt) (S.Qc0 cfg dc cl g γt) (S.Qo0 cfg dc cl g γt) (S.xb cfg dc cl g γt)
