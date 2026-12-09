@@ -49,7 +49,7 @@ axiom bridge.bridge.Blackhole.wp_proof 4285648123956199385
 axiom bridge.bridge.DropConnections.wp_proof 10989733706734314121
 axiom bridge.bridge.Unblackhole.wp_proof 5271156722091986411
 axiom bridge.bridgeAt 8078017878415512143
-axiom etcd_noRefusal 8953635054015527465
+axiom etcd_noRefusal 10436837083843187009
 axiom grpc.ClientConn.Close.wp_proof 1199645818948012516
 axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
 axiom grpc.ClientConn.NewStream.wp_proof 1958976752750640885
@@ -62,7 +62,7 @@ axiom grpc_prometheus.NewServerMetrics.wp_proof 17260699855752669009
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof 10272004084398321547
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof 8101295707899582949
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof 17568955327517541579
-axiom http.CloseIdleConnections_ok 13956132895075533897
+axiom http.CloseIdleConnections_ok 5507364623413097945
 axiom http.Error_ok 16650707382168229268
 axiom http.Flush_ok 8811736831964370388
 axiom http.Handle_ok 16863615026697795197
@@ -75,7 +75,7 @@ axiom http.ReadFull_resp_ok 5635936884599220062
 axiom http.RespCloseAny_ok 2353879038106368784
 axiom http.RespClose_ok 5792789483315630972
 axiom http.RespHeader_ok 4587683779454141725
-axiom http.Serve_ok 2089904786617723099
+axiom http.Serve_ok 9755444168082474434
 axiom http.URLStringAny_ok 6077668984987763764
 axiom http.URLString_ok 6870241916195485172
 axiom http.WithContext_ok 7315189238634370149
@@ -125,7 +125,7 @@ axiom promSrvMetrics_persistent 8497508277533361519
 axiom rafthttp.addPeerToProber.wp_proof 8174854361947035223
 axiom rafthttp.netErrNotRemoved_ok 12836825037080999530
 axiom streamKeyFromCtx.wp_proof 6256187275587751740
-axiom transport.NewTimeoutTransport.wp_proof 15643159601675183211
+axiom transport.NewTimeoutTransport.wp_proof 5203270101269147959
 axiom types.NewURLs.wp_proof 7871495194403947367
 axiom v3rpc.codec_proto 13193384207791623123
 axiom v3rpc.logUnaryRequestStats.wp_proof 3569404301817823001
