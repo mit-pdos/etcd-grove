@@ -26,17 +26,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 theorem auth.authStore.unlockReadTx.wp_proof :
     auth.authStore.unlockReadTx.spec (GF := GF) (hG := hG) := by
-  intro st R M tx
-  wp_start as ⟨#Hinv, Hh, Htx⟩
+  intro st R M ti T
+  wp_start as ⟨#Hinv, Hh, Htok, #HRU⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iunfold beHeld at Hh
   icases Hh with ⟨Hlk, HP, Htk⟩
-  iunfold authReadTxLocked at Htx
-  icases Htx with ⟨%ti, %Hti, %v, %Hs, Htok, -, #Hreads⟩
-  subst Hti
-  iunfold authTxReadsV at Hreads
-  icases Hreads with ⟨-, #HRU⟩
   (try wp_auto)
   wp_apply HRU $$ Htok as HR
   (try wp_auto)

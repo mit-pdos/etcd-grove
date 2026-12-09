@@ -24,13 +24,15 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- `as.unlockReadTx(tx)` (`tx.RUnlock(); as.beMu.RUnlock()`): the transaction `lockedReadTx`
-returned, unlocked (`authReadTxLocked`'s token turned back into `R`), and `beMu`'s hold
-(`beHeld`) released into its reader slot (`beRd`). -/
+returned, unlocked by its `RUnlock` contract (`T`, its held token, back to `R`: what
+`authReadTxLocked` and its variants give), and `beMu`'s hold (`beHeld`) released into its reader
+slot (`beRd`). -/
 abbrev auth.authStore.unlockReadTx.spec : Prop :=
-  ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode) (tx : GoInterface),
+  ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode) (ti : GoInterfaceOk) (T : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      beHeld st R M ∗ authReadTxLocked tx R M }}
-    (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"unlockReadTx")) (Val #tx))
+      beHeld st R M ∗ T ∗
+      □ {{ T }} (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #())) {{ RET #(); R }} }}
+    (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"unlockReadTx")) (Val #(GoInterface.ok ti)))
   {{ RET #(); beRd st R M ∗ R }}
 
 end spec

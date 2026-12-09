@@ -26847,4 +26847,9 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     - where the handlers' `bemu` slot comes from (`srvRdCall`);
     - the `closed` half in `tpAdmin`;
     - the `specL` checks taking `tpAdmin`.
-- **Decision:** pending (coordinator-E, #84). Specs are not edited before the OK.
+- **Decision (coordinator-E, #84 7556515091, 2026-12-09):** approved.
+  - **Q1 (a):** `srvBemuReader s` is appended to `srvRdCall`, made from the same per-client pool as `srvLgReader`; its owner goes in `etc/bounds-allow.txt`. Follow-up: seal `srvRdCall` (option (b)).
+  - **Q2 yes:** `tpAdminB`, with `Close` taking `∃ c` and giving back `true`.
+  - **Q3 yes:** the `specL` checks take `tpAdmin`.
+  - **The axiom texts** (`rangeStream`, `NewAuthStore`) are OK from E, then go to Frans via etcd-grove-03 (#84 7556764006). The axiom-changing parts land only after Frans's verdict and after lease-s4lease.
+- **Change to the packet's text:** `unlockReadTx.spec` takes the transaction's `RUnlock` contract over any held token `T` (`□ {{ T }} RUnlock {{ R }} ∗ T`, with `tx = ok ti`), not `authReadTxLocked`. That way the `L`/`Lb` variants' callers can use it too.
