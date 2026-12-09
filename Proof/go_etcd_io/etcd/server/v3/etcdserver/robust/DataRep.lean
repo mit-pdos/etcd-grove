@@ -245,10 +245,6 @@ structure DataN where
   rw : GoString
   /-- the data directory -/
   dd : GoString
-  /-- unused since H7-d11 (2026-12-09): the first start's row state moved to the generation's names, `DataG.γdr`
-  (code's half allocated by `dataBootF` at each first boot; a crash carries neither half). To be removed with
-  `CompFirst.compLife_alloc`'s parameter. -/
-  γdr : GName
   /-- the received images' data (the representation's map, the images' fragments) -/
   γs : GName
   /-- the snapshot directory's saved indices (`snapDirKeep`'s `γd`, raft's snapshot map `γ.snapLoc id`) -/
