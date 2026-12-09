@@ -188,6 +188,15 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   **M5 exit criterion (gap 3, coordinator-approved 2026-12-09): `compWalA_crash.law` is discharged** (a hypothesis of
   `I_comp_crash`/`I_comp_laws`): the area `a` at the crash's new WAL names `W'` on the same roots is the member's area at
   the next generation. Owned by whoever instantiates `CompP`.
+  **M5 exit criterion (the H7 lead, 2026-12-09): `hRB : receiptBound etcdDistGF ≤ 2 ^ 62`** (a pure hypothesis of
+  `I_comp_crash`/`I_comp_laws`, for `memberWal_crashBoot`'s receipt bound): discharged by A′'s caller from
+  `Hrb : receiptBound ≤ etcdSteps` (`ThmA.lean:348`). Not on the facade.
+  **G1-G5 (`compGeo`, the H7 lead's approval 2026-12-09)**: the member's geometry (data directory not the WAL root, the
+  WAL root a root, `r/wal`, the data directory clean and absolute, the snapshot files' paths fit), a pure conjunct of
+  `compDiskF`, `compDiskI`, `compKeep` and `compKeepX`, for `compCrash_tree`. Passed through by `I_comp_boot_image_X`
+  (proved) and `I_comp_boot_fresh` (noted), kept by `I_comp_crash` and `I_comp_restCrash`; **discharged at `I_comp_first`**
+  from the slot's facts (`hrne`, `hrR`, `hdir`'s `InArea`, `hsd`'s `cleanAbsPath`, `hfit`), via `memberDistFacts` and
+  `configRepr`.
   **M5 exit criterion (D1b, 2026-12-09): the pending phase's `D ≠ ∅` is established.** `phaseOk C (.pending md) b`
   is now `∃ D, b = .stage D ∧ D ≠ ∅` (Abs.lean). Producers: the first `Save`'s write (`unsaved → pending`,
   `raft.go:276`), from `mvcc.New`'s committed buckets (`NewStore`'s `ForceCommit`, `mvcc/kvstore.go:119-125`, and

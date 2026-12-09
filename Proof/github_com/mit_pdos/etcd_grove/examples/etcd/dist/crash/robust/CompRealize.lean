@@ -228,6 +228,17 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [package_sem_b : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
+/-- **The member's geometry** (G1-G5, the H7 lead's approval 2026-12-09; pure, on the data names `c` and the WAL area `a`):
+the data directory is not the WAL area's root, the area's root is a root, the WAL directory is `r/wal`, the data
+directory is a clean absolute path (so `config.snapDirOf c.dd = joinPath c.dd [member, snap]`, `snapDirOf_joinPath`),
+and the snapshot files' paths fit. What the components' crash (`compCrash_tree`) takes of the tree; carried by the disk
+(`compDiskF`/`compDiskI`) and the keep, unchanged across a crash (the area at new names `{a with W := W'}`); discharged at
+the first start (`I_comp_first`: the slot's `hrne`/`hrR`/`hdir`'s `InArea`/`hsd`/`hfit`, from `memberDistFacts` and
+`configRepr`). -/
+def compGeo (c : Perennial.EtcdGrove.Robust.DataN) (a : WalA GF) : Prop :=
+  c.dd ≠ a.r ∧ (a.r, a.jr) ∈ a.R ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath c.dd ∧
+    ∀ i, Fs.PathFits (snap.snapDBPath (config.snapDirOf c.dd) i)
+
 /-- **The disk at a first-start state**: the components at rest with `absOf … = .fresh` (the WAL `none` or a WAL with
 nothing saved: `absOf` is `.fresh` at every raft state then), the member's halves of the two lifecycles at a `phaseOk`
 phase, not a pending birth (a crash resolves it, `walAbsCrash_pending`), and the first start's non-area rows. The data
@@ -237,7 +248,7 @@ def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(∃ (N : CompN) (a : WalA GF) (w : WalAbs) (d : DataAbs) (k : WalFresh) (b : DbFresh),
-    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ absOf RaftState.init w d = .fresh ∧ w.fresh? = some k ∧
+    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ compGeo N.c a ∧ absOf RaftState.init w d = .fresh ∧ w.fresh? = some k ∧
       (∀ md, k ≠ .pending md) ∧ phaseOk P.cl.C k b⌝ ∗
     walRepC a w ∗ Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
@@ -251,7 +262,7 @@ def compDiskI (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     (γm : GName) (L : GooseLocalGS GF) (ws : DiskImage) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(∃ (N : CompN) (a : WalA GF) (w : WalAbs) (d : DataAbs) (md : List w8),
-    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ absOf ws.S w d = .image ws⌝ ∗
+    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ compGeo N.c a ∧ absOf ws.S w d = .image ws⌝ ∗
     walRepC a w ∗ dataIdle L N.c P.cl true d ∗ dataCarry L N.c P.cl true d ∗
     walSaved N.γwf md ∗ dataBorn N.c.γf ∗
     compRestI C id γm ws.σ ws.D ws.S)
@@ -275,7 +286,7 @@ def compKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(memberCrash.memberClusterFacts C ∗
     ∃ (N : CompN) (n : CompRN GF) (γt γtw γtm : GName),
-      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R⌝ ∗
+      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a⌝ ∗
       isDataStore N.c P.cl n.g γt ∗ token (GF := GF) γt ∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf w))
         (token (GF := GF) γtw) ∗ token (GF := GF) γtw ∗
