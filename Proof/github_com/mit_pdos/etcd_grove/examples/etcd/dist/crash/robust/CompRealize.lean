@@ -227,7 +227,7 @@ instance compWalLifeU_timeless (γwf γbn : GName) (w : WalAbs) : Timeless (comp
   unfold compWalLifeU Perennial.EtcdGrove.Robust.walFresh Perennial.EtcdGrove.Robust.walUnbornG; infer_instance
 
 instance compWalLife_timeless (γwf γbn : GName) (w : WalAbs) : Timeless (compWalLife (GF := GF) γwf γbn w) := by
-  unfold compWalLife; infer_instance
+  unfold compWalLife walSaved Perennial.EtcdGrove.Robust.walBornG; infer_instance
 
 /-- **The generation's birth mark refutes the not-born arm** (walBornG's exclusivity at `compWalLife`). -/
 theorem compWalLifeU_born (γwf γbn : GName) (w : WalAbs) :

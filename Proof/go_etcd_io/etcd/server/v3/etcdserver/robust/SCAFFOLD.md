@@ -521,6 +521,11 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
       store with the `compWalLife` wrapper and code's restart phase `o`.
     - `memBootR.law` takes the stores' names `n`. It allocates the slot's name `γs` and returns
       `P.srvK L N γs ∗ token γs` in place of `nodeCrashTok`, and `P.dirC` at `{ n with γs }`.
+  - **`γwf` is life-long** (`CompN.γwf`): its `walSaved γwf md` survives every later generation, so it never carries a
+    per-run fact; that is why the per-generation birth mark exists: `CompRN.γbn`, allocated at every boot, with
+    `walUnbornG γbn` (exclusive) in `compWalLife`'s not-born arm `compWalLifeU` and `walBornG γbn` (persistent) in its
+    born arm; `walBornG_unborn`/`compWalLifeU_born` refute the pair. Minted only by `walStoreR_alloc` (image path) and
+    `walFresh_birth` (which spends `walUnbornG`). `walBootR.law`'s post binds `γbn` (H7-walarm, 2026-12-09).
   - Ruling (A), **applied by H7-walarm** (2026-12-09; proving-2 rebases onto it):
     - `walBootR.law`'s pre also takes `walCrashTok a.W` and `walAreaInv a`; its post gains `walAreaInv a`.
       The proof passes the token to `walStoreR_alloc`, which keeps it in the closed arm `walClosedK`.

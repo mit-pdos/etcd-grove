@@ -75,7 +75,7 @@ def compKeepX (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.co
     ∃ (N : CompN) (n : CompRN etcdDistGF) (γt γtw γtm : GName),
       ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R⌝ ∗
       isDataStore N.c P.cl n.g γt ∗ token (GF := etcdDistGF) γt ∗
-      walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(RP.Rw L n.a n.γk n.γhw w ∗ compWalLife N.γwf w))
+      walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(RP.Rw L n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn w))
         (token (GF := etcdDistGF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ token (GF := etcdDistGF) γtw ∗
       memberInvR (compX C id N.c) P.cl.C N.γwf N.c.γf γtm ∗ token (GF := etcdDistGF) γtm ∗
       P.srvK L N n.γs ∗ token (GF := etcdDistGF) n.γs)
@@ -89,7 +89,7 @@ def compCodeX (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.co
     ⌜N.c.dd = cfg.DataDir' ∧ slotDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
       ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
     isDataStore N.c P.cl n.g γt ∗
-    walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(RP.Rw L n.a n.γk n.γhw w ∗ compWalLife N.γwf w))
+    walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(RP.Rw L n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn w))
       (token (GF := etcdDistGF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
     P.dirC L N n ρ dsd ∗
     srvRaftLogInv ρ.rd.raft ∗ srvReqIds ρ E₀ id ∗ MemberDir.kvMember ρ E₀)
@@ -100,7 +100,8 @@ store's representation carries the lifecycle half `compWalLife` at the member's 
 (the birth's `walSaved`, a premise); (P-C2) and code's restart phase `o` of the stores' names `CompRN`. (Ruling (A),
 applied by H7-walarm 2026-12-09) The pre also takes the area's crash token `walCrashTok a.W` (passed to
 `walStoreR_alloc`, which keeps it in the closed arm `walClosedK`) and the area's invariants `walAreaInv a`, both from
-`compDiskI`; the post gives `walAreaInv a` back, for `compKeepX`/`compCodeX`. -/
+`compDiskI`; the post gives `walAreaInv a` back, for `compKeepX`/`compCodeX`. (walBornG, H7-walarm) The lifecycle half
+is at the generation's birth mark `γbn` the law allocates (`walStoreR_alloc` mints `walBornG γbn`: the image is born). -/
 abbrev walBootR.law (RP : RestartP) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (a : WalA etcdDistGF) (w : WalAbs) (γwf : GName) (md : List w8),
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
@@ -108,8 +109,8 @@ abbrev walBootR.law (RP : RestartP) : Prop :=
       Perennial.EtcdGrove.Robust.walAreaInv a -∗ walSaved γwf md -∗ £ 1 -∗
       notCrashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
       notCrashed (hC := L.goose_crashGS) ∗ Perennial.EtcdGrove.Robust.walAreaInv a ∗
-      ∃ (γk γhw γwa γtw : GName) (o : Perennial.EtcdGrove.Robust.WalRPh),
-        walStore (L := atCtx L) walStoreN γwa (fun w => iprop(RP.Rw L a γk γhw w ∗ compWalLife γwf w))
+      ∃ (γk γhw γwa γtw γbn : GName) (o : Perennial.EtcdGrove.Robust.WalRPh),
+        walStore (L := atCtx L) walStoreN γwa (fun w => iprop(RP.Rw L a γk γhw w ∗ compWalLife γwf γbn w))
           (token (GF := etcdDistGF) γtw) ∗
         token (GF := etcdDistGF) γtw ∗ RP.Wc a γk γhw γwa w)
 
@@ -167,10 +168,10 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
     Hrest⟩
   icases (lc_split (n := 1) (m := 3)).1 $$ Hlc4 with ⟨Hl1, Hl3⟩
   icases (lc_split (n := 1) (m := 2)).1 $$ Hl3 with ⟨Hl1', Hl2⟩
-  imod (hW L a wa N.γwf md) $$ Hwr Hct Hai Hws Hl1 Hnc with ⟨Hnc, -, %γk, %γhw, %γwa, %γtw, %o, #Hwst, Htw, Hwc⟩
+  imod (hW L a wa N.γwf md) $$ Hwr Hct Hai Hws Hl1 Hnc with ⟨Hnc, -, %γk, %γhw, %γwa, %γtw, %γbn, %o, #Hwst, Htw, Hwc⟩
   imod (hD L N.c da) $$ Hdi Hdc Hl1' Hnc with ⟨Hnc, %g, %γt, #Hdst, Htt, Hdcl⟩
   -- the stores' names (P-C2); the slot's name `γs` is the member boot's (`memBootR.law` allocates it)
-  let n0 : CompRN etcdDistGF := ⟨a, γwa, γk, γhw, o, g, γwa⟩
+  let n0 : CompRN etcdDistGF := ⟨a, γwa, γk, γhw, o, g, γwa, γbn⟩
   imod (hM L γm w N n0 wa da md γt hdd habs) $$ Hpp Hcf Hnb Hrest Hp Hws Hdb Hwc Hdcl Hl2
     with ⟨%r, %γtm, %γs, %dsd, %ρ, %E₀, %hpure, Hminv, Htm, Hsk, Hts, Hdir, #Hsrl, Hids, Hkv⟩
   imodintro
