@@ -1152,7 +1152,8 @@ Statements: `/shared/tmp/ps2/m4/bt/data.md`, which has a "D8/D9 round" section.
 
 **Proved:**
 - the modes and laws: `dataMd_tagOf`, `kbIcLaw_dataKB`, `dataIcLaw`, `dataFx_exist`, `dataStop`;
-- the first open: `dataOpen0_of`, and `dataOpen0` (over `dataOpenGlue`);
+- the first open: `dataOpen0_of`, `dataOpenGlue` (the store's step `run false → ropen` inside `newFileM`'s `osAUnc`,
+  the record's pin registered; premise `hfs`: the program has the file extension), `dataOpen0`;
 - the path laws: `dataBPathQ`, `dataPathLaw0`, `dataPathLawJ`;
 - the bundle and posts: `dataPostRec` (over `dataPostRun`), `srvRowShare_fracRest`, `dataRestartModes_of`;
 - the body steps:
@@ -1161,10 +1162,13 @@ Statements: `/shared/tmp/ps2/m4/bt/data.md`, which has a "D8/D9 round" section.
   - `dataBody_ropen_run`: the body side of `dataOpenDone_step`.
 
 **`sorry`s:**
-- `dataOpenGlue`: `run false → ropen`, inside `newFileM`'s `osAUnc`. D8/D9 are available, but the os-step glue is not
-  written yet. D10's kb laws are client inputs meanwhile.
-- `dataRecLaw`: not written. It needs `dataRen_step` (`ropen → ren j`, then the second open `ren j → ropen` at `(J, is)`),
-  a premise `hDs : dbLive Ds`, and D9b.
+- `dataRecLaw`: **proved** (DATA-REC, 2026-12-09, over D12′): `dataRen_step` (`ropen → ren j`, the rename's
+  `renStep` update: `cmtKc_take` of the stale open's file and payload, `γdb` whole at `(D, Ds)`), `dataRen_done`
+  (`ren j → run false` at `dataRecD d j`, the first opening of the second open's update, `osAUnc_preStep`), `dataRecOpen`
+  (the second `newFileM`, `dataOpen0G`/`dataOpenGlueG` at `(dataRecD d j, J, is, Ds, γo1)`). It rests on one `sorry`,
+  `dataBkROpen_tok` (**D9b**): the body's `ropen` record token is the client's `γo`. Its statement (client view
+  `(.ropen, J, i0)`, pin `(i0, D, γo)`, `dataBkROpen g i0` give `token γo` and back) is what `DataPh.ropen γo`'s arm
+  `dataBkROpen g i0 γo` gives directly; it is false of today's arm, hence a `sorry` and not a law.
 - `dataPostRun`: proved except for one inner `sorry`, **D9b**. The body's `dataBkROpen` holds `token γo'`, pinned at
   `(i0, D', γo')`. Nothing ties `γo'` to the client's `γo`, but `run true`'s pin must match `bkHandle (γo, i0)`.
   Proposal: the view carries the token name at `ropen`.
@@ -1182,6 +1186,10 @@ modes. Hypotheses: `bootRestartG.callees`, `walHandleStepK.law`, `existNamed.law
 (`specRestartAtM` at `bootFwL` of the store). It reaches DATA's `sorry`s (`dataOpenGlue`, `dataRecLaw`, D9b).
 Open for the lead (`/shared/tmp/ps2/m4/bt/asm.md`): `compKeepX`/`compCodeX`'s WAL rep is `RP.Rw … ∗ compWalLife …`, the
 lens's is `walRepR` exactly; `hBack` needs `recoverSnapshot.specAtM` at `bootFwL`; P-C4 (what `compK.dir` must hold).
+- **D12' (2026-12-09).** One payload pair `γdb` per generation, accounted for in every arm: half in the open arms,
+  whole in `first` and `ren j` (the old payload and file taken back at the rename's update, `cmtKc_take` with `ropen`'s
+  token), half in `run false`'s `dataBkClosed`. `dataBody_noPayload`: a payload half at `first`/`ren` is refuted. The
+  producer of `first` (`dataBootF`) allocates `γdb` whole; `dataRecLaw`'s rename update supplies `ren`'s. Ledger "D12'".
 
 ## M4 P-C6 (branch `robust-m4-bt-fresh/2026-12-09`): `compK`'s `.fresh` arm, `RestartComp.lean`/`RestartGlue.lean`
 
