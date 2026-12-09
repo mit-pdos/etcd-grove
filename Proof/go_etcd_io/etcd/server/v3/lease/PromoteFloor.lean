@@ -24,6 +24,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTime
+public import Proof.sort.NearOrder
 
 @[expose] public section
 
@@ -230,6 +231,124 @@ theorem inclass_gap {s T0 T1 τb τl Kb Kl : Int} {rb rl : w64}
   apply sint_sub_exact
   simp only [promoteDMax, maxLeaseTTLZ, maxI64, minI64] at *
   omega
+
+
+/-! ### The second loop's invariant (`Promote`, `ls:573-593`), in class
+
+Over the sorted leases `l` (keys `K`: each lease's expiry's monotonic value, `a + D + t·10^9` of its first-loop
+refresh), the sort begun at the clock bound `T0` (after every first-loop reading) and ended at `T1`, the output
+near-sorted within `T1 − T0` (`wp_gapLess`), the epoch's start `s`. After `n` leases, at the clock bound `τ`: the
+window's base `bw` is the `Remaining()` of a lease `b ≤ n` read at `τ_b ∈ [T1, τ]`, the window is `pileWin`, and
+`0 ≤ expires ≤ n`. -/
+
+/-- The bound of an in-class `Remaining()` above (`inclass_rem_bounds`). -/
+def pileB : Int := promoteDMax + maxLeaseTTLZ * 1000000000
+
+/-- **The loop's ranges, in class**: the epoch's start `1 ≤ s ≤ T0`, every key in `(0, T0 + pileB]` (a first-loop
+reading at most `T0` plus an in-class sum). -/
+def pileRange {E : Type} (K : E → Int) (l : List E) (s T0 : Int) : Prop :=
+  1 ≤ s ∧ s ≤ T0 ∧ ∀ x, x ∈ l → 0 < K x ∧ K x ≤ T0 + pileB
+
+/-- **The second loop's invariant** after `n` leases, at the clock bound `τ`. -/
+def pileInv {E : Type} (K : E → Int) (l : List E) (s T1 tgt : Int) (n : Nat) (τ : Int) (bw nw ex : w64) :
+    Prop :=
+  (∃ (b : Nat) (xb : E) (τb : Int), b ≤ n ∧ l[b]? = some xb ∧ T1 ≤ τb ∧ τb ≤ τ ∧ sint.Z bw = K xb - τb) ∧
+  pileWin s τ (sint.Z bw) (sint.Z nw) (sint.Z ex) tgt ∧ 0 ≤ sint.Z ex ∧ sint.Z ex ≤ n
+
+theorem sint_W64_small (z : Int) (h0 : 0 ≤ z) (h1 : z < 4611686018427387904) : sint.Z (W64 z) = z := by
+  simp only [sint.Z, W64, BitVec.toInt_ofInt]
+  rw [Int.bmod_eq_of_le] <;> omega
+
+/-- **Before the loop** (`baseWindow := leases[0].Remaining()`, `nextWindow := baseWindow + 1s`, `expires := 0`). -/
+theorem pileInv_init {E : Type} {K : E → Int} {l : List E} {s T0 T1 tgt τ0 : Int} {x0 : E} {bw : w64}
+    (hx0 : l[0]? = some x0) (hr : pileRange K l s T0) (hT : T0 ≤ T1) (hT1 : T1 ≤ τ0)
+    (hbw : sint.Z bw = K x0 - τ0) :
+    pileInv K l s T1 tgt 0 τ0 bw (bw + W64 1000000000) (W64 0) := by
+  have hK := hr.2.2 x0 (List.mem_of_getElem? hx0)
+  have hb : sint.Z bw ≤ maxI64 - 1000000000 := by
+    rw [hbw]; simp only [pileB, promoteDMax, maxLeaseTTLZ, maxI64] at *; omega
+  have he := (pile_newwin (s := s) (τ := τ0) (tgt := tgt) hb).1
+  have h0 : sint.Z (W64 0) = 0 := sint_W64_small 0 (by omega) (by omega)
+  refine ⟨⟨0, x0, τ0, Nat.le_refl _, hx0, hT1, Int.le_refl _, hbw⟩, ?_, ?_, ?_⟩
+  · unfold pileWin; left; rw [he]; omega
+  · rw [h0]; omega
+  · rw [h0]; omega
+
+/-- **A new window** (`remaining > nextWindow`). -/
+theorem pileInv_newwin {E : Type} {K : E → Int} {l : List E} {s T0 T1 tgt τ τl : Int} {n : Nat}
+    {bw nw ex rem : w64} {xl : E}
+    (hinv : pileInv K l s T1 tgt n τ bw nw ex) (hxl : l[n]? = some xl) (hr : pileRange K l s T0)
+    (hT : T0 ≤ T1) (hτl : τ ≤ τl) (hrem : sint.Z rem = K xl - τl) :
+    pileInv K l s T1 tgt (n + 1) τl rem (rem + W64 1000000000) (W64 1) := by
+  obtain ⟨⟨b, xb, τb, hbn, hxb, hT1b, hτb, hbw⟩, -, -, -⟩ := hinv
+  have hK := hr.2.2 xl (List.mem_of_getElem? hxl)
+  have hb : sint.Z rem ≤ maxI64 - 1000000000 := by
+    rw [hrem]; simp only [pileB, promoteDMax, maxLeaseTTLZ, maxI64] at *; omega
+  have he := (pile_newwin (s := s) (τ := τl) (tgt := tgt) hb).1
+  have h1 : sint.Z (W64 1) = 1 := sint_W64_small 1 (by omega) (by omega)
+  refine ⟨⟨n, xl, τl, Nat.le_succ _, hxl, Int.le_trans hT1b (Int.le_trans hτb hτl), Int.le_refl _, hrem⟩, ?_, ?_, ?_⟩
+  · unfold pileWin; left; rw [he]; omega
+  · rw [h1]; omega
+  · rw [h1]; omega
+
+/-- **A lease within the window's target** (`expires++`, `expires ≤ target`). -/
+theorem pileInv_count {E : Type} {K : E → Int} {l : List E} {s T1 tgt τ τl : Int} {n : Nat} {bw nw ex : w64}
+    (hinv : pileInv K l s T1 tgt n τ bw nw ex) (htg : 1 ≤ tgt) (hτl : τ ≤ τl) (hn : (n : Int) < 2 ^ 62) :
+    sint.Z (ex + W64 1) = sint.Z ex + 1 ∧ pileInv K l s T1 tgt (n + 1) τl bw nw (ex + W64 1) := by
+  obtain ⟨⟨b, xb, τb, hbn, hxb, hT1b, hτb, hbw⟩, hw, he0, hen⟩ := hinv
+  have h1 : sint.Z (W64 1) = 1 := sint_W64_small 1 (by omega) (by omega)
+  have hx : sint.Z (ex + W64 1) = sint.Z ex + 1 := by
+    rw [sint_add_exact (by rw [h1]; simp only [maxI64, minI64]; omega), h1]
+  refine ⟨hx, ⟨b, xb, τb, Nat.le_succ_of_le hbn, hxb, hT1b, Int.le_trans hτb hτl, hbw⟩, ?_, ?_, ?_⟩
+  · rw [hx]; exact pileWin_count htg hτl hw
+  · omega
+  · push_cast; omega
+
+/-- **A piled lease** (`expires++` past the target: `delay := promoteDelay(expires, target, remaining −
+baseWindow)`, `nextWindow = baseWindow + delay`, the refresh by `addDurationSat(delay, extend)`): its delay is
+saturated or at least `s − t` for every refresh reading `t ≥ τ_l` (`promote_floor_piled`'s window fact, what the
+`.promote` append needs with `promote_entry_floor`), and the invariant goes on with the window `l`'s. The gap's word
+`remaining − baseWindow` is exact, `nextWindow`'s may wrap (`pile_next_word`). -/
+theorem pileInv_pile {E : Type} {K : E → Int} {l : List E} {s T0 T1 tgt τ τl : Int} {n : Nat}
+    {bw nw ex rem dl : w64} {xl : E}
+    (hinv : pileInv K l s T1 tgt n τ bw nw ex) (hxl : l[n]? = some xl)
+    (hnear : sortGap.nearSorted K (T1 - T0) l) (hr : pileRange K l s T0) (hT : T0 ≤ T1)
+    (hτl : τ ≤ τl) (hτl2 : τl < 2 ^ 62) (hn : (n : Int) < 2 ^ 62)
+    (hrem : sint.Z rem = K xl - τl) (hwin : sint.Z rem ≤ sint.Z nw)
+    (htg : 1 ≤ tgt) (htgS : tgt ≤ 1000000000) (hpile : tgt ≤ sint.Z ex + 1)
+    (hdl : sint.Z dl = promoteDelayZ (sint.Z ex + 1) tgt (sint.Z (rem - bw))) :
+    sint.Z (rem - bw) = sint.Z rem - sint.Z bw ∧
+    (∀ t : Int, τl ≤ t → sint.Z dl = maxI64 ∨ s ≤ t + sint.Z dl) ∧
+    sint.Z (ex + W64 1) = sint.Z ex + 1 ∧
+    pileInv K l s T1 tgt (n + 1) τl bw (bw + dl) (ex + W64 1) := by
+  obtain ⟨⟨b, xb, τb, hbn, hxb, hT1b, hτb, hbw⟩, hw, he0, hen⟩ := hinv
+  obtain ⟨hs1, hsT0, hK⟩ := hr
+  have hKl := hK xl (List.mem_of_getElem? hxl)
+  have hKb := hK xb (List.mem_of_getElem? hxb)
+  have hnear' : K xb ≤ K xl + (T1 - T0) := by
+    rcases Nat.lt_or_eq_of_le hbn with hlt | heq
+    · exact hnear b n xb xl hlt trivial hxb hxl
+    · subst heq; rw [hxb] at hxl; cases hxl; omega
+  have hbr : -(2 ^ 62) < sint.Z bw ∧ sint.Z bw ≤ promoteDMax + maxLeaseTTLZ * 1000000000 := by
+    rw [hbw]; simp only [pileB] at hKb; omega
+  have hlr : -(2 ^ 62) < sint.Z rem ∧ sint.Z rem ≤ promoteDMax + maxLeaseTTLZ * 1000000000 := by
+    rw [hrem]; simp only [pileB] at hKl; omega
+  obtain ⟨hgap, hsub⟩ := inclass_gap (s := s) (T0 := T0) (T1 := T1) hbw hrem hnear' hT1b hsT0 hbr hlr
+  rw [hsub] at hdl
+  have h1 : sint.Z (W64 1) = 1 := sint_W64_small 1 (by omega) (by omega)
+  have hx : sint.Z (ex + W64 1) = sint.Z ex + 1 := by
+    rw [sint_add_exact (by rw [h1]; simp only [maxI64, minI64]; omega), h1]
+  have hwτ : τ ≤ τl := hτl
+  refine ⟨hsub, fun t ht => ?_, hx, ⟨b, xb, τb, Nat.le_succ_of_le hbn, hxb, hT1b, Int.le_trans hτb hτl, hbw⟩,
+    ?_, ?_, ?_⟩
+  · rw [hdl]
+    exact pile_floor htg htgS hpile hw hwin (by omega) (by omega)
+  · rw [hx]
+    refine pile_next_word htg hpile (by omega) hw hwin hτl hdl hgap ?_
+    simp only [promoteDMax, maxLeaseTTLZ, minI64] at *
+    omega
+  · omega
+  · push_cast; omega
 
 end lease
 end EtcdGrove
