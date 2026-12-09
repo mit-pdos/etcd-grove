@@ -1104,26 +1104,34 @@ revival disjunct (R15b): `specRestartAtM`'s torn arm holds no backend rows, so i
 
 ## M4 Bt-DATA (branch `robust-m4-bt-data2/2026-12-09`): the data store's `specRestartAtM` instance, `DataRestartOpen.lean`
 
-Defs tier, no `axiom`; `lake build` of the module passes on the VM. The instance of `bootstrapBackend.specRestartAtM`'s
-mode parameters at `isDataStore c cl g γt` (statements in `/shared/tmp/ps2/m4/bt/data.md`): `md0 := dataMd g cl IC0
-Out0 gic0 gout0 γo`, `Fx := dataFx`, `Qu0 := dataQu0`, `Qc0 = Qs := dataQc0`, `Kp := dataKp`, `c2 := srvRowShare`,
-`s2 := some srvRowShare`, `bmJ := fun _ _ _ => dataMd … γo1`, `QuJ := dataQuJ`, `QcJ := dataQcJ`, `QrJ := dataQrJ`;
-bundle `dataRestartModes` (`dataRestartModes_of`); CORE's path laws at `Qk := dataKeptK`/`dataRecK`.
+Defs tier, no `axiom`. `lake build` of the module passes on the VM, over `robust-m4` `e931d48044` and data5 `0f12dfbfbb`.
+Statements: `/shared/tmp/ps2/m4/bt/data.md`, which has a "D8/D9 round" section.
 
-Proved: `dataMd_tagOf`, `kbIcLaw_dataKB`, `dataIcLaw`, `dataFx_exist`, `dataOpen0_of` (the open's file input from code's
-half of the claim and the store's update `dataOpenUpd`: `srvOpen0Lent`'s code side), `dataOpen0` (over `dataOpenGlue`),
-`dataStop`, `dataBPathQ`, `dataPathLaw0`, `dataPathLawJ`, `dataPostRec` (over `dataPostRun`), `srvRowShare_fracRest`,
-`dataRestartModes_of`; n2os's sketch (#92 7560340064) at the body: `dataBody_run_ropen` (`dataOpen_step`'s body side),
-`dataBody_ropen_run` (`dataOpenDone_step`'s), and `dataPostRun_of` (`dataOpenDone_step` at the store, over the named
-`dataPhStep.law PhW`, D9's stated form).
+- **The instance:** `md0 := dataMd … γo`, `Fx := dataFx`, `Qu0 := dataQu0`, `Qc0 = Qs := dataQc0`, `Kp := dataKp`,
+  `c2 := srvRowShare`, `s2 := some srvRowShare`, `bmJ := dataMd … γo1`, `QuJ`/`QcJ`/`QrJ := dataQuJ`/`dataQcJ`/`dataQrJ`.
+- **The bundle:** `dataRestartModes`, built by `dataRestartModes_of`.
+- **The path laws:** at `Qk := dataKeptK`/`dataRecK`.
+- **The view (D9):**
+  - `dataClientR` holds it at `(.run false, J, i0)`;
+  - `dataROpenW` and `dataKeptK` at `(.ropen, J, i0)`;
+  - `dataRunC` at `(.run true, J, i0)`.
 
-`sorry`s, each waiting on n2os's D8-D10 (#92 7560357655; our D7-D9 renumbered):
-- `dataOpenGlue` (the store's update `dataOpenUpd` inside `newFileM`'s `osAUnc`, `run false → ropen`): needs D8 (the body's
-  `srvRowShare` of `db`'s claim to join code's quarter: the update's `¾`) and D9 (the body known at `run false`; the
-  witness moved to `ropen`, and returned in `dataQu0` with the backend file's shot), and D10 for `dataFx`'s
-  `kbStepI`/`kbSyncI` (then taken from the store's exported step law in place of client inputs).
-- `dataRecLaw` (the recovery bundle): D8 (`bPathQ`/`fileAtID` at code's half), D9 (`ropen → ren j → ropen` through the
-  phase witness), and the sketch's `hDs : dbLive Ds` (from the image certificate) as a premise.
-- `dataPostRun`: `dataPostRun_of` once `dataKeptK` carries D9's `PhW g .ropen` and the backend file's shot.
-- `dataKBStep.law` (stated, unused): superseded by D10's step law.
+**Proved:**
+- the modes and laws: `dataMd_tagOf`, `kbIcLaw_dataKB`, `dataIcLaw`, `dataFx_exist`, `dataStop`;
+- the first open: `dataOpen0_of`, and `dataOpen0` (over `dataOpenGlue`);
+- the path laws: `dataBPathQ`, `dataPathLaw0`, `dataPathLawJ`;
+- the bundle and posts: `dataPostRec` (over `dataPostRun`), `srvRowShare_fracRest`, `dataRestartModes_of`;
+- the body steps:
+  - `dataBody_view`: every arm's half of the view;
+  - `dataStore_viewStep`: a body step through the store at `⊤`, at the client's view;
+  - `dataBody_ropen_run`: the body side of `dataOpenDone_step`.
 
+**`sorry`s:**
+- `dataOpenGlue`: `run false → ropen`, inside `newFileM`'s `osAUnc`. D8/D9 are available, but the os-step glue is not
+  written yet. D10's kb laws are client inputs meanwhile.
+- `dataRecLaw`: not written. It needs `dataRen_step` (`ropen → ren j`, then the second open `ren j → ropen` at `(J, is)`),
+  a premise `hDs : dbLive Ds`, and D9b.
+- `dataPostRun`: proved except for one inner `sorry`, **D9b**. The body's `dataBkROpen` holds `token γo'`, pinned at
+  `(i0, D', γo')`. Nothing ties `γo'` to the client's `γo`, but `run true`'s pin must match `bkHandle (γo, i0)`.
+  Proposal: the view carries the token name at `ropen`.
+- `dataKBStep.law`: stated, unused (D10).
