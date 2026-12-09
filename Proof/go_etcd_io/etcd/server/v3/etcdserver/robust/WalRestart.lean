@@ -340,6 +340,25 @@ handle's one-shot. -/
 def walRW (γw γk γhw : GName) (o : WalRPh) : IProp GF :=
   iprop(ghostVar γw (1 : Qp).half o.w ∗ ghostVar γk (1 : Qp).half (o.iw, o.Hs, o.dr, o.ic) ∗ walHdlP γhw)
 
+/-- **Code's witness at the fresh phase** (walarm, 2026-12-09; the fresh counterpart of `walRW`, what `wal.Create`'s
+store step consumes): code's half of the abstract state at a fresh phase `w` (`w.fresh? = some k`) and code's half of
+the handle's one-shot, unshot; and, at a pinned phase `p = some (i, b, ic)`, code's quarter of the restart pins' name
+`γk` at `(i, [], b, ic)` (the store's fresh arm holds the other three quarters there, so no restart witness of code's,
+a half, can meet it). The phases:
+- `p = none` (from `walBootF` on): no pin; the store's fresh arm owns `γk` whole and the WAL at rest (`walRepC a w`).
+- `p = some (i, true, ic)`, at `w = .none`: **checked** (`Create` may run): the store's directory fragment at the
+  incarnation `i` holds no WAL or `Exist`'s `false` view (`wal.ExistFalseOk`), from `Exist`'s `false` or `Discard`'s
+  rename (`bootstrap.go:76-101`), or at a first start with no WAL.
+- `p = some (i, false, (id, cid))`, at `w = .made (walMetaEnc id cid) [] 0`: **renamed** (`Create`'s rename committed,
+  its end update pending): the store holds the fresh WAL `walDurFresh` at the incarnation `i`, clean.
+`Create`'s end update shoots the one-shot with code's half and the store's, and the witness becomes the open arm's
+(`walHdlS`, code's half of `γw`). -/
+def walRWF (γw γk γhw : GName) (w : WalAbs) (p : Option (Nat × Bool × (w64 × w64))) : IProp GF :=
+  iprop(ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ⌜∃ k : WalFresh, w.fresh? = some k⌝ ∗
+    match p with
+    | none => iprop(True)
+    | some (i, b, ic) => ghostVar γk (1 : Qp).half.half (i, ([] : WalHist), b, ic))
+
 /-- The lent rows at the phase `o`. -/
 def walClosedRows (a : WalA GF) (o : WalRPh) : IProp GF := walClosedK a o.iw o.Hs o.dr o.ic o.w
 
