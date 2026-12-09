@@ -28954,3 +28954,28 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   some D) → x ≤ cl.idx D⌝` (below every backend the open or a crash can find, `∅`'s when there is none); the carry's
   second floor fact is `d'.db = none → x ≤ cl.idx ∅` (in place of `x = 0`). `first`'s crash gives the carry's facts
   (`first_floor`); the other fresh arms have a backend (`tie_none`). A weakening (approved by the H7 lead, 2026-12-09).
+- **The snapshot map's authority at a not-born crash, (a′) with the images guarded by the birth mark (H7-d11,
+  2026-12-09; the coordinator's ruling via the H7 lead).** Defect: after `member/snap` is made (Mkdir) and before the
+  member is born, `ghostMapAuth c.γd 1 E` sits in the directory's body (`snapDirBodyK`/`snapDirRaw`), while a crash of
+  a member not born must give `slotProtoF` the map whole and empty (`compX.unborn`); nothing showed `E = ∅` there, and
+  `compX.unborn` (inside `memberInvR`, an invariant) could not hold the authority while the directory did.
+  Change:
+  * `DataG.γbn`: the generation's birth mark, `n.γbn` in every generation (`CompRN`), one name per generation (the
+    WAL's): no data-side mint. `walBornG` is minted only by `walStoreR_alloc` (image boot) and `walFresh_birth`.
+  * `snapHandle`'s images and removal facts are guarded: `img := walBornG g.γbn ∗ dataImg c cl i D`, `Rm := walBornG
+    g.γbn ∗ cl.RmC i` (a born client supplies the mark: it is persistent). Before birth the holder of `walUnbornG
+    g.γbn` refutes every image, so `M = ∅`, and `E∖M → Rm` gives `E = ∅`. Obligation (gap-5, M5): `SaveDBFrom`'s
+    spec produces `walBornG ∗ dataImg` (the save runs born).
+  * `walBootR.law`'s post gains `walBornG γbn` (persistent; its proof has it from `walStoreR_alloc`, no resource
+    spent); `dataBootR.law` takes `γbn` and `walBornG γbn` and its post states `g.γbn = γbn` (`dataBoot_born`
+    re-guards the raw directory at the new generation's mark).
+  * `compX` takes the generation's `g`, and `compX.unborn` is `raftState init ∗ ∃ γd, snapLoc ∗ (ghostMapAuth γd 1 ∅
+    ∨ ∃ γk, dataPin g.γps γk)`: the authority at rest, the pin's receipt while the directory holds it (after Mkdir).
+    At a crash the receipt refutes the data body's not-made `dataPinNone g.γps`, so the data crash returns the
+    authority (`dataBody_crash`'s extra not-born output `ghostMapAuth c.γd 1 ∅`, after `E = M = ∅`) and the comp
+    crash puts it back as the left disjunct; `slotProtoF`, `SlotDefs`, `SlotRealize`, rafthttp unchanged.
+  * The made idle arm of a not-born member holds `snapDirRawNA` (the raw form less the authority, `E = M = ∅`,
+    image-free); `dataBirthCrash` joins the returned authority into the born idle's `snapDirRaw`.
+  Laws whose statements change only by `compX`'s argument: `memBootR.law`, `memBootFK.law` (and the defs `compKeep`,
+  `compKeepX`, `compMemOut`'s uses). No law premise or post gains a resource besides the persistent `walBornG γbn`
+  above. Decision: approved by the H7 lead (2026-12-09).
