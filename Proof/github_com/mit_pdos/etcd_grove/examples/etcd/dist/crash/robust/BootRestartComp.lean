@@ -293,7 +293,7 @@ theorem walAbsDrop_born (Hs : WalHist) (w : WalAbs) : (walAbsDrop Hs w).born = w
 
 /-- **`compKeepX`'s extra body survives the drop record** (the store's lifecycle half reads only the phase and
 whether the WAL is born, which the drop keeps). -/
-theorem compWalLife_dropStable (γwf γbn γpn : GName) : walDropStable (compWalLife (GF := GF) γwf γbn γpn) := by
+theorem compWalLife_dropStable (γwf γbn γpn γwt : GName) : walDropStable (compWalLife (GF := GF) γwf γbn γpn γwt) := by
   intro Hs w
   unfold compWalLife compWalLifeU
   rw [walAbsDrop_fresh, walAbsDrop_born]
