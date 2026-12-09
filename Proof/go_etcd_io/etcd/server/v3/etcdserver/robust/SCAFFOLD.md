@@ -542,6 +542,22 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
     Q w ⊢ |={E}=> ∃ γw γk γhw, walStore walStoreN γw (walRepR a γk γhw ∗ Q) tok ∗ ghostVar γw ½ w ∗ walHdlP γhw` (a
     theorem). Witness: the first start's boot (`compDiskF`'s `walRepC a w` at a fresh `w`, the first helper's
     `I_comp_boot_fresh`).
+  - **The fresh arm's crash token and phases; `wal.Create`'s store step** (H7-walarm, 2026-12-09; P-C6 point 1 and H7's
+    rulings (a)-(c) on the Create design; `WalRestart.lean`, `WalCreateOps.lean`). `walFreshK` holds the area's
+    `walCrashTok a.W` (lent at `Create`'s end to `srvWalKeep h`; `walFreshK_rest` returns it at rest; `walBootF` takes it)
+    and one of two phases matching code's witness `walRWF γw γk γhw w p` (pinned at 605e0dca0a): **unpinned** (`p = none`:
+    `walRepC a w`, `γk` whole) or **pinned** (`p = some (i, b, ic)`: `γk` ½ + ¼ at `(i, [], b, ic)`, code's ¼, and
+    `walFreshPin a i b ic w`: checked `b = true` at `none`, the directory at `i` with `wal.ExistFalseOk`; renamed
+    `b = false` at `made md [] 0`, `walDurFresh md` at `i`, clean). Code's ¼ is its `ExistFalseOk` evidence (option (2)).
+    `walFreshK_pins` keeps its statement (a restart half against `γk` whole or ¾). `walRep`'s `made md [] 0` case gains
+    the lent arm `walLentAt h md 0` (ruling (a)): **the history is lent from `Create` on** (B3's `walHistH h [] true` is
+    code's), so `walRep_crash`/`compCrash_walOpen`'s lent disjunct is `∃ H, w = made md H m` (was `c :: H`;
+    `walRepR_born_crash` covers `[]`). Theorems: `walBootFC` (a checked first start), `walStoreF_rename` (the store
+    serves `walCreateX … ExistFalseOk`, `Q1 i := walRWF … (made md [] 0) (some (i, false, (id, cid)))`), and
+    `walStoreF_createEnd` (the end `AU` at `Q2 h := walCreatedF γw γhw h md`: `walHdlS γhw h`, `γw` ½, `srvWalKeep h`,
+    B3 at `Hs = []`, `m0 = 0`). Witness: the first start's `bootstrapNewWAL` (the first helper's
+    `I_comp_newServer_fresh`); the later fresh generations' checked phase is the follow-up (the fresh arm's
+    `Exist`/`Unsaved`/`Discard` probes).
   - **(P) walPendG** (H7-walarm, 2026-12-09): the generation's pending mark at `CompRN.γpn` (fresh at every boot):
     `walNoPendG γpn` (exclusive) until the first `Save`'s write, `walPendG γpn` (persistent) after; minted ONLY by
     `walFresh_pend` (the lifecycle to `.pending`), kept by the birth (it coexists with `walBornG`). `compWalLifeU` holds

@@ -360,7 +360,9 @@ instance walLentAt_timeless (h : WalH GF) (md : WalMeta) (m : Nat) : Timeless (w
 - `none`: the directory's fragment at some incarnation and state, holding no WAL or one with nothing saved, named or
   not (`walNoSaveF0I h false`: before `Create`'s success, after `Discard`'s rename);
 - `made md [] 0`: a WAL with nothing saved, named, closed (`walNoSaveF0I h true` at `some d`) or open as `h`
-  (`walNoSaveF1 h true`), with the metadata `md`;
+  (`walNoSaveF1 h true`), with the metadata `md`; or (walarm, `wal.Create`'s store step, approved by H7 2026-12-09)
+  open as `h` with its history lent (`walLentAt h md 0`): from `Create` on, the opened WAL's history `walHistH h [] true`
+  is the client's (B3's lent history, raft's durability invariant), as the born arm's below;
 - `made md H m`, `H` non-empty, the abstract history `H` that of a WAL history `Hs` (`H = walReadsOf Hs`, finding B),
   with a server's metadata `md`:
   - open, lent (`walLentAt`, decision (c)): the history is the client's; the store keeps the synced mark `m` and the
@@ -374,7 +376,7 @@ def walRep (h : WalH GF) : WalAbs → IProp GF
   | .none => iprop(∃ (i : Nat) (o : Option WalDur), walNoSaveF0I h false i o)
   | .made md [] m =>
       iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), walNoSaveF0I h true i (some d) ∗ ⌜d.metadata = md⌝) ∨
-        (walNoSaveF1 h true ∗ ⌜h.md = md⌝)))
+        (walNoSaveF1 h true ∗ ⌜h.md = md⌝) ∨ walLentAt h md m))
   | .made md (c :: H) m => letI := h.ext; letI := h.semOk; letI := h.has
       iprop(walLentAt h md m ∨
         (∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist), walFilesK h.toWalA id cid i σ Hs false ∗
