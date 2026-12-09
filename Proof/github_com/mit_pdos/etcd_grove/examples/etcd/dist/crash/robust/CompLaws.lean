@@ -472,7 +472,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   ihave Hdur : iprop(⌜dir = srvWalDirOf N.c.dd ∧ WalFs.InArea r dir go!"wal" ∧ cleanAbsPath r ∧
       Sio.path dir⌝ ∗ WalFs.dirDurable (W := W) r) $$ [Hak]
   · iunfold compLeftAK at Hak
-    icases Hak with (Ha | Ha | Ha)
+    icases Hak with (Ha | Ha | Ha | Ha)
     · iunfold walAreaFreshAK at Ha
       icases Ha with ⟨%hpa, ⟨-, #Hd, -, -, -, -⟩⟩
       iframe Hd; ipureintro; exact hpa
@@ -481,6 +481,9 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       iframe Hd; ipureintro; exact hpa
     · iunfold walAreaUnnamedAK at Ha
       icases Ha with ⟨%hpa, ⟨-, #Hd, -, -, -⟩, -⟩
+      iframe Hd; ipureintro; exact hpa
+    · iunfold Perennial.EtcdGrove.Robust.walAreaTornAK at Ha
+      icases Ha with ⟨%hpa, ⟨-, #Hd, -, -, -⟩⟩
       iframe Hd; ipureintro; exact hpa
   icases Hdur with ⟨%hpa, #Hdur⟩
   -- the WAL area as a handle's (`memberWal_crashLeftR` reads only its area)
@@ -570,7 +573,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       isplitr; · ipureintro; exact ⟨rfl, ⟨(by intro md h; cases h), ⟨hbf hb, rfl⟩⟩⟩
       isplitl [Hrep]; · iapply (walRepCF_none (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) P.cl.C b _); iexact Hrep
       iframe Hai' Ht'
-      iunfold compLeftAK; iright; iright; iexact Hak'
+      iunfold compLeftAK; iright; iright; ileft; iexact Hak'
   icases Hw' with ⟨%w', %k', ⟨%hk', %hnp', %hph', %habs'⟩, Hrep', #Hai', Hak', Ht'⟩
   -- the data directory at the new generation
   iunfold dataIdle at Hidle
