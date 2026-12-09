@@ -319,7 +319,7 @@ abbrev walDiscDirtyF.law : Prop :=
         (∀ d : WalDur, Q₁ d -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
           AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI a.dir (i + 1) d' }> @ WalFs.walAuMask, ∅
             <{ WalFs.walAbsentI a.dir (i + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
-              (Fd ∗ walRWF γw γk γhw .none (some (i + 2, true, (W64 0, W64 0)))) }>)))
+              (Fd ∗ walRWF γw γk γhw .none (some (i + 2, true, (W64 0, W64 1)))) }>)))
 
 /-- **`walDiscardF.law`** at a WAL side whose `Wu` is `walWu`: `wal.Discard.spec` (`walFreshDiscardG`), its updates
 from the store (`walDiscAUs`) at the clean contents (`ic.1 = 1`, probed or checked), from `walDiscDirtyF.law` at the
@@ -348,12 +348,12 @@ theorem walDiscardF_holds
       (∀ d : WalDur, Q₁ d -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
         AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI a.dir (i + 1) d' }> @ WalFs.walAuMask, ∅
           <{ WalFs.walAbsentI a.dir (i + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
-            (Fd ∗ walRWF γw γk γhw .none (some (i + 2, true, (W64 0, W64 0)))) }>)))) $$ [Hr HFd Hu]
+            (Fd ∗ walRWF γw γk γhw .none (some (i + 2, true, (W64 0, W64 1)))) }>)))) $$ [Hr HFd Hu]
   · icases Hr with (Hr | ⟨%hic, Hr⟩)
     · iunfold walRWP at Hr
       icases Hr with ⟨Hg, Hp, %hfr, %t, Hk⟩
       by_cases h1 : ic.1 = W64 1
-      · iexists (fun _ => walRWF γw γk γhw w (some (i + 1, true, (W64 1, W64 0))))
+      · iexists (fun _ => walRWF γw γk γhw w (some (i + 1, true, (W64 1, W64 1))))
         iapply walDiscAUs a X γw γk γhw γnm γtw w (i, [t], true, ic) hfr (by simp) rfl h1 Fd hw0 $$ Hs [Hg Hp Hk] HFd Hu
         iframe Hg Hp Hk
       · obtain ⟨md, rfl⟩ := hw1.resolve_left h1
@@ -363,7 +363,7 @@ theorem walDiscardF_holds
     · subst hic
       iunfold walRWF at Hr
       icases Hr with ⟨Hg, Hp, %hfr, Hk⟩
-      iexists (fun _ => walRWF γw γk γhw w (some (i + 1, true, (W64 1, W64 0))))
+      iexists (fun _ => walRWF γw γk γhw w (some (i + 1, true, (W64 1, W64 1))))
       iapply walDiscAUs a X γw γk γhw γnm γtw w (i, [], true, (W64 1, W64 0)) hfr (by simp) rfl rfl Fd hw0
         $$ Hs [Hg Hp Hk] HFd Hu
       iframe Hg Hp Hk
@@ -380,7 +380,7 @@ theorem walDiscardF_holds
     iframe HFd
     isplitl [Hak]
     · iunfold bootFs.walPartK; iframe Hak; ipureintro; exact ⟨hdd', hgap⟩
-    iexists i + 2, (W64 0, W64 0)
+    iexists i + 2, (W64 0, W64 1)
     iexact Hr
 
 end exist

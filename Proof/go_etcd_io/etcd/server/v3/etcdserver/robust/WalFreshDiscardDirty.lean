@@ -200,7 +200,7 @@ theorem walDiscAU1D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
 /-- **`Discard`'s second update on the store from the window** (`wal.Discard.spec`'s `AU₂`, crash-aware): from code's
 witness at the window's pin `(i+1, (2, 1))`, no WAL at `i+2`; the payload's update (`btfDiscUpd`'s body, at
 `walAuMask ∖ walStoreN`, borrowing `notCrashed` and the frame `Fd`) takes the state from `.made md [] 0` to `none`; the
-store checked at `(i+2, (0, 0))` (`walPhC_discEnd`). -/
+store checked at `(i+2, (0, 1))` (`walPhC_discEnd`). -/
 theorem walDiscAU2D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName)
     (md : WalMeta) (i : Nat) (Fd : IProp GF) :
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ⊢
@@ -211,7 +211,7 @@ theorem walDiscAU2D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI a.dir (i + 1) d' }> @ WalFs.walAuMask, ∅
         <{ WalFs.walAbsentI a.dir (i + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
-          (Fd ∗ walRWF γw γk γhw .none (some (i + 2, true, (W64 0, W64 0)))) }>) := by
+          (Fd ∗ walRWF γw γk γhw .none (some (i + 2, true, (W64 0, W64 1)))) }>) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hs Hr Hnc HFd Hu
   iunfold walRWF at Hr
@@ -238,10 +238,10 @@ theorem walDiscAU2D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
   · iintro Hd
     imod Hmc with -
     imod Hu $$ %md Hnc HFd HX with ⟨Hnc, HFd, HX⟩
-    imod Hcl $$ %(i + 2, ([] : WalHist), true, (W64 0, W64 0)) %WalAbs.none %⟨WalFresh.none, rfl⟩ [Hd] [] HX
+    imod Hcl $$ %(i + 2, ([] : WalHist), true, (W64 0, W64 1)) %WalAbs.none %⟨WalFresh.none, rfl⟩ [Hd] [] HX
       with ⟨Hg, Hp, Hk⟩
     · iapply walPhC_discEnd a i; iexact Hd
-    · iapply walNmC_pin1 a γnm (i + 2) true (W64 0, W64 0) WalAbs.none (Or.inr rfl)
+    · iapply walNmC_pin1 a γnm (i + 2) true (W64 0, W64 1) WalAbs.none (Or.inr rfl)
     imodintro
     iframe Hnc HFd
     simp only [walRWF]
