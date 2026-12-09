@@ -29211,6 +29211,18 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   line and hashes to follow. Nothing reverted; ties stay exact; no new work builds on `commitCreated`. SCAFFOLD's (E1) row
   and its DataRep definition-change note are marked accordingly.
 
+- **2026-12-09, W1 rev.: the lent half's marker is an exclusive token (H7-d11, approved by the H7 lead, ghost-only,
+  outside theorem A's cone).** Spec: `walPendLent` (`robust/WalStore.lean`), `DataG` (`robust/DataRep.lean`, new name
+  `γwt`), `dataFirstLife`'s rest arm, `compPendK` (`dist/crash/robust/CompRealize.lean`). Defect (in W1 itself, found
+  writing the unlink's lend): `walPendLent _ := True`, so at the unlink the store's not-pending `compPendK` may be at its
+  `walPendLent` disjunct with nothing refuting it: the data store at rest (code's `γa` half at `d.pend = none`) holds no
+  resource excluding "already lent", and the lend (`dataFirstLife_lend`'s `walNoPendH`) cannot be taken from the store.
+  Evidence: the in-AU step of `dataRemoveF.law` (`BootFirstComp.lean`), not provable over W1 as stated. Change:
+  `walPendLent γ := token γ`, at the data store's new per-generation name `g.γwt` (`compPendK γpn γwt k`); the rest arm
+  of `dataFirstLife` holds `token g.γwt`, the window arm does not. The lend refutes the store's `walPendLent` with the
+  body's token (`token_exclusive`) and swaps them (the store takes the token, the window the half); the close swaps them
+  back. The first start allocates the token into the rest arm. A crash drops both with the generation (no carry). No
+  `compKeep` tie (per-generation). Decision: approved by the H7 lead (2026-12-09).
 - **`compKBRows.law`: the registry `γm` untied to the client (H7-restcrash, 2026-12-09, coordinator-approved (b)).**
   Law: `compKBRows.law C id P := ∀ L Dl Dc, P.cl.KBc Dl Dc ⊢ □ ∃ γm, compRestD C id γm Dc` (`CompLaws.lean`).
   Defect: the `γm` it gives is unrelated to the `γm` that `bootRestartS` (MR9, `BootRestartComp.lean`) ties the data

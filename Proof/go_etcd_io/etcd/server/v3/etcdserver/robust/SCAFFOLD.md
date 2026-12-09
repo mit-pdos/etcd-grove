@@ -1340,6 +1340,12 @@ No `sorry`, no `axiom`; defs tier; `lake build` of `BootRestartComp` passes on t
   `import all …rafthttp.Net` (allowed in `etc/import-all.txt`) to open the sealed `snapDirInvK`/`snapDirBody` for their
   crash and allocation facts. Converting the three to a rafthttp API module (`etc/api/rafthttp.txt`, the facts as
   laws there) is a fair cleanup, deferred.
+- **The window token's allocation at the first boot (W1 rev., H7-d11 2026-12-09):** `dataFirstLife`'s rest arm holds
+  `token g.γwt` (the removal window's token, `DataG.γwt`), and the WAL store's payload is at the same name
+  (`compWalStore_first … γwt`). Nothing builds the `.first` arm yet: `dataBootF` (`DataBootF.lean`, an untracked local
+  draft, not in the tree) must allocate the token (`token_alloc`), put it in the rest arm, and pass its name to
+  `compWalStore_first`. The restart allocates a fresh `γwt` for both stores and drops the token (`I_comp_boot_image_X`;
+  no window at a restart).
 
 ### A-cone cleanup: one sketch when theorem A's cone is next opened (F12 or M5)
 

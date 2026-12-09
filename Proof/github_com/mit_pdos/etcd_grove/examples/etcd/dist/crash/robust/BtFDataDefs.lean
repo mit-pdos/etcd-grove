@@ -45,7 +45,7 @@ store's lifecycle half (`compWalLife`) at the data store's names `g.γbn`, `g.γ
 `γwf`, and the member invariant over the components' exports at `dc`, `g`. Persistent (an `∃` over an `inv`). -/
 def memberInvX (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG) : IProp GF :=
   iprop(∃ (Cm : MemberCl) (id : w64) (γwf γt : GName),
-    ⌜X = compWalLife γwf g.γbn g.γpn⌝ ∗ memberInvR (compX Cm id dc g) C γwf dc.γf γt)
+    ⌜X = compWalLife γwf g.γbn g.γpn g.γwt⌝ ∗ memberInvR (compX Cm id dc g) C γwf dc.γf γt)
 
 instance memberInvX_persistent (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG) :
     Persistent (memberInvX (GF := GF) X C dc g) := by
@@ -79,8 +79,8 @@ instance walSaved_timeless' (γw : GName) (md : WalMeta) :
   unfold Perennial.EtcdGrove.Robust.walSaved; infer_instance
 
 /-- The store's pending mark is one resource at every phase that is not pending. -/
-theorem compPendK_notPend_eq (γpn : GName) (k k' : WalFresh) (hk : ∀ md, k ≠ .pending md)
-    (hk' : ∀ md, k' ≠ .pending md) : compPendK (GF := GF) γpn k = compPendK γpn k' := by
+theorem compPendK_notPend_eq (γpn γwt : GName) (k k' : WalFresh) (hk : ∀ md, k ≠ .pending md)
+    (hk' : ∀ md, k' ≠ .pending md) : compPendK (GF := GF) γpn γwt k = compPendK γpn γwt k' := by
   cases k with
   | pending md => exact absurd rfl (hk md)
   | _ => cases k' with
@@ -172,7 +172,7 @@ theorem dataDiscardUpd (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (c
         · iexact Hwf
         isplitl [Hun]
         · iexact Hun
-        rw [compPendK_notPend_eq g.γpn WalFresh.none (.unsaved md) (by intro _ h; cases h) (by intro _ h; cases h)]
+        rw [compPendK_notPend_eq g.γpn g.γwt WalFresh.none (.unsaved md) (by intro _ h; cases h) (by intro _ h; cases h)]
         iexact Hpk
       · imod Hs
         iexfalso

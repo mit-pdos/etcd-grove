@@ -65,7 +65,7 @@ theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
       memberCrash.memberClusterFacts C ∗
       ∃ (N : CompN) (n : CompRN GF), ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
         compMemOut (compX C id N.c n.g) P.cl.C N.γwf N.c.γf ∗
-        (∃ w : WalAbs, walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn w) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
+        (∃ w : WalAbs, walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
         compIdsK C id N.c.γd n.γbn L ∗
         (∃ (d : DataAbs) (ph : DataPh), dataBodyAt N.c P.cl n.g d ph) ∗ dataH N.c P.cl n.g ∗
         P.srvK L N n.γs ∗ token (GF := GF) n.γs := by
@@ -91,7 +91,7 @@ theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   iunfold walStore at Hws
   imod inv_acc CoPset.subseteq_top $$ Hws with ⟨Hi, Hclose⟩
   imod Hi with Hi
-  ihave HW : iprop((∃ w : WalAbs, walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn w) ∗ token (GF := GF) γtw) $$ [Hi Htw]
+  ihave HW : iprop((∃ w : WalAbs, walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w) ∗ token (GF := GF) γtw) $$ [Hi Htw]
   · icases Hi with (⟨%w, -, Hrep⟩ | ⟨-, Htw'⟩)
     · iframe Htw; iexists w; iexact Hrep
     · iexfalso; iapply token_exclusive $$ Htw Htw'
@@ -151,8 +151,8 @@ the store's lifecycle half `compWalLife` agree. Not born: both halves of `walFre
 the member's data half, its pending certificates and the not-born protocol state. Born: the store's `w` born, and the
 persistent exports. (The mixed cases are refuted by `walFresh_saved`.) -/
 theorem compCrash_life (C : MemberCl) (id : w64) (N : CompN) (P : CompP GF)
-    (g : Perennial.EtcdGrove.Robust.DataG) (γbn γpn : GName) (w : WalAbs) :
-    compMemOut (compX (GF := GF) C id N.c g) P.cl.C N.γwf N.c.γf ∗ compWalLife N.γwf γbn γpn w ⊢
+    (g : Perennial.EtcdGrove.Robust.DataG) (γbn γpn γwt : GName) (w : WalAbs) :
+    compMemOut (compX (GF := GF) C id N.c g) P.cl.C N.γwf N.c.γf ∗ compWalLife N.γwf γbn γpn γwt w ⊢
       (∃ (k : WalFresh) (b : DbFresh), ⌜w.fresh? = some k ∧ phaseOk P.cl.C k b⌝ ∗
           Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
           Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗ dataFresh N.c.γf (1 : Qp).half b ∗
