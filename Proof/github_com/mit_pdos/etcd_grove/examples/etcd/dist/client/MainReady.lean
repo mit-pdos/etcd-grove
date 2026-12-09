@@ -435,7 +435,7 @@ theorem MainReady.wp_proof
         (EtcdGrove.leasetiming.ltEop ∪ ↑EtcdGrove.leasetiming.ltN)
         (fun a => iprop(EtcdGrove.leasetiming.ltCtx (Gg := hG.goose_globalGS) γ ∗ budUnits (Gg := hG.goose_globalGS) a readTries))
         nodes ns w.clients w.ops w.maxTTL
-        (EtcdGrove.leasetiming.ltDo_law hDo EtcdGrove.leasetiming.ltN_ltEop γ _ _ (fun c x => EtcdGrove.leasetiming.genOk_key _ _ _ _ _ c x) w.maxTTL)
+        (EtcdGrove.leasetiming.ltDo_law hDo EtcdGrove.leasetiming.ltN_ltEop γ _ _ (fun c x => EtcdGrove.leasetiming.genOk_key _ _ _ _ _ c x) (fun _ h => h) w.maxTTL)
         lintestN_ltEop hrb' hlen31 hops hmul') $$ [Hsa Hlib Hcalls] as %r -
       · iframe #; iframe
       iapply HΦ; ipureintro; trivial

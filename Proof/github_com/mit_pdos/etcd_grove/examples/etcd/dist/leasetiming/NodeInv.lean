@@ -81,9 +81,6 @@ theorem ltNodeN_kvMask : (↑ltNodeN : CoPset) ⊆ (⊤ \ ↑srvRaftN) \ ↑kvN 
 section pure
 variable [GooseExts]
 
-/-- The register keys: `Gen`'s at `Run`'s prefix and key count (`ltKeys "lt/" 3`). -/
-def ltRegKeys : List GoString := ltKeys go!"lt/" (W64 3)
-
 /-- The key-value of `k` in the current store of `σ`, if any. -/
 def kvAt (σ : KVState) (k : GoString) : Option EtcdKv := σ.kvs.find? (fun kv => decide (kv.key = k))
 

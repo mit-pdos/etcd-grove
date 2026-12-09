@@ -29710,3 +29710,17 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   from it (`ltN_ltEop`, `lintestN_ltEop`).
 - **Axioms.** None. **Decision.** Coordinator-E, #90 7544910426 item 2 (the kind-11 wiring; no ruling needed unless a
   `TopLevelRobustness` statement or an axiom fingerprint moves).
+
+## 2026-12-09: lease-timing's slot update carries its key: `ltUpd` gives `i.Key' ∈ ltRegKeys` (lease-timing, #90, P3; coordinator-E 7544910426 item 2; branch `lease-p3lt/2026-12-09`)
+
+- **Spec.** `ltUpd` (`leasetiming/LtInv.lean`, the nodes' service's slot update, kind 11's `upd`), `lt_choice` (premise
+  `hkey`), `ltDo_law` (premise `hks : ∀ k ∈ ks, k ∈ ltRegKeys`; `MainReady` passes it, `ks` being `ltRegKeys`); `ltRegKeys`
+  moves from `NodeInv.lean` to `LtInv.lean`, unchanged.
+- **Defect.** A node firing the slot update must keep the nodes' tie (`ltTie`: every register key's KV value is the
+  base's), and the tie is only over the register keys: a node handed `ltUpd γ Eop i Φ` for an input whose key is not a
+  register key (`lt/k0/own`) could not fire it at its KV commit. Every input the orchestrator sends is over `Gen`'s keys
+  (`genOk_key`), which are the register keys, but `ltUpd` did not say so.
+- **Evidence.** `ltNodeBody`'s tie (`NodeInv.lean`), `baseStep` (a Put sets `i.Key'`).
+- **Change.** `ltUpd γ Eop i Φ := ⌜i.Key' ∈ ltRegKeys⌝ ∗ (if ltIsWrite i then ltLin … else □ ltLin …)` (a read's is still
+  persistent). The orchestrator's side proves it from `hin`.
+- **Axioms.** None. **Decision.** Coordinator-E, #90 7544910426 item 2.

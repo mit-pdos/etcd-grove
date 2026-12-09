@@ -63,6 +63,10 @@ abbrev Base := GoString → GoString
 /-- `st` with `k` set to `v`. -/
 def setB (st : Base) (k v : GoString) : Base := fun k' => if k' = k then v else st k'
 
+/-- The register keys: `Gen`'s at `Run`'s prefix and key count (`ltKeys "lt/" 3`). The slot update is over these
+only (`ltUpd`'s key fact). -/
+def ltRegKeys : List GoString := ltKeys go!"lt/" (W64 3)
+
 /-- The base a history of writes reaches. -/
 def baseOf (w : List (GoString × GoString)) : Base :=
   w.foldl (fun st p => setB st p.1 p.2) (fun _ => [])
@@ -408,7 +412,7 @@ def ltLin (γ : LtNames) (Eop : CoPset) (i : Input) (Φ : Output → IProp GF) :
 
 /-- **The slot update of the nodes' service** (see the file header): `Node.specSvc`'s `upd` is `fun _ => ltUpd γ Eop`. -/
 def ltUpd (γ : LtNames) (Eop : CoPset) (i : Input) (Φ : Output → IProp GF) : IProp GF :=
-  if ltIsWrite i then ltLin γ Eop i Φ else iprop(□ ltLin γ Eop i Φ)
+  iprop(⌜i.Key' ∈ ltRegKeys⌝ ∗ if ltIsWrite i then ltLin γ Eop i Φ else iprop(□ ltLin γ Eop i Φ))
 
 /-- lintest's update for `boxIn i` (the `▷` stripped): `ltDo.law`'s, with the continuation `K` of the committed
 output. -/
@@ -581,7 +585,7 @@ theorem lt_commit (hbox : ltBoxStep) (γ : LtNames) (Eapp E : CoPset) (hsub : �
 
 /-- **The orchestrator's choice** for `Do` (see the file header). -/
 theorem lt_choice {Eop : CoPset} (hbox : ltBoxStep) (hE : (↑ltN : CoPset) ⊆ ⊤ \ Eop) (γ : LtNames) (ks : List GoString)
-    (i : Input) (K : GoInterface → IProp GF) :
+    (i : Input) (hkey : i.Key' ∈ ltRegKeys) (K : GoInterface → IProp GF) :
     ⊢ ltCtx (GF := GF) γ -∗ ▷ ltAU γ (Eop ∪ ↑ltN) ks i K -∗
       ∀ (known : Bool) (bs : List w8), £ 1 -∗ |={⊤}=> if known then
         (∃ Φb : Output → IProp GF, ltUpd γ Eop i Φb ∗
@@ -631,6 +635,8 @@ theorem lt_choice {Eop : CoPset} (hbox : ltBoxStep) (hE : (↑ltN : CoPset) ⊆ 
       isplitl [Hf]
       · unfold ltUpd
         rw [if_pos hw]
+        isplitr
+        · ipureintro; exact hkey
         unfold ltLin
         iauintro
         unfold atomic_acc ltCtx
@@ -764,6 +770,8 @@ theorem lt_choice {Eop : CoPset} (hbox : ltBoxStep) (hE : (↑ltN : CoPset) ⊆ 
       isplitr [Htok]
       · unfold ltUpd
         rw [if_neg (by rw [hw]; decide)]
+        isplitr
+        · ipureintro; exact hkey
         imodintro
         iapply ltLinF_lin
         imodintro
@@ -905,6 +913,8 @@ theorem lt_choice {Eop : CoPset} (hbox : ltBoxStep) (hE : (↑ltN : CoPset) ⊆ 
       have hw : ltIsWrite i = true := by simp [ltIsWrite, hk1]
       unfold ltUpd
       rw [if_pos hw]
+      isplitr
+      · ipureintro; exact hkey
       iapply ltTokFire hE γ nx i hk1 $$ [] [Htok]
       · unfold ltCtx; iexact Hinv
       · unfold ltPendTok; iexact Htok
@@ -923,6 +933,8 @@ theorem lt_choice {Eop : CoPset} (hbox : ltBoxStep) (hE : (↑ltN : CoPset) ⊆ 
       ihave #Hn := ltNoop hE γ i hk1 $$ [Hinv]
       · unfold ltCtx; iexact Hinv
       unfold ltUpd
+      isplitr
+      · ipureintro; exact hkey
       split
       · iexact Hn
       · imodintro; iexact Hn
@@ -945,7 +957,7 @@ carries the invariant and its node's `readTries` call units. -/
 theorem ltDo_law (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) (O := Output))
     {Eop : CoPset} (hE : (↑ltN : CoPset) ⊆ ⊤ \ Eop) (γ : LtNames) (ks : List GoString)
     (inOk : w64 → GoInterface → IProp GF) (hin : ∀ c x, inOk c x ⊢ ⌜∃ i, x = boxIn i ∧ i.Key' ∈ ks⌝)
-    (maxTTL : w64) :
+    (hks : ∀ k ∈ ks, k ∈ ltRegKeys) (maxTTL : w64) :
     ltDo.law (ltUpd (Gg := hG.goose_globalGS) γ Eop) ks inOk (ltLib (Gg := hG.goose_globalGS) γ)
       (Eop ∪ ↑ltN)
       (fun a => iprop(ltCtx (Gg := hG.goose_globalGS) γ ∗ budUnits (Gg := hG.goose_globalGS) a readTries))
@@ -956,7 +968,7 @@ theorem ltDo_law (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) (O := O
   iintro %Φ' ⟨Hin, Htt, #Hctx, Hbud⟩ HAU
   ihave %Hx := hin c x $$ Hin
   obtain ⟨i, rfl, hk⟩ := Hx
-  ihave Hch := lt_choice (Gg := hG.goose_globalGS) (ltM_step_box (hlc := HasLC.hasLC) (GF := GF)) hE γ ks i
+  ihave Hch := lt_choice (Gg := hG.goose_globalGS) (ltM_step_box (hlc := HasLC.hasLC) (GF := GF)) hE γ ks i (hks _ hk)
     (fun o => iprop(∀ o' : GoInterface,
       (⌜∀ s, (ltS (GF := GF) ks).M.step s (boxIn i, o') = (ltS (GF := GF) ks).M.step s (boxIn i, o)⌝ ∗
         (ltS (GF := GF) ks).ioOk (boxIn i) o' ∗ perclient.applyTok) -∗ Φ' #o'))
@@ -981,6 +993,8 @@ theorem ltDo_law (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) (O := O
         imodintro
         unfold ltUpd
         rw [if_neg (by rw [hw]; decide)]
+        isplitr
+        · ipureintro; exact hks _ hk
         imodintro
         iexact Hn
       · simp only [ltSvc, hw, ↓reduceIte]
