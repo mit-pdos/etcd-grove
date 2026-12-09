@@ -1050,3 +1050,64 @@ has to be built when the caller is.
   the store, agrees with the body's half (arm and `(J, i0)`), and moves both halves with the body
   (`dataRunOpen_split`'s continuation takes the body's half at `(run true, J, i0)`). `γk` left `run o`/`ropen` (D5's
   pin at `some i0` was unmeetable after a recovery rename). Ledger "D9".
+
+## M4 Bt-WAL (branch `robust-m4-bt-wal2/2026-12-09`): the synced mark from the closed arm; the probes at the store
+
+No `sorry`, no `axiom`; defs tier; built on the VM.
+- (1) `walStoreR_handle`, `walStoreR_openStep`, `openWALFromSnapshot.wp_storeR`, `bootstrapWALFromSnapshot.wp_storeR`
+  no longer take the synced mark `walSyncedLb a.dir o.iw |o.Hs|`: `walStoreR_handle` reads it from `walClosedK`'s closed
+  arm (walarm step 1); the composites' `Sl` is the store alone (`hlent := walStoreR_lent …`). On top of walarm step 2
+  (the handle step returns `walHistH h (walRestartHist o.Hs) true`).
+- (2) `robust/WalRestartProbes.lean`: `walClosedRows_at a o σ (hσ : walRead o.Hs = some σ) (hc : 0 < σ.commit)`, the
+  lens fact `walRowAt (walClosedRows a) a o.iw o` (any drop bit; `0 < σ.commit` is `walFilesFactsC_not_blank`'s, from the
+  restart contract's `0 < bootLen ≤ σ.commit`); `wal.Exist.wp_storeR` (`true`), `wal.Unsaved.wp_storeR` (`false`),
+  `bootstrapWalDirWriteable.wp_storeR`: the `.wp_filesLent` forms at `walStoreR_lent`'s lens, pre
+  `walRW γw γk γhw o ∗ walStore walStoreN γw (walRepR a γk γhw) tok ∗ walFilesH a ∗ walAreaHeld a qp` (plus the package
+  init, `zapLoggerOk lg` for `Unsaved`), code's witness back at `o`.
+- (3) `robust/WalRestartLens.lean`: `bootRestartG.lens_storeR` (CORE's `bootRestartG.lens` at the store: `Wt := walRW`,
+  `RowsT := walClosedRows a`, `RowsP := True`, `Sl :=` the store, `o0 = o`, `o1 = o.drop`, ids `o.ic`; `PostW :=
+  bootWalPostG … (walRestartPostH γw γhw tok o md)`, `walRestartPostH` = `walHdlS`, the pinned inc/md, the store at
+  `walRep h`, the caller's half at `o.drop.w`, `walHistH h (walRestartHist o.Hs) true`). Premises: `o.w` saved, `o.dr =
+  false`, `walRead o.Hs = some σ`, `0 < σ.commit`, `walReadFacts σ`, `a.dir = cfg.DedicatedWALDir'`, `walHandleStepK.law`.
+  `hnp` is `walClosed_newestPair` (pure, from `walFilesFacts_base_cut0`).
+- (4, after P-C3 bc28fb4651) `walStoreR_handle` and the composites take `walAreaInv a` (persistent, beside the store,
+  P-C3's) but not the synced mark; the lens's `Sl` is `walStore … ∗ walAreaInv a`; `walRestartPostH` gains the run's
+  `srvWalKeep h` (the area's crash token, handed over from `walClosedK`). `walClosedRows_at` carries the token through.
+
+## M4 Bt-CORE (branch `robust-m4-bt-core/2026-12-09`): `bootstrap`'s restart branch over a generic lens, `BootRestartG.lean`
+
+Defs tier. `bootstrap.wp_restartKeptG` and `bootstrap.wp_restartRecoverG`: `bootstrapCrashContractK`'s two cases with
+the keep slot's rows replaced by any WAL lens (`bootRestartG.lens`: `hlent`, `walRowAt`/`walRowUnl` at `o0`, the drop
+`o0 ≤ o1`, the newest pair `hnp`, the handle step `hstep` at a result `PostW` that `hPostW` reads as
+`bootWalPostG … PostH`) and `bootstrapBackend.specRestartAtM` (`hBack`) at generic mode parameters (`Fx md0 i0 Qu0
+Qc0 Qs Kp c2 s2 bmJ QuJ QcJ QrJ`), its laws in the pre; the WAL files form `bootFwL Wt Sl o0` ignores the open's
+frame (lead's decision). The record's path row comes from a path law (`bootPathLaw … Qk`, returned in the post). Crash mode only (`hmd0`, `hbmJ`: the opens' tags their inodes), posts at `some i0`/`some i1`.
+Both proved (no `sorry`, no `axiom`; built on the VM, 2026-12-09). Open hypothesis: the torn tail on the
+lent files `bootRestartG.tornTail.law` (when `nt` is false), the WAL helper's at the store. The post has no torn
+revival disjunct (R15b): `specRestartAtM`'s torn arm holds no backend rows, so it cannot build `bootOkRK`.
+
+## M4 Bt-DATA (branch `robust-m4-bt-data2/2026-12-09`): the data store's `specRestartAtM` instance, `DataRestartOpen.lean`
+
+Defs tier, no `axiom`; `lake build` of the module passes on the VM. The instance of `bootstrapBackend.specRestartAtM`'s
+mode parameters at `isDataStore c cl g γt` (statements in `/shared/tmp/ps2/m4/bt/data.md`): `md0 := dataMd g cl IC0
+Out0 gic0 gout0 γo`, `Fx := dataFx`, `Qu0 := dataQu0`, `Qc0 = Qs := dataQc0`, `Kp := dataKp`, `c2 := srvRowShare`,
+`s2 := some srvRowShare`, `bmJ := fun _ _ _ => dataMd … γo1`, `QuJ := dataQuJ`, `QcJ := dataQcJ`, `QrJ := dataQrJ`;
+bundle `dataRestartModes` (`dataRestartModes_of`); CORE's path laws at `Qk := dataKeptK`/`dataRecK`.
+
+Proved: `dataMd_tagOf`, `kbIcLaw_dataKB`, `dataIcLaw`, `dataFx_exist`, `dataOpen0_of` (the open's file input from code's
+half of the claim and the store's update `dataOpenUpd`: `srvOpen0Lent`'s code side), `dataOpen0` (over `dataOpenGlue`),
+`dataStop`, `dataBPathQ`, `dataPathLaw0`, `dataPathLawJ`, `dataPostRec` (over `dataPostRun`), `srvRowShare_fracRest`,
+`dataRestartModes_of`; n2os's sketch (#92 7560340064) at the body: `dataBody_run_ropen` (`dataOpen_step`'s body side),
+`dataBody_ropen_run` (`dataOpenDone_step`'s), and `dataPostRun_of` (`dataOpenDone_step` at the store, over the named
+`dataPhStep.law PhW`, D9's stated form).
+
+`sorry`s, each waiting on n2os's D8-D10 (#92 7560357655; our D7-D9 renumbered):
+- `dataOpenGlue` (the store's update `dataOpenUpd` inside `newFileM`'s `osAUnc`, `run false → ropen`): needs D8 (the body's
+  `srvRowShare` of `db`'s claim to join code's quarter: the update's `¾`) and D9 (the body known at `run false`; the
+  witness moved to `ropen`, and returned in `dataQu0` with the backend file's shot), and D10 for `dataFx`'s
+  `kbStepI`/`kbSyncI` (then taken from the store's exported step law in place of client inputs).
+- `dataRecLaw` (the recovery bundle): D8 (`bPathQ`/`fileAtID` at code's half), D9 (`ropen → ren j → ropen` through the
+  phase witness), and the sketch's `hDs : dbLive Ds` (from the image certificate) as a premise.
+- `dataPostRun`: `dataPostRun_of` once `dataKeptK` carries D9's `PhW g .ropen` and the backend file's shot.
+- `dataKBStep.law` (stated, unused): superseded by D10's step law.
+
