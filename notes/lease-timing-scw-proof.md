@@ -516,3 +516,31 @@ and S3".
   `Time.Add.monoSpec`: a spec change, for `deadlineOk`); `ltNode_ownPutAu` must also return, on a refusal whose Else read
   shows `own/k` lost, the expiry evidence (`realTimeLbK Γ.kv X` for the cache's `validUntil`), for `put`'s panic branch;
   `Time.Before` is Perennial's `Time.wp_Before`.
+
+**Session 10 (2026-12-09): `Grant`/`Revoke` translated; `release` proved; `put`'s pieces.** No spec changed.
+- **The translation.** The goose filter gains `"Client.Grant", "Client.Revoke"` (coordinator-E #84 7552010811);
+  `etc/goose.py --project etcd` adds exactly the four `MethodUnfold` rules of `Client.TypeAssumptions` (`Grant_unfold`,
+  `Revoke_unfold` and their `ptr_` forms: 12 added lines of `client/v3/chunk1.lean`, no other generated text changed);
+  `etc/goose.py --check` clean. Their bodies dispatch through the `Lease` field to `*lessor`'s `Grant`/`Revoke`, whose
+  laws are `grantPromise.law`/`revoke.law` (`ClientLaws.lean`): no callee spec is missing.
+- **`cache.release.wp_proof`** (session 9's WIP, `86ab055b2c`) builds unchanged on the translation.
+- **`ltNode_ownPutAu`** (OwnOps): its COMM also gives `⌜txnOk = false⌝ -∗ ⌜∃ kv, kvAt σ (k/own) = some kv ∧ kv.lease =
+  L⌝ ∨ expiryEvK Γ.kv L` (R2's entry of `L` at the state it fired at). Its guard premise `hg` (and `ownAt_oput_other`'s)
+  widened to `kvAt σ (k/own) = none ∨ ∃ kv, … ∧ kv.lease = L`: `cmpHolds` compares a missing key as `zeroKv` (lease
+  `0`), so `LeaseValue(k/own) = L` holds of an absent `k/own` when `L = 0`, and `ownedRes` records no `L ≠ 0`. (The
+  absent case is harmless: no other lease's ownership branch is of `k` then.)
+- **`CacheDefs.deadlineOk_reach`**: `deadlineOk a d X`, `driftOk (a.mono, a.τ) (mono, τ')` and `mono < d.ext + a.s` give
+  `τ' < X`.
+- **`put`'s proof, the plan** (not written): the Txn `oTxn k v L := {cmps := [compareM (cmpKeyM .lease (k/own)) .eq (.num
+  L)], thenOps := [.put k v 0], elseOps := [.get (opGetModel (k/own) [])]}` (`txnWireOf` maps the get to `rangeWireOf`;
+  `LeaseValue.spec`, `Compare.spec` with the `LeaseID`-typed operand, `txn.Then/Else.spec_plain`, the plain write arm of
+  `txn.Commit.spec` as `WriterOp`'s); the guard lemma as `wTxn_guard` (the `.lease` target; the empty selection at
+  `zeroKv`); the Else get's response from `opRespRel false (.get (rangeWireOf o)) (.range (rangeSel s (rangeWireOf o))
+  n) m` with `wire_rangeSel`, `wire_rangeKvsOk`, `wire_fastKeysOnly` (`ServerKVGetDefs`) and `opGetModel`'s fields
+  (`op_simps`, as `concurrency.keyOp_fields`): its key-values are `σ.kvs.filter (key = k/own)`, so `ownLostOf` true
+  refutes `kvAt σ (k/own)` at `L`, leaving `expiryEvK`; with the entry's `validUntil Γ L 0 X` it gives `realTimeLbK
+  Γ.kv X`. Then `time.Now.atomicSpec` at `machineClockLb a.mono` (the anchor) with `readAU_reading` and an update
+  that reads `X ≤ τ'` (`realTimeLbK_lb`, `clockTie`) and `a.τ ≤ τ'` (`realTimeLb_valid`); `Time.wp_Before` true gives
+  `mono − s < d.ext` (`startNano`'s `↦□` agree: `icombine … gives`), `readingDrift` + `driftOk_of_pair` the drift
+  bound, and `deadlineOk_reach` `τ' < X`: the panic branch is refuted. Txn model facts still to prove: `txnModelIn` of
+  the wire get (`wire_fields`, `wire_not_cutEarly`), `txnSizeOk` (`txnSizeOk_of_bounds`).
