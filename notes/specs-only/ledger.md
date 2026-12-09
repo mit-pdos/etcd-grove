@@ -63,7 +63,9 @@ One entry per defect, newest first, in this format:
 
 - **Amendment (l): F1's encoding (n4b, 2026-12-08; decided).** The lend is `inv walLentN (P ∨ dghostVar γl
   (DFrac.own 1) ())`, with a `Unit` token in place of a cancelable invariant (no new camera; the deployment's functors
-  unchanged), and `walLentN := nroot .@ "srvKeep" .@ "walLent"`, disjoint from `srvKeepN`. Text (plan
+  unchanged), and `walLentN := nroot .@ "srvWalLent"`, disjoint from `srvKeepN`. (Corrected: first written
+  `nroot .@ "srvKeep" .@ "walLent"`, which is inside `↑srvKeepN`, so the lend could not be cancelled inside a slot
+  open; found by n4b before any Lean.) Text (plan
   `notes/n3/h7-composition-plan.md` §3):
   ```
   walLentI h γl := (∃ i o, walDirIsI h.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ walCleanI h.dir i))
@@ -73,6 +75,10 @@ One entry per defect, newest first, in this format:
     if e && blank then walNoSaveF1 h blank else (walNoSaveF0 h blank ∨ ∃ γl, walLentF h γl)
   ```
   - **Decision.** Approved, coordinator-E #84 7541023627.
+  - **Decision (namespace).** `walLentN := nroot .@ "srvWalLent"`, approved, coordinator-E #84 7541139073; with it
+    the premise `↑walLentN ⊆ E` on the proof-internal WAL crash lemmas (`walRow_fresh_crash`, `memberWal_crashLeft(R)`,
+    `memberAreas_crashLeftG(R)`; no theorem-A, `clusterStartDCC` or `TopLevelRobustness` statement reaches them,
+    `logs/h7/n4b/walk3.log`).
 ## 2026-12-08: hNS H7 N8 rev. 8 (F2): `wal.Discard.spec`'s first update gives `walCleanI dir (ic+1)` (decided, coordinator-E #84 7533402654 (a))
 
 - **Spec.** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean:55-79`), `AU₁`.
