@@ -102,12 +102,12 @@ theorem kvOpStep_put1 (σ : KVState) (t : TxnModel) (k v : GoString)
 
 /-- **The tie across such a transaction**, at the base set if the guard held. -/
 theorem ltTie_put1 {σ : KVState} {st : Base} (h : ltTie σ st) (t : TxnModel) (k v : GoString)
-    (ht : t.thenOps = [.put k v (W64 0)]) (he : t.elseOps = []) (hv : v.length ≤ 256) :
+    (ht : t.thenOps = [.put k v (W64 0)]) (he : t.elseOps = []) (hv : v.length ≤ 256) (hk : k ∈ ltRegKeys) :
     ltTie (kvOpStep (.txn t) σ) (if txn.txnOk σ.kvs t then setB st k v else st) := by
   rw [kvOpStep_put1 σ t k v ht he]
   cases txn.txnOk σ.kvs t
   · simpa using h
-  · simpa using ltTie_commit_put h k v hv
+  · simpa using ltTie_commit_put h k v hv hk
 
 /-- **R2 across a writer's guarded Put that applied** (`CreateRevision(k/own) = 0`): no ownership branch is of `k`
 (its `k/own` is created), and the others keep theirs (the put changes the register key `k` only). -/
@@ -243,7 +243,7 @@ theorem ltNode_putAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : Inp
         iframe Hσ Hb
         isplitr
         · ipureintro
-          simpa [hok] using ltTie_put1 Ht t i.Key' i.Val' ht he hin.2
+          simpa [hok] using ltTie_put1 Ht t i.Key' i.Val' ht he hin.2 hin.1
         · iapply ltOwn_mono γn Γ σ _ st0 st0
             (fun L k v h => ownAt_put1_false t i.Key' i.Val' ht he hok h) $$ Ho
       imodintro
@@ -261,7 +261,7 @@ theorem ltNode_putAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : Inp
         iframe Hσ Hb
         isplitr
         · ipureintro
-          simpa [hok] using ltTie_put1 Ht t i.Key' i.Val' ht he hin.2
+          simpa [hok] using ltTie_put1 Ht t i.Key' i.Val' ht he hin.2 hin.1
         · iapply ltOwn_mono γn Γ σ _ st0 _
             (fun L k v h => ownAt_put1 t i.Key' i.Val' ht he hin.1 hok (hg σ hok) h) $$ Ho
       imodintro
@@ -309,8 +309,8 @@ theorem ltNode_readAu (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : In
     itrivial
   · iintro ⟨Hσ, %-⟩
     icases HL' with ⟨-, HL'⟩
-    have hv : st0 i.Key' = kvVal σ i.Key' := (Ht.2 i.Key' hin.1).1
-    have hl : (st0 i.Key').length ≤ 256 := (Ht.2 i.Key' hin.1).2.2
+    have hv : st0 i.Key' = kvVal σ i.Key' := (Ht.2.1 i.Key' hin.1).1
+    have hl : (st0 i.Key').length ≤ 256 := (Ht.2.1 i.Key' hin.1).2.2
     imod HL' $$ %(readOut (st0 i.Key')) %st0 [Hb0] with HΦ
     · iframe Hb0
       ipureintro

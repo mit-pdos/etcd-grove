@@ -13,7 +13,8 @@ invariant of the nodes, beside the clients' KV half:
   `srvRaftN ∪ kvN`, and the nodes' invariant): `ltUpd γ ltEop` is the nodes' service's slot update (`client/Shares.lean`).
 - `ltTie σ st`: every register key (`ltRegKeys`, `Gen`'s keys `lt/k0` .. `lt/k2`) has in the KV state `σ` the base's
   value (`""` if absent; at most 256 bytes, `Gen`'s values: a read's reply fits), and no lease (so no lease's expiry or revocation changes it); and no lease of the table is
-  `NoLease` (`0`: a revocation of `0` would delete the register keys; grants never add it, `leaseGrantOk`). The KV
+  `NoLease` (`0`: a revocation of `0` would delete the register keys; grants never add it, `leaseGrantOk`); and every
+  ownership key present was created (`ownCr`: its create revision is not `0`). The KV
   steps that keep it are `TieLemmas.lean`'s.
 - `ltNodeBody γ γn Γ`: the clients' KV half `etcdKV Γ.kv σ` (whole: no other workload of a T deployment writes the KV;
   as `kvHalfInv`'s), the base's other half `ltBase γ st`, `ltTie σ st`, and R2, `ltOwn γn Γ σ st` (session 7,
@@ -92,10 +93,16 @@ variable [GooseExts]
 /-- The key-value of `k` in the current store of `σ`, if any. -/
 def kvAt (σ : KVState) (k : GoString) : Option EtcdKv := mvcc.findKey k σ.kvs
 
+/-- **Every ownership key present was created** (session 8, 2026-12-09): its create revision is not `0`, so the
+writers' guard `CreateRevision(k/own) = 0` fails while it is present, and an acquisition's guard holds only when it is
+absent (its put then creates it at the next revision). -/
+def ownCr (σ : KVState) : Prop :=
+  ∀ (k : GoString) (kv : EtcdKv), kvAt σ (k ++ go!"/own") = some kv → kv.createRev ≠ W64 0
+
 /-- **The tie** (see the file header). -/
 def ltTie (σ : KVState) (st : Base) : Prop :=
-  W64 0 ∉ σ.leases.ids ∧ ∀ k ∈ ltRegKeys, st k = ((kvAt σ k).map EtcdKv.value).getD [] ∧
-    (∀ kv, kvAt σ k = some kv → kv.lease = W64 0) ∧ (st k).length ≤ 256
+  W64 0 ∉ σ.leases.ids ∧ (∀ k ∈ ltRegKeys, st k = ((kvAt σ k).map EtcdKv.value).getD [] ∧
+    (∀ kv, kvAt σ k = some kv → kv.lease = W64 0) ∧ (st k).length ≤ 256) ∧ ownCr σ
 
 /-- **An entry's ownership branch** (R2): lease `L` is live, the ownership key `k/own` carries it (created, so the
 writers' guard `CreateRevision(k/own) = 0` fails), and the base's value of `k` is the cached `v`. -/
@@ -104,8 +111,9 @@ def ownAt (σ : KVState) (st : Base) (L : w64) (k v : GoString) : Prop :=
 
 /-- At an empty store with no lease, the empty base is tied. -/
 theorem ltTie_empty (σ : KVState) (h : σ.kvs = []) (hl : σ.leases = []) : ltTie σ (baseOf []) := by
-  refine ⟨by simp [hl, LeaseTable.ids], fun k _ => ?_⟩
-  simp [kvAt, h, baseOf, mvcc.findKey]
+  refine ⟨by simp [hl, LeaseTable.ids], fun k _ => ?_, fun k kv hkv => ?_⟩
+  · simp [kvAt, h, baseOf, mvcc.findKey]
+  · simp [kvAt, h, mvcc.findKey] at hkv
 
 end pure
 
