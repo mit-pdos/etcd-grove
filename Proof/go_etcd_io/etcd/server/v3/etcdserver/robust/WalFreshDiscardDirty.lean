@@ -168,13 +168,13 @@ theorem walDiscAU1D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
   · iintro Hd
     imod Hmc with -
     ihave Hc := Hback $$ Hd
-    imod Hcl $$ %(i, [t], true, ic) %(WalAbs.made md [] 0) %⟨WalFresh.unsaved md, rfl⟩ Hc HX with ⟨Hg, Hp, Hk⟩
+    imod Hcl $$ %(i, [t], true, ic) %(WalAbs.made md [] 0) %(⟨WalFresh.unsaved md, rfl⟩ : ∃ k : WalFresh, (WalAbs.made md [] 0).fresh? = some k) Hc HX with ⟨Hg, Hp, Hk⟩
     imodintro
     iframe HR Hg Hp Hk
   · iintro %o ⟨Hd, -⟩
     imod Hmc with -
     imod Hcl $$ %(i + 1, ([] : WalHist), true, (W64 2, W64 1)) %(WalAbs.made md [] 0)
-      %⟨WalFresh.unsaved md, rfl⟩ [Hd] HX with ⟨Hg, Hp, Hk⟩
+      %(⟨WalFresh.unsaved md, rfl⟩ : ∃ k : WalFresh, (WalAbs.made md [] 0).fresh? = some k) [Hd] HX with ⟨Hg, Hp, Hk⟩
     · iapply walPhC_win a (i + 1) md d hd
       iexact Hd
     imodintro
@@ -224,7 +224,7 @@ theorem walDiscAU2D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
   · iintro Hd
     imod Hmc with -
     imod Hu $$ %md Hnc HFd HX with ⟨Hnc, HFd, HX⟩
-    imod Hcl $$ %(i + 2, ([] : WalHist), true, (W64 0, W64 0)) %WalAbs.none %⟨WalFresh.none, rfl⟩ [Hd] HX
+    imod Hcl $$ %(i + 2, ([] : WalHist), true, (W64 0, W64 0)) %(WalAbs.none) %(⟨WalFresh.none, rfl⟩ : ∃ k : WalFresh, WalAbs.none.fresh? = some k) [Hd] HX
       with ⟨Hg, Hp, Hk⟩
     · iapply walPhC_discEnd a i; iexact Hd
     imodintro
