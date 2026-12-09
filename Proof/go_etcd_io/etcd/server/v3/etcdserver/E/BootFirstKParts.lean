@@ -7,6 +7,8 @@ helper triple per segment of `bootstrap`'s first start in crash mode, over the c
   at `wal.Create.specSrv`'s client of the WAL lend (`Q1`: code's halves of the lend at the fresh WAL) and of the keep
   slot (`Q2 := srvCreateEndQ`, `srvKeepFirst_createEnd`): `bootFirstK_createUs`, `bootFirstK_step12`.
 - **Step 13** (`:130`: `Finalize`): `bootstrappedCluster.Finalize.spec` at the open's tag (`bootFirstK_step13`).
+- **Step 15** (`:151-157`, the return): the post's witness and `bootOkK`'s crash-mode `Hwal` out of step 12's post
+  (`bootFirstK_step15_wal`); `HrDirs` is `dataHalfK_intro` (item 10, `DataHalves.lean`).
 -/
 module
 
@@ -133,6 +135,38 @@ theorem bootFirstK_step13 (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (
   ihave Hnew := bootNewPostIn_newPostK _ _ _ _ _ _ _ _ $$ [Hnew HtM]
   · iframe Hnew HtM
   iframe
+
+/-- **Step 15's WAL part** (`bootstrap.go:151-157`): step 12's opened WAL with `Create`'s end done in the slot gives the
+post's witness `k` at the opened WAL `h` (`srvKPayEq`, `srvKNOk`, the key, the open's inode `i0`, the backend names
+`γb`), `bootOkK`'s crash-mode `Hwal` body at `hw := some h`, `γc`'s shot at the witness's open key, and the phase
+half. -/
+theorem bootFirstK_step15_wal (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id cid : w64)
+    (w : Loc) (dd : GoString) (γph : GName) (kr : SrvKeepKey GF) (kp : SrvKN GF) (a : WalA GF) (i0 : Ino)
+    (γb : backend.DBNames) :
+    wal.bootOkQ cfg id cid w a (srvCreateEndQ γ id dd γph kr kp i0 γb) ⊢
+      ∃ (k : SrvKN GF) (h : WalH GF),
+        ⌜srvKPayEq k kp ∧ k.h = h ∧ srvKNOk γ id dd k ∧ kr (.first false false true) k ∧ k.i0 = i0 ∧ k.γb = γb⌝ ∗
+        (∃ h' : WalH GF, ⌜some h = none ∨ some h = some h'⌝ ∗ wal.bootOkL cfg id cid w h' ∗
+          (∃ qp, walAreaHeld h'.toWalA qp)) ∗
+        dghostVar kp.γc DFrac.discard (some (srvOpenKey k)) ∗
+        srvKeepPh γph (1 : Qp).half (.first false false true) := by
+  iintro Hq
+  iunfold wal.bootOkQ at Hq
+  icases Hq with ⟨%h, %Hha, Hok, Hheld, HQ⟩
+  iunfold srvCreateEndQ at HQ
+  icases HQ with ⟨%k, %hk, Hshot, Hph⟩
+  obtain ⟨hpay, hkh, hok, hkr, hi0, hγb⟩ := hk
+  iexists k, h
+  iframe Hshot Hph
+  isplitr
+  · ipureintro; exact ⟨hpay, hkh, hok, hkr, hi0, hγb⟩
+  iexists h
+  iframe Hok
+  isplitr
+  · ipureintro; exact Or.inr rfl
+  iexists 1
+  rw [Hha]
+  iexact Hheld
 
 end parts
 
