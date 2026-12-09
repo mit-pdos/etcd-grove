@@ -1166,3 +1166,7 @@ modes. Hypotheses: `bootRestartG.callees`, `walHandleStepK.law`, `existNamed.law
 (`specRestartAtM` at `bootFwL` of the store). It reaches DATA's `sorry`s (`dataOpenGlue`, `dataRecLaw`, D9b).
 Open for the lead (`/shared/tmp/ps2/m4/bt/asm.md`): `compKeepX`/`compCodeX`'s WAL rep is `RP.Rw … ∗ compWalLife …`, the
 lens's is `walRepR` exactly; `hBack` needs `recoverSnapshot.specAtM` at `bootFwL`; P-C4 (what `compK.dir` must hold).
+- **D12' (2026-12-09).** One payload pair `γdb` per generation, accounted for in every arm: half in the open arms,
+  whole in `first` and `ren j` (the old payload and file taken back at the rename's update, `cmtKc_take` with `ropen`'s
+  token), half in `run false`'s `dataBkClosed`. `dataBody_noPayload`: a payload half at `first`/`ren` is refuted. The
+  producer of `first` (`dataBootF`) allocates `γdb` whole; `dataRecLaw`'s rename update supplies `ren`'s. Ledger "D12'".
