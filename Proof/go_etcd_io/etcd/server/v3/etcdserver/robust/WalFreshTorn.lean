@@ -23,6 +23,9 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalFreshDiscard
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestartBoot
+public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TouchLend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartWalProbeLent
 
 @[expose] public section
 
