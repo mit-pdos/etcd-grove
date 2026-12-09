@@ -62,6 +62,8 @@ theorem bootFirstK_createUs (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNa
   iunfold wal.createUs
   isplitl [Ht Hs]
   · unfold bootFirstKQ1
+    letI := aL.ext; letI := aL.semOk; letI := aL.has
+    iapply (walCreateX_of_au (W := aL.W))
     iapply (walLent_createAU ⟨aL, injL, wL, γL, mdL, γhL⟩ γl γs i o (walMetaEnc id cid) ho ⟨id, cid, rfl⟩)
       $$ Hlinv Ht Hs
   · iintro %i' %h %hh HQ Hnc

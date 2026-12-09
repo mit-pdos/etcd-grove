@@ -54,7 +54,8 @@ part of the area (`walAreaRes`: from it `Create` takes the claims on `nm`, `nm.t
 directory, which `fsExt` allows only with no other call in flight, and `mkdir`s, a directory
 operation; I2's deviation 1), the generation's lock token, and the rename's update from **any view `o`
 of `dir`** the client has (`Pv o`: what it knows of it): (hNS H7, N6) any `U` that yields `walCreateU dir md
-Pv Q1` (`CreateU.lean`; given back as `U` by the error arms that commit nothing), and the end update
+Pv Q1 U` (`CreateU.lean`: the update's accessor, whose abort gives `U` back; given back as `U` by the error arms that
+commit nothing), and the end update
 `walCreateEnd dir md Q1 Q2`. `Create` commits only when the real state has no WAL in `dir`, whatever the view: its
 `Exist(dir)` answers `false` (the lock token held, every present WAL's name is registered and its
 directory there holds a segment, so `Exist` finds a `.wal` name), and the name stays unregistered until the
@@ -71,7 +72,9 @@ and `Save`'s `walCov Sio → DirFits dir ∧ …`) makes the rename of `nm.tmp` 
 stated), and makes `Exist(dir.tmp)` and `RemoveAll(dir.tmp)` exact: `CreateDirAll` then only meets an absent
 `dir.tmp`, whatever a crash left there (ledger 2026-11-22).
 
-*The commits.* (hNS H7, N6) The rename's update (`walCreateU`, plain: ledger "hNS H7 N6/N8 rev. 7") commits at
+*The commits.* (hNS H7, N6) The rename's update (`walCreateU`; (#92 R1 correction, prototype, superseding ledger "hNS H7 N6/N8 rev. 7"'s
+plain update) in `osAUncX`'s shape: its opening, inside the rename's `os` step, borrows `notCrashed` and returns it;
+a plain `AU` gives one, `walCreateU_of_au`) commits at
 the step of the rename of `nm.tmp` onto `nm` (`renameWAL`'s), to `walDurFresh md` (`named = false`), the
 incarnation `i` the client's view has (`∃∃ i`), and the incarnation recorded clean (`walCleanI dir i`, minted at
 the commit), giving `Q1 i`. The end update (`walCreateEnd`, crash-aware) commits at a ghost step after
@@ -117,7 +120,7 @@ abbrev wal.Create.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
       mp ↦*□ md ∗ WalFs.walAreaOk walCodec Mr R jr r ∗ WalFs.dirDurable r ∗ osPathS R r (DFrac.own qp) jr ∗
       walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
-      U ∗ □ (U -∗ walCreateU dir md Pv Q1) ∗ walCreateEnd dir md Q1 Q2 }}
+      U ∗ □ (U -∗ walCreateU dir md Pv Q1 U) ∗ walCreateEnd dir md Q1 Q2 }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir))
       (Val #mp))
   {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);

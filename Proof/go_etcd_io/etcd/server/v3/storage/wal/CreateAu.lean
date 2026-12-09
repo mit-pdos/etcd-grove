@@ -117,7 +117,7 @@ def walCreateP (dir : GoString) (N : NameSet) (h : NamesH) (md : List w8) (U : I
     (Q1 : Nat → IProp GF) (Pv : Option WalDur → Prop) (Wn : List GoString)
     (J : Ino) (X : List GoString) (hJ : NamesH) (g : SegG) : IProp GF :=
   iprop(walCreating (W := W) dir N h J ∗
-    U ∗ □ (U -∗ walCreateU (W := W) dir md Pv Q1) ∗
+    U ∗ □ (U -∗ walCreateU (W := W) dir md Pv Q1 U) ∗
     walSplitFrag (W := W) Wn ∗
     osNames J (.except X) (DFrac.own (1 : Qp).half) hJ ∗
     osMeta g.ino (DFrac.own 1) g.om ∗ osBytes g.ino 0 (DFrac.own 1) g.bs ∗
@@ -266,8 +266,12 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
   obtain ⟨l1, l2, hcl, hl1, hl2⟩ := honce
   subst hcl
   icases (osClaims_split _ _ _ _).1 $$ Hcl0 with ⟨Hl1, Hα, Hl2⟩
-  -- the client's update is opened only at the commit (hNS H7, N6): an abort hands `U` back as given
-  imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ walAuMask from Std.LawfulSet.empty_subset)) with Hclose
+  -- (#92 R1 correction) the client's update opened here, inside the rename's opening, with the token it lent (and
+  -- returned at once); an abort, or a rename without effect, closes it, handing `U` back as given
+  ihave Hacc := HUw $$ HU
+  iunfold walCreateU at Hacc
+  iunfold osAUncXPre at Hacc
+  imod Hacc $$ Hnc with ⟨%p0, Hab0, Hnc, Hcla⟩
   imodintro
   isplitl [Hα]
   · iexact Hα
@@ -275,7 +279,8 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
   isplit
   · -- abort
     iintro Hα
-    imod Hclose
+    icases Hcla with ⟨Hcab, -⟩
+    imod Hcab $$ Hab0 with HU
     imod Hcl $$ [Hg Hl1 Hα Hl2 Hlays Hcra Htl Hpk Hdk Hcp Hnms]
     · iexists s
       iexists Ls, l1 ++ (jr, N, h) :: l2, n, F
@@ -312,7 +317,8 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
       unfold renDirOut
       simp only [logOut, claimOut]
       icases Hβ with ⟨-, Hα⟩
-      imod Hclose
+      icases Hcla with ⟨Hcab, -⟩
+      imod Hcab $$ Hab0 with HU
       imod Hcl $$ [Hg Hl1 Hα Hl2 Hlays Hcra Htl Hpk Hdk Hcp Hnms]
       · iexists s
         iexists Ls, l1 ++ (jr, N, h) :: l2, n, F
@@ -358,22 +364,15 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
       icases Hlog with ⟨%hsx, -, -⟩
       simp only [renDirEnt] at hsx
       -- the client's rename update, opened here (hNS H7, N6)
-      imod Hclose
-      ihave Hau := HUw $$ HU
-      unfold walCreateU
-      ihave Hacc := aupd_aacc $$ Hau
-      unfold atomic_acc
-      imod Hacc with Hacc
-      isimp only [texist_cons, texist_nil] at Hacc
-      icases Hacc with ⟨%i, %o0, Hab0, Hcla⟩
       icases Hcla with ⟨-, Hco⟩
-      isimp only [tforall_nil, Std.Tele.app, ULift.down] at Hco
+      obtain ⟨i, o0⟩ := p0
+      irevert Hab0 Hco
+      dsimp only
+      iintro Hab0 Hco
       -- `dir` holds no WAL (`walCreating_absent`), so neither does the client's map
       icases walCreating_absent C Mr R jr r s Ls _ _ CR dir nm Wn _ Hcr hdk Hok (Har ▸ hin) hnW
         $$ Hcra Hnms Hsf with ⟨Hcra, Hnms, Hsf, %hsd⟩
-      irevert Hab0
-      dsimp only [Std.Tele.app]
-      iintro ⟨Hab0, -⟩
+      icases Hab0 with ⟨Hab0, -⟩
       unfold walDirIsI
       icases Hab0 with ⟨%M, %Iv, HM, HIv, -, %hIv⟩
       have hLd : Ls !! dir = none := Hok.2.1 dir hsd
@@ -483,7 +482,7 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
       ihave HLk := HLk $$ HIl
       -- the client's commit, with the incarnation recorded clean (hNS H7, N6)
       isimp only [hIv] at Hcln
-      imod Hco $$ [HM HIv] with HQ
+      imod Hco $$ %() [HM HIv] with HQ
       · isplitl [HM HIv]
         · unfold walDiskAtI walDirIsI
           iexists (createSt s dir md).wal, _

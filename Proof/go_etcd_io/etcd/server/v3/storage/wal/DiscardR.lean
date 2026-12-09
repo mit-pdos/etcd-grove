@@ -262,10 +262,15 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemO
   [GoGlobalContext] [go.BasicIntoValInj]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [W : WalGS GF]
 
-/-- The client's first update (`wal.Discard.spec`'s `AU₁`; its post holds `walCleanI dir (ic + 1)`, hNS H7 F2, F2′). -/
+/-- The client's first update (`wal.Discard.spec`'s `AU₁`; its post holds `walCleanI dir (ic + 1)`, hNS H7 F2, F2′).
+(#92 R1 correction, prototype) In `osAUncX`'s shape: its opening, inside the rename's, borrows the generation's
+`notCrashed` and returns it, so that a client can serve it from a crash-aware invariant (a plain `AU` is one,
+`au_osAUncX`). -/
 abbrev discAU₁ (dir : GoString) (ic : Nat) (Q₁ : WalDur → IProp GF) : IProp GF :=
-  iprop(AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d }> @ walAuMask, ∅
-    <{ walDiskAtI (W := W) dir (ic + 1) { d with named := false } ∗ walCleanI (W := W) dir (ic + 1), COMM Q₁ d }>)
+  osAUncX (L := hG.goose_localGS) (fun d : WalDur => walDiskAtI (W := W) dir ic d)
+    (fun d (_ : Unit) => iprop(walDiskAtI (W := W) dir (ic + 1) { d with named := false } ∗
+      walCleanI (W := W) dir (ic + 1)))
+    (fun d _ => Q₁ d) walAuMask
 
 /-- What the rename's update holds: the pin and the client's first update. -/
 def discP (dir : GoString) (N : NameSet) (h : NamesH) (jr : Ino) (ic : Nat) (Q₁ : WalDur → IProp GF) :
@@ -312,11 +317,10 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
   obtain ⟨l1, l2, hcl, hl1, hl2⟩ := honce
   subst hcl
   icases (osClaims_split _ _ _ _).1 $$ Hcl0 with ⟨Hl1, Hα, Hl2⟩
-  ihave Hacc := aupd_aacc $$ Hau
-  unfold atomic_acc
-  imod Hacc with Hacc
-  isimp only [texist_cons, texist_nil] at Hacc
-  icases Hacc with ⟨%d0, Hab0, Hcla⟩
+  -- (#92 R1) the client's update, opened with the token the rename's opening lent
+  ihave Hacc := osAUncX_unfold _ _ _ _ $$ Hau
+  unfold osAUncXPre
+  imod Hacc $$ Hnc with ⟨%d0, Hab0, Hnc, Hcla⟩
   imodintro
   isplitl [Hα]
   · iexact Hα
@@ -401,9 +405,6 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
       icases Hβ with ⟨⟨%hls, -⟩, Hα⟩
       imod walCreating_deleteC CR N h jr $$ Hcra Hpin with ⟨%hdel, Hcra, Hu⟩
       -- the client's view: `dir`'s WAL present
-      irevert Hab0
-      dsimp only [Std.Tele.app]
-      iintro Hab0
       unfold walDiskAtI walDirIsI
       icases Hab0 with ⟨%M, %I1, HM, HI1, %HMd, %hI1⟩
       -- `walCleanI dir ic`: the layout is zeroed (F2)
@@ -446,9 +447,8 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
         (<[dir := incOf I dir + 1]> I) (GMap.lookup_delete_eq _ _) rfl $$ Hdk HI2 with ⟨Hdk, Hkey, HI2⟩
       -- `AU₁` committed
       icases Hcla with ⟨-, Hco⟩
-      isimp only [tforall_nil, Std.Tele.app, ULift.down] at Hco
       have hws : (unnameS s dir).wal = <[dir := { ds with named := false }]> s.wal := unnameS_wal hsd
-      imod Hco $$ [HM HI1] with HQ
+      imod Hco $$ %() [HM HI1] with HQ
       · isplitl [HM HI1]
         · iexists (unnameS s dir).wal, <[dir := incOf I dir + 1]> I
           iframe HM HI1

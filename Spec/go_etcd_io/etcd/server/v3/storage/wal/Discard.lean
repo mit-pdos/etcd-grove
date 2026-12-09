@@ -11,6 +11,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalDisk
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal
 public import Spec.go_uber_org.zap.Defs
+public import Proof.os.SharedAuX
 
 @[expose] public section
 
@@ -44,8 +45,10 @@ Two updates, since the client's view changes twice (ledger 2026-11-25, "wal.Disc
   incarnation). Crash-aware (hNS H7, N8 rev. 7, coordinator-E #84 7505836826 item 7): built given the generation's
   `notCrashed`, which its commit gives back, as `Exist`'s and `Unsaved`'s, since it commits at a ghost step after the
   fsync, where the token is held; a client whose state rests on a crash-aware invariant (the server's keep slot)
-  opens it inside. A plain update gives one (`au_frameComm`). `AU₁` stays plain: it commits at the rename's `os`
-  step, whose accessor must return the token before the step (`osAUncPre`; ledger "hNS H7 N6/N8 rev. 7").
+  opens it inside. A plain update gives one (`au_frameComm`). (#92 R1 correction, prototype; supersedes ledger "hNS H7
+  N6/N8 rev. 7"'s plain `AU₁`) `AU₁` is an `osAUncX`: it commits at the rename's `os` step, and its opening, inside the
+  step's, borrows the token and returns it at once, so a client serves it from a crash-aware invariant opened there; a
+  plain `AU` is one (`au_osAUncX`).
 
 The caller holds the lock token (`walUnlockedTok`: no handle open) and the area's resources, as `Create`;
 `Rename` cannot fail under the premise (`FsNoErrOn` on `dir`, `dir.tmp`, the area); `RemoveAll` and the fsync
@@ -65,8 +68,10 @@ abbrev wal.Discard.spec (Mr : WalMarshal) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
       WalFs.walAreaOk walCodec Mr R jr r ∗ WalFs.dirDurable r ∗ osPathS R r (DFrac.own qp) jr ∗
       walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗ WalFs.walCleanI dir ic ∗
-      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir ic d }> @ walAuMask, ∅
-        <{ WalFs.walDiskAtI dir (ic + 1) { d with named := false } ∗ WalFs.walCleanI dir (ic + 1), COMM Q₁ d }> ∗
+      osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI dir ic d)
+        (fun d (_ : Unit) => iprop(WalFs.walDiskAtI dir (ic + 1) { d with named := false } ∗
+          WalFs.walCleanI dir (ic + 1)))
+        (fun d _ => Q₁ d) walAuMask ∗
       (∀ d : WalDur, Q₁ d -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
         AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI dir (ic + 1) d' }> @ walAuMask, ∅
           <{ WalFs.walAbsentI dir (ic + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q₂ }>) }}
@@ -74,8 +79,10 @@ abbrev wal.Discard.spec (Mr : WalMarshal) : Prop :=
   {{ (err : GoInterface), RET #err;
       osPathS R r (DFrac.own qp) jr ∗ osCallPerm (callKey R r) 1 ∗
       ((⌜err ≠ interface.nil⌝ ∗ walAreaRes jr ∗ WalFs.walUnlockedTok ∗
-          AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir ic d }> @ walAuMask, ∅
-            <{ WalFs.walDiskAtI dir (ic + 1) { d with named := false } ∗ WalFs.walCleanI dir (ic + 1), COMM Q₁ d }> ∗
+          osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI dir ic d)
+            (fun d (_ : Unit) => iprop(WalFs.walDiskAtI dir (ic + 1) { d with named := false } ∗
+              WalFs.walCleanI dir (ic + 1)))
+            (fun d _ => Q₁ d) walAuMask ∗
           (∀ d : WalDur, Q₁ d -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
             AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI dir (ic + 1) d' }> @ walAuMask, ∅
               <{ WalFs.walAbsentI dir (ic + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q₂ }>)) ∨

@@ -17,6 +17,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateSteps
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.NameSplit
+public import Proof.os.SharedAuX
 
 @[expose] public section
 
@@ -192,72 +193,54 @@ theorem walInv_discardU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) 
     (Pp Q₁ : WalDur → IProp GF) (hin : InArea r dir nm) (htmp : ¬ walNameOk tmp) :
     ⊢ walInv (L := L) (W := W) C Mr R jr r -∗ osSharedInv (L := L) R -∗
       notCrashed (hC := L.goose_crashGS) -∗
-      (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d }> @ walAuMask, ∅
-        <{ Pp d, COMM Q₁ d }>) -∗
+      osAUncX (L := L) (fun d : WalDur => walDiskAtI (W := W) dir ic d) (fun d (_ : Unit) => Pp d)
+        (fun d _ => Q₁ d) walAuMask -∗
       walUnlockedTok (W := W) -∗ walSplitFrag (W := W) Wn -∗
       osNames (L := L) jr (.only [tmp]) (DFrac.own 1) hT ={⊤}=∗
       notCrashed (hC := L.goose_crashGS) ∗
-      (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d }> @ walAuMask, ∅
-        <{ Pp d, COMM Q₁ d }>) ∗
+      osAUncX (L := L) (fun d : WalDur => walDiskAtI (W := W) dir ic d) (fun d (_ : Unit) => Pp d)
+        (fun d _ => Q₁ d) walAuMask ∗
       ∃ (hC : NamesH) (J : Ino), walUnlockedTokX (W := W) ∗
         walNamesFragS (W := W) ⟨none, some dir, []⟩ ∗ walSplitFrag (W := W) (Wn.erase nm) ∗
         osNames (L := L) jr (.only [nm, tmp]) (DFrac.own (1 : Qp).half) hC ∗
         ⌜nm ∈ Wn ∧ hC.restrict jr (.only [tmp]) = hT.restrict jr (.only [tmp]) ∧
           hC.cur !! nm = some (.dir J)⌝ := by
   iintro #Hinv #Hsi Hnc Hau Hu Hsf HT
-  iapply walInv_step C Mr R jr r
-    iprop(osSharedInv (L := L) R ∗
-      (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d }> @ walAuMask, ∅
-        <{ Pp d, COMM Q₁ d }>) ∗
-      walUnlockedTok (W := W) ∗ walSplitFrag (W := W) Wn ∗
-      osNames (L := L) jr (.only [tmp]) (DFrac.own 1) hT)
-    iprop((AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d }> @ walAuMask, ∅
-        <{ Pp d, COMM Q₁ d }>) ∗
-      ∃ (hC : NamesH) (J : Ino), walUnlockedTokX (W := W) ∗
-        walNamesFragS (W := W) ⟨none, some dir, []⟩ ∗ walSplitFrag (W := W) (Wn.erase nm) ∗
-        osNames (L := L) jr (.only [nm, tmp]) (DFrac.own (1 : Qp).half) hC ∗
-        ⌜nm ∈ Wn ∧ hC.restrict jr (.only [tmp]) = hT.restrict jr (.only [tmp]) ∧
-          hC.cur !! nm = some (.dir J)⌝)
-    ⊤ CoPset.subseteq_top (fun s => by
-      iintro Hb ⟨#Hsi, Hau, Hu, Hsf, HT⟩
-      -- read `dir`'s presence off the client's update, aborted at once
-      have hsub : walAuMask ⊆ (⊤ : CoPset) \ ↑walN := by
-        intro p hp
-        exact LawfulSet.mem_diff.2 ⟨CoPset.mem_full, (LawfulSet.mem_diff.1 hp).2⟩
-      imod (fupd_mask_subseteq hsub) with Hmc
-      ihave Hacc := aupd_aacc $$ Hau
-      unfold atomic_acc
-      imod Hacc with Hacc
-      isimp only [texist_cons, texist_nil] at Hacc
-      icases Hacc with ⟨%d0, Hab0, Hcla⟩
-      isimp only [Std.Tele.app, ULift.down] at Hab0
-      iunfold walDiskAtI at Hab0
-      iunfold walDirIsI at Hab0
-      icases Hab0 with ⟨%M, %I, HM, HI, %HMd, %HI⟩
-      iunfold walInvBody at Hb
-      icases Hb with ⟨%Ls, %cl, %n, %F, Hg, Hrest⟩
-      icases walOwn_agree s M $$ Hg HM with %HMs
-      have hsd : ∃ d, s.wal !! dir = some d := by
-        obtain ⟨d1, e1, -⟩ := (walOptLe_some_iff _ _).1 HMd
-        have := HMs dir; rw [e1] at this
-        obtain ⟨d2, e2, -⟩ := (walOptLe_some_iff _ _).1 this
-        exact ⟨d2, e2⟩
-      icases Hcla with ⟨Hab, -⟩
-      imod Hab $$ [HM HI] with Hau
-      · isimp only [Std.Tele.app, ULift.down]; iunfold walDiskAtI; iunfold walDirIsI; iexists M, I; iframe HM HI; ipureintro; exact ⟨HMd, HI⟩
-      imod Hmc with -
-      ihave Hb : walInvBody (L := L) (W := W) C Mr R jr r s $$ [Hg Hrest]
-      · unfold walInvBody; iexists Ls, cl, n, F; iframe
-      imod walInvBody_discardU C Mr R jr r s dir nm tmp Wn hT hin hsd htmp walN_osShN_top
-        $$ Hb Hsi Hu Hsf HT with ⟨%hC, %J, Hb, Hrest⟩
-      imodintro
-      iframe Hb
-      isplitl [Hau]
-      · iexact Hau
-      iexists hC, J
-      iexact Hrest)
-    $$ Hinv Hnc [Hau Hu Hsf HT]
-  iframe Hau Hu Hsf HT; iexact Hsi
+  imod walInv_open C Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc with ⟨Hb, Hnc, Hcl⟩
+  icases Hb with ⟨%s, Hb⟩
+  -- (#92 R1) read `dir`'s presence off the client's update, opened with the token and aborted at once
+  have hsub : walAuMask ⊆ (⊤ : CoPset) \ ↑walN := by
+    intro p hp
+    exact LawfulSet.mem_diff.2 ⟨CoPset.mem_full, (LawfulSet.mem_diff.1 hp).2⟩
+  imod (fupd_mask_subseteq hsub) with Hmc
+  ihave Hacc := osAUncX_unfold _ _ _ _ $$ Hau
+  iunfold osAUncXPre at Hacc
+  imod Hacc $$ Hnc with ⟨%d0, Hab0, Hnc, Hcla⟩
+  iunfold walDiskAtI at Hab0
+  iunfold walDirIsI at Hab0
+  icases Hab0 with ⟨%M, %I, HM, HI, %HMd, %HI⟩
+  iunfold walInvBody at Hb
+  icases Hb with ⟨%Ls, %cl, %n, %F, Hg, Hrest⟩
+  icases walOwn_agree s M $$ Hg HM with %HMs
+  have hsd : ∃ d, s.wal !! dir = some d := by
+    obtain ⟨d1, e1, -⟩ := (walOptLe_some_iff _ _).1 HMd
+    have := HMs dir; rw [e1] at this
+    obtain ⟨d2, e2, -⟩ := (walOptLe_some_iff _ _).1 this
+    exact ⟨d2, e2⟩
+  icases Hcla with ⟨Hab, -⟩
+  imod Hab $$ [HM HI] with Hau
+  · iunfold walDiskAtI; iunfold walDirIsI; iexists M, I; iframe HM HI; ipureintro; exact ⟨HMd, HI⟩
+  imod Hmc with -
+  ihave Hb : walInvBody (L := L) (W := W) C Mr R jr r s $$ [Hg Hrest]
+  · unfold walInvBody; iexists Ls, cl, n, F; iframe
+  imod walInvBody_discardU C Mr R jr r s dir nm tmp Wn hT hin hsd htmp walN_osShN_top
+    $$ Hb Hsi Hu Hsf HT with ⟨%hC, %J, Hb, Hrest⟩
+  imod Hcl $$ [Hb] with -
+  · iexists _; iexact Hb
+  imodintro
+  iframe Hnc Hau
+  iexists hC, J
+  iexact Hrest
 
 /-- **The ghost state at a changed real state with incarnations bumped** (R's and S's commits): all
 five shares of the incarnations (`walGhostI`'s quarter, the program view's and the lock's quarters

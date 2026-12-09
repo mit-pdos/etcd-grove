@@ -11,6 +11,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateU
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
 
 @[expose] public section
@@ -38,13 +39,10 @@ def bootFs.walPartK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : W
     ⌜∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r⌝)
 
 /-- **`wal.Create.specSrv`'s two client updates** at the area `a` and the metadata `walMetaEnc id cid`, verbatim: the
-rename's (plain) and `pdir.Close`'s success (crash-aware). -/
+rename's (`walCreateX`, #92 R1) and `pdir.Close`'s success (crash-aware). -/
 def wal.createUs (a : WalA GF) (id cid : w64) (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop((AU <{ ∃∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI a.dir i o ∗ ⌜wal.ExistFalseOk o⌝ }>
-          @ WalFs.walAuMask, ∅
-        <{ WalFs.walDiskAtI a.dir i (walDurFresh (walMetaEnc id cid)) ∗ WalFs.walCleanI a.dir i,
-           COMM Q1 i }>) ∗
+  iprop(walCreateX a.dir (walMetaEnc id cid) wal.ExistFalseOk Q1 ∗
     (∀ (i : Nat) (h : WalH GF), ⌜h.toWalA = a ∧ h.γ.inc = i ∧ h.md = walMetaEnc id cid⌝ -∗ Q1 i -∗
       notCrashed -∗ AU <{ WalFs.walDiskAtI a.dir i (walDurFresh (walMetaEnc id cid)) }> @ WalFs.walAuMask, ∅
         <{ walHistH h [] true, COMM notCrashed ∗ Q2 h }>))
@@ -77,7 +75,8 @@ theorem wal.createUs_plain (a : WalA GF) (dir : GoString) (id cid : w64) :
   iframe Hk
   iunfold wal.createUs
   isplitl [Hab]
-  · iauintro
+  · iapply walCreateX_of_au
+    iauintro
     unfold atomic_acc
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
     iunfold WalFs.walAbsent at Hab
