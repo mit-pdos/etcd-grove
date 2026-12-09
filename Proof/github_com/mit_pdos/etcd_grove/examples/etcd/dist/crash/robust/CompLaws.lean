@@ -670,7 +670,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       exact hne (congrArg Prod.fst (FromMathlib.inj_on_of_nodup_map hRok.2.1 hd' hr rfl))
     exact not_inAreaDir_desc hwf hr hd' hne' htd he (hD' i (by simpa using hi))
   iunfold Perennial.EtcdGrove.Robust.walAreaInv at Hai
-  icases Hai with ⟨-, #HshL⟩
+  icases Hai with ⟨-, #HshL, -⟩
   ihave #HshL2 : iprop(Fs.osSharedInv (L := atCtx ⟨fl, lctx, nh, gs, th, cr⟩) N.c.R) $$ []
   · rw [hR]; iexact HshL
   -- the data directory's rows at the new generation

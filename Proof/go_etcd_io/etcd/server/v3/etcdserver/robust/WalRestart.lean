@@ -212,10 +212,14 @@ theorem walRepC_closed (a : WalA GF) (md : WalMeta) (c : StorContents) (H : List
 /-- **The WAL area's persistent invariants** (ruling (A), 2026-12-09): the area's WAL invariant at the generation's
 names `a.W` and the roots' shared invariant: `srvWalKeep`'s persistent part, at the area. With the area's crash token
 (`walClosedK`'s, before the handle is chosen) it is `srvWalKeep` (`srvWalKeep_of_area`). At a restart the crash makes
-them (`walInv_crash`, then `walBootCrash`: `MemberWalBoot.lean`'s `memberWal_crashBoot`). -/
+them (`walInv_crash`, then `walBootCrash`: `MemberWalBoot.lean`'s `memberWal_crashBoot`). (Q3, coordinator-approved
+2026-12-09, H7-restcrash) And the area root's durability `dirDurable a.r` (persistent), which a not-born crash's WAL
+leftovers need (`walRestRow_crash`, `walAreaTornAK`) and nothing at a new generation can make afresh (`walStart`'s
+`DirsRoots` is `dirs ⊆ roots`): the first start takes it from `walAreaFreshAK`, each crash carries the old copy across
+(`dirDurable_crash_keep`). -/
 def walAreaInv (a : WalA GF) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has
-  iprop(WalFs.walInv (W := a.W) walCodec walSrvMr a.R a.jr a.r ∗ Fs.osSharedInv a.R)
+  iprop(WalFs.walInv (W := a.W) walCodec walSrvMr a.R a.jr a.r ∗ Fs.osSharedInv a.R ∗ WalFs.dirDurable (W := a.W) a.r)
 
 instance walAreaInv_persistent (a : WalA GF) : Persistent (walAreaInv a) := by
   letI := a.ext; letI := a.semOk; letI := a.has
@@ -227,7 +231,7 @@ theorem srvWalKeep_of_area (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) :
   subst ha
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walAreaInv srvWalKeep
-  iintro ⟨⟨#Hi, #Hs⟩, Ht⟩
+  iintro ⟨⟨#Hi, #Hs, -⟩, Ht⟩
   iframe Hi Ht Hs
 
 /-- **The closed WAL during the restart** (the store's): at the pinned incarnation `iw` and read history `Hs`, the
