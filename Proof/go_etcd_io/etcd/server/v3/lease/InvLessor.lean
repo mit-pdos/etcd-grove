@@ -2643,70 +2643,6 @@ theorem lessorPinT_agree (γl : GName) (γt γt' : LessorTimeNames) :
   ihave %E := lessorPinR_agree γl γr γr' $$ [$H1 $H2]
   ipureintro; subst E; rw [← E1, ← E2]
 
-/-- (Lease timing stage B, milestone 2d) `le.mu`'s time share does not yet depend on `demotec` (the primacy tie,
-milestone 2's next step, will). -/
-theorem lessorTimeMu_dc (γl : GName) (M : GMap w64 Loc) (dc dc' : GoChan) (q : Qp) :
-    lessorTimeMu (GF := GF) γl M dc q ⊢ lessorTimeMu γl M dc' q := by
-  unfold lessorTimeMu; exact .rfl
-
-/-- **A new lease's record** (`Grant`, milestone 2d): an id not in the map gets its expiry recorded. -/
-theorem lessorTimeMu_insert (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : w64) (l : Loc)
-    (v : w64 × w64) (hM : M.lookup id = none) :
-    lessorTimeMu (GF := GF) γl M dc 1 ⊢ |==> (lessorTimeMu γl (M.insert id l) dc 1 ∗ xexpFrag γl id 1 v) := by
-  unfold lessorTimeMu xexpFrag
-  iintro ⟨%γt, %ε, %X, %H, #Hp, Hep, HX, %HXM, Hxh, Hhs, Hes⟩
-  have hX : X.lookup id = none := by
-    have := HXM id; rw [hM] at this; simpa using this
-  imod (ghost_map_insert (GF := GF) (γ := γt.xe) id v hX) $$ HX with ⟨HX, Hx⟩
-  imodintro
-  isplitl [Hep HX Hxh Hhs Hes]
-  · iexists γt, ε, X.insert id v, H
-    iframe Hp Hep HX Hxh Hhs Hes
-    ipureintro
-    intro k
-    by_cases hk : id = k
-    · subst hk; simp [GMap.lookup_insert]
-    · rw [GMap.lookup_insert_ne _ _ hk, GMap.lookup_insert_ne _ _ hk]; exact HXM k
-  · iexists γt; iframe Hp Hx
-
-/-- **A revoked lease's record goes** (`Revoke`, milestone 2d). -/
-theorem lessorTimeMu_delete (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : w64) (v : w64 × w64) :
-    lessorTimeMu (GF := GF) γl M dc 1 ∗ xexpFrag γl id 1 v ⊢ |==> lessorTimeMu γl (M.delete id) dc 1 := by
-  unfold lessorTimeMu xexpFrag
-  iintro ⟨⟨%γt, %ε, %X, %H, #Hp, Hep, HX, %HXM, Hxh, Hhs, Hes⟩, ⟨%γt', #Hp', Hx⟩⟩
-  ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
-  subst E
-  imod (ghost_map_delete (GF := GF) (γ := γt.xe)) $$ HX Hx with HX
-  imodintro
-  iexists γt, ε, X.delete id, H
-  iframe Hp Hep HX Hxh Hhs Hes
-  ipureintro
-  intro k
-  by_cases hk : id = k
-  · subst hk; simp [GMap.lookup_delete]
-  · rw [GMap.lookup_delete_ne _ hk, GMap.lookup_delete_ne _ hk]; exact HXM k
-
-/-- **A lease's record follows its expiry** (every write of an expiry under the write lock, milestone 2d). -/
-theorem lessorTimeMu_update (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : w64) (v w : w64 × w64) :
-    lessorTimeMu (GF := GF) γl M dc 1 ∗ xexpFrag γl id 1 v ⊢
-      |==> (lessorTimeMu γl M dc 1 ∗ xexpFrag γl id 1 w) := by
-  unfold lessorTimeMu xexpFrag
-  iintro ⟨⟨%γt, %ε, %X, %H, #Hp, Hep, HX, %HXM, Hxh, Hhs, Hes⟩, ⟨%γt', #Hp', Hx⟩⟩
-  ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
-  subst E
-  icombine HX Hx gives %Hl
-  imod (ghost_map_update (GF := GF) (γ := γt.xe) w) $$ HX Hx with ⟨HX, Hx⟩
-  imodintro
-  isplitl [Hep HX Hxh Hhs Hes]
-  · iexists γt, ε, X.insert id w, H
-    iframe Hp Hep HX Hxh Hhs Hes
-    ipureintro
-    intro k
-    by_cases hk : id = k
-    · subst hk; rw [← HXM id, Hl]; simp [GMap.lookup_insert]
-    · rw [GMap.lookup_insert_ne _ _ hk]; exact HXM k
-  · iexists γt; iframe Hp Hx
-
 /-- **Leases' records made** (milestone 2d): every lease of `M'` (its own state, `leaseMeta0`) gets its expiry
 recorded in the map `X` (none of them there yet), which becomes `leaseMeta`. -/
 theorem xe_record_all (γl : GName) (γt : LessorTimeNames) (M' : GMap w64 Loc) :
@@ -2798,67 +2734,6 @@ theorem xe_unrecord_all (γl : GName) (γt : LessorTimeNames) (M : GMap w64 Loc)
     by_cases hki : k = id
     · subst hki; simp [hk]
     · rw [GMap.lookup_delete_ne _ hki, GMap.lookup_insert_ne _ _ hki]
-
-/-- **`Recover`'s records** (milestone 2d): the old map's records go, the recovered leases' are made. -/
-theorem lessorTimeMu_recover (γl : GName) (M M' : GMap w64 Loc) (dc : GoChan) :
-    lessorTimeMu (GF := GF) γl M dc 1 ∗ ([∗map] id ↦ l ∈ M, leaseMeta γl id l 1) ∗
-      ([∗map] id ↦ l ∈ M', leaseMeta0 id l 1) ⊢
-      |==> (lessorTimeMu γl M' dc 1 ∗ [∗map] id ↦ l ∈ M', leaseMeta γl id l 1) := by
-  unfold lessorTimeMu
-  iintro ⟨⟨%γt, %ε, %X, %H, #Hp, Hep, HX, %HXM, Hxh, Hhs, Hes⟩, Hold, Hnew⟩
-  imod (xe_unrecord_all (GF := GF) γl γt M X) $$ [HX Hold] with ⟨%X1, HX, %HX1⟩
-  · iframe Hp HX Hold
-  have h1 : ∀ id, (M'.lookup id).isSome → X1.lookup id = none := fun id _ => by
-    have h2 : (X1.lookup id).isSome = false := by
-      rw [HX1 id, HXM id]; cases (M.lookup id) <;> rfl
-    cases h3 : X1.lookup id with
-    | none => rfl
-    | some _ => rw [h3] at h2; cases h2
-  imod (xe_record_all (GF := GF) γl γt M' X1 h1) $$ [HX Hnew] with ⟨%X2, HX, %HX2, Hnew⟩
-  · iframe Hp HX Hnew
-  imodintro
-  iframe Hnew
-  iexists γt, ε, X2, H
-  iframe Hp Hep HX Hxh Hhs Hes
-  ipureintro
-  intro id
-  rw [HX2 id, HX1 id, HXM id]
-  cases (M.lookup id).isSome <;> simp
-
-/-- **`NewLessor`'s records** (milestone 2d): a fresh expiry map records the recovered leases. -/
-theorem lessorTimeMu_alloc (γl : GName) (γt : LessorTimeNames) (M' : GMap w64 Loc) (dc : GoChan) :
-    lessorPinT (GF := GF) γl γt ∗ monoNatAuthOwn γt.ep (1 : Qp).half 0 ∗
-      ghostMapAuth γt.xe 1 (∅ : GMap w64 (w64 × w64)) ∗ ghostMapAuth γt.xh (1 : Qp).half (∅ : GMap w64 GName) ∗
-      ghostMapAuth γt.es (1 : Qp).half (∅ : GMap Nat (Rat × Int × Int)) ∗
-      ghostMapAuth γt.ee (1 : Qp).half ((∅ : GMap Nat Unit).insert 0 ()) ∗
-      ([∗map] id ↦ l ∈ M', leaseMeta0 id l 1) ⊢
-      |==> (lessorTimeMu γl M' dc 1 ∗ [∗map] id ↦ l ∈ M', leaseMeta γl id l 1) := by
-  unfold lessorTimeMu
-  iintro ⟨#Hp, Hep, HX, Hxh, Hes, Hee, Hnew⟩
-  imod (xe_record_all (GF := GF) γl γt M' ∅ (fun _ _ => rfl)) $$ [HX Hnew] with ⟨%X2, HX, %HX2, Hnew⟩
-  · iframe Hp HX Hnew
-  imodintro
-  iframe Hnew
-  iexists γt, 0, X2, ∅
-  iframe Hp Hep HX Hxh
-  isplitr
-  · ipureintro
-    intro id
-    rw [HX2 id]; simp
-  isplitr
-  · iapply (BigSepM.bigSepM_empty (PROP := IProp GF)).2; itrivial
-  iunfold epochEsMu
-  iexists ∅
-  iframe Hes
-  isplitr
-  · ipureintro; intro k S hk; simp at hk
-  iunfold epochEeMu
-  iexists (∅ : GMap Nat Unit).insert 0 ()
-  iframe Hee
-  ipureintro; intro k u hk
-  by_cases h0 : (0 : Nat) = k
-  · omega
-  · rw [GMap.lookup_insert_ne _ _ h0] at hk; simp at hk
 
 /-- **The `ttl` field of a lease found in the history is the lessor's TTL of its id there** (the
 lease-expiry plan's R5, 2026-11-04): what a reader that looked a lease up and read its `ttl`

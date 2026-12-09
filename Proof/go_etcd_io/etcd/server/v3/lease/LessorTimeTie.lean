@@ -2740,34 +2740,6 @@ theorem promoteStarted_le (γl : GName) (ε : Nat) (D : Int) {m m' : w64} (h : s
   ipureintro
   exact ⟨Int.le_trans hs.1 h, hs.2⟩
 
-/-- **`Promote`'s first loop at a refresh's reading `a`** (#90 r18; as `lessorTimeMu_startO`, keeping the start):
-the start of `ε` recorded at `a` if the share is still fresh (`lessorTimeMu_start`), else the start already
-recorded, at or before the refresh's bound `m ≤ a.mono`. -/
-theorem lessorTimeMu_startP (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Nat) (D : Int)
-    (a : Clock.ClockAnchor) (m : w64) (hm : sint.Z m ≤ sint.Z a.mono) (E : CoPset) (hE : ↑lessorTimeN ⊆ E) :
-    lessorRdInv (GF := GF) γl ∗ leaseAnchor (some a) ∗
-      (lessorTimeMuFresh γl M ε ∨ (lessorTimeMu γl M dc 1 ∗ promoteStarted γl ε D m)) ⊢
-      |={E}=> lessorTimeMu γl M dc 1 ∗ promoteStarted γl ε D a.mono := by
-  iintro ⟨#Hri, #Ha, Htm⟩
-  icases Htm with (Htm | ⟨Htm, #Hst⟩)
-  · ihave ⟨#Hxa, -⟩ := leaseAnchor_xAnchor (GF := GF) a $$ Ha
-    ihave ⟨-, #Hrt, -⟩ := leaseAnchor_some_elim (GF := GF) a $$ Ha
-    ihave %Hpos := leaseAnchor_mono_lt (GF := GF) a $$ Ha
-    imod (lessorTimeMu_start γl M dc ε (a.τ : Rat) (sint.Z a.mono) D (a.mono, a.τ) ⟨rfl, rfl⟩ E hE)
-      $$ [$Hri $Hxa $Htm] with ⟨Htm, #Hst⟩
-    imodintro
-    iframe Htm
-    iunfold promoteStarted
-    iexists (a.mono, a.τ)
-    dsimp only
-    iframe Hst Hxa Hrt
-    ipureintro
-    exact ⟨Int.le_refl _, fun hS => by have := (Hpos (hS _)).1; omega⟩
-  · imodintro
-    iframe Htm
-    iapply promoteStarted_le γl ε D hm
-    iexact Hst
-
 /-- An entry's anchor is a reading of this boot at the ambient clock semantics (as `leaseAnchor_some_reading`). -/
 theorem xAnchor_reading (a : w64 × Nat) : xAnchor (GF := GF) a ⊢ Clock.bootReading a := by
   have hXl : HasExt clockExt := inferInstance

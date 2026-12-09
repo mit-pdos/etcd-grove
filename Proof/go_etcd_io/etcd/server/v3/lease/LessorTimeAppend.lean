@@ -762,17 +762,6 @@ theorem lessorTimeMu_start (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : 
   · iunfold epochStart; iexists (lrnTime γr); iframe Hp Hst
     iexists a; iframe Hxa; ipureintro; exact ha
 
-/-- (#90 r11) **`Promote`'s first loop at a reading**: the start of `ε` recorded at it if the share is still fresh
-(`lessorTimeMu_start`), nothing otherwise. -/
-theorem lessorTimeMu_startO (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Nat) (τs : Rat) (ms D : Int)
-    (a : w64 × Nat) (ha : (a.2 : Rat) = τs ∧ sint.Z a.1 = ms) (E : CoPset) (hE : ↑lessorTimeN ⊆ E) :
-    lessorRdInv (GF := GF) γl ∗ xAnchor a ∗ (lessorTimeMuFresh γl M ε ∨ lessorTimeMu γl M dc 1) ⊢
-      |={E}=> lessorTimeMu γl M dc 1 := by
-  iintro ⟨#Hri, #Hxa, (Htm | Htm)⟩
-  · imod (lessorTimeMu_start γl M dc ε τs ms D a ha E hE) $$ [$Hri $Hxa $Htm] with ⟨Htm, -⟩
-    imodintro; iexact Htm
-  · imodintro; iexact Htm
-
 /-- (#90 r11) **`Promote`'s fresh share, no start recorded** (no lease, so no first reading): `le.mu`'s share. -/
 theorem lessorTimeMuFresh_weak (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Nat) :
     lessorTimeMuFresh (GF := GF) γl M ε ⊢ lessorTimeMu γl M dc 1 := by
