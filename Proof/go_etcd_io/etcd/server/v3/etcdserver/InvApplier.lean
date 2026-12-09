@@ -745,13 +745,14 @@ real lessor behind it") And the real lessor behind the interface, with its reade
 `lease.lessorRdPool`): `revokeExpiredLease`'s `Lookup(id)` and `Remaining()`, which borrow a reader slot of
 the lessor's lock and of the lease's with a thread token's level 0. (Lease stage B, #90 ruling 1, ledger 2026-12-08)
 `Promote` takes the apply thread's half of the lessor's epoch (`lessorEpoch l γl ε`) and gives it back at `ε + 1`.
-(Lease stage B step 4, #90 r21, ledger 2026-12-09) And a non-negative extension (`lease.lessor.Promote.spec`'s).
+(Lease stage B step 4, #90 r21, ledger 2026-12-09) And a non-negative extension (`lease.lessor.Promote.spec`'s);
+(#90 r41, ledger 2026-12-09 r41) at most `config.leaseDMax` (`lease.promoteDMax`; `leasePromote`'s `config.leaseD_range`).
 (#90 r36, ledger 2026-12-09 r36) `Demote` lends the apply thread's epoch half when the caller has it (`lessorEpochO`),
 and then that epoch ended (`lease.lessor.Demote.spec`'s `epochEnded`): what `applySnapshot` gives `Recover`. -/
 def lessorOk (lg on : Bool) (l : GoInterface) : IProp GF :=
   iprop(∃ li : GoInterfaceOk, ⌜l = GoInterface.ok li⌝ ∗
     □ (∀ (d : w64) (γl : GName) (ε : Nat),
-      {{ threadTok ∗ lessorEpoch l γl ε ∗ ⌜0 ≤ sint.Z d⌝ }} (App (Val #(methods li.ty go!"Promote" li.v)) (Val #d))
+      {{ threadTok ∗ lessorEpoch l γl ε ∗ ⌜0 ≤ sint.Z d ∧ sint.Z d ≤ config.leaseDMax⌝ }} (App (Val #(methods li.ty go!"Promote" li.v)) (Val #d))
       {{ RET #(); threadTok ∗ lessorEpoch l γl (ε + 1) }}) ∗
     □ (∀ oγ : Option (GName × Nat), {{ lessorEpochO l oγ }} (App (Val #(methods li.ty go!"Demote" li.v)) (Val #()))
       {{ RET #(); lessorEpochO l oγ ∗ ∀ (γl : GName) (ε : Nat), ⌜oγ = some (γl, ε)⌝ -∗ lease.epochEnded γl ε }}) ∗

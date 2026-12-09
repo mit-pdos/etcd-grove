@@ -54,7 +54,8 @@ theorem lease.newLessor.wp_proofAt
   wp_join iprop(∃ ri : _root_.Perennial.time.Duration,
       "expiredLeaseRetryInterval" ∷ expiredLeaseRetryInterval_ptr ↦ ri)
     with [expiredLeaseRetryInterval] as ⟨%ri, expiredLeaseRetryInterval⟩
-  wp_join iprop(∃ rr : w64, "leaseRevokeRate" ∷ leaseRevokeRate_ptr ↦ rr ∗ "%Hrr" ∷ ⌜0 < sint.Z rr⌝)
+  wp_join iprop(∃ rr : w64, "leaseRevokeRate" ∷ leaseRevokeRate_ptr ↦ rr ∗
+      "%Hrr" ∷ ⌜0 < sint.Z rr ∧ 995 ≤ sint.Z rr ∧ sint.Z rr ≤ 1333333333⌝)
     with [leaseRevokeRate] as ⟨%rr, leaseRevokeRate, %Hrr⟩
   · iexists _; iframe; ipureintro; decide
   · iexists _; iframe; ipureintro
@@ -118,7 +119,7 @@ theorem lease.newLessor.wp_proofAt
     · icases Hlg with (%Hn | #Hz)
       · ileft; ipureintro; exact Hn
       · iright; iexact Hz
-    ipureintro; exact ⟨Hrr, Hmtb⟩
+    ipureintro; exact ⟨Hrr.1, Hmtb, Hrr.2⟩
   ihave #Hinv' := Hinv
   iunfold lessorInv at Hinv'
   icases Hinv' with ⟨-, #Hpin, -, -⟩

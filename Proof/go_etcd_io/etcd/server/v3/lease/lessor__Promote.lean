@@ -97,7 +97,7 @@ theorem lease.lessor.Promote.wp_proof
     (hSched : lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG)) :
     lease.lessor.Promote.spec (GF := GF) (hG := hG) := by
   intro lp γl d ε
-  wp_start as ⟨#Hinv, #Hcfg, Htt, Heh, %Hb, %Hrb, %Hd0, #HWp⟩
+  wp_start as ⟨#Hinv, #Hcfg, Htt, Heh, %Hb, %Hrb, %Hd0, %HdM, #HWp⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hinv' := Hinv

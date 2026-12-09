@@ -134,7 +134,7 @@ theorem runner.open.wp_proof
   · rw [mvccfull.rcKB_P, mvccfull.rcKB_γB, mvccfull.rcKB_be]
     iframe #; iframe
     isplitr
-    · ipureintro; simp only; exact Int.le_refl _
+    · ipureintro; simp only; exact Or.inl rfl
     -- (r40) the minimum TTL, the literal's `1`
     isplitr
     · ipureintro; simp only; decide

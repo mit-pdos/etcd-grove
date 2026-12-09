@@ -882,7 +882,7 @@ theorem NewServer.wp_proofGAtA_keeps
     iunfold backend.rbOwn at Hrbo
     iframe Hopen Hwl Hrbo
     isplitr; · iright; iexact Hzlg
-    isplitr; · ipureintro; simp
+    isplitr; · ipureintro; left; simp
     isplitr; · ipureintro; exact Hmtb
     isplitr
     · imodintro; rw [List.map_nil]; iapply BigSepL.bigSepL_nil.2; itrivial
@@ -1292,9 +1292,8 @@ theorem NewServer.wp_proofGAtA_keeps
   ipersist WarningApplyDurationS
   -- (prove-ps2-promote) the bounds `Promote`'s sort needs, from the construction's
   have Hb30 : threadBound GF ≤ 2 ^ 30 - 1 := by omega
-  have Hr62 : receiptBound GF ≤ 2 ^ 62 := Nat.le_trans Hrb (Nat.pow_le_pow_right (by decide) (by decide))
   ihave #Hlok : lessorOk ρ.rd.kv.lg ρ.rd.kv.au (lease.lessorIface lp) $$ []
-  · iapply lessorOk_of_lessorInv h57 h58 h59 Hb30 Hr62 lp γl ρ.rd.kv.lg ρ.rd.kv.au
+  · iapply lessorOk_of_lessorInv h57 h58 h59 Hb30 Hrb lp γl ρ.rd.kv.lg ρ.rd.kv.au
     iframe Hlexp Hlcfg Hlinv Hlspkg HlPool
   -- (lease timing S5 stage B, 2026-12-06) the claim fields' invariant (`srvLeaseClaimInv`): no claim
   -- applied, the lessor not promoted by one; `LeasePromoteExtension` read-only (`bootCfgOk`'s)

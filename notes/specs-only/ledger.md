@@ -30801,3 +30801,24 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
   `LeasePromoteExtension` unset (0): `etcdstart.bootCfgOk_of` takes `cfg.TickMs' = W64 100`, each call site `rfl`.
 - **Decision:** Decided: lease-timing, #84 (coordinator-E 7559695191: both `bootCfgOk` conjuncts; the `ElectionTicks`
   constant tightened to `2^19` here, for the reason above, to be confirmed).
+
+### 2026-12-09 — #90 the swap (r41): `Promote.spec`'s `D`, receipt and revoke-rate premises; `lessorCfg`'s rate range
+
+- **Spec-reached definitions and specs**, before → after:
+  - `lease.lessor.Promote.spec`: pre `⌜receiptBound GF ≤ 2 ^ 62⌝ ∗ ⌜0 ≤ sint.Z d⌝` → `⌜receiptBound GF ≤ 2 ^ 48⌝ ∗
+    ⌜0 ≤ sint.Z d⌝ ∗ ⌜sint.Z d ≤ lease.promoteDMax⌝`.
+  - `lease.lessorCfg lp` gains (last) `⌜995 ≤ sint.Z rr ∧ sint.Z rr ≤ 1333333333⌝` of its `leaseRevokeRate` `rr`.
+  - `lease.NewLessor.spec`/`specAt`, `lease.newLessor.spec`/`specAt`: pre `⌜0 ≤ sint.Z cfg.leaseRevokeRate'⌝` →
+    `⌜sint.Z cfg.leaseRevokeRate' = 0 ∨ (995 ≤ sint.Z cfg.leaseRevokeRate' ∧ sint.Z cfg.leaseRevokeRate' ≤
+    1333333333)⌝` (a zero rate is defaulted to `1000`).
+  - `lessorOk`'s `Promote` triple (`etcdserver/InvApplier.lean`): pre `⌜0 ≤ sint.Z d⌝` → `⌜0 ≤ sint.Z d ∧ sint.Z d ≤
+    config.leaseDMax⌝`; `lessorOk_of_lessorInv`, `lessor_server_contract` take `receiptBound GF ≤ 2 ^ 48` (was `2^62`).
+- **Defect:** `Promote`'s proof over the new time share needs the floor class (`xClass`: `D ≤ promoteDMax`, `2 ≤ rr ≤
+  1333333333`) and the piled refreshes' no-overflow bound (`promote_no_overflow_piled`: fewer than `2^42` leases, from
+  `64·|M| < receiptBound ≤ 2^48`; a target `3·rr/4 ≥ 746`, from `rr ≥ 995`); the spec took none of them (handoff r39/r40).
+- **Evidence:** `leasePromote` passes `config.leaseD x`, `x` the configuration's extension under `srvLeaseClaimInv`'s
+  `leaseExtOk x` (r40), so `config.leaseD_range`; `NewServer.spec` already takes `receiptBound GF ≤ 2 ^ 48` (`Hrb`,
+  until now weakened to `2^62` for `lessorOk_of_lessorInv`); the server and mvccfull configure no revoke rate (the
+  literal's `0`), which `newLessor` defaults to `1000` (`lessor.go`, `if cfg.leaseRevokeRate == 0`). No `Link`, dist
+  `Results` or `TopLevelRobustness` premise changes: every new premise is discharged at its caller.
+- **Decision:** proposed (lease-timing session r41; within r40's decided direction).

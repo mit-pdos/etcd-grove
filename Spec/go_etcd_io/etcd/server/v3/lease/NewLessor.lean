@@ -133,7 +133,8 @@ boot fact; 2026-11-01, E: so the bucket it creates is among the backend's ghost 
 Why it is true of the Go code (`newLessor`, `initAndRecover`, `runLoop`, at the etcd pin):
 * `newLessor` allocates the lessor (its maps, `expiredC` a channel of 16, `stopC`, `doneC`), sets
   the configuration's fields (a zero `leaseRevokeRate` defaulted to 1000: so a positive rate, given
-  a non-negative one, `lessorCfg`; audit B4b, 2026-10-18; and the logger `lg` as given, which the
+  a non-negative one, `lessorCfg`; audit B4b, 2026-10-18; #90 r41, ledger 2026-12-09 r41: the rate zero or in
+  `[995, 1333333333]`, so `lessorCfg`'s in that range, which `Promote`'s floor class and no-overflow bound need; and the logger `lg` as given, which the
   pre asks to be nil or a zap logger, `zapLoggerOk`, and `lessorCfg` keeps: the lessor logs only
   under `le.lg != nil` (`lessor.go:759,797`), and a non-nil zero `&zap.Logger{}` panics in its
   `Debug`; the user's decision of 2026-11-07, sweep B3-2: until then the pre asked only
@@ -279,7 +280,8 @@ abbrev lease.NewLessor.spec : Prop :=
   (∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       (⌜lg = null⌝ ∨ zapLoggerOk lg) ∗
-      ⌜0 ≤ sint.Z cfg.leaseRevokeRate'⌝ ∗
+      ⌜sint.Z cfg.leaseRevokeRate' = 0 ∨
+        (995 ≤ sint.Z cfg.leaseRevokeRate' ∧ sint.Z cfg.leaseRevokeRate' ≤ 1333333333)⌝ ∗
       ⌜0 ≤ sint.Z cfg.MinLeaseTTL' ∧ sint.Z cfg.MinLeaseTTL' ≤ 946080000⌝ ∗ lease.clusterOk cl ∗
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ ownToks d.γB.wb 2 ∗
       backend.rbPart d.γB S r ∗ □ ([∗list] id ∈ recs.map (·.1), GA id) ∗
@@ -323,7 +325,8 @@ abbrev lease.NewLessor.specAt : Prop :=
   (∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       (⌜lg = null⌝ ∨ zapLoggerOk lg) ∗
-      ⌜0 ≤ sint.Z cfg.leaseRevokeRate'⌝ ∗
+      ⌜sint.Z cfg.leaseRevokeRate' = 0 ∨
+        (995 ≤ sint.Z cfg.leaseRevokeRate' ∧ sint.Z cfg.leaseRevokeRate' ≤ 1333333333)⌝ ∗
       ⌜0 ≤ sint.Z cfg.MinLeaseTTL' ∧ sint.Z cfg.MinLeaseTTL' ≤ 946080000⌝ ∗ lease.clusterOk cl ∗
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ ownToks d.γB.wb 2 ∗
       backend.rbPart d.γB S r ∗ □ ([∗list] id ∈ recs.map (·.1), GA id) ∗

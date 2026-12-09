@@ -2306,7 +2306,10 @@ def lessorCfg (lp : Loc) : IProp GF :=
     lF go!"leaseRevokeRate" lp ↦□ rr ∗ ⌜0 < sint.Z rr⌝ ∗
     -- (r40, 2026-12-09, coordinator-E #84 7559695191) the minimum TTL in `[0, MaxLeaseTTL]` (`NewLessor.spec`'s
     -- premise; the server's from `bootCfgOk`'s raft clock): `Promote`'s floor class (`xClass`)
-    ⌜0 ≤ sint.Z mt ∧ sint.Z mt ≤ 946080000⌝)
+    ⌜0 ≤ sint.Z mt ∧ sint.Z mt ≤ 946080000⌝ ∗
+    -- (r41, ledger 2026-12-09 r41) the revoke rate in `[995, 1333333333]` (the default `1000`): `Promote`'s floor class
+    -- (`xClass`) and its piled refreshes' no-overflow bound (a target `3·rr/4 ≥ 746`)
+    ⌜995 ≤ sint.Z rr ∧ sint.Z rr ≤ 1333333333⌝)
 
 set_option synthInstance.maxHeartbeats 200000 in
 set_option synthInstance.maxSize 1024 in

@@ -5,6 +5,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
+public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTime
 
 @[expose] public section
 
@@ -60,12 +61,16 @@ every id (`∀ id`), as the server's `Wp` is trivial (`srvWPins`); §2.1's live-
 [∗list] id ∈ L, □ Wp γl id n`) replaces it when the server's `Wp` gets content.
 (Lease stage B step 4, #90 r21, ledger 2026-12-09) The extension is not negative (`0 ≤ d`; the server passes
 `LeasePromoteExtensionOrDefault()`, positive): each refresh's new expiry is then never the zero `Time`
-(`Lease.refresh.spec`'s r20 post), which the primacy conjunct of the lessor's time share needs at the epoch's end. -/
+(`Lease.refresh.spec`'s r20 post), which the primacy conjunct of the lessor's time share needs at the epoch's end.
+(#90 r41, ledger 2026-12-09 r41) And at most `promoteDMax` (the server's `config.leaseD_range` under `leaseExtOk`),
+with `receiptBound GF ≤ 2 ^ 48` (the server's; until then `2 ^ 62`), and (through `lessorCfg`) a revoke rate in
+`[995, 1333333333]`: the floor class (`xClass`) and the piled refreshes' no-overflow bound
+(`promote_no_overflow_piled`: fewer than `2^42` leases, a target of at least 746). -/
 abbrev lease.lessor.Promote.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (d : _root_.Perennial.time.Duration) (ε : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
       lessorCfg lp ∗ levelTok lessorLvl ∗ epochHalf γl ε ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
-      ⌜receiptBound GF ≤ 2 ^ 62⌝ ∗ ⌜0 ≤ sint.Z d⌝ ∗ □ (∀ id : w64, lessorWp γl id (ε + 1)) }}
+      ⌜receiptBound GF ≤ 2 ^ 48⌝ ∗ ⌜0 ≤ sint.Z d⌝ ∗ ⌜sint.Z d ≤ promoteDMax⌝ ∗ □ (∀ id : w64, lessorWp γl id (ε + 1)) }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Promote")) (Val #d))
   {{ RET #(); levelTok lessorLvl ∗ epochHalf γl (ε + 1) }}
 

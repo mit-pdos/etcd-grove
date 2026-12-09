@@ -882,7 +882,7 @@ theorem lessor_txn_contract (lp : Loc) (γl : GName) :
 lease-grant plan's D1) meets `lessorOk`: `ExpiredLeasesC` proved,
 `Demote` proved (prove-ps2-lease, 2026-11-21), `Promote` proved (prove-ps2-promote, 2026-11-21),
 under the bounds its sort needs. -/
-theorem lessor_server_contract [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hb : threadBound GF ≤ 2 ^ 30 - 1) (hr : receiptBound GF ≤ 2 ^ 62)
+theorem lessor_server_contract [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hb : threadBound GF ≤ 2 ^ 30 - 1) (hr : receiptBound GF ≤ 2 ^ 48)
     (lp : Loc) (γl : GName) (lg on : Bool) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lease.lessorInv lp γl ∗
       lease.lessorCfg lp ∗ lease.lessorExpiredC lp (srvGrantGuard lg on) ∗ lease.lessorRdPool γl ⊢

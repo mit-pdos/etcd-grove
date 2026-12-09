@@ -43,7 +43,7 @@ theorem EtcdServer.leasePromote.wp_proof
   · iPkgInit
   ihave #Hci' := Hci
   iunfold srvLeaseClaimInv at Hci'
-  icases Hci' with ⟨-, #Hmu, %x, #Hx, -⟩
+  icases Hci' with ⟨-, #Hmu, %x, #Hx, %Hxok⟩
   iunfold lessorOk at Hlok
   icases Hlok with ⟨%li, %Hli, #HPromote, -, -⟩
   subst Hli
@@ -55,7 +55,7 @@ theorem EtcdServer.leasePromote.wp_proof
   (try wp_auto)
   ihave #HP := HPromote $$ %(config.leaseD x) %γl %ε
   wp_apply HP $$ [$Htk $Hep] as ⟨Htk, Hep⟩
-  · ipureintro; exact Int.le_of_lt (config.leaseD_pos x)
+  · ipureintro; exact config.leaseD_range x Hxok
   (try wp_auto)
   wp_apply (srvClaimMine_wp_store s γcl index) $$ []
   · iframe #

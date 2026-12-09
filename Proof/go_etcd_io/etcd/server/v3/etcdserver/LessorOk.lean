@@ -97,7 +97,7 @@ theorem lessorOk_of_lessorInv
     (hPromote : lease.lessor.Promote.spec (GF := GF) (hG := hG))
     (hDemote : lease.lessor.Demote.spec (GF := GF) (hG := hG))
     (hExp : lease.lessor.ExpiredLeasesC.spec (GF := GF) (hG := hG))
-    (hb : threadBound GF ≤ 2 ^ 30 - 1) (hr : receiptBound GF ≤ 2 ^ 62)
+    (hb : threadBound GF ≤ 2 ^ 30 - 1) (hr : receiptBound GF ≤ 2 ^ 48)
     (lp : Loc) (γl : GName) (lg on : Bool) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       lease.lessorInv lp γl ∗ lease.lessorCfg lp ∗ lease.lessorExpiredC lp (srvGrantGuard lg on) ∗
@@ -120,7 +120,7 @@ theorem lessorOk_of_lessorInv
     icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨H0, Htt⟩
     ihave #HWp := srvWPins_wp γe (ε + 1) $$ Hpins
     iapply (hPromote lp' γe d ε) $$ [H0 Heh]
-    · iframe #; iframe H0 Heh; ipureintro; exact ⟨hb, hr, Hd0⟩
+    · iframe #; iframe H0 Heh; ipureintro; exact ⟨hb, hr, Hd0.1, Hd0.2⟩
     inext
     iintro ⟨H0, Heh⟩
     iapply HΦ
