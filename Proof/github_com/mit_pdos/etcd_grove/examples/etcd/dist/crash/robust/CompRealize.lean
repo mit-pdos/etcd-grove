@@ -250,13 +250,27 @@ theorem compX_unborn_snapsB (C : MemberCl) (id : w64) (c0 : Perennial.EtcdGrove.
   ileft; iexact Hd
 
 /-- **The generation's pending mark at a not-born phase** ((P)): at `.pending` (the first `Save` written in this
-generation) the persistent `walPendG γpn`; before it the exclusive `walNoPendG γpn` (`walFresh_pend` spends it). -/
+generation) the persistent `walPendG γpn`; before it the exclusive `walNoPendG γpn` (`walFresh_pend` spends it), as
+two halves (W1, coordinator-approved 2026-12-09): the store keeps one, and the other is the store's or lent to the data
+store's removal window (`walPendLent`; DataRep's `.first` arm holds it from `removeBackendDurably`'s unlink to its
+return). -/
 def compPendK (γpn : GName) : WalFresh → IProp GF
   | .pending _ => Perennial.EtcdGrove.Robust.walPendG γpn
-  | _ => Perennial.EtcdGrove.Robust.walNoPendG γpn
+  | _ => iprop(Perennial.EtcdGrove.Robust.walNoPendH γpn ∗
+      (Perennial.EtcdGrove.Robust.walNoPendH γpn ∨ Perennial.EtcdGrove.Robust.walPendLent γpn))
 
 instance compPendK_timeless (γpn : GName) (k : WalFresh) : Timeless (compPendK (GF := GF) γpn k) := by
   cases k <;> unfold compPendK <;> infer_instance
+
+/-- **The not-written mark as the store's pending mark at a not-pending phase**, both halves the store's. -/
+theorem compPendK_noPend (γpn : GName) (k : WalFresh) (hk : ∀ md, k ≠ .pending md) :
+    Perennial.EtcdGrove.Robust.walNoPendG (GF := GF) γpn ⊢ compPendK γpn k := by
+  iintro H
+  icases Perennial.EtcdGrove.Robust.walNoPendG_halves γpn $$ H with ⟨H1, H2⟩
+  cases k with
+  | pending md => exact absurd rfl (hk md)
+  | none => unfold compPendK; iframe H1; ileft; iexact H2
+  | unsaved md => unfold compPendK; iframe H1; ileft; iexact H2
 
 /-- **The store's lifecycle half, not born** (this generation's): the member's lifecycle half at the store's phase
 `w.fresh?`, the generation's not-born mark `walUnbornG γbn` (exclusive; the birth spends it, `walFresh_birth`) and its
@@ -405,16 +419,16 @@ theorem compWalLifeU_pend (γwf γbn γpn : GName) (w : WalAbs) :
   | pending md => ipureintro; exact ⟨md, hk⟩
   | none =>
     iexfalso
-    iapply Perennial.EtcdGrove.Robust.walPendG_noPend γpn
-    isplitr
-    · iexact Hp
-    · iExactEq Hk; rfl
+    unfold compPendK
+    icases Hk with ⟨Hk, -⟩
+    iapply Perennial.EtcdGrove.Robust.walPendG_noPendH γpn
+    iframe Hp Hk
   | unsaved md =>
     iexfalso
-    iapply Perennial.EtcdGrove.Robust.walPendG_noPend γpn
-    isplitr
-    · iexact Hp
-    · iExactEq Hk; rfl
+    unfold compPendK
+    icases Hk with ⟨Hk, -⟩
+    iapply Perennial.EtcdGrove.Robust.walPendG_noPendH γpn
+    iframe Hp Hk
 
 /-- **(P) The crash reads the generation's mark off the store's lifecycle half**: at a pending or born phase, the
 half gives `walBornG γbn ∨ walPendG γpn` (persistent), and is kept. -/

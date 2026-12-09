@@ -110,9 +110,7 @@ theorem compWalStore_first (a : WalA GF) (γwf : GName) (E : CoPset) (w : WalAbs
     iexists k
     isplitr; · ipureintro; exact hk
     iframe Hf Hbn
-    cases k with
-    | pending md => exact absurd rfl (hnp md)
-    | _ => unfold compPendK; iexact Hpn
+    iapply compPendK_noPend γpn k hnp $$ Hpn
   imodintro
   iexists γbn, γpn, γtw, γw, γk, γhw
   iframe Hs Htw Hrw
