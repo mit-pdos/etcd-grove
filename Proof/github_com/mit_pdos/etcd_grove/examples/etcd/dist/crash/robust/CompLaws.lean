@@ -101,17 +101,6 @@ abbrev dataBirthCrash.law (P : CompP etcdDistGF) : Prop :=
       (∃ j : w64, dataBornCertsAt c.γd c.γix j) -∗ ⌜d'.db = some D⌝ ={⊤ \ ↑memberRobustN}=∗
       dataIdle L' c P.cl true d' ∗ dataCarry L' c P.cl true d' ∗ dataBorn c.γf)
 
-/-- **The crash's later credits** (PLACEHOLDER, FALSE AS STATED: credits are not created; no theorem proves it, and
-`I_comp_laws` passes `sorry` for it). The member's crash spends `1 + k` credits (`dataBody_crash`'s three, opening
-`memberInvR`, `rnDurK_crash.law`'s one) where the facade's crash law gives `£ 1`. It stands for F10 (coordinator-approved
-2026-12-09): the facade's `crash.law` pre at `£ (1 + k)`, deposited by theorem A′'s proof in the generation slot's
-booted arm from the deployment literal's pure steps; once F10 lands, this hypothesis is replaced by the law's own
-credits. -/
-abbrev compCrashCredits.law (k : Nat) : Prop :=
-  ∀ (L : GooseLocalGS etcdDistGF),
-    letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
-    (⊢ (£ 1 : IProp etcdDistGF) ={⊤}=∗ (£ (1 + k) : IProp etcdDistGF))
-
 /-- **(1) first** (`sorry`): the start's share and the machine's file start give the components at rest at
 `.fresh` (no WAL, no data directory: `walRepC`'s `none`, `dataIdleFresh`'s `member`-less arm), the lifecycles
 allocated at `(.none, .absent)`, the first start's non-area rows and `slotProto .fresh`. -/
@@ -165,13 +154,13 @@ theorem I_comp_boot (Wc : WalA etcdDistGF → GName → GName → GName → WalA
 member invariant's crash (its not-born arm's halves, or the birth's persistent exports), raft's (the run's keep slot,
 `compSrvCrash.law`: `rnDurK_crash.law` with `WalBornCrash` for a born member, `nodeCrash` otherwise), at the abstract
 state the components' outcomes give (`absOf`). Over the named laws `compSrvCrash.law`, `compKBRows.law` (the data rows of
-an image), `rnDurK_crash.law`, `dataBirthCrash.law` (a birth by the crash) and `compCrashCredits.law 4` (F10's
-placeholder). -/
+an image), `rnDurK_crash.law` and `dataBirthCrash.law` (a birth by the crash); its credits are the law's
+`£ crashCredits` (F10). -/
 theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
     (hS : compSrvCrash.law (memberClD c d boot) (memberIdD d i) P)
     (hKB : compKBRows.law (memberClD c d boot) (memberIdD d i) P)
     (hR : ∀ L : GooseLocalGS etcdDistGF, rnDurK_crash.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
-    (hDB : dataBirthCrash.law P) (hcr : compCrashCredits.law 4) :
+    (hDB : dataBirthCrash.law P) :
     MemberDiskI.crash.law (I_compD c d boot i P) etcdCQ := by
   sorry
 
@@ -247,9 +236,7 @@ theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → WalA
     MemberDiskI.Laws (I_compD c d boot i P) c d boot i where
   first := I_comp_first c d boot i P
   boot := I_comp_boot Wc Dc c d boot i P hW hD hM
-  -- `compCrashCredits.law 4` is false as stated (F10's placeholder, `CompLaws.lean`): the one `sorry` passed for it,
-  -- until F10's facade change gives the crash law its credits
-  crash := I_comp_crash c d boot i P hS hKB hR hDB sorry
+  crash := I_comp_crash c d boot i P hS hKB hR hDB
   restCrash := I_comp_restCrash c d boot i P
   newServer := I_comp_newServer Wc Dc c d boot i P hNS
 

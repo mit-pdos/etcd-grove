@@ -430,10 +430,8 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
     `Save`'s write, its sync) move it in the same store update.
   - **`compX.unborn`** gains the fresh snapshot map (`ghostMapAuth γd 1 ∅` at `C.γ.snapLoc id`), so `memberInvR`'s
     not-born arm holds it. A crash of a member not born gives `slotProtoF`'s map back from there.
-  - **Credits.** The crash spends `1 + 4`: `dataBody_crash` 3, opening `memberInvR` 1, `rnDurK_crash.law` 1, against
-    the facade's `£ 1`. F10 (coordinator-approved, the lead's) sets the facade's `crash.law` pre at `£ 5`. Until it
-    lands, `compCrashCredits.law 4` stands in for it: a hypothesis, FALSE AS STATED, which `I_comp_laws` passes as `sorry`
-    at its one spot.
+  - **Credits.** The crash spends 5 (`dataBody_crash` 3, opening `memberInvR` 1, `rnDurK_crash.law` 1): the facade's
+    `crash.law` pre gives `£ crashCredits` (F10).
   - **A birth by the crash.** A pending birth can crash into a birth: Go writes the first `Save`, does not sync it,
     crashes, and the restart reads WAL and backend as an image. Then the data crashes fresh while the WAL is born.
     `compDiskI` is unchanged. Instead the data side converts, under `dataBirthCrash.law` (n2os's to discharge): a
@@ -442,7 +440,7 @@ Today's lemmas that become component internals (below the facade, behind (2)-(5)
     - A durably empty backend is reachable after the first `Save`: the meta bucket's commit is batched. n2os's option
       (A) is a `placed` stage of `DbFresh`.
   - **`I_comp_crash`'s hypotheses** (and `I_comp_laws`'): `compSrvCrash.law`, `compKBRows.law`, `rnDurK_crash.law`,
-    `dataBirthCrash.law`, and `compCrashCredits.law 4` (that last one only in `I_comp_crash`).
+    `dataBirthCrash.law`.
 - **P-C2 rev. 2 (proving-2's CompRN alignment, coordinator-approved; applied with the crash additions by n4).**
   - `CompRN` (now with `γs`) moved to `CompRealize.lean`.
   - `CompP.dirC` takes `n : CompRN`, and `compKeep`/`compCode`/`compKeepX`/`compCodeX` bind `n`.
