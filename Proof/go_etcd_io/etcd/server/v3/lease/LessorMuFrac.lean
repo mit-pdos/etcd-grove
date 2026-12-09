@@ -191,23 +191,22 @@ instance leaseMeta_fractional (γl : GName) (id : w64) (l : Loc) :
   fractional q1 q2 := by
     unfold leaseMeta
     refine ⟨?_, ?_⟩
-    · iintro ⟨#Hid, #Ht, #Hc, ⟨%r, Hr⟩, ⟨%e, %oa, He, #Ha, Hx⟩, #Hg⟩
-      icases (pt_frac _ r q1 q2).1 $$ Hr with ⟨Hr1, Hr2⟩
+    · iintro ⟨#Hid, #Ht, #Hc, Hr, ⟨%e, %oa, He, #Ha, Hx⟩, #Hg⟩
+      icases (pt_frac _ (W64 0) q1 q2).1 $$ Hr with ⟨Hr1, Hr2⟩
       icases (pt_frac_half _ e q1 q2).1 $$ He with ⟨He1, He2⟩
       icases ((xexpFrag_fractional γl id (xv e)).fractional q1 q2).1 $$ Hx with ⟨Hx1, Hx2⟩
       isplitl [Hr1 He1 Hx1]
-      · iframe Hid Ht Hc Hg; isplitl [Hr1]; · iexists r; iexact Hr1
+      · iframe Hid Ht Hc Hg; isplitl [Hr1]; · iexact Hr1
         iexists e, oa; iframe He1 Ha Hx1
-      · iframe Hid Ht Hc Hg; isplitl [Hr2]; · iexists r; iexact Hr2
+      · iframe Hid Ht Hc Hg; isplitl [Hr2]; · iexact Hr2
         iexists e, oa; iframe He2 Ha Hx2
-    · iintro ⟨⟨#Hid, #Ht, #Hc, ⟨%r1, Hr1⟩, ⟨%e1, %oa1, He1, #Ha1, Hx1⟩, #Hg⟩,
-        ⟨-, -, -, ⟨%r2, Hr2⟩, ⟨%e2, %oa2, He2, -, Hx2⟩, -⟩⟩
-      icombine Hr1 Hr2 gives %Hr
+    · iintro ⟨⟨#Hid, #Ht, #Hc, Hr1, ⟨%e1, %oa1, He1, #Ha1, Hx1⟩, #Hg⟩,
+        ⟨-, -, -, Hr2, ⟨%e2, %oa2, He2, -, Hx2⟩, -⟩⟩
       icombine He1 He2 gives %He
-      subst Hr He
+      subst He
       iframe Hid Ht Hc Hg
       isplitl [Hr1 Hr2]
-      · iexists r1; iapply (pt_frac _ r1 q1 q2).2; iframe
+      · iapply (pt_frac _ (W64 0) q1 q2).2; iframe
       iexists e1, oa1; iframe Ha1
       isplitl [He1 He2]
       · iapply (pt_frac_half _ e1 q1 q2).2; iframe

@@ -984,7 +984,7 @@ theorem NewServer.wp_proofRG
   have HbkR : bkRestAtNAL (appliedTableM ρ.rd A) ρ.rd.kv.c0 ρ.rd.raft.raft.boot (ρ.rd.raft.pre ++ A) D := by
     rw [appliedTableM_true, HρRaft]; simp only [List.nil_append]
     rw [restartNames_bkRestAtNAL HrN]; exact Himg.2.2.1
-  obtain ⟨recs, hrecs, hperm, -, hge⟩ :=
+  obtain ⟨recs, hrecs, hperm, hrem0, hge⟩ :=
     imageLeasesAtT_recs (appliedTableM_nodup ρ.rd A) (imageLeasesAtT_of_NAL d HbkR)
   have hreq := tableReq_le_recs (appliedTableM ρ.rd A) recs (appliedTableM_nodup ρ.rd A) hperm hge
   imod restart_noGrant ρ.rd A (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hng
@@ -997,7 +997,7 @@ theorem NewServer.wp_proofRG
       (srvGrantGuard ρ.rd.kv.lg ρ.rd.kv.au) (fun _ => True) (backend.rbData d.P D) (decide (m = .mono))
       recs (tableReq (appliedTableM ρ.rd A)) (appliedTableM ρ.rd A).ids γl
       (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) trivial HlP hrecs hreq
-      hperm.symm)
+      hperm.symm hrem0)
     $$ [Hopen Hwl Hrbo Hlslot]
     as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, -, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv,
       Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, -, #Hlpins⟩

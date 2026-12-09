@@ -2024,11 +2024,13 @@ its expiry): its `ID` and `ttl`
 (read-only once granted), its `revokec` (read-only), its `remainingTTL` and the lessor's half
 of `expiry`; its `expiryMu` guards the other half; (prove-ps2-renew, 2026-11-21) `revokec` a
 close-once channel (`revokeRecv`). (#90 r31, the swap) Its expiry is `forever` (the zero `Time`, what
-`initAndRecover` writes): the lessor's time share records it at `forever`, which needs no history. -/
+`initAndRecover` writes): the lessor's time share records it at `forever`, which needs no history. (#90 r35, H4)
+Its `remainingTTL` is `0`: `Grant` writes `0`, `Checkpoint` (the only other writer) only `0` (its premise; no
+deployment checkpoints), `Recover` and `NewLessor` the records', each `0` (their premise). -/
 def leaseMeta0 (id : w64) (l : Loc) (q : Qp) : IProp GF :=
   iprop(lsF go!"ID" l ↦□ id ∗ (∃ t : w64, lsF go!"ttl" l ↦□ t) ∗
     (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c) ∗
-    (∃ r : w64, lsF go!"remainingTTL" l ↦{DFrac.own q} r) ∗
+    lsF go!"remainingTTL" l ↦{DFrac.own q} (W64 0) ∗
     (∃ oa : Option Clock.ClockAnchor,
       lsF go!"expiry" l ↦{DFrac.own q.half} (zero_val _root_.Perennial.time.Time) ∗ leaseAnchor oa) ∗
     sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l))
@@ -2039,7 +2041,7 @@ of it (`xexpFrag`, the expiry map's element whose authority `lessorTimeMu` holds
 def leaseMeta (γl : GName) (id : w64) (l : Loc) (q : Qp) : IProp GF :=
   iprop(lsF go!"ID" l ↦□ id ∗ (∃ t : w64, lsF go!"ttl" l ↦□ t) ∗
     (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c) ∗
-    (∃ r : w64, lsF go!"remainingTTL" l ↦{DFrac.own q} r) ∗
+    lsF go!"remainingTTL" l ↦{DFrac.own q} (W64 0) ∗
     (∃ (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor),
       lsF go!"expiry" l ↦{DFrac.own q.half} e ∗ leaseAnchor oa ∗ xexpFrag γl id q (xv e)) ∗
     sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l))
@@ -2050,7 +2052,7 @@ def leaseMetaAt (id : w64) (l : Loc) (q : Qp) (e : _root_.Perennial.time.Time)
     (oa : Option Clock.ClockAnchor) : IProp GF :=
   iprop(lsF go!"ID" l ↦□ id ∗ (∃ t : w64, lsF go!"ttl" l ↦□ t) ∗
     (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c) ∗
-    (∃ r : w64, lsF go!"remainingTTL" l ↦{DFrac.own q} r) ∗
+    lsF go!"remainingTTL" l ↦{DFrac.own q} (W64 0) ∗
     (lsF go!"expiry" l ↦{DFrac.own q.half} e ∗ leaseAnchor oa) ∗
     sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l))
 

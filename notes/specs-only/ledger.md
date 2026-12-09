@@ -30650,7 +30650,7 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
   - **Callers:** none gains a premise here; `Promote`'s premise is its own entry (with `Promote`'s swap).
   - **Decision:** taken (coordinator, r33's decision on r32 (4): the bound in the tie over `T`, not in `leaseMeta`).
 
-## 2026-12-09 — #90 the swap (r34): H4, a live lease's `remainingTTL` is `0` (planned; NOT applied yet)
+## 2026-12-09 — #90 the swap (r34): H4, a live lease's `remainingTTL` is `0` (applied r35, below)
 
 - **Definition (spec-reached through `lessorInv`):** `leaseMeta0`, `leaseMeta`, `leaseMetaAt` (`InvLessor.lean`) hold
   `remainingTTL ↦{q} W64 0` in place of `∃ r, remainingTTL ↦{q} r` (§1.2 [H4], planned since r2).
@@ -30682,3 +30682,16 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
   (`0 < 0` false), `Recover`/`initAndRecover` write the record's.
 - **Callers:** none gains a premise of its proved spec beyond the applier's (`LeaseCheckpoint`, discharged as above).
 - **Decision:** taken (coordinator, r33: H4 needed, ledger first).
+- **Applied (r35, 2026-12-09)**, as planned, with these differences from the list above:
+  - the recovered records' premise `∀ x ∈ recs, x.2.2 = W64 0` is on `Recover.spec`, `NewLessor.spec`/`specAt` and
+    `newLessor.spec`/`specAt` (the last premise of each), not on `initAndRecover.spec`: `initAndRecover`'s post gives
+    each `recLease` at the record's `x.2.2` and needs nothing; the lessor's state is made from it in `recover_one`
+    (`Recover`) and `recover_locks` (`newLessor`), which take it;
+  - `applierV3backend.LeaseCheckpoint.spec` and `apply.reqFacts`'s case carry it in the same pure conjunct as
+    `cms.length ≤ 1` (`⌜cms.length ≤ 1 ∧ ∀ cm ∈ cms, cm.remainingTTL = W64 0⌝`), so no pattern changes;
+  - `Checkpoint.spec`'s `⌜rem = W64 0⌝` is the last conjunct of its pre; `isApplyLessor`'s `Checkpoint` clause the same;
+  - the server: `applySnapshot_walk` takes `hrem` (from `imageLeasesAtT_recs`, `[]` at the empty walk), `NewServer`
+    (`recs = []`), `NewServerR` (`imageLeasesAtT_recs`); mvccfull's `leaseRecsOk` gains `x.2.2 = W64 0` in its third
+    conjunct (`3600 ≤ … ∧ x.2.2 = 0`), `runner.open`/`runner.restore` pass `(hrecs3 x hx).2`;
+  - lease-internal (defs, not spec-reached): `leaseMetaE` at `W64 0`; `leaseMetaF_init` states its `Rm` is `0`
+    (`⌜∀ id, Rm id = W64 0⌝`), `leaseMetaF_drop`/`leaseMetaF_E`/`leaseMetaF_forever` take `r = W64 0`.

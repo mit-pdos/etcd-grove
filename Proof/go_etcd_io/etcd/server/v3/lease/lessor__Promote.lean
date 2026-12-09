@@ -153,7 +153,7 @@ theorem lease.lessor.Promote.wp_proof
     ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
     · iPkgInit
     ihave ⟨%s0, %mono0, #Hs0, #Hlb0, -⟩ := _root_.Perennial.time.isPkgInit_startNano $$ Htime
-    icases (lease.leaseMetaF_init (GF := GF) γl M) $$ Hmeta with ⟨%Rm, %Tw, Hmeta⟩
+    icases (lease.leaseMetaF_init (GF := GF) γl M) $$ Hmeta with ⟨%Rm, %Tw, %HRm, Hmeta⟩
     -- (#90 r24) the persistent receipt counts the first loop's steps, 64 per lease
     imod (preceipt_zero (GF := GF)) with #Hk0
     wp_func_lits
@@ -325,7 +325,7 @@ theorem lease.lessor.Promote.wp_proof
       (Ψ := fun i x => iprop(∃ e, ⌜lease.firstFact s0 (sint.Z d) (Rm i) (Tw i) (sint.Z mT) e⌝ ∗
         lsF go!"expiry" x ↦{DFrac.own (1 : Qp).half} e ∗ lease.leaseMetaE (GF := GF) γl i x e))
       (fun {i x} hi => (lease.leaseMetaF_mono γl i x _ _ (fun e h => h (Hmem i x hi))).trans
-        (lease.leaseMetaF_E γl i x _ _ _)) $$ Hmeta
+        (lease.leaseMetaF_E γl i x _ _ _ (HRm i))) $$ Hmeta
     -- (#90 r18) the epoch started, unless the map is empty
     ihave Htm : iprop(lessorTimeMu (GF := GF) γl M chan.nil 1 ∗
         (⌜GMap.size M = 0⌝ ∨ promoteStarted γl (ε + 1) (sint.Z d) mT)) $$ [Htm]
@@ -576,11 +576,11 @@ theorem lease.lessor.Promote.wp_proof
       wp_apply hADS as %da %Hda
       (try wp_auto)
       iunfold leaseMeta at Hml
-      icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -, Hxe⟩, #HexG⟩
+      icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, Hrem, ⟨%e, %oa0, Hexp, -, Hxe⟩, #HexG⟩
       icases Hh with ⟨%h2, %hx2, Hh, Hhq⟩
       -- (#90 r17) read at or after the window's reading
       imod (preceipt_zero (GF := GF)) with #Hz0
-      wp_apply (hRefresh a.1 _ r t (DFrac.own 1) DFrac.discard e mτ' (fun _ _ => iprop(True)) 0) $$
+      wp_apply (hRefresh a.1 _ (W64 0) t (DFrac.own 1) DFrac.discard e mτ' (fun _ _ => iprop(True)) 0) $$
         [$Hpkg $Hz0 $Hrem $Httl $Hexp $HexG $Hmτ'] as ⟨-, Hrem, -, %e', %ra, Hexp, #Hra, -, %Hr0a, -, %Hs3a, -⟩
       · iapply Clock.readAU_true
       ihave ⟨#Hmra, -, -⟩ := leaseAnchor_some_elim (GF := GF) ra $$ Hra
@@ -591,7 +591,7 @@ theorem lease.lessor.Promote.wp_proof
       have _Hfloor : xS3 → e'.hasMono = true → lease.promoteSortC ls s0 E (sint.Z mT) → 2 ≤ sint.Z rr →
           sint.Z rr ≤ 1333333333 →
           floorOk (sa.2 : Rat) (sint.Z d) (promoteEntry (ε + 1) (ra.mono, ra.τ) (sint.Z e'.ext' + sint.Z ra.s)
-            (sint.Z (if 0 < sint.Z r then r else t))) := by
+            (sint.Z (if 0 < sint.Z (W64 0) then (W64 0) else t))) := by
         intro hS hmono hC hr1 hr2
         obtain ⟨hm, hns⟩ := Hs3a (hS _) hmono
         rw [Hda, sint_W64_addDurationSatZ] at hm hns
@@ -607,7 +607,7 @@ theorem lease.lessor.Promote.wp_proof
       wp_apply (hReg np «$r0_ptr» _ (W64 0) Mn 0) $$ [$Hpkg $Hz0 $Hnot id time index] as ⟨-, Hnot⟩
       · ileft; iunfold lwtAt; iframe; iframe #
       (try wp_auto)
-      wp_apply (hSched lp a.1 func.nil h2 hx2 a.2 r t (DFrac.own 1) (DFrac.own 1) DFrac.discard) $$
+      wp_apply (hSched lp a.1 func.nil h2 hx2 a.2 (W64 0) t (DFrac.own 1) (DFrac.own 1) DFrac.discard) $$
         [$Hpkg $Hcfg $Hcp $Hh $Hhq $HID $Hrem $Httl] as ⟨Hcp, Hh, Hrem, -⟩
       (try wp_auto)
       ihave Hml : leaseMeta (GF := GF) γl a.2 a.1 1 $$ [Hrem Hexp Hxe]
@@ -616,7 +616,7 @@ theorem lease.lessor.Promote.wp_proof
         isplitr
         · iexists t; iexact Httl
         isplitl [Hrem]
-        · iexists r; iexact Hrem
+        · iexact Hrem
         iexists e', (some ra); iframe Hexp Hxe; iexact Hra
       ihave HmP := Hw $$ Hml
       wp_for_post

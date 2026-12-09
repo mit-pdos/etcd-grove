@@ -744,7 +744,7 @@ while the halves are lent, `leaseMeta_lendE`; the record `xexpFrag` stays at `e`
 def lease.leaseMetaE (γl : GName) (id : w64) (l : Loc) (e : _root_.Perennial.time.Time) : IProp GF :=
   iprop(lsF go!"ID" l ↦□ id ∗ (∃ t : w64, lsF go!"ttl" l ↦□ t) ∗
     (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c) ∗
-    (∃ r : w64, lsF go!"remainingTTL" l ↦{DFrac.own 1} r) ∗
+    lsF go!"remainingTTL" l ↦{DFrac.own 1} (W64 0) ∗
     (∃ oa : Option Clock.ClockAnchor, leaseAnchor oa ∗ xexpFrag γl id 1 (xv e)) ∗
     sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l))
 
@@ -1043,27 +1043,28 @@ theorem lease.firstFact_refresh {s : w64} {D : Int} {r t : w64} {m : w64} {e : _
   obtain ⟨-, hk1, hk2⟩ := inclass_key (hpos hS) hm hD0 hD1 ht0 ht1 hk
   exact ⟨hmono, by omega, by omega⟩
 
-/-- `leaseMeta` at its words, with no fact. -/
+/-- `leaseMeta` at its words (its remaining TTL `0`, #90 r35 H4), with no fact. -/
 theorem lease.leaseMeta_toF (γl : GName) (id : w64) (l : Loc) :
-    leaseMeta (GF := GF) γl id l 1 ⊢ ∃ rt : w64 × w64, lease.leaseMetaF γl id l rt.1 rt.2 (fun _ => True) := by
+    leaseMeta (GF := GF) γl id l 1 ⊢ ∃ t : w64, lease.leaseMetaF γl id l (W64 0) t (fun _ => True) := by
   unfold leaseMeta lease.leaseMetaF
-  iintro ⟨#H1, ⟨%t, #Ht⟩, #H3, ⟨%r, Hr⟩, ⟨%e, %oa, He, #Ha, Hx⟩, #H6⟩
-  iexists (r, t)
+  iintro ⟨#H1, ⟨%t, #Ht⟩, #H3, Hr, ⟨%e, %oa, He, #Ha, Hx⟩, #H6⟩
+  iexists t
   iframe H1 Ht H3 Hr H6
   iexists e, oa
   iframe He Ha Hx
 
-/-- `leaseMetaF` forgets its words and fact. -/
+/-- `leaseMetaF` forgets its words and fact (at the remaining TTL `0`, #90 r35 H4). -/
 theorem lease.leaseMetaF_drop (γl : GName) (id : w64) (l : Loc) (r t : w64)
-    (P : _root_.Perennial.time.Time → Prop) :
+    (P : _root_.Perennial.time.Time → Prop) (hr : r = W64 0) :
     lease.leaseMetaF (GF := GF) γl id l r t P ⊢ leaseMeta γl id l 1 := by
+  subst hr
   unfold leaseMeta lease.leaseMetaF
   iintro ⟨#H1, #Ht, #H3, Hr, ⟨%e, %oa, He, #Ha, Hx, -⟩, #H6⟩
   iframe H1 H3 H6
   isplitr
   · iexists t; iexact Ht
   isplitl [Hr]
-  · iexists r; iexact Hr
+  · iexact Hr
   iexists e, oa
   iframe He Ha Hx
 
@@ -1078,9 +1079,11 @@ theorem lease.leaseMetaF_mono (γl : GName) (id : w64) (l : Loc) (r t : w64)
   ipureintro; exact h e Hp
 
 /-- `leaseMetaF` is the lessor's half of `expiry` at some `e` meeting `P`, and `leaseMetaE` at `e`. -/
-theorem lease.leaseMetaF_E (γl : GName) (id : w64) (l : Loc) (r t : w64) (P : _root_.Perennial.time.Time → Prop) :
+theorem lease.leaseMetaF_E (γl : GName) (id : w64) (l : Loc) (r t : w64) (P : _root_.Perennial.time.Time → Prop)
+    (hr : r = W64 0) :
     lease.leaseMetaF (GF := GF) γl id l r t P ⊢
       ∃ e, ⌜P e⌝ ∗ lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e ∗ lease.leaseMetaE γl id l e := by
+  subst hr
   unfold lease.leaseMetaF lease.leaseMetaE
   iintro ⟨#H1, #Ht, #H3, Hr, ⟨%e, %oa, He, #Ha, Hx, %Hp⟩, #H6⟩
   iexists e
@@ -1090,7 +1093,7 @@ theorem lease.leaseMetaF_E (γl : GName) (id : w64) (l : Loc) (r t : w64) (P : _
   isplitr
   · iexists t; iexact Ht
   isplitl [Hr]
-  · iexists r; iexact Hr
+  · iexact Hr
   iexists oa
   iframe Ha Hx
 
@@ -1120,18 +1123,22 @@ theorem lease.bigSepM_choose {A : Type} (a0 : A) (Φ : w64 → Loc → A → IPr
         dsimp only; rw [if_neg hne]))
     iexact H
 
-/-- **`Promote`'s first loop's start**: the leases' remaining TTLs and TTLs as functions of the id. -/
+/-- **`Promote`'s first loop's start**: the leases' remaining TTLs (all `0`, #90 r35 H4) and TTLs as functions of
+the id. -/
 theorem lease.leaseMetaF_init (γl : GName) (M : GMap w64 Loc) :
     ([∗map] id ↦ l ∈ M, leaseMeta (GF := GF) γl id l 1) ⊢
-      ∃ Rm T : w64 → w64, [∗map] id ↦ l ∈ M, lease.leaseMetaF γl id l (Rm id) (T id) (fun _ => True) := by
+      ∃ Rm T : w64 → w64, ⌜∀ id, Rm id = W64 0⌝ ∗
+        [∗map] id ↦ l ∈ M, lease.leaseMetaF γl id l (Rm id) (T id) (fun _ => True) := by
   iintro H
   ihave H := (BigSepM.bigSepM_mono (PROP := IProp GF) (Φ := fun i x => leaseMeta (GF := GF) γl i x 1)
-    (Ψ := fun i x => iprop(∃ rt : w64 × w64, lease.leaseMetaF (GF := GF) γl i x rt.1 rt.2 (fun _ => True)))
+    (Ψ := fun i x => iprop(∃ t : w64, lease.leaseMetaF (GF := GF) γl i x (W64 0) t (fun _ => True)))
     (fun {i x} _ => lease.leaseMeta_toF γl i x)) $$ H
-  icases (lease.bigSepM_choose (W64 0, W64 0)
-    (fun i x (rt : w64 × w64) => lease.leaseMetaF (GF := GF) γl i x rt.1 rt.2 (fun _ => True)) M) $$ H
+  icases (lease.bigSepM_choose (W64 0)
+    (fun i x (t : w64) => lease.leaseMetaF (GF := GF) γl i x (W64 0) t (fun _ => True)) M) $$ H
     with ⟨%f, H⟩
-  iexists (fun i => (f i).1), (fun i => (f i).2)
+  iexists (fun _ => W64 0), f
+  isplitr
+  · ipureintro; intro _; rfl
   iexact H
 
 /-- **The halves lent, with the facts** (`leaseMeta_lendE` from `leaseMetaF`s): each lent value meets its lease's

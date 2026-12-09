@@ -371,7 +371,7 @@ theorem runner.restore.wp_proof
       exact logOk_recover ks ops hlogOk v1.ops v0.ops (by omega) id (by rw [← hL']; exact hid)
         (HU1 id hU)
     have hreq : ∀ x ∈ recs, sint.Z ((fun _ : w64 => W64 3600) x.1) ≤ sint.Z x.2.1 := by
-      intro x hx; have := hrecs3 x hx
+      intro x hx; have := (hrecs3 x hx).1
       have h36 : sint.Z (W64 3600) = 3600 := by decide
       simp only []; rw [h36]; exact this
     wp_apply (wp_Recover v1.lp (mvccLeases v1.ι.kv) v1.bk.be (mvccfull.rcKB γB bnb gx (limOf cfg))
@@ -379,7 +379,7 @@ theorem runner.restore.wp_proof
         (backend.rbData (mvccfull.rcP (limOf cfg)) D) rd rd0 (leasesAfter ks ops v1.ops)
         (pendItems (σOf ks ops v1.ops).log []) false recs v1.U (fun _ => W64 3600)
         (leasesAfter ks ops v0.ops) rfl (mvccfull.rcP_lease _) hrecs1 (fun h => absurd h (by decide))
-        hUL hreq (by rw [hL']))
+        hUL hreq (by rw [hL']) (fun x hx => (hrecs3 x hx).2))
       $$ [HEv HbeOn HlOwn HlRevk HrdOwn Hnoh Hwb2' Hrbn]
       as ⟨HbeOn, HlOwn, HEv, #HreqN, HlRevk, HrdOwn, Hnoh, Hrbn, -⟩
     · iframe #; iframe

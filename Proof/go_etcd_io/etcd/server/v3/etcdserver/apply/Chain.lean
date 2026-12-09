@@ -2520,7 +2520,8 @@ The auth store's requests are admitted in the environment's mode only (`adminAdm
 plan's E2i; in no mode since #89 step 1d.0, 2026-12-05). -/
 def reqFacts (E : AEnv GF) (m : GoString) (r : Loc) : IProp GF :=
   if m = go!"LeaseCheckpoint" then
-    iprop((∃ cms : List CheckpointModel, leaseCheckpointIs r cms ∗ ⌜cms.length ≤ 1⌝) ∗ E.RW)
+    iprop((∃ cms : List CheckpointModel, leaseCheckpointIs r cms ∗
+      ⌜cms.length ≤ 1 ∧ ∀ cm ∈ cms, cm.remainingTTL = W64 0⌝) ∗ E.RW)
   else if m = go!"Alarm" then iprop((∃ am : AlarmModel, alarmRequestIs r am) ∗ E.RW)
   else if m = go!"Authenticate" then
     iprop(((∃ am : AuthenticateModel, authenticateIs r am) ∗ E.RW) ∗ ⌜adminAdmitted E.authMode⌝)

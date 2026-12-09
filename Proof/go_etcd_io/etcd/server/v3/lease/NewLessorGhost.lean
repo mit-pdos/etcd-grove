@@ -132,10 +132,13 @@ theorem recs_register (γS : GName) (mt : w64) :
 item sets' map of the lessor's readers' names `γr` with its element at the empty set): its two locks
 made, their spare slots in the lease's pools. -/
 theorem recover_locks (γl : GName) (γr : LessorRdNames) (mt : w64) (x : w64 × w64 × w64) (l : Loc)
-    (E : CoPset) :
+    (E : CoPset) (hrem : x.2.2 = W64 0) :
     lessorRdInv (GF := GF) γl ∗ lessorPinR γl γr ∗
       ghostMapElem γr.2.1 l (DFrac.own 1) (∅ : GMap LeaseItem Unit) ∗ recLeaseR mt x l ⊢
     |={E}=> recDone γl mt x l := by
+  obtain ⟨xi, xt, xr⟩ := x
+  dsimp only at hrem
+  subst hrem
   iintro ⟨#Hrd, #Hp, He, Hl⟩
   iunfold recLeaseR at Hl
   icases Hl with ⟨%Hlnn, #HID, #Httl, Hrem, HexMu, Hexp, Hmu0, ⟨%sm, HiS, Hsm⟩, ⟨%c, Hrc, Hrcl⟩⟩
@@ -180,7 +183,7 @@ theorem recover_locks (γl : GName) (γr : LessorRdNames) (mt : w64) (x : w64 ×
     isplitr
     · iexists c; iframe Hrc Hrr
     isplitl [Hrem]
-    · iexists _; iexact Hrem
+    · iexact Hrem
     iexists none; iframe Hexp; iapply leaseAnchor_none_intro
   isplitl [HiS' Hsm']
   · iunfold leaseItemsOwn
@@ -191,22 +194,24 @@ theorem recover_locks (γl : GName) (γr : LessorRdNames) (mt : w64) (x : w64 ×
     simp only [GMap.lookup_empty, reduceCtorEq]
   iexists c; iframe Hrc Hrcl
 
-/-- **Every registered recovered lease's locks made** (`recover_locks` over the list). -/
+/-- **Every registered recovered lease's locks made** (`recover_locks` over the list; each record's remaining TTL
+`0`, #90 r35 H4). -/
 theorem recover_locks_all (γl : GName) (γr : LessorRdNames) (mt : w64) (E : CoPset) :
-    ∀ (xs : List ((w64 × w64 × w64) × Loc)),
+    ∀ (xs : List ((w64 × w64 × w64) × Loc)), (∀ p ∈ xs, p.1.2.2 = W64 0) →
     lessorRdInv (GF := GF) γl ∗ lessorPinR γl γr ∗
       ([∗list] p ∈ xs, iprop(ghostMapElem γr.2.1 p.2 (DFrac.own 1) (∅ : GMap LeaseItem Unit) ∗
         recLeaseR mt p.1 p.2)) ⊢
     |={E}=> [∗list] p ∈ xs, recDone γl mt p.1 p.2
-  | [] => by
+  | [], _ => by
     iintro ⟨-, -, -⟩
     imodintro
     iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; itrivial
-  | x :: xs => by
+  | x :: xs, hrem => by
     iintro ⟨#Hrd, #Hp, Hl⟩
     icases (BigSepL.bigSepL_cons (PROP := IProp GF)).1 $$ Hl with ⟨⟨He, Hx⟩, Hl⟩
-    imod recover_locks γl γr mt x.1 x.2 E $$ [$Hrd $Hp $He $Hx] with Hx
-    imod recover_locks_all γl γr mt E xs $$ [$Hrd $Hp $Hl] with Hl
+    imod recover_locks γl γr mt x.1 x.2 E (hrem x List.mem_cons_self) $$ [$Hrd $Hp $He $Hx] with Hx
+    imod recover_locks_all γl γr mt E xs (fun p hp => hrem p (List.mem_cons_of_mem _ hp))
+      $$ [$Hrd $Hp $Hl] with Hl
     imodintro
     iapply (BigSepL.bigSepL_cons (PROP := IProp GF)).2
     iframe Hx Hl

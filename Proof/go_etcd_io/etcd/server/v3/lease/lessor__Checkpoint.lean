@@ -36,7 +36,8 @@ theorem lease.lessor.Checkpoint.wp_proof
     (hSched : lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG)) :
     lease.lessor.Checkpoint.spec (GF := GF) (hG := hG) := by
   intro lp γl id rem P f T Ln R Rb rb Pre Q Post
-  wp_start as ⟨#Hinv, #Hcfg, #Hbe, Hcs, Hwtk, Hln, Hrtk, HRb⟩
+  wp_start as ⟨#Hinv, #Hcfg, #Hbe, Hcs, Hwtk, Hln, Hrtk, HRb, %Hrem0⟩
+  subst Hrem0
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hinv' := Hinv
@@ -82,12 +83,12 @@ theorem lease.lessor.Checkpoint.wp_proof
     icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) hM).1 $$ Hmeta
       with ⟨Hml, Hmeta⟩
     iunfold leaseMeta at Hml
-    icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, Hexp, #HexG⟩
+    icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, Hrem, Hexp, #HexG⟩
     (try wp_auto)
     wp_apply (hShould lp) $$ [$Hpkg $Hcfg] as %sp -
-    wp_join iprop(le_ptr ↦ lp ∗ l_ptr ↦ l ∗ lsF go!"remainingTTL" l ↦ rem ∗
+    wp_join iprop(le_ptr ↦ lp ∗ l_ptr ↦ l ∗ lsF go!"remainingTTL" l ↦ (W64 0) ∗
         ((Post ∗ ∃ t : w64,
-            Rb (mvcc.rbSet rb mvcc.leaseName (u64Le id).reverse (leaseEnc id t rem))) ∨
+            Rb (mvcc.rbSet rb mvcc.leaseName (u64Le id).reverse (leaseEnc id t (W64 0)))) ∨
           (Pre ∗ Rb rb)) ∗ R ∗ Ln)
       with [le l Hrem Hcs Hwtk Hln Hrtk HRb] as ⟨le, l, Hrem, HPP, Hrtk, Hln⟩
     · iunfold srvApi.csContractA at Hcs
@@ -98,19 +99,19 @@ theorem lease.lessor.Checkpoint.wp_proof
       ihave ⟨%dqb, Hb, Hln⟩ := Hlens $$ Hln
       (try wp_auto)
       ihave Hln := Hln $$ Hb
-      wp_apply (hPersist l b P f T R Rb rb Pre Q Post id t rem DFrac.discard DFrac.discard
+      wp_apply (hPersist l b P f T R Rb rb Pre Q Post id t (W64 0) DFrac.discard DFrac.discard
         (DFrac.own 1))
         $$ [$Hpkg $Hbk $Hcs $Hwtk $Hrtk $HRb $HID $Httl $Hrem] as ⟨HPost, Hrtk, HRb, -, -, Hrem⟩
       wp_join_done
       iframe le l Hrem Hrtk Hln
       ileft; iframe HPost; iexists t; iexact HRb
     wp_apply (hPrim lp dc (DFrac.own 1)) $$ [$Hdc] as Hdc
-    wp_join iprop(le_ptr ↦ lp ∗ l_ptr ↦ l ∗ lsF go!"remainingTTL" l ↦ rem ∗ lF go!"cp" lp ↦ func.nil ∗
+    wp_join iprop(le_ptr ↦ lp ∗ l_ptr ↦ l ∗ lsF go!"remainingTTL" l ↦ (W64 0) ∗ lF go!"cp" lp ↦ func.nil ∗
         ∃ (h' : GoSlice) (hx' : List (Loc × w64)), lF go!"leaseCheckpointHeap" lp ↦ h' ∗
           queueAt h' hx' 1)
       with [le l Hrem Hcp Hh Hhq] as ⟨le, l, Hrem, Hcp, %h', %hx', Hh, Hhq⟩
     · (try wp_auto)
-      wp_apply (hSched lp l func.nil h hx id rem t (DFrac.own 1) (DFrac.own 1) DFrac.discard)
+      wp_apply (hSched lp l func.nil h hx id (W64 0) t (DFrac.own 1) (DFrac.own 1) DFrac.discard)
         $$ [$Hpkg $Hcfg $Hcp $Hh $Hhq $HID $Hrem $Httl] as ⟨Hcp, ⟨%h', %hx', Hh, Hhq⟩, Hrem, -⟩
       wp_join_done
     (try wp_auto)
@@ -121,7 +122,7 @@ theorem lease.lessor.Checkpoint.wp_proof
       · iexists t; iexact Httl
       iframe Hrc
       isplitl [Hrem]
-      · iexists _; iexact Hrem
+      · iexact Hrem
       iexact Hexp
     ihave Hx : lessorExtra lp γl M 1 $$ [Hdc Hnp Hnot Hh Hhq Hcp Hmeta Hbl Hdt]
     · iunfold lessorExtra; iexists dc, np, h', hx', bl; iframe

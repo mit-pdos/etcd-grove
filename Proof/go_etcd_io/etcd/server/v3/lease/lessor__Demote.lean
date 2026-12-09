@@ -39,10 +39,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 /-- (#90 r32) **`Demote`'s loop, one lease done**: a lease's state whose expiry is `forever` (`P` forces it) splits into
 its record share at `forever` and the rest (`lessorTimeMuX_demote` takes the shares and gives them back). -/
 theorem leaseMetaF_forever (γl : GName) (id : w64) (l : Loc) (r t : w64) (P : _root_.Perennial.time.Time → Prop)
-    (hP : ∀ e, P e → e = zero_val _root_.Perennial.time.Time) :
+    (hr : r = W64 0) (hP : ∀ e, P e → e = zero_val _root_.Perennial.time.Time) :
     lease.leaseMetaF (GF := GF) γl id l r t P ⊢
       xexpFrag γl id 1 (xv (zero_val _root_.Perennial.time.Time)) ∗
         (xexpFrag γl id 1 (xv (zero_val _root_.Perennial.time.Time)) -∗ leaseMeta γl id l 1) := by
+  subst hr
   unfold lease.leaseMetaF
   iintro ⟨#H1, #Ht, #H3, Hr, ⟨%e, %oa, He, #Ha, Hx, %Hp⟩, #H6⟩
   have he := hP e Hp
@@ -55,7 +56,7 @@ theorem leaseMetaF_forever (γl : GName) (id : w64) (l : Loc) (r t : w64) (P : _
   isplitr
   · iexists t; iexact Ht
   isplitl [Hr]
-  · iexists r; iexact Hr
+  · iexact Hr
   iexists _, oa
   iframe He Ha Hx
 
@@ -95,7 +96,7 @@ theorem lease.lessor.Demote.wp_proof
   (try wp_auto)
   -- every lease's expiry to `forever`: (the swap) the loop tracks the leases done (`leaseMetaF`'s fact), every lease
   -- exempt from the primacy conjunct (`lessorTimeMuX … (fun _ => True)`)
-  icases (lease.leaseMetaF_init (GF := GF) γl M) $$ Hmeta with ⟨%Rm, %Tw, Hmeta⟩
+  icases (lease.leaseMetaF_init (GF := GF) γl M) $$ Hmeta with ⟨%Rm, %Tw, %HRm, Hmeta⟩
   ihave Htm := lessorTimeMuT_loose (GF := GF) γl M dc 1 (fun _ => True) $$ Htm
   wp_func_lits
   wp_bind (App (App (Val (map.forRange _ _)) _) _)
@@ -166,7 +167,7 @@ theorem lease.lessor.Demote.wp_proof
         (fun e => i ∈ keys.take (↑(GMap.size M) : Int).toNat → e = zero_val _root_.Perennial.time.Time))
       (Ψ := fun i x => iprop(xexpFrag (GF := GF) γl i 1 (xv (zero_val _root_.Perennial.time.Time)) ∗
         (xexpFrag γl i 1 (xv (zero_val _root_.Perennial.time.Time)) -∗ leaseMeta γl i x 1)))
-      (fun {i x} hi => leaseMetaF_forever γl i x _ _ _ (fun e he => he (by
+      (fun {i x} hi => leaseMetaF_forever γl i x _ _ _ (HRm i) (fun e he => he (by
         rw [Int.toNat_natCast, ← Hkeys.2.1, List.take_length]
         exact (Hkeys.1 i).2 (Option.isSome_iff_exists.2 ⟨x, hi⟩))))) $$ Hmeta
   icases (BiEntails.of_eq (BigSepM.bigSepM_sep_eq (PROP := IProp GF))).1 $$ Hmeta with ⟨Hfr, Hmw⟩

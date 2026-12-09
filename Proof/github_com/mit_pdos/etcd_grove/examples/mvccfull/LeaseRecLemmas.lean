@@ -156,7 +156,7 @@ theorem leaseRecsOk_grant (r : GMap GoString backend.BktData) (L : List w64) (id
   · intro x hx
     rcases List.mem_append.1 hx with hx | hx
     · exact h3 x hx
-    · simp at hx; subst hx; exact ht
+    · simp at hx; subst hx; exact ⟨ht, rfl⟩
 
 theorem leaseRecEnc_key_ne (a b : w64 × w64 × w64) (h : a.1 ≠ b.1) :
     (lease.leaseRecEnc a).1 ≠ (lease.leaseRecEnc b).1 := by

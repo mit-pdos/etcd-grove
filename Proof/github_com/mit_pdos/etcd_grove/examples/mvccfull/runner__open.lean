@@ -119,14 +119,15 @@ theorem runner.open.wp_proof
   icases Hbkn with ⟨%HnP, #Hnisb, #Hnsc, Hnbf, Hnbp, Hnoh, HnRT, Hntoks, Hncen⟩
   simp only [mvccfull.rcKB_P]
   have hreq : ∀ x ∈ recs, sint.Z ((fun _ : w64 => W64 3600) x.1) ≤ sint.Z x.2.1 := by
-    intro x hx; have := hrecs3 x hx
+    intro x hx; have := (hrecs3 x hx).1
     have h36 : sint.Z (W64 3600) = 3600 := by decide
     simp only []; rw [h36]; exact this
   wp_apply (wp_NewLessor lg _ _ (mvccfull.rcKB γB bnb gx (limOf cfg)) (mvccW gx) iprop(True)
       (1 : Qp).half (fun _ => iprop(True)) (· = leaseName)
       (backend.rbData (mvccfull.rcP (limOf cfg)) D) false recs (fun _ => W64 3600)
       (leasesAfter ks ops n)
-      (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2]))
+      (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2])
+      (fun x hx => (hrecs3 x hx).2))
     $$ [Hnoh Hwb1 Hrbn]
     as %l ⟨Hnoh, Hrbn, %lp, %γl, %Hl, #Hlinv, #Hmode, #Hlcfg, -, -, #Hguard, Hlrds, HlPA, Hlown, -, Hever,
       Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -, Hleh, #Hlend, -⟩

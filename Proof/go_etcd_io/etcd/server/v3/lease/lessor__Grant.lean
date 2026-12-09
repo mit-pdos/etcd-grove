@@ -323,7 +323,7 @@ theorem lease.lessor.Grant.wp_proof
       isplitr
       · iexists rc; iframe Hrc Hrr
       isplitl [Hrem]
-      · iexists _; iexact Hrem
+      · iexact Hrem
       iexists _, oa; iframe Hexp Hanc Hxe
     ihave Hmeta := (BigSepM.bigSepM_insert (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) hM).2
       $$ [$Hml $Hmeta]

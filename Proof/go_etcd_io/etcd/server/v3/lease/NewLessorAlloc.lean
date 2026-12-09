@@ -65,7 +65,8 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     (recs : List (w64 × w64 × w64)) (ls : List Loc) (reqOf : w64 → w64) (Lr : List w64)
     (Wl : GName → List w64 → Nat → IProp GF) (Wlp Wlg : GName → w64 → Nat → IProp GF)
     (hlp : lp ≠ null) (hlen : ls.length = recs.length) (hnd : (recs.map (·.1)).Nodup)
-    (hrq : ∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) (hLr : Lr.Perm (recs.map (·.1))) (s : w64) :
+    (hrq : ∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) (hLr : Lr.Perm (recs.map (·.1)))
+    (hrem : ∀ x ∈ recs, x.2.2 = W64 0) (s : w64) :
     (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool LessorGV) ∗ lessorSlot γl) ∗
     lF go!"mu" lp ↦ (zero_val _root_.Perennial.sync.RWMutex) ∗
       lF go!"demotec" lp ↦ (chan.nil : GoChan) ∗
@@ -229,7 +230,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     (1 : Qp).half (1 : Qp).half).1 $$ [Hlt] with ⟨Hlt1, Hlt2⟩
   · rw [Qp.half_add_half]; iexact Hlt
   -- the leases' locks
-  imod recover_locks_all γl γr mt ⊤ (recs.zip ls) $$ [$Hrdinv $HpinR $Hregs] with Hd
+  imod recover_locks_all γl γr mt ⊤ (recs.zip ls) (fun p hp => hrem p.1 (List.of_mem_zip hp).1) $$ [$Hrdinv $HpinR $Hregs] with Hd
   ihave Hd : iprop([∗list] p ∈ recs.zip ls, iprop(lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1 ∗
       recCore γl p.1.1 p.2)) $$ [Hd]
   · iunfold recDone at Hd; iexact Hd
@@ -432,7 +433,8 @@ theorem newLessor_alloc (lp lm im np : Loc) (h : GoSlice) (hx : List (Loc × w64
     (recs : List (w64 × w64 × w64)) (ls : List Loc) (reqOf : w64 → w64) (Lr : List w64)
     (Wl : GName → List w64 → Nat → IProp GF) (Wlp Wlg : GName → w64 → Nat → IProp GF)
     (hlp : lp ≠ null) (hlen : ls.length = recs.length) (hnd : (recs.map (·.1)).Nodup)
-    (hrq : ∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) (hLr : Lr.Perm (recs.map (·.1))) (s : w64) :
+    (hrq : ∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) (hLr : Lr.Perm (recs.map (·.1)))
+    (hrem : ∀ x ∈ recs, x.2.2 = W64 0) (s : w64) :
     lF go!"mu" lp ↦ (zero_val _root_.Perennial.sync.RWMutex) ∗
       lF go!"demotec" lp ↦ (chan.nil : GoChan) ∗
       lF go!"leaseMap" lp ↦ lm ∗ lm ↦$ recMap (recs.zip ls) ∗
@@ -457,7 +459,7 @@ theorem newLessor_alloc (lp lm im np : Loc) (h : GoSlice) (hx : List (Loc × w64
   iintro H
   imod (lessorSlot_alloc (GF := GF) ⊤ []) with ⟨%γl, -, Ha1, #Hslot⟩
   imod (newLessor_alloc_at γl lp lm im np h hx b mt ec sc dc γec γsc γdc GA mono recs ls reqOf Lr
-    Wl Wlp Wlg hlp hlen hnd hrq hLr s) $$ [Ha1 H] with Hpost
+    Wl Wlp Wlg hlp hlen hnd hrq hLr hrem s) $$ [Ha1 H] with Hpost
   · isplitl [Ha1]
     · iframe Ha1 Hslot
     iexact H

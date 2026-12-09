@@ -344,12 +344,12 @@ theorem isApplyLessor_of_lessorInv
   · -- `Revoke` (the lease-revoke plan)
     iapply revokeClause_of_lessorInv hRv lp γ Pk f BT RO
     iframe Hpkg Hmpkg Hinv Hlens
-  · iintro !> %id %rem %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBT, Hrw⟩ HΦ
+  · iintro !> %id %rem %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBT, Hrw, %Hrem0⟩ HΦ
     icases HRW $$ %B HBT Hrw with ⟨HBT, Hbe, %r, HRb, Hcl⟩
     icases Hbe0 $$ %B HBT with ⟨HBT, #Hbd⟩
     iapply (hCk lp (mvccLeases γ) id rem (Pk B) f (bkWT B) (lease.lessorBeOn lp B.be) (bkRT B)
       (backend.rbPart B.γB (· = mvcc.leaseName)) r Pre Q Post) $$ [Hcs Hwt Hrt Hbe HRb]
-    · iframe; iframe #
+    · iframe; iframe #; ipureintro; exact Hrem0
     iintro !> %err ⟨Hrt, Hbe, %He, HPP⟩
     subst He
     iapply HΦ

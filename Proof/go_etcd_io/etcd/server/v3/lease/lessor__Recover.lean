@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 theorem lease.lessor.Recover.wp_proof
     (hIR : lease.lessor.initAndRecover.spec (GF := GF) (hG := hG)) :
     lease.lessor.Recover.spec (GF := GF) (hG := hG) := by
-  intro lp γl oldbe d W Pk qo S r rd rd0 L I mono recs U reqOf Lr hS hLp hrecs hmono hU hrq hLr
+  intro lp γl oldbe d W Pk qo S r rd rd0 L I mono recs U reqOf Lr hS hLp hrecs hmono hU hrq hLr hrem0
   wp_start as ⟨#Hinv, #Hcfg, #Hmode, HUo, #Hrq, Hbo, Hown, Hrvk, Hro, #Hgr, #HB, Ho, Htoks, Hrb⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -112,7 +112,7 @@ theorem lease.lessor.Recover.wp_proof
     iexact Hrq
   imod closers_recover γl lp lp L M C I I' mono mt (recs.zip ls) im' γga γcl ⊤
       (fun _ _ => CoPset.mem_full) HL hnd hmono' U (by rw [hids]; exact hU) reqOf
-      (fun p hp => hrq p.1 (List.of_mem_zip hp).1)
+      (fun p hp => hrq p.1 (List.of_mem_zip hp).1) (fun p hp => hrem0 p.1 (List.of_mem_zip hp).1)
     $$ [$Hrd $Hmode $HUo $Hrq' $Ha $Hg $Hown $Hp $Hcs $Hch $Hhist $Hrvk $Himw' $HI'' $Hgr' $Hrl]
     with ⟨Ha, Hg, Hown, Hrvk, Hhist, #Hlos, Hmetas, HUo, #HrqOut, %i, #Hat⟩
   -- (S2–S4, Q-S7) the live set in the caller's order

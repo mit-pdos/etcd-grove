@@ -401,9 +401,9 @@ theorem lease.lessor.Renew.wp_proof
       icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) hM').1 $$ Hmeta
         with ⟨Hml, Hmeta⟩
       iunfold leaseMeta at Hml
-      icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, #Hoa0, Hxe⟩, #HexG⟩
+      icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, Hrem, ⟨%e, %oa0, Hexp, #Hoa0, Hxe⟩, #HexG⟩
       (try wp_auto)
-      wp_apply (hRefresh l' r t (DFrac.own 1) DFrac.discard e (fun _ _ => iprop(True))) $$
+      wp_apply (hRefresh l' (W64 0) t (DFrac.own 1) DFrac.discard e (fun _ _ => iprop(True))) $$
         [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %ne, %ra, Hexp, #Hra, -⟩
       · iapply Clock.readAU_true
       -- (milestone 2d) the lessor's record of the expiry follows it
@@ -424,7 +424,7 @@ theorem lease.lessor.Renew.wp_proof
         isplitr
         · iexists t; iexact Httl
         isplitl [Hrem]
-        · iexists r; iexact Hrem
+        · iexact Hrem
         -- the later of the two: the new reading's anchor, or the kept expiry's
         by_cases hlater : _root_.Perennial.time.Time.after ne e = true
         · rw [if_pos hlater]; iexists ne, (some ra); iframe Hexp Hxe; iexact Hra
