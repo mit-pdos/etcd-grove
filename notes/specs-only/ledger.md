@@ -29118,3 +29118,15 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   as `srvBkRow_renameStep` does (`KBStep.lean`:211-234: "the floor's lower bound at `Ds`'s index, code's"), since the
   image certificate carries no `γq`. Decision: approved by the coordinator via the H7 lead (2026-12-09); proving-2
   accepted.
+- **D13 (2)/(3): the revival's take over the data store, and the client's image law (n2os, 2026-12-09).** Spec:
+  `dataSnapTake`, `dataImgG_parts`, `dataImgRec.law` (`robust/DataRestartOpen.lean`), witness `dataImgRec_srvImageM`
+  (`dist/crash/robust/CompLaws.lean`). (2): `snapDir_take` at the store's `snapHandle` (the invariant at the body's
+  token), with the caller's removal counter; `snapDirInvB` takes no `snapDirOpen γl`, so the ruled `snapDirOpen` conjunct
+  on the post-prefix bodies is not needed and was not added (my D13 sketch's gap was wrong). (3), narrowed from the
+  approved statement: `dataImgRec.law cl := ∀ j Dj, j ≠ 0 → cl.imgC j Dj ⊢ ⌜dbLive Dj ∧ cl.idx Dj = uint.nat j⌝`.
+  Defect of the unnarrowed form: at `j = 0` the certificate's `metaIs Dj (0, _)` stores no consistent-index key
+  (`encMeta 0 = none`), so it gives no `meta` bucket; the revival's `j` is above the WAL snapshot's index
+  (`bootRevTake`'s `j > i`), so the premise costs the caller nothing. Evidence: `srvImageM_meta`
+  (`SnapTakeRestart.lean`:33), `metaIdxOf_encMeta` (`BackendKeep.lean`:61), witness proved. Decision: (2) and (3)
+  approved by the coordinator via the H7 lead (2026-12-09); the `j ≠ 0` narrowing is reported to the H7 lead.
+
