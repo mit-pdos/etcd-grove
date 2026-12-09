@@ -1577,6 +1577,29 @@ theorem dataRemoveF_holds_nf [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal G
   dataRemoveF_holds S T R0 R hPm hFx0 hFx hRm hL hspec
     (by obtain ⟨Sio, h1, h2, h3, h4⟩ := hnf.ok; exact ⟨Sio, h1, h3, h4, h2⟩)
 
+
+open Fs in
+/-- (H7-data2 2026-12-09) **`bootFirstS_holds` at the data side `btfFx0 R0`/`btfFx R`/`memberInvX`**: `hRm` is no
+longer a hypothesis. It is `dataRemoveF_holds_nf`, over code's removal rows (`btfRmRows.law`), `Wu`'s lens
+(`walUnsavedLensF.law`), `removeBackendDurably.spec` and the same `hnf` (`backend.FsNoErrAll`) `bootFirstS_holds`
+takes. -/
+theorem bootFirstS_holds_btf [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
+    (R0 : DataN → Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF) (R : DataN → DataAbs → IProp GF)
+    (hC : ∀ [MemStorReg GF], bootFirstG.callees (GF := GF) (hG := hG))
+    (hS : BtFData.ok (GF := GF) S)
+    (hPm : ∀ X C dc g, S.Pm X C dc g = memberInvX X C dc g)
+    (hFx0 : ∀ cfg dc cl g γt d, S.Fx0 cfg dc cl g γt d = btfFx0 R0 dc cl g γt d)
+    (hFx : ∀ cfg dc cl g γt d, S.Fx cfg dc cl g γt d = btfFx R dc cl g γt d)
+    (hRmRows : btfRmRows.law R0 R) (hL : walUnsavedLensF.law T)
+    (hspec : removeBackendDurably.spec (GF := GF) (hG := hG))
+    (hDU : dataDiscardUpdF.law (GF := GF) S)
+    (hEx : walExistF.law (GF := GF) T) (hUn : walUnsavedF.law (GF := GF) T)
+    (hTorn : walTornF.law (GF := GF) S T) (hHErr : walHaveErrF.law (GF := GF) S T)
+    (hDis : walDiscardF.law (GF := GF) T) (hnf : backend.FsNoErrAll) :
+    bootFirstK.law (GF := GF) (hG := hG) (fun R' cfg U γ id N dir cs => bootFirstS S T R' cfg U γ id N dir cs) :=
+  bootFirstS_holds S T hC hS (dataRemoveF_holds_nf S T R0 R hPm hFx0 hFx hRmRows hL hspec hnf) hDU hEx hUn hTorn
+    hHErr hDis hnf
+
 end defs
 
 end Robust
