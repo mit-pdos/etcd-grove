@@ -1179,7 +1179,8 @@ Statements: `/shared/tmp/ps2/m4/bt/data.md`, which has a "D8/D9 round" section.
 
 **Proved:**
 - the modes and laws: `dataMd_tagOf`, `kbIcLaw_dataKB`, `dataIcLaw`, `dataFx_exist`, `dataStop`;
-- the first open: `dataOpen0_of`, and `dataOpen0` (over `dataOpenGlue`);
+- the first open: `dataOpen0_of`, `dataOpenGlue` (the store's step `run false → ropen` inside `newFileM`'s `osAUnc`,
+  the record's pin registered; premise `hfs`: the program has the file extension), `dataOpen0`;
 - the path laws: `dataBPathQ`, `dataPathLaw0`, `dataPathLawJ`;
 - the bundle and posts: `dataPostRec` (over `dataPostRun`), `srvRowShare_fracRest`, `dataRestartModes_of`;
 - the body steps:
@@ -1188,10 +1189,13 @@ Statements: `/shared/tmp/ps2/m4/bt/data.md`, which has a "D8/D9 round" section.
   - `dataBody_ropen_run`: the body side of `dataOpenDone_step`.
 
 **`sorry`s:**
-- `dataOpenGlue`: `run false → ropen`, inside `newFileM`'s `osAUnc`. D8/D9 are available, but the os-step glue is not
-  written yet. D10's kb laws are client inputs meanwhile.
-- `dataRecLaw`: not written. It needs `dataRen_step` (`ropen → ren j`, then the second open `ren j → ropen` at `(J, is)`),
-  a premise `hDs : dbLive Ds`, and D9b.
+- `dataRecLaw`: **proved** (DATA-REC, 2026-12-09, over D12′): `dataRen_step` (`ropen → ren j`, the rename's
+  `renStep` update: `cmtKc_take` of the stale open's file and payload, `γdb` whole at `(D, Ds)`), `dataRen_done`
+  (`ren j → run false` at `dataRecD d j`, the first opening of the second open's update, `osAUnc_preStep`), `dataRecOpen`
+  (the second `newFileM`, `dataOpen0G`/`dataOpenGlueG` at `(dataRecD d j, J, is, Ds, γo1)`). It rests on one `sorry`,
+  `dataBkROpen_tok` (**D9b**): the body's `ropen` record token is the client's `γo`. Its statement (client view
+  `(.ropen, J, i0)`, pin `(i0, D, γo)`, `dataBkROpen g i0` give `token γo` and back) is what `DataPh.ropen γo`'s arm
+  `dataBkROpen g i0 γo` gives directly; it is false of today's arm, hence a `sorry` and not a law.
 - `dataPostRun`: proved except for one inner `sorry`, **D9b**. The body's `dataBkROpen` holds `token γo'`, pinned at
   `(i0, D', γo')`. Nothing ties `γo'` to the client's `γo`, but `run true`'s pin must match `bkHandle (γo, i0)`.
   Proposal: the view carries the token name at `ropen`.
@@ -1213,6 +1217,64 @@ lens's is `walRepR` exactly; `hBack` needs `recoverSnapshot.specAtM` at `bootFwL
   whole in `first` and `ren j` (the old payload and file taken back at the rename's update, `cmtKc_take` with `ropen`'s
   token), half in `run false`'s `dataBkClosed`. `dataBody_noPayload`: a payload half at `first`/`ren` is refuted. The
   producer of `first` (`dataBootF`) allocates `γdb` whole; `dataRecLaw`'s rename update supplies `ren`'s. Ledger "D12'".
+
+## M4 P-C6 (branch `robust-m4-bt-fresh/2026-12-09`): `compK`'s `.fresh` arm, `RestartComp.lean`/`RestartGlue.lean`
+
+Defs tier, no `sorry`, no `axiom`. `compK c n rows Bt BtF SW SW'` (new: the data store's names `c : DataN`, which
+`compPK` takes from `N.c`; the first-start contract `BtF`). `dir … (.fresh cs)` is `memBootFK.law`'s rows (ef7e1c715a)
+one to one: `compLeftAK n.a c.dd ∗ nodeBoot γ.cl srvClusterN γ.vs cs id ∗ nodeVacant γ.cl id ∗
+memStorRegAuth ∅ ∗ (∃ w, walRWF n.γw n.γk n.γhw w none) ∗ dataCodeF c n.g ∗ SW n.γs` (proving-3's rulings 7561178370:
+no `raftState init`/`snap.dirFresh`, the WAL crash token in the store's fresh arm; the data directory's claims in
+`dataCodeF`). `boot … (.fresh cs) := BtF …`, `bootFirstK.law BtF` (hypothesis, `bootRestartK.law`'s
+twin). Proved: `memBootFK_compPK` (over the new hypothesis `compSWAlloc.law srvK SW`: the keep slot allocated with its
+token and code's writer), and `newServerR_of_specCaseComp` rethreaded. Notes: `/shared/tmp/ps2/m4/bt/fresh.md`.
+
+## M4 Bt-WAL3 (branch `robust-m4-bt-wal2/2026-12-09`, round 2): the store's extra body; `ValidSnapshotEntries` over lent rows
+
+No `sorry`, no `axiom`; defs tier; `lake build` of `WalRestartVse`, `WalRestartLens`, `BootRestartComp` passes on the VM.
+Statements: `/shared/tmp/ps2/m4/bt/wal.md`, "Round 2".
+- (a) The restart store's representation is `fun w => walRepR a γk γhw w ∗ X w` (`X` timeless, `walDropStable X`: kept by
+  `walAbsDrop`; `compWalLife_dropStable` in `BootRestartComp.lean`), after the handle `fun w => walRep h w ∗ X w`; rows
+  `walClosedRowsX a X`. All of `walStoreR_lent`, the `.wp_storeR` ops and probes, `walStoreR_handle`/`openStep`,
+  `walOpenPost`, `walRestartPostH`, `bootRestartG.lens_storeR`, `bootRestartS` (binding `X`) restated; the old names
+  replaced. Covers `walRepR`'s fresh arm (walarm 605e0dca0a, merged).
+- (b) `robust/WalRestartVse.lean`: `wal.ValidSnapshotEntries.wp_filesLent` (generic lens, the spec's post verbatim,
+  torn arm included), `bootFwLP` (`bootFwL` pinned at the lens's `a id cid σ Hs` and not torn),
+  `wal.ValidSnapshotEntries.specFilesAt_lent`/`specFilesAt_storeR` (`specFilesAt true` at `bootFwLP`), and
+  `bootRestartG.backendP_of` (`specRestartAtM true` at `bootFwLP`, the callee laws as hypotheses).
+  **`bootRestartS.backend.law` as stated (at `bootFwL`, `nt = true`) is not provable**: `bootFwL` ignores `σ` (which
+  `specRestartAtM` quantifies), and the store's closed rows give no `□ (walTornI … -∗ False)` (a crash can tear).
+  For the lead: CORE's `bootFwL` must pin (as `bootFwLP`), and the store instance needs `nt = false` with the torn law
+  (as B4-R's `CrashContractK`) or a not-torn fact in `walClosedK`.
+- (round 2b, 4e7282dfbc; lead's decision (1)) `bootFwL` (`BootRestartG.lean`, now WAL3's) pins the lens's `a id cid σ
+  Hs`; `bootFwLP` is gone. `lens_storeR` takes a persistent extra `Sx` in `Sl`. `bootRestartS.backend.law` is at the
+  pinned form with `Sl := store ∗ walAreaInv a ∗ walNotTorn a o.iw`, and is proved by `bootRestartS.backend_of` (the
+  callee laws are hypotheses). **Open gap:** `bootRestartS`'s pre takes `walNotTorn a o.iw`, which no store gives.
+  Torn files are reachable in the model (`notes/axiom-review/w1-typebytes-design.md` §29, §3). From them `bootstrap`
+  `Fatal`s: `ReadAll` fails at the `Type`-0 record, as `bootstrapWALFromSnapshot.specTorn` shows (proved). So the
+  `nt = false` route needs only two things: a lent `tornLaw` (`?` law) for `Tk := snapSaved`, and `tornTail.law` at
+  the store, which is the lent `specTorn` and should be provable.
+- (round 2c; lead's decision (2): `nt = false`) Done. No `sorry`, no `axiom`. `lens_storeR`'s `Sx` and `walNotTorn` are
+  gone; `bootRestartS`'s pre no longer takes a not-torn fact.
+  * **OPEN LAW `wal.ValidSnapshotEntries.tornLawL.law`** (`WalRestartVse.lean`; a hypothesis of
+    `bootRestartS.backend_of`, never an axiom). The lent analogue, clause for clause, of the server's
+    `wal.ValidSnapshotEntries.tornLaw` (`Spec/.../etcdserver/ValidSnapshotEntriesTorn.lean`), with `walFilesRT`
+    replaced by `walFilesH ∗ Wt o ∗ srvFilesLent …` whose rows read `walFilesRT`'s facts (`walRowUnl … (walFilesFactsC
+    id cid σ Hs ∧ cut = 0 ∧ pur = 0)`). Status of the original: **a hypothesis**, neither proved nor an axiom. It is
+    `variable (h_tornLaw …)` of the server's `Link.lean` (line 4524), so it is a premise of the linked results. It was
+    reviewed in `notes/axiom-review/tornlaw-vse.md` (approved, etcd-grove-03 #50 7372357657); the redesign that would
+    prove it is `notes/vse-torn-post.md`. Evidence: etcd's write order. rafthttp's `SaveDBFrom` (`.snap.db`) comes
+    before raft's `SaveSnap` (the WAL snapshot record). The apply thread's `KV().Commit()` comes before
+    `CreateSnapshot`/`SaveSnap`. `ReleaseSnapDBs` removes only dbs below a synced snapshot's index.
+  * Files forms: `Fw := bootFwL (walRW …) (store ∗ walAreaInv a) o a o.ic σ o.Hs`, `FwT := bootFwT …` (the same with
+    `walTornI a.dir o.iw`), `Ph := snapDirInvB (snapDirOf dd) γd img Rm`, `Tk := snapSaved γd`.
+    `specFilesAt_lentT`/`specFilesAt_storeR` and `bootRestartG.backend_ofS` give `specRestartAtM false`.
+  * `bootRestartG.tornTail_storeR`: CORE's `tornTail.law` at the store, **proved** (`openWALFromSnapshot.wp_storeR` with
+    the torn disjunct, and `walFilesFacts_base_read`). So `bootstrap` never returns on a revival above the base.
+  * `bootRestartS.kept`/`.recover`: `nt = false`, `X := Unit`, Ph/Tk as above. The pre takes the revival's take
+    `bootRevTake …` (`specRestartAtM`'s take, word for word). **OPEN for DATA-REC.** In the kept case it is at the old
+    trivial recovery parameters (`Kp := True`, `QuJ`/`QcJ`/`QrJ := True`, `bmJ := md0`), which a torn WAL can now
+    reach, so DATA-REC may need real ones there. The kept case also takes `storage.snapOpensOk` (CORE's `Hsot`).
 
 ## Follow-ups (not landing blockers)
 
