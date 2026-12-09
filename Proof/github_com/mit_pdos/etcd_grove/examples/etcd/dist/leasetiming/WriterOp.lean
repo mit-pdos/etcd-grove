@@ -34,6 +34,7 @@ public import Proof.go_etcd_io.etcd.client.v3.TxnPlainSpec
 public import Proof.go_etcd_io.etcd.client.v3.KeyOps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CompactCallsDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.NodeOps
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.CacheTxn
 
 @[expose] public section
 
@@ -58,22 +59,6 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc
 
 section pure
 variable [GooseExts]
-
-theorem filter_getElem0 {α : Type} (p : α → Bool) : ∀ s : List α, (s.filter p)[0]? = s.find? p
-  | [] => rfl
-  | a :: s => by
-    cases h : p a
-    · simp [h, filter_getElem0 p s]
-    · simp [h]
-
-/-- **The Get's reply's first key-value is the state's of the key.** -/
-theorem kvVal_of_filter (σ : KVState) (k : GoString) (kvs : List EtcdKv)
-    (h : kvs = σ.kvs.filter (fun v => decide (v.key = k))) :
-    kvVal σ k = (kvs[0]?.map EtcdKv.value).getD [] := by
-  subst h
-  unfold kvVal kvAt
-  rw [filter_getElem0]
-  rfl
 
 /-- The writer's guarded Put's transaction: its key's ownership key not created, then the put. -/
 def wTxn (k v : GoString) : TxnModel :=
@@ -131,61 +116,7 @@ theorem wTxn_guard (σ : KVState) (k v : GoString) (h : txn.txnOk σ.kvs (txnWir
     · rw [decide_eq_true ha] at h1; simp at h1
     · rw [decide_eq_false ha, decide_eq_false hb] at h1; simp at h1
 
-theorem ltRegKeys_length {k : GoString} (h : k ∈ ltRegKeys) : k.length ≤ 70 := by
-  unfold ltRegKeys ltKeys at h
-  obtain ⟨n, -, rfl⟩ := List.mem_map.1 h
-  have := fmtInt_length_le (W64 (n : Int)) (W64 10)
-  simp only [List.length_append]
-  have h1 : (go!"lt/").length = 3 := rfl
-  have h2 : (go!"k").length = 1 := rfl
-  omega
-
-theorem ltTxnOpOf_put (k v : GoString) : txnOpOf (opPutModel k v []) = some (.put k v (W64 0)) := by
-  simp [txnOpOf, opPutModel, opFold, OpFull.putInit, OpFull.newOp, OpModel.zero]
-
-theorem ltNot_putPanics (k v : GoString) : ¬ (opPutModel k v []).putPanics := by
-  simp [OpFull.putPanics, opPutModel, opFold, OpFull.putInit, OpFull.newOp, OpModel.zero]
-
 end pure
-
-/-! ## One-element slices -/
-
-section slices
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-
-/-- **One comparison** (an `If(c)`'s variadic slice). -/
-theorem ltCmpsAt_one (sl : GoSlice) (c : go_etcd_io.etcd.client.v3.Cmp) (m : CmpModel) :
-    sl ↦*□ [c] ∗ cmpAt (GF := GF) c m ⊢ cmpsAt sl [m] := by
-  iintro ⟨#Hsl, #H1⟩
-  iunfold cmpsAt
-  iexists [c]
-  iframe Hsl
-  isplitr
-  · ipureintro; rfl
-  imodintro
-  iintro %i %c' %m' %Hc %Hm
-  rcases i with _ | i
-  · cases Hc; cases Hm; iexact H1
-  · simp at Hc
-
-/-- **One operation** (a `Then(op)`'s variadic slice). -/
-theorem ltOpsAt_one (sl : GoSlice) (v1 : go_etcd_io.etcd.client.v3.Op) (o1 : OpFull) :
-    sl ↦*□ [v1] ∗ opFullAt (GF := GF) v1 o1 ⊢ opsAt sl [o1] := by
-  iintro ⟨#Hsl, #H1⟩
-  iunfold opsAt
-  iexists [v1]
-  iframe Hsl
-  isplitr
-  · ipureintro; rfl
-  imodintro
-  iintro %i %v %o %Hv %Ho
-  rcases i with _ | i
-  · cases Hv; cases Ho; iexact H1
-  · simp at Hv
-
-end slices
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
