@@ -674,3 +674,16 @@ the closed backend and the payload's half are in the store's body, not the clien
   `memBootImg_law_holds` takes `mvcc.api.names_nonempty.law` as a hypothesis in place of the linked
   `mvccApi_names_nonempty_law_holds` (62048e8d3e). `compImgPieces` sets `protoI := slotProtoI`.
   (round 4) `compK`, `bootRestartK.law`, `compPK`; `newServerR_of_specCaseComp` **`sorry`** (listed: the port of `member_crash_boot`'s restart-arm glue over `specCaseComp` at `compK`; believable: today's same glue is proved over `hNSC`).
+
+## M4-B's requests D1-D6 (n2os, branch `robust-scaffold-data5/2026-12-09`): the data component's rep
+
+The six changes M4-B asked of `DataRep.lean`/`DataCrash.lean` (section above, items 1-6), one commit each; `dataBody_crash`
+stays proved (no `sorry`, no `axiom`). Ledger: `notes/specs-only/ledger.md`, "#92 M4-B data rep D1-D6".
+- **D2, done.** `γk` (the backend file's one-shot) and `γdb` (the payload pair) moved from `DataN` (life-long) to `DataG`
+  (per generation): a crash carries neither (the carry holds no half of `γdb`, no shot), and a recovery rename moves `db`
+  to a new inode. `dataKB`, `dataBkClosed`, `bkHandle` and `dataDbFirst` take `g`. `DataN.regen` is gone: `dataBoot_born`
+  allocates both into its `g` and returns `isDataStore c cl g γt` at the same `c`.
+- **D1, done.** `DataCl` gains `KBat : KBc Dl Dc ⊢ KBc D D` for `D ∈ {Dl, Dc}` (today's `srvKB_at`); `dataCarry`'s born
+  arm carries `∃ D, ⌜d'.db = some D⌝ ∗ cl.KBc D D`. `dataBk_crash` keeps the payload at the data the crash left (`KBat`),
+  `dataBody_crash_run`'s closed arm keeps `KBc Dl Dl`; `dataCarry_born` takes it. `dataBoot_born` no longer takes
+  `cl.KBc D D` from the caller (it reads it off the carry). The fresh arms (`opened`, `moved`) drop it, as before.

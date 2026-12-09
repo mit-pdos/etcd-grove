@@ -295,7 +295,7 @@ theorem dataHB_snap (c : DataN) (cl : DataCl GF) (g : DataG) (γk : GName) :
 
 /-- The backend's commit invariant at its pin, read from the registry (a later credit). -/
 theorem dataHB_bk (c : DataN) (cl : DataCl GF) (g : DataG) (y : GName × Ino) :
-    ⊢ £ 1 -∗ dataH c cl g -∗ dataPin g.γpk y ={⊤}=∗ bkHandle c cl y := by
+    ⊢ £ 1 -∗ dataH c cl g -∗ dataPin g.γpk y ={⊤}=∗ bkHandle c cl g y := by
   iintro Hc #HH #Hpin
   iunfold dataH at HH
   icases HH with ⟨-, #Hreg⟩
@@ -385,16 +385,16 @@ theorem dataCarry_fresh (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) {d
   rw [hsn]; iexact Hs
 
 /-- **The born carry** from the birth certificate, the floor and the images' data. -/
-theorem dataCarry_born (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) {d d' : DataAbs}
-    (hsn : d'.snaps = d.snaps) (x : Nat) (hx : ∀ D, d'.db = some D → x ≤ cl.idx D) :
+theorem dataCarry_born (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) {d d' : DataAbs} {D : backend.Data}
+    (hsn : d'.snaps = d.snaps) (hdb : d'.db = some D) (x : Nat) (hx : ∀ D, d'.db = some D → x ≤ cl.idx D) :
     (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-     iprop(dataBorn c.γf ∗ monoNatAuthOwn c.γix 1 x ∗ dataSnapsC c d)) ⊢
+     iprop(dataBorn c.γf ∗ cl.KBc D D ∗ monoNatAuthOwn c.γix 1 x ∗ dataSnapsC c d)) ⊢
       dataCarry L' c cl true d' := by
   unfold dataCarry dataSnapsC dataBorn snapSaved
   simp only [↓reduceIte]
-  iintro ⟨Hf, Hx, Hs⟩
-  isplitl [Hf]
-  · iexact Hf
+  iintro ⟨Hf, HK, Hx, Hs⟩
+  isplitl [Hf HK]
+  · iframe Hf; iexists D; iframe HK; ipureintro; exact hdb
   isplitl [Hx]
   · iexists x; isplitl [Hx]
     · iexact Hx
@@ -449,15 +449,17 @@ theorem dataSnap_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
 /-- **The open backend's crash from the pinned handle** (`memberBackend_law_KeepB`'s first phase over the component's
 payload): the commit invariant opened with the body's credit and closed on its crashed side with the token; bbolt's
 crash (`backend.dbCrash`) or the closed file's (`fileHoldsMDurC_crash`) leaves the file at the durable data or the
-pending commit's (the payload's `γdb` half agreeing with the body's). The client's payload `KBc` is dropped. -/
+pending commit's (the payload's `γdb` half agreeing with the body's). The client's payload `KBc` is kept at the data the
+crash left (`DataCl.KBat`; D1, 2026-12-09). -/
 theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dx : List Ino) (tt : Bool)
     (V' : Hist) (c : DataN) (cl : DataCl GF) (g : DataG) (i0 J : Ino) (Dl Dc : backend.Data)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll)
     (hent : V'.now.entry J go!"db" = some (.file i0)) (hi : i0 ∉ Dx) :
     ⊢ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗ dataH (hG := ⟨G, atCtxD L⟩) c cl g -∗
-      dataBkOpen (hG := ⟨G, atCtxD L⟩) g i0 -∗ ghostVar (GF := GF) c.γdb (1 : Qp).half (Dl, Dc) -∗
+      dataBkOpen (hG := ⟨G, atCtxD L⟩) g i0 -∗ ghostVar (GF := GF) g.γdb (1 : Qp).half (Dl, Dc) -∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
       ∃ D' : backend.Data, ⌜D' = Dl ∨ D' = Dc⌝ ∗ bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i0 D' ∗
+        cl.KBc D' D' ∗
         crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: Dx) tt V' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
@@ -467,8 +469,8 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   imod dataHB_bk c cl g (γt, i0) $$ Hc HH Hpin with #Hbk
   iunfold bkHandle at Hbk
   icases Hbk with ⟨%γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, #Hinv⟩
-  ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : backend.Data, dbCrashKeep γb.db i0 Dl Dn ∗ dataKB c cl Dl Dn) ∨
-      (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ dataKB c cl Dl Dn))) $$ [Htok Hlc]
+  ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : backend.Data, dbCrashKeep γb.db i0 Dl Dn ∗ dataKB g cl Dl Dn) ∨
+      (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ dataKB g cl Dl Dn))) $$ [Htok Hlc]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
     iinv Hinv with Hb Hclose
@@ -502,7 +504,7 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   imod Hbody with Hbody
   icases Hbody with (⟨%Dl', %Dn', Hrec, HK⟩ | ⟨%Dl', %Dn', Hfd, HK⟩)
   · iunfold dataKB at HK
-    icases HK with ⟨Hγ', -⟩
+    icases HK with ⟨Hγ', HKc⟩
     icases ghostVar_agree _ _ _ _ _ $$ Hγ Hγ' with %he
     simp only [Prod.mk.injEq] at he
     obtain ⟨rfl, rfl⟩ := he
@@ -511,9 +513,10 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
     imodintro
     iexists D'
     iframe Hf' Hr
-    ipureintro; exact hD'
+    isplitr; · ipureintro; exact hD'
+    iapply cl.KBat Dl Dc D' hD' $$ HKc
   · iunfold dataKB at HK
-    icases HK with ⟨Hγ', -⟩
+    icases HK with ⟨Hγ', HKc⟩
     icases ghostVar_agree _ _ _ _ _ $$ Hγ Hγ' with %he
     simp only [Prod.mk.injEq] at he
     obtain ⟨rfl, rfl⟩ := he
@@ -524,8 +527,10 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
     iexists Dc
     iframe Hr
     isplitr; · ipureintro; exact .inr rfl
-    unfold bbolt.fileHoldsMDurCI
-    ileft; iexact Hf'
+    isplitl [Hf']
+    · unfold bbolt.fileHoldsMDurCI
+      ileft; iexact Hf'
+    iapply cl.KBat Dl Dc Dc (.inr rfl) $$ HKc
 
 /-- (ps2-f0e) **The crash-mode open's record at a crash, from its pinned handle** (`DataLeftCrash.lean`'s
 `dbOpenF_crash`'s three steps over the component's payload; `dataBk_crash`'s sibling): the record (`recHandle` at the
@@ -539,7 +544,7 @@ theorem dataRec_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     (hent : V'.now.entry J go!"db" = some (.file i0)) (hi : i0 ∉ Dx) :
     ⊢ £ 1 -∗ £ 1 -∗ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗ dataH (hG := ⟨G, atCtxD L⟩) c cl g -∗
       dataPin (hG := ⟨G, atCtxD L⟩) g.γpr (i0, Dd) -∗ token (GF := GF) g.γo -∗
-      ghostVar (GF := GF) c.γdb (1 : Qp).half (Dl, Dc) -∗
+      ghostVar (GF := GF) g.γdb (1 : Qp).half (Dl, Dc) -∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
       ∃ D' : backend.Data, ⌜D' = Dl ∨ D' = Dc⌝ ∗ bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i0 D' ∗
         crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: Dx) tt V' := by
@@ -549,7 +554,7 @@ theorem dataRec_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   imod dataHB_rec c cl g (i0, Dd) $$ Hc HH Hpin with #Hrh
   iunfold recHandle at Hrh
   icases Hrh with ⟨%IC, %Out, %gic, %gout, %P, %W, %Pk, #Hra⟩
-  imod backend.bkRecTok_crash i0 Dd (dataKB c cl) g.γo $$ [Htok Hl1 Hl2] with Hbody
+  imod backend.bkRecTok_crash i0 Dd (dataKB g cl) g.γo $$ [Htok Hl1 Hl2] with Hbody
   · iframe Hcr Hl1 Hl2
     iunfold backend.bkRecTok
     iexists IC, Out, gic, gout, P, W, Pk
@@ -1201,7 +1206,7 @@ theorem dataBody_crash_moved : dataBodyCrashAt (GF := GF) (G := G) .moved := by
     · exact file_ne_of_ne hw (hD1 i0 h) (.inl hJd.symm) hdb
     · exact hD jd hrd i0 h J _ tDJ hdb
   imod dataBk_crash Q L L' (D2 ++ (D1 ++ D)) tt V' c cl g i0 J Dl Dc hQ nec hdb hi0 $$ Hc1 Hcr HH Hbo Hγ Hr
-    with ⟨%D', %hD', Hfile, Hr⟩
+    with ⟨%D', %hD', Hfile, -, Hr⟩
   obtain ⟨d', hc, hp', hdd, hsn⟩ := bk_out hdbt hD'
   -- the snapshot directory
   have hlkJ := hlk jd jm J hrd h1' h2
@@ -1292,29 +1297,31 @@ theorem dataBody_crash_run (o : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.ru
     $$ Hsi Hr Hn Hnc with ⟨%hdb, Hr, -⟩
   unfold durNamed at hdb
   have hi0 : i0 ∉ D := fun hm => hD jd hrd i0 hm J _ tDJ hdb
-  ihave Hfile : iprop(|={⊤}=> ∃ D' : backend.Data, ⌜D' = Dl ∨ D' = Dc⌝ ∗ dataBkLeft L' i0 D' ∗
+  ihave Hfile : iprop(|={⊤}=> ∃ D' : backend.Data, ⌜D' = Dl ∨ D' = Dc⌝ ∗ dataBkLeft L' i0 D' ∗ cl.KBc D' D' ∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: D) tt V') $$ [Hbk Hγ Hr Hc1]
   · cases o
     · isimp only [dataBkRun, Bool.false_eq_true, ↓reduceIte] at Hbk
       icases Hbk with ⟨-, Hcl⟩
       iunfold dataBkClosed at Hcl
-      icases Hcl with ⟨Hf, -⟩
+      icases Hcl with ⟨Hf, HK⟩
+      iunfold dataKB at HK
+      icases HK with ⟨-, HK⟩
       icases fileHoldsMDurS_crash Q (atCtxD L) (atCtxD L') D tt V' i0 hi0 ⟨J, go!"db", hdb⟩ Dl $$ Hr Hf
         with ⟨Hf, Hr⟩
       imodintro
       iexists Dl
       isplitr; · ipureintro; exact .inl rfl
-      iframe Hr
+      iframe Hr HK
       unfold dataBkLeft; ileft; iexact Hf
     · isimp only [dataBkRun, ↓reduceIte] at Hbk
       imod dataBk_crash Q L L' D tt V' c cl g i0 J Dl Dc hQ nec hdb hi0 $$ Hc1 Hcr HH Hbk Hγ Hr
-        with ⟨%D', %hD', Hf, Hr⟩
+        with ⟨%D', %hD', Hf, HK, Hr⟩
       imodintro
       iexists D'
       isplitr; · ipureintro; exact hD'
-      iframe Hr
+      iframe Hr HK
       unfold dataBkLeft; iright; iexact Hf
-  imod Hfile with ⟨%D', %hD', Hfile, Hr⟩
+  imod Hfile with ⟨%D', %hD', Hfile, HKc, Hr⟩
   obtain ⟨d', hc, hp', hdd, hsn⟩ := bk_out hdbt hD'
   -- the snapshot directory
   have hlkJ := hlk jd jm J hrd h1 h2
@@ -1350,9 +1357,9 @@ theorem dataBody_crash_run (o : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.ru
     iexists jd, J, i0, D'
     isplitr; · ipureintro; exact ⟨hrd, hdd⟩
     iframe Hsp' Hdn' Hfile Hkeep'
-  isplitl [Hborn Hix HsC]
-  · iapply dataCarry_born L L' c cl hsn x (floor_out hx hD' hdd)
-    iframe Hborn Hix HsC
+  isplitl [Hborn HKc Hix HsC]
+  · iapply dataCarry_born L L' c cl hsn hdd x (floor_out hx hD' hdd)
+    iframe Hborn HKc Hix HsC
   simp only [List.append_assoc, List.singleton_append]; iexact Hr
 
 /-- **The body's crash law** (`dataStore_crash`'s core, private), by sub-state. -/
