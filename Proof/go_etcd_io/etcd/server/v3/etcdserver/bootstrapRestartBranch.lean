@@ -488,8 +488,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   -- (19) `bootstrapStorage(cfg, backend, bwal, cluster)`
   wp_apply hInfo
   · iexact Hzlg
-  have hStorT := hStor cfg bkl bwl c bc (DFrac.own 1) (DFrac.own 1) cid (fun h => absurd h Hbwnn)
-  simp only [Hbwnn, ↓reduceIte] at hStorT
+  have hStorT := bootstrapStorage.spec_restart hStor a cfg bkl bwl c bc (DFrac.own 1) (DFrac.own 1) cid Hbwnn
   wp_apply hStorT as %sl Hs
   · iframe #
   -- (20) `cluster.Finalize(cfg, s)`, its restart arm
@@ -979,8 +978,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   -- (19) `bootstrapStorage(cfg, backend, bwal, cluster)`
   wp_apply hInfo
   · iexact Hzlg
-  have hStorT := hStor cfg bkl bwl c bc (DFrac.own 1) (DFrac.own 1) cid (fun h => absurd h Hbwnn)
-  simp only [Hbwnn, ↓reduceIte] at hStorT
+  have hStorT := bootstrapStorage.spec_restart hStor a cfg bkl bwl c bc (DFrac.own 1) (DFrac.own 1) cid Hbwnn
   wp_apply hStorT as %sl Hs
   · iframe #
   -- (20) `cluster.Finalize(cfg, s)`, its restart arm
