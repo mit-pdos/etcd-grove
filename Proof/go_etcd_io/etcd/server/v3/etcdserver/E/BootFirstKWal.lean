@@ -267,5 +267,71 @@ theorem bootFirstK_cleanCopy (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GN
 
 end step5
 
+section step8
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- (hNS H7, step 8, plan §2.1 row 8 "Errors") **The lend cancelled at a slot open** (`Discard`'s error returns, before
+`AU₁` or after it without `AU₂`): code's half of `γw` at the lend `γl`, its half of the token, its half of the lend's
+state ghost `γs` at `(i, o)` and its copy of the lend's invariant (at any WAL handle `hL` of `kp`'s area); the row back
+at its own arm at `(i, o)` (`blank = false`: the lent arm's), code's half of `γw` at `.own i o`. The data row is closed
+unchanged. -/
+theorem srvKeepFirst_unlend (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+    (kr : SrvKeepKey GF) (γph γt : GName) (kp : SrvKN GF) (hkr : ∀ k, srvKPayEq k kp → ∀ ph, kr ph k)
+    (hL : WalH GF) (hLa : hL.toWalA = kp.h.toWalA) (γl γs : GName) (i : Nat) (o : Option WalDur)
+    (E : CoPset) (hE : ↑srvKeepN ⊆ E) (hE' : ↑walLentN ⊆ E \ ↑srvKeepN) :
+    ⊢ srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init Kb Kbc kr γph γt
+        hG.goose_localGS -∗
+      srvKeepPh γph (1 : Qp).half (.first false false false) -∗
+      ghostVar kp.γw (1 : Qp).half (WalRowSt.lent γl) -∗ dghostVar γl (DFrac.own (1 : Qp).half) () -∗
+      ghostVar γs (1 : Qp).half (i, o) -∗ inv walLentN (walLentI hL γl γs) -∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ={E}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ srvKeepPh γph (1 : Qp).half (.first false false false) ∗
+      ghostVar kp.γw (1 : Qp).half (WalRowSt.own i o) := by
+  iintro #Hinv Hph Hw Ht Hs #Hlinv Hnc
+  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp hkr E hE
+    $$ Hinv Hph Hnc with ⟨Hnc, Hph, %h, %blank, %hh, Hrow, Hdk, Hcl⟩
+  obtain ⟨hha, -⟩ := hh
+  rw [walLentI_toWalA (hLa.trans hha.symm)]
+  iunfold walNoSaveR at Hrow
+  simp only [Bool.false_and, Bool.false_eq_true, ite_false]
+  icases Hrow with ⟨Hdd, Hrow⟩
+  icases Hrow with (Hown | Hlent)
+  · imod later_exists_except0 $$ Hown with ⟨%i1, Hown⟩
+    imod later_exists_except0 $$ Hown with ⟨%o1, Hown⟩
+    icases Hown with ⟨-, >Hw1⟩
+    iexfalso
+    icases ghostVar_agree _ _ _ _ _ $$ Hw1 Hw with %Heq
+    cases Heq
+  icases Hlent with ⟨>%hb, Hlent⟩
+  subst hb
+  imod later_exists_except0 $$ Hlent with ⟨%γl', Hlent⟩
+  imod later_exists_except0 $$ Hlent with ⟨%γs', Hlent⟩
+  icases Hlent with ⟨HF, >Hw1⟩
+  icases ghostVar_agree _ _ _ _ _ $$ Hw1 Hw with %Heq
+  cases Heq
+  iunfold walLentF at HF
+  icases HF with ⟨>Ht1, -⟩
+  imod walLent_cancel2 h γl γs (E \ ↑srvKeepN) hE' $$ Hlinv Ht1 Ht with Hc
+  ihave ⟨Hci, -, -⟩ := walLentC_agree h γs i o $$ Hc Hs
+  ihave Hf := walLentCI_F0I h i o $$ Hci
+  imod ghostVar_update_halves (GF := GF) (WalRowSt.own i o) kp.γw _ _ $$ Hw1 Hw with ⟨Hw1, Hw2⟩
+  imod Hcl $$ %false [Hdd Hf Hw1] Hdk with -
+  · inext
+    iunfold walNoSaveR
+    simp only [Bool.false_and, Bool.false_eq_true, ite_false]
+    iframe Hdd
+    ileft
+    iexists i, o
+    iframe Hf Hw1
+  imodintro
+  iframe Hnc Hph Hw2
+
+end step8
+
 end EtcdGrove
 end Perennial
