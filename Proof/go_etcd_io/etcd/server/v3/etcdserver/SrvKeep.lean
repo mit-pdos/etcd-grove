@@ -79,6 +79,29 @@ def walNoSaveF0 (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI :
     (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗ (⌜o = none ∧ blank = false⌝ ∨
     (⌜o.isSome ∧ blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨ ⌜blank = false⌝))
 
+/-- (hNS H7, (d)+F1 amendment (α), 2026-12-09, coordinator-E #84 7542444690) `walNoSaveF0`'s body at the incarnation
+`i` and state `o` (the row's state ghost `γw` records them, `walNoSaveR`). -/
+def walNoSaveF0I (h : WalH GF) (blank : Bool) (i : Nat) (o : Option WalDur) : IProp GF :=
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iprop(WalFs.walDirIsI (W := h.W) h.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗
+    (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗ (⌜o = none ∧ blank = false⌝ ∨
+    (⌜o.isSome ∧ blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨ ⌜blank = false⌝))
+
+theorem walNoSaveF0_iff (h : WalH GF) (blank : Bool) :
+    walNoSaveF0 h blank ⊣⊢ ∃ i o, walNoSaveF0I h blank i o := by
+  unfold walNoSaveF0 walNoSaveF0I
+  constructor <;> iintro H <;> iexact H
+
+/-- (hNS H7, (α)) **The WAL row's state**, which the row's state ghost `γw` holds (half the row's, half code's): the
+directory's incarnation and state while the row holds them (`own`), or the lend's name while lent (`lent`). -/
+inductive WalRowSt | own (i : Nat) (o : Option WalDur) | lent (γl : GName)
+
+instance WalRowSt.countable : Pos.Countable WalRowSt :=
+  .ofInjective (fun
+      | .own i o => Pos.Countable.encode ((0 : Nat), i, o, (0 : GName))
+      | .lent γl => Pos.Countable.encode ((1 : Nat), (0 : Nat), (none : Option WalDur), γl))
+    (by rintro (⟨a, b⟩ | a) (⟨c, d⟩ | c) h <;> have h := Pos.encode_inj h <;> simp_all)
+
 /-- (hNS H4 (4b), 2026-12-08; Q-D, etcd-grove-03 #84 7471796484) `walNoSaveF`'s second arm: the opened WAL `h` at
 `Create`'s history `[]`. -/
 def walNoSaveF1 (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
@@ -91,16 +114,19 @@ inside a slot open. -/
 def walLentN : Namespace := nroot.@"srvWalLent"
 
 /-- (hNS H7, F1) **The lent WAL row's content**: the WAL directory's disk fragment as `walNoSaveF0` holds it (without
-its `blank` tie, which the lent arm states), or, once the lend is cancelled, the whole token. -/
-def walLentI (h : WalH GF) (γl : GName) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+its `blank` tie, which the lent arm states), or, once the lend is cancelled, the whole token. (hNS H7, (d)+F1 amendment
+(α), coordinator-E #84 7542444690) With half of the lend's state ghost `γs` at the content's incarnation and state
+(code holds the other half), so that code's plain update and its next crash-aware one see the same state. -/
+def walLentI (h : WalH GF) (γl γs : GName) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
   iprop((∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗
-      ⌜∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i)) ∨
+      ⌜∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗
+      ghostVar γs (1 : Qp).half (i, o)) ∨
     dghostVar γl (DFrac.own 1) ())
 
 /-- (hNS H7, F1) **The WAL row lent** to code's plain AUs (`wal.Discard`'s first, `wal.Create`'s rename): half the
 token, the other half code's, and the invariant holding the directory's fragment until both halves cancel the lend. -/
-def walLentF (h : WalH GF) (γl : GName) : IProp GF :=
-  iprop(dghostVar γl (DFrac.own (1 : Qp).half) () ∗ inv walLentN (walLentI h γl))
+def walLentF (h : WalH GF) (γl γs : GName) : IProp GF :=
+  iprop(dghostVar γl (DFrac.own (1 : Qp).half) () ∗ inv walLentN (walLentI h γl γs))
 
 
 /-- (hNS H7, F1) The lend's whole token excludes a half. -/
@@ -138,25 +164,32 @@ are `walNoSaveF0`, `walNoSaveF1`, each with the old arm's text; the meaning is u
 correction, proof-internal) The third arm: the WAL row lent (`walLentF`), at `blank = false`. -/
 def walNoSaveF (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
   iprop(WalFs.dirDurable (W := h.W) h.r ∗ (walNoSaveF0 h blank ∨ walNoSaveF1 h blank ∨
-    (⌜blank = false⌝ ∗ ∃ γl, walLentF h γl)))
+    (⌜blank = false⌝ ∗ ∃ γl γs, walLentF h γl γs)))
 
 /-- (hNS H4 (4b), 2026-12-08; Q-D) **The slot row's form of `walNoSaveF`** (`srvKeepAt`'s `.first false`): the opened
 arm `walNoSaveF1` at `e ∧ blank` (put there by `bootstrapContractK`'s `blank` flip at `wal.Create`'s success; the
 row's `γc` tie makes it the only possible arm there), else `walNoSaveF0`, or (hNS H7, F1, ledger (l)/(o), coordinator-E
-#84 7541221981) at `blank = false` the row lent (`walLentF`). -/
-def walNoSaveR (h : WalH GF) (blank e : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+#84 7541221981) at `blank = false` the row lent (`walLentF`). (hNS H7, (d)+F1 amendment (α), coordinator-E #84
+7542444690) With half of the row's state ghost `γw` (the key's `k.γw`; code holds the other half): the arm `walNoSaveF0`'s
+incarnation and state, or the lend's name. -/
+def walNoSaveR (h : WalH GF) (blank e : Bool) (γw : GName) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
   iprop(WalFs.dirDurable (W := h.W) h.r ∗
-    if e && blank then walNoSaveF1 h blank else (walNoSaveF0 h blank ∨ (⌜blank = false⌝ ∗ ∃ γl, walLentF h γl)))
+    if e && blank then walNoSaveF1 h blank else
+      ((∃ i o, walNoSaveF0I h blank i o ∗ ghostVar γw (1 : Qp).half (WalRowSt.own i o)) ∨
+       (⌜blank = false⌝ ∗ ∃ γl γs, walLentF h γl γs ∗ ghostVar γw (1 : Qp).half (WalRowSt.lent γl))))
 
-theorem walNoSaveR_F (h : WalH GF) (blank e : Bool) : walNoSaveR h blank e ⊢ walNoSaveF h blank := by
+theorem walNoSaveR_F (h : WalH GF) (blank e : Bool) (γw : GName) :
+    walNoSaveR h blank e γw ⊢ walNoSaveF h blank := by
   unfold walNoSaveR walNoSaveF
   cases (e && blank)
   · simp only [Bool.false_eq_true, ite_false]
-    iintro ⟨#Hd, (H | H)⟩
+    iintro ⟨#Hd, (⟨%i, %o, H, -⟩ | ⟨%hb, %γl, %γs, H, -⟩)⟩
     · iframe Hd
-      ileft; iexact H
+      ileft; iapply (walNoSaveF0_iff h blank).2; iexists i, o; iexact H
     · iframe Hd
-      iright; iright; iexact H
+      iright; iright; isplitr
+      · ipureintro; exact hb
+      iexists γl, γs; iexact H
   · simp only [ite_true]
     iintro ⟨#Hd, H⟩
     iframe Hd
@@ -358,6 +391,10 @@ structure SrvKN (GF : BundledGFunctors) where
   /-- (d6 (C)) the persisted-index floor `pf` (the lease's `pf_m`, `notes/lease-stage-b.md`): its authority is the
   payload's (`srvKB`, at most both data's index), raised at each sync (`srvOutK`) -/
   γpf : GName
+  /-- (hNS H7, (d)+F1 amendment (α), 2026-12-09; coordinator-E #84 7542444690) the first start's WAL row's state ghost
+  (`walNoSaveR`'s `γw`, `WalRowSt`): half the row's, half code's (`bootstrapContractK`'s pre); allocated by dist with
+  the slot -/
+  γw : GName
 
 end kn
 
@@ -488,10 +525,11 @@ raft's names `γ` (the registry included: `srvDurKeep k.γ` reads it, `srvKNOk` 
 no ghost variable can record: `srvKN_eq_of_openKey` needs it beside `γc`'s shot) and raft's snapshot hook `sd` (the
 one `newRaftNode` allocates the durability at): dist fixes all three at the slot's allocation, so that the gen arm
 names the slot's witness after `bootstrap` (F3). (hNS H7, N4 T4 rev. 2, 2026-12-08) And the open's crashed-side token
-name `γo`, allocated with the slot. -/
-def srvKeyF (ρ : ReqNames) (γ : SrvRaft) (γc γi γo : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames) :
+name `γo`, allocated with the slot. (hNS H7, (α), 2026-12-09) And the WAL row's state ghost `γw`. -/
+def srvKeyF (ρ : ReqNames) (γ : SrvRaft) (γc γi γo : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames)
+    (γw : GName) :
     SrvKeepKey GF := fun _ k => k.ρo = ρ ∧ k.γ = γ ∧ k.γc = γc ∧ k.γi = γi ∧ k.γo = γo ∧ k.h.toWalA = a ∧
-      k.νk.sd = sd ∧ k.νk.x = x
+      k.νk.sd = sd ∧ k.νk.x = x ∧ k.γw = γw
 
 /-- **A restart's key**: the names the boot allocated from the image: the removal counter `γm` and the image's
 writer `ρo`. While the backend is closed and not yet opened (`.restart _ false`), its file is at the image's data
@@ -536,7 +574,9 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
       else iprop(∃ (h : WalH GF) (blank : Bool), ⌜h.dir = srvWalDirOf dd ∧ WalFs.InArea h.r h.dir go!"wal" ∧
           cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R ∧
           -- (hNS H4, 2026-12-07; Q-D) the key's witnesses are over this row's WAL area (`srvKeyF`'s `a`)
-          ∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.h.toWalA = h.toWalA⌝ ∗ srvWalKeep h ∗ walNoSaveR h blank e ∗
+          ∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.h.toWalA = h.toWalA⌝ ∗ srvWalKeep h ∗
+        -- (hNS H7, (d)+F1 (α)) the WAL row at the key's state ghost `γw`
+        (∃ γw : GName, ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.γw = γw⌝ ∗ walNoSaveR h blank e γw) ∗
         -- (hNS H7, N4 T4 rev. 2) the data row at the key's `γc`, `γo`
         (∃ γc γo : GName, ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.γc = γc ∧ k.γo = γo⌝ ∗
           dataKeepF h dd blank e γc γo) ∗

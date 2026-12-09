@@ -222,6 +222,40 @@ def walAreaUnnamedK (dir : GoString) : IProp GF :=
        iprop(∃ (i : Nat) (d : WalDur), WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
         ⌜walFilesFactsC id cid walFresh [] d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗ WalFs.walCleanI a.dir i)))
 
+/-- (hNS H7 (p), 2026-12-09, coordinator-E #84 7542353326) **`walAreaBlankK` at the WAL area `a`** (its body, the
+area named: `bootstrapContractK`'s pre is at the witness's area, `wal.bootResLeftKA`). -/
+def walAreaBlankAK (a : WalA GF) (dir : GoString) : IProp GF :=
+  iprop(⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+     iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
+      Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
+      Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)) ∗
+    ∃ (id cid : w64), walFilesRK a id cid walFresh [])
+
+/-- `walAreaBlankK` is `walAreaBlankAK` at some area (hNS H7 (p)). -/
+theorem walAreaBlankK_iffAK (dir : GoString) :
+    walAreaBlankK (GF := GF) dir ⊣⊢ ∃ a : WalA GF, walAreaBlankAK a dir := by
+  unfold walAreaBlankK walAreaBlankAK
+  constructor <;> iintro H <;> iexact H
+
+/-- (hNS H7 (p)) **`walAreaUnnamedK` at the WAL area `a`**. -/
+def walAreaUnnamedAK (a : WalA GF) (dir : GoString) : IProp GF :=
+  iprop(⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+     iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
+      Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
+      Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)) ∗
+    ∃ (id cid : w64),
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(∃ (i : Nat) (d : WalDur), WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+        ⌜walFilesFactsC id cid walFresh [] d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗ WalFs.walCleanI a.dir i)))
+
+/-- `walAreaUnnamedK` is `walAreaUnnamedAK` at some area (hNS H7 (p)). -/
+theorem walAreaUnnamedK_iffAK (dir : GoString) :
+    walAreaUnnamedK (GF := GF) dir ⊣⊢ ∃ a : WalA GF, walAreaUnnamedAK a dir := by
+  unfold walAreaUnnamedK walAreaUnnamedAK
+  constructor <;> iintro H <;> iexact H
+
 /-- **The data directory `d` with a first start's leftovers, at instances and roots of its own** (B4 S3,
 `notes/etcd-crash-b4-trusted.md` §2.2): `dataAreaFresh` with `dataLeft h blank` in place of "no name" (the keep
 slot's form, `wal.bootResLeftK`, as `dataAreaFresh` is `wal.bootResK`'s). -/

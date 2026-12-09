@@ -394,14 +394,15 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- (F3) **The WAL row at `blank := false`** (before the `e` flip): `walNoSaveF0`'s third arm. -/
-theorem walNoSaveR_blankOff (h : WalH GF) (blank : Bool) : walNoSaveR h blank false ⊢ walNoSaveR h false false := by
-  unfold walNoSaveR walNoSaveF0
+theorem walNoSaveR_blankOff (h : WalH GF) (blank : Bool) (γw : GName) :
+    walNoSaveR h blank false γw ⊢ walNoSaveR h false false γw := by
+  unfold walNoSaveR walNoSaveF0I
   simp only [Bool.false_and, Bool.false_eq_true, ite_false]
-  iintro ⟨Hd, (⟨%i, %o, Hi, %hns, Hc, -⟩ | ⟨-, Hl⟩)⟩
+  iintro ⟨Hd, (⟨%i, %o, ⟨Hi, %hns, Hc, -⟩, Hw⟩ | ⟨-, Hl⟩)⟩
   · iframe Hd
     ileft
     iexists i, o
-    iframe Hi Hc
+    iframe Hi Hc Hw
     isplitr
     · ipureintro; exact hns
     iright; iright; ipureintro; trivial

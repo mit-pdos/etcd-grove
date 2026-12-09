@@ -11,7 +11,7 @@ backend's open, `bootstrap.go:102`; `blank` at `wal.Create`'s success, `:233`→
 instantiated from the slot. `bootstrapContractK` is its restatement over the slot (the draft's §1 walks the Go code
 with the slot step at each line):
 
-* **pre**, in place of `wal.bootRes cfg`: the callee's side of the leftovers (`wal.bootResLeftK`), the slot at the
+* **pre**, in place of `wal.bootRes cfg`: the callee's side of the leftovers at the witness's WAL area (`wal.bootResLeftKA kp.h.toWalA`), the slot at the
   generation `L` with code's half of its phase at `.first false false false`; the caller's witness `kp` (its caller
   fields, `srvKPayEq`; the key holds of every witness agreeing with it), `γc` pending and the payload's initial
   resource `Ki`; the crash-mode open's mode (`srvFirstMd`, at every inode the open names or creates) with its payload
@@ -69,10 +69,11 @@ snapshot hook `νk.sd` (the names `νk` are bound at the `n` flip, where `newRaf
 area (the key `srvKeyF` pins it). (hNS H4 (4b), 2026-12-08; G7 (A)) And raft's arm `νk.x` (the key pins it; the
 caller takes `kp.νk.x` the vacancy's arm, which `newRaftNode`'s allocation gives the names at the flip). (d6 (C),
 2026-12-08) And the payload's floors `γq`, `γpf`; (hNS H7, N4 T4 rev. 2, 2026-12-08) and the open's crashed-side
-token name `γo` (allocated with the slot). -/
+token name `γo` (allocated with the slot); (hNS H7, (d)+F1 amendment (α), 2026-12-09) and the WAL row's state ghost
+`γw` (allocated with the slot). -/
 def srvKPayEq (k kp : SrvKN GF) : Prop :=
   k.γ = kp.γ ∧ k.ρo = kp.ρo ∧ k.νk.sd = kp.νk.sd ∧ k.νk.x = kp.νk.x ∧ k.γd = kp.γd ∧ k.γm = kp.γm ∧ k.γc = kp.γc ∧ k.γi = kp.γi ∧
-    k.γo = kp.γo ∧ k.h.toWalA = kp.h.toWalA ∧ k.γq = kp.γq ∧ k.γpf = kp.γpf
+    k.γo = kp.γo ∧ k.h.toWalA = kp.h.toWalA ∧ k.γq = kp.γq ∧ k.γpf = kp.γpf ∧ k.γw = kp.γw
 
 end witness
 
@@ -163,14 +164,17 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
-        -- in place of `wal.bootRes cfg`: the leftovers' callee side, the slot and code's half of its phase
-        wal.bootResLeftK cfg ∗
+        -- in place of `wal.bootRes cfg`: the leftovers' callee side, the slot and code's half of its phase; (hNS H7 (p),
+        -- coordinator-E #84 7542353326) the leftovers at the witness's WAL area
+        wal.bootResLeftKA kp.h.toWalA cfg ∗
         srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init
           (KbL L) (KbcL L) kr γph γt0 L ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗
         -- (T2, T3; Q3) the witness's `γc`, pending (the slot's row holds it from the open on), and the payload's initial
         -- resource (dist: `γi`'s pending half)
         dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ Ki ∗
+        -- (hNS H7, (d)+F1 amendment (α), coordinator-E #84 7542444690) code's half of the WAL row's state ghost
+        (∃ (i : Nat) (o : Option WalDur), ghostVar kp.γw (1 : Qp).half (WalRowSt.own i o)) ∗
         -- (hNS H7, N4: `token γt`, F-N4-5 (a); allocated with the slot, N4 T4 rev. 2) the open's crashed-side token
         token γt ∗
         -- the crash-mode open: the payload's step law, the saved certificate predicate, the certificate law at every

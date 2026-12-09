@@ -113,14 +113,15 @@ theorem memberFirstCrashF0e_law_holds (C : etcd_dist.MemberCl)
   simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte]
   icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, ⟨%γc0, %γo0, -, Hdk⟩, Hrs, ⟨%x, Htok, -⟩, Hγd, ⟨%k, %hk, #Hsp, HKb, Htie⟩⟩
   -- (hNS H4 (4b)) the row's form of the WAL row
-  ihave Hrow := walNoSaveR_F h blank _ $$ Hrow
+  icases Hrow with ⟨%γwr, -, Hrow⟩
+  ihave Hrow := walNoSaveR_F h blank _ γwr $$ Hrow
   obtain ⟨hdir, hin, hcl, hsio, hr, -⟩ := hp
   obtain ⟨hkOk, -, hkh⟩ := hk
   have hkjd : (cfg.DataDir', k.jd) ∈ h.R := hkh ▸ hkOk.2.2.2.2.2.1
   subst hkh
   -- the WAL area's file-system instance is the program's (`HasExt`'s `sem_eq`)
   obtain ⟨γk, ρo, ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
-    νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi, γo, γq, γpf⟩ := k
+    νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi, γo, γq, γpf, γrw⟩ := k
   have hS : Sf = ext := Hf.sem_eq.symm.trans has.sem_eq
   subst hS
   -- the old generation's tree: the roots, the crashed tree well formed, the snapshot directory's spine
@@ -137,7 +138,7 @@ theorem memberFirstCrashF0e_law_holds (C : etcd_dist.MemberCl)
   icases HKb with ⟨-, HKB⟩
   imod hBF0 ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V'
     ⟨γk, ρo, ⟨⟨Sf, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
-      νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi, γo, γq, γpf⟩ Q blank hA1 $$ HKB [Htie] Hcr Hrest
+      νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi, γo, γq, γpf, γrw⟩ Q blank hA1 $$ HKB [Htie] Hcr Hrest
     with ⟨%i0, %hdb, Hrest, Hdbl⟩
   · iunfold srvCreateTie; iexact Htie
   have hDw : ∀ i ∈ [i0], ¬ WalFs.InAreaDir V'.now jr i := by

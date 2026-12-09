@@ -158,7 +158,7 @@ theorem memberFirstCrashFTP_law_holds (C : etcd_dist.MemberCl)
   obtain ⟨⟨r', hγ⟩, hdir, hmd, -, -, hkjd, hr, -⟩ := hk
   -- the WAL area's file-system instance is the program's (`HasExt`'s `sem_eq`)
   obtain ⟨γk, ρo, ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
-    νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi, γo, γq, γpf⟩ := k
+    νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi, γo, γq, γpf, γrw⟩ := k
   have hS : Sf = ext := Hf.sem_eq.symm.trans has.sem_eq
   subst hS
   simp only at hγ hdir hmd hkjd hr

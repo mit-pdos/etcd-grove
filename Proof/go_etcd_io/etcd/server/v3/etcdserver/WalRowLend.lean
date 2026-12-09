@@ -33,58 +33,95 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- (hNS H7, F1) The lend's content: `walLentI`'s left arm. -/
-def walLentC (h : WalH GF) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
-  iprop(∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗
+/-- (hNS H7, F1) The lend's content at the incarnation `i` and state `o` (`walLentI`'s left arm but the state ghost's
+half). -/
+def walLentCI (h : WalH GF) (i : Nat) (o : Option WalDur) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+  iprop(WalFs.walDirIsI (W := h.W) h.dir i o ∗
     ⌜∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i))
 
-theorem walLentI_eq (h : WalH GF) (γl : GName) :
-    walLentI h γl = iprop(walLentC h ∨ dghostVar γl (DFrac.own 1) ()) := rfl
+/-- (hNS H7, F1, (α)) The lend's content: `walLentI`'s left arm, with the state ghost `γs`'s half. -/
+def walLentC (h : WalH GF) (γs : GName) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+  iprop(∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗
+      ⌜∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗
+      ghostVar γs (1 : Qp).half (i, o))
 
-instance walLentC_timeless (h : WalH GF) : Timeless (walLentC h) := by
+theorem walLentC_iff (h : WalH GF) (γs : GName) :
+    walLentC h γs ⊣⊢ ∃ (i : Nat) (o : Option WalDur), walLentCI h i o ∗ ghostVar γs (1 : Qp).half (i, o) := by
+  unfold walLentC walLentCI
+  constructor
+  · iintro ⟨%i, %o, Hd, %ho, Hc, Hs⟩
+    iexists i, o
+    iframe Hd Hc Hs
+    ipureintro; exact ho
+  · iintro ⟨%i, %o, ⟨Hd, %ho, Hc⟩, Hs⟩
+    iexists i, o
+    iframe Hd Hc Hs
+    ipureintro; exact ho
+
+theorem walLentI_eq (h : WalH GF) (γl γs : GName) :
+    walLentI h γl γs = iprop(walLentC h γs ∨ dghostVar γl (DFrac.own 1) ()) := rfl
+
+instance walLentCI_timeless (h : WalH GF) (i : Nat) (o : Option WalDur) : Timeless (walLentCI h i o) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  have : ∀ i, Timeless (WalFs.walCleanI (W := h.W) h.dir i) := fun _ => by unfold WalFs.walCleanI; infer_instance
+  unfold walLentCI; infer_instance
+
+instance walLentC_timeless (h : WalH GF) (γs : GName) : Timeless (walLentC h γs) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   have : ∀ i, Timeless (WalFs.walCleanI (W := h.W) h.dir i) := fun _ => by unfold WalFs.walCleanI; infer_instance
   unfold walLentC; infer_instance
 
-/-- (hNS H7, F1) **The lend's content is the row's fragment at `blank = false`** (`walNoSaveF0`'s third arm). -/
-theorem walLentC_F0 (h : WalH GF) : walLentC h ⊢ walNoSaveF0 h false := by
-  unfold walLentC walNoSaveF0
-  iintro ⟨%i, %o, Hd, %ho, Hc⟩
-  iexists i, o
+/-- (hNS H7, F1) **The lend's content is the row's fragment at `blank = false`** (`walNoSaveF0I`'s third arm). -/
+theorem walLentCI_F0I (h : WalH GF) (i : Nat) (o : Option WalDur) : walLentCI h i o ⊢ walNoSaveF0I h false i o := by
+  unfold walLentCI walNoSaveF0I
+  iintro ⟨Hd, %ho, Hc⟩
   iframe Hd Hc
   isplitr
   · ipureintro; exact ho
   iright; iright; ipureintro; rfl
 
-/-- (hNS H7, F1, plan §3 item 3) **Lending the WAL row** (at `blank = false`): the fragment into a fresh invariant
-`walLentN`, the token `γl` halved: the row's half in `walLentF`, code's half and a copy of the invariant out. A ghost
-and an invariant allocation: no slot open, no `notCrashed`. -/
-theorem walRow_lend (h : WalH GF) (E : CoPset) :
-    ⊢ walNoSaveF0 h false ={E}=∗ ∃ γl, walLentF h γl ∗ dghostVar γl (DFrac.own (1 : Qp).half) () ∗
-      inv walLentN (walLentI h γl) := by
-  unfold walNoSaveF0
-  iintro ⟨%i, %o, Hd, %ho, Hc, -⟩
+/-- The row's fragment is the lend's content. -/
+theorem walNoSaveF0I_CI (h : WalH GF) (blank : Bool) (i : Nat) (o : Option WalDur) :
+    walNoSaveF0I h blank i o ⊢ walLentCI h i o := by
+  unfold walLentCI walNoSaveF0I
+  iintro ⟨Hd, %ho, Hc, -⟩
+  iframe Hd Hc
+  ipureintro; exact ho
+
+/-- (hNS H7, F1, plan §3 item 3; (α)) **Lending the WAL row** at the state `(i, o)` recorded by both halves of the row's
+state ghost `γw`: the fragment into a fresh invariant `walLentN` with half of a fresh state ghost `γs` at `(i, o)`, the
+token `γl` halved: the row's half in `walLentF`, code's half, `γs`'s other half and a copy of the invariant out; both
+halves of `γw` at `.lent γl`. A ghost and an invariant allocation: no slot open. -/
+theorem walRow_lend (h : WalH GF) (γw : GName) (i : Nat) (o : Option WalDur) (E : CoPset) :
+    ⊢ walLentCI h i o -∗ ghostVar γw (1 : Qp).half (WalRowSt.own i o) -∗
+      ghostVar γw (1 : Qp).half (WalRowSt.own i o) ={E}=∗
+      ∃ γl γs, walLentF h γl γs ∗ ghostVar γw (1 : Qp).half (WalRowSt.lent γl) ∗
+        ghostVar γw (1 : Qp).half (WalRowSt.lent γl) ∗ dghostVar γl (DFrac.own (1 : Qp).half) () ∗
+        inv walLentN (walLentI h γl γs) ∗ ghostVar γs (1 : Qp).half (i, o) := by
+  iintro Hc Hw1 Hw2
   imod dghostVar_alloc (GF := GF) () with ⟨%γl, Ht⟩
   icases dghostVar_split γl () (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) $$ [Ht] with ⟨Ht1, Ht2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Ht
-  imod inv_alloc walLentN E (walLentI h γl) $$ [Hd Hc] with #Hinv
+  imod ghostVar_alloc (GF := GF) (i, o) with ⟨%γs, Hs⟩
+  icases (ghostVar_split_half (GF := GF) γs 1 (i, o)).1 $$ Hs with ⟨Hs1, Hs2⟩
+  imod ghostVar_update_halves (GF := GF) (WalRowSt.lent γl) γw _ _ $$ Hw1 Hw2 with ⟨Hw1, Hw2⟩
+  imod inv_alloc walLentN E (walLentI h γl γs) $$ [Hc Hs1] with #Hinv
   · inext
     rw [walLentI_eq]
     ileft
-    unfold walLentC
+    iapply (walLentC_iff h γs).2
     iexists i, o
-    iframe Hd Hc
-    ipureintro; exact ho
+    iframe Hc Hs1
   imodintro
-  iexists γl
+  iexists γl, γs
   unfold walLentF
-  iframe Ht1 Ht2 Hinv
+  iframe Ht1 Ht2 Hinv Hw1 Hw2 Hs2
 
 /-- (hNS H7, F1, plan §3 item 3') **Code's access to the lent fragment** at a plain AU: code's half of the token
 excludes the cancelled arm. -/
-theorem walLent_acc (h : WalH GF) (γl : GName) (E : CoPset) (hE : ↑walLentN ⊆ E) :
-    ⊢ inv walLentN (walLentI h γl) -∗ dghostVar γl (DFrac.own (1 : Qp).half) () ={E, E \ ↑walLentN}=∗
-      walLentC h ∗ dghostVar γl (DFrac.own (1 : Qp).half) () ∗ (walLentC h ={E \ ↑walLentN, E}=∗ True) := by
+theorem walLent_acc (h : WalH GF) (γl γs : GName) (E : CoPset) (hE : ↑walLentN ⊆ E) :
+    ⊢ inv walLentN (walLentI h γl γs) -∗ dghostVar γl (DFrac.own (1 : Qp).half) () ={E, E \ ↑walLentN}=∗
+      walLentC h γs ∗ dghostVar γl (DFrac.own (1 : Qp).half) () ∗ (walLentC h γs ={E \ ↑walLentN, E}=∗ True) := by
   iintro #Hinv Ht
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   rw [walLentI_eq]
@@ -96,11 +133,10 @@ theorem walLent_acc (h : WalH GF) (γl : GName) (E : CoPset) (hE : ↑walLentN �
     inext; ileft; iexact Hc
   · iexfalso; iapply walLent_tok_excl γl $$ Hf Ht
 
-/-- (hNS H7, F1, plan §3 items 4-5) **Cancelling the lend** with both halves of the token: the fragment back, the
-whole token in the invariant. Inside a slot open (`walLentN` disjoint from `srvKeepN`); the caller closes the row at
-`walNoSaveF0` (by `walLentC_F0` at `blank = false`, or at the fragment's new shape) or `walNoSaveF1`. -/
-theorem walLentF_cancel (h : WalH GF) (γl : GName) (E : CoPset) (hE : ↑walLentN ⊆ E) :
-    ⊢ walLentF h γl -∗ dghostVar γl (DFrac.own (1 : Qp).half) () ={E}=∗ walLentC h := by
+/-- (hNS H7, F1, plan §3 items 4-5) **Cancelling the lend** with both halves of the token: the fragment back (with
+the state ghost's half), the whole token in the invariant. Inside a slot open (`walLentN` disjoint from `srvKeepN`). -/
+theorem walLentF_cancel (h : WalH GF) (γl γs : GName) (E : CoPset) (hE : ↑walLentN ⊆ E) :
+    ⊢ walLentF h γl γs -∗ dghostVar γl (DFrac.own (1 : Qp).half) () ={E}=∗ walLentC h γs := by
   unfold walLentF
   iintro ⟨Ht1, #Hinv⟩ Ht2
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
@@ -112,6 +148,16 @@ theorem walLentF_cancel (h : WalH GF) (γl : GName) (E : CoPset) (hE : ↑walLen
       iexact Ht
     imodintro; iexact Hc
   · iexfalso; iapply walLent_tok_excl γl $$ Hf Ht1
+
+/-- (hNS H7, (α)) **The lend's state agrees with code's half**. -/
+theorem walLentC_agree (h : WalH GF) (γs : GName) (i : Nat) (o : Option WalDur) :
+    ⊢ walLentC h γs -∗ ghostVar γs (1 : Qp).half (i, o) -∗
+      walLentCI h i o ∗ ghostVar γs (1 : Qp).half (i, o) ∗ ghostVar γs (1 : Qp).half (i, o) := by
+  iintro Hc Hs2
+  icases (walLentC_iff h γs).1 $$ Hc with ⟨%i', %o', Hc, Hs1⟩
+  icases ghostVar_agree (GF := GF) γs _ _ _ _ $$ Hs1 Hs2 with %Heq
+  cases Heq
+  iframe Hc Hs1 Hs2
 
 end lend
 

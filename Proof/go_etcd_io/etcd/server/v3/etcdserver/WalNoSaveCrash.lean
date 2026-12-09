@@ -60,7 +60,7 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
         WalFs.walCleanI (W := W') h.dir 0) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walNoSaveF walNoSaveF0 walNoSaveF1 walLentF
-  iintro ⟨Hcs, -, (⟨%i, %o, Hd, %ho, Hcl, Hb⟩ | ⟨Hh, #Hcl, %hb⟩ | ⟨%hbf, %γl, Htk, #Hinv⟩)⟩
+  iintro ⟨Hcs, -, (⟨%i, %o, Hd, %ho, Hcl, Hb⟩ | ⟨Hh, #Hcl, %hb⟩ | ⟨%hbf, %γl, %γs, Htk, #Hinv⟩)⟩
   rotate_right
   · -- (hNS H7, F1) the row lent: open the lend, keep its content across the crash (the keep lemmas give the old
     -- fragment back), close it again
@@ -71,7 +71,7 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
     imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
     unfold walLentI
     icases Hi with >Hi
-    icases Hi with (⟨%i, %o, Hd, %ho, Hcl⟩ | Hf)
+    icases Hi with (⟨%i, %o, Hd, %ho, Hcl, Hs⟩ | Hf)
     rotate_right
     · iexfalso; iapply walLent_tok_excl γl $$ Hf Htk
     cases o with
@@ -79,8 +79,8 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
       have e1 : WalFs.walDirIsI (W := h.W) h.dir i none = WalFs.walAbsentI (W := h.W) h.dir i := rfl
       irevert Hd; rw [e1]; iintro Hd
       icases WalFs.walAbsent_crash_keep h.W W' h.dir i $$ Hcs Hd with ⟨Hd, Ha⟩
-      imod Hclose $$ [Hd Hcl] with -
-      · inext; ileft; iexists i, none; rw [e1]; iframe Hd Hcl; ipureintro; exact ho
+      imod Hclose $$ [Hd Hcl Hs] with -
+      · inext; ileft; iexists i, none; rw [e1]; iframe Hd Hcl Hs; ipureintro; exact ho
       imodintro
       ileft; iframe Ha; ipureintro; exact hbf
     | some d =>
@@ -91,14 +91,14 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
       · cases hn
       icases WalFs.walDiskAt_crash_clean_keep0 h.W W' h.dir i d hd.1 $$ Hcs Hd Hcl with
           ⟨Hd, (⟨Ha, -⟩ | ⟨%I, %k, ⟨%hI, %hk⟩, Hd', #Hcl'⟩)⟩
-      · imod Hclose $$ [Hd] with -
-        · inext; ileft; iexists i, some d; rw [e1]; iframe Hd; isplitr
+      · imod Hclose $$ [Hd Hs] with -
+        · inext; ileft; iexists i, some d; rw [e1]; iframe Hd Hs; isplitr
           · ipureintro; exact ho
           iright; iexact Hcl
         imodintro
         ileft; iframe Ha; ipureintro; exact hbf
-      · imod Hclose $$ [Hd] with -
-        · inext; ileft; iexists i, some d; rw [e1]; iframe Hd; isplitr
+      · imod Hclose $$ [Hd Hs] with -
+        · inext; ileft; iexists i, some d; rw [e1]; iframe Hd Hs; isplitr
           · ipureintro; exact ho
           iright; iexact Hcl
         imodintro
