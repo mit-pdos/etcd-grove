@@ -26813,3 +26813,28 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Evidence:** no deployment proved today restarts with revocable leases: `srvModeOk` (`MemberDir.lean:103-106`) excludes
   `.revocable` at `.stopped`/`.crashed`, and theorem A runs at `lmOf d = .none`. P costs 50–120 lines against (i)'s 200–400.
 - **Scope line (STATUS, Known limitations):** revocable-lease restarts are not covered; (C)'s floor is the plan for when they are.
+
+## 2026-12-09 — Reads after `Cleanup`: the fork fix of `etcd-read-after-backend-close-panic` (proposed; awaiting coordinator-E, #84)
+
+- **Specs:**
+  - etcdserver: `EtcdServer.Cleanup`, `Range`, `Txn`, `RangeStream`, `Compact`; `rangeStream` (an axiom); the new `readBackend`, `rangeOpen`, `countOpen`.
+  - auth: `authStore.lockedReadTx`, `Close`, `isOpPermitted`, `IsAdminPermitted`, `CheckPassword`, and the new `unlockReadTx`.
+  - v3rpc's error map.
+- **Defect (of the Go code, not a spec):** a read that starts after `Cleanup` closed the backend dereferences its nil read transaction. Today the proof avoids it by a census: every store reader token and auth reader comes back before `Cleanup` (the stop request returns the serving stocks' tokens after `GracefulStop`). Go does not guarantee that census: a removed member's self-stop, and `embed`'s fallback to `grpc.Server.Stop`. So the auth-on graceful stop (M6, #92) has no proof without a premise. The user decided (#84, 2026-12-09): fix it in the fork, no premise.
+- **Evidence:** `issues/etcd-read-after-backend-close-panic.md` (5 of 5 panics at `94728676f`). The fork fix is upamanyus/etcd `0fc9cac3c` (`40f589921` on lease-s4lease's `e1c6e849a`). The design is in `/shared/tmp/ps2/readclose/DESIGN.md`.
+- **Proposed changes (exact texts go in the pre-edit packet):**
+  - **`bemuP`** (defs) gains `s.beClosed`: `↦{q} false` with the open share, `↦{q} true` with the live flag.
+  - **The new `readBackend`:**
+    - pre: a `bemu` reader slot and the reader's resources;
+    - post: either `ErrStopped`, or the read's post with the backend open throughout.
+  - **`Range`/`Txn`/`RangeStream`:**
+    - their error arms admit `ErrStopped`, already within `applyErrIs`, so no text change is expected;
+    - their preconditions need a `bemu` reader slot inside the handler's resources (sealed `srvRdCall`/`isServerReq`).
+  - **`rangeStream`** (axiom): gains the `ErrStopped` arm, so it goes through axiom review.
+  - **`lockedReadTx`:**
+    - post: either `ErrAuthStoreClosed` with `beRd` back, or the locked transaction with `beMu` still held;
+    - the new `unlockReadTx` gives `beRd` back.
+  - **`Close`:** pre gains a `beMu` slot; post records the store closed.
+  - **`authErrIs`** gains `ErrAuthStoreClosed`. `permVerdict`/`adminVerdict`/`passwordChecked` treat it as a refusal.
+  - **The error map** gains `ErrAuthStoreClosed ↦ ErrGRPCStopped`.
+- **Decision:** pending (coordinator-E, #84). Specs are not edited before the OK.

@@ -89,6 +89,7 @@ func TestV3SerializableReadsOnRemovedMember(t *testing.T) {
 	close(stop)
 	wg.Wait()
 
+	target.Client.Close()
 	target.Terminate(t)
 	clus.Members = clus.Members[:2]
 }

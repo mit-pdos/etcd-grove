@@ -74,6 +74,20 @@ of the store is in flight: exactly what etcd's `Cleanup` does not wait for. A pr
 path over this API has to add that wait (the gate in the notes below), so the bug cannot survive
 it. Reading during or after mvcc's own `Close` is allowed (it touches no backend), as in etcd.
 
+## Fix
+
+Fixed on the goosed fork (2026-12-09), not yet upstream: upamanyus/etcd `0fc9cac3c`, branch
+`goose-lean-readclose/2026-12-09` on the pin `94728676f` (and `40f589921`, branch
+`goose-lean-readclose-lease/2026-12-09`, the same commit on `e1c6e849a`). The server's store reads
+(`Range`, `RangeStream`'s chunks and count, the read-only `Txn`, `Compact`'s `ForceCommit`,
+`StorageVersion`, `Defragment`) run under `bemu` as readers and fail with `ErrStopped` once `Cleanup`
+set `beClosed` and closed the backend under its write lock. The auth store's checks hold `beMu` as
+readers while they read the backend and fail with `ErrAuthStoreClosed` (mapped to `ErrGRPCStopped`)
+once `Close` set `closed`, which also covers the auth store's variant below. The reproduction is in
+the fork as `tests/integration/v3_removed_member_reads_test.go` (it panicked 5 of 5 runs at
+`94728676f` and passes with the fix), with unit tests `TestReadAfterCleanup` and
+`TestReadConcurrentWithCleanup`.
+
 ## Notes
 
 - What #22189 does not say: the common read path (`Range`, serializable) is reached too, so
