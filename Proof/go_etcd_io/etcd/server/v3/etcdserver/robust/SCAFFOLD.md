@@ -1408,3 +1408,10 @@ one place, to be taken as a single sketch to the coordinator (2026-12-09).
     `S.Pm X cl.C dc g ∗ S.Fx … d ⊢ |={⊤}=> (∀ md, X (.made md [] 0) ==∗ X .none) ∗ S.Fx … d`.
   - **Gap 7 (#92 7563550892):** `walExistF.law` and `walDiscardF.law` take `(∃ jd, (cfg.DataDir', jd) ∈ a.R ∧
     cfg.DataDir' ≠ a.r)`, and BtF's pure premises gain it (the glue: `memberAreasFresh`/`compLeft_split`).
+- **MR8′ (#92 7563938717, the data helper; robust-m4, after l2 eeb1af9b42):**
+  - (A) `dataRemoveF.law`'s post is `∃ d', ⌜d'.db = none⌝ ∗ S.Fx … d'` (the backend gone), and `dataDiscardUpdF.law`
+    gains the premise `d.db = none`: `S.Fx` alone cannot say it (it is also `hNoWal`'s output, where `db` may be live).
+  - (B) the payload's update is `btfDiscUpd X := ∀ md, X (.made md [] 0) ={walAuMask ∖ ↑walStoreN}=∗ X .none` (in
+    `walDiscardF.law`'s pre and `dataDiscardUpdF.law`'s post): a bare `==∗` cannot take the member's half of
+    `walFresh` out of `inv memberN`; the mask is the one `wal.Discard`'s store commit fires at (`DiscardR`: `walAuMask`,
+    with `walStoreN` open), which `memberN` is disjoint from.
