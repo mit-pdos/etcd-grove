@@ -35,6 +35,21 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   branch receives it. To be designed and reviewed on its own (CLAUDE.md, "Changes to Perennial"); coordinator-E
   rejected building it for H7 (a change shaped by one proof).
 - **Status.** Open; not started.
+### `int(x)`/`uint64(x)` of a float: only `int64` has a spec (2026-12-09, #90 part E, lease-timing)
+
+- **Limitation.** Since Perennial `b6a3ea1fa` (in `lean` `277a05ad8`, the float work of branch `ceil-value-spec/2026-12-08`),
+  `convert_float64_to_integer` steps `T(x)` to an `if` on whether `T` represents `x`'s truncation (that integer, else
+  `ArbitraryInt`); `wp_auto` leaves the `if`, and Perennial gives its spec at `int64` only (`wp_float64_to_int64`).
+- **Needed by.** Every float-to-integer conversion proved here (they did `wp_apply wp_ArbitraryInt` before the pin
+  moved to `277a05ad8`): to `int64` (and `time.Duration`, through `int64`) and `int` and `uint64`.
+- **Workaround.** `Proof/FloatToInt.lean`: `wp_float64_to_int` and `wp_float64_to_uint64`, `wp_float64_to_int64`'s
+  proof at the other two types. No assumption.
+- **Proposed.** The same lemmas in Perennial's `Theory/FloatRound.lean` beside `wp_float64_to_int64` (or one over any
+  64-bit integer type); the local file then goes. **Status:** not filed.
+- **Landed with it (2026-12-09, pin `277a05ad8`).** Perennial's exact float specs (`math.Ceil`/`Floor`/`Trunc`/`Modf`
+  values, `Copysign` bits, `IsInf`, `time.Duration.Seconds` within a second of `d / 1s`) and the in-range
+  float-to-integer rule; etcd-grove's `math.Ceil.spec` restated as Perennial's (ledger 2026-12-09).
+
 ### `sort.Sort` with a near-order `Less`: `sort.Sort.gapLessSpec` (2026-12-08, #90 item 1, lease-timing)
 
 - **Limitation.** Perennial proves `sort.Sort` for a strict weak order; this repository proves it for any `Less`,

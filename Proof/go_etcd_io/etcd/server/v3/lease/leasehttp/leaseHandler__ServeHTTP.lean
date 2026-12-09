@@ -25,6 +25,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRespo
 public import Perennial.Spec.errors.AsType
 public import Perennial.Proof.fmt.Results
 public import Perennial.Proof.time.Link
+import Proof.FloatToInt
 
 @[expose] public section
 
@@ -669,7 +670,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
             · iframe #; iframe Htok; ipureintro; exact Hb
             wp_apply hSec dr as %fs -
             try wp_auto
-            wp_apply wp_ArbitraryInt as %x -
+            wp_apply wp_float64_to_int64 as %x -
             try wp_auto
             -- `l.TTL()`: the lease's `ttl` field, read-only
             iapply fupd_wp

@@ -24,6 +24,7 @@ public import Spec.math.rand.Float64
 public import Spec.time.Duration__Seconds_ptr
 public import Spec.k8s_io.apimachinery.pkg.api.errors.IsTooManyRequests
 public import Spec.k8s_io.apimachinery.pkg.api.errors.IsInternalError
+import Proof.FloatToInt
 
 @[expose] public section
 
@@ -214,7 +215,7 @@ theorem Reflector.watch.wp_proof
     (try wp_auto)
     wp_apply wp_float64_add as %_ -
     (try wp_auto)
-    wp_apply wp_ArbitraryInt as %tos -
+    wp_apply wp_float64_to_int64 as %tos -
     (try wp_auto)
     wp_apply (wp_LastSyncResourceVersion r (rvStr w0) u) $$ [$Hpkg $Hown] as Hown
     (try wp_auto)

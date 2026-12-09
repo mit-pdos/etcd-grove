@@ -13,6 +13,7 @@ module
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.RunLoopSpecs
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.Hyps
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.ReplyChanDefs
+import Proof.FloatToInt
 @[expose] public section
 
 noncomputable section
@@ -176,7 +177,7 @@ theorem swift.Replica.run.wp_proof (X : Type)
     wp_apply wp_float64_mul as %f1 _
     wp_apply wp_float64_mul as %f2 _
     try wp_auto
-    wp_apply wp_ArbitraryInt as %x' _
+    wp_apply wp_float64_to_int64 as %x' _
     try wp_auto
     wp_if_destruct
     · try wp_auto
