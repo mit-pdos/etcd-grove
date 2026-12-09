@@ -729,15 +729,6 @@ def epochEnded (γl : GName) (ε : Nat) : IProp GF :=
 instance epochEnded_persistent (γl : GName) (ε : Nat) : Persistent (epochEnded (GF := GF) γl ε) := by
   unfold epochEnded; infer_instance
 
-/-- **The epoch `ε` of the lessor `γl` started** at the reading `(ms, τs)`, with the handover bound `D`
-(nanoseconds; persistent). -/
-def epochStart (γl : GName) (ε : Nat) (τs : Rat) (ms D : Int) : IProp GF :=
-  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ ε ↪[γt.es]□ (τs, ms, D))
-
-instance epochStart_persistent (γl : GName) (ε : Nat) (τs : Rat) (ms D : Int) :
-    Persistent (epochStart (GF := GF) γl ε τs ms D) := by
-  unfold epochStart; infer_instance
-
 /-- **The lease `id`'s expiry history has reached `h`** (persistent). -/
 def xhistLb (γl : GName) (id : w64) (h : List XEntry) : IProp GF :=
   iprop(∃ (γt : LessorTimeNames) (γh : GName), lessorPinT γl γt ∗ id ↪[γt.xh]□ γh ∗ monoListLbOwn γh h)
@@ -822,6 +813,18 @@ instance xAnchor_persistent (a : w64 × Nat) : Persistent (xAnchor (GF := GF) a)
   refine BI.exists_persistent (h := fun hok => ?_) _
   refine BI.exists_persistent (h := fun hX => ?_) _
   exact Clock.bootReading_persistent (hG := hG) a
+
+/-- **The epoch `ε` of the lessor `γl` started** at the reading `(ms, τs)`, with the handover bound `D`
+(nanoseconds; persistent). (#90 r16, r13 (e) (3)) The start is a reading of this boot (`xAnchor`), so an entry's
+anchor read later is within the drift bound of it (`Clock.readingDrift`), as `promote_entry_floor`'s `driftOk`
+asks. -/
+def epochStart (γl : GName) (ε : Nat) (τs : Rat) (ms D : Int) : IProp GF :=
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ ε ↪[γt.es]□ (τs, ms, D) ∗
+    ∃ a : w64 × Nat, xAnchor a ∗ ⌜(a.2 : Rat) = τs ∧ sint.Z a.1 = ms⌝)
+
+instance epochStart_persistent (γl : GName) (ε : Nat) (τs : Rat) (ms D : Int) :
+    Persistent (epochStart (GF := GF) γl ε τs ms D) := by
+  unfold epochStart; infer_instance
 
 /-- **This boot's clock has passed `m`** (persistent): a bound `v ≥ m` of it. -/
 def xClockPast (m : Int) : IProp GF :=
@@ -1462,6 +1465,16 @@ instance leaseAnchor_persistent (oa : Option Clock.ClockAnchor) :
 theorem leaseAnchor_none_intro : ⊢ leaseAnchor (GF := GF) none := by
   show ⊢ iprop(True)
   itrivial
+
+/-- A lease's expiry anchor (`leaseAnchor`) is an entry's anchor (`xAnchor`), with `time`'s `startNano`. -/
+theorem leaseAnchor_xAnchor (a : Clock.ClockAnchor) :
+    leaseAnchor (GF := GF) (some a) ⊢
+      xAnchor (a.mono, a.τ) ∗ globalAddr _root_.Perennial.time.startNano ↦□ a.s := by
+  simp only [leaseAnchor, anchorAt, xAnchor]
+  iintro ⟨%S, %hok, %hX, -, -, #Hs, #Hb⟩
+  iframe Hs
+  iexists S, hok, hX
+  iexact Hb
 
 theorem leaseAnchor_some_elim [S : ExtSemantics clockExt] [ClockSemOk] [hXl : HasExt clockExt] (a : Clock.ClockAnchor) :
     leaseAnchor (GF := GF) (some a) ⊢ machineClockLb a.mono ∗ realTimeLb a.τ ∗

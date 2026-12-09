@@ -27,6 +27,40 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
   from `inclass_keeps_mono`. `ReadingCond` relates `sec` and `mono` in nothing more than their separate bounds, and
   needs nothing more here. No axiom, no `sorry`, no Perennial change needed (`notes/perennial-changes.md`, the packing
   and the margin as proposals). Left of r13 (e): items 1, 3, 4.
+- r16 (2026-12-09, step 4 session "s4lease, the split"; coordinator-E's direction for this session: H4 deferred):
+  **(a) H4 is not needed for the floor.** `xClass mt rr D T Rm` now bounds, per lease, the TTL the refresh *adds*
+  (`addedTTL r t := if 0 < r then r else t`, `addedTTL_sint`: `Lease.refresh.spec`'s `if 0 < r then r else t` over
+  words), with `Rm` the leases' `remainingTTL`s beside `T`'s stored TTLs; `xClass_of_cfg` takes `Rm id = some r → r ≤
+  MaxLeaseTTL` (which H4's `r = 0`, or a `Checkpoint` bound, gives). `Lease.refresh.spec`'s posts are already over
+  the added TTL, so the floor's per-lease `t` (`XEntry.t`) is the added TTL; H4 stays §1.2's plan for other reasons
+  (recovered leases), not a dependency of the floor. **(b) `Promote`'s sort, decided classically**
+  (`SortByExpiry.lean`): `promoteSortC ls s E T0` (`¬ leasesNoExpiry`, `xS3`, every lent expiry monotonic with a key
+  in `(0, T0 + pileB]`), `promoteSortG` (`some (expiryGap s E T0)` under it, `none` otherwise), one sorter state
+  `sorterRE` for both (`sorter_promote`; the `none` arm `sorter_byExpiryRE`, `Less` lending nothing),
+  `sortStart_promote`. `Promote` lends the halves (`leaseMeta_lendE`: the halves as a list at `E id`, the rest of
+  each lease as a map of `leaseMetaE γl id l (E id)`; `leaseMeta_joinE` the way back, at any `E` the two agree on),
+  sorts, joins. `T0` is `startNano`'s reading for now (item 4 moves it to the last first-loop reading); `s` is
+  `startNano` (`time.isPkgInit_startNano`). `xClass` is not yet in `promoteSortC`: "in class → `promoteSortC`" is
+  the bridge item 4 needs from the first loop (each in-class refresh keeps `hasMono`, its key `a + D + t·10^9` with
+  `a ≤ T0`). **(c) r13 (e) (3) done: the start is a boot reading.** `epochStart γl ε τs ms D` holds `∃ a, xAnchor a
+  ∗ ⌜a.2 = τs ∧ sint.Z a.1 = ms⌝` (moved below `xAnchor` in `InvLessor.lean`); `lessorTimeMu_start`/`_startO` take
+  the anchor (`Promote`: the first refresh's `leaseAnchor_xAnchor`, moved to `InvLessor.lean` from
+  `LessorTimeTie.lean`). With an entry's `xAnchor x.a`, `Clock.readingDrift` and the real-time order
+  (`driftOk_of_pair`) give `promote_entry_floor`'s `driftOk s x.a`. No spec changed (`epochStart` is read by no
+  spec). **(d) Item 4, not done; what it needs, found by this session** (in order): (1) the second loop keeps the
+  halves lent (`leaseMeta_joinE` after it, not after the sort): each `Remaining()` lends lease `n`'s half
+  (`expiryFrag … (some (½, E' a.2))`, `E'` the lent values updated at the piled leases, equal to `E` past `n`), a
+  piled lease's refresh rejoins its half with its `leaseMetaE`; (2) `Remaining()`'s reading `< 2^62` under S3
+  (`inclass_gap`'s ranges, `pileInv_pile`'s `hτl2`): `remainingAt` gives only `machineClockLb mono`, so either
+  `remainingAt` passes on the reading's bound (a spec change, as `refresh`'s `leaseAnchor_mono_lt`) or a clock lemma
+  `machineClockLb m ⊢ ⌜S3 → m < 2^62⌝` (Perennial: the bound is the boot's last reading's); (3) the piled refresh's
+  reading at or after the window's (`promote_floor_piled`'s `τ ≤ x.a.1`, `s ≤ x.a.1`): `Lease.refresh.spec` reads
+  at `readAU clockMinReading`, so a spec change: a bound `r0` with `machineClockLb r0` in the pre and `r0 ≤ a.mono`
+  in the post (the proof reads at the larger of `r0` and `startNano`'s reading); the real-time order for the drift
+  from `readAU`'s `ownRealTime` and the start's `realTimeLb` (`realTimeLb_valid`, a `readAU` wrapper); (4) the IH:
+  `∃ mτ, machineClockLb mτ ∗ ⌜promoteSortC … ∧ class → pileInv K ls' s T1 tgt n (sint.Z mτ) bw nw ex⌝`, `T1` from
+  `sortGapOut`'s `clkAt`, `tgt = 3·rr/4` (`class_target`), and per piled lease `promoteSortC → e'.hasMono →
+  floorOk`, per first-loop lease `xS3 → in class → floorOk` (`promote_floor_first`).
 - r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
 - r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
   under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact

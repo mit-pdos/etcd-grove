@@ -765,16 +765,6 @@ theorem lessorTimeMuT_hist (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : 
     iunfold xhistLb
     iexists γt, γh; iframe Hp He Hlb
 
-/-- A lease's expiry anchor (`leaseAnchor`) is an entry's anchor (`xAnchor`), with `time`'s `startNano`. -/
-theorem leaseAnchor_xAnchor (a : Clock.ClockAnchor) :
-    leaseAnchor (GF := GF) (some a) ⊢
-      xAnchor (a.mono, a.τ) ∗ globalAddr _root_.Perennial.time.startNano ↦□ a.s := by
-  simp only [leaseAnchor, anchorAt, xAnchor]
-  iintro ⟨%S, %hok, %hX, -, -, #Hs, #Hb⟩
-  iframe Hs
-  iexists S, hok, hX
-  iexact Hb
-
 /-- **An anchor's monotonic value is below `2^62`**, under S3's restriction of the clock (`ClockStepSat
 ReadingCond`: the anchor is a reading of this boot, and S3's condition holds of every reading, `readingCond_mono`).
 What `renewNoWrap` asks of a refresh's reading (`Grant`'s and `Renew`'s entries' `m = mono + ttl·10⁹`). -/

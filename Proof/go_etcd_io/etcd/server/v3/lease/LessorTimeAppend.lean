@@ -235,7 +235,7 @@ theorem epochStartO_agree (γl : GName) (γt : LessorTimeNames) (ε : Nat) (oS :
     iframe Ha; ipureintro; intro _ _ _ _; exact .inl rfl
   | some S =>
     unfold epochStartO epochStart
-    icases Ho with ⟨%γt', #Hp', #He⟩
+    icases Ho with ⟨%γt', #Hp', #He, -⟩
     ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
     subst E
     ihave %Hl := ghost_map_lookup $$ Ha He
@@ -465,11 +465,11 @@ first reading: from the fresh share (`lessorTimeMuFresh`, after the bump), the e
 `le.mu`'s share is back. No history has an entry of `ε` (`epochBelow ε`), so each meets the new floor
 (`xhists_start`); no start of `ε` was recorded (`epochEsMu … ε`). -/
 theorem lessorTimeMu_start (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Nat) (τs : Rat) (ms D : Int)
-    (E : CoPset) (hE : ↑lessorTimeN ⊆ E) :
-    lessorRdInv (GF := GF) γl ∗ lessorTimeMuFresh γl M ε ⊢
+    (a : w64 × Nat) (ha : (a.2 : Rat) = τs ∧ sint.Z a.1 = ms) (E : CoPset) (hE : ↑lessorTimeN ⊆ E) :
+    lessorRdInv (GF := GF) γl ∗ xAnchor a ∗ lessorTimeMuFresh γl M ε ⊢
       |={E}=> lessorTimeMu γl M dc 1 ∗ epochStart γl ε τs ms D := by
   unfold lessorRdInv lessorTimeMuFresh
-  iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, ⟨%γt, %X, %H, #Hp, Hep, HX, %HXM, Hxh, Hhs, Hes⟩⟩
+  iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, #Hxa, ⟨%γt, %X, %H, #Hp, Hep, HX, %HXM, Hxh, Hhs, Hes⟩⟩
   ihave %Eγ := lessorPinR_T γl γr γt $$ [$HpR $Hp]
   subst Eγ
   iunfold epochEsMu at Hes
@@ -526,15 +526,16 @@ theorem lessorTimeMu_start (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : 
     · omega
     · rw [GMap.lookup_insert_ne _ _ hkε] at hk; exact Nat.lt_succ_of_lt (HEs k S hk)
   · iunfold epochStart; iexists (lrnTime γr); iframe Hp Hst
+    iexists a; iframe Hxa; ipureintro; exact ha
 
 /-- (#90 r11) **`Promote`'s first loop at a reading**: the start of `ε` recorded at it if the share is still fresh
 (`lessorTimeMu_start`), nothing otherwise. -/
 theorem lessorTimeMu_startO (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε : Nat) (τs : Rat) (ms D : Int)
-    (E : CoPset) (hE : ↑lessorTimeN ⊆ E) :
-    lessorRdInv (GF := GF) γl ∗ (lessorTimeMuFresh γl M ε ∨ lessorTimeMu γl M dc 1) ⊢
+    (a : w64 × Nat) (ha : (a.2 : Rat) = τs ∧ sint.Z a.1 = ms) (E : CoPset) (hE : ↑lessorTimeN ⊆ E) :
+    lessorRdInv (GF := GF) γl ∗ xAnchor a ∗ (lessorTimeMuFresh γl M ε ∨ lessorTimeMu γl M dc 1) ⊢
       |={E}=> lessorTimeMu γl M dc 1 := by
-  iintro ⟨#Hri, (Htm | Htm)⟩
-  · imod (lessorTimeMu_start γl M dc ε τs ms D E hE) $$ [$Hri $Htm] with ⟨Htm, -⟩
+  iintro ⟨#Hri, #Hxa, (Htm | Htm)⟩
+  · imod (lessorTimeMu_start γl M dc ε τs ms D a ha E hE) $$ [$Hri $Hxa $Htm] with ⟨Htm, -⟩
     imodintro; iexact Htm
   · imodintro; iexact Htm
 

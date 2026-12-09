@@ -159,8 +159,9 @@ theorem lease.lessor.Promote.wp_proof
         [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
       · iapply Clock.readAU_true
       -- (#90 r11 item 1) the epoch's start, at the first reading
-      imod (lessorTimeMu_startO (GF := GF) γl M chan.nil (ε + 1) (ra.τ : Rat) (sint.Z ra.mono) (sint.Z d) ⊤
-        (fun _ _ => CoPset.mem_full)) $$ [$Hrdi $Htm] with Htm
+      ihave ⟨#Hxa, -⟩ := leaseAnchor_xAnchor (GF := GF) ra $$ Hra
+      imod (lessorTimeMu_startO (GF := GF) γl M chan.nil (ε + 1) (ra.τ : Rat) (sint.Z ra.mono) (sint.Z d)
+        (ra.mono, ra.τ) ⟨rfl, rfl⟩ ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hrdi $Hxa $Htm] with Htm
       -- (milestone 2d) the lessor's record of the expiry follows it
       imod (lessorTimeMu_update (GF := GF) γl _ _ k (xv e) (xv e')) $$ [$Htm $Hxe] with ⟨Htm, Hxe⟩
       ihave Htm : iprop(lessorTimeMuFresh (GF := GF) γl M (ε + 1) ∨ lessorTimeMu γl M chan.nil 1) $$ [Htm]
@@ -254,9 +255,9 @@ theorem lease.lessor.Promote.wp_proof
     ihave #HobjsF : [∗list] p ∈ ls.map Prod.fst, isLeaseObj (GF := GF) γl p $$ [Hobjs]
     · rw [BigSepL.bigSepL_map]; iexact Hobjs
     have hlen62 : ls.length ≤ 2 ^ 62 := by omega
-    -- (#90 r16) the lessor's halves of the leases' expiries lent to the sort (`leaseMeta_lend`); the sort keyed
+    -- (#90 r16) the lessor's halves of the leases' expiries lent to the sort (`leaseMeta_lendE`); the sort keyed
     -- when its premises hold (`promoteSortC`, decided classically), one sorter state either way (`sorter_promote`)
-    icases (lease.leaseMeta_lend (GF := GF) γl ls M Hnd Hpairs) $$ Hmeta with ⟨%E, Hex, Hback⟩
+    icases (lease.leaseMeta_lendE (GF := GF) γl ls M Hnd Hpairs) $$ Hmeta with ⟨%E, Hex, HmE⟩
     ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
     · iPkgInit
     ihave ⟨%s0, %mono0, #Hs0, #Hlb0, -⟩ := _root_.Perennial.time.isPkgInit_startNano $$ Htime
@@ -277,7 +278,7 @@ theorem lease.lessor.Promote.wp_proof
     · iapply (BigSepL.bigSepL_perm (PROP := IProp GF)
         (Φ := fun (p : Loc × w64) => iprop(lsF go!"expiry" p.1 ↦{DFrac.own (1 : Qp).half} E p.2)) Hp).1
       iexact Hex
-    ihave Hmeta := Hback $$ Hex
+    ihave Hmeta := lease.leaseMeta_joinE (GF := GF) γl ls E M Hnd Hpairs $$ [$Hex $HmE]
     have Hlen' : ls'.length = GMap.size M := by rw [← Hlen]; exact Hp.length_eq
     ihave #Hobjs' : [∗list] x ∈ ls', isLeaseObj (GF := GF) γl x.1 $$ [Hobjs]
     · iapply (BigSepL.bigSepL_perm (PROP := IProp GF) (Φ := fun (x : Loc × w64) => isLeaseObj (GF := GF) γl x.1)
