@@ -974,7 +974,6 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     iunfold apply.revokeOwn at Hrv
     rw [if_pos hk] at *
     icases Hrv with ⟨Hrdat, #Hrev⟩
-<<<<<<< ours
     -- (lease timing S5) the claim check: `LeaseClaimCurrent` asked only of a claimed revocation
     by_cases hcl : rq.leaseRevokeClaim ≠ W64 0
     case' pos =>
@@ -995,7 +994,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
         -- `kvOutLCl`'s, ledger 2026-12-08)
         have hne : rq.leaseRevokeClaim ≠ cl := fun h => by simp [h] at hb
         have hsk : apply.claimSkips cl rq true := ⟨rfl, hk, hcl, hne⟩
-        ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn true E log Pre Q Post $$ Hkv
+        ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn true E _ _ _ log _ Pre Q Post $$ Hkv
         icases apply.applyErrVars_notPrimary $$ Hev with ⟨%eP, #HeP, #HeI⟩
         wp_auto
         join_ar
@@ -1068,7 +1067,13 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
       have hd : decide (rq.leaseRevokeClaim = W64 0) = true := decide_eq_true hc0
       simp only [hd, Bool.not_true]
     all_goals
-      ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPre E c _ info log Pre Q Post $$ [$Hkv $Hres]
+      ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
+      ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
+      ihave Hmp := apply.mPreK_monoX _ _ _ _ _ _ _
+        (X' := apply.authOutLL E.authMode hh (auth.authInfoM info) ci rq log []
+          (mvcc.leaseItemsOf (mvcc.stateAfter log)) [x]) Pre Q Post
+        (fun oc _ hx => ⟨by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hx⟩, fun _ =>
+          apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩) $$ Hmp
       wp_auto
       wp_apply HRevL $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info %hh
         [Hmp HL Htt Hrdat HLt HRO] as %resp %err ⟨Htt, HL, Hpost⟩
@@ -1116,25 +1121,6 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
           obtain ⟨h1, h2, h3⟩ := hN
           rw [hra] at h3 ⊢
           exact ⟨h1, h2, h3⟩
-||||||| base
-    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPre E c _ info log Pre Q Post $$ [$Hkv $Hres]
-    wp_apply HRevL $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info %hh
-      [Hmp HL Htt Hrdat HLt HRO] as %resp %err ⟨Htt, HL, Hpost⟩
-    · iframe HL Htt
-      iunfold apply.revokePreW
-=======
-    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
-    ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
-    ihave Hmp := apply.mPreK_monoX _ _ _ _ _ _ _
-      (X' := apply.authOutLL E.authMode hh (auth.authInfoM info) ci rq log []
-        (mvcc.leaseItemsOf (mvcc.stateAfter log)) [x]) Pre Q Post
-      (fun oc _ hx => ⟨by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hx⟩, fun _ =>
-        apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩) $$ Hmp
-    wp_apply HRevL $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info %hh
-      [Hmp HL Htt Hrdat HLt HRO] as %resp %err ⟨Htt, HL, Hpost⟩
-    · iframe HL Htt
-      iunfold apply.revokePreW
->>>>>>> theirs
       isplitr
       · ipureintro
         refine ⟨?_, Or.inl rfl, by simp [apply.kvFloorOk, apply.isFloorKind, hk], rfl, rfl⟩

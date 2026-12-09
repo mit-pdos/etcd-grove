@@ -703,7 +703,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   have hciC : ciKeys d'.P := by rw [hP']; exact hP.2.2.1
   ihave #HsrvC := Hsrv
   iunfold isServerM at HsrvC
-  icases HsrvC with ⟨-, -, ⟨%vC, HfC⟩, -, -⟩
+  icases HsrvC with ⟨-, -, -, ⟨%vC, HfC⟩, -, -⟩
   iunfold srvFieldsAtM at HfC
   icases HfC with ⟨-, -, -, -, -, -, -, #HlvC, #HlokC, -, -, -, -, -, -, -, -, -, -, -, -, -, #HlciC⟩
   ihave %HlvEq := typedPointsto_agree_wand _ _ _ _ _ $$ HlvC Hlpf

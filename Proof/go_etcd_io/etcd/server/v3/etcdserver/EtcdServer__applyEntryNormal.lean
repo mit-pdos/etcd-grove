@@ -1204,6 +1204,10 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
     have Hpe : plainEntryOn E.lm m := by have h := Hpe; rw [hlmE] at h; exact h
     imod (kvInvOn_keysA γr (A ++ [m])) $$ HkI' HrI' HAm with %HkeysA
     icases kvAppliedLOn_nx _ _ _ _ HkeysA $$ Hka with ⟨Hka, #Hkc⟩
+    -- (d6 round (B) merge) the masked entry keeps the KV model (`skip_done_srv`'s identity fact)
+    icases kvAppliedLOn_cert _ _ _ _ $$ Hka with ⟨Hka, -, %HkS⟩
+    have hidK : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A := by
+      unfold kvModel kvFold; rw [← HkS, ← Hxl]
     have hiA : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1 := by omega
     iunfold srvFieldsAtM at Hfv
     icases Hfv with ⟨#Hlg, #Hlgnn, #Hw, #Hwok, %HE, %HEo, #Hhook, #Hlv, #Hlok, #Hfc, #Has, #Hcl,
@@ -1469,9 +1473,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         · ihave Hout := cPost_true_orPre _ _ _ $$ Hout
           icases Hout with (⟨Hst, Happ, Hrtm, Hbe, Hlh, Hub⟩ | ⟨Hst, Happ, Hrtm, Hbe, Hlh, -, -, Hub⟩)
           · imodintro; iexists _; iframe Hst Happ Hrtm Hbe Hlh Hub; ipureintro; left; rfl
-          · -- TODO(d6 merge): the skip keeps the model (`hTs`'s masking); `skip_done_srv`'s identity fact
-            imod skip_done_srv γ st m.index γr ρ.lw E A m Hp hi hlt hiA.symm (hidE (by
-                rw [kvEntryOn_noData _ _ _ _ rfl])) $$ Hinv Hlp HAm Hst with Hst
+          · -- the skip keeps the model (the fold masks it, `hidK`)
+            imod skip_done_srv γ st m.index γr ρ.lw E A m Hp hi hlt hiA.symm hidK $$ Hinv Hlp HAm Hst with Hst
             imodintro; iexists _; iframe Hst Happ Hrtm Hbe Hlh Hub; ipureintro; right; rfl
         imod Hj with ⟨%st1, Hst, Happ, Hrtm, Hbe, Hlh, Hub, %hst1⟩
         ihave ⟨Hgr, Hq⟩ := Hlrb $$ Hlro

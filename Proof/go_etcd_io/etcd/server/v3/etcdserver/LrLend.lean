@@ -76,7 +76,7 @@ theorem srvLrOwn_lend (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IP
         dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d)) := by
   iintro #Hs
   iunfold isServerM at Hs
-  icases Hs with ⟨-, -, ⟨%v, #Hf⟩, -⟩
+  icases Hs with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, %Henv, -, #Hlp, #Hlok, -, -, -, -, -, -, #Hmid, #Hlead, -, -, -, -, -, #Hcl⟩
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix⟩ := Henv
@@ -92,7 +92,7 @@ theorem srvLrOwn_lendOff (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI →
         dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d)) := by
   iintro #Hs
   iunfold isServer at Hs
-  icases Hs with ⟨-, -, ⟨%v, #Hf⟩, -⟩
+  icases Hs with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
   iunfold srvFieldsAt at Hf
   icases Hf with ⟨-, -, -, -, -, %Henv, -, #Hlp, #Hlok, -, -, -, -, -, -, #Hmid, #Hlead, -, -, -, -, -, #Hcl⟩
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix⟩ := Henv

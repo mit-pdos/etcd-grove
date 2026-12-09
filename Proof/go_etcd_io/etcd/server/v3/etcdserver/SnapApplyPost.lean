@@ -204,19 +204,6 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hgnn
     (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk $$ []
   · iframe #
-<<<<<<< ours
-  -- step 3: the new applier's options; (lease stage B, ruling 1 (b)) the new environment's `srvLpFix`, for `leLend`
-  ihave #Hs5 := Hsrv'
-  iunfold isServerM at Hs5
-  icases Hs5 with ⟨-, -, ⟨%v5, Hf5⟩, -⟩
-  iunfold srvFieldsAtM at Hf5
-  icases Hf5 with ⟨-, -, -, -, -, %Henv5, -⟩
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix5⟩ := Henv5
-  ihave #Hbo' := snap_backendOptsOk (γL := γL) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
-||||||| base
-  -- step 3: the new applier's options
-  ihave #Hbo' := snap_backendOptsOk (γL := γL) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
-=======
   -- step 3: the new applier's options
   ihave #HsrvA := Hsrv
   iunfold isServerM at HsrvA
@@ -236,8 +223,14 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   ihave #HausN := (haveI := HwOkP.1; haveI := HwOkP.2.1; haveI := HwOkP.2.2.1; haveI := HwOkP.2.2.2;
     srvApi.envAus_tie_link Hp Hr E _ HenvA.2.2.1.2.1 (snapγ γ π0 d'.γB) TRow.triv γr.raft.raft ρ.lw nmS HnmSf.1
       (by rw [HenvA.2.2.1.2.2]; simp only [ReqNames.raft, HρA])) $$ [$HkS $HwTieP $HinvN $HnmS]
+  -- (lease stage B, ruling 1 (b)) the new environment's `srvLpFix`, for `leLend`
+  ihave #Hs5 := Hsrv'
+  iunfold isServerM at Hs5
+  icases Hs5 with ⟨-, -, -, ⟨%v5, Hf5⟩, -⟩
+  iunfold srvFieldsAtM at Hf5
+  icases Hf5 with ⟨-, -, -, -, -, %Henv5, -⟩
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix5⟩ := Henv5
   ihave #Hbo' := snap_backendOptsOk (γL := γL) (Ch := srvApi.srvChan (snapγ γ π0 d'.γB) ρ.lw) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
->>>>>>> theirs
     s γ ci TM E ρ γr π0 d'.γB d.P d' (mvcc.api.mvccW d'.gx) g opts' lg al ast lp cl rfl hgnn
     (by rw [hP']; exact hlp) (by rw [hP']; exact halb) (by rw [hP']; exact ⟨hmbd, hclb⟩)
     ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ hfix5 $$ []
@@ -249,7 +242,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
       (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL) $$ []
   · ihave #Hs4 := Hsrv'
     iunfold isServerM at Hs4
-    icases Hs4 with ⟨-, -, ⟨%v4, Hf4⟩, -⟩
+    icases Hs4 with ⟨-, -, -, ⟨%v4, Hf4⟩, -⟩
     iunfold srvFieldsAtM at Hf4
     icases Hf4 with ⟨-, -, -, -, %Hpk4, %Henv4, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh4, -⟩
     iunfold srvLpCtx
