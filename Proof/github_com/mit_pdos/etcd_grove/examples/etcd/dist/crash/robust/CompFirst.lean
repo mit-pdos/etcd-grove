@@ -36,7 +36,7 @@ namespace etcd_dist
 namespace Robust
 
 open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
-open Perennial.EtcdGrove.Robust (WalAbs DataAbs DataN DataCl WalFresh DbFresh phaseOk freshTie walRepC dataFresh
+open Perennial.EtcdGrove.Robust (walBootF walUnbornG_alloc walNoPendG_alloc walRepR walHdlP walStoreN walStore WalAbs DataAbs DataN DataCl WalFresh DbFresh phaseOk freshTie walRepC dataFresh
   dataIdle dataIdleFresh dataCarry dataKBLeft dataSnapsC)
 
 /-! ## The WAL area at a first start -/
@@ -84,7 +84,70 @@ theorem compWalNone_of_freshA (a : WalA GF) (dir : GoString) :
     iframe Hwi Hsh
   iframe Hk Ht
 
+/-- **boot's `.fresh` arm, the WAL store** (H7-first, over walarm's `walBootF`): the WAL at rest at a fresh phase `k`
+not pending, with the store's lifecycle half, gives the WAL store over `walRepR ∗ compWalLife` (in `walRepR`'s fresh arm,
+the generation's not-born mark `walUnbornG` and its no-pending mark `walNoPendG` allocated here), its crash token, the
+caller's half of the abstract state and code's half of the handle's one-shot. -/
+theorem compWalStore_first (a : WalA GF) (γwf : GName) (E : CoPset) (w : WalAbs) (k : WalFresh)
+    (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md) :
+    walRepC a w ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
+      ∃ (γbn γpn γtw γw γk γhw : GName),
+        walStore (L := hG.goose_localGS) walStoreN γw
+          (fun w => iprop(walRepR a γk γhw w ∗ compWalLife γwf γbn γpn w)) (token (GF := GF) γtw) ∗
+        token (GF := GF) γtw ∗ ghostVar γw (1 : Qp).half w ∗ walHdlP γhw := by
+  iintro ⟨Hc, Hf⟩
+  imod walUnbornG_alloc (GF := GF) with ⟨%γbn, Hbn⟩
+  imod walNoPendG_alloc (GF := GF) with ⟨%γpn, Hpn⟩
+  imod token_alloc (GF := GF) with ⟨%γtw, Htw⟩
+  imod walBootF a (compWalLife γwf γbn γpn) (token (GF := GF) γtw) E w k hk $$ [Hc Hf Hbn Hpn]
+    with ⟨%γw, %γk, %γhw, Hs, Hw, Hp⟩
+  · iframe Hc
+    unfold compWalLife
+    ileft
+    unfold compWalLifeU
+    iexists k
+    isplitr; · ipureintro; exact hk
+    iframe Hf Hbn
+    cases k with
+    | pending md => exact absurd rfl (hnp md)
+    | _ => unfold compPendK; iexact Hpn
+  imodintro
+  iexists γbn, γpn, γtw, γw, γk, γhw
+  iframe Hs Htw Hw Hp
+
 end wal
+
+section minv
+attribute [local instance] GooseGlobalGS.gooseInvGS
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- **boot's `.fresh` arm, the member invariant** (H7-first): the member's two lifecycle halves at a `phaseOk` phase
+not pending and the not-born protocol state allocate `memberInvR` at its not-born arm, with its crash token. -/
+theorem compMemberInv_first (X : CompExports GF) (C : Perennial.EtcdGrove.Robust.CoupleCtx) (γw γd : GName) (E : CoPset) (k : WalFresh)
+    (b : DbFresh) (hph : phaseOk C k b) (hnp : ∀ md, k ≠ .pending md) :
+    X.walFresh γw (1 : Qp).half k ∗ X.dataFresh γd (1 : Qp).half b ∗ X.unborn ⊢ |={E}=>
+      ∃ γt : GName, memberInvR X C γw γd γt ∗ token (GF := GF) γt := by
+  iintro ⟨Hw, Hd, Hu⟩
+  imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
+  unfold memberInvR
+  imod inv_alloc memberN E iprop(
+    (∃ (k : WalFresh) (b : DbFresh), X.walFresh γw (1 : Qp).half k ∗ X.dataFresh γd (1 : Qp).half b ∗
+        ⌜phaseOk C k b⌝ ∗ pendingCerts X γw γd k ∗ X.unborn) ∨
+    (∃ md, X.walSaved γw md ∗ X.dataBorn γd) ∨
+    (crashed ∗ token (GF := GF) γt)) $$ [Hw Hd Hu] with Hinv
+  · inext; ileft
+    iexists k, b
+    iframe Hw Hd Hu
+    isplitr; · ipureintro; exact hph
+    cases k with
+    | pending md => exact absurd rfl (hnp md)
+    | _ => unfold pendingCerts; iempintro
+  imodintro
+  iexists γt
+  iframe Hinv Ht
+
+end minv
 
 /-! ## The geometry -/
 
