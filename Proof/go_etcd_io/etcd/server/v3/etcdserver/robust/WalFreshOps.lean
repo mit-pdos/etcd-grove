@@ -21,6 +21,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalCreateOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartWalOpenLent
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalAreaFresh
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalStoreCrash
 
 @[expose] public section
 
@@ -558,6 +560,96 @@ abbrev wal.ValidSnapshotEntries.tornLawF.law : Prop :=
          ⌜snaps ≠ [] ∧ ∀ s ∈ snaps, s.1 = W64 0⌝) }})
 
 end tornF
+
+section rows
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- **The area's call permission whole from its two halves** (on the area root and on the WAL directory, one key:
+`osPathS_callKey`, the directory `a.r/wal`), and the split back. -/
+theorem walArea_permJoin (a : WalA GF) (hia : WalFs.InArea a.r a.dir go!"wal") (qp : DFrac) :
+    (letI := a.ext; letI := a.semOk; letI := a.has
+     iprop(Fs.osPathS (L := hG.goose_localGS) a.R a.r qp a.jr ∗ Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey a.R a.r) (1 : Qp).half ∗
+       Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey a.R a.dir) (1 : Qp).half)) ⊢
+    (letI := a.ext; letI := a.semOk; letI := a.has
+     iprop(Fs.osPathS (L := hG.goose_localGS) a.R a.r qp a.jr ∗ Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey a.R a.r) 1 ∗
+       (Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey a.R a.r) 1 -∗
+         Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey a.R a.dir) (1 : Qp).half))) := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro ⟨Hp, Hc, Hc2⟩
+  icases Fs.osPathS_callKey (L := hG.goose_localGS) _ _ _ _ $$ Hp with ⟨Hp, %hkc⟩
+  have hk : Fs.callKey a.R a.dir = Fs.callKey a.R a.r := by
+    obtain ⟨-, hd⟩ := hia
+    have := hkc go!"wal"
+    unfold Fs.child at this
+    rw [hd]; simpa [slashB, List.append_assoc] using this
+  iframe Hp
+  isplitl [Hc Hc2]
+  · ihave Hc2 := Fs.osCallPerm_congr (L := hG.goose_localGS) _ hk $$ Hc2
+    iapply (Fs.osCallPerm_halves (L := hG.goose_localGS) _ 1).2
+    iframe Hc Hc2
+  · iintro Hc
+    icases (Fs.osCallPerm_halves (L := hG.goose_localGS) _ 1).1 $$ Hc with ⟨Hc, Hc2⟩
+    iframe Hc
+    iapply Fs.osCallPerm_congr (L := hG.goose_localGS) _ hk.symm
+    iexact Hc2
+
+/-- **A blank WAL's area rows lend the fresh area's pieces** (what `wal.Exist.spec` takes), returned whole. -/
+theorem walAreaBlankAK_lend (a : WalA GF) (dir : GoString) :
+    walAreaBlankAK a dir ⊢ walAreaFreshAK a dir ∗ (walAreaFreshAK a dir -∗ walAreaBlankAK a dir) := by
+  unfold walAreaBlankAK walAreaFreshAK walFilesRK
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro ⟨%hp, ⟨#Ho, #Hd, Hp, Hr, Hc⟩, %id, %cid, %i, %d, #Hn, Hu, Hc2, %hf, #Hcl⟩
+  icases walArea_permJoin a hp.2.1 _ $$ [Hp Hc Hc2] with ⟨Hp, Hc, Hback⟩
+  · iframe Hp Hc Hc2
+  isplitl [Hp Hr Hc Hu]
+  · isplitr; · ipureintro; exact hp
+    iframe Ho Hd Hp Hr Hc Hu
+  iintro ⟨-, ⟨-, -, Hp, Hr, Hc, Hu⟩⟩
+  icases Hback $$ Hc with ⟨Hc, Hc2⟩
+  isplitr; · ipureintro; exact hp
+  iframe Ho Hd Hp Hr Hc
+  iexists id, cid, i, d
+  iframe Hn Hu Hc2 Hcl
+  ipureintro; exact hf
+
+/-- **An unnamed blank WAL's area rows lend the fresh area's pieces** (as `walAreaBlankAK_lend`). -/
+theorem walAreaUnnamedAK_lend (a : WalA GF) (dir : GoString) :
+    walAreaUnnamedAK a dir ⊢ walAreaFreshAK a dir ∗ (walAreaFreshAK a dir -∗ walAreaUnnamedAK a dir) := by
+  unfold walAreaUnnamedAK walAreaFreshAK
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro ⟨%hp, ⟨#Ho, #Hd, Hp, Hr, Hc⟩, %id, %cid, %i, %d, Hu, Hc2, %hf, #Hcl⟩
+  icases walArea_permJoin a hp.2.1 _ $$ [Hp Hc Hc2] with ⟨Hp, Hc, Hback⟩
+  · iframe Hp Hc Hc2
+  isplitl [Hp Hr Hc Hu]
+  · isplitr; · ipureintro; exact hp
+    iframe Ho Hd Hp Hr Hc Hu
+  iintro ⟨-, ⟨-, -, Hp, Hr, Hc, Hu⟩⟩
+  icases Hback $$ Hc with ⟨Hc, Hc2⟩
+  isplitr; · ipureintro; exact hp
+  iframe Ho Hd Hp Hr Hc
+  iexists id, cid, i, d
+  iframe Hu Hc2 Hcl
+  ipureintro; exact hf
+
+/-- **Area D's rows lend the fresh area's pieces** (as `walAreaBlankAK_lend`). -/
+theorem walAreaTornAK_lend (a : WalA GF) (dir : GoString) :
+    walAreaTornAK a dir ⊢ walAreaFreshAK a dir ∗ (walAreaFreshAK a dir -∗ walAreaTornAK a dir) := by
+  unfold walAreaTornAK walAreaFreshAK walFilesH
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro ⟨%hp, ⟨#Ho, #Hd, Hp, Hr, Hc⟩, Hu, Hc2⟩
+  icases walArea_permJoin a hp.2.1 _ $$ [Hp Hc Hc2] with ⟨Hp, Hc, Hback⟩
+  · iframe Hp Hc Hc2
+  isplitl [Hp Hr Hc Hu]
+  · isplitr; · ipureintro; exact hp
+    iframe Ho Hd Hp Hr Hc Hu
+  iintro ⟨-, ⟨-, -, Hp, Hr, Hc, Hu⟩⟩
+  icases Hback $$ Hc with ⟨Hc, Hc2⟩
+  isplitr; · ipureintro; exact hp
+  iframe Ho Hd Hp Hr Hc Hu Hc2
+
+end rows
 
 end Robust
 end EtcdGrove
