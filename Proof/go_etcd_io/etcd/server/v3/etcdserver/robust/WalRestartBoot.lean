@@ -751,7 +751,7 @@ theorem bootstrapWALFromSnapshot.wp_tornLentG
       hRepairH hDrop hUnm hCU hIDStrP hStr hU64 hGCh hGTh hSRT Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1
       (fun _ => iprop(False)) False hlent htor hrow ho hdrop hPd (fun _ _ h => h.elim) cfg bp bdq bb sdq so qp E
       View RT BL ci γ P rt R hNk hF hU hD hN hA hC hP hci)
-    $$ [Hpre] as %bw %w %hp %esl %mp ⟨-, -, -, -, -, -, -, -, %σr, %esL, -, -, -, -, -, Hf⟩
+    $$ [Hpre] as %bw %w %hp %esl %mp ⟨-, -, -, -, -, -, -, -, -, %σr, %esL, -, -, -, -, -, Hf⟩
   · iexact Hpre
   iexfalso
   iexact Hf
