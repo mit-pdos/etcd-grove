@@ -126,6 +126,47 @@ theorem os.File.Write.wp_emptyK (f : Loc) (fd : w64) (name : GoString) (dqf : DF
     iright
     iexact Hpe
 
+/-- `f.Write(b)` of an empty `b` on an fd with write access (`osFd fd dq d`, `d.writable`): `(0, nil)`,
+the offset unchanged, nothing else touched (2026-12-10, #85: the model's empty-`Write` branch asks
+`FdWritable`). What `os.WriteFile`'s probe (`O_WRONLY`) gets. -/
+theorem os.File.Write.wp_emptyW (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
+    (dqs : DFrac) (o : w64) (dq : DFrac) (d : OsFd) (hfd : 0 ≤ fd.toInt) (hw : d.writable = true) :
+    {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗
+        osFd fd dq d ∗ sl ↦*{dqs} ([] : List w8) }}
+      (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Write")) (Val #sl))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+        ⌜n = W64 0 ∧ err = interface.nil⌝ ∗ os.ownFile f fd name dqf ∗ os.ownOff f o ∗ osFd fd dq d ∗
+        sl ↦*{dqs} ([] : List w8) }} := by
+  unfold os.ownOff
+  wp_start as ⟨#Hos, Hf, ⟨%inner, #Hfi, Ho⟩, Hosfd, Hsl⟩
+  ihave #Hf2 := Hfi
+  iStructNamed Hf2
+  icases ownSlice_len sl _ ([] : List w8) $$ Hsl with %Hlen
+  iunfold os.ownFile at Hf
+  icases Hf with ⟨%inner0, #Hf0, Hfd0, #Hn0, #Hn0b, #Hap0, #Hsys0⟩
+  icombine Hfi Hf0 gives %hin0
+  cases hin0
+  try wp_auto
+  have hsl : sl.len = W64 0 := by
+    have h1 := Hlen.1; have h2 := Hlen.2; simp only [sint.nat, sint.Z, List.length_nil] at h1 h2; word
+  rw [decide_eq_false (show ¬ sint.Z fd < sint.Z (W64 0) by
+    rw [show sint.Z (W64 0) = 0 from rfl]; exact Int.not_lt.2 hfd)]
+  try wp_auto
+  rw [hsl, decide_eq_true (rfl : W64 0 = W64 0)]
+  try wp_auto
+  wp_stub os.fsFdWritable.impl
+  wp_apply wp_osFdWritable fd dq d CoPset.subseteq_top $$ Hos Hosfd as Hosfd
+  rw [hw]
+  simp only [↓reduceIte, decide_true]
+  try wp_auto
+  ihave Hf : os.ownFile f fd name dqf $$ [Hfd0]
+  · unfold os.ownFile; iexists inner; iframe; (repeat' isplitl []) <;> iassumption
+  iapply HΦ
+  iframe Hf Hsl Hosfd
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl⟩
+  iexists inner; iframe; iassumption
+
 /-- `f.Write(b)` of an empty `b` on an open fd (`wp_emptyK` without its `osErrKnown`). -/
 theorem os.File.Write.wp_empty (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
     (dqs : DFrac) (o : w64) (hfd : 0 ≤ fd.toInt) :
