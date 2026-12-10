@@ -61,13 +61,13 @@ axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom goose_adequacy_start 16321060668108743704
 axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
 axiom grpc.ClientConn.NewStream.wp_proof 1958976752750640885
-axiom grpc.Server.Serve.wp_proof 2201641451753132855
+axiom grpc.Server.Serve.wp_proof 749553153938758317
 axiom grpc.WithKeepaliveParams.wp_proof 13473557127604946288
 axiom grpcProtoCodec 16319175714384247652
 axiom grpcSrvAtLis 1169965414712807519
 axiom grpc_prometheus.NewServerMetrics.wp_proof 17260699855752669009
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof 10272004084398321547
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof 8101295707899582949
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof 1581325453461391287
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof 3998849410041701351
 axiom http.CloseIdleConnections_ok 3226673492870286488
 axiom http.Error_ok 16650707382168229268
