@@ -31398,3 +31398,28 @@ pass at fork `ffcd2bf`).
   ⌜walReadFacts σ⌝)`. Exposes what the seal holds (its body, reordered); adds nothing.
 - **Decision:** approved, coordinator-E #84 7594322270 (Round 9); written here at the lead's request (the bootfix-m5 helper
   skipped it).
+
+### 2026-12-10 — 4(b) round 3: arm (i)'s not-born form, the crash laws' store arity, the reopen's pin (G1/G2/G3)
+
+- **Spec:** `examples/etcd/dist/crash/robust/S0Witness.lean`'s `s0Arms`; `CompLaws.lean`'s `compSrvCrash.law`,
+  `compSrvBorn.law` (arm (i)), `compCrashLent.law`, `compCrashPreRaft.law` (the store's body); `robust/WalRestart.lean`'s
+  `walRepR` (approved c5's open arm), `robust/WalRestartBootOps.lean`'s `walOpenPost`, `robust/WalRestartLens.lean`'s
+  `walRestartPostR`, and the new `walStoreR_lentRe` (c8). Recorded before the edit; corrects the entry "the restart store's
+  second handle one-shot `γhw2`" above.
+- **Defect:** (G1) with arm (i) at `walHdlCur n.γhw n.γhw2 h` (approved), `I_comp_crash` can no longer pass arm (i)'s
+  not-born form to `compCrashLent.law`, whose premise is `walHdlS n.γhw h` (the current handle's second disjunct has the
+  first one-shot at an unrelated `h0`). (G2) `compCrashLent.law`/`compCrashPreRaft.law` take the store's body `walRepR`,
+  which gains `γhw2` (c5). (G3) c8 as approved is unprovable: the open arm's `walRep h w` has the closed phase's
+  incarnation and history existential, and the witness `walRWQ2` pins only `γw`, so the lens rows at `o.iw`/`o.Hs` do not
+  follow.
+- **Evidence:** `/shared/tmp/ps2/s0/4b-round3.md` (G1-G3). Go: the not-born form of arm (i) is written only at a first
+  start (`bootstrap.go:233` `wal.Create` → `newRaftNode`), whose handle is the first one-shot's; catch-up's reopen
+  (`bootstrap.go:812-817`) runs only on a restart.
+- **Change (before → after):** (G1, P2) arm (i)'s last conjunct `walBornG n.γbn ∨ ghostVar n.γrl ½ true` becomes
+  `walBornG n.γbn ∨ walHdlS n.γhw h ∗ ghostVar n.γrl ½ true` in `s0Arms`, `compSrvCrash.law` and `compSrvBorn.law`;
+  `compCrashLent.law`'s premise unchanged. (G2) `compCrashLent.law`/`compCrashPreRaft.law`: `walRepR n.a n.γk n.γhw n.γnm
+  n.γds w` → `walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w` (arity only). (G3, (a)) c5's open arm keeps the store's half of
+  `γk`: `∃ h, walHdlCur γhw γhw2 h ∗ ⌜h.toWalA = a⌝ ∗ walRep h w ∗ ghostVar γk ½ v` (`v` the open handle's closed phase
+  `(iw, Hs, dr, ic)`); `walOpenPost`/`walRestartPostR` keep code's half, catch-up's writes and `Close` update both halves,
+  so c8's lens agrees on `(iw, Hs, dr, ic)` as the first open's does. `s0_gate` re-run.
+- **Decision:** approved, coordinator-E #84 7596662310 (G1 as P2, G2 acked, G3 as (a)). No axiom row moves.
