@@ -29893,3 +29893,17 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   - Evidence: `gapL_revLost`, false in reachable runs.
   - Decision: approved by the coordinator 2026-12-09, via the H7 lead, with conditions: the two copies stay word for
     word identical (`take-wordforword.diff`, empty), the tcb rows and theorem-loc unchanged, one owners' notice.
+- **The lend body, addendum (2026-12-09, H7-lend; plan approved by the H7 lead and the coordinator):**
+  - `dataFloorT`'s taken arm has three states after the take at `j` (all with the mark `dataTakeMark g j` and the
+    counter at most `x + 1`): *lent* (the record: the source claim's share, its `nameCrash … durNamed is`, the file
+    `fileHoldsMDurS is Dj`, `□ dataImgG … j Dj`), *committed* (the record moved into the `ren j` body by `dataRen_step`;
+    the floor holds the mark only, allowed at phase `ren j` only), *done* (after the durable rename: `dataRen_done` raises
+    the floor `γix` to `j` and the counter `γrm` to `j + 1`; the floor holds `monoNatLbOwn γrm (j + 1)`, which a crash's
+    removal-fact weakening needs).
+  - The record pins the snapshot directory at the store's (`config.snapDirOf c.dd`, `c.γd`), so that a crash resolves
+    the lend against the directory the crash steps: `dataSnapTake` takes the directory's handle from the store's
+    `snapHandle`, not an arbitrary `γd`.
+  - `dataRecLaw`/`dataRen_step` (ours, not in any TCB) gain a lend parameter: the revival lends (`s1 = some`, the
+    update's file predicate `True`), the WAL-snapshot recover case does not (code holds `snapHeld` whole, `s1 = none`);
+    without the lend the durable step raises nothing (the untaken arm's `x ≤ x0` must survive).
+  - Evidence: as above (`gapL_revLost` false). Decision: the H7 lead and the coordinator approved the plan 2026-12-09.
