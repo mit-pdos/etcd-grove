@@ -238,7 +238,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   -- step 4: the applier state
   -- (P6.2) the new applier at `E'`, and the auth part of the row there, by the mode (`kvAuthM_snap`)
   -- (the claim tie's ghost) the lease-primary applier's context at the new environment, from the server's view
-  ihave #Hlp' : srvLpCtx s (snapγ γ π0 d'.γB) ci γr.raft.raft.cl
+  ihave #Hlp' : srvLpCtx s ρ.kv (snapγ γ π0 d'.γB) ci γr.raft.raft.cl
       (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL) $$ []
   · ihave #Hs4 := Hsrv'
     iunfold isServerM at Hs4
@@ -252,7 +252,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     exact ⟨Hpk4.2.2, h⟩
   ihave ⟨#Hub', Huo'⟩ := Hube $$
     %(snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL)
-    %(snapγ γ π0 d'.γB) %ci %γr.raft.raft.cl Hbo' Hlp'
+    %ρ.kv %(snapγ γ π0 d'.γB) %ci %γr.raft.raft.cl Hbo' Hlp'
   ihave Hauar := kvAuthM_snap (γL := γL) s γ ci E π0 d.P d' g up' opts' al ast lp cl ua γr A' hany hon
     ⟨ho4, ho5⟩ $$ [Hauar]
   · iframe #; iframe Hauar

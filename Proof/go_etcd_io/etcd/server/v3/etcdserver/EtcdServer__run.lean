@@ -1150,7 +1150,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
           simp only [Bool.not_false]
           (try wp_auto)
           -- (lease timing S5 stage B, 2026-12-06) `s.leaseDemote()`
-          wp_apply (hLD s _ _ _ _ none) $$ [] as -
+          wp_apply (hLD s _ _ _ _ _ none) $$ [] as -
           all_goals try (first | (iframe #; done) | (iframe #; simp only [lessorEpochO]; itrivial) | (simp only [lessorEpochO]; itrivial))
           (try wp_auto)
           -- `if s.compactor != nil { s.compactor.Pause() }` (M2, S4: a compactor's `Pause`)

@@ -132,7 +132,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (hU64 : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
     (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) := by
-  intro s γ ci cl E member d dq c Pre Q Post
+  intro s γk γ ci cl E member d dq c Pre Q Post
   wp_start as ⟨#Hbh, %hfnn, #Hlf, Hch, Hck, Hpk, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs⟩
   iunfold srvLeaseFacts at Hlf
   icases Hlf with ⟨%l, %id, %lon, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
@@ -368,18 +368,18 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (try wp_auto)
     -- (#90 r47) `Promote(n)` at the new claim itself: the epoch is at most the old claim (`srvLessorEpoch`'s tie) and
     -- the new one is one more (no wrap, the caller's)
-    wp_apply (hP s E.γcl E.lg lon l (prev + W64 1) (mvcc.api.mvccLeases E.γ) ε) $$ [Htt Hep] as ⟨Htt, Hep⟩
+    wp_apply (hP s γk E.γcl E.lg lon l (prev + W64 1) (mvcc.api.mvccLeases E.γ) ε) $$ [Htt Hep] as ⟨Htt, Hep⟩
     · iframe #; iframe Htt Hep; ipureintro; rw [hn1]; omega
     (try wp_auto)
-    ihave Hep : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) (prev + W64 1) $$ [Hep]
+    ihave Hep : srvLessorEpoch (GF := GF) s γk (mvcc.api.mvccLeases E.γ) (prev + W64 1) $$ [Hep]
     · iunfold srvLessorEpoch; iexists l, uint.nat (prev + W64 1); iframe Hl Hep Hpool; ipureintro; exact Nat.le_refl _
     iapply HΦ
     iframe
     iunfold apply.bkRT; iframe
-  · wp_apply (hD s E.γcl E.lg lon l none) $$ [] as -
+  · wp_apply (hD s γk E.γcl E.lg lon l none) $$ [] as -
     all_goals try (first | (iframe #; done) | (iframe #; simp only [lessorEpochO]; itrivial) | (simp only [lessorEpochO]; itrivial))
     (try wp_auto)
-    ihave Hep : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) (prev + W64 1) $$ [Hep]
+    ihave Hep : srvLessorEpoch (GF := GF) s γk (mvcc.api.mvccLeases E.γ) (prev + W64 1) $$ [Hep]
     · iunfold srvLessorEpoch; iexists l, ε; iframe Hl Hep Hpool; ipureintro; rw [hn1]; omega
     iapply HΦ
     iframe

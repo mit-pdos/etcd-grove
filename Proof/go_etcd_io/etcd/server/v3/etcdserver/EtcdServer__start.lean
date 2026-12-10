@@ -487,8 +487,8 @@ theorem EtcdServer.start.wp_proof
       icases Hfv2 with ⟨#F1, #F2, %F5, %F5o, #F6, #F7, #F8, #F9, #F10, #F11, #F12, #F13,
         #F14, #F15, #F16, #F17, #F18, #F19, #F20⟩
       iunfold srvFieldsAtM
-      have hau : ({ ρ with wait := γw } : ReqNames).kv.au = γr.kv.au := by subst Hρrd; rfl
-      rw [hau]
+      have hk : ({ ρ with wait := γw } : ReqNames).kv = γr.kv := by subst Hρrd; rfl
+      rw [hk]
       iframe F20 F19 F18 F17 F16 F15 F14 F13 F12 F11 F10 F9 F8 F7 F6 F1 Hw
       isplitr
       · iexact F2

@@ -44,11 +44,11 @@ in the auth mode `on` (`srvClaimM γr A₀`). (Claim tie step 4, A3, ledger 2026
 return the stored bytes `v` (`claimReadTxV`), whose number is that claim (the caller's, from `dbImage`'s claim);
 until then a meta reader (`metaReadTxAny`) and the backend's log pinned by its stored index. -/
 abbrev EtcdServer.loadLeaseClaim.spec : Prop :=
-  ∀ (s : Loc) (γcl : GName) (lg on : Bool) (l : GoInterface) (bi : GoInterfaceOk) (RT : IProp GF) (c : w64)
+  ∀ (s : Loc) (γk : KVNames) (γcl : GName) (lg on : Bool) (l : GoInterface) (bi : GoInterfaceOk) (RT : IProp GF) (c : w64)
     (γr : ReadNames) (A₀ : List EntryModel) (v : Option GoString),
   claimNum v = srvClaimM γr A₀ →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl ∗
-      dghostVar γcl (DFrac.own (1 : Qp).half) c ∗ srvLessorAddr s ↦□ l ∗ lessorOk lg on l ∗ RT ∗
+      dghostVar γcl (DFrac.own (1 : Qp).half) c ∗ srvLessorAddr s ↦□ l ∗ lessorOk γk lg on l ∗ RT ∗
       □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
         {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); claimReadTxV rt RT v }}) }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"loadLeaseClaim")) (Val #(GoInterface.ok bi)))

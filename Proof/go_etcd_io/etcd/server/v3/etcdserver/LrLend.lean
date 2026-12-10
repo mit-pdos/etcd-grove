@@ -33,8 +33,8 @@ variable {lw : GName}
 /-- **`apply.lrOwn E` lent from the apply loop's resources** at the server's current backend `d`, from the server's
 lease fields (`srvFieldsAt`'s, `srvFieldsAtM`'s) and `srvLpFix`. -/
 theorem srvLrOwn_lend_core (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (l : GoInterface) (id : w64)
-    {on : Bool} (hd : E.BkTie = srvBkTie d) (hfix : srvLpFix s E) :
-    srvLeaseClaimInv s E.γcl ∗ srvLessorAddr s ↦□ l ∗ lessorOk E.lg on l ∗
+    {γk : KVNames} {on : Bool} (hd : E.BkTie = srvBkTie d) (hfix : srvLpFix s γk E) :
+    srvLeaseClaimInv s E.γcl ∗ srvLessorAddr s ↦□ l ∗ lessorOk γk E.lg on l ∗
       srvMemberIDAddr s ↦□ id ∗ srvLeadInv s ⊢ srvGoResLp s E -∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗
       apply.lrOwn E ∗ (apply.lrOwn E -∗ srvGoResLp s E ∗

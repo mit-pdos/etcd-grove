@@ -2787,3 +2787,28 @@ Left (in order, `notes/lease-promise-ghost-s6.md` §5):
   `MemberDir`, `LeasePrimaryOps`, `InvLeasePrimary`, `InvGoAttach`, `EtcdServer__loadLeaseClaim` (all under
   `Proof/go_etcd_io/etcd/server/v3/etcdserver/`), plus the Spec texts §3.6 lists.
 - The `sorry` at `lessor__Promote.lean:887` is OFF in the tree.
+
+## pg15 (2026-12-10, promise ghost session 15: S5 step 5a, the `γk` threading; WIP, not green)
+
+- **On the WIP branch `lease-promise-ghost-5a-wip/2026-12-10`** (not on `lease-promise-ghost/2026-12-10`): 5a per
+  §3.6, ledger "2026-12-10 pg15". `srvWPins`, `lessorEpoch`, `lessorEpochO`, `lessorOk`, `srvLeaseFacts`, `srvLR`,
+  `srvLessorEpoch`, `srvLpFix`, `srvEnvOk`, `srvLpCtx` (`InvApplier.lean`) take `(γk : KVNames)` (after `s` if any, else
+  first), bodies unchanged (pins still trivial). `srvFieldsBuilt`/`srvFieldsBuiltNA` (`InvStart`, `InvBuild`): `au :
+  Bool` becomes `γk : KVNames` (read `γk.au`); callers pass `γr.kv`. `srvFieldsAt`/`srvFieldsAtM` instantiate at `ρ.kv`,
+  so `isServer`, `isServerM` and the `NewServer` forms keep their text. Theorems: `srvWPins_wg`, `srvWPins_wp`,
+  `srvLessorEpoch_intro`, `srvLeLend`, `lessorOk_of_lessorInv` (and `Results.lessor_server_contract`) take `γk`
+  explicitly; `srvLpFix.*`, `srvEnvOk_nxT`, `srvLrOwn_lend_core`, `ClusterVerApp`'s lemmas implicitly; `srv_lpOk`
+  explicitly. Spec texts: `leasePromote`, `leaseDemote`, `loadLeaseClaim`, `ApplyLeasePrimary` gain a `(γk : KVNames)`
+  binder after `s`; `NewUberApplier`'s wand gains `∀ γk` (after `Ch`; `SnapApplyDefs`/`SnapApplyWalk`'s copies as
+  `γk1`); `revokeExpiredLease` uses `ρ.kv`. NewServer(R)'s environment literals use `ρ.rd.kv`.
+- **Build:** the affected cone (100 leaves of `etc/importers.py`'s `--leaves` against HEAD, the `notes.*` leaf dropped;
+  `tmp/pg15/c2.log` in the job directory) failed at one place only, `EtcdServer__start.lean:492` (`iframe` of `lessorOk
+  γr.kv …` against `({ρ with wait := γw}).kv`); fixed in the WIP commit (the `hau` rewrite became `hk : (…).kv = γr.kv`),
+  **unbuilt**, and the modules downstream of `EtcdServer__start` were not built. Next: rebuild the cone
+  (`tmp/pg15/b.sh LOG`, sorry on/off inside), fix what remains, then fast-forward `lease-promise-ghost/2026-12-10` to it.
+- **Left:** 5b-5e untouched (`leaseLiveList`, `Promote.spec`'s live-list pre, `srvLessorEpoch`'s new form with `Hspw`,
+  `leasePromote.spec`/`ApplyLeasePrimary.spec` §3.2/§3.4, `srvWPins`' real pins, `AEnv.GrantEv`/`leLend`,
+  `kv_grantIds_nodup`). Note for 5b: `lessorOk`'s `Promote` triple needs the live list once `Promote.spec` does, so 5b
+  already reaches `leasePromote.spec` and its callers (the §3.2 live-list part); plan 5b and 5c together.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed. The `sorry` at `lessor__Promote.lean:887`
+  is OFF in the tree.

@@ -36,7 +36,7 @@ theorem EtcdServer.leasePromote.wp_proof
     (hD : config.ServerConfig.LeasePromoteExtensionOrDefault.spec (GF := GF) (hG := hG))
     (hK : EtcdServer.kickLeasePrimary.spec (GF := GF) (hG := hG)) :
     EtcdServer.leasePromote.spec (GF := GF) (hG := hG) := by
-  intro s γcl lg on l index γl ε
+  intro s γk γcl lg on l index γl ε
   wp_start as ⟨#Hci, #Hcf, #Hlf, #Hlok, Htk, Hep, %Hn0, #Hpool⟩
   -- (#90 r47) the promotion is to the claim itself
   have Hn : ε < uint.nat index ∧ uint.nat index ≤ uint.nat index := ⟨Hn0, Nat.le_refl _⟩

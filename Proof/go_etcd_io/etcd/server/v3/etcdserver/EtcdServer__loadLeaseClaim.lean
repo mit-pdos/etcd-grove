@@ -37,7 +37,7 @@ set_option hygiene false in
 /-- The demotion check's leaves: `leaseDemote()`, or nothing; then the return. -/
 local macro "load_demote" : tactic => `(tactic| (
   (try wp_auto)
-  wp_apply (hD s γcl lg on l none) $$ [] as -
+  wp_apply (hD s γk γcl lg on l none) $$ [] as -
   all_goals try (first | (iframe #; done) | (iframe #; simp only [lessorEpochO]; itrivial) | (simp only [lessorEpochO]; itrivial))
   (try wp_auto)
   iapply HΦ
@@ -69,7 +69,7 @@ theorem EtcdServer.loadLeaseClaim.wp_proof
     (hU : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
     (hD : EtcdServer.leaseDemote.spec (GF := GF) (hG := hG)) :
     EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG) := by
-  intro s γcl lg on l bi RT c γr A₀ v hv
+  intro s γk γcl lg on l bi RT c γr A₀ v hv
   -- (`wp_start`'s final `wp_call` would try to unfold `be.ReadTx()`'s method at the interface)
   wp_start_folded as ⟨#Hci, Hch, #Hl, #Hlok, HRT, #HReadTx⟩
   rw [method_unfold (t := go.GoType.PointerType EtcdServer.ty) (m := go!"loadLeaseClaim")]

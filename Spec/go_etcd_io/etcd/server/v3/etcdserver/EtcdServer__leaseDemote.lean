@@ -33,11 +33,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 `Demote` returns): it returns. (#90 r36, ledger 2026-12-09 r36) The apply thread's half of the lessor's epoch, if the
 caller holds it (`lessorEpochO l oγ`), given back, and that epoch ended (`lessorOk`'s `Demote`). -/
 abbrev EtcdServer.leaseDemote.spec : Prop :=
-  ∀ (s : Loc) (γcl : GName) (lg on : Bool) (l : GoInterface) (oγ : Option (GName × Nat)),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl ∗ srvLessorAddr s ↦□ l ∗ lessorOk lg on l ∗
-      lessorEpochO l oγ }}
+  ∀ (s : Loc) (γk : KVNames) (γcl : GName) (lg on : Bool) (l : GoInterface) (oγ : Option (GName × Nat)),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl ∗ srvLessorAddr s ↦□ l ∗ lessorOk γk lg on l ∗
+      lessorEpochO γk l oγ }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseDemote")) (Val #()))
-  {{ RET #(); lessorEpochO l oγ ∗ ∀ (γl : GName) (ε : Nat), ⌜oγ = some (γl, ε)⌝ -∗ lease.epochEnded γl ε }}
+  {{ RET #(); lessorEpochO γk l oγ ∗ ∀ (γl : GName) (ε : Nat), ⌜oγ = some (γl, ε)⌝ -∗ lease.epochEnded γl ε }}
 
 end spec
 

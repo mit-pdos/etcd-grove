@@ -712,7 +712,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   iunfold srvFieldsAtM at HfC
   icases HfC with ⟨-, -, -, -, -, -, -, #HlvC, #HlokC, -, -, -, -, -, -, -, -, -, -, -, -, -, #HlciC⟩
   ihave %HlvEq := typedPointsto_agree_wand _ _ _ _ _ $$ HlvC Hlpf
-  ihave #HlokL : lessorOk (GF := GF) E.lg ρ.kv.au (lease.lessorIface lp) $$ []
+  ihave #HlokL : lessorOk (GF := GF) ρ.kv E.lg ρ.kv.au (lease.lessorIface lp) $$ []
   · first | (rw [← HlvEq]; iexact HlokC) | (rw [HlvEq]; iexact HlokC)
   iclear HlvC
   iclear HlokC
@@ -721,20 +721,20 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- (#90 r36, ledger 2026-12-09 r36) with the apply thread's half of the lessor's epoch (`E.LE`, the server's
   -- `srvLessorEpoch`, `srvEnvOk`'s `srvLpFix`), lent: the epoch ends (`epochEnded`), what `Recover` takes
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hfixE⟩ := HenvW.2.2.2
-  ihave Hle : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) cw $$ [Hle]
+  ihave Hle : srvLessorEpoch (GF := GF) s ρ.kv (mvcc.api.mvccLeases E.γ) cw $$ [Hle]
   · rw [← hfixE.le]; iexact Hle
   iunfold srvLessorEpoch at Hle
   icases Hle with ⟨%lE, %εE, #HlE, HepE, #HpoolE, %HεE⟩
   ihave %HlEq := typedPointsto_agree_wand _ _ _ _ _ $$ HlE Hlpf
   subst HlEq
-  ihave HepE : lessorEpochO (lease.lessorIface lp) (some (mvcc.api.mvccLeases E.γ, εE)) $$ [HepE]
+  ihave HepE : lessorEpochO ρ.kv (lease.lessorIface lp) (some (mvcc.api.mvccLeases E.γ, εE)) $$ [HepE]
   · iExactEq HepE; rfl
-  wp_apply (hLD s E.γcl E.lg ρ.kv.au (lease.lessorIface lp) (some (mvcc.api.mvccLeases E.γ, εE))) $$ [HepE]
+  wp_apply (hLD s ρ.kv E.γcl E.lg ρ.kv.au (lease.lessorIface lp) (some (mvcc.api.mvccLeases E.γ, εE))) $$ [HepE]
     as ⟨HepE, HendE⟩
   · iframe HlciC Hlpf HlokL HepE
   ihave #HeeE : lease.epochEnded (GF := GF) (mvcc.api.mvccLeases E.γ) εE $$ [HendE]
   · iapply HendE; ipureintro; rfl
-  ihave HepE : lessorEpoch (GF := GF) (lease.lessorIface lp) (mvcc.api.mvccLeases E.γ) εE $$ [HepE]
+  ihave HepE : lessorEpoch (GF := GF) ρ.kv (lease.lessorIface lp) (mvcc.api.mvccLeases E.γ) εE $$ [HepE]
   · iExactEq HepE; rfl
   iunfold lessorEpoch at HepE
   icases HepE with ⟨%lpE, %HlpE, #HinvE, HehE, #HpinsE⟩
@@ -742,7 +742,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- (the claim tie's ghost) the claim loaded is the claim of the image's log `A'` (its stored index, `hmeta`, `hiA`)
   ihave #HokPC : backend.okOpen (GF := GF) d'.γB 0 (backend.okData d'.P D) $$ []
   · rw [hP']; iexact HokP
-  wp_apply (hLLC s _ _ _ _ _ iprop(mvcc.bkRTx d'.γB d'.P d'.be ∗ backend.okOwn d'.γB 0) _ γr A'
+  wp_apply (hLLC s _ _ _ _ _ _ iprop(mvcc.bkRTx d'.γB d'.P d'.be ∗ backend.okOwn d'.γB 0) _ γr A'
       (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) hcl)
       $$ [HrtM HokO Hclh] as ⟨⟨HrtM, HokO⟩, Hclh⟩
@@ -1477,12 +1477,12 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     $$ [HbeA HnAl] as %ua' ⟨HbeA, HnAl, %up', %opts', %Hua', %Hopts', Hube⟩
   · iframe #; iframe HbeA HnAl
   ihave HnAl := alarmEmpty_beOn al d'.be $$ HnAl
-  ihave Hube : iprop(∀ (E1 : apply.AEnv GF) (γ1 : ApplyNames) (ci1 : Loc) (cl1 : Cluster),
-      apply.backendOptsOk E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) opts' -∗ srvLpCtx s γ1 ci1 cl1 E1 -∗
+  ihave Hube : iprop(∀ (E1 : apply.AEnv GF) (γk1 : KVNames) (γ1 : ApplyNames) (ci1 : Loc) (cl1 : Cluster),
+      apply.backendOptsOk E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) opts' -∗ srvLpCtx s γk1 γ1 ci1 cl1 E1 -∗
       apply.uberIs E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' opts' ∗ apply.uberOwn E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' (apply.alarmChain E1.authOn false false))
       $$ [Hube]
-  · iintro %E1 %γ1 %ci1 %cl1 Hbo Hlp
-    icases Hube $$ %E1 %(srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) %γ1 %ci1 %cl1 Hbo Hlp with ⟨Hu, %ns, %cr, %hz, Ho⟩
+  · iintro %E1 %γk1 %γ1 %ci1 %cl1 Hbo Hlp
+    icases Hube $$ %E1 %(srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) %γk1 %γ1 %ci1 %cl1 Hbo Hlp with ⟨Hu, %ns, %cr, %hz, Ho⟩
     obtain ⟨rfl, rfl⟩ := hz trivial
     iframe Hu Ho
   (try wp_auto)

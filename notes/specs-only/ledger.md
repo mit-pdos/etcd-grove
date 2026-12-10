@@ -34819,3 +34819,23 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   (the four pres gain `"Hsp"`, after `"Hwtok"`; `srvReqIds_elim` returns the right; the callers pass it), built.
 - **Decision:** S6-b option (1), approved by coordinator-E as the fallback (#90) and OKed by etcd-grove-d4 (#84
   7589956416), to ride in d4's "Landing 1" beside the `minTTLCfg D mt` conjunct the same forms gain there.
+
+## 2026-12-10 pg15 (S5 step 5a of the promise ghost): the server's lessor predicates take the KV names `γk`
+
+- **Spec:** `EtcdServer.leasePromote.spec`, `EtcdServer.leaseDemote.spec`, `EtcdServer.loadLeaseClaim.spec`,
+  `EtcdServer.ApplyLeasePrimary.spec`, `EtcdServer.NewUberApplier.spec` (its wand's `∀`) and
+  `EtcdServer.revokeExpiredLease.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`), through the definitions
+  `srvWPins`, `lessorEpoch`, `lessorEpochO`, `lessorOk`, `srvLeaseFacts`, `srvLR`, `srvLessorEpoch`, `srvLpFix`,
+  `srvEnvOk`, `srvLpCtx` (`InvApplier.lean`), and `srvFieldsBuilt`/`srvFieldsBuiltNA` (`InvStart`, `InvBuild`: their
+  `au : Bool` becomes `γk : KVNames`, read as `γk.au`). SpecPlan: no counterpart.
+- **Defect:** none yet: the parameter ripple of `notes/lease-promise-ghost-s6.md` §3.6, so that 5c/5d can state the
+  pins (`srvW γk`, ...), the claim prefix (`lastIsClaim γk`) and the spender row (`spRow γk`) at the KV invariant's names.
+- **Evidence:** the design §3.6 (approved with §3, coordinator-E #84 7588335097).
+- **Change (before → after):** each definition above gains `(γk : KVNames)` (after `s` where it has one, else first);
+  its body is unchanged (`srvWPins γk` is today's trivial pins at every `lm`). The specs gain a binder
+  `(γk : KVNames)` after `s` (`leasePromote`, `leaseDemote`, `loadLeaseClaim`, `ApplyLeasePrimary`, the
+  `NewUberApplier` wand) or use `ρ.kv` (`revokeExpiredLease`, which has `ρ`). The server's field predicates
+  (`srvFieldsAt`, `srvFieldsAtM`) and the built forms instantiate it at `ρ.kv` / `γr.kv`, so `isServer`, `isServerM`
+  and every `NewServer` form keep their text. Meaning: unchanged (the parameter is unused until 5c).
+- **Status:** made (pg15); cone not yet green: WIP branch `lease-promise-ghost-5a-wip/2026-12-10`, one fix unbuilt (`notes/lease-stage-b.md` pg15).
+- **Decision:** within §3.6 (approved).
