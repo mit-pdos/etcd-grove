@@ -24,7 +24,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.OwnOps
 public import GooseLang.Ext.Clock.EnvAssumption
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ClockMirror
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClockMirror
 
 @[expose] public section
 

@@ -12,6 +12,11 @@ tie is a mirror invariant"; ledger 2026-12-10).
 - `clockMirror c`, `clockTieInv γk`: the mirror at clock name `c` (an authority over `c` at the program's `AllG` at
   some `n`, with the clock extension's `realTimeLb n`), and its invariant at `γk.clk` (persistent).
 - `clockMirror_alloc`: a fresh clock name with its mirror (the start's, `ClusterAllocTie.lean`).
+- `clockTieInv_raise`: the extension's `realTimeLb τ` gives `realTimeLbK γk τ` (the server's close, #90 s23).
+
+(#90 s23) Moved down from the leasetiming workload (`examples/etcd/dist/leasetiming/`) to the server's defs, names,
+namespace and statements unchanged, so that the server's lease proofs (`revokeExpiredLease`'s close, the promise
+mints) can use the mirror.
 
 Defs tier.
 -/
@@ -87,6 +92,44 @@ theorem clockMirror_alloc (E : CoPset) :
   imodintro
   iexists c
   iexact Hinv
+
+/-- (#90 s23, `tmp/s23-plan.md` §1) **The mirror rises to a reached real time**: the extension's `realTimeLb τ` makes
+the KV-level bound `realTimeLbK γk τ`, no clock read needed (the mirror's authority is monotone, and its invariant asks
+only that the extension's real time is past it). What `revokeExpiredLease`'s close takes from `Expired`'s `realTimeLb τn`. -/
+theorem clockTieInv_raise (γk : KVNames) (E : CoPset) (hE : (↑clockTieN : CoPset) ⊆ E) (τ : Nat) :
+    ⊢ clockTieInv (Gg := Gg) γk -∗ realTimeLb (G := Gg) τ -∗ |={E}=> realTimeLbK γk (τ : Rat) := by
+  have := hE
+  iintro #Hi #Ht
+  unfold clockTieInv
+  iinv Hi with >Hm Hclose
+  iunfold clockMirror at Hm
+  icases Hm with ⟨%n, Ha, #Hn⟩
+  unfold realTimeAuth
+  by_cases hle : τ ≤ n
+  · ihave #Hlb := monoNatLbOwn_get (GF := GF) γk.clk 1 n $$ Ha
+    imod Hclose $$ [Ha] with -
+    · inext
+      unfold clockMirror realTimeAuth
+      iexists n
+      iframe Ha Hn
+    imodintro
+    unfold realTimeLbK realTimeLbG
+    iexists n
+    iframe Hlb
+    ipureintro
+    exact_mod_cast hle
+  · imod (mono_nat_own_update (GF := GF) (γ := γk.clk) τ (by omega)) $$ Ha with ⟨Ha, #Hlb⟩
+    imod Hclose $$ [Ha] with -
+    · inext
+      unfold clockMirror realTimeAuth
+      iexists τ
+      iframe Ha Ht
+    imodintro
+    unfold realTimeLbK realTimeLbG
+    iexists τ
+    iframe Hlb
+    ipureintro
+    exact Rat.le_refl
 
 end glob
 

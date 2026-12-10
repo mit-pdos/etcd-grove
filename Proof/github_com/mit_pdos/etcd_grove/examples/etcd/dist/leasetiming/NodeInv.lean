@@ -40,7 +40,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetimin
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DistViewDef
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseValidUntil
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ClockMirror
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClockMirror
 
 @[expose] public section
 

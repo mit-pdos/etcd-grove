@@ -15,7 +15,7 @@ Defs tier.
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ClockMirror
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClockMirror
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.ClusterStartD
 
 @[expose] public section
