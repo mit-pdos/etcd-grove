@@ -1618,4 +1618,4 @@ consumed by nobody: `compCrash_*`'s `hdc` unread).
   `hidx : idx D ≤ idx Ds` at the open's data is gone from `dataRen_step`/`dataRecLaw`/`dataRestartModes_of` (the pre of
   `bootRestartS.recover` still states it, unused). Reached only by `dataRecLaw` → `dataRestartModes_of`, BootRestartComp's
   `dataRevTake`, `bootRestartS.recover_holds`, `bootRestartS_holds`; no exported root (checked 2026-12-09). Until it is
-  discharged `bootRestartS_holds` stays unwired (non-vacuous since D10, not closed).
+  discharged `bootRestartS_holds` stays unwired (open: `hTie` (R1/B1); vacuous until D10).

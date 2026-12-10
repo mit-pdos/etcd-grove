@@ -666,10 +666,10 @@ theorem bootRestartS.recover_holds
 
 include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem inj in
 /-- **`bootRestartK.law` at the stores' contract** (`compK`'s `Bt := bootRestartS`), from the callee specs.
-(D10, H7-D10e 2026-12-09) No longer vacuous: `bootRestartS`'s pre holds `dataOpenIn`, whose `kbStepI`/`kbSyncI` over
-`dataKB` are the client's (`dataKBStep_holds`; until D10 no resource satisfied them, ledger "`dataKBStep.law` is
-refutable"). **Not closed**: the recover case reaches `dataRen_step`'s open `hTie` (R1/B1, the current data's tie to the
-image); do not wire this instance into a closed result before it is discharged. -/
+**OPEN: `hTie` (R1/B1)** (D10, H7-D10e 2026-12-09): the recover case reaches `dataRen_step`'s open `hTie` (the current
+data's tie to the image, `DataRestartOpen.lean`); do not wire this instance into a closed result before it is
+discharged. (Until D10 it was vacuous: `bootRestartS`'s pre holds `dataOpenIn`, whose `kbStepI`/`kbSyncI` over `dataKB`
+no resource satisfied, ledger "`dataKBStep.law` is refutable"; they are the client's since D10, `dataKBStep_holds`.) -/
 theorem bootRestartS_holds
     (hC : ∀ [MemStorReg GF], bootRestartG.callees (GF := GF) (hG := hG))
     (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))

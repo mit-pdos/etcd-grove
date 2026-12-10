@@ -381,6 +381,7 @@ abbrev dataKBStep.law (g : DataG) (cl : DataCl GF) (IC : backend.Data → backen
     (Out : backend.Data → IProp GF) : Prop :=
   kbStepI (GF := GF) cl.KBc IC ∗ kbSyncI cl.KBc Out ⊢ kbStepI (dataKB g cl) IC ∗ kbSyncI (dataKB g cl) Out
 
+open Classical in
 /-- (D10) **`dataKBStep.law` holds**: the client's step gives `cl.KBc` at the new pair, `γdb` follows it, and the tie's
 floor and liveness carry over to the new pair through `cl.KBord` (the new pair's left is one of the old pair). -/
 theorem dataKBStep_holds (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF)
@@ -809,7 +810,7 @@ theorem dataOpenGlueG (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       · iframe Hpr
         iunfold recHandle
         iexists dataKB g cl, IC, Out, gic, gout, P, W, Pk
-        isplitr; · ipureintro; exact .inl rfl
+        isplitr; · ipureintro; exact rfl
         iexact Hrec
       imod Hclose2 $$ [Hps Hpr Hpk] with -
       · inext; iunfold dataHB; iframe Hps Hpr Hpk
