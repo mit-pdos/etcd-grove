@@ -407,7 +407,7 @@ theorem walDiscAU2 (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w
     rcases hw with rfl | ⟨md, rfl⟩
     · imod Hcl $$ %(i + 2, ([] : WalHist), true, (W64 0, W64 1)) %(WalAbs.none) %hfr [Hd] [Hm] HX with ⟨Hg, Hp, Hk⟩
       · iapply walPhC_discEnd a i; iexact Hd
-      · iapply walNmC_pin_move a γnm γds (i + 1) (i + 2) true true (W64 1, W64 1) (W64 0, W64 1) w WalAbs.none
+      · iapply walNmC_pin_move a γnm γds (i + 1) (i + 2) true true (W64 1, W64 1) (W64 0, W64 1) _ WalAbs.none
           (Or.inr rfl) $$ Hm
       imodintro
       iframe Hnc HFd
