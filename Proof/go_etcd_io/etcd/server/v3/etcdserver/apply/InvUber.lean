@@ -527,17 +527,20 @@ theorem lrOwn_win (E : AEnv GF) (w : Option lease.LWin) : lrOwn { E with win := 
 half at `cl`, the batch lock's critical-section contract at the tie's backend `B` (its hook, a write-back token and
 its reader token, as `kvOwnPre` holds them), takes the lock (`Post`) and moves the claim to `cl + 1`. Both borrow
 `lrOwn E` and give it back. (#90 r47, ledger 2026-12-09 r47) `ApplyLeasePrimary` at a claim whose successor does
-not wrap (`lpWT`'s). -/
+not wrap (`lpWT`'s). (S5 step 5b of the promise ghost, #90, ledger 2026-12-10 pg16) `ApplyLeasePrimary` borrows a
+share of the lessor owner's live set (`lease.leaseLiveList` at the store's lessor name, `leasesLive`'s), which the
+promotion lends to the lessor's `Promote`. -/
 def lpOk (E : AEnv GF) (lp : GoInterface) : IProp GF :=
   iprop(∃ li : GoInterfaceOk, ⌜lp = GoInterface.ok li⌝ ∗
     □ (∀ (claim cl : w64),
       {{ claimHalf E cl ∗ lrOwn E }} (App (Val #(methods li.ty go!"LeaseClaimCurrent" li.v)) (Val #claim))
       {{ (b : Bool), RET #b; ⌜claim ≠ W64 0 → b = decide (claim = cl)⌝ ∗ claimHalf E cl ∗ lrOwn E }}) ∗
-    □ (∀ (member cl : w64) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
+    □ (∀ (member cl : w64) (B : mvcc.KBReal) (Pre Q Post : IProp GF) (q : Qp) (L : List w64),
       {{ ⌜uint.Z cl + 1 < 2 ^ 64⌝ ∗ claimHalf E cl ∗ lrOwn E ∗ E.BkTie B ∗ mvcc.api.hookIs B E.f ∗ bkWT B ∗ bkWT B ∗ bkRT B ∗
-          srvApi.csContractA (E.Pk B) E.f Pre Q Post }}
+          srvApi.csContractA (E.Pk B) E.f Pre Q Post ∗ lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L }}
         (App (Val #(methods li.ty go!"ApplyLeasePrimary" li.v)) (Val #member))
-      {{ RET #(); Post ∗ claimHalf E (cl + W64 1) ∗ lrOwn E ∗ E.BkTie B ∗ bkRT B }}))
+      {{ RET #(); Post ∗ claimHalf E (cl + W64 1) ∗ lrOwn E ∗ E.BkTie B ∗ bkRT B ∗
+          lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L }}))
 
 instance lpOk_persistent (E : AEnv GF) (lp : GoInterface) : Persistent (lpOk E lp) := by
   unfold lpOk; infer_instance

@@ -34837,5 +34837,26 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `NewUberApplier` wand) or use `ρ.kv` (`revokeExpiredLease`, which has `ρ`). The server's field predicates
   (`srvFieldsAt`, `srvFieldsAtM`) and the built forms instantiate it at `ρ.kv` / `γr.kv`, so `isServer`, `isServerM`
   and every `NewServer` form keep their text. Meaning: unchanged (the parameter is unused until 5c).
-- **Status:** made (pg15); cone not yet green: WIP branch `lease-promise-ghost-5a-wip/2026-12-10`, one fix unbuilt (`notes/lease-stage-b.md` pg15).
+- **Status:** made (pg15); green in pg16 (the cone, 37003 jobs), on `lease-promise-ghost/2026-12-10`.
 - **Decision:** within §3.6 (approved).
+
+## 2026-12-10 pg16 (S5 step 5b of the promise ghost): `Promote` takes the live list, threaded from `dispatch`
+
+- **Spec:** `lease.lessor.Promote.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Promote.lean`),
+  `EtcdServer.leasePromote.spec`, `EtcdServer.ApplyLeasePrimary.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`),
+  and the definitions `lessorOk` (`InvApplier.lean`, its `Promote` triple) and `apply.lpOk` (`apply/InvUber.lean`, its
+  `ApplyLeasePrimary` triple). New: `lease.leaseLiveList` (`InvLessor.lean`). SpecPlan: its `lessor__Promote.lean`
+  (over opaque predicates, no `Wp`) unchanged; no counterpart of the others.
+- **Defect:** `Promote.spec` asked `Wp γl id n` of every id (`∀ id`), which no real `Wp` gives (pg7's entry above).
+- **Evidence:** pg7's entry; `notes/lease-promise-ghost-s6.md` §3.3 (approved, #84 7584980576), §3.2 and §3.4 (their
+  live-list parts; §3 approved with the design, coordinator-E #84 7588335097).
+- **Change (before → after):** `Promote.spec`: `∀ … (q : Qp) (L : List w64)`; pre `□ (∀ id : w64, lessorWp γl id n)` →
+  `leaseLiveList γl q L ∗ ([∗list] id ∈ L, □ lessorWp γl id n)`; post `∗ leaseLiveList γl q L`. `leaseLiveList γl q L :=
+  leaseFrag γl q L` (a share of the owner's live set). `lessorOk`'s `Promote` triple, `leasePromote.spec`,
+  `ApplyLeasePrimary.spec` (at `mvcc.api.mvccLeases E.γ`) and `lpOk`'s `ApplyLeasePrimary` triple: `∀ q L`, the share in
+  the pre, given back in the post. `dispatch`'s `LeasePrimary` arm lends the owner's half out of `leasesLive`
+  (`apply.leasesLive_liveList`). §3.2/§3.4's other parts (`kvInv`, `Pc`, the inclusion `L ⊆ (kvLeases γk Pc).ids`, the
+  spender row) are step 5c. Meaning: `Promote` needs `Wp` only of the live leases; the server's `Wp` is still trivial
+  (`srvWPins`), so the server proves it of every list (`srvWPins_wpL`).
+- **Status:** made (pg16).
+- **Decision:** within §3 (approved).

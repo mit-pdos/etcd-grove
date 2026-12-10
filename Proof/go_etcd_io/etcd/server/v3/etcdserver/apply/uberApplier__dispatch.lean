@@ -1061,8 +1061,11 @@ theorem apply.uberApplier.dispatch.wp_proof
     -- (#90 r47) and the claim's successor does not wrap (`lpWT`'s, dispatched with `v3`)
     icases Hlw with ⟨Hlw, %Hnw⟩
     ihave ⟨Htie, Hwt2⟩ := apply.bkWTFor_at E B $$ [$Htie $Hlw]
-    wp_apply HALP $$ [Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs] as ⟨HP, Hcl, Hlr, Htie, Hrt⟩
-    · iframe Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs; ipureintro; exact Hnw rfl
+    -- (S5 step 5b, ledger 2026-12-10 pg16) the owner's half of the live set, lent for the lessor's `Promote`
+    ihave ⟨%LL, HLL, HLb⟩ := apply.leasesLive_liveList E _ $$ HLl
+    wp_apply HALP $$ [Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs HLL] as ⟨HP, Hcl, Hlr, Htie, Hrt, HLL⟩
+    · iframe Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs HLL; ipureintro; exact Hnw rfl
+    ihave HLl := HLb $$ HLL
     ihave ⟨Htie, Hrt⟩ := apply.bkRTOf_intro E B $$ [$Htie $Hrt]
     ihave Hkv : apply.kvOwn E log $$ [Hst Hmb Htok Htie HLl HRD]
     · iunfold apply.kvOwn

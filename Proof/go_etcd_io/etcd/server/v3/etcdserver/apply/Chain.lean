@@ -1278,6 +1278,21 @@ def leasesLive (E : AEnv GF) (s : List EtcdKv) : IProp GF :=
     ltHalf E L ∗ E.Wt E.win)
 
 open Iris.ProofMode in
+/-- (S5 step 5b of the promise ghost, ledger 2026-12-10 pg16) The owner's half of the live set, lent out of
+`leasesLive` (what `dispatch` lends `ApplyLeasePrimary`, `lpOk`). -/
+theorem leasesLive_liveList (E : AEnv GF) (s : List EtcdKv) :
+    leasesLive E s ⊢ ∃ L : List w64, lease.leaseLiveList (mvccLeases E.γ) (1 : Qp).half L ∗
+      (lease.leaseLiveList (mvccLeases E.γ) (1 : Qp).half L -∗ leasesLive E s) := by
+  unfold leasesLive lease.lessorUserW lease.leaseOwnW lease.leaseLiveList
+  iintro ⟨%L, Hk, ⟨⟨Hf, Hc⟩, Hrd, Hrv⟩, Hlt, Hw⟩
+  iexists L
+  isplitl [Hf]
+  · iexact Hf
+  iintro Hf
+  iexists L
+  iframe
+
+open Iris.ProofMode in
 /-- `leasesLive` is `leasesLiveAt` at some live set. -/
 theorem leasesLive_iff_at (E : AEnv GF) (s : List EtcdKv) :
     leasesLive E s ⊣⊢ ∃ T, leasesLiveAt E s T := by

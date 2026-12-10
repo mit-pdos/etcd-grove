@@ -2983,6 +2983,30 @@ theorem leaseFrag_agree (γl : GName) (q1 q2 : Qp) (L1 L2 : List w64) :
   have h2 := H.2
   cases h2; rfl
 
+/-- (S5 step 5b of the promise ghost, #90, ledger 2026-12-10 pg7) **A share `q` of the lessor owner's live set `L`**
+(`leaseFrag`; the owner's half is in `leaseOwnW`): what `lessor.Promote` takes to know that every lease it extends is
+in `L`, so that it needs `Wp` only of `L`'s ids. -/
+def leaseLiveList (γl : GName) (q : Qp) (L : List w64) : IProp GF := leaseFrag γl q L
+
+/-- The owner's half of the live set is a share of it. -/
+theorem leaseLiveList_frag (γl : GName) (q : Qp) (L : List w64) :
+    leaseLiveList (GF := GF) γl q L ⊣⊢ leaseFrag γl q L := .rfl
+
+/-- The share given to `Promote` agrees with the lessor's own (`lessorMu`'s); both kept. -/
+theorem leaseLiveList_agree (γl : GName) (q1 q2 : Qp) (L1 L2 : List w64) :
+    leaseLiveList (GF := GF) γl q1 L1 ∗ leaseFrag γl q2 L2 ⊢
+      leaseLiveList γl q1 L1 ∗ leaseFrag γl q2 L2 ∗ ⌜L1 = L2⌝ := by
+  unfold leaseLiveList leaseFrag
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 gives %H
+  have h2 := H.2
+  cases h2
+  isplitl [H1]
+  · iexact H1
+  isplitl [H2]
+  · iexact H2
+  ipureintro; rfl
+
 /-- The owner's resource, closed back from its opening at a lease. -/
 theorem leaseOwnOpenW_close (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (id : w64)
     (l : Loc) (w : Option LWin) : leaseOwnOpenW (GF := GF) γl L I id l w ⊢ leaseOwnW γl L I w := by

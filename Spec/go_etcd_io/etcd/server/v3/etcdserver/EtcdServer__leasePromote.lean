@@ -37,13 +37,18 @@ moves to the claim number `uint.nat index` (the post; epochs are numbered by cla
 (#90 r46, the coordinator's option (i), ledger 2026-12-09 r46) To a ghost `n > ε` at least the claim `index`
 (`Promote(n)`), with the lessor's reader pool: the stored claim is then tied to the lessor's epoch (`claimMineTie`).
 (#90 r47, ledger 2026-12-09 r47) The ghost is the claim itself, `n = uint.nat index` (the caller keeps its epoch at most
-its claim, `srvLessorEpoch`): the lessor's epoch after the promotion is the claim number. -/
+its claim, `srvLessorEpoch`): the lessor's epoch after the promotion is the claim number.
+(S5 step 5b of the promise ghost, #90, ledger 2026-12-10 pg16; `notes/lease-promise-ghost-s6.md` §3.2's live-list part)
+With a share `q` of the lessor owner's live set `L` (`lease.leaseLiveList`), lent to `Promote` and given back. -/
 abbrev EtcdServer.leasePromote.spec : Prop :=
-  ∀ (s : Loc) (γk : KVNames) (γcl : GName) (lg on : Bool) (l : GoInterface) (index : w64) (γl : GName) (ε : Nat),
+  ∀ (s : Loc) (γk : KVNames) (γcl : GName) (lg on : Bool) (l : GoInterface) (index : w64) (γl : GName) (ε : Nat)
+    (q : Qp) (L : List w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl ∗ srvLeaseConfInv s ∗ srvLessorAddr s ↦□ l ∗ lessorOk γk lg on l ∗
-      threadTok ∗ lessorEpoch γk l γl ε ∗ ⌜ε < uint.nat index⌝ ∗ lease.lessorRdPool γl }}
+      threadTok ∗ lessorEpoch γk l γl ε ∗ ⌜ε < uint.nat index⌝ ∗ lease.lessorRdPool γl ∗
+      -- (S5 step 5b, ledger 2026-12-10 pg16) a share of the lessor owner's live set, lent to `Promote`
+      lease.leaseLiveList γl q L }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leasePromote")) (Val #index))
-  {{ RET #(); threadTok ∗ lessorEpoch γk l γl (uint.nat index) }}
+  {{ RET #(); threadTok ∗ lessorEpoch γk l γl (uint.nat index) ∗ lease.leaseLiveList γl q L }}
 
 end spec
 

@@ -36,8 +36,8 @@ theorem EtcdServer.leasePromote.wp_proof
     (hD : config.ServerConfig.LeasePromoteExtensionOrDefault.spec (GF := GF) (hG := hG))
     (hK : EtcdServer.kickLeasePrimary.spec (GF := GF) (hG := hG)) :
     EtcdServer.leasePromote.spec (GF := GF) (hG := hG) := by
-  intro s γk γcl lg on l index γl ε
-  wp_start as ⟨#Hci, #Hcf, #Hlf, #Hlok, Htk, Hep, %Hn0, #Hpool⟩
+  intro s γk γcl lg on l index γl ε q L
+  wp_start as ⟨#Hci, #Hcf, #Hlf, #Hlok, Htk, Hep, %Hn0, #Hpool, HLL⟩
   -- (#90 r47) the promotion is to the claim itself
   have Hn : ε < uint.nat index ∧ uint.nat index ≤ uint.nat index := ⟨Hn0, Nat.le_refl _⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -56,8 +56,8 @@ theorem EtcdServer.leasePromote.wp_proof
   wp_apply (hD _ x)
   · iframe #
   (try wp_auto)
-  ihave #HP := HPromote $$ %(config.leaseD x) %γl %ε %(uint.nat index)
-  wp_apply HP $$ [$Htk $Hep] as ⟨Htk, Hep⟩
+  ihave #HP := HPromote $$ %(config.leaseD x) %γl %ε %(uint.nat index) %q %L
+  wp_apply HP $$ [$Htk $Hep $HLL] as ⟨Htk, Hep, HLL⟩
   · isplitr
     · ipureintro; exact Hn.1
     ipureintro; exact config.leaseD_range x Hxok
@@ -81,7 +81,7 @@ theorem EtcdServer.leasePromote.wp_proof
   · iframe #
   (try wp_auto)
   iapply HΦ
-  iframe Htk
+  iframe Htk HLL
   iunfold lessorEpoch
   iexists lp
   iframe Hinv Heh Hpins

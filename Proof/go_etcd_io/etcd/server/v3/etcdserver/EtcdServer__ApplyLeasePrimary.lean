@@ -132,8 +132,8 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (hU64 : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
     (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) := by
-  intro s γk γ ci cl E member d dq c Pre Q Post
-  wp_start as ⟨#Hbh, %hfnn, #Hlf, Hch, Hck, Hpk, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs⟩
+  intro s γk γ ci cl E member d dq c Pre Q Post q L
+  wp_start as ⟨#Hbh, %hfnn, #Hlf, Hch, Hck, Hpk, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL⟩
   iunfold srvLeaseFacts at Hlf
   icases Hlf with ⟨%l, %id, %lon, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
   -- (ruling 1) the apply thread's epoch half, at the lessor field's `l`
@@ -368,8 +368,9 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (try wp_auto)
     -- (#90 r47) `Promote(n)` at the new claim itself: the epoch is at most the old claim (`srvLessorEpoch`'s tie) and
     -- the new one is one more (no wrap, the caller's)
-    wp_apply (hP s γk E.γcl E.lg lon l (prev + W64 1) (mvcc.api.mvccLeases E.γ) ε) $$ [Htt Hep] as ⟨Htt, Hep⟩
-    · iframe #; iframe Htt Hep; ipureintro; rw [hn1]; omega
+    wp_apply (hP s γk E.γcl E.lg lon l (prev + W64 1) (mvcc.api.mvccLeases E.γ) ε q L) $$ [Htt Hep HLL]
+        as ⟨Htt, Hep, HLL⟩
+    · iframe #; iframe Htt Hep HLL; ipureintro; rw [hn1]; omega
     (try wp_auto)
     ihave Hep : srvLessorEpoch (GF := GF) s γk (mvcc.api.mvccLeases E.γ) (prev + W64 1) $$ [Hep]
     · iunfold srvLessorEpoch; iexists l, uint.nat (prev + W64 1); iframe Hl Hep Hpool; ipureintro; exact Nat.le_refl _

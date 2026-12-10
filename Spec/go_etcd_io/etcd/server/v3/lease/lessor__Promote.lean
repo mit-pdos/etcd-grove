@@ -67,14 +67,18 @@ with `receiptBound GF ≤ 2 ^ 48` (the server's; until then `2 ^ 62`), and (thro
 `[995, 1333333333]`: the floor class (`xClass`) and the piled refreshes' no-overflow bound
 (`promote_no_overflow_piled`: fewer than `2^42` leases, a target of at least 746).
 (#90 r46, the coordinator's option (i), ledger 2026-12-09 r46) The new epoch is a ghost argument `n > ε`, not `ε + 1`:
-the server passes its claim number, so that the lessor's epochs are the claims (`notes/lease-stage-b.md` §1.2). -/
+the server passes its claim number, so that the lessor's epochs are the claims (`notes/lease-stage-b.md` §1.2).
+(S5 step 5b of the promise ghost, #90, approved by coordinator-E #84 7584980576, ledger 2026-12-10 pg7) `Wp` only of
+the live leases: a share of the owner's live set `L` (`leaseLiveList`, given back), against which every lease in the
+lessor's map is in `L`, and `Wp` of each id of `L`; until then `Wp` of every id (`∀ id`), which no real `Wp` gives. -/
 abbrev lease.lessor.Promote.spec : Prop :=
-  ∀ (lp : Loc) (γl : GName) (d : _root_.Perennial.time.Duration) (ε n : Nat),
+  ∀ (lp : Loc) (γl : GName) (d : _root_.Perennial.time.Duration) (ε n : Nat) (q : Qp) (L : List w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
       lessorCfg lp ∗ levelTok lessorLvl ∗ epochHalf γl ε ∗ ⌜ε < n⌝ ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
-      ⌜receiptBound GF ≤ 2 ^ 48⌝ ∗ ⌜0 ≤ sint.Z d⌝ ∗ ⌜sint.Z d ≤ promoteDMax⌝ ∗ □ (∀ id : w64, lessorWp γl id n) }}
+      ⌜receiptBound GF ≤ 2 ^ 48⌝ ∗ ⌜0 ≤ sint.Z d⌝ ∗ ⌜sint.Z d ≤ promoteDMax⌝ ∗ leaseLiveList γl q L ∗
+      ([∗list] id ∈ L, □ lessorWp γl id n) }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Promote")) (Val #d))
-  {{ RET #(); levelTok lessorLvl ∗ epochHalf γl n }}
+  {{ RET #(); levelTok lessorLvl ∗ epochHalf γl n ∗ leaseLiveList γl q L }}
 
 end spec
 

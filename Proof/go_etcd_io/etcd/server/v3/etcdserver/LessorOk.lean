@@ -89,6 +89,14 @@ theorem srvWPins_wp (γk : KVNames) (γl : GName) (ε : Nat) : srvWPins (GF := G
     (fun _ _ _ => iprop(True)) (1, γl, [id], ε) = iprop(True) from rfl]
   imodintro; ipureintro; trivial
 
+/-- (S5 step 5b) At the server's pins, `Wp` of each id of a list: `Promote`'s payload over the live list. -/
+theorem srvWPins_wpL (γk : KVNames) (γl : GName) (ε : Nat) (L : List w64) :
+    srvWPins (GF := GF) γk γl ⊢ [∗list] id ∈ L, □ lease.lessorWp γl id ε :=
+  (srvWPins_wp γk γl ε).trans (BigSepL.bigSepL_intro fun _ _ _ => by
+    iintro #H
+    imodintro
+    iapply H)
+
 /-- **The server's lessor contract, of the real lessor** at `lp`, (its grant guard the server's,
 `srvGrantGuard lg on`: the lease-grant plan's D1; until then `False`, D45): `expiredC`'s payload is
 `lessorOk`'s (the lease-expiry plan's X4, 2026-11-04: until then the guard refuted it and the bag was
@@ -110,7 +118,7 @@ theorem lessorOk_of_lessorInv
   · ipureintro; rfl
   isplitr
   · -- (ruling 1) the apply thread's epoch half names its own lessor name `γe`: `Promote` at it
-    iintro !> %d %γe %ε %n %Φ !> ⟨Htt, Hep, %Hεn, %Hd0⟩ HΦ
+    iintro !> %d %γe %ε %n %q %L %Φ !> ⟨Htt, Hep, %Hεn, %Hd0, HLL⟩ HΦ
     iunfold lessorEpoch at Hep
     icases Hep with ⟨%lp', %Hl', #Hinv', Heh, #Hpins⟩
     have hlp : lp' = lp := by
@@ -118,12 +126,13 @@ theorem lessorOk_of_lessorInv
       exact (go.intoVal_inj Hl'.2).symm
     subst hlp
     icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨H0, Htt⟩
-    ihave #HWp := srvWPins_wp γk γe n $$ Hpins
-    iapply (hPromote lp' γe d ε n) $$ [H0 Heh]
-    · iframe #; iframe H0 Heh; ipureintro; exact ⟨Hεn, hb, hr, Hd0.1, Hd0.2⟩
+    ihave #HWp := srvWPins_wpL γk γe n L $$ Hpins
+    iapply (hPromote lp' γe d ε n q L) $$ [H0 Heh HLL]
+    · iframe #; iframe H0 Heh HLL; ipureintro; exact ⟨Hεn, hb, hr, Hd0.1, Hd0.2⟩
     inext
-    iintro ⟨H0, Heh⟩
+    iintro ⟨H0, Heh, HLL⟩
     iapply HΦ
+    iframe HLL
     isplitl [H0 Htt]
     · iapply (threadTok_level0 (GF := GF)).2
       iframe

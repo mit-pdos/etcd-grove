@@ -183,8 +183,8 @@ theorem lease.lessor.Promote.wp_proof
     (hReg : lease.LeaseExpiredNotifier.RegisterOrUpdate.spec (GF := GF) (hG := hG))
     (hSched : lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG)) :
     lease.lessor.Promote.spec (GF := GF) (hG := hG) := by
-  intro lp γl d ε εn
-  wp_start as ⟨#Hinv, #Hcfg, Htt, Heh, %Hεn, %Hb, %Hrb, %Hd0, %HdM, #HWp⟩
+  intro lp γl d ε εn qL LL
+  wp_start as ⟨#Hinv, #Hcfg, Htt, Heh, %Hεn, %Hb, %Hrb, %Hd0, %HdM, HLL, #HWps⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hinv' := Hinv
@@ -195,6 +195,13 @@ theorem lease.lessor.Promote.wp_proof
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold lessorMu at HR
   icases HR with ⟨%lm, %im, %M, %I, %rd0, %L, Hlm, HM, Him, HI, Hrdf, Ha, Hg, %HL, #Hsz, #Hls, Hx, Hhist⟩
+  -- (S5 step 5b, ledger 2026-12-10 pg7) the given share of the live set is the lessor's: `Wp` of every lease in the map
+  ihave ⟨HLL, Hg, %HLeq⟩ := leaseLiveList_agree (GF := GF) γl qL _ LL L $$ [$HLL $Hg]
+  ihave #HWp : iprop(□ (∀ id : w64, ⌜(M.lookup id).isSome⌝ -∗ lessorWp γl id εn)) $$ [HWps]
+  · iintro !> %id %hid
+    have hmem : id ∈ LL := by rw [HLeq]; exact (HL id).2 hid
+    ihave #Hx := (BigSepL.bigSepL_mem (Φ := fun id => iprop(□ lessorWp (GF := GF) γl id εn)) hmem) $$ HWps
+    iexact Hx
   iunfold lessorExtra at Hx
   icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr, Htm⟩
   -- (#90 r42) the time share at the old `demotec`, generalized (the epoch is bumped by the first loop's first
@@ -374,7 +381,8 @@ theorem lease.lessor.Promote.wp_proof
       have hw : xS3 → xv e' ≠ xvForever := fun hS => Hnf (hS _) (hcapk hS).1
       have hwall : (xS3 ∧ ¬ leasesNoExpiry) → xS3 → xv e' ≠ xvForever → ¬ xvMono (xv e') → xWall (xv e') :=
         fun hC _ _ hnv => absurd ((xvMono_xv e').2 (Hin (hC.1 _) Hd0 HdM (hcapk hC.1).1 (hcapk hC.1).2)) hnv
-      ihave #Hwk := HWp $$ %k
+      ihave #Hwk : lessorWp (GF := GF) γl k εn $$ []
+      · iapply HWp; ipureintro; simp [Ho]
       imod (lessorTimeMuQ_update (GF := GF) γl M c εn _ _ _ _ _ k (xv e) (xv e') ⊤ hdn) $$ [$Htm $Hxe]
         with ⟨Htm, Hxe⟩
       imod (lessorTimeMuQ_hist (GF := GF) γl M c εn _ _ _ _ _ k ⊤ (fun _ _ => CoPset.mem_full) hdn)
@@ -546,7 +554,7 @@ theorem lease.lessor.Promote.wp_proof
         iframe Hpr Hout Hgv
       (try wp_auto)
       iapply HΦ
-      iframe Htt Heh
+      iframe Htt Heh HLL
     simp only [hlt, decide_false]
     (try wp_auto)
     -- the leases, sorted by their remaining time
@@ -886,7 +894,8 @@ theorem lease.lessor.Promote.wp_proof
         · exact Hwl (hS _) hda0 (hcapt hS).1 hnm (hpile hC).2.1
         · fail "r42 gap: Lease.refresh.spec's wall post takes `0 ≤ d`; here `d = addDurationSat(delay, extend) < 0`"
       -- (#90 r42) the piled lease's `.promote` entry, appended after its first (`lessorTimeMuQ_repromote`)
-      ihave #Hwk := HWp $$ %(a.2)
+      ihave #Hwk : lessorWp (GF := GF) γl a.2 εn $$ []
+      · iapply HWp; ipureintro; simp [hM]
       imod (lessorTimeMuQ_repromote (GF := GF) γl M c εn (xS3 ∧ ¬ leasesNoExpiry) (sa.2 : Rat) (sint.Z d)
           (sint.Z mτ) (sint.Z ra.mono) (· ∈ keys.take ((GMap.size M : Nat) : Int).toNat) a.2 a.1 t s0 (xv (E a.2))
           (xv e') (ra.mono, ra.τ) (promoteEntry εn (ra.mono, ra.τ) xm (sint.Z t)) ⊤ (fun _ _ => CoPset.mem_full)
@@ -956,7 +965,7 @@ theorem lease.lessor.Promote.wp_proof
         iframe Hpr Hout Hgv
       (try wp_auto)
       iapply HΦ
-      iframe Htt Heh
+      iframe Htt Heh HLL
 
 end proof
 

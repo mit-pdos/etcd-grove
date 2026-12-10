@@ -2815,3 +2815,28 @@ Left (in order, `notes/lease-promise-ghost-s6.md` §5):
   already reaches `leasePromote.spec` and its callers (the §3.2 live-list part); plan 5b and 5c together.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed. The `sorry` at `lessor__Promote.lean:887`
   is OFF in the tree.
+
+## pg16 (2026-12-10, promise ghost session 16: 5a green; S5 step 5b, the live list, threaded from `dispatch`)
+
+- **5a green.** The pg15 WIP commit `b3ad4f8f24` built green unchanged (the 100-leaf cone, 37003 jobs; `tmp/pg15/c3.log`
+  in the job directory). Note commit `da2a6213fb`; `lease-promise-ghost/2026-12-10` fast-forwarded to it, the WIP branch
+  deleted (local and remote).
+- **5b, the live list** (ledger "2026-12-10 pg16"; §3.3, and §3.2/§3.4's live-list parts):
+  - `lease.leaseLiveList γl q L := leaseFrag γl q L` (`InvLessor.lean`), with `leaseLiveList_agree` (keeps both).
+  - `lease.lessor.Promote.spec`: `∀ … q L`; pre `□ (∀ id, lessorWp γl id n)` → `leaseLiveList γl q L ∗ ([∗list] id ∈ L,
+    □ lessorWp γl id n)`; post gives the share back. Its proof agrees the share with `lessorMu`'s `leaseFrag` and gets
+    `Wp` of a map key from `HL` (`id ∈ L ↔ M.lookup id` is some).
+  - `lessorOk`'s `Promote` triple, `EtcdServer.leasePromote.spec`, `EtcdServer.ApplyLeasePrimary.spec` (at
+    `mvcc.api.mvccLeases E.γ`), `apply.lpOk`'s `ApplyLeasePrimary` triple: `∀ q L`, the share lent and given back.
+    `lessorOk_of_lessorInv` builds the list's `Wp` from the trivial pins (`srvWPins_wpL`). `dispatch`'s `LeasePrimary`
+    arm lends the owner's half out of `leasesLive` (`apply.leasesLive_liveList`); `srv_lpOk` passes it.
+  - Build: the affected cone (231 leaves of `etc/importers.py --git HEAD --leaves`, 7461 modules; `tmp/pg16-c1.log` in the
+    job directory), with the temporary `sorry`.
+- **Left:** 5c (+6d): `srvLessorEpoch`'s new form (ended or primary at the claim with its prefix; the spender row
+  `Hspw`), `leasePromote.spec`/`ApplyLeasePrimary.spec`'s other §3.2/§3.4 conjuncts (`kvInv`, `Pc`, `lastIsClaim`,
+  `claimsOf`, the inclusion `∀ id ∈ L, id ∈ (kvLeases γk Pc).ids`, the spender row in and out, the `eo` entry), the
+  spend in `leasePromote`, `lpOk`/`dispatch`'s `Pc` (rlog lower bound of the applied prefix) and the inclusion (from
+  `txn.leasesKnown` and `kvModel_eqv`), `kv_grantIds_nodup`. Then 5d (real pins), 5e (`GrantEv`, `leLend`; S6-e's grant
+  arm a named hypothesis on this branch only).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed (no axiom file names `lessorOk`, `lpOk`,
+  `leasePromote`, `ApplyLeasePrimary`). The `sorry` at `lessor__Promote.lean:887` (now `:895`) is OFF in the tree.
