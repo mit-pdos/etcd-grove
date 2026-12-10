@@ -8,6 +8,38 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-10: #92 watchdist G2: `Watch_dist`'s element promises the read update's `□ Q σ` only on a response that carries the state (`watchStateElemPD`); `kvWatcherW`/`kvWatcherK` follow
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/WatchDist.lean` (`etcd_dist.Watch_dist.spec`, post;
+  the interim axiom `Watch_dist.wp_proof`, `Proof/.../etcd/dist/WatchDist.lean`). Vocabulary that follows it (defs
+  modules, no `Spec/` text change): `etcd_dist_client.kvWatcherW` (`Proof/.../etcd/dist/client/WatchWorkDefs.lean`,
+  `Watch_dist`'s triple without the client facts) and `k8s.kvWatcherK` (`Proof/k8s_io/apiserver/pkg/storage/etcd3/
+  KvWatcherDefs.lean`, inside `clientWatchOk`). SpecPlan: none. Out of scope, unchanged: `authd.WatchOn_dist` (its user
+  drops `Q`), `RequestProgress_dist` (no `Q`).
+- **Defect.** The post's element `watchStateElemP` carried `□ Q σ` (one firing of the caller's read update at the
+  cluster's state `σ`) on every response, including those that come from no read of the cluster's state: errors
+  (the client's own close error, cancels, compaction responses), created notifications and empty responses. Retiring
+  the axiom from the server side (route (a)) cannot give a firing there; no caller needs it.
+- **Change.** New element `watchStateElemPD` (`Proof/go_etcd_io/etcd/client/v3/WatchStateDefs.lean`): `watchStateElemP`
+  with `□ Q σ` replaced by `□ (⌜¬ watchErr v ∧ (r.events ≠ [] ∨ r.isProgressNotify = true)⌝ → □ Q σ)`;
+  `watchStateElemP_D : watchStateElemP ⊢ watchStateElemPD`. `Watch_dist.spec`'s channel is at `watchStateElemPD`:
+  **claims less**. `kvWatcherW`'s post likewise: claims less (only `Watch_dist` builds it). `kvWatcherK`'s post: the
+  channel's element is an abstract `E` with `□ ∀ i v, E i v -∗ watchStateElemPD …` (in-process `E := watchStateElemP`
+  through `watchStateElemP_D`; across machines `E := watchStateElemPD`): claims less. `clientWatchOk` (which holds
+  `kvWatcherK`) is in negative position in every `Spec/` that names it (a premise of `NewCompactor`,
+  `StartCompactorPerEndpoint`, `compactor.runWatchLoop`, `k8s_compactor.NewOwn`/`NewShared`/`apiserver`; the antecedent
+  of a wand in the posts of `k8s.New`, `k8s_etcd3.NewStoreOnly`/`newStore`), so those proved specs claim more, text
+  unchanged; none is an axiom. Callers moved the read of `Q` into the arms where the guard holds: `watchRespOk_of_km`
+  (progress and events arms), `etcdWatchElem_of_km` (takes `watchStateElemPD`), `etcdstart.stateOkD`/`stateCmpOkD`/
+  `isRespChan_of_stateD`/`isRespChan_of_state_cmpD` (D variants; the in-process `stateOk` family unchanged), `resp_cw`
+  (events arm), `k8s.respKeyOk_of_state` (events arm), `watchChan.startWatching` (the join of the producer's state
+  and the response's, now under the guard; the no-event non-progress response keeps the loop's `HP`, as `c1 = c0` and
+  the segment is empty).
+- **Evidence.** Every caller reads `Q` only on a progress notification or a response with events (checked by the
+  proofs above). In Go (clientv3 `watch.go`), the close error is set by the client (`closeErr`), cancels and
+  compaction responses carry no events, and a created notification is sent before any read.
+- **Decision.** approved by coordinator-E, #92 7593130566.
+
 ## 2026-12-09: hNS H7 vse-wo: `WAL.ReadAll.spec` sees the torn incarnation (R1, `Pt`), and `bootstrapWALFromSnapshot` does not return on one (`wp_tornLentG`, `haveTorn`'s `(false, nil)` half); U1 on `wal.Unsaved.spec` (after the fork's `Unsaved` fix of a CRC-record gap, option (a)); the general write-order strengthening of VSE's torn arm retracted (H7 lead relaying coordinator-E's ruling of 2026-12-09)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean` (`wal.Unsaved.spec`, post) and

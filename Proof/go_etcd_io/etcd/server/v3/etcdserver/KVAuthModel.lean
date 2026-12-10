@@ -735,10 +735,12 @@ theorem kvStOn_merged (γk : KVNames) (L : List EntryModel) :
 /-- **The workload facts of the committed log** (no-mode N3 m5a: the auth-on body, `logShapeOn`, with
 FIT (A)'s workload pin): every entry of a good shape, its id claimed; and (FIT (A) step 2, #81) the
 cluster's workload pin `kvWlIs γk wl`, the start log and every entry within it (`kvWlOk`), `none`
-in a deployment that may enable auth (Q5 pass 1's D1: the auth-on clients' unrestricted writes). -/
+in a deployment that may enable auth (Q5 pass 1's D1: the auth-on clients' unrestricted writes). (#92
+watchdist G1, 2026-12-10) The start log writes each key at most once a revision (`[[], []]` at every
+start), so the model does (`kvRaftOfOn_noDup_shape`). -/
 def kvWork (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) : IProp GF :=
-  iprop(⌜logShapeOn γk.lm L ∧ ccLogOk cfg L ∧ logPutsOk L ∧ mvcc.LogPutsLe etcdKeyMax γk.log0 ∧
-      attrLogOk cfg.cfg L⌝ ∗
+  iprop(⌜logShapeOn γk.lm L ∧ ccLogOk cfg L ∧ logPutsOk L ∧
+      (mvcc.LogPutsLe etcdKeyMax γk.log0 ∧ txn.NoDupKeysPerRev γk.log0) ∧ attrLogOk cfg.cfg L⌝ ∗
     ([∗list] m ∈ L, entryClaim γk.ids m) ∗
     ∃ wl : Option KVWl, kvWlIs γk wl ∗ ⌜kvWlOk wl γk.log0 L ∧ (γk.au = true → wl = none)⌝)
 
@@ -963,7 +965,7 @@ the history's half at the start's state. So
 theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (hch : γk.ch0 = apply.alarmChain true false false) (hlog : γk.log0 ≠ [])
     (hln : mvcc.LogNoLease γk.log0)
-    (hlk : mvcc.LogPutsLe etcdKeyMax γk.log0)
+    (hlk : mvcc.LogPutsLe etcdKeyMax γk.log0) (hnd : txn.NoDupKeysPerRev γk.log0)
     (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0)
     (hl0 : γk.log0.length ≤ 2 ^ 61) (hpo : kvPfxOk γk) (hrl : γk.rlog = γ.raft.log)
     (wl : Option KVWl) (hwl : kvWlOk wl γk.log0 [] ∧ (γk.au = true → wl = none)) :
@@ -994,7 +996,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
   · iunfold kvWork
     isplitr
     · ipureintro
-      exact ⟨fun m hm => by simp at hm, fun m hm => by simp at hm, fun m hm => by simp at hm, hlk,
+      exact ⟨fun m hm => by simp at hm, fun m hm => by simp at hm, fun m hm => by simp at hm, ⟨hlk, hnd⟩,
         fun m hm => by simp at hm⟩
     isplitr
     · iapply BigSepL.bigSepL_nil.2

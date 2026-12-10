@@ -7,8 +7,9 @@ positions `i` and `i + 1` of the stream's cursor (`γ.cur`), with the response's
 from the position before (`c`) to the one after (`c'`). `isRespChan ch γ Ok`: an SPSC channel
 whose element gives it (after an update). Two instances: the clients' model's
 (`isEtcdWatchChan`, `Ok := watchRespOk pfx`, `isRespChan_of_etcdWatchChan`) and the client's
-Watch spec's (`watchStateElem`: `Ok := ∃ σ, □ Q σ ∗ watchStateRespOk o σ`, `isRespChan_of_state`),
-so `Collect` reads either.
+Watch spec's (`watchStateElem`: `Ok := ∃ σ, □ Q σ ∗ watchStateRespOk o σ`, `isRespChan_of_state`;
+`Watch_dist`'s, `watchStateElemPD`, with the firing only on a response that carries the state:
+`stateOkD`, `isRespChan_of_stateD`), so `Collect` reads any.
 -/
 module
 
@@ -194,6 +195,75 @@ theorem stateOk_closeErr (o : OpFull) (Q : KVState → IProp GF) (c c' : w64)
     (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel) :
     stateOk (GF := GF) o Q c c' v r ⊢ go_etcd_io.etcd.cache.v3.statusErrOk v.closeErr' := by
   unfold stateOk watchStateRespOk
+  iintro ⟨%σ, -, (⟨%H, #He⟩ | %H | %H | ⟨%H, -⟩)⟩
+  · iapply closeErrOk_status $$ He
+  all_goals
+    have hn : v.closeErr' = GoInterface.nil :=
+      Classical.byContradiction fun h => H.1 (Or.inl h)
+    rw [hn]; iapply go_etcd_io.etcd.cache.v3.statusErrOk_nil
+
+/-- **What a read of the KV state says, at `Watch_dist`'s element** (`watchStateElemPD`): `stateOk`
+with the update's firing only on a response that carries the state (not an error, and with events or a
+progress notification). -/
+def stateOkD (o : OpFull) (Q : KVState → IProp GF) : RespOk GF :=
+  fun c c' v r => iprop(∃ σ : KVState,
+    □ (⌜¬ watchErr v ∧ (r.events ≠ [] ∨ r.isProgressNotify = true)⌝ → □ Q σ) ∗
+    watchStateRespOk o σ c c' v r)
+
+instance stateOkD_persistent (o : OpFull) (Q : KVState → IProp GF) (c c' : w64)
+    (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel) :
+    Persistent (stateOkD (GF := GF) o Q c c' v r) := by
+  unfold stateOkD; infer_instance
+
+/-- `stateOkD`, and the response's compaction revision the permit of the KV names `γk`
+(`stateCmpOk` at `Watch_dist`'s element). -/
+def stateCmpOkD (γk : KVNames) (o : OpFull) (Q : KVState → IProp GF) : RespOk GF :=
+  fun c c' v r => iprop(stateOkD o Q c c' v r ∗ cmpOkOf γk v.CompactRevision')
+
+/-- `Watch_dist`'s channel is one at `stateOkD`. -/
+theorem isRespChan_of_stateD (ch : Loc) (γk : KVNames) (γ : EtcdWatchNames) (o : OpFull)
+    (Q : KVState → IProp GF) (Au : IProp GF) :
+    isSpsc (GF := GF) γ.spsc ch (watchStateElemPD γk γ o Q Au) (fun _ => iprop(True)) ⊢
+      isRespChan ch γ (stateOkD o Q) := by
+  iintro #Hsp
+  unfold isRespChan
+  iexists watchStateElemPD γk γ o Q Au
+  iframe Hsp
+  iintro !> %i %v HP
+  unfold watchStateElemPD respAtP watchStateRespOkP
+  icases HP with ⟨%r, %σ, %c, %c', ⟨#Hr, -⟩, #HQ, #Hc, #Hc', ⟨#Hok, -⟩, -⟩
+  imodintro
+  unfold respElemOk stateOkD
+  iexists r, c, c'
+  iframe Hr Hc Hc'
+  iexists σ
+  iframe HQ Hok
+
+/-- `Watch_dist`'s channel is one at `stateCmpOkD`. -/
+theorem isRespChan_of_state_cmpD (ch : Loc) (γk : KVNames) (γ : EtcdWatchNames) (o : OpFull)
+    (Q : KVState → IProp GF) (Au : IProp GF) :
+    isSpsc (GF := GF) γ.spsc ch (watchStateElemPD γk γ o Q Au) (fun _ => iprop(True)) ⊢
+      isRespChan ch γ (stateCmpOkD γk o Q) := by
+  iintro #Hsp
+  unfold isRespChan
+  iexists watchStateElemPD γk γ o Q Au
+  iframe Hsp
+  iintro !> %i %v HP
+  unfold watchStateElemPD respAtP watchStateRespOkP
+  icases HP with ⟨%r, %σ, %c, %c', ⟨#Hr, -⟩, #HQ, #Hc, #Hc', ⟨#Hok, -⟩, -, #Hcmp⟩
+  imodintro
+  unfold respElemOk stateCmpOkD stateOkD
+  iexists r, c, c'
+  iframe Hr Hc Hc' Hcmp
+  iexists σ
+  iframe HQ Hok
+
+/-- A read's response's close error is one grpc's `status` accepts (`stateOk_closeErr` at
+`stateOkD`). -/
+theorem stateOkD_closeErr (o : OpFull) (Q : KVState → IProp GF) (c c' : w64)
+    (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel) :
+    stateOkD (GF := GF) o Q c c' v r ⊢ go_etcd_io.etcd.cache.v3.statusErrOk v.closeErr' := by
+  unfold stateOkD watchStateRespOk
   iintro ⟨%σ, -, (⟨%H, #He⟩ | %H | %H | ⟨%H, -⟩)⟩
   · iapply closeErrOk_status $$ He
   all_goals

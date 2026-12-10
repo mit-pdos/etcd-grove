@@ -2650,7 +2650,7 @@ theorem NewServer.wp_proofRG
     · iexact Hzlg
     iexists kvModel ρ.rd.kv A
     iframe Hlb0
-    ipureintro; exact ⟨by have := h0A.length_le; simpa using this, hkA⟩
+    ipureintro; exact ⟨by have := h0A.length_le; simpa using this, hkA.1⟩
   isplitr
   · -- `#Hrunb`
     iexists ⟨errc, null, null, func.nil, cpv, sstats, null⟩

@@ -135,8 +135,11 @@ with the watch-resume fixes) and grpc-go v1.84 (the model) over the net extensio
   without a reason, the end of the watch's context, and `Close` close the channel with no response. Nothing
   says a response ever arrives. The read update is persistent (`□`), so a resumed
   or repeated read fires it again harmlessly.
-* *What a response claims* is `watcher.Watch.spec`'s element at `Γ.kv`: the update's `□ Q σ` at the
-  cluster's state `σ` it fired at, the read of `σ`'s range events from the cursor (`watchStateRespOkP`),
+* *What a response claims* is `watcher.Watch.spec`'s element at `Γ.kv`, weakened (`watchStateElemPD`,
+  #92 G2, 2026-12-10): the update's `□ Q σ` at the cluster's state `σ` it fired at, only for a response
+  that is not an error and has events or is a progress notification (an error, among them the client's
+  own close error, a cancel or a compaction, a created notification and an empty response need not come
+  from a member's read), the read of `σ`'s range events from the cursor (`watchStateRespOkP`),
   and the compaction revision the cluster's permit (`cmpOkOf Γ.kv`), which the in-process proof derives
   from the member's `crevOk` (`kvCpOk` at its names, `cmpOkOf_same` through `kvSame`).
 * *Any auth mode.* With auth off (`memberUpL`) no create is refused. With auth on (`Serve_dist`'s

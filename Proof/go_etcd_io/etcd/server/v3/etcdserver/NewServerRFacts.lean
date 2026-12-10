@@ -380,7 +380,8 @@ its permit `c`'s, its receipt `New`'s. -/
 theorem restartStore_holds (Hp : mvcc.api.persistent.law (GF := GF)) (kv : GoInterface)
     (γ : MvccName) (γr : ReadNames) (γs : KVSNames) (A : List EntryModel) (c : Int)
     (h0 : ([[], []] : mvcc.Log) <+: kvModel γr.kv A)
-    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)) :
+    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A) ∧
+      txn.NoDupKeysPerRev (kvModel γr.kv A)) :
     isMvcc (GF := GF) kv γ ∗ mvccState γ (stAt (kvModel γr.kv A) c) ∗ newServerStoreFreshA γs ∗
       srvRLogLb γr.raft A ∗ (⌜c = -1⌝ ∨ kvCmpPermit γr.kv c) ∗ ⧖ (mvcc.logCh (kvModel γr.kv A))
       ={⊤}=∗ kvStoreInv kv γ γr false γs ∗ wSt γs (kvModel γr.kv A) c ∗ crOwn γs c := by

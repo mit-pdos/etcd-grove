@@ -9,9 +9,12 @@ view:
   `isClientWatcher V w ∗ ⌜V.kst = γ.st⌝` becomes `watchClientAt cl w eps V Γ` (`WatchClientDist.lean`) with
   `γ := Γ.kv`; the elements' KV names `V.kv` become `Γ.kv`; the auth row (gated on `V.nm = 1`, reading
   member 0's auth tag and server) and its bound `n` are dropped (the row's slot is `True`): the row needs
-  per-member auth names in the view (N11). Everything else is verbatim, so the post reads `Γ.kv` only (the
-  read update at its state variable `st`, and `cmpOkOf Γ.kv` at its `rlog` and `cret`), which `kvCongr`
-  keeps across a restart (§18.2).
+  per-member auth names in the view (N11). The elements are `watchStateElemPD`, not `watchStateElemP`:
+  the read update's `□ Q σ` only on a response that is not an error and has events or is a progress
+  notification (#92 G2, 2026-12-10: an error, a created notification or an empty response need not come
+  from a read of the cluster's state; `watchStateElemP_D` gives it from the in-process element). Everything
+  else is verbatim, so the post reads `Γ.kv` only (the read update at its state variable `st`, and
+  `cmpOkOf Γ.kv` at its `rlog` and `cret`), which `kvCongr` keeps across a restart (§18.2).
 * `RequestProgress_dist.spec` mirrors `watcher.RequestProgress.spec`: `isClientWatcher V w` becomes
   `watchClientAt cl w eps V Γ`; the post is the same (`statusErrOk err`, no logical effect: a progress
   notification is a response of the watch's channel, which `Watch_dist`'s elements already describe).
@@ -54,11 +57,13 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 header for the differences). A watch of a range (any of `isRangeWatchP`'s: `WithPrefix`, `WithRange`,
 `WithFromKey`, `WithRev`, `WithProgressNotify`, `WithCreatedNotify`, `WithPrevKV`) from a revision
 `rev ≥ 1`, with the caller's persistent read update of the cluster's KV state, returns an SPSC channel
-whose `i`-th response is one firing of the update and a read of that state from the cursor's position
-`i` to `i + 1` (`watchStateRespOkP`: an error, a response without events that is not a progress
-notification, a progress notification at `p ≥ c` with no event of the range in `(c, p]`, or exactly the
-range's events from the cursor to the last one's revision), and whose compaction revision is the
-cluster's permit (`cmpOkOf Γ.kv`). The channel spans the watcher's reconnections: a stream that fails
+whose `i`-th response is a read of some state of the cluster from the cursor's position `i` to `i + 1`
+(`watchStateRespOkP`: an error, a response without events that is not a progress notification, a
+progress notification at `p ≥ c` with no event of the range in `(c, p]`, or exactly the range's events
+from the cursor to the last one's revision), with a firing of the update at that state when the response
+carries one (not an error, and with events or a progress notification: `watchStateElemPD`; an error, a
+created notification or an empty response may come from no read of the state), and whose compaction
+revision is the cluster's permit (`cmpOkOf Γ.kv`). The channel spans the watcher's reconnections: a stream that fails
 is reopened (at any endpoint the connection picks) and resumed from the cursor plus one, under the same
 elements. Any auth mode; no auth row. -/
 abbrev Watch_dist.spec : Prop :=
@@ -76,7 +81,7 @@ abbrev Watch_dist.spec : Prop :=
     (App (App (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty @!!
         go!"Watch")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #opts_sl))
   {{ (ch : Loc) (γw : EtcdWatchNames), RET #ch;
-      isSpsc γw.spsc ch (watchStateElemP Γ.kv γw (opWatchModel key opts).watchNorm Q iprop(True))
+      isSpsc γw.spsc ch (watchStateElemPD Γ.kv γw (opWatchModel key opts).watchNorm Q iprop(True))
         (fun _ => iprop(True)) ∗
       spscConsumer γw.spsc ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
       monoListIdxOwn γw.cur 0 (rev - W64 1) }}

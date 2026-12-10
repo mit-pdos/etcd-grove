@@ -84,9 +84,10 @@ theorem client_Watch_field
       (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
           go!"Watch")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #sl))
     {{ (ch : Loc) (γw : EtcdWatchNames), RET #ch;
-        ∃ (γ' : KVNames) (R : IProp GF), ⌜γ'.st = γ.st⌝ ∗
-        isSpsc γw.spsc ch (watchStateElemP γ' γw (opWatchModel key opts).watchNorm Q R)
-          (fun _ => iprop(True)) ∗
+        ∃ (γ' : KVNames) (R : IProp GF) (E : Int → go_etcd_io.etcd.client.v3.WatchResponse → IProp GF),
+        ⌜γ'.st = γ.st⌝ ∗ isSpsc γw.spsc ch E (fun _ => iprop(True)) ∗
+        □ (∀ (i : Int) (v : go_etcd_io.etcd.client.v3.WatchResponse),
+          E i v -∗ watchStateElemPD γ' γw (opWatchModel key opts).watchNorm Q R i v) ∗
         spscConsumer γw.spsc ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
         monoListIdxOwn γw.cur 0 (rev - W64 1) }} := by
   iintro %Φ ⟨#P1, #Hwf, #Hw, #Hctx, #Hom, #Hopts, %Hpre, #Hau⟩ HΦ
@@ -222,7 +223,7 @@ theorem compactor.runWatchLoop.wp_proof
     iunfold kvAu at Hkr
     wp_apply (client_Watch_field cl w γk (chanCtxVal sc)
         (_root_.Perennial.context.cdesc ⟨γdn, γi.doneGn⟩ iprop(True)) wom compactRevKey optsSl
-        [withRevM cur] cur (keyHistOk γk recorded)) $$ [] as %wch %γw ⟨%γ', %R, -, #Hsp, Hcons, -⟩
+        [withRevM cur] cur (keyHistOk γk recorded)) $$ [] as %wch %γw ⟨%γ', %R, %E, -, #Hsp, #HE, Hcons, -⟩
     · iframe #
       · ipureintro
         refine ⟨?_, ?_, hcur, ?_⟩
@@ -250,9 +251,9 @@ theorem compactor.runWatchLoop.wp_proof
       iframe
     simp only [↓reduceIte]
     icases Hv with ⟨HP, Hcons⟩
-    ihave HP := watchStateElemP_elem _ _ _ _ _ _ _ $$ HP
-    unfold watchStateElem
-    icases HP with ⟨%r, %σ, %c0, %c1, #Hr, #HQ, -, -, #Hok, -, -⟩
+    ihave HP := HE $$ HP
+    unfold watchStateElemPD respAtP watchStateRespOkP
+    icases HP with ⟨%r, %σ, %c0, %c1, ⟨#Hr, -⟩, #HQ, -, -, ⟨#Hok, -⟩, -, -⟩
     ihave #Hrk := respKeyOk_of_state γk recorded (keyWatchOp cur) (keyWatchOp_key cur)
       (keyWatchOp_rangeEnd cur) σ c0 c1 v r $$ [Hr HQ Hok]
     · iframe #
