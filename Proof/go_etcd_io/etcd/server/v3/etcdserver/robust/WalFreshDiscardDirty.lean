@@ -173,7 +173,7 @@ theorem walDiscAU1D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
     (w : WalAbs) (i : Nat) (t : WalOp) (ic : w64 × w64) (h1 : ic.1 ≠ W64 1)
     (hw : (∃ md, w = .made md [] 0) ∨ (w = .none ∧ ic = (W64 2, W64 0))) (R : IProp GF) :
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ⊢
-      walRmShot γds -∗ ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗
+      walRmShot γds -∗ ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ walHdlP γhw2 ∗
         ghostVar γk (1 : Qp).half.half (i, [t], true, ic) -∗ R -∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI a.dir i d)
@@ -191,13 +191,13 @@ theorem walDiscAU1D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
     · exact Or.inr h
     · exact Or.inl h
   iintro #Hs #Hrm Hc HR
-  ihave HP : iprop((ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗
+  ihave HP : iprop((ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ walHdlP γhw2 ∗
       ghostVar γk (1 : Qp).half.half (i, [t], true, ic)) ∗ R) $$ [Hc HR]
   · isplitl [Hc]
     · iexact Hc
     · iexact HR
   iapply osAUncX_coiter _ _ _
-    iprop((ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗
+    iprop((ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ walHdlP γhw2 ∗
       ghostVar γk (1 : Qp).half.half (i, [t], true, ic)) ∗ R) WalFs.walAuMask $$ [] HP
   iintro !> ⟨⟨Hg, Hp, Hk⟩, HR⟩
   unfold osAUncXPre
@@ -248,7 +248,7 @@ theorem walDiscAU2D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hs Hr Hnc HFd Hu
   iunfold walRWF at Hr
-  icases Hr with ⟨Hg, Hp, %hfr, Hk⟩
+  icases Hr with ⟨Hg, Hp, Hp2, %hfr, Hk⟩
   iauintro
   unfold atomic_acc
   imod walStoreF_accW a X (token γtw) γw γk γhw γnm γds w (i + 1, [], true, (W64 2, W64 1)) WalFs.walAuMask

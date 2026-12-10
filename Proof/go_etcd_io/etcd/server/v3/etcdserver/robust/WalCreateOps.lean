@@ -45,8 +45,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem walRWF_some (γw γk γhw γhw2 : GName) (w : WalAbs) (i : Nat) (b : Bool) (ic : w64 × w64) :
-    walRWF (GF := GF) γw γk γhw w (some (i, b, ic)) ⊣⊢
-      ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ⌜∃ k : WalFresh, w.fresh? = some k⌝ ∗
+    walRWF (GF := GF) γw γk γhw γhw2 w (some (i, b, ic)) ⊣⊢
+      ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ walHdlP γhw2 ∗ ⌜∃ k : WalFresh, w.fresh? = some k⌝ ∗
         ghostVar γk (1 : Qp).half.half (i, ([] : WalHist), b, ic) := by
   unfold walRWF; exact .rfl
 
@@ -123,7 +123,7 @@ theorem walStoreF_rename (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w, T
   imod Hi with (⟨%w, Hw', Hrep, HQ⟩ | ⟨#Hcr, -⟩)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
-  icases (walRWF_some γw γk γhw w0 i true ic).1 $$ Hw with ⟨Hg, Hp, %hfr, Hk⟩
+  icases (walRWF_some γw γk γhw w0 i true ic).1 $$ Hw with ⟨Hg, Hp, Hp2, %hfr, Hk⟩
   icases ghostVar_agree γw _ _ _ _ $$ Hg Hw' with %hw
   subst hw
   obtain ⟨k0, hk0⟩ := hfr
@@ -268,7 +268,7 @@ theorem walStoreF_createEnd (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   obtain ⟨ha, hinc, hmd⟩ := hh
   iintro #Hinv #Hai Hw Hq Hnc
-  icases (walRWF_some γw γk γhw _ i false (id, cid)).1 $$ Hw with ⟨Hg, Hp, %hfr, Hk⟩
+  icases (walRWF_some γw γk γhw _ i false (id, cid)).1 $$ Hw with ⟨Hg, Hp, Hp2, %hfr, Hk⟩
   iauintro
   unfold atomic_acc
   unfold walStore
