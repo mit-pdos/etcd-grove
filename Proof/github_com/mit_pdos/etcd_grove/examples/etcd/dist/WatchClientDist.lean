@@ -69,8 +69,14 @@ server a stand-in whose auth tag is `t` (`rowSrc`: `Watch_dist`'s caller allocat
 row holds of any caller, G3 (i)); the prefix not empty. `V0` gives the fields no fact reads (`ics`, `conn`, `wc`, `lg`
 are `New`'s, `isNewClient`; `WM`, `WL`, `W`, `memW` are read only of an in-process member). -/
 def tableWEnv (Γ : DistView) (eps : List GoString) (t : GName) (V0 : WEnv GF) : WEnv GF :=
-  { V0 with R := { V0.R with tag := t }, addr := eps.headD [], pfx := [W8 0],
-    mem := fun i => (eps.getD i [], { V0.R with tag := t }), nm := eps.length, kv := Γ.kv, tbl := true }
+  { V0 with
+    R := { V0.R with tag := t }
+    addr := eps.headD []
+    pfx := [W8 0]
+    mem := fun i => (eps.getD i [], { V0.R with tag := t })
+    nm := eps.length
+    kv := Γ.kv
+    tbl := true }
 
 /-- The table environment's members are the endpoints. -/
 theorem tableWEnv_addrs (Γ : DistView) (eps : List GoString) (t : GName) (V0 : WEnv GF) :

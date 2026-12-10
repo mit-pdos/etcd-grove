@@ -13,7 +13,7 @@ binds each response to some member's watch server and facts meeting the client's
 environment (`tableWEnv Γ eps t V0`, `WatchClientDist.lean`; `watchClientAt_watcherR`, `WatchTable.lean`): its
 members the endpoints, its stand-in member's auth tag `t` at mode `off` (so the auth row holds of any caller), its
 KV `Γ.kv`. Such a watcher has no firing capability (no member's KV core to fire a read update at the call), so it
-is `isClientWatcherR`, and `Watch` is `watcher.Watch.specD` (the element `watchStateElemPD`, no row).
+is `isClientWatcherR`, and `Watch` is `watcher.Watch.spec` at `tbl = true` (the element `watchStateElemPD`, no row).
 
 **The statements** (R1, approved by coordinator-E, 2026-12-10): stated at `tableWEnv Γ eps t V0` instead of every
 `V` (they claim less: the callers pick the environment), with the stand-in tag `auth.modeTag t .off` and `eps ≠ []`
@@ -48,9 +48,10 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **`(*watcher).Watch(ctx, key, opts...)` across machines** (see the spec and the file header):
-`watcher.Watch.specD` over the table client's watcher (`watchClientAt_watcherR`). -/
+`watcher.Watch.spec` at `tbl = true` (no `fireCap`; the caller's bound `0`) over the table client's watcher
+(`watchClientAt_watcherR`). -/
 theorem Watch_dist.wp_proof
-    (wp_WatchD : watcher.Watch.specD (GF := GF) (hG := hG))
+    (wp_Watch : watcher.Watch.spec (GF := GF) (hG := hG))
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG)) :
     Watch_dist.spec (GF := GF) (hG := hG) := by
   intro π cl w eps t V0 Γ ctx cs om key sl opts rev Q
@@ -58,13 +59,23 @@ theorem Watch_dist.wp_proof
   ihave ⟨%conn, %wc, %lg, %ics, #HwR⟩ := watchClientAt_watcherR wp_ErrAny cl w eps t V0 Γ Hne
     $$ [P1 P2 P3 Hwc Ht]
   · iframe #
-  iapply (wp_WatchD w { tableWEnv Γ eps t V0 with conn := conn, ics := ics, wc := wc, lg := lg } Γ.kv ctx cs om
-    key sl opts rev Q) $$ []
+  have wp_WatchT := wp_Watch true w { tableWEnv Γ eps t V0 with conn := conn, ics := ics, wc := wc, lg := lg } Γ.kv
+    ctx cs om key sl opts rev Q 0
+  simp only [↓reduceIte] at wp_WatchT
+  have hk : (tableWEnv (GF := GF) Γ eps t V0).kv = Γ.kv := rfl
+  iapply wp_WatchT $$ []
   · iframe #
-    ipureintro
-    exact ⟨rfl, Hreq⟩
+    isplitr
+    · ipureintro
+      rfl
+    isplitr
+    · ipureintro
+      exact Hreq
+    iintro !> %h
+    exact absurd h.2 (Nat.lt_irrefl 0)
   inext
   iintro %ch %γw Hpost
+  isimp only [hk] at Hpost
   iapply HΦ
   iexact Hpost
 

@@ -1297,10 +1297,6 @@ theorem v3.watcher.wp_Watch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     EtcdGrove.watcher.Watch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.watcher.Watch.wp_proof v3.wp_OpWatch v3.wp_streamKeyFromCtx v3.watcher.wp_newWatcherGRPCStream
 
-theorem v3.watcher.wp_WatchD [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
-    EtcdGrove.watcher.Watch.specD (GF := GF) (hG := hG) :=
-  EtcdGrove.watcher.Watch.wp_proofD v3.wp_OpWatch v3.wp_streamKeyFromCtx v3.watcher.wp_newWatcherGRPCStream
-
 end links_hasLC
 
 end client

@@ -979,7 +979,7 @@ structure WsPrm (GF : BundledGFunctors) where
   `streamKeyOf omd` (until then of the pure `metadata.outgoingOf ctx`) -/
   omd : GrpcMd
   /-- (#92 watchdist S3, 2026-12-10) the caller's channel's element is the weaker one of a client of the service
-  table (`watchStateElemPD` with no row, `outcElem`): `watcher.Watch.specD`'s watches -/
+  table (`watchStateElemPD` with no row, `outcElem`): `watcher.Watch.spec` at `tbl = true`'s watches -/
   dist : Bool
 
 /-- **The key `key` and range end `ed` register exactly their range** (pure; G2, 2026-10-30,
@@ -1158,8 +1158,8 @@ theorem wsRow_of_authed (V : WEnv GF) (P : WsPrm GF) (tok : Option GoString) (md
   · iunfold watchConnFacts at Hc
     icases Hc with ⟨-, -, -, #He, -⟩
     iunfold watchEpLaws at He
-    icases He with ⟨-, #Hr⟩
-    iunfold rowSrc at Hr
+    iunfold rowSrc at He
+    icases He with #Hr
     ihave #Ht := Hr $$ %ht
     rw [v3rpc.watchAuthed_eq]
     unfold v3rpc.watchAuthedT
@@ -1180,6 +1180,7 @@ def outcElem (d : Bool) (γk : KVNames) (γ : EtcdWatchNames) (o : OpFull) (Q : 
   if d then watchStateElemPD γk { γ with cur := γ.cur2 } o Q iprop(True)
   else watchStateElemP γk { γ with cur := γ.cur2 } o Q Au
 
+omit [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] in
 open Iris.ProofMode in
 /-- **The in-process element gives either** (`watchStateElemP_D`, the row weakened to `True`). -/
 theorem outcElem_of_P (d : Bool) (γk : KVNames) (γ : EtcdWatchNames) (o : OpFull) (Q : KVState → IProp GF)
@@ -1729,7 +1730,7 @@ def watcherMu (V : WEnv GF) (w : Loc) (callSl : GoSlice) : IProp GF :=
 /-- **The watcher `w`, but the firing capability** (persistent; the file header; #92 watchdist S3, 2026-12-10: until
 then `isClientWatcher`, which is now this with `fireCap`): its read-only fields (the stub, the call options, the
 logger), its lock, the server's and the transport's facts. What every spec of the watcher but `watcher.Watch.spec`
-takes (`run`, `newWatcherGRPCStream`, `closeStream`, `Close`, `RequestProgress`, and `Watch.specD`): a client of the
+takes (`run`, `newWatcherGRPCStream`, `closeStream`, `Close`, `RequestProgress`, and `Watch.spec` at `tbl = true`): a client of the
 service table has it, with no firing capability. -/
 def isClientWatcherR (V : WEnv GF) (w : Loc) : IProp GF :=
   iprop(∃ (callSl : GoSlice) (vs : List GoInterface),

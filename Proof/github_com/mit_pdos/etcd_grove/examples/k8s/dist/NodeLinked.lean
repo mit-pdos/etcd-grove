@@ -110,7 +110,7 @@ theorem wp_StoreNode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : St
   StoreNode.wp_proof (etcd_putget_dist.wenv_nonempty mvcc.api.mvccApi_names_nonempty_law_holds)
     etcd_dist.Rotate.wp_proof wp_newKubeClient k8s_etcd3.wp_NewStoreOnly k8s_etcd3.wp_Serve wp_StoreCodec
     (fun {_ _} => EtcdGrove.remote.wp_Serve) storeClients.wp_proof wp_holdForever wp_compacted
-    k8s.distEtcd_laws_law_holds (fun {_} => etcd_dist.Watch_dist.wp_proof client.v3.watcher.wp_WatchD context.ErrAny.wp_proof) context.ErrAny.wp_proof
+    k8s.distEtcd_laws_law_holds (fun {_} => etcd_dist.Watch_dist.wp_proof client.v3.watcher.wp_Watch context.ErrAny.wp_proof) context.ErrAny.wp_proof
     EtcdGrove.rpctypesEtcdError_asTarget k8s_etcd3.storageErrTyOk_holds
 
 /-- **A compactor machine, linked** (at its share `cN`). -/
@@ -120,7 +120,7 @@ theorem wp_CompactorNode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       (etcd_dist_client.newClient.wp_proof zap.NewNop.wp_proof etcdstart.wp_NewClients) time.Sleep.wp_proof)
     etcd_dist.Rotate.wp_proof k8s_compactor.wp_WriterAt k8s_compactor.wp_Sample k8s_compactor.wp_NewOwn
     k8s_compactor.wp_NewShared wp_compactorCodec (fun {_ _} => EtcdGrove.remote.wp_Serve)
-    k8s.distEtcd_laws_law_holds (fun {_} => etcd_dist.Watch_dist.wp_proof client.v3.watcher.wp_WatchD context.ErrAny.wp_proof) context.ErrAny.wp_proof
+    k8s.distEtcd_laws_law_holds (fun {_} => etcd_dist.Watch_dist.wp_proof client.v3.watcher.wp_Watch context.ErrAny.wp_proof) context.ErrAny.wp_proof
     EtcdGrove.rpctypesEtcdError_asTarget
 
 /-- **The compactor orchestrator, linked** (at its share `cO`). -/

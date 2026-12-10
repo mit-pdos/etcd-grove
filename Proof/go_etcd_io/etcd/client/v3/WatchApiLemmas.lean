@@ -199,8 +199,6 @@ theorem watch_post (γk : KVNames) (γ : EtcdWatchNames) (o : OpFull) (Q : KVSta
   have heq : outcElem (GF := GF) false γk γ o Q Au = watchStateElemP γk { γ with cur := γ.cur2 } o Q Au := by
     unfold outcElem; simp only [Bool.false_eq_true, ↓reduceIte]
   rw [heq]
-  iintro ⟨#Hs, Hc, #Hi⟩
-  iframe Hs Hc Hi
 
 omit [Pos.Countable V] [ZeroVal V] [TypedPointsto (GF := GF) V] [IntoValTyped (GF := GF) V t] in
 /-- **`Watch`'s result, a client of the service table's** (#92 watchdist S3): as `watch_post`, at the weaker element
@@ -219,12 +217,10 @@ theorem watch_postD (γk : KVNames) (γ : EtcdWatchNames) (o : OpFull) (Q : KVSt
       watchStateElemPD γk { γ with cur := γ.cur2 } o Q iprop(True) := by
     unfold outcElem; simp only [↓reduceIte]
   rw [heq]
-  iintro ⟨#Hs, Hc, #Hi⟩
-  iframe Hs Hc Hi
 
 /-! ## `Watch` with no first firing (#92 watchdist S3, option C)
 
-`watcher.Watch.specD` has no firing capability, so no first state `σ0` with `□ Q σ0` for the responses that report
+`watcher.Watch.spec` at `tbl = true` has no firing capability, so no first state `σ0` with `□ Q σ0` for the responses that report
 nothing. Its proof runs `Watch`'s at the read update padded with the states that no response carrying the state can
 be at (`padQ`): one of them is `σ0` (`padσ0`), and on the responses `watchStateElemPD` fires the update on, the
 padding adds nothing (`watchStateElemPD_padQ`: their state is a log's, `kvLogOkTo`). -/
@@ -339,6 +335,9 @@ theorem kvAu_padQ (γ : KVNames) (E : CoPset) (Q : KVState → IProp GF) :
     (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ E, ∅ <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ⊢
     (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ E, ∅ <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ padQ Q σ }>) := by
   refine aupd_comm_mono (fun x y => ?_)
+  obtain ⟨σ, u⟩ := x
+  cases y
+  dsimp only [Std.Tele.app, ULift.down]
   iintro #H
   iintro !>
   unfold padQ

@@ -744,7 +744,9 @@ theorem Work.wp_proof
   iunfold kvAu at Hau
   have hE' : (({ V with conn := wconn, ics := wics, wc := wwc, lg := wlg } : WEnv GF).mem 0).2.E.authMode
       = .on γa := by simp [hVm, hVE, hγa]
-  wp_apply (wp_Watch w { V with conn := wconn, ics := wics, wc := wwc, lg := wlg } ρ.kv wci wcd' (akOut who)
+  have wp_WatchF := wp_Watch false
+  simp only [Bool.false_eq_true, ↓reduceIte] at wp_WatchF
+  wp_apply (wp_WatchF w { V with conn := wconn, ics := wics, wc := wwc, lg := wlg } ρ.kv wci wcd' (akOut who)
       go!"c/" _ [withPrefixM, withRevM (W64 1)] (W64 1) (fun σ => iprop(⌜stateHistOk σ⌝)) n) $$ []
     as %wch %γw ⟨#Hsp, Hcons, -⟩
   · iframe #

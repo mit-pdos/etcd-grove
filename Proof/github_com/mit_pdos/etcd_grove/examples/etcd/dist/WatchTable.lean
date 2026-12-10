@@ -4,7 +4,7 @@
 
 `watchClientAt cl w eps (tableWEnv Γ eps t V0) Γ` (`WatchClientDist.lean`), with the stand-in tag `auth.modeTag t .off`
 and `eps ≠ []`, makes `New`'s `Watcher` a client watcher without the firing capability
-(`client.isClientWatcherR`), at the table environment with `New`'s connection: what `watcher.Watch.specD` and
+(`client.isClientWatcherR`), at the table environment with `New`'s connection: what `watcher.Watch.spec` at `tbl = true` and
 `watcher.RequestProgress.spec` take, so that `Watch_dist` and `RequestProgress_dist` are theorems
 (`WatchDist.lean`).
 
@@ -90,10 +90,11 @@ theorem watchUpW_VOn (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (mid : 
     try dsimp only
     icases H with ⟨%Hok, -, %Hb⟩
     rw [Hb htbl]
-    imod (auth.authPubLbM_zero (GF := GF) (.on (Γ.au mid))) with #H0
+    imod (authPubLbM_zero (GF := GF) (auth.AuthMode.on (Γ.au mid))) with #H0
     imodintro
     isplitr
     · ipureintro; exact Hok
+    imodintro
     iexact H0
   | _ =>
     try dsimp only
@@ -109,7 +110,7 @@ theorem watchSpecW_of_V (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (hk 
     ⊢ (□ ∀ (md : GrpcMd) (γs : StreamNames) (Dn : Nat → v3rpc.WatchRespM → IProp GF),
       etcdWatchSpecV Γ.kv mid md γs Dn -∗ watchSpecW V a md γs Dn : IProp GF) := by
   iintro !> %md %γs %Dn #HS
-  unfold etcdWatchSpecV at HS
+  iunfold etcdWatchSpecV at HS
   iintro !> %j %m HD
   ihave H := HS $$ HD
   iunfold etcdWatchDnV at H
@@ -130,7 +131,7 @@ theorem watchSpecW_of_VOn (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (h
     ⊢ (□ ∀ (md : GrpcMd) (γs : StreamNames) (Dn : Nat → v3rpc.WatchRespM → IProp GF),
       authon.etcdWatchSpecVOn Γ mid md γs Dn -∗ watchSpecW V a md γs Dn : IProp GF) := by
   iintro !> %md %γs %Dn #HS
-  unfold authon.etcdWatchSpecVOn at HS
+  iunfold authon.etcdWatchSpecVOn at HS
   iintro !> %j %m HD
   ihave H := HS $$ HD
   iunfold authon.etcdWatchDnVOn at H
@@ -160,17 +161,25 @@ theorem tbl_watch_stream [π : NetProtoGS] (V : WEnv GF) (htbl : V.tbl = true) (
       (etcdSvc_watch_off Γ mid hauth) $$ [Ha]
     · iframe Ha
       iapply etcdWatchSpecV_own
-    iapply isGrpcStreamMd_mono $$ [] [] Hs
+    iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a _
+      watchUpV (watchUpW V) (etcdWatchSpecV Γ.kv mid) (watchSpecW V a))
+    isplitr
     · iapply watchUpW_V V htbl
+    isplitr
     · iapply watchSpecW_of_V V htbl Γ hk a mid
+    iexact Hs
   · ihave #Hs := isGrpcStreamMd_of_addr (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) (σ := σ)
       a go!"/etcdserverpb.Watch/Watch" (etcdSvc Γ mid) (authon.watchUpVOn Γ mid) (authon.etcdWatchDnVOn Γ mid)
       (authon.etcdWatchSpecVOn Γ mid) (etcdSvc_watch_on Γ mid hauth) $$ [Ha]
     · iframe Ha
       iapply authon.etcdWatchSpecVOn_own
-    iapply isGrpcStreamMd_mono $$ [] [] Hs
+    iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a _
+      (authon.watchUpVOn Γ mid) (watchUpW V) (authon.etcdWatchSpecVOn Γ mid) (watchSpecW V a))
+    isplitr
     · iapply watchUpW_VOn V htbl Γ mid
+    isplitr
     · iapply watchSpecW_of_VOn V htbl Γ hk a mid
+    iexact Hs
 
 /-- **Every endpoint registers the `Watch` stream the client reads.** -/
 theorem tbl_watch_streams [π : NetProtoGS] (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (hk : V.kv = Γ.kv) :
@@ -182,25 +191,20 @@ theorem tbl_watch_streams [π : NetProtoGS] (V : WEnv GF) (htbl : V.tbl = true) 
     simp only [isGrpcStreamsMd]
     itrivial
   | [a] => by
-    iintro #H
     unfold membersAt
-    simp only [isGrpcStreamsMd, BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
-    unfold membersAt at H
-    simp only [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil] at H
-    icases H with ⟨#Ha, -⟩
+    simp only [isGrpcStreamsMd]
+    refine (BigSepL.bigSepL_cons).1.trans ?_
+    iintro ⟨#Ha, -⟩
     iapply tbl_watch_stream V htbl Γ hk a $$ Ha
   | a :: b :: rest => by
-    iintro #H
+    have ih := tbl_watch_streams V htbl Γ hk (b :: rest)
+    unfold membersAt at ih ⊢
     simp only [isGrpcStreamsMd]
-    unfold membersAt at H
-    simp only [BigSepL.bigSepL_cons] at H
-    icases H with ⟨#Ha, #Hr⟩
+    refine (BigSepL.bigSepL_cons).1.trans ?_
+    iintro ⟨#Ha, #Hr⟩
     isplitl []
     · iapply tbl_watch_stream V htbl Γ hk a $$ Ha
-    iapply tbl_watch_streams V htbl Γ hk (b :: rest)
-    unfold membersAt
-    simp only [BigSepL.bigSepL_cons]
-    iexact Hr
+    iapply ih $$ Hr
 
 /-- **The table client's facts at every connection to the endpoints** (`watchConnFacts`, one-way, no `fireCap`): the
 packages', the `Watch` stream at each endpoint (`tbl_watch_streams`), the stand-in tag (`rowSrc`), the prefix and a
@@ -223,8 +227,8 @@ theorem tableWEnv_conn [π : NetProtoGS]
   ihave #Heof : client.eofOk (GF := GF) $$ []
   · iapply (client.eofOk_of_init hAs)
     iPkgInit
-  ihave #Hst := tbl_watch_streams (tableWEnv Γ eps t V0) rfl Γ rfl eps $$ Hms
   iintro !> %conn %ics #Hc
+  ihave #Hst := tbl_watch_streams { tableWEnv Γ eps t V0 with conn := conn, ics := ics } rfl Γ rfl eps $$ Hms
   have ha : WEnv.addrs (GF := GF) { tableWEnv Γ eps t V0 with conn := conn, ics := ics } = eps :=
     tableWEnv_addrs Γ eps t V0
   unfold watchConnFacts
@@ -232,12 +236,16 @@ theorem tableWEnv_conn [π : NetProtoGS]
   iframe Hc Hst H2 Heof H8 H9 H10
   isplitl []
   · unfold watchEpLaws rowSrc
+    have htag : (({ tableWEnv Γ eps t V0 with conn := conn, ics := ics } : WEnv GF).mem 0).2.tag = t := rfl
+    rw [htag]
     iintro !> -
     iexact Ht
   ipureintro
   refine ⟨by simp [tableWEnv], ?_⟩
   show 0 < eps.length
-  exact List.length_pos_of_ne_nil hne
+  cases eps with
+  | nil => exact absurd rfl hne
+  | cons _ _ => exact Nat.succ_pos _
 
 /-- **`New`'s `Watcher`, a client of the table, is a client watcher without the firing capability**
 (`isNewClient_watcherR_of` at `tableWEnv_conn`), at the table environment with `New`'s connection. -/
@@ -261,7 +269,8 @@ theorem watchClientAt_watcherR [π : NetProtoGS]
   icombine Hwf Hwf' gives %Hw
   have hw : w = w' := by
     simp only [GoInterface.ok.injEq, watcherIfaceOf] at Hw
-    simpa using Hw
+    injection Hw with _ Hw
+    exact go.intoVal_inj Hw
   subst hw
   iexists conn, wc, lg, ics
   iexact HwR

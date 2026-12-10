@@ -897,7 +897,9 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hrau := akHist_readAu x0.2.ρ.rd.kv $$ Hhist
   iunfold kvReadAu at Hrau
   iunfold kvAu at Hrau
-  wp_apply (wp_Watch rw { akV x0.1.Client' x0.2.ρ w0.R with conn := rwconn, ics := rwics, wc := rwwc, lg := rwlg } x0.2.ρ.rd.kv
+  have wp_WatchF := wp_Watch false
+  simp only [Bool.false_eq_true, ↓reduceIte] at wp_WatchF
+  wp_apply (wp_WatchF rw { akV x0.1.Client' x0.2.ρ w0.R with conn := rwconn, ics := rwics, wc := rwwc, lg := rwlg } x0.2.ρ.rd.kv
       hctx ({ Values := ∅, Deadline := none, Done_gn := γhctx, PDone := iprop(True) } :
         context.ContextDesc (IProp GF)) none
       _ _ [withPrefixM, withRevM (W64 1)] (W64 1) (fun σ => iprop(⌜stateHistOk σ⌝)) 0) $$ []
@@ -975,7 +977,9 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hrauu := akHist_readAu xu.2.ρ.rd.kv $$ Hhistu
   iunfold kvReadAu at Hrauu
   iunfold kvAu at Hrauu
-  wp_apply (wp_Watch uw { akV xu.1.Client' xu.2.ρ wu.R with conn := uwconn, ics := uwics, wc := uwwc, lg := uwlg }
+  have wp_WatchF := wp_Watch false
+  simp only [Bool.false_eq_true, ↓reduceIte] at wp_WatchF
+  wp_apply (wp_WatchF uw { akV xu.1.Client' xu.2.ρ wu.R with conn := uwconn, ics := uwics, wc := uwwc, lg := uwlg }
       xu.2.ρ.rd.kv uctx ({ Values := ∅, Deadline := none, Done_gn := γuctx, PDone := iprop(True) } :
         context.ContextDesc (IProp GF)) none
       _ _ [withRangeM hi, withRevM (W64 1)] (W64 1) (fun σ => iprop(⌜stateHistOk σ⌝)) 0) $$ []

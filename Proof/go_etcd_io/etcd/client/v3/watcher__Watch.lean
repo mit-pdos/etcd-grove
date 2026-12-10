@@ -33,11 +33,11 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
+set_option maxHeartbeats 0 in
 /-- **`Watch`'s proof, at a first firing `σ0` of the read update and either element** (#92 watchdist S3, option C):
 `watcher.Watch.spec`'s triple over `isClientWatcherR` with `□ Q σ0` in place of the firing capability, its channel's
 element `outcElem d` (`d = false`: the in-process element; `d = true`: `Watch_dist`'s, `watchStateElemPD` with no
 row) at the watch's names, its second cursor as the cursor. `wp_proof` and `wp_proofD` are this. -/
-set_option maxHeartbeats 0 in
 theorem watcher.Watch.wp_core
     (wp_OpWatch : OpWatch.spec (GF := GF) (hG := hG))
     (wp_key : streamKeyFromCtx.spec (GF := GF) (hG := hG))
@@ -476,53 +476,45 @@ theorem watcher.Watch.wp_core
   iapply BigAndL.bigAndL_nil.2
   itrivial
 
-/-- **`Watch`** (in process): `wp_core` at the in-process element, its first firing from the watcher's `fireCap`
-(D47: at the start log, for the responses that report nothing). -/
+/-- **`Watch`**: `wp_core` at the spec's element. In process (`tbl = false`): the first firing from the watcher's
+`fireCap`, the element the in-process one (`watch_post`). A client of the service table (`tbl = true`, no `fireCap`):
+the update padded (`padQ`) so that its first firing is a state no log is at (`padσ0`), the padding gone from the
+result (`watchStateElemPD_padQ`, `watch_postD_pad`). -/
 theorem watcher.Watch.wp_proof
     (wp_OpWatch : OpWatch.spec (GF := GF) (hG := hG))
     (wp_key : streamKeyFromCtx.spec (GF := GF) (hG := hG))
     (wp_newStream : watcher.newWatcherGRPCStream.spec (GF := GF) (hG := hG)) :
     watcher.Watch.spec (GF := GF) (hG := hG) := by
-  intro w V γ ctx cs om key sl gs rev Q n
-  iintro %Φ ⟨#P1, #P2, #P3, #Hw, %Hkst, #Hctx, #Hom, #Hopts, %Hreq, #Hbound, #Hau⟩ HΦ
-  iunfold isClientWatcher at Hw
-  icases Hw with ⟨#HwR, #Hfc⟩
-  iunfold fireCap at Hfc
-  imod Hfc $$ %γ %Q %Hkst.symm Hau with ⟨%σ0, #HQ0⟩
-  iapply (watcher.Watch.wp_core wp_OpWatch wp_key wp_newStream false w V γ ctx cs om key sl gs rev Q n σ0)
-    $$ []
-  · iframe #
-    ipureintro
-    exact ⟨Hkst, Hreq⟩
-  inext
-  iintro %ch %γw Hpost
-  iapply HΦ
-  iapply watch_post $$ Hpost
-
-/-- **`Watch` without the firing capability** (`watcher.Watch.specD`, #92 watchdist S3): `wp_core` at
-`Watch_dist`'s element, the update padded (`padQ`) so that its first firing is a state no log is at (`padσ0`), the
-padding gone from the result (`watchStateElemPD_padQ`). -/
-theorem watcher.Watch.wp_proofD
-    (wp_OpWatch : OpWatch.spec (GF := GF) (hG := hG))
-    (wp_key : streamKeyFromCtx.spec (GF := GF) (hG := hG))
-    (wp_newStream : watcher.newWatcherGRPCStream.spec (GF := GF) (hG := hG)) :
-    watcher.Watch.specD (GF := GF) (hG := hG) := by
-  intro w V γ ctx cs om key sl gs rev Q
-  iintro %Φ ⟨#P1, #P2, #P3, #Hw, %Hkst, #Hctx, #Hom, #Hopts, %Hreq, #Hau⟩ HΦ
-  ihave #Hau' := kvAu_padQ γ _ Q $$ Hau
-  ihave #HQ0 := padQ_σ0 (GF := GF) Q $$ []
-  iapply (watcher.Watch.wp_core wp_OpWatch wp_key wp_newStream true w V γ ctx cs om key sl gs rev (padQ Q) 0
-    padσ0) $$ []
-  · iframe #
-    isplitr
-    · ipureintro
+  intro tbl w V γ ctx cs om key sl gs rev Q n
+  cases tbl
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro %Φ ⟨#P1, #P2, #P3, #Hw, %Hkst, #Hctx, #Hom, #Hopts, %Hreq, #Hbound, #Hau⟩ HΦ
+    iunfold isClientWatcher at Hw
+    icases Hw with ⟨#HwR, #Hfc⟩
+    iunfold fireCap at Hfc
+    imod Hfc $$ %γ %Q %Hkst.symm Hau with ⟨%σ0, #HQ0⟩
+    iapply (watcher.Watch.wp_core wp_OpWatch wp_key wp_newStream false w V γ ctx cs om key sl gs rev Q n σ0)
+      $$ []
+    · iframe #
+      ipureintro
       exact ⟨Hkst, Hreq⟩
-    iintro !> %h
-    exact absurd h.2 (Nat.lt_irrefl 0)
-  inext
-  iintro %ch %γw Hpost
-  iapply HΦ
-  iapply watch_postD_pad $$ Hpost
+    inext
+    iintro %ch %γw Hpost
+    iapply HΦ
+    iapply watch_post $$ Hpost
+  · simp only [↓reduceIte]
+    iintro %Φ ⟨#P1, #P2, #P3, #Hw, %Hkst, #Hctx, #Hom, #Hopts, %Hreq, #Hbound, #Hau⟩ HΦ
+    ihave #Hau' := kvAu_padQ γ _ Q $$ Hau
+    ihave #HQ0 := padQ_σ0 (GF := GF) Q
+    iapply (watcher.Watch.wp_core wp_OpWatch wp_key wp_newStream true w V γ ctx cs om key sl gs rev (padQ Q) n
+      padσ0) $$ []
+    · iframe #
+      ipureintro
+      exact ⟨Hkst, Hreq⟩
+    inext
+    iintro %ch %γw Hpost
+    iapply HΦ
+    iapply watch_postD_pad $$ Hpost
 
 end proof
 
