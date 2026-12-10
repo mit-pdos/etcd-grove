@@ -2840,3 +2840,43 @@ Left (in order, `notes/lease-promise-ghost-s6.md` §5):
   arm a named hypothesis on this branch only).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed (no axiom file names `lessorOk`, `lpOk`,
   `leasePromote`, `ApplyLeasePrimary`). The `sorry` at `lessor__Promote.lean:887` (now `:895`) is OFF in the tree.
+
+## pg17 (2026-12-10, promise ghost session 17: 5c+6d, the spend's ghost core; stopped at the apply package)
+
+- **Built and pushed (`242b6eb205`), defs tier, no spec text changed:**
+  - `LeaseTimeInv.lean`: `claimsOfFrom_append`, `claimsOf_prefix` (a prefix's claims are a prefix of the log's) and
+    `eoInvK_spend` (at `lm = .revocable`, `(c, mid, j) ∈ claimsOf γk L` and `f < c`: `eoInvK γk L ∗ spRow γk mid γa f ⊢
+    |==> (eoInvK γk L ∗ spRow γk mid γa c ∗ c ↪[γk.lt.eo]□ some γl)`; a spent slot is refuted by its `eoSpent` record:
+    the `sp` entries agree, so `monoNatLbOwn γa c` against the row's authority at `f < c`).
+  - `KVAuthModel.lean`: `kvInv_spend` (the same inside `kvMainN`, from `monoListLbOwn γk.rlog Pc` and `(c, mid, j) ∈
+    claimsOf γk Pc`, `↑kvN ⊆ E`): what `leasePromote`'s proof will call before `Promote`; and `kvInv_grantIds_nodup`
+    (`(logRevGrantIds γk.lm P).Nodup` from `kvInv` and a lower bound of the raft log; `kv_grantIds_nodup`'s at `kvInv`).
+  - Build: `KVAuthModel` (with `LeaseTimeInv`) on the VM, green; the names are new and taken nowhere else in the tree,
+    so the importers are unaffected (no cone run).
+- **Stopped: the rest of 5c needs spec text beyond §3** (the task's STOP condition). Not edited: `srvLessorEpoch`,
+  `leasePromote.spec`, `ApplyLeasePrimary.spec`, `lpOk`, `dispatch`.
+  1. **`lpOk` cannot take §3.4's additions as written.** §3.4: "`apply.lpOk`'s triple (apply package) takes the same
+     additions" (`kvInv γ γk`, `Pc`, the inclusion). The apply package cannot name `kvInv`: `KVAuthModel` imports
+     `apply.DispatchKVL`, which imports the `dispatch` spec and `InvUber` (`lpOk`). So `lpOk` (and `dispatch`, whose
+     `LeasePrimary` arm calls it, and which has no raft entry or prefix, only `rq` and the mvcc `log`) need an abstract
+     carrier, e.g. an `AEnv` field `LPEv : w64 → w64 → IProp GF` (member, claim; default `True`) in `lpOk`'s
+     `ApplyLeasePrimary` pre and in `dispatch.spec`'s pre for a `LeasePrimary` request, which the server instantiates
+     as `kvInv γ γk ∗ ∃ Pc, monoListLbOwn γk.rlog Pc ∗ ⌜lastIsClaim γk Pc (uint.nat (cl + 1)) ∧ ∃ j, (uint.nat (cl + 1),
+     m, j) ∈ claimsOf γk Pc⌝` and `applyEntryNormal` supplies from the entry it applies. That is new Spec text (the
+     `AEnv` field, `lpOk`, `dispatch.spec`): a ruling for E. Without it, `ApplyLeasePrimary.spec` cannot gain `Pc` (its
+     only caller is `srv_lpOk`), so neither can `leasePromote.spec` nor `srvLessorEpoch`'s primary arm (`⌜ε = uint.nat
+     c⌝ ∗ ∃ Pc, …`), which only the promotion branch of `ApplyLeasePrimary` produces.
+  2. **The inclusion `∀ id ∈ L, id ∈ (kvLeases γk Pc).ids` has no source yet.** §3.2/pg7 item 3 take it "from
+     `txn.leasesKnown` and `kvModel_eqv`", but `txn.leasesKnown L s` (`leasesOk L (s.map lease)`) says the keys' leases
+     are in `L`: the converse. What gives it is a tie of the lessor's live set (the `leasesLive` list, or `ltHalf`'s
+     `γlt` value) to `kvLeases γk` of the applied prefix; not found in `dispatch`'s pre. The carrier of item 1 could
+     hold it as `∀ q L, leaseLiveList γl q L -∗ ⌜…⌝`, if the server has such a tie; to be located (or `Wp` weakened).
+  3. Also needed, not checked: that the apply thread's claim `cl` (`claimHalf`, `E.γcl`) is `kvClaim γk` of the applied
+     prefix, for `lastIsClaim γk Pc (uint.nat (cl + 1))`. The model agrees with Go here: `claimStep` moves the claim by
+     one on every normal `LeasePrimary` entry above `c₀`, as `ApplyLeasePrimary`'s `prev + 1` (no ordering concern).
+- **What could go ahead without the ruling** (not done, to avoid reshaping the same sites twice): `srvLessorEpoch`'s
+  spender-row conjunct alone (`⌜γk.lm = .revocable⌝ -∗ ∃ mid γa f, srvMemberIDAddr s ↦□ mid ∗ spRow γk mid γa f ∗ ⌜f ≤
+  uint.nat c⌝`), from `Hspw` (`NewServer.lean:477`) at the intro (`NewServer.lean:2861`), vacuous in `NewServerR`,
+  carried by `ApplyLeasePrimary` from `c` to `c + 1`; and the ended arm (`epochEnded γl 0` from `NewLessor`).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`. The `sorry` at
+  `lessor__Promote.lean:895` is OFF in the tree.
