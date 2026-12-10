@@ -304,9 +304,12 @@ theorem wal.WAL.ReadAll.wp_filesLent
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, #Hao, Hpath, Hcp, Hop, #Hs, Hw, #Hlent⟩ HΦ
   ihave Hau := walRowUnl_auNcRead Nk Wt RowsT RowsP a iw P o s hNk hrow hP $$ Hlent Hs Hw
-  wp_apply (hRA a.R a.jr a.r a.dir nm w s qp qc (fun d => iprop(⌜P d⌝ ∗ Wt o)) iw hia hca)
-    $$ [Hpath Hcp Hop Hau] as %mdp %hp %sl %err ⟨Hpath, Hcp, %d, ⟨%hd, Hw⟩, Hr⟩
+  ihave Htt : (if false = true then WalFs.walDecStopI a.dir iw else (True : IProp GF)) $$ []
+  · isimp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial
+  wp_apply (hRA false a.R a.jr a.r a.dir nm w s qp qc (fun d => iprop(⌜P d⌝ ∗ Wt o)) iw hia hca)
+    $$ [Hpath Hcp Hop Hau Htt] as %mdp %hp %sl %err ⟨Hpath, Hcp, %d, ⟨%hd, Hw⟩, Hr⟩
   · iframe; iframe #
+  try isimp only [Bool.false_eq_true, ↓reduceIte] at Hr
   iapply HΦ
   iframe Hpath Hcp Hw
   iexists d
@@ -339,9 +342,11 @@ theorem wal.Repair.wp_filesLent
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, #Hzap, #Hao, Hpath, Hres, Hcp, Htok, Hw, #Hlent⟩ HΦ
   ihave Hau := walRowUnl_auNcRepair Nk Wt RowsT RowsP a iw P o hNk hrow $$ Hlent Hw
-  wp_apply (hRp lg a.R a.jr a.r a.dir nm qp
+  ihave Htt : (if false = true then WalFs.walDecStopI a.dir iw else (True : IProp GF)) $$ []
+  · isimp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial
+  wp_apply (hRp false lg a.R a.jr a.r a.dir nm qp
       (fun x => iprop(⌜∃ d : WalDur, x = some d ∧ P d⌝ ∗ Wt o)) iw hia hnm hca hpf)
-    $$ [Hpath Hres Hcp Htok Hau] as %b ⟨Hpath, Hres, Hcp, Htok, %x, ⟨%hx, Hw⟩⟩
+    $$ [Hpath Hres Hcp Htok Hau Htt] as %b ⟨Hpath, Hres, Hcp, Htok, ⟨%x, ⟨%hx, Hw⟩⟩, -⟩
   · iframe; iframe #
   iapply HΦ
   iframe Hpath Hres Hcp Htok Hw

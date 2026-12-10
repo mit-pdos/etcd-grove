@@ -169,7 +169,7 @@ theorem repair_decNorm (d rp : Loc) (IoE : GoInterface → Prop) (eof ueof : GoI
       (∃ (r : WalRec) (off' : Nat) (c' : w32),
           ⌜err = GoInterface.nil ∧ goDecode walCodec [F.bs] off c = .ok r [F.bs] off' c'⌝ ∗ ownRec rp r ∗
           ownDecoder d IoE eof [F] off' c' true) ∨
-      (⌜err = eof⌝ ∗ ∃ q, F.S q) ∨
+      (⌜err = eof ∧ RepairEndS walCodec F.bs rs off c⌝ ∗ ∃ q, F.S q) ∨
       (⌜err ≠ GoInterface.nil ∧ err ≠ eof⌝ ∗ (∃ q, F.S q) ∗
         errUeAns err ueof (RepairEndS walCodec F.bs rs off c)) := by
   iintro ⟨#Henv, #Hue, Hp⟩
@@ -203,14 +203,14 @@ theorem repair_decNorm (d rp : Loc) (IoE : GoInterface → Prop) (eof ueof : GoI
       icases Hm with ⟨⟨%he, -⟩, #HuS, -, Hd⟩
       ihave Hs := streams_take_drop d IoE eof [F] k off' c' _ $$ [$Ht $Hd]
       ihave Hs := (BigSepL.bigSepL_singleton (PROP := IProp GF) (Φ := fun _ (F : DecFile GF) => iprop(∃ q, F.S q))).1 $$ Hs
+      obtain ⟨hend, hcE⟩ := repairAt_stop walCodec_ok hRF hat hg
+      have hst := walDecodeFrom_stop_of_goDecode hg
       by_cases hs : s = .eof
       · subst hs
         iright; ileft
         iframe Hs
-        ipureintro; exact he
+        ipureintro; exact ⟨he, hend, fun hn => ⟨hcE hn, .inl (by rw [hst])⟩⟩
       iright; iright
-      obtain ⟨hend, hcE⟩ := repairAt_stop walCodec_ok hRF hat hg
-      have hst := walDecodeFrom_stop_of_goDecode hg
       have hne2 : err ≠ GoInterface.nil ∧ err ≠ eof := by
         cases s <;> simp only [stopErr] at he
         · exact absurd rfl hs

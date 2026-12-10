@@ -427,8 +427,33 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
     (wp_appendEntry : go_etcd_io.etcd.server.v3.storage.wal.appendEntry.spec (GF := GF) (hG := hG) P)
     (wp_dropStart : go_etcd_io.etcd.server.v3.storage.wal.dropStart.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (W := W) P Mr := by
-  intro hard R jr rt dir nm w s qp qc Q ic ueofH hin hcl
-  wp_start as ⟨#Harea, Hp, Hperm, Hop, Hau, Hhd⟩
+  intro hard R jr rt dir nm w s qp qc Q ic hin hcl
+  wp_start as ⟨#Harea, Hp, Hperm, Hop, Hau, Hhw⟩
+  -- F12 (D1): the post with `hard` as a premise of the success arm (refuted under `hard`: `readAll_hard`)
+  ihave HΦ : ∀ (mdp : GoSlice) (hp : Loc) (sl : GoSlice) (err : GoInterface),
+      (osPathS R rt (DFrac.own qp) jr ∗ osCallPerm (callKey R rt) qc ∗ ∃ d : WalDur, Q d ∗
+        ((⌜err ≠ GoInterface.nil⌝ ∗ walReadFailedF Mr w dir ∗ errIsTerm err) ∨
+         (⌜err = GoInterface.nil⌝ ∗ ⌜hard = false⌝ ∗ ∃ (σ : StorContents) (esL : List Loc),
+          ⌜walReadAllOk (d.H.map WalOpG.toM) d.cut s σ⌝ ∗ P.hsIn hp σ.hs ∗ sl ↦*□ esL ∗
+          walEntsIn P esL σ.ents ∗ mdp ↦*□ d.metadata ∗
+          walOpenWFD P Mr w dir ic (walPendDrop (d.H.map WalOpG.toM)) ∗
+          WalFs.walNamed dir ic ∗ WalFs.walSyncedLb dir ic d.H.length ∗ WalFs.walLenLb w dir ic d.H.length ∗
+          WalFs.walPurgeW w dir))) -∗
+      Φ (PairV (PairV (PairV #mdp #hp) #sl) #err) $$ [HΦ]
+  · iintro %mdp %hp %sl %err ⟨Hp, Hc, %d, HQ, Hr⟩
+    iapply HΦ
+    iframe Hp Hc
+    iexists d
+    iframe HQ
+    icases Hr with (⟨%h, Hf, #Ht⟩ | ⟨%h, %hh, Hs⟩)
+    · cases hard
+      · isimp only [Bool.false_eq_true, ↓reduceIte]
+        ileft; iframe Hf Ht; ipureintro; exact h
+      · isimp only [↓reduceIte]
+        iframe Hf Ht; ipureintro; exact h
+    · subst hh
+      isimp only [Bool.false_eq_true, ↓reduceIte]
+      iright; iframe Hs; ipureintro; exact h
   unfold walOpeningF
   icases Hop with ⟨Hgh, Hrh, Hph, %df, %dfd, %jd, %Xd, Hdff, Hdf, Hdfs, #Hkd⟩
   unfold walReadH walOpenIn walReadTie
@@ -490,20 +515,20 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
   subst nmp
   imod walInv_readCommitReg walCodec Mr R jr rt w dir s j X hj gs glr
       (decFiles_names hfl (fun k F g h1 h2 => (hfk k F g h1 h2).2.1)) hgdrop hgsz hglr _ _
-      (fun d => walOpenPos (d.H.map WalOpG.toM) s.1) Q ic
+      (fun d => walOpenPos (d.H.map WalOpG.toM) s.1) Q ic hard
       (fun dc' d' lay' kk' _ hle' hab' hdrop' => by
         have h1 := absD_segStart_le_openPos hab' hdrop' hgne hghd
         simp only [histM, histN, walOpenPos_normH] at h1
         have hH : dc'.H = d'.H := hle'.1
         rw [← hH] at h1
         exact h1)
-      $$ Hinv Hsi Hnc Hk Hn Htf Hnf Hh Hgh Hau
+      $$ Hinv Hsi Hnc Hk Hn Htf Hnf Hh Hgh Hau Hhw
     with ⟨Hnc, Hn, Hh, Hgh, %dc, %d0, %lay, %kk, %γt, %s1, %nmw, %qn, %hnw, HQ, #Hp1, ⟨%I1, #HpI1, %hI1⟩, #Hlen,
       Hnw, Hnf, #Hlbw, Htf, Htk, Htv, %hcm⟩
   ihave Hdec := Hdbk $$ Hh
   iframe Hnc
   imodintro
-  obtain ⟨hpre1, hle1U, hd1, -, hab, hex, hwr, hgs, htm, -, hold, hin1, hnm1, hcur1, hcoh1, hzf1, hdur1, hclo1, hsn1⟩ := hcm
+  obtain ⟨hpre1, hle1U, hd1, -, hab, hex, hwr, hgs, htm, -, hold, hin1, hnm1, hcur1, hcoh1, hzf1, hdur1, hclo1, hsn1, hHd1⟩ := hcm
   -- the raised state `ReadAll`'s update committed agrees with the client's on what the read sees
   have hle1 : dc.H = d0.H ∧ dc.cut = d0.cut ∧ dc.metadata = d0.metadata :=
     ⟨hle1U.1, hle1U.2.2.2.1, hle1U.2.2.2.2.1⟩
@@ -802,6 +827,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             have h := hZth hst gl hgl'
             unfold segImg at h
             rwa [tailCrc, show histN d0.H = histM d0 by rw [histM]]
+          -- F12 (D1): with `hard` the files' reader does not end at `io.EOF` (`readAll_hard`): `hard` is false here
+          obtain rfl : hard = false := by
+            cases hard
+            · rfl
+            · exfalso
+              obtain ⟨hT, hHH⟩ := hHd1 rfl
+              exact (readAll_hard walCodec_ok hab hex hwr kk hkk hT hHH).2.1 (by rw [← hR0eq]; exact hR0s)
           have hlsl : ls.length = fsI.length := by
             have := hll; simp only [List.length_append, List.length_singleton] at this; omega
           have hgetD : fls.getD ls.length null = fl := by
@@ -1422,6 +1454,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             iright
             isplitr
             · ipureintro; rfl
+            isplitr
+            · ipureintro; trivial
             iexists σ, esL
             rw [← hhsσ, ← hentsσ, ← hmdσ]
             iframe Hhs Hents Hein Hmdv Hnamed Hsyn1 Hlen Hpw

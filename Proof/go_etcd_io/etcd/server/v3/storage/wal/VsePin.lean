@@ -68,8 +68,9 @@ theorem walInvBody_pinAllC (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
         (∃ H0, walPreH (W := W) dir H0 ∗ ⌜oldTgt lay ≠ [] → H0 = lay.pre⌝) ∗
         ⌜cln = true → ic = incOf I0 dir → TailZeros lay⌝ := by
   iintro Hb Hu HI0 Hcln
-  imod walInvBody_pinIdleC C Mr R jr r s dir d hd (fun _ => 0) cln ic $$ Hb Hu Hcln with
-    ⟨%lay, %X, %hj, %I, %hp, Hkey, Hb, Hl, Htf, Hnf, Ho, HS, Hj, Htorn, Hhard, Hpre, %hzc⟩
+  imod walInvBody_pinIdleC C Mr R jr r s dir d hd (fun _ => 0) cln ic false 0 $$ Hb Hu Hcln [] with
+    ⟨%lay, %X, %hj, %I, %hp, Hkey, Hb, Hl, Htf, Hnf, Ho, HS, Hj, Htorn, Hhard, Hpre, %hzc, -⟩
+  · simp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial
   icases walLockedTokI_incQ_agree (W := W) I I0 $$ Hl HI0 with ⟨Hl, HI0, %e⟩
   subst e
   obtain ⟨-, h1, h2, h3, h4, h5, h6, h7⟩ := hp
