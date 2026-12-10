@@ -169,9 +169,10 @@ def applyBuiltR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
     applyThread γ st₀ ∗
     ⌜loopOk γ st₀ ai ∧ g₀ = ciEff γ st₀.k ∧ uint.Z g₀ = uint.Z ai₀ + A₀.length⌝ ∗
     applyBackend γ ci b ∗ ciApplying ci a t ∗
-    -- (keepfix (c), step 1, (i)) the apply thread's mirror of the raft term field (the boot seed; step 2 adds
-    -- its certificate); (T3, 2026-11-28) not `0` when the restored raft term `rt₀` is not
-    (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝) ∗
+    -- (keepfix (c), step 1, (i)) the apply thread's mirror of the raft term field (the boot seed); (T3, 2026-11-28)
+    -- not `0` when the restored raft term `rt₀` is not; (keepfix (c) step 2, 2026-12-10) with its facts
+    -- (`srvRtMirror`: at least `rt₀`, its witness, its certificate of the opened index)
+    (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝ ∗ srvRtMirror γr.raft.raft.cl γ.m0.1 rt₀ rt) ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     mvcc.api.mvccReaders E.γ 1 ∗ srvBeOwn s E lw ∗
     (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ acRes C s E (srvApi.srvChan γ lw) ua sa₀ ∗
@@ -330,7 +331,7 @@ def srvRestartAtR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInte
     applyThread γ st₀ ∗
     ⌜loopOk γ st₀ ai ∧ g₀ = ciEff γ st₀.k ∧ uint.Z g₀ = uint.Z ai₀ + A₀.length⌝ ∗
     applyBackend γ ci b ∗ ciApplying ci a t ∗
-    (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝) ∗
+    (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝ ∗ srvRtMirror γr.raft.raft.cl γ.m0.1 rt₀ rt) ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     srvWgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVC C s E γw γ lw x₀ sa₀ ∗
     srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM γr ai₀ c₀ A₀ x₀ sa₀ ∗
@@ -586,8 +587,12 @@ theorem applyBuiltR_first (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b 
     Hal, Hkr, Hrest, Hap, Hfs, Htok⟩
   iunfold applyBuiltR
   iexists st₀, a, t, f, ai₀, srvAuthSt0
-  ihave Hrt' : iprop(∃ rt : w64, ciRaftTerm (GF := GF) γ.ci rt ∗ ⌜W64 0 ≠ W64 0 → rt ≠ W64 0⌝) $$ [Hrt]
-  · iexists _; iframe Hrt; ipureintro; intro h; exact absurd rfl h
+  ihave Hrt' : iprop(∃ rt : w64, ciRaftTerm (GF := GF) γ.ci rt ∗ ⌜W64 0 ≠ W64 0 → rt ≠ W64 0⌝ ∗
+      srvRtMirror γr.raft.raft.cl γ.m0.1 (W64 0) rt) $$ [Hrt]
+  · iexists _; iframe Hrt
+    isplitr
+    · ipureintro; intro h; exact absurd rfl h
+    iapply srvRtMirror_zero
   iframe Hth Hbe Hca Hrt' Hlg Hbm Hrdk Hbo Hua Hra Hrd Hao Hal Hkr Hrest Hap Hfs Htok
   isplitr
   · ipureintro

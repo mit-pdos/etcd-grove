@@ -151,7 +151,10 @@ def applyResR (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryMode
     srvSnapOwn C.s C.ci B.E C.γr B.γ g ∗ monoNatAuthOwn C.γr.cursor 1 A.length ∗ epReplayCfg C.ep C.γr.raft rp.A₀.length A.length ∗
     -- (keepfix (c) step 1) the raft term's mirror, not `0` when the restart's term is not (a non-empty
     -- batch then keeps it nonzero: `rnRtOk`'s zero case)
-    (∃ rtm : w64, ciRaftTerm B.γ.ci rtm ∗ ⌜C.rn.t0 ≠ W64 0 → rtm ≠ W64 0⌝) ∗
+    -- (keepfix (c) step 2, 2026-12-10) with its facts (`srvRtMirror`: at least the restart's term, its
+    -- witness, its certificate of the current backend's opened index)
+    (∃ rtm : w64, ciRaftTerm B.γ.ci rtm ∗ ⌜C.rn.t0 ≠ W64 0 → rtm ≠ W64 0⌝ ∗
+      srvRtMirror C.γr.raft.raft.cl B.γ.m0.1 C.rn.t0 rtm) ∗
     -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk`
     ciLoadSup C.γr.raft.raft.cl B.γ st ∗
     ⌜loopOk B.γ st ai ∧ uint.Z ai = uint.Z C.ai₀ + A.length ∧ ciJ (ciEff B.γ st.k) C.c₀ g ∧
@@ -232,7 +235,7 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
   iunfold applyResR at HR
   icases HR with ⟨%B, %st, %ai, %at', %a, %t, %cs, %x, %sa, %g, %HB, #Hsrv, Hai, Hat, Hcs, #Hcv, Hss, Hst, Hbe, Happ, Hlr, Hbr,
     Hwr, Hrdk, HKV, Hao, #Hlog, Hkr, HRS, HAR, #HlbA0, #HKVf, Hwal, ⟨%w, #HWA, %Hnsw⟩, HtokR, Hso, Hcursor, HbootField,
-    ⟨%rtm, Hrtm, %Hrtm⟩, #Hsup, %Hpure⟩
+    ⟨%rtm, Hrtm, %Hrtm, #HrtM⟩, #Hsup, %Hpure⟩
   ihave Hwal : rnWalTokA γn (srvRAddr C.s) (1 : Qp).half $$ [Hwal]
   · rw [← hrn]; iexact Hwal
   rw [hw]
@@ -352,6 +355,8 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
     isplitl [Hrtm]
     · iexact Hrtm
     isplitr
+    · rw [← hrn]; imodintro; iexact HrtM
+    isplitr
     · ipureintro
       exact ⟨by rw [beSucc_authMode HB]; exact hM, hRB, hms, hb1, Hloop, hok',
         (by rw [hun]; exact ((logPutsOk_append A ce).1 hpk).2), hdv,
@@ -367,16 +372,20 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
     · iexact Hdvr
     iExactEq Hrh; cases dv <;> rfl
   inext
-  iintro ⟨%γ', %TM', %E', %b', %st', %ai', %at'', %a', %t', %cs', %g', %HB', Hrtm', Hcursor, HbootField, Hrh, #Hsrv', HAR, Hai, Hat, Hcs, #Hcv', Hss, Hst, HtokR, Hbe, Happ, Hlr, Hgr, Hrdk, Hbr, Hao,
+  iintro ⟨%γ', %TM', %E', %b', %st', %ai', %at'', %a', %t', %cs', %g', %HB', Hrtm', #HrtMP, Hcursor, HbootField, Hrh, #Hsrv', HAR, Hai, Hat, Hcs, #Hcv', Hss, Hst, HtokR, Hbe, Happ, Hlr, Hgr, Hrdk, Hbr, Hao,
       #Hlb, #HWA', ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, #HKVf', Hwal, Hso, #Hsup', %Hpost⟩
   ihave HcursorPost : monoNatAuthOwn C.γr.cursor 1 (A ++ ce).length $$ [Hcursor]
   · rw [← hlenCursor]; iexact Hcursor
-  ihave Hmir : iprop(∃ rtm' : w64, ciRaftTerm γ'.ci rtm' ∗ ⌜C.rn.t0 ≠ W64 0 → rtm' ≠ W64 0⌝) $$ [Hrtm']
-  · iexists _; iframe Hrtm'; ipureintro; intro ht
-    have h := Hrtm ht
-    split
-    · exact h
-    · exact rtMax_ne0 (Or.inl h)
+  ihave Hmir : iprop(∃ rtm' : w64, ciRaftTerm γ'.ci rtm' ∗ ⌜C.rn.t0 ≠ W64 0 → rtm' ≠ W64 0⌝ ∗
+      srvRtMirror C.γr.raft.raft.cl γ'.m0.1 C.rn.t0 rtm') $$ [Hrtm']
+  · iexists _; iframe Hrtm'
+    isplitr
+    · ipureintro; intro ht
+      have h := Hrtm ht
+      split
+      · exact h
+      · exact rtMax_ne0 (Or.inl h)
+    rw [hrn]; iexact HrtMP
   ihave Hwal : rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half $$ [Hwal]
   · rw [hrn]; iexact Hwal
   obtain ⟨hg', hloop', hai', hci', hciN, hat'⟩ := Hpost
@@ -605,7 +614,7 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   iunfold applyResR at HR
   icases HR with ⟨%B, %st, %ai, %at', %a, %t, %cs, %x, %sa, %g, %HB, #Hsrv, Hai, Hat, Hcs, #Hcv, Hss,
     Hst, Hbe, Happ, Hlr, Hbr, Hwr, Hrdk, HKV, Hao, #Hlog, Hkr, HRS, HAR, #HlbA0, #HKVf, Hwal, ⟨%w, #HWA, -⟩,
-    HtokR, Hso, Hcursor, HbootField, ⟨%rtm, Hrtm, %Hrtm⟩, -, %Hpure⟩
+    HtokR, Hso, Hcursor, HbootField, ⟨%rtm, Hrtm, %Hrtm, #HrtM⟩, -, %Hpure⟩
   ihave Hwal : rnWalTokA γn (srvRAddr C.s) (1 : Qp).half $$ [Hwal]
   · rw [← hrn]; iexact Hwal
   obtain ⟨Hloop, Hai0, HJ, Hci, Hlt, Hg0, Hb, Hty, HA0b⟩ := Hpure
@@ -705,6 +714,8 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   have hlenCursor : (rnLogOf γn A').length = A'.length := by simp [rnLogOf, hpre]
   imod mono_nat_own_update (rnLogOf γn A').length (by rw [hlenCursor]; omega)
     $$ Hcursor with ⟨Hcursor, -⟩
+  ihave #HrtMn : srvRtMirror C.γr.raft.raft.cl B.γ.m0.1 γn.t0 rtm $$ []
+  · rw [← hrn]; iexact HrtM
   iapply hS
     $$ [Hai Hat Hcs Hss Hst Hbe Happ Hlr Hwr Htok Hrdk Hbr HKV Hao Hka HRS HAR Hwal Hso Hsnv Hnr0 Hcursor HbootRaw Hrtm]
   · iframe #
@@ -712,13 +723,17 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
     iunfold srvGoRes
     iframe
   inext
-  iintro ⟨%γ', %TM', %E', %b', %st', %A'', %cs', %HB', Hrtm', Hcursor, HbootRaw, #Hsrv'', HAR, #Hlb'', Hai, Hat, Hcs,
+  iintro ⟨%γ', %TM', %E', %b', %st', %A'', %cs', %HB', Hrtm', #HrtMP, Hcursor, HbootRaw, #Hsrv'', HAR, #Hlb'', Hai, Hat, Hcs,
     #Hcv', Hss, Hst, Hbe, Happ, Hlr, Hgr, Hrdk, Hbr, Hao, #Hal, #HWA', ⟨%x', HKV, #Hlog', Hka, HRS⟩,
     #HKVf', Hwal, Hso, %Hpost⟩
   ihave HcursorPost : monoNatAuthOwn C.γr.cursor 1 A'.length $$ [Hcursor]
   · rw [← hlenCursor]; iexact Hcursor
-  ihave Hmir : iprop(∃ rtm' : w64, ciRaftTerm γ'.ci rtm' ∗ ⌜C.rn.t0 ≠ W64 0 → rtm' ≠ W64 0⌝) $$ [Hrtm']
-  · iexists _; iframe Hrtm'; ipureintro; intro _; exact hmir
+  ihave Hmir : iprop(∃ rtm' : w64, ciRaftTerm γ'.ci rtm' ∗ ⌜C.rn.t0 ≠ W64 0 → rtm' ≠ W64 0⌝ ∗
+      srvRtMirror C.γr.raft.raft.cl γ'.m0.1 C.rn.t0 rtm') $$ [Hrtm']
+  · iexists _; iframe Hrtm'
+    isplitr
+    · ipureintro; intro _; exact hmir
+    rw [hrn]; iexact HrtMP
   ihave Hwal : rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half $$ [Hwal]
   · rw [hrn]; iexact Hwal
   obtain ⟨hloop', hci', -, hlen'', hlast⟩ := Hpost

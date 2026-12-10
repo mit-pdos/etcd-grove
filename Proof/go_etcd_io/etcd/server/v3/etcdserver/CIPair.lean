@@ -273,6 +273,15 @@ instance srvRtMirror_persistent (cl : Cluster) (k t0 rtm : w64) :
     Persistent (srvRtMirror (GF := GF) cl k t0 rtm) := by
   unfold srvRtMirror; infer_instance
 
+/-- (keepfix (c) step 2, apply chain) A first start's mirror: raft term 0 (`ciRaftTerm γ.ci 0`), restart term 0. -/
+theorem srvRtMirror_zero (cl : Cluster) (k : w64) : ⊢ srvRtMirror (GF := GF) cl k (W64 0) (W64 0) := by
+  iunfold srvRtMirror
+  isplitr
+  · ipureintro; exact Int.le_refl _
+  isplitr
+  · iunfold srvRtWit; ileft; ipureintro; rfl
+  ileft; ipureintro; rfl
+
 /-- (keepfix (c) step 2, apply chain) The mirror's certificate in the form a load takes (`ciLoadSup_get`). -/
 theorem srvRtMirror_cert (cl : Cluster) (k t0 rtm : w64) :
     srvRtMirror (GF := GF) cl k t0 rtm ⊢ ⌜rtm = W64 0⌝ ∨ □ srvRtCert cl k rtm := by
