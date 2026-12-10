@@ -369,7 +369,7 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
     -- `bootstrapCluster(cfg, nil, prt)`
     wp_apply hInfo
     · iexact Hzlg
-    wp_apply (hClus cfg U Hn prt Hfresh HU Hfips HiOk (fun hk => (Hone1 _ hk).le)) as %c %cerr Hc
+    wp_apply (hClus cfg U Hn prt Hfresh HU Hfips HiOk (fun hk => Nat.le_of_eq (Hone1 _ hk))) as %c %cerr Hc
     · iframe #
     icases Hc with (%Hne | ⟨%Heq, %bc, Hc, %Hbc, Hcb⟩)
     · obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by
@@ -514,7 +514,7 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
   -- `bootstrapCluster(cfg, nil, prt)`
   wp_apply hInfo
   · iexact Hzlg
-  wp_apply (hClus cfg U Hn prt Hfresh HU Hfips HiOk (fun hk => (Hone1 _ hk).le)) as %c %cerr Hc
+  wp_apply (hClus cfg U Hn prt Hfresh HU Hfips HiOk (fun hk => Nat.le_of_eq (Hone1 _ hk))) as %c %cerr Hc
   · iframe #
   icases Hc with (%Hne | ⟨%Heq, %bc, Hc, %Hbc, Hcb⟩)
   · obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by

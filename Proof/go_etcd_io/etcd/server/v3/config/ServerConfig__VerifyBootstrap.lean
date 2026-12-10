@@ -52,7 +52,7 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proof
     (hDisc : config.ServerConfig.ShouldDiscover.spec (GF := GF) (hG := hG))
     (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
     config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG) := by
-  intro p cfg m urls peer Hsum Hplain Hbytes -
+  intro p cfg m urls peer Hsum Hplain Hbytes _
   wp_start as ⟨#Hname, #Hmapf, #Hpeerf, #Hlgf, #Hdcf, #Hm, #Hurls, #Hpeer, #Hzlg⟩
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
