@@ -77,6 +77,8 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
     -- (keepfix-d) the stored term is the committed term of the stored index (T10's `bkTermRow`)
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    -- (keepfix (c) step 2, T5) the files' hard state's term certifies its commit, the raft-term key its index
+    (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -132,6 +134,8 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
       threadBound GF ≤ backend.rdPoolN⌝ -∗
     -- (G14) the old backend's stored pair committed, or its index `0`
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    -- (keepfix (c) step 2, T5) as the first case's, at the old backend
+    (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
@@ -191,11 +195,11 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   iintro ⟨#H, #H2⟩
   isplitl
   · imodintro
-    iintro %Hs %a %γd %γm %c %Lk %Ir %Hp Hst Hpr
+    iintro %Hs %a %γd %γm %c %Lk %Ir %Hp Hst Hpr HrtC HrkC
     ihave Hc := H $$ %σ %Hs %i %L %D %M %a %γd %γm %c %Lk %Ir [] [Hst]
     · ipureintro; exact Hp
     · iexact Hst
-    ihave Hc2 := Hc $$ Hpr
+    ihave Hc2 := Hc $$ Hpr HrtC HrkC
     iintro %Φ
     ihave Hc3 := Hc2 $$ %Φ
     icases Hc3 with #Hc3
@@ -204,11 +208,13 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     · icases Hpre with ⟨P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13⟩
       iframe P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13
   · imodintro
-    iintro %Hs %j %Ls %Ds %R' %a %γd %γm %c %Lk %Ir %Hp HpD Hst Hpr
+    iintro %Hs %j %Ls %Ds %R' %a %γd %γm %c %Lk %Ir %Hp HpD HrtC HrkC Hst Hpr
     ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c %Lk %Ir [] [HpD]
-      [Hst]
+      [HrtC] [HrkC] [Hst]
     · ipureintro; exact Hp
     · iexact HpD
+    · iexact HrtC
+    · iexact HrkC
     · iexact Hst
     ihave Hc2 := Hc $$ Hpr
     iintro %Φ
