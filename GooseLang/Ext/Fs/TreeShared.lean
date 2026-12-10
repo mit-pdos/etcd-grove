@@ -281,7 +281,7 @@ theorem osSharedInv_rootsOk (R : Roots) (hE : ↑osShN ⊆ E) :
   icases Hi with ⟨%Vs, %Γn, Hs, HAn, %hcoh, Halen, HAlog⟩
   imod Hclose $$ [Hs HAn Halen HAlog] with -
   · inext; iexists Vs, Γn; iframe; ipureintro; exact hcoh
-  imodintro; ipureintro; exact hcoh.1
+  imodintro; ipureintro; exact hcoh.1.1
 
 /-- **`CallBegin(p)` above the roots** (`p` a strict ancestor of a root) in the shared mode: no share of
 the caller's, the call takes one from key `[]`'s dispenser (`osAboveInv`); what its step gives back

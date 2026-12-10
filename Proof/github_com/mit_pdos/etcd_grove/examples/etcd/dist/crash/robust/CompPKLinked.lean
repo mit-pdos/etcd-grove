@@ -17,6 +17,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robu
 public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashLaws
 public import Proof.go_etcd_io.raft.v3.BootMarshal
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 
 @[expose] public section
 
@@ -124,7 +125,10 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → W
     (hok : MemberDiskI.StartOk c d boot) (Hd : d.WellFormed)
     (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
-    (hb : receiptBound etcdDistGF ≤ etcdSteps) :
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
+    -- (#92 item 4, E's OK #84 7576504844) `cl`'s pre-birth class; mvcc's names law is discharged below (linked)
+    (hPC : compPreCreate.law (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir'
+      rows Bt BtF srvK SW SW')) :
     MemberDiskI.Laws
       (I_compD c d boot i
         (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
@@ -137,6 +141,7 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → W
     (compWalA_first_holds cl (memberIdD d i) (memberCfgD d i) rows Bt BtF srvK SW SW')
     (fun L => bootMarshal_of_spec (hG := ⟨G, atCtx L⟩)
       (proto.wp_MarshalBootConfChange (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) _ _ _ hok.2.2.wire)
+    hPC mvcc.api.mvccApi_names_nonempty_law_holds
 
 end compPK1
 

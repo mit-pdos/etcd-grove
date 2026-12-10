@@ -686,13 +686,13 @@ theorem bootFirstK_peekPre (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNam
   ipureintro; exact hpre
 
 /-- Step 10's `Qo`: after the open, its outcome `y.1` at the inode `y.2`, the commit's `Qc` (at the commit's outcome, at
-the same inode), code's half of the claim after the outcome and the create committed (`newFileM`'s closing wand's
+the same inode), code's half of the claim after the outcome (`newFileM`'s closing wand's
 inputs, kept for the flip). -/
 def bootFirstKOpenQo (γph : GName) (kp : SrvKN GF) (jd : Ino) (cd : DirCl) (jm : Ino) (cm : DirCl) (js : Ino)
     (hs : NamesH) (Dd : bbolt.Data) (st : WalRowSt) (y : Option (Nat × Nat × Ino) × Ino) : IProp GF :=
   iprop(∃ x : Option (Nat × Nat × Ino) × Ino, ⌜crIno go!"db" hs y.1 y.2 ∧ x.2 = y.2⌝ ∗
     bootFirstKOpenQc γph kp jd cd jm cm js hs Dd st x ∗
-    crOut js (.except []) go!"db" hs (DFrac.own (1 : Qp).half) y.1 ∗ ocDur y.1)
+    crOut js (.except []) go!"db" hs (DFrac.own (1 : Qp).half) y.1)
 
 /-- (hNS H7, step 10) **The crash-mode open's file input** (`bootstrapBackend`'s `Fx -∗ ∀ P W Pk, newFileM …`): from
 `Exist`'s claim (`existHalfPre` on code's half of `js`'s claim at `hs`) and `bootFirstK_openAU`'s inputs, `newFileM` at
@@ -750,10 +750,10 @@ theorem bootFirstK_newFileM [ne : FsNoErrAll] (γ : SrvRaft) (id : w64) (dd : Go
   isplitl [Hlaw Hph Hx0 Hc Hk Htok Hlc Hw HKB]
   · iapply bootFirstK_openAU γ id dd γd Kb Kbc kr γph γt kp hkr jd jm js cd cm hs Dd n0 st KB IC Out gic gout P W Pk
       path hcoh hwb hst $$ Hinv Hn0 Hlaw Hph Hx0 Hc Hk Htok Hlc Hw HKB
-  iintro %x %oc %hcr HQc Hout Hoc
+  iintro %x %oc %hcr HQc Hout
   unfold bootFirstKOpenQo
   iexists x
-  iframe HQc Hout Hoc
+  iframe HQc Hout
   ipureintro; exact ⟨hcr, rfl⟩
 
 /-- (hNS H7, step 10, plan §2 row 10; G1, G3) **`bootstrapBackend(cfg, false)` on a crash-mode first start**: with
@@ -847,7 +847,8 @@ theorem bootFirstK_step10 [ne : FsNoErrAll] [ThreadBoundLe GF (2 ^ 29)] [Receipt
   wp_apply (hBB cfg false none N cl Lk Ir
       (bootstrapBackend.existHalfPre (config.backendPathOf cfg.DataDir') (.except []) js (1 : Qp).half hs)
       (BModeF.crash KB IC Out gic gout kp.γo rfl hKB) (openD0 hs Dd)
-      (bootFirstKOpenQc γph kp jd cd jm cm js hs Dd st) (bootFirstKOpenQo γph kp jd cd jm cm js hs Dd st) True
+      (bootFirstKOpenQc γph kp jd cd jm cm js hs Dd st) (bootFirstKOpenQo γph kp jd cd jm cm js hs Dd st)
+      (bootFirstKOpenQo γph kp jd cd jm cm js hs Dd st) True
       hlen hcfg hN hdo hExist)
     $$ [Hz Hfg Htp HLk HIr Hfx Hlaw Hph Hx0 Hc Hk Htok Hlc Hw HKB Hstep Hsync Hsv Hso] as %bkl %err Hpost
   · iframe Hz Hfg Htp HLk HIr
@@ -863,10 +864,14 @@ theorem bootFirstK_step10 [ne : FsNoErrAll] [ThreadBoundLe GF (2 ^ 29)] [Receipt
       iapply bootFirstK_newFileM γ id dd γd Kb Kbc kr γph γt kp hkr jd jm js cd cm hs Dd n0 st KB hKB IC Out gic gout
         (config.backendPathOf cfg.DataDir') false rfl hpath hcoh hwb hst
         $$ Hinv Hn0 Hlaw Hph Hx0 Hc Hk Htok Hlc Hw HKB Hstep Hsync Hsv Hso Hfx
-    iexact Hic
+    isplitr
+    · iexact Hic
+    -- (#92 item 8) no synced frame here: the trivial sync law, the frame `bootQoS _ Qo Qo = Qo`
+    iapply bootSyncLaw_self
   iapply HΦ
   icases Hpost with (%he | Hok)
   · ileft; ipureintro; exact he
+  isimp only [bootQoS_self] at Hok
   iright; iexact Hok
 
 end openau

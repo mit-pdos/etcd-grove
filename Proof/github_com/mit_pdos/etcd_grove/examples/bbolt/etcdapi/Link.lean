@@ -442,7 +442,7 @@ theorem server.wp_serve [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
 
 theorem wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.Server.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.Server.wp_proof wp_WellFormed wp_etcdOptions bbolt.wp_Open (_root_.Perennial.EtcdGrove.net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof) _root_.Perennial.net.Listener.Accept.wp_proof server.wp_serve srvOpenAU_law_holds srvOpened_law_holds
+  EtcdGrove.bbolt_etcdapi.Server.wp_proof wp_WellFormed wp_etcdOptions bbolt.wp_Open (_root_.Perennial.EtcdGrove.net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof) _root_.Perennial.net.Listener.Accept.wp_proof server.wp_serve wp_syncDir srvOpenAU_law_holds srvOpened_law_holds
 
 end links_hasLC
 

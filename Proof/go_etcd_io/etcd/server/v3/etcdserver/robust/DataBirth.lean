@@ -12,7 +12,7 @@ member's `dataFresh` half at `.stage D` with `dbLive D`, and closes it at the bo
 
 The first generation's take token `γtk` ((β′)): the pre-birth arms hold it whole at `(none, 0)` (`dataTakeFree g 0`,
 both halves; the `.first` allocator allocates it, `dataTakeFirst_alloc`); the birth puts one half in the born floor
-`dataFloorT c g 0` (`dataFloorA_T`, `x = x0 = 0`) and hands the other to code, unused (a first start takes no revival
+`dataFloorT c cl g 0` (`dataFloorA_T`, `x = x0 = 0`) and hands the other to code, unused (a first start takes no revival
 snapshot).
 -/
 module
@@ -42,12 +42,12 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 `(none, 0)` in two halves, i.e. `dataTakeFree g 0 ∗ dataTakeFree g 0` at any `g` with `g.γtk = γtk`. -/
 theorem dataTakeFirst_alloc :
     ⊢ |==> ∃ γtk : GName,
-      dghostVar (GF := GF) γtk (DFrac.own (1 : Qp).half) (((none : Option Nat), 0) : Option Nat × Nat) ∗
-      dghostVar γtk (DFrac.own (1 : Qp).half) (((none : Option Nat), 0) : Option Nat × Nat) := by
-  imod dghostVar_alloc (GF := GF) (((none : Option Nat), 0) : Option Nat × Nat) with ⟨%γtk, Ht⟩
+      dghostVar (GF := GF) γtk (DFrac.own (1 : Qp).half) (((none : Option (Nat × Ino)), 0) : Option (Nat × Ino) × Nat) ∗
+      dghostVar γtk (DFrac.own (1 : Qp).half) (((none : Option (Nat × Ino)), 0) : Option (Nat × Ino) × Nat) := by
+  imod dghostVar_alloc (GF := GF) (((none : Option (Nat × Ino)), 0) : Option (Nat × Ino) × Nat) with ⟨%γtk, Ht⟩
   imodintro
   iexists γtk
-  iapply dghostVar_split γtk (((none : Option Nat), 0) : Option Nat × Nat) (DFrac.own (1 : Qp).half)
+  iapply dghostVar_split γtk (((none : Option (Nat × Ino)), 0) : Option (Nat × Ino) × Nat) (DFrac.own (1 : Qp).half)
     (DFrac.own (1 : Qp).half)
   rw [DFrac.op_own, Qp.half_add_half]
   iexact Ht
@@ -63,10 +63,10 @@ theorem dataBody_moved_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
     dataBodyAt c cl g d .moved ∗ dataFresh c.γf (1 : Qp).half bm ⊢
       ∃ v0 : DataView, dataView g v0 ∗ (⌜v0 = (DataPh.moved, J, i0)⌝ -∗ dataView g (DataPh.run true, J, i0) ==∗
         dataBodyAt c cl g d (DataPh.run true, J, i0).1 ∗
-          iprop(dataBorn c.γf ∗ dataTakeFree g 0 ∗ ∃ γo : GName, dataPinK g.γpk (γo, i0))) := by
+          iprop(dataBorn c.γf ∗ dataTakeFree g 0 ∗ ∃ γo : GName, dataPinK g.γpk (γo, i0, g.o))) := by
   simp only [dataBodyAt]
   iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %J', %i1, %Dl, %Dc, %b, %x, %htie, Hfr, ⟨Hfl, Ht1, Ht2⟩, Hdirs, Hsp,
-    Hdn, Hbo, -, Hγ, Hsn⟩, Hfm⟩
+    Hdn, Hbo, -, Hγ, Hsn, Hlv⟩, Hfm⟩
   obtain ⟨hdbt, hfrt, hx1, hx2, hx0⟩ := htie
   subst hx0
   iunfold dataDirs at Hdirs
@@ -92,17 +92,17 @@ theorem dataBody_moved_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
   imod dghostVar_update_halves (none : Option DbFresh) c.γf _ _ $$ Hfr Hfm with ⟨H1, -⟩
   imod dghostVar_persist $$ H1 with #Hborn
   -- the born floor at `0`, with the body's half of the take token
-  icases dataFloorA_T c g 0 0 (Nat.le_refl 0) $$ [Hfl Ht1] with Hfl
+  icases dataFloorA_T c cl g 0 0 noRec (Nat.le_refl 0) $$ [Hfl Ht1] with Hfl
   · iframe Hfl; iexact Ht1
   -- the backend's keep, open: its pin for the client
   iunfold dataBkOpen at Hbo
   icases Hbo with ⟨%γo, #Hpin, Ht, Hlc⟩
   imodintro
-  isplitl [Hfl Hsp Hdn Hv Ht Hlc Hγ Hsn]
-  · iexists jd, J', i1, Dl, Dc, 0
+  isplitl [Hfl Hsp Hdn Hv Ht Hlc Hγ Hsn Hlv]
+  · iexists jd, J', i1, Dl, Dc, 0, g.o
     isplitr; · ipureintro; exact ⟨hdbt, hdirs.1, hx1, hx2, hlDl, hlDc⟩
     isplitr; · iunfold dataBorn; iexact Hborn
-    iframe Hfl Hsp Hγ Hsn
+    iframe Hfl Hsp Hγ Hsn Hlv
     isplitl [Hdn Hv]
     · iunfold dataDbNameV; iframe Hdn Hv
     simp only [dataBkRun, ↓reduceIte]
@@ -163,7 +163,7 @@ theorem dataStore_birth (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (
   iintro #Hs Hv Ha Hf Hnc
   imod dataStore_viewStepU c cl g γt d (DataPh.moved, J, i0) (DataPh.run true, J, i0)
     (dataFresh c.γf (1 : Qp).half bm)
-    iprop(dataBorn c.γf ∗ dataTakeFree g 0 ∗ ∃ γo : GName, dataPinK g.γpk (γo, i0)) E hE
+    iprop(dataBorn c.γf ∗ dataTakeFree g 0 ∗ ∃ γo : GName, dataPinK g.γpk (γo, i0, g.o)) E hE
     (dataBody_moved_run c cl g d J i0 bm hbm) $$ Hs Hv Ha Hf Hnc
     with ⟨Hnc, Hv, Ha, #Hborn, Ht, %γo, #Hpin⟩
   imodintro
