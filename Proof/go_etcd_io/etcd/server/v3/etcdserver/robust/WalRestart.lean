@@ -161,6 +161,37 @@ instance walHdlP_timeless (γ : GName) : Timeless (walHdlP (GF := GF) γ) := by
 instance walHdlS_timeless (γ : GName) (h : WalH GF) : Timeless (walHdlS (GF := GF) γ h) := by
   unfold walHdlS; infer_instance
 
+/-- (S0 reshape R3, finding 3, coordinator-E #84 7581368028) **A quarter of the unchosen handle**: the store's arms
+(closed, fresh) and the run's keep slot's arms before the WAL is opened each hold one; code keeps its half
+(`walHdlP`). The shot takes all three (`walHdl_shootQ`). -/
+def walHdlQ (γ : GName) : IProp GF :=
+  dghostVar γ (DFrac.own ((1 : Qp).half).half) (none : Option WalHKeyT)
+
+instance walHdlQ_timeless (γ : GName) : Timeless (walHdlQ (GF := GF) γ) := by
+  unfold walHdlQ; infer_instance
+
+/-- **A quarter refutes the shot.** -/
+theorem walHdl_QS (γ : GName) (h : WalH GF) : walHdlQ (GF := GF) γ ∗ walHdlS γ h ⊢ False := by
+  iintro ⟨H1, H2⟩
+  unfold walHdlQ walHdlS
+  icases dghostVar_agree γ _ _ _ _ $$ H1 H2 with %e
+  cases e
+
+/-- The store's half as two quarters (the store's and the slot's). -/
+theorem walHdlP_quarters (γ : GName) : walHdlP (GF := GF) γ ⊢ walHdlQ γ ∗ walHdlQ γ := by
+  unfold walHdlP walHdlQ
+  have h := dghostVar_split (GF := GF) γ (none : Option WalHKeyT) (DFrac.own ((1 : Qp).half).half)
+    (DFrac.own ((1 : Qp).half).half)
+  rw [DFrac.op_own, Qp.half_add_half] at h
+  exact wand_entails h
+
+/-- Two quarters are a half. -/
+theorem walHdlQ_join (γ : GName) : walHdlQ (GF := GF) γ ∗ walHdlQ γ ⊢ walHdlP γ := by
+  unfold walHdlP walHdlQ
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 as H
+  iexact H
+
 theorem walHdl_alloc : ⊢ |==> ∃ γ, walHdlP (GF := GF) γ ∗ walHdlP γ := by
   imod dghostVar_alloc (GF := GF) (none : Option WalHKeyT) with ⟨%γ, H⟩
   imodintro
