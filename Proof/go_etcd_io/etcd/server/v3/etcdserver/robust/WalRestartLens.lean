@@ -53,6 +53,32 @@ theorem walClosed_newestPair {id cid : w64} {σ : StorContents} {Hs : WalHist} {
     have hb := walFilesFacts_base_cut0 (s := s) ⟨h1, h2, h3, h4, h5, h6, h7, h8, hsn.symm⟩ hcut
     unfold basePair; rw [hb]
 
+/-- (4(b) A3, run 12) **Go's `inLog` over the WAL's lent entries is `inLog` over the read** (`catchUpKit`'s
+`catchUpInLog so ents` with the snapshot at the read's base pair and the entries contiguous above it, the read's
+entries their unwrapped form): what case (A)'s `Qsv` records and `hA` compares. -/
+theorem catchUpInLog_σ {σ : StorContents} {so : Option SnapC} {ents : List EntryM} {ci ciTerm : w64}
+    (hp : snapPairOf (so.map SnapC.model) = basePair σ) (he : ents.map walEntUnwrap = σ.ents)
+    (hidx : ∀ (k : Nat) (e : EntryM), ents[k]? = some e →
+      uint.nat e.Index' = uint.nat (snapPairOf (so.map SnapC.model)).1 + k + 1)
+    (h : catchUpInLog so ents ci ciTerm) : catchUpInLogσ σ (uint.nat ci) ciTerm := by
+  obtain ⟨e, hl, h1, h2, h3⟩ := h
+  rw [hp] at h1 h3 hidx
+  have hb : uint.nat (basePair σ).1 = σ.b := rfl
+  rw [hb] at h1 h3 hidx
+  have hne : ents ≠ [] := by intro hn; rw [hn] at hl; simp at hl
+  have hlen : 0 < ents.length := List.length_pos_iff.mpr hne
+  have hlast : ents[ents.length - 1]? = some e := by
+    rw [List.getLast?_eq_getElem?] at hl; exact hl
+  have hei := hidx _ _ hlast
+  have hσl : σ.ents.length = ents.length := by rw [← he, List.length_map]
+  refine ⟨h1, ?_, ?_⟩
+  · unfold StorContents.last; rw [hσl]; omega
+  · rw [← he, List.getElem?_map, Option.map_map]
+    rw [← h3]
+    congr 1
+    funext x
+    exact walEntUnwrap_term x
+
 end pure
 
 section lens
