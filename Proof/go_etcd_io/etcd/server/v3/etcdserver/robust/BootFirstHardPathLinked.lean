@@ -102,6 +102,76 @@ theorem bootFirstG.haveWAL_hard_linked [inj : go.BasicIntoValInj]
     wp_bootstrapWalDirWriteable wp_openWALFromSnapshot cfg N cl a id cid σ Hs qp D m0 Ds ms R' Lk Ir h1 h2 h3 h4
     hU hD hN hA hC hP
 
+/-- (D1e) **`recoverSnapshot` on torn files, linked** (`recoverSnapshot.wp_proofAtM` at `nt = false` and the form
+`walFilesTorn`, over `wal.ValidSnapshotEntries.specFilesAt_TT` of the server Link's pending torn law). -/
+theorem recoverSnapshot.wp_tornLinked
+    (h_ConfState__String : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
+    (h_tornLaw : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
+    [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+    recoverSnapshot.specAtM (GF := GF) (hG := hG) false (fun _ => walFilesTorn) walFilesTorn
+      (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) :=
+  recoverSnapshot.wp_proofAtM false (fun _ => walFilesTorn) walFilesTorn
+    (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd)
+    config.ServerConfig.wp_WALDir (wal.ValidSnapshotEntries.specFilesAt_TT h_tornLaw γd img Rm)
+    wp_newestSnapshotEntry
+    go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof
+    go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof proto.CloneWalCs.wp_proof_linked
+    raftpb.SnapshotMetadata.wp_GetIndexCC proto.SizeSnapshot.wp_proof_linked h_ConfState__String zap.wp_Uint64
+    zap.wp_Int' zap.wp_String zap.Logger.wp_Info storage.wp_RecoverSnapshotBackend consistentIndex.wp_SetBackend
+    consistentIndex.wp_ConsistentIndex
+
+/-- (D1e) **`bootstrapBackend(cfg, true)` on torn files, linked** (`bootstrapBackend.wp_proofRestartAt` at `nt = false`
+and the form `walFilesTorn`). -/
+theorem bootstrapBackend.wp_restartAtT_linked
+    (h_ConfState__String : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
+    (h_etcdserver_bootstrapBackendMetaSnap : bootstrapBackendMetaSnap.spec (GF := GF) (hG := hG))
+    (h_tornLaw : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
+    [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+    bootstrapBackend.specRestartAt (GF := GF) (hG := hG) false walFilesTorn
+      (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) :=
+  bootstrapBackend.wp_proofRestartAt false walFilesTorn (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm)
+    (snapSaved γd)
+    config.ServerConfig.wp_BackendPath wp_bootstrapBackendExistFree wp_NewConsistentIndex storage.wp_NewBackendHooks
+    storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket
+    consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe
+    consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
+    schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+    mvcc.api.mvccApi_mvccW_alloc_law_holds h_etcdserver_bootstrapBackendMetaSnap wp_bootstrapBackendExistHolds
+    (recoverSnapshot.wp_tornLinked h_ConfState__String h_tornLaw γd img Rm) backend.backend.wp_Size
+    backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate
+    zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close wp_syncBackendDir
+
+/-- (D1e) **The three `haveWAL` laws of `bootFirstG` at a torn WAL, linked** (`bootFirstG.haveWAL_tornA` at
+`bootstrapBackend.wp_restartAtT_linked`, `wp_bootstrapWalDirWriteable`, `wp_openWALFromSnapshot`; the server Link's
+pending hypotheses `h_ConfState__String`, `h_etcdserver_bootstrapBackendMetaSnap`, `h_tornLaw`). -/
+theorem bootFirstG.haveWAL_tornA_linked [inj : go.BasicIntoValInj]
+    (h_ConfState__String : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
+    (h_etcdserver_bootstrapBackendMetaSnap : bootstrapBackendMetaSnap.spec (GF := GF) (hG := hG))
+    (h_tornLaw : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
+    [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster) (a : WalA GF) (id cid : w64)
+    (σ : StorContents) (Hs : WalHist) (qp : Qp) (D : backend.Data) (m0 : MetaCI) (Ds : backend.Data) (ms : MetaCI)
+    (R' : IProp GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
+    (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (Rk : IProp GF)
+    (h1 : cfg.DataDir'.length < 2 ^ 60) (h2 : bootCfgOk cfg) (h3 : N + 7 + bootWB ≤ backend.wbInit)
+    (h4 : storage.dbOpensOk)
+    (hDne : D ≠ ∅) (hWd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') (hso : storage.snapOpensOk)
+    (hU : cfg.UnsafeNoFsync' = false) (hD : a.dir = cfg.DedicatedWALDir') (hN : a.dir ≠ [])
+    (hA : WalFs.InArea a.r a.dir go!"wal") (hC : cleanAbsPath a.r) (hP : Fs.PathFits a.dir) :
+    bootFirstG.haveBackend.law (GF := GF) (hG := hG) cfg
+        (bootFirstG.tornFh cfg cl a id cid σ Hs qp D m0 Ds ms R' Lk Ir γd img Rm Rk)
+        (bootFirstG.tornFh1 a id cid σ Hs qp) ∧
+      bootFirstG.haveDirW.law (GF := GF) (hG := hG) cfg (bootFirstG.tornFh1 a id cid σ Hs qp)
+        (bootFirstG.tornFh1 a id cid σ Hs qp) ∧
+      bootFirstG.haveTorn.law (GF := GF) (hG := hG) cfg (bootFirstG.tornFh1 a id cid σ Hs qp) :=
+  bootFirstG.haveWAL_tornA
+    (bootstrapBackend.wp_restartAtT_linked h_ConfState__String h_etcdserver_bootstrapBackendMetaSnap h_tornLaw)
+    wp_bootstrapWalDirWriteable wp_openWALFromSnapshot cfg N cl a id cid σ Hs qp D m0 Ds ms R' Lk Ir γd img Rm Rk
+    h1 h2 h3 h4 hDne hWd hso hU hD hN hA hC hP
+
 end linked
 
 end EtcdGrove
