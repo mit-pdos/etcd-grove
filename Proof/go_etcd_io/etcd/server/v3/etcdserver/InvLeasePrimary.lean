@@ -12,7 +12,7 @@ newer confirmation replaces it) and the loop's wake-up channel (`leasePrimaryKic
 
 **This slice (the first):** the fields' ownership, enough for the fix's functions to be safe (no
 panic, no double close): `srvLeaseClaimInv s` (from `NewServer`: the latest claim, the own claim, the
-lock) and `srvLeaseConfInv s` (from `start`: the confirmation, the wake-up channel). What it does
+lock) and `srvLeaseConfInv γk s` (from `start`: the confirmation, the wake-up channel). What it does
 not hold yet, the next slice's (`notes/lease-timing-s5.md` §10; ledger 2026-12-06 "the fix's lease-primary
 functions"): the agreement of `leaseClaimLatest` with the log (a ghost variable the apply loop holds
 half of, so that `LeaseClaimCurrent` says which claim is the latest at its position in the log), the
@@ -20,20 +20,21 @@ promotion records `(claim, τ_p)` and the confirmations `(k, τ_c, S)` in a prom
 promises `leaseValidUntil id X`.
 
 - `claimPtrOk p`: `p` is nil or a read-only `leaseClaim`.
-- `confPtrOk p`: `p` is nil or a read-only `leaseConfirmation` whose `done` is a close-once channel
+- `confPtrOk γk p` (pg40: with its claim's stamp, `stampOkK`): `p` is nil or a read-only `leaseConfirmation` whose `done` is a close-once channel
   (`lease.onceRecv`) with its close token (`token γt`) still unspent.
-- `srvLeaseClaimInv s` (persistent), `srvLeaseConfInv s` (persistent); the first with the
+- `srvLeaseClaimInv s` (persistent), `srvLeaseConfInv γk s` (persistent); the first with the
   configuration's `LeasePromoteExtension` read-only at a value `leasePrimaryLoop` covers
   (`config.leaseExtOk`: `δ/2 > 0`, `config/LeaseWindow.lean`).
 - Where they are kept (2026-12-06): `srvLeaseClaimInv s` in the server's fields (`srvFieldsAt`,
   `srvFieldsAtM`, from `NewServer`), both in the reader's view (`srvReadFieldsAt`, `srvReadFieldsAtM`,
-  from `start`), `srvLeaseConfInv s` in `run`'s (`srvRunFieldsAt`, from `start`).
+  from `start`), `srvLeaseConfInv γk s` in `run`'s (`srvRunFieldsAt`, from `start`).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
 public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
 public import Proof.go_etcd_io.etcd.server.v3.config.LeaseWindow
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeInv
 
 @[expose] public section
 
@@ -77,13 +78,6 @@ def claimPtrOk (p : Loc) : IProp GF :=
 
 instance claimPtrOk_persistent (p : Loc) : Persistent (claimPtrOk (GF := GF) p) := by
   unfold claimPtrOk; infer_instance
-
-/-- **A confirmation pointer**: nil, or a read-only `leaseConfirmation` whose `done` is a close-once
-channel with its close token: `confirmLeaseClaim`'s `Swap` takes the token of the confirmation it
-replaces, and closes that one's `done` with it, once. -/
-def confPtrOk (p : Loc) : IProp GF :=
-  iprop(⌜p = null⌝ ∨ ∃ (c : leaseConfirmation) (γt : GName),
-    p ↦□ c ∗ lease.onceRecv c.done' γt ∗ token γt)
 
 /-- (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) **A claim pointer at the claim `c`**
 (persistent): nil at `c = 0` (no claim applied), or a read-only `leaseClaim` numbered `c`. -/
@@ -146,6 +140,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- (the claim tie's ghost) **The caller's optional half of the claim**: `LeaseClaimCurrent`'s (the apply
 thread's `dispatch` lends its half, `some cl`; `confirmLeaseClaim` has none). (#90 S7b, pg34) A `¼` since the
@@ -166,16 +161,29 @@ def kickStateOk : ChanState Unit → Prop
   | .Closed _ => False
   | _ => True
 
+/-- **A confirmation pointer**: nil, or a read-only `leaseConfirmation` whose `done` is a close-once
+channel with its close token: `confirmLeaseClaim`'s `Swap` takes the token of the confirmation it
+replaces, and closes that one's `done` with it, once. (#90 S7b, pg40; coordinator-E #84 7601674157, 7602090655,
+7602306279) In a revocable deployment, a confirmation of a claim other than `0` carries a registered real time
+validated for its claim (`stampOkK`: `confirmLeaseClaim` makes it from `leaseFreshRead`'s registration;
+`start`'s first confirmation, of claim `0`, needs none). -/
+def confPtrOk (γk : KVNames) (p : Loc) : IProp GF :=
+  iprop(⌜p = null⌝ ∨ ∃ (c : leaseConfirmation) (γt : GName),
+    p ↦□ c ∗ lease.onceRecv c.done' γt ∗ token γt ∗
+    (⌜γk.lm = .revocable⌝ -∗ (⌜c.claim' ≠ W64 0⌝ → ∃ τc : Rat, stampOkK γk c.claim' τc)))
+
 /-- **The server's confirmation and wake-up fields** (persistent, from `start`): `leaseConf` in an
 invariant at a `confPtrOk` pointer, and `leasePrimaryKickC` a read-only buffered channel of
-`struct{}` (`make(chan struct{}, 1)`) any goroutine may send to and receive from. -/
-def srvLeaseConfInv (s : Loc) : IProp GF :=
+`struct{}` (`make(chan struct{}, 1)`) any goroutine may send to and receive from. (#90 S7b, pg40) At the
+server's KV names `γk` (the confirmations' stamps, `confPtrOk γk`). -/
+def srvLeaseConfInv (γk : KVNames) (s : Loc) : IProp GF :=
   iprop(inv srvLeasePrimaryN iprop(∃ pc : Loc,
-      sync.atomic.ownPointer (T' := leaseConfirmation) (srvLeaseConfAddr s) (DFrac.own 1) pc ∗ confPtrOk pc) ∗
-    ∃ (kc : GoChan) (γk : ChanNames), srvLeaseKickCAddr s ↦□ kc ∗ isChan kc γk Unit ∗
-      inv srvLeasePrimaryN iprop(∃ st : ChanState Unit, ownChan γk Unit st ∗ ⌜kickStateOk st⌝))
+      sync.atomic.ownPointer (T' := leaseConfirmation) (srvLeaseConfAddr s) (DFrac.own 1) pc ∗ confPtrOk γk pc) ∗
+    ∃ (kc : GoChan) (γch : ChanNames), srvLeaseKickCAddr s ↦□ kc ∗ isChan kc γch Unit ∗
+      inv srvLeasePrimaryN iprop(∃ st : ChanState Unit, ownChan γch Unit st ∗ ⌜kickStateOk st⌝))
 
-instance srvLeaseConfInv_persistent (s : Loc) : Persistent (srvLeaseConfInv (GF := GF) s) := by
+instance srvLeaseConfInv_persistent (γk : KVNames) (s : Loc) :
+    Persistent (srvLeaseConfInv (GF := GF) γk s) := by
   unfold srvLeaseConfInv; infer_instance
 
 /-- **The lease-primary fields `start` sets** (lease timing S5 stage B, 2026-12-06), owned from

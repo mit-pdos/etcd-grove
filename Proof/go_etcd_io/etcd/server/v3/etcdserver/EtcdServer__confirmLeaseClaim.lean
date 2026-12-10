@@ -6,8 +6,8 @@ fresh close-once channel with its close token, into `leaseConf`: the old confirm
 out of the invariant with it, and pays its one `close(old.done)` (`lease.wp_once_close`), so no channel
 is closed twice. (#90 S7b, pg38; coordinator-E #84 7601674157) `LeaseClaimCurrent` is asked at the prefixes of
 `leaseFreshRead`'s registration (`appliedPrefix_choose`), so an answer `true` makes the registration a stamp of the
-claim (`stampOkK`, `regs_claims_le`), in a revocable deployment: what the confirmation will carry (`confPtrOk`'s
-conjunct, ledger "2026-12-11 pg38 (S7b)": not stored yet). Lean-first.
+claim (`stampOkK`, `regs_claims_le`), in a revocable deployment: what the confirmation carries (`confPtrOk`'s
+conjunct, ledger "2026-12-11 pg38 (S7b)"; stored since pg40, coordinator-E #84 7602306279). Lean-first.
 -/
 module
 
@@ -96,7 +96,7 @@ theorem EtcdServer.confirmLeaseClaim.wp_proof
       iapply HΦ
       iexact Hrrd
     | true =>
-      -- (#90 S7b, pg38) the stamp of `claim` (for `confPtrOk`'s conjunct, ledger "2026-12-11 pg38 (S7b)")
+      -- (#90 S7b, pg38) the stamp of `claim` (`confPtrOk`'s conjunct, ledger "2026-12-11 pg38 (S7b)")
       ihave Hstamp := Hst $$ %(Hle rfl)
       (try wp_auto)
       wp_apply (srvClaimMine_wp_load s E.γcl) $$ [] as %m -
@@ -117,14 +117,19 @@ theorem EtcdServer.confirmLeaseClaim.wp_proof
       -- `wp_auto` allocates the confirmation (`«$a0_ptr»`)
       wp_auto_lc 2
       ipersist «$a0»
-      ihave Hnew : confPtrOk (GF := GF) «$a0_ptr» $$ [Htok]
-      · iunfold confPtrOk; iright; iexists _, γt; iframe «$a0» Htok; iexact Hrecv
+      ihave Hnew : confPtrOk (GF := GF) γr.kv «$a0_ptr» $$ [Htok Hstamp]
+      · iunfold confPtrOk; iright; iexists _, γt; iframe «$a0» Htok Hrecv
+        -- (#90 S7b, pg40) the confirmation carries the stamp of its claim
+        iintro %hrev %_
+        ihave ⟨%τc, #Hs⟩ := Hstamp $$ %hrev
+        iexists τc
+        iexact Hs
       (try wp_auto)
-      wp_apply (srvLeaseConf_wp_swap s «$a0_ptr») $$ [Hlc1 Hlc2 Hnew] as %old Hold
+      wp_apply (srvLeaseConf_wp_swap γr.kv s «$a0_ptr») $$ [Hlc1 Hlc2 Hnew] as %old Hold
       · iframe #; iframe Hlc1 Hlc2 Hnew
       (try wp_auto)
       iunfold confPtrOk at Hold
-      icases Hold with (%Hnil | ⟨%oc, %γo, #Ho, #Hor, Hot⟩)
+      icases Hold with (%Hnil | ⟨%oc, %γo, #Ho, #Hor, Hot, -⟩)
       · subst Hnil
         (try wp_auto)
         iapply HΦ

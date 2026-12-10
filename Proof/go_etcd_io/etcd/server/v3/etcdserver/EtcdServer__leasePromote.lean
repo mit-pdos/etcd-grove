@@ -132,7 +132,7 @@ theorem EtcdServer.leasePromote.wp_proof
   (try wp_auto)
   wp_apply sync.Mutex.wp_Unlock _ iprop(True) $$ [$Hsync $Hmu $Hlk]
   (try wp_auto)
-  wp_apply hK s
+  wp_apply hK s γk
   · iframe #
   (try wp_auto)
   iapply HΦ

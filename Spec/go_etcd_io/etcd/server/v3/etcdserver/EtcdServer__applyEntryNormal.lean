@@ -91,7 +91,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
       (if v3 then iprop(
         isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗
         entryRegd ρ.wait ρ.ids m ot ∗ entryAt e m ∗ applyThread γ st ∗ applyBackend γ ci b ∗
-        srvLgReader s ∗ srvGoResLp s E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗ srvWT E ∗
+        srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗ srvWT E ∗
         srvFS s ∗ srvAppliedOwn γr v ∗
         appliedLogAt γr v x.log ∗ committedAtLeast γr m.index ∗
         kvAppliedM γr.raft γr.kv A x sa ∗ srvRestM E γr A ∗
@@ -106,7 +106,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
         srvTokRights E (ciEff γ st.k))
       else iprop(
         isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThread γ st ∗
-        applyBackend γ ci b ∗ srvLgReader s ∗ srvGoResLp s E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗
+        applyBackend γ ci b ∗ srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗
         srvWT E ∗ srvFS s ∗
         committedAtLeast γr m.index ∗ srvRestRpM E γr A₀ r ∗ srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝ ∗
         ⌜st.pending = false ∧ entryOkM E.lm x m ∧ m.typ = W32 0 ∧
@@ -115,7 +115,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
           ∀ k, k ∈ γr.raft.raft.cfg → (r.mem !! k).isSome = true⌝)) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyEntryNormal"))
       (Val #e)) (Val #v3))
-  {{ RET #(); applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ srvLgReader s ∗ srvGoResLp s E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvFS s ∗
+  {{ RET #(); applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvFS s ∗
       (if v3 then iprop(
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (sa' : auth.AuthState),
           srvApplyKVM s E ρ.wait γ ρ.lw x' sa' ∗ ⌜entryStep (srvClaimM γr A) m true x x' out⌝ ∗

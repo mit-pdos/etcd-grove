@@ -324,11 +324,14 @@ theorem EtcdServer.start.wp_proof
   imod Hmask with _
   imodintro
   imod (inv_alloc srvLeasePrimaryN ⊤ iprop(∃ pc : Loc,
-      sync.atomic.ownPointer (T' := leaseConfirmation) (srvLeaseConfAddr s) (DFrac.own 1) pc ∗ confPtrOk pc))
+      sync.atomic.ownPointer (T' := leaseConfirmation) (srvLeaseConfAddr s) (DFrac.own 1) pc ∗ confPtrOk γr.kv pc))
     $$ [Hconf Htok] with #Hcinv
   · inext; iexists «$a0_ptr»; iframe Hconf
-    iunfold confPtrOk; iright; iexists _, γt; iframe Hp Htok; iexact Hrecv
-  ihave #Hlcf : srvLeaseConfInv (GF := GF) s $$ []
+    iunfold confPtrOk; iright; iexists _, γt; iframe Hp Htok Hrecv
+    -- (#90 S7b, pg40) the start's confirmation is of claim `0`: no stamp to carry
+    iintro %_ %hc
+    exact absurd rfl hc
+  ihave #Hlcf : srvLeaseConfInv (GF := GF) γr.kv s $$ []
   · iunfold srvLeaseConfInv
     iframe Hcinv
     iexists kc, γk

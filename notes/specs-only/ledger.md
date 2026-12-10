@@ -35407,5 +35407,11 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `kickLeasePrimary.spec` and `leasePromote.spec` instead (both texts change, ruling 1's `kickLeasePrimary` binder
   dropped). (A) recommended (smaller, the binder is already there).
 - **Status:** stopped (pg39) before any Lean edit of step 4 (the threading, the guarded conjunct, `confirmLeaseClaim`
-  storing `Hstamp`).
-- **Decision:** pending (coordinator-E).
+  storing `Hstamp`); applied in pg40.
+- **Decision:** coordinator-E, #84 7602306279: both OK: (A) `leasePromote.spec`'s premise `srvLeaseConfInv γk s` at its
+  existing binder (the `γk` of `lessorOk`), parameter-only, no premise; and `confPtrOk`'s conjunct is
+  `⌜γk.lm = .revocable⌝ -∗ ⌜c.claim' ≠ 0⌝ → ∃ τc, stampOkK γk c.claim' τc` (pg39's reading of pg38's ruling confirmed),
+  `confirmLeaseClaim` storing its `Hstamp`, `start` establishing it at claim `0` (vacuous). Ruling 1's six specs:
+  `kickLeasePrimary.spec` (binder `γk`), `applyAll.spec(Batch)` (`srvLeaseConfInv ρ.kv s`: the ruling's "`C.ρ.kv`" is
+  pg37's name for it, which was `run`'s local `applyAll` lemma over `C : ApplyCtx`; that lemma takes `C.ρ.kv`),
+  `apply.specAt`/`applyEntries.specBatchAt`/`applyEntryNormal.spec` (`srvGoResLp s ρ.kv E`), `leasePromote.spec`.

@@ -269,8 +269,8 @@ theorem srvClaimMine_wp_load (s : Loc) (γcl : GName) :
 
 /-- **`Load` of `leaseConf`**: nil, or a read-only confirmation whose `done` is a close-once channel
 (its token stays in the invariant). -/
-theorem srvLeaseConf_wp_load (s : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseConfInv (GF := GF) s }}
+theorem srvLeaseConf_wp_load (γk : KVNames) (s : Loc) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseConfInv (GF := GF) γk s }}
       (App (Val ((srvLeaseConfAddr s) @!! go.GoType.PointerType
           (_root_.Perennial.sync.atomic.Pointer.ty leaseConfirmation.ty) @!! go!"Load")) (Val #()))
     {{ (pc : Loc), RET #pc; ⌜pc = null⌝ ∨ ∃ (c : leaseConfirmation) (γt : GName),
@@ -292,7 +292,7 @@ theorem srvLeaseConf_wp_load (s : Loc) :
   iframe Hp
   iintro Hp
   iunfold confPtrOk at Hpo
-  icases Hpo with (%Hnil | ⟨%c, %γt, #Hc, #Hr, Ht⟩)
+  icases Hpo with (%Hnil | ⟨%c, %γt, #Hc, #Hr, Ht, Hst⟩)
   · imod Hmask with -
     imod Hclose $$ [Hp] with -
     · inext; iexists pc; iframe Hp; iunfold confPtrOk; ileft; ipureintro; exact Hnil
@@ -300,19 +300,19 @@ theorem srvLeaseConf_wp_load (s : Loc) :
     iapply HΦ
     ileft; ipureintro; exact Hnil
   · imod Hmask with -
-    imod Hclose $$ [Hp Ht] with -
-    · inext; iexists pc; iframe Hp; iunfold confPtrOk; iright; iexists c, γt; iframe Hc Hr Ht
+    imod Hclose $$ [Hp Ht Hst] with -
+    · inext; iexists pc; iframe Hp; iunfold confPtrOk; iright; iexists c, γt; iframe Hc Hr Ht Hst
     imodintro
     iapply HΦ
     iright; iexists c, γt; iframe Hc Hr
 
 /-- **`Swap` of `leaseConf`** to a fresh confirmation with its close token: the old one, nil or with
 its close token (which the caller spends on `close(old.done)`). -/
-theorem srvLeaseConf_wp_swap (s : Loc) (p : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseConfInv (GF := GF) s ∗ £ 1 ∗ £ 1 ∗ confPtrOk p }}
+theorem srvLeaseConf_wp_swap (γk : KVNames) (s : Loc) (p : Loc) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseConfInv (GF := GF) γk s ∗ £ 1 ∗ £ 1 ∗ confPtrOk γk p }}
       (App (Val ((srvLeaseConfAddr s) @!! go.GoType.PointerType
           (_root_.Perennial.sync.atomic.Pointer.ty leaseConfirmation.ty) @!! go!"Swap")) (Val #p))
-    {{ (pc : Loc), RET #pc; confPtrOk pc }} := by
+    {{ (pc : Loc), RET #pc; confPtrOk γk pc }} := by
   iintro %Φ ⟨#Hpkg, #Hcf, Hlc, Hlc2, Hp⟩ HΦ
   ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit

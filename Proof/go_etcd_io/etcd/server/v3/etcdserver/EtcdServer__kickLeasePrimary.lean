@@ -29,10 +29,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem EtcdServer.kickLeasePrimary.wp_proof :
     EtcdServer.kickLeasePrimary.spec (GF := GF) (hG := hG) := by
-  intro s
+  intro s γk
   wp_start as #Hcf
   iunfold srvLeaseConfInv at Hcf
-  icases Hcf with ⟨-, %kc, %γk, #Hkc, #Hch, #Hkinv⟩
+  icases Hcf with ⟨-, %kc, %γch, #Hkc, #Hch, #Hkinv⟩
   (try wp_auto)
   wp_if_destruct
   · (try wp_auto)
@@ -44,7 +44,7 @@ theorem EtcdServer.kickLeasePrimary.wp_proof :
   · iapply BigAndL.bigAndL_cons.2
     isplit
     · simp only [chan.nonblockingClausePre]
-      iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, kc, γk, ()
+      iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, kc, γch, ()
       isplitr
       · ipureintro; exact ⟨rfl, rfl⟩
       isplitr

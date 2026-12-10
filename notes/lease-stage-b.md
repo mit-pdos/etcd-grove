@@ -3420,3 +3420,28 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   importing `LeaseTimeInv`; the ripple listed in pg38; `leasePromote.spec`), the guarded conjunct, `confirmLeaseClaim`
   storing `Hstamp`, `start` at `c.claim' = 0`; the cone (~3056 modules, `tmp/pg38/full.sh LOG REV`).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry` in the tree.
+
+## pg40 (2026-12-11, promise ghost session 40: S7b done: the confirmation's stamp stored, ruling 1's threading, green)
+
+- **Rulings** (coordinator-E, #84 7602306279, recorded in pg39's ledger decision line): both OK: `leasePromote.spec`'s
+  `srvLeaseConfInv γk s` at its existing binder; `confPtrOk`'s conjunct `⌜γk.lm = .revocable⌝ -∗ ⌜c.claim' ≠ 0⌝ → ∃ τc,
+  stampOkK γk c.claim' τc`.
+- **Applied:** `InvLeasePrimary.lean` imports `LeaseTimeInv`; `confPtrOk γk p` with the conjunct, `srvLeaseConfInv γk s`
+  (its channel names renamed `γch`; the section takes `raftAsm`). The six specs, parameter-only, no premise:
+  `kickLeasePrimary.spec` (binder `γk`), `applyAll.specBatch` (`srvLeaseConfInv ρ.kv s`: the ruling's "`C.ρ.kv`" is
+  `run`'s local `run_job_body` lemma over `C : ApplyCtx`, which takes `srvLeaseConfInv C.ρ.kv C.s`), `apply.specAt`,
+  `applyEntries.specBatchAt`, `applyEntryNormal.spec` (`srvGoResLp s ρ.kv E`), `leasePromote.spec` (`γk`). Defs:
+  `srvGoResLp s γk E` (`InvGoAttach`), `srvReadFieldsAt(M)` and `srvRunFieldsAt` at `γr.kv`, `srvLeaseFacts` at its
+  `γk`, `ModeSpecs`, `LrLend` (the core at the lessor's `γk`, the wrappers at `ρ.kv`). Proofs: `LeasePrimaryOps`'
+  `srvLeaseConf_wp_load/swap γk` (the stamp kept in the invariant), `confirmLeaseClaim` stores its `Hstamp` in the new
+  confirmation, `start` establishes the conjunct at claim `0` (vacuous) at `γr.kv`, `run` converts `γr.kv` to `ρ.kv`
+  by `ρ.rd = γr` (`isServerM`'s `Hrd`), `kickLeasePrimary`, `leasePromote` (`hK s γk`), `waitLeaseAckWindow`.
+- **Built:** green (VM, the leaves of `etc/importers.py --git e135ca58f5 --leaves`, 100, 37007 jobs, with the
+  temporary `sorry` at `lessor__Promote.lean:895`, off in the tree; `tmp/pg40/f1.log`; narrow first:
+  `tmp/pg40/b1.log`). `etc/tier-check.py --check`: ok.
+- **Left (S7c, `notes/lease-promise-ghost-s78.md` §5):** `Promote.spec`'s `reachedBy X`/`epochRec` (the lessor proof:
+  the first reading, `promote_finish0` at `(X,0,d)`), `lessorOk`, `kvInv_claimSpendRec`, `leasePromote.spec`'s
+  record; ledger entries for `Promote.spec` and `leasePromote.spec` first (with the temporary `sorry` at
+  `lessor__Promote.lean:895`, as pg21-24). S8 adds `lease.xAnchorAt` to `confPtrOk`'s conjunct and
+  `leaseFreshRead.spec`'s post (pg37's ruling 3).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry` in the tree.

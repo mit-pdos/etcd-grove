@@ -175,7 +175,7 @@ theorem EtcdServer.waitLeaseAckWindow.wp_proof [ExtSemantics clockExt] [ClockSem
   -- `if s.leaseClaimMine.Load() != claim`: `ErrNotPrimary` (not this member's claim any more)
   wp_if_destruct
   all_goals first | (ack_ret; done) | skip
-  wp_apply (srvLeaseConf_wp_load s) $$ [] as %pc Hpc
+  wp_apply (srvLeaseConf_wp_load γr.kv s) $$ [] as %pc Hpc
   · iframe #
   (try wp_auto)
   icases Hpc with (%Hnil | ⟨%cf, %γo, #Hcfp, #Hor⟩)

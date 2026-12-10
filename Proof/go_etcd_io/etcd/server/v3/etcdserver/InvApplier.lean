@@ -913,7 +913,7 @@ def srvBemuReaderAt (s : Loc) (γbe γlv : GName) : IProp GF :=
 N3 m5a the server's fields hold it at the deployment's `ρ.kv.au`, which the environment does not name), the member
 id and the leader-check fields: what `ApplyLeasePrimary` reads beside the backend. -/
 def srvLeaseFacts (s : Loc) (γk : KVNames) (γcl : GName) (lg : Bool) : IProp GF :=
-  iprop(∃ (l : GoInterface) (id : w64) (on : Bool), srvLeaseClaimInv s γcl ∗ srvLeaseConfInv s ∗
+  iprop(∃ (l : GoInterface) (id : w64) (on : Bool), srvLeaseClaimInv s γcl ∗ srvLeaseConfInv γk s ∗
     srvLessorAddr s ↦□ l ∗ lessorOk γk lg on l ∗ srvMemberIDAddr s ↦□ id ∗ srvLeadInv s)
 
 instance srvLeaseFacts_persistent (s : Loc) (γk : KVNames) (γcl : GName) (lg : Bool) :

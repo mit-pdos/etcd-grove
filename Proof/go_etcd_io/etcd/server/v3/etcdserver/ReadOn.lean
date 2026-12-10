@@ -85,7 +85,7 @@ def srvReadFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     -- (srvloops2, 2026-11-21) what the leadership check reads (`ensureLeadership`)
     srvLeadCheckOk s ∗
     -- (lease timing S5 stage B, 2026-12-06) the lease-primary fields (`InvLeasePrimary.lean`)
-    srvLeaseClaimInv s E.γcl ∗ srvLeaseConfInv s ∗
+    srvLeaseClaimInv s E.γcl ∗ srvLeaseConfInv γr.kv s ∗
     -- (no-mode N3 m5a, 2026-12-06) the view's key: the deployment's auth setting; and the store
     -- runs (every built server is at `.on γa`, never `.any`)
     ⌜γr.kv.au = on ∧ ∃ γa : auth.AuthNames, E.authMode = .on γa⌝)
@@ -106,7 +106,7 @@ instance isServerReadM_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γr
 /-- **The lease-primary fields, from the reader's view** (lease timing S5 stage B: `srvReadFieldsAtM`'s
 last two conjuncts). -/
 theorem isServerReadM_leasePrimary (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) on s E γr ⊢ srvLeaseClaimInv s E.γcl ∗ srvLeaseConfInv s := by
+    isServerReadM (GF := GF) on s E γr ⊢ srvLeaseClaimInv s E.γcl ∗ srvLeaseConfInv γr.kv s := by
   iintro #H
   iunfold isServerReadM at H
   icases H with ⟨%v, #Hv⟩

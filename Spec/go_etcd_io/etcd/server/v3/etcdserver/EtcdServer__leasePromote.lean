@@ -46,7 +46,7 @@ evidence (`srvLPEv`) and, in a revocable deployment, the member's spender row be
 abbrev EtcdServer.leasePromote.spec : Prop :=
   ∀ (s : Loc) (γk : KVNames) (γcl : GName) (lg on : Bool) (l : GoInterface) (index : w64) (γl : GName) (ε : Nat)
     (q : Qp) (L : List w64) (mid : w64) (γa : GName) (f : Nat),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl ∗ srvLeaseConfInv s ∗ srvLessorAddr s ↦□ l ∗ lessorOk γk lg on l ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl ∗ srvLeaseConfInv γk s ∗ srvLessorAddr s ↦□ l ∗ lessorOk γk lg on l ∗
       threadTok ∗ lessorEpoch γk l γl ε ∗ ⌜ε < uint.nat index⌝ ∗ lease.lessorRdPool γl ∗
       -- (S5 step 5b, ledger 2026-12-10 pg16) a share of the lessor owner's live set, lent to `Promote`
       lease.leaseLiveList γl q L ∗
