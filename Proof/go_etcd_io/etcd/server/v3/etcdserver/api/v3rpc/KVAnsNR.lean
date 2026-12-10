@@ -585,6 +585,47 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
       iframe Hcred HeR
 
 
+
+/-- **The server's contract at `srvKVAnsNR`** at an auth-off member with its TLS fallback off:
+`raftKV_of_serverM`'s, with `Range` and `Txn` from `kvRangeOk_of_serverNR`/`kvTxnOk_of_serverNR`
+(the other conjuncts' rows are `srvKVAnsM`'s). -/
+theorem raftKV_of_serverNR [_root_.Perennial.context.Assumptions]
+    (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
+    (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG := hG))
+    (hRange : EtcdServer.Range.spec (GF := GF) (hG := hG))
+    (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
+    (hKV : EtcdServer.KV.spec (GF := GF) (hG := hG))
+    (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
+    (hP : mvcc.api.persistent.law (GF := GF) (hG := hG))
+    (hR : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG))
+    (hCl : EtcdServer.Cluster.spec (GF := GF) (hG := hG))
+    (hID : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
+    (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
+    (hTerm : EtcdServer.Term.spec (GF := GF) (hG := hG))
+    (hLead : EtcdServer.Leader.spec (GF := GF) (hG := hG))
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64) (F : mvcc.Log)
+    (d : KVDep GF) (n : Nat) (tok : Option GoString) (hau : ρ.kv.au = false) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜E.authMode ≠ .any⌝ ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
+        (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
+      raftKV s (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok) := by
+  iintro ⟨#Hpkg, %Hany, #Hsrv, #Hsrd, #Hlb, #Hcca⟩
+  ihave #HM : raftKV s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok) $$ []
+  · iapply raftKV_of_serverM hPut hDel hRange hTxn hKV hsh hP hR hCl hID hMID hTerm hLead
+      s E ρ γr wl c F d n tok
+    iframe #; ipureintro; exact Hany
+  iunfold raftKV at HM ⊢
+  icases HM with ⟨-, #HPut, #HDel, -, #HGet⟩
+  isplitr
+  · iapply kvRangeOk_of_serverNR hRange s E ρ γr wl c F d n tok hau; iframe #; ipureintro; exact Hany
+  isplitr
+  · first | iexact HPut | (simp only [srvKVAnsNR]; iexact HPut)
+  isplitr
+  · first | iexact HDel | (simp only [srvKVAnsNR]; iexact HDel)
+  isplitr
+  · iapply kvTxnOk_of_serverNR hTxn s E ρ γr wl c F d n tok hau; iframe #; ipureintro; exact Hany
+  first | iexact HGet | (simp only [srvKVAnsNR]; iexact HGet)
+
 end proofs
 
 end v3rpc
