@@ -46,6 +46,13 @@ One entry per defect, newest first, in this format:
   disjunct) stays a named open case, `dataBootF_snapLeft` (`sorry`, SCAFFOLD row), until snap-lend R2 (`dataDirs`' made-but-
   uncarved flag; ruled (ii) in 7576014048) lands. It is a spec/proof gap, not an etcd bug (#92 7575986650: `TouchDirAll`
   accepts the existing directory, the Go test boots from it).
+- **Amendment (2026-12-10, gap 4, proving-2 #92 7577419314).** Gap 4: (ii)/R2 withdrawn, `dataCodeF`'s spine arm (C, definition
+  only); second gap open, a Go question. R2's "reassemble code's whole permission from `dataSnapCall` and the raw share" is
+  infeasible (#92 7577386498: the shares are existential). The second gap's Go question was answered the same day: nothing but `.touch`/`db`
+  reaches `member/snap` before the first `Save`, and the next boot handles the hypothetical leftovers
+  (`nonissues/etcd-snapdir-prebirth-leftovers.md`, two passing tests at `94728676f`), so it is a proof gap of the carved raw form.
+  Not yet applied: the `.first` body cannot hold arm 3 (its `.only [member]`/`.only [snap]` claims are discarded into the durable
+  spine, so no `DirCl` row; #92, this lead's follow-up).
 
 ## 2026-12-09: hNS H7 snap-lend hTM: `mkNew` (`os.Mkdir.specS`/`specSnc`, `os.MkdirAll`'s step) also gives the new directory's crash value, absent (`∀ K, K x → ∀ b, hJ.valAfter J K b = none`)
 
