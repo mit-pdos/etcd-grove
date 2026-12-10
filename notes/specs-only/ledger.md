@@ -31589,6 +31589,12 @@ pass at fork `ffcd2bf`).
     `/shared/tmp/ps2/s0/4b-round12.md` R12-1. (R12-2, same ack: `lensA_storeR` takes the original files'
     `walCommitLe`/`walCommitMono`/`walIdxLe` of `o.Hs` as a pure hypothesis, discharged in A6 from the store's
     closed arm, `walRepR` → `walClosedK`'s `walFilesFactsC`.)
+  - (run 14, P13-1, coordinator-E #84 7602561451) `bootRestartG.lensA.hkit` gains the pure premises
+    `cfg.UnsafeNoFsync' = false → a.dir = cfg.DedicatedWALDir' →` (after its present ones): the kit's `reopenK` is a WP
+    of `openWALFromSnapshot(cfg, sn)` at `hkit`'s `cfg` (Go reopens `cfg.WALDir()`, `bootstrap.go:812-817`), and the
+    store's instance proves it with `openWALFromSnapshot.wp_filesLentGcs`/`walStoreR_reopenStep`, which need both of
+    that `cfg`. A1 has them for the `cfg` it calls `hCU` with. Internal lens shape only. Evidence:
+    `/shared/tmp/ps2/s0/4b-round13.md` R13-1.
 - **Evidence:** `/shared/tmp/ps2/s0/4b-steps56.md` §3; open points R6-1/R6-2/R6-3 in `/shared/tmp/ps2/s0/4b-round6.md`.
 - **Decision:** steps 5-6 design approved, coordinator-E #84 7599535008 (item 2); internal additions, ledgered as made.
 

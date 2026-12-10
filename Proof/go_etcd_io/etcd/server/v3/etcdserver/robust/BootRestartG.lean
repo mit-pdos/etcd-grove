@@ -268,6 +268,8 @@ structure bootRestartG.lensA {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Names
     (ci ciTerm rt : w64) (qp : Qp),
     bw.w' = w → uint.nat σ.hs.Commit' < uint.nat ci → ciTerm ≠ W64 0 →
     snapPairOf (so.map SnapC.model) = basePair σ → ents.map walEntUnwrap = σ.ents →
+    -- P13-1 (coordinator-E #84 7602561451): the kit's reopen is at this `cfg` (Go reopens `cfg.WALDir()`)
+    cfg.UnsafeNoFsync' = false → a.dir = cfg.DedicatedWALDir' →
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; letI := inj
     PostWg w γs ∗ Kr ∗ KrB be ∗ □ CIf (ci, ciTerm) ∗ ViewR (some (ci, rt)) ∗ £ 2 ∗ zapLoggerOk cfg.Logger' ∗
       snapOptCC bw.snapshot' sdq so ∗ bw.ents' ↦*□ esL ∗ WalFs.walEntsIn walSrvP esL ents ∗
