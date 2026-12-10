@@ -614,8 +614,10 @@ theorem dataFirstAcc (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (E :
 
 /-- **The `.first` body's row, lent with its closing**: the claims of `jd` and `member`, the row state's half and the
 rows reading `ms` (`dataDbFirst`, `dataSnapsB`), with the crash facts; closed at any new claims and `ms` keeping them. -/
-theorem dataFirst_open (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
-    dataBodyAt c cl g d .first ⊢ ∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data),
+theorem dataFirst_open (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
+    (x : Ino × DirCl × DataSub × backend.Data) :
+    dataBodyAt c cl g d .first ⊢ ghostVar g.γdr (1 : Qp).half x -∗
+      ghostVar g.γdr (1 : Qp).half x ∗ ∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data),
       ⌜dataGoneTie jd cd ms n d ∧ dataLeftHA jd cd ms n blank ∧ dataMsTie jd cd ms ∧ (c.dd, jd) ∈ c.R ∧
         cleanAbsPath c.dd ∧ c.dd.length < 4096⌝ ∗
       cd.own jd (1 : Qp).half ∗ dataSubRowA false (1 : Qp).half (1 : Qp).half ms ∗
@@ -628,7 +630,12 @@ theorem dataFirst_open (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
         dataDbFirst c g blank ms' n Dd -∗ dataSnapsB c g (DataSub.snapMade ms') d -∗
         dataBodyAt c cl g d .first) := by
   simp only [dataBodyAt]
-  iintro ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hlife, Hfl, Hdirs, Hdbf, Hsnaps, Hpd⟩
+  iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hlife, Hfl, Hdirs, Hdbf, Hsnaps, Hpd⟩ | HL) Hx
+  rotate_left
+  · iexfalso; iapply dataFirstLeft_rowC c cl g d x
+    isplitl [HL]; · iexact HL
+    iexact Hx
+  iframe Hx
   obtain ⟨hft, hgone, hsn⟩ := htie
   iunfold dataDirs at Hdirs
   icases Hdirs with ⟨%hdirs, Hcd, Hsr, Hcn, Hdr, %hmt⟩
@@ -639,6 +646,7 @@ theorem dataFirst_open (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
   iframe Hcd Hsr Hdr Hdbf Hsnaps
   iintro %cd' %ms' %hp Hcd Hsr Hdr Hdbf Hsnaps
   obtain ⟨hg', hL', hmt'⟩ := hp
+  ileft
   iexists blank, jd, cd', ms', n, Dd, b
   isplitr
   · ipureintro; exact ⟨hft, hg', hsn⟩
@@ -736,8 +744,8 @@ theorem dataPrepM (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (Jv iv 
   iintro #Hs Hnc Hvw Hdr Hcd
   ihave #Hsi := isDataStore_sharedInv c cl g γt $$ Hs
   imod dataFirstAcc c cl g γt ⊤ CoPset.subseteq_top Jv iv $$ Hs Hnc Hvw with ⟨Hnc, Hvw, %d, Hb, Hcl⟩
-  icases dataFirst_open c cl g d $$ Hb with
-    ⟨%blank, %jdb, %cdb, %msb, %n, %Ddb, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
+  icases dataFirst_open c cl g d _ $$ Hb Hdr with
+    ⟨Hdr, %blank, %jdb, %cdb, %msb, %n, %Ddb, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %hxe
   simp only [Prod.mk.injEq] at hxe
   obtain ⟨e1, e2, e3, e4⟩ := hxe
@@ -818,8 +826,8 @@ theorem dataProbeLend (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd
   unfold Fs.osAUncPre
   iintro Hnc
   imod dataFirstAcc c cl g γt Fs.osAuMask dataN_sub_osAuMaskT Jv iv $$ Hs Hnc Hvw with ⟨Hnc, Hvw, %d, Hb, Hcl⟩
-  icases dataFirst_open c cl g d $$ Hb with
-    ⟨%blank, %jdb, %cdb, %msb, %n, %Ddb, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
+  icases dataFirst_open c cl g d _ $$ Hb Hdr with
+    ⟨Hdr, %blank, %jdb, %cdb, %msb, %n, %Ddb, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %hxe
   simp only [Prod.mk.injEq] at hxe
   obtain ⟨e1, e2, e3, e4⟩ := hxe
@@ -899,8 +907,8 @@ theorem dataMkLendM (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd :
     unfold Fs.osAUncPre
     iintro Hnc
     imod dataFirstAcc c cl g γt Fs.osAuMask dataN_sub_osAuMaskT Jv iv $$ Hs Hnc Hvw with ⟨Hnc, Hvw, %d, Hb, Hcl⟩
-    icases dataFirst_open c cl g d $$ Hb with
-      ⟨%blank, %jdb, %cdb, %msb, %n, %Ddb, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
+    icases dataFirst_open c cl g d _ $$ Hb Hdr with
+      ⟨Hdr, %blank, %jdb, %cdb, %msb, %n, %Ddb, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
     icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %hxe
     simp only [Prod.mk.injEq] at hxe
     obtain ⟨e1, e2, e3, e4⟩ := hxe
@@ -1007,8 +1015,8 @@ theorem dataAgreeM (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (Jv iv
       ⌜∀ h1 h2, cd = DirCl.split go!"member" h1 h2 → h1 = hm⌝ := by
   iintro #Hs Hnc Hvw Hdr Hm
   imod dataFirstAcc c cl g γt ⊤ CoPset.subseteq_top Jv iv $$ Hs Hnc Hvw with ⟨Hnc, Hvw, %d, Hb, Hcl⟩
-  icases dataFirst_open c cl g d $$ Hb with
-    ⟨%blank, %jdb, %cdb, %msb, %n, %Ddb, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
+  icases dataFirst_open c cl g d _ $$ Hb Hdr with
+    ⟨Hdr, %blank, %jdb, %cdb, %msb, %n, %Ddb, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %hxe
   simp only [Prod.mk.injEq] at hxe
   obtain ⟨e1, e2, e3, e4⟩ := hxe

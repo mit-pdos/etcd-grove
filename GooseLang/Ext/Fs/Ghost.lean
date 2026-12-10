@@ -645,6 +645,11 @@ structure OsGS (GF : BundledGFunctors) where
   resources that it is the initial state's (`osLocalStart`), and a crash's that it is the previous
   generation's (`osLocalCrashStart`). `fsEnv k` in a generation's terms (`World.lean`). -/
   env : GoString → GoString
+  /-- The tree's roots (`FsState.roots`, which no step changes and a crash keeps), as the generation started
+  with them (`os_local_init`): the shared invariant and its start resources say they are theirs
+  (`osSwitchKitG`, `osSharedInv`), so that a timeless, persistent fact names them (`osRoots`,
+  `TreeSharedRes.lean`; #92 A4, 2026-12-10). Ghost only: the semantics (`Impl.lean`) does not see it. -/
+  roots : Roots
 
 /-! ### The ghost maps of a ghost state `hL`, with the `AllG` of `hL` -/
 
@@ -1293,7 +1298,8 @@ root's whole call permission, the log's lower bound, and a whole claim on all na
 directory. -/
 def osSwitchKitG (hL : OsGS GF) (R : Roots) (V : Hist) : IProp GF :=
   iprop(gElem hL hL.γs () (DFrac.own 1) (R, V) ∗
-    gAuth hL hL.γn (claimsInit V (dirsOf V)) ∗ ⌜RootsOk R ∧ NamesCoh V (claimsInit V (dirsOf V))⌝ ∗
+    gAuth hL hL.γn (claimsInit V (dirsOf V)) ∗
+    ⌜(RootsOk R ∧ hL.roots = R) ∧ NamesCoh V (claimsInit V (dirsOf V))⌝ ∗
     (letI := hL.osAllG; monoNatAuthOwn hL.γlen 1 V.2.length) ∗ gAuth hL hL.γlog (logMap V.2) ∗
     gElem hL hL.γperm ([] : GoString) (DFrac.own 1) () ∗
     ([∗map] r ↦ u ∈ GMap.delete [] (permMap R), gElem hL hL.γperm r (DFrac.own 1) u) ∗
@@ -1610,13 +1616,13 @@ theorem os_local_init {GF : BundledGFunctors} (hPre : OsGpreS GF) (st : OsState)
   imod ghost_map_alloc (GF := GF) (∅ : GMap (LockKind × Ino) w64) with ⟨%γlk, Halk, -⟩
   let V : Hist := (st.fs.treeDur, [])
   ihave Han : gAuth (⟨hPre.osPreAllG, γb, γm, γf, γt, γv, γcm, γs, γdfS, γcS, γperm, γn, γlen,
-    γlog, γg, γo, γlk, st.env⟩ : OsGS GF) γn (∅ : GMap (Ino × NameSet) NamesH) $$ [Han]
+    γlog, γg, γo, γlk, st.env, st.fs.roots⟩ : OsGS GF) γn (∅ : GMap (Ino × NameSet) NamesH) $$ [Han]
   · unfold gAuth; iexact Han
   imod claims_alloc (⟨hPre.osPreAllG, γb, γm, γf, γt, γv, γcm, γs, γdfS, γcS, γperm, γn, γlen,
-    γlog, γg, γo, γlk, st.env⟩ : OsGS GF) V (dirsOf V) (GMap.toList_keys_nodup _) $$ Han with ⟨Han, Hcl⟩
+    γlog, γg, γo, γlk, st.env, st.fs.roots⟩ : OsGS GF) V (dirsOf V) (GMap.toList_keys_nodup _) $$ Han with ⟨Han, Hcl⟩
   imodintro
   iexists (⟨hPre.osPreAllG, γb, γm, γf, γt, γv, γcm, γs, γdfS, γcS, γperm, γn, γlen,
-    γlog, γg, γo, γlk, st.env⟩ : OsGS GF)
+    γlog, γg, γo, γlk, st.env, st.fs.roots⟩ : OsGS GF)
   isplitl []
   · ipureintro; rfl
   isplitl [Hab Ham Haf Hat Hv1 Hcm Has Hadfs Hacs Hag Hao Halk]
@@ -1670,7 +1676,7 @@ theorem os_local_init {GF : BundledGFunctors} (hPre : OsGpreS GF) (st : OsState)
       (permMap_lookup st.fs.roots [] (.inl rfl))).1 $$ Hperm with ⟨Hp0, Hperm⟩
     iframe Hp0 Hperm
     isplitr
-    · ipureintro; exact ⟨htw.roots, namesCoh_init V (fun x e he => by simp [V] at he)⟩
+    · ipureintro; exact ⟨⟨htw.roots, rfl⟩, namesCoh_init V (fun x e he => by simp [V] at he)⟩
     dsimp only
     rw [logMap_nil]
     iexact Halog
