@@ -52,6 +52,50 @@ theorem snapHeld_intro (p : GoString) (D : backend.Data) (R' : IProp GF) :
     backend.fileAtDurS p D ∗ R' ⊢ snapHeld p D R' := by
   unfold snapHeld; exact .rfl
 
+/-- **`snapHeld` at code's fraction `c1` of the file's name claim, with what the taker lends of the file** (sealed, as
+`snapHeld`; M′, #92 H7-restcrash 2026-12-09, design (B) approved by the coordinator via the H7 lead, ledger "M′"):
+the claim on the name `p` at `c1` (`backend.nameAtFQH`, its directory `js`, name `b`, history `h` and inode `i`
+named; (a‴), #92 H7-lend 2026-12-09: the directory `js` a parameter, so that a taker keeping a share of the claim knows
+its directory, and `OpenSnapshotBackend` can tell the taker's update that it is the backend's directory), the name's crash promise (`backend.nameCrash … durNamed i`: saved, durable) and `F i`, what the taker lends of
+the file (the plain take: the settled durable file, `snapHeldQ_one`; the robust revival's lend: nothing, the data
+store keeping the file and the rest of the claim, so that a crash before the rename is durable finds the snapshot's
+file in the store's record), with the taker's `R'`. `OpenSnapshotBackend`'s proof is its only opener. -/
+@[no_expose] def snapHeldQ (p : GoString) (c1 : Qp) (js : Fs.Ino) (F : Fs.Ino → IProp GF) (R' : IProp GF) : IProp GF :=
+  iprop(backend.onFs iprop(∃ (b : GoString) (h : Fs.NamesH) (i : Fs.Ino),
+      backend.nameAtFQH p c1 js b h i ∗ backend.nameCrash h js b (backend.durNamed i) ∗ F i) ∗ R')
+
+/-- The fractional token from its parts (the robust revival's lend). Harmless to clients: it only seals. -/
+theorem snapHeldQ_intro (p : GoString) (c1 : Qp) (js : Fs.Ino) (F : Fs.Ino → IProp GF) (R' : IProp GF) :
+    backend.onFs iprop(∃ (b : GoString) (h : Fs.NamesH) (i : Fs.Ino),
+      backend.nameAtFQH p c1 js b h i ∗ backend.nameCrash h js b (backend.durNamed i) ∗ F i) ∗ R' ⊢
+      snapHeldQ p c1 js F R' := by
+  unfold snapHeldQ; exact .rfl
+
+/-- **The whole token is `snapHeld`** (M′): at the whole claim and the settled durable file, `snapHeldQ` (at some directory
+`js`) is the plain take's token (`OpenSnapshotBackend.spec_plain`'s callers, and every caller of the bootstrap specs at
+the plain point). -/
+theorem snapHeldQ_one (p : GoString) (D : backend.Data) (R' : IProp GF) :
+    (∃ js : Fs.Ino, snapHeldQ p 1 js (fun i => backend.onFs (bbolt.fileHoldsMDurS i D)) R') ⊣⊢ snapHeld p D R' := by
+  unfold snapHeldQ snapHeld backend.fileAtDurS
+  rcases hfs : backend.theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [backend.onFs_none hfs]
+    constructor
+    · iintro ⟨%js, H⟩; iexact H
+    · iintro ⟨H, -⟩; iexfalso; iexact H
+  · letI := S; letI := ok; letI := has
+    simp only [backend.onFs_some hfs]
+    constructor
+    · iintro ⟨%j, ⟨%b, %h, %i, Hn, #Hc, Hf⟩, HR⟩
+      iframe HR
+      iapply backend.fileAtCrashFS_join p D backend.durNamed j b h i
+      iframe Hn Hc Hf
+    · iintro ⟨Hf, HR⟩
+      icases backend.fileAtCrashFS_split p D backend.durNamed $$ Hf with ⟨%j, %b, %h, %i, Hn, #Hc, Hf⟩
+      iexists j
+      iframe HR
+      iexists b, h, i
+      iframe Hn Hc Hf
+
 end defs
 
 end storage
