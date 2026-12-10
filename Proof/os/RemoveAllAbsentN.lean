@@ -4,7 +4,10 @@ The proof of `os.RemoveAll.specAbsentN` (stated in
 absent `b`, with a fraction of a claim on any names `N` containing `b` (`RemoveAll.lean`'s
 `specAbsentS` takes `.only [b]`). The proof is `specAbsentS`'s over the absent case of
 `RemoveAllLeaf.lean`'s loops, restated for `N`; on an absent name each step only ends its call, so the
-claim is unchanged (2026-11-14).
+claim is unchanged (2026-11-14). The error is `nil` where the file system does not fail on `d/b`
+(`FsNoErrAt`): the `unlink` and `rmdir` then both answer `ENOENT` (`wp_osUnlinkAbsentSNW`,
+`wp_osRmdirAbsentSNW`, over `NoErrRemoveAbsent.lean`'s step lemmas), which `RemoveAll` takes for success
+(#85 A6.1, 2026-12-10).
 
 * `Fs.wp_osUnlinkAbsentSN`, `Fs.wp_osRmdirAbsentSN`: `unlink(2)`/`rmdir(2)` of an absent name with a
   fraction of a claim on names containing it: an errno, no effect (the extension's
