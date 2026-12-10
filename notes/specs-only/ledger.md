@@ -31449,9 +31449,11 @@ pass at fork `ffcd2bf`).
   be discharged for them (finding 1, "UNDISCHARGEABLE-as-stated").
 - **Evidence:** design `/shared/tmp/ps2/s0/4b-design.md` §1-§3.2; texts `/shared/tmp/ps2/s0/4b-texts.md` (a), N1.
 - **Change (before → after), as approved:** binders gain `γhw2` and `(Qa : WalHist → IProp GF)`; the pure premise drops
-  `uint.nat i ≤ σ.commit` and gains `γ.cl.bootLen ≤ 2 ^ 60` (N1 (ii): with `readyFits` by its intro and raft's
-  `isCommittedLogLb_small` it bounds the ahead index `i < 2 ^ 61`; satisfiable: its producer is S0b's `bootLen` producer,
-  from the boot log, and boot logs are a handful of conf changes); the pre's `walRW γw γk γhw o ∗ walHdlQ γhw ∗ walStore
+  `uint.nat i ≤ σ.commit` and gains `γ.cl.bootLen < 2 ^ 32` (N1 (ii), as amended by P13-2 (ii) below: with `readyFits`
+  by its intro and raft's `isCommittedLogLb_small` it bounds the ahead index `i < 2 ^ 61`, and it bounds the backend's
+  members below `2 ^ 32`, which case (B)'s snapshot record needs; satisfiable: its producer is S0b's `bootLen`
+  producer, from the boot log, and boot logs are a handful of conf changes, the deployments' ids having distinct 16-bit
+  prefixes, so far fewer than `2 ^ 32` entries); the pre's `walRW γw γk γhw o ∗ walHdlQ γhw ∗ walStore
   (walRepR a γk γhw …)` becomes `walRW γw γk γhw γhw2 o ∗ walHdlQ γhw ∗ walHdlQ γhw2 ∗ walStore (walRepR a γk γhw γhw2 …)`
   and gains `Qa (walRestartHist o.Hs) ∗ catchUpHook σ i (metaTermOf D) D Qa`; the post is at the caught-up point:
   `∃ σ' Hs' o', ⌜catchUpRel σ o.Hs i (metaTermOf D) D σ' Hs' ∧ walRead Hs' = some σ' ∧ walReadFacts σ' ∧ o'.Hs = Hs' ∧
@@ -31460,6 +31462,15 @@ pass at fork `ffcd2bf`).
   today's post at the current handle.
 - **Decision:** approved, coordinator-E #84 7594968835 (Q3: generalize `.kept`) and 7595595651 (the texts (a) as written,
   N1 (ii)).
+- **Amendment (run 14, P13-2 (ii), coordinator-E #84 7602561451):** N1's bound `γ.cl.bootLen ≤ 2 ^ 60` is replaced by
+  `γ.cl.bootLen < 2 ^ 32` (one premise, which implies the old one; every use of the old bound now derives it). Defect:
+  case (B)'s `SaveSnapshot` record bound (`catchUpKit`'s `(walSrvMr.encSnap …).length < 2 ^ 40`, by
+  `walSnapCanon_enc_len`) needs fewer than `2 ^ 32` members in the conf state built from the backend's `members`
+  bucket, and `.kept` bounded them only by `bootLen ≤ 2 ^ 60`. The derivation (E's condition (a), checked first):
+  `membersKeys_lt_of_restModel` (CatchUpMembers.lean): a key of `D`'s `members` bucket is a rest-model member's
+  (`imageRestAt`'s `bkRestAtNAL` and `clusterImageOk`'s "nothing else"), so a boot member (static membership), so the
+  node of a boot entry; a duplicate-free list of them is no longer than `γ.boot`, of length `γ.cl.bootLen`. Evidence:
+  `/shared/tmp/ps2/s0/4b-round13.md` R13-2.
 
 ### 2026-12-10 — `catchUpHook`: the caller's per-record update during catch-up (4(b), Q4, N2)
 

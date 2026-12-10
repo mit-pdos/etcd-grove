@@ -114,6 +114,68 @@ theorem membersOfBk_ne_of_restModel (γk : KVNames) (boot : List EntryM) (vs : L
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.1 hfind
   rw [hx] at h2; simp at h2
 
+/-- A key of `memBoot`'s fold is one it started with or the node of a decoded entry. -/
+theorem memBoot_foldl_mem (l : List EntryM) (mem : GMap w64 apply.MemberM) (k : w64)
+    (h : ((l.foldl (fun mem e => match ccDecodeV1 e.Data' with
+      | some cc => mem.insert cc.nodeId (membership.ccMemberAt cc)
+      | none => mem) mem).lookup k).isSome) :
+    (mem.lookup k).isSome ∨ k ∈ l.filterMap (fun e => (ccDecodeV1 e.Data').map (·.nodeId)) := by
+  induction l generalizing mem with
+  | nil => exact Or.inl h
+  | cons e l ih =>
+    rw [List.foldl_cons] at h
+    rcases ih _ h with h1 | h1
+    · cases hd : ccDecodeV1 e.Data' with
+      | none => simp only [hd] at h1; exact Or.inl h1
+      | some cc =>
+        simp only [hd] at h1
+        by_cases hk : cc.nodeId = k
+        · right; simp [hd, hk]
+        · rw [GMap.lookup_insert_ne _ _ hk] at h1; exact Or.inl h1
+    · right
+      cases hd : ccDecodeV1 e.Data' <;> simp [hd, h1]
+
+/-- **(4(b) P13-2, E #84 7602561451, condition (a)) The backend's members are fewer than `2^32`** at the restart
+contract's image: a key of `D`'s `members` bucket is a rest-model member's (`clusterImageOk`'s "nothing else", through
+`imageRestAt`'s buckets), so a boot member (static membership), so the node of a boot entry; a duplicate-free list of
+such ids is no longer than the boot log, which `.kept`'s `γ.cl.bootLen < 2 ^ 32` bounds. What case (B)'s snapshot
+record bound (`walSnapCanon_enc_len`) needs of the members' keys. -/
+theorem membersKeys_lt_of_restModel (γk : KVNames) (boot : List EntryM) (i : w64) (L : List EntryModel)
+    (D : backend.Data) (hc0 : γk.c0 = W64 0) (hI : imageRestAt γk boot i L D)
+    (hst : ∀ f, ((restModel (W64 0) boot L).mem.lookup f).map apply.MemberM.peerURLs =
+      ((memBoot boot).lookup f).map apply.MemberM.peerURLs)
+    (hci : membership.clusterImageOk (restModel (W64 0) boot L).bk (restModel (W64 0) boot L).mem)
+    (hlen : boot.length < 2 ^ 32) (keys : List w64) (hnd : keys.Nodup)
+    (hk : ∀ k ∈ keys, (((D.lookup go!"members").getD ∅).lookup (apply.memberKey k)).isSome) :
+    keys.length < 2 ^ 32 := by
+  obtain ⟨g, -, hg⟩ := imageRestAt_rest hI
+  have hD : D.lookup go!"members" = (restModel (W64 0) boot L).bk.lookup go!"members" := by
+    rw [hg _ (by simp [mvcc.restBuckets]) (by unfold auth.authBkts; decide),
+      restLeasesWith_lookup_other _ _ _ _ (by decide), hc0]
+  have hsub : keys ⊆ boot.filterMap (fun e => (ccDecodeV1 e.Data').map (·.nodeId)) := by
+    intro k hkk
+    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 (hk k hkk)
+    rw [hD] at hv
+    obtain ⟨id, hid, hms⟩ := hci.2.1 _ _ hv
+    have hkid := apply.memberKey_inj _ _ hid
+    subst hkid
+    have hb : ((memBoot boot).lookup k).isSome := by
+      have := hst k
+      obtain ⟨mm, hmm⟩ := Option.isSome_iff_exists.1 hms
+      have hmm' : (restModel (W64 0) boot L).mem.lookup k = some mm := hmm
+      rw [hmm'] at this
+      cases hb : (memBoot boot).lookup k with
+      | none => rw [hb] at this; simp at this
+      | some _ => rfl
+    unfold memBoot at hb
+    rcases memBoot_foldl_mem boot ∅ k hb with h0 | h0
+    · simp at h0
+    · exact h0
+  have h1 := (List.subperm_of_subset hnd hsub).length_le
+  have h2 : (boot.filterMap (fun e => (ccDecodeV1 e.Data').map (·.nodeId))).length ≤ boot.length :=
+    List.length_filterMap_le _ _
+  omega
+
 end pure
 
 end EtcdGrove
