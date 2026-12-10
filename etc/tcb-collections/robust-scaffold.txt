@@ -1,7 +1,7 @@
 # The robust scaffold (#92): theorem A over the facade (`etcdBootCOff_R`), its realization through today's
 # slot (`etcdBootCOff_viaSlot`, theorem A word for word), M3's boot-only theorems (`etcdBootOnly_R`,
 # `etcdBootOnly_viaSlot`), `I_slot_laws`, and the component realization's laws `I_comp_laws`, which rest on
-# CompLaws.lean's named `sorry` `I_comp_crash` and CompCrashUnborn's `compCrash_unbornF` (its inner `hUnsCarry`, gap 2 (b))
+# no named `sorry` (`I_comp_crash` and `compCrash_unbornF` proved 2026-12-10: robust-kbnone, `hKBnone`/`hUnsCarry`)
 # (`I_comp_boot_fresh` proved 2026-12-10, with DataBootF's `dataBootF_snapLeft`: d4-integ); M5 obligations, with
 # the named laws `compKBRows.law`, `compSrvCrash.law`, `compSrvBorn.law`, `compWalA_crash.law`, `rnDurK_crash.law`.
 # Undischarged laws, tracked like the `sorry`s they replaced (coordinator-E #84 7577997767): `newServerF.law`
@@ -165,5 +165,3 @@ opaque snap.dirReadOk
 opaque streamRepModelOf
 opaque streamReqModelOf
 opaque trace.otelSpan
-sorry etcd_dist.Robust.I_comp_crash
-sorry etcd_dist.Robust.compCrash_unbornF

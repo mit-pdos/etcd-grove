@@ -361,5 +361,3 @@ opaque syncMapOwn
 opaque trace.otelSpan
 opaque utiltrace.builtTrace
 opaque v3rpc.ctxCauseOkRaw
-sorry etcd_dist.Robust.I_comp_crash
-sorry etcd_dist.Robust.compCrash_unbornF
