@@ -2431,3 +2431,36 @@ Axioms whose meaning moves through `kvInv` (premises, so weaker; no text changes
 `memberUpL`'s `isServerReqM`), `etcd_noRefusal`, `etcd_noOtherRefusal`. `Watch_dist.wp_proof` only if `etcdAddrAt`
 reaches `kvInv` (not checked). No clock-reading lease path's precondition changed (the mirror is not added anywhere),
 so there is nothing to fpwalk yet.
+
+## pg6 (2026-12-10, promise ghost session 6, branch `lease-promise-ghost/2026-12-10`: S4's clock-free part built; R2)
+
+Done:
+- **S4 (clock-free) built and committed** (`28ba5335d9`): pg5's patch (`tmp/pg5/s4-wip.patch`) plus:
+  - `lease.Assumptions` was not the problem (`renewTok` takes none). `HeapGS` was: `kvInv`'s section is at
+    `GooseGlobalGS`, and `renewTok` (with `lessorPinT`, `epochHalf`/`epochHalfO`, `epochLb`, `epochEnded`, `xhistLb`,
+    `xhistAuth`, `sealed`) was declared in `InvLessor.lean`'s `HeapGS` section. They moved to a `defsHF` section of their
+    own, as `lessorPinR` already was: the same names and bodies, over `[GooseGlobalGS]`, which every `HeapGS` caller
+    supplies (`HeapGS.goose_globalGS`). Nothing else broke from it. `LeaseTimeInv.lean`'s `srv` section is at
+    `GooseGlobalGS` too.
+  - `KVPropOff:428,553` (`⟨#Hinv, #Hdi, -⟩`); `kvInvOn_alloc` (unused) takes `leaseTimeInvK γk`; `kvInvOn_congr`
+    unfolds `kvInv`, then the lease timing's definitions, then the rest (else `realTimeLbK`/`kvLeases`/`promiseOkK`
+    inside the new conjunct stayed folded). The other expected breaks were not breaks: `KVApplyOn:762` and
+    `ReplyBound:338` destructure `kvInvOff`; `ServeOffWatchBound:47` binds the second conjunct whole and does not use it.
+  - The ledger entry "2026-12-10 pg5" records the build notes and coordinator-E's ruling (`kvInv`, `clockTieInv` beside).
+- **R2** (the next commit): `leasetiming.clusterStartDC_tie` moved from `examples/etcd/dist/leasetiming/ClusterAllocTie.lean`
+  to `examples/etcd/dist/server/ClusterStartClock.lean`, beside `clusterStartDCK`; name, namespace and statement
+  unchanged, `Start.lean` imports it there. It already was the dist start's allocation (session 17: `etcd_start`
+  allocates the mirror, then `clusterStartDCK` at its clock name, and hands it to `ltNodeShare_alloc` under
+  `lmOf d = .revocable`); the workload allocated no mirror of its own. The other starts (`clusterStartDC`) are unchanged.
+  Ledger "2026-12-10 pg6". The server's lease paths do not take `clockTieInv` yet (no member share carries it): that is
+  S7/S9's, when a clock-reading path needs it (then the member's share, or `srvEnvOk`, gets it from `etcd_start`).
+- Full VM builds green (`tmp/pg6/f2.log`, `r2b.log`; the usual temporary, uncommitted `sorry` at `lessor__Promote:887`).
+
+Axioms whose meaning moves (through `kvInv`, a premise: weaker; no text changes): `Serve_dist.wp_proof`, `etcd_noRefusal`,
+`etcd_noOtherRefusal`. `Watch_dist.wp_proof`: no, by grep (`/shared/tmp/ps2/f12/fpwalk.py` does not exist): its spec
+names `watchClientAt`/`etcdAddrAt`, whose service tables (`etcdSvcW`: `etcdKvSvcW`, `etcdLeaseSvc`, `etcdWatchSvc`,
+`etcdSvcOn`; `S2Interim.lean`, `SvcOnDefs.lean`, `client/v3/KVServiceV.lean`) name no `kvInv`. Confirm with
+`etc/tcb-report.py --check` (not run).
+
+Next: `etc/tcb-report.py --check` on the VM (`tmp/pg4/tcb.sh`; every fingerprint through `kvInv` moves, no `--update`);
+then S5 (the real pins `srvW`/`srvWp`/`srvWg` at `NewLessor`), S6 (`eo` inside `kvMainN`), S8 (`gs`).

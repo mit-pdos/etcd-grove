@@ -491,7 +491,7 @@ their lessor and auth names injective), the cluster's persistent facts (`cluster
 (`c.γk.rlog = c.γ.log`) and the client's `etcdKV` and auth history view at the start, with auth off the client's
 `etcdKV` at the boot state (#90, step 3: in every lease mode), every member's lessor slot, every member's client address fact at the view `c.view d.cfg.auth`, and every
 member's share. At the KV names' clock name `clk` (`clusterAllocNC`'s, first in the post; session 17, #90 P3: the
-lease-timing start passes its clock mirror's, `leasetiming.clusterStartDC_tie`). -/
+lease-timing start passes its clock mirror's, `leasetiming.clusterStartDC_tie`, `ClusterStartClock.lean`). -/
 theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
     (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)

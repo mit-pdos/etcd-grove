@@ -1,15 +1,20 @@
 /-
 Lean-first (no Rocq counterpart).
 
-# The cluster's start with the clock tie's mirror (#90, P3)
+# The cluster's start with the clock tie's mirror (#90, P3; R2 of the promise ghost)
 
 Coordinator-E's ruling (#84 7577991271, option (a)): the start allocates the KV names' clock name with its mirror
 (`ClockMirror.lean`, `clockMirror_alloc`) and the cluster at it, so the cluster's KV names carry the mirror invariant
-`clockTieInv γk` that the cache's specs take (`CacheOp.spec`, `Node.specSvc`) and the node's share carries
-(`ltNodeShare`). `clusterStartDC_tie` is the full start's cluster (`clusterStartDC`, `server/ClusterStartD.lean`) with
-that invariant beside its post: the mirror, then `clusterStartDCK` at the mirror's clock name (session 17; it replaces
-session 15's `clusterAllocN_tie`, one level down, which the start never called). `clusterStartDC`, `clusterAllocN` and
-`clusterFacts` name no clock (the server's sections and the other dist examples have no clock extension).
+`clockTieInv γk`. `clusterStartDC_tie` is the full start's cluster (`clusterStartDC`, `ClusterStartD.lean`) with that
+invariant beside its post: the mirror, then `clusterStartDCK` at the mirror's clock name.
+
+(#90, the promise ghost's R2, coordinator-E #84 7586648442) Moved from the lease-timing workload
+(`leasetiming/ClusterAllocTie.lean`, session 17) to the dist start, beside `clusterStartDCK`, names, namespace and
+statement unchanged: the mirror is the cluster's, allocated by the dist start (`etcd_start`, `Start.lean`), which hands
+it to the workload (`ltNodeShare_alloc`, under `lmOf d = .revocable`) and, later, to the server's clock-reading lease
+paths (`clockTieInv` stays a persistent fact beside the KV invariant `kvInv`, not inside it: it needs the clock
+extension's instances, which the server's sections do not have). The starts of the other deployments
+(`clusterStartDC`: `TopLevelRobustness`, `StartAuth`, the boot-only and crash starts) name no clock and are unchanged.
 
 Defs tier.
 -/

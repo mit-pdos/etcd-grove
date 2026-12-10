@@ -34718,3 +34718,18 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   checked by hand: `etc/tcb-report.py --check` lists the fingerprints).
 - **Built (pg6):** `kvInv`'s section is at `GooseGlobalGS` (no `HeapGS`), and `promiseOkK` names `lease.renewTok`, which was declared at `HeapGS` (`InvLessor.lean`'s `defs` section; it needs no `[lease.Assumptions]`). So `lessorPinT`, `epochHalf`/`epochHalfO`, `epochLb`, `epochEnded`, `xhistLb`, `xhistAuth`, `sealed` and `renewTok` (with their instances) moved to a `defsHF` section of their own, as `lessorPinR` already was: the same names and bodies, over `[GooseGlobalGS]` instead of `[HeapGS]`, which every `HeapGS` caller supplies by `HeapGS.goose_globalGS`; `LeaseTimeInv.lean`'s definitions are at `GooseGlobalGS` too. Also fixed: `KVPropOff`'s two `⟨#Hinv, #Hdi⟩` destructurings of `kvInv`, `kvInvOn_alloc` (unused) takes `leaseTimeInvK γk`, `kvInvOn_congr` unfolds the lease timing's definitions first.
 - **Decision:** the brief (pg5, step 2), coordinator-E #84 7586648442; coordinator-E (the pg6 brief) confirmed `kvInv`, not `kvInvOff`, as the KV invariant that carries the clock-free part, with `clockTieInv γk` a separate persistent fact beside it, allocated at the lease-mode dist start and taken only by the clock-reading lease paths.
+
+## 2026-12-10 pg6 (R2 of the promise ghost): the clock mirror's start moves to the dist start
+
+- **Spec:** none (start glue): `leasetiming.clusterStartDC_tie` (defs tier), moved from the lease-timing workload
+  (`examples/etcd/dist/leasetiming/ClusterAllocTie.lean`) to the dist start's server directory
+  (`examples/etcd/dist/server/ClusterStartClock.lean`), beside `clusterStartDCK`; name, namespace and statement unchanged.
+- **Defect:** the mirror (`clockTieInv γk`) is the cluster's (the server's clock-reading lease paths will take it,
+  coordinator-E #84 7586648442), but its allocation lived in the workload's directory.
+- **Evidence:** the plan's R2 (`tmp/s23-plan.md` §5). Already since session 17 the dist start (`etcd_start`,
+  `Start.lean`) allocates it (`clusterStartDC_tie`: the mirror, then `clusterStartDCK` at its clock name) and hands
+  it to the workload's node share (`ltNodeShare_alloc`, under `lmOf d = .revocable`); the workload allocates none of its
+  own. The other starts (`clusterStartDC`: `TopLevelRobustness`, `StartAuth`, boot-only, crash) name no clock.
+- **Change (before → after):** the module's path and header only; `Start.lean` imports the new path. No statement,
+  `Link` hypothesis or axiom text changes; no fingerprint moves (the declaration is unchanged, only its module).
+- **Decision:** coordinator-E (the pg6 brief, R2 approved).

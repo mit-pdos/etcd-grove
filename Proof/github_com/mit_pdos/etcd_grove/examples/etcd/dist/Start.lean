@@ -26,7 +26,8 @@ then by the deployment's class (`class_authOff`):
   `kvPfxShare`, compact's `compactShare` once the cluster's retention is `1`, `cretOf_compact`);
 - T: `leaseTiming` (#90 P3): the pending-writes invariant `ltCtx γ` with lintest's library state (`lt_alloc`), the
   nodes' invariant from the KV half, the base's other half and the clock tie's mirror the cluster was allocated with
-  (`ltNodeShare_alloc`; the mirror from `leasetiming.clusterStartDC_tie`, session 17), then
+  (`ltNodeShare_alloc`; the mirror from `leasetiming.clusterStartDC_tie`, session 17, the dist start's:
+  `server/ClusterStartClock.lean`), then
   `lt_start` at the start's view `c.view` (`ltViewOk`: `lmOf d = .revocable` with a kind-11 workload and no kind 8)
   over the client machines' addresses (the slot map, their `svcAddr`s); the client machines' `ltNodePreG` with the
   nodes' invariant; the other workloads (`leaseRead`s) the lease arm.
@@ -43,7 +44,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DeploymentClass
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Shares
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.MembersStart
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ClusterAllocTie
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.ClusterStartClock
 
 @[expose] public section
 
