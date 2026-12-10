@@ -33,8 +33,16 @@ All references are at the fork `upamanyus/etcd` `94728676f` (the pinned etcd).
   `wal.Create`, `examples/osfs/semantics/meta_wal_create.go`.
 - A file system without that ordering may not meet it.
 
-No test: found by code reading while specifying the snapshot restore's crash behavior (M′, the crash-aware
-`OpenSnapshotBackend.spec` planned after D10, issue #92).
+Found by code reading while specifying the snapshot restore's crash behavior (M′, the crash-aware
+`OpenSnapshotBackend.spec` planned after D10, issue #92). The mixed state itself has no test (no file system at hand
+produces it). The two crash images that rename(2) and fsync(2) do allow, the rename lost and the rename kept, are tested:
+`TestRestartCrashInSnapshotBackendRename` in [`etcd-rename-crash-atomic-journal-order/`](etcd-rename-crash-atomic-journal-order/bootstrap_snaprename_crash_test.go),
+copied into `server/etcdserver` at the fork `upamanyus/etcd` `94728676f`, go1.27.1 (2026-12-10). It builds the disk
+just before `OpenSnapshotBackend` at a restart: the WAL's newest snapshot record at 10, the old backend at consistent index 5,
+and `0…0a.snap.db` saved by `SaveDBFrom` at index 10. Then it boots `bootstrapBackend` from each image. Image A, the rename
+lost (also what a crash before the rename, or a second crash in the same window, leaves): "Recovering from snapshot
+backend" (consistent index 5 < 10), and the rename is done again. Image B, the rename kept: "Skipping snapshot backend"
+(10 ≤ 10). Both come up at consistent index 10 with the snapshot's content and no `.snap.db` left. PASS (0.24s).
 
 ## Proof
 
