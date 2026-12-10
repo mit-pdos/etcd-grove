@@ -164,7 +164,7 @@ theorem NewServer.wp_proofRG
     (h19 : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (h20 : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (h21 : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
-    (h22 : time.Duration.Seconds_ptr.specV (GF := GF) (hG := hG))
+    (h22 : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     (hTP : authSrvTPAt (GF := GF) (hG := hG) true)
@@ -275,7 +275,7 @@ theorem NewServer.wp_proofRG
     NewServer.specRAt (GF := GF) (hG := hG) := by
   haveI := Hp.1
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i₀ A₀ D₀ mb₀ M γl γa HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl
-    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hfnc
+    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
     Hdwd Hbwb
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   -- (m5a) the lease premise at the deployment's auth setting (`Hau`), the lessor's grant guard's key
@@ -875,15 +875,13 @@ theorem NewServer.wp_proofRG
   wp_apply h22 $$ [$minTTL] as %secs ⟨minTTL, %Hsecs⟩
   wp_apply h23 as %ceil %Hceil
   (try wp_auto)
-  -- `int64(math.Ceil(...))`: some `int64`, the truncation when it fits (`wp_float64_to_int64`, unused yet)
+  -- `int64(math.Ceil(...))`: the truncation, which fits (`wp_float64_to_int64`)
   -- (`Float64Semantics.convert_float64_to_integer`; until 2026-11-10 the repository's own
   -- `Float64ToInt64Semantics`, which contradicted it: premise fixes 1)
   wp_apply wp_float64_to_int64 as %minTTLsecs %Hmts
-  -- (r40) the minimum TTL in `[0, MaxLeaseTTL]`, from `bootCfgOk`'s raft clock (`NewLessor.spec`'s premise)
-  have Hmtb : 0 ≤ sint.Z minTTLsecs ∧ sint.Z minTTLsecs ≤ 946080000 := by
-    obtain ⟨-, -, -, -, het0, -, -, -, htm0, htm1, het1⟩ := Hbco
-    have hd := minTTL_dur_bound het0 het1 htm0 htm1
-    exact minTTL_secs_bound hd.1 hd.2 Hsecs Hceil Hmts
+  -- (2026-12-09, coordinator-E #84 7553499780; r40) the lessor's minimum in `[0, MaxLeaseTTL]`:
+  -- `minTTLsecs = ⌈minTTL/1s⌉` (`lease.minTTLCfg`, `ieee754.float64Trunc_ceil_seconds`)
+  have Hmtb : 0 ≤ sint.Z minTTLsecs ∧ sint.Z minTTLsecs ≤ 946080000 := lease.minTTLsecs_le cfg Hmtc Hsecs Hceil Hmts
   (try wp_auto)
   ihave #Hfg' := Hfg
   iunfold isFeatureGate at Hfg'
@@ -989,7 +987,8 @@ theorem NewServer.wp_proofRG
   have HbkR : bkRestAtNAL (appliedTableM ρ.rd A) ρ.rd.kv.c0 ρ.rd.raft.raft.boot (ρ.rd.raft.pre ++ A) D := by
     rw [appliedTableM_true, HρRaft]; simp only [List.nil_append]
     rw [restartNames_bkRestAtNAL HrN]; exact Himg.2.2.1
-  obtain ⟨recs, hrecs, hperm, hrem0, hge⟩ :=
+  -- (2026-12-09) and the records' TTLs at most `maxLeaseTTL` (`hrecB`, `Recover`'s premise)
+  obtain ⟨recs, hrecs, hperm, hrem0, hge, hrecB⟩ :=
     imageLeasesAtT_recs (appliedTableM_nodup ρ.rd A) (imageLeasesAtT_of_NAL d HbkR)
   have hreq := tableReq_le_recs (appliedTableM ρ.rd A) recs (appliedTableM_nodup ρ.rd A) hperm hge
   imod restart_noGrant ρ.rd A (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hng
@@ -1002,7 +1001,7 @@ theorem NewServer.wp_proofRG
       (srvGrantGuard ρ.rd.kv.lg ρ.rd.kv.au) (fun _ => True) (backend.rbData d.P D) (decide (m = .mono))
       recs (tableReq (appliedTableM ρ.rd A)) (appliedTableM ρ.rd A).ids γl
       (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) trivial HlP hrecs hreq
-      hperm.symm hrem0)
+      hperm.symm hrem0 hrecB Hmtb)
     $$ [Hopen Hwl Hrbo Hlslot]
     as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, -, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv,
       Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, -, #Hlpins⟩
@@ -1012,7 +1011,6 @@ theorem NewServer.wp_proofRG
     iframe Hopen Hwl Hrbo Hlhalf Hlsl
     isplitr; · iright; iexact Hzlg
     isplitr; · ipureintro; left; simp
-    isplitr; · ipureintro; exact Hmtb
     isplitr
     · imodintro
       rcases hGA with hg | hn
@@ -1469,7 +1467,7 @@ theorem NewServer.wp_proofRG
     iframe Hlcinv Hlpm
     iexists _
     iframe LeasePromoteExtensionS
-    ipureintro; exact Hbco.2.2.2.2.2.2.2.1
+    ipureintro; exact Hbco.2.2.2.2.2.2.2
   -- `srv.loadLeaseClaim(srv.be)` (the fork's): its read through the backend's shared read transaction
   -- (`bk_metaReadTxAnyX`), on the meta reader's token (`HrtX`, lent and given back)
   ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
@@ -3322,7 +3320,7 @@ theorem NewServer.wp_proofRAt
     (h19 : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (h20 : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (h21 : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
-    (h22 : time.Duration.Seconds_ptr.specV (GF := GF) (hG := hG))
+    (h22 : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     -- (m5a) the token provider and auth store with auth on (`srv_auth_tp_on`, linked in `Results`)
@@ -3470,7 +3468,7 @@ theorem NewServer.wp_proofR
     (h19 : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (h20 : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (h21 : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
-    (h22 : time.Duration.Seconds_ptr.specV (GF := GF) (hG := hG))
+    (h22 : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     -- (m5a) the token provider and auth store with auth on (`srv_auth_tp_on`, linked in `Results`)

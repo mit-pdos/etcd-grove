@@ -127,7 +127,9 @@ theorem runner.open.wp_proof
       (backend.rbData (mvccfull.rcP (limOf cfg)) D) false recs (fun _ => W64 3600)
       (leasesAfter ks ops n)
       (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2])
-      (fun x hx => (hrecs3 x hx).2) hrecs4)
+      (fun x hx => (hrecs3 x hx).2) hrecs4
+      -- (2026-12-09, r40) the literal's `MinLeaseTTL: 1` in `[0, MaxLeaseTTL]`
+      (by dsimp only; decide))
     $$ [Hnoh Hwb1 Hrbn]
     as %l ⟨Hnoh, Hrbn, %lp, %γl, %Hl, #Hlinv, #Hmode, #Hlcfg, #Hmt1, -, #Hguard, Hlrds, HlPA, Hlown, -, Hever,
       Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -, Hleh, #Hlend, -⟩
@@ -135,9 +137,6 @@ theorem runner.open.wp_proof
     iframe #; iframe
     isplitr
     · ipureintro; simp only; exact Or.inl rfl
-    -- (r40) the minimum TTL, the literal's `1`
-    isplitr
-    · ipureintro; simp only; decide
     isplitr
     · imodintro
       iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp GF)) (fun _ _ _ => BI.true_intro))

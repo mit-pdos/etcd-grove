@@ -43,8 +43,8 @@ theorem lease.newLessor.wp_proofAt
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     lease.newLessor.specAt (GF := GF) (hG := hG) := by
-  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg hS hlp hrecs hrq hLr hrem hcap
-  wp_start as ⟨Hlg, %Hrate, %Hmtb, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, %Htb, Hhalf, #Hslot⟩
+  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg hS hlp hrecs hrq hLr hrem hcap Hmtb
+  wp_start as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, %Htb, Hhalf, #Hslot⟩
   ihave Hli : (leaseInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hli with ⟨-, -, -, ⟨#Hfor, #Hdrr, -, -, ⟨%dci, #Hdci⟩, ⟨%dri, #Hdri⟩⟩, -⟩
@@ -115,11 +115,13 @@ theorem lease.newLessor.wp_proofAt
   · iunfold lessorCfg
     iexists cfg.MinLeaseTTL', cfg.CheckpointPersist', cl, ci, lg, rr
     iframe minLeaseTTL checkpointPersist cluster Hcl checkpointInterval lg leaseRevokeRate
+    isplitr
+    · ipureintro; exact Hmtb
     isplitl [Hlg]
     · icases Hlg with (%Hn | #Hz)
       · ileft; ipureintro; exact Hn
       · iright; iexact Hz
-    ipureintro; exact ⟨Hrr.1, Hmtb, Hrr.2⟩
+    ipureintro; exact ⟨Hrr.1, Hrr.2⟩
   ihave #Hinv' := Hinv
   iunfold lessorInv at Hinv'
   icases Hinv' with ⟨-, #Hpin, -, -⟩
@@ -181,8 +183,8 @@ theorem lease.newLessor.wp_proof
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     lease.newLessor.spec (GF := GF) (hG := hG) := by
-  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr Wl Wlp Wlg hS hlp hrecs hrq hLr hrem hcap
-  wp_start_folded as ⟨Hlg, %Hrate, %Hmtb, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, %Htb⟩
+  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr Wl Wlp Wlg hS hlp hrecs hrq hLr hrem hcap Hmtb
+  wp_start_folded as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, %Htb⟩
   -- a fresh lessor name, its slot holding half of its authority at `∅`
   imod (ghost_map_alloc_empty (GF := GF) (K := Bool) (V := LessorGV)) with ⟨%γl, Ha⟩
   icases (ghostMapAuth_halves γl (∅ : GMap Bool LessorGV)).1 $$ Ha with ⟨Ha1, Ha2⟩
@@ -192,9 +194,9 @@ theorem lease.newLessor.wp_proof
   ihave #Hslot : lessorSlot (GF := GF) γl $$ []
   · iunfold lessorSlot; iexact Hs
   wp_apply (lease.newLessor.wp_proofAt hNE hIR hRun hBT hLI hUP hUL hID hName hSafe lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg
-      hS hlp hrecs hrq hLr hrem hcap) $$ [$Hpkg $Hlg $Hcl $HB $Ho $Htoks $Hrb $HGA $Ha1 $Hslot]
+      hS hlp hrecs hrq hLr hrem hcap Hmtb) $$ [$Hpkg $Hlg $Hcl $HB $Ho $Htoks $Hrb $HGA $Ha1 $Hslot]
     as %lp Hpost
-  · ipureintro; exact ⟨Hrate, Hmtb, Htb⟩
+  · ipureintro; exact ⟨Hrate, Htb⟩
   icases Hpost with ⟨Ho, Hrb, Hpost⟩
   iapply HΦ
   iframe Ho Hrb

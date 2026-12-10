@@ -134,7 +134,11 @@ Why it is true of the Go code (`newLessor`, `initAndRecover`, `runLoop`, at the 
 * `newLessor` allocates the lessor (its maps, `expiredC` a channel of 16, `stopC`, `doneC`), sets
   the configuration's fields (a zero `leaseRevokeRate` defaulted to 1000: so a positive rate, given
   a non-negative one, `lessorCfg`; audit B4b, 2026-10-18; #90 r41, ledger 2026-12-09 r41: the rate zero or in
-  `[995, 1333333333]`, so `lessorCfg`'s in that range, which `Promote`'s floor class and no-overflow bound need; and the logger `lg` as given, which the
+  `[995, 1333333333]`, so `lessorCfg`'s in that range, which `Promote`'s floor class and no-overflow bound need;
+  `minLeaseTTL` to `cfg.MinLeaseTTL` unchanged, which the premise asks to be in `[0, MaxLeaseTTL]`
+  (`946080000`, lease-fix12's), as `lessorCfg` keeps: a granted lease's TTL `grantTTL mt ttl` is then at
+  most `MaxLeaseTTL`, and `Promote`'s floor class needs `0 ≤ mt`; #84 7553499780 and r40, 2026-12-09;
+  the server's from `lease.minTTLCfg`; and the logger `lg` as given, which the
   pre asks to be nil or a zap logger, `zapLoggerOk`, and `lessorCfg` keeps: the lessor logs only
   under `le.lg != nil` (`lessor.go:759,797`), and a non-nil zero `&zap.Logger{}` panics in its
   `Debug`; the user's decision of 2026-11-07, sweep B3-2: until then the pre asked only
@@ -278,11 +282,12 @@ abbrev lease.NewLessor.spec : Prop :=
   backend.bktEnts ((r.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc →
   (∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) → Lr.Perm (recs.map (·.1)) → (∀ x ∈ recs, x.2.2 = W64 0) →
   (∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000) →
+  0 ≤ sint.Z cfg.MinLeaseTTL' ∧ sint.Z cfg.MinLeaseTTL' ≤ 946080000 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       (⌜lg = null⌝ ∨ zapLoggerOk lg) ∗
       ⌜sint.Z cfg.leaseRevokeRate' = 0 ∨
         (995 ≤ sint.Z cfg.leaseRevokeRate' ∧ sint.Z cfg.leaseRevokeRate' ≤ 1333333333)⌝ ∗
-      ⌜0 ≤ sint.Z cfg.MinLeaseTTL' ∧ sint.Z cfg.MinLeaseTTL' ≤ 946080000⌝ ∗ lease.clusterOk cl ∗
+      lease.clusterOk cl ∗
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ ownToks d.γB.wb 2 ∗
       backend.rbPart d.γB S r ∗ □ ([∗list] id ∈ recs.map (·.1), GA id) ∗
       ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
@@ -323,11 +328,12 @@ abbrev lease.NewLessor.specAt : Prop :=
   backend.bktEnts ((r.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc →
   (∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) → Lr.Perm (recs.map (·.1)) → (∀ x ∈ recs, x.2.2 = W64 0) →
   (∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000) →
+  0 ≤ sint.Z cfg.MinLeaseTTL' ∧ sint.Z cfg.MinLeaseTTL' ≤ 946080000 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       (⌜lg = null⌝ ∨ zapLoggerOk lg) ∗
       ⌜sint.Z cfg.leaseRevokeRate' = 0 ∨
         (995 ≤ sint.Z cfg.leaseRevokeRate' ∧ sint.Z cfg.leaseRevokeRate' ≤ 1333333333)⌝ ∗
-      ⌜0 ≤ sint.Z cfg.MinLeaseTTL' ∧ sint.Z cfg.MinLeaseTTL' ≤ 946080000⌝ ∗ lease.clusterOk cl ∗
+      lease.clusterOk cl ∗
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ ownToks d.γB.wb 2 ∗
       backend.rbPart d.γB S r ∗ □ ([∗list] id ∈ recs.map (·.1), GA id) ∗
       ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
