@@ -47,8 +47,10 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
     (dir : w64 → List GoString) (Hone : ∀ f, dir f ≠ [] → f = id)
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
     (cret : Nat) (lm : lease.Mode) (m : lease.Mode)
-    (hlg : lease.runCfg (GF := GF) lm m) :
-    ⊢ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
+    (hlg : lease.runCfg (GF := GF) lm m)
+    -- (#90 pg25, S7a) the KV names' clock name, the caller's (its guarded mirror the premise)
+    (clk : GName := 0) :
+    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
         (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF),
       -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
@@ -59,7 +61,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
       memberBoot γ ctxs ρ E₀ Φs id m ∗ netHttpOk γn id ∗
       etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
   have Hlow : uint.Z id % 2 ^ 16 ≠ 0 := Hbc.lowNz id (List.mem_singleton_self id)
-  iintro #Hmarsh
+  iintro #Htie #Hmarsh
   imod newServerNames_alloc (GF := GF) with ⟨%γs, %cok, %rev, Hidx, Hcok, Hrev⟩
   -- (R9, the `lean` merge) the stand-in's store name, any (`envAgree` does not read it)
   have γm : mvcc.api.MvccName := Classical.choice hne.1
@@ -70,8 +72,8 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
   let Φs : w64 → w64 → List w8 → GName → IProp GF := fun _ => srvFloorFacts γs.slog
   imod (srvClusterBoot_alloc (GF := GF) [id] ctxs boot (fun _ => γs.slog) reg Hrb Hrb2 Hbc (by simp)
       (by simp) (by simpa using Hid0.symm) cret lm (idPfxOf (W16 (uint.Z id)))
-      [idPfxOf (W16 (uint.Z id))] (fun _ => ⟨List.mem_singleton_self _, (by simp)⟩))
-      $$ Hmarsh
+      [idPfxOf (W16 (uint.Z id))] (fun _ => ⟨List.mem_singleton_self _, (by simp)⟩) (clk := clk))
+      $$ Htie Hmarsh
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %HnoSnap, #Hsrl, #Hkv, #Hpin, Hetcd, #Hcl, #H0, #Hpm, #Hrc,
       Hms, Hwns, Hpis, Hspr⟩
   obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hau, hlt⟩ := Hγ

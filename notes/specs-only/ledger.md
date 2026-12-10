@@ -34909,3 +34909,39 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   100 targets, 3050 modules, 37005 jobs, with the usual temporary `sorry` at `lessor__Promote.lean:895`), on
   `lease-promise-ghost/2026-12-10`.
 - **Decision:** ruling (a), coordinator-E #84 7595910631 (5d now, `Wg` trivial until S8; 5e, texts 1-4, at S8).
+
+## 2026-12-10/11 pg25 (S7a): the KV invariant's lease-timing conjunct carries the clock mirror in a revocable deployment
+
+- **Spec:** `leaseTimeInvK` (`LeaseTimeInv.lean`, a conjunct of `kvInv`), with the new instance-free `leasetiming.clockTieX`
+  and `clockTieXc` (`ClockMirror.lean`); `leaseTimeInvK_alloc` and the cluster allocations that call it
+  (`srvClusterBoot_allocGW`, `srvClusterBoot_allocG`, `srvClusterBoot_alloc`, `srvClusterBootOn_alloc`,
+  `srvClusterBootOn_allocG`, `server_cluster_alloc_on`) and the starts above them take the start's guarded mirror
+  `⌜lm = .revocable⌝ -∗ clockTieXc clk`. No Spec file, `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+  SpecPlan: no counterpart.
+- **Defect:** the clock-reading lease paths (S7's record and registration, S8's mints, S9's raise) compare a reading
+  with a K-level bound (`realTimeLbK`), which needs the clock mirror; `kvInv` did not carry it (it needs the clock's
+  instances, which the server's sections do not take: #84 7586648442).
+- **Evidence:** `notes/lease-promise-ghost-s78.md` §0 finding 2, §1.1 (a); `xAnchor`'s instance-existential form (r44).
+- **Change (before → after):** `leaseTimeInvK γk := inv promiseN (promiseInvK γk) ∗ inv promoN (promoInvK γk)` →
+  `… ∗ (⌜γk.lm = .revocable⌝ -∗ leasetiming.clockTieX γk)`, with `clockTieX γk := ∃ (S : ExtSemantics clockExt)
+  (_ : ClockSemOk) (_ : HasExt clockExt), ⌜∀ S', HasExt clockExt (at S') → S' = S⌝ ∗ clockTieInv γk` (R-m with E's
+  condition: the pure conjunct says the quantified semantics is the program's, the only one a `HasExt` admits, so the
+  instances are those of every reading: `clockSem_unique`, `clockTieX_elim`). `leaseTimeInvK_alloc` takes the guarded
+  `clockTieXc γk.clk`. Meaning: `kvInv` claims more in a revocable deployment (the mirror, a persistent `inv`: only
+  readings raise it, ghost); in the other modes nothing. The 24 axioms reaching `kvInv` rely on more (their pres);
+  none allocates `kvInv`.
+- **Which starts can be revocable (E asked):** the dist start `etcd_start` (`Start.lean`, `clusterStartDC_tie`: the
+  mirror exists, `lmOf d`); `StartAuth.lean`'s two starts (`clusterStartDC` at `lmOf d`, `lmOf_authLease`; its section
+  has the clock instances, so it can take `clusterStartDC_tie`); `leaseexpiry` (`etcdstart.alloc1W` at `.revocable`,
+  `runCfg_revocable`); `authlease` (`etcdstart.allocNOnM` at `.revocable`). Each has the clock's instances
+  (`Main.wp_proof`'s binders, `StartAuth`'s section), so each can allocate a mirror (`clockMirror_alloc`,
+  `clockTieXc_intro`). Not revocable (`.none` literal): `bootonly`, `crash` (`ThmA`, `ClusterStartCC`), `k8s`,
+  `etcd_safe`'s `clusterStartDC` call (`TopLevelRobustness.lean:215`), `auth`'s `MainAlloc`, `Alloc3On`, `allocNOn`;
+  they pass `clockTieXc_nonRev`. Generic in `lm` (the premise passed up): `clusterAllocNC`, `clusterAllocN`, `allocNW`,
+  `alloc1W`, `alloc1`, `alloc3Http`, `alloc3W` (its callers `restart`, `putget3`, `cluster3`), `allocNOnM`,
+  `clusterStartDCK`, `clusterStartDC`.
+- **Status:** in progress (pg25): the definitions, `leaseTimeInvK_alloc` and the server-level allocations written, on
+  `lease-promise-ghost-s7a-wip/2026-12-10`; the examples' start chain (above) partly threaded (`alloc1W`,
+  `clusterAllocNC`; the rest left); the server-level part built green on the VM (`NewServerAlloc`, `NewServerAllocOn`), the start chain not built.
+- **Decision:** approved, coordinator-E #84 7597332174 (S7's texts; R-m with the condition that the existential ties
+  to the readings' instances, explicit in the definition and its docstring).

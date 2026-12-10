@@ -2143,8 +2143,10 @@ theorem server_cluster_alloc_on (ps : List w64) (ctxs : List (List w8)) (boot : 
     (ns : Bool := false)
     -- (no-mode N3 m5a) the deployment's auth setting and the cluster's workload pin
     (au : Bool := false) (wl : Option KVWl := none)
-    (hwlau : au = true → wl = none := by first | exact fun h => nomatch h | exact fun _ => rfl) :
-    ⊢ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
+    (hwlau : au = true → wl = none := by first | exact fun h => nomatch h | exact fun _ => rfl)
+    -- (#90 pg25, S7a) the KV names' clock name, the caller's (its guarded mirror the premise)
+    (clk : GName := 0) :
+    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
           γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
@@ -2175,8 +2177,9 @@ theorem server_cluster_alloc_on (ps : List w64) (ctxs : List (List w8)) (boot : 
         [∗list] id ∈ ps, idPfxInv gen (idPfxOf (W16 (uint.Z id))) := by
   -- (#90 pg4) `srvClusterBootOn_alloc`'s, its post's lease timing names (`γk.lt = {}`) dropped
   istart
+  iintro #Htie
   iintro Hm
-  imod (srvClusterBootOn_alloc ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz lm gp gps hgps ns au wl hwlau) $$ Hm
+  imod (srvClusterBootOn_alloc ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz lm gp gps hgps ns au wl hwlau (clk := clk)) $$ Htie Hm
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hp, Hns, Hsrl, Hkv, Hwl, Hetcd, Hhv, Hcl, H0, Hpm, Hrc, Hms,
       Hwns, Hpis, -⟩
   imodintro

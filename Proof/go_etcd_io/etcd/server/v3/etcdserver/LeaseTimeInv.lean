@@ -17,6 +17,7 @@ here: the grant stamps' authority (`γk.lt.gs`, S8).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClockMirror
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeTie
 
 @[expose] public section
@@ -577,21 +578,26 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **The lease timing's invariants** (#90, the promise ghost's S4; `tmp/s23-plan.md` §1, clock-free): the promises'
 invariant at `promiseN` and the promotion records' at `promoN`, the conjunct of the KV invariant (`kvInv`) every lease
-path reads them from. Allocated with the KV invariant (`kvInvOn_alloc_boot`), at empty states. -/
+path reads them from. Allocated with the KV invariant (`kvInvOn_alloc_boot`), at empty states. (#90 pg25, S7a;
+coordinator-E #84 7597332174, R-m) And, in a revocable deployment, the clock mirror at the program's own clock
+instances (`leasetiming.clockTieX`, instance-free, its instances pinned by `HasExt`): what the clock-reading lease
+paths compare a reading with a K-level bound by. -/
 def leaseTimeInvK (γk : KVNames) : IProp GF :=
-  iprop(inv promiseN (promiseInvK γk) ∗ inv promoN (promoInvK γk))
+  iprop(inv promiseN (promiseInvK γk) ∗ inv promoN (promoInvK γk) ∗
+    (⌜γk.lm = .revocable⌝ -∗ leasetiming.clockTieX γk))
 
 instance leaseTimeInvK_persistent (γk : KVNames) : Persistent (leaseTimeInvK (GF := GF) γk) := by
   unfold leaseTimeInvK; infer_instance
 
 /-- **The lease timing's invariants at empty states**: from the authorities of the promises' map `γk.lp`, the
 promotion records' map `γk.lt.pr` and the registrations' list `γk.lt.rg`, each empty (the starts allocate the three
-names fresh, `kvInvOn_alloc_boot`'s callers). -/
+names fresh, `kvInvOn_alloc_boot`'s callers); (pg25, S7a) with the start's guarded mirror at the KV names' clock. -/
 theorem leaseTimeInvK_alloc (γk : KVNames) (E : CoPset) :
-    ⊢ ghostMapAuth (GF := GF) γk.lp 1 (∅ : GMap w64 GName) -∗
+    ⊢ (⌜γk.lm = .revocable⌝ -∗ leasetiming.clockTieXc γk.clk) -∗
+      ghostMapAuth (GF := GF) γk.lp 1 (∅ : GMap w64 GName) -∗
       ghostMapAuth (GF := GF) γk.lt.pr 1 (∅ : GMap w64 (Rat × GName)) -∗
       monoListAuthOwn (GF := GF) γk.lt.rg 1 ([] : List (Rat × List w64)) ={E}=∗ leaseTimeInvK γk := by
-  iintro Hlp Hpr Hrg
+  iintro #Htie Hlp Hpr Hrg
   imod inv_alloc promiseN E (promiseInvK (GF := GF) γk) $$ [Hlp] with #Hp
   · inext
     iunfold promiseInvK
@@ -616,6 +622,10 @@ theorem leaseTimeInvK_alloc (γk : KVNames) (E : CoPset) :
   imodintro
   iunfold leaseTimeInvK
   iframe Hp Hr
+  iintro %hl
+  iapply (leasetiming.clockTieXc_kv (GF := GF) γk γk.clk rfl)
+  iapply Htie
+  ipureintro; exact hl
 
 end srvHF
 

@@ -71,8 +71,10 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
     (au : Bool := false) (wl : Option KVWl := none)
     (hwlau : au = true → wl = none := by first | exact fun h => nomatch h | exact fun _ => rfl)
     -- (#90 pg3) the KV names' lease timing names and constants, the caller's
-    (lt : LeaseTimeNames := {}) :
-    ⊢ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
+    (lt : LeaseTimeNames := {})
+    -- (#90 pg25, S7a) the KV names' clock name, the caller's (its guarded mirror the premise)
+    (clk : GName := 0) :
+    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
           γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
@@ -155,7 +157,7 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
   have hsz : GMap.size (GMap.listToSet ps) < 2 ^ 62 := by
     rw [GMap.size_list_to_set ps Hnd]; omega
   have hval := Membership.simple_valid _ hcne hnz' hsz
-  iintro #Hmarsh
+  iintro #Htie #Hmarsh
   imod (idCluster_alloc (GF := GF) (idPfxsOf ps) srvFloorFacts xs ⊤ Hpnd Hok)
     with ⟨%issued, %cnt, %wn, %fs, %gen, #Hcl, #H0, Hps, Htoks⟩
   imod (idPfxInvs_alloc (GF := GF) gen (fun p : w64 => p) ⊤ (idPfxsOf ps)) $$ Htoks with Hpis
@@ -215,7 +217,7 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
   -- the mode-`on` KV invariant at the bootstrap log
   imod (mono_list_own_alloc (GF := GF) [srvAuthSt0]) with ⟨%γh, Hh, -⟩
   let γk00 : KVNames := ⟨0, W64 0, apply.alarmChain true false false, [[], []], 0, 0,
-    ⟨issued, cnt, 0, gp, wn, 0, fs, 0, gen⟩, γh, γ.log, 0, lm, gps, 0, au, 0, 0, 0, 0, lt⟩
+    ⟨issued, cnt, 0, gp, wn, 0, fs, 0, gen⟩, γh, γ.log, 0, lm, gps, 0, au, 0, 0, clk, 0, lt⟩
   -- (no-mode N3 m5a) the cluster's workload pin
   imod (kvWlIs_alloc (GF := GF) γk00 wl) with ⟨%gw, #Hpin⟩
   let γk0 : KVNames := { γk00 with wlg := gw }
@@ -232,7 +234,7 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Option GName) with ⟨%γeo, Heo⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Option GName) with ⟨%γsp, Hsp⟩
   let γk : KVNames := { γk0 with st := γst, dep := γdep, lp := γlp, lt := { γk0.lt with pr := γpr, rg := γrg, eo := γeo, sp := γsp } }
-  imod (leaseTimeInvK_alloc (GF := GF) γk ⊤) $$ Hlp Hpr Hrg with #Hlti
+  imod (leaseTimeInvK_alloc (GF := GF) γk ⊤) $$ Htie Hlp Hpr Hrg with #Hlti
   -- (#90 pg13) the members' registration rights, minted with the cluster's names (`srvClusterBootOn_allocG`'s)
   imod (spRights_alloc (GF := GF) γk ps ∅ Hnd (fun _ _ => rfl)) $$ Hsp with ⟨%S, Hsp, Hspr⟩
   have hm : kvModel γk (bootEntries γ.boot) =
@@ -412,7 +414,7 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
     (clk : GName := 0)
     -- (#90, the promise ghost's S3b) the KV names' lease timing names and constants (`KVNames.lt`), the caller's
     (lt : LeaseTimeNames := {}) :
-    ⊢ |={⊤}=> ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
+    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ |={⊤}=> ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
           γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
           γk.ids.issued = issued ∧ γk.ids.cnt = cnt ∧ γk.ids.wn = wn ∧ γk.ids.fs = fs ∧ γk.ids.gen = gen ∧
@@ -494,6 +496,7 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
   have hsz : GMap.size (GMap.listToSet ps) < 2 ^ 62 := by
     rw [GMap.size_list_to_set ps Hnd]; omega
   have hval := Membership.simple_valid _ hcne hnz' hsz
+  iintro #Htie
   imod (idCluster_alloc (GF := GF) (idPfxsOf ps) srvFloorFacts xs ⊤ Hpnd Hok)
     with ⟨%issued, %cnt, %wn, %fs, %gen, #Hcl, #H0, Hps, Htoks⟩
   -- (R2c) each member's first key: its list, its registry cell, its facts' parameter
@@ -567,7 +570,7 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Option GName) with ⟨%γeo, Heo⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Option GName) with ⟨%γsp, Hsp⟩
   let γk : KVNames := { γk0 with st := γst, dep := γdep, lp := γlp, lt := { γk0.lt with pr := γpr, rg := γrg, eo := γeo, sp := γsp } }
-  imod (leaseTimeInvK_alloc (GF := GF) γk ⊤) $$ Hlp Hpr Hrg with #Hlti
+  imod (leaseTimeInvK_alloc (GF := GF) γk ⊤) $$ Htie Hlp Hpr Hrg with #Hlti
   -- (#90 pg11) the members' registration rights, minted with the cluster's names
   imod (spRights_alloc (GF := GF) γk ps ∅ Hnd (fun _ _ => rfl)) $$ Hsp with ⟨%S, Hsp, Hspr⟩
   have hm : kvModel γk (bootEntries γ.boot) =

@@ -3043,3 +3043,40 @@ Ruling (a), coordinator-E #84 7595910631; ledger 2026-12-10 pg23.
   graph (no axiom reaches them; control: `kvInv` reached by 24, as at pg21), so 5d changes no axiom's meaning.
 - No Spec file, `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
 - **Next:** 5e waits for S8 (pg23's follow-up: the grant slot `Wg` trivial until the `gs` stamp; pg22's texts 1-4).
+
+## pg25 (2026-12-10, promise ghost session 25: S7a started, on the WIP branch `lease-promise-ghost-s7a-wip/2026-12-10`)
+
+Coordinator-E approved the S7/S8/5e design (#84 7597332174; R-m with the condition that the existential ties to the
+readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts that can be revocable (E asked).
+
+- **Made (built green on the VM, with the usual temporary `sorry` at `lessor__Promote.lean:895`, OFF in the tree;
+  targets `NewServerAlloc`, `NewServerAllocOn` and their imports, 9309 jobs, `tmp/pg25-b4.log`):**
+  - `ClockMirror.lean`: `clockTieX γk` (instance-free: `∃ S ok hX, ⌜∀ S', HasExt clockExt at S' → S' = S⌝ ∗
+    clockTieInv γk`; the pure conjunct is E's condition made explicit, the docstrings say why), `clockTieXc c` (the same
+    at a clock name, what a start hands the allocation), `clockTieXc_kv`, `clockTieXc_nonRev` (a non-revocable start's
+    premise), and at the instances in scope `clockSem_unique`, `clockTieX_elim` (`clockTieX γk ⊢ clockTieInv γk`),
+    `clockTieXc_intro`, `clockTieX_intro`.
+  - `LeaseTimeInv.lean` (imports `ClockMirror`): `leaseTimeInvK` gains `(⌜γk.lm = .revocable⌝ -∗
+    leasetiming.clockTieX γk)`; `leaseTimeInvK_alloc` takes `(⌜γk.lm = .revocable⌝ -∗ leasetiming.clockTieXc γk.clk)`.
+  - The server's allocations take `(⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗` as their first premise:
+    `srvClusterBoot_allocGW`, `srvClusterBootOn_allocG` (had `clk`); `srvClusterBoot_allocG`, `srvClusterBoot_alloc`,
+    `srvClusterBootOn_alloc`, `server_cluster_alloc_on` (`Results.lean`) gain a last binder `(clk : GName := 0)`
+    (**pass it by name**, `(clk := clk)`: it follows `lt`); `srvClusterBootOn_alloc`'s KV names now take `clk`.
+    `kvInvOn_congr` unfolds `leasetiming.clockTieX leasetiming.clockTieInv`.
+- **Written, not built:** `etcdstart.clusterAllocNC` (premise; both branches `iintro #Htie` after `istart`, `$$ Htie`
+  to the allocations) and `etcdstart.alloc1W` (premise and `clk`).
+- **Left for S7a** (the premise passed up, `tmp/pg25-prem.py FILE THEOREM [--clk]` adds it; check where it inserts the
+  `iintro`: in `clusterAllocNC` it picked the next theorem's): `alloc3Http` (its `-- (2026-10-24 …)` comment line sits
+  between the binders and the `⊢`, so the script's `--clk` refused it), `allocNOnM`, `clusterAllocN`, `allocNW`,
+  `alloc1`, `alloc1_falseW` (`.none`: `clockTieXc_nonRev`), `alloc3W` and its callers (`restart`, `putget3`,
+  `cluster3`), `allocNOn`, `Alloc3On`'s and `MainAlloc`'s `srvClusterBootOn_alloc` calls (`.none`), `clusterStartDCK`
+  (`ClusterStartD.lean:536`; its `clk` is the mirror's), `clusterStartDC` and its callers (the `.none` ones:
+  `clockTieXc_nonRev`), `clusterStartDC_tie` (gives `clockTieXc_intro` of its mirror), `StartAuth`'s two revocable
+  starts (switch to `clusterStartDC_tie`), `putget`'s `TopLevelRobustness` proof (`clusterAllocNC` at `[id]`, `.none`?
+  check), `ClusterStart.lean:258`, and the examples `leaseexpiry` (`alloc1W` at `.revocable`: allocate a mirror,
+  `clockMirror_alloc`, under `Main.wp_proof`'s clock instances), `authlease` (`allocNOnM`, the same), `leasegrant`,
+  `lease`. Then the cone of `LeaseTimeInv.lean` (`etc/importers.py --leaves`), commit, fast-forward, delete the WIP.
+- **Cost note:** the start chain is ~40 call sites (the design's 150-300 lines underestimated it: every generic start
+  is generic in `lm`, so the premise climbs to each example's start).
+- No Spec file, `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
+  `server_cluster_alloc_on` (`Results.lean`, an exported result with no caller) gains the premise and `clk`.

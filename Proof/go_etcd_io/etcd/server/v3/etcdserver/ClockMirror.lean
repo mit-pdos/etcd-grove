@@ -133,6 +133,100 @@ theorem clockTieInv_raise (γk : KVNames) (E : CoPset) (hE : (↑clockTieN : CoP
 
 end glob
 
+/-! ### The mirror without the clock's instances (#90 pg25, S7a; coordinator-E #84 7597332174, R-m)
+
+The server's sections take no clock instances (the reason `clockTieInv` was not in `kvInv`, #84 7586648442), so the
+KV invariant's lease-timing conjunct (`leaseTimeInvK`) carries the mirror with the instances quantified, as the
+lessor's `xAnchor` does (r44). The quantified instances are **the program's own**, the ones every reading is made at:
+`HasExt clockExt` pins the semantics to the program's registered one (`HasExt.sem_eq`), and the definition says so
+(its pure conjunct: every semantics with a `HasExt` is that one); `ClockSemOk` and `HasExt` are propositions. So at
+the instances in scope of a clock-reading proof, `clockTieX` is `clockTieInv` at those instances (`clockTieX_elim`),
+not at some other semantics. -/
+
+section noinst
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- **The KV names' clock mirrors the program's clock** (instance-free): `clockTieInv γk` at the program's clock
+semantics `S` (with `ClockSemOk` and the `HasExt` pinning it), and `S` is the only semantics a `HasExt` admits, so the
+instances are the ones the readings use (see the section header). -/
+def clockTieX (γk : KVNames) : IProp GF :=
+  BIBase.exists fun (S : ExtSemantics clockExt) => BIBase.exists fun (_ : @ClockSemOk S) =>
+    BIBase.exists fun (_ : @HasExt _ _ _ clockExt S _) =>
+      iprop(⌜∀ S' : ExtSemantics clockExt, @HasExt _ _ _ clockExt S' _ → S' = S⌝ ∗ clockTieInv (Gg := Gg) γk)
+
+instance clockTieX_persistent (γk : KVNames) : Persistent (clockTieX (Gg := Gg) γk) := by
+  unfold clockTieX
+  refine BI.exists_persistent (h := fun S => ?_) _
+  refine BI.exists_persistent (h := fun hok => ?_) _
+  refine BI.exists_persistent (h := fun hX => ?_) _
+  infer_instance
+
+/-- **The mirror at clock name `c`, instance-free** (`clockTieX` at any KV names whose clock is `c`,
+`clockTieXc_kv`): what a start hands the KV invariant's allocation (`leaseTimeInvK_alloc`). -/
+def clockTieXc (c : GName) : IProp GF :=
+  BIBase.exists fun (S : ExtSemantics clockExt) => BIBase.exists fun (_ : @ClockSemOk S) =>
+    BIBase.exists fun (_ : @HasExt _ _ _ clockExt S _) =>
+      iprop(⌜∀ S' : ExtSemantics clockExt, @HasExt _ _ _ clockExt S' _ → S' = S⌝ ∗
+        inv clockTieN (clockMirror (Gg := Gg) c))
+
+instance clockTieXc_persistent (c : GName) : Persistent (clockTieXc (Gg := Gg) c) := by
+  unfold clockTieXc
+  refine BI.exists_persistent (h := fun S => ?_) _
+  refine BI.exists_persistent (h := fun hok => ?_) _
+  refine BI.exists_persistent (h := fun hX => ?_) _
+  infer_instance
+
+theorem clockTieXc_kv (γk : KVNames) (c : GName) (h : γk.clk = c) :
+    clockTieXc (Gg := Gg) c ⊢ clockTieX (Gg := Gg) γk := by
+  subst h
+  unfold clockTieXc clockTieX clockTieInv
+  exact .rfl
+
+/-- **A start's guarded mirror where the lease mode is not revocable**: nothing to give. -/
+theorem clockTieXc_nonRev (lm : lease.Mode) (h : lm ≠ .revocable) (c : GName) :
+    ⊢ (⌜lm = .revocable⌝ -∗ clockTieXc (Gg := Gg) c) := by
+  iintro %hl
+  exact absurd hl h
+
+end noinst
+
+section elim
+variable [GooseExts] [GooseSemantics] [GooseInterp] [S : ExtSemantics clockExt] [hok : ClockSemOk] [hX : HasExt clockExt]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+include S hok hX
+
+/-- The semantics of a `HasExt clockExt` is the program's: two agree. -/
+theorem clockSem_unique (S' : ExtSemantics clockExt) (hX' : @HasExt _ _ _ clockExt S' _) : S' = S :=
+  hX'.sem_eq.symm.trans hX.sem_eq
+
+/-- **The instance-free mirror at the instances in scope** (R-m's condition: the instances `clockTieX` quantifies are
+these, `clockSem_unique`). -/
+theorem clockTieX_elim (γk : KVNames) : clockTieX (Gg := Gg) γk ⊢ clockTieInv (Gg := Gg) γk := by
+  unfold clockTieX
+  iintro ⟨%S', %hok', %hX', -, #H⟩
+  have h : S' = S := hX'.sem_eq.symm.trans hX.sem_eq
+  subst h
+  iexact H
+
+/-- **The mirror at the instances in scope is the instance-free one** at the start's clock name. -/
+theorem clockTieXc_intro (c : GName) : inv clockTieN (clockMirror (Gg := Gg) c) ⊢ clockTieXc (Gg := Gg) c := by
+  iintro #H
+  unfold clockTieXc
+  iexists S, hok, hX
+  isplitr
+  · ipureintro; exact fun S' hX' => hX'.sem_eq.symm.trans hX.sem_eq
+  iexact H
+
+/-- `clockTieInv` at the instances in scope gives the instance-free mirror. -/
+theorem clockTieX_intro (γk : KVNames) : clockTieInv (Gg := Gg) γk ⊢ clockTieX (Gg := Gg) γk := by
+  unfold clockTieInv
+  exact (clockTieXc_intro γk.clk).trans (clockTieXc_kv γk γk.clk rfl)
+
+end elim
+
 end leasetiming
 end EtcdGrove
 end Perennial
