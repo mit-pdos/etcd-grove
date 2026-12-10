@@ -672,98 +672,23 @@ theorem bootstrap.wp_proof_distG2 [π : Net.NetProtoGS] [go.BasicIntoValInj]
     (hRm : removeBackendDurably.spec (GF := GF) (hG := hG))
     (hB : bootstrapBackend.specFirstGen (GF := GF) (hG := hG))
     (hExH : bootstrapBackend.existHolds.law (GF := GF) (hG := hG))
-    (hC : bootFs.fsCtx.law (GF := GF))
-    (hTM : bootLeft.touchMS.law (GF := GF) (hG := hG))
-    (hSn : bootLeft.snapS.law (GF := GF) (hG := hG))
-    (hDb : bootLeft.dbInit.law (GF := GF) (hG := hG))
-    (hW : bootLeft.haveWALD.law (GF := GF) (hG := hG)) :
-    bootstrap.specDist (GF := GF) (hG := hG) :=
-  bootstrap.wp_proof_distG hClus hStor hFin hRaft hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hErr hInfo hUint
-    hStr hInt hWrap (bootLeft.fs_law_holds hT hE hUn hDis hRm hB hExH hC hTM hSn hDb hW)
-
-/-- **`bootstrap.specDist` with `bootLeft.touchMS.law` discharged** (`bootstrap.wp_proof_distG2` with
-`bootLeft.touchMS_law_holds`; see the file header). -/
-theorem bootstrap.wp_proof_distG3 [π : Net.NetProtoGS] [go.BasicIntoValInj]
-    (hClus : bootstrapCluster.spec (GF := GF) (hG := hG) true)
-    (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
-    (hFin : bootstrappedCluster.Finalize.specFirst (GF := GF) (hG := hG))
-    (hRaft : bootstrapRaft.spec (GF := GF) (hG := hG))
-    (hClose : bootstrappedBackend.Close.spec (GF := GF) (hG := hG))
-    (hMemberDir : config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG))
-    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
-    (hPDT : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG))
-    (hNRT : rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG))
-    (hBytes : go_humanize.Bytes.spec (GF := GF) (hG := hG))
-    (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
-    (hErr : zap.Error.spec (GF := GF) (hG := hG))
-    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
-    (hUint : zap.Uint.spec (GF := GF) (hG := hG))
-    (hStr : zap.String.spec (GF := GF) (hG := hG))
-    (hInt : zap.Int'.spec (GF := GF) (hG := hG))
-    (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG))
-    (hT : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
-    (hE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
-      wal.Exist.spec (GF := GF) walCodec walSrvMr)
-    (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
-      wal.Unsaved.spec (GF := GF) walSrvMr)
-    (hDis : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
-      wal.Discard.spec (GF := GF) walSrvMr)
-    (hRm : removeBackendDurably.spec (GF := GF) (hG := hG))
-    (hB : bootstrapBackend.specFirstGen (GF := GF) (hG := hG))
-    (hExH : bootstrapBackend.existHolds.law (GF := GF) (hG := hG))
-    (hC : bootFs.fsCtx.law (GF := GF))
-    (hSn : bootLeft.snapS.law (GF := GF) (hG := hG))
-    (hDb : bootLeft.dbInit.law (GF := GF) (hG := hG))
-    (hW : bootLeft.haveWALD.law (GF := GF) (hG := hG)) :
-    bootstrap.specDist (GF := GF) (hG := hG) :=
-  bootstrap.wp_proof_distG2 hClus hStor hFin hRaft hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hErr hInfo hUint
-    hStr hInt hWrap hT hE hUn hDis hRm hB hExH hC (bootLeft.touchMS_law_holds hT) hSn hDb hW
-
-/-- **`bootstrap.specDist` with `bootLeft.snapS.law` discharged** (`bootstrap.wp_proof_distG3` with
-`bootLeft.snapS_law_holds`; see the file header): the callees' specs, `bootFs.fsCtx.law` and `bootLeft.dbInit.law`. -/
-theorem bootstrap.wp_proof_distG4 [π : Net.NetProtoGS] [go.BasicIntoValInj]
-    (hClus : bootstrapCluster.spec (GF := GF) (hG := hG) true)
-    (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
-    (hFin : bootstrappedCluster.Finalize.specFirst (GF := GF) (hG := hG))
-    (hRaft : bootstrapRaft.spec (GF := GF) (hG := hG))
-    (hClose : bootstrappedBackend.Close.spec (GF := GF) (hG := hG))
-    (hMemberDir : config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG))
-    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
-    (hPDT : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG))
-    (hNRT : rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG))
-    (hBytes : go_humanize.Bytes.spec (GF := GF) (hG := hG))
-    (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
-    (hErr : zap.Error.spec (GF := GF) (hG := hG))
-    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
-    (hUint : zap.Uint.spec (GF := GF) (hG := hG))
-    (hStr : zap.String.spec (GF := GF) (hG := hG))
-    (hInt : zap.Int'.spec (GF := GF) (hG := hG))
-    (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG))
-    (hT : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
-    (hE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
-      wal.Exist.spec (GF := GF) walCodec walSrvMr)
-    (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
-      wal.Unsaved.spec (GF := GF) walSrvMr)
-    (hDis : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
-      wal.Discard.spec (GF := GF) walSrvMr)
-    (hRm : removeBackendDurably.spec (GF := GF) (hG := hG))
-    (hB : bootstrapBackend.specFirstGen (GF := GF) (hG := hG))
-    (hExH : bootstrapBackend.existHolds.law (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hC : bootFs.fsCtx.law (GF := GF))
     (hDb : bootLeft.dbInit.law (GF := GF) (hG := hG))
-    (hW : bootLeft.haveWALD.law (GF := GF) (hG := hG)) :
+    (hBr : bootLeft.dWF.law (GF := GF))
+    (hH : bootLeft.haveWALHard.law (GF := GF) (hG := hG))
+    (hTn : bootLeft.haveWALTorn.law (GF := GF) (hG := hG))
+    (hS : bootLeft.tornSnap.law (GF := GF)) :
     bootstrap.specDist (GF := GF) (hG := hG) :=
-  bootstrap.wp_proof_distG3 hClus hStor hFin hRaft hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hErr hInfo hUint
-    hStr hInt hWrap hT hE hUn hDis hRm hB hExH hC (bootLeft.snapS_law_holds hSnap) hDb hW
+  bootstrap.wp_proof_distG hClus hStor hFin hRaft hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hErr hInfo hUint
+    hStr hInt hWrap (bootLeft.fs_law_holds hT hE hUn hDis hRm hB hExH hSnap hC hDb hBr hH hTn hS)
 
-/-- **`bootstrap.specDist` over callee specs, the environment's `bootFs.fsCtx.law` and case (D)'s open
-`bootLeft.haveWALD.law`** (#85 route A): `distG4` with `bootLeft.dbInit.law` discharged (`bootLeft.dbInit_law_holds`,
-bdD2, A4 R2). (F12 (D1), 2026-12-10, bdD3) `memberAreasLeft`'s case (D) (`walAreaTornA`) goes through
-`BootLeftTornD.lean`; its `haveWAL` path is the hypothesis `hW` (`bootLeft.haveWALD.law`'s docstring: not provable at
-(D)'s current data side). -/
+/-- **`bootstrap.specDist` over callee specs, the environment's `bootFs.fsCtx.law` and case (D)'s laws** (#85 route
+A): `distG2` with `bootLeft.dbInit.law` discharged (`bootLeft.dbInit_law_holds`, bdD2, A4 R2). (F12 (D1), bdD3,
+2026-12-10) `memberAreasLeft`'s case (D) (`walAreaTornA`) goes through `BootLeftTornD.lean` over the draft data side
+(`BootLeftDWF.lean`): its hypotheses are the bridge `hBr` (`bootLeft.dWF.law`, open: false at (D)'s current text), the
+linked hard and torn paths `hH`, `hTn` (for the Link: `bootFirstG.haveWAL_hard_linked`, `haveWAL_tornA_linked`) and
+the torn path's open `hS` (`bootLeft.tornSnap.law`). -/
 theorem bootstrap.wp_proof_distG5 [π : Net.NetProtoGS] [go.BasicIntoValInj]
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG) true)
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
@@ -796,10 +721,13 @@ theorem bootstrap.wp_proof_distG5 [π : Net.NetProtoGS] [go.BasicIntoValInj]
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hC : bootFs.fsCtx.law (GF := GF))
     (hExN : bootstrapBackend.existNamed.law (GF := GF) (hG := hG))
-    (hW : bootLeft.haveWALD.law (GF := GF) (hG := hG)) :
+    (hBr : bootLeft.dWF.law (GF := GF))
+    (hH : bootLeft.haveWALHard.law (GF := GF) (hG := hG))
+    (hTn : bootLeft.haveWALTorn.law (GF := GF) (hG := hG))
+    (hS : bootLeft.tornSnap.law (GF := GF)) :
     bootstrap.specDist (GF := GF) (hG := hG) :=
-  bootstrap.wp_proof_distG4 hClus hStor hFin hRaft hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hErr hInfo hUint
-    hStr hInt hWrap hT hE hUn hDis hRm hB hExH hSnap hC (bootLeft.dbInit_law_holds hB hExN) hW
+  bootstrap.wp_proof_distG2 hClus hStor hFin hRaft hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hErr hInfo hUint
+    hStr hInt hWrap hT hE hUn hDis hRm hB hExH hSnap hC (bootLeft.dbInit_law_holds hB hExN) hBr hH hTn hS
 
 end proof
 

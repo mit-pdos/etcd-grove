@@ -24,6 +24,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftLawsProof
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftLawsProof3
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftTornD
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftDWFPipe
 
 @[expose] public section
 
@@ -72,8 +73,10 @@ theorem bootLeft.backendS_holds (hB : bootstrapBackend.specFirstGen (GF := GF) (
       iintro %Φ ⟨-, -, -, -, -, ⟨-, %hp⟩, -, -⟩ -
       exact (hP hp).elim
 
-/-- **`bootLeft.fs.law`**, from the callees' specs, the environment premise `bootFs.fsCtx.law` and the open laws
-`bootLeft.touchMS.law`, `bootLeft.snapS.law`, `bootLeft.dbInit.law`, `bootLeft.haveWALD.law` (see the file header). -/
+/-- **`bootLeft.fs.law`**, from the callees' specs, the environment premise `bootFs.fsCtx.law`, the open law
+`bootLeft.dbInit.law`, and case (D)'s: the bridge to the draft data side `bootLeft.dWF.law` (`BootLeftDWF.lean`), the
+linked hard and torn paths (`bootLeft.haveWALHard.law`, `bootLeft.haveWALTorn.law`, the Link's) and the torn path's
+open `bootLeft.tornSnap.law` (see the file header). -/
 theorem bootLeft.fs_law_holds
     (hT : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
@@ -86,27 +89,28 @@ theorem bootLeft.fs_law_holds
     (hRm : removeBackendDurably.spec (GF := GF) (hG := hG))
     (hB : bootstrapBackend.specFirstGen (GF := GF) (hG := hG))
     (hExH : bootstrapBackend.existHolds.law (GF := GF) (hG := hG))
+    (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hC : bootFs.fsCtx.law (GF := GF))
-    (hTM : bootLeft.touchMS.law (GF := GF) (hG := hG))
-    (hSn : bootLeft.snapS.law (GF := GF) (hG := hG))
     (hDb : bootLeft.dbInit.law (GF := GF) (hG := hG))
-    (hW : bootLeft.haveWALD.law (GF := GF) (hG := hG)) :
+    (hBr : bootLeft.dWF.law (GF := GF))
+    (hH : bootLeft.haveWALHard.law (GF := GF) (hG := hG))
+    (hTn : bootLeft.haveWALTorn.law (GF := GF) (hG := hG))
+    (hS : bootLeft.tornSnap.law (GF := GF)) :
     bootLeft.fs.law (GF := GF) (hG := hG) := by
   intro _ _ cfg N cl Lk Ir hnf h1 hd h2 h3 h4
-  have hW' := fun a => hW cfg a hnf h1 hd h2
-  have hF : ∀ a, bootLeft.haveBackend.law cfg (bootLeft.sFhD cfg a) (Classical.choose (hW' a)) ∧
-      bootLeft.haveDirW.law cfg (Classical.choose (hW' a)) (Classical.choose (Classical.choose_spec (hW' a))) ∧
-      bootLeft.haveTorn.law cfg (Classical.choose (Classical.choose_spec (hW' a))) :=
-    fun a => Classical.choose_spec (Classical.choose_spec (hW' a))
-  exact ⟨bootLeft.Ix GF, Option backend.Data, bootLeft.sFw cfg, bootLeft.sFsn cfg, bootLeft.sFx0 cfg,
-    bootLeft.sFtL cfg, bootLeft.sFtL cfg, bootLeft.sFvL cfg, bootLeft.sFhL cfg, bootLeft.sFhL cfg,
-    bootLeft.sFx cfg, bootLeft.FhL (fun a => Classical.choose (hW' a)),
-    bootLeft.FhL (fun a => Classical.choose (Classical.choose_spec (hW' a))),
-    bootLeft.touchData_law_holds hT cfg, hTM hC cfg,
-    fun p => ⟨hSn hC cfg p h1 hd, bootLeft.walExistL_holds hE hC cfg hd p, bootLeft.unsavedL_holds hUn hC cfg p,
-      (bootLeft.haveL_holds cfg _ _ hF p).1, (bootLeft.haveL_holds cfg _ _ hF p).2.1,
-      (bootLeft.haveL_holds cfg _ _ hF p).2.2,
-      bootLeft.rmBackendL_holds hRm hC cfg hd p, bootLeft.discardL_holds hDis hC cfg p⟩,
+  have hF := fun a => bootLeft.haveWALD_holds hH hTn hS hC cfg N cl Lk Ir hnf h1 hd h2 h3 h4 a
+  have hFl : ∀ p : bootLeft.Ix GF, bootLeft.sFhL cfg cl p =
+      match p.2 with | .tornD => bootLeft.sFhD cfg cl p.1 | _ => iprop(False) := by
+    intro ⟨_, c⟩; cases c <;> rfl
+  have hL := bootLeft.haveL_holds cfg (bootLeft.haveRes cfg cl Lk Ir) (bootLeft.sFhD cfg cl) (bootLeft.hvD1 cfg)
+    (bootLeft.hvD1 cfg) hF (bootLeft.sFhL cfg cl) hFl
+  exact ⟨bootLeft.Ix GF, Option backend.Data, bootLeft.sFw cfg, bootLeft.sFsnL cfg cl, bootLeft.sFx0L cfg cl,
+    bootLeft.sFtL cfg cl, bootLeft.sFtL cfg cl, bootLeft.sFvL cfg, bootLeft.sFhL cfg cl, bootLeft.sFhL cfg cl,
+    bootLeft.sFx cfg, bootLeft.FhL (bootLeft.hvD1 cfg), bootLeft.FhL (bootLeft.hvD1 cfg),
+    bootLeft.touchData_law_holds hT cfg, bootLeft.touchMSL_law_holds hT hBr cfg cl,
+    fun p => ⟨bootLeft.snapL_holds hSnap hC cfg cl h1 hd p, bootLeft.walExistL_holds hE hC cfg cl hd p,
+      bootLeft.unsavedL_holds hUn hC cfg cl p, (hL p).1, (hL p).2.1, (hL p).2.2,
+      bootLeft.rmBackendL_holds hRm hC cfg cl hd p, bootLeft.discardL_holds hDis hC cfg p⟩,
     bootLeft.backendS_holds hB hExH hDb cfg N cl Lk Ir h1 h2 h3 h4⟩
 
 end holds
