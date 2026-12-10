@@ -30189,6 +30189,23 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     Internally `RecFail` (`WalEncDecoder.lean`) gains the same fact, so the decoder's stop at a `GoFail` point is the
     `badRec` of `decStep`'s `none` arm.
   - *Decision:* approved, coordinator-E #84 7585721300 (request: zeldovich-proving-2, "one proved spec text change").
+- **2026-12-10, F12 (D1) step 5: fact (2) of `WAL.ReadAll.spec` is not provable as post wands over three tags.**
+  - *Spec:* `WAL.ReadAll.spec`, approved text (2) (`walDecStopI dir i -∗ errTreeNot err ueof` in the error arm,
+    `walDecStopI dir i -∗ False` in the success arm); not yet applied.
+  - *Defect:* the wands' premise is persistent and may be minted after `ReadAll` returns: `walTailsRes_hardIns`
+    (the idle pins of `Unsaved`/`ValidSnapshotEntries`) mints `walDecStopI dir i` at any idle point of the generation
+    whose tail is `TailHard ∧ ¬ TailTorn`, the incarnation only bumped by `Discard`. A plain wand cannot open the
+    invariant, so the proof must fix the tag of `(dir, i)` at `ReadAll`'s registration. It can when the tail is hard
+    (mint hard: `HardHandle`, the read fails at the hard stop), torn (mint torn: agreement refutes the wand's premise)
+    or zeroed (`TailZeros`: mint clean). It cannot at a soft unzeroed tail (`wr = z0`, the reader from `z0` at an
+    `io.ErrUnexpectedEOF` stop), exactly the case where the error is `ueof` and `errTreeNot` is false: no tag fits.
+  - *Evidence:* the D1 proof attempt (step 5); `TornTag` has `torn`/`hard`/`clean` only (`Ghost.lean`).
+  - *Proposed change:* (A) proof-only: a fourth tag (`soft`, `tt .soft` = `¬ (TailHard ∧ ¬ TailTorn)`, stable in a
+    generation since `TailHard` reads only `lay.old`/`z0` and the stream length), minted at `ReadAll`'s registration,
+    preserved by every step that changes a layout; or (B) a spec text change: the witness taken in the pre, as
+    `walTornI` is (`(⌜¬ hk⌝ ∨ walDecStopI dir i)`, persistent), the post facts under `hk` (`errTreeNot err ueof`, no
+    success arm), proved by a lookup at registration (`walTailsRes_hardLook`, `hardIn` -> `HardHandle`).
+  - *Decision:* pending (asked of the lead, zeldovich-proving-2).
 - **Decision:** approved, coordinator-E #84 7579604207 (independent sub-batch, before F12). As done: the hypothesis is
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
