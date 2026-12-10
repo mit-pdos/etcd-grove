@@ -2953,3 +2953,49 @@ Left (in order, `notes/lease-promise-ghost-s6.md` §5):
 - `lease-promise-ghost/2026-12-10` fast-forwarded to the WIP branch's head; the WIP branch
   `lease-promise-ghost-5c-wip/2026-12-10` deleted (local and remote).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
+
+## pg22 (2026-12-10, promise ghost session 22: 5d/5e's first check; stopped, texts beyond §3 needed)
+
+No Lean edited, nothing built. The first check of the task ("do 5d/5e as designed need texts beyond those approved?"):
+yes. Read against the tree at `9bc8535763`.
+
+- **5d does not build alone.** `srvLeLend` (`InvApplier.lean:942`) gives `∀ id, lessorWg γl id ε` from the pins
+  (`srvWPins_wg`). With §3.1's real `Wg` pin (`srvWg`, which needs `ε`'s `eo` record, a prefix and S8's `gs` stamp)
+  that is unprovable, so `srvLpFix.leLend`, `NewServer`, `NewServerR` and `SnapApplyOpts` break until 5e lands. The
+  rest of 5d is within §3: `lessorOk`'s `Promote` triple gains `[∗list] id ∈ L, □ lease.lessorWp γl id n` (§3.3,
+  approved), `leasePromote` builds each `srvWp` from `srvLPEv` (`Pc`, `lastIsClaim`, `Nodup`, the inclusion) and its
+  spend's `eo` record, `lessorWp` from that with `srv_wvLaw`; `NewServer`/`NewServerR` pass the `if`'s pins to
+  `NewLessor` (no `wvLaw` premise there).
+- **5e needs four texts §3.5 does not give:**
+  1. **`lease.lessor.Grant.spec`** (`Spec/.../lease/lessor__Grant.lean:61`) and apply's `isApplyLessor` `Grant` triple
+     (`apply/Contracts.lean:454`): the payload is required even for a grant that fails (`id = 0`, TTL too big,
+     `id ∈ L`: Go's `ErrLeaseExists`, reachable), and `srvWg` holds `id ∈ (kvLeases γk P).ids`, false there. So the
+     payload must be conditional on success:
+     `(lease.epochEnded γl ε ∨ □ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ lease.lessorWg γl id ε))`
+     (apply's: `□ (⌜grantIdsOk L id ttl⌝ -∗ lease.lessorWg (mvccLeases γ) id ε)`). The lessor's proof reads the
+     payload only on the success branch.
+  2. **`srvLessorEpoch`'s primary arm** (`InvApplier.lean:897`) has no `eo` record, and `srvWg`'s first conjunct is
+     `ε ↪[γk.lt.eo]□ some γl`; nothing else in `srvLeLend`'s reach has it. Text:
+     `⌜ε = uint.nat c⌝ ∗ ε ↪[γk.lt.eo]□ (some γl : Option GName) ∗ ∃ Pc, monoListLbOwn γk.rlog Pc ∗ ⌜lastIsClaim γk Pc ε⌝`
+     (source: `leasePromote`'s post, in `ApplyLeasePrimary`'s own branch).
+  3. **The carrier of `GrantEv` to `LeaseGrant`.** §3.5 changes only `leLend`, but `LeaseGrant`'s proof needs
+     `E.GrantEv g.id ε` and `grantPre` (`apply/Chain.lean:2836`) has none; the producer knows the claim `cl`, not `ε`.
+     Texts: `leLend`'s right arm `⌜ε = uint.nat c⌝ ∗ □ (∀ id, E.GrantEv id ε -∗ lease.lessorWg (mvccLeases E.γ) id ε)`;
+     `grantPre` gains `(⌜grantIdsOk T g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl))`; `dispatch.spec`,
+     `uberApplier.Apply.spec` and `Apply.specRec` gain `apply.grantEv E rq cl T v3` (as `apply.lpEv`:
+     `if dispatchKind rq = .leaseGrant ∧ v3 = true then ∀ g, ⌜rq.leaseGrant = some g⌝ -∗ ⌜grantIdsOk T g.id g.ttl⌝ -∗
+     E.GrantEv g.id (uint.nat cl) else True`); `srvLpFix` a 4-tuple with `GrantEv` (the 40 literal environments).
+  4. **The server's `GrantEv`** needs the grant ids' `Nodup` (`srvWg` has it, §3.5's text does not), and §3.5's
+     `claimPrefix` is not defined:
+     `srvGrantEv γk id ε := if γk.lm = .revocable then ∃ P, monoListLbOwn γk.rlog P ∗ ⌜uint.nat (kvClaim γk P) = ε ∧
+     (∀ Pc, Pc <+: P → lastIsClaim γk Pc ε → id ∉ (kvLeases γk Pc).ids) ∧ id ∈ (kvLeases γk P).ids ∧
+     (logRevGrantIds γk.lm P).Nodup⌝ ∗ ∃ τ0, id ↪[γk.lt.gs]□ τ0 else True`.
+     Its producer is `applyEntryNormal`'s grant arm (`kv_entry_grantFresh_on` for `id ∉` the claim prefix's table).
+- **S6-e's named hypothesis cannot stay out of a `Link`.** Without the stamp the gap sits in `srvLeLend` (or, with it,
+  at the producer in `applyEntryNormal`); both are on the linked path (`srvLpFix.leLend` → `NewServer`/`NewServerR`/
+  `SnapApplyOpts`; `applyEntryNormal` → its `wp_proof`), so a hypothesis there becomes a hypothesis of a linked
+  `wp_proof`. Options for E: (a) 5d with `Wg`'s pin trivial until S8 (`srvWPins` revocable =
+  `lessorTimePins γl (srvW γk) (srvWp γk) (fun _ _ _ => True)`; §3.1 differs only in that slot; `srvLeLend` unchanged;
+  builds alone), 5e at S8 with texts 1-4; (b) `srvWg` without the `gs` stamp until S8 (nothing reads it yet), then 5e
+  now with 1-4 and no hypothesis; (c) allow the hypothesis in the `Link`s. Recommended: (a).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
