@@ -192,7 +192,10 @@ theorem lease.reachedBy_readAU (X : Rat) (r : w64) :
     icases HX with ⟨%S', %hok', %hX', %n, #Hn, %hn⟩
     have e : S' = _ := hX'.sem_eq.symm.trans hXl.sem_eq
     subst e
-    ihave %hle := realTimeLb_valid (G := hG.goose_globalGS) τ' n $$ [Ho Hn]
+    ihave ⟨⟨Ho, -⟩, %hle⟩ := persistent_entails_left (realTimeLb_valid (G := hG.goose_globalGS) τ' n) $$ [Ho]
+    · isplitl [Ho]
+      · iexact Ho
+      · iexact Hn
     imodintro
     iframe Ho
     ipureintro
