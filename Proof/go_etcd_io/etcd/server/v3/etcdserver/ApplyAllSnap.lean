@@ -317,12 +317,15 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   icases HsciN with ⟨-, -, #HinvN, -⟩
   imod (applyThread_m0_le (Rw := TRow.triv) (Lk := srvLink γr.raft.raft ρ.lw) γ' st') $$ HinvN Hst
     with ⟨Hst, %Hm0le'⟩
-  ihave #HrtMN : srvRtMirror γr.raft.raft.cl γ'.m0.1 γn.t0 (rtMax rtm rt) $$ []
-  · iapply srvRtMirror_swap γr.raft.raft.cl γ.m0.1 γ'.m0.1 γn.t0 (rtMax rtm rt) n
-      (by rw [← hnI, hsvn, ← hci']; exact Hm0le') $$ HrtM'
-    icases HcovL with (%h0 | #Hc)
-    · exfalso; rw [← hnI] at h0; omega
+  ihave #HcovN : (⌜rtMax rtm rt = W64 0⌝ ∨ srvRtCov γr.raft.raft.cl (rtMax rtm rt) n) $$ []
+  · icases HcovL with (%h0 | #Hc)
+    · exfalso; rw [← hnI] at h0
+      have h2 : (0 : Int) ≤ uint.Z ai := by word
+      omega
     · iright; iexact Hc
+  have hk' : uint.Z γ'.m0.1 ≤ ((n : Nat) : Int) := by
+    have h1 := hci'; rw [← hnI, hsvn, ← h1]; exact Hm0le'
+  ihave #HrtMN := srvRtMirror_swap γr.raft.raft.cl γ.m0.1 γ'.m0.1 γn.t0 (rtMax rtm rt) n hk' $$ HrtM' HcovN
   -- the apply thread's reader token, at the new environment's store (`beSucc` keeps it)
   ihave Hrdk : mvcc.api.mvccReaders (GF := GF) E'.γ 1 $$ [Hrdk]
   · iapply (show mvcc.api.mvccReaders (GF := GF) E.γ 1 ⊢ mvcc.api.mvccReaders E'.γ 1 by
