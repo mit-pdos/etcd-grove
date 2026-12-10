@@ -310,6 +310,14 @@ A spec that breaks one of these is wrong, whatever else it does well, and is not
 - **Linearizability is the caller's atomic update, written in the triple**, not behind a helper
   definition, and in the shape of the closest sibling spec (a server operation and the client
   operation that calls it). (`put.md`, critique 4)
+- **In a read's atomic update the caller picks the value, so its view must pin it.** In
+  `|={⊤,E}=> ∃ x, View x ∗ (View x ={E,⊤}=∗ Φ x)`, the client chooses `x`. This is sound only when
+  `View` is an authoritative ghost resource whose agreement forces the true value (`bootView γ m`).
+  When the view is a fact or a filter (`fun _ => True`, a pure disjunction, persistent certificates),
+  the callee must choose: `∀ x, View x -∗ Φ x`, i.e. the code reports what it read and guarantees
+  `View` of it. Check this by instantiating the view at its weakest value and asking whether a client
+  could pick an impossible return. (`metaRangeSpecR`'s default `True` let a client "read"
+  `some (0, 42)` where Go returns none; caught before landing, #84 7592192215.)
 - **A commit point the client chooses is an atomic update the library hands out.** When the client
   decides *when* a library step takes effect (raft's Ready: written to disk first, or at once), the
   library's spec gives the client an atomic update to fire at that moment, inside its own atomic step
