@@ -1651,7 +1651,7 @@ theorem bootstrapBackend.wp_proof
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg haveWAL rp N cl Lk Ir Fx mf D0 Qc0 Qo0 xb hdd hcfg hN hdbo hEx
+  intro _ _ cfg haveWAL rp N cl Lk Ir Fx mf D0 Qc0 Qo0 Qs0 xb hdd hcfg hN hdbo hEx
   rcases haveWAL with _ | _ <;> rcases rp with _ | ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩
   · -- the first start (`haveWAL = false`)
     dsimp only
@@ -1749,13 +1749,18 @@ theorem bootstrapBackend.wp_proof
           (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB)))
         cfg.UnsafeNoFsync' (bootQoS beE Qo0 Qs0) io mf ∗ "err" ∷ err_ptr ↦ GoInterface.nil)
       with [Hpath Hlaw err] as ⟨Hpath, err⟩
-    · have hbe : beE = false := by cases beE <;> simp_all
+    · -- `beExist`: no sync, the open's frame
+      have hbe : beE = true := by cases beE <;> simp only [Bool.not_true, Bool.not_false] at hnb ⊢ <;> cases hnb
+      subst hbe
+      iframe err
+      have hq : bootQoS true Qo0 Qs0 = Qo0 := by funext x; rfl
+      rw [hq]
+      iexact Hpath
+    · -- `!beExist`: the sync, the synced frame
+      have hbe : beE = false := by cases beE <;> simp only [Bool.not_true, Bool.not_false] at hnb ⊢ <;> cases hnb
       subst hbe
       wp_apply (wp_syncBackendDir_outL hSBD cfg hdd) $$ [$Hpkg $Hpath $Hlaw] as Hpath
       (try wp_auto)
-      wp_join_done
-    · have hbe : beE = true := by cases beE <;> simp_all
-      subst hbe
       wp_join_done
     -- `ci.SetBackend(be)`: the protocol moves to the boot backend's names
     let π' := futPhys π0 γB
