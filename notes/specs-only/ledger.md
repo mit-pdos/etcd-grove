@@ -30704,6 +30704,35 @@ pass at fork `ffcd2bf`).
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
   (`image_clusterImageOk`). See the axiom-review note's last section.
+### 2026-12-10 #92 hServe kvnr G1d (and G1a, G1b im half): grpc-prometheus's unary interceptor refuses nothing
+- **Spec:** `grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec` (an axiom's,
+  `Spec/github_com/grpc_ecosystem/go_grpc_middleware/providers/prometheus/ServerMetrics__UnaryServerInterceptor.lean`);
+  `v3rpc.Server.spec` and `etcdstart.grpcUpMAt`, which carry its post; `Serve_dist.kvNR.law`
+  (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeOffLaws.lean`).
+- **Defect:** the axiom gives `im` only `srvInterceptorOk`, under which an interceptor may answer an error of its own,
+  so `kvNR.law`'s `grpcRunNRMd` through `[il, im, iu]` needs a premise on `im` that nothing gives (the row "G1a (il
+  half; im half with G1d)" above: `il`'s half landed, `0b4b1757a0`).
+- **Evidence:** go-grpc-middleware v2.3.4 `interceptors/server.go:16-28` (v2.1.0 the same): one `return`, the
+  handler's `resp, err`, after `handler(newCtx, req)` with `newCtx` the same `ctx` (providers/prometheus v1.1.0
+  `reporter.go`, `reporter` ends `return r, ctx`). Fresh non-author review (G1d helper, 2026-12-10,
+  `notes/axiom-review/prom-unary-nr.md`): not refuted relative to the Ok conjunct; its Go test `TestTransparent`
+  (`examples/axiomcx/promutf8`, at etcd's versions and configuration: errors nil, a status error, a wrapped
+  `context.Canceled`, `context.DeadlineExceeded` and a plain error, the handler called once at the same context, its
+  result returned `==`). The review's other finding, a non-UTF-8 `FullMethod` panics before the handler, is the
+  Ok conjunct's (so NR's too), fixed by its own row ("grpc-prometheus's `UnaryServerInterceptor`: the call's
+  `FullMethod` valid UTF-8", branch `prom-utf8/2026-12-10`), which lands first. Classification: a spec gap, not an
+  etcd bug.
+- **Proposed change:** the axiom's post gains `□ ∀ Q, srvInterceptorNR ic iprop(True) Q` (G1d, claims more);
+  `Server.spec`'s post and `grpcUpMAt` gain `□ ∀ Q, srvInterceptorNR im iprop(True) Q` (G1b, im half); `kvNR.law`'s
+  premises gain `srvInterceptorNR im iprop(True) v3rpc.learnerReqOk` (G1a, im half), discharged in
+  `servesOff_law_holds` from `grpcUpMAt`; `kvNRim.law` (the law with that premise, `KvNRGaps.lean`) retires into it,
+  and `Serve_dist.kvNR_law_of` proves `kvNR.law` over the remaining named gaps (`v3rpc.txnWriteNR.law`,
+  `Serve_dist.kvNR_put/delete/compact.gap`).
+- **TCB:** no axiom or `sorry` added; one axiom claims more (this one: its post gains a conjunct); the fingerprint rows
+  it moves, with their polarity, from `etc/fpwalk.py` and `etc/tcb-report.py --check` on the VM: to be listed.
+- **Decision:** G1a's full text approved, coordinator-E #92 7587749982; G1d not refuted, to Frans after the
+  false-axiom fix lands (E #92 7589434175); pending Frans.
+
 ### 2026-12-10 #92 hServe kvnr G1a (il half; im half with G1d), G1b (il), G1c: the log interceptor refuses nothing
 - **Spec:** `Serve_dist.kvNR.law` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeOffLaws.lean`),
   `v3rpc.Server.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Server.lean`) and
