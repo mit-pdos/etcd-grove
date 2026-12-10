@@ -43,24 +43,15 @@ mention EtcdServer.monitorStorageVersion.wp_proof srvRaftNode
 mention etcd_dist.NewPeerHandler_dist.wp_proof raftPropose
 mention etcd_dist.NewPeerHandler_dist.wp_proof srvRaftLogInv
 mention etcd_dist.NewPeerHandler_dist.wp_proof srvRaftNode
-mention etcd_dist.RequestProgress_dist.wp_proof etcdSvc
-mention etcd_dist.RequestProgress_dist.wp_proof srvRaftLogInv
 mention etcd_dist.Serve_dist.wp_proof etcdSvcW
 mention etcd_dist.Serve_dist.wp_proof raftPropose
 mention etcd_dist.Serve_dist.wp_proof raftState
 mention etcd_dist.Serve_dist.wp_proof srvRaftLogInv
 mention etcd_dist.Serve_dist.wp_proof srvRaftNode
-mention etcd_dist.Watch_dist.wp_proof etcdSvc
-mention etcd_dist.Watch_dist.wp_proof srvRaftLogInv
 mention etcd_dist.authd.Lease_GrantOn_dist.wp_proof etcdSvc
-mention etcd_dist.authd.Lease_GrantOn_dist.wp_proof srvRaftLogInv
 mention etcd_dist.authd.Lease_LeasesOn_dist.wp_proof etcdSvc
-mention etcd_dist.authd.Lease_LeasesOn_dist.wp_proof srvRaftLogInv
 mention etcd_dist.authd.Lease_RevokeOn_dist.wp_proof etcdSvc
-mention etcd_dist.authd.Lease_RevokeOn_dist.wp_proof srvRaftLogInv
 mention etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof etcdSvc
-mention etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof srvRaftLogInv
 mention etcd_dist.authd.WatchOn_dist.wp_proof etcdSvc
-mention etcd_dist.authd.WatchOn_dist.wp_proof srvRaftLogInv
 missing EtcdServer.Put.wp_proof
 missing EtcdServer.Range.wp_proof

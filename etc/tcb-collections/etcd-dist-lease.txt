@@ -31,8 +31,6 @@ opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque mvcc.kvEncode
-opaque mvcc.viewFk
 opaque noRefusalAt
 opaque prometheus.vecLabels
 opaque streamRepModelOf
