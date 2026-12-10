@@ -29971,10 +29971,14 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **The lend record's pin** (`dataLend c cl g j Js`): the record is the store's own snapshot directory's, so its path is
   `config.snapDirOf c.dd` of the store's `DataN` (`osPathS R (snapDirOf c.dd) discard Js`), not an arbitrary
   directory `γd`.
-- **`dataFloorT` gains `cl`** (its own line: `dataFloorT` is in clusterStartDCC's cone): design (B) puts the lend record
-  (`dataLend`, which needs the image's `cl`) in `dataFloorT`'s slot, so `dataFloorT c g x` becomes `dataFloorT c cl g x`
-  and moves to the HeapGS section. The users are listed in the commit. Any axiom fingerprint it moves goes into the
-  M′+lend per-axiom table for E.
+- **`dataFloorT` gains `r : Bool`** (its own line: `dataFloorT` is in clusterStartDCC's cone; amended at C1, in place of
+  `cl`): the lend record keeps the image as its map element (`ghostMapElem c.γs j discard Dj`, timeless) instead of
+  `□ dataImgG` (whose client certificate need not be timeless, and the body must stay timeless), so it needs no `cl`.
+  `r` marks the rename's arm (`ren j`: `true`), where the take's "committed" state (the record joined into the
+  rename's name) is allowed; the other born arms (`false`) hold the record or the done state, so a crash there finds
+  the file. `dataFloorT` moves to the HeapGS section. Its users are listed in the commit. Any axiom fingerprint it moves
+  goes into the M′+lend per-axiom table for E.
 - **TCB:** none of these names is in A/DCC/R's TCB (theorem-loc --list-tcb, measured at e7488e4c3f).
 - **Decision:** approved by the H7 lead 2026-12-09: the γtk pin ("Go ahead: ledger first …, then the specs, the copies
-  and DataRep's γtk pin"), its payload type, the record's pin at `c.dd`, and `dataFloorT`'s `cl` (within design (B)).
+  and DataRep's γtk pin"), its payload type, the record's pin at `c.dd`, and `dataFloorT`'s extra parameter (within
+  design (B); `cl` approved, `r` in its place at C1, reported to the lead).
