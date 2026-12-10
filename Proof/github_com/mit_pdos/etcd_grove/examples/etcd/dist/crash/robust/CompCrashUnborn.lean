@@ -108,7 +108,7 @@ theorem dataBodyAt_unbornPh [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsEx
   | run o =>
     iexfalso
     simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
-    icases Hbody with ⟨%jd, %J, %i0, %Dl, %Dc, %x, -, Hb, -⟩
+    icases Hbody with ⟨%jd, %J, %i0, %Dl, %Dc, %x, %no, -, Hb, -⟩
     iapply dataBorn_fresh c.γf q b $$ [Hb Hf]
     iframe Hb Hf
   | ropen γo =>
