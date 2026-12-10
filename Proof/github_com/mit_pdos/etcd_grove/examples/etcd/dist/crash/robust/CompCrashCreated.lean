@@ -84,7 +84,7 @@ abbrev compCrashCreated.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
       Fs.osInv (L := atCtx L') -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗ £ 3 -∗
-      walRepR n.a n.γk n.γhw n.γnm n.γds w -∗ Perennial.EtcdGrove.Robust.walAreaInv n.a -∗
+      walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w -∗ Perennial.EtcdGrove.Robust.walAreaInv n.a -∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k -∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k -∗
       dataFresh N.c.γf (1 : Qp).half b -∗ (compX C id N.c n.g n.γrl).unborn -∗

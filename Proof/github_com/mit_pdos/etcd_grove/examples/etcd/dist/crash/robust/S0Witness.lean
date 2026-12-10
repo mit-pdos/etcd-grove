@@ -71,9 +71,10 @@ def s0Arms (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA et
     (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop((∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ walA L h.toWalA⌝ ∗
-        ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗
+        ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlCur n.γhw n.γhw2 h ∗
         srvDurKeep γn id νk h ∗ srvWalKeep h ∗
-        (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨ ghostVar n.γrl (1 : Qp).half true)) ∨
+        (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨
+          Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ ghostVar n.γrl (1 : Qp).half true)) ∨
       (∃ (S : RaftState) (x : CrashNames), raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x ∗
         compArmII C id n S ∗ ghostVar n.γrl (1 : Qp) false) ∨
       (∃ x : CrashNames, nodeCrashTok C.γ.cl id x ∗ Perennial.EtcdGrove.Robust.walHdlQ n.γhw ∗
