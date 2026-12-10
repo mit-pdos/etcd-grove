@@ -64,6 +64,8 @@ rows `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem`, at the cluster id `cid`, on the backen
 members `mem`. -/
 def bootClusterDoneR (c be : Loc) (cid : w64) (mem : GMap w64 apply.MemberM) : IProp GF :=
   iprop("#Hcl" ∷ rnClusterOk c ∗ "#Hrc" ∷ membership.isRaftCluster c ∗
+    -- (lease 7(b), 2026-12-09) at the members' peer URLs (the lock invariant's `U`)
+    "#Hrcu" ∷ membership.isRaftClusterU c (membership.memUrls mem) ∗
     "#Hcid" ∷ membership.clusterCid c cid ∗
     "#Hclg" ∷ (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
     "Hvcn" ∷ (∃ v : Loc, membership.rcVersionChangedAddr c ↦ v) ∗
