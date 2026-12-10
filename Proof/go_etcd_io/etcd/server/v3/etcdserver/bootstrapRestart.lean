@@ -75,6 +75,10 @@ same certificate. Why it holds of Go (fork `94728676f`): the raft-term key's onl
 (`schema/cindex.go:83-86`, called from `cindex.go:149`), the saved term is the Ready's hard-state term set before the
 save (`raft.go:226`), raft raises its commit only at its current term, and the boot's loads run at raft term `0`
 (above). At a first start the stored index is `0` (`HmEmpty`), so nothing needs a certificate.
+(Amendment 3, E #84 7586153844) The snapshot directory's images (`srvImageM`, in the pre's `snapDirPre`/`snapDirInvH`
+and the post's `snapDirInvH`) certify a `.snap.db`'s raft-term key (`rkCert`), and the recover case takes it of the
+recovered `.snap.db` `Ds`: premises the statement reads; the post's directory invariant is the pre's, and `bootstrap`
+writes no `.snap.db` (it renames the one there to the backend, `storage/backend.go:66-124`, `OpenSnapshotBackend`).
 At a restart the seed `SetRaftTerm(st.Term)` (`bootstrap.go:724`) raises the term to the WAL's hard state's, which
 certifies its commit (T4, `bootOkRK`'s `HrtC`, framed from the contract's T5 premise, as is the raft-term key's
 certificate `rkCert`): the boot index is at most that commit after the catch-up.

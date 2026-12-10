@@ -110,6 +110,9 @@ holds `srvStopRight`, whose stop request now carries `srvStop.scope` (auth off a
 was auth off and `E.cmp = false`). This statement's text did not change; it stays true of Go only because
 `Serve` never sends on `s.stop` (no route from `Serve`'s services to `HardStop`/`Stop`, fork `a86c6b486`). A new
 pin, a changed `Serve`, or a new admin RPC reaching `HardStop` reopens that review.
+(keepfix (c) step 2, amendment 3, E #84 7586153844) The stop's image `srvDiskImage` (in `srvStopRight`'s post and
+`srvDoneInv`) and the snapshot images (`srvImageOn`) now also certify the backend's raft-term key (`rkCert`); this
+statement's text did not change, and nothing in `Serve` writes either.
 
 Retired by S2's etcd side: `grpcServes (etcdSvc Γ mid)` from the handlers' contracts (`phase7-plan.md` §2.4,
 §3, "`etcdstart`"), with `grpcRunNRMd` of etcd's KV handlers and chain (a voter fact and the auth store's

@@ -383,8 +383,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     · icases Hpair with (%H0 | #Hp)
       · ileft; ipureintro; exact H0
       · iright; iexact Hp
-    isplitr
-    · iexact HrkC
+    try (isplitr; (· iexact HrkC))
     isplitr
     · iintro %h; iexfalso; ipureintro; simp only at h; word
     isplitr
@@ -876,8 +875,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     · icases HpairD with (%H0 | #Hp)
       · ileft; ipureintro; exact H0
       · iright; iexact Hp
-    isplitr
-    · iexact HrkC
+    try (isplitr; (· iexact HrkC))
     isplitl [Hsh]
     · iintro %_; iexact Hsh
     isplitr

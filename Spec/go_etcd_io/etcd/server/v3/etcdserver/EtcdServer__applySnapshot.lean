@@ -199,6 +199,10 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
        -- (keepfix (c) step 1, #50) the image's stored pair is committed (its image certificate's term row,
        -- `srvImage`): the reload's `ConsistentIndex()` stores it at the mirror
        □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
+       -- (keepfix (c) step 2) the mirror's raft term certified at the snapshot's index (the payload's cover, raised
+       -- by `SetRaftTerm`), and (amendment 3) the image's raft-term key certified (its certificate's row): the reload
+       -- opens the received db at them (T3′)
+       □ srvRtCert γr.raft.raft.cl sv.Metadata'.Index' rt ∗ □ rkCert γr.raft.raft.cl (metaRaftTermOf D) ∗
        isServerM s γ ci TM E ρ γr ∗
        taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
        -- (sweep repairs 1, W2) the first receive's payload: the storage's WAL records at or

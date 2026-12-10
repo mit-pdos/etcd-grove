@@ -949,8 +949,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     · icases Hpair with (%H0 | #Hp)
       · ileft; ipureintro; exact H0
       · iright; iexact Hp
-    isplitr
-    · iexact HrkC
+    try (isplitr; (· iexact HrkC))
     isplitr
     · iintro !> H; iunfold bootFwL at H; iunfold bootFwL; iexact H
     isplitr
@@ -1374,6 +1373,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
             |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF),
               storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j') Dj Rj ∗
               ⌜metaIs Dj (j', metaTermOf Dj)⌝ ∗ (⌜j' = W64 0⌝ ∨ □ srvCIPair γ.cl j' (metaTermOf Dj)) ∗
+              rkCert γ.cl (metaRaftTermOf Dj) ∗
               (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
                 Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
                   openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
@@ -1577,8 +1577,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     · icases HpairD with (%H0 | #Hp)
       · ileft; ipureintro; exact H0
       · iright; iexact Hp
-    isplitr
-    · iexact HrkC
+    try (isplitr; (· iexact HrkC))
     isplitr
     · iintro !> H; iunfold bootFwL at H; iunfold bootFwL; iexact H
     isplitr

@@ -714,7 +714,9 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     · ipureintro; exact ⟨hobs.1, hobs.2.1, hobs.2.2, Hre⟩
     isplitr
     · iexists u; iexact Him
-    iexact Hpo
+    isplitr
+    · iexact Hpo
+    iexact HrkD
   -- the KV names' start values
   iunfold kvRunM at Hkr
   iunfold kvRunAtOn at Hkr

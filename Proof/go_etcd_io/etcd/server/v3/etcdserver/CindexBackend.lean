@@ -368,7 +368,10 @@ theorem metaRkOk_rkCert (cl : Cluster) (π : ApplyPhys) (m : MetaCI) (r : Option
   unfold metaRkOk
   iintro ⟨-, (⟨%h, #Hc⟩ | ⟨%rt, %h, #Hc⟩)⟩
   · rw [h.2]; iexact Hc
-  · rw [h.1]; unfold rkCert; iframe Hc; ipureintro; exact h.2
+  · rw [h.1, show rkCert (GF := GF) cl (some (m.1, rt)) = iprop(⌜rt ≠ W64 0⌝ ∗ srvRtCert cl m.1 rt) from rfl]
+    isplitr
+    · ipureintro; exact h.2
+    iexact Hc
 
 theorem metaTMR_unfold (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParams) (Ir : IProp GF)
     (Q : w64 → IProp GF) (m : MetaCI) :

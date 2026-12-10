@@ -559,7 +559,10 @@ def mergedImgM (M : auth.AuthMode) (lg : Bool) (γr : ReadNames) (ai : w64) (A :
     (∃ u : Bool, mvcc.api.mvccImage D log crev u) ∗
     -- (keepfix (c) step 1, G5) the stored pair a committed entry's (the sender's `metaTMR` row, S5): what
     -- the network's certificate carries (`srvImage`'s term row)
-    (⌜ai = W64 0⌝ ∨ srvCIPair γr.raft.raft.cl ai (metaTermOf D)))
+    (⌜ai = W64 0⌝ ∨ srvCIPair γr.raft.raft.cl ai (metaTermOf D)) ∗
+    -- (keepfix (c) step 2, amendment 3) the stored raft-term key certified (the sender's `metaTMR` rows, T3′):
+    -- what the network's certificate carries (`srvImageOn`'s third row)
+    rkCert γr.raft.raft.cl (metaRaftTermOf D))
 
 instance mergedImgM_persistent (M : auth.AuthMode) (lg : Bool) (γr : ReadNames) (ai : w64)
     (A : List EntryModel) (log : mvcc.Log) (crev : Int) (D : backend.Data) :
@@ -872,15 +875,20 @@ theorem mergedCreate_window_replay
         isplitr
         · iexists u; iexact Him
         -- (keepfix (c) step 1, G5) the term row: the observed term the caller's committed one
-        rcases htk with h0 | htk
-        · ileft; ipureintro; exact h0
-        rw [backend.hkData_lookup, ciKeys_hk hcK (Or.inr rfl)] at htk
-        have hmt : metaTermOf D = tk :=
-          metaTermOf_of_metaIs (m := (ciEff γ st.k, tk)) ⟨by simpa using hci1, by simpa using htk⟩
-        rw [hmt]
-        icases Hpair with (%h0 | #Hp)
-        · ileft; ipureintro; exact h0
-        · iright; iexact Hp
+        isplitr
+        · rcases htk with h0 | htk
+          · ileft; ipureintro; exact h0
+          rw [backend.hkData_lookup, ciKeys_hk hcK (Or.inr rfl)] at htk
+          have hmt : metaTermOf D = tk :=
+            metaTermOf_of_metaIs (m := (ciEff γ st.k, tk)) ⟨by simpa using hci1, by simpa using htk⟩
+          rw [hmt]
+          icases Hpair with (%h0 | #Hp)
+          · ileft; ipureintro; exact h0
+          · iright; iexact Hp
+        -- cindex2 TODO (GAP-B, snapshot send; see the report): the snapshot's raft-term key certified. The
+        -- window reads `metaTMR`'s rows only inside `Snapshot`'s observation, whose `Q` is pure
+        -- (`mvccImage_snapshot.law`, `backend.Snapshot.spec`), so the certificate cannot leave it.
+        sorry
       ipureintro
       obtain ⟨ra, hQA, hraD⟩ := hraD
       refine ⟨ra, hQA, fun n h => ?_⟩

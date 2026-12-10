@@ -209,7 +209,7 @@ theorem stop_imageAt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPr
         □ (⌜ai = W64 0⌝ ∨ srvCIPair γr.raft.raft.cl ai (metaTermOf D)) := by
   iintro ⟨#Hmi, %hab, #Hsrv, Hka⟩
   iunfold mergedImgM at Hmi
-  icases Hmi with ⟨%hobs, ⟨%u, #Him⟩, #Hrow⟩
+  icases Hmi with ⟨%hobs, ⟨%u, #Him⟩, #Hrow, #HrkM⟩
   obtain ⟨hci, hterm, hrest, hre⟩ := hobs
   iunfold isServerM at Hsrv
   icases Hsrv with ⟨-, -, -, -, Hat, -, -⟩

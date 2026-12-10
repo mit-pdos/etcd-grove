@@ -184,10 +184,16 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   ihave #HcpI : srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI $$ []
   · ihave #HimgU := Himg
     first | iunfold srvImage at HimgU | iunfold srvImageOn at HimgU
-    icases HimgU with ⟨-, (%h0 | #Hp)⟩
+    icases HimgU with ⟨-, (%h0 | #Hp), -⟩
     · exfalso; rw [h0] at hai; word
     · have hmt : metaTermOf D = tI := metaTermOf_of_metaIs hmeta
       rw [← hmt]; iexact Hp
+  -- (keepfix (c) step 2, amendment 3) the image's raft-term key certified (its certificate's third row)
+  ihave #HrkD : rkCert (GF := GF) γr.raft.raft.cl (metaRaftTermOf D) $$ []
+  · ihave #HimgU := Himg
+    first | iunfold srvImage at HimgU | iunfold srvImageOn at HimgU
+    icases HimgU with ⟨-, -, #Hrk⟩
+    iexact Hrk
   -- the auth store's `Recover` facts at the image's log
   ihave #HauS : snapAuthResM E.authMode s ast E.RD γr A' $$ []
   · iapply snapAuthResM_on s ast E γr A' γa hM; iframe Hauf HauSK
@@ -287,6 +293,13 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   · iframe HisCIG Hrtm Hcu; iframe #
   ihave Hst : applyThread γ st $$ [Hst Hcu]
   · iunfold applyThread; iframe Hst Hcu
+  -- (keepfix (c) step 2) the raised mirror certified at the snapshot's index (the reload's open, T3′)
+  ihave #HrtSn : srvRtCert γr.raft.raft.cl sv.Metadata'.Index' (rtMax rtm rt) $$ []
+  · icases HcovL with (%h0 | #Hc)
+    · exfalso; rw [← hnI] at h0
+      have h2 : (0 : Int) ≤ uint.Z ai := by word
+      omega
+    · iapply srvRtCert_of_cov γr.raft.raft.cl (rtMax rtm rt) sv.Metadata'.Index' n (by rw [← hnI]; omega) $$ Hc
   iclear HrtM HrtB HrtZ HrN HtZ HwR HcovB
   (try wp_auto)
   try rw [hon] at hS
