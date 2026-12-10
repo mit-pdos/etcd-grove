@@ -152,7 +152,9 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
-      clusterVerLogOk L ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+      (clusterVerLogOk L ∧
+        -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
+        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk (restModel (W64 0) γ.boot L).mem) ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       M = ∅ ∧ threadBound GF ≤ backend.rdPoolN ∧ receiptBound GF ≤ 2 ^ 60 ∧
       -- the raft names (`bootContract`'s crashed case's ties)
       γ.vs = bootGo.ps U cfg.InitialClusterToken' ∧ γ.vs ≠ [] ∧ γ.vs.Nodup ∧ W64 0 ∉ γ.vs ∧ id ∈ γ.vs ∧
@@ -225,7 +227,9 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
       (∀ f, ((restModel (W64 0) γ.boot Ls).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       membership.allVoters (restModel (W64 0) γ.boot Ls).mem ∧
-      clusterVerLogOk Ls ∧ (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧ D ≠ ∅ ∧
+      (clusterVerLogOk Ls ∧
+        -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
+        membership.clusterImageOk (restModel (W64 0) γ.boot Ls).bk (restModel (W64 0) γ.boot Ls).mem) ∧ (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧ D ≠ ∅ ∧
       M = ∅ ∧ threadBound GF ≤ backend.rdPoolN ∧ receiptBound GF ≤ 2 ^ 60 ∧
       γ.vs = bootGo.ps U cfg.InitialClusterToken' ∧ γ.vs ≠ [] ∧ γ.vs.Nodup ∧ W64 0 ∉ γ.vs ∧ id ∈ γ.vs ∧
       srvBootLogOk γ.vs γ.boot ∧ id = bootGo.id cfg U ∧ bootGo.idRaftOk cfg U ∧
