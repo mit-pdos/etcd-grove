@@ -47,7 +47,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 omit raftAsm in
 instance ltOwnEnt_timeless (Γ : DistView) (σ : KVState) (st : Base) (L : w64) (o : Option (GoString × GoString)) :
     Timeless (ltOwnEnt (GF := GF) Γ σ st L o) := by
-  cases o <;> unfold ltOwnEnt expiryEvK validUntilK realTimeLbK realTimeLbG <;> infer_instance
+  cases o <;> unfold ltOwnEnt expiryEvK validUntilK validUntilUnderK promiseWitK realTimeLbK realTimeLbG <;> infer_instance
 
 omit raftAsm in
 instance ltNodeBody_timeless (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) :

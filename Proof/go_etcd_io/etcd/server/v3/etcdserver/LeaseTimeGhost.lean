@@ -19,7 +19,8 @@ nothing an existing spec reaches names anything here, so no fingerprint moves un
 - **The server-side mints**: `promiseOkK_renew` (§3's `renewMint`), `promiseOkK_grant` (§3's `grantMint`).
 - **The close's construction** (`closeOkK_of_seal`: §4's three cases, the lessor's facts as hypotheses).
 - **The commit**: `promiseClaim.law` (an `abbrev … .law : Prop`, CLAUDE.md "a proof takes a linked lemma as a law")
-  and `expiryEvKP_of_commit`, over `validUntilKP`/`expiryEvKP`, the forms `validUntilK`/`expiryEvK` take in step 4.
+  and `expiryEvK_of_commit` (#90 pg47, S8a: over `validUntilK`/`expiryEvK` themselves, the swap made; until then
+  over parallel forms `validUntilKP`/`expiryEvKP`, now deleted).
   (#90 s23) Every promise carries its witness (W), `promiseWitK` (a committed prefix of the promise's claim where the
   lease is live, its grant ids distinct), in `promiseOkK` and `validUntilUnderK`, so the law holds by definition
   (`promiseClaim_law_holds`, `Ok` the grant ids' `Nodup`); `srvWp`/`srvWg` carry the epoch's owner (`eo`) and the
@@ -81,33 +82,10 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-! ### The client-facing promise vocabulary -/
+/-! ### The client-facing promise vocabulary
 
-/-- **Lease `id` is promised valid until real time `X`, under the claim `c`** (persistent; the ledger of 2026-12-08,
-"the expiry evidence is made in two halves"): the lease's promise list, named at `id` in `γk.lp`, has a lower bound
-holding the promise, with no promise above a close it is under (`pevOk`); (#90 s23) and the promise's witness (W). -/
-def validUntilUnderK (γk : KVNames) (id c : w64) (X : Rat) : IProp GF :=
-  iprop((∃ (γp : GName) (ps : List PEv), id ↪[γk.lp]□ γp ∗ monoListLbOwn γp ps ∗ ⌜(false, c, X) ∈ ps ∧ pevOk ps⌝) ∗
-    promiseWitK γk id c)
-
-instance validUntilUnderK_persistent (γk : KVNames) (id c : w64) (X : Rat) :
-    Persistent (validUntilUnderK (GF := GF) γk id c X) := by
-  unfold validUntilUnderK; infer_instance
-
-/-- **Some promise of lease `id` is `X`** (persistent): the form `validUntilK` takes in step 4. -/
-def validUntilKP (γk : KVNames) (id : w64) (X : Rat) : IProp GF :=
-  iprop(∃ c : w64, validUntilUnderK γk id c X)
-
-instance validUntilKP_persistent (γk : KVNames) (id : w64) (X : Rat) :
-    Persistent (validUntilKP (GF := GF) γk id X) := by
-  unfold validUntilKP; infer_instance
-
-/-- **The expiry evidence of lease `id`** over `validUntilKP` (persistent): `expiryEvK`'s form in step 4. -/
-def expiryEvKP (γk : KVNames) (id : w64) : IProp GF :=
-  iprop(□ ∀ X : Rat, validUntilKP γk id X -∗ realTimeLbK γk X)
-
-instance expiryEvKP_persistent (γk : KVNames) (id : w64) : Persistent (expiryEvKP (GF := GF) γk id) := by
-  unfold expiryEvKP; infer_instance
+(#90 pg47, S8a) `validUntilUnderK` and `validUntilK` (`∃ c, validUntilUnderK γk id c X`, the swap) are in
+`InvRequest.lean`, beside `expiryEvK`. -/
 
 /-- **Every promise of lease `id` under a claim `≤ c` is past** (persistent; the ledger of 2026-12-08): what an
 expiry revocation's proposal carries to its commit. -/
@@ -187,16 +165,16 @@ commits after the prefix `L₀` at its claim `c` (`kvClaim γk L₀ = c`, the st
 with claim `c'` and `id` live: `P` is not within `L₀` (the claims there are `≤ c`, `hmono`), so it extends
 `L₀ ++ [e]`, where `id` is gone for good (`hgone`, a log fact of step 4: `e` revokes `id`, which is never granted
 again). -/
-theorem expiryEvKP_of_commit (γk : KVNames) (Ok : List EntryModel → Prop) (id c : w64) (L₀ : List EntryModel)
+theorem expiryEvK_of_commit (γk : KVNames) (Ok : List EntryModel → Prop) (id c : w64) (L₀ : List EntryModel)
     (e : EntryModel) (hpc : promiseClaim.law (GF := GF) γk Ok) (_hc : kvClaim γk L₀ = c)
     (hmono : ∀ P, P <+: L₀ → uint.Z (kvClaim γk P) ≤ uint.Z c)
     (hgone : ∀ P, L₀ ++ [e] <+: P → Ok P → id ∉ (kvLeases γk P).ids) :
-    monoListLbOwn (GF := GF) γk.rlog (L₀ ++ [e]) ∗ promisesPastUpTo γk id c ⊢ expiryEvKP γk id := by
+    monoListLbOwn (GF := GF) γk.rlog (L₀ ++ [e]) ∗ promisesPastUpTo γk id c ⊢ expiryEvK γk id := by
   iintro ⟨#Hlb, #Hp⟩
-  iunfold expiryEvKP
+  iunfold expiryEvK
   imodintro
   iintro %X #Hv
-  iunfold validUntilKP at Hv
+  iunfold validUntilK at Hv
   icases Hv with ⟨%c', #Hv⟩
   by_cases hle : uint.Z c' ≤ uint.Z c
   · iunfold promisesPastUpTo at Hp

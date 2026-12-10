@@ -653,7 +653,7 @@ theorem kvInvOn_congr (γs : ServerRaftNames) (γk γk' : KVNames)
   unfold leaseTimeInvK promiseInvK promoInvK pevOkK closeOkK promiseOkK promiseWitK stampOkK ttlK
     leasetiming.clockTieX leasetiming.clockTieInv
   unfold kvGrantDepM kvDepHalfM kvDepHalf kvDepInv depositAU kvAu1G etcdKV expiryEvK validUntilK
-    realTimeLbK depIds kvModelSt cmpLogOk cmpEntryOk kvWork kvGrantIds idUnclaimed entryClaim kvModel kvLeases
+    validUntilUnderK promiseWitK realTimeLbK depIds kvModelSt cmpLogOk cmpEntryOk kvWork kvGrantIds idUnclaimed entryClaim kvModel kvLeases
     idRegdAt idWaitIs kvFold admStates kvLogSmall kvWlIs
     eoInvK eoSlot promoTok eoSpent
   rw [claimsOf_congr h2]

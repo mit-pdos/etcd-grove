@@ -124,9 +124,9 @@ omit raftAsm in
 clock: a member's KV names and the view's). -/
 theorem kvLeaseRight_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk') :
     kvLeaseRight (GF := GF) γk = kvLeaseRight γk' := by
-  obtain ⟨hst, -, -, -, -, -, -, -, hlm, -, -, -, -, hlp, -, hclk⟩ := h
-  simp only [kvLeaseRight, kvRevokeDep, kvOpAu, kvAu, kvAu1G, etcdKV, expiryEvK, validUntilK, realTimeLbK,
-    hst, hlm, hlp, hclk]
+  obtain ⟨hst, hc0, hch, hlg, -, -, hrl, -, hlm, -, -, -, -, hlp, -, hclk⟩ := h
+  simp only [kvLeaseRight, kvRevokeDep, kvOpAu, kvAu, kvAu1G, etcdKV, expiryEvK, validUntilK, validUntilUnderK,
+    promiseWitK, kvClaim, kvLeases, kvFold, realTimeLbK, hst, hc0, hch, hlg, hrl, hlm, hlp, hclk]
 
 omit raftAsm in
 /-- **A persistent revocation update is a lease's persistent deposit** (told the evidence, which it ignores). -/

@@ -1463,6 +1463,15 @@ theorem kvAu1_G (γk : KVNames) (f : KVState → KVState) (G Q : KVState → IPr
 
 end kvGhost
 
+/-- **An event of a lease's promise list**: `(false, c, X)` a promise until `X` under the claim `c`; `(true, c, τn)` a
+close: every promise under a claim `≤ c` is at most `τn`. (#90 pg47, S8a: moved down from `LeaseTimeInv.lean`, for
+`validUntilK`.) -/
+abbrev PEv := Bool × w64 × Rat
+
+/-- **No promise above a close it is under** (prefix-closed: every lower bound carries it). -/
+def pevOk (ps : List PEv) : Prop :=
+  ∀ (c c' : w64) (τ X : Rat), (true, c, τ) ∈ ps → (false, c', X) ∈ ps → uint.Z c' ≤ uint.Z c → X ≤ τ
+
 section kvDepHF
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -1480,10 +1489,35 @@ revocation, which the server fires when its expiry revocation commits, telling i
 the revoke right (`revokeTokK`) and the real time (`realTimeLbK`) are named at the KV level, keyed by lease id
 (`KVNames.lp`, `rt`, `clk`); their authority is §10's. -/
 
-/-- **Lease `id` is promised valid until real time `X`** (persistent): the lease's mono-list, named at `id` in the
-ghost map `γk.lp`, has a lower bound holding `X` (the KV-level `validUntil`, keyed by id). -/
+/-- **(W), a promise's witness** (#90 s23, `tmp/s23-plan.md` §3; r28-srv (4)'s `Ok` fixed): a committed prefix `P` (a
+lower bound of the requested log) whose latest claim is `c`, at which the lease `id` is live, and whose revocable-mode
+grant ids are distinct (`kv_grantIds_nodup`'s fact, which the minter takes from the KV invariant). Every promise
+carries it (`promiseOkK`, `validUntilUnderK`), so `promiseClaim.law` holds by definition (`promiseClaim_law_holds`).
+(#90 pg47, S8a: moved down from `LeaseTimeInv.lean`, for `validUntilK`.) -/
+def promiseWitK (γk : KVNames) (id c : w64) : IProp GF :=
+  iprop(∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗
+    ⌜kvClaim γk P = c ∧ id ∈ (kvLeases γk P).ids ∧ (logRevGrantIds γk.lm P).Nodup⌝)
+
+instance promiseWitK_persistent (γk : KVNames) (id c : w64) : Persistent (promiseWitK (GF := GF) γk id c) := by
+  unfold promiseWitK; infer_instance
+
+/-- **Lease `id` is promised valid until real time `X`, under the claim `c`** (persistent; the ledger of 2026-12-08,
+"the expiry evidence is made in two halves"): the lease's promise list, named at `id` in `γk.lp`, has a lower bound
+holding the promise, with no promise above a close it is under (`pevOk`); (#90 s23) and the promise's witness (W).
+(#90 pg47, S8a: moved down from `LeaseTimeGhost.lean`, for `validUntilK`.) -/
+def validUntilUnderK (γk : KVNames) (id c : w64) (X : Rat) : IProp GF :=
+  iprop((∃ (γp : GName) (ps : List PEv), id ↪[γk.lp]□ γp ∗ monoListLbOwn γp ps ∗ ⌜(false, c, X) ∈ ps ∧ pevOk ps⌝) ∗
+    promiseWitK γk id c)
+
+instance validUntilUnderK_persistent (γk : KVNames) (id c : w64) (X : Rat) :
+    Persistent (validUntilUnderK (GF := GF) γk id c X) := by
+  unfold validUntilUnderK; infer_instance
+
+/-- **Lease `id` is promised valid until real time `X`** (persistent): some promise of the lease's promise list, under
+some claim, is `X` (the KV-level `validUntil`, keyed by id; #90 pg47, S8a, the swap: the claim-recording promises of
+the promise ghost, `promiseInvK`). -/
 def validUntilK (γk : KVNames) (id : w64) (X : Rat) : IProp GF :=
-  iprop(∃ (γl : GName) (ts : List Rat), id ↪[γk.lp]□ γl ∗ monoListLbOwn γl ts ∗ ⌜X ∈ ts⌝)
+  iprop(∃ c : w64, validUntilUnderK γk id c X)
 
 instance validUntilK_persistent (γk : KVNames) (id : w64) (X : Rat) :
     Persistent (validUntilK (GF := GF) γk id X) := by
@@ -1684,8 +1718,8 @@ theorem kvInv_congr (γs : ServerRaftNames) (γk γk' : KVNames)
     (h : kvCongr γk γk') :
     kvInvOff (GF := GF) γs γk = kvInvOff γs γk' := by
   obtain ⟨h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, h13, hd, hl, hr, hc, -⟩ := h
-  unfold kvInvOff kvDepInv kvGrantDep kvDepHalf depIds depositAU kvAu1G etcdKV expiryEvK validUntilK realTimeLbK
-    kvWorkOff kvGrantIds idUnclaimed entryClaim kvModelSt kvLeases kvModel kvFold idRegdAt idWaitIs cmpLogOk
+  unfold kvInvOff kvDepInv kvGrantDep kvDepHalf depIds depositAU kvAu1G etcdKV expiryEvK validUntilK
+    validUntilUnderK promiseWitK kvClaim realTimeLbK kvWorkOff kvGrantIds idUnclaimed entryClaim kvModelSt kvLeases kvModel kvFold idRegdAt idWaitIs cmpLogOk
     cmpEntryOk kvModel kvFold kvLogSmall kvWlIs
   rw [propext h13, h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, hd, hl, hc]
 

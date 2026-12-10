@@ -35638,4 +35638,30 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   revocable mode); no axiom reaches them. (B) `realTimeLbX` as `∀ τ0, ⌜oτ0 = some τ0⌝ -∗ reachedBy τ0` (the same
   meaning; its persistence needs a lemma rather than `infer_instance`).
 - **Status:** stopped (pg46) before any Lean edit of S8b. S8a (`xAnchorAt`, the two placements) is done.
-- **Decision:** pending (coordinator-E).
+- **Decision:** (A) approved, all four texts (coordinator-E #84 7604536531): (1) `realTimeLbX` as defined; (2)
+  `lessorWv γl k ids ε` with `k` existential; (3) the `(τ0 : Rat)` cast, and `promiseUntilK` **moved** into the lease
+  package with the same text; (4) `γr.kv` in `waitLeaseAckWindow`/`leaseRenewAsPrimary`. Recorded pg47.
+
+## 2026-12-11 pg47 (S8a): the `validUntilK` swap -- some promise of `id` is `X` is a claim-recording promise (`∃ c, validUntilUnderK γk id c X`)
+
+- **Spec:** `validUntilK` (`InvRequest.lean`), and through it `expiryEvK`, `depositAU` and `kvInv`'s body (the 24 axioms
+  of `kvInv`, premise side; dist: `validUntil Γ L g X := validUntilK Γ.kv L X`, `ClientLaws.lean`'s laws, hypotheses).
+  Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect:** `validUntilK γk id X` read `γk.lp`'s per-lease lists as `List Rat` mono-lists, which nothing allocates;
+  the promise ghost's lists (`promiseInvK`, S4-S7) are `List PEv` with each promise's claim and witness, so the
+  expiry evidence the commit builds (`expiryEvKP_of_commit`) was over a parallel `validUntilKP`, not `validUntilK`.
+- **Change (the design `notes/lease-promise-ghost-s78.md` §2.1, ledger 2026-12-08 "the expiry evidence is made in two
+  halves", approved #84 7597332174):**
+  ```lean
+  def validUntilK (γk : KVNames) (id : w64) (X : Rat) : IProp GF :=
+    iprop(∃ c : w64, validUntilUnderK γk id c X)
+  ```
+  `validUntilUnderK`, `promiseWitK`, `PEv` and `pevOk` move down to `InvRequest.lean` (names, statements unchanged;
+  CLAUDE.md "moved down"); `validUntilKP` and `expiryEvKP` are deleted; `expiryEvKP_of_commit` becomes
+  `expiryEvK_of_commit`, concluding `expiryEvK` (its hypotheses unchanged). `expiryEvK`'s text is unchanged; its meaning
+  moves. The `unfold` lists (`kvInv_congr`, `NewServerAlloc`, `LeaseReqOn`, `NodeRight`) gain the moved names.
+- **Polarity:** `kvInv`'s deposits are told `expiryEvK`, now "real time is past every promise of the claim-recording
+  ghost"; the axioms that take `kvInv` rely on that as before (premise side), and the ghost has no other promises to
+  miss. The client laws (hypotheses) state promises in the same vocabulary.
+- **Status:** applied pg47.
+- **Decision:** the 2026-12-08 entries' change, approved (#84 7597332174, the design's S8a row); applied.

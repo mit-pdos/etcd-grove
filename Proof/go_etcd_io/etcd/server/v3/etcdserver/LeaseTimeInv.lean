@@ -4,8 +4,8 @@ invariant's lease-timing conjunct (`leaseTimeInvK`, in `kvInv`) is written in, m
 (names and statements unchanged; CLAUDE.md "Import tiers": a definition a lower module needs moves down): the
 promises' invariant `promiseInvK` (`γk.lp`'s authority, per lease id its event list, each event justified) and the
 promotion records' invariant `promoInvK` (`γk.lt.pr`'s and `γk.lt.rg`'s authorities), with what they are written in
-(`PEv`, `pevOk`, `promiseUntilK`, `promiseWitK`, `promoRecK`, `stampOkK`, `ttlK`, `promiseOkK`, `closeOkK`,
-`pevOkK`). Their lemmas, the mints and the server's saved predicates stay in `LeaseTimeGhost.lean`.
+(`promiseUntilK`, `promoRecK`, `stampOkK`, `ttlK`, `promiseOkK`, `closeOkK`, `pevOkK`; `PEv`, `pevOk` and
+`promiseWitK` moved on down to `InvRequest.lean` with `validUntilUnderK`, #90 pg47, S8a). Their lemmas, the mints and the server's saved predicates stay in `LeaseTimeGhost.lean`.
 
 Clock-free: the clock mirror (`clockTieInv`, `ClockMirror.lean`) is not part of `kvInv` (coordinator-E, #84
 7586648442): it needs the clock extension's instances, which `kvInv` does not take; it is a separate persistent fact
@@ -41,14 +41,6 @@ def promoN : Namespace := nroot .@ "lease_promo"
 def promiseUntilK (τ0 : Rat) (t : w64) : Rat :=
   τ0 + ((sint.Z t * 1000000000 : Int) : Rat) / (1 + Clock.rho)
 
-/-- **An event of a lease's promise list**: `(false, c, X)` a promise until `X` under the claim `c`; `(true, c, τn)` a
-close: every promise under a claim `≤ c` is at most `τn`. -/
-abbrev PEv := Bool × w64 × Rat
-
-/-- **No promise above a close it is under** (prefix-closed: every lower bound carries it). -/
-def pevOk (ps : List PEv) : Prop :=
-  ∀ (c c' : w64) (τ X : Rat), (true, c, τ) ∈ ps → (false, c', X) ∈ ps → uint.Z c' ≤ uint.Z c → X ≤ τ
-
 section srv
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -56,17 +48,6 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalCon
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
-
-/-- **(W), a promise's witness** (#90 s23, `tmp/s23-plan.md` §3; r28-srv (4)'s `Ok` fixed): a committed prefix `P` (a
-lower bound of the requested log) whose latest claim is `c`, at which the lease `id` is live, and whose revocable-mode
-grant ids are distinct (`kv_grantIds_nodup`'s fact, which the minter takes from the KV invariant). Every promise
-carries it (`promiseOkK`, `validUntilUnderK`), so `promiseClaim.law` holds by definition (`promiseClaim_law_holds`). -/
-def promiseWitK (γk : KVNames) (id c : w64) : IProp GF :=
-  iprop(∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗
-    ⌜kvClaim γk P = c ∧ id ∈ (kvLeases γk P).ids ∧ (logRevGrantIds γk.lm P).Nodup⌝)
-
-instance promiseWitK_persistent (γk : KVNames) (id c : w64) : Persistent (promiseWitK (GF := GF) γk id c) := by
-  unfold promiseWitK; infer_instance
 
 /-- **The promotion records' invariant** (§1.3): the records `R` (`c ↦ (τ, γl)`, each made inside a clock read at
 `Promote`'s first reading: real time had reached `τ`, the claim's owner is `γl`, the claim committed) and the
