@@ -1,7 +1,10 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedWAL__catchUpWithBackend.lean` (bootstrap restart
-S2, 2026-12-02): `schema.ReadConsistentIndex(be.ReadTx())` at the backend's view, whose index is at most the WAL's
-commit, so the first `return nil`. Lean-first.
+S2, 2026-12-02; the write path, M5 bootfix step 3, 2026-12-10): `schema.ReadConsistentIndex(be.ReadTx())` at the
+backend's view; at most the WAL's commit, the first `return nil`; above it, the refusals (`fmt.Errorf` of
+`cfg.BackendPath()`), or the caller's kit: `inLog` (`catchUpInLog`), the new hard state (`catchUpHS`), then case (A)
+`Save`/`Sync` at the share, or case (B) `buildConfStateFromV3store`, `SaveSnapshot`/`Save`/`Sync`/`Close` and the
+reopen (`reopenK`). Lean-first.
 -/
 module
 
@@ -28,15 +31,13 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.StorageRep
 @[expose] public section
 
 set_option linter.unusedSectionVars false
-set_option pp.deepTerms true -- TEMP
-set_option pp.maxSteps 200000 -- TEMP
 
 noncomputable section
 
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3 WalEnc
   go_etcd_io.etcd.server.v3.storage
 
 section proof
@@ -125,6 +126,42 @@ private theorem catchUpHS_commit (hs : HardStateM) (c t r : w64) : (catchUpHS hs
   by_cases h : uint.nat hs.Term' < uint.nat T
   · rw [if_pos h]
   · rw [if_neg h]
+
+/-- The members' keys of a backend holding a member are not empty. -/
+private theorem catchUp_keys_ne (bk : GMap GoString backend.BktData) (keys : List w64)
+    (hk : ∀ k, k ∈ keys ↔ ((membership.membersOfBk bk).1 !! k).isSome = true)
+    (hne : (membership.membersOfBk bk).1 ≠ ∅) : keys ≠ [] := by
+  intro h0
+  apply hne
+  refine (GMap.mapEmpty _).2 (fun k => ?_)
+  cases hx : (membership.membersOfBk bk).1 !! k with
+  | none => rfl
+  | some v =>
+    have hm := (hk k).2 (by simp [hx])
+    rw [h0] at hm; simp at hm
+
+/-- A conf state split from a non-empty key list is not the zero one. -/
+private theorem catchUp_cs_ne (keys : List w64) (p : w64 → Bool) (h : keys ≠ []) :
+    ConfStateM.mk (keys.filter (fun k => !p k)) (keys.filter p) [] [] false ≠ walCsZero := by
+  obtain ⟨k, hk⟩ := List.exists_mem_of_ne_nil keys h
+  intro heq
+  unfold walCsZero at heq
+  injection heq with h1 h2
+  cases hp : p k
+  · have hm : k ∈ keys.filter (fun k => !p k) := List.mem_filter.mpr ⟨hk, by simp [hp]⟩
+    rw [h1] at hm; simp at hm
+  · have hm : k ∈ keys.filter p := List.mem_filter.mpr ⟨hk, hp⟩
+    rw [h2] at hm; simp at hm
+
+/-- **The snapshot record's bytes** (`walpb.Snapshot{Index, Term, ConfState: &cs}`, `cs` not the zero conf state, no
+`AutoLeave`): the server marshaller's at `al := false` (ledger 2026-12-10, Round 8). -/
+private theorem catchUp_henc (V L : List w64) (ci t : w64) (hne : ConfStateM.mk V L [] [] false ≠ walCsZero) :
+    snapEnc (storage.metaWalC ⟨some ⟨V, L, [], [], none, []⟩, some ci, some t, []⟩) =
+      walSrvMr.encSnap (SnapshotMetadataM.mk (ConfStateM.mk V L [] [] false) ci t) false := by
+  show _ = snapEnc (walSnapCanon _ false)
+  unfold walSnapCanon
+  rw [if_neg hne]
+  rfl
 
 /-- **The conf state `buildConfStateFromV3store` returns, stored in a fresh variable, frozen** (only `Voters` and
 `Learners` set): read-only at its content, no unknown fields. -/
@@ -674,7 +711,135 @@ theorem bootstrappedWAL.catchUpWithBackend.wp_proof
         %csv ⟨Hpool, Htok, Hown, %keys, %hkeys, HV, HL⟩
       · iframe; iframe #; ipureintro; exact hlg
       (try wp_auto)
-      sorry
+      -- `SaveSnapshot(&walpb.Snapshot{Index: new(ci), Term: new(ciTerm), ConfState: &cs})`
+      have hkne := catchUp_keys_ne bk keys hkeys.1 hne
+      have hcsne := catchUp_cs_ne keys (membership.learnerOfBk bk) hkne
+      imod (csRoC_of_built cs_ptr csv _ _ ⊤ hkeys.2.2) $$ [cs HV HL] with #Hcs
+      · iframe
+      imod (typedPointsto_dfractional (GF := GF) _ c0).dfractional_persist _ $$ «$v0» with #Hv0
+      imod (typedPointsto_dfractional (GF := GF) _ t0).dfractional_persist _ $$ «$v1» with #Hv1
+      have hk2 : (∀ k, k ∈ keys ↔ ((membership.membersOfBk bk).1 !! k).isSome = true) ∧ keys.Nodup :=
+        ⟨hkeys.1, hkeys.2.1⟩
+      ihave Hk := Hkeys $$ %keys %hk2
+      icases Hk with ⟨Hsz, HSSau, HSv, HCl, Hreopen⟩
+      ihave %hsz := Hsz $$ %false
+      ihave HSSau := HSSau $$ %false
+      icases HSSau with ⟨%sz1, HAU1⟩
+      ihave HW : (|={⊤}=> walSnapAt (GF := GF) walSrvMr «$a0_ptr» (SnapshotMetadataM.mk (ConfStateM.mk
+          (keys.filter (fun k => !(membership.learnerOfBk bk k))) (keys.filter (membership.learnerOfBk bk)) [] []
+          false) c0 t0) false true) $$ [«$a0»]
+      · iapply (show (⊢ _ -∗ _ -∗ _ -∗ _ ={⊤}=∗ walSnapAt (GF := GF) walSrvMr «$a0_ptr» (SnapshotMetadataM.mk (ConfStateM.mk
+            (keys.filter (fun k => !(membership.learnerOfBk bk k))) (keys.filter (membership.learnerOfBk bk)) [] []
+            false) c0 t0) false true) from
+          storage.walSnapAt_storageLit walSrvMr ⟨some ⟨keys.filter (fun k => !(membership.learnerOfBk bk k)),
+          keys.filter (membership.learnerOfBk bk), [], [], none, []⟩, some c0, some t0, []⟩ «$a0_ptr» «$v0_ptr»
+          «$v1_ptr» cs_ptr c0 t0 zeroValDef 0 rfl rfl false (catchUp_henc _ _ _ _ hcsne)) $$ «$a0» Hv0 Hv1 [Hcs]
+        simp only [csOptC]; iexact Hcs
+      imod HW with HW
+      have hSn := @hSS a.ext a.semOk a.has a.W inj a.Sio a.sat a.satL a.R a.jr a.r bw.w' a.dir (.shared γ 1)
+        «$a0_ptr» (SnapshotMetadataM.mk (ConfStateM.mk (keys.filter (fun k => !(membership.learnerOfBk bk k)))
+          (keys.filter (membership.learnerOfBk bk)) [] [] false) c0 t0) false true sz1
+        (Qsn (SnapshotMetadataM.mk (ConfStateM.mk (keys.filter (fun k => !(membership.learnerOfBk bk k)))
+          (keys.filter (membership.learnerOfBk bk)) [] [] false) c0 t0))
+      wp_apply hSn $$ [Hws HW HAU1] as %err1 Hsn
+      · dsimp only
+        iframe Harea Hws HW HAU1
+        ipureintro
+        exact ⟨Or.inr rfl, fun _ => ⟨a.fits, a.covP⟩, Or.inr rfl, hci, hsz⟩
+      icases Hsn with (⟨%he1, Hws, %d1, HQ1, -, -⟩ | ⟨⟨%-, %hnc⟩, -⟩)
+      rotate_left
+      · exfalso; exact hnc a.cov
+      subst he1
+      (try wp_auto)
+      -- `Save(st, nil)`
+      ihave HSv := HSv $$ %d1 HQ1
+      icases HSv with ⟨%sz2, HAU2⟩
+      have hS := @hSave a.ext a.semOk a.has a.W inj a.Sio a.sat a.satL a.R a.jr a.r bw.w' a.dir γ 1 «$r0_ptr»
+        (catchUpHS hs c0 t0 rtm) slice.nil [] [] sz2 (Qsv (catchUpHS hs c0 t0 rtm)) (fun _ => ⟨a.fits, a.covP⟩)
+      wp_apply hS $$ [Hws HAU2] as %err Hsv
+      · have hP2 : (walSrvP (GF := GF)).hsIn «$r0_ptr» (catchUpHS hs c0 t0 rtm) =
+            walHsIn «$r0_ptr» (catchUpHS hs c0 t0 rtm) := rfl
+        rw [hP2]
+        iframe Harea Hws HsIn
+        isplitr
+        · ipureintro; exact Or.inr rfl
+        isplitr
+        · iapply ownSlice_nil
+        isplitr
+        · iunfold WalFs.walEntsIn; iempintro
+        isplitr
+        · ipureintro; simp
+        isplitr
+        · ipureintro; simp
+        iintro %-
+        iexact HAU2
+      icases Hsv with (⟨%he, Hws, %d2, HQ2, #Hlen, -⟩ | ⟨⟨%-, %hnc⟩, -⟩ | ⟨⟨%-, %hbig⟩, -⟩)
+      rotate_left
+      · exfalso; exact hnc a.cov
+      · exfalso; simp [saveBatchBytes, maxSaveBatch] at hbig
+      subst he
+      (try wp_auto)
+      have hY := @hSync a.ext a.semOk a.has a.W inj a.Sio a.sat a.R a.jr a.r bw.w' a.dir γ 1 (d2.H.length + 1)
+      wp_apply hY $$ [Hws] as %err2 Hsy
+      · iframe Harea Hws Hlen
+        ipureintro; exact Or.inr rfl
+      icases Hsy with (⟨%he2, Hws, -⟩ | %hbad)
+      rotate_left
+      · exfalso; exact hbad.2 a.cov
+      subst he2
+      (try wp_auto)
+      -- `Close()`
+      ihave HCl := HCl $$ %d2 HQ2
+      have hC := @hClose a.ext a.semOk a.has a.W inj a.Sio a.sat a.R a.jr a.r bw.w' a.dir (.shared γ) Qcl
+      wp_apply hC $$ [Hws Hpur HCl] as %err3 Hcl
+      · dsimp only
+        iframe Harea Hws Hpur HCl
+      icases Hcl with (⟨%he3, %d3, HQ3, #Hsyn3, Hunl, Hcpd⟩ | %hbad3)
+      rotate_left
+      · exfalso; exact hbad3.2 a.cov
+      have he3' := he3 a.cov
+      subst he3'
+      (try wp_auto)
+      -- `sn := &raftpb.Snapshot{Metadata: &raftpb.SnapshotMetadata{Index: &ci, Term: &ciTerm, ConfState: &cs}}`
+      rename_i pIdx
+      irename : (pIdx ↦ c0) => HIdx
+      imod (snapLit_snapOptCC «$r0_ptr» «$v0_ptr» cs_ptr pIdx «$v1_ptr»
+        (raftpb.Snapshot.mk zeroValDef slice.nil «$v0_ptr» slice.nil 0)
+        (raftpb.SnapshotMetadata.mk zeroValDef cs_ptr pIdx «$v1_ptr» slice.nil 0)
+        ⟨keys.filter (fun k => !(membership.learnerOfBk bk k)), keys.filter (membership.learnerOfBk bk), [], [], none,
+          []⟩ c0 t0 ⊤ rfl rfl rfl rfl rfl rfl rfl) $$ [«$r0» «$v0» HIdx «$v1»] with HSn
+      · iframe; iexact Hcs
+      -- the reopen (the caller's `reopenK`)
+      ihave Hwp := Hreopen $$ %«$r0_ptr» %DFrac.discard
+        %(⟨none, some ⟨some ⟨keys.filter (fun k => !(membership.learnerOfBk bk k)),
+          keys.filter (membership.learnerOfBk bk), [], [], none, []⟩, some c0, some t0, []⟩, []⟩ : SnapC)
+        %d3 %rfl HSn HQ3 Hsyn3 Hunl Hcpd Hcp Harea Hpool Htok Hown
+      wp_bind (App (App (Val #(functions openWALFromSnapshot [])) _) _)
+      iapply (wp_wand (Φ := fun v => iprop(∃ (wN hpN : Loc) (eslN : GoSlice) (spN mpN : Loc),
+          ⌜v = PairV (PairV (PairV (PairV #wN #hpN) #eslN) #spN) #mpN⌝ ∗ KB wN hpN eslN spN mpN))) $$ [Hwp]
+      · iexact Hwp
+      iintro %v ⟨%wN, %hpN, %eslN, %spN, %mpN, %hv, HKB⟩
+      subst hv
+      (try wp_auto)
+      ihave Hw : (w ↦ { bw with w' := wN, st' := hpN, ents' := eslN, snapshot' := spN, meta' := mpN } : IProp GF)
+        $$ [Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
+      · iapply typedPointsto_combine _ _ _ Hwnn
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      iapply HΦ
+      iframe HRT
+      iright; iright
+      isplitr
+      · ipureintro; rfl
+      iexists c0, t0, rtm
+      iframe Hm Hsnap
+      isplitr
+      · ipureintro; exact ⟨hlt, hct⟩
+      iright
+      isplitr
+      · ipureintro; exact hnin
+      iexists wN, hpN, eslN, spN, mpN
+      iframe Hw HKB
     · -- case (A), `inLog`: `Save(st, nil)`, `Sync()`, `wal.st = st`
       have hin : catchUpInLog so ents c0 t0 := hbL.mp rfl
       icases Hcases with ⟨HA, -⟩
