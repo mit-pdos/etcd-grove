@@ -383,7 +383,118 @@ def keptJ (R : Roots) (sd : GoString) (J : Ino) : IProp GF :=
 instance keptJ_persistent (R : Roots) (sd : GoString) (J : Ino) : Persistent (keptJ (GF := GF) R sd J) := by
   unfold keptJ; infer_instance
 
+/-! ### The revived index (#92 d4 M′ C3, ledger "#92 d4 M′ C2/C3", change 5)
+
+A crash of the snapshot directory may revive one index `j` of `E ∖ M` (the revival's take removed it from `M`, its
+file lent to the take or renamed by it, and the rename lost by the crash): the kit holds what the directory's
+contents need of it, the file `x` the crash left at `<j>.snap.db` with its image's certificate, and a half claim on
+the name (so `j` is neither a file nor a free name of the old contents, whose claims there are whole). -/
+
+/-- **The revival kit at the old generation** (`ko = some (j, Dj)`): the directory's path at `R` (some fraction), a
+half claim on `<j>.snap.db`, the crash's entry there (the file `x`), the settled durable file and the image's
+certificate. Nothing at `none`. -/
+def reviveG (R : Roots) (sd : GoString) (V' : Hist) (img : w64 → Data → IProp GF) :
+    Option (w64 × Data) → IProp GF
+  | none => iprop(emp)
+  | some (j, Dj) => iprop(∃ (Js : Ino) (dq : DFrac) (h : NamesH) (x : Ino), osPathS R sd dq Js ∗
+      osNames Js (.only [snap.snapDBName j]) (DFrac.own (1 : Qp).half) h ∗
+      ⌜V'.now.entry Js (snap.snapDBName j) = some (.file x)⌝ ∗ fileHoldsMDurS x Dj ∗ □ img j Dj)
+
+/-- The kit at index `i` (the whole kit at the revived index, nothing elsewhere). -/
+def reviveAt (R : Roots) (sd : GoString) (V' : Hist) (img : w64 → Data → IProp GF)
+    (ko : Option (w64 × Data)) (i : w64) : IProp GF :=
+  match ko with
+  | some (j, Dj) => if i = j then reviveG R sd V' img (some (j, Dj)) else iprop(emp)
+  | none => iprop(emp)
+
 end gdefs
+
+/-- The revived index. -/
+def kidx (ko : Option (w64 × Data)) : Option w64 := ko.map Prod.fst
+
+/-- The new generation's files: the old ones kept (`keepM`) and the revived one. -/
+def keepMK (V' : Hist) (J : Ino) (E : GMap w64 Unit) (M : GMap w64 Data) (ko : Option (w64 × Data))
+    (i : w64) : Option Data :=
+  match ko with
+  | some (j, Dj) => if i = j then some Dj else keepM V' J E M i
+  | none => keepM V' J E M i
+
+theorem keepMK_ne {V' : Hist} {J : Ino} {E : GMap w64 Unit} {M : GMap w64 Data} {ko : Option (w64 × Data)}
+    {i : w64} (hk : ¬ ∃ Dj, ko = some (i, Dj)) : keepMK V' J E M ko i = keepM V' J E M i := by
+  rcases ko with _ | ⟨j, Dj⟩
+  · rfl
+  · have h : ¬ i = j := fun h => by subst h; exact hk ⟨Dj, rfl⟩
+    simp only [keepMK, h, if_false]
+
+theorem kidx_ne {ko : Option (w64 × Data)} {i : w64} (hk : ¬ ∃ Dj, ko = some (i, Dj)) : kidx ko ≠ some i := by
+  rcases ko with _ | ⟨j, Dj⟩
+  · simp [kidx]
+  · simp only [kidx, Option.map_some, ne_eq, Option.some.injEq]
+    intro h; subst h; exact hk ⟨Dj, rfl⟩
+
+section gdefs2
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+theorem reviveAt_ne (R : Roots) (sd : GoString) (V' : Hist) (img : w64 → Data → IProp GF)
+    (ko : Option (w64 × Data)) (i : w64) (hk : ¬ ∃ Dj, ko = some (i, Dj)) :
+    reviveAt R sd V' img ko i = iprop(emp) := by
+  rcases ko with _ | ⟨j, Dj⟩
+  · rfl
+  · have h : ¬ i = j := fun h => by subst h; exact hk ⟨Dj, rfl⟩
+    simp only [reviveAt, h, if_false]
+
+theorem reviveAt_eq (R : Roots) (sd : GoString) (V' : Hist) (img : w64 → Data → IProp GF) (i : w64) (Dj : Data) :
+    reviveAt R sd V' img (some (i, Dj)) i = reviveG R sd V' img (some (i, Dj)) := by
+  simp only [reviveAt, if_true]
+
+/-- No kit outside the list. -/
+theorem bigSepL_reviveEmp (R : Roots) (sd : GoString) (V' : Hist) (img : w64 → Data → IProp GF)
+    (ko : Option (w64 × Data)) :
+    ∀ (l : List w64), (∀ j Dj, ko = some (j, Dj) → j ∉ l) → ⊢ [∗list] i ∈ l, reviveAt R sd V' img ko i
+  | [], _ => by iapply BigSepL.bigSepL_nil.2; iempintro
+  | a :: l, h => by
+    iapply BigSepL.bigSepL_cons.2
+    rw [reviveAt_ne R sd V' img ko a (fun ⟨Dj, hk⟩ => h a Dj hk (List.mem_cons_self ..))]
+    isplitl []
+    · iempintro
+    iapply bigSepL_reviveEmp R sd V' img ko l (fun j Dj hk hm => h j Dj hk (List.mem_cons_of_mem _ hm))
+
+/-- **The kit spread over a list holding its index once.** -/
+theorem bigSepL_revive (R : Roots) (sd : GoString) (V' : Hist) (img : w64 → Data → IProp GF)
+    (ko : Option (w64 × Data)) :
+    ∀ (l : List w64), l.Nodup → (∀ j Dj, ko = some (j, Dj) → j ∈ l) →
+    reviveG R sd V' img ko ⊢ [∗list] i ∈ l, reviveAt R sd V' img ko i
+  | [], _, h => by
+    rcases ko with _ | ⟨j, Dj⟩
+    · iintro -; iapply BigSepL.bigSepL_nil.2; iempintro
+    · exact absurd (h j Dj rfl) List.not_mem_nil
+  | a :: l, hl, h => by
+    have hl' := List.nodup_cons.1 hl
+    by_cases ha : ∃ Dj, ko = some (a, Dj)
+    · obtain ⟨Dj, rfl⟩ := ha
+      iintro Hk
+      iapply BigSepL.bigSepL_cons.2
+      rw [reviveAt_eq]
+      iframe Hk
+      iapply bigSepL_reviveEmp R sd V' img (some (a, Dj)) l
+        (fun j Dj' hk hm => by
+          simp only [Option.some.injEq, Prod.mk.injEq] at hk
+          obtain ⟨rfl, -⟩ := hk
+          exact hl'.1 hm)
+    · iintro Hk
+      iapply BigSepL.bigSepL_cons.2
+      rw [reviveAt_ne R sd V' img ko a ha]
+      isplitl []
+      · iempintro
+      iapply bigSepL_revive R sd V' img ko l hl'.2 (fun j Dj hk => by
+        rcases List.mem_cons.1 (h j Dj hk) with he | hm
+        · subst he; exact absurd ⟨Dj, hk⟩ ha
+        · exact hm) $$ Hk
+
+end gdefs2
 
 /-! ### One index across the crash, generic in the old files' invariants -/
 
@@ -704,6 +815,281 @@ theorem loopG (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (tt : 
     iapply BigSepL.bigSepL_cons.2
     iframe Hn H
 
+/-! #### The revived index across the crash (#92 d4 M′ C3) -/
+
+theorem keptJ_at (L : GooseLocalGS GF) (R : Roots) (sd : GoString) (J j : Ino) (dq : DFrac) :
+    ⊢ keptJ (hG := ⟨G, L⟩) R sd J -∗ osPathS (L := L) R sd dq j -∗ ⌜j = J⌝ := by
+  unfold keptJ
+  iintro #Hk Hp
+  iapply Hk $$ %dq %j Hp
+
+/-- A whole claim and a half claim on one name are not both held. -/
+theorem osNames_whole_half (L : GooseLocalGS GF) (J : Ino) (b : GoString) (h h' : NamesH) :
+    ⊢ osNames (L := L) J (.only [b]) (DFrac.own 1) h' -∗
+      osNames (L := L) J (.only [b]) (DFrac.own (1 : Qp).half) h -∗ False := by
+  have hne : NameSet.only [b] ≠ .only [] := by simp
+  rw [osNames_of_ne _ _ hne, osNames_of_ne _ _ hne]
+  iintro H1 H2
+  icases gElem_valid_2 _ _ _ _ _ _ _ $$ H1 H2 with %hv
+  exact absurd hv.1 (dfrac_own_one_op_invalid _)
+
+/-- **The kit's index is no file of the old contents** (their claim there is whole). -/
+theorem reviveG_exclF (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dl : List Ino) (tt : Bool)
+    (V' : Hist) (R : Roots) (J : Ino) (sd : GoString) (img : w64 → Data → IProp GF) (j : w64) (Dj D : Data)
+    (P : Ino → Option Node → Prop) (Oi : IProp GF) (Sh : Roots → IProp GF) :
+    ⊢ keptJ (hG := ⟨G, L⟩) R sd J -∗ shEq (hG := ⟨G, L⟩) Q L L' tt V' R Sh -∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dl tt V' -∗
+      reviveG (hG := ⟨G, L⟩) R sd V' img (some (j, Dj)) -∗
+      fileG (hG := ⟨G, L⟩) Oi Sh (snap.snapDBPath sd j) D P ={⊤}=∗ False := by
+  iintro #Hk #HE Hcr Hkit Hf
+  unfold fileG
+  icases Hf with ⟨%R0, %d, %b, %dq, %j0, %qc, %h, %x, %hp, -, Hsh0, Hp, -, Hn, -, -⟩
+  obtain ⟨hpe, hb, -, -⟩ := hp
+  iunfold shEq at HE
+  imod HE $$ %R0 %Dl Hsh0 Hcr with ⟨%hR0, -⟩
+  subst R0
+  ihave %hdj := old_dirJ L R sd d b j J j0 dq hb hpe $$ Hk Hp
+  obtain ⟨hd, hbn, hjJ⟩ := hdj
+  subst d b j0
+  unfold reviveG
+  icases Hkit with ⟨%Js, %dq', %h', %x', Hp', Hn', -⟩
+  ihave %hJs := keptJ_at L R sd J Js dq' $$ Hk Hp'
+  subst hJs
+  imodintro
+  iapply osNames_whole_half L Js (snap.snapDBName j) h' h $$ Hn Hn'
+
+/-- **The kit's index is no free name of the old contents** (their claim there is whole). -/
+theorem reviveG_exclFree (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dl : List Ino) (tt : Bool)
+    (V' : Hist) (R : Roots) (J : Ino) (sd : GoString) (img : w64 → Data → IProp GF) (j : w64) (Dj : Data)
+    (Oi : IProp GF) (Sh : Roots → IProp GF) :
+    ⊢ keptJ (hG := ⟨G, L⟩) R sd J -∗ shEq (hG := ⟨G, L⟩) Q L L' tt V' R Sh -∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dl tt V' -∗
+      reviveG (hG := ⟨G, L⟩) R sd V' img (some (j, Dj)) -∗
+      freeG (hG := ⟨G, L⟩) Oi Sh (snap.snapDBPath sd j) ={⊤}=∗ False := by
+  iintro #Hk #HE Hcr Hkit Hf
+  unfold freeG
+  icases Hf with ⟨%R0, %d, %b, %dq, %j0, %qc, %h, %hp, -, Hsh0, Hp, -, Hn, -⟩
+  obtain ⟨hpe, hb, -, -⟩ := hp
+  iunfold shEq at HE
+  imod HE $$ %R0 %Dl Hsh0 Hcr with ⟨%hR0, -⟩
+  subst R0
+  ihave %hdj := old_dirJ L R sd d b j J j0 dq hb hpe $$ Hk Hp
+  obtain ⟨hd, hbn, hjJ⟩ := hdj
+  subst d b j0
+  unfold reviveG
+  icases Hkit with ⟨%Js, %dq', %h', %x', Hp', Hn', -⟩
+  ihave %hJs := keptJ_at L R sd J Js dq' $$ Hk Hp'
+  subst hJs
+  imodintro
+  iapply osNames_whole_half L Js (snap.snapDBName j) h' h $$ Hn Hn'
+
+/-- **The kit's index is in neither of the old contents' maps.** -/
+theorem reviveG_notIn (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dl : List Ino) (tt : Bool)
+    (V' : Hist) (R : Roots) (J : Ino) (sd : GoString) (img : w64 → Data → IProp GF) (E : GMap w64 Unit)
+    (M : GMap w64 Data) (F : GMap w64 Unit) (ko : Option (w64 × Data)) (Oi : IProp GF) (Sh : Roots → IProp GF) :
+    ⊢ keptJ (hG := ⟨G, L⟩) R sd J -∗ shEq (hG := ⟨G, L⟩) Q L L' tt V' R Sh -∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dl tt V' -∗
+      reviveG (hG := ⟨G, L⟩) R sd V' img ko -∗
+      ([∗map] i ↦ D ∈ M, fileOldG (hG := ⟨G, L⟩) Oi Sh sd img E i D) -∗
+      ([∗map] i ↦ _x ∈ F, freeG (hG := ⟨G, L⟩) Oi Sh (snap.snapDBPath sd i)) ={⊤}=∗
+      ⌜∀ j Dj, ko = some (j, Dj) → M !! j = none ∧ F !! j = none⌝ ∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dl tt V' ∗
+      reviveG (hG := ⟨G, L⟩) R sd V' img ko ∗
+      ([∗map] i ↦ D ∈ M, fileOldG (hG := ⟨G, L⟩) Oi Sh sd img E i D) ∗
+      ([∗map] i ↦ _x ∈ F, freeG (hG := ⟨G, L⟩) Oi Sh (snap.snapDBPath sd i)) := by
+  rcases ko with _ | ⟨j, Dj⟩
+  · iintro #Hk #HE Hcr Hkit HM HF
+    imodintro
+    iframe Hcr Hkit HM HF
+    ipureintro; intro j Dj h; cases h
+  iintro #Hk #HE Hcr Hkit HM HF
+  cases hMj : M !! j with
+  | some D =>
+    ihave Hx := (BigSepM.bigSepM_lookup (Φ := fun i D => fileOldG (hG := ⟨G, L⟩) Oi Sh sd img E i D)
+      (m := M) (i := j) (x := D) hMj) $$ HM
+    unfold fileOldG
+    icases Hx with ⟨Hd, -⟩
+    icases Hd with (⟨-, Hf⟩ | ⟨-, Hf⟩)
+    · imod reviveG_exclF Q L L' Dl tt V' R J sd img j Dj D durNamed Oi Sh $$ Hk HE Hcr Hkit Hf with %hf
+      exact hf.elim
+    · imod reviveG_exclF Q L L' Dl tt V' R J sd img j Dj D pendNamed Oi Sh $$ Hk HE Hcr Hkit Hf with %hf
+      exact hf.elim
+  | none =>
+    cases hFj : F !! j with
+    | some u =>
+      ihave Hx := (BigSepM.bigSepM_lookup (Φ := fun i (_ : Unit) =>
+        freeG (hG := ⟨G, L⟩) Oi Sh (snap.snapDBPath sd i)) (m := F) (i := j) (x := u) hFj) $$ HF
+      imod reviveG_exclFree Q L L' Dl tt V' R J sd img j Dj Oi Sh $$ Hk HE Hcr Hkit Hx with %hf
+      exact hf.elim
+    | none =>
+      imodintro
+      iframe Hcr Hkit HM HF
+      ipureintro
+      intro j' Dj' h
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      exact ⟨hMj, hFj⟩
+
+/-- **The kit across the crash** (`stepG_file`'s kept file, from the kit): the file the crash left at `<j>.snap.db`
+settled at the new generation, under the new claim (the old half claim is not needed: the entry is the kit's). -/
+theorem stepG_fileK (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dl : List Ino) (tt : Bool)
+    (V' : Hist) (hV : V'.2 = []) (R : Roots) (J : Ino) (sd : GoString) (img : w64 → Data → IProp GF) (j : w64)
+    (Dj : Data) (hDl : ∀ x ∈ Dl, V'.now.entry J (snap.snapDBName j) ≠ some (.file x)) :
+    ⊢ keptJ (hG := ⟨G, L⟩) R sd J -∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dl tt V' -∗
+      reviveG (hG := ⟨G, L⟩) R sd V' img (some (j, Dj)) -∗
+      slotR (hG := ⟨G, L'⟩) R sd J V' j ={⊤}=∗
+      ∃ Dn : List Ino, ⌜∀ x ∈ Dn, V'.now.entry J (snap.snapDBName j) = some (.file x)⌝ ∗
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (Dn ++ Dl) tt V' ∗
+        fileG (hG := ⟨G, L'⟩) iprop(emp) (rootsIs R) (snap.snapDBPath sd j) Dj durNamed ∗ □ img j Dj := by
+  iintro #Hk Hcr Hkit Hs
+  unfold reviveG
+  icases Hkit with ⟨%Js, %dq, %h, %x, Hp, -, %hv, Hfh, #Himg⟩
+  ihave %hJs := keptJ_at L R sd J Js dq $$ Hk Hp
+  subst hJs
+  have hx : x ∉ Dl := fun hm => hDl x hm hv
+  have hnm : Named V'.now x := ⟨Js, snap.snapDBName j, hv⟩
+  ihave Hfh : fileHoldsMDur (hG := ⟨G, L⟩) x Dj $$ [Hfh]
+  · iunfold fileHoldsMDurS at Hfh
+    iunfold fileHoldsMDur
+    icases Hfh with ⟨%m, %bs, Hm, Hb, %hf, Hr⟩
+    obtain ⟨h1, h2, h3, h4, -, -, h7, h8⟩ := hf
+    iexists m, bs
+    iframe Hm Hb Hr
+    ipureintro; exact ⟨h1, h2, h3, h4, h7, h8⟩
+  icases fileHoldsMDurS_crash Q L L' Dl tt V' x hx hnm Dj $$ Hcr Hfh with ⟨Hfh', Hcr⟩
+  unfold slotR
+  icases Hs with ⟨%dq', %qc', Hp', Hc', Hn', %hfits'⟩
+  imod osCommitLb_zero (L := L') with #H0
+  have hcur := namesOf_cur V' Js (snap.snapDBName j)
+  imodintro
+  iexists [x]
+  rw [List.singleton_append]
+  iframe Hcr Himg
+  isplitr
+  · ipureintro; intro y hy; simp at hy; subst hy; exact hv
+  unfold fileG nameCrash rootsIs
+  iexists R, sd, snap.snapDBName j, dq', Js, qc', namesOf V' Js (.only [snap.snapDBName j]), x
+  isplitr
+  · ipureintro
+    exact ⟨bootSnap.snapDBPath_child sd j, snap.snapDBName_nameOk j, by rw [hcur, hv], hfits'⟩
+  isplitr; · iempintro
+  isplitr; · ipureintro; rfl
+  iframe Hp' Hc' Hn' Hfh'
+  iexists 0
+  iframe H0
+  ipureintro
+  exact crashLeaves_mono (crashLeaves_fresh V' hV Js (snap.snapDBName j)) (fun v h => h.trans hv)
+
+/-- What the new generation holds at index `i`, raw at `R`, with the revived index (`newAtR` over `keepMK`). -/
+def newAtRK (L' : GooseLocalGS GF) (R : Roots) (V' : Hist) (J : Ino) (sd : GoString)
+    (img : w64 → Data → IProp GF) (E : GMap w64 Unit) (M : GMap w64 Data) (F : GMap w64 Unit)
+    (ko : Option (w64 × Data)) (i : w64) : IProp GF :=
+  iprop(optF (keepMK V' J E M ko) (fun i D => fileOldG (hG := ⟨G, L'⟩) iprop(emp) (rootsIs R) sd img E i D) i ∗
+    optF (keepF V' J E M F) (fun i _ => freeG (hG := ⟨G, L'⟩) iprop(emp) (rootsIs R) (snap.snapDBPath sd i)) i)
+
+/-- **Index `i` across the crash, with the revived index** (`stepG_index`, the kit's index stepped from the kit). -/
+theorem stepG_indexK (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dl : List Ino) (tt : Bool)
+    (V' : Hist) (hV : V'.2 = []) (R : Roots) (J : Ino) (sd : GoString) (img : w64 → Data → IProp GF)
+    (E : GMap w64 Unit) (M : GMap w64 Data) (F : GMap w64 Unit)
+    (hMF : ∀ i, F !! i ≠ none ↔ (E !! i = none ∧ M !! i = none)) (ko : Option (w64 × Data))
+    (hko : ∀ j Dj, ko = some (j, Dj) → M !! j = none ∧ F !! j = none) (i : w64)
+    (hJ : lookupH R V' sd = some (.dir J))
+    (hDl : ∀ x ∈ Dl, V'.now.entry J (snap.snapDBName i) ≠ some (.file x))
+    (Oi : IProp GF) (Sh : Roots → IProp GF) :
+    ⊢ keptJ (hG := ⟨G, L⟩) R sd J -∗ osSharedInv (L := L) R -∗
+      shEq (hG := ⟨G, L⟩) Q L L' tt V' R Sh -∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dl tt V' -∗
+      oldAtG L Oi Sh sd img E M F i -∗ slotR (hG := ⟨G, L'⟩) R sd J V' i -∗
+      reviveAt (hG := ⟨G, L⟩) R sd V' img ko i ={⊤}=∗
+      ∃ Dn : List Ino, ⌜∀ x ∈ Dn, V'.now.entry J (snap.snapDBName i) = some (.file x)⌝ ∗
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (Dn ++ Dl) tt V' ∗
+        newAtRK L' R V' J sd img E M F ko i := by
+  classical
+  by_cases hk : ∃ Dj, ko = some (i, Dj)
+  · obtain ⟨Dj, rfl⟩ := hk
+    obtain ⟨hMi, hFi⟩ := hko i Dj rfl
+    have hEi : E !! i ≠ none := fun hE => (hMF i).2 ⟨hE, hMi⟩ hFi
+    have hkM : keepMK V' J E M (some (i, Dj)) i = some Dj := by simp [keepMK]
+    have hkF : keepF V' J E M F i = none := by unfold keepF; rw [hMi]; exact hFi
+    rw [reviveAt_eq (hG := ⟨G, L⟩)]
+    unfold newAtRK
+    rw [optF_some hkM, optF_none hkF]
+    iintro #Hk #HshR #HE Hcr - Hs Hkit
+    imod stepG_fileK Q L L' Dl tt V' hV R J sd img i Dj hDl $$ Hk Hcr Hkit Hs with ⟨%Dn, %hDn, Hcr, Hf, #Himg⟩
+    imodintro
+    iexists Dn
+    iframe Hcr
+    isplitr
+    · ipureintro; exact hDn
+    isplitl [Hf]
+    · unfold fileOldG
+      isplitl [Hf]
+      · ileft; iframe Hf; ipureintro; exact hEi
+      iexact Himg
+    iempintro
+  · rw [reviveAt_ne (hG := ⟨G, L⟩) _ _ _ _ ko i hk]
+    have hopt : ∀ (Φ : w64 → Data → IProp GF),
+        optF (keepMK V' J E M ko) Φ i = optF (keepM V' J E M) Φ i := fun Φ => by
+      unfold optF; rw [keepMK_ne hk]
+    unfold newAtRK
+    rw [hopt]
+    iintro #Hk #HshR #HE Hcr Ho Hs -
+    imod stepG_index Q L L' Dl tt V' hV R J sd img E M F hMF i hJ hDl Oi Sh $$ Hk HshR HE Hcr Ho Hs
+      with ⟨%Dn, %hDn, Hcr, Hn⟩
+    iunfold newAtR at Hn
+    imodintro
+    iexists Dn
+    iframe Hcr Hn
+    ipureintro; exact hDn
+
+/-- **Every index of `l` across the crash, with the revived index** (`loopG`). -/
+theorem loopGK (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (tt : Bool)
+    (V' : Hist) (hV : V'.2 = []) (R : Roots) (J : Ino) (sd : GoString) (img : w64 → Data → IProp GF)
+    (E : GMap w64 Unit) (M : GMap w64 Data) (F : GMap w64 Unit)
+    (hMF : ∀ i, F !! i ≠ none ↔ (E !! i = none ∧ M !! i = none)) (ko : Option (w64 × Data))
+    (hko : ∀ j Dj, ko = some (j, Dj) → M !! j = none ∧ F !! j = none)
+    (hJ : lookupH R V' sd = some (.dir J))
+    (huniq : ∀ j1 b1 j2 b2 n, V'.now.entry j1 b1 = some n → V'.now.entry j2 b2 = some n →
+      j1 = j2 ∧ b1 = b2) (Oi : IProp GF) (Sh : Roots → IProp GF) :
+    ∀ (l : List w64) (Dl : List Ino), l.Nodup →
+    (∀ x ∈ Dl, ∀ i ∈ l, V'.now.entry J (snap.snapDBName i) ≠ some (.file x)) →
+    ⊢ keptJ (hG := ⟨G, L⟩) R sd J -∗ osSharedInv (L := L) R -∗
+      shEq (hG := ⟨G, L⟩) Q L L' tt V' R Sh -∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dl tt V' -∗
+      ([∗list] i ∈ l, (oldAtG L Oi Sh sd img E M F i ∗ slotR (hG := ⟨G, L'⟩) R sd J V' i) ∗
+        reviveAt (hG := ⟨G, L⟩) R sd V' img ko i) ={⊤}=∗
+      ∃ D' : List Ino, crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (D' ++ Dl) tt V' ∗
+        [∗list] i ∈ l, newAtRK L' R V' J sd img E M F ko i
+  | [], Dl, _, _ => by
+    iintro #Hk #HshR #HE Hcr -
+    imodintro
+    iexists []
+    rw [List.nil_append]
+    iframe Hcr
+    iapply BigSepL.bigSepL_nil.2; iempintro
+  | i :: l, Dl, hl, hDl => by
+    have hl' := List.nodup_cons.1 hl
+    iintro #Hk #HshR #HE Hcr H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨⟨Ho, Hs⟩, Hkt⟩, H⟩
+    imod stepG_indexK Q L L' Dl tt V' hV R J sd img E M F hMF ko hko i hJ
+      (fun x hx => hDl x hx i (List.mem_cons_self ..)) Oi Sh $$ Hk HshR HE Hcr Ho Hs Hkt
+      with ⟨%Dn, %hDn, Hcr, Hn⟩
+    imod loopGK Q L L' tt V' hV R J sd img E M F hMF ko hko hJ huniq Oi Sh l (Dn ++ Dl) hl'.2
+      (fun x hx i' hi' he => by
+        rcases List.mem_append.1 hx with hx | hx
+        · have h1 := hDn x hx
+          obtain ⟨-, hb⟩ := huniq _ _ _ _ _ he h1
+          have := bootSnap.snapDBName_inj hb
+          subst this; exact hl'.1 hi'
+        · exact hDl x hx i' (List.mem_cons_of_mem _ hi') he) $$ Hk HshR HE Hcr H with ⟨%D', Hcr, H⟩
+    imodintro
+    iexists D' ++ Dn
+    rw [List.append_assoc]
+    iframe Hcr
+    iapply BigSepL.bigSepL_cons.2
+    iframe Hn H
+
 end step
 
 /-! ### The directory's claim and contents across the crash -/
@@ -933,6 +1319,176 @@ theorem bodyCrash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D
   iapply Hrm
   iapply HRm $$ %i %(And.intro hEi hMi)
 
+/-- **The directory's contents across the crash, with a revived index** (#92 d4 M′ C3; `bodyCrash`): the kit
+(`reviveG … ko`) puts its index back among the files (`keepMK`); the removal facts are weakened once, by a wand that
+may own what refutes them (`HW`, not persistent: the free take's half), away from the revived index. -/
+theorem bodyCrashK (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool)
+    (V' : Hist) (hV : V'.2 = []) (R : Roots) (J : Ino) (sd : GoString) (γd : GName)
+    (img img' : w64 → Data → IProp GF) (Rm Rm' : w64 → IProp GF) (ko : Option (w64 × Data))
+    (hJ : lookupH R V' sd = some (.dir J))
+    (hD : ∀ x ∈ D, ∀ i, V'.now.entry J (snap.snapDBName i) ≠ some (.file x))
+    (hDt : ∀ x ∈ D, V'.now.entry J go!".touch" ≠ some (.file x))
+    (Oi : IProp GF) (Sh : Roots → IProp GF) :
+    ⊢ keptJ (hG := ⟨G, L⟩) R sd J -∗ osSharedInv (L := L) R -∗
+      shEq (hG := ⟨G, L⟩) Q L L' tt V' R Sh -∗
+      (∀ S : w64 → Prop, □ (∀ i, ⌜S i⌝ → Rm i) -∗ □ (∀ i, ⌜S i ∧ kidx ko ≠ some i⌝ → Rm' i)) -∗
+      □ (∀ j Dt, img j Dt -∗ img' j Dt) -∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
+      bodyG (hG := ⟨G, L⟩) Oi Sh sd γd img Rm -∗
+      ([∗list] i ∈ snap.allW64, slotR (hG := ⟨G, L'⟩) R sd J V' i) -∗
+      reviveG (hG := ⟨G, L⟩) R sd V' img ko ={⊤}=∗
+      ∃ D' : List Ino, bodyG (hG := ⟨G, L'⟩) iprop(emp) (rootsIs R) sd γd img' Rm' ∗
+        snapTouchOwn (hG := ⟨G, L'⟩) (namesOf V' J (.except snap.snapDirNames)) ∗
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (D' ++ D) tt V' := by
+  classical
+  have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+  iintro #Hk #Hsh #HE HW #Himg Hcr Hb Hslots Hkit
+  imod crashRest_treeWf' Q L L' D tt V' R ⊤ CoPset.subseteq_top $$ Hsh Hcr with ⟨%hwf, Hcr⟩
+  iunfold bodyG at Hb
+  icases Hb with ⟨%M, %E, %F, Ha, %hMF, HM, HF, #HEs, #HRm⟩
+  -- the kit's index: neither a file nor a free name of the old contents
+  imod reviveG_notIn Q L L' D tt V' R J sd img E M F ko Oi Sh $$ Hk HE Hcr Hkit HM HF
+    with ⟨%hko, Hcr, Hkit, HM, HF⟩
+  -- the removal facts weakened, away from the revived index
+  ihave #HRm2 := HW $$ %(fun i => E !! i ≠ none ∧ M !! i = none) HRm
+  ihave HM := map_toList _ snap.allW64 M bootSnap.allW64_nodup (fun i _ => bootSnap.mem_allW64 i) $$ HM
+  ihave HF := map_toList _ snap.allW64 F bootSnap.allW64_nodup (fun i _ => bootSnap.mem_allW64 i) $$ HF
+  ihave Hold := BigSepL.bigSepL_sep_eqv_symm.1 $$ [HM HF]
+  · iframe HM HF
+  ihave Hall := BigSepL.bigSepL_sep_eqv_symm.1 $$ [Hold Hslots]
+  · iframe Hold Hslots
+  ihave Hkits := bigSepL_revive (hG := ⟨G, L⟩) R sd V' img ko snap.allW64 bootSnap.allW64_nodup
+    (fun j _ _ => bootSnap.mem_allW64 j) $$ Hkit
+  ihave Hall := BigSepL.bigSepL_sep_eqv_symm.1 $$ [Hall Hkits]
+  · iframe Hall Hkits
+  -- the leftover probe file: taken from `crashRest`, whole
+  have hcurT : (namesOf V' J (.except snap.snapDirNames)).cur !! go!".touch" = V'.now.entry J go!".touch" := by
+    unfold namesOf
+    simp only
+    rw [restrictN_lookup _ _ _ (show (NameSet.except snap.snapDirNames).Mem go!".touch" from
+      fun hm => bootSnap.touch_not_snapName _ hm rfl), entsOf_lookup]
+  have htouchName : ∀ i, snap.snapDBName i ≠ go!".touch" := by
+    intro i h
+    have hl := congrArg List.length h
+    rw [bootSnap.snapDBName_length] at hl
+    simp at hl
+  ihave Htk : iprop(∃ Dt : List Ino, ⌜∀ x ∈ Dt, V'.now.entry J go!".touch" = some (.file x)⌝ ∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (Dt ++ D) tt V' ∗
+      snapTouchOwn (hG := ⟨G, L'⟩) (namesOf V' J (.except snap.snapDirNames))) $$ [Hcr]
+  · unfold snapTouchOwn
+    rw [onFs_some hfs']
+    by_cases hT : ∃ x, V'.now.entry J go!".touch" = some (.file x)
+    · obtain ⟨x, hx⟩ := hT
+      icases crashRest_take_named (gooseOsGS (L := L)) (gooseOsGS (L := L')) Q D tt V' [x]
+        (by intro i hi; simp only [List.mem_singleton] at hi; subst hi; exact fun hm => hDt _ hm hx)
+        (List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩)
+        (by intro i hi; simp only [List.mem_singleton] at hi; subst hi; exact ⟨J, _, hx⟩)
+        $$ Hcr with ⟨Hx, Hcr⟩
+      icases BigSepL.bigSepL_singleton.1 $$ Hx with ⟨%f, Hf⟩
+      iexists [x]
+      iframe Hcr
+      isplitr
+      · ipureintro; intro y hy; simp only [List.mem_singleton] at hy; subst hy; exact hx
+      iright
+      iexists x
+      isplitr
+      · ipureintro; rw [hcurT]; exact hx
+      iapply osFileStart_trFile' L' x f
+      iapply (fileStart_eq (L := L') x f).1 $$ Hf
+    · iexists []
+      rw [List.nil_append]
+      iframe Hcr
+      isplitr
+      · ipureintro; intro y hy; cases hy
+      ileft
+      ipureintro
+      intro i hi
+      rw [hcurT] at hi
+      exact hT ⟨i, hi⟩
+  icases Htk with ⟨%Dt, %hDtT, Hcr, HtouchO⟩
+  have hDl : ∀ x ∈ Dt ++ D, ∀ i ∈ snap.allW64, V'.now.entry J (snap.snapDBName i) ≠ some (.file x) := by
+    intro x hx i _ hxi
+    rcases List.mem_append.1 hx with hx | hx
+    · obtain ⟨-, hn⟩ := hwf.2.2.2.2 J _ J _ _ hxi (hDtT x hx)
+      exact htouchName i hn
+    · exact hD x hx i hxi
+  imod loopGK Q L L' tt V' hV R J sd img E M F hMF ko hko hJ hwf.2.2.2.2 Oi Sh snap.allW64 (Dt ++ D)
+    bootSnap.allW64_nodup hDl $$ Hk Hsh HE Hcr [Hall] with ⟨%D', Hcr, Hnew⟩
+  · unfold oldAtG; iexact Hall
+  -- the new generation's maps
+  unfold newAtRK
+  icases BigSepL.bigSepL_sep_eqv.1 $$ Hnew with ⟨HM', HF'⟩
+  icases list_toMap _ _ snap.allW64 bootSnap.allW64_nodup $$ HM' with ⟨%M', %hM', -, HM'⟩
+  icases list_toMap _ _ snap.allW64 bootSnap.allW64_nodup $$ HF' with ⟨%F', %hF', -, HF'⟩
+  have hM'i : ∀ i, M' !! i = keepMK V' J E M ko i := fun i => hM' i (bootSnap.mem_allW64 i)
+  have hF'i : ∀ i, F' !! i = keepF V' J E M F i := fun i => hF' i (bootSnap.mem_allW64 i)
+  -- the image facts weakened, `img → img'`
+  ihave HM' := BigSepM.bigSepM_impl (Ψ := fun i Dt =>
+    fileOldG (hG := ⟨G, L'⟩) iprop(emp) (rootsIs R) sd img' E i Dt) $$ HM' []
+  · iintro !> %i %Dt %_ Hf
+    iunfold fileOldG at Hf
+    iunfold fileOldG
+    icases Hf with ⟨Hf, #Hi⟩
+    iframe Hf
+    iintro !>
+    iapply Himg $$ Hi
+  imodintro
+  iexists D' ++ Dt
+  rw [List.append_assoc]
+  iframe Hcr HtouchO
+  iunfold bodyG
+  iexists M', E, F'
+  iframe Ha HM' HF'
+  isplitr
+  · ipureintro
+    intro i
+    rw [hF'i, hM'i]
+    by_cases hk : ∃ Dj, ko = some (i, Dj)
+    · obtain ⟨Dj, hkd⟩ := hk
+      obtain ⟨hMi, hFi⟩ := hko i Dj hkd
+      subst hkd
+      simp [keepMK, keepF, hMi, hFi]
+    rw [keepMK_ne hk]
+    unfold keepF keepM
+    cases hMi : M !! i with
+    | some Dt =>
+      by_cases hk : keepP V' J E i
+      · simp only [hk, if_true]
+        constructor
+        · intro h; exact absurd rfl h
+        · rintro ⟨-, h⟩; cases h
+      · simp only [hk, if_false]
+        have hE : E !! i = none := by
+          cases h : E !! i with
+          | none => rfl
+          | some _ => exact absurd (Or.inr (by rw [h]; simp)) hk
+        simp [hE]
+    | none =>
+      simp only
+      rw [hMF i, hMi]
+      simp
+  isplitr
+  · iintro !> %i %hi
+    iapply snapSaved_gen L L'
+    iapply HEs $$ %i %hi
+  iintro !> %i %hi
+  obtain ⟨hEi, hMi'⟩ := hi
+  rw [hM'i] at hMi'
+  have hk : ¬ ∃ Dj, ko = some (i, Dj) := by
+    rintro ⟨Dj, hkd⟩
+    subst hkd
+    simp [keepMK] at hMi'
+  rw [keepMK_ne hk] at hMi'
+  have hMi : M !! i = none := by
+    unfold keepM at hMi'
+    cases h : M !! i with
+    | none => rfl
+    | some Dt =>
+      rw [h] at hMi'
+      have hk : keepP V' J E i := Or.inr hEi
+      simp [hk] at hMi'
+  iapply HRm2 $$ %i %(⟨⟨hEi, hMi⟩, kidx_ne hk⟩)
+
 /-- **The raw directory crosses a crash, credit-free** (see the file header): from the old generation's raw form at
 `R` (its probe file left behind), the old generation's shared invariant at `R`, the image and removal facts'
 weakenings, T7's `snapDirKeptF`, the crash rest, and the new generation's claims pinned at `R` (`dirOwnRawR`,
@@ -1100,21 +1656,24 @@ theorem snapDir_crashRaw (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
 the H7 lead's approval 2026-12-09): the caller's wand `KeptOnce`, used once on the old invariant's directory claim's
 path inside the invariant (mask `⊤ ∖ snapDirN`, the shared invariant openable), gives the path's directory as the
 crashed tree's; the files' paths agree with it (`osPathS_agree`, through a discarded fraction). Not persistent: it may
-own the claims it reads. -/
+own the claims it reads. (#92 d4 M′ C3, ledger "#92 d4 M′ C2/C3", change 5) With a revived index `ko` and its kit
+(`reviveG`, `bodyCrashK`), and the removal facts weakened once by a wand (`HW`) away from it. -/
 theorem snapDir_crashRaw_at (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool)
     (V' : Hist) (hV : V'.2 = []) (R : Roots) (J : Ino) (sd : GoString) (γd : GName)
-    (img img' : w64 → Data → IProp GF) (Rm Rm' : w64 → IProp GF)
+    (img img' : w64 → Data → IProp GF) (Rm Rm' : w64 → IProp GF) (ko : Option (w64 × Data))
     (hJ : lookupH R V' sd = some (.dir J))
     (hD : ∀ x ∈ D, ∀ i, V'.now.entry J (snap.snapDBName i) ≠ some (.file x))
     (hDt : ∀ x ∈ D, V'.now.entry J go!".touch" ≠ some (.file x)) :
     ⊢ £ 1 -∗ snapDirKeep (hG := ⟨G, L⟩) sd γd img Rm -∗ crashed (hC := L.goose_crashGS) -∗
-      □ (∀ j, Rm j -∗ Rm' j) -∗ □ (∀ j Dt, img j Dt -∗ img' j Dt) -∗
+      (∀ S : w64 → Prop, □ (∀ i, ⌜S i⌝ → Rm i) -∗ □ (∀ i, ⌜S i ∧ kidx ko ≠ some i⌝ → Rm' i)) -∗
+      □ (∀ j Dt, img j Dt -∗ img' j Dt) -∗
       (∀ (dq : DFrac) (j : Ino), osPathS (L := L) R sd dq j ={⊤ \ ↑snapDirN}=∗
         ⌜lookupH R V' sd = some (.dir j)⌝ ∗ osPathS (L := L) R sd dq j) -∗
       osSharedInv (L := L) R -∗
       crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
       dirOwnRawR (hG := ⟨G, L'⟩) R sd J V' -∗
-      ([∗list] i ∈ snap.allW64, slotR (hG := ⟨G, L'⟩) R sd J V' i) ={⊤}=∗
+      ([∗list] i ∈ snap.allW64, slotR (hG := ⟨G, L'⟩) R sd J V' i) -∗
+      reviveG (hG := ⟨G, L⟩) R sd V' img ko ={⊤}=∗
       ∃ D' : List Ino, snapDirRaw (hG := ⟨G, L'⟩) R sd γd img' Rm' ∗
         crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (D' ++ D) tt V' := by
   have hfs := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
@@ -1128,7 +1687,7 @@ theorem snapDir_crashRaw_at (Q : OsState → OsState → Prop) (L L' : GooseLoca
   have hfreeO : ∀ (i : w64), fileFreeDur (hG := ⟨G, L⟩) (snap.snapDBPath sd i) =
       freeG (hG := ⟨G, L⟩) (osInv (L := L)) (osSharedInv (L := L)) (snap.snapDBPath sd i) := by
     intro i; unfold fileFreeDur; rw [onFs_some hfs]; rfl
-  iintro Hlc Hkeep #Hcrd #Hrm #Himg HK1 #Hsh Hcr Hown Hslots
+  iintro Hlc Hkeep #Hcrd HW #Himg HK1 #Hsh Hcr Hown Hslots Hkit
   unfold snapDirKeep
   icases Hkeep with ⟨%γk, %γl, %γh, #Hinv, Htok⟩
   iinv Hinv with Hi Hclose
@@ -1213,8 +1772,8 @@ theorem snapDir_crashRaw_at (Q : OsState → OsState → Prop) (L L' : GooseLoca
   · iunfold shEq
     iintro !> %R0 %Dl #Hr Hcr
     iapply crashRest_roots Q L L' Dl tt V' R R0 ⊤ CoPset.subseteq_top $$ Hsh Hr Hcr
-  imod bodyCrash Q L L' D tt V' hV R J sd γd img img' Rm Rm' hJ hD hDt (osInv (L := L))
-    (osSharedInv (L := L)) $$ HkJ Hsh HE Hrm Himg Hcr Hb Hslots with ⟨%D', Hb', Htouch, Hcr⟩
+  imod bodyCrashK Q L L' D tt V' hV R J sd γd img img' Rm Rm' ko hJ hD hDt (osInv (L := L))
+    (osSharedInv (L := L)) $$ HkJ Hsh HE HW Himg Hcr Hb Hslots Hkit with ⟨%D', Hb', Htouch, Hcr⟩
   imodintro
   iexists D'
   iframe Hcr
