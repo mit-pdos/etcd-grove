@@ -260,7 +260,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   imod token_alloc (GF := GF) with ⟨%γfout, -⟩
   let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt⟩
   -- the born arm's floor (`dataFloorT`) from the carry's strict one
-  icases dataFloorA_T c cl g x x false (Nat.le_refl x) $$ [Hx Htb] with Hx
+  icases dataFloorA_T c cl g x x noRec (Nat.le_refl x) $$ [Hx Htb] with Hx
   · iframe Hx; iunfold dataTakeFree; iexact Htb
   -- the handles' registry
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hpr Hpk] with #Hreg

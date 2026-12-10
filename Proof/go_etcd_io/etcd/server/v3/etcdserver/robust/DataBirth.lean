@@ -92,7 +92,7 @@ theorem dataBody_moved_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
   imod dghostVar_update_halves (none : Option DbFresh) c.γf _ _ $$ Hfr Hfm with ⟨H1, -⟩
   imod dghostVar_persist $$ H1 with #Hborn
   -- the born floor at `0`, with the body's half of the take token
-  icases dataFloorA_T c cl g 0 0 false (Nat.le_refl 0) $$ [Hfl Ht1] with Hfl
+  icases dataFloorA_T c cl g 0 0 noRec (Nat.le_refl 0) $$ [Hfl Ht1] with Hfl
   · iframe Hfl; iexact Ht1
   -- the backend's keep, open: its pin for the client
   iunfold dataBkOpen at Hbo
