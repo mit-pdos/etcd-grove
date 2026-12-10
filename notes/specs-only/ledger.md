@@ -35233,3 +35233,39 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   hypothesis or axiom text. SpecPlan: no counterpart.
 - **Status:** in progress (pg34; see `notes/lease-stage-b.md`, "pg34").
 - **Decision:** approved (as above).
+
+## 2026-12-11 pg35 (S7b): the snapshot walk's `loadLeaseClaim` needs the claim ghost's half the apply thread no longer holds (stopped)
+
+- **Spec:** `EtcdServer.loadLeaseClaim.spec` (`Spec/.../EtcdServer__loadLeaseClaim.lean:46`): pre
+  `dghostVar γcl (DFrac.own (1 : Qp).half) c`, post the same at `srvClaimM γr A₀` (it moves the claim ghost with
+  the claim invariant's other `½`). With pg34's approved split (`½` claim invariant `+ ¼` the apply thread,
+  `claimHalf` `+ ¼` the floor in `srvAppliedBody(M)`), only the starts hold `½` (`γcl` split after `loadLeaseClaim`,
+  before the applied invariant exists). Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+- **Defect (pg35, found by the cone build):** the snapshot install calls `loadLeaseClaim` too
+  (`SnapApplyWalk.lean:745`, `applySnapshot_walk`, its premise `dghostVar E.γcl (½) cw` at `:276` and its post's `½` at
+  `:361`), after the applied invariant exists: the apply thread holds `¼` (`claimHalf`), and the floor's `¼` is
+  inside `srvAppliedInvM`, at the old claim `cw`. The walk cannot take the floor's `¼` out across the call (the
+  invariant must hold it at every step), and `loadLeaseClaim`'s `Store` moves `γcl` from `cw` to the image's claim,
+  so every share, the floor's included, must move in the same atomic step. First error: `SnapApplyPost.lean:316`
+  (the walk's `½` given back as the thread's `¼`); everything above it in the cone (`applySnapshot`,
+  `ApplyAllSnap`, the apply loop, `Results`) not checked.
+- **Evidence:** `tmp/pg35-c1.log` (VM, 107 leaves of `etc/importers.py --git 3e661bd733 --leaves`, with the temporary
+  `sorry` at `lessor__Promote.lean:895`): one error, `SnapApplyPost.lean:316:6`. The claim's monotonicity at the
+  install is proved already (`SnapApplyWalk.lean:813`, `hcw : cw ≤ srvClaimM γr A'`, `kvClaim_mono_prefix`), which
+  is what `appliedFloor_raise` needs.
+- **Proposed change (for E; not applied):**
+  - (A, recommended) a second triple for the install, `EtcdServer.loadLeaseClaim.specF` (a new spec, its `Link`
+    entry beside `loadLeaseClaim.spec`'s; the start's text unchanged): pre the thread's `¼` at `c`,
+    `srvAppliedInvM s E γr` and `⌜uint.Z c ≤ uint.Z (srvClaimM γr A₀)⌝` (with `γcl = E.γcl`), post the `¼` at
+    `srvClaimM γr A₀`; proved as `ApplyLeasePrimary`'s store is, by `srvClaimLatest_wp_storeF` (both invariants
+    opened at the `Store`, `appliedFloor_raise`). `applySnapshot_walk`'s premise and post at `¼`
+    (`SnapApplyWalk.lean:276, 361`), `SnapApplyPost`'s at `¼`. The walk holds `srvAppliedInvM` through `isServerM`.
+  - (B) one triple with the share as a parameter (`q = ½` alone, or `q = ¼` with the applied invariant): one spec,
+    a disjunctive premise; more case analysis in both callers.
+  - (C) the floor's share optional in the body (`∃ c, ¼ γcl c ∨ a parked token`), the walk parking it: a body
+    change, and the reader then reads nothing during an install.
+- **Also found (not text changes):** the mode-off conf-change macro `cc_kv_applied` (`EtcdServer__apply.lean`, the
+  only mode-off caller of `applied_predeposit`) was never invoked (dead since no-mode N3); dropped, so the mode-off
+  twin of `srvRestM_floor` (pg34's plan) is not needed.
+- **Status:** stopped (pg35) at the cone build; the WIP branch red at `SnapApplyPost.lean:316`.
+- **Decision:** pending (coordinator-E).

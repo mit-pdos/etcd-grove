@@ -3306,3 +3306,33 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `confirmLeaseClaim`'s `stampOkK`, `leaseFreshRead`'s registration).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`; the temporary
   `sorry` at `lessor__Promote.lean:895` not used and not in the tree.
+
+## pg35 (2026-12-11, promise ghost session 35: pg34's callers done; stopped, the snapshot walk's `loadLeaseClaim`)
+
+- **WIP branch `lease-promise-ghost-s7b-wip/2026-12-11`** (on pg34's `ade0db0bdf`, `lease-promise-ghost/2026-12-10`
+  merged in; red, not fast-forwarded). Done:
+  - `dghostVar_quarters` (`InvRequest.lean`): by `dghostVar_dfractional`'s `dfractional` at `¼ • ¼ = ½`.
+  - `srvIndices_allocR`'s arithmetic (`NewServerRFacts.lean:703`).
+  - The predeposit sites: `EtcdServer__applyEntryNormal.lean`'s three (the request, the skipped request, no data)
+    and `EtcdServer__apply.lean`'s mode-on conf change (`cc_kv_appliedOn`, its call site lends the floor), and
+    `ApplyAllSnap.lean`'s `applied_jumpM`: each builds `srvRestM E γr (A ++ [m])` first, lends the thread's `¼` and
+    the floor by `srvRestM_floor`, takes the `¼` back after the deposit. The mode-off macro `cc_kv_applied` (the
+    only mode-off caller) was never invoked: dropped; no off twin of `srvRestM_floor` needed.
+  - `Results.lean`'s `server_applied_predeposit_on` follows `applied_predepositM` (`c`, the `¼`, the floor).
+- **Built** (VM, 107 leaves of `etc/importers.py --git 3e661bd733 --leaves`, `tmp/pg35-leaves.txt`, with the
+  temporary `sorry` at `lessor__Promote.lean:895`, OFF in the tree; `tmp/pg35-c1.log`, 271s): one error,
+  `SnapApplyPost.lean:316`; the 16 foundation targets green (`tmp/pg35-b1.log` and the cone). The modules above
+  `SnapApplyPost` (`applySnapshot`, `ApplyAllSnap`, the apply loop, `Results`) not checked.
+- **Stopped (STOP condition: a text beyond pg28-pg34):** the snapshot install calls `loadLeaseClaim`
+  (`SnapApplyWalk.lean:745`) with the apply thread's `½` of `γcl` (`applySnapshot_walk`'s premise `:276`, post
+  `:361`); after pg34's split the thread holds `¼`, and the floor's `¼` is in the applied invariant at the old claim,
+  so `loadLeaseClaim.spec` (`½`) cannot be met there. Ledger "2026-12-11 pg35 (S7b)": (A) a second triple
+  `loadLeaseClaim.specF` (the thread's `¼`, `srvAppliedInvM`, `c ≤ srvClaimM γr A₀`; proved by
+  `srvClaimLatest_wp_storeF`, `appliedFloor_raise`), the walk's premise and post at `¼`; (B) one triple, the share a
+  parameter; (C) the floor's share optional in the body. Decision pending (coordinator-E).
+- **Left (pg36):** on E's decision, the install's `loadLeaseClaim`; rebuild the cone (`tmp/pg35-full.sh LOG`, which
+  applies and reverts the temporary `sorry`); merge/fast-forward `lease-promise-ghost/2026-12-10`, delete the WIP
+  branch. Then `LeaseClaimCurrent`'s T3′ text (both invariants opened at the `Load`: `srvLeasePrimaryN` and `srvN`
+  are disjoint; `claimFloor_mono` to the authority's `a`, `claimFloor_applieds`), `confirmLeaseClaim`'s
+  `stampOkK`, `leaseFreshRead`'s registration (`appliedPrefixLb_of_reads`).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry` in the tree.
