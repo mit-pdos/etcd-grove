@@ -41,7 +41,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemO
   [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : GooseLocalGS GF]
   [W : WalGS GF]
-variable {tt : Bool → GoString → Prop}
+variable {tt : TornTag → GoString → Prop}
 
 /-- **A lent tail's layout replaced, F-Z or `TailPend`, the token's `|old|` with it** (the fdatasync of a
 tail `ZeroToEnd` left partway: `syncLayP` changes `old`'s length). -/
@@ -79,7 +79,7 @@ theorem walLentRes_relend (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
   isplitr
   · ipureintro; exact HI.insert (hz.elim TailZ0.of_zeros TailZ0.of_pend)
   isplitl [Htr]
-  · iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨hr.upd dir (fun _ _ => rfl)
+  · iapply walTornRes_change _ _ _ _ tt (fun Tc g hg hr ht => ⟨hr.upd dir (fun _ _ => rfl)
       (fun d e => by rw [GMap.lookup_insert_ne _ _ (Ne.symm e), GMap.lookup_delete_ne _ (Ne.symm e)])
       (fun hh => ⟨fun hd => (hh.1 hd).imp id (fun ⟨γ0, k0, t0, h0⟩ => by
         rw [hM] at h0; cases h0; exact ⟨γ, lay'.old.length, t, GMap.lookup_insert _ _ _⟩),
@@ -163,7 +163,7 @@ theorem walTailsRes_cutPE (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (L
           (fun d h1 h2 => ⟨Or.inl h1, h2⟩) $$ Hk HL
       · iframe Hk
         iapply walLentRes_tt (W := W) (tcIf (fun d => d ≠ dir ∨ true = true) (tornClean C Mr s Ls))
-          (fun d h => ⟨Or.inr rfl, h⟩) $$ HL
+          (fun k hk d h => (tcIf_bad hk).2 ⟨Or.inr rfl, h⟩) $$ HL
     imod walLentRes_relend T Ls dir γ k p t lay' hZ (by rw [hLt]; exact hx.2.1 lay hl) hPM $$ Hk HL with ⟨Hk, HL⟩
     ihave HL := walLentRes_tt (W := W) (tornClean C Mr s (<[dir := lay']> Ls))
       (fun d' ⟨hor, ht⟩ => by

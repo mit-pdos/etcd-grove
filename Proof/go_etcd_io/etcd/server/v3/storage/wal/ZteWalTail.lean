@@ -72,12 +72,12 @@ section iris
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   [GoGlobalContext] [go.BasicIntoValInj]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [W : WalGS GF]
-variable {tt : Bool → GoString → Prop}
+variable {tt : TornTag → GoString → Prop}
 
 /-- **A pending tail made lent** (`walLentRes_pendStop`, its layout F-Z allowed too). -/
 theorem walLentRes_pendStopZ (T : GMap GoString GName) (Ls : GMap GoString WalLay) (dir : GoString)
     (γ : GName) (k : Nat) (hp : ∀ lay, Ls !! dir = some lay → TailZeros lay ∨ TailPend lay)
-    (htt : ¬ tt true dir) :
+    (htt : ∀ k, k ≠ .clean → ¬ tt k dir) :
     ⊢ walPendTok (W := W) dir γ k -∗ walLentRes (W := W) T Ls tt ==∗
       (∃ t, ⌜LentTgt Ls dir t⌝ ∗ walLentTokT (W := W) dir γ k false t) ∗ walLentRes (W := W) T Ls tt := by
   unfold walLentRes
@@ -109,7 +109,7 @@ theorem walLentRes_pendStopZ (T : GMap GoString GName) (Ls : GMap GoString WalLa
   isplitr
   · ipureintro; exact HI
   isplitl [Htr]
-  · iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨hr.upd dir (fun _ _ => rfl)
+  · iapply walTornRes_change _ _ _ _ tt (fun Tc g hg hr ht => ⟨hr.upd dir (fun _ _ => rfl)
       (fun d e => by rw [GMap.lookup_insert_ne _ _ (Ne.symm e), GMap.lookup_delete_ne _ (Ne.symm e)])
       (fun _ => ⟨fun hd => absurd (ht dir hd) htt, fun _ _ _ h' => by rw [GMap.lookup_insert] at h'; simp at h'⟩), ht⟩) $$ Htr
   isplitl [Hpr]
