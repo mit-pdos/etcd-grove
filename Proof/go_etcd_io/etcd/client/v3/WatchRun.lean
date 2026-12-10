@@ -989,7 +989,8 @@ theorem cmpl_step (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM)
   · iframe Hcur HQ
   -- (D47) the caller's read update, fired at the response's watched log
   iunfold wsAu at Hau
-  imod (raw_to_state V P.kv hkst P.o c2 c2' v r P.Q) $$ Hkf Hl Hau Hcp Hok with ⟨%σ, #HQσ, #Hsσ⟩
+  icases Hau with ⟨#Hau, %σ0, #HQ0⟩
+  imod (raw_to_state V P.kv hkst P.o c2 c2' v r P.Q σ0) $$ Hkf Hl Hau HQ0 Hcp Hok with ⟨%σ, #HQσ, #Hsσ⟩
   ihave #Hcp' := posQ_of_resp P.o P.Q σ c2 c2' v r $$ [Hcp HQσ Hsσ]
   · iframe Hcp HQσ
     iunfold watchStateRespOkP at Hsσ
@@ -1309,8 +1310,7 @@ theorem cmpOkOf_of_mvccOk (V : WEnv GF) (r : v3rpc.WRun GF) (hrW : r.W = V.W) (j
   ihave ⟨%c, Hc, %Hcx⟩ := compactResp r j m n x hsrc h0 $$ Hmv
   irevert Hc; rw [hrW]; iintro #Hc
   iunfold epKV at Hkf
-  icases Hkf with ⟨#Hkw, -⟩
-  icases (wLawsAt_cmp V.kv V.W c) $$ Hkw Hc with (%hm1 | #Hk)
+  icases (wLawsAt_cmp V.kv V.W c) $$ Hkf Hc with (%hm1 | #Hk)
   · exfalso; omega
   iunfold cmpOkOf; iright
   iapply kvCmpPermit_le V.kv (sint.Z x.compactRev) c Hcx.2.2.2.1 Hcx.2.2.2.2 $$ Hk
@@ -2098,7 +2098,7 @@ def dummyWsPrm (G : WgsPrm GF) (γr : SpscNames) : WsPrm GF :=
     false false) (W64 0) G.ctx G.cd [] [] false false false slice.nil null G.γreq null
     (EtcdWatchNames.mk γr G.γws G.γws false) null null γr G.γws G.γws G.γws false G.γws
     ⟨G.γws, W64 0, apply.alarmChain false false false, [], G.γws, G.γws,
-      ⟨G.γws, G.γws, G.γws, W64 0, G.γws, 0, G.γws, G.γws, G.γws⟩, G.γws, G.γws, 0, .none, [], 0, false⟩ (fun _ => iprop(True)) 0 0 G.omd
+      ⟨G.γws, G.γws, G.γws, W64 0, G.γws, 0, G.γws, G.γws, G.γws⟩, G.γws, G.γws, 0, .none, [], 0, false⟩ (fun _ => iprop(True)) 0 0 G.omd false
 
 /-- Some `donec` (for a dispatch with no target). -/
 def dummyDn (G : WgsPrm GF) : DnInfo GF := ⟨null, G.γreq, iprop(True)⟩

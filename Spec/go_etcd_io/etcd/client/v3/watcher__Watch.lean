@@ -109,6 +109,31 @@ abbrev watcher.Watch.spec : Prop :=
       spscConsumer γw.spsc ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
       monoListIdxOwn γw.cur 0 (rev - W64 1) }}
 
+/-- **`Watch` without the firing capability** (#92 watchdist S3, 2026-12-10; the variant `Watch_dist` rests on):
+`watcher.Watch.spec` over `isClientWatcherR` (the watcher with no `fireCap`: a client of the service table, which
+has no way to fire a read update at the call), with the weaker element `watchStateElemPD` (the update's firing only
+on a response that carries the state: not an error, and with events or a progress notification) and no auth row
+(the caller's bound `0`). -/
+abbrev watcher.Watch.specD : Prop :=
+  ∀ (w : Loc) (V : WEnv GF) (γ : KVNames) (ctx : GoInterfaceOk)
+    (ctx_desc : context.ContextDesc (IProp GF)) (om : GrpcMd) (key : GoString) (opts_sl : GoSlice)
+    (opts : List (OpFull → OpFull)) (rev : w64) (Q : KVState → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗ isClientWatcherR V w ∗ ⌜V.kst = γ.st⌝ ∗
+      EtcdGrove.context.watchCtx ctx ctx_desc ∗ metadata.outMD ctx om ∗ optsAt opts_sl opts ∗
+      ⌜(opWatchModel key opts).isRangeWatchP rev = true ∧ ¬ opWatchPanics key opts ∧
+        1 ≤ sint.Z rev ∧ watchSizeOk (opWatchModel key opts)⌝ ∗
+      □ (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+        <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) }}
+    (App (App (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty @!!
+        go!"Watch")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #opts_sl))
+  {{ (ch : Loc) (γw : EtcdWatchNames), RET #ch;
+      isSpsc γw.spsc ch (watchStateElemPD V.kv γw (opWatchModel key opts).watchNorm Q iprop(True))
+        (fun _ => iprop(True)) ∗
+      spscConsumer γw.spsc ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
+      monoListIdxOwn γw.cur 0 (rev - W64 1) }}
+
 end spec
 
 end EtcdGrove

@@ -87,6 +87,8 @@ theorem StoreNode.wp_proof
   icases HsN with ⟨%π, %ρ, %Γ, %kc0, %cl0, %K0, %mt0, %lt0, %γh, %γs, %γsh, %σ₀, %l0,
     %Hpp, #Hms, #Hpfx, #Hlb, #Hsv⟩
   obtain ⟨hauth, hpl, htb, hepl⟩ := Hpp
+  -- the table clients' watcher environment's stand-in tag, at mode `off` (`etcd_dist.tableWEnv`)
+  imod (auth.modeTag_alloc (GF := GF) auth.AuthMode.off) with ⟨%tg, #Htg⟩
   obtain ⟨hkind, hc0, hw0, ho0, hwo0, hsc1, hsc31, hA1, hAsc, -, -, -⟩ := hok
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, Hrest⟩
   ihave #Prem : isPkgInit (PROP := IProp GF)
@@ -110,12 +112,12 @@ theorem StoreNode.wp_proof
     omega
   imod ownSlice_persist _ _ _ $$ Hout with #Hout
   (try wp_auto)
-  wp_apply (wp_newKubeClient out (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) (by omega)
+  wp_apply (wp_newKubeClient out (etcd_dist.rotateL epsL (sint.nat a)) (etcd_dist.tableWEnv Γ (etcd_dist.rotateL epsL (sint.nat a)) tg (Classical.choice hV)) (by omega)
     (etcd_dist.plainEndpoints_rotateL hpl _)) $$ [Hlt] as %kc ⟨Hlt, %cl, #Hkc, #Hnc, #Hnp⟩
   · iframe #; iframe
   ihave #Hms' := membersAt_rotateL Γ epsL (sint.nat a) $$ Hms
   ihave #Hcl1 := cmpClient_of_new hl wp_Watch wp_ErrAny hAs cl (etcd_dist.rotateL epsL (sint.nat a))
-    (Classical.choice hV) Γ hauth $$ [Hnc Hnp Hms']
+    tg (Classical.choice hV) Γ hauth (etcd_dist.plainEndpoints_rotateL hpl _).1 $$ [Hnc Hnp Hms' Htg]
   · iframe #
     isplitl []; iPkgInit
     isplitl []; iPkgInit
@@ -123,7 +125,7 @@ theorem StoreNode.wp_proof
   icases Hcl1 with ⟨#Hk8, -, -, #Hwo⟩
   ihave #Hcx := client_ctx_field cl _ _ $$ Hnc
   (try wp_auto)
-  wp_apply (wp_NewStoreOnly kc cl (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) Γ) γh
+  wp_apply (wp_NewStoreOnly kc cl (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (etcd_dist.tableWEnv Γ (etcd_dist.rotateL epsL (sint.nat a)) tg (Classical.choice hV)) Γ) γh
     htb) as %s %ok Hres
   · iframe #
   icases Hres with (%Hok | ⟨%Hok, #Hrs, #Hwl, %sp, %mt, %lt, %Hs, #HisS, #HwOk⟩)
@@ -133,30 +135,30 @@ theorem StoreNode.wp_proof
   subst Hok Hs
   ihave #HwOk' := HwOk $$ Hwo
   ihave #HisS' : k8s.isStore sp (cfgWith (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl
-      (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) Γ) mt lt) $$ []
+      (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (etcd_dist.tableWEnv Γ (etcd_dist.rotateL epsL (sint.nat a)) tg (Classical.choice hV)) Γ) mt lt) $$ []
   · rw [← storeCfgK_with]; iexact HisS
   ihave #HwOk'' : storeWatchOk sp (cfgWith (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl
-      (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) Γ) mt lt) driverW Γ.kv $$ []
+      (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (etcd_dist.tableWEnv Γ (etcd_dist.rotateL epsL (sint.nat a)) tg (Classical.choice hV)) Γ) mt lt) driverW Γ.kv $$ []
   · rw [← storeCfgK_with]; iexact HwOk'
   -- `Serve.spec` at the late values a request carries (applied per call, in the far operation)
   ihave #HsOkL : (□ ∀ v : StoreLate, lateOk (storeCfgK kc0 cl0 K0 mt0 lt0 γh) γs γsh σ₀ v -∗
       serveOk v.γ sp (cfgWith (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl
-      (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) Γ) mt lt) v.g0 : IProp GF) $$ []
+      (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (etcd_dist.tableWEnv Γ (etcd_dist.rotateL epsL (sint.nat a)) tg (Classical.choice hV)) Γ) mt lt) v.g0 : IProp GF) $$ []
   · imodintro
     iintro %v #Hl
     iunfold lateOk at Hl
     icases Hl with ⟨#HkI, -, %hrv⟩
     ihave #HkI' : kInvD v.γ (cfgWith (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl
-        (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) Γ) mt lt) v.g0 γs γsh σ₀ $$ []
+        (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (etcd_dist.tableWEnv Γ (etcd_dist.rotateL epsL (sint.nat a)) tg (Classical.choice hV)) Γ) mt lt) v.g0 γs γsh σ₀ $$ []
     · iExactEq HkI
       exact kInvD_cfgWith _ _ _ _ _ _ _ _ _ _ _
     ihave #HsOk := wp_ServeK v.γ sp (cfgWith (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl
-        (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) Γ) mt lt) v.g0 Γ.kv γs γsh
+        (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (etcd_dist.tableWEnv Γ (etcd_dist.rotateL epsL (sint.nat a)) tg (Classical.choice hV)) Γ) mt lt) v.g0 Γ.kv γs γsh
         (fun _ => True) σ₀ l0 rfl rfl rfl rfl rfl hAs hSE htb
         trivial (fun _ => trivial) (by simp [distEtcd]) hrv
       $$ Pe3 Pk3 HisS' Hpfx HkI' Hlb Hrs HwOk'' Hwl
     ihave #HsOk2 : serveOk v.γ sp (cfgWith (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl
-        (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) Γ) mt lt) v.g0 $$ []
+        (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (etcd_dist.tableWEnv Γ (etcd_dist.rotateL epsL (sint.nat a)) tg (Classical.choice hV)) Γ) mt lt) v.g0 $$ []
     · iunfold serveOk; iexact HsOk
     iexact HsOk2
   ipersist s

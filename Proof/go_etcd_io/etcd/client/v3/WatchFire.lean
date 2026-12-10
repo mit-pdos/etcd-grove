@@ -203,19 +203,16 @@ member's watch facts `V.W` (the server's `histLb`, `srvKVFacts`' tie), in place 
 `evLog` and the start log's seal. -/
 theorem raw_to_state (V : client.WEnv GF) (γ : KVNames) (hst : γ.st = V.kv.st) (o : OpFull)
     (c c' : w64) (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel)
-    (Q : KVState → IProp GF) :
+    (Q : KVState → IProp GF) (σ0 : KVState) :
     ⊢ client.epKV V -∗ client.srvWLaws V.W -∗
       □ (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-        <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) -∗
+        <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) -∗ □ Q σ0 -∗
       posQ o Q c -∗ client.rawRespOk V.W o c c' v r ={⊤}=∗
       ∃ σ : KVState, □ Q σ ∗ watchStateRespOkP o σ c c' v r := by
   have hn : ∀ x : w64, sint.nat x = (sint.Z x).toNat := fun _ => rfl
-  iintro #Hk #Hl #Hau #Hpos #Hraw
+  iintro #Hk #Hl #Hau #HQ0 #Hpos #Hraw
   iunfold client.epKV at Hk
-  icases Hk with ⟨#Hk, #Hfc⟩
-  -- the update fired at some state (#92 watchdist: the firing capability, `fireCap`)
-  iunfold client.fireCap at Hfc
-  imod Hfc $$ %γ %Q %hst Hau with ⟨%σ0, #HQ0⟩
+  -- a response that reports no state: the watch's first firing (#92 watchdist S3: `wsAu`'s)
   unfold client.rawRespOk
   icases Hraw with (⟨%Herr, #Hse⟩ | %Hne | ⟨%Hp, %L, #HL, %HLp⟩ |
     ⟨%Hev, %L, %kvs, #HL, %HLe, #Hkv, #Hpk⟩)
@@ -370,9 +367,9 @@ theorem isGrpcStreamsMd_spec_mono (name : GoString) (Up : GoString → Nat → v
 
 /-- **The one-way facts from an in-process client's** (design §6): each member's registration `∗-∗` read one way,
 its content meeting `wLawsAt` (`wLawsAt_of_member`, with each member's `nlog` its store's); the firing capability
-member `0`'s; the row's source vacuous (`V.tbl = false`). -/
+member `0`'s (beside them, `watchConnFactsF`); the row's source vacuous (`V.tbl = false`). -/
 theorem watchConnFacts_ofM (V : client.WEnv GF) (htbl : V.tbl = false) :
-    client.watchConnFactsM V ⊢ client.watchConnFacts V := by
+    client.watchConnFactsM V ⊢ client.watchConnFactsF V := by
   iintro #H
   iunfold client.watchConnFactsM at H
   icases H with ⟨#Hc, #Hgs, #Hd, #Hm, #H5, #H6, #H7, #H8, %Hp⟩
@@ -383,6 +380,8 @@ theorem watchConnFacts_ofM (V : client.WEnv GF) (htbl : V.tbl = false) :
   icases Hm0 with ⟨-, -, #Hk0, -⟩
   ihave #Hf := fireCap_of_member (V.atIdx 0) $$ Hk0
   rw [show client.fireCap (V.atIdx 0) = client.fireCap V from rfl] at *
+  iunfold client.watchConnFactsF
+  iframe Hf
   iunfold client.watchConnFacts
   iframe Hc Hd H5 H6 H7 H8
   isplitl
@@ -413,8 +412,6 @@ theorem watchConnFacts_ofM (V : client.WEnv GF) (htbl : V.tbl = false) :
     iexact HDn
   isplitl
   · iunfold client.watchEpLaws
-    isplitl
-    · iexact Hf
     iunfold client.rowSrc
     iintro !> %ht
     rw [htbl] at ht; cases ht

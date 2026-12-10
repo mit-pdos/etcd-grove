@@ -183,7 +183,7 @@ theorem watchEnv_conn [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fm
         (fun md => v3rpc.watchSpec R₃ (etcdstart.srvWOf E₃ ρ₃.rd false) (auth.mdTokenOf md)) ⊢
       □ ∀ (conn : Loc) (ics : List GoFunc),
         etcdWatchConn (GF := GF) conn (bridges cfg) ics -∗
-          client.watchConnFacts { watchEnv cfg R₁ R₂ R₃ (etcdstart.srvWOf E₁ ρ₁.rd false) (etcdstart.srvWOf E₂ ρ₂.rd false) (etcdstart.srvWOf E₃ ρ₃.rd false) γr pfx with conn := conn, ics := ics } := by
+          client.watchConnFactsF { watchEnv cfg R₁ R₂ R₃ (etcdstart.srvWOf E₁ ρ₁.rd false) (etcdstart.srvWOf E₂ ρ₂.rd false) (etcdstart.srvWOf E₃ ρ₃.rd false) γr pfx with conn := conn, ics := ics } := by
   iintro ⟨#P1, #P2, #P3, #Heof, #Hm₁, #Hm₂, #Hm₃, #Hs₁, #Hs₂, #Hs₃⟩
   iintro !> %conn %ics #Hc
   iapply watchConnFacts_of_members wp_ErrAny hAs (watchEnv cfg R₁ R₂ R₃ (etcdstart.srvWOf E₁ ρ₁.rd false) (etcdstart.srvWOf E₂ ρ₂.rd false) (etcdstart.srvWOf E₃ ρ₃.rd false) γr pfx) conn ics

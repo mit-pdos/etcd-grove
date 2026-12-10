@@ -101,8 +101,8 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 theorem ctxErrClientAllW_of_client (V : client.WEnv GF) (w : Loc) :
     client.isClientWatcher V w ⊢ client.ctxErrClientAllW (GF := GF) := by
   iintro #Hw
-  iunfold client.isClientWatcher at Hw
-  icases Hw with ⟨%cs', %vs, -, -, -, -, -, -, -, Hsf, -⟩
+  iunfold client.isClientWatcher client.isClientWatcherR at Hw
+  icases Hw with ⟨⟨%cs', %vs, -, -, -, -, -, -, -, Hsf, -⟩, -⟩
   iunfold client.watchSrvFacts at Hsf
   icases Hsf with ⟨-, Hcf⟩
   iunfold client.watchConnFacts at Hcf

@@ -30,7 +30,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 theorem watcher.closeStream.wp_proof : watcher.closeStream.spec (GF := GF) (hG := hG) := by
   intro V G callSl
   wp_start as ⟨#Hw, #Hg, Hdc, #Hpub⟩
-  iunfold isClientWatcher at Hw
+  iunfold isClientWatcherR at Hw
   icases Hw with ⟨%wsl, %wvs, %Hwnn, #Hrem, #Hco, #Hvs, #Hok, #Hlg, #Hmu, #Hf, #Hlgok, %Hlgb⟩
   iunfold isWGS at Hg
   icases Hg with ⟨%Hgnn, #Hcv, #Hsf, #Hlg', #Howner, #Hremote, #Hcallo, #Hctx, #Hckey, #Hcancel,

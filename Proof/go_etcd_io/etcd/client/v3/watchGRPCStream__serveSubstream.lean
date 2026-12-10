@@ -55,7 +55,7 @@ theorem publish_elem (V : WEnv GF) (P : WsPrm GF) (C : List w64) (i : Nat)
         monoListIdxOwn P.γ.cur2 (i + 1) c2' ∗ □ P.Q σ ∗ watchStateRespOkP P.o σ c2 c2' v r ∗
         eventsPkAt v.Events' r.events) ∗
       □ (⌜r.events ≠ []⌝ → wsRow V P) ∗ cmpOkOf V.kv r.compactRev ⊢
-    |==> (monoListAuthOwn P.γ.cur 1 (C ++ [hiA]) ∗ outcElem V.kv P.γ P.o P.Q (wsRow V P) (i : Int) v) := by
+    |==> (monoListAuthOwn P.γ.cur 1 (C ++ [hiA]) ∗ outcElem P.dist V.kv P.γ P.o P.Q (wsRow V P) (i : Int) v) := by
   iintro ⟨Hauth, #Hev, Hhdr, -, -, #Hc2, #Hrow, #Hcmp⟩
   imod monoListAuthOwn_update_app (GF := GF) [hiA] $$ Hauth with ⟨Hauth, -⟩
   icases Hc2 with (%Hf | ⟨%c2, %c2', %σ, #H1, #H2, #HQ, #Hs, #Hpk⟩)
@@ -63,7 +63,8 @@ theorem publish_elem (V : WEnv GF) (P : WsPrm GF) (C : List w64) (i : Nat)
   imod hdrAt_of_hdrOwn v.Header' r $$ Hhdr with #Hh
   imodintro
   iframe Hauth
-  unfold outcElem watchStateElemP respAtP respAt
+  iapply outcElem_of_P
+  unfold watchStateElemP respAtP respAt
   iexists r, σ, c2, c2'
   simp only [Int.toNat_natCast]
   iframe Hev Hh H1 H2 HQ Hs Hrow Hpk

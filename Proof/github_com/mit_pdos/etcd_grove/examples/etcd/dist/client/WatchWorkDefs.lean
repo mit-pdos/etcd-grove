@@ -128,18 +128,19 @@ instance kvWatcherW_persistent (w : Loc) (γk : KVNames) :
 /-- **A watch client of the view watches the cluster's KV**, by the interim contract `Watch_dist`
 (a hypothesis). -/
 theorem kvWatcherW_of_dist (wp_Watch : Watch_dist.spec (GF := GF) (hG := hG)) [π : NetProtoGS]
-    (cl w : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) :
+    (cl w : Loc) (eps : List GoString) (t : GName) (V0 : WEnv GF) (Γ : DistView) (hne : eps ≠ []) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      isPkgInit (PROP := IProp GF) pkg_id.context ∗ watchClientAt cl w eps V Γ ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗ watchClientAt cl w eps (tableWEnv Γ eps t V0) Γ ∗
+      auth.modeTag t auth.AuthMode.off ⊢
     kvWatcherW w Γ.kv := by
-  iintro ⟨#P1, #P2, #P3, #Hc⟩
+  iintro ⟨#P1, #P2, #P3, #Hc, #Ht⟩
   unfold kvWatcherW
   iintro !> %ctx %cd %om %key %sl %opts %rev %Q
   iintro !> %Φ ⟨#Hctx, #Hom, #Hopts, %Hp, #Hau⟩ HΦ
-  iapply (wp_Watch cl w eps V Γ ctx cd om key sl opts rev Q) $$ [] [HΦ]
+  iapply (wp_Watch cl w eps t V0 Γ ctx cd om key sl opts rev Q) $$ [] [HΦ]
   · iframe #
-    ipureintro; exact Hp
+    ipureintro; exact ⟨hne, Hp⟩
   iexact HΦ
 
 /-- **A watcher of the adapter's KV meets the cache's watcher contract** at the adapter's model, from its

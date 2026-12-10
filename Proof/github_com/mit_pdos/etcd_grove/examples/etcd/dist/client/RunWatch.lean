@@ -151,8 +151,10 @@ theorem RunWatch.wp_proof
     iintro !> %Ψ HΨ
     wp_auto
     (try iexact HΨ)
-  -- `watcher, err := newClient(eps)`
-  wp_apply (wp_newClient eps addrs (Classical.choice hV) Htb hpl) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
+  -- `watcher, err := newClient(eps)`, at the table's watcher environment (`tableWEnv`, its stand-in tag at mode `off`)
+  imod (auth.modeTag_alloc (GF := GF) auth.AuthMode.off) with ⟨%tg, #Htg⟩
+  wp_apply (wp_newClient eps addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Htb hpl) $$ [$Hlt]
+    as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
   icases Hcl with (⟨%Hcerr, #Hnc, #Hnp, -⟩ | %Hcfail)
   rotate_left
@@ -168,12 +170,12 @@ theorem RunWatch.wp_proof
     iapply HΦ; iframe Hlt
   subst Hcerr
   -- the client's `Watcher`: a watcher of the cluster's KV, etcd's watch contract at the adapter
-  ihave ⟨%w, #Hwc⟩ := watchClient_of_new cl addrs (Classical.choice hV) Γ $$ [Hnc Hnp Hms]
+  ihave ⟨%w, #Hwc⟩ := watchClient_of_new cl addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Γ $$ [Hnc Hnp Hms]
   · iframe #
   ihave #Hwc' := Hwc
   iunfold watchClientAt at Hwc'
   icases Hwc' with ⟨-, -, #Hwf, -⟩
-  ihave #HkwΓ := kvWatcherW_of_dist wp_Watch cl w addrs (Classical.choice hV) Γ $$ [Pcli Ppb Pctx Hwc]
+  ihave #HkwΓ := kvWatcherW_of_dist wp_Watch cl w addrs tg (Classical.choice hV) Γ hpl.1 $$ [Pcli Ppb Pctx Hwc Htg]
   · iframe #
   ihave #Hkw : kvWatcherW (GF := GF) w γ.kv $$ []
   · rw [hγk]; iexact HkwΓ

@@ -110,7 +110,7 @@ theorem watchEnvL_conn [_root_.Perennial.errors.Assumptions] [_root_.Perennial.f
       (□ ∀ i : Nat, ⌜i < ms.length⌝ -∗ client.watchMemberFactsM ((watchEnvL m0 ms γr pfx).atIdx i)) ⊢
       □ ∀ (conn : Loc) (ics : List GoFunc),
         etcdWatchConn (GF := GF) conn (ms.map (·.1)) ics -∗
-          client.watchConnFacts { watchEnvL m0 ms γr pfx with conn := conn, ics := ics } := by
+          client.watchConnFactsF { watchEnvL m0 ms γr pfx with conn := conn, ics := ics } := by
   iintro ⟨#P1, #P2, #P3, #Heof, #Hs, #Hm⟩
   iintro !> %conn %ics #Hc
   iapply watchConnFacts_of_members wp_ErrAny hAs (watchEnvL m0 ms γr pfx) conn ics

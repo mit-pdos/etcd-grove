@@ -41,7 +41,7 @@ theorem watcher.newWatcherGRPCStream.wp_proof
   intro V w inctx cs om
   wp_start as ⟨#Hw, #Hin, #Hom⟩
   ihave #Hw' := Hw
-  iunfold isClientWatcher at Hw'
+  iunfold isClientWatcherR at Hw'
   icases Hw' with ⟨%callSl, %vs, %Hwnn, #Hrem, #Hco, #Hvs, #Hok, #Hlg, #Hmu, #Hf, #Hlgok, %Hlgb⟩
   wp_auto
   wp_alloc vcp as Hvc

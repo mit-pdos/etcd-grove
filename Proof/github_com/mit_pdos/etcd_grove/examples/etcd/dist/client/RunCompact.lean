@@ -186,8 +186,10 @@ theorem RunCompact.wp_proof
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  -- `cli, err := newClient(eps)`
-  wp_apply (wp_newClient eps addrs (Classical.choice hV) Htb hpl) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
+  -- `cli, err := newClient(eps)`, at the table's watcher environment (`tableWEnv`, its stand-in tag at mode `off`)
+  imod (auth.modeTag_alloc (GF := GF) auth.AuthMode.off) with ⟨%tg, #Htg⟩
+  wp_apply (wp_newClient eps addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Htb hpl) $$ [$Hlt]
+    as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
   icases Hcl with (⟨%Hcerr, #Hnc, #Hnp, -⟩ | %Hcfail)
   rotate_left
@@ -200,9 +202,9 @@ theorem RunCompact.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hcerr
-  ihave #Hcore := clientCoreAt_of_new cl addrs (Classical.choice hV) $$ [Hnc Hnp]
+  ihave #Hcore := clientCoreAt_of_new cl addrs (tableWEnv Γ addrs tg (Classical.choice hV)) $$ [Hnc Hnp]
   · iframe #
-  ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl addrs (Classical.choice hV) Γ $$ [Hnc Hnp Hms]
+  ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Γ $$ [Hnc Hnp Hms]
   · iframe #
   ihave #Hnil := optsAt_nil (GF := GF)
   ihave #Hnil' := optsAt_res slice.nil [] iprop(True) $$ Hnil
@@ -235,7 +237,7 @@ theorem RunCompact.wp_proof
     -- `presp, err := cli.Put(pctx, k, compactValue)`, with the round's update
     ihave Hau := cwPutAu (Gg := hG.goose_globalGS) Γ.kv γ γF γh σ₀ (go!"cw/k" ++ s) hk $$ [Hpfx Hcw]
     · iframe #
-    wp_apply (wp_cliPutR wp_KV_Put cl api addrs (Classical.choice hV) Γ pctx pcd (go!"cw/k" ++ s)
+    wp_apply (wp_cliPutR wp_KV_Put cl api addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Γ pctx pcd (go!"cw/k" ++ s)
         compactVal (cwPutQ (Gg := hG.goose_globalGS) γF γh σ₀ (go!"cw/k" ++ s)) hpsz Hauth)
       $$ [Hlt Hau] as %presp %perr ⟨Hlt, Hput⟩
     · iframe Hlt Hau
@@ -292,7 +294,7 @@ theorem RunCompact.wp_proof
     wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
       as %cctx %ccd %ccancel ⟨#Hccancel, #Hcctx, #Hcce, -⟩
     (try wp_auto)
-    wp_apply (wp_cliCompact wp_KV_Compact cl api addrs (Classical.choice hV) Γ cctx ccd
+    wp_apply (wp_cliCompact wp_KV_Compact cl api addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Γ cctx ccd
         (m.hdr.revision - W64 1) Hr1 Hauth) $$ [$Hlt] as %cresp %cerr Hlt
     · iframe #
     (try wp_auto)
@@ -307,7 +309,7 @@ theorem RunCompact.wp_proof
     ihave #Hgau := cwReadAu (Gg := hG.goose_globalGS) Γ.kv γ γF γh σ₀
       l1 (go!"cw/k" ++ s) hk $$ [Hpfx Hcw Hl1 Hfired]
     · iframe #
-    wp_apply (wp_cliGetR wp_KV_Get cl api addrs (Classical.choice hV) Γ gctx gcd (go!"cw/k" ++ s)
+    wp_apply (wp_cliGetR wp_KV_Get cl api addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Γ gctx gcd (go!"cw/k" ++ s)
         slice.nil [] iprop(True)
         (fun σ => iprop(⌜cwSeen σ₀ l1 (go!"cw/k" ++ s) σ⌝))
         ⟨by unfold opGetPanics opFold OpFull.newOp; simp, rfl⟩ rfl hgsz Hauth)
@@ -392,7 +394,7 @@ theorem RunCompact.wp_proof
       ihave #Hoau := cwReadAu (Gg := hG.goose_globalGS) Γ.kv γ γF γh σ₀
         l0 pk Hpk $$ [Hpfx Hcw Hl0 Hqfired]
       · iframe #
-      wp_apply (wp_cliGetR wp_KV_Get cl api addrs (Classical.choice hV) Γ octx ocd pk optsSl
+      wp_apply (wp_cliGetR wp_KV_Get cl api addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Γ octx ocd pk optsSl
           ([withRevM pr] : List (OpFull → OpFull)) iprop(True)
           (fun σ => iprop(⌜cwSeen σ₀ l0 pk σ⌝))
           ⟨by simp [opGetPanics, opFold, withRevM, OpFull.newOp, OpModel.zero], rfl⟩ rfl
@@ -618,7 +620,7 @@ theorem RunCompact.wp_proof
     ihave #Hoau := cwReadAu (Gg := hG.goose_globalGS) Γ.kv γ γF γh σ₀
       l0 pk Hpk $$ [Hpfx Hcw Hl0 Hqfired]
     · iframe #
-    wp_apply (wp_cliGetR wp_KV_Get cl api addrs (Classical.choice hV) Γ octx ocd pk optsSl
+    wp_apply (wp_cliGetR wp_KV_Get cl api addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Γ octx ocd pk optsSl
         ([withRevM pr] : List (OpFull → OpFull)) iprop(True)
         (fun σ => iprop(⌜cwSeen σ₀ l0 pk σ⌝))
         ⟨by simp [opGetPanics, opFold, withRevM, OpFull.newOp, OpModel.zero], rfl⟩ rfl
@@ -743,7 +745,7 @@ theorem RunCompact.wp_proof
         ⌜(kvOpStep (.put (putKeyOp pk compactVal)) σq).changes = l0⌝ : IProp GF) $$ [Hqlb]
     · iexists _; iframe Hqlb; ipureintro; rfl
     -- the client's `Watcher`
-    ihave ⟨%w, #Hwc⟩ := watchClient_of_new cl addrs (Classical.choice hV) Γ $$ [Hnc Hnp Hms]
+    ihave ⟨%w, #Hwc⟩ := watchClient_of_new cl addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Γ $$ [Hnc Hnp Hms]
     · iframe #
     ihave #Hwc' := Hwc
     iunfold watchClientAt at Hwc'
@@ -789,13 +791,15 @@ theorem RunCompact.wp_proof
     iunfold kvReadAu at Hwau
     iunfold kvAu at Hwau
     -- `wch := cli.Watcher.Watch(wctx, prevKey, clientv3.WithRev(2))`
-    wp_apply (wp_Watch cl w addrs (Classical.choice hV) Γ wctx
+    wp_apply (wp_Watch cl w addrs tg (Classical.choice hV) Γ wctx
         ({ Values := ∅, Deadline := none, Done_gn := γctx, PDone := iprop(True) } :
           context.ContextDesc (IProp GF)) none
         pk optsSl ([withRevM (W64 2)] : List (OpFull → OpFull)) (W64 2)
         (fun σ => iprop(⌜cwSeen σ₀ l0 pk σ⌝)))
       $$ [] as %wch %γw ⟨#Hsp, Hcons, Hcur⟩
     · iframe #
+      isplitr
+      · ipureintro; exact hpl.1
       isplitr
       · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
       ipureintro; exact cw_watch_ok pk Hpkl
@@ -841,9 +845,10 @@ theorem RunCompact.wp_proof
     cases ok
     · (try wp_auto)
       -- `checkCompactRev(cli, prevKey)`
-      wp_apply (wp_checkCompactRev cl pk addrs (Classical.choice hV) Γ γr γ γF γh σ₀
+      wp_apply (wp_checkCompactRev cl pk addrs tg (Classical.choice hV) Γ γr γ γF γh σ₀
           l0 Hpk Hpkl Hcret Hauth hAs) $$ [$Hlt] as Hlt
       · iframe #
+        ipureintro; exact hpl.1
       (try wp_auto)
       wp_apply wp_checked as %r -
       (try wp_auto)
@@ -884,9 +889,10 @@ theorem RunCompact.wp_proof
       ipureintro; word
     · (try wp_auto)
       -- `checkCompactRev(cli, prevKey)`
-      wp_apply (wp_checkCompactRev cl pk addrs (Classical.choice hV) Γ γr γ γF γh σ₀
+      wp_apply (wp_checkCompactRev cl pk addrs tg (Classical.choice hV) Γ γr γ γF γh σ₀
           l0 Hpk Hpkl Hcret Hauth hAs) $$ [$Hlt] as Hlt
       · iframe #
+        ipureintro; exact hpl.1
       (try wp_auto)
       wp_apply wp_checked as %r -
       (try wp_auto)

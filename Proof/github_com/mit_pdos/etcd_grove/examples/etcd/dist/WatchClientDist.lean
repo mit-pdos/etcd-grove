@@ -63,6 +63,25 @@ theorem watchClient_of_new [π : NetProtoGS] (cl : Loc) (eps : List GoString) (V
   iunfold watchClientAt
   iframe #
 
+/-- **The watcher environment of a client of the service table** (#92 watchdist S3, R1): the endpoints `eps` as
+its members, each known only through its table entry (`tbl`), at the view's KV names; member `0`'s (every member's)
+server a stand-in whose auth tag is `t` (`rowSrc`: `Watch_dist`'s caller allocates `auth.modeTag t .off`, so that the
+row holds of any caller, G3 (i)); the prefix not empty. `V0` gives the fields no fact reads (`ics`, `conn`, `wc`, `lg`
+are `New`'s, `isNewClient`; `WM`, `WL`, `W`, `memW` are read only of an in-process member). -/
+def tableWEnv (Γ : DistView) (eps : List GoString) (t : GName) (V0 : WEnv GF) : WEnv GF :=
+  { V0 with R := { V0.R with tag := t }, addr := eps.headD [], pfx := [W8 0],
+    mem := fun i => (eps.getD i [], { V0.R with tag := t }), nm := eps.length, kv := Γ.kv, tbl := true }
+
+/-- The table environment's members are the endpoints. -/
+theorem tableWEnv_addrs (Γ : DistView) (eps : List GoString) (t : GName) (V0 : WEnv GF) :
+    (tableWEnv (GF := GF) Γ eps t V0).addrs = eps := by
+  unfold WEnv.addrs tableWEnv
+  apply List.ext_getElem
+  · simp
+  · intro n h1 h2
+    simp only [List.getElem_map, List.getElem_range]
+    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2]
+
 end watch
 
 end etcd_dist
