@@ -94,11 +94,11 @@ theorem bootSnap.osPathS_child_notRoot (R : Fs.Roots) (d b : GoString) (dq : DFr
   · iexists r, j0, cs; iframe; ipureintro; exact ⟨hR, hr, hcs, rfl⟩
   · ipureintro
     intro j' hj'
-    have hne : r ≠ Fs.child (Fs.joinPath r cs) b := by
+    have hne : r ≠ Fs.child (joinPath r cs) b := by
       intro he
       have := congrArg List.length he
-      simp [Fs.child, Fs.joinPath] at this
-    have hu : Fs.IsUnder r (Fs.child (Fs.joinPath r cs) b) := by
+      simp [Fs.child, joinPath] at this
+    have hu : IsUnder r (Fs.child (joinPath r cs) b) := by
       rw [← Fs.joinPath_snoc]; exact Fs.isUnder_joinPath _ _
     exact ((hR.2.2 _ hr).2 _ hj' hne) hu
 
@@ -729,7 +729,9 @@ theorem bootSnap.lentArm
       wp_join_done
       try (ipureintro; trivial)
     -- (#92 item 7) the member claim's entries committed by `TouchDirAll`'s `syncDir` of the member directory
-    ihave #Hcm := Hcw $$ %⟨rfl, hfne, hnr⟩
+    have hpre : (GoInterface.nil : GoInterface) = interface.nil ∧ Fs.FsNoErrAt (config.snapDirOf cfg.DataDir') ∧
+        ∀ j, (config.snapDirOf cfg.DataDir', j) ∉ R := ⟨rfl, hfne, hnr⟩
+    ihave #Hcm := Hcw $$ %hpre
     -- `snap.New(cfg.Logger, cfg.SnapDir())`
     wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDn
     · iframe DataDirF
