@@ -189,12 +189,12 @@ theorem readingOk_iff (s s' : ClockLocal) (e' : Expr) : ReadingOk s s' e' ↔ Cl
   Iff.rfl
 
 /-- **A perfect clock's reading is allowed**: advanced by exactly the real time since the boot's previous
-reading (if any), in `(0, 2^60)`, with the wall clock in Go's window and before 2125. -/
+reading (if any), in `(0, 2^60)`, with the wall clock in Go's window, at or after 1970 and before 2125. -/
 theorem readingOk_perfect {s s' : ClockLocal} {sec : w64} {nsec : w32} {mono : w64}
     (hd : ∀ x y, s.last = some x → s'.last = some y →
       x.2 ≤ y.2 ∧ sint.Z y.1 - sint.Z x.1 = (y.2 : Int) - (x.2 : Int))
     (hp : 0 < sint.Z mono ∧ sint.Z mono < 2 ^ 60) (hw : time.wallMonoWindow sec)
-    (hl : sint.Z sec < wallLimitSec) :
+    (hf : wallFloorSec ≤ sint.Z sec) (hl : sint.Z sec < wallLimitSec) :
     ReadingOk s s' (Val (PairV (PairV #sec #nsec) #mono)) := by
   intro sec' nsec' mono' real he hs'
   injection he with he
@@ -203,7 +203,7 @@ theorem readingOk_perfect {s s' : ClockLocal} {sec : w64} {nsec : w32} {mono : w
   have hs2 := GoGlobalContext.intoVal_inj_w64 hs
   have hm2 := GoGlobalContext.intoVal_inj_w64 hm
   subst hs2 hm2
-  refine ⟨fun x h1 => ?_, hp.1, hp.2, hw, hl⟩
+  refine ⟨fun x h1 => ?_, hp.1, hp.2, hw, hf, hl⟩
   obtain ⟨hτ, he2⟩ := hd x _ h1 hs'
   try simp only at hτ he2 ⊢
   apply driftOk_perfect hτ
@@ -236,6 +236,7 @@ theorem reading_exists (h : GMap Loc (NonAtomic val)) (s : ClockLocal) (g : Cloc
     ∃ e' s' g', ClockStep "now" #() h s g e' h s' g' ∧ ReadingOk s s' e' := by
   have hw0 : time.wallMonoWindow (W64 0) := by unfold time.wallMonoWindow; decide
   have hl0 : sint.Z (W64 0) < wallLimitSec := by unfold wallLimitSec; decide
+  have hf0 : wallFloorSec ≤ sint.Z (W64 0) := by unfold wallFloorSec; decide
   cases hl : s.last with
   | none =>
     have h1 : sint.Z (W64 1) = 1 := by decide
@@ -249,7 +250,7 @@ theorem reading_exists (h : GMap Loc (NonAtomic val)) (s : ClockLocal) (g : Cloc
     have hm2 := GoGlobalContext.intoVal_inj_w64 hm
     subst hs2 hm2
     dsimp only [ReadingCond]
-    exact ⟨fun x hx => (by rw [hl] at hx; cases hx), by omega, by omega, hw0, hl0⟩
+    exact ⟨fun x hx => (by rw [hl] at hx; cases hx), by omega, by omega, hw0, hf0, hl0⟩
   | some q =>
     obtain ⟨v, τ⟩ := q
     obtain ⟨hn, hp, hov⟩ := hs v τ hl
@@ -267,7 +268,7 @@ theorem reading_exists (h : GMap Loc (NonAtomic val)) (s : ClockLocal) (g : Cloc
     subst hs2 hm2
     cases hy
     dsimp only [ReadingCond]
-    refine ⟨fun x hx => ?_, by omega, by omega, hw0, hl0⟩
+    refine ⟨fun x hx => ?_, by omega, by omega, hw0, hf0, hl0⟩
     rw [hl] at hx; cases hx
     apply driftOk_perfect (show τ ≤ τ + n by omega)
     show ((sint.Z (v + W64 (n : Int)) - sint.Z v : Int) : Rat) = ((τ + n : Nat) : Rat) - (τ : Rat)

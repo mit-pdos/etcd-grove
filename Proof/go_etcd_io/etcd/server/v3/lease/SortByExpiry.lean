@@ -574,6 +574,37 @@ theorem lease.promoteLoop_floor_piled {ls ls' : List (Loc × w64)} {s : w64} {E 
   exact promote_floor_piled_at hpair (by omega) hmx hns (hdel _ hτr)
 
 
+/-- (#90 r57) **A piled lease's delay reaches the epoch's start** (`pileInv_pile`'s delay fact, as in
+`promoteLoop_floor_piled`): saturated, or the refresh's reading `ra` plus the delay is at least the start `sa`. -/
+theorem lease.promoteLoop_delay_piled {ls ls' : List (Loc × w64)} {s : w64} {E : w64 → _root_.Perennial.time.Time}
+    {T0 T1 : Int} {rr : w64} {n : Nat} {τ : Int} {bw nw ex : w64} {a : Loc × w64} {m rem dl : w64}
+    {sa ra : w64 × Nat}
+    (hp : ls'.Perm ls)
+    (hT : lease.promoteSortC ls s E T0 → T0 ≤ T1 ∧ sortGap.nearSorted (lease.expiryKey s E) (T1 - T0) ls')
+    (hI : lease.promoteLoopInv ls ls' s E T0 T1 rr n τ bw nw ex) (ha : ls'[n]? = some a) (hτ : τ ≤ sint.Z m)
+    (hrem : lease.remFact s (E a.2) m rem) (hn : (n : Int) < 2 ^ 62)
+    (hwin : ¬ sint.Z nw < sint.Z rem)
+    (hpile : ¬ sint.Z (ex + W64 1) ≤ sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4)))
+    (hdl : 0 ≤ sint.Z (ex + W64 1) → 1 ≤ sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4)) ∧
+        sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4)) ≤ 9223372036 →
+      sint.Z dl = promoteDelayZ (sint.Z (ex + W64 1)) (sint.Z (BitVec.sdiv (W64 3 * rr) (W64 4)))
+        (sint.Z (rem - bw)))
+    (hs1 : 1 ≤ sint.Z sa.1) (hsT : sint.Z sa.1 ≤ T0) (hτr : sint.Z m ≤ sint.Z ra.1)
+    (hC : lease.promoteSortC ls s E T0) (hr1 : 2 ≤ sint.Z rr) (hr2 : sint.Z rr ≤ 1333333333) :
+    sint.Z dl = maxI64 ∨ sint.Z sa.1 ≤ sint.Z ra.1 + sint.Z dl := by
+  obtain ⟨hT01, hnear⟩ := hT hC
+  have hinv := hI _ hs1 hsT hC hr1 hr2
+  have htg := target_word hr1 hr2
+  obtain ⟨-, hm62, hr⟩ := lease.promote_rem_exact hC (hp.mem_iff.1 (List.mem_of_getElem? ha)) hrem
+  have hx1 := (pileInv_count hinv htg.1 hτ hn).1
+  have hex := hinv.2.2.1
+  obtain ⟨b, xb, τb, -, -, hT1b, hτb, -⟩ := hinv.1
+  rw [hx1] at hpile hdl
+  have hdl' := hdl (by omega) ⟨htg.1, by omega⟩
+  obtain ⟨-, hdel, -, -⟩ := pileInv_pile hinv ha hnear (lease.pileRange_of_sortC hC hp hs1 hsT) hT01 hτ hm62 hn hr
+    (by omega) htg.1 htg.2 (by omega) hdl'
+  exact hdel _ hτr
+
 /-- (#90 r41) **A piled lease's gap to the base, from below** (`promote_no_overflow_piled`'s `−g < 2^60`): under the
 keyed premise and an in-class rate, at an epoch start `sE ∈ [1, T0]`, `g = remaining − baseWindow ≥ sE − m`
 (`pile_gap`, through `inclass_gap`), `m` the lease's `Remaining()` reading. -/

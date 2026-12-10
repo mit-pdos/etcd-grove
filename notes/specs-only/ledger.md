@@ -34639,3 +34639,35 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
   (`image_clusterImageOk`). See the axiom-review note's last section.
+## 2026-12-10 r57: S3's `ReadingCond` gains the wall clock's floor, 1970 (`wallFloorSec`), for `Promote`'s stripped expiries
+- **Spec:** S3's environment assumption, `Clock.ReadingCond` (`GooseLang/Ext/Clock/EnvAssumption.lean`), and
+  `readingCond_eq`; read by the lessor invariant (`InvLessor.lean`) and `lease.lessor.Promote.wp_proof`.
+- **Defect:** `Promote`'s second loop moves a piled lease's expiry back by `|d| < 2^60` ns (about 36.5 years). When the
+  expiry has lost its monotonic reading, its wall clock must stay in Go's window (`time.wallMonoWindow`, from 1885),
+  which a reading's wall clock near 1885 does not give: `Renew`'s replacement then breaks the floor (#84 7561427127).
+  The last gap of `Promote.wp_proof` (`lessor__Promote.lean:887`, `hwall`).
+- **Evidence:** no member's clock reads a wall time before the Unix epoch (NTP, RTCs and kernels count from it); a
+  clock reading 1885-1969 already breaks etcd (TLS validity, lease and revision timestamps). Non-vacuity: the witness
+  reading of `EnvFacts.lean` (`sec = 0`) still satisfies it.
+- **Change (before → after):** `ReadingCond`'s `… ∧ time.wallMonoWindow sec ∧ sint.Z sec < wallLimitSec` → `… ∧
+  time.wallMonoWindow sec ∧ wallFloorSec ≤ sint.Z sec ∧ sint.Z sec < wallLimitSec`, `wallFloorSec : Int := 0`;
+  `readingCond_eq` the same. Polarity: assumes more of the environment (fewer allowed readings), still only a
+  restriction on executions.
+- **Decision:** approved, Upamanyu (M6 packet §1, relayed by coordinator-E #84 7593617885; the diff prepared on #84
+  7578035294).
+## 2026-12-10 r57: the clock read's S3 fact, `Time.Add`'s strip post and `Lease.refresh.spec`'s wall post carry the 1970 floor (closes `Promote:887`)
+- **Specs:** `time.now.atomicSpec`, `time.runtimeNow.atomicSpec`, `time.Now.atomicSpec` (`Spec/time/`), `time.Time.Add.monoSpec`
+  (`Spec/time/Time__AddMono.lean`), `lease.Lease.refresh.spec`; proved specs only (`addSec_strong`, `Add`'s proof, `now`'s,
+  `refresh`'s, `refreshKeepLater`'s, `Promote`'s follow).
+- **Defect:** `Promote`'s piled refresh passes `addDurationSat(delay, extend)`, negative once the loop has run longer than
+  `extend` (r42); `Lease.refresh.spec`'s wall post (a stripped expiry is past Go's window) took `0 ≤ d`, so `Promote`'s
+  `hwall` had no proof at a negative extension (`lessor__Promote.lean:887`). With S3's 1970 floor (the entry above) the post
+  holds for `d ≥ −2^60`: `Now`'s packed seconds are at least `2682288000` (1970 since 1885), `Add`'s `addSec` argument (`d`'s
+  seconds and the carry) is above `−2^60/10^9 − 2`, so the field stays non-negative and a strip is past the window's end.
+- **Change (before → after):** the three clock-read specs' S3 fact `… ∧ 0 < mono ∧ mono < 2^62` → `… ∧ mono < 2^62 ∧
+  wallFloorSec ≤ sint.Z sec` (from `ReadingCond`); `Add.monoSpec`'s fourth conjunct `t.hasMono → 0 ≤ d → …` → `t.hasMono →
+  2000000000 ≤ uint.Z t.wallSec * 10^9 + d → …` (`addSec_strong`'s: `0 ≤ d` → `0 ≤ uint.Z tv.wallSec + d`); `Lease.refresh.spec`'s
+  last post `ClockStepSat → 0 ≤ d → …` → `ClockStepSat → −2^60 ≤ d → …`. All weaker premises or stronger posts of proved
+  specs: callers keep their proofs. `Promote`'s `hpile` gains `−2^60 ≤ addDurationSat(delay, extend)` (`promote_ext_piled_ge`:
+  the delay is at least `−g`, `−g < 2^60` by `pile_gap`).
+- **Decision:** by the M6 packet §6 step 2 (S3's amendment approved, Upamanyu via coordinator-E #84 7593617885); r42 option (b).
