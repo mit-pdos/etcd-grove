@@ -262,11 +262,11 @@ instance walRmB_timeless (γ : GName) (s : Bool) : Timeless (walRmB (GF := GF) �
 theorem walRmB_false (γ : GName) : walRmB (GF := GF) γ false ⊣⊢ walRmNot γ := .rfl
 
 /-- **Shooting the flag at any `s`**: it is shot afterwards, and the shot is given out. -/
-theorem walRmB_shoot (γ : GName) (s : Bool) : walRmB (GF := GF) γ s ⊢ |==> walRmB γ true ∗ walRmShot γ := by
+theorem walRmB_shoot (γ : GName) (s : Bool) : walRmB (GF := GF) γ s ==∗ walRmB γ true ∗ walRmShot γ := by
   cases s
   · unfold walRmB
     iintro H
-    imod walRmNot_shoot γ $$ H with #H
+    imod walRmNot_shoot (GF := GF) γ $$ H with #H
     imodintro
     iframe H
   · unfold walRmB
