@@ -67,7 +67,6 @@ theorem bootLeft.touchLeft_congr {h1 h2 : Fs.NamesH} (he : h1.cur !! go!".touch"
     touchLeft (GF := GF) h2 ⊢ touchLeft h1 := by
   unfold touchLeft
   rw [he]
-  exact .rfl
 
 end inst
 
