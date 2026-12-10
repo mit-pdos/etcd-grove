@@ -31088,6 +31088,18 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   field). No statement, contract, axiom or fingerprinted definition changes; (A1)/(A3)/(A4')/(A5)-(A7) wait for F-1.
 - **Decision:** approved, coordinator-E #84 7579347796 (design) and 7584761922 ("(A2) and image_clusterImageOk can land
   early").
+### 2026-12-10 #89 step 4a: the alarm store over an alarm set (branch `i89d4-alarm/2026-12-10`)
+- **Spec:** `v3alarm.AlarmStore.{Get,Activate,Deactivate,addToMap,restore,Recover}.spec`, `v3alarm.NewAlarmStore.spec`,
+  `schema.alarmBackend.{unsafeGetAllAlarms,GetAllAlarms}.spec`; defs `alarmSt`, `alarmBeOn`, `alarmEmpty`, `alarmLockInv`
+  (`v3alarm/Defs.lean`), new `v3alarm/AlarmSet.lean`, `AlarmMask.lean`.
+- **Defect:** the store's specs knew only the empty store (`alarmEmpty`, bucket `= ∅`, `Get` returns length 0), so the
+  NOSPACE alarm `backendUnderQuota` stands for cannot be reasoned about (step 4 of the plan). Spec gap.
+- **Change:** the store over `S : AlarmSet` (`alarmSt a be S`; bucket image `alarmBk S` through the proved `AlarmMember`
+  encoder): stronger posts for Activate/Deactivate/Get, `GetAllAlarms` at SpecPlan's form (`al = Sb`), `Recover`/
+  `NewAlarmStore` take `Sb` as a binder (today's callers `SnapApplyWalk`, `restoreAlarms` instantiate `Sb := []`),
+  `restore.spec` MIXED (needs a fresh map; both callers pass `make`). No row moves. Texts and polarity:
+  `/shared/tmp/etcd-grove-d4/i89/STEP4A.md`.
+- **Decision:** approved, coordinator-E #89 7597088196 (land on its own, after folding the `specS` variants into the specs).
 ### 2026-12-10 #89 step 2 (G3): `storage.BackendQuota.Cost.spec`'s exact answer (branch `i89d4-cost/2026-12-10`)
 - **Spec:** `Spec/go_etcd_io/etcd/server/v3/storage/BackendQuota__Cost.lean` (proved), with the getters it calls,
   `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__GetRequest{Put,Txn}.lean` (proved, only caller `Cost`). SpecPlan:
