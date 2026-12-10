@@ -426,6 +426,39 @@ theorem claimsOf_noNormal (γk : KVNames) (L : List EntryModel) (h : ∀ m ∈ L
     rintro ⟨h0, -⟩
     exact hm h0
 
+/-- **The members' registration rights, minted** (#90 pg11, S6-b option (1)): from the spenders' authority at `S`, with
+no member of `ps` in it, one right `spRight γk id` per member, each minted once (`ps` without duplicates). -/
+theorem spRights_alloc (γk : KVNames) (ps : List w64) :
+    ∀ (S : GMap w64 (Option GName)), ps.Nodup → (∀ id ∈ ps, S.lookup id = none) →
+    ⊢ ghostMapAuth (GF := GF) γk.lt.sp 1 S ==∗ ∃ S' : GMap w64 (Option GName),
+        ghostMapAuth γk.lt.sp 1 S' ∗ [∗list] id ∈ ps, spRight γk id := by
+  induction ps with
+  | nil =>
+    intro S _ _
+    iintro H
+    imodintro
+    iexists S
+    iframe H
+    iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; itrivial
+  | cons q ps ih =>
+    intro S hnd hS
+    iintro H
+    imod (ghost_map_insert (GF := GF) (γ := γk.lt.sp) q (none : Option GName) (hS q (List.mem_cons_self ..))) $$ H
+      with ⟨H, Hq⟩
+    have hnd' := List.nodup_cons.1 hnd
+    imod (ih (S.insert q none) hnd'.2 (fun id h => by
+        have hne : q ≠ id := fun e => hnd'.1 (e ▸ h)
+        show (S.insert q none) !! id = none
+        rw [GMap.lookup_insert_ne _ _ hne]
+        exact hS id (List.mem_cons_of_mem _ h))) $$ H with ⟨%S', H, Hs⟩
+    imodintro
+    iexists S'
+    iframe H
+    iapply BigSepL.bigSepL_cons.2
+    isplitl [Hq]
+    · iunfold spRight; iexact Hq
+    · iexact Hs
+
 end srv
 
 section srvHF

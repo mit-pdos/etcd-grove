@@ -34791,3 +34791,31 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Decision:** coordinator-E, #84 7588335097: S6-a (R3 and d6 (C)'s leftovers deferred), S6-b (i), S6-c (register at
   their own boot), S6-d (the live list an inclusion), S6-e (`leLend`'s grant arm a named hypothesis on this branch until
   S8's `gs`); the design's §3 texts approved, each with its ledger entry first.
+
+## 2026-12-10 pg11 (S6-b option (1)): four `NewServer` forms take the spender's registration right
+
+- **Spec:** `NewServer.specG`, `NewServer.specGAt`, `NewServer.specGAtA` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/
+  NewServer.lean`) and `etcd_dist.NewServer.specG_dist` (`Spec/.../examples/etcd/dist/NewServerDist.lean`).
+  `NewServer.specCase` is not changed (it has the right through `srvReqIds`'s sealed body, pg9 `dee31dbff1`).
+  SpecPlan: no counterpart (its `NewServer` has no lease timing).
+- **Defect:** the claims' spender needs a per-member-id exclusive right (`spRight γk id`, `notes/lease-promise-ghost-s6.md`
+  §1.3) at the `NewServer` that registers it (5c). The revocable deployments start through these four forms, whose pres
+  carry no such resource: option (3) (key the right by a resource the forms already own per member) is not available
+  (pg10: `idShare` is per incarnation and not spare, `nodeVacant`/the snapshot directory's authority are returned and
+  retaken, `raftState … init` is kept by the raft loop).
+- **Evidence:** pg9 and pg10 in `notes/lease-stage-b.md`; `tmp/q182.md` (the proposal); the walk (fixed `etc/fpwalk.py`,
+  `lean` `677ca3cf49`, over this branch's TCB json at `91ed328124`): none of the four forms, `specCase`, `srvReqIds` or
+  `spRight` is in any axiom's deep fingerprint (0 of 319 axioms; `kvInv` reaches 24, so the walk sees the server's
+  definitions), and no `Spec/` statement other than their own names them.
+- **Change (before → after):** each of the four preconditions gains one conjunct,
+  `"Hsp" ∷ (⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id)`. Polarity: the forms require more, so they claim less;
+  they are proved specs (no axiom), so nothing is trusted more. Producers: the cluster allocation (`srvClusterBoot_allocGW`,
+  `srvClusterBootOn_allocG`) allocates `γk.lt.sp` with one right per member id of the cluster, minted once with the
+  cluster's names (`spRights_alloc`), so no second `NewServer` of an id gets another; the revocable starts (dist's
+  `AdequacyMember` → `NewServer_dist`, `StartAuth`'s `authLease`, etcdstart's `specG` callers) pass it; every other caller
+  (the crash and restart paths, the non-revocable examples) discharges the wand from `ρ.rd.kv.lm ≠ .revocable`.
+- **Status:** walk done (`tmp/pg11-rows.md`). The allocation's mint: see `notes/lease-stage-b.md` pg11 for what is built.
+  The forms' text and the threading of the rights from the allocation to the forms' callers: not yet made (pg11's
+  handoff lists the files).
+- **Decision:** S6-b option (1), approved by coordinator-E as the fallback (#90) and OKed by etcd-grove-d4 (#84
+  7589956416), to ride in d4's "Landing 1" beside the `minTTLCfg D mt` conjunct the same forms gain there.

@@ -249,7 +249,9 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
         -- (linkv-txn stage B1, 2026-10-20) each member's entry of the registries' map
         ([∗list] id ∈ ps, idWaitTokAt wn (idPfxOf (W16 (uint.Z id)), 0)) ∗
         -- (etcd-dist D7) each member's prefix's names, for its machine's `idPfxInv`
-        [∗list] id ∈ ps, idPfxTok gen (idPfxOf (W16 (uint.Z id))) := by
+        ([∗list] id ∈ ps, idPfxTok gen (idPfxOf (W16 (uint.Z id)))) ∗
+        -- (#90 pg11, S6-b option (1)) each member's registration right as the claims' spender, minted once
+        [∗list] id ∈ ps, spRight γk id := by
   have HB := Hbc.boot
   have hcc := Hbc.cc
   have Hurl := Hbc.urls
@@ -368,6 +370,8 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Option GName) with ⟨%γsp, Hsp⟩
   let γk : KVNames := { γk0 with st := γst, dep := γdep, lp := γlp, lt := { γk0.lt with pr := γpr, rg := γrg, eo := γeo, sp := γsp } }
   imod (leaseTimeInvK_alloc (GF := GF) γk ⊤) $$ Hlp Hpr Hrg with #Hlti
+  -- (#90 pg11) the members' registration rights, minted with the cluster's names
+  imod (spRights_alloc (GF := GF) γk ps ∅ Hnd (fun _ _ => rfl)) $$ Hsp with ⟨%S, Hsp, Hspr⟩
   have hm : kvModel γk (bootEntries γ.boot) = kvModel γk0 (bootEntries γ.boot) := rfl
   have hpe : kvWlIs (GF := GF) { γk00 with wlg := gw } wl = kvWlIs γk wl := rfl
   rw [hpe]
@@ -442,7 +446,7 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
       ([∗list] id ∈ ps, idPfxTok (GF := GF) gen (idPfxOf (W16 (uint.Z id)))) := by
     unfold idPfxsOf; rw [BigSepL.bigSepL_map]
   rw [← ht]
-  iexact Htoks
+  iframe Htoks Hspr
 
 
 /-- `srvClusterBoot_allocGW` without the workload pin (at `none`). -/
@@ -485,7 +489,8 @@ theorem srvClusterBoot_allocG (ps : List w64) (ctxs : List (List w8)) (boot : Li
         -- (etcd-dist D7) each member's prefix's names, for its machine's `idPfxInv`
         [∗list] id ∈ ps, idPfxTok gen (idPfxOf (W16 (uint.Z id))) := by
   imod (srvClusterBoot_allocGW (GF := GF) ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz cret lm gp gps
-      hgps ns none) with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, -, %Hγ, H⟩
+      hgps ns none) with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, -, %Hγ, Hns, Hsrl, Hkv, Hetcd, Hcl, H0, Hpm, Hrc,
+      Hms, Hwns, Htoks, -⟩
   imodintro
   iexists γ, issued, cnt, wn, fs, gen, γk
   isplitr
@@ -493,7 +498,7 @@ theorem srvClusterBoot_allocG (ps : List w64) (ctxs : List (List w8)) (boot : Li
       Hγ.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.1,
       Hγ.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
       Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
-  iexact H
+  iframe Hns Hsrl Hkv Hetcd Hcl H0 Hpm Hrc Hms Hwns Htoks
 
 end allocG2
 
@@ -569,7 +574,7 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
   imod (srvClusterBoot_allocGW (GF := GF) ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz cret lm gp gps
       hgps ns none 0 lt)
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, #Hpin, %Hγ, %Hns, #Hsrl, #Hkv, Hetcd, #Hcl, #H0, #Hpm, #Hrc,
-      Hms, Hwns, Htoks⟩
+      Hms, Hwns, Htoks, -⟩
   imod (idPfxInvs_alloc (GF := GF) gen (fun id : w64 => idPfxOf (W16 (uint.Z id))) ⊤ ps) $$ Htoks
     with Hpis
   have hbt : γ.boot = LogEntry.toEntries boot 0 := Hγ.2.2.1

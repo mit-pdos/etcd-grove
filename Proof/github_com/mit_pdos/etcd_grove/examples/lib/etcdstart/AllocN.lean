@@ -306,7 +306,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
         Hpsne Hnz cret lm (idPfxOf (W16 (uint.Z id0))) (idPfxsOf ids)
         (gpsOk_of_apart lm ids id0 hid0 hap) false none clk lt)
       with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, #Hpin, %Hγ, %HnoSnap, #Hsrl, #Hkv, Hetcd, #Hcl, #H0, #Hpm,
-        #Hrc, Hms, Hwns, Htoks⟩
+        #Hrc, Hms, Hwns, Htoks, Hspr⟩
     obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hau, hclk, hlt⟩ := Hγ
     have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1 h)
     have hpo : kvPfxOk γk := kvPfxOk_of_apart γk ids id0 hid0 hgp hgps (fun h => hap (hklg ▸ h))
@@ -347,7 +347,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
         Hpsne Hnz lm (idPfxOf (W16 (uint.Z id0))) (idPfxsOf ids)
         (gpsOk_of_apart lm ids id0 hid0 hap) (au := true) (hwlau := fun _ => rfl) (clk := clk) (lt := lt))
       with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %HnoSnap, #Hsrl, #Hkv, -, Hetcd, Hah, #Hcl, #H0, #Hpm,
-        #Hrc, Hms, Hwns, Htoks⟩
+        #Hrc, Hms, Hwns, Htoks, Hspr⟩
     obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hrl, hau, hclk, hlt⟩ := Hγ
     have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1 h)
     have hpo : kvPfxOk γk := kvPfxOk_of_apart γk ids id0 hid0 hgp hgps (fun h => hap (hklg ▸ h))

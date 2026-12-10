@@ -2650,3 +2650,42 @@ Left (in order, `notes/lease-promise-ghost-s6.md` §5):
     OK on the files.
 - `dee31dbff1` (`srvReqIds` carries the right) is kept: it stays `specCase`'s carrier under (1).
 - Nothing built or changed in Lean this session. The `sorry` at `lessor__Promote.lean:887` is OFF.
+
+## pg11 (2026-12-10, promise ghost session 11, branch `lease-promise-ghost/2026-12-10`: S6-b option (1): walk, ledger, the rights minted)
+
+- **The ruling.** S6-b option (1), approved by coordinator-E as the fallback and OKed by etcd-grove-d4 (#84 7589956416):
+  `NewServer.specG`, `specGAt`, `specGAtA` and `etcd_dist.NewServer.specG_dist` each gain the pre conjunct
+  `⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id`. `specCase` already has it (`srvReqIds`, `dee31dbff1`).
+- **The walk** (`tmp/pg11-rows.md`): `etc/fpwalk.py` as landed on `lean` (`677ca3cf49`; the branch
+  `tools-fpwalk/2026-12-10` is merged and gone), over the VM's `tcb.json` of `91ed328124` (copied to `tmp/pg11/tcb.json`).
+  None of the four forms, `specCase`, `srvReqIds` or `spRight` is in any axiom's deep fingerprint (0 of 319; `kvInv`
+  reaches 24, so the walk sees the server's definitions). No axiom's text or meaning moves. Polarity: the forms require
+  more, so they claim less; they are proved specs.
+- **Ledger:** "2026-12-10 pg11 (S6-b option (1))", written before any form's text changes.
+- **Built (`pg11-b2.log`: `NewServerAlloc`, `NewServerAllocOn`, `etcdstart.AllocN`, 10037 jobs, green):** `spRights_alloc` (`LeaseTimeInv.lean`: one `spRight γk id` per member of a
+  duplicate-free list, from the `sp` authority with none of them in it). The two root allocations,
+  `srvClusterBoot_allocGW` (`NewServerAlloc.lean`) and `srvClusterBootOn_allocG` (`NewServerAllocOn.lean`), mint the
+  rights for `ps` with the cluster's names and return `[∗list] id ∈ ps, spRight γk id` as their last post conjunct.
+  `srvClusterBoot_allocG` and `srvClusterBoot_alloc` drop it (statements unchanged). `etcdstart.clusterAllocNC`
+  (`AllocN.lean`) binds it as `Hspr` in both arms and does not return it yet. Every allocation of the live start chain
+  (etcdstart and dist, through `clusterAllocNC`) goes through these two roots.
+- **Not done (next session, in order):**
+  1. `clusterAllocNC`'s post returns `[∗list] id ∈ ids, spRight γk id` (perm from `ps`, as `Hms`/`Hwns`). Its callers:
+     `AllocN.lean:414,684` (`clusterAllocN`, `allocNW`), `dist/server/ClusterStartD.lean:536` (`clusterStartDCK`),
+     `dist/ClusterStart.lean`, `dist/putget/TopLevelRobustness.lean`.
+  2. The carrier to the forms' callers. In etcdstart: `memberBoot`'s body (`Defs.lean:310`, defs) gains the wand, and
+     `memberBoot_of_sliceK`/`_slice`/`memberBoots_of`/`memberBoot_ofK`/`_of` take the right (or the wand) as a premise.
+     `memberBootOn` likewise for the auth-on starts. In dist: the member's machine share (the slice lists in
+     `StartOneSlice`, `MainLogger`, `putgetk/Member`), or `ClusterOk`, carries the per-machine right.
+  3. The four forms' text (`Spec/.../etcdserver/NewServer.lean`: `specG`, `specGAt`, `specGAtA`; `Spec/.../dist/
+     NewServerDist.lean`: `specG_dist`), and their proofs:
+     - `NewServer.lean`: `wp_proofG` → `wp_proofGAt` → `wp_proofGAtA` pass `Hsp`; `wp_proofGAtA` drops it until 5c.
+     - `NewServerOneProof.wp_proof_fresh`: `srvReqIds_elim` must return the right (today it drops it).
+     - `NewServerDist.wp_proof` passes it from the dist pre to `hNS`.
+     - The callers: `etcdstart/newServerMode.lean` (×3, from `memberBoot`; its restart arm has `hlmr : lm ≠ .revocable`),
+       `etcdstart/StartMemberAuth.lean`, `auth/startServer.lean`, `auth3/startMember.lean`, and `NewServer_dist`'s users
+       (`dist/server/MainLogger`, `dist/crash/MemberCrashBoot` (vacuous: `memberClOk.lm_ne`), `dist/BootDist`,
+       `dist/MemberLessor`).
+  4. Then the registration (pg9: the row minted from the right in `wp_proofGAtA`'s fresh arm) and S5 per §5: 5a, 5b,
+     5c (`srvLessorEpoch` with the spender row; `kv_grantIds_nodup` for `kvInv`), 5d, 5e.
+- The `sorry` at `lessor__Promote.lean:887` is OFF in the tree (`tmp/pg8/sorry.sh`).
