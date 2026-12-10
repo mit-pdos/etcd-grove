@@ -63,7 +63,7 @@ variable [MemStorReg GF]
 theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
-    (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG))
+    (hFin : bootstrappedCluster.Finalize.specFirst (GF := GF) (hG := hG))
     (hRaft : bootstrapRaft.spec (GF := GF) (hG := hG))
     (hClose : bootstrappedBackend.Close.spec (GF := GF) (hG := hG))
     (hMemberDir : config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG))
@@ -82,7 +82,6 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
     bootstrap.specDist (GF := GF) (hG := hG) := by
   have hClus := bootstrapCluster.spec_fresh hClus
   have hStor := bootstrapStorage.spec_freshU hStor
-  have hFin := bootstrappedCluster.Finalize.spec_fresh hFin
   have hRaft := bootstrapRaft.spec_fresh hRaft
   intro _ _ cfg U γ N Lk Ir _ _ _ _ Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
   wp_start as ⟨-, #Hpkg, %Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres, #Htp, HLB, HIr, #Hnet⟩

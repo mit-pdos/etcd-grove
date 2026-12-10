@@ -25,7 +25,7 @@ pin (`server/etcdserver/bootstrap.go:53-130`):
   `removeBackendDurably` (`bootLeft.rmBackend.law`), `wal.Discard` (`bootLeft.discard.law`): the same state as
   `Exist`'s `false`;
 * `bootstrapBackend(cfg, false)` (`:83`): `bootLeft.backend.law` on the open's input `Fx k`, `bootstrapBackend.spec`'s
-  first-start post at the plain mode (and its error arm). From `bootstrapBackend.spec` with the leftover database
+  first-start post at the plain mode (and its error arm). From `bootstrapBackend.specFirstGen` with the leftover database
   valid (`bootLeft.backend_of_spec`: the open's wand at `.plain`, `newFileM … .plain = fileHolds`); **not** for
   `dbLeft`'s interrupted-`init` arms (`bbolt.initLeft`, `bbolt.fileInitC`): no plain bbolt `Open` spec re-initializes
   a file, so those arms are the separate law `bootLeft.dbInit.law` (trusted item A4 of #85's plan, to be proved over
@@ -40,7 +40,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapFirstStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftWalU
 
 @[expose] public section
@@ -253,11 +253,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 open backend in
-/-- **`bootLeft.backend.law` from `bootstrapBackend.spec`'s first-start arm at the plain mode**: an open's input `Fx`
+/-- **`bootLeft.backend.law` from `bootstrapBackend.spec`'s first-start arm (`bootstrapBackend.specFirstGen`) at the
+plain mode**: an open's input `Fx`
 on which `fileutil.Exist` answers (`b = false` only at `D0 = ∅`), whose data is a first start's pre-image
 (`bkPreImage D0`: none, or the meta bucket alone), and which gives the plain open's file (`fileHolds path D0`:
 `newFileM … .plain`). The general form of `bootstrapBackend.spec_fresh` (`Fx := fileFree`, `D0 := ∅`). -/
-theorem bootLeft.backend_of_spec (h : bootstrapBackend.spec (GF := GF) (hG := hG))
+theorem bootLeft.backend_of_spec (h : bootstrapBackend.specFirstGen (GF := GF) (hG := hG))
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster) (Lk : TLink GF)
     (Ir : backend.BNames → IProp GF) (Fx : IProp GF) (D0 : backend.Data) (xb : Prop)
@@ -270,8 +271,8 @@ theorem bootLeft.backend_of_spec (h : bootstrapBackend.spec (GF := GF) (hG := hG
     (hOpen : Fx ⊢ backend.fileHolds (config.backendPathOf cfg.DataDir') D0) :
     bootLeft.backend.law cfg N cl Lk Ir Fx := by
   iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, HFx, HLB, HIr⟩ HΦ
-  wp_apply (h cfg false none N cl Lk Ir Fx .plain D0
-      (fun _ => iprop(True)) (fun _ => iprop(True)) xb h1 h2 h3 h4 (fun _ => hEx))
+  wp_apply (h cfg N cl Lk Ir Fx .plain D0
+      (fun _ => iprop(True)) (fun _ => iprop(True)) xb h1 h2 h3 h4 hEx)
     $$ [Hfg HFx HLB HIr] as %bkl %err Hr
   · try dsimp only
     iframe Hfg HFx HLB HIr
