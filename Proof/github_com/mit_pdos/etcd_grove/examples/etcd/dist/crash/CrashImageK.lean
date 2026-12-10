@@ -169,12 +169,6 @@ def srvKBWF (γ : SrvRaft) (ρo : ReqNames) (γm γf γq γpf γr : GName) (D0 D
     (∃ f : Nat, monoNatAuthOwn γf 1 f ∗ ⌜f ≤ uint.nat (metaIdxOf D0)⌝) ∗
     monoNatLbOwn γq (uint.nat (metaIdxOf D0)) ∗ (∃ pf : Nat, monoNatAuthOwn γpf 1 pf))
 
-/-- (cindex step 2, (b1)) raft's certificate is timeless. cindex2 TODO (b1: committedAtTerm_timeless, proving-2): raft's
-API law `committedAtTerm_timeless` (zeldovich-proving-2) replaces this local instance once it lands. -/
-local instance committedAtTerm_timeless_b1 (cl : Cluster) (N : Namespace) (t c : w64) :
-    Timeless (committedAtTerm (GF := GF) cl N t c) := by
-  sorry -- cindex2 TODO (b1: committedAtTerm_timeless, proving-2)
-
 /-- (cindex step 2, T6) The raft-term key's certificate is timeless (raft's certificate is). -/
 instance rkCert_timeless (cl : Cluster) (r : Option (w64 × w64)) : Timeless (rkCert (GF := GF) cl r) := by
   cases r with

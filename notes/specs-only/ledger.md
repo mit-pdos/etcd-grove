@@ -30162,5 +30162,5 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `imageOk` carry it with no text change); `crashK.imageRowsK`'s post gains the same row after its `srvCIPair` row;
   `crashImage_ofR` and `CrashImageKRFHolds` take it from there (the two T6 `sorry`s closed). The open obligation
   `kbIcLaw … (srvICF …)` (d6 a3) owes the row through `bkImgAny`; `srvICF`'s docstring states why it is true of Go.
-  `rkCert_timeless` (proved) rests on raft's `committedAtTerm_timeless` (proving-2's API law, (b1)); until it lands, a
-  local marked `sorry` instance (`CrashImageK.lean`) stands in for it, off any landing.
+  `rkCert_timeless` (proved) rests on raft's `committedAtTerm_timeless` (raft's API law, (b1), proved through the seal by
+  d4's law-3 lead, `robust-law3/2026-12-10` @ 1f12d8aa2c, merged here).
