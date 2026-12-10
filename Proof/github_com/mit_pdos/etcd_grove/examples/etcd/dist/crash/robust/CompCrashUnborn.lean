@@ -123,15 +123,15 @@ theorem dataBodyAt_unbornPh [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsEx
     icases Hbody with ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, -, Hb, -⟩
     iapply dataBorn_fresh c.γf q b $$ [Hb Hf]
     iframe Hb Hf
-  | live j dur =>
+  | live j dur m =>
     iexfalso
     cases dur
     · simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
-      icases Hbody with ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %n, %m, -, Hb, -⟩
+      icases Hbody with ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %n, -, Hb, -⟩
       iapply dataBorn_fresh c.γf q b $$ [Hb Hf]
       iframe Hb Hf
     · simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
-      icases Hbody with ⟨%jd, %J, %is, %Ds, %x, %m, -, Hb, -⟩
+      icases Hbody with ⟨%jd, %J, %is, %Ds, %x, -, Hb, -⟩
       iapply dataBorn_fresh c.γf q b $$ [Hb Hf]
       iframe Hb Hf
 
