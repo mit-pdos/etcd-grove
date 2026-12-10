@@ -56,6 +56,8 @@ public import Spec.go_etcd_io.bbolt.DB__poisonInvalidMetaC
 public import Spec.go_etcd_io.bbolt.DB__initC
 public import Proof.go_etcd_io.bbolt.Open.CommitInit
 import all Spec.go_etcd_io.bbolt.Api
+import all Spec.go_etcd_io.bbolt.ApiCrash
+import all Spec.go_etcd_io.bbolt.ApiInitLeft
 
 @[expose] public section
 
@@ -638,7 +640,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
     ⟨{ path := path, ino := i }, rfl, rfl, rfl⟩
   -- (outside a crash invariant until `Open/Mode` chooses the file's mode, before `loadFreelist`)
   unfold openedF
-  icases Hop with ⟨%m, %xs, Hfm, Hxs, %Hm, %HBm, #Hrcf⟩
+  icases Hop with ⟨%m, %xs, Hfm, Hxs, %Hm, %HBm, #Hbr⟩
   have hBm := hB _ HBm
   try wp_auto
   wp_apply +noauto hName f fd p.path (DFrac.own 1) $$ [Hf] as Hf
@@ -703,7 +705,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
     iexact H
   try wp_auto
   -- the file's size
-  obtain ⟨hmaps, hxl, hsz, hbr⟩ := Hm
+  obtain ⟨hmaps, hxl, hsz⟩ := Hm
   wp_apply hStat f fd p.path (DFrac.own 1) (DFrac.own 1) (DFrac.own 1) (dbFd p.ino) m $$
     [Hf Hfdo Hfm] as %fi %serr ⟨Hf, Hfdo, Hfm, Hfi, #Hse, -⟩
   · rw [← fileOwn_eq]; iframe; iframe #
@@ -777,14 +779,42 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
     · -- an existing file: its page size
       have hne : xs.length ≠ 0 := fun h => absurd (hz0 h) Bool.false_ne_true
       have h0 : m.size ≠ 0 := by omega
-      obtain ⟨C, hC⟩ : ∃ C, openOK C D m xs := by
-        rcases hbr with h | h
-        · exact absurd h.1 h0
-        · exact h
+      -- an image of a committed state (its receipt from the file's), or (#85 A4) a leftover `fileInitC` file
+      -- that `needsInit` keeps: `init`'s database at `initC` (`fileInit_openOK`; its receipt from `flock`'s);
+      -- an `initLeft` file `needsInit` never keeps
+      ihave #HCr : (∃ C, ⌜openOK C D m xs ∧ m.size % 4096 = 0⌝ ∗ ⧖ C.txid) $$ []
+      · icases Hbr with (⟨%hbr, #Hrcf⟩ | %hleft)
+        · obtain ⟨h4096, hbr⟩ := hbr
+          obtain ⟨C, hC⟩ : ∃ C, openOK C D m xs := by
+            rcases hbr with h | h
+            · exact absurd h.1 (by omega)
+            · exact h
+          iexists C
+          ihave #HrcC := fileRcpt_get _ C hC.1 hC.2.1 $$ Hrcf
+          iframe HrcC
+          ipureintro; exact ⟨hC, by omega⟩
+        · obtain ⟨rfl, hm16, bs, rfl, hl⟩ := hleft
+          have hX : (bs.map durB).map Prod.fst = bs := by rw [List.map_map]; exact List.map_id _
+          have hbl : m.size = bs.length := by rw [← hxl, List.length_map]
+          rcases hl with ⟨hip, hno⟩ | ⟨hb, hord⟩
+          · exfalso
+            exact Bool.false_ne_true (hzi.2.2.2 (by trivial) (by rw [hX]; exact hip) (by rw [hX]; exact hno))
+          · have hni : ¬ initRedo bs := fun hr =>
+              Bool.false_ne_true (hzi.2.2.1 (by trivial) (by rw [hX, List.length_map]; exact hr))
+            obtain ⟨hlen, C, hC, htx⟩ := fileInit_openOK m bs hbl (by omega) hb hord hni
+            iexists C
+            ihave #HrcC : ⧖ C.txid $$ []
+            · rw [htx]
+              iapply (preceipt_mono (GF := GF) (show initC.txid ≤ 0 + 1 by simp [initC])) $$ Hrc1
+            iframe HrcC
+            ipureintro
+            exact ⟨hC, by omega⟩
+      icases HCr with ⟨%C, %hCC, #HrcC⟩
+      obtain ⟨hC, h4096⟩ := hCC
       try wp_auto
       have h8 := openOK_size C D m xs hC
       wp_apply hGPS dbl f fd p (DFrac.own 1) (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-        (DFrac.own 1) (dbFd p.ino) m xs C rfl rfl hxl (by omega) hsz.1 hC.2.1 hC.1.1 hC.1.2.1
+        (DFrac.own 1) (dbFd p.ino) m xs C rfl rfl hxl (by omega) hsz hC.2.1 hC.1.1 hC.1.2.1
         $$ [file pageSize Hf Hfdo Hfm Hxs] as %gsz %gerr ⟨file, pageSize, Hf, Hfdo, Hfm, Hxs, Hg⟩
       · iframe; iframe #
       icases Hg with (%Hg | ⟨%Hge, #Hek⟩)
@@ -794,11 +824,10 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
         isplitr
         · ipureintro; rfl
         iexists m, xs, C
-        ihave #HrcC := fileRcpt_get _ C hC.1 hC.2.1 $$ Hrcf
         iframe HrcC
         iframe
         ipureintro
-        exact ⟨hmaps, hxl, hsz, hC, hBm⟩
+        exact ⟨hmaps, hxl, ⟨hsz, h4096⟩, hC, hBm⟩
       · have hk : Ek := hFs Hge.2
         cases gerr with
         | nil => exact absurd rfl Hge.1
@@ -815,17 +844,23 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
         open_exit_j fmtVerbs_psErr [interface.mkOk go.string #(p.path), GoInterface.ok ei]
     · -- a new file, or one an interrupted `init` left (`initPartial`): `init`; a well-formed
       -- one holds no data (`openOK_initPartial`)
-      have hD : D = ∅ := by
-        rcases hbr with h | ⟨C, hC⟩
-        · exact h.2
-        · rcases hzi.1 rfl with h | h
-          · have := openOK_size C D m xs hC; omega
-          · exact openOK_initPartial C D m xs hC hxl h
+      -- (#85 A4) or a leftover: the empty data, at most four pages
+      ihave %hDm : ⌜D = ∅ ∧ m.size ≤ 16384⌝ $$ []
+      · icases Hbr with (⟨%hbr, -⟩ | %hleft)
+        · ipureintro
+          have hD : D = ∅ := by
+            rcases hbr.2 with h | ⟨C, hC⟩
+            · exact h.2
+            · rcases hzi.1 rfl with h | h
+              · have := openOK_size C D m xs hC; omega
+              · exact openOK_initPartial C D m xs hC hxl h
+          refine ⟨hD, ?_⟩
+          rcases hzi.1 rfl with h | h
+          · omega
+          · have := h.1; rw [List.length_map] at this; omega
+        · ipureintro; exact ⟨hleft.1, by have := hleft.2.1; omega⟩
+      obtain ⟨hD, hm16⟩ := hDm
       subst hD
-      have hm16 : m.size ≤ 16384 := by
-        rcases hzi.1 rfl with h | h
-        · omega
-        · have := h.1; rw [List.length_map] at this; omega
       try wp_auto
       ipersist pageSize
       wp_apply hInit dbl f fd p (.ok li) m xs (DFrac.own 1) (DFrac.own 1) Hdbnn hm16 hxl hmaps $$
@@ -1674,7 +1709,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   icases Hz with (%Hz | ⟨%Hzerr, #Hze⟩)
   rotate_left
   · exact absurd hfs Hzerr.2
-  obtain ⟨rfl, hz0, hzp, hzm, hzr⟩ := Hz
+  obtain ⟨rfl, hz0, hzp, hzm, hzr, -⟩ := Hz
   ihave Hdisj := Hdback $$ Hfm Hxs
   try wp_auto
   wp_join (Q := fun v => iprop(⌜v = executeVal⌝ ∗
@@ -2027,9 +2062,58 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
 section canon
 variable [go.BasicIntoValInj] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
+/-- (#85 A4) **An interrupted `init`'s leftover, opened** (`fileLeft`): at most four pages, the empty data. -/
+private theorem fileLeft_opened (i : Ino) :
+    fileLeft (GF := GF) i ⊢ openedF i ∅ (· ≤ 0xFFFFFFFFFFFF) := by
+  unfold fileLeft openedF
+  iintro (⟨%m, %bs, Hm, Hb, %hl⟩ | Hc)
+  · obtain ⟨h1, h2, -, -, hip, hno⟩ := hl
+    have h16 := hip.1
+    iexists m, bs.map durB
+    iframe Hm Hb
+    isplitr
+    · ipureintro; refine ⟨h1, by rw [List.length_map, h2], by omega⟩
+    isplitr
+    · ipureintro; show m.size ≤ 0xFFFFFFFFFFFF; omega
+    iright; ipureintro
+    exact ⟨rfl, by omega, bs, rfl, Or.inl ⟨hip, hno⟩⟩
+  · unfold fileInitC
+    icases Hc with ⟨%m, %bs, Hm, Hb, %hl⟩
+    obtain ⟨h1, h2, -, -, h16, -, -, hb, -, hord⟩ := hl
+    iexists m, bs.map durB
+    iframe Hm Hb
+    isplitr
+    · ipureintro; refine ⟨h1, by rw [List.length_map, h2], by omega⟩
+    isplitr
+    · ipureintro; show m.size ≤ 0xFFFFFFFFFFFF; omega
+    iright; ipureintro
+    exact ⟨rfl, by omega, bs, rfl, Or.inr ⟨hb, hord⟩⟩
+
+/-- (#85 A4) **What the caller's `Open` takes at a file it may open**: the file holding `D` (or nothing), or, at the
+empty data, an interrupted `init`'s leftover at the name. -/
+private abbrev nameHoldsL (h : NamesH) (b : GoString) (D : Data) : IProp GF :=
+  iprop(nameHolds h b D ∨ (⌜D = ∅⌝ ∗ ∃ i, ⌜h.cur !! b = some (.file i)⌝ ∗ fileLeft i))
+
+/-- A name holding the database or a leftover holds no directory. -/
+private theorem nameHoldsL_notDir (h : NamesH) (b : GoString) (D : Data) :
+    nameHoldsL (GF := GF) h b D ⊢ nameHoldsL h b D ∗ ⌜∀ J, h.cur !! b ≠ some (.dir J)⌝ := by
+  iintro (Hn | ⟨%hD, %i, %hi, Hl⟩)
+  · icases nameHolds_notDir h b D $$ Hn with ⟨Hn, %hnd⟩
+    isplitl
+    · ileft; iexact Hn
+    · ipureintro; exact hnd
+  · isplitl
+    · iright
+      isplitr
+      · ipureintro; exact hD
+      iexists i
+      iframe Hl
+      ipureintro; exact hi
+    · ipureintro; intro J hJ; rw [hi] at hJ; cases hJ
+
 /-- **The mappable file the open left at the name, opened** (the existing file holding `D`, or the
 created one, empty). -/
-private theorem nameHolds_opened (j : Ino) (h : NamesH) (b : GoString) (D : Data)
+private theorem nameHolds_opened0 (j : Ino) (h : NamesH) (b : GoString) (D : Data)
     (o : Option (Nat × Nat × Ino)) (i : Ino) (hcr : crIno b h o i) :
     nameHolds (GF := GF) h b D ∗ crOut j (.only [b]) b h (DFrac.own 1) o ∗ crMeta o ⊢
       crOut j (.only [b]) b h (DFrac.own 1) o ∗ openedF i D (· ≤ 0xFFFFFFFFFFFF) := by
@@ -2056,6 +2140,30 @@ private theorem nameHolds_opened (j : Ino) (h : NamesH) (b : GoString) (D : Data
       isplitr
       · ipureintro; exact hh
       iapply new_opened _ (· ≤ 0xFFFFFFFFFFFF) (Nat.zero_le _) $$ Hm
+
+/-- **The mappable file the open left at the name, opened** (the existing file holding `D`, or the
+created one, empty; or, #85 A4, an interrupted `init`'s leftover at the empty data). -/
+private theorem nameHolds_opened (j : Ino) (h : NamesH) (b : GoString) (D : Data)
+    (o : Option (Nat × Nat × Ino)) (i : Ino) (hcr : crIno b h o i) :
+    nameHoldsL (GF := GF) h b D ∗ crOut j (.only [b]) b h (DFrac.own 1) o ∗ crMeta o ⊢
+      crOut j (.only [b]) b h (DFrac.own 1) o ∗ openedF i D (· ≤ 0xFFFFFFFFFFFF) := by
+  iintro ⟨(Hn | ⟨%hD, %il, %hil, Hl⟩), Ho, Hm⟩
+  rotate_left
+  · subst hD
+    cases o with
+    | none =>
+      dsimp only [crIno] at hcr
+      rw [hcr] at hil; cases hil
+      iframe Ho
+      iapply fileLeft_opened $$ Hl
+    | some xsi =>
+      obtain ⟨x, s, i1⟩ := xsi
+      dsimp only [crIno] at hcr
+      subst hcr
+      dsimp only [crOut]
+      icases Ho with ⟨%hh, -, -⟩
+      rw [hh.1] at hil; cases hil
+  iapply nameHolds_opened0 j h b D o i hcr $$ [$Hn $Ho $Hm]
 
 /-- `O_RDWR|O_CREATE` with `O_CLOEXEC` is a valid create, without `O_TRUNC`. -/
 private theorem boltOpenFlag_create :
@@ -2092,7 +2200,8 @@ private theorem openFileDb_shared
       ((∀ J, h.cur !! b ≠ some (.dir J)) → ¬ FsNoErr ∨ ¬ PathFits (child d b)) (· ≤ 0xFFFFFFFFFFFF)
       iprop(isPkgInit (PROP := IProp GF) pkg_id.os ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
         osNames j (.only [b]) (DFrac.own 1) h ∗
-        (nameHolds h b D ∨ ⌜∃ J, h.cur !! b = some (.dir J)⌝ ∨ ⌜¬ PathFits (child d b)⌝))
+        (nameHolds h b D ∨ ⌜∃ J, h.cur !! b = some (.dir J)⌝ ∨ ⌜¬ PathFits (child d b)⌝ ∨
+          (⌜D = ∅⌝ ∗ ∃ i, ⌜h.cur !! b = some (.file i)⌝ ∗ fileLeft i)))
       (fun oc : Option (Nat × Nat × Ino) =>
         iprop(osPathS (GF := GF) R d dq j ∗ osCallPerm (callKey R d) qc ∗ crOut j (.only [b]) b h (DFrac.own 1) oc))
       (fun oc i => crIno b h oc i ∧ PathFits (child d b)) (child d b) perm D := by
@@ -2112,6 +2221,13 @@ private theorem openFileDb_shared
     isplitl [Hn]
     · unfold crOut; iexact Hn
     iright; ipureintro; exact ⟨herr.1, herr.2, fun _ => Or.inr hfit⟩
+  -- (#85 A4) the leftover at the name, with the file holding `D`: `nameHoldsL`
+  ihave Hnh : (nameHoldsL (GF := GF) h b D ∨ ⌜∃ J, h.cur !! b = some (.dir J)⌝ ∨ ⌜¬ PathFits (child d b)⌝) $$ [Hnh]
+  · icases Hnh with (H | H | H | H)
+    · ileft; ileft; iexact H
+    · iright; ileft; iexact H
+    · iright; iright; iexact H
+    · ileft; iright; iexact H
   icases Hnh with (Hnh | %hdir | %hnf)
   rotate_left 2
   · exact absurd hfit hnf
@@ -2128,7 +2244,7 @@ private theorem openFileDb_shared
     isplitl [Hn]
     · unfold crOut; iexact Hn
     iright; ipureintro; exact ⟨herr.1, herr.2, fun hnd => absurd hJ (hnd J)⟩
-  icases nameHolds_notDir h b D $$ Hnh with ⟨Hnh, %hnd⟩
+  icases nameHoldsL_notDir h b D $$ Hnh with ⟨Hnh, %hnd⟩
   icases (osNames_join j _ _ _ h (Qp.half_add_half 1)).2 $$ Hn with ⟨Hn, Hr⟩
   ihave Hau := os.osAU_triv (A := Option (Nat × Nat × Ino))
     (osNames (GF := GF) j (.only [b]) (DFrac.own (1 : Qp).half) h)
