@@ -49,6 +49,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WinTieApply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvLeasePrimary
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLink
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeGhost
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WinTieChan
 
 @[expose] public section
@@ -895,9 +896,11 @@ def srvLessorEpoch (s : Loc) (γk : KVNames) (γl : GName) (c : w64) : IProp GF 
 
 /-- (the claim tie's ghost) **The environment's lease-primary resource is the server's** (`srvEnvOk`'s); (lease stage
 B, ruling 1, ledger 2026-12-08) and its lessor-epoch resource (`E.LE`, in `apply.claimHalf`) the server's
-`srvLessorEpoch` at the store's lessor name. A pair, so that a literal environment proves it by `rfl`. -/
+`srvLessorEpoch` at the store's lessor name; (S5c of the promise ghost, ledger 2026-12-10 pg19) and its claim evidence
+(`E.LPEv`, in `apply.lpOk`) the server's `srvLPEv`. A triple, so that a literal environment proves it by `rfl`. -/
 def srvLpFix (s : Loc) (γk : KVNames) (E : apply.AEnv GF) : Prop :=
-  (E.LR, E.LE) = (srvLR s γk E.γcl E.γbe E.γlv E.lg, srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ))
+  (E.LR, E.LE, E.LPEv) =
+    (srvLR s γk E.γcl E.γbe E.γlv E.lg, srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ), srvLPEv γk E.lg)
 
 /-- `srvLessorEpoch` from the lessor field, the lessor's invariant and its epoch half, at a claim `c` at least the
 epoch. -/
@@ -948,7 +951,12 @@ theorem srvLpFix.lr {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix 
 
 theorem srvLpFix.le {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
     E.LE = srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ) :=
-  (Prod.mk.inj h).2
+  (Prod.mk.inj (Prod.mk.inj h).2).1
+
+/-- (S5c of the promise ghost, ledger 2026-12-10 pg19) A server environment's claim evidence is the server's. -/
+theorem srvLpFix.lpev {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
+    E.LPEv = srvLPEv γk E.lg :=
+  (Prod.mk.inj (Prod.mk.inj h).2).2
 
 /-- (Ruling 1 (b)) **A server environment's `E.LE` lends its half** (`apply.leLend`, `backendOptsOk`'s). -/
 theorem srvLpFix.leLend {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) : ⊢ apply.leLend (GF := GF) E := by

@@ -343,7 +343,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     apply.uberApplier.dispatch.spec (GF := GF) (hG := hG) := by
   intro E Ch p opts c a r rq skip v3 log F Pre Q Post rs info crev T U cl
   wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, #Hcpr, #Hgp, HLt, HEv, #HGf, Hrv, %HcE, #HF,
-    Htt, HFS, HSp, %Hrr, HRO, Hco, Hcl, Hlr, Hlw⟩
+    Htt, HFS, HSp, %Hrr, HRO, Hco, Hcl, Hlr, Hlw, Hle⟩
   imod machineClockLb_min with #Hmclk
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
@@ -590,7 +590,7 @@ theorem apply.uberApplier.dispatch.wp_proof
           (∀ _ : true = true, apply.chainClass E.authMode info c rq o) ∗
           apply.grantRes E rq o «$r0_ptr» ∗ apply.revokeAnsR E rq «$r0_ptr» ∗
           apply.resTrace «$r0_ptr» ∗ apply.dispatchResult rq true log skip «$r0_ptr» o))
-    with [a r ar op «$r0» Hres Ha Hkv Htt Hco HLt HEv HRO Hrv Hcl Hlr Hlw]
+    with [a r ar op «$r0» Hres Ha Hkv Htt Hco HLt HEv HRO Hrv Hcl Hlr Hlw Hle]
   · -- Range
     have hl : lRa ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nRa.2 h))
@@ -1062,9 +1062,14 @@ theorem apply.uberApplier.dispatch.wp_proof
     icases Hlw with ⟨Hlw, %Hnw⟩
     ihave ⟨Htie, Hwt2⟩ := apply.bkWTFor_at E B $$ [$Htie $Hlw]
     -- (S5 step 5b, ledger 2026-12-10 pg16) the owner's half of the live set, lent for the lessor's `Promote`
-    ihave ⟨%LL, HLL, HLb⟩ := apply.leasesLive_liveList E _ $$ HLl
-    wp_apply HALP $$ [Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs HLL] as ⟨HP, Hcl, Hlr, Htie, Hrt, HLL⟩
-    · iframe Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs HLL; ipureintro; exact Hnw rfl
+    -- (S5c, ledger 2026-12-10 pg19) at the apply thread's live set `T` (`ltHalf_agree`)
+    ihave ⟨%LL, %HLT, HLL, HLb, HLt⟩ := apply.leasesLive_liveList_lt E _ T $$ [$HLl $HLt]
+    -- (S5c) the claim's evidence, for the request's member
+    iunfold apply.lpEv at Hle
+    rw [if_pos (show dispatchKind rq = .leasePrimary ∧ true = true from ⟨hk, rfl⟩)]
+    ihave Hle := Hle $$ %x %hs
+    wp_apply HALP $$ [Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs HLL Hle] as ⟨HP, Hcl, Hlr, Htie, Hrt, HLL⟩
+    · iframe Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs HLL Hle; ipureintro; exact ⟨Hnw rfl, HLT⟩
     ihave HLl := HLb $$ HLL
     ihave ⟨Htie, Hrt⟩ := apply.bkRTOf_intro E B $$ [$Htie $Hrt]
     ihave Hkv : apply.kvOwn E log $$ [Hst Hmb Htok Htie HLl HRD]

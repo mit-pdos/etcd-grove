@@ -76,7 +76,7 @@ theorem srv_lpOk
     rw [hfix.lr]
     iunfold srvLR
     iframe Hlf Hbr Htt Hkey
-  · iintro !> %member %cl' %B %Pre %Q %Post %q %L %Φ' !> ⟨%Hnw, Hch, Hlr, Htie, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL⟩ HΦ'
+  · iintro !> %member %cl' %B %Pre %Q %Post %q %L %T %Φ' !> ⟨%Hnw, Hch, Hlr, Htie, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL, Hev, %HLT⟩ HΦ'
     iunfold apply.lrOwn at Hlr
     icases Hlr with ⟨%B', Htie', HLR⟩
     rw [hfix.lr]
@@ -94,9 +94,15 @@ theorem srv_lpOk
     -- (ruling 1) the apply thread's epoch half, the server's (`srvLpFix`)
     ihave Hle : srvLessorEpoch (GF := GF) s γk (mvcc.api.mvccLeases E.γ) cl' $$ [Hle]
     · rw [← hfix.le]; iexact Hle
+    -- (S5c, ledger 2026-12-10 pg19) the claim's evidence, the server's (`srvLpFix`), at the lent share's list
+    ihave #Hev : srvLPEv (GF := GF) γk E.lg member (cl' + W64 1) L $$ [Hev]
+    · iapply srvLPEv_to γk E.lg member (cl' + W64 1) T L
+      isplitl [Hev]
+      · rw [← hfix.lpev]; iexact Hev
+      ipureintro; exact HLT
     iapply (hALP s γk γ ci cl E member B0 (DFrac.own (1 : Qp).half.half) cl' Pre Q Post q L)
-      $$ [Hch Hck Hpk Hok Hbr Htt Hle Hkey Hwt Hwt2 Hrt Hcs HLL] [HΦ']
-    · iframe Hpkg Hbh Hlf Hch Hck Hpk Hok Hbr Htt Hle Hkey Hhk' Hwt Hwt2 Hrt Hcs HLL %Hnw
+      $$ [Hch Hck Hpk Hok Hbr Htt Hle Hkey Hwt Hwt2 Hrt Hcs HLL Hev] [HΦ']
+    · iframe Hpkg Hbh Hlf Hch Hck Hpk Hok Hbr Htt Hle Hkey Hhk' Hwt Hwt2 Hrt Hcs HLL Hev %Hnw
       isplitr
       · ipureintro; exact hfnn
       first | (rw [hTie]; iunfold srvBkTie; ipureintro; rfl) | (iunfold srvBkTie; ipureintro; rfl)

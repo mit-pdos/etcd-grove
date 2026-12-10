@@ -34860,3 +34860,28 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   (`srvWPins`), so the server proves it of every list (`srvWPins_wpL`).
 - **Status:** made (pg16).
 - **Decision:** within §3 (approved).
+
+## 2026-12-10 pg19 (5c): the lease-primary claim's evidence through the apply package
+
+- **Spec:** `apply.AEnv` (new field `LPEv`, `apply/Chain.lean`), `apply.lpEv` (new, `apply/Chain.lean`),
+  `apply.uberApplier.dispatch.spec`, `apply.uberApplier.Apply.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/apply/`),
+  `apply.Apply.specRec` (`ApplyRec.lean`), `apply.lpOk` (`apply/InvUber.lean`, its `ApplyLeasePrimary` triple);
+  the server's `srvLPEv`, `claimSpend` (new), `srvLpFix` (`InvApplier.lean`, a triple), `srvLessorEpoch` (primary arm
+  and spender row under `⌜lm = revocable⌝ -∗`), `EtcdServer.ApplyLeasePrimary.spec`, `EtcdServer.leasePromote.spec`.
+  SpecPlan: no counterpart.
+- **Defect:** pg17's three blockers: `lpOk` cannot name `kvInv` (import layering), the live set's inclusion in the
+  claim prefix's lease table had no source, and the apply thread's claim was not tied to the KV model's.
+- **Evidence:** `notes/lease-promise-ghost-s5c.md` (pg18: the carrier `AEnv.LPEv`, default `True`; the inclusion as an
+  equality through `γlt`'s halves, `ltHalf_agree`; the claim tie `srvClaimM`; the new lemma L1 `kv_claimPfx_on`).
+- **Change (before → after):** the texts of `notes/lease-promise-ghost-s5c.md` §1.2-§1.4, §2.1-§2.3, §3.1-§3.3 verbatim:
+  `AEnv.LPEv : w64 → w64 → List w64 → IProp GF` (default `True`); `dispatch`/`Apply`/`specRec` pres gain
+  `apply.lpEv E rq cl T v3`; `lpOk`'s `ApplyLeasePrimary` pre gains `E.LPEv member (cl + 1) T ∗ ⌜E.lg = true → L = T⌝`;
+  `srvLpFix` pins `(E.LR, E.LE, E.LPEv)`; `ApplyLeasePrimary.spec` takes `srvLPEv γk E.lg member (c + 1) L`;
+  `leasePromote.spec` takes `srvLPEv γk lg mid index L` and the spender row (in and out, under `⌜lm = revocable⌝ -∗`)
+  instead of `kvInv`/`Pc`; `srvLessorEpoch`'s primary arm and spender row under `⌜γk.lm = .revocable⌝ -∗`. Meaning:
+  `lpOk`'s triple asks more of its caller (premise-weakening in the 4 axioms of the design's §7, R-c accepted);
+  the server's evidence is real in a revocable deployment and `True` otherwise.
+- **Status:** in progress (pg19): the apply package's and the server's texts made, on `lease-promise-ghost-5c-wip/2026-12-10`;
+  the producer (L1) and §3.2/§3.3 left.
+- **Decision:** approved, coordinator-E #84 7593847685 (all of R-a; R-c accepted; `E.LPEv` not pinned in
+  `isServerReadM`).

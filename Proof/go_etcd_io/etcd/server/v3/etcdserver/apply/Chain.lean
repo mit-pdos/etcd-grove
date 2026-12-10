@@ -895,6 +895,11 @@ structure AEnv (GF : BundledGFunctors) where
   half of the claim (`claimHalf`), which the `LeasePrimaryApplier`'s promotion moves (the server's `srvLessorEpoch`);
   (#90 r47, ledger 2026-12-09 r47) at the latest claim, which bounds the epoch; `True` by default -/
   LE : w64 → IProp GF := fun _ => iprop(True)
+  /-- (S5c of the promise ghost, #90, ledger 2026-12-10 pg19) the evidence a lease-primary claim carries to the
+  promotion: for the claim `c` the entry makes (`cl + 1`), naming `member`, applied while the lessor's live set is
+  `T` (the rest buckets' half of `γlt`, `ltHalf`), what `ApplyLeasePrimary` promotes with (the server's `srvLPEv`:
+  the claim's spend, the committed prefix through it, the live set within its lease table); `True` by default -/
+  LPEv : w64 → w64 → List w64 → IProp GF := fun _ _ _ => iprop(True)
 
 /-- **The apply thread's ghost channel through a write's commit** (d6 a5 P1, round (B) B1, 2026-12-08; ledger "d6 a5
 P1 (envAus argument)"): what the end builder of `envAus` takes from the commit's caller (`I x`) and gives back after
@@ -1288,6 +1293,39 @@ theorem leasesLive_liveList (E : AEnv GF) (s : List EtcdKv) :
   iexists L
   isplitl [Hf]
   · iexact Hf
+  iintro Hf
+  iexists L
+  iframe
+
+open Iris.ProofMode in
+/-- (S5c of the promise ghost, ledger 2026-12-10 pg19) The owner's half of the live set, lent out of `leasesLive`,
+at the apply thread's live set `T` in a cluster that grants leases (`ltHalf_agree`). -/
+theorem leasesLive_liveList_lt (E : AEnv GF) (s : List EtcdKv) (T : List w64) :
+    leasesLive E s ∗ ltHalf E T ⊢ ∃ L : List w64, ⌜E.lg = true → L = T⌝ ∗
+      lease.leaseLiveList (mvccLeases E.γ) (1 : Qp).half L ∗
+      (lease.leaseLiveList (mvccLeases E.γ) (1 : Qp).half L -∗ leasesLive E s) ∗ ltHalf E T := by
+  unfold leasesLive lease.lessorUserW lease.leaseOwnW lease.leaseLiveList
+  iintro ⟨⟨%L, Hk, ⟨⟨Hf, Hc⟩, Hrd, Hrv⟩, Hlt, Hw⟩, HT⟩
+  iexists L
+  have hag : ltHalf E L ∗ ltHalf E T ⊢ ⌜E.lg = true → L = T⌝ ∗ ltHalf E L ∗ ltHalf E T := by
+    unfold ltHalf
+    cases hg : E.lg
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      iintro ⟨-, -⟩
+      isplitr
+      · ipureintro; intro h; cases h
+      isplitl <;> itrivial
+    · simp only [↓reduceIte]
+      iintro ⟨H1, H2⟩
+      icombine H1 H2 gives %Hv
+      iframe H1 H2
+      ipureintro; exact fun _ => Hv.2
+  ihave ⟨%Heq, Hlt, HT⟩ := hag $$ [$Hlt $HT]
+  isplitr
+  · ipureintro; exact Heq
+  isplitl [Hf]
+  · iexact Hf
+  iframe HT
   iintro Hf
   iexists L
   iframe
@@ -2443,6 +2481,23 @@ theorem lpWT_nonPrimary (E : AEnv GF) (rq : IRRModel) (cl : w64) (v3 : Bool) (h 
 theorem lpWT_primary (E : AEnv GF) (rq : IRRModel) (cl : w64) (v3 : Bool) (h : dispatchKind rq = .leasePrimary) :
     lpWT (GF := GF) E rq cl v3 = iprop(bkWTFor E ∗ ⌜v3 = true → uint.Z cl + 1 < 2 ^ 64⌝) := by
   unfold lpWT; rw [if_pos h]
+
+/-- (S5c of the promise ghost, ledger 2026-12-10 pg19) **A lease-primary request's promotion evidence**: for a
+request dispatched as a lease-primary claim with `v3`, the environment's evidence `E.LPEv` for the claim `cl + 1` of
+its member at the live set `T`; nothing otherwise (as `lpWT`). Consumed: `dispatch` hands it to `lpOk`'s
+`ApplyLeasePrimary`. -/
+def lpEv (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool) : IProp GF :=
+  if dispatchKind rq = .leasePrimary ∧ v3 = true then
+    iprop(∀ member : w64, ⌜rq.leasePrimary = some member⌝ -∗ E.LPEv member (cl + W64 1) T)
+  else iprop(True)
+
+theorem lpEv_nonPrimary (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool)
+    (h : dispatchKind rq ≠ .leasePrimary) : lpEv (GF := GF) E rq cl T v3 = iprop(True) := by
+  unfold lpEv; rw [if_neg (fun h' => h h'.1)]
+
+theorem lpEv_v2 (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) :
+    lpEv (GF := GF) E rq cl T false = iprop(True) := by
+  unfold lpEv; rw [if_neg (fun h' => Bool.false_ne_true h'.2)]
 
 omit package_sem in
 open Iris.ProofMode in

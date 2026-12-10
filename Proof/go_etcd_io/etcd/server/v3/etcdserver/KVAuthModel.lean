@@ -1347,6 +1347,18 @@ theorem kvInv_spend (γ : ServerRaftNames) (γk : KVNames) (Pc : List EntryModel
   imodintro
   iframe Hrow He
 
+/-- (S5c of the promise ghost, ledger 2026-12-10 pg19) **The spend as a capability** (`claimSpend`): `kvInv_spend` at
+`⊤`, boxed, for a claim `c` of member `mid` among a committed prefix's claims, in a revocable deployment. What the
+producer of the server's claim evidence (`srvLPEv`) carries to `leasePromote`, which cannot name `kvInv`. -/
+theorem kvInv_claimSpend (γ : ServerRaftNames) (γk : KVNames) (Pc : List EntryModel) (c : Nat) (mid j : w64)
+    (hlm : γk.lm = .revocable) (hx : (c, mid, j) ∈ claimsOf γk Pc) :
+    ⊢ kvInv (GF := GF) γ γk -∗ monoListLbOwn γk.rlog Pc -∗ claimSpend γk mid c := by
+  iintro #Hinv #Hlb
+  iunfold claimSpend
+  imodintro
+  iintro %γa %γl %f %hf Hrow
+  iapply (kvInv_spend γ γk Pc c mid j γa γl f ⊤ (fun _ _ => CoPset.mem_full) hlm hx hf) $$ Hinv Hlb Hrow
+
 /-- (S6, the pins' `Wp`) **A committed prefix's grant ids are distinct**, at the KV invariant (`↑kvN ⊆ E`;
 `kvGrantDepM_nodup` inside `kvMainN`, `kv_grantIds_nodup`'s at `kvInv` and a lower bound of the raft log). -/
 theorem kvInv_grantIds_nodup (γ : ServerRaftNames) (γk : KVNames) (P : List EntryModel) (E : CoPset)

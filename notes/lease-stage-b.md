@@ -2880,3 +2880,33 @@ Left (in order, `notes/lease-promise-ghost-s6.md` §5):
   carried by `ApplyLeasePrimary` from `c` to `c + 1`; and the ended arm (`epochEnded γl 0` from `NewLessor`).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`. The `sorry` at
   `lessor__Promote.lean:895` is OFF in the tree.
+
+## pg19 (2026-12-10, promise ghost session 19: S5c step 5c, the carrier and the server's evidence; WIP, red at the producer)
+
+- **Ledger** "2026-12-10 pg19 (5c)" (approved texts, coordinator-E #84 7593847685; R-c accepted, `E.LPEv` not pinned in
+  `isServerReadM`).
+- **Made, on the WIP branch `lease-promise-ghost-5c-wip/2026-12-10`** (texts of `notes/lease-promise-ghost-s5c.md`):
+  - apply package: `AEnv.LPEv` (default `True`), `apply.lpEv` with `lpEv_nonPrimary`/`lpEv_v2`, L4
+    `leasesLive_liveList_lt` (`Chain.lean`); `lpOk`'s `ApplyLeasePrimary` pre gains `E.LPEv member (cl + 1) T ∗
+    ⌜E.lg = true → L = T⌝` (`InvUber.lean`); `dispatch.spec`, `uberApplier.Apply.spec`, `Apply.specRec` gain
+    `apply.lpEv E rq cl T v3`; `dispatch`'s `LeasePrimary` arm lends the live list at `T` (L4) and hands the evidence on.
+  - server: `claimSpend` (`LeaseTimeInv.lean`), `srvLPEv`, `srvLPEv_to` (`LeaseTimeGhost.lean`), L2 `kvInv_claimSpend`
+    (`KVAuthModel.lean`), `srvLpFix` a triple with `srvLpFix.lpev` (`InvApplier.lean`, which now imports
+    `LeaseTimeGhost`), the 40 literal environments' `LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none))`,
+    `EtcdServer.ApplyLeasePrimary.spec`'s pre gains `srvLPEv γk E.lg member (c + 1) L` (carried unused in its proof
+    until 6d), `srv_lpOk` moves the evidence to the lent list (`srvLPEv_to`).
+  - `applyEntryNormal`: the replay and the grant, compaction and cluster arms give `lpEv` as `True`.
+- **Built on the VM (green):** `InvApplier`, `KVAuthModel`, `apply.uberApplier__dispatch`, `apply.uberApplier__Apply`,
+  `apply.ApplyRec`, `EtcdServer__NewUberApplier`, `EtcdServer__ApplyLeasePrimary` (9429 jobs). Also built: `NewServer`, `LrLend`, `SnapApplyIsServer`, `SnapApplyOpts`, `SnapApplyPost` (the literal environments and `srvLpFix`'s users); `applyEntryNormal` fails only at the `fail` below; `NewServerR` was not reached.
+- **Not green: the producer.** `applyEntryNormal`'s lease-primary arm has `fail "pg19 (S5c step 3, WIP): the producer
+  needs L1 ..."` where it must build `srvLPEv` (design §2.4): L1 `kv_claimPfx_on` (the claim prefix `Pc` of the
+  requested log from `srvRLogLb γ (A ++ [m])` across `srvEqv`, with `kvClaim_eqv`), L3 (a lease-primary entry keeps the
+  table) not written. The design's "each step builds green with the default `True`" does not hold for step 2 alone:
+  `Apply.specRec`'s new pre asks `E.LPEv` of the producer for the server's `E`, which only `srvLpFix` names, so steps
+  2 and 3 go green together, once L1 is proved.
+- **Left (5c):** L1, L3, the producer (§2.4 items 1-5); then §3.2 (`leasePromote.spec`: `srvLPEv` and the spender row,
+  the spend in its proof) and §3.3 (`srvLessorEpoch`'s guarded primary arm and spender row), which need the
+  `ApplyLeasePrimary` proof to use the evidence. Then the cone build (`etc/importers.py --git HEAD --leaves`, with the
+  temporary `sorry` at `lessor__Promote:895`), fast-forward and delete the WIP branch.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry` (the `fail` above is
+  on the WIP branch only). The `sorry` at `lessor__Promote.lean:895` is OFF in the tree.

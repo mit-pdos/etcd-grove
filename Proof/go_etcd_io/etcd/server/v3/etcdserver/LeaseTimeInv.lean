@@ -341,6 +341,17 @@ at `f` (the latest claim it spent or passed). -/
 def spRow (γk : KVNames) (mid : w64) (γa : GName) (f : Nat) : IProp GF :=
   iprop(mid ↪[γk.lt.sp]□ (some γa : Option GName) ∗ monoNatAuthOwn γa 1 f)
 
+/-- (S5c of the promise ghost, ledger 2026-12-10 pg19) **The spend of the claim `c` of member `mid`**: `mid`'s
+spender row below `c` becomes the row at `c` and `c`'s promote record, owned by any lessor name `γl` (what
+`kvInv_spend` gives at a committed prefix holding the claim). Persistent. -/
+def claimSpend (γk : KVNames) (mid : w64) (c : Nat) : IProp GF :=
+  iprop(□ ∀ (γa γl : GName) (f : Nat), ⌜f < c⌝ -∗ spRow γk mid γa f ={⊤}=∗
+    spRow γk mid γa c ∗ c ↪[γk.lt.eo]□ (some γl : Option GName))
+
+instance claimSpend_persistent (γk : KVNames) (mid : w64) (c : Nat) :
+    Persistent (claimSpend (GF := GF) γk mid c) := by
+  unfold claimSpend; infer_instance
+
 /-- (S6) **The spender's registration** at the epoch owners' invariant (`notes/lease-promise-ghost-s6.md` §1.3): in a
 revocable deployment, member `mid`'s right (`none` at `sp`) becomes a spender row at floor `0`, at a fresh floor name
 `γa` (the entry updated to `some γa` and persisted); the invariant keeps its claims. -/

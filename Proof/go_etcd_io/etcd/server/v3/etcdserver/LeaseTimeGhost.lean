@@ -466,6 +466,38 @@ instance srvWp_persistent (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
     Persistent (srvWp (GF := GF) γk γl id ε) := by
   unfold srvWp; infer_instance
 
+/-- (S5c of the promise ghost, ledger 2026-12-10 pg19) **The server's evidence for the lease-primary claim `c` of
+member `mid`, applied at the lessor's live set `T`** (`E.LPEv`, `srvLpFix`): in a revocable deployment, the cluster
+grants leases (`lg`), the claim's spend (`claimSpend`), and a committed prefix `Pc` (a lower bound of the requested
+log) that ends with the claim's entry, whose grant ids are distinct and at whose lease table every id of `T` is
+live: what `srvWp` of each live id needs beside the `eo` record the spend makes. `True` otherwise. Persistent. -/
+def srvLPEv (γk : KVNames) (lg : Bool) (mid c : w64) (T : List w64) : IProp GF :=
+  if γk.lm = .revocable then
+    iprop(⌜lg = true⌝ ∗ claimSpend γk mid (uint.nat c) ∗ ∃ Pc : List EntryModel, monoListLbOwn γk.rlog Pc ∗
+      ⌜lastIsClaim γk Pc (uint.nat c) ∧ (logRevGrantIds γk.lm Pc).Nodup ∧ ∀ id ∈ T, id ∈ (kvLeases γk Pc).ids⌝)
+  else iprop(True)
+
+instance srvLPEv_persistent (γk : KVNames) (lg : Bool) (mid c : w64) (T : List w64) :
+    Persistent (srvLPEv (GF := GF) γk lg mid c T) := by
+  unfold srvLPEv; split <;> infer_instance
+
+open Iris.ProofMode in
+/-- The evidence moves to the lent share's list (`srv_lpOk`). -/
+theorem srvLPEv_to (γk : KVNames) (lg : Bool) (mid c : w64) (T L : List w64) :
+    srvLPEv (GF := GF) γk lg mid c T ∗ ⌜lg = true → L = T⌝ ⊢ srvLPEv γk lg mid c L := by
+  unfold srvLPEv
+  split
+  · iintro ⟨⟨%Hlg, #Hsp, %Pc, #HPc, %HP⟩, %HLT⟩
+    have hL : L = T := HLT Hlg
+    subst hL
+    iframe Hsp
+    isplitr
+    · ipureintro; exact Hlg
+    iexists Pc
+    iframe HPc
+    ipureintro; exact HP
+  · iintro -; itrivial
+
 /-- **`id` was granted after the epoch `ε` began** (`Wg`, §1.3): not live at the prefix ending with `ε`'s claim,
 live at a later prefix of the same claim, with its grant stamp; (#90 s23) with `ε`'s owner and the prefix's grant ids
 distinct, as `srvWp`. -/
