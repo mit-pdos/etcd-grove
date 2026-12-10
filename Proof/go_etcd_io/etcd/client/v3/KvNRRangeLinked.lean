@@ -324,13 +324,13 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
 /-- `v3rpc.quotaKV_promotedHandlerOkMd`'s, at `grpcHandlerNRMd`. -/
 theorem quotaKV_promotedHandlerNRMd {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep)
     (q s : Loc) (kv : GoInterfaceOk) (S : IProp GF) (mn : GoString)
-    (hm : MethodUnfold (go.GoType.PointerType v3rpc.quotaKVServer.ty) mn (LamV "$r"
+    (hm : MethodUnfold (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) mn (LamV "$r"
       (App (Val (GoInstruction (MethodResolve etcdserverpb.KVServer.ty mn)))
         (App (Val (GoInstruction (GoLoad etcdserverpb.KVServer.ty)))
-          (App (Val (GoInstruction (StructFieldRef v3rpc.quotaKVServer.ty go!"KVServer")))
+          (App (Val (GoInstruction (StructFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty go!"KVServer")))
             (Var "$r")))))) :
     v3rpc.quotaKVServerAt (GF := GF) q kv s ∗ grpcHandlerNRMd #(methods kv.ty mn kv.v) S Spec ⊢
-      grpcHandlerNRMd (q @!! go.GoType.PointerType v3rpc.quotaKVServer.ty @!! mn) S Spec := by
+      grpcHandlerNRMd (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! mn) S Spec := by
   iintro ⟨#Hq, #Hh⟩
   iunfold v3rpc.quotaKVServerAt at Hq
   icases Hq with ⟨%Hqn, #Hkv, -⟩
