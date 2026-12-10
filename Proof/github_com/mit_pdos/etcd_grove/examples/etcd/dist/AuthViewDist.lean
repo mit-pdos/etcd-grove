@@ -281,6 +281,40 @@ instance userTokAt_persistent (cl : Loc) (eps : List GoString) (Γ : DistView)
     (cfg : go_etcd_io.etcd.client.v3.Config) : Persistent (userTokAt (GF := GF) cl eps Γ cfg) := by
   unfold userTokAt; infer_instance
 
+open Iris.ProofMode in
+/-- **`attemptTokOk` is monotone in its token predicate** (C1, 2026-12-10: the anonymous client's `False` to any
+binding). Here, not in `client/v3/InvClientAuth.lean`, to keep the rebuild of C1's entry to the dist tree. -/
+theorem attemptTokOk_mono (conn : Loc) (P Q : GoString → IProp GF) (h : ∀ t, P t ⊢ Q t) :
+    attemptTokOk conn P ⊢ attemptTokOk conn Q := by
+  unfold attemptTokOk
+  iintro #H
+  iintro !> %m %md #Hmd
+  imod H $$ %m %md Hmd with Hc
+  imodintro
+  inext
+  icases Hc with (⟨%t, %ht, #Hp⟩ | %ht)
+  · ileft
+    iexists t
+    isplitl []
+    · ipureintro; exact ht
+    imodintro
+    iapply h
+    iexact Hp
+  · iright
+    ipureintro; exact ht
+
+open Iris.ProofMode in
+/-- **`clientTokAt` is monotone in its token predicate** (C1, 2026-12-10). -/
+theorem clientTokAt_mono (cl : Loc) (eps : List GoString) (P Q : GoString → IProp GF)
+    (h : ∀ t, P t ⊢ Q t) :
+    clientTokAt cl eps P ⊢ clientTokAt cl eps Q := by
+  unfold clientTokAt
+  iintro ⟨%api, %conn, #Hk, #Ho, #Ha, #Hau, #Hw, #Hl⟩
+  iexists api, conn
+  iframe Hk Ho Hau Hw Hl
+  iapply (attemptTokOk_mono conn P Q h)
+  iexact Ha
+
 /-- **What every auth-on KV contract takes of the client**: `kvClientAt`'s (its `KV` the `*kv` `api`),
 and its configuration `cfg`, read-only (whose user name is the principal), with no preset token, its tokens the
 log's for the principal (`userTokAt`, C1). -/

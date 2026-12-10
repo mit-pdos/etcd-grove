@@ -707,38 +707,6 @@ theorem attemptTokOk_of_watcher (cl : Loc) (eps : List GoString) (P : GoString �
   subst Heq
   iexact Hk
 
-/-- **`attemptTokOk` is monotone in its token predicate** (C1, 2026-12-10: the anonymous client's `False` to any
-binding). -/
-theorem attemptTokOk_mono (conn : Loc) (P Q : GoString → IProp GF) (h : ∀ t, P t ⊢ Q t) :
-    attemptTokOk conn P ⊢ attemptTokOk conn Q := by
-  unfold attemptTokOk
-  iintro #H
-  iintro !> %m %md #Hmd
-  imod H $$ %m %md Hmd with Hc
-  imodintro
-  inext
-  icases Hc with (⟨%t, %ht, #Hp⟩ | %ht)
-  · ileft
-    iexists t
-    isplitl []
-    · ipureintro; exact ht
-    imodintro
-    iapply h
-    iexact Hp
-  · iright
-    ipureintro; exact ht
-
-/-- **`clientTokAt` is monotone in its token predicate** (C1, 2026-12-10). -/
-theorem clientTokAt_mono (cl : Loc) (eps : List GoString) (P Q : GoString → IProp GF)
-    (h : ∀ t, P t ⊢ Q t) :
-    clientTokAt cl eps P ⊢ clientTokAt cl eps Q := by
-  unfold clientTokAt
-  iintro ⟨%api, %conn, #Hk, #Ho, #Ha, #Hau, #Hw, #Hl⟩
-  iexists api, conn
-  iframe Hk Ho Hau Hw Hl
-  iapply (attemptTokOk_mono conn P Q h)
-  iexact Ha
-
 end defs
 
 end EtcdGrove
