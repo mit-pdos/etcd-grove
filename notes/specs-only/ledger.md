@@ -34686,3 +34686,35 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   with `memberClOk`'s `kvLtOk`). Meaning: the `NewServer` specs ask more of their caller (a stronger premise); no
   axiom's or `Link` hypothesis's text changes, no `TopLevelRobustness` statement names them.
 - **Decision:** coordinator-E, ruling (a) (#84 7585599665).
+
+## 2026-12-10 pg5 (S4 of the promise ghost, clock-free): `kvInv` carries the lease timing's invariants
+
+- **Spec:** `kvInv` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/KVAuthModel.lean`), named by the `NewServer` specs
+  (`Spec/.../etcdserver/NewServer.lean`, `NewServerR.lean`, `NewServerCrash.lean`, dist's `NewServerDist.lean`), by
+  `Serve_dist.specCanon`, dist's `RunAuth`/`RunAuthLease`, the compaction checks' specs, and through `isServerReqM`/
+  `srvReqFieldsAtM` by every request spec. The brief and the plan (`tmp/s23-plan.md` §1) say `kvInvOff`; the KV
+  invariant the starts allocate and the request path reads is `kvInv` since the no-mode merge (N3 m5a, 2026-12-06;
+  `isServerReqM_kvInv`), `kvInvOff` is the auth-off form nothing allocates at the live start chain (`KVChainOff`), so
+  the conjunct goes into `kvInv`; `kvInvOff` is unchanged. SpecPlan: no counterpart.
+- **Defect:** the promise ghost's invariants (the promises' `promiseInvK`, the promotion records' `promoInvK`) had no
+  owner: nothing allocated `γk.lp`, `γk.lt.pr`, `γk.lt.rg`, and no lease path could open them.
+- **Evidence:** the plan's S4 (`tmp/s23-plan.md` §1, §5); coordinator-E's ruling on q176 (#84 7586648442): the clock
+  mirror (`clockTieInv`) stays beside the KV invariant, not inside (it needs the clock extension's instances).
+- **Change (before → after):** `kvInv γ γk := inv kvMainN (…) ∗ kvDepInv γk` → `… ∗ kvDepInv γk ∗ leaseTimeInvK γk`,
+  `leaseTimeInvK γk := inv promiseN (promiseInvK γk) ∗ inv promoN (promoInvK γk)` (new defs module
+  `LeaseTimeInv.lean`, below `KVAuthModel`, with the definitions moved down from `LeaseTimeGhost.lean`, names and
+  statements unchanged). `kvInvOn_alloc_boot` takes `leaseTimeInvK γk` (a new premise, after the deposits' variable);
+  its three callers (`srvClusterBoot_allocGW`, `srvClusterBootOn_allocG` and its sibling in `NewServerAllocOn.lean`)
+  allocate `lp`, `lt.pr` (empty maps) and `lt.rg` (empty list) fresh and the invariants by `leaseTimeInvK_alloc`. So
+  the allocations' post `γk.lt = lt` becomes `γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt` (the names are fresh; `lt` gives the
+  constants), as do `clusterAllocNC`'s and `clusterStartDCK`'s; `etcdstart.kvLtOk_of_eq` takes that pair.
+  `kvInvOn_congr` takes `γk.lt = γk'.lt` (as `kvCongr` already does). Not in S4: the epoch owners' authority
+  (`γk.lt.eo`: S6, in the KV invariant's body beside the claim arm that mints `c ↦ none`; a separate invariant would let
+  any thread mint the promote token) and the grant stamps' (`γk.lt.gs`, S8); both names stay `0` until then. Meaning:
+  `kvInv` is stronger, so every spec taking it asks more of its caller and every spec giving it (the allocations)
+  gives more; no `TopLevelRobustness` statement, `Link` hypothesis or axiom's text changes. Axioms whose meaning moves
+  (premises naming `kvInv` through `isServerReqM`/the member forms, `memberUpL`: weaker): `Serve_dist.wp_proof`,
+  `etcd_noRefusal`, `etcd_noOtherRefusal`; `Watch_dist.wp_proof` if `etcdAddrAt`'s server facts reach `kvInv` (not
+  checked by hand: `etc/tcb-report.py --check` lists the fingerprints).
+- **Built (pg6):** `kvInv`'s section is at `GooseGlobalGS` (no `HeapGS`), and `promiseOkK` names `lease.renewTok`, which was declared at `HeapGS` (`InvLessor.lean`'s `defs` section; it needs no `[lease.Assumptions]`). So `lessorPinT`, `epochHalf`/`epochHalfO`, `epochLb`, `epochEnded`, `xhistLb`, `xhistAuth`, `sealed` and `renewTok` (with their instances) moved to a `defsHF` section of their own, as `lessorPinR` already was: the same names and bodies, over `[GooseGlobalGS]` instead of `[HeapGS]`, which every `HeapGS` caller supplies by `HeapGS.goose_globalGS`; `LeaseTimeInv.lean`'s definitions are at `GooseGlobalGS` too. Also fixed: `KVPropOff`'s two `⟨#Hinv, #Hdi⟩` destructurings of `kvInv`, `kvInvOn_alloc` (unused) takes `leaseTimeInvK γk`, `kvInvOn_congr` unfolds the lease timing's definitions first.
+- **Decision:** the brief (pg5, step 2), coordinator-E #84 7586648442; coordinator-E (the pg6 brief) confirmed `kvInv`, not `kvInvOff`, as the KV invariant that carries the clock-free part, with `clockTieInv γk` a separate persistent fact beside it, allocated at the lease-mode dist start and taken only by the clock-reading lease paths.

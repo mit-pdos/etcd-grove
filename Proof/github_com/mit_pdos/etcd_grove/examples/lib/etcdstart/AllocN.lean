@@ -274,7 +274,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     (lt : LeaseTimeNames := {}) :
     ⊢ |={⊤}=> ∃ (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName)
         (idx : w64 → srvApi.KVSNames) (cok rev reg : w64 → GName),
-      ⌜γk.clk = clk⌝ ∗ ⌜γk.lt = lt⌝ ∗
+      ⌜γk.clk = clk⌝ ∗ ⌜γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt⌝ ∗
       ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
         γ.boot = LogEntry.toEntries boot 0 ∧
         γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧

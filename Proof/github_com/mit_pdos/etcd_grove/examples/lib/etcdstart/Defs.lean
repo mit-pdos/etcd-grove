@@ -183,12 +183,13 @@ theorem memberLtOk_congr {ρ : ReqNames} {lt lt' : LeaseTimeNames} (hD : lt.D = 
 theorem memberLtOk_self (ρ : ReqNames) : memberLtOk ρ ρ.rd.kv.lt := ⟨rfl, rfl⟩
 
 /-- **The cluster's lease timing constants are `lt`'s** (#90 pg3): the cluster's KV names `γk` at `lt`'s `D`
-and `mt`, what a producer of the boot forms takes (from the allocation's `γk.lt = lt`, `kvLtOk_of_eq`). -/
+and `mt`, what a producer of the boot forms takes (from the allocation's post, `kvLtOk_of_eq`; #90 S4: the allocation's names are fresh, its constants `lt`'s). -/
 def kvLtOk (γk : KVNames) (lt : LeaseTimeNames) : Prop :=
   γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt
 
-theorem kvLtOk_of_eq {γk : KVNames} {lt : LeaseTimeNames} (h : γk.lt = lt) : kvLtOk γk lt :=
-  ⟨by rw [h], by rw [h]⟩
+theorem kvLtOk_of_eq {γk : KVNames} {lt : LeaseTimeNames} (h : γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt) :
+    kvLtOk γk lt :=
+  h
 
 /-- A member's names `kvCongr` to the cluster's `γk` are at the cluster's constants. -/
 theorem memberLtOk_of_kvCongr {ρ : ReqNames} {γk : KVNames} {lt : LeaseTimeNames} (h : kvCongr ρ.rd.kv γk)

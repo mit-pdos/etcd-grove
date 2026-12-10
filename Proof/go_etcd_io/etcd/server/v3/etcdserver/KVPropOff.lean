@@ -425,7 +425,7 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
   iauintro
   unfold atomic_acc
   iunfold kvInv at Hinv
-  icases Hinv with ⟨#Hinv, #Hdi⟩
+  icases Hinv with ⟨#Hinv, #Hdi, -⟩
   have HkvM' := kvMainN_sub_of kvN_raftN
   iinv Hinv with >Hi Hclose
   all_goals try exact HkvM'
@@ -550,7 +550,7 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
   iauintro
   unfold atomic_acc
   iunfold kvInv at Hinv
-  icases Hinv with ⟨#Hinv, #Hdi⟩
+  icases Hinv with ⟨#Hinv, #Hdi, -⟩
   have HkvM' := kvMainN_sub_of kvN_raftN
   iinv Hinv with >Hi Hclose
   all_goals try exact HkvM'

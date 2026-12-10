@@ -877,6 +877,18 @@ The ghost names `lrnTime γr` (`LessorTimeNames`), pinned with the lessor's othe
 - `es`, the **epochs' starts** (`ε` to the first reading's real time, monotonic value and `D`);
 - `wv`, the **saved predicates** `W`, `Wp`, `Wg` the lessor's creator fixed (`NewLessor`), at the lessor's name. -/
 
+end defs
+
+/-! The time names' pins, the histories' bounds, the seals and the refresh tokens need only the global ghost state
+(#90 pg6: the KV invariant, at `GooseGlobalGS`, holds the promises' invariant, which names `renewTok`). -/
+section defsHF
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [Gg : GooseGlobalGS hlc GF] [GoLocalContext]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
 /-- The time names `γt` are the lessor `γl`'s (persistent). -/
 def lessorPinT (γl : GName) (γt : LessorTimeNames) : IProp GF :=
   iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ ⌜lrnTime γr = γt⌝)
@@ -940,6 +952,15 @@ def renewTok (γl : GName) (id : w64) (ε n : Nat) (x : XEntry) : IProp GF :=
 instance renewTok_persistent (γl : GName) (id : w64) (ε n : Nat) (x : XEntry) :
     Persistent (renewTok (GF := GF) γl id ε n x) := by
   unfold renewTok; infer_instance
+
+end defsHF
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 /-- The argument of the lessor's saved predicates: which one (`0` `W`, `1` `Wp`, `2` `Wg`), the lessor's
 name, the ids (`Wp`'s and `Wg`'s the singleton of theirs), the epoch. -/

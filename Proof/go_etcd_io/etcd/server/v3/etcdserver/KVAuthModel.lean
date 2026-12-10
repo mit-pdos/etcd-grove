@@ -53,6 +53,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthClass
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.DispatchKVL
 public import Proof.go_etcd_io.etcd.server.v3.auth.Steps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVAuthModelDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeInv
 
 @[expose] public section
 
@@ -849,7 +850,8 @@ design's server core, ported from `lease-kvswitch`, 2026-12-08: until then, besi
 cluster whose server may revoke without a client, `lg ∧ au = false`.) Beside it the leases' deposits' invariant
 (`kvDepInv`, at `kvDepN`), and in the log slot the deposits' half (`kvGrantDepM`) at the live revocable lease ids in a
 deployment that never enables auth (`γk.au = false`; with auth on no proposal deposits, `reqPropOkOn`, and no expiry
-revocation is proposed, so the slot holds no half). -/
+revocation is proposed, so the slot holds no half). (#90, the promise ghost's S4, 2026-12-10) And, last, the lease
+timing's invariants (`leaseTimeInvK`: the promises' and the promotion records'; clock-free, the clock mirror beside). -/
 def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
   iprop(inv kvMainN iprop(∃ L : List EntryModel,
     srvRLog γ L ∗ ghostVar γk.st (1 : Qp).half (kvStateOf (kvModel γk L) (kvLeases γk L)) ∗
@@ -859,7 +861,7 @@ def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
       (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ kvLogSmall γk L ∧ cmpLogOk γk L ∧
       (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
     kvWork γ.raft γk L ∗ kvGrantDepM γk L) ∗
-  kvDepInv γk)
+  kvDepInv γk ∗ leaseTimeInvK γk)
 
 instance kvInvOn_persistent (γ : ServerRaftNames) (γk : KVNames) :
     Persistent (kvInv (GF := GF) γ γk) := by
@@ -940,12 +942,12 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (wl : Option KVWl) (hwl : kvWlOk wl γk.log0 [] ∧ (γk.au = true → wl = none)) :
     ⊢ srvRLog (GF := GF) γ [] -∗ ghostVar γk.st (1 : Qp).half (kvStateOf γk.log0 []) -∗
       monoListAuthOwn γk.hist (1 : Qp).half [srvAuthSt0] -∗ kvWlIs γk wl -∗
-      kvDepInv γk -∗ ghostVar γk.dep (1 : Qp).half ([] : List w64) ={E}=∗ kvInv γ γk := by
-  iintro HL Hσ Hh #Hpin #Hsh Hd
+      kvDepInv γk -∗ leaseTimeInvK γk -∗ ghostVar γk.dep (1 : Qp).half ([] : List w64) ={E}=∗ kvInv γ γk := by
+  iintro HL Hσ Hh #Hpin #Hsh #Hlti Hd
   iunfold kvInv
   isplitl [HL Hσ Hh Hd]
   rotate_left
-  · imodintro; iexact Hsh
+  · imodintro; iframe Hsh Hlti
   iapply inv_alloc
   inext
   iexists []

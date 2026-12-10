@@ -640,11 +640,13 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
     ⊢ srvRLog (GF := GF) γs (bootEntries γs.raft.boot) -∗
       ghostVar γk.st 1 (kvStateOf (kvModel γk (bootEntries γs.raft.boot))) -∗
       monoListAuthOwn γk.hist 1 [srvAuthSt0] -∗ kvWlIs γk wl -∗
-      ghostVar γk.dep 1 ([] : List w64) ={E}=∗
+      ghostVar γk.dep 1 ([] : List w64) -∗
+      -- (#90, the promise ghost's S4) the lease timing's invariants, allocated by the caller (`leaseTimeInvK_alloc`)
+      leaseTimeInvK γk ={E}=∗
       kvInv γs γk ∗ etcdKV γk (kvStateOf (kvModel γk (bootEntries γs.raft.boot))) ∗
         authHistView γk [srvAuthSt0] := by
   generalize hbl : γs.raft.boot = bootLog at hboot hcc hsm ⊢
-  iintro HL Hv Hh #Hpin Hdep
+  iintro HL Hv Hh #Hpin Hdep #Hlti
   icases onGhostVarHalves γk.st _ $$ Hv with ⟨Hv1, Hv2⟩
   -- the other half: the clients' (#90, ported from `lease-kvswitch`: in every lease mode and auth setting;
   -- until then the share invariant's in a granting cluster with auth off)
@@ -769,7 +771,7 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
         unfold depIds kvModelSt; rw [kvLeasesOn_conf γk _ hconf]; split <;> rfl
       rw [hd0]; iexact Hd1
   imodintro
-  iframe Hinv Hsh Hhv Hv2
+  iframe Hinv Hsh Hlti Hhv Hv2
 
 end lemmasHF
 
