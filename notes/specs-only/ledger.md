@@ -29754,6 +29754,25 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision:** coordinator: A2 + KBpre (2026-12-09); P1 approved on the Go condition above (met), S1 and S2 approved
   (S2: each open arm's docstring says the pair is the one at the open). theorem-loc before and after: 660 / 28,860 /
   27,331.
+### 2026-12-09 #92 H7-D10e: D10 R1, the recovery's rename at the payload's current data (`dataKBRen` form B, open `hTie`)
+- **Spec/def:** `dataKBRen` (form B: `kbRenB cl.KBc cl.idx Ds`, was `□ (KBc D D ==∗ KBc D Ds)`), `dataQrJ` (abstract
+  state `dataRenPend { d with db := some Dn } Ds`, `∃ Dn`), `dataRen_step`/`dataRecLaw`/`dataRestartModes_of` (no
+  `hidx : idx D ≤ idx Ds`), `dataRen_done` (+`Dq`) (`robust/DataRestartOpen.lean`); `dataKBRev`, `bootRestartS.recover`'s
+  pre (`dataKBRen cl Ds`), `dataRevTake` (`dist/crash/robust/BootRestartComp.lean`). All ours (H7-dataB, D13); no
+  proving-2 law text moves.
+- **Defect:** with D10 the stale open's payload steps (`kbStepI`), so at the rename it is at some `(Dl', Dn')` only
+  floor-tied to the open's `D`; the fixed move at `D` and the `ren` arm's `d.db = some D` no longer meet the file's
+  current data `Dn'`.
+- **Change (R1):** the rename resyncs the payload to `(Dn', Dn')` (`kbSyncI`, `cmtInvKc_sync`), moves it by form B at
+  `idx Dn' ≤ idx Ds`, and puts the `ren` arm at `db := some Dn'`. Witness: `srvKB_kbRenB` (`DataClWitness.lean`, from the
+  image certificate of `Ds`, through `srvKB_step`). `idx Dn' ≤ idx Ds` is an **open proof obligation**, one `sorry`
+  (`hTie` in `dataRen_step`), not a premise or law: Go compares the index of the backend it reads
+  (`storage/backend.go:116-118`), which no spec in reach exports (`specRestartAtM` compares at the pre's `D`). To be
+  discharged by T (the recovery spec's tie) or B1 (the closed data recorded): `recovery-spec-sketch.md` (H7 logs).
+- **Evidence:** no exported root reaches `dataRen_step` (`importers.py --uses`: only `dataRecLaw` →
+  `dataRestartModes_of`, `dataRevTake`, `bootRestartS.recover_holds`, `bootRestartS_holds`, none used by a `Link`/`Results`).
+- **Decision:** the coordinator, via the H7 lead, 2026-12-09: land with the one commented `hTie` provided no
+  sorry-free root regresses (checked before writing it; `tcb-report --roots` after the round).
 ### 2026-12-09 #92 H7-restcrash: `newServerF.law`, `NewServer`'s first-start arm at the component custody
 - **Spec:** `I_comp_laws` / `I_comp_newServer` / `I_comp_newServer_fresh` (CompLaws.lean); new law `newServerF.law`
   (RestartComp.lean, beside `newServerR.law`).

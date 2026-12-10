@@ -1295,8 +1295,8 @@ Statements: `/shared/tmp/ps2/m4/bt/data.md`, which has a "D8/D9 round" section.
   agreed view `(.ropen γo, J, i0)`.
 - `dataKBStep.law`: **a theorem** since D10, `dataKBStep_holds` (see "D10" below). Was refutable (H7-dataB F1, ledger
   "`dataKBStep.law` is refutable"), which left `bootRestartS_holds` vacuous; D10 makes `dataOpenIn`'s KB part
-  producible from the client's laws. `bootRestartS_holds` stays unwired until D10's `dataRen_step` item is settled
-  (below, "D10": BLOCKED on R1).
+  producible from the client's laws. `bootRestartS_holds` stays unwired until D10's `dataRen_step` item (the open `hTie`) is settled
+  (below, "D10": OPEN, R1/B1).
 
 ## M4 Bt-ASM (branch `robust-m4-bt-asm/2026-12-09`): `compK`'s `Bt` over the stores, `BootRestartComp.lean`
 
@@ -1606,9 +1606,16 @@ consumed by nobody: `compCrash_*`'s `hdc` unread).
   unshot), proved: `srvKBF_KBpre` (`dist/crash/robust/DataClWitness.lean`).
 - **Retired**: the torn open's mode (`dataTornMd`, `dataKBT`, `ICT`/`OutT`, `DataG.γtic/γtout`), `btfTornIc.law` and
   ruling (b); the torn OPEN item above is dissolved.
-- **BLOCKED (R1, 2026-12-09): `dataRen_step` (`ropen → ren j`).** It took the stale open's payload at the open's pair
-  `(D, D)` by agreeing `γdb` halves with the body; once the payload steps, the pair at the rename is only floor-tied to
-  `D`, and the client's move `dataKBRen cl D Ds` (fixed at the open's `D`) and the `ren` arm's `d.db = some Dn` (at the
-  file's current data) do not meet. R1 (approved by the coordinator, pending the recovery-path spec change for the
-  comparison at the current data, `storage/backend.go:116-118`): `dataKBRen` quantified over its source, the `ren` arm
-  at the current data. Until then `bootRestartS_holds` stays unwired.
+- **OPEN (R1/B1, 2026-12-09): `dataRen_step`'s `hTie` (`ropen → ren j`), the one `sorry` of D10.** The rename takes
+  the stale open's payload at whatever pair `(Dl', Dn')` its commits left (tie: the open's floor `x` below both, `Dn'`
+  live), resyncs it to `(Dn', Dn')` (the commit invariant's `kbSyncI`, `cmtInvKc_sync`), moves it to `(Dn', Ds)` by the
+  client's `dataKBRen cl Ds`, now form B (`kbRenB`: from any pair whose committed data's index is at most `Ds`'s;
+  witness at the member's payload `srvKB_kbRenB`, `dist/crash/robust/DataClWitness.lean`), and sets the abstract state
+  to `dataRenPend { d with db := some Dn' } Ds` (`dataQrJ` hides `Dn'`; `dataRecD` forgets it). The open obligation is
+  `have hTie : cl.idx Dn' ≤ cl.idx Ds := sorry` (the current data's tie to the image): `RecoverSnapshotBackend`
+  compares the index it reads from the current backend (`storage/backend.go:116-118`), and no spec in reach exports
+  that comparison. Discharged by T (the recovery spec's tie) or B1 (the closed data recorded), `recovery-spec-sketch.md`;
+  `hidx : idx D ≤ idx Ds` at the open's data is gone from `dataRen_step`/`dataRecLaw`/`dataRestartModes_of` (the pre of
+  `bootRestartS.recover` still states it, unused). Reached only by `dataRecLaw` → `dataRestartModes_of`, BootRestartComp's
+  `dataRevTake`, `bootRestartS.recover_holds`, `bootRestartS_holds`; no exported root (checked 2026-12-09). Until it is
+  discharged `bootRestartS_holds` stays unwired (non-vacuous since D10, not closed).
