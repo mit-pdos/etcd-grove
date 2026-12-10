@@ -126,6 +126,29 @@ private theorem rep_cast (P : IProp GF) (a b : Nat) :
   subst h
   iexact H
 
+/-- (keepfix (c) step 2, T4/T5) **The files' hard state certifies its commit at its term** (the restart contracts'
+`HrtC` premise): the records' hard state is raft's durable state's term (`StorageHoldsHF`) and its commit at most
+the durable commit, which raft committed at that term (`raftState_committedAtTerm`). -/
+private theorem srvHrtC_of_raftState (cl : Cluster) (id : w64) (S : RaftState) (σ : StorContents)
+    (h : StorageHoldsHF S σ) (E : CoPset) (hE : (↑srvClusterN : CoPset) ⊆ E) :
+    isCluster (GF := GF) cl srvClusterN ∗ raftState cl id S ⊢ |={E}=>
+      raftState cl id S ∗ (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert cl σ.hs.Commit' σ.hs.Term') := by
+  iintro ⟨#Hc, Hs⟩
+  imod raftState_committedAtTerm cl id S srvClusterN E hE $$ [Hs] with ⟨Hs, #Hcat⟩
+  · iframe Hs; iexact Hc
+  imodintro
+  iframe Hs
+  iright
+  iintro !>
+  unfold srvRtCert
+  obtain ⟨-, -, -, hT, -, -, hc, -⟩ := h
+  rw [hT]
+  iexists S.commit
+  iframe Hcat
+  ipureintro
+  unfold StorContents.commit at hc
+  word
+
 set_option linter.unusedVariables false in
 set_option maxRecDepth 100000 in
 set_option pp.maxSteps 200000 in
