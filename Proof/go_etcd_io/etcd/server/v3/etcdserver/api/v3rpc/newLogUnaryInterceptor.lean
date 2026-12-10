@@ -47,38 +47,67 @@ theorem v3rpc.newLogUnaryInterceptor.wp_proof
   iapply HΦ
   isplitr
   rotate_left
-  · -- (2026-11-24) the closure is the function's code over `s_ptr`, which holds `s` for good
-    unfold v3rpc.isLogUnaryIc
-    iexists s_ptr
-    iframe Hs
-    ipureintro; rfl
-  iintro !> %Q
-  unfold srvInterceptorOk
-  iintro !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #- #HQ Hk
-  iunfold srvInterceptorCall
-  wp_auto
-  wp_apply wp_with_defer as %defer defer
-  wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
-  icases Hk with ⟨Hk, -⟩
-  iunfold srvHandlerCall at Hk
-  wp_bind (App (App (Val #h) _) _)
-  ispecialize Hk $$ HR
-  iapply (wp_wand (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-    go_etcd_io.etcd.cache.v3.srvErrOk err ∗ srvLgReader s ∗ (srvLgReader s -∗ Ψ v)))) $$ Hk
-  iintro %v ⟨%resp, %err, %Hv, -, HR, HΨ⟩
-  subst Hv
-  wp_auto
-  wp_apply wp_Logger s lg $$ [HR] as ⟨-, HR⟩
-  · iframe; iframe #
-  wp_if_destruct
-  · exact absurd rfl Hlgnn
-  ihave #Hlib := libCtxOk_of_runCtx ci $$ Hrc
-  iunfold context.libCtxOk at Hlib
-  icases Hlib with ⟨-, -, #Hpeer, -⟩
-  wp_apply wp_log $$ []
-  · iframe #
-  iapply HΨ
-  iexact HR
+  · isplitr
+    rotate_left
+    · -- (2026-11-24) the closure is the function's code over `s_ptr`, which holds `s` for good
+      unfold v3rpc.isLogUnaryIc
+      iexists s_ptr
+      iframe Hs
+      ipureintro; rfl
+    · iintro !> %Q
+      unfold srvInterceptorNR
+      iintro !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #- #HQ Hk
+      iunfold srvInterceptorCall
+      wp_auto
+      wp_apply wp_with_defer as %defer defer
+      wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
+      icases Hk with ⟨Hk, -⟩
+      iunfold srvHandlerCall at Hk
+      wp_bind (App (App (Val #h) _) _)
+      ispecialize Hk $$ HR
+      iapply (wp_wand (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
+        go_etcd_io.etcd.cache.v3.srvErrOk err ∗ srvLgReader s ∗ (srvLgReader s -∗ Ψ v)))) $$ Hk
+      iintro %v ⟨%resp, %err, %Hv, -, HR, HΨ⟩
+      subst Hv
+      wp_auto
+      wp_apply wp_Logger s lg $$ [HR] as ⟨-, HR⟩
+      · iframe; iframe #
+      wp_if_destruct
+      · exact absurd rfl Hlgnn
+      ihave #Hlib := libCtxOk_of_runCtx ci $$ Hrc
+      iunfold context.libCtxOk at Hlib
+      icases Hlib with ⟨-, -, #Hpeer, -⟩
+      wp_apply wp_log $$ []
+      · iframe #
+      iapply HΨ
+      iexact HR
+  · iintro !> %Q
+    unfold srvInterceptorOk
+    iintro !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #- #HQ Hk
+    iunfold srvInterceptorCall
+    wp_auto
+    wp_apply wp_with_defer as %defer defer
+    wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
+    icases Hk with ⟨Hk, -⟩
+    iunfold srvHandlerCall at Hk
+    wp_bind (App (App (Val #h) _) _)
+    ispecialize Hk $$ HR
+    iapply (wp_wand (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
+      go_etcd_io.etcd.cache.v3.srvErrOk err ∗ srvLgReader s ∗ (srvLgReader s -∗ Ψ v)))) $$ Hk
+    iintro %v ⟨%resp, %err, %Hv, -, HR, HΨ⟩
+    subst Hv
+    wp_auto
+    wp_apply wp_Logger s lg $$ [HR] as ⟨-, HR⟩
+    · iframe; iframe #
+    wp_if_destruct
+    · exact absurd rfl Hlgnn
+    ihave #Hlib := libCtxOk_of_runCtx ci $$ Hrc
+    iunfold context.libCtxOk at Hlib
+    icases Hlib with ⟨-, -, #Hpeer, -⟩
+    wp_apply wp_log $$ []
+    · iframe #
+    iapply HΨ
+    iexact HR
 
 end proof
 
