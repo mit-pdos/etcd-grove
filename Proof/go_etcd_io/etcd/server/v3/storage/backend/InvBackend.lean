@@ -2012,7 +2012,7 @@ theorem recTokD_valid (γ : BNames) (dq dq' : DFrac) (b b' : Option Data) :
 theorem recTok_recTokF (γ : BNames) : recTok (GF := GF) γ ∗ recTokF γ ⊢ False := by
   unfold recTok recTokF
   iintro ⟨H1, H2⟩
-  ihave %Hv := recTokD_valid γ (DFrac.own 1) (DFrac.own (1 : Qp).half) false false $$ [$H2 $H1]
+  ihave %Hv := recTokD_valid γ (DFrac.own 1) (DFrac.own (1 : Qp).half) (none : Option Data) (none : Option Data) $$ [$H2 $H1]
   exfalso
   exact absurd Hv.1 (dfrac_own_one_op_invalid _)
 
@@ -2020,23 +2020,23 @@ theorem recTok_recTokF (γ : BNames) : recTok (GF := GF) γ ∗ recTokF γ ⊢ F
 theorem recTok_recClosed (γ : BNames) : recTok (GF := GF) γ ∗ recClosed γ ⊢ False := by
   unfold recTok recClosed recClosedAt
   iintro ⟨H1, %C, H2⟩
-  ihave %Hv := recTokD_valid γ _ _ none (some C) $$ [$H1 $H2]
+  ihave %Hv := recTokD_valid γ (DFrac.own (1 : Qp).half) DFrac.discard (none : Option Data) (some C) $$ [$H1 $H2]
   exfalso
-  exact Option.noConfusion Hv.2
+  exact absurd Hv.2 (by simp)
 
 /-- The whole token and the closed witness exclude each other. -/
 theorem recTokF_recClosed (γ : BNames) : recTokF (GF := GF) γ ∗ recClosed γ ⊢ False := by
   unfold recTokF recClosed recClosedAt
   iintro ⟨H1, %C, H2⟩
-  ihave %Hv := recTokD_valid γ _ _ none (some C) $$ [$H1 $H2]
+  ihave %Hv := recTokD_valid γ (DFrac.own 1) DFrac.discard (none : Option Data) (some C) $$ [$H1 $H2]
   exfalso
-  exact Option.noConfusion Hv.2
+  exact absurd Hv.2 (by simp)
 
 /-- (B1) Two closed witnesses agree on the data. -/
 theorem recClosedAt_agree (γ : BNames) (C C' : Data) : recClosedAt (GF := GF) γ C ∗ recClosedAt γ C' ⊢ ⌜C = C'⌝ := by
   unfold recClosedAt
   iintro H
-  ihave %Hv := recTokD_valid γ _ _ (some C) (some C') $$ H
+  ihave %Hv := recTokD_valid γ DFrac.discard DFrac.discard (some C) (some C') $$ H
   ipureintro
   exact Option.some.inj Hv.2
 
