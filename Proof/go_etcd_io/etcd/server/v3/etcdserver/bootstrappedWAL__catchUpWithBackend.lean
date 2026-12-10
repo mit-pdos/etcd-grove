@@ -13,6 +13,12 @@ public import Spec.fmt.Errorf
 public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndexCC
 public import Spec.go_etcd_io.raft.v3.raftpb.Entry__GetIndex
 public import Spec.go_etcd_io.raft.v3.raftpb.Entry__GetTerm
+public import Spec.go_etcd_io.raft.v3.raftpb.HardState__GetTerm
+public import Spec.go_etcd_io.raft.v3.raftpb.HardState__GetVote
+public import Spec.go_uber_org.zap.Logger__Info
+public import Spec.go_uber_org.zap.Uint64
+public import Spec.go_uber_org.zap.Int
+public import Spec.go_uber_org.zap.Bool
 
 @[expose] public section
 
@@ -53,6 +59,60 @@ private theorem getCommit_hsOpt (hGC : raftpb.HardState.GetCommit.spec (GF := GF
     iapply hGC.2 $$ Hpkg HΦ
   · iapply (hGC.1 p hs) $$ [Hro] HΦ
     iframe Hpkg Hro
+
+/-- `p.GetTerm()` of a hard state that may be `nil` (`hsOpt`): its term. -/
+private theorem getTerm_hsOpt (hGT : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG))
+    (p : Loc) (hs : HardStateM) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ hsOpt p hs }}
+      (App (Val (p @!! go.GoType.PointerType raftpb.HardState.ty @!! go!"GetTerm")) (Val #()))
+    {{ RET #hs.Term'; True }} := by
+  iintro %Φ ⟨#Hpkg, Hst⟩ HΦ
+  iunfold hsOpt at Hst
+  icases Hst with (⟨%hnull, %hz⟩ | Hro)
+  · subst hnull hz
+    iapply hGT.2 $$ Hpkg HΦ
+  · iapply (hGT.1 p hs) $$ [Hro] HΦ
+    iframe Hpkg Hro
+
+/-- `p.GetVote()` of a hard state that may be `nil` (`hsOpt`): its vote. -/
+private theorem getVote_hsOpt (hGV : raftpb.HardState.GetVote.spec (GF := GF) (hG := hG))
+    (p : Loc) (hs : HardStateM) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ hsOpt p hs }}
+      (App (Val (p @!! go.GoType.PointerType raftpb.HardState.ty @!! go!"GetVote")) (Val #()))
+    {{ RET #hs.Vote'; True }} := by
+  iintro %Φ ⟨#Hpkg, Hst⟩ HΦ
+  iunfold hsOpt at Hst
+  icases Hst with (⟨%hnull, %hz⟩ | Hro)
+  · subst hnull hz
+    iapply hGV.2 $$ Hpkg HΦ
+  · iapply (hGV.1 p hs) $$ [Hro] HΦ
+    iframe Hpkg Hro
+
+/-- The builtin `max` of two `uint64`s (`catchUpHS`'s `t`). -/
+private theorem wp_max_u64 (x y : w64) :
+    {{ (True : IProp GF) }}
+      (App (App (Val #(functions go.max [go.uint64, go.uint64])) (Val #x)) (Val #y))
+    {{ RET #(if uint.nat x < uint.nat y then y else x); True }} := by
+  wp_start
+  wp_if_destruct
+  · rw [show (if uint.nat x < uint.nat y then y else x) = x by split <;> first | rfl | word]
+    iapply HΦ; ipureintro; trivial
+  · rw [show (if uint.nat x < uint.nat y then y else x) = y by split <;> first | rfl | word]
+    iapply HΦ; ipureintro; trivial
+
+private theorem catchUpHS_lt (hs : HardStateM) (c t r : w64)
+    (h : uint.Z hs.Term' < uint.Z (if uint.nat t < uint.nat r then r else t)) :
+    catchUpHS hs c t r = HardStateM.mk (if uint.nat t < uint.nat r then r else t) (W64 0) c := by
+  unfold catchUpHS
+  generalize (if uint.nat t < uint.nat r then r else t) = T at h ⊢
+  rw [if_pos (by word)]
+
+private theorem catchUpHS_ge (hs : HardStateM) (c t r : w64)
+    (h : ¬ uint.Z hs.Term' < uint.Z (if uint.nat t < uint.nat r then r else t)) :
+    catchUpHS hs c t r = HardStateM.mk hs.Term' hs.Vote' c := by
+  unfold catchUpHS
+  generalize (if uint.nat t < uint.nat r then r else t) = T at h ⊢
+  rw [if_neg (by word)]
 
 set_option hygiene false in
 /-- A refusal of `catchUpWithBackend` (`bootstrap.go:786-793`): `fmt.Errorf(…, cfg.BackendPath(), ci,
@@ -183,7 +243,13 @@ theorem bootstrappedWAL.catchUpWithBackend.wp_proof
     (hEf : fmt.Errorf.spec (GF := GF) (hG := hG))
     (hGIc : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
     (hEGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
-    (hEGT : raftpb.Entry.GetTerm.spec (GF := GF) (hG := hG)) :
+    (hEGT : raftpb.Entry.GetTerm.spec (GF := GF) (hG := hG))
+    (hGT : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG))
+    (hGV : raftpb.HardState.GetVote.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hInt : zap.Int'.spec (GF := GF) (hG := hG))
+    (hBool : zap.Bool.spec (GF := GF) (hG := hG)) :
     bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG) := by
   intro cfg w bw hs be E View RT BL ViewR CIf a inj γ sdq so esL ents Kr Qsv Qsn Qcl KB
   wp_start as ⟨Hw, #Hst, #Hbe, HRT, #Hci, #Hdd, Hkr, Hkit⟩
@@ -382,6 +448,78 @@ theorem bootstrappedWAL.catchUpWithBackend.wp_proof
         simp [catchUpInLog, he0]
     iintro %v ⟨%hv, %bL, inLog, %hbL, HentsIn, ci, ciTerm, snapi, n, wal, Wents⟩
     subst hv
+    (try wp_auto)
+    -- `st := &raftpb.HardState{Term: new(wal.st.GetTerm()), Vote: new(wal.st.GetVote()), Commit: new(ci)}`
+    wp_apply (getTerm_hsOpt hGT bw.st' hs) $$ []
+    · iframe Hst
+    (try wp_auto)
+    wp_apply (getVote_hsOpt hGV bw.st' hs) $$ []
+    · iframe Hst
+    (try wp_auto)
+    wp_apply wp_max_u64
+    (try wp_auto)
+    -- `if wal.st.GetTerm() < term { st.Term, st.Vote = new(term), new(0) }`: `catchUpHS`
+    obtain ⟨mk, hmk⟩ : ∃ mk : Loc → Loc → raftpb.HardState, mk = fun tv vv =>
+        { state' := zeroValDef, Term' := tv, Vote' := vv, Commit' := «$v2_ptr», unknownFields' := slice.nil,
+          sizeCache' := 0 } := ⟨_, rfl⟩
+    wp_bind (If _ _ _)
+    iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ term_ptr ↦ (if uint.nat t0 < uint.nat rtm then rtm else t0) ∗
+        st_ptr ↦ «$r0_ptr» ∗ ∃ tv vv : Loc, «$r0_ptr» ↦ mk tv vv ∗
+        tv ↦ (catchUpHS hs c0 t0 rtm).Term' ∗ vv ↦ (catchUpHS hs c0 t0 rtm).Vote')))
+      $$ [term st «$r0» «$v0» «$v1»]
+    · wp_apply (getTerm_hsOpt hGT bw.st' hs) $$ []
+      · iframe Hst
+      (try wp_auto)
+      wp_if_destruct
+      · (try wp_auto)
+        isplitr
+        · ipureintro; trivial
+        iframe
+        iexists «$r0_ptr», «$r1_ptr»
+        rw [catchUpHS_lt hs c0 t0 rtm Hif, hmk]
+        iframe
+      · (try wp_auto)
+        isplitr
+        · ipureintro; trivial
+        iframe
+        iexists «$v0_ptr», «$v1_ptr»
+        rw [catchUpHS_ge hs c0 t0 rtm Hif, hmk]
+        iframe
+    iintro %v ⟨%hv, term, st, %tv, %vv, Hhs, Htv, Hvv⟩
+    subst hv
+    (try wp_auto)
+    -- `lg.Info(…)`: seven fields
+    wp_apply hU64 as %f0 -
+    try (· iframe #)
+    (try wp_auto)
+    wp_apply hU64 as %f1 -
+    try (· iframe #)
+    (try wp_auto)
+    wp_apply hU64 as %f2 -
+    try (· iframe #)
+    (try wp_auto)
+    wp_apply (getCommit_hsOpt hGC bw.st' hs) $$ []
+    · iframe Hst
+    (try wp_auto)
+    wp_apply hU64 as %f3 -
+    try (· iframe #)
+    (try wp_auto)
+    wp_apply hU64 as %f4 -
+    try (· iframe #)
+    (try wp_auto)
+    wp_apply hInt as %f5 -
+    try (· iframe #)
+    (try wp_auto)
+    wp_apply hBool as %f6 -
+    try (· iframe #)
+    (try wp_auto)
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %fsl -
+    (try wp_auto)
+    wp_apply hInfo
+    try (· iframe #)
     (try wp_auto)
     sorry -- WIP (M5 bootfix step 3): the write path, cases A and B (share form, Round 9)
 
