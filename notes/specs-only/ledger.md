@@ -31573,3 +31573,17 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   beside `hKOt`: `DataCl.hKNt : Timeless KBnone`, `DataClF.hKNt`/`hKSt` (`KBnone γ`, `KBshot γ`), and `⌜Timeless KBs⌝`
   in `memberInvX`'s existential. The removal and `wal.Discard` open the member invariant without a later credit and now
   use the tie's `KBnone`/`KBs` (the reset), not only carry it back. Concrete: `kbRunNone`, `kbRunShot` (ghost vars).
+
+### 2026-12-10 #92 hTie (liveinst lead): T as (a1) + B1, landed on current lean; `idxMeta` as a premise
+- **Spec:** the 2026-12-09 H7-D10e entries "T" and B1 (above) as built on `robust-d10-tb1/2026-12-09`. (T) is (a1), E #92 7594156605: `bkRecPartsQ`'s update takes `⌜∃ m, metaIs D0 m ∧ m.1 < j⌝`; no index argument `c`.
+- **Defect:** `dataRen_step`'s and `dataRen_stepL`'s `have hTie : cl.idx Dn' ≤ cl.idx Ds := sorry` (D10 R1). `cmtKc_take` forgot the data `Close` closed, and every bound the payload carries is a lower one.
+- **Evidence:** fork `storage/backend.go` `RecoverSnapshotBackend` reads the index (:109), compares it (:111) and closes (:116). Between the open and `Close`, the hooks write only 0-guarded or identical values (`cindex.go` :117-128; proving-2 #84 7587438575, accepted by E in 7587499186).
+- **Change:**
+  - B1 (`recTokD` over `Option Data`, `recClosedAt`, `cmtKc_takeAt`) and T (RSB's `Tie`/`Rt`), as built on 12-09.
+  - `dataRen_step` uses `hidx : cl.idx Ds = uint.nat j`, discharged at `BootRestartComp`'s recover case from `imageRestAt` + `metaIdxOf_encMeta`.
+  - `dataRen_stepL` (the revival) uses its `hjD`, with no new premise.
+  - **Proof-internal deviation from the 12-09 text:** the index reader's law is the premise `hIM : ∀ D m, metaIs D m → cl.idx D = uint.nat m.1` on `dataRen_step`/`_stepL`, `dataRecLaw`/`L` and `dataRestartModes_of`, in place of the `DataCl` field `idxMeta`. Its callers in `BootRestartComp` discharge it from `dataClAt` + `metaIdxOf_encMeta`. The reason: kbnone's `DataClF` (a field of `CompPKArgs`) builds `DataCl`, so a `DataCl` field would have forced a `DataClF` field. `DataCl`/`DataClF` stay as on lean.
+- **TCB:**
+  - 16 axiom rows move, all through `cmtBodyK`, `recTok`, `recTokD` and `recTokF` (`recClosed` → `recClosedAt`). They are a subset of the 27 E approved as SAME (#92 7599191778); the other 11 axioms have since left lean.
+  - No axiom, `sorry` or opaque added. `RecTokL2` is the evidence; its `import-all` allow line is approved, and it is to be deleted when `recTokD` next changes.
+- **Decision:** E #92 7594156605 (form), 7599191778 (rows, allow line).
