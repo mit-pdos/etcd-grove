@@ -30372,3 +30372,49 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Notice:** this is proving-2's file, so the premise diff (logs/h7/lend/bootRestartS-premise.diff) joins the owners'
   notice bundle with the (a‴) `∃ js` edits.
 - **Decision:** approved by the coordinator via the H7 lead, 2026-12-09.
+
+### 2026-12-10 #92 d4 M′ C2/C3: the lend's take at A4's roots, the committed record, the crash's revival (amends H7-lend2's (R))
+
+- **Spec:** robust-scaffold's own definitions and lemmas (no `Spec/` text, no CORE copy, no trust-base definition):
+  `dataSnapTake`, `dataBody_floor`, `dataFloorT` (its committed state), `dataRenName`'s crash promise, the `ren j` arm,
+  `dataRen_step`/`dataRecLaw` (a lent variant), `dataRen_done`, `dataBodyCrashAt` (`gapL_revLost` removed, then deleted),
+  `snapCrash.snapDir_crashRaw_at` (an optional revived index; `SnapDirRaw.lean`, defs tier, not in the trust base).
+- **Defect:** H7-lend2's (R) (the record at code's directory with `∃ R, osSharedInv R`) was blocked: `osSharedInv` is
+  not timeless, so the body cannot keep it, and `js = J` was unprovable at the crash. Gap (L) itself: `gapL_revLost`
+  is false in reachable runs (a crash between the revival's take and its durable rename); the crash weakening
+  `dataRmG → lb γrm (j+1)` (DataCrash `dataSnap_crash`) fails at the take's mark.
+- **Evidence:** A4 (`robust-a4roots`, E #84 7578014135) gives `osRoots R` (timeless, persistent) and
+  `osSharedInv_roots`. So C1's record text, pinned at `c.R`, is provable at the take: code's `nameAtFQH`'s `osSharedInv R`
+  and the store's `dataH`'s `osSharedInv c.R` give `R = c.R` (`osRoots_agree`), and then `js = J` against the store's spine
+  (`lendRoots_js_eq`). Go (etcd fork `94728676f`, `server/storage/backend.go:71-75`): `OpenSnapshotBackend` renames
+  `<j>.snap.db` onto `db`, then syncs the directory. A crash between them keeps the rename whole or loses it
+  (configuration C's journal order, `nonissues/etcd-rename-crash-atomic-journal-order.md`). The next boot reads the WAL
+  snapshot `j` again (`bootstrap.go:331` → `recoverSnapshot` → `RecoverSnapshotBackend`, `backend.go:109-118`):
+  - lost: `j > ci`, so it redoes the rename;
+  - kept: `j ≤ ci`, so it keeps the backend.
+
+  This is a proof gap, not an etcd bug (the coordinator's classification, H7 logs).
+- **Change:**
+  1. **(R) withdrawn.** `dataLend` keeps C1's text (`osPathS c.R (snapDirOf c.dd) discard Js`). `dataSnapTake` fixes
+     `sd := config.snapDirOf c.dd` and `γd := c.γd`, mints the mark at the store's spine `J` inside the take's update,
+     lends with `snapHeld_lend`, and proves `R = c.R` and `js = J` with A4's lemmas. Its post is code's half
+     `snapHeldQ … ½ js (· = i) True`, the mark and the image. `dataBody_floor` also returns the born arm's spine.
+  2. **The committed state.** `dataFloorT`'s `r : Bool` becomes a predicate `Rc : w64 → Ino → IProp GF` (`r = false` ↦
+     `False`, the `ren j` arm's ↦ the committed record). The lent rename's commit (`dataRen_stepL`, `dataRecLawL`: the
+     revival's, with `s1 = some ½`) moves the record into the floor's committed state:
+     - the source's half claim at the rename's history;
+     - the entry `x` of the rename;
+     - the image.
+  3. **The pair promise.** The rename's crash promise on `db` keeps the rename's entry `x` (one `CrashLeaves` per name,
+     whether `K x` holds). A crash, one region over the two claims, keeps or loses the rename whole (as
+     `crashLeaves_ren_pair`). The no-lend case (the recovery's own take) is unchanged.
+  4. **`dataRen_done`** drops the source's claim, raises `γix` to `j` and then `γrm` to `j + 1` (the floor's done state).
+  5. **The crash.** `snapDir_crashRaw_at` takes an optional revived index `ko` and its kit: the record's file and claim,
+     against the new slot. It puts `ko` back in `M` (lent, or committed and lost). When committed and kept, the crash
+     raises `γrm` to `j + 1` (`x' ≥ j`: the `ren j` arm keeps `uint.nat j ≤ cl.idx Ds`). In the done state the counter
+     is already there. So `dataRmG → lb γrm (j+1)` holds wherever `j` stays in `E ∖ M`, and `gapL_revLost`/`hgap` are
+     removed from `dataBodyCrashAt` and every user (CompCrash*, CompLaws).
+- **TCB:** robust-scaffold's own definitions, in DCC's cone. Any fingerprint move joins the M′+lend per-axiom table for E.
+  No axiom, no `sorry`, no law, no premise added.
+- **Decision:** the plan of record for M′ C2/C3 (proving-2 #92 7580302016, handoff `logs/h7/lend/handoff.md`); file list
+  #92 7580391663. Reviewed with the MR.
