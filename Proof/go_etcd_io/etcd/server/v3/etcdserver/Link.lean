@@ -977,6 +977,10 @@ theorem v3alarm.AlarmStore.wp_Get :
     v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG) :=
   v3alarm.AlarmStore.Get.wp_proof
 
+theorem proto.wp_UnmarshalPb :
+    proto.UnmarshalPb.spec (GF := GF) (hG := hG) :=
+  proto.UnmarshalPb.wp_proof
+
 theorem CompactionRequest.wp_GetPhysical :
     CompactionRequest.GetPhysical.spec (GF := GF) (hG := hG) :=
   CompactionRequest.GetPhysical.wp_proof
@@ -1424,10 +1428,6 @@ theorem semver.Version.wp_LessThan :
 theorem types.ID.wp_String_ptr :
     types.ID.String_ptr.spec (GF := GF) (hG := hG) :=
   types.ID.String_ptr.wp_proof types.ID.wp_String
-
-theorem proto.wp_UnmarshalPb :
-    proto.UnmarshalPb.spec (GF := GF) (hG := hG) :=
-  proto.UnmarshalPb.wp_proof
 
 theorem context.wp_TODO :
     context.TODO.spec (GF := GF) (hG := hG) :=
@@ -2510,7 +2510,7 @@ theorem schema.alarmBackend.wp_CreateAlarmBucket [ExtSemantics clockExt] [ClockS
 
 theorem schema.alarmBackend.wp_unsafeGetAllAlarms :
     schema.alarmBackend.unsafeGetAllAlarms.spec (GF := GF) (hG := hG) :=
-  schema.alarmBackend.unsafeGetAllAlarms.wp_proof backend.readTx.wp_UnsafeForEach schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+  schema.alarmBackend.unsafeGetAllAlarms.wp_proof backend.readTx.wp_UnsafeForEach schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket proto.wp_UnmarshalPb pbAlarmMemC_codecOk_linked
 
 theorem schema.alarmBackend.wp_GetAllAlarms :
     schema.alarmBackend.GetAllAlarms.spec (GF := GF) (hG := hG) :=
@@ -2522,7 +2522,7 @@ theorem schema.alarmBackend.wp_ForceCommit [ExtSemantics clockExt] [ClockSemOk] 
 
 theorem v3alarm.AlarmStore.wp_restore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     v3alarm.AlarmStore.restore.spec (GF := GF) (hG := hG) :=
-  v3alarm.AlarmStore.restore.wp_proof schema.alarmBackend.wp_CreateAlarmBucket schema.alarmBackend.wp_GetAllAlarms schema.alarmBackend.wp_ForceCommit
+  v3alarm.AlarmStore.restore.wp_proof schema.alarmBackend.wp_CreateAlarmBucket schema.alarmBackend.wp_GetAllAlarms schema.alarmBackend.wp_ForceCommit v3alarm.AlarmStore.wp_addToMap
 
 theorem v3alarm.AlarmStore.wp_Recover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     v3alarm.AlarmStore.Recover.spec (GF := GF) (hG := hG) :=

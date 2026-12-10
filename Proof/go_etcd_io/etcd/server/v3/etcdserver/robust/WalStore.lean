@@ -308,6 +308,52 @@ theorem walNoPendH_noPend (γpn : GName) : walNoPendH (GF := GF) γpn ∗ walNoP
   have : (1 : Qp).val = 1 := rfl
   grind
 
+/-! #### Half of the not-born mark, the slot's (S0 finding 12, coordinator-E #84 7581368028)
+
+The run's keep slot, at its arms before `newRaftNode` ((iii), raft never started; (iii′), the WAL created), holds one
+half of the generation's not-born mark `walUnbornG γbn`; the store's lifecycle half keeps the other, and gets the slot's
+back at `newRaftNode` (the slot's write to arm (i)), before raft's first `Save`. So the store holds the whole mark when
+the first `Save` is written (`compWalLifeU`'s `.pending` phase) and at the birth (`walFresh_birth` spends it whole).
+The slot's half is refuted by the generation's birth mark (`walBornG_unbornH`) and by the whole not-born mark the
+store's lifecycle half lends at `.pending` (`walUnbornG_unbornH`): a member whose raft never started has written
+nothing (`compSrvBorn.law`). -/
+
+/-- **Half of the not-born mark** (`walUnbornG`'s fraction ½). -/
+def walUnbornH (γbn : GName) : IProp GF := dghostVar γbn (DFrac.own (1 : Qp).half) (0 : Nat)
+
+instance walUnbornH_timeless (γbn : GName) : Timeless (walUnbornH (GF := GF) γbn) := by
+  unfold walUnbornH; infer_instance
+
+/-- The not-born mark is two halves. -/
+theorem walUnbornG_halves (γbn : GName) : walUnbornG (GF := GF) γbn ⊢ walUnbornH γbn ∗ walUnbornH γbn := by
+  unfold walUnbornG walUnbornH
+  have h := dghostVar_split (GF := GF) γbn (0 : Nat) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)
+  rw [DFrac.op_own, Qp.half_add_half] at h
+  exact wand_entails h
+
+/-- Two halves are the not-born mark. -/
+theorem walUnbornH_join (γbn : GName) : walUnbornH (GF := GF) γbn ∗ walUnbornH γbn ⊢ walUnbornG γbn := by
+  unfold walUnbornG walUnbornH
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 as H
+  iexact H
+
+/-- **The birth mark refutes a half of the not-born mark.** -/
+theorem walBornG_unbornH (γbn : GName) : walBornG (GF := GF) γbn ∗ walUnbornH γbn ⊢ False := by
+  unfold walBornG walUnbornH
+  iintro ⟨H1, H2⟩
+  icases dghostVar_agree γbn _ _ _ _ $$ H1 H2 with %h
+  exact absurd h (by decide)
+
+/-- **The whole not-born mark refutes a further half.** -/
+theorem walUnbornG_unbornH (γbn : GName) : walUnbornG (GF := GF) γbn ∗ walUnbornH γbn ⊢ False := by
+  unfold walUnbornG walUnbornH
+  iintro ⟨H1, H2⟩
+  icases dghostVar_valid_2 γbn _ _ _ _ $$ H1 H2 with ⟨%hv, -⟩
+  have := DFrac.valid_own_op hv
+  have : (1 : Qp).val = 1 := rfl
+  grind
+
 /-- Allocation at every boot: a not-written mark at a new name (dropped at a boot from an image, whose store is born:
 nothing can mint `walPendG` at that name then). -/
 theorem walNoPendG_alloc : ⊢ |==> ∃ γpn, walNoPendG (GF := GF) γpn := by
@@ -387,6 +433,14 @@ indices within raft's room. Only from the mark on: raft's invariant guarantees n
 def walOkFrom (m : Nat) (Hs : WalHist) : Prop :=
   ∀ j, m ≤ j → j ≤ Hs.length → (walRead (Hs.take j)).isSome ∧ walCommitLe (Hs.take j) ∧
     walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)
+
+/-- (#92 d4 M′, thm-A review finding 8, 2026-12-10, ledger "#92 d4 M′: `hB2`'s read-stability") **The prefixes from the
+synced mark `m` on read `σ`**: what a crash keeping a prefix `m ≤ j ≤ |Hs|` reads is the store's read `σ` (`walOkFrom`
+says each such prefix reads, not what). Between `Open` and `newRaftNode` the WAL's only write is `RecordSnapshotDrop`
+(`bootstrap.go:854`, a drop record: the read unchanged, `walRead_restartHist`), so it holds there at `σ = walRead o.Hs`
+(`walReadFrom_restart`); at `Create`, from `0` at the empty history (`walReadFrom_nil`). -/
+def walReadFrom (m : Nat) (Hs : WalHist) (σ : Option StorContents) : Prop :=
+  ∀ j, m ≤ j → j ≤ Hs.length → walRead (Hs.take j) = σ
 
 end okFrom
 

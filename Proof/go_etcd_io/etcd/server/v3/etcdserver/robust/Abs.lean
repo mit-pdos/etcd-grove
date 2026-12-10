@@ -19,6 +19,7 @@ module
 public import Proof.go_etcd_io.raft.v3.NodeApiVocabCore
 public import Proof.go_etcd_io.raft.v3.Protocol.RaftState
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCore
 
 @[expose] public section
 
@@ -305,14 +306,33 @@ def WalAbs.fresh? : WalAbs → Option WalFresh
   | .made md (_ :: _) 0 => some (.pending md)
   | .made _ (_ :: _) (_ + 1) => .none
 
-/-- Born: a `Save` is synced. -/
+/-- Born: a non-blank `Save` is synced (F12 T5, #84 7578369718): some read of the synced prefix is not the blank
+`walFresh`. Go's `Unsaved` (`unsaved.go`) calls a WAL saved once any state record is in it, and `wal.Save` writes
+nothing on an empty state with no entries (`wal.go`, `Save`'s early return), so a synced prefix that reads blank is an
+unsaved WAL. (E's text `H[m]? ≠ some walFresh` reads the last synced read; this is the same on every history Go writes,
+where a read never returns to blank, and it is stable under a crash's prefix without a lemma about `walRead`.) A
+`made` state whose synced reads are all blank and non-empty has no phase (`fresh?` is `none` there and it is not
+born): Go never reaches it, and no invariant arm holds it (`compWalLife`). -/
 def WalAbs.born : WalAbs → Prop
-  | .made _ (_ :: _) (_ + 1) => True
+  | .made _ H m => ∃ c ∈ H.take m, c ≠ EtcdGrove.walFresh
   | _ => False
 
-/-- **A pending birth crashes to unsaved or born.** -/
+/-- A born state's synced prefix is non-empty. -/
+theorem WalAbs.born_made {w : WalAbs} (hb : w.born) : ∃ md c H m, w = .made md (c :: H) (m + 1) := by
+  cases w with
+  | none => exact absurd hb id
+  | made md H m =>
+    obtain ⟨c, hc, -⟩ := hb
+    cases H with
+    | nil => simp at hc
+    | cons c' H =>
+      cases m with
+      | zero => simp at hc
+      | succ m => exact ⟨md, c', H, m, rfl⟩
+
+/-- **A pending birth crashes to unsaved, born, or (a blank `Save` kept: Go writes none) blank-synced.** -/
 theorem walAbsCrash_pending {w w' : WalAbs} {md : WalMeta} (h : walAbsCrash w w') (hk : w.fresh? = some (.pending md)) :
-    w'.fresh? = some (.unsaved md) ∨ w'.born := by
+    w'.fresh? = some (.unsaved md) ∨ w'.born ∨ ∃ H j, w' = .made md H j ∧ ∀ c ∈ H.take j, c = EtcdGrove.walFresh := by
   cases w with
   | none => cases hk
   | made md' H m =>
@@ -326,23 +346,23 @@ theorem walAbsCrash_pending {w w' : WalAbs} {md : WalMeta} (h : walAbsCrash w w'
         subst hk
         rcases walAbsCrash_unborn h with rfl | ⟨j, hj, -, rfl⟩
         · exact .inl rfl
-        · obtain ⟨j', rfl⟩ : ∃ j', j = j' + 1 := ⟨j - 1, by omega⟩
-          exact .inr (by simp [WalAbs.born, List.take])
+        · by_cases hb : ∃ c ∈ (σ :: H).take j, c ≠ EtcdGrove.walFresh
+          · exact .inr (.inl (by simpa [WalAbs.born, List.take_take] using hb))
+          · refine .inr (.inr ⟨_, j, rfl, ?_⟩)
+            intro c hc
+            rw [List.take_take, Nat.min_self] at hc
+            exact Classical.byContradiction fun hne => hb ⟨c, hc, hne⟩
 
 /-- **Born stays born** across a crash. -/
 theorem walAbsCrash_born {w w' : WalAbs} (h : walAbsCrash w w') (hb : w.born) : w'.born := by
   cases w with
   | none => cases hb
   | made md H m =>
-    cases H with
-    | nil => cases hb
-    | cons σ H =>
-      cases m with
-      | zero => cases hb
-      | succ m =>
-        obtain ⟨j, hmj, hj, rfl⟩ := h
-        obtain ⟨j', rfl⟩ : ∃ j', j = j' + 1 := ⟨j - 1, by omega⟩
-        simp [WalAbs.born, List.take]
+    obtain ⟨j, hmj, hj, rfl⟩ := h
+    obtain ⟨c, hc, hne⟩ := hb
+    refine ⟨c, ?_, hne⟩
+    rw [List.take_take, Nat.min_self]
+    exact List.take_subset_take_left H hmj hc
 
 /-- A crash keeps a fresh WAL's phase (no `Save` written; with one written, `walAbsCrash_unborn` applies). -/
 theorem walAbsCrash_fresh {w w' : WalAbs} {k : WalFresh} (h : walAbsCrash w w') (hk : w.fresh? = some k)

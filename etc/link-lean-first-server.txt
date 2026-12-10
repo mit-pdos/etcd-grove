@@ -258,7 +258,7 @@ AlarmStore__Get:
 # 2026-11-24) `restore` with its body (the trust boundary until then), over schema's alarm backend, with
 # its bodies, over the backend's specs (the read through `readTx`: the idle-read law, backend/IdleRead.lean)
 schema_alarmBackend__CreateAlarmBucket: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
-schema_alarmBackend__unsafeGetAllAlarms: readTx__UnsafeForEach schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+schema_alarmBackend__unsafeGetAllAlarms: readTx__UnsafeForEach schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket proto_UnmarshalPb =pbAlarmMemC_codecOk_linked
 schema_alarmBackend__GetAllAlarms: backend__ReadTx readTx__RLock readTx__RUnlock schema_alarmBackend__unsafeGetAllAlarms
 # (recover-b5, 2026-12-04) the cluster version's and the downgrade record's reads (`RaftCluster.UnsafeLoad`), with
 # their bodies, over the idle-read law (the downgrade record's only when absent); their caller `Recover` is still an
@@ -274,8 +274,9 @@ version_IsValidClusterVersionChange: v3_Version__Major v3_Version__Minor semver_
 version_MustDetectDowngrade: v3_Version__Major v3_Version__Minor semver_v3_New v3_Version__LessThan
 api_UpdateCapability: version_IsValidClusterVersionChange Version__String version_Cluster zap_String zap_Logger__Info
 schema_alarmBackend__ForceCommit: backend__ForceCommit
-AlarmStore__restore: schema_alarmBackend__CreateAlarmBucket schema_alarmBackend__GetAllAlarms schema_alarmBackend__ForceCommit
+AlarmStore__restore: schema_alarmBackend__CreateAlarmBucket schema_alarmBackend__GetAllAlarms schema_alarmBackend__ForceCommit AlarmStore__addToMap
 AlarmStore__Recover: AlarmStore__restore
+# (#89 step 4, 2026-12-10) the store over a bucket holding an alarm set (`Recover.specS`)
 # (alarm-noax, 2026-12-05) the alarm store's writes with their bodies (`Activate`, `Deactivate`, `addToMap`), over
 # schema's alarm backend's put and delete, with their bodies, over the backend's specs and `proto.Marshal` at
 # `AlarmMember`'s proved codec (`NewAlarmStore`, which would give them to the apply layer, is still an axiom)
@@ -935,6 +936,7 @@ v3compactor_Revision__Pause:
 v3compactor_Revision__Resume:
 # (alarm-noax, 2026-12-05) proved from its body: `restore` and the store's methods (its apply contract)
 v3alarm_NewAlarmStore: AlarmStore__restore AlarmStore__Get AlarmStore__Activate AlarmStore__Deactivate
+# (#89 step 4, 2026-12-10) over a bucket holding an alarm set (`NewAlarmStore.specS`)
 # (D22 receiver epochs, S8c, 2026-10-24) the cluster's `SetBackend` (an axiom until 2026-11-22, below).
 # (The lease-expiry plan's S1, 2026-11-04) `applySnapshot`'s lessor
 # `Recover`, an axiom until then, proved from its body over `initAndRecover`; the trust boundary:

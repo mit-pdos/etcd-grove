@@ -74,8 +74,8 @@ theorem kvMember_elim (ρ : ReqNames) (E₀ : apply.AEnv GF) :
 theorem srvDirErr_solo : ⊢ srvDirErr (GF := GF) .solo := by
   unfold srvDirErr; exact .rfl
 
-theorem srvDirRun_solo (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNNames GF) :
-    ⊢ srvDirRun (GF := GF) .solo γ id dd γrn := by
+theorem srvDirRun_solo (ds : DirState) (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNNames GF) :
+    ⊢ srvDirRun (GF := GF) .solo ds γ id dd γrn := by
   unfold srvDirRun; exact .rfl
 
 /-- `startKV` is `restartKV` at every applied log, under `kvMember`'s facts. -/
@@ -202,7 +202,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   · iapply srvLeaseRun_stopped srv E m γ.vs w D' $$ Hls
   isplitl [Hsk]
   · iexact Hsk
-  iapply (srvDirRun_solo (GF := GF) γ id cfg.DataDir' γrn)
+  iapply (srvDirRun_solo (GF := GF) _ γ id cfg.DataDir' γrn)
 
 /-! ### The proof -/
 
@@ -374,7 +374,7 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
     iframe Hli Httl
   isplitl [Hsk]
   · iexact Hsk
-  iapply (srvDirRun_solo (GF := GF) γ id cfg.DataDir' γrn)
+  iapply (srvDirRun_solo (GF := GF) _ γ id cfg.DataDir' γrn)
 
 /-- **The one triple** (§1.4): the cores' cases (`(solo, fresh)`: `hF`, `NewServer.wp_proofGAtA`'s spec;
 `(solo, stopped)`: `hR`, `NewServer.wp_proofRG`'s), `False` at `(gen, stopped)`, the gated law `hU` elsewhere. -/
