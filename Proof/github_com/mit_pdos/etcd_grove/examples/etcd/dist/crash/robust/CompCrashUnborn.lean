@@ -599,7 +599,7 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
         rfl hgap hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
         $$ Hk Hrow Hcr Hos Hrest Hc1 Hc2 Hc3 HH Hbody Hui
     · iapply compCrash_dataLeftM L L' h hext etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) V' N.c P.cl n.g d .moved
-        ⟨fun e => by cases e, fun e => by cases e⟩ hgap hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
+        ⟨(fun e => by cases e), (fun e => by cases e)⟩ hgap hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
         $$ Hk Hrow Hcr Hos Hrest Hc1 Hc2 Hc3 HH Hbody Hui
   imod Hres with ⟨%W', %d', %born, %D2, %hWR, Hout, %hdc, Huo, Hidle, Hcar, Hddr, #Hsh', Hrest⟩
   cases born with
@@ -612,8 +612,10 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
         icases Hcar with (Hcar | ⟨%hF, -⟩)
         · iexact Hcar
         · cases hF
-      · iexact Hcar
-      · iexact Hcar
+      · iunfold Perennial.EtcdGrove.Robust.dataCarryAt at Hcar
+        iexact Hcar
+      · iunfold Perennial.EtcdGrove.Robust.dataCarryAt at Hcar
+        iexact Hcar
     iunfold Perennial.EtcdGrove.Robust.dataCarry at Hc
     isimp only [↓reduceIte] at Hc
     icases Hc with ⟨⟨#Hb, -⟩, -⟩
@@ -635,17 +637,21 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       ∀ b', Perennial.EtcdGrove.Robust.phaseOk P.cl.C kk b' → Perennial.EtcdGrove.Robust.phaseOk P.cl.C k' b' := by
     rcases hk'c with ⟨md', rfl⟩ | rfl
     · exact ⟨k, hph, hnp, fun _ _ => trivial⟩
-    · refine ⟨.none, ?_, fun _ e => by cases e, fun _ h => h⟩
+    · refine ⟨.none, ?_, (fun _ e => by cases e), (fun _ h => h)⟩
       cases k with
       | none => exact hph
       | unsaved md => exact hUns md rfl
       | pending md => exact absurd rfl (hnp md)
   obtain ⟨kk, hkk, hnpk, himp⟩ := hreq
   -- the carry, normalized at a crash in the removal window
+  have hdfg : ∀ (h1 h2 : HeapGS .hasLC etcdDistGF) (b0 : DbFresh),
+      dataFresh (hG := h1) N.c.γf (1 : Qp).half b0 ⊢ dataFresh (hG := h2) N.c.γf (1 : Qp).half b0 := by
+    intro h1 h2 b0; unfold dataFresh; exact .rfl
+  ihave Hdf := hdfg ⟨G, atCtx L⟩ ⟨G, Perennial.EtcdGrove.Robust.atCtxD L'⟩ b $$ Hdf
   ihave Hcb : iprop(|==> ∃ b' : DbFresh, ⌜Perennial.EtcdGrove.Robust.phaseOk P.cl.C kk b'⌝ ∗
       dataFresh (hG := ⟨G, Perennial.EtcdGrove.Robust.atCtxD L'⟩) N.c.γf (1 : Qp).half b' ∗
       Perennial.EtcdGrove.Robust.dataCarry L' N.c P.cl false d') $$ [Hcar Hdf]
-  · have hplain : ⊢ dataFresh (GF := etcdDistGF) N.c.γf (1 : Qp).half b -∗
+  · have hplain : ⊢ dataFresh (GF := etcdDistGF) (hG := ⟨G, Perennial.EtcdGrove.Robust.atCtxD L'⟩) N.c.γf (1 : Qp).half b -∗
         Perennial.EtcdGrove.Robust.dataCarry L' N.c P.cl false d' -∗
         |==> ∃ b' : DbFresh, ⌜Perennial.EtcdGrove.Robust.phaseOk P.cl.C kk b'⌝ ∗
           dataFresh (hG := ⟨G, Perennial.EtcdGrove.Robust.atCtxD L'⟩) N.c.γf (1 : Qp).half b' ∗
@@ -664,9 +670,12 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       · ihave Hp : iprop(⌜∀ md, kk ≠ .pending md⌝ ∨ Perennial.EtcdGrove.Robust.walPendG n.g.γpn) $$ []
         · ileft; ipureintro; exact hnpk
         iapply Perennial.EtcdGrove.Robust.dataCarryWin_norm L' N.c P.cl n.g d' kk b hkk $$ Hp Hdf Hwin
-    · iapply hplain $$ Hdf Hcar
-    · iapply hplain $$ Hdf Hcar
+    · iunfold Perennial.EtcdGrove.Robust.dataCarryAt at Hcar
+      iapply hplain $$ Hdf Hcar
+    · iunfold Perennial.EtcdGrove.Robust.dataCarryAt at Hcar
+      iapply hplain $$ Hdf Hcar
   imod Hcb with ⟨%b', %hkb', Hdf, Hcar⟩
+  ihave Hdf := hdfg ⟨G, Perennial.EtcdGrove.Robust.atCtxD L'⟩ ⟨G, atCtx L'⟩ b' $$ Hdf
   have hph' : Perennial.EtcdGrove.Robust.phaseOk P.cl.C k' b' := himp b' hkb'
   -- the lifecycle halves at `k'`
   imod Perennial.EtcdGrove.Robust.walFresh_update N.γwf k k k' $$ [Hf1 Hf2] with ⟨Hf1, Hf2⟩
@@ -674,7 +683,8 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
     · iexact Hf1
     · iexact Hf2
   -- raft's vacancy
-  imod nodeCrash C.γ.cl srvClusterN id x ⊤ (by simp) $$ Hcl Hcr Htok with Hnv
+  letI : CrashGS etcdDistGF := (atCtx L).goose_crashGS
+  imod nodeCrash (GF := etcdDistGF) C.γ.cl srvClusterN id x ⊤ CoPset.subseteq_top $$ Hcl Hcr Htok with Hnv
   -- raft's initial state and the snapshot map
   ihave Hun' : iprop(raftState C.γ.cl id RaftState.init ∗
       ∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗
