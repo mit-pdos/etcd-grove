@@ -31,7 +31,7 @@ One entry per defect, newest first, in this format:
   per-member facts) gains `⌜V.W.nlog = V.R.E.γs.nlog⌝` (from `memberWatch_facts`'s `hW`). (The watch condition
   `onceLaw` needs no premise: `onceLaw_holds`, from `wLawsAt`'s model law, now with `txn.NoDupKeysPerRev L`,
   `srvApi.histLb_noDup`.)
-- **Decision:** pending coordinator-E (watchdist batch).
+- **Decision:** approved by coordinator-E, #92 7595095338 (watchdist batch).
 
 ## 2026-12-10: #92 watchdist G2: `Watch_dist`'s element promises the read update's `□ Q σ` only on a response that carries the state (`watchStateElemPD`); `kvWatcherW`/`kvWatcherK` follow
 
