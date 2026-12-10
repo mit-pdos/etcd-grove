@@ -50,7 +50,8 @@ The model (the note's points 1-6):
 * (renewhttp-fix, 2026-12-03) **Every registered protocol admits etcd's names-only clients' requests**
   (`Proto.namesOnlyOk`): `leasehttp.RenewHTTP` and the other names-only peer clients may send to any URL,
   with no protocol fact of its host, so a server's handler is promised `req` of their requests only if
-  every protocol admits them (`namesOnlyReq`; `notes/axiom-review/renewhttp-anyurl.md`).
+  every protocol admits them (`namesOnlyReq`; `notes/axiom-review/renewhttp-anyurl.md`). (lease 7(b), 2026-12-09)
+  A `POST` to `/leases/internal` only with a time-to-live request in its body (`leaseTTLReqOk`, `LeaseIntBody.lean`).
 * (2026-10-24, D42, rafthttp stage 7b) **A request's body is fixed or streamed.** A fixed body's
   bytes are the request's (`HReq.body`, from `NewRequest`'s reader at its bytes). A streamed body
   is a reader whose bytes the client does not hold (rafthttp's snapshot: the envelope, then the
@@ -90,6 +91,7 @@ public import Perennial.Ghost.DGhostVar
 public import Proof.unicode.utf8.Valid
 public import Perennial.Proof.errors.Base
 public import GooseLang.Ext.Fs.World
+public import Proof.net.http.LeaseIntBody
 
 @[expose] public section
 
@@ -224,9 +226,15 @@ protocol must admit these requests (`Proto.namesOnlyOk`). (F2 of #84 S3's axiom 
 coordinator-E, #84 7397025787) Also a `PRI`: real grpc sends the HTTP/2 client preface (`PRI * HTTP/2.0`) at
 `DialContext` to any address it is given, an HTTP one included, which grpc's model (connecting lazily) does not
 model; Go's net/http server hands that request to the handler (`examples/axiomcx/grpcpri/`,
-`notes/axiom-review/grpc-preface-anyaddr.md`), so every protocol must admit it too. -/
+`notes/axiom-review/grpc-preface-anyaddr.md`), so every protocol must admit it too. (lease 7(b) Phase A,
+2026-12-09, coordinator-E #84 7554378994) A `POST` to `/leases/internal` only with a body that decodes to a
+`LeaseInternalRequest` with its `LeaseTimeToLiveRequest` set (`leaseTTLReqOk`, `LeaseIntBody.lean`): what etcd's
+one sender of it, `TimeToLiveHTTP` (`leaseTimeToLive`'s follower arm), always sends, and what raft's protocol asks
+(`raftProto`'s lease clause), so that no names-only sender (`RenewHTTP`, `promoteMemberHTTP`'s empty body) can
+make the lease handler dereference a nil request (`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`). -/
 def namesOnlyReq (R : HReq) : Prop :=
-  (R.meth = go!"POST" ∨ R.meth = go!"GET" ∨ R.meth = go!"PRI") ∧ ∀ kv ∈ R.hdr, kv.1 ∈ namesOnlyHdrKeys
+  (R.meth = go!"POST" ∨ R.meth = go!"GET" ∨ R.meth = go!"PRI") ∧ (∀ kv ∈ R.hdr, kv.1 ∈ namesOnlyHdrKeys) ∧
+    (R.meth = go!"POST" ∧ R.path = go!"/leases/internal" → leaseTTLReqOk R.body)
 
 /-- (renewhttp-fix, 2026-12-03) **A protocol admits the names-only clients' requests** at any path: none
 is streamed (each is sent with a fixed body), and the request knowledge of each holds with no premise.
@@ -402,11 +410,29 @@ def httpProcSlots : Nat := 2 ^ 29
 `url.URL{Scheme: "http", Host: host, Path: path}.String()` returns. -/
 opaque urlOf (host path : GoString) : GoString
 
-/-- **A host `url.Parse` accepts** (opaque, pure; 2026-10-23, stage 4e): the `Host` of a URL that
-`url.Parse` returned (rafthttp's peer URLs, `types.NewURLs`). `NewRequest` of `urlOf host path`
-parses again; a host `url.Parse` rejects may fail it (a Go test: `"a b"`, `"a:b:c"`, `"a/b"` make
-`NewRequest` fail), so `NewRequest_spec` asks for it. -/
-opaque urlHostOk (host : GoString) : Prop
+/-- A byte of a host `url.Parse` keeps (`urlHostOk`): a letter, a digit, `.` or `-`. -/
+def urlHostByte (c : w8) : Prop :=
+  (48 ≤ c.toNat ∧ c.toNat ≤ 57) ∨ (65 ≤ c.toNat ∧ c.toNat ≤ 90) ∨ (97 ≤ c.toNat ∧ c.toNat ≤ 122) ∨
+    c.toNat = 46 ∨ c.toNat = 45
+
+instance (c : w8) : Decidable (urlHostByte c) := by unfold urlHostByte; infer_instance
+
+/-- **A host `url.Parse` keeps** (pure, decidable; 2026-10-23, stage 4e, opaque until hNS H7 N5, 2026-12-08, the
+ledger's entry "hNS H7 N5", coordinator-E #84 7506347044 C and 7507725931 C): `host:port`, a non-empty host of
+`urlHostByte`s, one `:`, a non-empty port of digits (the one grammar: `types.plainHostPort` is this). For such a
+host and a path `p` starting with `/`, `NewRequest` of `urlOf host p` and of `"http://" ++ host ++ p` returns no
+error, with `Host = host` and `Path = p` (`examples/premisefix/httphost`, measured, Go 1.27.3), which
+`NewRequest_spec` and `ClientGet_spec` take. Not claimed: IPv6 literals, a host with no port, an empty host or port,
+any other byte (`"a b"`, `"a:b:c"`, `"a/b"`, `"u@a:1"` fail or parse to another host). The grammar says nothing
+about which listener a host reaches: two of its hosts can reach one (`127.0.0.1:0PORT` and `LocalHost:PORT` both
+reach `127.0.0.1:PORT`, measured, #84 7507725931 C); what keeps an alias from answering for another address's
+protocol is `httpProtoAt`, not this grammar (`ClientGet_spec`). -/
+def urlHostOk (host : GoString) : Prop :=
+  let i := host.idxOf (58 : w8)
+  0 < i ∧ i + 1 < host.length ∧ (∀ c ∈ host.take i, urlHostByte c) ∧
+    (∀ c ∈ host.drop (i + 1), 48 ≤ c.toNat ∧ c.toNat ≤ 57)
+
+instance (host : GoString) : Decidable (urlHostOk host) := by unfold urlHostOk; infer_instance
 
 /-- `io.EOF`'s value (`io`'s package variable). -/
 def ioEOF (e : GoInterface) : IProp GF := globalAddr _root_.Perennial.io.EOF ↦□ e
@@ -1059,8 +1085,13 @@ approved, narrowed, by coordinator-E for Upamanyu, #85 7404301648, 7406929024) o
 `getClusterFromRemotePeers` builds it (`clientAt`: every field pinned, `Jar` zero; its `CheckRedirect` etcd's,
 `redirLastOk`), its round tripper `rt` the one etcd passes (`rafthttp.NewRoundTripper`'s, whose spec gives exactly
 these two facts: `roundTripperOk` of the network `H`, of dynamic type `*http.Transport`), at
-`url = "http://" ++ a ++ path`, `a` a host `url.Parse` keeps (`urlHostOk`) whose protocol is registered and dialed
-directly (`httpProtoAt`), `path` starting with `/` and `urlPathPlain`. Go (go1.27.3 `client.go:176-310, 486-767`)
+`url = "http://" ++ a ++ path`, `a` a host `url.Parse` keeps (`urlHostOk`, the grammar: the request's `Host` is `a`)
+whose protocol is registered and dialed directly (`httpProtoAt`), `path` starting with `/` and `urlPathPlain`. The
+grammar does not make `a` name one listener: two grammar hosts can reach the same one (`127.0.0.1:0PORT` and
+`LocalHost:PORT` both reach `127.0.0.1:PORT`, measured, #84 7507725931 C). What keeps an alias from answering with
+another address's protocol is `httpProtoAt a`: its only producer, `addr_set_proto`, spends `addrUnset a`, which comes
+only from `addrs_start`, under the canonical `Net.addrOk` (`a.b.c.d:p`, one spelling per listener); an alias has no
+`addrUnset`, so no `httpProtoAt`, and the triple cannot be applied at it. Go (go1.27.3 `client.go:176-310, 486-767`)
 builds the request (`NewRequest("GET", url, nil)`), sends it once with `send` (under a deadline context and with a
 `cancelTimerBody` wrapping the body when `tmo > 0`), and returns a `3xx` as it is (`CheckRedirect` answers
 `ErrUseLastResponse`; a `3xx` with no `Location` is returned before it is called; an unparsable `Location` is an
@@ -1325,7 +1356,10 @@ def MaxBytesReader_spec : Prop :=
       {{ (lr : GoInterfaceOk), RET #(GoInterface.ok lr);
           ∃ S' : List w8 → IProp GF,
             ⌜∀ r, S' r ⊢ ⌜r.length ≤ sint.nat n⌝⌝ ∗
-            io.readerOkOut io.scratchOut lr S' (fun _ e => mbErrTree e) ∗ S' [] ∗
+            -- (lease 7(b), 2026-12-09, coordinator-E #84 7554579585) an `io.EOF` of `lr` after `r` is the wrapped
+            -- reader's after the same `r`
+            io.readerOkOut io.scratchOut lr S'
+              (fun r e => iprop(mbErrTree e ∗ (∀ x, ioEOF x -∗ ⌜e = x⌝ -∗ E r e))) ∗ S' [] ∗
             □ (∀ r, S' r -∗ ∃ (r' : List w8) (hs' : List (GoString × GoString)),
               ⌜r <+: r'⌝ ∗ (S r' ∨ F r') ∗ respHdrs wr hs' ∗
               ⌜hs' = hs ∨ hs' = hdrSet hs go!"Connection" go!"close"⌝) }}
@@ -1478,7 +1512,9 @@ def respWriteHeader_spec (H : HttpNet GF) : Prop :=
 and `path` (`urlOf`, the URL `url.URL{Scheme: "http", Host: host, Path: path}.String()` gives, as
 rafthttp builds them): a request of method, host, path and body, no headers. (2026-10-23, stage 4d)
 No error for `GET` or `POST`: `NewRequest` fails only on an invalid method or a URL that does not
-parse, and the string of a parsed URL's host and a path parses (`urlHostOk`, stage 4e). (2026-10-24,
+parse, and the string of a grammar host and a path parses back to that host and path (`urlHostOk`, stage 4e; a
+grammar since hNS H7 N5, `examples/premisefix/httphost`). The host is the request's `Host` only: which listener it
+reaches is the client's (`ClientGet_spec`, `httpProtoAt`), not this triple's. (2026-10-24,
 D42) Of a fixed or a streamed body `K` (`bodyHas`): a streamed body's stream moves into the
 request (`reqStream`); Go keeps a reader that is not a `*bytes.Buffer`, `*bytes.Reader` or
 `*strings.Reader` as the body, of unknown length, which its client sends chunked. (premise-fixes-4,
@@ -2074,6 +2110,57 @@ theorem bodyReader_readerOkUntil (hR : bodyRead_spec (GF := GF)) (ri : GoInterfa
       icases Hs with (⟨-, Hs⟩ | ⟨-, Hs⟩)
       · ileft; iexact Hs
       · iright; iexact Hs
+  ipureintro; exact Hty
+
+/-- (lease 7(b), 2026-12-09) **`bodyReader_readerOkUntil`, its `EOF` at the whole body**: the same contract with
+the error predicate also saying that an `EOF` (`e`) comes only once all of `R.body` is read (`bodyRead_spec`'s
+`err = e → r ++ ys = R.body`): what `MaxBytesReader_spec`'s `EOF` clause passes on to a handler that reads a body
+whole. -/
+theorem bodyReader_readerOkUntilEOF (hR : bodyRead_spec (GF := GF)) (ri : GoInterfaceOk) (R : HReq)
+    (e : GoInterface) :
+    ioEOF e ⊢ readerOkUntil (GF := GF) io.keepOut ri (bodyReader (GoInterface.ok ri) R)
+      (fun r => iprop(bodyReader (GoInterface.ok ri) R r ∨ bodyFailed (GoInterface.ok ri) R r))
+      (fun r err => iprop(mbErrTree err ∗ ⌜err = e → r = R.body⌝)) := by
+  iintro #He
+  unfold readerOkUntil
+  imodintro
+  iintro %r %p %xs %Φ
+  imodintro
+  iintro ⟨Hs, Hp⟩ HΦ
+  iapply (hR _ ri R r p xs e rfl) $$ [$Hs $Hp $He]
+  inext
+  iintro %n %err ⟨%ys, %Hys, Hp, Hs, #Herr, %Hty⟩
+  iapply HΦ
+  iexists ys, _
+  iframe Hp
+  isplitr
+  · ipureintro; exact ⟨Hys.1, Hys.2, rfl⟩
+  ihave %Hwhole : ⌜err = e → r ++ ys = R.body⌝ $$ [Hs]
+  · icases Hs with (⟨%Hb, -⟩ | ⟨%Hf, -⟩)
+    · ipureintro; exact Hb.2.2
+    · ipureintro; intro h; exact absurd h Hf.2
+  isplitl [Hs]
+  · by_cases hn : err = GoInterface.nil
+    · ileft
+      icases Hs with (⟨-, Hs⟩ | ⟨%Hf, -⟩)
+      · iframe Hs; ipureintro; exact hn
+      · exact absurd hn Hf.1
+    · iright
+      isplitr
+      · ipureintro; exact hn
+      icases Hs with (⟨-, Hs⟩ | ⟨-, Hs⟩)
+      · ileft; iexact Hs
+      · iright; iexact Hs
+  isplitr
+  · iunfold io.errAt
+    iunfold io.errAt at Herr
+    icases Herr with (%Hn | #Ht)
+    · ileft; ipureintro; exact Hn
+    · iright
+      imodintro
+      isplitr
+      · iexact Ht
+      · ipureintro; exact Hwhole
   ipureintro; exact Hty
 
 /-- (#88 F1) A streamed request body that has yielded a byte is read by `io.Copy` only through `Read`

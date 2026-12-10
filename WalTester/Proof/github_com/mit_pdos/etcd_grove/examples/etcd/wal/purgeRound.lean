@@ -341,7 +341,7 @@ theorem purgeRound.wp_proof
   icases Hres with (⟨%names, %rs, %hrd, Hr⟩ | ⟨%he, -⟩)
   rotate_left
   · cases err with
-    | nil => exact absurd rfl he
+    | nil => exact absurd rfl he.1
     | ok e =>
       wp_auto
       iapply HΦ

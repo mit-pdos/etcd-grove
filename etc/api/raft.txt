@@ -35,6 +35,9 @@ importable Proof.go_etcd_io.raft.v3.NodeApiVocab
 # (2026-11-22, kvraft's checker) `readCtxAfter_agree`: a read context's log is unique (a law of
 # `InvNode`'s sealed `readCtxAfter`, in a module of its own so that it rebuilds no importer)
 importable Proof.go_etcd_io.raft.v3.ReadCtxLaws
+# (C1, 2026-12-09, approved by coordinator-E) `raftState_excl`/`raftState_excl_top`: two `raftState` fragments of
+# one id are contradictory (a law of `InvNode`'s sealed `raftState`, in a module of its own)
+importable Proof.go_etcd_io.raft.v3.RaftStateExcl
 # (2026-12-06, the one-`NewServer`-spec plan's M1, "M1 decisions 2") a node's start state, sealed:
 # `raft.nodeStartAt cl N vs id st` (`.boot ctxs`: `nodeBoot`, `raftState` at init, `nodeVacant`; `.restart S`), with
 # its intro/elim laws; the server's data directory (`srvMemberDir`) names it

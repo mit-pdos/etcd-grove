@@ -223,6 +223,21 @@ theorem seqName_tail {lay : WalLay} {pre : List SegG} {g0 g : SegG} {wr' : Nat}
   · obtain ⟨ix, h1⟩ := h pre.length g0 (by rw [hs]; simp)
     exact ⟨ix, by rw [hname]; exact h1⟩
 
+/-- `WalAbsD.nameZero` with the tail replaced by one of the same name. -/
+theorem nameZero_tail {lay : WalLay} {pre : List SegG} {g0 g : SegG} {wr' : Nat}
+    (h : lay.first = 0 → ∀ g, lay.segs[0]? = some g → ∃ sq, g.name = walFileName sq 0)
+    (hs : lay.segs = pre ++ [g0]) (hname : g.name = g0.name) :
+    (tailLay lay pre g wr').first = 0 → ∀ g', (tailLay lay pre g wr').segs[0]? = some g' →
+      ∃ sq, g'.name = walFileName sq 0 := by
+  intro hf g' hk
+  have hf' : lay.first = 0 := by simpa [tailLay] using hf
+  rcases getElem?_tail_cases hk with ⟨hk1, hk2⟩ | ⟨hk0, rfl⟩
+  · exact h hf' g' (by rw [hs, List.getElem?_append_left hk1]; exact hk2)
+  · have hp : pre = [] := List.eq_nil_of_length_eq_zero hk0.symm
+    subst hp
+    obtain ⟨sq, h1⟩ := h hf' g0 (by rw [hs]; simp)
+    exact ⟨sq, by rw [hname]; exact h1⟩
+
 /-- **The static relation with the tail and the write position changed** (see the file header). -/
 theorem walAbsD_tail {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
     {pre : List SegG} {g0 g : SegG} {wr' : Nat}
@@ -241,7 +256,8 @@ theorem walAbsD_tail {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay
   have hg0 : lay.segs.getLast? = some g0 := by rw [hs]; simp
   obtain ⟨-, -, hl0, -, -, -, hzS, hzZ⟩ := (habs.last g0 hg0).1 hex0
   refine ⟨?_, ?_, ?_, habs.cut, ?_, ?_, ?_, habs.synced, habs.lastSynced, habs.fit, habs.tailStop,
-    by simp [tailLay], by simpa [tailLay] using habs.cutPos, seqName_tail habs.seqName hs hname, habs.tgtPre⟩
+    by simp [tailLay], by simpa [tailLay] using habs.cutPos, seqName_tail habs.seqName hs hname, habs.tgtPre,
+    nameZero_tail habs.nameZero hs hname⟩
   · have h1 := habs.names.1; have h2 := habs.names.2
     rw [hs] at h1 h2
     simp only [tailLay, List.map_append, List.map_cons, List.map_nil] at h1 h2 ⊢

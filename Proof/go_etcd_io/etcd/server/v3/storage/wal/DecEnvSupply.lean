@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
 **`WalDecEnvSupply` proved** (2026-11-22): the decoder's environment from the WAL package's initialization, with
-`IoE` the `*PathError`s. `io.EOF`, `io.ErrUnexpectedEOF` and `walpb.ErrCRCMismatch` are three `errors.New` errors
+`IoE` the `*PathError`s, once the file system can fail on an inode (`¬ FsNoErrIno`, hNS H7 N1-e). `io.EOF`, `io.ErrUnexpectedEOF` and `walpb.ErrCRCMismatch` are three `errors.New` errors
 (`errors.newVar`, the `walpb` fact's cell), different by their messages (`errors.errorString_ne`);
 `errors.Is(_, io.EOF)` on `nil`, `io.EOF` and `io.ErrUnexpectedEOF` answers `==` (`errors.wp_Is_ptr` on `nil`,
 `errors.wp_Is_leaf` on a leaf); `ErrCRCMismatch` is a leaf `*errorString` (`errTreeNot_errorString`,
@@ -82,7 +82,7 @@ private theorem wp_Is_eof (xE : Loc) (e : GoInterface) (he : e = GoInterface.nil
 end eof
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -111,7 +111,8 @@ theorem wal_decEnvSupply : WalDecEnvSupply (GF := GF) := by
   ihave %hEU := _root_.Perennial.errors.errorString_ne xE xU _ _ (by decide) $$ SE SU
   ihave %hCE := _root_.Perennial.errors.errorString_ne xC xE _ _ (by decide) $$ SC SE
   subst hxC
-  iexists (fun x => ∃ pe : Loc, x = interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe), es xE, es xU
+  iexists (fun x => (∃ pe : Loc, x = interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe) ∧
+    ¬ FsNoErrIno), es xE, es xU
   isplitl
   · iunfold decEnv
     iPkgInit
@@ -120,7 +121,7 @@ theorem wal_decEnvSupply : WalDecEnvSupply (GF := GF) := by
     · iunfold isEofOk
       isplitl
       · ipureintro
-        refine ⟨es_ne hEU, fun ⟨pe, h⟩ => es_ne_pathError _ _ h, fun ⟨pe, h⟩ => es_ne_pathError _ _ h⟩
+        refine ⟨es_ne hEU, fun ⟨⟨pe, h⟩, _⟩ => es_ne_pathError _ _ h, fun ⟨⟨pe, h⟩, _⟩ => es_ne_pathError _ _ h⟩
       iintro !> %e %he
       iapply (wp_Is_eof xE e ?_) $$ Herr
       rcases he with h | h | h
@@ -135,7 +136,9 @@ theorem wal_decEnvSupply : WalDecEnvSupply (GF := GF) := by
       · iapply (errTreeTerm_errorString xC)
     · iPkgInit
   · ipureintro
-    exact ⟨fun pe => ⟨pe, rfl⟩, fun ⟨pe, h⟩ => by cases h⟩
+    refine ⟨fun hw pe => ⟨⟨pe, rfl⟩, hw⟩, ?_, fun _ h => h.2⟩
+    rintro ⟨⟨pe, h⟩, -⟩
+    cases h
 
 end proof
 

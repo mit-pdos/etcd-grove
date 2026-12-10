@@ -25,6 +25,28 @@ namespace crashK
 
 open Iris Iris.BI Iris.ProofMode Fs backend bkImage go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
+section codeQ
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- (hNS H7, N4 (b1)) **What a lent open's commit leaves code** (`newFileM`'s `Qc` for `srvOpen0Lent`, `srvOpen1Lent`):
+its witness at `ph` and a quarter of the claim on `db` of `J`. Code's half of the claim is split in quarters for the
+open: one is the caller's part `osCrOwn` (`qo = some ¼`), one stays in the update to agree with the rows' history, where
+it joins the rows' half (`r = ¾`); the commit hands the `¾` back as the rows' half and this quarter, which the open's
+closing wand joins with the caller's part again. -/
+def srvCodeQc (Wt : RowPh → IProp GF) (ph : RowPh) (J : Ino) : Option (Nat × Nat × Ino) × Ino → IProp GF :=
+  fun _ => iprop(Wt ph ∗ onFs iprop(∃ hh : NamesH, osNames J (.only [go!"db"]) (DFrac.own Qp.quarter) hh))
+
+private theorem srvRowShare_quarters : srvRowShare = Qp.quarter + Qp.quarter :=
+  Subtype.ext (by simp only [srvRowShare, Qp.val_half, Qp.val_one, Qp.val_add, Qp.val_quarter]; grind)
+
+private theorem threeQuarters_srvRowShare : Qp.threeQuarters = srvRowShare + Qp.quarter :=
+  Subtype.ext (by simp only [srvRowShare, Qp.val_half, Qp.val_one, Qp.val_add, Qp.val_quarter,
+    Qp.val_threeQuarters]; grind)
+
+end codeQ
+
 section kb
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -487,7 +509,9 @@ open the snapshot's settled file and the payload at `(Ds, Ds)` (`srvKBWF_top`); 
 The commit closes them at `⟨w, .open1 j⟩` with the open's record (`bkRecAt`, persistent), code's crashed-side token
 `token B.γt1`, and the row's half of the claim with code's durable promise (`durNamed is`, at the same history), and
 leaves code the witness there, (B4-R R7, (P1)'s treatment) with code's half of the claim on the renamed name and the
-shot naming its inode (`srvOpen1Qc`; code keeps half of the directory's side for it, as `srvOpen0Lent`). -/
+shot naming its inode (`srvOpen1Qc`; code keeps half of the directory's side for it, as `srvOpen0Lent`). (hNS H7, N4
+(b1)) As `srvOpen0Lent`, code's half of the claim in quarters (`srvCodeQc`), joined back by the open's closing wand into
+`srvOpen1Qc`; the open's mode no longer names the inode: the outcome's is `is`, the renamed name's file (`crIno`). -/
 theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (id : w64) (dd : GoString)
     (B : SrvRowsB GF) (KT KP : IProp GF) (w : WalPh) (j : w64) (P : BParams) (W Pk : BNames → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (dst dsn : GoString) (is : Ino) (Ds : Data)
@@ -499,8 +523,8 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
       kbStepI (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr1 B.Dn) IC ∗ kbSyncI (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr1 B.Dn) Out ∗
       savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗ savedPredOwn gout DFrac.discard Out ∗
       fileAtID dst srvRowShare is B.J (fun i => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs i Ds)) ⊢
-    newFileM dst false Ds (srvOpen1Qc Wt B w j dst) P W Pk
-      (.crash is (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr1 B.Dn) IC Out gic gout B.γt1 rfl (fun _ _ => inferInstance)) := by
+    newFileM dst false Ds (srvCodeQc Wt ⟨w, .open1 j⟩ B.J) (fun _ => srvOpen1Qc Wt B w j dst) P W Pk
+      (.crash (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr1 B.Dn) IC Out gic gout B.γt1 rfl (fun _ _ => inferInstance)) := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [fileAtID, onFs_none hfs]
     iintro ⟨-, -, -, -, -, -, -, Hf⟩
@@ -508,44 +532,75 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
   letI := S; letI := ok; letI := has
   have hfs' : ∃ c, theFs GF = some c := ⟨_, hfs⟩
   have hdb : NameOk go!"db" := by unfold NameOk; decide
-  have hsplit : ∀ hh : NamesH, osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own 1) hh ⊣⊢
-      osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own srvRowShare) hh ∗
-        osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own srvRowShare) hh := by
+  have hsplit : ∀ hh : NamesH, osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own srvRowShare) hh ⊣⊢
+      osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own Qp.quarter) hh ∗
+        osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own Qp.quarter) hh := by
     intro hh
-    have hf := osNames_frac (L := hG.goose_localGS) B.J (.only [go!"db"]) srvRowShare srvRowShare hh
-    unfold srvRowShare at hf ⊢
-    rwa [Qp.half_add_half] at hf
+    rw [srvRowShare_quarters]
+    exact osNames_frac (L := hG.goose_localGS) B.J (.only [go!"db"]) Qp.quarter Qp.quarter hh
+  have h34 : ∀ hh : NamesH, osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own Qp.threeQuarters) hh ⊣⊢
+      osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own srvRowShare) hh ∗
+        osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own Qp.quarter) hh := by
+    intro hh
+    rw [threeQuarters_srvRowShare]
+    exact osNames_frac (L := hG.goose_localGS) B.J (.only [go!"db"]) srvRowShare Qp.quarter hh
   have hle : (⟨w, .renamed j⟩ : RowPh) ≤ ⟨w, .open1 j⟩ :=
     ⟨Std.IsPreorder.le_refl w, by simp [BkPh.rank], fun j1 j2 h1 h2 => Option.some.inj (h1.symm.trans h2)⟩
-  simp only [newFileM, fileAtID, nameAtFQJD, srvOpen1Qc, nameAtFQJ, onFs_some hfs]
+  simp only [newFileM, fileAtID, nameAtFQJD, srvOpen1Qc, srvCodeQc, nameAtFQJ, onFs_some hfs]
   iintro ⟨#Hlent, #Hs, Htok, Hstep, Hsync, Hsv, Hso, ⟨%R, %d, %b, %dq, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hc, Hn, #Hnc⟩, HW, -⟩
   obtain ⟨hpath, hb, hi, hfit⟩ := hp
   have hbdb : b = go!"db" := by
     have h1 := congrArg baseOf (hpath.symm.trans hdst)
     rwa [Fs.baseOf_child' _ _ hb, Fs.baseOf_child' _ _ hdb] at h1
   subst hbdb
-  -- code keeps half of the directory's side for the half of the claim the commit hands back ((P1)'s treatment)
+  -- code keeps half of the directory's side for the half of the claim the open's closing wand hands back ((P1)'s
+  -- treatment), and splits its half of the claim in quarters: the open's part, and the update's
   icases osPathS_dfracHalf R d dq B.J $$ Hp with ⟨Hp, Hp2⟩
   icases (osCallPerm_halves (callKey R d) qc).1 $$ Hc with ⟨Hc, Hc2⟩
+  icases (hsplit h).1 $$ Hn with ⟨Hn, Hq⟩
   iunfold srvFilesLent at Hlent
   isplitr
   · ipureintro; trivial
   isplitr [Hstep Hsync Hsv Hso]
   rotate_left
   · iframe Hstep Hsync Hsv Hso
-  iexists B.J, go!"db", h
+  iexists B.J, go!"db", NameSet.only [go!"db"], h, some Qp.quarter, Qp.threeQuarters
+  simp only [bbolt.openFileC, hi, osCrOwn, osCrSplit]
   isplitr
-  · ipureintro; exact hi
+  · ipureintro
+    exact ⟨by simp [NameSet.Mem], Qp.quarter_add_threeQuarters, fun J hJ => by simp [hi] at hJ⟩
   isplitl [Hp Hc]
   · iunfold nameDirF
     iexists R, d, dfracHalf dq, qc.half
     iframe Hinv Hsh Hp Hc
     ipureintro; exact ⟨hpath, hb, hfit⟩
-  iapply osAUnc_coiter _ _ _ iprop(osNames B.J (.only [go!"db"]) (DFrac.own srvRowShare) h ∗
-      Wt ⟨w, .renamed j⟩ ∗ token B.γt1 ∗ osPathS R d (dfracHalf dq) B.J ∗ osCallPerm (callKey R d) qc.half)
+  isplitl [Hq]
+  · iexact Hq
+  isplitr [Hp2 Hc2]
+  rotate_left
+  · -- after the open: code's quarter from the commit and the open's part join into code's half on the renamed name
+    iintro %x %oc
+    rcases oc with _ | ⟨y, s, i⟩
+    · simp only [osCrOutO, crOut, ocDur]
+      iintro %_ ⟨HW, %h', Hq'⟩ Hout -
+      icases osNames_agree B.J (.only [go!"db"]) _ _ h' h $$ Hq' Hout with %hh
+      subst hh
+      ihave Hn := (hsplit h').2 $$ [Hq' Hout]
+      · iframe Hq' Hout
+      iframe HW
+      iexists is, Ds
+      iframe Hs
+      iexists R, d, go!"db", dfracHalf dq, qc.half, h'
+      iframe Hinv Hsh Hp2 Hc2 Hn
+      ipureintro; exact ⟨hpath, hb, hi, hfit⟩
+    · simp only [osCrOutO, crOut]
+      iintro - - ⟨%hc, -⟩ -
+      exact absurd (hi.symm.trans hc.1) (Option.some_ne_none _)
+  iapply osAUnc_coiter _ _ _ iprop(osNames B.J (.only [go!"db"]) (DFrac.own Qp.quarter) h ∗
+      Wt ⟨w, .renamed j⟩ ∗ token B.γt1)
       ((((⊤ : CoPset) \ ↑(dbNs dst)) \ ↑osN) \ ↑osShN)
-    $$ [] [$Hn $HW $Htok $Hp2 $Hc2]
-  iintro !> ⟨Hn, HW, Htok, Hp2, Hc2⟩
+    $$ [] [$Hn $HW $Htok]
+  iintro !> ⟨Hn, HW, Htok⟩
   unfold osAUncPre
   iintro Hnc0
   -- the rows at `.renamed j`
@@ -556,10 +611,10 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
   icases srvSnapShot_agree B.γs is is' Ds Ds' $$ [$Hs $Hs'] with %hsa
   obtain ⟨hs1, hs2⟩ := hsa
   subst hs1; subst hs2
-  -- the row's half of `db`'s claim joins code's: the same history
+  -- the row's half of `db`'s claim joins the update's quarter of code's: the same history
   icases osNames_agree B.J (.only [go!"db"]) _ _ h0 h $$ Hn0 Hn with %hh
   subst hh
-  ihave Hn := (hsplit h0).2 $$ [Hn Hn0]
+  ihave Hn := (h34 h0).2 $$ [Hn Hn0]
   · iframe Hn Hn0
   ihave ⟨HK, HKb⟩ := srvKBWF_top γ B.ρo B.γm B.γf B.γq B.γpf B.γr1 B.Dn _ Ds $$ HK
   imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ ((((⊤ : CoPset) \ ↑(dbNs dst)) \ ↑osN) \ ↑osShN) \ ↑Nk
@@ -582,7 +637,7 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
       · exact absurd h0 hDs
     imod Hmcl with -
     ihave HK := HKb $$ HK
-    icases (hsplit h0).1 $$ Hn with ⟨Hn, Hn0⟩
+    icases (h34 h0).1 $$ Hn with ⟨Hn0, Hn⟩
     imod Hcl $$ %(⟨w, .renamed j⟩ : RowPh) %(Std.IsPreorder.le_refl _) [HWal Hf0 Hfs Hn0 HK Hl2 Hv1] [] with HW
     · isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkRenNameHQ]
       iframe HWal Hl2 Hv1
@@ -595,38 +650,50 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
     · iexact HP
     try dsimp only
     imodintro
-    iframe Hn HW Htok Hp2 Hc2
-  · -- commit: the rows closed at `.open1 j`
-    iintro %u ⟨#Hrec, Hn⟩
-    imod Hmcl with -
-    icases (hsplit h0).1 $$ Hn with ⟨Hcode, Hn0⟩
-    icases (lc_split (n := 1) (m := 1)).1 $$ Hl2 with ⟨Hl1, Hl1'⟩
-    imod Hcl $$ %(⟨w, .open1 j⟩ : RowPh) %hle [HWal Hn0 Hl1 Hl1' Htok Hv1] [] with HW
-    · isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkNameHQ]
-      iframe HWal Hl1 Hl1' Htok Hv1
-      isplitr
-      · ipureintro; exact hfs'
-      iexists is, Ds
-      iframe Hs
-      iexists h0
-      iframe Hn0 Hnc
-    · inext
+    iframe Hn HW Htok
+  · -- commit: the rows closed at `.open1 j`; the outcome is the renamed name's file `is` (nothing created)
+    iintro %x
+    rcases x with ⟨_ | ⟨y, s, i⟩, i'⟩
+    · simp only [crOut]
+      iintro ⟨%hcr, #Hrec, Hn⟩
+      have hx : i' = is := by
+        simp only [crIno] at hcr
+        rw [hi] at hcr
+        injection hcr with hcr
+        injection hcr with hcr
+        exact hcr.symm
+      subst hx
+      imod Hmcl with -
+      icases (h34 h0).1 $$ Hn with ⟨Hn0, Hcode⟩
+      icases (lc_split (n := 1) (m := 1)).1 $$ Hl2 with ⟨Hl1, Hl1'⟩
+      imod Hcl $$ %(⟨w, .open1 j⟩ : RowPh) %hle [HWal Hn0 Hl1 Hl1' Htok Hv1] [] with HW
+      · isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkNameHQ]
+        iframe HWal Hl1 Hl1' Htok Hv1
+        isplitr
+        · ipureintro; exact hfs'
+        iexists i', Ds
+        iframe Hs
+        iexists h0
+        iframe Hn0 Hnc
+      · inext
+        imodintro
+        isimp only [srvRowsP, srvBkRowP, onFs_some hfs] at HP
+        isimp only [srvRowsP, srvBkRowP, onFs_some hfs]
+        icases HP with ⟨#HWP, #HSh⟩
+        iframe HWP HSh
+        iexists i', Ds, IC, Out, gic, gout, P, W, Pk
+        iframe Hs Hrec
+      try dsimp only
       imodintro
-      isimp only [srvRowsP, srvBkRowP, onFs_some hfs] at HP
-      isimp only [srvRowsP, srvBkRowP, onFs_some hfs]
-      icases HP with ⟨#HWP, #HSh⟩
-      iframe HWP HSh
-      iexists is, Ds, IC, Out, gic, gout, P, W, Pk
-      iframe Hs Hrec
-    try dsimp only
-    imodintro
-    -- code's half of the claim on the renamed name, back with its kept half of the directory's side ((P1)'s treatment)
-    iframe HW
-    iexists is, Ds
-    iframe Hs
-    iexists R, d, go!"db", dfracHalf dq, qc.half, h0
-    iframe Hinv Hsh Hp2 Hc2 Hcode
-    ipureintro; exact ⟨hpath, hb, hi, hfit⟩
+      -- code's quarter of the claim, for the open's closing wand
+      try simp only [srvCodeQc, onFs_some hfs]
+      isplitl [HW]
+      · iexact HW
+      iexists h0
+      iexact Hcode
+    · simp only [crOut]
+      iintro ⟨-, -, %hc, -⟩
+      exact absurd (hi.symm.trans hc.1) (Option.some_ne_none _)
 
 /-- The floored payload's counters (item 3's abort: the settled row keeps them, `srvKBC`). -/
 theorem srvKBWF_counters (γ : SrvRaft) (ρo : ReqNames) (γm γf γq γpf γr : GName) (D0 Dl Dn : Data) :
@@ -644,7 +711,10 @@ half of `db`'s claim (`nameAtFQJ … srvRowShare B.i0 B.J`, held from the restar
 counters `srvKBC` with its persistent images `bkPayload`, `srvKBWF_open`); an abort closes the rows
 unchanged (the counters back, `srvKBWF_counters`). The commit closes them at `⟨w, .open0⟩` with the open's record
 (`bkRecAt`, persistent), the row's credits, token and live tokens, and the row's half of the claim with its promise,
-and leaves code the witness there. -/
+and leaves code the witness there. (hNS H7, N4 (b1)) The open takes code's half of the claim in quarters
+(`srvCodeQc`): the caller's part `qo = some ¼`, and a quarter the update joins with the row's half (`r = ¾`), whose
+commit returns it; the open's closing wand joins the two quarters back into code's half, at the name's file `B.i0` (the
+outcome's inode, `crIno`: the name is a file, so the open creates nothing). -/
 theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (id : w64) (dd : GoString)
     (B : SrvRowsB GF) (w : WalPh) (P : BParams) (W Pk : BNames → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (dst dsn : GoString)
@@ -655,8 +725,9 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
       kbStepI (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC ∗ kbSyncI (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) Out ∗
       savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗ savedPredOwn gout DFrac.discard Out ∗
       onFs (nameAtFQJ dst srvRowShare B.i0 B.J) ∗ Wt ⟨w, .settled⟩ ⊢
-    newFileM dst false B.Dn (iprop(Wt ⟨w, .open0⟩ ∗ onFs (nameAtFQJ dst srvRowShare B.i0 B.J))) P W Pk
-      (.crash B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC Out gic gout B.γt rfl (fun _ _ => inferInstance)) := by
+    newFileM dst false B.Dn (srvCodeQc Wt ⟨w, .open0⟩ B.J)
+      (fun x => iprop(⌜x.2 = B.i0⌝ ∗ Wt ⟨w, .open0⟩ ∗ onFs (nameAtFQJ dst srvRowShare B.i0 B.J))) P W Pk
+      (.crash (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC Out gic gout B.γt rfl (fun _ _ => inferInstance)) := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [onFs_none hfs]
     iintro ⟨-, -, -, -, -, Hf, -⟩
@@ -664,45 +735,80 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
   letI := S; letI := ok; letI := has
   have hfs' : ∃ c, theFs GF = some c := ⟨_, hfs⟩
   have hdb : NameOk go!"db" := by unfold NameOk; decide
-  have hsplit : ∀ hh : NamesH, osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own 1) hh ⊣⊢
-      osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own srvRowShare) hh ∗
-        osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own srvRowShare) hh := by
+  have hsplit : ∀ hh : NamesH, osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own srvRowShare) hh ⊣⊢
+      osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own Qp.quarter) hh ∗
+        osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own Qp.quarter) hh := by
     intro hh
-    have hf := osNames_frac (L := hG.goose_localGS) B.J (.only [go!"db"]) srvRowShare srvRowShare hh
-    unfold srvRowShare at hf ⊢
-    rwa [Qp.half_add_half] at hf
+    rw [srvRowShare_quarters]
+    exact osNames_frac (L := hG.goose_localGS) B.J (.only [go!"db"]) Qp.quarter Qp.quarter hh
+  have h34 : ∀ hh : NamesH, osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own Qp.threeQuarters) hh ⊣⊢
+      osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own srvRowShare) hh ∗
+        osNames (L := hG.goose_localGS) B.J (.only [go!"db"]) (DFrac.own Qp.quarter) hh := by
+    intro hh
+    rw [threeQuarters_srvRowShare]
+    exact osNames_frac (L := hG.goose_localGS) B.J (.only [go!"db"]) srvRowShare Qp.quarter hh
   have hle : (⟨w, .settled⟩ : RowPh) ≤ ⟨w, .open0⟩ :=
     ⟨Std.IsPreorder.le_refl w, by simp [BkPh.rank], fun j1 j2 h1 _ => by simp [BkPh.idx] at h1⟩
-  simp only [newFileM, nameAtFQJ, onFs_some hfs]
+  simp only [newFileM, nameAtFQJ, srvCodeQc, onFs_some hfs]
   iintro ⟨#Hlent, Hstep, Hsync, Hsv, Hso, ⟨%R, %d, %b, %dq, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hc, Hn⟩, HW⟩
   obtain ⟨hpath, hb, hi, hfit⟩ := hp
   have hbdb : b = go!"db" := by
     have h1 := congrArg baseOf (hpath.symm.trans hdst)
     rwa [Fs.baseOf_child' _ _ hb, Fs.baseOf_child' _ _ hdb] at h1
   subst hbdb
-  -- code keeps half of the directory's side (its path and call permission) for the half of the claim the commit
-  -- hands back ((P1))
+  -- code keeps half of the directory's side (its path and call permission) for the half of the claim the open's
+  -- closing wand hands back ((P1)), and splits its half of the claim in quarters: the open's part, and the update's
   icases osPathS_dfracHalf R d dq B.J $$ Hp with ⟨Hp, Hp2⟩
   icases (osCallPerm_halves (callKey R d) qc).1 $$ Hc with ⟨Hc, Hc2⟩
+  icases (hsplit h).1 $$ Hn with ⟨Hn, Hq⟩
   iunfold srvFilesLent at Hlent
   isplitr
   · ipureintro; trivial
   isplitr [Hstep Hsync Hsv Hso]
   rotate_left
   · iframe Hstep Hsync Hsv Hso
-  iexists B.J, go!"db", h
+  iexists B.J, go!"db", NameSet.only [go!"db"], h, some Qp.quarter, Qp.threeQuarters
+  simp only [bbolt.openFileC, hi, osCrOwn, osCrSplit]
   isplitr
-  · ipureintro; exact hi
+  · ipureintro
+    exact ⟨by simp [NameSet.Mem], Qp.quarter_add_threeQuarters, fun J hJ => by simp [hi] at hJ⟩
   isplitl [Hp Hc]
   · iunfold nameDirF
     iexists R, d, dfracHalf dq, qc.half
     iframe Hinv Hsh Hp Hc
     ipureintro; exact ⟨hpath, hb, hfit⟩
-  iapply osAUnc_coiter _ _ _ iprop(osNames B.J (.only [go!"db"]) (DFrac.own srvRowShare) h ∗
-      Wt ⟨w, .settled⟩ ∗ osPathS R d (dfracHalf dq) B.J ∗ osCallPerm (callKey R d) qc.half)
+  isplitl [Hq]
+  · iexact Hq
+  isplitr [Hp2 Hc2]
+  rotate_left
+  · -- after the open: code's quarter from the commit and the open's part join into code's half at the name's file
+    iintro %x %oc
+    rcases oc with _ | ⟨y, s, i⟩
+    · simp only [osCrOutO, crOut, ocDur]
+      iintro %hcr ⟨HW, %h', Hq'⟩ Hout -
+      have hx : x.2 = B.i0 := by
+        simp only [crIno] at hcr
+        rw [hi] at hcr
+        injection hcr with hcr
+        injection hcr with hcr
+        exact hcr.symm
+      icases osNames_agree B.J (.only [go!"db"]) _ _ h' h $$ Hq' Hout with %hh
+      subst hh
+      ihave Hn := (hsplit h').2 $$ [Hq' Hout]
+      · iframe Hq' Hout
+      isplitr
+      · ipureintro; exact hx
+      iframe HW
+      iexists R, d, go!"db", dfracHalf dq, qc.half, h'
+      iframe Hinv Hsh Hp2 Hc2 Hn
+      ipureintro; exact ⟨hpath, hb, hi, hfit⟩
+    · simp only [osCrOutO, crOut]
+      iintro - - ⟨%hc, -⟩ -
+      exact absurd (hi.symm.trans hc.1) (Option.some_ne_none _)
+  iapply osAUnc_coiter _ _ _ iprop(osNames B.J (.only [go!"db"]) (DFrac.own Qp.quarter) h ∗ Wt ⟨w, .settled⟩)
       ((((⊤ : CoPset) \ ↑(dbNs dst)) \ ↑osN) \ ↑osShN)
-    $$ [] [$Hn $HW $Hp2 $Hc2]
-  iintro !> ⟨Hn, HW, Hp2, Hc2⟩
+    $$ [] [$Hn $HW]
+  iintro !> ⟨Hn, HW⟩
   unfold osAUncPre
   iintro Hnc0
   -- the rows at `.settled`
@@ -710,10 +816,10 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
     with ⟨Hnc0, HT, #HP, Hcl⟩
   isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkNameHQ] at HT
   icases HT with ⟨HWal, -, Hf0, ⟨%h0, Hn0, #Hc0⟩, HKC, Hl1, Hl2, Htok, Hv, Hv1, Hpend⟩
-  -- the row's half of `db`'s claim joins code's: the same history
+  -- the row's half of `db`'s claim joins the update's quarter of code's: the same history
   icases osNames_agree B.J (.only [go!"db"]) _ _ h0 h $$ Hn0 Hn with %hh
   subst hh
-  ihave Hn := (hsplit h0).2 $$ [Hn Hn0]
+  ihave Hn := (h34 h0).2 $$ [Hn Hn0]
   · iframe Hn Hn0
   -- the payload at `(B.Dn, B.Dn)`: the row's counters and its persistent images
   have hKPt : Timeless (bkPayload (GF := GF) γ B.ρo B.Dn B.Dn) := by unfold bkPayload; infer_instance
@@ -746,7 +852,7 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
         iapply bkImgAny_not_fresh γ B.ρo B.Dn (Or.inl h0) $$ HI
     imod Hmcl with -
     ihave HKC := srvKBWF_counters γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn B.Dn B.Dn $$ HK
-    icases (hsplit h0).1 $$ Hn with ⟨Hn, Hn0⟩
+    icases (h34 h0).1 $$ Hn with ⟨Hn0, Hn⟩
     imod Hcl $$ %(⟨w, .settled⟩ : RowPh) %(Std.IsPreorder.le_refl _)
       [HWal Hf0 Hn0 HKC Hl1 Hl2 Htok Hv Hv1 Hpend] [] with HW
     · isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkNameHQ]
@@ -758,33 +864,47 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
     · iexact HP
     try dsimp only
     imodintro
-    iframe Hn HW Hp2 Hc2
-  · -- commit: the rows closed at `.open0`
-    iintro %u ⟨#Hrec, Hn⟩
-    imod Hmcl with -
-    icases (hsplit h0).1 $$ Hn with ⟨Hcode, Hn0⟩
-    imod Hcl $$ %(⟨w, .open0⟩ : RowPh) %hle [HWal Hn0 Hl1 Hl2 Htok Hv Hv1 Hpend] [] with HW
-    · isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkNameHQ]
-      iframe HWal Hl1 Hl2 Htok Hv Hv1 Hpend
-      isplitr
-      · ipureintro; exact hfs'
-      iexists h0
-      iframe Hn0 Hc0
-    · inext
+    iframe Hn HW
+  · -- commit: the rows closed at `.open0`; the outcome is the name's file (the name is a file: nothing created)
+    iintro %x
+    rcases x with ⟨_ | ⟨y, s, i⟩, i'⟩
+    · simp only [crOut]
+      iintro ⟨%hcr, #Hrec, Hn⟩
+      have hx : i' = B.i0 := by
+        simp only [crIno] at hcr
+        rw [hi] at hcr
+        injection hcr with hcr
+        injection hcr with hcr
+        exact hcr.symm
+      subst hx
+      imod Hmcl with -
+      icases (h34 h0).1 $$ Hn with ⟨Hn0, Hcode⟩
+      imod Hcl $$ %(⟨w, .open0⟩ : RowPh) %hle [HWal Hn0 Hl1 Hl2 Htok Hv Hv1 Hpend] [] with HW
+      · isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkNameHQ]
+        iframe HWal Hl1 Hl2 Htok Hv Hv1 Hpend
+        isplitr
+        · ipureintro; exact hfs'
+        iexists h0
+        iframe Hn0 Hc0
+      · inext
+        imodintro
+        isimp only [srvRowsP, srvBkRowP, onFs_some hfs] at HP
+        isimp only [srvRowsP, srvBkRowP, onFs_some hfs]
+        icases HP with ⟨#HWP, #HSh, -⟩
+        iframe HWP HSh
+        iexists IC, Out, gic, gout, P, W, Pk
+        iexact Hrec
+      try dsimp only
       imodintro
-      isimp only [srvRowsP, srvBkRowP, onFs_some hfs] at HP
-      isimp only [srvRowsP, srvBkRowP, onFs_some hfs]
-      icases HP with ⟨#HWP, #HSh, -⟩
-      iframe HWP HSh
-      iexists IC, Out, gic, gout, P, W, Pk
-      iexact Hrec
-    try dsimp only
-    imodintro
-    -- code's half of the claim, back with its kept half of the directory's side ((P1))
-    iframe HW
-    iexists R, d, go!"db", dfracHalf dq, qc.half, h0
-    iframe Hinv Hsh Hp2 Hc2 Hcode
-    ipureintro; exact ⟨hpath, hb, hi, hfit⟩
+      -- code's quarter of the claim, for the open's closing wand
+      try simp only [srvCodeQc, onFs_some hfs]
+      isplitl [HW]
+      · iexact HW
+      iexists h0
+      iexact Hcode
+    · simp only [crOut]
+      iintro ⟨-, -, %hc, -⟩
+      exact absurd (hi.symm.trans hc.1) (Option.some_ne_none _)
 
 /-! ### Task 4's wiring pieces (B4-R R4, 2026-12-05): the `.recover` bundle's lent parts and (T3a)'s code half -/
 
@@ -855,8 +975,8 @@ theorem srvRecLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
         (fun is => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Ds))) ∗
     (∀ is : Fs.Ino, fileAtID dst srvRowShare is B.J (fun i => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs i Ds)) -∗
       renamedDur src dst -∗
-      newFileM dst nf Ds (srvOpen1Qc Wt B w j dst) P W Pk
-        (.crash is (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr1 B.Dn) (fun Dn S => srvICF γ B.ρo B.γr1 B.γq B.Dn Dn S)
+      newFileM dst nf Ds (srvCodeQc Wt ⟨w, .open1 j⟩ B.J) (fun _ => srvOpen1Qc Wt B w j dst) P W Pk
+        (.crash (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr1 B.Dn) (fun Dn S => srvICF γ B.ρo B.γr1 B.γq B.Dn Dn S)
           (fun D => monoNatLbOwn B.γpf (uint.nat (metaIdxOf D))) gic gout B.γt1 rfl (fun _ _ => inferInstance))) := by
   subst hnf
   have hI := srvRecIdx B.Dn Ds c jx hc hj hlt

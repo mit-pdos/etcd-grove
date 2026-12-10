@@ -39,7 +39,7 @@ theorem bootRestart.confState_wp (hBCS : buildConfStateFromV3store.spec (GF := G
     (N : Nat) (D : backend.Data) (hdec : membership.membersDecode (backend.rbData d.P D))
     (hm : d.P.has mvcc.membersBI) (hmr : d.P.has mvcc.membersRemovedBI) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜lg ≠ null⌝ ∗ threadTok ∗
-        bootNewPostIn d.γB d.P W Pk (bootLeft N) d.be D ∗ backend.rbNoClaim d.γB d.P membership.memberBkts }}
+        bootNewPostIn d.γB d.P W Pk (bootLeft N) d.be D none ∗ backend.rbNoClaim d.γB d.P membership.memberBkts }}
       (App (App (Val (@! buildConfStateFromV3store)) (Val #lg))
         (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #d.be : GoInterface)))

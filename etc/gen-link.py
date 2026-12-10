@@ -821,13 +821,16 @@ EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarm
 # `newestSnapshotEntry` takes (`=` callee)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex"]
 # (B1 bridge, 2026-12-04) the WAL Link's results at the file extension's instances, which the restart's
-# callees take as terms (`=_root_.Perennial.EtcdGrove.walfs.*`: `TouchDirAll.specExisting`, `IsDirWriteable`,
+# callees take as terms (`=_root_.Perennial.EtcdGrove.walfs.*`: `TouchDirAll.spec` (`.dir`), `IsDirWriteable`,
 # `wal.Exist`, `wal.Unsaved`), and the WAL decoder's environment (`wal_decEnvSupply`, `wal.Unsaved`'s premise)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.Link",
                               "Proof.go_etcd_io.etcd.server.v3.storage.wal.DecEnvSupply"]
 # (B1 bridge, 2026-12-04) `openWALFromSnapshot`'s WAL callees at the server's model (`=srvWal*_linked`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalLinked",
                               "Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetTerm"]
+# (hNS H7 N3, 2026-12-08) `removeBackendDurably`'s os callees, taken as terms (`=…os.Remove.wp_proofAbsentS`,
+# `wp_proofFileSncNFmt`, `errors.IsPathErrnoNotExist.wp_proof`)
+EXTRA_IMPORTS["--server"] += ["Proof.os.RemoveAbsentS", "Proof.os.RemoveN", "Proof.errors.IsPathErrnoNotExist"]
 # (wal-hdl-room step 4, 2026-12-06) the reopened WAL's slot, proved (`=wal.Reopen.specSrv.law_holds`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.etcdserver.WalReopenLawHolds"]
 # (B1, 2026-12-04) `recoverSnapshot`'s protobuf callees, proved by pb37 (`=proto.*.wp_proof_linked`)

@@ -121,23 +121,25 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- **What opening a database file holding `D` needs besides the file** (see the file header). -/
 def openPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
-    (D : Data) (W Pk K : BNames → IProp GF) (md : BMode HasLC.hasLC GF) : IProp GF :=
+    (D : Data) (W Pk K : BNames → IProp GF) (md : BModeF HasLC.hasLC GF) : IProp GF :=
   iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.Wf ∧ P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60⌝ ∗ zapLoggerOk cfg.Logger' ∗
     (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-    hooksOk P W Pk h ∗ (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗ kbIcM P W Pk md γ) ∗
+    -- (hNS H7, N4) at the inode the open reports
+    hooksOk P W Pk h ∗ (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
+      kbIcM P W Pk (md.at i0) γ) ∗
     -- (sweep repairs 1, B4) `ETCD_VERIFY` off (the new backend's `isBackend` carries it)
     ⌜EtcdVerifyOff (GF := GF)⌝)
 
 /-- (K-16) A plain-mode creator's fresh-names update: `kbIcM` is `emp` in plain mode. -/
 theorem freshK_plain (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) :
     (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ⊢
-      (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
-        kbIcM P W Pk (BMode.plain : BMode HasLC.hasLC GF) γ) := by
-  iintro Hmk %γ Hin
+      (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
+        kbIcM P W Pk ((BModeF.plain : BModeF HasLC.hasLC GF).at i0) γ) := by
+  iintro Hmk %i0 %γ Hin
   imod Hmk $$ %γ Hin with ⟨HW, HPk, HK⟩
   imodintro
   iframe HW HPk HK
-  simp only [kbIcM]
+  simp only [BModeF.at, kbIcM]
   itrivial
 
 /-- A creator that keeps the fresh backend's payment rights (`K := bFresh`, `newPost_of_K`). -/
@@ -153,21 +155,21 @@ theorem openPre_keep (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : 
   iframe Hg Hh Hvoff Hzl
   isplitr
   · ipureintro; exact Hc
-  iintro %γ ⟨Hk, Hf⟩
+  iintro %i0 %γ ⟨Hk, Hf⟩
   imod Hmk $$ %γ Hk with ⟨HW, HPk⟩
   imodintro
   iframe HW HPk Hf
-  simp only [kbIcM]
+  simp only [BModeF.at, kbIcM]
   itrivial
 
 /-- (G1 (β), 2026-11-29) **What `OpenBackend` gives beyond `newPostKM`, in the backend's mode `md`**: plain, the
 claim on the file's name `path` (`bPath`) and the crash laws' token when the database syncs (`dbOpts`, as
 before); in crash mode, the commit invariant holding bbolt's crash record and the payload (`cmtInvKc`), the
 caller's `Qc` and the directory's side of the name (`nameDirF`) (`backend.New.spec`'s `newOutM`). -/
-def openOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool) (Qc : IProp GF) :
-    BMode HasLC.hasLC GF → IProp GF
+def openOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool)
+    (Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (i0 : Fs.Ino) : BModeF HasLC.hasLC GF → IProp GF
   | .plain => iprop(backend.bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ backend.dbOpts γ.db))
-  | .crash i0 KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt ∗ Qc ∗
+  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt ∗ (∃ oc, Qo (oc, i0)) ∗
       onFs iprop(∃ (j : Fs.Ino) (b : GoString), backend.nameDirF path j b))
 
 end preds

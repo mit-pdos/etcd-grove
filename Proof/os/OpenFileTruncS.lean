@@ -42,9 +42,9 @@ theorem os.OpenFile.wp_proofCreateTruncSnc : os.OpenFile.specCreateTruncSnc (GF 
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   imod osNames_next R j _ _ h CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, #Hlb⟩
-  ihave HSt : iprop((osAUnc (osNames j (.only [b]) (DFrac.own r) h) (crOut j b h (DFrac.own r)) Q ∗
+  ihave HSt : iprop((osAUnc (osNames j (.only [b]) (DFrac.own r) h) (crOut j (.only [b]) b h (DFrac.own r)) Q ∗
       osNames j (.only [b]) (DFrac.own q) h) ∨
-    (∃ xs, Q (some xs) ∗ crOut j b h (DFrac.own q) (some xs) ∗ crTr False (some xs)))
+    (∃ xs, Q (some xs) ∗ crOut j (.only [b]) b h (DFrac.own q) (some xs) ∗ crTr False (some xs)))
     $$ [Hau Hn]
   · ileft; iframe
   wp_for_bind
@@ -62,7 +62,7 @@ theorem os.OpenFile.wp_proofCreateTruncSnc : os.OpenFile.specCreateTruncSnc (GF 
   (try wp_auto)
   icases HSt with (⟨Hau, Hn⟩ | ⟨%xs, HQ, Hout, Hm⟩)
   · wp_apply +noauto (wp_aunc_step "Open" _ (osNames j (.only [b]) (DFrac.own r) h)
-      (crOut j b h (DFrac.own r)) Q) $$ Hau [Hn Hk Hp HΦ «$res0» «$res1» perm flag name]
+      (crOut j (.only [b]) b h (DFrac.own r)) Q) $$ Hau [Hn Hk Hp HΦ «$res0» «$res1» perm flag name]
     iintro Hr
     ihave Hw := (osNames_join j _ q r h hq).1 $$ [Hn Hr]
     · iframe
@@ -81,7 +81,7 @@ theorem os.OpenFile.wp_proofCreateTruncSnc : os.OpenFile.specCreateTruncSnc (GF 
       · dsimp only [crOut, osLogged, crEnt]; iframe; iframe #
         ipureintro; exact ⟨⟨hn', hs⟩, hst⟩
       iintro HQ
-      ihave Hout : crOut j b h (DFrac.own q) (some (x, s0, i)) $$ [Hn]
+      ihave Hout : crOut j (.only [b]) b h (DFrac.own q) (some (x, s0, i)) $$ [Hn]
       · dsimp only [crOut, osLogged, crEnt]; iframe; iframe #
         ipureintro; exact ⟨⟨hn', hs⟩, hst⟩
       icases Hr with (%he | ⟨%he, Hfd⟩)
@@ -203,7 +203,7 @@ theorem os.OpenFile.wp_proofCreateTruncSnc : os.OpenFile.specCreateTruncSnc (GF 
       hfl htr hb (by simp [NameSet.Mem]) hi hmb.1 CoPset.subseteq_top CoPset.subseteq_top
       $$ Hos Hsi Hp Hn Hk Hm Hb Hc
       as %fd %e %hres Hperm Hp Hn Htr Hfd
-    ihave Hout : crOut j b h (DFrac.own q) (some (x, sx, i)) $$ [Hlo Hn]
+    ihave Hout : crOut j (.only [b]) b h (DFrac.own q) (some (x, sx, i)) $$ [Hlo Hn]
     · dsimp only [crOut]; iframe; ipureintro; exact hc
     by_cases he0 : e = W64 0
     · subst he0

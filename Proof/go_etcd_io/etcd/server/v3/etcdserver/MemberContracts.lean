@@ -110,10 +110,14 @@ def memCfgAns (Qin : GoSlice → GoInterface → IProp GF) (sl : GoSlice) (err :
 leader's peer URL `url`, over the server's peer round tripper `rt`), any context, any URL, any
 number of times: answering the caller's `Qfw` and an error `errors.Is` and `togRPCError` can take
 (`applyErrIs`). The leader re-checks the forwarded request's admin permission with its token (the
-peer handler, `etcdhttp/peer.go`, is not translated): that check is the caller's `Qfw`. -/
+peer handler, `etcdhttp/peer.go`, is not translated): that check is the caller's `Qfw`. (lease 7(b) Phase A,
+2026-12-09, coordinator-E #84 7554219644) At a plain peer URL (`types.plainPeerURL`: `http://` and a host:port, no
+path), as `PromoteMember` passes the leader's (`waitLeader`): the request's path is then
+`/members/promote/<id>`, never `/leases/internal`, whose names-only `POST`s must carry a time-to-live request
+(`http.namesOnlyReq`; `promoteMemberHTTP` sends an empty body). -/
 def promoteHTTPOk (id : w64) (Qfw : GoSlice → GoInterface → IProp GF) : IProp GF :=
   iprop(□ ∀ (cctx : GoInterfaceOk) (url : GoString) (rt : GoInterface),
-    {{ True }}
+    {{ ⌜types.plainPeerURL url⌝ }}
       (App (App (App (App (Val (@! promoteMemberHTTP)) (Val #(GoInterface.ok cctx))) (Val #url))
         (Val #id)) (Val #rt))
     {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); Qfw sl err ∗ applyErrIs err }})

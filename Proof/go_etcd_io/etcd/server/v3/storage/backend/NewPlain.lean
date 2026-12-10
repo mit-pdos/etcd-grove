@@ -42,12 +42,12 @@ theorem backend.New.spec_plain (h : backend.New.spec (GF := GF) (hG := hG))
         ⌜r = #(interface.mkOk (go.GoType.PointerType backend.ty) #b)⌝ ∗ newPostK γ P W Pk K b D ∗
           hooksAt b cfg.Hooks' ∗ bFile γ cfg.Path' ∗ bPath γ.db cfg.Path' ∗ threadTok) ∨
       ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }} := by
-  have h' := h cfg P D W Pk K .plain iprop(True)
-  simp only [newFileM, newOutM, BMode.tagOf] at h'
+  have h' := h cfg P D W Pk K .plain (fun _ => iprop(True)) (fun _ => iprop(True))
+  simp only [newFileM, newOutM, BModeF.at, BMode.tagOf] at h'
   iintro %Φ ⟨Hpk, Hzl, Hf, Hc, Hh, Hv, Hmk, Ht⟩ HΦ
   iapply h' $$ [Hpk Hzl Hf Hc Hh Hv Hmk Ht]
   · iframe Hpk Hzl Hf Hc Hh Hv Ht
-    iintro %γ Hin
+    iintro %i0 %γ Hin
     imod Hmk $$ %γ Hin with ⟨HW, HPk, HK⟩
     imodintro
     iframe HW HPk HK
@@ -56,7 +56,7 @@ theorem backend.New.spec_plain (h : backend.New.spec (GF := GF) (hG := hG))
   inext
   iintro %r Hr
   iapply HΦ
-  icases Hr with (⟨%b, %γ, %Hr, Hp, Hh, Hbf, Ht, Hbp, -⟩ | Hbad)
+  icases Hr with (⟨%b, %γ, %i0, %Hr, Hp, Hh, Hbf, Ht, Hbp, -⟩ | Hbad)
   · ileft
     iexists b, γ
     iframe Hh Hbf Hbp Ht

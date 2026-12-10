@@ -57,10 +57,10 @@ abbrev os.OpenFile.specCreateExclS : Prop :=
   OpenExclOk (flag ||| W64 0x80000).toNat → NameOk b → q + r = 1 → perm &&& W32 0o600 = W32 0o600 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗
       osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own q) h ∗
-      osAU (osNames j (.only [b]) (DFrac.own r) h) (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) Q }}
+      osAU (osNames j (.only [b]) (DFrac.own r) h) (fun o => iprop(crOut j (.only [b]) b h (DFrac.own r) o ∗ crMeta o)) Q }}
     (App (App (App (Val (@! os.OpenFile)) (Val #(child d b))) (Val #flag)) (Val #perm))
   {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, Q o ∗ crOut j b h (DFrac.own q) o ∗ ⌜h.cur !! b ≠ none → o = none⌝ ∗
+      ∃ o, Q o ∗ crOut j (.only [b]) b h (DFrac.own q) o ∗ ⌜h.cur !! b ≠ none → o = none⌝ ∗
         ((∃ (fd : w64) (x s : Nat) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ o = some (x, s, i)⌝ ∗
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
@@ -74,10 +74,10 @@ abbrev os.OpenFile.specCreateExclSnc : Prop :=
   OpenExclOk (flag ||| W64 0x80000).toNat → NameOk b → q + r = 1 → perm &&& W32 0o600 = W32 0o600 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗
       osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own q) h ∗
-      osAUnc (osNames j (.only [b]) (DFrac.own r) h) (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) Q }}
+      osAUnc (osNames j (.only [b]) (DFrac.own r) h) (fun o => iprop(crOut j (.only [b]) b h (DFrac.own r) o ∗ crMeta o)) Q }}
     (App (App (App (Val (@! os.OpenFile)) (Val #(child d b))) (Val #flag)) (Val #perm))
   {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, Q o ∗ crOut j b h (DFrac.own q) o ∗ ⌜h.cur !! b ≠ none → o = none⌝ ∗
+      ∃ o, Q o ∗ crOut j (.only [b]) b h (DFrac.own q) o ∗ ⌜h.cur !! b ≠ none → o = none⌝ ∗
         ((∃ (fd : w64) (x s : Nat) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ o = some (x, s, i)⌝ ∗
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
