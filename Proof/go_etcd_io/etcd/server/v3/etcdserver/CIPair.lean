@@ -332,9 +332,8 @@ theorem srvRtMirror_step (cl : Cluster) (k t0 rtm r : w64) (N n : Nat)
     iright
     have hm : rtMax rtm (W64 0) = rtm := by
       unfold rtMax
-      split_ifs with hlt
-      · exfalso; revert hlt; word
-      · rfl
+      have hlt : ¬ (uint.Z rtm < uint.Z (W64 0)) := by word
+      rw [if_neg hlt]
     rw [hm]
     unfold srvRtWit
     icases Hw with (%hw | ⟨%c', #Hw⟩)

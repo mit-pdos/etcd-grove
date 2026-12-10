@@ -2075,7 +2075,7 @@ theorem rnRtOk_of_commit (γ : RNNames GF) (rt cur : w64) (n : Nat)
   isplitr
   · ipureintro; exact hz
   isplitl
-  swap
+  rotate_left
   · ileft; ipureintro; exact Or.inl hr0
   iright
   icases Hboot with (%within | ⟨%old, %cover, #Hprior, %prior⟩)
