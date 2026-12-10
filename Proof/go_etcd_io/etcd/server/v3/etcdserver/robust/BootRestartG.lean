@@ -730,13 +730,13 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
         -- the torn law's input and the revival's take, returning the revival's bundle (`specRestartAtM`'s)
         (∃ x : X, □ Ph x cfg.DataDir' ∗
           (∀ j : w64, ⌜uint.Z i < uint.Z j ∧ uint.Z σ.base.index' < uint.Z j⌝ -∗ Tk x j -∗ Rk -∗ £ 1 -∗
-            |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF),
-              storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
+            |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF) (c1R : Qp) (s1R : Option Qp) (FR : Fs.Ino → IProp GF),
+              ⌜fracRest c1R s1R⌝ ∗ storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) c1R FR Rj ∗
               ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf Dj)) ∗
               (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
                 Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
                   openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
-                bkRecParts cfg j Dj γo (md0.at i0).tagOf c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk))) ∗
+                bkRecPartsQ cfg j Dj γo (md0.at i0).tagOf s1R FR c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk))) ∗
         Rk ∗ threadTok ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
@@ -946,8 +946,8 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     isplitr
     · imodintro; iintro %h; iexfalso; ipureintro; simp only at h; word
     first
-      | (isplitr; (· iintro !>; iexact Hph); isplitl [HRk]; (· iexact HRk); iapply bkTakeQ_of_whole $$ Htake)
-      | (isplitl [HRk]; (· iexact HRk); iapply bkTakeQ_of_whole $$ Htake)
+      | (isplitr; (· iintro !>; iexact Hph); isplitl [HRk]; (· iexact HRk); iexact Htake)
+      | (isplitl [HRk]; (· iexact HRk); iexact Htake)
   icases Hb with (%Hne | Hb | Hto)
   rotate_right
   · -- the files torn: the torn tail on the lent files (`hTT`)
@@ -1351,13 +1351,13 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
           snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗
         (∃ x : X, □ Ph x cfg.DataDir' ∗
           (∀ j' : w64, ⌜uint.Z i < uint.Z j' ∧ uint.Z σ.base.index' < uint.Z j'⌝ -∗ Tk x j' -∗ Rk -∗ £ 1 -∗
-            |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF),
-              storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j') Dj Rj ∗
+            |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF) (c1R : Qp) (s1R : Option Qp) (FR : Fs.Ino → IProp GF),
+              ⌜fracRest c1R s1R⌝ ∗ storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') j') c1R FR Rj ∗
               ⌜metaIs Dj (j', metaTermOf Dj)⌝ ∗ (⌜j' = W64 0⌝ ∨ □ srvCIPair γ.cl j' (metaTermOf Dj)) ∗
               (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
                 Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
                   openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
-                bkRecParts cfg j' Dj γo (md0.at i0).tagOf c2 s2 (bmJ j' Dj) (QuJ j') (QcJ j') (QrJ j' Dj) P W Pk))) ∗
+                bkRecPartsQ cfg j' Dj γo (md0.at i0).tagOf s1R FR c2 s2 (bmJ j' Dj) (QuJ j') (QcJ j') (QrJ j' Dj) P W Pk))) ∗
         Rk ∗ threadTok ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
@@ -1569,8 +1569,8 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
       · ileft; ipureintro; exact H0
       · iright; iexact Hp
     first
-      | (isplitr; (· iintro !>; iexact Hph); isplitl [HRk]; (· iexact HRk); iapply bkTakeQ_of_whole $$ Htake)
-      | (isplitl [HRk]; (· iexact HRk); iapply bkTakeQ_of_whole $$ Htake)
+      | (isplitr; (· iintro !>; iexact Hph); isplitl [HRk]; (· iexact HRk); iexact Htake)
+      | (isplitl [HRk]; (· iexact HRk); iexact Htake)
   icases Hb with (%Hne | Hb | Hto)
   rotate_right
   · -- the files torn: the torn tail on the lent files (`hTT`)

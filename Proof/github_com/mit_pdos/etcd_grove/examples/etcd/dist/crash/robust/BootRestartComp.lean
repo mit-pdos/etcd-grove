@@ -77,13 +77,13 @@ def bootRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvR
     (QuJ QcJ : w64 → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (QrJ : w64 → backend.Data → Fs.Ino → IProp GF) : IProp GF :=
   iprop(∀ j : w64, ⌜uint.Z i < uint.Z j ∧ uint.Z b < uint.Z j⌝ -∗ Tk j -∗ Rk -∗ £ 1 -∗
-    |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF),
-      storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
+    |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF) (c1R : Qp) (s1R : Option Qp) (FR : Fs.Ino → IProp GF),
+      ⌜fracRest c1R s1R⌝ ∗ storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) c1R FR Rj ∗
       ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf Dj)) ∗
       (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
         Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
           openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
-        bkRecParts cfg j Dj γo (md0.at i0).tagOf c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk))
+        bkRecPartsQ cfg j Dj γo (md0.at i0).tagOf s1R FR c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk))
 
 /-- **The client's payload move at every image the revival can take** (persistent; the restart branch's pre conjunct,
 the data analogue of `CrashContractK`'s `srvRevLaw`): for an index `j` above the backend's `i` and the WAL's base `b`
@@ -422,7 +422,10 @@ theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : 
     (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hrec.1 $$ [$Hmv $Hreg]
   imodintro
   iframe Hnc
-  iexists Dj, iprop(True)
+  ihave Hheld := (storage.snapHeldQ_one _ _ _).2 $$ Hheld
+  iexists Dj, iprop(True), 1, none, (fun i => backend.onFs (bbolt.fileHoldsMDurS i Dj))
+  isplitr
+  · ipureintro; rfl
   iframe Hheld
   isplitr
   · ipureintro; exact hm

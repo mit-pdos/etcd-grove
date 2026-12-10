@@ -29883,3 +29883,13 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   - Evidence: `gapL_revLost` false in reachable runs (crash between the take and the durable rename).
   - Decision: the lend plan (`mprime-lend-plan.md`), accepted by the H7 lead 2026-12-09. None of these definitions is in
     A/DCC/R's TCB.
+- **The revival's take lent (CORE's `BootRestartG`, proving-2's `bootRevTake` in `BootRestartComp`, 2026-12-09):** the
+  take conjunct, in both copies word for word, gives the token at the take's fraction:
+  `∃ … (c1R : Qp) (s1R : Option Qp) (FR : Fs.Ino → IProp GF), ⌜fracRest c1R s1R⌝ ∗ storage.snapHeldQ … c1R FR Rj ∗ …
+  bkRecPartsQ cfg j Dj γo … s1R FR c2 s2 …`, in place of `storage.snapHeld … Dj Rj` and `bkRecParts … c2 s2 …`
+  (`specRestartAtM`'s take shape, 4/6). The recovery conjunct stays whole.
+  - Defect: with the lend, the robust take (`dataSnapTake`) gives code only its share of the source claim; a take
+    conjunct at the whole token cannot carry it.
+  - Evidence: `gapL_revLost`, false in reachable runs.
+  - Decision: approved by the coordinator 2026-12-09, via the H7 lead, with conditions: the two copies stay word for
+    word identical (`take-wordforword.diff`, empty), the tcb rows and theorem-loc unchanged, one owners' notice.
