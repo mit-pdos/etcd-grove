@@ -25,7 +25,7 @@ image from T10's rows (`crashImage_ofR`, 2026-12-01).
   2026-12-01 (take the file, then the image: `notes/etcd-crash-t7.md` § "MG-4"). Since K-2 (2026-12-03) the
   only backend law of the member's crash law (P6), at the open keep and the closed one; the laws it replaced
   are gone.
-* `crashImage_ofR`: `srvCrashImageAt` from `memberImageRowsR` (the committed-pair row from `bkTermRow`,
+* `crashImage_ofR`: `srvCrashImageAt` from `memberImageRowsR` (the raft-term key's row from `bkImg`'s `rkCert`, the committed-pair row from `bkTermRow`,
   `bkTermRow_pair`).
 -/
 module
@@ -60,7 +60,8 @@ image of the KV model of `A` (`mvccImage`), the image's state reachable (`imageS
 `i` (`confAt`) and the stored `confState` (`confRowW`). `srvCrashImageAt`'s backend rows, without the
 file and the snapshot counter. (T10s3b-12, the boot fix (D), `notes/keepguard-optD/t10-t4-impact.md` §3 item 6:
 and the stored term is the term of `A`'s last entry, the committed entry at `i`, `bkTermRow`: the supply of the
-crash image's guarded term row, which the boot step's term check reads.) -/
+crash image's guarded term row, which the boot step's term check reads.) (cindex step 2, T6, (b2), 2026-12-10)
+And the stored raft-term key certified (`rkCert`): the crash image's T6 row, which the term row does not give. -/
 def bkImg (γ : SrvRaft) (ρ : ReqNames) (i : w64) (A : List EntryModel) (D : Data) (m : Membership) :
     IProp GF :=
   iprop(srvRLogLb ρ.rd.raft A ∗
@@ -71,6 +72,8 @@ def bkImg (γ : SrvRaft) (ρ : ReqNames) (i : w64) (A : List EntryModel) (D : Da
           imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) (D.insert go!"alarm" ∅))) ∧
       imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧ bkTermRow A D⌝ ∗
     (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
+    -- (cindex step 2, T6, (b2), 2026-12-10) the stored raft-term key certified (`srvCrashImageAt`'s row)
+    rkCert γ.cl (metaRaftTermOf D) ∗
     confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m)
 
 /-- (A)/(D3), 2026-12-07: the stored index of `bkImg`'s data is `i` in both cases of its rest row (the alarm bucket
@@ -105,7 +108,7 @@ theorem bkImgAny_not_fresh (γ : SrvRaft) (ρ : ReqNames) (D : Data)
     (hD : D = ∅ ∨ D = (∅ : Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅) :
     bkImgAny (GF := GF) γ ρ D ⊢ False := by
   unfold bkImgAny bkImg
-  iintro ⟨%i, %A, %m, _Hl, %h, _Hk, _Hc, _Hw⟩
+  iintro ⟨%i, %A, %m, _Hl, %h, _Hk, _Hr, _Hc, _Hw⟩
   obtain ⟨-, hr, -, -⟩ := h
   have hs := restModel_isSome ρ.rd.kv.c0 γ.boot (ρ.rd.raft.pre ++ A) go!"members"
     (by simp [restBoot, restBootBk, (by decide : go!"members_removed" ≠ go!"members"),
@@ -262,7 +265,7 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
       snapRowB2 ({ k.γ with reg := r' } : SrvRaft) dd σ i k.γd c := fun _ => .rfl
   unfold memberCrash.memberDurOut memberImageRowsR bkImg srvCrashImageAt wal.crashImageR
   rw [hρ]
-  iintro ⟨⟨HrS, Hvac, %hp, Hsc, -, Hl⟩, ⟨⟨#HA, %hi, Hmv, #Hconf, Hcw⟩, Hfh, ⟨%c, Hrow, Hauth⟩, -⟩, Hwf, Hdg,
+  iintro ⟨⟨HrS, Hvac, %hp, Hsc, -, Hl⟩, ⟨⟨#HA, %hi, Hmv, #Hrk, #Hconf, Hcw⟩, Hfh, ⟨%c, Hrow, Hauth⟩, -⟩, Hwf, Hdg,
     Hinv, Hpre, Hreg⟩
   obtain ⟨hS, hb, hag, hrf⟩ := hp
   obtain ⟨hi1, hi2, hi3, hi4⟩ := hi
@@ -274,10 +277,8 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
   isplitr; · ipureintro; exact ⟨hi1, hi2, hi3⟩
   isplitl [Hmv]; · iexact Hmv
   isplitr; · iexact Hpair
-  -- cindex2 TODO (GAP-B, keepfix (c) step 2, T6): the crashed backend's raft-term key certified. The image rows
-  -- (`memberImageRowsR`, from the slot's `bkTermRow`) say nothing of the key; `metaTMR`'s opened case has no
-  -- certificate either.
-  isplitr; · sorry
+  -- (cindex step 2, T6, (b2)) the crashed backend's raft-term key certified: the image's own row (`bkImg`)
+  isplitr; · iexact Hrk
   isplitr; · iexact Hconf
   isplitl [Hcw]; · iexact Hcw
   isplitl [Hsc Hl]

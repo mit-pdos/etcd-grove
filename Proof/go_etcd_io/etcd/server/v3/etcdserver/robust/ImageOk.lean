@@ -81,7 +81,7 @@ theorem imageOk_of_snapDur (k : SrvKN GF) (dd : GoString) (σ : StorContents) (D
   iunfold bkImgAny at Himg
   icases Himg with ⟨%i, %A, %m, #Hi⟩
   iunfold bkImg at Hi
-  icases Hi with ⟨#Hlb, %hp, #Hmv, #Hconf, #Hrow⟩
+  icases Hi with ⟨#Hlb, %hp, #Hmv, #Hrk, #Hconf, #Hrow⟩
   have hidx : metaIdxOf D = i := metaIdxOf_encMeta (bkImage.bkImgRest_ci hp.2.1)
   rw [hidx] at hc hf hpf
   -- the snapshot row (`snapRowB2`), as `memberBackend_phase2`'s
@@ -120,6 +120,7 @@ theorem imageOk_of_snapDur (k : SrvKN GF) (dd : GoString) (σ : StorContents) (D
       isplitr; · iexact Hlb
       isplitr; · ipureintro; exact hp
       isplitr; · iexact Hmv
+      isplitr; · iexact Hrk
       isplitr; · iexact Hconf
       iexact Hrow
     isplitr; · ipureintro; exact hidx

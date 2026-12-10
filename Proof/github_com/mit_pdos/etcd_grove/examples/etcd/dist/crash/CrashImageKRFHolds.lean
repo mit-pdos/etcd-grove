@@ -188,7 +188,7 @@ theorem bkImg_pure (γ : SrvRaft) (ρ : ReqNames) (i : w64) (A : List EntryModel
           imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) (D.insert go!"alarm" ∅))) ∧
       imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧ bkTermRow A D⌝ := by
   unfold bkImg
-  iintro ⟨-, %h, -, -, -⟩
+  iintro ⟨-, %h, -, -, -, -⟩
   ipureintro; exact h
 
 /-- The crash image's WAL contents are a read's (kept). -/
@@ -599,7 +599,7 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
   icases crashImageR_facts (hG := ⟨G, etcd_dist.atCtx L⟩) γ.cl Sr B.σ $$ HcI with ⟨HcI, %hrf⟩
   ihave Hrow2 := snapRowB2_ofK L L' γ dd B.σ i2 γd' B.γf c f hc.1 hf.1 hrf $$ Hsd Hfa
   ihave Hrows := imageRowsK (hG := ⟨G, etcd_dist.atCtx L'⟩) γ B.ρo r i2 A2 D2 m2 hρ0.1 hρ0.2 $$ Hi
-  icases Hrows with ⟨%hr1, #HA2, %hr2, Hmv, #Hpair, #Hconf2, Hcw2⟩
+  icases Hrows with ⟨%hr1, #HA2, %hr2, Hmv, #Hpair, #Hrk2, #Hconf2, Hcw2⟩
   -- the WAL area at the new generation
   have hdirk : callKey B.a.R B.a.dir = callKey B.a.R B.a.r := by
     rw [callKey_eq hRok hrR hunder, callKey_eq hRok hrR (.inl rfl)]
@@ -622,9 +622,8 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
   isplitr; · ipureintro; exact hr2
   isplitl [Hmv]; · iexact Hmv
   isplitr; · iexact Hpair
-  -- cindex2 TODO (GAP-B, keepfix (c) step 2, T6): the crashed backend's raft-term key certified (no source: see
-  -- `crashImage_ofR`)
-  isplitr; · sorry
+  -- (cindex step 2, T6, (b2)) the crashed backend's raft-term key certified: the image's row (`imageRowsK`)
+  isplitr; · iexact Hrk2
   isplitr; · iexact Hconf2
   isplitl [Hcw2]; · iexact Hcw2
   isplitl [HcI]

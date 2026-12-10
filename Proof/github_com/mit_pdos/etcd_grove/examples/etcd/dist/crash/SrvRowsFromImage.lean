@@ -92,7 +92,7 @@ theorem srvRowsInit_ofImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoSt
   -- the image's own image facts: the payload's images and the rest's
   ihave #Himg : iprop(bkImg γ ρ i A D m) $$ []
   · iunfold bkImg
-    iframe Hlog Hmv Hconf Hcw
+    iframe Hlog Hmv Hrk Hconf Hcw
     ipureintro; exact hi
   ihave #Hany : iprop(bkImgAny γ ρ D) $$ []
   · iunfold bkImgAny
