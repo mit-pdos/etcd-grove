@@ -30022,3 +30022,63 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   success post gain `txn.txnReadonly t = false → txn.PathsLeaseOk σ.kvs σ.leases.ids (t.branch m.succeeded)` (in the spec,
   `t := txnWireOf b.model`). Strictly stronger post, generalized in place (no new variant).
 - **Decision:** approved, coordinator-E #84 7554780481.
+
+## 2026-12-10 — `OpenSnapshotBackend.spec` crash-aware at the source (M′ step 1: `snapHeldQ`, `renStep`'s one directory), adopted in place (#92 OSB in place; coordinator-E #84 7578428121)
+
+- **Spec:** `storage.OpenSnapshotBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/OpenSnapshotBackend.lean`),
+  generalized in place; carried through `storage.RecoverSnapshotBackend.spec` (its bundle `rsbRecPreMQ`; `rsbRecPreM`
+  keeps its text), `etcdserver.recoverSnapshot.specAtM`/`recSnapPreM` and `etcdserver.bootstrapBackend.specRestartAtM`
+  (through the new `bkRecPartsQ`; `bkRecParts` is its `abbrev` at the whole token, text unchanged); new sealed
+  `storage.snapHeldQ` (`Proof/.../storage/SnapHeld.lean`, beside the unchanged `snapHeld`) with the law `snapHeldQ_one`;
+  `backend.renStep` (`Proof/.../storage/backend/RenStep.lean`): the source's directory is the destination's. Unchanged:
+  `snapHeld`, `OpenSnapshotBackend.spec_plain`, `RecoverSnapshotBackend.spec_plain`, `bootstrapBackend.spec`,
+  `specRestartAt`, `os.Rename.spec`'s text, and every axiom.
+- **Defect (gap (L), a proof gap; Go is correct):** the spec takes the snapshot file's claim whole before the call
+  (`snapHeld`, `renStep … none s2`), so a caller keeps nothing of the file across a crash inside the call. A crash with
+  the rename lost (before `syncDir`) leaves the old `db` and `<j>.snap.db`, and Go then revives `j` again (correct), but
+  a caller that gave up the whole claim cannot say so: the robust tree's `gapL_revLost` (DataRep) is the FALSE premise
+  standing in for it. `renStep`'s update quantified the source's directory, so a caller keeping a share of the source
+  claim could not join it onto code's lent fraction.
+- **Evidence:** fork `94728676f`, `server/storage/backend.go:66-79` (`DBFilePath` :67, `os.Rename` :71, `syncDir` :75,
+  `OpenBackend` :78), :113-125 (`RecoverSnapshotBackend`), `server/etcdserver/bootstrap.go:331,502-535`; `SaveDBFrom`
+  (`api/snap/db.go:39-96`) makes `<j>.snap.db` durable before the WAL's record; configuration C's journal order
+  (`examples/osfs/semantics/env_journal_order.go`, `nonissues/etcd-rename-crash-atomic-journal-order.md`). Go test
+  `TestRestartCrashInSnapshotBackendRename` (both crash images boot at consistent index 10): PASS
+  (`/shared/tmp/etcd-grove-d4/osbcrash/PROPOSAL.md` §1).
+- **Change (before → after), the text of M′ at `robust-scaffold-restcrash/2026-12-09` `de1701a7e5` (spec layer green, VM
+  round r-a3c), word for word:**
+  - `OpenSnapshotBackend.spec` gains binders `(c1 : Qp) (s1 : Option Qp) (js : Fs.Ino) (F : Fs.Ino → IProp GF)` and the
+    premise `fracRest c1 s1`; the pre's `snapHeld (snapDBPath …) D R'` → `snapHeldQ (snapDBPath …) c1 js F R'`; the
+    caller's update `renStep … γo none s2 J (fun i => onFs (bbolt.fileHoldsMDurS i D)) Qr` → `(⌜js = J⌝ -∗ renStep …
+    γo s1 s2 J F Qr)` (OSB's proof discharges `js = J` by `wp_osSharedAgree`, `osPathS_agree`); the error arm's
+    `snapHeld … D R'` → `snapHeldQ … c1 js F R'`. Continuation and success post unchanged. The docstring names the one
+    environment assumption a caller's crash resolution rests on (journal order). `spec_plain` re-derived at `c1 = 1,
+    s1 = none, F = fileHoldsMDurS · D` through `snapHeldQ_one`.
+  - `snapHeldQ p c1 js F R'` (sealed, `@[no_expose]`): `onFs (∃ b h i, nameAtFQH p c1 js b h i ∗ nameCrash h js b
+    (durNamed i) ∗ F i) ∗ R'`; `snapHeldQ_one : (∃ js, snapHeldQ p 1 js (fun i => onFs (fileHoldsMDurS i D)) R') ⊣⊢
+    snapHeld p D R'`; `snapHeldQ_intro` (seal only) public.
+  - `renStep`: the source directory binder `j` dropped, the source claim at the parameter `j'` (`os.Rename.spec`
+    already requires `parentOf src = parentOf dst`); `os.Rename.wp_proof` proves it (`osPathS_agree`); `renStep_plain`
+    keeps its statement.
+  - Carried through, at binders `c1 s1 F` (`∃ js`): `RecoverSnapshotBackend.spec` (`rsbRecPreMQ`),
+    `recoverSnapshot.specAtM` (`recSnapPreM`), `bootstrapBackend.specRestartAtM` (`bkRecPartsQ`; the revival's take
+    hands back `∃ c1R s1R js FR, ⌜fracRest c1R s1R⌝ ∗ snapHeldQ … c1R js FR Rj ∗ … bkRecPartsQ …`; `bkTakeQ_of_whole`
+    turns the whole-token take into it). Callers adapted: `KBStep`, `RecPreK`, `BootRestartG` (CORE: the take conjunct's
+    three-token edit, word for word with `BootRestartComp`'s `bootRevTake`), `BootRestartComp`, `DataRestartOpen`
+    (`dataRen_step`/`dataRecLaw`: one binder fewer, the whole token).
+  - Not in this step (M′ C2/C3, after A4): `snapHeld_lend`, the robust lend body (`dataRmG`, `dataFloorT`,
+    `dataSnapTake`), `crashLeaves_ren_pair`, removing `gapL_revLost`. The main tree's `bootstrapCrashContractK` is left
+    alone.
+- **SpecPlan convergence:** SpecPlan already has this structure (the source in the caller's state until the rename, the
+  rename resolved at a crash with the destination, the error arm the pre-state). Differences: the main tree's
+  claim-level vocabulary (`renStep`/`bPathQ`/`fileAtID`/`newFileM`), and the durable step (`syncDir`, which SpecPlan's
+  pin predates). Proposed for SpecPlan: the source's removal recorded only after the directory's sync (`renamedDur`).
+- **TCB:** no axiom's text changes; `DBFilePath`'s axiom already takes the name's claim at any fraction (ruling (α), #50
+  7439081520), called now at `c1`. Fingerprint walk over l2's `tcb.json` (`/shared/tmp/etcd-grove-d4/osbcrash/
+  fpwalk-l2-5898.txt`): no axiom reaches `renStep`, `snapHeldQ` or any changed spec; the only `dh` definitions in the
+  touched modules (`backend.{CrashLeaves, bPathQ, durNamed, …, nameAtFQH, nameAtFQJ, nameCrash, pendNamed}`,
+  `storage.snapHeld`) are unchanged. Expected: no `tcb --check` row moves (the check of record: this branch's VM round).
+- **Decision:** the M′ design (B) with (a′) and (a‴), approved by the coordinator via the H7 lead 2026-12-09 (ledger
+  entries on `robust-scaffold-restcrash/2026-12-09`, `0b2dd152e9`, `2d54719a4f`); adopted in place on `lean` by
+  coordinator-E, #84 7578428121 ("adopted in place, no trip to Frans; leave the main tree's `bootstrapCrashContractK`
+  alone; the batch round's `tcb --check` is the check of record (expected no row moves)").
