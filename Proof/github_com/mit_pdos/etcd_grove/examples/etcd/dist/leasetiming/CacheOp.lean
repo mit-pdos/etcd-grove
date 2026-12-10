@@ -72,7 +72,7 @@ theorem CacheOp.wp_proof (γ : LtNames)
   intro Γ a eps V cl hvok hS3
   iintro ⟨#Hpkg, #Hcl, HN, #Htie⟩
   iunfold ltNodeShare at HN
-  icases HN with ⟨%γn, #Hinv⟩
+  icases HN with ⟨⟨%γn, #Hinv⟩, -⟩
   ihave #Hcl' := Hcl
   iunfold ltClient at Hcl'
   icases Hcl' with ⟨#Hnc, #Hnp, #Hm⟩

@@ -130,7 +130,7 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
 
 set_option maxHeartbeats 3200000 in
-theorem WriterOp.wp_proof (γ : LtNames)
+theorem WriterOp.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : LtNames)
     (wp_ctx : ctx.spec (GF := GF) (hG := hG))
     (wp_own : own.spec (GF := GF) (hG := hG))
     (wp_idle : idle.spec (GF := GF) (hG := hG))
@@ -147,7 +147,7 @@ theorem WriterOp.wp_proof (γ : LtNames)
   obtain ⟨hauth, -, -, hAs⟩ := hvok
   iintro ⟨#Hpkg, #Hcl, HN⟩
   iunfold ltNodeShare at HN
-  icases HN with ⟨%γn, #Hinv⟩
+  icases HN with ⟨⟨%γn, #Hinv⟩, -⟩
   iunfold ltClient at Hcl
   icases Hcl with ⟨#Hnc, #Hnp, #Hm⟩
   ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl eps V Γ $$ [Hnc Hnp Hm]

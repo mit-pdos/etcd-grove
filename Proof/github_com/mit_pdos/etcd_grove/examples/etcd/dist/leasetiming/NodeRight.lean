@@ -10,7 +10,7 @@ keeps the tie (`TieLemmas.lean`):
 - `ltNode_kvAu`, `ltNode_kvAu1G`: a step that keeps the tie and R2's ownership branches (`ownAt`; for the fired-once
   update, R2 across the step given what it is told) is a client update (persistent, or fired at most once) at no
   result, on the invariant;
-- `kvLeaseRight_of_ltNode`: the lease right `kvLeaseRight Γ.kv` (`grantPromise.law`'s premise) from the node's share:
+- `kvLeaseRight_of_ltNode`: the lease right `kvLeaseRight Γ.kv` (`grantPromise.law`'s premise) from the nodes' invariant (the node's share's first part):
   every grant (`ltTie_grant`, `ownAt_grant`) and every lease's deposited revocation (`ltTie_revoke`; the expiry evidence
   it is told moves the lease's owned entries of R2 to their expiry branch, `ltOwn_expire`).
 
@@ -148,11 +148,9 @@ theorem ltNode_kvAu1G (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (f : KV
 
 omit raftAsm in
 /-- **The lease right from the node's share** (see the file header). -/
-theorem kvLeaseRight_of_ltNode (γ : LtNames) (Γ : DistView) :
-    ltNodeShare (GF := GF) γ Γ ⊢ kvLeaseRight Γ.kv := by
-  iintro #Hs
-  iunfold ltNodeShare at Hs
-  icases Hs with ⟨%γn, #Hinv⟩
+theorem kvLeaseRight_of_ltNode (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) :
+    inv ltNodeN (ltNodeBody (GF := GF) γ γn Γ) ⊢ kvLeaseRight Γ.kv := by
+  iintro #Hinv
   iunfold kvLeaseRight
   isplit
   · iintro %id %ttl

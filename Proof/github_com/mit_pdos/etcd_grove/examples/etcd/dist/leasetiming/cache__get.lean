@@ -427,10 +427,7 @@ theorem cache.get.wp_proof
   iunfold kvClientAt at Hkc'
   icases Hkc' with ⟨-, -, #Hkvf, -⟩
   ihave #Hnil := optsAt_nil (GF := GF)
-  ihave #Hlr := kvLeaseRight_of_ltNode γ Γ $$ [Hinv]
-  · iunfold ltNodeShare
-    iexists γn
-    iexact Hinv
+  ihave #Hlr := kvLeaseRight_of_ltNode γ γn Γ $$ Hinv
   wp_auto
   wp_apply (wp_entryOf c mref ents x.Key') $$ [Hm] as %e He
   · iframe Hm

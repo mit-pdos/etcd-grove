@@ -268,6 +268,7 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
         EtcdGrove.leasetiming.ltLib (Gg := Gg) γ github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ltInit)) eps ns w.ops)
   else iprop(True)
 
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 /-- **Client machine `c`'s share in workload `w`** (see the file header), at the members' client addresses `eps`
 **not rotated** (F7 S13, W-6's rotation gap): the kv and writer arms at `eps` rotated by `c` (what `NodeMain` hands
 their machines); the auth arm `authNodePre addr eps` at `eps` itself (what `NodeMain` hands `principalOp`;
@@ -345,26 +346,31 @@ theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = 
 
 variable {c : w64} {addr : GoString}
 
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 theorem wlNodeShare_kv (h : w.kind = W64 0) :
     wlNodeShare (Gg := Gg) w c addr eps = kvNodePre (Gg := Gg) kvAll c addr (rotateL eps (sint.nat c)) := by
   unfold wlNodeShare; rw [if_pos h]
 
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 theorem wlNodeShare_watch (h : w.kind = W64 1) :
     wlNodeShare (Gg := Gg) w c addr eps = writerNodePre (Gg := Gg) addr (rotateL eps (sint.nat c)) := by
   unfold wlNodeShare
   rw [if_neg (by rw [h]; decide), if_pos h]
 
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 theorem wlNodeShare_cache (h : w.kind = W64 2) :
     wlNodeShare (Gg := Gg) w c addr eps =
       iprop(∃ γc : GName, kvNodePreT (Gg := Gg) cacheG (cacheT γc) c addr (rotateL eps (sint.nat c))) := by
   unfold wlNodeShare
   rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 theorem wlNodeShare_auth (h : w.kind = W64 5) :
     wlNodeShare (Gg := Gg) w c addr eps = authNodePre (Gg := Gg) addr eps := by
   unfold wlNodeShare
   rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 theorem wlNodeShare_leaseTiming (h : w.kind = W64 11) :
     wlNodeShare (Gg := Gg) w c addr eps =
       iprop(∃ γ : EtcdGrove.leasetiming.LtNames, EtcdGrove.leasetiming.ltNodePreG (Gg := Gg)
@@ -374,6 +380,7 @@ theorem wlNodeShare_leaseTiming (h : w.kind = W64 11) :
   rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide),
     if_neg (by rw [h]; decide), if_pos h]
 
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 theorem wlNodeShare_other (h0 : w.kind ≠ W64 0) (h1 : w.kind ≠ W64 1) (h2 : w.kind ≠ W64 2)
     (h5 : w.kind ≠ W64 5) (h11 : w.kind ≠ W64 11) : wlNodeShare (Gg := Gg) w c addr eps = iprop(True) := by
   unfold wlNodeShare; rw [if_neg h0, if_neg h1, if_neg h2, if_neg h5, if_neg h11]
@@ -389,6 +396,7 @@ def orchShareF (d : Deployment) (j : w64) : IProp GF :=
     | _, _ => iprop(True)
   else iprop(True)
 
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 /-- **The `n`-th client machine's share**: `wlNodeShare` at its workload, its index `c` in it, its address,
 and the members' client addresses (`wlNodeShare` rotates them by `c` where its arm needs it), when the deployment
 has an `n`-th client machine (otherwise the program returns at once). -/
@@ -405,6 +413,7 @@ theorem orchShareF_eq (d : Deployment) (j : w64) (w : Workload) (ns : List GoStr
     orchShareF (Gg := Gg) d j = wlShare (Gg := Gg) w (d.members.map Member.client) ns := by
   unfold orchShareF; rw [if_pos h0, hw, hns]
 
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 /-- **Law**: the `n`-th client machine's share, when the deployment has an `n`-th client machine. -/
 theorem nodeShareF_eq (d : Deployment) (n : w64) (w : Workload) (c : Nat) (a : GoString) (h0 : 0 ≤ sint.Z n)
     (hn : d.nodeList[sint.nat n]? = some (w, c, a)) :

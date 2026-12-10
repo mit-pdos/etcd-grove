@@ -17,7 +17,7 @@ How the proof goes (`notes/lease-timing-scw-proof.md`, Phase 5, "Session 8"):
 Premises: the client laws' view (`ltViewOk`) and S3 (`ClockStepSat ReadingCond`) (ledger 2026-12-09, "the cache's
 specs take the clock tie and S3"); the precondition holds the clock tie's mirror `clockTieInv Γ.kv` (persistent; ledger
 2026-12-10, "the clock tie is a mirror invariant": coordinator-E #84 7577991271, allocated at the start,
-`clusterAllocN_tie`).
+`clusterStartDC_tie`, and carried by the node's share `ltNodeShare`).
 -/
 module
 

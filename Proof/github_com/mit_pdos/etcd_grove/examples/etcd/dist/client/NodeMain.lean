@@ -90,6 +90,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 theorem NodeMain.wp_proof
     (hNC : NodeCount.spec (GF := GF) (hG := hG))
     (hKv : ∀ [π : NetProtoGS] [ρ : RemoteGS] (G : etcd_txnlin.InM → Prop) (T : KVState → IProp GF),

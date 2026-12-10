@@ -24,10 +24,13 @@ invariant of the nodes, beside the clients' KV half:
   lease `L`, the base's `k` is `v`) or `L`'s expiry evidence `expiryEvK Γ.kv L`. The owner cache holds the element.
   `ltOwn_mono`, `ltOwn_expire`: R2 across a step that keeps every ownership branch, and across `L`'s revocation told the
   evidence.
-- `ltNodeShare γ Γ`: `∃ γn, inv ltNodeN (ltNodeBody γ γn Γ)`, persistent: the node's share's part `N Γ`
-  (`ltNodePre`), what `CacheOp`/`WriterOp` fire the slot update from.
-- `ltNodeShare_alloc`: class T's start allocates it from the start's KV half at the boot state (no key) and the base
-  half `lt_alloc` gives.
+- `ltNodeShare γ Γ`: `∃ γn, inv ltNodeN (ltNodeBody γ γn Γ)` and the clock tie's mirror at the view's KV names
+  `clockTieInv Γ.kv` (`ClockMirror.lean`; session 17, ledger 2026-12-10, "the client machine's share carries the clock
+  instances"), persistent: the node's share's part `N Γ` (`ltNodePre`), what `CacheOp`/`WriterOp` fire the slot update
+  from, and what discharges `Node.specSvc`'s tie premise (`ltNodeShare_tie`). Stated under the clock extension's
+  instances, as the mirror is.
+- `ltNodeShare_alloc`: class T's start allocates it from the start's KV half at the boot state (no key), the base
+  half `lt_alloc` gives and the start's mirror at the KV names (`leasetiming.clusterStartDC_tie`).
 
 Defs tier.
 -/
@@ -37,6 +40,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetimin
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DistViewDef
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseValidUntil
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ClockMirror
 
 @[expose] public section
 
@@ -197,21 +201,42 @@ theorem ltOwn_expire (γn : LtNodeNames) (Γ : DistView) (σ σ' : KVState) (st 
 def ltNodeBody (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) : IProp GF :=
   iprop(∃ (σ : KVState) (st : Base), etcdKV Γ.kv σ ∗ ltBase γ st ∗ ⌜ltTie σ st⌝ ∗ ltOwn γn Γ σ st)
 
+end defs
+
+section share
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+include Gg
+
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
 /-- **The node's share at the view `Γ`** (persistent; see the file header). -/
 def ltNodeShare (γ : LtNames) (Γ : DistView) : IProp GF :=
-  iprop(∃ γn : LtNodeNames, inv ltNodeN (ltNodeBody γ γn Γ))
+  iprop((∃ γn : LtNodeNames, inv ltNodeN (ltNodeBody γ γn Γ)) ∗ clockTieInv Γ.kv)
 
 instance ltNodeShare_persistent (γ : LtNames) (Γ : DistView) : Persistent (ltNodeShare (GF := GF) γ Γ) := by
   unfold ltNodeShare; infer_instance
 
 omit raftAsm in
+/-- **The node's share carries the clock tie's mirror** at the view's KV names (`Node.specSvc`'s premise). -/
+theorem ltNodeShare_tie (γ : LtNames) (Γ : DistView) : ltNodeShare (GF := GF) γ Γ ⊢ clockTieInv Γ.kv := by
+  unfold ltNodeShare
+  iintro ⟨-, #H⟩
+  iexact H
+
+omit raftAsm in
 /-- **Class T's start allocates the nodes' invariant** (see the file header). -/
 theorem ltNodeShare_alloc (γ : LtNames) (Γ : DistView) (γk : KVNames) (hk : Γ.kv = γk) (σ : KVState)
     (hσ : σ.kvs = []) (hl : σ.leases = []) (E : CoPset) :
-    ⊢ etcdKV (GF := GF) γk σ -∗ ltBase γ (baseOf []) ={E}=∗ ltNodeShare γ Γ := by
+    ⊢ clockTieInv γk -∗ etcdKV (GF := GF) γk σ -∗ ltBase γ (baseOf []) ={E}=∗ ltNodeShare γ Γ := by
   subst hk
-  iintro Hk Hb
+  iintro #Ht Hk Hb
   unfold ltNodeShare
+  iframe Ht
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Option (GoString × GoString)) with ⟨%o, Ho⟩
   iexists ⟨o⟩
   iapply inv_alloc ltNodeN E
@@ -228,7 +253,7 @@ theorem ltNodeShare_alloc (γ : LtNames) (Γ : DistView) (γk : KVNames) (hk : �
     iapply (BigSepM.bigSepM_empty_intro (P := iprop(True)))
     try itrivial
 
-end defs
+end share
 
 end leasetiming
 end EtcdGrove

@@ -25,7 +25,8 @@ then by the deployment's class (`class_authOff`):
 - P: `pfx_start` (`kvPfx_alloc` over `pg/`, `du/`, `cw/` with compact's discipline `cwOk`; putget's and durable's
   `kvPfxShare`, compact's `compactShare` once the cluster's retention is `1`, `cretOf_compact`);
 - T: `leaseTiming` (#90 P3): the pending-writes invariant `ltCtx γ` with lintest's library state (`lt_alloc`), the
-  nodes' invariant from the KV half and the base's other half (`ltNodeShare_alloc`), then
+  nodes' invariant from the KV half, the base's other half and the clock tie's mirror the cluster was allocated with
+  (`ltNodeShare_alloc`; the mirror from `leasetiming.clusterStartDC_tie`, session 17), then
   `lt_start` at the start's view `c.view` (`ltViewOk`: `lmOf d = .revocable` with a kind-11 workload and no kind 8)
   over the client machines' addresses (the slot map, their `svcAddr`s); the client machines' `ltNodePreG` with the
   nodes' invariant; the other workloads (`leaseRead`s) the lease arm.
@@ -42,6 +43,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DeploymentClass
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Shares
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.MembersStart
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ClusterAllocTie
 
 @[expose] public section
 
@@ -159,6 +161,8 @@ variable [go_etcd_io.etcd.client.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcd
 variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] [go_etcd_io.raft.v3.Assumptions]
 variable [github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [ρ : RemoteGS]
+-- the client machines' shares name the clock tie's mirror (`wlNodeShare`'s kind-11 arm, `ltNodeShare`)
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
 /-- **Orchestrator `j`'s share**: its workload's `wlShare` at the members' client addresses and its client
 machines (`orchShareF d (W64 j)` for `j < 2 ^ 63`). -/
@@ -585,6 +589,9 @@ theorem pfx_start [ρ : RemoteGS] (Γ : DistView) (σ₀ : KVState) (h0 : σ₀.
   iapply BigSepL.bigSepL_nil.2
   iempintro
 
+-- the start's shares name the clock tie's mirror (`startShares`, `wlNodeShare`'s kind-11 arm)
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+
 /-- **The client machines' shares of a sole writer** (class S, persistent): from the members' facts `Q` and each
 of the writer's client addresses' fact `X a`, every client machine's share. -/
 theorem nodes_of_sole [ρ : RemoteGS] {d : Deployment} (boot : List LogEntry) {j : Nat} {s : Workload}
@@ -622,13 +629,15 @@ theorem members_shares [ρ : RemoteGS] (d : Deployment) (boot : List LogEntry) (
 /-- **The stable machines' part of the full start** (`etcd_start` after `clusterStartDC`, for any members' part:
 also the crash start's, `etcdBootCOff_holds`): for a well-formed deployment with auth off at the bootstrap log
 `boot`, from the registry, the cluster's names `c` with `clusterStartDC`'s facts at lease mode `lmOf d` and the
-deployment's retention, and every client machine's address unset, the remote library's names `ρ` and the
-orchestrators' and the client machines' shares. -/
+deployment's retention, the clock tie's mirror at its KV names when the lease mode is revocable (class T's node
+share carries it, `ltNodeShare`; the crash start, at lease mode `.none`, gives it vacuously), and every client machine's
+address unset, the remote library's names `ρ` and the orchestrators' and the client machines' shares. -/
 theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
     (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj) :
-    ⊢ regCtx (Gg := Gg) -∗ clusterFactsOf (GF := GF) c false -∗
+    ⊢ regCtx (Gg := Gg) -∗ (⌜lmOf d = .revocable⌝ -∗ EtcdGrove.leasetiming.clockTieInv (Gg := Gg) c.γk) -∗
+      clusterFactsOf (GF := GF) c false -∗
       etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) -∗
       clientSvcFacts (cmsD d) (c.view false) -∗
       ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) -∗
@@ -645,7 +654,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
   have hfnd : d.nodes.flatten.Nodup := (List.nodup_append.1 hnd).2.1
   let eps := d.members.map Member.client
   let ρ0 : RemoteGS := ⟨0, fun _ => none, fun _ _ => 0⟩
-  iintro #Hreg #Hcf Hetcd #Hcs #Hsl Hn
+  iintro #Hreg Htie #Hcf Hetcd #Hcs #Hsl Hn
   obtain ⟨hlog, hlm, hcret, hinj⟩ := Hc
   obtain ⟨hkvs, hch, hrev⟩ := bootSt_facts c.γk hlog (distPs d) _ hbl
   ihave #Hmem : membersAt (Gg := Gg) eps c.view $$ []
@@ -939,8 +948,10 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     have hleases : (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))).leases = [] := by
       show (kvFold c.γk _).2.2 = []
       rw [kvFold_boot c.γk (distPs d) _ hbl]
+    -- (session 17) the node's share carries the clock tie's mirror the start allocated with the cluster
+    ihave #Htie := Htie $$ %hlmT
     imod (EtcdGrove.leasetiming.ltNodeShare_alloc (Gg := Gg) γ c.view c.γk rfl
-        (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) hkvs hleases ⊤) $$ Hetcd Hb with #HNs
+        (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) hkvs hleases ⊤) $$ Htie Hetcd Hb with #HNs
     imod (EtcdGrove.leasetiming.lt_start (Gg := Gg) (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ EtcdGrove.leasetiming.ltEop) (fun _ => iprop(EtcdGrove.leasetiming.ltCtx (Gg := Gg) γ ∗ EtcdGrove.leasetiming.ltLib (Gg := Gg) γ github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ltInit)) c.view hΓ eps ns s.ops hnsnd)
       $$ Hreg Hn Hmem [Hlib] with ⟨%ρ, Ho, #Ha⟩
     · iframe Hctx Hlib
@@ -1007,8 +1018,8 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
 /-- **The full start** (see the file header): for a well-formed deployment with auth off at the bootstrap log
 `boot` (`BootFacts`) and a receipt budget of at most `2 ^ 60`, from the registry and every address of the deployment
 unset, the remote library's names `ρ` and every machine's share: the members', the orchestrators' and the client
-machines' (`startShares`, indexed as `machines`: `startShares_member`/`_orch`/`_node`). `clusterStartDC`, then
-`etcd_start_stable`. -/
+machines' (`startShares`, indexed as `machines`: `startShares_member`/`_orch`/`_node`). `clusterStartDC` with the clock
+tie's mirror at the cluster's KV names (`leasetiming.clusterStartDC_tie`, session 17), then `etcd_start_stable`. -/
 theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
@@ -1021,11 +1032,13 @@ theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false
   iintro #Hreg Hs
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
-  imod (clusterStartDC (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd) (cretOf d)
-      (cretOf_bootCfg Hd) (cretOf_auth Hd)) $$ Hreg Hm
-    with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
+  imod (EtcdGrove.leasetiming.clusterStartDC_tie (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd)
+      (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)) $$ Hreg Hm
+    with ⟨%c, #Htie, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
   simp only [ha, Bool.false_eq_true, ↓reduceIte]
-  imod (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hcs Hsl Hn with ⟨%ρ, HO, HN⟩
+  imod (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg [] Hcf Hetcd Hcs Hsl Hn with ⟨%ρ, HO, HN⟩
+  · iintro -
+    iexact Htie
   imodintro
   iexists ρ
   iframe HO HN

@@ -31254,3 +31254,27 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
   `Gg` alone (`realTimeLb`'s `Persistent`/`Timeless` under the clock's `allG`). Not yet: `ltNodeShare` carrying
   `clockTieInv`, the dist start through `clusterAllocN_tie`. The structure equation (#84 7551496298; `notes/decisions.md`, "The clock tie is a mirror invariant"). No `TopLevelRobustness`
   statement names `clusterFacts` or the tie (checked).
+
+## 2026-12-10: the client machine's share carries the clock instances; `NodeMain.spec`/`NodeDeployment.spec` take them (lease-timing, #90, P3; session 17; branch `lease-s4lease-swap2-wip/2026-12-09`)
+
+- **Spec.** `Spec/.../dist/client/NodeMain.lean` (`NodeMain.spec`), `Spec/.../dist/client/NodeDeployment.lean`
+  (`NodeDeployment.spec`); the vocabulary `Proof/.../dist/client/Shares.lean` (`wlNodeShare`, `nodeShareF`),
+  `Proof/.../leasetiming/NodeInv.lean` (`ltNodeShare`), `Proof/.../leasetiming/ClockMirror.lean` (new).
+- **Defect.** `Node.specSvc` takes `∀ Γ, N Γ ⊢ clockTieInv Γ.kv` (ledger 2026-12-10, "the clock tie is a mirror
+  invariant"), and the share class T's client machines get, `N := ltNodeShare γ`, does not carry the mirror, so the
+  premise cannot be discharged. `clockTieInv` is stated under `[ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]`,
+  so the share that carries it (`wlNodeShare`'s kind-11 arm) needs those instances, and with it every statement naming
+  `wlNodeShare` or `nodeShareF`.
+- **Evidence.** Scw note, "Session 16" (step (b)/(c)).
+- **Proposed change.** `ltNodeShare γ Γ := (∃ γn, inv ltNodeN (ltNodeBody γ γn Γ)) ∗ clockTieInv Γ.kv` (persistent;
+  `ltNodeShare_tie` projects the tie), `ltNodeShare_alloc` takes `clockTieInv γk`. `wlNodeShare`, its arm laws,
+  `nodeShareF`, `nodeShareF_eq` take the three clock instances (only they: `wlShare`, `orchShareF` unchanged).
+  Statement deltas: `NodeMain.spec`, `NodeDeployment.spec` gain the binders `[ExtSemantics clockExt] [ClockSemOk]
+  [HasExt clockExt]` (their section's variables; the triples themselves unchanged). The full start (`Start.lean`)
+  allocates the mirror and the cluster at its clock name (`leasetiming.clusterStartDC_tie`, over the new
+  `clusterStartDCK`, `clusterStartDC` at a clock name; `clusterStartDC` and `clusterAllocN` unchanged); its stable part
+  `etcd_start_stable` takes `□ (⌜lmOf d = .revocable⌝ → clockTieInv c.γk)` (the crash start, lease mode `.none`,
+  gives it vacuously). The instances are discharged at the deployment's extension list (`etcdNetExts` holds
+  `clockExt`: `etcdNetExts_hasClock`, Perennial's `clock_semantics`/`clock_semantics_ok`), where the dispatch's linked
+  results already take them (`wp_NodeDeploymentFull`). No `TopLevelRobustness` statement changes.
+- **Axioms.** None. **Decision.** Applied 2026-12-10 (session 17), per the scw note's Session 16 plan (a)-(d).
