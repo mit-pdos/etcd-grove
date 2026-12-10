@@ -29960,3 +29960,22 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Open:** 4a′ (`γq`'s authority as the batch lock's `Q` at the server's opens), which with 4a and `kbIcLaw_floor`
   proves `srvICK`'s order half; the certificate's liveness half at index 0 (the boot window's commits).
 - **Decision:** posted to coordinator-E, #84 7575631211 (pending).
+### 2026-12-10 #84 F12 (zeldovich-proving-2): `confRowW` misses the bootstrap batch
+- **Spec:** `confRowW` (`etcdserver/InvCrashImage.lean`), a conjunct of `srvCrashImageAt` (the pre of the crash restart,
+  `NewServer.specC`, `bootstrapRestartBranch`) and of `bkImg` (`dist/crash/BackendImage.lean`, theorem A's backend keep).
+- **Defect:** at an image inside the bootstrap batch (`0 ≤ i < bootLen`) whose `members` bucket holds a strict prefix
+  of the boot voters, neither case holds: raft's configuration at every index (`confAt cl k m`, `k < bootLen`
+  included) is the whole boot configuration (`srv_confAt_eq_simple`, `confAt_agree`, `γ.vs ≠ []`), while the stored
+  `confState` is the prefix's (at the birth data, `restBootBk`'s empty bucket: the empty `confState`). Pre-existing
+  since T10 (B3) dropped `bootLen ≤ i` without adjusting `confRowW`; found while proving the index-0 `bkImg` lemma
+  (#84 7579120011: that lemma is false as stated).
+- **Evidence (Go):** the bootstrap log is applied one conf entry at a time (`applyConfChange` -> `cluster.AddMember`,
+  `server.go`), each its own `LockInsideApply` cycle; a backend commit between two of them (the batch timer) stores the
+  members added so far with the index before the next; `nonissues/etcd-restart-from-index0-boot-data.md` (restart over
+  the index-0 boot data). raft already has the boot-pending view (`bootPend`/`bootPfx`, `InvNodeRule.lean`, bp8).
+- **Change:** a third case `⌜uint.nat i < cl.bootLen ∧ ∀ cs, v3ConfStateIs D cs → confStateIs cs (bootPfx cl (uint.nat
+  i))⌝`. It weakens a conjunct of the restart pre (callers get a stronger spec). The one proof casing on `confRowW`,
+  `srvCrashImageAt_disk` (`NewServerRAt.lean`), refutes it by its graceful branch's `bootLen ≤ i`. Fingerprint walk
+  (`tcbjson` of robust-scaffold/robust-bootfresh): no axiom's deep fingerprint reaches `confRowW`.
+- **Decision:** approved as posted, coordinator-E, #84 7579148389 (option (a): with (A)'s restart below `bootLen`, same
+  batch).
