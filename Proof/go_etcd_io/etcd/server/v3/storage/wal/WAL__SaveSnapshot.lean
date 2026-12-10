@@ -660,6 +660,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
     · iexact Hw
     · iframe; iframe #
       iunfold walPreInL; iexists locks; iframe; iframe #; ipureintro; exact Hen
+    rw [show ∀ a b : w64, walPreInL (GF := GF) w lg dir mds md e [] lt f a b =
+      walPreIn w lg dir mds md e lt f a b from fun _ _ => rfl]
     try wp_auto
     wp_apply wp_Unlock $$ [Hown]
     · iframe
@@ -669,9 +671,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
     try wp_auto
     iapply HΦ
     iexists _, _
-    isplitl [Hpre]
-    · iunfold walPreIn; iunfold walPreInL at Hpre; iexact Hpre
-    iframe Hfp Hdrop
+    iframe Hpre Hfp Hdrop
     isplitr
     · ipureintro
       first
