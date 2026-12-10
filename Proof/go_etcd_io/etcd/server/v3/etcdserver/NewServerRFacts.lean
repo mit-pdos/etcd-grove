@@ -700,7 +700,8 @@ theorem srvIndices_allocR (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : 
   have h0 : uint.nat (W64 0) = 0 := rfl
   -- (#90 S7b, pg34) T3′'s floor at the image's `i`: its log `A` claims at most `loadLeaseClaim`'s `c`
   have hAs : A.length < 2 ^ 64 := by have := uint_nat_eq i; word
-  ihave Hfl := appliedFloor_init E γr i c A (by rw [hai, hi]; simp) hAs hc $$ [Hcl]
+  ihave Hfl := appliedFloor_init E γr i c A
+    (by rw [hai, hi]; have h00 : uint.Z (W64 0) = 0 := rfl; omega) hAs hc $$ [Hcl]
   · iframe Hcl HL
   imod (mono_nat_own_update (uint.nat i) (Nat.zero_le _)) $$ Hap with ⟨Hap, -⟩
   icases buildMonoNatHalves γr.applied (uint.nat i) $$ Hap with ⟨Hap1, Hap2⟩

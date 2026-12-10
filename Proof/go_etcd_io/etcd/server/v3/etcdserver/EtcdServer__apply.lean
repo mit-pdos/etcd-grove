@@ -67,37 +67,6 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 -- in the file (it compiles its expansion), so one placed between two proofs serializes them.
 
 set_option hygiene false in
-/-- A conf change, after `applyConfChange` (`xj` unchanged: no KV effect): the KV model's step,
-the applied index (`setAppliedIndex`) and term (both conf-change branches: applied, or
-skipped by the consistent index). -/
-local macro "cc_kv_applied" : tactic => `(tactic| (
-    (try wp_auto)
-    wp_apply hGI $$ [He] as -
-    · iframe He
-    imod srvApplyKV_writer hPers hReach s E γr ρ.wait xj $$ Hkvi HKV with ⟨HKV, #Hcert, -, -, %Hwf⟩
-    have Hlxj : xj.log.length < 2 ^ 63 := by obtain ⟨_, _, hw⟩ := Hwf; omega
-    have hcc0 : kvEntry γr.kv.c0 xj.chain (kvLeases γr.kv (A ++ ms.take (sint.nat j))) xj.log m =
-        xj.log :=
-      kvEntry_nonwrite _ _ _ _ m (Or.inr (Or.inl (by rw [h1]; decide)))
-    imod kv_applied_step_ns E γr (A ++ ms.take (sint.nat j)) m xj (by rw [hcc0]; exact Hlxj)
-      (fun h => absurd h.1 (by rw [h1]; decide))
-      $$ Hkvi Hka HlbJ with ⟨%Hpe, Hka⟩
-    ihave ⟨Hka, #HkL⟩ := kvApplied_next γr (A ++ ms.take (sint.nat j)) m xj xj m.index hiA
-      hcc0.symm Hpe.2.1
-      (crevOf_batchStep γr.kv _ m xj xj (cl := W64 0) Hpe.1
-        (by unfold batchStep; rw [if_neg (by rw [h1]; decide)]) Hpe.2.1 Hpe.2.2.2) $$ Hka
-    imod applied_predeposit s E γr aw m.index xj.log xj.log (by omega) (List.prefix_refl _)
-      $$ Hainv Hao Hlog HkL with Hpre
-    wp_apply (hSet1 s E γr aw m.index xj.log) $$ [Hpre] as ⟨Hao, -, #Hlog'⟩
-    · iframe HainvM Hpre Hcert; rw [hAuthOff]; unfold appliedPubM; itrivial
-    (try wp_auto)
-    wp_apply hGT $$ [He] as -
-    · iframe He
-    wp_apply hSet2 $$ [$(frameH `HatM)]
-    (try wp_auto)
-  ))
-
-set_option hygiene false in
 /-- A conf change's response (both conf-change branches, either value of the loop's
 `shouldStop`): `GetId`, the cluster's members, the `Trigger` of the wait (no waiter), the next
 iteration up to its witnesses. -/
@@ -157,8 +126,10 @@ local macro "cc_kv_appliedOn" : tactic => `(tactic| (
     · irevert Hka; rw [hcc0]; iintro Hka; iexact Hka
     ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr (A ++ ms.take (sint.nat j)) m xj saj _ m.index hiA
       Hpe.2.2.1 (by rw [crevOf_snoc_nonNormal γr.kv _ m (by rw [h1]; decide)]; exact Hpe.2.2.2.2) $$ Hka
-    imod applied_predepositM s E γr aw m.index xj.log xj.log (by omega) (List.prefix_refl _)
-      $$ Hainv Hao Hlog HkL with Hpre
+    -- (#90 S7b, pg35) T3′'s floor at `m.index`: the apply thread's `¼` of `γcl` lent by `srvRestM_floor`
+    imod applied_predepositM s E γr aw m.index xj.log xj.log (by omega) (List.prefix_refl _) _
+      $$ Hainv Hao Hlog HkL Hcq Hnf with ⟨Hpre, Hcq⟩
+    ihave HRS := HRSw $$ Hcq
     -- (E3u) the auth state at the log through `m.index` published, for the applied index
     imod srvApplyKVOn_appliedPub s E ρ.wait xj saj γa hM γr _ m.index
       (by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega) $$
@@ -1067,10 +1038,14 @@ theorem EtcdServer.apply.wp_proofOn
           rw [← ccRest_restLeasesWith]
           iframe HRS HLt HGI HRq
           ipureintro; exact Hfbt
+        icases srvRestM_floor E γr (A ++ ms.take (sint.nat j) ++ [m]) m.index
+            (by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega)
+          $$ [HRS HlbJ] with ⟨Hcq, #Hnf, HRSw⟩
+        · iframe HRS HlbJ
+        cc_kv_appliedOn
         ihave HRS : srvRestRM E γr rp (A ++ ms.take (sint.nat j) ++ [m]) $$ [HRS]
         · rw [srvRestRM_past E γr rp _ (by have := hpast; simp only [List.length_append, List.length_singleton] at this ⊢; omega)]
           iexact HRS
-        cc_kv_appliedOn
         subst Hsb Hrem
         (
         ihave HtokR : srvTokRights E (ciEff γ m.index) $$ [HtokR]

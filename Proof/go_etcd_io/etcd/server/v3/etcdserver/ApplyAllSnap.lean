@@ -334,9 +334,13 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     ipureintro; exact ⟨by first | (rw [hxch, hon, hch]; done) | (rw [hxch, hch]; done) | (rw [hxch, hon]; done) | simp only [hxch, hon, hch], hxcr⟩
   imod srvApplyKVOn_appliedPub s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL $$ HKV Hka
     with ⟨HKV, Hka, #Hpub⟩
+  -- (#90 S7b, pg35) T3′'s floor at the image's index: the apply thread's `¼` of `γcl` lent by `srvRestM_floor`
+  icases srvRestM_floor E' γr A' sv.Metadata'.Index' hiL $$ [HRS HA'] with ⟨Hcq, #Hnf, HRSw⟩
+  · iframe HRS HA'
   imod applied_jumpM s E' γr ag sv.Metadata'.Index' x.log x'.log hgi
-      (by rw [hxm, HxA.1]; exact kvModelOn_prefix γr.kv Hif.pre)
-    $$ Hainv1 Hao Hlog HkL Hic Hpub with ⟨Hao, #Hlb, #Hlog1⟩
+      (by rw [hxm, HxA.1]; exact kvModelOn_prefix γr.kv Hif.pre) _
+    $$ Hainv1 Hao Hlog HkL Hic Hpub Hcq Hnf with ⟨Hao, #Hlb, #Hlog1, Hcq⟩
+  ihave HRS := HRSw $$ Hcq
   iunfold isWaitTime at Hwt
   icases Hwt with ⟨%wi, %Hwi, -, #HTrig⟩
   subst Hwi

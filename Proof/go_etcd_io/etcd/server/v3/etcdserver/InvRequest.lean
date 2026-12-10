@@ -3421,14 +3421,10 @@ theorem claimFloor_mono (γr : ReadNames) (a a' c : w64) (h : uint.Z a' ≤ uint
 theorem dghostVar_quarters (γ : GName) (c : w64) :
     dghostVar (GF := GF) γ (DFrac.own (1 : Qp).half.half) c ∗ dghostVar γ (DFrac.own (1 : Qp).half.half) c ⊣⊢
       dghostVar γ (DFrac.own (1 : Qp).half) c := by
-  constructor
-  · iintro ⟨H1, H2⟩
-    icombine H1 H2 as H
-    rw [Qp.half_add_half]
-    iexact H
-  · iintro H
-    iapply dghostVar_split (GF := GF) γ c (DFrac.own (1 : Qp).half.half) (DFrac.own (1 : Qp).half.half)
-    rw [DFrac.op_own, Qp.half_add_half]; iexact H
+  have h : DFrac.own (1 : Qp).half = DFrac.own (1 : Qp).half.half • DFrac.own (1 : Qp).half.half := by
+    rw [DFrac.op_own, Qp.half_add_half]
+  rw [h]
+  exact ((dghostVar_dfractional (GF := GF) γ c).dfractional _ _).symm
 
 /-- **T3′'s floor in the applied index's invariant** (#90, the promise ghost's S7b, pg34; ledger "2026-12-11 pg33
 (S7b)", "2026-12-11 pg34 (S7b)"): a quarter of the claim ghost `E.γcl` at the claim `c` (the claim invariant

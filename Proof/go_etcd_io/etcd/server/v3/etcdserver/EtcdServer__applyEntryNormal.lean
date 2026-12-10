@@ -492,19 +492,22 @@ local macro "tail_on" sa':term:max lt':term:max hidS:term:max : tactic => `(tact
       Htyp hdata hdec (decide_eq_true hv) Hstep0.1 Hxch Hxcr) $$ Hka
   -- (E3t) the auth state after the entry published, for the waiter
   imod srvAuthApplyResB_publish s ua E γa $sa' hM $$ Hb HAR with ⟨HAR, #HpA⟩
+  ihave HRS : srvRestM E γr (A ++ [m]) $$ [HRS Hclh]
+  · iunfold srvRestM
+    rw [srvClaimM_snoc_req γr A m rq Htyp hdata hdec hv, srvClaimM_true]
+    iframe HRS Hclh
+  icases srvRestM_floor E γr (A ++ [m]) m.index (by rw [List.length_append, List.length_singleton]; push_cast; omega) $$ [HRS HAm] with ⟨Hcq, #Hnf, HRSw⟩
+  · iframe HRS HAm
   imod applied_predepositM s E γr v m.index x.log x'.log Hvi
-    (applyStep_prefix rq true x x' out Hstep0.1) $$ Hainv Hao HLv HkL with Hpre
+    (applyStep_prefix rq true x x' out Hstep0.1) (srvClaimM γr (A ++ [m])) $$ Hainv Hao HLv HkL Hcq Hnf with ⟨Hpre, Hcq⟩
+  ihave HRS := HRSw $$ Hcq
   icases srvAppliedPre_log γr v m.index x'.log $$ Hpre with ⟨Hpre, #HLpre⟩
   ihave HKV : iprop(∃ (x'' : apply.ApplyKV) (out' : apply.ApplyOut) (sa'' : auth.AuthState),
       srvApplyKVOn s E ρ.wait γ ρ.lw x'' sa'' ∗ ⌜entryStep (srvClaimM γr A) m true x x'' out'⌝ ∗
       entryDelivered ρ.wait m ot out' ∗ srvAppliedPre γr v m.index x''.log ∗
       kvAppliedOn γr.raft γr.kv (A ++ [m]) x'' sa'' (kvLeases γr.kv (A ++ [m])) ∗ srvRestM E γr (A ++ [m]))
-      $$ [HKV Hua Hbo HRD HRA HAR Hrdat Hpre Hka HRS Hclh]
+      $$ [HKV Hua Hbo HRD HRA HAR Hrdat Hpre Hka HRS]
   · iexists x', out, $sa'
-    ihave HRS : srvRestM E γr (A ++ [m]) $$ [HRS Hclh]
-    · iunfold srvRestM
-      rw [srvClaimM_snoc_req γr A m rq Htyp hdata hdec hv, srvClaimM_true]
-      iframe HRS Hclh
     iframe Hpre Hka HRS
     isplitl
     · repack
@@ -1529,19 +1532,23 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr A m x' sa _ m.index hiA (by rw [hx']; exact Hxch)
           (by rw [hx']; exact crevOf_skipOn γr.kv A m rq x Htyp hdata hdec (decide_eq_true hv) hk Hxch Hxcr) $$ Hka
         imod srvAuthApplyResB_publish s ua E γa sa hM $$ Hb HAR with ⟨HAR, #HpA⟩
+        ihave HRS : srvRestM E γr (A ++ [m]) $$ [HRS Hclh]
+        · iunfold srvRestM
+          rw [srvClaimM_snoc_req γr A m rq Htyp hdata hdec hv, srvClaimM_true]
+          iframe HRS Hclh
+        icases srvRestM_floor E γr (A ++ [m]) m.index (by rw [List.length_append, List.length_singleton]; push_cast; omega) $$ [HRS HAm] with ⟨Hcq, #Hnf, HRSw⟩
+        · iframe HRS HAm
         imod applied_predepositM s E γr v m.index x.log x'.log Hvi
-          (applyStepCl_prefix _ rq true x x' out Hstep0.1) $$ Hainv Hao HLv HkL with Hpre
+          (applyStepCl_prefix _ rq true x x' out Hstep0.1) (srvClaimM γr (A ++ [m])) $$ Hainv Hao HLv HkL Hcq Hnf
+          with ⟨Hpre, Hcq⟩
+        ihave HRS := HRSw $$ Hcq
         icases srvAppliedPre_log γr v m.index x'.log $$ Hpre with ⟨Hpre, #HLpre⟩
         ihave HKV : iprop(∃ (x'' : apply.ApplyKV) (out' : apply.ApplyOut) (sa'' : auth.AuthState),
             srvApplyKVOn s E ρ.wait γ ρ.lw x'' sa'' ∗ ⌜entryStep (srvClaimM γr A) m true x x'' out'⌝ ∗
             entryDelivered ρ.wait m ot out' ∗ srvAppliedPre γr v m.index x''.log ∗
             kvAppliedOn γr.raft γr.kv (A ++ [m]) x'' sa'' (kvLeases γr.kv (A ++ [m])) ∗ srvRestM E γr (A ++ [m]))
-            $$ [HKV Hua Hbo HRD HRA HAR Hrdat Hpre Hka HRS Hclh]
+            $$ [HKV Hua Hbo HRD HRA HAR Hrdat Hpre Hka HRS]
         · iexists x', out, sa
-          ihave HRS : srvRestM E γr (A ++ [m]) $$ [HRS Hclh]
-          · iunfold srvRestM
-            rw [srvClaimM_snoc_req γr A m rq Htyp hdata hdec hv, srvClaimM_true]
-            iframe HRS Hclh
           iframe Hpre Hka HRS
           isplitl
           · repack
@@ -1691,19 +1698,23 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         iexact Hka
       ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr A m x sa _ m.index hiA Hxch
         (by rw [crevOf_snoc_nodata γr.kv A m hnil]; exact Hxcr) $$ Hka
-      imod applied_predepositM s E γr v m.index x.log x.log Hvi (List.prefix_refl _)
-        $$ Hainv Hao HLv HkL with Hpre
+      ihave HRS : srvRestM E γr (A ++ [m]) $$ [HRS Hclh]
+      · ihave HRS := srvRestM_nodata E γr A m Htyp hnil $$ HRS
+        iunfold srvRestM
+        rw [srvClaimM_snoc_noop γr A m (Or.inl hnil), srvClaimM_true]
+        iframe HRS Hclh
+      icases srvRestM_floor E γr (A ++ [m]) m.index (by rw [List.length_append, List.length_singleton]; push_cast; omega) $$ [HRS HAm] with ⟨Hcq, #Hnf, HRSw⟩
+      · iframe HRS HAm
+      imod applied_predepositM s E γr v m.index x.log x.log Hvi (List.prefix_refl _) (srvClaimM γr (A ++ [m]))
+        $$ Hainv Hao HLv HkL Hcq Hnf with ⟨Hpre, Hcq⟩
+      ihave HRS := HRSw $$ Hcq
       ihave HKV : iprop(∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (sa' : auth.AuthState),
           srvApplyKVOn s E ρ.wait γ ρ.lw x' sa' ∗ ⌜entryStep (srvClaimM γr A) m true x x' out⌝ ∗
           entryDelivered ρ.wait m ot out ∗ srvAppliedPre γr v m.index x'.log ∗
           kvAppliedOn γr.raft γr.kv (A ++ [m]) x' sa' (kvLeases γr.kv (A ++ [m])) ∗ srvRestM E γr (A ++ [m]))
-          $$ [HKV Hpre Hka HRS Hclh]
+          $$ [HKV Hpre Hka HRS]
       · iexists x, apply.ApplyOut.skipped, sa
-        iframe HKV Hpre Hka
-        ihave HRS := srvRestM_nodata E γr A m Htyp hnil $$ HRS
-        iunfold srvRestM
-        rw [srvClaimM_snoc_noop γr A m (Or.inl hnil), srvClaimM_true]
-        iframe HRS Hclh
+        iframe HKV Hpre Hka HRS
         isplitr
         · ipureintro; unfold entryStep; rw [ite_eq_left hnil]; exact ⟨rfl, rfl⟩
         iunfold entryDelivered; ileft; ipureintro; left; exact hnil
