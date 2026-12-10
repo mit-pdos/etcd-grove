@@ -946,7 +946,7 @@ theorem cmpl_step (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM)
     (hstep : P.γ.cpl = true → ∀ c2 : w64, cur2Ok V γs B.rr Dm X rg lo c2 ∗ Q ⊢
       |={⊤}=> ∃ c2' : w64, rawRespOk V.W P.o c2 c2' v r ∗
         cur2Ok V γs B.rr (Dm ++ [m]) X rg lo c2') :
-    cur2St V γs Dm P B X rg lo sent ∗ Q ∗ srvKVFacts V ∗ srvWLaws V.W ∗ wsAu P ∗
+    cur2St V γs Dm P B X rg lo sent ∗ Q ∗ epKV V ∗ srvWLaws V.W ∗ wsAu P ∗
       eventsPkAt v.Events' r.events ⊢
     |={⊤}=> ∃ C2 : List w64, cur2Pend V γs (Dm ++ [m]) P B X rg lo sent C2 ∗
       (dghostVar P.γx DFrac.discard true ∨ recvCmpl V P (sent.length : Int) v r) := by
@@ -1086,7 +1086,7 @@ theorem reg_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB 
     (hj : Dm.length = j) (hcplP : P.γ.cpl = cplOf P) (hlive : v3rpc.idLive Dm x.id)
     (hX1 : x.id ≠ W64 (-1)) (hkst : P.kv.st = V.kst) (qs : List Loc)
     (hqs : qs.length = x.evs.length) :
-    srvKVFacts V ∗ wsAu P ∗ srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗
+    epKV V ∗ wsAu P ∗ srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗
       startOk V B.srr B.rr ∗ v3rpc.downLbW γs Dm ∗ cur2St V γs Dm P B x.id rg lo sent ∗
       streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗
       regFacts V γs Dm P B x.id rg lo ∗ sl ↦*□ ps ∗
@@ -1294,10 +1294,10 @@ theorem reg_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB 
 
 /-- **An mvcc response's compaction revision is the cluster's permit** (C3's watch side,
 2026-11-02; strict M1: at most the snapshot's permitted compaction revision, `compactResp`, which
-the member's KV facts make the cluster's, `srvKVFacts_cmp`, downward closed). -/
+the epoch's KV laws make the cluster's, `wLawsAt_cmp`, downward closed). -/
 theorem cmpOkOf_of_mvccOk (V : WEnv GF) (r : v3rpc.WRun GF) (hrW : r.W = V.W) (j : Nat)
     (m : v3rpc.WatchRespM) (n : Nat) (x : mvcc.api.WResp) (hsrc : m.src = some (n, x)) :
-    srvKVFacts V ∗ □ v3rpc.mvccOk r j m ⊢ cmpOkOf V.kv m.compactRev := by
+    epKV V ∗ □ v3rpc.mvccOk r j m ⊢ cmpOkOf V.kv m.compactRev := by
   iintro ⟨#Hkf, #Hmv⟩
   ihave ⟨%pre1, %Ls1, %σ1, %S1, %Hm1, -, -, -, -, -⟩ := mvccOk_at r j m n x hsrc $$ Hmv
   have hmc : m.compactRev = x.compactRev := by
@@ -1308,7 +1308,9 @@ theorem cmpOkOf_of_mvccOk (V : WEnv GF) (r : v3rpc.WRun GF) (hrW : r.W = V.W) (j
   · iunfold cmpOkOf; ileft; ipureintro; exact h0
   ihave ⟨%c, Hc, %Hcx⟩ := compactResp r j m n x hsrc h0 $$ Hmv
   irevert Hc; rw [hrW]; iintro #Hc
-  icases srvKVFacts_cmp V c $$ [$Hkf $Hc] with (%hm1 | #Hk)
+  iunfold epKV at Hkf
+  icases Hkf with ⟨#Hkw, -⟩
+  icases (wLawsAt_cmp V.kv V.W c) $$ Hkw Hc with (%hm1 | #Hk)
   · exfalso; omega
   iunfold cmpOkOf; iright
   iapply kvCmpPermit_le V.kv (sint.Z x.compactRev) c Hcx.2.2.2.1 Hcx.2.2.2.2 $$ Hk
@@ -1330,7 +1332,7 @@ theorem reg_pre_cmp (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) 
     (hj : Dm.length = j) (hcplP : P.γ.cpl = cplOf P) (hlive : v3rpc.idLive Dm x.id)
     (hX1 : x.id ≠ W64 (-1)) (hkst : P.kv.st = V.kst) (qs : List Loc)
     (hqs : qs.length = x.evs.length) :
-    srvKVFacts V ∗ wsAu P ∗ srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗
+    epKV V ∗ wsAu P ∗ srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗
       startOk V B.srr B.rr ∗ v3rpc.downLbW γs Dm ∗ cur2St V γs Dm P B x.id rg lo sent ∗
       streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗
       regFacts V γs Dm P B x.id rg lo ∗ sl ↦*□ ps ∗
@@ -1518,7 +1520,7 @@ theorem reg_pre_any (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) 
     (hj : Dm.length = j) (hcplP : P.γ.cpl = cplOf P) (hlive : v3rpc.idLive Dm x.id)
     (hX1 : x.id ≠ W64 (-1)) (hkst : P.kv.st = V.kst) (qs : List Loc)
     (hqs : qs.length = x.evs.length) :
-    srvKVFacts V ∗ wsAu P ∗ srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗
+    epKV V ∗ wsAu P ∗ srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗
       startOk V B.srr B.rr ∗ v3rpc.downLbW γs Dm ∗ cur2St V γs Dm P B x.id rg lo sent ∗
       streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗
       regFacts V γs Dm P B x.id rg lo ∗ sl ↦*□ ps ∗
@@ -1624,7 +1626,7 @@ theorem bcast_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (h
     (hj : Dm.length = j) (hok : wsReqOk V.pfx P) (hcplP : P.γ.cpl = cplOf P)
     (hlive : v3rpc.idLive Dm X) (hX1 : X ≠ W64 (-1)) (hid : x.id = W64 (-1))
     (hkst : P.kv.st = V.kst) :
-    srvKVFacts V ∗ wsAu P ∗
+    epKV V ∗ wsAu P ∗
     hdrAt h m.hdr.revision ∗ eventsAt sl [] ∗ monoListAuthOwn P.γhi 1 C ∗
       (dghostVar P.γx DFrac.discard true ∨
         ⌜C.length = sent.length + 1 ∧ sent ≠ []⌝ ∗ (∃ hi : w64, ⌜C.getLast? = some hi⌝ ∗
@@ -1919,7 +1921,7 @@ theorem bcast_elem (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) {
     (hj : S.Dm.length = j) (hid : x.id = W64 (-1)) :
     hdrAt h m.hdr.revision ∗ eventsAt sl [] ∗ bcastCov V γs S r nx x X ws ∗
       streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗ v3rpc.downLbW γs S.Dm ∗
-      srvWLaws V.W ∗ srvKVFacts V ∗ wsElem V G n γs S ws ⊢
+      srvWLaws V.W ∗ epKV V ∗ wsElem V G n γs S ws ⊢
     |={⊤}=> ∃ a : WsPrm GF × List Loc × DnInfo GF, ⌜a.1.ws = ws⌝ ∗
       sendCap V a.1 a.2.1 (fun wr => iprop(wr ↦□ wrOf m h sl)) a.2.2 G.γend n ∗
       (∀ wr : Loc, (sendDone a.1 a.2.1 wr a.2.2 G.γend n ∨ sendFail V a.1 a.2.1 wr a.2.2 G.γend n) -∗

@@ -201,34 +201,35 @@ response's are `σ`'s; `σ` is well formed through the position the response mov
 log's state's prefix, `kvLogOkTo_of_prefix`, its model facts `srvWLaws`'). Strict M1: at the
 member's watch facts `V.W` (the server's `histLb`, `srvKVFacts`' tie), in place of mvcc's sealed
 `evLog` and the start log's seal. -/
-theorem raw_to_state (V : client.WEnv GF) (γ : KVNames) (hst : γ.st = V.kst) (o : OpFull)
+theorem raw_to_state (V : client.WEnv GF) (γ : KVNames) (hst : γ.st = V.kv.st) (o : OpFull)
     (c c' : w64) (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel)
     (Q : KVState → IProp GF) :
-    ⊢ client.srvKVFacts V -∗ client.srvWLaws V.W -∗
+    ⊢ client.epKV V -∗ client.srvWLaws V.W -∗
       □ (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) -∗
       posQ o Q c -∗ client.rawRespOk V.W o c c' v r ={⊤}=∗
       ∃ σ : KVState, □ Q σ ∗ watchStateRespOkP o σ c c' v r := by
   have hn : ∀ x : w64, sint.nat x = (sint.Z x).toNat := fun _ => rfl
   iintro #Hk #Hl #Hau #Hpos #Hraw
-  -- the update fired at some witnessed log
-  imod srvKVFacts_fire0 V γ hst Q $$ [Hk Hau] with ⟨%C0, %lt0, #HQ0⟩
-  · iframe #
+  iunfold client.epKV at Hk
+  icases Hk with ⟨#Hk, #Hfc⟩
+  -- the update fired at some state (#92 watchdist: the firing capability, `fireCap`)
+  iunfold client.fireCap at Hfc
+  imod Hfc $$ %γ %Q %hst Hau with ⟨%σ0, #HQ0⟩
   unfold client.rawRespOk
   icases Hraw with (⟨%Herr, #Hse⟩ | %Hne | ⟨%Hp, %L, #HL, %HLp⟩ |
     ⟨%Hev, %L, %kvs, #HL, %HLe, #Hkv, #Hpk⟩)
-  · imodintro; iexists kvStateOf C0 lt0; iframe HQ0
+  · imodintro; iexists σ0; iframe HQ0
     unfold watchStateRespOkP
     isplitr
     · unfold watchStateRespOk; ileft; iframe Hse; ipureintro; exact Herr
     iapply respPkOk_nil; rw [Herr.2]; exact rangeEvents_same _ _ _
-  · imodintro; iexists kvStateOf C0 lt0; iframe HQ0
+  · imodintro; iexists σ0; iframe HQ0
     unfold watchStateRespOkP
     isplitr
     · unfold watchStateRespOk; iright; ileft; ipureintro; exact Hne
     iapply respPkOk_nil; rw [Hne.2.2.2]; exact rangeEvents_same _ _ _
-  · imod srvKVFacts_fire V γ hst L Q $$ [Hk HL Hau] with ⟨%C, %ltC, #HQ, %HLC⟩
-    · iframe #
+  · imod (client.wLawsAt_fire V.kv γ hst V.W L Q) $$ Hk HL Hau with ⟨%C, %ltC, #HQ, %HLC⟩
     ihave %Hlk := client.srvWLaws_model V.W L $$ [$Hl $HL]
     imodintro; iexists kvStateOf C ltC; iframe HQ
     obtain ⟨hv, hpn, hc0, hcl, hc', -⟩ := Hp
@@ -245,8 +246,7 @@ theorem raw_to_state (V : client.WEnv GF) (γ : KVNames) (hst : γ.st = V.kst) (
       · rw [kvStateOf_rev]; omega
       · exact kvLogOkTo_of_prefix HLC Hlk.1 Hlk.2.2.1 Hlk.2.1 (by simp only [hn]; omega) Hlk.2.2.2
     iapply respPkOk_nil; rw [hc']; exact hnone'
-  · imod srvKVFacts_fire V γ hst L Q $$ [Hk HL Hau] with ⟨%C, %ltC, #HQ, %HLC⟩
-    · iframe #
+  · imod (client.wLawsAt_fire V.kv γ hst V.W L Q) $$ Hk HL Hau with ⟨%C, %ltC, #HQ, %HLC⟩
     obtain ⟨hv, hne, hc0, hcc, hlast⟩ := Hev
     obtain ⟨hcl, hkl, hre⟩ := HLe
     have hCl := HLC.length_le
@@ -277,6 +277,140 @@ theorem raw_to_state (V : client.WEnv GF) (γ : KVNames) (hst : γ.st = V.kst) (
       rw [this]; simp
     ihave #Hp := Hpk $$ %i %ev %e %hev %he
     iapply prevKvLogOk_state o L C HLC ev e.prevKv (by omega) $$ Hp
+
+/-! ## An in-process member's facts, as the client's (#92 watchdist, 2026-12-10; design §3, §6) -/
+
+/-- **A member's watch facts meet the laws at the cluster's KV** (`wLawsAt`): the fire law (`srvKVFacts_fire`), the
+compaction law (`srvKVFacts_cmp`), the laws of `srvWLaws`, and certified logs lower bounds of the member's notified
+log (`srvApi.histLb`'s first conjunct, `W.nlog` the store's `γs.nlog`). The client side of
+`ServeOffWatch.srvWOf_entryLaws`. -/
+theorem wLawsAt_of_member (V : client.WEnv GF) (hn : V.W.nlog = V.R.E.γs.nlog) :
+    client.srvKVFacts V ∗ client.srvWLaws V.W ⊢ client.wLawsAt V.kv V.W := by
+  iintro ⟨#Hk, #Hl⟩
+  ihave #Hk' := Hk
+  iunfold client.srvKVFacts at Hk'
+  icases Hk' with ⟨%on, %γr, -, -, -, %Ht⟩
+  iunfold client.srvWLaws at Hl
+  icases Hl with ⟨#Hp, -, #Hpre, #Hm, -⟩
+  iunfold client.wLawsAt
+  isplitr
+  · iintro !> %L %Q #HL #Hau
+    iapply srvKVFacts_fire V V.kv rfl L Q
+    iframe Hk HL Hau
+  isplitr
+  · iintro !> %c Hc
+    iapply client.srvKVFacts_cmp V c
+    iframe Hk Hc
+  iframe Hp Hpre Hm
+  iintro !> %L HL
+  irevert HL
+  rw [Ht.1, hn]
+  iintro HL
+  iunfold srvApi.histLb at HL
+  icases HL with ⟨Hlb, -⟩
+  iexact Hlb
+
+/-- **A member's KV core gives the firing capability** (`srvKVFacts_fire0`). -/
+theorem fireCap_of_member (V : client.WEnv GF) : client.srvKVFacts V ⊢ client.fireCap V := by
+  iintro #Hk
+  iunfold client.fireCap
+  iintro !> %γ %Q %hst #Hau
+  imod srvKVFacts_fire0 V γ hst Q $$ [Hk Hau] with ⟨%C, %lt, #HQ⟩
+  · iframe #
+  imodintro
+  iexists kvStateOf C lt
+  iexact HQ
+
+/-- A registration at every address of a list holds of a weaker specification at each (`isGrpcStreamMd_mono`). -/
+theorem isGrpcStreamsMd_spec_mono (name : GoString) (Up : GoString → Nat → v3rpc.WatchReqM → IProp GF)
+    (Spec Spec' : GoString → GrpcMd → StreamSpec (GF := GF) v3rpc.pbWatchResponse) (Pa : GoString → Prop) :
+    ∀ l : List GoString, (∀ a ∈ l, Pa a) →
+    (□ ∀ a : GoString, ⌜Pa a⌝ -∗ ∀ md γ Dn, Spec a md γ Dn -∗ Spec' a md γ Dn) ∗
+      isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) l name Up Spec ⊢
+      isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) l name Up Spec'
+  | [], _ => by
+    iintro -
+    simp only [isGrpcStreamsMd]
+    itrivial
+  | [a], h => by
+    iintro ⟨#Hw, #H⟩
+    simp only [isGrpcStreamsMd] at *
+    iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a _
+      (Up a) (Up a) (Spec a) (Spec' a))
+    isplitr
+    · iintro !> %i %m HU; imodintro; iexact HU
+    isplitr
+    · iintro !> %md %γ %Dn HS; iapply Hw $$ %a %(h a (by simp)) %md %γ %Dn HS
+    iexact H
+  | a :: b :: rest, h => by
+    iintro ⟨#Hw, #H⟩
+    simp only [isGrpcStreamsMd] at *
+    icases H with ⟨#H1, #H2⟩
+    isplitl []
+    · iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a _
+        (Up a) (Up a) (Spec a) (Spec' a))
+      isplitr
+      · iintro !> %i %m HU; imodintro; iexact HU
+      isplitr
+      · iintro !> %md %γ %Dn HS; iapply Hw $$ %a %(h a (by simp)) %md %γ %Dn HS
+      iexact H1
+    iapply (isGrpcStreamsMd_spec_mono name Up Spec Spec' Pa (b :: rest)
+      (fun x hx => h x (List.mem_cons_of_mem a hx)))
+    iframe Hw H2
+
+/-- **The one-way facts from an in-process client's** (design §6): each member's registration `∗-∗` read one way,
+its content meeting `wLawsAt` (`wLawsAt_of_member`, with each member's `nlog` its store's); the firing capability
+member `0`'s; the row's source vacuous (`V.tbl = false`); the watch condition the workload's (`onceLaw`). -/
+theorem watchConnFacts_ofM (V : client.WEnv GF)
+    (htbl : V.tbl = false) (hnl : ∀ i < V.nm, (V.memW i).nlog = (V.mem i).2.E.γs.nlog) :
+    client.watchConnFactsM V ∗ client.onceLaw V ⊢ client.watchConnFacts V := by
+  iintro ⟨#H, #Ho⟩
+  iunfold client.watchConnFactsM at H
+  icases H with ⟨#Hc, #Hgs, #Hd, #Hm, #H5, #H6, #H7, #H8, %Hp⟩
+  obtain ⟨hpfx, -, i0, hi0, -⟩ := Hp
+  have hnm : 0 < V.nm := by omega
+  ihave #Hm0 := Hm $$ %0 %hnm
+  iunfold client.watchMemberFactsM at Hm0
+  icases Hm0 with ⟨-, -, #Hk0⟩
+  ihave #Hf := fireCap_of_member (V.atIdx 0) $$ Hk0
+  rw [show client.fireCap (V.atIdx 0) = client.fireCap V from rfl] at *
+  iunfold client.watchConnFacts
+  iframe Hc Hd H5 H6 H7 H8
+  isplitl
+  · -- the registration, one way, at one content
+    ihave #Hgs' := client.isGrpcStreamsMd_watchUpW V _ V.addrs (fun _ h => h) $$ Hgs
+    iapply (isGrpcStreamsMd_spec_mono _ _ _ _ (fun a => a ∈ V.addrs) V.addrs (fun _ h => h))
+    iframe Hgs'
+    iintro !> %a %ha %md %γs %Dn #Hsp
+    iunfold v3rpc.watchSpec at Hsp
+    iunfold v3rpc.watchStreamSpec at Hsp
+    iintro !> %j %m HD
+    ihave Hwd := Hsp $$ %j %m
+    icases Hwd with ⟨Hto, -⟩
+    ihave HDn := Hto $$ HD
+    have hia := V.idxOf_lt a ha
+    ihave #Hmi := Hm $$ %(V.idxOf a) %hia
+    iunfold client.watchMemberFactsM at Hmi
+    icases Hmi with ⟨#Hli, -, #Hki⟩
+    ihave #Hw := wLawsAt_of_member (V.atIdx (V.idxOf a)) (hnl _ hia) $$ [$Hki $Hli]
+    rw [show (V.atIdx (V.idxOf a)).kv = V.kv from rfl, show (V.atIdx (V.idxOf a)).W = V.memWOf a from rfl] at *
+    iunfold client.watchDnW
+    iexists V.memOf a, V.memWOf a
+    iframe Hw
+    isplitr
+    · ipureintro; intro _; rfl
+    rw [show V.tlsOf = srvTLSId from by unfold client.WEnv.tlsOf; rw [htbl]; rfl]
+    rw [← v3rpc.watchDn_eq]
+    iexact HDn
+  isplitl
+  · iunfold client.watchEpLaws
+    iframe Ho
+    isplitl
+    · iexact Hf
+    iunfold client.rowSrc
+    iintro !> %ht
+    rw [htbl] at ht; cases ht
+  ipureintro; exact ⟨hpfx, hnm⟩
 
 end convert
 

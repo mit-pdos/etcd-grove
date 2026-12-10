@@ -211,6 +211,19 @@ theorem WEnv.atIdx_memWOf (V : WEnv GF) (i : Nat) (a : GoString) :
     (V.atIdx i).memWOf a = V.memWOf a := rfl
 theorem WEnv.atIdx_atIdx (V : WEnv GF) (i j : Nat) : (V.atIdx i).atIdx j = V.atIdx j := rfl
 
+/-- **What an epoch of `run` fixes of its environment** (#92 watchdist, 2026-12-10): the stream's address, the
+server and the watch facts (`WEnv.atM`). -/
+abbrev EpM (GF : BundledGFunctors) := GoString × v3rpc.WSrv GF × v3rpc.SrvW GF
+
+/-- **`V` at an epoch's address, server and watch facts** (#92 watchdist; `atIdx` and `atEp` are of this form): a
+predicate that reads neither `addr`, `R` nor `W` is the same at every one, by definition. -/
+def WEnv.atM (V : WEnv GF) (x : EpM GF) : WEnv GF :=
+  { V with addr := x.1, R := x.2.1, W := x.2.2 }
+
+theorem WEnv.atM_atM (V : WEnv GF) (x y : EpM GF) : (V.atM x).atM y = V.atM y := rfl
+theorem WEnv.atIdx_eq_atM (V : WEnv GF) (i : Nat) :
+    V.atIdx i = V.atM ((V.mem i).1, (V.mem i).2, V.memW i) := rfl
+
 /-- **`V` over the endpoints `eps` a connection dials** (the watcher-environment refactor,
 `notes/etcd-dist-plan.md` §25, 2026-11-26): `V` itself when its members' addresses are `eps`
 (`V.addrs = eps`), otherwise `V` with no member (`nm = 0`, so `watchSrvFacts`, which needs a
@@ -388,9 +401,19 @@ epoch fact), `W` the canonical facts of the list (`wCanon`). -/
 def WEnv.atEp (V : WEnv GF) (a : GoString) (n : GName) : WEnv GF :=
   { V with addr := a, R := (V.mem (V.idxOf a)).2, W := wCanon V.W V.kv n }
 
+theorem WEnv.atEp_eq_atM (V : WEnv GF) (a : GoString) (n : GName) :
+    V.atEp a n = V.atM (a, (V.mem (V.idxOf a)).2, wCanon V.W V.kv n) := rfl
+theorem WEnv.atEp_atEp (V : WEnv GF) (a b : GoString) (n n' : GName) :
+    (V.atEp a n).atEp b n' = V.atEp b n' := rfl
+theorem WEnv.atM_atEp (V : WEnv GF) (x : EpM GF) (a : GoString) (n : GName) :
+    (V.atM x).atEp a n = V.atM (a, (V.mem (V.idxOf a)).2, wCanon x.2.2 V.kv n) := rfl
+
 /-- The TLS fact a response's content is at: none (`True`) through a service table, the server's
 (`srvTLSId`, which the auth-on row reads) in-process. -/
 def WEnv.tlsOf (V : WEnv GF) : Loc → IProp GF := if V.tbl then fun _ => iprop(True) else srvTLSId
+
+instance WEnv.tlsOf_persistent (V : WEnv GF) (s : Loc) : Persistent (V.tlsOf s) := by
+  unfold WEnv.tlsOf; cases V.tbl <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> infer_instance
 
 /-- **What the client knows of the `j`-th response of a stream at `a` with metadata `md`**: some server `R` and
 watch facts `W` meeting `wLawsAt` at the cluster's KV, `R` the member at `a` when `V` is in-process, the server's
@@ -588,19 +611,71 @@ theorem watchLaws_srv (V : WEnv GF) (on : Bool) (γr : ReadNames)
     iunfold srvWL
     iexact HL'
 
-/-- **A member's facts** (persistent; W3b; strict M1): its server's watch facts' laws
+/-- **A member's facts, in-process** (persistent; W3b; strict M1): its server's watch facts' laws
 (`srvWLaws`), the watch condition (`v3rpc.srvOnce`, the client's premise: in place of
 `mvcc.watchNoDup`, the store's fact for watches across a compaction), its KV facts (`srvKVFacts`).
-(Its watched logs as the contract's model sees them, `watchLaws`, are gone: nothing opened them.) The watch-token pool, the
-logs' smallness (`srvLogsSmall`: `srvWLaws`') and the store-names link (`R.γ.st = R.E.γ`) are gone:
-the API's `Watch` takes no token, and `WSrv` has no store names. -/
-def watchMemberFacts (V : WEnv GF) : IProp GF :=
+What `watchConnFactsM` holds of each member. (#92 watchdist, 2026-12-10: until then `watchMemberFacts`,
+which is now an epoch's facts, over `wLawsAt`.) -/
+def watchMemberFactsM (V : WEnv GF) : IProp GF :=
   iprop(srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗ srvKVFacts V)
+
+instance watchMemberFactsM_persistent (V : WEnv GF) : Persistent (watchMemberFactsM V) := by
+  unfold watchMemberFactsM v3rpc.srvOnce; infer_instance
+
+/-- **The firing capability** (persistent; #92 watchdist, design §4, G2): a caller's read update, at KV names of
+the cluster's state variable, fires at some state. What gives the caller a firing for a response that reports no
+state (a close error, a created notify); in-process a member's KV core (`srvKVFacts_fire0`). -/
+def fireCap (V : WEnv GF) : IProp GF :=
+  iprop(□ ∀ (γ : KVNames) (Q : KVState → IProp GF), ⌜γ.st = V.kst⌝ -∗
+    □ (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+      <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) -∗
+    |={⊤}=> ∃ σ : KVState, □ Q σ)
+
+instance fireCap_persistent (V : WEnv GF) : Persistent (fireCap V) := by
+  unfold fireCap; infer_instance
+
+/-- **The watch condition at the cluster's KV** (persistent; #92 watchdist, design §3): at every canonical watch
+facts of `V.kv` (`wCanon`, whatever list), no certified log writes a key twice in a revision. From the workload's
+plan (`etcdstart.onceLaw_of_plan`). -/
+def onceLaw (V : WEnv GF) : IProp GF :=
+  iprop(□ ∀ (W0 : v3rpc.SrvW GF) (n : GName), v3rpc.srvOnce (wCanon W0 V.kv n))
+
+instance onceLaw_persistent (V : WEnv GF) : Persistent (onceLaw V) := by
+  unfold onceLaw; infer_instance
+
+/-- **The row's source at a table** (persistent; #92 watchdist, design §4, G3 (i)): through a service table,
+member `0` is a stand-in whose tag's mode is `off` (`watchClassFrom .off` holds of any caller). -/
+def rowSrc (V : WEnv GF) : IProp GF :=
+  iprop(□ (⌜V.tbl = true⌝ → auth.modeTag (V.mem 0).2.tag auth.AuthMode.off))
+
+instance rowSrc_persistent (V : WEnv GF) : Persistent (rowSrc V) := by
+  unfold rowSrc; infer_instance
+
+/-- **The epoch laws `watchConnFacts` carries** (persistent; #92 watchdist): the watch condition (`onceLaw`), the
+firing capability (`fireCap`), the row's source (`rowSrc`). One conjunct, so that the sites that destructure
+`watchConnFacts` by position stay. -/
+def watchEpLaws (V : WEnv GF) : IProp GF := iprop(onceLaw V ∗ fireCap V ∗ rowSrc V)
+
+instance watchEpLaws_persistent (V : WEnv GF) : Persistent (watchEpLaws V) := by
+  unfold watchEpLaws; infer_instance
+
+/-- **An epoch's KV facts** (persistent; #92 watchdist, design §3; in place of `srvKVFacts`): its watch facts'
+laws at the cluster's KV (`wLawsAt`: the fire and compaction laws) and the firing capability. -/
+def epKV (V : WEnv GF) : IProp GF := iprop(wLawsAt V.kv V.W ∗ fireCap V)
+
+instance epKV_persistent (V : WEnv GF) : Persistent (epKV V) := by
+  unfold epKV; infer_instance
+
+/-- **An epoch's facts** (persistent; W3b; strict M1; #92 watchdist, design §3): its watch facts' laws
+(`srvWLaws`), the watch condition (`v3rpc.srvOnce`), its KV facts (`epKV`). They hold at every `V.atEp a n`
+(`watchConnFacts_cur`): what `run` works at once an epoch's first response came. -/
+def watchMemberFacts (V : WEnv GF) : IProp GF :=
+  iprop(srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗ epKV V)
 
 instance watchMemberFacts_persistent (V : WEnv GF) : Persistent (watchMemberFacts V) := by
   unfold watchMemberFacts v3rpc.srvOnce; infer_instance
 
-/-- **The member's watch condition** (a projection, so no site destructures the facts by
+/-- **The epoch's watch condition** (a projection, so no site destructures the facts by
 position). -/
 theorem watchMemberFacts_once (V : WEnv GF) :
     watchMemberFacts V ⊢ v3rpc.srvOnce V.W := by
@@ -609,15 +684,15 @@ theorem watchMemberFacts_once (V : WEnv GF) :
   icases H with ⟨-, #Hf, -⟩
   iexact Hf
 
-/-- **The member's watch facts' laws** (a projection). -/
+/-- **The epoch's watch facts' laws** (a projection). -/
 theorem watchMemberFacts_laws (V : WEnv GF) : watchMemberFacts V ⊢ srvWLaws V.W := by
   iintro #H
   iunfold watchMemberFacts at H
   icases H with ⟨#Hl, -⟩
   iexact Hl
 
-/-- **The member's KV facts** (a projection). -/
-theorem watchMemberFacts_kv (V : WEnv GF) : watchMemberFacts V ⊢ srvKVFacts V := by
+/-- **The epoch's KV facts** (a projection). -/
+theorem watchMemberFacts_kv (V : WEnv GF) : watchMemberFacts V ⊢ epKV V := by
   iintro #H
   iunfold watchMemberFacts at H
   icases H with ⟨-, -, #Hk⟩
@@ -638,11 +713,13 @@ theorem watchUp_create (V : WEnv GF) (i : Nat) (c : v3rpc.CreateReqM)
 /-- **The client's content of a watch request, at every member** (phase 7's switch, SW1, 2026-11-24:
 grpc's `NewStream` takes one content for every address, since a transparent retry before the stream
 is committed may re-pick the address and replays the requests sent): `watchUp`'s at each member, a
-create's bound published at every member's auth store (what `wsBdOk` holds). -/
+create's bound published at every member's auth store (what `wsBdOk` holds); (#92 watchdist) through a
+service table the bound `0` (the view's `watchUpV`). -/
 def watchUpW (V : WEnv GF) (_i : Nat) (m : v3rpc.WatchReqM) : IProp GF :=
   iprop(⌜v3rpc.watchReqOk m⌝ ∗
     (match m with
-     | .create c => □ (∀ k : Nat, ⌜k < V.nm⌝ → auth.authPubLbM (V.mem k).2.E.authMode c.bound)
+     | .create c => iprop(□ (∀ k : Nat, ⌜k < V.nm⌝ → auth.authPubLbM (V.mem k).2.E.authMode c.bound) ∗
+        ⌜V.tbl = true → c.bound = 0⌝)
      | _ => iprop(True)))
 
 /-- `watchUpW`'s content is every member's (`watchUp`). -/
@@ -653,7 +730,7 @@ theorem watchUpW_up (V : WEnv GF) (a : GoString) (ha : a ∈ V.addrs) :
   cases m with
   | create c =>
     try dsimp only
-    icases H with ⟨%Hok, #Hb⟩
+    icases H with ⟨%Hok, #Hb, -⟩
     imodintro
     isplitr
     · ipureintro; exact Hok
@@ -674,19 +751,36 @@ metadata `om`. -/
 abbrev watchMdW (V : WEnv GF) (om : GrpcMd) (a : GoString) (md : GrpcMd) : IProp GF :=
   iprop(⌜a ∈ V.addrs⌝ ∗ clientAttemptMd V.conn om md)
 
-/-- **The facts about the servers, the transport and the packages a watcher rests on, but the
-stub** (persistent; see the file header; W3b, 2026-10-22: of every member): the connection to
-the members' addresses, the `Watch` stream registered at each (its member's content and
-specification, D32), each member's facts, the packages', the prefix not empty, the addresses
-distinct, `V` at one of its members. -/
-def watchConnFacts (V : WEnv GF) : IProp GF :=
+/-- **The facts about the servers, the transport and the packages a watcher of in-process members rests on**
+(persistent; W3b, 2026-10-22: of every member; #92 watchdist, 2026-12-10: until then `watchConnFacts`, which is now
+one-way and reads no member's facts; `watchConnFacts_ofM` makes it): the connection to the members' addresses, the
+`Watch` stream registered at each (its member's content and specification, D32), each member's facts, the
+packages', the prefix not empty, the addresses distinct, `V` at one of its members. -/
+def watchConnFactsM (V : WEnv GF) : IProp GF :=
   iprop(etcdWatchConn V.conn V.addrs V.ics ∗
     isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) V.addrs
       go!"/etcdserverpb.Watch/Watch" (fun a => v3rpc.watchUp (V.memOf a))
       (fun a md => v3rpc.watchSpec (V.memOf a) (V.memWOf a) (auth.mdTokenOf md)) ∗
-    v3rpc.watchDescOk ∗ (□ ∀ i : Nat, ⌜i < V.nm⌝ -∗ watchMemberFacts (V.atIdx i)) ∗
+    v3rpc.watchDescOk ∗ (□ ∀ i : Nat, ⌜i < V.nm⌝ -∗ watchMemberFactsM (V.atIdx i)) ∗
     eofOk ∗ errorsNewOk ∗ ctxErrClientAllW ∗ clientWatchVars ∗
     ⌜V.pfx ≠ [] ∧ V.addrs.Nodup ∧ ∃ i, i < V.nm ∧ V.mem i = (V.addr, V.R) ∧ V.memW i = V.W⌝)
+
+instance watchConnFactsM_persistent (V : WEnv GF) : Persistent (watchConnFactsM V) := by
+  unfold watchConnFactsM; infer_instance
+
+/-- **The facts about the servers, the transport and the packages a watcher rests on, but the
+stub** (persistent; see the file header; #92 watchdist, 2026-12-10, design §4: one-way, over any servers): the
+connection to the members' addresses, the `Watch` stream registered at each with one request content
+(`watchUpW`) and a specification the client reads one way (`watchSpecW`: each response's content is some server's
+and watch facts' meeting `wLawsAt`), the epoch laws (`watchEpLaws`: the watch condition, the firing capability, the
+row's source), the packages', the prefix not empty, a member. It reads no `addr`, `R` or `W` (`watchConnFacts_atM`);
+the in-process form, with each member's facts, is `watchConnFactsM`. -/
+def watchConnFacts (V : WEnv GF) : IProp GF :=
+  iprop(etcdWatchConn V.conn V.addrs V.ics ∗
+    isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) V.addrs
+      go!"/etcdserverpb.Watch/Watch" (fun _ => watchUpW V) (fun a md => watchSpecW V a md) ∗
+    v3rpc.watchDescOk ∗ watchEpLaws V ∗
+    eofOk ∗ errorsNewOk ∗ ctxErrClientAllW ∗ clientWatchVars ∗ ⌜V.pfx ≠ [] ∧ 0 < V.nm⌝)
 
 instance watchConnFacts_persistent (V : WEnv GF) : Persistent (watchConnFacts V) := by
   unfold watchConnFacts; infer_instance
@@ -729,63 +823,56 @@ theorem isGrpcStreamsMd_watchUpW (V : WEnv GF)
     iapply (isGrpcStreamsMd_watchUpW V Spec (b :: rest)
       (fun x hx => h x (List.mem_cons_of_mem a hx))) $$ H2
 
-/-- **A watch stream's registration at one content** (SW1): `watchConnFacts`' registration, at
+/-- **A watch stream's registration at one content** (SW1): `watchConnFactsM`' registration, at
 `watchUpW`. -/
-theorem watchConnFacts_regW (V : WEnv GF) :
-    watchConnFacts V ⊢
+theorem watchConnFactsM_regW (V : WEnv GF) :
+    watchConnFactsM V ⊢
       isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) V.addrs
         go!"/etcdserverpb.Watch/Watch" (fun _ => watchUpW V)
         (fun a md => v3rpc.watchSpec (V.memOf a) (V.memWOf a) (auth.mdTokenOf md)) := by
   iintro #H
-  iunfold watchConnFacts at H
+  iunfold watchConnFactsM at H
   icases H with ⟨-, #Hgs, -⟩
   iapply (isGrpcStreamsMd_watchUpW V _ V.addrs (fun _ h => h)) $$ Hgs
 
-/-- **`V` is at the member of its address** (SW1): the member at `V.addr` (distinct addresses). -/
-theorem watchConnFacts_atIdx_self (V : WEnv GF) :
-    watchConnFacts V ⊢ ⌜V.atIdx (V.idxOf V.addr) = V⌝ := by
+/-- **A watch stream's registration** (#92 watchdist): `watchConnFacts`' second conjunct. -/
+theorem watchConnFacts_regW (V : WEnv GF) :
+    watchConnFacts V ⊢
+      isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) V.addrs
+        go!"/etcdserverpb.Watch/Watch" (fun _ => watchUpW V) (fun a md => watchSpecW V a md) := by
   iintro #H
   iunfold watchConnFacts at H
-  icases H with ⟨-, -, -, -, -, -, -, -, %Hp⟩
-  ipureintro
-  obtain ⟨-, hnd, i, hi, he, hw⟩ := Hp
-  have hx : V.idxOf V.addr = i := by
-    have := V.idxOf_self i hi hnd
-    rw [he] at this
-    exact this
-  rw [hx]
-  obtain ⟨R, addr, ics, conn, wc, pfx, lg, WM, WL, mem, nm, kv, W, memW, tbl⟩ := V
-  simp only at he hw ⊢
-  simp [WEnv.atIdx, he, hw]
+  icases H with ⟨-, #Hgs, -⟩
+  iexact Hgs
 
-/-- **The current member's facts** (W3b): `V` is at one of its members. -/
-theorem watchConnFacts_cur (V : WEnv GF) :
-    watchConnFacts V ⊢ watchMemberFacts V ∗ ⌜V.pfx ≠ []⌝ := by
-  iintro #H
-  iunfold watchConnFacts at H
-  icases H with ⟨-, -, -, #Hm, -, -, -, -, %Hp⟩
-  obtain ⟨hp, -, i, hi, he, hw⟩ := Hp
-  ihave #Hmi := Hm $$ %i %hi
-  have hV : V.atIdx i = V := by
-    obtain ⟨R, addr, ics, conn, wc, pfx, lg, WM, WL, mem, nm, kv, W, memW, tbl⟩ := V
-    simp only at he hw ⊢
-    simp [WEnv.atIdx, he, hw]
-  irevert Hmi; rw [hV]; iintro #Hmi
-  iframe Hmi
-  ipureintro; exact hp
+/-- **The facts read no epoch** (#92 watchdist): `watchConnFacts` reads no `addr`, `R` or `W`. -/
+theorem watchConnFacts_atM (V : WEnv GF) (x : EpM GF) : watchConnFacts (V.atM x) = watchConnFacts V := rfl
 
-/-- **The facts at another member** (W3b): `V`'s, at its member `i`. -/
-theorem watchConnFacts_atIdx (V : WEnv GF) (i : Nat) (hi : i < V.nm) :
-    watchConnFacts V ⊢ watchConnFacts (V.atIdx i) := by
+/-- **An epoch's facts** (W3b; #92 watchdist, design §3): at `V.atEp a n`, the canonical watch facts of the list
+`n`: their laws (`srvWLaws_canon`), the watch condition (`onceLaw`), the KV laws (`wLawsAt_canon`) and the firing
+capability (which reads no epoch). -/
+theorem watchConnFacts_cur (V : WEnv GF) (a : GoString) (n : GName) :
+    watchConnFacts V ⊢ watchMemberFacts (V.atEp a n) ∗ ⌜V.pfx ≠ []⌝ := by
   iintro #H
   iunfold watchConnFacts at H
-  icases H with ⟨#H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, %Hp⟩
-  iunfold watchConnFacts
-  simp only [WEnv.atIdx_addrs, WEnv.atIdx_memOf, WEnv.atIdx_memWOf, WEnv.atIdx_atIdx]
-  simp only [WEnv.atIdx]
-  iframe #
-  ipureintro
-  exact ⟨Hp.1, Hp.2.1, i, hi, rfl, rfl⟩
+  icases H with ⟨-, -, -, #He, -, -, -, -, %Hp⟩
+  iunfold watchEpLaws at He
+  icases He with ⟨#Ho, #Hf, -⟩
+  iunfold onceLaw at Ho
+  ihave #Hl := srvWLaws_canon V.W V.kv n
+  ihave #Hw := wLawsAt_canon V.W V.kv n
+  ihave #Hon := Ho $$ %V.W %n
+  isplitl
+  · iunfold watchMemberFacts
+    iunfold epKV
+    rw [show (V.atEp a n).W = wCanon V.W V.kv n from rfl, show (V.atEp a n).kv = V.kv from rfl,
+      show fireCap (V.atEp a n) = fireCap V from rfl]
+    iframe Hl Hon Hw Hf
+  ipureintro; exact Hp.1
+
+/-- **The facts at another member** (W3b): `V`'s (they read no member). -/
+theorem watchConnFacts_atIdx (V : WEnv GF) (i : Nat) (_hi : i < V.nm) :
+    watchConnFacts V ⊢ watchConnFacts (V.atIdx i) := .rfl
 
 /-- **The facts a watcher rests on** (persistent): the stub and `watchConnFacts`. -/
 def watchSrvFacts (V : WEnv GF) : IProp GF :=
@@ -931,10 +1018,10 @@ instance wsRow_persistent (V : WEnv GF) (P : WsPrm GF) : Persistent (wsRow V P) 
 
 /-- **The bound a watch's creates carry** (persistent; G2): every member's auth store has
 published it (`authPubLbM`, what `watchUp` asks of a create), and with one member it is the
-caller's `n`. -/
+caller's `n` (#92 watchdist: `V.bdOf`, the caller's `n` with one in-process member, `0` otherwise). -/
 def wsBdOk (V : WEnv GF) (P : WsPrm GF) : IProp GF :=
   iprop(□ (∀ i : Nat, ⌜i < V.nm⌝ → auth.authPubLbM (V.mem i).2.E.authMode P.bd) ∗
-    ⌜V.nm = 1 → P.bd = P.n⌝)
+    ⌜P.bd = V.bdOf P.n⌝)
 
 instance wsBdOk_persistent (V : WEnv GF) (P : WsPrm GF) : Persistent (wsBdOk V P) := by
   unfold wsBdOk; infer_instance
@@ -960,7 +1047,7 @@ theorem authPubLbM_zero_upto (f : Nat → auth.AuthMode) :
 
 /-- **A watch's creates' bound, from the caller's** (G2): the caller's `n` with one member (its
 published index the caller's premise when `0 < n`; `0` is free), `0` otherwise. -/
-theorem wsBdOk_intro (V : WEnv GF) (P : WsPrm GF) (hbd : P.bd = if V.nm = 1 then P.n else 0) :
+theorem wsBdOk_intro (V : WEnv GF) (P : WsPrm GF) (hbd : P.bd = V.bdOf P.n) :
     □ (⌜V.nm = 1 ∧ 0 < P.n⌝ → auth.authPubLbM (V.mem 0).2.E.authMode P.n) ⊢ |==> wsBdOk V P := by
   iintro #Hn
   imod authPubLbM_zero_upto (GF := GF) (fun i => (V.mem i).2.E.authMode) V.nm with #Hz
@@ -968,16 +1055,16 @@ theorem wsBdOk_intro (V : WEnv GF) (P : WsPrm GF) (hbd : P.bd = if V.nm = 1 then
   unfold wsBdOk
   isplitl
   · iintro !> %i %hi
-    by_cases h1 : V.nm = 1
+    by_cases h1 : V.nm = 1 ∧ V.tbl = false
     · have hi0 : i = 0 := by omega
       subst hi0
-      rw [hbd, if_pos h1]
+      rw [hbd, WEnv.bdOf, if_pos h1]
       by_cases hn : 0 < P.n
-      · iapply Hn; ipureintro; exact ⟨h1, hn⟩
+      · iapply Hn; ipureintro; exact ⟨h1.1, hn⟩
       · have h0 : P.n = 0 := by omega
         rw [h0]; iapply Hz; ipureintro; exact hi
-    · rw [hbd, if_neg h1]; iapply Hz; ipureintro; exact hi
-  ipureintro; intro h1; rw [hbd, if_pos h1]
+    · rw [hbd, WEnv.bdOf, if_neg h1]; iapply Hz; ipureintro; exact hi
+  ipureintro; exact hbd
 
 /-- The normalization keeps a range watch one (`isRangeWatch` reads no key). -/
 theorem isRangeWatch_watchNorm (o : OpFull) (rev : w64) :
@@ -993,37 +1080,37 @@ theorem isRangeWatchP_watchNorm (o : OpFull) (rev : w64) :
 theorem watchNorm_prevKV (o : OpFull) : o.watchNorm.base.prevKV = o.base.prevKV := by
   unfold OpFull.watchNorm; split <;> rfl
 
-/-- **The member `V` is at** (G2): with one member, it is member `0`. -/
-theorem watchConnFacts_one (V : WEnv GF) :
-    watchConnFacts V ⊢ ⌜V.nm = 1 → (V.mem 0).2 = V.R⌝ := by
-  iintro #H
-  iunfold watchConnFacts at H
-  icases H with ⟨-, -, -, -, -, -, -, -, %Hp⟩
-  ipureintro
-  intro h1
-  obtain ⟨-, -, i, hi, he⟩ := Hp
-  have : i = 0 := by omega
-  subst this; rw [he.1]
+/-- **The member at an address, with one member** (G2; #92 watchdist: a pure fact of the members, in place
+of `V` at member `0`). -/
+theorem WEnv.memOf_one (V : WEnv GF) (a : GoString) (ha : a ∈ V.addrs) (h1 : V.nm = 1) :
+    V.memOf a = (V.mem 0).2 := by
+  have := V.idxOf_lt a ha
+  have h0 : V.idxOf a = 0 := by omega
+  unfold WEnv.memOf; rw [h0]
 
 /-- **A create's bound at every member** (G2; SW1: was the current member's): what `watchUpW` asks
 of a create. -/
 theorem wsBdOk_cur (V : WEnv GF) (P : WsPrm GF) :
     watchConnFacts V ∗ wsBdOk V P ⊢
-      □ (∀ k : Nat, ⌜k < V.nm⌝ → auth.authPubLbM (V.mem k).2.E.authMode P.bd) := by
+      □ (∀ k : Nat, ⌜k < V.nm⌝ → auth.authPubLbM (V.mem k).2.E.authMode P.bd) ∗
+        ⌜V.tbl = true → P.bd = 0⌝ := by
   iintro ⟨-, #Hb⟩
   iunfold wsBdOk at Hb
-  icases Hb with ⟨#Hb, -⟩
-  iexact Hb
+  icases Hb with ⟨#Hb, %Hbd⟩
+  iframe Hb
+  ipureintro; intro ht; rw [Hbd, WEnv.bdOf, if_neg (by rw [ht]; simp)]
 
-/-- **A watch's row from its create's check** (G2): the check the current member made of the
-watch's create (`watchAuthed`, from its created response), at a token an attempt of a stream of
-the watch's context's stream key delivered. -/
+/-- **A watch's row from its create's check** (G2; #92 watchdist): in-process, the check the member at the
+stream's address `a` made of the watch's create (`watchAuthedT` at `V.tlsOf`, from its created response, the
+server `R` the member at `a`), at a token an attempt of a stream of the watch's context's stream key delivered;
+through a table, the stand-in member `0`'s tag of mode `off` (`rowSrc`). -/
 theorem wsRow_of_authed (V : WEnv GF) (P : WsPrm GF) (tok : Option GoString) (md om : GrpcMd)
-    (htok : tok = auth.mdTokenOf md) (hkey : streamKeyOf P.omd = streamKeyOf om) :
+    (a : GoString) (R : v3rpc.WSrv GF)
+    (htok : tok = auth.mdTokenOf md) (hkey : streamKeyOf P.omd = streamKeyOf om) (ha : a ∈ V.addrs)
+    (hR : V.tbl = false → R = V.memOf a) :
     watchConnFacts V ∗ wsBdOk V P ∗ clientAttemptMd V.conn om md ∗
-      v3rpc.watchAuthed V.R.tag V.R.s tok P.bd P.key P.ed ⊢ wsRow V P := by
+      v3rpc.watchAuthedT R.tag (V.tlsOf R.s) tok P.bd P.key P.ed ⊢ wsRow V P := by
   iintro ⟨#Hc, #Hb, #Hmd, #Ha⟩
-  ihave %H1 := watchConnFacts_one V $$ Hc
   iunfold wsBdOk at Hb
   icases Hb with ⟨-, %Hbn⟩
   subst htok
@@ -1033,8 +1120,28 @@ theorem wsRow_of_authed (V : WEnv GF) (P : WsPrm GF) (tok : Option GoString) (md
   isplitr
   · ipureintro; exact hkey.symm
   iframe Hmd
-  rw [H1 hn, ← Hbn hn]
-  iexact Ha
+  cases ht : V.tbl
+  · have hR' := hR ht
+    have htls : V.tlsOf = srvTLSId := by unfold WEnv.tlsOf; rw [ht]; rfl
+    have hbd : P.bd = P.n := by rw [Hbn, WEnv.bdOf, if_pos ⟨hn, ht⟩]
+    irevert Ha
+    rw [htls, hR', WEnv.memOf_one V a ha hn, hbd, v3rpc.watchAuthed_eq]
+    iintro #Ha
+    iexact Ha
+  · iunfold watchConnFacts at Hc
+    icases Hc with ⟨-, -, -, #He, -⟩
+    iunfold watchEpLaws at He
+    icases He with ⟨-, -, #Hr⟩
+    iunfold rowSrc at Hr
+    ihave #Ht := Hr $$ %ht
+    rw [v3rpc.watchAuthed_eq]
+    unfold v3rpc.watchAuthedT
+    iexists auth.AuthMode.off, (go_etcd_io.etcd.server.v3.auth.AuthInfo.mk go!"" (W64 0))
+    iframe Ht
+    isplitl
+    · unfold apply.watchClassFrom apply.classResFrom; itrivial
+    iintro !> %hon
+    simp at hon
 
 /-- **The caller's channel's element** (D47): a response as one firing of the read update
 `Q`, at the watch's second cursor (`watchStateElem`, at `γ.cur2`: the cursor of a watch that
@@ -1260,7 +1367,8 @@ instance wsIs_persistent (V : WEnv GF) (P : WsPrm GF) : Persistent (wsIs V P) :=
 /-- **A watch's creates' bound** (G2), at every member (SW1): what `watchUpW` asks of a create. -/
 theorem wsIs_bd (V : WEnv GF) (P : WsPrm GF) :
     watchConnFacts V ∗ wsIs V P ⊢
-      □ (∀ k : Nat, ⌜k < V.nm⌝ → auth.authPubLbM (V.mem k).2.E.authMode P.bd) := by
+      □ (∀ k : Nat, ⌜k < V.nm⌝ → auth.authPubLbM (V.mem k).2.E.authMode P.bd) ∗
+        ⌜V.tbl = true → P.bd = 0⌝ := by
   iintro ⟨#Hc, #H⟩
   iunfold wsIs at H
   icases H with ⟨-, -, -, -, -, -, -, -, -, -, -, #Hb⟩
@@ -1278,13 +1386,15 @@ theorem wsIs_wire (V : WEnv GF) (P : WsPrm GF) (rv : w64) (pn sr : Bool) (bd : N
 /-- **A watch's row from its create's check** (G2; `wsRow_of_authed`), at the watch's key and
 range end as its request has them. -/
 theorem wsIs_row (V : WEnv GF) (P : WsPrm GF) (tok : Option GoString) (md om : GrpcMd)
-    (htok : tok = auth.mdTokenOf md) (hkey : streamKeyOf P.omd = streamKeyOf om) :
+    (a : GoString) (R : v3rpc.WSrv GF)
+    (htok : tok = auth.mdTokenOf md) (hkey : streamKeyOf P.omd = streamKeyOf om) (ha : a ∈ V.addrs)
+    (hR : V.tbl = false → R = V.memOf a) :
     watchConnFacts V ∗ wsIs V P ∗ clientAttemptMd V.conn om md ∗
-      v3rpc.watchAuthed V.R.tag V.R.s tok P.bd P.key P.ed ⊢ wsRow V P := by
+      v3rpc.watchAuthedT R.tag (V.tlsOf R.s) tok P.bd P.key P.ed ⊢ wsRow V P := by
   iintro ⟨#Hc, #H, #Hmd, #Ha⟩
   iunfold wsIs at H
   icases H with ⟨-, -, -, -, -, -, -, -, -, -, -, #Hb⟩
-  iapply wsRow_of_authed V P tok md om htok hkey
+  iapply wsRow_of_authed V P tok md om a R htok hkey ha hR
   iframe Hc Hb Hmd Ha
 
 /-! ## A goroutine's lifetime (D25) -/
@@ -1390,14 +1500,13 @@ gRPC stream of some epoch `e` of `run` (`γep`), from its first position `b` on,
 at `k` (the count's lower bound `k + 1`: the epoch had not ended), and is that stream's `(k - b)`th
 response (`respcElem`, its content the watch stream's `watchDn`). (SW1, R2) With the stream's
 dispatch (`streamDispIs`: the address `a` and the metadata `md` the response came with; `watchMdW`:
-an attempt's, with the stream's outgoing metadata `om`), whose member's and token's `watchDn` the
-content is. -/
+an attempt's, with the stream's outgoing metadata `om`), whose content is the one-way registration's at `a` and
+`md` (`watchDnW`; #92 watchdist: until then the member's `watchDn`). -/
 def respcE (V : WEnv GF) (om : GrpcMd) (γep : GName) (k : Int) (p : Loc) : IProp GF :=
   iprop(∃ (e b : Nat) (γs : StreamNames) (γc : GName) (a : GoString) (md : GrpcMd),
     monoListIdxOwn γep e ((γs, b, γc) : EpInfo) ∗ monoNatLbOwn γc (k.toNat + 1) ∗
     ⌜b ≤ k.toNat⌝ ∗ streamDispIs γs a md ∗ watchMdW V om a md ∗
-    respcElem γs (v3rpc.watchDn γs (V.memOf a) (V.memWOf a) (auth.mdTokenOf md))
-      ((k.toNat - b : Nat) : Int) p)
+    respcElem γs (watchDnW V a md γs) ((k.toNat - b : Nat) : Int) p)
 
 /-- **`respc`'s producer side, handed back** (D25; with the stream's receive error on `errc`): the
 epoch the forwarder served, its count at the responses sent. -/
