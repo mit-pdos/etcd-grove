@@ -4557,6 +4557,11 @@ theorem bootstrappedCluster.wp_Finalize [ExtSemantics clockExt] [ClockSemOk] [Ha
     bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG) :=
   bootstrappedCluster.Finalize.wp_proof membership.RaftCluster.wp_IDO membership.RaftCluster.wp_SetID schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackendFresh membership.RaftCluster.wp_Members membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_IsIDRemoved h_etcdserver_bootClusterRows h_membership_RaftCluster__Recover_Folded membership.RaftCluster.wp_Version bootstrappedCluster.wp_databaseFileMissing
 
+include h_etcdserver_bootClusterRows in
+theorem bootstrappedCluster.wp_FinalizeFirst [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    bootstrappedCluster.Finalize.specFirst (GF := GF) (hG := hG) :=
+  bootstrappedCluster.Finalize.wp_proofFirst membership.RaftCluster.wp_IDO membership.RaftCluster.wp_SetID schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackendFresh membership.RaftCluster.wp_Members membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_IsIDRemoved h_etcdserver_bootClusterRows
+
 include h_config_ServerConfig__advertiseMatchesCluster in
 theorem config.ServerConfig.wp_VerifyBootstrap :
     config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG) :=
@@ -4616,6 +4621,16 @@ include h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etc
 theorem wp_bootstrapCrashContract [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
     bootstrap.specCrashContract (GF := GF) (hG := hG) :=
   bootstrap.wp_proofCrashContract (wp_bootstrapRestartBranchT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw) (wp_bootstrapRestartRecoverT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw)
+
+include h_etcdserver_bootstrapBackendMetaSnap in
+theorem wp_bootstrapBackendFirst [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    bootstrapBackend.specFirst (GF := GF) (hG := hG) :=
+  bootstrapBackend.wp_proofFirst config.ServerConfig.wp_BackendPath wp_bootstrapBackendExistFree wp_NewConsistentIndex storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds h_etcdserver_bootstrapBackendMetaSnap backend.backend.wp_Size backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close
+
+include h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterRows h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_wal_Create_Srv h_zap_Logger__Named h_fsCtx in
+theorem wp_bootstrapFirst [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
+    bootstrap.specFirst (GF := GF) (hG := hG) :=
+  bootstrap.wp_proofFirst h_etcdserver_bootstrapSnapshot (wp_bootstrapBackendFirst h_etcdserver_bootstrapBackendMetaSnap) (wp_bootstrapCluster h_config_ServerConfig__advertiseMatchesCluster) (wp_bootstrapStorage h_wal_Create_Srv) (bootstrappedCluster.wp_FinalizeFirst h_etcdserver_bootClusterRows) (wp_bootstrapRaft h_zap_Logger__Named) bootstrappedBackend.wp_Close wp_bootFsTouchData (wp_bootFsTouchMember h_fsCtx) wp_bootFsWalExist config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_String zap.wp_Int' fmt.wp_ErrorfWrap
 
 include h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named in
 theorem wp_bootstrapRestartBranch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
