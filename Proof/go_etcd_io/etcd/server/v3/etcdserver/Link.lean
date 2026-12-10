@@ -2861,7 +2861,7 @@ theorem leasehttp.wp_NewHandler :
 
 theorem EtcdServer.wp_leaseFreshRead [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.leaseFreshRead.spec (GF := GF) (hG := hG) :=
-  EtcdServer.leaseFreshRead.wp_proof config.ServerConfig.wp_ReqTimeout
+  EtcdServer.leaseFreshRead.wp_proof config.ServerConfig.wp_ReqTimeout _root_.Perennial.EtcdGrove.time.Now.wp_atomic
 
 theorem EtcdServer.wp_waitLeaseAckWindow [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.waitLeaseAckWindow.spec (GF := GF) (hG := hG) :=

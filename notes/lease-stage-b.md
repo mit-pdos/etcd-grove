@@ -3378,3 +3378,28 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
 - **Left (pg38):** on E's decision, the threading, `leaseFreshRead`'s registration, `confirmLeaseClaim`'s stamp; the
   cone (`tmp/pg36-full.sh LOG REV`, which toggles the temporary `sorry` at `lessor__Promote.lean:895`).
 - No Lean changed; no axiom, no `sorry`; no `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+
+## pg38 (2026-12-11, promise ghost session 38: S7b's registration and the stamp's derivation; `start`'s confirmation has no stamp)
+
+- **Rulings** (coordinator-E, #84 7601674157; recorded in pg37's ledger decision line): (1) the `srvLeaseConfInv γk`
+  threading through the five specs, parameter-only, `ρ.kv = γr.kv` at `start`; (2) `LeaseClaimCurrent`'s post without
+  `claim ≠ 0`; (3) `confPtrOk` stores `∃ τc, stampOkK γk c.claim' τc` alone, `lease.xAnchorAt` at S8 (S8's text
+  includes it); (4) the registration after `time.Now`, the read at `appliedPrefixLb_of_reads`' index, the callee
+  `time.Now.wp_atomic`, the lemmas.
+- **Applied:** (2); `leaseFreshRead.spec`'s post (the registration, its claims' prefixes applied on a nil error; the
+  `∀ c ∈ S` under `□`), proved by `time.Now.atomicSpec` and `leaseFreshRead_register` (`clockTieX_raiseH`, new in
+  `ClockMirror.lean`; `register_mint`; `appliedPrefixLb_of_regs`); `AppliedPrefix.lean`'s `srvIdxOkW_fits`,
+  `appliedPrefix_regs_choose`, `appliedPrefixLb_of_regs`, `appliedPrefix_choose`, `regs_claims_le`; the callee in
+  `etc/link-lean-first-server.txt`, `Link.lean` regenerated (`etc/gen-link.py --server --check`: 0);
+  `confirmLeaseClaim` asks `LeaseClaimCurrent` at the registration's prefixes and derives the stamp of `claim` on
+  `true` (not stored). Built (VM, the leaves of `etc/importers.py --git HEAD --leaves`, `tmp/pg38/full.sh`, with the
+  temporary `sorry` at `lessor__Promote.lean:895`, off in the tree): RED, one error: `AppliedPrefix.lean:155:4` (`srvIdxOkW_fits`'s concat arm: `simp only [List.length_append, List.length_singleton]` made no progress; first fix for pg39, e.g. `simp only [List.length_append, List.length_cons, List.length_nil]` or drop it before `push_cast`), so nothing above `AppliedPrefix` was checked (`leaseFreshRead`, `confirmLeaseClaim`, `ClockMirror`'s `clockTieX_raiseH`, `LeaseClaimCurrent`, `Link` unverified; `tmp/pg38/b1.log`). Commit on the WIP branch `lease-promise-ghost-s7b-wip/2026-12-11` (main branch not moved).
+- **Stopped at (3)** (ledger "2026-12-11 pg38 (S7b)", for E): `start` stores the first confirmation at claim `0`, and
+  no registration it can make is a stamp of `0` on a restart (the records of earlier claims are listed). Proposed:
+  guard the conjunct by `c.claim' ≠ 0`. (1) is held with it (both rebuild `InvLeasePrimary`'s cone, ~3000 modules).
+- **Left (pg39):** on E's decision, (1) and (3): `InvLeasePrimary`'s `confPtrOk γk`/`srvLeaseConfInv γk` (a section
+  with `raftAsm`, importing `LeaseTimeInv`), the ripple (`ReadOn`, `InvRead`, `InvRunRes`, `InvGoAttach`'s `srvGoResLp
+  s γk E`, `InvApplier`'s `srvLeaseFacts`, `LrLend`, `ModeSpecs`, `LeasePrimaryOps`, the five specs, `run`, `start`,
+  `kickLeasePrimary`, `leasePrimaryLoop`, `applyAll`, `apply`), `confirmLeaseClaim` storing its `Hstamp`; the cone
+  (`tmp/pg38/full.sh LOG REV`).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry` in the tree.

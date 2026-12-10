@@ -4,7 +4,10 @@ stage B, #90, 2026-12-06; the first slice, safety): a fresh read (at the server'
 `leaseFreshRead` since `lease-fix4`), the claim checks, and the `Swap` of a fresh confirmation, whose `done` is a
 fresh close-once channel with its close token, into `leaseConf`: the old confirmation's token comes
 out of the invariant with it, and pays its one `close(old.done)` (`lease.wp_once_close`), so no channel
-is closed twice. Lean-first.
+is closed twice. (#90 S7b, pg38; coordinator-E #84 7601674157) `LeaseClaimCurrent` is asked at the prefixes of
+`leaseFreshRead`'s registration (`appliedPrefix_choose`), so an answer `true` makes the registration a stamp of the
+claim (`stampOkK`, `regs_claims_le`), in a revocable deployment: what the confirmation will carry (`confPtrOk`'s
+conjunct, ledger "2026-12-11 pg38 (S7b)": not stored yet). Lean-first.
 -/
 module
 
@@ -49,7 +52,7 @@ theorem EtcdServer.confirmLeaseClaim.wp_proof
   iunfold srvReadFieldsAtM at HvA
   icases HvA with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hainv, -⟩
   wp_auto
-  wp_apply hFR s E γr et tm _ $$ [Hrrd] as %c %err ⟨Hrrd, -⟩
+  wp_apply hFR s E γr et tm _ $$ [Hrrd] as %c %err ⟨Hrrd, -, Hreg⟩
   · iframe #; iframe Hrrd
   (try wp_auto)
   cases err with
@@ -59,7 +62,30 @@ theorem EtcdServer.confirmLeaseClaim.wp_proof
     iexact Hrrd
   | nil =>
     (try wp_auto)
-    wp_apply hLC s E.γcl claim none E γr [] rfl $$ [] as %cur -
+    -- (#90 S7b, pg38) the registration's claims as applied prefixes `Ps` (none outside a revocable deployment),
+    -- and the stamp they make of a claim bounding them
+    ihave ⟨%Ps, #HPs, Hst⟩ : ∃ Ps : List (List EntryModel), ([∗list] P ∈ Ps, appliedPrefixLb γr P) ∗
+        (⌜∀ P ∈ Ps, uint.Z (kvClaim γr.kv P) ≤ uint.Z claim⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗
+          ∃ τc : Rat, stampOkK γr.kv claim τc) $$ [Hreg]
+    · by_cases hrev : γr.kv.lm = .revocable
+      · ihave ⟨%τc, %i, %S, #Hidx, Hap⟩ := Hreg $$ %hrev
+        ihave #Hall := Hap $$ %rfl
+        icases appliedPrefix_choose γr S $$ Hall with ⟨%Ps, %hS, #HA⟩
+        iexists Ps
+        iframe HA
+        iintro %hle %_
+        iexists τc
+        iunfold stampOkK
+        iexists i, S
+        iframe Hidx
+        ipureintro
+        exact regs_claims_le γr.kv S Ps claim hS hle
+      · iexists []
+        isplitr
+        · iapply BigSepL.bigSepL_nil.2; iempintro
+        · iintro %_ %hl
+          exact absurd hl hrev
+    wp_apply hLC s E.γcl claim none E γr Ps rfl $$ [] as %cur ⟨-, %Hle, -⟩
     · iframe #
       iunfold claimHalfOpt
       (try isplitr) <;> first | itrivial | (iapply (BigSepL.bigSepL_nil_intro (PROP := IProp GF) (P := iprop(True))); ipureintro; trivial)
@@ -70,6 +96,8 @@ theorem EtcdServer.confirmLeaseClaim.wp_proof
       iapply HΦ
       iexact Hrrd
     | true =>
+      -- (#90 S7b, pg38) the stamp of `claim` (for `confPtrOk`'s conjunct, ledger "2026-12-11 pg38 (S7b)")
+      ihave Hstamp := Hst $$ %(Hle rfl)
       (try wp_auto)
       wp_apply (srvClaimMine_wp_load s E.γcl) $$ [] as %m -
       · iframe #

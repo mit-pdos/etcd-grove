@@ -143,7 +143,127 @@ theorem appliedPrefixLb_of_reads (γr : ReadNames) (Ps : List (List EntryModel))
     iapply appliedPrefixLb_all γr Ps Pm hPm
     iexact Hall
 
-/-- **An applied prefix under the floor**: the applied index's authority at `a` bounds the prefix's index, so the
+/-- A committed prefix's last index fits a word: its entries' indices are consecutive words from `ai0 + 1`
+(`srvIdxOkW`), so the last, `ai0 + P.length`, is one. -/
+theorem srvIdxOkW_fits (ai0 : w64) (P : List EntryModel) (h : srvIdxOkW ai0 P) :
+    uint.Z ai0 + P.length < 2 ^ 64 := by
+  rcases List.eq_nil_or_concat P with rfl | ⟨L, m, rfl⟩
+  · have h1 : uint.Z ai0 < 2 ^ 64 := by word
+    simpa using h1
+  · have hm := (h L.length m (by simp)).1
+    have hb : uint.Z m.index < 2 ^ 64 := by word
+    simp only [List.length_append, List.length_singleton]
+    push_cast
+    omega
+
+/-- (#90 S7b, pg38; coordinator-E #84 7601674157) **The registration's claims as a list of prefixes**: from a
+registration's committed prefixes, claim by claim (`register_mint`'s post), a list `Ps` of them whose claims are
+the listed claims `S`, each a lower bound of the requested log and a committed prefix whose last index fits a word. -/
+theorem appliedPrefix_regs_choose (γr : ReadNames) (S : List w64) :
+    (□ ∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P : List EntryModel, monoListLbOwn (GF := GF) γr.kv.rlog P ∗
+        srvRLogLb γr.raft P ∗ ⌜kvClaim γr.kv P = c⌝) ⊢
+      ∃ Ps : List (List EntryModel), ⌜S = Ps.map (kvClaim γr.kv)⌝ ∗
+        ⌜∀ P ∈ Ps, uint.Z γr.raft.ai0 + P.length < 2 ^ 64⌝ ∗
+        ([∗list] P ∈ Ps, monoListLbOwn γr.kv.rlog P) ∗ ([∗list] P ∈ Ps, srvRLogLb γr.raft P) := by
+  induction S with
+  | nil =>
+    iintro -
+    iexists []
+    isplitr
+    · ipureintro; rfl
+    isplitr
+    · ipureintro; intro P hP; exact absurd hP List.not_mem_nil
+    isplitl
+    · iapply BigSepL.bigSepL_nil.2; iempintro
+    · iapply BigSepL.bigSepL_nil.2; iempintro
+  | cons c S ih =>
+    iintro #H
+    ihave ⟨%P, #HPl, #HPr, %hP⟩ := H $$ %c %(List.mem_cons_self ..)
+    ihave %hfit := srvRLogLb_idx γr.raft P $$ HPr
+    icases ih $$ [] with ⟨%Ps, %hS, %hsm, #HL, #HR⟩
+    · imodintro
+      iintro %c' %hc'
+      iapply H $$ %c' %(List.mem_cons_of_mem _ hc')
+    iexists (P :: Ps)
+    isplitr
+    · ipureintro; subst hS; simp [hP]
+    isplitr
+    · ipureintro
+      intro Q hQ
+      rcases List.mem_cons.1 hQ with rfl | hQ
+      · exact srvIdxOkW_fits _ _ hfit
+      · exact hsm Q hQ
+    isplitl
+    · iapply BigSepL.bigSepL_cons.2; iframe HPl HL
+    · iapply BigSepL.bigSepL_cons.2; iframe HPr HR
+
+/-- (#90 S7b, pg38) **`leaseFreshRead`'s read covers a registration's claims**: from a registration's committed
+prefixes (`register_mint`'s post), a committed index `i` to read at such that a read that succeeded at `i` makes,
+for each listed claim, a committed prefix of that claim applied (`appliedPrefixLb_of_reads` at the prefixes
+`appliedPrefix_regs_choose` lists). -/
+theorem appliedPrefixLb_of_regs (γr : ReadNames) (S : List w64) :
+    (□ ∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P : List EntryModel, monoListLbOwn (GF := GF) γr.kv.rlog P ∗
+        srvRLogLb γr.raft P ∗ ⌜kvClaim γr.kv P = c⌝) ⊢
+      |==> ∃ i : w64, committedAtLeast γr i ∗ (readIndexOk γr i -∗ □ ∀ c : w64, ⌜c ∈ S⌝ -∗
+        ∃ P : List EntryModel, monoListLbOwn γr.kv.rlog P ∗ ⌜kvClaim γr.kv P = c⌝ ∗ appliedPrefixLb γr P) := by
+  iintro #H
+  icases appliedPrefix_regs_choose γr S $$ H with ⟨%Ps, %hS, %hsm, #HL, #HR⟩
+  imod appliedPrefixLb_of_reads γr Ps hsm $$ HR with ⟨%i, #Hc, Hrd⟩
+  imodintro
+  iexists i
+  iframe Hc
+  iintro #Hr
+  ihave #Happ := Hrd $$ Hr
+  imodintro
+  iintro %c %hc
+  subst hS
+  obtain ⟨P, hP, rfl⟩ := List.mem_map.1 hc
+  iexists P
+  ihave #HPl := (BigSepL.bigSepL_mem (Φ := fun P => monoListLbOwn (GF := GF) γr.kv.rlog P) hP) $$ HL
+  ihave #HPa := (BigSepL.bigSepL_mem (Φ := fun P => appliedPrefixLb (GF := GF) γr P) hP) $$ Happ
+  isplitr
+  · iexact HPl
+  isplitr
+  · ipureintro; rfl
+  · iexact HPa
+
+/-- (#90 S7b, pg38; coordinator-E #84 7601674157) **`leaseFreshRead`'s claims as a list of applied prefixes**
+(`confirmLeaseClaim`'s `Ps` for `LeaseClaimCurrent`): from each listed claim's applied prefix, a list `Ps` of them
+whose claims are the listed claims. -/
+theorem appliedPrefix_choose (γr : ReadNames) (S : List w64) :
+    (□ ∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P : List EntryModel, monoListLbOwn (GF := GF) γr.kv.rlog P ∗
+        ⌜kvClaim γr.kv P = c⌝ ∗ appliedPrefixLb γr P) ⊢
+      ∃ Ps : List (List EntryModel), ⌜S = Ps.map (kvClaim γr.kv)⌝ ∗ ([∗list] P ∈ Ps, appliedPrefixLb γr P) := by
+  induction S with
+  | nil =>
+    iintro -
+    iexists []
+    isplitr
+    · ipureintro; rfl
+    · iapply BigSepL.bigSepL_nil.2; iempintro
+  | cons c S ih =>
+    iintro #H
+    ihave ⟨%P, -, %hP, #HPa⟩ := H $$ %c %(List.mem_cons_self ..)
+    icases ih $$ [] with ⟨%Ps, %hS, #HA⟩
+    · imodintro
+      iintro %c' %hc'
+      iapply H $$ %c' %(List.mem_cons_of_mem _ hc')
+    iexists (P :: Ps)
+    isplitr
+    · ipureintro; subst hS; simp [hP]
+    · iapply BigSepL.bigSepL_cons.2; iframe HPa HA
+
+/-- (#90 S7b, pg38) **A registration's claims under an answer's claim** (`confirmLeaseClaim`'s stamp): every
+listed claim is that of one of the prefixes `Ps`, each of whose claims is at most `k`. -/
+theorem regs_claims_le (γk : KVNames) (S : List w64) (Ps : List (List EntryModel)) (k : w64)
+    (hS : S = Ps.map (kvClaim γk)) (hPs : ∀ P ∈ Ps, uint.Z (kvClaim γk P) ≤ uint.Z k) :
+    ∀ c ∈ S, uint.Z c ≤ uint.Z k := by
+  intro c hc
+  subst hS
+  obtain ⟨P, hP, rfl⟩ := List.mem_map.1 hc
+  exact hPs P hP
+
+/-- **An applied prefix under the floor**:the applied index's authority at `a` bounds the prefix's index, so the
 floor at `a` bounds its claim. -/
 theorem claimFloor_applied (γr : ReadNames) (q : Qp) (a c : w64) (P : List EntryModel) :
     monoNatAuthOwn (GF := GF) γr.applied q (uint.nat a) ∗ claimFloor γr a c ∗ appliedPrefixLb γr P ⊢

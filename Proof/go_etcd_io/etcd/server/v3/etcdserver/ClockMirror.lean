@@ -260,6 +260,18 @@ theorem clockTieXc_allocH (lm : lease.Mode) (E : CoPset) :
   imodintro
   iexact H
 
+/-- (#90 pg38, S7b; coordinator-E #84 7601674157) **`clockTieInv_raise` from the instance-free mirror, at a
+`HeapGS`** (as `clockTieXc_allocH`): the extension's `realTimeLb τ` makes the KV-level bound `realTimeLbK γk τ`, at
+the invariants a weakest precondition over `hG` eliminates (`leaseFreshRead`'s registration). -/
+theorem clockTieX_raiseH (γk : KVNames) (E : CoPset) (hE : (↑clockTieN : CoPset) ⊆ E) (τ : Nat) :
+    ⊢ clockTieX (Gg := hG.goose_globalGS) γk -∗ realTimeLb (G := hG.goose_globalGS) τ -∗
+      |={E}=> realTimeLbK γk (τ : Rat) := by
+  iintro #Hx #Ht
+  ihave #Hi := clockTieX_elim (Gg := hG.goose_globalGS) γk $$ Hx
+  imod (clockTieInv_raise (Gg := hG.goose_globalGS) γk E hE τ) $$ Hi Ht with #H
+  imodintro
+  iexact H
+
 end elimH
 
 end leasetiming

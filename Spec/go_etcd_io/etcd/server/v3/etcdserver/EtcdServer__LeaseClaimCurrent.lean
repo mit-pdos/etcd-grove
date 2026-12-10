@@ -36,7 +36,8 @@ timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) With the caller's h
 `cl` (`claimAnsOk`), the half given back; without it (`h = none`: `confirmLeaseClaim`'s) some boolean.
 (#90 S7b, pg36; T3′, ledger "2026-12-11 pg31", "2026-12-11 pg32") With the applied index's invariant over `E`
 (`srvAppliedInvM s E γr`, whose floor holds `¼` of `E.γcl`) and the caller's applied prefixes `Ps`: an answer `true`
-for a claim other than `0` bounds every listed prefix's claim (the claim is the latest, which the floor bounds). -/
+bounds every listed prefix's claim (the claim is the latest, which the floor bounds; pg38, coordinator-E #84
+7601674157: for the claim `0` too, no `claim ≠ 0` premise). -/
 abbrev EtcdServer.LeaseClaimCurrent.spec : Prop :=
   ∀ (s : Loc) (γcl : GName) (claim : w64) (h : Option w64) (E : apply.AEnv GF) (γr : ReadNames)
     (Ps : List (List EntryModel)),
@@ -45,7 +46,7 @@ abbrev EtcdServer.LeaseClaimCurrent.spec : Prop :=
       claimHalfOpt γcl h ∗ srvAppliedInvM s E γr ∗ ([∗list] P ∈ Ps, appliedPrefixLb γr P) }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseClaimCurrent")) (Val #claim))
   {{ (b : Bool), RET #b; ⌜claimAnsOk claim b h⌝ ∗
-      ⌜b = true → claim ≠ W64 0 → ∀ P ∈ Ps, uint.Z (kvClaim γr.kv P) ≤ uint.Z claim⌝ ∗ claimHalfOpt γcl h }}
+      ⌜b = true → ∀ P ∈ Ps, uint.Z (kvClaim γr.kv P) ≤ uint.Z claim⌝ ∗ claimHalfOpt γcl h }}
 
 end spec
 

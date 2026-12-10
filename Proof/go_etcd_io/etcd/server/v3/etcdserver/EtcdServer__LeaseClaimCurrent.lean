@@ -73,7 +73,7 @@ theorem EtcdServer.LeaseClaimCurrent.wp_proof :
           subst this; subst Hn
           exact decide_eq_decide.mpr eq_comm
       · -- (T3′) an answer `true`: the claim is the latest, which the floor bounds
-        intro hb _ P hP
+        intro hb P hP
         have hP' := HPc P hP
         have hb' := of_decide_eq_true hb
         subst Hn

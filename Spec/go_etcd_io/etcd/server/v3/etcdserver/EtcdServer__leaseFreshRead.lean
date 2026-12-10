@@ -11,6 +11,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryCtx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AppliedPrefix
 
 @[expose] public section
 
@@ -36,13 +37,21 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 configuration's tick fields (`ReqTimeout`) and a reader slot of the read loop's lock: a time and an
 error, the slot given back; a non-nil error one the gRPC layer can take (the next slice: the time a
 reading taken before the read's index). The read runs at a child of the server's context `s.ctx`
-(`srvLeadCheckOk`'s, a context). -/
+(`srvLeadCheckOk`'s, a context). (#90 S7b, pg38; design `notes/lease-promise-ghost-s78.md` §1.2, coordinator-E
+#84 7601674157) In a revocable deployment, a registration made after the clock read returned, before the read: a
+real time `τc` reached, with the claims `S` recorded then (`monoListIdxOwn γr.kv.lt.rg i (τc, S)`); on a nil error
+each listed claim is that of a committed prefix the read made applied (`appliedPrefixLb`). (`lease.xAnchorAt t τc`,
+the reading's anchor, comes at S8 with its consumer.) -/
 abbrev EtcdServer.leaseFreshRead.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (et tm : w64) (au : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReadM au s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvReadReader s γr }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseFreshRead")) (Val #()))
   {{ (t : _root_.Perennial.time.Time) (err : GoInterface), RET (PairV #t #err);
-      srvReadReader s γr ∗ (⌜err = GoInterface.nil⌝ ∨ applyErrIs err) }}
+      srvReadReader s γr ∗ (⌜err = GoInterface.nil⌝ ∨ applyErrIs err) ∗
+      (⌜γr.kv.lm = .revocable⌝ -∗ ∃ (τc : Rat) (i : Nat) (S : List w64),
+        monoListIdxOwn γr.kv.lt.rg i ((τc, S) : Rat × List w64) ∗
+        (⌜err = GoInterface.nil⌝ -∗ □ ∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P : List EntryModel,
+          monoListLbOwn γr.kv.rlog P ∗ ⌜kvClaim γr.kv P = c⌝ ∗ appliedPrefixLb γr P)) }}
 
 end spec
 

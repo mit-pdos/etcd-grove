@@ -35341,5 +35341,48 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   read at `appliedPrefixLb_of_reads`' index (its `hsm` from `srvRLogLb`'s `srvIdxOkW`: the last entry's index is a
   `w64`); the callee `=_root_.Perennial.EtcdGrove.time.Now.wp_atomic` in `etc/link-lean-first-server.txt` (Link text,
   no hypothesis).
-- **Status:** stopped (pg37) before any Lean edit.
+- **Status:** stopped (pg37) before any Lean edit; rulings 2 and 4 applied (pg38), 1 and 3 held (pg38's entry).
+- **Decision:** coordinator-E, #84 7601674157: (1) thread `srvLeaseConfInv γk` through the five specs as
+  parameter-only changes, no premise, `ρ.kv = γr.kv` proved at `start`: `kickLeasePrimary.spec` a binder `γk`,
+  `applyAll.spec` `C.ρ.kv`, `apply.specAt`/`applyEntries.specBatchAt`/`applyEntryNormal.spec` through `srvGoResLp s
+  γk E`; (2) drop `claim ≠ 0` from `LeaseClaimCurrent`'s post (`b = true → ∀ P ∈ Ps, kvClaim P ≤ claim`); (3) store
+  `∃ τc, stampOkK γk c.claim' τc` alone in `confPtrOk`; `lease.xAnchorAt` is defined and added at S8: **S8's text
+  includes it** (both `confPtrOk`'s conjunct and `leaseFreshRead.spec`'s post gain `lease.xAnchorAt c.at' τc` /
+  `lease.xAnchorAt t τc` there); (4) also approved: `leaseFreshRead` registers right after `time.Now` returns, before
+  the read; the read at `appliedPrefixLb_of_reads`' index; the callee `=_root_.Perennial.EtcdGrove.time.Now.wp_atomic`
+  in `etc/link-lean-first-server.txt` (Link regenerated); the new lemmas `clockTieX_raiseH` and the `∀ c ∈ S, ∃ P` →
+  `Ps` lemma.
+
+## 2026-12-11 pg38 (S7b): `start`'s confirmation has no stamp (`confPtrOk`'s conjunct held)
+
+- **Spec:** `confPtrOk γk`'s conjunct `⌜γk.lm = .revocable⌝ -∗ ∃ τc, stampOkK γk c.claim' τc` (ruling 3 of pg37's
+  entry, design `notes/lease-promise-ghost-s78.md` §1.1 (d)), at `srvLeaseConfInv γk s`, reached by the 4 axioms of
+  `isServerReadM`. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+- **Defect:** `start` stores the first confirmation, `&leaseConfirmation{done: make(chan struct{})}`
+  (`EtcdServer__start.lean:300-330`): its `claim` is `0`. `stampOkK γk 0 τc` needs a registration `(τc, S)` with
+  every listed claim `≤ 0`, and a registration lists the records' whole domain at its time (`register_mint`, `promoInvK`):
+  on a restart (the promotion records are the cluster's, kept across boots) the records of earlier claims `> 0` are
+  listed, so no registration `start` can make is a stamp of `0`, and none older is in `start`'s hands. The design's
+  §1.1 (d) lists `start` as a parameter ripple only. (The swap in `confirmLeaseClaim` at `claim = 0` is fine since
+  ruling 2: `LeaseClaimCurrent(0)` true bounds every registered prefix's claim by `0`.)
+- **Evidence:** pg38's read of `EtcdServer__start.lean:300-330`, `LeaseTimeInv.lean` (`promoInvK`, `stampOkK`),
+  `LeaseTimeGhost.lean` (`register_mint`).
+- **Proposed change (for E):** (A) guard the conjunct by the claim: `⌜γk.lm = .revocable⌝ -∗ ⌜c.claim' ≠ 0⌝ -∗ ∃ τc,
+  stampOkK γk c.claim' τc` (pg37's alternative to its item 2; S8's consumer acks a confirmation of the own claim, which
+  is not `0` once promoted, `claimMineTie`); or (B) the start's confirmation stamped from a registration the KV
+  invariant's allocation makes, `(0, [])`, kept in `kvInv` (a new conjunct of `leaseTimeInvK`, ledger-level, reached by
+  its 24 axioms): more text for no consumer. (A) recommended.
+- **Applied in pg38 (no text beyond the approved):** ruling 2 (`LeaseClaimCurrent.spec`'s post, its proof's `intro`);
+  `leaseFreshRead.spec`'s post (the registration, without `xAnchorAt`, ruling 3), its `∀ c ∈ S, ∃ P, …` under `□`
+  (persistent, as `register_mint`'s, so that it can be used per claim); its proof by `time.Now.atomicSpec`
+  (`readAU_reading`), `leaseFreshRead_register` (in the proof file: the guarded mirror from `kvInv`'s
+  `leaseTimeInvK`, `leasetiming.clockTieX_raiseH`, `register_mint`, `appliedPrefixLb_of_regs`), the read at that index;
+  `AppliedPrefix.lean`: `srvIdxOkW_fits`, `appliedPrefix_regs_choose`, `appliedPrefixLb_of_regs`,
+  `appliedPrefix_choose` (the approved list lemma), `regs_claims_le`; the callee in
+  `etc/link-lean-first-server.txt`, the `Link` regenerated; `confirmLeaseClaim` asks `LeaseClaimCurrent` at the
+  registration's prefixes and derives `⌜γk.lm = .revocable⌝ -∗ ∃ τc, stampOkK γr.kv claim τc` on `true`, not stored.
+- **Held (with the conjunct, one rebuild of `InvLeasePrimary`'s cone, ~3000 modules):** ruling 1's threading and
+  ruling 3's conjunct, until E rules on the defect.
+- **Status:** stopped (pg38) at the conjunct.
 - **Decision:** pending (coordinator-E).
+
