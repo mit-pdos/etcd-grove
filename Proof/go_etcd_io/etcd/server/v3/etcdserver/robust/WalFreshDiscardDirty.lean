@@ -172,14 +172,14 @@ probe: the WAL at `i` renamed away, unnamed at `i + 1`; the store moved to the w
 theorem walDiscAU1D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γds γtw : GName)
     (w : WalAbs) (i : Nat) (t : WalOp) (ic : w64 × w64) (h1 : ic.1 ≠ W64 1)
     (hw : (∃ md, w = .made md [] 0) ∨ (w = .none ∧ ic = (W64 2, W64 0))) (R : IProp GF) :
-    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ⊢
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ⊢
       walRmShot γds -∗ ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗
         ghostVar γk (1 : Qp).half.half (i, [t], true, ic) -∗ R -∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI a.dir i d)
         (fun d (_ : Unit) => iprop(WalFs.walDiskAtI a.dir (i + 1) { d with named := false } ∗
           □ (WalFs.walCleanI a.dir i -∗ WalFs.walCleanI a.dir (i + 1))))
-        (fun _ _ => iprop(walRWF γw γk γhw w (some (i + 1, true, (W64 2, W64 1))) ∗ R))
+        (fun _ _ => iprop(walRWF γw γk γhw γhw2 w (some (i + 1, true, (W64 2, W64 1))) ∗ R))
         WalFs.walAuMask) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   have hfr : ∃ k : WalFresh, w.fresh? = some k := by
@@ -236,15 +236,15 @@ tornwin stage 2: at `.none` it is not fired, the state already `none`); the stor
 (`walPhC_discEnd`). -/
 theorem walDiscAU2D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γds γtw : GName)
     (w : WalAbs) (hw : w = .none ∨ ∃ md, w = .made md [] 0) (i : Nat) (Fd : IProp GF) :
-    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ⊢
-      walRWF γw γk γhw w (some (i + 1, true, (W64 2, W64 1))) -∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ⊢
+      walRWF γw γk γhw γhw2 w (some (i + 1, true, (W64 2, W64 1))) -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ Fd -∗
       (∀ md : WalMeta, notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ Fd -∗ X (.made md [] 0)
         ={WalFs.walAuMask \ ↑walStoreN}=∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Fd ∗ X .none) -∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI a.dir (i + 1) d' }> @ WalFs.walAuMask, ∅
         <{ WalFs.walAbsentI a.dir (i + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
-          (Fd ∗ walRWF γw γk γhw .none (some (i + 2, true, (W64 0, W64 1)))) }>)) := by
+          (Fd ∗ walRWF γw γk γhw γhw2 .none (some (i + 2, true, (W64 0, W64 1)))) }>)) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hs Hr Hnc HFd Hu
   iunfold walRWF at Hr

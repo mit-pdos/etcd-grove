@@ -77,21 +77,74 @@ def walRestartPostH (X : WalAbs → IProp GF) (γw γhw : GName) (tok : IProp GF
     ghostVar γw (1 : Qp).half o.drop.w ∗
     walHistH h (walRestartHist o.Hs) true ∗ srvWalKeep h)
 
+/-- (4(b), H1) **What the first open leaves of the restart's store for the caller** (`bootWalPostG`'s `PostH`, before
+catch-up): `walRestartPostH` with the store still at `walRepR`'s view (the current handle may still move, at catch-up's
+reopen) and code's half of the second one-shot `γhw2`. `walStoreR_settle` turns it, with the slot's quarter of `γhw2`,
+into `walRestartPostH2` at `h` when catch-up does not reopen. -/
+def walRestartPostR (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF)
+    (o : WalRPh) (md : WalMeta) (h : WalH GF) : IProp GF :=
+  iprop(walHdlS γhw h ∗ ⌜h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2⌝ ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
+    ghostVar γw (1 : Qp).half o.drop.w ∗ walHdlP γhw2 ∗
+    walHistH h (walRestartHist o.Hs) true ∗ srvWalKeep h)
+
+/-- (4(b), H1, coordinator-E #84 7595595651) **`walRestartPostH` at the current handle**: after catch-up's reopen
+(case (B)) the handle is the second one-shot's; otherwise the first's, with the second unshot (code's half and the
+slot's quarter, which the post returns), or shot at the same handle (`walStoreR_settle`). `walRestartPostH` is its
+instance with `γhw2` unshot (`walRestartPostH_2`). -/
+def walRestartPostH2 (X : WalAbs → IProp GF) (γw γhw γhw2 : GName) (tok : IProp GF) (o : WalRPh) (md : WalMeta)
+    (h : WalH GF) : IProp GF :=
+  iprop(((walHdlS γhw h ∗ walHdlP γhw2 ∗ walHdlQ γhw2) ∨ (∃ h0 : WalH GF, walHdlS γhw h0 ∗ walHdlS γhw2 h)) ∗
+    ⌜h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2⌝ ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRep h w ∗ X w)) tok ∗
+    ghostVar γw (1 : Qp).half o.drop.w ∗
+    walHistH h (walRestartHist o.Hs) true ∗ srvWalKeep h)
+
+theorem walRestartPostH_2 (X : WalAbs → IProp GF) (γw γhw γhw2 : GName) (tok : IProp GF) (o : WalRPh) (md : WalMeta)
+    (h : WalH GF) :
+    walRestartPostH X γw γhw tok o md h ∗ walHdlP γhw2 ∗ walHdlQ γhw2 ⊢ walRestartPostH2 X γw γhw γhw2 tok o md h := by
+  unfold walRestartPostH walRestartPostH2
+  iintro ⟨⟨#HS, %hp, Hst, Hg, HH, Hk⟩, Hp2, Hq2⟩
+  iframe Hst Hg HH Hk
+  isplitl [Hp2 Hq2]
+  · ileft; iframe HS Hp2 Hq2
+  ipureintro; exact hp
+
+/-- (4(b), H1) **The first open's result settled** (catch-up did not reopen): `walStoreR_settle` shoots the second
+one-shot at the same handle. -/
+theorem walRestartPostR_settle (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)]
+    (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) [Timeless tok] (o : WalRPh) (md : WalMeta) (h : WalH GF)
+    (ha : h.toWalA = a) (E : CoPset) (hE : (↑walStoreN : CoPset) ⊆ E) :
+    walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md h ∗ walHdlQ γhw2 ∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢
+      |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walRestartPostH2 X γw γhw γhw2 tok o md h := by
+  unfold walRestartPostR
+  iintro ⟨⟨#HS, %hp, Hst, Hg, Hp2, HH, Hk⟩, Hq2, Hnc⟩
+  imod walStoreR_settle a X γw γk γhw γhw2 γnm γds tok h ha E hE $$ [Hst HS Hp2 Hq2 Hnc] with ⟨Hnc, #HS2, Hst⟩
+  · iframe Hst HS Hp2 Hq2 Hnc
+  imodintro
+  iframe Hnc
+  unfold walRestartPostH2
+  iframe Hst Hg HH Hk
+  isplitr
+  · iright; iexists h; iframe HS HS2
+  ipureintro; exact hp
+
 /-- **The restart store's instance of `bootRestartG.lens`** at the undropped closed phase `o` (`o.w` a saved WAL,
 `o.dr = false`), its history's read `σ` with a positive commit (`0 < σ.commit`, the restart contract's
 `0 < bootLen ≤ σ.commit`) and `walReadFacts σ`. -/
 theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
     [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
-    (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (hX : walDropStable X) (γw γk γhw γnm γds : GName) (tok : IProp GF)
+    (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (hX : walDropStable X) (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF)
     [Timeless tok]
     (o : WalRPh) (σ : StorContents) (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat)
     (ho : o.w = .made md (c :: H) m) (hdr : o.dr = false) (hσ : walRead o.Hs = some σ) (hc : 0 < σ.commit)
     (hrf : walReadFacts σ) (hdir : a.dir = cfg.DedicatedWALDir') :
-    bootRestartG.lens (GF := GF) (hG := hG) walStoreN (walRWQ γw γk γhw) (walClosedRowsX a X) (fun _ => iprop(True))
-      iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok ∗
+    bootRestartG.lens (GF := GF) (hG := hG) walStoreN (walRWQ γw γk γhw γhw2) (walClosedRowsX a X) (fun _ => iprop(True))
+      iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
         walAreaInv a) a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop
-      (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostH X γw γhw tok o md)) where
-  hlent := by iintro ⟨#Hst, -⟩; iapply walStoreR_lentQ a X γw γk γhw γnm γds tok $$ Hst
+      (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md)) where
+  hlent := by iintro ⟨#Hst, -⟩; iapply walStoreR_lentQ a X γw γk γhw γhw2 γnm γds tok $$ Hst
   hNk := walStoreN_sub_walAuMask
   hrowAt := walClosedRowsX_at a X o σ hσ hc
   hrow := walClosedRowsX_unlF a X o σ hdr hσ
@@ -103,18 +156,18 @@ theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF
     intro w qp
     letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
     iintro Hpre
-    imod walStoreR_openStep hStep cfg a X γw γk γhw γnm γds tok o σ md c H m ho hσ hrf hdir w qp $$ Hpre
+    imod walStoreR_openStep hStep cfg a X γw γk γhw γhw2 γnm γds tok o σ md c H m ho hσ hrf hdir w qp $$ Hpre
       with ⟨Hnc, Hp, Hrest⟩
     iunfold walOpenPost at Hp
-    icases Hp with ⟨%h, %σ', #HS, %hh, Hst, Hg, HH, Hkeep, Hok⟩
+    icases Hp with ⟨%h, %σ', #HS, %hh, Hst, Hg, Hp2, HH, Hkeep, Hok⟩
     obtain ⟨ha, hinc, hmd, hmd', hσ'⟩ := hh
     have he : σ' = σ := Option.some.inj (hσ'.symm.trans hσ)
     subst he
     imodintro
     iframe Hnc Hrest
-    unfold bootWalPostG walRestartPostH
+    unfold bootWalPostG walRestartPostR
     iexists h
-    iframe Hok HS Hst Hg HH Hkeep
+    iframe Hok HS Hst Hg Hp2 HH Hkeep
     ipureintro
     exact ⟨ha, hinc, hmd, hmd'⟩
 
