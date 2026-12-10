@@ -60,8 +60,8 @@ theorem ofNat_enumVarint (t : w32) : BitVec.ofNat 32 (enumVarint t) = t := by
   unfold enumVarint
   rw [BitVec.ofNat_toNat]
   show (t.signExtend 64).setWidth 32 = t
-  -- bit by bit (not `bv_decide`, whose certificate check adds `Lean.ofReduceBool` and
-  -- `_native.bv_decide.ax_*` axioms to every result reaching it)
+  -- bit by bit, not `bv_decide`: its normalizer happens to close this goal, but any goal it
+  -- sends to the SAT solver gets a `_native.bv_decide.ax_*` axiom (`Lean.ofReduceBool`)
   ext i hi
   rw [BitVec.getElem_setWidth, BitVec.getLsbD_signExtend]
   simp [hi]
