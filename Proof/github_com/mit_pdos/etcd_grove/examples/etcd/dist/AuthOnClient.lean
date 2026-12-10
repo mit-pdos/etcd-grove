@@ -283,6 +283,10 @@ theorem servedBy_of_mem [π : NetProtoGS] (Γ : DistView) (ms : List (GoString �
   ipureintro
   exact List.mem_map.2 ⟨x, hx, rfl⟩
 
+instance writeAuD_persistent (γk : KVNames) (P : Option GoString) (op : KVOp) (L₀ : List EntryModel)
+    (Q : KVState → IProp GF) : Persistent (writeAuD (GF := GF) γk P op L₀ Q) := by
+  unfold writeAuD; infer_instance
+
 /-! ## The writes' entries at an attempt, the token fact taken in the update -/
 
 /-- An attempt of a connection whose attempts carry the principal's tokens (persistent): `tokAttV`'s source. -/
