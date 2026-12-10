@@ -375,7 +375,6 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
       · iexact Hlife
     · -- not born (a pending birth): both arms hold a `raftState` against the not-born arm's `raftState init`
       icases compX_unborn_raft (memberClD c d boot) (memberIdD d i) N.c n.g $$ Hun with Hrs
-      iexfalso
       icases Harm with (⟨%γn, %νk, %h, ⟨%hγ, %hwa⟩, %ha, #Hhs, Hdk, Hwk⟩ | ⟨%S, %x, HrS, %hS0, Htk, -⟩)
       · imod srvDurKeep_unborn γn (memberIdD d i) νk h RaftState.init $$ Hdk [] Hl1 [Hrs] with %hF
         · rw [hγ]; iexact Hcl
@@ -409,6 +408,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
         · iexact Hl3
       imodintro
       iexists γm', MemberDur.image ws
+      simp only [I_compD, I_comp, compDisk, slotProto]
       isplitl [Hd]
       · iexact Hd
       · iexact Hp
@@ -423,7 +423,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
           idIssueCrashStart (gooseIdIssueGS (L := atCtx ⟨fl, lctx, nh, gs, th, cr⟩))
             (gooseIdIssueGS (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩)) -∗ £ 4 -∗
           walRepR (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) n.a n.γk n.γhw n.γnm w -∗
-          walSaved (GF := etcdDistGF) N.γwf md -∗ dataBorn (GF := etcdDistGF) N.c.γf -∗
+          Perennial.EtcdGrove.Robust.walSaved (GF := etcdDistGF) N.γwf md -∗ dataBorn (GF := etcdDistGF) N.c.γf -∗
           Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) n.a -∗
           Perennial.EtcdGrove.Robust.dataBodyAt (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) N.c P.cl n.g da ph -∗
           Perennial.EtcdGrove.Robust.dataH (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) N.c P.cl n.g -∗
@@ -462,14 +462,12 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
     icases Harm with (⟨%γn, %νk, %h, ⟨%hγ, %hwa⟩, %ha, #Hhs, Hdk, Hwk⟩ | ⟨%S, %x, HrS, %hS0, Htk, -⟩ |
       ⟨%x, Htk, Hhp⟩)
     · -- (i) refuted: raft's durability keep holds a `raftState`, or a token, against the not-born arm's
-      iexfalso
       icases compX_unborn_raft (memberClD c d boot) (memberIdD d i) N.c n.g $$ Hun with Hrs
       imod srvDurKeep_unborn γn (memberIdD d i) νk h RaftState.init $$ Hdk [] Hl1 [Hrs] with %hF
       · rw [hγ]; iexact Hcl
       · rw [hγ]; iexact Hrs
       exact hF.elim
     · -- (ii) refuted: its `raftState` against the not-born arm's
-      iexfalso
       icases compX_unborn_raft (memberClD c d boot) (memberIdD d i) N.c n.g $$ Hun with Hrs
       imod raftState_excl (memberClD c d boot).γ.cl srvClusterN (memberIdD d i) S RaftState.init ⊤ (by simp)
         $$ Hcl HrS Hrs with %hF
@@ -512,6 +510,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
       with ⟨%γm', Hd, Hp⟩
     imodintro
     iexists γm', MemberDur.fresh
+    simp only [I_compD, I_comp, compDisk, slotProto]
     isplitl [Hd]
     · iexact Hd
     · iexact Hp
