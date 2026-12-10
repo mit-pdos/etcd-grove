@@ -62,7 +62,7 @@ axiom grpc_prometheus.NewServerMetrics.wp_proof 17260699855752669009
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof 10272004084398321547
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof 8101295707899582949
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof 17568955327517541579
-axiom http.CloseIdleConnections_ok 15766433798258706826
+axiom http.CloseIdleConnections_ok 3226673492870286488
 axiom http.Error_ok 16650707382168229268
 axiom http.Flush_ok 8811736831964370388
 axiom http.Handle_ok 16863615026697795197
@@ -125,7 +125,7 @@ axiom promSrvMetrics_persistent 8497508277533361519
 axiom rafthttp.addPeerToProber.wp_proof 8174854361947035223
 axiom rafthttp.netErrNotRemoved_ok 12836825037080999530
 axiom streamKeyFromCtx.wp_proof 6256187275587751740
-axiom transport.NewTimeoutTransport.wp_proof 3431793954275033256
+axiom transport.NewTimeoutTransport.wp_proof 16250602380324283018
 axiom types.NewURLs.wp_proof 12086854144772096467
 axiom v3rpc.codec_proto 13193384207791623123
 axiom v3rpc.logUnaryRequestStats.wp_proof 3569404301817823001
