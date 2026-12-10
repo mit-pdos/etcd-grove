@@ -1293,10 +1293,10 @@ Statements: `/shared/tmp/ps2/m4/bt/data.md`, which has a "D8/D9 round" section.
   `bootRestartS.recover` takes `dataRegAt dc j Ds` in the pre in place of `d.snaps !! j = some Ds`.
 - `dataPostRun`: its inner D9b `sorry` is gone (D9b): `dataBody_ropen_run` takes `token γo` from the body's arm at the
   agreed view `(.ropen γo, J, i0)`.
-- `dataKBStep.law`: stated, unused (D10). **Refutable** (H7-dataB F1, ledger "`dataKBStep.law` is refutable", 2026-12-09):
-  `kbStepI`/`kbSyncI` over `dataKB` step one half of `γdb` while the body holds the other. Never discharge it.
-  `dataOpenIn`'s KB part is therefore unproducible, and `bootRestartS_holds` (BootRestartComp) is **vacuous until D10**: no
-  closed result uses it today (Results goes through RestartComp's named laws and CompLaws' `sorry`s).
+- `dataKBStep.law`: **a theorem** since D10, `dataKBStep_holds` (see "D10" below). Was refutable (H7-dataB F1, ledger
+  "`dataKBStep.law` is refutable"), which left `bootRestartS_holds` vacuous; D10 makes `dataOpenIn`'s KB part
+  producible from the client's laws. `bootRestartS_holds` stays unwired until D10's `dataRen_step` item is settled
+  (below, "D10": BLOCKED on R1).
 
 ## M4 Bt-ASM (branch `robust-m4-bt-asm/2026-12-09`): `compK`'s `Bt` over the stores, `BootRestartComp.lean`
 
@@ -1544,22 +1544,24 @@ Ledger "the first start's torn open lend", "`btfTornIc.law` as planned is false"
 - **Proved (dB-01, 04f028d717):**
   - `dbIdleS`/`dbKeepFS` (DataRep): the `.first` row is settled at every `blank` (F2). The row's lemmas are
     `dbKeepFS_weak`/`_of_false`/`_retie`.
-  - `dataKBT`: the torn open's payload, with `γdb` frozen.
-  - `recHandle`: its record is at `dataKB` or `dataKBT`, and `dataRec_crash` reads both.
-  - `DataG.γfo/γfic/γfout/γtic/γtout` and `DataCl.IC/Out`. A restart allocates the `DataG` names as fresh tokens.
+  - (retired by D10) `dataKBT`, the torn open's frozen payload: deleted; `recHandle` is at `dataKB` alone.
+  - `DataG.γfo/γfic/γfout` (D10: `γtic/γtout` deleted, `γdt` added) and `DataCl.IC/Out`. A restart allocates the
+    `DataG` names fresh.
 - **`DataFirstOpen.lean`** (no `sorry`):
-  - `dataTornMd`, `dataMdG`, and `dataKBT_step`/`_sync`;
+  - `dataMdG` (D10: `dataTornMd`, `dataKBT_step`/`_sync` deleted; the torn path opens at `dataMdG`);
   - the lend, `dbKeepFS_lendC`/`_ofFileC`;
   - `dataOpen0K` (`dataOpen0G` over any payload);
-  - the glue `dataFirstOpenGlue` (`.first` → `.opened`) and `dataFirstOpen0`, `newFileM` at `dataTornMd`.
+  - the glue `dataFirstOpenGlue` (`.first` → `.opened`) and `dataFirstOpen0`, `newFileM` at `dataMdG` (D10: from the
+    client's `kbStepI cl.KBc cl.IC`/`kbSyncI cl.KBc cl.Out` through `dataKBStep_holds`).
 
   What code supplies beyond `btfFx0`:
   - `dataFPn J h`: the claim's `HistCoh` and its writes of `db` below a committed `n'`. On the torn path the
     generation has written no `db`, so `n' = 0` (`osCommitLb_zero`).
-  - The torn mode's saved predicates at `g.γtic`/`g.γtout`. The first start's boot (`dataBootF`, unwritten)
-    allocates them.
+  - (D10) The client's step and sync laws, and `dataMdG`'s saved predicates at `g.γfic`/`g.γfout`.
   - `d.db = some D0 ∧ D0 ≠ ∅`, `d.pend = none` (below).
-- **OPEN, not a law: "the torn path commits only data-preserving transactions".** `specRestartAtM`'s certificate
+- **DISSOLVED by D10 (2026-12-09)** (kept for the record): the torn path opens at `dataMdG`, whose certificate is the
+  client's `cl.IC`, so no data-preserving certificate is needed; `btfTornIc.law` and ruling (b) are retired.
+  Was: **OPEN, not a law: "the torn path commits only data-preserving transactions".** `specRestartAtM`'s certificate
   premise `□ ∀ i, bootIcLaw clr P (md0.at i)` at `md0 = dataTornMd g cl D0` (`ICT Dn S := ⌜S = Dn⌝`) is false as an
   entailment. Countermodel: `dataKBT … D0 D0` together with `obsInX γ P W Pk S X`, with the batch lock's fragments
   allocated at some `S ≠ D0`. Nothing in `obsInX` ties `S` to `D0`, so no witness exists.
@@ -1568,9 +1570,45 @@ Ledger "the first start's torn open lend", "`btfTornIc.law` as planned is false"
   - The true property is a program property of `bootstrapBackend(cfg, true)`'s transactions, which no spec here
     states.
   - Eventual fix (b), to be proposed with D10: the certificate law only at the opened backend's names.
-- **`btfTornOpen.law`** (branch `robust-data2-torn/2026-12-09`, BtFDataDefs) is OPEN because of the item above.
+- **`btfTornOpen.law`** (branch `robust-data2-torn/2026-12-09`, BtFDataDefs): the item above no longer blocks it (D10);
+  its data-side open is `dataFirstOpen0` at `dataMdG`.
   - Its data-side open is `dataFirstOpen0`.
   - It gains the premise `d.db = some D0 ∧ D0 ≠ ∅`. Discharge site: the torn `haveWAL` path's caller, from the
     member's phase. A named WAL means the member is past the first `Save`'s pending phase, whose `phaseOk` gives
     `dbLive` through `freshTie`'s stage.
-- **`dataKBStep.law`**: refutable (F1). `bootRestartS_holds` is vacuous until D10 (above).
+- **`dataKBStep.law`**: a theorem since D10 (`dataKBStep_holds`).
+
+## D10 (H7-D10e, branch `robust-d10/2026-12-09`): the payload's step a theorem
+
+Ledger "D10" (2026-12-09; P1, S1, S2 approved). `dataKB g cl Dl Dc := ghostVar γdb 1 (Dl, Dc) ∗ cl.KBc Dl Dc ∗
+dataKBTie g cl Dl Dc`: `γdb` whole in the payload (the body holds it only at `first` and `ren j`), the tie to the open's
+constants `γdt` (half in the body's open arms at `(x, Dl)`, half in the tie: the floor `x` below both data, `dbLive Dl`
+carried to both). `dataKBStep_holds` (DataRestartOpen) proves `dataKBStep.law` from `DataCl.KBord`. The open arms'
+`(Dl, Dc)` and `d` are the pair at the open (S2); a crash at an open arm leaves the payload's data (`dataAbsCrashP`,
+consumed by nobody: `compCrash_*`'s `hdc` unread).
+
+- **Law `DataCl.KBord`** (unguarded, P1): `KBc Dl Dc ⊢ ⌜idx Dl ≤ idx Dc ∧ (dbLive Dl → dbLive Dc)⌝`. M5 obligations at
+  the member's `srvKBF`, arm by arm:
+  - (a) image arm (`srvKB`): the stored index never decreases. The writers of the consistent index (M5 must show each
+    monotone; monotonicity is NOT taken as given): `server.go:1951` (apply, `SetConsistentApplyingIndex`),
+    `server.go:1990` (`applyEntryNormal`), `server.go:2056` (`applyConfChange`), `server.go:2495`
+    (`getTxPostLockInsideApplyHook`), saved through `storage/hooks.go:46` → `cindex.go:148`. The snapshot jump is a
+    new open (`SetBackend`, `server.go:1092`, `bootstrap.go:539`), not a commit of this pair. Liveness: no commit
+    deletes `meta` (`CreateMetaBucket` is `CreateBucketIfNotExists`, `schema/cindex.go:30-34`; `defragdb` copies every
+    bucket, `backend.go:830-836`; the only `UnsafeDeleteBucket` in `server/` is `membership.go:70`'s `Cluster`).
+  - (b) boot-data arm (`bkBootData`, `γc` shot): both indices `0`, so ordered; liveness as (a).
+  - (c) pre-image arm (`bkPreImage`): `∅` then `meta` (`CreateMetaBucket`, `bootstrap.go:319`), both index `0`;
+    `dbLive Dl → dbLive Dn` since the only step from a live pre-image is a defrag of it (`bootstrap.go:321`). The pair
+    `(meta, ∅)` is unreachable in Go (the coordinator's condition for P1: a fallback to an empty file is a different
+    file: defrag's temp file, snapshot recovery, a recreated file, each a new open).
+- **Law `DataCl.KBpre`** (with `KBnone`): `KBc D D ∗ KBnone ⊢ ⌜C.preCreate D⌝` (Go: `bootstrap.go` 319/321 before
+  `wal.Create` at 871). Witness row: at the member's `srvKBF k` with `KBnone := dghostVar k.γc (own 1) none` (`γc`
+  unshot), proved: `srvKBF_KBpre` (`dist/crash/robust/DataClWitness.lean`).
+- **Retired**: the torn open's mode (`dataTornMd`, `dataKBT`, `ICT`/`OutT`, `DataG.γtic/γtout`), `btfTornIc.law` and
+  ruling (b); the torn OPEN item above is dissolved.
+- **BLOCKED (R1, 2026-12-09): `dataRen_step` (`ropen → ren j`).** It took the stale open's payload at the open's pair
+  `(D, D)` by agreeing `γdb` halves with the body; once the payload steps, the pair at the rename is only floor-tied to
+  `D`, and the client's move `dataKBRen cl D Ds` (fixed at the open's `D`) and the `ren` arm's `d.db = some Dn` (at the
+  file's current data) do not meet. R1 (approved by the coordinator, pending the recovery-path spec change for the
+  comparison at the current data, `storage/backend.go:116-118`): `dataKBRen` quantified over its source, the `ren` arm
+  at the current data. Until then `bootRestartS_holds` stays unwired.
