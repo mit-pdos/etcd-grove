@@ -5,6 +5,7 @@ module
 
 public import Spec.google_golang_org.grpc.encodeAuthority
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -246,7 +247,7 @@ theorem grpc.encodeAuthority.wp_proof : grpc.encodeAuthority.spec (GF := GF) (hG
         rw [ite_eq_left_of_eq_true _ _ (eq_true Hk.1), hx]
         wp_auto
         have hJz : sint.Z (W64 ((sint.nat k + 2 * authEscN (s.take (sint.nat k)) : Nat) : Int)) =
-            ((sint.nat k + 2 * authEscN (s.take (sint.nat k)) : Nat) : Int) := by word
+            ((sint.nat k + 2 * authEscN (s.take (sint.nat k)) : Nat) : Int) := by (clear_props_except [hJ, hlen, hsb]; word)
         have hTz : sint.Z tsl.len = ((s.length + 2 * authEscN s : Nat) : Int) := by
           have := HtL.2; rw [Hk.2.2] at HtL; rw [show sint.nat tsl.len = (sint.Z tsl.len).toNat from rfl] at HtL
           omega
@@ -279,7 +280,7 @@ theorem grpc.encodeAuthority.wp_proof : grpc.encodeAuthority.spec (GF := GF) (hG
         rw [authUpperhex_get _ (authShr4_lt x)]
         wp_auto
         have hJ1 : sint.Z (W64 ((sint.nat k + 2 * authEscN (s.take (sint.nat k)) : Nat) : Int) + W64 1) =
-            ((sint.nat k + 2 * authEscN (s.take (sint.nat k)) : Nat) : Int) + 1 := by word
+            ((sint.nat k + 2 * authEscN (s.take (sint.nat k)) : Nat) : Int) + 1 := by (clear_props_except [hJ, hlen, hsb]; word)
         rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by rw [hJ1]; omega, by rw [hJ1, hTz]; omega⟩)]
         wp_apply wp_store_slice_index tsl _ _ (authHexD (x >>> W64 4)) $$ [Ht] as Ht
         · iframe; ipureintro; constructor
@@ -289,7 +290,7 @@ theorem grpc.encodeAuthority.wp_proof : grpc.encodeAuthority.spec (GF := GF) (hG
         rw [authUpperhex_get _ (authAnd15_lt x)]
         wp_auto
         have hJ2 : sint.Z (W64 ((sint.nat k + 2 * authEscN (s.take (sint.nat k)) : Nat) : Int) + W64 2) =
-            ((sint.nat k + 2 * authEscN (s.take (sint.nat k)) : Nat) : Int) + 2 := by word
+            ((sint.nat k + 2 * authEscN (s.take (sint.nat k)) : Nat) : Int) + 2 := by (clear_props_except [hJ, hlen, hsb]; word)
         rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by rw [hJ2]; omega, by rw [hJ2, hTz]; omega⟩)]
         wp_apply wp_store_slice_index tsl _ _ (authHexD (x &&& W8 15)) $$ [Ht] as Ht
         · iframe; ipureintro; constructor
