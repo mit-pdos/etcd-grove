@@ -3267,3 +3267,42 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
 - No Lean changed; no axiom, no `sorry`; the temporary `sorry` at `lessor__Promote.lean:895` is not in the tree.
 - **Next (pg34):** on E's decision, the placement as planned, then steps 2-5 of the pg33 brief (`ApplyLeasePrimary`'s
   raise, R0/R1, `LeaseClaimCurrent`'s T3′ text, `confirmLeaseClaim`'s `stampOkK` and `leaseFreshRead`'s registration).
+
+## pg34 (2026-12-11, promise ghost session 34: T3′'s floor placed, WIP, red; stopped at the token budget)
+
+- **Ledgered** (main branch, `3e661bd733`): pg33's approvals (coordinator-E, #84 7600057239, 7600276006): ledger
+  "2026-12-11 pg33 (S7b)" decided, "2026-12-11 pg34 (S7b)" added.
+- **WIP branch `lease-promise-ghost-s7b-wip/2026-12-11`** (`ade0db0bdf`, on `3e661bd733`; red, not merged). Written:
+  - `InvRequest.lean`: `claimFloor` and `claimFloor_of_log`/`claimFloor_raise` moved here from `AppliedPrefix.lean`
+    (the reader's laws `claimFloor_applied(s)` stay there); new `claimFloor_mono`, `dghostVar_quarters`,
+    `appliedFloor E γr a p` (`¼` of `E.γcl` at `c`, `claimFloor γr af c`, `a ≤ af`, `p → a + 1 ≤ af`; its docstring
+    names every writer), `appliedFloor_set`/`_publish`/`_raise`/`_init`; `srvAppliedBody` gains `appliedFloor E γr a p`;
+    `applied_predeposit`/`applied_jump` take `(c)`, the thread's `¼` at `c` and `claimFloor γr v' c` (resp. `i`), and
+    return the `¼`; the other openers carry `Hfl`.
+  - `ServerOnDefs.lean`: `srvAppliedBodyM` the same; `srvLpCtx` moved here from `InvApplier.lean` (an import cycle
+    otherwise: `ServerOnDefs` reaches `InvApplier`), with `∃ γr, srvAppliedInvM s E γr`.
+  - `AppliedOn.lean`: `applied_predepositM`/`applied_jumpM` as above; new `srvRestM_floor` (the thread's `¼` and the
+    floor at `i` from `srvRestM E γr A` and `srvRLogLb γr.raft A`, the rest back for the `¼`).
+  - openers: `ApplyNormalOn`, `ReadOn`, `getAppliedIndex`, `setAppliedIndex` (`appliedFloor_publish` at the publish).
+  - allocators: `srvIndices_alloc`/`_allocM` take `(c)` and a `¼` at `c` (floor at `[]`); `srvIndices_allocR` `(c)
+    (hc : kvClaim A ≤ c)` and a `¼`; R0 (`NewServer.lean`) and R1 (`NewServerR.lean`) split `HclA` by
+    `dghostVar_quarters` before the allocation and pass `srvClaimM ρ.rd []` / `srvClaimM ρ.rd A`.
+  - `apply.claimHalf`, `claimHalf_split`, `claimHalfOpt`: `γcl` at `¼`.
+  - `ApplyLeasePrimary.spec` (the approved text: `γr`, `srvAppliedInvM s E γr`, `¼` pre and post; imports
+    `ServerOnDefs`); its proof stores by the new `srvClaimLatest_wp_storeF` (`LeasePrimaryOps.lean`: opens both
+    invariants, `appliedFloor_raise`); `srv_lpOk` passes the context's `γr`; the three `srvLpCtx` producers
+    (`NewServer`, `NewServerR`, `SnapApplyPost` from `srvAtomicsM`) give the applied invariant.
+- **Built** (VM, 16 foundation targets, `tmp/pg34/b1.log`): the first error,
+  `InvRequest.lean:3427:8` (`dghostVar_quarters`: `rw [Qp.half_add_half]` finds no `½ + ½` after `icombine`, the
+  combined fraction's form differs; mirror `apply.claimPark_join`'s exact steps or state it with `DFrac.op_own`).
+  Nothing after it was checked.
+- **Left (pg35):** fix `dghostVar_quarters`, rebuild the 16 targets (`tmp/pg34/b1.sh`); then the callers not yet
+  edited: the five predeposit sites (`EtcdServer__apply.lean:89` mode off, `:160`; `EtcdServer__applyEntryNormal.lean:495,
+  1532, 1694`) and `ApplyAllSnap.lean:337` (`applied_jumpM`): each takes the thread's `¼` and the floor by
+  `srvRestM_floor` (build `srvRestM E γr (A ++ [m])` before the predeposit, not inside the `ihave HKV` block); the
+  mode-off site needs an off twin of `srvRestM_floor` over `srvRest` with `γr.raft.pre = []`; `Results.lean`'s
+  `server_applied_predeposit_on` (follows `applied_predepositM`); the cone build; fast-forward. Then steps 3-5 of the
+  pg33 brief (R0/R1 discharged by the allocation edits above once green; `LeaseClaimCurrent`'s T3′ text;
+  `confirmLeaseClaim`'s `stampOkK`, `leaseFreshRead`'s registration).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`; the temporary
+  `sorry` at `lessor__Promote.lean:895` not used and not in the tree.
