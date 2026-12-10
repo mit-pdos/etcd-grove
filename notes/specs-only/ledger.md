@@ -35217,5 +35217,19 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Proposed change (for E):** `ApplyLeasePrimary.spec`'s `dghostVar E.γcl (DFrac.own (1 : Qp).half) c` (pre) and
   `… (c + W64 1)` (post) at `(1 : Qp).half.half`, with the approved `srvAppliedInvM s E γr`. Not a `TopLevelRobustness`
   statement, `Link` hypothesis or axiom text.
-- **Status:** stopped before any Lean edit (pg33).
-- **Decision:** pending (coordinator-E).
+- **Status:** stopped before any Lean edit (pg33); applied from pg34 (entry below).
+- **Decision:** approved (coordinator-E, #84 7600276006): the `γcl` share at `(1 : Qp).half.half` in the pre and the
+  post, with `srvAppliedInvM s E γr` (#84 7600057239); see "2026-12-11 pg34 (S7b)".
+
+## 2026-12-11 pg34 (S7b): T3′'s floor placed (the approvals of pg33 applied)
+
+- **Spec:** `EtcdServer.ApplyLeasePrimary.spec`: the pre gains `srvAppliedInvM s E γr` (coordinator-E, #84 7600057239),
+  and the apply thread's share of `γcl` is `(1 : Qp).half.half` in the pre and the post (#84 7600276006). Definitions,
+  approved with them: `srvLpCtx` carries `∃ γr, srvAppliedInvM s E γr` (the context `srv_lpOk` passes to the spec);
+  `apply.claimHalf`'s and `claimHalfOpt`'s share of `γcl` is `¼` (the other `¼` is the floor's, in
+  `srvAppliedBody(M)`); the lemmas `applied_predeposit(M)` raise the floor (they take the thread's `¼` of `γcl` and
+  the floor at the deposited index), and `Results.lean`'s `server_applied_predeposit_on` follows
+  `applied_predepositM` (a result restated, not a `Link` hypothesis). Not a `TopLevelRobustness` statement, `Link`
+  hypothesis or axiom text. SpecPlan: no counterpart.
+- **Status:** in progress (pg34; see `notes/lease-stage-b.md`, "pg34").
+- **Decision:** approved (as above).
