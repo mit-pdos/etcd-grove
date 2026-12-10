@@ -400,7 +400,7 @@ theorem RunAuthLease.wp_proof
     simp [TxnModel.empty, leaseTxn]
   (try wp_auto)
   wp_apply (wp_Commit ucl uapi tp [au] V Γ ucfg γR Lset tctx tcd none ⟨leaseTxn tK lu, false, true, false⟩
-      (psAtLeast γc 3) hau hauth hγR (outTokOk_none _)) $$ [$Hlt Hobj] as %tresp %terr ⟨Hlt, Ht⟩
+      (psAtLeast γc 3) hauth hγR (outTokOk_none _)) $$ [$Hlt Hobj] as %tresp %terr ⟨Hlt, Ht⟩
   · iframe Hobj; iframe #
     isplitl []
     · ipureintro; exact htin
@@ -583,7 +583,7 @@ theorem RunAuthLease.wp_proof
     simp [TxnModel.empty, leaseTxn]
   (try wp_auto)
   wp_apply (wp_Commit ucl uapi tp3 [au] V Γ ucfg γR Lset xctx xcd none ⟨leaseTxn xK lz, false, true, false⟩
-      (fun _ => iprop(False)) hau hauth hγR (outTokOk_none _)) $$ [$Hlt Hobj3] as %xresp %xerr ⟨Hlt, Hx⟩
+      (fun _ => iprop(False)) hauth hγR (outTokOk_none _)) $$ [$Hlt Hobj3] as %xresp %xerr ⟨Hlt, Hx⟩
   · iframe Hobj3; iframe #
     isplitl []
     · ipureintro; exact htin'
@@ -700,7 +700,7 @@ theorem RunAuthLease.wp_proof
   ihave #Hnil := optsAt_nil (GF := GF)
   ihave Hres := optsAt_res slice.nil [] iprop(True) $$ Hnil
   wp_apply (wp_Get rcl rapi [a0] V Γ rcfg γR Lset gctx gcd none zK slice.nil [] iprop(True) (cellSeen γc ps1 0)
-      hau hauth hγR (outTokOk_none _)) $$ [$Hlt $Hres] as %gresp %gerr ⟨Hlt, -, Hgo⟩
+      hauth hγR (outTokOk_none _)) $$ [$Hlt $Hres] as %gresp %gerr ⟨Hlt, -, Hgo⟩
   · iframe #
     isplitl []
     · itrivial

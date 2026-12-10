@@ -42,7 +42,7 @@ client errors (`ctxErrClientAllW_of`). The spec's injectivity premise on `Γ.au`
 theorem New_user_dist.wp_proof (wp_New : clientv3.New.spec (GF := GF) (hG := hG))
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG)) :
     New_user_dist.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg eps V Γ _hinj hauth hprin
+  intro _ _ cfg eps V Γ hauth hprin
   have hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty := Or.inr (by go_type_set)
   have htb : threadBound GF ≤ 2 ^ 30 := ThreadBoundLe.threadBound_le
   iintro %Φ ⟨#Pcli, #Ppb, Hlt, #Hcfg, %Hsz, #Hms⟩ HΦ

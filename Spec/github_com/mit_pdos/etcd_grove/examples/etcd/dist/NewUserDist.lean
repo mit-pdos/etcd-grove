@@ -1,5 +1,5 @@
 /-
-`clientv3.New(cfg)` with a user name, across machines, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`; an interim trust-boundary axiom until #24's S2
+`clientv3.New(cfg)` with a user name, across machines, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`; proved 2026-12-10 (#92 authd stage A), formerly an interim trust-boundary axiom until #24's S2
 client side: `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/NewUserDist.lean`). Moved from the drafts of `AuthViewDist.lean`, whose definitions it is
 written in. Lean-first (no Rocq counterpart).
 -/
@@ -43,12 +43,11 @@ every stream's start (`retry_interceptor.go:123`), and on a refresh after `ErrIn
 it, and `clientv3.New.spec` does not give it). A wrong password, an unknown user and every transport failure
 are the error arm.
 
-An interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
+Proved 2026-12-10 over the client's generic spec (#92 authd stage A); until then an interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
 `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/NewUserDist.lean`). Reviews (`notes/axiom-review/`): first `f7-a.md` (`d946f6cbda`: UNSOUND, the member names a free binder `A`; fixed by `Γ.au`), then `f7-rerev-a.md` (`6d9d9fd662`): SOUND, given the Serve tie (its condition C, met by the adopted `Serve_dist`, `f7-combined.md`). Unchanged since (`f7-changed-since-review.md`). -/
 abbrev New_user_dist.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 30)] [NetProtoGS] (cfg : go_etcd_io.etcd.client.v3.Config)
     (eps : List GoString) (V : WEnv GF) (Γ : DistView),
-  (∀ a b : w64, Γ.au a = Γ.au b → a = b) →
   Γ.auth = true → principalOf cfg = some cfg.Username' →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ levelTok 0 ∗

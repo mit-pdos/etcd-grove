@@ -30841,3 +30841,15 @@ pass at fork `ffcd2bf`).
   `TestLiveInstallRetiredBackendMissesDB` (G1, G4), `TestLiveInstallTwoRetiredOverlap` (G3). Go is right in every case
   (spec/proof gaps, no bug); design `/shared/tmp/ps2/m6/finding10-design-d4.md`.
 - **Decision:** coordinator-E #92 7589517631: T1-T4 approved, per-open names (G3), take-back dropped.
+
+## 2026-12-10 — `KV_GetOn_dist`, `Txn_CommitOn_dist`, `New_user_dist`: the unused premise `∀ a b, Γ.au a = Γ.au b → a = b` dropped
+
+- **Specs:** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/{KVGetOnDist,TxnCommitOnDist,NewUserDist}.lean`.
+- **Defect:** the three were interim axioms until #92 authd stage A (branch `robust-authd/2026-12-10`) and took the
+  injectivity of the members' auth names as a premise. Their proofs over the client's generic specs do not use it: the
+  Range and Txn entries' `_Datt` directions name the serving member's `Γ.au mid` only through `servedBy`, and
+  `New_user_dist` registers one plain `Authenticate` spec (`authnLogSpec`) at every endpoint, with no `Γ.au mid`.
+- **Change:** the premise is dropped from the three statements; their callers stop passing it. Claims more (a premise
+  dropped from a theorem), no axiom involved.
+- **Evidence:** the proofs `Proof/.../dist/{KVGetOnDist,TxnCommitOnDist,NewUserDist}.lean` at `b8265720b0` (`_hinj` unused).
+- **Decision:** coordinator-E #92 7593396436 ("Drop the unused premise ... dropping it only strengthens them").

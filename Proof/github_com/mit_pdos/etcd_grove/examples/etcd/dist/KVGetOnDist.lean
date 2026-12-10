@@ -38,7 +38,7 @@ taken in the reply's continuation (`etcdRangeSpecVOn_Datt`, C1's `userTokAt`), w
 eliminated after the call; the reply told the member that served it (`attemptPre_any`). -/
 theorem KV_GetOn_dist.wp_proof (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) :
     KV_GetOn_dist.spec (GF := GF) (hG := hG) := by
-  intro π cl api eps V Γ cfg γR L₀ ctx cd om key sl gs R Q _hinj hauth hr ho
+  intro π cl api eps V Γ cfg γR L₀ ctx cd om key sl gs R Q hauth hr ho
   iintro %Φ ⟨#Pc, Hlt, #Huc, Hom, #HL0, Hctx, Hce, Hopts, HR, Hsort, %Hp, #Hau, %Hsz⟩ HΦ
   ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := userClientAt_conn cl api eps V Γ cfg $$ Huc
   ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ eps $$ Hms

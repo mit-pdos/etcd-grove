@@ -40,7 +40,7 @@ read-only one's in the reply's continuation, which is under `|={⊤}=>` and elim
 the member that served it (`attemptPre_any`). -/
 theorem Txn_CommitOn_dist.wp_proof (wp_CommitG : txn.Commit.specG (GF := GF) (hG := hG)) :
     Txn_CommitOn_dist.spec (GF := GF) (hG := hG) := by
-  intro π cl api tp eps V Γ cfg γR L₀ ctx cd om b Q _hinj hauth hr ho
+  intro π cl api tp eps V Γ cfg γR L₀ ctx cd om b Q hauth hr ho
   iintro %Φ ⟨#Pc, Hlt, #Huc, Hom, #HL0, Htx, #Hkv, %Hin, Hd, %Hsz⟩ HΦ
   ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := userClientAt_conn cl api eps V Γ cfg $$ Huc
   ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ eps $$ Hms
