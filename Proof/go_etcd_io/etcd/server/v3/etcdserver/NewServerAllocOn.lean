@@ -226,7 +226,10 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := GName) with ⟨%γlp, Hlp⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Rat × GName) with ⟨%γpr, Hpr⟩
   imod (mono_list_own_alloc (GF := GF) ([] : List (Rat × List w64))) with ⟨%γrg, Hrg, -⟩
-  let γk : KVNames := { γk0 with st := γst, dep := γdep, lp := γlp, lt := { γk0.lt with pr := γpr, rg := γrg } }
+  -- (#90, the promise ghost's S6) the epoch owners' map and the spenders' map, empty (`eoInvK_init`)
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Option GName) with ⟨%γeo, Heo⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Option GName) with ⟨%γsp, Hsp⟩
+  let γk : KVNames := { γk0 with st := γst, dep := γdep, lp := γlp, lt := { γk0.lt with pr := γpr, rg := γrg, eo := γeo, sp := γsp } }
   imod (leaseTimeInvK_alloc (GF := GF) γk ⊤) $$ Hlp Hpr Hrg with #Hlti
   have hm : kvModel γk (bootEntries γ.boot) =
       kvModel γk0 (bootEntries γ.boot) := rfl
@@ -249,7 +252,7 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
         simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
         rcases hcs with rfl | rfl <;> (intro k v l h; simp at h))
       (hwlau := hwlau))
-    $$ [HL] [Hstv] Hh Hpin Hdepv Hlti with ⟨#Hkv, Hetcd, Hhv⟩
+    $$ [HL] [Hstv] Hh Hpin Hdepv Hlti Heo Hsp with ⟨#Hkv, Hetcd, Hhv⟩
   · simp only [hbt]; iexact HL
   · rw [hm]; iexact Hstv
   -- the mints
@@ -554,7 +557,10 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := GName) with ⟨%γlp, Hlp⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Rat × GName) with ⟨%γpr, Hpr⟩
   imod (mono_list_own_alloc (GF := GF) ([] : List (Rat × List w64))) with ⟨%γrg, Hrg, -⟩
-  let γk : KVNames := { γk0 with st := γst, dep := γdep, lp := γlp, lt := { γk0.lt with pr := γpr, rg := γrg } }
+  -- (#90, the promise ghost's S6) the epoch owners' map and the spenders' map, empty (`eoInvK_init`)
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Option GName) with ⟨%γeo, Heo⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Option GName) with ⟨%γsp, Hsp⟩
+  let γk : KVNames := { γk0 with st := γst, dep := γdep, lp := γlp, lt := { γk0.lt with pr := γpr, rg := γrg, eo := γeo, sp := γsp } }
   imod (leaseTimeInvK_alloc (GF := GF) γk ⊤) $$ Hlp Hpr Hrg with #Hlti
   have hm : kvModel γk (bootEntries γ.boot) =
       kvModel γk0 (bootEntries γ.boot) := rfl
@@ -577,7 +583,7 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
         simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
         rcases hcs with rfl | rfl <;> (intro k v l h; simp at h))
       (hwlau := hwlau))
-    $$ [HL] [Hstv] Hh Hpin Hdepv Hlti with ⟨#Hkv, Hetcd, Hhv⟩
+    $$ [HL] [Hstv] Hh Hpin Hdepv Hlti Heo Hsp with ⟨#Hkv, Hetcd, Hhv⟩
   · simp only [hbt]; iexact HL
   · rw [hm]; iexact Hstv
   -- the mints

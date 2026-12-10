@@ -851,7 +851,9 @@ cluster whose server may revoke without a client, `lg ∧ au = false`.) Beside i
 (`kvDepInv`, at `kvDepN`), and in the log slot the deposits' half (`kvGrantDepM`) at the live revocable lease ids in a
 deployment that never enables auth (`γk.au = false`; with auth on no proposal deposits, `reqPropOkOn`, and no expiry
 revocation is proposed, so the slot holds no half). (#90, the promise ghost's S4, 2026-12-10) And, last, the lease
-timing's invariants (`leaseTimeInvK`: the promises' and the promotion records'; clock-free, the clock mirror beside). -/
+timing's invariants (`leaseTimeInvK`: the promises' and the promotion records'; clock-free, the clock mirror beside).
+(#90, the promise ghost's S6, 2026-12-10) In the body, last, the epoch owners' invariant (`eoInvK`: in a revocable
+deployment, each committed claim's promote token or its spend, and the spenders' registry). -/
 def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
   iprop(inv kvMainN iprop(∃ L : List EntryModel,
     srvRLog γ L ∗ ghostVar γk.st (1 : Qp).half (kvStateOf (kvModel γk L) (kvLeases γk L)) ∗
@@ -860,7 +862,7 @@ def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
       uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
       (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ kvLogSmall γk L ∧ cmpLogOk γk L ∧
       (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
-    kvWork γ.raft γk L ∗ kvGrantDepM γk L) ∗
+    kvWork γ.raft γk L ∗ kvGrantDepM γk L ∗ eoInvK γk L) ∗
   kvDepInv γk ∗ leaseTimeInvK γk)
 
 instance kvInvOn_persistent (γ : ServerRaftNames) (γk : KVNames) :
@@ -942,10 +944,11 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (wl : Option KVWl) (hwl : kvWlOk wl γk.log0 [] ∧ (γk.au = true → wl = none)) :
     ⊢ srvRLog (GF := GF) γ [] -∗ ghostVar γk.st (1 : Qp).half (kvStateOf γk.log0 []) -∗
       monoListAuthOwn γk.hist (1 : Qp).half [srvAuthSt0] -∗ kvWlIs γk wl -∗
-      kvDepInv γk -∗ leaseTimeInvK γk -∗ ghostVar γk.dep (1 : Qp).half ([] : List w64) ={E}=∗ kvInv γ γk := by
-  iintro HL Hσ Hh #Hpin #Hsh #Hlti Hd
+      kvDepInv γk -∗ leaseTimeInvK γk -∗ ghostVar γk.dep (1 : Qp).half ([] : List w64) -∗ eoInvK γk [] ={E}=∗
+      kvInv γ γk := by
+  iintro HL Hσ Hh #Hpin #Hsh #Hlti Hd Heo
   iunfold kvInv
-  isplitl [HL Hσ Hh Hd]
+  isplitl [HL Hσ Hh Hd Heo]
   rotate_left
   · imodintro; iframe Hsh Hlti
   iapply inv_alloc
@@ -973,6 +976,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     · iapply BigSepL.bigSepL_nil.2
       iempintro
     · iexists wl; iframe Hpin; ipureintro; exact hwl
+  isplitl [Hd]
   · iunfold kvGrantDepM
     isplitr
     · iapply kvGrantIds_nil γk [] (logRevGrantIds_none _ _ (fun m hm => by simp at hm)) hpo
@@ -984,6 +988,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
       unfold depIds; split <;> rfl
     rw [hd0]
     iexact Hd
+  · iexact Heo
 
 /-- **One entry on that is no revocable-mode grant** (`kvGrantIds_snoc` without a grant id). -/
 theorem kvGrantIds_snoc_keep (γk : KVNames) (L : List EntryModel) (e : EntryModel)

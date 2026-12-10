@@ -189,6 +189,17 @@ theorem claimsOf_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) :
 
 theorem claimsOf_nil (γk : KVNames) : claimsOf γk [] = [] := rfl
 
+/-- The claims depend on the names only through the start's consistent index. -/
+theorem claimsOf_congr {γk γk' : KVNames} (h : γk.c0 = γk'.c0) : claimsOf γk = claimsOf γk' := by
+  have hk : ∀ P, kvClaim γk P = kvClaim γk' P := fun P => by unfold kvClaim; rw [h]
+  have he : ∀ P m, claimEntry γk P m = claimEntry γk' P m := fun P m => by unfold claimEntry; simp only [hk]
+  funext L
+  unfold claimsOf
+  generalize ([] : List EntryModel) = P
+  induction L generalizing P with
+  | nil => rfl
+  | cons m L ih => simp only [claimsOfFrom, he, ih]
+
 /-- A claim entry's number is the claim after it. -/
 theorem mem_claimEntry {γk : KVNames} {P : List EntryModel} {m : EntryModel} {x : Nat × w64 × w64}
     (h : x ∈ claimEntry γk P m) :
@@ -314,6 +325,106 @@ def spRight (γk : KVNames) (mid : w64) : IProp GF := mid ↪[γk.lt.sp] (none :
 at `f` (the latest claim it spent or passed). -/
 def spRow (γk : KVNames) (mid : w64) (γa : GName) (f : Nat) : IProp GF :=
   iprop(mid ↪[γk.lt.sp]□ (some γa : Option GName) ∗ monoNatAuthOwn γa 1 f)
+
+/-- An entry makes at most one claim. -/
+theorem claimEntry_cases (γk : KVNames) (L : List EntryModel) (m : EntryModel) :
+    claimEntry γk L m = [] ∨ ∃ x, claimEntry γk L m = [x] := by
+  unfold claimEntry
+  split
+  · split
+    · split
+      · exact Or.inr ⟨_, rfl⟩
+      · exact Or.inl rfl
+    · exact Or.inl rfl
+  · exact Or.inl rfl
+
+/-- **The commit of an entry**: a claim entry mints its claim's promote token (fresh: the claim numbers grow), any
+other leaves the epoch owners' invariant as it was. -/
+theorem eoInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (hL : L.length + 1 < 2 ^ 63) :
+    eoInvK (GF := GF) γk L ⊢ |==> eoInvK γk (L ++ [m]) := by
+  unfold eoInvK
+  split
+  · iintro ⟨%O, %S, HO, HS, %Hdom, Hl⟩
+    rw [claimsOf_snoc]
+    rcases claimEntry_cases γk L m with he | ⟨x, he⟩
+    · rw [he, List.append_nil]
+      imodintro
+      iexists O, S
+      iframe HO HS Hl
+      ipureintro; exact Hdom
+    · rw [he]
+      have hfr : O.lookup x.1 = none := by
+        cases hO : O.lookup x.1 with
+        | none => rfl
+        | some v =>
+          exfalso
+          obtain ⟨y, hy, hyx⟩ := List.mem_map.1 ((Hdom x.1).1 (by rw [hO]; simp))
+          have := claimEntry_fresh γk L m hL x (by rw [he]; exact List.mem_singleton_self x) y hy
+          omega
+      imod (ghost_map_insert (GF := GF) x.1 (none : Option GName) hfr) $$ HO with ⟨HO, Ht⟩
+      imodintro
+      iexists (O.insert x.1 none), S
+      iframe HO HS
+      isplitr
+      · ipureintro
+        intro c
+        rw [List.map_append, List.mem_append, ← Hdom c]
+        show (O.insert x.1 none) !! c ≠ none ↔ _
+        rw [GMap.lookup_insert_eq_iff]
+        by_cases hc : x.1 = c
+        · subst hc; simp
+        · simp only [hc, if_false, List.map_cons, List.map_nil, List.mem_singleton]
+          constructor
+          · intro h; exact Or.inl h
+          · rintro (h | h)
+            · exact h
+            · exact absurd h.symm hc
+      · iapply BigSepL.bigSepL_snoc.2
+        iframe Hl
+        iunfold eoSlot
+        ileft
+        iunfold promoTok; iexact Ht
+  · iintro H; imodintro; iexact H
+
+/-- `eoInvK_snoc` at the KV invariant's size fact. -/
+theorem eoInvK_snocK (γk : KVNames) (L : List EntryModel) (m : EntryModel) (h : kvLogSmall γk L) :
+    eoInvK (GF := GF) γk L ⊢ |==> eoInvK γk (L ++ [m]) :=
+  eoInvK_snoc γk L m (by have := h.2; omega)
+
+/-- **The epoch owners' invariant at a log of no claim** (the bootstrap log's conf changes), from the authorities
+of `eo` (empty) and of `sp` (the members' rights, `S`). -/
+theorem eoInvK_init (γk : KVNames) (L : List EntryModel) (S : GMap w64 (Option GName))
+    (hL : claimsOf γk L = []) :
+    ⊢ ghostMapAuth (GF := GF) γk.lt.eo 1 (∅ : GMap Nat (Option GName)) -∗ ghostMapAuth γk.lt.sp 1 S -∗
+      eoInvK γk L := by
+  iintro HO HS
+  unfold eoInvK
+  split
+  · iexists ∅, S
+    iframe HO HS
+    rw [hL]
+    isplitr
+    · ipureintro; intro c; simp
+    · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; itrivial
+  · itrivial
+
+/-- A log of no normal entry makes no claim. -/
+theorem claimsOf_noNormal (γk : KVNames) (L : List EntryModel) (h : ∀ m ∈ L, m.typ ≠ W32 0) :
+    claimsOf γk L = [] := by
+  induction L using claims_snoc_ind with
+  | nil => rfl
+  | snoc L m ih =>
+    rw [claimsOf_snoc, ih (fun e he => h e (List.mem_append_left _ he)), List.nil_append]
+    have hm := h m (List.mem_append_right _ (List.mem_singleton_self m))
+    unfold claimEntry
+    rw [if_neg]
+    intro hne
+    apply hne
+    rw [kvClaim_snoc]
+    unfold claimStep
+    rw [if_neg]
+    rintro ⟨h0, -⟩
+    exact hm h0
 
 end srv
 

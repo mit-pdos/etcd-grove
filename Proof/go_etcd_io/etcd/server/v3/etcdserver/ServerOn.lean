@@ -624,7 +624,7 @@ vacuously (both ask of normal entries only). So `NewServer.specM true`'s KV inva
 satisfiable. (2026-11-05, H-rr1) The start log and the bootstrap log at most `2 ^ 61` long (`hsm`,
 as `kvInv_alloc_boot`'s). -/
 theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
-    (ps : List w64) (E : CoPset)
+    (ps : List w64) (E : CoPset) {S : GMap w64 (Option GName)}
     (hpre : γs.pre = []) (hai : γs.ai0 = W64 0) (hboot : srvBootLogOk ps γs.raft.boot)
     (hcc : ∀ e ∈ γs.raft.boot, ccIdOf e.Data' = W64 0 ∧ ccBootOk γs.raft.cfg e.Data')
     (hc0 : γk.c0 = W64 0) (hch : γk.ch0 = apply.alarmChain true false false)
@@ -642,11 +642,13 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
       monoListAuthOwn γk.hist 1 [srvAuthSt0] -∗ kvWlIs γk wl -∗
       ghostVar γk.dep 1 ([] : List w64) -∗
       -- (#90, the promise ghost's S4) the lease timing's invariants, allocated by the caller (`leaseTimeInvK_alloc`)
-      leaseTimeInvK γk ={E}=∗
+      leaseTimeInvK γk -∗
+      -- (#90, the promise ghost's S6) the epoch owners' authority (empty) and the spenders' (`S`)
+      ghostMapAuth γk.lt.eo 1 (∅ : GMap Nat (Option GName)) -∗ ghostMapAuth γk.lt.sp 1 S ={E}=∗
       kvInv γs γk ∗ etcdKV γk (kvStateOf (kvModel γk (bootEntries γs.raft.boot))) ∗
         authHistView γk [srvAuthSt0] := by
   generalize hbl : γs.raft.boot = bootLog at hboot hcc hsm ⊢
-  iintro HL Hv Hh #Hpin Hdep #Hlti
+  iintro HL Hv Hh #Hpin Hdep #Hlti Heo Hsp
   icases onGhostVarHalves γk.st _ $$ Hv with ⟨Hv1, Hv2⟩
   -- the other half: the clients' (#90, ported from `lease-kvswitch`: in every lease mode and auth setting;
   -- until then the share invariant's in a granting cluster with auth off)
@@ -739,8 +741,8 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
         uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
         (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γs.raft.log ∧ kvLogSmall γk L ∧
         cmpLogOk γk L ∧ (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
-      kvWork γs.raft γk L ∗ kvGrantDepM γk L))
-    $$ [HL Hv1 Hh Hd1] with #Hinv
+      kvWork γs.raft γk L ∗ kvGrantDepM γk L ∗ eoInvK γk L))
+    $$ [HL Hv1 Hh Hd1 Heo Hsp] with #Hinv
   · inext
     iexists bootEntries bootLog
     rw [kvLeasesOn_conf γk _ hconf]
@@ -760,6 +762,9 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
           fun m hm => attrEntryOk_conf _ m (by rw [hty m hm]; decide)⟩
       · iexists wl; iframe Hpin; ipureintro
         exact ⟨fun w hw => ⟨hwl w hw, fun m hm => entryInW_conf w m (hconf m hm)⟩, hwlau⟩
+    isplitl [Hd1]
+    rotate_left
+    · iapply (eoInvK_init (GF := GF) γk _ S (claimsOf_noNormal γk _ hconf)) $$ Heo Hsp
     · iunfold kvGrantDepM
       isplitr
       · iapply kvGrantIds_nil γk _ (logRevGrantIds_none _ _ hconf) hpo

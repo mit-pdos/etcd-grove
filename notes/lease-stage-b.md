@@ -2532,3 +2532,41 @@ apply-thread invariants (below).
 - Through `isServer`/`srvEnvOk`/`srvLpFix`, S5 will move, as premises, the axioms that reach the server's
   environment: expected to be `Serve_dist.wp_proof`, `etcd_noRefusal` and `etcd_noOtherRefusal` (pg6's set). Confirm
   with `etc/tcb-report.py --check`. `/shared/tmp/ps2/f12/fpwalk.py` does not exist.
+
+## pg8 (2026-12-10, promise ghost session 8, branch `lease-promise-ghost/2026-12-10`: S6 steps 6a and 6b built)
+
+Rulings applied: coordinator-E #84 7588335097 (S6-a … S6-e; §3's texts approved with a ledger entry first). Ledger
+"2026-12-10 pg8 (S6 of the promise ghost, with S5)" records `kvInv`'s body change.
+
+Names checked before the first edit:
+- `lessorTimePins γl W Wp Wg` (`InvLessor.lean:998`): the binder order the design assumed (`srvW γk γl ids ε`,
+  `srvWp/srvWg γk γl id ε`).
+- `IRRModel.leasePrimary : Option w64`: as assumed.
+- **`kv_grantIds_nodup` (`InvRequest.lean:2009`) takes `kvInvOff`, not `kvInv`.** 5c needs a `kvInv` version (the same
+  proof over `kvGrantDepM`'s `kvGrantIds`). That is a new lemma, not a statement change.
+
+Done:
+- **6a** (`4703197cc0`, built: the module): `LeaseTimeNames.sp` (defaulted); in `LeaseTimeInv.lean` `claimEntry`,
+  `claimsOfFrom`, `claimsOf` (with `claims_snoc_ind`, `claimsOf_snoc`, `claimsOf_nil`, `mem_claimEntry`,
+  `kvClaim_snoc_moved`, `claimsOf_bounds`, `claimEntry_fresh`, `claimsOf_nodup`), `promoTok`, `eoSpent`, `eoSlot`,
+  `eoInvK` (the authority clause is `O.lookup c ≠ none ↔ c ∈ (claimsOf γk L).map (·.1)`, not `dom`), `spRight`, `spRow`.
+- **6b** (built: full VM build green, `tmp/pg8/f6.log`): `kvInv`'s body ends `… ∗ kvGrantDepM γk L ∗ eoInvK γk L`. Lemmas:
+  `claimEntry_cases`, `eoInvK_snoc` (a claim entry's commit mints its `promoTok`), `eoInvK_snocK` (at `kvLogSmall`),
+  `eoInvK_init`, `claimsOf_noNormal`, `claimsOf_congr`. `kvInvOn_alloc_boot` takes the authorities of `eo` (empty) and
+  `sp` (`{S}` implicit). Its three callers (`NewServerAlloc`, `NewServerAllocOn` ×2) allocate both empty. `kvInvOn_alloc`
+  takes `eoInvK γk []`. `kvInvOn_congr` rewrites with `claimsOf_congr`. `SrvLink`'s `leaseTimeNames_countable` has
+  7 fields. The body's destructurings take `Heo` (`tmp/pg8/body.py`, `body2.py`: `ProposeOn`, `ImageLeasesOn`,
+  `KVPropOff`, `RestOn`). The commits mint with `eoInvK_snocK … Hok.2.2.2.2.2.2.2.1`. The other read-only sites bind
+  `HG` to both conjuncts and close unchanged.
+
+Left (in order, `notes/lease-promise-ghost-s6.md` §5):
+- 6b's rows: `etc/tcb-report.py --check` (`tmp/pg8/tcb.sh`; not
+  run), and the five `kvInv` rows' classification (`tmp/pg-kvinv-rows.md`).
+- 6c: `spRight` in `srvReqIds`'s sealed body. The `sp` allocation becomes `{mid ↦ none | mid}` over every slot of the
+  deployment (S6-c: each member, a conf-change member included, takes its right at its own boot). The rights travel to
+  `srvReqIds_intro`'s five dist producers (`CompFirst:611`, `SlotRealize:530,635`, `CompImgPieces:157`,
+  `MemberCrashBoot:649,1078`). The restart producers need `lm ≠ revocable` in hand to discharge the wand vacuously:
+  check that they have it. The registration (`spRight → spRow`) waits for 5c, since only `srvLessorEpoch` holds the row.
+- 5a, 5b, 5c+6d, 5d, 5e: not started.
+- Temporary, uncommitted: the `sorry` at `lessor__Promote.lean:887` (`tmp/pg8/sorry.sh on|off`; `tmp/pg8/commit.sh`
+  reverts it before committing).
