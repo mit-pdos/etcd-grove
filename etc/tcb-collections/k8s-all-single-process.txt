@@ -13,8 +13,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/(Results|MainLinked)\.lean$
 axiom Client.Close.wp_proof 18181775933652848737
-axiom EtcdServer.monitorClusterVersions.wp_proof 4193795579832166945
-axiom EtcdServer.monitorStorageVersion.wp_proof 6641130659487241848
+axiom EtcdServer.monitorClusterVersions.wp_proof 1761873226372993813
+axiom EtcdServer.monitorStorageVersion.wp_proof 12215290444667509548
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom NewRaftLoggerZap.wp_proof 7308638612163059999
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
@@ -55,7 +55,7 @@ axiom dataDirAbsent 9693417785279362440
 axiom dataDirFresh 17186240341461054813
 axiom dataDirsApart 3467063195919918155
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
-axiom etcd_noRefusal 10436837083843187009
+axiom etcd_noRefusal 14251629547821466117
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom goose_adequacy_start 16321060668108743704
@@ -69,7 +69,7 @@ axiom grpc_prometheus.NewServerMetrics.wp_proof 17260699855752669009
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof 10272004084398321547
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof 8101295707899582949
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof 17568955327517541579
-axiom http.CloseIdleConnections_ok 13087651509077833274
+axiom http.CloseIdleConnections_ok 4734294422333903086
 axiom http.Error_ok 16650707382168229268
 axiom http.Flush_ok 8811736831964370388
 axiom http.Handle_ok 16863615026697795197
@@ -179,7 +179,7 @@ axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
 axiom tracing.Span.AddEvent.wp_proof 5318493879807155960
 axiom tracing.Span.End.wp_proof 859516169053592855
 axiom tracing.Start.wp_proof 15807577336281925412
-axiom transport.NewTimeoutTransport.wp_proof 14892602460902598400
+axiom transport.NewTimeoutTransport.wp_proof 14094954902740185688
 axiom txn.WarnOfExpensiveRequest.wp_proof 4310702436971285992
 axiom txn.WarnOfFailedRequest.wp_proof 13574858460290115118
 axiom types.NewURLs.wp_proof 12086854144772096467

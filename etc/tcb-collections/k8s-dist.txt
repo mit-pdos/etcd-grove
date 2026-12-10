@@ -11,8 +11,8 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/k8s-dist.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/TopLevelRobustness\.lean$
 axiom Client.Close.wp_proof 18181775933652848737
-axiom EtcdServer.monitorClusterVersions.wp_proof 4193795579832166945
-axiom EtcdServer.monitorStorageVersion.wp_proof 6641130659487241848
+axiom EtcdServer.monitorClusterVersions.wp_proof 1761873226372993813
+axiom EtcdServer.monitorStorageVersion.wp_proof 12215290444667509548
 axiom NewRaftLoggerZap.wp_proof 7308638612163059999
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk 9560925219918067075
@@ -36,19 +36,19 @@ axiom backend.newBoltLoggerZap.wp_proof 3618102420440249651
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
-axiom bootstrap.wp_proof_dist 5529443738525021954
+axiom bootstrap.wp_proof_dist 10131817533081257665
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom conversion.EnforcePtr.wp_proof 14268421783568413215
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 14573701986697816273
-axiom etcd_dist.Serve_dist.wp_proof 6900795061771389706
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 1091701613382023741
+axiom etcd_dist.Serve_dist.wp_proof 15525226212876434278
 axiom etcd_dist.Watch_dist.wp_proof 8957564061782596214
 axiom fmt.ErrorfStrs.wp_proof 17440813791844089820
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
 axiom grpc.WithKeepaliveParams.wp_proof 13473557127604946288
-axiom http.CloseIdleConnections_ok 13087651509077833274
+axiom http.CloseIdleConnections_ok 4734294422333903086
 axiom http.Flush_ok 8811736831964370388
 axiom http.NewRequest_ok 8494133907997385840
 axiom http.ReadAll_any_ok 10531085024542135718
@@ -141,7 +141,7 @@ axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
 axiom tracing.Span.AddEvent.wp_proof 5318493879807155960
 axiom tracing.Span.End.wp_proof 859516169053592855
 axiom tracing.Start.wp_proof 15807577336281925412
-axiom transport.NewTimeoutTransport.wp_proof 14892602460902598400
+axiom transport.NewTimeoutTransport.wp_proof 14094954902740185688
 axiom txn.WarnOfExpensiveRequest.wp_proof 4310702436971285992
 axiom txn.WarnOfFailedRequest.wp_proof 13574858460290115118
 axiom types.NewURLs.wp_proof 12086854144772096467
