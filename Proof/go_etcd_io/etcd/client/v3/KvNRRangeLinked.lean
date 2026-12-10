@@ -93,7 +93,7 @@ theorem range_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     ihave #Hnr := checkOut_notRefusal e resp err $$ Prt Hco
     iapply HΦ
     iframe HSe
-    isplitr
+    isplitl [Hcall]
     · simp only [srvKVAnsNR, srvKVAnsM]
       icases Hcall with ⟨Hc, Hc0, Hdep', -, -⟩
       iframe
