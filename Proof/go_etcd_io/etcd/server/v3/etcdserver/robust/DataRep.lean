@@ -1628,7 +1628,6 @@ instance dataDbOpened_timeless (c : DataN) (g : DataG) (ms : DataSub) (n : Nat) 
   unfold dataDbOpened
   rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩ <;> infer_instance
 
-/-- The closed backend's durable file (`fileHoldsMDur`: the file extension's points-to facts). -/
 /-- (M′'s lend) A path's spine is timeless (ghost claims and pure facts). -/
 theorem dataSpine_timeless : ∀ (cs : List GoString) (j0 : Ino) (dq : DFrac) (j : Ino),
     Timeless (osSpine (GF := GF) j0 cs dq j)
@@ -1653,6 +1652,7 @@ instance dataFloorT_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) 
     Timeless (dataFloorT (GF := GF) c cl g x r) := by
   unfold dataFloorT dataTakeMark dataTakeFree; infer_instance
 
+/-- The closed backend's durable file (`fileHoldsMDur`: the file extension's points-to facts). -/
 instance dataBkClosed_timeless (g : DataG) (cl : DataCl GF) (i0 : Ino) (Dn : backend.Data) :
     Timeless (dataBkClosed (GF := GF) g cl i0 Dn) := by
   haveI := cl.hKBt Dn Dn
