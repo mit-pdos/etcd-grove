@@ -31359,3 +31359,13 @@ pass at fork `ffcd2bf`).
   start leaves `γhw2` unshot forever. `s0_gate` re-run (a slot-shape change).
 - **Decision:** approved, coordinator-E #84 7594968835 (Q2: H1) and 7595595651 (the texts (c) as written; re-run
   `s0_gate` after the slot-arm changes).
+- **Correction (F1, `/shared/tmp/ps2/s0/4b-round2.md`; acked, coordinator-E #84 7595975256):** the texts' notes that
+  `γhw2` "stays unshot" when the backend is not ahead and in `recover` (4b-texts.md (a)) are wrong. An invariant view
+  `walStore (walRep h)` is forever and a reopen can still move the current handle, so the first open cannot pin the store
+  at `walRep h`: **every restart shoots `γhw2`**, at the first open's `h` when catch-up does not reopen (case (A), not
+  ahead, `recover`: `walStoreR_settle`/`walRestartPostR_settle`, then `walStoreR_pin2`), or at the reopen's `h'` (case
+  (B)). Only a first start (`walStoreF_createEnd`) leaves it unshot. Internal statements changed accordingly (no approved
+  text, axiom or top-level theorem): `walStoreR_handle` and `walOpenPost` keep the store at `walRepR`'s view with code's
+  half `walHdlP γhw2`; `bootRestartG.lens_storeR`'s `PostH` is the new `walRestartPostR`; restarts end in
+  `walRestartPostH2`'s second disjunct. `walRestartPostH2`'s first disjunct (and `walRestartPostH_2`) is then unused, kept
+  for a later cleanup.
