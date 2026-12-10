@@ -26,10 +26,11 @@ One entry per defect, newest first, in this format:
   `rcStatic` carries); once a member is removed (`RemoveMember`, dynamic only) the conjunct is vacuous, today's
   content. With `memUrlsOk U mem` the static cluster's members are exactly `U`'s ids with `U`'s peer URLs. Go
   (`server/etcdserver/api/membership/cluster.go`, the fork pin): `NewClusterFromURLsMap` puts each member under its
-  `ID` (`c.members[m.ID] = m`); `AddMember` the same (`c.members[m.ID] = m`); `UpdateAttributes` and `PromoteMember`
-  rewrite `c.members[id]` in place (the id unchanged); `RemoveMember` deletes it and sets `c.removed[id] = true`;
-  `Recover` loads `membersFromBackend`, each member under its id (`memBucketsOk`, `mm.id = id`), with the in-memory
-  keys (B6′). Proofs: `memExactStatic_insert`/`_set`/`_delete`, `memExact_self`, `memExact_of_map`. A conjunct of its
+  `ID` (`c.members[m.ID] = m`, `:91`); `AddMember` the same (`:405`); `UpdateAttributes` and `PromoteMember` change
+  the member `c.members[id]` points to (`:469`, `:508`: its attributes, its learner flag; the id unchanged);
+  `RemoveMember` deletes it and sets `c.removed[id] = true` (`:436-437`); `Recover` loads
+  `c.members, c.removed = c.be.MustReadMembersFromBackend()` (`:258`), each member under its id (`memBucketsOk`,
+  `mm.id = id`), with the in-memory keys (B6′). Proofs: `memExactStatic_insert`/`_set`/`_delete`, `memExact_self`, `memExact_of_map`. A conjunct of its
   own, beside `rcLocalIn` (F-1 composes).
 - **`Members.spec`** (`Spec/.../membership/RaftCluster__Members.lean`). BEFORE: at `isRaftClusterG c RM`, owned clones,
   no values. AFTER: at `isRaftClusterGU c RM U` and a fact `Pr` of the removed map the side condition gives (as
