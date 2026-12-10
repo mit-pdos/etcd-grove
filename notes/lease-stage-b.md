@@ -3178,3 +3178,25 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `ρ'.rd.raft = ρ.rd.raft`). T3's restart arm (the image's applied prefix against `loadLeaseClaim`'s claim) not
   started.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
+
+## pg30 (2026-12-11, promise ghost session 30: T1′ stopped, `KVNames` must stay countable; the per-start table)
+
+- **Stopped at T1′ before any Lean edit** (approved by coordinator-E, #84 7599252226): a field `LeaseTimeNames.sr :
+  Option ServerRaftNames` breaks `Pos.Countable LeaseTimeNames`/`KVNames` (`SrvLink.lean:93, 97`), which the late
+  slot needs (`SrvLate` has a `KVNames` field and is a `dghostVar` value, `SrvLink.lean:139`); `ServerRaftNames` has
+  function fields (`SrvRaft.snapLoc`, `Cluster.mode`), so it has no countable instance, and `isCommittedLogLb` is
+  sealed. Also: the approved tie's place, `kvInvOff`, is not the invariant the spend opens (`kvInv`,
+  `KVAuthModel.lean:857`, since N3 m5a). Ledger "2026-12-11 pg30 (S7b)": T1″ (A), recommended, makes the lease
+  timing's invariants take the member's raft names (`promoInvK γk γs`, `leaseTimeInvK γk γs`, `kvInv γ γk` holding
+  `leaseTimeInvK γk γ`; the record `srvRLogLb γs P`; no field, no tie); (C) a saved predicate under a `GName` field.
+  Open for E.
+- **The per-start table** (`tmp/pg30-starts.md`): every dist, cluster3 and test start reaches one of three arms,
+  `srvClusterBoot_allocGW` (`NewServerAlloc.lean:372`), `srvClusterBootOn_alloc` (`NewServerAllocOn.lean:236`),
+  `srvClusterBootOn_allocG` (`NewServerAllocOn.lean:572`), each at `ServerRaftNames` `⟨γ, [], W64 0⟩`: one value for
+  the cluster (T1″ (A)'s `γs`). Dist starts go through `clusterStartDC(K)`/`clusterAllocNC` (A1 with auth off, A3
+  with auth on), cluster3 and the three-member tests through `alloc3W` (A1) or `alloc3On` (A2), the one-member tests
+  through `alloc1W` (A1), the N-member tests through `allocNW` (A1/A3) or `allocNOn(M)` (A2). A restart allocates
+  nothing (`kvCongr`, `restartNames`).
+- **Not done (wait for T1):** T3, the threading, `confirmLeaseClaim`'s `stampOkK`, the registration in
+  `leaseFreshRead`.
+- No Lean changed; no axiom, no `sorry`; no `TopLevelRobustness` statement, `Link` hypothesis or axiom text.

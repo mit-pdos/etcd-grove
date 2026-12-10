@@ -35050,3 +35050,44 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Status:** T2 corrected and green (pg29); T1′ open (E); T3 waits for T1′ (its invariant reads the corrected
   `appliedPrefixLb`).
 - **Decision:** open (coordinator-E).
+
+## 2026-12-11 pg30 (S7b): T1′ as approved does not typecheck against `KVNames`' countability; T1″ proposed
+
+- **Spec:** ledger "2026-12-11 pg29 (S7b)", T1′, approved by coordinator-E (#84 7599252226): `LeaseTimeNames.sr :
+  Option ServerRaftNames := none`; `promoInvK`'s record `srvRLogLbK γk P := ∃ γ, ⌜γk.lt.sr = some γ⌝ ∗ srvRLogLb γ P`;
+  the tie `γk.lt.sr = some γ` in `kvInvOff`'s pure conjunct. Not a `TopLevelRobustness` statement, `Link` hypothesis or
+  axiom text. SpecPlan: no counterpart.
+- **Defects found (pg30, before any Lean edit):**
+  1. **`KVNames` must be countable, `ServerRaftNames` cannot be.** `SrvLink.lean:93-104` gives `Pos.Countable
+     LeaseTimeNames` and `Pos.Countable KVNames` by a left inverse over every field, and `SrvLate` (`SrvLink.lean:139`,
+     a field `γk : KVNames`) is the value of the late slot `dghostVar γw … (Option SrvLate)` (14 sites:
+     `SrvLinkClose.lean:421, 490, 510`, `NewServerR.lean:386`, ...), which needs it. `ServerRaftNames.raft : SrvRaft`
+     has function fields (`snapLoc : w64 → Option GName`; `cl : Cluster`, whose `mode` is a function), so no
+     `Pos.Countable ServerRaftNames` exists, and a field `sr : Option ServerRaftNames` breaks both instances. (This is
+     why `SrvLate` itself carries `pre`/`ai0` and not `raft`.) `isCommittedLogLb` is sealed (`InvNode.lean:106`,
+     `@[no_expose]`), so the record cannot be restated over a countable part of the cluster either.
+  2. **`kvInvOff` is not the invariant the spend opens.** Since no-mode N3 m5a the KV invariant is `kvInv`
+     (`KVAuthModel.lean:857`, tie `γk.rlog = γ.raft.log` in its pure conjunct; it carries `leaseTimeInvK γk`);
+     `kvInv_spend`/`kvInv_claimSpend` (`KVAuthModel.lean:1329, 1355`) open `kvInv`; `kvInvOff` is the auth-off body
+     kept for `KVStoreApi`/`KVApply`. The tie belongs in `kvInv` (a static fact: as a fourth conjunct
+     `⌜γk.lt.sr = some γ⌝` outside its `inv`, the ~40 sites that unfold it (`icases … ⟨#Hinv, -⟩`) keep their pattern; inside the pure
+     conjunct every `Hok` built anew changes).
+- **Evidence:** `SrvLink.lean:93` (`leaseTimeNames_countable`), `:97` (`kvNames_countable`), `:139`
+  (`srvLate_countable`); `SrvRaftLog.lean:91` (`SrvRaft`), `:121` (`ServerRaftNames`); `InvApi.lean:119` (`Cluster`);
+  `KVAuthModel.lean:857` (`kvInv`). The starts: `tmp/pg30-starts.md` (every start reaches one of three arms,
+  `NewServerAlloc.lean:372`, `NewServerAllocOn.lean:236, 572`, each at `⟨γ, [], W64 0⟩`).
+- **Proposed change (T1″, for E; not applied):**
+  - **(A, recommended)** no new field: the lease timing's invariants take the member's raft names as a parameter.
+    `promoInvK γk γs`, `leaseTimeInvK γk γs` (`γs : ServerRaftNames`); the record `∃ P, monoListLbOwn γk.rlog P ∗
+    srvRLogLb γs P ∗ ⌜kvClaim γk P = c⌝`; `kvInv γ γk`'s last conjunct `leaseTimeInvK γk γ` (so no tie: the KV
+    invariant names `γ` already); `register_mint`'s post `… ∃ P, monoListLbOwn γk.rlog P ∗ srvRLogLb γs P ∗
+    ⌜kvClaim γk P = c⌝`; `leaseTimeInvK_alloc γk γs` at the three arms with `γs := ⟨γ, [], W64 0⟩` (the
+    `kvInvOn_alloc_boot` value). A restart keeps `γs` (`restartNames`: `ρ'.rd.raft = ρ.rd.raft`). Ripple: the 24
+    `leaseTimeInvK` and 4 `inv promoN (promoInvK γk)` sites in 8 files, plus `stampOkK_rec`/`closeOkK_of_seal`'s
+    hypotheses; ~80-120 lines; `kvInvOn_congr`'s statement unchanged (fixed `γs`). No Spec text (the cluster3 spec
+    names `leaseTimeInvK` only in a comment).
+  - (C) keep a countable field: `LeaseTimeNames.sr : GName` naming a saved predicate `P ↦ srvRLogLb γ P` held in
+    `kvInv`; the record `∃ Φ, savedPred γk.lt.sr Φ ∗ Φ P`. Agreement costs a later at every use; more text than (A).
+- **Status:** stopped (pg30) before any Lean edit; T3 and S7b's remaining steps (the registration in
+  `leaseFreshRead` via `appliedPrefixLb_of_reads`, `confirmLeaseClaim`'s `stampOkK`) wait for T1's record.
+- **Decision:** open (coordinator-E).
