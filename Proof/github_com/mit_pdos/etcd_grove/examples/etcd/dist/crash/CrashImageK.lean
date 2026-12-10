@@ -169,12 +169,6 @@ def srvKBWF (γ : SrvRaft) (ρo : ReqNames) (γm γf γq γpf γr : GName) (D0 D
     (∃ f : Nat, monoNatAuthOwn γf 1 f ∗ ⌜f ≤ uint.nat (metaIdxOf D0)⌝) ∗
     monoNatLbOwn γq (uint.nat (metaIdxOf D0)) ∗ (∃ pf : Nat, monoNatAuthOwn γpf 1 pf))
 
-/-- (cindex step 2, T6) The raft-term key's certificate is timeless (raft's certificate is). -/
-instance rkCert_timeless (cl : Cluster) (r : Option (w64 × w64)) : Timeless (rkCert (GF := GF) cl r) := by
-  cases r with
-  | none => unfold rkCert; infer_instance
-  | some p => obtain ⟨i, rt⟩ := p; unfold rkCert srvRtCert; infer_instance
-
 instance bkImgAny_timeless (γ : SrvRaft) (ρ : ReqNames) (D : Data) : Timeless (bkImgAny (GF := GF) γ ρ D) := by
   unfold bkImgAny bkImg confRowW; infer_instance
 

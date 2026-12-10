@@ -87,6 +87,12 @@ instance rkCert_persistent (cl : Cluster) (r : Option (w64 × w64)) :
   | none => unfold rkCert; infer_instance
   | some p => obtain ⟨i, rt⟩ := p; unfold rkCert; infer_instance
 
+/-- (cindex step 2, (b1)) The raft-term key's certificate is timeless (raft's `committedAtTerm_timeless`). -/
+instance rkCert_timeless (cl : Cluster) (r : Option (w64 × w64)) : Timeless (rkCert (GF := GF) cl r) := by
+  cases r with
+  | none => unfold rkCert; infer_instance
+  | some p => obtain ⟨i, rt⟩ := p; unfold rkCert srvRtCert; infer_instance
+
 /-- **The server's consistent-index triple predicate** (keepfix (c)): `(k, t)` is a committed entry
 (`srvCIPair`); `rt`, the member's raft term when it applied `k`, which the boot step raises the hard state's term
 to, is not 0 and is certified for `k`. Held of the cindex's fields whenever the index is not 0 (`ciPairInv`). -/
