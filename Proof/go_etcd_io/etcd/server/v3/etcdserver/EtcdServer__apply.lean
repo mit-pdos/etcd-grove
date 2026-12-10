@@ -325,7 +325,7 @@ theorem EtcdServer.apply.wp_proofOn
   try rw [hAuthOn]
   simp only [srvApplyKVM_true, kvAppliedM_true, srvRunH_apply_spec]
   wp_start as ⟨Hrtm, #Hsrv, #Hbw, #Hes, #Hents, Hst, Hbe, Happ, Hcs, #Hcv0, Hlr, Hgr, Hrdk, HKV, Hao, #Hlog0, #Hbc,
-    #HWP, #HWA0, Hfs, Hka, HRS, #Hkb, %Hg0, Hdv, #Hdvr, Hrun, HAR, HtokR, #Hsup⟩
+    #HWP, #HWA0, Hfs, Hka, HRS, #Hkb, %Hg0, Hdv, #Hdvr, Hrun, HAR, HtokR, #Hsup, #HbCov, #HmCert⟩
   icases srvApRes_cfg_size s γr (ghostOf rp A) $$ HAR with ⟨HAR, %hsz20⟩
   ihave #Hsrv0 := Hsrv
   ihave #Pmem : isPkgInit (PROP := IProp GF)
@@ -514,7 +514,9 @@ theorem EtcdServer.apply.wp_proofOn
         (srvLink γr.raft.raft ρ.lw) (lkMoveK_srvLink γ γr.raft.raft ρ.lw)) $$ [Hst Hbe Hrtm]
       [cnt iv shouldStop appliedi appliedt Happ Hcs Hlr Hgr Hrdk Hfs HKV Hao Hphi e Hka HRS Hdv Hrun HAR HtokR]
     · iframe Hcipkg Hci Hinv Hst Hbe Hrtm
-      iapply ciLoadSup_get; iexact Hld
+      ihave #HmC : (⌜rt = W64 0⌝ ∨ □ srvRtCert γr.raft.raft.cl γ.m0.1 rt) $$ []
+      · iright; iexact HmCert
+      iapply ciLoadSup_get $$ Hld HmC
     iintro ⟨Hst, Hbe, Hrtm⟩
     obtain ⟨hlp, hlpp, hlpe, hlc⟩ := stLoaded_facts γ st'
     wp_pure
@@ -673,12 +675,16 @@ theorem EtcdServer.apply.wp_proofOn
         ihave HtokR : srvTokRights E (ciEff γ (stLoaded γ st').k) $$ [HtokR]
         · rw [hlc]; iexact HtokR
         icases srvApRes_cover s γr (A ++ ms.take (sint.nat j)) $$ HAR with ⟨HAR, %Hmc⟩
+        -- (keepfix (c) step 2) the mirror certified for the entry, from the batch's cover
+        ihave #HrtE : srvRtCert γr.raft.raft.cl m.index rt $$ []
+        · iapply srvRtCert_of_cov γr.raft.raft.cl rt m.index (uint.nat f0 - 1 + ms.length)
+            (by have := uint_nat_eq f0; omega) $$ HbCov
         wp_apply (hAEN s γ ci TM E ρ b e m (stLoaded γ st') xj γr ot aw
             (A ++ ms.take (sint.nat j)) γa saj [] (restModel γr.kv.c0 γr.raft.raft.boot []) rt hM hrt0)
             $$ [Hst Hbe Hrtm Happ Hlr Hgr Hrdk Hfs HKV Hwt Hao Hka HRS Hr2 Hawt HtokR]
           as ⟨Hbe, Hrtm, Hlr, Hgr, Hrdk, Hfs, ⟨%x1, %out1, %sa1, HKV, %Hstep1, -, Hpre, Hka, HRS⟩, Hpost, HtokR⟩
         · (try rw [ite_eq_left rfl])
-          iframe Hsrv0 Hewo He Hst Hbe Hrtm Happ Hlr Hgr Hrdk Hfs HKV Hwt Hr2 Hawt Hao Hlog Hcm Hka HRS %Hmc HlbJ HtokR
+          iframe Hsrv0 Hewo He Hst Hbe Hrtm Happ Hlr Hgr Hrdk Hfs HKV Hwt Hr2 Hawt Hao Hlog Hcm Hka HRS %Hmc HlbJ HtokR HrtE
           isplitr
           · iexact Hreg
           isplitr
@@ -800,11 +806,14 @@ theorem EtcdServer.apply.wp_proofOn
         iunfold hookSpec at Hhook2
         ihave #Hh := Hhook2 $$ %(stLoaded γ st') %m.index %m.term %rt %b
         -- (keepfix (c) step 1) the entry's triple at the mirror (the hook's, the skip's store)
-        ihave #HcpT : srvCITriple0 γr.raft.raft.cl m.index m.term rt $$ []
-        · iunfold srvCITriple0
+        ihave #HcpT : srvCITriple γr.raft.raft.cl m.index m.term rt $$ []
+        · iunfold srvCITriple
           isplitl
           · iapply isServerM_ciPair _ _ _ _ _ _ _ (A ++ ms.take (sint.nat j)) m $$ Hsrv0 HlbJ
-          ipureintro; exact hrt0
+          isplitr
+          · ipureintro; exact hrt0
+          iapply srvRtCert_of_cov γr.raft.raft.cl rt m.index (uint.nat f0 - 1 + ms.length)
+            (by have := uint_nat_eq f0; omega) $$ HbCov
         obtain ⟨HEP, HEf, HEnn⟩ := HE
         -- (R8, 2026-11-07) the backend at the batch lock `E.Pk dB` (`srvBeHooked`, in `Halm`) and its
         -- frozen hook (the KV resources'), for `applyConfChange`'s restated member writes
@@ -896,7 +905,7 @@ theorem EtcdServer.apply.wp_proofOn
             ⌜(stLoaded γ st').pending = false ∧ m.index = (stLoaded γ st').p + 1 ∧
               uint.Z (stLoaded γ st').p < uint.Z m.index ∧
               uint.Z (ciEff γ (stLoaded γ st').k) < uint.Z m.index ∧
-              stLoaded γ (stLoaded γ st') = stLoaded γ st'⌝ ∗ □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+              stLoaded γ (stLoaded γ st') = stLoaded γ st'⌝ ∗ □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
           iprop(hookDone γ TM ∗ applyThread γ { stLoaded γ st' with k := m.index, pending := true } ∗
             ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw)
           iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
@@ -998,7 +1007,7 @@ theorem EtcdServer.apply.wp_proofOn
               hpre.1 (Int.le_refl _) hpre.2.2.2.1 (srvLink γr.raft.raft ρ.lw)
               (lkStep_srvLink_advance γ γr.raft.raft ρ.lw _ _)) $$ [Hst Hrtm] [Happ Hbe Hl Hu]
             · iframe Hcipkg Hci Hinv Hst Hrtm
-              iright; imodintro; iapply srvCIP_of_triple0; iexact HcpT
+              iright; imodintro; iapply srvCIP_of_triple; iexact HcpT
             iintro Hst Hrtm
             iframe
             ipureintro; rfl

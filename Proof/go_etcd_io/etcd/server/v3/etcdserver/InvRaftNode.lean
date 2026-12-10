@@ -2022,7 +2022,11 @@ def rnRtOk (γ : RNNames GF) (t : w64) (n : Nat) : IProp GF :=
     -- `prevHardSt` is the restored one): with the apply thread's mirror, a non-empty batch raises it
     -- to a nonzero term
     ⌜t = W64 0 → n = 0 ∨ γ.t0 ≠ W64 0⌝ ∗
-    (⌜t = W64 0⌝ ∨ ∃ c : w64, committedAtTerm γ.node.cl srvClusterN t c ∗ ⌜(n : Int) ≤ uint.Z c⌝ ∗ ⌜(γ.a0.length : Int) ≤ uint.Z c⌝ ∗ rnBatchSource γ t n))
+    (⌜t = W64 0⌝ ∨ ∃ c : w64, committedAtTerm γ.node.cl srvClusterN t c ∗ ⌜(n : Int) ≤ uint.Z c⌝ ∗ ⌜(γ.a0.length : Int) ≤ uint.Z c⌝ ∗ rnBatchSource γ t n) ∗
+    -- (keepfix (c) step 2, 2026-12-10) a zero term with a log: the restart's term `t0` (`prevHardSt`'s, the
+    -- restored hard state's) committed the log through some `c ≥ n` (`rnHsC`'s), the cover the apply thread's
+    -- mirror (at least `t0`) certifies the batch's entries with
+    (⌜t ≠ W64 0 ∨ n = 0⌝ ∨ ∃ c : w64, committedAtTerm γ.node.cl srvClusterN γ.t0 c ∗ ⌜(n : Int) ≤ uint.Z c⌝))
 
 instance rnRtOk_persistent (γ : RNNames GF) (t : w64) (n : Nat) :
     Persistent (rnRtOk (GF := GF) γ t n) := by
@@ -2045,7 +2049,7 @@ theorem srv_merge_index (γ : RNNames GF) (rd : ReadNames) (pin : GName)
   by_cases he : q.st.msg.Term' = term
   · subst term
     iunfold rnRtOk at Hrt
-    icases Hrt with ⟨-, (%hzero | ⟨%c, -, -, -, #Hbatch⟩)⟩
+    icases Hrt with ⟨-, (%hzero | ⟨%c, -, -, -, #Hbatch⟩), -⟩
     · ihave %shape := sentMsg_shape γ.node.cl srvClusterN γ.id q.st $$ Hsent
       exact False.elim (shape.1.2.2.2.1 (by rw [ht]; exact msgSnap_not_termless) hzero)
     · ihave Hle := srv_snapshot_index_le γ rd pin q sv bound ht hs hb
@@ -2058,7 +2062,7 @@ incarnation's commit receipt covers the image. The new Ready still supplies
 the receipt for the batch and its snapshot-source observation. (keepfix (c) step 1) With the zero
 term's fact `hz`. -/
 theorem rnRtOk_of_commit (γ : RNNames GF) (rt cur : w64) (n : Nat)
-    (hn : (n : Int) ≤ uint.Z cur) (hz : rt = W64 0 → n = 0 ∨ γ.t0 ≠ W64 0) :
+    (hn : (n : Int) ≤ uint.Z cur) (hz : rt = W64 0 → n = 0 ∨ γ.t0 ≠ W64 0) (hr0 : rt ≠ W64 0) :
     letI := srvStor (GF := GF) γ.node
     committedAtTerm γ.node.cl srvClusterN rt cur -∗ rnBatchSource γ rt n -∗
     (⌜(γ.a0.length : Int) ≤ uint.Z cur⌝ ∨ ∃ old cover : w64,
@@ -2070,6 +2074,9 @@ theorem rnRtOk_of_commit (γ : RNNames GF) (rt cur : w64) (n : Nat)
   iunfold rnRtOk
   isplitr
   · ipureintro; exact hz
+  isplitl
+  swap
+  · ileft; ipureintro; exact Or.inl hr0
   iright
   icases Hboot with (%within | ⟨%old, %cover, #Hprior, %prior⟩)
   · iexists cur; iframe Hcur Hsrc; isplit <;> ipureintro <;> assumption
@@ -2119,7 +2126,25 @@ theorem rnRtOk_of_hsC (γ : RNNames GF) (rt : w64) (L : List EntryModel) (p : Ha
   · iunfold rnRtOk
     isplitr
     · ipureintro; exact hz
-    ileft; ipureintro; exact h0
+    isplitr
+    · ileft; ipureintro; exact h0
+    -- (keepfix (c) step 2) the zero term's cover: `prevHardSt` the restored one (term `t0`), committed
+    -- through its commit index, at least the log
+    by_cases hl : (rnLogOf γ L).length = 0
+    · ileft; ipureintro; exact Or.inr hl
+    iright
+    have hT0 : p.Term' = γ.t0 := by
+      rcases Hrt with Hrt | ⟨-, Ht⟩
+      · exfalso
+        have h1 : 1 ≤ uint.Z p.Commit' := by omega
+        exact Hp.2 h1 (Hrt ▸ h0)
+      · exact Ht
+    icases Hc with (%Hz | ⟨#Hc, %Hle⟩)
+    · exfalso; apply hl
+      have h2 := Hz.2; rw [Hz.1] at h2; revert h2; simp only [hsZero]; word
+    iexists p.Commit'
+    rw [← hT0]
+    iframe Hc; ipureintro; omega
   · have Hrt' : rt = p.Term' := by
       rcases Hrt with Hrt | ⟨Hz, -⟩
       · exact Hrt
@@ -2129,7 +2154,7 @@ theorem rnRtOk_of_hsC (γ : RNNames GF) (rt : w64) (L : List EntryModel) (p : Ha
     · exfalso; apply h0; rw [Hz.1]
     · ihave #Hsrc' : rnBatchSource γ p.Term' (rnLogOf γ L).length $$ []
       · iExactEq Hsrc; simp [srvLE, rnLogOf, RNNames.srv]
-      iapply rnRtOk_of_commit γ p.Term' p.Commit' (rnLogOf γ L).length (by omega) hz $$ Hc Hsrc' Hboot
+      iapply rnRtOk_of_commit γ p.Term' p.Commit' (rnLogOf γ L).length (by omega) hz h0 $$ Hc Hsrc' Hboot
 
 /-- (D22l) `prevHardSt`'s update by a `Ready` of the server's hard state `hs`. -/
 theorem phsNext_toM_empty (p : HardStateM) (hs : HardStateModel) (h : hs = HardStateModel.empty) :

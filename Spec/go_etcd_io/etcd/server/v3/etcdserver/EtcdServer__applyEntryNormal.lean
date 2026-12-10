@@ -101,7 +101,10 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
         (ciApplying ci m.index m.term ∗
           ⌜m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
             uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝) ∗
-        srvTokRights E (ciEff γ st.k))
+        srvTokRights E (ciEff γ st.k) ∗
+        -- (keepfix (c) step 2, 2026-12-10) the mirror certified for the entry (the batch's cover,
+        -- `srvRtCov`): the triple the hook and the deferred `SetConsistentIndex` store (`srvCITriple`)
+        □ srvRtCert γr.raft.raft.cl m.index rt)
       else iprop(
         isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThread γ st ∗
         applyBackend γ ci b ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗

@@ -91,7 +91,10 @@ abbrev EtcdServer.snapshot.spec : Prop :=
       -- reader token of the store, the commit's too (`apply.applyTok`)
       apply.applyTok E ∗
       -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk`
-      ciLoadSup γr.raft.raft.cl γ st }}
+      ciLoadSup γr.raft.raft.cl γ st ∗
+      -- (keepfix (c) step 2, 2026-12-10) the mirror `rt` certified for the backend's opened index, or 0 (the
+      -- load's, `ciLoadSup_get`: `verifyConsistentIndexIsLatest`'s `ConsistentIndex()`)
+      (⌜rt = W64 0⌝ ∨ □ srvRtCert γr.raft.raft.cl γ.m0.1 rt) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"snapshot")) (Val #ep))
       (Val #toDisk))
   {{ RET #(); ciRaftTerm γ.ci rt ∗ ∃ st' : ApplyState, srvSnapState s ep ms γs ai ai ∗ srvSnapFrozen γs (uint.nat ai) ∗

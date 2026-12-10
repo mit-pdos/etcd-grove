@@ -229,6 +229,139 @@ theorem srvRtCov_rtMax (cl : Cluster) (rt r : w64) (n : Nat) :
     iapply srvRtCov_mono_term cl rt r c' n (by omega) $$ Hc Hw
   · rw [if_neg h]; iexact Hc
 
+/-- (keepfix (c) step 2, apply chain) A cover is its term's witness. -/
+theorem srvRtWit_of_cov (cl : Cluster) (r : w64) (n : Nat) :
+    srvRtCov (GF := GF) cl r n ⊢ srvRtWit cl r := by
+  unfold srvRtCov srvRtWit
+  iintro ⟨%c, #Hc, -⟩
+  iright; iexists c; iexact Hc
+
+/-- (keepfix (c) step 2, apply chain) The mirror's raise keeps its witness. -/
+theorem srvRtWit_rtMax (cl : Cluster) (rt r : w64) :
+    srvRtWit (GF := GF) cl rt ⊢ srvRtWit cl r -∗ srvRtWit cl (rtMax rt r) := by
+  iintro #H1 #H2
+  unfold rtMax
+  by_cases h : uint.Z rt < uint.Z r
+  · rw [if_pos h]; iexact H2
+  · rw [if_neg h]; iexact H1
+
+/-- (keepfix (c) step 2, apply chain) A cover at the batch's term `r` survives the mirror's raise to
+`rtMax rt r`, given the old mirror's witness (`srvRtCov_rtMax`'s mirror image). -/
+theorem srvRtCov_rtMax_left (cl : Cluster) (rt r : w64) (n : Nat) :
+    srvRtCov (GF := GF) cl r n ⊢ srvRtWit cl rt -∗ srvRtCov cl (rtMax rt r) n := by
+  iintro #Hc #Hw
+  unfold rtMax
+  by_cases h : uint.Z rt < uint.Z r
+  · rw [if_pos h]; iexact Hc
+  · rw [if_neg h]
+    unfold srvRtWit
+    icases Hw with (%h0 | ⟨%c', #Hw⟩)
+    · subst h0
+      have hr : r = W64 0 := by revert h; word
+      subst hr; iexact Hc
+    iapply srvRtCov_mono_term cl r rt c' n (by omega) $$ Hc Hw
+
+/-- (keepfix (c) step 2, apply chain) **The apply thread's raft-term mirror's facts** (persistent): the mirror
+`rtm` at least the restart's term `t0` (`rnRtOk`'s zero-term cover is at `t0`), its own witness (0, or a term
+that committed the log through some index: the budget a certificate moves up to it with), and, when not 0,
+certified for the current backend's opened index `k` (`γ.m0.1`: a load's, `ciLoadSup_get`). What the run loop
+keeps beside `ciRaftTerm` (`EtcdServer.run`), and `applyAll` takes and gives back at the new backend. -/
+def srvRtMirror (cl : Cluster) (k t0 rtm : w64) : IProp GF :=
+  iprop(⌜uint.Z t0 ≤ uint.Z rtm⌝ ∗ srvRtWit cl rtm ∗ (⌜rtm = W64 0⌝ ∨ srvRtCert cl k rtm))
+
+instance srvRtMirror_persistent (cl : Cluster) (k t0 rtm : w64) :
+    Persistent (srvRtMirror (GF := GF) cl k t0 rtm) := by
+  unfold srvRtMirror; infer_instance
+
+/-- (keepfix (c) step 2, apply chain) The mirror's certificate in the form a load takes (`ciLoadSup_get`). -/
+theorem srvRtMirror_cert (cl : Cluster) (k t0 rtm : w64) :
+    srvRtMirror (GF := GF) cl k t0 rtm ⊢ ⌜rtm = W64 0⌝ ∨ □ srvRtCert cl k rtm := by
+  iunfold srvRtMirror
+  iintro ⟨-, -, (%h | #Hc)⟩
+  · ileft; ipureintro; exact h
+  · iright; imodintro; iexact Hc
+
+/-- (keepfix (c) step 2, apply chain) **A batch's `SetRaftTerm(r)`** at the mirror `rtm` (`applyAll`): from the
+batch term's cover of `N` (`rnRtOk`: 0, or committed through some `c ≥ N`), at least the opened index `k` and the
+log `n`, and, at term 0, the restart term's cover of the log (`rnRtOk`'s zero-term row): the batch term's witness
+and the boot case's cover (`wp_ci_setRaftTerm`'s), the mirror's facts at `rtMax rtm r`, and the raised mirror's
+cover of the log (each applied entry's certificate, `srvRtCert_of_cov`). -/
+theorem srvRtMirror_step (cl : Cluster) (k t0 rtm r : w64) (N n : Nat)
+    (hk : uint.Z k ≤ (N : Int)) (hn : n ≤ N) :
+    srvRtMirror (GF := GF) cl k t0 rtm ⊢ (⌜r = W64 0⌝ ∨ srvRtCov cl r N) -∗
+      (⌜r ≠ W64 0 ∨ n = 0⌝ ∨ srvRtCov cl t0 n) -∗
+      srvRtWit cl r ∗ (⌜rtm ≠ W64 0 ∨ r = W64 0⌝ ∨ srvRtCov cl r (uint.nat k)) ∗
+      srvRtMirror cl k t0 (rtMax rtm r) ∗ (⌜n = 0⌝ ∨ srvRtCov cl (rtMax rtm r) n) := by
+  have hkn : ((uint.nat k : Nat) : Int) = uint.Z k := by simp [uint.nat, uint.Z]
+  iintro #HM #Hr #Ht
+  iunfold srvRtMirror at HM
+  icases HM with ⟨%Ht0, #Hw, #Hm⟩
+  ihave #HwR : srvRtWit cl r $$ []
+  · icases Hr with (%h | #Hc)
+    · iunfold srvRtWit; ileft; ipureintro; exact h
+    · iapply srvRtWit_of_cov $$ Hc
+  isplitr
+  · iexact HwR
+  isplitr
+  · icases Hr with (%h | #Hc)
+    · ileft; ipureintro; exact Or.inr h
+    · iright; iapply srvRtCov_le cl r (uint.nat k) N (by omega) $$ Hc
+  isplitr
+  · iunfold srvRtMirror
+    isplitr
+    · ipureintro; unfold rtMax; split <;> omega
+    isplitr
+    · iapply srvRtWit_rtMax $$ Hw HwR
+    by_cases h0 : rtm = W64 0
+    · subst h0
+      rw [rtMax_zero_left]
+      icases Hr with (%h | #Hc)
+      · ileft; ipureintro; exact h
+      · iright; iapply srvRtCert_of_cov cl r k N hk $$ Hc
+    · iright
+      icases Hm with (%h | #Hc)
+      · exact absurd h h0
+      · iapply srvRtCert_rtMax cl k rtm r $$ Hc HwR
+  -- the raised mirror's cover of the log
+  icases Hr with (%h | #Hc)
+  · subst h
+    icases Ht with (%h' | #Ht)
+    · ileft; ipureintro; rcases h' with h' | h'
+      · exact absurd rfl h'
+      · exact h'
+    iright
+    have hm : rtMax rtm (W64 0) = rtm := by
+      unfold rtMax
+      split_ifs with hlt
+      · exfalso; revert hlt; word
+      · rfl
+    rw [hm]
+    unfold srvRtWit
+    icases Hw with (%hw | ⟨%c', #Hw⟩)
+    · subst hw
+      have ht : t0 = W64 0 := by revert Ht0; word
+      subst ht; iexact Ht
+    iapply srvRtCov_mono_term cl t0 rtm c' n Ht0 $$ Ht Hw
+  · iright
+    ihave #Hcn := srvRtCov_le cl r n N hn $$ Hc
+    iapply srvRtCov_rtMax_left cl rtm r n $$ Hcn Hw
+
+/-- (keepfix (c) step 2, apply chain) **The mirror at a new backend** (`applySnapshot`'s swap: the new opened
+index `k'` the snapshot's): its certificate from the mirror's cover of the snapshot's index. -/
+theorem srvRtMirror_swap (cl : Cluster) (k k' t0 rtm : w64) (N : Nat) (hk : uint.Z k' ≤ (N : Int)) :
+    srvRtMirror (GF := GF) cl k t0 rtm ⊢ (⌜rtm = W64 0⌝ ∨ srvRtCov cl rtm N) -∗ srvRtMirror cl k' t0 rtm := by
+  iintro #HM #Hc
+  iunfold srvRtMirror at HM
+  icases HM with ⟨%Ht0, #Hw, -⟩
+  iunfold srvRtMirror
+  isplitr
+  · ipureintro; exact Ht0
+  isplitr
+  · iexact Hw
+  icases Hc with (%h | #Hc)
+  · ileft; ipureintro; exact h
+  · iright; iapply srvRtCert_of_cov cl rtm k' N hk $$ Hc
+
 /-- (keepfix (c) step 2, law 3's bridge, #92 7581997322) **The pair and its raft-term certificate are raft's boot
 law's premises** (a pure unfold): a committed log `l` holding the entry `e` of term `t` at `ci`, and raft's
 certificate at `rt` of a commit through `c ≥ ci`. Stated over any heap instance (the crash proof applies it in the
