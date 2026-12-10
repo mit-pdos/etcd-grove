@@ -595,7 +595,7 @@ theorem dataBodyAt_spine (L : GooseLocalGS GF) (c : Perennial.EtcdGrove.Robust.D
     · iexists jd, J
       isplitr; · ipureintro; exact hp.2.1
       iexact Hsp
-  | ropen _ =>
+  | ropen _ _ =>
     unfold dataBodyAt
     iintro ⟨%jd, %J, %i0, %Dl, %Dc, %x, %hp, Hb, Hx, #Hsp, Hr⟩
     isplitl [Hb Hx Hr]
@@ -621,6 +621,32 @@ theorem dataBodyAt_spine (L : GooseLocalGS GF) (c : Perennial.EtcdGrove.Robust.D
     · iexists jd, J
       isplitr; · ipureintro; exact hp.2.2.1
       iexact Hsp
+  | live j dur m =>
+    cases dur
+    · unfold dataBodyAt
+      iintro ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %nn, %hp, Hb, Hx, #Hsp, Hr⟩
+      isplitl [Hb Hx Hr]
+      · iexists jd, J, i0, is, Dl, Dc, Ds, x, xs, xr, er, nn
+        isplitr; · ipureintro; exact hp
+        isplitl [Hb]; · iexact Hb
+        isplitl [Hx]; · iexact Hx
+        isplitr; · iexact Hsp
+        iexact Hr
+      · iexists jd, J
+        isplitr; · ipureintro; exact hp.2.2.1
+        iexact Hsp
+    · unfold dataBodyAt
+      iintro ⟨%jd, %J, %is, %Ds, %x, %hp, Hb, Hx, #Hsp, Hr⟩
+      isplitl [Hb Hx Hr]
+      · iexists jd, J, is, Ds, x
+        isplitr; · ipureintro; exact hp
+        isplitl [Hb]; · iexact Hb
+        isplitl [Hx]; · iexact Hx
+        isplitr; · iexact Hsp
+        iexact Hr
+      · iexists jd, J
+        isplitr; · ipureintro; exact hp.2.2.1
+        iexact Hsp
 
 /-- **The components' file-system crash and the data body's** (plan lemmas 2 and 4 composed; the non-vacuity witness
 of `dataBodyCrashAt`, built from what `compCrash_open` gives a member past its first open): the body's spine
@@ -696,8 +722,9 @@ theorem dataBodyAt_rootF (L : GooseLocalGS GF) (c : Perennial.EtcdGrove.Robust.D
     ipureintro; exact ⟨jd, hd.1⟩
   | moved => cases hph
   | run o => cases hph
-  | ropen _ => cases hph
+  | ropen _ _ => cases hph
   | ren j => cases hph
+  | live j dur m => cases hph
 
 /-- (D11, H7-d11 2026-12-09) **`compCrash_data` before the backend's move** (`.first`/`.opened`; the non-vacuity witness
 of `dataBodyCrashAt` at those sub-states): no spine and no `snapDirKept`; the data directory's root from the body
