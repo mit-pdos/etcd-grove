@@ -30630,3 +30630,10 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `kbIcLaw … (srvICF …)` (d6 a3) owes the row through `bkImgAny`; `srvICF`'s docstring states why it is true of Go.
   `rkCert_timeless` (proved) rests on raft's `committedAtTerm_timeless` (raft's API law, (b1), proved through the seal by
   d4's law-3 lead, `robust-law3/2026-12-10` @ 1f12d8aa2c, merged here).
+- **`bootstrapBackend.metaSnap.law`'s text moved with (a2) (2026-12-10, coordinator-E #84 7589682813):** the open law
+  (a pending hypothesis, `?` in the server's link; no axiom) was not edited, but its pre's `consInv` now has the
+  pair-valued mirror and its premise's `batchLockInv … (metaTMR …)` pins the stored raft-term key. For the results that
+  take it: same or less (a stronger lock invariant received; the conclusion `bootMetaAt` unchanged, it reads only the
+  index and term keys). Satisfiability as its docstring argues (the meta keys' only writer is `UnsafeSave`'s hook).
+  Listed in the Frans packet as a premise text change, same-or-less. Fresh non-author review of (a2):
+  `notes/keepguard-optD/cindex2/review-a2.md`.
