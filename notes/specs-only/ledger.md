@@ -30816,3 +30816,40 @@ pass at fork `ffcd2bf`).
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
   (`image_clusterImageOk`). See the axiom-review note's last section.
+
+## 2026-12-10 — hServe narrowed to theorem A's use: `Serve_dist.specCanonOffNone`, auth off, `lm = .none`, `wl = none`, `grpcRepliesFit` premised (branch `robust-hserve/2026-12-10`; coordinator-E #92 7587361108)
+
+- **Spec:** theorem A's hypothesis `hServe` (`crash/robust/ThmA.lean`'s `member_crash_boot_R`/`etcdBootCOff_R`, and
+  `member_crash_boot`, `clusterStartDCC`, `etcdBootCOff_holds`, `etcdBootCOff_viaSlot`, `CompThmALinked`), today
+  `∀ L, Serve_dist.specCanon` (`Spec/.../examples/etcd/dist/ServeDistCanonical.lean`, a defs-tier draft no axiom asserts).
+  SpecPlan: none.
+- **Defect:** `specCanon` is stronger than what theorem A uses and than what the proof can give today. Theorem A applies it
+  at one point only (`ThmA.lean` `hServeC`, `MemberCrashBoot.lean` the same): `Γ = c.view false` (auth off),
+  `Γ.kv.lm = .none` (`memberClOk`), `wl = none`, `K = true`, `γl` free. At auth off `specCanon` has no
+  `grpcRepliesFit` premise, which the proved auth-off route (`Serve_dist.wp_proofOff`) needs for `grpcServeTokAt`
+  (its alternative `grpcRepliesBounded (etcdSvcW Γ wl mid)` waits on #81's W8 and FIT steps 5-6), and its auth-on case
+  and `lm ≠ .none` cases are unused by theorem A (the latter would need `leasePeersOk`, which `specCanon` lacks).
+- **Evidence:** the uses above; `ServeDistOff.lean` (`ileft; ipureintro; exact Hfit` at `grpcServeTokAt`);
+  `ServeOffLinked.lean` (`leaseEnts_served` takes `leasePeersOk`); theorem A has `Henv.repliesFit` (`EtcdEnv`), which it
+  already passes to `specCanon`'s auth-on guard. F12 audit: `specCanon` satisfiable (#92 7578516482). Classification:
+  spec/proof gap, not an etcd bug (the auth-off replies are bounded in Go by the backend quota, `MaxTxnOps` = 128 and flat
+  transactions, `examples/etcd/dist/server/server.go` `serverConfig`; KC-9/AR-5).
+- **Change (before → after):** `hServe : ∀ L, Serve_dist.specCanon` → `hServe : ∀ L, Serve_dist.specCanonOffNone`, a new
+  abbrev beside `specCanon`: `specCanon`'s text at `Γ.auth = false`, `Γ.kv.lm = .none`, `wl = none` (premises, not
+  substitutions), with `grpcRepliesFit` in the pure precondition unconditionally, `K` and `γl` still binders. Proved
+  corollary `Serve_dist.specCanon_instOffNone : specCanon → specCanonOffNone`, so `specCanon` stays the one canonical spec
+  and this is its instance. Theorem A's hypothesis gets weaker, so the theorem gets stronger; no axiom, no top-level
+  statement changes (`grpcRepliesFit` comes from `EtcdEnv.repliesFit`, already on the top-level statements). Later (E's (i)):
+  `grpcRepliesFit` leaves this precondition once `grpcRepliesBounded` is proved for the auth-off table.
+- **Decision:** approved, coordinator-E #92 7587361108 (rulings 2 and 3).
+- **Amendment (2026-12-10, #92 7587456267; approved, coordinator-E #92 7587499593):** `specCanonOffNone` also premises
+  `leasePeersOk`. Evidence: at `.none` the table keeps `LeaseTimeToLive` (`etcdLeaseSvc γl .none`, `S2Interim.lean`), whose
+  member run contract goes through `raftLeaseRead_server … hP` in every mode; in Go a follower's `leaseTimeToLive` forwards
+  to the leader's peer URLs whatever the lessor (`server/etcdserver/v3_server.go:637-697` at fork `94728676f`,
+  `leasehttp.TimeToLiveHTTP` `:683`; `issues/etcd-leasehttp-timetolive-nil-response-panic.md`). Theorem A passes
+  `Henv.leasePeers`.
+- **Second amendment (2026-12-10, coordinator-E #92 7587499593):** `Serve_dist.specCanon` itself premises `leasePeersOk`
+  (beside the auth-on names' premise): by the same Go evidence it is false of Go without it (a follower's
+  `LeaseTimeToLive` forwards in every auth setting and lease mode). A defs draft no axiom asserts: no trust impact.
+  `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
+  it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).
