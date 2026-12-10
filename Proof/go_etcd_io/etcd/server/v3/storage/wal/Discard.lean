@@ -263,6 +263,7 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     · iframe; iframe #
     icases Hs with (⟨%hserr, #Hek⟩ | ⟨%hserr, #Hc⟩)
     · -- the fsync failed: `AU₁` committed, `AU₂` back
+      obtain ⟨hserr, -⟩ := hserr
       cases serr
       case nil => exact absurd rfl hserr
       try wp_auto

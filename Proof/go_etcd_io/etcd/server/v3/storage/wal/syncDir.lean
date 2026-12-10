@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.wal.syncDir
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Proof.os.NsAbove
+public import Proof.os.CloseNE
 
 @[expose] public section
 
@@ -36,7 +37,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.syncDir.wp_proof
   wp_auto
   wp_apply wp_OpenDir p R j dq qc $$ [Hp Hperm] as %f %err ⟨Hp, Hperm, Hr⟩
   · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
-  icases Hr with (⟨%fd, %herr, Hf, Hfd⟩ | ⟨%herr, -, #Hk⟩)
+  icases Hr with (⟨%fd, %herr, Hf, Hfd⟩ | ⟨%herr, -, #Hk, %hw⟩)
   · subst herr
     wp_auto
     wp_apply wp_Fsync f fd p (DFrac.own 1) R j .idle n $$ [Hf Hfd] as %e ⟨Hf, Hfd, He⟩
@@ -52,21 +53,33 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.syncDir.wp_proof
         iapply HΦ
         iframe
         ileft; isplitr
-        · ipureintro; exact he.1
+        · ipureintro; exact ⟨he.1, Or.inl fun h => he.2 h.on⟩
         iexact Hk
     · subst he
       wp_auto
-      wp_apply os.File.Close.wp_dirS f fd p j .idle $$ [Hf Hfd] as %e' ⟨-, #Hk⟩
-      · iframe; iassumption
-      iapply HΦ
-      iframe
-      by_cases he' : e' = interface.nil
-      · iright; isplitr
-        · ipureintro; exact he'
+      by_cases hF : FsNoErr
+      · -- no error: the close returns `nil` (`Close.wp_dirSNE`)
+        obtain ⟨Sio, hino, h1, h2, -⟩ := hF
+        wp_apply os.File.Close.wp_dirSNE hino f fd p j .idle $$ [Hf Hfd]
+        · iframe; iassumption
+        iintro -
+        try wp_auto
+        iapply HΦ
+        iframe
+        iright; isplitr
+        · ipureintro; rfl
         iassumption
-      · ileft; isplitr
-        · ipureintro; exact he'
-        iexact Hk
+      · wp_apply os.File.Close.wp_dirS f fd p j .idle $$ [Hf Hfd] as %e' ⟨-, #Hk⟩
+        · iframe; iassumption
+        iapply HΦ
+        iframe
+        by_cases he' : e' = interface.nil
+        · iright; isplitr
+          · ipureintro; exact he'
+          iassumption
+        · ileft; isplitr
+          · ipureintro; exact ⟨he', Or.inl hF⟩
+          iexact Hk
   · obtain ⟨herr, rfl⟩ := herr
     cases err with
     | nil => exact absurd rfl herr
@@ -75,7 +88,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.syncDir.wp_proof
       iapply HΦ
       iframe
       ileft; isplitr
-      · ipureintro; exact herr
+      · ipureintro; exact ⟨herr, hw⟩
       iexact Hk
 
 end proof

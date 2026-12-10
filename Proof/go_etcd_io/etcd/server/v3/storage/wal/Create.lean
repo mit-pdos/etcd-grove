@@ -1124,6 +1124,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     · iframe
     icases Hsd with (⟨%hse, -⟩ | ⟨%hse, #Hcm1⟩)
     · -- `syncDir` failed: the deferred `f.Close()` and `RemoveAll(nm.tmp)`, the abort
+      obtain ⟨hse, -⟩ := hse
       rcases serr4 with ei | _
       rotate_left
       · exact absurd rfl hse

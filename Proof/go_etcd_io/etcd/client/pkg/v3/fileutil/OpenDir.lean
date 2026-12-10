@@ -31,10 +31,26 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proof :
   intro p R j dq qc
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm⟩
   wp_auto
-  wp_apply os.Open.wp_dirSOk p R j dq qc $$ [Hinv Hsi Hp Hperm] as %f %err Hr
-  · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
-  iapply HΦ
-  iexact Hr
+  by_cases hne : FsNoErr ∧ PathFits p
+  · -- no error: `os.Open.wp_dirSNE` (as `wp_proofNE`)
+    wp_apply os.Open.wp_dirSNE p R j dq qc hne.1.on hne.2 $$ [Hinv Hsi Hp Hperm]
+      as %f %err ⟨Hp, Hperm, Hr⟩
+    · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
+    iapply HΦ
+    iframe Hp Hperm
+    ileft; iexact Hr
+  · -- otherwise the witness is `hne`
+    wp_apply os.Open.wp_dirSOk p R j dq qc $$ [Hinv Hsi Hp Hperm] as %f %err ⟨Hp, Hperm, Hr⟩
+    · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
+    iapply HΦ
+    iframe Hp Hperm
+    icases Hr with (Hr | ⟨%herr, Hfe, Hk⟩)
+    · ileft; iexact Hr
+    · iright
+      isplitr
+      · ipureintro; exact herr
+      iframe Hfe Hk
+      ipureintro; exact not_and_or.1 hne
 
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE :
     go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.specNE (GF := GF) (hG := hG) := by

@@ -2,7 +2,8 @@
 `fileutil.syncDir(dir)` (fileutil.go:93-104): `OpenDir(dir)`, `Fsync` of it, `Close`, in the tree's shared
 mode, with a spine to the directory `j` at `dir` (a fraction) and a call permission fraction. A success
 commits every entry the log had when the caller knew its length (`osLogLb n` to `osCommitLb n`): the
-F-N2 parent fsync of `TouchDirAll`, `Create`'s `dir.tmp` fsync. The fd is closed on every path. Proved
+F-N2 parent fsync of `TouchDirAll`, `Create`'s `dir.tmp` fsync. The fd is closed on every path. An error
+only where the file system can fail or `dir` does not fit (`¬ FsNoErr ∨ ¬ PathFits dir`, #85 A6.1). Proved
 in `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/syncDir.lean`. Lean-first (W4).
 -/
 module
@@ -11,6 +12,7 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.PkgInit
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.fileutil
 public import Proof.os.NsS
 public import Spec.os.StatAbove
+public import GooseLang.Ext.Fs.FsNoErr
 
 @[expose] public section
 
@@ -37,7 +39,7 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.spec : Prop :=
       osCallPerm (GF := GF) (callKey R p) qc ∗ osLogLb (GF := GF) n }}
     (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir)) (Val #p))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R p dq j ∗ osCallPerm (callKey R p) qc ∗
-      (⌜err ≠ interface.nil⌝ ∨ ⌜err = interface.nil⌝ ∗ osCommitLb n) }}
+      (⌜err ≠ interface.nil ∧ (¬ FsNoErr ∨ ¬ PathFits p)⌝ ∨ ⌜err = interface.nil⌝ ∗ osCommitLb n) }}
 
 /-- `syncDir(p)` of a strict ancestor of a root (`os.AboveRoot`): any error, nothing changed: `OpenDir`
 gives an fd of a directory outside the roots' trees (the extension's `Open` outside case, 2026-11-13,
