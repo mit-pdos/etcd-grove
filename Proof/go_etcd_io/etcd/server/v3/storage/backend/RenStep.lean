@@ -83,17 +83,20 @@ file stayed framed in code across the call. ((J1), 2026-12-05, etcd-grove-03 #50
 directory named, `j'` (a parameter, the directory of code's `bPathQ γ dst c2 j'`): the update's claim on `dst` is in the
 directory the caller knows; until then `j'` was the update's own binder, so a caller holding a share of the claim at a
 known directory could not join the two. The two names' validity (`NameOk bs ∧ NameOk bt`) among the update's facts:
-with it a caller knowing `dst = child d' b'` learns `bt = b'` (`child`'s injectivity needs both names valid). -/
+with it a caller knowing `dst = child d' b'` learns `bt = b'` (`child`'s injectivity needs both names valid). ((a′),
+2026-12-09, #92 H7-lend, ledger "`renStep`'s source directory") The source's directory is the destination's `j'` too
+(`os.Rename.spec`'s two names are in one directory, `parentOf src = parentOf dst`): until then the update's own binder, so
+a caller holding a share of the source's claim could not join it to code's. -/
 def renStep (src dst : GoString) (γ : DBNames) (s1 s2 : Option Qp) (j' : Ino) (F Qr : Ino → IProp GF) : IProp GF :=
-  iprop(⌜theFs GF = none⌝ ∨ onFs iprop(∀ (R : Roots) (d bs bt : GoString) (j is i0 : Ino) (h h' : NamesH) (l1 l2 : Qp),
+  iprop(⌜theFs GF = none⌝ ∨ onFs iprop(∀ (R : Roots) (d bs bt : GoString) (is i0 : Ino) (h h' : NamesH) (l1 l2 : Qp),
     ⌜src = child d bs ∧ dst = child d bt ∧ NameOk bs ∧ NameOk bt ∧ h.cur !! bs = some (.file is) ∧
       h'.cur !! bt = some (.file i0)⌝ -∗
-    bbolt.boltIno γ i0 -∗ osNames j (.only [bs]) (DFrac.own l1) h -∗ osNames j' (.only [bt]) (DFrac.own l2) h' -∗
-    F is -∗ osAUnc iprop(osNames j (.only [bs]) (DFrac.own (fracPlus l1 s1)) h ∗
+    bbolt.boltIno γ i0 -∗ osNames j' (.only [bs]) (DFrac.own l1) h -∗ osNames j' (.only [bt]) (DFrac.own l2) h' -∗
+    F is -∗ osAUnc iprop(osNames j' (.only [bs]) (DFrac.own (fracPlus l1 s1)) h ∗
         osNames j' (.only [bt]) (DFrac.own (fracPlus l2 s2)) h')
-      (renFileOut j j' is (.only [bs]) (.only [bt]) bs bt h h' (DFrac.own (fracPlus l1 s1))
+      (renFileOut j' j' is (.only [bs]) (.only [bt]) bs bt h h' (DFrac.own (fracPlus l1 s1))
         (DFrac.own (fracPlus l2 s2)))
-      (fun o => iprop(renFileOut j j' is (.only [bs]) (.only [bt]) bs bt h h' (DFrac.own l1) (DFrac.own l2) o ∗
+      (fun o => iprop(renFileOut j' j' is (.only [bs]) (.only [bt]) bs bt h h' (DFrac.own l1) (DFrac.own l2) o ∗
         (⌜o.isSome⌝ -∗ Qr is)))))
 
 /-- `nameAtF` at code's fraction `q` of the claim ((F)). -/
@@ -200,9 +203,9 @@ theorem renStep_plain (src dst : GoString) (γ : DBNames) (J : Ino) (F : Ino →
   · unfold renStep
     iright
     simp only [onFs_some hfs]
-    iintro %R %d %bs %bt %j %is %i0 %h %h' %r1 %r2 %_ #_ H1 H2 HF
+    iintro %R %d %bs %bt %is %i0 %h %h' %r1 %r2 %_ #_ H1 H2 HF
     simp only [fracPlus]
-    iapply osAUnc_coiter _ _ _ iprop((osNames j (.only [bs]) (DFrac.own r1) h ∗
+    iapply osAUnc_coiter _ _ _ iprop((osNames J (.only [bs]) (DFrac.own r1) h ∗
         osNames J (.only [bt]) (DFrac.own r2) h') ∗ F is) $$ [] [$H1 $H2 $HF]
     iintro !> ⟨Hα, HF⟩
     unfold osAUncPre

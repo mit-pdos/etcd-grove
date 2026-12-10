@@ -120,9 +120,36 @@ theorem dataBodyAt_unbornPh [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsEx
   | ren j =>
     iexfalso
     simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
-    icases Hbody with ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, -, Hb, -⟩
+    icases Hbody with ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, -, Hb, -⟩
     iapply dataBorn_fresh c.γf q b $$ [Hb Hf]
     iframe Hb Hf
+
+/-- (#92 item 4, gap 5) **The data body before the birth names a data directory other than its WAL root** (`dataDirs`'
+`c.dd ≠ c.rw`, at all three pre-birth phases): what the next generation's `compDiskF` states. -/
+theorem dataBodyAt_unbornRw [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+    [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (c : Perennial.EtcdGrove.Robust.DataN)
+    (cl : Perennial.EtcdGrove.Robust.DataCl GF) (g : Perennial.EtcdGrove.Robust.DataG) (d : DataAbs) (ph : DataPh)
+    (hph : ph = .first ∨ ph = .opened ∨ ph = .moved) :
+    Perennial.EtcdGrove.Robust.dataBodyAt c cl g d ph ⊢ ⌜c.dd ≠ c.rw⌝ := by
+  rcases hph with rfl | rfl | rfl
+  · simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
+    iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, -, -, -, -, Hd, -⟩ | HL)
+    · iunfold Perennial.EtcdGrove.Robust.dataDirs at Hd
+      icases Hd with ⟨%h, -⟩
+      ipureintro; exact h.2.1
+    · iunfold Perennial.EtcdGrove.Robust.dataFirstLeft at HL
+      icases HL with ⟨%blank, %jd, %js, %hs, %b, %hp, -⟩
+      ipureintro; exact hp.2.2.2.1
+  · simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
+    iintro ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b, %x, -, -, -, Hd, -⟩
+    iunfold Perennial.EtcdGrove.Robust.dataDirs at Hd
+    icases Hd with ⟨%h, -⟩
+    ipureintro; exact h.2.1
+  · simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
+    iintro ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J, %i0, %Dl, %Dc, %b, %x, -, -, -, Hd, -⟩
+    iunfold Perennial.EtcdGrove.Robust.dataDirs at Hd
+    icases Hd with ⟨%h, -⟩
+    ipureintro; exact h.2.1
 
 /-- A not-born, not-pending WAL state holds no `Save`: the abstract state is `.fresh` at any data. -/
 theorem absOf_fresh_of (S : RaftState) (w : WalAbs) (d : DataAbs) (k : WalFresh)
@@ -404,6 +431,56 @@ theorem compUnbornRow_crash (L L' : GooseLocalGS GF) (h : WalH GF) (C : Perennia
     · iunfold compLeftAK; iright; iright; iright; iexact Hak
     iexact Hct
 
+/-- (#92 item 4, gap 2) **The carry normalized to its tie stage**: the member's lifecycle half at a stage `b` admitted
+at `k`, the not-born carry and D10's `.none` guard on the carry's `d'` (free at `k ≠ .none`; or the client's `KBnone`,
+through `dataKBLeft_preNone`; `hdc` unused) move both halves to the carry's tie stage `b'`, admitted at `k` and tied to
+`d'`. -/
+theorem dataCarry_normTie (L' : GooseLocalGS GF) (c : Perennial.EtcdGrove.Robust.DataN)
+    (cl : Perennial.EtcdGrove.Robust.DataCl GF) (d' : DataAbs) (k : WalFresh) (b : DbFresh)
+    (hk : Perennial.EtcdGrove.Robust.phaseOk cl.C k b) :
+    ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, Perennial.EtcdGrove.Robust.atCtxD L'⟩
+      iprop((⌜k ≠ .none ∨ ∀ D, d'.db = some D → D ≠ ∅ → cl.C.preCreate D⌝ ∨ cl.KBnone) -∗
+        dataFresh c.γf (1 : Qp).half b -∗ dataCarry L' c cl false d' ==∗
+        ∃ b' : DbFresh, ⌜Perennial.EtcdGrove.Robust.phaseOk cl.C k b' ∧ Perennial.EtcdGrove.Robust.freshTie cl.C d' b'⌝ ∗
+          dataFresh c.γf (1 : Qp).half b' ∗ dataCarry L' c cl false d')) := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, Perennial.EtcdGrove.Robust.atCtxD L'⟩
+  iintro Hn Hm Hc
+  iunfold dataCarry at Hc
+  isimp only [Bool.false_eq_true, ↓reduceIte] at Hc
+  icases Hc with ⟨⟨⟨%b0, Hf0, %hw⟩, HKL⟩, Hx, Hs⟩
+  obtain ⟨b', hb', himp⟩ := hw
+  have hL : Perennial.EtcdGrove.Robust.dataKBLeft cl d' ∗
+      (⌜k ≠ .none ∨ ∀ D, d'.db = some D → D ≠ ∅ → cl.C.preCreate D⌝ ∨ cl.KBnone) ⊢
+      ⌜k ≠ .none ∨ ∀ D, d'.db = some D → D ≠ ∅ → cl.C.preCreate D⌝ := by
+    iintro ⟨HKL, (%h | Hn)⟩
+    · ipureintro; exact h
+    · ihave %hpre := Perennial.EtcdGrove.Robust.dataKBLeft_preNone cl d' $$ [HKL Hn]
+      · iframe HKL Hn
+      ipureintro; exact .inr hpre
+  icases (and_intro hL .rfl) $$ [HKL Hn] with ⟨%hg, ⟨HKL, -⟩⟩
+  · iframe HKL Hn
+  iunfold dataFresh at Hf0 Hm
+  icombine Hf0 Hm gives %hb
+  obtain ⟨-, hb⟩ := hb
+  simp only [Option.some.injEq] at hb
+  subst hb
+  imod dghostVar_update_halves (some b' : Option DbFresh) c.γf _ _ $$ Hf0 Hm
+    with ⟨Hf0, Hm⟩
+  imodintro
+  iexists b'
+  isplitr; · ipureintro; exact ⟨himp k hk hg, hb'⟩
+  isplitl [Hm]; · iunfold dataFresh; iexact Hm
+  iunfold dataCarry
+  isimp only [Bool.false_eq_true, ↓reduceIte]
+  isplitl [Hf0 HKL]
+  · isplitl [Hf0]
+    · iexists b'
+      isplitl [Hf0]
+      · iunfold dataFresh; iexact Hf0
+      ipureintro; exact ⟨b', hb', fun _ h _ => h⟩
+    iexact HKL
+  iframe Hx Hs
+
 end rows
 
 section laws
@@ -468,11 +545,14 @@ crash token give the next generation's `compDiskF` and `slotProtoF` at a fresh r
   `first`, a crash in the removal window normalized (`dataCarryWin_norm`).
 - **The phase**: the row's `k'` is unsaved (`phaseOk` holds) or `.none`, whose `phaseOk C .none b` is the life's at
   `k = .none` and `hUns` at `k = .unsaved md` (an unnamed clean WAL, gap 4(b), point 5 / F12 (E)).
+- **The tie** (#92 item 4, gap 2): the carry normalized to its tie stage (`dataCarry_normTie`) with D10's guard: free
+  at a non-`.none` phase, at `k = .none` the wand `⌜k = .none⌝ -∗ P.cl.KBnone` (parked at `I_comp_crash`, `hKBnone`), and
+  at an unsaved WAL lost by the crash the OPEN `hUnsCarry` (`sorry`, gap 2 (b)); so the next `compDiskF` gets `freshTie`; `N.c.dd ≠ N.c.rw` read off the body's `dataDirs` (`dataBodyAt_unbornRw`).
 - **The rows**: `compRestF_regen` from `compIdsK`'s not-born arm (its born arm refuted by `walUnbornG`), `compLeftRows`
   from the row's leftovers and `compDdRow`.
 - **The protocol state**: `compX.unborn`'s `raftState init` and the snapshot map (or its pin, through
   `dataUnbornOut`'s wand), `nodeCrash` with the arm's token, a fresh registry.
-`hWA` is `compWalA_crash.law`'s instance; `hgap` the data store's crash premise (gap (L)). -/
+`hWA` is `compWalA_crash.law`'s instance. -/
 theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (P : CompP etcdDistGF) (L L' : GooseLocalGS etcdDistGF)
     (hWA : ∀ (a : WalA etcdDistGF) (W' : WalFs.WalGS etcdDistGF), P.walA L a → W'.roots = a.R →
@@ -483,7 +563,6 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
     (hN : N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧
       n.g.γpn = n.γpn)
     (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md) (hph : Perennial.EtcdGrove.Robust.phaseOk P.cl.C k b)
-    (hgap : Perennial.EtcdGrove.Robust.gapL_revLost (GF := etcdDistGF) N.c n.g)
     (hUns : ∀ md, k = .unsaved md → Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b)
     (hTorn : ∀ W' : WalFs.WalGS etcdDistGF, letI := h.ext; letI := h.semOk; letI := h.has;
       ⊢ WalFs.walCrashWal h.W W' -∗ WalFs.walUnlockedTok (W := W') -∗ WalFs.walCrashTok (W := W') -∗
@@ -506,6 +585,9 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       dataFresh N.c.γf (1 : Qp).half b -∗ (compX C id N.c n.g).unborn -∗
       Perennial.EtcdGrove.Robust.walUnbornG n.γbn -∗ compIdsK C id N.c.γd n.γbn L -∗
       Perennial.EtcdGrove.Robust.dataBodyAt N.c P.cl n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c P.cl n.g -∗
+      -- (#92 item 4, gap 2, E's ruling on #84 7576504844; parked at `I_comp_crash` as `hKBnone`) the payload's `.none`
+      -- witness at `k = .none` (the custody's `wal.Create` one-shot unshot), for the carry's normalization
+      (⌜k = .none⌝ -∗ P.cl.KBnone) -∗
       nodeCrashTok C.γ.cl id x ={⊤}=∗
       ∃ γm' : GName, compDiskF C cfg id P L' ∗ slotProtoF (hG := ⟨G, atCtx L'⟩) C id γm' := by
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -532,7 +614,7 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   have hfk : Perennial.EtcdGrove.Robust.walFreshK n.a n.γk n.γhw n.γnm w ⊢
       Perennial.EtcdGrove.Robust.walFreshK h.toWalA n.γk n.γhw n.γnm w := by
     rw [ha]
-  iintro #Hcf #Hcr #Hos Hrest Hic Hlc Hfk #Hai Hf1 Hf2 Hdf Hun Hunb #Hids Hbody #HH Htok
+  iintro #Hcf #Hcr #Hos Hrest Hic Hlc Hfk #Hai Hf1 Hf2 Hdf Hun Hunb #Hids Hbody #HH HKn Htok
   -- the cluster
   ihave #Hcl : isCluster C.γ.cl srvClusterN $$ []
   · iunfold memberCrash.memberClusterFacts at Hcf
@@ -554,6 +636,7 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   imod compRestF_regen L L' C id hpok $$ Hcf Hpi Hnbg Hic with Hrf
   -- the data body before the birth
   icases dataBodyAt_unbornPh N.c P.cl n.g d ph (1 : Qp).half b $$ Hdf Hbody with ⟨%hph3, Hdf, Hbody⟩
+  icases (and_intro (dataBodyAt_unbornRw N.c P.cl n.g d ph hph3) .rfl) $$ Hbody with ⟨%hrwN, Hbody⟩
   ihave Hui : Perennial.EtcdGrove.Robust.dataUnbornIn n.g ph $$ [Hunb]
   · rcases hph3 with rfl | rfl | rfl <;>
       (simp only [Perennial.EtcdGrove.Robust.dataUnbornIn]; rw [hγbn]; iexact Hunb)
@@ -603,13 +686,13 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       $$ [Hk Hrow Hrest Hc1 Hc2 Hc3 Hbody Hui]
   · rcases hph3 with rfl | rfl | rfl
     · iapply compCrash_dataLeftF L L' h hext etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) V' N.c P.cl n.g d .first
-        rfl hgap hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
+        rfl hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
         $$ Hk Hrow Hcr Hos Hrest Hc1 Hc2 Hc3 HH Hbody Hui
     · iapply compCrash_dataLeftF L L' h hext etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) V' N.c P.cl n.g d .opened
-        rfl hgap hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
+        rfl hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
         $$ Hk Hrow Hcr Hos Hrest Hc1 Hc2 Hc3 HH Hbody Hui
     · iapply compCrash_dataLeftM L L' h hext etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) V' N.c P.cl n.g d .moved
-        ⟨(fun e => by cases e), (fun e => by cases e)⟩ hgap hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
+        ⟨(fun e => by cases e), (fun e => by cases e)⟩ hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
         $$ Hk Hrow Hcr Hos Hrest Hc1 Hc2 Hc3 HH Hbody Hui
   imod Hres with ⟨%W', %d', %born, %D2, %hWR, Hout, %hdc, Huo, Hidle, Hcar, Hddr, #Hsh', Hrest⟩
   cases born with
@@ -684,7 +767,25 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       iapply hplain $$ Hdf Hcar
     · iunfold Perennial.EtcdGrove.Robust.dataCarryAt at Hcar
       iapply hplain $$ Hdf Hcar
-  imod Hcb with ⟨%b', %hkb', Hdf, Hcar⟩
+  imod Hcb with ⟨%b0', %hkb0', Hdf, Hcar⟩
+  -- (gap 2) both halves at the carry's tie stage
+  -- D10's `.none` guard on the carry's `d'`: free at `kk ≠ .none`; at `k = .none` the payload's witness `KBnone`
+  ihave HG : iprop(⌜kk ≠ .none ∨ ∀ D, d'.db = some D → D ≠ ∅ → P.cl.C.preCreate D⌝ ∨ P.cl.KBnone) $$ [HKn]
+  · by_cases hkk0 : kk = .none
+    · rcases hkn : k with _ | md | md
+      · iright; iapply HKn; ipureintro; rfl
+      · -- (#92 item 4, gap 2 (b), OPEN: E's ruling on #84 7576504844 removed the `.unsaved` disjunct of the wand,
+        -- false once `Create` has named the WAL) an unsaved WAL lost by the crash (`k' = .none`: it was unnamed, so the
+        -- backend is `CreateMetaBucket`'s only, fork `94728676f` `bootstrap.go`:233/:319, Go test
+        -- `TestBootFreshMetaOnlyBackend`). True in Go; not derivable here: the guard reads the carry's `d'`, which a
+        -- premise on the pre-crash `d` (`hUns`) reaches only through `hdc` (D10 keeps it unconsumed; at
+        -- `.opened`/`.moved` `d'.db` is free). Needs the WAL's unnamed-ness in the statement (F12 point 5).
+        have hUnsCarry : ∀ D, d'.db = some D → D ≠ ∅ → P.cl.C.preCreate D := by
+          sorry
+        ileft; ipureintro; exact .inr hUnsCarry
+      · exact absurd hkn (hnp md)
+    · ileft; ipureintro; exact .inl hkk0
+  imod dataCarry_normTie L' N.c P.cl d' kk b0' hkb0' $$ HG Hdf Hcar with ⟨%b', ⟨%hkb', %hft'⟩, Hdf, Hcar⟩
   ihave Hdf := hdfg (Perennial.EtcdGrove.Robust.atCtxD L') (atCtx L') b' $$ Hdf
   have hph' : Perennial.EtcdGrove.Robust.phaseOk P.cl.C k' b' := himp b' hkb'
   -- the lifecycle halves at `k'`
@@ -714,7 +815,7 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
     iexists N, { h.toWalA with W := W' }, w', d', k', b'
     isplitr
     · ipureintro
-      exact ⟨hdd, hWA _ W' hwa hWR, hR', hgeo, absOf_fresh_of _ w' d' k' hk' hnp', hk', hnp', hph'⟩
+      exact ⟨hdd, hWA _ W' hwa hWR, hR', hgeo, hsl, hrwN, absOf_fresh_of _ w' d' k' hk' hnp', hk', hnp', hph', hft'⟩
     isplitl [Hrep]
     · ispecialize Hrep $$ %b'
       iexact Hrep
