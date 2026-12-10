@@ -30482,7 +30482,7 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     (`GooseLang/Ext/AbsDisk/Impl.lean:212-214`). If the bytes then differ, the result is the liveness-only error or
     `Fatal` already in `nonissues/` (mid-sector, type-byte).
   - `TestBootstrapDiscardWindowCrash` passes at `ffcd2bf` (go1.27.3) with the rename both lost and kept:
-    `notes/robust-tornwin/bootstrap_discard_window_test.go`.
+    `notes/keepguard-optD/cindex2/bootstrap_discard_window_test.go.txt`.
   - So this is a spec/proof gap, not an etcd bug.
 - **Change (before → after):**
   - `walRepCF C b a .none := walRepC a .none` → `walNoneT a`, which is `walRepC .none`'s body with a third disjunct: the
@@ -30516,7 +30516,7 @@ crash in `wal.Discard`'s window leaves (`walNoneU`). `I_comp_boot_fresh` builds 
 - the probed contents (`walProbeC`) and the checked pin (`walFreshPin`) admit a WAL that is not clean only at `.made`
   (`walWinTag`, area D's files).
 
-**Evidence.** `notes/robust-tornwin/bootstrap_discard_window_test.go` (`TestBootstrapDiscardWindowCrash`, both subtests
+**Evidence.** `notes/keepguard-optD/cindex2/bootstrap_discard_window_test.go.txt` (`TestBootstrapDiscardWindowCrash`, both subtests
 pass at fork `ffcd2bf`).
 - With the rename lost: `Exist` is true, `Unsaved` is `(true, nil)`, `Discard` runs again, and the member boots fresh.
 - With the rename kept: `Exist` is false and `Create` boots fresh.
