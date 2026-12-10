@@ -544,18 +544,41 @@ start): the open's frame `Qo` gives a lower bound `n` of the log, and, once `n` 
 `bootstrapBackend` calls `syncBackendDir` when the open created the file (`!beExist`, the fork's ffcd2bf,
 `bootstrap.go:332-340`), whose `osCommitLb n` the law turns into `Qs`; a caller holding the claim on the file's name
 takes `n` at the claim's `next` and gets the name durable (`backend.nameAtFQJ_syncLaw`). `emp` in plain mode (the
-plain open's `bPath` holds the claim; nothing is exported). -/
+plain open's `bPath` holds the claim; nothing is exported), and without the file extension (no crash-mode open). -/
 def bootSyncLaw (mf : backend.BModeF HasLC.hasLC GF) (Qo Qs : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) :
     IProp GF :=
-  match mf with
-  | .plain => iprop(emp)
-  | .crash .. => backend.onFs iprop(∀ x, Qo x ={⊤}=∗ ∃ n : Nat, Fs.osLogLb n ∗ (Fs.osCommitLb n -∗ Qs x))
+  match mf, theFs GF with
+  | .crash .., some c =>
+    letI := c.S; letI := c.ok; letI := c.has
+    iprop(∀ x, Qo x ={⊤}=∗ ∃ n : Nat, Fs.osLogLb n ∗ (Fs.osCommitLb n -∗ Qs x))
+  | _, _ => iprop(emp)
 
 /-- (#92 item 8) **The frame `bootstrapBackend`'s first start leaves on the open's output**: the open's `Qo` when the
 file existed (no sync), the synced `Qs` when the open created it. -/
 def bootQoS (beExist : Bool) (Qo Qs : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) :
     Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF :=
   fun x => if beExist then Qo x else Qs x
+
+/-- (#92 item 8) Without a synced frame of its own, the open's frame stays. -/
+theorem bootQoS_self (beExist : Bool) (Q : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) :
+    bootQoS beExist Q Q = Q := by
+  funext x; unfold bootQoS; split <;> rfl
+
+/-- (#92 item 8) **The trivial sync law** (`Qs := Qo`, the bound at `0`): for a caller that exports nothing. -/
+theorem bootSyncLaw_self (mf : backend.BModeF HasLC.hasLC GF) (Q : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) :
+    ⊢ bootSyncLaw mf Q Q := by
+  unfold bootSyncLaw
+  split
+  · rename_i c _
+    letI := c.S; letI := c.ok; letI := c.has
+    iintro %x HQ
+    imod Fs.osLogLb_0 (L := hG.goose_localGS) with #Hlb
+    imodintro
+    iexists 0
+    iframe Hlb
+    iintro -
+    iexact HQ
+  · iempintro
 
 end defs
 

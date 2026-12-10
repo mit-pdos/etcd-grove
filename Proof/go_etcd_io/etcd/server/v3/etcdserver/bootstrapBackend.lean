@@ -270,7 +270,7 @@ theorem wp_syncBackendDir_outL (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)
       iexfalso; iexact Hf
     obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := nex.ok
     have hne : Fs.FsNoErrOn (· = config.snapDirOf cfg.DataDir') := ⟨Sio, hino, hs1, hs2, fun p _ => hpS p⟩
-    isimp only [bootSyncLaw, onFs_some hfs] at Hlaw
+    isimp only [bootSyncLaw, hfs] at Hlaw
     isimp only [storage.openOutM, onFs_some hfs, backend.nameDirF] at Hout
     icases Hout with ⟨Hck, ⟨%oc, Hqo⟩, %j, %b, %R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hcp⟩
     imod Hlaw $$ Hqo with ⟨%n, #Hlb, Hw⟩
