@@ -30217,6 +30217,34 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `dataRestartModes_of`, `dataRevTake`, `bootRestartS.recover_holds`, `bootRestartS_holds`, none used by a `Link`/`Results`).
 - **Decision:** the coordinator, via the H7 lead, 2026-12-09: land with the one commented `hTie` provided no
   sorry-free root regresses (checked before writing it; `tcb-report --roots` after the round).
+### 2026-12-09 #92 H7-D10e: T, the recovery's index read tied to the closed backend's data (`RecoverSnapshotBackend.spec`'s `Tie`, `bkRecParts`' `c`, `DataCl.idxMeta`)
+- **Spec:** `rsbRecPreM`, `storage.RecoverSnapshotBackend.spec` (`Spec/.../storage/RecoverSnapshotBackend.lean`);
+  `bkRecParts` and `bootstrapBackend.specRestartAtM`'s two recovery laws (`Spec/.../etcdserver/bootstrapBackendRestartAt.lean`);
+  `recSnapPreM` (`Spec/.../etcdserver/recoverSnapshot.lean`, instance only); law texts that name `bkRecParts`: CORE's
+  `BootRestartG.lean` (3), `CrashContractK.srvRecLaw`, ours `bootRevTake`, `dataRecLaw`/`dataRestartModes`; `DataCl`
+  (+`idxMeta`) (`robust/DataRep.lean`).
+- **Defect:** D10 R1 leaves `dataRen_step`'s `hTie : idx Dn' ≤ idx Ds` open (entry "D10 R1" above). Half of what it needs
+  is the code's comparison at the data the old backend closed with: `RecoverSnapshotBackend` reads the index from the
+  open backend (`storage/backend.go:116`), compares it with the snapshot's (`:118`) and closes the backend (`:123`), and no
+  index is written in between. The spec states the comparison only at the protocol ghost `c` (`pureMeta γA.m0`,
+  `recoverSnapshot.lean:521-522`), tied to no data the rename's update sees.
+- **Change (T):**
+  - `RecoverSnapshotBackend.spec` takes a caller-chosen `Tie : Data → Prop` with a persistent law from the stopped
+    view, `Rt ∗ □ (∀ D0, bStopView γo P0 W0 Pk0 D0 ∗ Rt ={⊤}=∗ bStopView … D0 ∗ Rt ∗ ⌜Tie D0⌝)`, and `Rt` in both posts.
+  - `rsbRecPreM`'s rename update takes `∀ D0, recClosedM γo t -∗ ⌜Tie D0⌝ -∗ renStep …` (B1 will make the witness
+    `recClosedAtM γo t D0`). The plain instance is `Tie := True`, `Rt := True`.
+  - `bkRecParts` gains the read index `c`: its update takes `∀ D0, recClosedM γo t -∗ ⌜∃ m, metaIs D0 m ∧ m.1 = c⌝ -∗
+    renStep …`; `specRestartAtM` passes `m0.1`.
+  - At bootstrap (`recoverSnapshot`) `Tie D0 := ∃ m, metaIs D0 m ∧ m.1 = π0.m0.1` and `Rt := applyThread γA s`, proved
+    from `batchLockInv`, `metaTMR`, `hkOwn` agreement, `metaIs_of_hkData`, `consInvAt`/`consFrozen` and `bootWinSt_ciEff`.
+  - `DataCl.idxMeta : metaIs D m → idx D = uint.nat m.1`, the client's index reader against the meta keys.
+  `hTie` stays open: it needs B1 (the taken payload at the closed data).
+- **Evidence:** etcd fork `storage/backend.go:113-124`; the hook saves `ci` (`storage/hooks.go:46`), which in the boot window
+  is the opened index (`bootWinSt`, `InvApply.lean:916`); `recovery-spec-sketch.md` §1-2 (H7 logs, d10).
+- **TCB:** no axiom statement reaches `bkRecParts`/`rsbRecPreM` (scan of all definitions and axioms, 2026-12-09); none of
+  the 23 definitions that do is in the theorem-loc TCB of `etcdBootCOff_holds`, `clusterStartDCC` or `member_crash_boot_R`.
+- **Decision:** the coordinator, via the H7 lead, 2026-12-09: T approved (B1 later, measured separately); the CORE and
+  `CrashContractK` text moves: pending.
 ### 2026-12-09 #92 H7-restcrash: `newServerF.law`, `NewServer`'s first-start arm at the component custody
 - **Spec:** `I_comp_laws` / `I_comp_newServer` / `I_comp_newServer_fresh` (CompLaws.lean); new law `newServerF.law`
   (RestartComp.lean, beside `newServerR.law`).
