@@ -649,13 +649,13 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
         by_cases hk0 : m0.1 = W64 0
         · have e := h2 hk0
           subst e
-          exact le_refl _
+          exact Int.le_refl _
         · exact h1 hk0
       have ht : ∃ m : MetaCI, metaIs D0 m ∧ uint.Z m.1 < uint.Z j := ⟨mm, hmD0, by rw [hm]; word⟩
       imod Hclose $$ [Hcur' Hrest HL Hci' Hst' Hmt' Hwr' Hfl Htk] with -
       · inext
         iapply consInv_close (Rw := TRow.triv) γA l (⟨m0.1, m0.1, W64 0, false⟩ : ApplyState)
-          (⟨m0.1, m0.1, W64 0, false⟩ : ApplyState) mi w (le_refl _) _ _ ⟨rfl, rfl⟩ Lk
+          (⟨m0.1, m0.1, W64 0, false⟩ : ApplyState) mi w (Int.le_refl _) _ _ ⟨rfl, rfl⟩ Lk
         iframe Hcur' Hrest Hir HL
         ileft
         iunfold consInvAt
@@ -1286,7 +1286,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
             icases Hsup2 with ⟨%hk, #Hls⟩
             isplitr
             · ipureintro; exact hk
-            iexact Hls
+            first | iexact Hls | (iExactEq Hls; simp)
           isplitr
           · iintro Hsl
             iapply (applyMeta_of_at γA2 γB2 (bootP (storage.openLimit cfg)) b2 _ rfl rfl)
