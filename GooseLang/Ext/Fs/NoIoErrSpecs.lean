@@ -77,7 +77,7 @@ theorem fsync_noErr {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i, Sio.
   simp only [IsFsStep] at hst
   obtain ⟨fd', d, f, hv, hfd, hfl, -⟩ := hst
   have hz := noIoErr_step (Sio := Sio) hs (by simp only [IoCovers]; exact ⟨fd', d, hv, hfd, hS _ _⟩)
-    ⟨Val (#(0 : w64)), (st.setFile d.ino (f.synced (InflightAt st d.ino ·))).commitCreated d.ino,
+    ⟨Val (#(0 : w64)), st.setFile d.ino (f.synced (InflightAt st d.ino ·)),
       by simp only [IsFsStep]; exact ⟨fd', d, f, hv, hfd, hfl, .inl ⟨by trivial, by trivial⟩⟩,
       (rfl : Val (#(0 : w64)) = Val (#(0 : w64)))⟩
   exact ⟨_, (hz : e' = Val (#(0 : w64))), rfl⟩

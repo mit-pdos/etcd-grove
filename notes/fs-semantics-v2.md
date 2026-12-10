@@ -121,7 +121,9 @@ crash model at the granularity of 512-byte sectors, which is what etcd's WAL nee
   global order. A directory `fsync` commits through the last operation that changed its entries
   (`dirCommitLen`); a file `fsync` commits no name (as before; weaker than ext4). *Superseded
   2026-12-04*: a file `fsync` commits the file's own creation (`OsState.commitCreated`), measured on C
-  (`notes/axiom-review/fs-newname/results.md`, `examples/osfs/semantics/meta_file_fsync.go`).
+  (`notes/axiom-review/fs-newname/results.md`, `examples/osfs/semantics/meta_file_fsync.go`). *Withdrawn
+  2026-12-09* (PI: no promise fsync(2) disclaims): a file `fsync` commits no name again, not even its own
+  creation (`meta_file_fsync.go` rewritten; ledger 2026-12-09); a client syncs the directory.
 - **V5, file contents by 512-byte sectors.** *Superseded 2026-11-11* by "Byte-level crash
   candidates" above (a crash leaving each sector one whole version is false on C). A file is a map from sector numbers to sectors. A
   sector holds every version it had since the last successful sync (the last one is the page
