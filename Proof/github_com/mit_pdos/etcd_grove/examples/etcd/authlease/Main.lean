@@ -123,7 +123,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   · iPkgInit
   -- the ghost state of the cluster and its members with auth on, in the revocable lease mode and
   -- raft's no-snapshot mode (`allocNOnM`); (#90 pg26, S7a) with the clock tie's mirror at a fresh clock name
-  imod (leasetiming.clockTieXc_alloc (GF := GF) .revocable ⊤) with ⟨%clk, #Htie⟩
+  imod (leasetiming.clockTieXc_allocH (GF := GF) .revocable ⊤) with ⟨%clk, #Htie⟩
   imod (allocNOnM hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore
       (etcd_putgetN.dirN (members k) ids) (startOf (members k)) Hdok.1
       (fun i h hm => by rw [startOf_peers]; exact etcd_putgetN.dirN_host _ ids i h hm)

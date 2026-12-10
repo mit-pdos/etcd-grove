@@ -252,6 +252,59 @@ theorem stampOkK_rec (γk : KVNames) (E : CoPset) (hE : ↑promoN ⊆ E) (k c : 
   have hcS : c ∉ S := fun hc => absurd (hS c hc) (Int.not_le.2 hkc)
   exact hinv _ hmem c (τp, γl) HRc hcS
 
+/-- (#90 pg27, S7b; design `notes/lease-promise-ghost-s78.md` §1.1 (b)) **A registration**: a reached real time `τ`
+registered with the claims recorded so far (`S`, the records' domain); each listed claim committed (the prefix of
+its record). No clock read: the reached time is `realTimeLbK γk τ`. -/
+theorem register_mint (γk : KVNames) (E : CoPset) (hE : ↑promoN ⊆ E) (τ : Rat) :
+    ⊢ inv promoN (promoInvK (GF := GF) γk) -∗ realTimeLbK γk τ -∗
+      |={E}=> ∃ (i : Nat) (S : List w64), monoListIdxOwn γk.lt.rg i ((τ, S) : Rat × List w64) ∗
+        □ (∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = c⌝) := by
+  iintro #Hinv #Hτ
+  iinv Hinv with Hi Hclose
+  all_goals (try exact hE)
+  iunfold promoInvK at Hi
+  icases Hi with ⟨%R, %G, >HR, >HG, Hm, Hg, >%hinv⟩
+  haveI : Timeless (PROP := IProp GF) ([∗map] c ↦ r ∈ R, iprop(realTimeLbK γk r.1 ∗
+      uint.nat c ↪[γk.lt.eo]□ (some r.2 : Option GName) ∗
+      ∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = c⌝)) :=
+    BigSepM.bigSepM_timeless (fun _ => by unfold realTimeLbK realTimeLbG; infer_instance)
+  haveI : Timeless (PROP := IProp GF) ([∗list] g ∈ G, realTimeLbK γk g.1) :=
+    BigSepL.bigSepL_timeless (fun _ => by unfold realTimeLbK realTimeLbG; infer_instance)
+  imod Hm with #Hm
+  imod Hg with Hg
+  imod (monoListAuthOwn_update_app (GF := GF) (γ := γk.lt.rg) [((τ, R.toList.map Prod.fst) : Rat × List w64)])
+    $$ HG with ⟨HG, #Hlb⟩
+  ihave #Hidx := monoListIdxOwn_get (GF := GF) (γ := γk.lt.rg) G.length
+    ((τ, R.toList.map Prod.fst) : Rat × List w64) (by simp) $$ Hlb
+  imod Hclose $$ [HR HG Hg] with -
+  · inext
+    iunfold promoInvK
+    iexists R, (G ++ [((τ, R.toList.map Prod.fst) : Rat × List w64)])
+    iframe HR HG Hm
+    isplitl [Hg]
+    · iapply (BigSepL.bigSepL_snoc).2
+      iframe Hg Hτ
+    ipureintro
+    intro g hg c r hr hc
+    rcases List.mem_append.1 hg with hg | hg
+    · exact hinv g hg c r hr hc
+    · rw [List.mem_singleton] at hg
+      subst hg
+      exact absurd (List.mem_map.2 ⟨(c, r), (GMap.mem_toList R c r).2 hr, rfl⟩) hc
+  imodintro
+  iexists G.length, (R.toList.map Prod.fst)
+  iframe Hidx
+  imodintro
+  iintro %c %hc
+  obtain ⟨⟨c', r⟩, hcr, rfl⟩ := List.mem_map.1 hc
+  have hr : R !! c' = some r := (GMap.mem_toList R c' r).1 hcr
+  ihave Hc := BigSepM.bigSepM_lookup hr $$ Hm
+  icases Hc with ⟨-, -, ⟨%P, #HP, %hP⟩⟩
+  iexists P
+  iframe HP
+  ipureintro
+  exact hP
+
 /-! ### The promises' invariant (§1.3) -/
 
 theorem pevOkK_promise (γk : KVNames) (id c : w64) (X : Rat) :

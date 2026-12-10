@@ -34958,4 +34958,4 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   (`leasetiming.clockTieXcE_nonRev`); the two callers (`partition`, `.none`; `leasecatchup`, `.mono`) give it so.
   The alternative, the premise `lm ≠ .revocable`, would drop the revocable mode the spec now covers.
 - **Status:** made, built (pg26, in the cone of `LeaseTimeInv.lean`), on `lease-promise-ghost-s7a-wip/2026-12-10`.
-- **Decision:** open (pg26, for the coordinator).
+- **Decision:** approved (option (i), the guarded existential mirror), coordinator-E, #84 7598177133 (2026-12-10).

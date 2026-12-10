@@ -3117,3 +3117,26 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
 - **Left:** those two errors; then the cone again, commit, fast-forward `lease-promise-ghost/2026-12-10`, delete the WIP
   branch (local and remote). S7b not started.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
+
+## pg27 (2026-12-10, promise ghost session 27: S7a green and fast-forwarded; S7b's `register_mint`)
+
+- **Fixed** pg26's two errors (`authlease/Main.lean:126`, `leaseexpiry/Main.lean:130`): the cause was the update's
+  instance. `clockTieXc_alloc`'s fupd is at `GooseGlobalGS.gooseInvGS` (a local instance of `ClockMirror`'s sections);
+  a WP over `hG : HeapGS` eliminates fupds at its `IrisGS` (`goose_irisGS`'s `invGS`, which needs `GoGlobalContext`),
+  and `imod` does not see through. New `leasetiming.clockTieXc_allocH lm E` (`ClockMirror.lean`, section `elimH`:
+  `[hG : HeapGS …] [GoGlobalContext]`, the clock instances), the same update stated at the `HeapGS` context's
+  invariants (proved by `imod` of `clockTieXc_alloc` in a fupd goal, as `NewServerAllocOn` imods `leaseTimeInvK_alloc`);
+  both `Main`s call it. Built (`tmp/pg27-b2.log`).
+- **S7b, first piece** (`LeaseTimeGhost.lean`, defs tier, no statement elsewhere changed): `register_mint γk E hE τ :
+  ⊢ inv promoN (promoInvK γk) -∗ realTimeLbK γk τ -∗ |={E}=> ∃ i S, monoListIdxOwn γk.lt.rg i (τ, S) ∗ □ (∀ c, ⌜c ∈ S⌝
+  -∗ ∃ P, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = c⌝)` (design §1.1 (b); `S` the records' domain
+  `R.toList.map Prod.fst`, so the new registration's last clause holds vacuously). The invariant's two big
+  separating conjunctions are made `Timeless` locally (`bigSepM_timeless`/`bigSepL_timeless`) to strip their laters.
+- **Built** (VM, `tmp/pg26-leaves.txt`, 100 targets, with the temporary `sorry` at `lessor__Promote.lean:895`, OFF in
+  the tree; `tmp/pg27-b5.log`): green.
+- Ledger pg26 (`cluster3.StartCluster`'s pre, option (i)) marked approved, coordinator-E #84 7598177133.
+- **Left (S7b, design §1.1 (d), §1.2):** `confPtrOk γk`/`srvLeaseConfInv γk` (45 occurrences to thread),
+  `leaseFreshRead.spec`'s registration (time.Now's `atomicSpec` with `register_mint` in the update; the read must pass
+  a committed index covering the listed claims' prefixes to give `appliedPrefixLb`, where today it reads at `0` with
+  `Q := True`: name and form to fix from `isReadNotify`'s spec), `confirmLeaseClaim` storing `stampOkK`. Then S7c.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.

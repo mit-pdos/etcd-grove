@@ -246,6 +246,22 @@ theorem clockTieXc_alloc (lm : lease.Mode) (E : CoPset) :
 
 end elim
 
+section elimH
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- (#90 pg27, S7a) **`clockTieXc_alloc` at a `HeapGS`**: its update at the invariants a weakest precondition over
+`hG` eliminates (`clockTieXc_alloc`'s, at `GooseGlobalGS.gooseInvGS`, is not one `imod` sees inside such a WP). -/
+theorem clockTieXc_allocH (lm : lease.Mode) (E : CoPset) :
+    ⊢ |={E}=> ∃ c : GName, (⌜lm = .revocable⌝ -∗ clockTieXc (Gg := hG.goose_globalGS) c) := by
+  istart
+  imod (clockTieXc_alloc (Gg := hG.goose_globalGS) lm E) with H
+  imodintro
+  iexact H
+
+end elimH
+
 end leasetiming
 end EtcdGrove
 end Perennial

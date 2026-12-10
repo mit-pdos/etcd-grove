@@ -127,7 +127,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   -- the ghost state `NewServer` takes (`alloc1`), at KV names whose lessor is revocable
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
   -- (#90 pg26, S7a) the revocable mode: the clock tie's mirror at a fresh clock name, under the clock's instances
-  imod (leasetiming.clockTieXc_alloc (GF := GF) .revocable ⊤) with ⟨%clk, #Htie⟩
+  imod (leasetiming.clockTieXc_allocH (GF := GF) .revocable ⊤) with ⟨%clk, #Htie⟩
   imod (etcdstart.alloc1W hne id ctxs boot Hbf (leaseexpiryDir id)
       (dirOne_member id _) (by omega) (by omega) 0 .revocable .revocable
       (lease.runCfg_revocable (srvRevokeLevels_of_srvLevels Hlev) hrev) clk) $$ Htie Hmarsh
