@@ -388,6 +388,45 @@ theorem ciLoadSup_get (cl : Cluster) (γ : ApplyNames) (st : ApplyState) (rt : w
     · iright; iframe Hb; ipureintro; exact h0
     ileft; iframe Hc; ipureintro; exact h0
 
+/-- (keepfix (c) step 2, apply chain, 2026-12-10) **The opened index is at most the consistent index's
+effective value** (`consInvAt`'s `γ.m0.1 ≤ mi`, and `mi ≤ k` for a non-zero `k`): what bounds the boot case's
+cover a batch's `SetRaftTerm` takes (`wp_ci_setRaftTerm`) by the batch's log. -/
+theorem applyThread_m0_le {Rw : TRow GF} (γ : ApplyNames) (st : ApplyState) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ applyThread γ st ={⊤}=∗
+      applyThread γ st ∗ ⌜uint.Z γ.m0.1 ≤ uint.Z (ciEff γ st.k)⌝ := by
+  iintro #Hinv Hst
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThread at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  have hlow : uint.Z γ.m0.1 ≤ uint.Z (ciEff γ st.k) := by
+    unfold ciEff
+    by_cases hk : st.k = W64 0
+    · rw [if_pos hk]; exact Int.le_refl _
+    · rw [if_neg hk]; have := Hmk hk; omega
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hrel Hfzt] with -
+  · inext
+    iapply consInv_close (Lk := Lk) γ l st st mi w (Int.le_refl _) st.eff st.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir HL
+    ileft
+    iunfold consInvAt
+    iframe Hfzt
+    iframe
+    ipureintro
+    exact ⟨Hmk, Hk0, Hw0⟩
+  imodintro
+  isplitl [Hst Hcu]
+  · iunfold applyThread; iframe Hcu; iexact Hst
+  ipureintro; exact hlow
+
 -- The server's wait: `waitInv` (`InvRequest.lean`, the registry's contract, in `srvFieldsAt`);
 -- the apply thread's reader of it, `waitOk` (`apply/Wait.lean`, in `srvApplyKV`).
 
