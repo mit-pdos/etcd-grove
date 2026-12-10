@@ -15,6 +15,7 @@ module
 public import Spec.go_etcd_io.raft.v3.Api
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvRaftLog
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApply
+import Proof.go_etcd_io.raft.v3.BootFixFacts
 
 @[expose] public section
 
@@ -414,6 +415,30 @@ theorem srvCIPair_rtCert_bridge (cl : Cluster) (ci t rt : w64) :
   ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2, Hle⟩
 
 end certs
+
+section raftCtx
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- (4(b) run 16, P15-1, coordinator-E #84 7604227597/7604276452) **A committed pair's term is at most a raft
+term certified for its index**: the committed entry at `k` has term `t`, and raft committed through `c ≥ k` at
+`rt ≠ 0` (`srvRtCert`), so `t ≤ rt` (raft's `committedAtTerm_entry_termLe`). -/
+theorem srvCIPair_rtCert_termLe (cl : Cluster) (k t rt : w64) (E : CoPset) (hE : ↑srvClusterN ⊆ E)
+    (hrt : rt ≠ W64 0) :
+    isCluster (GF := GF) cl srvClusterN ∗ srvCIPair cl k t ∗ srvRtCert cl k rt ⊢ |={E}=>
+      ⌜uint.Z t ≤ uint.Z rt⌝ := by
+  letI : StorageModel GF := srvAnyStor
+  unfold srvCIPair srvRtCert
+  iintro ⟨#Hcl, ⟨%l, %e, #Hl, %Hp⟩, ⟨%c, #Hc, %Hkc⟩⟩
+  obtain ⟨Hk0, Hle, Het⟩ := Hp
+  imod committedAtTerm_entry_termLe (GF := GF) cl srvClusterN E hE l (uint.nat k) e rt c Hk0 Hle
+    (by word) hrt $$ [Hcl Hl Hc] with %Hterm
+  · iframe Hcl Hl Hc
+  imodintro; ipureintro; rw [← Het]; exact Hterm
+
+end raftCtx
 
 section law
 variable [GooseExts] [GooseSemantics] [GooseInterp]

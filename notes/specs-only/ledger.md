@@ -31644,3 +31644,21 @@ pass at fork `ffcd2bf`).
 - **Decision:** approved, coordinator-E #84 7600000203 (R6-3, with the A2 shape; `s0_gate` re-run once
   `walGrowStable` is in the law set). It is not: `s0_gate`'s laws (`compSWAlloc`, `compSrvCrash`, `compSrvBorn`,
   `memBootFK`) name no `bootRestartS` (its only use is `kept_holds`), so `s0_gate` is unchanged and needs no re-run.
+
+### 2026-12-10 — a committed entry's term is at most a certified raft term (4(b) R15-1, P15-1)
+
+- **Spec:** two new lemmas, no axiom, no change to an existing statement. **Raft API addition:** a public corollary
+  `committedAtTerm_entry_termLe` in `Proof/go_etcd_io/raft/v3/BootFixFacts.lean` (listed importable in
+  `etc/api/raft.txt`): `↑N ⊆ Em → 0 < ci → l[ci-1]? = some e → ci ≤ uint.nat c → rt ≠ W64 0 → isCluster γ N ∗
+  isCommittedLogLb γ l ∗ committedAtTerm γ N rt c ⊢ |={Em}=> ⌜uint.Z e.term ≤ uint.Z rt⌝`, proved from the private
+  `bootCommit_facts` (its pure conjunct; `bootCommit_facts` stays private; nothing under `Protocol/` and no raft
+  invariant changes). Server side, `Proof/go_etcd_io/etcd/server/v3/etcdserver/CIPair.lean`: `srvCIPair_rtCert_termLe`,
+  `rt ≠ 0 → ↑srvClusterN ⊆ E → isCluster cl srvClusterN ∗ srvCIPair cl k t ∗ srvRtCert cl k rt ⊢ |={E}=>
+  ⌜uint.Z t ≤ uint.Z rt⌝`. Recorded before the edit.
+- **Defect:** `bootRestartG.walMid`'s post at the ahead instance (A4) needs `□ srvRtCert cl i σ'.hs.Term'` with
+  `σ'.hs.Term'` possibly the catch-up entry's term `t = metaTermOf D`; nothing related `t` to the certified raft term
+  `rt`, so `T = t > max(rt, σ.hs.Term')` had no certificate.
+- **Evidence:** `/shared/tmp/ps2/s0/4b-round15.md` R15-1 (true in raft: a leader of term `≤ rt` committed through
+  `c ≥ k`, and `commitIn_termLe` bounds the committed entries' terms by it).
+- **Change:** the two lemmas above (no generated interface to regenerate: `interface/` is gone from `lean`, #8).
+- **Decision:** approved, coordinator-E #84 7604227597 and 7604276452 (P15-1, exact text).
