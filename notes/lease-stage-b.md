@@ -2614,3 +2614,39 @@ Left (in order, `notes/lease-promise-ghost-s6.md` §5):
     passes the rights.
 - Left after the ruling: the carrier and the allocations (the rest of 6c); then 5a, 5b, 5c+6d, 5d, 5e.
 - Temporary, uncommitted: the `sorry` at `lessor__Promote.lean:887` (`tmp/pg8/sorry.sh`). It is left OFF in the tree.
+
+## pg10 (2026-12-10, promise ghost session 10, branch `lease-promise-ghost/2026-12-10`: S6-b option (3) checked, not available)
+
+- **The re-ruling** (coordinator-E #90 7589764435): try (3) first. Key the spender right by a resource that every
+  `NewServer` form already takes exclusively per member, and mint the row in `NewServer`'s proof. Fall back to (1).
+- **What (3) needs.** A resource `T(mid)` that is:
+  - (P) present in every form's pre;
+  - (X) exclusive per member id **across instances**: a second `NewServer` for `mid` cannot get another;
+  - (D) spare: the registration can deposit `T(mid)`, or a witness `W` with `T ∗ W ⊢ False`, into `eoInvK`, because
+    the registration's freshness (`mid ∉ dom S`) comes only from such a deposit.
+- **The check** (details and file:line in the session's `tmp/pg10-s6b.md`):
+  - **`idShare ρ.ids`** has (P) in all five forms (`specCase` through `srvReqIds`'s `idMember`), and its prefix is
+    tied to the id (`ρ.ids.pfx = idPfxOf (W16 (uint.Z id))`). But it fails (X):
+    - it is the **incarnation key**'s entry `(pfx, inc) ↪[cnt] ([], none)` (`idutil/Defs.lean:704`);
+    - `idIncarnation_alloc` (`:1069`) mints a fresh one for any prefix from the **persistent** `idClusterInv`
+      (`memberRestartFacts_alloc` builds a whole boot from persistent facts; the crash paths use it);
+    - no form pins `ρ.ids.inc = 0`.
+    - Keyed by `(pfx, inc)`, the registry gives one spender per incarnation, not per member. Keyed by `(pfx, 0)`, it
+      leaves the `inc ≠ 0` instances without a row.
+    - It fails (D) too: `NewGenerator` takes it whole into `inv idN`, and two `idGen`s of one key cannot be opened
+      together.
+  - **`nodeVacant γ.cl id`**: exclusive only at a time. `node.Stop` gives it back (`node__Stop.lean:29`), and
+    `StartNode` takes it.
+  - **`raftState γ.cl id RaftState.init`**: once per id (`cluster_alloc`/`joinAuth_join`), but the raft loop keeps
+    it (`readyEnter`), so it is not spare.
+  - **The snapshot directory's `ghostMapAuth γd 1 ∅`** (`γ.snapLoc id = some γd`): exclusive at a time; the
+    snapshotter takes it.
+  - The other pieces (`Hcok`, `Hrev`, `Hrd`, `Hlw`, `Hkvs`, `Hlslot`, `Hγa`) are over names the caller chooses fresh,
+    so they are not per id.
+- **Answer: no form has it**:
+  - `specGAtA`, `specGAt`, `specG`, `NewServer_dist`: none;
+  - `specCase`: none, through `srvReqIds` and `srvMemberDir`.
+  - Option (1) (a pre conjunct carrying `spRight`, with d4's "Landing 1" and a ledger entry) is the way, after d4's
+    OK on the files.
+- `dee31dbff1` (`srvReqIds` carries the right) is kept: it stays `specCase`'s carrier under (1).
+- Nothing built or changed in Lean this session. The `sorry` at `lessor__Promote.lean:887` is OFF.
