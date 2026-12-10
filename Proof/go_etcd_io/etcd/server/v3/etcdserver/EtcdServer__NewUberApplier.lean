@@ -61,10 +61,12 @@ theorem srv_lpOk
     icases Hlf' with ⟨%l, %id, %lon, #Hci, -⟩
     ihave Hch := (apply.claimHalf_split _ _).1 $$ Hch
     icases Hch with ⟨Hch, Hck, Hok, Hle⟩
-    iapply (hLCC s E.γcl claim (some cl')) $$ [Hch] [HΦ' Htie Hbr Htt Hkey Hck Hok Hle]
-    · iframe Hpkg Hci; iunfold claimHalfOpt; iexact Hch
+    iapply (hLCC s E.γcl claim (some cl') E γr [] rfl) $$ [Hch] [HΦ' Htie Hbr Htt Hkey Hck Hok Hle]
+    · iframe Hpkg Hci Hainv; isplitl [Hch]
+      · iunfold claimHalfOpt; iexact Hch
+      · iapply (BigSepL.bigSepL_nil_intro (PROP := IProp GF) (P := iprop(True))); ipureintro; trivial
     inext
-    iintro %b ⟨%Hb, Hch⟩
+    iintro %b ⟨%Hb, -, Hch⟩
     iapply HΦ'
     isplitr
     · ipureintro; exact Hb

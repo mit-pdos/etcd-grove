@@ -3336,3 +3336,26 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   are disjoint; `claimFloor_mono` to the authority's `a`, `claimFloor_applieds`), `confirmLeaseClaim`'s
   `stampOkK`, `leaseFreshRead`'s registration (`appliedPrefixLb_of_reads`).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry` in the tree.
+
+## pg36 (2026-12-11, promise ghost session 36: S7b's install `loadLeaseClaim`, green; `LeaseClaimCurrent`'s T3′ text)
+
+- **Ruling applied** (coordinator-E, #84 7600953369, option (B); ledger "2026-12-11 pg35 (S7b)" decided): ONE
+  `EtcdServer.loadLeaseClaim.spec`, its first binder `inst : Option (apply.AEnv GF)`. `none` (the starts `NewServer`,
+  `NewServerR`): the former pre and post (`½` of `γcl`). `some E` (the snapshot install, `SnapApplyWalk.lean`):
+  `⌜γcl = E.γcl ∧ c ≤ srvClaimM γr A₀⌝ ∗ ¼ γcl c ∗ srvAppliedInvM s E γr`, post the `¼` at `srvClaimM γr A₀`; proved by
+  `srvClaimLatest_wp_storeF`. The walk passes the install case (its `hcw` moved before the call, the applied invariant
+  from `isServerM`'s `srvAtomicsM`); `applySnapshot_walk`'s premise and post and `SnapApplyPost`'s premise at `¼`.
+  Built (VM, the 107 leaves of `tmp/pg35-leaves.sh`, with the temporary `sorry` at `lessor__Promote.lean:895`, off in
+  the tree; `tmp/pg36-c1.log`): green. Commit `e20bd437e1`; `lease-promise-ghost/2026-12-10` fast-forwarded to it,
+  the WIP branch deleted (local and remote).
+- **Step 5, first part:** `LeaseClaimCurrent.spec` at T3′ (ledger "2026-12-11 pg36 (S7b)"): binders `E γr Ps`,
+  premise `γcl = E.γcl`, pre `srvAppliedInvM s E γr ∗ [∗list] P ∈ Ps, appliedPrefixLb γr P`, post `⌜b = true → claim ≠
+  0 → ∀ P ∈ Ps, kvClaim P ≤ claim⌝`, uniform in `h` (E to look). Proof by the new `srvClaimLatest_wp_loadF`
+  (`LeasePrimaryOps.lean`, now importing `AppliedPrefix`): both invariants opened at the `Load`, `dghostVar_agree` of
+  the floor's `¼` with the claim invariant's `½`, `claimFloor_mono`, `claimFloor_applieds`. Callers: `srv_lpOk`
+  (`h = some`, `Ps = []`, the context's `γr`), `confirmLeaseClaim` (`h = none`, `Ps = []`, the applied invariant from
+  `isServerReadM`). Built (VM, 36 leaves of `etc/importers.py --git HEAD --leaves`, `tmp/pg36-full.sh`,
+  `tmp/pg36-c4.log`): green.
+- **Left (pg37):** `confirmLeaseClaim` storing `stampOkK` (its `LeaseClaimCurrent` call with the registration's
+  prefixes `Ps`, from `leaseFreshRead`'s post); `leaseFreshRead`'s registration via `appliedPrefixLb_of_reads`.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry` in the tree.

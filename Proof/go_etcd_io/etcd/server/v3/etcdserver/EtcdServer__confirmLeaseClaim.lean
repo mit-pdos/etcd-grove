@@ -42,6 +42,12 @@ theorem EtcdServer.confirmLeaseClaim.wp_proof
   intro s E γr et tm claim au
   wp_start as ⟨#Hr, #Het, #Htm, Hrrd⟩
   ihave ⟨#Hci, #Hcf⟩ := isServerReadM_leasePrimary _ _ _ _ $$ Hr
+  -- (#90 S7b, pg36, T3′) the applied index's invariant (`LeaseClaimCurrent`'s floor)
+  ihave #HrA := Hr
+  iunfold isServerReadM at HrA
+  icases HrA with ⟨%vA, #HvA⟩
+  iunfold srvReadFieldsAtM at HvA
+  icases HvA with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hainv, -⟩
   wp_auto
   wp_apply hFR s E γr et tm _ $$ [Hrrd] as %c %err ⟨Hrrd, -⟩
   · iframe #; iframe Hrrd
@@ -53,8 +59,10 @@ theorem EtcdServer.confirmLeaseClaim.wp_proof
     iexact Hrrd
   | nil =>
     (try wp_auto)
-    wp_apply hLC s E.γcl claim none $$ [] as %cur -
-    · iframe #; (try (iunfold claimHalfOpt; itrivial))
+    wp_apply hLC s E.γcl claim none E γr [] rfl $$ [] as %cur -
+    · iframe #
+      iunfold claimHalfOpt
+      (try isplitr) <;> first | itrivial | (iapply (BigSepL.bigSepL_nil_intro (PROP := IProp GF) (P := iprop(True))); ipureintro; trivial)
     (try wp_auto)
     cases cur with
     | false =>

@@ -30,10 +30,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem EtcdServer.LeaseClaimCurrent.wp_proof :
     EtcdServer.LeaseClaimCurrent.spec (GF := GF) (hG := hG) := by
-  intro s γcl claim h
-  wp_start as ⟨#Hci, Hh⟩
+  intro s γcl claim h E γr Ps hγ
+  subst hγ
+  wp_start as ⟨#Hci, Hh, #Hainv, #HPs⟩
   (try wp_auto)
-  wp_apply (srvClaimLatest_wp_load s γcl h) $$ [Hh] as %pl ⟨%c, #Hpo, %Hag, Hh⟩
+  wp_apply (srvClaimLatest_wp_loadF s E γr Ps h) $$ [Hh] as %pl ⟨%c, #Hpo, %Hag, %HPc, Hh⟩
   · iframe #; iframe Hh
   (try wp_auto)
   iunfold claimPtrAt at Hpo
@@ -43,13 +44,17 @@ theorem EtcdServer.LeaseClaimCurrent.wp_proof :
     iapply HΦ
     iframe Hh
     ipureintro
-    cases h with
-    | none => trivial
-    | some cl =>
-      intro hne
-      have := Hag cl rfl
-      subst this; subst Hc0
-      exact (decide_eq_false hne).symm
+    refine ⟨?_, ?_⟩
+    · cases h with
+      | none => trivial
+      | some cl =>
+        intro hne
+        have := Hag cl rfl
+        subst this; subst Hc0
+        exact (decide_eq_false hne).symm
+    · -- (T3′) the latest claim `0`: an answer `true` only for the claim `0`
+      intro hb
+      exact absurd hb (by simp)
   · ihave ⟨Hr, %Hrnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hc
     iStructNamed Hr
     (try wp_auto)
@@ -59,13 +64,20 @@ theorem EtcdServer.LeaseClaimCurrent.wp_proof :
       iapply HΦ
       iframe Hh
       ipureintro
-      cases h with
-      | none => trivial
-      | some cl =>
-        intro _
-        have := Hag cl rfl
-        subst this; subst Hn
-        exact decide_eq_decide.mpr eq_comm
+      refine ⟨?_, ?_⟩
+      · cases h with
+        | none => trivial
+        | some cl =>
+          intro _
+          have := Hag cl rfl
+          subst this; subst Hn
+          exact decide_eq_decide.mpr eq_comm
+      · -- (T3′) an answer `true`: the claim is the latest, which the floor bounds
+        intro hb _ P hP
+        have hP' := HPc P hP
+        have hb' := of_decide_eq_true hb
+        subst Hn
+        rw [← hb']; exact hP'
 
 end proof
 

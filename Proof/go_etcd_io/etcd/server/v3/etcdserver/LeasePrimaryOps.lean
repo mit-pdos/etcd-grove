@@ -9,6 +9,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvLeasePrimary
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AppliedPrefix
 
 @[expose] public section
 
@@ -69,6 +70,71 @@ theorem srvClaimLatest_wp_load (s : Loc) (γcl : GName) (h : Option w64) :
   iexists c
   iframe Hpo Hh
   ipureintro; exact Hag
+
+/-- **`Load` of `leaseClaimLatest` under T3′'s floor** (#90 S7b, pg36; ledger "2026-12-11 pg31", T3′):
+`srvClaimLatest_wp_load` with the applied index's invariant over `E` (`srvAppliedInvM`, opened at the same `Load`:
+`srvN` and `srvLeasePrimaryN` are disjoint): the floor's `¼` of `γcl` agrees with the claim loaded, and its
+`claimFloor` at the authority's index bounds every applied prefix the caller lists (`claimFloor_applieds`). -/
+theorem srvClaimLatest_wp_loadF (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ps : List (List EntryModel))
+    (h : Option w64) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s E.γcl ∗
+        srvAppliedInvM s E γr ∗ ([∗list] P ∈ Ps, appliedPrefixLb γr P) ∗ claimHalfOpt E.γcl h }}
+      (App (Val ((srvClaimLatestAddr s) @!! go.GoType.PointerType
+          (_root_.Perennial.sync.atomic.Pointer.ty leaseClaim.ty) @!! go!"Load")) (Val #()))
+    {{ (pl : Loc), RET #pl; ∃ c : w64, claimPtrAt pl c ∗ ⌜∀ cl, h = some cl → c = cl⌝ ∗
+        ⌜∀ P ∈ Ps, uint.Z (kvClaim γr.kv P) ≤ uint.Z c⌝ ∗ claimHalfOpt E.γcl h }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, #Hainv, #HPs, Hh⟩ HΦ
+  ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+  · iPkgInit
+  iunfold srvLeaseClaimInv at Hci
+  icases Hci with ⟨#Hinv, -, -⟩
+  iunfold srvAppliedInvM at Hainv
+  have hN : (↑srvN : CoPset) ⊆ ⊤ \ ↑srvLeasePrimaryN := fun q hq => by
+    rw [Iris.Std.LawfulSet.mem_diff]
+    exact ⟨by first | exact CoPset.mem_full | exact Iris.CoPset.mem_full | exact Iris.Std.CoPset.mem_full, fun h' => ndot_ne_disjoint nroot (by decide) q ⟨hq, h'⟩⟩
+  wp_apply_core (sync.atomic.Pointer.wp_Load (T' := leaseClaim) leaseClaim.ty (srvClaimLatestAddr s) (DFrac.own 1)) $$ [] [HΦ Hh]
+  · iexact Hatomic
+  iinv Hinv with Hi Hclose
+  iinv Hainv with Ha Hclose2
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+  iintro Hmask
+  inext
+  icases Hi with ⟨%pl, %m, %c, Hp, #Hpo, Hg, Hm, #Ht⟩
+  ihave %Hag : ⌜∀ cl, h = some cl → c = cl⌝ $$ [Hg Hh]
+  · cases h with
+    | none => ipureintro; intro cl hc; cases hc
+    | some cl =>
+      iunfold claimHalfOpt at Hh
+      ihave %Hc := dghostVar_agree _ _ _ _ _ $$ Hg Hh
+      ipureintro; intro cl' hc; cases hc; exact Hc
+  iunfold srvAppliedBodyM at Ha
+  icases Ha with ⟨%vat, %v0, %L0, %M, %pp, Hv, Hauth, HM, Hpp, %HMk, #HL0, #Hc0, #Hkl, Hfl⟩
+  iunfold appliedFloor at Hfl
+  icases Hfl with ⟨%af, %cf, Hgf, #Hcf, %Haf⟩
+  ihave %Hcc := dghostVar_agree _ _ _ _ _ $$ Hg Hgf
+  ihave #Hcf' := claimFloor_mono γr af v0 cf Haf.1 $$ Hcf
+  icases claimFloor_applieds γr (1 : Qp).half v0 cf Ps $$ [Hauth] with ⟨Hauth, %HPc⟩
+  · iframe Hauth Hcf' HPs
+  iexists pl
+  iframe Hp
+  iintro Hp
+  imod Hmask with -
+  imod Hclose2 $$ [Hv Hauth HM Hpp Hgf] with -
+  · inext; iunfold srvAppliedBodyM; iexists vat, v0, L0, M, pp; iframe Hv Hauth HM Hpp HL0 Hc0 Hkl
+    isplitr
+    · ipureintro; exact HMk
+    iunfold appliedFloor; iexists af, cf; iframe Hgf Hcf; ipureintro; exact Haf
+  imod Hclose $$ [Hp Hm Hg] with -
+  · inext; iexists pl, m, c; iframe Hp Hm Hg Hpo Ht
+  imodintro
+  (try wp_auto)
+  iapply HΦ
+  iexists c
+  iframe Hpo Hh
+  ipureintro
+  refine ⟨Hag, ?_⟩
+  subst Hcc
+  exact HPc
 
 /-- **`Store` into `leaseClaimMine`** of a value tied to the lessor's epoch (`claimMineTie`: #90 r46). -/
 theorem srvClaimMine_wp_store (s : Loc) (γcl : GName) (v : w64) :

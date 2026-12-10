@@ -35275,3 +35275,23 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `srvClaimM γr A₀`; proved by `srvClaimLatest_wp_storeF` (`appliedFloor_raise`), the walk passing `hcw` (moved
   before the call) and the server's applied invariant (`isServerM`'s `srvAtomicsM`). `applySnapshot_walk`'s premise
   and post and `SnapApplyPost`'s premise at `¼` (pg36).
+
+## 2026-12-11 pg36 (S7b): `LeaseClaimCurrent.spec`'s T3′ text applied
+
+- **Spec:** `EtcdServer.LeaseClaimCurrent.spec` (`Spec/.../EtcdServer__LeaseClaimCurrent.lean`), T3′ as approved
+  (coordinator-E, #84 7599833134; entries "2026-12-11 pg31", "2026-12-11 pg32"): new binders `E γr Ps` and the
+  premise `γcl = E.γcl`; pre `srvAppliedInvM s E γr ∗ [∗list] P ∈ Ps, appliedPrefixLb γr P` (the reader opens both
+  invariants at the `Load`: `srvN` and `srvLeasePrimaryN` are disjoint); post `⌜b = true → claim ≠ W64 0 → ∀ P ∈ Ps,
+  uint.Z (kvClaim γr.kv P) ≤ uint.Z claim⌝`. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+  SpecPlan: no counterpart.
+- **Form, for E's review:** the pre and the post are not split on `h`: at `h = some cl` (the apply thread's call,
+  `srv_lpOk`) the caller passes `Ps = []` and the applied invariant `srvLpCtx` already gives it (`∃ γr,
+  srvAppliedInvM s E γr`), and the post holds there too (the floor bounds the latest claim whatever the caller's
+  share); at `h = none` (`confirmLeaseClaim`) it is the approved text exactly. A `match h` would add case analysis
+  at both callers for no strength. If E wants it only at `h = none`, the change is local to the spec and its two
+  callers.
+- **Proof:** `srvClaimLatest_wp_loadF` (`LeasePrimaryOps.lean`: both invariants opened at the `Load`, the floor's `¼`
+  agreeing with the claim invariant's `½`, `claimFloor_mono` to the authority's index, `claimFloor_applieds`).
+  `confirmLeaseClaim` passes `Ps = []` for now (its `stampOkK` and `leaseFreshRead`'s registration are next).
+- **Status:** applied (pg36), green (the cone of the change, VM, `tmp/pg36-c4.log`).
+- **Decision:** approved as T3′ (#84 7599833134); the `h`-uniform form pending E's look.
