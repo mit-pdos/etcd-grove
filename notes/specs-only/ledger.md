@@ -29926,6 +29926,19 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   to `memberFirstL`, non-blank to `memberRestart`; (4) `WalAbs.born` excludes a blank synced prefix; (5) part 2 as
   #84 7571353418 with E's conditions (7578014135).
 - **Decision:** pending: texts to coordinator-E, #84 7578346165 (T1-T6, Q1); condition 3 (d4's audit) posts before landing.
+- **Revision (2026-12-10, E #84 7578428121, 7578563576):** T1-T6 approved (7578369718). **Q1's "any prefix of the
+  bucket creations at birth" was too wide:** d4's `TestF12AuditBirthBackendOnDisk` (10/10, fork `94728676f`,
+  `nonissues/etcd-first-start-birth-backend-index0-image`, branch `robust-f12audit/2026-12-10`) and
+  `nonissues/etcd-restart-from-index0-boot-data` show `NewServer`'s own `ForceCommit`s (`lessor.go:834`,
+  `kvstore.go:125`, `auth/store.go:1007`, `alarms.go:121`) commit every bucket before it returns, and raft runs only
+  from `Start` (`server.go:531`): at birth the backend is the index-0 image (`bkImg` at `A = []`). So T1's shot arm
+  carries that image, not `imgOrBoot`, and the restart route is unchanged; route (A) (index-0 boot data in
+  `srvCrashImageAt`) is the fallback only if `bkImg` at `A = []` does not close at the shot. **T5 as landed:** `born`
+  is "some read of the synced prefix is not `walFresh`" (Go's `Unsaved`: any state record), equal to E's
+  `H[m]? ≠ some walFresh` on every history Go writes and stable under a crash's prefix without a `walRead` lemma.
+  **New (d4's FLAG 1, E 7578563576 (2)):** `hNSF`'s post `srvDirRun (gen)` (`.restart true true`, `γi` shot) is
+  unsatisfiable after F12 (`NewServer` writes no `Save`); at `(gen, fresh)` it becomes `.first true true true`;
+  exact text to E before the edit.
 ### 2026-12-10 #92 M5kb (zeldovich-proving-2): `srvKBF`'s arms ordered, `DataCl.KBord` proved at the member
 - **Spec:** `bkImage.srvKBF` (`dist/crash/BackendKeep.lean`; the payload of `KeepB`/`KeepBc`, hence theorem A's backend
   keeps through `memberKbOf`); the law `DataCl.KBord` (`robust/DataRep.lean`, text unchanged).
