@@ -63,7 +63,7 @@ theorem bootLeft.dbWF_empty (cl : Cluster) : ⊢ bootLeft.dbWF (GF := GF) cl ∅
   iexists W64 0
   isplitr
   · ipureintro
-    have h0 : ∀ n k, dget (∅ : backend.Data) n k = none := fun _ _ => rfl
+    have h0 : ∀ n k, backend.dget (∅ : backend.Data) n k = none := fun _ _ => rfl
     have ht : metaTermOf (∅ : backend.Data) = W64 0 := by unfold metaTermOf; rw [h0]
     rw [ht]
     exact ⟨by rw [h0]; rfl, by rw [h0]; rfl⟩
@@ -250,6 +250,14 @@ def bootLeft.sFx0D (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : C
 theorem bootLeft.sFx0D_left (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (a : WalA GF) :
     bootLeft.sFx0D cfg cl a ⊢ bootLeft.sFx0 cfg (a, .tornD) := by
   unfold bootLeft.sFx0D bootLeft.sFx0
+  letI := a.ext; letI := a.semOk; letI := a.has
+  exact bootLeft.dbSideFP_left _ (bootLeft.dbLeftD_left cl) _
+
+/-- `sFx0D_left`, unfolded. -/
+theorem bootLeft.sFx0D_left' (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (a : WalA GF) :
+    bootLeft.sFx0D cfg cl a ⊢ (letI := a.ext; letI := a.semOk; letI := a.has;
+      bootLeft.dbSideF (config.snapDirOf cfg.DataDir') true) := by
+  unfold bootLeft.sFx0D
   letI := a.ext; letI := a.semOk; letI := a.has
   exact bootLeft.dbSideFP_left _ (bootLeft.dbLeftD_left cl) _
 

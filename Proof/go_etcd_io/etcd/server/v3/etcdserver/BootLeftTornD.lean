@@ -14,8 +14,11 @@
   `wal.Discard` (`unsaved.go:103`, `bootLeft.discard_tornD`): `Discard` reads only the WAL directory's view, not the
   clean token, so the torn area is discarded as a blank one (the WAL renamed aside, its parent synced), giving the
   same state as `Exist`'s `false`;
-* its other arms run the `haveWAL` path (`bootstrapBackend(cfg, true)`, `IsDirWriteable`, `bootstrapWALFromSnapshot`):
-  **left open**, the law `bootLeft.haveWALD.law` (see its docstring for why it is not discharged here).
+* its other arms run the `haveWAL` path (`bootstrapBackend(cfg, true)`, `IsDirWriteable`, `bootstrapWALFromSnapshot`),
+  over the draft data side (`BootLeftDWF.lean`) and `bootstrapBackend`'s caller resources (`bootLeft.haveRes`):
+  `bootLeft.haveWALD_holds`, at a hard stop through `bootFirstG.haveWAL_hard_linked` and at torn files through
+  `bootFirstG.haveWAL_tornA_linked` (as the laws `bootLeft.haveWALHard.law`, `haveWALTorn.law`: linking modules), the
+  latter with the open `bootLeft.tornSnap.law` (what `tornFh` owes that a first start has not).
 
 The states of all four cases together (`bootLeft.sFtL`, `sFvL`, `sFhL`, `bootLeft.FhL`) and each law at them
 (`bootLeft.walExistL_holds`, `unsavedL_holds`, `haveL_holds`, `rmBackendL_holds`, `discardL_holds`), for
@@ -137,7 +140,7 @@ abbrev bootLeft.tornSnap.law : Prop :=
           □ snapDirInvB (config.snapDirOf cfg.DataDir') γd img Rm ∗ Rk ∗
           (∀ j : w64, ⌜uint.Z i < uint.Z j ∧ uint.Z walFresh.base.index' < uint.Z j⌝ -∗ snapSaved γd j -∗ Rk -∗
             £ 1 -∗ |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF),
-              snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
+              storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
               ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair cl j (metaTermOf Dj)))
 
 end states
@@ -480,8 +483,9 @@ theorem bootLeft.rmBackendL_holds (hRm : removeBackendDurably.spec (GF := GF) (h
     icases Ht with ⟨Hr, Hx⟩
     wp_apply h $$ [Hr Hx] as %err Hres
     · iframe Hr; iframe #
-      iapply bootLeft.sFx0D_left cfg cl a $$ Hx
+      iapply bootLeft.sFx0D_left' cfg cl a $$ Hx
     iapply HΦ
+    simp only [bootLeft.sFvL, bootLeft.sFvD]
     iexact Hres
 
 /-- **`bootLeft.discard.law` in case (D)** (`bootLeft.discard_holds`'s proof at the torn area's view: `Discard`
@@ -755,7 +759,7 @@ theorem bootLeft.haveWALD_holds (hH : bootLeft.haveWALHard.law (GF := GF) (hG :=
     · have hl := (hH cfg N cl a id cid walFresh [] 1 ∅ (W64 0, W64 0) ∅ (W64 0, W64 0) iprop(True) Lk Ir
         h1 h2 h3 h4 hnf hD hN hA hCl hP).2.1 bkl
       wp_apply hl $$ [H] as %err Hres
-      · iframe H; iframe #
+      · iframe H; try iframe #
       icases Hres with ⟨#He, H⟩
       iapply HΦ
       iframe He
@@ -768,7 +772,7 @@ theorem bootLeft.haveWALD_holds (hH : bootLeft.haveWALHard.law (GF := GF) (hG :=
         0 (fun _ _ => iprop(True)) (fun _ => iprop(True)) iprop(True)
         h1 h2 h3 h4 hDne hw hso hnf hD hN hA hCl hP).2.1 bkl
       wp_apply hl $$ [H] as %err Hres
-      · iframe H; iframe #
+      · iframe H; try iframe #
       icases Hres with ⟨#He, H⟩
       iapply HΦ
       iframe He
@@ -788,14 +792,14 @@ theorem bootLeft.haveWALD_holds (hH : bootLeft.haveWALHard.law (GF := GF) (hG :=
     · have hl := (hH cfg N cl a id cid walFresh [] 1 ∅ (W64 0, W64 0) ∅ (W64 0, W64 0) iprop(True) Lk Ir
         h1 h2 h3 h4 hnf hD hN hA hCl hP).2.2 bkl
       wp_apply hl $$ [H] as %bw %err Hf
-      · iframe H; iframe #
+      · iframe H; try iframe #
       iapply HΦ; iexact Hf
     · obtain ⟨hso, D, hDne⟩ := ht
       have hl := (hT cfg N cl a id cid walFresh [] 1 D (W64 0, W64 0) ∅ (W64 0, W64 0) iprop(True) Lk Ir
         0 (fun _ _ => iprop(True)) (fun _ => iprop(True)) iprop(True)
         h1 h2 h3 h4 hDne hw hso hnf hD hN hA hCl hP).2.2 bkl
       wp_apply hl $$ [H] as %bw %err Hf
-      · iframe H; iframe #
+      · iframe H; try iframe #
       iapply HΦ; iexact Hf
 
 end laws

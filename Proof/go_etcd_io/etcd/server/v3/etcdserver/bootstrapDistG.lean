@@ -17,17 +17,12 @@ its corrected `specOne`, coordinator-E #85 7589218584 (c)). Instance context: `s
 netExt`, `HasExt reflectExt`, `MemStorReg GF`), nothing more.
 
 `bootstrap.wp_proof_distG2`: the same over the callees' specs, `bootLeft.fs.law` discharged
-(`bootLeft.fs_law_holds`, `BootLeftFsHolds.lean`) but for the environment premise `bootFs.fsCtx.law` and the open
-laws `bootLeft.touchMS.law`, `bootLeft.snapS.law`, `bootLeft.dbInit.law`.
-
-`bootstrap.wp_proof_distG3`: `distG2` with `bootLeft.touchMS.law` discharged (`bootLeft.touchMS_law_holds`,
-`BootLeftTouchMS.lean`). `bootLeft.snapS.law` stays a hypothesis: at a found snapshot directory `snap.snapDirOwn`'s
-name-length fact is not derivable from `snapLeft` (#85, bdA3's report).
-
-`bootstrap.wp_proof_distG4`: `distG3` with `bootLeft.snapS.law` discharged (`bootLeft.snapS_law_holds`,
-`BootLeftSnapS.lean`, from `bootstrapSnapshot.spec`; `snapLeft` gained the name-length and index-name facts, #85
-coordinator-E 7589083034, 7590110267): over the callees' specs, the environment premise `bootFs.fsCtx.law` and
-`bootLeft.dbInit.law`.
+(`bootLeft.fs_law_holds`, `BootLeftFsHolds.lean`: `TouchDirAll(MemberDir())` and `bootstrapSnapshot` proved,
+`bootLeft.touchMSL_law_holds`, `bootLeft.snapL_holds`) but for the environment premise `bootFs.fsCtx.law`, the open
+law `bootLeft.dbInit.law` and case (D)'s laws: the bridge `bootLeft.dWF.law` to the draft data side
+(`BootLeftDWF.lean`), the linked hard and torn `haveWAL` paths (`bootLeft.haveWALHard.law`, `haveWALTorn.law`, for the
+Link) and the torn path's open `bootLeft.tornSnap.law`. `bootstrap.wp_proof_distG5`: `distG2` with
+`bootLeft.dbInit.law` discharged. (bdD3, 2026-12-10: the former `distG3`/`distG4` folded into `distG2`.)
 -/
 module
 

@@ -146,12 +146,17 @@ theorem bootLeft.touchMSL_law_holds
   iunfold wal.bootResLeftD at Hb
   icases Hb with ⟨%hw, Hma⟩
   icases (memberAreasLeft_split cfg.DataDir') $$ Hma with ⟨%a, %c, Hw, Hd⟩
-  cases c
-  case tornD =>
+  by_cases hc : c = .tornD
+  · subst hc
     simp only [bootLeft.walSideC, bootLeft.LCase.isBlank]
-    icases hB cl a cfg.DataDir' $$ [Hw Hd] with ⟨Hw, Hd⟩
-    · iframe
-    wp_apply (bootLeft.touchMember_areaP hT cfg lg a _) $$ [Hd] as %err Hr
+    ihave H := hB cl a cfg.DataDir' $$ [Hw Hd]
+    · isplitl [Hw]
+      · iexact Hw
+      · iexact Hd
+    icases H with ⟨Hw, Hd⟩
+    iunfold bootLeft.dataAreaLeftAD at Hd
+    wp_apply (bootLeft.touchMember_areaP hT cfg lg a
+        (letI := a.ext; letI := a.semOk; letI := a.has; bootLeft.dbLeftD cl)) $$ [Hd] as %err Hr
     · iframe Hd; iframe #
     iapply HΦ
     icases Hr with (H | ⟨%he, %hjd, Hd⟩)
@@ -168,7 +173,8 @@ theorem bootLeft.touchMSL_law_holds
       · ipureintro; exact hjd
       iexact Hw
     iexact Hd
-  all_goals
+  · have e : bootLeft.sFsnL cfg cl (a, c) = bootLeft.sFsn cfg (a, c) := by
+      cases c <;> first | rfl | exact absurd rfl hc
     wp_apply (bootLeft.touchMember_area hT cfg lg a _) $$ [Hd] as %err Hr
     · iframe Hd; iframe #
     iapply HΦ
@@ -177,8 +183,9 @@ theorem bootLeft.touchMSL_law_holds
     iright
     isplitr
     · ipureintro; exact he
-    iexists (a, _)
-    simp only [bootLeft.sFw, bootLeft.sFsnL]
+    iexists (a, c)
+    rw [e]
+    simp only [bootLeft.sFw, bootLeft.sFsn]
     isplitl [Hw]
     · isplitr
       · ipureintro; exact hw
@@ -348,8 +355,7 @@ theorem bootLeft.snapSD_holds (hS : bootstrapSnapshot.spec (GF := GF) (hG := hG)
     bootLeft.snap.law cfg (bootLeft.sFsnD cfg cl a) (bootLeft.sFx0D cfg cl a) := by
   obtain ⟨ne, hfs⟩ := bootFs.theFs_area hC a.ext a.semOk a.has
   letI := a.ext; letI := a.semOk; letI := a.has
-  simp only [bootLeft.sFsnD, bootLeft.dataMemFP, bootLeft.sFx0D, srvRestartDirs,
-    bootFs.restartDir, backend.onFs_some hfs]
+  simp only [bootLeft.sFsnD, bootLeft.dataMemFP, bootLeft.sFx0D]
   iintro %Φ ⟨#Hpkg, #Hzlg, Hd⟩ HΦ
   icases Hd with ⟨%jd, %h, %jm, %hm, %hp, #Hinv, #Hsh, #Hab, Hp, Hperm, Hn, Htl, Hnm, Hsnap⟩
   obtain ⟨hdR, hdr, hcl, hlen, hnames, hjm, hmnames, hmt⟩ := hp
@@ -421,66 +427,66 @@ theorem bootLeft.snapSD_holds (hS : bootstrapSnapshot.spec (GF := GF) (hG := hG)
     iframe Hinv Hsh Hab HpM Hck Hmt
     ileft; ipureintro; exact hmtc
   icases Hsnap with ⟨%js, %hs, %hsnapJ, HJs, Hsl⟩
-    iunfold bootLeft.snapLeftP at Hsl
-    icases Hsl with ⟨%hsn, Hst, Hsdb, %hnd, %hlen', %hidx⟩
-    have hP := bootLeft.snapP_of_left hnd hlen' hidx
-    ihave Hsdb' : iprop(⌜hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i)⌝ ∗
-        (⌜hs.cur !! go!"db" = none⌝ ∨ ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗ bootLeft.dbLeftD cl i)) $$ [Hsdb]
-    · icases Hsdb with (%h0 | ⟨%i, %hi, Hdl⟩)
-      · isplitr
-        · ipureintro; exact .inl h0
-        ileft; ipureintro; exact h0
-      · isplitr [Hdl]
-        · ipureintro; exact .inr ⟨i, hi⟩
-        iright; iexists i; iframe Hdl; ipureintro; exact hi
-    icases Hsdb' with ⟨%hdbp, Hsdb⟩
-    have hms1 : (hm.restrict jm (.only [go!"snap"])).cur !! go!"snap" = some (.dir js) := by
-      rw [bootLeft.restrictCur (by simp [Fs.NameSet.Mem])]; exact hsnapJ
-    ihave Htmp : WalFs.tmpEnt (GF := GF) (hs.cur !! go!".touch") $$ [Hst]
-    · iunfold touchLeft at Hst
-      icases Hst with (%hn | ⟨%i, %hi, Hf⟩)
-      · rw [hn]; unfold WalFs.tmpEnt; iempintro
-      · rw [hi]; unfold WalFs.tmpEnt; iexact Hf
-    icases (Fs.osNames_join js (.except []) _ _ hs (Qp.half_add_half 1)).2 $$ HJs with ⟨HJq, HJr⟩
-    icases (Fs.osNames_join jm (.only [go!"snap"]) _ _ _ (Qp.half_add_half 1)).2 $$ Hs with ⟨Hsq, Hsr⟩
-    ihave #HL := bootLeft.lendFound (GF := GF) jm js
-    have hS1 := hS cfg (.lent a.R jm 1 (hm.restrict jm (.only [go!"snap"])) (some (js, hs)) (1 : Qp).half
-        (1 : Qp).half
-        (fun h' => iprop(Fs.osNames jm (.only [go!"snap"]) (DFrac.own (1 : Qp).half) h' ∗
-          ⌜h'.cur !! go!"snap" = some (.dir js)⌝))
-        (fun J hJ => iprop(Fs.osNames J (.except []) (DFrac.own (1 : Qp).half) hJ ∗ ⌜bootLeft.snapP J hJ⌝)))
-        hlen0 hfits
-    simp only [backend.onFs_some hfs] at hS1
-    iapply wp_fupd
-    wp_apply hS1 $$ [HpM Hperm Hsq Hsr HJq HJr Htmp] as %ss ⟨#Hss, %hm', %J, %hJ, %n, %hpost, -, -, -, HpM,
-        Hperm, Hsq, ⟨Hsr, -⟩, HJq, ⟨HJr, %hPJ⟩, #Hcm⟩
-    · isimp only [bootSnapPre]
-      iframe HpM Hperm Hsq Hsr HJq HJr Htmp; iframe #
-      ipureintro
-      exact ⟨Qp.half_add_half 1, hms1, ⟨hms1, hsn, hdbp⟩, hP⟩
-    obtain ⟨hJ1, hJjs, -, -, -, hJt, hJo, hJdb⟩ := hpost
-    have hJdb' : hJ.cur !! go!"db" = hs.cur !! go!"db" := hJdb
-    ihave Hsm := (Fs.osNames_join jm _ _ _ hm' (Qp.half_add_half 1)).1 $$ [Hsq Hsr]
-    · iframe
-    ihave HJ := (Fs.osNames_join J _ _ _ hJ (Qp.half_add_half 1)).1 $$ [HJq HJr]
-    · iframe
-    have hsN := (Fs.osNames_frac (GF := GF) jm (.only [go!"snap"]) (1 : Qp).half (1 : Qp).half hm').1
-    rw [Qp.half_add_half] at hsN
-    icases hsN $$ Hsm with ⟨Hsm, -⟩
-    have hsP := (Fs.osPathS_frac (GF := GF) a.R (path.joinModel [cfg.DataDir', go!"member"])
-      (1 : Qp).half (1 : Qp).half jm).1
-    rw [Qp.half_add_half] at hsP
-    icases hsP $$ HpM with ⟨HpM, HpM2⟩
-    have hsC := (Fs.osCallPerm_split (GF := GF) (Fs.callKey a.R (path.joinModel [cfg.DataDir', go!"member"]))
-      (1 : Qp).half (1 : Qp).half).1
-    rw [Qp.half_add_half] at hsC
-    icases hsC $$ Hperm with ⟨Hperm, Hperm2⟩
-    imod bootLeft.snapTailP ne hfs a.R cfg.DataDir' jm J hm' hJ n (bootLeft.dbLeftD cl) hfits hclm hJ1 hJt hJo
-      (.inr hPJ) $$ Hinv Hsh Hcm HpM Hperm Hsm HJ [Hsdb] with ⟨Hfree, Hown, Hdbs⟩
-    · rw [hJdb']; iexact Hsdb
-    imodintro
-    iapply HK
-    iframe Hss Hfree Hown Hdbs HpM2 Hperm2
+  iunfold bootLeft.snapLeftP at Hsl
+  icases Hsl with ⟨%hsn, Hst, Hsdb, %hnd, %hlen', %hidx⟩
+  have hP := bootLeft.snapP_of_left hnd hlen' hidx
+  ihave Hsdb' : iprop(⌜hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i)⌝ ∗
+      (⌜hs.cur !! go!"db" = none⌝ ∨ ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗ bootLeft.dbLeftD cl i)) $$ [Hsdb]
+  · icases Hsdb with (%h0 | ⟨%i, %hi, Hdl⟩)
+    · isplitr
+      · ipureintro; exact .inl h0
+      ileft; ipureintro; exact h0
+    · isplitr [Hdl]
+      · ipureintro; exact .inr ⟨i, hi⟩
+      iright; iexists i; iframe Hdl; ipureintro; exact hi
+  icases Hsdb' with ⟨%hdbp, Hsdb⟩
+  have hms1 : (hm.restrict jm (.only [go!"snap"])).cur !! go!"snap" = some (.dir js) := by
+    rw [bootLeft.restrictCur (by simp [Fs.NameSet.Mem])]; exact hsnapJ
+  ihave Htmp : WalFs.tmpEnt (GF := GF) (hs.cur !! go!".touch") $$ [Hst]
+  · iunfold touchLeft at Hst
+    icases Hst with (%hn | ⟨%i, %hi, Hf⟩)
+    · rw [hn]; unfold WalFs.tmpEnt; iempintro
+    · rw [hi]; unfold WalFs.tmpEnt; iexact Hf
+  icases (Fs.osNames_join js (.except []) _ _ hs (Qp.half_add_half 1)).2 $$ HJs with ⟨HJq, HJr⟩
+  icases (Fs.osNames_join jm (.only [go!"snap"]) _ _ _ (Qp.half_add_half 1)).2 $$ Hs with ⟨Hsq, Hsr⟩
+  ihave #HL := bootLeft.lendFound (GF := GF) jm js
+  have hS1 := hS cfg (.lent a.R jm 1 (hm.restrict jm (.only [go!"snap"])) (some (js, hs)) (1 : Qp).half
+      (1 : Qp).half
+      (fun h' => iprop(Fs.osNames jm (.only [go!"snap"]) (DFrac.own (1 : Qp).half) h' ∗
+        ⌜h'.cur !! go!"snap" = some (.dir js)⌝))
+      (fun J hJ => iprop(Fs.osNames J (.except []) (DFrac.own (1 : Qp).half) hJ ∗ ⌜bootLeft.snapP J hJ⌝)))
+      hlen0 hfits
+  simp only [backend.onFs_some hfs] at hS1
+  iapply wp_fupd
+  wp_apply hS1 $$ [HpM Hperm Hsq Hsr HJq HJr Htmp] as %ss ⟨#Hss, %hm', %J, %hJ, %n, %hpost, -, -, -, HpM,
+      Hperm, Hsq, ⟨Hsr, -⟩, HJq, ⟨HJr, %hPJ⟩, #Hcm⟩
+  · isimp only [bootSnapPre]
+    iframe HpM Hperm Hsq Hsr HJq HJr Htmp; iframe #
+    ipureintro
+    exact ⟨Qp.half_add_half 1, hms1, ⟨hms1, hsn, hdbp⟩, hP⟩
+  obtain ⟨hJ1, hJjs, -, -, -, hJt, hJo, hJdb⟩ := hpost
+  have hJdb' : hJ.cur !! go!"db" = hs.cur !! go!"db" := hJdb
+  ihave Hsm := (Fs.osNames_join jm _ _ _ hm' (Qp.half_add_half 1)).1 $$ [Hsq Hsr]
+  · iframe
+  ihave HJ := (Fs.osNames_join J _ _ _ hJ (Qp.half_add_half 1)).1 $$ [HJq HJr]
+  · iframe
+  have hsN := (Fs.osNames_frac (GF := GF) jm (.only [go!"snap"]) (1 : Qp).half (1 : Qp).half hm').1
+  rw [Qp.half_add_half] at hsN
+  icases hsN $$ Hsm with ⟨Hsm, -⟩
+  have hsP := (Fs.osPathS_frac (GF := GF) a.R (path.joinModel [cfg.DataDir', go!"member"])
+    (1 : Qp).half (1 : Qp).half jm).1
+  rw [Qp.half_add_half] at hsP
+  icases hsP $$ HpM with ⟨HpM, HpM2⟩
+  have hsC := (Fs.osCallPerm_split (GF := GF) (Fs.callKey a.R (path.joinModel [cfg.DataDir', go!"member"]))
+    (1 : Qp).half (1 : Qp).half).1
+  rw [Qp.half_add_half] at hsC
+  icases hsC $$ Hperm with ⟨Hperm, Hperm2⟩
+  imod bootLeft.snapTailP ne hfs a.R cfg.DataDir' jm J hm' hJ n (bootLeft.dbLeftD cl) hfits hclm hJ1 hJt hJo
+    (.inr hPJ) $$ Hinv Hsh Hcm HpM Hperm Hsm HJ [Hsdb] with ⟨Hfree, Hown, Hdbs⟩
+  · rw [hJdb']; iexact Hsdb
+  imodintro
+  iapply HK
+  iframe Hss Hfree Hown Hdbs HpM2 Hperm2
   -- the two directories' restart rows
 
 /-- **`bootLeft.snap.law` in every case, (D) over the draft**. -/

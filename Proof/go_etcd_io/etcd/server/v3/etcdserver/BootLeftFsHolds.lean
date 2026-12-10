@@ -12,12 +12,13 @@ and its case; `κ := Option backend.Data`, the open's input), each call's law pr
   `bootstrapBackend.existHolds.law`; on an interrupted `init`'s leftover, `bootLeft.dbInit.law`.
 
 (F12 (D1), 2026-12-10) Case (D) (`walAreaTornA`): its states and laws are `BootLeftTornD.lean`'s (`sFtL`, `sFvL`,
-`sFhL`, `FhL`); its `haveWAL` path (`Unsaved` not `(true, nil)`) is the open law `bootLeft.haveWALD.law`.
+`sFhL`, `FhL`), its data side the draft's (`BootLeftDWF.lean`, through the bridge `bootLeft.dWF.law`; the pipeline
+`BootLeftDWFPipe.lean`), its `haveWAL` path `bootLeft.haveWALD_holds`.
 
 What is left open, taken as hypotheses (none is an axiom): `bootFs.fsCtx.law` (the program's file-extension instances
-exist: an environment premise), `bootLeft.touchMS.law` (`TouchDirAll(MemberDir)` at the states),
-`bootLeft.snapS.law` (`bootstrapSnapshot` at the states), `bootLeft.dbInit.law` (bbolt's open of an interrupted
-`init`) and `bootLeft.haveWALD.law` (case (D)'s `haveWAL` path). Defs tier.
+exist: an environment premise), `bootLeft.dbInit.law` (bbolt's open of an interrupted `init`), and case (D)'s
+`bootLeft.dWF.law` (the bridge to the draft) and `bootLeft.tornSnap.law` (the torn path's snapshot-directory pieces);
+`bootLeft.haveWALHard.law` and `haveWALTorn.law` are linked results (the Link passes them). Defs tier.
 -/
 module
 
