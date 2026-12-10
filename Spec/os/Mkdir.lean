@@ -11,7 +11,7 @@ fraction keeps it so) and fails: the error is non-nil, the outcome the logged on
 
 * `os.Mkdir.specS`: `d/b` is free. Outcome `some (x, s, J)`: the `mkdir` of the new directory `J`
   logged at `x` by a call begun at `s`; the update's commit also gets the new directory's claim on all
-  its names (whole, empty, `hJ.next = x + 1`: `mkNew`), so a lender of the claim takes its share at the
+  its names (whole, empty, `hJ.next = x + 1`, absent after a crash keeping the `mkdir`: `mkNew`), so a lender of the claim takes its share at the
   step. `none`: no effect, and the error non-nil. The claim is on any names `N` holding `b`, its names
   after at `N` (`mkOutN`; hNS H7, N2-os item 2).
 
@@ -57,11 +57,12 @@ def mkOutN (j : Ino) (N : NameSet) (b : GoString) (h : NamesH) (dq : DFrac) :
   | some (x, s, J) => iprop(osLogged x (mkEnt j b J s) ∗
       osNames j N dq (h.log x (mkEnt j b J s) (restrictN N (<[b := .dir J]> h.cur))))
 
-/-- The new directory's claim after a `mkdir`'s outcome. -/
+/-- The new directory's claim after a `mkdir`'s outcome: whole, empty, nothing logged on it after the `mkdir`,
+and every name absent after a crash keeping the `mkdir` (`osNames_newDir_fresh`; snap-lend hTM, ledger 2026-12-09). -/
 def mkNew : Option (Nat × Nat × Ino) → IProp GF
   | none => iprop(emp)
   | some (x, _, J) => iprop(∃ hJ, osNames J (.except []) (DFrac.own 1) hJ ∗
-      ⌜hJ.cur = ∅ ∧ hJ.next = x + 1⌝)
+      ⌜hJ.cur = ∅ ∧ hJ.next = x + 1 ∧ ∀ K : Nat → Prop, K x → ∀ b, hJ.valAfter J K b = none⌝)
 
 /-- See the file header. -/
 abbrev os.Mkdir.specS : Prop :=
