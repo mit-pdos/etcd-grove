@@ -124,7 +124,7 @@ clock: a member's KV names and the view's). -/
 theorem kvLeaseRight_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk') :
     kvLeaseRight (GF := GF) γk = kvLeaseRight γk' := by
   obtain ⟨hst, -, -, -, -, -, -, -, hlm, -, -, -, -, hlp, -, hclk⟩ := h
-  simp only [kvLeaseRight, kvRevokeDep, kvOpAu, kvAu, kvAu1G, etcdKV, expiryEvK, validUntilK, realTimeLbK,
+  simp only [kvLeaseRight, kvRevokeDep, kvOpAu, kvAu, kvAu1, etcdKV, expiryEvK, validUntilK, realTimeLbK,
     hst, hlm, hlp, hclk]
 
 omit raftAsm in
