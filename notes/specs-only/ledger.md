@@ -35,7 +35,8 @@ One entry per defect, newest first, in this format:
   first, R2 with hSS after.
 - **Open item (named, not claimed): `dataBootF`'s allocation.** `dataBootF` (unwritten; `memBootFK.law`'s producer of
   `dataCodeF`) must allocate the row's claims halved between the body and code (`dataRowC`), `cd` split at `member`
-  (`.split member _ _`, so that hTM's `Mkdir` lends `(jd, .only [member])`). No lemma states it; whatever needs it before `dataBootF` exists takes it
+  (`.split member _ _`, so that hTM's `Mkdir` lends `(jd, .only [member])`), and establish `dataMsTie jd cd ms` (a leftover `member`/`member/snap` named
+  in `ms` is the claims' current entry, `dataLeftHA` at the crash's histories and their coherence). No lemma states it; whatever needs it before `dataBootF` exists takes it
   through a named law with a SCAFFOLD witness row (H7 told first). SCAFFOLD row added.
 - **Reach.** Static: DataRep's importer cone declares no axiom and contains none of `EtcdBootCOff.lean`,
   `ClusterStartCC.lean`, `robust/ThmA.lean`. Expected: tcb rows identical to gates-2d77's 40, theorem-loc identical
