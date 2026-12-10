@@ -2182,7 +2182,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         -- (fix8) a lease-primary request's second write-back token, from the entry's unused admin tokens
         ihave Hlw := apply.lpWT_of_adminWTs E rq (kvClaim γr.kv A) true (fun _ => hnwA) $$ Hawt
         -- (S5c, ledger 2026-12-10 pg19) the claim's evidence (`lpEv`), the server's (`srvLpFix.lpev`): L1
-        -- `kv_claimPfx_on` gives the prefix `Pc` through the claim, `kvInv_grantIds_nodup` its `Nodup`, `kvInv_claimSpend`
+        -- `kv_claimPfx_on` gives the prefix `Pc` through the claim, `kvInv_grantIds_nodup` its `Nodup`, `kvInv_claimSpendRec`
         -- the spend, `γlt`'s halves the inclusion (the rest buckets' table, which the entry keeps;
         -- `notes/lease-promise-ghost-s5c.md` §2.4); `True` off the revocable mode
         imod kv_claimPfx_on γr.raft γr.kv A m rq hdec hl.1 Htyp hdata hnwA $$ HkI' HrI' HAm with ⟨%Pc, #HPc, %hPc⟩
@@ -2200,9 +2200,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           by_cases hrev : γr.kv.lm = .revocable
           · rw [if_pos hrev]
             have hlg : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [← hlmE, hrev]; decide)
-            obtain ⟨hlast, hcl, htab, -⟩ := hPc
+            obtain ⟨hlast, hcl, htab, heqv⟩ := hPc
             obtain ⟨j, hj⟩ := hcl member hmem
-            ihave #Hsp := kvInv_claimSpend γr.raft γr.kv Pc _ member j hrev hj $$ HkI' HPc
+            ihave #Hsp := kvInv_claimSpendRec γr.raft γr.kv (A ++ [m]) Pc _ member j hrev hj hlast.1 heqv $$ HkI' HPc HAm
             iframe Hsp
             isplitr
             · ipureintro; exact hlg

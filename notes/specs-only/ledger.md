@@ -35535,4 +35535,4 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   content, a less convenient elimination.
 - **Status:** stopped (pg42) before any Lean edit of the Promote part (the temporary `sorry` at `lessor__Promote.lean:895`
   not used).
-- **Decision:** pending (coordinator-E).
+- **Decision:** (A), coordinator-E #84 7603320159: the epoch record under `⌜xS3 ∧ ¬ leasesNoExpiry⌝ -∗` in the posts of `Promote.spec`, `lessorOk` and `leasePromote.spec`, `promoRecK` outside the guard. E asks for the list of the places where a consumer needs `¬ leasesNoExpiry` from the case split, for the statement's packet (pg43 onward: "¬leasesNoExpiry consumers" in `notes/lease-stage-b.md`).

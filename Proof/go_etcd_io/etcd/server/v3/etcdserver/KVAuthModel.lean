@@ -1347,18 +1347,6 @@ theorem kvInv_spend (γ : ServerRaftNames) (γk : KVNames) (Pc : List EntryModel
   imodintro
   iframe Hrow He
 
-/-- (S5c of the promise ghost, ledger 2026-12-10 pg19) **The spend as a capability** (`claimSpend`): `kvInv_spend` at
-`⊤`, boxed, for a claim `c` of member `mid` among a committed prefix's claims, in a revocable deployment. What the
-producer of the server's claim evidence (`srvLPEv`) carries to `leasePromote`, which cannot name `kvInv`. -/
-theorem kvInv_claimSpend (γ : ServerRaftNames) (γk : KVNames) (Pc : List EntryModel) (c : Nat) (mid j : w64)
-    (hlm : γk.lm = .revocable) (hx : (c, mid, j) ∈ claimsOf γk Pc) :
-    ⊢ kvInv (GF := GF) γ γk -∗ monoListLbOwn γk.rlog Pc -∗ claimSpend γk mid c := by
-  iintro #Hinv #Hlb
-  iunfold claimSpend
-  imodintro
-  iintro %γa %γl %f %hf Hrow
-  iapply (kvInv_spend γ γk Pc c mid j γa γl f ⊤ (fun _ _ => CoPset.mem_full) hlm hx hf) $$ Hinv Hlb Hrow
-
 /-- (S6, the pins' `Wp`) **A committed prefix's grant ids are distinct**, at the KV invariant (`↑kvN ⊆ E`;
 `kvGrantDepM_nodup` inside `kvMainN`, `kv_grantIds_nodup`'s at `kvInv` and a lower bound of the raft log). -/
 theorem kvInv_grantIds_nodup (γ : ServerRaftNames) (γk : KVNames) (P : List EntryModel) (E : CoPset)
@@ -1421,6 +1409,97 @@ theorem kvClaim_eqv (γ : ServerRaftNames) (γk : KVNames) (A B : List EntryMode
   obtain ⟨hA, hB, hops⟩ := h
   unfold kvClaim
   rw [claimAfter_ops _ _ A (srvIdxOkW_above _ _ A hA hc), claimAfter_ops _ _ B (srvIdxOkW_above _ _ B hB hc), hops]
+
+/-- (S5c of the promise ghost, ledger 2026-12-10 pg19) **The spend as a capability** (`claimSpend`): `kvInv_spend` at
+`⊤`, boxed, for a claim `c` of member `mid` among a committed prefix's claims, in a revocable deployment. What the
+producer of the server's claim evidence (`srvLPEv`) carries to `leasePromote`, which cannot name `kvInv`. (#90 pg43,
+S7c; design `notes/lease-promise-ghost-s78.md` §1.1 (c), ledger "2026-12-11 pg41 (S7c)" on the record, ruling 2 of
+coordinator-E #84 7602833783) **With the claim's promotion record**, made in the same step while the promote token is
+held (`kvMainN` and `promoN` open together; a record of the claim would carry its `eo` owner, `eoInvK_unspent`): the
+record's committed prefix `P` (a lower bound of raft's committed log) and requested one `Pc`, tied by `srvEqv`, its
+real time the latest registration's (`realTimeLbK_maxL`, so every registration not listing the claim precedes it),
+and the clock mirror (`leaseTimeInvK`'s, in a revocable deployment). -/
+theorem kvInv_claimSpendRec (γ : ServerRaftNames) (γk : KVNames) (P Pc : List EntryModel) (c : Nat) (mid j : w64)
+    (hlm : γk.lm = .revocable) (hx : (c, mid, j) ∈ claimsOf γk Pc) (hc : uint.nat (kvClaim γk Pc) = c)
+    (heq : srvEqv γ P Pc) :
+    ⊢ kvInv (GF := GF) γ γk -∗ monoListLbOwn γk.rlog Pc -∗ srvRLogLb γ P -∗ claimSpend γk mid c := by
+  iintro #Hinv #Hlb #HP
+  iunfold claimSpend
+  imodintro
+  iintro %γa %γl %f %hf Hrow
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -, #Hlt⟩
+  iunfold leaseTimeInvK at Hlt
+  icases Hlt with ⟨-, #Hpr, #Hck⟩
+  ihave #Hx := Hck $$ %hlm
+  have HpT : (↑promoN : CoPset) ⊆ ⊤ := fun _ _ => CoPset.mem_full
+  iinv Hpr with Hi Hclose2
+  iunfold promoInvK at Hi
+  icases Hi with ⟨%R, %G, >HR, >HG, Hm, Hg, >%hinv⟩
+  haveI : Timeless (PROP := IProp GF) ([∗map] c ↦ r ∈ R, iprop(realTimeLbK γk r.1 ∗
+      uint.nat c ↪[γk.lt.eo]□ (some r.2 : Option GName) ∗
+      ∃ P Pr : List EntryModel, monoListLbOwn γk.rlog Pr ∗ srvRLogLb γ P ∗ ⌜srvEqv γ P Pr ∧ kvClaim γk P = c⌝)) :=
+    BigSepM.bigSepM_timeless (fun _ => by unfold realTimeLbK realTimeLbG; infer_instance)
+  haveI : Timeless (PROP := IProp GF) ([∗list] g ∈ G, realTimeLbK γk g.1) :=
+    BigSepL.bigSepL_timeless (fun _ => by unfold realTimeLbK realTimeLbG; infer_instance)
+  imod Hm with #Hm
+  imod Hg with #Hg
+  have HkvM : (↑kvMainN : CoPset) ⊆ ⊤ \ ↑promoN := fun x hx =>
+    (mask_ndot_ne' nroot "server_kv" "lease_promo" (by decide)) x (kvMainN_sub x hx)
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HGd, Heo⟩
+  have hr : γk.rlog = γ.raft.log := Hok.2.2.2.2.2.2.1
+  have e : monoListLbOwn (GF := GF) γk.rlog Pc ⊢ monoListLbOwn γ.raft.log Pc := by rw [hr]
+  ihave #Hlb' := e $$ Hlb
+  iunfold srvRLog at HL
+  ihave %Hp := mono_list_auth_lb_valid γ.raft.log _ L Pc $$ HL Hlb'
+  have hxL := (claimsOf_prefix γk Hp.2).subset hx
+  have hk : uint.nat (kvClaim γk P) = c := by rw [kvClaim_eqv γ γk P Pc heq Hok.2.2.2.1]; exact hc
+  cases hRk : R !! kvClaim γk P with
+  | some r =>
+    ihave Hc := BigSepM.bigSepM_lookup (by exact hRk) $$ Hm
+    icases Hc with ⟨-, #Hre, -⟩
+    irevert Hre
+    rw [hk]
+    iintro #Hre
+    iexfalso
+    iapply (eoInvK_unspent (GF := GF) γk L c mid j γa r.2 f hlm hxL hf)
+    iframe Heo Hrow Hre
+  | none =>
+    imod (eoInvK_spend (GF := GF) γk L c mid j γa γl f hlm hxL hf) $$ [Heo Hrow] with ⟨Heo, Hrow, #He⟩
+    · iframe Heo Hrow
+    imod Hclose $$ [HL Hσ Hh HGd Heo] with -
+    · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HGd Heo; ipureintro; exact Hok
+    imod (realTimeLbK_maxL (GF := GF) γk G) $$ Hg with ⟨%τp, #Hτp, %hτp⟩
+    imod (ghost_map_insert_persist (GF := GF) (γ := γk.lt.pr) (kvClaim γk P) ((τp, γl) : Rat × GName)
+      (by exact hRk)) $$ HR with ⟨HR, #Hk⟩
+    imod Hclose2 $$ [HR HG] with -
+    · inext
+      iunfold promoInvK
+      iexists (R.insert (kvClaim γk P) ((τp, γl) : Rat × GName)), G
+      iframe HR HG Hg
+      isplitl []
+      · iapply (BigSepM.bigSepM_insert (by exact hRk)).2
+        iframe Hm
+        rw [hk]
+        iframe Hτp He
+        iexists P, Pc
+        iframe HP Hlb
+        ipureintro
+        exact ⟨heq, rfl⟩
+      · ipureintro
+        intro g hg c' r hr' hc'
+        rcases (GMap.lookup_insert_Some R _ _ _ _).1 (by exact hr') with ⟨rfl, rfl⟩ | ⟨-, hr''⟩
+        · exact hτp g hg
+        · exact hinv g hg c' r (by exact hr'') hc'
+    imodintro
+    iframe Hrow He
+    iexists (kvClaim γk P), τp
+    iframe Hτp Hx
+    isplitr
+    · ipureintro; exact hk
+    iunfold promoRecK
+    iexact Hk
 
 /-- A log whose requested entries end with `x` splits at the entry that is `x`. -/
 theorem opsOf_split_last (x : LogEntry) (os : List LogEntry) (L : List EntryModel)

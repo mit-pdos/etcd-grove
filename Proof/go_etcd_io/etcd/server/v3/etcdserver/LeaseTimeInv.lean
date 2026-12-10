@@ -91,6 +91,44 @@ instance promoRecK_persistent (γk : KVNames) (c : w64) (τ : Rat) (γl : GName)
     Persistent (promoRecK (GF := GF) γk c τ γl) := by
   unfold promoRecK; infer_instance
 
+/-- (#90 pg43, S7c) **A reached real time past every registration's** (the records' `τp`, `kvInv_claimSpendRec`): the
+latest of the list's reached times, `0` for none. -/
+theorem realTimeLbK_maxL (γk : KVNames) (G : List (Rat × List w64)) :
+    ([∗list] g ∈ G, realTimeLbK (GF := GF) γk g.1) ⊢ |==> ∃ τ : Rat, realTimeLbK γk τ ∗ ⌜∀ g ∈ G, g.1 ≤ τ⌝ := by
+  induction G with
+  | nil =>
+    iintro -
+    imod monoNatLbOwn_0 (GF := GF) γk.clk with #H0
+    imodintro
+    iexists 0
+    isplitl []
+    · unfold realTimeLbK realTimeLbG
+      iexists 0
+      iframe H0
+      ipureintro; exact Rat.le_refl
+    · ipureintro; intro g hg; simp at hg
+  | cons g0 G ih =>
+    iintro H
+    ihave ⟨#Hg, Hr⟩ := (BigSepL.bigSepL_cons).1 $$ H
+    imod ih $$ Hr with ⟨%τ, #Hτ, %hτ⟩
+    imodintro
+    by_cases hle : g0.1 ≤ τ
+    · iexists τ
+      iframe Hτ
+      ipureintro
+      intro g hg
+      rcases List.mem_cons.1 hg with rfl | hg
+      · exact hle
+      · exact hτ g hg
+    · have hlt : τ < g0.1 := Rat.not_le.1 hle
+      iexists g0.1
+      iframe Hg
+      ipureintro
+      intro g hg
+      rcases List.mem_cons.1 hg with rfl | hg
+      · exact Rat.le_refl
+      · exact Rat.le_trans (hτ g hg) (Rat.le_of_lt hlt)
+
 /-- **A registered real time `τ`, validated for the claim `k`** (persistent): every record existing at the
 registration is of a claim `≤ k`, so every record of a claim `> k` was made later, at a real time `≥ τ`. -/
 def stampOkK (γk : KVNames) (k : w64) (τ : Rat) : IProp GF :=
@@ -348,10 +386,16 @@ def spRow (γk : KVNames) (mid : w64) (γa : GName) (f : Nat) : IProp GF :=
 
 /-- (S5c of the promise ghost, ledger 2026-12-10 pg19) **The spend of the claim `c` of member `mid`**: `mid`'s
 spender row below `c` becomes the row at `c` and `c`'s promote record, owned by any lessor name `γl` (what
-`kvInv_spend` gives at a committed prefix holding the claim). Persistent. -/
+`kvInv_spend` gives at a committed prefix holding the claim). Persistent. (#90 pg43, ledger "2026-12-11 pg41 (S7c)"
+on the record, ruling 2 of coordinator-E #84 7602833783) With the claim's promotion record, made in the same step
+(`kvInv_claimSpendRec`): its reached real time `τp` and the clock mirror, from which `leasePromote` makes
+`lease.reachedBy τp` (`reachedBy_of_lbK`). Unguarded: spends happen only in a revocable deployment (`srvLPEv`'s
+revocable arm), where the KV invariant has the mirror. -/
 def claimSpend (γk : KVNames) (mid : w64) (c : Nat) : IProp GF :=
   iprop(□ ∀ (γa γl : GName) (f : Nat), ⌜f < c⌝ -∗ spRow γk mid γa f ={⊤}=∗
-    spRow γk mid γa c ∗ c ↪[γk.lt.eo]□ (some γl : Option GName))
+    spRow γk mid γa c ∗ c ↪[γk.lt.eo]□ (some γl : Option GName) ∗
+    ∃ (k : w64) (τp : Rat), ⌜uint.nat k = c⌝ ∗ promoRecK γk k τp γl ∗ realTimeLbK γk τp ∗
+      leasetiming.clockTieX γk)
 
 instance claimSpend_persistent (γk : KVNames) (mid : w64) (c : Nat) :
     Persistent (claimSpend (GF := GF) γk mid c) := by
@@ -429,6 +473,30 @@ theorem eoInvK_spend (γk : KVNames) (L : List EntryModel) (c : Nat) (mid j : w6
         · iexact Hsp
         · iexact Ha
       · iexact Ht
+  · iunfold eoSpent at Hs
+    icases Hs with ⟨%γa', #Hsp', #Hlb'⟩
+    ihave %Heq := ghostMapElem_agree (GF := GF) _ γk.lt.sp _ _ _ _ $$ Hsp Hsp'
+    obtain rfl := Option.some.inj Heq
+    ihave %Hv := monoNatLbOwn_valid (GF := GF) γa 1 f c $$ Ha Hlb'
+    exfalso
+    exact absurd Hv.2 (by omega)
+
+/-- (#90 pg43, S7c) **A claim the row below it can still spend has no owner yet**: in a revocable deployment, with
+`mid`'s spender row below the claim `c` of `mid` in the log's claims, no `c ↪[eo]□ some γl` exists (an unspent slot owns
+the `none` entry; a spent one's record would put the row's floor at least at `c`). What `kvInv_claimSpendRec` uses to
+find the promotion records free at the claim. -/
+theorem eoInvK_unspent (γk : KVNames) (L : List EntryModel) (c : Nat) (mid j : w64) (γa γl : GName) (f : Nat)
+    (hlm : γk.lm = .revocable) (hx : (c, mid, j) ∈ claimsOf γk L) (hf : f < c) :
+    eoInvK (GF := GF) γk L ∗ spRow γk mid γa f ∗ c ↪[γk.lt.eo]□ (some γl : Option GName) ⊢ False := by
+  unfold eoInvK spRow
+  rw [if_pos hlm]
+  iintro ⟨⟨%O, %S, HO, HS, %Hdom, Hl⟩, ⟨#Hsp, Ha⟩, #He⟩
+  icases BigSepL.bigSepL_mem_acc hx $$ Hl with ⟨Hx, -⟩
+  iunfold eoSlot at Hx
+  icases Hx with (Ht | ⟨%γl', #He', #Hs⟩)
+  · iunfold promoTok at Ht
+    ihave %Heq := ghostMapElem_agree (GF := GF) _ γk.lt.eo _ _ _ _ $$ Ht He
+    cases Heq
   · iunfold eoSpent at Hs
     icases Hs with ⟨%γa', #Hsp', #Hlb'⟩
     ihave %Heq := ghostMapElem_agree (GF := GF) _ γk.lt.sp _ _ _ _ $$ Hsp Hsp'

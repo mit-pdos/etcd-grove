@@ -728,5 +728,32 @@ theorem closeOkK_of_seal (γk : KVNames) (γs : ServerRaftNames) (γl : GName) (
 
 end srv
 
+section srvH
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
+
+/-- (#90 pg43, S7c; design `notes/lease-promise-ghost-s78.md` §1.1 (b)) **A KV-level reached time is the lessor's
+`reachedBy`**: the mirror (instance-free, at the program's clock semantics) makes `realTimeLbK γk X` the extension's
+bound (`clockTieInv_lower`). At a `HeapGS` (as `clockTieX_raiseH`), the invariants a weakest precondition over `hG`
+eliminates. What `leasePromote` gives `Promote` of its claim's record (`claimSpend`'s). -/
+theorem reachedBy_of_lbK (γk : KVNames) (E : CoPset) (hE : (↑leasetiming.clockTieN : CoPset) ⊆ E) (X : Rat) :
+    ⊢ leasetiming.clockTieX (Gg := hG.goose_globalGS) γk -∗ realTimeLbK γk X -∗
+      |={E}=> lease.reachedBy (GF := GF) X := by
+  iintro #Hx #Hτ
+  unfold leasetiming.clockTieX
+  icases Hx with ⟨%S, %hok, %hX, -, #Hi⟩
+  imod (leasetiming.clockTieInv_lower (Gg := hG.goose_globalGS) γk E hE X) $$ Hi Hτ with ⟨%n, #Hn, %hn⟩
+  imodintro
+  unfold lease.reachedBy
+  iexists S, hok, hX, n
+  iframe Hn
+  ipureintro
+  exact hn
+
+end srvH
+
 end EtcdGrove
 end Perennial

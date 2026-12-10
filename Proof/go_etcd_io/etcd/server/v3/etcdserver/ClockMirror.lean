@@ -131,6 +131,33 @@ theorem clockTieInv_raise (γk : KVNames) (E : CoPset) (hE : (↑clockTieN : CoP
     ipureintro
     exact Rat.le_refl
 
+/-- (#90 pg43, S7c; design `notes/lease-promise-ghost-s78.md` §1.1 (b)) **A KV-level bound is the extension's**: the
+mirror's authority is above every `realTimeLbK` bound, and the extension's real time is past the authority. What
+`reachedBy_of_lbK` makes `lease.reachedBy` of. -/
+theorem clockTieInv_lower (γk : KVNames) (E : CoPset) (hE : (↑clockTieN : CoPset) ⊆ E) (X : Rat) :
+    ⊢ clockTieInv (Gg := Gg) γk -∗ realTimeLbK γk X -∗
+      |={E}=> ∃ n : Nat, realTimeLb (G := Gg) n ∗ ⌜X ≤ (n : Rat)⌝ := by
+  have := hE
+  iintro #Hi #Hx
+  unfold clockTieInv
+  iinv Hi with >Hm Hclose
+  iunfold clockMirror at Hm
+  icases Hm with ⟨%n, Ha, #Hn⟩
+  unfold realTimeLbK realTimeLbG
+  icases Hx with ⟨%n', #Hlb, %hX⟩
+  unfold realTimeAuth
+  ihave %Hv := monoNatLbOwn_valid (GF := GF) γk.clk 1 n n' $$ Ha Hlb
+  imod Hclose $$ [Ha] with -
+  · inext
+    unfold clockMirror realTimeAuth
+    iexists n
+    iframe Ha Hn
+  imodintro
+  iexists n
+  iframe Hn
+  ipureintro
+  exact Rat.le_trans hX (by exact_mod_cast Hv.2)
+
 end glob
 
 /-! ### The mirror without the clock's instances (#90 pg25, S7a; coordinator-E #84 7597332174, R-m)

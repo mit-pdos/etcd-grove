@@ -53,7 +53,7 @@ theorem EtcdServer.leasePromote.wp_proof
       rw [if_pos hlm]
       icases Hev with ⟨-, #Hcs, %Pc, #HPc, %HP⟩
       iunfold claimSpend at Hcs
-      imod Hcs $$ %γa %γl %f %hf Hr with ⟨Hr, #He⟩
+      imod Hcs $$ %γa %γl %f %hf Hr with ⟨Hr, #He, -⟩
       imodintro
       isplitl [Hr]
       · iintro -
