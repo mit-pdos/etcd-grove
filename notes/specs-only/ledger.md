@@ -34815,7 +34815,7 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `AdequacyMember` → `NewServer_dist`, `StartAuth`'s `authLease`, etcdstart's `specG` callers) pass it; every other caller
   (the crash and restart paths, the non-revocable examples) discharges the wand from `ρ.rd.kv.lm ≠ .revocable`.
 - **Status:** walk done (`tmp/pg11-rows.md`). The allocation's mint: see `notes/lease-stage-b.md` pg11 for what is built.
-  The forms' text and the threading of the rights from the allocation to the forms' callers: not yet made (pg11's
-  handoff lists the files).
+  The threading of the rights from the allocation to the forms' callers: built at pg13. The forms' text: made at pg14
+  (the four pres gain `"Hsp"`, after `"Hwtok"`; `srvReqIds_elim` returns the right; the callers pass it), built.
 - **Decision:** S6-b option (1), approved by coordinator-E as the fallback (#90) and OKed by etcd-grove-d4 (#84
   7589956416), to ride in d4's "Landing 1" beside the `minTTLCfg D mt` conjunct the same forms gain there.

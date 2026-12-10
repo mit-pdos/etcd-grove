@@ -419,6 +419,8 @@ theorem NewServer.wp_proofGAtA_keeps
         "#Hpmint" ∷ srvPropMint ρ.rd.raft ρ.ids ∗ "#Hrdctx" ∷ srvRdCtxInv ρ.rd.raft ρ.ids.issued ∗
         "Hids" ∷ idShare ρ.ids ∗
         "Hwtok" ∷ idWaitTok ρ.ids ∗
+        -- (pg14) the registration right (`NewServer.specGAtA`'s `"Hsp"`; registered at step 4)
+        "Hsp" ∷ (⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id) ∗
         "Hkvs" ∷ srvApi.newServerStoreFreshA E₀.γs ∗
         "Hcok" ∷ ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
         "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗

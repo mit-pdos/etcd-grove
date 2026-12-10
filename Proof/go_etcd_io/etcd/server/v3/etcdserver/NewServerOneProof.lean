@@ -143,7 +143,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   icases srvMemberDir_solo_stopped γ ρ id cfg.DataDir' w $$ Hdir with ⟨%hd, Himg⟩
   obtain ⟨HrN, Hnsm⟩ := hd
   icases srvReqIds_elim ρ E₀ id $$ Hids with
-    ⟨%Hpfx, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hids, Hwtok, #Hpmint, #Hrdctx⟩
+    ⟨%Hpfx, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hids, Hwtok, #Hpmint, #Hrdctx, -⟩
   icases kvMember_elim ρ E₀ $$ Hkv with ⟨%hkv, #Hkvinv, Hkvs, Hcok, Hrev, Hrd, Hlw⟩
   obtain ⟨Hc0, Hch0, Hlog0, HNx0⟩ := hkv
   ihave Hlslot := lease.lessorFresh_elim γl $$ Hlease
@@ -316,7 +316,7 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
   ihave Hnboot := (raft.nodeStartAt_boot_iff γ.cl srvClusterN γ.vs id ctxs).1 $$ Hns
   icases snap.dirFresh_elim (γ.snapLoc id) $$ Hsd with ⟨%γd, %Hsloc, Hsdir⟩
   icases srvReqIds_elim ρ E₀ id $$ Hids with
-    ⟨%Hpfx, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hids, Hwtok, #Hpmint, #Hrdctx⟩
+    ⟨%Hpfx, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hids, Hwtok, #Hpmint, #Hrdctx, Hsp⟩
   icases kvMember_elim ρ E₀ $$ Hkv with ⟨%hkv, #Hkvinv, Hkvs, Hcok, Hrev, Hrd, Hlw⟩
   obtain ⟨Hc0, Hch0, Hlog0, HNx0⟩ := hkv
   ihave Hlslot := lease.lessorFresh_elim γl $$ Hlease

@@ -70,17 +70,18 @@ theorem srvReqIds_intro_nr (ρ : ReqNames) (E₀ : apply.AEnv GF) (id : w64)
   iintro %h
   exact absurd h hlm
 
-/-- **`srvReqIds`'s elimination** (the registration right dropped, until the promise ghost's 5c registers it) to today's pieces (`NewServer`'s `Hidc`, `Hpfxi`, `Hidk`, `HNZ0`, `Hids`, `Hwtok`,
+/-- **`srvReqIds`'s elimination** (with the registration right, pg14: the `NewServer` forms take it, `"Hsp"`) to today's pieces (`NewServer`'s `Hidc`, `Hpfxi`, `Hidk`, `HNZ0`, `Hids`, `Hwtok`,
 `Hpmint`, `Hrdctx` and the premise on `ρ.ids.pfx`). -/
 theorem srvReqIds_elim (ρ : ReqNames) (E₀ : apply.AEnv GF) (id : w64) :
     srvReqIds ρ E₀ id ⊢
       ⌜ρ.ids.pfx = idPfxOf (W16 (uint.Z id))⌝ ∗
       idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
       idPfxInv ρ.ids.gen ρ.ids.pfx ∗ idKeyFactAt ρ.ids.fs ρ.ids.key E₀.γs.slog ∗ idNoZero ρ.ids ∗
-      idShare ρ.ids ∗ idWaitTok ρ.ids ∗ srvPropMint ρ.rd.raft ρ.ids ∗ srvRdCtxInv ρ.rd.raft ρ.ids.issued := by
+      idShare ρ.ids ∗ idWaitTok ρ.ids ∗ srvPropMint ρ.rd.raft ρ.ids ∗ srvRdCtxInv ρ.rd.raft ρ.ids.issued ∗
+      (⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id) := by
   unfold srvReqIds
-  iintro ⟨Hm, Hp, Hr, -⟩
-  iframe Hp Hr
+  iintro ⟨Hm, Hp, Hr, Hsp⟩
+  iframe Hp Hr Hsp
   iapply (idutil.idMember_elim ρ.ids E₀.γs.slog _ srvFloorFacts)
   iexact Hm
 
