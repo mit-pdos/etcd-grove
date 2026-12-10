@@ -140,14 +140,18 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
   iprop(□ ∀ (σ : StorContents) (i : w64) (L : List EntryModel) (D : backend.Data)
       (M : GMap Loc MemStorNamesRec) (γd γm : GName) (cn : Nat)
       -- the WAL store: its area, names, code's phase and the phase's closed form
-      (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γnm γds γtw : GName) (o : WalRPh) (md : WalMeta)
+      (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds γtw : GName) (o : WalRPh) (md : WalMeta)
+      -- (4(b), Q4) the caller's per-record state during catch-up (`catchUpHook`)
+      (Qa : WalHist → IProp GF)
       (c0 : StorContents) (H : List StorContents) (m : Nat)
       -- the data store: its names, abstract state, the backend file's claim, the open's mode
       (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino)
       (IC0 : backend.Data → backend.Data → IProp GF) (Out0 : backend.Data → IProp GF) (gic0 gout0 γo : GName)
       -- the revival's recovery open (a torn WAL may reach it, `nt = false`)
       (IC1 : backend.Data → backend.Data → IProp GF) (Out1 : backend.Data → IProp GF) (gic1 gout1 γo1 : GName),
-    ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+    -- (4(b), coordinator-E #84 7595595651, N1 (ii)) the backend may be ahead of the WAL's commit (catch-up); the boot
+    -- log's length bounded (satisfiable: S0b's `bootLen` producer, from the boot log, a handful of conf changes)
+    ⌜σ.b ≤ uint.nat i ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧ γ.cl.bootLen ≤ 2 ^ 60 ∧
       (σ.b = 0 → σ.base.term' = W64 0) ∧
       γ.cl.bootLen ≤ uint.nat i ∧ 0 < γ.cl.bootLen ∧ γ.cl.bootLen = γ.boot.length ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
@@ -186,7 +190,9 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
         -- the WAL: code's witness, the store and the area's invariants, the code-held files, the area's share
-        walRW γw γk γhw o ∗ walHdlQ γhw ∗ walStore walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗ walAreaInv a ∗
+        walRW γw γk γhw γhw2 o ∗ walHdlQ γhw ∗ walHdlQ γhw2 ∗
+        walStore walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ∗ walAreaInv a ∗
+        Qa (walRestartHist o.Hs) ∗ catchUpHook σ i (metaTermOf D) D Qa ∗
         walFilesH a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
         -- the data client's side, both opens' inputs (the revival's recovery open's), the client's certificate laws
         dataClientR cfg dc cl g γt d J i0 ∗ dataOpenIn g cl IC0 Out0 gic0 gout0 γo ∗
@@ -207,8 +213,12 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
-          (∃ h : WalH GF, bootOkRK cfg γ id N dir σ o.Hs i L D M b (some i0) (hw := some h) ∗
-            ⌜h.toWalA = a⌝ ∗ walRestartPostH X γw γhw (token γtw) o md h) ∗
+          ∃ (σ' : StorContents) (Hs' : WalHist) (o' : WalRPh),
+            ⌜catchUpRel σ o.Hs i (metaTermOf D) D σ' Hs' ∧ walRead Hs' = some σ' ∧ walReadFacts σ' ∧
+              o'.Hs = Hs' ∧ o'.ic = o.ic ∧ o'.dr = o.dr⌝ ∗
+            Qa (walRestartHist Hs') ∗
+            (∃ h : WalH GF, bootOkRK cfg γ id N dir σ' Hs' i L D M b (some i0) (hw := some h) ∗
+              ⌜h.toWalA = a⌝ ∗ walRestartPostH2 X γw γhw γhw2 (token γtw) o' md h) ∗
           dataKeptK dc cl g γt d J i0 D γo ∗
           dataTakeFree g cn ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG dc g)) }})
@@ -220,7 +230,7 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
   letI : MemStorReg GF := ⟨γ.reg⟩
   iprop(□ ∀ (σ : StorContents) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
       (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF) (γd γm : GName) (cn : Nat)
-      (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γnm γds γtw : GName) (o : WalRPh) (md : WalMeta)
+      (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds γtw : GName) (o : WalRPh) (md : WalMeta)
       (c0 : StorContents) (H : List StorContents) (m : Nat)
       (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino)
       (IC0 IC1 : backend.Data → backend.Data → IProp GF) (Out0 Out1 : backend.Data → IProp GF)
@@ -269,7 +279,8 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        walRW γw γk γhw o ∗ walHdlQ γhw ∗ walStore walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗ walAreaInv a ∗
+        walRW γw γk γhw γhw2 o ∗ walHdlQ γhw ∗ walHdlQ γhw2 ∗
+        walStore walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ∗ walAreaInv a ∗
         walFilesH a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
         storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗
         -- the data client's side, both opens' inputs, the client's certificate laws
@@ -294,7 +305,7 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
           (∃ (is i1 : Fs.Ino) (h : WalH GF), bootOkRK cfg γ id N dir σ o.Hs j Ls Ds M b (some i1) (hw := some h) ∗
-            ⌜h.toWalA = a⌝ ∗ walRestartPostH X γw γhw (token γtw) o md h) ∗
+            ⌜h.toWalA = a⌝ ∗ walRestartPostH2 X γw γhw γhw2 (token γtw) o md h) ∗
           R' ∗ dataRecK dc cl g γt d J γo1 j ∗
           dataTakeFree g cn ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG dc g)) }})
@@ -361,15 +372,15 @@ statement at `nt = false`: `Fw := bootFwL` of the store, pinned at the phase's i
 `bootFwT`, the same files with the phase's incarnation torn; `Ph` the member's snapshot directory's bare handle, the
 take's token `snapSaved γd`). Holds: `bootRestartS.backend_of`, from the lent torn law. -/
 abbrev bootRestartS.backend.law : Prop :=
-  ∀ [MemStorReg GF] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γds γtw : GName)
+  ∀ [MemStorReg GF] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γhw2 γnm γds γtw : GName)
     (o : WalRPh) (σ : StorContents) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
     o.dr = false → walRead o.Hs = some σ →
     bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) false
-      (bootFwL (walRWQ γw γk γhw)
-        iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗
+      (bootFwL (walRWQ γw γk γhw γhw2)
+        iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ∗
           walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs)
-      (bootFwT (walRWQ γw γk γhw)
-        iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗
+      (bootFwT (walRWQ γw γk γhw γhw2)
+        iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ∗
           walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs o.iw)
       (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd)
 
@@ -384,9 +395,9 @@ theorem bootRestartS.backend_of
     (hBB : ∀ [MemStorReg GF] Fw FwT Phd Tk, recoverSnapshot.specAtM (GF := GF) (hG := hG) false Fw FwT Phd Tk →
       bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) false Fw FwT Phd Tk) :
     bootRestartS.backend.law (GF := GF) (hG := hG) := by
-  intro _ a X _ γw γk γhw γnm γds γtw o σ γd img Rm hdr hσ
+  intro _ a X _ γw γk γhw γhw2 γnm γds γtw o σ γd img Rm hdr hσ
   exact bootRestartG.backend_ofS (GF := GF) (hG := hG) hT (fun Fw FwT Phd Tk h => hRS Fw FwT Phd Tk h)
-    (fun Fw FwT Phd Tk h => hBB Fw FwT Phd Tk h) a X γw γk γhw γnm γds (token γtw) o σ hdr hσ γd img Rm
+    (fun Fw FwT Phd Tk h => hBB Fw FwT Phd Tk h) a X γw γk γhw γhw2 γnm γds (token γtw) o σ hdr hσ γd img Rm
 
 /-- DATA's `dataPathLaw` is CORE's `bootPathLaw` (the same text). -/
 theorem dataPathLaw_iff (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
@@ -496,9 +507,9 @@ theorem bootRestartS.kept_holds
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro #Hpkg
   unfold bootRestartS.kept
-  iintro !> %σ %i %L %D %M %γd %γm %cn %a %X %γw %γk %γhw %γnm %γds %γtw %o %md %c0 %H %m %dc %cl %g %γt %d %J %i0 %IC0
+  iintro !> %σ %i %L %D %M %γd %γm %cn %a %X %γw %γk %γhw %γhw2 %γnm %γds %γtw %o %md %Qa %c0 %H %m %dc %cl %g %γt %d %J %i0 %IC0
     %Out0 %gic0 %gout0 %γo %IC1 %Out1 %gic1 %gout1 %γo1 %Hp Himg Hpair HrtC HrkC
-  obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hbl, Hbeq, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HM, Hbnd,
+  obtain ⟨Hbi, Hrf, Hbc, Hb60, Hb0, Hbi', Hbl, Hbeq, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HM, Hbnd,
     Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdd, hsl, hdb, hcl⟩ := Hp
   -- the backend's stored index is `i` (the image's meta keys): the revival's index bound
   icases Himg with ⟨%γkk, %A, %u, %hIm, Hmv⟩
@@ -510,21 +521,24 @@ theorem bootRestartS.kept_holds
   have hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2
   have hc : 0 < σ.commit := Nat.lt_of_lt_of_le Hbl Hbc
   have hdir' : a.dir = cfg.DedicatedWALDir' := by rw [Hadir, Hwd]
-  have hL := bootRestartG.lens_storeR (GF := GF) (hG := hG) hStep cfg a X hX γw γk γhw γnm γds (token γtw) o σ md c0 H m ho hdr
+  rcases Nat.lt_or_ge σ.commit (uint.nat i) with _Hahead | Hic
+  · -- WIP (4(b) design steps 5-6, not done): the backend ahead of the WAL's commit, over the caught-up core
+    sorry
+  have hL := bootRestartG.lens_storeR (GF := GF) (hG := hG) hStep cfg a X hX γw γk γhw γhw2 γnm γds (token γtw) o σ md c0 H m ho hdr
     hσ hc Hrf hdir'
   have hcore := bootstrap.wp_restartKeptG (GF := GF) (hG := hG) hC false (X := Unit)
     (fun _ dd => snapDirInvB (config.snapDirOf dd) γd (dataImgG dc cl g) (dataRmG dc g))
-    (fun _ => snapSaved γd) walStoreN (walRWQ γw γk γhw) (walClosedRowsX a X) (fun _ => iprop(True))
-    iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗
+    (fun _ => snapSaved γd) walStoreN (walRWQ γw γk γhw γhw2) (walClosedRowsX a X) (fun _ => iprop(True))
+    iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ∗
       walAreaInv a) o o.drop o.iw
-    (bootFwT (walRWQ γw γk γhw)
-      iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗
+    (bootFwT (walRWQ γw γk γhw γhw2)
+      iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ∗
         walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs o.iw)
     cfg U γ o.ic.1 N dir γ.vs σ o.Hs i L D M a o.ic.2 (dataTakeFree g cn) γd (dataImgG dc cl g)
     (dataRmG dc g) TLink.triv (fun _ => iprop(True))
-    _ (walRestartPostH X γw γhw (token γtw) o md) hL (fun _ => .rfl)
-    (fun _ => hBack a X γw γk γhw γnm γds γtw o σ γd (dataImgG dc cl g) (dataRmG dc g) hdr hσ)
-    (fun _ => bootRestartG.tornTail_storeR hC hStep a X hX γw γk γhw γnm γds (token γtw) o σ md c0 H m ho hdr hσ Hrf)
+    _ (walRestartPostR a X γw γk γhw γhw2 γnm γds (token γtw) o md) hL (fun _ => .rfl)
+    (fun _ => hBack a X γw γk γhw γhw2 γnm γds γtw o σ γd (dataImgG dc cl g) (dataRmG dc g) hdr hσ)
+    (fun _ => bootRestartG.tornTail_storeR hC hStep a X hX γw γk γhw γhw2 γnm γds (token γtw) o σ md c0 H m ho hdr hσ Hrf)
     (dataFx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo) (dataMd g cl IC0 Out0 gic0 gout0 γo) i0
     (dataQu0 dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo)
     (dataKp g cl IC1 Out1 gic1 gout1 γo1) (dataKeptK dc cl g γt d J i0 D γo) srvRowShare (some srvRowShare)
@@ -539,11 +553,11 @@ theorem bootRestartS.kept_holds
     iframe Hmv
     ipureintro; exact hIm
   iintro %Φ
-  ihave Hc2 := Hc $$ %Φ
+  ihave Hc2 := Hc $$ %(fun v => iprop(|NC={⊤}=> Φ v))
   icases Hc2 with #Hc2
-  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, Hq, #Hst, #Hai, Hfh, Harea, #Htp, Hcl, Hin, HKp, #Hl0, #Hl1, Hdirs,
+  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, Hq, Hq2, #Hst, #Hai, HQa, #-, Hfh, Harea, #Htp, Hcl, Hin, HKp, #Hl0, #Hl1, Hdirs,
     ⟨%hsd, Hpre, Hγm⟩, #Hbn, #Hkr, Htok⟩ HΦ
-  ihave Hw : walRWQ γw γk γhw o $$ [Hw Hq]
+  ihave Hw : walRWQ γw γk γhw γhw2 o $$ [Hw Hq]
   · iunfold walRWQ; iframe Hw Hq
   icases snapDirPre_bare _ _ _ _ $$ Hpre with ⟨#Hsb, Hpre⟩
   icases dataClientR_pers cfg dc cl g γt d J i0 $$ Hcl with ⟨Hcl, #Hds, #Hbo⟩
@@ -555,6 +569,7 @@ theorem bootRestartS.kept_holds
   ihave #Hpath := dataPathLaw0 cfg dc cl g γt d J i0 D IC0 Out0 gic0 gout0 γo
   ihave Htake := dataRevTake cfg γ dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 γd γm cn i
     σ.base.index' hnf hdb hcl hD hsd.2 hdd (Option.some.inj (hsd.1.symm.trans hsl)) $$ [$Hsb $Hbn $Hkr $Hds $Hbo]
+  iapply wp_ncfupd_post _ _ rfl
   iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Hcl Hin HKp Hdirs Hpre Hγm Htake Htok]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Htp HKp Hdirs Htok Hγm
     isplitr
@@ -590,14 +605,31 @@ theorem bootRestartS.kept_holds
     · itrivial
     iintro %_; itrivial
   inext
-  iintro %b %err ⟨Htt, Hb⟩
+  iintro %b %err ⟨Htt, Hb⟩ Hnc
+  icases Hb with (%Herr | ⟨%Herr, ⟨%h, Hok, %ha, Hpr⟩, -, HQk, -, Hγm, #Hsdo⟩)
+  · imodintro; iframe Hnc
+    iapply HΦ
+    iframe Htt
+    ileft; ipureintro; exact Herr
+  -- not ahead: catch-up wrote nothing; the second one-shot shot at the first open's handle
+  imod walRestartPostR_settle a X γw γk γhw γhw2 γnm γds (token γtw) o md h ha ⊤ CoPset.subseteq_top
+    $$ [Hpr Hq2 Hnc] with ⟨Hnc, Hpr⟩
+  · iframe Hpr Hq2 Hnc
+  imodintro; iframe Hnc
   iapply HΦ
   iframe Htt
-  icases Hb with (%Herr | ⟨%Herr, Hok, -, HQk, -, Hγm, #Hsdo⟩)
-  · ileft; ipureintro; exact Herr
   iright
-  iframe Hok HQk Hγm Hsdo
-  ipureintro; exact Herr
+  iframe HQk Hγm Hsdo
+  isplitr
+  · ipureintro; exact Herr
+  iexists σ, o.Hs, o
+  iframe HQa
+  isplitr
+  · ipureintro
+    exact ⟨Or.inl ⟨Hic, rfl, rfl⟩, hσ, Hrf, rfl, rfl, rfl⟩
+  iexists h
+  iframe Hok Hpr
+  ipureintro; exact ha
 
 include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem inj in
 /-- **The recover case holds** (`bootstrap.wp_restartRecoverG` at the stores). -/
@@ -613,7 +645,7 @@ theorem bootRestartS.recover_holds
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro #Hpkg
   unfold bootRestartS.recover
-  iintro !> %σ %i %D %j %Ls %Ds %M %R' %γd %γm %cn %a %X %γw %γk %γhw %γnm %γds %γtw %o %md %c0 %H %m %dc %cl %g %γt %d %J %i0
+  iintro !> %σ %i %D %j %Ls %Ds %M %R' %γd %γm %cn %a %X %γw %γk %γhw %γhw2 %γnm %γds %γtw %o %md %c0 %H %m %dc %cl %g %γt %d %J %i0
     %IC0 %IC1 %Out0 %Out1 %gic0 %gout0 %γo %gic1 %gout1 %γo1 %Hp HpairD HrtC HrkC Himg Hpair HrkS
   obtain ⟨Hij, Hjb, Hmeta, Hrf, Hbc, Hbl, Hbeq, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit,
     HDne, HM, Hbnd, Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb,
@@ -627,21 +659,21 @@ theorem bootRestartS.recover_holds
   have hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2
   have hc : 0 < σ.commit := Nat.lt_of_lt_of_le Hbl Hbc
   have hdir' : a.dir = cfg.DedicatedWALDir' := by rw [Hadir, Hwd]
-  have hL := bootRestartG.lens_storeR (GF := GF) (hG := hG) hStep cfg a X hX γw γk γhw γnm γds (token γtw) o σ md c0 H m ho hdr
+  have hL := bootRestartG.lens_storeR (GF := GF) (hG := hG) hStep cfg a X hX γw γk γhw γhw2 γnm γds (token γtw) o σ md c0 H m ho hdr
     hσ hc Hrf hdir'
   have hcore := bootstrap.wp_restartRecoverG (GF := GF) (hG := hG) hC false (X := Unit)
     (fun _ dd => snapDirInvB (config.snapDirOf dd) γd (dataImgG dc cl g) (dataRmG dc g))
-    (fun _ => snapSaved γd) walStoreN (walRWQ γw γk γhw) (walClosedRowsX a X) (fun _ => iprop(True))
-    iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗
+    (fun _ => snapSaved γd) walStoreN (walRWQ γw γk γhw γhw2) (walClosedRowsX a X) (fun _ => iprop(True))
+    iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ∗
       walAreaInv a) o o.drop o.iw
-    (bootFwT (walRWQ γw γk γhw)
-      iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗
+    (bootFwT (walRWQ γw γk γhw γhw2)
+      iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ∗
         walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs o.iw)
     cfg U γ o.ic.1 N dir γ.vs σ o.Hs i D j Ls Ds M R' a o.ic.2 (dataTakeFree g cn) γd (dataImgG dc cl g)
     (dataRmG dc g) TLink.triv (fun _ => iprop(True))
-    _ (walRestartPostH X γw γhw (token γtw) o md) hL (fun _ => .rfl)
-    (fun _ => hBack a X γw γk γhw γnm γds γtw o σ γd (dataImgG dc cl g) (dataRmG dc g) hdr hσ)
-    (fun _ => bootRestartG.tornTail_storeR hC hStep a X hX γw γk γhw γnm γds (token γtw) o σ md c0 H m ho hdr hσ Hrf)
+    _ (walRestartPostR a X γw γk γhw γhw2 γnm γds (token γtw) o md) hL (fun _ => .rfl)
+    (fun _ => hBack a X γw γk γhw γhw2 γnm γds γtw o σ γd (dataImgG dc cl g) (dataRmG dc g) hdr hσ)
+    (fun _ => bootRestartG.tornTail_storeR hC hStep a X hX γw γk γhw γhw2 γnm γds (token γtw) o σ md c0 H m ho hdr hσ Hrf)
     (dataFx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo) (dataMd g cl IC0 Out0 gic0 gout0 γo) i0
     (dataQu0 dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo)
     (dataKp g cl IC1 Out1 gic1 gout1 γo1) (dataRecK dc cl g γt d J γo1 j) srvRowShare (some srvRowShare)
@@ -654,11 +686,11 @@ theorem bootRestartS.recover_holds
     ⟨Hij, Hjb, Hrf, Hbc, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HDne, Hbnd, Hadir⟩
   ihave Hc := hcore $$ Hpkg HpairD HrtC HrkC Himg Hpair HrkS
   iintro %Φ
-  ihave Hc2 := Hc $$ %Φ
+  ihave Hc2 := Hc $$ %(fun v => iprop(|NC={⊤}=> Φ v))
   icases Hc2 with #Hc2
-  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, Hq, #Hst, #Hai, Hfh, Harea, #Htp, Hsh, Hcl, Hin, HKp, HKB, #HrgJ, #Hl0, #Hl1, Hdirs,
+  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, Hq, Hq2, #Hst, #Hai, Hfh, Harea, #Htp, Hsh, Hcl, Hin, HKp, HKB, #HrgJ, #Hl0, #Hl1, Hdirs,
     ⟨%hsd, Hpre, Hγm⟩, #Hbn, #Hkr, Htok⟩ HΦ
-  ihave Hw : walRWQ γw γk γhw o $$ [Hw Hq]
+  ihave Hw : walRWQ γw γk γhw γhw2 o $$ [Hw Hq]
   · iunfold walRWQ; iframe Hw Hq
   icases snapDirPre_bare _ _ _ _ $$ Hpre with ⟨#Hsb, Hpre⟩
   icases dataClientR_pers cfg dc cl g γt d J i0 $$ Hcl with ⟨Hcl, #Hds, #Hbo⟩
@@ -671,6 +703,7 @@ theorem bootRestartS.recover_holds
   ihave #Hstop := dataStop cfg dc cl g γt d J i0 D γo
   ihave #Hrec := dataRecLaw cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Ds
     (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hDs $$ [$HKB $HrgJ]
+  iapply wp_ncfupd_post _ _ rfl
   iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Hsh Hcl Hin HKp Hdirs Hpre Hγm Htake Htok]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Htp Hsh HKp Hdirs Htok Hγm
     isplitr
@@ -710,14 +743,26 @@ theorem bootRestartS.recover_holds
     · itrivial
     iintro %_; itrivial
   inext
-  iintro %b %err ⟨Htt, Hb⟩
+  iintro %b %err ⟨Htt, Hb⟩ Hnc
+  icases Hb with (%Herr | ⟨%Herr, ⟨%is, %i1, %h, Hok, %ha, Hpr⟩, HR', HQk, -, Hγm, #Hsdo⟩)
+  · imodintro; iframe Hnc
+    iapply HΦ
+    iframe Htt
+    ileft; ipureintro; exact Herr
+  -- catch-up at `j = σ.b ≤ σ.commit` wrote nothing; the second one-shot shot at the first open's handle
+  imod walRestartPostR_settle a X γw γk γhw γhw2 γnm γds (token γtw) o md h ha ⊤ CoPset.subseteq_top
+    $$ [Hpr Hq2 Hnc] with ⟨Hnc, Hpr⟩
+  · iframe Hpr Hq2 Hnc
+  imodintro; iframe Hnc
   iapply HΦ
   iframe Htt
-  icases Hb with (%Herr | ⟨%Herr, Hok, HR', HQk, -, Hγm, #Hsdo⟩)
-  · ileft; ipureintro; exact Herr
   iright
-  iframe Hok HR' HQk Hγm Hsdo
-  ipureintro; exact Herr
+  iframe HR' HQk Hγm Hsdo
+  isplitr
+  · ipureintro; exact Herr
+  iexists is, i1, h
+  iframe Hok Hpr
+  ipureintro; exact ha
 
 include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem inj in
 /-- **`bootRestartK.law` at the stores' contract** (`compK`'s `Bt := bootRestartS`), from the callee specs.
