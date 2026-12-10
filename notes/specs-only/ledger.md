@@ -30079,3 +30079,14 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   the mirror's term, in place of `rt ≠ 0` alone), and the rows `applyResR`, `applyBuiltR`, `srvRestartAtR` (the
   mirror). At a restart the mirror's certificate comes from raft (`raftState_committedAtTerm`, `StorageHoldsHF`). No
   axiom's statement names these.
+- **Amendment 2 (2026-12-10, GAP-B; coordinator-E #84 7585860448, on 7585833238):** T5/T6's `rkCert` of the stored
+  raft-term key had no source when the key is the backend's opened one (T3's opened case carried no certificate).
+  **T3′:** `metaTMR`'s and `metaRkOk`'s opened case is `⌜m.1 = π.m0.1 ∧ key = π.rk0⌝ ∗ rkCert cl π.rk0`; each open
+  supplies it (first start: `rk0 = none`, `True`; restart: T5's premise; snapshot receive: the sender's certificate in
+  the persistent image description). Go: a stored key with `rt ≠ 0` is written only by `UnsafeSave` from the certified
+  triple (schema/cindex.go:83-86, cindex.go:149); a snapshot's db copies the sender's key. **The graceful path
+  (option 2):** `NewServer.specR` takes `rkCert γ.cl (metaRaftTermOf D)` as a separate premise, supplied by the stop's
+  post; `srvDiskImageAt` unchanged (`Serve_dist`/`NewPeerHandler_dist` stay "same"). E's checks: (1) the fixed
+  per-group walk (`fpmod.py`, by declaration name) finds no axiom reaching `NewServer.specR`/`NewServer.specRAt`
+  (robust-scaffold.json, 2026-12-10): internal; (2) whether the snapshot-receive certificate needs a row in a
+  statement an axiom reaches (`snapRowB2` is reached by `Serve_dist`): reported before any such text change.
