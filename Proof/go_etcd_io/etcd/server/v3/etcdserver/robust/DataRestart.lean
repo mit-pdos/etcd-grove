@@ -305,23 +305,22 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       iexact Hv1
     isplitl [Hf HKB Hdb Hdt2]
     · simp only [dataBkRun, Bool.false_eq_true, ↓reduceIte]
-      isplitr; · ipureintro; exact ⟨rfl, rfl⟩
+      isplitr; · ipureintro; simp
       iunfold dataBkClosed
       iframe Hf
       iapply dataKB_intro g.o cl x D hxD
       iframe Hdb HKB Hdt2
     isplitl [Hdt1]
     · iexact Hdt1
-    isplitr [Hrt]
-    swap
-    · iunfold dataLive; iexact Hrt
-    simp only [dataSnapsB, ↓reduceIte]
-    iexists γk
-    isplitr; · iunfold dataPin; iexact Hps
-    iframe Htk
-    iexists S
-    iframe HS Hsaved
-    ipureintro; exact hS
+    isplitl [Htk HS]
+    · simp only [dataSnapsB, ↓reduceIte]
+      iexists γk
+      isplitr; · iunfold dataPin; iexact Hps
+      iframe Htk
+      iexists S
+      iframe HS Hsaved
+      ipureintro; exact hS
+    iunfold dataLive; iexact Hrt
   imodintro
   iexists γt, g
   iframe Htt Hborn Hsaved Ha2
@@ -394,7 +393,8 @@ theorem dataRunOpen_split (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
   icases Hdn with ⟨Hdn, Hv⟩
   simp only [dataBkRun, Bool.false_eq_true, ↓reduceIte]
   icases Hbk with ⟨%he, Hcl⟩
-  obtain ⟨rfl, rfl⟩ := he
+  obtain ⟨he, rfl⟩ := he
+  subst Dc
   obtain ⟨⟨h1, h2⟩, h3, h4, h5⟩ := htie
   iexists J, i0, Dl
   isplitr; · ipureintro; exact h1

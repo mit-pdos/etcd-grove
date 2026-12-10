@@ -330,7 +330,7 @@ structure DataG where
 /-- (liveinst T2) **The generation's first open's names** (a first start's open, a restart's opens: the recovery's
 rename takes the stopped open's payload back, so its second open reuses them). A live install's new open has names of
 its own (`DataO`). -/
-def DataG.o (g : DataG) : DataO := ⟨g.γdb, g.γdt, g.γrt⟩
+abbrev DataG.o (g : DataG) : DataO := ⟨g.γdb, g.γdt, g.γrt⟩
 
 /-- **The client's parameters** (the member's, opaque to the component): its payload on the backend's two data (T10's
 image facts, today's `srvKBF k`), timeless as `BMode.crash` needs; the received images' certificate (today's
