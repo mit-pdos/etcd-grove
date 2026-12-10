@@ -3200,3 +3200,26 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
 - **Not done (wait for T1):** T3, the threading, `confirmLeaseClaim`'s `stampOkK`, the registration in
   `leaseFreshRead`.
 - No Lean changed; no axiom, no `sorry`; no `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+
+## pg31 (2026-12-11, promise ghost session 31: T1″ (A) green; T3 stopped, its floor is not maintainable)
+
+- **T1″ (A) applied** (coordinator-E, #84 7599471811; ledger "2026-12-11 pg31 (S7b): T1″ (A) applied"): `promoInvK γk γs`
+  and `leaseTimeInvK γk γs` take the member's raft names; each promotion record's prefix carries `srvRLogLb γs P`
+  (`LeaseTimeInv.lean`); `kvInv γ γk`'s last conjunct `leaseTimeInvK γk γ` (`KVAuthModel.lean`, and `kvInvOn_alloc`'s
+  premise); `kvInvOn_alloc_boot`'s premise `leaseTimeInvK γk γs` (`ServerOn.lean`); `register_mint`'s post `∃ P,
+  monoListLbOwn γk.rlog P ∗ srvRLogLb γs P ∗ ⌜kvClaim γk P = c⌝`, `stampOkK_rec`/`closeOkK_of_seal` at `promoInvK γk γs`
+  (`LeaseTimeGhost.lean`); the three arms A1-A3 (`NewServerAlloc.lean:373`, `NewServerAllocOn.lean:237, 573`) call
+  `leaseTimeInvK_alloc γk ⟨γ, [], W64 0⟩`. Fewer sites than estimated (9 in 6 files): no lease path destructures
+  `leaseTimeInvK` by name yet. `kvInvOn_congr` unchanged (fixed `γs`).
+- **Built** (VM, `tmp/pg26-leaves.txt`, 100 targets, the temporary `sorry` at `lessor__Promote.lean:895` OFF in the
+  tree; `tmp/pg31-b1.log`, 406s): green.
+- **T3 stopped before any Lean edit** (ledger "2026-12-11 pg31 (S7b): T3 as approved cannot be maintained"): the
+  approved floor `□ ∀ P, appliedPrefixLb γr P -∗ ⌜kvClaim P ≤ c⌝` is a closed persistent fact over an index that
+  grows (`appliedAtLeast` is a lower bound of `γr.applied`): once a higher claim is applied, a copy a reader kept is
+  refuted, so `setAppliedIndex` cannot re-establish it; the post's wand likewise. Also `applied_jump` (a snapshot)
+  raises the ghost applied index, a fourth maintainer. Proposed T3′: the floor stated at a state (the claim and the
+  ghost applied index `a` read together, `srvRLogLb γr.raft P -∗ ⌜ai0 + |P| ≤ a → kvClaim P ≤ c⌝`, where `a`'s
+  authority is: `srvAppliedBody`, with a share of `γcl`), and `LeaseClaimCurrent`'s post pure over the caller's
+  prefixes given in the pre. Open for coordinator-E. **Restart-arm discharge: not reached** (it is T3's).
+- **Not done (wait for T3′):** the threading, `confirmLeaseClaim`'s `stampOkK`, the registration in `leaseFreshRead`.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.

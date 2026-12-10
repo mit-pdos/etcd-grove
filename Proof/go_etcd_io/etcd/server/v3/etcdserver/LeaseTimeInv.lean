@@ -71,12 +71,14 @@ instance promiseWitK_persistent (γk : KVNames) (id c : w64) : Persistent (promi
 /-- **The promotion records' invariant** (§1.3): the records `R` (`c ↦ (τ, γl)`, each made inside a clock read at
 `Promote`'s first reading: real time had reached `τ`, the claim's owner is `γl`, the claim committed) and the
 registrations `G` (each a real time reached and the claims recorded then); a record not among a registration's
-claims was made after it. -/
-def promoInvK (γk : KVNames) : IProp GF :=
+claims was made after it. (#90 pg31, T1″ (A), coordinator-E #84 7599471811) Each record's prefix is committed, a
+lower bound of the member's committed log (`srvRLogLb γs`, `γs` the member's raft names, the KV invariant's `γ`):
+what a linearizable read covers (`appliedPrefixLb_of_reads`). -/
+def promoInvK (γk : KVNames) (γs : ServerRaftNames) : IProp GF :=
   iprop(∃ (R : GMap w64 (Rat × GName)) (G : List (Rat × List w64)),
     ghostMapAuth γk.lt.pr 1 R ∗ monoListAuthOwn γk.lt.rg 1 G ∗
     ([∗map] c ↦ r ∈ R, realTimeLbK γk r.1 ∗ uint.nat c ↪[γk.lt.eo]□ (some r.2 : Option GName) ∗
-      ∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = c⌝) ∗
+      ∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ srvRLogLb γs P ∗ ⌜kvClaim γk P = c⌝) ∗
     ([∗list] g ∈ G, realTimeLbK γk g.1) ∗
     ⌜∀ g ∈ G, ∀ (c : w64) (r : Rat × GName), R.lookup c = some r → c ∉ g.2 → g.1 ≤ r.1⌝)
 
@@ -581,22 +583,24 @@ invariant at `promiseN` and the promotion records' at `promoN`, the conjunct of 
 path reads them from. Allocated with the KV invariant (`kvInvOn_alloc_boot`), at empty states. (#90 pg25, S7a;
 coordinator-E #84 7597332174, R-m) And, in a revocable deployment, the clock mirror at the program's own clock
 instances (`leasetiming.clockTieX`, instance-free, its instances pinned by `HasExt`): what the clock-reading lease
-paths compare a reading with a K-level bound by. -/
-def leaseTimeInvK (γk : KVNames) : IProp GF :=
-  iprop(inv promiseN (promiseInvK γk) ∗ inv promoN (promoInvK γk) ∗
+paths compare a reading with a K-level bound by. (#90 pg31, T1″ (A)) At the member's raft names `γs` (the
+promotion records' committed prefixes, `promoInvK`). -/
+def leaseTimeInvK (γk : KVNames) (γs : ServerRaftNames) : IProp GF :=
+  iprop(inv promiseN (promiseInvK γk) ∗ inv promoN (promoInvK γk γs) ∗
     (⌜γk.lm = .revocable⌝ -∗ leasetiming.clockTieX γk))
 
-instance leaseTimeInvK_persistent (γk : KVNames) : Persistent (leaseTimeInvK (GF := GF) γk) := by
+instance leaseTimeInvK_persistent (γk : KVNames) (γs : ServerRaftNames) :
+    Persistent (leaseTimeInvK (GF := GF) γk γs) := by
   unfold leaseTimeInvK; infer_instance
 
 /-- **The lease timing's invariants at empty states**: from the authorities of the promises' map `γk.lp`, the
 promotion records' map `γk.lt.pr` and the registrations' list `γk.lt.rg`, each empty (the starts allocate the three
 names fresh, `kvInvOn_alloc_boot`'s callers); (pg25, S7a) with the start's guarded mirror at the KV names' clock. -/
-theorem leaseTimeInvK_alloc (γk : KVNames) (E : CoPset) :
+theorem leaseTimeInvK_alloc (γk : KVNames) (γs : ServerRaftNames) (E : CoPset) :
     ⊢ (⌜γk.lm = .revocable⌝ -∗ leasetiming.clockTieXc γk.clk) -∗
       ghostMapAuth (GF := GF) γk.lp 1 (∅ : GMap w64 GName) -∗
       ghostMapAuth (GF := GF) γk.lt.pr 1 (∅ : GMap w64 (Rat × GName)) -∗
-      monoListAuthOwn (GF := GF) γk.lt.rg 1 ([] : List (Rat × List w64)) ={E}=∗ leaseTimeInvK γk := by
+      monoListAuthOwn (GF := GF) γk.lt.rg 1 ([] : List (Rat × List w64)) ={E}=∗ leaseTimeInvK γk γs := by
   iintro #Htie Hlp Hpr Hrg
   imod inv_alloc promiseN E (promiseInvK (GF := GF) γk) $$ [Hlp] with #Hp
   · inext
@@ -605,7 +609,7 @@ theorem leaseTimeInvK_alloc (γk : KVNames) (E : CoPset) :
     iframe Hlp
     iapply (BigSepM.bigSepM_empty (PROP := IProp GF)).2
     iempintro
-  imod inv_alloc promoN E (promoInvK (GF := GF) γk) $$ [Hpr Hrg] with #Hr
+  imod inv_alloc promoN E (promoInvK (GF := GF) γk γs) $$ [Hpr Hrg] with #Hr
   · inext
     iunfold promoInvK
     iexists ∅, []

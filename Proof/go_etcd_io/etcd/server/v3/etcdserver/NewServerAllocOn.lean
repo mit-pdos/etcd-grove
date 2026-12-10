@@ -234,7 +234,7 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Option GName) with ⟨%γeo, Heo⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Option GName) with ⟨%γsp, Hsp⟩
   let γk : KVNames := { γk0 with st := γst, dep := γdep, lp := γlp, lt := { γk0.lt with pr := γpr, rg := γrg, eo := γeo, sp := γsp } }
-  imod (leaseTimeInvK_alloc (GF := GF) γk ⊤) $$ Htie Hlp Hpr Hrg with #Hlti
+  imod (leaseTimeInvK_alloc (GF := GF) γk ⟨γ, [], W64 0⟩ ⊤) $$ Htie Hlp Hpr Hrg with #Hlti
   -- (#90 pg13) the members' registration rights, minted with the cluster's names (`srvClusterBootOn_allocG`'s)
   imod (spRights_alloc (GF := GF) γk ps ∅ Hnd (fun _ _ => rfl)) $$ Hsp with ⟨%S, Hsp, Hspr⟩
   have hm : kvModel γk (bootEntries γ.boot) =
@@ -570,7 +570,7 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Option GName) with ⟨%γeo, Heo⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Option GName) with ⟨%γsp, Hsp⟩
   let γk : KVNames := { γk0 with st := γst, dep := γdep, lp := γlp, lt := { γk0.lt with pr := γpr, rg := γrg, eo := γeo, sp := γsp } }
-  imod (leaseTimeInvK_alloc (GF := GF) γk ⊤) $$ Htie Hlp Hpr Hrg with #Hlti
+  imod (leaseTimeInvK_alloc (GF := GF) γk ⟨γ, [], W64 0⟩ ⊤) $$ Htie Hlp Hpr Hrg with #Hlti
   -- (#90 pg11) the members' registration rights, minted with the cluster's names
   imod (spRights_alloc (GF := GF) γk ps ∅ Hnd (fun _ _ => rfl)) $$ Hsp with ⟨%S, Hsp, Hspr⟩
   have hm : kvModel γk (bootEntries γ.boot) =

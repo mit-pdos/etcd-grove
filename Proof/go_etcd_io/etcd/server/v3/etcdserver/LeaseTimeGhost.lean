@@ -226,9 +226,9 @@ theorem stampOkK_mono (γk : KVNames) {k k' : w64} (τ : Rat) (h : uint.Z k ≤ 
   exact fun c hc => Int.le_trans (hS c hc) h
 
 /-- **(iii)'s `τ ≤ τs`** (§1.3): a registration validated for `k` precedes every record of a later claim. -/
-theorem stampOkK_rec (γk : KVNames) (E : CoPset) (hE : ↑promoN ⊆ E) (k c : w64) (τ τp : Rat) (γl : GName)
+theorem stampOkK_rec (γk : KVNames) (γs : ServerRaftNames) (E : CoPset) (hE : ↑promoN ⊆ E) (k c : w64) (τ τp : Rat) (γl : GName)
     (hkc : uint.Z k < uint.Z c) :
-    ⊢ inv promoN (promoInvK (GF := GF) γk) -∗ stampOkK γk k τ -∗ promoRecK γk c τp γl -∗ |={E}=> ⌜τ ≤ τp⌝ := by
+    ⊢ inv promoN (promoInvK (GF := GF) γk γs) -∗ stampOkK γk k τ -∗ promoRecK γk c τp γl -∗ |={E}=> ⌜τ ≤ τp⌝ := by
   iintro #Hinv #Hs #Hr
   iinv Hinv with Hi Hclose
   all_goals (try exact hE)
@@ -255,10 +255,11 @@ theorem stampOkK_rec (γk : KVNames) (E : CoPset) (hE : ↑promoN ⊆ E) (k c : 
 /-- (#90 pg27, S7b; design `notes/lease-promise-ghost-s78.md` §1.1 (b)) **A registration**: a reached real time `τ`
 registered with the claims recorded so far (`S`, the records' domain); each listed claim committed (the prefix of
 its record). No clock read: the reached time is `realTimeLbK γk τ`. -/
-theorem register_mint (γk : KVNames) (E : CoPset) (hE : ↑promoN ⊆ E) (τ : Rat) :
-    ⊢ inv promoN (promoInvK (GF := GF) γk) -∗ realTimeLbK γk τ -∗
+theorem register_mint (γk : KVNames) (γs : ServerRaftNames) (E : CoPset) (hE : ↑promoN ⊆ E) (τ : Rat) :
+    ⊢ inv promoN (promoInvK (GF := GF) γk γs) -∗ realTimeLbK γk τ -∗
       |={E}=> ∃ (i : Nat) (S : List w64), monoListIdxOwn γk.lt.rg i ((τ, S) : Rat × List w64) ∗
-        □ (∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = c⌝) := by
+        □ (∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ srvRLogLb γs P ∗
+          ⌜kvClaim γk P = c⌝) := by
   iintro #Hinv #Hτ
   iinv Hinv with Hi Hclose
   all_goals (try exact hE)
@@ -266,7 +267,7 @@ theorem register_mint (γk : KVNames) (E : CoPset) (hE : ↑promoN ⊆ E) (τ : 
   icases Hi with ⟨%R, %G, >HR, >HG, Hm, Hg, >%hinv⟩
   haveI : Timeless (PROP := IProp GF) ([∗map] c ↦ r ∈ R, iprop(realTimeLbK γk r.1 ∗
       uint.nat c ↪[γk.lt.eo]□ (some r.2 : Option GName) ∗
-      ∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = c⌝)) :=
+      ∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ srvRLogLb γs P ∗ ⌜kvClaim γk P = c⌝)) :=
     BigSepM.bigSepM_timeless (fun _ => by unfold realTimeLbK realTimeLbG; infer_instance)
   haveI : Timeless (PROP := IProp GF) ([∗list] g ∈ G, realTimeLbK γk g.1) :=
     BigSepL.bigSepL_timeless (fun _ => by unfold realTimeLbK realTimeLbG; infer_instance)
@@ -299,9 +300,9 @@ theorem register_mint (γk : KVNames) (E : CoPset) (hE : ↑promoN ⊆ E) (τ : 
   obtain ⟨⟨c', r⟩, hcr, rfl⟩ := List.mem_map.1 hc
   have hr : R !! c' = some r := (GMap.mem_toList R c' r).1 hcr
   ihave Hc := BigSepM.bigSepM_lookup hr $$ Hm
-  icases Hc with ⟨-, -, ⟨%P, #HP, %hP⟩⟩
+  icases Hc with ⟨-, -, ⟨%P, #HP, #HPc, %hP⟩⟩
   iexists P
-  iframe HP
+  iframe HP HPc
   ipureintro
   exact hP
 
@@ -671,9 +672,9 @@ The lessor facts are hypotheses (r28-srv (3)); step 4 discharges them from `Expi
 (#90 r29) The seal is of the segment `n`; `hseg` is the lessor's `lease.renewTok_le_seal` (tokens of the segment `n`),
 and `hinc` (no token of the epoch in another segment: a re-grant of the id in the epoch, or a grant of an id live at
 the epoch's start) is the server's, from its grant-once fact (r28-srv (6)). -/
-theorem closeOkK_of_seal (γk : KVNames) (γl : GName) (id c : w64) (ε n : Nat) (xs : lease.XEntry) (τn : Rat)
+theorem closeOkK_of_seal (γk : KVNames) (γs : ServerRaftNames) (γl : GName) (id c : w64) (ε n : Nat) (xs : lease.XEntry) (τn : Rat)
     (hcε : uint.nat c ≤ ε) (hE : xs.E ≤ τn) :
-    ⊢ inv promoN (promoInvK (GF := GF) γk) -∗ ε ↪[γk.lt.eo]□ (some γl : Option GName) -∗
+    ⊢ inv promoN (promoInvK (GF := GF) γk γs) -∗ ε ↪[γk.lt.eo]□ (some γl : Option GName) -∗
       (□ ∀ x : lease.XEntry, lease.renewTok γl id ε n x -∗ |={(⊤ : CoPset) \ ↑promiseN}=> ⌜x.E ≤ xs.E⌝) -∗
       (□ ∀ (n' : Nat) (x : lease.XEntry), ⌜n' ≠ n⌝ -∗ lease.renewTok γl id ε n' x -∗
         |={(⊤ : CoPset) \ ↑promiseN}=> False) -∗
@@ -715,7 +716,7 @@ theorem closeOkK_of_seal (γk : KVNames) (γl : GName) (id c : w64) (ε n : Nat)
     · have hkc : uint.Z c' < uint.Z cε := by
         have h1 := hcε'.1
         simp only [uint.Z, uint.nat] at h1 hlt ⊢; omega
-      imod (stampOkK_rec γk ((⊤ : CoPset) \ ↑promiseN) promoN_sub_promise c' cε τ τs γl' hkc) $$ Hpr Hs Hrec
+      imod (stampOkK_rec γk γs ((⊤ : CoPset) \ ↑promiseN) promoN_sub_promise c' cε τ τs γl' hkc) $$ Hpr Hs Hrec
         with %hτ
       ihave %ht := Httl $$ %t Ht
       imodintro

@@ -863,7 +863,7 @@ def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
       (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ kvLogSmall γk L ∧ cmpLogOk γk L ∧
       (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
     kvWork γ.raft γk L ∗ kvGrantDepM γk L ∗ eoInvK γk L) ∗
-  kvDepInv γk ∗ leaseTimeInvK γk)
+  kvDepInv γk ∗ leaseTimeInvK γk γ)
 
 instance kvInvOn_persistent (γ : ServerRaftNames) (γk : KVNames) :
     Persistent (kvInv (GF := GF) γ γk) := by
@@ -944,7 +944,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (wl : Option KVWl) (hwl : kvWlOk wl γk.log0 [] ∧ (γk.au = true → wl = none)) :
     ⊢ srvRLog (GF := GF) γ [] -∗ ghostVar γk.st (1 : Qp).half (kvStateOf γk.log0 []) -∗
       monoListAuthOwn γk.hist (1 : Qp).half [srvAuthSt0] -∗ kvWlIs γk wl -∗
-      kvDepInv γk -∗ leaseTimeInvK γk -∗ ghostVar γk.dep (1 : Qp).half ([] : List w64) -∗ eoInvK γk [] ={E}=∗
+      kvDepInv γk -∗ leaseTimeInvK γk γ -∗ ghostVar γk.dep (1 : Qp).half ([] : List w64) -∗ eoInvK γk [] ={E}=∗
       kvInv γ γk := by
   iintro HL Hσ Hh #Hpin #Hsh #Hlti Hd Heo
   iunfold kvInv

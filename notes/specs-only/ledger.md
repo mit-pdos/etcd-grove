@@ -35004,7 +35004,7 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Status:** stopped (pg28) before any Lean edit: the `γk` threading of `confPtrOk`/`srvLeaseConfInv` (45 sites, and
   `srvGoResLp`'s ripple into the `apply`/`applyEntries`/`applyEntryNormal` specs) only serves the stamp, and T3 may
   make `γr` the parameter to thread instead; held until E decides.
-- **Decision:** open (coordinator-E).
+- **Decision:** approved with conditions (coordinator-E, #84 7599010530); T1 superseded by pg29/pg30 (T1″ (A)), T2 by pg29's corrected text; T3 as proposed (applied from pg31).
 
 ## 2026-12-11 pg29 (S7b): T1 and T2 as approved do not fit; T2 corrected and proved, T1 needs a decision
 
@@ -35049,7 +35049,7 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `promoInvK`/`LeaseTimeNames`: 24/25 axioms, as S7a's `leaseTimeInvK`, pg25.)
 - **Status:** T2 corrected and green (pg29); T1′ open (E); T3 waits for T1′ (its invariant reads the corrected
   `appliedPrefixLb`).
-- **Decision:** open (coordinator-E).
+- **Decision:** T1′ approved (coordinator-E, #84 7599252226), then superseded by pg30's T1″ (A) (it does not typecheck).
 
 ## 2026-12-11 pg30 (S7b): T1′ as approved does not typecheck against `KVNames`' countability; T1″ proposed
 
@@ -35090,4 +35090,56 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     `kvInv`; the record `∃ Φ, savedPred γk.lt.sr Φ ∗ Φ P`. Agreement costs a later at every use; more text than (A).
 - **Status:** stopped (pg30) before any Lean edit; T3 and S7b's remaining steps (the registration in
   `leaseFreshRead` via `appliedPrefixLb_of_reads`, `confirmLeaseClaim`'s `stampOkK`) wait for T1's record.
+- **Decision:** T1″ (A) approved (coordinator-E, #84 7599471811); applied in pg31.
+
+## 2026-12-11 pg31 (S7b): T1″ (A) applied; T3 next
+
+- **Spec:** ledger "2026-12-11 pg30 (S7b)", T1″ (A), approved by coordinator-E (#84 7599471811). Not a
+  `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Change (T1″ (A)):** `promoInvK γk γs` and `leaseTimeInvK γk γs` take the member's raft names `γs :
+  ServerRaftNames`; `promoInvK`'s record `∃ P, monoListLbOwn γk.rlog P ∗ srvRLogLb γs P ∗ ⌜kvClaim γk P = c⌝`;
+  `kvInv γ γk`'s last conjunct `leaseTimeInvK γk γ`; `register_mint`'s post `∃ P, monoListLbOwn γk.rlog P ∗ srvRLogLb
+  γs P ∗ ⌜kvClaim γk P = c⌝`; `stampOkK_rec`/`closeOkK_of_seal` read `inv promoN (promoInvK γk γs)`;
+  `leaseTimeInvK_alloc γk γs` and `kvInvOn_alloc(_boot)`'s premise `leaseTimeInvK γk γs`; the three allocation arms
+  (A1 `NewServerAlloc.lean`, A2/A3 `NewServerAllocOn.lean`) pass `⟨γ, [], W64 0⟩`. A restart keeps `γs`
+  (`restartNames`). No new field, no tie.
+- **Decision:** approved (as above); see pg31's notes for the build.
+
+## 2026-12-11 pg31 (S7b): T3 as approved cannot be maintained (a persistent floor over a growing applied index)
+
+- **Spec:** ledger "2026-12-11 pg28 (S7b)", T3, approved by coordinator-E (#84 7599010530): `srvLeaseClaimInv` and
+  `EtcdServer.LeaseClaimCurrent.spec` take `γr`; the invariant keeps, with the latest claim `c`, `□ ∀ P,
+  appliedPrefixLb γr P -∗ ⌜kvClaim γr.kv P ≤ c⌝`; the post at `h = none` gains `⌜b = true⌝ -∗ ⌜claim ≠ 0⌝ -∗ ∀ P,
+  appliedPrefixLb γr P -∗ ⌜kvClaim γr.kv P ≤ claim⌝`; maintained by `ApplyLeasePrimary`, `loadLeaseClaim`,
+  `setAppliedIndex`. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect (pg31, before any Lean edit of T3):** both texts are false over time, so no proof can establish them.
+  `appliedPrefixLb γr P` is persistent and holds for every committed `P` the applied index *ever* reaches
+  (`appliedAtLeast γr i` is a lower bound of `γr.applied`, which grows). The floor `□ ∀ P, appliedPrefixLb γr P -∗
+  ⌜kvClaim P ≤ c⌝` is a closed persistent proposition: a reader that opens the invariant keeps a copy, and once an
+  entry with a claim `c' > c` is applied (a later `ApplyLeasePrimary` and `setAppliedIndex`), the prefix through it
+  is an `appliedPrefixLb` with `kvClaim = c' > c`, refuting the copy. So `setAppliedIndex` cannot re-establish it
+  (it would have to bound an *arbitrary* future `appliedAtLeast γr i` by the index at which `c` was validated,
+  which only the authority of `γr.applied` can), and the post's wand is false for the same reason (it outlives the
+  call). Also: `applySnapshot` raises the ghost applied index without `setAppliedIndex` (`applied_jump`,
+  `srvAppliedBody`'s J5), a fourth maintainer the approval does not list.
+- **Evidence:** `InvRequest.lean:2418` (`appliedAtLeast`, a `monoNatLbOwn`), `:3398` (`srvAppliedBody`: the
+  invariant's half of `γr.applied`'s authority at the ghost index `a`; the apply thread's half `srvAppliedOwn`),
+  `AppliedPrefix.lean` (`appliedPrefixLb`), `InvLeasePrimary.lean:130` (`srvLeaseClaimInv`: `γcl`'s half at `c`),
+  `apply/InvUber.lean:471` (`claimHalf`: the apply thread's half).
+- **Proposed change (T3′, for E; not applied):** the floor is a fact of a *state* (the claim `c` and the ghost
+  applied index `a` read together), and the reader's prefixes are bounded by the call, not after it:
+  - the floor lives where `a`'s authority is: `srvAppliedBody` gains (or a new invariant at `srvN` holding a third
+    share of `γcl` and of `γr.applied`'s authority) `∃ c, dghostVar γcl q c ∗ □ ∀ P, srvRLogLb γr.raft P -∗
+    ⌜uint.Z γr.raft.ai0 + P.length ≤ uint.Z a → uint.Z (kvClaim γr.kv P) ≤ uint.Z c⌝` (stable: `a` and `c` fixed in
+    the state; `srvRLogLb`s are prefixes of one log);
+  - `LeaseClaimCurrent.spec` at `h = none`: pre `srvLeaseClaimInv s γcl` and `srvAppliedInv s E γr` (the reader
+    opens both at the `Load`; `γcl`'s shares agree) and the caller's prefixes `[∗list] P ∈ Ps, appliedPrefixLb γr
+    P`; post `⌜b = true⌝ -∗ ⌜claim ≠ 0⌝ -∗ ⌜∀ P ∈ Ps, uint.Z (kvClaim γr.kv P) ≤ uint.Z claim⌝` (pure, about
+    prefixes applied before the call: stable);
+  - maintainers: `ApplyLeasePrimary` (raises `c`: needs the claims' order, a claim entry applied only above the
+    latest), `setAppliedIndex` and `applied_jump` (raise `a`: the apply thread's applied raft log, its claim
+    `≤ c`), `loadLeaseClaim` and every start/restart arm (the image's applied prefix against the backend's claim).
+  - Size: `γcl`'s split changes at its five allocations and `claimHalf`; `srvAppliedBody`'s producers
+    (`setAppliedIndex`, `applied_jump`, `applied_predeposit`, the builds); likely 500-900 lines.
+- **Status:** stopped (pg31) before any Lean edit of T3; T1″ (A) applied and green (pg31).
 - **Decision:** open (coordinator-E).

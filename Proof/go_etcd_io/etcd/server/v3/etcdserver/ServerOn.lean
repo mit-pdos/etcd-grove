@@ -642,7 +642,7 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
       monoListAuthOwn γk.hist 1 [srvAuthSt0] -∗ kvWlIs γk wl -∗
       ghostVar γk.dep 1 ([] : List w64) -∗
       -- (#90, the promise ghost's S4) the lease timing's invariants, allocated by the caller (`leaseTimeInvK_alloc`)
-      leaseTimeInvK γk -∗
+      leaseTimeInvK γk γs -∗
       -- (#90, the promise ghost's S6) the epoch owners' authority (empty) and the spenders' (`S`)
       ghostMapAuth γk.lt.eo 1 (∅ : GMap Nat (Option GName)) -∗ ghostMapAuth γk.lt.sp 1 S ={E}=∗
       kvInv γs γk ∗ etcdKV γk (kvStateOf (kvModel γk (bootEntries γs.raft.boot))) ∗
