@@ -54,11 +54,13 @@ theorem bootFs.restartDir_touch
     · rw [h0]; unfold WalFs.tmpEnt; iexact Ht
   icases (Fs.osNames_join J (.only [go!".touch"]) _ _ hJ (Qp.half_add_half 1)).2 $$ Hn with ⟨Hq, Hr⟩
   ihave #HL := osNamesLend_own (GF := GF) J (.only [go!".touch"]) (1 : Qp).half (touchOk J)
-  have hT1 := hT lg R d (.dir J) dq qc (.only [go!".touch"]) (1 : Qp).half (1 : Qp).half hJ
+  -- (#92 item 7) the `.dir` arm's log bound: the trivial one (its commit bound is not used here)
+  imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
+  have hT1 := hT lg R d (.dir J 0) dq qc (.only [go!".touch"]) (1 : Qp).half (1 : Qp).half hJ
     (fun h' => Fs.osNames J (.only [go!".touch"]) (DFrac.own (1 : Qp).half) h') (fun _ _ => iprop(emp)) hlen
     (Qp.half_add_half 1) (by simp [Fs.NameSet.Mem])
   simp only [TouchAt.ino, TouchAt.base] at hT1
-  wp_apply hT1 $$ [Hp Hperm Hq Hr Ht] as %err ⟨#Hfe, Hp, Hperm, %hJ', Hq, Hr, -, %hn⟩
+  wp_apply hT1 $$ [Hp Hperm Hq Hr Ht] as %err ⟨#Hfe, Hp, Hperm, %hJ', Hq, Hr, -, %hn, -⟩
   · iframe; iframe #
   ihave Hn := (Fs.osNames_join J _ _ _ hJ' (Qp.half_add_half 1)).1 $$ [Hq Hr]
   · iframe
