@@ -30163,3 +30163,7 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Decision:** approved, coordinator-E #84 7583426840/7583458782 (text in #84 7583426840); WAL owner (03, #15)
   7583242372 (the witness a function of the crash bytes only, dropped once the incarnation writes; W1 alone covers
   the CRC mix; no new premise).
+- **Decision:** approved, coordinator-E #84 7579604207 (independent sub-batch, before F12). As done: the hypothesis is
+  retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
+  which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
+  (`image_clusterImageOk`). See the axiom-review note's last section.

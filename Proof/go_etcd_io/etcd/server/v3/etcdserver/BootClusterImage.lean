@@ -1,7 +1,9 @@
 /-
 **The image's membership buckets are the rest model's** (F12 (A4), 2026-12-10; ledger "`bootClusterImageR.spec` ties no
 log to the boot log", `notes/axiom-review/bootclusterimager-log-tie.md`): the pure transfer from the rest model's
-buckets to a backend image's tracked membership buckets, for the proof of `bootClusterImageR.spec`. `imageRestAt`'s
+buckets to a backend image's tracked membership buckets (`image_clusterImageOk`, what the restart branch gives
+`Finalize`'s restart arm, in place of the retired, false hypothesis `bootClusterImageR.spec`), and the rest model's own
+image at a committed log from the start (`restart_clusterImageOk`, the restart contracts' premise). `imageRestAt`'s
 `bkRestAtNAL` makes the image's `members`, `members_removed` and `cluster` buckets the rest model's (the lease bucket
 aside), and `Finalize`'s `MustCreateBackendBuckets` (`schema.withMemBkts`) keeps a tracked present bucket. Lean-first.
 -/
