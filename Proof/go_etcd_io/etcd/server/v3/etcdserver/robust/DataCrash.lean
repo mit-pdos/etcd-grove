@@ -2235,6 +2235,8 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
       rw [List.nil_append]; iexact Hr
     · have hent : V'.now.entry js go!"db" = some (.file i0) := by rw [eS]; exact hf0
       have hi0 : i0 ∉ D2 ++ (D1 ++ D) := fun hm => hDdb i0 hm hent
+      ihave Hγ : iprop(ghostVar (GF := GF) g.o.γdt (1 : Qp).half (x, Dl)) $$ [Hγ]
+      · simp only [DataG.o]; iexact Hγ
       imod dataRec_crash Q L L' (D2 ++ (D1 ++ D)) tt V' c cl g g.o i0 js Dd x Dl γo hQ nec hent hi0
         $$ Hc1 Hl1 Hl2 Hcr HH Hpin Htok Hγ Hlive Hr with ⟨%D', %hD', Hfile, HKc, Hr⟩
       -- (D10) the outcome at the payload's backend (`none` for an empty one)
@@ -2418,6 +2420,8 @@ theorem dataBody_crash_moved : dataBodyCrashAt (GF := GF) (G := G) .moved := by
     rcases List.mem_append.1 h with h | h
     · exact file_ne_of_ne hw (hD1 i0 h) (.inl hJd.symm) hdb
     · exact hD jd hrd i0 h J _ tDJ hdb
+  ihave Hγ : iprop(ghostVar (GF := GF) g.o.γdt (1 : Qp).half (x, Dl)) $$ [Hγ]
+  · simp only [DataG.o]; iexact Hγ
   imod dataBk_crash Q L L' (D2 ++ (D1 ++ D)) tt V' c cl g g.o i0 J x Dl hQ nec hdb hi0 $$ Hc1 Hcr HH Hbo Hγ Hlive Hr
     with ⟨%D', %hD', Hfile, HKc, Hr⟩
   -- (D10) the outcome at the payload's backend (`none` for an empty one)
@@ -2644,6 +2648,8 @@ theorem dataBody_crash_ropen (γo : GName) : dataBodyCrashAt (GF := GF) (G := G)
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: D) tt V') $$ [Hbk Hγ Hlive Hr Hc1]
   · iunfold dataBkROpen at Hbk
     icases Hbk with ⟨%Dd, #Hpin, Htok, Hl1, Hl2⟩
+    ihave Hγ : iprop(ghostVar (GF := GF) g.o.γdt (1 : Qp).half (x, Dl)) $$ [Hγ]
+    · simp only [DataG.o]; iexact Hγ
     imod dataRec_crash Q L L' D tt V' c cl g g.o i0 J Dd x Dl γo hQ nec hdb hi0
         $$ Hc1 Hl1 Hl2 Hcr HH Hpin Htok Hγ Hlive Hr with ⟨%D', %hD', Hf, HK, Hr⟩
     imodintro
