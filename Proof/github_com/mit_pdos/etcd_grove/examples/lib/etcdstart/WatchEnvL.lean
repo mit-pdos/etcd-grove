@@ -44,7 +44,7 @@ def watchEnvL (m0 : WMem GF) (ms : List (WMem GF)) (γr : ReadNames) (pfx : GoSt
   ⟨(ms.getD 0 m0).2.1, (ms.getD 0 m0).1, [], null, null, pfx, null,
     v3rpc.etcdModelOfHistory γr.raft γr.kv, v3rpc.histWL γr.raft γr.kv,
     fun i => ((ms.getD i m0).1, (ms.getD i m0).2.1), ms.length, γr.kv, (ms.getD 0 m0).2.2,
-    fun i => (ms.getD i m0).2.2⟩
+    fun i => (ms.getD i m0).2.2, false⟩
 
 theorem watchEnvL_addrs (m0 : WMem GF) (ms : List (WMem GF)) (γr : ReadNames) (pfx : GoString) :
     (watchEnvL m0 ms γr pfx).addrs = ms.map (·.1) := by

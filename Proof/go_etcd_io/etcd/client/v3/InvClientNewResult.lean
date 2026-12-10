@@ -109,15 +109,15 @@ theorem watchConnFacts_of_addr [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.a
       isPkgInit (PROP := IProp GF) pkg_id.context ∗
       etcdWatchConn (GF := GF) conn [V.addr] ics ∗ watchAddrFacts V ⊢
       watchConnFacts { V with conn := conn, ics := ics } := by
-  obtain ⟨R, addr, ics0, conn0, wc, pfx, lg, WM, WL, mem, nm, kst, W, memW⟩ := V
+  obtain ⟨R, addr, ics0, conn0, wc, pfx, lg, WM, WL, mem, nm, kst, W, memW, tbl⟩ := V
   simp only at hm hw hn ⊢
   subst hm hw hn
   unfold watchAddrFacts watchConnFacts watchMemberFacts
   have ha : WEnv.addrs (GF := GF) ⟨R, addr, ics, conn, wc, pfx, lg, WM, WL, fun _ => (addr, R), 1, kst,
-      W, fun _ => W⟩ = [addr] := rfl
+      W, fun _ => W, tbl⟩ = [addr] := rfl
   have hat : ∀ i, WEnv.atIdx (GF := GF) ⟨R, addr, ics, conn, wc, pfx, lg, WM, WL,
-      fun _ => (addr, R), 1, kst, W, fun _ => W⟩ i =
-      ⟨R, addr, ics, conn, wc, pfx, lg, WM, WL, fun _ => (addr, R), 1, kst, W, fun _ => W⟩ :=
+      fun _ => (addr, R), 1, kst, W, fun _ => W, tbl⟩ i =
+      ⟨R, addr, ics, conn, wc, pfx, lg, WM, WL, fun _ => (addr, R), 1, kst, W, fun _ => W, tbl⟩ :=
     fun _ => rfl
   simp only [ha, hat]
   iintro ⟨#P1, #P2, #P3, #Hc, #H1, #H5, %H11, #Hl, #Ho, -, #H13⟩
