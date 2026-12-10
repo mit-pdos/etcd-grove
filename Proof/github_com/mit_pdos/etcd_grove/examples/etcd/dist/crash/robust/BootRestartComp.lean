@@ -163,6 +163,10 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       a.dir = srvWalDirOf cfg.DataDir' ∧
       -- the WAL store's extra body (`compKeepX`'s lifecycle half): timeless, kept by the drop record
       (∀ w, Timeless (X w)) ∧ walDropStable X ∧
+      -- (#92 H7-lend2 2026-12-09, ledger "bootRestartS.kept/.recover tie the data store") the data store is the member's:
+      -- its directory `cfg.DataDir'` and its snapshot directory's invariant at the member's location (`dataRevTake`'s
+      -- take is the store's own snapshot directory's; the comp level's `compDiskI`, `compRestartTie`)
+      dc.dd = cfg.DataDir' ∧ γ.snapLoc id = some dc.γd ∧
       -- the data store's backend at `D`; the client at the member's names (the revival's take reads its image and
       -- removal facts)
       d.db = some D ∧ dataClAt cl γ γm⌝ -∗
@@ -237,6 +241,10 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
       -- backend's (`dataRecLaw`'s premises, DATA-REC; D13 (1a), applied by H7: the image's registry fact
       -- `dataRegAt` in the pre, in place of `d.snaps !! j = some Ds`)
       d.db = some D ∧ dbLive Ds ∧ cl.idx D ≤ cl.idx Ds ∧
+      -- (#92 H7-lend2 2026-12-09, ledger "bootRestartS.kept/.recover tie the data store") the data store is the member's:
+      -- its directory `cfg.DataDir'` and its snapshot directory's invariant at the member's location (`dataRevTake`'s
+      -- take is the store's own snapshot directory's; the comp level's `compDiskI`, `compRestartTie`)
+      dc.dd = cfg.DataDir' ∧ γ.snapLoc id = some dc.γd ∧
       -- the client at the member's names (the revival's take reads its image and removal facts)
       dataClAt cl γ γm⌝ -∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
@@ -453,7 +461,7 @@ theorem bootRestartS.kept_holds
   iintro !> %σ %i %L %D %M %γd %γm %cn %a %X %γw %γk %γhw %γnm %γtw %o %md %c0 %H %m %dc %cl %g %γt %d %J %i0 %IC0
     %Out0 %gic0 %gout0 %γo %IC1 %Out1 %gic1 %gout1 %γo1 %Hp Himg Hpair
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hbl, Hbeq, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HM, Hbnd,
-    Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb, hcl⟩ := Hp
+    Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdd, hsl, hdb, hcl⟩ := Hp
   -- the backend's stored index is `i` (the image's meta keys): the revival's index bound
   icases Himg with ⟨%γkk, %A, %u, %hIm, Hmv⟩
   have hD : cl.idx D ≤ uint.nat i := by
@@ -569,7 +577,7 @@ theorem bootRestartS.recover_holds
     %IC0 %IC1 %Out0 %Out1 %gic0 %gout0 %γo %gic1 %gout1 %γo1 %Hp HpairD Himg Hpair
   obtain ⟨Hij, Hjb, Hmeta, Hrf, Hbc, Hbl, Hbeq, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit,
     HDne, HM, Hbnd, Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb,
-    hDs, -, hcl⟩ := Hp
+    hDs, -, hdd, hsl, hcl⟩ := Hp
   -- the backend's stored index is `i` (its meta keys): the revival's index bound
   have hD : cl.idx D ≤ uint.nat i := by
     rw [hcl.2 D, bkImage.metaIdxOf_encMeta (i := i) Hmeta.1]; exact Nat.le_refl _

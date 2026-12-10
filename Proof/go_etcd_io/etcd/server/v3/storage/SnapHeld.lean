@@ -22,6 +22,7 @@ and the restart's `.snap.db` recovery now hands the sealed token to `bootstrap`'
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvSnapshot
+public import GooseLang.Ext.Fs.PathAgree
 
 @[expose] public section
 
@@ -95,6 +96,49 @@ theorem snapHeldQ_one (p : GoString) (D : backend.Data) (R' : IProp GF) :
       iframe HR
       iexists b, h, i
       iframe Hn Hc Hf
+
+/-- (M′ (B)/(R), #92 H7-lend2 2026-12-09, ledger "the lend record at code's directory") **The whole token lent**: code's
+half of the name claim at the file's directory `js`, lending nothing of the file but its inode (`F := (· = i)`), and the
+taker's record: the other half of the claim, the crash promise (persistent, code keeps it too), the settled durable file,
+the shared invariant at the claim's roots `R` and the directory's path at `R` (discarded: code's fraction of the path is
+discarded too, `nameAtFQH` takes any). Code's part stays sealed (`snapHeldQ`), and the record holds half of the name's
+claim, so neither side alone can remove or replace the name. -/
+theorem snapHeld_lend (p : GoString) (D : backend.Data) (R' : IProp GF) :
+    snapHeld p D R' ⊢ |==> ∃ (js i : Fs.Ino),
+      snapHeldQ p (1 : Qp).half js (fun i' => iprop(⌜i' = i⌝)) R' ∗
+      backend.onFs iprop(∃ (R : Fs.Roots) (d b : GoString) (h : Fs.NamesH),
+        ⌜p = Fs.child d b ∧ Fs.NameOk b ∧ h.cur !! b = some (.file i)⌝ ∗ Fs.osSharedInv R ∗
+        Fs.osPathS R d DFrac.discard js ∗ Fs.osNames js (.only [b]) (DFrac.own (1 : Qp).half) h ∗
+        backend.nameCrash h js b (backend.durNamed i) ∗ bbolt.fileHoldsMDurS i D) := by
+  unfold snapHeld snapHeldQ backend.fileAtDurS
+  rcases hfs : backend.theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [backend.onFs_none hfs]
+    iintro ⟨H, -⟩; iexfalso; iexact H
+  · letI := S; letI := ok; letI := has
+    simp only [backend.onFs_some hfs]
+    iintro ⟨Hf, HR⟩
+    icases backend.fileAtCrashFS_split p D backend.durNamed $$ Hf with ⟨%js, %b, %h, %i, Hn, #Hc, Hf⟩
+    iunfold backend.nameAtFQH at Hn
+    icases Hn with ⟨%R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hcp, Hn⟩
+    imod Fs.osPathS_persist R d dq js $$ Hp with #Hp
+    ihave Hn2 : iprop(Fs.osNames js (.only [b]) (DFrac.own ((1 : Qp).half + (1 : Qp).half)) h) $$ [Hn]
+    · rw [Qp.half_add_half]; iexact Hn
+    icases (Fs.osNames_frac js (.only [b]) (1 : Qp).half (1 : Qp).half h).1 $$ Hn2 with ⟨Hn1, Hn2⟩
+    imodintro
+    iexists js, i
+    isplitl [Hn1 Hcp HR]
+    · iframe HR
+      iexists b, h, i
+      isplitl [Hn1 Hcp]
+      · iunfold backend.nameAtFQH
+        iexists R, d, DFrac.discard, qc
+        iframe Hinv Hsh Hp Hcp Hn1
+        ipureintro; exact hp
+      iframe Hc
+      ipureintro; rfl
+    iexists R, d, b, h
+    iframe Hsh Hp Hn2 Hc Hf
+    ipureintro; exact ⟨hp.1, hp.2.1, hp.2.2.1⟩
 
 end defs
 

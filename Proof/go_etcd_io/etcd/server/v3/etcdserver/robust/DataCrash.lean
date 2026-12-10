@@ -76,6 +76,57 @@ theorem snapDBName_ne_db (i : w64) : snap.snapDBName i ≠ go!"db" := by
   rw [bootSnap.snapDBName_length] at this
   simp at this
 
+private theorem valAfter_log_skip (h : NamesH) (j : Ino) (K : Nat → Prop) (b : GoString) (x : Nat)
+    (e : Fs.LogEntry) (c : Ents) (hx : ¬ K x) : (h.log x e c).valAfter j K b = h.valAfter j K b := by
+  classical
+  unfold NamesH.valAfter NamesH.log
+  simp only [List.filter_append, List.filter_cons, List.filter_nil]
+  rw [if_neg (by simp [hx])]
+  simp
+
+private theorem valAfter_log_take (h : NamesH) (j : Ino) (K : Nat → Prop) (b : GoString) (x : Nat)
+    (e : Fs.LogEntry) (c : Ents) (hK : K x) (hw : e.op.Writes j b) :
+    (h.log x e c).valAfter j K b = c !! b := by
+  classical
+  unfold NamesH.valAfter NamesH.log
+  simp only [List.filter_append, List.filter_cons, List.filter_nil]
+  rw [if_pos (by simp [hK, hw])]
+  simp
+
+/-- (M′, #92 H7-restcrash 2026-12-09, ledger "the lend body") **A rename's two names after a crash, against one kept
+set**: the source `bs` of `js` (crash promise `durNamed is` at `n`) and the target `bd` of `jd` (`durNamed i0` at `n`),
+both claims logged at the rename's one entry `x` (`os.Rename`'s `renFileOut`: the source deleted, the target the
+moved inode `is`). A crash keeping both claims' entries below `n` (`RegionCrashed` over the two claims, one kept set)
+either drops `x` (the source still `is`, the target still `i0`) or keeps it (the source gone, the target `is`): the
+rename is kept or lost whole. From `RegionCrashed`'s definition only. -/
+theorem crashLeaves_ren_pair {hs hd : NamesH} {js jd : Ino} {bs bd : GoString} {is i0 : Ino} {n x : Nat}
+    {e : Fs.LogEntry} {cs cd : Ents} {m' : Tree}
+    (hs1 : CrashLeaves hs js bs (durNamed is) n) (hd1 : CrashLeaves hd jd bd (durNamed i0) n)
+    (hws : e.op.Writes js bs) (hwd : e.op.Writes jd bd)
+    (hcs : cs !! bs = none) (hcd : cd !! bd = some (.file is))
+    (hr : RegionCrashed [(js, .only [bs], hs.log x e cs), (jd, .only [bd], hd.log x e cd)] n m') :
+    (m'.entry js bs = some (.file is) ∧ m'.entry jd bd = some (.file i0)) ∨
+      (m'.entry js bs = none ∧ m'.entry jd bd = some (.file is)) := by
+  obtain ⟨K, -, hK, hv⟩ := hr
+  have m1 : ((js, .only [bs], hs.log x e cs) : Claim) ∈
+      [(js, .only [bs], hs.log x e cs), (jd, .only [bd], hd.log x e cd)] := by simp
+  have m2 : ((jd, .only [bd], hd.log x e cd) : Claim) ∈
+      [(js, .only [bs], hs.log x e cs), (jd, .only [bd], hd.log x e cd)] := by simp
+  have v1 := hv _ m1 bs (by simp [NameSet.Mem])
+  have v2 := hv _ m2 bd (by simp [NameSet.Mem])
+  simp only at v1 v2
+  rw [v1, v2]
+  by_cases hx : K x
+  · right
+    rw [valAfter_log_take _ _ _ _ _ _ _ hx hws, valAfter_log_take _ _ _ _ _ _ _ hx hwd]
+    exact ⟨hcs, hcd⟩
+  · left
+    rw [valAfter_log_skip _ _ _ _ _ _ _ hx, valAfter_log_skip _ _ _ _ _ _ _ hx]
+    refine ⟨hs1 K (fun xe hxe hlt => hK _ m1 xe.1 xe.2.1 xe.2.2 ?_ hlt),
+      hd1 K (fun xe hxe hlt => hK _ m2 xe.1 xe.2.1 xe.2.2 ?_ hlt)⟩
+    · simp [NamesH.log, hxe]
+    · simp [NamesH.log, hxe]
+
 open Classical in
 /-- What a claim's history leaves after a crash depends on the kept entries only among the history's own. -/
 theorem valAfter_congrK {h : NamesH} {j : Ino} {K K' : Nat → Prop} (b : GoString)
@@ -2044,7 +2095,7 @@ theorem dataBody_crash_run (o : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.ru
     iexists jd, J, i0, D'
     isplitr; · ipureintro; exact ⟨hrd, hdd⟩
     iframe Hsp' Hdn' Hcall Hfile Hkeep'
-  icases dataFloorT_crash c g x hgap $$ Hix with Hix
+  icases dataFloorT_crash c cl g x _ $$ Hix with ⟨Hix, -⟩
   isplitl [Hborn HKc Hix HsC]
   · iapply dataCarry_born L L' c cl hsn hdd hD'.2 x (fun D h => by rw [hdd] at h; cases h; exact hD'.1)
     iframe Hborn HKc Hix HsC
@@ -2136,7 +2187,7 @@ theorem dataBody_crash_ropen (γo : GName) : dataBodyCrashAt (GF := GF) (G := G)
     iexists jd, J, i0, D'
     isplitr; · ipureintro; exact ⟨hrd, hdd⟩
     iframe Hsp' Hdn' Hcall Hfile Hkeep'
-  icases dataFloorT_crash c g x hgap $$ Hix with Hix
+  icases dataFloorT_crash c cl g x _ $$ Hix with ⟨Hix, -⟩
   isplitl [Hborn HKc Hix HsC]
   · iapply dataCarry_born L L' c cl hsn hdd hD'.2 x (fun D h => by rw [hdd] at h; cases h; exact hD'.1)
     iframe Hborn HKc Hix HsC
@@ -2238,7 +2289,7 @@ theorem dataBody_crash_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.ren
     iexists jd, J, i0', D'
     isplitr; · ipureintro; exact ⟨hrd, hdd⟩
     iframe Hsp' Hdn' Hcall Hfile Hkeep'
-  icases dataFloorT_crash c g x hgap $$ Hix with Hix
+  icases dataFloorT_crash c cl g x _ $$ Hix with ⟨Hix, -⟩
   isplitl [Hborn HKc Hix HsC]
   · iapply dataCarry_born L L' c cl hsn hdd hlD x (fun D0 h0 => by rw [hdd] at h0; cases h0; exact hxD)
     iframe Hborn HKc Hix HsC
