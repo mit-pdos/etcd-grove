@@ -34905,5 +34905,7 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `lessorWp` from those through the pins (`srvWPins_wpL`, restated). `srvLeLend` unchanged (`Wg` is `True` in both
   branches). Meaning: `lessorOk`'s `Promote` asks more of its caller (only `leasePromote`); the lessor's `.promote`
   entries carry the server's `Wp`.
-- **Status:** made (pg23), on the WIP branch `lease-promise-ghost-5d-wip/2026-12-10`: the edited modules green, the cone not built.
+- **Status:** made (pg23); its cone built green on the VM in pg24 (`etc/importers.py --leaves` of `LeaseTimeGhost.lean`:
+  100 targets, 3050 modules, 37005 jobs, with the usual temporary `sorry` at `lessor__Promote.lean:895`), on
+  `lease-promise-ghost/2026-12-10`.
 - **Decision:** ruling (a), coordinator-E #84 7595910631 (5d now, `Wg` trivial until S8; 5e, texts 1-4, at S8).
