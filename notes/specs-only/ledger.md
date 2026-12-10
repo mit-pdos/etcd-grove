@@ -30800,3 +30800,56 @@ pass at fork `ffcd2bf`).
   axiom, `sorry` or `native_decide`. Expected trust-base move: this axiom's fingerprint only, claims less.
 - **Decision:** approved, coordinator-E #92 7589434175 ("the axiom-only premise ... `FullMethod` is valid UTF-8 ... The
   generated handlers discharge it by `decide` on their constant names"; polarity claims less, E's to approve).
+### 2026-12-10 #92 item 8: `bootstrapBackend.spec`'s first start drops `syncBackendDir`'s commit bound (branch `robust-bbcommit/2026-12-10`)
+
+- **Spec:** `bootstrapBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackend.lean`), its first-start
+  (`haveWAL = false`) arm.
+- **Defect:** since fsdir (2026-12-09, fork `ffcd2bf`), `bootstrapBackend` fsyncs `member/snap` after `OpenBackend` creates
+  the file (`if !beExist { syncBackendDir(cfg) }`). The proof synced at `osLogLb 0` and dropped the result
+  (`wp_syncBackendDir_out`), and once `ocDur` was removed nothing else says that `db`'s create entry committed. So no caller
+  could get the durable name that `.opened → .moved` (`dataDbName`) and `srvKeepFirst_flipE`'s `nameCrash` need.
+- **Evidence / classification:** a spec gap, not an etcd bug. Go makes the name durable before anything is committed to the
+  file: `bootstrap.go:332-340` at the fork's `ffcd2bf` runs `syncBackendDir` (`:289-299`, `OpenDir` of
+  `filepath.Dir(cfg.BackendPath())`, `Fsync`, `Close`) after `OpenBackend` (`:326`) and before `CreateMetaBucket` (`:342`).
+  fsync(2): "an explicit fsync() on a file descriptor for the directory is also needed". `syncBackendDir.spec` already
+  gives `osLogLb n → osCommitLb n`.
+- **Change (before → after):** a new parameter `Qs0` (the open's output frame once the directory is synced). The first-start
+  pre gains `bootSyncLaw mf Qo0 Qs0` (`BootKB.lean`): in crash mode, `∀ x, Qo0 x ={⊤}=∗ ∃ n, osLogLb n ∗ (osCommitLb n -∗
+  Qs0 x)`; `emp` in plain mode or without the file extension. The post's path row frame `Qo0` becomes `bootQoS
+  bk.beExist' Qo0 Qs0` (`Qo0` if the file existed, `Qs0` if the open created it). The caller picks `n`: with the claim
+  on `db` in its frame (`nameAtFQJ`), at the claim's `next` (one past the create entry), and `nameAtFQJ_syncLaw`
+  (`RenStep.lean`) gives `nameAtFQJD` (the claim with `nameCrash … (durNamed i0)`). `bootSyncLaw_self`/`bootQoS_self`: the
+  trivial law (`Qs0 := Qo0`, at `0`), which the E tree's step 10 and robust `BootFirstComp` use for now (no change for them).
+  `bootstrap.wp_firstG` (robust, generic) passes the law and `Qs0` through. The restart arms keep dropping the bound
+  (asked of the DataRep owner, #92 7589356110). No axiom involved.
+- **Decision:** approved, coordinator-E #84 7589907798 (wiring the real law at `BootFirstComp` is proving-2's choice).
+### 2026-12-10 #92 liveinst: D12′ per open; the retired payload; `DataPh.live` (thm-A review finding 10; coordinator-E #92 7589517631)
+- **Spec/def:** `robust/DataRep.lean`: `DataO` (new: an open's payload names `γdb`, `γdt`, and its retirement one-shot
+  `γrt`), `DataG` (+`γrt`; `DataG.o`, the generation's first open's names), `dataKBTie`/`dataKB` (over `DataO`; `dataKB`
+  gains the retired arm), `dataRetired`/`dataLive` (new, `dataRetired` exported), `dataICw`/`dataOutw` (new: the crash
+  mode's certificate and output with the retired arm), the pins `γpk` at `(γt, i0, o)` and `γpr` at `(i0, D, γo, o)`
+  (`bkHandle`, `recHandle`), `dataBodyAt`'s open arms (`run`, `ropen`: the current open's names existential), `DataPh`
+  (+`live j dur`), the retired pool (`γret`) in the born arms; `robust/DataRestartOpen.lean`: `dataMd`, `dataOpenIn`,
+  `dataKBStep.law`, `kbIcLaw_dataKB` over `DataO` and the wrapped certificate/output. No theorem-A statement, premise or
+  axiom moves.
+- **Defect:** finding 10 (#92 7581315399, row 10): `applySnapshot`'s live install has no data phase. The old backend keeps
+  committing after the rename (its batch timer, its unawaited `Close`, `server.go:1151-1158`); after
+  `consistIndex.SetBackend(newbe)` (`server.go:1092`) its commits put the new index on old contents (not images), on the
+  inode the rename and `syncDir` unnamed (`storage/backend.go:71-75`). (G1) `dataKB`'s client payload has no case for
+  them. (G2) D12′'s one pair `γdb` per generation: the old open's payload holds `γdb` whole inside a running
+  `cmtInvKc` (its take, `cmtKc_take`, needs `recClosed`), while the new open needs a pair. (G3) Several retired opens
+  coexist (`Close` blocks on readers). (G4) From the rename's commit to `syncDir`'s return the old commits are images
+  and a crash may keep them in `db` (rename lost).
+- **Change:** (T2) payload names per open (`DataO`), the current open's in the open arms and the pins; the bootstrap opens
+  keep the generation's (`g.o`). (T3) `dataKB o cl Dl Dc := ghostVar o.γdb 1 (Dl, Dc) ∗ (dataRetired o ∨ cl.KBc Dl Dc ∗
+  dataKBTie o cl Dl Dc)`, the mode's certificate `dataICw o IC := dataRetired o ∨ IC` and output `dataOutw o Out :=
+  dataRetired o ∨ Out`; the step law takes a retired certificate to the retired arm (dropping `KBc`); a current open's
+  reader refutes the retired arm by `dataLive o` (the one-shot `γrt` at `false`, whole in the body's open arm until the
+  retirement discards it at `true`). Claims less for a retired open, the same for a current one. (T1) `DataPh.live j dur`
+  (rename committed; `dur`: `syncDir` returned, the old open retired into the pool) and the retired pool
+  (`[∗ set] γt ∈ T, dataRetEntry`), dropped by a crash. (T4) exports: `dataRetired`, the updates `dataLive_ren`,
+  `dataLive_dur`, `dataLive_open`. The take-back at the old `Close` is dropped (E).
+- **Evidence:** Go tests `notes/liveinst-test/live_install_retired_test.go` (pass at the fork `94728676f`):
+  `TestLiveInstallRetiredBackendMissesDB` (G1, G4), `TestLiveInstallTwoRetiredOverlap` (G3). Go is right in every case
+  (spec/proof gaps, no bug); design `/shared/tmp/ps2/m6/finding10-design-d4.md`.
+- **Decision:** coordinator-E #92 7589517631: T1-T4 approved, per-open names (G3), take-back dropped.

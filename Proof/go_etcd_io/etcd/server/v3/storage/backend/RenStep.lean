@@ -295,6 +295,33 @@ theorem fileAtID_fileAtI (path : GoString) (q : Qp) (i J : Ino) (F : Ino → IPr
     iframe Hp Hc Hn Hinv Hsh
     ipureintro; exact hp
 
+/-- (#92 item 8, 2026-12-10) **A directory sync makes `nameAtFQJ`'s name durable**: the log's lower bound at the
+claim's `next` (`osNames_next`), and, given a commit past it, the claim's crash promise (`HistCoh`'s entries below
+`next`, `crashLeaves_of_coh`): `nameAtFQJD`. The caller's sync law of `bootstrapBackend.spec`'s first start
+(`syncBackendDir` after `OpenBackend` created the file, the fork's ffcd2bf). -/
+theorem nameAtFQJ_syncLaw [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (path : GoString) (q : Qp) (i J : Ino) :
+    nameAtFQJ (GF := GF) path q i J ⊢
+      |={⊤}=> ∃ n : Nat, osLogLb n ∗
+        (osCommitLb n -∗ nameAtFQJD path q i J) := by
+  unfold nameAtFQJ nameAtFQJD
+  iintro ⟨%R, %d, %b, %dq, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hc, Hn⟩
+  imod osNames_next R J _ _ h CoPset.subseteq_top $$ Hsh Hn with ⟨Hn, #Hlb⟩
+  imod osNames_histCoh R J (.only [b]) (DFrac.own q) h CoPset.subseteq_top $$ Hsh Hn with ⟨Hn, %hcoh⟩
+  imodintro
+  iexists h.next
+  iframe Hlb
+  iintro #Hcm
+  iexists R, d, b, dq, qc, h
+  iframe Hinv Hsh Hp Hc Hn
+  isplitr
+  · ipureintro; exact hp
+  unfold nameCrash
+  iexists h.next
+  iframe Hcm
+  ipureintro
+  exact crashLeaves_mono (crashLeaves_of_coh hcoh (by simp [NameSet.Mem]) hcoh.1)
+    (fun v hv => hv.trans hp.2.2.1)
+
 end defs
 
 end backend

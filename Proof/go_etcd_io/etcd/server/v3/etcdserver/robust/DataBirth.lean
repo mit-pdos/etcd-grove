@@ -63,10 +63,10 @@ theorem dataBody_moved_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
     dataBodyAt c cl g d .moved ∗ dataFresh c.γf (1 : Qp).half bm ⊢
       ∃ v0 : DataView, dataView g v0 ∗ (⌜v0 = (DataPh.moved, J, i0)⌝ -∗ dataView g (DataPh.run true, J, i0) ==∗
         dataBodyAt c cl g d (DataPh.run true, J, i0).1 ∗
-          iprop(dataBorn c.γf ∗ dataTakeFree g 0 ∗ ∃ γo : GName, dataPinK g.γpk (γo, i0))) := by
+          iprop(dataBorn c.γf ∗ dataTakeFree g 0 ∗ ∃ γo : GName, dataPinK g.γpk (γo, i0, g.o))) := by
   simp only [dataBodyAt]
   iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %J', %i1, %Dl, %Dc, %b, %x, %htie, Hfr, ⟨Hfl, Ht1, Ht2⟩, Hdirs, Hsp,
-    Hdn, Hbo, -, Hγ, Hsn⟩, Hfm⟩
+    Hdn, Hbo, -, Hγ, Hsn, Hlv⟩, Hfm⟩
   obtain ⟨hdbt, hfrt, hx1, hx2, hx0⟩ := htie
   subst hx0
   iunfold dataDirs at Hdirs
@@ -98,11 +98,11 @@ theorem dataBody_moved_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
   iunfold dataBkOpen at Hbo
   icases Hbo with ⟨%γo, #Hpin, Ht, Hlc⟩
   imodintro
-  isplitl [Hfl Hsp Hdn Hv Ht Hlc Hγ Hsn]
-  · iexists jd, J', i1, Dl, Dc, 0
+  isplitl [Hfl Hsp Hdn Hv Ht Hlc Hγ Hsn Hlv]
+  · iexists jd, J', i1, Dl, Dc, 0, g.o
     isplitr; · ipureintro; exact ⟨hdbt, hdirs.1, hx1, hx2, hlDl, hlDc⟩
     isplitr; · iunfold dataBorn; iexact Hborn
-    iframe Hfl Hsp Hγ Hsn
+    iframe Hfl Hsp Hγ Hsn Hlv
     isplitl [Hdn Hv]
     · iunfold dataDbNameV; iframe Hdn Hv
     simp only [dataBkRun, ↓reduceIte]
@@ -163,7 +163,7 @@ theorem dataStore_birth (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (
   iintro #Hs Hv Ha Hf Hnc
   imod dataStore_viewStepU c cl g γt d (DataPh.moved, J, i0) (DataPh.run true, J, i0)
     (dataFresh c.γf (1 : Qp).half bm)
-    iprop(dataBorn c.γf ∗ dataTakeFree g 0 ∗ ∃ γo : GName, dataPinK g.γpk (γo, i0)) E hE
+    iprop(dataBorn c.γf ∗ dataTakeFree g 0 ∗ ∃ γo : GName, dataPinK g.γpk (γo, i0, g.o)) E hE
     (dataBody_moved_run c cl g d J i0 bm hbm) $$ Hs Hv Ha Hf Hnc
     with ⟨Hnc, Hv, Ha, #Hborn, Ht, %γo, #Hpin⟩
   imodintro
