@@ -35295,3 +35295,51 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `confirmLeaseClaim` passes `Ps = []` for now (its `stampOkK` and `leaseFreshRead`'s registration are next).
 - **Status:** applied (pg36), green (the cone of the change, VM, `tmp/pg36-c4.log`).
 - **Decision:** approved as T3′ (#84 7599833134); the `h`-uniform form pending E's look.
+
+## 2026-12-11 pg37 (S7b): storing the confirmation's stamp needs three texts beyond the approved (stopped)
+
+- **Spec:** S7b's approved texts (coordinator-E, #84 7597332174; design `notes/lease-promise-ghost-s78.md` §1.1 (d),
+  §1.2): `confPtrOk γk`/`srvLeaseConfInv γk s` store `stampOkK γk c.claim' τc` (with `lease.xAnchorAt c.at' τc`),
+  `confirmLeaseClaim` establishes it from `LeaseClaimCurrent` at the registration's prefixes; `leaseFreshRead.spec`'s
+  post the registration. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no
+  counterpart.
+- **Defect (three texts the approved ones do not give; no Lean edited):**
+  1. **The ripple is wider than the approved list** (§1.1 (d) lists `srvReadFieldsAtM`, `start`, `LeasePrimaryOps`,
+     `confirmLeaseClaim`, `leasePromote.spec`'s pre). `srvLeaseConfInv s` (45 occurrences) is also in five spec texts:
+     `EtcdServer.kickLeasePrimary.spec`'s pre (no KV names in scope: a new binder `γk`), `EtcdServer.applyAll.spec`'s
+     pre (`srvLeaseConfInv C.s`), and, through `srvGoResLp s E` (`InvGoAttach.lean:171`; `apply.AEnv` names no
+     `KVNames`, so it becomes `srvGoResLp s γk E`), `EtcdServer.apply.specAt`, `EtcdServer.applyEntries.specBatchAt`
+     and `EtcdServer.applyEntryNormal.spec` (pre and post: the argument `ρ.kv`, an existing binder). Defs beside them:
+     `srvRunFieldsAt` (`γr.kv`), `srvReadFieldsAt(M)` (`γr.kv`), `srvLeaseFacts` (its own `γk`), `ModeSpecs.lean`,
+     `LrLend.lean`. The names agree: the apply side's lessor is at `ρ.kv` (`srvLpFix s ρ.kv E`), the reader's at
+     `γr.kv`, and `start` has `ρ.kv = γr.kv` (`EtcdServer__start.lean:490, 627`); `run`/`applyAll` hold both. pg28 found
+     this ripple and held it; no decision recorded it.
+  2. **`claim = 0`**: `LeaseClaimCurrent.spec`'s T3′ post is `b = true → claim ≠ W64 0 → ∀ P ∈ Ps, kvClaim P ≤
+     claim`; `confirmLeaseClaim.spec` takes any `claim`, and its proof reaches the `Swap` at `claim = 0` (when
+     `LeaseClaimCurrent(0)` answers `true` and `leaseClaimMine.Load() == 0`; nothing excludes a stored claim numbered
+     `0`), where `stampOkK γk 0 τc` (every listed claim `≤ 0`) has no source. The premise is vestigial: `LeaseClaimCurrent.wp_proof`'s nil arm answers `false` (`claimPtrAt`: nil iff
+     the claim is `0`), and its other arm does not use it (`intro hb _`): `b = true` means `claim` is the loaded claim,
+     which the floor bounds.
+  3. **`lease.xAnchorAt` is not defined** (it is in both approved posts, `confPtrOk`'s and `leaseFreshRead`'s); the brief
+     of pg37 asks only for the stamp.
+- **Evidence:** pg37's read of `InvLeasePrimary.lean`, `InvGoAttach.lean:171`, `LrLend.lean`, the five specs,
+  `EtcdServer__LeaseClaimCurrent.lean` (spec and proof), `EtcdServer__confirmLeaseClaim.lean`, `grep xAnchorAt`.
+- **Proposed change (for E):**
+  1. Approve the ripple as parameter-only: `srvLeaseConfInv γk s`, `srvGoResLp s γk E`; the three apply specs pass
+     `ρ.kv`, `applyAll.spec` `C.ρ.kv`; `kickLeasePrimary.spec` gains `∀ γk` (or, instead, the wake-up channel split
+     into `srvLeaseKickInv s`, which `kickLeasePrimary.spec` takes and `srvLeaseConfInv γk s` includes: no binder, one
+     name changed).
+  2. Drop `claim ≠ W64 0 →` from `LeaseClaimCurrent.spec`'s post (a stronger post, same proof; its two callers pass
+     `Ps = []` today). Alternative: `confPtrOk`'s conjunct guarded `c.claim' ≠ 0 →`.
+  3. Store `∃ τc, stampOkK γk c.claim' τc` only at S7b and leave `xAnchorAt` (its definition and both posts' conjunct)
+     to S8 with its consumer; or define it now from `time.Now.atomicSpec`'s reading as `Lease.refresh`'s `leaseAnchor`.
+- **The rest, planned (no text beyond the approved):** `leaseFreshRead` registers after `time.Now` returns (the
+  reading's `realTimeLb τ'` by `Clock.readAU_reading`) and before the read: the same ghost result as inside the update;
+  `realTimeLbK γr.kv τ'` by a new `leasetiming.clockTieX_raiseH` (the `HeapGS` form of `clockTieInv_raise`, as
+  `clockTieXc_allocH`) from `kvInv`'s guarded `clockTieX`; `register_mint` at `inv promoN (promoInvK γr.kv γr.raft)`
+  (`srvKVInvs`'s `kvInv γr.raft γr.kv`); a list-choice lemma (`∀ c ∈ S, ∃ P` to `Ps` with `S = Ps.map kvClaim`); the
+  read at `appliedPrefixLb_of_reads`' index (its `hsm` from `srvRLogLb`'s `srvIdxOkW`: the last entry's index is a
+  `w64`); the callee `=_root_.Perennial.EtcdGrove.time.Now.wp_atomic` in `etc/link-lean-first-server.txt` (Link text,
+  no hypothesis).
+- **Status:** stopped (pg37) before any Lean edit.
+- **Decision:** pending (coordinator-E).

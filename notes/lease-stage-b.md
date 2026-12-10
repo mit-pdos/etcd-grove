@@ -3359,3 +3359,22 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
 - **Left (pg37):** `confirmLeaseClaim` storing `stampOkK` (its `LeaseClaimCurrent` call with the registration's
   prefixes `Ps`, from `leaseFreshRead`'s post); `leaseFreshRead`'s registration via `appliedPrefixLb_of_reads`.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry` in the tree.
+
+## pg37 (2026-12-11, promise ghost session 37: stopped before the stamp, three texts beyond the approved)
+
+- **Stopped before any Lean edit** (the brief's "if the threading turns out to be a spec text beyond what's approved";
+  ledger "2026-12-11 pg37 (S7b)", for coordinator-E):
+  1. the `srvLeaseConfInv γk` ripple reaches five spec texts the approved list does not name: `kickLeasePrimary.spec`
+     (a new binder `γk`, or the wake-up channel split out), `applyAll.spec`, and through `srvGoResLp s γk E`
+     (`apply.AEnv` names no KV names) `apply.specAt`, `applyEntries.specBatchAt`, `applyEntryNormal.spec` (argument
+     `ρ.kv`); the names agree (`srvLpFix s ρ.kv E`, the reader's `γr.kv`, `start`'s `ρ.kv = γr.kv`);
+  2. `LeaseClaimCurrent.spec`'s `claim ≠ 0 →` leaves `confirmLeaseClaim`'s `claim = 0` swap without a stamp; the
+     premise is vestigial (the proof's nil arm answers `false`): drop it, or guard `confPtrOk`'s conjunct;
+  3. `lease.xAnchorAt` (in both approved posts) is not defined: proposed for S8, the stamp alone now.
+- **Planned, no text beyond the approved** (ledger entry, "The rest"): `leaseFreshRead`'s registration after
+  `time.Now` (its `realTimeLb τ'`), before the read; `clockTieX_raiseH`; `register_mint`; a list-choice lemma; the read
+  at `appliedPrefixLb_of_reads`' index (`hsm` from `srvIdxOkW`); the callee `time.Now.wp_atomic` in
+  `etc/link-lean-first-server.txt`. Then `confirmLeaseClaim`'s `LeaseClaimCurrent` call at the registration's `Ps`.
+- **Left (pg38):** on E's decision, the threading, `leaseFreshRead`'s registration, `confirmLeaseClaim`'s stamp; the
+  cone (`tmp/pg36-full.sh LOG REV`, which toggles the temporary `sorry` at `lessor__Promote.lean:895`).
+- No Lean changed; no axiom, no `sorry`; no `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
