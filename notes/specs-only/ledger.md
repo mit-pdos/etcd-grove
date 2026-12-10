@@ -30881,6 +30881,31 @@ pass at fork `ffcd2bf`).
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
   (`image_clusterImageOk`). See the axiom-review note's last section.
+### 2026-12-10 #92 hServe kvnr G1a (il half; im half with G1d), G1b (il), G1c: the log interceptor refuses nothing
+- **Spec:** `Serve_dist.kvNR.law` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeOffLaws.lean`),
+  `v3rpc.Server.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Server.lean`) and
+  `v3rpc.newLogUnaryInterceptor.spec` (same directory), with `etcdstart.grpcUpMAt` (`examples/lib/etcdstart/Defs.lean`),
+  which carries `Server.spec`'s post to `servesOff_law_holds`.
+- **Defect:** the law gives `il` and `im` only `srvInterceptorOk`, under which an interceptor may answer an error of
+  its own (any `srvErrOk`), so the law's `grpcRunNRMd` through `[il, im, iu]` cannot be proved. The log interceptor
+  has no error of its own, and its spec did not say so.
+- **Evidence:** etcd `server/etcdserver/api/v3rpc/interceptor.go:79-89` (`newLogUnaryInterceptor`: `resp, err :=
+  handler(ctx, req); …; return resp, err`); `srvInterceptorOk`/`srvInterceptorNR`, `Proof/google_golang_org/grpc/InvGrpcBase.lean:850,870`.
+  Classification: a spec gap, not an etcd bug.
+- **Proposed change:** `newLogUnaryInterceptor.spec`'s post gains `□ ∀ Q, srvInterceptorNR ic (srvLgReader s) Q` (G1c,
+  proved: the closure always calls the handler); `Server.spec`'s post and `grpcUpMAt` gain `□ ∀ Q, srvInterceptorNR il
+  (srvLgReader s) Q` (G1b, il half); the law's premises gain `srvInterceptorNR il (srvLgReader s) v3rpc.learnerReqOk`
+  (G1a, il half). `im`'s (`grpc_prometheus.ServerMetrics.UnaryServerInterceptor`, an axiom: G1d) waits for a fresh
+  non-author axiom review; its premise is added to the law with it (kvnr PROPOSAL-1, G1d).
+- **TCB:** no axiom or `sorry` added; the law gains one premise (a law: proved by `kvNR_law_holds` once it is,
+  discharged in `servesOff_law_holds` from `grpcUpMAt`). Axioms whose fingerprint reaches the changed declarations:
+  none. `etc/fpwalk.py` over a fresh `tcb.json` of the branch merged with `lean` 41a9722426 (`etc/tcb-report.py --json`
+  on the VM, 2026-12-10) on `Serve_dist.kvNR.law`, `v3rpc.Server.spec`, `v3rpc.newLogUnaryInterceptor.spec`,
+  `etcdstart.grpcUpMAt` finds none of them in an axiom's deep-fingerprint graph, so it reaches 0 axioms (`Server.spec` and
+  `newLogUnaryInterceptor.spec` are in the json as definitions that roots' statements use; `kvNR.law` and `grpcUpMAt` are not
+  in it at all). The trust base is unchanged: `etc/tcb-report.py --check`: 311 axioms, 2 `sorry`s, 62 opaques, as `etc/tcb-baseline.txt`.
+- **Decision:** approved, coordinator-E #92 7587749982 (G1a–c); the il-only split of G1a/G1b agreed with the hServe lead
+  (2026-12-10), a strict subset of the approved text.
 
 ### 2026-12-10 #84 F12 (D1) step 4 of the plan (zeldovich-proving-2, branch `robust-f12-d1b/2026-12-10`): `memberAreasLeft` gains case (D), the torn blank WAL without the clean token
 - **Spec:** `wal.bootResLeftD`'s `memberAreasLeft` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/BootLeft.lean`), the
