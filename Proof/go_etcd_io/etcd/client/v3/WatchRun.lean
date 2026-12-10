@@ -1086,7 +1086,7 @@ theorem reg_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB 
     (hj : Dm.length = j) (hcplP : P.γ.cpl = cplOf P) (hlive : v3rpc.idLive Dm x.id)
     (hX1 : x.id ≠ W64 (-1)) (hkst : P.kv.st = V.kst) (qs : List Loc)
     (hqs : qs.length = x.evs.length) :
-    srvKVFacts V ∗ wsAu P ∗ srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗ watchLaws V ∗
+    srvKVFacts V ∗ wsAu P ∗ srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗
       startOk V B.srr B.rr ∗ v3rpc.downLbW γs Dm ∗ cur2St V γs Dm P B x.id rg lo sent ∗
       streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗
       regFacts V γs Dm P B x.id rg lo ∗ sl ↦*□ ps ∗
@@ -1106,7 +1106,7 @@ theorem reg_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB 
         ⌜C'.length = sent.length + 2⌝ ∗ (∃ hi : w64, ⌜C'.getLast? = some hi⌝ ∗
           cursorOk V P B (Dm ++ [m]) x.id rg lo hi) ∗ psAt P (sent.length + 1)) ∗
       cur2Pend V γs (Dm ++ [m]) P B x.id rg lo sent C2 := by
-  iintro ⟨#Hkf, #Hwa, #Hl, #Ho, #Hlaws, #Hso, #Hdn, Hc2, #Hax, #Hmv, #Hrf, #Hsl, #Hevs, #Hea, #Hpq, #Hpks,
+  iintro ⟨#Hkf, #Hwa, #Hl, #Ho, #Hso, #Hdn, Hc2, #Hax, #Hmv, #Hrf, #Hsl, #Hevs, #Hea, #Hpq, #Hpks,
     Hauth, Hst, Hrev⟩
   ihave Hhdr : iprop(|==> ((⌜m.evs = []⌝ ∗ hdrAt h m.hdr.revision) ∨
       (⌜m.evs ≠ []⌝ ∗ structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦ m.hdr.revision)))
@@ -1330,7 +1330,7 @@ theorem reg_pre_cmp (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) 
     (hj : Dm.length = j) (hcplP : P.γ.cpl = cplOf P) (hlive : v3rpc.idLive Dm x.id)
     (hX1 : x.id ≠ W64 (-1)) (hkst : P.kv.st = V.kst) (qs : List Loc)
     (hqs : qs.length = x.evs.length) :
-    srvKVFacts V ∗ wsAu P ∗ srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗ watchLaws V ∗
+    srvKVFacts V ∗ wsAu P ∗ srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗
       startOk V B.srr B.rr ∗ v3rpc.downLbW γs Dm ∗ cur2St V γs Dm P B x.id rg lo sent ∗
       streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗
       regFacts V γs Dm P B x.id rg lo ∗ sl ↦*□ ps ∗
@@ -1350,7 +1350,7 @@ theorem reg_pre_cmp (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) 
         ⌜C'.length = sent.length + 2⌝ ∗ (∃ hi : w64, ⌜C'.getLast? = some hi⌝ ∗
           cursorOk V P B (Dm ++ [m]) x.id rg lo hi) ∗ psAt P (sent.length + 1)) ∗
       cur2Pend V γs (Dm ++ [m]) P B x.id rg lo sent C2 := by
-  iintro ⟨#Hkf, #Hwa, #Hl, #Ho, #Hlaws, #Hso, #Hdn, Hc2, #Hax, #Hmv, #Hrf, #Hsl, #Hevs, #Hea, #Hpq, #Hpks, Hauth,
+  iintro ⟨#Hkf, #Hwa, #Hl, #Ho, #Hso, #Hdn, Hc2, #Hax, #Hmv, #Hrf, #Hsl, #Hevs, #Hea, #Hpq, #Hpks, Hauth,
     Hst, Hrev⟩
   -- (C3's watch side) the response's compaction revision is the cluster's permit
   ihave #HcmpOk := cmpOkOf_of_mvccOk V r hrW j m n x hsrc $$ [Hkf Hmv]
@@ -1518,7 +1518,7 @@ theorem reg_pre_any (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) 
     (hj : Dm.length = j) (hcplP : P.γ.cpl = cplOf P) (hlive : v3rpc.idLive Dm x.id)
     (hX1 : x.id ≠ W64 (-1)) (hkst : P.kv.st = V.kst) (qs : List Loc)
     (hqs : qs.length = x.evs.length) :
-    srvKVFacts V ∗ wsAu P ∗ srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗ watchLaws V ∗
+    srvKVFacts V ∗ wsAu P ∗ srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗
       startOk V B.srr B.rr ∗ v3rpc.downLbW γs Dm ∗ cur2St V γs Dm P B x.id rg lo sent ∗
       streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗
       regFacts V γs Dm P B x.id rg lo ∗ sl ↦*□ ps ∗
@@ -1632,15 +1632,14 @@ theorem bcast_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (h
       cur2St V γs Dm P B X rg lo sent ∗
       (progCovd r Dm nx x X rg lo ∨ dghostVar P.γx DFrac.discard true) ∗
       streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗ v3rpc.downLbW γs Dm ∗
-      regFacts V γs Dm P B X rg lo ∗ startOk V B.srr B.rr ∗ srvWLaws V.W ∗ watchLaws V ⊢
+      regFacts V γs Dm P B X rg lo ∗ startOk V B.srr B.rr ∗ srvWLaws V.W ⊢
     |={⊤}=> ∃ C' C2 : List w64, monoListAuthOwn P.γhi 1 C' ∗
       (∀ wr : Loc, wr ↦□ wrOf m h sl -∗ recvElem V P sent.length wr) ∗
       (dghostVar P.γx DFrac.discard true ∨
         ⌜C'.length = sent.length + 2⌝ ∗ (∃ hi : w64, ⌜C'.getLast? = some hi⌝ ∗
           cursorOk V P B (Dm ++ [m]) X rg lo hi) ∗ psAt P (sent.length + 1)) ∗
       cur2Pend V γs (Dm ++ [m]) P B X rg lo sent C2 := by
-  iintro ⟨#Hkf, #Hwa, #Hha, #Hea, Hauth, Hst, Hc2, #Hmem, #Hax, #Hmv, #Hdn, #Hrf, #Hso, #Hl,
-    #Hlaws⟩
+  iintro ⟨#Hkf, #Hwa, #Hha, #Hea, Hauth, Hst, Hc2, #Hmem, #Hax, #Hmv, #Hdn, #Hrf, #Hso, #Hl⟩
   icases Hst with (#Hx | ⟨⟨%Hlen, %Hsne⟩, ⟨%hi, %Hlast, #Hcur⟩, Hps⟩)
   · unfold cur2St
     icases Hc2 with ⟨%C2, Ha2, -⟩
@@ -1920,12 +1919,12 @@ theorem bcast_elem (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) {
     (hj : S.Dm.length = j) (hid : x.id = W64 (-1)) :
     hdrAt h m.hdr.revision ∗ eventsAt sl [] ∗ bcastCov V γs S r nx x X ws ∗
       streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗ v3rpc.downLbW γs S.Dm ∗
-      srvWLaws V.W ∗ watchLaws V ∗ srvKVFacts V ∗ wsElem V G n γs S ws ⊢
+      srvWLaws V.W ∗ srvKVFacts V ∗ wsElem V G n γs S ws ⊢
     |={⊤}=> ∃ a : WsPrm GF × List Loc × DnInfo GF, ⌜a.1.ws = ws⌝ ∗
       sendCap V a.1 a.2.1 (fun wr => iprop(wr ↦□ wrOf m h sl)) a.2.2 G.γend n ∗
       (∀ wr : Loc, (sendDone a.1 a.2.1 wr a.2.2 G.γend n ∨ sendFail V a.1 a.2.1 wr a.2.2 G.γend n) -∗
         wsElem V G n γs S' ws) := by
-  iintro ⟨#Hha, #Hea, #Hbc, #Hax, #Hmv, #Hdn, #Hl, #Hlaws, #Hkf, Hw⟩
+  iintro ⟨#Hha, #Hea, #Hbc, #Hax, #Hmv, #Hdn, #Hl, #Hkf, Hw⟩
   unfold wsElem
   icases Hw with ⟨%P, %ph, ⟨%HPws, %Hph, %Hkey⟩, #HP, Hid, Hrest, #Hnc, Hlife⟩
   have hph0 : ph = WPh.reg X := by
@@ -1947,7 +1946,7 @@ theorem bcast_elem (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) {
   ihave #Hmem := Hbc $$ %P %B %rg %lo %HPws Hrg Hnc
   imod bcast_pre V γs P B HB S.Dm r hrW hrs j m nx x X rg lo sent C h sl hsrc hev hfl hhn hj
       HPpure.2.1 HPpure.2.2 Hph.2.2.2.2.2.2.2 Hph.2.2.2.2.1 hid Hkc.1
-      $$ [$Hkf $Hwa $Hha $Hea $Hauth $Hst $Hc2 $Hmem $Hax $Hmv $Hdn $Hrg $HsoB $Hl $Hlaws]
+      $$ [$Hkf $Hwa $Hha $Hea $Hauth $Hst $Hc2 $Hmem $Hax $Hmv $Hdn $Hrg $HsoB $Hl]
     with ⟨%C', %C2, Hauth, Hrecv, Hst, Hpend⟩
   imodintro
   iexists (P, sent, d)

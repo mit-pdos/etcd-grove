@@ -202,7 +202,7 @@ theorem watchGRPCStream.run.wp_proof
     ihave ⟨#Hmf, %Hpfx⟩ := watchConnFacts_cur V $$ Hconn
     ihave #Hmf' := Hmf
     iunfold watchMemberFacts at Hmf'
-    icases Hmf' with ⟨#Hwl, #Honce, #Hlaws, #Hkvf⟩
+    icases Hmf' with ⟨#Hwl, #Honce, #Hkvf⟩
     ihave #Hconn' := Hconn
     iunfold watchConnFacts at Hconn'
     icases Hconn' with ⟨#Hgc, #Hgs, #Hdesc, -, #Heof, #HerrNew, #Hcea, #Hvars, -⟩
@@ -786,7 +786,7 @@ theorem watchGRPCStream.run.wp_proof
         iframe Hdisp Hamd
       obtain ⟨mi, hVj⟩ : ∃ mi', V0.atIdx mi' = V.atIdx (V.idxOf a) :=
         ⟨V.idxOf a, by subst hV; rfl⟩
-      iclear HG Hsf Hstub Hconn Hmf Hwl Honce Hlaws Hkvf Hgc Hgs Hdesc Heof HerrNew Hcea
+      iclear HG Hsf Hstub Hconn Hmf Hwl Honce Hkvf Hgc Hgs Hdesc Heof HerrNew Hcea
         Hvars Fremote Flg Hreqb Hclb Hrspsc Hdisp0 Hamd0
       clear Hsw hja hadr
       generalize hVa : V.atIdx (V.idxOf a) = V at *
@@ -804,7 +804,7 @@ theorem watchGRPCStream.run.wp_proof
       ihave ⟨#Hmf, %Hpfx⟩ := watchConnFacts_cur V $$ Hconn
       ihave #Hmf' := Hmf
       iunfold watchMemberFacts at Hmf'
-      icases Hmf' with ⟨#Hwl, #Honce, #Hlaws, #Hkvf⟩
+      icases Hmf' with ⟨#Hwl, #Honce, #Hkvf⟩
       ihave #Hconn' := Hconn
       iunfold watchConnFacts at Hconn'
       icases Hconn' with ⟨#Hgc, #Hgs, #Hdesc, -, #Heof, #HerrNew, #Hcea, #Hvars, -⟩
@@ -2121,7 +2121,7 @@ theorem watchGRPCStream.run.wp_proof
           iapply (client.bcast_elem V G n γs (S := S) (S' := S.recvMvcc m) X ws' r hrW hrs
             S.Dm.length m nx ρ h sl hsrc hevn ⟨hcomp0, hca0, hcr0⟩ Hhn HX hinj rfl
             (fun ph h => Hph1 ws' ph h) rfl rfl hid)
-          iframe Hha Hea Hw' Haux Hmvcc HDw Hwl Hlaws Hkvf
+          iframe Hha Hea Hw' Haux Hmvcc HDw Hwl Hkvf
           iapply Hcall $$ %X %ws' %HX
         imod (BigSepM.bigSepM_fupd ⊤ _ _) $$ HelM with HelM
         icases client.bigSepM_choice_inj (client.dummyWsPrm G G.γr, ([] : List Loc), client.dummyDn G)
@@ -2404,7 +2404,7 @@ theorem watchGRPCStream.run.wp_proof
         ihave Hpre := client.reg_pre_any V γs P B HB S.Dm r hrW hrs S.Dm.length m nx ρ rg lo sent C h
             sl ps kvs hsrc hev0 hkind (Hpslen.trans hev0) Hkvl HPpure.2.1 Hpfx
             Hhn rfl HPpure.2.2 hlive hid Hkc.1 qs Hqsl $$ [Hauth Hst Hhrev Hc2]
-        · iframe; iframe Hevs' HDw Hrg HsoB Hea Haux Hmvcc Hps Hwl Honce Hlaws Hkvf Hwa Hpq Hpks
+        · iframe; iframe Hevs' HDw Hrg HsoB Hea Haux Hmvcc Hps Hwl Honce Hkvf Hwa Hpq Hpks
         imod Hpre with ⟨%es, %C', %C2, #Hes, %Hesl, Hhw, Hauth, Hcap, Hst, Hpend⟩
         simp only [WPh.isOrphan]
         icases client.wsLife_cap V G n P $$ Hlife with ⟨%d, Hdc, Hback⟩
