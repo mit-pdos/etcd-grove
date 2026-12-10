@@ -3471,3 +3471,37 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   update, the record at `τp := max` of the registrations); `reachedBy_of_lbK`; `leasePromote`'s post; the cone with the
   temporary `sorry` at `lessor__Promote.lean:895`.
 - No Lean edited; no `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
+
+## pg42 (2026-12-11, promise ghost session 42: S7c's rulings recorded; ruling 2's record shape applied; the Promote part stopped, its post)
+
+- **Rulings** (coordinator-E, #84 7602833783), recorded in both pg41 ledger entries' decision lines: (1) `Promote.spec`'s
+  and `lessorOk`'s pre `(lease.reachedBy X ∨ ⌜X ≤ 0⌝)`, posts as approved, `leasePromote` at `X := τp` (revocable) or
+  `0`; (2) both lists tied by `srvEqv` in `promoInvK`, `register_mint`, `leaseFreshRead.spec`, `claimSpend`,
+  `kv_claimPfx_on` and the new `kvInv_claimSpendRec`.
+- **E's check (`claimSpend`'s unguarded `clockTieX γk`):** spends happen only in revocable mode, so it stays unguarded
+  (ledger, ruling 2's decision line, with file:line: `srvLPEv`'s revocable arm is `claimSpend`'s only occurrence, its
+  only producer `kvInv_claimSpend` takes `hlm`, called under `hrev` in `applyEntryNormal`, its only consumer
+  `leasePromote` unfolds it from that arm).
+- **Stop (ledger "2026-12-11 pg42 (S7c)", for E):** the approved post `∃ τs ms D, epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝`
+  is unprovable for a non-empty map: `lessorTimeMuP_finish` records the start only under `C := xS3 ∧ ¬
+  leasesNoExpiry` (the histories' floor and growth, `xhists_startP`'s `hφ`, come from `promoteFacts`, vacuous outside
+  `C`), and neither conjunct is provable in the lessor proof. Proposed (A): the record under `⌜xS3 ∧ ¬ leasesNoExpiry⌝
+  -∗` in `Promote.spec`'s, `lessorOk`'s and `leasePromote.spec`'s posts (`promoRecK` outside it). No Lean edit of the
+  Promote part, `reachedBy`, `lessorOk` or `leasePromote` (they wait for that decision).
+- **Applied (ruling 2, the record's shape; WIP branch `lease-promise-ghost-s7c-wip/2026-12-11`):** `promoInvK`'s
+  record `∃ P Pr, monoListLbOwn γk.rlog Pr ∗ srvRLogLb γs P ∗ ⌜srvEqv γs P Pr ∧ kvClaim γk P = c⌝`; `register_mint`'s
+  post the same; `AppliedPrefix`'s `appliedPrefix_regs_choose` (the list's requested bounds `∃ Pr, monoListLbOwn …
+  Pr ∗ ⌜srvEqv γr.raft P Pr⌝`), `appliedPrefixLb_of_regs`, `appliedPrefix_choose`; `leaseFreshRead.spec`'s post (`∃ P
+  Pr, monoListLbOwn γr.kv.rlog Pr ∗ ⌜srvEqv γr.raft P Pr ∧ kvClaim γr.kv P = c⌝ ∗ appliedPrefixLb γr P`) and
+  `leaseFreshRead_register`; `kv_claimPfx_on`'s post gains `srvEqv γ (A ++ [m]) Pc` (`applyEntryNormal` drops it).
+  Not yet: `claimSpend`'s new post and `kvInv_claimSpendRec` (the record's mint), which change together.
+- **Built:** green (VM: narrow first, `tmp/pg42/b1.log`; then the leaves of `etc/importers.py --git f584eb55df --leaves`, 100, with the temporary `sorry` at `lessor__Promote.lean:895`, off in the tree, `tmp/pg42/f1.log`). `etc/tier-check.py --check`: ok. The WIP branch fast-forwarded into `lease-promise-ghost/2026-12-10` and deleted.
+- **Left (S7c):** on E's decision for the post: `lease.reachedBy` (`InvLessor.lean`), `Promote.spec`/`lessorOk`, the
+  Promote proof (the first refresh's `Q τ' _ := ⌜n ≤ τ'⌝` after eliminating `reachedBy`'s instances as `xAnchor_
+  realTime` does, `X ≤ sa.2` in both loops' started arm, `promote_finishQ` returning `lessorTimeMuP_finish`'s
+  disjunction through `epochStart_rec`, `promote_finish0` at `(X, 0, sint.Z d)` returning `epochRec`), `lessorOk_of_
+  lessorInv`, `leasePromote`; independent of it: `claimSpend`'s post and `kvInv_claimSpendRec` (`kvMainN` and `promoN`
+  open together, the promote token refuting a record of `c`, the eo update, `τp := max` of the registrations,
+  `realTimeLbK`), `reachedBy_of_lbK`; the cone with the temporary `sorry` at `lessor__Promote.lean:895`
+  (`tmp/pg42/full.sh LOG REV`).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
