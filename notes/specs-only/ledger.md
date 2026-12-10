@@ -29863,3 +29863,23 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision:** the coordinator, via the H7 lead, approved design (B) 2026-12-09, replacing (A) (`snapDirBody`'s
   renaming state), with conditions: ledger first; `snapHeldQ` sealed with `snapHeldQ_one`; measured fingerprints before
   each round; the docstring's citations; `hgap`/`gapL_revLost` gone.
+- **Scope (amended 2026-12-09, accepted by the lead):** four statements change: `OpenSnapshotBackend.spec`,
+  `RecoverSnapshotBackend.spec` (through the new `rsbRecPreMQ`), `recoverSnapshot.specAtM`/`recSnapPreM` and
+  `bootstrapBackend.specRestartAtM` (through the new `bkRecPartsQ`). `rsbRecPreM`, `rsbRecPre_M` and `bkRecParts` keep
+  their text: `bkRecParts` is the `abbrev` of `bkRecPartsQ` at the whole token. The plain `bootstrapBackend.spec`,
+  `specRestartAt` and the `bootstrapRestartBranch` specs are unchanged. Measured: A/DCC/R theorem-loc identical to
+  `tloc-m0` (`tloc-mp5-*`); b125-mprime green at 5a59504f4f.
+- **The lend body (DataRep, definitions):**
+  - `dataRmG c g i` gains the disjunct `dataTakeMark g i`: the take mints the removal fact the directory needs without
+    raising the counter.
+  - `dataFloorT`'s taken arm holds the lend record (the source claim's share, its `nameCrash`, the file until the
+    commit, the image) in place of the raised counter.
+  - `dataRenName` also holds the source claim's share at its post-rename history, and a pure fact that both histories
+    are their pre-rename ones logged at the rename's entry `x`, with the pre-rename crash promises (`durNamed is` at the
+    source, `durNamed i0` at `db`).
+  - A crash then resolves the two names against one kept set (`crashRest_region'` over both claims, the pure
+    `crashLeaves_ren_pair` from `RegionCrashed`'s definition): source present with `db` old, or source gone with `db`
+    new. No new premise; config C's journal order enters only through the Fs extension's `RegionCrashed`.
+  - Evidence: `gapL_revLost` false in reachable runs (crash between the take and the durable rename).
+  - Decision: the lend plan (`mprime-lend-plan.md`), accepted by the H7 lead 2026-12-09. None of these definitions is in
+    A/DCC/R's TCB.
