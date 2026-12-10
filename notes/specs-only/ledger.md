@@ -30171,3 +30171,27 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   for proving-2's reshape.
 - **TCB:** none (robust-scaffold defs, below `I_comp`'s sorry-bearing laws). No axiom, no law, no premise added.
 - **Decision:** routed to M′ by proving-2's verdicts on findings 4-11 (#92); the slot text to proving-2's reshape, cc E.
+
+## 2026-12-10 — S0 slot reshape, part 2: findings 12, 3 (R3), 9 (R9's slot side) and arm (ii)'s lazy tie (findings 1, 8) (branch `robust-s0/2026-12-10`; coordinator-E #84 7581368028)
+
+- **Laws:** `compSrvCrash.law`, `compSrvBorn.law`, `compCrashPreRaft.law`, new `compCrashCreated.law` (CompLaws);
+  `compSWAlloc.law`, `walBootR.law`, `memBootR.law`, `memBootFK.law` (RestartComp, CompLaws); `compWalLifeU`
+  (CompRealize). New vocabulary: `walUnbornH`, `walHdlQ` (WAL helpers), `compUnbornK`, `compArmII`, `compArmCreated`.
+- **Defects:** (12) `compSrvBorn.law` was unsatisfiable: its premise `walBornG ∨ walPendG` is exclusive with nothing a slot
+  at arm (iii) can hold. (3) The slot's arms claimed a half `walHdlP` of the handle's one-shot that code and the store
+  already held. (9) No slot arm for "WAL created, raft not started". (1, 8) Arm (ii)'s tie was at the boot's read
+  history `n.o.Hs` only, so neither catch-up's writes nor a crash keeping a later prefix were covered.
+- **Evidence:** the design post #84 7581349799 (Go: `catchUpWithBackend`, bootstrap.go:728-819 at `94728676f`; the vote
+  reset argument, raft.go:314), E's ruling #84 7581368028, d4's case (B) spike #92 7581794199.
+- **Change:** (12) the not-born mark in halves; the store keeps one, the slot's arms (iii)/(iii′) the other until
+  `newRaftNode` (`compUnbornK`); `compSrvBorn.law` takes any `Q` refuting the slot's half (`compWalLife_mark` lends
+  `walBornG`, or `walPendG` with the whole `walUnbornG` at `.pending`). (R3) quarters `walHdlQ`: store ¼, slot ¼, code
+  ½; the allocations give the slot's quarter (`walBootR.law`'s post, `compWalStore_first`), the shot takes all three.
+  (R9) arm (iii′) `compArmCreated` with `compCrashCreated.law`, a new hypothesis of `I_comp_crash`/`I_comp_laws` (its
+  discharge: F12's WAL side). (1, 8) `compArmII`: opened, the tie at every prefix `m0 ≤ j ≤ |Hs|` of the current
+  history; closed, at `n.o.Hs` with the quarter; `compCrashPreRaft.law` takes `compArmII` instead of `hS0`/key (c).
+  The `bootFixOf` disjunct (a prefix read ahead of `S`, catch-up before raft's move) waits for law 3 (#92 7581960091).
+  Not yet: `memberInvR`'s lendable `unborn` (arm (i)'s not-born form, R9's second half) and the raft crash law it
+  needs (finding 9).
+- **Decision:** approved as one change set, coordinator-E #84 7581368028; F12's lead agreed to (iii′) and the WAL-side
+  edits (`/shared/tmp/ps2/s0/F12-arm-iii-prime.md`).
