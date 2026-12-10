@@ -42,3 +42,12 @@ pointer.
 **Retirement path (i).** `zap.nopLogger` gains `↦□` of `errorOutput`, `addStack` and `callerSkip` (`NewNop` owns the
 whole struct). Then `clone`'s whole-struct load is provable, `Named` is translated (`zap.toml`) and proved over it.
 This waits on the per-axiom polarity walk over the axioms of the 10 files that mention `zapLoggerOk` (#85 7589228101).
+
+**Correction (2026-12-10, bdZap; #85 route (i)).** Attack 6's verdict was wrong. It argued from etcd's callers, which pass the
+constants `"raft"` and `"bbolt"`, but `zap.Logger.Named.spec` restricts neither `s` nor the logger's name (`zap.nopLogger`:
+`∃ n : GoString`). On a named logger, `Named` calls `strings.Join([]string{name, s}, ".")`. Go's `Join` panics on output-length
+overflow (`strings/strings.go:487-499`), and Perennial's proved `strings.Join.spec` requires the result to be shorter than `2^61`.
+So the spec claims safety for unbounded `name` and `s`, which the model cannot prove.
+- No real Go program reaches that panic, because two strings in memory cannot add up to `2^61` bytes.
+- So the axiom is not refuted by a Go program. But it claims more than the model proves, and it is unprovable as stated.
+- Retirement needs a statement change: the options are on #85.
