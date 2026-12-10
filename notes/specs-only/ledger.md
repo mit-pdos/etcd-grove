@@ -29484,6 +29484,66 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   escalated to the coordinator: proving-2 the tie at `walRWF`'s incarnation, proving-3 the refutation). Decision:
   approved, the H7 lead (2026-12-09).
 
+### 2026-12-09 #92 H7-restcrash: the snapshot-removal counter `γrm` in the data store (MR11 item 5; (i) + F1, interim without a raise)
+- **Spec:** `DataN` (a life-long name `γrm`), `dataBodyAt`'s arms and `dataCarry`/`dataCarryWin`'s floor conjunct
+  (`robust/DataRep.lean`, through `dataFloorA`), `CompFirst`'s allocation (`robust/CompFirst.lean`).
+- **Defect:** the removal facts `cl.RmC j` (`monoNatLbOwn γm (j + 1)` in proving-2's `dataClAt`, `BootRestartComp`) have
+  no authority in the data component: a restart's take raised a counter the caller held outside every invariant, so no
+  crash carried it, and the next boot could not refute the take of a removed image.
+- **Evidence:** `cl` is life-long (`compDiskI`/`dataCarry` take the same `P.cl` at `L` and `L'`, and the born idle
+  carries `snapDirRaw … cl.RmC` across the crash, `DataRep.lean:1503`, `DataCrash.lean:712`): the counter's name must be
+  life-long too, so named at the first start (`DataN`'s one constructor, `CompFirst.lean:231`) and held from then on.
+  Perennial's `mono_nat_own_update` raises only the whole authority (no fractional lend).
+- **Change (interim):** `DataN.γrm`, allocated at `0` in `CompFirst`; every body arm and the carry hold
+  `dataFloorA c x := monoNatAuthOwn c.γix 1 x ∗ ∃ n, monoNatAuthOwn c.γrm 1 n ∗ ⌜n ≤ x + 1⌝` in place of the bare floor
+  `monoNatAuthOwn c.γix 1 x`: the counter rides with the index floor, so the born bounds `n ≤ cl.idx Dl + 1 ∧ n ≤ cl.idx
+  Dc + 1` (run, ropen; `ren j` at `Dn`/`Ds`, unraised) and the carry's `∀ D, d'.db = some D → n ≤ cl.idx D + 1` follow
+  from the floor's own (`x ≤ cl.idx …`); the crash arms and `dataBirthCrash` carry it with the floor. No raise anywhere.
+- **Dropped:** (d) (a hook at `dataBoot_born`) and the take-time raise: a crash between the take and the durable
+  rename leaves `<j>.snap.db` on disk (Go's next `recoverSnapshot` renames it again), so a raised counter or `Rm j` there
+  would refute a legitimate retake, and breaks the carry's bound at the old outcome.
+- **Open (coordinator, proving-2):** where the raise and the `Rm j` mint go: ruled at the durable rename
+  (`dataRecOpen`'s `ren j → run`, the parent fsync), with the take lending the image ("taking j"); its drafts (the
+  snapshot directory's lent map, `snapDir_takeL`, `dataRmAdvance`, the crash of a lent image) are with the coordinator,
+  not applied (`snapDirBody` is in theorem A's TCB: a robust-local copy is the fallback). The raise to `j + 1` there
+  needs the floor at `j` (`n ≤ x + 1`), which the rename's commit can raise (`x ≤ cl.idx Ds = j`).
+- **Decision:** (i) and F1 the coordinator via the H7 lead (2026-12-09); the coupling to the floor H7-restcrash's, to
+  keep the diff in D11's files to the definitions.
+
+### 2026-12-09 #92 H7-restcrash: the removal counter raised at the take; the take-to-rename crash a recorded gap (supersedes the "raise at the durable rename" of the `γrm` entry above)
+- **Spec:** the data store's take (`dataSnapTake`, `dataRevTake`'s), the body's `γrm` bounds (`robust/DataRep.lean`).
+- **Defect:** the `γrm` entry above (9cca865b4f) left the raise and the `Rm j` mint open, then ruled them at the durable
+  rename with the take lending the image ("taking j"). That needs the snapshot's file in the store's custody from the
+  take to the rename's directory sync, which the specs do not allow: `storage.OpenSnapshotBackend.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/OpenSnapshotBackend.lean:93-139`) takes the sealed `snapHeld` whole and
+  updates at `renStep … none` (the source claim whole in code), and after the commit the source claim stays code's
+  (`renFileOut`). A crash in the window therefore leaves the file owned by nothing, in any design.
+- **Evidence:** the rename's two-claim crash (`crashRest_region'` over `db`'s and the source claim, one surviving log
+  prefix) would decide the outcome, but needs the source claim at the crash; no persistent fact ties an inode to its
+  durable bytes (`fileHoldsMDurS`, `Spec/go_etcd_io/bbolt/ApiCrash.lean:456`).
+- **Change:** the take raises the counter to `j + 1` and mints `□ dataRmG` (as the main tree's take does); the lent mark,
+  `snapTaking` and the lent-map layer are dropped. The crash in the take-to-rename window is recorded as gap (L)
+  (`robust/SCAFFOLD.md`, Bt-REV's OPEN), with no law; the fix is (M′), a crash-aware `OpenSnapshotBackend.spec`. The
+  main tree handles a revived image through the crash image's `snapRowB2`, outside the directory's invariant.
+- **Decision:** the coordinator via the H7 lead (2026-12-09).
+
+### 2026-12-09 #92 H7-restcrash: gap (L) as the premise `gapL_revLost` of the data store's crash law ((ii′)); the take inside the store; `γtk`; `snapDir_takeQ_mask`
+- **Spec:** `DataG` (field `γtk`), `dataBodyAt`'s `run`/`ropen`/`ren` arms (their counter, `dataFloorT`), `dataBodyCrashAt`
+  (premise `gapL_revLost`), `dataRmD`/`dataRmG` (over `c.γrm`; `DataCl.RmC` dropped), `dataSnapTake` (the take inside the
+  store), `rafthttp/Net.lean` (new lemma `snapDir_takeQ_mask`; a main-tree file).
+- **Defect:** with the take-time raise (entry above), the counter after a take is `j + 1` above the backend's index until
+  the durable rename; a crash in that window cannot carry `c ≤ idx D + 1` (gap (L)).
+- **Change:** the body's born arms hold `dataFloorT c g x` (the floor `x`; the counter `n` with `n ≤ x + 1` and the
+  generation's take one-shot `γtk` whole or discarded, or `n = j + 1` with the take mark at `j`); the take (inside the
+  store's invariant, at `⊤ ∖ ↑dataN`: `snapDir_takeQ_mask`) raises `n` to `j + 1` and mints `□ dataRmG c g j` and the
+  mark; the durable rename (`ren j → run`) raises the floor to `j` (`idx Ds = j`), back to the bound. The crash law takes
+  `gapL_revLost c g` (the mark at `j` gives the floor's lower bound at `j`: the window is over), FALSE in reachable runs,
+  passed up unconsumed to `I_comp_crash`'s existing `sorry` ((ii′)). (i′), the premise on `dataBoot_born`, was refused:
+  its only caller is the sorry-free witness `Witness.dataBirth_boot`. `rafthttp/Net.lean` gains `snapDir_takeQ_mask`
+  (`snapDir_takeQ` at any mask holding `↑snapDirN`; `snapDir_takeQ` unchanged), because the take runs inside the opened
+  `dataN` and the directory's invariant is sealed (no `import all`). The removal fact is over `c.γrm` (`dataRmD`), so
+  `dataClAt` loses its third conjunct and `bootRevTake`'s caller its counter (proving-2's file, applied by H7).
+- **Decision:** the coordinator via the H7 lead (2026-12-09).
 - **2026-12-09, `hNoWal_none` over `walCheckedF_noMark`; `hNoWalNamed.pending` removed (H7-data2; the H7 lead's brief).**
   Spec: `hNoWal_none`, `hNoWalNamed.pending` (`robust/BtFDataDefs.lean`), `walCheckedF_noMark` (`robust/WalFreshOps.lean`).
   Defect: `hNoWal_none` was stated at `hNoWal`'s old text (`.none` only, the tie's arm `∃ i, walNamed a.dir i`) over the
@@ -29514,3 +29574,82 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   and the proof handles it (the close at the bound `0`, code's claim writing no `db`). So that arm is spec looseness at a
   fault, not reachable Go behavior absent one: this note, no `nonissues/` entry. Decision: per the H7 lead's conditions
   (2026-12-09).
+
+- **2026-12-09, `dataKBStep.law` is refutable; `dataOpenIn`'s payload laws over `dataKB` cannot be produced (H7-dataB, F1;
+  the coordinator asked for this entry before any edit).** Spec: `dataKBStep.law`, `dataOpenIn` (`robust/DataRestartOpen.lean`);
+  through `dataFx`/`dataKp`, the pre of `bootRestartS.kept`/`.recover` (`robust/BootRestartComp.lean`). Defect: `dataKB g cl Dl
+  Dc` holds `ghostVar g.γdb ½ (Dl, Dc)`, and the store's body holds the other half at the same pair (`dataDbTie`, D12').
+  `kbStepI (dataKB g cl) IC` is a basic update from `½ (Dl, Dn)` to `½ (Dn, S)` whenever `S ≠ Dn`, and `kbSyncI` is one from
+  `½ (Dl, Dn)` to `½ (Dn, Dn)` whenever `Dl ≠ Dn`. Against a frame holding the other half at `(Dl, Dn)` no such update is
+  valid (`ghostVar_agree`). So both laws are false at every resource where the client's `KBc Dl Dn` and `IC Dn S` hold
+  for a commit that changes the data. `dataKBStep.law` (client laws over `KBc` ⊢ the laws over `dataKB`) is therefore
+  refutable for any client that admits such a commit, which is every real one. Consumers (grep, l2 `eebe9beb81`):
+  `dataKBStep.law` has none. `dataOpenIn` is a premise of DataRestartOpen's `dataFx`, `dataKp`, `dataOpen0*`, `dataRecOpen`,
+  `dataRecLaw`, `dataRestartModes*` and of `bootRestartS.kept`/`.recover`, proved by `bootRestartS_holds` (no `sorry`), which
+  holds vacuously: its pre cannot be met. No closed result uses any of them: Results' exported theorems go through
+  RestartComp's named laws and CompLaws' `sorry`s, and theorem A does not import DataRep's cone. Change: none yet. Status:
+  `bootRestartS_holds` is marked "vacuous until D10" (SCAFFOLD). D10's fix (step `γdb` at the commit, or a payload without
+  the `γdb` half) is to be proposed to the coordinator after the torn work. The first-start torn open
+  (`btfTornOpen.law`) avoids the gap with a payload without `γdb` (`dataKBT`: data frozen at the opened `D0`, `IC := S = Dn`,
+  `Out := True`), whose laws are provable. Decision: the coordinator, 2026-12-09 (rulings on H7-dataB's sketch).
+
+- **2026-12-09, the first start's torn open lend: `dbKeepFS`, `dataKBT`/`dataTornMd`, `recHandle`'s payload, the open names
+  in `DataG`/`DataCl`, `btfTornIc.law` (H7-dataB; coordinator's rulings on the sketch, H7's approval of the frozen-`γdb`
+  simplification).** Spec: `robust/DataRep.lean` (`dataDbFirst`, `recHandle`, `DataG`, `DataCl`), new
+  `robust/DataFirstOpen.lean`. Defects:
+  (F2) `dataDbFirst`'s file row is `dbKeepF js hs n blank Dd`. At `blank = true` its `dbIdle` image arm drops the settled
+  facts (`0 < len`, `cut = none`, the sync sizes), which the crash-mode `Open`'s file (`openFileC` = `fileHoldsMDurCI`)
+  needs. A torn first start (a named WAL at `.made md [] 0`) boots at `blank = true` (the `.opened`/`.moved` crashes
+  return the idle there), with arbitrary data (e.g. CI = n from apply-before-Save). The idle's file is settled
+  (`dataDbLeftAt`'s blank arm is `fileHoldsMDurS`); the loss is `dbKeepF`'s shape, which is in `clusterStartDCC`'s TCB
+  and stays.
+  (F1, the previous entry) the open mode `dataMd`'s payload laws over `dataKB` are unproducible.
+  Change:
+  (1) `dbIdleS`/`dbKeepFS` (DataRep-local): `dbIdle`/`dbKeepF` with the image arm settled at every `blank` (the data
+  restricted to `∅`/meta only at `blank = false`). Lemmas `dbKeepFS_weak` (to `dbKeepF`, for the crash and every reader),
+  `dbKeepFS_of_false` (`dbKeepF … false` back), `dbKeepFS_retie`. `dataDbFirst` holds `dbKeepFS`. Producer obligation:
+  `dataBootF` (unwritten) allocates it from the idle's settled file. BtFDataDefs' two call sites adapt.
+  (2) The torn open's payload `dataKBT g cl D0 Dl Dc := ⌜Dl = D0 ∧ Dc = D0⌝ ∗ dataKB g cl Dl Dc` (the `γdb` half kept but
+  frozen), `ICT Dn S := ⌜S = Dn⌝`, `OutT := True`, mode `dataTornMd`: `kbStepI`/`kbSyncI` over it are provable (no
+  update moves the half), so F1 does not apply. `recHandle`'s record is at `dataKB g cl` or `dataKBT g cl x.2.1`;
+  `dataRec_crash` reads both through `dataKBT ⊢ dataKB`. `.opened`'s arm is unchanged.
+  (3) `DataG` gains `γfo` (a first start's open token), `γfic`/`γfout` (`dataMd`'s saved predicates, for the create
+  path's `dataMdG`), `γtic`/`γtout` (the torn mode's). `DataCl` gains `IC`/`Out` (the create path's certificate and
+  output). Allocated with the generation's names (DataRestart's `dataBoot_born`, RestartComp's rebuild; `dataBootF`).
+  (4) `btfTornIc.law` (named law, a hypothesis, never an axiom): the certificate law `bootIcLaw` at `dataTornMd`, i.e.
+  every commit of the backend opened on the torn path keeps the data (`S = Dn`). Believed true:
+  `bootstrapBackend(cfg, true)` writes no transaction before `bootstrap`'s torn path ends in `Fatal` (no apply runs;
+  `maybeDefragBackend` rewrites the same data). Not provable from the batch lock's specs here. Witness: SCAFFOLD row.
+  (5) `D0 ≠ ∅` (with `d.db = some D0`) becomes a premise of `btfTornOpen.law` (data2: the open's shared rows `R` cannot
+  carry it; the no-WAL path opens at `∅`). Discharge site: the torn path's caller, from the member's phase (a named WAL
+  means past the first `Save`'s pending phase, whose `phaseOk` gives `dbLive`, `freshTie`'s stage). Named in SCAFFOLD.
+  No definition reached by theorem A, `clusterStartDCC` or `member_crash_boot_R` changes (`etc/theorem-loc.py`, before
+  and after). Decision: the coordinator's rulings on H7-dataB's sketch (2026-12-09), H7's approval of (2).
+### 2026-12-09 #92 H7-restcrash: (β′) the take token pins the boot floor (`dataTakeFree g x0`, halves of `γtk`)
+- **Spec:** `dataTakeFree`, `dataFloorT` (DataRep `section floorG`), `dataSnapTake` (DataRestartOpen), `dataRevTake`'s
+  `Rk` (BootRestartComp, proving-2's, applied by H7); no law text changes (`dataBootR.law`'s `RP.Dc` carries the token).
+- **Defect:** with the removal facts over the store's counter (`dataRmG c g j := walBornG ∗ lb c.γrm (j+1)`), the
+  revival's take must refute "j removed" from the store's counter `n ≤ x + 1`, i.e. needs the body's floor `x < j`; the
+  take's caller knows `idx D ≤ i < j` for its `D` but holds nothing that pins the body's `x` at the take ((α), the
+  abstract state's half, is inside the first open's output, which the spec hands only to the take's continuation).
+- **Change:** `γtk` holds `Option Nat × Nat` in halves: code's `dataTakeFree g x0 := dghostVar g.γtk (own ½) (none, x0)`
+  and, in `dataFloorT`'s untaken disjunct, the body's `dghostVar g.γtk (own ½) (none, x0) ∗ ⌜x ≤ x0⌝`. `dataBoot_born`
+  allocates it at the carry's floor (`x0 = x ≤ idx D`, exported). The take (inside the store's invariant, at
+  `⊤ ∖ ↑dataN`, `snapDir_takeQ_mask`) agrees the halves (`x ≤ x0 ≤ idx D ≤ i < j`, so `n ≤ j` refutes `j`'s removal),
+  raises `n` to `j + 1`, and discards both halves at `(some j, x0)` (the mark). Per-arm check (H7 lead, condition 1):
+  no step raises the floor before the take (every born-arm step passes `x` unchanged; the raise at the durable rename
+  comes after the take); the crash carries hold `dataFloorA` only, so each generation's `γtk` is fresh. First start:
+  its born arms need the body's half at `(none, 0)` from the (unproved) birth `moved → run` (an M5 item).
+- **Decision:** the H7 lead, (β′) approved 2026-12-09 at its level (coordinator informed); (α) and (β) refused.
+
+- **2026-12-09, `btfTornIc.law` as planned is false; not stated (H7-dataB; H7 accepted, escalated to the coordinator).**
+  Spec: the torn open's certificate law, planned (previous entry, item (4)) as `□ ∀ i, bootIcLaw clr P ((dataTornMd g cl
+  D0).at i)`, i.e. `kbIcLaw γ P W Pk (dataKBT g cl D0) ICT` at every `γ`. Defect: from `dataKBT … Dl Dn` (so `Dl = Dn =
+  D0`) and `obsInX γ P W Pk S X` it concludes `⌜S = Dn⌝`; nothing in `obsInX` (the batch lock's fragments at `S`, `W`,
+  `Pk` applied props) ties `S` to `D0`, so a model holding both at `S ≠ D0` exists: false as a free-standing entailment,
+  no non-vacuity witness. Every payload whose `kbStepI` is provable freezes `γdb` (F1), and every payload admitting a
+  changing commit loses `cl.KBc` at the crash (`dataRec_crash`): the gap is real, a program property, "the torn path
+  commits only data-preserving transactions", which needs a transaction-level spec of `bootstrapBackend(cfg, true)`.
+  Decision (H7, pending the coordinator): (a) an OPEN item, not a law; `btfTornOpen.law`'s justification rests on it;
+  (b) later, with D10: `specRestartAtM`'s certificate premise given only at the opened backend's names, with the batch's
+  buffered data provably `D0` until a write. `DataFirstOpen.lean` (mode, lend, glue, `dataFirstOpen0`) does not need it.

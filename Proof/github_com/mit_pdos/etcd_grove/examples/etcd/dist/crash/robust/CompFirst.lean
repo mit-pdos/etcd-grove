@@ -296,9 +296,10 @@ theorem compLife_alloc (L : GooseLocalGS GF) (cl : DataCl GF) (R : Fs.Roots) (rw
     (DFrac.own (1 : Qp).half) $$ [Hf] with ⟨Hf1, Hf2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hf
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γix, Hix, -⟩
+  imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γrm, Hrm, -⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := backend.Data) with ⟨%γs, Hs⟩
   imodintro
-  iexists ⟨⟨R, rw, dd, γs, γd, γf, γix⟩, γwf⟩
+  iexists ⟨⟨R, rw, dd, γs, γd, γf, γix, γrm⟩, γwf⟩
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
   iframe Hw1 Hw2
@@ -314,9 +315,14 @@ theorem compLife_alloc (L : GooseLocalGS GF) (cl : DataCl GF) (R : Fs.Roots) (rw
       ipureintro
       exact ⟨DbFresh.absent, ⟨rfl, rfl⟩, fun _ h => h⟩
     iapply Perennial.EtcdGrove.Robust.dataKBLeft_gone cl (d := DataAbs.empty) rfl
-  isplitl [Hix]
+  isplitl [Hix Hrm]
   · iexists 0
-    iframe Hix
+    isplitl [Hix Hrm]
+    · unfold Perennial.EtcdGrove.Robust.dataFloorA
+      iframe Hix
+      iexists 0
+      iframe Hrm
+      ipureintro; exact Nat.zero_le _
     ipureintro; exact ⟨(fun D hD => by simp [DataAbs.empty] at hD), (fun _ => Nat.zero_le _), (fun _ => rfl)⟩
   iunfold dataSnapsC
   ileft
