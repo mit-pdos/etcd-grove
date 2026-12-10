@@ -60,6 +60,7 @@ module
 
 public import Spec.go_etcd_io.raft.v3.RestartNode
 public import Spec.go_etcd_io.raft.v3.RaftBootFix
+public import Spec.go_etcd_io.raft.v3.ReadyBootCommit
 public import Spec.go_etcd_io.raft.v3.StartNode
 public import Spec.go_etcd_io.raft.v3.node__Propose
 public import Spec.go_etcd_io.raft.v3.node__ProposeConfChange
