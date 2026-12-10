@@ -13,6 +13,7 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/TopLevelRobustness\.lean$
 axiom Perennial.runtime.initFuncsOk 1977400571805749543
+axiom fmt.ErrorfStrs.wp_proof 17440813791844089820
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom prometheus.NewGauge.wp_proof 13353710112871038048
 axiom prometheus.NewHistogram.wp_proof 6389729452996484855

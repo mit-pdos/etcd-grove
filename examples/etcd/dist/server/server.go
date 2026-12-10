@@ -97,6 +97,28 @@ func MainDeploymentLogger(d deployment.Deployment, i int, lg *zap.Logger) {
 	MainLogger(ConfigOf(d, i), lg)
 }
 
+// MainBootOnly is member i's machine of the deployment d up to etcd's NewServer, for the boot-only
+// crash theorem (#92 M3, the member-disk facade's skeleton): the same checks as MainDeploymentLogger
+// and MainLogger (deployment.WellFormed, member i, no proxy, the member in its cluster), then
+// NewServer on member i's configuration (ConfigOf), with no logging, and it returns. On a crash the
+// machine reruns it from its files: a first start, or a restart from the WAL. The server is not
+// started and nothing is served.
+func MainBootOnly(d deployment.Deployment, i int) {
+	if deployment.WellFormed(d) != nil || i < 0 || i >= len(d.Members) {
+		return
+	}
+	c := ConfigOf(d, i)
+	if proxyEnvSet() {
+		return
+	}
+	if !inCluster(c) {
+		return
+	}
+	if _, err := etcdserver.NewServer(serverConfig(c, zap.NewNop())); err != nil {
+		return
+	}
+}
+
 // serverConfig is the member's etcd configuration: c's, with the examples' fixed values for the
 // rest (etcdstart's newServerMode and StartMemberAuth).
 func serverConfig(c Config, lg *zap.Logger) config.ServerConfig {

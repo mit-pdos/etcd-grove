@@ -99,6 +99,13 @@ theorem walAbsD_syncW {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLa
              obtain ⟨ix, hn⟩ := h.seqName k g1 hg1
              refine ⟨ix, ?_⟩
              show _ = walFileName (lay.first + k) ix
+             split <;> simp [syncTail, hn],
+           nameZero := fun hf g hk => by
+             rw [hget] at hk
+             obtain ⟨g1, hg1, rfl⟩ := Option.map_eq_some_iff.1 hk
+             obtain ⟨sq, hn⟩ := h.nameZero hf g1 hg1
+             refine ⟨sq, ?_⟩
+             show _ = walFileName sq 0
              split <;> simp [syncTail, hn] }
   · rw [hmapI, hmapN]; exact h.names
   · exact ⟨h.cuts.1, h.cuts.2.1, by rw [hlen]; exact h.cuts.2.2⟩

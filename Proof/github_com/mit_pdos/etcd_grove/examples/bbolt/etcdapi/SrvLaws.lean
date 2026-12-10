@@ -1036,15 +1036,15 @@ theorem srvN_sub_open : (↑srvN : CoPset) ⊆ bbolt.boltAuMaskC dbN := by
 /-- **The law's update is `Open`'s holder** `.inv (some ½) ½ Q`, `Q γ i := srvCell sn ½ (.opening γ i)`, with the
 caller's half of the claim (`osCrOwn`): `openHold`'s `.inv` case, by `unfold`. -/
 theorem srvOpenAU_hold (sn : SrvNames) (evs : List Ev) (h : Fs.NamesH) (d : GoString) :
-    osCrOwn sn.dir dbName h (some (1 : Qp).half) ∗
+    osCrOwn sn.dir (.only [dbName]) dbName h (some (1 : Qp).half) ∗
       Fs.osAUnc iprop(Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half) h ∗
           bbolt.openFileC h dbName (stEnd evs))
         (fun x : bbolt.BoltName × Option (Nat × Nat × Fs.Ino) × Fs.Ino =>
           iprop(⌜x.1.ns = dbN ∧ crIno dbName h x.2.1 x.2.2⌝ ∗
             bbolt.boltCrashRec x.1 x.2.2 (stEnd evs) (stEnd evs) ∗
-            crOut sn.dir dbName h (DFrac.own (1 : Qp).half) x.2.1))
+            crOut sn.dir (.only [dbName]) dbName h (DFrac.own (1 : Qp).half) x.2.1))
         (fun x => srvCell sn (1 : Qp).half (.opening x.1 x.2.2)) (bbolt.boltAuMaskC dbN) ⊢
-    bbolt.openHold (GF := GF) (.inv (some (1 : Qp).half) (1 : Qp).half
+    bbolt.openHold (GF := GF) (.inv (.only [dbName]) (some (1 : Qp).half) (1 : Qp).half
         (fun γ i => srvCell sn (1 : Qp).half (.opening γ i))) dbN d sn.dir dbName h (stEnd evs) := by
   unfold bbolt.openHold
   iintro H

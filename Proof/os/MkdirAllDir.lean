@@ -50,7 +50,7 @@ theorem os.Stat.wp_childDirS (d b : GoString) (R : Roots) (j J : Ino) (qd qn : Q
   wp_apply os.Stat.wp_dirS (child d b) R J (DFrac.own ε) qc $$ [Hpc Hperm]
     as %fi %err ⟨Hpc, Hperm, Hres⟩
   · iframe; iframe #
-  icases os.osPathS_unchild R d b j J ε a' hb $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
+  icases Fs.osPathS_unchild R d b j J ε a' hb $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
   · iframe
   icases osCallPerm_unchild R d b _ j qc $$ Hp Hperm with ⟨Hp, Hperm⟩
   icases osNames_agree j (.only [b]) _ _ h'' h $$ Hne Hnb with %he
@@ -82,7 +82,7 @@ theorem os.Lstat.wp_childDirS (d b : GoString) (R : Roots) (j J : Ino) (qd qn : 
   wp_apply os.Lstat.wp_dirS (child d b) R J (DFrac.own ε) qc $$ [Hpc Hperm]
     as %fi %err ⟨Hpc, Hperm, Hres⟩
   · iframe; iframe #
-  icases os.osPathS_unchild R d b j J ε a' hb $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
+  icases Fs.osPathS_unchild R d b j J ε a' hb $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
   · iframe
   icases osCallPerm_unchild R d b _ j qc $$ Hp Hperm with ⟨Hp, Hperm⟩
   icases osNames_agree j (.only [b]) _ _ h'' h $$ Hne Hnb with %he

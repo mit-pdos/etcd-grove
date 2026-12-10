@@ -177,7 +177,7 @@ theorem optsAtSyncs_noSync (l : Loc) (o : bbolt.OptsM) :
 /-- `bolt.Open`'s claim back from a name with `dirClaimAt`: still with it (nothing created), or a file there. -/
 theorem crOut_dirClaim (j : Fs.Ino) (b : GoString) (h : Fs.NamesH) (dq : DFrac)
     (oc : Option (Nat × Nat × Fs.Ino)) :
-    crOut (GF := GF) j b h dq oc ∗ dirClaimAt b h ⊢
+    crOut (GF := GF) j (.only [b]) b h dq oc ∗ dirClaimAt b h ⊢
       ∃ h', Fs.osNames j (.only [b]) dq h' ∗ dirClaimAt b h' := by
   rcases oc with _ | ⟨x, s0, i⟩
   · unfold crOut
@@ -195,7 +195,7 @@ theorem crOut_dirClaim (j : Fs.Ino) (b : GoString) (h : Fs.NamesH) (dq : DFrac)
 /-- `bolt.Open`'s claim back on success: the name holds the database's file. -/
 theorem crOut_file (j : Fs.Ino) (b : GoString) (h : Fs.NamesH) (dq : DFrac)
     (oc : Option (Nat × Nat × Fs.Ino)) (i : Fs.Ino) (hc : crIno b h oc i) :
-    crOut (GF := GF) j b h dq oc ⊢
+    crOut (GF := GF) j (.only [b]) b h dq oc ⊢
       ∃ h', Fs.osNames j (.only [b]) dq h' ∗ ⌜h'.cur !! b = some (.file i)⌝ := by
   rcases oc with _ | ⟨x, s0, i0⟩
   · unfold crOut
@@ -327,7 +327,7 @@ theorem server.defrag.wp_proof
     isplitr
     · ipureintro; exact hok
     ileft; ipureintro; rfl
-  ihave Hco : crOut sn.dir tmpName h1 (DFrac.own 1) oc $$ [Hco]
+  ihave Hco : crOut sn.dir (.only [tmpName]) tmpName h1 (DFrac.own 1) oc $$ [Hco]
   · simp only [bbolt.openOut]; iexact Hco
   icases Hor with (⟨%hoe, %γt, %i', ⟨%hns, %hlvl, %hci, %hfits⟩, #Htdb, #Htino, Hgot⟩ | %hoe)
   rotate_left
@@ -517,22 +517,22 @@ theorem server.defrag.wp_proof
   -- `bolt.Open(db)` at the crash invariant's holder (`srvReopenAU.law`): closed → opening
   wp_apply wp_opts as %opts2 ⟨Hopts2, %hok2⟩
   ihave Hau := hReopen g sn evs _ i' hcur $$ [$Hsrv $Hlog $Hcell $Hdnc']
-  ihave Hhold : bbolt.openHold (GF := GF) (.inv (some (1 : Qp).half) (1 : Qp).half
+  ihave Hhold : bbolt.openHold (GF := GF) (.inv (.only [dbName]) (some (1 : Qp).half) (1 : Qp).half
       (fun γ i => srvCell sn (1 : Qp).half (.opening γ i))) dbN dir sn.dir dbName
       (renDbH sn.dir i' hd (some (x, s0))) (stEnd evs) $$ [Hdq Hau]
   · simp only [bbolt.openHold]
     isplitl [Hdq]
     · iexact Hdq
     iexact Hau
-  ihave Hopts2 : bbolt.openOpts (GF := GF) (.inv (some (1 : Qp).half) (1 : Qp).half
+  ihave Hopts2 : bbolt.openOpts (GF := GF) (.inv (.only [dbName]) (some (1 : Qp).half) (1 : Qp).half
       (fun γ i => srvCell sn (1 : Qp).half (.opening γ i))) opts2 (DFrac.own 1) etcdOptsM $$ [Hopts2]
   · unfold bbolt.openOpts; iexact Hopts2
-  wp_apply (hOpen (.inv (some (1 : Qp).half) (1 : Qp).half
+  wp_apply (hOpen (.inv (.only [dbName]) (some (1 : Qp).half) (1 : Qp).half
         (fun γ i => srvCell sn (1 : Qp).half (.opening γ i)))
       dbN 1 R dir dbName (DFrac.own 1) sn.dir 1 _ (W32 384) opts2 (DFrac.own 1) etcdOptsM (stEnd evs)
       defrag_dbName_ok (by decide)
       (by simp only [bbolt.openPrem]
-          exact ⟨hne, (fun J hJ => by rw [hcur] at hJ; cases hJ), Qp.half_add_half 1⟩))
+          exact ⟨hne, (show (Fs.NameSet.only [dbName]).Mem dbName by simp [Fs.NameSet.Mem]), (fun J hJ => by rw [hcur] at hJ; cases hJ), Qp.half_add_half 1⟩))
     $$ [$Pbolt $Hos $Hsi $Hpath $Hperm $Hhold $Hopts2]
     as %ndb %nerr ⟨-, Hpath, Hperm, %oc2, Hco2, Hor2⟩
   · iframe
@@ -547,7 +547,7 @@ theorem server.defrag.wp_proof
     exact (hbad.2 (fun J hJ => by simp at hJ)).elim (fun h => h hne)
       (fun h => h (defrag_pathFits_db hfits))
   subst hne2
-  ihave Hco2 : crOut sn.dir dbName (renDbH sn.dir i' hd (some (x, s0))) (DFrac.own (1 : Qp).half) oc2
+  ihave Hco2 : crOut sn.dir (.only [dbName]) dbName (renDbH sn.dir i' hd (some (x, s0))) (DFrac.own (1 : Qp).half) oc2
     $$ [Hco2]
   · simp only [bbolt.openOut]; iexact Hco2
   rcases oc2 with _ | ⟨x2, s2, i2⟩

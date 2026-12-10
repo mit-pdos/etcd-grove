@@ -7,8 +7,10 @@ absent (a claim on it). The model (`TrustedCode/os.lean`) asks `PathKind` (`d/b`
 then, if that returned `nil`, `Mkdir(d/b)` (`os.Mkdir.specS`), and after a failed `Mkdir`, `Lstat`s
 `d/b`: a directory there makes the result `nil`.
 
-* `os.MkdirAll.specS`: logically atomic as `os.Mkdir.specS` (the same claim split caller/update,
-  outcome `Option (x, s, J)`, `mkOut`, `mkNew`). `none`: no effect, the error non-nil (`MkdirAll(d)`
+* `os.MkdirAll.specS`: logically atomic as `os.Mkdir.specSnc` (the same claim split caller/update,
+  outcome `Option (x, s, J)`, `mkOutN`; the update crash-aware, `osAUnc`, and its commit gets the new
+  directory's claim, `mkNew`, so a lender takes its share at the step: hNS H7, N2-os item 3 rev. 9, at
+  `.only [b]`). `none`: no effect, the error non-nil (`MkdirAll(d)`
   failed, the update committed with `none` without a step; or `Mkdir` failed with no effect).
   `some`: the `mkdir` logged; the error may be non-nil (`Mkdir` took effect and then failed, and
   `Lstat` failed or did not see a directory). The spine to `d` is held at a fraction `DFrac.own qd`
@@ -46,11 +48,12 @@ abbrev os.MkdirAll.specS : Prop :=
   NameOk b → h.cur !! b = none → q + r = 1 → perm &&& W32 0o700 = W32 0o700 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) 1 ∗
       osNames j (.only [b]) (DFrac.own q) h ∗
-      osAU (osNames j (.only [b]) (DFrac.own r) h) (mkOut j b h (DFrac.own r)) Q }}
+      osAUnc (osNames j (.only [b]) (DFrac.own r) h)
+        (fun o => iprop(mkOutN j (.only [b]) b h (DFrac.own r) o ∗ mkNew o)) Q }}
     (App (App (Val (@! os.MkdirAll)) (Val #(child d b))) (Val #perm))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R d (DFrac.own qd) j ∗
       osCallPerm (callKey R d) 1 ∗
-      ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ mkOut j b h (DFrac.own q) o ∗ mkNew o }}
+      ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ mkOutN j (.only [b]) b h (DFrac.own q) o }}
 
 end spec
 

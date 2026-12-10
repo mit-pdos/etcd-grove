@@ -100,7 +100,7 @@ theorem wal.Unsaved.wp_filesFw
       wal.Unsaved.spec (GF := GF) walSrvMr)
     [go.BasicIntoValInj] (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (hFw : walFilesOpens Fw)
     (lg : Loc) (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp)
-    (hia : WalFs.InArea a.r a.dir go!"wal") (hca : cleanAbsPath a.r) (hpf : Fs.PathFits a.dir)
+    (hia : WalFs.InArea a.r a.dir go!"wal") (hca : cleanAbsPath a.r)
     (hc : 0 < σ.commit) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
         Fw a id cid σ Hs ∗ walAreaHeld a qp }}
@@ -124,9 +124,10 @@ theorem wal.Unsaved.wp_filesFw
   ihave Hau := au_own (WalFs.walDirIsI a.dir i) (some d) (fun x => x) WalFs.walAuMask $$ Hdisk
   ihave Hau := au_frameComm _ _ _ (notCrashed (hC := hG.goose_localGS.goose_crashGS)) _ $$ Hau
   wp_apply (hUn lg a.R a.jr a.r a.dir go!"wal" qp
-      (fun o => iprop(⌜o = some d⌝ ∗ WalFs.walDirIsI a.dir i (some d))) i hia hnm hca hpf)
-    $$ [Hpath Hres Hcp Htok Hau] as %b %err ⟨Hpath, Hres, Hcp, Htok, %o, ⟨%ho, Hdisk⟩, %hb⟩
+      (fun o => iprop(⌜o = some d⌝ ∗ WalFs.walDirIsI a.dir i (some d))) i false hia hnm hca a.fits)
+    $$ [Hpath Hres Hcp Htok Hau] as %b %err ⟨Hpath, Hres, Hcp, Htok, %o, ⟨%ho, Hdisk⟩, %hb, -⟩
   · iframe; iframe #
+    simp only [Bool.false_eq_true, ↓reduceIte]; iempintro
   ihave ⟨Hcp1, Hcp2⟩ := hs.1 $$ Hcp
   ihave Hcp1 := Fs.osCallPerm_congr _ hkw.symm $$ Hcp1
   ihave Hdisk : WalFs.walDiskAtI a.dir i d $$ [Hdisk]

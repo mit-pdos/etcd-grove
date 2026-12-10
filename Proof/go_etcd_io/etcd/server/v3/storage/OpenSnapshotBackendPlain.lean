@@ -58,9 +58,9 @@ theorem storage.OpenSnapshotBackend.spec_plain (hOSB : storage.OpenSnapshotBacke
   iintro %Φ ⟨Hpkg, Hss, Hmdp, Hsm, Hhd, Hpo, Hpre⟩ HΦ
   -- ((J1)) the claim's directory named
   icases (bPath_bPathQ _ _).1 $$ Hpo with ⟨%J, Hpo⟩
-  have h' := hOSB cfg ss sn mp hk dq dq' md o P D W Pk K γo R' 1 none J (fun _ => .plain) iprop(True)
+  have h' := hOSB cfg ss sn mp hk dq dq' md o P D W Pk K γo R' 1 none J (fun _ => .plain) (fun _ => iprop(True)) (fun _ => iprop(True))
     (fun i => onFs (bbolt.fileHoldsMDurS i D)) hdd hmo rfl
-  simp only [newFileM, openOutM, BMode.tagOf] at h'
+  simp only [newFileM, openOutM, BModeF.at, BMode.tagOf] at h'
   iapply h' $$ [$Hpkg $Hss $Hmdp $Hsm $Hhd $Hpo Hpre]
   · isplitl [Hpre]
     · iintro %_
@@ -75,7 +75,7 @@ theorem storage.OpenSnapshotBackend.spec_plain (hOSB : storage.OpenSnapshotBacke
   iintro %be %err ⟨Hmdp, Hsm, Hr⟩
   iapply HΦ
   iframe Hmdp Hsm
-  icases Hr with (⟨%he, %is, %b, %γ, %hb, Hnew, #Hhka, ⟨Hpo, -⟩, HR', #Hbf, Hdur⟩ | Herr)
+  icases Hr with (⟨%he, %is, %b, %γ, %i0, %hb, Hnew, #Hhka, ⟨Hpo, -⟩, HR', #Hbf, Hdur⟩ | Herr)
   · ileft
     isplitr
     · ipureintro; exact he

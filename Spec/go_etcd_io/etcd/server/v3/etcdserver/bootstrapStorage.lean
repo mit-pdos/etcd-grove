@@ -8,7 +8,7 @@ until stage 4 proves it over `wal.Create`, with #15). Lean-first; claim #34, sta
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootWalK
 
 @[expose] public section
 
@@ -56,9 +56,11 @@ abbrev bootstrapStorage.spec : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bkl wl c : Loc) (bc : bootstrappedCluster)
     (dq dqc : DFrac) (cid : w64),
   (wl = null → cfg.UnsafeNoFsync' = false) →
+  -- (hNS H7, S1) a first start's area and `wal.Create.specSrv`'s client updates, the caller's (unused when `wl ≠ nil`)
+  ∀ (a : WalA GF) (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       (if wl = null then
-        zapLoggerOk cfg.Logger' ∗ bootFs.walPart cfg ∗ c ↦{dq} bc ∗
+        zapLoggerOk cfg.Logger' ∗ bootFs.walPartK cfg a ∗ wal.createUs a bc.nodeID' cid Q1 Q2 ∗ c ↦{dq} bc ∗
           membership.rcCidAddr bc.cl' ↦{dqc} cid
       else True) }}
     (App (App (App (App (Val (@! bootstrapStorage)) (Val #cfg)) (Val #bkl)) (Val #wl)) (Val #c))
@@ -67,7 +69,7 @@ abbrev bootstrapStorage.spec : Prop :=
         ∃ (sto : bootstrappedStorage) (bw : bootstrappedWAL), s ↦ sto ∗ sto.wal' ↦ bw ∗
           ⌜sto.backend' = bkl ∧ bw.lg' = cfg.Logger' ∧ bw.haveWAL' = false ∧ bw.st' = null ∧
             bw.ents' = slice.nil ∧ bw.snapshot' = null ∧ bw.meta' = null⌝ ∗
-          wal.bootOk cfg bc.nodeID' cid bw.w' ∗
+          wal.bootOkQ cfg bc.nodeID' cid bw.w' a Q2 ∗
           c ↦{dq} bc ∗ membership.rcCidAddr bc.cl' ↦{dqc} cid
       else s ↦ bootstrappedStorage.mk bkl wl }}
 
@@ -89,8 +91,57 @@ theorem bootstrapStorage.spec_fresh (h : bootstrapStorage.spec (GF := GF) (hG :=
           wal.bootOk cfg bc.nodeID' cid bw.w' ∗
           c ↦{dq} bc ∗ membership.rcCidAddr bc.cl' ↦{dqc} cid }} := by
   intro cfg bkl c bc dq dqc cid Hnf
-  have h' := h cfg bkl null c bc dq dqc cid (fun _ => Hnf)
+  iintro %Φ ⟨#Hpkg, #Hzlg, Hwp, Hc, Hcid⟩ HΦ
+  icases bootFs.walPart_split cfg bc.nodeID' cid $$ Hwp with ⟨%a, Hk, Hus⟩
+  have h' := h cfg bkl null c bc dq dqc cid (fun _ => Hnf) a (wal.plainQ1 a (walMetaEnc bc.nodeID' cid))
+    (wal.plainQ2 a)
   simp only [↓reduceIte] at h'
+  iapply h' $$ [Hk Hus Hc Hcid]
+  · iframe Hpkg Hzlg Hk Hus Hc Hcid
+  iintro !> %s ⟨%sto, %bw, Hs, Hw, %Hbw, Hq, Hc, Hcid⟩
+  iapply HΦ
+  iexists sto, bw
+  iframe Hs Hw Hc Hcid
+  isplitr
+  · ipureintro; exact Hbw
+  iapply wal.bootOkQ_plain
+  iexact Hq
+
+/-- (hNS H7, S1) **The crash-mode first start's case of `bootstrapStorage.spec`** (`wl = nil`), at the caller's area
+and `wal.Create.specSrv` client. -/
+theorem bootstrapStorage.spec_freshK (h : bootstrapStorage.spec (GF := GF) (hG := hG)) :
+    ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bkl c : Loc) (bc : bootstrappedCluster)
+      (dq dqc : DFrac) (cid : w64) (a : WalA GF) (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF),
+    cfg.UnsafeNoFsync' = false →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        zapLoggerOk cfg.Logger' ∗ bootFs.walPartK cfg a ∗ wal.createUs a bc.nodeID' cid Q1 Q2 ∗ c ↦{dq} bc ∗
+        membership.rcCidAddr bc.cl' ↦{dqc} cid }}
+      (App (App (App (App (Val (@! bootstrapStorage)) (Val #cfg)) (Val #bkl)) (Val #(null : Loc)))
+        (Val #c))
+    {{ (s : Loc), RET #s;
+        ∃ (sto : bootstrappedStorage) (bw : bootstrappedWAL), s ↦ sto ∗ sto.wal' ↦ bw ∗
+          ⌜sto.backend' = bkl ∧ bw.lg' = cfg.Logger' ∧ bw.haveWAL' = false ∧ bw.st' = null ∧
+            bw.ents' = slice.nil ∧ bw.snapshot' = null ∧ bw.meta' = null⌝ ∗
+          wal.bootOkQ cfg bc.nodeID' cid bw.w' a Q2 ∗
+          c ↦{dq} bc ∗ membership.rcCidAddr bc.cl' ↦{dqc} cid }} := by
+  intro cfg bkl c bc dq dqc cid a Q1 Q2 Hnf
+  have h' := h cfg bkl null c bc dq dqc cid (fun _ => Hnf) a Q1 Q2
+  simp only [↓reduceIte] at h'
+  exact h'
+
+/-- (hNS H7, S1) **A restart's case of `bootstrapStorage.spec`** (`wl ≠ nil`): the record (the first start's area
+`a` is unused: any). -/
+theorem bootstrapStorage.spec_restart (h : bootstrapStorage.spec (GF := GF) (hG := hG)) (a : WalA GF) :
+    ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bkl wl c : Loc) (bc : bootstrappedCluster)
+      (dq dqc : DFrac) (cid : w64),
+    wl ≠ null →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ True }}
+      (App (App (App (App (Val (@! bootstrapStorage)) (Val #cfg)) (Val #bkl)) (Val #wl)) (Val #c))
+    {{ (s : Loc), RET #s; s ↦ bootstrappedStorage.mk bkl wl }} := by
+  intro cfg bkl wl c bc dq dqc cid hw
+  have h' := h cfg bkl wl c bc dq dqc cid (fun h => absurd h hw) a
+    (fun _ => iprop(True)) (fun _ => iprop(True))
+  simp only [hw, ↓reduceIte] at h'
   exact h'
 
 end spec

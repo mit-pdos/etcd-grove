@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootFsTouchData.lean` (B1, 2026-12-04):
-`TouchDirAll(lg, cfg.DataDir)` on the start: `bootFs.touchData_law_holds` (`BootFsLaws.lean`) over `TouchDirAll.specExisting` at every file-extension instance (the WAL Link's `fileutil.wp_TouchDirAllExisting`). Lean-first.
+`TouchDirAll(lg, cfg.DataDir)` on the start: `bootFs.touchData_law_holds` (`BootFsLaws.lean`) over `TouchDirAll.spec` (`.dir`) at every file-extension instance (the WAL Link's `fileutil.wp_TouchDirAll`). Lean-first.
 -/
 module
 
@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem bootFsTouchData.wp_proof
     (hT : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.specExisting (GF := GF) (hG := hG)) :
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG)) :
     bootFsTouchData.spec (GF := GF) (hG := hG) :=
   bootFs.touchData_law_holds hT
 

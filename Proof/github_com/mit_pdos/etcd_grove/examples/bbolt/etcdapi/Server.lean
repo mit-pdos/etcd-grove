@@ -99,7 +99,7 @@ private def openedH (j : Fs.Ino) (h : Fs.NamesH) : Option (Nat × Nat × Fs.Ino)
 /-- **The claim on `db` after `Open`** at the holder `.inv (some ½) ½ Q`: at `openedH`, naming the file. -/
 private theorem opened_names (j : Fs.Ino) (h : Fs.NamesH) (oc : Option (Nat × Nat × Fs.Ino)) (i : Fs.Ino)
     (hci : crIno dbName h oc i) :
-    crOut (GF := GF) j dbName h (DFrac.own (1 : Qp).half) oc ⊢
+    crOut (GF := GF) j (.only [dbName]) dbName h (DFrac.own (1 : Qp).half) oc ⊢
       Fs.osNames j (.only [dbName]) (DFrac.own (1 : Qp).half) (openedH j h oc) ∗
         ⌜(openedH j h oc).cur !! dbName = some (.file i)⌝ := by
   rcases oc with _ | ⟨x, s, i'⟩
@@ -249,16 +249,16 @@ theorem Server.wp_proof
   ihave #Pbolt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt $$ []
   · iPkgInit
   wp_apply wp_opts as %opts ⟨Hopts, %hok⟩
-  ihave Hopts : bbolt.openOpts (GF := GF) (.inv (some (1 : Qp).half) (1 : Qp).half
+  ihave Hopts : bbolt.openOpts (GF := GF) (.inv (.only [dbName]) (some (1 : Qp).half) (1 : Qp).half
       (fun γ i => srvCell sn (1 : Qp).half (.opening γ i))) opts (DFrac.own 1) etcdOptsM $$ [Hopts]
   · unfold bbolt.openOpts; iexact Hopts
   ihave Hau := hOpenAU g sn evs h $$ [$Hsrv $Hcell]
   iunfold dbClaim at Hdbc
   ihave Hhold := srvOpenAU_hold sn evs h d.Dir' $$ [$Hdbc $Hau]
   rw [show (d.Dir' ++ [47#8, 100#8, 98#8] : GoString) = Fs.child d.Dir' dbName from rfl]
-  wp_apply (hOpen (.inv (some (1 : Qp).half) (1 : Qp).half (fun γ i => srvCell sn (1 : Qp).half (.opening γ i)))
+  wp_apply (hOpen (.inv (.only [dbName]) (some (1 : Qp).half) (1 : Qp).half (fun γ i => srvCell sn (1 : Qp).half (.opening γ i)))
       dbN 1 R d.Dir' dbName dq sn.dir 1 h (W32 384) opts (DFrac.own 1) etcdOptsM (stEnd evs) (by unfold dbName; decide)
-      (by decide) ⟨hfs, hnd, Qp.half_add_half 1⟩)
+      (by decide) ⟨hfs, (show (Fs.NameSet.only [dbName]).Mem dbName by simp [Fs.NameSet.Mem]), hnd, Qp.half_add_half 1⟩)
     $$ [$Pbolt $Hosi $Hsi $Hpath $Hperm $Hhold $Hopts]
     as %db %oerr ⟨-, Hpath, Hperm, %oc, Hco, Hor⟩
   · isplitr
@@ -282,7 +282,7 @@ theorem Server.wp_proof
       bbolt.boltWr γ 1 false ∗ bbolt.boltSyncs γ ∗ srvCell sn (1 : Qp).half (.opening γ i)) $$ [Hgot]
   · simp only [bbolt.openGot]; iexact Hgot
   icases Hgot with ⟨Hst, Hcl, Hwr, #Hsy, Hcell⟩
-  ihave Hco : crOut sn.dir dbName h (DFrac.own (1 : Qp).half) oc $$ [Hco]
+  ihave Hco : crOut sn.dir (.only [dbName]) dbName h (DFrac.own (1 : Qp).half) oc $$ [Hco]
   · simp only [bbolt.openOut]; iexact Hco
   icases opened_names sn.dir h oc i hci $$ Hco with ⟨Hdbn, %hcur⟩
   -- `syncDir(d.Dir)`: the log committed past `Open`'s create, if any, so `db` names the file after every crash

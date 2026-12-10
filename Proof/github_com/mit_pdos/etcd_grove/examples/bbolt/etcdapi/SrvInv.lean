@@ -472,7 +472,7 @@ abbrev srvOpenAU.law : Prop :=
         (fun x : bbolt.BoltName × Option (Nat × Nat × Fs.Ino) × Fs.Ino =>
           iprop(⌜x.1.ns = dbN ∧ crIno dbName h x.2.1 x.2.2⌝ ∗
             bbolt.boltCrashRec x.1 x.2.2 (stEnd evs) (stEnd evs) ∗
-            crOut sn.dir dbName h (DFrac.own (1 : Qp).half) x.2.1))
+            crOut sn.dir (.only [dbName]) dbName h (DFrac.own (1 : Qp).half) x.2.1))
         (fun x => srvCell sn (1 : Qp).half (.opening x.1 x.2.2)) (bbolt.boltAuMaskC dbN)
 
 /-- **`Open`'s return** (opening to live, #88 ask 2): with `Open`'s post (the other half of the committed data
@@ -566,7 +566,7 @@ abbrev srvReopenAU.law : Prop :=
         (fun x : bbolt.BoltName × Option (Nat × Nat × Fs.Ino) × Fs.Ino =>
           iprop(⌜x.1.ns = dbN ∧ crIno dbName h x.2.1 x.2.2⌝ ∗
             bbolt.boltCrashRec x.1 x.2.2 (stEnd evs) (stEnd evs) ∗
-            crOut sn.dir dbName h (DFrac.own (1 : Qp).half) x.2.1))
+            crOut sn.dir (.only [dbName]) dbName h (DFrac.own (1 : Qp).half) x.2.1))
         (fun x => srvCell sn (1 : Qp).half (.opening x.1 x.2.2)) (bbolt.boltAuMaskC dbN)
 
 end defs

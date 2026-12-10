@@ -619,7 +619,14 @@ PROJECTS = [
         # Residual case: embed's read fails and bootstrap's succeeds, and that one start fails once.
         # issues/etcd-restart-before-first-save-no-voters.md (the upstream bug the fix closes).
         # No package translated here imports `embed`: no translation changes.
-        rev="94728676f83bf2f2a1415239930bb49befc3f84a",
+        # Then (2026-12-09, H7 vse-wo, U1 option (a), approved by coordinator-E) 200aead54, branch
+        # `goose-lean-unsaved-crc/2026-12-09` (on 94728676f): `wal.Unsaved` validates a CRC record before
+        # its `entries && type != EntryType` check, so a CRC record off the chain after the entries is
+        # `ErrCRCMismatch`, not `(false, nil)` (nonissues/etcd-fork-unsaved-crc-after-entries.md; ledger
+        # 2026-12-09 "hNS H7 vse-wo", "U1's gap"), with `TestUnsavedCRCRecordAfterEntries`; and on it
+        # ffcd2bf6e (the fsdir fix, coordinator-E 2026-12-09): `bootstrapBackend` fsyncs the backend's
+        # directory after creating the backend file (`syncBackendDir`, when `!beExist`). One pin for both.
+        rev="ffcd2bf6e6f7cf975a8e4c9c9cf9dd24b2d55109",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

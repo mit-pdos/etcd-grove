@@ -260,7 +260,7 @@ theorem server.snapshot.wp_proof
     isplitr
     · ipureintro; exact hok
     ileft; ipureintro; rfl
-  ihave Hco : crOut j snapName h2 (DFrac.own 1) oc $$ [Hco]
+  ihave Hco : crOut j (.only [snapName]) snapName h2 (DFrac.own 1) oc $$ [Hco]
   · simp only [bbolt.openOut]; iexact Hco
   icases crOut_snapFile j h2 i hi oc $$ Hco with ⟨%h3, Hn, %hf3⟩
   ihave Hdc := snapDirClaim_notDir (GF := GF) h3
