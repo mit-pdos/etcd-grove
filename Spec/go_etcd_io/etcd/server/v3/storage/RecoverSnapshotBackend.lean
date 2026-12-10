@@ -107,20 +107,25 @@ def rsbRecPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Lo
 /-- (M′, #92 H7-restcrash 2026-12-09, ledger "M′") **`rsbRecPreM` at the snapshot file's token at code's fraction
 `c1`** (`RecoverSnapshotBackend.spec`'s): `OpenSnapshotBackend.spec`'s `snapHeldQ … c1 F R'`, with what the caller lends
 of the file `F`, and the update adding the caller's share `s1` (`renStep … s1 s2 J F Qr`). `rsbRecPreM` (its text
-unchanged) gives it at `1 none` and the settled durable file (`rsbRecPreM_Q`). -/
+unchanged) gives it at `1 none` and the settled durable file (`rsbRecPreM_Q`). (T+B1, #92 H7-D10e 2026-12-09, ledger
+"T") The update also receives the data `D0` the old backend closed with (`recClosedAtM γo t D0`, `Close`'s witness at
+it) and the caller's tie `Tie D0` (the spec's tie law, at the stopped view): `RecoverSnapshotBackend` compared the index
+of `D0` (`backend.go:116-123`: the read, the comparison, `Close`, no index write between). `rsbRecPreM`'s update
+ignores both (`rsbRecPreM_Q`, at every `Tie`). -/
 def rsbRecPreMQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
     (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
-    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) : IProp GF :=
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop) :
+    IProp GF :=
   iprop(isBackend γo P0 W0 Pk0 bo ∗ isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
     commitReq γo P0 Pk0 bo X Y ∗
     snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 F R' ∗
     (∀ is : Fs.Ino, openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
       P D W Pk K (bm is)) ∗
     ∃ J : Fs.Ino, bPathQ γd (config.backendPathOf cfg.DataDir') c2 J ∗
-    (recClosedM γo t -∗
+    (∀ D0 : Data, recClosedAtM γo t D0 -∗ ⌜Tie D0⌝ -∗
       renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd s1 s2 J
         F Qr) ∗
     (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
@@ -132,14 +137,20 @@ theorem rsbRecPreM_Q (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo h
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
-    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) :
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop) :
     rsbRecPreM (GF := GF) cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' c2 s2 bm Qc Qo Qr ⊢
       rsbRecPreMQ cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' 1 none (fun i => onFs (bbolt.fileHoldsMDurS i D))
-        c2 s2 bm Qc Qo Qr := by
+        c2 s2 bm Qc Qo Qr Tie := by
   unfold rsbRecPreM rsbRecPreMQ
-  iintro ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hrest⟩
+  iintro ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hopre, %J, Hpath, Hst, Hcont⟩
   ihave Hheld := (snapHeldQ_one _ _ _).2 $$ Hheld
-  iframe HB HSC Hopen HX Hreq Hheld Hrest
+  iframe HB HSC Hopen HX Hreq Hheld Hopre
+  iexists J
+  iframe Hpath Hcont
+  -- (T+B1) the update at the closed data, the tie ignored
+  iintro %D0 #Hra -
+  iapply Hst
+  iapply recClosedM_of_at γo t D0 $$ Hra
 
 /-- The plain caller's bundle is the plain mode's, at the plain update and continuation. -/
 theorem rsbRecPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
@@ -196,7 +207,10 @@ lost when the recovery does not happen; until then the skip lost the wand and wh
 coordinator-E #50 7447471832, ledger) With `OpenSnapshotBackend.spec`: the mode a family over the renamed inode
 (`rsbRecPreM`'s `bm : Fs.Ino → BMode`), the success post at the renamed inode (`∃ is`, `(bm is).tagOf`, `bm is`). (M′,
 #92 H7-restcrash 2026-12-09, ledger "M′") With `OpenSnapshotBackend.spec`: the snapshot file's token at code's `c1`
-(`fracRest c1 s1`, `rsbRecPreMQ`'s `c1 s1 F`), the error post's `snapHeldQ … c1 F R'`. -/
+(`fracRest c1 s1`, `rsbRecPreMQ`'s `c1 s1 F`), the error post's `snapHeldQ … c1 F R'`. (T+B1, #92 H7-D10e 2026-12-09,
+ledger "T") **A caller-chosen tie on the closed data**: the caller's persistent law gives `Tie D0` at the stopped view
+of any data `D0`, on the recovery branch (`c < md.Index`, the code's comparison, `backend.go:118`), with its frame `Kr`
+lent and given back; the update receives it (`rsbRecPreMQ`'s `Tie`). A caller with no tie takes `Tie := fun _ => True`. -/
 abbrev storage.RecoverSnapshotBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo sn mp hk : Loc) (dq dq' : DFrac)
@@ -206,7 +220,7 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' Kr Rh : IProp GF)
     (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
-    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF),
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop),
   cfg.DataDir'.length < 2 ^ 60 →
   -- (bootstrap restart S4-A, 2026-12-02) the metadata at its wire content `o`, whose model is `md`
   (o.map SnapMetaC.model).getD metaZero = md →
@@ -221,7 +235,10 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
           □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜m.1 = c⌝ ∗ (View m ={E,⊤}=∗ True)))
        else iprop(⌜c = W64 0⌝)) ∗ Rh ∗
       (⌜uint.Z c < uint.Z md.Index'⌝ -∗ (if beExist then RT else iprop(True)) -∗ Rh -∗
-        rsbRecPreMQ cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' c1 s1 F c2 s2 bm Qc Qo Qr ∗ Kr) }}
+        rsbRecPreMQ cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' c1 s1 F c2 s2 bm Qc Qo Qr Tie ∗ Kr) ∗
+      -- (T+B1) the caller's tie on the closed data, on the recovery branch, the frame `Kr` lent
+      □ (∀ D0 : Data, ⌜uint.Z c < uint.Z md.Index'⌝ -∗ bStopView γo P0 W0 Pk0 D0 ∗ Kr ={⊤}=∗
+          bStopView γo P0 W0 Pk0 D0 ∗ Kr ∗ ⌜Tie D0⌝) }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackend))
       (Val #cfg)) (Val #(rsbBe bo))) (Val #sn)) (Val #beExist)) (Val #hk))
   {{ (be err : GoInterface), RET (PairV #be #err);

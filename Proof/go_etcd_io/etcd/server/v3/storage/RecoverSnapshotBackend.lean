@@ -54,9 +54,9 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     (hNew : snap.New.spec (GF := GF) (hG := hG))
     (hOSB : storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG)) :
     storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh c1 s1 F c2 s2 bm Qc Qo Qr hdd hmo hc1 hc2
+  intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh c1 s1 F c2 s2 bm Qc Qo Qr Tie hdd hmo hc1 hc2
   subst hmo
-  wp_start as ⟨#Hlg, Hmdp, Hsm, Hbe, HRh, Hwand⟩
+  wp_start as ⟨#Hlg, Hmdp, Hsm, Hbe, HRh, Hwand, #Htie⟩
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
   ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
@@ -172,8 +172,11 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     icases Hc with (⟨-, Hc⟩ | %Hc)
     rotate_left
     · exact absurd (show backend.dbCloseOk from trivial) Hc
-    icases bClosedM_recClosedM γo t D0 $$ Hc with ⟨Hc, #Hrc⟩
-    ispecialize Hst $$ Hrc
+    -- (T+B1) `Close`'s witness at the data it closed, and the caller's tie at it (the frame `Kr` lent)
+    icases bClosedM_recClosedAtM γo t D0 $$ Hc with ⟨Hc, #Hrc⟩
+    imod Htie $$ %D0 %hlt [Hsv HKr] with ⟨Hsv, HKr, %htie⟩
+    · iframe Hsv HKr
+    ispecialize Hst $$ %D0 Hrc %htie
     try wp_auto
     wp_apply (hSnapDir cfg_ptr _ cfg.DataDir' hdd) $$ [$DataDir] as -
     wp_apply (hNew cfg.Logger' (config.snapDirOf cfg.DataDir') ⟨_, rfl⟩) $$ [] as %ss Hss

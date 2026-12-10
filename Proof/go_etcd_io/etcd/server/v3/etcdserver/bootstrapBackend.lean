@@ -523,6 +523,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       (openFrameM md0 Qx) c1 s1 F c2 s2 (bmJ σ.base.index' Ds) (QuJ σ.base.index') (QcJ σ.base.index') (QrJ σ.base.index' Ds)
       (fun p D1 => bmJ p.1 D1) (fun p => QuJ p.1) (fun p => QcJ p.1)
       (fun p D1 => QrJ p.1 D1)
+      -- (T+B1) the tie: the closed data's stored index below the snapshot's
+      (fun j D0 => ∃ m : MetaCI, metaIs D0 m ∧ uint.Z m.1 < uint.Z j)
       hdd hadir hadne hia hca hpf hws hbe hsok (fun h => ⟨hbeT h, hadir.trans (hnt h).2.1, (hnt h).2.2⟩) hms hfr1 hfr)
     $$ [Harea Hfiles Hst Hown Hrt Hbtok HslE HRS Hoh Hop Hos Hpath HKp HmtNa HmtNb HwrN HpdN HlateW2 HslN HIrN HRk Htw]
     as %sn %be' %err' ⟨Harea, Hbtok, Hr⟩
@@ -604,11 +606,82 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       rw [hmd]
       iframe HnB HnSC Hop1 Hheld HmtNb HwrN Hcr HoP Hsp HRk
       iexists J
-      iframe HpQ HrenS Hcont
+      iframe HpQ Hcont
+      iintro %D0 #Hra %ht
+      iapply HrenS $$ %D0 Hra %ht
     -- (S6) the torn law's input
     isplitr
     · iintro !>
       iexact Hph
+    -- (T+B1) the tie law, proved after the revival (persistent: the protocol's invariant only)
+    isplitl
+    rotate_left
+    · -- at the stopped view of the old backend: its batch lock's meta keys at `D0` (the hook's own keys agree), the
+      -- stored index's mirror at them, and the protocol in the boot window at the opened index (`consInvAt`)
+      iintro !> %j %D0 %hj ⟨Hsv, Hst⟩
+      iunfold backend.bStopView at Hsv
+      icases Hsv with ⟨HW, HPk, HX, Hhk, Hrb, Hfk, HR⟩
+      iunfold batchLockInv at HPk
+      icases HPk with ⟨%mm, Hmt, HTM, Hbl⟩
+      iunfold metaTMR at HTM
+      icases HTM with ⟨⟨%S, Hhk', %hmS, Hrk⟩, HIrQ⟩
+      iunfold backend.hkOwn at Hhk Hhk'
+      icombine Hhk Hhk' gives %hhk
+      have hmD0 : metaIs D0 mm := metaIs_of_hkData hciK hhk.2.symm hmS
+      iinv HinvA with >Hci Hclose
+      iunfold applyThread at Hst
+      icases Hst with ⟨Hs, Hcur⟩
+      icases consInv_open (Rw := TRow.triv) γA Lk $$ [$Hci $Hcur] with
+        ⟨Hcur, Hcur', %l, %s', %mi, %w, Hpart, Hrest, #Hir, HL⟩
+      icases Hpart with (Hat | Hfz)
+      rotate_left
+      · iexfalso
+        iapply frozen_thread_false γA s' _ mi w $$ [$Hfz $Hs]
+      iunfold consInvAt at Hat
+      icases Hat with ⟨Hci', Hst', Hmt', Hwr', %h1, %h2, %h3, Hfl, Htk⟩
+      icombine Hs Hst' gives %hs
+      icombine Hmt Hmt' gives %hm
+      obtain ⟨-, hs⟩ := hs
+      obtain ⟨-, hm⟩ := hm
+      subst hs
+      try simp only at h1 h2
+      have hle : uint.Z mi ≤ uint.Z γA.m0.1 := by
+        by_cases hk0 : m0.1 = W64 0
+        · have e := h2 hk0
+          subst e
+          exact le_refl _
+        · exact h1 hk0
+      have ht : ∃ m : MetaCI, metaIs D0 m ∧ uint.Z m.1 < uint.Z j := ⟨mm, hmD0, by rw [hm]; word⟩
+      imod Hclose $$ [Hcur' Hrest HL Hci' Hst' Hmt' Hwr' Hfl Htk] with -
+      · inext
+        iapply consInv_close (Rw := TRow.triv) γA l (⟨m0.1, m0.1, W64 0, false⟩ : ApplyState)
+          (⟨m0.1, m0.1, W64 0, false⟩ : ApplyState) mi w (le_refl _) _ _ ⟨rfl, rfl⟩ Lk
+        iframe Hcur' Hrest Hir HL
+        ileft
+        iunfold consInvAt
+        iframe Hci' Hst' Hmt' Hwr' Hfl Htk
+        ipureintro
+        exact ⟨h1, h2, h3⟩
+      imodintro
+      isplitl [HW Hmt HIrQ Hhk Hhk' Hrk Hbl HX Hrb Hfk HR]
+      · iunfold backend.bStopView
+        iframe HW HX Hrb Hfk HR
+        isplitr [Hhk]
+        · iunfold batchLockInv
+          iexists mm
+          iframe Hmt Hbl
+          iunfold metaTMR
+          iframe HIrQ
+          iexists S
+          iunfold backend.hkOwn
+          iframe Hhk' Hrk
+          ipureintro; exact hmS
+        · iunfold backend.hkOwn
+          iexact Hhk
+      isplitl [Hs Hcur]
+      · iunfold applyThread
+        iframe Hs Hcur
+      ipureintro; exact ht
     -- (S6) the revival: the `.snap.db` of index `p.1` taken (the caller's take, from the token `Tk p.1`), the new
     -- backend's names at its meta keys
     iintro %p %md %hmd Hsv ⟨-, Hoh, HoR, Hpath, -, -, -, -, -, Hsl'', -, HRk⟩ Hlc Hnc
@@ -691,7 +764,9 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     rw [hmdI]
     iframe HnB HnSC Hop1 Hheld HmtJb HwrJ Hcr HoP Hsp
     iexists J
-    iframe HpQ HrenS Hcont
+    iframe HpQ Hcont
+    iintro %D0 #Hra %ht
+    iapply HrenS $$ %D0 Hra %ht
   (try wp_auto)
   icases Hr with (⟨⟨%Herr, %Hsn, %Hbe'⟩, -, Hst, Hown, Hrt, HslE, HRh, -⟩ | ⟨%Herr, Hfiles, Hsn, Hr⟩ |
     Hto)
