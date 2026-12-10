@@ -607,6 +607,16 @@ theorem wsElem_recon_at (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNam
     wsElem V G n γs (S.reconnect l') ws ⊢ wsElem (V.atIdx i) G n γs (S.reconnect l') ws := by
   rw [WEnv.atIdx_eq_atM]; exact wsElem_recon_atM V G n γs S l' ws _
 
+/-- **A reconnection's substreams back at the current epoch** (#92 watchdist): from a member's. -/
+theorem wsElems_recon_self (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames)
+    (S : RunSt) (l' : List Loc) (U : GMap Loc Unit) (i : Nat) :
+    ([∗map] ws ↦ _u ∈ U, wsElem (V.atIdx i) G n γs (S.reconnect l') ws) ⊢
+      [∗map] ws ↦ _u ∈ U, wsElem V G n γs (S.reconnect l') ws := by
+  have h := fun ws => wsElem_recon_atM (V.atIdx i) G n γs S l' ws (V.addr, V.R, V.W)
+  rw [show (V.atIdx i).atM (V.addr, V.R, V.W) = V from rfl] at h
+  iintro H
+  iapply (BigSepM.bigSepM_mono (fun {ws _} _ => h ws)) $$ H
+
 /-- **A substream at any epoch before the epoch's first response** (phase 7's switch, SW1, R2):
 with no response taken (`S.Dm = []`) no substream is registered (`phOk`'s `idLive`), and the other
 phases' states read no epoch. -/

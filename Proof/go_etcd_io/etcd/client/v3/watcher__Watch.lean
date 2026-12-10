@@ -49,10 +49,13 @@ theorem watcher.Watch.wp_proof
   icases Hw0 with ⟨%callSl0, %vs0, -, -, -, -, -, -, -, #Hf0, -⟩
   iunfold watchSrvFacts at Hf0
   icases Hf0 with ⟨-, #Hcf0⟩
-  ihave ⟨#Hmf0, -⟩ := watchConnFacts_cur V $$ Hcf0
-  ihave #Hkf0 := watchMemberFacts_kv V $$ Hmf0
-  imod srvKVFacts_fire0 V γ Hkst.symm Q $$ [Hkf0 Hau] with ⟨%C0, %lt0, #HQ0⟩
-  · iframe #
+  -- (#92 watchdist) the firing capability (`watchConnFacts`' `fireCap`)
+  iunfold watchConnFacts at Hcf0
+  icases Hcf0 with ⟨-, -, -, #Hel0, -⟩
+  iunfold watchEpLaws at Hel0
+  icases Hel0 with ⟨-, #Hfc0, -⟩
+  iunfold fireCap at Hfc0
+  imod Hfc0 $$ %γ %Q %Hkst.symm Hau with ⟨%σ0, #HQ0⟩
   -- (G2) the watch's events are of its range with an empty key read as `"\x00"`, which the
   -- server registers exactly
   have hcpl : cplCond true (opWatchModel key gs).watchNorm rev = true := by
@@ -95,7 +98,7 @@ theorem watcher.Watch.wp_proof
   let P0 : WsPrm GF := ⟨(opWatchModel key gs).watchNorm, rev, ctx, cs, (opWatchModel key gs).key,
     (opWatchModel key gs).base.rangeEnd, op.createdNotify', op.progressNotify',
     op.watchBufLogEnabled', zero_val GoSlice, retc, γret, null, ⟨⟨γret, 0, 0⟩, 0, 0, false⟩, null,
-    null, ⟨γret, 0, 0⟩, 0, 0, 0, true, 0, γ, Q, n, if V.nm = 1 then n else 0, om⟩
+    null, ⟨γret, 0, 0⟩, 0, 0, 0, true, 0, γ, Q, n, V.bdOf n, om⟩
   imod wsBdOk_intro V P0 rfl $$ Hbound with #Hbd
   -- the spec's row is the watch's (`wsRow_eq`)
   have hrow : iprop(□ (⌜V.nm = 1⌝ → watchCheckOk (V.mem 0).2.tag (V.mem 0).2.s V.conn
@@ -385,7 +388,7 @@ theorem watcher.Watch.wp_proof
         ipersist HRevision
         imod monoListAuthOwn_update_app (GF := GF) [rev - W64 1] $$ Ha with ⟨Ha, #Hlb⟩
         ihave #Hi1 := monoListIdxOwn_get (GF := GF) 1 (rev - W64 1) rfl $$ Hlb
-        ihave Hel := outcElem_canceled V.kv γw (opWatchModel key gs).watchNorm Q (wsRow V P0) (kvStateOf C0 lt0) 0
+        ihave Hel := outcElem_canceled V.kv γw (opWatchModel key gs).watchNorm Q (wsRow V P0) σ0 0
           (rev - W64 1) ⟨«$v0_ptr», slice.nil, 0, true, false, GoInterface.ok i, []⟩ ⟨rfl, rfl, rfl, rfl, Hhn⟩ $$ [HRevision]
         · rw [Hc2.1]
           iframe #
@@ -452,7 +455,7 @@ theorem watcher.Watch.wp_proof
       ipersist HRevision
       imod monoListAuthOwn_update_app (GF := GF) [rev - W64 1] $$ Ha with ⟨Ha, #Hlb⟩
       ihave #Hi1 := monoListIdxOwn_get (GF := GF) 1 (rev - W64 1) rfl $$ Hlb
-      ihave Hel := outcElem_canceled V.kv γw (opWatchModel key gs).watchNorm Q (wsRow V P0) (kvStateOf C0 lt0) 0
+      ihave Hel := outcElem_canceled V.kv γw (opWatchModel key gs).watchNorm Q (wsRow V P0) σ0 0
         (rev - W64 1) ⟨«$v0_ptr», slice.nil, 0, true, false, GoInterface.ok i, []⟩ ⟨rfl, rfl, rfl, rfl, Hhn⟩ $$ [HRevision]
       · rw [Hc2.1]
         iframe #

@@ -78,7 +78,7 @@ abbrev watchGRPCStream.newWatchClient.spec : Prop :=
         v3rpc.cliWatchStreamIs wc γs' (watchUpW V) (watchMdW V G.omd) Dn cd' ∗
         cliSendTok (Req := v3rpc.pbWatchRequest) γs' [] ∗
         □ (∀ a md, watchMdW V G.omd a md -∗
-          v3rpc.watchSpec (V.memOf a) (V.memWOf a) (auth.mdTokenOf md) γs' (Dn a md)) ∗
+          watchSpecW V a md γs' (Dn a md)) ∗
         monoListAuthOwn G.γep 1 (eps ++ [((γs', sent.length, γc) : EpInfo)])) ∨
        (⌜wc = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ closeErrOk err ∗
         sspscProducer G.γr sent ∗ monoListAuthOwn G.γep 1 eps)) }}

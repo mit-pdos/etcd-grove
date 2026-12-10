@@ -75,7 +75,7 @@ theorem watchGRPCStream.openWatchClient.wp_proof
           cliSendTok (Req := v3rpc.pbWatchRequest) γs [] ∗
           cliRecvTok (Rep := v3rpc.pbWatchResponse) γs [] ∗
           □ (∀ a md, watchMdW V om a md -∗
-            v3rpc.watchSpec (V.memOf a) (V.memWOf a) (auth.mdTokenOf md) γs (Dn a md))) ∨
+            watchSpecW V a md γs (Dn a md))) ∨
         (⌜ws = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ closeErrOk err))) -∗ Φ (PairV #ws #err)) ∗
         w_ptr ↦ wgs ∗ backoff_ptr ↦ b ∗ err_ptr ↦ e ∗ ws_ptr ↦ wsv ∗
         (⌜e = GoInterface.nil⌝ ∨ ⌜e ≠ GoInterface.nil⌝ ∗ closeErrOk e) ∗ levelTok 0)
@@ -124,7 +124,7 @@ theorem watchGRPCStream.openWatchClient.wp_proof
   · iintro ⟨HΦ, w, backoff, err, ws, He, Hlt⟩ -
     wp_auto
     wp_apply wp_Watch V.wc V.conn V.addrs V.ics (watchUpW V)
-      (fun a md => v3rpc.watchSpec (V.memOf a) (V.memWOf a) (auth.mdTokenOf md)) ci cd om callSl vs $$ [Hlt]
+      (fun a md => watchSpecW V a md) ci cd om callSl vs $$ [Hlt]
       as %cs %err' ⟨Hlt, Hr⟩
     · iframe #
       iframe Hlt

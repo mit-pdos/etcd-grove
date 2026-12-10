@@ -42,7 +42,7 @@ abbrev watchGRPCStream.serveWatchClient.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isWGS V G callSl ∗
       v3rpc.cliWatchStreamIs wc γs (watchUpW V) (watchMdW V G.omd) Dn cd' ∗
       □ (∀ a md, watchMdW V G.omd a md -∗
-        v3rpc.watchSpec (V.memOf a) (V.memWOf a) (auth.mdTokenOf md) γs (Dn a md)) ∗
+        watchSpecW V a md γs (Dn a md)) ∗
       cliRecvTok (Rep := v3rpc.pbWatchResponse) γs [] ∗
       monoListIdxOwn G.γep e ((γs, sent.length, γc) : EpInfo) ∗ sspscProducer G.γr sent ∗
       monoNatAuthOwn γc 1 sent.length) }}
