@@ -116,7 +116,7 @@ theorem bootLeft.unsaved_holds
   ihave Hau := wal.Exist.au_nc a.dir i _ $$ Hau
   wp_apply (hUn cfg.Logger' a.R a.jr a.r a.dir go!"wal" 1
       (fun o' => iprop(⌜o' = some d⌝ ∗ WalFs.walDirIsI a.dir i (some d))) i true hin hnm hcl hfits)
-    $$ [Hp Hres Hperm Hu Hau] as %b %err ⟨Hp, Hres, Hperm, Hu, %o, ⟨%ho, Hdi⟩, -, %hcl'⟩
+    $$ [Hp Hres Hperm Hu Hau] as %b %err ⟨Hp, Hres, Hperm, Hu, %o, ⟨%ho, Hdi⟩, -, %hcl', -⟩
   · simp only [↓reduceIte]
     iframe Hp Hres Hperm Hu Hau Hcl
     iframe #
