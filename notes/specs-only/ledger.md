@@ -31528,3 +31528,48 @@ pass at fork `ffcd2bf`).
     without closing the WAL (bootstrap.go, `bootstrapWALFromSnapshot` after `catchUpWithBackend`).
 - **Evidence:** `/shared/tmp/ps2/s0/4b-steps56.md` §3; open points R6-1/R6-2/R6-3 in `/shared/tmp/ps2/s0/4b-round6.md`.
 - **Decision:** steps 5-6 design approved, coordinator-E #84 7599535008 (item 2); internal additions, ledgered as made.
+
+### 2026-12-10 — `catchUpHook`/`catchUpRel`: the raft term certified, not `D`'s key (4(b) R6-2)
+
+- **Spec:** `robust/WalRestartLens.lean`'s `catchUpHook` (approved text (b)) and `CatchUpRead.lean`'s `catchUpRel`
+  (approved text (a), in `bootRestartS.kept`'s post); `bootRestartS.kept`'s pre names `catchUpHook γ.cl …`. Defs tier,
+  no axiom, no row. Recorded before the edit.
+- **Defect:** both stated `metaRaftTermOf D = some (i, rt)` of catch-up's raft-term read `rt`. The read's only fact is
+  the view `rkBootView cl γA (some (ci, rt))` (`metaRkOk`), whose tagged case (`rt ≠ 0` with `□ srvRtCert cl ci rt`)
+  says nothing of `D`: the hook's premise could not be proved in the store instance's kit, so it could never fire.
+- **Evidence:** `/shared/tmp/ps2/s0/4b-round6.md` R6-2. The hook's one consumer, `catchupTieA/B` (`bootFixOf_catchupA/B`,
+  X/BootFixCatchup.lean), uses only `committedAtTerm cl srvClusterN rt c` with `rt ≠ 0`, i.e. `srvRtCert cl i rt`, which
+  both view cases give (`metaRkOk_rkCert`). `catchUpRes` takes `rt` as a parameter and pins nothing to `D`: unchanged.
+- **Change:** `catchUpHook` gains `cl : Cluster`; its premise's `metaRaftTermOf D = some (i, rt)` becomes
+  `rt ≠ W64 0`, and the wand takes `□ srvRtCert cl i rt` after the pure premise. `catchUpRel`'s ahead branch's
+  `metaRaftTermOf D = some (i, rt)` becomes `rt ≠ W64 0`. `.kept`'s pre: `catchUpHook γ.cl σ i (metaTermOf D) D Qa`.
+- **Decision:** approved, coordinator-E #84 7599775724.
+
+### 2026-12-10 — `specRestartAtM`'s kept outcome: the raft-term view (4(b) P6, replacing R5-1)
+
+- **Spec:** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendRestartAt.lean`'s `bootstrapBackend.specRestartAtM`
+  (a proved spec): its kept disjunct's post gains one conjunct; `bootBackendRowsRX`, `recoverSnapshot.specAtM`,
+  `recSnapNewM` and `snapOpenK` unchanged. Producer: defs-tier `snapOpenKR`/`snap_createR` (SnapApplyOpen.lean).
+  Consumers: `specRestartAt`'s derivation drops it, `wp_restartKeptG` destructures it. Recorded before the edit.
+- **Defect:** the robust core's catch-up (A4) needs the backend's meta reads with the raft-term read's fact
+  (`bootMetaAtR`, `bootstrapBackend.metaSnap.law`'s conclusion) to certify the raft term it reads (`rkCert`); the kept
+  outcome gave only `bootMetaAt`.
+- **Evidence:** `/shared/tmp/ps2/s0/4b-round6.md` R6-1/P6: R5-1 (the row of `bootBackendRowsRX`) would also have
+  forced `recoverSnapshot.specAtM`'s pre and post; the ahead case meets only the kept outcome (`wp_restartKeptG`
+  discards the recovery one by `word`).
+- **Change:** the kept disjunct gains `bootMetaAtR cl γA d.γB d.P d.be bk.be'` after `bootBackendRowsRX … (Lk := Lk)`.
+  Claims more in a proved spec's post; no axiom names `specRestartAtM` (to confirm with the tcb walk before landing).
+- **Decision:** approved, coordinator-E #84 7599716809 (P6).
+
+### 2026-12-10 — `bootRestartS.kept`: the extra body survives the case (B) close (4(b) R6-3)
+
+- **Spec:** `X/BootRestartComp.lean`'s `bootRestartS.kept` (defs-tier contract, approved text (a)): its pure premise
+  gains `walGrowStable X` (new def, R/WalRestart.lean, beside `walDropStable`). Recorded before the edit.
+- **Defect:** case (B)'s `Close(.shared)` moves the store's abstract state from `o.drop.w` to
+  `.made md (walReadsOf Hs2) |Hs2|` (`walStoreR_closeMove`, `walRepPin`'s closed disjunct), and the store's extra body
+  `X` with it; `.kept` gave `X` only `Timeless` and `walDropStable X`.
+- **Evidence:** `/shared/tmp/ps2/s0/4b-round6.md` R6-3. The one instance `compWalLife` (CompRealize.lean) reads only
+  `fresh?` and `born` (`compWalLife_growStable`); `fun _ => True` trivially.
+- **Change:** `walGrowStable X := ∀ md H m H' m', (WalAbs.made md H m).born → H <+: H' → m ≤ m' → X (.made md H m) ⊢
+  X (.made md H' m')`, a conjunct of `.kept`'s pure premise.
+- **Decision:** proposed to coordinator-E #84 7599950109, pending; implemented as proposed on the lead's instruction.
