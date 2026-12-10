@@ -1,201 +1,180 @@
 # NewServer caller checklist (M5 exit: one canonical spec)
 
-Worktree `/shared/etcd-grove-wt/robust-scaffold` at `2fca7d3a12`, read-only (no builds, no edits). Author: H7 helper f2n7, 2026-12-09.
+Refreshed 2026-12-10 by etcd-grove-d4's nsspec lead (#92 7587199321 item 4) against `lean` at `6d8dab1e6d`, read-only.
+First version: H7 helper f2n7, 2026-12-09, at `2fca7d3a12` (its per-form analysis is kept below, updated).
 
-Target: `NewServer.spec` (`∀ κ ds, NewServer.specCase κ ds`, Spec `NewServer.lean:646`) is the one spec, and
-`NewServer.specCaseComp` (`RestartComp.lean:258`, DRAFT) is its case form. Every other form is deleted or a derived corollary.
+Target (`notes/etcd-robust-plan.md` §4 M5): `NewServer.spec` over the components is the only spec, and `specCaseComp`
+is its case form; every caller uses it; today's other forms (`spec`/`specCase`, `specG`, `specGAt`, `specGAtA`,
+`specR`, `specRAt`, `specC`, `specG_dist`) are deleted or kept only as derived corollaries; no new form in between;
+`specCaseComp` retired into that spec (F-C1 (ii)).
 
-Method: a comment- and string-stripping scan of every `.lean` file (scratchpad `ns/scan.py`) for the form names,
-their `wp_proof*` theorems, their `wp_NewServer*` links, `NewServer.arm.law` and `NewServer_dist.wp_proof`; tiers by
-`python3 etc/tier-check.py --tier MODULE`; reach by import cones (A = `crash/EtcdBootCOff` (theorem A,
-`etcdBootCOff_holds`), C = `crash/ClusterStartCC` (`clusterStartDCC`), TLR = cone of a `TopLevelRobustness` module).
-A "reaches" column says the module is in that cone. It is not the same as the statement naming a form; where the
-statement names one, the notes say so.
+Method: a comment- and string-stripping scan of every `.lean` file outside `SpecPlan/`, `old/` and the other
+projects' parts (`/shared/tmp/etcd-grove-d4/nsspec/scan.py`), for the forms, their `wp_proof*` theorems and links,
+`NewServer.arm.law`, `specCaseComp`, `CompCustody.ofSrv`, `specCase_iff_specCaseComp`, `newServer[RF]_of_specCaseComp`.
+Tiers by `etc/tier-check.py --tier`.
+
+## The gates (nothing below is edited before they land)
+
+Every file on this list is touched by at least one of two branches in flight; edits wait for them.
+
+- **`lease-promise-ghost/2026-12-10` (lease-timing; priority, coordinator-E #92 7587225026).** Threads
+  `ρ.rd.kv.lt.D/.mt` (`lease.minTTLCfg`) through `specG`/`specGAt`/`specGAtA`/`specR`/`specC`, `MemberDir.cfgOk`,
+  `MemberDirLaws`, `NewServerAlloc(On)`, etcdstart's `Alloc*`/`Defs`/`Restart`/`newServerMode`/`StartMemberAuth`, auth,
+  auth3, dist's `NewServerDist`/`MainLogger`, and the crash/robust files naming `arm.law`. **It touches 23 of the 30
+  files naming a form** (all but `NewServerArm`, `NewServerOneLinked`, etcdstart `Link`, `AdequacyMember`, and the
+  three S0-only files `RestartComp`, `CompPKLinked`, `CompThmALinked`), and all seven `Alloc*`/`NewServerAlloc*`.
+- **S0 (`robust-s0/2026-12-10`, `robust-s0-f9a/2026-12-10`; proving-2).** Changes the canonical text itself:
+  `srvDirRun κ ds …` (a first start's slot posts `.first true true true`, `srvRunPh`), so `specCase`'s post and
+  `CompCustody.run` take `ds`; `compSWAlloc.law`'s shape, `CompRN`'s names (`γds`, `γrl`), `srvK` at `CompRN`. Files:
+  Spec `NewServer`, `MemberDir`, `NewServerOneProof`, `NewServerRAt`, `RestartComp`, `RestartGlue`, `CompPKLinked`,
+  `CompThmALinked`.
 
 ## Counts
 
-**26 files use the forms in Lean code** (4 Spec definers, 7 server-internal proof/linking files, 13 caller files,
-the etcdstart `Link`, 1 SpecPlan file). Also 1 Link list (`etc/link-lean-first-common.txt`: 4 `etcdserver_NewServer+*`
-entries and 4 `etcdstart_newServerMode*` entries over them). That is 25 Lean files without SpecPlan, close to E's ~25.
+30 Lean files outside `SpecPlan/` name a form in code (25 at `2fca7d3a12`), plus the Link list `etc/link-lean-first-common.txt`.
+New since: `SlotNewServerC`/`SlotNewServerF` (`arm.law` at `.gen`), `RestartGlue` (`specCaseComp` hypotheses and the
+two glues), `CompPKLinked`/`CompThmALinked` (`specCaseComp (compK …)` at `.crashed`/`.fresh` as `CompPKLaws.hSC`/`hSCF`).
+`specC` still has no user. `NewServer.spec` itself still has no user in the main tree.
 
-The lead's grep gave 78 files. The other 52:
-- **other `NewServer`s (13 files):** grpc's and grpc/health's `NewServer.spec` (Spec/Proof `google_golang_org`,
-  v3rpc `Link`/`Server`, grpcdriver `Link`/`Server`, QuePaxa), the k8s daemonset apimodel's `NewServer`, `Net`'s
-  `net/rpc` `NewServer`, and Gryff/Hraft/Epaxos/SwiftPaxos `wp_NewServer`;
-- **comment-only (~39 files):** DeploymentDefs, MemberLessor, MemberNames, ServeOffWatchBound, MemberGen,
-  NewServerFacade, BootDist, etcdstart Defs/Restart/StartStop, the etcdstart Spec files (BuildServer, StartMemberAuth,
-  newServer, newServerMode), NewServerAlloc, AppliedOn, AuthSrv, BuildGap, BuiltRestart, CrashInterim, the Inv* files,
-  KVStoreApi, KVWorkloadRevs, LeaseApi, MemberDirLaws, RaftNodeApi, RestartLeasesOn, ServerOn, StopApi, WalApi,
-  rafthttp MemberNet/Net, v3compactor BootCfg, apply Contracts, mvcc InvStore, Spec `EtcdServer__applyAll`, bootstrap,
-  bootstrapRestartBranch, lease NewLessor/`lessor__Renew`, zap Defs.
-
-**Groups E listed with no direct use.** restartN, leaseN, putgetN, txnlinfaultsN, the k8s starts (etcd3, compactor,
-dist) and cluster3 never name a NewServer form. They reach it only through etcdstart's specs (`newServerMode.spec`,
-`specAt`/`specF`/`specRestart`, then `newServer`, `BuildServer`, `StartServer`, `NewMember`, `StartCompactingServer`,
-`StartPeriodicServer`). Porting etcdstart's `newServerMode` (one proof file, four spec variants) and its Link entries
-covers all of them, as long as etcdstart's own posts keep their shape. etcdstart's `Alloc*.lean` (Alloc, Alloc3,
-Alloc3On, AllocN, AllocNOn) use the `NewServerAlloc`/`NewServerAllocOn` vocabulary, not the forms.
-
-### Per form: files naming it in code
-
-| form | defined in | files using it (besides the definer) |
+| form | defined in (lean `6d8dab1e6d`) | uses in code (besides the definer) |
 |---|---|---|
-| `specGAtA` | Spec NewServer:508 | Proof NewServer (wp_proofGAtA), NewServerOneProof (hF), NewServerOneLinked, Results, dist/NewServerDist, AdequacyMember (`wp_NewServerGAtA`), etcdstart newServerMode, etcdstart Link: **8** |
-| `specGAt` | Spec NewServer:407 | Proof NewServer, Results, etcdstart newServerMode, etcdstart Link: **4** |
-| `specG` | Spec NewServer:154 | Proof NewServer, Results, auth/startServer, auth3/startMember, etcdstart StartMemberAuth, etcdstart newServerMode, etcdstart Link: **7** |
-| `specRAt` | Proof NewServerRAt:367 (defs tier) | NewServerR (wp_proofRAt, wp_proofRG), NewServerOneProof (hR), NewServerOneLinked, Results: **4** |
-| `specR` | Spec NewServerR:61 | NewServerRAt (`specR_of_RAt`), NewServerR (wp_proofR), Results, etcdstart newServerMode, etcdstart Link: **5** |
-| `specG_dist` | Spec dist/NewServerDist:61 | dist/NewServerDist (proof), dist/server/MainLogger (hypothesis), AdequacyMember (supplies it): **3** |
-| `specC` | Spec NewServerCrash:52 | **0** (imported by MemberSlotAlloc and NewServerRAt; no use in code) |
-| `specCase` / `NewServer.arm.law` (= `specCase κ ds`) | Spec NewServer:612 / NewServerArm:47 | NewServerArm, NewServerOneProof, NewServerOneLinked, EtcdBootCOff, ClusterStartCC, MemberCrashBoot, SlotRealize, BootOnlyRobust: **8** |
-| `NewServer.spec` | Spec NewServer:646 | **0** in the main tree (SpecPlan's own `NewServer.spec` is separate) |
-| `specCaseComp` | RestartComp:258 (DRAFT) | RestartComp only (`newServerR_of_specCaseComp`, `sorry`) |
-
-### Per group
-
-| group | files |
-|---|---|
-| server's own (definers + proofs + Results) | 11 (4 Spec, 7 Proof) |
-| dist, first start (`specG_dist`/GAtA) | 3 (NewServerDist, MainLogger, AdequacyMember) |
-| dist, crash/robust (`arm.law`, `specCaseComp`) | 6 (EtcdBootCOff, ClusterStartCC, MemberCrashBoot, SlotRealize, RestartComp, BootOnlyRobust) |
-| auth | 2 (auth/startServer, auth3/startMember) |
-| etcdstart | 3 Lean (StartMemberAuth, newServerMode, Link) + the Link list |
-| restartN / leaseN / putgetN / txnlinfaultsN / k8s / cluster3 | 0 direct (through etcdstart) |
-| etcdstart's Alloc* | 0 (NewServerAlloc vocabulary) |
-| other | 1 (SpecPlan, separate tree, already a single `NewServer.spec`) |
+| `specGAtA` | Spec NewServer:508 | Proof NewServer (`wp_proofGAtA` :3074, `_keeps` :214), NewServerOneProof (`hF` :299, :381), NewServerOneLinked :45, Results :2037, dist/NewServerDist :37, AdequacyMember :144, etcdstart newServerMode :318/:356, etcdstart Link :152 |
+| `specGAt` | Spec NewServer:407 | Proof NewServer :3246/:3392, Results :1989, etcdstart newServerMode :183/:218, etcdstart Link :244 |
+| `specG` | Spec NewServer:154 | Proof NewServer :3430/:3576, Results :1936/:1983, auth/startServer :43, auth3/startMember :50, etcdstart StartMemberAuth :42, etcdstart newServerMode :53/:88, etcdstart Link :140 |
+| `specRAt` | Proof NewServerRAt:371 (defs) | NewServerR (`wp_proofRAt` :3182, `wp_proofRG` :137/:3318), NewServerOneProof (`hR` :126, :382), NewServerOneLinked :45, Results :2100 |
+| `specR` | Spec NewServerR:61 | NewServerRAt (`specR_of_RAt` :494), NewServerR (`wp_proofR` :3329/:3465), Results :2095, etcdstart newServerMode :466/:504, etcdstart Link :164 |
+| `specG_dist` | Spec dist/NewServerDist:61 | dist/NewServerDist (proof :36), dist/server/MainLogger (hypothesis :83, applied :549), AdequacyMember (:144) |
+| `specC` | Spec NewServerCrash:52 | **none** (the file is imported by MemberSlotAlloc, NewServerRAt, InvCrashImage) |
+| `specCase` / `arm.law` | Spec NewServer:612 / NewServerArm:47 | NewServerOneProof, NewServerOneLinked, EtcdBootCOff :91/:98, ClusterStartCC :134/:139, MemberCrashBoot :194/:199/:523/:925, SlotRealize :696…:803, SlotNewServerC :58/:190, SlotNewServerF :58/:202, BootOnlyRobust :562/:569, RestartComp :361 |
+| `specCaseComp` | RestartComp:318 | RestartComp (`specCase_iff_specCaseComp` :360), RestartGlue (:87, :417, :780, :783; `newServerR_of_specCaseComp` :72, `newServerF_of_specCaseComp` :402), CompPKLinked :107/:110, CompThmALinked :78/:81 |
+| `NewServer.spec` | Spec NewServer:646 | none (`NewServer.wp_proof`, NewServerOneProof :381, proves it from `hF`/`hR`/`hU`) |
 
 ## Checklist
 
-Tier and reach: A / C / TLR (spec = the Spec cone of a TopLevelRobustness; proof = its Proof cone).
+One box per file. **Class**: *S0* (waits for S0's shapes), *LPG* (waits for lease-promise-ghost), *E* (needs a
+ruling on #84 first, questions Q1-Q3 below), *M5-crux* (moves with theorem A's custody, proving-2's), *free* (no
+gate but the two branches). Every row but four (`NewServerArm`, `NewServerOneLinked`, etcdstart `Link`, `AdequacyMember`, which only follow the others) is LPG or S0 today.
 
 ### Server's own
 
-- [ ] `Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean`: **defines** specG, specGAt, specGAtA, specCase,
-  spec. Tier spec. Reached by A, C, TLR spec and TLR proof (vocabulary for every server spec).
-- [ ] `Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerR.lean`: **defines** specR. Tier spec. Reached by A, C, TLR spec and TLR proof.
-- [ ] `Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerCrash.lean`: **defines** specC (no code user). Tier spec.
-  Reached by A, C and TLR proof (imported by MemberSlotAlloc and NewServerRAt).
-- [ ] `Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean`: **core proof** wp_proofGAtA (:3070,
-  plus `_keeps` :214); **derives** wp_proofGAt from GAtA (:3242) and wp_proofG from GAt (:3426). Tier proof. Reached by A, C and TLR proof.
-- [ ] `Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServerRAt.lean`: **defines** specRAt (:367); **derives**
-  `specR_of_RAt` (:489). Tier defs. Reached by A, C and TLR proof.
-- [ ] `Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServerR.lean`: **core proof** wp_proofRAt (:3169), wp_proofRG
-  (:136); wp_proofR (:3316) by `specR_of_RAt`. Tier linking. Reached by A, C and TLR proof.
-- [ ] `Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServerArm.lean`: **defines** `NewServer.arm.law κ ds :=
-  specCase κ ds` (:47), `dsProved` (:33), `arm_law_gen_stopped` (:59). Tier defs. Reached by A and C, not TLR.
-- [ ] `Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServerOneProof.lean`: **derives** specCase: wp_proof_fresh (hF :
-  specGAtA, :299), wp_proof_stopped (hR : specRAt, :126), wp_proof_gated (arm.law, :210), `NewServer.wp_proof` (:381,
-  all κ ds). Tier proof. Reached by none of A, C or TLR.
-- [ ] `Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServerOneLinked.lean`: **Link**: wp_NewServerOne (=
-  `NewServer.wp_proof wp_NewServerGAtA wp_NewServerRAt κ ds hU`), wp_NewServerSoloFresh, wp_NewServerSoloStopped.
-  Tier linking. Reached by none of A, C or TLR (no top-level result uses the one triple yet).
-- [ ] `Proof/go_etcd_io/etcd/server/v3/etcdserver/Results.lean`: **Results**: wp_NewServerG/GAt/GAtA/R/RAt. Tier linking. Reached by A, C and TLR proof.
+- [ ] Spec `etcdserver/NewServer.lean`: defines `specG`, `specGAt`, `specGAtA`, `specCase`, `spec`. LPG, S0, E (Q1, Q2).
+- [ ] Spec `etcdserver/NewServerR.lean`: defines `specR`. LPG. Movable: corollary of `specCase .solo (.stopped w)`
+  (step 2).
+- [ ] Spec `etcdserver/NewServerCrash.lean`: defines `specC`, no user. LPG. **Delete** (step 1; drop its import in
+  MemberSlotAlloc, NewServerRAt, InvCrashImage).
+- [ ] Proof `etcdserver/NewServer.lean`: core `wp_proofGAtA`; `wp_proofGAt`, `wp_proofG` derived. LPG. E (Q2).
+- [ ] Proof `etcdserver/NewServerRAt.lean` (defs): defines `specRAt`, `specR_of_RAt`. LPG, S0. E (Q2).
+- [ ] Proof `etcdserver/NewServerR.lean` (linking): core `wp_proofRAt`/`wp_proofRG`; `wp_proofR`. LPG. E (Q2).
+- [ ] Proof `etcdserver/NewServerArm.lean` (defs): `arm.law := specCase`. M5-crux.
+- [ ] Proof `etcdserver/NewServerOneProof.lean` (proof): `NewServer.wp_proof` from `hF`/`hR`/`hU`. LPG, S0.
+- [ ] Proof `etcdserver/NewServerOneLinked.lean` (linking): `wp_NewServerOne`, `wp_NewServerSoloFresh`,
+  `wp_NewServerSoloStopped`. The links the callers switch to.
+- [ ] Proof `etcdserver/Results.lean`: exports G/GAt/GAtA/R/RAt. LPG. Shrinks as each form goes.
 
-### dist, first start
+### dist, first start (no crash)
 
-- [ ] `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/NewServerDist.lean`: **defines** specG_dist (`[π :
-  NetProtoGS] (on : Bool)`). Tier spec. Reached by A, C and TLR proof.
-- [ ] `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/NewServerDist.lean`: **derives** specG_dist from
-  specGAtA (`NewServer_dist.wp_proof`). Tier proof. Reached by A, C and TLR proof.
-- [ ] `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/MainLogger.lean`: **caller proof applies**
-  specG_dist (hypothesis `wp_NewServer_dist`). Tier proof. Reached by A, C and TLR proof.
-- [ ] `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/AdequacyMember.lean`: **Link**: `(fun on =>
-  NewServer_dist.wp_proof wp_NewServerGAtA on)` (:144). Tier linking. Reached by A, C and TLR proof.
+- [ ] Spec `dist/NewServerDist.lean`: defines `specG_dist`. LPG. **Delete** once MainLogger moves (step 3).
+- [ ] Proof `dist/NewServerDist.lean`: `NewServer_dist.wp_proof` from GAtA. LPG. Delete with it.
+- [ ] Proof `dist/server/MainLogger.lean` (proof): hypothesis `wp_NewServer_dist`. LPG. **Movable without a spec
+  change:** take `specCase .solo (.fresh ctxs)`; its post goes into `memberBuiltLK false` (`MemberBuiltK.lean`:
+  `isServerBuiltC` at `at₀` existential, which `srvBuiltS` is, `Start`'s form), as `SlotNewServerF.slotNS_fresh`
+  already does from `specCase (.gen …) (.fresh _)`. MainLogger today goes `memberBuiltL` → `memberBuiltL_K` →
+  `memberBuiltLK false`, so nothing downstream needs `srvBuiltG`. `specG_dist`'s `on` is vestigial (every server
+  auth on since no-mode N3 m5a).
+- [ ] Proof `dist/server/AdequacyMember.lean` (linking): passes `NewServer_dist.wp_proof wp_NewServerGAtA`; becomes
+  `wp_NewServerSoloFresh`.
 
-### dist, crash/robust (the case form)
+### dist, crash/robust (the case form at `.gen`, and the component custody)
 
-- [ ] `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/EtcdBootCOff.lean`: **statement names**
-  arm.law: theorem A's premises at `(.gen …, .fresh ctxs)` and `(.gen …, .crashed w)` (:91, :98). Tier linking. It is theorem A.
-- [ ] `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/ClusterStartCC.lean`: **statement names**
-  arm.law: `clusterStartDCC`'s hNSF/hNSC (:134, :139), the same two cases. Tier linking. Reached by A; it is C.
-- [ ] `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/MemberCrashBoot.lean`: **caller proof applies**
-  arm.law (:194, :199, :523, :925). Tier linking. Reached by A and C.
-- [ ] `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/SlotRealize.lean`: **statement names /
-  applies** arm.law (:694, :699, :725, :730, :782, :789). Tier linking. Not reached by A, C or TLR (robust scaffold).
-- [ ] `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/RestartComp.lean`: **defines**
-  `CompCustody`, specCaseComp (DRAFT); `newServerR_of_specCaseComp` (`sorry`) takes it as hSC. Tier defs. Not reached by A, C or TLR.
-- [ ] `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/bootonly/BootOnlyRobust.lean`: **statement names**
-  arm.law (:558, :565). Tier linking. Not reached by A, C or TLR's imports.
-  (Note: bootonly has a Spec `TopLevelRobustness`, but its cone does not contain this module.)
+- [ ] `dist/crash/EtcdBootCOff.lean`: theorem A's statement names `arm.law` at `(.gen …, .fresh)`/`(.gen …,
+  .crashed)`. M5-crux (statement change: E then Upamanyu).
+- [ ] `dist/crash/ClusterStartCC.lean`: `clusterStartDCC`'s `hNSF`/`hNSC`, the same two cases. M5-crux.
+- [ ] `dist/crash/MemberCrashBoot.lean`: applies `arm.law`. M5-crux.
+- [ ] `dist/crash/robust/SlotRealize.lean`, `SlotNewServerC.lean`, `SlotNewServerF.lean`: `I_slot`'s law (4) over
+  `arm.law` at `.gen`. M5-crux (retire with `.gen`, or keep as the prototype's record).
+- [ ] `dist/bootonly/BootOnlyRobust.lean`: `arm.law` at `.gen`. M5-crux.
+- [ ] `dist/crash/robust/RestartComp.lean`: `CompCustody`, `specCaseComp`, `ofSrv`, `specCase_iff_specCaseComp`. S0,
+  E (Q1).
+- [ ] `dist/crash/robust/RestartGlue.lean`: the glues over `specCaseComp (compK …)`. S0, M5-crux.
+- [ ] `dist/crash/robust/CompPKLinked.lean`, `CompThmALinked.lean`: `CompPKLaws.hSC`/`hSCF`. S0, M5-crux (their
+  discharge is `NewServer.wp_proof` at the component case).
 
 ### auth
 
-- [ ] `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/auth/startServer.lean`: **caller proof applies** specG
-  (hypothesis `wp_NewServer`). Tier proof. Not reached by A, C or TLR.
-- [ ] `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/auth3/startMember.lean`: **caller proof applies** specG
-  (hypothesis `wp_NewServer`). Tier proof. Not reached by A, C or TLR.
+- [ ] `auth/startServer.lean`, `auth3/startMember.lean` (proof): hypothesis `specG`. LPG, E (Q3).
 
-### etcdstart (and through it restartN, leaseN, putgetN, txnlinfaultsN, k8s, cluster3, restart, lease*, watch, …)
+### etcdstart (and through it restartN, leaseN, putgetN, txnlinfaultsN, the k8s starts, cluster3, restart, lease*, watch)
 
-- [ ] `Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/newServerMode.lean`: **caller proof applies** specG
-  (`newServerMode.spec`), specGAt (`specAt`), specGAtA (`specF`), specR (`specRestart`). Tier proof. Reached by A, C and TLR proof.
-  The one port that moves every indirect caller.
-- [ ] `Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/StartMemberAuth.lean`: **caller proof applies**
-  specG. Tier proof. Not reached by A, C or TLR.
-- [ ] `Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/Link.lean`: **Link**: wp_NewServerG/GAt/GAtA/R.
-  Tier linking. Reached by A, C and TLR proof.
-- [ ] `etc/link-lean-first-common.txt` (not Lean; the generator's list for etcdstart's Link): lines 10, 29, 38, 45
-  (`etcdserver_NewServer+G/+GAt/+GAtA/+R: @`) and 24, 30, 39, 46 (`etcdstart_newServerMode*` over them).
+- [ ] Proof `etcdstart/newServerMode.lean` (proof): `specG` (`spec`), `specGAt` (`specAt`), `specGAtA` (`specF`),
+  `specR` (`specRestart`). LPG. `specRestart` movable now (step 2); the three first-start ones E (Q3).
+- [ ] Proof `etcdstart/StartMemberAuth.lean` (proof): `specG`. LPG, E (Q3).
+- [ ] Proof `etcdstart/Link.lean`: `wp_NewServerG/GAt/GAtA/R`. Follows the two above.
+- [ ] `etc/link-lean-first-common.txt` :10, :29, :38, :45 (`etcdserver_NewServer+G/+GAt/+GAtA/+R: @`) and :24, :30,
+  :39, :46 (`etcdstart_newServerMode*` over them). Follows.
+- [ ] etcdstart's `Alloc.lean`, `Alloc3.lean`, `Alloc3On.lean`, `AllocN.lean`, `AllocNOn.lean` (and the server's
+  `NewServerAlloc`, `NewServerAllocOn`): name no form; they allocate `memberBoot` (`NewServerAlloc`'s vocabulary),
+  which `newServerMode`'s proof turns into the canonical pre's bundles through `MemberDirLaws`' intro laws
+  (`envOk_intro`, `cfgOk_intro`, `kvMember_intro`, `srvReqIds_intro`, `lease.lessorFresh_intro`, `auth.namesFresh_*`,
+  `rafthttp.memberNet_intro`, `snap.dirFresh_intro`). **"Uses it" = their output meets the canonical pre through
+  those laws, checked when `newServerMode` moves**; no edit of their own expected. LPG (all seven).
 
 ### other
 
-- [ ] `SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean`: the spec plan's own `NewServer.spec`, in a
-  separate tree with no proofs (tier: base, per tier-check). Already one spec; only check it agrees with the canonical one (convergence rule).
+- [ ] `SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean`: the spec plan's own `NewServer.spec`.
+  Check agreement (convergence rule) once the canonical text is settled.
 
-## Can each older form become a corollary of `NewServer.spec` / `specCaseComp`?
+## Can each form become a corollary of the canonical spec?
 
-The bundles' intro laws exist (`MemberDirLaws`: `envOk_intro`, `cfgOk_intro`, `kvMember_intro`; `srvReqIds_intro`,
-`lease.lessorFresh_intro`, `auth.namesFresh_on_iff`/`namesFresh_true_iff_srv`, `rafthttp.memberNet_intro`,
-`snap.dirFresh_intro`, `raft.nodeStartAt_boot_iff`). So the **preconditions** of the old forms can be packed into
-specCase's bundles, provided the caller supplies `cfgOk`'s extra ties (`ForceNewCluster' = false`,
-`DedicatedWALDir' = srvWalDirOf DataDir'`), which `cfgOk_intro` takes as hypotheses. The **posts** are where the
-forms differ.
+(f2n7's analysis at `2fca7d3a12`, re-checked at `6d8dab1e6d`.)
 
-- **specGAtA: no, not as stated.** Its post is the first-start form `srvBuiltG … (W64 0) (W64 0) bootKVOn ∗
-  srvBuildGap … (W64 0) (W64 0)`, with `at₀ = 0`, and `lease.srvInv srv E m`. specCase's post has
-  `MemberDir.srvBuiltS` (= `srvBuiltRC`, the restart form) with `at₀` existential, and `srvLeaseRun` (`srvInvAt`). The
-  conversion goes one way only: `srvBuiltG_S` uses `isServerBuilt_of_gapM` and `isServerBuiltM_RC`, and AuthCompRows'
-  docstring says "one way … until then `⊣⊢`". `lease.srvInv_srvInvAt` also goes one way. specCase (solo, fresh) is
-  proved *from* GAtA (`wp_proof_fresh`), so GAtA stays the core lemma that the proof uses. It stops being a published
-  form once nothing outside the server takes it.
-- **specGAt, specG: no**, for the same post reason (both are corollaries of GAtA today). Their callers (auth,
-  auth3, StartMemberAuth, etcdstart newServerMode) can **move to specCase (solo, fresh)** if they consume the server
-  only through `EtcdServer.Start` (whose pre is `isServerBuiltC` over the restart form) and `leaseTTLRowR`, which
-  `srvLeaseRun (.fresh _)` keeps. That holds for etcdstart's posts, which expose `leaseTTLRowR` and not `srvBuiltG`.
-  I did not check every downstream consumer of auth/startServer's post.
-- **specG_dist: no, as stated.** Its post exposes `srvBuiltG ∗ srvBuildGap` (Spec dist/NewServerDist:285, :289) and
-  `lease.srvInv`. MainLogger can move to specCase (solo, fresh) by the same argument: it feeds Start. specG_dist
-  also adds `[π : NetProtoGS]` and `on : Bool`. `on` is vestigial since no-mode N3 m5a (every server is auth on),
-  and the net side is `memberNet`'s instance.
-- **specR: yes.** Its pre is specCase (solo, stopped): `srvMemberDir .solo (.stopped w)` is `srvDiskImageAt` with
-  `restartNames`/`¬clusterNoSnap`, and `bootContract _ (.stopped _)` is `bootstrapRestartContract ∗ retention = 0`.
-  Its post has the same `(A',D')` disjunction (= `dsStart (.stopped w)`), `srvBuiltR` = `srvBuiltS` (`srvBuiltR_S`
-  is `.rfl` after `startKV_restart`), and the lease existential is `srvLeaseRun (.stopped _)` without its `True`.
-  srvModeOk (stopped) is its `au = false ∧ lm ≠ revocable`. So specR can be a corollary of specCase (solo, stopped)
-  through the intro and elim laws.
-- **specRAt: no.** Its pre takes only `bootstrapAtR cfg U γ id N dir σ i A D M`, the contract's instance at the
-  image's witnesses. specCase's `bootContract (.stopped _)` is the whole `bootstrapRestartContract`, which implies
-  `bootstrapAtR` but not the reverse. So specRAt is strictly stronger and can't be derived. Like GAtA it is the core
-  lemma (`wp_proof_stopped`'s hR). It can become internal: unexported, a callee only of `NewServer.wp_proof`.
-- **specC: delete.** It has no code user and no proof. Its content is specCase (solo, crashed): MemberDir's
-  docstring says `srvMemberDir .solo (.crashed w)` is "`specC`'s image" with specC's premises. That case is a gated
-  arm (`arm.law`, not proved).
-- **specCase / arm.law: stays.** It is the case form. `arm.law` is the gated open law for the unproved cases:
-  (gen, fresh), (gen, crashed), (solo, crashed). **Theorem A's and clusterStartDCC's statements name it** at
-  (gen, fresh) and (gen, crashed). Removing it, or changing those premises, is a theorem-A statement change and needs
-  a ruling first.
-- **specCaseComp: not a corollary of `NewServer.spec` as it stands.** It is specCase over a `CompCustody K` (four
-  rows: dir, boot, run, err) with keep mode fixed `true`. specCase over `SrvCustody`'s `.gen` would need `K.dir ⊢
-  srvMemberDir (.gen …) ds` and `srvDirRun (.gen …) ⊢ K.run`. compK's crashed dir is the stores' client sides (the WAL
-  store's half, the data store at `run false`), not `srvCrashImageRest ∗ srvKeepInv` at a slot key. compK's boot at
-  `.crashed` is the restart branch over M4-A's `bootstrapWALFromSnapshot` and M4-B's open, not
-  `bootstrapCrashContract`. The two can't be bridged as stated. The route to one spec: add a custody case
-  (`SrvCustody.comp K`, or replace `.gen` by it), so that specCaseComp *is* `specCase (.comp K) ds` and the `.gen`
-  rows go once SlotRealize, EtcdBootCOff and ClusterStartCC are off them. That last step again touches theorem A's
-  statement.
+- **`specC`: delete.** No user, no proof; its content is `specCase .solo (.crashed _)` (a gated arm).
+- **`specR`: yes.** Its pre is `specCase .solo (.stopped w)`'s through the intro laws (`srvMemberDir .solo (.stopped
+  w)` is `srvDiskImageAt` with `restartNames`/`¬clusterNoSnap`; `bootContract _ (.stopped _)` is
+  `bootstrapRestartContract ∗ retention = 0`); its post is `srvBuiltS` (`srvBuiltR_S`, `.rfl` after `startKV_restart`)
+  and `srvLeaseRun (.stopped _)`, `srvModeOk (.stopped)` its `au = false ∧ lm ≠ revocable`.
+- **`specG_dist`: deletable without a spec change** (MainLogger's route above).
+- **`specG`, `specGAt`, `specGAtA` (etcdstart, auth): not as stated.** Their post is the first start's
+  `srvBuiltG … at₀ = 0 ∗ srvBuildGap` and `lease.srvInv`; `specCase .solo (.fresh _)` gives `srvBuiltS` (`at₀`
+  existential, `isServerBuiltC`'s form) and `srvLeaseRun` (`srvInvAt`). The conversions go one way (`srvBuiltG_S`,
+  `isServerBuiltM_RC`, `lease.srvInv_srvInvAt`). etcdstart's `memberBuilt`/`memberBuiltL` (`Defs.lean:407`,
+  `MemberLessor.lean:222`) hold `isServerBuiltM` at `at₀ = 0`, and 8 Spec files' posts name them (etcdstart
+  `newServerMode`, `newServer`, `BuildServer`, `NewMember`; restart and restartN `build`/`newMember`). Q3.
+- **`specRAt`, `specGAtA` as the core lemmas:** `specCase`'s solo cases are proved from them (`wp_proof_fresh`,
+  `wp_proof_stopped`); `specRAt`'s pre (`bootstrapAtR` only) is weaker than `specCase`'s contract, so it is strictly
+  stronger and cannot be derived. Q2.
+- **`specCase` / `arm.law`:** the case form; theorem A's and `clusterStartDCC`'s statements name it at `.gen`. Retires
+  into the component custody with M5's crux.
+- **`specCaseComp`: not a corollary as it stands.** `NewServer.spec := ∀ K ds, specCaseComp K ds` would be false
+  (`CompCustody` is a structure of arbitrary rows). Q1.
 
-**Forms that can't move as stated:** specGAtA, specGAt, specG, specG_dist (post: first-start `srvBuiltG ∗
-srvBuildGap` with `at₀ = 0`; the conversion to srvBuiltS is one way), and specRAt (pre: only `bootstrapAtR`, weaker
-than specCase's `bootstrapRestartContract`). GAtA and RAt stay as the core lemmas behind `NewServer.wp_proof`. G, GAt
-and G_dist go once their callers are ported to specCase (solo, fresh). specR becomes a corollary; specC is deleted;
-specCaseComp joins specCase as a custody case.
+## Questions for E (#84)
+
+- **Q1 (the canonical text).** How `NewServer.spec` quantifies over the component custody. Proposal: a constructor
+  `SrvCustody.comp` carrying `compK`'s parameters (`DataN`, `CompRN`, `rows`, `Bt`, `BtF`, `SW`, `SW'`), with
+  `srvMemberDir`/`bootContract`/`srvDirRun`/`srvDirErr`/`keeps` at `.comp` being `compK`'s rows. Then
+  `NewServer.spec := ∀ κ ds, specCase κ ds` keeps its text, `specCaseComp (compK …) ds` is `specCase (.comp …) ds`
+  (`Iff.rfl`), `specCaseComp` and `ofSrv` go, and `.gen` goes once theorem A is off it. Exact text after S0 lands.
+- **Q2 (core lemmas).** May `specGAtA`/`specRAt` stay as the proof's internal lemmas (unexported, named as lemmas
+  of `NewServerOneProof`'s cone, not `.spec` forms, out of `Results` and the Link list), or must their proofs be
+  restated as the proofs of `specCase`'s two solo cases?
+- **Q3 (first-start callers: etcdstart, auth).** (a) Strengthen the canonical `.fresh` post (at `.fresh`:
+  `srvBuiltG ∗ srvBuildGap` at `at₀ = 0` and `lease.srvInv`, which imply today's rows), so `specG`/`specGAt`/`specGAtA`
+  are corollaries and no etcdstart spec changes; this adds to the component case's `.fresh` proof (M5 crux, `hSCF`).
+  Or (b) keep the post and move etcdstart's `memberBuilt`/`memberBuiltL` to `isServerBuiltC` (as dist's
+  `memberBuiltLK`), restating 8 etcdstart/restart/restartN Spec posts and their `Start` consumers.
+
+## Migration order
+
+0. Wait for lease-promise-ghost and S0 to land; merge `lean`.
+1. Delete `specC` (free after the gates).
+2. `specR` as a corollary of `specCase .solo (.stopped w)`; `newServerMode.specRestart`'s proof and the Link list
+   take `wp_NewServerSoloStopped`; `specR` deleted or kept as the derived corollary.
+3. dist: MainLogger takes `specCase .solo (.fresh _)` into `memberBuiltLK false`; AdequacyMember links
+   `wp_NewServerSoloFresh`; `specG_dist` and `NewServer_dist.wp_proof` deleted.
+4. Q2's answer: GAtA/RAt made internal (Results, Link list).
+5. Q3's answer: etcdstart (`newServerMode` ×3, `StartMemberAuth`), auth, auth3; then `specG`/`specGAt`/`specGAtA`
+   deleted or corollaries. Alloc* checked through `newServerMode`.
+6. Q1's answer, after S0: `SrvCustody.comp`, `specCaseComp` retired, RestartGlue/CompPK/CompThmA over `specCase
+   (.comp …)`.
+7. M5 crux (proving-2): theorem A off `.gen`; EtcdBootCOff, ClusterStartCC, MemberCrashBoot, SlotRealize,
+   SlotNewServerC/F, BootOnlyRobust; `.gen` and `arm.law` retire.
