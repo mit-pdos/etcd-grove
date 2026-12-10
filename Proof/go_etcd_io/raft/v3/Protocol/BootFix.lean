@@ -386,7 +386,7 @@ theorem bootB_hist_boot (γ : RaftNames) (Fo F : List EntryM) (ci t Ta i : w64) 
 
 
 /-- A no-leader-known state's `klOkD` reads only its term and vote. -/
-theorem klOkD_congr (γ : RaftNames) (id : w64) (S S' : RaftState) (kd : Option w64) :
+theorem bootKlOkD_congr (γ : RaftNames) (id : w64) (S S' : RaftState) (kd : Option w64) :
     S'.term = S.term → S'.vote = S.vote → klOkD (GF := GF) γ id S' kd = klOkD γ id S kd := by
   intro h1 h2
   cases kd <;> simp only [klOkD, h1, h2]
@@ -398,7 +398,7 @@ full log replaced by the committed prefix `F.take ci` of a certified log `F` (ce
 acknowledgement keeps its history (`bootHist_cut`, from an `okL` log agreeing with `F` through `ci`:
 the bootstrap log, or the certificate's log, as its leader's log when the acknowledgement's term is
 at most the certificate's `t'` and as a committed log otherwise). The known leader: kept when the
-term is (`klOkD_congr`), else `t'`'s leader when `t' = Tn` (`klOkD`: no vote at `Tn` when the vote is
+term is (`bootKlOkD_congr`), else `t'`'s leader when `t' = Tn` (`klOkD`: no vote at `Tn` when the vote is
 cleared, `durShares_noVote`), else none. Opens no invariant. -/
 theorem bootB_hists (Em : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps)
     (kd : Option w64) (fp F : List EntryM) (ci c rt Tn v t : w64) :
@@ -424,7 +424,7 @@ theorem bootB_hists (Em : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (E
       ⌜bndD S kd ≤ bndD (bootSnapState Tn v t ci) kk ∧ uint.Z Tn ≤ bndD (bootSnapState Tn v t ci) kk⌝ $$ []
   · by_cases hTe : Tn = S.term
     · iexists kd
-      rw [klOkD_congr γ id S (bootSnapState Tn v t ci) kd (by simp [bootSnapState, hTe])
+      rw [bootKlOkD_congr γ id S (bootSnapState Tn v t ci) kd (by simp [bootSnapState, hTe])
         (by simp [bootSnapState, Hkeep hTe])]
       iframe Hkl
       ipureintro
