@@ -163,7 +163,7 @@ theorem writeEmpty_noErr {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i,
   intro h st g e' h' st' g' hfd hs
   have hz := noIoErr_step (Sio := Sio) hs
     (by simp only [IoCovers]; exact ⟨fd, d, rfl, hfd, hw, hS _ _⟩)
-    ⟨Val (#(0 : w64)), st, by simp only [IsFsStep]; exact ⟨fd, 0, rfl, rfl, rfl⟩,
+    ⟨Val (#(0 : w64)), st, by simp only [IsFsStep]; refine ⟨fd, 0, ?_⟩; simp,
       (rfl : Val (#(0 : w64)) = Val (#(0 : w64)))⟩
   exact .inl ⟨_, (hz : e' = Val (#(0 : w64))), rfl⟩
 
