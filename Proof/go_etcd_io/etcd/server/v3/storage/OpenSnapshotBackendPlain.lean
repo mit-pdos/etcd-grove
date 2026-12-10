@@ -59,17 +59,18 @@ theorem storage.OpenSnapshotBackend.spec_plain (hOSB : storage.OpenSnapshotBacke
   -- ((J1)) the claim's directory named
   icases (bPath_bPathQ _ _).1 $$ Hpo with ⟨%J, Hpo⟩
   -- (M′) the snapshot file's claim whole in code (`1 none`) with the settled durable file (`snapHeldQ_one`)
-  have h' := hOSB cfg ss sn mp hk dq dq' md o P D W Pk K γo R' 1 none (fun i => onFs (bbolt.fileHoldsMDurS i D)) 1 none J
+  icases (snapHeldQ_one _ _ _).2 $$ Hhd with ⟨%js, Hhd⟩
+  have h' := hOSB cfg ss sn mp hk dq dq' md o P D W Pk K γo R' 1 none js (fun i => onFs (bbolt.fileHoldsMDurS i D)) 1 none J
     (fun _ => .plain) (fun _ => iprop(True)) (fun _ => iprop(True))
     (fun i => onFs (bbolt.fileHoldsMDurS i D)) hdd hmo rfl rfl
-  ihave Hhd := (snapHeldQ_one _ _ _).2 $$ Hhd
   simp only [newFileM, openOutM, BModeF.at, BMode.tagOf] at h'
   iapply h' $$ [$Hpkg $Hss $Hmdp $Hsm $Hhd $Hpo Hpre]
   · isplitl [Hpre]
     · iintro %_
       iexact Hpre
     isplitr
-    · iapply renStep_plain
+    · iintro %_
+      iapply renStep_plain
     · iintro %is Hf -
       iapply fileAt_fileHolds
       iapply fileAtI_durS_fileAt
@@ -88,7 +89,8 @@ theorem storage.OpenSnapshotBackend.spec_plain (hOSB : storage.OpenSnapshotBacke
     ipureintro; exact hb
   · iright
     icases Herr with ⟨%he, Hhd, Hpo⟩
-    ihave Hhd := (snapHeldQ_one _ _ _).1 $$ Hhd
+    ihave Hhd := (snapHeldQ_one _ _ _).1 $$ [Hhd]
+    · iexists js; iexact Hhd
     iframe Hhd
     isplitr
     · ipureintro; exact he

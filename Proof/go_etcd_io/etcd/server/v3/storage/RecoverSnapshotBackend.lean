@@ -164,7 +164,7 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     ispecialize Hwand $$ %hlt HRTo HRh
     icases Hwand with ⟨Hpre, HKr⟩
     iunfold rsbRecPreMQ at Hpre
-    icases Hpre with ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hopre, %J, Hpath, Hst, Hkn⟩
+    icases Hpre with ⟨#HB, HSC, Hopen, HX, Hreq, Hopre, %js, Hheld, %J, Hpath, Hst, Hkn⟩
     wp_apply hClose γo P0 W0 Pk0 bo X Y t $$ [HSC Hopen HX Hreq] as %cerr ⟨HY, Hstop⟩
     · iframe HSC Hopen HX Hreq; iframe #
     -- (T1, 2026-12-05) `Close`'s commit witness to the caller's update (`Close` succeeds: `dbCloseOk` holds)
@@ -180,7 +180,7 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     · iapply zapLoggerOk_orNil
       iexact Hlg
     try wp_auto
-    wp_apply (hOSB cfg ss sn mp hk dq dq' _ o P D W Pk K γd R' c1 s1 F c2 s2 J bm Qc Qo Qr hdd rfl hc1 hc2)
+    wp_apply (hOSB cfg ss sn mp hk dq dq' _ o P D W Pk K γd R' c1 s1 js F c2 s2 J bm Qc Qo Qr hdd rfl hc1 hc2)
       $$ [$Hpkg $Hss $Hmdp $Hsm $Hheld $Hpath $Hopre $Hst $Hkn] as %be %err ⟨Hmdp, Hsm, Hres⟩
     try wp_auto
     iapply HΦ
@@ -196,10 +196,11 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     icases Hres with (Hok | ⟨%Hp, H1, H2⟩)
     · ileft; iexact Hok
     · iright
-      iframe H1
       isplitr
       · ipureintro
         exact ⟨Hp.1, Hp.2.1, ss, Hp.2.2⟩
+      isplitl [H1]
+      · iexists js; iexact H1
       iexists J
       iexact H2
 

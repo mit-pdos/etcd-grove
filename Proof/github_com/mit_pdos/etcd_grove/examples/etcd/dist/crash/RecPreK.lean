@@ -205,10 +205,11 @@ theorem srvRecLawK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
       j cfg.UnsafeNoFsync' P W Pk gic gout hdst hNk1 hnf hc hj hlt $$ [HW Htok]
   · iframe HW Htok Hlent Hinv HI HqS Hsv Hso
   unfold bkRecParts bkRecPartsQ
+  iintro %_
   iexists B.J
   iframe Hpath
   isplitl [Hst]
-  · iintro #Hrc
+  · iintro #Hrc %_
     simp only [recClosedM]
     iapply Hst
     iexact Hrc
