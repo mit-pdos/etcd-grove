@@ -33,9 +33,9 @@ namespace backend
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage.backend
 
+open OFE ORA DFracAgree in
 /-- A whole `dghostVar` may change its value's type: both are stored as their encoding, and the full fraction is
 exclusive (`dghostVar_update`'s proof, at two types). -/
-open OFE ORA DFracAgree in
 theorem dghostVar_retype {GF : BundledGFunctors} [AllG GF] {A B : Type} [Pos.Countable A] [Pos.Countable B]
     (γ : GName) (a : A) (b : B) :
     ⊢ dghostVar (GF := GF) γ (.own 1) a ==∗ dghostVar γ (.own 1) b := by
