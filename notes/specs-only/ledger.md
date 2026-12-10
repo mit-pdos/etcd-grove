@@ -8,7 +8,7 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
-## 2026-12-10: #92 item 7: `fileutil.TouchDirAll.spec`'s `.dir` arm exports the parent's commit bound, and `bootstrapSnapshot.spec`'s `.lent` post drops amendment A1 (text posted to coordinator-E, #84 7575693099; PENDING E's OK)
+## 2026-12-10: #92 item 7: `fileutil.TouchDirAll.spec`'s `.dir` arm exports the parent's commit bound, and `bootstrapSnapshot.spec`'s `.lent` post drops amendment A1 (text posted to coordinator-E, #84 7575693099; approved, #84 7578014135)
 
 - **Specs.** `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/TouchDirAll.lean`: `TouchAt.dir (J : Ino) (nl : Nat)`; the
   `.dir` pre gains `osLogLb nl`; the `.dir` post gains `(⌜err = interface.nil ∧ FsNoErrAt d ∧ ∀ j, (d, j) ∉ R⌝ -∗
@@ -26,7 +26,8 @@ One entry per defect, newest first, in this format:
   conjunct; `bootstrapSnapshot`'s found-directory arm passes `nl := hm.next` (`osNames_next` of the member claim).
   Theorems only, no axiom: `.dir` pre needs a persistent log bound (`osLogLb_0` gives one), posts claim more.
 - **SpecPlan.** No `SpecPlan/` spec of `TouchDirAll` states a commit bound; nothing to converge with.
-- **Decision.** Pending coordinator-E (#84 7575693099).
+- **Decision.** Approved by coordinator-E (#84 7578014135): "proved specs, generalized in place, conditional on `tcb --check`
+  showing no row move"; the VM round at c631ca161f moved no row (rows identical to l2 5898e06371's).
 ## 2026-12-09: hNS H7 snap-lend hTM: `mkNew` (`os.Mkdir.specS`/`specSnc`, `os.MkdirAll`'s step) also gives the new directory's crash value, absent (`∀ K, K x → ∀ b, hJ.valAfter J K b = none`)
 
 - **Spec.** `Spec/os/Mkdir.lean` `mkNew` (the new directory's claim after the outcome, in `os.Mkdir.specS`/`specSnc`
