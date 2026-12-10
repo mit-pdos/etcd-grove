@@ -30100,3 +30100,18 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `NewPeerHandler_dist` each listed per side (read: relies on more; write: claims more) in the Frans packet, with the
   fresh review. The alternative (certify only boot-from-crash keys) was rejected: law 3 would lack its premise after a
   graceful stop or a snapshot install.
+- **The restart/boot side (2026-12-10, internal; implementing amendments 2 and 3, no axiom's statement names these):**
+  `metaRkOk_rkCert` (new: the opened case's certificate out of `metaRkOk`); `snap_create`/`boot_create` take
+  `rkCert cl π0.rk0`; `bootstrapBackend.spec`'s restart arm and `specRestartAt(M)` gain the three `rkCert` rows (of `D`,
+  `□(⌜m0.1 < base⌝ -∗ rkCert Ds)`, the take's `rkCert Dj`); `srvImageM_meta`, `srvSnapTake`, `snapObsAR`, `stop_obs`,
+  `merged_imageOn`, `srvImage_of_dbImage` carry the row; `NewServer.specR`/`specRAt` take
+  `"#HrkD" ∷ rkCert γ.cl (metaRaftTermOf D)` (option 2); `srvMemberDir`'s `.solo`/`.stopped` cases carry it;
+  `EtcdServer.applySnapshot.specSnapM` and `applySnapshot_walk` take `□ srvRtCert cl sv.Index rt ∗
+  □ rkCert cl (metaRaftTermOf D)` (supplied by `ApplyAllSnap`). The recover case's `rkCert Ds` is copied into
+  `bootstrapCrashContract.recover`, `CrashContractK`, `BootRestartComp`, `specRestartRecoverAt`/`recover_of_core`,
+  `bootstrapAtR` and `BootRestartG`. **Left open (three `sorry`s, off any landing):** the snapshot send's
+  `mergedImgM` row (`SnapSendBranch.lean`: `backend.Snapshot`'s observation callback returns a pure `Q`, so the
+  sender's certificate cannot leave it) and the crashed backend's key (`BackendImage.lean`,
+  `CrashImageKRFHolds.lean`: `bkImg` has no key row; adding one breaks `bkImgAny_timeless`, and its producer
+  `kbIcLaw_srvICF` is unproved). Proof gaps, not etcd bugs (Go: the sent db is the backend's bytes,
+  rafthttp/http.go:279 `SaveDBFrom`; the crashed key was last written by `UnsafeSave`, schema/cindex.go:83-86).
