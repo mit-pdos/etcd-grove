@@ -61,26 +61,30 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
       imodintro
       inext
       iapply (attemptPre_any (Req := pbPutRequest) (Rep := pbPutResponse) Γ conn om ms (fun _ => etcdPutSpecVOn (GF := GF) Γ)
-        (fun _ => etcdPutSpecVOn_mono Γ) _ _ _
+        (fun _ => etcdPutSpecVOn_mono Γ) (putWireOf (opPutModel key val gs))
+        (fun r => iprop(∃ σ : KVState, Q σ ∗
+      ⌜r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ⌝ ∗
+      writeCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val gs))) L₀))
+        (fun _ => iprop(True))
         (fun _ r => writePostD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val gs)))
-          L₀ Q (fun σ => r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ))
-        iprop(srvReqLogLb γR L₀ ∗ writeAuD Γ.kv (principalOf cfg) (.put (putWireOf (opPutModel key val gs))) L₀ Q ∗
-          attemptTokOk conn (userTokP Γ.kv.rlog (principalOf cfg))))
-      · intro mid md
-        iintro ⟨⟨#H0, #Hw, #Ht⟩, #Hmd⟩
+          L₀ Q (fun σ => r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ)))
+      isplitl []
+      · imodintro
+        iintro %mid %md #Hmd
         iapply (etcdPutSpecVOn_Datt (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md
           (putWireOf (opPutModel key val gs)) L₀ Q (fun _ => iprop(True)) Hp.2.2)
         isplitl []
         · imodintro; iintro %_; itrivial
         isplitl []
-        · iunfold attTokV; iframe Ht Hmd
-        iframe H0 Hw
-      · intro mid r
-        iintro ⟨#Hs, Hw⟩
+        · iunfold attTokV; iframe Hat Hmd
+        iframe HL0 Hau
+      isplitl []
+      · imodintro
+        iintro %mid %r #Hs Hw
         iunfold writePostD at Hw
         ispecialize Hw $$ %mid Hs
         iexact Hw
-      iframe HL0 Hau Hat Hmids
+      iexact Hmids
     ipureintro; exact Hsz
   iapply HΦ
   iframe Hlt

@@ -388,35 +388,37 @@ def postMonoMd {Req Rep : ProtoMsg GF} (S : GrpcSpecMd Req Rep) : Prop :=
   ∀ md m (Φ Φ' : Rep.M → IProp GF) Ψe, S md m Φ Ψe ∗ □ (∀ r, Φ r -∗ Φ' r) ⊢ S md m Φ' Ψe
 
 /-- **The precondition of a call to the endpoints of `ms`, at every attempt** (`attemptPre` at the members'
-conjunction `anySpecMd`): each member's entry from `R` and the attempt (`hpre`, its reply `Φm mid`), and the reply
-with the member that served it (`servedBy`) the caller's `Φ` (`hpost`). -/
+conjunction `anySpecMd`): each member's entry from the attempt (its reply `Φm mid`), and the reply with the member
+that served it (`servedBy`) the caller's `Φ`. -/
 theorem attemptPre_any [π : NetProtoGS] {Req Rep : ProtoMsg GF} (Γ : DistView) (conn : Loc) (om : GrpcMd)
     (ms : List (GoString × w64)) (S : w64 → GrpcSpecMd Req Rep) (hS : ∀ mid, postMonoMd (S mid)) (m : Req.M)
-    (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (Φm : w64 → Rep.M → IProp GF) (R : IProp GF)
-    [Persistent R]
-    (hpre : ∀ mid md, R ∗ clientAttemptMd conn om md ⊢ S mid md m (Φm mid) Ψe)
-    (hpost : ∀ mid r, servedBy (ms.map Prod.fst) Γ mid ∗ Φm mid r ⊢ Φ r) :
-    R ∗ ([∗list] x ∈ ms, etcdAddrAt (Gg := hG.goose_globalGS) x.1 Γ x.2) ⊢
+    (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (Φm : w64 → Rep.M → IProp GF) :
+    (□ ∀ mid md, clientAttemptMd conn om md -∗ S mid md m (Φm mid) Ψe) ∗
+      (□ ∀ mid r, servedBy (ms.map Prod.fst) Γ mid -∗ Φm mid r -∗ Φ r) ∗
+      ([∗list] x ∈ ms, etcdAddrAt (Gg := hG.goose_globalGS) x.1 Γ x.2) ⊢
       attemptPre conn om (anySpecMd ms (fun x => S x.2)) m Φ Ψe := by
   have key : ∀ (md : GrpcMd) (k : Nat) (x : GoString × w64), ms[k]? = some x →
-      R ∗ ([∗list] x ∈ ms, etcdAddrAt (Gg := hG.goose_globalGS) x.1 Γ x.2) ∗ clientAttemptMd conn om md ⊢
+      ((□ ∀ mid md, clientAttemptMd conn om md -∗ S mid md m (Φm mid) Ψe) ∗
+        (□ ∀ mid r, servedBy (ms.map Prod.fst) Γ mid -∗ Φm mid r -∗ Φ r) ∗
+        ([∗list] x ∈ ms, etcdAddrAt (Gg := hG.goose_globalGS) x.1 Γ x.2)) ∗ clientAttemptMd conn om md ⊢
         S x.2 md m Φ Ψe := by
     intro md k x hk
-    iintro ⟨#HR, #Hms, #Hmd⟩
+    iintro ⟨⟨#Hpre, #Hpost, #Hms⟩, #Hmd⟩
     ihave #Ha := BigSepL.bigSepL_lookup (Φ := fun _ x => etcdAddrAt (Gg := hG.goose_globalGS) x.1 Γ x.2) hk $$ Hms
     ihave #Hs := servedBy_of_mem Γ ms x (List.mem_of_getElem? hk) $$ Ha
     iapply (hS x.2 md m (Φm x.2) Φ Ψe)
     isplitl []
-    · iapply (hpre x.2 md)
-      iframe HR Hmd
+    · iapply Hpre
+      iexact Hmd
     · imodintro
       iintro %r Hr
-      iapply (hpost x.2 r)
-      iframe Hs Hr
+      iapply Hpost
+      · iexact Hs
+      iexact Hr
   unfold attemptPre anySpecMd
-  iintro ⟨#HR, #Hms⟩ %md #Hmd
+  iintro ⟨#Hpre, #Hpost, #Hms⟩ %md #Hmd
   iapply (BigAndL.bigAndL_intro (key md))
-  iframe HR Hms Hmd
+  iframe Hpre Hpost Hms Hmd
 
 /-- `Put`'s entry is monotone in its reply. -/
 theorem etcdPutSpecVOn_mono (Γ : DistView) : postMonoMd (Req := pbPutRequest) (Rep := pbPutResponse) (etcdPutSpecVOn (GF := GF) Γ) := by

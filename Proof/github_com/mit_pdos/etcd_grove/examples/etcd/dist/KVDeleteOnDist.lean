@@ -63,29 +63,36 @@ theorem KV_DeleteOn_dist.wp_proof (wp_DeleteG : kv.Delete.specG (GF := GF) (hG :
       imodintro
       inext
       iapply (attemptPre_any (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) Γ conn om ms (fun _ => etcdDeleteSpecVOn (GF := GF) Γ)
-        (fun _ => etcdDeleteSpecVOn_mono Γ) _ _ _
+        (fun _ => etcdDeleteSpecVOn_mono Γ) (deleteWireOf (opDeleteModel key gs))
+        (fun r => iprop(∃ σ : KVState, Q σ ∗
+      ⌜r.deleted = W64 ((rangeIn σ.kvs (deleteWireOf (opDeleteModel key gs))).length : Int) ∧
+        r.prevs = (if (deleteWireOf (opDeleteModel key gs)).base.prevKV then rangeIn σ.kvs (deleteWireOf (opDeleteModel key gs)) else []) ∧
+        r.hdr.revision = W64 ((kvOpStep (.deleteRange (deleteWireOf (opDeleteModel key gs))) σ).rev : Int) ∧ kvRevFits (σ.rev + 1) ∧
+        kvLogOk σ ∧ kvLogOk (kvOpStep (.deleteRange (deleteWireOf (opDeleteModel key gs))) σ)⌝ ∗
+      writeCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrDeleteRange (deleteWireOf (opDeleteModel key gs))) L₀))
+        (fun _ => iprop(True))
         (fun _ r => writePostD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrDeleteRange (deleteWireOf (opDeleteModel key gs))) L₀ Q
           (fun σ => r.deleted = W64 ((rangeIn σ.kvs (deleteWireOf (opDeleteModel key gs))).length : Int) ∧
             r.prevs = (if (deleteWireOf (opDeleteModel key gs)).base.prevKV then rangeIn σ.kvs (deleteWireOf (opDeleteModel key gs)) else []) ∧
             r.hdr.revision = W64 ((kvOpStep (.deleteRange (deleteWireOf (opDeleteModel key gs))) σ).rev : Int) ∧ kvRevFits (σ.rev + 1) ∧
-            kvLogOk σ ∧ kvLogOk (kvOpStep (.deleteRange (deleteWireOf (opDeleteModel key gs))) σ)))
-        iprop(srvReqLogLb γR L₀ ∗ writeAuD Γ.kv (principalOf cfg) (.deleteRange (deleteWireOf (opDeleteModel key gs))) L₀ Q ∗
-          attemptTokOk conn (userTokP Γ.kv.rlog (principalOf cfg))))
-      · intro mid md
-        iintro ⟨⟨#H0, #Hw, #Ht⟩, #Hmd⟩
+            kvLogOk σ ∧ kvLogOk (kvOpStep (.deleteRange (deleteWireOf (opDeleteModel key gs))) σ))))
+      isplitl []
+      · imodintro
+        iintro %mid %md #Hmd
         iapply (etcdDeleteSpecVOn_Datt (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md
           (deleteWireOf (opDeleteModel key gs)) L₀ Q (fun _ => iprop(True)))
         isplitl []
         · imodintro; iintro %_; itrivial
         isplitl []
-        · iunfold attTokV; iframe Ht Hmd
-        iframe H0 Hw
-      · intro mid r
-        iintro ⟨#Hs, Hw⟩
+        · iunfold attTokV; iframe Hat Hmd
+        iframe HL0 Hau
+      isplitl []
+      · imodintro
+        iintro %mid %r #Hs Hw
         iunfold writePostD at Hw
         ispecialize Hw $$ %mid Hs
         iexact Hw
-      iframe HL0 Hau Hat Hmids
+      iexact Hmids
     ipureintro; exact Hsz
   iapply HΦ
   iframe Hlt
