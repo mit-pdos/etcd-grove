@@ -207,8 +207,9 @@ theorem etcdUserAddSpecV_mono (Γ : DistView) :
   iexists Q
   iframe Hl Hau
   iintro Hr
-  iapply Hw
-  iapply Hk $$ Hr
+  ihave Hr := Hk $$ Hr
+  ispecialize Hw $$ %(() : Unit) Hr
+  iexact Hw
 
 theorem etcdUserGrantRoleSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthUserGrantRoleRequest) (Rep := pbAuthUserGrantRoleResponse)
@@ -221,8 +222,9 @@ theorem etcdUserGrantRoleSpecV_mono (Γ : DistView) :
   iexists Q
   iframe Hl Hau
   iintro Hr
-  iapply Hw
-  iapply Hk $$ Hr
+  ihave Hr := Hk $$ Hr
+  ispecialize Hw $$ %(() : Unit) Hr
+  iexact Hw
 
 theorem etcdRoleAddSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthRoleAddRequest) (Rep := pbAuthRoleAddResponse) (etcdRoleAddSpecV (GF := GF) Γ) := by
@@ -234,8 +236,9 @@ theorem etcdRoleAddSpecV_mono (Γ : DistView) :
   iexists Q
   iframe Hl Hau
   iintro Hr
-  iapply Hw
-  iapply Hk $$ Hr
+  ihave Hr := Hk $$ Hr
+  ispecialize Hw $$ %(() : Unit) Hr
+  iexact Hw
 
 theorem etcdRoleGrantPermissionSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthRoleGrantPermissionRequest) (Rep := pbAuthRoleGrantPermissionResponse)
@@ -248,8 +251,9 @@ theorem etcdRoleGrantPermissionSpecV_mono (Γ : DistView) :
   iexists Q
   iframe Hl Hau
   iintro Hr
-  iapply Hw
-  iapply Hk $$ Hr
+  ihave Hr := Hk $$ Hr
+  ispecialize Hw $$ %(() : Unit) Hr
+  iexact Hw
 
 theorem etcdAuthEnableSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthEnableRequest) (Rep := pbAuthEnableResponse) (etcdAuthEnableSpecV (GF := GF) Γ) := by
@@ -261,8 +265,9 @@ theorem etcdAuthEnableSpecV_mono (Γ : DistView) :
   iexists Q
   iframe Hau
   iintro Hr
-  iapply Hw
-  iapply Hk $$ Hr
+  ihave Hr := Hk $$ Hr
+  ispecialize Hw $$ %(() : Unit) Hr
+  iexact Hw
 
 /-! ## An admin call's precondition at every member -/
 
