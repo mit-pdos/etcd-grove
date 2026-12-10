@@ -9,12 +9,16 @@ through `clientWatchOk cl γk`: the field holds a `*watcher` `w` meeting `kvWatc
 watch's triple over the cluster's KV state `γk` (the packages' initializations captured), and every
 context's `Err()` returns client errors (`ctxErrClientAllW`, what `createWatchChan` needs).
 
-`kvWatcherK`'s post keeps two things abstract, so that both instances meet it:
+`kvWatcherK`'s post keeps three things abstract, so that both instances meet it:
 - the element's extra row `R` (in-process: the auth check `□ (⌜V.nm = 1⌝ → watchCheckOk …)`; across
   machines, `Watch_dist`'s `True`): the library's proofs never read it (they drop the row and the
   `cmpOkOf` component of each element);
 - the KV names of the elements, `γ'` with `γ'.st = γk.st` (in-process the watch environment's `V.kv`,
-  of which the library knows only `V.kst = γk.st`; across machines `Γ.kv = γk`).
+  of which the library knows only `V.kst = γk.st`; across machines `Γ.kv = γk`);
+- the channel's element `E`, which gives `watchStateElemPD` (#92 G2, 2026-12-10: the read update's firing
+  only on a response that carries the state, `Watch_dist`'s element; in-process `watchStateElemP`, through
+  `watchStateElemP_D`): the library reads the firing only on a progress notification or a response with
+  events.
 
 In-process instance: `clientWatchOk_of_client`, from the client's `watcher.Watch.spec` (at `n = 0`,
 which discharges its auth premise).
@@ -59,9 +63,10 @@ def kvWatcherK (w : Loc) (γk : KVNames) : IProp GF :=
       (App (App (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty @!!
           go!"Watch")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #opts_sl))
     {{ (ch : Loc) (γw : EtcdWatchNames), RET #ch;
-        ∃ (γ' : KVNames) (R : IProp GF), ⌜γ'.st = γk.st⌝ ∗
-        isSpsc γw.spsc ch (watchStateElemP γ' γw (opWatchModel key opts).watchNorm Q R)
-          (fun _ => iprop(True)) ∗
+        ∃ (γ' : KVNames) (R : IProp GF) (E : Int → go_etcd_io.etcd.client.v3.WatchResponse → IProp GF),
+        ⌜γ'.st = γk.st⌝ ∗ isSpsc γw.spsc ch E (fun _ => iprop(True)) ∗
+        □ (∀ (i : Int) (v : go_etcd_io.etcd.client.v3.WatchResponse),
+          E i v -∗ watchStateElemPD γ' γw (opWatchModel key opts).watchNorm Q R i v) ∗
         spscConsumer γw.spsc ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
         monoListIdxOwn γw.cur 0 (rev - W64 1) }})
 
@@ -127,11 +132,14 @@ theorem kvWatcherK_of_client (wp_Watch : EtcdGrove.watcher.Watch.spec (GF := GF)
   inext
   iintro %ch %γw ⟨#Hs, Hc, Hi⟩
   iapply HΦ
-  iexists V.kv, _
+  iexists V.kv, _, _
   isplitr
   · ipureintro; exact hk
   isplitr
   · iexact Hs
+  isplitr
+  · iintro !> %i %v H
+    iapply watchStateElemP_D $$ H
   iframe
 
 /-- **`clientWatchOk` in-process**: the client's `Watcher` field holding a client watcher of a

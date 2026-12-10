@@ -106,13 +106,12 @@ theorem resp_cw (o : OpFull) (σ₀ : KVState)
     (l0 : List (List mvcc.Change)) (k : GoString)
     (hk : compactPfx <+: o.key) (hend : o.base.rangeEnd = []) (c c' : w64)
     (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel) (hne : ¬ watchErr v) :
-    ⊢ etcdstart.stateOk (GF := GF) o (fun σ => iprop(⌜cwSeen σ₀ l0 k σ⌝)) c c' v r ={⊤}=∗
+    ⊢ etcdstart.stateOkD (GF := GF) o (fun σ => iprop(⌜cwSeen σ₀ l0 k σ⌝)) c c' v r ={⊤}=∗
       □ ∀ (j : Nat) (e : EvModel), ⌜r.events[j]? = some e⌝ -∗
         ∃ kvv : EtcdKv, kvValAt e.kv kvv ∗ ⌜kvv.value = compactVal⌝ := by
   iintro Hok
-  unfold etcdstart.stateOk
+  unfold etcdstart.stateOkD
   icases Hok with ⟨%σ, #HQ, #Hr⟩
-  icases HQ with %Hseen
   unfold watchStateRespOk
   icases Hr with (⟨%H, -⟩ | %H | %H | ⟨%H, #Hev⟩)
   · exact absurd H.1 hne
@@ -123,7 +122,11 @@ theorem resp_cw (o : OpFull) (σ₀ : KVState)
     have he0 := isProgressNotify_events hp
     imodintro; iintro !> %j %e %h
     rw [he0] at h; simp at h
-  · iunfold eventsIs at Hev
+  · -- events: the update fired (`Watch_dist`'s element gives it on a response with events)
+    ihave #HQ' : □ ⌜cwSeen σ₀ l0 k σ⌝ $$ []
+    · iapply HQ; ipureintro; exact ⟨H.1, Or.inl H.2.1⟩
+    icases HQ' with %Hseen
+    iunfold eventsIs at Hev
     icases Hev with ⟨%hlen, #Hall⟩
     imodintro
     iintro !> %j %e %hj
@@ -796,7 +799,7 @@ theorem RunCompact.wp_proof
       isplitr
       · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
       ipureintro; exact cw_watch_ok pk Hpkl
-    ihave #Hwch := etcdstart.isRespChan_of_state wch Γ.kv γw _
+    ihave #Hwch := etcdstart.isRespChan_of_stateD wch Γ.kv γw _
       (fun σ => iprop(⌜cwSeen σ₀ l0 pk σ⌝))
       iprop(True) $$ Hsp
     (try wp_auto)
@@ -807,11 +810,11 @@ theorem RunCompact.wp_proof
       ipureintro; rfl
     obtain ⟨hnk, hne⟩ := cw_watchNorm pk (cw_ne_nil Hpk)
     -- `evs, ok := etcdstart.Collect(wch, prevRev)`: every event of value `v`
-    wp_apply (wp_Collect (etcdstart.stateOk (opWatchModel pk ([withRevM (W64 2)] : List (OpFull → OpFull))).watchNorm
+    wp_apply (wp_Collect (etcdstart.stateOkD (opWatchModel pk ([withRevM (W64 2)] : List (OpFull → OpFull))).watchNorm
           (fun σ => iprop(⌜cwSeen σ₀ l0 pk σ⌝)))
         (fun _ _ => True) (fun _ e => iprop(⌜e.Val' = compactVal⌝)) iprop(True)
         wch γw pr (W64 2 - W64 1) trivial (fun _ _ _ _ => inferInstance)
-        (fun c c' v r => etcdstart.stateOk_closeErr _ _ c c' v r)
+        (fun c c' v r => etcdstart.stateOkD_closeErr _ _ c c' v r)
         (fun n c c' v r hne' _ => by
           iintro - Hok
           imod (resp_cw _ σ₀ l0 pk

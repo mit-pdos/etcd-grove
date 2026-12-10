@@ -44,7 +44,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- `Watch_dist`'s watcher contract is the k8s library's, at `γ' := γk` and `R := True`. -/
+/-- `Watch_dist`'s watcher contract is the k8s library's, at `γ' := γk`, `R := True` and `E` its element. -/
 theorem kvWatcherK_of_W (w : Loc) (γk : KVNames) :
     etcd_dist_client.kvWatcherW (GF := GF) w γk ⊢ kvWatcherK w γk := by
   iintro #Hw
@@ -57,11 +57,14 @@ theorem kvWatcherK_of_W (w : Loc) (γk : KVNames) :
   inext
   iintro %ch %γw ⟨#Hs, Hc, Hi⟩
   iapply HΦ
-  iexists γk, iprop(True)
+  iexists γk, iprop(True), _
   isplitr
   · ipureintro; rfl
   isplitr
   · iexact Hs
+  isplitr
+  · iintro !> %i %v H
+    iexact H
   iframe
 
 /-- **A watch client of the view is the k8s watcher handle at the cluster's KV** (`Watch_dist`, Go's
