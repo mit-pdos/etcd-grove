@@ -31265,3 +31265,24 @@ pass at fork `ffcd2bf`).
   decision." Details fixed here, not in E's text (to be confirmed by E with this entry): the generic pair fact `CIf`
   (in place of the dropped premise; the graceful callers' instance is the old premise), the kit's guard (the pieces
   demanded only past the refusals), the chaining of the updates, and the backend's resources routed through `reopenK`.
+
+### 2026-12-10 — `bootstrappedWAL.catchUpWithBackend.spec`: the guarded `DataDir` bound for the refusals (M5 bootfix step 3, Round 7)
+
+- **Spec:** `bootstrappedWAL.catchUpWithBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedWAL__catchUpWithBackend.lean`),
+  as restated by the entry above. Recorded before the edit.
+- **Defect:** the two refusals before any write (`ciTerm == 0`; `!ok || rtIndex != ci`) format `cfg.BackendPath()` into
+  their error, and `config.ServerConfig.BackendPath.spec` takes `d.length < 2 ^ 60` of `cfg.DataDir` (its
+  `filepath.Join`). The restated spec gives nothing of `cfg`, so the refusal branches (post 2) cannot be proved.
+- **Evidence:** etcd fork `server/etcdserver/bootstrap.go:786-793` (`catchUpWithBackend`'s refusals);
+  `Spec/go_etcd_io/etcd/server/v3/config/ServerConfig__BackendPath.lean`. Found while proving the spec
+  (`/shared/tmp/ps2/s0/m5-round7.md`).
+- **Change (before → after):** the pre gains, beside `□ readCIAU E View (fun m => □ CIf m)`, the guarded pure premise
+  `□ (∀ m : MetaCI, □ CIf m -∗ ⌜uint.nat hs.Commit' < uint.nat m.1⌝ -∗ ⌜cfg.DataDir'.length < 2 ^ 60⌝)`: the bound is
+  demanded only when the backend is ahead. The graceful callers (`CIf m := ⌜m.1 ≤ hs.Commit⌝`) discharge it by
+  contradiction (`CatchUpGraceful.lean`'s `spec_le`), so no premise moves up their chain; the robust caller discharges it
+  from its restart chain's bound (`bootstrapBackend.spec`, `bootstrapBackendRestartAt.spec`, … already take
+  `cfg.DataDir'.length < 2 ^ 60` for their own `BackendPath`/`SnapDir` calls). Nothing else changes.
+- **Decision:** approved, coordinator-E #84 7594156391 (on 7594121819). E also confirmed, as ledgered in the entry above,
+  the four details fixed there: the generic pair fact `CIf`; the write kit through the guarded wand (demanded only past
+  both reads and both refusals); the chained updates (`au_own` for owners); the backend's read resources routed through
+  `reopenK`; and no write-error branch at `a.Sio`.
