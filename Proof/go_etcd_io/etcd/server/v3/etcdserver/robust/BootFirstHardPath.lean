@@ -492,6 +492,61 @@ theorem wal.Unsaved.wp_tornA
     iexists id, cid
     iexact Hf
 
+/-- (D1e) **The file system does not fail on a WAL area's directory nor below it**, at the area's semantics, when
+its no-error set covers the directory (`walAreaTornA`'s `a.Sio.path a.dir`): the set covers every inode
+(`a.cov`) and every path below the directory (`a.covP`: a path `dir/t` is `Fs.child dir t`). -/
+theorem walA_noErrOn_dir (a : WalA GF) (h : a.Sio.path a.dir) :
+    (letI := a.ext; Fs.FsNoErrOn (fun p => p = a.dir ∨ IsUnder a.dir p)) := by
+  letI := a.ext
+  haveI := a.sat
+  haveI := a.satL
+  refine Fs.fsNoErrOn_of a.Sio a.cov ?_
+  intro p hp
+  rcases hp with rfl | rfl | ⟨t, rfl⟩
+  · exact h
+  · exact h
+  · have := a.covP t
+    simpa [Fs.child, List.append_assoc] using this
+
+/-- (D1e) **`Unsaved(lg, a.dir)` on case (D)'s area, no file-system error** (`wal.Unsaved.wp_tornA` with its third
+arm refuted by `walA_noErrOn_dir`: the area's own no-error set covers the WAL directory and below, no premise):
+`(true, nil)` with the area back; or another answer, with the area's whole share, the root's durability and the crash
+token, and the files with the pin's witness, `walFilesRH` (a hard stop) or `walFilesTorn` (a `Type`-0 record). -/
+theorem wal.Unsaved.wp_tornA2
+    (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
+      wal.Unsaved.spec (GF := GF) walSrvMr)
+    [go.BasicIntoValInj] (lg : Loc) (a : WalA GF) (hP : Fs.PathFits a.dir) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+        walAreaTornA a a.dir }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Unsaved)) (Val #lg)) (Val #a.dir))
+    {{ (b : Bool) (err : GoInterface), RET (PairV #b #err);
+        (⌜b = true ∧ err = GoInterface.nil⌝ ∗ walAreaTornA a a.dir) ∨
+        (⌜b = false ∨ err ≠ GoInterface.nil⌝ ∗ walAreaHeld a 1 ∗
+          (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+           iprop(WalFs.dirDurable a.r ∗ WalFs.walCrashTok)) ∗
+          ∃ (id cid : w64), walFilesRH a id cid walFresh [] ∨ walFilesTorn a id cid walFresh []) }} := by
+  iintro %Φ ⟨#Hpkg, #Hzap, Ht⟩ HΦ
+  iunfold walAreaTornA at Ht
+  icases Ht with ⟨%hp, Hr, Hf⟩
+  have hne := walA_noErrOn_dir a hp.2.2.2
+  wp_apply (wal.Unsaved.wp_tornA hUn lg a hP) $$ [Hr Hf] as %b %err Hres
+  · iframe #
+    iunfold walAreaTornA
+    iframe Hr Hf
+    ipureintro; exact hp
+  iapply HΦ
+  icases Hres with (H1 | ⟨%hb, Harea, Hdd, %id, %cid, Hw⟩)
+  · ileft; iexact H1
+  iright
+  isplitr
+  · ipureintro; exact hb
+  iframe Harea Hdd
+  iexists id, cid
+  icases Hw with (Hw | Hw | ⟨%hfs, -⟩)
+  · ileft; iexact Hw
+  · iright; iexact Hw
+  · exact (hfs hne).elim
+
 end unsaved
 
 end EtcdGrove
