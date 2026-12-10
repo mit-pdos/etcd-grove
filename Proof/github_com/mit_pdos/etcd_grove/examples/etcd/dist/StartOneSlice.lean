@@ -84,7 +84,7 @@ theorem wp_StartServer1_slice (wp_StartServer : StartServer.specAt (GF := GF) (h
         (⌜err = GoInterface.nil⌝ ∗ ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF),
           memberUpL s ρ E₀ lg γn id .none γl ∗ ⌜kvCongr ρ.rd.kv c.γk⌝) }} := by
   iintro %Φ ⟨Hlslot, #Hpkg, #Hlgz, Htok, #Hprem, #Hcci, Hstart, #Hcf, Hsl⟩ HΦ
-  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, -, hklg, hpo, hns, -, hcau⟩ := Hcok
+  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, -, hklg, hpo, hns, -, hcau, hlt⟩ := Hcok
   iunfold premises at Hprem
   icases Hprem with #Hboot
   -- `proto.Marshal`'s bytes at the bootstrap log's conf changes (as `wp_StartServer1`)
@@ -102,7 +102,7 @@ theorem wp_StartServer1_slice (wp_StartServer : StartServer.specAt (GF := GF) (h
       c.issued c.cnt c.wn c.fs c.gen c.γk (fun _ => srvFloorFacts (GF := GF) (c.idx id).slog)
       id γm (c.idx id) (c.cok id) (c.rev id) (xsOf [id] c.idx (idPfxOf (W16 (uint.Z id))))
       Hx hiss hwn hfs hgen hc0 hch hlog hcau hvs .none lease.runCfg_none hklg (fun h => nomatch h)
-      hpo rfl hns) $$ Hmarsh Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
+      hpo rfl hns {} hlt) $$ Hmarsh Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
   -- the raft network of the one-member directory (as `alloc1`)
   imod (net1_alloc { c.γ with reg := c.reg id } peer id) with ⟨%γn, %Hγn, #Hnet⟩
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl

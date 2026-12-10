@@ -175,9 +175,10 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
   have hb' : receiptBound putgetGF ≤ 2 ^ 48 := hb
   iintro #Hreg Hs
-  imod (etcdstart.clusterAllocN (GF := putgetGF) [id] [id] (List.Perm.refl _) id
-      (List.mem_singleton_self id) ctxs boot Hbf (by omega) (by omega) .none (fun h => nomatch h) 0)
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hγ, #Hf, Hsl, Hetcd⟩
+  imod (etcdstart.clusterAllocNC (GF := putgetGF) [id] [id] (List.Perm.refl _) id
+      (List.mem_singleton_self id) ctxs boot Hbf (by omega) (by omega) .none (fun h => nomatch h) 0 false
+      (fun h => nomatch h) 0 {})
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hlt, %Hγ, #Hf, Hsl, Hetcd⟩
   try isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
   icases BigSepL.bigSepL_cons.1 $$ Hsl with ⟨Hsl, -⟩
   -- (F7 step 2) the member's lessor and auth names, which its start makes its lessor at
@@ -200,7 +201,10 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
     ihave #Hat := Ha' $$ %hg.2.1
     iunfold memberShare
     isplitr
-    · ipureintro; exact Hγ
+    · ipureintro
+      -- (#90 pg4) with the cluster's lease timing constants (`ClusterOk`'s `kvLtOk`)
+      obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ := Hγ
+      exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, etcdstart.kvLtOk_of_eq Hlt⟩
     iframe Hsl
     iframe #
     iunfold etcd_dist.memberNamesShare

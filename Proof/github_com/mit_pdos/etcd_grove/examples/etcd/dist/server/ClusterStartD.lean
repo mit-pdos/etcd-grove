@@ -497,7 +497,9 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
     (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
     (Hon : d.cfg.auth = true → cret = 0) (clk : GName)
     -- (#90, the promise ghost's S3b) the KV names' lease timing names and constants (`KVNames.lt`), the caller's
-    (lt : LeaseTimeNames := {}) :
+    (lt : LeaseTimeNames := {})
+    -- (pg4) at every deployment's constants (`ClusterOk`'s `kvLtOk`)
+    (Hltd : lt.D = ({} : LeaseTimeNames).D ∧ lt.mt = ({} : LeaseTimeNames).mt := by exact ⟨rfl, rfl⟩) :
     ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.clk = clk⌝ ∗ ⌜c.γk.lt = lt⌝ ∗ ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
@@ -558,7 +560,12 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
   icases Hnm with ⟨Hnm, #Hsl8⟩
   isplitr
   · iexact Hsl8
-  iapply (memberShares_of d boot ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ lm cret Hγ Hcmp
+  have Hok : ClusterOk ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ (distPs d) boot lm cret
+      d.ids d.cfg.auth := by
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ := Hγ
+    exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16,
+      by unfold kvLtOk; exact ⟨(kvLtOk_of_eq Hlt).1.trans Hltd.1, (kvLtOk_of_eq Hlt).2.trans Hltd.2⟩⟩
+  iapply (memberShares_of d boot ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ lm cret Hok Hcmp
     Hinj) $$ Hf Hpf Hsl Hcs Hnm
 
 /-- **The cluster's start** (`clusterStartDCK`'s, see its docstring, at clock name `0`). -/

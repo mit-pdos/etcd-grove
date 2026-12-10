@@ -121,7 +121,7 @@ theorem MainLogger.wp_proof
   iunfold memberNamesShare at Hnames
   icases Hnames with ⟨Hlh, Hlslot, Hau⟩
   obtain ⟨Hcok, Hbcfg, Hinj⟩ := Hsh
-  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, hgps, hcau⟩ := Hcok
+  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, hgps, hcau, hlt⟩ := Hcok
   rw [members_getD d i m Hm]
   generalize hidm : d.ids.getD i (W64 0) = idm
   have hidm' : idm = memberId (go!"http://" ++ m.peer) d.token := by
@@ -189,7 +189,7 @@ theorem MainLogger.wp_proof
         idm γm (c.idx idm) (c.cok idm) (c.rev idm)
         (xsOf d.ids c.idx (idPfxOf (W16 (uint.Z idm))))
         Hx hiss hwn hfs hgen hc0 hch hlog hcau hvs lm Hrun hklg (fun h => hgps idm hidmem h)
-        hpo rfl hns) $$ Hmarsh Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
+        hpo rfl hns {} hlt) $$ Hmarsh Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
     -- the request names' KV names agree with the cluster's view's
     have Hcg : kvCongr ρ.rd.kv c.view.kv := Hρ.2.2.2.2.2
     have hcr : ρ.rd.kv.cret = cret := by
@@ -271,7 +271,7 @@ theorem MainLogger.wp_proof
       iunfold memberBoot at Hmb
       icases Hmb with ⟨%Hρb, %Hnsn, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
         Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-      obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau, -⟩ := Hρb
+      obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau, hmlt⟩ := Hρb
       have hblen' : ({ c.γ with reg := c.reg idm } : SrvRaft).boot.length ≤ 2 ^ 60 := by
         show c.γ.boot.length ≤ 2 ^ 60; rw [hboot]; exact Hbl
       have hrule' : ({ c.γ with reg := c.reg idm } : SrvRaft).rule =
@@ -461,7 +461,7 @@ theorem MainLogger.wp_proof
         idm γm (c.idx idm) (c.cok idm) (c.rev idm)
         (xsOf d.ids c.idx (idPfxOf (W16 (uint.Z idm))))
         Hx hiss hwn hfs hgen hc0 hch hlog hvs lm Hrun (Hauth hau) hklg (fun h => hgps idm hidmem h)
-        hpo rfl hcau) $$ Hmarsh Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
+        hpo rfl hcau {} hlt) $$ Hmarsh Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
     -- the request names' KV names agree with the cluster's view's, and so does their history
     have Hcg : kvCongr ρ.rd.kv (c.view true).kv := Hρ.2.2.2.2.2.2.2
     have Hhist : ρ.rd.kv.hist = (c.view true).kv.hist := Hρ.2.2.2.2.1
@@ -520,7 +520,7 @@ theorem MainLogger.wp_proof
     iunfold memberBootOn at Hmb
     icases Hmb with ⟨%Hρb, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
       Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hnoexp, hrau⟩ := Hρb
+    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hnoexp, hrau, hmlt⟩ := Hρb
     have hblen' : ({ c.γ with reg := c.reg idm } : SrvRaft).boot.length ≤ 2 ^ 60 := by
       show c.γ.boot.length ≤ 2 ^ 60; rw [hboot]; exact Hbl
     have hrule' : ({ c.γ with reg := c.reg idm } : SrvRaft).rule =

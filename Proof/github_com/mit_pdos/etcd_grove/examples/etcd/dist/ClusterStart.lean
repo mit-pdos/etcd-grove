@@ -110,7 +110,9 @@ abbrev ClusterOk (c : ClusterNames) (ps : List w64) (boot : List LogEntry) (lm :
     c.γk.ids.issued = c.issued ∧ c.γk.ids.wn = c.wn ∧ c.γk.ids.fs = c.fs ∧ c.γk.ids.gen = c.gen ∧
     c.γk.cret = cret ∧ c.γk.lm = lm ∧ kvPfxOk c.γk ∧ ¬ clusterNoSnap c.γ.cl ∧
     (∀ id ∈ ids, lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ c.γk.gps) ∧
-    c.γk.au = on
+    c.γk.au = on ∧
+    -- (#90, the promise ghost's S3b, pg4) the cluster's lease timing constants, every deployment's (`kvLtOk`)
+    kvLtOk c.γk {}
 
 /-- The cluster's persistent facts (`etcdstart.clusterFacts`) at the names `c`, in the auth mode `on`. -/
 abbrev clusterFactsOf (c : ClusterNames) (on : Bool := false) : IProp GF :=
@@ -250,9 +252,9 @@ theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List 
   ihave Hs := BigSepL.bigSepL_sep_eqv.1 $$ Hs
   icases Hs with ⟨Hp, Hc⟩
   imod (peers_addr_start S5 (m0 :: ms')) $$ Hreg Hp with #Hpf
-  imod (clusterAllocN (GF := GF) ((m0 :: ms').map (·.id)) ps hperm m0.id hid0 ctxs boot Hbc Hrb Hrb2
-      lm hap cret)
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hγ, #Hf, Hsl, Hetcd⟩
+  imod (clusterAllocNC (GF := GF) ((m0 :: ms').map (·.id)) ps hperm m0.id hid0 ctxs boot Hbc Hrb Hrb2
+      lm hap cret false (fun h => nomatch h) 0 {})
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hlt, %Hγ, #Hf, Hsl, Hetcd⟩
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hetcd
   ihave Hsl := memberSlices_of (GF := GF) (m0 :: ms') ps ctxs (LogEntry.toEntries boot 0) γ γk issued
     cnt wn fs gen idx cok rev reg $$ Hsl
@@ -270,7 +272,8 @@ theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List 
   iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone, 0⟩
   isplitr
   · ipureintro
-    exact Hγ
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ := Hγ
+    exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, kvLtOk_of_eq Hlt⟩
   isplitl [Hms]
   · iexact Hms
   isplitr [Hetcd]

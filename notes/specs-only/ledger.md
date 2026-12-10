@@ -34642,3 +34642,24 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Decision:** coordinator-E (step 1 of pg3's brief: pg2's form approved; `memberBootOn`/`memberRestartBoot` decided
   by "a member that builds a lessor needs it": all four, every `NewServer` builds a lessor). Not landed in full: the
   dist (`ClusterOk`) and crash (`memberClOk`) producers' callers are pg3's handoff.
+
+## 2026-12-10 pg4 (S3b of the promise ghost, the boot forms' callers): `ClusterOk` and `memberClOk` carry the cluster's lease timing constants
+
+- **Spec:** `etcd_dist.ClusterOk` (`Proof/.../examples/etcd/dist/ClusterStart.lean`, the start's pure post, a defs
+  abbreviation that `memberShareD`, putget's and putgetk's `memberShare` state), `etcd_dist.memberClOk`
+  (`dist/crash/MemberBoot.lean`, the premise of `memberGen_boot.law` and of the crash arms' laws,
+  `MemberDiskI.StartOk`); `etcd_dist.clusterStartDCK` (a hypothesis); `server_cluster_alloc_on` (`Results.lean`,
+  statement unchanged, proof). No `Spec/` file, `Link` hypothesis, axiom or `TopLevelRobustness` statement names
+  `ClusterOk` or `memberClOk` (checked by grep).
+- **Defect:** pg3's slice producers take `kvLtOk γk lt` and state the boot forms at `lt`; the dist starts' members
+  (`StartOneSlice`, `MainLogger` ×2, putgetk's `Member`) and the crash boots (`MemberBootHolds`, `SlotRealize`,
+  `CompFirst`) state them at the default `{}` and had nothing to discharge `kvLtOk c.γk {}` from.
+- **Evidence:** pg3's handoff ("Left for step 1"); the full VM build at pg3's head.
+- **Change (before → after):** `ClusterOk` and `memberClOk` gain a last conjunct `kvLtOk c.γk {}` (resp. `C.γk`): the
+  cluster's lease timing constants every deployment's. `etcdClusterStart` calls `clusterAllocNC … 0 {}` (for its
+  `γk.lt = {}`); `clusterStartDCK` takes `Hltd : lt.D = ({} : LeaseTimeNames).D ∧ lt.mt = ({} : LeaseTimeNames).mt`
+  (an auto-parameter, `⟨rfl, rfl⟩` at the default `lt`); the three proofs of `memberClOk` read it off `ClusterOk`.
+  `server_cluster_alloc_on` keeps its statement and drops `srvClusterBootOn_alloc`'s new `γk.lt = lt` (its term proof
+  timed out on the mismatch). Meaning: `memberGen_boot.law` and the crash laws take one more premise (weaker laws, all
+  proved); no axiom's statement text changes.
+- **Decision:** the brief (step 1 of pg4, coordinator-E's pg3 plan).

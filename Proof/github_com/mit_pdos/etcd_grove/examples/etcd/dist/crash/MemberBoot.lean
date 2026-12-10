@@ -80,7 +80,9 @@ def memberClOk (C : MemberCl) : Prop :=
     C.γk.c0 = W64 0 ∧ C.γk.ch0 = apply.alarmChain true false false ∧ C.γk.log0 = [[], []] ∧
     C.γ.vs = C.ps ∧ C.γk.lm = .none ∧ kvPfxOk C.γk ∧ ¬ clusterNoSnap C.γ.cl ∧
     -- (no-mode N3 m5a) the deployment's auth setting off; the alarm chain at `true` (every server at `.on γa`)
-    C.γk.au = false
+    C.γk.au = false ∧
+    -- (#90, the promise ghost's S3b, pg4) the cluster's lease timing constants, every deployment's (`ClusterOk`'s)
+    etcdstart.kvLtOk C.γk {}
 
 /-- **P3: a generation's boot** (design §4.3, row "boot of any gen"; kvnet's `kvGen_boot` without the keep, which
 the run fills: `memberKeepInv`). From the boot log's marshalling (`bootMarshal`, per heap: the program's package

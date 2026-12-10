@@ -430,7 +430,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
   intro L γm ds
   have hmL := hm L
   try simp only at hmL
-  have ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau⟩ := Hcok
+  have ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau, hlt⟩ := Hcok
   have γmv : mvcc.api.MvccName := Classical.choice mvcc.api.mvccApi_names_nonempty_law_holds.1
   cases ds with
   | fresh =>
@@ -447,7 +447,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     icases Hfl with ⟨%n, %x, %γs, %cok, %rev, %reg, %Hx, Hsl, Hwb⟩
     imod (memberBoot_of_sliceK C.γ C.ps C.ctxs C.bl reg C.issued C.cnt C.wn C.fs C.gen C.γk
         (fun _ => srvFloorFacts (GF := etcdDistGF) γs.slog) id γmv γs cok rev x Hx hiss hwn hfs hgen hc0 hch hlog hcau
-        hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n
+        hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n {} hlt
         (⊤ \ ↑memberRobustN)) $$ Hm Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
     have Hkc : memberNmOk C.γk ρ := Hρ.2.2.2.2.2
     iunfold memberBoot at Hmb
@@ -604,7 +604,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       · rw [show C.gen = ρ.ids.gen from (Hkc'.2.trans Hcok.2.2.2.1).symm, ← Hρb.2.2.2.2.1]
         iexact Hpfxi
       iexact Hnbg
-    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
+    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau, -⟩ := Hρb
     imodintro
     iframe Hnc
     isplitr [Htkt]
