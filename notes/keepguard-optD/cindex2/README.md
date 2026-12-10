@@ -14,6 +14,12 @@ Go tests kept as text (they use the fork's internal packages, so they run inside
   (the WAL lacks `ci`, B1, or holds another term there, B2) is reached from a real raft v3.7.0 `RawNode` Ready at every
   crash point of bootstrap's own writes, and handled correctly. The Go witness for the `ahead` restart case's
   satisfiability (#92 7581794199, `/shared/tmp/etcd-grove-d4/caseb/VERDICT.md`). PASS at `94728676f` (2026-12-10).
+- `bootstrap_discard_window_test.go.txt` → `server/etcdserver/` (`TestBootstrapDiscardWindowCrash`, #92 tornwin): a
+  crash in `wal.Discard`'s window, after its rename and before its directory sync, at bootstrap's discard of a WAL with
+  nothing saved. With the rename lost, `Exist` is true, `Unsaved` is `(true, nil)`, `Discard` runs again and the member
+  boots fresh. With the rename kept (an unnamed WAL), `Exist` is false and `Create` boots fresh. This is the Go witness
+  for `walRepCF … .none` admitting the unnamed WAL (ledger "#92 tornwin", "#92 tornwin stage 2"). PASS at fork
+  `ffcd2bf` (2026-12-10).
 
 ## Lesson: reach checks walk what the implementation touches (coordinator-E, #84 7587625146)
 
