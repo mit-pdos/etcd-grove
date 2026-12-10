@@ -8,6 +8,19 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-09: hNS H7 B2-lent follow-up: `bootstrapSnapshot.spec` stated through `bootstrapSnapshot.specAt cfg m` (no change of meaning)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`. BEFORE: `bootstrapSnapshot.spec :=
+  ∀ cfg m, <len> → <fits> → {{ … }} … {{ … }}`. AFTER: the same text as `abbrev bootstrapSnapshot.specAt cfg m`, and
+  `bootstrapSnapshot.spec := ∀ cfg m, bootstrapSnapshot.specAt cfg m`: definitionally the same Prop (an `abbrev`).
+- **Defect it fixes.** None in the statement. The proof's two arms (`.restart`, `.lent`) were one declaration that
+  needed `maxHeartbeats 1000000` (bs-01's timeout at the default); `specAt` lets each arm be its own theorem
+  (`bootstrapSnapshot.wp_proofRestart`, `wp_proofLent`) without restating the 40-line triple, and the option goes.
+- **Reach.** None: `bootstrapSnapshot` is in no `--list-tcb` of `etcdBootCOff_holds`, `clusterStartDCC`,
+  `member_crash_boot_R` (rerun at aad7b9232c, identical to 07bbfaccee's). Callers unchanged (`hSnap cfg m …`).
+- **Decision.** The arm split was agreed by the H7 lead (2026-12-09, "split the arms as a follow-up after green");
+  this form of it (a named body, no restated text) is mine, told to the lead with the round request.
+
 ## 2026-12-09: hNS H7 G-S7c item 2: `fileutil.RemoveMatchFile.spec` generalized to a directory whose present names `mf` rejects (the coordinator's (a′), relayed by the H7 lead, 2026-12-09)
 
 - **Spec.** `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/RemoveMatchFile.lean`. BEFORE: the claim `(j, .except [])` at
