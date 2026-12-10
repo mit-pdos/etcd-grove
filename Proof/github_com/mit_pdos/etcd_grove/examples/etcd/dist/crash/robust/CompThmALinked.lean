@@ -88,8 +88,6 @@ structure CompPKLaws (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot 
   hSB : compSrvBorn.law (memberClD c d boot) (memberIdD d i) (A.P d i)
   /-- (F12 T6 (B-ii)) a born member's crash before `newRaftNode`. -/
   hPR : compCrashPreRaft.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) (A.P d i)
-  /-- (S0 R9) a not-born member's crash after `Create`, before `newRaftNode`. -/
-  hCC : compCrashCreated.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) (A.P d i)
   /-- (#92 item 4, E's OK #84 7576504844) the custody client's pre-birth class (M5: `cl.C.preCreate := bkPreImage`). -/
   hPC : compPreCreate.law (A.P d i)
   /-- (T6 premise, coordinator-E #84 7583160309) the data rows before `newRaftNode` (owner M5). -/
@@ -106,7 +104,7 @@ theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boo
     (hb : receiptBound etcdDistGF ≤ etcdSteps) :
     MemberDiskI.Laws (I_compD c d boot i (A.P d i)) c d boot i :=
   I_comp_lawsPK1 A.Wc A.Dc c d boot i A.cl A.rows A.Bt A.BtF A.srvK A.SW A.SW' hL.hW hL.hD hL.hM hL.hSC hL.hSCF
-    hL.hBt hL.hBtF hL.hSWA hL.hS hL.hKB hL.hSB hL.hPR hL.hCC hok Hd Hcls Henv Hfips hb hL.hPC hL.hKP hL.hCL
+    hL.hBt hL.hBtF hL.hSWA hL.hS hL.hKB hL.hSB hL.hPR hok Hd Hcls Henv Hfips hb hL.hPC hL.hKP hL.hCL
 
 end compA
 

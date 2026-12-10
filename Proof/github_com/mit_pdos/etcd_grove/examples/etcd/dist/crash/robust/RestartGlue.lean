@@ -798,8 +798,6 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → Pe
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
     (hPR : compCrashPreRaft.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
-    (hCC : compCrashCreated.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-      (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
     (hWA : compWalA_crash.law
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
     (hok : MemberDiskI.StartOk c d boot) (Hd : d.WellFormed)
@@ -827,7 +825,7 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → Pe
       hok.2.2 Henv Hfips hb hSC hBt)
     (newServerF_of_specCaseComp c d boot i cl walA rows Bt BtF srvK SW SW' hok.1 hok.2.1 Hd Hcls hok.2.2 Henv Hfips
       hb hSCF hBtF)
-    hS hKB hR hSB hPR hCC hWA hok Hd Hcls.1 hb hWAF hm
+    hS hKB hR hSB hPR hWA hok Hd Hcls.1 hb hWAF hm
     (memBootFK_compPK (memberClD c d boot) (memberCfgD d i) (memberIdD d i) cl walA (memberCfgD d i).DataDir' rows
       Bt BtF srvK SW SW' hSWA) hPC hnn hKP hCL
 

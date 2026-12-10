@@ -30683,3 +30683,15 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   receipt (`compX_unborn_unlent` gives `raftState init` back). `srvDurKeep_unborn` stays for "unlent × arm (i)" until
   M5. `s0_gate` re-run at the reshaped arms.
 - **Decision:** approved, coordinator-E #84 7584265282 (the text), 7584437000 (both fixes).
+
+## 2026-12-10 — `compCrashCreated.law` proved, no longer a hypothesis (branch `robust-s0-cc/2026-12-10`)
+
+- **Laws:** `compCrashCreated.law`, `compArmCreated`, `compWalA_crash.law` moved verbatim from `CompLaws.lean` to the new
+  `CompCrashCreated.lean` (imported by `CompLaws`); `hCC` dropped from `I_comp_crash`, `I_comp_laws`, `I_comp_lawsPK`
+  (RestartGlue), `I_comp_lawsPK1` (CompPKLinked) and `CompPKLaws` (CompThmALinked). No statement changed.
+- **Defect:** none: a named law discharged. The F12 lead's proof (`robust-f12-cc/2026-12-10`, `compCrashCreated_holdsN` at
+  the narrowed arm, before T6's premises and finding 9 (a)) is adapted to this branch's law as `compCrashCreated_holds`;
+  `compCrash_unbornTail` (F12's split of `compCrash_unbornF`) takes the receipt, the `.none` witness and a hypothesis
+  `hUC` for D10's guard at an unsaved WAL lost by the crash, which `compCrash_unbornF` discharges by its existing OPEN
+  `hUnsCarry` (`sorry`) and `compCrashCreated_holds` vacuously (its row crashes unsaved, `Pn = False`).
+- **Decision:** approved, coordinator-E #84 7583522533.

@@ -126,9 +126,6 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → P
     (hPR : compCrashPreRaft.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
       (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
         SW SW'))
-    (hCC : compCrashCreated.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-      (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
-        SW SW'))
     (hok : MemberDiskI.StartOk c d boot) (Hd : d.WellFormed)
     (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
@@ -150,7 +147,7 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → P
           SW SW'))
       c d boot i :=
   I_comp_lawsPK Wc Dc c d boot i cl (compWalAOf (memberCfgD d i).DataDir') rows Bt BtF srvK SW SW' hW hD hM hSC hSCF
-    hBt hBtF hSWA hS hKB (fun L => rnDurK_crash_law_holds (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) hSB hPR hCC
+    hBt hBtF hSWA hS hKB (fun L => rnDurK_crash_law_holds (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) hSB hPR
     (compWalA_crash_holds cl (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW')
     hok Hd Hcls Henv Hfips hb
     (compWalA_first_holds cl (memberIdD d i) (memberCfgD d i) rows Bt BtF srvK SW SW')
