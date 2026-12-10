@@ -2346,7 +2346,7 @@ Done:
   destructurings (`newServerMode` ×4, `MainLogger` ×2, `MemberCrashBoot`, `CompImgPieces`, `SlotRealize`);
   `server_cluster_alloc_on` (`Results.lean`) keeps its statement, proved through `srvClusterBootOn_alloc` dropping
   `γk.lt = lt`. Full VM build green (`tmp/pg4/f4.log`).
-- **Step 2, ruling (a)** (SHA2, ledger 2026-12-10 "pg4 (ruling (a))"): `lease.minTTLCfg D mt cfg` := the range ∧
+- **Step 2, ruling (a)** (`94a6a7029c`, ledger 2026-12-10 "pg4 (ruling (a))"): `lease.minTTLCfg D mt cfg` := the range ∧
   `sint.Z (config.leaseD cfg.LeasePromoteExtension') = D` ∧ `lease.minTTLSecsOf cfg = mt` (the configuration's own
   exact ceiling `W64 ((minTTLOf + 999999999) / 10^9)`; not the lessor's float minimum: ruling (b)). Laws
   `minTTLCfg_D`, `minTTLCfg_mt`. Every `NewServer` spec (`specG`, `specGAt`, `specGAtA`, `specR`, `specC`,
