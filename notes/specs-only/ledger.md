@@ -30056,3 +30056,16 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     premises, law 3, proving-2's) beside `CIPair.lean`.
 - **Decision:** approved, coordinator-E #84 7582099257 (law 3 both forms, T1-T6, the polarity rows; the claims-more rows
   of the four `bootstrap.wp_proof*` go to Frans with a fresh non-author axiom review on the implemented branch).
+- **Amendment (2026-12-10, GAP-1; coordinator-E #84 7582484398, on 7582435546):** T1 as approved let `srvCIP`'s boot
+  arm stand at a non-zero raft term without a certificate, so a hook's save after the restart's
+  `SetRaftTerm(st.Term)` (bootstrap.go:724) would tag the raft-term key `(k, st.Term)` uncertified and T3 could not be
+  proved (Go: certified, `k ≤ st.Commit` after catch-up and T4's row). **T1′:** `srvCIP cl greg gdn k t rt :=
+  srvCIPair cl k t ∗ ((⌜rt ≠ 0⌝ ∗ srvRtCert cl k rt) ∨ (⌜rt = 0⌝ ∗ bootIdx greg gdn k))`. **Internal specs (proved,
+  untrusted):** `consistentIndex.SetRaftTerm.spec` and `bootstrapWALFromSnapshot.spec` (and its lens copies
+  `RestartWalBootLent`, `robust/WalRestartBoot{,Ops}`) take a one-shot update at `⊤` with a frame `R` given back
+  (`∀ k t, (⌜k = 0⌝ ∨ □ P k t rt) ={⊤}=∗ (⌜k = 0⌝ ∨ □ P k t (rtMax rt r)) ∗ R`; `bootstrapWALFromSnapshot`'s lends its
+  meta reader's `RT` to it) in place of `□ ∀ k t, P k t rt -∗ P k t (rtMax rt r)`: moving a boot index to a non-zero
+  term needs `k ≤ γ.m0.1` from the apply protocol's invariant (`cur_bootIdx_le`, with the current names'
+  `curOwn`). `ciLoadSup_get` (a load at the apply loop's raft term, AR-9's unloaded restart) takes that term's
+  certificate of the opened index. Polarity: the four `bootstrap.wp_proof*` posts' `isCI … srvCIP` claim more at a
+  restart (the same direction as the four rows already flagged; same fresh review, same Frans packet).
