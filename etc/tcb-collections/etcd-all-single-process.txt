@@ -12,9 +12,9 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/all/(Results|MainLinked)\.lean$
-axiom EtcdServer.monitorClusterVersions.wp_proof 252275258594387003
-axiom EtcdServer.monitorStorageVersion.wp_proof 17061355243876550087
-axiom NewRaftLoggerZap.wp_proof 7308638612163059999
+axiom EtcdServer.monitorClusterVersions.wp_proof 5980630524145789137
+axiom EtcdServer.monitorStorageVersion.wp_proof 6094872181033301645
+axiom NewRaftLoggerZap.wp_proof 9701124783287118379
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk 9560925219918067075
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk 2973637138835603936
@@ -26,16 +26,16 @@ axiom Perennial.runtime.initFuncsOk 1977400571805749543
 axiom RangeRequest.String.wp_proof 1657697191162851352
 axiom addrClaim 10817172934494456732
 axiom addrUnclaimed 9531974037257815896
-axiom auth.authStore.AuthInfoFromTLS.wp_proof 2797266922851381853
+axiom auth.authStore.AuthInfoFromTLS.wp_proof 1249759941698737011
 axiom auth.newTokenProviderJWT.wp_proof 16202854919708015676
 axiom auth.redactToken.wp_proof 17203438285176876250
 axiom backend.newBoltLoggerZap.wp_proof 5374120538201924906
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
-axiom bootstrap.wp_proofOne 7097616288616833409
-axiom bootstrap.wp_proofRestart 16215732109617474308
-axiom bootstrap.wp_proofUnserved 17771967064409459298
+axiom bootstrap.wp_proofOne 7248692659771479504
+axiom bootstrap.wp_proofRestart 15618413842340153305
+axiom bootstrap.wp_proofUnserved 6173983291953057315
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom dataDirAbsent 9693417785279362440
 axiom dataDirFresh 17186240341461054813
@@ -107,7 +107,7 @@ axiom snap.Snapshotter.DBFilePath.wp_proof 2998384523719003123
 axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof 14776374607625754281
 axiom snap.Snapshotter.SaveDBFrom.wp_proof 15091022663423377188
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 5756648702955237909
+axiom storage.NewBackendQuota.wp_proof 15391543928087053272
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
 axiom transport.NewTimeoutTransport.wp_proof 16250602380324283018

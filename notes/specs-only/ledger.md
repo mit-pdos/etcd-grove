@@ -31162,3 +31162,40 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   field). No statement, contract, axiom or fingerprinted definition changes; (A1)/(A3)/(A4')/(A5)-(A7) wait for F-1.
 - **Decision:** approved, coordinator-E #84 7579347796 (design) and 7584761922 ("(A2) and image_clusterImageOk can land
   early").
+### 2026-12-10 #89 step 2 (G3): `storage.BackendQuota.Cost.spec`'s exact answer (branch `i89d4-cost/2026-12-10`)
+- **Spec:** `Spec/go_etcd_io/etcd/server/v3/storage/BackendQuota__Cost.lean` (proved), with the getters it calls,
+  `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__GetRequest{Put,Txn}.lean` (proved, only caller `Cost`). SpecPlan:
+  `SpecPlan/Spec/go_etcd_io/etcd/server/v3/storage/BackendQuota__Cost.lean` ("the request's cost (some `int`)", "the
+  answer is not tied to the model").
+- **Defect:** post `True` (any `int`): the capped applier's `Cost(r) > 0` refusal (`capped.go:37-41`) is then
+  nondeterministic in the model (Q-G2/G3 above). The model `TxnModel` cannot carry the cost either: `putIgnVal` forgets the
+  request's value, which `costPut` counts (`quota.go:149`); the getters' posts were at that model (some request of it).
+- **Evidence:** Go `server/storage/quota.go:136-174`; `nonissues/etcd-capped-txn-cost-independent-of-member-quota.md` (the
+  capped applier's quota is the zero `BackendQuota`, so the answer is a function of the request).
+- **Change (before → after):** `Cost.spec`: pre `apply.quotaReqOk t r` → `∀ rm, storage.quotaReqOkM t r rm` (the same
+  heap, at a model: `storage.QuotaReq` = put's `OpFull` | the wire model `txn.TxnModelW` | lease grant;
+  `storage.quotaReqOk_M` gives one from `quotaReqOk`); post `True` → `⌜rm.fits → sint.Z c = rm.cost⌝` (`QuotaReq.cost`:
+  Go's cost over ℕ, exact below `2^63`). Getters: pre `txn.requestOpIs0 p op` → `txn.requestOpIsW p op` (wire op;
+  `txn.requestOpIs0_W` the bridge), post the request the operation holds (put: `putRequestIs r o` of its own `o`; txn:
+  `txnRequestIsW r ⟨cs,ts,es⟩`; else `nil`). Proved specs, claim more. New defs: `QuotaCost.lean` (`apply.txnHasPut`,
+  `storage.txnCost`, `txnCostFits`, `txnCost_pos_iff`, `cost_answer_pos_iff`), `QuotaReqOk.lean`. SpecPlan's text stays
+  weaker (no SpecPlan edit proposed until step 3 fixes the capped model).
+- **Open (step 3):** `txnCostFits` is not derivable from the apply side's facts (`rqOk .txn`: `putsLe etcdKeyMax`, no op
+  count; `checkTxnRequest`'s per-level budget admits ~3^(maxTxnOps/3) operations, and the apply side does not record it).
+  Proposed: `rqOk .txn` gains `∀ tw, rq.txnW = some tw → storage.txnCostFits tw`, produced as `entryPutsOk` is, at
+  `processInternalRaftRequestOnce`'s `MaxRequestBytes` check (`v3_server.go:1099`), from a pure lemma `txnCost tw ≤ 64 *
+  bs.length` over `irrDecode` (no new trust) or a law of `proto.MarshalIRR` (claims more of an axiom). STEP2.md §3.
+- **Decision:** approved, coordinator-E #89 7595844611 (step 2 as is; the producer route for step 3: `rqOk .txn` gains
+  `txnCostFits` of the request's wire txn, discharged by a pure lemma over the defined decoder, `txnCost ≤ 64 · |bs|`, from the
+  `MaxRequestBytes` check on the `irrPutsLe` route; built after promise-ghost lands, keeping `txnPre`'s `rq.txnW` fact).
+### 2026-12-10 #89: storage's package fact `quotaInit` (the init fact `True` until now)
+- **Spec:** `go_etcd_io.etcd.server.v3.storage`'s `IsPkgInit` instance (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Base.lean`),
+  generated proof `Proof/go_etcd_io/etcd/server/v3/storage/InitLinked.lean` (`etc/gen-init.py`'s storage entry).
+- **Defect:** `True` keeps nothing of the package variables `NewBackendQuota` reads (`server/storage/quota.go:66-124`): the gauge
+  `quotaBackendBytes` with its `Set`, `DefaultQuotaSize`, `maxQuotaSize`, `quotaLogOnce`; so `NewBackendQuota` cannot be proved
+  (step 9). Spec/proof gap; Go writes them only in the package initializer.
+- **Change:** `define_is_pkg_init iprop(True)` → `define_is_pkg_init quotaInit`, `quotaInit` = the gauge read-only with
+  `metric.gaugeSetSpec`, the two strings read-only (existential values), `sync.isOnce quotaLogOnce True True`; proved by the
+  generated initializer proof. Reach: 13 axioms, all taking `isPkgInit storage` in their pre (claim less); none produces it.
+  `/shared/tmp/etcd-grove-d4/i89/STEP9-INIT.md`.
+- **Decision:** approved, coordinator-E #89 7594903130 (land on its own, before step 9).

@@ -37,7 +37,8 @@ theorem storage.BackendQuota.Available.wp_proof
   intro q be mx t r
   wp_start as ⟨#Hbe, #Hmx, #Hqb, #Hr⟩
   try wp_auto
-  wp_apply (hCost q t r) $$ [$Hr] as %c -
+  ihave #⟨%rm, #Hrm⟩ := storage.quotaReqOk_M t r $$ Hr
+  wp_apply (hCost q t r rm) $$ [$Hrm] as %c -
   try wp_auto
   wp_if_destruct
   · try wp_auto
