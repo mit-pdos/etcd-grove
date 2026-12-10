@@ -1189,6 +1189,14 @@ def hardIn (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoStri
   ∃ d lay, s.wal !! dir = some d ∧ Ls !! dir = some lay ∧ TailHard C Mr d lay ∧ ¬ TailTorn C Mr d lay ∧
     HardHandle C Mr d lay
 
+/-- **An idle hard tail's handle is hard** (F12 (D1); `tornHandle_of_idle`'s twin, `hardRd_of_tailLast`). -/
+theorem hardHandle_of_idle {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
+    (habs : WalAbsD C Mr d lay ents) (hi : TailIdle C Mr d lay) (hh : TailHard C Mr d lay)
+    (hnt : ¬ TailTorn C Mr d lay) : HardHandle C Mr d lay := by
+  intro g hg
+  have h := hardRd_of_tailLast (habs.lastEx hi.1 g hg) hi.2.1 hh hnt
+  rw [hh.1, ← hi.2.1]; exact h
+
 theorem TailHard.congr {C : WalCodec} {Mr : WalMarshal} {d d' : WalDur} {lay : WalLay}
     (hH : d'.H = d.H) (hmd : d'.metadata = d.metadata) (h : TailHard C Mr d lay) :
     TailHard C Mr d' lay := by
@@ -2502,6 +2510,50 @@ theorem walTailsRes_tornIns (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) 
     imodintro
     iframe Htl Htf HI
     ileft; ipureintro; exact ht
+
+/-- **`Unsaved`'s hard-stop insertion** (F12 (D1); `walTailsRes_tornIns`' twin, `walTornRes_insertHard`): with the
+lock held and `dir`'s tail idle, `dir`'s layout is not hard (or torn), or `dir` joins the hard directories at the
+incarnation of a share `I` (`hardIn` from `TailHard`, `¬ TailTorn` and the exact tail's `HardHandle`,
+`hardHandle_of_idle`). -/
+theorem walTailsRes_hardIns (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoString WalLay)
+    (F : GMap Ino SegFl) (dir : GoString) (d : WalDur) (lay : WalLay) {ents : Ents} (I : GMap GoString Nat)
+    (hd : s.wal !! dir = some d) (hl : Ls !! dir = some lay) (habs : WalAbsD C Mr d lay ents)
+    (hi : TailIdle C Mr d lay) :
+    ⊢ walTailsRes (W := W) C Mr s Ls F -∗ walTailsFrag (W := W) ∅ -∗ walIncQ (W := W) I ==∗
+      walTailsRes (W := W) C Mr s Ls F ∗ walTailsFrag (W := W) ∅ ∗ walIncQ (W := W) I ∗
+        (⌜¬ TailHard C Mr d lay ∨ TailTorn C Mr d lay⌝ ∨ walDecStopI (W := W) dir (incOf I dir)) := by
+  by_cases hh : TailHard C Mr d lay ∧ ¬ TailTorn C Mr d lay
+  · unfold walTailsRes walLentRes
+    iintro ⟨%T, Ha, %Ho, %Hi, Hm, %M, HLa, %HZ, %HZ0, Htr, Hpr, Hbig⟩ Htf HI
+    icases walTails_agree (W := W) T ∅ $$ Ha Htf with %hT
+    subst hT
+    imod walTornRes_insertHard (tt := tornClean C Mr s Ls) ∅ M dir I (GMap.lookup_empty _)
+      ⟨d, lay, hd, hl, hh.1, hh.2, hardHandle_of_idle habs hi hh.1 hh.2⟩
+      (fun hc hhd => by
+        obtain ⟨la, hla, hz⟩ := hc
+        exact not_hardIn_of_zeros (fun lay' hl' => by rw [hla] at hl'; cases hl'; exact hz) hhd)
+      (fun htn hhd => not_hardIn_of_tornIn htn hhd)
+      $$ Htr HI with ⟨Htr, Ht, HI⟩
+    imodintro
+    iframe Htf HI
+    isplitl [Ha Hm HLa Htr Hpr Hbig]
+    · iexists ∅
+      iframe Ha Hm
+      isplitr
+      · ipureintro; exact Ho
+      isplitr
+      · ipureintro; exact Hi
+      iexists M
+      iframe HLa Htr Hpr Hbig
+      ipureintro; exact ⟨HZ, HZ0⟩
+    · iright; iexact Ht
+  · iintro Htl Htf HI
+    imodintro
+    iframe Htl Htf HI
+    ileft; ipureintro
+    by_cases h1 : TailHard C Mr d lay
+    · exact .inr (Classical.byContradiction fun h2 => hh ⟨h1, h2⟩)
+    · exact .inl h1
 
 /-- **A torn incarnation, current by a quarter of the incarnations, is torn in the invariant**
 (`walTornAuth_lookup`, `TornOk`: W1 Type bytes, `ReadAll`'s look). -/

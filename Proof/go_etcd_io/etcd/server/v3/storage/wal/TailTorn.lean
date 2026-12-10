@@ -614,6 +614,42 @@ theorem tornAt_of_tailLast {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : 
   rw [hz0, ← hS] at htn
   exact tornAt_congr hdv (by omega) (by simp; omega) htn
 
+/-- **`HardRd` reads the image from `off` on only** (F12 (D1)). -/
+theorem hardRd_congr {C : WalCodec} {img img' : List w8} {off : Nat} {c : w32}
+    (hd : img'.drop off = img.drop off) (hl : off ≤ img.length) (hl' : off ≤ img'.length)
+    (h : HardRd C img off c) : HardRd C img' off c := by
+  have hlen : img'.length = img.length := by
+    have h1 := congrArg List.length hd
+    simp only [List.length_drop] at h1; omega
+  have hq : ∀ q, off ≤ q → img'.drop q = img.drop q := fun q hq => by
+    have e1 : img'.drop q = (img'.drop off).drop (q - off) := by
+      rw [List.drop_drop]; congr 1; omega
+    have e2 : img.drop q = (img.drop off).drop (q - off) := by
+      rw [List.drop_drop]; congr 1; omega
+    rw [e1, e2, hd]
+  have e := walDecodeFrom_congr_ge C true off c hlen hq
+  refine ⟨fun ht => h.1 (tornAt_congr hd.symm hl' hl ht), ?_, ?_⟩
+  · rw [e]; exact h.2.1
+  · rw [e]; exact h.2.2
+
+/-- **A hard, not torn, idle tail reads hard from its last segment's values** (F12 (D1); `tornAt_of_tailLast`'s
+twin). -/
+theorem hardRd_of_tailLast {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {g : SegG}
+    (hT : TailLast C Mr d lay g) (hS : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length)
+    (hh : TailHard C Mr d lay) (hnt : ¬ TailTorn C Mr d lay) :
+    HardRd C (g.bs.map (·.1)) lay.wr
+      (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) := by
+  obtain ⟨hz0, hk⟩ := hh
+  have hr : HardRd C lay.old lay.z0
+      (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) := by
+    rcases hk with ht | hs
+    · exact absurd ⟨hz0, ht⟩ hnt
+    · exact ⟨fun ht => hnt ⟨hz0, ht⟩, hs.1, hs.2⟩
+  have hdv := drop_vals_of_tailLast hT
+  obtain ⟨-, -, hlen, hwo, -⟩ := hT
+  rw [hz0, ← hS] at hr
+  exact hardRd_congr hdv (by omega) (by simp; omega) hr
+
 end torn
 
 end WalFs
