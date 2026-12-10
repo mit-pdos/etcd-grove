@@ -44,6 +44,7 @@ theorem KV_GetOn_dist.wp_proof (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) :
   ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ eps $$ Hms
   subst hms
   ihave #Hu := getOnAu_readAu Γ.kv Q $$ Hau
+  iapply wp_fupd
   wp_apply (wp_GetG api conn (ms.map Prod.fst) ctx om cd key sl gs R
     (Perennial.EtcdGrove.client.anySpecMd ms (fun x => etcdRangeSpecVOn (GF := GF) Γ x.2))
     (fun r => iprop(|={⊤}=> ∃ σ : KVState, □ Q σ ∗
@@ -102,6 +103,7 @@ theorem KV_GetOn_dist.wp_proof (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) :
   iunfold rangeCallOutP at Hout
   icases Hout with (⟨%Herr, %m, #Hm, Hq⟩ | ⟨%Herr, -⟩)
   · imod Hq with ⟨%σ, #HQ, %Hs, #Hc⟩
+    imodintro
     iapply HΦ
     iframe Hlt HR
     ileft
@@ -110,7 +112,8 @@ theorem KV_GetOn_dist.wp_proof (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) :
     iexists m, σ
     iframe Hm HQ Hc
     ipureintro; exact Hs
-  · iapply HΦ
+  · imodintro
+    iapply HΦ
     iframe Hlt HR
     iright
     ipureintro; exact ⟨Herr.1, Herr.2.2⟩

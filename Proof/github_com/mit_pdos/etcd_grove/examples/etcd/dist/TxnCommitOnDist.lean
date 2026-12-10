@@ -46,12 +46,13 @@ theorem Txn_CommitOn_dist.wp_proof (wp_CommitG : txn.Commit.specG (GF := GF) (hG
   ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ eps $$ Hms
   subst hms
   ihave #Hu := txnOnAu_datt Γ.kv (principalOf cfg) (txnWireOf b.model) L₀ Q $$ Hd
+  iapply wp_fupd
   wp_apply (wp_CommitG tp api conn (ms.map Prod.fst) ctx om cd b
     (Perennial.EtcdGrove.client.anySpecMd ms (fun x => etcdTxnSpecVOn (GF := GF) Γ x.2))
     (fun r => iprop(|={⊤}=> ∃ σ : KVState,
       (if txn.txnReadonly (txnWireOf b.model) then iprop(□ Q σ) else Q σ) ∗
       ⌜r.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).1 ∧
-        opRespsRel false ((txnWireOf b.model).branch r.succeeded)
+        client.opRespsRel false ((txnWireOf b.model).branch r.succeeded)
           (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).2.2 r.resps ∧
         r.hdr.revision = W64 ((if txn.txnReadonly (txnWireOf b.model) then σ.rev else
           (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs
@@ -83,7 +84,7 @@ theorem Txn_CommitOn_dist.wp_proof (wp_CommitG : txn.Commit.specG (GF := GF) (hG
         (fun (r : TxnRespM) => iprop(|={⊤}=> ∃ σ : KVState,
       (if txn.txnReadonly (txnWireOf b.model) then iprop(□ Q σ) else Q σ) ∗
       ⌜r.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).1 ∧
-        opRespsRel false ((txnWireOf b.model).branch r.succeeded)
+        client.opRespsRel false ((txnWireOf b.model).branch r.succeeded)
           (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).2.2 r.resps ∧
         r.hdr.revision = W64 ((if txn.txnReadonly (txnWireOf b.model) then σ.rev else
           (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs
@@ -122,6 +123,7 @@ theorem Txn_CommitOn_dist.wp_proof (wp_CommitG : txn.Commit.specG (GF := GF) (hG
   iunfold txnCallOut at Hout
   icases Hout with (⟨%Herr, %m, Hm, Hq⟩ | ⟨%Herr, -⟩)
   · imod Hq with ⟨%σ, HQ, %Hs, Hc⟩
+    imodintro
     iapply HΦ
     iframe Hlt
     ileft
@@ -130,7 +132,8 @@ theorem Txn_CommitOn_dist.wp_proof (wp_CommitG : txn.Commit.specG (GF := GF) (hG
     iexists m, σ
     iframe Hm HQ Hc
     ipureintro; exact Hs
-  · iapply HΦ
+  · imodintro
+    iapply HΦ
     iframe Hlt
     iright
     ipureintro; exact ⟨Herr.1, Herr.2.2⟩
