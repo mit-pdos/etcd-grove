@@ -1542,16 +1542,16 @@ theorem server_uber_auth_steps_on [ExtSemantics clockExt] [ClockSemOk] [HasExt c
 
 /-- **`dispatch` on a KV request, the verdict at the latest state** (the auth plan's E2y,
 `apply/DispatchKVL.lean`), every callee linked. -/
-theorem apply_dispatch_kv_latest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem apply_dispatch_kv_latest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.apply.uberApplier.dispatch.kvSpecL (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.dispatch.wp_kvL Perennial.EtcdGrove.apply.errors.wp_Is
-    Perennial.EtcdGrove.txn.wp_ApplySecObserve Perennial.EtcdGrove.apply.txn.wp_WarnOfExpensiveRequest
-    Perennial.EtcdGrove.apply.txn.wp_WarnOfFailedRequest
+    Perennial.EtcdGrove.txn.wp_ApplySecObserve Perennial.EtcdGrove.txn.wp_WarnOfExpensiveRequest
+    Perennial.EtcdGrove.txn.wp_WarnOfFailedRequest
     EtcdGrove.apply.warnLend_law_holds
 
 /-- **The uber-applier's `Apply` on a KV request with no alarm set, the verdict at the latest state
 for the request's principal** (the auth plan's E2y, `apply/ApplyKVL.lean`). -/
-theorem apply_uber_apply_kv_latest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem apply_uber_apply_kv_latest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.apply.uberApplier.Apply.kvSpecL (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.Apply.wp_kvL apply_dispatch_kv_latest
 
@@ -1627,16 +1627,16 @@ theorem apply_applier_admin_latest (E : EtcdGrove.apply.AEnv GF) (c : EtcdGrove.
 
 /-- **`dispatch` on an admitted admin request** (the auth plan's E2n, `apply/DispatchAdmin.lean`),
 every callee linked. -/
-theorem apply_dispatch_admin [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem apply_dispatch_admin [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.apply.uberApplier.dispatch.adminSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.dispatch.wp_admin Perennial.EtcdGrove.apply.errors.wp_Is
-    Perennial.EtcdGrove.txn.wp_ApplySecObserve Perennial.EtcdGrove.apply.txn.wp_WarnOfExpensiveRequest
-    Perennial.EtcdGrove.apply.txn.wp_WarnOfFailedRequest
+    Perennial.EtcdGrove.txn.wp_ApplySecObserve Perennial.EtcdGrove.txn.wp_WarnOfExpensiveRequest
+    Perennial.EtcdGrove.txn.wp_WarnOfFailedRequest
     EtcdGrove.apply.warnLend_law_holds
 
 /-- **The uber-applier's `Apply` on an admitted admin request with no alarm set, the admin check at
 the latest state** (the auth plan's E3c, `apply/ApplyAdminL.lean`). -/
-theorem apply_uber_apply_admin_latest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem apply_uber_apply_admin_latest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.apply.uberApplier.Apply.adminSpecL (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.Apply.wp_adminL apply_dispatch_admin
 
@@ -1915,7 +1915,7 @@ theorem srv_auth_tp_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : 
 
 /-- (m5a) **The uber-applier's kit with auth on** (`uberKitM`), as `server_new_auth_on` and the restart's
 linking (`wp_NewServerR`, `wp_NewServerRAt`) take it. -/
-theorem srv_uber_kit_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : uberKitM (GF := GF) (hG := hG) :=
+theorem srv_uber_kit_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : uberKitM (GF := GF) (hG := hG) :=
   ⟨apply_uber_apply_kv_latest, apply_uber_apply_admin_latest, apply_range_latest,
       apply_delete_range_latest, apply_put_latest, apply_txn_latest, apply_lease_revoke_latest,
       apply_UserAdd_fuelX,
