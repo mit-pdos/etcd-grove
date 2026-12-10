@@ -43,7 +43,7 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
   ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ eps $$ Hms
   subst hms
   wp_apply (wp_PutG api conn (ms.map Prod.fst) ctx om cd key val sl gs
-    (Perennial.EtcdGrove.client.anySpecMd ms (fun x => (fun _ => etcdPutSpecVOn (GF := GF) Γ) x.2))
+    (Perennial.EtcdGrove.client.anySpecMd ms (fun _ => etcdPutSpecVOn (GF := GF) Γ))
     (fun r => iprop(∃ σ : KVState, Q σ ∗
       ⌜r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ⌝ ∗
       writeCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val gs))) L₀))
@@ -54,7 +54,7 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
     · ipureintro; exact ⟨Hp.1, Hp.2.1⟩
     isplitl []
     · iapply (isGrpcRpcsMd_on_any (Req := pbPutRequest) (Rep := pbPutResponse) go!"/etcdserverpb.KV/Put" Γ hauth (fun _ => etcdPutSpecVOn (GF := GF) Γ) false
-        (fun mid => by unfold etcdSvcOn; rw [if_pos rfl]) ms)
+        (fun mid => by unfold etcdSvcOn; rw [if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl []
     · iapply kvReqPre_box
