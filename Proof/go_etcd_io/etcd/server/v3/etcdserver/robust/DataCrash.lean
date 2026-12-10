@@ -2958,7 +2958,7 @@ theorem dataBody_crash_live_dur (j : w64) : dataBodyCrashAt (GF := GF) (G := G) 
   · unfold dataIdle dataIdleBorn
     simp only [↓reduceIte]
     isplitr; · ipureintro; exact hp'
-    iexists jd, J, i0, D'
+    iexists jd, J, i0, Dl
     isplitr; · ipureintro; exact ⟨hrd, hdd⟩
     iframe Hsp' Hdn' Hcall Hfile Hkeep'
   isplitl [Hborn HKc Hix HsC]
