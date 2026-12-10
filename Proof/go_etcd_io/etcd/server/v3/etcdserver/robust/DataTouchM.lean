@@ -30,7 +30,7 @@ variable [GooseExts]
 
 /-- An entry not kept leaves `valAfter` as it was. -/
 theorem valAfter_log_of_not (h : NamesH) (j : Ino) (K : Nat → Prop) (b : GoString) (x : Nat)
-    (e : LogEntry) (c : Ents) (hx : ¬ K x) :
+    (e : Fs.LogEntry) (c : Ents) (hx : ¬ K x) :
     (h.log x e c).valAfter j K b = h.valAfter j K b := by
   classical
   unfold NamesH.valAfter NamesH.log
@@ -40,7 +40,7 @@ theorem valAfter_log_of_not (h : NamesH) (j : Ino) (K : Nat → Prop) (b : GoStr
 
 /-- After a kept entry writing `b`, last in a claim's history, `b` holds what that entry left. -/
 theorem valAfter_log_of (h : NamesH) (j : Ino) (K : Nat → Prop) (b : GoString) (x : Nat)
-    (e : LogEntry) (c : Ents) (hK : K x) (hw : e.op.Writes j b) :
+    (e : Fs.LogEntry) (c : Ents) (hK : K x) (hw : e.op.Writes j b) :
     (h.log x e c).valAfter j K b = c !! b := by
   classical
   unfold NamesH.valAfter NamesH.log
