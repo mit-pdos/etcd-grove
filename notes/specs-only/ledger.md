@@ -31009,11 +31009,11 @@ pass at fork `ffcd2bf`).
   needs `snapDirInvB` and the revival; `specRestartAt true` fits (`D = ∅` allowed, the `.snap.db` wand and `snapOpensOk`
   vacuous at base index 0) but needs `ValidSnapshotEntries` to return the base pair on the torn files, which
   `wal.ValidSnapshotEntries.spec`'s torn disjunct (any whole snapshot record of the pre-crash `H0`) does not give.
-- **Why the premise:** without it the law is false: a member that received a snapshot before its first `Save` completed
-  (rafthttp's `SaveDBFrom` saved `<index>.snap.db`, then the raft loop's first `Ready` carries the snapshot and its
-  `SaveSnap` writes a whole snapshot record, then a torn later frame) has a torn `Save` holding a whole snapshot record above
-  `(0, 0)`. With `snapNoDbs`, no such snapshot was received (its `.snap.db` would be saved first), so only `Create`'s
-  `(0, 0)` is valid.
+- **Why the premise:** the law is over files, and without it the files admit a torn first `Save` holding a whole
+  snapshot record above `(0, 0)` followed by a `Type`-0 record, at which it is false (nothing in `walFilesTorn` rules it
+  out). With `snapNoDbs` that record's `.snap.db` would be in the directory, so only `Create`'s `(0, 0)` is valid. The
+  premise holds at every reachable first-start crash: no member receives a snapshot before its first durable `Save`
+  (raft's `RecentActive` gate, `raft.go:667`; `/shared/tmp/ps2/f12/reach/`, #84).
 - **Evidence:** `/shared/tmp/ps2/f12/t0/text.md`; #84 7594563439 (the lead's text and the coverage gap), d4 7594590323
   (`snapNoDbs` follows from `snapLeft`, and from `bootstrapSnapshot`'s `snapFreeAll` post).
 - **Change:** new law and its two definitions; no existing text edited. `snapNoDbs` is a borrowed resource (returned with

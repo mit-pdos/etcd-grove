@@ -20,12 +20,17 @@ received, and rafthttp saves its `.snap.db` (`snapshotter.SaveDBFrom`, synced) b
 (`rafthttp`'s snapshot handler, then `Process`); the apply thread's own snapshots come after the first `Save`. So only
 `Create`'s `(0, 0)` is valid, and the newest pair is the files' base pair (`basePair walFresh`).
 
-**Why the premise is needed (the counterexample without it).** A member that received a snapshot before its first `Save`
-completed (a leader sends one when the entries the member needs are compacted): rafthttp saved `<index>.snap.db`, the raft
-loop's first `Ready` carries the snapshot, its `SaveSnap` wrote a whole snapshot record at `index`, and a crash tore a later
-frame of the same `Save` to a `Type`-0 record. `ValidSnapshotEntries` (no `default` arm) reads past it and returns the pair
-`index` above `(0, 0)`, so the law without `snapNoDbs` is false. With it, that state is excluded: its `.snap.db` is in the
-directory. (That state is also outside `memberAreasLeft`'s `snapLeft`, a known coverage gap: #84 7594563439.)
+**Why the premise is needed (the counterexample without it).** The law is over files, and without `snapNoDbs` the
+files admit a state it would be false at: a torn first `Save` whose frames hold a whole, CRC-valid snapshot record at an
+index above `(0, 0)` (a `SaveSnap` of a received snapshot) followed by a frame whose type byte a crash tore to `0`.
+`ValidSnapshotEntries` (no `default` arm) reads past the `Type`-0 record and returns that pair, above the base. Nothing in
+`walFilesTorn` rules it out (the spec's torn disjunct admits any whole snapshot record of the pre-crash history);
+`snapNoDbs` does, since such a record's `.snap.db` would be in the directory.
+
+**The premise holds at every reachable first-start crash**: no member, boot or joining, receives a snapshot before its
+first durable `Save` (raft's `RecentActive` gate, `raft.go:667`, and a follower sends only after its `Save`; two Go tests,
+`/shared/tmp/ps2/f12/reach/`, #84), so a first start's crash leaves no `.snap.db` in `member/snap` (`snapLeft`'s
+`namesIn hs [.touch, db]`).
 
 `snapNoDbs` is a borrowed resource, given back with the files: the claims on every index's `.snap.db` name, free in every
 crash (`snapFreeAllQ` at some fraction, `bootstrapSnapshot`'s post `snapFreeAll` at the member's data directory). The file
