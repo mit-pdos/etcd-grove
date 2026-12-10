@@ -316,7 +316,7 @@ theorem server.defrag.wp_proof
       rcases hnameH with hn | hdir
       · ileft; unfold bbolt.nameHolds; iright; ipureintro; exact ⟨hn, rfl⟩
       · iright; ileft; ipureintro; exact hdir
-    · iright; iright; ipureintro; exact hpf
+    · iright; iright; ileft; ipureintro; exact hpf
   wp_apply (hOpen (.caller false) dbN 2 R dir tmpName (DFrac.own 1) sn.dir 1 h1 (W32 384) opts
       (DFrac.own 1) etcdOptsM ∅ defrag_tmpName_ok (by decide) trivial)
     $$ [$Pbolt $Hos $Hsi $Hpath $Hperm $Hhold $Hopts]

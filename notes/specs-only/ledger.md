@@ -28,8 +28,17 @@ One entry per defect, newest first, in this format:
   branch by `openOK_init`/`openOK_metaOverPages`, the other directly) and a weaker pre of proved ones (`Open.wp_proofG`'s
   `z` branches: `z = true` as today at `D = ∅`; `z = false` on `fileInitC` by `InitRedo.fileInit_openOK`, on `initLeft`
   impossible by (1)). Design: `/shared/tmp/etcd-grove-d4/i85/bdD/PROGRESS.md`, route R2.
-- **SpecPlan.** `SpecPlan/Spec/go_etcd_io/bbolt/DB__needsInit.lean` and `Api.lean` name `needsInit`: compared when the edit
-  lands (the plan's post should carry the same re-init conjunct).
+- **Also (approved by the lead, #85):** `bbolt.DB.validMetaOverPages.spec` (`Spec/go_etcd_io/bbolt/DB__validMetaOverPages.lean`),
+  a stronger post: `(r = false → ¬ metaOverPages B i) ∧ (r = true → metaOverPages B i)` (was the first conjunct only).
+  Needed by (1): `needsInit`'s exit on `validMetaOverPages` returning `true` must refute `∀ i < 2, ¬ metaOverPages`.
+  Evidence: bbolt `8ca0aa7` `db.go` `validMetaOverPages` returns `true` only after its five checks (page `i` in the
+  buffer, `Validate() == nil`, the freelist page in the buffer with the freelist flag and its own id, the root page in
+  the buffer with a leaf or branch flag), `metaOverPages`' five conjuncts. Proved (its one `true` exit).
+- **SpecPlan (compared 2026-12-10).** `SpecPlan/Spec/go_etcd_io/bbolt/DB__needsInit.lean` states a frame-only post over
+  `dbRaw` (no answer stated), `SpecPlan` has no `validMetaOverPages` spec, and its `Open.spec` covers the leftover through
+  its crash invariant ("every crash image is `Data.empty`", `Api.lean`'s sector rule): no conflict. Convergence item:
+  the plan's `needsInit` post could state the real spec's answer (`z = true` exactly on an empty file or on `initRedo`/
+  `initLeft` bytes), and a `validMetaOverPages` spec the two-sided post, when the plan's bbolt open is refined.
 - **Decision.** Gate: 0 axioms mention the changed defs; 2 axioms (`bootstrap.wp_proofRestart`, `Serve_dist.wp_proof`)
   mention the unchanged `nameHolds`/`fileHolds`/`fileHoldsF`; lead approves, #85. (`nameHolds`, `fileHolds`, `fileHoldsF`
   are not changed in any way.) Before the ruling: lead's call, pending the reach check (no axiom's trust base may mention `backend.newFileM`, `bbolt.openHold`,

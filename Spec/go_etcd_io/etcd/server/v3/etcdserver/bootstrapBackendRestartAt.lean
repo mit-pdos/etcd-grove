@@ -367,6 +367,7 @@ theorem bkRecParts_plain (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     iapply renStep_plain
   · iintro %is Hf -
     simp only [newFileM]
+    iapply backend.fileHolds_L
     iapply fileAt_fileHolds
     iapply fileAtI_durS_fileAt
     iapply fileAtID_fileAtI $$ Hf
@@ -453,7 +454,7 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
     all_goals try (ipureintro; exact hprem)
     all_goals try (ipureintro; assumption)
     all_goals try (iintro !> Hf; iexact Hf; done)
-    all_goals try (iintro Hf %P %W %Pk; simp only [newFileM]; iexact Hf)
+    all_goals try (iintro Hf %P %W %Pk; simp only [newFileM]; first | iexact Hf | (iapply backend.fileHolds_L; iexact Hf))
     all_goals try (iintro !> %_; iunfold bootIcLaw; iintro !> %_ %_ %_ %_ %_; simp only [BModeF.at, kbIcM]; itrivial)
     all_goals try (iintro !> %_ %_ %_ %_; iunfold bootIcLaw; iintro !> %_ %_ %_ %_ %_; simp only [BModeF.at, kbIcM]; itrivial)
     all_goals try (iintro !> - Hnc; imodintro; iframe Hnc; try itrivial; done)

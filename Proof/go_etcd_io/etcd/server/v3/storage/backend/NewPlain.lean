@@ -45,6 +45,7 @@ theorem backend.New.spec_plain (h : backend.New.spec (GF := GF) (hG := hG))
   have h' := h cfg P D W Pk K .plain (fun _ => iprop(True)) (fun _ => iprop(True))
   simp only [newFileM, newOutM, BModeF.at, BMode.tagOf] at h'
   iintro %Φ ⟨Hpk, Hzl, Hf, Hc, Hh, Hv, Hmk, Ht⟩ HΦ
+  ihave Hf := fileHolds_L cfg.Path' D $$ Hf
   iapply h' $$ [Hpk Hzl Hf Hc Hh Hv Hmk Ht]
   · iframe Hpk Hzl Hf Hc Hh Hv Ht
     iintro %i0 %γ Hin
