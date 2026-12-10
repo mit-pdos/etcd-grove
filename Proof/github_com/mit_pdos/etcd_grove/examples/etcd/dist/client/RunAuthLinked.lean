@@ -58,7 +58,7 @@ variable [rem_sem : github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptio
 variable [NaInvG GF]
 
 /-- authkv's set-up at the cluster view, linked over the auth-on interim contracts. -/
-theorem wp_SetUpDist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : etcd_auth.SetUp.spec_dist (GF := GF) (hG := hG) :=
+theorem wp_SetUpDist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_auth.SetUp.spec_dist (GF := GF) (hG := hG) :=
   etcd_auth.SetUp.wp_proof_dist context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny etcd_auth.wp_Principals
     etcd_auth.wp_keyOf (etcd_dist.authd.KV_PutOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_PutG) etcd_dist.authd.Auth_UserAdd_dist.wp_proof
     etcd_dist.authd.Auth_UserGrantRole_dist.wp_proof etcd_dist.authd.Auth_RoleAdd_dist.wp_proof
