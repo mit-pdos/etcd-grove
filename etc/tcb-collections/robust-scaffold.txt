@@ -8,7 +8,10 @@
 # (was `I_comp_newServer_fresh`'s `sorry`) and `newServerR.law`, hypotheses of `I_comp_laws`; (M5)
 # `I_comp_lawsPK`, `I_comp_laws` at `P := compPK` with the RestartGlue glues applied, discharges both
 # (`newServerF_of_specCaseComp`/`newServerR_of_specCaseComp`) from `hSC`/`hSCF`/`hBt`/`hBtF`, which stay its
-# hypotheses. None of them may reach a top-level statement as a premise. (`I_comp_first` is proved.) See
+# hypotheses; (M5 W1) `I_comp_lawsPK1` (CompPKLinked.lean) fixes the member's WAL area and discharges
+# `compWalA_first.law`, `compWalA_crash.law`, `rnDurK_crash.law` and `compBootMarshal.law`; (M5 W5)
+# `etcdBootCOff_comp` (CompThmALinked.lean): theorem A at `I_compD … (compPK …)` over the remaining laws (`CompPKLaws`). None of them may reach a
+# top-level statement as a premise. (`I_comp_first` is proved.) See
 # Proof/go_etcd_io/etcd/server/v3/etcdserver/robust/SCAFFOLD.md. The roots are restated in the scaffold's
 # Results.lean so that the `sorry`s are named here, not hidden.
 #
