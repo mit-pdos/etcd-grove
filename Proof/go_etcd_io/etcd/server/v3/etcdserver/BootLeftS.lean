@@ -109,13 +109,42 @@ def snapLeft0 (js : Fs.Ino) (hs : Fs.NamesH) (blank : Bool) : IProp GF :=
     ⌜∀ (b : GoString) (K : Nat → Prop) (J' : Fs.Ino), (Fs.NameSet.except snap.snapDirNames).Mem b →
       hs.valAfter js K b ≠ some (.dir J')⌝)
 
-theorem snapLeft0_left (js : Fs.Ino) (hs : Fs.NamesH) (blank : Bool) :
+/-- (#85, 2026-12-10, coordinator-E #85 7589083034) **`snapLeft`'s name-length fact, from a settled claim**: a crash
+of a settled claim keeps its current names (`namesSettled`), which are `.touch` and `db` alone (`namesIn`). The
+discharge of the conjunct at its producers (`snapLeft0_left`, from `memberLeft0`'s `namesSettled js hs`). -/
+theorem snapLeft_len_of_settled (js : Fs.Ino) (hs : Fs.NamesH) (hn : namesIn hs [go!".touch", go!"db"])
+    (hset : namesSettled js hs) :
+    ∀ (b : GoString) (K : Nat → Prop), (Fs.NameSet.except snap.snapDirNames).Mem b →
+      hs.valAfter js K b ≠ none → b.length ≤ 255 := by
+  intro b K _ hv
+  rw [hset K b] at hv
+  have hb := hn b (Option.isSome_iff_ne_none.mpr hv)
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+  rcases hb with rfl | rfl <;> decide
+
+/-- (#85 bdG, 2026-12-10; PROPOSED conjunct of `snapLeft`, not applied) **Every snapshot index's name is free in every
+crash state of a settled claim** whose current names are `.touch` and `db`: the discharge of the fact
+`bootLeft.snapS.law` needs at a found snapshot directory (`snapFreeAll`'s `nameCrash … (· = none)`). -/
+theorem snapLeft_idx_of_settled (js : Fs.Ino) (hs : Fs.NamesH) (hn : namesIn hs [go!".touch", go!"db"])
+    (hset : namesSettled js hs) :
+    ∀ (i : w64) (K : Nat → Prop), hs.valAfter js K (snap.snapDBName i) = none := by
+  intro i K
+  rw [hset K]
+  cases hc : hs.cur !! snap.snapDBName i with
+  | none => rfl
+  | some v =>
+    have hb := hn _ (by rw [hc]; rfl)
+    have hl : (snap.snapDBName i).length = 24 := by simp [snap.snapDBName, WalFs.hex16]
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+    rcases hb with h | h <;> rw [h] at hl <;> exact absurd hl (by decide)
+
+theorem snapLeft0_left (js : Fs.Ino) (hs : Fs.NamesH) (blank : Bool) (hset : namesSettled js hs) :
     snapLeft0 (GF := GF) js hs blank ⊢ snapLeft js hs blank := by
   unfold snapLeft0 snapLeft
   iintro ⟨%hn, Ht, Hdb, %hnd⟩
-  iframe Ht
-  isplitr
+  isplitr [Ht Hdb]
   · ipureintro; exact hn
+  iframe Ht
   isplitl [Hdb]
   · icases Hdb with (%h0 | ⟨%i, %hi, H⟩)
     · ileft; ipureintro; exact h0
@@ -123,7 +152,9 @@ theorem snapLeft0_left (js : Fs.Ino) (hs : Fs.NamesH) (blank : Bool) :
       isplitr
       · ipureintro; exact hi
       iapply dbLeftK_left $$ H
-  ipureintro; exact hnd
+  isplitr
+  · ipureintro; exact hnd
+  ipureintro; exact snapLeft_len_of_settled js hs hn hset
 
 /-- `memberLeft`, the snapshot directory's claim settled; (hNS H7, N4 (d)) its `db` as `dbLeftK` (`snapLeft0`).
 (hNS H7, N3 rev. 5, 2026-12-08) The claim is a new generation's, nothing logged (`namesOf` at an empty log), so the
@@ -153,7 +184,7 @@ theorem memberLeft0_left (hm : Fs.NamesH) (blank : Bool) :
     iright; iexists js, hs; iframe Hn
     isplitr [Hl]
     · ipureintro; exact h1.1
-    iapply snapLeft0_left $$ Hl
+    iapply (snapLeft0_left js hs blank h1.2.1) $$ Hl
 
 theorem dataLeft0_left (h : Fs.NamesH) (blank : Bool) :
     dataLeft0 (GF := GF) h blank ⊢ dataLeft h blank := by
@@ -191,7 +222,7 @@ def snapLeftK (js : Fs.Ino) (hs : Fs.NamesH) : IProp GF :=
 theorem snapLeft_K (js : Fs.Ino) (hs : Fs.NamesH) (blank : Bool) :
     snapLeft (GF := GF) js hs blank ⊢ snapLeftK js hs := by
   unfold snapLeft snapLeftK
-  iintro ⟨%hn, Ht, Hdb, %hnd⟩
+  iintro ⟨%hn, Ht, Hdb, %hnd, -⟩
   iframe Ht
   isplitr
   · ipureintro; exact hn
