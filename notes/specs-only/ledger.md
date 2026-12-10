@@ -31520,5 +31520,11 @@ pass at fork `ffcd2bf`).
     one-shot at the same handle) to `walRestartPostH2 … o'` at a phase `o'` with `o`'s abstract state, incarnation
     and ids and `walRestartHist o'.Hs = Hh` (for `Hs' := catchUpRes …`, `o' := ⟨o.drop.w, o.iw, Hs', _, o.ic⟩`,
     by `catchUpRes_restartHist`).
+  - `bootRestartG.lensA` (R/BootRestartG.lean, which now imports `CatchUpRead`): d1's lens at an ahead backend,
+    `extends bootRestartG.lens` with `PostWA`, `hsame` and `hkit`; d1's `hA`/`hB` are `hkit`'s two continuations
+    (case (A) from branch 3A's post, case (B) from the reopen's `KB`, both to `PostWA` at `catchUpRes`), because the
+    kit's names `γs` and posts `Qsv Qsn Qcl KB` are chosen inside `hkit`; `hkit` takes `£ 2` (one per record's hook)
+    and the first open's leftovers (logger, old snapshot, entries, area frame). No `hclose`: Go returns the error
+    without closing the WAL (bootstrap.go, `bootstrapWALFromSnapshot` after `catchUpWithBackend`).
 - **Evidence:** `/shared/tmp/ps2/s0/4b-steps56.md` §3; open points R6-1/R6-2/R6-3 in `/shared/tmp/ps2/s0/4b-round6.md`.
 - **Decision:** steps 5-6 design approved, coordinator-E #84 7599535008 (item 2); internal additions, ledgered as made.
