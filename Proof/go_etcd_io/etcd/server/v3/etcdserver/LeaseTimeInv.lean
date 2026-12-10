@@ -189,6 +189,21 @@ theorem claimsOf_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) :
 
 theorem claimsOf_nil (γk : KVNames) : claimsOf γk [] = [] := rfl
 
+theorem claimsOfFrom_append (γk : KVNames) (Q A B : List EntryModel) :
+    claimsOfFrom γk Q (A ++ B) = claimsOfFrom γk Q A ++ claimsOfFrom γk (Q ++ A) B := by
+  induction A generalizing Q with
+  | nil => simp [claimsOfFrom]
+  | cons a A ih =>
+    simp only [List.cons_append, claimsOfFrom, ih, List.append_assoc, List.singleton_append, List.nil_append]
+
+/-- (S6) A prefix's claims are a prefix of the log's (what the spend reads off a lower bound of the log). -/
+theorem claimsOf_prefix (γk : KVNames) {P L : List EntryModel} (h : P <+: L) :
+    claimsOf γk P <+: claimsOf γk L := by
+  obtain ⟨R, rfl⟩ := h
+  unfold claimsOf
+  rw [claimsOfFrom_append]
+  exact List.prefix_append _ _
+
 /-- The claims depend on the names only through the start's consistent index. -/
 theorem claimsOf_congr {γk γk' : KVNames} (h : γk.c0 = γk'.c0) : claimsOf γk = claimsOf γk' := by
   have hk : ∀ P, kvClaim γk P = kvClaim γk' P := fun P => by unfold kvClaim; rw [h]
@@ -344,6 +359,67 @@ theorem eoInvK_register (γk : KVNames) (L : List EntryModel) (mid : w64) (hlm :
     iframe HO HS Hl
     ipureintro; exact Hdom
   iframe Ha Hr
+
+/-- (S6) **The spend** (`notes/lease-promise-ghost-s6.md` §1.3): in a revocable deployment, a claim `c` of member `mid`
+in the log's claims, and `mid`'s spender row below `c`: the claim's slot is unspent (a spent one's record would put the
+row's floor at least at `c`), its promote token becomes `γl`'s (persistent), the row's floor rises to `c`, and the slot
+records the spend. -/
+theorem eoInvK_spend (γk : KVNames) (L : List EntryModel) (c : Nat) (mid j : w64) (γa γl : GName) (f : Nat)
+    (hlm : γk.lm = .revocable) (hx : (c, mid, j) ∈ claimsOf γk L) (hf : f < c) :
+    eoInvK (GF := GF) γk L ∗ spRow γk mid γa f ⊢
+      |==> (eoInvK γk L ∗ spRow γk mid γa c ∗ c ↪[γk.lt.eo]□ (some γl : Option GName)) := by
+  unfold eoInvK spRow
+  rw [if_pos hlm]
+  iintro ⟨⟨%O, %S, HO, HS, %Hdom, Hl⟩, #Hsp, Ha⟩
+  icases BigSepL.bigSepL_mem_acc hx $$ Hl with ⟨Hx, Hl⟩
+  iunfold eoSlot at Hx
+  icases Hx with (Ht | ⟨%γl', #He, #Hs⟩)
+  · iunfold promoTok at Ht
+    imod (ghost_map_update (GF := GF) (some γl : Option GName)) $$ HO Ht with ⟨HO, Ht⟩
+    imod (ghostMapElem_persist (GF := GF) _ γk.lt.eo _ (some γl : Option GName)) $$ Ht with #Ht
+    imod (mono_nat_own_update (GF := GF) c (Nat.le_of_lt hf)) $$ Ha with ⟨Ha, #Hlb⟩
+    imodintro
+    isplitl [HO HS Hl]
+    · iexists (O.insert c (some γl)), S
+      iframe HO HS
+      isplitr
+      · ipureintro
+        intro c'
+        rw [← Hdom c']
+        show (O.insert c (some γl)) !! c' ≠ none ↔ _
+        rw [GMap.lookup_insert_eq_iff]
+        by_cases hc : c = c'
+        · subst hc
+          rw [if_pos rfl]
+          constructor
+          · intro _
+            show O !! c ≠ none
+            exact (Hdom c).2 (List.mem_map.2 ⟨(c, mid, j), hx, rfl⟩)
+          · intro _; exact Option.some_ne_none _
+        · simp only [hc, if_false]
+      · iapply Hl
+        iunfold eoSlot
+        iright
+        iexists γl
+        isplitl []
+        · iexact Ht
+        · iunfold eoSpent
+          iexists γa
+          isplitl []
+          · iexact Hsp
+          · iexact Hlb
+    · isplitl [Ha]
+      · isplitl []
+        · iexact Hsp
+        · iexact Ha
+      · iexact Ht
+  · iunfold eoSpent at Hs
+    icases Hs with ⟨%γa', #Hsp', #Hlb'⟩
+    ihave %Heq := ghostMapElem_agree (GF := GF) _ γk.lt.sp _ _ _ _ $$ Hsp Hsp'
+    obtain rfl := Option.some.inj Heq
+    ihave %Hv := monoNatLbOwn_valid (GF := GF) γa 1 f c $$ Ha Hlb'
+    exfalso
+    exact absurd Hv.2 (by omega)
 
 /-- An entry makes at most one claim. -/
 theorem claimEntry_cases (γk : KVNames) (L : List EntryModel) (m : EntryModel) :

@@ -1319,6 +1319,61 @@ theorem kvInv_spRegisterW (γ : ServerRaftNames) (γk : KVNames) (mid : w64) (E 
     iintro %h
     exact absurd h hlm
 
+/-- (S6, `notes/lease-promise-ghost-s6.md` §1.3) **The spend at the KV invariant** (`↑kvN ⊆ E`; `eoInvK_spend` inside
+`kvMainN`): in a revocable deployment, with a committed prefix `Pc` (a lower bound of the raft log) among whose claims is
+the claim `c` of member `mid`, and `mid`'s spender row below `c`, the claim's promote token becomes `γl`'s (persistent)
+and the row's floor rises to `c`. What `leasePromote`'s promotion spends. -/
+theorem kvInv_spend (γ : ServerRaftNames) (γk : KVNames) (Pc : List EntryModel) (c : Nat) (mid j : w64)
+    (γa γl : GName) (f : Nat) (E : CoPset) (hE : ↑kvN ⊆ E) (hlm : γk.lm = .revocable)
+    (hx : (c, mid, j) ∈ claimsOf γk Pc) (hf : f < c) :
+    ⊢ kvInv (GF := GF) γ γk -∗ monoListLbOwn γk.rlog Pc -∗ spRow γk mid γa f ={E}=∗
+      spRow γk mid γa c ∗ c ↪[γk.lt.eo]□ (some γl : Option GName) := by
+  iintro #Hinv #Hlb Hrow
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub_of hE
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
+  have hr : γk.rlog = γ.raft.log := Hok.2.2.2.2.2.2.1
+  have e : monoListLbOwn (GF := GF) γk.rlog Pc ⊢ monoListLbOwn γ.raft.log Pc := by rw [hr]
+  ihave #Hlb' := e $$ Hlb
+  iunfold srvRLog at HL
+  ihave %Hp := mono_list_auth_lb_valid γ.raft.log _ L Pc $$ HL Hlb'
+  imod (eoInvK_spend (GF := GF) γk L c mid j γa γl f hlm ((claimsOf_prefix γk Hp.2).subset hx) hf)
+    $$ [Heo Hrow] with ⟨Heo, Hrow, #He⟩
+  · iframe Heo Hrow
+  imod Hclose $$ [HL Hσ Hh HG Heo] with -
+  · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
+  imodintro
+  iframe Hrow He
+
+/-- (S6, the pins' `Wp`) **A committed prefix's grant ids are distinct**, at the KV invariant (`↑kvN ⊆ E`;
+`kvGrantDepM_nodup` inside `kvMainN`, `kv_grantIds_nodup`'s at `kvInv` and a lower bound of the raft log). -/
+theorem kvInv_grantIds_nodup (γ : ServerRaftNames) (γk : KVNames) (P : List EntryModel) (E : CoPset)
+    (hE : ↑kvN ⊆ E) :
+    ⊢ kvInv (GF := GF) γ γk -∗ monoListLbOwn γk.rlog P ={E}=∗ ⌜(logRevGrantIds γk.lm P).Nodup⌝ := by
+  iintro #Hinv #Hlb
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub_of hE
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
+  have hr : γk.rlog = γ.raft.log := Hok.2.2.2.2.2.2.1
+  have e : monoListLbOwn (GF := GF) γk.rlog P ⊢ monoListLbOwn γ.raft.log P := by rw [hr]
+  ihave #Hlb' := e $$ Hlb
+  iunfold srvRLog at HL
+  ihave %Hp := mono_list_auth_lb_valid γ.raft.log _ L P $$ HL Hlb'
+  ihave ⟨%Hnd, HG⟩ := kvGrantDepM_nodup γk L $$ HG
+  imod Hclose $$ [HL Hσ Hh HG Heo] with -
+  · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
+  imodintro
+  ipureintro
+  obtain ⟨R, hR⟩ := Hp.2
+  subst hR
+  unfold logRevGrantIds at Hnd ⊢
+  rw [List.filterMap_append] at Hnd
+  exact Hnd.sublist (List.sublist_append_left _ _)
+
 /-- The requested entries of the requested entries are themselves. -/
 theorem opsOf_opsOf (a : List LogEntry) : opsOf (opsOf a) = opsOf a := by
   unfold opsOf; rw [List.filter_filter]; congr 1; funext e; simp [Bool.and_self]
