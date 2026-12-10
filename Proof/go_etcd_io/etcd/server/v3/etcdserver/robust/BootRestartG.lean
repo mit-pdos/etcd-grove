@@ -234,57 +234,73 @@ structure bootRestartG.lens {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namesp
       (Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
         WalFs.walAreaRes a.jr))
 
-/-- (4(b) steps 5-6, A2, ledger 2026-12-10 "4(b) run 6"; design d1) **The lens at a backend ahead of the WAL's commit**:
-`bootRestartG.lens` with the handle step's result at the caught-up point `PostWA w σ' Hs'` (`hsame`: at `(σ, Hs)`, the
-not-ahead and error paths) and the write kit `hkit`: from the handle step's result `PostW w`, the caller's `Kr`, the
-fact `CIf (ci, ciTerm)` of the index read (run 7: what ties the read to the backend's opened pair, so the kit's hook
-fires at the contract's `i`), the backend's raft-term read `ViewR (some (ci, rt))`, two later credits (one per record's hook, case (B) has two records)
-and what the first open left (the logger, the old snapshot, the entries, the area's frame), `catchUpWithBackend`'s kit
-(`catchUpKit`, its names `γs`, updates' posts `Qsv Qsn Qcl` and reopen post `KB` chosen here), with the two
-continuations back to `PostWA` at `catchUpRes`: case (A) from `Save(st, nil)`'s post (spec branch 3A), case (B) from
-the reopen's `KB` (branch 3B; the reopen's facts as `openWALFromSnapshot`'s post states them). (`hA`/`hB` of d1 are these
-continuations: the kit's names are chosen inside `hkit`, so they cannot be separate fields.) -/
+/-- (4(b) steps 5-6, A2, design d1; reshaped by P8 + P8.1 + R9-2, coordinator-E #84 7600881143, 7601345988; ledger
+2026-12-10 "4(b) run 9") **The lens at a backend ahead of the WAL's commit**: `bootRestartG.lens` with the handle
+step's result read before `catchUpWithBackend` at the share's names `γs` (`PostWg`, `hγ`), its result at the caught-up
+point `PostWA w σ' Hs'` (`hsame`: at `(σ, Hs)`, the not-ahead and error paths, with the caller's `Kr` back), and the
+write kit: the kit's posts `Qsv Qsn Qcl KB` are fields, indexed by the handle `w`, the names `γs`, the backend `be` and
+the area frame's fraction `qp` (fixed before the call, as `catchUpWithBackend.spec` fixes them); `hkit` gives the kit
+from `PostWg w γs`, `Kr`, the backend's resources `KrB be`, the read's fact `CIf (ci, ciTerm)`, the raft-term read
+`ViewR (some (ci, rt))`, two later credits (one per record's hook) and what the first open left (the logger, the old
+snapshot, the entries, the area's frame); `hA` (spec branch 3A, `Save(st, nil)`'s post) and `hB` (branch 3B, the
+reopen's `KB`) map the kit's results back to `PostWA` at `catchUpRes`, with `KrB be` and the frame at the same `qp`. -/
 structure bootRestartG.lensA {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt RowsT RowsP : Ph → IProp GF)
     (Sl : IProp GF) (a : WalA GF) (id cid : w64) (iw : Nat) (σ : StorContents) (Hs : WalHist) (o0 o1 : Ph)
-    (PostW : Loc → IProp GF) (Kr : IProp GF) (ViewR : Option (w64 × w64) → IProp GF) (CIf : MetaCI → IProp GF) : Type
+    (PostW : Loc → IProp GF) (Kr : IProp GF) (KrB : GoInterface → IProp GF) (ViewR : Option (w64 × w64) → IProp GF)
+    (CIf : MetaCI → IProp GF) : Type
     extends bootRestartG.lens (GF := GF) (hG := hG) Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 PostW where
   PostWA : Loc → StorContents → WalHist → IProp GF
-  hsame : ∀ w, PostW w ⊢ PostWA w σ Hs
-  hkit : ∀ (inj : go.BasicIntoValInj) (w : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+  -- P8 (R8-1): the share's names, read off the handle step's result before the call
+  PostWg : Loc → WalFs.WalShN → IProp GF
+  hγ : ∀ w, PostW w ⊢ ∃ γs, PostWg w γs
+  -- R9-2: the not-ahead and error paths, with the caller's `Kr` back
+  hsame : ∀ w γs, PostWg w γs ∗ Kr ⊢ PostWA w σ Hs
+  -- P8 (R8-2) + P8.1: the kit's posts, fixed before the call
+  Qsv : Loc → WalFs.WalShN → GoInterface → Qp → HardStateM → WalDur → IProp GF
+  Qsn : Loc → WalFs.WalShN → GoInterface → Qp → SnapshotMetadataM → WalDur → IProp GF
+  Qcl : Loc → WalFs.WalShN → GoInterface → Qp → WalDur → IProp GF
+  KB : Loc → WalFs.WalShN → GoInterface → Qp → Loc → Loc → GoSlice → Loc → Loc → IProp GF
+  hkit : ∀ (inj : go.BasicIntoValInj) (w : Loc) (γs : WalFs.WalShN) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (bw : bootstrappedWAL) (be : GoInterface) (sdq : DFrac) (so : Option SnapC) (esL : List Loc) (ents : List EntryM)
     (ci ciTerm rt : w64) (qp : Qp),
     bw.w' = w → uint.nat σ.hs.Commit' < uint.nat ci → ciTerm ≠ W64 0 →
     snapPairOf (so.map SnapC.model) = basePair σ → ents.map walEntUnwrap = σ.ents →
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; letI := inj
-    PostW w ∗ Kr ∗ □ CIf (ci, ciTerm) ∗ ViewR (some (ci, rt)) ∗ £ 2 ∗ zapLoggerOk cfg.Logger' ∗ snapOptCC bw.snapshot' sdq so ∗
-      bw.ents' ↦*□ esL ∗ WalFs.walEntsIn walSrvP esL ents ∗
+    PostWg w γs ∗ Kr ∗ KrB be ∗ □ CIf (ci, ciTerm) ∗ ViewR (some (ci, rt)) ∗ £ 2 ∗ zapLoggerOk cfg.Logger' ∗
+      snapOptCC bw.snapshot' sdq so ∗ bw.ents' ↦*□ esL ∗ WalFs.walEntsIn walSrvP esL ents ∗
       Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
       WalFs.walAreaRes a.jr ⊢
-    |={⊤}=> ∃ (γs : WalFs.WalShN) (Qsv : HardStateM → WalDur → IProp GF)
-        (Qsn : SnapshotMetadataM → WalDur → IProp GF) (Qcl : WalDur → IProp GF)
-        (KB : Loc → Loc → GoSlice → Loc → Loc → IProp GF),
-      catchUpKit cfg bw σ.hs be a inj γs sdq so esL ents ci ciTerm rt Qsv Qsn Qcl KB ∗
-      -- case (A): `Save(st, nil)` on the open handle
-      (∀ d : WalDur, ⌜catchUpInLog so ents ci ciTerm⌝ -∗ Qsv (catchUpHS σ.hs ci ciTerm rt) d -∗
-        catchUpShare bw.w' a inj γs -∗ WalFs.walLenLb bw.w' a.dir γs.inc (d.H.length + 1) -∗
-        WalFs.walSyncedLb a.dir γs.inc (d.H.length + 1) ={⊤}=∗
-        ∃ (σ' : StorContents) (Hs' : WalHist),
-          ⌜(∃ (cs : ConfStateM) (al : Bool), (σ', Hs') = catchUpRes σ Hs ci ciTerm rt cs al) ∧
-            ∃ d' : WalDur, walFilesFactsC id cid σ' Hs' d' ∧ d'.cut = 0 ∧ d'.pur = 0⌝ ∗
-          PostWA bw.w' σ' Hs' ∗
-          (Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
-            WalFs.walAreaRes a.jr)) ∗
-      -- case (B): the reopen's result
-      (∀ (w' hp : Loc) (esl : GoSlice) (sp' mp : Loc), KB w' hp esl sp' mp ={⊤}=∗
-        ∃ (σ' : StorContents) (Hs' : WalHist),
-          ⌜(∃ (cs : ConfStateM) (al : Bool), (σ', Hs') = catchUpRes σ Hs ci ciTerm rt cs al) ∧
-            ∃ d' : WalDur, walFilesFactsC id cid σ' Hs' d' ∧ d'.cut = 0 ∧ d'.pur = 0⌝ ∗
-          PostWA w' σ' Hs' ∗ (∃ sc : SnapC, snapOptCC sp' (DFrac.own 1) (some sc)) ∗
-          (Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
-            WalFs.walAreaRes a.jr) ∗
-          mp ↦ snapshotMetadata.mk id cid ∗
-          ∃ (σr : StorContents) (esL' : List Loc), walSrvP.hsIn hp σr.hs ∗ esl ↦*□ esL' ∗
-            WalFs.walEntsIn walSrvP esL' σr.ents ∗ ⌜σr.hs = σ'.hs ∧ σr.ents.map walEntUnwrap = σ'.ents⌝))
+    |={⊤}=> catchUpKit cfg bw σ.hs be a inj γs sdq so esL ents ci ciTerm rt (Qsv w γs be qp) (Qsn w γs be qp)
+      (Qcl w γs be qp) (KB w γs be qp))
+  -- case (A): `Save(st, nil)` on the open handle (spec branch 3A)
+  hA : ∀ (inj : go.BasicIntoValInj) (w : Loc) (γs : WalFs.WalShN) (bw : bootstrappedWAL) (be : GoInterface)
+    (so : Option SnapC) (ents : List EntryM) (ci ciTerm rt : w64) (qp : Qp) (d : WalDur),
+    bw.w' = w → uint.nat σ.hs.Commit' < uint.nat ci → ciTerm ≠ W64 0 →
+    snapPairOf (so.map SnapC.model) = basePair σ → ents.map walEntUnwrap = σ.ents → catchUpInLog so ents ci ciTerm →
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; letI := inj
+    Qsv w γs be qp (catchUpHS σ.hs ci ciTerm rt) d ∗ catchUpShare bw.w' a inj γs ∗
+      WalFs.walLenLb bw.w' a.dir γs.inc (d.H.length + 1) ∗ WalFs.walSyncedLb a.dir γs.inc (d.H.length + 1) ⊢
+    |={⊤}=> ∃ (σ' : StorContents) (Hs' : WalHist),
+      ⌜(∃ (cs : ConfStateM) (al : Bool), (σ', Hs') = catchUpRes σ Hs ci ciTerm rt cs al) ∧
+        ∃ d' : WalDur, walFilesFactsC id cid σ' Hs' d' ∧ d'.cut = 0 ∧ d'.pur = 0⌝ ∗
+      PostWA w σ' Hs' ∗ KrB be ∗
+      (Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
+        WalFs.walAreaRes a.jr))
+  -- case (B): the reopen's result (spec branch 3B); `KB` is fixed before the read, so the read's values come back
+  -- here, with their fact `CIf`
+  hB : ∀ (w : Loc) (γs : WalFs.WalShN) (be : GoInterface) (qp : Qp) (w' hp : Loc) (esl : GoSlice) (sp' mp : Loc),
+    KB w γs be qp w' hp esl sp' mp ⊢
+    |={⊤}=> ∃ (ci ciTerm rt : w64) (σ' : StorContents) (Hs' : WalHist),
+      ⌜uint.nat σ.hs.Commit' < uint.nat ci ∧ ciTerm ≠ W64 0 ∧
+        (∃ (cs : ConfStateM) (al : Bool), (σ', Hs') = catchUpRes σ Hs ci ciTerm rt cs al) ∧
+        ∃ d' : WalDur, walFilesFactsC id cid σ' Hs' d' ∧ d'.cut = 0 ∧ d'.pur = 0⌝ ∗
+      □ CIf (ci, ciTerm) ∗ PostWA w' σ' Hs' ∗ KrB be ∗ (∃ sc : SnapC, snapOptCC sp' (DFrac.own 1) (some sc)) ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
+        WalFs.walAreaRes a.jr)) ∗
+      mp ↦ snapshotMetadata.mk id cid ∗
+      ∃ (σr : StorContents) (esL' : List Loc), walSrvP.hsIn hp σr.hs ∗ esl ↦*□ esL' ∗
+        WalFs.walEntsIn walSrvP esL' σr.ents ∗ ⌜σr.hs = σ'.hs ∧ σr.ents.map walEntUnwrap = σ'.ents⌝
 
 /-- **The torn tail on the lent files** (open; the torn arm of `specRestartAtM` at `FwT`): after `bootstrapBackend`
 returned a backend whose snapshot is above the files' base pair (the files torn), `bootstrapWALFromSnapshot` does not

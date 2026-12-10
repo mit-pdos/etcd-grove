@@ -31539,6 +31539,14 @@ pass at fork `ffcd2bf`).
     (`wp_restartKeptG`'s proof with that call a hypothesis `hWFS`, `Hpure` without `i ≤ σ.commit`, `PostH` and the
     post at `σ'`/`Hs'` with `⌜Rel σ' Hs'⌝`); `bootRestartG.walMid_le` (the not-ahead instance, `walFromSnap_wp`,
     `Rel := σ' = σ ∧ Hs' = Hs`). `wp_restartKeptG`'s statement unchanged, re-proved as core + `walMid_le`.
+  - (run 9, P8 + P8.1 + R9-2, coordinator-E #84 7600881143 (P8), 7601345988 (P8.1, R9-2), 7600768528 (`CIf`))
+    `bootRestartG.lensA` reshaped so it composes with `catchUpWithBackend.spec` (A1) and the store instance (A3): the
+    share's names are read off the handle step's result before the call (`PostWg`, `hγ : PostW w ⊢ ∃ γs, PostWg w γs`);
+    the kit's posts `Qsv Qsn Qcl KB` are lens fields indexed by `(w, γs, be, qp)` (P8.1: `qp`, the area frame's
+    fraction, which case (A) returns through `Qsv`); `hA`/`hB` are fields returning `PostWA` at `catchUpRes`, `KrB be`
+    and the frame at the same `qp`; a parameter `KrB : GoInterface → IProp GF` (the backend's resources at the one
+    `be` A1 calls with) that `hkit` takes; `hsame : PostWg w γs ∗ Kr ⊢ PostWA w σ Hs` (R9-2). Evidence:
+    `/shared/tmp/ps2/s0/4b-round8.md`, `4b-round9.md`.
 - **Evidence:** `/shared/tmp/ps2/s0/4b-steps56.md` §3; open points R6-1/R6-2/R6-3 in `/shared/tmp/ps2/s0/4b-round6.md`.
 - **Decision:** steps 5-6 design approved, coordinator-E #84 7599535008 (item 2); internal additions, ledgered as made.
 
