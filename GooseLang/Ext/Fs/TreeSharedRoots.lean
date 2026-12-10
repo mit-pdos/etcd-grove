@@ -55,6 +55,17 @@ theorem treeCtx_roots (R : Roots) (st : OsState) (hE : ↑osShN ⊆ E) :
   iframe
   ipureintro; exact hns
 
+/-- (#92 A4, 2026-12-10) **The generation's roots are the state's**: `osRoots R` with any shared invariant (whose
+roots are the generation's, `osSharedInv_roots`, and the state's, `treeCtx_roots`). -/
+theorem osRoots_treeCtx (R R' : Roots) (st : OsState) (hE : ↑osShN ⊆ E) :
+    ⊢ osRoots (L := L) R -∗ osSharedInv (L := L) R' -∗ treeCtx (gooseOsGS (L := L)) st ={E}=∗
+      ⌜R = st.fs.roots⌝ ∗ treeCtx (gooseOsGS (L := L)) st := by
+  iintro Hr #Hsi Ht
+  imod osSharedInv_roots (L := L) R' E hE $$ Hsi with Hr'
+  icases osRoots_agree (L := L) R R' $$ Hr Hr' with %h
+  subst h
+  iapply treeCtx_roots R st hE $$ Hsi Ht
+
 /-- **Two shared invariants agree on the roots**, at the step of any expression that is not a
 value (see the file header). -/
 theorem wp_osSharedAgree (R R' : Roots) (e : Expr) (he : toVal e = none) (hE : ↑osShN ⊆ E)

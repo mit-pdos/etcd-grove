@@ -164,16 +164,50 @@ def osPathS (R : Roots) (p : GoString) (dq : DFrac) (j : Ino) : IProp GF :=
     ⌜RootsOk R ∧ (r, j0) ∈ R ∧ (∀ c ∈ cs, NameOk c) ∧ p = joinPath r cs⌝ ∗ osSpine j0 cs dq j)
 
 /-- **The shared mode's invariant**, on the roots `R`: the shared history `Vs`, whole; the claims'
-authority, coherent with it; the log's length and entries. -/
+authority, coherent with it (and `R` the generation's roots, `OsGS.roots`: what `osSharedInv_roots` gives); the
+log's length and entries. -/
 def osSharedInv (R : Roots) : IProp GF :=
   inv osShN iprop(∃ (Vs : Hist) (Γn : GMap (Ino × NameSet) NamesH),
     gElem (gooseOsGS (L := L)) (gooseOsGS (L := L)).γs () (DFrac.own 1) (R, Vs) ∗
-    gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn ∗ ⌜RootsOk R ∧ NamesCoh Vs Γn⌝ ∗
+    gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn ∗
+    ⌜(RootsOk R ∧ (gooseOsGS (L := L)).roots = R) ∧ NamesCoh Vs Γn⌝ ∗
     (letI := (gooseOsGS (L := L)).osAllG; monoNatAuthOwn (gooseOsGS (L := L)).γlen 1 Vs.2.length) ∗
     gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γlog (logMap Vs.2))
 
 instance osSharedInv_persistent (R : Roots) : Persistent (osSharedInv (L := L) R) := by
   unfold osSharedInv; infer_instance
+
+/-- (#92 A4, 2026-12-10) **The generation's roots are `R`** (`OsGS.roots`, the roots it started with, which no step
+changes): timeless and persistent, so that a timeless invariant body can keep it where it cannot keep `osSharedInv`.
+Two agree (`osRoots_agree`); a shared invariant's roots are the generation's (`osSharedInv_roots`); with the state
+interpretation, they are the state's (`osRoots_treeCtx`, `TreeSharedRoots.lean`). Across a crash, the new generation's
+shared invariant is on the old one's roots (`crashRest_treeS`), so the new generation's `osRoots` names the same
+roots. Ghost only: the semantics (`Impl.lean`) does not see it. -/
+def osRoots (R : Roots) : IProp GF := iprop(⌜(gooseOsGS (L := L)).roots = R⌝)
+
+instance osRoots_persistent (R : Roots) : Persistent (osRoots (L := L) R) := by
+  unfold osRoots; infer_instance
+instance osRoots_timeless (R : Roots) : Timeless (osRoots (L := L) R) := by
+  unfold osRoots; infer_instance
+
+/-- **Two `osRoots` of one generation agree.** -/
+theorem osRoots_agree (R R' : Roots) : osRoots (L := L) R -∗ osRoots (L := L) R' -∗ ⌜R = R'⌝ := by
+  unfold osRoots
+  iintro %h %h'
+  ipureintro; rw [← h, ← h']
+
+/-- **A shared invariant's roots are the generation's** (opening it, with `↑osShN ⊆ E`). -/
+theorem osSharedInv_roots (R : Roots) (E : CoPset) (hE : ↑osShN ⊆ E) :
+    osSharedInv (L := L) R ⊢ |={E}=> osRoots (L := L) R := by
+  unfold osSharedInv osRoots
+  iintro #Hsi
+  imod inv_acc hE $$ Hsi with ⟨Hi, Hclose⟩
+  icases Hi with >Hi
+  icases Hi with ⟨%Vs, %Γn, Hs, HAn, %hcoh, Halen, HAlog⟩
+  imod Hclose $$ [Hs HAn Halen HAlog] with -
+  · inext; iexists Vs, Γn; iframe; ipureintro; exact hcoh
+  imodintro
+  ipureintro; exact hcoh.1.2
 instance osAboveInv_persistent : Persistent (osAboveInv (L := L)) := by
   unfold osAboveInv; infer_instance
 instance osLogLb_persistent (n : Nat) : Persistent (osLogLb (L := L) n) := by
@@ -310,7 +344,8 @@ theorem osSwitchKit_open (R : Roots) (V : Hist) (E : CoPset) :
   · inext; iexists 1; unfold osCallPerm; iexact Hp0
   imod inv_alloc osShN E iprop(∃ (Vs : Hist) (Γn : GMap (Ino × NameSet) NamesH),
     gElem (gooseOsGS (L := L)) (gooseOsGS (L := L)).γs () (DFrac.own 1) (R, Vs) ∗
-    gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn ∗ ⌜RootsOk R ∧ NamesCoh Vs Γn⌝ ∗
+    gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn ∗
+    ⌜(RootsOk R ∧ (gooseOsGS (L := L)).roots = R) ∧ NamesCoh Vs Γn⌝ ∗
     (letI := (gooseOsGS (L := L)).osAllG; monoNatAuthOwn (gooseOsGS (L := L)).γlen 1 Vs.2.length) ∗
     gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γlog (logMap Vs.2)) $$ [Hs Han Halen Halog]
     with #Hsi
