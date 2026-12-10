@@ -94,6 +94,7 @@ theorem os.Rename.wp_proof [os.Assumptions] :
     imod (Fs.osPathS_persist R d dq' J) $$ Hp' with #Hpd'
     ihave %hjJ := Fs.osPathS_agree R d DFrac.discard DFrac.discard j J $$ Hpd Hpd'
     subst J
+    -- framing the persistent `Hpd` frames both paths of the call (one directory now); `Hpd'` is the same
     -- code's fractions split in halves: one half lent to the caller's update, which adds its shares
     have hh1 : c1.half + c1.half = c1 := Qp.half_add_half c1
     have hh2 : c2.half + c2.half = c2 := Qp.half_add_half c2
@@ -116,7 +117,7 @@ theorem os.Rename.wp_proof [os.Assumptions] :
     wp_apply (hcore d bs d bt j j i (.only [bs]) (.only [bt]) R DFrac.discard DFrac.discard h hh c1.half (backend.fracPlus c1.half s1)
       c2.half (backend.fracPlus c2.half s2) qc _ hbs hbt (by simp [Fs.NameSet.Mem]) (by simp [Fs.NameSet.Mem]) hkey hi
       (fun J hJ => by rw [hi'] at hJ; cases hJ) (backend.fracRest_half c1 s1 hc1) (backend.fracRest_half c2 s2 hc2) hsr)
-      $$ [$Hinv $Hsh $Hpd $Hpd' $Hcp $Hn1 $Hn2 $Hau] as %err ⟨Hp, Hp', Hcp, %o, %ho, HQ, Hout⟩
+      $$ [$Hinv $Hsh $Hpd $Hcp $Hn1 $Hn2 $Hau] as %err ⟨Hp, Hp', Hcp, %o, %ho, HQ, Hout⟩
     have herr : err = interface.nil :=
       Classical.byContradiction fun hc => ho.2 hc ⟨hne, hfs1, hft⟩
     subst herr
