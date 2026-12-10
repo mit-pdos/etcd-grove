@@ -228,7 +228,9 @@ theorem Member.wp_proof
     -- (2026-11-25; until then the members' premise `bootPremise`) the interim axiom on `bootstrap` at
     -- `etcd_safe`'s shape
     (wp_bootstrap_dist : ∀ [π : Net.NetProtoGS] [MemStorReg GF],
-      _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG)) :
+      _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG))
+    -- (#85 fsCtx, 2026-12-10) the program's file-extension instances with `FsNoErrAll` (`bootstrap.specDist`'s premise)
+    (hfs : bootFs.fsCtx.law (GF := GF)) :
     Member.spec (GF := GF) (hG := hG) := by
   intro π TB RB S5 peers clients ps ctxs boot i peersSl clientsSl Hfips Hblf Hbgo Hi64 HLv Hbuq Hrf Hdbo Hms
   have Htb : threadBound GF ≤ 2 ^ 28 := TB.threadBound_le
@@ -328,7 +330,7 @@ theorem Member.wp_proof
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨Nat.le_trans TB.threadBound_le (by decide)⟩
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Nat.le_trans RB.receiptBound_le (by decide)⟩
   obtain ⟨Hidr, HU⟩ := Hbgo ⟨nameOf i, pi, ci⟩ (memberIdOf pi) (zip_mem_of hmi hidi)
-  ihave #Hbp := etcd_dist.bootPremiseDist_of_specDist wp_bootstrap_dist (2 ^ 28) ps
+  ihave #Hbp := etcd_dist.bootPremiseDist_of_specDist wp_bootstrap_dist hfs (2 ^ 28) ps
       (LogEntry.toEntries boot 0) ctxs (etcd_putgetN.dirN (membersOf peers clients) (idsOf peers)) token
       (nameOf i) (urlsN (membersOf peers clients) ⟨nameOf i, pi, ci⟩) (memberIdOf pi) Hfips Hidr HU
       ⟨boot, Hblf.boot, rfl⟩ $$ Pesrv
