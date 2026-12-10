@@ -97,7 +97,8 @@ sets (`v3rpc.ServerMethodSets`, the `Watch` stream's), a member's serving resour
 the views at `ρ.kv.au = false`, the store built at auth on and kept disabled; no-mode N3 m5a, 2026-12-06,
 until then at `E.authOn = false`, past `serveViews_off`; its peer control `srvPeerCtl γn s mid`, which ties the member id `mid` the table is at to the
 server's field) and `Serve`'s built server at the address (`grpcUpMAt`), the server's configuration being built on
-the open listener, its names distinct, serving etcd's auth-off table. -/
+the open listener, its names distinct, serving etcd's auth-off table. The member's lessor is the view's only where the
+table reads it, outside lease mode `.none` (Condition L; `etcdLeaseSvc_none_indep`; hServe, 2026-12-10). -/
 abbrev Serve_dist.servesOff.law : Prop :=
   Serve_dist.kvNR.law (GF := GF) (hG := hG) →
   v3rpc.ServerMethodSets →
@@ -105,7 +106,7 @@ abbrev Serve_dist.servesOff.law : Prop :=
     (s : Loc) (a : GoString) (ρ : ReqNames) (E : apply.AEnv GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64) (Γ : DistView) (wl : Option KVWl) (γn : NetNames GF)
     (gs : Loc) (lis : GoInterface) (cid mid' : w64) (R : v3rpc.WSrv GF),
-  Γ.auth = false → leasePeersOk → ρ.kv.au = false → mvcc.api.mvccLeases E.γ = Γ.ls mid →
+  Γ.auth = false → leasePeersOk → ρ.kv.au = false → (Γ.kv.lm ≠ .none → mvcc.api.mvccLeases E.γ = Γ.ls mid) →
   kvCongr ρ.rd.kv Γ.kv → srvLevels (GF := GF) → grpcRepliesFit →
   (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗

@@ -20,12 +20,14 @@ The instance (`dataRestartModes` packages it):
 
 Gaps (named `….law`s or listed in SCAFFOLD.md "M4 Bt-DATA"): the store's rep holds the whole claim on `db`
 (`dataDbName`), where `Exist`, `bkRecParts`' `bPathQ` and `fileAtID` need code to hold a share (request D7); the client
-cannot observe the body's sub-state (request D8); `kbStepI`/`kbSyncI` over `dataKB` are not provable from the client's
-laws (the `γdb` half in `dataKB` steps only with the body's, `dataKBStep.law`).
+cannot observe the body's sub-state (request D8). (D10, H7-D10e 2026-12-09) `kbStepI`/`kbSyncI` over `dataKB` are the
+client's (`dataKBStep_holds`): the payload holds `γdb` whole.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRestart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.LendRoots
+public import Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendRestartAt
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistNamed
 
@@ -55,7 +57,7 @@ abbrev dataBkPath (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : GoStri
 /-! ## The modes -/
 
 /-- **The store's crash mode** (`specRestartAtM`'s `md0` and `bmJ`; `srvBootMd0`/`srvBootMd1`'s analogue): the
-store's payload `dataKB g cl` (the `γdb` half and the client's `KBc`), the client's certificate `IC` saved at `gic`, its
+store's payload `dataKB g cl` (`γdb` whole, the client's `KBc` and the tie to the open's constants, D10), the client's certificate `IC` saved at `gic`, its
 sync output `Out` at `gout`, the open's token `γo` (a token per open: the body's `ropen` holds it, `recHandle` at
 `(i0, D, γo)`, then `run true`'s `dataBkOpen` at `(γo, i0)`). -/
 def dataMd (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
@@ -79,7 +81,7 @@ def dataClientR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN
 
 /-- **The open's inputs beyond the client's side** for the mode `dataMd … γo`: the open's token, three later credits
 (two for `ropen`'s record crash law, one to register the record's pin in `dataHB`'s registry), the payload's step and
-sync laws (`dataKBStep.law`'s gap) and the saved certificate and output predicates. -/
+sync laws (the client's give them, `dataKBStep_holds`, D10) and the saved certificate and output predicates. -/
 def dataOpenIn (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF)
     (Out : backend.Data → IProp GF) (gic gout γo : GName) : IProp GF :=
   iprop(token γo ∗ £ 3 ∗ kbStepI (dataKB g cl) IC ∗ kbSyncI (dataKB g cl) Out ∗
@@ -130,10 +132,13 @@ instance dataRegAt_persistent (c : DataN) (j : w64) (Ds : backend.Data) : Persis
   unfold dataRegAt; infer_instance
 
 /-- **The rename's output** (`specRestartAtM`'s `QrJ j Ds is`; `srvRecLaw`'s `Wt ⟨w, .renamed j⟩ ∗ srvSnapShot`): the
-store, the abstract state at the rename in flight (`dataRenPend d Ds`: the body at `ren j`, the renamed file `is`). -/
+store, the abstract state at the rename in flight (`dataRenPend d' Ds`: the body at `ren j`, the renamed file `is`), where
+(D10 R1, H7-D10e 2026-12-09) `d'` is `d` with the backend's data `Dn` the payload's at the rename, the stale open's
+commits included (`dataRen_step`): `dataRecD` forgets it. -/
 def dataQrJ (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J : Fs.Ino) (j : w64)
     (Ds : backend.Data) (is : Fs.Ino) : IProp GF :=
-  iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half (dataRenPend d Ds) ∗
+  iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗
+    (∃ Dn : backend.Data, ghostVar g.γa (1 : Qp).half (dataRenPend { d with db := some Dn } Ds)) ∗
     dataRegAt c j Ds ∗ dataView g (.ren j, J, is))
 
 /-- **The second open's update output** (`QuJ j`): the witness at the recovered state, the record at the renamed inode
@@ -182,14 +187,19 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
   cases ph with
   | first =>
     simp only [dataBodyAt]
-    iintro ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %h, H1, H2, H3, H4, Hdb, H6, H7⟩
+    iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %h, H1, H2, H3, H4, Hdb, H6, H7⟩ | HL)
+    rotate_left
+    · icases dataFirstLeft_view c cl g d $$ HL with ⟨%v, %hv, Hv, Hk⟩
+      iexists v; iframe Hv
+      isplitr; · ipureintro; exact hv
+      iintro Hv; iright; iapply Hk; iexact Hv
     rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
     · isimp only [dataDbFirst] at Hdb
       icases Hdb with ⟨%hD, Hk, %J, %i0, Hv⟩
       iexists (DataPh.first, J, i0)
       iframe Hv
       isplitr; · ipureintro; rfl
-      iintro Hv
+      iintro Hv; ileft
       iexists blank, jd, cd, none, n, Dd, b
       isplitr; · ipureintro; exact h
       iframe H1 H2 H3 H4 H6 H7
@@ -202,7 +212,7 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
       iexists (DataPh.first, J, i0)
       iframe Hv
       isplitr; · ipureintro; rfl
-      iintro Hv
+      iintro Hv; ileft
       iexists blank, jd, cd, (some (jm, cm, none)), n, Dd, b
       isplitr; · ipureintro; exact h
       iframe H1 H2 H3 H4 H6 H7
@@ -215,7 +225,7 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
       iexists (DataPh.first, J, i0)
       iframe Hv
       isplitr; · ipureintro; rfl
-      iintro Hv
+      iintro Hv; ileft
       iexists blank, jd, cd, (some (jm, cm, some (js, hs))), n, Dd, b
       isplitr; · ipureintro; exact h
       iframe H1 H2 H3 H4 H6 H7
@@ -287,14 +297,14 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
     iframe Hdn Hv
   | ren j =>
     simp only [dataBodyAt]
-    iintro ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %h, H1, H2, H3, Hdn, H5, H6, H7, H8, H9⟩
+    iintro ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, %h, H1, H2, H3, Hdn, H5, H6, H7, H8, H9⟩
     iunfold dataRenNameV at Hdn
     icases Hdn with ⟨Hdn, Hv⟩
     iexists (DataPh.ren j, J, is)
     iframe Hv
     isplitr; · ipureintro; rfl
     iintro Hv
-    iexists jd, J, i0, is, Ka, Kb, Dn, Ds, x
+    iexists jd, J, i0, is, Ka, Kb, Dn, Ds, x, xr, er
     isplitr; · ipureintro; exact h
     iframe H1 H2 H3 H5 H6 H7 H8 H9
     iunfold dataRenNameV
@@ -370,16 +380,68 @@ theorem dataBody_ropen_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
 
 /-! ## The laws -/
 
-/-- **Gap (`dataKBStep.law`)**: the payload's step and sync laws over `dataKB`, from the client's over `cl.KBc`. Not
-provable today: `dataKB` holds half of `γdb` at the pair, the body the other half (`dataDbTie`), and `kbStepI` is a
-basic update, which cannot open the store to step the body's half. Stated for the lead to decide (request D9: drop the
-`γdb` tie from `dataKB`, or step it at the store's commit). -/
+/-- **`dataKBStep.law`**: the payload's step and sync laws over `dataKB`, from the client's over `cl.KBc`. (D10,
+H7-D10e 2026-12-09, ledger "D10") A theorem, `dataKBStep_holds`: `dataKB` holds `γdb` whole (the body none while an
+open is current), and its tie to the open's constants (`dataKBTie`) is re-proved at the new pair from the client's
+order `cl.KBord`. Was a gap (D9) while the body held half of `γdb`. -/
 abbrev dataKBStep.law (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF)
     (Out : backend.Data → IProp GF) : Prop :=
   kbStepI (GF := GF) cl.KBc IC ∗ kbSyncI cl.KBc Out ⊢ kbStepI (dataKB g cl) IC ∗ kbSyncI (dataKB g cl) Out
 
+open Classical in
+/-- (D10) **`dataKBStep.law` holds**: the client's step gives `cl.KBc` at the new pair, `γdb` follows it, and the tie's
+floor and liveness carry over to the new pair through `cl.KBord` (the new pair's left is one of the old pair). -/
+theorem dataKBStep_holds (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF)
+    (Out : backend.Data → IProp GF) : dataKBStep.law g cl IC Out := by
+  iintro ⟨#Hs, #Hy⟩
+  isplitl []
+  · iunfold kbStepI at Hs
+    iunfold kbStepI
+    iintro !> %Dl %Dn %S HK #Hic
+    iunfold dataKB at HK
+    icases HK with ⟨Hg, HK, HT⟩
+    iunfold dataKBTie at HT
+    icases HT with ⟨%w, Hw, %hw⟩
+    imod Hs $$ %Dl %Dn %S HK Hic with HK
+    icases dataCl_KBord cl _ _ $$ HK with ⟨%ho, HK⟩
+    imod ghostVar_update ((if S = Dn then Dl else Dn), S) g.γdb (Dl, Dn) $$ Hg with Hg
+    imodintro
+    iunfold dataKB
+    iframe Hg HK
+    iunfold dataKBTie
+    iexists w
+    isplitl [Hw]; · iexact Hw
+    ipureintro
+    obtain ⟨h1, h2, h3⟩ := hw
+    obtain ⟨o1, o2⟩ := ho
+    by_cases hS : S = Dn
+    · rw [if_pos hS] at o1 o2 ⊢
+      rw [hS]
+      exact ⟨h1, h2, h3⟩
+    · rw [if_neg hS] at o1 o2 ⊢
+      exact ⟨h2, Nat.le_trans h2 o1, fun h => ⟨(h3 h).2, o2 (h3 h).2⟩⟩
+  · iunfold kbSyncI at Hy
+    iunfold kbSyncI
+    iintro !> %Dl %Dn HK
+    iunfold dataKB at HK
+    icases HK with ⟨Hg, HK, HT⟩
+    iunfold dataKBTie at HT
+    icases HT with ⟨%w, Hw, %hw⟩
+    imod Hy $$ %Dl %Dn HK with ⟨HK, #Ho⟩
+    imod ghostVar_update (Dn, Dn) g.γdb (Dl, Dn) $$ Hg with Hg
+    imodintro
+    isplitl [Hg HK Hw]
+    · iunfold dataKB
+      iframe Hg HK
+      iunfold dataKBTie
+      iexists w
+      isplitl [Hw]; · iexact Hw
+      ipureintro
+      exact ⟨hw.2.1, hw.2.1, fun h => ⟨(hw.2.2 h).2, (hw.2.2 h).2⟩⟩
+    · iexact Ho
+
 /-- **The client's certificate law lifts to the store's payload** (`kbIcLaw` at `cl.KBc` gives it at `dataKB g cl`:
-the `γdb` half is framed). -/
+`γdb` and the tie `dataKBTie` are framed). -/
 theorem kbIcLaw_dataKB (γ : BNames) (P : BParams) (W Pk : IProp GF) (g : DataG) (cl : DataCl GF)
     (IC : backend.Data → backend.Data → IProp GF) :
     kbIcLaw (GF := GF) γ P W Pk cl.KBc IC ⊢ kbIcLaw γ P W Pk (dataKB g cl) IC := by
@@ -388,12 +450,12 @@ theorem kbIcLaw_dataKB (γ : BNames) (P : BParams) (W Pk : IProp GF) (g : DataG)
   iunfold kbIcLaw
   iintro !> %Dl %Dn %S %X HK Ho
   iunfold dataKB at HK
-  icases HK with ⟨Hg, HK⟩
+  icases HK with ⟨Hg, HK, HT⟩
   imod Hl $$ %Dl %Dn %S %X HK Ho with ⟨HK, Ho, #Hic⟩
   imodintro
   iframe Ho Hic
   iunfold dataKB
-  iframe Hg HK
+  iframe Hg HK HT
 
 /-- **The opens' certificate laws** (`specRestartAtM`'s `□ ∀ i, bootIcLaw … (md0.at i)`, and at `bmJ`): from the
 client's law at its payload `cl.KBc` (the `bootIcLaw` at the crash mode over `cl.KBc`, any inode and token). -/
@@ -554,8 +616,8 @@ theorem dataOpen0G (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (g : Da
   · iapply Hupd $$ %h %P %W %Pk %hi HPn Hn
   iintro %x %oc
   rcases oc with _ | ⟨y, s, i⟩
-  · simp only [osCrOutO, crOut, ocDur]
-    iintro %hcr HQ Hout -
+  · simp only [osCrOutO, crOut]
+    iintro %hcr HQ Hout
     have hx : x.2 = i0 := by
       simp only [crIno] at hcr
       rw [hi] at hcr
@@ -576,7 +638,7 @@ theorem dataOpen0G (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (g : Da
     iframe Hinv Hsh Hp2 Hc2 Hn
     ipureintro; exact ⟨hpath, hb, hi, hfit⟩
   · simp only [osCrOutO, crOut]
-    iintro - - ⟨%hc, -⟩ -
+    iintro - - ⟨%hc, -⟩
     exact absurd (hi.symm.trans hc.1) (Option.some_ne_none _)
 
 theorem dataOpen0_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
@@ -754,7 +816,8 @@ theorem dataOpenGlueG (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       imod dataReg_add g.γpr (recHandle c cl g) (i0, Dc, γo) $$ [Hpr] with ⟨Hpr, #Hpin⟩
       · iframe Hpr
         iunfold recHandle
-        iexists IC, Out, gic, gout, P, W, Pk
+        iexists dataKB g cl, IC, Out, gic, gout, P, W, Pk
+        isplitr; · ipureintro; exact rfl
         iexact Hrec
       imod Hclose2 $$ [Hps Hpr Hpk] with -
       · inext; iunfold dataHB; iframe Hps Hpr Hpk
@@ -884,14 +947,35 @@ private theorem dataSnapsB_snaps (c : DataN) (g : DataG) (d1 d2 : DataAbs) (h : 
 theorem dataRecD_eq {d : DataAbs} {Ds : backend.Data} :
     dataRecD d Ds = { d with db := some Ds, pend := none } := rfl
 
-/-- **The image's move of the client's payload** (the client's, as `crashK`'s `srvKBWF_move` from the image's
-certificate): the stopped backend's payload at `(D, D)` becomes the payload of the rename in flight, `(D, Ds)`
-(`dataBodyAt`'s `ren j` arm holds `KBc Ka Kb` with both data among `Ka`, `Kb`). Persistent; the client builds it from
-the image's certificate of `Ds`. -/
-def dataKBRen (cl : DataCl GF) (D Ds : backend.Data) : IProp GF := iprop(□ (cl.KBc D D ==∗ cl.KBc D Ds))
+open Classical in
+/-- (D10 R1, H7-D10e 2026-12-09, form B) **A payload's move to a renamed image `Ds`**, over a payload `KBc` with index
+reader `idx`: a payload at any pair `(Dl, Dn)` whose committed data's index is at most `Ds`'s moves to the pair naming
+`Ds` and one of the old two (`kbStepI`'s shape, with the index bound in place of a commit's certificate). Persistent. -/
+def kbRenB (KBc : backend.Data → backend.Data → IProp GF) (idx : backend.Data → Nat) (Ds : backend.Data) : IProp GF :=
+  iprop(□ ∀ (Dl Dn : backend.Data), ⌜idx Dn ≤ idx Ds⌝ -∗ KBc Dl Dn ==∗ KBc (if Ds = Dn then Dl else Dn) Ds)
 
-instance dataKBRen_persistent (cl : DataCl GF) (D Ds : backend.Data) : Persistent (dataKBRen (GF := GF) cl D Ds) := by
+instance kbRenB_persistent (KBc : backend.Data → backend.Data → IProp GF) (idx : backend.Data → Nat)
+    (Ds : backend.Data) : Persistent (kbRenB KBc idx Ds) := by
+  unfold kbRenB; infer_instance
+
+/-- **The image's move of the client's payload** (the client's, as `crashK`'s `srvKBWF_move` from the image's
+certificate): (D10 R1, H7-D10e 2026-12-09, form B; was the fixed move `KBc D D ==∗ KBc D Ds` at the open's data `D`) the
+payload at whatever pair the stale open's commits left, synced to `(Dn, Dn)` at the rename (`dataRen_step`), becomes the
+payload of the rename in flight, `(Dn, Ds)` (`dataBodyAt`'s `ren j` arm holds `KBc Ka Kb` with both data among `Ka`,
+`Kb`), for `idx Dn ≤ idx Ds`. Persistent; the client builds it from the image's certificate of `Ds` (witness at the
+member's payload: `srvKB_kbRenB`, `DataClWitness.lean`). -/
+def dataKBRen (cl : DataCl GF) (Ds : backend.Data) : IProp GF := kbRenB cl.KBc cl.idx Ds
+
+instance dataKBRen_persistent (cl : DataCl GF) (Ds : backend.Data) : Persistent (dataKBRen (GF := GF) cl Ds) := by
   unfold dataKBRen; infer_instance
+
+/-- (D10 R1) **The resync law of a commit invariant** (`cmtInvKc`'s second conjunct). -/
+theorem cmtInvKc_sync (γB : BNames) (P0 : BParams) (W0 Pk0 : IProp GF) (i0 : Fs.Ino)
+    (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo : GName) :
+    cmtInvKc γB P0 W0 Pk0 i0 KB IC Out gic gout γo ⊢ kbSyncI KB Out := by
+  unfold cmtInvKc
+  iintro ⟨-, #Hs, -⟩
+  iexact Hs
 
 /-- **(D9b) The open's token at the client's view.** The client's view `(.ropen γo, J, i0)` names the body's record
 token (D9b, n2os: `DataPh.ropen γo`, `dataBkROpen g i0 γo`): the token is the projection of `dataBkROpen g i0 γo`. -/
@@ -957,10 +1041,12 @@ theorem osAUnc_preStep {A : Type} (α : IProp GF) (β Q : A → IProp GF) (M : C
 durable (code's promise `durNamed is` on `db`'s history, `OpenSnapshotBackend`'s `fileAtID`), the store at `ren j` moves
 to `run false` at the recovered state `dataRecD d Ds` over the renamed file `is` at `Ds`: the body's half of the claim
 takes code's promise (the same history: code's share agrees), the old file is dropped, the payload read at `Ds`
-(`cl.KBat`) and `γdb` split at `(Ds, Ds)` between the body and `dataBkClosed`'s payload. -/
-theorem dataRen_done (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J is : Fs.Ino) (j : w64)
+(`cl.KBat`) and `γdb` whole at `(Ds, Ds)` in `dataBkClosed`'s payload, the open's constants `γdt` at `(x, Ds)` split
+between the body and the payload's tie (D10). -/
+theorem dataRen_done (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (Dq : backend.Data)
+    (J is : Fs.Ino) (j : w64)
     (Ds : backend.Data) (q : Qp) (h : Fs.NamesH) (E : CoPset) (hE : (↑dataN : CoPset) ⊆ E) :
-    ⊢ isDataStore c cl g γt -∗ ghostVar g.γa (1 : Qp).half (dataRenPend d Ds) -∗ dataView g (.ren j, J, is) -∗
+    ⊢ isDataStore c cl g γt -∗ ghostVar g.γa (1 : Qp).half (dataRenPend { d with db := some Dq } Ds) -∗ dataView g (.ren j, J, is) -∗
       Fs.osNames J (.only [go!"db"]) (DFrac.own q) h -∗ nameCrash h J go!"db" (durNamed is) -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ={E}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half (dataRecD d Ds) ∗
@@ -983,7 +1069,7 @@ theorem dataRen_done (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
   simp only at hph
   subst hph
   isimp only [dataBodyAt] at Hbody
-  icases Hbody with ⟨%jd, %J', %i0, %is', %Ka, %Kb, %Dn, %Ds', %x, %hren, #Hborn, Hx, Hsp, Hrn, Hf0, Hfs, HK, Hsn, Hdb⟩
+  icases Hbody with ⟨%jd, %J', %i0, %is', %Ka, %Kb, %Dn, %Ds', %x, %xr, %er, %hren, #Hborn, Hx, Hsp, Hrn, Hf0, Hfs, HK, Hsn, Hdb⟩
   iunfold dataRenNameV at Hrn
   icases Hrn with ⟨Hrn, Hv2⟩
   icases dataView_agree g _ _ $$ Hv Hv2 with %hv2
@@ -1000,30 +1086,36 @@ theorem dataRen_done (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
   subst hh
   imod ghostVar_update_halves (dataRecD d Ds') g.γa _ _ $$ Ha Hw with ⟨Ha, Hw⟩
   imod dataView_update g _ _ (DataPh.run false, J, is) $$ Hv Hv2 with ⟨Hv, Hv2⟩
+  icases Hdb with ⟨Hdb, %w, Hdt⟩
   imod ghostVar_update (Ds', Ds') g.γdb (Ka, Kb) $$ Hdb with Hdb
-  icases (ghostVar_split_half g.γdb (1 : Qp) (Ds', Ds')).1 $$ Hdb with ⟨Hd1, Hd2⟩
+  imod dataFloorT_done c cl g x j is Ds' xr er hx2 $$ Hx with ⟨%x', %hx', Hx⟩
+  imod ghostVar_update (x', Ds') g.γdt w $$ Hdt with Hdt
+  icases (ghostVar_split_half g.γdt (1 : Qp) (x', Ds')).1 $$ Hdt with ⟨Hd1, Hd2⟩
   ihave HK := cl.KBat Ka Kb Ds' hka $$ HK
+  ihave HK := dataKB_intro g cl x' Ds' hx' $$ [Hdb HK Hd2]
+  · iframe Hdb HK Hd2
   ihave Hfs := bbolt.fileHoldsMDurC_S $$ Hfs
-  imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hfs HK Hd1 Hd2 Hsn] with -
+  imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hfs HK Hd1 Hsn] with -
   · inext; ileft; iunfold dataRep; iexists (dataRecD d Ds'); iframe Hw; iexists (DataPh.run false)
     isimp only [dataBodyAt]
-    iexists jd, J, is, Ds', Ds', x
+    iexists jd, J, is, Ds', Ds', x'
     isplitr
     · ipureintro
-      refine ⟨⟨?_, Or.inl ⟨?_, rfl⟩⟩, hR, hx2, hx2, hl2, hl2⟩ <;> simp [dataRecD_eq]
+      refine ⟨⟨?_, Or.inl ⟨?_, rfl⟩⟩, hR, hx', hx', hl2, hl2⟩ <;> simp [dataRecD_eq]
     iframe Hborn Hx Hsp
     isplitl [Hn0 Hv2]
     · iunfold dataDbNameV; iunfold dataDbName
       iframe Hv2
       isplitr; · ipureintro; exact hfs'
       iexists h0; iframe Hn0 Hcr
-    isplitl [Hfs HK Hd2]
+    isplitl [Hfs HK]
     · isimp only [dataBkRun, Bool.false_eq_true, ↓reduceIte]
       isplitr; · ipureintro; trivial
-      iunfold dataBkClosed; iunfold dataKB
-      iframe Hfs Hd2 HK
+      iunfold dataBkClosed
+      iframe Hfs HK
     iframe Hd1
-    rw [dataSnapsB_snaps c g (dataRecD d Ds') (dataRenPend d Ds') (by simp [dataRecD_eq, dataRenPend])]
+    rw [dataSnapsB_snaps c g (dataRecD d Ds') (dataRenPend { d with db := some Dq } Ds')
+      (by simp [dataRecD_eq, dataRenPend])]
     iexact Hsn
   imodintro
   iframe Hnc Ha Hv Hq
@@ -1034,17 +1126,23 @@ of `db`'s claim (`s2 := some srvRowShare`). Its opening opens the store at `rope
 agreed), joins the body's half with code's lent fraction, and takes the stale first open's file and payload out of its
 stopped commit invariant (`cmtKc_take`, with `Close`'s witness and the body's record token, D9b's `dataBkROpen_tok`).
 An abort (or a commit with no effect) puts them back (`cmtKc_untake`) and the store unchanged. A commit that renamed mints
-`db`'s old-or-new promise, moves the abstract state to the rename in flight (`dataRenPend d Ds`), the payload to `(D, Ds)`
-(`dataKBRen`) with `γdb` whole at the pair, and the body to `ren j` at the image's file `is` (`dbLive Ds`, `hDs`; the
-floor below `Ds`'s index, `hidx`); code gets `dataQrJ` (the client's view at `(.ren j, J, is)`). -/
+`db`'s old-or-new promise and (D10 R1, H7-D10e 2026-12-09) takes the payload at the pair `(Dl', Dn')` the stale open's
+commits left (its tie: the open's floor below both, `Dn'` live; the file durable at `Dn'`), resyncs it to `(Dn', Dn')`
+(the commit invariant's `kbSyncI`), moves it to `(Dn', Ds)` (`dataKBRen`, form B, at `idx Dn' ≤ idx Ds`) with `γdb` whole
+at the pair and `γdt` whole, the abstract state to the rename in flight from the current data
+(`dataRenPend { d with db := some Dn' } Ds`), and the body to `ren j` at the image's file `is` (`dbLive Ds`, `hDs`);
+code gets `dataQrJ` (the client's view at `(.ren j, J, is)`). **OPEN (R1/B1)**: `idx Dn' ≤ idx Ds`, the current
+data's tie to the image, is the one `sorry` (`hTie`): no spec in reach records the data the stopped backend closed at
+(`RecoverSnapshotBackend` compares the index it reads at `backend.go:116-118`; the recovery spec does not export it),
+`recovery-spec-sketch.md` (T, B1). -/
 theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
     (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (γo : GName) (γB : BNames) (P0 : BParams)
     (W0 Pk0 : IProp GF) (IC0 : backend.Data → backend.Data → IProp GF) (Out0 : backend.Data → IProp GF)
     (gic0 gout0 : GName) (j : w64) (Ds : backend.Data) (dsn src : GoString)
     (hdst : dataBkPath cfg = child dsn go!"db") (hdb : d.db = some D)
-    (hDs : dbLive Ds) (hidx : cl.idx D ≤ cl.idx Ds) :
+    (hDs : dbLive Ds) :
     dataROpenW c cl g γt d J i0 D γo ∗ cmtInvKc γB P0 W0 Pk0 i0 (dataKB g cl) IC0 Out0 gic0 gout0 γo ∗
-      recClosed γB ∗ dataKBRen cl D Ds ∗ dataRegAt c j Ds ⊢
+      recClosed γB ∗ dataKBRen cl Ds ∗ dataRegAt c j Ds ⊢
     renStep src (dataBkPath cfg) γB.db none (some srvRowShare) J (fun i => onFs (bbolt.fileHoldsMDurS i Ds))
       (dataQrJ c cl g γt d J j Ds) := by
   rcases hfs : theFs GF with _ | cf
@@ -1061,13 +1159,13 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   iright
   iunfold dataROpenW at HW
   icases HW with ⟨#Hs, #Hborn, Ha, Hv, #Hpin, %hpend⟩
-  iintro %R %dd %bs %bt %j0 %is %i0' %h %h' %l1 %l2 %hp #_ H1 H2 HF
+  iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp #_ H1 H2 HF
   obtain ⟨-, hdst', -, hbt, -, -⟩ := hp
   have hbdb : bt = go!"db" := by
     have h1 := congrArg baseOf (hdst'.symm.trans hdst)
     rwa [Fs.baseOf_child' _ _ hbt, Fs.baseOf_child' _ _ hdbn] at h1
   subst hbdb
-  iapply Fs.osAUnc_coiter _ _ _ iprop((Fs.osNames j0 (.only [bs]) (DFrac.own l1) h ∗
+  iapply Fs.osAUnc_coiter _ _ _ iprop((Fs.osNames J (.only [bs]) (DFrac.own l1) h ∗
       Fs.osNames J (.only [go!"db"]) (DFrac.own l2) h') ∗ bbolt.fileHoldsMDurS is Ds ∗
       ghostVar g.γa (1 : Qp).half d ∗ dataView g (.ropen γo, J, i0))
     $$ [] [$H1 $H2 $HF $Ha $Hv]
@@ -1124,11 +1222,6 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   imod cmtKc_take γB P0 W0 Pk0 i0 (dataKB g cl) IC0 Out0 gic0 gout0 γo (Fs.osAuMask \ ↑dataN)
       (fun Dl Dn => dataKB_timeless g cl Dl Dn) cmtN_sub_auData $$ [$Hci $Hrc $Ht $Hnc]
     with ⟨Hnc, #Hst, %Dl', %Dn', Hfd, HK⟩
-  iunfold dataKB at HK
-  icases HK with ⟨Hg, HK⟩
-  icases ghostVar_agree g.γdb _ _ _ _ $$ Hγ Hg with %hg
-  simp only [Prod.mk.injEq] at hg
-  obtain ⟨rfl, rfl⟩ := hg
   imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ Fs.osAuMask \ ↑dataN from Std.LawfulSet.empty_subset)) with Hmcl
   imodintro
   isplitl [H1 H2]
@@ -1139,9 +1232,8 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
     iintro ⟨H1, H2⟩
     imod Hmcl with -
     icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).1 $$ H2 with ⟨H2, Hn0⟩
-    imod cmtKc_untake γB P0 W0 Pk0 i0 (dataKB g cl) IC0 Out0 gic0 gout0 γo (Fs.osAuMask \ ↑dataN) Dc Dc
-      cmtN_sub_auData hfs' $$ [$Hci $Hst $Hrc $Hfd Hg HK] with Ht
-    · iunfold dataKB; iframe Hg HK
+    imod cmtKc_untake γB P0 W0 Pk0 i0 (dataKB g cl) IC0 Out0 gic0 gout0 γo (Fs.osAuMask \ ↑dataN) Dl' Dn'
+      cmtN_sub_auData hfs' $$ [$Hci $Hst $Hrc $Hfd $HK] with Ht
     ihave Hbk := Hbkk $$ Ht
     imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn] with -
     · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo)
@@ -1170,9 +1262,8 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
       isimp only [renFileOut, Fs.logOut, Fs.claimOut]
       icases Hβ with ⟨-, H1, H2⟩
       icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).1 $$ H2 with ⟨H2, Hn0⟩
-      imod cmtKc_untake γB P0 W0 Pk0 i0 (dataKB g cl) IC0 Out0 gic0 gout0 γo (Fs.osAuMask \ ↑dataN) Dc Dc
-        cmtN_sub_auData hfs' $$ [$Hci $Hst $Hrc $Hfd Hg HK] with Ht
-      · iunfold dataKB; iframe Hg HK
+      imod cmtKc_untake γB P0 W0 Pk0 i0 (dataKB g cl) IC0 Out0 gic0 gout0 γo (Fs.osAuMask \ ↑dataN) Dl' Dn'
+        cmtN_sub_auData hfs' $$ [$Hci $Hst $Hrc $Hfd $HK] with Ht
       ihave Hbk := Hbkk $$ Ht
       imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn] with -
       · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo)
@@ -1198,7 +1289,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
       isimp only [renFileOut, Fs.logOut, Fs.claimOut]
       icases Hβ with ⟨Hlog, H1, H2⟩
       icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half _).1 $$ H2 with ⟨H2, Hn0⟩
-      have hwd : (renFileEnt j0 bs J go!"db" is h0 s).op.Writes J go!"db" := by
+      have hwd : (renFileEnt J bs J go!"db" is h0 s).op.Writes J go!"db" := by
         unfold renFileEnt
         exact Or.inl (by simp [Fs.MetaOp.slots])
       have hcd : (<[go!"db" := Fs.Node.file is]> h0.cur) !! go!"db" = some (Fs.Node.file is) :=
@@ -1207,35 +1298,349 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
       ihave Hfs := bbolt.fileHoldsMDurS_C _ _ (dbLive_ne hDs) $$ HF
       iunfold dbFileDurC at Hfd
       isimp only [onFs_eq] at Hfd
-      imod ghostVar_update_halves (dataRenPend d Ds) g.γa _ _ $$ Ha Hw with ⟨Ha, Hw⟩
-      imod dataView_update g _ _ (DataPh.ren j, J, is) $$ Hv Hv2 with ⟨Hv, Hv2⟩
-      ihave Hdb := (ghostVar_split_half g.γdb (1 : Qp) (Dc, Dc)).2 $$ [Hγ Hg]
-      · iframe Hγ Hg
-      imod ghostVar_update (Dc, Ds) g.γdb (Dc, Dc) $$ Hdb with Hdb
+      -- (D10 R1) the payload resynced to the file's data `(Dn', Dn')`, its tie at the open's constants
+      ihave #Hsync := cmtInvKc_sync γB P0 W0 Pk0 i0 (dataKB g cl) IC0 Out0 gic0 gout0 γo $$ Hci
+      iunfold kbSyncI at Hsync
+      imod Hsync $$ %Dl' %Dn' HK with ⟨HK, -⟩
+      iunfold dataKB at HK
+      icases HK with ⟨Hg, HK, HT⟩
+      iunfold dataKBTie at HT
+      icases HT with ⟨%w, Hdt, %hw⟩
+      icases ghostVar_agree g.γdt _ _ _ _ $$ Hγ Hdt with %hw'
+      subst hw'
+      have hxn : x ≤ cl.idx Dn' := hw.1
+      have hlN : dbLive Dn' := (hw.2.2 hl1).1
+      have hTie : cl.idx Dn' ≤ cl.idx Ds := sorry -- R1/B1: current-data tie, with E (recovery-spec-sketch.md)
+      ihave Hdt := (ghostVar_split_half g.γdt (1 : Qp) (x, Dc)).2 $$ [Hγ Hdt]
+      · iframe Hγ Hdt
+      imod ghostVar_update (Dn', Ds) g.γdb (Dn', Dn') $$ Hg with Hdb
       iunfold dataKBRen at Hmv
-      imod Hmv $$ HK with HK
-      imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hfd Hfs HK Hsn Hdb] with -
-      · inext; ileft; iunfold dataRep; iexists (dataRenPend d Ds); iframe Hw; iexists (DataPh.ren j)
+      iunfold kbRenB at Hmv
+      imod Hmv $$ %Dn' %Dn' %hTie HK with HK
+      isimp only [ite_self] at HK
+      imod ghostVar_update_halves (dataRenPend { d with db := some Dn' } Ds) g.γa _ _ $$ Ha Hw with ⟨Ha, Hw⟩
+      imod dataView_update g _ _ (DataPh.ren j, J, is) $$ Hv Hv2 with ⟨Hv, Hv2⟩
+      -- (M′ C2) the recovery's own rename commits no lent record: the floor's committed state stays empty
+      ihave Hx := dataFloorT_mono c cl g x noRec
+        (dataRenRec c cl g j is Ds x' (renFileEnt J bs J go!"db" is h0 s))
+        (fun _ _ => by unfold noRec; iintro H; iexfalso; iexact H) $$ Hx
+      imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hfd Hfs HK Hsn Hdb Hdt] with -
+      · inext; ileft; iunfold dataRep; iexists (dataRenPend { d with db := some Dn' } Ds); iframe Hw
+        iexists (DataPh.ren j)
         isimp only [dataBodyAt]
-        iexists jd, J, i0, is, Dc, Ds, Dc, Ds, x
+        iexists jd, J, i0, is, Dn', Ds, Dn', Ds, x, x', (renFileEnt J bs J go!"db" is h0 s)
         isplitr
         · ipureintro
-          exact ⟨by simp [dataRenPend, hdb], by simp [dataRenPend], hR, hx1, Nat.le_trans hx1 hidx,
-            Or.inl rfl, Or.inr rfl, hl1, hDs⟩
-        iframe Hborn Hx Hsp Hfd Hfs HK Hdb
+          exact ⟨by simp [dataRenPend], by simp [dataRenPend], hR, hxn, Nat.le_trans hxn hTie,
+            Or.inl rfl, Or.inr rfl, hlN, hDs⟩
+        iframe Hborn Hx Hsp Hfd Hfs HK
         isplitl [Hn0 Hv2]
         · iunfold dataRenNameV; iunfold dataRenName
           iframe Hv2
           isplitr; · ipureintro; exact hfs''
           iexists _; iframe Hn0 Hc1
-        rw [dataSnapsB_snaps c g (dataRenPend d Ds) d (by simp [dataRenPend])]
-        iexact Hsn
+          -- (M′ C2 step 3) the pair promise: the history before the rename, `db`'s promise there
+          iexists h0, _
+          iframe Hc0
+          ipureintro; exact ⟨rfl, hcd, hwd⟩
+        isplitl [Hsn]
+        · rw [dataSnapsB_snaps c g (dataRenPend { d with db := some Dn' } Ds) d (by simp [dataRenPend])]
+          iexact Hsn
+        iframe Hdb
+        iexists (x, Dc)
+        iexact Hdt
       imodintro
       iframe Hlog H1 H2
       iintro -
       iunfold dataQrJ
-      iunfold isDataStore
-      iframe Hinv HH Hborn Ha Hv Hreg
+      iframe Hborn Hv Hreg
+      isplitr
+      · iunfold isDataStore; iframe Hinv HH
+      iexists Dn'
+      iexact Ha
+
+/-- (#92 d4 M′ C2 step 2, 2026-12-10, ledger "#92 d4 M′ C2/C3") **The revival's rename, lent** (`dataRen_step` at the
+revival's take: `s1 = some ½`, the store's half of the source's claim added): as `dataRen_step`, but the source
+`<j>.snap.db` is the lent file. The opening finds the floor lent at `j` (`dataFloorT_takeLend`: the take's mark, the
+opened data below `j`) and adds the lend record's half of the source's claim to code's lent fraction; the file the
+rename moves is the record's (`F`, code's, is not needed: the source's claim names it), the image's data `Ds` (the
+registry agrees). An abort, or a commit with no effect, puts the lend record back; a rename moves it into the floor's
+committed state (`dataRenRec`: the source's half at the rename's history, the rename's entry, the image), which
+`dataRen_done` turns into the done state. -/
+theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (γo : GName) (γB : BNames) (P0 : BParams)
+    (W0 Pk0 : IProp GF) (IC0 : backend.Data → backend.Data → IProp GF) (Out0 : backend.Data → IProp GF)
+    (gic0 gout0 : GName) (j : w64) (Ds : backend.Data) (dsn : GoString) (F : Fs.Ino → IProp GF)
+    (hdst : dataBkPath cfg = child dsn go!"db") (hdb : d.db = some D)
+    (hDs : dbLive Ds) (hjD : uint.nat j ≤ cl.idx Ds) (hDj : cl.idx D < uint.nat j) :
+    dataROpenW c cl g γt d J i0 D γo ∗ cmtInvKc γB P0 W0 Pk0 i0 (dataKB g cl) IC0 Out0 gic0 gout0 γo ∗
+      recClosed γB ∗ dataKBRen cl Ds ∗ dataRegAt c j Ds ∗ dataTakeMark g j J ⊢
+    renStep (snap.snapDBPath (config.snapDirOf c.dd) j) (dataBkPath cfg) γB.db (some (1 : Qp).half)
+      (some srvRowShare) J F (dataQrJ c cl g γt d J j Ds) := by
+  rcases hfs : theFs GF with _ | cf
+  · iintro -
+    unfold renStep
+    ileft; ipureintro; exact hfs
+  haveI hne : FsNoErrAll := fsNoErrOf hfs
+  have hfs' : ∃ c, theFs GF = some c := ⟨_, hfs⟩
+  have hdbn : NameOk go!"db" := by unfold NameOk; decide
+  have hsr : srvRowShare = (1 : Qp).half := rfl
+  unfold renStep
+  simp only [onFs_eq, fracPlus, srvRowShare]
+  iintro ⟨HW, #Hci, #Hrc, #Hmv, #Hreg, #Hmk⟩
+  iright
+  iunfold dataROpenW at HW
+  icases HW with ⟨#Hs, #Hborn, Ha, Hv, #Hpin, %hpend⟩
+  iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp #_ H1 H2 -
+  obtain ⟨hsrc', hdst', hbs, hbt, hcs, -⟩ := hp
+  have hbdb : bt = go!"db" := by
+    have h1 := congrArg baseOf (hdst'.symm.trans hdst)
+    rwa [Fs.baseOf_child' _ _ hbt, Fs.baseOf_child' _ _ hdbn] at h1
+  subst hbdb
+  iapply Fs.osAUnc_coiter _ _ _ iprop((Fs.osNames J (.only [bs]) (DFrac.own l1) h ∗
+      Fs.osNames J (.only [go!"db"]) (DFrac.own l2) h') ∗
+      ghostVar g.γa (1 : Qp).half d ∗ dataView g (.ropen γo, J, i0))
+    $$ [] [$H1 $H2 $Ha $Hv]
+  iintro !> ⟨⟨H1, H2⟩, Ha, Hv⟩
+  unfold Fs.osAUncPre
+  iintro Hnc
+  iunfold isDataStore at Hs
+  icases Hs with ⟨#Hinv, #HH⟩
+  imod inv_acc dataN_sub_osAuMask $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (Hrep | ⟨#Hcrd, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcrd
+  iunfold dataRep at Hrep
+  icases Hrep with ⟨%d', Hw, %ph, Hbody⟩
+  icases ghostVar_agree g.γa _ _ _ _ $$ Ha Hw with %hd
+  subst hd
+  icases dataBody_view c cl g _ ph $$ Hbody with ⟨%bv, %hph, Hbv, Hbk⟩
+  icases dataView_agree g _ bv $$ Hv Hbv with %hv
+  subst hv
+  ihave Hbody := Hbk $$ Hbv
+  simp only at hph
+  subst hph
+  isimp only [dataBodyAt] at Hbody
+  icases Hbody with ⟨%jd, %J', %i1, %Dl, %Dc, %x, %htie, #Hborn', Hx, Hsp, Hdn, Hbk, Hγ, Hsn⟩
+  iunfold dataDbNameV at Hdn
+  icases Hdn with ⟨Hdn, Hv2⟩
+  icases dataView_agree g _ _ $$ Hv Hv2 with %hv2
+  simp only [Prod.mk.injEq] at hv2
+  obtain ⟨-, rfl, rfl⟩ := hv2
+  have hDl : Dl = D := by
+    have h1 := htie.1.1
+    rw [hdb] at h1
+    exact (Option.some.inj h1).symm
+  subst hDl
+  have hDc : Dc = Dl := by
+    rcases htie.1.2 with ⟨-, h1⟩ | h1
+    · exact h1
+    · rcases hpend with h2 | h2
+      · rw [h2] at h1; cases h1
+      · rw [h2, hdb] at h1; exact (Option.some.inj h1).symm
+  subst hDc
+  obtain ⟨-, hR, hx1, -, hl1, -⟩ := htie
+  -- (M′ C2 step 2) the floor lent at the take's index (`x ≤ idx D < j`): its lend record, the source's half claim
+  icases dataFloorT_takeLend c cl g x j J (by omega) $$ [Hx Hmk] with ⟨Hix, ⟨%n, Hn, %hn⟩, Hl⟩
+  · iframe Hx Hmk
+  iunfold dataLend at Hl
+  icases Hl with ⟨-, %b, %hb, %ib, %Dj, %hpb, #Hpth, Hsn1, #Hcb, Hfb, #Himg⟩
+  have hbb : bs = b := by
+    have h1 := congrArg baseOf (hsrc'.symm.trans hpb.1)
+    rwa [Fs.baseOf_child' _ _ hbs, Fs.baseOf_child' _ _ hpb.2.1] at h1
+  subst b
+  icases Fs.osNames_agree J (.only [bs]) _ _ hb h $$ Hsn1 H1 with %hhb
+  subst hb
+  have hib : ib = is := by
+    have h2 := hpb.2.2.symm.trans hcs
+    simp only [Option.some.injEq, Fs.Node.file.injEq] at h2
+    exact h2
+  subst ib
+  ihave #Hrj : iprop(ghostMapElem c.γs j DFrac.discard Dj) $$ []
+  · iunfold dataImgG at Himg; icases Himg with ⟨-, Hi⟩; iunfold dataImg at Hi; icases Hi with ⟨Hr, -⟩; iexact Hr
+  ihave #Hreg2 : iprop(ghostMapElem c.γs j DFrac.discard Ds) $$ []
+  · iunfold dataRegAt at Hreg; iexact Hreg
+  icases ghostMapElem_agree j c.γs _ _ Dj Ds $$ Hrj Hreg2 with %hDjs
+  subst Dj
+  ihave H1 := (Fs.osNames_frac J (.only [bs]) l1 (1 : Qp).half h).2 $$ [H1 Hsn1]
+  · iframe H1 Hsn1
+  -- the body's record token (D9b)
+  ihave ⟨Hv, Ht, Hbkk⟩ := dataBkROpen_tok g J i0 Dc γo $$ [Hv Hpin Hbk]
+  · iframe Hv Hpin Hbk
+  -- the body's half of `db`'s claim joins code's lent fraction
+  iunfold dataDbName at Hdn
+  icases Hdn with ⟨%hfs'', %h0, Hn0, #Hc0⟩
+  icases Fs.osNames_agree J (.only [go!"db"]) _ _ h0 h' $$ Hn0 H2 with %hh
+  subst hh
+  ihave H2 := (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).2 $$ [H2 Hn0]
+  · iframe H2 Hn0
+  -- the stale open's file and payload taken
+  imod cmtKc_take γB P0 W0 Pk0 i0 (dataKB g cl) IC0 Out0 gic0 gout0 γo (Fs.osAuMask \ ↑dataN)
+      (fun Dl Dn => dataKB_timeless g cl Dl Dn) cmtN_sub_auData $$ [$Hci $Hrc $Ht $Hnc]
+    with ⟨Hnc, #Hst, %Dl', %Dn', Hfd, HK⟩
+  imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ Fs.osAuMask \ ↑dataN from Std.LawfulSet.empty_subset)) with Hmcl
+  imodintro
+  isplitl [H1 H2]
+  · iframe H1 H2
+  iframe Hnc
+  isplit
+  · -- abort: the file and payload back, the lend record back, the store unchanged
+    iintro ⟨H1, H2⟩
+    imod Hmcl with -
+    icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).1 $$ H2 with ⟨H2, Hn0⟩
+    icases (Fs.osNames_frac J (.only [bs]) l1 (1 : Qp).half h).1 $$ H1 with ⟨H1, Hsn1⟩
+    ihave Hx := dataFloorT_lend c cl g x n noRec j J hn $$ [Hix Hn Hmk Hsn1 Hfb]
+    · iframe Hix Hn Hmk
+      iunfold dataLend
+      isplitr; · ipureintro; exact hfs'
+      iexists bs, h, is, Ds
+      iframe Hpth Hsn1 Hcb Hfb Himg
+      ipureintro; exact hpb
+    imod cmtKc_untake γB P0 W0 Pk0 i0 (dataKB g cl) IC0 Out0 gic0 gout0 γo (Fs.osAuMask \ ↑dataN) Dl' Dn'
+      cmtN_sub_auData hfs' $$ [$Hci $Hst $Hrc $Hfd $HK] with Ht
+    ihave Hbk := Hbkk $$ Ht
+    imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn] with -
+    · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo)
+      isimp only [dataBodyAt]
+      iexists jd, J, i0, Dc, Dc, x
+      isplitr
+      · ipureintro
+        refine ⟨⟨hdb, ?_⟩, hR, hx1, hx1, hl1, hl1⟩
+        rcases hpend with h2 | h2
+        · exact Or.inl ⟨h2, rfl⟩
+        · exact Or.inr (h2.trans hdb)
+      iframe Hborn Hx Hsp Hbk Hγ Hsn
+      iunfold dataDbNameV; iunfold dataDbName
+      iframe Hv2
+      isplitr; · ipureintro; exact hfs''
+      iexists h0; iframe Hn0 Hc0
+    imodintro
+    try dsimp only
+    iframe H1 H2 Ha Hv
+  · -- commit
+    iintro %o Hβ
+    imod Hmcl with -
+    rcases o with _ | ⟨x', s⟩
+    · -- no effect: as the abort
+      isimp only [renFileOut, Fs.logOut, Fs.claimOut] at Hβ
+      isimp only [renFileOut, Fs.logOut, Fs.claimOut]
+      icases Hβ with ⟨-, H1, H2⟩
+      icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).1 $$ H2 with ⟨H2, Hn0⟩
+      icases (Fs.osNames_frac J (.only [bs]) l1 (1 : Qp).half h).1 $$ H1 with ⟨H1, Hsn1⟩
+      ihave Hx := dataFloorT_lend c cl g x n noRec j J hn $$ [Hix Hn Hmk Hsn1 Hfb]
+      · iframe Hix Hn Hmk
+        iunfold dataLend
+        isplitr; · ipureintro; exact hfs'
+        iexists bs, h, is, Ds
+        iframe Hpth Hsn1 Hcb Hfb Himg
+        ipureintro; exact hpb
+      imod cmtKc_untake γB P0 W0 Pk0 i0 (dataKB g cl) IC0 Out0 gic0 gout0 γo (Fs.osAuMask \ ↑dataN) Dl' Dn'
+        cmtN_sub_auData hfs' $$ [$Hci $Hst $Hrc $Hfd $HK] with Ht
+      ihave Hbk := Hbkk $$ Ht
+      imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn] with -
+      · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo)
+        isimp only [dataBodyAt]
+        iexists jd, J, i0, Dc, Dc, x
+        isplitr
+        · ipureintro
+          refine ⟨⟨hdb, ?_⟩, hR, hx1, hx1, hl1, hl1⟩
+          rcases hpend with h2 | h2
+          · exact Or.inl ⟨h2, rfl⟩
+          · exact Or.inr (h2.trans hdb)
+        iframe Hborn Hx Hsp Hbk Hγ Hsn
+        iunfold dataDbNameV; iunfold dataDbName
+        iframe Hv2
+        isplitr; · ipureintro; exact hfs''
+        iexists h0; iframe Hn0 Hc0
+      imodintro
+      iframe H1 H2
+      iintro %hs
+      cases hs
+    · -- renamed: the body to `ren j`
+      isimp only [renFileOut, Fs.logOut, Fs.claimOut] at Hβ
+      isimp only [renFileOut, Fs.logOut, Fs.claimOut]
+      icases Hβ with ⟨Hlog, H1, H2⟩
+      icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half _).1 $$ H2 with ⟨H2, Hn0⟩
+      icases (Fs.osNames_frac J (.only [bs]) l1 (1 : Qp).half _).1 $$ H1 with ⟨H1, Hsn1⟩
+      have hws : (renFileEnt J bs J go!"db" is h0 s).op.Writes J bs := by
+        unfold renFileEnt
+        simp [Fs.MetaOp.Writes, Fs.MetaOp.slots]
+      have hwd : (renFileEnt J bs J go!"db" is h0 s).op.Writes J go!"db" := by
+        unfold renFileEnt
+        exact Or.inl (by simp [Fs.MetaOp.slots])
+      have hcd : (<[go!"db" := Fs.Node.file is]> h0.cur) !! go!"db" = some (Fs.Node.file is) :=
+        GMap.lookup_insert _ _ _
+      ihave #Hc1 := nameCrash_rename (hd := h0) (i0 := i0) (x := x') hwd hcd $$ Hc0
+      ihave Hfs := bbolt.fileHoldsMDurS_C _ _ (dbLive_ne hDs) $$ Hfb
+      iunfold dbFileDurC at Hfd
+      isimp only [onFs_eq] at Hfd
+      -- (D10 R1) the payload resynced to the file's data `(Dn', Dn')`, its tie at the open's constants
+      ihave #Hsync := cmtInvKc_sync γB P0 W0 Pk0 i0 (dataKB g cl) IC0 Out0 gic0 gout0 γo $$ Hci
+      iunfold kbSyncI at Hsync
+      imod Hsync $$ %Dl' %Dn' HK with ⟨HK, -⟩
+      iunfold dataKB at HK
+      icases HK with ⟨Hg, HK, HT⟩
+      iunfold dataKBTie at HT
+      icases HT with ⟨%w, Hdt, %hw⟩
+      icases ghostVar_agree g.γdt _ _ _ _ $$ Hγ Hdt with %hw'
+      subst hw'
+      have hxn : x ≤ cl.idx Dn' := hw.1
+      have hlN : dbLive Dn' := (hw.2.2 hl1).1
+      have hTie : cl.idx Dn' ≤ cl.idx Ds := sorry -- R1/B1: current-data tie, with E (recovery-spec-sketch.md)
+      ihave Hdt := (ghostVar_split_half g.γdt (1 : Qp) (x, Dc)).2 $$ [Hγ Hdt]
+      · iframe Hγ Hdt
+      imod ghostVar_update (Dn', Ds) g.γdb (Dn', Dn') $$ Hg with Hdb
+      iunfold dataKBRen at Hmv
+      iunfold kbRenB at Hmv
+      imod Hmv $$ %Dn' %Dn' %hTie HK with HK
+      isimp only [ite_self] at HK
+      imod ghostVar_update_halves (dataRenPend { d with db := some Dn' } Ds) g.γa _ _ $$ Ha Hw with ⟨Ha, Hw⟩
+      imod dataView_update g _ _ (DataPh.ren j, J, is) $$ Hv Hv2 with ⟨Hv, Hv2⟩
+      -- (M′ C2 step 2) the lent rename committed: the record (the source's half at the rename's history, its promise
+      -- before it, the image) is the floor's committed state
+      ihave Hx := dataFloorT_commit c cl g x n (dataRenRec c cl g j is Ds x' (renFileEnt J bs J go!"db" is h0 s)) j J
+        hn $$ [Hix Hn Hmk Hsn1]
+      · iframe Hix Hn Hmk
+        iunfold dataRenRec
+        isplitr; · ipureintro; exact hfs'
+        isplitr; · ipureintro; exact ⟨rfl, hjD⟩
+        iexists bs, h
+        isplitr; · ipureintro; exact ⟨hpb.1, hpb.2.1, hpb.2.2, hws⟩
+        iframe Hpth Hsn1 Hcb Himg
+      imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hfd Hfs HK Hsn Hdb Hdt] with -
+      · inext; ileft; iunfold dataRep; iexists (dataRenPend { d with db := some Dn' } Ds); iframe Hw
+        iexists (DataPh.ren j)
+        isimp only [dataBodyAt]
+        iexists jd, J, i0, is, Dn', Ds, Dn', Ds, x, x', (renFileEnt J bs J go!"db" is h0 s)
+        isplitr
+        · ipureintro
+          exact ⟨by simp [dataRenPend], by simp [dataRenPend], hR, hxn, Nat.le_trans hxn hTie,
+            Or.inl rfl, Or.inr rfl, hlN, hDs⟩
+        iframe Hborn Hx Hsp Hfd Hfs HK
+        isplitl [Hn0 Hv2]
+        · iunfold dataRenNameV; iunfold dataRenName
+          iframe Hv2
+          isplitr; · ipureintro; exact hfs''
+          iexists _; iframe Hn0 Hc1
+          -- (M′ C2 step 3) the pair promise: the history before the rename, `db`'s promise there
+          iexists h0, _
+          iframe Hc0
+          ipureintro; exact ⟨rfl, hcd, hwd⟩
+        isplitl [Hsn]
+        · rw [dataSnapsB_snaps c g (dataRenPend { d with db := some Dn' } Ds) d (by simp [dataRenPend])]
+          iexact Hsn
+        iframe Hdb
+        iexists (x, Dc)
+        iexact Hdt
+      imodintro
+      iframe Hlog H1 H2
+      iintro -
+      iunfold dataQrJ
+      iframe Hborn Hv Hreg
+      isplitr
+      · iunfold isDataStore; iframe Hinv HH
+      iexists Dn'
+      iexact Ha
 
 /-- **The second open's file input after the rename** (n2os's `ren j → ropen`; `crashK.srvOpen1Lent`'s analogue):
 `OpenSnapshotBackend`'s continuation (the renamed name durable at code's half, `fileAtID`, with the rename's output
@@ -1262,7 +1667,7 @@ theorem dataRecOpen (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   isimp only [fileAtID, onFs_eq] at Hf
   icases Hf with ⟨Hn, Hq⟩
   iunfold dataQrJ at Hq
-  icases Hq with ⟨#Hs, #Hb, Ha, -, Hv⟩
+  icases Hq with ⟨#Hs, #Hb, ⟨%Dq, Ha⟩, -, Hv⟩
   iunfold dataKp at Hkp
   icases Hkp with ⟨Hin, -⟩
   iunfold dataOpenIn at Hin
@@ -1306,7 +1711,7 @@ theorem dataRecOpen (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   iapply osAUnc_preStep _ _ _ _ iprop(ghostVar g.γa (1 : Qp).half (dataRecD d Ds) ∗ dataView g (.run false, J, is) ∗
       Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.quarter) h') $$ [Ha Hv Hq] [Ht Hlc]
   · iintro Hnc
-    iapply dataRen_done c cl g γt d J is j Ds Qp.quarter h' _ (dataN_sub_openMask _) $$ Hs Ha Hv Hq HPn Hnc
+    iapply dataRen_done c cl g γt d Dq J is j Ds Qp.quarter h' _ (dataN_sub_openMask _) $$ Hs Ha Hv Hq HPn Hnc
   iintro ⟨Ha, Hv, Hq⟩
   ihave Hupd := dataOpenGlueG cfg c cl g γt (dataRecD d Ds) J is Ds IC1 Out1 gic1 gout1 γo1 hrd ⟨cf, hfs⟩
     (dataQuJ c cl g γt d J γo1 j)
@@ -1329,14 +1734,15 @@ the old backend's inode tag and the stopped open's output (`openOutM … (fun _ 
 half (`c2 = s2 = srvRowShare`), the new open's mode `dataMd … γo1`, its frames `dataQuJ`/`dataQcJ` and the rename's
 output `dataQrJ`: the record's path row from the tag and code's half (`dataBPathQ`), the rename's update
 `dataRen_step` (`ropen → ren j`), the continuation `dataRecOpen` (`ren j → run false → ropen`). Premises: the image is
-live (`hDs`, the image certificate's), the store's data index below the image's (`hidx`, the recovery branch's), and
-the client's payload move `dataKBRen` (from the image's certificate). -/
+live (`hDs`, the image certificate's) and the client's payload move `dataKBRen` (from the image's certificate). (D10 R1,
+H7-D10e 2026-12-09: no `hidx : idx D ≤ idx Ds` at the open's data any more; the bound the move needs is at the
+payload's current data, `dataRen_step`'s open `hTie`.) -/
 theorem dataRecLaw (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
     (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (IC0 IC1 : backend.Data → backend.Data → IProp GF)
     (Out0 Out1 : backend.Data → IProp GF) (gic0 gout0 γo gic1 gout1 γo1 : GName) (j : w64) (Ds : backend.Data)
     (dsn : GoString) (hnf : cfg.UnsafeNoFsync' = false) (hdst : dataBkPath cfg = child dsn go!"db")
-    (hdb : d.db = some D) (hDs : dbLive Ds) (hidx : cl.idx D ≤ cl.idx Ds) :
-    dataKBRen cl D Ds ∗ dataRegAt c j Ds ⊢ □ (∀ (γB : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
+    (hdb : d.db = some D) (hDs : dbLive Ds) :
+    dataKBRen cl Ds ∗ dataRegAt c j Ds ⊢ □ (∀ (γB : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
         dataKp g cl IC1 Out1 gic1 gout1 γo1 -∗
         tagIno γB.db ((dataMd g cl IC0 Out0 gic0 gout0 γo).at i0).tagOf -∗
         openOutM (dataBkPath cfg) γB P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => dataQc0 cfg c cl g γt d J i0 D γo) i0
@@ -1345,7 +1751,50 @@ theorem dataRecLaw (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : Da
           (fun _ => dataMd g cl IC1 Out1 gic1 gout1 γo1) (dataQuJ c cl g γt d J γo1 j) (dataQcJ cfg c cl g γt d J γo1 j)
           (dataQrJ c cl g γt d J j Ds) P W Pk) := by
   iintro ⟨#Hmv, #Hreg⟩ !> %γB %P0 %W0 %Pk0 %P %W %Pk Hkp #Htag Ho
-  simp only [dataMd, BModeF.at, BMode.tagOf, openOutM, bkRecParts, recClosedM]
+  simp only [dataMd, BModeF.at, BMode.tagOf, openOutM, bkRecParts, bkRecPartsQ, recClosedM]
+  icases Ho with ⟨#Hci, ⟨%oc, Hq⟩, -⟩
+  iunfold dataQc0 at Hq
+  icases Hq with ⟨HW, Hn⟩
+  iintro %_
+  iexists J
+  isplitl [Hn]
+  · iapply dataBPathQ
+    iframe Htag Hn
+  isplitl [HW]
+  · iintro #Hrc %_
+    iapply dataRen_step cfg c cl g γt d J i0 D γo γB P0 (W0 γB) (Pk0 γB) IC0 Out0 gic0 gout0 j Ds dsn _ hdst hdb
+      hDs
+    iframe HW Hci Hrc Hmv Hreg
+  iintro %is Hf -
+  have hR := dataRecOpen cfg c cl g γt d J IC1 Out1 gic1 gout1 γo1 j Ds dsn hnf hdst is
+  simp only [dataMd] at hR
+  ihave H := hR $$ [Hf Hkp]
+  · iframe Hf Hkp
+  iapply H
+
+/-- (#92 d4 M′ C2 step 2, 2026-12-10, ledger "#92 d4 M′ C2/C3") **The recovery's bundle at the revival's lent take**
+(`dataRecLaw` at the take's token: `bkRecPartsQ` at the store's share `s1 = some ½` of the source's claim, code's
+directory `js` and lent part `F`): the rename's update is the lent one (`dataRen_stepL`, given `js = J` by
+`bkRecPartsQ`), with the take's mark at `js`; the continuation is `dataRecOpen`. Premises beyond `dataRecLaw`'s: the
+member's data directory is the store's (`hdd`), the image's index reaches `j` (`hjD`) and the opened data is below it
+(`hDj`). -/
+theorem dataRecLawL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (IC0 IC1 : backend.Data → backend.Data → IProp GF)
+    (Out0 Out1 : backend.Data → IProp GF) (gic0 gout0 γo gic1 gout1 γo1 : GName) (j : w64) (Ds : backend.Data)
+    (dsn : GoString) (js : Fs.Ino) (F : Fs.Ino → IProp GF) (hnf : cfg.UnsafeNoFsync' = false)
+    (hdst : dataBkPath cfg = child dsn go!"db") (hdd : cfg.DataDir' = c.dd)
+    (hdb : d.db = some D) (hDs : dbLive Ds) (hjD : uint.nat j ≤ cl.idx Ds) (hDj : cl.idx D < uint.nat j) :
+    dataKBRen cl Ds ∗ dataRegAt c j Ds ∗ dataTakeMark g j js ⊢ □ (∀ (γB : BNames) (P0 : BParams)
+        (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
+        dataKp g cl IC1 Out1 gic1 gout1 γo1 -∗
+        tagIno γB.db ((dataMd g cl IC0 Out0 gic0 gout0 γo).at i0).tagOf -∗
+        openOutM (dataBkPath cfg) γB P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => dataQc0 cfg c cl g γt d J i0 D γo) i0
+          (dataMd g cl IC0 Out0 gic0 gout0 γo) -∗
+        bkRecPartsQ cfg j Ds γB ((dataMd g cl IC0 Out0 gic0 gout0 γo).at i0).tagOf (some (1 : Qp).half) js F
+          srvRowShare (some srvRowShare) (fun _ => dataMd g cl IC1 Out1 gic1 gout1 γo1) (dataQuJ c cl g γt d J γo1 j)
+          (dataQcJ cfg c cl g γt d J γo1 j) (dataQrJ c cl g γt d J j Ds) P W Pk) := by
+  iintro ⟨#Hmv, #Hreg, #Hmk⟩ !> %γB %P0 %W0 %Pk0 %P %W %Pk Hkp #Htag Ho
+  simp only [dataMd, BModeF.at, BMode.tagOf, openOutM, bkRecPartsQ, recClosedM]
   icases Ho with ⟨#Hci, ⟨%oc, Hq⟩, -⟩
   iunfold dataQc0 at Hq
   icases Hq with ⟨HW, Hn⟩
@@ -1354,10 +1803,13 @@ theorem dataRecLaw (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : Da
   · iapply dataBPathQ
     iframe Htag Hn
   isplitl [HW]
-  · iintro #Hrc
-    iapply dataRen_step cfg c cl g γt d J i0 D γo γB P0 (W0 γB) (Pk0 γB) IC0 Out0 gic0 gout0 j Ds dsn _ hdst hdb
-      hDs hidx
-    iframe HW Hci Hrc Hmv Hreg
+  · iintro #Hrc %hjs
+    subst hjs
+    have hsd : config.snapDirOf cfg.DataDir' = config.snapDirOf c.dd := by rw [hdd]
+    rw [hsd]
+    iapply dataRen_stepL cfg c cl g γt d js i0 D γo γB P0 (W0 γB) (Pk0 γB) IC0 Out0 gic0 gout0 j Ds dsn F hdst hdb
+      hDs hjD hDj
+    iframe HW Hci Hrc Hmv Hreg Hmk
   iintro %is Hf -
   have hR := dataRecOpen cfg c cl g γt d J IC1 Out1 gic1 gout1 γo1 j Ds dsn hnf hdst is
   simp only [dataMd] at hR
@@ -1512,9 +1964,9 @@ theorem dataRestartModes_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     (IC0 IC1 : backend.Data → backend.Data → IProp GF) (Out0 Out1 : backend.Data → IProp GF)
     (gic0 gout0 γo gic1 gout1 γo1 : GName) (j : w64) (Ds : backend.Data)
     (dsn : GoString) (hnf : cfg.UnsafeNoFsync' = false) (hdst : dataBkPath cfg = child dsn go!"db")
-    (hdb : d.db = some D) (hDs : dbLive Ds) (hidx : cl.idx D ≤ cl.idx Ds) :
+    (hdb : d.db = some D) (hDs : dbLive Ds) :
     dataClientR cfg c cl g γt d J i0 ∗ dataOpenIn g cl IC0 Out0 gic0 gout0 γo ∗
-      dataKp g cl IC1 Out1 gic1 gout1 γo1 ∗ dataKBRen cl D Ds ∗ dataRegAt c j Ds ∗
+      dataKp g cl IC1 Out1 gic1 gout1 γo1 ∗ dataKBRen cl Ds ∗ dataRegAt c j Ds ∗
       (□ ∀ i : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) (.crash i cl.KBc IC0 Out0 gic0 gout0 γo rfl cl.hKBt)) ∗
       (□ ∀ i : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) (.crash i cl.KBc IC1 Out1 gic1 gout1 γo1 rfl cl.hKBt)) ⊢
     dataRestartModes cfg clr c cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Ds := by
@@ -1524,7 +1976,7 @@ theorem dataRestartModes_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   ihave #HI1 := dataIcLaw clr (bootP (storage.openLimit cfg)) g cl IC1 Out1 gic1 gout1 γo1 $$ Hl1
   ihave #Hst := dataStop cfg c cl g γt d J i0 D γo
   ihave #Hrec := dataRecLaw cfg c cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Ds dsn hnf hdst
-    hdb hDs hidx $$ [$Hmv $Hreg]
+    hdb hDs $$ [$Hmv $Hreg]
   iframe Hkp Hst Hrec HI0
   isplitl [Hc Hin]
   · iunfold dataFx; iframe Hc Hin
@@ -1557,22 +2009,253 @@ theorem dataImgG_parts (c : DataN) (cl : DataCl GF) (g : DataG) (j : w64) (D : b
   iunfold dataRegAt
   iframe Hr Hc
 
-/-- (D13 (2), n2os, 2026-12-09; proving-2's request for the revival's take `bootRevTake` over `isDataStore`)
-**A saved image taken from the data store's snapshot directory, sealed**: `snapDir_take` at the store's handle
-(`snapHandle`, the invariant at the body's token `γk`; `snapDirInvB` needs no open handle `snapDirOpen`), the images
-`dataImgG` and removal facts `dataRmG` (both guarded by the birth mark). The caller's removal counter `R` refutes
-`j`'s removal and is raised past it (`srvSnapTake`'s `snapRmM_take` at M5). The image's facts: `dataImgG_parts`. -/
-theorem dataSnapTake (c : DataN) (cl : DataCl GF) (g : DataG) (γk : GName) (j : w64) (R R' : IProp GF) :
-    ⊢ £ 1 -∗ snapHandle c cl g γk -∗ snapSaved c.γd j -∗ R -∗ (R -∗ dataRmG cl g j -∗ False) -∗
-      (R ==∗ R' ∗ □ dataRmG cl g j) -∗
-      |NC={⊤}=> ∃ Dj : backend.Data, storage.snapHeld (snap.snapDBPath (config.snapDirOf c.dd) j) Dj R' ∗
-        □ dataImgG c cl g j Dj := by
-  iintro Hlc #Hh #Hsv HR Hno Hup
-  iunfold snapHandle at Hh
-  icases Hh with ⟨%γl, %γh, #Hinv⟩
-  ihave #HB : iprop(snapDirInvB (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG cl g)) $$ []
-  · iunfold snapDirInvB; iexists γk, γl, γh; iexact Hinv
-  iapply (snapDir_take (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG cl g) j R R') $$ Hlc HB Hsv HR Hno Hup
+/-- ((β′), H7-restcrash 2026-12-09) **A born body's floor, lent out** with a continuation that takes it back (the
+pre-birth arms refute the birth certificate `dataBorn`: their lifecycle half is `dataFresh`). -/
+theorem dataBody_floor (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph : DataPh) :
+    dataBorn c.γf ∗ dataBodyAt c cl g d ph ⊢
+      ∃ (x : Nat) (Rc : w64 → Ino → IProp GF), dataFloorT c cl g x Rc ∗ (dataFloorT c cl g x Rc -∗ dataBodyAt c cl g d ph) := by
+  cases ph with
+  | first =>
+    simp only [dataBodyAt]
+    iintro ⟨Hbo, (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %h, Hf, -⟩ | HL)⟩
+    rotate_left
+    · icases dataFirstLeft_fresh c cl g d $$ HL with ⟨%b, Hf, -⟩
+      iunfold dataFresh at Hf
+      iunfold dataBorn at Hbo
+      icases dghostVar_agree c.γf _ _ _ _ $$ Hf Hbo with %hc
+      simp at hc
+    iunfold dataFresh at Hf
+    iunfold dataBorn at Hbo
+    icases dghostVar_agree c.γf _ _ _ _ $$ Hf Hbo with %hc
+    simp at hc
+  | opened =>
+    simp only [dataBodyAt]
+    iintro ⟨Hbo, ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b, %x, %h, Hf, -⟩⟩
+    iunfold dataFresh at Hf
+    iunfold dataBorn at Hbo
+    icases dghostVar_agree c.γf _ _ _ _ $$ Hf Hbo with %hc
+    simp at hc
+  | moved =>
+    simp only [dataBodyAt]
+    iintro ⟨Hbo, ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J, %i0, %Dl, %Dc, %b, %x, %h, Hf, -⟩⟩
+    iunfold dataFresh at Hf
+    iunfold dataBorn at Hbo
+    icases dghostVar_agree c.γf _ _ _ _ $$ Hf Hbo with %hc
+    simp at hc
+  | run o =>
+    simp only [dataBodyAt]
+    iintro ⟨-, ⟨%jd, %J, %i0, %Dl, %Dc, %x, %h, H1, Hx, Hrest⟩⟩
+    iexists x, noRec
+    iframe Hx
+    iintro Hx
+    iexists jd, J, i0, Dl, Dc, x
+    isplitr; · ipureintro; exact h
+    iframe H1 Hx
+    iexact Hrest
+  | ropen γo =>
+    simp only [dataBodyAt]
+    iintro ⟨-, ⟨%jd, %J, %i0, %Dl, %Dc, %x, %h, H1, Hx, Hrest⟩⟩
+    iexists x, noRec
+    iframe Hx
+    iintro Hx
+    iexists jd, J, i0, Dl, Dc, x
+    isplitr; · ipureintro; exact h
+    iframe H1 Hx
+    iexact Hrest
+  | ren j =>
+    simp only [dataBodyAt]
+    iintro ⟨-, ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, %h, H1, Hx, Hrest⟩⟩
+    iexists x, (dataRenRec c cl g j is Ds xr er)
+    iframe Hx
+    iintro Hx
+    iexists jd, J, i0, is, Ka, Kb, Dn, Ds, x, xr, er
+    isplitr; · ipureintro; exact h
+    iframe H1 Hx
+    iexact Hrest
+
+/-- (#92 d4 M′ C2, 2026-12-10) **A born body's durable spine `member/snap`** (persistent, the body kept): the born arms'
+root `(c.dd, jd) ∈ c.R` and their spine to the snapshot directory `J` (the pre-birth arms refute `dataBorn`). The take
+marks `J`, and A4's `lendRoots_js_eq` gives code's directory `js = J`. -/
+theorem dataBody_spine (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph : DataPh) :
+    dataBorn c.γf ∗ dataBodyAt c cl g d ph ⊢
+      (□ ∃ (jd J : Ino), ⌜(c.dd, jd) ∈ c.R⌝ ∗ osSpineDur jd [go!"member", go!"snap"] J) ∗ dataBodyAt c cl g d ph := by
+  cases ph with
+  | first =>
+    simp only [dataBodyAt]
+    iintro ⟨Hbo, (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %h, Hf, -⟩ | HL)⟩
+    rotate_left
+    · icases dataFirstLeft_fresh c cl g d $$ HL with ⟨%b, Hf, -⟩
+      iunfold dataFresh at Hf
+      iunfold dataBorn at Hbo
+      icases dghostVar_agree c.γf _ _ _ _ $$ Hf Hbo with %hc
+      simp at hc
+    iunfold dataFresh at Hf
+    iunfold dataBorn at Hbo
+    icases dghostVar_agree c.γf _ _ _ _ $$ Hf Hbo with %hc
+    simp at hc
+  | opened =>
+    simp only [dataBodyAt]
+    iintro ⟨Hbo, ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b, %x, %h, Hf, -⟩⟩
+    iunfold dataFresh at Hf
+    iunfold dataBorn at Hbo
+    icases dghostVar_agree c.γf _ _ _ _ $$ Hf Hbo with %hc
+    simp at hc
+  | moved =>
+    simp only [dataBodyAt]
+    iintro ⟨Hbo, ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J, %i0, %Dl, %Dc, %b, %x, %h, Hf, -⟩⟩
+    iunfold dataFresh at Hf
+    iunfold dataBorn at Hbo
+    icases dghostVar_agree c.γf _ _ _ _ $$ Hf Hbo with %hc
+    simp at hc
+  | run o =>
+    simp only [dataBodyAt]
+    iintro ⟨-, ⟨%jd, %J, %i0, %Dl, %Dc, %x, %h, H1, Hx, #Hsp, Hrest⟩⟩
+    isplitr
+    · iintro !>; iexists jd, J; iframe Hsp; ipureintro; exact h.2.1
+    iexists jd, J, i0, Dl, Dc, x
+    isplitr; · ipureintro; exact h
+    iframe H1 Hx Hsp Hrest
+  | ropen γo =>
+    simp only [dataBodyAt]
+    iintro ⟨-, ⟨%jd, %J, %i0, %Dl, %Dc, %x, %h, H1, Hx, #Hsp, Hrest⟩⟩
+    isplitr
+    · iintro !>; iexists jd, J; iframe Hsp; ipureintro; exact h.2.1
+    iexists jd, J, i0, Dl, Dc, x
+    isplitr; · ipureintro; exact h
+    iframe H1 Hx Hsp Hrest
+  | ren j =>
+    simp only [dataBodyAt]
+    iintro ⟨-, ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, %h, H1, Hx, #Hsp, Hrest⟩⟩
+    isplitr
+    · iintro !>; iexists jd, J; iframe Hsp; ipureintro; exact h.2.2.1
+    iexists jd, J, i0, is, Ka, Kb, Dn, Ds, x, xr, er
+    isplitr; · ipureintro; exact h
+    iframe H1 Hx Hsp Hrest
+
+private theorem snapDirN_sub_noData : (↑snapDirN : CoPset) ⊆ (⊤ : CoPset) \ ↑dataN := by
+  intro q hq
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => dataN_snapDirN q ⟨hn, hq⟩⟩
+
+private theorem osShN_sub_noData : (↑osShN : CoPset) ⊆ (⊤ : CoPset) \ ↑dataN := by
+  intro q hq
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => dataN_osShN q ⟨hn, hq⟩⟩
+
+/-- (D13 (2); (β′), H7-restcrash 2026-12-09, ledger "(β′) the take token pins the boot floor"; M′'s lend, #92 d4 C2
+2026-12-10, ledger "M′ C2/C3") **The revival's take inside the data store, lent**: a saved image at `j` above the boot
+floor `x0` taken from the store's own snapshot directory (`config.snapDirOf c.dd`, `c.γd`), lent: code gets half of the
+name's claim with the file's inode only (`snapHeldQ … ½ js (· = i) True`), the store's floor keeps the rest
+(`dataLend`). The store's invariant is opened (a born body, `dataBorn`), its spine read (`dataBody_spine`), its floor lent
+(`dataBody_floor`) and opened with code's half of the take token (`dataFloorT_open`: the removal counter at most
+`x0 + 1 ≤ j`, refuting `j`'s removal); the take (`snapDir_takeQ_mask`, at `⊤ ∖ ↑dataN`) mints the mark at the store's
+directory `J` (both halves of the take token updated, one discarded), which is the removal fact `dataRmG c g j`; the
+token lent (`snapHeld_lend`); the record's roots are the store's (A4: `osSharedInv_roots`, `osRoots_agree`) and its
+directory `js` the store's `J` (`lendRoots_js_eq`, the store's root a clean path: `snapDirOf_joinPath_root`); the floor
+closed lent (`dataFloorT_lend`). The image's facts: `dataImgG_parts`. -/
+theorem dataSnapTake (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j : w64) (x0 : Nat)
+    (hj : x0 < uint.nat j) :
+    ⊢ £ 1 -∗ isDataStore c cl g γt -∗ dataBorn c.γf -∗ walBornG g.γbn -∗
+      snapDirInvB (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) -∗ snapSaved c.γd j -∗
+      dataTakeFree g x0 -∗
+      |NC={⊤}=> ∃ (Dj : backend.Data) (js i : Ino), dataTakeMark g j js ∗
+        storage.snapHeldQ (snap.snapDBPath (config.snapDirOf c.dd) j) (1 : Qp).half js (fun i' => iprop(⌜i' = i⌝))
+          iprop(True) ∗ □ dataImgG c cl g j Dj := by
+  iintro Hlc2 #Hst #Hbo #Hbn #Hsb #Hsv Htf Hnc
+  iunfold isDataStore at Hst
+  icases Hst with ⟨#Hinv, #HH⟩
+  imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, Hclose⟩
+  icases Hi with >Hi
+  icases Hi with (Hrep | ⟨Hc, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hc
+  iunfold dataRep at Hrep
+  icases Hrep with ⟨%d, Ha, %ph, Hb⟩
+  icases dataBody_spine c cl g d ph $$ [Hb] with ⟨#Hsp, Hb⟩
+  · iframe Hbo; iexact Hb
+  icases Hsp with ⟨%jd, %J, %hjd, #Hsp⟩
+  icases dataBody_floor c cl g d ph $$ [Hb] with ⟨%x, %Rc, Hx, Hback⟩
+  · iframe Hbo; iexact Hb
+  icases dataFloorT_open c cl g x x0 Rc $$ [Hx Htf] with ⟨Hix, %hx, ⟨%n, Hn, %hn⟩, Ht1, Ht2⟩
+  · iframe Hx Htf
+  -- the take, its update minting the mark at the store's directory `J`
+  imod snapDir_takeQ_mask ((⊤ : CoPset) \ ↑dataN) snapDirN_sub_noData (config.snapDirOf c.dd) c.γd
+      (dataImgG c cl g) (dataRmG c g) j iprop(monoNatAuthOwn c.γrm 1 n ∗ dataTakeFree g x0 ∗ dataTakeFree g x0)
+      iprop(True) iprop(monoNatAuthOwn c.γrm 1 n ∗ dataTakeMark g j J)
+      $$ Hlc2 Hsb Hsv [Hn Ht1 Ht2] [] [] Hnc with ⟨Hnc, ⟨Hn, #Hmk⟩, %Dj, Hheld, #Himg⟩
+  · iframe Hn Ht1 Ht2
+  · iintro ⟨Hn, Ht1, -⟩ Hrm
+    iunfold dataRmG at Hrm
+    icases Hrm with ⟨-, (Hrm | ⟨%Js, Hm⟩)⟩
+    · icases monoNatLbOwn_valid c.γrm 1 n (uint.nat j + 1) $$ Hn Hrm with %hv
+      exfalso; omega
+    · iunfold dataTakeMark at Hm
+      icases Hm with ⟨%x1, Hm⟩
+      iunfold dataTakeFree at Ht1
+      icases dghostVar_agree g.γtk _ _ _ _ $$ Hm Ht1 with %hag
+      simp at hag
+  · iintro ⟨Hn, Ht1, Ht2⟩
+    iunfold dataTakeFree at Ht1 Ht2
+    imod dghostVar_update_halves ((some (uint.nat j, J), x0) : Option (Nat × Ino) × Nat) g.γtk _ _ $$ Ht1 Ht2
+      with ⟨Ht1, -⟩
+    imod dghostVar_persist g.γtk _ _ $$ Ht1 with #Hm
+    ihave #Hmk : iprop(dataTakeMark (GF := GF) g j J) $$ []
+    · iunfold dataTakeMark; iexists x0; iexact Hm
+    imodintro
+    isplitr; · itrivial
+    iframe Hn Hmk
+    iintro !>
+    iunfold dataRmG
+    iframe Hbn
+    iright; iexists J; iexact Hmk
+  -- the token lent: code's half, the store's record
+  imod storage.snapHeld_lend _ _ _ $$ Hheld with ⟨%js, %i, Hcode, Hrec⟩
+  rcases hfs : theFs GF with _ | cf
+  · isimp only [onFs_none hfs] at Hrec
+    iexfalso; iexact Hrec
+  haveI hne : FsNoErrAll := fsNoErrOf hfs
+  isimp only [onFs_eq] at Hrec
+  icases Hrec with ⟨%R, %dr, %b, %h, %hp, #Hsi, #Hp, Hnm, #Hnc0, Hf⟩
+  obtain ⟨hpd, hb, hhb⟩ := hp
+  rw [bootSnap.snapDBPath_child] at hpd
+  obtain ⟨rfl, rfl⟩ := snapCrash.child_inj hb (snap.snapDBName_nameOk j) hpd.symm
+  -- the record's roots are the store's (A4), its directory the store's `J`
+  iunfold dataH at HH
+  icases HH with ⟨#Hsc, -⟩
+  imod osSharedInv_roots R ((⊤ : CoPset) \ ↑dataN) osShN_sub_noData $$ Hsi with #Hr
+  imod osSharedInv_roots c.R ((⊤ : CoPset) \ ↑dataN) osShN_sub_noData $$ Hsc with #Hrc
+  icases osRoots_agree R c.R $$ Hr Hrc with %hR
+  subst hR
+  imod osSharedInv_rootsOk c.R osShN_sub_noData $$ Hsc with %hRok
+  have hsdj := snapDirOf_joinPath_root hRok hjd
+  ihave #Hp' : iprop(osPathS c.R (joinPath c.dd [go!"member", go!"snap"]) DFrac.discard js) $$ []
+  · rw [← hsdj]; iexact Hp
+  have hcs : ∀ x ∈ [go!"member", go!"snap"], NameOk x := by
+    intro x hx
+    simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
+    rcases hx with rfl | rfl <;> decide
+  ihave %hjs := lendRoots_js_eq c.R c.R c.dd [go!"member", go!"snap"] DFrac.discard jd js J hRok hjd hcs
+    $$ Hrc Hp' Hrc Hsp
+  subst hjs
+  -- the record, the floor closed lent
+  ihave Hl : iprop(dataLend c cl g j js) $$ [Hnm Hf]
+  · iunfold dataLend
+    isplitr; · ipureintro; exact ⟨_, hfs⟩
+    iexists snap.snapDBName j, h, i, Dj
+    isplitr; · ipureintro; exact ⟨bootSnap.snapDBPath_child _ _, hb, hhb⟩
+    iframe Hp Hnm Hnc0 Hf Himg
+  ihave Hx := dataFloorT_lend c cl g x n Rc j js hn $$ [Hix Hn Hmk Hl]
+  · iframe Hix Hn Hmk Hl
+  imod Hclose $$ [Ha Hx Hback] with -
+  · inext
+    ileft
+    iunfold dataRep
+    iexists d
+    iframe Ha
+    iexists ph
+    iapply Hback $$ Hx
+  imodintro
+  iframe Hnc
+  iexists Dj, js, i
+  iframe Hmk Hcode Himg
 
 end modes
 

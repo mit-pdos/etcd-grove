@@ -240,7 +240,7 @@ theorem compCrash_treeClosed (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ex
 `dataBody_crash`, as `compCrash_data`): the body's spine (`dataBodyAt_spine`), `compCrash_treeClosed`, and
 `dataBody_crash` at three credits. Out: the new disk's WAL conjuncts at `W'` (`walRepC` at `L'` at a `walAbsCrash`
 successor, the crash token, `walAreaInv`, `W'.roots = a.R`), the WAL directory's call permission's other half, and the
-data directory at rest at a `dataAbsCrash` successor, carried. -/
+data directory at rest at a `dataAbsCrashP` successor (D10: at an open arm, the payload's backend; consumed by nobody), carried. -/
 theorem compCrash_dataClosed (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ext = Sf)
     (Q : Fs.OsState → Fs.OsState → Prop) (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
     (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (V' : Fs.Hist)
@@ -267,7 +267,7 @@ theorem compCrash_dataClosed (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ex
         Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, atCtx L'⟩) { a with W := W' } ∗
         (letI := a.ext; letI := a.semOk; letI := a.has;
           Fs.osCallPerm (L := atCtx L') (Fs.callKey a.R a.dir) (1 : Qp).half) ∗
-        ⌜Perennial.EtcdGrove.Robust.dataAbsCrash d d'⌝ ∗ Perennial.EtcdGrove.Robust.dataUnbornOut (hG := ⟨G, atCtx L⟩) c g ph ∗
+        ⌜Perennial.EtcdGrove.Robust.dataAbsCrashP ph d d'⌝ ∗ Perennial.EtcdGrove.Robust.dataUnbornOut (hG := ⟨G, atCtx L⟩) c g ph ∗
         Perennial.EtcdGrove.Robust.dataIdle L' c cl born d' ∗
         Perennial.EtcdGrove.Robust.dataCarry L' c cl born d' ∗
         Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D2 true V' := by

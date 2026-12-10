@@ -59,9 +59,12 @@ theorem dataBodyAt_bornPh [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
   | first =>
     iexfalso
     simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
-    icases Hbody with ⟨%bl, %jd, %cd, %ms, %n, %Dd, %b, -, Hf, -⟩
-    iapply dataBorn_fresh c.γf _ b $$ [Hf]
-    iframe Hb Hf
+    icases Hbody with (⟨%bl, %jd, %cd, %ms, %n, %Dd, %b, -, Hf, -⟩ | HL)
+    · iapply dataBorn_fresh c.γf _ b $$ [Hf]
+      iframe Hb Hf
+    · icases Perennial.EtcdGrove.Robust.dataFirstLeft_fresh c cl g d $$ HL with ⟨%b, Hf, -⟩
+      iapply dataBorn_fresh c.γf _ b $$ [Hf]
+      iframe Hb Hf
   | opened =>
     iexfalso
     simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
@@ -349,7 +352,7 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   obtain ⟨hdd, hwa, hR', hgeo⟩ := hN
   rw [← ha] at hwa hR' hgeo
-  obtain ⟨hne, hr, hia, hcl, hfit⟩ := hgeo
+  obtain ⟨hne, hr, hia, hcl, hfit, hpa⟩ := hgeo
   have hext : h.ext = Sf := (Hf.sem_eq.symm.trans h.has.sem_eq).symm
   have hsd : config.snapDirOf N.c.dd = joinPath N.c.dd [go!"member", go!"snap"] := by
     rw [config.snapDirOf_cleanAbs (bootSnap.cleanAbs_of_cleanAbsPath hcl)]
@@ -439,7 +442,7 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
     iexists N, { h.toWalA with W := W' }, Perennial.EtcdGrove.Robust.walAbsOfHist wm Hc Hc.length, d', md
     isplitr
     · ipureintro
-      exact ⟨hdd, hWA _ W' hwa hWR, hR', ⟨hne, hr, hia, hcl, hfit⟩,
+      exact ⟨hdd, hWA _ W' hwa hWR, hR', ⟨hne, hr, hia, hcl, hfit, hpa⟩,
         Perennial.EtcdGrove.Robust.absOf_walAbsOfHist S wm Hc.length hne' hrd hD, hsl⟩
     isplitl [Hrc]; · iexact Hrc
     isplitl [Hct]; · iexact Hct

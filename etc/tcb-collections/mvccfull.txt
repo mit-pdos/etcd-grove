@@ -15,7 +15,7 @@ axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk 14912861
 axiom Perennial.runtime.GOARCH_amd64 4149781558886266343
 axiom Perennial.runtime.GOOS_linux 3035051330998873930
 axiom Perennial.runtime.initFuncsOk 1977400571805749543
-axiom backend.newBoltLoggerZap.wp_proof 3605338957475861148
+axiom backend.newBoltLoggerZap.wp_proof 5374120538201924906
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom lease.Lease.expired.wp_proof 17234712924840690881
 axiom os.Getpagesize.wp_proof 906822807671832883

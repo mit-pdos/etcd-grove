@@ -44,10 +44,10 @@ theorem EtcdServer.waitLeader.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
   icases Hrf with ⟨-, -, -, -, -, -, -, -, -, #Het, #Htm, -, -, -, -, -, #Hlead, #Hcl, -, #Hpeers,
     -⟩
   iunfold srvPeersOk at Hpeers
-  icases Hpeers with ⟨-, #Hrc, -⟩
-  -- (T4) the cluster at its members' peer URLs `Ucl`
-  iunfold membership.isRaftCluster at Hrc
-  icases Hrc with ⟨%Ucl, #Hrc⟩
+  icases Hpeers with ⟨-, -, -, #Hpup⟩
+  -- (T4) the cluster at its members' peer URLs `Ucl`, (lease 7(b)) all plain
+  iunfold srvPeerUrlsPlain at Hpup
+  icases Hpup with ⟨%Ucl, #Hrc, %Hplain⟩
   iunfold isServerReadM at Hrd
   icases Hrd with ⟨%v, #Hw⟩
   iunfold srvReadFieldsAtM at Hw
@@ -175,7 +175,7 @@ theorem EtcdServer.waitLeader.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
     iapply BigAndL.bigAndL_nil.2
     itrivial
   · -- a leader
-    icases Hl with (%Hnl | ⟨%mv, %pus, %cus, Hm, Hpus, -⟩)
+    icases Hl with (%Hnl | ⟨%mv, %pus, %cus, Hm, Hpus, -, %Hku⟩)
     · exact absurd Hnl (by assumption)
     ipersist Hm
     ipersist Hpus
@@ -195,6 +195,9 @@ theorem EtcdServer.waitLeader.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
       · ipureintro; rfl
       iexists mv, pus
       iframe #
+      ipureintro
+      obtain ⟨k, hk⟩ := Hku
+      exact fun u hu => Hplain k pus u hk hu
 
 end proof
 

@@ -3396,9 +3396,12 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
       simp only [apply.txnOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
       icases Hok' with ⟨%tw, %hm', %rq', %t', %x, %x', %l, %skip, %Hst, ⟨#Hout, %Hnil⟩, Hhdr, #Hrtc, #Hcert, HMint, #Hwit,
         Hcok, Hrcpt, %Hwf, ⟨%ltq, %Hltq, HQv⟩⟩
-      -- (auth-lease S3b D7) the transaction's lease liveness: the handler's answer does not carry it
-      ihave HQv : iprop(∃ lt, ⌜E.authOn = false ∨ ρ.kv.lm = .none → lt = []⌝ ∗ opDepQ d (kvStateOf x.log lt)) $$ [HQv]
-      · iexists ltq; iframe HQv; ipureintro; exact Hltq.1
+      -- (auth-lease S3b D7) the transaction's lease liveness, carried to the handler's answer
+      -- (2026-12-09, `txn.Commit.spec`'s `PathsLeaseOk`)
+      ihave HQv : iprop(∃ lt : LeaseTable, ⌜(E.authOn = false ∨ ρ.kv.lm = .none → lt = []) ∧
+          (l ≠ x.log → txn.PathsLeaseOk (mvcc.stateAfter x.log) lt.ids
+            (t'.branch (txn.txnOk (mvcc.stateAfter x.log) t')))⌝ ∗ opDepQ d (kvStateOf x.log lt)) $$ [HQv]
+      · iexists ltq; iframe HQv; ipureintro; exact Hltq
       ihave #Hresp := Hout
       iunfold txn.txnResponseIs at Hresp
       icases Hresp with ⟨-, #Hf⟩

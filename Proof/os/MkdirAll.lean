@@ -223,7 +223,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
       as %fi %err ⟨Hpc, Hperm, Hres⟩
     · (try rw [hkr]); (try rw [hkb]); iframe; iframe #
     (try rw [hkr]); (try rw [hkb])
-    icases os.osPathS_unchild R (joinPath r0 cs) b j J ε a' hb $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
+    icases Fs.osPathS_unchild R (joinPath r0 cs) b j J ε a' hb $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
     · iframe
     icases osNames_agree j (.only [b]) _ _ h'' h' $$ Hne Hnb with %he
     subst he

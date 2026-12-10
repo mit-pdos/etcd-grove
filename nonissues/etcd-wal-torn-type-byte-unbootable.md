@@ -66,3 +66,8 @@ work landed; that work has landed, and W1 exempts the bytes.)
 A fix, if the case were reachable, would make `Repair` truncate before a record of an unknown type,
 or `ReadAll` treat a type-0 record above the last CRC-checked point as a torn tail
 (`io.ErrUnexpectedEOF`).
+
+Fork-side alternative (UNTESTED, an inference of the 2026-12-09 torn-first-Save review,
+`/shared/tmp/zeldovich-coordinator/nomode-n3/logs/h7/tornfatal/report.md`): the fork's `wal.Unsaved` could return
+`(true, nil)` when a type-0 record (or a decode error) follows only entries, so that bootstrap sends this case to
+`Discard` instead of reaching `ReadAll`'s `Fatal` (`bootstrap.go:866`).

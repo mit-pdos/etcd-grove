@@ -6,6 +6,7 @@ module
 
 public import Spec.encoding.base64.Encoding__decodeQuantum
 public import Proof.encoding.base64.Lemmas
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -296,7 +297,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof :
                                   have hy2' : s[sint.nat w]? = some y2 := by
                                     rw [show sint.nat w = (sint.Z w).toNat by word]; exact hy2
                                   have hws : sint.nat (w + W64 1) = sint.nat w + 1 := by
-                                    have := Hsl.1; have := Hw.2.1; word
+                                    have := Hsl.1; have := Hw.2.1; (clear_props_except [Hif, Hw, hsi0]; word)
                                   have hW := Hw.2.2
                                   try wp_auto
                                   rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word⟩)]

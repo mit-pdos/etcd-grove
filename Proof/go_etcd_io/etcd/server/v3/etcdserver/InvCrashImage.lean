@@ -1160,7 +1160,9 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
       membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
-      clusterVerLogOk L ∧
+      (clusterVerLogOk L ∧
+        -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
+        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk (restModel (W64 0) γ.boot L).mem) ∧
       -- (A-1, 2026-11-28) as `bootstrapRestartContract`'s: `bootOkR` asserts it
       (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       -- (AR-10, S5, 2026-12-03) a fresh storage registry: after a crash the heap is new, so an old
@@ -1219,7 +1221,7 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
       -- (G12c, S6, 2026-12-03, provisional, asked on #50) as case 1's
       γ.cl.bootLen = γ.boot.length ∧
       -- (G12b, S6, 2026-12-03, approved, coordinator-E #50 17:25) the bootstrap log inside the snapshot (see the
-      -- docstring): the image tie `bootClusterImageR` holds only at an image past the bootstrap log
+      -- docstring): the image tie (`bootClusterImageR`, retired F12 2026-12-10) holds only at an image past the bootstrap log
       γ.cl.bootLen ≤ σ.b ∧
       -- (B4, bootstrap restart S5, 2026-12-03) as case 1's
       (σ.b = 0 → σ.base.term' = W64 0) ∧
@@ -1232,7 +1234,9 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
       membership.allVoters (restModel (W64 0) γ.boot Ls).mem ∧
-      clusterVerLogOk Ls ∧
+      (clusterVerLogOk Ls ∧
+        -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
+        membership.clusterImageOk (restModel (W64 0) γ.boot Ls).bk (restModel (W64 0) γ.boot Ls).mem) ∧
       -- (A-1, 2026-11-28) as case 1's, at the snapshot file's index `j` (`bootOkR`'s)
       (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       -- (G7, bootstrap restart S5, 2026-12-03, the coordinator's decision (b)) the backend file exists (`D ≠ ∅`):

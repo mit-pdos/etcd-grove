@@ -7,6 +7,7 @@ module
 
 public import Spec.encoding.base64.Encoding__Encode
 public import Proof.encoding.base64.Lemmas
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -185,9 +186,9 @@ theorem base64.Encoding.Encode.wp_proof :
         have := Hsw; word
       have hss : slice.slice (slice.slice src w8 (W64 ↑(3 * k)) src.len) w8 (W64 3)
           (src.len - W64 ↑(3 * k)) = slice.slice src w8 (W64 ↑(3 * (k + 1))) src.len := by
-        rw [slice_slice _ _ _ _ _ (by word)]
+        rw [slice_slice _ _ _ _ _ (by (clear_props_except [Hif, Hsl, h3k]; word))]
         congr 1
-        · word
+        · (clear_props_except []; word)
         · word
       rw [ite_eq_left_of_eq_true _ _ (eq_true hsc), hss]
       try wp_auto
@@ -197,9 +198,9 @@ theorem base64.Encoding.Encode.wp_proof :
       have hds : slice.slice (slice.slice dst w8 (W64 ↑(4 * k)) dst.len) w8 (W64 4)
           (dst.len - W64 ↑(4 * k)) = slice.slice dst w8 (W64 ↑(4 * (k + 1))) dst.len := by
         have := Hdl.1
-        rw [slice_slice _ _ _ _ _ (by word)]
+        rw [slice_slice _ _ _ _ _ (by (clear_props_except [Hdl, hout]; word))]
         congr 1
-        · word
+        · (clear_props_except []; word)
         · word
       rw [ite_eq_left_of_eq_true _ _ (eq_true hdc), hds]
       try wp_auto
