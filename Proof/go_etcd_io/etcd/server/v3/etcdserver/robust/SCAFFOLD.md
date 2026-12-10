@@ -747,7 +747,7 @@ translated (project `putget-dist`). Lean (`examples/etcd/dist/bootonly/`):
   the five out-of-class cases fail (checked by hand).
 - `Spec/.../server/bootOnlyClass.lean`, `Proof/.../server/bootOnlyClass.lean`: `bootOnlyClass` returns `true` only in
   the class (`d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0`, `Hcls` verbatim).
-- `Proof/.../BootOnlyDefs.lean`: `bootOnlyProg`, `bootServers`.
+- `Spec/.../dist/bootonly/BootOnlyDefs.lean`: `bootOnlyProg`, `bootServers` (moved from `Proof/` with the statement's approval, #84 7593617885).
 - `Proof/.../BootOnlyRobust.lean` (in `etc/tier-linking.txt`) contains:
   - `member_bootonly_R`, `clusterStartBootOnly_R` and `etcdBootOnly_R`: ThmA's three for `bootOnlyProg`, **over every
     realization `I` with `MemberDiskI.Laws`**, with no `hServe`, for a deployment of the class (`Hd`, `Hcls`, as

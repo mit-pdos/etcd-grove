@@ -29,7 +29,7 @@ hypothesis is discharged and the proof file becomes `TopLevelRobustness.lean`, w
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelRobustness
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.BootOnlyDefs
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.BootOnlyDefs
 
 @[expose] public section
 

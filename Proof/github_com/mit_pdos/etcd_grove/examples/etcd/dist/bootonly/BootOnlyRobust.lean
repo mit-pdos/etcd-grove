@@ -3,7 +3,7 @@
 # `etcd/dist/bootonly`: the boot-only crash statement's proof (#92 M3)
 
 The skeleton of `etcd_robust` over the member-disk facade: every member runs `server.MainBootOnly` (`bootOnlyProg`,
-`BootOnlyDefs.lean`) on a machine that may crash and restart, through a generic realization of the facade.
+`Spec/.../dist/bootonly/BootOnlyDefs.lean`) on a machine that may crash and restart, through a generic realization of the facade.
 `etcd_bootonly_robust.spec` (`Spec/.../dist/bootonly/TopLevelRobustness.lean`) is proved from theorem A's open laws
 but `Serve` (`BootOnlyOpenLaws`), a hypothesis; no `sorry` (`#print axioms etcd_bootonly_robust_of_laws`: the
 trust-boundary axioms only, 2026-12-09).
