@@ -8,6 +8,43 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-09: hNS H7 snap-lend (hTM, hSS): the data store's member and snap claims split ½ body / ½ code (R1), and a flag `w` for the snapshot directory between its mkdir and the close (R2) (the H7 lead approved the sketch and its delta, 2026-12-09)
+
+- **Definitions.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/robust/DataRep.lean` (defs tier, no spec text):
+  - (R1) BEFORE: `dataDirs` holds `cd.own jd 1` and `dataSubRowA e 1 ½ ms` (every claim of `jd` and `jm` whole in the
+    body). AFTER: `dataDirs` holds `cd.own jd ½` and `dataSubRowA e ½ ½ ms` (half of every claim of `jd` and `jm`);
+    `dataCodeF`/`dataCodeFx` add, at code's γdr state `x`, `dataRowC x` (the other halves: `cd.own jd ½`, `cm.own jm ½`).
+    Summed, the same claims as before. (Amended before the edit, 2026-12-09: the sketch's `ownB`/`ownC`, code holding
+    only `.only [x]` ½, is too little: `TouchDirAll(dd)` (hTD) and the probe of a leftover `member` write `.touch`, in
+    `.except [x]`, and need code's fraction of it; uniform halves serve every lent step, and the crash claims, already
+    at ½ (`dirClL`), lose only `dirCl_own_half`.)
+  - (R2) `dataDirs` gains a Bool `w`: js's part of the row is `osNames js (.except []) ½ hs` at `w = true` (from the lent
+    mkdir of `snap` until the close after `bootstrapSnapshot`) and `osNames js (.only [db]) ½ hs` at `w = false` (as
+    today). `.first` holds `∃ w`; `.opened`/`.moved` take `w = false`.
+- **Why.** hTM (`bootFirstG.touchM.law`) and hSS (`bootFirstG.snap.law`) call `TouchDirAll(member)` and
+  `bootstrapSnapshot` in their lent forms: code needs a fraction of `(jd, .only [member])` and `(jm, .only [snap])` and a
+  store-side `osNamesLendMk` for the body's share. With every claim whole in the body code has no fraction; a lent-out
+  `DataPh` arm would lose the crash shape (`dataBody_crash_first` reads each crash outcome off the body's claims). So the
+  lend is per fs step, opening the store's invariant inside the step's `osAUnc` (`dataFirstOpenGlue`'s pattern), in a new
+  `robust/DataSnapLend.lean` (defs tier).
+- **Crash shape.** R1: unchanged (`dataClA_claims` takes the body's halves directly). R2 (corrected 2026-12-09, before
+  its edit): at `w = true` the snapshot directory's invariant is not carved yet (`snapDir_carve` needs `(js, .except [])`
+  whole, code holds half until the close), so `dataSnapsB` is at `made = false` with `js` made, and
+  `dataBody_crash_first`'s kept-`member/snap` arm needs a new crash lemma (`snapDirRawNA` at the new generation from the
+  body's half of an uncarved touch-only `js`; a real proof, no premise). Order (the H7 lead's ruling): R1 with hTM lands
+  first, R2 with hSS after.
+- **Open item (named, not claimed): `dataBootF`'s allocation.** `dataBootF` (unwritten; `memBootFK.law`'s producer of
+  `dataCodeF`) must allocate the row's claims halved between the body and code (`dataRowC`), `cd` split at `member`
+  (`.split member _ _`, so that hTM's `Mkdir` lends `(jd, .only [member])`), and establish `dataMsTie jd cd ms` (a leftover `member`/`member/snap` named
+  in `ms` is the claims' current entry, `dataLeftHA` at the crash's histories and their coherence). No lemma states it; whatever needs it before `dataBootF` exists takes it
+  through a named law with a SCAFFOLD witness row (H7 told first). SCAFFOLD row added.
+- **Reach.** Static: DataRep's importer cone declares no axiom and contains none of `EtcdBootCOff.lean`,
+  `ClusterStartCC.lean`, `robust/ThmA.lean`. Expected: tcb rows identical to gates-2d77's 40, theorem-loc identical
+  (`etcdBootCOff_holds` 660, `clusterStartDCC` 28,860, `member_crash_boot_R` 27,331); checked before and after the round.
+- **SpecPlan.** No spec of `SpecPlan/` names the data store's representation: nothing to converge with.
+- **Decision.** The H7 lead, 2026-12-09 ("delta OK, go ahead: ledger entry first, then the edits"); R1/R2 and the
+  per-step lend are the sketch's (`logs/h7/data2/snaplend-sketch.md`).
+
 ## 2026-12-09: hNS H7 B2-lent follow-up: `bootstrapSnapshot.spec` stated through `bootstrapSnapshot.specAt cfg m` (no change of meaning)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`. BEFORE: `bootstrapSnapshot.spec :=
