@@ -424,8 +424,9 @@ theorem etcdPutSpecVOn_mono (Γ : DistView) : postMonoMd (Req := pbPutRequest) (
   iexists Q
   iframe Hl HL
   iintro %r H1 H2
-  iapply Hw
-  iapply Hk $$ H1 H2
+  ihave Hr := Hk $$ H1 H2
+  ispecialize Hw $$ %r Hr
+  iexact Hw
 
 /-- `DeleteRange`'s entry is monotone in its reply. -/
 theorem etcdDeleteSpecVOn_mono (Γ : DistView) : postMonoMd (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) (etcdDeleteSpecVOn (GF := GF) Γ) := by
@@ -437,8 +438,9 @@ theorem etcdDeleteSpecVOn_mono (Γ : DistView) : postMonoMd (Req := pbDeleteRang
   iexists Q
   iframe HL
   iintro %r H1 H2
-  iapply Hw
-  iapply Hk $$ H1 H2
+  ihave Hr := Hk $$ H1 H2
+  ispecialize Hw $$ %r Hr
+  iexact Hw
 
 end client
 
