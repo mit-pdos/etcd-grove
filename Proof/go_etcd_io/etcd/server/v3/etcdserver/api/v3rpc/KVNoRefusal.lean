@@ -226,7 +226,7 @@ theorem nrErr_mvccVar (e : GoInterface) :
         (globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ e : IProp GF)) -∗
       nrErr e := by
   iintro #Pm #Pa #He
-  ihave #Hm : (go_etcd_io.etcd.server.v3.storage.mvcc.mvccInit : IProp GF) $$ []
+  ihave Hm : (go_etcd_io.etcd.server.v3.storage.mvcc.mvccInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pm
   icases Hm with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, #CC, #CF, -⟩
@@ -367,44 +367,31 @@ theorem nrErr_checkRoErrIs (e : GoInterface) :
   · subst He
     iapply nrErr_mvccVar _ $$ Pm Pa [Hc]; iright; iexact Hc
 
-/-- **An auth variable** (`authErrVarIs`, non-nil) gives no refusal, or is one of the three auth
-refusal variables (`authRefusalKeys`), which the request's reason must exclude. -/
+/-- **An auth variable** (`authErrVarIs`, non-nil) gives no refusal, or is one whose message is an
+auth refusal variable's (`authRefusalMsgs`), which the request's reason must exclude. -/
 theorem nrErr_authErrVarIs (e : GoInterface) (hne : e ≠ GoInterface.nil) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
       authErrVarIs e -∗ nrErr e ∨
-        ∃ X : GoString, ⌜X ∈ go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authRefusalKeys⌝ ∗
+        ∃ X m : GoString, ⌜(X, m) ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs ∧ m ∈ authRefusalMsgs⌝ ∗
           (globalAddr X ↦□ e : IProp GF) := by
   iintro #Pa #H
   iunfold authErrVarIs at H
   icases H with (%Hn | ⟨%g, %ea, %Hg, #Hge, %He⟩)
   · exact absurd Hn hne
   subst He
-  by_cases hk : g ∈ go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authRefusalKeys
-  · iright
-    iexists g
-    iframe Hge
-    ipureintro; exact hk
-  ileft
   obtain ⟨⟨g', m⟩, hmem, hg⟩ := List.mem_map.1 (authErrVarNames_sub Hg.1)
   simp only at hg
   subst hg
-  ihave #Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
+  by_cases hm1 : m ∈ authRefusalMsgs
+  · iright
+    iexists g', m
+    iframe Hge
+    ipureintro; exact ⟨hmem, hm1⟩
+  ileft
+  ihave Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pa
   icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
   ihave #Hc := EtcdGrove.errVarCells_mem hmem $$ HAC
-  -- the auth variables' messages are distinct, so `m` is an auth refusal message only for its key
-  have hm1 : m ∉ authRefusalMsgs := by
-    intro hr
-    apply hk
-    simp only [go_etcd_io.etcd.server.v3.auth.authErrMsgs, List.mem_cons, Prod.mk.injEq,
-      List.not_mem_nil, or_false] at hmem
-    simp only [authRefusalMsgs, List.mem_cons, List.not_mem_nil, or_false] at hr
-    simp only [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authRefusalKeys, List.mem_cons,
-      List.not_mem_nil, or_false]
-    rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-      (revert hr; decide)
   have hm2 : m ∉ go_etcd_io.etcd.cache.v3.refusalDescs := by
     intro hr
     have ht : m ∈ go_etcd_io.etcd.server.v3.auth.authErrTexts := by
