@@ -3505,3 +3505,38 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `realTimeLbK`), `reachedBy_of_lbK`; the cone with the temporary `sorry` at `lessor__Promote.lean:895`
   (`tmp/pg42/full.sh LOG REV`).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
+
+## pg43 (2026-12-11, promise ghost session 43: S7c's unblocked part: the spend makes the record, green; E's ruling on pg42 recorded)
+
+- **Ruling** (coordinator-E, #84 7603320159), recorded in pg42's ledger decision line: (A), the epoch record under
+  `⌜xS3 ∧ ¬ leasesNoExpiry⌝ -∗` in the posts of `Promote.spec`, `lessorOk` and `leasePromote.spec`, `promoRecK` outside
+  the guard. E asks for the places where a consumer needs `¬ leasesNoExpiry` from the case split (list below).
+- **Applied (ruling 2, the record's mint):** `claimSpend`'s post (`LeaseTimeInv.lean`) `spRow γk mid γa c ∗ c ↪[γk.lt.eo]□
+  (some γl) ∗ ∃ (k : w64) (τp : Rat), ⌜uint.nat k = c⌝ ∗ promoRecK γk k τp γl ∗ realTimeLbK γk τp ∗
+  leasetiming.clockTieX γk`, unguarded. `kvInv_claimSpendRec` (`KVAuthModel.lean`, replacing `kvInv_claimSpend`): takes
+  the committed `srvRLogLb γ P`, the requested `monoListLbOwn γk.rlog Pc`, `srvEqv γ P Pc`, `uint.nat (kvClaim γk Pc) = c`;
+  opens `promoN` then `kvMainN` (at `⊤ \ ↑promoN`, `mask_ndot_ne'`), refutes a record of the claim with the promote token
+  (`eoInvK_unspent`, new, `LeaseTimeInv.lean`), spends (`eoInvK_spend`), records at `k := kvClaim γk P` with `τp` the
+  latest registration's (`realTimeLbK_maxL`, new: every registration precedes the record), and gives the mirror
+  (`leaseTimeInvK`'s, under `hlm`). `applyEntryNormal` passes `A ++ [m]`, `Pc`, `hlast.1` and `kv_claimPfx_on`'s
+  `srvEqv`. `lease.reachedBy` (`InvLessor.lean`, design §1.1 (e)'s text: needed by the next lemma; no spec uses it yet),
+  `clockTieInv_lower` (`ClockMirror.lean`: a `realTimeLbK` bound is the extension's) and `reachedBy_of_lbK`
+  (`LeaseTimeGhost.lean`, section `srvH` at a `HeapGS`, as `clockTieX_raiseH`: `clockTieX γk -∗ realTimeLbK γk X -∗
+  |={E}=> lease.reachedBy X`, `↑clockTieN ⊆ E`). `leasePromote` drops the record for now (`⟨Hr, #He, -⟩`).
+- **Built:** green (VM: narrow first, `tmp/pg43/b2.log`; then the leaves of `etc/importers.py --git 3f9d06e7a1 --leaves`, 230, with the temporary `sorry` at `lessor__Promote.lean:895`, off in the tree, `tmp/pg43/f1.log`). No remaining errors. `etc/tier-check.py --check`: ok.
+- **¬leasesNoExpiry consumers** (for E's statement packet): none yet. pg43 wrote no consumer of the guarded record; the
+  first will be S9's (the read path comparing a registration with the epoch's start), and `leasePromote` passes the guard
+  through unchanged.
+- **Left (S7c, the ruling's part):** `Promote.spec` (binder `X`, pre `(lease.reachedBy X ∨ ⌜X ≤ 0⌝)`, post `… ∗
+  (⌜xS3 ∧ ¬ leasesNoExpiry⌝ -∗ ∃ τs ms D, lease.epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝)`), `lessorOk`'s triple
+  (`InvApplier.lean:802`) the same, `lessorOk_of_lessorInv` (`LessorOk.lean:79`), `leasePromote.spec`'s guarded post
+  (`∃ τp, promoRecK γk index τp γl ∗ (⌜xS3 ∧ ¬ leasesNoExpiry⌝ -∗ ∃ τs ms D, epochRec … ∗ ⌜τp ≤ τs⌝)`). The Promote
+  proof (`lessor__Promote.lean`): the started arm's `∃ sa` (lines 273, 344-363, 398, 688) gains `⌜X ≤ sa.2⌝`; the first
+  reading (`Clock.readAU_true`, 326 and 785) with `Q τ' _ := ⌜n ≤ τ'⌝` after eliminating `reachedBy`'s instances (as
+  `xAnchor_realTime`), the right arm `X ≤ 0 ≤ τ'`; the end (521-534, 944-947): `promote_finish0` at `(X, 0, sint.Z d)`
+  in place of `(0, 0, 0)` returning `lessorTimeMuQ_finish0`'s `epochRec` (any premise), `promote_finishQ` returning
+  `lessorTimeMuP_finish`'s disjunction (left arm `epochStart_rec`, right arm refutes the premise). `leasePromote`: in
+  the revocable arm `X := τp` with `reachedBy_of_lbK` (`↑clockTieN ⊆ ⊤`) on the record's `realTimeLbK`/`clockTieX`,
+  `k = index` by `uint.nat k = uint.nat index` (`word`); otherwise `X := 0`. The cone with the temporary `sorry` at
+  `lessor__Promote.lean:895` (`tmp/pg43/full.sh LOG REV`).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
