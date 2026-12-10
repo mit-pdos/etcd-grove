@@ -104,7 +104,7 @@ theorem dbKeepFS_lendC (L : GooseLocalGS GF) [sem : @go.Semantics _ L.goose_go_l
       bbolt.fileHoldsMDurC (hG := ⟨G, L⟩) i D ∗
       (bbolt.fileHoldsMDurC (hG := ⟨G, L⟩) i D ==∗ dbKeepFS (L := L) js hs n blank D) := by
   iintro H
-  unfold dbKeepFS
+  iunfold dbKeepFS at H
   icases H with ⟨%γk, %s, Hv1, Hi, -, %htie, Hv2, Ht, -, Hid⟩
   rcases s with _ | ⟨i, x⟩
   · unfold dbIdleS
@@ -124,7 +124,7 @@ theorem dbKeepFS_lendC (L : GooseLocalGS GF) [sem : @go.Semantics _ L.goose_go_l
   ihave Hb := (idleBytes_whole (L := L) i ⟨m, bs.map durB, 0, 0, .idle⟩ rfl (Nat.le_refl _)).2 $$ [Hb1 Hb2]
   · iframe Hb1 Hb2
   icases Hid with (⟨%hI, %hD⟩ | ⟨%hm, Hrc, %hD⟩)
-  · iexfalso; ipureintro; exact hD0 hI.2
+  · iexfalso; ipureintro; exact hD0 hD
   obtain ⟨hmaps, hsz, hlo, hhi, himg, hlen⟩ := hm
   obtain ⟨hpos, hcut, hxs, hDr⟩ := hD
   isplitl [Hm Hb Hrc]
@@ -381,6 +381,13 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
     dataFOpenIn c cl g γt d x J0 i1 ⊢
       dataOpenUpdG (dataBkPath cfg) J i0 D0 (dataKBT g cl D0) ICT OutT g.γtic g.γtout g.γfo Qu (dataFPn J) := by
   obtain ⟨cf, hcf0⟩ := hfs
+  -- the program's instances are the ones in scope (`FsCtx` is a subsingleton)
+  haveI hneF : FsNoErrAll := by
+    have hS : cf.S = (inferInstance : ExtSemantics fsExt) :=
+      cf.has.sem_eq.symm.trans (inferInstance : HasExt fsExt).sem_eq
+    have h1 := cf.ne
+    rw [hS] at h1
+    exact h1
   have h34 : ∀ hh : Fs.NamesH, Fs.osNames (L := hG.goose_localGS) J (.only [go!"db"]) (DFrac.own Qp.threeQuarters) hh ⊣⊢
       Fs.osNames (L := hG.goose_localGS) J (.only [go!"db"]) (DFrac.own (1 : Qp).half) hh ∗
         Fs.osNames (L := hG.goose_localGS) J (.only [go!"db"]) (DFrac.own Qp.quarter) hh := by
@@ -621,24 +628,26 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
       exact absurd (hi.symm.trans hc.1) (Option.some_ne_none _)
 
 /-- **The torn open's `newFileM`** (the first start's crash-mode open of the existing `db` at `D0 ≠ ∅`, the data
-store's part of `btfTornOpen.law`): code's half of the claim on `db` of `J` naming `i0` with its facts (`dataFPn`),
+store's part of `btfTornOpen.law`): code's half of the claim on `db` of `J` naming `i0` with its facts (`Pn = dataFPn J`, named outside `onFs` so that it is at the instances in scope),
 code's side `dataFOpenIn` at the row state `x` naming `J` and the claim `h0`, and the torn mode's saved predicates give
 `newFileM` at `dataTornMd g cl D0`, its update leaving `dataFQu0` (the body at `.opened`) and its frame `dataFQc0`. -/
 theorem dataFirstOpen0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF)
     (g : DataG) (γt : GName) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) (J i0 J0 i1 : Fs.Ino)
     (D0 : backend.Data) (jm : Fs.Ino) (cm : DirCl) (h0 : Fs.NamesH)
     (hx : x.2.2.1 = some (jm, cm, some (J, h0))) (hdb : d.db = some D0) (hne : D0 ≠ ∅) (hpend : d.pend = none)
-    (dsn : GoString) (hnf : cfg.UnsafeNoFsync' = false) (hdst : dataBkPath cfg = child dsn go!"db") :
+    (dsn : GoString) (hnf : cfg.UnsafeNoFsync' = false) (hdst : dataBkPath cfg = child dsn go!"db")
+    (Pn : Fs.NamesH → IProp GF) (hPn : Pn = dataFPn J) :
     onFs iprop(∃ (R : Fs.Roots) (dr b : GoString) (dq : DFrac) (qc : Qp) (h : Fs.NamesH),
         ⌜dataBkPath cfg = child dr b ∧ NameOk b ∧ h.cur !! b = some (.file i0) ∧ PathFits (dataBkPath cfg)⌝ ∗
         osInv ∗ osSharedInv R ∗ osPathS R dr dq J ∗ osCallPerm (callKey R dr) qc ∗
-        osNames J (.only [b]) (DFrac.own srvRowShare) h ∗ □ dataFPn J h) ∗
+        osNames J (.only [b]) (DFrac.own srvRowShare) h ∗ □ Pn h) ∗
       dataFOpenIn c cl g γt d x J0 i1 ∗
       savedPredOwn g.γtic DFrac.discard (fun p : backend.Data × backend.Data => ICT (GF := GF) p.1 p.2) ∗
       savedPredOwn g.γtout DFrac.discard (OutT (GF := GF)) ⊢
     ∀ (P : BParams) (W Pk : BNames → IProp GF),
       newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D0 (dataFQu0 c cl g γt d x J i0 D0)
         (fun y => iprop(⌜y.2 = i0⌝ ∗ dataFQc0 cfg c cl g γt d x J i0 D0)) P W Pk (dataTornMd g cl D0) := by
+  subst hPn
   rcases hfs : theFs GF with _ | cf
   · simp only [onFs_none hfs]
     iintro ⟨Hf, -⟩
