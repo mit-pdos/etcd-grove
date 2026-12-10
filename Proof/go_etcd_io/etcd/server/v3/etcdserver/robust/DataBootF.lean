@@ -251,7 +251,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
   imod ghostVar_alloc (GF := GF) ((jd, cd, ms, ∅) : Ino × DirCl × DataSub × backend.Data) with ⟨%γdr, Hdr⟩
   icases ghostVar_split_half γdr (1 : Qp) ((jd, cd, ms, ∅) : Ino × DirCl × DataSub × backend.Data) $$ Hdr
     with ⟨Hdr1, Hdr2⟩
-  -- (H7-birth, (β′)) the first generation's take token, whole at `(none, 0)`
+  -- (H7-birth, (β′)) the first generation's take token, whole at `(none, 0, none)`
   imod dataTakeFirst_alloc (GF := GF) with ⟨%γtk, Htk1, Htk2⟩
   -- (H7-dataB) the first open's token and saved predicates
   imod token_alloc (GF := GF) with ⟨%γfo, Hfo⟩
@@ -260,8 +260,8 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
     DFrac.valid_discard with ⟨%γfic, #Hfic⟩
   imod saved_pred_alloc (GF := GF) (dataOutw (⟨γdb, γdt, γrt⟩ : DataO) cl.Out) DFrac.discard DFrac.valid_discard
     with ⟨%γfout, #Hfout⟩
-  -- (liveinst T1, D-T1.4) the live-take tickets' registry: a fresh name
-  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName) with ⟨%γlt, -⟩
+  -- (liveinst T1, D-T1.4′) the live-take marks' registry, empty, its authority in the pre-birth floor
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γlt, Hlt⟩
   let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt⟩
   -- the handles' registry: the snapshot directory's pin unset, the registries empty
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hps2 Hpr Hpk] with #Hreg
@@ -278,7 +278,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
       iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store, at `first`
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Ha1 Hf0 HKL Hwt Hx Htk1 Htk2 Hcd Hsub Hlb Hdr1 Hk1 Hv1 Hps1 HS Hdb Hdt Hrt] with #Hst
+    $$ [Ha1 Hf0 HKL Hwt Hx Htk1 Htk2 Hlt Hcd Hsub Hlb Hdr1 Hk1 Hv1 Hps1 HS Hdb Hdt Hrt] with #Hst
   · inext
     ileft
     iunfold dataRep
@@ -297,13 +297,15 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
       iframe HKL
       isplitr; · ipureintro; exact htie
       iexact Hwt
-    isplitl [Hx Htk1 Htk2]
+    isplitl [Hx Htk1 Htk2 Hlt]
     · iexists 0
-      isplitl [Hx Htk1 Htk2]
+      isplitl [Hx Htk1 Htk2 Hlt]
       · iframe Hx
         isplitl [Htk1]
         · iunfold dataTakeFree; iexact Htk1
+        isplitl [Htk2]
         · iunfold dataTakeFree; iexact Htk2
+        iapply dataLiveReg_empty; iexact Hlt
       ipureintro; exact ⟨rfl, fun _ _ => Nat.zero_le _⟩
     isplitl [Hcd Hsub Hlb Hdr1]
     · iunfold dataDirs
@@ -493,8 +495,8 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
     DFrac.valid_discard with ⟨%γfic, #Hfic⟩
   imod saved_pred_alloc (GF := GF) (dataOutw (⟨γdb, γdt, γrt⟩ : DataO) cl.Out) DFrac.discard DFrac.valid_discard
     with ⟨%γfout, #Hfout⟩
-  -- (liveinst T1, D-T1.4) the live-take tickets' registry: a fresh name
-  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName) with ⟨%γlt, -⟩
+  -- (liveinst T1, D-T1.4′) the live-take marks' registry, empty, its authority in the pre-birth floor
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γlt, Hlt⟩
   let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt⟩
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hps2 Hpr Hpk] with #Hreg
   · inext
@@ -510,7 +512,7 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
       iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store, at `first`, the leftover body
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Ha1 Hf0 HKL Hwt Hx Htk1 Htk2 Hdbn Hdbi Hna Hdr Hk1 Hv1 Hps1 HS Hdb Hdt Hrt] with #Hst
+    $$ [Ha1 Hf0 HKL Hwt Hx Htk1 Htk2 Hlt Hdbn Hdbi Hna Hdr Hk1 Hv1 Hps1 HS Hdb Hdt Hrt] with #Hst
   · inext
     ileft
     iunfold dataRep
@@ -529,13 +531,15 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
       iframe HKL
       isplitr; · ipureintro; exact htie
       iexact Hwt
-    isplitl [Hx Htk1 Htk2]
+    isplitl [Hx Htk1 Htk2 Hlt]
     · iexists 0
-      isplitl [Hx Htk1 Htk2]
+      isplitl [Hx Htk1 Htk2 Hlt]
       · iframe Hx
         isplitl [Htk1]
         · iunfold dataTakeFree; iexact Htk1
+        isplitl [Htk2]
         · iunfold dataTakeFree; iexact Htk2
+        iapply dataLiveReg_empty; iexact Hlt
       ipureintro; exact ⟨rfl, fun _ _ => Nat.zero_le _⟩
     isplitr; · iexact Hsp
     iframe Hdbn Hdbi Hna Hk1

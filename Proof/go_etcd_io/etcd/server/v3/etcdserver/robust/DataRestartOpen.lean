@@ -1539,7 +1539,7 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   subst hDc
   obtain ⟨-, hR, hx1, -, hl1, -⟩ := htie
   -- (M′ C2 step 2) the floor lent at the take's index (`x ≤ idx D < j`): its lend record, the source's half claim
-  icases dataFloorT_takeLend c cl g x j J (by omega) $$ [Hx Hmk] with ⟨Hix, ⟨%n, Hn, %hn⟩, Hl⟩
+  icases dataFloorT_takeLend c cl g x j J (by omega) $$ [Hx Hmk] with ⟨Hix, ⟨%n, Hn, %hn, Hreg⟩, Hl⟩
   · iframe Hx Hmk
   iunfold dataLend at Hl
   icases Hl with ⟨-, %b, %hb, %ib, %Dj, %hpb, #Hpth, Hsn1, #Hcb, Hfb, #Himg⟩
@@ -1587,8 +1587,8 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     imod Hmcl with -
     icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).1 $$ H2 with ⟨H2, Hn0⟩
     icases (Fs.osNames_frac J (.only [bs]) l1 (1 : Qp).half h).1 $$ H1 with ⟨H1, Hsn1⟩
-    ihave Hx := dataFloorT_lend c cl g x n noRec j J hn $$ [Hix Hn Hmk Hsn1 Hfb]
-    · iframe Hix Hn Hmk
+    ihave Hx := dataFloorT_lend c cl g x n noRec j J hn $$ [Hix Hn Hmk Hreg Hsn1 Hfb]
+    · iframe Hix Hn Hmk Hreg
       iunfold dataLend
       isplitr; · ipureintro; exact hfs'
       iexists bs, h, is, Ds
@@ -1625,8 +1625,8 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       icases Hβ with ⟨-, H1, H2⟩
       icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).1 $$ H2 with ⟨H2, Hn0⟩
       icases (Fs.osNames_frac J (.only [bs]) l1 (1 : Qp).half h).1 $$ H1 with ⟨H1, Hsn1⟩
-      ihave Hx := dataFloorT_lend c cl g x n noRec j J hn $$ [Hix Hn Hmk Hsn1 Hfb]
-      · iframe Hix Hn Hmk
+      ihave Hx := dataFloorT_lend c cl g x n noRec j J hn $$ [Hix Hn Hmk Hreg Hsn1 Hfb]
+      · iframe Hix Hn Hmk Hreg
         iunfold dataLend
         isplitr; · ipureintro; exact hfs'
         iexists bs, h, is, Ds
@@ -1696,8 +1696,8 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       -- (M′ C2 step 2) the lent rename committed: the record (the source's half at the rename's history, its promise
       -- before it, the image) is the floor's committed state
       ihave Hx := dataFloorT_commit c cl g x n (dataRenRec c cl g j is Ds x' (renFileEnt J bs J go!"db" is h0 s)) j J
-        hn $$ [Hix Hn Hmk Hsn1]
-      · iframe Hix Hn Hmk
+        hn $$ [Hix Hn Hmk Hreg Hsn1]
+      · iframe Hix Hn Hmk Hreg
         iunfold dataRenRec
         isplitr; · ipureintro; exact hfs'
         isplitr; · ipureintro; exact ⟨rfl, hjD⟩
@@ -2107,14 +2107,17 @@ theorem dataImgG_parts (c : DataN) (cl : DataCl GF) (g : DataG) (j : w64) (D : b
   iframe Hr Hc
 
 /-- ((β′), H7-restcrash 2026-12-09) **A born body's floor, lent out** with a continuation that takes it back (the
-pre-birth arms refute the birth certificate `dataBorn`: their lifecycle half is `dataFresh`). -/
-theorem dataBody_floor (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph : DataPh) :
-    dataBorn c.γf ∗ dataBodyAt c cl g d ph ⊢
-      ∃ (x : Nat) (Rc : w64 → Ino → IProp GF), dataFloorT c cl g x Rc ∗ (dataFloorT c cl g x Rc -∗ dataBodyAt c cl g d ph) := by
+pre-birth arms refute the birth certificate `dataBorn`: their lifecycle half is `dataFresh`). (liveinst T1, D-T1.4′,
+2026-12-10) With code's half of the take token, given back: the `live j false` arm, whose floor is a live take in
+flight (`dataFloorLR`), disagrees with it. -/
+theorem dataBody_floor (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph : DataPh) (x0 : Nat) :
+    dataBorn c.γf ∗ dataBodyAt c cl g d ph ∗ dataTakeFree g x0 ⊢
+      (∃ (x : Nat) (Rc : w64 → Ino → IProp GF), dataFloorT c cl g x Rc ∗
+        (dataFloorT c cl g x Rc -∗ dataBodyAt c cl g d ph)) ∗ dataTakeFree g x0 := by
   cases ph with
   | first =>
     simp only [dataBodyAt]
-    iintro ⟨Hbo, (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %h, Hf, -⟩ | HL)⟩
+    iintro ⟨Hbo, (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %h, Hf, -⟩ | HL), -⟩
     rotate_left
     · icases dataFirstLeft_fresh c cl g d $$ HL with ⟨%b, Hf, -⟩
       iunfold dataFresh at Hf
@@ -2127,68 +2130,75 @@ theorem dataBody_floor (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (p
     simp at hc
   | opened =>
     simp only [dataBodyAt]
-    iintro ⟨Hbo, ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b, %x, %h, Hf, -⟩⟩
+    iintro ⟨Hbo, ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b, %x, %h, Hf, -⟩, -⟩
     iunfold dataFresh at Hf
     iunfold dataBorn at Hbo
     icases dghostVar_agree c.γf _ _ _ _ $$ Hf Hbo with %hc
     simp at hc
   | moved =>
     simp only [dataBodyAt]
-    iintro ⟨Hbo, ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J, %i0, %Dl, %Dc, %b, %x, %h, Hf, -⟩⟩
+    iintro ⟨Hbo, ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J, %i0, %Dl, %Dc, %b, %x, %h, Hf, -⟩, -⟩
     iunfold dataFresh at Hf
     iunfold dataBorn at Hbo
     icases dghostVar_agree c.γf _ _ _ _ $$ Hf Hbo with %hc
     simp at hc
   | run o =>
     simp only [dataBodyAt]
-    iintro ⟨-, ⟨%jd, %J, %i0, %Dl, %Dc, %x, %no, %h, H1, Hx, Hrest⟩⟩
-    iexists x, noRec
-    iframe Hx
-    iintro Hx
-    iexists jd, J, i0, Dl, Dc, x, no
-    isplitr; · ipureintro; exact h
-    iframe H1 Hx
-    iexact Hrest
+    iintro ⟨-, ⟨%jd, %J, %i0, %Dl, %Dc, %x, %no, %h, H1, Hx, Hrest⟩, Ht⟩
+    isplitr [Ht]
+    · iexists x, noRec
+      iframe Hx
+      iintro Hx
+      iexists jd, J, i0, Dl, Dc, x, no
+      isplitr; · ipureintro; exact h
+      iframe H1 Hx
+      iexact Hrest
+    iexact Ht
   | ropen γo nn =>
     simp only [dataBodyAt]
-    iintro ⟨-, ⟨%jd, %J, %i0, %Dl, %Dc, %x, %h, H1, Hx, Hrest⟩⟩
-    iexists x, noRec
-    iframe Hx
-    iintro Hx
-    iexists jd, J, i0, Dl, Dc, x
-    isplitr; · ipureintro; exact h
-    iframe H1 Hx
-    iexact Hrest
+    iintro ⟨-, ⟨%jd, %J, %i0, %Dl, %Dc, %x, %h, H1, Hx, Hrest⟩, Ht⟩
+    isplitr [Ht]
+    · iexists x, noRec
+      iframe Hx
+      iintro Hx
+      iexists jd, J, i0, Dl, Dc, x
+      isplitr; · ipureintro; exact h
+      iframe H1 Hx
+      iexact Hrest
+    iexact Ht
   | ren j =>
     simp only [dataBodyAt]
-    iintro ⟨-, ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, %h, H1, Hx, Hrest⟩⟩
-    iexists x, (dataRenRec c cl g j is Ds xr er)
-    iframe Hx
-    iintro Hx
-    iexists jd, J, i0, is, Ka, Kb, Dn, Ds, x, xr, er
-    isplitr; · ipureintro; exact h
-    iframe H1 Hx
-    iexact Hrest
+    iintro ⟨-, ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, %h, H1, Hx, Hrest⟩, Ht⟩
+    isplitr [Ht]
+    · iexists x, (dataRenRec c cl g j is Ds xr er)
+      iframe Hx
+      iintro Hx
+      iexists jd, J, i0, is, Ka, Kb, Dn, Ds, x, xr, er
+      isplitr; · ipureintro; exact h
+      iframe H1 Hx
+      iexact Hrest
+    iexact Ht
   | live j dur m =>
     cases dur
     · simp only [dataBodyAt]
-      iintro ⟨-, ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %nn, %h, H1, Hx, Hrest⟩⟩
-      iexists x, noRec
-      iframe Hx
-      iintro Hx
-      iexists jd, J, i0, is, Dl, Dc, Ds, x, xs, xr, er, nn
-      isplitr; · ipureintro; exact h
-      iframe H1 Hx
-      iexact Hrest
+      iintro ⟨-, ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %nn, %h, H1, Hx, Hrest⟩, Ht⟩
+      iunfold dataFloorLR at Hx
+      icases Hx with ⟨-, %n, %x1, %Js, -, -, Hlv, -⟩
+      iunfold dataTakeLive at Hlv
+      iunfold dataTakeFree at Ht
+      icases dghostVar_agree g.γtk _ _ _ _ $$ Hlv Ht with %hag
+      simp at hag
     · simp only [dataBodyAt]
-      iintro ⟨-, ⟨%jd, %J, %is, %Ds, %x, %h, H1, Hx, Hrest⟩⟩
-      iexists x, noRec
-      iframe Hx
-      iintro Hx
-      iexists jd, J, is, Ds, x
-      isplitr; · ipureintro; exact h
-      iframe H1 Hx
-      iexact Hrest
+      iintro ⟨-, ⟨%jd, %J, %is, %Ds, %x, %h, H1, Hx, Hrest⟩, Ht⟩
+      isplitr [Ht]
+      · iexists x, noRec
+        iframe Hx
+        iintro Hx
+        iexists jd, J, is, Ds, x
+        isplitr; · ipureintro; exact h
+        iframe H1 Hx
+        iexact Hrest
+      iexact Ht
 
 /-- (#92 d4 M′ C2, 2026-12-10) **A born body's durable spine `member/snap`** (persistent, the body kept): the born arms'
 root `(c.dd, jd) ∈ c.R` and their spine to the snapshot directory `J` (the pre-birth arms refute `dataBorn`). The take
@@ -2305,19 +2315,31 @@ theorem dataSnapTake (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j :
   icases dataBody_spine c cl g d ph $$ [Hb] with ⟨#Hsp, Hb⟩
   · iframe Hbo; iexact Hb
   icases Hsp with ⟨%jd, %J, %hjd, #Hsp⟩
-  icases dataBody_floor c cl g d ph $$ [Hb] with ⟨%x, %Rc, Hx, Hback⟩
-  · iframe Hbo; iexact Hb
-  icases dataFloorT_open c cl g x x0 Rc $$ [Hx Htf] with ⟨Hix, %hx, ⟨%n, Hn, %hn⟩, Ht1, Ht2⟩
+  icases dataBody_floor c cl g d ph x0 $$ [Hb Htf] with ⟨⟨%x, %Rc, Hx, Hback⟩, Htf⟩
+  · isplitr [Hb Htf]; · iexact Hbo
+    isplitl [Hb]; · iexact Hb
+    iexact Htf
+  icases dataFloorT_open c cl g x x0 Rc $$ [Hx Htf] with ⟨Hix, %hx, ⟨%n, Hn, %hn, Hreg⟩, Ht1, Ht2⟩
   · iframe Hx Htf
   -- the take, its update minting the mark at the store's directory `J`
   imod snapDir_takeQ_mask ((⊤ : CoPset) \ ↑dataN) snapDirN_sub_noData (config.snapDirOf c.dd) c.γd
-      (dataImgG c cl g) (dataRmG c g) j iprop(monoNatAuthOwn c.γrm 1 n ∗ dataTakeFree g x0 ∗ dataTakeFree g x0)
-      iprop(True) iprop(monoNatAuthOwn c.γrm 1 n ∗ dataTakeMark g j J)
-      $$ Hlc2 Hsb Hsv [Hn Ht1 Ht2] [] [] Hnc with ⟨Hnc, ⟨Hn, #Hmk⟩, %Dj, Hheld, #Himg⟩
-  · iframe Hn Ht1 Ht2
-  · iintro ⟨Hn, Ht1, -⟩ Hrm
+      (dataImgG c cl g) (dataRmG c g) j
+      iprop(monoNatAuthOwn c.γrm 1 n ∗ dataLiveReg g n none ∗ dataTakeFree g x0 ∗ dataTakeFree g x0)
+      iprop(True) iprop(monoNatAuthOwn c.γrm 1 n ∗ dataLiveReg g n none ∗ dataTakeMark g j J)
+      $$ Hlc2 Hsb Hsv [Hn Hreg Ht1 Ht2] [] [] Hnc with ⟨Hnc, ⟨Hn, Hreg, #Hmk⟩, %Dj, Hheld, #Himg⟩
+  · iframe Hn Hreg Ht1 Ht2
+  · iintro ⟨Hn, Hreg, Ht1, -⟩ Hrm
     iunfold dataRmG at Hrm
-    icases Hrm with ⟨-, (Hrm | ⟨%Js, Hm⟩)⟩
+    icases Hrm with ⟨-, (Hrm | ⟨%Js, Hm⟩ | #Hl)⟩
+    rotate_right
+    · -- an earlier live take's mark at `j`: the registry has the counter past it, above the floor's bound
+      icases dataLiveReg_mark g n none j $$ [Hreg Hl] with ⟨-, %hr⟩
+      · isplitl [Hreg]
+        · iexact Hreg
+        · iexact Hl
+      rcases hr with hr | hr
+      · cases hr
+      · exfalso; omega
     · icases monoNatLbOwn_valid c.γrm 1 n (uint.nat j + 1) $$ Hn Hrm with %hv
       exfalso; omega
     · iunfold dataTakeMark at Hm
@@ -2325,20 +2347,20 @@ theorem dataSnapTake (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j :
       iunfold dataTakeFree at Ht1
       icases dghostVar_agree g.γtk _ _ _ _ $$ Hm Ht1 with %hag
       simp at hag
-  · iintro ⟨Hn, Ht1, Ht2⟩
+  · iintro ⟨Hn, Hreg, Ht1, Ht2⟩
     iunfold dataTakeFree at Ht1 Ht2
-    imod dghostVar_update_halves ((some (uint.nat j, J), x0) : Option (Nat × Ino) × Nat) g.γtk _ _ $$ Ht1 Ht2
+    imod dghostVar_update_halves ((some (uint.nat j, J), x0, none) : DataTk) g.γtk _ _ $$ Ht1 Ht2
       with ⟨Ht1, -⟩
     imod dghostVar_persist g.γtk _ _ $$ Ht1 with #Hm
     ihave #Hmk : iprop(dataTakeMark (GF := GF) g j J) $$ []
     · iunfold dataTakeMark; iexists x0; iexact Hm
     imodintro
     isplitr; · itrivial
-    iframe Hn Hmk
+    iframe Hn Hreg Hmk
     iintro !>
     iunfold dataRmG
     iframe Hbn
-    iright; iexists J; iexact Hmk
+    iright; ileft; iexists J; iexact Hmk
   -- the token lent: code's half, the store's record
   imod storage.snapHeld_lend _ _ _ $$ Hheld with ⟨%js, %i, Hcode, Hrec⟩
   rcases hfs : theFs GF with _ | cf
@@ -2375,8 +2397,8 @@ theorem dataSnapTake (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j :
     iexists snap.snapDBName j, h, i, Dj
     isplitr; · ipureintro; exact ⟨bootSnap.snapDBPath_child _ _, hb, hhb⟩
     iframe Hp Hnm Hnc0 Hf Himg
-  ihave Hx := dataFloorT_lend c cl g x n Rc j js hn $$ [Hix Hn Hmk Hl]
-  · iframe Hix Hn Hmk Hl
+  ihave Hx := dataFloorT_lend c cl g x n Rc j js hn $$ [Hix Hn Hmk Hreg Hl]
+  · iframe Hix Hn Hmk Hreg Hl
   imod Hclose $$ [Ha Hx Hback] with -
   · inext
     ileft

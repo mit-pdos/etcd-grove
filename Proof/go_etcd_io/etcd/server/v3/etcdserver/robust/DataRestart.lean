@@ -176,10 +176,13 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   -- (gap (L), H7-restcrash 2026-12-09, (β′)) `γtk`: the generation's revival take, not yet made, at the boot floor `x`
   -- (`dataTakeFree`): a half in the body's floor, a half code's; allocated before the snapshot directory's invariant,
   -- whose removal facts name its mark (`dataRmG`, M′'s lend)
-  imod dghostVar_alloc (GF := GF) (((none : Option (Nat × Ino)), x) : Option (Nat × Ino) × Nat) with ⟨%γtk, Htf⟩
-  icases dghostVar_split γtk (((none : Option (Nat × Ino)), x) : Option (Nat × Ino) × Nat) (DFrac.own (1 : Qp).half)
+  imod dghostVar_alloc (GF := GF) ((none, x, none) : DataTk) with ⟨%γtk, Htf⟩
+  icases dghostVar_split γtk ((none, x, none) : DataTk) (DFrac.own (1 : Qp).half)
     (DFrac.own (1 : Qp).half) $$ [Htf] with ⟨Htb, Htf⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Htf
+  -- (liveinst T1, D-T1.4′) the live-take marks' registry, empty, its authority in the born floor; allocated before the
+  -- snapshot directory's invariant, whose removal facts name its marks (`dataRmG`)
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γlt, Hlt⟩
   -- the snapshot directory's invariant, allocated from its raw form (restcrash option 1)
   iunfold dataDbNameW at Hdn
   icases Hdn with ⟨%hfs, Hdn⟩
@@ -191,12 +194,14 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   -- ((a′)) the images guarded by the generation's birth mark
   ihave Hkeep := snapCrash.snapDirRaw_mono c.R (config.snapDirOf c.dd) c.γd (dataImg c cl)
     (fun i D => iprop(walBornG γbn ∗ dataImg c cl i D)) (fun i : w64 => monoNatLbOwn c.γrm (uint.nat i + 1)) (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
-      ∃ Js : Ino, iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js), x0) : Option (Nat × Ino) × Nat))))) $$ [] [] Hkeep
+      (∃ Js : Ino, iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js), x0, none) : DataTk))) ∨
+      ghostMapElem γlt i DFrac.discard ()))) $$ [] [] Hkeep
   · iintro !> %i %D0 H; iframe Hbn H
   · iintro !> %i H; iframe Hbn; ileft; iexact H
   imod snapCrash.snapDirRaw_alloc (nec := nec) (atCtxD L) c.R (config.snapDirOf c.dd) c.γd
     (fun i D => iprop(walBornG γbn ∗ dataImg c cl i D)) (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
-      ∃ Js : Ino, iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js), x0) : Option (Nat × Ino) × Nat))))) E
+      (∃ Js : Ino, iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js), x0, none) : DataTk))) ∨
+      ghostMapElem γlt i DFrac.discard ()))) E
     $$ Hkeep Hoi Hsi with ⟨Hkeep, Hpre⟩
   ihave Hcall : iprop(dataSnapCall L c) $$ [Hcp]
   · iunfold dataSnapCall
@@ -259,12 +264,12 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   imod token_alloc (GF := GF) with ⟨%γfo, -⟩
   imod token_alloc (GF := GF) with ⟨%γfic, -⟩
   imod token_alloc (GF := GF) with ⟨%γfout, -⟩
-  -- (liveinst T1, D-T1.4) the live-take tickets' registry: a fresh name
-  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName) with ⟨%γlt, -⟩
   let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt⟩
   -- the born arm's floor (`dataFloorT`) from the carry's strict one
-  icases dataFloorA_T c cl g x x noRec (Nat.le_refl x) $$ [Hx Htb] with Hx
-  · iframe Hx; iunfold dataTakeFree; iexact Htb
+  icases dataFloorA_T c cl g x x noRec (Nat.le_refl x) $$ [Hx Htb Hlt] with Hx
+  · iframe Hx
+    isplitl [Htb]; · iunfold dataTakeFree; iexact Htb
+    iapply dataLiveReg_empty; iexact Hlt
   -- the handles' registry
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hpr Hpk] with #Hreg
   · inext
@@ -276,7 +281,8 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       iunfold snapHandle; iexists γl, γh
       rw [show dataImgG c cl g = (fun i D => iprop(walBornG γbn ∗ dataImg c cl i D)) from rfl,
         show dataRmG c g = (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
-      ∃ Js : Ino, iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js), x0) : Option (Nat × Ino) × Nat))))) from rfl]
+      (∃ Js : Ino, iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js), x0, none) : DataTk))) ∨
+      ghostMapElem γlt i DFrac.discard ()))) from rfl]
       iexact Hinv
     isplitl [Hpr]
     · iunfold dataReg; iexists 0, ∅; iframe Hpr
@@ -336,7 +342,8 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   isplitl [Hpre]
   · rw [show dataImgG c cl g = (fun i D => iprop(walBornG γbn ∗ dataImg c cl i D)) from rfl,
       show dataRmG c g = (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
-      ∃ Js : Ino, iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js), x0) : Option (Nat × Ino) × Nat))))) from rfl]
+      (∃ Js : Ino, iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js), x0, none) : DataTk))) ∨
+      ghostMapElem γlt i DFrac.discard ()))) from rfl]
     iexact Hpre
   isplitl [Htf]
   · iexists x

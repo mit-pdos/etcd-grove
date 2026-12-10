@@ -1759,7 +1759,7 @@ name is gone in every crash from here on). -/
 theorem dataFloorLR_dur (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (j : w64) (is : Ino) (Ds : backend.Data)
     (xr : Nat) (er : Fs.LogEntry) (x0 : Nat) :
     dataFloorLR (GF := GF) c cl g x j is Ds xr er ∗ dataTakeLive g x0 j ⊢
-      |==> ⌜uint.nat j ≤ cl.idx Ds⌝ ∗ dataFloorT c cl g (uint.nat j) noRec ∗ dataTakeFree g (uint.nat j) := by
+      |==> (⌜uint.nat j ≤ cl.idx Ds⌝ ∗ dataFloorT c cl g (uint.nat j) noRec ∗ dataTakeFree g (uint.nat j)) := by
   unfold dataFloorLR
   iintro ⟨⟨Hx, %n, %x1, %Js, Hn, %hn, Hlv, Hreg, Hrec⟩, Ht⟩
   iunfold dataRenRec at Hrec
