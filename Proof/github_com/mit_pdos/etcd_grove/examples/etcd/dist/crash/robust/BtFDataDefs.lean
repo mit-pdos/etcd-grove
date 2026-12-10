@@ -236,7 +236,7 @@ theorem btfFx_pre (R : DataN → DataAbs → IProp GF) (dc : DataN) (cl : DataCl
 certificate and output (`cl.IC`, `cl.Out`, saved at `g.γfic`/`g.γfout`) and the first start's open token `g.γfo`
 (`DataFirstOpen.dataMdG`'s value, stated here over `DataRestartOpen.dataMd`, which this file imports). -/
 def btfMf (_cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (_dc : DataN) (cl : DataCl GF) (g : DataG)
-    (_γt : GName) : BModeF HasLC.hasLC GF :=
+    (_γt : GName) : backend.BModeF HasLC.hasLC GF :=
   dataMd g cl cl.IC cl.Out g.γfic g.γfout g.γfo
 
 /-- **`hmd`** at `btfMf`: the mode's tag is the opened inode. -/
