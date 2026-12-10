@@ -2788,7 +2788,10 @@ Left (in order, `notes/lease-promise-ghost-s6.md` §5):
   `Proof/go_etcd_io/etcd/server/v3/etcdserver/`), plus the Spec texts §3.6 lists.
 - The `sorry` at `lessor__Promote.lean:887` is OFF in the tree.
 
-## pg15 (2026-12-10, promise ghost session 15: S5 step 5a, the `γk` threading; WIP, not green)
+## pg15 (2026-12-10, promise ghost session 15: S5 step 5a, the `γk` threading; green in pg16)
+
+- (pg16) The WIP commit `b3ad4f8f24` built green unchanged: the same 100-leaf cone, 37003 jobs, with the temporary
+  `sorry` (`tmp/pg15/c3.log` in the job directory). Fast-forwarded to `lease-promise-ghost/2026-12-10`.
 
 - **On the WIP branch `lease-promise-ghost-5a-wip/2026-12-10`** (not on `lease-promise-ghost/2026-12-10`): 5a per
   §3.6, ledger "2026-12-10 pg15". `srvWPins`, `lessorEpoch`, `lessorEpochO`, `lessorOk`, `srvLeaseFacts`, `srvLR`,
