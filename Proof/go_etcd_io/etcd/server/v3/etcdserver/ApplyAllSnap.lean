@@ -81,7 +81,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   | any => exact absurd hM hany
   | offN γo =>
     -- (no-mode N3 m5a) no server runs with auth off
-    wp_start as ⟨-, #Hsrv, -⟩
+    wp_start as ⟨-, -, #Hsrv, -⟩
     iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hM, auth.AuthMode.isOn])) $$ Hsrv
   | on γa =>
   have hon : E.authOn = true := by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]
@@ -287,6 +287,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   · iframe HisCIG Hrtm Hcu; iframe #
   ihave Hst : applyThread γ st $$ [Hst Hcu]
   · iunfold applyThread; iframe Hst Hcu
+  iclear HrtM HrtB HrtZ HrN HtZ HwR HcovB
   (try wp_auto)
   try rw [hon] at hS
   simp only [srvApplyKVM_true] at hS
@@ -326,6 +327,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   have hk' : uint.Z γ'.m0.1 ≤ ((n : Nat) : Int) := by
     have h1 := hci'; rw [← hnI, hsvn, ← h1]; exact Hm0le'
   ihave #HrtMN := srvRtMirror_swap γr.raft.raft.cl γ.m0.1 γ'.m0.1 γn.t0 (rtMax rtm rt) n hk' $$ HrtM' HcovN
+  iclear HrtM' HcovL HcovN HinvN
   -- the apply thread's reader token, at the new environment's store (`beSucc` keeps it)
   ihave Hrdk : mvcc.api.mvccReaders (GF := GF) E'.γ 1 $$ [Hrdk]
   · iapply (show mvcc.api.mvccReaders (GF := GF) E.γ 1 ⊢ mvcc.api.mvccReaders E'.γ 1 by
