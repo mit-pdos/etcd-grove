@@ -423,9 +423,13 @@ only after `Create` returns, bootstrap.go:102/:308-319). The files' form (`walFi
 phases: `walRepC` unchanged. The files' arm mirrors `walRepC`'s (the Discard helper's `walFilesK` form).
 (Gap 4, ruling (b), ledger 2026-12-09) With the WAL unnamed at `k = .unsaved`, `phaseOk` gives nothing, so the "backend
 blank or meta-only" fact comes only from arm 1's `walNamed ∨ phaseOk C .none b` (gap 5's ruling (b)), and `hNoWal`
-reads it from there. Arm 1 must not be simplified away. -/
+reads it from there. Arm 1 must not be simplified away.
+(#92 tornwin, 2026-12-10, coordinator-E #92 7581036089; ledger "#92 tornwin") At `.none`, `walNoneT`: `walRepC .none`
+or an unnamed WAL with nothing saved, not known clean (`walNoneU`), what a crash in `wal.Discard`'s window on a torn WAL
+leaves (`unsaved.go:114-117` at etcd `ffcd2bf`: the rename visible after a kill, which a later power loss may revert,
+`AbsDisk/Impl.lean`'s `walCrash`). -/
 def walRepCF (C : CoupleCtx) (b : DbFresh) (a : WalA GF) : WalAbs → IProp GF
-  | .none => walRepC a .none
+  | .none => Perennial.EtcdGrove.Robust.walNoneT a
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
           ⌜walNoSaveD d ∧ d.metadata = md⌝ ∗ (WalFs.walNamed a.dir i ∨ ⌜phaseOk C .none b⌝)) ∨
@@ -447,25 +451,10 @@ theorem walRepCF_torn_crash (C : CoupleCtx) (b' : DbFresh) (a : WalA GF) (W' : W
   iright
   iexact H
 
-/-- `walRepCF` forgets to `walRepC`. -/
-theorem walRepCF_C (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (w : WalAbs) :
-    walRepCF C b a w ⊢ walRepC a w := by
-  letI := a.ext; letI := a.semOk; letI := a.has
-  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
-  · exact .rfl
-  · simp only [walRepCF, walRepC]
-    iintro ⟨%hm, (⟨%i, %d, Hd, #Hcl, %hf, -⟩ | H2)⟩
-    · isplitr
-      · ipureintro; exact hm
-      ileft; iexists i, d; iframe Hd Hcl; ipureintro; exact hf
-    · isplitr
-      · ipureintro; exact hm
-      iright; iexact H2
-  · exact .rfl
-
-/-- At a WAL that is not an unsaved one, `walRepCF` is `walRepC`; at `.none`, definitionally. -/
+/-- `walRepC .none` is a `walRepCF … .none` (`walNoneT`'s first two disjuncts). -/
 theorem walRepCF_none (C : CoupleCtx) (b : DbFresh) (a : WalA GF) :
-    walRepC a .none ⊢ walRepCF C b a .none := .rfl
+    walRepC a .none ⊢ walRepCF C b a .none :=
+  Perennial.EtcdGrove.Robust.walRepC_noneT a
 
 /-- **(P) The pending mark refutes a not-born phase before the first `Save`'s write** (`walPendG`'s exclusivity at
 `compWalLifeU`): the phase is `.pending`. -/
