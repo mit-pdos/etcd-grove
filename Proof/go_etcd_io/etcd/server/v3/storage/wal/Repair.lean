@@ -330,7 +330,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
         rwa [show rdCrc (W32 0) r = r.crc by simp [rdCrc, hT]] at this
       · ihave #Hde2 := Hde
         iunfold decEnv at Hde2
-        icases Hde2 with ⟨-, -, #Hfmt, -, -, -, -, -, -, ⟨%ecm, #Hcm, #Hcmok, #Hcmnot⟩, -⟩
+        icases Hde2 with ⟨-, -, #Hfmt, -, -, -, -, -, -, ⟨%ecm, #Hcm, #Hcmok, #Hcmnot, -, #Hcmt⟩, -⟩
         ihave %heofT := decEnv_eof_target _ _ _ $$ Hde
         wp_apply wp_Validate «$r0_ptr» r c1x ecm eof heofT $$ [Hr] as %verr ⟨Hr, Hv⟩
         · iframe Hr; iframe #

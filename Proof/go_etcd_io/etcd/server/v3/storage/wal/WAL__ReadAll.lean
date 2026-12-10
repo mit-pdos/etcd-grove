@@ -695,7 +695,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
         rcases gd with ⟨r, fs', off', c'⟩ | ⟨sx, fs', off', c'⟩
         · icases Hm with ⟨%hst, -, -⟩
           exact absurd hst.1 hnn.1
-        · icases Hm with ⟨%hst, Hrec0, Hdec⟩
+        · icases Hm with ⟨%hst, -, Hrec0, Hdec⟩
           have hsx : sx = .eof := stopErr_eof hEu.1 sx hst.1
           subst hsx
           obtain ⟨hR0r, hR0s⟩ := rdLoopP_stop hL hgd
@@ -2557,7 +2557,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           · -- checked
             ihave #Hde := Hdenv
             iunfold decEnv at Hde
-            icases Hde with ⟨-, -, #Hfmt, -, -, #Heof, -, -, -, ⟨%ecm, #Hcm, #Hcmok, #Hcmnot⟩, -⟩
+            icases Hde with ⟨-, -, #Hfmt, -, -, #Heof, -, -, -, ⟨%ecm, #Hcm, #Hcmok, #Hcmnot, -, #Hcmt⟩, -⟩
             ihave %heofT := decEnv_eof_target _ _ _ $$ Hdenv
             wp_apply wp_Validate «$r0_ptr» r c' ecm eof heofT $$ [Hr] as %verr ⟨Hr, Hv⟩
             · iframe Hr; iframe #

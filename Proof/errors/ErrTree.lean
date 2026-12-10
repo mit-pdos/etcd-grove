@@ -10,6 +10,7 @@ module
 
 public import Spec.errors.ErrTree
 public import Spec.fmt.ErrorfErrsNot
+public import Spec.fmt.ErrorfWraps
 public import Perennial.Proof.errors.Results
 public import Perennial.Proof.fmt.Errorf
 public import Proof.errors.NewVar
@@ -295,6 +296,145 @@ theorem errTreeTerm_wrapError (l : Loc) (c : GoInterface) :
     iframe Hc Htree
   ipureintro
   exact ⟨Or.inr rfl, wrap_treeTyped S u l hty⟩
+
+/-- **A `*fmt.wrapError` of `c` (`fmt.wrapsTo`), not `t`**, has `c`'s `errTreeNot`. -/
+theorem errTreeNot_wrapsTo (w : GoInterfaceOk) (c t : GoInterface)
+    (ht : ∀ tii, t = interface.ok tii → tii.ty ≠ go.GoType.PointerType _root_.Perennial.fmt.wrapError.ty) :
+    fmt.wrapsTo (GF := GF) w c ∗ errTreeNot (GF := GF) c t ⊢ errTreeNot (GF := GF) (GoInterface.ok w) t := by
+  iintro ⟨#Hw, #Htr⟩
+  unfold fmt.wrapsTo
+  icases Hw with ⟨%l, %hw, #Hc⟩
+  subst hw
+  have hne : interface.mkOk (go.GoType.PointerType _root_.Perennial.fmt.wrapError.ty) #l ≠ t := by
+    intro h
+    cases t with
+    | nil => cases h
+    | ok tii => exact (ht tii rfl) (by cases h; rfl)
+  iapply errTreeNot_wrapError l c t hne
+  iframe Hc Htr
+
+/-- **`errors.Is` answers `true` on a leaf `*errors.errorString` at itself.** -/
+theorem errIsYes_errorString_self [ErrorStringLeaf] (x : Loc) :
+    isPkgInit (PROP := IProp GF) pkg_id.errors ⊢
+      errIsYes (GF := GF) (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x)
+        (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) := by
+  iintro #Hi
+  obtain ⟨hp, hleaf, hIs⟩ := EtcdGrove.errorString_leaf x
+  unfold errIsYes
+  iintro !> %Φ - HΦ
+  wp_apply +noauto (_root_.Perennial.errors.wp_Is_leaf _
+    (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) hleaf hIs
+    (fun tii h => by cases h; exact hp) (_root_.Perennial.errors.treeTyped_pointer _ _ hp)) $$ [$Hi]
+  rw [decide_eq_true rfl]
+  iapply HΦ
+  itrivial
+
+/-- **A `*fmt.wrapError` of `c` (`fmt.wrapsTo`)** has `c`'s `errTreeTerm`. -/
+theorem errTreeTerm_wrapsTo (w : GoInterfaceOk) (c : GoInterface) :
+    fmt.wrapsTo (GF := GF) w c ∗ errTreeTerm (GF := GF) c ⊢ errTreeTerm (GF := GF) (GoInterface.ok w) := by
+  iintro ⟨#Hw, #Htr⟩
+  unfold fmt.wrapsTo
+  icases Hw with ⟨%l, %hw, #Hc⟩
+  subst hw
+  iapply errTreeTerm_wrapError l c
+  iframe Hc Htr
+
+/-- A `*fmt.wrapError` is no `*errors.errorString`. -/
+theorem wrapError_ne_errorString (l x : Loc) :
+    interface.mkOk (go.GoType.PointerType _root_.Perennial.fmt.wrapError.ty) #l ≠
+      interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x := by
+  have hty := (errorString_target x _ rfl).2
+  intro h
+  injection h with h
+  injection h with h1 _
+  exact hty h1.symm
+
+/-- **`errors.Is` answers `true` on a `*fmt.wrapError` of a leaf `*errors.errorString` at that error** (F12 (D1),
+2026-12-10: `fmt.Errorf("%w...", io.ErrUnexpectedEOF)` at `io.ErrUnexpectedEOF`): the two-error tree with exact
+relations (no `Is` method; the wrap's `Unwrap` returns the leaf, which has none), whose walk meets the target at
+the leaf. -/
+theorem errIsYes_wrapsTo [ErrorStringLeaf] (w : GoInterfaceOk) (x : Loc) :
+    isPkgInit (PROP := IProp GF) pkg_id.errors ⊢
+      fmt.wrapsTo (GF := GF) w (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) -∗
+      errIsYes (GoInterface.ok w)
+        (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) := by
+  iintro #Hi #Hw
+  unfold fmt.wrapsTo
+  icases Hw with ⟨%l, %hw, #Hc⟩
+  subst hw
+  obtain ⟨hIsW, hUW⟩ := (wrapError_methods (GF := GF) (hG := hG))
+  obtain ⟨hp, hleaf, hIs⟩ := EtcdGrove.errorString_leaf x
+  obtain ⟨-, hU1, hU2⟩ := hleaf
+  have hWT := wrapError_ne_errorString l x
+  have htyped : _root_.Perennial.errors.TreeTyped
+      (fun e => e = interface.mkOk (go.GoType.PointerType _root_.Perennial.fmt.wrapError.ty) #l ∨
+        e = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x)
+      (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) := by
+    intro ii tii hii _ _
+    rcases hii with h | h
+    · cases h; exact ⟨l, rfl⟩
+    · cases h; exact ⟨x, rfl⟩
+  have hc := _root_.Perennial.errors.comparableTarget_pointer (GF := GF) (hG := hG) _
+    (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x)
+    (fun tii h => by cases h; exact hp) htyped
+  unfold errIsYes
+  iintro !> %Φ - HΦ
+  wp_apply +noauto _root_.Perennial.errors.wp_Is _
+    (fun (_ : GoInterfaceOk) (b : Bool) => b = false)
+    (fun (ii : GoInterfaceOk) (cs : List GoError) =>
+      (GoInterface.ok ii = interface.mkOk (go.GoType.PointerType _root_.Perennial.fmt.wrapError.ty) #l →
+        cs = [interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x]) ∧
+      (GoInterface.ok ii ≠ interface.mkOk (go.GoType.PointerType _root_.Perennial.fmt.wrapError.ty) #l →
+        cs = []))
+    (interface.mkOk (go.GoType.PointerType _root_.Perennial.fmt.wrapError.ty) #l) _ hc
+    $$ [$Hi] as %b ⟨-, %HW⟩
+  · isplitl
+    · iintro !> %ii %hii
+      rcases hii with h | h
+      · cases h
+        unfold _root_.Perennial.errors.errorWalkNode
+        simp only [hIsW, hUW, reduceCtorEq, ↓reduceIte]
+        isplitr
+        · ipureintro; rfl
+        iintro !> %Ψ - HΨ
+        wp_apply wp_wrapError_Unwrap l _ $$ [Hc]
+        · iexact Hc
+        iapply HΨ
+        ipureintro
+        exact ⟨Or.inr rfl, fun _ => rfl, fun h => absurd rfl h⟩
+      · cases h
+        unfold _root_.Perennial.errors.errorWalkNode
+        simp only [hIs, hU1, hU2, ↓reduceIte]
+        isplitr
+        · ipureintro; rfl
+        · ipureintro; exact ⟨fun h => absurd h.symm hWT, fun _ => rfl⟩
+    · ipureintro; exact Or.inl rfl
+  have hW := HW (by simp [interface.mkOk]) (by simp [interface.mkOk])
+  have key : ∀ b', _root_.Perennial.errors.IsWalkL true (fun (_ : GoInterfaceOk) (b : Bool) => b = false)
+      (fun (ii : GoInterfaceOk) (cs : List GoError) =>
+        (GoInterface.ok ii = interface.mkOk (go.GoType.PointerType _root_.Perennial.fmt.wrapError.ty) #l →
+          cs = [interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x]) ∧
+        (GoInterface.ok ii ≠ interface.mkOk (go.GoType.PointerType _root_.Perennial.fmt.wrapError.ty) #l →
+          cs = []))
+      (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x)
+      [interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x] b' → b' = true := by
+    intro b' h
+    cases h with
+    | eq _ _ => rfl
+    | is h1 _ => exact absurd rfl (h1 rfl)
+    | hit _ _ _ _ => rfl
+    | miss h1 _ _ _ _ => exact absurd rfl (h1 rfl)
+  have hb : b = true := by
+    cases hW with
+    | eq _ h => exact absurd h hWT
+    | is _ h => cases h
+    | hit _ _ _ _ => rfl
+    | miss _ _ hU hcs _ =>
+      rw [hU.1 rfl] at hcs
+      exact absurd (key _ hcs) (by simp)
+  subst hb
+  iapply HΦ
+  itrivial
 
 end wrap
 

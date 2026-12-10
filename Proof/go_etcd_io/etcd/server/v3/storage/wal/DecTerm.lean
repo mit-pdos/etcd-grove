@@ -88,6 +88,48 @@ theorem decEnv_eof_target (IoE : GoInterface → Prop) (eof ueof : GoInterface) 
   rw [he]
   exact errorString_target x1
 
+/-! ### `decUeS`: `errors.Is(err, io.ErrUnexpectedEOF)` by the stop (F12 (D1), 2026-12-10) -/
+
+/-- `decUeS` at the end. -/
+theorem decUeS_eof (ueof err : GoInterface) : ⊢ decUeS (GF := GF) ueof .eof err := by
+  unfold decUeS
+  rw [if_neg (by simp [WalStop.unexpectedEOF]), if_pos rfl]
+  itrivial
+
+/-- `decUeS` at a stop `errors.Is` takes for `io.ErrUnexpectedEOF`. -/
+theorem decUeS_yes (ueof err : GoInterface) (s : WalStop) (hs : s.unexpectedEOF = true) :
+    errIsYes (GF := GF) err ueof ⊢ decUeS ueof s err := by
+  unfold decUeS
+  rw [if_pos hs]
+  iintro H; iexact H
+
+/-- `decUeS` at a stop returning `io.ErrUnexpectedEOF` itself. -/
+theorem decUeS_self (ueof err : GoInterface) (s : WalStop) (hs : s.unexpectedEOF = true) (h : err = ueof) :
+    errIsYes (GF := GF) ueof ueof ⊢ decUeS ueof s err := by
+  subst h
+  exact decUeS_yes _ _ s hs
+
+/-- `decUeS` at a hard stop. -/
+theorem decUeS_not (ueof err : GoInterface) (s : WalStop) (hs : s.unexpectedEOF = false) (he : s ≠ .eof) :
+    errTreeNot (GF := GF) err ueof ⊢ decUeS ueof s err := by
+  unfold decUeS
+  rw [if_neg (by simp [hs]), if_neg he]
+  iintro H; iexact H
+
+/-- What `decUeS` gives at a stop `errors.Is` takes for `io.ErrUnexpectedEOF`. -/
+theorem decUeS_yes_elim (ueof err : GoInterface) (s : WalStop) (hs : s.unexpectedEOF = true) :
+    decUeS (GF := GF) ueof s err ⊢ errIsYes err ueof := by
+  unfold decUeS
+  rw [if_pos hs]
+  iintro H; iexact H
+
+/-- What `decUeS` gives at a hard stop. -/
+theorem decUeS_not_elim (ueof err : GoInterface) (s : WalStop) (hs : s.unexpectedEOF = false) (he : s ≠ .eof) :
+    decUeS (GF := GF) ueof s err ⊢ errTreeNot err ueof := by
+  unfold decUeS
+  rw [if_neg (by simp [hs]), if_neg he]
+  iintro H; iexact H
+
 /-- `decUe` of an error `errors.Is` returns on. -/
 theorem decUe_term (e : GoInterface) : errIsTerm (GF := GF) e ⊢ decUe e := by
   iintro #H

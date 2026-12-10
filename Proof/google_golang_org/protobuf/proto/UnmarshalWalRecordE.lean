@@ -36,17 +36,19 @@ variable [_root_.Perennial.errors.Assumptions]
 theorem proto.UnmarshalWalRecordE.wp_proof
     (wp_mu : proto.modelUnmarshalRecord.spec (GF := GF) (hG := hG)) :
     proto.UnmarshalWalRecordE.spec (GF := GF) (hG := hG) := by
-  intro b bs dq l t
+  intro b bs dq l t u
   simp only [pbRecordC_blank]
-  wp_start as ⟨Hb, Hl, #Ht⟩
+  wp_start as ⟨Hb, Hl, #Ht, #Hu⟩
   ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
   · iPkgInit
   ihave %Hlen := ownSlice_len _ _ _ $$ Hb
   ihave #HI := _root_.Perennial.io.isInit_access $$ Hio
-  icases HI with ⟨-, -, -, -, #HE1, -⟩
-  iunfold _root_.Perennial.errors.newVar at HE1
+  icases HI with ⟨-, -, -, -, #HE1, #HU1, -⟩
+  iunfold _root_.Perennial.errors.newVar at HE1 HU1
   icases HE1 with ⟨%x1, #Hx1, -⟩
+  icases HU1 with ⟨%x2, #Hx2, -⟩
   icombine Ht Hx1 gives %ht
+  icombine Hu Hx2 gives %hu
   ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
   · iPkgInit
   wp_auto
@@ -60,6 +62,8 @@ theorem proto.UnmarshalWalRecordE.wp_proof
     obtain ⟨hp, hleaf, hIs⟩ := pbcodecError_leaf e
     have hne : interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e ≠ t := by
       rw [ht]; exact pbcodecError_ne_errorString e x1
+    have hneU : interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e ≠ u := by
+      rw [hu]; exact pbcodecError_ne_errorString e x2
     have htp : ∀ tii, t = interface.ok tii → _root_.Perennial.errors.IsPointerError tii := by
       intro tii h; rw [ht] at h; cases h; exact ⟨_, x1, rfl, rfl⟩
     iright
@@ -70,8 +74,10 @@ theorem proto.UnmarshalWalRecordE.wp_proof
     isplitr
     · iapply (errIsNot_of_tree _ t htp) $$ Herrs
       iapply (errTreeNot_leaf _ t hp hleaf hIs hne)
+    isplitr
     · iapply (errIsTerm_of_tree _) $$ Herrs
       iapply (errTreeTerm_leaf _ hp hleaf hIs)
+    · iapply (errTreeNot_leaf _ u hp hleaf hIs hneU)
   | some c =>
     icases Hr with ⟨%Herr, Hm⟩
     ileft

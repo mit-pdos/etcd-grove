@@ -146,7 +146,7 @@ theorem repair_decNorm (d rp : Loc) (IoE : GoInterface → Prop) (eof ueof : GoI
   icases Hok with ⟨%hne, -⟩
   have hF : [F].map (·.bs) = [F.bs] := rfl
   iunfold decPostB at Hp
-  icases Hp with (⟨%k, Ht, Hm⟩ | ⟨%hI, #Hnu, -, %k, %off', %c', Ht, Hd⟩ | ⟨%k, %s, %off', %c', ⟨%hgf, %hse⟩, -, Hd⟩)
+  icases Hp with (⟨%k, Ht, Hm⟩ | ⟨%hI, #Hnu, -, %k, %off', %c', Ht, Hd⟩ | ⟨%k, %s, %off', %c', ⟨%hgf, %hse⟩, -, -, Hd⟩)
   · rw [hF]
     generalize hg : goDecode walCodec [F.bs] off c = g
     cases g with
@@ -165,7 +165,7 @@ theorem repair_decNorm (d rp : Loc) (IoE : GoInterface → Prop) (eof ueof : GoI
       simp only [List.drop_zero]
       iexact Hd
     | stop s fs' off' c' =>
-      icases Hm with ⟨⟨%he, -⟩, -, Hd⟩
+      icases Hm with ⟨⟨%he, -⟩, -, -, Hd⟩
       ihave Hs := streams_take_drop d IoE eof [F] k off' c' _ $$ [$Ht $Hd]
       ihave Hs := (BigSepL.bigSepL_singleton (PROP := IProp GF) (Φ := fun _ (F : DecFile GF) => iprop(∃ q, F.S q))).1 $$ Hs
       by_cases hs : s = .eof
