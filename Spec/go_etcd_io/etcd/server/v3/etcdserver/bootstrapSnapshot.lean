@@ -79,8 +79,7 @@ not return; the three `RemoveMatchFile`s (`:223-254`) list the directory and rem
 and `db`, which none of the three matchers accepts; an error only logs); `snap.New(cfg.Logger, cfg.SnapDir())`
 (`:256`) returns the snapshotter with `dir` the snapshot directory. At a restart the directory exists and
 `bootstrapSnapDirClean.spec` is the prefix's law. No error result. -/
-abbrev bootstrapSnapshot.spec : Prop :=
-  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (m : BootSnapMode GF),
+abbrev bootstrapSnapshot.specAt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (m : BootSnapMode GF) : Prop :=
   cfg.DataDir'.length < 2 ^ 60 →
   (match m with | .lent .. => Fs.DirFits cfg.DataDir' | .restart .. => True) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -117,6 +116,10 @@ abbrev bootstrapSnapshot.spec : Prop :=
             Fs.osCallPerm (Fs.callKey R (path.joinModel [cfg.DataDir', go!"member"])) 1 ∗
             Fs.osNames jm (.only [go!"snap"]) (DFrac.own q) hm' ∗ Ld hm' ∗
             Fs.osNames js (.except []) (DFrac.own (1 : Qp).half) hs ∗ LdJ js hs ∗ Fs.osCommitLb n)) }}
+
+/-- **`bootstrapSnapshot(cfg)`** in every mode: `bootstrapSnapshot.specAt` (above) at each configuration and mode. -/
+abbrev bootstrapSnapshot.spec : Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (m : BootSnapMode GF), bootstrapSnapshot.specAt cfg m
 
 end spec
 
