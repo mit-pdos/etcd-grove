@@ -198,6 +198,20 @@ theorem kbIcLaw_floor (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (γB :
   iintro !>
   iexact Hic
 
+/-- (M5kb, 2026-12-10) **The stored index's authority moves with every save** (`metaTMR_after_save`'s mover `hQ` at
+`Q := monoNatAuthOwn γq 1 ∘ idx`, `kbIcLaw_floor`'s resource): a save stores an index not below the stored one (the
+premise `hk` of `metaTMR_after_save`, which the hook theorems discharge from `commit_save_auR`'s `Hmono`: the
+non-decreasing callers of `schema.UnsafeUpdateConsistentIndex`), so the authority follows it. With 4a's hook theorems
+(`ci_hook_backend` …, taking `Q`/`hQ`) and `kbIcLaw_floor` this is the certificate's order half once the server's opens
+hand the batch lock `γq`'s authority (4a′, open). -/
+theorem monoNatAuth_hQ (γq : GName) :
+    ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗
+      monoNatAuthOwn (GF := GF) γq 1 (uint.nat a) ==∗ monoNatAuthOwn γq 1 (uint.nat b)) := by
+  iintro !> %a %b %hab Ha
+  imod mono_nat_own_update (uint.nat b) (by word) $$ Ha with ⟨Ha, -⟩
+  imodintro
+  iexact Ha
+
 end kb
 
 section renStepRow
