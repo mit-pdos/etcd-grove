@@ -1,19 +1,19 @@
 /- Lean-first (no Rocq counterpart).
 
-**`wal.Create.specSrv` proved from layer 1** (#85 A6, 2026-12-10; `Spec/go_etcd_io/etcd/server/v3/storage/wal/CreateSrv.lean`,
-its header's item 4, "the glue"): `wal.Create.specSrv_holds`, from `wal.Create.spec` at every file-extension instance
+**`wal.Create.specSrvF` proved from layer 1** (#85 A6, 2026-12-10; `Spec/go_etcd_io/etcd/server/v3/storage/wal/CreateSrv.lean`,
+its header's item 4, "the glue"): `wal.Create.specSrvF_holds`, from `wal.Create.spec` at every file-extension instance
 (used at `free = true`) and the two open laws of `CreateOpen.lean` (`wal.Create.rmTmpLaw`, `wal.Create.cdaLaw`), likewise
 at every instance; they are true of Go but not provable over the trusted model yet, and stay hypotheses.
 
-- **The error arms are refuted.** The area covers every path (`walAreaCovAll`, specSrv's premise), so the file system
+- **The error arms are refuted.** The area covers every path (`walAreaCovAll`, specSrvF's premise), so the file system
   does not fail at the area's instances (`walAreaCovAll_noErr`): the arm before the rename carries `¬ FsNoErr ∨
   ¬ rmTmpLaw ∨ ¬ cdaLaw`, refuted by that and the two law hypotheses, the arm after it `¬ FsNoErr`.
 - **The premises** of `Create`: the area's facts (`walAreaFreshAKF`: `InArea`, `cleanAbsPath`), its directory's fit
   (`a.fits`: `dir`, `dir.tmp` and the two files `Create` makes in `dir.tmp` fit, `createSrv_paths`), the metadata
   `walMetaEnc id cid` short and not empty (`walMetaEnc_length_lt`, `walMetaEnc_ne_nil`), and `walSrvMr`'s
   marshaller (`walSrvMr_createOk`).
-- **The updates.** `Create`'s rename update is specSrv's (`walCreateX`, its own `U`: `walCreateX_U`). Its end update
-  (`walCreateEnd`, at `Q2' i w := Q2 (walCreateSrvH a w γt γl i md γh)`) opens specSrv's: the open WAL `h` is named
+- **The updates.** `Create`'s rename update is specSrvF's (`walCreateX`, its own `U`: `walCreateX_U`). Its end update
+  (`walCreateEnd`, at `Q2' i w := Q2 (walCreateSrvH a w γt γl i md γh)`) opens specSrvF's: the open WAL `h` is named
   there, so its ghost names are allocated before the call (the shared handle's token `γt` and lock state `γl`, the
   history's authority `γh` at `walDurFresh md`'s empty history), and the fresh WAL's fragment the client hands over
   becomes `walHistH h [] true` with that authority and `Create`'s `walNamed`.
@@ -146,16 +146,16 @@ names allocated before the call (see the file header). -/
 def walCreateSrvH (a : WalA GF) (w : Loc) (γt γl : GName) (i : Nat) (md : List w8) (γh : GName) : WalH GF :=
   { toWalA := a, inj := inferInstance, w := w, γ := ⟨γt, γl, i⟩, md := md, γh := γh }
 
-/-- **`wal.Create.specSrv` from layer 1** (see the file header): `wal.Create.spec` at every file-extension instance
+/-- **`wal.Create.specSrvF` from layer 1** (see the file header): `wal.Create.spec` at every file-extension instance
 and the two open laws of `CreateOpen.lean`, likewise. -/
-theorem wal.Create.specSrv_holds
+theorem wal.Create.specSrvF_holds
     (hCreate : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
       wal.Create.spec (GF := GF) walSrvP walSrvMr)
     (hRm : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       wal.Create.rmTmpLaw (GF := GF) (hG := hG))
     (hCda : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       wal.Create.cdaLaw (GF := GF) (hG := hG)) :
-    wal.Create.specSrv (GF := GF) (hG := hG) := by
+    wal.Create.specSrvF (GF := GF) (hG := hG) := by
   intro lg dir mp id cid a Q1 Q2 hcov
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   have hF : Fs.FsNoErr := walAreaCovAll_noErr a hcov
@@ -187,7 +187,7 @@ theorem wal.Create.specSrv_holds
     · iintro !> HU
       iapply walCreateX_U
       iexact HU
-    -- the end update: specSrv's, at the open WAL named now
+    -- the end update: specSrvF's, at the open WAL named now
     iunfold walCreateEnd
     iintro %i %w HQ1 #Hnm Hlen Hsyn Hnc
     ihave Hau := HE $$ %i %(walCreateSrvH a w γt γl i (walMetaEnc id cid) γh) [] HQ1 Hnc
