@@ -8,6 +8,34 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-10: #85 A10 (`VerifyBootstrap.spec`, `bootstrapNewClusterNoWAL.spec`, `bootstrapCluster.spec`): a `one : Bool` binder (default `false`) carrying this member's one-URL entry down to `advertiseMatchesCluster.specOne`; `VerifyBootstrap.specOne` folded into `VerifyBootstrap.spec true` (coordinator-E #85 7589218584 (c), 7590110267)
+
+- **Defect.** `advertiseMatchesCluster.spec` is false (ledger 2026-11-24: Go's `urls.Sort()`, `server/config/config.go:251`,
+  sorts this member's initial-cluster slice in place, which the spec gives read-only); E's ruling (c) keeps it unlinked
+  and puts the dist chain (`bootstrap.specDist` -> `bootstrapCluster` -> `bootstrapNewClusterNoWAL` -> `VerifyBootstrap`
+  -> `advertiseMatchesCluster`) on `advertiseMatchesCluster.specOne` (premise `(urls cfg.Name').length <= 1`: `sort.Sort`
+  of at most one element swaps nothing). The intermediate specs had no way to carry that fact.
+- **Why a binder, not the premise in place** (E 7590110267, option (i) first): the plain first start
+  (`bootstrap.wp_proof`, `bootstrap.lean`, over `bootstrap.spec`, and `robust/BootFirstG.lean`) calls
+  `bootstrapCluster.spec`'s first-start arm, and `bootstrap.spec` (claim #34's; read by `etcdstart`, `dist/putget`'s
+  `TopLevelRobustness`) allows entries of several URLs: an unconditional premise would have to go up into `bootstrap.spec`.
+  So option (ii): `one : Bool` (default `false`, today's text but for a premise that holds trivially at `false`).
+- **AFTER.** `config.ServerConfig.VerifyBootstrap.spec (one : Bool := false)` gains the premise
+  `(one = true -> (m.lookup cfg.Name').isSome -> (urls cfg.Name').length <= 1)` (guarded by the entry's presence:
+  Go calls `advertiseMatchesCluster` only after `hasLocalMember` succeeded, `config.go:208-213`); `VerifyBootstrap.specOne`
+  (the lead's, 2026-12-10, before E's one-spec ruling) is removed, its proof `wp_proofOne` now proves `spec true`.
+  `bootstrapNewClusterNoWAL.spec (one : Bool := false)` gains `(one = true -> (U.initMap.lookup cfg.Name').isSome ->
+  (U.initURLs cfg.Name').length <= 1)`; `bootstrapCluster.spec (one : Bool := false)` the same inside its `w = null`
+  premise (the restart arm unchanged); `bootstrapCluster.spec_fresh` unchanged (at `false`), `spec_fresh_one` its
+  `true` form. Proofs generic in `one` (`bootstrapNewClusterNoWAL.wp_proof`, `bootstrapCluster.wp_proof`); the dist
+  proofs (`bootstrapDistG.lean`) take `bootstrapCluster.spec true` and discharge the premise from `specDist`'s
+  `forall k, (U.initMap.lookup k).isSome -> (U.initURLs k).length = 1`.
+- **Evidence.** Go `server/config/config.go:207-221` (`VerifyBootstrap`), `:249-298` (`advertiseMatchesCluster`);
+  `server/etcdserver/bootstrap.go:379-414` (`bootstrapNewClusterNoWAL`), `:330-345` (`bootstrapCluster`).
+  No etcd bug: a spec gap (the in-place sort is benign for Go; it only breaks the read-only `bootCfgRO` claim).
+- **Decision.** E (#85 7589218584 (c), 7590110267: one spec per function, binder as `ReadAll`/`Repair`). The plain
+  chain (`one = false`) still rests on the pending false `advertiseMatchesCluster.spec`, as before.
+
 ## 2026-12-10: #85 A9 (`bootClusterRows.spec`): `memberDirIs` without the opaque `peerURLsOk`; the lock invariant's members exact (I5, guarded: no member removed); `Members.spec`'s post the exact list; `clusterBuilt` carries `c ≠ null`; the law's premise the lock at the boot members' URLs (coordinator-E #85 7588466241, 7590459570)
 
 - **`memberDirIs`** (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvApRes.lean`, defs tier). BEFORE: its pure part
