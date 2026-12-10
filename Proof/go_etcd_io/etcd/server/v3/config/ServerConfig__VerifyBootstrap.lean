@@ -8,6 +8,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__VerifyBootstrap
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__hasLocalMember
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__advertiseMatchesCluster
+public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__advertiseMatchesClusterOne
 public import Spec.go_etcd_io.etcd.server.v3.config.CheckDuplicateURL
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__ShouldDiscover
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.URLsMap__String
@@ -75,6 +76,112 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proof
   · exact absurd rfl Hne
   try wp_auto
   wp_apply hAdv p cfg m urls peer $$ [] as %err2 -
+  · iframe #
+  try wp_auto
+  wp_if_destruct
+  rotate_left
+  · -- `err != nil`: the error
+    try wp_auto
+    iapply HΦ
+    ipureintro; left; assumption
+  try wp_auto
+  wp_apply hDup cfg.InitialPeerURLsMap' m urls $$ [] as %dup -
+  · iframe #
+  wp_if_destruct
+  rotate_left
+  · -- a repeated URL: an error naming the initial cluster
+    try wp_auto
+    wp_apply wp_slice_literal (V := GoInterface)
+    isplitr
+    · ipureintro; rfl
+    iintro %asl ⟨Hasl, -⟩
+    wp_apply hErrorf _ _ _ _ $$ [Hasl] as %e -
+    · iframe #; iframe Hasl
+      iapply (_root_.Perennial.fmt.argsOk_intro (ds := [⟨W8 115, false⟩]) (by rfl))
+      unfold _root_.Perennial.fmt.argsOkAt _root_.Perennial.fmt.argsOkAt
+      isplitl
+      · unfold _root_.Perennial.fmt.argOkAt
+        iright; iright; ileft
+        isplitr
+        · ipureintro; refine ⟨by decide, rfl, fun h => by cases h⟩
+        unfold _root_.Perennial.fmt.argOk
+        iright; iright
+        isplitr
+        · unfold _root_.Perennial.fmt.stringMethodSpec
+          imodintro
+          iintro %Φ' HΦ'
+          wp_apply hStr cfg.InitialPeerURLsMap' m urls Hsum Hplain Hbytes $$ [] as %s' -
+          · iframe #
+          iapply HΦ'
+        · ipureintro; exact ⟨hF, hE, hS, hC⟩
+      · itrivial
+    (try wp_auto)
+    iapply HΦ
+    ipureintro; left; simp
+  try wp_auto
+  -- `c.InitialPeerURLsMap.String()` on the field's address: its value's method
+  try wp_method_call
+  try wp_auto
+  wp_apply hStr cfg.InitialPeerURLsMap' m urls Hsum Hplain Hbytes $$ [] as %s -
+  try (· iframe #)
+  -- `c.InitialPeerURLsMap.String() == "" && !c.ShouldDiscover()`
+  by_cases hs : s = ([] : GoString)
+  · subst hs
+    rw [show decide (([] : GoString) = []) = true from rfl]
+    try wp_auto
+    wp_apply hDisc p cfg $$ [] as %b -
+    try (· iframe #)
+    cases b
+    · -- no discovery either: the error
+      try wp_auto
+      wp_apply hErrorf _ _ _ DFrac.discard $$ [] as %e -
+      · iframe #
+        isplitl
+        · iapply ownSlice_nil
+        fmt_args_ok
+      (try wp_auto)
+      iapply HΦ
+      ipureintro; left; simp
+    · (try wp_auto); iapply HΦ; ipureintro; right; exact ⟨rfl, Hin⟩
+  · rw [show decide (s = ([] : GoString)) = false from decide_eq_false hs]
+    (try wp_auto); iapply HΦ; ipureintro; right; exact ⟨rfl, Hin⟩
+
+/-- `VerifyBootstrap` at a one-URL entry, over `advertiseMatchesCluster.specOne` (#85 A10): `wp_proof`'s proof, the
+premise passed on. -/
+theorem config.ServerConfig.VerifyBootstrap.wp_proofOne
+    (hLocal : config.ServerConfig.hasLocalMember.spec (GF := GF) (hG := hG))
+    (hAdv : config.ServerConfig.advertiseMatchesCluster.specOne (GF := GF) (hG := hG))
+    (hDup : config.CheckDuplicateURL.spec (GF := GF) (hG := hG))
+    (hStr : types.URLsMap.String.spec (GF := GF) (hG := hG))
+    (hDisc : config.ServerConfig.ShouldDiscover.spec (GF := GF) (hG := hG))
+    (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
+    config.ServerConfig.VerifyBootstrap.specOne (GF := GF) (hG := hG) := by
+  intro p cfg m urls peer Hsum Hplain Hbytes Hone
+  wp_start as ⟨#Hname, #Hmapf, #Hpeerf, #Hlgf, #Hdcf, #Hm, #Hurls, #Hpeer, #Hzlg⟩
+  ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
+  · iPkgInit
+  ihave #Htypes : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
+  · iPkgInit
+  -- `URLsMap.String` of the initial cluster, as `fmt` calls it (`%s`)
+  have hE := go.method_set_is (t := go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty) go!"Error"
+  have hF := go.method_set_is (t := go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty) go!"Format"
+  have hS := go.method_set_is (t := go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty) go!"String"
+  have hC := go.method_set_is (t := go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty) go!"CanInterface"
+  simp only [go.methodSetLookup_cons, go.methodSetLookup_nil, gooseReduceIteDecide] at hE hF hS hC
+  try wp_auto
+  wp_apply hLocal p cfg m $$ [] as %err1 %Herr1
+  · iframe #
+  try wp_auto
+  wp_if_destruct
+  rotate_left
+  · -- `err != nil`: the error
+    try wp_auto
+    iapply HΦ
+    ipureintro; left; assumption
+  rcases Herr1 with Hne | ⟨-, Hin⟩
+  · exact absurd rfl Hne
+  try wp_auto
+  wp_apply hAdv p cfg m urls peer Hone $$ [] as %err2 -
   · iframe #
   try wp_auto
   wp_if_destruct
