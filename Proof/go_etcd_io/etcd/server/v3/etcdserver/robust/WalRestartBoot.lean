@@ -718,7 +718,7 @@ theorem bootstrapWALFromSnapshot.wp_tornLentG
       iprop(WalFs.walTornI a.dir iw)))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bp : Loc) (bdq : DFrac)
     (bb : bootstrappedBackend) (sdq : DFrac) (so : Option SnapC) (qp : Qp) (E : CoPset) (View : MetaCI → IProp GF)
-    (RT BL : IProp GF) (ci : Loc) (γ : CINames) (P : w64 → w64 → w64 → IProp GF) (rt : w64)
+    (RT BL : IProp GF) (ci : Loc) (γ : CINames) (P : w64 → w64 → w64 → IProp GF) (rt : w64) (R : IProp GF)
     (hNk : (↑Nk : CoPset) ⊆ WalFs.walAuMask)
     (hF : cfg.ForceNewCluster' = false) (hU : cfg.UnsafeNoFsync' = false) (hD : a.dir = cfg.DedicatedWALDir')
     (hN : a.dir ≠ []) (hA : WalFs.InArea a.r a.dir go!"wal") (hC : cleanAbsPath a.r)
@@ -735,7 +735,8 @@ theorem bootstrapWALFromSnapshot.wp_tornLentG
         walAreaHeld a qp ∗ isMetaBackend bb.be' E View RT BL ∗ RT ∗
         □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜uint.nat m.1 ≤ uint.nat σ.hs.Commit'⌝ ∗ (View m ={E,⊤}=∗ True)) ∗
         isCI ci γ P ∗ ciRaftTerm γ rt ∗
-        □ (∀ k : w64, ∀ t : w64, P k t rt -∗ P k t (rtMax rt σ.hs.Term')) }}
+        (∀ k : w64, ∀ t : w64, RT -∗ (⌜k = W64 0⌝ ∨ □ P k t rt) -∗
+          |={⊤}=> ((⌜k = W64 0⌝ ∨ □ P k t (rtMax rt σ.hs.Term')) ∗ RT ∗ R)) }}
       (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bp))
     {{ (bw : Loc) (err : GoInterface), RET (PairV #bw #err); False }} := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -749,7 +750,7 @@ theorem bootstrapWALFromSnapshot.wp_tornLentG
   wp_apply (bootstrapWALFromSnapshot.wp_filesLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair
       hRepairH hDrop hUnm hCU hIDStrP hStr hU64 hGCh hGTh hSRT Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1
       (fun _ => iprop(False)) False hlent htor hrow ho hdrop hPd (fun _ _ h => h.elim) cfg bp bdq bb sdq so qp E
-      View RT BL ci γ P rt hNk hF hU hD hN hA hC hP hci)
+      View RT BL ci γ P rt R hNk hF hU hD hN hA hC hP hci)
     $$ [Hpre] as %bw %w %hp %esl %mp ⟨-, -, -, -, -, -, -, -, %σr, %esL, -, -, -, -, -, Hf⟩
   · iexact Hpre
   iexfalso
