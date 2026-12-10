@@ -59,14 +59,21 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
   Why it is true of Go: the switch's first two cases are `bwal == nil && ...` (false; `&&` does not read
   `cfg.NewCluster`), its third `bwal != nil && bwal.haveWAL`, so `bootstrapClusterWithWAL(cfg,
-  bwal.meta)`, whose error is returned with a nil record. -/
-abbrev bootstrapCluster.spec : Prop :=
+  bwal.meta)`, whose error is returned with a nil record.
+
+**`one`** (#85 A10, 2026-12-10, coordinator-E #85 7589218584 (c), 7590110267; the ledger's entry of that date): at
+`one = true` the first start's premise adds that this member's entry, when present, has at most one URL, so that
+`VerifyBootstrap` calls `advertiseMatchesCluster` through its corrected `specOne` (Go's `urls.Sort()`, `config.go:251`,
+sorts the entry's slice in place: of one element it writes nothing); at `false` (the default) the conjunct is trivial.
+The dist proof (`bootstrapDistG.lean`) takes `spec true`; the plain first start and the restarts `spec false`. -/
+abbrev bootstrapCluster.spec (one : Bool := false) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (w : Loc) (U : BootURLs) (H : http.HttpNet GF)
     (prt : GoInterface) (dq : DFrac) (bw : bootstrappedWAL) (dqm : DFrac) (mt : snapshotMetadata),
   -- (claim #34, stage 2, 2026-11-25, the ledger's entry of that date) `crypto/sha1.Sum`'s environment
   -- premise, and the initial cluster's ids distinct (`NewClusterFromURLsMap`'s)
   (w = null → bootCfgFresh cfg U ∧ bootGo.bootURLsPlain U ∧
-    crypto.fips140.GodebugFips140Off ∧ bootGo.initMapOk U cfg.InitialClusterToken') →
+    crypto.fips140.GodebugFips140Off ∧ bootGo.initMapOk U cfg.InitialClusterToken' ∧
+    (one = true → (U.initMap.lookup cfg.Name').isSome → (U.initURLs cfg.Name').length ≤ 1)) →
   (w ≠ null → bw.haveWAL' = true) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       zapLoggerOk cfg.Logger' ∗
@@ -107,7 +114,30 @@ theorem bootstrapCluster.spec_fresh (h : bootstrapCluster.spec (GF := GF) (hG :=
   intro cfg U H prt Hfresh HU Hfips HiOk
   have h' := h cfg null U H prt (DFrac.own 1) (zero_val bootstrappedWAL) (DFrac.own 1)
     (zero_val snapshotMetadata)
-    (fun _ => ⟨Hfresh, HU, Hfips, HiOk⟩) (fun hn => absurd rfl hn)
+    (fun _ => ⟨Hfresh, HU, Hfips, HiOk, fun h => absurd h (by decide)⟩) (fun hn => absurd rfl hn)
+  simp only [↓reduceIte] at h'
+  exact h'
+
+/-- **The first start's case of `bootstrapCluster.spec true`** (#85 A10): `spec_fresh`'s shape, with this member's
+entry of at most one URL. -/
+theorem bootstrapCluster.spec_fresh_one (h : bootstrapCluster.spec (GF := GF) (hG := hG) true) :
+    ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (H : http.HttpNet GF)
+      (prt : GoInterface),
+    bootCfgFresh cfg U → bootGo.bootURLsPlain U →
+    crypto.fips140.GodebugFips140Off → bootGo.initMapOk U cfg.InitialClusterToken' →
+    ((U.initMap.lookup cfg.Name').isSome → (U.initURLs cfg.Name').length ≤ 1) →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        zapLoggerOk cfg.Logger' ∗ bootCfgRO cfg U ∗ transport.peerRtOk prt ∗ bootNetOk H cfg U }}
+      (App (App (App (Val (@! bootstrapCluster)) (Val #cfg)) (Val #(null : Loc))) (Val #prt))
+    {{ (c : Loc) (err : GoInterface), RET (PairV #c #err);
+        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+        ∃ bc : bootstrappedCluster, c ↦ bc ∗
+          ⌜bc.nodeID' = bootGo.id cfg U ∧ bc.remotes' = slice.nil ∧ bootGo.membersOk cfg U⌝ ∗
+          clusterBuilt bc.cl' U cfg }} := by
+  intro cfg U H prt Hfresh HU Hfips HiOk Hone
+  have h' := h cfg null U H prt (DFrac.own 1) (zero_val bootstrappedWAL) (DFrac.own 1)
+    (zero_val snapshotMetadata)
+    (fun _ => ⟨Hfresh, HU, Hfips, HiOk, fun _ => Hone⟩) (fun hn => absurd rfl hn)
   simp only [↓reduceIte] at h'
   exact h'
 

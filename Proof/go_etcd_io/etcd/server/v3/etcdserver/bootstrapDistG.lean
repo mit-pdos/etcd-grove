@@ -10,8 +10,10 @@ The proof is `bootstrap.wp_proof`'s, but the file system's steps go through `boo
 `bootLeft.snap.law` and `bootLeft.backend.law`, and the blank-WAL branch (`bootstrap.go:78-100`: `wal.Unsaved`,
 `removeBackendDurably`, `wal.Discard`, or the `haveWAL` path ending in `Fatal`) is ported from
 `robust/BootFirstG.lean`'s `bootstrap.wp_firstG`. Of `specDist`'s pre, the round-tripper contract `bootRTOk` is not
-used (the pre's `∃ H, bootNetOk H cfg U` is what `bootstrapCluster` takes), nor are the shape premises (one peer URL
-per entry, the size bound, the member's own entry, one client URL). Instance context: `specDist`'s own (`HasExt
+used (the pre's `∃ H, bootNetOk H cfg U` is what `bootstrapCluster` takes), nor are the shape premises (the size bound,
+the member's own entry, one client URL) but the first, one peer URL per entry: at this member's entry it is
+`bootstrapCluster.spec true`'s premise (#85 A10, 2026-12-10: `VerifyBootstrap` calls `advertiseMatchesCluster` through
+its corrected `specOne`, coordinator-E #85 7589218584 (c)). Instance context: `specDist`'s own (`HasExt
 netExt`, `HasExt reflectExt`, `MemStorReg GF`), nothing more.
 
 `bootstrap.wp_proof_distG2`: the same over the callees' specs, `bootLeft.fs.law` discharged
@@ -78,7 +80,7 @@ variable [MemStorReg GF]
 
 /-- **`bootstrap.specDist` over `bootstrap.wp_proof`'s callees and the leftovers' laws** (see the file header). -/
 theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
-    (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
+    (hClus : bootstrapCluster.spec (GF := GF) (hG := hG) true)
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
     (hFin : bootstrappedCluster.Finalize.specFirst (GF := GF) (hG := hG))
     (hRaft : bootstrapRaft.spec (GF := GF) (hG := hG))
@@ -97,10 +99,10 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG))
     (hFs : bootLeft.fs.law (GF := GF) (hG := hG)) :
     bootstrap.specDist (GF := GF) (hG := hG) := by
-  have hClus := bootstrapCluster.spec_fresh hClus
+  have hClus := bootstrapCluster.spec_fresh_one hClus
   have hStor := bootstrapStorage.spec_freshU hStor
   have hRaft := bootstrapRaft.spec_fresh hRaft
-  intro _ _ cfg U γ N Lk Ir _ _ _ _ Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
+  intro _ _ cfg U γ N Lk Ir Hone1 _ _ _ Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
   wp_start as ⟨-, #Hpkg, %Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres, #Htp, HLB, HIr, #Hnet⟩
   icases Hnet with ⟨%Hn, #Hnet⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
@@ -367,7 +369,7 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
     -- `bootstrapCluster(cfg, nil, prt)`
     wp_apply hInfo
     · iexact Hzlg
-    wp_apply (hClus cfg U Hn prt Hfresh HU Hfips HiOk) as %c %cerr Hc
+    wp_apply (hClus cfg U Hn prt Hfresh HU Hfips HiOk (fun hk => (Hone1 _ hk).le)) as %c %cerr Hc
     · iframe #
     icases Hc with (%Hne | ⟨%Heq, %bc, Hc, %Hbc, Hcb⟩)
     · obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by
@@ -512,7 +514,7 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
   -- `bootstrapCluster(cfg, nil, prt)`
   wp_apply hInfo
   · iexact Hzlg
-  wp_apply (hClus cfg U Hn prt Hfresh HU Hfips HiOk) as %c %cerr Hc
+  wp_apply (hClus cfg U Hn prt Hfresh HU Hfips HiOk (fun hk => (Hone1 _ hk).le)) as %c %cerr Hc
   · iframe #
   icases Hc with (%Hne | ⟨%Heq, %bc, Hc, %Hbc, Hcb⟩)
   · obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by
@@ -641,7 +643,7 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
 /-- **`bootstrap.specDist` over the callees' specs and the open laws** (`bootstrap.wp_proof_distG` with
 `bootLeft.fs_law_holds`; see the file header). -/
 theorem bootstrap.wp_proof_distG2 [π : Net.NetProtoGS] [go.BasicIntoValInj]
-    (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
+    (hClus : bootstrapCluster.spec (GF := GF) (hG := hG) true)
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
     (hFin : bootstrappedCluster.Finalize.specFirst (GF := GF) (hG := hG))
     (hRaft : bootstrapRaft.spec (GF := GF) (hG := hG))
@@ -680,7 +682,7 @@ theorem bootstrap.wp_proof_distG2 [π : Net.NetProtoGS] [go.BasicIntoValInj]
 /-- **`bootstrap.specDist` with `bootLeft.touchMS.law` discharged** (`bootstrap.wp_proof_distG2` with
 `bootLeft.touchMS_law_holds`; see the file header). -/
 theorem bootstrap.wp_proof_distG3 [π : Net.NetProtoGS] [go.BasicIntoValInj]
-    (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
+    (hClus : bootstrapCluster.spec (GF := GF) (hG := hG) true)
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
     (hFin : bootstrappedCluster.Finalize.specFirst (GF := GF) (hG := hG))
     (hRaft : bootstrapRaft.spec (GF := GF) (hG := hG))
@@ -718,7 +720,7 @@ theorem bootstrap.wp_proof_distG3 [π : Net.NetProtoGS] [go.BasicIntoValInj]
 /-- **`bootstrap.specDist` with `bootLeft.snapS.law` discharged** (`bootstrap.wp_proof_distG3` with
 `bootLeft.snapS_law_holds`; see the file header): the callees' specs, `bootFs.fsCtx.law` and `bootLeft.dbInit.law`. -/
 theorem bootstrap.wp_proof_distG4 [π : Net.NetProtoGS] [go.BasicIntoValInj]
-    (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
+    (hClus : bootstrapCluster.spec (GF := GF) (hG := hG) true)
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
     (hFin : bootstrappedCluster.Finalize.specFirst (GF := GF) (hG := hG))
     (hRaft : bootstrapRaft.spec (GF := GF) (hG := hG))
@@ -756,7 +758,7 @@ theorem bootstrap.wp_proof_distG4 [π : Net.NetProtoGS] [go.BasicIntoValInj]
 /-- **`bootstrap.specDist` over callee specs and the environment's `bootFs.fsCtx.law` alone** (#85 route A): `distG4` with
 `bootLeft.dbInit.law` discharged (`bootLeft.dbInit_law_holds`, bdD2, A4 R2). -/
 theorem bootstrap.wp_proof_distG5 [π : Net.NetProtoGS] [go.BasicIntoValInj]
-    (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
+    (hClus : bootstrapCluster.spec (GF := GF) (hG := hG) true)
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
     (hFin : bootstrappedCluster.Finalize.specFirst (GF := GF) (hG := hG))
     (hRaft : bootstrapRaft.spec (GF := GF) (hG := hG))
