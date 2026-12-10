@@ -178,9 +178,11 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
   imod (etcdstart.clusterAllocNC (GF := putgetGF) [id] [id] (List.Perm.refl _) id
       (List.mem_singleton_self id) ctxs boot Hbf (by omega) (by omega) .none (fun h => nomatch h) 0 false
       (fun h => nomatch h) 0 {})
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hlt, %Hγ, #Hf, Hsl, -, Hetcd⟩
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   try isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
   icases BigSepL.bigSepL_cons.1 $$ Hsl with ⟨Hsl, -⟩
+  -- (#90 pg13) the member's registration right, carried in its slice (`memberSliceOf`)
+  icases BigSepL.bigSepL_cons.1 $$ Hspr with ⟨Hspr, -⟩
   -- (F7 step 2) the member's lessor and auth names, which its start makes its lessor at
   imod (lease.lessorSlot_alloc (GF := putgetGF) ⊤ []) with ⟨%γl, -, Hl, #Hslot⟩
   imod (etcd_dist.authNamesFreshG_alloc (GF := putgetGF)) with ⟨%γa, Ha⟩
@@ -196,7 +198,7 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
         fun _ => γa, 0⟩
   iunfold memberShareIf
   iunfold clientShareIf
-  isplitl [Hsl Hl Ha]
+  isplitl [Hsl Hspr Hl Ha]
   · iintro %hg
     ihave #Hat := Ha' $$ %hg.2.1
     iunfold memberShare
@@ -205,7 +207,8 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
       -- (#90 pg4) with the cluster's lease timing constants (`ClusterOk`'s `kvLtOk`)
       obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ := Hγ
       exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, etcdstart.kvLtOk_of_eq Hlt⟩
-    iframe Hsl
+    simp only [etcd_dist.memberSliceOf]
+    iframe Hsl Hspr
     iframe #
     iunfold etcd_dist.memberNamesShare
     iframe Hl Ha

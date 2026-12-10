@@ -445,13 +445,15 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       iexact Hp
     iunfold memberFirstL at Hfl
     icases Hfl with ⟨%n, %x, %γs, %cok, %rev, %reg, %Hx, Hsl, Hwb⟩
+    -- (#90 pg13) at the mode `none` no registration right
+    ihave Hspn := spWand_vac (GF := etcdDistGF) (γk := C.γk) id (lease.Mode.none = .revocable) (fun h => nomatch h)
     imod (memberBoot_of_sliceK C.γ C.ps C.ctxs C.bl reg C.issued C.cnt C.wn C.fs C.gen C.γk
         (fun _ => srvFloorFacts (GF := etcdDistGF) γs.slog) id γmv γs cok rev x Hx hiss hwn hfs hgen hc0 hch hlog hcau
         hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n {} hlt
-        (⊤ \ ↑memberRobustN)) $$ Hm Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
+        (⊤ \ ↑memberRobustN)) $$ Hm Hcf Hsl Hspn with ⟨%ρ, %Hρ, Hmb⟩
     have Hkc : memberNmOk C.γk ρ := Hρ.2.2.2.2.2
     iunfold memberBoot at Hmb
-    icases Hmb with ⟨%Hρb, %Hnsn, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
+    icases Hmb with ⟨%Hρb, %Hnsn, Hsp, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
       Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
     icases (lc_split (n := 2) (m := 2)).1 $$ Hlc4 with ⟨Hlc2, -⟩
     imod (dghostVar_alloc (GF := etcdDistGF) (none : Option SrvOpenKeyT)) with ⟨%γc, Hγc⟩

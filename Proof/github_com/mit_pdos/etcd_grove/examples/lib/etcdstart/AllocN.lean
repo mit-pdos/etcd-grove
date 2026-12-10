@@ -492,14 +492,16 @@ theorem memberBoot_of_sliceK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w
     -- (#90 pg3) the cluster's lease timing constants `lt`'s
     (lt : LeaseTimeNames) (Hlt : kvLtOk γk lt) (E : CoPset := ⊤) :
     ⊢ bootMarshal ps ctxs bl -∗ clusterFacts γ γk issued cnt wn fs gen -∗
-      memberSliceK γ ps ctxs bl cnt wn fs gen n x γs cok rev reg id ={E}=∗
+      memberSliceK γ ps ctxs bl cnt wn fs gen n x γs cok rev reg id -∗
+      -- (#90 pg13, S6-b (1)) in the revocable mode its registration right as the claims' spender
+      (⌜lm = .revocable⌝ -∗ spRight γk id) ={E}=∗
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk ∧ ρ.ids.gen = γk.ids.gen⌝ ∗
         memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id
           lm lt := by
   letI := srvAnyStor (GF := GF)
   rw [clusterFacts]
-  iintro #Hm #Hf Hs
+  iintro #Hm #Hf Hs Hsp
   icases Hf with ⟨#Hsrl, #Hcl, #H0, #Hpm, #Hrc, #Hkv, -⟩
   iunfold memberSliceK at Hs
   icases Hs with ⟨⟨Hp, Hkf, ⟨Hnb, Hrs⟩, Hsd⟩, Hw, ⟨Hi, Hc, Hr, Hg⟩, Ht⟩
@@ -509,7 +511,7 @@ theorem memberBoot_of_sliceK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w
     iframe Hnb Hm
   iapply (memberBoot_ofK γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen
     Hc0 Hch Hlog Hau Hvs lm hrun Hklg hpfx hpo HΦ Hns n lt Hlt) $$ Hsrl Hcl H0 Hpm Hrc Hkv [Hp Hkf Hnb' Hrs Hsd]
-    Hw Hg Hi Hc Hr Hpi
+    Hw Hg Hi Hc Hr Hpi Hsp
   iframe Hp Hkf Hnb' Hrs Hsd
 
 /-- **A member's `memberBoot` from its first slice** (`memberBoot_of_sliceK` at the first key). -/
@@ -530,15 +532,17 @@ theorem memberBoot_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8
     -- (#90 pg3) the cluster's lease timing constants `lt`'s
     (lt : LeaseTimeNames) (Hlt : kvLtOk γk lt) (E : CoPset := ⊤) :
     ⊢ bootMarshal ps ctxs bl -∗ clusterFacts γ γk issued cnt wn fs gen -∗
-      memberSlice γ ps ctxs bl cnt wn fs gen x γs cok rev reg id ={E}=∗
+      memberSlice γ ps ctxs bl cnt wn fs gen x γs cok rev reg id -∗
+      -- (#90 pg13, S6-b (1)) in the revocable mode its registration right as the claims' spender
+      (⌜lm = .revocable⌝ -∗ spRight γk id) ={E}=∗
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
         memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id
           lm lt := by
-  iintro #Hm #Hf Hs
+  iintro #Hm #Hf Hs Hsp
   ihave Hs := memberSlice_K $$ Hs
   imod (memberBoot_of_sliceK γ ps ctxs bl reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen
-    Hc0 Hch Hlog Hau Hvs lm hrun Hklg hpfx hpo HΦ Hns 0 lt Hlt E) $$ Hm Hf Hs with ⟨%ρ, %Hρ, Hmb⟩
+    Hc0 Hch Hlog Hau Hvs lm hrun Hklg hpfx hpo HΦ Hns 0 lt Hlt E) $$ Hm Hf Hs Hsp with ⟨%ρ, %Hρ, Hmb⟩
   imodintro
   iexists ρ
   iframe Hmb
@@ -565,7 +569,9 @@ theorem memberBootOn_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List 
     -- (#90 pg3) the cluster's lease timing constants `lt`'s
     (lt : LeaseTimeNames) (Hlt : kvLtOk γk lt) :
     ⊢ bootMarshal ps ctxs bl -∗ clusterFacts γ γk issued cnt wn fs gen true -∗
-      memberSlice γ ps ctxs bl cnt wn fs gen x γs cok rev reg id ={⊤}=∗
+      memberSlice γ ps ctxs bl cnt wn fs gen x γs cok rev reg id -∗
+      -- (#90 pg13, S6-b (1)) in the revocable mode its registration right as the claims' spender
+      (⌜lm = .revocable⌝ -∗ spRight γk id) ={⊤}=∗
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ ρ.rd.kv.hist = γk.hist ∧
         ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩ ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
@@ -573,7 +579,7 @@ theorem memberBootOn_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List 
           lm lt := by
   letI := srvAnyStor (GF := GF)
   rw [clusterFacts]
-  iintro #Hm #Hf Hs
+  iintro #Hm #Hf Hs Hsp
   icases Hf with ⟨#Hsrl, #Hcl, #H0, #Hpm, #Hrc, #Hkv, -⟩
   iunfold memberSlice at Hs
   icases Hs with ⟨⟨Hp, Hkf, ⟨Hnb, Hrs⟩, Hsd⟩, Hw, ⟨Hi, Hc, Hr, Hg⟩, Ht⟩
@@ -583,7 +589,7 @@ theorem memberBootOn_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List 
     iframe Hnb Hm
   iapply (memberBootOn_ofMC γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs
     Hgen Hc0 Hch Hlog Hvs lm hrun hne Hklg hpfx hpo HΦ Hau lt Hlt) $$ Hsrl Hcl H0 Hpm Hrc Hkv
-    [Hp Hkf Hnb' Hrs Hsd] Hw Hg Hi Hc Hr Hpi
+    [Hp Hkf Hnb' Hrs Hsd] Hw Hg Hi Hc Hr Hpi Hsp
   iframe Hp Hkf Hnb' Hrs Hsd
 
 /-- **Every member's `memberBoot`, from the cluster's facts and the members' slices** (probe C2, its
@@ -608,26 +614,31 @@ theorem memberBoots_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (b
     (lt : LeaseTimeNames) (Hlt : kvLtOk γk lt) :
     ⊢ bootMarshal ps ctxs bl -∗ clusterFacts γ γk issued cnt wn fs gen -∗
       ([∗list] id ∈ L, memberSlice γ ps ctxs bl cnt wn fs gen (xs (idPfxOf (W16 (uint.Z id)))) (idx id)
-        (cok id) (rev id) (reg id) id) ={⊤}=∗
+        (cok id) (rev id) (reg id) id) -∗
+      -- (#90 pg13, S6-b (1)) each member's registration right as the claims' spender
+      ([∗list] id ∈ L, spRight γk id) ={⊤}=∗
       ∃ gs : List (MemberG GF), ⌜gs.map (·.id) = L ∧ ∀ g ∈ gs, memberGOk γ γk g⌝ ∗
         [∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id lm lt := by
   induction L with
   | nil =>
-    iintro #_ #_ _
+    iintro #_ #_ _ _
     imodintro
     iexists []
     isplitr
     · ipureintro; exact ⟨rfl, fun g h => by simp at h⟩
     iempintro
   | cons q L ih =>
-    iintro #Hm #Hf Hss
+    iintro #Hm #Hf Hss Hsps
     ihave Hss := BigSepL.bigSepL_cons.1 $$ Hss
     icases Hss with ⟨Hs, Hss⟩
+    ihave Hsps := BigSepL.bigSepL_cons.1 $$ Hsps
+    icases Hsps with ⟨Hsp, Hsps⟩
+    ihave Hsp := spWand_intro q (lm = .revocable) $$ Hsp
     imod (memberBoot_of_slice γ ps ctxs bl (reg q) issued cnt wn fs gen γk Φs q γm (idx q) (cok q) (rev q)
         (xs (idPfxOf (W16 (uint.Z q)))) (Hx q (by simp)) Hiss Hwn Hfs Hgen Hc0 Hch Hlog Hau Hvs lm
-        hrun Hklg (hpfx q (by simp)) hpo (HΦ q (by simp)) Hnsn lt Hlt) $$ Hm Hf Hs with ⟨%ρ, %Hρ, Hb⟩
+        hrun Hklg (hpfx q (by simp)) hpo (HΦ q (by simp)) Hnsn lt Hlt) $$ Hm Hf Hs Hsp with ⟨%ρ, %Hρ, Hb⟩
     imod (ih (fun id h => hpfx id (List.mem_cons_of_mem _ h)) (fun id h => HΦ id (List.mem_cons_of_mem _ h))
-        (fun id h => Hx id (List.mem_cons_of_mem _ h))) $$ Hm Hf Hss with ⟨%gs, %Hgs, Hbs⟩
+        (fun id h => Hx id (List.mem_cons_of_mem _ h))) $$ Hm Hf Hss Hsps with ⟨%gs, %Hgs, Hbs⟩
     imodintro
     iexists ⟨q, { γ with reg := reg q }, ρ, env₀ γm (idx q) (rev q) (srvApi.kvNx ρ.rd)⟩ :: gs
     isplitr
@@ -700,7 +711,7 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
       cok rev reg (xsOf ids idx) hiss hwn hfs hgen hc0 hch hlog hau hvs lm hrun hklg hpo HnoSnap ids hgps
       (fun id hid => ΦsOf_at ids idx Hipnd id hid) (fun id hid => xsOf_at ids idx Hipnd id hid) _
       (kvLtOk_of_eq hlt))
-    $$ Hmarsh Hf Hsl with ⟨%gs, %Hgs, Hbs⟩
+    $$ Hmarsh Hf Hsl Hspr with ⟨%gs, %Hgs, Hbs⟩
   -- the raft network, each peer address reserved for the raft protocol
   imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #Hreg⟩
   have Hd0' : γn.dir 0 = [] := by rw [Hγn.2]; exact Hd0

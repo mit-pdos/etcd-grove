@@ -565,6 +565,11 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ := Hγ
     exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16,
       by unfold kvLtOk; exact ⟨(kvLtOk_of_eq Hlt).1.trans Hltd.1, (kvLtOk_of_eq Hlt).2.trans Hltd.2⟩⟩
+  -- (#90 pg13) each member's slice with its registration right (`memberSliceOf`)
+  ihave Hsl := BigSepL.bigSepL_sep_eqv.2 $$ [Hsl Hspr]
+  · isplitl [Hsl]
+    · iexact Hsl
+    · iexact Hspr
   iapply (memberShares_of d boot ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ lm cret Hok Hcmp
     Hinj) $$ Hf Hpf Hsl Hcs Hnm
 

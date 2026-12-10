@@ -93,13 +93,15 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
       srvApi.newServerStoreFreshA γs -∗ ghostMapAuth cok 1 (∅ : GMap w64 mvcc.Log) -∗
       ghostMapAuth rev 1 (∅ : GMap w64 Unit) -∗
       -- (etcd-dist D7) its prefix's generators' facts, on its machine
-      idPfxInv gen (idPfxOf (W16 (uint.Z id))) ==∗
+      idPfxInv gen (idPfxOf (W16 (uint.Z id))) -∗
+      -- (#90 pg13, S6-b (1)) in the revocable mode its registration right as the claims' spender
+      (⌜lm = .revocable⌝ -∗ spRight γk id) ==∗
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ ρ.rd.kv.hist = γk.hist ∧
         ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩ ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
         memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id lm lt := by
   subst Hx
-  iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv ⟨Hp, #Hkf, Hnb, Hsd⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi
+  iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv ⟨Hp, #Hkf, Hnb, Hsd⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi Hsp
   ihave #Hkv' := kvInvOn_reg γ reg γk $$ Hkv
   imod (srvMemberBootOn_alloc (GF := GF) { γ with reg := reg } cnt γk id cok
       (fun h => hpfx (Hklm ▸ h)) hpo) $$ Hkv' Hp [Hwt0]
@@ -113,6 +115,8 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
   · simp only [IdNames.key]; rw [hpfx, hinc', hfs', Hfs]; iexact Hkf
   ihave #Hcl' : idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts $$ []
   · rw [hiss', hcnt, hwn', hfs', hgen', Hiss, Hwn, Hfs, Hgen]; iexact Hcl
+  -- (#90 pg13) the registration right at the member's KV names
+  ihave Hsp := spWand_congr id hcg (fun h => by rw [← Hklm, ← hklg']; exact h) $$ Hsp
   imodintro
   iexists ρ
   isplitr
@@ -130,7 +134,7 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
       nodeVacant γ.cl id $$ [Hnb]
   · rw [Hvs]; iexact Hnb
   rw [hcok]
-  iframe Hnb' Hsrl' Hcl' Hpi' Hkf' Hpm' Hrc' Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hwt Hsd Hreg
+  iframe Hnb' Hsrl' Hcl' Hpi' Hkf' Hpm' Hrc' Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hwt Hsd Hreg Hsp
   isplitr
   · ipureintro
     exact ⟨rfl, by rw [hc0', Hc0], by rw [hch', Hch], by rw [hlog', Hlog],
@@ -172,14 +176,16 @@ theorem memberBootOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
       srvApi.newServerStoreFreshA γs -∗ ghostMapAuth cok 1 (∅ : GMap w64 mvcc.Log) -∗
       ghostMapAuth rev 1 (∅ : GMap w64 Unit) -∗
       -- (etcd-dist D7) its prefix's generators' facts, on its machine
-      idPfxInv gen (idPfxOf (W16 (uint.Z id))) ==∗
+      idPfxInv gen (idPfxOf (W16 (uint.Z id))) -∗
+      -- (#90 pg13, S6-b (1)) in the revocable mode its registration right as the claims' spender
+      (⌜lm = .revocable⌝ -∗ spRight γk id) ==∗
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ ρ.rd.kv.hist = γk.hist ∧
         ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩⌝ ∗
         memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id lm lt := by
-  iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv Hm Hw Hg Hi Hc Hr #Hpi
+  iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv Hm Hw Hg Hi Hc Hr #Hpi Hsp
   imod (memberBootOn_ofMC γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen
-      Hc0 Hch Hlog Hvs lm hrun hne Hklm hpfx hpo HΦ Hau lt Hlt) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm Hw Hg Hi Hc Hr Hpi
+      Hc0 Hch Hlog Hvs lm hrun hne Hklm hpfx hpo HΦ Hau lt Hlt) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm Hw Hg Hi Hc Hr Hpi Hsp
     with ⟨%ρ, %Hρ, Hb⟩
   imodintro
   iexists ρ
@@ -222,9 +228,13 @@ theorem memberBootOn_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (
         ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩⌝ ∗
         memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id .none lt := by
   have hlm : γk.lm = .none := by simpa [KVNames.lg_eq] using Hklg
-  exact memberBootOn_ofM γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen Hc0
+  iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv Hm Hw Hg Hi Hc Hr #Hpi
+  -- (#90 pg13) at the mode `none` no registration right
+  iapply (memberBootOn_ofM γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen Hc0
     Hch Hlog Hvs .none lease.runCfg_none (fun h => nomatch h) hlm (fun h => nomatch h)
-    (fun h => by rw [hlm] at h; cases h) HΦ Hau lt Hlt
+    (fun h => by rw [hlm] at h; cases h) HΦ Hau lt Hlt) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm Hw Hg Hi Hc Hr Hpi
+  iintro %h
+  cases h
 
 /-- **The cluster's ghost state with auth on, from the peers' unregistered HTTP protocols**
 (`alloc3Http`'s, with the mode-`on` allocators). -/
@@ -294,7 +304,7 @@ private theorem alloc3OnHttp (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id
       (fun h => by rw [h] at hperm; exact absurd hperm.length_eq (by simp))
       (fun h => Hnz _ (hperm.subset h) rfl) (au := true) (hwlau := fun _ => rfl)) $$ Hmarsh
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, -, #Hsrl, #Hkv, -, Hetcd, Hview, #Hcl, #H0, #Hpm, #Hrc,
-      Hms, Hwns, Hpis⟩
+      Hms, Hwns, Hpis, -⟩
   obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hklm, -, -, -, hau, hlt⟩ := Hγ
   -- (no-mode N3 m5a) an auth-on deployment (`au := true`): the client's half of the KV state is returned
   isimp only [hau, Bool.true_eq_false, _root_.and_false, ↓reduceIte] at Hetcd

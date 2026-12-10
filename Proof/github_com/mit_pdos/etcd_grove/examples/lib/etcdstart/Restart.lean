@@ -126,7 +126,7 @@ theorem memberBoot_restartFacts (γ : SrvRaft) (ctxs : List (List w8)) (ρ : Req
       memberRestartFacts γ ρ id lt ∗ memberBoot γ ctxs ρ E₀ Φs id .none lt := by
   iintro H
   iunfold memberBoot at H
-  icases H with ⟨%Hρ, %Hnsn, Hnb, #Hsrl, #Hidc, #Hpfxi, #Hkf, #Hnz, #Hpm, #Hrc, Hsh, Hwt, Hfr, Hcok, Hrev,
+  icases H with ⟨%Hρ, %Hnsn, Hsp, Hnb, #Hsrl, #Hidc, #Hpfxi, #Hkf, #Hnz, #Hpm, #Hrc, Hsh, Hwt, Hfr, Hcok, Hrev,
     Hrdf, Hlw, #Hkv, Hreg, Hsd⟩
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := Hρ
   isplitr

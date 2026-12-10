@@ -365,7 +365,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           icases Hb with (⟨%ρ, %E₀, %Φs, %r, %Hkc, Hmb, Hwb⟩ | Hb)
           · -- (P4-22, P4-24) a first start: the keep slot at `.first false false false`, the key `srvKeyF ρ γ γc γi a True`
             iunfold etcdstart.memberBoot at Hmb
-            icases Hmb with ⟨%Hρb, %Hnsn, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
+            icases Hmb with ⟨%Hρb, %Hnsn, Hsp, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
               Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
             icases (lc_split (n := 2) (m := 3)).1 $$ Hlc3 with ⟨Hlc2, Hlr⟩
             icases (lc_split (n := 2) (m := 1)).1 $$ Hlr with ⟨-, Hl1⟩

@@ -568,19 +568,21 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
         -- (linkv-txn stage B1, 2026-10-20) each member's entry of the registries' map
         ([∗list] id ∈ ps, idWaitTokAt wn (idPfxOf (W16 (uint.Z id)), 0)) ∗
         -- (etcd-dist D7) each member's prefix's facts' invariant (one process: here)
-        [∗list] id ∈ ps, idPfxInv gen (idPfxOf (W16 (uint.Z id))) := by
+        ([∗list] id ∈ ps, idPfxInv gen (idPfxOf (W16 (uint.Z id)))) ∗
+        -- (#90 pg13, S6-b option (1)) each member's registration right as the claims' spender
+        [∗list] id ∈ ps, spRight γk id := by
   letI := srvAnyStor (GF := GF)
   iintro #Hmarsh
   imod (srvClusterBoot_allocGW (GF := GF) ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz cret lm gp gps
       hgps ns none 0 lt)
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, #Hpin, %Hγ, %Hns, #Hsrl, #Hkv, Hetcd, #Hcl, #H0, #Hpm, #Hrc,
-      Hms, Hwns, Htoks, -⟩
+      Hms, Hwns, Htoks, Hspr⟩
   imod (idPfxInvs_alloc (GF := GF) gen (fun id : w64 => idPfxOf (W16 (uint.Z id))) ⊤ ps) $$ Htoks
     with Hpis
   have hbt : γ.boot = LogEntry.toEntries boot 0 := Hγ.2.2.1
   imodintro
   iexists γ, issued, cnt, wn, fs, gen, γk
-  iframe Hsrl Hkv Hpin Hetcd Hcl H0 Hpm Hrc Hwns Hpis
+  iframe Hsrl Hkv Hpin Hetcd Hcl H0 Hpm Hrc Hwns Hpis Hspr
   isplitr
   · ipureintro; exact ⟨Hγ.1, Hγ.2.1, Hγ.2.2.1, Hγ.2.2.2.1, Hγ.2.2.2.2.1, Hγ.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.1,
       Hγ.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.1,

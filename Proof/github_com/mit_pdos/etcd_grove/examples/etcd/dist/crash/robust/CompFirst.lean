@@ -511,6 +511,8 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
   ihave Hnm := osNames_walA a hext _ jd hn $$ Hnm
   -- the slice
   simp only [memberClD, memberClOf, memberIdD, clusterFactsOf, memberSliceOf]
+  -- (#90 pg13) the slice's registration right dropped (a crash first start runs at the mode `none`)
+  icases Hslice with ⟨Hslice, -⟩
   iunfold etcdstart.memberSlice at Hslice
   icases Hslice with ⟨⟨Hp, Hkf, ⟨#Hnbg, Hrs, Hv⟩, %γd, %hγd, Hsd⟩, Hw, ⟨Hst, Hcok, Hrev, Hreg⟩, Ht⟩
   -- the lifecycles
@@ -590,15 +592,17 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
   icases Hr with ⟨%n, %x, %γs, %cok, %rev, %Hx, ⟨Hkey, Hkf, #Hnbg⟩, Hwt, ⟨Hst, Hcok', Hrev'⟩, Ht⟩
   iunfold slotProtoF at Hp
   icases Hp with ⟨Hrs, Hv, Hsd, Hreg⟩
+  -- (#90 pg13) at the mode `none` no registration right
+  ihave Hspn := spWand_vac (GF := etcdDistGF) (γk := C.γk) id (lease.Mode.none = .revocable) (fun h => nomatch h)
   imod (memberBoot_of_sliceK C.γ C.ps C.ctxs C.bl γm C.issued C.cnt C.wn C.fs C.gen C.γk
       (fun _ => srvFloorFacts (GF := etcdDistGF) γs.slog) id γmv γs cok rev x Hx hiss hwn hfs hgen hc0 hch hlog hcau
       hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n {} hlt
-      (⊤ \ ↑memberRobustN)) $$ Hm Hcf [Hkey Hkf Hrs Hv Hsd Hwt Hst Hcok' Hrev' Hreg Ht] with ⟨%ρ, %Hρ, Hmb⟩
+      (⊤ \ ↑memberRobustN)) $$ Hm Hcf [Hkey Hkf Hrs Hv Hsd Hwt Hst Hcok' Hrev' Hreg Ht] Hspn with ⟨%ρ, %Hρ, Hmb⟩
   · iunfold memberSliceK
     iframe Hkey Hkf Hnbg Hrs Hv Hsd Hwt Hst Hcok' Hrev' Hreg Ht
   have Hkc : memberNmOk C.γk ρ := Hρ.2.2.2.2.2
   iunfold memberBoot at Hmb
-  icases Hmb with ⟨%Hρb, %-, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
+  icases Hmb with ⟨%Hρb, %-, Hsp, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
     Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
   obtain ⟨hraft, hc0', hch', hlog', hpfx, -, hNx, -, hrau, -⟩ := Hρb
   imodintro

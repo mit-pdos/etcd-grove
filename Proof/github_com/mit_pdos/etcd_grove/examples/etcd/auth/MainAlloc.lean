@@ -60,7 +60,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
   imod (srvClusterBootOn_alloc (GF := GF) [id] ctxs boot (fun _ => idx.slog) reg Hrb Hrb2 Hbc (by simp)
       (by simp) (by simpa using Hid0.symm) (au := true) (hwlau := fun _ => rfl)) $$ Hmarsh
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, -, #Hsrl, #Hkv, -, Hetcd, Hview, #Hcl, #H0, #Hpm, #Hrc,
-      Hms, Hwns, Hpis⟩
+      Hms, Hwns, Hpis, -⟩
   obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hlm, -, -, -, hau, hlt⟩ := Hγ
   -- (no-mode N3 m5a) an auth-on deployment (`au := true`): the client's half of the KV state is returned
   isimp only [hau, Bool.true_eq_false, _root_.and_false, ↓reduceIte] at Hetcd
@@ -96,12 +96,14 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
   · ipureintro
     exact ⟨hvs, hrule, hboot, Hγn.1, Hγn.2, hσ, hσ1, by rw [hc0', hc0], by rw [hlog', hlog]⟩
   isplitr [Hetcd Hview]
-  · iunfold etcdstart.memberBootOn
+  · -- (#90 pg13) at the mode `none` no registration right
+    ihave Hspn := etcdstart.spWand_of_ne (GF := GF) (γk := ρ.rd.kv) id (by rw [hklg', hlm]; intro h; cases h)
+    iunfold etcdstart.memberBootOn
     simp only [etcdstart.env₀]
     rw [hiss', hcnt, hraft, hiss, hvs, hreg]
     rw [← srvPropMint_congr _ γk.ids ρ.ids (by rw [hiss', hiss])]
     rw [hcok]
-    iframe Hnb Hsrl Hcl' Hpi' Hkf' Hpm Hrc Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hwt Hsd Hreg
+    iframe Hnb Hsrl Hcl' Hpi' Hkf' Hpm Hrc Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hwt Hsd Hreg Hspn
     isplitr
     · ipureintro
       exact ⟨rfl, by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog],

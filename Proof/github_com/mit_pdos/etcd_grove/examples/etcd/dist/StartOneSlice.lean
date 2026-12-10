@@ -98,11 +98,15 @@ theorem wp_StartServer1_slice (wp_StartServer : StartServer.specAt (GF := GF) (h
   have γm : mvcc.api.MvccName := Classical.choice hne.1
   have Hx : xsOf [id] c.idx (idPfxOf (W16 (uint.Z id))) = (c.idx id).slog :=
     xsOf_at [id] c.idx (by simp [idPfxsOf]) id (List.mem_singleton_self id)
+  -- (#90 pg13) the slice's registration right, for `memberBoot`'s carried wand
+  iunfold memberSliceOf at Hsl
+  icases Hsl with ⟨Hsl, Hspr⟩
+  ihave Hspr := etcdstart.spWand_intro id (lease.Mode.none = .revocable) $$ Hspr
   imod (memberBoot_of_slice c.γ [id] ctxs (LogEntry.toEntries boot 0) (c.reg id)
       c.issued c.cnt c.wn c.fs c.gen c.γk (fun _ => srvFloorFacts (GF := GF) (c.idx id).slog)
       id γm (c.idx id) (c.cok id) (c.rev id) (xsOf [id] c.idx (idPfxOf (W16 (uint.Z id))))
       Hx hiss hwn hfs hgen hc0 hch hlog hcau hvs .none lease.runCfg_none hklg (fun h => nomatch h)
-      hpo rfl hns {} hlt) $$ Hmarsh Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
+      hpo rfl hns {} hlt) $$ Hmarsh Hcf Hsl Hspr with ⟨%ρ, %Hρ, Hmb⟩
   -- the raft network of the one-member directory (as `alloc1`)
   imod (net1_alloc { c.γ with reg := c.reg id } peer id) with ⟨%γn, %Hγn, #Hnet⟩
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl

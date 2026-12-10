@@ -2729,3 +2729,31 @@ Left (in order, `notes/lease-promise-ghost-s6.md` §5):
     `k8s/etcd3/StartLemmas:95` refold whole (no change).
 - Then step 3 (the forms' text and proofs, pg11's list) and step 4 unchanged.
 - The `sorry` at `lessor__Promote.lean:887` is OFF in the tree.
+
+## pg13 (2026-12-10, promise ghost session 13, branch `lease-promise-ghost/2026-12-10`: step 2, the carrier, built)
+
+- **Built and committed (pg11's step 2):** every member's `spRight γk id` goes from the cluster allocation to the
+  `NewServer` forms' callers. The full affected cone (`etc/importers.py --git HEAD --leaves`, 70 library targets,
+  36355 jobs, `tmp/pg12/c3.log` in the job directory) builds on the VM, with the usual temporary, uncommitted
+  `sorry` at `lessor__Promote.lean:887` (OFF in the tree). No `Spec/` file, `Link` hypothesis or axiom changed.
+  - `memberBoot`, `memberBootOn` (`etcdstart/Defs.lean`) hold `(⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id)`
+    (pg12's `e2a`); new lemmas there: `spRight_of_kvCongr`, `spWand_congr`, `spWand_intro`, `spWand_of_ne`, `spWand_vac`.
+  - The roots: `srvClusterBoot_alloc` (`NewServerAlloc.lean`) returns the rights from `srvClusterBoot_allocGW`;
+    `srvClusterBootOn_alloc` (`NewServerAllocOn.lean`) mints them (`spRights_alloc`) and returns them.
+    `etcdserver/Results.lean`'s restatement drops them (statement unchanged).
+  - The producers take the wand `(⌜lm = .revocable⌝ -∗ spRight γk id)`: `memberBoot_ofK`/`_of` (`Alloc3.lean`),
+    `memberBootOn_ofMC`/`_ofM` (`Alloc3On.lean`; `memberBootOn_of` at `.none` gives it vacuously),
+    `memberBoot_of_sliceK`/`_slice`, `memberBootOn_of_slice` (`AllocN.lean`); the lists `memberBoots_of`,
+    `memberBootsOn_ofM` take `[∗list] id ∈ L, spRight γk id`. Passed by `alloc1W` (leaseexpiry), `alloc3Http`,
+    `allocNW`, `allocNOnM` (authlease); `auth/MainAlloc` and `alloc3OnHttp` (mode `.none`) vacuously.
+  - The crash first starts at `.none` (`MemberBootHolds`, `robust/SlotRealize`, `robust/CompFirst`): `spWand_vac`.
+  - dist: `memberSliceOf` (`dist/ClusterStart.lean`) is `memberSlice … ∗ spRight c.γk id`; producers
+    `memberSlices_of` (takes the rights), `etcdClusterStart`, `clusterStartDCK` (`ClusterStartD`),
+    `putget/TopLevelRobustness`'s proof (keeps the right); consumers `StartOneSlice`, `server/MainLogger` (×2),
+    `putgetk/Member` pass it to the slice producer; the crash shares (`MemberFirstShare`, `robust/CompFirst`) drop it.
+  - The destructurings name it `Hsp` (unused until step 3): `newServerMode` ×3, `StartMemberAuth`, `Restart`,
+    `auth/startServer`, `auth3/startMember`, `dist/server/MainLogger` ×2, `crash/MemberCrashBoot`,
+    `crash/robust/SlotRealize`, `CompFirst`.
+- **Next:** step 3 (pg11's list: the four forms' text `specG`, `specGAt`, `specGAtA`, `specG_dist` with the pre
+  conjunct, their proofs, and their callers passing `Hsp`), then step 4.
+- The `sorry` at `lessor__Promote.lean:887` is OFF in the tree.
