@@ -181,7 +181,7 @@ handle and names, the store invariant's namespace, the certified bounds of the n
 (`srvApi.histLb`, what `client.srvKVFacts` ties `W.histLb` to) and the compaction permits
 (`srvApi.crevOk`). -/
 def srvWOf (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) : v3rpc.SrvW GF :=
-  ⟨E.kv, E.γ, srvApi.kvsN, srvApi.histLb γr on E.γs, srvApi.crevOk γr⟩
+  ⟨E.kv, E.γ, srvApi.kvsN, srvApi.histLb γr on E.γs, srvApi.crevOk γr, E.γs.nlog⟩
 
 /-- **The raw stocks a started member leaves for its gRPC runs** (per-type stage B3, 2026-11-11;
 `memberUp`'s, written once for `kv_served`, `kv_lease_served` and the watch servers): the server's

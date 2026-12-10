@@ -96,7 +96,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 `on = true`: the facts `etcdstart.srvWOf E γr true`, what `srvWOk_of_readOn` certifies). -/
 theorem watchSrvAtVOn_of_member (Γ : DistView) (mid : w64) (s pw : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (R : v3rpc.WSrv GF) (hmid : R.mid = mid) (hRE : R.E = E)
-    (hon : E.authMode = .on (Γ.au mid)) (hk : kvCongr γr.kv Γ.kv) :
+    (hon : E.authMode = .on (Γ.au mid)) (hk : kvCongr γr.kv Γ.kv) (hrb : receiptBound GF ≤ 2 ^ 62) :
     isServerReadM true s E γr ∗ v3rpc.isWatchServer pw R ⊢
       watchSrvAtVOn Γ mid R (etcdstart.srvWOf E γr true) := by
   iintro ⟨#Hrd, #Hw⟩
@@ -133,10 +133,12 @@ theorem watchSrvAtVOn_of_member (Γ : DistView) (mid : w64) (s pw : Loc) (E : ap
     iunfold srvApi.crevOk at Hc'
     rw [← kvCmpPermit_same γr.kv Γ.kv hks]
     iexact Hc'
-  simp only [etcdstart.srvWOf]
-  iintro !> %L #H
-  iintro !>
-  iexact H
+  isplitr
+  · simp only [etcdstart.srvWOf]
+    iintro !> %L #H
+    iintro !>
+    iexact H
+  iapply (srvWOf_entryLaws hrb E γr true)
 
 end member
 

@@ -264,7 +264,14 @@ state of `γk`'s KV that any read update at `γk` fires at (`client.srvKVFacts_f
 fire law bind: it takes `□ W.histLb L`, while a response (`watchDnT` → `mvccOk` → `rcvSnapG`, `ctrlWatcherT`'s
 `startRev = 0` arm) carries only `W.histLb L`; without it a `W` whose `histLb` is exclusive (`□ W.histLb L ⊢ False`)
 meets the fire law vacuously and its server sends invented events (axiom review of 2026-12-05, refuted on paper:
-`notes/axiom-review/p2-watch-c.md`). What binds a stream's events and compaction responses to the cluster's KV (`WatchDist.lean`'s
+`notes/axiom-review/p2-watch-c.md`). (#92 watchdist, 2026-12-10) And `W`'s laws the client's watch proof reads
+(`client.srvWLaws` but its comparability law): certified logs prefix-closed, each well formed, of fewer than `2 ^ 63`
+revisions, small, its keys short; `crevOk` persistent; and every certified log a lower bound of the mono list
+`W.nlog`, which the stream publishes (`v3rpc.auxOf`). The entry names its `R W` per response, but a stream has one
+server (Go: one gRPC stream is one server's handler run): through the stream's published name, two responses' certified
+logs are of one list, hence prefix-comparable (`monoListLbOwn`'s agreement), which the client's cursor needs across a
+stream (`WatchCompl.cLog_cmp`). A real member's facts (`etcdstart.srvWOf`) have all of them (`srvWOk`'s laws,
+`srvApi.histLb`'s first conjunct). What binds a stream's events and compaction responses to the cluster's KV (`WatchDist.lean`'s
 trigger (2): "the entry must bind the handler to `Γ`'s members"); a member at KV names `kvSame` to
 `γk` has it from `srvKVFacts`. -/
 def watchSrvAtV (γk : KVNames) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) : IProp GF :=
@@ -274,7 +281,12 @@ def watchSrvAtV (γk : KVNames) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW 
         <{ etcdKV γk σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) -∗
       |={⊤}=> ∃ (C : mvcc.Log) (lt : LeaseTable), □ Q (kvStateOf C lt) ∗ ⌜L <+: C⌝) ∗
     (□ ∀ c : Int, W.crevOk c -∗ ⌜c = -1⌝ ∨ kvCmpPermit γk c) ∗
-    (□ ∀ L : mvcc.Log, W.histLb L -∗ □ W.histLb L))
+    (□ ∀ L : mvcc.Log, W.histLb L -∗ □ W.histLb L) ∗
+    (□ ∀ (L L' : mvcc.Log), ⌜L' <+: L⌝ -∗ W.histLb L -∗ W.histLb L') ∗
+    (□ ∀ L : mvcc.Log, W.histLb L -∗ ⌜mvcc.LogWf' L ∧ L.length < 2 ^ 63 ∧ txn.LogSmall L ∧
+      mvcc.LogPutsLe etcdKeyMax L⌝) ∗
+    (□ ∀ c : Int, W.crevOk c -∗ □ W.crevOk c) ∗
+    (□ ∀ L : mvcc.Log, W.histLb L -∗ monoListLbOwn W.nlog L))
 
 instance watchSrvAtV_persistent (γk : KVNames) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) :
     Persistent (watchSrvAtV γk mid R W) := by

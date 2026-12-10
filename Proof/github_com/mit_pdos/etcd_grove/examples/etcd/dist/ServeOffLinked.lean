@@ -73,7 +73,7 @@ theorem watchEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
   · rw [hRw]
     iapply (etcdstart.srvWOk_of_up Hp Hr s E γr cfg C hrb)
     iframe #
-  ihave #Hsat := watchSrvAtV_of_member γk mid s pw E γr R hmid hRE hk $$ [Hrd Hws]
+  ihave #Hsat := watchSrvAtV_of_member γk mid s pw E γr R hmid hRE hk hrb $$ [Hrd Hws]
   · iframe #
   subst hRs hRE
   ihave #Hwr := v3rpc.etcd_watch_served_chain pw R (etcdstart.srvWOf R.E γr false) ims is γr rfl Htb HL

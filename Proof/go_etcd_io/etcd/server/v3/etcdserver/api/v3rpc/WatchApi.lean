@@ -100,6 +100,11 @@ structure SrvW (GF : BundledGFunctors) where
   N : Namespace
   histLb : mvcc.Log → IProp GF
   crevOk : Int → IProp GF
+  /-- (#92 watchdist, 2026-12-10) the name of the mono list the certified logs are lower bounds of
+  (the store's notified log, `srvApi.histLb`'s `monoListLbOwn γs.nlog`). A run publishes it with its
+  stream (`auxOf`), so two responses of one stream have certified logs of one list: what makes them
+  prefix-comparable across a stream when the server is known only per response (`etcd_dist.watchSrvAtV`). -/
+  nlog : GName
 
 /-- **The server's peek** (persistent): at any mask containing its namespace, the store's state
 `σ` (left unchanged), with the certified lower bound of its notified log and its compaction

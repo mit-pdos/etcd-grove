@@ -313,8 +313,9 @@ structure WRun (GF : BundledGFunctors) where
   γcc : ChanNames
 
 /-- The run's ghost names its stream's auxiliary name publishes (`ι` is not a `GName`, and no
-client needs it). -/
-def auxOf (r : WRun GF) : List GName := [r.γreg, r.γtok, r.γr, r.γa, r.γpk]
+client needs it), and (#92 watchdist, 2026-12-10) its server's certified-log name `r.W.nlog`: every
+response of one stream is then of one certified-log list, whatever `W` each response names. -/
+def auxOf (r : WRun GF) : List GName := [r.γreg, r.γtok, r.γr, r.γa, r.γpk, r.W.nlog]
 
 theorem auxOf_inj {r r' : WRun GF} (h : auxOf r = auxOf r') :
     r.γreg = r'.γreg ∧ r.γtok = r'.γtok ∧ r.γr = r'.γr ∧ r.γa = r'.γa := by
@@ -325,7 +326,12 @@ theorem auxOf_inj {r r' : WRun GF} (h : auxOf r = auxOf r') :
 theorem auxOf_inj_pk {r r' : WRun GF} (h : auxOf r = auxOf r') : r.γpk = r'.γpk := by
   unfold auxOf at h
   simp only [List.cons.injEq, and_true] at h
-  exact h.2.2.2.2
+  exact h.2.2.2.2.1
+
+theorem auxOf_inj_nlog {r r' : WRun GF} (h : auxOf r = auxOf r') : r.W.nlog = r'.W.nlog := by
+  unfold auxOf at h
+  simp only [List.cons.injEq, and_true] at h
+  exact h.2.2.2.2.2
 
 end api
 
