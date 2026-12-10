@@ -9,8 +9,10 @@ promotion records' invariant `promoInvK` (`γk.lt.pr`'s and `γk.lt.rg`'s author
 
 Clock-free: the clock mirror (`clockTieInv`, `ClockMirror.lean`) is not part of `kvInv` (coordinator-E, #84
 7586648442): it needs the clock extension's instances, which `kvInv` does not take; it is a separate persistent fact
-the clock-reading lease paths take. Not yet here either: the epoch owners' authority (`γk.lt.eo`, S6: it belongs in
-the KV invariant's body beside the claim arm that mints its tokens) and the grant stamps' (`γk.lt.gs`, S8).
+the clock-reading lease paths take. (S6) The epoch owners' invariant `eoInvK` (`γk.lt.eo`, `γk.lt.sp`: a conjunct of
+the KV invariant's body, beside the claim arm that mints its tokens, `notes/lease-promise-ghost-s6.md`), with what it
+is written in (`claimsOf`, `promoTok`, `eoSpent`, `eoSlot`) and the spenders' pieces (`spRight`, `spRow`). Not yet
+here: the grant stamps' authority (`γk.lt.gs`, S8).
 -/
 module
 
@@ -141,6 +143,177 @@ def promiseInvK (γk : KVNames) : IProp GF :=
   iprop(∃ Lm : GMap w64 GName, ghostMapAuth γk.lp 1 Lm ∗
     [∗map] id ↦ γp ∈ Lm, id ↪[γk.lp]□ γp ∗ ∃ ps : List PEv, monoListAuthOwn γp 1 ps ∗ ⌜pevOk ps⌝ ∗
       [∗list] q ∈ ps, pevOkK γk id q)
+
+/-! ### The epoch owners (S6, `notes/lease-promise-ghost-s6.md` §1) -/
+
+/-- **The claim an entry `m` makes after the prefix `P`**: if `m` moves the claim (`claimStep`) and decodes to a
+request naming a member (`leasePrimary = some mid`), the claim number, the member and the entry's index. -/
+def claimEntry (γk : KVNames) (P : List EntryModel) (m : EntryModel) : List (Nat × w64 × w64) :=
+  if kvClaim γk (P ++ [m]) ≠ kvClaim γk P then
+    match apply.irrDecode m.data with
+    | some rq =>
+      match rq.leasePrimary with
+      | some mid => [(uint.nat (kvClaim γk (P ++ [m])), mid, m.index)]
+      | none => []
+    | none => []
+  else []
+
+/-- The claims of the entries `L` after the prefix `P` (`claimEntry` of each). -/
+def claimsOfFrom (γk : KVNames) : List EntryModel → List EntryModel → List (Nat × w64 × w64)
+  | _, [] => []
+  | P, m :: L => claimEntry γk P m ++ claimsOfFrom γk (P ++ [m]) L
+
+/-- **The claims of the committed log `L`**: for each entry that makes a claim, the claim number, the member it names
+and the entry's index. -/
+def claimsOf (γk : KVNames) (L : List EntryModel) : List (Nat × w64 × w64) := claimsOfFrom γk [] L
+
+/-- Induction on a log from its end. -/
+theorem claims_snoc_ind {P : List EntryModel → Prop} (nil : P []) (snoc : ∀ L m, P L → P (L ++ [m])) :
+    ∀ L, P L := by
+  intro L
+  rw [← List.reverse_reverse L]
+  induction L.reverse with
+  | nil => exact nil
+  | cons m R ih => rw [List.reverse_cons]; exact snoc _ _ ih
+
+theorem claimsOfFrom_snoc (γk : KVNames) (P A : List EntryModel) (m : EntryModel) :
+    claimsOfFrom γk P (A ++ [m]) = claimsOfFrom γk P A ++ claimEntry γk (P ++ A) m := by
+  induction A generalizing P with
+  | nil => simp [claimsOfFrom]
+  | cons a A ih =>
+    simp only [List.cons_append, claimsOfFrom, ih, List.append_assoc, List.nil_append]
+
+theorem claimsOf_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) :
+    claimsOf γk (L ++ [m]) = claimsOf γk L ++ claimEntry γk L m := by
+  unfold claimsOf; rw [claimsOfFrom_snoc]; rfl
+
+theorem claimsOf_nil (γk : KVNames) : claimsOf γk [] = [] := rfl
+
+/-- A claim entry's number is the claim after it. -/
+theorem mem_claimEntry {γk : KVNames} {P : List EntryModel} {m : EntryModel} {x : Nat × w64 × w64}
+    (h : x ∈ claimEntry γk P m) :
+    x.1 = uint.nat (kvClaim γk (P ++ [m])) ∧ kvClaim γk (P ++ [m]) ≠ kvClaim γk P ∧
+      x.2.2 = m.index ∧ ∃ rq, apply.irrDecode m.data = some rq ∧ rq.leasePrimary = some x.2.1 := by
+  unfold claimEntry at h
+  split at h
+  · rename_i hne
+    split at h
+    · rename_i rq hd
+      split at h
+      · rename_i mid hm
+        simp only [List.mem_singleton] at h
+        subst h
+        exact ⟨rfl, hne, rfl, rq, hd, hm⟩
+      · simp at h
+    · simp at h
+  · simp at h
+
+/-- An entry that moves the claim moves it by one (no wrap). -/
+theorem kvClaim_snoc_moved (γk : KVNames) (L : List EntryModel) (m : EntryModel) (hL : L.length + 1 < 2 ^ 63)
+    (hne : kvClaim γk (L ++ [m]) ≠ kvClaim γk L) :
+    uint.nat (kvClaim γk (L ++ [m])) = uint.nat (kvClaim γk L) + 1 ∧ uint.nat (kvClaim γk L) ≤ L.length := by
+  have hle := kvClaim_le_length γk L (by omega)
+  rw [kvClaim_snoc] at hne ⊢
+  rcases claimStep_cases γk.c0 (kvClaim γk L) m with hs | hs
+  · rw [hs] at hne; exact absurd rfl hne
+  · rw [hs]; constructor <;> word
+
+/-- **Every claim of `L` is in `1 … kvClaim γk L`** (no wrap: `L` shorter than `2^63`). -/
+theorem claimsOf_bounds (γk : KVNames) (L : List EntryModel) (hL : L.length < 2 ^ 63) :
+    ∀ x ∈ claimsOf γk L, 1 ≤ x.1 ∧ x.1 ≤ uint.nat (kvClaim γk L) := by
+  induction L using claims_snoc_ind with
+  | nil => intro x hx; simp [claimsOf_nil] at hx
+  | snoc L m ih =>
+    simp only [List.length_append, List.length_singleton] at hL
+    intro x hx
+    rw [claimsOf_snoc, List.mem_append] at hx
+    have hmono : uint.nat (kvClaim γk L) ≤ uint.nat (kvClaim γk (L ++ [m])) := by
+      by_cases hne : kvClaim γk (L ++ [m]) = kvClaim γk L
+      · rw [hne]; exact Nat.le_refl _
+      · have := kvClaim_snoc_moved γk L m (by omega) hne; omega
+    rcases hx with hx | hx
+    · have := ih (by omega) x hx; omega
+    · obtain ⟨h1, hne, -⟩ := mem_claimEntry hx
+      have := kvClaim_snoc_moved γk L m (by omega) hne
+      omega
+
+/-- The new claim of an entry is above every claim of the prefix. -/
+theorem claimEntry_fresh (γk : KVNames) (L : List EntryModel) (m : EntryModel) (hL : L.length + 1 < 2 ^ 63)
+    (x : Nat × w64 × w64) (hx : x ∈ claimEntry γk L m) : ∀ y ∈ claimsOf γk L, y.1 < x.1 := by
+  intro y hy
+  have hb := claimsOf_bounds γk L (by omega) y hy
+  obtain ⟨h1, hne, -⟩ := mem_claimEntry hx
+  have := kvClaim_snoc_moved γk L m hL hne
+  omega
+
+/-- **The claim numbers of `L` are distinct** (they strictly grow). -/
+theorem claimsOf_nodup (γk : KVNames) (L : List EntryModel) (hL : L.length < 2 ^ 63) :
+    ((claimsOf γk L).map (·.1)).Nodup := by
+  induction L using claims_snoc_ind with
+  | nil => simp [claimsOf_nil]
+  | snoc L m ih =>
+    simp only [List.length_append, List.length_singleton] at hL
+    rw [claimsOf_snoc, List.map_append, List.nodup_append]
+    refine ⟨ih (by omega), ?_, ?_⟩
+    · unfold claimEntry
+      split
+      · split
+        · split <;> simp
+        · simp
+      · simp
+    · intro a ha b hb
+      simp only [List.mem_map] at ha hb
+      obtain ⟨x, hx, rfl⟩ := ha
+      obtain ⟨y, hy, rfl⟩ := hb
+      have := claimEntry_fresh γk L m (by omega) y hy x hx
+      omega
+
+/-- **The promote token of claim `c`** (§1.3 [H2]): the owned `none` entry of `eo`. -/
+def promoTok (γk : KVNames) (c : Nat) : IProp GF := c ↪[γk.lt.eo] (none : Option GName)
+
+/-- **A spent claim's record**: the claim `c` of member `mid` was spent by `mid`'s registered apply thread, whose
+claim floor is at least `c`. -/
+def eoSpent (γk : KVNames) (c : Nat) (mid : w64) : IProp GF :=
+  iprop(∃ γa : GName, mid ↪[γk.lt.sp]□ (some γa : Option GName) ∗ monoNatLbOwn γa c)
+
+instance eoSpent_persistent (γk : KVNames) (c : Nat) (mid : w64) : Persistent (eoSpent (GF := GF) γk c mid) := by
+  unfold eoSpent; infer_instance
+
+/-- **A claim's slot in the epoch owners' invariant**: unspent (its promote token) or spent (its owner, persistent,
+with the spend's record). -/
+def eoSlot (γk : KVNames) (x : Nat × w64 × w64) : IProp GF :=
+  iprop(promoTok γk x.1 ∨ ∃ γl : GName, x.1 ↪[γk.lt.eo]□ (some γl : Option GName) ∗ eoSpent γk x.1 x.2.1)
+
+/-- (S6) **The epoch owners' invariant**, a conjunct of `kvMainN`'s body at the committed log `L`: in a revocable
+deployment the authority of `eo` over exactly the claims of `L`, each unspent or spent (`eoSlot`), and the spenders'
+authority; in any other, `True` (a revocable deployment never restarts, so uniqueness in one boot is all it needs). -/
+def eoInvK (γk : KVNames) (L : List EntryModel) : IProp GF :=
+  if γk.lm = .revocable then
+    iprop(∃ (O : GMap Nat (Option GName)) (S : GMap w64 (Option GName)),
+      ghostMapAuth γk.lt.eo 1 O ∗ ghostMapAuth γk.lt.sp 1 S ∗
+      ⌜∀ c, O.lookup c ≠ none ↔ c ∈ (claimsOf γk L).map (·.1)⌝ ∗
+      [∗list] x ∈ claimsOf γk L, eoSlot γk x)
+  else iprop(True)
+
+instance eoSpent_timeless (γk : KVNames) (c : Nat) (mid : w64) : Timeless (eoSpent (GF := GF) γk c mid) := by
+  unfold eoSpent; infer_instance
+
+instance promoTok_timeless (γk : KVNames) (c : Nat) : Timeless (promoTok (GF := GF) γk c) := by
+  unfold promoTok; infer_instance
+
+instance eoSlot_timeless (γk : KVNames) (x : Nat × w64 × w64) : Timeless (eoSlot (GF := GF) γk x) := by
+  unfold eoSlot; infer_instance
+
+instance eoInvK_timeless (γk : KVNames) (L : List EntryModel) : Timeless (eoInvK (GF := GF) γk L) := by
+  unfold eoInvK; split <;> infer_instance
+
+/-- **The registration right of member `mid`** (exclusive): `none` at `sp`. -/
+def spRight (γk : KVNames) (mid : w64) : IProp GF := mid ↪[γk.lt.sp] (none : Option GName)
+
+/-- (S6) **The apply thread's spender row**: registered as `mid`'s spender with floor name `γa`, the floor's authority
+at `f` (the latest claim it spent or passed). -/
+def spRow (γk : KVNames) (mid : w64) (γa : GName) (f : Nat) : IProp GF :=
+  iprop(mid ↪[γk.lt.sp]□ (some γa : Option GName) ∗ monoNatAuthOwn γa 1 f)
 
 end srv
 

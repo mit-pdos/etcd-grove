@@ -34758,3 +34758,30 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `Serve_dist.wp_proof`, `etcd_noRefusal`, `etcd_noOtherRefusal`). `Promote.spec`'s fingerprint rows go to M6's
   follow-up packet.
 - **Decision:** `Promote`'s pre change approved by coordinator-E (#84 7584980576). The rest is pending (S6's order).
+
+## 2026-12-10 pg8 (S6 of the promise ghost, with S5): `kvInv`'s body carries the epoch owners' invariant
+
+- **Spec:** `kvInv` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/KVAuthModel.lean`; its body only: statement and
+  arguments unchanged), named by the specs listed under "2026-12-10 pg5". New definitions (defs tier,
+  `LeaseTimeInv.lean`): `claimsOf`, `promoTok`, `eoSpent`, `eoSlot`, `eoInvK`, `spRight`, `spRow`; a new name
+  `LeaseTimeNames.sp` (defaulted, `0` until allocated). SpecPlan: no counterpart.
+- **Defect:** the promote token `ε ↪[γk.lt.eo] none` that every real lessor pin starts with (`srvW`, `srvWp`, `srvWg`)
+  had no authority: nothing minted it, so no pin could be produced (pg7).
+- **Evidence:** the design `notes/lease-promise-ghost-s6.md` §1 (in-boot uniqueness, §0: a revocable deployment never
+  restarts, `srvModeOk`, `NewServerR.spec`); pg7 in `notes/lease-stage-b.md`.
+- **Change (before → after):** `kvInv`'s `kvMainN` body `… ∗ kvWork γ.raft γk L ∗ kvGrantDepM γk L` → `… ∗ kvGrantDepM
+  γk L ∗ eoInvK γk L`. `eoInvK γk L` is `True` unless `γk.lm = .revocable`; there it holds the authorities of `eo` (over
+  exactly the claim numbers of `claimsOf γk L`) and of `sp` (the spenders), and per claim its slot: the promote token
+  (unspent) or the persistent owner with the spend's record (`eoSpent`: the member's registered floor name, its floor
+  past the claim). A claim entry's commit mints its token (the claim numbers strictly grow, `claimsOf_nodup`, from
+  `kvLogSmall`). The allocations (`kvInvOn_alloc_boot`'s callers) allocate `eo` empty and `sp` with a right
+  `mid ↪[sp] none` per member of the deployment, which each member's boot takes (S6-b (i): inside `srvReqIds`'s sealed
+  body; S6-c: a member added by a conf change registers at its own boot, the same way). Meaning: `kvInv` is stronger,
+  as in pg5: every spec taking it asks more, the allocations give more; no `TopLevelRobustness` statement, `Link`
+  hypothesis or axiom text changes. Axioms whose meaning moves (premises through `isServerReqM` and the member forms):
+  `Serve_dist.wp_proof`, `NewPeerHandler_dist.wp_proof`, `etcd_noRefusal`, `etcd_noOtherRefusal`,
+  `peerMemberPromoteHandler.ServeHTTP.wp_proofRaft` (`etc/tcb-report.py --check` after the build).
+- **Status:** step 6a (the definitions, no users) built; 6b (the body) next.
+- **Decision:** coordinator-E, #84 7588335097: S6-a (R3 and d6 (C)'s leftovers deferred), S6-b (i), S6-c (register at
+  their own boot), S6-d (the live list an inclusion), S6-e (`leLend`'s grant arm a named hypothesis on this branch until
+  S8's `gs`); the design's §3 texts approved, each with its ledger entry first.
