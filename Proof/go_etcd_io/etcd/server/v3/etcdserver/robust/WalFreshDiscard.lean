@@ -215,15 +215,13 @@ theorem walPhC_discView (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64
     iintro ⟨%o, Hd, %ho, #Hcl⟩
     obtain ⟨hcw, hef, hns, hic⟩ := ho
     cases o with
-    | none => exact absurd rfl (hic h1)
+    | none => exact absurd rfl (hic (by rw [h1]; decide))
     | some d =>
       icases Hcl with (%hn | #Hcl | %ht)
       · cases hn
       rotate_left
       · exfalso
-        obtain ⟨hic, -⟩ := ht
-        subst hic
-        exact absurd h1 (by decide)
+        exact absurd (h1.symm.trans ht.1) (by decide)
       iexists d
       iunfold WalFs.walDiskAtI
       isplitl [Hd]
