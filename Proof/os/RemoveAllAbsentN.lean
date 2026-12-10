@@ -4,7 +4,10 @@ The proof of `os.RemoveAll.specAbsentN` (stated in
 absent `b`, with a fraction of a claim on any names `N` containing `b` (`RemoveAll.lean`'s
 `specAbsentS` takes `.only [b]`). The proof is `specAbsentS`'s over the absent case of
 `RemoveAllLeaf.lean`'s loops, restated for `N`; on an absent name each step only ends its call, so the
-claim is unchanged (2026-11-14).
+claim is unchanged (2026-11-14). The error is `nil` where the file system does not fail on `d/b`
+(`FsNoErrAt`): the `unlink` and `rmdir` then both answer `ENOENT` (`wp_osUnlinkAbsentSNW`,
+`wp_osRmdirAbsentSNW`, over `NoErrRemoveAbsent.lean`'s step lemmas), which `RemoveAll` takes for success
+(#85 A6.1, 2026-12-10).
 
 * `Fs.wp_osUnlinkAbsentSN`, `Fs.wp_osRmdirAbsentSN`: `unlink(2)`/`rmdir(2)` of an absent name with a
   fraction of a claim on names containing it: an errno, no effect (the extension's
@@ -19,6 +22,8 @@ Lean-first; untrusted.
 module
 
 public import Proof.os.RemoveAll
+public import Proof.os.RemoveAllNE
+public import GooseLang.Ext.Fs.NoErrRemoveAbsent
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.CreateCallees
 
 @[expose] public section
@@ -117,6 +122,66 @@ theorem wp_osRmdirAbsentSN (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) 
   icases osCallPerm_unchild R d b _ _ _ $$ Hp Hq with ⟨Hp, Hq⟩
   iapply HΦ $$ %e %he Hq Hp Hn
 
+/-- **`unlink(2)` of `d/b`, a name holding nothing**, `wp_osUnlinkAbsentSN` with its errno witnessed:
+`ENOENT` when the file system does not fail on `d/b` (`unlink_absent_noErrAt`). -/
+theorem wp_osUnlinkAbsentSNW (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (dq dqn : DFrac)
+    (h : NamesH) (k s0 : Nat) (q : Qp) (hb : NameOk b) (hN : N.Mem b) (hi : h.cur !! b = none)
+    (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
+      osNames (L := L) j N dqn h -∗ osCallS (L := L) k s0 (child d b) q -∗
+      (∀ e : w64, ⌜e ≠ 0 ∧ (FsNoErrAt (child d b) → e = ENOENT)⌝ -∗
+        osCallPerm (L := L) (callKey R d) q -∗ osPathS (L := L) R d dq j -∗
+        osNames (L := L) j N dqn h -∗ Φ (#e)) -∗
+      WP (ExternalOp fsExt.name "Unlink" (Val (PairV (osTokV k) (#(child d b))))) @ s; E {{ Φ }} := by
+  iintro #Hinv #Hsi Hp Hn Hk HΦ
+  iapply wp_fs_postSh "Unlink" _ (by simp [val.isPanic]) R
+    iprop(osPathS (L := L) R d dq j ∗ osNames (L := L) j N dqn h)
+    (fun st => PathNames st d j N h)
+    (fun st Γn hR hcoh => pathNames_of R d dq j _ dqn h st Γn hR hcoh)
+    (fun w => FsNoErrAt (child d b) → w = #ENOENT)
+    (fun _ st _ e' _ _ _ hP hw _ hst => by
+      by_cases hne : FsNoErrAt (child d b)
+      · exact ⟨_, unlink_absent_noErrAt hne hP.1 hb hw (by rw [hP.2 b hN, hi]) hst, fun _ => rfl⟩
+      · obtain ⟨r, hr⟩ := unlink_isVal hst
+        exact ⟨r, hr, fun h0 => absurd h0 hne⟩)
+    hE' Φ $$ Hsi [Hp Hn]
+  · iframe
+  iintro ⟨Hp, Hn⟩
+  iapply wp_osUnlinkAbsentSN R d b j N dq dqn h k s0 q hb hN hi hE hE' _ $$ Hinv Hsi Hp Hn Hk
+  iintro %e %he Hperm Hp Hn %hw
+  iapply HΦ $$ %e [] Hperm Hp Hn
+  ipureintro; exact ⟨he, fun hne => go.intoVal_inj (hw hne)⟩
+
+/-- **`rmdir(2)` of `d/b`, a name holding nothing**, `wp_osRmdirAbsentSN` with its errno witnessed:
+`ENOENT` when the file system does not fail on `d/b` (`rmdir_absent_noErrAt`). -/
+theorem wp_osRmdirAbsentSNW (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (dq dqn : DFrac)
+    (h : NamesH) (k s0 : Nat) (q : Qp) (hb : NameOk b) (hN : N.Mem b) (hi : h.cur !! b = none)
+    (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
+      osNames (L := L) j N dqn h -∗ osCallS (L := L) k s0 (child d b) q -∗
+      (∀ e : w64, ⌜e ≠ 0 ∧ (FsNoErrAt (child d b) → e = ENOENT)⌝ -∗
+        osCallPerm (L := L) (callKey R d) q -∗ osPathS (L := L) R d dq j -∗
+        osNames (L := L) j N dqn h -∗ Φ (#e)) -∗
+      WP (ExternalOp fsExt.name "Rmdir" (Val (PairV (osTokV k) (#(child d b))))) @ s; E {{ Φ }} := by
+  iintro #Hinv #Hsi Hp Hn Hk HΦ
+  iapply wp_fs_postSh "Rmdir" _ (by simp [val.isPanic]) R
+    iprop(osPathS (L := L) R d dq j ∗ osNames (L := L) j N dqn h)
+    (fun st => PathNames st d j N h)
+    (fun st Γn hR hcoh => pathNames_of R d dq j _ dqn h st Γn hR hcoh)
+    (fun w => FsNoErrAt (child d b) → w = #ENOENT)
+    (fun _ st _ e' _ _ _ hP hw _ hst => by
+      by_cases hne : FsNoErrAt (child d b)
+      · exact ⟨_, rmdir_absent_noErrAt hne hP.1 hb hw (by rw [hP.2 b hN, hi]) hst, fun _ => rfl⟩
+      · obtain ⟨r, hr⟩ := rmdir_isVal hst
+        exact ⟨r, hr, fun h0 => absurd h0 hne⟩)
+    hE' Φ $$ Hsi [Hp Hn]
+  · iframe
+  iintro ⟨Hp, Hn⟩
+  iapply wp_osRmdirAbsentSN R d b j N dq dqn h k s0 q hb hN hi hE hE' _ $$ Hinv Hsi Hp Hn Hk
+  iintro %e %he Hperm Hp Hn %hw
+  iapply HΦ $$ %e [] Hperm Hp Hn
+  ipureintro; exact ⟨he, fun hne => go.intoVal_inj (hw hne)⟩
+
 end specs
 
 end Fs
@@ -139,7 +204,8 @@ theorem os.model.wp_unlinkLoop_absentN (p c : GoString) (R : Roots) (J : Ino) (N
     (hn : hc.cur !! c = none) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq J ∗ osNames J N dqn hc ∗ osCallPerm (callKey R p) qc }}
       (App (Val (@! os.modelUnlinkLoop)) (Val #(child p c)))
-    {{ (e : w64), RET #e; ⌜e ≠ 0⌝ ∗ osPathS R p dq J ∗ osNames J N dqn hc ∗ osCallPerm (callKey R p) qc }} := by
+    {{ (e : w64), RET #e; ⌜e ≠ 0 ∧ (FsNoErrAt (child p c) → e = W64 2)⌝ ∗ osPathS R p dq J ∗
+        osNames J N dqn hc ∗ osCallPerm (callKey R p) qc }} := by
   wp_start as ⟨#Hos, #Hsi, Hp, Hn, Hperm⟩
   imod osLogLb_0 with #Hlb
   wp_for_bind
@@ -152,7 +218,7 @@ theorem os.model.wp_unlinkLoop_absentN (p c : GoString) (R : Roots) (J : Ino) (N
     $$ Hos Hsi Hperm Hlb as %t %s0 %hs Hk Hls
   iclear Hls
   try wp_auto
-  wp_apply +noauto wp_osUnlinkAbsentSN R p c J N dq dqn hc t s0 qc hcN hN hn CoPset.subseteq_top
+  wp_apply +noauto wp_osUnlinkAbsentSNW R p c J N dq dqn hc t s0 qc hcN hN hn CoPset.subseteq_top
     CoPset.subseteq_top $$ Hos Hsi Hp Hn Hk as %e %he Hperm Hp Hn
   try wp_auto
   by_cases he4 : e = W64 4
@@ -166,7 +232,7 @@ theorem os.model.wp_unlinkLoop_absentN (p c : GoString) (R : Roots) (J : Ino) (N
   wp_for_post
   iapply HΦ
   iframe
-  ipureintro; exact he
+  ipureintro; exact ⟨he.1, fun hne => by rw [he.2 hne]; rfl⟩
 
 /-- `unlinkat` loop on an absent name (a fraction of a claim on names containing it), through a
 shared fd on its directory: an errno. -/
@@ -214,7 +280,8 @@ theorem os.model.wp_rmdirLoop_absentN (p c : GoString) (R : Roots) (J : Ino) (N 
     (hn : hc.cur !! c = none) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq J ∗ osNames J N dqn hc ∗ osCallPerm (callKey R p) qc }}
       (App (Val (@! os.modelRmdirLoop)) (Val #(child p c)))
-    {{ (e : w64), RET #e; ⌜e ≠ 0⌝ ∗ osPathS R p dq J ∗ osNames J N dqn hc ∗ osCallPerm (callKey R p) qc }} := by
+    {{ (e : w64), RET #e; ⌜e ≠ 0 ∧ (FsNoErrAt (child p c) → e = W64 2)⌝ ∗ osPathS R p dq J ∗
+        osNames J N dqn hc ∗ osCallPerm (callKey R p) qc }} := by
   wp_start as ⟨#Hos, #Hsi, Hp, Hn, Hperm⟩
   imod osLogLb_0 with #Hlb
   wp_for_bind
@@ -227,7 +294,7 @@ theorem os.model.wp_rmdirLoop_absentN (p c : GoString) (R : Roots) (J : Ino) (N 
     $$ Hos Hsi Hperm Hlb as %t %s0 %hs Hk Hls
   iclear Hls
   try wp_auto
-  wp_apply +noauto wp_osRmdirAbsentSN R p c J N dq dqn hc t s0 qc hcN hN hn CoPset.subseteq_top
+  wp_apply +noauto wp_osRmdirAbsentSNW R p c J N dq dqn hc t s0 qc hcN hN hn CoPset.subseteq_top
     CoPset.subseteq_top $$ Hos Hsi Hp Hn Hk as %e %he Hperm Hp Hn
   try wp_auto
   by_cases he4 : e = W64 4
@@ -241,7 +308,7 @@ theorem os.model.wp_rmdirLoop_absentN (p c : GoString) (R : Roots) (J : Ino) (N 
   wp_for_post
   iapply HΦ
   iframe
-  ipureintro; exact he
+  ipureintro; exact ⟨he.1, fun hne => by rw [he.2 hne]; rfl⟩
 
 /-- `removeAllFrom(p, c)` on an absent name (a fraction of a claim on names containing it): an
 error pointer, nothing changed. -/
@@ -367,6 +434,9 @@ local macro "rm_finN" qc:term:max fin:tacticSeq : tactic => `(tactic| (
   iframe
   isplitl [Hperm Hg]
   · iapply (os.osCallPerm_halves _ $qc).1; iframe
+  isplitr
+  · ipureintro
+    first | (intro _; rfl) | (intro hne; exact absurd hne hnfa)
   ($fin)))
 
 theorem os.RemoveAll.wp_proofAbsentN : os.RemoveAll.specAbsentN (GF := GF) (hG := hG) := by
@@ -392,23 +462,26 @@ theorem os.RemoveAll.wp_proofAbsentN : os.RemoveAll.specAbsentN (GF := GF) (hG :
   wp_apply os.model.wp_unlinkLoop_absentN d b R j N (DFrac.own qd) dqn h qc.half hb hN hn
     $$ [Hp Hn Hperm] as %e ⟨%he0, Hp, Hn, Hperm⟩
   · iframe; iframe #
-  rw [decide_eq_false (show e ≠ W64 0 from he0)]
+  rw [decide_eq_false (show e ≠ W64 0 from he0.1)]
   try wp_auto
   wp_apply os.model.wp_rmdirLoop_absentN d b R j N (DFrac.own qd) dqn h qc.half hb hN hn
     $$ [Hp Hn Hperm] as %e1 ⟨%he1, Hp, Hn, Hperm⟩
   · iframe; iframe #
-  rw [decide_eq_false (show e1 ≠ W64 0 from he1)]
+  rw [decide_eq_false (show e1 ≠ W64 0 from he1.1)]
   try wp_auto
   by_cases he20 : e1 = W64 20
   all_goals first
-    | (simp only [decide_eq_true he20, Bool.not_true]; wp_auto; generalize e = e2)
-    | (simp only [decide_eq_false he20, Bool.not_false]; wp_auto; generalize e1 = e2)
+    | (simp only [decide_eq_true he20, Bool.not_true]; wp_auto; generalize hg : e = e2)
+    | (simp only [decide_eq_false he20, Bool.not_false]; wp_auto; generalize hg : e1 = e2)
   all_goals
     by_cases he22 : e2 = W64 2
     · rw [decide_eq_true he22]
       rm_finN qc
         simp only [fmtErrorOkOrNil]; itrivial
     rw [decide_eq_false he22]
+    -- the error exits: `unlink` or `rmdir` answered other than `ENOENT`, so the file system failed
+    have hnfa : ¬ FsNoErrAt (child d b) := fun hne => he22 (by
+      first | (rw [← hg]; exact he0.2 hne) | (rw [← hg]; exact he1.2 hne))
     try wp_auto
     wp_apply os.wp_splitPath_child d b hb hd
     wp_apply os.model.wp_openLoop_spine d R j (DFrac.own qd) qc.half $$ [Hp Hperm]

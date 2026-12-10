@@ -25,6 +25,9 @@ The callee specs `wal.Create`'s proof takes as hypotheses that no other spec sta
   `wp_osUnlinkS_none`/`wp_osRmdirS_none`, take `.only [b]`, and the absent case logs nothing, so
   their generalization to `N ∋ b` is the proof). `renameWAL`'s `RemoveAll(dir)` and `Create`'s
   deferred `RemoveAll(dir.tmp)` after the rename hold half of the creating claim `.only [nm, nm.tmp]`.
+  The error is `nil` where the file system does not fail on `d/b` and `d/b` fits (`FsNoErrAt`: the
+  model's `unlink` and `rmdir` of the absent name then both answer `ENOENT`, which `RemoveAll` takes
+  for success; #85 A6.1, 2026-12-10).
 Lean-first.
 -/
 module
@@ -33,6 +36,7 @@ public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.CreateDirAll
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateFree
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal
+public import GooseLang.Ext.Fs.NoErrRemoveSteps
 
 @[expose] public section
 
@@ -84,7 +88,8 @@ abbrev os.RemoveAll.specAbsentN [os.Assumptions] : Prop :=
       osNames j N dqn h ∗ osCallPerm (callKey R d) qc }}
     (App (Val (@! os.RemoveAll)) (Val #(child d b)))
   {{ (err : GoInterface), RET #err; osPathS R d (DFrac.own qd) j ∗ osNames j N dqn h ∗
-      osCallPerm (callKey R d) qc ∗ fmtErrorOkOrNil err }}
+      osCallPerm (callKey R d) qc ∗ ⌜FsNoErrAt (child d b) → err = interface.nil⌝ ∗
+      fmtErrorOkOrNil err }}
 
 end spec
 

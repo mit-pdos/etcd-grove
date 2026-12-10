@@ -1354,7 +1354,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       -- `RemoveAll(nm.tmp)`, the abort over the area claim's rebuilt history (`create_abortTmpH`)
       rcases err with ei | _
       rotate_left
-      · exact absurd rfl herr
+      · exact absurd rfl herr.1
       unfold createU
       icases HU with ⟨-, -, HP⟩
       simp only [walCreateQ]
@@ -1415,7 +1415,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     -- name registered, the area back; the client's `Q` and half the permission
     rcases err with ei | _
     rotate_left
-    · exact absurd rfl herr
+    · exact absurd rfl herr.1
     try wp_auto
     wp_apply wp_String as %f1 -
     wp_apply wp_String as %f2 -
