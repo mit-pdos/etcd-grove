@@ -254,7 +254,7 @@ theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List 
   imod (peers_addr_start S5 (m0 :: ms')) $$ Hreg Hp with #Hpf
   imod (clusterAllocNC (GF := GF) ((m0 :: ms').map (·.id)) ps hperm m0.id hid0 ctxs boot Hbc Hrb Hrb2
       lm hap cret false (fun h => nomatch h) 0 {})
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hlt, %Hγ, #Hf, Hsl, Hetcd⟩
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hlt, %Hγ, #Hf, Hsl, -, Hetcd⟩
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hetcd
   ihave Hsl := memberSlices_of (GF := GF) (m0 :: ms') ps ctxs (LogEntry.toEntries boot 0) γ γk issued
     cnt wn fs gen idx cok rev reg $$ Hsl

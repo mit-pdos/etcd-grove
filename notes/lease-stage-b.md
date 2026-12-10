@@ -2689,3 +2689,43 @@ Left (in order, `notes/lease-promise-ghost-s6.md` §5):
   4. Then the registration (pg9: the row minted from the right in `wp_proofGAtA`'s fresh arm) and S5 per §5: 5a, 5b,
      5c (`srvLessorEpoch` with the spender row; `kv_grantIds_nodup` for `kvInv`), 5d, 5e.
 - The `sorry` at `lessor__Promote.lean:887` is OFF in the tree (`tmp/pg8/sorry.sh`).
+
+## pg12 (2026-12-10, promise ghost session 12, branch `lease-promise-ghost/2026-12-10`: `clusterAllocNC` returns the rights; step 2's map)
+
+- **Built and committed (step 1 of pg11's "Not done"):** `etcdstart.clusterAllocNC` (`AllocN.lean`) returns
+  `[∗list] id ∈ ids, spRight γk id` (perm from `ps`) between the members' slices and the client's `etcdKV`.
+  Callers: `clusterAllocN` drops it (statement unchanged); `allocNW` binds it as `Hspr` (unused yet);
+  `dist/server/ClusterStartD.lean` (`clusterStartDCK`) binds it as `Hspr` (unused yet); `dist/ClusterStart.lean` and the
+  proof file `dist/putget/TopLevelRobustness.lean` drop it. No statement under `Spec/` changed.
+- **Step 2 (the carrier), tried and set aside uncommitted; the edits are scripts** (`tmp/pg12/e2a.py` in the job directory, `e2b.py`,
+  `e2c.py`, each a checked string replacement on the committed files):
+  - `e2a`: `memberBoot` and `memberBootOn` (`etcdstart/Defs.lean`) gain `(⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id)`,
+    right after `⌜¬ clusterNoSnap γ.cl⌝` (memberBoot) / the pure block (memberBootOn).
+  - `e2b`: the destructors' patterns gain `Hsp` at that spot: `newServerMode` ×3, `StartMemberAuth`, `Restart`
+    (`memberBoot_restartFacts` refolds with `iframe`), `dist/server/MainLogger` ×2, `crash/robust/SlotRealize`, `CompFirst`.
+    The ones that destruct only `⟨%Hp, H⟩` and refold (`cluster3/StartCluster` ×3, `StartMember`, `leaseN/Main`,
+    `k8s/etcd3/StartLemmas`, `AllocNOn.memberBootsOn_lm`) need no change.
+  - `e2c`: `memberBoot_ofK` and `memberBoot_of` (`Alloc3.lean`) take a last premise `(⌜lm = .revocable⌝ -∗ spRight γk id)`;
+    `memberBoot_ofK` turns it into the member's (`spRight ρ.rd.kv id = spRight γk id` by `kvCongr`'s last conjunct `lt`;
+    `ρ.rd.kv.lm = γk.lm` by `hklg'`) and frames it.
+- **What step 2 still needs (inventory, by producer):**
+  - the root allocations that drop the rights: `srvClusterBoot_alloc` (`NewServerAlloc.lean:528`, through `allocGW`:
+    its pattern's last `-` becomes `Hspr`, framed) and `srvClusterBootOn_alloc` (`NewServerAllocOn.lean:58`, its own proof:
+    mint with `spRights_alloc` as `srvClusterBootOn_allocG` does at `:568`). Their callers: `etcdstart/Alloc.lean:71`
+    (`alloc1W`, leaseexpiry's revocable member, a direct `iunfold memberBoot` producer), `Alloc3.lean:320` (`alloc3Http`:
+    perm the rights to `[id₁,id₂,id₃]`, pass one wand per `memberBoot_of`), `Alloc3On.lean:292`, `AllocNOn.lean:167`
+    (authlease's revocable `allocNOnM` → `memberBootsOn_ofM` → `memberBootOn_ofM(C)`), `auth/MainAlloc.lean:60`,
+    `etcdserver/Results.lean:2179` (drop).
+  - `memberBootOn_ofMC`/`_ofM`/`_of` (`Alloc3On.lean`): as `memberBoot_ofK`.
+  - `memberBoot_of_sliceK`/`_slice`/`memberBootOn_of_slice` (`AllocN.lean:478-590`): the wand premise, passed through;
+    `memberBoots_of` takes `[∗list] id ∈ L, spRight γk id` and makes each wand; `allocNW` passes `Hspr`.
+  - the crash first starts at `.none` (`crash/MemberBootHolds.lean:54`, `robust/SlotRealize.lean:448`,
+    `robust/CompFirst.lean:593`): a vacuous wand (`iintro %h; cases h`), built before the `imod`.
+  - dist's carrier: `memberSliceOf` (`dist/ClusterStart.lean:123`, an abbrev) gains `∗ spRight c.γk id`; producers
+    `memberSlices_of` (`:219`, zip with the rights) and `ClusterStartD` (`Hspr`); consumers `StartOneSlice:101`,
+    `server/MainLogger:187`, `putgetk/Member:351` (pass it to `memberBoot_of_slice`), and the crash unfoldings
+    (`MemberFirstShare:147`, `robust/CompFirst:513`, `simp only [… memberSliceOf]`: drop it).
+  - Other producers of `memberBoot`'s text: `Restart`'s restart-alloc section (check), `leaseN/Main:105` and
+    `k8s/etcd3/StartLemmas:95` refold whole (no change).
+- Then step 3 (the forms' text and proofs, pg11's list) and step 4 unchanged.
+- The `sorry` at `lessor__Promote.lean:887` is OFF in the tree.
