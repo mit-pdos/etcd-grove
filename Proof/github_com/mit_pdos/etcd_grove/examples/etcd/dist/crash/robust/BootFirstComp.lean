@@ -138,25 +138,25 @@ structure BtFData.ok (S : BtFData GF) : Prop where
 states it): at the configuration, the area, the store's extra body and names, the state after `wal.Exist`'s `true`
 (`Wt`) and after `wal.Unsaved`'s `true` (`Wu`). -/
 structure BtFWal (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] where
-  Wt : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName → GName →
+  Wt : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName → GName → GName →
     IProp GF
-  Wu : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName → GName →
+  Wu : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName → GName → GName →
     IProp GF
   /-- WT-1 (`Unsaved` at `(false, nil)`): the `haveWAL` path's resources, then after its backend (at the record) and
   after the WAL directory's probe. -/
-  Wh : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName → GName →
+  Wh : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName → GName → GName →
     IProp GF
-  Wh1 : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName → GName →
+  Wh1 : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName → GName → GName →
     Loc → IProp GF
-  Wh2 : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName → GName →
+  Wh2 : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName → GName → GName →
     Loc → IProp GF
   /-- (#92 7563477428) `Unsaved`'s error (Go keeps the WAL, bootstrap.go:89-101): the `haveWAL` path's resources, then
   after its backend and after the WAL directory's probe. -/
-  We : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName → GName →
+  We : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName → GName → GName →
     IProp GF
-  We1 : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName → GName →
+  We1 : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName → GName → GName →
     Loc → IProp GF
-  We2 : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName → GName →
+  We2 : go_etcd_io.etcd.server.v3.config.ServerConfig → WalA GF → (WalAbs → IProp GF) → GName → GName → GName → GName → GName → GName →
     Loc → IProp GF
 
 /-- **The payload's update at `wal.Discard`'s commit** (gap 6, #92 7563495989; mask per #92 7563938717 (B)): from a
@@ -191,7 +191,7 @@ abbrev dataRemoveF.law (S : BtFData GF) (T : BtFWal GF) : Prop :=
 `wal.Discard`'s commit runs on the store's payload, from a blank WAL back to `none`. -/
 abbrev dataDiscardUpdF.law (S : BtFData GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (X : WalAbs → IProp GF) (dc : DataN) (cl : DataCl GF)
-    (g : DataG) (γt : GName) (d : DataAbs), dc.dd = cfg.DataDir' → d.db = none →
+    (g : DataG) (γt γnm γhw γds : GName) (d : DataAbs), dc.dd = cfg.DataDir' → d.db = none →
     S.Pm X cl.C dc g γnm γhw γds ⊢ btfDiscUpd X (S.Fx cfg dc cl g γt d)
 
 /-- **The WAL store's first-start laws** (named hypotheses `walExistF.law`, `walUnsavedF.law`, `walDiscardF.law`,
@@ -597,7 +597,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
       (fun h => walCreatedF γw γhw h (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken'))) := by
     unfold btfKit
     iintro %Φ ⟨#Hwp, Hz, ⟨Hwu, ⟨Hu, #Hs, #Hai, #Hpm, #Htie⟩, #Hshot⟩, %d', %hd', Hx⟩ HΦ
-    ihave Hup := hDU cfg X dc cl g γt d' hdd hd' $$ Hpm
+    ihave Hup := hDU cfg X dc cl g γt γnm γhw γds d' hdd hd' $$ Hpm
     wp_apply (hDis cfg a X γw γk γhw γnm γds γtw (S.Fx cfg dc cl g γt d') Hadir Hwd hRr) $$ [Hz Hwu Hx Hup] as %err Hq
     · iframe Hz Hwu Hx Hup Hshot
     iapply HΦ
