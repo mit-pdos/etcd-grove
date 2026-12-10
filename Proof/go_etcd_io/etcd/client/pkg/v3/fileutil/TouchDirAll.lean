@@ -264,7 +264,7 @@ private theorem touchAbsent
         restrictN_insert_self _ hc (show (NameSet.only [name]).Mem name by simp [NameSet.Mem])]
   iunfold osNamesLendMk at HLm
   icases HLm with ⟨#HLm1, #HLm2⟩
-  ihave Hau := HLm1 $$ %h HLd
+  ihave Hau := HLm1 $$ %h %hnone HLd
   wp_apply wp_MkdirAll (joinPath (joinPath [] rcs) cs) name (W32 448) R jp qp h q r
       (fun o => iprop(Ld (mkNames jp name h o) ∗ mkHalf LdJ o)) hname hnone hqr (by decide)
       $$ [Hp Hperm Hn Hau] as %err ⟨#Hfe, Hp, Hperm, %o, %hok, ⟨HLd, Hhalf⟩, Hout⟩

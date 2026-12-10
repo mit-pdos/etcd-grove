@@ -27,6 +27,61 @@ One entry per defect, newest first, in this format:
   Theorems only, no axiom: `.dir` pre needs a persistent log bound (`osLogLb_0` gives one), posts claim more.
 - **SpecPlan.** No `SpecPlan/` spec of `TouchDirAll` states a commit bound; nothing to converge with.
 - **Decision.** Pending coordinator-E (#84 7575693099).
+## 2026-12-09: hNS H7 snap-lend hTM: `mkNew` (`os.Mkdir.specS`/`specSnc`, `os.MkdirAll`'s step) also gives the new directory's crash value, absent (`∀ K, K x → ∀ b, hJ.valAfter J K b = none`)
+
+- **Spec.** `Spec/os/Mkdir.lean` `mkNew` (the new directory's claim after the outcome, in `os.Mkdir.specS`/`specSnc`
+  and `Spec/os/MkdirAll.lean`'s step). BEFORE: `some (x, _, J) => ∃ hJ, osNames J (.except []) 1 hJ ∗ ⌜hJ.cur = ∅ ∧
+  hJ.next = x + 1⌝`. AFTER: the pure part `hJ.cur = ∅ ∧ hJ.next = x + 1 ∧ ∀ K : Nat → Prop, K x → ∀ b,
+  hJ.valAfter J K b = none` (after a crash keeping the `mkdir`, every name of `J` is absent).
+- **Defect it fixes.** A lender of the mkdir step (the data store's body, hTM) must re-establish its crash fact
+  (`dataLeftHA`: the new directory's names all absent after a crash keeping it) inside the step's close, where the shared
+  invariant (`osShN`) cannot be opened to derive it from the claim's coherence. `cur = ∅` and `next = x + 1` do not
+  determine `valAfter` (they do not say that the last entry writes every name).
+- **Proof.** Proved, no axiom, no change to the extension's trusted semantics or to any existing lemma's statement: a
+  new untrusted module `GooseLang/Ext/Fs/TreeSharedNewDir.lean` (`namesOf_newDir_valAfter_at`, pure, from `namesOf_ents`,
+  `prefTree_succ` and `namesOf_histCoh`; `osNames_newDir_fresh`, opening `osSharedInv` at `osShN` with the logged entry
+  `osLogEnt x ⟨mkdir j b J, s0⟩`), applied in `Proof/os/Mkdir.lean` after `wp_osMkdirS` (its post under `wp_fupd`,
+  mask `⊤ \ osAuMask ⊇ osShN`). `mkHalf` (code's half, `NamesLend`) is unchanged: `osNamesLendMk_own` passes the old two
+  conjuncts.
+- **Effect on the specs.** `Mkdir.specS`/`specSnc`'s post is stronger (the AU's `β` gives more to its committer);
+  `MkdirAll`'s premise `AU … mkNew` asks the caller's update to accept more (callers: `TouchDirAll` via
+  `osNamesLendMk`, which only re-exposes `mkHalf`; `osNamesLendMk_own`). No other consumer unfolds `mkNew`.
+- **Reach.** None of `etcdBootCOff_holds`, `clusterStartDCC`, `member_crash_boot_R` (`theorem-loc --list-tcb`: no
+  `mkNew`, `Mkdir`, `wp_osMkdirS*`, `namesOf`, `NamesH`, `TreeShared*`); no axiom of `GooseLang/Ext/Fs`, `Spec/os`,
+  `Proof/os` or the robust trees mentions them; no `etc/tcb-collections`, `interface/`, `etc/api` file names them.
+  SpecPlan: no `mkNew`.
+- **Decision.** The coordinator approved it (option (a), relayed by the H7 lead, 2026-12-09): proved, the trusted
+  `Impl` and every axiom untouched, ledger entry first, bundled with NamesLend and hTM into one round, the measured
+  tcb rows (normalized) identical to `tcbrows-2d77.txt` before the merge.
+
+## 2026-12-09: hNS H7 snap-lend hTM: `osNamesLendMk`'s mkdir step takes `⌜h.cur !! b = none⌝` (vocabulary of `fileutil.TouchDirAll.spec` and `bootstrapSnapshot.spec`'s `.lent`)
+
+- **Definition.** `Proof/os/NamesLend.lean` (defs tier). BEFORE: `osNamesLendMk j N r b Ld LdJ := (□ ∀ h, Ld h -∗
+  osAUnc (osNames j N r h) (mkOutN … ∗ mkNew) (Ld (mkNames …) ∗ mkHalf LdJ)) ∗ □ ∀ J, osNamesLend J …`. AFTER: the
+  first part `□ ∀ h, ⌜h.cur !! b = none⌝ -∗ Ld h -∗ osAUnc …` (the rest unchanged).
+- **Defect it fixes.** A store-side lender (the data store's body at `.first`, hTM) cannot write `Ld`: the mkdir's
+  commit must move code's half of the row state `γdr` from `Ld` to `mkHalf`'s `LdJ` (the probe steps in the new
+  directory update `γdr` too, and code has one half), so after the commit `Ld h'` is pure (`h'.cur b` a directory);
+  a step entered at that `Ld` could neither agree the body's half at `h'` nor absorb a second mkdir of an existing
+  name. The premise excludes it: the step is lent only for an absent `b`.
+- **Effect on the specs.** Lenders owe less: `TouchDirAll.spec` and `bootstrapSnapshot.spec` (`.lent`) accept more
+  callers (stronger). Their proofs pass the fact they already hold: `TouchDirAll`'s `.absent` pre has
+  `h.cur !! name = none` (`hnone`, applied once, TouchDirAll.lean:266, the `Mkdir.specS` premise); `osNamesLendMk_own`
+  ignores it. `bootstrapSnapshot` passes the lend through unchanged.
+- **Reach.** None of `etcdBootCOff_holds`, `clusterStartDCC`, `member_crash_boot_R` (`--list-tcb`: no NamesLend,
+  TouchDirAll, mkHalf); no `interface/`/`etc/api` file names it. SpecPlan: no `osNamesLendMk`.
+- **Decision.** The coordinator approved it (relayed by the H7 lead, 2026-12-09): ledger entry first, bundled into
+  hTM's round, the measured tcb rows identical to gates-2d77's 40 before l2 takes it.
+
+## 2026-12-09: hNS H7 snap-lend: OPEN item hTD, `TouchDirAll(DataDir)` needs a store-side probe lend (recorded at the H7 lead's request)
+
+- **Law.** `BtFData.ok.hTD` (`bootFirstG.touchD.law cfg (compLeftAK a dd ∗ S.Fd …)`), no instance yet.
+- **What it needs.** `TouchDirAll.spec` at `.dir jd`, `N = .except [member]` (`.touch ∈ N`; `cd` split at `member`, or
+  `.except []` at a `.whole` cd): code's half from `dataRowC`, the body's half lent per probe step
+  (`osNamesLend jd N ½ (touchOk jd) Ld`, `Ld` code's γdr ½ at `cd`'s `N`-history), `dataLeftHA` re-proved at the logged
+  touch (`touchOk`: only `.touch`, a file or nothing), `dataMsTie` unchanged (`member` not written). The same lend proof
+  as hTM's probe of a leftover `member`, at `jd`. Post: `F0` again (`S.Fd` over `dataCodeF`, existential in the row).
+- **Decision.** Open; owner H7-data2 after hTM. SCAFFOLD row added.
 
 ## 2026-12-09: hNS H7 snap-lend (hTM, hSS): the data store's member and snap claims split ½ body / ½ code (R1), and a flag `w` for the snapshot directory between its mkdir and the close (R2) (the H7 lead approved the sketch and its delta, 2026-12-09)
 
@@ -29843,3 +29898,25 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   DataRep/`dataKB`/`dataCarry`/`recHandle` unfolding: no overlap with D10). Outside A/DCC/R's TCBs (theorem-loc
   660/28,860/27,331 before and after).
 - **Decision:** the coordinator, via the H7 lead, approved 2026-12-09 (steps law, wiring, discharge together).
+## 2026-12-09 — `txn.Commit.spec`'s success says the taken path's leases were live (`PathsLeaseOk`), threaded from `txnAppliedOk` (branch `txn-leaseok/2026-12-09`; coordinator-E #84 7554780481)
+
+- **Spec:** `txn.Commit.spec` (`Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`), the client's `Txn().Commit()`; with it the
+  reply vocabulary it is proved through: `v3rpc.txnAppliedAns` (`Proof/.../api/v3rpc/ServerKV.lean`), `client.txnReplied`,
+  `txnStOk`, `txnStOkV` (`Proof/go_etcd_io/etcd/client/v3/KVService.lean`). SpecPlan: no counterpart stating the lease.
+- **Defect:** the success post says the transaction was refused neither at `σ` (`¬ txnRefusedAt t σ`, which is `PathsIgnOk`
+  only: `KVRefused.lean:30-31`) nor by the handler's check (`txnRefusal t = none`), but not that every put of the taken path
+  named no lease or a live one of `σ`'s table. etcd answers a dead lease with `ErrLeaseNotFound` (`checkTxn` → `checkPut` →
+  `checkLease`, `server/etcdserver/txn/put.go:71-86`, `txn.go:201-227`), and the KV model commits a writing transaction only
+  under both guards (`kvOpStep (.txn t)`, `KVModelDefs.lean:1113-1114`), so a caller of `Commit` cannot today conclude the
+  commit was the model's step (the lease half is lost).
+- **Evidence:** the server's apply side establishes it: `txnAppliedOk` (`InvRead.lean:265-268`, auth-lease S3b D7: `l ≠ x.log →
+  PathsLeaseOk (stateAfter x.log) lt.ids (t'.branch (txnOk …))` at the `lt` of `Q (kvStateOf x.log lt)`), proved by
+  `EtcdServer.Txn.wp_proof` (`txnLeaseLive_of_tie`, `ReqOn.lean:1293`); it is dropped at the handler level, `txnAppliedAns`
+  (`ServerKV.lean:281`), and so in `txnReplied` (`KVService.lean:346`). When the run changes nothing (`l = x.log`) the taken path
+  has no put (each put is a change, `srvOp`, `TxnRun.lean:131-142`), so the fact holds unconditionally.
+- **Change (before → after):** `txnAppliedAns`'s and `txnReplied`'s lease clause `⌜E.authOn = false ∨ γw.kv.lm = .none → lt =
+  []⌝` → `⌜(E.authOn = false ∨ γw.kv.lm = .none → lt = []) ∧ (l ≠ x.log → txn.PathsLeaseOk (mvcc.stateAfter x.log) lt.ids
+  (t'.branch (txn.txnOk (mvcc.stateAfter x.log) t')))⌝` (as `txnAppliedOk`'s). `txnStOkV`/`txnStOk` and `txn.Commit.spec`'s
+  success post gain `txn.txnReadonly t = false → txn.PathsLeaseOk σ.kvs σ.leases.ids (t.branch m.succeeded)` (in the spec,
+  `t := txnWireOf b.model`). Strictly stronger post, generalized in place (no new variant).
+- **Decision:** approved, coordinator-E #84 7554780481.
