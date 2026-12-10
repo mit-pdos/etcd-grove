@@ -176,7 +176,9 @@ abbrev compSrvCrash.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop 
                 (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m0) ∗
                 ⌜Perennial.EtcdGrove.Robust.walOkFrom m0 Hs⌝) ∨
             Perennial.EtcdGrove.Robust.walHdlP n.γhw)) ∨
-        (∃ x : CrashNames, nodeCrashTok C.γ.cl id x ∗ Perennial.EtcdGrove.Robust.walHdlP n.γhw))
+        -- (S0 finding 12) arm (iii) holds the slot's half of the generation's not-born mark
+        (∃ x : CrashNames, nodeCrashTok C.γ.cl id x ∗ Perennial.EtcdGrove.Robust.walHdlP n.γhw ∗
+          Perennial.EtcdGrove.Robust.walUnbornH n.γbn))
 
 /-- **The run's keep slot across a crash of a born member** (gap 2, ruled (b) by the coordinator 2026-12-09): as
 `compSrvCrash.law`, with arm (iii) (the crash token alone, a member whose raft never started) dropped, under the
@@ -184,7 +186,10 @@ generation's birth mark `walBornG n.γbn` (the WAL helper's per-generation mark,
 `walFresh_birth` and `walStoreR_alloc`, exclusive with `compWalLife`'s not-born arm's `walUnbornG`; `N.γwf`'s `walSaved`
 is life-long and cannot be the premise), or ((P), 2026-12-09) its pending mark `walPendG n.γpn` (minted only by
 `walFresh_pend`, the first `Save`'s write; it coexists with `walBornG`; `compWalLife_mark` reads either off the store's
-lifecycle half at a pending or born phase). The mark is given back. A
+lifecycle half at a pending or born phase). The mark is given back. (S0 finding 12, coordinator-E #84 7581368028) The
+premise is any `Q` that refutes the slot's half of the not-born mark `walUnbornH n.γbn` (arm (iii)'s): `compWalLife_mark`
+lends `walBornG n.γbn` once born, or at `.pending` `walPendG n.γpn` with the whole `walUnbornG n.γbn` (the store holds
+both halves from `newRaftNode` on), so a slot still at arm (iii) is refuted and the law is satisfiable. A
 named law on the parameter `P`, owned by the slot's owner (M5, beside `compSrvCrash.law`); its discharge follows the two
 ways a member is born:
 - born before this run: the boot came from an image and gave raft's durable state `raftState` to the code, which writes
@@ -199,11 +204,12 @@ are its discharge's named premises (see there, with the Go lines): (a) `cfg.Forc
 `memberCfgD`) and (b) the backend not ahead of the WAL (`σ.b ≤ i ∧ i ≤ σ.commit`, the restart contract's premise,
 discharged at `bootstrapAtR_of_crash`). -/
 abbrev compSrvBorn.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
-  ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF),
+  ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (Q : IProp etcdDistGF),
+    (Q ∗ Perennial.EtcdGrove.Robust.walUnbornH n.γbn ⊢ False) →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨ Perennial.EtcdGrove.Robust.walPendG n.γpn) -∗ P.srvK L N n -∗
+    (⊢ Q -∗ P.srvK L N n -∗
       token (GF := etcdDistGF) n.γs -∗ crashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
-      (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨ Perennial.EtcdGrove.Robust.walPendG n.γpn) ∗
+      Q ∗
       ((∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ P.walA L h.toWalA⌝ ∗
           ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗
           srvDurKeep γn id νk h ∗ srvWalKeep h) ∨
@@ -293,7 +299,9 @@ abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
       nodeVacant C.γ.cl id -∗
       ghostMapAuth r 1 (∅ : GMap Loc MemStorNamesRec) -∗
       Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw w none -∗
-      Perennial.EtcdGrove.Robust.dataCodeF N.c n.g d
+      Perennial.EtcdGrove.Robust.dataCodeF N.c n.g d -∗
+      -- (S0 finding 12) the run's keep slot's half of the not-born mark (`compWalStore_first`'s)
+      Perennial.EtcdGrove.Robust.walUnbornH n.γbn
       ={⊤ \ ↑memberRobustN}=∗
       ∃ γs : GName, P.srvK L N { n with γs := γs } ∗ token (GF := etcdDistGF) γs ∗
         P.dirC L N { n with γs := γs } ρ (.fresh C.ctxs))
@@ -408,10 +416,11 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
   by_cases hpb : (∃ md, w.fresh? = some (.pending md)) ∨ w.born
   · ------------------------------------------------------------------------------------------------------------------
     -- a pending or born WAL: the generation's mark, and the slot at its born form (`compSrvBorn.law`)
-    icases compWalLife_mark N.γwf n.γbn n.γpn n.g.γwt w hpb $$ Hlife with ⟨Hlife, #Hmk⟩
+    icases compWalLife_mark N.γwf n.γbn n.γpn n.g.γwt w hpb $$ Hlife with ⟨%Q, %hQ, HQ, Hlife⟩
     imod (fupd_mask_subseteq (PROP := IProp etcdDistGF) (E1 := ⊤) (E2 := ⊤ \ ↑memberRobustN)
       CoPset.subseteq_top) with Hclose
-    imod (hSB ⟨fl, lctx, nh, gs, th, cr⟩ N n) $$ Hmk Hsk Hst Hcr with ⟨-, Harm⟩
+    imod (hSB ⟨fl, lctx, nh, gs, th, cr⟩ N n Q hQ) $$ HQ Hsk Hst Hcr with ⟨HQ, Harm⟩
+    ihave Hlife := Hlife $$ HQ
     imod Hclose with -
     icases compCrash_life (memberClD c d boot) (memberIdD d i) N P n.g n.γbn n.γpn n.g.γwt n.γnm n.γhw n.γds w
         $$ [HM Hlife]
@@ -486,7 +495,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
       rintro md rfl
       exact hpb (Or.inl ⟨md, hk⟩)
     icases Harm with (⟨%γn, %νk, %h, ⟨%hγ, %hwa⟩, %ha, #Hhs, Hdk, Hwk⟩ | ⟨%S, %x, HrS, %hS0, -, Htk, -⟩ |
-      ⟨%x, Htk, Hhp⟩)
+      ⟨%x, Htk, Hhp, Hsl⟩)
     · -- (i) refuted: raft's durability keep holds a `raftState`, or a token, against the not-born arm's
       icases compX_unborn_raft (memberClD c d boot) (memberIdD d i) N.c n.g $$ Hun with Hrs
       imod srvDurKeep_unborn γn (memberIdD d i) νk h RaftState.init $$ Hdk [] Hl1 [Hrs] with %hF
@@ -510,7 +519,11 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
       isplitl [Hhp]
       · iexact Hhp
       · iexact Hhs
-    -- fresh (U-F): `compCrash_unbornF`
+    -- fresh (U-F): `compCrash_unbornF`, at the not-born mark whole (the store's half and arm (iii)'s, S0 finding 12)
+    iunfold compUnbornK at Hunb
+    icases Hunb with ⟨Hunb, -⟩
+    ihave Hunb := Perennial.EtcdGrove.Robust.walUnbornH_join n.γbn $$ [Hunb Hsl]
+    · iframe Hunb Hsl
     let h : WalH etcdDistGF :=
       { toWalA := n.a, inj := inferInstance, w := default, γ := ⟨default, default, 0⟩, md := [], γh := default }
     -- (gap 4(b), point 5 / F12 (E)) `phaseOk C .none b` at an unsaved WAL the crash may drop to `.none`: the member

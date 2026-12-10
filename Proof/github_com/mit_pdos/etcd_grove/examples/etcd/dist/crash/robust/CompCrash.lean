@@ -159,7 +159,7 @@ theorem compCrash_life (C : MemberCl) (id : w64) (N : CompN) (P : CompP GF)
           Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
           Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗ dataFresh N.c.γf (1 : Qp).half b ∗
           pendingCerts (compX C id N.c g) N.γwf N.c.γf k ∗ (compX C id N.c g).unborn ∗
-          Perennial.EtcdGrove.Robust.walUnbornG γbn) ∨
+          compUnbornK γbn k) ∨
         (∃ md, ⌜w.born⌝ ∗ walSaved N.γwf md ∗ dataBorn N.c.γf) := by
   unfold compMemOut compWalLife compWalLifeU compX
   dsimp only

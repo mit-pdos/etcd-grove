@@ -334,12 +334,47 @@ theorem compPendK_return (γpn γwt : GName) (k : WalFresh) (hk : ∀ md, k ≠ 
       · ileft; iexact H3
     · unfold Perennial.EtcdGrove.Robust.walPendLent; iexact Hl
 
+/-- (S0 finding 12, coordinator-E #84 7581368028) **The store's halves of the generation's not-born mark at a not-born
+phase `k`**: one half always; the other the store's too, or (at a phase not `.pending`) the run's keep slot's, at its
+arms before `newRaftNode` (the slot gives it back there, before raft's first `Save`). -/
+def compUnbornK (γbn : GName) (k : WalFresh) : IProp GF :=
+  iprop(Perennial.EtcdGrove.Robust.walUnbornH γbn ∗
+    (Perennial.EtcdGrove.Robust.walUnbornH γbn ∨ ⌜∀ md, k ≠ .pending md⌝))
+
+instance compUnbornK_timeless (γbn : GName) (k : WalFresh) : Timeless (compUnbornK (GF := GF) γbn k) := by
+  unfold compUnbornK Perennial.EtcdGrove.Robust.walUnbornH; infer_instance
+
+/-- At two phases neither pending, the store's halves read alike. -/
+theorem compUnbornK_notPend (γbn : GName) (k k' : WalFresh) (hk' : ∀ md, k' ≠ .pending md) :
+    compUnbornK (GF := GF) γbn k ⊢ compUnbornK γbn k' := by
+  unfold compUnbornK
+  iintro ⟨H1, (H2 | -)⟩
+  · iframe H1; ileft; iexact H2
+  · iframe H1; iright; ipureintro; exact hk'
+
+/-- The not-born mark as the store's halves, the slot's half given out (a fresh boot's allocation, at a phase not
+pending). -/
+theorem compUnbornK_alloc (γbn : GName) (k : WalFresh) (hk : ∀ md, k ≠ .pending md) :
+    Perennial.EtcdGrove.Robust.walUnbornG (GF := GF) γbn ⊢
+      compUnbornK γbn k ∗ Perennial.EtcdGrove.Robust.walUnbornH γbn := by
+  iintro H
+  icases Perennial.EtcdGrove.Robust.walUnbornG_halves γbn $$ H with ⟨H1, H2⟩
+  unfold compUnbornK
+  isplitl [H1]
+  · isplitl [H1]
+    · iexact H1
+    · iright; ipureintro; exact hk
+  · iexact H2
+
 /-- **The store's lifecycle half, not born** (this generation's): the member's lifecycle half at the store's phase
 `w.fresh?`, the generation's not-born mark `walUnbornG γbn` (exclusive; the birth spends it, `walFresh_birth`) and its
-pending mark at the phase (`compPendK`: `walPendG γpn` once the first `Save` is written). -/
+pending mark at the phase (`compPendK`: `walPendG γpn` once the first `Save` is written). (S0 finding 12, coordinator-E
+#84 7581368028) The not-born mark as two halves: the store keeps one (`walUnbornH`); the other is the store's too, or
+the run's keep slot's at its arms before `newRaftNode` (the slot gives it back there, before raft's first `Save`), so
+at `.pending` both are the store's: the right disjunct says the phase is not pending. -/
 def compWalLifeU (γwf γbn γpn γwt : GName) (w : WalAbs) : IProp GF :=
   iprop(∃ k : WalFresh, ⌜w.fresh? = some k⌝ ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ∗
-    Perennial.EtcdGrove.Robust.walUnbornG γbn ∗ compPendK γpn γwt k)
+    compUnbornK γbn k ∗ compPendK γpn γwt k)
 
 /-- **The WAL store's lifecycle half against its abstract state** (I_comp_crash (b), lead-approved 2026-12-09): the
 store's half of `walFresh` at the phase `w.fresh?` names, or, once born, the persistent `walSaved`. It rides the WAL
@@ -352,7 +387,7 @@ def compWalLife (γwf γbn γpn γwt : GName) (w : WalAbs) : IProp GF :=
 
 instance compWalLifeU_timeless (γwf γbn γpn γwt : GName) (w : WalAbs) :
     Timeless (compWalLifeU (GF := GF) γwf γbn γpn γwt w) := by
-  unfold compWalLifeU Perennial.EtcdGrove.Robust.walFresh Perennial.EtcdGrove.Robust.walUnbornG; infer_instance
+  unfold compWalLifeU Perennial.EtcdGrove.Robust.walFresh; infer_instance
 
 instance compWalLife_timeless (γwf γbn γpn γwt : GName) (w : WalAbs) :
     Timeless (compWalLife (GF := GF) γwf γbn γpn γwt w) := by
@@ -361,9 +396,9 @@ instance compWalLife_timeless (γwf γbn γpn γwt : GName) (w : WalAbs) :
 /-- **The generation's birth mark refutes the not-born arm** (walBornG's exclusivity at `compWalLife`). -/
 theorem compWalLifeU_born (γwf γbn γpn γwt : GName) (w : WalAbs) :
     Perennial.EtcdGrove.Robust.walBornG (GF := GF) γbn ∗ compWalLifeU γwf γbn γpn γwt w ⊢ False := by
-  unfold compWalLifeU
-  iintro ⟨#Hb, ⟨%k, -, -, Hu, -⟩⟩
-  iapply Perennial.EtcdGrove.Robust.walBornG_unborn γbn $$ [Hu]
+  unfold compWalLifeU compUnbornK
+  iintro ⟨#Hb, ⟨%k, -, -, ⟨Hu, -⟩, -⟩⟩
+  iapply Perennial.EtcdGrove.Robust.walBornG_unbornH γbn $$ [Hu]
   iframe Hb Hu
 
 /-- **Under the generation's birth mark, the store's lifecycle half is its born arm.** -/
@@ -496,24 +531,32 @@ theorem compWalLifeU_pend (γwf γbn γpn γwt : GName) (w : WalAbs) :
     iframe Hp Hk
 
 /-- **(P) The crash reads the generation's mark off the store's lifecycle half**: at a pending or born phase, the
-half gives `walBornG γbn ∨ walPendG γpn` (persistent), and is kept. -/
+half lends a mark `Q` that refutes the run's keep slot's half of the not-born mark (S0 finding 12): the persistent
+`walBornG γbn` once born, else (`.pending`, where the store holds both halves) `walPendG γpn` with the whole not-born
+mark `walUnbornG γbn`; the half is back once `Q` is. -/
 theorem compWalLife_mark (γwf γbn γpn γwt : GName) (w : WalAbs)
     (hw : (∃ md, w.fresh? = some (.pending md)) ∨ w.born) :
-    compWalLife (GF := GF) γwf γbn γpn γwt w ⊢ compWalLife γwf γbn γpn γwt w ∗
-      (Perennial.EtcdGrove.Robust.walBornG γbn ∨ Perennial.EtcdGrove.Robust.walPendG γpn) := by
-  unfold compWalLife compWalLifeU
-  iintro (⟨%k, %hk, Hf, Hu, Hk⟩ | ⟨%md, %hb, #Hs, #Hb⟩)
+    compWalLife (GF := GF) γwf γbn γpn γwt w ⊢ ∃ Q : IProp GF,
+      ⌜Q ∗ Perennial.EtcdGrove.Robust.walUnbornH γbn ⊢ False⌝ ∗ Q ∗ (Q -∗ compWalLife γwf γbn γpn γwt w) := by
+  unfold compWalLife compWalLifeU compUnbornK
+  iintro (⟨%k, %hk, Hf, ⟨Hu, Hu2⟩, Hk⟩ | ⟨%md, %hb, #Hs, #Hb⟩)
   · cases k with
     | pending md =>
-      ihave #Hk : Perennial.EtcdGrove.Robust.walPendG (GF := GF) γpn $$ [Hk]
-      · iExactEq Hk; rfl
-      isplitl [Hf Hu]
-      · ileft; iexists (WalFresh.pending md)
+      icases Hu2 with (Hu2 | %hnp)
+      · ihave Hg := Perennial.EtcdGrove.Robust.walUnbornH_join (GF := GF) γbn $$ [Hu Hu2]
+        · iframe Hu Hu2
+        iexists iprop(Perennial.EtcdGrove.Robust.walUnbornG (GF := GF) γbn)
+        isplitr
+        · ipureintro; exact Perennial.EtcdGrove.Robust.walUnbornG_unbornH γbn
+        iframe Hg
+        iintro Hg
+        icases Perennial.EtcdGrove.Robust.walUnbornG_halves γbn $$ Hg with ⟨Hu, Hu2⟩
+        ileft; iexists (WalFresh.pending md)
         isplitr
         · ipureintro; exact hk
-        iframe Hf Hu
-        iExactEq Hk; rfl
-      · iright; iexact Hk
+        iframe Hf Hk Hu
+        ileft; iexact Hu2
+      · exact absurd rfl (hnp md)
     | none =>
       exfalso
       rcases hw with ⟨md, hmd⟩ | hb
@@ -524,12 +567,15 @@ theorem compWalLife_mark (γwf γbn γpn γwt : GName) (w : WalAbs)
       rcases hw with ⟨md, hmd⟩ | hb
       · rw [hk] at hmd; cases hmd
       · rcases w with _ | ⟨_, _ | ⟨_, _⟩, _ | _⟩ <;> simp_all [WalAbs.fresh?, WalAbs.born]
-  · isplitr
-    · iright; iexists md
-      isplitr
-      · ipureintro; exact hb
-      iframe Hs Hb
-    · ileft; iexact Hb
+  · iexists iprop(Perennial.EtcdGrove.Robust.walBornG (GF := GF) γbn)
+    isplitr
+    · ipureintro; exact Perennial.EtcdGrove.Robust.walBornG_unbornH γbn
+    iframe Hb
+    iintro -
+    iright; iexists md
+    isplitr
+    · ipureintro; exact hb
+    iframe Hs
 
 end split
 

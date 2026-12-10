@@ -735,10 +735,10 @@ theorem memBootFK_compPK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
   intro L N n ρ r w d hdd hnm hraft hau hpend
   -- (the kernel note above) the generation split into its fields before the update
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
-  iintro Htie Hrows Hnb Hnv Hreg Hwf Hdc
+  iintro Htie Hrows Hnb Hnv Hreg Hwf Hdc Hub
   -- (S0 reshape R4) the vacancy armed: its crash token to the slot, the armed vacancy to the custody's dir
   imod (nodeVacant_arm (GF := etcdDistGF) C.γ.cl id (⊤ \ ↑memberRobustN)) $$ Hnv with ⟨%x, Hnv, Hct⟩
-  imod (hSWA ⟨fl, lc, nh, gs, th, cr⟩ N n x) $$ Hct with ⟨%γs, Hk, Ht, Hsw⟩
+  imod (hSWA ⟨fl, lc, nh, gs, th, cr⟩ N n x) $$ Hct Hub with ⟨%γs, Hk, Ht, Hsw⟩
   imodintro
   iexists γs
   simp only [compPK, compK]

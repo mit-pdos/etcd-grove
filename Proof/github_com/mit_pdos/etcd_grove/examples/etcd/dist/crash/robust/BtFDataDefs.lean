@@ -349,7 +349,7 @@ theorem dataDiscardUpd (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (c
         isplitl [Hwf]
         · iexact Hwf
         isplitl [Hun]
-        · iexact Hun
+        · iapply compUnbornK_notPend _ (.unsaved md) WalFresh.none (by intro _ h; cases h) $$ Hun
         rw [compPendK_notPend_eq g.γpn g.γwt WalFresh.none (.unsaved md) (by intro _ h; cases h) (by intro _ h; cases h)]
         iexact Hpk
       · imod Hs

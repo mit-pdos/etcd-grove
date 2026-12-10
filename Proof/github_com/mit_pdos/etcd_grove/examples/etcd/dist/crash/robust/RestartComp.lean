@@ -509,13 +509,15 @@ name `γs` with the slot `srvK L N n'` at the stores' names `n' = { n with γs :
 (S0 reshape, coordinator-E #84 7581368028) R2 (finding 2): the slot is at the stores' names `n`, which its arms
 name (`n.a`, `n.γhw`, `n.o`), not at `n.γs` alone. R4 (finding 4, d4 #92 7581064707): the allocation takes the arm's
 crash token `nodeCrashTok C.γ.cl id x` of the vacancy the custody's `.fresh` dir keeps armed (`nodeVacantA … x`):
-every arm of `compSrvCrash.law` gives a crash token, which a slot allocated from nothing could not hold. -/
+every arm of `compSrvCrash.law` gives a crash token, which a slot allocated from nothing could not hold. (Finding 12)
+It takes the slot's half of the generation's not-born mark (`walUnbornH n.γbn`, `compWalStore_first` gives it), which
+arm (iii) holds: the generation's marks refute it (`compSrvBorn.law`). -/
 abbrev compSWAlloc.law (C : MemberCl) (id : w64)
     (srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF)
     (SW : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (x : CrashNames),
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ nodeCrashTok C.γ.cl id x ={⊤ \ ↑memberRobustN}=∗
+    (⊢ nodeCrashTok C.γ.cl id x -∗ Perennial.EtcdGrove.Robust.walUnbornH n.γbn ={⊤ \ ↑memberRobustN}=∗
       ∃ γs : GName, srvK L N { n with γs := γs } ∗ token (GF := etcdDistGF) γs ∗ SW L γs)
 
 -- `newServerR_of_specCaseComp` (M4-C2): proved in `RestartGlue.lean`.

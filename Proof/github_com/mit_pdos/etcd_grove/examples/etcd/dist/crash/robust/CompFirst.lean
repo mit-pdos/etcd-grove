@@ -170,10 +170,13 @@ theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γw
         token (GF := GF) γtw ∗ Perennial.EtcdGrove.Robust.walRWF γw γk γhw w none ∗
         (⌜(∃ md, w = .made md [] 0) → phaseOk C .none b⌝ ∨
           ∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i) ∗
-        Perennial.EtcdGrove.Robust.walRmNot γds := by
+        Perennial.EtcdGrove.Robust.walRmNot γds ∗
+        -- (S0 finding 12) the run's keep slot's half of the not-born mark (`compSWAlloc.law` takes it)
+        Perennial.EtcdGrove.Robust.walUnbornH γbn := by
   iintro ⟨Hc, Htk, Hf⟩
   ihave Hc := walRepCF_boot C b a w $$ Hc
   imod walUnbornG_alloc (GF := GF) with ⟨%γbn, Hbn⟩
+  icases compUnbornK_alloc γbn k hnp $$ Hbn with ⟨Hbn, Hsl⟩
   imod walNoPendG_alloc (GF := GF) with ⟨%γpn, Hpn⟩
   imod token_alloc (GF := GF) with ⟨%γtw, Htw⟩
   imod walBootF a (compWalLife γwf γbn γpn γwt) (token (GF := GF) γtw) E w k hk
@@ -189,7 +192,7 @@ theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γw
     iapply compPendK_noPend γpn γwt k hnp $$ Hpn
   imodintro
   iexists γbn, γpn, γtw, γw, γk, γhw, γnm, γds
-  iframe Hs Htw Hrw Htie Hrn
+  iframe Hs Htw Hrw Htie Hrn Hsl
 
 end wal
 
