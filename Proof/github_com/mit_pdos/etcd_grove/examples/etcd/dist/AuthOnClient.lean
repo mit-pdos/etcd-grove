@@ -169,7 +169,10 @@ theorem userClientAt_conn [π : NetProtoGS] (cl api : Loc) (eps : List GoString)
   isplit
   · iexact Hobj
   isplit
-  · iexact Hat
+  · have he : attemptTokOk (GF := GF) conn (userTokP Γ.kv.rlog (principalOf cfg)) =
+        attemptTokOk conn (fun t => iprop(∃ u, ⌜principalOf cfg = some u⌝ ∗ tokLogD Γ.kv.rlog t u)) := rfl
+    rw [he]
+    iexact Hat
   iexact Hms
 
 /-- **An auth-on admin client's stub is over a connection whose attempts carry the principal's tokens** (C1). -/
@@ -193,7 +196,10 @@ theorem authClientAt_conn [π : NetProtoGS] (cl ap : Loc) (eps : List GoString) 
   isplit
   · iexact Hobj
   isplit
-  · iexact Hat
+  · have he : attemptTokOk (GF := GF) conn (userTokP Γ.kv.rlog (principalOf cfg)) =
+        attemptTokOk conn (fun t => iprop(∃ u, ⌜principalOf cfg = some u⌝ ∗ tokLogD Γ.kv.rlog t u)) := rfl
+    rw [he]
+    iexact Hat
   iexact Hms
 
 /-! ## The registrations -/
@@ -388,7 +394,7 @@ theorem attemptPre_any [π : NetProtoGS] {Req Rep : ProtoMsg GF} (Γ : DistView)
     (hpost : ∀ mid r, servedBy (ms.map Prod.fst) Γ mid ∗ Φm mid r ⊢ Φ r) :
     R ∗ ([∗list] x ∈ ms, etcdAddrAt (Gg := hG.goose_globalGS) x.1 Γ x.2) ⊢
       attemptPre conn om (anySpecMd ms (fun x => S x.2)) m Φ Ψe := by
-  have key : ∀ md k (x : GoString × w64), ms[k]? = some x →
+  have key : ∀ (md : GrpcMd) (k : Nat) (x : GoString × w64), ms[k]? = some x →
       R ∗ ([∗list] x ∈ ms, etcdAddrAt (Gg := hG.goose_globalGS) x.1 Γ x.2) ∗ clientAttemptMd conn om md ⊢
         S x.2 md m Φ Ψe := by
     intro md k x hk
@@ -409,7 +415,7 @@ theorem attemptPre_any [π : NetProtoGS] {Req Rep : ProtoMsg GF} (Γ : DistView)
   iframe HR Hms Hmd
 
 /-- `Put`'s entry is monotone in its reply. -/
-theorem etcdPutSpecVOn_mono (Γ : DistView) : postMonoMd (etcdPutSpecVOn (GF := GF) Γ) := by
+theorem etcdPutSpecVOn_mono (Γ : DistView) : postMonoMd (Req := pbPutRequest) (Rep := pbPutResponse) (etcdPutSpecVOn (GF := GF) Γ) := by
   intro md o Φ Φ' Ψe
   unfold etcdPutSpecVOn
   iintro ⟨⟨#HΨ, %Q, Hl, HL, Hk⟩, #Hw⟩
@@ -422,7 +428,7 @@ theorem etcdPutSpecVOn_mono (Γ : DistView) : postMonoMd (etcdPutSpecVOn (GF := 
   iapply Hk $$ H1 H2
 
 /-- `DeleteRange`'s entry is monotone in its reply. -/
-theorem etcdDeleteSpecVOn_mono (Γ : DistView) : postMonoMd (etcdDeleteSpecVOn (GF := GF) Γ) := by
+theorem etcdDeleteSpecVOn_mono (Γ : DistView) : postMonoMd (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) (etcdDeleteSpecVOn (GF := GF) Γ) := by
   intro md o Φ Φ' Ψe
   unfold etcdDeleteSpecVOn
   iintro ⟨⟨#HΨ, %Q, HL, Hk⟩, #Hw⟩

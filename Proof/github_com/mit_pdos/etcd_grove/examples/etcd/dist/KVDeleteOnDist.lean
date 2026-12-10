@@ -53,7 +53,7 @@ theorem KV_DeleteOn_dist.wp_proof (wp_DeleteG : kv.Delete.specG (GF := GF) (hG :
     isplitl []
     · ipureintro; exact ⟨Hp.1, Hp.2.1⟩
     isplitl []
-    · iapply (isGrpcRpcsMd_on_any go!"/etcdserverpb.KV/DeleteRange" Γ hauth
+    · iapply (isGrpcRpcsMd_on_any (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) go!"/etcdserverpb.KV/DeleteRange" Γ hauth
         (fun _ => etcdDeleteSpecVOn (GF := GF) Γ) false
         (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_pos rfl]) ms)
       iexact Hmids
@@ -61,7 +61,7 @@ theorem KV_DeleteOn_dist.wp_proof (wp_DeleteG : kv.Delete.specG (GF := GF) (hG :
     · iapply kvReqPre_box
       imodintro
       inext
-      iapply (attemptPre_any Γ conn om ms (fun _ => etcdDeleteSpecVOn (GF := GF) Γ)
+      iapply (attemptPre_any (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) Γ conn om ms (fun _ => etcdDeleteSpecVOn (GF := GF) Γ)
         (fun _ => etcdDeleteSpecVOn_mono Γ) _ _ _
         (fun _ r => writePostD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrDeleteRange (deleteWireOf (opDeleteModel key gs))) L₀ Q
           (fun σ => r.deleted = W64 ((rangeIn σ.kvs (deleteWireOf (opDeleteModel key gs))).length : Int) ∧

@@ -52,14 +52,14 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
     isplitl []
     · ipureintro; exact ⟨Hp.1, Hp.2.1⟩
     isplitl []
-    · iapply (isGrpcRpcsMd_on_any go!"/etcdserverpb.KV/Put" Γ hauth (fun _ => etcdPutSpecVOn (GF := GF) Γ) false
+    · iapply (isGrpcRpcsMd_on_any (Req := pbPutRequest) (Rep := pbPutResponse) go!"/etcdserverpb.KV/Put" Γ hauth (fun _ => etcdPutSpecVOn (GF := GF) Γ) false
         (fun mid => by unfold etcdSvcOn; rw [if_pos rfl]) ms)
       iexact Hmids
     isplitl []
     · iapply kvReqPre_box
       imodintro
       inext
-      iapply (attemptPre_any Γ conn om ms (fun _ => etcdPutSpecVOn (GF := GF) Γ)
+      iapply (attemptPre_any (Req := pbPutRequest) (Rep := pbPutResponse) Γ conn om ms (fun _ => etcdPutSpecVOn (GF := GF) Γ)
         (fun _ => etcdPutSpecVOn_mono Γ) _ _ _
         (fun _ r => writePostD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val gs)))
           L₀ Q (fun σ => r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ))
