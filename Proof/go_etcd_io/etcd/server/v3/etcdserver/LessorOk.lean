@@ -72,31 +72,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- (Lease stage B step 4, #90 r7 (P1)) At the server's pins, `Wp` holds of every id at every epoch (as
-`srvWPins_wg`): `Promote`'s payload. -/
-theorem srvWPins_wp (γk : KVNames) (γl : GName) (ε : Nat) : srvWPins (GF := GF) γk γl ⊢ □ (∀ id : w64, lease.lessorWp γl id ε) := by
-  unfold srvWPins lease.lessorTimePins lease.lessorWp lease.lessorWv
-  iintro #Hp
-  icases Hp with ⟨%γt, #Hpin, #Hsv⟩
-  imodintro
-  iintro %id
-  iexists γt, (lease.wvPred (GF := GF) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
-    (fun _ _ _ => iprop(True)))
-  iframe Hpin Hsv
-  isplitr
-  · ipureintro; intro _ _ _ _ _; exact .rfl
-  rw [show lease.wvPred (GF := GF) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
-    (fun _ _ _ => iprop(True)) (1, γl, [id], ε) = iprop(True) from rfl]
-  imodintro; ipureintro; trivial
-
-/-- (S5 step 5b) At the server's pins, `Wp` of each id of a list: `Promote`'s payload over the live list. -/
-theorem srvWPins_wpL (γk : KVNames) (γl : GName) (ε : Nat) (L : List w64) :
-    srvWPins (GF := GF) γk γl ⊢ [∗list] id ∈ L, □ lease.lessorWp γl id ε :=
-  (srvWPins_wp γk γl ε).trans (BigSepL.bigSepL_intro fun _ _ _ => by
-    iintro #H
-    imodintro
-    iapply H)
-
 /-- **The server's lessor contract, of the real lessor** at `lp`, (its grant guard the server's,
 `srvGrantGuard lg on`: the lease-grant plan's D1; until then `False`, D45): `expiredC`'s payload is
 `lessorOk`'s (the lease-expiry plan's X4, 2026-11-04: until then the guard refuted it and the bag was
@@ -118,7 +93,7 @@ theorem lessorOk_of_lessorInv
   · ipureintro; rfl
   isplitr
   · -- (ruling 1) the apply thread's epoch half names its own lessor name `γe`: `Promote` at it
-    iintro !> %d %γe %ε %n %q %L %Φ !> ⟨Htt, Hep, %Hεn, %Hd0, HLL⟩ HΦ
+    iintro !> %d %γe %ε %n %q %L %Φ !> ⟨Htt, Hep, %Hεn, %Hd0, HLL, #HWp⟩ HΦ
     iunfold lessorEpoch at Hep
     icases Hep with ⟨%lp', %Hl', #Hinv', Heh, #Hpins⟩
     have hlp : lp' = lp := by
@@ -126,7 +101,6 @@ theorem lessorOk_of_lessorInv
       exact (go.intoVal_inj Hl'.2).symm
     subst hlp
     icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨H0, Htt⟩
-    ihave #HWp := srvWPins_wpL γk γe n L $$ Hpins
     iapply (hPromote lp' γe d ε n q L) $$ [H0 Heh HLL]
     · iframe #; iframe H0 Heh HLL; ipureintro; exact ⟨Hεn, hb, hr, Hd0.1, Hd0.2⟩
     inext

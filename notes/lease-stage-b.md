@@ -2999,3 +2999,33 @@ yes. Read against the tree at `9bc8535763`.
   builds alone), 5e at S8 with texts 1-4; (b) `srvWg` without the `gs` stamp until S8 (nothing reads it yet), then 5e
   now with 1-4 and no hypothesis; (c) allow the hypothesis in the `Link`s. Recommended: (a).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
+
+## pg23 (2026-12-10, promise ghost session 23: S5 step 5d, ruling (a); `Wg` trivial until S8)
+
+Ruling (a), coordinator-E #84 7595910631; ledger 2026-12-10 pg23.
+
+- **The pins.** `srvWPins γk γl := lessorTimePins γl (srvWl γk) (srvWlp γk) (fun _ _ _ => True)` (`InvApplier.lean`),
+  with `srvWl`/`srvWlp` (`LeaseTimeGhost.lean`) `srvW`/`srvWp` in a revocable deployment and `True` otherwise
+  (`srvWPins_revocable`: revocable, the pins are `lessorTimePins γl (srvW γk) (srvWp γk) (fun _ _ _ => True)`). The law:
+  `srv_wvLawT`. The grant slot is `True` until S8's `gs` stamp (the docstring says so); `srvWPins_wg` and `srvLeLend`
+  unchanged in text and proof shape.
+- **`lessorOk`'s `Promote` triple** (§3.3): the pre gains `[∗list] id ∈ L, □ lease.lessorWp γl id n`;
+  `lessorOk_of_lessorInv` passes it to `lease.lessor.Promote.spec` (the old `srvWPins_wp`/`srvWPins_wpL` of
+  `LessorOk.lean`, which made it from the trivial pins, are gone).
+- **`leasePromote`** builds each live id's `srvWlp γk γl id (uint.nat index)`: in a revocable deployment `srvWp` from the
+  spend's `eo` record (`claimSpend`) and `srvLPEv`'s prefix `Pc` (`lastIsClaim`, the grant ids' `Nodup`, the live list's
+  inclusion: pg19's `ltHalf_agree` and `kv_grantIds_nodup`, through `srvLPEv`), `True` otherwise; then
+  `lessorWp` of each through the pins (`srvWPins_wp`, `srvWPins_wpL`, `InvApplier.lean`).
+- `NewServer`/`NewServerR` pass `(srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (fun _ _ _ => True)` to `NewLessor`.
+- **Built green on the VM** (with the temporary, uncommitted `sorry` at `lessor__Promote.lean:895`, OFF in the tree):
+  `LessorOk`, `EtcdServer__leasePromote`, `NewServer`, `NewServerR` and what they import (`InvApplier`,
+  `LeaseTimeGhost`; 12005 jobs, `tmp/pg23-b1.log`), all at the first try.
+- **Left (stopped at the token budget):** the rest of the cone (`etc/importers.py --leaves
+  Proof/go_etcd_io/etcd/server/v3/etcdserver/LeaseTimeGhost.lean`: 108 leaves, 3050 modules) is NOT built, so the
+  commit is on the WIP branch `lease-promise-ghost-5d-wip/2026-12-10`, not on `lease-promise-ghost/2026-12-10`. Next:
+  build the cone (with the temporary `sorry`), fix what fails, fast-forward `lease-promise-ghost/2026-12-10` and delete
+  the WIP branch; then `etc/tcb-report.py --check` (no `--update`) and the fpwalk rows of `srvWPins`, `lessorOk`,
+  `srvW`, `srvWp` (not run).
+- No Spec file, `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
+- **Follow-up (added pg23):** the promise ghost's claims do not yet include the grant-side promise (`Wg` trivial until
+  S8); 5e (pg22's texts 1-4) waits for S8.

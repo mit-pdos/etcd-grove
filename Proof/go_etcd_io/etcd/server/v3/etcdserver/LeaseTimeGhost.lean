@@ -517,6 +517,35 @@ theorem srv_wvLaw (γk : KVNames) :
   intro γ ids ids' ε h
   exact srvW_mono γk γ ε h
 
+/-- (S5 step 5d of the promise ghost, ruling (a), ledger 2026-12-10 pg23) **The server's `W` pin**: `srvW` in a
+revocable deployment, `True` otherwise (§0: a non-revocable deployment never promotes against a real ghost). -/
+def srvWl (γk : KVNames) (γl : GName) (ids : List w64) (ε : Nat) : IProp GF :=
+  if γk.lm = .revocable then srvW γk γl ids ε else iprop(True)
+
+instance srvWl_persistent (γk : KVNames) (γl : GName) (ids : List w64) (ε : Nat) :
+    Persistent (srvWl (GF := GF) γk γl ids ε) := by
+  unfold srvWl; split <;> infer_instance
+
+/-- (S5 step 5d, ledger 2026-12-10 pg23) **The server's `Wp` pin**: `srvWp` in a revocable deployment, `True`
+otherwise. -/
+def srvWlp (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) : IProp GF :=
+  if γk.lm = .revocable then srvWp γk γl id ε else iprop(True)
+
+instance srvWlp_persistent (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
+    Persistent (srvWlp (GF := GF) γk γl id ε) := by
+  unfold srvWlp; split <;> infer_instance
+
+/-- The server's pins as `NewServer` passes them (`srvWl`, `srvWlp`, `Wg` trivial until S8's `gs` stamp) satisfy the
+lessor's law. -/
+theorem srv_wvLawT (γk : KVNames) :
+    lease.wvLaw (GF := GF) (lease.wvPred (srvWl γk) (srvWlp γk) (fun _ _ _ => iprop(True))) := by
+  intro γ ids ids' ε h
+  show srvWl γk γ ids ε ⊢ srvWl γk γ ids' ε
+  unfold srvWl
+  split
+  · exact srvW_mono γk γ ε h
+  · exact .rfl
+
 /-! ### The server's mints (§3) -/
 
 /-- **`renewMint`, the server's side** (§3): `Renew`'s refresh token of the epoch `ε` (owned by `γl`, `eo`), at least

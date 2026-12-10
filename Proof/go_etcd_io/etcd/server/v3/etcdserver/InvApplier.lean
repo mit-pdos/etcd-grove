@@ -695,31 +695,75 @@ theorem srvGrantGuard_expired_off (lg on : Bool) (ls : GoSlice) :
   · rfl
   · exact absurd (Hg.2 h) Hnx
 
-/-- (Lease stage B, #90 ruling 1 (b), ledger 2026-12-08) **The server's lessor's saved predicates** (persistent): `W`,
-`Wp`, `Wg` all trivial, as `NewServer`/`NewServerR` pass them to `NewLessor` (ruling 1: trivial at the server until its
-ghost exists). -/
+/-- (Lease stage B, #90 ruling 1 (b), ledger 2026-12-08) **The server's lessor's saved predicates** (persistent), as
+`NewServer`/`NewServerR` pass them to `NewLessor`. (S5 step 5d of the promise ghost, ruling (a), coordinator-E #84
+7595910631, ledger 2026-12-10 pg23) `W` and `Wp` the server's (`srvWl`, `srvWlp`): in a revocable deployment
+`lessorTimePins γl (srvW γk) (srvWp γk) (fun _ _ _ => True)` (`srvWPins_revocable`), trivial otherwise. **The grant
+slot `Wg` is `True` until S8's `gs` stamp** (`notes/lease-promise-ghost-s6.md` §3.1's `srvWg`, step 5e): until then the
+promise ghost's claims do not include the grant-side promise. -/
 abbrev srvWPins (γk : KVNames) (γl : GName) : IProp GF :=
-  lease.lessorTimePins γl (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
+  lease.lessorTimePins γl (srvWl γk) (srvWlp γk) (fun _ _ _ => iprop(True))
 
-/-- At the server's pins, `Wg` holds of every id at every epoch. -/
+/-- In a revocable deployment the server's pins are `srvW`, `srvWp` and (until S8) a trivial `Wg`. -/
+theorem srvWPins_revocable (γk : KVNames) (γl : GName) (h : γk.lm = .revocable) :
+    srvWPins (GF := GF) γk γl = lease.lessorTimePins γl (srvW γk) (srvWp γk) (fun _ _ _ => iprop(True)) := by
+  have h1 : srvWl (GF := GF) γk = srvW γk := by
+    funext a b c; simp only [srvWl, if_pos h]
+  have h2 : srvWlp (GF := GF) γk = srvWp γk := by
+    funext a b c; simp only [srvWlp, if_pos h]
+  unfold srvWPins; rw [h1, h2]
+
+/-- At the server's pins, `Wg` holds of every id at every epoch (the grant slot is trivial until S8). -/
 theorem srvWPins_wg (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) : srvWPins (GF := GF) γk γl ⊢ lease.lessorWg γl id ε := by
   unfold srvWPins lease.lessorTimePins lease.lessorWg lease.lessorWv
   iintro #Hp
   icases Hp with ⟨%γt, #Hpin, #Hsv⟩
-  iexists γt, (lease.wvPred (GF := GF) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
-    (fun _ _ _ => iprop(True)))
+  iexists γt, (lease.wvPred (GF := GF) (srvWl γk) (srvWlp γk) (fun _ _ _ => iprop(True)))
   iframe Hpin Hsv
   isplitr
-  · ipureintro; intro _ _ _ _ _; exact .rfl
-  rw [show lease.wvPred (GF := GF) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
+  · ipureintro; exact srv_wvLawT γk
+  rw [show lease.wvPred (GF := GF) (srvWl γk) (srvWlp γk)
     (fun _ _ _ => iprop(True)) (2, γl, [id], ε) = iprop(True) from rfl]
   imodintro; ipureintro; trivial
+
+/-- (S5 step 5d, ledger 2026-12-10 pg23) At the server's pins, `Wp` of `id` from the server's (`srvWlp`). -/
+theorem srvWPins_wp (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
+    srvWPins (GF := GF) γk γl ∗ srvWlp γk γl id ε ⊢ lease.lessorWp γl id ε := by
+  unfold srvWPins lease.lessorTimePins lease.lessorWp lease.lessorWv
+  iintro ⟨#Hp, #Hw⟩
+  icases Hp with ⟨%γt, #Hpin, #Hsv⟩
+  iexists γt, (lease.wvPred (GF := GF) (srvWl γk) (srvWlp γk) (fun _ _ _ => iprop(True)))
+  iframe Hpin Hsv
+  isplitr
+  · ipureintro; exact srv_wvLawT γk
+  rw [show lease.wvPred (GF := GF) (srvWl γk) (srvWlp γk)
+    (fun _ _ _ => iprop(True)) (1, γl, [id], ε) = srvWlp γk γl id ε from rfl]
+  imodintro; iexact Hw
+
+/-- (S5 step 5d, ledger 2026-12-10 pg23) At the server's pins, `Wp` of each id of a list from the server's
+(`srvWlp`) of each: `Promote`'s payload over the live list (`leasePromote`'s). -/
+theorem srvWPins_wpL (γk : KVNames) (γl : GName) (ε : Nat) (L : List w64) :
+    srvWPins (GF := GF) γk γl ∗ □ (∀ id : w64, ⌜id ∈ L⌝ -∗ srvWlp γk γl id ε) ⊢
+      [∗list] id ∈ L, □ lease.lessorWp γl id ε := by
+  refine (show _ ⊢ iprop(□ (srvWPins (GF := GF) γk γl ∗ ∀ id : w64, ⌜id ∈ L⌝ -∗ srvWlp γk γl id ε)) from ?_).trans ?_
+  · iintro ⟨#Hp, #H⟩
+    imodintro
+    iframe Hp
+    iexact H
+  refine BigSepL.bigSepL_intro fun _ id hk => ?_
+  iintro #H
+  icases H with ⟨#Hp, #H⟩
+  imodintro
+  ihave #Hw := H $$ %id %(List.mem_of_getElem? hk)
+  iapply srvWPins_wp γk γl id ε
+  iframe Hp Hw
 
 /-- (Lease stage B, #90 ruling 1, ledger 2026-12-08) **The apply thread's half of the lessor `l`'s epoch**, at `ε`
 (exclusive): `l` is the real lessor at `lp`, of ghost name `γl` (`lease.lessorInv`), and the half `lease.epochHalf γl ε`.
 It names its `γl` (`lessorOk`'s is existential, and nothing ties a lessor's location to one name), so `lessorOk`'s
 `Promote` triple takes it whole and moves it to `ε + 1` (`lease.lessor.Promote.spec`; since r46 to the ghost `n > ε` it is given). (Ruling 1 (b)) With the server's
-trivial pins (`srvWPins`), from which the grant's payload `Wg` (`srvLeLend`). -/
+pins (`srvWPins`; the real `W`/`Wp` in a revocable deployment since pg23), from which the grant's payload `Wg`
+(`srvLeLend`, trivial until S8). -/
 def lessorEpoch (γk : KVNames) (l : GoInterface) (γl : GName) (ε : Nat) : IProp GF :=
   iprop(∃ lp : Loc, ⌜l = lease.lessorIface lp⌝ ∗ lease.lessorInv lp γl ∗ lease.epochHalf γl ε ∗ srvWPins γk γl)
 
@@ -752,12 +796,14 @@ the lessor's lock and of the lease's with a thread token's level 0. (Lease stage
 and then that epoch ended (`lease.lessor.Demote.spec`'s `epochEnded`): what `applySnapshot` gives `Recover`.
 (#90 r46, ledger 2026-12-09 r46) `Promote` moves the epoch to a ghost `n > ε` (the claim number), not `ε + 1`.
 (S5 step 5b of the promise ghost, ledger 2026-12-10 pg7) `Promote` borrows a share of the lessor owner's live set
-(`lease.leaseLiveList`, `lease.lessor.Promote.spec`'s). -/
+(`lease.leaseLiveList`, `lease.lessor.Promote.spec`'s). (S5 step 5d, ruling (a), ledger 2026-12-10 pg23; §3.3) And
+`Wp` of each id of that share at the new epoch (`lease.lessorWp`, persistent), which the caller makes from the
+server's pins (`srvWPins_wpL`). -/
 def lessorOk (γk : KVNames) (lg on : Bool) (l : GoInterface) : IProp GF :=
   iprop(∃ li : GoInterfaceOk, ⌜l = GoInterface.ok li⌝ ∗
     □ (∀ (d : w64) (γl : GName) (ε n : Nat) (q : Qp) (L : List w64),
       {{ threadTok ∗ lessorEpoch γk l γl ε ∗ ⌜ε < n⌝ ∗ ⌜0 ≤ sint.Z d ∧ sint.Z d ≤ config.leaseDMax⌝ ∗
-          lease.leaseLiveList γl q L }}
+          lease.leaseLiveList γl q L ∗ ([∗list] id ∈ L, □ lease.lessorWp γl id n) }}
         (App (Val #(methods li.ty go!"Promote" li.v)) (Val #d))
       {{ RET #(); threadTok ∗ lessorEpoch γk l γl n ∗ lease.leaseLiveList γl q L }}) ∗
     □ (∀ oγ : Option (GName × Nat), {{ lessorEpochO γk l oγ }} (App (Val #(methods li.ty go!"Demote" li.v)) (Val #()))

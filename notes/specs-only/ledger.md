@@ -34885,3 +34885,25 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   the producer (L1) and §3.2/§3.3 left. (pg20) L1 and the producer built green; §3.2/§3.3 written, unbuilt. (pg21) §3.2/§3.3 built green, the cone too.
 - **Decision:** approved, coordinator-E #84 7593847685 (all of R-a; R-c accepted; `E.LPEv` not pinned in
   `isServerReadM`).
+
+## 2026-12-10 pg23 (5d, ruling (a)): the server's real `W`/`Wp` pins, `Wg` trivial until S8
+
+- **Spec:** the server's `srvWPins` (`InvApplier.lean`; new helpers `srvWl`, `srvWlp`, `LeaseTimeGhost.lean`) and
+  `lessorOk`'s `Promote` triple (`InvApplier.lean`). No Spec file, `Link` hypothesis or axiom text.
+- **Defect:** the server's pins were trivial (`W`, `Wp`, `Wg` all `True`, ruling 1 (b)), so `Promote`'s `.promote`
+  entries carried no `Wp` content: the promise ghost's `Expired` payload had nothing to read in a revocable deployment.
+- **Evidence:** `notes/lease-promise-ghost-s6.md` §1.4, §3.1, §3.3, §5 (step 5d); pg22 (`notes/lease-stage-b.md`):
+  §3.1's real `Wg` pin makes `srvLeLend` unprovable until S8's `gs` stamp (texts 1-4 of 5e), so option (a).
+- **Change (before → after):** `srvWPins γk γl`: `lessorTimePins γl True True True` → `lessorTimePins γl (srvWl γk)
+  (srvWlp γk) (fun _ _ _ => True)`, with `srvWl γk := if γk.lm = .revocable then srvW γk else True` and `srvWlp γk :=
+  if γk.lm = .revocable then srvWp γk else True` (so in a revocable deployment `lessorTimePins γl (srvW γk) (srvWp γk)
+  (fun _ _ _ => True)`, `srvWPins_revocable`: §3.1 with the grant slot `True` until S8's `gs` stamp). `lessorOk γk`'s
+  `Promote` triple's pre gains `[∗list] id ∈ L, □ lease.lessorWp γl id n` (§3.3), which `lessorOk_of_lessorInv` passes
+  to `lease.lessor.Promote.spec` (until then it made them from the trivial pins). `leasePromote` builds each live id's
+  `srvWp γk γl id (uint.nat index)` from the spend's `eo` record and `srvLPEv`'s prefix (`lastIsClaim`, the grant ids'
+  `Nodup`, the live list's inclusion, which pg19 derived through `ltHalf_agree` and `kv_grantIds_nodup`), and
+  `lessorWp` from those through the pins (`srvWPins_wpL`, restated). `srvLeLend` unchanged (`Wg` is `True` in both
+  branches). Meaning: `lessorOk`'s `Promote` asks more of its caller (only `leasePromote`); the lessor's `.promote`
+  entries carry the server's `Wp`.
+- **Status:** made (pg23), on the WIP branch `lease-promise-ghost-5d-wip/2026-12-10`: the edited modules green, the cone not built.
+- **Decision:** ruling (a), coordinator-E #84 7595910631 (5d now, `Wg` trivial until S8; 5e, texts 1-4, at S8).
