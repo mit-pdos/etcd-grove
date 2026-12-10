@@ -41,7 +41,8 @@ One entry per defect, newest first, in this format:
   normalization's guard reads the carry's `d'`, which `d` reaches only through `hdc` (D10 keeps it unconsumed; at
   `.opened`/`.moved` `d'.db` is free), so the conjunct would be unused. The case (`k = .unsaved`, the crash losing the
   unnamed WAL, `k' = .none`) is the OPEN `hUnsCarry` (`sorry` inside `compCrash_unbornF`; true in Go); fix: the WAL's
-  unnamed-ness in the statement (F12 point 5).
+  unnamed-ness in the statement: `hUnsKB : (∀ md, ⌜k = .unsaved md⌝ -∗ P.cl.KBnone ∨ walNamedX …) -∗` once F12
+  part 2 lands `walNamedX` (proving-2's text; E #84 7578081731).
 - **Amendment (2026-12-10, gap 5, bookkeeping, proving-2 allowed the inequality in 7576080640).** `compDiskF` states
   `N.c.dd ≠ N.c.rw`, not the tie `N.c.rw = a.r`: `compCrash_unbornF` cannot produce the tie (`compKeep` does not carry
   `N.c.rw`), and reads the inequality off the body's `dataDirs` (all three pre-birth phases).
