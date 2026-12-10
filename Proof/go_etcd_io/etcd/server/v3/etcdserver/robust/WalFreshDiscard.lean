@@ -88,7 +88,7 @@ theorem walPins_update (γk : GName) (v v' : Nat × WalHist × Bool × (w64 × w
 (`walNmC`, #92 H7-gnm). -/
 theorem walFreshK_mk (a : WalA GF) (γk γhw γnm γds : GName) (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64))
     (hfr : ∃ k : WalFresh, w.fresh? = some k) :
-    walHdlP γhw ∗ WalFs.walCrashTok (W := a.W) ∗ ghostVar γk (1 : Qp).half v ∗ ghostVar γk (1 : Qp).half.half v ∗
+    walHdlQ γhw ∗ WalFs.walCrashTok (W := a.W) ∗ ghostVar γk (1 : Qp).half v ∗ ghostVar γk (1 : Qp).half.half v ∗
       walPhC a v w ∗ walNmC a γnm γds v w ⊢ walFreshK a γk γhw γnm γds w := by
   obtain ⟨i, Hs, b, ic⟩ := v
   obtain ⟨k, hk⟩ := hfr
@@ -407,7 +407,7 @@ theorem walDiscAU2 (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w
     rcases hw with rfl | ⟨md, rfl⟩
     · imod Hcl $$ %(i + 2, ([] : WalHist), true, (W64 0, W64 1)) %(WalAbs.none) %hfr [Hd] [Hm] HX with ⟨Hg, Hp, Hk⟩
       · iapply walPhC_discEnd a i; iexact Hd
-      · iapply walNmC_pin_move a γnm γds (i + 1) (i + 2) true true (W64 1, W64 1) (W64 0, W64 1) w WalAbs.none
+      · iapply walNmC_pin_move a γnm γds (i + 1) (i + 2) true true (W64 1, W64 1) (W64 0, W64 1) _ WalAbs.none
           (Or.inr rfl) $$ Hm
       imodintro
       iframe Hnc HFd

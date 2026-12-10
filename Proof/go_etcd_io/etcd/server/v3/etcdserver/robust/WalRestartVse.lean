@@ -237,7 +237,7 @@ theorem wal.ValidSnapshotEntries.specFilesAt_lentT
     iexact Htk
 
 /-- **The restart store's instance** of `specFilesAt_lentT`: the lens of `bootRestartG.lens_storeR` (code's witness
-`walRW`, the rows `walClosedRowsX a X`, `Sl :=` the store and the area's invariants), at the undropped phase `o` and
+with the run's keep slot's quarter, `walRWQ`: S0 reshape R3; the rows `walClosedRowsX a X`, `Sl :=` the store and the area's invariants), at the undropped phase `o` and
 its history's read `σ`; the pins are `o.ic` and `o.Hs`, the torn incarnation `o.iw`. -/
 theorem wal.ValidSnapshotEntries.specFilesAt_storeR
     (hT : wal.ValidSnapshotEntries.tornLawL.law (GF := GF) (hG := hG))
@@ -245,18 +245,18 @@ theorem wal.ValidSnapshotEntries.specFilesAt_storeR
     (o : WalRPh) (σ : StorContents) (hdr : o.dr = false) (hσ : walRead o.Hs = some σ)
     (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
     wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) false
-      (bootFwL (walRW γw γk γhw)
+      (bootFwL (walRWQ γw γk γhw)
         iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok ∗
           walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs)
-      (bootFwT (walRW γw γk γhw)
+      (bootFwT (walRWQ γw γk γhw)
         iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok ∗
           walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs o.iw)
       (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) := by
-  exact wal.ValidSnapshotEntries.specFilesAt_lentT (GF := GF) (hG := hG) hT walStoreN (walRW γw γk γhw)
+  exact wal.ValidSnapshotEntries.specFilesAt_lentT (GF := GF) (hG := hG) hT walStoreN (walRWQ γw γk γhw)
     (walClosedRowsX a X) (fun _ => iprop(True))
     iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok ∗
       walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs o.iw
-    (by iintro ⟨#Hst, -⟩; iapply walStoreR_lent a X γw γk γhw γnm γds tok $$ Hst)
+    (by iintro ⟨#Hst, -⟩; iapply walStoreR_lentQ a X γw γk γhw γnm γds tok $$ Hst)
     walStoreN_sub_walAuMask (walClosedRowsX_unlF a X o σ hdr hσ) γd img Rm
 
 /-- `recoverSnapshot`'s and `bootstrapBackend`'s laws composed at a files form. -/
@@ -285,18 +285,18 @@ theorem bootRestartG.backend_ofS [MemStorReg GF]
     (o : WalRPh) (σ : StorContents) (hdr : o.dr = false) (hσ : walRead o.Hs = some σ)
     (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
     bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) false
-      (bootFwL (walRW γw γk γhw)
+      (bootFwL (walRWQ γw γk γhw)
         iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok ∗
           walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs)
-      (bootFwT (walRW γw γk γhw)
+      (bootFwT (walRWQ γw γk γhw)
         iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok ∗
           walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs o.iw)
       (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) :=
   bootRestartG.backend_compose (GF := GF) (hG := hG) false
-    (Fw := bootFwL (walRW γw γk γhw)
+    (Fw := bootFwL (walRWQ γw γk γhw)
         iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok ∗
           walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs)
-    (FwT := bootFwT (walRW γw γk γhw)
+    (FwT := bootFwT (walRWQ γw γk γhw)
         iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok ∗
           walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs o.iw)
     (Phd := fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (Tk := snapSaved γd) hRS hBB
@@ -330,10 +330,10 @@ theorem bootRestartG.tornTail_storeR [MemStorReg GF] (hC : bootRestartG.callees 
     (tok : IProp GF) [Timeless tok] (o : WalRPh) (σ : StorContents) (md : WalMeta) (c : StorContents)
     (H : List StorContents) (m : Nat) (ho : o.w = .made md (c :: H) m) (hdr : o.dr = false)
     (hσ : walRead o.Hs = some σ) (hrf : walReadFacts σ) :
-    bootRestartG.tornTail.law (GF := GF) (hG := hG) (walRW γw γk γhw)
+    bootRestartG.tornTail.law (GF := GF) (hG := hG) (walRWQ γw γk γhw)
       iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok ∗
         walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs
-      (bootFwT (walRW γw γk γhw)
+      (bootFwT (walRWQ γw γk γhw)
         iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok ∗
           walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs o.iw) := by
   intro inj cfg bp bb so a' id cid σ' Hs qp hU hD hN hA hCa hP hs

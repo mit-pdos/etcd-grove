@@ -160,7 +160,9 @@ the generation's not-born mark `walUnbornG` and its no-pending mark `walNoPendG`
 code's WAL witness `walRWF … w none` (its half of the abstract state and of the handle's one-shot). The area's crash
 token goes into the store's fresh arm (P-C6 point 1). (W1 rev.) At the data store's window token name `γwt` (`g.γwt`,
 `dataBootF`'s). (#92 H7-gnm, 2026-12-09) From `compDiskF`'s `walRepCF` (`walRepCF_boot`): a blank WAL named durably
-mints the store's named mark (`walBootF`), the tie `hNoWal` reads; otherwise the backend is at a phase `.none` admits. -/
+mints the store's named mark (`walBootF`), the tie `hNoWal` reads; otherwise the backend is at a phase `.none` admits.
+(S0 reshape R3) And the run's keep slot's quarter of the handle's one-shot `walHdlQ γhw` (`walBootF`'s; code's half is
+in `walRWF`, the store's quarter in its fresh arm). -/
 theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γwt : GName) (E : CoPset) (w : WalAbs)
     (k : WalFresh) (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md) :
     walRepCF C b a w ∗ WalFs.walCrashTok (W := a.W) ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
@@ -172,7 +174,9 @@ theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γw
           ∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i) ∗
         Perennial.EtcdGrove.Robust.walRmNot γds ∗
         -- (S0 finding 12) the run's keep slot's half of the not-born mark (`compSWAlloc.law` takes it)
-        Perennial.EtcdGrove.Robust.walUnbornH γbn := by
+        Perennial.EtcdGrove.Robust.walUnbornH γbn ∗
+        -- (S0 reshape R3) the run's keep slot's quarter of the handle's one-shot (`walBootF`'s)
+        Perennial.EtcdGrove.Robust.walHdlQ γhw := by
   iintro ⟨Hc, Htk, Hf⟩
   ihave Hc := walRepCF_boot C b a w $$ Hc
   imod walUnbornG_alloc (GF := GF) with ⟨%γbn, Hbn⟩
@@ -181,7 +185,7 @@ theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γw
   imod token_alloc (GF := GF) with ⟨%γtw, Htw⟩
   imod walBootF a (compWalLife γwf γbn γpn γwt) (token (GF := GF) γtw) E w k hk
     ((∃ md, w = .made md [] 0) → phaseOk C .none b) $$ [Hc Htk Hf Hbn Hpn]
-    with ⟨%γw, %γk, %γhw, %γnm, %γds, Hs, Hrw, Htie, Hrn⟩
+    with ⟨%γw, %γk, %γhw, %γnm, %γds, Hs, Hrw, Htie, Hrn, Hq⟩
   · iframe Hc Htk
     unfold compWalLife
     ileft
@@ -192,7 +196,7 @@ theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γw
     iapply compPendK_noPend γpn γwt k hnp $$ Hpn
   imodintro
   iexists γbn, γpn, γtw, γw, γk, γhw, γnm, γds
-  iframe Hs Htw Hrw Htie Hrn Hsl
+  iframe Hs Htw Hrw Htie Hrn Hsl Hq
 
 end wal
 
