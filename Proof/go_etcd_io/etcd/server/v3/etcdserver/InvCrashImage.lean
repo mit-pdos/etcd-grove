@@ -220,6 +220,29 @@ def srvCrashImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) : IP
       (D : backend.Data) (m : Membership) (M : GMap Loc MemStorNamesRec),
     srvCrashImageAt γ ρ id dd S σ i A D m M)
 
+/-- (keepfix (c) step 2, T4/T5) **The files' hard state certifies its commit at its term** (the restart contracts'
+`HrtC` premise): the records' hard state is raft's durable state's term (`StorageHoldsHF`) and its commit at most
+the durable commit, which raft committed at that term (`raftState_committedAtTerm`). -/
+theorem srvHrtC_of_raftState (cl : Cluster) (id : w64) (S : RaftState) (σ : StorContents)
+    (h : StorageHoldsHF S σ) (E : CoPset) (hE : (↑srvClusterN : CoPset) ⊆ E) :
+    isCluster (GF := GF) cl srvClusterN ∗ raftState cl id S ⊢ |={E}=>
+      raftState cl id S ∗ (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert cl σ.hs.Commit' σ.hs.Term') := by
+  iintro ⟨#Hc, Hs⟩
+  imod raftState_committedAtTerm cl id S srvClusterN E hE $$ [Hs] with ⟨Hs, #Hcat⟩
+  · iframe Hs; iexact Hc
+  imodintro
+  iframe Hs
+  iright
+  iintro !>
+  unfold srvRtCert
+  obtain ⟨-, -, -, hT, -, -, hc, -⟩ := h
+  rw [hT]
+  iexists S.commit
+  iframe Hcat
+  ipureintro
+  unfold StorContents.commit at hc
+  word
+
 end defs
 
 /-! ## The image in keep form (B4-R design (d), `notes/etcd-crash-b4r.md` §3.1, §R1; moved from the draft

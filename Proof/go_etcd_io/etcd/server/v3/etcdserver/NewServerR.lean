@@ -304,7 +304,7 @@ theorem NewServer.wp_proofRG
   · iPkgInit
   -- the stopped member's image
   iunfold srvDiskImageAt at Himg
-  icases Himg with ⟨Hvac, HrS, %Himr, #HA, %Himp, ⟨%u₀, #Hmvi⟩, #Hpair, %Hbl, #Hconf, %Hcsm, Hwsi, Hrauth, HMc,
+  icases Himg with ⟨Hvac, HrS, %Himr, #HA, %Himp, ⟨%u₀, #Hmvi⟩, #Hpair, #HrkC, %Hbl, #Hconf, %Hcsm, Hwsi, Hrauth, HMc,
     Hfiles, HrDirs0, Hsdimg⟩
   -- (R3-34, 2026-11-29) the image's snapshot row (`snapRowB2`): the WAL's snapshot at or below the backend's
   -- index (`Hsb`), or above it with its `.snap.db` saved (the `.snap.db` recovery)
@@ -370,6 +370,9 @@ theorem NewServer.wp_proofRG
   · iframe HisC HrS
   have HB4 : σ.b = 0 → σ.base.term' = W64 0 := baseTerm0_of_full Hfp.1 Hsw.1
   clear Hfp
+  -- (keepfix (c) step 2, T5) the files' hard state's term certifies its commit (raft's durable state's)
+  imod srvHrtC_of_raftState γ.cl _ S σ Hsw.1 ⊤ (fun _ _ => CoPset.mem_full) $$ [HisC HrS] with ⟨HrS, #HrtC⟩
+  · iframe HisC HrS
   -- `bootstrap`'s restart contract at the image (D6 T4: its instance, `bootstrapAtR`)
   ihave #Hboot' := HbootR
   iunfold bootstrapAtR at Hboot'
@@ -420,7 +423,7 @@ theorem NewServer.wp_proofRG
       imod restart_voters ρ.rd.raft ρ.rd.kv A₀ (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hvot
       · rw [HρRaft]; iexact HA0
       rw [HρRaft] at Hvot
-      ihave Hc1 := Hboot1 $$ %Hs %aw %γd %γt %ct₀ %(srvLink γ ρ.lw) %(fun _ => iprop(True)) [] [] []
+      ihave Hc1 := Hboot1 $$ %Hs %aw %γd %γt %ct₀ %(srvLink γ ρ.lw) %(fun _ => iprop(True)) [] [] [] HrtC HrkC
       · ipureintro
         exact ⟨Hsb, Hsw.2, Hwrf, Nat.le_trans Hbl Hsw.2, HB4, Hbl, Hbp', HbLen', Hbco, Hfnc, Hdwd, Hdisk.1, Hdisk.2,
           Hbwb, Hpurl, Hvot, Hcvl, Hterm i₀ Hsw.2, Hbnd⟩
@@ -552,7 +555,7 @@ theorem NewServer.wp_proofRG
       rw [HρRaft] at HvotJ
       have Hjc : uint.nat j ≤ σ.commit := by rw [Hj.1]; exact Hwrf.2.2.1
       ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(iprop(True) : IProp GF) %aw %γd %γt %(uint.nat j + 1) %(srvLink γ ρ.lw)
-        %(fun _ => iprop(True)) [] [] [] []
+        %(fun _ => iprop(True)) [] [] HrtC HrkC [] []
       · ipureintro
         exact ⟨Hj.2, Hj.1, imageRestAt_metaIs Himg, Hwrf, by omega, HbLen', by have := Hj.2; omega, HB4, Hbco, Hfnc,
           Hdwd, Hdisk.1, Hdisk.2, Hbwb, HpurlJ, HvotJ, HcvlJ, Hterm j Hjc, imageRestAt_ne_empty Himg, Hbnd⟩
