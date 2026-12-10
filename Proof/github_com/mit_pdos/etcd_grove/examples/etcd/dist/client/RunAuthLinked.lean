@@ -60,9 +60,9 @@ variable [NaInvG GF]
 /-- authkv's set-up at the cluster view, linked over the auth-on interim contracts. -/
 theorem wp_SetUpDist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_auth.SetUp.spec_dist (GF := GF) (hG := hG) :=
   etcd_auth.SetUp.wp_proof_dist context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny etcd_auth.wp_Principals
-    etcd_auth.wp_keyOf (etcd_dist.authd.KV_PutOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_PutG) etcd_dist.authd.Auth_UserAdd_dist.wp_proof
-    etcd_dist.authd.Auth_UserGrantRole_dist.wp_proof etcd_dist.authd.Auth_RoleAdd_dist.wp_proof
-    etcd_dist.authd.Auth_RoleGrantPermission_dist.wp_proof etcd_dist.authd.Auth_AuthEnable_dist.wp_proof
+    etcd_auth.wp_keyOf (etcd_dist.authd.KV_PutOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_PutG) (etcd_dist.authd.Auth_UserAdd_dist.wp_proof Perennial.EtcdGrove.client.v3.authClient.wp_UserAdd)
+    (etcd_dist.authd.Auth_UserGrantRole_dist.wp_proof Perennial.EtcdGrove.client.v3.authClient.wp_UserGrantRole) (etcd_dist.authd.Auth_RoleAdd_dist.wp_proof Perennial.EtcdGrove.client.v3.authClient.wp_RoleAdd)
+    (etcd_dist.authd.Auth_RoleGrantPermission_dist.wp_proof Perennial.EtcdGrove.client.v3.authClient.wp_RoleGrantPermission) (etcd_dist.authd.Auth_AuthEnable_dist.wp_proof Perennial.EtcdGrove.client.v3.authClient.wp_AuthEnable)
 
 /-- Root's barrier at every member, linked. -/
 theorem wp_barriersA [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : barriers.spec (GF := GF) (hG := hG) :=
