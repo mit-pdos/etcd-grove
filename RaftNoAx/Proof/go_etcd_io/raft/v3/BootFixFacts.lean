@@ -99,7 +99,6 @@ private theorem bootCommit_facts (γ : Cluster) (N : Namespace) (Em : CoPset) (h
   exact Hterm _ _ (by rw [Hci64]; word) HtAt
 
 section law
-variable [CrashGS GF]
 
 /-- The durable invariants' facts the boot law reads (L7's opening). -/
 private theorem durPers_bootPure (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) :
@@ -280,6 +279,33 @@ private theorem bootFix_core (γ : Cluster) (N : Namespace) (id : w64) (S : Raft
         iExactEq Hd'; rfl
       iframe HtlbS Hbud
 
+/-- (keepfix (c) law 3) **Raft's boot law, crash form, proved**: the core over the unarmed vacancy,
+whose key close is `raft_slot_close` (no generation running: no `notCrashed`). -/
+theorem raftBootFixC_law : raftBootFixC.law (GF := GF) := by
+  intro γ N id S l ci e rt c E hN hci hci64 hl hbi hB hcc hrt
+  iintro #Hcl Hvac #Hlb #Hcat Hrs
+  ihave #Hcl2 := Hcl
+  iunfold isCluster at Hcl2
+  iunfold ApiImpl.isClusterU at Hcl2
+  icases Hcl2 with ⟨-, #Hci, -⟩
+  iunfold ApiImpl.clusterInv at Hci
+  icases Hci with ⟨%HNs, -, -⟩
+  have HrN : ↑(raftN (ApiImpl.Cluster.raft γ)) ⊆ E := by
+    unfold raftN; rw [HNs]; exact ApiImpl.raftN_sub N hN
+  iapply bootFix_core γ N id S l ci e rt c E (nodeVacant γ id)
+      (fun Ed T hT => by
+        iintro Hvac Hsh
+        iunfold nodeVacant at Hvac
+        iunfold ApiImpl.nodeVacantU at Hvac
+        imod raft_slot_close E _ id Ed T HrN hT $$ Hvac Hsh with ⟨Hvac, Hsh, #Hcn⟩
+        imodintro
+        iframe Hsh Hcn
+        iunfold nodeVacant; iunfold ApiImpl.nodeVacantU; iexact Hvac)
+      hN hci hci64 hl hbi hB hcc hrt $$ Hcl Hvac Hlb Hcat Hrs
+
+section running
+variable [CrashGS GF]
+
 /-- (keepfix (c) law 3) **Raft's boot law, running form, proved**: the core over the armed vacancy
 with the generation running, whose key close is `raft_vacant_close`. -/
 theorem raftBootFix_law : raftBootFix.law (GF := GF) := by
@@ -307,29 +333,7 @@ theorem raftBootFix_law : raftBootFix.law (GF := GF) := by
   imodintro
   iframe Hnc Hvac Hrs
 
-/-- (keepfix (c) law 3) **Raft's boot law, crash form, proved**: the core over the unarmed vacancy,
-whose key close is `raft_slot_close` (no generation running: no `notCrashed`). -/
-theorem raftBootFixC_law : raftBootFixC.law (GF := GF) := by
-  intro γ N id S l ci e rt c E hN hci hci64 hl hbi hB hcc hrt
-  iintro #Hcl Hvac #Hlb #Hcat Hrs
-  ihave #Hcl2 := Hcl
-  iunfold isCluster at Hcl2
-  iunfold ApiImpl.isClusterU at Hcl2
-  icases Hcl2 with ⟨-, #Hci, -⟩
-  iunfold ApiImpl.clusterInv at Hci
-  icases Hci with ⟨%HNs, -, -⟩
-  have HrN : ↑(raftN (ApiImpl.Cluster.raft γ)) ⊆ E := by
-    unfold raftN; rw [HNs]; exact ApiImpl.raftN_sub N hN
-  iapply bootFix_core γ N id S l ci e rt c E (nodeVacant γ id)
-      (fun Ed T hT => by
-        iintro Hvac Hsh
-        iunfold nodeVacant at Hvac
-        iunfold ApiImpl.nodeVacantU at Hvac
-        imod raft_slot_close E _ id Ed T HrN hT $$ Hvac Hsh with ⟨Hvac, Hsh, #Hcn⟩
-        imodintro
-        iframe Hsh Hcn
-        iunfold nodeVacant; iunfold ApiImpl.nodeVacantU; iexact Hvac)
-      hN hci hci64 hl hbi hB hcc hrt $$ Hcl Hvac Hlb Hcat Hrs
+end running
 
 end law
 
