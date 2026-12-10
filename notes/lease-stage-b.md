@@ -2376,3 +2376,58 @@ S4 (not started; findings for its design, before the ledger entry):
   `w64` at the allocation; allocate the authority empty and mint `c ↦ none` at the claim's commit (the plan's [N1]:
   the claim arm mints them), so the allocation is `ghost_map_alloc ∅` for `pr`, `eo`, `gs`, `lp`, `mono_list_own_alloc
   []` for `rg`, then the two invariants at the empty states.
+
+## pg5 (2026-12-10, promise ghost session 5, branch `lease-promise-ghost/2026-12-10`: Perennial pin bump; S4 written, not built)
+
+Done:
+- **Perennial pinned at `lean` `4905c17aa`** (`exact-seconds-ceil`; `54af3cceca`): `Duration.Seconds.spec`'s fourth
+  conjunct (`0 ≤ d < 2^53`, not whole seconds → `sec < d.Seconds()`) and `ieee754.float64Trunc_ceil_seconds_exact`.
+  `etc/goose.py --check` ok (no translation changes). Only `Proof/time/Duration__Seconds_ptr.lean` needed a fix: its
+  spec keeps three conjuncts and the proof drops the fourth. Full VM build green (`tmp/pg5/f1.log`, 75695 jobs; the
+  usual temporary, uncommitted `sorry` at `lessor__Promote:887`). Recorded in `notes/perennial-changes.md` ("Landed").
+  Ruling (b)'s use of it (the lessor's float `MinLeaseTTL` is `mt` at `NewServer`) is not done.
+
+S4 (clock-free part) is written but NOT built. It is not committed: it is in **`tmp/pg5/s4-wip.patch`** (707 lines; `git
+apply --check` ok at `54af3cceca`; the ledger entry "2026-12-10 pg5" is in the patch). What it does:
+- **`kvInv`, not `kvInvOff`.** The KV invariant that the starts allocate and that the request path reads
+  (`isServerReqM_kvInv`) is `kvInv` (`KVAuthModel.lean`), since N3 m5a. `kvInvOff` is the auth-off form, which
+  nothing allocates at the live start chain. So the conjunct goes into `kvInv` and `kvInvOff` is unchanged. The plan
+  and the brief said `kvInvOff`: say so to coordinator-E.
+- A new defs module **`LeaseTimeInv.lean`** (imports `InvRequest`, `lease.LessorTimeTie`; imported by `KVAuthModel`
+  and `LeaseTimeGhost`). It holds the definitions moved down from `LeaseTimeGhost.lean` with names and statements
+  unchanged: `promiseN`, `promoN`, `promiseUntilK`, `PEv`, `pevOk`, `promiseWitK`, `promoInvK`, `promoRecK`,
+  `stampOkK`, `ttlK`, `promiseOkK`, `closeOkK`, `pevOkK`, `promiseInvK` and their instances. It also adds
+  `leaseTimeInvK γk := inv promiseN (promiseInvK γk) ∗ inv promoN (promoInvK γk)` and `leaseTimeInvK_alloc` (from
+  the empty authorities of `lp`, `lt.pr` and `lt.rg`).
+- `kvInv := inv kvMainN … ∗ kvDepInv γk ∗ leaseTimeInvK γk`. `kvInvOn_alloc_boot` takes `leaseTimeInvK γk` as a new
+  last premise. Its three callers (`NewServerAlloc` `srvClusterBoot_allocGW`; `NewServerAllocOn` ×2) allocate `lp`,
+  `pr` and `rg` fresh (`γk := {γk0 with …, lp := γlp, lt := {γk0.lt with pr, rg}}`), then the invariants.
+- The allocations' post `γk.lt = lt` becomes `(γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt)`, in four statements in
+  `NewServerAlloc`/`NewServerAllocOn`, in `clusterAllocNC` (`AllocN.lean:277`) and in `clusterStartDCK`
+  (`ClusterStartD.lean:504`). `etcdstart.kvLtOk_of_eq` takes that pair, so its callers are unchanged. The proving
+  tuples gain one `rfl` (`NewServerAlloc:405`, `NewServerAllocOn:271,599`).
+- `kvInvOn_congr` takes `γk.lt = γk'.lt`, with the new definitions added to its unfold list. Its callers were updated
+  (`NewServerAlloc`, `NewServerAllocOn`, `etcdstart/Restart.lean:286`).
+- Not in S4:
+  - the `eo` authority (S6): it goes in `kvMainN`'s body beside the claim arm, because a standalone invariant would
+    let anyone mint the promote token. That body has about 42 unfold/destructuring sites.
+  - `gs` (S8).
+  - Both names stay `0`.
+
+What is left (next session):
+1. Apply the patch and run a full VM build. Expected breakages:
+   - destructurings of `kvInv` as `⟨#Hinv, #Hdi⟩` that then use `Hdi` as `kvDepInv`: `KVApplyOn:762`,
+     `api/v3rpc/ReplyBound:338`, `dist/ServeOffWatchBound:47`, the `KVPropOff` sites if they are `kvInv`;
+   - proofs that build `kvInv` by hand (`iunfold kvInv` on the goal);
+   - `kvInvOn_congr`'s `simp only` (the `pevOkK` match, `kvClaim`);
+   - `leaseTimeInvK_alloc`'s proof (unchecked);
+   - possibly `lease.Assumptions`: if `lease.renewTok` takes `[lease.Assumptions]`, `promiseOkK`, and with it `kvInv`,
+     would need that instance, and `kvInv`'s section has none. That would be a blocker for putting `promiseInvK` into
+     `kvInv`: check `#check @lease.renewTok` first.
+2. Commit with the ledger entry, then run `etc/tcb-report.py --check` on the VM (`tmp/pg4/tcb.sh`).
+3. R2 (optional, approved): allocate the clock mirror at the dist start; the workload takes it from there.
+
+Axioms whose meaning moves through `kvInv` (premises, so weaker; no text changes): `Serve_dist.wp_proof` (through
+`memberUpL`'s `isServerReqM`), `etcd_noRefusal`, `etcd_noOtherRefusal`. `Watch_dist.wp_proof` only if `etcdAddrAt`
+reaches `kvInv` (not checked). No clock-reading lease path's precondition changed (the mirror is not added anywhere),
+so there is nothing to fpwalk yet.
