@@ -283,9 +283,12 @@ theorem leasehttp.TimeToLiveHTTP.wp_proof
   imod Htk0 with ⟨%γk, Htk⟩
   have hpath : leasePath (leasehttp.ttlHReq host
       (pbEncC (EtcdPb.pbLeaseIntReqC (GF := GF)) ⟨some ⟨id, keys, []⟩, []⟩)) := Or.inr rfl
+  -- (lease 7(b)) its body has the time-to-live request set, what a names-only `POST /leases/internal` carries
+  have hbody : leaseTTLReqOk (pbEncC (EtcdPb.pbLeaseIntReqC (GF := GF)) ⟨some ⟨id, keys, []⟩, []⟩) :=
+    ⟨⟨some ⟨id, keys, []⟩, []⟩, rfl, ⟨ufWire_nil _, fun h hh => by cases hh; exact ufWire_nil _⟩, rfl⟩
   have hnames : http.namesOnlyReq (leasehttp.ttlHReq host
       (pbEncC (EtcdPb.pbLeaseIntReqC (GF := GF)) ⟨some ⟨id, keys, []⟩, []⟩)) := by
-    refine ⟨Or.inl rfl, ?_⟩
+    refine ⟨Or.inl rfl, ?_, fun _ => hbody⟩
     show ∀ kv ∈ http.hdrSet [] go!"Content-Type" go!"application/protobuf", kv.1 ∈ http.namesOnlyHdrKeys
     decide
   have hstr := (hlp _ hpath).1

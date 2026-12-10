@@ -116,13 +116,22 @@ typing makes this true of every Go error: `deadlineExceededError` is a field-les
 only value is `deadlineExceededError{}`. The model does not type interface values, and `togRPCError`
 compares the error with `context.DeadlineExceeded`, so the fact is stated. It was accepted by the
 coordinator under the user's approval of the same typing class (2026-11-23), and review was
-requested on #31. -/
+requested on #31. (lease 7(b) Phase A, 2026-12-09, coordinator-E #84 7554219644; ledger "2026-12-09 — lease 7(b)")
+**The URL is a plain peer URL (`types.plainPeerURL`: `http://` and a host:port, no path) followed by `/leases`**,
+as its one caller `EtcdServer.LeaseRenew` builds it (`url + leasehttp.LeasePrefix`, over `waitLeader`'s plain
+`leader.PeerURLs`): until then any URL, so a program could send its names-only `POST`, whose body decodes to a
+`LeaseInternalRequest` without its time-to-live request, to a peer's `/leases/internal`
+(`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`); its request's path is now `/leases`, never
+`/leases/internal`, so it is names-only under `http.namesOnlyReq`. Phase B (after the one-triple) proves it over
+`leasehttp.ClientDo` and retires the axiom. -/
 abbrev leasehttp.RenewHTTP.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (url : GoString)
     (rt : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp ∗
       v3rpc.ctxDoneErr ctx cd ∗ http.netCtxOk ctx ∗ v3rpc.ctxCauseOk ctx ∗
-      ⌜∃ t : Loc, rt = GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩⌝ }}
+      ⌜∃ t : Loc, rt = GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩⌝ ∗
+      -- (lease 7(b) Phase A, 2026-12-09, coordinator-E #84 7554219644) a plain peer URL and `/leases`
+      ⌜∃ u, url = u ++ go!"/leases" ∧ types.plainPeerURL u⌝ }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.lease.leasehttp.RenewHTTP))
       (Val #(GoInterface.ok ctx))) (Val #id)) (Val #url)) (Val #rt))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err);
