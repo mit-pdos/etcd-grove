@@ -8,38 +8,47 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
-## 2026-12-10: #85 A9 (`bootClusterRows.spec`): `memberDirIs` without the opaque `peerURLsOk`; the lock invariant's members exact (I5, guarded by the removed map); `Members.spec`'s post the exact list; `clusterBuilt` carries `c ≠ null`; the law's premise at the lock's instance (coordinator-E #85 7588466241, 7590459570)
+## 2026-12-10: #85 A9 (`bootClusterRows.spec`): `memberDirIs` without the opaque `peerURLsOk`; the lock invariant's members exact (I5, guarded: no member removed); `Members.spec`'s post the exact list; `clusterBuilt` carries `c ≠ null`; the law's premise the lock at the boot members' URLs (coordinator-E #85 7588466241, 7590459570)
 
 - **`memberDirIs`** (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvApRes.lean`, defs tier). BEFORE: its pure part
-  `⌜membership.peerURLsOk pus ∧ pus = dir id⌝`. AFTER: `⌜pus = dir id⌝`. `peerURLsOk` stays an `opaque` (E's Q1 (c));
-  nothing reads it from `memberDirIs` (an opaque: its readers, `NewServer{,R}`/`SnapApplyWalk`'s re-added peers, use
-  `pus = dir id` and the directory's `netDirOk`, `addPeer_dir`). Why not the plain-URL facts in its place (Q1 (c)'s
-  suggestion): `memberDirIs` is in `bootOk`'s `Hmembers`, the post of the four `bootstrap.wp_proof*` axioms, whose
-  premises give `bootGo.bootURLsPlain` (`http.urlRootPlain`: a host, no port) and not `netDirOk`, so a post claiming
-  `types.plainPeerURL` (host:port) would claim what their premises do not give. Dropping the conjunct claims less.
-  `memberRO`'s `peerURLsOk` (the remotes) is unchanged.
+  `⌜membership.peerURLsOk pus ∧ pus = dir id⌝`. AFTER: `⌜pus = dir id⌝`. `peerURLsOk` stays an `opaque` (E's Q1 (c)).
+  No reader used the conjunct (`NewServer{,R}`/`SnapApplyWalk`'s re-added peers read `pus = dir id` and the
+  directory's `netDirOk`, `addPeer_dir`). Why not the plain-URL facts in its place (Q1 (c)'s suggestion):
+  `memberDirIs` is in `bootOk`'s `Hmembers`, the post of the four `bootstrap.wp_proof*` axioms, whose premises give
+  `bootGo.bootURLsPlain` (`http.urlRootPlain`: `http://` and a host of unescaped bytes, no port required) and not
+  `netDirOk`/`types.plainPeerURL` (`http://host:port`); a post claiming `plainPeerURL` would claim what their
+  premises do not give. Dropping the conjunct claims less. So `Finalize.spec`'s first-start arm needs no
+  `netDirOk`/`urlsNe` (Q2's threading not done: nothing reads it). `memberRO`'s `peerURLsOk` (the remotes) unchanged.
 - **Lock invariant** (`api/membership/Defs.lean`, I5). `rcLockInv c γcv U` gains a last conjunct `⌜memExact U mem ∅⌝`,
-  `rcLockInvG c RM γcv U` `⌜memExact U mem rm⌝`: every member under its own id, and every id of `U` a member **or
-  removed** (`rm`, the cluster's `removed` map). The static-membership condition is "no member removed" (`rm = ∅`, the
-  static instance `rcStatic`/`rcLockInv`): there the members are exactly `U`'s ids (with `memUrlsOk`, `U`'s peer URLs).
-  A dynamic cluster (`rcDyn`) keeps it with its removals exempt: `RemoveMember` deletes the member and sets
-  `c.removed[id] = true` (`cluster.go`, `RemoveMember`), the other writers insert under the member's own id or rewrite
-  one in place. Go: `c.members[m.ID] = m` (`NewClusterFromURLsMap`, `AddMember`), `UpdateAttributes` and
-  `PromoteMember` rewrite `c.members[id]`, `Recover` loads the bucket's members, each under its id (`memBucketsOk`)
-  and (B6′) with the in-memory ids. A conjunct of its own, beside `rcLocalIn` (F-1 composes).
-- **`Members.spec`** (`Spec/.../membership/RaftCluster__Members.lean`). BEFORE: owned clones, no values. AFTER: at the
-  URLs `U` (`isRaftClusterGU c RM U`) and a fact `Pr` of the removed map the side condition gives: the clones with
-  their values, ids increasing, each with `U`'s peer URLs, every id of `U` among them or removed (`membersExactOk`).
-  `spec_static` (its callers' form) unchanged; `spec_staticU` the static instance's exact list.
+  `rcLockInvG c RM γcv U` `⌜memExactStatic U mem rm⌝` where `memExactStatic U mem rm := rm = ∅ → memExact U mem rm`
+  and `memExact U mem rm := (∀ k mm, mem !! k = some mm → mm.id = k) ∧ ∀ k, (U k).isSome → (mem !! k).isSome ∨
+  (rm !! k).isSome`. The guard (Q4) is the static-membership condition "no member removed" (`rm = ∅`, which
+  `rcStatic` carries); once a member is removed (`RemoveMember`, dynamic only) the conjunct is vacuous, today's
+  content. With `memUrlsOk U mem` the static cluster's members are exactly `U`'s ids with `U`'s peer URLs. Go
+  (`server/etcdserver/api/membership/cluster.go`, the fork pin): `NewClusterFromURLsMap` puts each member under its
+  `ID` (`c.members[m.ID] = m`); `AddMember` the same (`c.members[m.ID] = m`); `UpdateAttributes` and `PromoteMember`
+  rewrite `c.members[id]` in place (the id unchanged); `RemoveMember` deletes it and sets `c.removed[id] = true`;
+  `Recover` loads `membersFromBackend`, each member under its id (`memBucketsOk`, `mm.id = id`), with the in-memory
+  keys (B6′). Proofs: `memExactStatic_insert`/`_set`/`_delete`, `memExact_self`, `memExact_of_map`. A conjunct of its
+  own, beside `rcLocalIn` (F-1 composes).
+- **`Members.spec`** (`Spec/.../membership/RaftCluster__Members.lean`). BEFORE: at `isRaftClusterG c RM`, owned clones,
+  no values. AFTER: at `isRaftClusterGU c RM U` and a fact `Pr` of the removed map the side condition gives (as
+  `IsIDRemoved.spec`): the clones owned with their values (`memberOwnV`), their attribute addresses non-null, and
+  `∃ rm, Pr rm ∧ (rm = ∅ → membersExactOk U l)` (ids distinct and increasing, each with `U`'s peer URLs, every id of
+  `U` among them). Corollaries in the spec file: `spec_G` (the old post at `isRaftClusterG`), `spec_static`
+  (unchanged statement), `spec_staticU` (the exact list at `isRaftClusterU c U`). Its proof now takes
+  `Member.Clone.specVals` and `MembersByID.Less.specVals` (the Link's arguments change).
 - **`clusterBuilt`** (`BootParts.lean`): gains `⌜c ≠ null⌝` (last), from `NewClusterFromURLsMap.spec`'s post.
-- **Law** (`Spec/.../etcdserver/bootClusterRows.lean`, restated in place). Premise `isRaftCluster c` (some `U`) becomes
-  `isPkgInit` of membership ∗ `isRaftClusterU c (memUrls (bootGo.memMap U t))` (the instance `Finalize` makes); the
-  conclusion's `⌜c ≠ null⌝` leaves (`Finalize` has it from `clusterBuilt`). Proved.
-- **Trust.** The four `bootstrap.wp_proof*` axioms' posts (`bootOk`): `rcLockInv` claims more (I5, true of Go as above);
-  `memberDirIs` claims less. No other axiom concludes either (reach gate, 2026-12-10, bdH).
+- **Law** (`Spec/.../etcdserver/bootClusterRows.lean`, restated in place, Q3). BEFORE: `membersOk → isRaftCluster c ∗
+  clusterCid c cid ∗ clusterMem c memMap ⊢ clusterMem c memMap ∗ srvMembersDir c ps dir ∗ ⌜c ≠ null⌝`. AFTER:
+  `membersOk → isPkgInit membership ∗ isRaftClusterU c (memUrls memMap) ⊢ srvMembersDir c ps dir`. Proved
+  (`Proof/.../etcdserver/bootClusterRows.lean`, over `Members.spec`).
+- **Trust.** The four `bootstrap.wp_proof*` axioms' posts (`bootOk`): `rcLockInv` claims more (I5, true of Go as
+  above), `memberDirIs` claims less. No other axiom concludes either (reach gate, 2026-12-10, bdH).
 - **SpecPlan.** No plan spec names `memberDirIs`, `rcLockInv` or `clusterBuilt`.
 - **Decision.** coordinator-E #85 7588466241, 7590459570 (Q1 (c), Q2, Q3, Q4); the drop of `peerURLsOk` from
-  `memberDirIs` in place of plain-URL facts is bdH's, for the reason above: to E with the report.
+  `memberDirIs` in place of plain-URL facts, and no `netDirOk` in `Finalize.spec`, are bdH's, for the reason above:
+  to E with the report.
 
 ## 2026-12-09: hNS H7 vse-wo: `WAL.ReadAll.spec` sees the torn incarnation (R1, `Pt`), and `bootstrapWALFromSnapshot` does not return on one (`wp_tornLentG`, `haveTorn`'s `(false, nil)` half); U1 on `wal.Unsaved.spec` (after the fork's `Unsaved` fix of a CRC-record gap, option (a)); the general write-order strengthening of VSE's torn arm retracted (H7 lead relaying coordinator-E's ruling of 2026-12-09)
 
