@@ -753,6 +753,68 @@ theorem memBootFK_compPK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
   iframe Hdc Htie
   ipureintro; exact hpend
 
+/-- **M5: `I_comp`'s laws at `P := compPK`** (item 3 of the 12-09 handoff): `I_comp_laws` at the member's parameters
+with the custody `compK`, at member `i`'s id and data directory. The three laws on `P` that the glues discharge are no
+longer hypotheses: `newServerR.law` (`newServerR_of_specCaseComp`, from `hSC`, `hBt`), `newServerF.law`
+(`newServerF_of_specCaseComp`, from `hSCF`, `hBtF`) and `memBootFK.law` (`memBootFK_compPK`, from `hSWA`). The
+deployment's facts the glues need are theorem A's own, as `I_slot_laws` takes them: `Hd`, `Hcls` (whose first
+conjunct is `I_comp_laws`' `Hauth`), `Henv` (A's `Hp`), `Hfips`, `hb` (`I_comp_laws`' `Hrb`); `memberClOk`, raft's
+boot names and `BootFacts` from `hok`. The other laws stay hypotheses, now at `compPK` (owners in `SCAFFOLD.md`). -/
+theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → WalAbs → IProp etcdDistGF)
+    (Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF)
+    (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+    (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
+    (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
+    (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
+      SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
+    (BtF : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
+      SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
+    (srvK : GooseLocalGS etcdDistGF → CompN → GName → IProp etcdDistGF)
+    (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF)
+    (hW : walBootR.law (compRP Wc Dc))
+    (hD : dataBootR.law (compRP Wc Dc)
+      (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
+    (hM : memBootR.law (compRP Wc Dc) (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
+      (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
+    (hSC : ∀ (L : GooseLocalGS etcdDistGF) (cN : DataN) (n : CompRN etcdDistGF) (w : DirImage),
+      NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+        (compK (hG := ⟨G, atCtx L⟩) cN n (rows L) (Bt L) (BtF L) (SW L) (SW' L)) (.crashed w))
+    (hSCF : ∀ (L : GooseLocalGS etcdDistGF) (cN : DataN) (n : CompRN etcdDistGF) (cs : List (List w8)),
+      NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+        (compK (hG := ⟨G, atCtx L⟩) cN n (rows L) (Bt L) (BtF L) (SW L) (SW' L)) (.fresh cs))
+    (hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (Bt L))
+    (hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (BtF L))
+    (hSWA : compSWAlloc.law srvK SW)
+    (hS : compSrvCrash.law (memberClD c d boot) (memberIdD d i)
+      (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
+    (hKB : compKBRows.law (memberClD c d boot) (memberIdD d i)
+      (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
+    (hR : ∀ L : GooseLocalGS etcdDistGF, rnDurK_crash.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hSB : compSrvBorn.law (memberClD c d boot) (memberIdD d i)
+      (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
+    (hPR : compCrashPreRaft.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
+      (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
+    (hWA : compWalA_crash.law
+      (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
+    (hok : MemberDiskI.StartOk c d boot) (Hd : d.WellFormed)
+    (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
+    (hWAF : compWalA_first.law (memberCfgD d i)
+      (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
+    (hm : compBootMarshal.law (memberClD c d boot)) :
+    MemberDiskI.Laws
+      (I_compD c d boot i (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
+      c d boot i :=
+  I_comp_laws Wc Dc c d boot i _ hW hD hM
+    (newServerR_of_specCaseComp (compRP Wc Dc) c d boot i cl walA rows Bt BtF srvK SW SW' hok.1 hok.2.1 Hd Hcls
+      hok.2.2 Henv Hfips hb hSC hBt)
+    (newServerF_of_specCaseComp c d boot i cl walA rows Bt BtF srvK SW SW' hok.1 hok.2.1 Hd Hcls hok.2.2 Henv Hfips
+      hb hSCF hBtF)
+    hS hKB hR hSB hPR hWA hok Hd Hcls.1 hb hWAF hm
+    (memBootFK_compPK (memberClD c d boot) (memberCfgD d i) (memberIdD d i) cl walA (memberCfgD d i).DataDir' rows
+      Bt BtF srvK SW SW' hSWA)
+
 end nsK
 
 end Robust

@@ -4,7 +4,7 @@
 
 `notes/etcd-dist-d6.md` §3, §10. `walRecs h σ` (`WalRecs.lean`, sealed) says the WAL's records are `σ`
 and hides the history they fold from. A crash leaves a prefix of that history (from the synced mark
-on: `walImg`; with the fork fix of Q1, a complete prefix: `walSaveAtomic.law`), so the server's
+on; with the fork fix of Q1, a complete prefix: `walImgS`, which the WAL's crash view proves, `walHistH_crash`), so the server's
 crash-aware durability invariant (`InvWalCrash.lean`) must say what every such prefix reads as. This
 module exposes the history, as the server reads it (`walSrvHist`): `walHistH h Hs sized` says the WAL's
 history is `Hs`, nothing said of a fold; `walRecs_iff_hist` relates it to the records (the history's
@@ -469,29 +469,6 @@ theorem walMustSync_srv (H : List (WalOpG WalEnt)) (hs : HardStateM) (cs : List 
   · right; exact h
 
 end defs
-
-/-! ## The fork fix: a torn `Save` reads as no `Save` (Q1 (a), `notes/etcd-dist-d6.md` §9) -/
-
-/-- **A crash leaves the reads of a complete prefix** (the WAL fork fix of `notes/etcd-dist-d6.md` §9,
-decided after T1: `Save` always ends with a state record, `ReadAll` drops the entry records after the
-last state record, etcd bootstraps again when the WAL has no state record): for every image `I` a
-crash can leave of a history `H` whose first `n` operations are synced (`walImg`, which still has the
-torn case: the first `k` entry records of operation `j` without its state record), there is a
-complete prefix `H.take j` at or past the mark that every restart read (`walReadCut`, from any purge
-position) reads exactly as it reads `I`.
-
-**Superseded (P8, 2026-11-25)**: the WAL's crash view `walCrashWal` now carries the whole-operation
-image (`walStCrashS`, `walImgS`), and `walHistH_crash` gives the crash prefix directly; nothing uses this law.
-**False today** (the model's `walRead` reads a torn `Save`'s entries: `walImg`'s second case;
-`issues/raft-commit-lost-with-entries-kept.md`); an obligation on the WAL's re-proof after the fork fix
-(another task), which may restate it over the fixed model (e.g. a `walImg` without the torn case, when
-the trusted reader drops it: then it is immediate with `I = H.take j`). The server's crash-aware
-durability invariant (`InvWalCrash.lean`) relies on nothing else of the fix: it says what every
-complete prefix from the synced mark reads as. -/
-abbrev walSaveAtomic.law [GooseExts] : Prop :=
-  ∀ (H I : List (WalOpG WalEnt)) (n : Nat), walImg H n I →
-    ∃ j, n ≤ j ∧ j ≤ H.length ∧
-      ∀ k, walReadCut (walSrvHist I) k = walReadCut (walSrvHist (H.take j)) k
 
 end EtcdGrove
 end Perennial
