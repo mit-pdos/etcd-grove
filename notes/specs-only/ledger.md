@@ -31432,6 +31432,13 @@ pass at fork `ffcd2bf`).
   laws `walRepK ⊢ walRep`, `walHdlS γhw2 h ∗ walRep h w ⊢ walRepK`. c8's witness `walRWQ2` gains code's half of `γk`.
   Only the first open, `Create`'s end and `Close(.shared)` move `γk` (catch-up's writes do not).
 
+- **Departures from the approved texts (acked, coordinator-E #84 7598246965, on the lead's 7598183754):** (1) c8
+  `walStoreR_lentRe` and c9 `walStoreR_reopenStep` take the handle `(h) (ha : h.toWalA = a)`; (2) c9 also `hdr : o2.dr =
+  false` and `srvWalKeep h` in its pre; (3) `walOpenPost2` holds the store at `walRep h'`; (4) arm (iii′)'s quarter
+  `walHdlQ n.γhw2` is inside `compArmCreated` (`compCrashCreated.law`'s text unchanged); (5) arm (iii) gains `walHdlQ
+  n.γhw2` after `walHdlQ n.γhw` (`s0Arms`, `compSrvCrash.law`, `compSrvBorn.law`); (6) `compSWAlloc.law` and
+  `memBootFK.law` take `walHdlQ n.γhw2` beside `walHdlQ n.γhw`; (7) `walDiscDirtyF.law` takes code's `walHdlP γhw2`. No
+  axiom row, no top-level statement.
 ### 2026-12-10 — `bootRestartS.kept` restated: the backend ahead of the WAL's commit (4(b), Q3, N1)
 
 - **Spec:** `examples/etcd/dist/crash/robust/BootRestartComp.lean`'s `bootRestartS.kept` (and `bootRestartS.recover`'s

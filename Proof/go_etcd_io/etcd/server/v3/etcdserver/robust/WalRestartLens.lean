@@ -20,6 +20,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.BootRestartG
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestartBootOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestartProbes
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartSnaps
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CatchUpRead
 
 @[expose] public section
 
@@ -129,6 +130,31 @@ theorem walRestartPostR_settle (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, T
   isplitr
   · iright; iexists h; iframe HS HS2
   ipureintro; exact hp
+
+/-- (4(b), coordinator-E #84 7594968835 Q4, 7595595651 N2) **The caller's per-record update during catch-up** (the 4(a)
+per-record pattern lifted): for each of catch-up's records `op` appended to the history `H` (its snapshot record at the
+backend's `(i, t)` and members' conf state, or its hard state `catchUpHS σ.hs i t rt`), the caller's state `Qa` moves
+from `H` to `H ++ [op]`, inside the record's atomic update (mask: the WAL's updates' less the store's invariant), with a
+later credit (the slot is an invariant whose write takes one, N2). Go: the records are `SaveSnapshot`
+(bootstrap.go:801, which syncs on its own, wal.go:1586-1588) and `Save(st, nil)` (:792, :804). Graceful and not-ahead
+callers take `Qa := fun _ => True`. -/
+def catchUpHook (σ : StorContents) (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) : IProp GF :=
+  iprop(□ ∀ (H : WalHist) (op : WalOp) (σ0 : StorContents) (rt : w64) (cs : ConfStateM) (al : Bool),
+    ⌜σ.commit < uint.nat i ∧ metaRaftTermOf D = some (i, rt) ∧ v3ConfStateIs D cs ∧
+      (op = WalOpG.snap (catchUpMeta cs i t) al ∨ op = WalOpG.save (catchUpHS σ.hs i t rt) []) ∧
+      walRead (H ++ [op]) = some σ0⌝ -∗
+    £ 1 -∗ Qa H ={WalFs.walAuMask \ ↑walStoreN}=∗ Qa (H ++ [op]))
+
+instance catchUpHook_persistent (σ : StorContents) (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) :
+    Persistent (catchUpHook σ i t D Qa) := by
+  unfold catchUpHook; infer_instance
+
+/-- The trivial hook (`Qa := fun _ => True`): graceful and not-ahead callers. -/
+theorem catchUpHook_true (σ : StorContents) (i t : w64) (D : backend.Data) :
+    ⊢ catchUpHook (GF := GF) σ i t D (fun _ => iprop(True)) := by
+  unfold catchUpHook
+  iintro !> %_ %_ %_ %_ %_ %_ %_ _ _
+  imodintro; itrivial
 
 /-- **The restart store's instance of `bootRestartG.lens`** at the undropped closed phase `o` (`o.w` a saved WAL,
 `o.dr = false`), its history's read `σ` with a positive commit (`0 < σ.commit`, the restart contract's
