@@ -29982,3 +29982,33 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision:** approved by the H7 lead 2026-12-09: the γtk pin ("Go ahead: ledger first …, then the specs, the copies
   and DataRep's γtk pin"), its payload type, the record's pin at `c.dd`, and `dataFloorT`'s extra parameter (within
   design (B); `cl` approved, `r` in its place at C1, reported to the lead).
+
+### 2026-12-09 #92 H7-lend2: the data client's image certificate is timeless (`DataCl.hImgT`); the lend record keeps `□ dataImgG`
+
+- **Spec:** robust-scaffold's client parameters `DataCl` (`robust/DataRep.lean`), and through them the lend record
+  `dataLend` and the born floor `dataFloorT` (both in clusterStartDCC's cone).
+- **Defect:** the lend record kept the lent image only as its map element (`ghostMapElem c.γs j discard Dj`), because the
+  body must stay timeless (R1, `dataBodyAt_timeless`) and `cl.imgC` had no Timeless guarantee. But a crash before the
+  rename is durable revives `j` into the snapshot directory's `M` (C3, `snapDir_crashRaw_at`'s `ko` revival), and
+  `dataIdleBorn`'s `snapDirRaw … (dataImg c cl)` (DataRep.lean:1999) then needs `□ cl.imgC j Dj`. Nothing in the
+  store's body carries it after the take: `snapDirBody` (rafthttp/Net.lean:247, trust base) keeps `□ img` only for
+  `i ∈ M`; `dataRegAt` (DataRestartOpen.lean:127) is the map element only; `dataKBRen` (`kbRenB`, :947/:960) is a move
+  law on `KBc`; `dataImgRec.law` (:1651) consumes the certificate for pure facts. The taker's `□ dataImgG` stays in
+  code's context. So the crash arm could not be proved: a gap.
+- **Evidence:** H7-lend2's read-only check, 2026-12-09 (logs/h7/lend/PROGRESS); the member's certificate `srvImageM γ`
+  (ImageOn.lean:87) is built of timeless pieces only: pure facts, `srvRLogLb` (SrvRaftLog.lean:405), `mvcc.api.mvccImage`
+  (Spec/.../mvcc/EtcdBackend.lean:68), `isCommittedLogLb` (raft InvNode.lean:115).
+- **Change:** `DataCl` gains `hImgT : ∀ i D, Timeless (imgC i D)` (as `hKBt` for `KBc`). `DataCl` is a parameter
+  (`CompP`, CompRealize.lean:102), constructed nowhere yet: the field is an obligation of the member's construction (M5),
+  beside `hI : cl.imgC = srvImageM γ`, witnessed by `srvImageM_timelessW` (DataClWitness.lean, by unfolding and instance
+  search over the existing instances; no new instance, no axiom). The lend record goes back to `□ dataImgG c cl g j Dj`
+  (in place of the map element), so `dataLend` takes `cl` (`dataLend c cl g j Js`) and so does `dataFloorT`
+  (`dataFloorT c cl g x r`: `cl` and `r`, amending the γtk entry's "`r` in place of `cl`"); `dataFloorA_T`,
+  `dataFloorT_open/_mark/_crash` and `dataBody_floor` take `cl`. Users: DataRep (`dataBodyAt`'s born arms, the timeless
+  instances), DataBirth, DataRestart, DataRestartOpen, DataCrash. All robust-scaffold's own; no CORE copy, no trust-base
+  definition, no premise, no axiom.
+- **TCB:** `DataCl` is in DCC's cone through `CompP`; any axiom fingerprint this moves joins the M′+lend per-axiom table
+  for E.
+- **Decision:** (a) approved by the coordinator via the H7 lead, 2026-12-09, with conditions: this entry its own
+  commit; the witness in DataClWitness at `srvImageM`, by unfolding plus instance search, no axiom and no Timeless
+  instance added for it; tcb rows beyond M′'s known ones into the M′+lend table.
