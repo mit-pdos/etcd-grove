@@ -54,7 +54,9 @@ abbrev EtcdServer.waitLeader.spec : Prop :=
       (Val #(GoInterface.ok ctx)))
   {{ (m : Loc) (err : GoInterface), RET (PairV #m #err);
       (⌜err = GoInterface.nil⌝ ∗ ∃ (v : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member)
-          (urls : List GoString), m ↦□ v ∗ v.RaftAttributes'.PeerURLs' ↦*□ urls) ∨
+          (urls : List GoString), m ↦□ v ∗ v.RaftAttributes'.PeerURLs' ↦*□ urls ∗
+          -- (lease 7(b) Phase A, 2026-12-09) every peer URL plain (`http://` and a host:port, no path)
+          ⌜∀ u ∈ urls, types.plainPeerURL u⌝) ∨
       (⌜m = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err) }}
 
 end spec

@@ -97,6 +97,24 @@ theorem restMem_dir (bootLog : List EntryM) (L : List EntryModel) (ps : List w64
     ∀ f ∈ ps, ((restModel (W64 0) bootLog L).mem.lookup f).map apply.MemberM.peerURLs = some (dir f) :=
   fun f hf => (hst f).trans (hdir f hf)
 
+/-- (lease 7(b), 2026-12-09) **The recovered cluster's members' peer URLs are the directory's**
+(`srvClusterDir`'s pure part at a restart): the members are the boot ids' (`idsSorted`), each at the directory's
+URLs (`restMem_dir`). -/
+theorem memUrls_dir_of_sorted (mem : GMap w64 apply.MemberM) (ps : List w64) (dir : w64 → List GoString)
+    (hsort : membership.idsSorted mem ps)
+    (hdir : ∀ f ∈ ps, (mem.lookup f).map apply.MemberM.peerURLs = some (dir f)) :
+    ∀ k us, membership.memUrls mem k = some us → us = dir k := by
+  intro k us h
+  unfold membership.memUrls at h
+  have hs : (mem !! k).isSome := by
+    cases hm : mem !! k with
+    | none => rw [hm] at h; cases h
+    | some _ => rfl
+  have hk : k ∈ ps := (hsort.2.1 k).2 hs
+  have h2 := hdir k hk
+  have h3 : some us = some (dir k) := h.symm.trans h2
+  exact Option.some.inj h3
+
 end pure
 
 section defs
@@ -196,11 +214,18 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
   iNamed Hcl
   ihave ⟨Hmem, #Hmembers, %Hclnn⟩ := hRows bc.cl' cid _ ps dir hsort hdir $$ [Hmem]
   · iframe Hmem; iframe #
+  -- (lease 7(b), 2026-12-09) the members' peer URLs the directory's
+  ihave #Hrcd : srvClusterDir (GF := GF) bc.cl' dir $$ []
+  · iunfold srvClusterDir
+    iexists _
+    iframe Hrcu
+    ipureintro
+    exact memUrls_dir_of_sorted _ ps dir hsort hdir
   ihave Hok := bootOkR_of_parts cfg γ id N dir σ Hs i L D M b bs sto bk bw bc bv γA cil d cid cs ps hM hps hid
     hrm hcs hD hi Lk Ir $$ [Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hvcn HclBe Hmem Hbe Hnew Hdirs]
   · iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hbe Hnew Hdirs; iframe #
     iunfold bootClusterDoneR
-    iframe Hvcn HclBe Hmem Hcl Hrc Hcid Hclg
+    iframe Hvcn HclBe Hmem Hcl Hrc Hrcu Hcid Hclg
     ipureintro; exact Hclnn
   imod Hok
   imodintro
