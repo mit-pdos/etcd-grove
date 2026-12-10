@@ -31024,4 +31024,17 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   Proposed: `rqOk .txn` gains `∀ tw, rq.txnW = some tw → storage.txnCostFits tw`, produced as `entryPutsOk` is, at
   `processInternalRaftRequestOnce`'s `MaxRequestBytes` check (`v3_server.go:1099`), from a pure lemma `txnCost tw ≤ 64 *
   bs.length` over `irrDecode` (no new trust) or a law of `proto.MarshalIRR` (claims more of an axiom). STEP2.md §3.
-- **Decision:** pending (lead #89 / coordinator-E).
+- **Decision:** approved, coordinator-E #89 7595844611 (step 2 as is; the producer route for step 3: `rqOk .txn` gains
+  `txnCostFits` of the request's wire txn, discharged by a pure lemma over the defined decoder, `txnCost ≤ 64 · |bs|`, from the
+  `MaxRequestBytes` check on the `irrPutsLe` route; built after promise-ghost lands, keeping `txnPre`'s `rq.txnW` fact).
+### 2026-12-10 #89: storage's package fact `quotaInit` (the init fact `True` until now)
+- **Spec:** `go_etcd_io.etcd.server.v3.storage`'s `IsPkgInit` instance (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Base.lean`),
+  generated proof `Proof/go_etcd_io/etcd/server/v3/storage/InitLinked.lean` (`etc/gen-init.py`'s storage entry).
+- **Defect:** `True` keeps nothing of the package variables `NewBackendQuota` reads (`server/storage/quota.go:66-124`): the gauge
+  `quotaBackendBytes` with its `Set`, `DefaultQuotaSize`, `maxQuotaSize`, `quotaLogOnce`; so `NewBackendQuota` cannot be proved
+  (step 9). Spec/proof gap; Go writes them only in the package initializer.
+- **Change:** `define_is_pkg_init iprop(True)` → `define_is_pkg_init quotaInit`, `quotaInit` = the gauge read-only with
+  `metric.gaugeSetSpec`, the two strings read-only (existential values), `sync.isOnce quotaLogOnce True True`; proved by the
+  generated initializer proof. Reach: 13 axioms, all taking `isPkgInit storage` in their pre (claim less); none produces it.
+  `/shared/tmp/etcd-grove-d4/i89/STEP9-INIT.md`.
+- **Decision:** approved, coordinator-E #89 7594903130 (land on its own, before step 9).

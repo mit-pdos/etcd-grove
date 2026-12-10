@@ -48,6 +48,12 @@ bound on the request's size (`Cost < 2^63`), which the request-size limits above
 
 ## Notes
 
+`maxTxnOps` alone does not bound the cost: `checkTxnRequest` (`v3rpc/key.go:202-227`) limits each level's width and
+passes a nested transaction the remaining budget, so at the default 128 it admits about 42 levels of width-3 nesting, a
+cost of about 2^75.6 by op count alone; the bound above is the request's encoded size (`MaxRequestBytes`), which the proof
+uses (step 2/3, coordinator-E #89 7595844611).
+
+
 A client may activate `NOSPACE` itself (`maintenanceServer.Alarm`, `v3rpc/maintenance.go:258`; with
 auth on, `authMaintenanceServer.Alarm` requires admin for anything but `GET`, `:366-377`; applied by
 `applierV3backend.Alarm`, `apply/backend.go:115-124`); etcd's own `TestV3AlarmDeactivate` does.
