@@ -28,6 +28,12 @@ One entry per defect, newest first, in this format:
   branch by `openOK_init`/`openOK_metaOverPages`, the other directly) and a weaker pre of proved ones (`Open.wp_proofG`'s
   `z` branches: `z = true` as today at `D = ∅`; `z = false` on `fileInitC` by `InitRedo.fileInit_openOK`, on `initLeft`
   impossible by (1)). Design: `/shared/tmp/etcd-grove-d4/i85/bdD/PROGRESS.md`, route R2.
+- **End check (2026-12-10, full build of `316c7b3e4f`):** `etc/tcb-report.py --check`: the trust base matches
+  `etc/tcb-baseline.txt` (311 axioms, 2 `sorry`s, 62 opaques; no fingerprint moved). `nomention` over all 10333 roots:
+  no axiom mentions `newFileM`, `openHold`, `openedF`, `DB.needsInit.spec`, `DB.validMetaOverPages.spec`,
+  `fileHoldsL`/`fileHoldsLF` or `bbolt.fileLeft`; the unchanged `nameHolds`/`fileHolds`/`fileHoldsF` as before
+  (`bootstrap.wp_proofRestart`, `Serve_dist.wp_proof`), and the unchanged `metaOverPages` by `bootstrap.wp_proof_dist`
+  (through `bbolt.initLeft`, `dbLeft`).
 - **Also (approved by the lead, #85):** `bbolt.DB.validMetaOverPages.spec` (`Spec/go_etcd_io/bbolt/DB__validMetaOverPages.lean`),
   a stronger post: `(r = false → ¬ metaOverPages B i) ∧ (r = true → metaOverPages B i)` (was the first conjunct only).
   Needed by (1): `needsInit`'s exit on `validMetaOverPages` returning `true` must refute `∀ i < 2, ¬ metaOverPages`.
