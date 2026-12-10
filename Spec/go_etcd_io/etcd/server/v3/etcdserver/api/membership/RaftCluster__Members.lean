@@ -58,7 +58,9 @@ theorem membership.RaftCluster.Members.spec_G (h : membership.RaftCluster.Member
     · ipureintro; trivial
     iexact H)) $$ [Hrc]
   · iframe Hpkg Hrc
-  iintro %sl ⟨%l, Hsl, Hl, %Hp⟩
+  iintro %sl
+  inext
+  iintro ⟨%l, Hsl, Hl, %Hp⟩
   iapply HΦ
   iexists l.map Prod.fst
   iunfold membership.membersAt
@@ -93,7 +95,9 @@ theorem membership.RaftCluster.Members.spec_staticU (h : membership.RaftCluster.
       isplitr <;> ipureintro
       · exact H.2.1
       · exact H)) $$ Hpre
-  iintro %sl ⟨%l, Hsl, Hl, %Hp⟩
+  iintro %sl
+  inext
+  iintro ⟨%l, Hsl, Hl, %Hp⟩
   obtain ⟨hn, rm, hrm, hex⟩ := Hp
   iapply HΦ
   iexists l

@@ -368,13 +368,15 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **A member returned by `Members()`, its URLs the directory's** (D21 M2, 2026-10-19): owned
-(`membership.memberIs`'s fields), with id `id`, its peer URLs `dir id`. -/
+(`membership.memberIs`'s fields), with id `id`, its peer URLs `dir id`. (#85 A9, 2026-12-10,
+`notes/specs-only/ledger.md`: until then also `membership.peerURLsOk pus`, an opaque no reader used; what the
+URLs are is the directory's, `netDirOk`, where `NewServer` takes it.) -/
 def memberDirIs (dir : w64 → List GoString) (m : Loc) (id : w64) : IProp GF :=
   iprop(⌜m ≠ null⌝ ∗ ∃ (pu cu : GoSlice) (il : Bool) (nm : GoString) (pus cus : List GoString),
     membership.mIDAddr m ↦ id ∗ membership.mPeerURLsAddr m ↦ pu ∗
     membership.mIsLearnerAddr m ↦ il ∗ membership.mNameAddr m ↦ nm ∗
     membership.mClientURLsAddr m ↦ cu ∗ pu ↦* pus ∗ cu ↦* cus ∗
-    ⌜membership.peerURLsOk pus ∧ pus = dir id⌝)
+    ⌜pus = dir id⌝)
 
 /-- `bootOk`'s contract of the cluster's `Members()` (S8d's named premise, threaded from `NewServer`). -/
 def srvMembersDir (cl : Loc) (ps : List w64) (dir : w64 → List GoString) : IProp GF :=

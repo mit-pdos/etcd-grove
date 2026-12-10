@@ -380,6 +380,7 @@ theorem bootstrapNewClusterNoWAL.wp_proof
   iexists ms, lgc, rp, dp
   iframe
   iframe #
+  ipureintro; exact Hcnn
 
 end proof
 
