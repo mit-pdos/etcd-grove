@@ -35005,3 +35005,48 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `srvGoResLp`'s ripple into the `apply`/`applyEntries`/`applyEntryNormal` specs) only serves the stamp, and T3 may
   make `γr` the parameter to thread instead; held until E decides.
 - **Decision:** open (coordinator-E).
+
+## 2026-12-11 pg29 (S7b): T1 and T2 as approved do not fit; T2 corrected and proved, T1 needs a decision
+
+- **Spec:** ledger "2026-12-11 pg28 (S7b)", T1-T3, approved by coordinator-E (#84 7599010530) with conditions (every
+  start arm establishes the new state; T2's index arithmetic first; the fpwalk of `srvLeaseClaimInv`; ledger before
+  each edit). Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defects found (pg29, T2's check first):**
+  1. **T2's `appliedPrefixLb` is too weak.** `P` is the server's log *after* its start (`srvLE γ P = (γ.pre ++
+     P).map toLE`, `srvIdxOkW γ.ai0 P`: `P`'s entries are at indices `ai0 + 1 …`), so `P` is applied when the applied
+     index reaches `ai0 + P.length`; the text's `P.length ≤ pre.length + (i - ai0)` admits `pre.length` entries past
+     the applied index. And it names no fact of `P` itself: T3's invariant `∀ P, appliedPrefixLb γr P -∗ kvClaim P ≤
+     c` would quantify over arbitrary lists, unprovable at `setAppliedIndex`.
+  2. **T1's record is ill-typed and misses `pre`.** `isCommittedLogLb` takes a `Cluster`, not a `GName`
+     (`LeaseTimeNames.cl : GName := 0` cannot be `γ.raft.cl`; `Cluster` has no default: a function field `mode`), and
+     the committed log holding `P` is `(γ.pre ++ P).map toLE`, not `P.map toLE`; what T2's read needs is `srvRLogLb
+     γr.raft P` (`committedAtLeast`'s disjunct), which names the member's `ServerRaftNames`.
+- **Evidence:** `SrvRaftLog.lean:209` (`srvLE`), `:398` (`srvRLogLb`), `KVModelDefs.lean:352` (`srvIdxOkW`),
+  `InvRequest.lean:2427` (`committedAtLeast`), `InvApi.lean:119` (`Cluster`), `InvRequest.lean:183`
+  (`LeaseTimeNames`, every field defaulted, `KVNames.lt := {}`); every allocation's names are `⟨γ, [], W64 0⟩`
+  (`NewServerAlloc.lean:379`, `NewServerAllocOn.lean:244, 580`), and a restart keeps them (`restartNames`: `ρ'.rd.raft
+  = ρ.rd.raft`, `kvCongr`'s `γk.lt = γk'.lt`).
+- **Change made (T2, corrected; a new module, no existing text changed):**
+  `Proof/go_etcd_io/etcd/server/v3/etcdserver/AppliedPrefix.lean`:
+  `def appliedPrefixLb (γr : ReadNames) (P : List EntryModel) : IProp GF :=
+     iprop(srvRLogLb γr.raft P ∗ ∃ i : w64, appliedAtLeast γr i ∗ ⌜uint.Z γr.raft.ai0 + P.length ≤ uint.Z i⌝)`,
+  and T2's arithmetic, proved (built on the VM): `appliedPrefixLb_of_read` (a committed prefix `Pm` gives
+  `committedAtLeast γr i` at `i = ai0 + Pm.length`, and `readIndexOk γr i` makes every prefix of `Pm` applied),
+  `srvRLogLb_longest` (listed committed prefixes have a longest, by `srvRLogLb_prefix`), `appliedPrefixLb_of_reads`
+  (the read index covering every listed prefix; `0` for none; premise: the indices fit a word, `kvLogSmall`).
+- **Proposed change (T1′, for E; not applied):** the record carries the member's committed bound by name:
+  `LeaseTimeNames.sr : Option ServerRaftNames := none`; `promoInvK`'s record `∃ P, monoListLbOwn γk.rlog P ∗
+  srvRLogLbK γk P ∗ ⌜kvClaim γk P = c⌝` with `srvRLogLbK γk P := ∃ γ, ⌜γk.lt.sr = some γ⌝ ∗ srvRLogLb γ P`; the tie
+  `γk.lt.sr = some γ` beside `γk.rlog = γ.raft.log` in `kvInvOff`'s pure conjunct (set at the three allocations,
+  `lt := { … with sr := some ⟨γ, [], W64 0⟩ }`; kept by a restart through `kvCongr`/`restartNames`). The consumer reads
+  `srvRLogLb γr.raft P` through the tie and hands it to `appliedPrefixLb_of_reads`. (Alternative: `cl : Option Cluster`
+  and `pre : List EntryModel` fields with the record `isCommittedLogLb cl ((pre ++ P).map toLE)`, `srvIdxOkW` from the
+  rlog's; more fields, the same ties.)
+- **fpwalk (`tmp/fpwalk.py` on `tmp/pg24/tcb.json`, `tmp/pg29-walk/`):** `srvLeaseClaimInv` is reached by 4 axioms,
+  each in a **premise only**: `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof` (pre
+  `isServerReqM`/`isServerReadM`), `etcd_dist.NewPeerHandler_dist.wp_proof` (pre `isServerReqM`; post a handler and
+  `srvLgReader`), `etcd_dist.Serve_dist.wp_proof` (pre `memberUpL`/`memberUpOnL`; post `True`). No axiom's post. (T1's
+  `promoInvK`/`LeaseTimeNames`: 24/25 axioms, as S7a's `leaseTimeInvK`, pg25.)
+- **Status:** T2 corrected and green (pg29); T1′ open (E); T3 waits for T1′ (its invariant reads the corrected
+  `appliedPrefixLb`).
+- **Decision:** open (coordinator-E).

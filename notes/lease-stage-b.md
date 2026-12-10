@@ -3158,3 +3158,23 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   the `apply`/`applyEntries`/`applyEntryNormal` specs): it only serves the stamp, and T3 may make `γr` the parameter.
   The registration in `leaseFreshRead` (time.Now's atomic update with `register_mint`) waits for T2's read index.
 - No Lean changed; no axiom, no `sorry`; no `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+
+## pg29 (2026-12-11, promise ghost session 29: T2 corrected and proved; T1 stopped, ill-typed)
+
+- **T2 first (E's condition, #84 7599010530):** the approved `appliedPrefixLb` is too weak (`pre.length +` admits
+  entries past the applied index; no fact of `P`, so T3's invariant could not hold). Corrected and proved in a new
+  module `Proof/go_etcd_io/etcd/server/v3/etcdserver/AppliedPrefix.lean` (built on the VM): `appliedPrefixLb γr P :=
+  srvRLogLb γr.raft P ∗ ∃ i, appliedAtLeast γr i ∗ ⌜ai0 + |P| ≤ i⌝`; `appliedPrefixLb_of_read` (the read at `ai0 +
+  |Pm|` through `committedAtLeast`'s `srvRLogLb` disjunct), `srvRLogLb_longest`, `appliedPrefixLb_of_reads`. Ledger
+  "2026-12-11 pg29 (S7b)".
+- **fpwalk** of `srvLeaseClaimInv`: 4 axioms, each in a premise only (`leaseTimeToLive`, `rangeStream`,
+  `NewPeerHandler_dist`, `Serve_dist`); no producer. Rows in `tmp/pg29-walk/`.
+- **Stopped at T1** (not applied): `isCommittedLogLb` takes a `Cluster` (no default), not a `GName`, and the
+  committed log holding `P` is `(pre ++ P).map toLE`. Proposed T1′: `LeaseTimeNames.sr : Option ServerRaftNames`, the
+  record `srvRLogLbK γk P`, the tie `γk.lt.sr = some γ` in `kvInvOff` beside `γk.rlog = γ.raft.log`; open for E.
+- **Per-start discharge (planned for T1′, nothing edited):** fresh `NewServerAlloc.lean:372` and auth-on
+  `NewServerAllocOn.lean:236, 572` set `sr := some ⟨γ, [], W64 0⟩` where they build `γk.lt` (every dist, cluster3 and
+  test start reaches one of the three); a restart keeps the tie (`kvCongr`: `γk.lt = γk'.lt`; `restartNames`:
+  `ρ'.rd.raft = ρ.rd.raft`). T3's restart arm (the image's applied prefix against `loadLeaseClaim`'s claim) not
+  started.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
