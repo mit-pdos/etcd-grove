@@ -31292,6 +31292,57 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `bootstrap.wp_firstG` (robust, generic) passes the law and `Qs0` through. The restart arms keep dropping the bound
   (asked of the DataRep owner, #92 7589356110). No axiom involved.
 - **Decision:** approved, coordinator-E #84 7589907798 (wiring the real law at `BootFirstComp` is proving-2's choice).
+
+### 2026-12-10 #84 item 3 (b): the crash restart contracts' bootstrap-log bounds restricted to boot members (branch `robust-bootlen/2026-12-10`)
+
+- **Specs:** the crash restart contracts' guards: `bootstrapCrashContract.kept`/`.recover`
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCrashImage.lean`), `bootRestartS.kept`/`.recover`
+  (`Proof/.../examples/etcd/dist/crash/robust/BootRestartComp.lean`). Deleted as dead: `bootstrapCrashContractK`,
+  `.kept`, `.recover` (`CrashContractK.lean`: no producer, no consumer). Unchanged (variant (b)): the graceful
+  `bootstrapRestartContract` (`InvRestart.lean`), its instance `bootstrapAtR` (`NewServerRAt.lean`, produced only from it),
+  and the core's specs `bootstrap.specRestartBranchAt`/`specRestartRecoverAt` (which take `id ∈ ps`).
+- **Defect:** the guards asked `γ.cl.bootLen ≤ σ.commit` (and `bootLen ≤ i` in `.kept`, `bootLen ≤ σ.b` in `.recover`)
+  of every member, a caller premise false at a reachable state of a member added after bootstrap. Such a member starts at
+  commit 0 and may save `HardState{Term: t, Commit: 0}` before it catches up. The boot-member scope was stated only on
+  the enclosing statements (`bootstrap.specCrashContract`'s `id ∈ ps`, `γ.vs = ps`; `bootRestartS`'s own `id ∈ γ.vs`).
+- **Evidence (Go; etcd fork `ffcd2bf6e6f7`, raft `f3888e784685`):** a boot member: raft `bootstrap.go:77` sets
+  `committed = len(ents)`; `node.go:250-253` (`setupNode`) panics on empty peers, so `StartNode` is boot-only. An added
+  member: etcd `server/etcdserver/bootstrap.go:404-405` (`bwal == nil && !cfg.NewCluster` →
+  `bootstrapExistingClusterNoWAL`, `:419`), `:606-608` (`bootstrapRaftFromCluster(cfg, cluster.cl, nil, bwal)`: no peers),
+  `:673-675` (`len(b.peers) == 0` → `raft.RestartNode` on the fresh `MemoryStorage`, commit 0); the WAL is created at that
+  start (`:233`, `:892-894`). At a new-term `MsgApp`/`MsgHeartbeat`, raft `raft.go:1149`, `:1175-1176` `becomeFollower`
+  changes the term before `handleAppendEntries` (`:1837`) rejects on a log mismatch (`:1875`); `hardState()` (`:523-528`)
+  reports `Commit: 0`, `rawnode.go:152-153` puts it in the `Ready`, and etcd saves it (`server/etcdserver/raft.go:276`).
+  A restart then takes the restart branch (`bootstrap.go:76-108`, `:646`, `:675`) at `σ.commit = 0 < bootLen`.
+- **Change (before → after):** in the four guards, `γ.cl.bootLen ≤ σ.commit` → `(id ∈ γ.vs → γ.cl.bootLen ≤ σ.commit)`,
+  `γ.cl.bootLen ≤ uint.nat i` → `(id ∈ γ.vs → γ.cl.bootLen ≤ uint.nat i)` (`.kept`), `γ.cl.bootLen ≤ σ.b` →
+  `(id ∈ γ.vs → γ.cl.bootLen ≤ σ.b)` (`.recover`); `0 < γ.cl.bootLen` and `γ.cl.bootLen = γ.boot.length` (cluster facts)
+  unchanged. The guard is a caller premise, so each contract gets stronger. The producers apply the implication to their
+  `id ∈ ps` (`γ.vs = ps`): `bootstrapCrashContract.kept_of_core`/`recover_of_core` (`Spec/.../bootstrapRestartBranch.lean`),
+  `bootRestartS.kept_holds`/`recover_holds` (the guard's `id ∈ γ.vs`). No axiom's statement mentions the changed
+  definitions (`bootstrap.wp_proofRestart` is over the unchanged `bootstrapRestartContract`): no TCB row moves.
+- **Reachability (the restriction's cost): no stated or proved robust theorem restarts a non-boot member today.**
+
+  | top-level theorem | restarts? | non-boot member restarts? | evidence |
+  |---|---|---|---|
+  | `etcd_robust` (`Spec/.../examples/etcd/dist/TopLevelRobustness.lean`; with crashes; not proved yet) | yes (crash) | no | every member `NewCluster: true` (`examples/etcd/dist/server/server.go:141`) from the fixed `c.Cluster`; no `MemberAdd`/`MemberRemove`/`MemberPromote`/`ProposeConfChange` in `examples/etcd/dist`, `examples/lib/etcdstart`, `examples/k8s`; the server's invariant keeps the membership `simple cfg` (`srv_confAt_simple`) |
+  | `etcd_restart_robust_single_process` (`examples/etcd/all`; proved, over `bootstrap.wp_proofRestart`) | yes (graceful) | no | `etcdstart/common.go:98` `NewCluster: true`; no membership change; `bootstrap.specRestart` requires the id among the peers |
+  | `etcd_robust_nocrash`, `etcd_kv_safe_nocrash`, `putget_safe`, `putgetK_safe`, `k8s_robust_nocrash`, `k8s_robust_single_process`, `k8s_authz_robust`, `mvccfull_robust` | no (no machine crashes) | n/a | their statements |
+  | `raft_antithesis_robust_durable` | yes | nodes outside the initial voters (`scopeNonVoters`), no conf changes (`scopeConfChanges = false`) | not this premise: raft's `bootLen ≤ σ.last`, discharged for every node by the harness's boot write (`Sim/BootLen.lean`) |
+  | `kvraft_robust(_example)`, `kvraft_udp_robust(_example)`, `kvsimple_robust` | yes | newcomers may join | vacuous: `bootLen = 0` (`StartDefs.lean:62`, `TopStart.lean:198`, `kvreconf/DefsCluster.lean:300`) |
+  | `raft_tracecheck_robust` | — | no | proved scope `ExtraNodes = 0 ∧ ConfChanges = 0` (`RaftTla/Spec/.../tracecheck/RunConcurrent.lean:58`) |
+  | `raft_kvwitness_porcupine_robust` | — | not this premise | its own raft tree |
+  | `examples/etcd/crashreconf` (member add/promote/remove) | — | yes in Go | no Lean theorem |
+
+- **Future work (not now): an added member's restart.** It has no restart contract. An honest one needs: (1) raft: a
+  `RestartNode` case for `id ∉ γ.bootVoters` whose storage does not cover the bootstrap log (`raft_restart`'s
+  `reBoot.length ≤ c ∨ reBoot.length ≤ S.last` needs a third case, `ownLogGhost` must not require the boot prefix of such a
+  node; d4's `id ∈ bootVoters →` strengthening is the first step), and the joiner's first start (`RestartNode` on an empty
+  storage, `rcommit = 0 < bootLen`, which `RestartNode.spec` excludes when `bootLen > 0`); (2) the WAL probe's sufficient
+  condition `0 < σ.commit` (`walFilesFactsC_not_blank`) replaced by `σ.hs.Term' ≠ 0`; (3) the members bucket below the
+  bootstrap log (AR-11 / CS-26); (4) a spec for `bootstrapExistingClusterNoWAL` (`bootstrapRaft.spec` takes
+  `cfg.NewCluster' = true`); (5) membership change at all (`srv_confAt_simple`, `srvRuleKeeps`).
+- **Decision:** approved, coordinator-E #84 7592429692 (variant (b), of 7592419222's design for 7592074441 item 3).
 ### 2026-12-10 #92 liveinst: D12′ per open; the retired payload; `DataPh.live` (thm-A review finding 10; coordinator-E #92 7589517631)
 - **Spec/def:** `robust/DataRep.lean`: `DataO` (new: an open's payload names `γdb`, `γdt`, and its retirement one-shot
   `γrt`), `DataG` (+`γrt`; `DataG.o`, the generation's first open's names), `dataKBTie`/`dataKB` (over `DataO`; `dataKB`
