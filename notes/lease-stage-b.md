@@ -3445,3 +3445,29 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `lessor__Promote.lean:895`, as pg21-24). S8 adds `lease.xAnchorAt` to `confPtrOk`'s conjunct and
   `leaseFreshRead.spec`'s post (pg37's ruling 3).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry` in the tree.
+
+## pg41 (2026-12-11, promise ghost session 41: S7c stopped before any Lean edit, two texts for E)
+
+- **Read:** pg40, `notes/lease-promise-ghost-s78.md` §1.1 (b)/(c)/(e), §1.2, §5 (S7c), the S7 ledger entries, E's
+  approval #84 7597332174; the Promote proof (`lessor__Promote.lean`: the first refresh's `Clock.readAU_true`, the
+  loop invariant's started arm, `promote_finishQ`/`promote_finish0` dropping `epochStart`/`epochRec`), `lessorOk`,
+  `leasePromote`, `claimSpend`/`kvInv_claimSpend`, `promoInvK`, `register_mint`, `kv_claimPfx_on`, `srvLogCore`.
+- **Ledger first** (as asked): "2026-12-11 pg41 (S7c): `Promote.spec`'s reading check …" and "… `leasePromote.spec`'s
+  record cannot be minted …", each quoting the approved text it implements; both stop with a proposal, decision pending.
+- **Stop 1 (`lessorOk`'s triple):** an unconditional `lease.reachedBy X` cannot be given by `leasePromote` outside a
+  revocable deployment (no clock instances in its section or `lessorOk_of_lessorInv`'s, no mirror in `kvInv` there).
+  Proposed (A): `Promote.spec`'s and `lessorOk`'s pre `(lease.reachedBy X ∨ ⌜X ≤ 0⌝)`, posts as approved.
+- **Stop 2 (the record):** `promoInvK`'s record (T1″ (A)) asks one `P` that is a requested-log and a committed-log
+  prefix; the requested log has no filler or empty entries (`srvLogCore`), the committed one has every leader's empty
+  entry, so at the spend no such `P` exists in general. Proposed (A): `∃ P Pr, monoListLbOwn γk.rlog Pr ∗ srvRLogLb
+  γs P ∗ ⌜srvEqv γs P Pr ∧ kvClaim γk P = c⌝` in `promoInvK`, `register_mint`'s post, and `leaseFreshRead.spec`'s
+  post (`∃ P Pr, monoListLbOwn γr.kv.rlog Pr ∗ ⌜srvEqv γr.raft P Pr ∧ kvClaim γr.kv P = c⌝ ∗ appliedPrefixLb γr P`);
+  and `claimSpend`'s post carrying the record (`∃ k τp, ⌜uint.nat k = c⌝ ∗ promoRecK γk k τp γl ∗ realTimeLbK γk τp ∗
+  leasetiming.clockTieX γk`), since `leasePromote` cannot name `kvInv`. Exact texts in the ledger entry.
+- **Left (S7c, on E's decisions):** `lease.reachedBy` (`InvLessor.lean`); `Promote.spec`/`lessorOk` per stop 1; the
+  Promote proof (the first refresh's `Q τ' _ := ⌜nX ≤ τ'⌝`, `X ≤ sa.2` in the started arm, `promote_finishQ` and
+  `promote_finish0` at `(X, 0, sint.Z d)` returning `epochRec`); stop 2's texts and the record's mint
+  (`kvInv_claimSpendRec`: `kvMainN` and `promoN` open together, the promote token refuting a record of `c`, the eo
+  update, the record at `τp := max` of the registrations); `reachedBy_of_lbK`; `leasePromote`'s post; the cone with the
+  temporary `sorry` at `lessor__Promote.lean:895`.
+- No Lean edited; no `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.

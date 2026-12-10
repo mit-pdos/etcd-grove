@@ -35415,3 +35415,87 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `kickLeasePrimary.spec` (binder `γk`), `applyAll.spec(Batch)` (`srvLeaseConfInv ρ.kv s`: the ruling's "`C.ρ.kv`" is
   pg37's name for it, which was `run`'s local `applyAll` lemma over `C : ApplyCtx`; that lemma takes `C.ρ.kv`),
   `apply.specAt`/`applyEntries.specBatchAt`/`applyEntryNormal.spec` (`srvGoResLp s ρ.kv E`), `leasePromote.spec`.
+
+## 2026-12-11 pg41 (S7c): `Promote.spec`'s reading check; `lessorOk`'s triple needs `reachedBy` where no caller has a clock (stopped)
+
+- **Spec:** `lease.lessor.Promote.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Promote.lean:74`) and `lessorOk`'s
+  `Promote` triple (`InvApplier.lean:802`, defs; through `lessorOk`, in `leasePromote.spec`'s and the server's field
+  predicates). Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Implements** the approved S7 text (coordinator-E, #84 7597332174: "`Promote.spec`'s `reachedBy X` pre and
+  `epochRec … ∗ X ≤ τs` post are fine"; design `notes/lease-promise-ghost-s78.md` §1.1 (e) and §1.2): binder
+  `(X : Rat)`; pre `… ∗ ([∗list] id ∈ L, □ lessorWp γl id n) ∗ lease.reachedBy X`; post `… ∗ leaseLiveList γl q L ∗
+  ∃ (τs : Rat) (ms D : Int), lease.epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝`; `lessorOk`'s triple "takes the same `reachedBy X` /
+  `epochRec` (pre and post)" (§1.2); `lease.reachedBy X := ∃ S _ hX, ∃ n : Nat, realTimeLb n ∗ ⌜X ≤ n⌝` (instance-free,
+  as `xAnchor`). Proof plan (checked against the proof, not edited): the first refresh's `Clock.readAU` with
+  `Q τ' _ := ⌜nX ≤ τ'⌝` (`realTimeLb_valid` at the reading's `ownRealTime τ'`, the semantics pinned by `HasExt`, r44),
+  so the first loop's start `sa` has `X ≤ sa.2`, kept in the loop invariant's started arm; `promote_finishQ` keeps
+  `lessorTimeMuP_finish`'s `epochStart` (`epochStart_rec`); `promote_finish0` at `(X, 0, sint.Z d)` keeps
+  `lessorTimeMuQ_finish0`'s `epochRec`.
+- **Defect (pg41, before any Lean edit):** `lessorOk`'s triple with an unconditional `lease.reachedBy X` cannot be met
+  by its caller `leasePromote` outside a revocable deployment. `reachedBy` quantifies the clock instances, so a proof
+  makes one only from a reading at instances it has, or from a mirror (`clockTieX`) that has them; `leasePromote`'s and
+  `lessorOk_of_lessorInv`'s sections take no clock instances (`EtcdServer__leasePromote.lean:28-32`,
+  `LessorOk.lean:62-67`), and the KV invariant carries the mirror only under `⌜γk.lm = .revocable⌝`
+  (`leaseTimeInvK`), while `leasePromote.spec` covers every mode (`srvLPEv` is `True` and the spender row guarded
+  outside it). No `X` is available there, not even `0`.
+- **Evidence:** pg41's read of `InvLessor.lean:1009` (`xAnchor`'s instance existential), `LessorOk.lean:80-115`,
+  `EtcdServer__leasePromote.lean`, `LeaseTimeInv.lean:588` (`leaseTimeInvK`), `LeaseTimeGhost.lean:528` (`srvLPEv`).
+- **Proposed change (for E):** (A, recommended) the reading check or a non-positive bound, in both texts:
+  `Promote.spec`'s pre `… ∗ (lease.reachedBy X ∨ ⌜X ≤ 0⌝)`, `lessorOk`'s triple's pre `… ∗ (lease.reachedBy X ∨
+  ⌜X ≤ 0⌝)`; both posts as approved (`∃ τs ms D, lease.epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝`). Proof: in the right arm
+  `X ≤ 0 ≤ τs` (a reading's real time is a `Nat`; the empty map records `X` itself). `leasePromote` passes `X := τp`
+  (the spend's record, entry below) with the left arm in a revocable deployment, `X := 0` with the right arm otherwise.
+  (B) guard only `lessorOk`'s triple by `⌜γk.lm = .revocable⌝`: does not work, since `lessorOk_of_lessorInv` must still
+  give `Promote.spec`'s pre with no instance.
+- **Status:** stopped (pg41) before any Lean edit (the temporary `sorry` at `lessor__Promote.lean:895` not used).
+- **Decision:** pending (coordinator-E).
+
+## 2026-12-11 pg41 (S7c): `leasePromote.spec`'s record cannot be minted: `promoInvK`'s record asks one list that is a requested and a committed prefix (stopped)
+
+- **Spec:** `EtcdServer.leasePromote.spec`'s post (`Spec/go_etcd_io/etcd/server/v3/etcdserver/
+  EtcdServer__leasePromote.lean:46`), through `kvInv_claimSpendRec` (`KVAuthModel.lean`, new) and `claimSpend`
+  (`LeaseTimeInv.lean:350`, defs, in `srvLPEv`); the record of `promoInvK` (`LeaseTimeInv.lean:77`, reached by the 24
+  axioms of `kvInv`) as T1″ (A) made it (coordinator-E #84 7599471811). Not a `TopLevelRobustness` statement, `Link`
+  hypothesis or axiom text.
+- **Implements** the approved S7 text (#84 7597332174; design §1.1 (c) "the spend and the record in one step, while the
+  promote token is held", §1.2): `leasePromote.spec`'s guarded post `(⌜γk.lm = .revocable⌝ -∗ spRow γk mid γa
+  (uint.nat index) ∗ uint.nat index ↪[γk.lt.eo]□ (some γl : Option GName) ∗ ∃ (τp τs : Rat) (ms D : Int), promoRecK γk
+  index τp γl ∗ lease.epochRec γl (uint.nat index) τs ms D ∗ ⌜τp ≤ τs⌝)`.
+- **Defect (pg41, before any Lean edit):** the record's body is `∃ P, monoListLbOwn γk.rlog P ∗ srvRLogLb γs P ∗
+  ⌜kvClaim γk P = c⌝`: one `P` that is a lower bound of the requested log (`γk.rlog = γ.raft.log`, `srvLogCore`'s
+  `Lf`, none of whose entries is a filler or an empty `ConfChangeV2`: `SrvRaftLog.lean:823`) and of the committed log
+  (`srvRLogLb γ P := isCommittedLogLb γ.raft.cl (srvLE γ P) ∗ …`, `SrvRaftLog.lean:397`), which holds raft's own entries,
+  every leader's empty first entry included (`LogEntry.isFiller`: data `[]`, type `0`, `NodeApiVocab.lean:50`). The two
+  logs agree only up to `srvEqv` (`opsOf` drops those entries): `srvReqLogLb_of_rlogLb` (`SrvRaftLog.lean:1528`) maps a
+  committed `A` to a different requested `L₀ = Lf.take k`. At the spend the apply thread has the committed
+  `srvRLogLb γ (A ++ [m])` (`HAm`, `EtcdServer__applyEntryNormal.lean`) and `kv_claimPfx_on`'s requested `Pc`; a committed
+  prefix through the claim in general holds a leader's empty entry (every term's leader appends one), so it is no
+  requested prefix, and no `P` exists. Not seen before: no record was minted until S7c (`register_mint` only reads them, and
+  `leaseFreshRead`'s post inherits the same one-`P` form).
+- **Also needed (a definition text):** `leasePromote` cannot name `kvInv`, so the record reaches it only through
+  `claimSpend`'s post (§1.1 (c) gives no text for it): proposed `spRow γk mid γa c ∗ c ↪[γk.lt.eo]□ (some γl : Option
+  GName) ∗ ∃ (k : w64) (τp : Rat), ⌜uint.nat k = c⌝ ∗ promoRecK γk k τp γl ∗ realTimeLbK γk τp ∗ leasetiming.clockTieX
+  γk` (`claimSpend` is only in `srvLPEv`'s revocable arm, where `kvInv` has the mirror); `leasePromote` makes
+  `lease.reachedBy τp` of the last two (`reachedBy_of_lbK`, §1.1 (b), opening `clockTieInv`), and `k = index` from
+  `srvLPEv`'s `lastIsClaim`.
+- **Evidence:** pg41's read of `LeaseTimeInv.lean:77-91, 350-356`, `SrvRaftLog.lean:389-443, 816-828, 1528-1560`,
+  `KVAuthModel.lean:1329-1361, 1461-1468`, `EtcdServer__applyEntryNormal.lean:2180-2215`, `LeaseTimeGhost.lean:258-270`,
+  `Spec/…/EtcdServer__leaseFreshRead.lean:49-54`.
+- **Proposed change (for E):** (A, recommended) the record keeps both prefixes, tied by `srvEqv`:
+  - `promoInvK`'s record: `∃ P Pr : List EntryModel, monoListLbOwn γk.rlog Pr ∗ srvRLogLb γs P ∗ ⌜srvEqv γs P Pr ∧
+    kvClaim γk P = c⌝`;
+  - `register_mint`'s post: `□ (∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P Pr : List EntryModel, monoListLbOwn γk.rlog Pr ∗ srvRLogLb γs P
+    ∗ ⌜srvEqv γs P Pr ∧ kvClaim γk P = c⌝)`;
+  - `leaseFreshRead.spec`'s post: `… -∗ □ ∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P Pr : List EntryModel, monoListLbOwn γr.kv.rlog Pr ∗
+    ⌜srvEqv γr.raft P Pr ∧ kvClaim γr.kv P = c⌝ ∗ appliedPrefixLb γr P`;
+  - `kv_claimPfx_on`'s post (a lemma) gains `⌜srvEqv γ (A ++ [m]) Pc⌝` (its proof has it); `kvInv_claimSpendRec` takes
+    `srvRLogLb γ (A ++ [m])`, `kvClaim γk (A ++ [m]) = kvClaim γk Pc` by `kvClaim_eqv` (`uint.Z γk.c0 ≤ uint.Z γ.ai0`,
+    `kvInv`'s); `claimSpend` as above. `confirmLeaseClaim` reads the committed `P` as now (`kvClaim_mono_prefix` over
+    the applied prefix); `Pr` is for S9's requested-log comparisons.
+  - (B) drop the requested-log bound: the record `∃ P, srvRLogLb γs P ∗ ⌜kvClaim γk P = c⌝`, `register_mint`'s and
+    `leaseFreshRead.spec`'s posts without `monoListLbOwn`. Smaller, but S9 then gets a requested prefix back only
+    through `srvReqLogLb_of_rlogLb`.
+  Rows: `promoInvK` is reached by the same 24 axioms of `kvInv` (premise side, its record weakened: one list is the
+  case `P = Pr`); fpwalk to confirm at landing. `leaseFreshRead.spec`, `leasePromote.spec`, `claimSpend`: 0 axioms.
+- **Status:** stopped (pg41) before any Lean edit; S7c waits for both pg41 decisions.
+- **Decision:** pending (coordinator-E).
