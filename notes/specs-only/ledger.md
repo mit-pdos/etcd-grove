@@ -34781,7 +34781,13 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   hypothesis or axiom text changes. Axioms whose meaning moves (premises through `isServerReqM` and the member forms):
   `Serve_dist.wp_proof`, `NewPeerHandler_dist.wp_proof`, `etcd_noRefusal`, `etcd_noOtherRefusal`,
   `peerMemberPromoteHandler.ServeHTTP.wp_proofRaft` (`etc/tcb-report.py --check` after the build).
-- **Status:** step 6a (the definitions, no users) built; 6b (the body) next.
+- **Status:** step 6a (the definitions, no users) built; 6b (the body) built (`91ed328124`). 6c (pg9): `srvReqIds`'s
+  sealed body holds `⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id` (S6-b (i)); its six producers are the crash
+  deployments' (`CompFirst`, `SlotRealize` ×2, `CompImgPieces`, `MemberCrashBoot` ×2), all at lease mode `.none`
+  (`memberClOk`), so they give it vacuously (`srvReqIds_intro_nr`, `memberClOk.lm_ne`). **Open (pg9):** no revocable
+  deployment reaches `srvReqIds`: the revocable ones start through `NewServer.specGAtA` (dist's `NewServer_dist`,
+  `server/AdequacyMember.lean`) or `specG` (etcdstart), whose pres take the request-id pieces unsealed, so the right has no
+  carrier to the NewServer that registers it. A ruling is needed before 5c (`notes/lease-stage-b.md`, pg9).
 - **Decision:** coordinator-E, #84 7588335097: S6-a (R3 and d6 (C)'s leftovers deferred), S6-b (i), S6-c (register at
   their own boot), S6-d (the live list an inclusion), S6-e (`leLend`'s grant arm a named hypothesis on this branch until
   S8's `gs`); the design's §3 texts approved, each with its ledger entry first.

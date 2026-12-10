@@ -608,7 +608,7 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
   isplitr
   · iexact Hsrl
   isplitl [Hids Hwtok]
-  · iapply (srvReqIds_intro ρ _ id hpfx)
+  · iapply (srvReqIds_intro_nr ρ _ id hpfx (Hcok.lm_ne Hkc))
     isplitr
     · iexact Hidc
     isplitr

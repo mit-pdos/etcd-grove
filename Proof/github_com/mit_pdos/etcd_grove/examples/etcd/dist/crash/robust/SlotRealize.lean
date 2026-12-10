@@ -527,7 +527,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       isplitr
       · iexact Hsrl
       isplitl [Hids Hwtok]
-      · iapply (srvReqIds_intro ρ _ id hpfx)
+      · iapply (srvReqIds_intro_nr ρ _ id hpfx (Hcok.lm_ne Hkc))
         isplitr
         · iexact Hidc
         isplitr
@@ -632,7 +632,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       isplitr
       · iexact Hsrl
       isplitl [Hids Hwtok]
-      · iapply (srvReqIds_intro ρ E₀ id hpfx)
+      · iapply (srvReqIds_intro_nr ρ E₀ id hpfx (Hcok.lm_ne Hkc'))
         isplitr
         · iexact Hidc
         isplitr

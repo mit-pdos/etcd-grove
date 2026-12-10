@@ -2570,3 +2570,47 @@ Left (in order, `notes/lease-promise-ghost-s6.md` §5):
 - 5a, 5b, 5c+6d, 5d, 5e: not started.
 - Temporary, uncommitted: the `sorry` at `lessor__Promote.lean:887` (`tmp/pg8/sorry.sh on|off`; `tmp/pg8/commit.sh`
   reverts it before committing).
+
+## pg9 (2026-12-10, promise ghost session 9, branch `lease-promise-ghost/2026-12-10`: 6b's rows classified; 6c's sealed half built; the right's carrier open)
+
+- **6b's rows** (`tmp/pg-kvinv-rows.md`; the TCB check at `91ed328124`, `tmp/pg8/tcb-h91.log`, no `--update`):
+  - `etcd_noRefusal` and `etcd_noOtherRefusal` are entailments that consume `isServerReqM` and conclude only a pure
+    fact, so they only read the new body.
+  - `Serve_dist`, `NewPeerHandler_dist` and the promote handler's `wp_proofRaft` are triples that keep the invariant,
+    so they claim more. That holds of Go: their paths add no `LeasePrimary` entry (the fork builds one only in
+    `claimLeasePrimary`, from `leasePrimaryLoop`, which `Start` runs), so `claimEntry = []` and `claimsOf` and both
+    authorities are framed. They spend no token (the apply thread does) and register no spender (`NewServer` does).
+    Conf changes are not normal entries.
+  - The other 67 CHANGED rows are the same set as the swap2 line's run (`tmp/s4l-s32-tcb.log`): inherited, moved
+    again by S3/ruling (a)/the pin/S4/6b. `pbTxn*_reg` moved on this branch (likely the pin).
+  - The NEW `sorry` `lessor.Promote` is the temporary one.
+- **6c, built** (commit below):
+  - `srvReqIds`'s sealed body ends `∗ (⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id)` (S6-b (i)).
+  - `srvReqIds_intro` takes the right; `srvReqIds_intro_nr` takes `ρ.rd.kv.lm ≠ .revocable`; `srvReqIds_elim` drops
+    it (5c will register it instead).
+  - The six producers (`CompFirst`, `SlotRealize` ×2, `CompImgPieces`, `MemberCrashBoot` ×2, the restart ones
+    included) give it vacuously. They all run at `memberClOk`'s lease mode `.none`, through `memberNmOk`'s `kvCongr`
+    (`memberClOk.lm_ne`, `MemberBoot.lean`). So the restart producers do have the fact, in a stronger form: no crash
+    deployment is revocable.
+  - There are no etcdstart or in-process producers of `srvReqIds`. Its only consumer is `NewServer.specCase`'s pre,
+    and only the crash deployments call that.
+  - No spec text changed. The `sp` allocations stay empty.
+- **Open, needs a ruling before 5c: the right has no carrier to a revocable deployment.**
+  - The revocable deployments start through `NewServer.specGAtA`:
+    - dist's no-crash start: `server/AdequacyMember.lean:144`, `NewServer_dist.wp_proof wp_NewServerGAtA`;
+    - `StartAuth`'s `authLease`, which is the same path;
+    - etcdstart, through `specG` (`newServerMode.lean`).
+  - Those pres take the request-id pieces unsealed (`Hidc` … `Hwtok`), not `srvReqIds`. So S6-b (i) delivers the right
+    to no revocable member, and the fresh arm that registers it (5c, in the proof of `specGAtA`,
+    `NewServer.lean:3335`) cannot get it.
+  - No conjunct of `specGAtA`'s pre is a sealed predicate over both `ρ.rd.kv` and `id` whose body could carry it.
+  - Options:
+    - (ii) a new conjunct `"Hsp" ∷ (⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id)` in `specGAtA`, `specGAt` and
+      `specG` (Spec texts, d4's file), with `NewServer_dist.spec` and the start producers passing it;
+    - fold the pieces of `specGAtA` into `srvReqIds` (the nsspec direction: d4's phase 2);
+    - key the spender's right by something the pre already owns exclusively per member (e.g. `idShare ρ.ids`'s
+      prefix: distinct low 16 bits per member), a redesign of §1.3.
+  - With the carrier ruled, the allocation becomes `{mid ↦ none | mid}` over the deployment's slots, and the dist start
+    passes the rights.
+- Left after the ruling: the carrier and the allocations (the rest of 6c); then 5a, 5b, 5c+6d, 5d, 5e.
+- Temporary, uncommitted: the `sorry` at `lessor__Promote.lean:887` (`tmp/pg8/sorry.sh`). It is left OFF in the tree.

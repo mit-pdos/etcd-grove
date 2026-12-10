@@ -89,6 +89,15 @@ theorem memberClOk.lt {C : MemberCl} (h : memberClOk C) : etcdstart.kvLtOk C.γk
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, h⟩ := h
   exact h
 
+/-- **A crash deployment's member is not revocable** (#90, the promise ghost's S6): request names the cluster's KV names
+cover (`memberNmOk`) are at `memberClOk`'s lease mode `.none`, so `srvReqIds`'s registration right is vacuous
+(`srvReqIds_intro_nr`). -/
+theorem memberClOk.lm_ne {C : MemberCl} (h : memberClOk C) {ρ : ReqNames} (hk : memberNmOk C.γk ρ) :
+    ρ.rd.kv.lm ≠ .revocable := by
+  intro he
+  rw [hk.1.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.1] at he
+  cases he
+
 /-- **P3: a generation's boot** (design §4.3, row "boot of any gen"; kvnet's `kvGen_boot` without the keep, which
 the run fills: `memberKeepInv`). From the boot log's marshalling (`bootMarshal`, per heap: the program's package
 initialization gives it) and the generation's `memberGen`, an update to `NewServer`'s ghost rows:

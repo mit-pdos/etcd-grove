@@ -646,7 +646,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               isplitr
               · iexact Hsrl
               isplitl [Hids Hwtok]
-              · iapply (srvReqIds_intro ρ E₀ (memberIdD d i) hpfx)
+              · iapply (srvReqIds_intro_nr ρ E₀ (memberIdD d i) hpfx (Hcok.lm_ne Hkc))
                 isplitr
                 · iexact Hidc
                 isplitr
@@ -1075,7 +1075,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               isplitr
               · iexact Hsrl
               isplitl [Hids Hwtok]
-              · iapply (srvReqIds_intro ρ E₀ (memberIdD d i) hpfx)
+              · iapply (srvReqIds_intro_nr ρ E₀ (memberIdD d i) hpfx (Hcok.lm_ne Hkc))
                 isplitr
                 · iexact Hidc
                 isplitr

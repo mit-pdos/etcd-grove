@@ -154,7 +154,7 @@ theorem memBootImg_law_holds (hnn : mvcc.api.names_nonempty.law) (C : MemberCl) 
     isplitr
     · iexact Hsrl
     isplitl [Hids Hwtok]
-    · iapply (srvReqIds_intro ρ E₀ id hpfx)
+    · iapply (srvReqIds_intro_nr ρ E₀ id hpfx (Hcok.lm_ne Hkc'))
       isplitr
       · iexact Hidc
       isplitr
