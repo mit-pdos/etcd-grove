@@ -19,6 +19,11 @@ public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.Uint64
 public import Spec.go_uber_org.zap.Int
 public import Spec.go_uber_org.zap.Bool
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__Save
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__Sync
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__SaveSnapshot
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__Close
+public import Proof.go_etcd_io.etcd.server.v3.storage.StorageRep
 
 @[expose] public section
 
@@ -113,6 +118,118 @@ private theorem catchUpHS_ge (hs : HardStateM) (c t r : w64)
   unfold catchUpHS
   generalize (if uint.nat t < uint.nat r then r else t) = T at h ⊢
   rw [if_neg (by word)]
+
+private theorem catchUpHS_commit (hs : HardStateM) (c t r : w64) : (catchUpHS hs c t r).Commit' = c := by
+  unfold catchUpHS
+  generalize (if uint.nat t < uint.nat r then r else t) = T
+  by_cases h : uint.nat hs.Term' < uint.nat T
+  · rw [if_pos h]
+  · rw [if_neg h]
+
+/-- **The conf state `buildConfStateFromV3store` returns, stored in a fresh variable, frozen** (only `Voters` and
+`Learners` set): read-only at its content, no unknown fields. -/
+private theorem csRoC_of_built (p : Loc) (v : raftpb.ConfState) (V L : List w64) (E : CoPset)
+    (hv : v = { (zero_val raftpb.ConfState) with Voters' := v.Voters', Learners' := v.Learners' }) :
+    (p ↦ v ∗ v.Voters' ↦* V ∗ v.Learners' ↦* L : IProp GF) ⊢
+      |={E}=> csRoC p ⟨V, L, [], [], none, []⟩ := by
+  iintro ⟨Hp, HV, HL⟩
+  ihave %Hnn := typedPointsto_not_null $$ Hp
+  imod ownSlice_persist _ _ _ $$ HV with #HV
+  imod ownSlice_persist _ _ _ $$ HL with #HL
+  have hz : v.VotersOutgoing' = slice.nil ∧ v.LearnersNext' = slice.nil ∧ v.AutoLeave' = null ∧
+      v.unknownFields' = slice.nil := by
+    rw [hv]; exact ⟨rfl, rfl, rfl, rfl⟩
+  icases typedPointsto_split _ _ _ $$ Hp with Hp
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hp with ⟨state, Vo, Le, VO, LN, AL, unknownFields, sizeCache, -⟩
+  rw [hz.1, hz.2.1, hz.2.2.1, hz.2.2.2]
+  ihave Hnil : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  imod pbMsg_alloc raftpb.ConfState p v.state' v.sizeCache' slice.nil [] E (ufWire_nil _) $$
+    [state sizeCache unknownFields Hnil] with #Hpb
+  · iframe
+  imod (typedPointsto_dfractional (GF := GF) _ v.Voters').dfractional_persist _ $$ Vo with #Vo
+  imod (typedPointsto_dfractional (GF := GF) _ v.Learners').dfractional_persist _ $$ Le with #Le
+  imod (typedPointsto_dfractional (GF := GF) _ slice.nil).dfractional_persist _ $$ VO with #VO
+  imod (typedPointsto_dfractional (GF := GF) _ slice.nil).dfractional_persist _ $$ LN with #LN
+  imod (typedPointsto_dfractional (GF := GF) _ null).dfractional_persist _ $$ AL with #AL
+  ihave #Hn2 : (slice.nil ↦*□ ([] : List w64) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  imodintro
+  iunfold csRoC
+  iexists v.Voters', v.Learners', slice.nil, slice.nil, null
+  isplitr
+  · ipureintro; exact Hnn
+  iframe Vo HV Le HL VO Hn2 LN AL Hpb
+  iunfold optCell
+  ipureintro; rfl
+
+/-- A frozen conf state is one at `DFrac.discard`, `AutoLeave` not forced. -/
+private theorem csRoC_csPtsCC (p : Loc) (c : CSC) : csRoC (GF := GF) p c ⊢ csPtsCC p DFrac.discard c false := by
+  iintro H
+  iunfold csRoC at H
+  icases H with ⟨%sv, %sl, %so, %sn, %pa, %Hn, #HV, #Hv, #HL, #Hl, #HO, #Ho, #HN, #Hn', #HA, #Hc, #Hpb⟩
+  iunfold csPtsCC
+  iexists sv, sl, so, sn, pa
+  isplitr
+  · ipureintro; exact Hn
+  iframe HV Hv HL Hl HO Ho HN Hn' HA Hc Hpb
+  ipureintro
+  simp
+
+/-- **The reopen's snapshot** (`bootstrap.go:832-837`): `&raftpb.Snapshot{Metadata: &raftpb.SnapshotMetadata{Index:
+new(ci), Term: new(t), ConfState: pc}}`, `pc` a frozen conf state: frozen at its content. -/
+private theorem snapLit_snapOptCC (sp pm pc pi pt : Loc) (vs : raftpb.Snapshot) (vm : raftpb.SnapshotMetadata)
+    (c : CSC) (ci t : w64) (E : CoPset)
+    (hsD : vs.Data' = slice.nil) (hsM : vs.Metadata' = pm) (hsU : vs.unknownFields' = slice.nil)
+    (hmC : vm.ConfState' = pc) (hmI : vm.Index' = pi) (hmT : vm.Term' = pt) (hmU : vm.unknownFields' = slice.nil) :
+    (sp ↦ vs ∗ pm ↦ vm ∗ pi ↦ ci ∗ pt ↦ t ∗ csRoC pc c : IProp GF) ⊢
+      |={E}=> snapOptCC sp DFrac.discard (some ⟨none, some ⟨some c, some ci, some t, []⟩, []⟩) := by
+  iintro ⟨Hs, Hm, Hi, Ht, #Hc⟩
+  ihave %Hsn := typedPointsto_not_null $$ Hs
+  ihave %Hmn := typedPointsto_not_null $$ Hm
+  imod (typedPointsto_dfractional (GF := GF) _ ci).dfractional_persist _ $$ Hi with #Hi
+  imod (typedPointsto_dfractional (GF := GF) _ t).dfractional_persist _ $$ Ht with #Ht
+  icases typedPointsto_split _ _ _ $$ Hs with Hs
+  icases typedPointsto_split _ _ _ $$ Hm with Hm
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hs with ⟨sstate, sData, sMeta, sUF, sSC, -⟩
+  icases Hm with ⟨mstate, mCS, mI, mT, mUF, mSC, -⟩
+  rw [hsD, hsM, hsU, hmC, hmI, hmT, hmU]
+  ihave Hnil1 : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  ihave Hnil2 : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  imod pbMsg_alloc raftpb.Snapshot sp vs.state' vs.sizeCache' slice.nil [] E (ufWire_nil _) $$
+    [sstate sSC sUF Hnil1] with #Hpbs
+  · iframe
+  imod pbMsg_alloc raftpb.SnapshotMetadata pm vm.state' vm.sizeCache' slice.nil [] E (ufWire_nil _) $$
+    [mstate mSC mUF Hnil2] with #Hpbm
+  · iframe
+  imod (typedPointsto_dfractional (GF := GF) _ slice.nil).dfractional_persist _ $$ sData with #sData
+  imod (typedPointsto_dfractional (GF := GF) _ pm).dfractional_persist _ $$ sMeta with #sMeta
+  imod (typedPointsto_dfractional (GF := GF) _ pc).dfractional_persist _ $$ mCS with #mCS
+  imod (typedPointsto_dfractional (GF := GF) _ pi).dfractional_persist _ $$ mI with #mI
+  imod (typedPointsto_dfractional (GF := GF) _ pt).dfractional_persist _ $$ mT with #mT
+  imodintro
+  simp only [snapOptCC]
+  iunfold ownSnapCC
+  iexists slice.nil, pm
+  isplitr
+  · ipureintro; exact Hsn
+  iframe sData sMeta Hpbs
+  isplitr
+  · iunfold bytesCC; ipureintro; rfl
+  simp only [smOptCC]
+  iunfold smPtsCC
+  iexists pc, pi, pt
+  isplitr
+  · ipureintro; exact Hmn
+  iframe mCS mI mT Hpbm
+  isplitr
+  · simp only [csOptCC]; ileft; iapply csRoC_csPtsCC; iexact Hc
+  iunfold optCell
+  iframe Hi Ht
 
 set_option hygiene false in
 /-- A refusal of `catchUpWithBackend` (`bootstrap.go:786-793`): `fmt.Errorf(…, cfg.BackendPath(), ci,
@@ -249,7 +366,20 @@ theorem bootstrappedWAL.catchUpWithBackend.wp_proof
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
     (hInt : zap.Int'.spec (GF := GF) (hG := hG))
-    (hBool : zap.Bool.spec (GF := GF) (hG := hG)) :
+    (hBool : zap.Bool.spec (GF := GF) (hG := hG))
+    (hSave : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj] (Sio : Fs.IoSet) [Fs.FsStepSat (Fs.NoIoErr Sio)] [Fs.FsStepSat (Fs.NoMapLockErr Sio)],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.spec (GF := GF) (Sio := Sio) walSrvP walSrvMr)
+    (hSync : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj] (Sio : Fs.IoSet) [Fs.FsStepSat (Fs.NoIoErr Sio)],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.Sync.spec (GF := GF) (Sio := Sio) walSrvP walSrvMr)
+    (hSS : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj] (Sio : Fs.IoSet) [Fs.FsStepSat (Fs.NoIoErr Sio)] [Fs.FsStepSat (Fs.NoMapLockErr Sio)],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.spec (GF := GF) (Sio := Sio) walSrvP walSrvMr)
+    (hClose : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj] (Sio : Fs.IoSet) [Fs.FsStepSat (Fs.NoIoErr Sio)],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec (GF := GF) (Sio := Sio) walSrvP walSrvMr)
+    (hBCS : buildConfStateFromV3store.spec (GF := GF) (hG := hG)) :
     bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG) := by
   intro cfg w bw hs be E View RT BL ViewR CIf a inj γ sdq so esL ents Kr Qsv Qsn Qcl KB
   wp_start as ⟨Hw, #Hst, #Hbe, HRT, #Hci, #Hdd, Hkr, Hkit⟩
@@ -521,7 +651,92 @@ theorem bootstrappedWAL.catchUpWithBackend.wp_proof
     wp_apply hInfo
     try (· iframe #)
     (try wp_auto)
-    sorry -- WIP (M5 bootfix step 3): the write path, cases A and B (share form, Round 9)
+    subst hmk
+    have hcm : (catchUpHS hs c0 t0 rtm).Commit' = c0 := catchUpHS_commit hs c0 t0 rtm
+    obtain ⟨hv0, hvq⟩ : ∃ v : raftpb.HardState,
+        v = raftpb.HardState.mk zeroValDef tv vv «$v2_ptr» slice.nil 0 := ⟨_, rfl⟩
+    imod (hsROC_of_struct «$r0_ptr» hv0 (catchUpHS hs c0 t0 rtm) ⊤ (by rw [hvq])) $$ [Hhs Htv Hvv «$v2»] with #Hcs
+    · subst hvq; rw [hcm]; iframe
+    ihave #HsIn : walHsIn «$r0_ptr» (catchUpHS hs c0 t0 rtm) $$ []
+    · iapply walHsIn_of_hsOptC; iapply hsROC_hsOptC; iexact Hcs
+    iunfold catchUpShare at Hsh
+    icases Hsh with ⟨Hws, Hpur, #Harea, Hcp⟩
+    wp_if_destruct
+    · -- case (B), not `inLog`: the snapshot record, the hard state, `Sync`, `Close`, the reopen
+      have hnin : ¬ catchUpInLog so ents c0 t0 := fun h => by simpa using hbL.mpr h
+      icases Hcases with ⟨-, HB⟩
+      ihave HB := HB $$ %hnin
+      icases HB with ⟨%hci, %kb, %Wb, %Pk, %bk, ⟨%hbe, %hdec, %hne, %hm1, %hm2⟩, HisB, Hpool, Htok, Hnc, Hown, Hkeys⟩
+      (try wp_auto)
+      rw [hbe]
+      ihave %hlg := zapLoggerOk_ne_null $$ Hzap
+      wp_apply (hBCS cfg.Logger' kb Wb Pk bk hdec hm1 hm2) $$ [HisB Hpool Htok Hnc Hown] as
+        %csv ⟨Hpool, Htok, Hown, %keys, %hkeys, HV, HL⟩
+      · iframe; iframe #; ipureintro; exact hlg
+      (try wp_auto)
+      sorry
+    · -- case (A), `inLog`: `Save(st, nil)`, `Sync()`, `wal.st = st`
+      have hin : catchUpInLog so ents c0 t0 := hbL.mp rfl
+      icases Hcases with ⟨HA, -⟩
+      ihave HA := HA $$ %hin
+      icases HA with ⟨%sz, HAU⟩
+      (try wp_auto)
+      have hS := @hSave a.ext a.semOk a.has a.W inj a.Sio a.sat a.satL a.R a.jr a.r bw.w' a.dir γ 1 «$r0_ptr»
+        (catchUpHS hs c0 t0 rtm) slice.nil [] [] sz (Qsv (catchUpHS hs c0 t0 rtm)) (fun _ => ⟨a.fits, a.covP⟩)
+      wp_apply hS $$ [Hws HAU] as %err Hsv
+      · have hP2 : (walSrvP (GF := GF)).hsIn «$r0_ptr» (catchUpHS hs c0 t0 rtm) =
+            walHsIn «$r0_ptr» (catchUpHS hs c0 t0 rtm) := rfl
+        rw [hP2]
+        iframe Harea Hws HsIn
+        isplitr
+        · ipureintro; exact Or.inr rfl
+        isplitr
+        · iapply ownSlice_nil
+        isplitr
+        · iunfold WalFs.walEntsIn; iempintro
+        isplitr
+        · ipureintro; simp
+        isplitr
+        · ipureintro; simp
+        iintro %-
+        iexact HAU
+      icases Hsv with (⟨%he, Hws, %d, HQ, #Hlen, -⟩ | ⟨⟨%-, %hnc⟩, -⟩ | ⟨⟨%-, %hbig⟩, -⟩)
+      rotate_left
+      · exfalso; exact hnc a.cov
+      · exfalso; simp [saveBatchBytes, maxSaveBatch] at hbig
+      subst he
+      (try wp_auto)
+      have hY := @hSync a.ext a.semOk a.has a.W inj a.Sio a.sat a.R a.jr a.r bw.w' a.dir γ 1 (d.H.length + 1)
+      wp_apply hY $$ [Hws] as %err2 Hsy
+      · iframe Harea Hws Hlen
+        ipureintro; exact Or.inr rfl
+      icases Hsy with (⟨%he2, Hws, #Hsyn⟩ | %hbad)
+      rotate_left
+      · exfalso; exact hbad.2 a.cov
+      subst he2
+      (try wp_auto)
+      ihave Hw : (w ↦ { bw with st' := «$r0_ptr» } : IProp GF) $$ [Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
+      · iapply typedPointsto_combine _ _ _ Hwnn
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      iapply HΦ
+      iframe HRT
+      iright; iright
+      isplitr
+      · ipureintro; rfl
+      iexists c0, t0, rtm
+      iframe Hm Hsnap
+      isplitr
+      · ipureintro; exact ⟨hlt, hct⟩
+      ileft
+      isplitr
+      · ipureintro; exact hin
+      iexists «$r0_ptr», d
+      iframe Hw HQ Hlen Hsyn
+      isplitr
+      · iunfold hsOpt; iright; iapply hsROC_hsRO; iexact Hcs
+      iunfold catchUpShare
+      iframe Hws Hpur Harea Hcp
 
 end proof
 
