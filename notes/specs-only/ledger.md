@@ -30990,3 +30990,30 @@ pass at fork `ffcd2bf`).
   `LeaseTimeToLive` forwards in every auth setting and lease mode). A defs draft no axiom asserts: no trust impact.
   `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
   it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).
+
+## 2026-12-10 — `bootstrappedWAL.catchUpWithBackend.spec`: the write path (M5 bootfix, branch `robust-bootfix-m5/2026-12-10`)
+
+- **Spec:** `bootstrappedWAL.catchUpWithBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedWAL__catchUpWithBackend.lean`).
+  Not yet edited: this entry records the approved change before the edit.
+- **Defect:** the spec covers only the no-write case. Its premise `ci ≤ hs.Commit` (the meta view's index at or below the
+  WAL's commit) excludes the backend-ahead images that catch-up exists for, so no code proof can produce `compArmII`'s
+  `bootFixOf` disjunct (the S0 lazy tie's open row, #84 7587415329) or reach raft's boot law after `Sync`.
+- **Evidence:** etcd fork `94728676f`, `server/etcdserver/bootstrap.go:759-819`:
+  - case (A) (`inLog`): `Save(st, nil)` then `Sync` (`:792-800`);
+  - case (B): `SaveSnapshot{ci, ciTerm, cs}`, `Save(st, nil)`, `Sync`, `Close`, then `openWALFromSnapshot` (`:802-817`).
+  Tests in `bootstrap_catchup_test.go`: `TestCatchUpWALCommitBehindBackend` (A), `TestCatchUpWALBehindBackend` and
+  `TestCatchUpWALConflictsWithBackend` (B). Prefix reads: `storage/WalCatchupPrefix.lean`.
+- **Change (before → after):**
+  - The premise `ci ≤ hs.Commit` is dropped. The backend's pair and raft-term rows and the open WAL handle replace it.
+  - The post gets three branches, each with the WAL contract's per-record client updates:
+    1. `ci ≤ hs.Commit`: today's post, no write. Existing callers (`bootstrapWALFromSnapshot`'s proof,
+       `RestartWalBootLent.lean:680`, `robust/WalRestartBoot.lean:585`) take it and keep their statements.
+    2. Case (A): `Save`, `Sync`.
+    3. Case (B): `SaveSnapshot`, `Save`, `Sync`, `Close`, and the reopen at the new snapshot.
+  - Pre-write errors:
+    - `ciTerm = 0` (`:765-767`) is excluded by the rows: `srvCIPair cl ci ciTerm` at `ci > c0 ≥ 0` names a committed
+      entry, whose term is positive (`srvTermPos`, `srvTermPos_of_cluster_holds`).
+    - `!ok ∨ rtIndex ≠ ci` (`:769-771`) is **not** excluded: `rkCert` certifies the raft-term key only when it is
+      present, and no image row says it is present at index `ci`. That return is liveness-only (`bootstrap` closes
+      the WAL and fails, `:683-686`).
+- **Decision:** approved, coordinator-E #84 7590270399, 7590316133.
