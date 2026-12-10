@@ -1590,7 +1590,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
       · ileft; ipureintro; exact H0
       · iright; iexact Hp
     isplitr
-    · imodintro; iintro %_; iexact HrkS
+    · imodintro; iintro %_; first | iexact HrkS | itrivial
     first
       | (isplitr; (· iintro !>; iexact Hph); isplitl [HRk]; (· iexact HRk); iexact Htake)
       | (isplitl [HRk]; (· iexact HRk); iexact Htake)

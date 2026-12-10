@@ -821,7 +821,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold srvDiskImage
   iexists S, σ, ai, G, D, Membership.simple C.γr.raft.raft.cfg, M
   -- (keepfix (c) step 2, amendment 3) the stopped backend's raft-term key certified (`stop_obs`, `metaTMR`'s rows)
-  isplitr
+  isplitl
   rotate_left
   · first | iexact HrkD | (rw [hρ]; iexact HrkD) | (rw [hρ, hγ]; iexact HrkD) | (rw [hρ, ← hγ]; iexact HrkD)
   iunfold srvDiskImageAt

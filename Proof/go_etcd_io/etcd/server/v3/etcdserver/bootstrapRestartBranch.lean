@@ -884,7 +884,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
       · ileft; ipureintro; exact H0
       · iright; iexact Hp
     isplitr
-    · imodintro; iintro %_; iexact HrkS
+    · imodintro; iintro %_; first | iexact HrkS | itrivial
     -- (S6) the torn input and the revival's take
     first
       | (isplitr; (· iintro !>; iexact Hph); isplitl [HRk]; (· iexact HRk); iexact Htake)
