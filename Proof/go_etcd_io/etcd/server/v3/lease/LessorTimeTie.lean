@@ -122,6 +122,18 @@ theorem after_wall_false (n e : _root_.Perennial.time.Time) (hn : n.hasMono = tr
   refine ⟨by omega, fun h => ?_⟩
   rw [h] at hw'; omega
 
+/-- (#90 r53) **A record without a monotonic reading whose wall is past Go's window is at or past 2125**
+(`xWallT`, what `time.Until`'s wall branch asks): its seconds since year 1 are its `ext` word, at least
+`59453308800 + 2^33` (`xWall`), above `wallLimitSec + 62135596800`; its nanoseconds are `xWall`'s. -/
+theorem xWallT_of_xWall (e : _root_.Perennial.time.Time) (he : e.hasMono = false) (hw : xWall (xv e)) : xWallT e := by
+  have hse : e.secOf = e.ext' := by
+    simp only [_root_.Perennial.time.Time.secOf, he, Bool.false_eq_true, ↓reduceIte]
+  obtain ⟨h1, h2⟩ := hw
+  simp only [xv] at h1 h2
+  unfold xWallT
+  refine ⟨h2, ?_⟩
+  rw [hse]; unfold Clock.wallLimitSec; omega
+
 /-- A record written to the leases `Z`'s map keeps `xWallOn` if it does. -/
 theorem xWallOn_insert {Z : w64 → Prop} {X : GMap w64 (w64 × w64)} {id : w64} {w : w64 × w64}
     (h : xWallOn Z X) (hw : xS3 → Z id → w ≠ xvForever → ¬ xvMono w → xWall w) : xWallOn Z (X.insert id w) := by
@@ -434,7 +446,7 @@ theorem epochEsMuW_mono {R : Prop} (γt : LessorTimeNames) (q : Qp) (ε : Nat) (
     epochEsMuW (GF := GF) γt q ε P R ⊢ epochEsMuW γt q ε P' R := by
   unfold epochEsMuW
   iintro ⟨%Es, Ha, %HEs, %HP, He, #Hst⟩
-  iexists Es; iframe Ha He Hst; ipureintro; exact ⟨HEs, fun S hS => h (HP S hS)⟩
+  iexists Es; iframe Ha He Hst; ipureintro; exact ⟨HEs, fun S hS => h (HP.1 S hS), fun hn => h (HP.2 hn)⟩
 
 /-- (#90 r28) `epochEsMuW` at a weaker condition of the start (`Demote`'s: not primary, no start asked). -/
 theorem epochEsMuW_weakR {P : Prop} (γt : LessorTimeNames) (q : Qp) (ε : Nat) (R R' : Prop) (h : R' → R) :
@@ -588,6 +600,31 @@ theorem lessorTimeMuT_notForever (γl : GName) (M : GMap w64 Loc) (dc : GoChan) 
   · iexists γt; iframe Hp Hx
   ipureintro
   exact fun hS hdc => HPF.1 hS hdc id v Hl (fun h => h)
+
+/-- (#90 r53) **A live lease's record without a monotonic reading has its wall past Go's window** while leases
+expire, under S3 (`epochEsMuW`'s unconditional `xWallOk`), `forever` aside; at any share. What `Expired`'s seal reads
+(`lessor.Expired.seal`). -/
+theorem lessorTimeMuT_wallAny (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv : Qp) (id : w64) (v : w64 × w64) :
+    lessorTimeMuT (GF := GF) γl M dc q ∗ xexpFrag γl id qv v ⊢
+      lessorTimeMuT γl M dc q ∗ xexpFrag γl id qv v ∗
+        ⌜¬ leasesNoExpiry → xS3 → v ≠ xvForever → ¬ xvMono v → xWall v⌝ := by
+  unfold lessorTimeMuT lessorTimeMuX xexpFrag
+  iintro ⟨⟨%γt, %ε, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs, Hpt, Hfz, Hes⟩, ⟨%γt', #Hp', Hx⟩⟩
+  ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+  subst E
+  icombine HX Hx gives %Hl
+  iunfold epochEsMuW at Hes
+  icases Hes with ⟨%Es0, Hes, %HEs0, %HW0, HeeM, #Hst⟩
+  ihave Hes : epochEsMuW (GF := GF) γt q ε (xWallOk X) (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil) $$ [Hes HeeM]
+  · iunfold epochEsMuW; iexists Es0; iframe Hes HeeM Hst; ipureintro; exact ⟨HEs0, HW0⟩
+  isplitl [Hep HX Hxh Hhs HT Hpt Hfz Hes]
+  · iexists γt, ε, X, H, s, T
+    iframe Hp Hep HX Hxh Hhs HT Hs Hpt Hfz Hes
+    ipureintro; exact ⟨HXM, HXH, HPF⟩
+  isplitl [Hx]
+  · iexists γt; iframe Hp Hx
+  ipureintro
+  exact fun hn hS hvF hnm => HW0.2 hn hS id v Hl trivial hvF hnm
 
 /-- (#90 r34) **The TTL cap read at a live lease** (`Renew`'s refresh TTL): under S3, while primary, its `l.ttl` is in
 fix12's cap (`xTtlCap`). -/
@@ -1127,7 +1164,8 @@ theorem lessorTimeMuT_grant (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
     exact (hk rfl).elim
   ihave Hes : epochEsMuW (GF := GF) γt 1 ε (xWallOk (X.insert id w)) (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil) $$ [Hes HeeM]
   · iunfold epochEsMuW; iexists Es0; iframe Hes HeeM Hst; ipureintro
-    exact ⟨HEs0, fun S hS => xWallOn_insert (HW0 S hS) (fun hS3 _ _ hnm => hwall hS3 hnm)⟩
+    exact ⟨HEs0, fun S hS => xWallOn_insert (HW0.1 S hS) (fun hS3 _ _ hnm => hwall hS3 hnm),
+      fun hn => xWallOn_insert (HW0.2 hn) (fun hS3 _ _ hnm => hwall hS3 hnm)⟩
   imod (ghost_map_insert (GF := GF) (γ := γt.xe) id w hX) $$ HX with ⟨HX, Hx⟩
   ihave HT := xTtlTie_insert (GF := GF) M T id l tw hM $$ [$HT $Htw]
   ihave Hhs := xhists_mono_del (GF := GF) γt.xh H id _
@@ -1539,7 +1577,7 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
     · refine ⟨y, hy, hyep hdc, Or.inr ?_⟩
       cases hE0 : Es0.lookup ε with
       | none => rfl
-      | some S => exact absurd (HW0 S hE0 hS id v Hl trivial hvF hnm) (hv hnm)
+      | some S => exact absurd (HW0.1 S hE0 hS id v Hl trivial hvF hnm) (hv hnm)
     · exact ⟨y, hy, hyep, Or.inl ⟨hyt, by have := hlater hvm; omega⟩⟩
   obtain ⟨y, hy, hyep, hcase⟩ := hY
   imod (xhist_append_core γl γt H id γh h1 (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)) E hE hid (some id)
@@ -1576,7 +1614,8 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
     cases hf
   ihave Hes : epochEsMuW (GF := GF) γt 1 ε (xWallOk (X.insert id w)) (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil) $$ [Hes HeeM]
   · iunfold epochEsMuW; iexists Es0; iframe Hes HeeM Hst; ipureintro
-    exact ⟨HEs0, fun S hS => xWallOn_insert (HW0 S hS) (fun hS3 _ _ hnm => hwall hS3 hnm)⟩
+    exact ⟨HEs0, fun S hS => xWallOn_insert (HW0.1 S hS) (fun hS3 _ _ hnm => hwall hS3 hnm),
+      fun hn => xWallOn_insert (HW0.2 hn) (fun hS3 _ _ hnm => hwall hS3 hnm)⟩
   imod (ghost_map_update (GF := GF) (γ := γt.xe) w) $$ HX Hx with ⟨HX, Hx⟩
   ihave Hhs := xhists_mono_del (GF := GF) γt.xh H id _
     (fun k => xTieAt (sint.Z a.s) ε (dc ≠ chan.nil) ((T.lookup k).getD 0) ((X.insert id w).lookup k)) 1
@@ -2161,7 +2200,7 @@ theorem lessorTimeMuP_finish (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε 
       iexists Es.insert ε (τs, ms, D)
       iframe Hes HeeM Hsi
       ipureintro
-      refine ⟨fun k S hk => ?_, fun _ _ => HCW hC⟩
+      refine ⟨fun k S hk => ?_, fun _ _ => HCW hC, fun _ => HCW hC⟩
       by_cases hkε : ε = k
       · omega
       · rw [GMap.lookup_insert_ne _ _ hkε] at hk; exact Nat.lt_succ_of_lt (HEs k S hk)
@@ -2194,7 +2233,7 @@ theorem lessorTimeMuP_finish (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε 
       iexists Es
       iframe Hes HeeM Hsi
       ipureintro
-      refine ⟨fun k S hk => Nat.lt_succ_of_lt (HEs k S hk), fun S hk => ?_⟩
+      refine ⟨fun k S hk => Nat.lt_succ_of_lt (HEs k S hk), fun S hk => ?_, fun hn hS => (hC (hSC hS hn)).elim⟩
       exact absurd (HEs ε S hk) (Nat.lt_irrefl ε)
     · iright; ipureintro; exact hC
 
@@ -2492,7 +2531,8 @@ theorem lessorTimeMuQ_finish0 (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε
     iexists Es.insert ε (τs, ms, D)
     iframe Hes HeeM Hsi
     ipureintro
-    refine ⟨fun k S hk => ?_, fun _ _ _ id v hv => by rw [hX id] at hv; cases hv⟩
+    refine ⟨fun k S hk => ?_, fun _ _ _ id v hv => (by rw [hX id] at hv; cases hv),
+      fun _ _ id v hv => (by rw [hX id] at hv; cases hv)⟩
     by_cases hkε : ε = k
     · omega
     · rw [GMap.lookup_insert_ne _ _ hkε] at hk; exact Nat.lt_succ_of_lt (HEs k S hk)
@@ -3290,7 +3330,11 @@ theorem lessorTimeMuT_alloc (γl : GName) (γt : LessorTimeNames) (M' : GMap w64
   isplitr
   · ipureintro; intro k S hk; simp at hk
   isplitr
-  · ipureintro; intro S hS; simp at hS
+  · ipureintro
+    refine ⟨fun S hS => by simp at hS, fun _ _ id v hv _ hne => ?_⟩
+    rcases HXv id v hv with h | h
+    · simp at h
+    · exact absurd h hne
   isplitl [Hee]
   · iunfold epochEeMu
     iexists (∅ : GMap Nat Unit).insert 0 ()
@@ -3331,7 +3375,7 @@ theorem lessorTimeMuT_wall (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : 
   icases Hst2 with (%Hn | ⟨%S, #HS⟩)
   · exfalso; exact Hn ⟨hS, hnx, hdc⟩
   ihave %HSl := ghost_map_lookup $$ Hes HS
-  have hW : xWall v := HW0 S HSl hS id v Hl trivial (HPF.1 hS hdc id v Hl (fun h => h)) hv
+  have hW : xWall v := HW0.1 S HSl hS id v Hl trivial (HPF.1 hS hdc id v Hl (fun h => h)) hv
   ihave Hes : epochEsMuW (GF := GF) γt 1 ε (xWallOk X) (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil) $$ [Hes HeeM]
   · iunfold epochEsMuW; iexists Es0; iframe Hes HeeM Hst; ipureintro; exact ⟨HEs0, HW0⟩
   isplitl [Hep HX Hxh Hhs HT Hpt Hfz Hes]

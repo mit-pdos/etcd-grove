@@ -182,7 +182,9 @@ theorem lease.Lease.Remaining.wp_proof
         isplitr
         · ipureintro
           intro hS hm hw
-          exact Hdw hm (show ClockStepSat Clock.ReadingCond from hS _) hw.1 hw.2
+          rcases hw with hw | hz
+          · exact Hdw hm (show ClockStepSat Clock.ReadingCond from hS _) hw.1 hw.2
+          · exfalso; simp [hz.1, hz.2] at Hif
         iright; iexists τ'; iframe Hτ Hb
       iapply wp_fupd
       wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot

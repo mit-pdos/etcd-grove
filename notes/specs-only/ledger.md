@@ -34539,3 +34539,38 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   What is left of gap 2: (b) `xWall` for a non-primary lessor's records, (c) `Promote:887`'s piled refresh.
 - **Decision:** within the brief (#90 r51 (a), "thread the nanoseconds from `Now` through `Add`/`addSec`'s posts into
   `Lease.refresh.spec`'s wall post"); strengthened posts only.
+
+## 2026-12-10 r53: `xWallOk` of the records unconditional while leases expire (gap 2 (b) of the §10 `sorry`)
+
+- **Spec:** none. The invariant `lease.epochEsMuW` (`Proof/.../lease/InvLessor.lean`, a conjunct of `lessorTimeMuX`, so
+  of `lessorTimeMuT`): its fact `P` (there `xWallOk X`). SpecPlan: no counterpart (the clock is stage B's).
+- **Defect:** `xWallOk X` (every no-mono record past Go's window, under S3) held only once the current epoch's start was
+  recorded (`Es.lookup ε = some S → P`). `Expired` reads records of any lessor: a non-primary one, or one whose epoch has
+  no recorded start, gave it nothing, so the escape kept `e.hasMono = false ∧ ¬ xWallT e` (r52 (5) (b)).
+- **Evidence:** the writers. Go's non-primary `Grant` writes `forever` (`lessor.go`, `if !le.isPrimary() { l.forever() }`),
+  `Demote` sets every expiry `forever`, `Recover`/`NewLessor` leave every record `forever`, `Revoke` deletes; a primary
+  `Grant`'s and `Renew`'s refreshes keep it for TTLs in fix12's cap (`hstrip`/`hwall`, as for the start-conditional fact);
+  `Promote`'s end has `C → xWallOk X` and proves `xS3 → ¬ leasesNoExpiry → C` (`lessorTimeMuP_finish`'s `hSC`). With
+  `leasesNoExpiry` true it is not kept: a piled refresh's delay may saturate, its monotonic sum overflow and Go's `Add`
+  strip the reading with the wall in the window. `Expired` needs it only at `ex = true`, where `¬ leasesNoExpiry` holds
+  (`lessor.Expired.wp_proof`'s `hex`).
+- **Change (before → after):** `⌜∀ S, Es.lookup ε = some S → P⌝` → `⌜(∀ S, Es.lookup ε = some S → P) ∧ (¬ leasesNoExpiry → P)⌝`
+  (a stronger invariant; no spec's text changes).
+- **Decision:** within the brief (#90 r52 (5) (b), "settle whether `xWallOk` can be unconditional, ledger first"); the
+  `¬ leasesNoExpiry` condition is the one the writers support.
+
+## 2026-12-10 r53: `Expired`'s escape `¬ xS3` alone (the close of gap 2 of the §10 `sorry`)
+
+- **Spec:** `lease.Lease.expired.spec` and `lease.lessor.Expired.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/`);
+  `lease.remainingAt` (`Proof/.../lease/LeaseRealTime.lean`, `Lease.Remaining.spec`'s post). SpecPlan: no counterpart.
+- **Defect:** `Expired`'s seal escaped with `¬ xS3 ∨ (e.hasMono = false ∧ ¬ xWallT e)`, so `revokeExpiredLease`'s §10
+  could not get the seal under S3 for a record without a monotonic reading. With r53's unconditional `xWallOk`, such
+  a record is at or past 2125 (`xWall → xWallT`), except `forever`, whose `¬ xWallT` no post refuted.
+- **Evidence:** Go's `Remaining` returns `math.MaxInt64` when `l.expiry.IsZero()` (`lease.go`), so a zero expiry is
+  never found expired; the proof's `IsZero` branch already returns that constant.
+- **Change (before → after):** `remainingAt`'s `xS3 → e.hasMono = false → xWallT e → 0 < d` → `… → xWallT e ∨ (e.wall' =
+  W64 0 ∧ e.ext' = W64 0) → 0 < d`; `Lease.expired.spec`'s `xS3 → e.hasMono = false → ¬ xWallT e` → `… → ¬ xWallT e ∧
+  ¬ (e.wall' = W64 0 ∧ e.ext' = W64 0)` (stronger posts); `lessor.Expired.spec`'s escape `⌜¬ xS3 ∨ (e.hasMono = false
+  ∧ ¬ xWallT e)⌝` → `⌜¬ xS3⌝` (stronger post). `Promote`'s piled refresh with a negative extension (`lessor__Promote`
+  line 887, r42) is still the one writer that does not keep `xWallOk`.
+- **Decision:** within the brief (#90 r52 (5): "`Expired`'s escape `¬ xS3` only").

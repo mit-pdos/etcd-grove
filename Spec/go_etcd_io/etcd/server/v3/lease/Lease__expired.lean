@@ -43,7 +43,8 @@ as `Remaining.spec`) compared with `0`. If the result is `true`:
   monotonic expiry, that reading is a reading of this boot at a real time `τm` real time has reached
   (`Clock.bootReading (mono, τm)`, `realTimeLb τm`), against which the seal bounds its entry's `E`.
 (#90 r51, ledger 2026-12-10 r51) Under S3 an expiry without a monotonic reading found expired is before 2125 on the
-wall clock (`¬ xWallT e`: `time.Until`'s wall branch).
+wall clock (`¬ xWallT e`: `time.Until`'s wall branch), (#90 r53, ledger 2026-12-10 r53) and is not the zero time
+(`IsZero`: `Remaining` returns `MaxInt64`).
 If the result is `false` (lease timing stage B, 2026-12-08: the bound form, for `Renew`'s re-check and the
 seal): for a bound `r` of the clock the caller holds (`machineClockLb r`), `notExpiredLb e r` (`r` is below the
 expiry's monotonic value `e.ext + startNano`, if it has one; or the premise `leasesNoExpiry`).
@@ -63,7 +64,7 @@ abbrev lease.Lease.expired.spec : Prop :=
         ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗
         ∃ s mono : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗ machineClockLb mono ∗
           ⌜xS3 → e.hasMono = true → sint.Z e.ext' + sint.Z s ≤ sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝ ∗
-          ⌜xS3 → e.hasMono = false → ¬ xWallT e⌝ ∗
+          ⌜xS3 → e.hasMono = false → ¬ xWallT e ∧ ¬ (e.wall' = W64 0 ∧ e.ext' = W64 0)⌝ ∗
           (⌜e.hasMono = false⌝ ∨ ∃ τm : Nat, realTimeLb τm ∗ Clock.bootReading (GF := GF) (mono, τm))) }}
 
 end spec

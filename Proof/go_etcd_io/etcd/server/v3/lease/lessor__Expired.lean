@@ -47,12 +47,12 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
         ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗
         ∃ s mono : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗ machineClockLb mono ∗
           ⌜xS3 → e.hasMono = true → sint.Z e.ext' + sint.Z s ≤ sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝ ∗
-          ⌜xS3 → e.hasMono = false → ¬ xWallT e⌝ ∗
+          ⌜xS3 → e.hasMono = false → ¬ xWallT e ∧ ¬ (e.wall' = W64 0 ∧ e.ext' = W64 0)⌝ ∗
           (⌜e.hasMono = false⌝ ∨ ∃ τm : Nat, realTimeLb τm ∗ Clock.bootReading (GF := GF) (mono, τm))) ⊢
       |={⊤}=> lessorTimeMuT γl M dc q ∗ xexpFrag γl id q (xv e) ∗
         (⌜ex = false⌝ ∨ ∃ τn : Nat, realTimeLb τn ∗
           ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗
-          (⌜¬ xS3 ∨ (e.hasMono = false ∧ ¬ xWallT e)⌝ ∨
+          (⌜¬ xS3⌝ ∨
             ∃ (ε : Nat) (x : XEntry) (h : List XEntry), ⌜c ≤ ε⌝ ∗ sealed γl id ε (segIdx h ε) x ∗
               xhistLb γl id h ∗ ⌜lastInEpoch h ε = some x⌝ ∗ ⌜x.E ≤ (τn : Rat)⌝ ∗
               (∃ s0 : w64, globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗
@@ -72,13 +72,16 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
   · imodintro; iframe Hmu Hx; iright; iexists τn; iframe Hτ
     isplitr
     · ipureintro; exact Hτn
-    ileft; ipureintro; exact Or.inl hS0
+    ileft; ipureintro; exact hS0
   have hS : xS3 := Classical.not_not.mp hS0
+  -- (#90 r53) a record without a monotonic reading found expired: before 2125 and not `forever` (`Lease.expired`), but
+  -- the tie keeps its wall past Go's window while leases expire (`lessorTimeMuT_wallAny`), so at or past 2125: refuted
   by_cases hm0 : e.hasMono = false
-  · imodintro; iframe Hmu Hx; iright; iexists τn; iframe Hτ
-    isplitr
-    · ipureintro; exact Hτn
-    ileft; ipureintro; exact Or.inr ⟨hm0, Hnw hS hm0⟩
+  · icases (lessorTimeMuT_wallAny (GF := GF) γl M dc q q id (xv e)) $$ [$Hmu $Hx] with ⟨Hmu, Hx, %Hwl⟩
+    obtain ⟨hnT, hnz⟩ := Hnw hS hm0
+    have hvF : xv e ≠ xvForever := fun hF => hnz ⟨congrArg Prod.fst hF, congrArg Prod.snd hF⟩
+    have hvm : ¬ xvMono (xv e) := fun hv => by rw [xvMono_xv, hm0] at hv; cases hv
+    exact (hnT (xWallT_of_xWall e hm0 (Hwl hnx hS hvF hvm))).elim
   have hm : e.hasMono = true := by simpa using hm0
   obtain ⟨h1, h2⟩ := Hmn hS hm
   icases Hrd with (%hnm | ⟨%τm, #Hτm, #Hbm⟩)

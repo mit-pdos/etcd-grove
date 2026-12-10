@@ -222,14 +222,15 @@ ns before the reading). (#90 r17) Under S3 a monotonic expiry's reading is in `(
 `ReadingCond` bounds; `Promote`'s second loop needs it for `pileInv_pile`). (#90 r45, H1) For a monotonic expiry,
 the reading is a reading of this boot at a real time `τ` real time has reached (`Clock.bootReading (mono, τ)`,
 `realTimeLb τ`): `Expired`'s seal bounds the sealed entry's `E` with it (`entry_reach_le`). (#90 r51) Under S3 an
-expiry without a monotonic reading at or past 2125 (`xWallT`) has a positive result (`time.Until`'s wall branch). -/
+expiry without a monotonic reading at or past 2125 (`xWallT`) has a positive result (`time.Until`'s wall branch); (#90 r53)
+so has the zero time (`forever`: `Remaining`'s `IsZero` branch, `MaxInt64`). -/
 def remainingAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (e : _root_.Perennial.time.Time)
     (r d : w64) : IProp GF :=
   iprop(⌜leasesNoExpiry⌝ ∨ ∃ s mono : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗
     machineClockLb mono ∗ ⌜sint.Z r ≤ sint.Z mono⌝ ∗
     ⌜xS3 → e.hasMono = true → 0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝ ∗
     ⌜xS3 → e.hasMono = true → sint.Z d = max (sint.Z e.ext' + sint.Z s - sint.Z mono) minI64⌝ ∗
-    ⌜xS3 → e.hasMono = false → xWallT e → 0 < sint.Z d⌝ ∗
+    ⌜xS3 → e.hasMono = false → xWallT e ∨ (e.wall' = W64 0 ∧ e.ext' = W64 0) → 0 < sint.Z d⌝ ∗
     (⌜e.hasMono = false⌝ ∨ ∃ τ : Nat, realTimeLb τ ∗ Clock.bootReading (GF := GF) (mono, τ)))
 
 instance remainingAt_persistent [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]

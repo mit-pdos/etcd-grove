@@ -1289,11 +1289,15 @@ def xTtlCap (dc : GoChan) (M : GMap w64 Loc) (T : GMap w64 Int) : Prop :=
 /-- (#90 r24 item 2 (b)) **`le.mu`'s share `q` of the epochs' starts, at the current epoch `ε`, with `P` if `ε` has a
 recorded start**: `epochEsMu γt q (ε + 1)` whose starts `Es` are named, so that a fact of `le.mu`'s (`P`: in
 `lessorTimeMuX`, `xWallOk` of its records) can be conditional on `ε`'s start. (#90 r28) With `epochStartedIf … R`: the
-start is recorded if `R`. -/
+start is recorded if `R`. (#90 r53) And `P` unconditionally while the deployment premise `leasesNoExpiry` is false:
+in `lessorTimeMuX`, `xWallOk` of the records of a lessor that is not primary, or whose epoch has no recorded start
+(`Promote`'s end gives it from its class, which it proves under S3 with leases expiring; a non-primary lessor writes
+only `forever`), what `Expired`'s reading of a record without a monotonic reading asks. -/
 def epochEsMuW (γt : LessorTimeNames) (q : Qp) (ε : Nat) (P R : Prop) : IProp GF :=
   iprop(∃ Es : GMap Nat (Rat × Int × Int), ghostMapAuth γt.es q.half Es ∗
     ⌜∀ (k : Nat) (S : Rat × Int × Int), Es.lookup k = some S → k < ε + 1⌝ ∗
-    ⌜∀ S : Rat × Int × Int, Es.lookup ε = some S → P⌝ ∗ epochEeMu γt q (ε + 1) ∗ epochStartedIf γt ε R)
+    ⌜(∀ S : Rat × Int × Int, Es.lookup ε = some S → P) ∧ (¬ leasesNoExpiry → P)⌝ ∗ epochEeMu γt q (ε + 1) ∗
+    epochStartedIf γt ε R)
 
 /-- **`le.mu`'s share `q` of the lessor's time ghost, with the ties, the leases `Z` exempt from the primacy
 conjunct** (#90 r20; `notes/lease-stage-b.md` §1.2): as `lessorTimeMu`, and every history's property is the expiry

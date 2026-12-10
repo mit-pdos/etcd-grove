@@ -94,9 +94,8 @@ theorem lease.Lease.expired.wp_proof
         exact ⟨by omega, h2⟩
       isplitr
       · ipureintro
-        intro hS hm hw
-        have := Hw hS hm hw
-        omega
+        intro hS hm
+        exact ⟨fun hw => by have := Hw hS hm (Or.inl hw); omega, fun hz => by have := Hw hS hm (Or.inr hz); omega⟩
       iexact Hrd
 
 end proof
