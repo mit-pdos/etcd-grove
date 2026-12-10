@@ -434,6 +434,9 @@ abbrev NewServer.specRAt : Prop :=
       "#Hcfgro" ∷ bootCfgRO cfg U ∗
       -- the stopped member's image, in the configuration's data directory
       "Himg" ∷ srvDiskImageAt γ ρo id cfg.DataDir' S σ i A D mb M ∗
+      -- (keepfix (c) step 2, option 2, E #84 7585860448) the stopped backend's raft-term key certified (`bootstrap`'s
+      -- restart contract's T5 premise; `srvDiskImageAt` unchanged)
+      "#HrkD" ∷ rkCert γ.cl (metaRaftTermOf D) ∗
       "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
       "#Hidc" ∷ idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
       "#Hpfxi" ∷ idPfxInv ρ.ids.gen ρ.ids.pfx ∗

@@ -243,7 +243,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt Fw FwT Ph Tk := by
   intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir Fx md0 ik Qu0 Qc0 Qs Kp c2 s2 bmJ QuJ QcJ QrJ hdd hcfg hN hdbo hnt
     hfr hExH
-  wp_start as ⟨#Hzlg, #Hfg, #Hvoff, #Htp, %hprem, Hfile, HnewF, #HicL0, #HicLJ, #Hstop, HKp, #HrecL, #Hpr0, Hfiles,
+  wp_start as ⟨#Hzlg, #Hfg, #Hvoff, #Htp, %hprem, Hfile, HnewF, #HicL0, #HicLJ, #Hstop, HKp, #HrecL, #Hpr0, #Hrk0, Hfiles,
     #HFws, #HFwc, Harea, HRS, #HRSp, #Hph, HRk, Htw, HLB, HIr⟩
   obtain ⟨hadir, hadne, hia, hca, hpf, hsok, hm0, hms, hDs⟩ := hprem
   -- (d6 §13.10) the caller's row for the backend `bootstrapBackend` ends with: the first open's when it is kept
@@ -308,7 +308,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   ihave #HmS := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk $$ Hinv
   have hr0 : metaRaftTermOf D = π0.rk0 := rfl
   ihave Hcreate := snap_create (Rw := TRow.triv) cl γ0 π0 (bootP (storage.openLimit cfg)) D
-    (mvcc.api.mvccW gx) hm0 hr0 hciK (Lk := Lk) (Ir := Ir0) $$ HmS Hpr0 Hinv Hpd0 HmtBa HlateW HIr0
+    (mvcc.api.mvccW gx) hm0 hr0 hciK (Lk := Lk) (Ir := Ir0) $$ HmS Hpr0 Hrk0 Hinv Hpd0 HmtBa HlateW HIr0
   ihave #HisCI0 : isCI cil γ0.ci (srvCIP cl γ0.reg γ0.dn) $$ []
   · rw [hγci, hγreg, hγdn]; iexact HisCI
   ihave Hrt0 : ciRaftTerm (GF := GF) γ0.ci (W64 0) $$ [Hrt]
@@ -565,8 +565,12 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       have hlt' : uint.Z m0.1 < uint.Z σ.base.index' := hlt
       ihave Hheld := HRS $$ %hlt'
       ihave #HprN := HRSp $$ %hlt'
+      -- cindex2 TODO (GAP-B, snapshot receive; E #84 7586102143): the `.snap.db`'s raft-term key certified (T3′'s
+      -- opened case). Its persistent description (`srvImageOn`, reached by axioms) carries no certificate yet.
+      ihave #HrkN : rkCert (GF := GF) cl πN.rk0 $$ []
+      · sorry
       ihave HcreateN := snap_create (Rw := TRow.triv) cl γA πN (bootP (storage.openLimit cfg)) Ds
-        (mvcc.api.mvccW gx2) (hDs hlt') rfl hciK (Lk := Lk) (Ir := IrN) $$ HmSA HprN HinvA HpdN HmtNa HlateW2 HIrN
+        (mvcc.api.mvccW gx2) (hDs hlt') rfl hciK (Lk := Lk) (Ir := IrN) $$ HmSA HprN HrkN HinvA HpdN HmtNa HlateW2 HIrN
       ihave #Hcr := backend.commitReq_true (GF := GF) γB (bootP (storage.openLimit cfg))
         (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b
       ihave HoP : iprop(∀ is : Fs.Ino, storage.openPre (GF := GF) cfg (storage.hooksIface bh)
@@ -664,8 +668,12 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     · iframe Hos HoM
     ihave Hop1 := (backend.bOpen_one_pool γB).2 $$ [Hoh Hop Hos]
     · iframe Hoh Hop Hos
+    -- cindex2 TODO (GAP-B, snapshot receive; E #84 7586102143): the revived `.snap.db`'s raft-term key certified
+    -- (T3′'s opened case); the take's `srvImageM` carries no certificate yet.
+    ihave #HrkJ : rkCert (GF := GF) cl πJ.rk0 $$ []
+    · sorry
     ihave HcreateJ := snap_create (Rw := TRow.triv) cl γA πJ (bootP (storage.openLimit cfg)) Dj
-      (mvcc.api.mvccW gx3) hmJ rfl hciK (Lk := Lk) $$ HmSA HprJ' HinvA HpdJ HmtJa HlateW3 []
+      (mvcc.api.mvccW gx3) hmJ rfl hciK (Lk := Lk) $$ HmSA HprJ' HrkJ HinvA HpdJ HmtJa HlateW3 []
     · iintro %_; itrivial
     ihave #Hcr := backend.commitReq_true (GF := GF) γB (bootP (storage.openLimit cfg))
       (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b
@@ -1582,8 +1590,11 @@ theorem bootstrapBackend.wp_proof
     have hr0 : metaRaftTermOf D0 = π0.rk0 := bkPreImage_rk hpre
     ihave #Hpr0 : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair (GF := GF) cl π0.m0.1 π0.m0.2) $$ []
     · ileft; ipureintro; rfl
+    -- (keepfix (c) step 2, T3′) a first start's opened raft-term key is none: its certificate is `True`
+    ihave #Hrk0 : rkCert (GF := GF) cl π0.rk0 $$ []
+    · rw [← hr0, bkPreImage_rk hpre]; unfold rkCert; itrivial
     ihave Hcreate := snap_create (Rw := TRow.triv) cl γ0 π0 (bootP (storage.openLimit cfg)) D0
-      (mvcc.api.mvccW gx) hm0 hr0 hciK (Lk := Lk) (Ir := Ir) $$ HmS Hpr0 Hinv Hpd0 Hmt0a HlateW HIr
+      (mvcc.api.mvccW gx) hm0 hr0 hciK (Lk := Lk) (Ir := Ir) $$ HmS Hpr0 Hrk0 Hinv Hpd0 Hmt0a HlateW HIr
     ihave #HisCI0 : isCI cil γ0.ci (srvCIP cl γ0.reg γ0.dn) $$ []
     · rw [hγci, hγreg, hγdn]; iexact HisCI
     ihave Hrt0 : ciRaftTerm (GF := GF) γ0.ci (W64 0) $$ [Hrt]
@@ -1919,7 +1930,7 @@ theorem bootstrapBackend.wp_proof
     iexfalso; iexact Hf
   · -- the restart (`haveWAL = true`): `bootstrapBackend.wp_proofRestartAt`'s instance at the files not torn (S6)
     dsimp only
-    iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, ⟨%hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp⟩, HLB, HIr⟩ HΦ
+    iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, ⟨%hprem, Hfile, #Hpr0, #Hrk0, Hfiles, Harea, HRS, #HRSp⟩, HLB, HIr⟩ HΦ
     wp_apply (bootstrapBackend.wp_proofRestartAt true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False))
         hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hExH hRS
         hSize hSIU hHB hI64 hStr hVal hErr hZE hClose

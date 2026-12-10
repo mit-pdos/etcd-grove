@@ -339,7 +339,8 @@ theorem metaTM_agree (γ : BNames) {P : BParams} (hP : ciKeys P) (b : Loc) (st :
 /-- (keepfix (c)) **The server's meta-keys resource**: `metaTM`'s (the client's half of the hook's own keys, at
 contents `S` whose index and term keys are `m`) and the raft-term key of `S`: the one the backend was opened with
 (`π.rk0`) while the stored index is the opened one, or tagged with the stored index `m.1` and a non-zero raft term.
-(Step 2, 2026-12-10, T3: the tagged case carries the certificate `□ srvRtCert cl m.1 rt`.) (d6 §13.10, review (c2)'s D2,
+(Step 2, 2026-12-10, T3: the tagged case carries the certificate `□ srvRtCert cl m.1 rt`; T3′, amendment 2, E #84
+7585860448: the opened case the opened key's, `rkCert cl π.rk0`, which each open supplies.) (d6 §13.10, review (c2)'s D2,
 2026-12-05) And the caller's row `Ir`, which no save reads: the hooks frame it. (d6 step 4a) And the caller's
 index-indexed resource `Q m.1` (default `True`), which the hooks move up along the stored index
 (`metaTMR_after_save`'s `hQ`). -/
@@ -348,13 +349,13 @@ def metaTMR (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParams) (Ir : IP
   iprop((∃ S : Data, hkOwn γ (hkData P S) ∗ ⌜metaIs S m⌝ ∗
     -- (keepfix (c), S5) the stored pair is a committed entry (the saving triple's `srvCIPair`)
     (⌜m.1 = W64 0⌝ ∨ □ srvCIPair cl m.1 m.2) ∗
-    (⌜m.1 = π.m0.1 ∧ metaRaftTermOf S = π.rk0⌝ ∨
+    ((⌜m.1 = π.m0.1 ∧ metaRaftTermOf S = π.rk0⌝ ∗ rkCert cl π.rk0) ∨
      ∃ rt : w64, ⌜metaRaftTermOf S = some (m.1, rt) ∧ rt ≠ W64 0⌝ ∗ □ srvRtCert cl m.1 rt)) ∗ Ir ∗ Q m.1)
 
 /-- (keepfix (c)) `metaTMR`'s rows of the stored pair `m` and the raft-term key `r` (persistent). -/
 def metaRkOk (cl : Cluster) (π : ApplyPhys) (m : MetaCI) (r : Option (w64 × w64)) : IProp GF :=
   iprop((⌜m.1 = W64 0⌝ ∨ □ srvCIPair cl m.1 m.2) ∗
-    (⌜m.1 = π.m0.1 ∧ r = π.rk0⌝ ∨ ∃ rt : w64, ⌜r = some (m.1, rt) ∧ rt ≠ W64 0⌝ ∗ □ srvRtCert cl m.1 rt))
+    ((⌜m.1 = π.m0.1 ∧ r = π.rk0⌝ ∗ rkCert cl π.rk0) ∨ ∃ rt : w64, ⌜r = some (m.1, rt) ∧ rt ≠ W64 0⌝ ∗ □ srvRtCert cl m.1 rt))
 
 instance metaRkOk_persistent (cl : Cluster) (π : ApplyPhys) (m : MetaCI) (r : Option (w64 × w64)) :
     Persistent (metaRkOk (GF := GF) cl π m r) := by
@@ -444,8 +445,8 @@ theorem metaTMR_after_save (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BP
       rw [hra]
       obtain ⟨hk1, hmk⟩ := hb h0 hrt
       try iunfold metaRkOk at Hr
-      icases Hr with ⟨-, (%Hr1 | ⟨%rt', %Hr2, #Hc2⟩)⟩
-      · ileft; ipureintro; exact ⟨hk1, Hr1.2⟩
+      icases Hr with ⟨-, (⟨%Hr1, #Hrk⟩ | ⟨%rt', %Hr2, #Hc2⟩)⟩
+      · ileft; iframe Hrk; ipureintro; exact ⟨hk1, Hr1.2⟩
       · iright; iexists rt'
         rw [← hmk]
         iframe Hc2; ipureintro; exact Hr2

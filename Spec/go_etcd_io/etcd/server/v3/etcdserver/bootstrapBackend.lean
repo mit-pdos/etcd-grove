@@ -180,6 +180,8 @@ abbrev bootstrapBackend.spec : Prop :=
           (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms)⌝ ∗
         backend.fileHolds (config.backendPathOf cfg.DataDir') D ∗
         (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
+        -- (keepfix (c) step 2, T3′) the backend's raft-term key certified (the restart contract's T5 premise)
+        rkCert cl (metaRaftTermOf D) ∗
         walFilesR a id cid σ Hs ∗ walAreaHeld a qp ∗
         (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
           snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') Ds R') ∗

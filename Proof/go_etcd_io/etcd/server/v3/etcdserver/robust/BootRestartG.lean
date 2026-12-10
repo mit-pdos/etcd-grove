@@ -949,6 +949,8 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
       · ileft; ipureintro; exact H0
       · iright; iexact Hp
     isplitr
+    · iexact HrkC
+    isplitr
     · iintro !> H; iunfold bootFwL at H; iunfold bootFwL; iexact H
     isplitr
     · iintro !> H; iunfold bootFwL at H; iunfold bootFwL; iexact H
@@ -1570,6 +1572,8 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     · icases HpairD with (%H0 | #Hp)
       · ileft; ipureintro; exact H0
       · iright; iexact Hp
+    isplitr
+    · iexact HrkC
     isplitr
     · iintro !> H; iunfold bootFwL at H; iunfold bootFwL; iexact H
     isplitr

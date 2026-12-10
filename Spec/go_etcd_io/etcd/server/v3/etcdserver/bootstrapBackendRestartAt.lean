@@ -73,6 +73,8 @@ abbrev bootstrapBackend.specRestartAt (nt : Bool)
         ms.1 = σ.base.index' ∧ (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms)⌝ ∗
       backend.fileHolds (config.backendPathOf cfg.DataDir') D ∗
       (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
+      -- (keepfix (c) step 2, T3′) the backend's raft-term key certified (the restart contract's T5 premise)
+      rkCert cl (metaRaftTermOf D) ∗
       Fw a id cid σ Hs ∗ walAreaHeld a qp ∗
       (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
         snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') Ds R') ∗
@@ -112,7 +114,7 @@ theorem bootstrapBackend.specRestartAt_R (h : bootstrapBackend.spec (GF := GF) (
     bootstrapBackend.specRestartAt (GF := GF) (hG := hG) true walFilesR (fun _ => iprop(True))
       (fun _ => iprop(False)) := by
   intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir h1 h2 h3 h4 _
-  iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, -, HRk, -, HLB, HIr⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, #Hrk0, Hfiles, Harea, HRS, #HRSp, -, HRk, -, HLB, HIr⟩ HΦ
   wp_apply (h cfg true (some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩) N cl Lk Ir iprop(True) .plain ∅
       (fun _ => iprop(True)) (fun _ => iprop(True)) False h1 h2 h3 h4 (fun h => nomatch h))
     $$ [Hfg Hfile Hfiles Harea HRS HLB HIr] as %bkl %err Hr
@@ -278,6 +280,8 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
           bkRecParts cfg σ.base.index' Ds γo (md0.at i0).tagOf c2 s2 (bmJ σ.base.index' Ds) (QuJ σ.base.index')
             (QcJ σ.base.index') (QrJ σ.base.index' Ds) P W Pk) ∗
       (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
+      -- (keepfix (c) step 2, T3′) the backend's raft-term key certified (the restart contract's T5 premise)
+      rkCert cl (metaRaftTermOf D) ∗
       -- (R14, G-R13a) the files at the first open's frame, and at the stopped one
       Fw (openFrameM md0 Qc0) a id cid σ Hs ∗
       □ (Fw (openFrameM md0 Qc0) a id cid σ Hs -∗ Fw (openFrameM md0 Qs) a id cid σ Hs) ∗
@@ -372,7 +376,7 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
     (h : bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt (fun _ => Fw) walFilesTorn Ph Tk) :
     bootstrapBackend.specRestartAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
   intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir h1 h2 h3 h4 h5
-  iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, #Hph, HRk, Htw, HLB,
+  iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, #Hrk0, Hfiles, Harea, HRS, #HRSp, #Hph, HRk, Htw, HLB,
     HIr⟩ HΦ
   have hprem2 := hprem
   obtain ⟨hp1, hp2, hp3, hp4, hp5, hp6, hp7, hp8, hp9⟩ := hprem2
