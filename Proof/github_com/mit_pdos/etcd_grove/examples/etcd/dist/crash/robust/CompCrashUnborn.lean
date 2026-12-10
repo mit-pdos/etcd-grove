@@ -73,22 +73,24 @@ theorem srvDurKeep_unborn (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : W
     · iexfalso; iapply token_exclusive $$ Htk Htk'
   · iexfalso; iapply token_exclusive $$ Hst Hst'
 
-/-- **The not-born arm's resource, unfolded** (`compX.unborn`). -/
+/-- **The not-born arm's resource, unfolded** (`compX.unborn`; finding 9 (a): raft's initial state, or its receipt's
+lent half). -/
 theorem compX_unborn_split (C : MemberCl) (id : w64) (c : Perennial.EtcdGrove.Robust.DataN)
-    (g : Perennial.EtcdGrove.Robust.DataG) :
-    (compX (GF := GF) C id c g).unborn ⊢ raftState C.γ.cl id RaftState.init ∗
+    (g : Perennial.EtcdGrove.Robust.DataG) (γrl : GName) :
+    (compX (GF := GF) C id c g γrl).unborn ⊢
+      (raftState C.γ.cl id RaftState.init ∨ ghostVar γrl (1 : Qp).half true) ∗
       ∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗
         (ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∨ ∃ γk : GName, Perennial.EtcdGrove.Robust.dataPin g.γps γk) :=
   .rfl
 
-/-- **The not-born arm's raft state** (`compX.unborn`'s first conjunct; the snapshot map's part dropped). -/
+/-- **The not-born arm's raft state** (`compX.unborn`'s first conjunct, finding 9 (a): `raftState init` or the
+receipt's lent half; the snapshot map's part dropped). -/
 theorem compX_unborn_raft (C : MemberCl) (id : w64) (c : Perennial.EtcdGrove.Robust.DataN)
-    (g : Perennial.EtcdGrove.Robust.DataG) :
-    (compX (GF := GF) C id c g).unborn ⊢ raftState C.γ.cl id RaftState.init := by
-  show iprop(raftState C.γ.cl id RaftState.init ∗
-    ∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗
-      (ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∨ ∃ γk : GName, Perennial.EtcdGrove.Robust.dataPin g.γps γk)) ⊢ _
-  iintro ⟨H, -⟩
+    (g : Perennial.EtcdGrove.Robust.DataG) (γrl : GName) :
+    (compX (GF := GF) C id c g γrl).unborn ⊢
+      raftState C.γ.cl id RaftState.init ∨ ghostVar γrl (1 : Qp).half true := by
+  iintro H
+  icases compX_unborn_split C id c g γrl $$ H with ⟨H, -⟩
   iexact H
 
 /-- **The data body before the birth** (`dataFresh` refutes the born arms' persistent `dataBorn`): what
@@ -729,7 +731,8 @@ crash token give the next generation's `compDiskF` and `slotProtoF` at a fresh r
   at an unsaved WAL lost by the crash the OPEN `hUnsCarry` (`sorry`, gap 2 (b)); so the next `compDiskF` gets `freshTie`; `N.c.dd ≠ N.c.rw` read off the body's `dataDirs` (`dataBodyAt_unbornRw`).
 - **The rows**: `compRestF_regen` from `compIdsK`'s not-born arm (its born arm refuted by `walUnbornG`), `compLeftRows`
   from the row's leftovers and `compDdRow`.
-- **The protocol state**: `compX.unborn`'s `raftState init` and the snapshot map (or its pin, through
+- **The protocol state**: `compX.unborn`'s `raftState init` (its lent form refuted by the slot's whole receipt,
+  finding 9 (a)) and the snapshot map (or its pin, through
   `dataUnbornOut`'s wand), `nodeCrash` with the arm's token, a fresh registry.
 `hWA` is `compWalA_crash.law`'s instance. -/
 theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
@@ -760,8 +763,10 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       Perennial.EtcdGrove.Robust.walAreaInv n.a -∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k -∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k -∗
-      dataFresh N.c.γf (1 : Qp).half b -∗ (compX C id N.c n.g).unborn -∗
-      Perennial.EtcdGrove.Robust.walRmB n.γds s -∗ unsavedTie (compX C id N.c n.g) P.cl.C n.γnm n.γhw s k b -∗
+      dataFresh N.c.γf (1 : Qp).half b -∗ (compX C id N.c n.g n.γrl).unborn -∗
+      -- (finding 9 (a)) the slot's receipt, whole and unlent (arm (iii)'s), which refutes `unborn`'s lent form
+      ghostVar n.γrl (1 : Qp) false -∗
+      Perennial.EtcdGrove.Robust.walRmB n.γds s -∗ unsavedTie (compX C id N.c n.g n.γrl) P.cl.C n.γnm n.γhw s k b -∗
       Perennial.EtcdGrove.Robust.walUnbornG n.γbn -∗ compIdsK C id N.c.γd n.γbn L -∗
       Perennial.EtcdGrove.Robust.dataBodyAt N.c P.cl n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c P.cl n.g -∗
       -- (#92 item 4, gap 2, E's ruling on #84 7576504844; parked at `I_comp_crash` as `hKBnone`) the payload's `.none`
@@ -793,7 +798,7 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   have hfk : Perennial.EtcdGrove.Robust.walFreshK n.a n.γk n.γhw n.γnm n.γds w ⊢
       Perennial.EtcdGrove.Robust.walFreshK h.toWalA n.γk n.γhw n.γnm n.γds w := by
     rw [ha]
-  iintro #Hcf #Hcr #Hos Hrest Hic Hlc Hfk #Hai Hf1 Hf2 Hdf Hun Hrs Hti Hunb #Hids Hbody #HH HKn Htok
+  iintro #Hcf #Hcr #Hos Hrest Hic Hlc Hfk #Hai Hf1 Hf2 Hdf Hun Hrl Hrs Hti Hunb #Hids Hbody #HH HKn Htok
   -- the cluster
   ihave #Hcl : isCluster C.γ.cl srvClusterN $$ []
   · iunfold memberCrash.memberClusterFacts at Hcf
@@ -847,7 +852,7 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       iframe Hrow
       ipureintro; exact hph
     | unsaved md =>
-      have htie : unsavedTie (compX C id N.c n.g) P.cl.C n.γnm n.γhw s (.unsaved md) b ⊢
+      have htie : unsavedTie (compX C id N.c n.g n.γrl) P.cl.C n.γnm n.γhw s (.unsaved md) b ⊢
           iprop(((∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark n.γnm i) ∗ ⌜s = false⌝) ∨
             (∃ h0 : WalH etcdDistGF, Perennial.EtcdGrove.Robust.walHdlS n.γhw h0) ∨
             ⌜Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b⌝) := by
@@ -1027,7 +1032,8 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   -- raft's vacancy
   imod nodeCrash (GF := etcdDistGF) C.γ.cl srvClusterN id x ⊤ CoPset.subseteq_top $$ Hcl Hcr Htok with Hnv
   -- raft's initial state and the snapshot map
-  icases compX_unborn_split C id N.c n.g $$ Hun with ⟨Hrs, %γd, %hsl2, Hm⟩
+  icases compX_unborn_unlent C id N.c n.g n.γrl $$ [Hun Hrl] with ⟨-, Hrs, %γd, %hsl2, Hm⟩
+  · iframe Hun Hrl
   obtain rfl : γd = N.c.γd := Option.some.inj (hsl2.symm.trans hsl)
   ihave Hmap : iprop(ghostMapAuth N.c.γd 1 (∅ : GMap w64 Unit)) $$ [Hm Huo]
   · icases Hm with (Hm | ⟨%γk, #Hpin⟩)

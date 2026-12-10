@@ -64,19 +64,22 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 
 /-- **The slot's four arms** at the generation `L` and the stores' names `n` (`compSrvCrash.law`'s output, with the
 member's WAL area predicate `walA` for `P.walA`): (i) raft's durability keep; (ii) raft's state before `newRaftNode`
-with arm (ii)'s WAL side `compArmII`; (iii) raft never started, the WAL not created; (iii′) the WAL created. -/
+with arm (ii)'s WAL side `compArmII`; (iii) raft never started, the WAL not created; (iii′) the WAL created.
+(Finding 9 (a), coordinator-E #84 7584437000) Arms (ii), (iii), (iii′) hold the not-born raft state's receipt whole and
+unlent; arm (i) the birth mark or the receipt's lent half. -/
 def s0Arms (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop((∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ walA L h.toWalA⌝ ∗
         ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗
-        srvDurKeep γn id νk h ∗ srvWalKeep h) ∨
+        srvDurKeep γn id νk h ∗ srvWalKeep h ∗
+        (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨ ghostVar n.γrl (1 : Qp).half true)) ∨
       (∃ (S : RaftState) (x : CrashNames), raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x ∗
-        compArmII C id n S) ∨
+        compArmII C id n S ∗ ghostVar n.γrl (1 : Qp) false) ∨
       (∃ x : CrashNames, nodeCrashTok C.γ.cl id x ∗ Perennial.EtcdGrove.Robust.walHdlQ n.γhw ∗
-        Perennial.EtcdGrove.Robust.walUnbornH n.γbn) ∨
+        Perennial.EtcdGrove.Robust.walUnbornH n.γbn ∗ ghostVar n.γrl (1 : Qp) false) ∨
       (∃ (x : CrashNames) (h : WalH etcdDistGF), nodeCrashTok C.γ.cl id x ∗ compArmCreated n h ∗
-        Perennial.EtcdGrove.Robust.walUnbornH n.γbn))
+        Perennial.EtcdGrove.Robust.walUnbornH n.γbn ∗ ghostVar n.γrl (1 : Qp) false))
 
 /-- **The run's keep slot** (S0a's `srvK`): the invariant, open (a credit and the arms) or closed (the generation's
 `crashed` and the slot's token `n.γs`). -/
@@ -176,17 +179,17 @@ theorem s0_alloc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → W
   iframe Htk Hinv
   ipureintro; exact ⟨N, rfl⟩
 
-/-- **`compSWAlloc.law` at S0a's slot** (arm (iii): the crash token, the slot's quarter of the unchosen handle and its
-half of the not-born mark). -/
+/-- **`compSWAlloc.law` at S0a's slot** (arm (iii): the crash token, the slot's quarter of the unchosen handle, its
+half of the not-born mark and (finding 9 (a)) the receipt, whole and unlent). -/
 theorem s0_compSWAlloc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) :
     compSWAlloc.law C id (s0SrvK C id walA) (s0SW C id walA) := by
   intro L N n x
-  iintro Htk Hub Hhq Hlc
+  iintro Htk Hub Hhq Hrl Hlc
   iapply s0_alloc C id walA L N n $$ Hlc
   unfold s0Arms
   iright; iright; ileft
   iexists x
-  iframe Htk Hhq Hub
+  iframe Htk Hhq Hub Hrl
 
 /-- **`compSrvCrash.law` at S0a's `P`**: the slot opened at the crash. -/
 theorem s0_compSrvCrash (C : MemberCl) (id : w64) (cl : DataCl etcdDistGF)
@@ -220,7 +223,7 @@ theorem s0_compSrvBorn (C : MemberCl) (id : w64) (cl : DataCl etcdDistGF)
   iintro HQ Hk Htk Hcr
   imod s0_open_crash C id walA L N n $$ Hk Htk Hcr with Ha
   unfold s0Arms
-  icases Ha with (Ha | Ha | ⟨%x, -, -, Hsl⟩ | ⟨%x, %h, -, -, Hsl⟩)
+  icases Ha with (Ha | Ha | ⟨%x, -, -, Hsl, -⟩ | ⟨%x, %h, -, -, Hsl, -⟩)
   · imodintro; iframe HQ; ileft; iexact Ha
   · imodintro; iframe HQ; iright; iexact Ha
   · iexfalso; iapply hQ; iframe HQ Hsl
@@ -240,31 +243,35 @@ theorem s0_memBootFK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
 
 /-- **The slot allocated at a restart's arm (ii)** (`memBootR.law`'s slot half): raft's state given to the code
 (`compRestI`'s), its crash token, and arm (ii)'s WAL side (not opened: the tie at the boot's read history, the
-slot's quarter of the unchosen handle). -/
+slot's quarter of the unchosen handle), and (finding 9 (a)) the receipt whole and unlent (`memBootR.law` takes it). -/
 theorem s0_allocII (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (S : RaftState) (x : CrashNames)
     (E : CoPset) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    ⊢ £ 1 -∗ raftState C.γ.cl id S -∗ nodeCrashTok C.γ.cl id x -∗ compArmII C id n S ={E}=∗
+    ⊢ £ 1 -∗ raftState C.γ.cl id S -∗ nodeCrashTok C.γ.cl id x -∗ compArmII C id n S -∗
+      ghostVar n.γrl (1 : Qp) false ={E}=∗
       ∃ γs : GName, s0SrvK C id walA L N { n with γs := γs } ∗ token (GF := etcdDistGF) γs ∗
         s0SW C id walA L γs := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iintro Hlc HrS Htk Hw
+  iintro Hlc HrS Htk Hw Hrl
   iapply s0_alloc C id walA L N n $$ Hlc
   unfold s0Arms
   iright; ileft
   iexists S, x
-  iframe HrS Htk Hw
+  iframe HrS Htk Hw Hrl
 
 /-- **The shape check** (E's S0a item): arm (ii) as the slot laws return it is exactly `compCrashPreRaft.law`'s
-input: raft's state, the arm's crash token at the crashed generation, and `compArmII`. -/
+input: raft's state, the arm's crash token at the crashed generation, and `compArmII`; (finding 9 (a)) beside the
+receipt, whole and unlent, which `I_comp_crash` spends refuting a lent member invariant. -/
 theorem s0_preRaftShape (C : MemberCl) (id : w64) (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF)
     (S : RaftState) (x : CrashNames) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x ∗ compArmII C id n S ⊢
-      raftState C.γ.cl id S ∗
+    raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x ∗ compArmII C id n S ∗ ghostVar n.γrl (1 : Qp) false ⊢
+      (raftState C.γ.cl id S ∗
         (letI : CrashGS etcdDistGF := (atCtx L).goose_crashGS; nodeCrashTok C.γ.cl id x) ∗
-        compArmII C id n S := .rfl
+        compArmII C id n S) ∗ ghostVar n.γrl (1 : Qp) false := by
+  iintro ⟨HrS, Htk, Hw, Hrl⟩
+  iframe HrS Htk Hw Hrl
 
 /-- **S0a**: the slot laws at one `P`. -/
 theorem s0_gate (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)

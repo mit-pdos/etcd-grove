@@ -49,8 +49,8 @@ store's lifecycle half (`compWalLife`) at the data store's names `g.γbn`, `g.γ
 `γwf`, and the member invariant over the components' exports at `dc`, `g` (F12 T6: and the WAL store's names `γnm`,
 `γhw`, `γds`, for the unsaved WAL's tie). Persistent (an `∃` over an `inv`). -/
 def memberInvX (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG) (γnm γhw γds : GName) : IProp GF :=
-  iprop(∃ (Cm : MemberCl) (id : w64) (γwf γt : GName),
-    ⌜X = compWalLife γwf g.γbn g.γpn g.γwt⌝ ∗ memberInvR (compX Cm id dc g) C γwf dc.γf γt γnm γhw γds)
+  iprop(∃ (Cm : MemberCl) (id : w64) (γwf γt γrl : GName),
+    ⌜X = compWalLife γwf g.γbn g.γpn g.γwt⌝ ∗ memberInvR (compX Cm id dc g γrl) C γwf dc.γf γt γnm γhw γds)
 
 instance memberInvX_persistent (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG) (γnm γhw γds : GName) :
     Persistent (memberInvX (GF := GF) X C dc g γnm γhw γds) := by
@@ -273,7 +273,7 @@ theorem dataDiscardUpd (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (c
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half d ∗ X .none := by
   unfold memberInvX memberInvR compX
   dsimp only
-  iintro ⟨%Cm, %id, %γwf, %γt', %hX, #Hmi⟩ Hnc #Hds Hγ HX
+  iintro ⟨%Cm, %id, %γwf, %γt', %γrl, %hX, #Hmi⟩ Hnc #Hds Hγ HX
   subst hX
   unfold compWalLife compWalLifeU
   icases HX with (⟨%k, %hk, Hwf, Hun, Hpk⟩ | ⟨%md', %hb, -, -⟩)
@@ -1264,7 +1264,7 @@ theorem dataCloseRm (X : WalAbs → IProp GF) (c : DataN) (cl : DataCl GF) (g : 
         walRmShot γds := by
   unfold memberInvX memberInvR compX
   dsimp only
-  iintro ⟨%Cm, %id, %γwf, %γt', %hX, #Hmi⟩ #Hds #Hws Hnc Ha Hv Hx #HN Hw
+  iintro ⟨%Cm, %id, %γwf, %γt', %γrl, %hX, #Hmi⟩ #Hds #Hws Hnc Ha Hv Hx #HN Hw
   subst hX
   iunfold isDataStore at Hds
   icases Hds with ⟨#Hinv, -⟩
@@ -1476,7 +1476,7 @@ theorem dataRemoveF_holds [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
   iintro %Φ ⟨#Hpkg, #Hz, #Hws, #Hpm, Hwu, Hfx0⟩ HΦ
   ihave Hxe : iprop(⌜∃ γwf, X = compWalLife γwf g.γbn g.γpn g.γwt⌝) $$ []
   · iunfold memberInvX at Hpm
-    icases Hpm with ⟨%Cm, %id, %γwf, %γt', %hX, -⟩
+    icases Hpm with ⟨%Cm, %id, %γwf, %γt', %γrl, %hX, -⟩
     ipureintro; exact ⟨γwf, hX⟩
   icases Hxe with %hXe
   obtain ⟨γwf, hXe⟩ := hXe

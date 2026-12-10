@@ -222,23 +222,31 @@ start's WAL store forms, open): the not-born arms' WAL side follows them. (S0 re
 (ii)'s WAL side is `compArmII`: opened, the tie at every prefix a crash may keep of the current history (findings 1, 8:
 catch-up's writes); not opened, the tie at `n.o.Hs` with the slot's quarter of the unchosen handle (R3, finding 3). Arm
 (iii) holds that quarter and the slot's half of the not-born mark (finding 12); arm (iii′) (R9, finding 9) is a created
-WAL (`compArmCreated`) with that half. -/
+WAL (`compArmCreated`) with that half. (Finding 9 (a), coordinator-E #84 7583100036, 7584437000) **The not-born raft
+state's receipt** `n.γrl`: arms (ii), (iii), (iii′) hold it whole and `false` (raft's initial state is the member
+invariant's, `compX.unborn`'s left arm); `newRaftNode`'s write (iii′ → i, or ii → i) lends the state to raft's node
+at a not-born member, the receipt set `true`, one half in `compX.unborn`, the other in arm (i), whose last conjunct is
+the generation's birth mark `walBornG n.γbn` (born) or that half (not born). -/
 abbrev compSrvCrash.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF),
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ P.srvK L N n -∗ token (GF := etcdDistGF) n.γs -∗ crashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
+      -- (finding 9 (a)) arm (i): born (the generation's birth mark), or not born with the receipt's other half (raft's
+      -- initial state lent to raft's node at `newRaftNode`)
       (∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ P.walA L h.toWalA⌝ ∗
           ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗
-          srvDurKeep γn id νk h ∗ srvWalKeep h) ∨
+          srvDurKeep γn id νk h ∗ srvWalKeep h ∗
+          (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨ ghostVar n.γrl (1 : Qp).half true)) ∨
+        -- (finding 9 (a), E #84 7584437000) arms (ii), (iii), (iii′) hold the receipt whole and unlent
         (∃ (S : RaftState) (x : CrashNames), raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x ∗
-          compArmII C id n S) ∨
+          compArmII C id n S ∗ ghostVar n.γrl (1 : Qp) false) ∨
         -- (S0 finding 12) arm (iii) holds the slot's half of the generation's not-born mark; (R3) the slot's quarter of the
         -- unchosen handle
         (∃ x : CrashNames, nodeCrashTok C.γ.cl id x ∗ Perennial.EtcdGrove.Robust.walHdlQ n.γhw ∗
-          Perennial.EtcdGrove.Robust.walUnbornH n.γbn) ∨
+          Perennial.EtcdGrove.Robust.walUnbornH n.γbn ∗ ghostVar n.γrl (1 : Qp) false) ∨
         -- (S0 R9, finding 9) arm (iii′): the WAL created (`Create`'s shot), raft not started
         (∃ (x : CrashNames) (h : WalH etcdDistGF), nodeCrashTok C.γ.cl id x ∗ compArmCreated n h ∗
-          Perennial.EtcdGrove.Robust.walUnbornH n.γbn))
+          Perennial.EtcdGrove.Robust.walUnbornH n.γbn ∗ ghostVar n.γrl (1 : Qp) false))
 
 /-- **The run's keep slot across a crash of a born member** (gap 2, ruled (b) by the coordinator 2026-12-09): as
 `compSrvCrash.law`, with arm (iii) (the crash token alone, a member whose raft never started) dropped, under the
@@ -263,7 +271,9 @@ ways a member is born:
 are its discharge's named premises (see there, with the Go lines): (a) `cfg.ForceNewCluster' = false` (`rfl` at
 `memberCfgD`) and (b) the backend not ahead of the WAL (`σ.b ≤ i ∧ i ≤ σ.commit`). (b) is a coverage gap, not a
 discharged premise: the restart covers only the not-ahead image (`NewServerRAt.lean:16`); the ahead image is L1
-(finding 1, `bootFixOf` and law 3). -/
+(finding 1, `bootFixOf` and law 3). (Finding 9 (a), coordinator-E #84 7584437000) Arms (i) and (ii) carry the receipt
+as `compSrvCrash.law`'s do: at `.pending` (the first `Save` written, not synced) the member is not born and arm (i)
+holds the receipt's half; `I_comp_crash` sends that case to `compCrashLent.law`. -/
 abbrev compSrvBorn.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (Q : IProp etcdDistGF),
     (Q ∗ Perennial.EtcdGrove.Robust.walUnbornH n.γbn ⊢ False) →
@@ -273,9 +283,10 @@ abbrev compSrvBorn.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :
       Q ∗
       ((∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ P.walA L h.toWalA⌝ ∗
           ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗
-          srvDurKeep γn id νk h ∗ srvWalKeep h) ∨
+          srvDurKeep γn id νk h ∗ srvWalKeep h ∗
+          (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨ ghostVar n.γrl (1 : Qp).half true)) ∨
         (∃ (S : RaftState) (x : CrashNames), raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x ∗
-          compArmII C id n S)))
+          compArmII C id n S ∗ ghostVar n.γrl (1 : Qp) false)))
 
 /-- **The member's WAL area at the next generation** (gap 3, coordinator-approved 2026-12-09, a law on `P`): the area
 `a` of generation `L` at the new WAL names `W'` a crash builds on the same roots (`memberWal_crash`'s and
@@ -344,13 +355,64 @@ abbrev compCrashCreated.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
       walRepR n.a n.γk n.γhw n.γnm n.γds w -∗ Perennial.EtcdGrove.Robust.walAreaInv n.a -∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k -∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k -∗
-      dataFresh N.c.γf (1 : Qp).half b -∗ (compX C id N.c n.g).unborn -∗
-      Perennial.EtcdGrove.Robust.walRmB n.γds s -∗ unsavedTie (compX C id N.c n.g) P.cl.C n.γnm n.γhw s k b -∗
+      dataFresh N.c.γf (1 : Qp).half b -∗ (compX C id N.c n.g n.γrl).unborn -∗
+      Perennial.EtcdGrove.Robust.walRmB n.γds s -∗ unsavedTie (compX C id N.c n.g n.γrl) P.cl.C n.γnm n.γhw s k b -∗
       Perennial.EtcdGrove.Robust.walUnbornG n.γbn -∗ compIdsK C id N.c.γd n.γbn L -∗
       Perennial.EtcdGrove.Robust.dataBodyAt N.c P.cl n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c P.cl n.g -∗
       (letI : CrashGS etcdDistGF := (atCtx L).goose_crashGS; nodeCrashTok C.γ.cl id x) -∗
-      (⌜k = .none⌝ -∗ P.cl.KBnone) -∗ compArmCreated n h ={⊤}=∗
+      (⌜k = .none⌝ -∗ P.cl.KBnone) -∗ compArmCreated n h -∗
+      -- (finding 9 (a), E #84 7584437000) arm (iii′)'s receipt, whole and unlent: `unborn` holds `raftState init`
+      -- (`compX_unborn_unlent`)
+      ghostVar n.γrl (1 : Qp) false ={⊤}=∗
       ∃ γm' : GName, compDiskF C cfg id P L' ∗ slotProtoF (hG := ⟨G, atCtx L'⟩) C id γm')
+
+/-- (finding 9 (a), coordinator-E #84 7583100036, 7584437000; the second half's (b) is `raftState_init_of_fresh`,
+`RaftInitFresh.lean`) **A not-born member's crash after `newRaftNode`** (slot arm (i) at its not-born form, any
+not-born phase: before raft's first `Save`, or with it written and not synced, `.pending`): raft's durability keep at
+the handle `h` (`srvDurKeep`, `srvWalKeep`, `walHdlS n.γhw h`), the receipt whole (the member invariant's lent half in
+`compX.unborn` and arm (i)'s: `newRaftNode` lent `raftState init` to raft's node, `rnDurK_alloc_fresh`), the member
+invariant's not-born halves (the store's halves of the not-born mark `compUnbornK n.γbn k`: at arm (i) the slot holds
+none), the pending certificates, the data body and the WAL store's representation give the next generation's disk and
+protocol state. Go (etcd fork `94728676f`): `newRaftNode` (`bootstrap.go:647`) runs before raft's first `Save`
+(`raft.go:276`); before it nothing is sent (`raft.go:260-262,314-341`) and the WAL holds `Create`'s records only, so a
+crash leaves an unsaved WAL, which the next start discards with the backend (`bootstrap.go:76-99`), and raft's state
+comes back as `init` (`rnDurK_crash.law` at a prefix reading `walFresh`, `raftState_init_of_fresh`), in place of the
+receipt. At `.pending` (the first `Save` written, not synced) whether its records are kept is the WAL's crash: kept,
+the restart reads a born WAL holding raft's first durable state (`readyCrashEnter`; the member is born by the crash,
+`dataBirthCrash`), so `ds'` is an image; lost, an unsaved WAL that the next start discards as before (`ds' = .fresh`).
+A named law on `P` (its discharge: `rnDurK_crash.law`'s callback runs the WAL's crash of the lent arm, F12's
+`compCreatedRow_crash` pattern, then `compCrash_born`/`dataBirthCrash` if the pending batch survives, or
+`compCrash_unbornTail`; owner: F12 lead, M5 otherwise). It stays a hypothesis (`hCL`) of `I_comp_crash` until then. -/
+abbrev compCrashLent.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+    (P : CompP etcdDistGF) : Prop :=
+  ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (N : CompN) (n : CompRN etcdDistGF) (γn : SrvRaft)
+    (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF)
+    (w : WalAbs) (k : Perennial.EtcdGrove.Robust.WalFresh) (b : Perennial.EtcdGrove.Robust.DbFresh) (s : Bool)
+    (d : DataAbs) (ph : Perennial.EtcdGrove.Robust.DataPh),
+    N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn →
+    C.γ.snapLoc id = some N.c.γd →
+    w.fresh? = some k → Perennial.EtcdGrove.Robust.phaseOk P.cl.C k b →
+    γn.cl = C.γ.cl → P.walA L h.toWalA → h.toWalA = n.a →
+    compWalA_crash.law P → receiptBound etcdDistGF ≤ 2 ^ 62 →
+    (∀ L0 : GooseLocalGS etcdDistGF, rnDurK_crash.law (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩)) →
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    (⊢ memberCrash.memberClusterFacts C -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
+      Fs.osInv (L := atCtx L') -∗
+      Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
+      idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗ £ 4 -∗
+      walRepR n.a n.γk n.γhw n.γnm n.γds w -∗ Perennial.EtcdGrove.Robust.walAreaInv n.a -∗
+      Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k -∗
+      Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k -∗
+      dataFresh N.c.γf (1 : Qp).half b -∗ (compX C id N.c n.g n.γrl).unborn -∗
+      ghostVar n.γrl (1 : Qp).half true -∗
+      Perennial.EtcdGrove.Robust.walRmB n.γds s -∗ unsavedTie (compX C id N.c n.g n.γrl) P.cl.C n.γnm n.γhw s k b -∗
+      pendingCerts (compX C id N.c n.g n.γrl) N.γwf N.c.γf k -∗
+      compUnbornK n.γbn k -∗ compIdsK C id N.c.γd n.γbn L -∗
+      Perennial.EtcdGrove.Robust.dataBodyAt N.c P.cl n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c P.cl n.g -∗
+      Perennial.EtcdGrove.Robust.walHdlS n.γhw h -∗ srvDurKeep γn id νk h -∗ srvWalKeep h -∗
+      (⌜k = .none⌝ -∗ P.cl.KBnone) ={⊤}=∗
+      ∃ (γm' : GName) (ds' : MemberDur),
+        compDisk C cfg id P γm' L' ds' ∗ slotProto (hG := ⟨G, atCtx L'⟩) C id γm' ds')
 
 /-- **The first start's boot log marshals** (`slot_boot`'s `hm`, the H7 lead's ruling 2026-12-09): at every
 generation's heap, `proto.Marshal`'s contract gives the boot log's marshalling. `I_slot_laws`' caller supplies it. -/
@@ -388,6 +450,9 @@ abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
       -- (S0 finding 12) the run's keep slot's half of the not-born mark (`compWalStore_first`'s); (R3) its quarter of
       -- the unchosen handle
       Perennial.EtcdGrove.Robust.walUnbornH n.γbn -∗ Perennial.EtcdGrove.Robust.walHdlQ n.γhw -∗
+      -- (finding 9 (a), E #84 7584437000) the not-born raft state's receipt, whole and unlent (the boot allocates it
+      -- beside the member invariant; `compSWAlloc.law` puts it in arm (iii))
+      ghostVar n.γrl (1 : Qp) false -∗
       -- (S0a) a credit for the slot's allocation (`compSWAlloc.law`'s; `I_comp_boot_fresh` has `£ 4`)
       £ 1
       ={⊤ \ ↑memberRobustN}=∗
@@ -549,15 +614,17 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   icases HO with ⟨%γt, %g, %hgn, #Hdst, Htt, Hdc, Hdf, Hmap, -, -, -, %hpend⟩
   obtain ⟨hgb, hgp, hgw⟩ := hgn
   subst hgw
-  -- (5) the member invariant
-  ihave Hun : iprop(raftState C.γ.cl id RaftState.init ∗ ∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗
+  -- (5) the member invariant; (finding 9 (a)) the not-born raft state's receipt, whole and unlent, for the slot
+  imod ghostVar_alloc (GF := etcdDistGF) false with ⟨%γrl, Hrl⟩
+  ihave Hun : iprop((raftState C.γ.cl id RaftState.init ∨ ghostVar γrl (1 : Qp).half true) ∗
+      ∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗
       (ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∨ ∃ γk : GName, Perennial.EtcdGrove.Robust.dataPin g.γps γk)) $$ [Hrs Hmap]
-  · iframe Hrs
+  · isplitl [Hrs]; · ileft; iexact Hrs
     iexists N.c.γd
     isplitr; · ipureintro; exact hsl
     ileft; iexact Hmap
-  ihave Hti := compTie_first C id N.c g P.cl.C γnm γhw w k b hk0 $$ Htie0
-  imod compMemberInv_first (compX C id N.c g) P.cl.C N.γwf N.c.γf γnm γhw γds (⊤ \ ↑memberRobustN) k b hph hnp
+  ihave Hti := compTie_first C id N.c g γrl P.cl.C γnm γhw w k b hk0 $$ Htie0
+  imod compMemberInv_first (compX C id N.c g γrl) P.cl.C N.γwf N.c.γf γnm γhw γds (⊤ \ ↑memberRobustN) k b hph hnp
       $$ [Hf2 Hdf Hun Hrn Hti] with ⟨%γtm, Hmi, Htm⟩
   · isplitl [Hf2]; · iExactEq Hf2; rfl
     isplitl [Hdf]; · iExactEq Hdf; rfl
@@ -574,10 +641,10 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       exact compBootTie_pre P.cl.C d b (compBoot_phaseNone P.cl.C w k b hk hnp hph hm0 himp) hft hPC
     · iright; iexact Hn
   let o0 : Perennial.EtcdGrove.Robust.WalRPh := ⟨w, 0, [], false, (W64 0, W64 0)⟩
-  let n0 : CompRN etcdDistGF := ⟨a, γw, γk, γhw, γnm, γds, o0, g, γw, γbn, γpn⟩
+  let n0 : CompRN etcdDistGF := ⟨a, γw, γk, γhw, γnm, γds, o0, g, γw, γbn, γpn, γrl⟩
   -- (S0a) the slot allocation's credit, from the boot's £ 4
   icases (lc_split (n := 1) (m := 3)).1 $$ Hlc4 with ⟨Hl1, -⟩
-  imod (hMF L N n0 ρ γm w d hdd hρ.1 hρ.2.1 hρ.2.2 hpend) $$ Htie' Hak Hnb Hnv Hreg Hrw Hdc Hub Hhq Hl1
+  imod (hMF L N n0 ρ γm w d hdd hρ.1 hρ.2.1 hρ.2.2 hpend) $$ Htie' Hak Hnb Hnv Hreg Hrw Hdc Hub Hhq Hrl Hl1
     with ⟨%γs, Hsk, Hts, Hdir⟩
   -- (7) code and keep
   imodintro
@@ -664,7 +731,8 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
     (hPR : compCrashPreRaft.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P)
     (hCC : compCrashCreated.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P)
     (hWA : compWalA_crash.law P) (hRB : receiptBound etcdDistGF ≤ 2 ^ 62)
-    (hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i) P) :
+    (hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i) P)
+    (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P) :
     MemberDiskI.crash.law (I_compD c d boot i P) etcdCQ := by
   intro L L' V' γm hL hL'
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
@@ -703,22 +771,57 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
     imod (hSB ⟨fl, lctx, nh, gs, th, cr⟩ N n Q hQ) $$ HQ Hsk Hst Hcr with ⟨HQ, Harm⟩
     ihave Hlife := Hlife $$ HQ
     imod Hclose with -
-    icases compCrash_life (memberClD c d boot) (memberIdD d i) N P n.g n.γbn n.γpn n.g.γwt n.γnm n.γhw n.γds w
+    icases compCrash_life (memberClD c d boot) (memberIdD d i) N P n.g n.γrl n.γbn n.γpn n.g.γwt n.γnm n.γhw n.γds w
         $$ [HM Hlife]
-      with (⟨%k, %b, %s, ⟨%hk, %hph⟩, -, -, Hf1, Hf2, Hdf, -, Hun, Hunb⟩ | ⟨%md, %hb, #Hsv, #Hborn⟩)
+      with (⟨%k, %b, %s, ⟨%hk, %hph⟩, Hrm, Hti, Hf1, Hf2, Hdf, Hpc, Hun, Hunb⟩ | ⟨%md, %hb, #Hsv, #Hborn⟩)
     · isplitl [HM]
       · iexact HM
       · iexact Hlife
-    · -- not born (a pending birth): both arms hold a `raftState` against the not-born arm's `raftState init`
-      icases compX_unborn_raft (memberClD c d boot) (memberIdD d i) N.c n.g $$ Hun with Hrs
-      icases Harm with (⟨%γn, %νk, %h, ⟨%hγ, %hwa⟩, %ha, #Hhs, Hdk, Hwk⟩ | ⟨%S, %x, HrS, Htk, -⟩)
-      · imod srvDurKeep_unborn γn (memberIdD d i) νk h RaftState.init $$ Hdk [] Hl1 [Hrs] with %hF
-        · rw [hγ]; iexact Hcl
-        · rw [hγ]; iexact Hrs
-        exact hF.elim
-      · imod raftState_excl (memberClD c d boot).γ.cl srvClusterN (memberIdD d i) S RaftState.init ⊤ (by simp)
-          $$ Hcl HrS Hrs with %hF
-        exact hF.elim
+    · -- not born (a pending birth, the first `Save` written): (finding 9 (a)) arm (i) at its not-born form with the
+      -- receipt's half is `compCrashLent.law`'s; its born form, arm (ii), and an unlent member invariant are refuted
+      have hkp : ∃ md, k = .pending md := by
+        rcases hpb with ⟨md, hmd⟩ | hb
+        · exact ⟨md, Option.some.inj (hk.symm.trans hmd)⟩
+        · exfalso
+          obtain ⟨md, c0, H, m, rfl⟩ := WalAbs.born_made hb
+          simp [WalAbs.fresh?] at hk
+      icases compX_unborn_split (memberClD c d boot) (memberIdD d i) N.c n.g n.γrl $$ Hun with ⟨Hrs, Hm⟩
+      icases Harm with (⟨%γn, %νk, %h, ⟨%hγ, %hwa⟩, %ha, #Hhs, Hdk, Hwk, Hbr⟩ | ⟨%S, %x, HrS, Htk, -, Hrl⟩)
+      · icases Hbr with (#Hbg | Hrh)
+        · -- born form: the birth mark against the store's not-born mark
+          iunfold compUnbornK at Hunb
+          icases Hunb with ⟨Hu, -⟩
+          iexfalso
+          iapply Perennial.EtcdGrove.Robust.walBornG_unbornH n.γbn
+          iframe Hbg Hu
+        icases Hrs with (Hrs | Hlh)
+        · -- unlent: raft's durability keep's `raftState` against the member invariant's (until M5)
+          imod srvDurKeep_unborn γn (memberIdD d i) νk h RaftState.init $$ Hdk [] Hl1 [Hrs] with %hF
+          · rw [hγ]; iexact Hcl
+          · rw [hγ]; iexact Hrs
+          exact hF.elim
+        · -- lent: `compCrashLent.law` (finding 9 (a))
+          ihave Hun := compX_unborn_lent (memberClD c d boot) (memberIdD d i) N.c n.g n.γrl $$ [Hlh Hm]
+          · iframe Hlh Hm
+          ihave HKn : iprop(⌜k = .none⌝ -∗ P.cl.KBnone) $$ []
+          · iintro %hkn
+            obtain ⟨md, rfl⟩ := hkp
+            cases hkn
+          iapply (hCL ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' N n γn νk h w k b s da ph hN hsl
+              hk hph hγ hwa ha hWA hRB hR)
+            $$ Hcf Hcr Hos Hrest Hic [Hl1 Hl3] Hwr Hai Hf1 Hf2 Hdf Hun Hrh Hrm Hti Hpc Hunb Hids Hbody HH Hhs Hdk Hwk HKn
+          iapply (lc_split (n := 1) (m := 3)).2
+          isplitl [Hl1]
+          · iexact Hl1
+          · iexact Hl3
+      · -- arm (ii): its `raftState` against the member invariant's, or its whole receipt against the lent half
+        icases Hrs with (Hrs | Hlh)
+        · imod raftState_excl (memberClD c d boot).γ.cl srvClusterN (memberIdD d i) S RaftState.init ⊤ (by simp)
+            $$ Hcl HrS Hrs with %hF
+          exact hF.elim
+        · iexfalso
+          iapply compX_receipt_lent n.γrl
+          iframe Hrl Hlh
     -- born: the body past the move, so the data crash borrows nothing
     icases dataBodyAt_bornPh (GF := etcdDistGF) N.c P.cl n.g da ph $$ Hborn Hbody with ⟨%hph, Hbody⟩
     ihave Hdu : Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) n.g ph $$ []
@@ -730,7 +833,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
       | run o => simp only [Perennial.EtcdGrove.Robust.dataUnbornIn]; iempintro
       | ropen o => simp only [Perennial.EtcdGrove.Robust.dataUnbornIn]; iempintro
       | ren j => simp only [Perennial.EtcdGrove.Robust.dataUnbornIn]; iempintro
-    icases Harm with (⟨%γn, %νk, %h, ⟨%hγ, %hwa⟩, %ha, #Hhs, Hdk, Hwk⟩ | ⟨%S, %x, HrS, Htk, Hw2⟩)
+    icases Harm with (⟨%γn, %νk, %h, ⟨%hγ, %hwa⟩, %ha, #Hhs, Hdk, Hwk, -⟩ | ⟨%S, %x, HrS, Htk, Hw2, -⟩)
     · -- (B-i) raft's durability keep: `compCrash_born`
       imod compCrash_born (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P ⟨fl, lctx, nh, gs, th, cr⟩
           ⟨fl', lctx, nh', gs', th', cr'⟩ (hR _) (hKB _) (hWA _ _) srvClusterN_rnDurKN etcdCQ (fun _ _ h => h.2)
@@ -764,9 +867,9 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
       CoPset.subseteq_top) with Hclose
     imod (hS ⟨fl, lctx, nh, gs, th, cr⟩ N n) $$ Hsk Hst Hcr with Harm
     imod Hclose with -
-    icases compCrash_life (memberClD c d boot) (memberIdD d i) N P n.g n.γbn n.γpn n.g.γwt n.γnm n.γhw n.γds w
+    icases compCrash_life (memberClD c d boot) (memberIdD d i) N P n.g n.γrl n.γbn n.γpn n.g.γwt n.γnm n.γhw n.γds w
         $$ [HM Hlife]
-      with (⟨%k, %b, %s, ⟨%hk, %hph⟩, Hrs, Hti, Hf1, Hf2, Hdf, -, Hun, Hunb⟩ | ⟨%md, %hb, -, -⟩)
+      with (⟨%k, %b, %s, ⟨%hk, %hph⟩, Hrs, Hti, Hf1, Hf2, Hdf, Hpc, Hun, Hunb⟩ | ⟨%md, %hb, -, -⟩)
     · isplitl [HM]
       · iexact HM
       · iexact Hlife
@@ -781,19 +884,41 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
     -- `wal.Create` one-shot `γc` unshot.
     have hKBnone : ⊢ (iprop(⌜k = .none⌝ -∗ P.cl.KBnone) : IProp etcdDistGF) := by
       sorry
-    icases Harm with (⟨%γn, %νk, %h, ⟨%hγ, %hwa⟩, %ha, #Hhs, Hdk, Hwk⟩ | ⟨%S, %x, HrS, Htk, -⟩ |
-      ⟨%x, Htk, Hhp, Hsl⟩ | ⟨%x, %hc, Htk, Hcrt, Hsl⟩)
-    · -- (i) refuted: raft's durability keep holds a `raftState`, or a token, against the not-born arm's
-      icases compX_unborn_raft (memberClD c d boot) (memberIdD d i) N.c n.g $$ Hun with Hrs
-      imod srvDurKeep_unborn γn (memberIdD d i) νk h RaftState.init $$ Hdk [] Hl1 [Hrs] with %hF
-      · rw [hγ]; iexact Hcl
-      · rw [hγ]; iexact Hrs
-      exact hF.elim
-    · -- (ii) refuted: its `raftState` against the not-born arm's
-      icases compX_unborn_raft (memberClD c d boot) (memberIdD d i) N.c n.g $$ Hun with Hrs
-      imod raftState_excl (memberClD c d boot).γ.cl srvClusterN (memberIdD d i) S RaftState.init ⊤ (by simp)
-        $$ Hcl HrS Hrs with %hF
-      exact hF.elim
+    icases Harm with (⟨%γn, %νk, %h, ⟨%hγ, %hwa⟩, %ha, #Hhs, Hdk, Hwk, Hbr⟩ | ⟨%S, %x, HrS, Htk, -, Hrl⟩ |
+      ⟨%x, Htk, Hhp, Hsl, Hrl⟩ | ⟨%x, %hc, Htk, Hcrt, Hsl, Hrl⟩)
+    · -- (i) at a member not born: its born form refuted by the store's not-born mark; its not-born form (finding 9
+      -- (a)) refuted at an unlent member invariant (raft's durability keep's `raftState` against the invariant's; the
+      -- state stays until M5), and at a lent one `compCrashLent.law`
+      icases Hbr with (#Hbg | Hrh)
+      · iunfold compUnbornK at Hunb
+        icases Hunb with ⟨Hu, -⟩
+        iexfalso
+        iapply Perennial.EtcdGrove.Robust.walBornG_unbornH n.γbn
+        iframe Hbg Hu
+      icases compX_unborn_split (memberClD c d boot) (memberIdD d i) N.c n.g n.γrl $$ Hun with ⟨(Hr0 | Hlh), Hm⟩
+      · imod srvDurKeep_unborn γn (memberIdD d i) νk h RaftState.init $$ Hdk [] Hl1 [Hr0] with %hF
+        · rw [hγ]; iexact Hcl
+        · rw [hγ]; iexact Hr0
+        exact hF.elim
+      ihave Hun := compX_unborn_lent (memberClD c d boot) (memberIdD d i) N.c n.g n.γrl $$ [Hlh Hm]
+      · iframe Hlh Hm
+      ihave HKn := hKBnone
+      iapply (hCL ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' N n γn νk h w k b s da ph hN hsl
+          hk hph hγ hwa ha hWA hRB hR)
+        $$ Hcf Hcr Hos Hrest Hic [Hl1 Hl3] Hwr Hai Hf1 Hf2 Hdf Hun Hrh Hrs Hti Hpc Hunb Hids Hbody HH Hhs Hdk Hwk HKn
+      iapply (lc_split (n := 1) (m := 3)).2
+      isplitl [Hl1]
+      · iexact Hl1
+      · iexact Hl3
+    · -- (ii) refuted: its `raftState` against the not-born arm's, or (finding 9 (a)) its whole receipt against the
+      -- lent half
+      icases compX_unborn_split (memberClD c d boot) (memberIdD d i) N.c n.g n.γrl $$ Hun with ⟨(Hr0 | Hlh), -⟩
+      · imod raftState_excl (memberClD c d boot).γ.cl srvClusterN (memberIdD d i) S RaftState.init ⊤ (by simp)
+          $$ Hcl HrS Hr0 with %hF
+        exact hF.elim
+      · iexfalso
+        iapply compX_receipt_lent n.γrl
+        iframe Hrl Hlh
     rotate_right
     · -- (iii′, S0 R9) the WAL created, raft not started: `compCrashCreated.law`, at the not-born mark whole (the
       -- store's half and the arm's)
@@ -803,7 +928,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
       · iframe Hunb Hsl
       ihave HKn := hKBnone
       imod (hCC ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' N n hc w k b s da ph x hN hk hnp hph hWA hRB)
-          $$ Hcf Hcr Hos Hrest Hic Hl3 Hwr Hai Hf1 Hf2 Hdf Hun Hrs Hti Hunb Hids Hbody HH Htk HKn Hcrt
+          $$ Hcf Hcr Hos Hrest Hic Hl3 Hwr Hai Hf1 Hf2 Hdf Hun Hrs Hti Hunb Hids Hbody HH Htk HKn Hcrt Hrl
         with ⟨%γm', Hd, Hp⟩
       imodintro
       iexists γm', MemberDur.fresh
@@ -847,7 +972,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
     ihave HKn := hKBnone
     imod compCrash_unbornF (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P ⟨fl, lctx, nh, gs, th, cr⟩
         ⟨fl', lctx, nh', gs', th', cr'⟩ (hWA _ _) hRB V' N n h rfl w k b s da ph x hN hk hnp hph hTornWin
-        $$ Hcf Hcr Hos Hrest Hic Hl3 Hfk Hai Hf1 Hf2 Hdf Hun Hrs Hti Hunb Hids Hbody HH HKn Htk
+        $$ Hcf Hcr Hos Hrest Hic Hl3 Hfk Hai Hf1 Hf2 Hdf Hun Hrl Hrs Hti Hunb Hids Hbody HH HKn Htk
       with ⟨%γm', Hd, Hp⟩
     imodintro
     iexists γm', MemberDur.fresh
@@ -1370,11 +1495,13 @@ theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → Pere
     (hm : compBootMarshal.law (memberClD c d boot))
     (hMF : memBootFK.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P) (hPC : compPreCreate.law P)
     (hnn : mvcc.api.names_nonempty.law)
-    (hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i) P) :
+    (hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i) P)
+    (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P) :
     MemberDiskI.Laws (I_compD c d boot i P) c d boot i where
   first := I_comp_first c d boot i P Hd Hauth Hrb hWAF
   boot := I_comp_boot Wc Dc c d boot i P hW hD hM hok.1 hm hMF hPC hnn
   crash := I_comp_crash c d boot i P hS hKB hR hSB hPR hCC hWA (Nat.le_trans Hrb (by unfold etcdSteps; decide)) hKP
+    hCL
   restCrash := I_comp_restCrash c d boot i P hWA (Nat.le_trans Hrb (by unfold etcdSteps; decide))
   newServer := I_comp_newServer Wc Dc c d boot i P hNS hNSF
 

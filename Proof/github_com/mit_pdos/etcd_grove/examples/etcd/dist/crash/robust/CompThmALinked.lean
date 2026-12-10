@@ -94,6 +94,9 @@ structure CompPKLaws (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot 
   hPC : compPreCreate.law (A.P d i)
   /-- (T6 premise, coordinator-E #84 7583160309) the data rows before `newRaftNode` (owner M5). -/
   hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i) (A.P d i)
+  /-- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead,
+  M5). -/
+  hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) (A.P d i)
 
 /-- `I_comp_lawsPK1` at the bundled arguments and laws. -/
 theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
@@ -103,7 +106,7 @@ theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boo
     (hb : receiptBound etcdDistGF ≤ etcdSteps) :
     MemberDiskI.Laws (I_compD c d boot i (A.P d i)) c d boot i :=
   I_comp_lawsPK1 A.Wc A.Dc c d boot i A.cl A.rows A.Bt A.BtF A.srvK A.SW A.SW' hL.hW hL.hD hL.hM hL.hSC hL.hSCF
-    hL.hBt hL.hBtF hL.hSWA hL.hS hL.hKB hL.hSB hL.hPR hL.hCC hok Hd Hcls Henv Hfips hb hL.hPC hL.hKP
+    hL.hBt hL.hBtF hL.hSWA hL.hS hL.hKB hL.hSB hL.hPR hL.hCC hok Hd Hcls Henv Hfips hb hL.hPC hL.hKP hL.hCL
 
 end compA
 

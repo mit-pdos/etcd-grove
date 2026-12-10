@@ -30661,3 +30661,25 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   a coverage gap. `s0_gate` re-run.
 - **Decision:** approved, coordinator-E #84 7583160309 (premises), 7583283154 (`compKBRowsPre.law`'s text),
   7583522533 (the narrowed arm (iii′)).
+
+## 2026-12-10 — Finding 9 (a) applied: the lendable not-born raft state, with its two gaps (branch `robust-s0-f9a/2026-12-10`)
+
+- **Laws:** `compX` (CompRealize: takes the receipt's name `γrl`, a new `CompRN` field), `compSrvCrash.law`,
+  `compSrvBorn.law`, `compCrashCreated.law`, `memBootFK.law` (CompLaws), `compSWAlloc.law`, `memBootR.law`
+  (RestartComp); new `compCrashLent.law` (CompLaws), threaded as `hCL` through `I_comp_crash`, `I_comp_laws`,
+  `I_comp_lawsPK` (RestartGlue), `I_comp_lawsPK1` (CompPKLinked), `CompPKLaws` (CompThmALinked).
+- **Defect:** the restatement of "Finding 9's second half" above, as first approved, left two states uncovered (found
+  before any edit, #84 7584410192): arm (ii) beside a lent member invariant (refuted only by `raftState_excl` against
+  `unborn`'s `raftState init`), and `.pending` × arm (i) (the first `Save` written, not synced: a real state after
+  `newRaftNode`, refuted before by the same false `srvDurKeep_unborn` refutation).
+- **Evidence:** Go at the etcd fork `94728676f`: arm (ii) is written only at an image restart (the member born);
+  `.pending` is reached only by raft's node's first `Save` (`raft.go:276`), after `newRaftNode` (`bootstrap.go:647`).
+- **Change:** `compX.unborn := (raftState init ∨ ghostVar γrl ½ true) ∗ …`; slot arms (ii), (iii), (iii′) hold
+  `ghostVar n.γrl 1 false` (fix 1), arm (i) (in both slot laws) ends with `walBornG n.γbn ∨ ghostVar n.γrl ½ true`;
+  both boots allocate the receipt (`I_comp_boot_fresh`, `I_comp_boot_image_X`), `compSWAlloc.law`/`memBootFK.law`/
+  `memBootR.law` take it. `compCrashLent.law` covers not born × arm (i) at the half receipt and a lent invariant, at
+  every not-born phase (fix 2: `.pending` included, output `∃ γm' ds', compDisk … ds' ∗ slotProto … ds'`; its input is
+  the store's `compUnbornK n.γbn k`). `compCrashCreated.law` and `compCrash_unbornF` take arm (iii′)'s/(iii)'s whole
+  receipt (`compX_unborn_unlent` gives `raftState init` back). `srvDurKeep_unborn` stays for "unlent × arm (i)" until
+  M5. `s0_gate` re-run at the reshaped arms.
+- **Decision:** approved, coordinator-E #84 7584265282 (the text), 7584437000 (both fixes).

@@ -139,6 +139,10 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → P
     -- (T6 premise, coordinator-E #84 7583160309) the data rows before `newRaftNode` (owner M5)
     (hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i)
       (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
+        SW SW'))
+    -- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead, M5)
+    (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
+      (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
         SW SW')) :
     MemberDiskI.Laws
       (I_compD c d boot i
@@ -152,7 +156,7 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → P
     (compWalA_first_holds cl (memberIdD d i) (memberCfgD d i) rows Bt BtF srvK SW SW')
     (fun L => bootMarshal_of_spec (hG := ⟨G, atCtx L⟩)
       (proto.wp_MarshalBootConfChange (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) _ _ _ hok.2.2.wire)
-    hPC mvcc.api.mvccApi_names_nonempty_law_holds hKP
+    hPC mvcc.api.mvccApi_names_nonempty_law_holds hKP hCL
 
 end compPK1
 

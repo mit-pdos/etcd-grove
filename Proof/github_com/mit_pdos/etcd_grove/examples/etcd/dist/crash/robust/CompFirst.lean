@@ -236,12 +236,12 @@ theorem compMemberInv_first (X : CompExports GF) (C : Perennial.EtcdGrove.Robust
 
 /-- (F12 T6, F2) **The unsaved WAL's tie at the boot** (`compMemberInv_first`'s premise, the flag unshot), from
 `compWalStore_first`'s: the backend at a phase `.none` admits, or the store's named mark minted at this boot. -/
-theorem compTie_first (C : MemberCl) (id : w64) (c : DataN) (g : Perennial.EtcdGrove.Robust.DataG)
+theorem compTie_first (C : MemberCl) (id : w64) (c : DataN) (g : Perennial.EtcdGrove.Robust.DataG) (γrl : GName)
     (Cc : Perennial.EtcdGrove.Robust.CoupleCtx) (γnm γhw : GName) (w : WalAbs) (k : WalFresh) (b : DbFresh)
     (hk0 : ∀ md, k = .unsaved md → w = .made md [] 0) :
     (⌜(∃ md, w = .made md [] 0) → phaseOk Cc .none b⌝ ∨
         iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark (GF := GF) γnm i)) ⊢
-      unsavedTie (compX C id c g) Cc γnm γhw false k b := by
+      unsavedTie (compX C id c g γrl) Cc γnm γhw false k b := by
   cases k with
   | unsaved md =>
     show _ ⊢ iprop(((∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark (GF := GF) γnm i) ∗ ⌜false = false⌝) ∨
