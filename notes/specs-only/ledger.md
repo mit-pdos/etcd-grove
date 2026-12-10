@@ -30728,8 +30728,13 @@ pass at fork `ffcd2bf`).
   `servesOff_law_holds` from `grpcUpMAt`; `kvNRim.law` (the law with that premise, `KvNRGaps.lean`) retires into it,
   and `Serve_dist.kvNR_law_of` proves `kvNR.law` over the remaining named gaps (`v3rpc.txnWriteNR.law`,
   `Serve_dist.kvNR_put/delete/compact.gap`).
-- **TCB:** no axiom or `sorry` added; one axiom claims more (this one: its post gains a conjunct); the fingerprint rows
-  it moves, with their polarity, from `etc/fpwalk.py` and `etc/tcb-report.py --check` on the VM: to be listed.
+- **TCB:** no axiom or `sorry` added; one row moves (`etc/tcb-report.py --check` on the VM at `e3ccc271f6`, lean
+  `0b4b1757a0`): `grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof`, fingerprint `17568955327517541579`
+  -> `8601607553580813709` (now reaching `srvInterceptorNR`, `refusalDescs`), in the main baseline and the collections
+  `grpc`, `k8s-all-single-process`, `v3rpc`; polarity: relies on the same, **claims more** (true: the review above).
+  `etc/fpwalk.py` on the changed declarations (the axiom's spec, `v3rpc.Server.spec`, `etcdstart.grpcUpMAt`,
+  `Serve_dist.kvNR.law`): that axiom only. The prom-utf8 row moves the same axiom again (claims less); the numbers
+  after both are recorded at the gates.
 - **Decision:** G1a's full text approved, coordinator-E #92 7587749982; G1d not refuted, to Frans after the
   false-axiom fix lands (E #92 7589434175); pending Frans.
 
