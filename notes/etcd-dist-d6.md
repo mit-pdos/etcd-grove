@@ -1755,7 +1755,7 @@ Checkpoint 2026-11-25. **Next statement:** `rnReplayState` over the durable stat
 After §9 (the torn-batch law retired; the WAL fork fix makes a torn `Save` read as none), T2 states the
 per-generation invariant that ties raft's durable state to what a crash can leave of the WAL.
 
-**What a crash leaves.** `walSaveAtomic.law` (`storage/WalRecsH.lean`, pure, the fork fix's obligation
+**What a crash leaves.** `walSaveAtomic.law` (deleted 2026-12-10: false of `walImg`'s torn case and unused, the crash view giving `walImgS`; `notes/axiom-review/wal-torn-save-read.md`) (`storage/WalRecsH.lean`, pure, the fork fix's obligation
 on the WAL re-proof; false of today's model): every image `I` of a history `H` at synced mark `n`
 (`walImg`) reads, from every purge position, as a complete prefix `H.take j`, `n ≤ j ≤ |H|`. So the
 invariant only has to say what each complete prefix from a synced lower bound reads as.
