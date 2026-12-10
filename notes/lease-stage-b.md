@@ -3597,3 +3597,30 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `time.Now`'s `hasMono` facts and `s0` (`EtcdServer__leaseFreshRead.lean:109-111`), `confirmLeaseClaim` storing it,
   `confPtrOk`'s conjunct (cone of `InvLeasePrimary`, ~3000 modules). Then §5's S8a proper (the `validUntilK` swap), S8b.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.
+
+## pg46 (2026-12-11, promise ghost session 46: S8a's `xAnchorAt` and its two placements; S8b stopped at its texts)
+
+- **Ruling:** coordinator-E #84 7604177046: pg45's (A) approved, `lease.xAnchorAt` exactly as the ledger's text, in
+  `InvLessor.lean` after `xS3`, with a `Persistent` instance; fpwalk at landing for the 4 `isServerReadM` axioms
+  (ledger "2026-12-11 pg45 (S8a)", decision line).
+- **Done (S8a, `xAnchorAt`):** `lease.xAnchorAt` and `xAnchorAt_persistent` at the head of `InvLessor.lean`'s `tieIris`
+  section (after `xS3`); `confPtrOk γk`'s guarded conjunct `∃ τc, stampOkK γk c.claim' τc ∗ lease.xAnchorAt c.at' τc`;
+  `leaseFreshRead.spec`'s post `monoListIdxOwn … ∗ lease.xAnchorAt t τc ∗ …`. Producer: `leaseFreshRead`'s proof keeps
+  `time.Now.atomicSpec`'s `bootReading`, `startNano` `s0`, `hasMono` facts and the S3 conjunct (`hS3 _` at the
+  instances in scope), packs `xAnchor (mono, τ')`; `confirmLeaseClaim` carries it with the stamp into the
+  confirmation (`c.at'` is the reading `c`); `start`'s claim-`0` confirmation vacuous (unchanged proof),
+  `LeasePrimaryOps` passes `confPtrOk` through (unchanged). VM, temporary `sorry` toggled by text (off in the tree):
+  narrow (`leaseFreshRead`, `confirmLeaseClaim`, `start`, `LeasePrimaryOps`) red once at
+  `EtcdServer__leaseFreshRead.lean:130:37` (`lease.xS3_iff` failed to synthesize `GooseSemantics`; replaced by
+  `hS3 _`), then green (`tmp/pg44/pg46-b1.log`, `pg46-b2.log`); the cone since `1dd25e4550` (`tmp/pg45/cone.sh`,
+  `tmp/pg44/pg46-cone1.log`): green (230 leaves). `etc/tier-check.py --check` ok.
+- **Left:** §5's S8a proper (the `validUntilK` swap, `validUntilKP` folded, the `unfold` lists); S8b; S8c+5e.
+- **S8b stopped (no Lean edited):** the approved renewal-mint texts (#84 7597332174) are fragments that do not
+  elaborate: `realTimeLbX` has no definition text, `Renew`'s `lessorW` does not exist (`lessorWv γl k ids ε`),
+  `promiseUntilK`'s `Rat` against `oτ0 : Option Nat` and its home (server side, not imported by the lease package),
+  `waitLeaseAckWindow`'s unbound `E.γkv`/`γk`. Ledger "2026-12-11 pg46 (S8b)": exact texts (A), decision pending.
+- **¬leasesNoExpiry consumers** (for E's statement packet): still none. pg46 adds none (`xAnchorAt` is produced by
+  `leaseFreshRead`, carried by `confirmLeaseClaim`/`confPtrOk`; its first consumer is S8b's `waitLeaseAckWindow`). The
+  pass-throughs of the guarded record stay pg44's: `promote_finishQ`, `Promote.spec`, `lessorOk`,
+  `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary` (drops it). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.

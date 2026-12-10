@@ -66,15 +66,16 @@ theorem EtcdServer.confirmLeaseClaim.wp_proof
     -- and the stamp they make of a claim bounding them
     ihave ⟨%Ps, #HPs, Hst⟩ : ∃ Ps : List (List EntryModel), ([∗list] P ∈ Ps, appliedPrefixLb γr P) ∗
         (⌜∀ P ∈ Ps, uint.Z (kvClaim γr.kv P) ≤ uint.Z claim⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗
-          ∃ τc : Rat, stampOkK γr.kv claim τc) $$ [Hreg]
+          ∃ τc : Rat, stampOkK γr.kv claim τc ∗ lease.xAnchorAt c τc) $$ [Hreg]
     · by_cases hrev : γr.kv.lm = .revocable
-      · ihave ⟨%τc, %i, %S, #Hidx, Hap⟩ := Hreg $$ %hrev
+      · ihave ⟨%τc, %i, %S, #Hidx, #Hanc, Hap⟩ := Hreg $$ %hrev
         ihave #Hall := Hap $$ %rfl
         icases appliedPrefix_choose γr S $$ Hall with ⟨%Ps, %hS, #HA⟩
         iexists Ps
         iframe HA
         iintro %hle %_
         iexists τc
+        iframe Hanc
         iunfold stampOkK
         iexists i, S
         iframe Hidx
@@ -119,11 +120,13 @@ theorem EtcdServer.confirmLeaseClaim.wp_proof
       ipersist «$a0»
       ihave Hnew : confPtrOk (GF := GF) γr.kv «$a0_ptr» $$ [Htok Hstamp]
       · iunfold confPtrOk; iright; iexists _, γt; iframe «$a0» Htok Hrecv
-        -- (#90 S7b, pg40) the confirmation carries the stamp of its claim
+        -- (#90 S7b, pg40) the confirmation carries the stamp of its claim; (#90 S8a, pg46) and its reading's
+        -- anchor, the confirmation's `at` being `c`
         iintro %hrev %_
-        ihave ⟨%τc, #Hs⟩ := Hstamp $$ %hrev
+        ihave ⟨%τc, #Hs, #Ha⟩ := Hstamp $$ %hrev
         iexists τc
-        iexact Hs
+        iframe Hs
+        iexact Ha
       (try wp_auto)
       wp_apply (srvLeaseConf_wp_swap γr.kv s «$a0_ptr») $$ [Hlc1 Hlc2 Hnew] as %old Hold
       · iframe #; iframe Hlc1 Hlc2 Hnew

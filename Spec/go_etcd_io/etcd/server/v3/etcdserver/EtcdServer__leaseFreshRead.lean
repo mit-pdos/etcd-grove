@@ -40,8 +40,8 @@ reading taken before the read's index). The read runs at a child of the server's
 (`srvLeadCheckOk`'s, a context). (#90 S7b, pg38; design `notes/lease-promise-ghost-s78.md` §1.2, coordinator-E
 #84 7601674157) In a revocable deployment, a registration made after the clock read returned, before the read: a
 real time `τc` reached, with the claims `S` recorded then (`monoListIdxOwn γr.kv.lt.rg i (τc, S)`); on a nil error
-each listed claim is that of a committed prefix the read made applied (`appliedPrefixLb`). (`lease.xAnchorAt t τc`,
-the reading's anchor, comes at S8 with its consumer.) (#90 pg42, coordinator-E #84 7602833783, ruling 2) Each
+each listed claim is that of a committed prefix the read made applied (`appliedPrefixLb`). (#90 S8a, pg46;
+coordinator-E #84 7604177046) With the reading's anchor: `t` is a reading of this boot at `τc` (`lease.xAnchorAt`). (#90 pg42, coordinator-E #84 7602833783, ruling 2) Each
 prefix `P` with a lower bound `Pr` of the requested log, tied by `srvEqv`: the requested log has no filler or empty
 entry, the committed one has every leader's, so no one list is both in general. -/
 abbrev EtcdServer.leaseFreshRead.spec : Prop :=
@@ -51,7 +51,7 @@ abbrev EtcdServer.leaseFreshRead.spec : Prop :=
   {{ (t : _root_.Perennial.time.Time) (err : GoInterface), RET (PairV #t #err);
       srvReadReader s γr ∗ (⌜err = GoInterface.nil⌝ ∨ applyErrIs err) ∗
       (⌜γr.kv.lm = .revocable⌝ -∗ ∃ (τc : Rat) (i : Nat) (S : List w64),
-        monoListIdxOwn γr.kv.lt.rg i ((τc, S) : Rat × List w64) ∗
+        monoListIdxOwn γr.kv.lt.rg i ((τc, S) : Rat × List w64) ∗ lease.xAnchorAt t τc ∗
         (⌜err = GoInterface.nil⌝ -∗ □ ∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P Pr : List EntryModel,
           monoListLbOwn γr.kv.rlog Pr ∗ ⌜srvEqv γr.raft P Pr ∧ kvClaim γr.kv P = c⌝ ∗ appliedPrefixLb γr P)) }}
 

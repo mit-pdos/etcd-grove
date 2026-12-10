@@ -35579,4 +35579,63 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   literally): S8b would then need a text of its own to get `conf.at`'s monotonic reading. (C) `τ : Nat` in the
   definition and `xAnchorAt t τc` only through a cast at the use sites: changes the approved placements' text.
 - **Status:** stopped (pg45) before any Lean edit of S8a.
+- **Decision:** (A) approved (coordinator-E #84 7604177046): `lease.xAnchorAt` exactly as written, in `InvLessor.lean` after `xS3`, with a `Persistent` instance; fpwalk at landing for the 4 `isServerReadM` axioms. Applied pg46.
+
+## 2026-12-11 pg46 (S8b): the renewal mint's texts need four exact choices the approved fragments do not make (stopped)
+
+- **Spec:** S8b, design `notes/lease-promise-ghost-s78.md` §2.3, approved as texts in #84 7597332174 ("the renewal
+  mint's texts, conditional on xS3 and revocable mode"): `lease.lessor.Renew.spec`, `EtcdServer.waitLeaseAckWindow.spec`,
+  `EtcdServer.leaseRenewAsPrimary.spec` (and their callers `LeaseRenew`, `LeaseHandler`). None is reached by an axiom
+  (§2.5's rows: fpwalk 0); not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no
+  counterpart.
+- **Defect:** the approved texts are fragments that do not elaborate as written: (1) `realTimeLbX oτ0` ("the
+  instance-free optional bound, as `reachedBy`") has no definition text; (2) `Renew`'s post names `□ lessorW γl ids ε`,
+  but the lease package has no `lessorW` (its live-set witness is `lessorWv γl k ids ε`, `InvLessor.lean:982`, with the
+  window index `k`); (3) `promiseUntilK` takes `τ0 : Rat` and `oτ0 : Option Nat`, so the cast `(τ0 : Rat)` at each use;
+  (4) `waitLeaseAckWindow`'s post names `E.γkv.lm` and `γk`, neither bound by the spec (its binders are `s E γr … claim
+  au`; the KV names are `γr.kv`, as `leaseFreshRead.spec`'s), and `leaseRenewAsPrimary`'s `γk` likewise.
+- **Evidence:** pg46's read of `Spec/…/lease/lessor__Renew.lean`, `Spec/…/etcdserver/EtcdServer__waitLeaseAckWindow.lean`,
+  `…/EtcdServer__leaseRenewAsPrimary.lean`, `InvLessor.lean` (`renewTok` :948, `lessorWv` :982, `reachedBy`),
+  `LeaseTimeInv.lean:41` (`promiseUntilK (τ0 : Rat) (t : w64)`), `LeaseTimeGhost.lean:89` (`validUntilUnderK`).
+- **Proposed change (for E):** (A, recommended)
+  - in `InvLessor.lean`, after `reachedBy` (with a `Persistent` instance, by cases):
+    ```lean
+    /-- (#90 pg46, S8b) **An optional real-time bound** (persistent; instance-free, through `reachedBy`): none, or
+    real time has reached `τ0` (a client's send time, `Renew`'s and its callers' `oτ0`). -/
+    def realTimeLbX (oτ0 : Option Nat) : IProp GF :=
+      match oτ0 with
+      | none => iprop(True)
+      | some τ0 => reachedBy ((τ0 : Nat) : Rat)
+    ```
+  - `lease.lessor.Renew.spec`: binders `(oτ0 : Option Nat) (c : Nat)` after `id`; pre `… ∗ ⌜threadBound GF ≤ 2 ^ 30 -
+    1⌝ ∗ realTimeLbX oτ0 ∗ epochLb γl c }}`; the nil arm
+    ```lean
+      (⌜err = GoInterface.nil⌝ ∗ (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry) (ids : List w64),
+          renewTok γl id ε n x ∗ lessorWv γl k ids ε ∗ ⌜id ∈ ids ∧ c ≤ ε ∧ x.t = sint.Z ttl⌝ ∗
+          (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) ttl ≤ x.E⌝))) ∨ …
+    ```
+    (`lessorWv` in place of `lessorW`, its window `k` existential; it is persistent, so no `□`.) Note:
+    `promiseUntilK` is the server's (`LeaseTimeInv.lean`), which the lease package does not import; the lease-side
+    text needs its body inlined, `(τ0 : Rat) + ((sint.Z ttl * 1000000000 : Int) : Rat) / (1 + Clock.rho)`, or
+    `promiseUntilK` moved down to the lease package (name and statement unchanged): **choice for E**, recommended the
+    move.
+  - `EtcdServer.waitLeaseAckWindow.spec`: binder `(oτ0 : Option Nat)` after `claim`; pre `… ∗ leaseCtx w ctx cd ∗
+    lease.realTimeLbX oτ0 }}`; post
+    ```lean
+      {{ (err : GoInterface), RET #err; leaseCtx w ctx cd ∗
+          (⌜err = GoInterface.nil⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∃ τc : Rat,
+            stampOkK γr.kv claim τc ∗
+            (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜(τ0 : Rat) ≤ τc + (γr.kv.lt.D : Rat) / (1 + Clock.rho)⌝)) }}
+    ```
+  - `EtcdServer.leaseRenewAsPrimary.spec`: binder `(oτ0 : Option Nat)` after `id`; pre `… ∗ srvReadReader s γr ∗
+    lease.realTimeLbX oτ0 }}`; the nil arm
+    ```lean
+      (⌜err = GoInterface.nil⌝ ∗ (⌜γr.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗
+          ∃ e : w64, validUntilUnderK γr.kv id e (promiseUntilK (τ0 : Rat) ttl))) ∨ …
+    ```
+    (`validUntilUnderK` is in `LeaseTimeGhost.lean`, a defs module: the spec imports it.)
+  Polarity: each pre asks more (an optional bound), each post claims more (ghost facts, conditional on `xS3` and the
+  revocable mode); no axiom reaches them. (B) `realTimeLbX` as `∀ τ0, ⌜oτ0 = some τ0⌝ -∗ reachedBy τ0` (the same
+  meaning; its persistence needs a lemma rather than `infer_instance`).
+- **Status:** stopped (pg46) before any Lean edit of S8b. S8a (`xAnchorAt`, the two placements) is done.
 - **Decision:** pending (coordinator-E).

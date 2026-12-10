@@ -166,11 +166,13 @@ channel with its close token: `confirmLeaseClaim`'s `Swap` takes the token of th
 replaces, and closes that one's `done` with it, once. (#90 S7b, pg40; coordinator-E #84 7601674157, 7602090655,
 7602306279) In a revocable deployment, a confirmation of a claim other than `0` carries a registered real time
 validated for its claim (`stampOkK`: `confirmLeaseClaim` makes it from `leaseFreshRead`'s registration;
-`start`'s first confirmation, of claim `0`, needs none). -/
+`start`'s first confirmation, of claim `0`, needs none). (#90 S8a, pg46; coordinator-E #84 7604177046) With it, the
+confirmation's `at` a reading of this boot at that real time (`lease.xAnchorAt`). -/
 def confPtrOk (γk : KVNames) (p : Loc) : IProp GF :=
   iprop(⌜p = null⌝ ∨ ∃ (c : leaseConfirmation) (γt : GName),
     p ↦□ c ∗ lease.onceRecv c.done' γt ∗ token γt ∗
-    (⌜γk.lm = .revocable⌝ -∗ (⌜c.claim' ≠ W64 0⌝ → ∃ τc : Rat, stampOkK γk c.claim' τc)))
+    (⌜γk.lm = .revocable⌝ -∗ (⌜c.claim' ≠ W64 0⌝ → ∃ τc : Rat, stampOkK γk c.claim' τc ∗
+      lease.xAnchorAt c.at' τc)))
 
 /-- **The server's confirmation and wake-up fields** (persistent, from `start`): `leaseConf` in an
 invariant at a `confPtrOk` pointer, and `leasePrimaryKickC` a read-only buffered channel of

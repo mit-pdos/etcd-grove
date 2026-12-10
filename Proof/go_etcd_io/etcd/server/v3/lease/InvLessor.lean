@@ -1286,6 +1286,19 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
+/-- (#90 pg45, S8a; pg37 ruling 3) **The time `t` is a reading of this boot at real time `τ`** (persistent;
+instance-free, as `xAnchor`): `time.Now`'s result for a reading `mono` at real time `n = τ`, with `startNano` `s`:
+its monotonic field, when it has one, is `mono − s`; in S3 (`xS3`) it has one and `mono` is in `(0, 2^62)`. -/
+def xAnchorAt (t : _root_.Perennial.time.Time) (τ : Rat) : IProp GF :=
+  iprop(∃ (mono s : w64) (n : Nat), ⌜τ = (n : Rat)⌝ ∗ xAnchor (mono, n) ∗
+    globalAddr _root_.Perennial.time.startNano ↦□ s ∗
+    ⌜(t.hasMono = true → t.ext' = mono - s) ∧
+      (xS3 → t.hasMono = true ∧ 0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62)⌝)
+
+instance xAnchorAt_persistent (t : _root_.Perennial.time.Time) (τ : Rat) :
+    Persistent (xAnchorAt (GF := GF) t τ) := by
+  unfold xAnchorAt; infer_instance
+
 /-- **The primacy tie** (`notes/lease-stage-b.md` §1.2 [M3.1]): while the lessor is primary (`demotec ≠ nil`)
 `le.mu` owns the epoch `ε`'s primacy element (its share `q`), so `epochEnded γl ε` is refuted under the write lock;
 once it is not, `ε` has ended. -/

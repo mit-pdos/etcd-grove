@@ -108,9 +108,29 @@ theorem EtcdServer.leaseFreshRead.wp_proof [ExtSemantics clockExt] [ClockSemOk] 
   -- the clock read, its real time `τ'` kept (`readAU_reading`)
   wp_apply (hNow _ (fun τ' mono => iprop(True ∗ Clock.bootReading (GF := GF) (hG := hG) (mono, τ') ∗
       realTimeLb (G := hG.goose_globalGS) τ'))) $$ [$Ptime $Hmclk]
-    as %c ⟨%mono, %s0, %τ', ⟨-, -, #Hτ⟩, -⟩
+    as %c ⟨%mono, %s0, %τ', ⟨-, #Hboot, #Hτ⟩, -, -, #Hs0, %Hhm, %sec, %Hwin, -, %HS3, -⟩
   · iapply Clock.readAU_reading
     iapply Clock.readAU_true
+  -- (#90 S8a, pg46) the reading's anchor: `c` a reading of this boot at `τ'` (`lease.xAnchorAt`)
+  ihave #Hanc : lease.xAnchorAt (GF := GF) c (τ' : Rat) $$ [Hboot Hτ Hs0]
+  · iunfold lease.xAnchorAt
+    iexists mono, s0, τ'
+    isplit
+    · ipureintro; rfl
+    isplit
+    · iunfold lease.xAnchor
+      iexists inferInstance, inferInstance, inferInstance
+      isplit
+      · iexact Hboot
+      · iexact Hτ
+    isplit
+    · iexact Hs0
+    ipureintro
+    refine ⟨Hhm, fun hS3 => ?_⟩
+    obtain ⟨hw, -, h0, h62⟩ := HS3 (hS3 _)
+    have hne : mono ≠ W64 0 := by
+      intro e; subst e; simp at h0
+    exact ⟨Hwin hne hw, h0, h62⟩
   -- (#90 S7b, pg38) the registration at `τ'`, before the read: the committed index `ci` to read at
   imod (leaseFreshRead_register γr τ') $$ Hkv Hτ with ⟨%ci, #Hci, Hreg⟩
   (try wp_auto)
@@ -151,7 +171,7 @@ theorem EtcdServer.leaseFreshRead.wp_proof [ExtSemantics clockExt] [ClockSemOk] 
   iintro %hrev
   ihave ⟨%i, %S, #Hidx, Hrd⟩ := Hreg $$ %hrev
   iexists (τ' : Rat), i, S
-  iframe Hidx
+  iframe Hidx Hanc
   iintro %hnil
   ihave ⟨#Hri, -⟩ := Hok $$ %hnil
   iapply Hrd
