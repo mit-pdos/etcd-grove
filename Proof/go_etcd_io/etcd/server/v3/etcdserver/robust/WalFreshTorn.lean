@@ -73,6 +73,13 @@ theorem walPhC_tornView (a : WalA GF) (md : WalMeta) (i : Nat) (t : WalOp) (ic :
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   simp only [walPhC, walProbeC]
   rw [if_neg hic]
+  by_cases h2' : ic.1 = W64 2
+  · -- (#92 tornwin stage 2) the `(2, 0)` probe holds `.none`, not this `.made` state
+    rw [if_pos h2']
+    simp only [walUnnP]
+    iintro ⟨⟨%hw, -⟩, -⟩
+    cases hw
+  rw [if_neg h2']
   by_cases h2 : ic.2 = W64 2
   · rw [if_pos h2]
     simp only [walRestDN]

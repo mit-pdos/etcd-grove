@@ -1614,6 +1614,20 @@ theorem walPhC_viewU (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) 
     ipureintro; exact ho
   · simp only [walPhC, walProbeC]
     rw [if_neg h1]
+    by_cases h2' : ic.1 = W64 2
+    · -- (#92 tornwin stage 2) the `(2, 0)` probe: the unnamed WAL, at `.none`
+      rw [if_pos h2']
+      iintro Hc
+      icases walUnnP_view a i w $$ Hc with ⟨%hw, %d, Hd, -, Hback⟩
+      iexists some d
+      iframe Hd
+      isplitr
+      · ipureintro
+        rintro (h | ⟨md, hm⟩)
+        · exact absurd h h1
+        · rw [hw] at hm; cases hm
+      iexact Hback
+    rw [if_neg h2']
     by_cases h2 : ic.2 = W64 2
     · rw [if_pos h2]
       iintro Hc
