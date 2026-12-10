@@ -464,7 +464,7 @@ def isApplyLessor (le : GoInterface) (γ : MvccName) (Pk : mvcc.KBReal → IProp
               leaseTTLIs l id ∗ lease.leaseLiveFrom (mvccLeases γ) 0 id l ∗
               lease.leaseEver (mvccLeases γ) (U ++ [id]) ∗ lease.leaseReqIs (mvccLeases γ) id ttl ∗
               ∃ t : w64, lease.lsF go!"ttl" l ↦□ t ∗
-              ⌜sint.Z ttl ≤ sint.Z t⌝ ∗ RO (restGrantT id t rs))) }}) ∗
+              ⌜sint.Z ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL⌝ ∗ RO (restGrantT id t rs))) }}) ∗
     -- `Revoke` (the lease-revoke plan, 2026-10-31; until then vacuous, D14h)
     revokeClause li γ Pk f BT RO ∗
     □ (∀ (id rem : w64) (B : mvcc.KBReal) (Pre Q Post : IProp GF),

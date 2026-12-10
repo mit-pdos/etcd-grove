@@ -315,10 +315,10 @@ theorem MainLogger.wp_proof
           v3rpc.maxTxnOpsOk_default Hcmpcfg hNx Htb Hrb48 HrbN
           hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdok (peerURLsDir_httpURL _ idm m.peer Hdok Hdir)
           (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcf)
-          (raftNode.bootCfg_of _ rfl) Hbc'
+          (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) Hbc'
           (memberCfg_tokenOk _ _ _ _ _ _)
           (lease.bootCfg_of_run hslg (fun h => absurd h Bool.false_ne_true))
-          (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl rfl)
+          (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
           ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩ HwbN)
         $$ [Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hwa Hls Hγa] as %srv %err Hres
       · iunfold bootPremiseDist at Hbp
@@ -566,10 +566,10 @@ theorem MainLogger.wp_proof
         v3rpc.maxTxnOpsOk_default Hcmpcfg hNx Htb Hrb48 HrbN
         hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdok (peerURLsDir_httpURL _ idm m.peer Hdok Hdir)
         (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcf)
-        (raftNode.bootCfg_of _ rfl) Hbc'
+        (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) Hbc'
         (memberCfg_tokenOk _ _ _ _ _ _)
         (lease.bootCfg_of_run hslg (fun _ => hnoexp))
-        (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl rfl)
+        (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
         ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩ HwbN)
       $$ [Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hwa Hls Hγa] as %srv %err Hres
     · iunfold bootPremiseDist at Hbp

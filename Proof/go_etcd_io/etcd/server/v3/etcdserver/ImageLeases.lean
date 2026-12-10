@@ -325,14 +325,17 @@ theorem appliedTable_ids_granted (γr : ReadNames) (hpre : γr.raft.pre = []) (A
 entries in key order are `leaseRecEnc` of some records whose ids are the snapshot's table's, as a
 permutation (review r1 F15: `Recover`'s `Lr.Perm`; the bucket's keys are distinct, and so are the
 table's ids, `leaseGrantOk`), each with remaining TTL `0`, each record's TTL at least its table
-entry's (the grant's request: `Recover`'s `reqOf` premise, Q-S6 (A-ii)). -/
+entry's (the grant's request: `Recover`'s `reqOf` premise, Q-S6 (A-ii)), and (2026-12-09, coordinator-E
+#84 7553499780, the lease-timing floor's shape #84 7558616059) each record's TTL at most `maxLeaseTTL`
+(`leaseTTLsGeReq`'s upper side). -/
 theorem imageLeasesAtT_recs {γr : ReadNames} {T : LeaseTable} {P : BParams} {D : Data}
     {A' : List EntryModel} (hTn : T.ids.Nodup) (h : imageLeasesAtT γr T P D A') :
     ∃ recs : List (w64 × w64 × w64),
       bktEnts (((rbData P D).lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
       (recs.map (·.1)).Perm T.ids ∧
       (∀ x ∈ recs, x.2.2 = W64 0) ∧
-      ∀ x ∈ recs, ∀ p ∈ T, p.1 = x.1 → sint.Z p.2 ≤ sint.Z x.2.1 := by
+      (∀ x ∈ recs, ∀ p ∈ T, p.1 = x.1 → sint.Z p.2 ≤ sint.Z x.2.1) ∧
+      ∀ x ∈ recs, sint.Z x.2.1 ≤ maxLeaseTTL := by
   obtain ⟨f, hf, hb⟩ := h
   generalize hr0 : restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A') = r0 at hb
   have hr0l : (r0.bk.lookup mvcc.leaseName) = some ∅ := by
@@ -410,7 +413,7 @@ theorem imageLeasesAtT_recs {γr : ReadNames} {T : LeaseTable} {P : BParams} {D 
       · exact hx
       · exact hP y hy
   obtain ⟨recs, hrecs, hP⟩ := hchoose (bktEnts bk) hent
-  refine ⟨recs, hrecs, ?_, fun x hx => (hP x hx).2.2, ?_⟩
+  refine ⟨recs, hrecs, ?_, fun x hx => (hP x hx).2.2, ?_, ?_⟩
   · have hn1 := lease.leaseRecs_nodup bk recs hrecs
     refine (List.perm_ext_iff_of_nodup hn1 hTn).2 (fun id => ⟨fun h => ?_, fun h => ?_⟩)
     · obtain ⟨x, hx, rfl⟩ := List.mem_map.1 h
@@ -429,7 +432,11 @@ theorem imageLeasesAtT_recs {γr : ReadNames} {T : LeaseTable} {P : BParams} {D 
       exact List.mem_map.2 ⟨x, hx, this⟩
   · intro x hx p hp hpx
     rw [(hP x hx).2.1, ← hpx]
-    exact hf p hp
+    exact (hf p hp).1
+  · intro x hx
+    obtain ⟨p, hp, hpx⟩ := List.mem_map.1 (hP x hx).1
+    rw [(hP x hx).2.1, ← hpx]
+    exact (hf p hp).2
 
 theorem imageLeasesAt_recs {γr : ReadNames} {P : BParams} {D : Data}
     {A' : List EntryModel} (h : imageLeasesAt γr P D A') :
@@ -437,7 +444,8 @@ theorem imageLeasesAt_recs {γr : ReadNames} {P : BParams} {D : Data}
       bktEnts (((rbData P D).lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
       (recs.map (·.1)).Perm (appliedTable γr A').ids ∧
       (∀ x ∈ recs, x.2.2 = W64 0) ∧
-      ∀ x ∈ recs, ∀ p ∈ appliedTable γr A', p.1 = x.1 → sint.Z p.2 ≤ sint.Z x.2.1 :=
+      (∀ x ∈ recs, ∀ p ∈ appliedTable γr A', p.1 = x.1 → sint.Z p.2 ≤ sint.Z x.2.1) ∧
+      ∀ x ∈ recs, sint.Z x.2.1 ≤ maxLeaseTTL :=
   imageLeasesAtT_recs (appliedTable_nodup γr A') (by rw [← imageLeasesAt_eq_T]; exact h)
 
 /-- **S2, the monotone mode: every live lease of the applied log is live at the snapshot's**: along

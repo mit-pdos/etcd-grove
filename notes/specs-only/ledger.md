@@ -31222,3 +31222,78 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
 - **Axioms.** None. **Decision.** Within coordinator-E's kind-11 permission (#90 7544910426 item 2) and rulings
   7551496298 / 7552010811; no `TopLevelRobustness` statement or axiom touched (`Node.specSvc` is not linked: `Node.spec`
   stays the interim `sorry`).
+## 2026-12-09 — The lessor bucket's stored TTLs bounded above: `leaseTTLsGeReq` two-sided, generalized in place (design (a); branch `ttl2/2026-12-09`; coordinator-E #84 7553499780)
+
+- **Spec.** `leaseTTLsGeReq` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/KVModelDefs.lean`), `apply.grantTTLOk`
+  (`apply/Chain.lean`), `apply.isApplyLessor`'s Grant clause (`apply/Contracts.lean`), `lease.lessorCfg`
+  (`Proof/go_etcd_io/etcd/server/v3/lease/InvLessor.lean`), `lease.newLessor.spec`/`specAt`
+  (`Spec/go_etcd_io/etcd/server/v3/lease/newLessor.lean`), `lease.NewLessor.spec`/`specAt` (`.../lease/NewLessor.lean`),
+  `time.Duration.Seconds_ptr.spec` (`Spec/time/Duration__Seconds_ptr.lean`), the `NewServer` specs (`Spec/.../etcdserver/
+  NewServer.lean`, `NewServerR.lean`, `NewServerCrash.lean`, `Spec/.../examples/etcd/dist/NewServerDist.lean`, and the
+  statements beside them that take `raftNode.bootCfg cfg`), `MemberDir.cfgOk`, `imageLeasesAtT_recs`/`imageLeasesAt_recs`
+  (`ImageLeases.lean`). New: `lease.minTTLCfg` (sealed). SpecPlan: no counterpart of any of them.
+- **Defect.** The bucket's stored TTLs were bounded below only (at least the grant's request). Go's records are bounded
+  above too: a record's TTL is `grantTTL mt req` of the member `X` whose `Grant` wrote it (`lessor.go` `Grant`;
+  `initAndRecover`, `lessor.go:808-834`, raises `lpb.TTL` in memory only and never writes the bucket back), `req ≤
+  MaxLeaseTTL` (`ErrLeaseTTLTooLarge`) and `mt = int64(math.Ceil(minTTL.Seconds()))` (`server.go:341,346`). The lessor
+  floor of the lease-timing work reads that bound off the restored records (`Recover`'s `recTTLs mt recs`). The specs could
+  not state it: `isApplyLessor` dropped `lessor.Grant.spec`'s `t = grantTTL mt ttl` to `ttl ≤ t`, nothing bounded the
+  lessor's `minLeaseTTL` (`lessorCfg` holds `minLeaseTTL ↦□ mt`, any `mt`), and `NewServer` took the minimum as any
+  `int64` (`Seconds_ptr.spec`'s post was `True`, so `wp_float64_to_int64`'s result was unused, `NewServer.lean:753-756`).
+- **Evidence.** `/shared/tmp/coord-03/ttl2-sizing.md` §1 (P1: the grant is the only producer), §2, §3 (`B = maxLeaseTTL`, a
+  per-member premise, no `KVNames` field: `KVNames` is in 24 axioms' closures), §5 (design (a)); `apply/Contracts.lean:461-462`,
+  `apply/LessorDerive.lean:334-337` (`grantTTL mt ttl` dropped), `InvLessor.lean:1382-1388`, Perennial `277a05ad8`'s
+  `time.Duration.Seconds.spec` and `ieee754.float64Trunc_ceil_seconds` (`Perennial/Golang/Theory/FloatRound.lean:603`).
+- **Change (before → after).**
+  - `leaseTTLsGeReq T f`: `∀ p ∈ T, sint.Z p.2 ≤ sint.Z (f p.1)` → `∀ p ∈ T, sint.Z p.2 ≤ sint.Z (f p.1) ∧ sint.Z (f p.1) ≤
+    maxLeaseTTL` (the name kept, one definition; `maxLeaseTTL` moved, unchanged, to `apply/RestLease.lean`, below
+    `apply.grantTTLOk` and `isApplyLessor`, which `KVModelDefs` imports).
+  - `apply.grantTTLOk rq t`: `∀ g, rq.leaseGrant = some g → sint.Z g.ttl ≤ sint.Z t` → `… → sint.Z g.ttl ≤ sint.Z t ∧ sint.Z t
+    ≤ max (sint.Z g.ttl) maxLeaseTTL` (relative, so a rejected grant's `t = g.ttl` meets it; an applied grant has `g.ttl ≤
+    maxLeaseTTL`, `leaseGrantOk`, so `t ≤ maxLeaseTTL`). `grantTTLOk_of` takes the upper bound too.
+  - `isApplyLessor`'s Grant clause, success arm: `⌜sint.Z ttl ≤ sint.Z t⌝` → `⌜sint.Z ttl ≤ sint.Z t ∧ sint.Z t ≤
+    maxLeaseTTL⌝` (from `t = grantTTL mt ttl`, `ttl ≤ 9000000000` of `grantIdsOk` and `lessorCfg`'s new `mt` bound).
+  - `lease.lessorCfg lp`: gains `⌜sint.Z mt ≤ 9000000000⌝` (`MaxLeaseTTL`; the lease package names it by its value, as
+    `lessor.Grant.spec` and `grantIdsOk` do). `newLessor.spec`/`specAt`, `NewLessor.spec`/`specAt` gain the premise
+    `sint.Z cfg.MinLeaseTTL' ≤ 9000000000 →` (Go's `newLessor` stores `cfg.MinLeaseTTL` unchanged).
+  - New `@[no_expose] def lease.minTTLCfg cfg`: the minimum TTL Go computes from the configuration
+    (`time.Duration((3*ElectionTicks)/2) * (TickMs * time.Millisecond)`, wrapping) is non-negative and at most `MaxLeaseTTL`
+    seconds; `lease.minTTLCfg_of` at `TickMs = 100`, `ElectionTicks = 10` (every deployment's clock). Every statement that
+    takes `raftNode.bootCfg cfg →` takes `lease.minTTLCfg cfg →` beside it (the `NewServer` specs, `MemberDir.cfgOk`'s
+    configuration conjunct and `cfgOk_intro`); discharged at the deployments from their literal configuration.
+  - `time.Duration.Seconds_ptr.spec`'s post: `l ↦ d` → `l ↦ d ∗ ⌜(Perennial's time.Duration.Seconds.spec post at d)⌝`
+    (Perennial's exact text; its proof already applies Perennial's proof), so `NewServer`/`NewServerR` get `minLeaseTTL ≤
+    ⌈minTTL/1s⌉ ≤ MaxLeaseTTL` from `float64Trunc_ceil_seconds` and `wp_float64_to_int64`.
+  - `imageLeasesAtT_recs`, `imageLeasesAt_recs`: gain the conjunct `∀ x ∈ recs, sint.Z x.2.1 ≤ maxLeaseTTL`, threaded to
+    `EtcdServer__applySnapshot.lean` and `NewServerR.lean`.
+  No axiom text and no `TopLevelRobustness` statement changes. Deep fingerprints expected to move (sizing §4):
+  `etcd_dist.Serve_dist`, `etcd_dist.NewPeerHandler_dist`, `EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream`.
+  Built (2026-12-09): those four and a fifth, `bootstrap.wp_proofRestart` (`bootstrapRestartContract → imageRestAt →
+  bkRestAtNAL → leaseTTLsGeReq`), which the sizing did not list.
+- **Decision.** Coordinator-E #84 7553499780: design (a), generalized in place; `B = maxLeaseTTL`; no `KVNames` field, no
+  change to `bootCfgOk`.
+
+## 2026-12-10 — ttl2 (6(c)) merged into the lease swap WIP: one minimum-TTL bound, at fix12's cap (branch `lease-s4lease-ttl2/2026-12-10`; the lease line's owner, #84 7578040376; coordinator-E #84 7577991271)
+
+- **Spec.** `lease.lessorCfg` (`InvLessor.lean`), `lease.newLessor.spec`/`specAt`, `lease.NewLessor.spec`/`specAt`,
+  `lease.minTTLCfg` (`LeaseCfgApi.lean`), `maxLeaseTTL` (`apply/RestLease.lean`), `bootCfgOk` (`InvBoot.lean`),
+  `time.Duration.Seconds_ptr.specV` (removed), `applySnapshot_walk` (a hypothesis added).
+- **Defect.** Both branches bounded the lessor's minimum TTL, by different routes: ttl2 (above) by `lessorCfg`'s
+  `mt ≤ 9000000000`, a `NewLessor` premise and the sealed `lease.minTTLCfg`; the WIP's r40 by `lessorCfg`'s
+  `0 ≤ mt ≤ 946080000`, a pure precondition inside `NewLessor`'s triple, `bootCfgOk`'s `0 < TickMs ≤ 2^20 ∧
+  ElectionTicks ≤ 2^19` and a twin `Seconds_ptr.specV`. Since lease-fix12 the code's `MaxLeaseTTL` is `946080000`
+  (`server/lease/lessor.go:54` at the etcd pin `e1c6e849a`), so ttl2's `9000000000` is no longer `MaxLeaseTTL`.
+- **Change.** ttl2's pieces kept at fix12's cap, with the lower bound `Promote` needs: `lessorCfg`'s one conjunct
+  `⌜0 ≤ sint.Z mt ∧ sint.Z mt ≤ 946080000⌝` (ttl2's place; the WIP's r40 conjunct removed); `newLessor`/`NewLessor`'s one
+  premise `0 ≤ sint.Z cfg.MinLeaseTTL' ∧ sint.Z cfg.MinLeaseTTL' ≤ 946080000 →` outside the triple (the WIP's in-triple
+  copy removed); `lease.minTTLCfg cfg := 0 ≤ minTTLOf cfg ∧ minTTLOf cfg ≤ 946080000 * 10^9`, `lease.minTTLsecs_le` now
+  giving `0 ≤ k ∧ k ≤ 946080000`; `maxLeaseTTL` one definition, `apply/RestLease.lean`, value `946080000` (the WIP's
+  `KVModelDefs` copy removed: `KVModelDefs` imports `RestLease`). Dropped: `bootCfgOk`'s r40 clock conjuncts (and
+  `etcdstart.bootCfgOk_of`'s `TickMs` premise, 11 sites), `Seconds_ptr.specV`/`wp_proofV` (identical to the strengthened
+  `Seconds_ptr.spec`), NewServerShared's `minTTL_dur_bound`/`minTTL_secs_bound`. Kept: the WIP's `leaseExtOk` upper bound
+  (`≤ config.leaseDMax`). `applySnapshot_walk` takes `∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000` (from `imageLeasesAtT_recs`)
+  for `Recover`'s premise; `NewServerR` passes the same to `NewLessor`. Go evidence for the minimum's bound:
+  `embed.Config.Validate` (`server/embed/config.go:981-991`, `ElectionMs ≤ 50000`, `5·TickMs ≤ ElectionMs`) bounds it by
+  75 s; `NewServer` itself checks nothing (a premise, met by every deployment's literal clock).
+- **Decision.** The lease line's owner, #84 7578040376, and coordinator-E #84 7577991271 (keep ttl2's pieces, drop the
+  WIP's duplicates, the cap 946080000, keep `0 ≤ mt`).

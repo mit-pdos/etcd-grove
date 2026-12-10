@@ -193,6 +193,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (hmlg : mono = true → E.lg = true)
     (hreq : ∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) (hperm : Lr.Perm (recs.map (·.1)))
     (hrem : ∀ x ∈ recs, x.2.2 = W64 0)
+    -- (2026-12-09) the records' TTLs at most `MaxLeaseTTL` (`imageLeasesAtT_recs`; `Recover`'s premise)
+    (hcap : ∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000)
     (hlgf : E.lg = false → recs = [] ∧ mono = false) (r0 : apply.RestM)
     -- (strict M1, 2026-11-06) the KV at the applied `A`'s model (`kvApplied`'s; the mvcc merge: by
     -- the auth mode), the image recording an unfinished compaction iff `u`. Until then the store's
@@ -793,7 +795,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   wp_apply hLR lp (mvccLeases E.γ) d.be d' (mvcc.api.mvccW d'.gx)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) (1 : Qp).half
       (fun _ => True) (backend.rbData d.P D) _ rd0 Ll _ mono recs U reqOf Lr εE
-      trivial (by rw [hP']; exact hlpw) hbe0 hmonoL hULL hreq hperm hrem
+      trivial (by rw [hP']; exact hlpw) hbe0 hmonoL hULL hreq hperm hrem hcap
     $$ [HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR HehE]
     as ⟨HnLe, HlOwn, HEvP, #HRq', HlRv, Hro, HnOh, HehE, HnRB, -⟩
   · -- (2026-11-02, the backend-auth-split stage) at every bucket (`rbOwn` is `rbPart ⊤`): the

@@ -40,7 +40,7 @@ theorem lease.lessor.Recover.wp_proof
   icases Hinv' with ⟨%Hlp, #Hpin, #Hmu, #Hrd⟩
   ihave #Hcfg' := Hcfg
   iunfold lessorCfg at Hcfg'
-  icases Hcfg' with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, #Hmt, -, -, -, -, -, -, -⟩
+  icases Hcfg' with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, #Hmt, -, -, -, -, -, -, -, -⟩
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)

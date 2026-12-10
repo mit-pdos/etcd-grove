@@ -2304,17 +2304,19 @@ first when there are at least `leaseRevokeRate` of them, so a rate below `1` wit
 audit B4b, 2026-10-18). (2026-11-10, the user's decision of 2026-11-07, sweep B3-2) The logger
 `lg` is nil or a zap logger (`zapLoggerOk`): the lessor logs only through `le.lg != nil` guards
 (`scheduleCheckpointIfNeeded`, `findDueScheduledCheckpoints`, `lessor.go:759,797`), and a non-nil
-zero `&zap.Logger{}` panics in its `Debug`; until then `lg` was unconstrained. -/
+zero `&zap.Logger{}` panics in its `Debug`; until then `lg` was unconstrained. (2026-12-09,
+coordinator-E #84 7553499780; r40, #84 7559695191) The minimum TTL `mt` in `[0, MaxLeaseTTL]` (`946080000`,
+lease-fix12's, etcdserver's `maxLeaseTTL`; named by its value here, as `lessor.Grant.spec` and
+`grantIdsOk` do): a granted lease's TTL `grantTTL mt ttl` is then at most `MaxLeaseTTL`, and `Promote`'s
+floor class (`xClass`) needs `0 ≤ mt`; `newLessor` takes it of `cfg.MinLeaseTTL` (`NewLessor.spec`'s
+premise; the server's from `lease.minTTLCfg`). -/
 def lessorCfg (lp : Loc) : IProp GF :=
   iprop(∃ (mt : w64) (cpp : Bool) (cl : GoInterface) (ci : _root_.Perennial.time.Duration)
       (lg : Loc) (rr : w64),
-    lF go!"minLeaseTTL" lp ↦□ mt ∗ lF go!"checkpointPersist" lp ↦□ cpp ∗
+    lF go!"minLeaseTTL" lp ↦□ mt ∗ ⌜0 ≤ sint.Z mt ∧ sint.Z mt ≤ 946080000⌝ ∗ lF go!"checkpointPersist" lp ↦□ cpp ∗
     lF go!"cluster" lp ↦□ cl ∗ clusterOk cl ∗
     lF go!"checkpointInterval" lp ↦□ ci ∗ lF go!"lg" lp ↦□ lg ∗ (⌜lg = null⌝ ∨ zapLoggerOk lg) ∗
     lF go!"leaseRevokeRate" lp ↦□ rr ∗ ⌜0 < sint.Z rr⌝ ∗
-    -- (r40, 2026-12-09, coordinator-E #84 7559695191) the minimum TTL in `[0, MaxLeaseTTL]` (`NewLessor.spec`'s
-    -- premise; the server's from `bootCfgOk`'s raft clock): `Promote`'s floor class (`xClass`)
-    ⌜0 ≤ sint.Z mt ∧ sint.Z mt ≤ 946080000⌝ ∗
     -- (r41, ledger 2026-12-09 r41) the revoke rate in `[995, 1333333333]` (the default `1000`): `Promote`'s floor class
     -- (`xClass`) and its piled refreshes' no-overflow bound (a target `3·rr/4 ≥ 746`)
     ⌜995 ≤ sint.Z rr ∧ sint.Z rr ≤ 1333333333⌝)

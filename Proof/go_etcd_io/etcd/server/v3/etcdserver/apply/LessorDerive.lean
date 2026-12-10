@@ -296,7 +296,7 @@ theorem isApplyLessor_of_lessorInv
       Pre Q Post U w ε) $$ [Hcs Hown Hrvk Hwt Hrt Hbe Hrb HU HUf Heh Hwg]
     · iframe; iframe #
     iintro !> %l %err ⟨Hrt, Hbe, Heh, (⟨%Hne, #Herr, Hown, Hrvk, HPre, Hrb, HU⟩ |
-      ⟨%Hok, Hown, Hrvk, HPost, #HID, #Hlive, ⟨%mt, -, #Ht, Hrb, HU, #Hreq⟩⟩)⟩
+      ⟨%Hok, Hown, Hrvk, HPost, #HID, #Hlive, ⟨%mt, #Hmt, #Ht, Hrb, HU, #Hreq⟩⟩)⟩
     · iapply HΦ
       iframe Hrt HBT Heh
       isplitr
@@ -314,6 +314,12 @@ theorem isApplyLessor_of_lessorInv
       iapply Hcl $$ %rs.bk %(fun _ _ => rfl) %(fun h => h) [$Hrb $Hbe]
     · obtain ⟨Herr, Hln, Hid0, Httl, Hnin⟩ := Hok
       subst Herr
+      -- the lessor's minimum at most `MaxLeaseTTL` (`lessorCfg`'s cell, the one `Grant` read)
+      ihave #Hcfg' := Hcfg
+      iunfold lease.lessorCfg at Hcfg'
+      icases Hcfg' with ⟨%mt0, %cpp0, %cl0, %ci0, %lg0, %rr0, #Hmt0, %Hmtb, -⟩
+      ihave %Hmteq := typedPointsto_agree_wand _ _ _ _ _ $$ Hmt0 Hmt
+      subst Hmteq
       iapply HΦ
       iframe Hrt HBT Heh
       isplitr
@@ -331,13 +337,16 @@ theorem isApplyLessor_of_lessorInv
         iapply (hTTL l _ DFrac.discard) $$ [$Hpkg $Ht]
         iintro !> -
         iapply HΦ'; itrivial
-      iexists (lease.grantTTL mt ttl)
+      iexists (lease.grantTTL mt0 ttl)
       iframe Ht
       isplitr
-      · ipureintro; exact lease.grantTTL_ge mt ttl
-      rw [show restGrantT id (lease.grantTTL mt ttl) rs = { rs with bk := (mvcc.rbSet rs.bk mvcc.leaseName (u64Le id).reverse (lease.leaseEnc id (lease.grantTTL mt ttl) (W64 0))) } from rfl]
+      · ipureintro
+        refine ⟨lease.grantTTL_ge mt0 ttl, ?_⟩
+        unfold lease.grantTTL maxLeaseTTL
+        split <;> omega
+      rw [show restGrantT id (lease.grantTTL mt0 ttl) rs = { rs with bk := (mvcc.rbSet rs.bk mvcc.leaseName (u64Le id).reverse (lease.leaseEnc id (lease.grantTTL mt0 ttl) (W64 0))) } from rfl]
       iapply Hcl $$ %(mvcc.rbSet rs.bk mvcc.leaseName (u64Le id).reverse
-          (lease.leaseEnc id (lease.grantTTL mt ttl) (W64 0)))
+          (lease.leaseEnc id (lease.grantTTL mt0 ttl) (W64 0)))
         %(fun n hn => by unfold mvcc.rbSet; rw [GMap.lookup_insert_ne _ _ (Ne.symm hn)])
         %(fun _ => by simp [mvcc.rbSet]) [$Hrb $Hbe]
   isplitr

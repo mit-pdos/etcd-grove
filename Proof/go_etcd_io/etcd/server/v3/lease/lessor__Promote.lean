@@ -205,7 +205,7 @@ theorem lease.lessor.Promote.wp_proof
   -- live lease's TTL in the cap (`lessorTtls_capped`)
   ihave #Hcfg' := Hcfg
   iunfold lessorCfg at Hcfg'
-  icases Hcfg' with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, #Hmt, -, -, -, -, -, -, #Hrr, %Hrr0, %Hmtb, %Hrrb⟩
+  icases Hcfg' with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, #Hmt, %Hmtb, -, -, -, -, -, -, #Hrr, %Hrr0, %Hrrb⟩
   icases Hstr with ⟨#Hsr, #Hmtt, #Htts⟩
   ihave #Hcap := lessorTtls_capped (GF := GF) lp M mt Hmtb.1 Hmtb.2 $$ [$Htts $Hmt]
   ihave #Hcap' := Hcap
