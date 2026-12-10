@@ -31,6 +31,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.BootFirstHard
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendRestartAt
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.ValidSnapshotEntriesTornFresh
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWalDirWriteable
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Unsaved
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartSnaps
@@ -510,6 +511,119 @@ theorem bootFirstG.haveWAL_tornA [inj : go.BasicIntoValInj]
    bootFirstG.haveTorn_torn hOpen cfg a id cid σ Hs qp hU hD hN hA hC hP⟩
 
 end torn
+
+section torn0
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+
+/-- (t0) **No index is below `Create`'s base index** (`walFresh`'s is `0`). -/
+theorem walFresh_base_not_lt (x : w64) : ¬ (uint.Z x < uint.Z walFresh.base.index') := by
+  show ¬ (uint.Z x < uint.Z (W64 0))
+  word
+
+/-- (t0, F12 (D1), coordinator-E #84 7594618493) **The `haveWAL` path's input at a first start's torn WAL** (case (D),
+`bootFirstG.haveBackend.law`'s `Fh`): `bootstrapBackend.specRestartAt true`'s pre at `Create`'s contents (`walFresh`,
+history `[]`) and the form `walFilesTornF` (the torn files and `snapNoDbs`, `ValidSnapshotEntriesTornFresh.lean`): the
+feature gate, `ETCD_VERIFY` off, the term fact, the directory facts, the backend's name holding `D` (a database, or no
+file and `D = ∅`) at the meta keys `m0`, its stored pair `0` or committed, the torn files, `snapNoDbs`, the area's share,
+the caller's link and row. No snapshot directory, revival, `D ≠ ∅` or `storage.snapOpensOk`: at base index `0` the
+recovery is never taken. -/
+def bootFirstG.tornFh0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (a : WalA GF)
+    (id cid : w64) (qp : Qp) (D : backend.Data) (m0 : MetaCI) (Lk : TLink GF)
+    (Ir : backend.BNames → IProp GF) : IProp GF :=
+  iprop((⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+    ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗
+    ⌜a.dir = cfg.DedicatedWALDir' ∧ a.dir ≠ [] ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧
+      Fs.PathFits a.dir ∧ metaIs D m0⌝ ∗
+    backend.fileHolds (config.backendPathOf cfg.DataDir') D ∗
+    (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
+    walFilesTorn a id cid walFresh [] ∗ snapNoDbs a ∗ walAreaHeld a qp ∗
+    Lk.B ∗ (∀ γB : backend.BNames, Ir γB))
+
+/-- (t0) **`bootstrapBackend(cfg, true)` at a first start's torn WAL** (`specRestartAt true walFilesTornF`): an error, or
+the torn files and the record at the files' base pair. -/
+theorem bootFirstG.haveBackend_torn0
+    (hBB : bootstrapBackend.specRestartAt (GF := GF) (hG := hG) true walFilesTornF (fun _ => iprop(True))
+      (fun _ => iprop(False)))
+    [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster) (a : WalA GF) (id cid : w64)
+    (qp : Qp) (D : backend.Data) (m0 : MetaCI) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
+    (h1 : cfg.DataDir'.length < 2 ^ 60) (h2 : bootCfgOk cfg) (h3 : N + 7 + bootWB ≤ backend.wbInit)
+    (h4 : storage.dbOpensOk) :
+    bootFirstG.haveBackend.law (GF := GF) (hG := hG) cfg
+      (bootFirstG.tornFh0 cfg cl a id cid qp D m0 Lk Ir) (bootFirstG.tornFh1 a id cid walFresh [] qp) := by
+  iintro %Φ ⟨#Hpkg, #Hzlg, Hh⟩ HΦ
+  iunfold bootFirstG.tornFh0 at Hh
+  icases Hh with ⟨Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, Hfiles, Hno, Harea, HLB, HIr⟩
+  obtain ⟨hd, hn, hA, hC, hP, hm⟩ := hprem
+  ihave Hfiles : walFilesTornF a id cid walFresh [] $$ [Hfiles Hno]
+  · iunfold walFilesTornF
+    iframe Hfiles Hno
+    ipureintro; exact ⟨rfl, rfl⟩
+  wp_apply (hBB cfg N cl a id cid walFresh [] qp D m0 ∅ (walFresh.base.index', W64 0) iprop(True) iprop(True)
+      Lk Ir h1 h2 h3 h4 (fun h => nomatch h))
+    $$ [Hfg Hfile Hfiles Harea HLB HIr] as %bkl %err Hr
+  · iframe Hfg Hfile Hfiles Harea HLB HIr; try iframe #
+    isplitr
+    · ipureintro
+      exact ⟨hd, hn, hA, hC, hP, fun h => (walFresh_base_not_lt _ h).elim, hm, rfl,
+        fun h => (walFresh_base_not_lt _ h).elim⟩
+    isplitr
+    · iintro %h; exact (walFresh_base_not_lt _ h).elim
+    isplitr
+    · iintro !> %h; exact (walFresh_base_not_lt _ h).elim
+    isplitr
+    · iintro !>; itrivial
+    iintro %j %_ Hf
+    iexfalso; iexact Hf
+  iapply HΦ
+  icases Hr with (%he | ⟨%he, Harea, Hfiles, -, %bk, %γA, %cil, %d, %Dn, Hbk, -, ⟨%co, Hsn⟩, -⟩ |
+    ⟨%hf, -⟩)
+  · ileft; ipureintro; exact he
+  · iright
+    isplitr
+    · ipureintro; exact he
+    iunfold walFilesTornF at Hfiles
+    icases Hfiles with ⟨Hfiles, -, -⟩
+    iunfold bootFirstG.tornFh1
+    iframe Harea Hfiles
+    iexists bk, co, (W64 0, W64 0)
+    iframe Hbk
+    iExactEq Hsn
+    rfl
+  · simp at hf
+
+/-- (t0, F12 (D1), coordinator-E #84 7594618493) **The three `haveWAL` laws of `bootFirstG` at a first start's torn WAL**
+(case (D)'s `walFilesTorn` arm of `wal.Unsaved.wp_tornA2`, at a first start): at `Fh := tornFh0 …`,
+`Fh1 := Fh2 := tornFh1 … walFresh [] …`, over `bootstrapBackend.specRestartAt true walFilesTornF` (whose
+`ValidSnapshotEntries` is the `?` law `wal.ValidSnapshotEntries.tornFreshLaw`), `bootstrapWalDirWriteable.spec` and
+`openWALFromSnapshot.spec` (at `hard`, the witness `walTornI`). -/
+theorem bootFirstG.haveWAL_tornA0 [inj : go.BasicIntoValInj]
+    (hBB : bootstrapBackend.specRestartAt (GF := GF) (hG := hG) true walFilesTornF (fun _ => iprop(True))
+      (fun _ => iprop(False)))
+    (hDW : bootstrapWalDirWriteable.spec (GF := GF) (hG := hG))
+    (hOpen : openWALFromSnapshot.spec (GF := GF) (hG := hG))
+    [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster) (a : WalA GF) (id cid : w64)
+    (qp : Qp) (D : backend.Data) (m0 : MetaCI) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
+    (h1 : cfg.DataDir'.length < 2 ^ 60) (h2 : bootCfgOk cfg) (h3 : N + 7 + bootWB ≤ backend.wbInit)
+    (h4 : storage.dbOpensOk)
+    (hU : cfg.UnsafeNoFsync' = false) (hD : a.dir = cfg.DedicatedWALDir') (hN : a.dir ≠ [])
+    (hA : WalFs.InArea a.r a.dir go!"wal") (hC : cleanAbsPath a.r) (hP : Fs.PathFits a.dir) :
+    bootFirstG.haveBackend.law (GF := GF) (hG := hG) cfg
+        (bootFirstG.tornFh0 cfg cl a id cid qp D m0 Lk Ir) (bootFirstG.tornFh1 a id cid walFresh [] qp) ∧
+      bootFirstG.haveDirW.law (GF := GF) (hG := hG) cfg (bootFirstG.tornFh1 a id cid walFresh [] qp)
+        (bootFirstG.tornFh1 a id cid walFresh [] qp) ∧
+      bootFirstG.haveTorn.law (GF := GF) (hG := hG) cfg (bootFirstG.tornFh1 a id cid walFresh [] qp) :=
+  ⟨bootFirstG.haveBackend_torn0 hBB cfg N cl a id cid qp D m0 Lk Ir h1 h2 h3 h4,
+   bootFirstG.haveDirW_torn hDW cfg a id cid walFresh [] qp hD,
+   bootFirstG.haveTorn_torn hOpen cfg a id cid walFresh [] qp hU hD hN hA hC hP⟩
+
+end torn0
 
 section unsaved
 variable [GooseExts] [GooseSemantics] [GooseInterp]

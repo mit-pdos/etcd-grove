@@ -30996,3 +30996,26 @@ pass at fork `ffcd2bf`).
   `LeaseTimeToLive` forwards in every auth setting and lease mode). A defs draft no axiom asserts: no trust impact.
   `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
   it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).
+## 2026-12-10 — F12 (D1) t0: the first-start torn route at (D), a new `?` law `wal.ValidSnapshotEntries.tornFreshLaw` with the premise `snapNoDbs` (branch `robust-f12-t0/2026-12-10`; coordinator-E #84 7594618493)
+
+- **Spec:** new, `Spec/go_etcd_io/etcd/server/v3/etcdserver/ValidSnapshotEntriesTornFresh.lean`:
+  `wal.ValidSnapshotEntries.tornFreshLaw := wal.ValidSnapshotEntries.specFilesAt true (fun _ => walFilesTornF)
+  walFilesTorn (fun _ => True) (fun _ => False)`, with `walFilesTornF a id cid σ Hs := walFilesTorn a id cid σ Hs ∗
+  ⌜σ = walFresh ∧ Hs = []⌝ ∗ snapNoDbs a` and `snapNoDbs a` (the member's snapshot directory holds no `.snap.db`: the claims
+  on every index's `.snap.db` name, free in every crash, at some fraction, `snapFreeAllQ`). A pending hypothesis of the
+  linked first-start torn result (`bootFirstG.haveWAL_tornA0_linked`), as `h_tornLaw` is of the restart's. SpecPlan: none.
+- **Defect (of the existing statements):** no statement of `bootstrapBackend(cfg, true)` covers (D)'s torn first-start files
+  at an empty or absent `db`. `specRestartAt false` premises `D ≠ ∅ ∧ storage.snapOpensOk` and its VSE law (`tornLaw`)
+  needs `snapDirInvB` and the revival; `specRestartAt true` fits (`D = ∅` allowed, the `.snap.db` wand and `snapOpensOk`
+  vacuous at base index 0) but needs `ValidSnapshotEntries` to return the base pair on the torn files, which
+  `wal.ValidSnapshotEntries.spec`'s torn disjunct (any whole snapshot record of the pre-crash `H0`) does not give.
+- **Why the premise:** without it the law is false: a member that received a snapshot before its first `Save` completed
+  (rafthttp's `SaveDBFrom` saved `<index>.snap.db`, then the raft loop's first `Ready` carries the snapshot and its
+  `SaveSnap` writes a whole snapshot record, then a torn later frame) has a torn `Save` holding a whole snapshot record above
+  `(0, 0)`. With `snapNoDbs`, no such snapshot was received (its `.snap.db` would be saved first), so only `Create`'s
+  `(0, 0)` is valid.
+- **Evidence:** `/shared/tmp/ps2/f12/t0/text.md`; #84 7594563439 (the lead's text and the coverage gap), d4 7594590323
+  (`snapNoDbs` follows from `snapLeft`, and from `bootstrapSnapshot`'s `snapFreeAll` post).
+- **Change:** new law and its two definitions; no existing text edited. `snapNoDbs` is a borrowed resource (returned with
+  the files), not persistent: the file extension has no persistent fact of a name's absence.
+- **Decision:** approved, coordinator-E #84 7594618493 (with the premise).
