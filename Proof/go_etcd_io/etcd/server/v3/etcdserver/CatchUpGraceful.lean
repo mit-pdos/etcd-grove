@@ -62,7 +62,7 @@ theorem bootstrappedWAL.catchUpWithBackend.spec_le (hCU : bootstrappedWAL.catchU
     omega
   inext
   iintro %err ⟨HRT, Hp⟩
-  icases Hp with (⟨%herr, Hw, -, -, -⟩ | ⟨-, -, -, -, %m, #Hm, %hm⟩ | ⟨-, %ci, %ciTerm, %rt, #Hc, -, %hc, -⟩)
+  icases Hp with (⟨%herr, Hw, -, -, -⟩ | ⟨-, -, -, -, %m, #Hm, %hm⟩ | ⟨-, %ci, %ciTerm, %rt, #Hc, %hc, -⟩)
   · subst herr
     iapply HΦ
     iframe Hw Hst HRT
