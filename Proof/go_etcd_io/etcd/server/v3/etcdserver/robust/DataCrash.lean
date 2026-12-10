@@ -713,7 +713,7 @@ theorem dataKeptOnce (L : GooseLocalGS GF) (c : DataN) (V' : Hist) (jd jm js : I
     rcases List.mem_cons.1 hx with rfl | hx
     · unfold NameOk; decide
     · cases hx
-  rw [hsd, lookup_joinPath (st := Hist.st c.R Vs) hRok hrd hok] at hl
+  rw [hsd, lookup_joinPath (st := Hist.st c.R Vs) hRok.1 hrd hok] at hl
   obtain ⟨jm', h1, h2⟩ := walk_two hl
   rw [histSt_tree] at h1 h2
   have eD : ∀ b, Vs.now.entry jd b = cd.val jd (fun _ => True) b :=

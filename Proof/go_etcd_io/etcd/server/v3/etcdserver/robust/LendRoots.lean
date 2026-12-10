@@ -38,7 +38,7 @@ open Iris Iris.BI Iris.ProofMode Fs
 
 section lendRoots
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
+variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 
