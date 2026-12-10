@@ -31577,4 +31577,6 @@ pass at fork `ffcd2bf`).
   `fresh?` and `born` (`compWalLife_growStable`); `fun _ => True` trivially.
 - **Change:** `walGrowStable X := ∀ md H m H' m', (WalAbs.made md H m).born → H <+: H' → m ≤ m' → X (.made md H m) ⊢
   X (.made md H' m')`, a conjunct of `.kept`'s pure premise.
-- **Decision:** proposed to coordinator-E #84 7599950109, pending; implemented as proposed on the lead's instruction.
+- **Decision:** approved, coordinator-E #84 7600000203 (R6-3, with the A2 shape; `s0_gate` re-run once
+  `walGrowStable` is in the law set). It is not: `s0_gate`'s laws (`compSWAlloc`, `compSrvCrash`, `compSrvBorn`,
+  `memBootFK`) name no `bootRestartS` (its only use is `kept_holds`), so `s0_gate` is unchanged and needs no re-run.
