@@ -30256,3 +30256,19 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   give (D), and the robust store holds the torn first `Save`'s area as its own area D (`walAreaTornAK`).
 - **Decision:** approved, coordinator-E #84 7580423727 (D1 as corrected, "the pre gains case (D): claim more"); the
   two rows go to Frans in the next packet.
+
+### 2026-12-10 #84 F12 (D1) plan step 3 (zeldovich-proving-2, branch `robust-f12-d1b/2026-12-10`): `openWALFromSnapshot.spec` gains `hard : Bool`
+- **Spec:** `openWALFromSnapshot.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/openWALFromSnapshot.lean`); new def
+  `walFilesSnapTH` (`Proof/.../etcdserver/OpenWalDefs.lean`).
+- **Defect:** the spec says nothing of a WAL whose last segment ends at a hard decoder stop or a `Type`-0 record (case
+  (D) of `memberAreasLeft`, the torn first `Save`): its pre needs the newest pair or `walTornI`, so `bootstrap`'s
+  `haveWAL` path at (D) cannot be followed to Go's `Fatal`.
+- **Evidence (Go):** `TestTornFirstSaveMidSector` (`nonissues/etcd-wal-torn-tail-mid-sector.md`), WT-1
+  (`nonissues/etcd-wal-torn-type-byte-unbootable.md`): `ReadAll` fails, no restart, `Fatal` (bootstrap.go:840-866).
+- **Change:** first binder `hard : Bool`; pre `walFilesSnapTH hard …` (`walFilesSnapT`'s rows and, at `hard`,
+  `walDecStopI a.dir i` at the same incarnation; `walFilesSnapT_TH`/`walFilesSnapTH_T`: `false` is `walFilesSnapT`);
+  post `if hard then False else <the text before>`. Callers pass `false`. Proved over `WAL.ReadAll.spec` at `hard`
+  (only the error arm): `errors.Is` false -> `Fatal`; true -> `Repair` -> the next `ReadAll` fails -> `Fatal`. New
+  defs-tier lemma `bootFirstG.haveTorn_hard` (`robust/BootFirstHard.lean`): `bootFirstG.haveTorn.law` at the files
+  with the witness. Polarity: `false` unchanged, `hard = true` a proved added case (claims more).
+- **Decision:** approved, coordinator-E #84 7589517042 (text: `/shared/tmp/ps2/f12/d1b/openwal-text.txt`).

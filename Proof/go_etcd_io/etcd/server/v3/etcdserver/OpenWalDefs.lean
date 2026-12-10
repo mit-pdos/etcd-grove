@@ -130,6 +130,39 @@ def walFilesSnapT (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist
     ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗
     (⌜some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨ WalFs.walTornI a.dir i))
 
+/-- (F12 (D1), 2026-12-10, coordinator-E #84 7589517042) **A restart's files at the snapshot pair `s` or torn,
+their incarnation's tail at a hard decoder stop when `hard`**: `walFilesSnapT`'s rows and, at `hard`,
+`walDecStopI a.dir i` at the same incarnation (`Unsaved`'s or `ValidSnapshotEntries`' pin mints it: the last segment's
+reader, after the history, ends at a `proto`/CRC error or a `Type`-0 record, `TailHard`). `walFilesSnapTH false` is
+`walFilesSnapT` (`walFilesSnapT_TH`, `walFilesSnapTH_T`). -/
+def walFilesSnapTH (hard : Bool) (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (s : w64 × w64) :
+    IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
+    WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗
+    (⌜some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨ WalFs.walTornI a.dir i) ∗
+    (if hard then WalFs.walDecStopI a.dir i else (True : IProp GF)))
+
+theorem walFilesSnapT_TH (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (s : w64 × w64) :
+    walFilesSnapT (GF := GF) a id cid σ Hs s ⊢ walFilesSnapTH false a id cid σ Hs s := by
+  unfold walFilesSnapT walFilesSnapTH
+  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, Ho⟩
+  iexists i, d
+  iframe Hd Hn Hu Hc Ho
+  simp only [Bool.false_eq_true, ite_false]
+  isplitr
+  · ipureintro; exact hf
+  ipureintro; trivial
+
+theorem walFilesSnapTH_T (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (s : w64 × w64) :
+    walFilesSnapTH (GF := GF) false a id cid σ Hs s ⊢ walFilesSnapT a id cid σ Hs s := by
+  unfold walFilesSnapT walFilesSnapTH
+  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, Ho, -⟩
+  iexists i, d
+  iframe Hd Hn Hu Hc Ho
+  ipureintro; exact hf
+
 /-- **A restart's files whose incarnation is torn** (exclusive): `ReadAll` on them fails. (AR-10 graceful rows,
 2026-12-03) Nothing purged (`d.cut = 0`), as `walFilesRT`, which they come from. -/
 def walFilesTorn (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) : IProp GF :=
