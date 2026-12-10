@@ -35142,4 +35142,43 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   - Size: `γcl`'s split changes at its five allocations and `claimHalf`; `srvAppliedBody`'s producers
     (`setAppliedIndex`, `applied_jump`, `applied_predeposit`, the builds); likely 500-900 lines.
 - **Status:** stopped (pg31) before any Lean edit of T3; T1″ (A) applied and green (pg31).
-- **Decision:** open (coordinator-E).
+- **Decision:** T3′ approved (coordinator-E, #84 7599833134), with conditions; see "2026-12-11 pg32 (S7b)".
+
+## 2026-12-11 pg32 (S7b): T3′ in progress (the floor's laws proved; its placement planned)
+
+- **Spec:** T3′ (entry above), approved by coordinator-E (#84 7599833134): the floor at the applied index's authority
+  (`srvAppliedBody`, with a share of `γcl`): `srvRLogLb γr.raft P -∗ ⌜ai0 + |P| ≤ a → kvClaim P ≤ c⌝` at the current
+  `a` and `c`; `LeaseClaimCurrent` (at `h = none`) takes `[∗list] P ∈ Ps, appliedPrefixLb γr P` and returns `⌜b = true
+  → claim ≠ 0 → ∀ P ∈ Ps, kvClaim P ≤ claim⌝`. E's conditions: every writer of the ghost applied index named in the
+  floor's docstring; `ApplyLeasePrimary` raises `c`; the restart arms from the image's applied prefix and
+  `loadLeaseClaim`'s claim; `srvAppliedBody` walked first.
+- **Walk** (`tmp/fpwalk.py` on `tmp/pg24/tcb.json`; chains by `tmp/fppath.py`, `tmp/pg32-walk.sh`): `srvAppliedBody`
+  reaches no axiom. Its mode-`on` twin `srvAppliedBodyM`, which the floor needs too (`srvLeaseClaimInv` is in
+  `srvFieldsAtM`, the auth-on arms), reaches 7, each through a PREMISE only: `leaseTimeToLive`, `rangeStream`
+  (`isServerReadM` in the pre), `monitorClusterVersions` (`srvMonitorPermitM`), `monitorStorageVersion`,
+  `NewPeerHandler_dist`, `etcd_noRefusal` (`isServerReqM` in the pre/left side), `Serve_dist` (`memberUpL` in the pre).
+  No axiom has either in its post.
+- **Writers of the ghost applied index** (`γr.applied`'s authority, `monoNat_halves_update`/allocation):
+  `EtcdServer.setAppliedIndex` (`EtcdServer__setAppliedIndex.lean:103`, both modes' body `srvAppliedBodyM`);
+  `applied_jump` (`InvRequest.lean:3527`, off) and `applied_jumpM` (`AppliedOn.lean:152`, on) (`applySnapshot`); the
+  allocations `srvIndices_alloc` (`BuildAlloc.lean:331`, no caller), `srvIndices_allocM` (`ServerOn.lean:272`, fresh),
+  `srvIndices_allocR` (`NewServerRFacts.lean:686`, restart). Openers that close at the same `a` (carry the floor):
+  `applied_predeposit(M)`, `InvRequest.lean:3595, 3620, 3716`, `ReadOn.lean:915`, `getAppliedIndex`,
+  `ApplyNormalOn.lean:391`, `ServerOnDefs.lean:174`. Writers of `γcl`: `ApplyLeasePrimary` (`srvClaimLatest_wp_store`,
+  `LeasePrimaryOps.lean:104`), `loadLeaseClaim` (before the applied invariant exists: `tmp/pg32-restarts.md`).
+- **Done (pg32, green):** `claimFloor γr a c` and its laws in `AppliedPrefix.lean`: `claimFloor_of_log` (from the
+  applied log `A` through `a` with `kvClaim A ≤ c`: every start and every raise of `a`), `claimFloor_raise` (a raise
+  of `c`), `claimFloor_applied(s)` (the reader, against `appliedPrefixLb`s and the authority). Not placed yet.
+- **Found while planning the placement (not text changes beyond T3′, but the sites' size):**
+  1. both bodies hold it (`srvAppliedBody`, `srvAppliedBodyM`), at a third share of `γcl`: the apply thread's `½`
+     (`claimHalf`) split `¼ + ¼` after `loadLeaseClaim` (R0/R1 of `tmp/pg32-restarts.md`);
+  2. `ApplyLeasePrimary` must then open the applied invariant at its `Store` (all three shares of `γcl`): its spec
+     gains `srvAppliedInvM s E γr` (a premise; it names no `γr` today), and `c + 1` must not wrap (`kvClaim_le_length`
+     with the applied log's length bound);
+  3. `setAppliedIndex`/`applied_jump(M)` need the applied raft log through the new index and `kvClaim` of it at most
+     the apply thread's claim: `applied_predeposit`'s `kvLogAt γr v' L` names that log; `srvAppliedPre` can keep it;
+  4. the mode-off apply thread's claim is `kvClaim (pre ++ A)`, the mode-on's `kvClaim A`; every arm has `pre = []`
+     (`srvClaimM_pre_nil`), which the off sites must carry.
+- **Status:** in progress; the next session places the floor (items 1-4), then S7b's `confirmLeaseClaim` and
+  `leaseFreshRead` steps.
+- **Decision:** approved (T3′); the placement as above unless E objects to item 2's premise.

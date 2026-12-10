@@ -3223,3 +3223,26 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   prefixes given in the pre. Open for coordinator-E. **Restart-arm discharge: not reached** (it is T3's).
 - **Not done (wait for T3′):** the threading, `confirmLeaseClaim`'s `stampOkK`, the registration in `leaseFreshRead`.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
+
+## pg32 (2026-12-11, promise ghost session 32: T3′ approved; the floor's laws proved, its placement planned)
+
+- **T3′ approved** (coordinator-E, #84 7599833134; ledger "2026-12-11 pg32 (S7b)", which records the conditions).
+- **Walk first** (`tmp/fpwalk.py` on `tmp/pg24/tcb.json`, chains `tmp/fppath.py`): `srvAppliedBody` reaches no axiom;
+  `srvAppliedBodyM` (the floor's mode-`on` home too) reaches 7, each in a premise only (`leaseTimeToLive`,
+  `rangeStream`, `monitorClusterVersions`, `monitorStorageVersion`, `NewPeerHandler_dist`, `etcd_noRefusal`,
+  `Serve_dist`). No post: not a stop.
+- **Writers of the ghost applied index:** `setAppliedIndex`, `applied_jump`/`applied_jumpM`, and the allocations
+  `srvIndices_allocM` (fresh), `srvIndices_allocR` (restart), `srvIndices_alloc` (no caller); the openers that close at
+  the same index and the `γcl` writers (`ApplyLeasePrimary`, `loadLeaseClaim`) in the ledger entry.
+- **Done, green (VM, `tmp/pg32-b1.log`):** `claimFloor γr a c` and its laws (`claimFloor_of_log`, `claimFloor_raise`,
+  `claimFloor_applied`, `claimFloor_applieds`) in `AppliedPrefix.lean`.
+- **The start/restart table** (`tmp/pg32-restarts.md`): fresh R0 (`NewServer.wp_proofGAtA_keeps`, floor at `A = []`)
+  and restart R1 (`NewServer.wp_proofRG`, floor at the image's `A`, claim `kvClaim A` from `loadLeaseClaim`); in both
+  `γcl` is allocated and `loadLeaseClaim` run before the applied invariant, so the floor's share splits off the
+  apply thread's half in between.
+- **Not done (next session):** placing the floor in `srvAppliedBody(M)` (its docstring to name the writers above), with
+  `γcl` split `½` (claim inv) `+ ¼` (`claimHalf`) `+ ¼` (the floor); `ApplyLeasePrimary.spec` gains `srvAppliedInvM s E
+  γr` (its `Store` moves all three shares; `c + 1` unwrapped by `kvClaim_le_length`); `setAppliedIndex`/`applied_jump(M)`
+  take the applied raft log's claim (`srvAppliedPre` can keep `kvLogAt`'s log); `LeaseClaimCurrent`'s T3′ text; then
+  `confirmLeaseClaim`'s `stampOkK` and `leaseFreshRead`'s registration (`appliedPrefixLb_of_reads`).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
