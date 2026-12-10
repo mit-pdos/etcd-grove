@@ -148,8 +148,8 @@ abbrev bootstrapBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (haveWAL : Bool)
     (rp : Option (BootRestartArgs GF)) (N : Nat)
-    -- (keepfix (c)) the server's cluster: the consistent index's triple predicate `srvCITriple0 cl` and
-    -- the batch lock's resource `metaTMR cl` (until then any pair predicate `CP`)
+    -- (keepfix (c)) the server's cluster: the pair predicate `srvCIP cl` (until S4-A `srvCITriple0 cl`; step 2's T1′
+    -- certified) and the batch lock's resource `metaTMR cl` (T3 certified) (until then any pair predicate `CP`)
     (cl : Cluster)
     -- (d6 §13.10) the caller's link and row, which the post's protocol invariant and boot backend carry
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
@@ -180,10 +180,13 @@ abbrev bootstrapBackend.spec : Prop :=
           (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms)⌝ ∗
         backend.fileHolds (config.backendPathOf cfg.DataDir') D ∗
         (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
+        -- (keepfix (c) step 2, T3′) the backend's raft-term key certified (the restart contract's T5 premise)
+        rkCert cl (metaRaftTermOf D) ∗
         walFilesR a id cid σ Hs ∗ walAreaHeld a qp ∗
         (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
           snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') Ds R') ∗
-        □ (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ ⌜ms.1 = W64 0⌝ ∨ □ srvCIPair cl ms.1 ms.2))
+        □ (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ ⌜ms.1 = W64 0⌝ ∨ □ srvCIPair cl ms.1 ms.2) ∗
+        □ (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ rkCert cl (metaRaftTermOf Ds)))
       | _, _ => iprop(False)) ∗
       Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #haveWAL))

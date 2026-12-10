@@ -439,7 +439,7 @@ theorem dataImageOk (k : SrvKN GF) (dd : GoString) (cl : Cluster) (sl : Option G
   icases Himg with ⟨%i, %A, %m, #Hi⟩
   ihave #Hi' := Hi
   iunfold bkImg at Hi'
-  icases Hi' with ⟨#Hlb, %hp, #Hmv, #Hconf, #Hrow⟩
+  icases Hi' with ⟨#Hlb, %hp, #Hmv, #Hrk, #Hconf, #Hrow⟩
   have hidx : metaIdxOf D = i := metaIdxOf_encMeta (bkImage.bkImgRest_ci hp.2.1)
   have hc' := hc; rw [hidx] at hc'
   ihave Hrow2 : iprop(snapRowB2 k.γ dd σ i k.γd c ∗ monoNatAuthOwn γf 1 f) $$ [Hfa]

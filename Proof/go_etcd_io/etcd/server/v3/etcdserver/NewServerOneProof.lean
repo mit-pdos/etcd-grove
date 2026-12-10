@@ -42,7 +42,7 @@ theorem srvMemberDir_solo_stopped (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd 
     srvMemberDir (GF := GF) .solo γ ρ id dd (.stopped w) ⊢
       (letI : MemStorReg GF := ⟨γ.reg⟩
        iprop(⌜restartNames w.ρo ρ ∧ ¬ clusterNoSnap γ.cl⌝ ∗
-        srvDiskImageAt γ w.ρo id dd w.S w.σ w.i w.A w.D w.mb w.M)) := by
+        srvDiskImageAt γ w.ρo id dd w.S w.σ w.i w.A w.D w.mb w.M ∗ rkCert γ.cl (metaRaftTermOf w.D))) := by
   unfold srvMemberDir; exact .rfl
 
 theorem bootContract_stopped (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
@@ -140,7 +140,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   obtain ⟨HrbN, Hbwb⟩ := hc4
   icases bootContract_stopped R cfg U γ id N dir w $$ Hboot with ⟨#Hboot, %Hret0⟩
   ihave #HbootR := bootstrapAtR_of_restart cfg U γ id N dir w.σ w.i w.A w.D w.M $$ Hboot
-  icases srvMemberDir_solo_stopped γ ρ id cfg.DataDir' w $$ Hdir with ⟨%hd, Himg⟩
+  icases srvMemberDir_solo_stopped γ ρ id cfg.DataDir' w $$ Hdir with ⟨%hd, Himg, #HrkD⟩
   obtain ⟨HrN, Hnsm⟩ := hd
   icases srvReqIds_elim ρ E₀ id $$ Hids with
     ⟨%Hpfx, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hids, Hwtok, #Hpmint, #Hrdctx⟩

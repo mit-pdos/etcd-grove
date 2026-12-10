@@ -74,7 +74,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
         (lkStepR_srvLink_hook γ γr γw (stLoaded γ st) i)) $$ [Hst Htok Hrt Hlh] [HΦ Hmt HTM Happ Hbe]
     · iframe Hcipkg Hci Hinv Hst Htok Hrt Hlh
       -- (keepfix (c)) the applying triple's predicate, the caller's
-      iright; imodintro; iapply (srvCIP_of_triple0 cl γ.reg γ.dn i t rt); iexact HP
+      iright; imodintro; iapply (srvCIP_of_triple cl γ.reg γ.dn i t rt); iexact HP
     iintro Hst Hrt Hlh
     (try wp_auto)
     iapply HΦ

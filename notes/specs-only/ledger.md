@@ -30313,6 +30313,99 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   become satisfiable (S0's gate checks one `P` meets them all, X/S0Witness.lean).
 - **Decision:** approved, coordinator-E #84 7581368028 (with 12, R3, R9's slot side and finding 1's lazy tie, which
   follow in this batch).
+## 2026-12-10 — cindex step 2 (keepfix (c) step 2): the raft term saved with the consistent index is certified (`srvRtCert`) (branch `robust-cindex2/2026-12-10`; coordinator-E #84 7582099257)
+
+- **Spec:** the server's consistent-index predicate `srvCIP` (`Proof/.../etcdserver/CIPair.lean`, `ciPairInv`'s, in `isCI`
+  of `bootOk`/`bootOkRK`/`isServerCI`), the post-lock hook's contract `hookSpec` (`InvServer.lean`), the backend
+  meta-keys resource `metaTMR`/`metaRkOk` (`CindexBackend.lean`), the restart's `bootOkRK` `Hrt` row and
+  `bootstrapRestartContract`'s pre (`InvRestart.lean`), the crash image's pair row (`InvCrashImage.lean`), and the apply
+  chain's internal specs that carry the raft-term mirror (`applyAll`, `applyEntries`, `apply`, `applyEntryNormal`;
+  `rnRtOk`). SpecPlan: no counterpart (keepfix (c) is a fork change).
+- **Defect:** step 1 (`0550bdde55`) kept the raft term saved with each consistent index certificate-free (`rt ≠ 0`
+  only). The boot step's catch-up (fork `catchUpWithBackend`, bootstrap.go:759-819 at `94728676f`) raises the hard
+  state's term to the stored raft term `rt`; finding 1's `ahead` restart case (#84 7581349799) and raft's boot law need
+  `rt` to certify `ci`: raft committed the log through some `c ≥ ci` at a term `≤ rt` (`committedAtTerm rt c`).
+  Without the raise the stale-ack panic is reachable (`notes/keepguard-optD/stale-ack-panic.md`).
+- **Evidence:** Go at `94728676f`: `SetRaftTerm` monotone, `UnsafeSave` one triple under `pairMu`, both keys in one bolt
+  tx (cindex.go:134-149); `apply.raftTerm` the Ready's `HardState.Term`, set before Save (raft.go:226), commit raised
+  only at the current term; the raft-term key's only writer skips raft term 0 (schema/cindex.go:83-86), so it never
+  holds 0 (test `server/etcdserver/cindex/cindex_rtzero_test.go`, kept in `notes/keepguard-optD/cindex2/`); the
+  restart seed `SetRaftTerm(st.Term)` (bootstrap.go:724) with the WAL's hard state, which raft certifies
+  (`raftState_committedAtTerm`). Raft side: `nodeDriver_hardStateCommitted`, `committedAtTerm_mono_term`.
+- **Change (before → after), approved texts T1-T6 (#84 7582078361):**
+  - T1 `srvCIP cl greg gdn k t rt := srvCIPair cl k t ∗ (⌜rt ≠ 0⌝ ∨ bootIdx greg gdn k)` →
+    `… ∗ ((⌜rt ≠ 0⌝ ∗ srvRtCert cl k rt) ∨ bootIdx greg gdn k)` (the boot arm stays certificate-free).
+  - T2 `hookSpec`'s `□ srvCITriple0 cl i t rt` → `□ srvCITriple cl i t rt`.
+  - T3 `metaTMR`/`metaRkOk`'s tagged case `∃ rt, ⌜metaRaftTermOf S = some (m.1, rt) ∧ rt ≠ 0⌝` →
+    `∃ rt, ⌜… ∧ rt ≠ 0⌝ ∗ □ srvRtCert cl m.1 rt`.
+  - T4 `bootOkRK`'s `Hrt` row gains `(⌜σ.hs.Commit' = 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term')`.
+  - T5 `bootstrapRestartContract`'s pre gains T4's row and `rkCert γ.cl (metaRaftTermOf D)`
+    (`rkCert cl : Option (w64 × w64) → IProp`, `some (i, rt) => ⌜rt ≠ 0⌝ ∗ srvRtCert cl i rt`, `none => True`).
+  - T6 the crash image's pair row gains `rkCert γ.cl (metaRaftTermOf D)`.
+  - Untrusted: the apply chain's mirror premise `rt ≠ 0` gains the batch's cover `□ srvRtCov cl rt n`; `rnRtOk`'s zero
+    case gains the restart term's cover. The bridge lemma `srvCIPair ∗ srvRtCert ⊢ ∃ l e c, …` (raft's boot law's
+    premises, law 3, proving-2's) beside `CIPair.lean`.
+- **Decision:** approved, coordinator-E #84 7582099257 (law 3 both forms, T1-T6, the polarity rows; the claims-more rows
+  of the four `bootstrap.wp_proof*` go to Frans with a fresh non-author axiom review on the implemented branch).
+- **Amendment (2026-12-10, GAP-1; coordinator-E #84 7582484398, on 7582435546):** T1 as approved let `srvCIP`'s boot
+  arm stand at a non-zero raft term without a certificate, so a hook's save after the restart's
+  `SetRaftTerm(st.Term)` (bootstrap.go:724) would tag the raft-term key `(k, st.Term)` uncertified and T3 could not be
+  proved (Go: certified, `k ≤ st.Commit` after catch-up and T4's row). **T1′:** `srvCIP cl greg gdn k t rt :=
+  srvCIPair cl k t ∗ ((⌜rt ≠ 0⌝ ∗ srvRtCert cl k rt) ∨ (⌜rt = 0⌝ ∗ bootIdx greg gdn k))`. **Internal specs (proved,
+  untrusted):** `consistentIndex.SetRaftTerm.spec` and `bootstrapWALFromSnapshot.spec` (and its lens copies
+  `RestartWalBootLent`, `robust/WalRestartBoot{,Ops}`) take a one-shot update at `⊤` with a frame `R` given back
+  (`∀ k t, (⌜k = 0⌝ ∨ □ P k t rt) ={⊤}=∗ (⌜k = 0⌝ ∨ □ P k t (rtMax rt r)) ∗ R`; `bootstrapWALFromSnapshot`'s lends its
+  meta reader's `RT` to it) in place of `□ ∀ k t, P k t rt -∗ P k t (rtMax rt r)`: moving a boot index to a non-zero
+  term needs `k ≤ γ.m0.1` from the apply protocol's invariant (`cur_bootIdx_le`, with the current names'
+  `curOwn`). `ciLoadSup_get` (a load at the apply loop's raft term, AR-9's unloaded restart) takes that term's
+  certificate of the opened index. Polarity: the four `bootstrap.wp_proof*` posts' `isCI … srvCIP` claim more at a
+  restart (the same direction as the four rows already flagged; same fresh review, same Frans packet).
+- **Apply chain (internal, proved; branch `robust-cindex2-apply`, merged 596139ad8c):** the apply thread carries, beside its
+  raft-term mirror `ciRaftTerm γ.ci rtm`, the persistent `srvRtMirror cl γ.m0.1 t0 rtm` (`CIPair.lean`: `t0 ≤ rtm`,
+  `srvRtWit cl rtm`, and `rtm = 0 ∨ srvRtCert cl γ.m0.1 rtm`: the opened index certified at the mirror, what a
+  runtime load (`ciLoadSup_get`) and `wp_ci_setRaftTerm`'s boot case take); `applyThread_m0_le` (`InvApplier`).
+  Changed: `rnRtOk`'s third conjunct (the zero case carries the restart term's cover `srvRtCov cl t0 n`); the pres of
+  `EtcdServer.applyEntryNormal.specOn`, `apply.specAt`, `applyEntries.specBatchAt`, `snapshot`,
+  `snapshotIfNeededAndCompactRaftLog` and `applyAll.specBatch` (the batch's cover / each applied entry's certificate at
+  the mirror's term, in place of `rt ≠ 0` alone), and the rows `applyResR`, `applyBuiltR`, `srvRestartAtR` (the
+  mirror). At a restart the mirror's certificate comes from raft (`raftState_committedAtTerm`, `StorageHoldsHF`). No
+  axiom's statement names these.
+- **Amendment 2 (2026-12-10, GAP-B; coordinator-E #84 7585860448, on 7585833238):** T5/T6's `rkCert` of the stored
+  raft-term key had no source when the key is the backend's opened one (T3's opened case carried no certificate).
+  **T3′:** `metaTMR`'s and `metaRkOk`'s opened case is `⌜m.1 = π.m0.1 ∧ key = π.rk0⌝ ∗ rkCert cl π.rk0`; each open
+  supplies it (first start: `rk0 = none`, `True`; restart: T5's premise; snapshot receive: the sender's certificate in
+  the persistent image description). Go: a stored key with `rt ≠ 0` is written only by `UnsafeSave` from the certified
+  triple (schema/cindex.go:83-86, cindex.go:149); a snapshot's db copies the sender's key. **The graceful path
+  (option 2):** `NewServer.specR` takes `rkCert γ.cl (metaRaftTermOf D)` as a separate premise, supplied by the stop's
+  post; `srvDiskImageAt` unchanged (`Serve_dist`/`NewPeerHandler_dist` stay "same"). E's checks: (1) the fixed
+  per-group walk (`fpmod.py`, by declaration name) finds no axiom reaching `NewServer.specR`/`NewServer.specRAt`
+  (robust-scaffold.json, 2026-12-10): internal; (2) whether the snapshot-receive certificate needs a row in a
+  statement an axiom reaches (`snapRowB2` is reached by `Serve_dist`): reported before any such text change.
+- **Amendment 3 (2026-12-10, GAP-B's two stops; coordinator-E #84 7586153844, on 7586102143):** T3′'s certificate of
+  a snapshot-received or gracefully stopped backend's key reaches the restart only through defs that axioms reach.
+  (1) `srvImageOn`/`srvImage` (the snapshot's db certificate) gain `∗ rkCert γ.cl (metaRaftTermOf D)`, produced by
+  the sender's `metaTMR` under T3′ (the db is a byte copy of the sender's backend, whose key the certified save wrote);
+  `bootstrapRestartContract`'s recover case takes `rkCert γ.cl (metaRaftTermOf Ds)` beside its `srvCIPair` premise.
+  (2) `srvDiskImage`'s body gains `∗ rkCert γ.cl (metaRaftTermOf D)` (`srvDiskImageAt` unchanged), produced by the
+  stop's `metaTMR`. Mixed polarity (rows inside invariant contents): `bootstrap.wp_proofRestart`, `Serve_dist`,
+  `NewPeerHandler_dist` each listed per side (read: relies on more; write: claims more) in the Frans packet, with the
+  fresh review. The alternative (certify only boot-from-crash keys) was rejected: law 3 would lack its premise after a
+  graceful stop or a snapshot install.
+- **The restart/boot side (2026-12-10, internal; implementing amendments 2 and 3, no axiom's statement names these):**
+  `metaRkOk_rkCert` (new: the opened case's certificate out of `metaRkOk`); `snap_create`/`boot_create` take
+  `rkCert cl π0.rk0`; `bootstrapBackend.spec`'s restart arm and `specRestartAt(M)` gain the three `rkCert` rows (of `D`,
+  `□(⌜m0.1 < base⌝ -∗ rkCert Ds)`, the take's `rkCert Dj`); `srvImageM_meta`, `srvSnapTake`, `snapObsAR`, `stop_obs`,
+  `merged_imageOn`, `srvImage_of_dbImage` carry the row; `NewServer.specR`/`specRAt` take
+  `"#HrkD" ∷ rkCert γ.cl (metaRaftTermOf D)` (option 2); `srvMemberDir`'s `.solo`/`.stopped` cases carry it;
+  `EtcdServer.applySnapshot.specSnapM` and `applySnapshot_walk` take `□ srvRtCert cl sv.Index rt ∗
+  □ rkCert cl (metaRaftTermOf D)` (supplied by `ApplyAllSnap`). The recover case's `rkCert Ds` is copied into
+  `bootstrapCrashContract.recover`, `CrashContractK`, `BootRestartComp`, `specRestartRecoverAt`/`recover_of_core`,
+  `bootstrapAtR` and `BootRestartG`. **Left open (three `sorry`s, off any landing):** the snapshot send's
+  `mergedImgM` row (`SnapSendBranch.lean`: `backend.Snapshot`'s observation callback returns a pure `Q`, so the
+  sender's certificate cannot leave it) and the crashed backend's key (`BackendImage.lean`,
+  `CrashImageKRFHolds.lean`: `bkImg` has no key row; adding one breaks `bkImgAny_timeless`, and its producer
+  `kbIcLaw_srvICF` is unproved). Proof gaps, not etcd bugs (Go: the sent db is the backend's bytes,
+  rafthttp/http.go:279 `SaveDBFrom`; the crashed key was last written by `UnsafeSave`, schema/cindex.go:83-86).
 
 ## 2026-12-09 — the Linux file extension's `Fsync` of a file no longer commits the file's creation (`commitCreated` dropped); bbolt's `openDur`, the fdatasync/`os.File.Sync` commit riders and etcdapi's `dbNameCrash_created` go with it (branch `fsdir-fix/2026-12-09`; the PI's ruling, 2026-12-09)
 
@@ -30852,6 +30945,30 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `walRead_snoc_snap_save` (`storage/WalCatchupPrefix.lean`; the check `/shared/tmp/ps2/s0/catchup-prefix-check.md`).
 - **Change:** as under Laws. L1 covered by the disjunct; `hBF` goes when d4's `raftBootFixC_law` lands.
 - **Decision:** approved, coordinator-E #84 7581368028 (the finding), 7587415329 (the batch text), 7587429808 (OK).
+- **(a2), 2026-12-10, coordinator-E #84 7587625146:** the snapshot send's `mergedImgM` row closed (the first `sorry`
+  above). The stored index's mirror `γ.mt` carries the stored raft-term key: its value is `(index, key)`; the batch
+  lock's half is split, a quarter in `batchLockInv` and a quarter in `metaTMR` (at its data's key), so whoever holds
+  another share pins the key. `UnsafeSave`'s linearization point lends the caller the pair mutex's half of the raft
+  term field's mirror (`ciRaftTerm`, given back); the apply thread lends its half to the stored-index window
+  (`consFrozen` holds a quarter, `freezeY` the other), so every save in the window writes the frozen key; the window's
+  opening save gives `freezeYC` (`freezeY` at the key and `□ rkCert` of it, from `metaTMR`'s rows), and the snapshot's
+  pure observation finds `metaRaftTermOf D` to be that key (`snapObsA`). Go: `SetRaftTerm`'s only runtime caller is the
+  apply thread (server.go:992), which is inside `createMergedSnapshotMessage`'s commit/snapshot window; the save's
+  triple is read under `pairMu` (cindex.go:134-149). Defs changed (reach on robust-scaffold.json, 2026-12-10 02:02, by
+  `fpname.py`): `consInvAt`, `consFrozen` (gains the quarter of `γ.ci.rt` and the key relation), `retiredInv`,
+  `deadInv`, `batchLockInv` (quarter), `metaTMR` (gains the mirror quarter) — reached only by the four
+  `bootstrap.wp_proof{One,Unserved,_dist,Restart}`; `freezeY` (gains the key and `rtc`), `hookDone` (quarter),
+  `applyResStopR` (gains `∃ rtm, ciRaftTerm`), `recSnapPre`/`recSnapPreM` and `recoverSnapshot.specAt`/`specAtM`
+  (the mirror at `(π0.m0.1, π0.rk0)`, `x` of pair type), `consistentIndex.UnsafeSave.spec` (the point lends
+  `ciRaftTerm`) — reached by no axiom; new `freezeYC`, `metaTMR_mt_rkCert`, `mt_quarters_join`, `ciRaftTerm_agree`,
+  `rtAfterSave_frozen`/`_rel`. Internal statements changed (no axiom names them): `commit_save_auR`/`_au` and
+  `commit_freeze_au` (AU closing step `∀ rt, ciIdx -∗ ciRaftTerm rt ={∅,⊤∖ciN}=∗ ciRaftTerm rt ∗ Ψ k rt`, the mirror
+  at `rtAfterSave`), `unfreeze` (gives `ciRaftTerm` back), `ci_announce`, `ci_swap_au{G,R,RL}`, `ci_swap_bootR`,
+  `ci_swap_au`, `consInv_allocR`/`consInv_alloc`, `consCore_mt_ge`, `regd_mt_ge`, `regd_bootIdx`,
+  `ghostVar_three_halves`, `metaTMR_unfold`, `metaTMR_agree`, `metaTMR_after_save`, `hook_pairP`,
+  `ci_hook_freeze_run`/`ci_saveFreeze`/`commitReq_freeze`/`commitReqD_freeze` (request `applyThread ∗ ciRaftTerm ⇒
+  freezeYC`), `snapObsAR`/`snapObsA` (the key fact), `stop_obs`, `snap_create`/`boot_create`, `wp_ci_swap{R,BootR,,Boot}`,
+  `mergedCreate_window{,_replay}` (borrow and return `ciRaftTerm γ.ci rtc`).
 ### 2026-12-10 #92 tornwin: `walRepCF .none` admits the unnamed, not-clean WAL (`hTornWin`, tornstore task (i))
 - **Spec:** `walRepCF` (CompRealize.lean) at `.none`, the fresh disk's WAL row inside `compDiskF`/`compRowOut`. `walRepC`
   is unchanged.
@@ -30953,6 +31070,20 @@ pass at fork `ffcd2bf`).
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
   (`image_clusterImageOk`). See the axiom-review note's last section.
+- **(b1)/(b2) (2026-12-10, coordinator-E #84 7586874740; internal, no axiom reaches these):** `bkImage.bkImg` gains
+  `∗ rkCert γ.cl (metaRaftTermOf D)` before `confAt` (so `bkImgAny`, `bkPayload`, `memberImageRowsR`, `srvICF`, `srvKB*`,
+  `imageOk` carry it with no text change); `crashK.imageRowsK`'s post gains the same row after its `srvCIPair` row;
+  `crashImage_ofR` and `CrashImageKRFHolds` take it from there (the two T6 `sorry`s closed). The open obligation
+  `kbIcLaw … (srvICF …)` (d6 a3) owes the row through `bkImgAny`; `srvICF`'s docstring states why it is true of Go.
+  `rkCert_timeless` (proved) rests on raft's `committedAtTerm_timeless` (raft's API law, (b1), proved through the seal by
+  d4's law-3 lead, `robust-law3/2026-12-10` @ 1f12d8aa2c, merged here).
+- **`bootstrapBackend.metaSnap.law`'s text moved with (a2) (2026-12-10, coordinator-E #84 7589682813):** the open law
+  (a pending hypothesis, `?` in the server's link; no axiom) was not edited, but its pre's `consInv` now has the
+  pair-valued mirror and its premise's `batchLockInv … (metaTMR …)` pins the stored raft-term key. For the results that
+  take it: same or less (a stronger lock invariant received; the conclusion `bootMetaAt` unchanged, it reads only the
+  index and term keys). Satisfiability as its docstring argues (the meta keys' only writer is `UnsafeSave`'s hook).
+  Listed in the Frans packet as a premise text change, same-or-less. Fresh non-author review of (a2):
+  `notes/keepguard-optD/cindex2/review-a2.md`.
 
 ## 2026-12-10 — hServe narrowed to theorem A's use: `Serve_dist.specCanonOffNone`, auth off, `lm = .none`, `wl = none`, `grpcRepliesFit` premised (branch `robust-hserve/2026-12-10`; coordinator-E #92 7587361108)
 

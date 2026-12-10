@@ -90,7 +90,10 @@ leaves the window at its first step (`hook_set_au`, `ci_advance_au`), and a swap
 backend's committed keys (`ReadTx`) and the batch transaction's buffered ones (the unlocked reads) are
 `π.m0`. Not provable from the backend's proved model, which says nothing of what `ReadTx` reads of the
 hook's keys (`CindexBackend.lean`), nor from the protocol's invariant, which keeps only bounds of the
-stored index, not this history. -/
+stored index, not this history. (cindex step 2, (a2), coordinator-E #84 7589682813) Its premise's lock invariant
+(`batchLockInv`/`metaTMR`) now also pins the stored raft-term key to the mirror: the law asks the same or less, and
+it stays true for the same reason, since the meta keys' only writer is `UnsafeSave`'s hook and `bootMetaAt` does
+not read the raft-term key. -/
 abbrev bootstrapBackend.metaSnap.law : Prop :=
   ∀ (cl : Cluster) (γA : ApplyNames) (Rw : TRow GF) (Lk : TLink GF), inv applyN (consInv (GF := GF) γA Rw Lk) ⊢
     □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),

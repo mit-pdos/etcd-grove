@@ -191,6 +191,8 @@ def bootstrapCrashContractK.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    -- (keepfix (c) step 2, T5/T6) the files' hard state's term certifies its commit, the raft-term key its index
+    (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -271,10 +273,14 @@ def bootstrapCrashContractK.recover (cfg : go_etcd_io.etcd.server.v3.config.Serv
       -- (R10) as the first case's
       B.σ = σ ∧ B.Hs = Hs ∧ B.Dn = D ∧ B.a.dir = srvWalDirOf cfg.DataDir'⌝ -∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    -- (keepfix (c) step 2, T5/T6) the files' hard state's term certifies its commit, the raft-term key its index
+    (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
     (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
+    -- (keepfix (c) step 2, amendment 3) and its raft-term key certified (its image certificate's row)
+    rkCert γ.cl (metaRaftTermOf Ds) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗

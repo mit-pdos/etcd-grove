@@ -339,47 +339,105 @@ theorem metaTM_agree (γ : BNames) {P : BParams} (hP : ciKeys P) (b : Loc) (st :
 /-- (keepfix (c)) **The server's meta-keys resource**: `metaTM`'s (the client's half of the hook's own keys, at
 contents `S` whose index and term keys are `m`) and the raft-term key of `S`: the one the backend was opened with
 (`π.rk0`) while the stored index is the opened one, or tagged with the stored index `m.1` and a non-zero raft term.
-(Step 2 adds the certificate `□ srvRtCert cl m.1 rt` to the tagged case.) (d6 §13.10, review (c2)'s D2,
+(Step 2, 2026-12-10, T3: the tagged case carries the certificate `□ srvRtCert cl m.1 rt`; T3′, amendment 2, E #84
+7585860448: the opened case the opened key's, `rkCert cl π.rk0`, which each open supplies.) (d6 §13.10, review (c2)'s D2,
 2026-12-05) And the caller's row `Ir`, which no save reads: the hooks frame it. (d6 step 4a) And the caller's
 index-indexed resource `Q m.1` (default `True`), which the hooks move up along the stored index
-(`metaTMR_after_save`'s `hQ`). -/
+(`metaTMR_after_save`'s `hQ`). (cindex2 (a2), 2026-12-10, coordinator-E #84 7587625146) And a quarter of the stored
+index's mirror (the batch lock's half, `batchLockInv` the other quarter) at the stored index and `S`'s raft-term key:
+whoever holds another share of the mirror pins the key (`metaTMR_mt_rkCert`; the snapshot's observation in the
+window, `snapObsAR`). -/
 def metaTMR (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParams) (Ir : IProp GF := iprop(True))
     (Q : w64 → IProp GF := fun _ => iprop(True)) (m : MetaCI) : IProp GF :=
   iprop((∃ S : Data, hkOwn γ (hkData P S) ∗ ⌜metaIs S m⌝ ∗
+    ghostVar π.mt (1 : Qp).half.half (m.1, metaRaftTermOf S) ∗
     -- (keepfix (c), S5) the stored pair is a committed entry (the saving triple's `srvCIPair`)
     (⌜m.1 = W64 0⌝ ∨ □ srvCIPair cl m.1 m.2) ∗
-    (⌜m.1 = π.m0.1 ∧ metaRaftTermOf S = π.rk0⌝ ∨
-     ∃ rt : w64, ⌜metaRaftTermOf S = some (m.1, rt) ∧ rt ≠ W64 0⌝)) ∗ Ir ∗ Q m.1)
+    ((⌜m.1 = π.m0.1 ∧ metaRaftTermOf S = π.rk0⌝ ∗ rkCert cl π.rk0) ∨
+     ∃ rt : w64, ⌜metaRaftTermOf S = some (m.1, rt) ∧ rt ≠ W64 0⌝ ∗ □ srvRtCert cl m.1 rt)) ∗ Ir ∗ Q m.1)
 
 /-- (keepfix (c)) `metaTMR`'s rows of the stored pair `m` and the raft-term key `r` (persistent). -/
 def metaRkOk (cl : Cluster) (π : ApplyPhys) (m : MetaCI) (r : Option (w64 × w64)) : IProp GF :=
   iprop((⌜m.1 = W64 0⌝ ∨ □ srvCIPair cl m.1 m.2) ∗
-    (⌜m.1 = π.m0.1 ∧ r = π.rk0⌝ ∨ ∃ rt : w64, ⌜r = some (m.1, rt) ∧ rt ≠ W64 0⌝))
+    ((⌜m.1 = π.m0.1 ∧ r = π.rk0⌝ ∗ rkCert cl π.rk0) ∨ ∃ rt : w64, ⌜r = some (m.1, rt) ∧ rt ≠ W64 0⌝ ∗ □ srvRtCert cl m.1 rt))
 
 instance metaRkOk_persistent (cl : Cluster) (π : ApplyPhys) (m : MetaCI) (r : Option (w64 × w64)) :
     Persistent (metaRkOk (GF := GF) cl π m r) := by
   unfold metaRkOk; infer_instance
 
+/-- (keepfix (c) step 2, T3′) **`metaTMR`'s rows certify the raft-term key**: in the tagged case by the tag's
+certificate, in the opened case by the open's. -/
+theorem metaRkOk_rkCert (cl : Cluster) (π : ApplyPhys) (m : MetaCI) (r : Option (w64 × w64)) :
+    metaRkOk (GF := GF) cl π m r ⊢ rkCert cl r := by
+  unfold metaRkOk
+  iintro ⟨-, (⟨%h, #Hc⟩ | ⟨%rt, %h, #Hc⟩)⟩
+  · rw [h.2]; iexact Hc
+  · rw [h.1, show rkCert (GF := GF) cl (some (m.1, rt)) = iprop(⌜rt ≠ W64 0⌝ ∗ srvRtCert cl m.1 rt) from rfl]
+    isplitr
+    · ipureintro; exact h.2
+    iexact Hc
+
 theorem metaTMR_unfold (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParams) (Ir : IProp GF)
     (Q : w64 → IProp GF) (m : MetaCI) :
     metaTMR (GF := GF) cl π γ P Ir Q m =
-      iprop((∃ S : Data, hkOwn γ (hkData P S) ∗ ⌜metaIs S m⌝ ∗ metaRkOk cl π m (metaRaftTermOf S)) ∗ Ir ∗
+      iprop((∃ S : Data, hkOwn γ (hkData P S) ∗ ⌜metaIs S m⌝ ∗
+        ghostVar π.mt (1 : Qp).half.half (m.1, metaRaftTermOf S) ∗ metaRkOk cl π m (metaRaftTermOf S)) ∗ Ir ∗
         Q m.1) := by
   unfold metaTMR metaRkOk; rfl
+
+/-- (cindex2 (a2), 2026-12-10) **A share of the stored index's mirror certifies the stored raft-term key**: with
+`metaTMR`'s quarter, the share's key is the data's, which `metaTMR`'s rows certify. -/
+theorem metaTMR_mt_rkCert (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParams) (Ir : IProp GF)
+    (Q : w64 → IProp GF) (m : MetaCI) (r : Option (w64 × w64)) (q : Qp) :
+    metaTMR (GF := GF) cl π γ P Ir Q m -∗ ghostVar π.mt q (m.1, r) -∗
+      metaTMR cl π γ P Ir Q m ∗ ghostVar π.mt q (m.1, r) ∗ □ rkCert cl r := by
+  rw [metaTMR_unfold]
+  iintro ⟨⟨%S, Hk, %Hm, Hmq, #Hr⟩, HIr⟩ Hg
+  icombine Hmq Hg gives %Heq
+  obtain ⟨_, Heq⟩ := Heq
+  simp only [Prod.mk.injEq, true_and] at Heq
+  subst Heq
+  ihave #Hc := metaRkOk_rkCert cl π m (metaRaftTermOf S) $$ Hr
+  iframe Hg Hc HIr
+  iexists S
+  iframe Hk Hmq Hr
+  ipureintro; exact Hm
+
+/-- (cindex2 (a2), 2026-12-10) Two quarters of the stored index's mirror at one index agree on the raft-term key, and
+make the batch lock's half. -/
+theorem mt_quarters_join (g : GName) (a : w64) (r r' : Option (w64 × w64)) :
+    ghostVar (GF := GF) g (1 : Qp).half.half (a, r) -∗ ghostVar g (1 : Qp).half.half (a, r') -∗
+      ⌜r = r'⌝ ∗ ghostVar g (1 : Qp).half (a, r) := by
+  iintro H1 H2
+  icombine H1 H2 gives %Heq
+  obtain ⟨_, Heq⟩ := Heq
+  simp only [Prod.mk.injEq, true_and] at Heq
+  subst Heq
+  isplitr
+  · ipureintro; rfl
+  iapply (ghostVar_split_half g (1 : Qp).half (a, r)).2
+  iframe H1 H2
+
+/-- (cindex2 (a2), 2026-12-10, coordinator-E #84 7587625146) **What the apply thread holds in the window, with the
+frozen key's certificate**: `freezeY` at some raft-term key `r` (the one the window's saves store) and `rkCert` of
+it, which `metaTMR`'s rows give at the save that opens the window (`ci_hook_freeze_run`). -/
+def freezeYC (cl : Cluster) (γA : ApplyNames) (s : ApplyState) (rtc : w64) : IProp GF :=
+  iprop(∃ r : Option (w64 × w64), freezeY γA s r rtc ∗ □ rkCert cl r)
 
 /-- (keepfix (c)) The meta-keys resource agrees with the batch lock's state. -/
 theorem metaTMR_agree (cl : Cluster) (π : ApplyPhys) (γ : BNames) {P : BParams} (hP : ciKeys P) (b : Loc)
     (st : BSess) (m : MetaCI) (Ir : IProp GF := iprop(True)) (Q : w64 → IProp GF := fun _ => iprop(True)) :
     batchLocked (GF := GF) γ P b st ∗ metaTMR cl π γ P Ir Q m ⊢
       batchLocked γ P b st ∗ hkOwn γ (hkData P st.S) ∗ ⌜metaIs st.S m⌝ ∗
+        ghostVar π.mt (1 : Qp).half.half (m.1, metaRaftTermOf st.S) ∗
         metaRkOk cl π m (metaRaftTermOf st.S) ∗ Ir ∗ Q m.1 := by
   rw [metaTMR_unfold]
-  iintro ⟨Hl, ⟨%S, Hk, %Hm, #Hr⟩, HIr⟩
+  iintro ⟨Hl, ⟨%S, Hk, %Hm, Hmq, #Hr⟩, HIr⟩
   icases batchLocked_hk γ P b st _ $$ [$Hl $Hk] with ⟨Hl, Hk, %Heq⟩
   rw [Heq]
   iframe Hl Hk
   rw [← metaRaftTermOf_of_hkData hP Heq]
-  iframe Hr HIr
+  iframe Hmq Hr HIr
   ipureintro
   exact metaIs_of_hkData hP Heq Hm
 
@@ -394,7 +452,9 @@ nothing written for `k = 0`; else both keys tagged with `k`, the pair committed.
 log). (bootstrap restart S4-A, 2026-12-02) A save at raft term 0 (`rtm = 0`) leaves the raft-term key, which
 is then the right one for `k` because `k` is the backend's opened index and its stored index (`hb`: what
 `srvCIP`'s boot case gives a registered hook, `hook_pairP`); until then the save took `srvCITriple0`'s
-`rtm ≠ 0`. -/
+`rtm ≠ 0`. (keepfix (c) step 2) A save at a non-zero raft term carries its certificate (`hookSpec`'s
+`srvCITriple`, `srvCIP`'s raft-term case), which tags the raft-term key. (cindex2 (a2), 2026-12-10) With the
+mirror's quarter after the save. -/
 theorem metaTMR_after_save (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParams) (mm : MetaCI)
     (k tm rtm : w64) (S' : Data) (r : Option (w64 × w64))
     (hm : metaIs S' (metaAfterSave mm k tm)) (hr : metaRaftTermOf S' = rtAfterSave r k rtm)
@@ -403,15 +463,21 @@ theorem metaTMR_after_save (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BP
     (Q : w64 → IProp GF := fun _ => iprop(True))
     (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true) :
     srvTermPos (GF := GF) cl -∗ hkOwn γ (hkData P S') -∗ metaRkOk cl π mm r -∗
-      (⌜k = W64 0⌝ ∨ □ srvCIPair cl k tm) -∗ (Ir ∗ Q mm.1) ={⊤}=∗
+      (⌜k = W64 0⌝ ∨ □ srvCIPair cl k tm) -∗
+      (⌜k = W64 0 ∨ rtm = W64 0⌝ ∨ □ srvRtCert cl k rtm) -∗
+      ghostVar π.mt (1 : Qp).half.half ((if k = W64 0 then mm.1 else k), rtAfterSave r k rtm) -∗
+      (Ir ∗ Q mm.1) ={⊤}=∗
         metaTMR cl π γ P Ir Q (metaAfterSave mm k tm) := by
   rw [metaTMR_unfold]
   unfold srvTermPos
-  iintro #Htp Hk #Hr #HP ⟨HIr, HQ⟩
+  iintro #Htp Hk #Hr #HP #HC Hmq ⟨HIr, HQ⟩
   rw [metaAfterSave_fst]
   by_cases h0 : k = W64 0
   · have hma : metaAfterSave mm k tm = mm := by unfold metaAfterSave; rw [if_pos h0]
     have hra : rtAfterSave r k rtm = r := by unfold rtAfterSave; rw [if_pos (Or.inl h0)]
+    ihave Hmq : iprop(ghostVar π.mt (1 : Qp).half.half (mm.1, r)) $$ [Hmq]
+    · rw [show (mm.1, r) = ((if k = W64 0 then mm.1 else k), rtAfterSave r k rtm) by rw [if_pos h0, hra]]
+      iexact Hmq
     rw [if_pos h0]
     imodintro
     iframe HIr HQ
@@ -419,10 +485,14 @@ theorem metaTMR_after_save (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BP
     iframe Hk
     isplitr; · ipureintro; exact hm
     rw [hma, hr, hra]
+    iframe Hmq
     iexact Hr
   · icases HP with (%H0 | #Hpair)
     · exact absurd H0 h0
     imod Htp $$ %k %tm Hpair with %Htm
+    ihave Hmq : iprop(ghostVar π.mt (1 : Qp).half.half (k, rtAfterSave r k rtm)) $$ [Hmq]
+    · rw [show (k, rtAfterSave r k rtm) = ((if k = W64 0 then mm.1 else k), rtAfterSave r k rtm) by rw [if_neg h0]]
+      iexact Hmq
     rw [if_neg h0]
     ihave #HQm := hQ
     imod HQm $$ %mm.1 %k %(hk h0) HQ with HQ
@@ -435,6 +505,7 @@ theorem metaTMR_after_save (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BP
       unfold metaAfterSave; rw [if_neg h0, if_neg Htm]
     unfold metaRkOk
     rw [hma, hr]
+    iframe Hmq
     isplitr
     · iright; iexact Hpair
     by_cases hrt : rtm = W64 0
@@ -442,15 +513,21 @@ theorem metaTMR_after_save (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BP
       rw [hra]
       obtain ⟨hk1, hmk⟩ := hb h0 hrt
       try iunfold metaRkOk at Hr
-      icases Hr with ⟨-, (%Hr1 | ⟨%rt', %Hr2⟩)⟩
-      · ileft; ipureintro; exact ⟨hk1, Hr1.2⟩
-      · iright; iexists rt'; ipureintro
-        rw [← hmk]; exact Hr2
+      icases Hr with ⟨-, (⟨%Hr1, #Hrk⟩ | ⟨%rt', %Hr2, #Hc2⟩)⟩
+      · ileft; iframe Hrk; ipureintro; exact ⟨hk1, Hr1.2⟩
+      · iright; iexists rt'
+        rw [← hmk]
+        iframe Hc2; ipureintro; exact Hr2
     · have hra : rtAfterSave r k rtm = some (k, rtm) := by
         unfold rtAfterSave; rw [if_neg (fun h => h.elim h0 hrt)]
       rw [hra]
       iright
       iexists rtm
+      icases HC with (%HC | #HC)
+      · exfalso; rcases HC with HC | HC
+        · exact h0 HC
+        · exact hrt HC
+      iframe HC
       ipureintro; exact ⟨rfl, hrt⟩
 
 /-- A run of the hook from `st0`: the batch lock held at `st` with the client's half of the
@@ -858,12 +935,14 @@ the index `k` its commit read (`commit_save_au`: not below the mirror `mm.1`, it
 index, `hge`), with `srvCIP`, is a committed pair, and if saved at raft term 0 it is the hook's backend's
 opened index and stored index (`regd_bootIdx`), what `metaTMR_after_save` needs. -/
 theorem hook_pairP (γA : ApplyNames) (mm : MetaCI) (k tm rtm : w64)
-    (hge : uint.Z γA.m0.1 ≤ uint.Z mm.1) (hmono : k ≠ W64 0 → uint.Z mm.1 ≤ uint.Z k) (Lk : TLink GF := TLink.triv) :
+    (hge : uint.Z γA.m0.1 ≤ uint.Z mm.1) (hmono : k ≠ W64 0 → uint.Z mm.1 ≤ uint.Z k) (Lk : TLink GF := TLink.triv)
+    {r : Option (w64 × w64)} :
     inv applyN (consInv γA Rw Lk) ⊢ applyRegd γA -∗
-      ghostVar γA.mt (1 : Qp).half (if k = W64 0 then mm.1 else k) -∗
+      ghostVar γA.mt (1 : Qp).half ((if k = W64 0 then mm.1 else k), r) -∗
       (⌜k = W64 0⌝ ∨ □ srvCIP cl γA.reg γA.dn k tm rtm) ={⊤}=∗
-      ghostVar γA.mt (1 : Qp).half (if k = W64 0 then mm.1 else k) ∗
+      ghostVar γA.mt (1 : Qp).half ((if k = W64 0 then mm.1 else k), r) ∗
       (⌜k = W64 0⌝ ∨ □ srvCIPair cl k tm) ∗
+      (⌜k = W64 0 ∨ rtm = W64 0⌝ ∨ □ srvRtCert cl k rtm) ∗
       ⌜k ≠ W64 0 → rtm = W64 0 → k = γA.ph.m0.1 ∧ mm.1 = k⌝ := by
   iintro #Hinv #Hreg Hmt #HP
   icases HP with (%h0 | #HP)
@@ -871,19 +950,25 @@ theorem hook_pairP (γA : ApplyNames) (mm : MetaCI) (k tm rtm : w64)
     iframe Hmt
     isplitr
     · ileft; ipureintro; exact h0
+    isplitr
+    · ileft; ipureintro; exact Or.inl h0
     ipureintro; intro h; exact absurd h0 h
   iunfold srvCIP at HP
-  icases HP with ⟨#Hpair, (%Hrt | #Hbi)⟩
+  icases HP with ⟨#Hpair, (⟨%Hrt, #Hc⟩ | ⟨%hr0, #Hbi⟩)⟩
   · imodintro
     iframe Hmt
     isplitr
     · iright; iexact Hpair
+    isplitr
+    · iright; iexact Hc
     ipureintro; intro _ h; exact absurd h Hrt
   imod regd_bootIdx (Lk := Lk) γA _ k $$ Hinv Hreg Hmt Hbi with ⟨Hmt, %Hle⟩
   imodintro
   iframe Hmt
   isplitr
   · iright; iexact Hpair
+  isplitr
+  · ileft; ipureintro; exact Or.inr hr0
   ipureintro
   intro hk _
   have h1 := hmono hk
@@ -920,8 +1005,9 @@ theorem ci_hook_backend_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) 
   apply texan_of_strong _ _ _ _ _ (by rfl)
   iintro ⟨#Hpkg, #Hsch, #Hcpkg, #Hb, #Ht, #Hci, #Htp, #Hinv, #Hreg⟩ %Φ ⟨Hl, Hbl, %Hpre⟩ HΦ
   iunfold batchLockInv at Hbl
-  icases Hbl with ⟨%mm, Hmt, HTM, Hpend, #HregF, #Htm⟩
-  icases metaTMR_agree (Ir := Ir) (Q := Q) cl γA.ph γ hP b st mm $$ [$Hl $HTM] with ⟨Hl, Hhk, %Hmm, #Hrk, HIr⟩
+  icases Hbl with ⟨%mm, ⟨%r0, Hmt⟩, HTM, Hpend, #HregF, #Htm⟩
+  icases metaTMR_agree (Ir := Ir) (Q := Q) cl γA.ph γ hP b st mm $$ [$Hl $HTM] with ⟨Hl, Hhk, %Hmm, Hmq, #Hrk, HIr⟩
+  icases mt_quarters_join γA.mt mm.1 (metaRaftTermOf st.S) r0 $$ Hmq Hmt with ⟨-, Hmt⟩
   imod token_alloc with ⟨%γi, Hti⟩
   imod token_alloc with ⟨%γt, Htt⟩
   imod token_alloc with ⟨%γr, Htr⟩
@@ -944,17 +1030,18 @@ theorem ci_hook_backend_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) 
     (token γr) mm (metaRaftTermOf st.S)) $$
     [HTM Hti Htt Htr] [Hmt Hpend HΦ HIr]
   · iframe Hcpkg Hci Hw Hwr HTM Hti Htt Htr
-  iapply (commit_save_au (Lk := Lk) γA mm) $$ Hinv Hmt Hpend Hreg
-  iintro %k %s %Hmono %Hok Hmt Hpend #Hkd
+  iapply (commit_save_au (Lk := Lk) γA mm (metaRaftTermOf st.S)) $$ Hinv Hmt Hpend Hreg
+  iintro %k %rtm %s %Hmono %Hok Hmt Hpend #Hkd
   isplitr
   · ipureintro; exact Hmono
-  iintro %tm %rtm #HP HTM
+  iintro %tm #HP HTM
   unfold hookTM
   icases HTM with ⟨%st', %ui, %ut, %ur, Hl, Hhk, -, -, -, %Hm'⟩
-  imod (hook_pairP (Lk := Lk) cl γA mm k tm rtm Hge Hmono) $$ Hinv Hreg Hmt HP with ⟨Hmt, #HP', %Hb⟩
+  imod (hook_pairP (Lk := Lk) cl γA mm k tm rtm Hge Hmono) $$ Hinv Hreg Hmt HP with ⟨Hmt, #HP', #HC', %Hb⟩
+  icases (ghostVar_split_half γA.mt (1 : Qp).half _).1 $$ Hmt with ⟨Hmt, Hmq⟩
   imod (metaTMR_after_save (Ir := Ir) (Q := Q) (hQ := hQ) cl γA.ph γ P mm k tm rtm st'.S (metaRaftTermOf st.S) Hm'.1
       Hm'.2.1 Hb Hmono) $$
-    Htp Hhk Hrk HP' HIr with HTMR
+    Htp Hhk Hrk HP' HC' Hmq HIr with HTMR
   imodintro
   iapply HΦ
   iexists st', ui, ut, ur
@@ -963,7 +1050,9 @@ theorem ci_hook_backend_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) 
   · unfold batchLockInv
     iexists (metaAfterSave mm k tm)
     rw [metaAfterSave_fst]
-    iframe Hmt Hpend HregF
+    iframe Hpend HregF
+    isplitl [Hmt]
+    · iexists _; iexact Hmt
     isplitl [HTMR]
     · iexact HTMR
     iapply termOk_after_save $$ Htm Hkd
@@ -1126,7 +1215,9 @@ theorem ci_saveSpec (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := h
 2026-10-23; `notes/decisions.md`, "D22 the stored-index window carried out"): `ci_hook_backend_run`
 at the request of the apply thread at `s` (`ci = s.k`, nothing in flight), whose state it
 takes: the save stores `s.k` (nothing with `ci` 0) and freezes the protocol (`commit_freeze_au`); the apply thread gets
-`freezeY γA s`. -/
+`freezeY γA s`. (cindex2 (a2), 2026-12-10, coordinator-E #84 7587625146) The apply thread lends its half of the raft
+term field's mirror (at `rtc`) to the window and gets `freezeYC`: `freezeY` at the key the save stores, and its
+certificate (`metaTMR_mt_rkCert`). -/
 theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
     (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
     (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
@@ -1134,24 +1225,26 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (γA : ApplyNames) (ci : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc)
-    (hP : ciKeys P) (st : BSess) (s : ApplyState) (hps : s.pending = false) (Lk : TLink GF := TLink.triv)
+    (hP : ciKeys P) (st : BSess) (s : ApplyState) (rtc : w64) (hps : s.pending = false) (Lk : TLink GF := TLink.triv)
     (Q : w64 → IProp GF := fun _ => iprop(True))
     (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
       isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
-      {{ batchLocked γ P b st ∗ batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q) ∗ applyThread γA s ∗
-          ⌜hookPre P st⌝ }}
+      {{ batchLocked γ P b st ∗ batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q) ∗
+          iprop(applyThread γA s ∗ ciRaftTerm γA.ci rtc) ∗ ⌜hookPre P st⌝ }}
         (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeSave"))
           (Val #(interface.mkOk (go.GoType.PointerType batchTxBuffered.ty) #t)))
       {{ RET #(); ∃ (st' : BSess) (ui ut ur : Bool), batchLocked γ P b st' ∗
-          batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q) ∗ freezeY γA s ∗ ⌜hookRun P st st' ui ut ur⌝ }} := by
+          batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q) ∗ freezeYC cl γA s rtc ∗
+          ⌜hookRun P st st' ui ut ur⌝ }} := by
   apply texan_of_strong _ _ _ _ _ (by rfl)
-  iintro ⟨#Hpkg, #Hsch, #Hcpkg, #Hb, #Ht, #Hci, #Htp, #Hinv⟩ %Φ ⟨Hl, Hbl, Hst, %Hpre⟩ HΦ
+  iintro ⟨#Hpkg, #Hsch, #Hcpkg, #Hb, #Ht, #Hci, #Htp, #Hinv⟩ %Φ ⟨Hl, Hbl, ⟨Hst, Hrc⟩, %Hpre⟩ HΦ
   iunfold batchLockInv at Hbl
-  icases Hbl with ⟨%mm, Hmt, HTM, Hpend, #Hreg, #Htm0⟩
-  icases metaTMR_agree (Q := Q) cl γA.ph γ hP b st mm $$ [$Hl $HTM] with ⟨Hl, Hhk, %Hmm, #Hrk, HIr⟩
+  icases Hbl with ⟨%mm, ⟨%r0, Hmt⟩, HTM, Hpend, #Hreg, #Htm0⟩
+  icases metaTMR_agree (Q := Q) cl γA.ph γ hP b st mm $$ [$Hl $HTM] with ⟨Hl, Hhk, %Hmm, Hmq, #Hrk, HIr⟩
+  icases mt_quarters_join γA.mt mm.1 (metaRaftTermOf st.S) r0 $$ Hmq Hmt with ⟨-, Hmt⟩
   imod token_alloc with ⟨%γi, Hti⟩
   imod token_alloc with ⟨%γt, Htt⟩
   imod token_alloc with ⟨%γr, Htr⟩
@@ -1173,36 +1266,49 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
   iapply wp_fupd
   iapply (hSave ci γA.ci (srvCIP cl γA.reg γA.dn) (btIface t) (hookTM γ P b st γi γt γr) (token γi) (token γt)
     (token γr) mm (metaRaftTermOf st.S)) $$
-    [HTM Hti Htt Htr] [Hmt Hpend Hst HΦ HIr]
+    [HTM Hti Htt Htr] [Hmt Hpend Hst Hrc HΦ HIr]
   · iframe Hcpkg Hci Hw Hwr HTM Hti Htt Htr
-  iapply (commit_freeze_au (Rw := Rw) (Lk := Lk) γA mm s _ hps) $$ Hinv Hmt Hpend Hst
-  iintro %k %s' %Hmono %Hok Hmt Hpend #Hwd HY
+  iapply (commit_freeze_au (Rw := Rw) (Lk := Lk) γA mm (metaRaftTermOf st.S) s rtc _ hps) $$ Hinv Hmt Hpend Hst Hrc
+  iintro %k %rtm %s' %Hmono %Hok Hmt Hpend #Hwd HY
   isplitr
   · ipureintro; exact Hmono
-  iintro %tm %rtm #HP HTM
+  iintro %tm #HP HTM
   unfold hookTM
   icases HTM with ⟨%st', %ui, %ut, %ur, Hl, Hhk, -, -, -, %Hm'⟩
-  imod (hook_pairP (Rw := Rw) cl γA mm k tm rtm Hge Hmono Lk) $$ Hinv Hrg Hmt HP with ⟨Hmt, #HP', %Hb⟩
+  imod (hook_pairP (Rw := Rw) cl γA mm k tm rtm Hge Hmono Lk) $$ Hinv Hrg Hmt HP with ⟨Hmt, #HP', #HC', %Hb⟩
+  icases (ghostVar_split_half γA.mt (1 : Qp).half _).1 $$ Hmt with ⟨Hmt, Hmq⟩
   imod (metaTMR_after_save (Q := Q) (hQ := hQ) cl γA.ph γ P mm k tm rtm st'.S (metaRaftTermOf st.S) Hm'.1
       Hm'.2.1 Hb Hmono) $$
-    Htp Hhk Hrk HP' HIr with HTMR
+    Htp Hhk Hrk HP' HC' Hmq HIr with HTMR
+  ihave Hmt : iprop(ghostVar γA.ph.mt (1 : Qp).half.half
+      ((metaAfterSave mm k tm).1, rtAfterSave (metaRaftTermOf st.S) k rtm)) $$ [Hmt]
+  · rw [metaAfterSave_fst]; iexact Hmt
+  icases metaTMR_mt_rkCert cl γA.ph γ P (iprop(True)) Q (metaAfterSave mm k tm) _ _ $$ HTMR Hmt
+    with ⟨HTMR, Hmt, #Hcert⟩
   imodintro
   iapply HΦ
   iexists st', ui, ut, ur
-  iframe Hl HY
-  isplitl
+  iframe Hl
+  isplitl [Hmt Hpend HTMR]
   · unfold batchLockInv
     iexists (metaAfterSave mm k tm)
-    rw [metaAfterSave_fst]
-    iframe Hmt Hpend Hreg
+    iframe Hpend Hreg
+    isplitl [Hmt]
+    · iexists _; iexact Hmt
     isplitl [HTMR]
     · iexact HTMR
     iapply termOk_after_save γA mm k tm $$ Htm0 Hwd
+  isplitl [HY]
+  · unfold freezeYC
+    iexists _
+    iframe HY Hcert
   · ipureintro; exact Hm'.2.2
 
 /-- **The consistent index's save opening the stored-index window, as the server's hook's indexer
 save** (`storage.saveReq`; D22 the stored-index window, 2026-10-23): `ci_saveSpec` serving the
-apply thread's request `applyThread γA s ⇒ freezeY γA s`. -/
+apply thread's request `applyThread γA s ⇒ freezeY γA s`. (cindex2 (a2), 2026-12-10) With the apply thread's half of the
+raft term field's mirror lent for the window (`ci_hook_freeze_run`): `applyThread γA s ∗ ciRaftTerm γA.ci rtc ⇒
+freezeYC cl γA s rtc`. -/
 theorem ci_saveFreeze (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
     (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
     (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
@@ -1210,7 +1316,8 @@ theorem ci_saveFreeze (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG :=
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (γA : ApplyNames) (ci : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc)
-    (hP : ciKeys P) (hH : storage.hooksParams P) (s : ApplyState) (hps : s.pending = false) (Lk : TLink GF := TLink.triv)
+    (hP : ciKeys P) (hH : storage.hooksParams P) (s : ApplyState) (rtc : w64) (hps : s.pending = false)
+    (Lk : TLink GF := TLink.triv)
     (Q : w64 → IProp GF := fun _ => iprop(True))
     (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
@@ -1218,11 +1325,12 @@ theorem ci_saveFreeze (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG :=
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
       isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
       storage.saveReq γ P (batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q)) b t
-        ⟨go.GoType.PointerType consistentIndex.ty, #ci⟩ (applyThread γA s) (freezeY γA s) := by
+        ⟨go.GoType.PointerType consistentIndex.ty, #ci⟩ (iprop(applyThread γA s ∗ ciRaftTerm γA.ci rtc))
+        (freezeYC cl γA s rtc) := by
   iintro #H
   unfold storage.saveReq
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, Hbl, Hst, %Hpre, Hpay⟩ HΦ
-  iapply (ci_hook_freeze_run (Lk := Lk) (Q := Q) (hQ := hQ) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W Pk b t hP st s hps)
+  iapply (ci_hook_freeze_run (Lk := Lk) (Q := Q) (hQ := hQ) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W Pk b t hP st s rtc hps)
     $$ H [Hl Hbl Hst]
   · iframe Hl Hbl Hst; ipureintro; exact Hpre
   iintro !> ⟨%st', %ui, %ut, %ur, Hl, Hbl, HY, %Hr⟩

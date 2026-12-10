@@ -81,13 +81,13 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   | any => exact absurd hM hany
   | offN γo =>
     -- (no-mode N3 m5a) no server runs with auth off
-    wp_start as ⟨-, #Hsrv, -⟩
+    wp_start as ⟨-, -, #Hsrv, -⟩
     iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hM, auth.AuthMode.isOn])) $$ Hsrv
   | on γa =>
   have hon : E.authOn = true := by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]
   rw [hon] at hch
   try simp only [srvApplyKVM_true, kvAppliedM_true]
-  wp_start as ⟨Hrtm, #Hsrv, #Hsa, #Hnid, #Hes, #Hesl, #Hsnf, Hsnv, ⟨#Hcert, #Hsloc⟩, #Hncf, #Hnc2, Hnr0,
+  wp_start as ⟨Hrtm, #HrtM, #Hsrv, #Hsa, #Hnid, #Hes, #Hesl, #Hsnf, Hsnv, ⟨#Hcert, #Hsloc⟩, #Hncf, #Hnc2, Hnr0,
     #Hracf, #Hracc, #Hrtf, #HreplayField, #Hrt, #Hmerge, Hcursor, HbootField, Hai, Hat, Hcs, Hss, Hst, Hbe, Happ, Hlr, Hgr, Hrdk, Hbr, HKV, Hao, #Hlog,
     #HW, HWA, Hka, HRS, HAR, #Hkv, HwalT, Hso, #HmetaSnap⟩
   icases srvApRes_cfg_size s γr _ $$ HAR with ⟨HAR, %hsz20⟩
@@ -184,10 +184,16 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   ihave #HcpI : srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI $$ []
   · ihave #HimgU := Himg
     first | iunfold srvImage at HimgU | iunfold srvImageOn at HimgU
-    icases HimgU with ⟨-, (%h0 | #Hp)⟩
+    icases HimgU with ⟨-, (%h0 | #Hp), -⟩
     · exfalso; rw [h0] at hai; word
     · have hmt : metaTermOf D = tI := metaTermOf_of_metaIs hmeta
       rw [← hmt]; iexact Hp
+  -- (keepfix (c) step 2, amendment 3) the image's raft-term key certified (its certificate's third row)
+  ihave #HrkD : rkCert (GF := GF) γr.raft.raft.cl (metaRaftTermOf D) $$ []
+  · ihave #HimgU := Himg
+    first | iunfold srvImage at HimgU | iunfold srvImageOn at HimgU
+    icases HimgU with ⟨-, -, #Hrk⟩
+    iexact Hrk
   -- the auth store's `Recover` facts at the image's log
   ihave #HauS : snapAuthResM E.authMode s ast E.RD γr A' $$ []
   · iapply snapAuthResM_on s ast E γr A' γa hM; iframe Hauf HauSK
@@ -244,7 +250,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   iunfold isServerM at HsrvG
   icases HsrvG with ⟨-, #HsciG, -, -⟩
   iunfold isServerCI at HsciG
-  icases HsciG with ⟨#HcifG, #HisCIG, -, -⟩
+  icases HsciG with ⟨#HcifG, #HisCIG, #HinvG, -⟩
   ihave #HrpkgG : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
   · iPkgInit
   ihave #HcipkgG : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
@@ -258,8 +264,43 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   have hneS : sv.Metadata'.Index' ≠ W64 0 := by intro h; rw [h] at hai; word
   simp only [hneS, decide_false]
   (try wp_auto)
-  wp_apply (wp_ci_setRaftTerm hSRT γr.raft.raft.cl γ ci rtm rt) $$ [Hrtm] as Hrtm
-  · iframe HisCIG Hrtm
+  -- (keepfix (c) step 2) the payload's term against the mirror (`srvRtMirror_step`, as `specBatch`'s): the
+  -- batch's cover (`rnRtOk`, through some `c` at least the snapshot's index `n` and the restart's log)
+  -- reaches the opened index (`γ.m0.1 ≤ ciEff ≤ g < n`)
+  imod (applyThread_m0_le (Rw := TRow.triv) (Lk := srvLink γr.raft.raft ρ.lw) γ st) $$ HinvG Hst
+    with ⟨Hst, %Hm0le⟩
+  ihave #HrtO := Hrt
+  iunfold rnRtOk at HrtO
+  icases HrtO with ⟨-, #HrtB, #HrtZ⟩
+  ihave #HrN : (⌜rt = W64 0⌝ ∨ srvRtCov γr.raft.raft.cl rt (max n γn.a0.length)) $$ []
+  · icases HrtB with (%h | ⟨%c, #Hc, %Hnc, %Hac, -⟩)
+    · ileft; ipureintro; exact h
+    · iright; iunfold srvRtCov; iexists c; rw [← hγn]; iframe Hc; ipureintro; omega
+  ihave #HtZ : (⌜rt ≠ W64 0 ∨ n = 0⌝ ∨ srvRtCov γr.raft.raft.cl γn.t0 n) $$ []
+  · icases HrtZ with (%h | ⟨%c, #Hc, %Hnc⟩)
+    · ileft; ipureintro; exact h
+    · iright; iunfold srvRtCov; iexists c; rw [← hγn]; iframe Hc; ipureintro; exact Hnc
+  have hsvn : ((uint.nat sv.Metadata'.Index' : Nat) : Int) = uint.Z sv.Metadata'.Index' := by
+    simp [uint.nat, uint.Z]
+  have hkN : uint.Z γ.m0.1 ≤ ((max n γn.a0.length : Nat) : Int) := by
+    rw [← hnI]; omega
+  ihave ⟨#HwR, #HcovB, #HrtM', #HcovL⟩ := srvRtMirror_step γr.raft.raft.cl γ.m0.1 γn.t0 rtm rt
+    (max n γn.a0.length) n hkN (Nat.le_max_left _ _) $$ HrtM HrN HtZ
+  iunfold applyThread at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  wp_apply (wp_ci_setRaftTerm (Rw := TRow.triv) (Lk := srvLink γr.raft.raft ρ.lw) hSRT γr.raft.raft.cl γ ci
+      rtm rt) $$ [Hrtm Hcu] as Hrtm Hcu
+  · iframe HisCIG Hrtm Hcu; iframe #
+  ihave Hst : applyThread γ st $$ [Hst Hcu]
+  · iunfold applyThread; iframe Hst Hcu
+  -- (keepfix (c) step 2) the raised mirror certified at the snapshot's index (the reload's open, T3′)
+  ihave #HrtSn : srvRtCert γr.raft.raft.cl sv.Metadata'.Index' (rtMax rtm rt) $$ []
+  · icases HcovL with (%h0 | #Hc)
+    · exfalso; rw [← hnI] at h0
+      have h2 : (0 : Int) ≤ uint.Z ai := by word
+      omega
+    · iapply srvRtCert_of_cov γr.raft.raft.cl (rtMax rtm rt) sv.Metadata'.Index' n (by rw [← hnI]; omega) $$ Hc
+  iclear HrtM HrtB HrtZ HrN HtZ HwR HcovB
   (try wp_auto)
   try rw [hon] at hS
   simp only [srvApplyKVM_true] at hS
@@ -281,6 +322,25 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     Hsm, Hcs, #Hcso, Hst, Hbe, Hlr, Hbr, HKV, HRS, Hstopc, Hbo, Hγt, Hpath, #Hbf', Htlive,
     ⟨%kv', #Hkvf', #Hkvi', %Hkve⟩⟩
   obtain ⟨hbs, hkb', hP', hRO', hlo', hci', hxl, hxcr, hxch, hL⟩ := Hsa1
+  -- (keepfix (c) step 2) the mirror at the new backend: its opened index at most the snapshot's
+  -- (`ciEff γ' st' = n`), which the raised mirror covers
+  ihave #HsrvN := Hsrv1
+  iunfold isServerM at HsrvN
+  icases HsrvN with ⟨-, #HsciN, -, -⟩
+  iunfold isServerCI at HsciN
+  icases HsciN with ⟨-, -, #HinvN, -⟩
+  imod (applyThread_m0_le (Rw := TRow.triv) (Lk := srvLink γr.raft.raft ρ.lw) γ' st') $$ HinvN Hst
+    with ⟨Hst, %Hm0le'⟩
+  ihave #HcovN : (⌜rtMax rtm rt = W64 0⌝ ∨ srvRtCov γr.raft.raft.cl (rtMax rtm rt) n) $$ []
+  · icases HcovL with (%h0 | #Hc)
+    · exfalso; rw [← hnI] at h0
+      have h2 : (0 : Int) ≤ uint.Z ai := by word
+      omega
+    · iright; iexact Hc
+  have hk' : uint.Z γ'.m0.1 ≤ ((n : Nat) : Int) := by
+    have h1 := hci'; rw [← hnI, hsvn, ← h1]; exact Hm0le'
+  ihave #HrtMN := srvRtMirror_swap γr.raft.raft.cl γ.m0.1 γ'.m0.1 γn.t0 (rtMax rtm rt) n hk' $$ HrtM' HcovN
+  iclear HrtM' HcovL HcovN HinvN
   -- the apply thread's reader token, at the new environment's store (`beSucc` keeps it)
   ihave Hrdk : mvcc.api.mvccReaders (GF := GF) E'.γ 1 $$ [Hrdk]
   · iapply (show mvcc.api.mvccReaders (GF := GF) E.γ 1 ⊢ mvcc.api.mvccReaders E'.γ 1 by
@@ -400,6 +460,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   icases Hcs with ⟨Hcs, #Hcsok⟩
   -- the step's end, shared by the selects' branches: the apply thread at a state `stF` of the
   -- same consistent index
+  ihave Hrtm : ciRaftTerm γ'.ci (rtMax rtm rt) $$ [Hrtm]
+  · rw [hbs.1]; iexact Hrtm
   ihave Hfin : iprop(∀ stF : ApplyState, ⌜loopOkL γ' stF sv.Metadata'.Index' ∧
         ciEff γ' stF.k = sv.Metadata'.Index'⌝ -∗
       epAppliedIAddr ep ↦ sv.Metadata'.Index' -∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' -∗
@@ -409,15 +471,15 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       srvApplyKVOn s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') -∗
       kvAppliedOn γr.raft γr.kv A' x' (kvAuth γr.kv A')
       (kvLeases γr.kv A') -∗
-      srvRestM E' γr A' -∗ monoNatAuthOwn γr.cursor 1 n -∗ epReplayConfAddr ep ↦ (null : Loc) -∗ srvAppliedOwn γr sv.Metadata'.Index' -∗ Φ #()) $$ [HΦ Hbr HAR' HWA HwalT Hso' Hrtm]
-  · iintro %stF %HF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao
+      srvRestM E' γr A' -∗ monoNatAuthOwn γr.cursor 1 n -∗ epReplayConfAddr ep ↦ (null : Loc) -∗ srvAppliedOwn γr sv.Metadata'.Index' -∗
+      -- (cindex2 (a2)) the raft term field's mirror, which the snapshot window borrows (`mergedCreate_window`)
+      ciRaftTerm γ'.ci (rtMax rtm rt) -∗ Φ #()) $$ [HΦ Hbr HAR' HWA HwalT Hso']
+  · iintro %stF %HF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao Hrtm
     ihave Hcs : epConfState ep cs' $$ [Hcs]
     · iunfold epConfState; iframe Hcs Hcsok
-    ihave Hrtm : ciRaftTerm γ'.ci (rtMax rtm rt) $$ [Hrtm]
-    · rw [hbs.1]; iexact Hrtm
     iapply HΦ
     iexists γ', TM', E', b', stF, A', cs'
-    iframe Hrtm Hcursor HbootField
+    iframe Hrtm HrtMN Hcursor HbootField
     isplitr
     · ipureintro; exact hbs
     iframe Hsrv1 HAR' HA' Hai Hat Hcs Hecs Hss Hst Hbe Happ Hlr Hgr Hrdk Hbr Hao Hlb HWA HwalT Hso'
@@ -453,7 +515,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
         ipureintro; constructor <;> word
       have hF : loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' :=
         ⟨hlo', hci'⟩
-      iapply Hfin $$ %st' %hF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao
+      iapply Hfin $$ %st' %hF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao Hrtm
     iapply BigAndL.bigAndL_nil.2
     itrivial
   ileft
@@ -567,12 +629,12 @@ theorem EtcdServer.applyAll.wp_proofSnapM
                 simp only [List.length_nil, Nat.zero_add]; omega)
             $$ HA'
           imod mergedCreate_window hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
-              s γ' ci TM' E' ρ γr b' st' sv.Metadata'.Index' a t A' x' ρ.wait γp ua kv' (loopOk_of_L hlo') srvTermPos_of_cluster_holds tk
+              s γ' ci TM' E' ρ γr b' st' sv.Metadata'.Index' a t A' x' ρ.wait γp ua kv' (loopOk_of_L hlo') srvTermPos_of_cluster_holds tk (rtMax rtm sm.msg.Term')
               auth.authBkts (authBucketsAt (kvAuth γr.kv A'))
               (srvAuthApplyResB s E' (kvAuth γr.kv A')) authBkts_rest
-            $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
+            $$ [Hst Hrtm Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
             with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc, HRC, Hbeo, Hbs, HRCS, Hback⟩
-          · iframe Hpkg Hsrv1 Hkvf' Hkvi' HW' Hr1 Hl1 HthT Hst Hbe Happ HKVc HRS HL Hpair
+          · iframe Hpkg Hsrv1 Hkvf' Hkvi' HW' Hr1 Hl1 HthT Hst Hrtm Hbe Happ HKVc HRS HL Hpair
           -- (2026-11-06, `notes/begin-tok-plan.md`) the apply thread's token (`srvGoRes`'s) pays for
           -- the snapshot's reader slot; the reader goroutine's fork token comes back
           iunfold srvGoRes at Hgr
@@ -589,7 +651,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           ihave Hgr : srvGoRes s $$ [HgrW HgT]
           · iunfold srvGoRes; iframe HgrW HgT
           imod Hback $$ %Dm HRS' HQd Hbeo
-            with ⟨%st3, HthT, Hst, Hbe, Happ, HKVc, HRS, #Hmimg, HAr, %Hst3⟩
+            with ⟨%st3, HthT, Hst, Hrtm, Hbe, Happ, HKVc, HRS, #Hmimg, HAr, %Hst3⟩
           simp only [hci']
           ihave HRS : srvRestM E' γr A' $$ [HRS]
           · first | iexact HRS | (rw [← HE'on]; iexact HRS)
@@ -600,7 +662,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           -- term, `rnRtOk`; not `0`, a `MsgSnap`'s term), certified at the voters' conf state
           iunfold rnRtOk at Hrt
           rw [hγn]
-          icases Hrt with ⟨-, (%Hrt0 | ⟨%ct, #Hct, %Hnct, %HbootCt, #Hbatch⟩)⟩
+          icases Hrt with ⟨-, (%Hrt0 | ⟨%ct, #Hct, %Hnct, %HbootCt, #Hbatch⟩), -⟩
           · exfalso
             exact (Hsh.1.2.2.2.1 (by rw [Hty]; simp [MsgSnap, MsgProp, MsgReadIndex,
               MsgTransferLeader])) Hrt0
@@ -637,7 +699,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           (try wp_auto)
           have hF3 : loopOkL γ' st3 sv.Metadata'.Index' ∧ ciEff γ' st3.k = sv.Metadata'.Index' :=
             by rw [Hst3.2.2.2]; exact ⟨hlo', hci'⟩
-          iapply Hfin $$ %st3 %hF3 Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao
+          iapply Hfin $$ %st3 %hF3 Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao Hrtm
         · (try wp_auto)
           wp_apply (hGTo.1 m (DFrac.own 1) DFrac.discard false sm) $$ [Hm] as Hm
           · iframe #; iframe Hm
@@ -645,13 +707,13 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           wp_apply (hRSn γm s sm.msg.To' (W64 2)) $$ []
           · iframe #
           (try wp_auto)
-          iapply Hfin $$ %st' %hF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao
+          iapply Hfin $$ %st' %hF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao Hrtm
       · itrivial
     iapply BigAndL.bigAndL_nil.2
     itrivial
   · -- `default`
     (try wp_auto)
-    iapply Hfin $$ %st' %hF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao
+    iapply Hfin $$ %st' %hF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao Hrtm
 end proof
 
 end EtcdGrove

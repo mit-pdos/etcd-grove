@@ -114,7 +114,7 @@ theorem EtcdServer.snapshot.wp_proof
   cases toDisk
   all_goals (
   wp_start as ⟨Hrtm, #Hsrv, #Hsa, Hss, #Hfz, #Hnal, Hstor, #Hdisk, #Hal, #Hsdir, #Hrmlb, #Hecs, #Hft, ⟨%kv, #Hkvf, #Hiskv, %Hkve⟩, #Hwp, Hai,
-    Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, #Hwh, Htt, #Hsup⟩
+    Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, #Hwh, Htt, #Hsup, #HrtM⟩
   -- (R2b-1 stage 5) the applied log's committed lower bound, kept from `srvSnapStor`
   iunfold srvSnapStor at Hstor
   icases Hstor with ⟨Hmsi, #HappliedAt, #Hncl, #Hrli, ⟨%Aw, #HAw, %HAwp⟩⟩
@@ -208,7 +208,7 @@ theorem EtcdServer.snapshot.wp_proof
       iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1 (srvLink γr.raft.raft ρ.lw)
         (lkMoveK_srvLink γ γr.raft.raft ρ.lw)) $$ [Hst Hbe Hrtm]
       · iframe #; iframe Hst Hbe Hrtm
-        iapply ciLoadSup_get; iexact Hsup
+        iapply ciLoadSup_get $$ Hsup HrtM
       iintro ⟨Hst, Hbe, Hrtm⟩
       wp_apply hVer snap' (memSnapMade ai at' c []) (ciEff γ st.k) (by exact Hci) $$ []
       · iframe #
@@ -351,7 +351,7 @@ theorem EtcdServer.snapshot.wp_proof
       iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1 (srvLink γr.raft.raft ρ.lw)
         (lkMoveK_srvLink γ γr.raft.raft ρ.lw)) $$ [Hst Hbe Hrtm]
       · iframe #; iframe Hst Hbe Hrtm
-        iapply ciLoadSup_get; iexact Hsup
+        iapply ciLoadSup_get $$ Hsup HrtM
       iintro ⟨Hst, Hbe, Hrtm⟩
       wp_apply hVer snap' (memSnapMade ai at' c []) (ciEff γ st.k) (by exact Hci) $$ []
       · iframe #

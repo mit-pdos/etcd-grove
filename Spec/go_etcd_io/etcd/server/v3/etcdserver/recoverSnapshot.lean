@@ -93,7 +93,7 @@ def recSnapPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Lo
   iprop(rsbRecPre cfg bo hk md γo P0 W0 Pk0 X Y t Pn D W
       (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB Pn (Ir γB)))
       (snapOpenK cl γA π0 Pn Ir) γd R' ∗
-    ghostVar π0.mt (1 : Qp).half π0.m0.1 ∗ dghostVar π0.wr (DFrac.own 1) false ∗
+    ghostVar π0.mt (1 : Qp).half (π0.m0.1, π0.rk0) ∗ dghostVar π0.wr (DFrac.own 1) false ∗
     □ (bootIdx γA.reg γA.dn π0.m0.1 -∗ ⌜π0.m0.1 = W64 0⌝ ∨ □ CP π0.m0.1 π0.m0.2 rt) ∗ Kr)
 
 /-- **The new backend after the recovery** (`recoverSnapshot.spec`'s recovery post): the constructor's post
@@ -120,7 +120,7 @@ def recSnapPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : L
   iprop(rsbRecPreMQ cfg bo hk md γo P0 W0 Pk0 X Y t Pn D W
       (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB Pn (Ir γB)))
       (snapOpenK cl γA π0 Pn Ir) γd R' c1 s1 F c2 s2 bm Qc Qo Qr ∗
-    ghostVar π0.mt (1 : Qp).half π0.m0.1 ∗ dghostVar π0.wr (DFrac.own 1) false ∗
+    ghostVar π0.mt (1 : Qp).half (π0.m0.1, π0.rk0) ∗ dghostVar π0.wr (DFrac.own 1) false ∗
     □ (bootIdx γA.reg γA.dn π0.m0.1 -∗ ⌜π0.m0.1 = W64 0⌝ ∨ □ CP π0.m0.1 π0.m0.2 rt) ∗ Kr)
 
 /-- (B4-R R4 task 4, 2026-12-05) **The new backend after the recovery, at the mode tag `tg`**: `recSnapNew`'s with
@@ -227,7 +227,7 @@ abbrev recoverSnapshot.specAt (nt : Bool)
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       Fw a id cid σ Hs ∗ walAreaHeld a qp ∗
       isCI cil γA.ci CP ∗ inv applyN (consInv γA TRow.triv Lk) ∗ applyThread γA s ∗ ciOwner cil (rsbBe bo) ∗
-      ciRaftTerm γA.ci rt ∗ bootTok γA ∗ □ (Pk0 -∗ ∃ x : w64, ghostVar γA.mt (1 : Qp).half x) ∗
+      ciRaftTerm γA.ci rt ∗ bootTok γA ∗ □ (Pk0 -∗ ∃ x : w64 × Option (w64 × w64), ghostVar γA.mt (1 : Qp).half x) ∗
       (⌜γA.m0.1 = W64 0⌝ ∨ □ CP γA.m0.1 γA.m0.2 rt) ∗
       (if beExist then iprop(metaSlot γo Po bo ∗ bootMetaAt γA γo Po bo (rsbBe bo)) else iprop(True)) ∗ Rh ∗
       (⌜uint.Z γA.m0.1 < uint.Z σ.base.index'⌝ -∗
@@ -356,7 +356,7 @@ abbrev recoverSnapshot.specAtM (nt : Bool)
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       Fw Q a id cid σ Hs ∗ walAreaHeld a qp ∗
       isCI cil γA.ci CP ∗ inv applyN (consInv γA TRow.triv Lk) ∗ applyThread γA s ∗ ciOwner cil (rsbBe bo) ∗
-      ciRaftTerm γA.ci rt ∗ bootTok γA ∗ □ (Pk0 -∗ ∃ x : w64, ghostVar γA.mt (1 : Qp).half x) ∗
+      ciRaftTerm γA.ci rt ∗ bootTok γA ∗ □ (Pk0 -∗ ∃ x : w64 × Option (w64 × w64), ghostVar γA.mt (1 : Qp).half x) ∗
       (⌜γA.m0.1 = W64 0⌝ ∨ □ CP γA.m0.1 γA.m0.2 rt) ∗
       (if beExist then iprop(metaSlot γo Po bo ∗ bootMetaAt γA γo Po bo (rsbBe bo)) else iprop(True)) ∗ Rh ∗
       (Rh -∗ Q ∗ (Q -∗ Rh)) ∗

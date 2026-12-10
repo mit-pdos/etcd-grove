@@ -142,7 +142,7 @@ include sem package_sem in
 /-- **The image rows of `srvCrashImageAtK` from an image of the data a crash leaves** (step 6; `crashImage_ofR`'s
 middle, at the fresh registry `r`): an image `bkImg γ ρo i A D m` at a writer at raft's start (`ρo.rd.raft =
 ⟨γ, [], 0⟩`, `c0 = 0`) gives the rows at `γ' = {γ with reg := r}` and `ρ` (`ρo` with raft's names at `γ'`), the
-committed-pair row from the term row (`bkTermRow_pair`). -/
+committed-pair row from the term row (`bkTermRow_pair`), the raft-term key's row (`rkCert`) `bkImg`'s. -/
 theorem imageRowsK (γ : SrvRaft) (ρo : ReqNames) (r : GName) (i : w64) (A : List EntryModel) (D : backend.Data)
     (m : Membership) (hρ : ρo.rd.raft = ⟨γ, [], W64 0⟩) (hc0 : ρo.rd.kv.c0 = W64 0) :
     bkImg γ ρo i A D m ⊢
@@ -157,10 +157,12 @@ theorem imageRowsK (γ : SrvRaft) (ρo : ReqNames) (r : GName) (i : w64) (A : Li
           imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧ bkTermRow A D⌝ ∗
         (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u) ∗
         (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
+        -- (cindex step 2, T6, (b2)) the raft-term key's row, `bkImg`'s
+        rkCert γ.cl (metaRaftTermOf D) ∗
         confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m) := by
   unfold bkImg
   rw [hρ]
-  iintro ⟨#HA, %hi, Hmv, #Hconf, Hcw⟩
+  iintro ⟨#HA, %hi, Hmv, #Hrk, #Hconf, Hcw⟩
   obtain ⟨hi1, hi2, hi3, hi4⟩ := hi
   ihave #Hpair := bkTermRow_pair ⟨γ, [], W64 0⟩ A D i rfl rfl hi1 hi4 $$ HA
   have e1 : srvRLogLb (GF := GF) ⟨γ, [], W64 0⟩ A ⊢ srvRLogLb ⟨{ γ with reg := r }, [], W64 0⟩ A := .rfl
@@ -169,6 +171,7 @@ theorem imageRowsK (γ : SrvRaft) (ρo : ReqNames) (r : GName) (i : w64) (A : Li
   isplitr; · ipureintro; exact ⟨hi1, hi2, hi3, hi4⟩
   isplitl [Hmv]; · iexact Hmv
   isplitr; · iexact Hpair
+  isplitr; · iexact Hrk
   isplitr; · iexact Hconf
   iexact Hcw
 

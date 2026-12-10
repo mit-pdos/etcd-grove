@@ -110,8 +110,8 @@ theorem bootstrapWALFromSnapshot.wp_proof
     (hGT : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
     bootstrapWALFromSnapshot.spec (GF := GF) (hG := hG) := by
-  intro inj cfg bp bdq bb sdq so a id cid σ Hs qp E View RT BL ci γ P rt hF hU hD hN hA hC hP hci
-  wp_start as ⟨#Hlg, Hbp, Hsnap, Hfiles, Hheld, #Hbe, HRT, #Hacc, #HisCI, Hrt, #HPm⟩
+  intro inj cfg bp bdq bb sdq so a id cid σ Hs qp E View RT BL ci γ P rt R hF hU hD hN hA hC hP hci
+  wp_start as ⟨#Hlg, Hbp, Hsnap, Hfiles, Hheld, #Hbe, HRT, #Hacc, #HisCI, Hrt, HPm⟩
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
   ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
@@ -177,8 +177,12 @@ theorem bootstrapWALFromSnapshot.wp_proof
   try wp_auto
   rw [hci]
   try wp_auto
-  wp_apply (hSRT ci γ P rt σ.hs.Term') $$ [Hrt] as Hrt
-  · iframe HisCI Hrt HPm
+  wp_apply (hSRT ci γ P rt σ.hs.Term' iprop(RT ∗ R)) $$ [Hrt HPm HRT] as ⟨Hrt, HRT, HR⟩
+  · iframe HisCI Hrt
+    iintro %k %t HP
+    imod HPm $$ %k %t HRT HP with ⟨HP', HRT, HR⟩
+    imodintro
+    iframe HP' HRT HR
   try wp_auto
   -- the records back
   ihave Hbw : («$r0_ptr» ↦ bootstrappedWAL.mk cfg.Logger' true w hp esl bb.snapshot' mp : IProp GF)
@@ -195,7 +199,7 @@ theorem bootstrapWALFromSnapshot.wp_proof
     simp only [TypedPointsto.typedPointstoDef, hci]
     iframe
   iapply HΦ
-  iframe Hbw Hbp Hsnap HRT Hrt Harea Hmp Hst
+  iframe Hbw Hbp Hsnap HRT Hrt HR Harea Hmp Hst
   iexists σr, esL
   iframe Hesl Hents Hreo
   simp only [walSrvP]

@@ -78,7 +78,10 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch : Prop :=
       -- (strict M1, 2026-11-06) the thread's token (`snapshot`'s, for `KV.Commit.contract`)
       apply.applyTok E ∗
       -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk` (`snapshot`'s)
-      ciLoadSup γr.raft.raft.cl γ st }}
+      ciLoadSup γr.raft.raft.cl γ st ∗
+      -- (keepfix (c) step 2, 2026-12-10) the mirror `rt` certified for the backend's opened index, or 0 (the
+      -- load's, `ciLoadSup_get`: `verifyConsistentIndexIsLatest`'s `ConsistentIndex()`)
+      (⌜rt = W64 0⌝ ∨ □ srvRtCert γr.raft.raft.cl γ.m0.1 rt) }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"snapshotIfNeededAndCompactRaftLog"))
       (Val #ep))
   {{ RET #(); ciRaftTerm γ.ci rt ∗ ∃ st' : ApplyState, srvSnapState s ep ms γs ai (W64 0) ∗ srvSnapFrozen γs (uint.nat ai) ∗

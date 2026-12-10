@@ -32,10 +32,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 `j` with its stored term, and the stored pair committed (or `j = 0`). -/
 theorem srvImageM_meta (γ : SrvRaft) (j : w64) (D : backend.Data) :
     srvImageM (GF := GF) γ j D ⊢
-      ⌜metaIs D (j, metaTermOf D)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf D)) := by
+      ⌜metaIs D (j, metaTermOf D)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf D)) ∗
+        rkCert γ.cl (metaRaftTermOf D) := by
   simp only [srvImageM]
   unfold srvImageOn dbImageOn
-  iintro ⟨⟨%γk, -, %A, %u, -, %hp, -⟩, #Hp⟩
+  iintro ⟨⟨%γk, -, %A, %u, -, %hp, -⟩, #Hp, #Hrk⟩
   have hI := hp.2.1
   unfold imageRestAtOn at hI
   obtain ⟨hci, ⟨t, ht⟩, -⟩ := hI
@@ -44,6 +45,7 @@ theorem srvImageM_meta (γ : SrvRaft) (j : w64) (D : backend.Data) :
   · ipureintro
     rw [metaTermOf_of_metaIs hm]
     exact hm
+  iframe Hrk
   icases Hp with (%h | #h)
   · ileft; ipureintro; exact h
   · iright; imodintro; iexact h
@@ -58,7 +60,8 @@ theorem srvSnapTake (sd : GoString) (γ : SrvRaft) (γd γm : GName) (c : Nat) (
       monoNatAuthOwn γm 1 c -∗
       ∀ j : w64, ⌜uint.Z k < uint.Z j ∧ uint.Z b < uint.Z j⌝ -∗ snapSaved γd j -∗ £ 1 -∗
         |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF), storage.snapHeld (snap.snapDBPath sd j) Dj Rj ∗
-          ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf Dj)) := by
+          ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf Dj)) ∗
+          rkCert γ.cl (metaRaftTermOf Dj) := by
   iintro #Hsd Hγm %j %hj Hsv Hlc Hnc
   have hcp : c ≤ uint.nat j := by
     have h1 := hj.1
@@ -70,13 +73,14 @@ theorem srvSnapTake (sd : GoString) (γ : SrvRaft) (γd γm : GName) (c : Nat) (
   imod snapDir_take sd γd (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) j
       (monoNatAuthOwn γm 1 c) (monoNatAuthOwn γm 1 (uint.nat j + 1))
       $$ Hlc Hsd Hsv Hγm Hno Hup Hnc with ⟨Hnc, %Dj, Hheld, #HimgJ⟩
-  ihave ⟨%hmJ, #HprJ⟩ := srvImageM_meta γ j Dj $$ HimgJ
+  ihave ⟨%hmJ, #HprJ, #HrkJ⟩ := srvImageM_meta γ j Dj $$ HimgJ
   imodintro
   iframe Hnc
   iexists Dj, iprop(monoNatAuthOwn γm 1 (uint.nat j + 1))
   iframe Hheld
   isplitr
   · ipureintro; exact hmJ
+  iframe HrkJ
   iexact HprJ
 
 end defs

@@ -68,6 +68,20 @@ and the protocol's names carrying the boot flag and dead count (`ApplyNames.bt`,
   after the swap, so the dead backends' mirrors are fixed.
 - after `bootstrap` returns, the only `SetBackend` is `applySnapshot`'s (`server.go:1083-1091`), which runs
   after the boot has ended, and it is not a boot swap. The boot's end is the post's `bootEnded`.
+(keepfix (c) step 2, 2026-12-10, T1′/T3; coordinator-E #84 7582099257, 7582484398) `srvCIP`'s case at a non-zero
+raft term `rt` carries the term's certificate `srvRtCert cl k rt` (raft committed the log through some `c ≥ k` at a term
+at most `rt`), and its boot case is at raft term `0` only; the post's lock row `metaTMR` tags the raft-term key with the
+same certificate. Why it holds of Go (fork `94728676f`): the raft-term key's only writer skips raft term `0`
+(`schema/cindex.go:83-86`, called from `cindex.go:149`), the saved term is the Ready's hard-state term set before the
+save (`raft.go:226`), raft raises its commit only at its current term, and the boot's loads run at raft term `0`
+(above). At a first start the stored index is `0` (`HmEmpty`), so nothing needs a certificate.
+(Amendment 3, E #84 7586153844) The snapshot directory's images (`srvImageM`, in the pre's `snapDirPre`/`snapDirInvH`
+and the post's `snapDirInvH`) certify a `.snap.db`'s raft-term key (`rkCert`), and the recover case takes it of the
+recovered `.snap.db` `Ds`: premises the statement reads; the post's directory invariant is the pre's, and `bootstrap`
+writes no `.snap.db` (it renames the one there to the backend, `storage/backend.go:66-124`, `OpenSnapshotBackend`).
+At a restart the seed `SetRaftTerm(st.Term)` (`bootstrap.go:724`) raises the term to the WAL's hard state's, which
+certifies its commit (T4, `bootOkRK`'s `HrtC`, framed from the contract's T5 premise, as is the raft-term key's
+certificate `rkCert`): the boot index is at most that commit after the catch-up.
 **The apply thread's state in a restart** (AR-9, 2026-12-02, the coordinator's decision, #50 7360985100;
 a weakening of the post). `bootOkR`'s `Hthr` is `∃ k, applyThread γA ⟨k, γA.m0.1, 0, false⟩` with
 `k = γA.m0.1 ∨ k = 0` and the load's supply `ciLoadSup` (until then `k = γA.m0.1` only). Why it holds of

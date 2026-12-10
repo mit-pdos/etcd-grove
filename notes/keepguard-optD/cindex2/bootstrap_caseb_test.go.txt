@@ -1,0 +1,95 @@
+// Witness (etcd-grove-d4 case (B) spike, #92 7581794199; kept per coordinator-E #92 7581821848): case (B) of catchUpWithBackend is
+// reached from a real raft Ready. raft (v3.7.0, synchronous storage) hands out, in one Ready,
+// committed entries that are still unstable (rawnode.go:144, applyUnstableEntries); etcd's raft loop
+// sends them to the apply loop (raft.go:252) before it saves the Ready (raft.go:276), and the apply
+// loop applies them (server.go:995) before waiting for the save (server.go:1004); the backend commits
+// on its own timer (backend.go:38, 100ms). A crash after the backend's commit and before the WAL's
+// write leaves the image below; bootstrap must then take case (B).
+package etcdserver
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"go.etcd.io/raft/v3"
+	"go.etcd.io/raft/v3/raftpb"
+)
+
+// readyAfterApp: follower 1 of {1,2,3} with entries 2..len(walTerms) of walTerms (entry 1 compacted
+// into a snapshot of term 1), hard state {1, 0, commit}; it steps leader 2's MsgApp of term 2. It
+// returns the Ready.
+func readyAfterApp(t *testing.T, walTerms []uint64, commit uint64, app *raftpb.Message) raft.Ready {
+	ms := raft.NewMemoryStorage()
+	require.NoError(t, ms.ApplySnapshot(&raftpb.Snapshot{Metadata: &raftpb.SnapshotMetadata{
+		Index: new(uint64(1)), Term: new(uint64(1)), ConfState: &raftpb.ConfState{Voters: []uint64{1, 2, 3}}}}))
+	var ents []*raftpb.Entry
+	for i := 1; i < len(walTerms); i++ {
+		ents = append(ents, catchUpEntry(t, uint64(i+1), walTerms[i]))
+	}
+	require.NoError(t, ms.Append(ents))
+	require.NoError(t, ms.SetHardState(&raftpb.HardState{Term: new(uint64(1)), Vote: new(uint64(0)), Commit: new(commit)}))
+	rn, err := raft.NewRawNode(&raft.Config{ID: 1, ElectionTick: 10, HeartbeatTick: 1, Storage: ms,
+		MaxSizePerMsg: 1 << 20, MaxInflightMsgs: 256, Applied: 1})
+	require.NoError(t, err)
+	if rn.HasReady() { // entries 2..commit already committed: apply them first
+		rd := rn.Ready()
+		rn.Advance(rd)
+	}
+	require.NoError(t, rn.Step(app))
+	require.True(t, rn.HasReady())
+	return rn.Ready()
+}
+
+func lastCommitted(rd raft.Ready) (uint64, uint64) {
+	e := rd.CommittedEntries[len(rd.CommittedEntries)-1]
+	return e.GetIndex(), e.GetTerm()
+}
+
+func caseBFromReady(t *testing.T, walTerms []uint64, walCommit uint64, rd raft.Ready) {
+	ci, ciTerm := lastCommitted(rd)
+	// The entry at ci is handed out to apply but is in the Ready's unsaved Entries.
+	inEntries := false
+	for _, e := range rd.Entries {
+		if e.GetIndex() == ci && e.GetTerm() == ciTerm {
+			inEntries = true
+		}
+	}
+	require.True(t, inEntries, "the committed entry at ci is not yet stable")
+	// raft.go:226: raftTerm is this Ready's hard state term, saved with ci by the apply loop.
+	raftTerm := rd.HardState.GetTerm()
+	t.Logf("Ready: hs=%v ci=%d ciTerm=%d raftTerm=%d; WAL terms %v commit %d", rd.HardState, ci, ciTerm, raftTerm, walTerms, walCommit)
+	img := catchUpImage{
+		walTerms: walTerms,
+		walHS:    &raftpb.HardState{Term: new(uint64(1)), Vote: new(uint64(0)), Commit: new(walCommit)},
+		ci:       ci, ciTerm: ciTerm, raftTerm: raftTerm,
+		members: []uint64{1, 2, 3},
+	}
+	// Case (B): the WAL lacks (ci, ciTerm). Bootstrap restarts the log from a snapshot at ci, no entries.
+	runCatchUpCase(t, img, catchUpExpect{
+		snapIndex: ci, snapTerm: ciTerm, snapVoters: []uint64{1, 2, 3},
+		term: 2, vote: 0, commit: ci,
+	})
+}
+
+// B1: the WAL ends below ci (a lagging follower gets entries and a commit covering them).
+func TestCaseBSpikeWALShort(t *testing.T) {
+	walTerms := []uint64{1, 1, 1}
+	app := &raftpb.Message{Type: raftpb.MessageType_MsgApp.Enum(), From: new(uint64(2)), To: new(uint64(1)),
+		Term: new(uint64(2)), LogTerm: new(uint64(1)), Index: new(uint64(3)), Commit: new(uint64(6)),
+		Entries: []*raftpb.Entry{catchUpEntry(t, 4, 2), catchUpEntry(t, 5, 2), catchUpEntry(t, 6, 2)}}
+	rd := readyAfterApp(t, walTerms, 3, app)
+	caseBFromReady(t, walTerms, 3, rd)
+}
+
+// B2: the WAL holds, at ci and above, an old leader's uncommitted entries of term 1, which the new
+// leader's MsgApp replaces and commits in one Ready. The WAL's entries 4..6 (term 1) are dropped;
+// this member may have acknowledged them to the leader of term 1.
+func TestCaseBSpikeWALConflict(t *testing.T) {
+	walTerms := []uint64{1, 1, 1, 1, 1, 1}
+	app := &raftpb.Message{Type: raftpb.MessageType_MsgApp.Enum(), From: new(uint64(2)), To: new(uint64(1)),
+		Term: new(uint64(2)), LogTerm: new(uint64(1)), Index: new(uint64(3)), Commit: new(uint64(5)),
+		Entries: []*raftpb.Entry{catchUpEntry(t, 4, 2), catchUpEntry(t, 5, 2)}}
+	rd := readyAfterApp(t, walTerms, 3, app)
+	caseBFromReady(t, walTerms, 3, rd)
+}

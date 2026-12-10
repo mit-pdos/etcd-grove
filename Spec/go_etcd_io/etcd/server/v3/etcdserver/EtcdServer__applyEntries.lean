@@ -93,7 +93,11 @@ abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop) : Prop :
       dvView ρ.raft dv (ghostOf rp A) ∗ dvRes s ρ.raft dv (A ++ unapplied ai ms) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) ρ.raft.raft; nodeRunning n ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗
       srvApRes s γr (ghostOf rp A) ∗ srvTokRights E (ciEff γ st.k) ∗
       -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk` (`apply`'s)
-      ciLoadSup γr.raft.raft.cl γ st }}
+      ciLoadSup γr.raft.raft.cl γ st ∗
+      -- (keepfix (c) step 2, 2026-12-10) when an entry is applied, the mirror `rt` covers the entries above
+      -- `ai` and certifies the backend's opened index (`apply`'s)
+      (⌜unapplied ai ms = []⌝ ∨ □ (srvRtCov γr.raft.raft.cl rt (uint.nat ai + (unapplied ai ms).length) ∗
+        srvRtCert γr.raft.raft.cl γ.m0.1 rt)) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyEntries"))
       (Val #ep)) (Val #ap))
   {{ RET #(); srvFS s ∗ ciRaftTerm γ.ci rt ∗ dvView ρ.raft dv (ghostOf rp (A ++ unapplied ai ms)) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) ρ.raft.raft; nodeRunning n ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗

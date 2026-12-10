@@ -62,7 +62,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 its file: the only commits that are not images, `applySnapshot`'s `oldbe.Close()` after the rename and its `syncDir`).
 (d6 (C), 2026-12-08; plan `d6-2b-3b4-plan.md` §3 step 4b) **Relational**: at the old committed data `Dn` too, the
 image's index at least `Dn`'s, with the stored index's lower bound `γq` at it (the floor half, `kbIcLaw_floor`, once
-the batch lock holds `γq`'s authority, 4a′). -/
+the batch lock holds `γq`'s authority, 4a′). (cindex step 2, T6, (b2), 2026-12-10) Its image `bkImgAny` carries the
+stored raft-term key's certificate (`bkImg`'s `rkCert`), so the open law at it (`kbIcLaw` at `srvICF`,
+`kbIcLaw_srvICF`, d6 step a3) owes it too. The raft-term key's certificate (cindex step 2, (b2)) is true of Go: the stored key with rt ≠ 0 is written only by
+`UnsafeSave` from the certified triple (schema/cindex.go:83-86, cindex.go:149), so it is certified (T3′). -/
 def srvICF (γ : SrvRaft) (ρo : ReqNames) (γr γq : GName) (D0 Dn S : Data) : IProp GF :=
   iprop(srvRetired γr ∨ □ bkImgAny γ ρo S ∗
     ⌜uint.nat (metaIdxOf D0) ≤ uint.nat (metaIdxOf S) ∧ uint.nat (metaIdxOf Dn) ≤ uint.nat (metaIdxOf S)⌝ ∗
