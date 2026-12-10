@@ -722,7 +722,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             rw [rdRest_start, decFiles_bs hfl (fun k F g h1 h2 => (hfk k F g h1 h2).1), hgs]
           -- the loop met no `Type`-0 record (it errs on one), so the reader read nothing past the pending
           -- run: the tail is not torn at `wr` (W1 Type bytes §15.4, `ZeroToEnd`'s `TailMetaRT`)
-          obtain ⟨esT, -, Zt, hZt0, hZtr, -, hZtt, -⟩ := walReadFiles_running_end walCodec_ok hab hex hwr kk hkk
+          obtain ⟨esT, -, Zt, hZt0, hZtr, -, hZtt, hZth, -⟩ := walReadFiles_running_end walCodec_ok hab hex hwr kk hkk
           have hZt : Zt = [] := by
             cases Zt with
             | nil => rfl
@@ -786,6 +786,19 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               rw [List.getLast?_drop, if_neg (by intro h; exact hne (List.drop_eq_nil_of_le h))] at hg
               exact hg
             have h := hZtt hZt gl hgl'
+            unfold segImg at h
+            rwa [tailCrc, show histN d0.H = histM d0 by rw [histM]]
+          -- F12 (D1): the loop ended at `io.EOF`, so the last file's reader from `wr` ends at its end: no hard stop
+          have hnH : ¬ HardRd walCodec (gl.bs.map (·.1)) lay.wr (tailCrc Mr d0.H d0.metadata lay.cuts) := by
+            have hgl' : lay.segs.getLast? = some gl := by
+              have hne : gs ≠ [] := by intro h; rw [h] at hglast; simp at hglast
+              have hg := hglast
+              rw [← hgs] at hg hne
+              rw [List.getLast?_drop, if_neg (by intro h; exact hne (List.drop_eq_nil_of_le h))] at hg
+              exact hg
+            have hst : (walDecodeFiles walCodec ((lay.segs.drop kk).map segImg) 0#32).stop = .eof := by
+              rw [← hR0eq]; exact hR0s
+            have h := hZth hst gl hgl'
             unfold segImg at h
             rwa [tailCrc, show histN d0.H = histM d0 by rw [histM]]
           have hlsl : ls.length = fsI.length := by
@@ -853,7 +866,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           have hwrS : lay.wr ≤ gl.om.size := by have := hgsz gl hglm; omega
           rw [hold]
           ihave Htw := walTailP_ofRead fl fdl (child dir gl.name) dir γt gl d0 lay gl.om.size lol lkl hfdl
-            (tm := TailMetaRT (tailCrc Mr d0.H d0.metadata lay.cuts) lay.wr) ⟨htm, hnT⟩ htm hszb
+            (tm := TailMetaRT (tailCrc Mr d0.H d0.metadata lay.cuts) lay.wr) ⟨htm, hnT, hnH⟩ htm hszb
             $$ [Hfl Hfdl Hlksl Hoffl Htk Hml Hbyl Htv]
           · iframe
           wp_apply (wp_tail w locks ls lt (DFrac.own 1) (DFrac.own 1)) $$ [Hlocks Hls] as ⟨Hlocks, Hls⟩

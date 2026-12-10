@@ -716,7 +716,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
       iexists fii
       iframe HSize HName
       ipureintro; rfl
-    icases Hres with (⟨%r, ⟨%herr3, %hdec⟩, Hrec⟩ | ⟨⟨%herr3, %hdec⟩, #Hn3, #Ht3, #HnU3⟩)
+    icases Hres with (⟨%r, ⟨%herr3, %hdec⟩, Hrec⟩ | ⟨⟨%herr3, %hdec, %hdn⟩, #Hn3, #Ht3, #HnU3⟩)
     rotate_left
     · -- `proto.Unmarshal` failed
       obtain ⟨ei3, rfl⟩ : ∃ ei, err3 = GoInterface.ok ei := by
@@ -731,7 +731,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
       rw [hlast]
       have hfr : RecFail C fs.isEmpty F.bs off (.badRec (isTorn fs.isEmpty off ys2)) :=
         ⟨ys2, rb, by rw [hfrm, ite_eq_right htl, ite_eq_right hnsd, hdata], by rw [hC]; exact hdec,
-          rfl⟩
+          by rw [hC]; exact hdn, rfl⟩
       cases ht : isTorn fs.isEmpty off ys2
       all_goals rw [ht] at hfr
       all_goals

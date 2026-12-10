@@ -458,7 +458,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       wp_for_post
       repair_false
     · -- `io.ErrUnexpectedEOF`, at the end of the frames or on the torn path (`RepairEnd`): the copy, the truncate, the fsync
-      have hoff : RepairEnd walCodec (segImg gL) rs off c := hbu rfl
+      have hoff : RepairEndS walCodec (segImg gL) rs off c := hbu rfl
       rw [decide_eq_true rfl]
       try wp_auto
       wp_apply wp_lockedName wp_Name lf f fd _ _ $$ [Hf] as Hf
@@ -560,7 +560,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       iframe Hnc
       -- `f.Truncate(lastOffset)`, by the pending token
       have hle : off ≤ gL.om.size := by
-        have := (hoff.le hRF).2; simp only [segImg, List.length_map] at this; omega
+        have := (hoff.1.le hRF).2; simp only [segImg, List.length_map] at this; omega
       wp_apply (wp_lockedTrunc lf f _ _ _
           (wp_Trunc R jr r f fd (child dir gL.name) dir γ gL.ino H md cuts wr _ gL.om.size k os' hwt hle hwrS))
         $$ [Hf Hfd Hlks Hoff Hpt Hm Hb Hv] as %terr Htr

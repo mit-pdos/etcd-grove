@@ -187,6 +187,24 @@ def HardRd (C : WalCodec) (img : List w8) (off : Nat) (c : w32) : Prop :=
   ¬ TornAt C img off c ∧ (walDecodeFrom C true img off c).stop ≠ .eof ∧
     (walDecodeFrom C true img off c).stop.unexpectedEOF = false
 
+/-- **The reader's stop from `(off, c)` is soft** (F12 (D1)): the end, or a stop `errors.Is` takes for
+`io.ErrUnexpectedEOF`. -/
+def RepSoft (C : WalCodec) (bs : List w8) (off : Nat) (c : w32) : Prop :=
+  (walDecodeFrom C true bs off c).stop = .eof ∨ (walDecodeFrom C true bs off c).stop.unexpectedEOF = true
+
+/-- **No hard stop past frames whose end reads soft.** -/
+theorem not_hardRd_of_frames {C : WalCodec} (hC : C.Ok) {img : List w8} {off : Nat} {c : w32}
+    {rs : List WalRec} {rest : List w8} (hfit : RecsFit C rs) (hch : ChainOk C c rs)
+    (hrest : img.drop off = recFrames C rs ++ rest)
+    (hs : RepSoft C img (off + (recFrames C rs).length) (chainEnd C c rs)) : ¬ HardRd C img off c := by
+  rintro ⟨-, h1, h2⟩
+  rw [walDecodeFrom_frames hC rs hfit hch hrest] at h1 h2
+  simp only at h1 h2
+  unfold RepSoft at hs
+  rcases hs with h | h
+  · exact h1 h
+  · rw [h] at h2; exact Bool.noConfusion h2
+
 theorem TailTorn.toHard {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
     (h : TailTorn C Mr d lay) : TailHard C Mr d lay :=
   ⟨h.1, Or.inl h.2⟩

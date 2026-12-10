@@ -69,8 +69,10 @@ theorem proto.UnmarshalWalRecordE.wp_proof
     iright
     isplitr
     · ipureintro
-      refine ⟨by simp [interface.mkOk], recDecodeC_none_uFail bs ?_ hc⟩
-      have := Hlen.1; word
+      refine ⟨by simp [interface.mkOk], recDecodeC_none_uFail bs ?_ hc, ?_⟩
+      · have := Hlen.1; word
+      · show recDecode bs = none
+        unfold recDecode; rw [recDecodeRaw_eq, hc]; rfl
     isplitr
     · iapply (errIsNot_of_tree _ t htp) $$ Herrs
       iapply (errTreeNot_leaf _ t hp hleaf hIs hne)

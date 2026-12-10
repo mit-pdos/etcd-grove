@@ -30172,6 +30172,23 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   relend) get a "not hard" obligation, discharged from Repair's decode facts (`RepTieP` extended): Repair returns false
   at a stop other than `io.ErrUnexpectedEOF` without truncating (repair.go), and a hard directory's reader meets that
   stop first.
+- **2026-12-10, F12 (D1): `proto.UnmarshalWalRecord`'s error arm gains `walCodec.decRec bs = none`.**
+  - *Spec:* `proto.UnmarshalWalRecord.spec` (`Spec/google_golang_org/protobuf/proto/UnmarshalWalRecord.lean`) and
+    `proto.UnmarshalWalRecordE.spec` (`UnmarshalWalRecordE.lean`).
+  - *Defect:* the error arm gave only `UFail walCodec bs` (no record encodes *canonically* to `bs`), but the model's
+    decoder `recDecode` also accepts non-canonical bytes. So the model let one `Unmarshal` of some bytes succeed and a
+    later one of the same bytes fail: `Unsaved` decodes a non-canonical CRC record, meets a CRC-mismatch hard stop and
+    mints `walDecStopI`; `Repair`'s or `ReadAll`'s decoder then takes the `UFail` arm (`badRec true`, a torn stop,
+    `io.ErrUnexpectedEOF`), so `Repair` truncates a hard directory and `ReadAll` contradicts fact (2) (`walDecStopI -∗
+    errTreeNot err ueof`). Go has one decoder: one answer per byte string.
+  - *Evidence:* the D1 proof (design C): neither `RepairReg`'s `¬ HardRd` conjuncts nor `ReadAll`'s fact (2) is
+    provable without it; the proof of both specs already holds `recDecodeC bs = none`
+    (`Proof/google_golang_org/protobuf/proto/UnmarshalWalRecord.lean`), and `recDecodeRaw_eq` makes it `recDecode bs = none`.
+  - *Change:* `⌜err ≠ GoInterface.nil ∧ UFail walCodec bs⌝` becomes `⌜err ≠ GoInterface.nil ∧ UFail walCodec bs ∧
+    walCodec.decRec bs = none⌝` in both specs (claims more, proved; no trusted text; reaches no axiom row by fpwalk).
+    Internally `RecFail` (`WalEncDecoder.lean`) gains the same fact, so the decoder's stop at a `GoFail` point is the
+    `badRec` of `decStep`'s `none` arm.
+  - *Decision:* approved, coordinator-E #84 7585721300 (request: zeldovich-proving-2, "one proved spec text change").
 - **Decision:** approved, coordinator-E #84 7579604207 (independent sub-batch, before F12). As done: the hypothesis is
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image

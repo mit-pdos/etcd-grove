@@ -1,5 +1,6 @@
 /-
-`proto.Unmarshal(b, rec)` into a blank `*walpb.Record` as `proto.UnmarshalWalRecord.spec`, and of a
+`proto.Unmarshal(b, rec)` into a blank `*walpb.Record` as `proto.UnmarshalWalRecord.spec` (a failure's bytes
+`UFail` and `walCodec.decRec bs = none`, the latter since 2026-12-10, F12 (D1)), and of a
 failure's error, that it is not `io.EOF` and `errors.Is(err, io.EOF)` answers `false` (`errIsNot`).
 Proved (2026-12-03, #37 7361624251; `Proof/google_golang_org/protobuf/proto/UnmarshalWalRecordE.lean`)
 over the protobuf model's code, as `UnmarshalWalRecord`: a failure's error is the model's fresh
@@ -57,7 +58,7 @@ abbrev proto.UnmarshalWalRecordE.spec : Prop :=
       (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.ty) #l)))
   {{ (err : GoInterface), RET #err; b ↦*{dq} bs ∗
       ((∃ r, ⌜err = GoInterface.nil ∧ walCodec.decRec bs = some r⌝ ∗ ownRec l r) ∨
-       ⌜err ≠ GoInterface.nil ∧ UFail walCodec bs⌝ ∗ errIsNot err t ∗ errIsTerm err ∗ errTreeNot err u) }}
+       ⌜err ≠ GoInterface.nil ∧ UFail walCodec bs ∧ walCodec.decRec bs = none⌝ ∗ errIsNot err t ∗ errIsTerm err ∗ errTreeNot err u) }}
 
 end spec
 
