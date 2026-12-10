@@ -29786,3 +29786,43 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   DataRep/`dataKB`/`dataCarry`/`recHandle` unfolding: no overlap with D10). Outside A/DCC/R's TCBs (theorem-loc
   660/28,860/27,331 before and after).
 - **Decision:** the coordinator, via the H7 lead, approved 2026-12-09 (steps law, wiring, discharge together).
+
+### 2026-12-09 #92 H7-restcrash: M′, `OpenSnapshotBackend.spec` crash-aware at the source (the lend), gap (L) closed
+- **Spec:** `storage.OpenSnapshotBackend.spec` (Spec/.../storage/OpenSnapshotBackend.lean), generalized in place;
+  `RecoverSnapshotBackend.spec`'s bundle (`rsbRecPreM`) with it; new sealed `storage.snapHeldQ` (SnapHeld.lean, beside
+  the unchanged `snapHeld`, law `snapHeldQ_one : snapHeldQ p 1 (snapFileF D) R' ⊣⊢ snapHeld p D R'`). Robust side:
+  `dataRmG`, `dataFloorT` (its taken arm becomes the lend record), `dataSnapTake` (a lend), `dataRen_step`, the
+  recovered open's post, `snapCrash.snapDir_crashRaw_at` (an optional revived index); `gapL_revLost` deleted.
+- **Defect:** the spec takes the snapshot file whole before the call (`snapHeld`, `renStep … none s2`), so the robust
+  caller had to remove the file from the snapshot directory, mint `□ Rm j` and raise the removal counter before the
+  rename is durable. A crash with the rename lost (before `syncDir`) leaves the old backend and `<j>.snap.db`; Go then
+  revives `j` again (correct), but the ghost state says `j` removed: `gapL_revLost` (DataRep), the premise papering over
+  it, is FALSE in those runs.
+- **Evidence:** backend.go:66-79 at the fork's 9472867 (rename :71, `syncDir` :75); bootstrap.go:534-535; fsync(2)
+  NOTES (the rename's entry not durable before the directory's fsync); `mprime-sketch.md`, `mprime-v2.md`
+  (logs/h7/restcrash).
+- **Change:** (F) applied to the source. Binders `c1 s1` (`fracRest c1 s1`) and the file predicate `F`; the pre holds
+  `snapHeldQ p c1 F R'` (code's fraction `c1` of the source name's claim with what the caller lends of the file); the
+  caller's update `renStep … s1 s2 J F Qr` adds its share `s1` at the rename's commit; the error arm returns
+  `snapHeldQ … c1 F R'`. The continuation is unchanged (it already receives `renamedDur`): the caller's durable
+  effects (removal fact, counter) run there. Plain callers at `c1 = 1, s1 = none` and the durable file:
+  `spec_plain`'s statement unchanged. The docstring states the one environment assumption the caller's crash
+  resolution rests on: a crash keeps or loses the rename as a whole, never the source gone with `db` old
+  (`examples/osfs/semantics/env_journal_order.go`, configuration C's journal-order assumption, not a man-page
+  promise; `nonissues/etcd-rename-crash-atomic-journal-order.md`). Robust side, design (B): `snapDirBody`
+  unchanged; the lend leaves `j ∈ E ∖ M` with `dataRmG`'s new "lent" disjunct; the data store keeps `s1`, the name's
+  crash promise and the file; its crash resolves source and `db` against one cut and revives `j` (source present) or
+  raises the counter (source gone). `gapL_revLost`/`hgap` deleted from every user.
+- **SpecPlan convergence:** SpecPlan's statement already has this structure (the source in the caller's state until
+  the rename, the rename record `Snap.snapRen` resolved at a crash with the destination, `renCrashed`; the error arm
+  the pre-state), and we take it. Differences: (1) vocabulary: the main tree's claim-level `renStep`/`bPathQ`/`fileAtID`
+  /`newFileM`, not SpecPlan's abstract `Snap.*`/`Backend.*`, which no main-tree proof uses; (2) the rename record is
+  the caller's (the data store's lend record), not the snapshot directory's (`snapDirBody` is in DCC's and R's TCB and
+  stays unchanged); (3) SpecPlan has no durable step: it predates the fork's `syncDir` (pin e94f33b50; its "not
+  fsynced: F9"). Proposed for SpecPlan: the rename record cleared, and the source's removal recorded, only after the
+  directory's sync (`renamedDur`).
+- **TCB:** A/DCC/R theorem-loc before 660/28,860/27,331 (`tloc-m0-*.txt`); `OpenSnapshotBackend.spec` and `renStep`
+  in none, `snapHeld` in DCC's (unchanged text). Measured after: (to be filled before the VM round).
+- **Decision:** the coordinator, via the H7 lead, approved design (B) 2026-12-09, replacing (A) (`snapDirBody`'s
+  renaming state), with conditions: ledger first; `snapHeldQ` sealed with `snapHeldQ_one`; measured fingerprints before
+  each round; the docstring's citations; `hgap`/`gapL_revLost` gone.
