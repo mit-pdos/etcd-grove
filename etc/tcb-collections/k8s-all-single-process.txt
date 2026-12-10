@@ -13,8 +13,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/(Results|MainLinked)\.lean$
 axiom Client.Close.wp_proof 18181775933652848737
-axiom EtcdServer.monitorClusterVersions.wp_proof 17780660955419017935
-axiom EtcdServer.monitorStorageVersion.wp_proof 3773574429607353563
+axiom EtcdServer.monitorClusterVersions.wp_proof 2054768024078170670
+axiom EtcdServer.monitorStorageVersion.wp_proof 1153935314342745994
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom NewRaftLoggerZap.wp_proof 9701124783287118379
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
@@ -55,7 +55,7 @@ axiom dataDirAbsent 9693417785279362440
 axiom dataDirFresh 17186240341461054813
 axiom dataDirsApart 3467063195919918155
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
-axiom etcd_noRefusal 16821338695480039655
+axiom etcd_noRefusal 9173825253641372438
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom goose_adequacy_start 16321060668108743704
@@ -102,7 +102,7 @@ axiom klog.Verbose.InfoS.wp_proof 18358308893627051670
 axiom klog.Verbose.Infof.wp_proof 15322362208023033423
 axiom klog.Warningf.wp_proof 3713622397177963887
 axiom lease.Lease.expired.wp_proof 17234712924840690881
-axiom membership.RaftCluster.String.wp_proof 7734393114491404861
+axiom membership.RaftCluster.String.wp_proof 1824794190680364372
 axiom meta.SetList.wp_proof_objList 5318626443511336712
 axiom metrics.NewEtcdMetricsTracker.wp_proof 580607206794676305
 axiom metrics.OperationLatencyTracker.Record.wp_proof 7877545017165752498
