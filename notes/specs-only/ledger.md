@@ -35182,3 +35182,40 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Status:** in progress; the next session places the floor (items 1-4), then S7b's `confirmLeaseClaim` and
   `leaseFreshRead` steps.
 - **Decision:** approved (T3′); the placement as above unless E objects to item 2's premise.
+
+## 2026-12-11 pg33 (S7b): placing T3′'s floor needs `ApplyLeasePrimary.spec`'s `γcl` share at `¼` (stopped)
+
+- **Spec:** `EtcdServer.ApplyLeasePrimary.spec` (`Spec/.../EtcdServer__ApplyLeasePrimary.lean:61`, `:72`): the apply
+  thread's share of the claim ghost, `dghostVar E.γcl (DFrac.own (1 : Qp).half) c` in the pre and `… (c + W64 1)` in the
+  post. Approved for pg33 (coordinator-E, #84 7600057239): the spec gains `srvAppliedInvM s E γr`, nothing else; the
+  floor's share split off the apply thread's `½` (`claimHalf`): `½` claim inv `+ ¼` `claimHalf` `+ ¼` the floor (pg32,
+  item 1).
+- **Defect (pg33, before any Lean edit):** with the split, the apply thread holds `¼` of `γcl` (`claimHalf`), and
+  `ApplyLeasePrimary`'s caller is the apply thread (`apply.lpOk`'s `claimHalf E cl`, through `srv_lpOk`,
+  `EtcdServer__NewUberApplier.lean:103`): it cannot pass `½`. So the spec's pre and post must name `¼`: a text change
+  beyond the approved premise. Every other place of the split is a definition or a proof (`claimHalf`; `claimHalfOpt`,
+  which `LeaseClaimCurrent.spec` names, `InvLeasePrimary.lean:154`; `SnapApplyWalk.lean:276, 361`,
+  `SnapApplyPost.lean:177`). The alternatives that keep the thread's `½` fail elsewhere: the floor's `¼` taken from the
+  claim invariant's `½` breaks `loadLeaseClaim` (it moves `γcl` from any `c` before the applied invariant exists,
+  `tmp/pg32-restarts.md`: its pre would need the floor's `¼`, a `loadLeaseClaim.spec` change); a monotone lower bound of
+  the claim instead of a share needs `loadLeaseClaim` monotone (its pre is "any `c`") and a new ghost name in `AEnv`.
+- **Also found (not text changes; the plan for the placement once the above is decided):**
+  1. `srvLpFix` cannot carry the invariant: `E.LR = srvLR …` is an equation a literal environment proves by `rfl`,
+     and `srvAppliedInvM s E γr` depends on `E` itself. `srvLpCtx` (`InvApplier.lean:1123`, the persistent context
+     `srv_lpOk` takes) can: `∃ γr, srvAppliedInvM s E γr` (any `γr` will do: every applied invariant over `E` holds a
+     `¼` of `E.γcl`). Its producers are the environment's builders (`NewServer`, `NewServerR`, the snapshot walk),
+     each to be checked to come after its applied invariant's allocation.
+  2. `setAppliedIndex.spec` need not change: the body keeps the floor at an index `af` with `a ≤ af` and `p = true →
+     a + 1 ≤ af` (the floor at the deposited index), so `applied_predeposit(M)` (lemmas: they take the thread's `¼` and
+     the deposited log's raft log with its `kvClaim` at most the thread's claim) raise it, `setAppliedIndex` keeps it,
+     and the reader reads it at `a` (`claimFloor` is monotone in its index; a lemma to add). Writers of the floor:
+     `applied_predeposit(M)`, `applied_jump(M)`, `srvIndices_alloc`, `srvIndices_allocM`, `srvIndices_allocR`; the
+     claim's writer `ApplyLeasePrimary` raises it. `Results.lean`'s `server_applied_predeposit_on` restates
+     `applied_predepositM` and changes with it (a result, not a `Link` hypothesis).
+  3. The mode-off caller (`EtcdServer__apply.lean`'s `cc_kv_applied`) holds `claimHalf E (kvClaim (pre ++ A))` inside
+     `srvRest`: it needs `γr.raft.pre = []` (pg32 item 4).
+- **Proposed change (for E):** `ApplyLeasePrimary.spec`'s `dghostVar E.γcl (DFrac.own (1 : Qp).half) c` (pre) and
+  `… (c + W64 1)` (post) at `(1 : Qp).half.half`, with the approved `srvAppliedInvM s E γr`. Not a `TopLevelRobustness`
+  statement, `Link` hypothesis or axiom text.
+- **Status:** stopped before any Lean edit (pg33).
+- **Decision:** pending (coordinator-E).

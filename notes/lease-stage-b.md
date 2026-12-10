@@ -3246,3 +3246,24 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   take the applied raft log's claim (`srvAppliedPre` can keep `kvLogAt`'s log); `LeaseClaimCurrent`'s T3′ text; then
   `confirmLeaseClaim`'s `stampOkK` and `leaseFreshRead`'s registration (`appliedPrefixLb_of_reads`).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
+
+## pg33 (2026-12-11, promise ghost session 33: stopped before placing the floor)
+
+- **Stopped (STOP condition: a text beyond T3′ and the approved premise):** placing `claimFloor` with the planned split
+  (`½` claim inv `+ ¼` `claimHalf` `+ ¼` the floor) leaves the apply thread `¼` of `γcl`, and `ApplyLeasePrimary.spec`
+  names the thread's share as `½` in its pre and post; its caller (the apply thread, `apply.lpOk` through `srv_lpOk`)
+  cannot pass `½`. The spec's share must become `¼`, beyond the approved `srvAppliedInvM s E γr`. The alternatives
+  that keep `½` break `loadLeaseClaim.spec` or need a new ghost name in `AEnv`. Ledger "2026-12-11 pg33 (S7b)",
+  decision pending (coordinator-E).
+- **The placement, planned (no text change beyond the above):**
+  - the invariant reaches `ApplyLeasePrimary` through `srvLpCtx` (`∃ γr, srvAppliedInvM s E γr`), not `srvLpFix` (an
+    equation proved by `rfl`, where `srvAppliedInvM s E γr` would mention `E` itself);
+  - `setAppliedIndex.spec` unchanged: the bodies keep the floor at `af ≥ a`, `af ≥ a + 1` while a log is deposited
+    (`p = true`); `applied_predeposit(M)` raise it (with the thread's `¼` and the deposited raft log's claim),
+    `setAppliedIndex` keeps it, `applied_jump(M)` and the three allocators set it, `ApplyLeasePrimary` raises its
+    claim; a monotonicity lemma `claimFloor` in its index to add; `Results.lean`'s `server_applied_predeposit_on`
+    follows `applied_predepositM`;
+  - the mode-off caller (`cc_kv_applied`) needs `γr.raft.pre = []`.
+- No Lean changed; no axiom, no `sorry`; the temporary `sorry` at `lessor__Promote.lean:895` is not in the tree.
+- **Next (pg34):** on E's decision, the placement as planned, then steps 2-5 of the pg33 brief (`ApplyLeasePrimary`'s
+  raise, R0/R1, `LeaseClaimCurrent`'s T3′ text, `confirmLeaseClaim`'s `stampOkK` and `leaseFreshRead`'s registration).
