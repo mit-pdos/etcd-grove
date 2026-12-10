@@ -1,11 +1,13 @@
 /-
-`(*kv).Get(ctx, key, opts...)` across machines, auth on, auth on, at the cluster view: an interim trust-boundary axiom (F7, `notes/etcd-dist-f7.md`;
-`notes/etcd-dist-plan.md` §18.4). The real Go is translated; the cross-machine proof needs #24's S2 client side,
-which retires it. Lean-first (no Rocq counterpart).
+`(*kv).Get(ctx, key, opts...)` across machines, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`):
+proved over the client's generic `kv.Get.specG` (#92 authd G1, 2026-12-10; until then an interim trust-boundary
+axiom). Lean-first (no Rocq counterpart).
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVGetOnDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnClientRT
+public import Proof.go_etcd_io.etcd.client.v3.KVMembers
 
 @[expose] public section
 
@@ -28,38 +30,89 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **INTERIM: `KV_GetOn_dist`** (`(*kv).Get(ctx, key, opts...)` across machines, auth on; trust boundary until #24's S2 client side; the statement and its
-mirror are in the spec's docstring). What it asserts of clientv3 v3.6, grpc-go v1.84 (the model) and an auth-on
-etcd member over the net extension.
-
-**Why it is an axiom** (the standing rule's order): the real Go is translated and in one
-process its in-process counterpart (the spec's docstring names it) is proved over `Invoke`'s registration; across
-machines the call goes through grpc's `Invoke` over the net extension, where no proof establishes the protocols of
-any bytes. Since #84 part 2 AO3 `etcdSvc`'s auth-on entry for this method is defined (`etcdSvcOn`,
-`SvcOnDefs.lean`), and AO2's `_D` lemma derives this axiom's post from it given the token's binding in the
-requested log (`tokAttV`), which only an `Authenticate` entry would give (`notes/axiom-review/p2-AO3.md` §5,
-follow-up (a)); what is missing besides is the client side's proof over the transport (`Invoke` over the net
-extension, reading the entry off the address's table). A Go model with the same behaviour is the grpc model
-itself (the same gap).
-
-**Why it is true.** It is the in-process contract with the registration replaced by the address facts of the view
-(`servedBy`/`etcdAddrAt`: a success is answered only by `Serve_dist` at the member named), the token's binding
-replaced by the principal of the client's configuration (`principalOf`, `userOk`), member-local facts at the member's
-own names `Γ.au mid`/`Γ.ls mid`, which `Serve_dist`'s auth-on premise (`memberUpOnL`) ties to the member's exclusive
-resources, and an error arm that claims nothing (an invalid or expired token, a token another member has not yet
-applied, a permission refusal, a timeout or partition all return `err ≠ nil`).
-
-**Reviews** (`notes/axiom-review/`): first `f7-a.md` (`d946f6cbda`: UNSOUND, the member names a free binder `A`; fixed by `Γ.au`), then `f7-rerev-a.md` (`6d9d9fd662`): SOUND (condition C), with precision note N1 on `readAuthedD`. **Changed since**: N1 applied (`readCheckedD` gives `srvReqLogLb γR L` at the permitted prefix `L`; a stronger post), not yet reviewed (`f7-changed-since-review.md`).
-
-Retired by #24's S2 client side (`etcdSvc` defined, `Invoke` over the net model). The statement does not
-change.
-
-**Re-reviewed** `f7-getOn-n1.md` (2026-11-26): SOUND with N1, given `serializable = false` (keep that
-premise). **Retirement obligation R1** (from that review): a lemma that derives the committed `L` from
-`authHistTie E ρ`: from `authStateAt γa i (kvAuth L')`, `i ≤ j` and `authStateAt γa j st`,
-`∃ L ⊒ L', srvReqLogLb ρ.raft L ∗ ⌜st = kvAuth L⌝` (generalizing `authStateAt_setup`, `AuthTieRead.lean`,
-via `srvReqLogLb_of_rlogLb` and `kvRaftOfOn_eqv`). -/
-axiom KV_GetOn_dist.wp_proof : KV_GetOn_dist.spec (GF := GF) (hG := hG)
+open Iris.ProofMode authon in
+/-- **`KV_GetOn_dist`** (#92 authd G1, 2026-12-10; until then an interim axiom, reviewed `f7-a.md`, `f7-rerev-a.md`,
+`f7-getOn-n1.md`): the client's generic `Get` (`kv.Get.specG`) at the members' conjunction of `etcdSvcOn`'s `Range`
+entries (`isGrpcRpcsMd_on_any`), each attempt's precondition the entry's `_D` direction with the attempt's token fact
+taken in the reply's continuation (`etcdRangeSpecVOn_Datt`, C1's `userTokAt`), which is under `|={⊤}=>` and
+eliminated after the call; the reply told the member that served it (`attemptPre_any`). -/
+theorem KV_GetOn_dist.wp_proof (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) :
+    KV_GetOn_dist.spec (GF := GF) (hG := hG) := by
+  intro π cl api eps V Γ cfg γR L₀ ctx cd om key sl gs R Q _hinj hauth hr ho
+  iintro %Φ ⟨#Pc, Hlt, #Huc, Hom, #HL0, Hctx, Hce, Hopts, HR, Hsort, %Hp, #Hau, %Hsz⟩ HΦ
+  ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := userClientAt_conn cl api eps V Γ cfg $$ Huc
+  ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ eps $$ Hms
+  subst hms
+  ihave #Hu := getOnAu_readAu Γ.kv Q $$ Hau
+  wp_apply (wp_GetG api conn (ms.map Prod.fst) ctx om cd key sl gs R
+    (Perennial.EtcdGrove.client.anySpecMd ms (fun x => etcdRangeSpecVOn (GF := GF) Γ x.2))
+    (fun r => iprop(|={⊤}=> ∃ σ : KVState, □ Q σ ∗
+      ⌜sint.Z (rangeWireOf (opGetModel key gs)).base.rev ≤ (σ.rev : Int) ∧
+        txn.srvRangeOk (rangeWireOf (opGetModel key gs))
+          (σ.at (σ.readRev (rangeWireOf (opGetModel key gs)).base.rev)).kvs r.kvs r.more ∧
+        r.hdr.revision = W64 (σ.rev : Int) ∧ kvRevFits σ.rev ∧ kvLogOk σ⌝ ∗
+      readCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) L₀ (rangeWireOf (opGetModel key gs))))
+    (fun _ => iprop(True))) $$ [Hlt Hom Hctx Hce Hopts HR Hsort] as %resp %err ⟨Hlt, -, HR, Hout⟩
+  · iframe Hlt Hobj Hom Hctx Hce Hopts HR Hsort
+    (try iframe Pc)
+    isplitl []
+    · ipureintro; exact ⟨Hp.1, Hp.2.1⟩
+    isplitl []
+    · iapply (isGrpcRpcsMd_on_any (Req := pbRangeRequest) (Rep := pbRangeResponse) go!"/etcdserverpb.KV/Range" Γ hauth
+        (fun mid => etcdRangeSpecVOn (GF := GF) Γ mid) false
+        (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_pos rfl]; rfl) ms)
+      iexact Hmids
+    isplitl []
+    · imodintro
+      inext
+      iapply (attemptPre_any (Req := pbRangeRequest) (Rep := pbRangeResponse) Γ conn om ms
+        (fun mid => etcdRangeSpecVOn (GF := GF) Γ mid)
+        (fun mid => etcdRangeSpecVOn_mono Γ mid) (rangeWireOf (opGetModel key gs))
+        (fun (r : RangeRespM) => iprop(|={⊤}=> ∃ σ : KVState, □ Q σ ∗
+          ⌜sint.Z (rangeWireOf (opGetModel key gs)).base.rev ≤ (σ.rev : Int) ∧
+            txn.srvRangeOk (rangeWireOf (opGetModel key gs))
+              (σ.at (σ.readRev (rangeWireOf (opGetModel key gs)).base.rev)).kvs r.kvs r.more ∧
+            r.hdr.revision = W64 (σ.rev : Int) ∧ kvRevFits σ.rev ∧ kvLogOk σ⌝ ∗
+          readCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) L₀ (rangeWireOf (opGetModel key gs))))
+        (fun _ => iprop(True))
+        (fun mid (r : RangeRespM) => iprop(|={⊤}=> rangePostD (ms.map Prod.fst) Γ γR (principalOf cfg) L₀
+          (rangeWireOf (opGetModel key gs)) Q mid r)))
+      isplitl []
+      · imodintro
+        iintro %mid %md #Hmd
+        iapply (etcdRangeSpecVOn_Datt (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn mid md
+          (rangeWireOf (opGetModel key gs)) Hp.2.2 L₀ Q (fun _ => iprop(True)))
+        isplitl []
+        · imodintro; iintro %_; itrivial
+        isplitl []
+        · iunfold attTokV; iframe Hat Hmd
+        iframe HL0 Hu
+      isplitl []
+      · imodintro
+        iintro %mid %r #Hs Hw
+        imod Hw with Hw
+        iunfold rangePostD at Hw
+        ispecialize Hw $$ Hs
+        imodintro
+        iexact Hw
+      iexact Hmids
+    ipureintro; exact Hsz
+  imod (rangeCallOut_persist _ resp err) $$ Hout with Hout
+  iunfold rangeCallOutP at Hout
+  icases Hout with (⟨%Herr, %m, #Hm, Hq⟩ | ⟨%Herr, -⟩)
+  · imod Hq with ⟨%σ, #HQ, %Hs, #Hc⟩
+    iapply HΦ
+    iframe Hlt HR
+    ileft
+    isplitl []
+    · ipureintro; exact Herr
+    iexists m, σ
+    iframe Hm HQ Hc
+    ipureintro; exact Hs
+  · iapply HΦ
+    iframe Hlt HR
+    iright
+    ipureintro; exact ⟨Herr.1, Herr.2.2⟩
 
 end proof
 

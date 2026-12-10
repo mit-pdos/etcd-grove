@@ -82,11 +82,11 @@ theorem wp_RunAuthLease [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
     (ownLease.wp_proof context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny
       etcd_dist.authd.Lease_GrantOn_dist.wp_proof)
     (absent.wp_proof context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny
-      etcd_dist.authd.KV_GetOn_dist.wp_proof)
+      (etcd_dist.authd.KV_GetOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_GetG))
     refused.wp_proof ended.wp_proof checked.wp_proof context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny
     WithLease.wp_proof client.v3.wp_OpPut (etcd_txnlin.client_Txn_dist_law_holds client.v3.kv.wp_Txn)
     (txn.Then.spec_plain client.v3.txn.wp_Then) etcd_dist.authd.Txn_CommitOn_dist.wp_proof
-    (etcd_dist.authd.KV_PutOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_PutG) etcd_dist.authd.KV_GetOn_dist.wp_proof
+    (etcd_dist.authd.KV_PutOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_PutG) (etcd_dist.authd.KV_GetOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_GetG)
     etcd_dist.authd.Lease_RevokeOn_dist.wp_proof
 
 end links
